@@ -23,6 +23,21 @@ using Set=std::array<int32_t,Kinds>;
 struct Paver { uint64_t address=0; uint32_t id=0,level=0; Set own{},net{}; };
 // Every paver of the construction manager (image+0x7bf4960; list +0x56a258 / +0x56a260, type byte +0x34 == 36).
 std::vector<Paver> readPavers(const discovery::Sampler&,uint64_t base);
+// The game's online ledger of paver materials (game_offsets.md, "Roads, signs and lost cargo through the server"):
+// the highway manager H = **(image+0x7c173b0). Per paver (map H+0x300) the share of each requirement that other
+// players' materials may fill and the paver that must be built first; per paver and material (map H+0x310) the last
+// total the server answered, when, and what the game took of it. A paver that is not in the first map takes nothing.
+struct Share { int32_t after=-1; float factor=0; };
+struct Seen { int64_t time=0,taken=0,last=0; };
+struct Ledger { bool read=false; std::map<uint32_t,Share> shares; std::map<std::pair<uint32_t,uint32_t>,Seen> seen; };
+Ledger readLedger(const discovery::Sampler&,uint64_t base);
+// All a paver holds as the ledger counts it (the paver's virtual +0x120): own, the entries at +0x228, others' and the
+// online materials not counted yet. False when unreadable.
+bool held(const discovery::Sampler&,uint64_t paver,Set& out);
+// What the game would still take from other players per material: round(need * factor) less all the paver holds
+// (0 when it holds that much); Unlimited for a material the level does not need, or with the paver's "no cap" byte.
+constexpr int32_t Unlimited=-1;
+Set room(const Set& need,const Set& held,float factor,bool uncapped=false);
 struct News { uint32_t id=0,item=0; int32_t amount=0; };
 class Sync {
 public:
@@ -46,6 +61,9 @@ struct Api {
     std::function<void(uint64_t paver)> complete;               // give what is still missing: the road is built
     std::function<Set(uint64_t paver)> missing;                 // what the next level needs in all (0x2c59770); empty when supplied
     std::function<void(uint64_t paver,const Set&)> deliver;     // test: a delivery by this player, as the terminal does it
+    // test: queue materials for devoteHighwayResources as the terminal's delivery does (0x3473fb0 per material; the
+    // game sends the queue on its next update while signed in). False when the manager is not there.
+    std::function<bool(uint32_t paver,const Set&)> devote;
 };
 Api nativeApi(discovery::Sampler&);
 // Any construction (structures.h, upgrades): the same routines. raise gives the object, as from other players, what

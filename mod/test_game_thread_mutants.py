@@ -63,7 +63,7 @@ families=[('groupvoidouts',['PAYLOAD','RULE','AREA','TWICE','RETRY','ECHO','NEAR
           ('voidout',['LOAD','ECHO','TWICE','CLASS','WRITABLE'],['voidout_test.cpp','voidout.cpp','discovery.cpp']),
           ('passenger',['TALL','FAR','STAY','BIKE','CART','HIGH','CLIMB','DROP','FORGET','CAB','POSE','DRIFT','RESEAT_GAP','ONE_SIDE','LANDED','DEEP','INWARD'],['passenger_test.cpp','passenger.cpp','discovery.cpp']),
           ('place',['ORDER','RESTLESS'],['carry_place_test.cpp','carry_place.cpp','structures.cpp','discovery.cpp']),
-          ('road',['TOTAL_ADDS','LOAD','LESS','ECHO','TWICE','AMOUNT'],['roads_test.cpp','roads.cpp','discovery.cpp']),
+          ('road',['TOTAL_ADDS','LOAD','LESS','ECHO','TWICE','AMOUNT','LEDGER_EMPTY','HELD_OTHERS','ROOM_FLOOR'],['roads_test.cpp','roads.cpp','discovery.cpp']),
           ('own',['IDBOUND','LIST','PENDING','OWNER','ROAD','OTHERS','FAILED','LETTER','AREA','TWICE','LIKES'],['own_strand_test.cpp','own_strand.cpp','structures.cpp','discovery.cpp']),
           ('received',['OPTION','SERVER','BUILT','PLAYER','SAVED','REMOVAL','ONLINE','ONCE','RECHECK','EARLY_OPTION','PLACEMENT','AREA','RANGE','HOLD','IDENTITY','AGAIN','READBACK','ROLLBACK'],['received_test.cpp','received.cpp','own_strand.cpp','structures.cpp','discovery.cpp']),
           ('offer',['OWNER','PENDING','HELD','SHAPE','CLAMP','POLE','FLOAT','BRIDGE','OPTION','SIGNED','YES','KEPT','SETTLE','TIMEOUT','PACE','ONCE','SIGNATURE','IDENTITY','READY'],['offer_strand_test.cpp','offer_strand.cpp','received.cpp','own_strand.cpp','structures.cpp','discovery.cpp']),

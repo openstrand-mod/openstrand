@@ -1,8 +1,74 @@
 #include "roads.h"
+#include <cmath>
 #include <cstring>
 #include <stdexcept>
 namespace mod::roads {
 static bool sane(const Set& s){for(auto v:s)if(v<0||v>100000000)return false;return true;}
+// One of the game's open-addressing maps: entries, count, capacity (a power of two); a used slot's first dword (its
+// hash, top bit set) is not zero. The whole entry block in one read.
+static bool readMap(const discovery::Sampler& s,uint64_t at,size_t stride,std::vector<uint8_t>& out){
+    uint64_t entries=0;int32_t count=0,capacity=0;out.clear();
+    if(!s.read(at,&entries,8)||!s.read(at+8,&count,4)||!s.read(at+12,&capacity,4))return false;
+    if(!entries)return count==0;
+    if(capacity<=0||capacity>65536||(capacity&(capacity-1))||count<0||count>capacity)return false;
+    out.resize(size_t(capacity)*stride);return s.read(entries,out.data(),out.size());
+}
+Ledger readLedger(const discovery::Sampler& s,uint64_t base){
+    Ledger l;uint64_t holder=0,h=0;std::vector<uint8_t> shares,seen;
+    if(!s.read(base+0x7c173b0,&holder,8)||!holder||!s.read(holder,&h,8)||!h||!readMap(s,h+0x300,0x18,shares)||!readMap(s,h+0x310,0x30,seen))return l;
+    // H+0x300: +0x8 paver, +0xc the paver built first (-1: none), +0x10 the rate group, +0x14 the share (float).
+    for(size_t at=0;at+0x18<=shares.size();at+=0x18){
+        uint32_t hash=0;int32_t paver=0,after=0;float factor=0;const uint8_t* e=shares.data()+at;
+        memcpy(&hash,e,4);memcpy(&paver,e+8,4);memcpy(&after,e+0xc,4);memcpy(&factor,e+0x14,4);
+#ifndef MUTANT_ROAD_LEDGER_EMPTY
+        if(!hash)continue;
+#endif
+        if(paver<=0||!(factor>=0.f&&factor<=16.f))continue;
+        l.shares[uint32_t(paver)]={after,factor};
+    }
+    // H+0x310: +0x10 paver, +0x14 material (u16), +0x18 time of the answer, +0x20 taken, +0x28 the last total answered.
+    for(size_t at=0;at+0x30<=seen.size();at+=0x30){
+        uint32_t hash=0;int32_t paver=0;uint16_t kind=0;Seen v;const uint8_t* e=seen.data()+at;
+        memcpy(&hash,e,4);memcpy(&paver,e+0x10,4);memcpy(&kind,e+0x14,2);memcpy(&v.time,e+0x18,8);memcpy(&v.taken,e+0x20,8);memcpy(&v.last,e+0x28,8);
+#ifndef MUTANT_ROAD_LEDGER_EMPTY
+        if(!hash)continue;
+#endif
+        if(paver<=0||kind>=Kinds)continue;
+        l.seen[{uint32_t(paver),kind}]=v;
+    }
+    l.read=true;return l;
+}
+bool held(const discovery::Sampler& s,uint64_t paver,Set& out){
+    Set own{},net{},pending{};int32_t count=0;uint64_t list=0;
+    if(!paver||!s.read(paver+0x210,own.data(),sizeof own)||!s.read(paver+0x248,net.data(),sizeof net)||!s.read(paver+0x524,pending.data(),sizeof pending)
+       ||!s.read(paver+0x228,&count,4)||!s.read(paver+0x230,&list,8)||count<0||count>1024||(count&&!list))return false;
+    std::array<int64_t,Kinds> sum{};
+    for(size_t k=0;k<Kinds;++k){
+#ifndef MUTANT_ROAD_HELD_OTHERS
+        sum[k]=int64_t(own[k])+net[k]+pending[k];
+#else
+        sum[k]=int64_t(net[k])+pending[k];
+#endif
+    }
+    for(int32_t i=0;i<count;++i){Set more{};if(!s.read(list+uint64_t(i)*0x38+0x10,more.data(),sizeof more))return false;for(size_t k=0;k<Kinds;++k)sum[k]+=more[k];}
+    for(size_t k=0;k<Kinds;++k){if(sum[k]<0||sum[k]>100000000)return false;out[k]=int32_t(sum[k]);}
+    return true;
+}
+Set room(const Set& need,const Set& held,float factor,bool uncapped){
+    Set out{};
+    for(size_t k=0;k<Kinds;++k){
+        if(uncapped||need[k]<=0){out[k]=Unlimited;continue;}
+        // In single precision and rounded half away from zero, as the game does (roundf, 0x34724c0).
+        const float share=float(need[k])*factor;
+#ifndef MUTANT_ROAD_ROOM_FLOOR
+        const int64_t cap=int64_t(std::round(share));
+#else
+        const int64_t cap=int64_t(share);
+#endif
+        out[k]=cap>held[k]?int32_t(cap-held[k]):0;
+    }
+    return out;
+}
 std::vector<Paver> readPavers(const discovery::Sampler& s,uint64_t base){
     std::vector<Paver> out;uint64_t manager=0,list=0;int32_t count=0;
     if(!s.read(base+0x7bf4960,&manager,8)||!manager||!s.read(manager+0x56a258,&count,4)||!s.read(manager+0x56a260,&list,8)||!list||count<=0||count>8192)return out;
@@ -88,6 +154,8 @@ Api nativeApi(discovery::Sampler& s){
     if(!same(0x2c321a0,{0x40,0x53,0x57,0x41,0x57,0x48,0x83,0xec,0x40})||!same(0x2c59770,{0x40,0x55,0x53,0x56,0x57,0x41,0x56,0x48,0x8b,0xec})
        ||!same(0x2c41540,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x41,0x54})||!same(0x2c69170,{0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20}))
         throw std::runtime_error("road functions differ");
+    if(!same(0x3473fb0,{0x40,0x53,0x48,0x83,0xec,0x60}))throw std::runtime_error("highway queue function differs");
+    auto devote=reinterpret_cast<uint8_t(*)(uint64_t,int32_t,uint16_t,int32_t)>(s.base+0x3473fb0);
     auto give=reinterpret_cast<void(*)(uint64_t,uint64_t,const int32_t*,uint8_t,void*)>(s.base+0x2c321a0);
     auto status=reinterpret_cast<uint8_t(*)(uint64_t,int32_t*,int32_t*)>(s.base+0x2c59770);
     auto own=reinterpret_cast<void(*)(uint64_t,const int32_t*)>(s.base+0x2c41540);
@@ -114,6 +182,12 @@ Api nativeApi(discovery::Sampler& s){
         uint64_t manager=0;if(!paver(object)||!s.read(s.base+0x7bf4960,&manager,8)||!manager)return;
         Set copy=mats,need{},have{};own(object,copy.data());
         if(status(object,need.data(),have.data())==0)queue(manager,object);
+    };
+    api.devote=[&s,devote](uint32_t paver,const Set& mats){
+        // The terminal's delivery queues each material with 0x3473fb0(H, paver id, material, amount), H = **(image+0x7c173b0).
+        uint64_t holder=0,h=0;if(!paver||!sane(mats)||!s.read(s.base+0x7c173b0,&holder,8)||!holder||!s.read(holder,&h,8)||!h)return false;
+        for(size_t k=0;k<mats.size();++k)if(mats[k]>0&&mats[k]<=Most)devote(h,int32_t(paver),uint16_t(k),mats[k]);
+        return true;
     };
     return api;
 #else
