@@ -10614,19 +10614,36 @@ struct Runtime final:ds::Transport {
                     note(o.str().c_str());
                 }
                 else if(auto pv=mod::puppet::parseCargoCommand(text,mod::runStamp(),"paver");pv) {
-                    // Test: "paver 0" lists the auto-pavers; "paver ID*10+K" delivers 100 of material K to paver ID as
-                    // this player would at its terminal; "paver 1000000+ID" delivers everything it still needs.
+                    // Test: "paver 0" lists the auto-pavers with their place in the game's online ledger (roads.h, Ledger);
+                    // "paver ID*10+K" delivers 100 of material K to paver ID as this player would at its terminal;
+                    // "paver 1000000+ID" delivers everything it still needs. 2000000 more does the same and also
+                    // queues it for devoteHighwayResources, as the terminal does.
                     try{
                         auto api=mod::roads::nativeApi(*sampler);auto all=mod::roads::readPavers(*sampler,sampler->base);
-                        uint32_t id=*pv>=1000000?*pv-1000000:*pv/10;std::ostringstream o;
+                        const bool queued=*pv>=2000000;const uint32_t code=queued?*pv-2000000:*pv;
+                        uint32_t id=code>=1000000?code-1000000:code/10;std::ostringstream o;
                         if(!*pv){
-                            o<<"ROAD test: "<<all.size()<<" pavers\n";
+                            auto ledger=mod::roads::readLedger(*sampler,sampler->base);
+                            o<<"ROAD test: "<<all.size()<<" pavers, ledger "<<(ledger.read?std::to_string(ledger.shares.size())+" shares, "+std::to_string(ledger.seen.size())+" answers seen":std::string("unreadable"))<<"\n";
                             for(auto& p:all){auto need=api.missing(p.address);double at[3]{};sampler->read(p.address+0x40,at,24);
-                                o<<"ROAD paver "<<p.id<<" level "<<p.level<<" at "<<int(at[0])<<","<<int(at[1])<<" own";for(auto v:p.own)o<<" "<<v;o<<" net";for(auto v:p.net)o<<" "<<v;o<<" needs";for(auto v:need)o<<" "<<v;int32_t pending[6]{};if(sampler->read(p.address+0x524,pending,sizeof pending)){o<<" online pending";for(auto v:pending)o<<" "<<v;}o<<"\n";}
+                                o<<"ROAD paver "<<p.id<<" level "<<p.level<<" at "<<int(at[0])<<","<<int(at[1])<<" own";for(auto v:p.own)o<<" "<<v;o<<" net";for(auto v:p.net)o<<" "<<v;o<<" needs";for(auto v:need)o<<" "<<v;int32_t pending[6]{};if(sampler->read(p.address+0x524,pending,sizeof pending)){o<<" online pending";for(auto v:pending)o<<" "<<v;}
+                                // Its ledger entry: the share of others' materials it takes, the paver built first, what it
+                                // would still take per material ("-": no cap), and the last totals the server answered.
+                                if(auto sh=ledger.shares.find(p.id);ledger.read&&sh==ledger.shares.end())o<<" ledger none";
+                                else if(ledger.read){
+                                    o<<" share "<<sh->second.factor;
+                                    if(sh->second.after>=0){o<<" after "<<sh->second.after;bool known=false;for(auto& q:all)if(q.id==uint32_t(sh->second.after)){known=true;o<<" (level "<<q.level<<")";}if(!known)o<<" (unknown)";}
+                                    mod::roads::Set h{};uint8_t uncapped=0;
+                                    if(mod::roads::held(*sampler,p.address,h)&&sampler->read(p.address+0x5c4,&uncapped,1)){o<<" room";for(auto v:mod::roads::room(need,h,sh->second.factor,uncapped!=0)){if(v==mod::roads::Unlimited)o<<" -";else o<<" "<<v;}}
+                                }
+                                for(uint32_t k=0;k<mod::roads::Kinds;++k)if(auto f=ledger.seen.find({p.id,k});f!=ledger.seen.end())o<<" answered "<<k<<":"<<f->second.last<<" taken "<<f->second.taken;
+                                o<<"\n";}
                         }else{
                             bool found=false;
-                            for(auto& p:all)if(p.id==id){found=true;mod::roads::Set s{};if(*pv>=1000000)s=api.missing(p.address);else s[*pv%10%mod::roads::Kinds]=100;
-                                api.deliver(p.address,s);o<<"ROAD test: delivered to paver "<<id<<":";for(auto v:s)o<<" "<<v;o<<"\n";}
+                            for(auto& p:all)if(p.id==id){found=true;mod::roads::Set s{};if(code>=1000000)s=api.missing(p.address);else s[code%10%mod::roads::Kinds]=100;
+                                api.deliver(p.address,s);o<<"ROAD test: delivered to paver "<<id<<":";for(auto v:s)o<<" "<<v;
+                                if(queued)o<<(api.devote(id,s)?", queued for the server":", not queued (no highway manager)");
+                                o<<"\n";}
                             if(!found)o<<"ROAD test: no paver "<<id<<"\n";
                         }
                         note(o.str().c_str());
