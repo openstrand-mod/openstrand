@@ -6957,13 +6957,15 @@ area's state goes from below 2 to 2 or more (medium: when an area is connected, 
    `n`) the last `n` seen is replaced by this `n`, and `prev = min(last n, n)` (0 when the key is new). Into a per-paver
    sum of six i32: `+= n - prev` (at most 0xffffffff). So `n` is a running total: the game takes what grew since the
    last answer, and a smaller `n` only lowers the baseline (nothing is taken back). `un` is summed per paver into a
-   separate map; what that sum is used for was not followed (medium: the player's own share). `id` is not read.
+   separate map, used only to list the player himself among the paver's contributors (follow-up below). `id` is
+   not read.
 3. For each `cs` entry: the road system's record for `cid` (`0x2e79860` on `[0x7bfa148]`) and the contributor list
    in `H+0x2e8` keyed by `cid`, with `u` and `l`.
 4. Each paver's sum goes to `0x34724c0(H, paver, int mats[6])`: nothing when the paver named by its `H+0x300` entry
    (`+0xc`, a paver that must be finished first) is below level 2. Else per resource with a need: `cap = need *
-   factor` (the float at the `H+0x300` entry `+0x14`, from game data, unknown), `have` from the paver's virtual
-   `+0x120`; nothing when `have >= cap`, else at most `cap - have` (also bounded by the key's last `n`); the taken
+   factor` (the float at the `H+0x300` entry `+0x14`), `have` from the paver's virtual `+0x120`; nothing when
+   `have >= cap`, else at most `cap - have` (also bounded by the key's last `n`; the exact rule, the rounding, a paver
+   with no entry and what `have` holds: "Why an answer of the server changed nothing" below); the taken
    amount is added to `+0x20` of the key's entry. Then `0x2cf5390(paver, now, mats, contributor)`: `paver+0x524..+0x538`
    (online materials not yet counted) `+= mats`, `paver+0x458` = now (the `lgd` of the next ask), `paver+0x5c0` the
    first contributor not on the block list `0x7c1c4d0`, `paver+0x5d8` the contributors' ids. With `H+0x25e`,
@@ -6972,7 +6974,7 @@ area's state goes from below 2 to 2 or more (medium: when an area is connected, 
 Derived (high): the server answers per paver and resource a total `n` of what the **other** players put in that only
 grows; the asker's own deliveries must not be in it, because his game already holds them as his own (`+0x210`). An
 asker's game takes from the others at most `factor` of each requirement (medium: the factor is below 1, so other
-players alone cannot finish a road; unknown until read). `lgd` needs no answer.
+players alone cannot finish a road; per paver, drawn at random and kept in the save, see below). `lgd` needs no answer.
 
 **What the game sends (high).** The paver deliveries (`0x2cf98e0`, `0x2d32aa0`) call `0x3473f10(H, cid, cargo list)`:
 for each cargo item the material id (item `+0x48` of `0x343ba30(record+0x28)`, u16) and its amount, and
@@ -6995,6 +6997,96 @@ own `findQpidObjects` with only `ro` (`0x34a0420`: `qe` end locations from `0x34
 `.../createRoad` (`OTGCReserveRoadUploadPost`, `OTGCCreateRoadBody`: `sid`, `eid`, `aid`, `ver`, `len`, `hdif`, `sq`,
 `eq`, `vq`, `data`). Medium: these are the paths porters walked between two locations, and the save's `o` elements with
 23-character ids are their ids. How the reserve-upload base maps to an address was not read.
+
+#### Why an answer of the server changed nothing (2026-11-17, static follow-up)
+
+Live fact it starts from (one game, Episode 3 save, signed in to `coop-world`): another player had devoted 100 of
+crystals, metals and ceramics to pavers 2042 and 252; the game asked for 8 pavers (252, 2042, 2043, 2501, 2502, 2503
+and two more) and was answered `{"pr":[{"id":"2042_0","cid":2042,"rid":0,"n":100,"un":0},...],"cs":[...],"ul":0}`;
+30 s later neither paver had anything more at `+0x248` or `+0x524`. Read again instruction by instruction from the
+pinned executable; nothing called.
+
+**The answer is read as sent (high).** The answer class is picked by the same generic routine as every gateway answer
+the game takes live (`0x3472a90`, the copy at `0x2e09ee0` and the others with vtable slots `0x1432b2650`,
+`0x1432b2920`: status 200..299 gives the class, else the common error). `OTGCHighwayGetResourcesResponse` (size 0x48):
+`+0x20` `pr` `Array<Ref<OTGCHighwayPutResource>>`, `+0x30` `cs` `Array<Ref<OTGCHighwayContributors>>`, `+0x40` `ul`
+int64. `OTGCHighwayPutResource`: `+0x20` `id` String, `+0x28` `cid` int32, `+0x2c` `rid` int32, `+0x30` `n` int64,
+`+0x38` `un` int64 (keys in the blocks at `0x4d965a0..0x4d96630`). `OTGCHighwayContributors`: `+0x20` `cid`, `+0x28`
+`cs` of `OTGCHighwayContributor` (`+0x20` `u` String, `+0x28` `l` int64). Arrays of `Ref` are what the working answers
+use too (`findQpidObjects` `oa`). The answer is plain JSON with no envelope, as every other answer `world/` gives. `id`
+is never read (the game makes its own key `"%d_%d"` from the paver's id and `rid`); `cs` and `ul` may be left out (an
+absent array is empty, `ul` then 0). `n` is a JSON number.
+
+**What the handler does (high for the code, `0x3475a70` then `0x34724c0` per paver).**
+
+1. `ul` to `H+0x238`. Per `pr` entry: the paver by `cid` (an unknown one is skipped); in the map `H+0x310` (capacity
+   `+0x31c`, entries of 0x30: `+0x0` hash, `+0x10` paver id, `+0x14` material (u16), `+0x18` time of the answer,
+   `+0x20` taken, `+0x28` last `n`) the previous `n` is `min(last n, n)` when the entry has a time, else 0; the entry
+   gets `n` and the time (a new one also taken 0); the paver's sum of the material grows by `n - previous`. The map
+   is **kept in the save** (the loader `0x3472ec0` reads 0x20-byte records into it after the shares below), so a
+   restarted game does not take a whole `n` again.
+2. `un` is summed per paver only to add the player himself to the paver's contributor list (with `ul`); `cs` fills the
+   list (at most 5 per paver, block list `0x7c1c4d0` applied).
+3. `0x34724c0(H, paver, sums)`, for every paver in the answer (also with sums of 0):
+   - **Ledger entry.** The map `H+0x300` (entries of 0x18: `+0x0` hash, `+0x8` paver id, `+0xc` the paver that must be
+     built first or -1, `+0x10` rate group, `+0x14` share, a float). A paver without an entry: the routine returns at
+     once, **nothing** is taken. The entries come from a game data resource (built by `0x3477030` when the map is
+     empty: per paver a reference to it, to the paver built first and to a rate; the share is drawn at random between
+     two float parameters of the rate, `0x14298d050` on the rate's `+0x20` and `+0x28`; medium: a paver with no rate
+     gets one drawn from the rates without repeats) and are **kept in the save** (`0x3472ec0` reads 16-byte records
+     over them). After a load (`H+0x25f`) a share outside its rate's two values is drawn again and every entry is
+     applied once with nothing new, which tops each paver up to its saved last `n` within its cap.
+   - **The paver built first.** When `+0xc` names a paver whose level (`+0x84`) is below 2: **nothing** (returns 0).
+   - **The cap.** `need` = the whole requirement of the next level (`0x2c5bd40`, the same numbers as `0x2c59770`),
+     `held` = all the paver holds (its virtual `+0x120`, `0x2cebdc0`: own `+0x210`, the six-int entries of the list
+     `+0x228` count / `+0x230` (0x38 each, the amounts at `+0x10`), others' `+0x248`, and the online pending `+0x524`).
+     Per material with a need, unless the byte `+0x5c4` is set (no cap): `cap = (int) roundf(need * share)`
+     (`roundf` through the delay-load slot `0x4f64900`). Taken: 0 when `held >= cap`; else
+     `min(cap, max(held + sum, last n)) - held`; with no entry in `H+0x310` simply the sum. So `n` works both ways:
+     what grew is taken, and the paver is topped up to `n` (others' materials **and his own** count against it).
+     A material the level does not need is taken whole. The taken amount is added to the entry's `+0x20`.
+   - `0x2cf5390(paver, now, taken, contributor)`: `+0x524..+0x538 += taken`, `+0x458` = now, contributor fields.
+     With `H+0x25e` (an area just connected) `0x2d01460` counts it at once; else it stays pending.
+
+**Why 2042 and 252 took nothing (medium; which gate is unknown until the ledger is read).** The answer and its
+numbers are right for the game (`n` 100, the others' total; nothing in the body the game rejects). What stopped it is
+on the game's side, per paver:
+
+- The save's full listing of that run (52 pavers, read by the mod) has others' materials on exactly the pavers the
+  original service filled, each at a share of its requirement that looks like a cap: 2501 192/990/1030 of
+  480/2480/2580 (0.40), 2502 68/180/310 of 675/1840/3120 (0.10), 2503, 2504 and 2505 about 0.05, 2042 20/40/60 of
+  980/2240/3360 and 2043 32/40/30 of 1575/2400/1800 (about 0.02). With a share below 0.0180, 2042 holds its whole
+  cap in every material and takes nothing; with 0.02 it would still take 5 metals and 7 ceramics (caps 20, 45, 67),
+  which did not happen. So 2042 is full at its share, or it is gated like 252.
+- 252 holds nothing, so a cap cannot explain it (its caps would be 0 only below a share of 0.0002): it has **no
+  ledger entry, or its paver-built-first is not built**. That also explains why the original service never gave it
+  anything. 2041, the paver between the built 2040 and 2042, is level 1 with nothing from others and was not asked
+  (`0x2cf6ed0` leaves out a paver with the byte `+0x5ed` set or the float `+0x53c` above 0; or its area is not
+  connected).
+
+So **no server change**: the server must keep answering per paver and material the others' running total. Which
+paver of the Episode 3 save would take materials is not known from the executable: the shares and the pavers built
+first are in game data and in the save. The mod's `paver 0` listing now reads them (`roads.h`, `readLedger`, `held`,
+`room`): per paver `ledger none`, or `share`, `after P (level L)`, `room` per material, and `answered K:N taken T`.
+
+**The send side (high).** `0x3473fb0(H, paver id, material (u16), amount)` adds to the queue entry of the same paver
+and material (`H+0x2a8` count, `+0x2b0`, 0x18 each) or appends one and sets `H+0x244` = 0 (the devote goes on the
+next update while signed in; the update runs in the game's subsystem update, called at `0x2e10c2e`; the ask and the
+answer's handler also need the game's online switch 13, `[[0x7c18670]]` virtual `+0xd8`);
+the terminal's deliveries reach it through `0x3473f10` (cargo) and `0x3473fa0` (crystals: `mov rcx,[rcx]` then the
+same). The mod's `paver 2000000+ID*10+K` delivers as this player and calls `0x3473fb0` per material.
+
+**The next live probe** (one copy, Episode 3 save, signed in to `coop-world`, `share_roads` off):
+
+1. Before the game loads, have another account devote 1000 of materials 0, 2 and 3 to **every** paver id (252 and
+   2031..2511; 64 entries per call, so three calls), so that whatever the game asks for has something from others.
+2. Wait for the first ask in the server log (`paver ask from ...`, about 5 s after sign-in), then 10 s, then `paver 0`.
+3. Read, for each paver asked: `answered 0:1000 ...` proves the answer was taken in; `ledger none` or `after P (level 1)`
+   names the gate; with `share F` and `room r > 0` the online pending (`+0x524`) of that material must have grown by
+   `min(r, 1000)`; with `room 0` it must not. A paver with room is the one to use for the `share_roads`-off two-copy
+   check and for the restart check (the `answered` totals stay after a reload).
+4. Send side: `paver 2000000+ID*10+2` on a paver of the current area, then the server log must show `paver materials
+   from <porter>: 1 entries` within a few seconds (only while signed in).
 
 #### Signs (`t`, Signboard)
 
@@ -7170,9 +7262,11 @@ no game run. Confidence as above: **high** for loads, stores, branches and table
 1. A delivery to a paver through its terminal: the `devoteHighwayResources` body (`ci`, `ri`, `n` as read above).
 2. Two copies on the server with `share_roads` **off**: one delivers metals to a paver the other has not finished; the
    other's next ask (within 300 s, or at once when the area connects) and its paver's `+0x248`/`+0x524` before and
-   after. Then the same after a restart of the second game (is the last `n` per key kept in its save, or does the whole
-   `n` come again, bounded by the cap). With `share_roads` on as well, check that the materials are not counted twice.
-3. Read `H+0x300`'s factor (`+0x14`) and dependent paver (`+0xc`) for a few pavers.
+   after. Then the same after a restart of the second game (static, 2026-11-17: the last `n` per key is kept in the
+   save, so nothing should come again). With `share_roads` on as well, check that the materials are not counted twice.
+   Pick the paver with the probe below ("Why an answer of the server changed nothing").
+3. Read `H+0x300`'s factor (`+0x14`) and dependent paver (`+0xc`) for a few pavers (the mod's `paver 0` prints them
+   since 2026-11-17).
 4. Place a sign while signed in: the `createObject` with `t`, `st` and `c`; then serve it to a second copy and read
    its online objects list (state of the `t` element) and whether the sign shows.
 5. Drop cargo and leave it while signed in: whether `addMissions` is sent, with which `mt`, `omt`, `b`; and the
