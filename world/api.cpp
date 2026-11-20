@@ -1,4 +1,5 @@
 #include "api.h"
+#include "voidouts.h"
 #include "idtag.h"
 #include "collection.h"
 #include <algorithm>
@@ -307,8 +308,8 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
     if(!me)return noticeTokenRefused();
     Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"event","not JSON");}
     const std::string kind=d.get("kind").string();
-    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","replay","bosslife"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||d.get("value").integer()>1000)
-        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, replay or bosslife, an integer key, a value 0..1000");
+    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","replay","bosslife","voidout"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||d.get("value").integer()>1000)
+        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, replay, bosslife or voidout, an integer key, a value 0..1000");
     const int64_t key=d.get("key").integer(),value=d.get("value").integer();
     // An order taken together (README, "Orders taken together"): kept per party, with where it was taken and what a
     // unit's hand-in left in its row; the rule `cargo` decides.
@@ -332,6 +333,13 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
     // A structure's level follows the structure (shared as the policy shares it); orders the cargo rule; the others are the enemies' rule.
     if(kind!="level"&&!orderKind(kind)&&policy_.enemies!="on")return refuse(403,"enemies-off","enemies are each player's own on this server");
 #endif
+    if(kind=="voidout"){
+        for(auto& x:d.get("place").items())place.push_back(x.real(std::nan("")));
+        for(auto& x:d.get("data").items())data.push_back(x.real(std::nan("")));
+#ifndef MUTANT_VOIDOUT_PAYLOAD
+        if(!voidouts::valid(key,value,place,data))return refuse(400,"voidout","a bounded crater place, radius, yaw and area are needed");
+#endif
+    }
     for(auto it=events_.begin();it!=events_.end();){if(now-it->second.at>eventKeep(std::get<0>(it->first)))it=events_.erase(it);else ++it;}
 #ifdef MUTANT_EVENTS_PARTY
     party=0;   // the mutant: one entry per order, whoever's run it was
@@ -348,7 +356,8 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
 #endif
     auto& e=events_[at];e.by=me->id;e.value=value;e.at=now;e.stamp=++stamps_;
     if(kind=="order"&&value==1&&e.leader.empty())e.leader=me->id;
-    if(orderKind(kind)){e.place=place;e.data=data;}
+    if(orderKind(kind)||kind=="voidout"){e.place=place;e.data=data;}
+    if(kind=="voidout"){dirty_=true;++changes_;}
     Value out=Value::object();out.set("format",1);return ok(out);
 }
 Reply World::eventRead(const std::string& token,const std::string& since,int64_t now){
@@ -383,8 +392,10 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
         if(!full&&e.second.stamp<=after)continue;
         if(list.items().size()>=BuiltFullMax)break;
         Value v=Value::object();v.set("kind",kind);v.set("key",std::get<1>(e.first));v.set("value",e.second.value);
-        if(orderKind(kind)){
-            v.set("party",std::get<2>(e.first));v.set("age",std::max<int64_t>(0,now-e.second.at));
+        if(orderKind(kind)||kind=="voidout"){
+            if(kind=="voidout"){if(auto* player=playerById(e.second.by))v.set("name",player->name);}
+            else v.set("party",std::get<2>(e.first));
+            v.set("age",std::max<int64_t>(0,now-e.second.at));
             if(!e.second.place.empty()){Value p=Value::array();for(double x:e.second.place)p.push(exact(x));v.set("place",p);}
             if(!e.second.data.empty()){Value p=Value::array();for(double x:e.second.data)p.push(exact(x));v.set("data",p);}}
         list.push(v);}

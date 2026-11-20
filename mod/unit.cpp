@@ -219,6 +219,10 @@ int main() {
       auto token=withKeys(online,"\"strand_notices\":true,\"strand_token\":\"abcDEF123\"");
       assert(!mod::parseConfig(token).groupCargo&&mod::parseConfig(withKeys(token,"\"group_cargo\":true")).groupCargo);
       assert(refused(withKeys(online,"\"group_cargo\":true"))&&refused(withKeys(game,"\"group_cargo\":true")));
+      assert(!mod::parseConfig(token).groupVoidouts&&mod::parseConfig(withKeys(token,"\"group_voidouts\":true")).groupVoidouts);
+      assert(!mod::parseConfig(withKeys(token,"\"group_voidouts\":false")).groupVoidouts);
+      assert(refused(withKeys(online,"\"group_voidouts\":true"))&&refused(withKeys(game,"\"group_voidouts\":true")));
+      assert(refused(withKeys(token,"\"group_voidouts\":1")));
       assert(mod::parseConfig(withKeys(token,"\"group_enemies\":true")).groupEnemies&&refused(withKeys(online,"\"group_enemies\":true")));
       assert(mod::parseConfig(withKeys(token,"\"group_enemies\":true,\"group_replays\":true")).groupReplays&&!mod::parseConfig(withKeys(token,"\"group_enemies\":true")).groupReplays);
       assert(refused(withKeys(token,"\"group_replays\":true")));   // without the world events

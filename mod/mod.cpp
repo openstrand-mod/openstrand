@@ -44,6 +44,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "carry_place.h"
 #include "passenger.h"
 #include "voidout.h"
+#include "groupvoidouts.h"
 #include "enemies.h"
 #include "enemy_poses.h"
 #include "mule_goal.h"
@@ -1828,7 +1829,7 @@ struct Runtime final:ds::Transport {
         helpPage->tick(helpHeld||modKey(mod::help::Key),cache.available&&!cache.gated&&gameEvent&&!gameEvent(),f,now);
     }
     void tickNotices(uint64_t now) {
-        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupReplays)return;
+        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupReplays&&!config.groupVoidouts)return;
 #ifndef MOD_FAKE_NETWORK
         if(!noticeApi&&!noticeTried){
             auto* sp=&*sampler;if(!noticeJob.ready([sp]{return mod::notice::nativeApi(*sp);}))return;   // checked beside the game
@@ -1841,7 +1842,7 @@ struct Runtime final:ds::Transport {
         if(!noticeApi)return;
         if(noticeTest){noticeTest=false;note(noticeApi->show(u"Co-op mod: test notice.",mod::notice::PlainIcon)?"NOTICE test shown\n":"NOTICE test refused: no info log now\n");}
 #ifndef MOD_MUTANT_STRAND_PARTNER
-        if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays)return;
+        if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupVoidouts)return;
 #else
         if(!config.notices&&!config.testMode.on)return;   // the mutant: strand lines only beside the partner's notices
 #endif
@@ -1857,6 +1858,8 @@ struct Runtime final:ds::Transport {
         pingLines.clear();
         for(auto& line:orderLines)notices->strand(line,now);   // orders taken together (tickGroupOrders), finished like the strand's
         orderLines.clear();
+        for(auto& line:voidLines)notices->strand(line,now);
+        voidLines.clear();
         if(strandPoller&&config.strandNotices){for(auto& row:strandPoller->logs())note(row.c_str());for(auto& line:strandPoller->lines())notices->strand(line,now);}
 #ifdef MOD_MUTANT_OFFER_LINES
         else if(strandPoller){for(auto& line:strandPoller->lines())notices->strand(line,now);}
@@ -3340,7 +3343,7 @@ struct Runtime final:ds::Transport {
     // The server's world events (`…/coop/events`): one courier for every group feature that says or reads them (the
     // enemies, levels and timefall with group_enemies; orders with group_orders; boss replays with group_replays); each
     // takes its own copy of the reads.
-    std::vector<mod::groupevents::Answer> enemyReads,orderReads,replayReads;
+    std::vector<mod::groupevents::Answer> enemyReads,orderReads,replayReads,voidReads;
     mod::groupevents::Courier* groupCourier(){
         if(!enemyCourier){
             auto at=serverAt();if(!at)return nullptr;
@@ -3352,11 +3355,12 @@ struct Runtime final:ds::Transport {
             if(config.groupEnemies)note("ENEMYSRV on: MULEs down and camps alarmed are shared through the server\n");
             if(config.groupOrders)note("GROUPORDER on: standard orders are taken together by the players at one terminal, through the server\n");}
         for(auto& a:enemyCourier->reads()){
+            if(config.groupVoidouts)voidReads.push_back(a);
             if(config.groupOrders)orderReads.push_back(a);
             if(config.groupReplays)replayReads.push_back(a);
             if(config.groupEnemies)enemyReads.push_back(std::move(a));}
         auto cap=[](std::vector<mod::groupevents::Answer>& v){if(v.size()>32)v.erase(v.begin(),v.end()-32);};   // a consumer that cannot take them yet
-        cap(enemyReads);cap(orderReads);cap(replayReads);
+        cap(enemyReads);cap(orderReads);cap(replayReads);cap(voidReads);
         return enemyCourier.get();
     }
     // --- Orders taken together in group play (grouporders.h): with group_orders, a standard order taken at a terminal
@@ -3403,6 +3407,30 @@ struct Runtime final:ds::Transport {
             case mod::grouporders::Line::DoneByOther:orderLines.push_back(u"A porter on your order completed it.");break;
             case mod::grouporders::Line::GivenUpByLeader:orderLines.push_back(u"The porter who took your order gave it up.");break;}
         if(orderLines.size()>8)orderLines.erase(orderLines.begin(),orderLines.end()-8);
+    }
+    // Persistent group craters, independently opt-in; reads survive loading/private-room gates.
+    mod::groupvoidouts::Group groupVoids;std::vector<std::u16string> voidLines;
+    std::function<uint32_t()> groupVoidArea;uint64_t groupVoidAt=0;bool groupVoidTried=false;
+    void tickGroupVoidouts(uint64_t now){
+        if(!config.groupVoidouts||!sampler)return;
+        auto* courier=groupCourier();if(!courier)return;
+        groupVoids.hear(std::exchange(voidReads,{}),now);
+        if(now<groupVoidAt+1000||!cache.available||cache.gated||inEvent)return;
+        groupVoidAt=now;
+        if(!groupVoidTried){groupVoidTried=true;try{
+            voidAdd=mod::voidout::nativeAdd(*sampler,[this](const std::string& row){note(row.c_str());});
+            groupVoidArea=mod::voidout::nativeArea(*sampler);
+        }catch(const std::exception& e){note((std::string("VOIDOUTSRV unavailable: ")+e.what()+"\n").c_str());}}
+        if(!voidAdd||!groupVoidArea)return;
+        auto anchor=anchorNow();if(!anchor.entity||!anchor.pose.available)return;
+        uint64_t manager=0;if(!sampler->read(sampler->base+0x7bee060,&manager,8)||!manager)return;
+        auto step=groupVoids.step(mod::voidout::read(*sampler,sampler->base,true),anchor.entity^manager,groupVoidArea(),
+            mod::puppet::transform(anchor.pose).position,now,voidAdd);
+        for(auto& e:step.say)note(("VOIDOUTSRV a crater appeared here -> server, key "+std::to_string(e.key)+"\n").c_str());
+        if(step.added)note(("VOIDOUTSRV "+std::to_string(step.added)+" other players' craters queued here\n").c_str());
+        courier->send(std::move(step.say));
+        for(auto& name:step.names){auto clean=mod::nametag::fromUtf8(name);if(clean.empty())clean=u"A porter";voidLines.push_back(clean+u" voided out nearby.");}
+        if(voidLines.size()>8)voidLines.erase(voidLines.begin(),voidLines.end()-8);
     }
     void tickGroupEnemies(uint64_t now){
         if(!config.groupEnemies||config.strandToken.empty()||!sampler)return;
@@ -4592,7 +4620,7 @@ struct Runtime final:ds::Transport {
             if(twin&&gameContext)tickStructures(now);
             stage="enemies";stages.enter("enemies",mod::nowUs());
             if(twin&&gameContext)tickEnemies(now);
-            if(gameContext){tickGroupEnemies(now);tickGroupOrders(now);tickGroupReplays(now);tickGroupRoads(now);}
+            if(gameContext){tickGroupEnemies(now);tickGroupVoidouts(now);tickGroupOrders(now);tickGroupReplays(now);tickGroupRoads(now);}
             if(twin&&gameContext)tickEnemyPositions(now);
             if(gameContext)tickMuleGoto(now);
             stage="bts";stages.enter("bts",mod::nowUs());

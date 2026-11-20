@@ -28,7 +28,7 @@ MONO := ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed2551
 KEYS := identity.cpp identity.h signatures.cpp signatures.h $(MONO) ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h
 build/identity-test: identity_test.cpp $(KEYS) | build
 	$(CXX) $(FLAGS) identity_test.cpp identity.cpp signatures.cpp $(MONO) -o $@
-API := api.cpp api.h relay.h presence.h ../core/relay.h ../core/broadcast.h $(KEYS)
+API := api.cpp api.h voidouts.h relay.h presence.h ../core/relay.h ../core/broadcast.h $(KEYS)
 build/front-test: front_test.cpp front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) front_test.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/api-test: api_test.cpp front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
@@ -135,3 +135,13 @@ all: build/coop-world.exe
 clean:
 	rm -rf build
 .PHONY: test all clean linux FORCE
+
+VOIDOUT_SOURCES = voidouts_test.cpp ../mod/groupvoidouts.cpp ../mod/groupevents.cpp ../mod/voidout.cpp ../mod/discovery.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+build/voidouts-test: $(VOIDOUT_SOURCES) voidouts.h world.h ../mod/groupvoidouts.h ../mod/groupevents.h ../mod/voidout.h | build
+	$(CXX) $(FLAGS) $(VOIDOUT_SOURCES) -o $@
+voidouts-test: build/voidouts-test
+	./build/voidouts-test
+test: voidouts-test
+.PHONY: voidouts-test
+
+$(addprefix build/,world-test policy-test curate-test highway-test names-test link-test): voidouts.h
