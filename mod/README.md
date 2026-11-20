@@ -1743,8 +1743,14 @@ for another player's gesture as his sample arrives (in group play), `GESTURE see
 
 Tests: `gestures_test.cpp` (the keys and messages, the busy porter, the pace, the watch, and a gesture through the mirror:
 the frames of the gesture action's entry gathered and planned for a body, a short one between two sends, the type never
-blended; another player's gesture seen once), eight mutants (`GESTURES_TABLE`, `_BUSY`, `_GAP`, `_UNREAD`, `_SEEN`,
-and the mirror's `CONTROLS_SHORT`, `_ROSE`, `_PULSE_HELD`); the config rule in `unit.cpp` (`CONFIG_GESTURES`); the F1 line in `help_test.cpp`; `test_gestures.py`: the
+blended; another player's gesture seen once; a late observation cannot count as played), eleven mutants (`GESTURES_TABLE`,
+`_BUSY`, `_GAP`, `_MINUTE`, `_UNREAD`, `_SEEN`, `_WATCH_LATE`, and the mirror's `CONTROLS_SHORT`, `_ROSE`,
+`_PULSE_HELD`, `_BLEND_KINDS`); `gestures_group_test.cpp` sends gathered controls through the real broadcast clients and
+relay in memory, on independent clocks: two nearby receivers get the flag, type, variant and entry once, including
+when a receiving tick skips the complete gesture; a receiver at 100 m still gets presence and no animation. Three
+mutants (`RELAY_BCAST_ANIMATION_FAR`, `CONTROLS_SHORT`, `CONTROLS_PULSE_HELD`) must fail it.
+`make -j2 gestures-test` runs these tests and mutants (`MUTANT_JOBS=2` limits mutant builds too).
+The config rule in `unit.cpp` (`CONFIG_GESTURES`); the F1 line in `help_test.cpp`; `test_gestures.py`: the
 fake world's porter (the message recorded, the gesture played for 1.2 s): NumPad 1 asked and played with type 4, NumPad 2
 refused while gesturing, NumPad 3 asked and played with type 3, none during a game event, nothing without the key; the
 mutant build `fake-gestures-event.so` (asks during a game event) fails it.
@@ -1753,6 +1759,18 @@ Not run in a game. A live run must check: that each key starts the gesture actio
 each one looks like and that it ends (by itself, or when the player moves), that nothing else changes (no camera left
 moved, no game state), and that the other game's body plays it (its `Is_InGameGesture` and `InGameGesture_Type` read
 back). Not in the launcher's group config until a live run has named them.
+
+For the live check, deploy the same rebuilt mod and proxy to both copies; enable `gestures`, `game_thread`,
+`puppet_probe` and `partner_animation` in both, with `relay_mode` `broadcast` and `others` on. Stand outdoors within
+10 m of each other, with no vehicle, weapon or other action active. Drive the sender through its stamped `pad.script`:
+`key x61 250` (NumPad 1); repeat separately for `x62` through `x65` after the porter has finished the previous gesture
+and at least 2 s have passed. Read the sender's `GESTURE N asked` and watch result, and the receiver's `GESTURE seen
+from NAME` line for the body's address. Read back that body's animation records: `Is_InGameGesture`,
+`InGameGesture_Type` and `Temporary_Float0` should match the sender at the receiver's presence delay, and the flag must
+clear on both after cancellation or completion. Record each pose's appearance and any camera change. Repeat a key
+while gesturing (refused), during a cutscene (refused), and with the option off (no requests). Walk the receiver beyond
+the server's animation distance (50 m by default): no new gesture animation should arrive there. A received log line
+alone does not establish that the body's network played it.
 
 ## Shout, scan and vitals for the partner (`partner_shout`, `partner_scan`, `partner_vitals`, off by default)
 

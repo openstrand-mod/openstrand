@@ -28,6 +28,7 @@ void table(){
         CHECK(g.key==0x61+i&&gestures::forKey(g.key)==&g&&gestures::indexOf(&g)==int(i));
         CHECK(seen.insert({g.message,g.arg}).second);}
     CHECK(!gestures::forKey(0x60)&&!gestures::forKey(0x66)&&!gestures::forKey('B')&&!gestures::forKey('L')&&gestures::indexOf(nullptr)==-1);
+    gestures::Gesture unrelated{};CHECK(gestures::indexOf(&unrelated)==-1);
     auto& t=gestures::Table;
     CHECK(t[0].message==0x26c38479u&&t[0].kind==7&&t[0].type==4.f);
     CHECK(t[1].message==0x46fe4b26u&&t[1].arg==0&&t[2].arg==1&&t[3].arg==2&&t[1].kind==6&&t[3].type==3.f);
@@ -65,6 +66,9 @@ void watching(){
     w.requested(0,5000);CHECK(!w.sample(Bits{},f,6999));o=w.sample(Bits{},f,7000);
     CHECK(o&&!o->played&&o->gesture==0&&gestures::line(*o).rfind("GESTURE 1 not played within 2000 ms",0)==0);
     w.requested(0,8000);w.requested(4,8500);o=w.sample(bits({"Is_InGameGesture"}),f,8600);CHECK(o&&o->gesture==4&&o->afterMs==100);
+    // A stalled tick or unreadable controls cannot credit an unrelated, later gesture to the old request.
+    w.requested(0,9000);o=w.sample(bits({"Is_InGameGesture"}),f,11001);
+    CHECK(o&&!o->played&&o->afterMs==2001&&!w.pending());
 }
 void seen(){
     gestures::Seen s;ds::Animation a;unsigned on=boolIndex("Is_InGameGesture"),type=floatIndex("InGameGesture_Type");
