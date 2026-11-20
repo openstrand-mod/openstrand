@@ -307,8 +307,8 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
     if(!me)return noticeTokenRefused();
     Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"event","not JSON");}
     const std::string kind=d.get("kind").string();
-    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","replay","bosslife"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||d.get("value").integer()>1000)
-        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, replay or bosslife, an integer key, a value 0..1000");
+    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","replay","bosslife","supply"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||d.get("value").integer()>1000)
+        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, replay, bosslife or supply, an integer key, a value 0..1000");
     const int64_t key=d.get("key").integer(),value=d.get("value").integer();
     // An order taken together (README, "Orders taken together"): kept per party, with where it was taken and what a
     // unit's hand-in left in its row; the rule `cargo` decides.
@@ -328,9 +328,22 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
         if(!numbers("place",place,3,1e7)||(!place.empty()&&place.size()!=3)||!numbers("data",data,EventDataMax,1e10))
             return refuse(400,"event","place is three numbers, data at most three");
     }
+    // What a player put into a structure (README, "Materials and repairs on shared structures"): his own entry per
+    // structure (the party is his number, not the game's), six material and six repair counts; shared while what he
+    // puts into pavers would be (contributes).
+    if(kind=="supply"){
+#ifndef MUTANT_EVENTS_SUPPLY_RULE
+        if(!contributes(*me))return refuse(403,"supply-off","what you put into structures is not shared on this server");
+#endif
+        const Value& v=d.get("data");
+        if(v.kind()!=json::Value::Array||v.items().size()!=SupplyCounts)return refuse(400,"event","supply data is twelve counts");
+        for(auto& x:v.items()){if(!x.isInt()||x.integer()<0||x.integer()>SupplyCountMost)return refuse(400,"event","supply counts are whole numbers 0..1000000");data.push_back(double(x.integer()));}
+        party=supplyParty(me->id);
+    }
 #ifndef MUTANT_EVENTS_OFF
-    // A structure's level follows the structure (shared as the policy shares it); orders the cargo rule; the others are the enemies' rule.
-    if(kind!="level"&&!orderKind(kind)&&policy_.enemies!="on")return refuse(403,"enemies-off","enemies are each player's own on this server");
+    // A structure's level and what was put into it follow the structure (shared as the policy shares it); orders the
+    // cargo rule; the others are the enemies' rule.
+    if(kind!="level"&&kind!="supply"&&!orderKind(kind)&&policy_.enemies!="on")return refuse(403,"enemies-off","enemies are each player's own on this server");
 #endif
     for(auto it=events_.begin();it!=events_.end();){if(now-it->second.at>eventKeep(std::get<0>(it->first)))it=events_.erase(it);else ++it;}
 #ifdef MUTANT_EVENTS_PARTY
@@ -341,6 +354,15 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
     if(events_.size()>=EventsMax&&!events_.count(at))return refuse(429,"event-limit","too many world events now");
 #endif
     auto found=events_.find(at);
+    if(kind=="supply"){
+        size_t mine=0;for(auto& e:events_)if(std::get<0>(e.first)=="supply"&&e.second.by==me->id)++mine;
+#ifndef MUTANT_EVENTS_SUPPLY_UNLIMITED
+        if(found==events_.end()&&mine>=SupplyPerPlayer)return refuse(429,"supply-limit","you have put things into too many structures here");
+#endif
+        // The same counts again (a game says its totals after every start): kept, and nobody reads them again.
+        if(found!=events_.end()&&found->second.data==data){found->second.at=now;Value out=Value::object();out.set("format",1);return ok(out);}
+        dirty_=true;
+    }
 #ifndef MUTANT_EVENTS_LEADER
     // Only who started a party says its start again or gives it up for everyone in it; the others say a success or a unit.
     if(kind=="order"&&found!=events_.end()&&!found->second.leader.empty()&&found->second.leader!=me->id&&(value==1||value==3))
@@ -349,6 +371,7 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
     auto& e=events_[at];e.by=me->id;e.value=value;e.at=now;e.stamp=++stamps_;
     if(kind=="order"&&value==1&&e.leader.empty())e.leader=me->id;
     if(orderKind(kind)){e.place=place;e.data=data;}
+    if(kind=="supply")e.data=data;
     Value out=Value::object();out.set("format",1);return ok(out);
 }
 Reply World::eventRead(const std::string& token,const std::string& since,int64_t now){
@@ -373,7 +396,10 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
     Value list=Value::array();
     for(auto& e:events_){
         const std::string& kind=std::get<0>(e.first);
-        if(orderKind(kind)?!orders:(!on&&kind!="level"))continue;
+        if(orderKind(kind)?!orders:(!on&&kind!="level"&&kind!="supply"))continue;
+#ifndef MUTANT_EVENTS_SUPPLY_RULE
+        if(kind=="supply"){const Player* by=playerById(e.second.by);if(!by||!contributes(*by))continue;}   // whatever stops him now stops what he put in before
+#endif
 #ifndef MUTANT_EVENTS_OWN
         if(e.second.by==myId)continue;
 #endif
@@ -387,6 +413,7 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
             v.set("party",std::get<2>(e.first));v.set("age",std::max<int64_t>(0,now-e.second.at));
             if(!e.second.place.empty()){Value p=Value::array();for(double x:e.second.place)p.push(exact(x));v.set("place",p);}
             if(!e.second.data.empty()){Value p=Value::array();for(double x:e.second.data)p.push(exact(x));v.set("data",p);}}
+        if(kind=="supply"){v.set("party",std::get<2>(e.first));Value p=Value::array();for(double x:e.second.data)p.push(exact(x));v.set("data",p);}
         list.push(v);}
     Value out=Value::object();out.set("format",1);out.set("on",on);out.set("orders",orders);out.set("version",epoch_+"-"+std::to_string(stamps_));out.set("full",full);out.set("wait_ms",EventWaitMs);out.set("events",list);
     return ok(out);

@@ -218,8 +218,49 @@ static void orders(){
     Server calm("friends",{"enemies=off"});calm.signIn("cid","Cid");auto tm=calm.token("cid");
     CHECK(calm.raw("POST","/s3cret/coop/events",R"({"kind":"order","key":5,"value":1,"party":3})",{{"x-coop-token",tm}}).status==200);
 }
+// What players put into structures (kind supply): one entry per structure and player, twelve counts, never one's own,
+// the same counts again wake nobody, while he may contribute (the paver rule), kept with the world, half a year.
+static void supply(){
+    Server s;auto ann=s.signIn("ann","Ann");s.signIn("bob","Bob");s.signIn("cid","Cid");auto ta=s.token("ann"),tb=s.token("bob"),tc=s.token("cid");(void)ann;
+    auto say=[&](const std::string& t,const std::string& body){return s.raw("POST","/s3cret/coop/events",body,{{"x-coop-token",t}}).status;};
+    auto read=[&](const std::string& t,const std::string& since=""){auto r=s.raw("GET","/s3cret/coop/events"+(since.empty()?std::string():"?since="+since),"",{{"x-coop-token",t}});
+        CHECK(r.status==200);return r.status==200?json::parse(r.body):json::Value();};
+    auto counts=[](int a,int r){std::string d="[";for(int i=0;i<12;++i)d+=std::to_string(i==0?a:i==7?r:0)+(i<11?",":"]");return d;};
+    auto body=[&](int64_t key,int a,int r){return "{\"kind\":\"supply\",\"key\":"+std::to_string(key)+",\"value\":0,\"data\":"+counts(a,r)+"}";};
+    auto supplies=[](const json::Value& d){std::vector<json::Value> out;for(auto& e:d.get("events").items())if(e.get("kind").string()=="supply")out.push_back(e);return out;};
+    CHECK(say(ta,R"({"kind":"supply","key":7,"value":0})")==400&&say(ta,R"({"kind":"supply","key":7,"value":0,"data":[1,2,3]})")==400);
+    CHECK(say(ta,R"({"kind":"supply","key":7,"value":0,"data":[1,2,3,4,5,6,7,8,9,10,11,-1]})")==400&&say(ta,R"({"kind":"supply","key":7,"value":0,"data":[1,2,3,4,5,6,7,8,9,10,11,1.5]})")==400);
+    CHECK(say(ta,R"({"kind":"supply","key":7,"value":0,"data":[1,2,3,4,5,6,7,8,9,10,11,1000001]})")==400);
+    CHECK(say(ta,body(77,100,0))==200&&say(tc,body(77,40,5))==200&&say(ta,body(78,1,0))==200);
+    auto b=supplies(read(tb));CHECK(b.size()==3);
+    std::map<int64_t,int64_t> parties;for(auto& e:b){parties[e.get("party").integer()]++;CHECK(e.get("data").items().size()==12&&e.get("party").integer()>=1);}
+    CHECK(parties.size()==2&&parties.count(supplyParty("x"))==0);           // one number per player, the same for each structure
+    CHECK(supplies(read(ta)).size()==1&&supplies(read(ta))[0].get("data").items()[0].integer()==40);   // never his own
+    // The same counts again: nobody reads them again; new counts replace his entry.
+    const std::string v=read(tb).get("version").string();
+    CHECK(say(ta,body(77,100,0))==200&&supplies(read(tb,v)).empty());
+    CHECK(say(ta,body(77,150,3))==200);
+    {auto n=supplies(read(tb,v));CHECK(n.size()==1&&n[0].get("key").integer()==77&&n[0].get("data").items()[0].integer()==150&&n[0].get("data").items()[7].integer()==3);}
+    // Whatever the enemies rule says.
+    {Server off("friends",{"enemies=off"});off.signIn("dee","Dee");auto td=off.token("dee");
+     CHECK(off.raw("POST","/s3cret/coop/events",body(1,1,0),{{"x-coop-token",td}}).status==200);}
+    // Kept with the world: a restart lists them again.
+    {Server t;t.w.restore(s.w.snapshot());auto tb2=t.token("bob");auto r=t.raw("GET","/s3cret/coop/events","",{{"x-coop-token",tb2}});
+     CHECK(r.status==200&&supplies(json::parse(r.body)).size()==3);}
+    // A player who may no longer build here: refused, and what he put in before is not listed.
+    {Policy p=presetPolicy("friends");p.identity="none";p.build="nobody";s.w.setPolicy(p);
+     CHECK(say(ta,body(79,1,0))==403&&supplies(read(tb)).empty());
+     p.build="everyone";s.w.setPolicy(p);CHECK(supplies(read(tb)).size()==3);}
+    // Half a year after it was last said, an entry is gone.
+    s.now+=SupplyKeepSeconds-5;ta=s.token("ann");tb=s.token("bob");tc=s.token("cid");CHECK(say(ta,body(77,150,3))==200);   // said again: kept
+    s.now+=10;ta=s.token("ann");tb=s.token("bob");
+    {auto left=supplies(read(tb));CHECK(left.size()==1&&left[0].get("key").integer()==77);}
+    // At most SupplyPerPlayer structures a player: one more is refused, his old ones still change.
+    for(size_t i=1;i<SupplyPerPlayer;++i)if(say(ta,body(1000+int64_t(i),1,0))!=200){CHECK(false);break;}
+    CHECK(say(ta,body(999999,1,0))==429&&say(ta,body(77,151,3))==200);
+}
 int main(){
-    reads();held();cargo();events();orders();
+    reads();held();cargo();events();orders();supply();
     if(failures){std::fprintf(stderr,"%u built oracle failures\n",failures);return 1;}
     std::puts("built oracles passed");return 0;
 }
