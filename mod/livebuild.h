@@ -10,6 +10,7 @@
 //
 // Game-free here: the answer, the kinds, the rotation, and the plan (what to build, what to take down, when to give up).
 #include "structures.h"
+#include "structure_social.h"
 #include <array>
 #include <atomic>
 #include <condition_variable>
@@ -27,7 +28,7 @@ constexpr double NearMetres=2000;          // only structures within this of the
 constexpr unsigned BuildsPerStep=4;        // at most this many asked of the game in one step
 constexpr unsigned TriesPerPiece=3;        // a structure the game does not keep after this many asks is given up
 constexpr uint64_t RetryMs=10000;          // how long an asked structure has to appear before it is asked again
-struct Piece { std::string id; uint8_t type=0; structures::Transform at; };
+struct Piece { std::string id; uint8_t type=0; structures::Transform at; structure_social::Metadata social; };
 struct Answer { bool read=false,full=false,more=false; std::string version; uint64_t waitMs=3000;
                 std::vector<Piece> pieces; std::vector<std::string> removed; unsigned skipped=0; };
 // The Net construction type for a server letter (`st` "30" picks the 30 m bridge); 0 for a kind the mod does not build.
@@ -46,6 +47,7 @@ public:
     // What to do now: records the game holds, the porter's place (when known), the time.
     Step step(const std::vector<Seen>& records,const std::array<double,3>& porter,bool porterKnown,uint64_t now);
     size_t wanted() const {return wanted_.size();}
+    const Piece* find(const std::string& id) const {auto p=wanted_.find(id);return p==wanted_.end()?nullptr:&p->second;}
     bool idle() const {return wanted_.empty()&&drop_.empty();}
     const std::string& since() const {return version_;}
 private:
