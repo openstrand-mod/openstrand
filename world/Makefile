@@ -44,6 +44,11 @@ build/built-test: built_test.cpp front.cpp front.h $(API) $(LINK) world.cpp worl
 	$(CXX) $(FLAGS) built_test.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/notices-test: notices_test.cpp front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) notices_test.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+# Footpaths walked together (README "Footpaths walked together"): the game's roads stored, chosen, faded and served.
+build/footpaths-test: footpaths_test.cpp front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
+	$(CXX) $(FLAGS) footpaths_test.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+# world.cpp includes the footpaths' logic (footpaths.h) and its part of the World (footpaths_world.h).
+build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/footpaths-test build/coop-world build/coop-world-linux build/coop-world.exe: footpaths.h footpaths_world.h
 # Kick and ban (README "Kick and ban"): the owner's calls end a player's sessions and passes; a ban refuses new ones.
 build/ban-test: ban_test.cpp front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) ban_test.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
@@ -96,7 +101,7 @@ build/coop-world.exe: $(SERVER) | build
 ../mod/build/coop-swarm: FORCE
 	$(MAKE) -C ../mod build/coop-swarm
 FORCE:
-test: build/chat-test build/map-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/built-test build/ban-test build/challenges-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/coop-world ../mod/build/coop-swarm build/collection-test build/collections-test
+test: build/chat-test build/map-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/built-test build/ban-test build/footpaths-test build/challenges-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/coop-world ../mod/build/coop-swarm build/collection-test build/collections-test
 	./build/identity-test
 	./build/collection-test 3000
 	./build/collections-test
@@ -114,6 +119,7 @@ test: build/chat-test build/map-test build/serverworld-test build/identity-test 
 	./build/notices-test
 	./build/built-test
 	./build/ban-test
+	./build/footpaths-test
 	$(MAKE) challenges-test
 	./build/limits-test
 	./build/keys-test

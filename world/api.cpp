@@ -60,6 +60,9 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
                             value=="owner"?"Only the server's owner imports collections here.":"Any player may import a collection (a shared group of structures) here.";
     if(key=="import_cost")return value=="materials"?"What an imported structure carried in materials is recorded with it (nothing is taken yet).":
                                  "Importing a collection costs nothing.";
+    if(key=="footpaths")return value=="nobody"?"The paths you walk stay in your own world.":value=="members"?"The paths members walk show in the other players' worlds; the most walked first.":
+                               "The paths players walk show in the other players' worlds; the most walked first.";
+    if(key=="footpath_days")return value=="0"?"A walked path never fades.":"A walked path fades after "+value+" days unless it is walked again.";
     return key+" "+value;
 }
 json::Value World::apiPolicy(int64_t now) const {

@@ -1080,6 +1080,19 @@ before (kept per server in `roads-given-<hash>.txt` beside the config), never pa
 (2026-11-20): the game asks the server once, as the world loads; five pavers were given the stand-in's materials and
 one reached its road.
 
+**Footpaths walked together** (`group_footpaths`, opt-in; needs `online_server`, `strand_token` and `game_thread`, no
+peer): the game itself uploads the path its porter walked between two of its locations and asks the server for other
+porters' walks near him (`../world/README.md`, "Footpaths walked together"), but only once after it signs in or loads and
+then as its porter moves between places, at most every five minutes. The mod reads the server's `…/coop/footpaths` (a
+thread of its own, every 10 s) and, when other players walked new paths since its last read, sets the road manager's
+own ask-again byte (`[[image+0x7bfa148]+0x628]+0x3611`, the byte the game's reset sets) while the manager is idle
+(state `+0x3038` 0), at most once a minute; the game's next idle tick then asks for the walks of the porter's area and
+fetches the new ones. Before the first write the game's code that reads, clears and sets that byte and reads the state
+is checked byte for byte (`groupfootpaths.h`, `Checked`); nothing is called. Log lines `FOOTPATH`. Tests
+`groupfootpaths_test.cpp` (mutants CODE, STATE, BUSY, FULL, COOLDOWN); config mutant CONFIG_GROUP_FOOTPATHS. Built and
+tested without a game (2026-11-20); not run live. Not in the launcher's group config yet: whether the game draws a
+received walk is unknown (`game_offsets.md`, "Footpaths: the roads porters walk").
+
 **Structure levels** (with `group_enemies`, the same events, kind `level`, kept a month on the server): the game tells its
 server nothing when its porter upgrades another player's structure (probe 2026-11-20), so every 2 s the mod compares
 the levels of the structures that have an online id; a rise here is said under the hash of that id, and another
