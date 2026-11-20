@@ -628,7 +628,8 @@ hands it only datagrams from that address and calls `tick(now)` with its monoton
   PUBLISH: one a tick at most, presence at most 20 a second on a change that shows on the wire and every 500 ms
   unchanged, an animation sample at most every 50 ms (an unchanged one every 500 ms) whose pulses are merged into the
   next if it is replaced before it went, the teleport flag on the next PUBLISH with presence only. Nothing while
-  offline, alone or gated. `setState(kind, bytes)` makes a new version when the bytes change and sends it at once, and
+  offline or gated. Alone it publishes nothing by default; `ClientConfig::soloPresence` enables a presence-only
+  sample every 500 ms for server travel statistics, without animation. `setState(kind, bytes)` makes a new version when the bytes change and sends it at once, and
   again after every WELCOME that shows the server holds another version.
 - **Down.** The roster as in version 1 (`takeEvents`, `nearby`). FRAME entries from a source not in the roster are
   dropped (`unknown`). Per source, as the core does per session: order (a later sequence and a later stamp), a stamp

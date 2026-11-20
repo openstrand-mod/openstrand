@@ -129,6 +129,8 @@ struct RelayConfig {
     std::function<void(uint64_t id,uint32_t area,const std::array<double,3>& position,bool haveYaw,double yaw,const std::string& name)> spotted;
     // Set: called from a tick when the names of the players on this server change, and once at the first tick, sorted,
     // one entry a player ("" for no name). Not linked servers' players. For the policy's `online` (World::setOnline).
+    std::function<void(uint64_t,uint64_t,uint32_t)> liked; // accepted player-to-player like, giver/receiver/serial
+    std::function<void(uint64_t,uint32_t,const std::array<double,3>&,uint16_t,uint64_t)> travelled; // accepted local presence samples only
     std::function<void(std::vector<std::string>)> online;
     // Set: what the server holds for a broadcast player (asked at each of his HELLOs): his choice, his friends, his cap.
     std::function<RelayViewer(uint64_t id)> viewer;

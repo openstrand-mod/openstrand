@@ -1654,3 +1654,37 @@ The Windows server writes UTF-8 session logs to
 `--max-log-mb N` sets the startup pruning budget (5–2000, default 200).
 Existing `--log` output is unchanged. Windows unhandled exceptions create a
 crash marker and a small minidump. See [shared diagnostics](../common/README.md).
+
+## Player statistics
+
+Built and tested without a game; not run live. `GET [/PREFIX]/coop/stats` takes the mod's notice token in
+`X-Coop-Token`. It returns `format:1`, `others`, `top:5` and `boards`: each has `stat`, `label`, the top five
+`leaders` (`name`, `value`, `rank`, `own`), and the requesting player's `me` line even outside the top five.
+There are no account keys, tokens, addresses, coordinates or Steam ids in this answer.
+
+The policy setting `stats=everyone|own` controls visibility: friends defaults to `everyone`; solo and public default
+to `own`. Under `own`, leaders are empty and the own line has rank zero (no information about other players).
+Change it with `coop-world policy --data world.json --set stats=everyone`, or the owner's existing policy API.
+The P server page reads this route with the launcher-issued notice token; older servers still show their policy.
+
+Counters start at zero on upgrade and belong to this server, rather than a player's ordinary save. Accepted reports
+count orders taken together, successful deliveries together and individual units handed in, structures uploaded,
+reports of structures raised to each level 1–3, likes given/received on local structures and pavers and accepted nearby player likes, road material
+amounts, cargo set down/taken and MULEs downed (including defeat kind zero). Structure deletions and withdrawals do
+not subtract from lifetime totals. Imported structures and pre-existing likes do not inflate the counters. A newly
+offered older structure counts as an upload; its original build time and initial level are unknown. Orders completed
+alone and events the mod does not report are unknown. Counts describe accepted reports, not an anti-cheat ranking.
+
+Walking/driving distance (centimetres) and active time (milliseconds) use accepted broadcast presence samples.
+Player keys (`identity=keys`) are required for travel and nearby player likes to bind relay ids to accounts; display names are never used to guess.
+The mod sends presence without animation at most twice a second while alone, so meeting somebody is not required.
+Travel skips gaps over five seconds, area changes, private-room/teleport flags, changes between foot and vehicle,
+and implausible speeds (15 m/s walking, 100 m/s driving). Time covers contiguous reported world presence, excluding
+menus, disconnections and private rooms. Travel baselines are not saved: a restart does not join two journeys.
+
+Storage is fixed counters per existing player (bounded by `MaxAccounts`), each saturating at 10^12, plus at most 256
+replay markers per player for order/unit/MULE/level events and nearby likes. Both are saved in the player's `stats` field in the world
+file; malformed counters/markers refuse loading. Marker eviction bounds memory: a very old report replayed after
+its marker is evicted may count again. Gateway likes/material deliveries and cargo placements retain their existing
+retry semantics; they have no extra transaction id. No travel tracks are retained or exported to linked servers.
+Tests: `stats_test.cpp`, `broadcast_test.cpp`, and the stats mutants in `make test`.

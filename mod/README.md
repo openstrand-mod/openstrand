@@ -2714,3 +2714,17 @@ stay inside the corridor. The whole design, the formats and the server side: [..
 
 Tests: `route_test.cpp` (29 mutants), `test_route_world.py` (the fake world through the pad script, with the mutant
 build `fake-route-axes.so`), the config in `unit.cpp` (mutant CONFIG_ROUTE).
+
+### Players on the server page
+
+With `server_info` enabled, press **P** in the world and choose **Next page** past the server rules to reach
+**Players**: top five per server statistic and a separate **You** line with your rank, including outside the top
+five. The launcher must supply `strand_token`; without it or on an older server only the existing server pages
+appear. `stats=own` on the server shows your totals and says that other players' stats are private.
+
+The mod reads `/coop/stats` with its notice token under the configured prefix when P is pressed; a later press
+refreshes it. Values are the server's accepted reports, starting at zero when statistics are installed, rather than
+all progress in your save. Units and definitions are on the pages (distance in centimetres, time in milliseconds).
+See `../world/README.md`, “Player statistics”, for limits and what is unknown. `playerstats.*` bounds and sanitizes
+the pure page layout; unit tests, mutants and the fake-world P-page test run without a game. Built and tested
+without a game; not run live.

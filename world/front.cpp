@@ -66,6 +66,10 @@ Reply Front::handle(const Request& r,int64_t now){
         if(r.method=="POST")return world_.chatSay(t,r.body,now);
         return notFound();}
     // The other players for the map (world.h mapRead): the same token.
+    if(path=="/coop/stats"){
+        if(r.method!="GET")return notFound();
+        auto token=r.headers.find("x-coop-token");
+        return world_.statsRead(token==r.headers.end()?std::string():token->second,now);}
     if(path=="/coop/map"){
         if(r.method!="GET")return notFound();
         auto token=r.headers.find("x-coop-token");

@@ -454,13 +454,15 @@ static void marks(){
 // his presence, a player of the other mode without one; about once a second each.
 static void spots(){
     RelayConfig config;std::map<uint64_t,std::vector<std::tuple<std::array<double,3>,bool,double,uint64_t>>> got;Sim* sim=nullptr;
+    size_t travelSamples=0;config.travelled=[&](uint64_t id,uint32_t,const std::array<double,3>& at,uint16_t flags,uint64_t){if(id==1){++travelSamples;CHECK(flags==ds::Sprint&&distance(at,{50,3,-20})<0.02);}};
     config.spotted=[&](uint64_t id,uint32_t,const std::array<double,3>& at,bool haveYaw,double yaw,const std::string&){got[id].emplace_back(at,haveYaw,yaw,sim->now);};
-    Sim s(config);sim=&s;auto& a=s.add(1,"Ann",{50,0,-20});a.pose=[](double){ds::State x;x.position={50,3,-20};x.yaw=-2.25;x.action=3;return x;};
+    Sim s(config);sim=&s;auto& a=s.add(1,"Ann",{50,0,-20});a.pose=[](double){ds::State x;x.position={50,3,-20};x.yaw=-2.25;x.action=3;x.flags=ds::Sprint;return x;};
     s.addPairs(2,"Bob",{60,0,-20});
     // A broadcast player publishes only while another is near him: alone, his place is known and his facing is not.
     s.run(2000);
     if(!got[1].empty())CHECK(!std::get<1>(got[1].back()));
     s.add(3,"Cy",{55,0,-20});s.run(3000);
+    CHECK(travelSamples>0);
     CHECK(got[1].size()>=4&&got[1].size()<=6&&got[2].size()>=4&&got[2].size()<=6);
     if(!got[1].empty()){auto& [at,haveYaw,yaw,when]=got[1].back();(void)when;CHECK(haveYaw&&std::abs(yaw+2.25)<0.001&&distance(at,{50,3,-20})<0.02);}
     if(!got[2].empty()){auto& [at,haveYaw,yaw,when]=got[2].back();(void)yaw;(void)when;CHECK(!haveYaw&&distance(at,{60,0,-20})<0.02);}
