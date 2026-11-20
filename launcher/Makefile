@@ -13,9 +13,11 @@ build:
 	mkdir -p build
 build/version.rc: FORCE | build
 	python3 -B ../tools/versioninfo.py "$(VERSION)" deathstranding-coop.exe "Death Stranding Co-op launcher" $@
-build/deathstranding-coop.exe: main.cpp $(SRC) $(CHALLENGE_SRC) challenges.h ../mod/route.h $(HEADERS) launcher.rc build/version.rc ../dist/diag.ps1 ../dist/diag-rules.json | build
+VOICE_SRC = voice.cpp voice_client.cpp
+VOICE_HEADERS = voice.h voice_wire.h voice_client.h voice_wasapi_win.h ../vendor/g711/g711.h
+build/deathstranding-coop.exe: main.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) voice_wasapi_win.cpp challenges.h ../mod/route.h $(HEADERS) $(VOICE_HEADERS) launcher.rc build/version.rc ../dist/diag.ps1 ../dist/diag-rules.json | build
 	$(WINDRES) launcher.rc -o build/launcher-res.o
-	$(CXX) $(FLAGS) -DCOOP_VERSION='"$(VERSION)"' -municode -mwindows main.cpp $(SRC) $(CHALLENGE_SRC) build/launcher-res.o -o $@ -lcomctl32 -lcomdlg32 -lshell32 -lole32 -loleaut32 -luuid -lws2_32 -liphlpapi -lbcrypt
+	$(CXX) $(FLAGS) -DCOOP_VERSION='"$(VERSION)"' -municode -mwindows main.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) voice_wasapi_win.cpp build/launcher-res.o -o $@ -lcomctl32 -lcomdlg32 -lshell32 -lole32 -loleaut32 -luuid -lws2_32 -liphlpapi -lbcrypt
 build/core-test: core_test.cpp $(SRC) $(HEADERS) ../world/signatures.cpp ../world/signatures.h | build
 	g++ -std=c++17 -O2 -Wall -Wextra -Werror core_test.cpp $(SRC) ../world/signatures.cpp -o $@
 # The install core shared with Setup (install.h), in fake folders.
@@ -62,13 +64,23 @@ build/net-fixture.exe: net_fixture.cpp saves_vectors.h net_win.h $(SRC) $(HEADER
 build/discover-win-test.exe: vendor/tests/coop_discover_win_test.c $(HEADERS) | build
 	x86_64-w64-mingw32-gcc -std=c99 -O1 -Wall -Wextra -Ivendor $< -o $@ -lws2_32 -liphlpapi
 
-# Voice foundation: pure codec, PTT/VAD and bounded jitter/mixing; no Windows programs run.
+# Proximity voice: pure codec, PTT/VAD, anti-aliased resampler, clock sync, bounded jitter/mixing,
+# MinGW cross-compilation of the WASAPI adapter, mutants and real-socket loopback test against coop-world.
 build/voice-test: voice_test.cpp voice.cpp voice.h voice_wire.h ../vendor/g711/g711.h | build
 	g++ -std=c++17 -O2 -Wall -Wextra -Werror voice_test.cpp voice.cpp -o $@
+build/voice-client-test: voice_client_test.cpp $(VOICE_SRC) voice.h voice_wire.h voice_client.h ../vendor/g711/g711.h | build
+	g++ -std=c++17 -O2 -Wall -Wextra -Werror voice_client_test.cpp $(VOICE_SRC) -o $@
 build/voice.o: voice.cpp voice.h voice_wire.h ../vendor/g711/g711.h | build
 	$(CXX) $(FLAGS) -Werror -c voice.cpp -o $@
-voice-test: build/voice-test build/voice.o
+build/voice_client.o: voice_client.cpp voice_client.h voice.h voice_wire.h ../vendor/g711/g711.h | build
+	$(CXX) $(FLAGS) -Werror -c voice_client.cpp -o $@
+build/voice_wasapi_win.o: voice_wasapi_win.cpp voice_wasapi_win.h voice_client.h voice.h voice_wire.h | build
+	$(CXX) $(FLAGS) -Werror -c voice_wasapi_win.cpp -o $@
+voice-test: build/voice-test build/voice-client-test build/voice.o build/voice_client.o build/voice_wasapi_win.o ../world/build/coop-world
 	./build/voice-test
+	./build/voice-client-test
+	python3 -B test_voice_client.py build/voice-client-test ../world/build/coop-world
 	python3 -B ../mod/mutants.py --sources "voice_test.cpp voice.cpp" --prefix build/mutant-voice- VOICE_JITTER_STALE VOICE_JITTER_CAP VOICE_JITTER_REPLAY VOICE_MUTE VOICE_WIRE_LENGTH && echo KILLED 5 voice launcher mutants
+	python3 -B ../mod/mutants.py --sources "voice_client_test.cpp voice_client.cpp voice.cpp" --prefix build/mutant-voice-client- VOICE_OPTIN VOICE_SERVER_OFF VOICE_SETTINGS_DEFAULT VOICE_ANTIALIAS VOICE_RESET_BACKLOG VOICE_CLIENT_SOURCE VOICE_CLIENT_TIMEOUT VOICE_VOLUME && echo KILLED 8 voice client mutants
 test: voice-test
 .PHONY: voice-test

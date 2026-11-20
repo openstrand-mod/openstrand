@@ -690,15 +690,23 @@ Windows server logs. `[launcher] max_log_mb` in `launcher.ini` accepts 5–2000
 minidump. Legacy diagnostic files remain readable. See
 [shared diagnostics](../common/README.md) for formats and retention.
 
-## Proximity voice foundation
+## Proximity voice chat (group play, opt-in)
 
-`voice.*` implements a default-muted PTT/voice-activity gate, an original MIT
-G.711 codec and bounded distance-gain jitter mixing. `voice_wire.h` is the
-launcher/server envelope; the server now routes it using its known game places
-under an opt-in `voice` policy. The pure layer compiles for Windows with MinGW
-and runs Linux tests/mutants in `make -j2 test`.
+`voice.*` and `voice_client.*` implement the default-muted PTT/voice-activity
+gate, original MIT G.711 codec (`../vendor/g711/`), anti-aliased capture and
+render resamplers, clock synchronization and bounded distance-gain jitter
+mixing. `voice_wire.h` is the launcher/server `DSV1` UDP envelope; `coop-world`
+routes audio using its known game places under an opt-in `voice` policy
+(shown before joining). `voice_wasapi_win.*` is the thin Windows shared-mode
+WASAPI capture/playback and UDP worker, wired into Settings (`Off` /
+`Push to talk` / `Voice activation`, PTT key, playback volume, microphone and
+output selection) and the Play tab (status, Mute, Deafen, Stop voice). No audio
+device opens until the player opts in and joins or hosts a group server with
+`voice=on`; nothing about voice is written into `mod.json`.
 
-This is a staged foundation, built and tested without a game; not run live.
-There is no working Settings voice control, UDP worker, WASAPI capture or
-playback yet. [VOICE.md](VOICE.md) documents the wire format, codec choice,
-remaining implementation and exact live acceptance steps.
+Built and tested without a game; not run live. The pure layer, resampler,
+client state machine, mutants and real UDP loopback tests against `coop-world`
+run on Linux in `make -j2 test`, and the full launcher including
+`voice_wasapi_win.cpp` cross-compiles with MinGW. Windows WASAPI device
+compatibility, UI layout on screen and audio quality are unknown until run live.
+[VOICE.md](VOICE.md) documents the wire format, codec choice and live checks.
