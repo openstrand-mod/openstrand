@@ -822,7 +822,7 @@ void World::restore(const json::Value& v){
     const std::string owner=v.get("owner").string(),worldName=v.get("name").string();
     if(!owner.empty()&&!identity::accountIsKey(owner))throw std::runtime_error("world file: bad owner");
     if(v.has("name")&&!serverNameText(worldName))throw std::runtime_error("world file: bad server name");
-    players_.clear();tokens_.clear();objects_.clear();byOrigin_.clear();tickets_.clear();relayTokens_.clear();noticeTokens_.clear();++changes_;policy_=policy;owner_=owner;name_=worldName;
+    players_.clear();tokens_.clear();objects_.clear();byOrigin_.clear();tickets_.clear();relayTokens_.clear();noticeTokens_.clear();dashboardTokens_.clear();++changes_;policy_=policy;owner_=owner;name_=worldName;
     // A world file from before linked servers has no id: it keeps the one made for this process, and is saved with it.
     bool hadId=v.has("server_id");
     if(hadId){if(!serverIdText(v.get("server_id").string()))throw std::runtime_error("world file: bad server id");serverId_=v.get("server_id").string();}
@@ -1283,14 +1283,15 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="map")pick(p.map,{"on","off"});
     else if(key=="world")pick(p.world,{"save","server"});
     else if(key=="free_build")pick(p.freeBuild,{"off","on"});
+    else if(key=="dashboard")pick(p.dashboard,{"owner","players","off"});
     else if(key=="test_mode")pick(p.testMode,{"off","on"});
-    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, import, import_cost, chat, map, world, cargo, free_build, enemies, test_mode)");
+    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, import, import_cost, chat, map, world, cargo, free_build, enemies, test_mode, dashboard)");
 }
 std::vector<std::pair<std::string,std::string>> policyItems(const Policy& p){
     return {{"join",p.join},{"build",p.build},{"accept_offers",p.acceptOffers},{"limit",std::to_string(p.limit)},{"withdrawal",p.withdrawal},
             {"players",std::to_string(p.players)},{"offer_builds",p.offerBuilds},{"offer_old",p.offerOld},
             {"order",p.order},{"per_builder",std::to_string(p.perBuilder)},{"spread",std::to_string(p.spread)},{"identity",p.identity},{"near_cap",std::to_string(p.nearCap)},{"challenges",p.challenges},
-            {"import",p.importWho},{"import_cost",p.importCost},{"chat",p.chat},{"map",p.map},{"world",p.world},{"cargo",p.cargo},{"free_build",p.freeBuild},{"enemies",p.enemies},{"test_mode",p.testMode}};
+            {"import",p.importWho},{"import_cost",p.importCost},{"chat",p.chat},{"map",p.map},{"world",p.world},{"cargo",p.cargo},{"free_build",p.freeBuild},{"enemies",p.enemies},{"test_mode",p.testMode},{"dashboard",p.dashboard}};
 }
 void World::setPolicy(const Policy& p){std::lock_guard<std::mutex> g(lock_);policy_=p;dirty_=true;++changes_;}
 bool World::handsBack(const Object& o,const std::string& player) const {
@@ -1373,7 +1374,11 @@ size_t World::kickLocked(Player& p){
     if(identity::accountIsKey(p.key))evictions_.push_back(p.key);
 #endif
 #ifndef MUTANT_BAN_KEEP_PASSES
-    for(auto* passes:{&tickets_,&relayTokens_,&noticeTokens_})
+    for(auto* passes:{&tickets_,&relayTokens_,&noticeTokens_
+#ifndef MUTANT_DASH_REVOKE
+        ,&dashboardTokens_
+#endif
+    })
         for(auto it=passes->begin();it!=passes->end();)if(it->second.account==p.key){it=passes->erase(it);++n;}else ++it;
 #endif
     dirty_=true;return n;

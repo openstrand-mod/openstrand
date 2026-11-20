@@ -29,6 +29,7 @@ public:
     // Route challenges (challenges.h): the /coop/ calls challengeCall() names go here, after the signature check, when
     // set (coop-world sets it; without it they are not found).
     std::function<Reply(const std::string& method,const std::string& call,const std::string& body,const std::string& signer,int64_t now)> challenges;
+    std::function<json::Value()> dashboardHealth;
 private:
     World& world_;std::string prefix_;std::vector<LinkConfig> links_;identity::Checker signatures_;
 };
