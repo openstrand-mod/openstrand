@@ -66,6 +66,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "hudmarkers.h"
 #include "bodylod.h"
 #include "grouppings.h"
+#include "groupsignals.h"
 #include "reptrace.h"
 #include "repguard.h"
 #include "serverworld.h"
@@ -1219,6 +1220,76 @@ struct Runtime final:ds::Transport {
                 else note(client.online()?"LIKE not sent: at most one signal every 500 ms and 20 a minute\n":"LIKE not sent: offline\n");}
         }
     }
+    // --- Signals of the players near in group play (groupsignals.h): opt-in group_signals. Nothing is sent of its own:
+    // the presence every game publishes already holds Down, Caught and Call (vitals.h), and with this option its health
+    // and stamina bytes hold this porter's blood and stamina (groupGauges). What the others' flags say is told in the
+    // info log by name (tickNotices), their gauges go after their names on the tags (tickTag), and with group_shout a
+    // call within 80 m plays a voice line from the caller's body (signals.h VoiceApi, as partner_shout).
+    mod::groupsignals::Watch groupWatch;mod::groupsignals::GaugeSender groupGaugeTx;mod::groupsignals::Tags groupTags;
+    std::vector<mod::groupsignals::Line> groupSignalLines;std::deque<uint64_t> groupVoiced;
+    std::map<uint64_t,std::u16string> groupTagLogged;   // each player's tag text as last logged (SIGNALS tag)
+    bool groupSignalsNoted=false;uint64_t groupGaugesAt=0,groupSignalsTold=0,groupVoices=0;std::pair<uint8_t,uint8_t> groupGauges{255,255};
+#ifdef MOD_FAKE_NETWORK
+    bool fakeVitalsSet=false,fakeCall=false;   // mod_test_set_vitals / mod_test_set_call: the porter's state for presence
+#endif
+    // This porter's blood and stamina into the presence the crowd publishes (read twice a second, on the game thread).
+    void groupGaugesInto(ds::State& state,uint64_t now){
+        if(!config.groupSignals||!crowd||!sampler)return;
+        if(now>=groupGaugesAt){groupGaugesAt=now+500;
+            auto anchor=anchorNow();mod::signals::Raw raw;
+#ifndef MOD_FAKE_NETWORK
+            raw=mod::groupsignals::readGauges(*sampler,anchor.entity?mod::testmode::statusComponent(*sampler,sampler->base,anchor.entity):0);
+#else
+            raw=mod::groupsignals::readGauges(*sampler,anchor.entity&&fake?fake->base+0xf800:0);   // the fake world's status block (mod_test_set_gauges)
+#endif
+            if(anchor.entity){
+                auto u=mod::puppet::readFloatVariable(*sampler,anchor.entity,animatorVtable,"Unbalance_Rate",unbalanceVar);raw.unsteady=u&&*u>=mod::signals::UnsteadyFrom;
+                auto v=mod::puppet::readFloatVariable(*sampler,anchor.entity,animatorVtable,"Is_Loading_Over",overVar);uint32_t bits=0;if(v)std::memcpy(&bits,&*v,4);raw.overloaded=(bits&0xff)!=0;}
+            auto g=groupGaugeTx.tick(now,raw);
+            if(g!=groupGauges){groupGauges=g;
+                note(("SIGNALS gauges published: health byte "+std::to_string(g.first)+" stamina byte "+std::to_string(g.second)+"\n").c_str());}}
+        state.health=groupGauges.first;state.stamina=groupGauges.second;
+    }
+    bool groupVoiceReady(){
+#ifndef MOD_FAKE_NETWORK
+        if(!voiceTried){auto* sp=&*sampler;if(!voiceJob.ready([sp]{return mod::signals::nativeVoiceApi(*sp);}))return false;voiceTried=true;
+            try{voiceApi=voiceJob.job.get();note("SHOUT voice on (group play)\n");}catch(const std::exception& e){note((std::string("SHOUT voice unavailable: ")+e.what()+"\n").c_str());}}
+#else
+        if(!voiceApi){mod::signals::VoiceApi a;a.play=[](uint64_t body,unsigned index){return body!=0&&index<mod::signals::VoiceContainers;};voiceApi=a;}   // the fake world: asked, counted
+#endif
+        return voiceApi.has_value();
+    }
+    void tickGroupSignals(uint64_t now){
+        if(!config.groupSignals||!crowd)return;
+        if(!groupSignalsNoted){groupSignalsNoted=true;
+            note(config.groupShout?"SIGNALS on (group play): the players near who are down, caught or calling out, their gauges on the tags, their calls voiced\n"
+                                  :"SIGNALS on (group play): the players near who are down, caught or calling out, their gauges on the tags\n");}
+        const bool play=cache.available&&!cache.gated&&!inEvent;
+        std::optional<std::array<double,3>> here;if(cache.available)here=cache.local.position;   // the core's State axes
+        std::vector<mod::groupsignals::Seen> seen;seen.reserve(othersShown.size());
+        for(auto& o:othersShown){mod::groupsignals::Seen v;v.id=o.id;v.name=o.name.empty()?"player "+std::to_string(o.id):o.name;
+            const auto& st=o.render.state;v.flags=st.flags;v.shown=o.visible&&!(st.flags&ds::PrivateRoom);
+            if(here){double d=0;for(int i=0;i<3;++i)d+=(st.position[i]-(*here)[i])*(st.position[i]-(*here)[i]);v.metres=std::sqrt(d);}
+            seen.push_back(std::move(v));}
+#ifndef MOD_MUTANT_SIGNALS_GROUP
+        auto step=groupWatch.tick(now,config.playerId,seen);
+#else
+        mod::groupsignals::Step step;   // the mutant: the others' flags are never looked at
+#endif
+        for(auto& l:step.lines){++groupSignalsTold;
+            {std::string text;for(auto ch:mod::notice::text(l.kind,l.name))text+=ch>=0x20&&ch<0x7f?char(ch):'?';note(("SIGNALS from "+std::to_string(l.id)+": "+text+"\n").c_str());}
+            groupSignalLines.push_back(l);}
+        if(groupSignalLines.size()>16)groupSignalLines.erase(groupSignalLines.begin(),groupSignalLines.end()-16);   // no info log yet: the newest
+        if(!config.groupShout)return;
+        for(auto id:step.voices){
+            uint64_t body=otherBodies?otherBodies->entity(id):0;
+            if(!play||!body){note(("SHOUT of "+std::to_string(id)+" not voiced: "+(play?"no body":"not in play")+"\n").c_str());continue;}
+            if(!groupVoiceReady()){note(("SHOUT of "+std::to_string(id)+(voiceTried?" not voiced: voice unavailable\n":" not voiced: voice not found yet\n")).c_str());continue;}
+            bool ok=voiceApi->play(body,config.partnerShoutVoice);
+            note(((ok?"SHOUT voiced on the body of ":"SHOUT refused (not the body class) on the body of ")+std::to_string(id)+", container "+std::to_string(config.partnerShoutVoice)+"\n").c_str());
+            if(ok){++groupVoices;groupVoiced.push_back(id);if(groupVoiced.size()>32)groupVoiced.pop_front();}
+        }
+    }
     // --- Shout, scan and vitals for the partner (signals.h). Each key covers both directions: what this porter does
     // is sent, and what the partner does is shown. `puppet.ride` "voice N", "pulse" and "vitals" try one piece alone.
     std::vector<ds::CargoEvent> signalIn;mod::signals::EventSender signalTx;mod::signals::EventReceiver signalRx;
@@ -1828,7 +1899,7 @@ struct Runtime final:ds::Transport {
         helpPage->tick(helpHeld||modKey(mod::help::Key),cache.available&&!cache.gated&&gameEvent&&!gameEvent(),f,now);
     }
     void tickNotices(uint64_t now) {
-        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupReplays)return;
+        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupReplays&&!config.groupSignals)return;
 #ifndef MOD_FAKE_NETWORK
         if(!noticeApi&&!noticeTried){
             auto* sp=&*sampler;if(!noticeJob.ready([sp]{return mod::notice::nativeApi(*sp);}))return;   // checked beside the game
@@ -1841,7 +1912,7 @@ struct Runtime final:ds::Transport {
         if(!noticeApi)return;
         if(noticeTest){noticeTest=false;note(noticeApi->show(u"Co-op mod: test notice.",mod::notice::PlainIcon)?"NOTICE test shown\n":"NOTICE test refused: no info log now\n");}
 #ifndef MOD_MUTANT_STRAND_PARTNER
-        if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays)return;
+        if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals)return;
 #else
         if(!config.notices&&!config.testMode.on)return;   // the mutant: strand lines only beside the partner's notices
 #endif
@@ -1855,6 +1926,8 @@ struct Runtime final:ds::Transport {
         chatLines.clear();
         for(auto& line:pingLines)notices->ping(line,now);   // the others' pings (tickGroupPings)
         pingLines.clear();
+        for(auto& l:groupSignalLines)notices->event(l.kind,l.name,now);   // the players near: down, caught, calling (tickGroupSignals)
+        groupSignalLines.clear();
         for(auto& line:orderLines)notices->strand(line,now);   // orders taken together (tickGroupOrders), finished like the strand's
         orderLines.clear();
         if(strandPoller&&config.strandNotices){for(auto& row:strandPoller->logs())note(row.c_str());for(auto& line:strandPoller->lines())notices->strand(line,now);}
@@ -2184,6 +2257,12 @@ struct Runtime final:ds::Transport {
         }
         // Every other player whose body exists (key: the player's id), with the name that player sent.
         if(bodyTags&&otherBodies)for(auto& n:mod::others::labels(othersShown,*otherBodies))named.push_back(std::move(n));
+        // group_signals: each player's blood and stamina after his name, from his presence (groupsignals.h).
+        if(config.groupSignals&&crowd){std::set<uint64_t> kept;const uint64_t at=mod::nowMs();
+            for(auto& n:named)for(auto& o:othersShown)if(o.id==n.key&&n.body){kept.insert(o.id);
+                auto v=mod::groupsignals::vitalsOf(o.render.state.health,o.render.state.stamina);n.name=groupTags.text(o.id,at,n.name,v?&*v:nullptr);
+                auto& was=groupTagLogged[o.id];if(was!=n.name){was=n.name;std::string t;for(auto ch:n.name)t+=ch>=0x20&&ch<0x7f?char(ch):'?';note(("SIGNALS tag "+std::to_string(o.id)+": "+t+"\n").c_str());}}
+            groupTags.keep(kept);for(auto it=groupTagLogged.begin();it!=groupTagLogged.end();)it=kept.count(it->first)?std::next(it):groupTagLogged.erase(it);}
         // The nearest far players (not drawn here) at their place on the map, after the bodies in the limit's choice
         // since they are farther (hudmarkers::farNames; key: the mark's id).
         for(auto& f:farNamesNow)named.push_back({f.key,0,f.name,f.at});
@@ -4474,12 +4553,19 @@ struct Runtime final:ds::Transport {
                 if(anchor.entity&&twin&&(doubleBusy(anchor.entity)||inEvent))cache.local.flags|=ds::PrivateRoom;
                 // Down or caught by BTs (vitals.h), read ten times a second; the partner is told in his info log.
                 if(now>=vitalsAt){
-                    vitalsAt=now+100;auto v=mod::vitals::read(*sampler,anchor.entity);vitalsFlags=vitalsReport.flags(now,v);
+                    vitalsAt=now+100;auto v=mod::vitals::read(*sampler,anchor.entity);
+#ifdef MOD_FAKE_NETWORK
+                    if(fakeVitalsSet)v=fakeVitals;   // mod_test_set_vitals: the fake porter's state
+#endif
+                    vitalsFlags=vitalsReport.flags(now,v);
                     if(!(v==vitalsSeen)){vitalsSeen=v;note(("VITALS known="+std::to_string(v.known)+" dead="+std::to_string(v.dead)+" caught="+std::to_string(v.caught)+" crouch="+std::to_string(v.crouch)+"\n").c_str());}}
                 cache.local.flags|=vitalsFlags;
                 // A call-out (the shout key), from the upper-body layer's two values.
                 {bool callingNow=mod::vitals::calling(mod::puppet::readFloatVariable(*sampler,anchor.entity,animatorVtable,"Basic_Upper_Type",callTypeVar),
                                                      mod::puppet::readFloatVariable(*sampler,anchor.entity,animatorVtable,"Basic_Upper_Force_Type",callForceVar));
+#ifdef MOD_FAKE_NETWORK
+                    if(fakeCall)callingNow=true;   // mod_test_set_call: the fake porter calls out
+#endif
                     if(callingNow!=callSeen){callSeen=callingNow;note(callingNow?"CALL the porter calls out\n":"CALL over\n");}
                     cache.local.flags|=callReport.flags(now,callingNow);}
                 stages.enter("start",mod::nowUs());
@@ -4490,7 +4576,9 @@ struct Runtime final:ds::Transport {
                 if(cache.local.flags&ds::Teleport)cache.stickyTeleport=true;else if(cache.stickyTeleport)cache.local.flags|=ds::Teleport;
             }
             // The other players' sessions read this porter from here (each keeps the jump until it has sent it).
-            if(others){mod::others::Local l;l.state=cache.local;l.available=cache.available;l.gated=cache.gated;l.jumped=jumped;l.sampledAt=cache.sampledAt;l.area=gameArea;others->local(l);}
+            if(others){mod::others::Local l;l.state=cache.local;l.available=cache.available;l.gated=cache.gated;l.jumped=jumped;l.sampledAt=cache.sampledAt;l.area=gameArea;
+                if(gameContext&&cache.available)groupGaugesInto(l.state,now);   // group_signals: blood and stamina in presence (groupsignals.h)
+                others->local(l);}
             if(game){poseAvailable=cache.available;poseReason=game->reason();}
             // Read-only, explicit per-process command; also usable with the ordinary self-tick provider.
             if(vehicleMonitor) {
@@ -4612,6 +4700,7 @@ struct Runtime final:ds::Transport {
             stage="likes";stages.enter("likes",mod::nowUs());
             if(twin&&gameContext)tickLikes(now);
             if(gameContext)tickGroupPings(now);
+            if(gameContext)tickGroupSignals(now);
             stage="signals";stages.enter("signals",mod::nowUs());
             if(twin&&gameContext)tickSignals(now);
             stage="online";stages.enter("online",mod::nowUs());
@@ -5262,7 +5351,9 @@ MOD_API void mod_test_set_event(int on) {std::lock_guard<std::mutex> lock(lifecy
 // Test mode in the fake world: the porter's state (dead, caught by BTs), his status block's two gauges (value, maximum)
 // and the crates asked for; take_crate removes one, as a pick-up would.
 MOD_API void mod_test_set_vitals(int dead,int caught) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
-    r.fakeVitals=mod::vitals::State{true,dead!=0,caught!=0,false};}
+    r.fakeVitals=mod::vitals::State{true,dead!=0,caught!=0,false};r.fakeVitalsSet=true;}
+// The fake porter calls out (the shout key held) while on is set.
+MOD_API void mod_test_set_call(int on) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeCall=on!=0;}
 MOD_API void mod_test_set_gauges(float blood,float bloodMax,float stamina,float staminaMax) {
     std::lock_guard<std::mutex> lock(lifecycle);if(!runtime||!runtime->fake)return;auto* f=runtime->fake.get();
     f->mutate([&]{f->put<float>(0xf800+mod::testmode::BloodValue,blood);f->put<float>(0xf800+mod::testmode::BloodMax,bloodMax);
@@ -5480,6 +5571,10 @@ unsigned mod_status(char* out,unsigned cap) {
           <<",\"likes_sent\":"<<r.groupLikesSent<<",\"likes_given\":"<<r.groupLikesGiven<<",\"hud\":[";
          for(uint32_t i=0;i<hud.count;++i)o<<(i?",":"")<<"{\"id\":"<<hud.marks[i].id<<",\"at\":["<<hud.marks[i].x<<","<<hud.marks[i].y<<","<<hud.marks[i].z<<"]}";
          o<<"]}";}
+        o<<",\"group_signals\":{\"on\":"<<(r.config.groupSignals&&r.crowd?"true":"false")<<",\"told\":"<<r.groupSignalsTold<<",\"dropped\":"<<r.groupWatch.dropped()
+         <<",\"watched\":"<<r.groupWatch.watched()<<",\"voices\":"<<r.groupVoices<<",\"gauges\":["<<unsigned(r.groupGauges.first)<<","<<unsigned(r.groupGauges.second)<<"],\"voiced\":[";
+        for(size_t i=0;i<r.groupVoiced.size();++i)o<<(i?",":"")<<r.groupVoiced[i];
+        o<<"]}";
         {auto& k=r.offerer.counters();
          o<<",\"offer_strand\":{\"on\":"<<(k.on?"true":"false")<<",\"asked\":"<<k.asked<<",\"uploaded\":"<<k.uploaded<<",\"sent_again\":"<<k.recreated<<",\"refused\":"<<k.refused
           <<",\"no_answer\":"<<k.timedOut<<",\"not_queued\":"<<k.unqueued<<",\"gone\":"<<k.gone<<",\"left_out\":"<<k.left<<",\"stopped\":"<<(k.broken?"true":"false")<<"}";}

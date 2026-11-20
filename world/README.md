@@ -410,7 +410,7 @@ Sams around one game copy once the mod speaks to the relay, and it loads a serve
 ```
 coop-swarm --relay 127.0.0.1:8090 --count 20 --centre X Y Z --radius 15 [--mode pairs|broadcast] [--key TEXT]
            [--session N] [--speed 1.6] [--area N] [--first-id 1001] [--only ID] [--role auto|host|client]
-           [--seconds N] [--stop FILE] [--require-connected] [--replay FILE [--with-animation]] [--names]
+           [--seconds N] [--stop FILE] [--require-connected] [--replay FILE [--with-animation]] [--names] [--signals]
 ```
 
 `--mode broadcast` makes every stand-in a player of the relay's broadcast mode (the mod's `relay_mode`): one broadcast
@@ -425,7 +425,10 @@ same crowd (those numbers: 8 stand-ins on a 10 m circle in broadcast; in pairs t
 datagrams, 23 kB, a second each). With `--names` (broadcast) the last lines give every player near a stand-in and the
 name he shows, read from his state as the mod reads it: `SWARM name id=1203948 "Sam 1001 · north"`. A bug mark
 the server passes to a stand-in (broadcast) gives a line at once, `SWARM mark id=1001 from=1 name="Ann" mark=1048577`,
-and the last line then ends `marks=N`.
+and the last line then ends `marks=N`. With `--signals` (broadcast) the first stand-in goes through a 30 s cycle of
+presence flags, down for 6 s, caught by BTs for 6 s, calling out for 1.5 s, and every stand-in publishes blood 80 % and
+stamina 50 % in the presence's health and stamina bytes, for the mod's `group_signals` (`../mod/README.md`, "Signals of
+the players near in group play"); each change prints `SWARM signals 1001: down|caught|calling|none`.
 
 `--centre` is in the core's axes (metres; x, y up, z). `--session` is the core session number every pair shares
 (default 1); of two players the lower id is the host unless `--role` says otherwise. `--only ID` makes the stand-ins

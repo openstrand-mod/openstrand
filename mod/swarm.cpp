@@ -33,6 +33,10 @@
 //   --names    broadcast: at the end, one line for every player near a stand-in, with the name he shows as the mod
 //              reads it from his state (crowd.h, nametag.h): SWARM name id=ID "NAME" (a linked server's player shows
 //              his name, " · " and his server's name; world/README.md, "Presence across linked servers")
+//   --signals  broadcast: the first player (--first-id) goes through a 30 s cycle of presence flags, as a game with
+//              group_signals reads them from its porter (groupsignals.h): down 0..6 s, caught by BTs 10..16 s, calling out
+//              20..21.5 s, nothing in between; every player publishes blood 80 % and stamina 50 % in the presence's
+//              health and stamina bytes. One SWARM signals line each time the first player's flags change.
 //   --with-animation     with --replay: also sends the animation samples recorded in FILE (mod lab option
 //              record_animation) at their moment of the recording, to every connected session, the controls only (as
 //              the mod sends other players). Without it the stand-ins send presence only and a game shows them gliding.
@@ -48,6 +52,7 @@
 // run; with --replay the last line also says how far the first player walked.
 #include "partner.h"
 #include "crowd.h"
+#include "groupsignals.h"
 #include "identity.h"
 #include "../core/relay.h"
 #include <chrono>
@@ -106,7 +111,7 @@ size_t frameSources(const uint8_t* d,size_t n,Player& p){
 [[noreturn]] void usage(const char* why){std::fprintf(stderr,"coop-swarm: %s\n(see the comment at the top of swarm.cpp)\n",why);std::exit(2);}
 }
 int main(int argc,char** argv){
-    std::string relayText,key,stopFile,replayFile,role="auto",mode="pairs";bool withAnimation=false,haveSession=false,names=false;unsigned count=0;std::array<double,3> centre{};bool haveCentre=false,requireConnected=false;
+    std::string relayText,key,stopFile,replayFile,role="auto",mode="pairs";bool withAnimation=false,haveSession=false,names=false,signals=false;unsigned count=0;std::array<double,3> centre{};bool haveCentre=false,requireConnected=false;
     double radius=-1,speed=Walk,seconds=3600;uint64_t session=1,firstId=1001,only=0;uint32_t area=0;
     for(int i=1;i<argc;++i){
         std::string a=argv[i];auto next=[&]{if(i+1>=argc)usage(("missing value after "+a).c_str());return std::string(argv[++i]);};
@@ -119,7 +124,7 @@ int main(int argc,char** argv){
             else if(a=="--first-id")firstId=std::stoull(next());else if(a=="--only")only=std::stoull(next());
             else if(a=="--role")role=next();else if(a=="--seconds")seconds=std::stod(next());else if(a=="--stop")stopFile=next();
             else if(a=="--require-connected")requireConnected=true;
-            else if(a=="--replay")replayFile=next();else if(a=="--with-animation")withAnimation=true;else if(a=="--names")names=true;
+            else if(a=="--replay")replayFile=next();else if(a=="--with-animation")withAnimation=true;else if(a=="--names")names=true;else if(a=="--signals")signals=true;
             else usage(("unknown option "+a).c_str());
         }catch(const std::exception&){usage(("not a number after "+a).c_str());}
     }
@@ -139,6 +144,7 @@ int main(int argc,char** argv){
     if(mode!="pairs"&&mode!="broadcast")usage("--mode is pairs or broadcast");
     bool broadcast=mode=="broadcast";
     if(names&&!broadcast)usage("--names is for --mode broadcast");
+    if(signals&&!broadcast)usage("--signals is for --mode broadcast");
     if(broadcast&&(only||role!="auto"||haveSession))usage("--session, --only and --role are for --mode pairs (broadcast has no sessions)");
     if(!ds::relay::positionValid({centre[0]+radius,centre[1],centre[2]+radius})||!ds::relay::positionValid({centre[0]-radius,centre[1],centre[2]-radius}))usage("the circle leaves the map (100 km)");
     std::optional<Replay> replay;std::vector<std::pair<double,ds::Animation>> recorded;
@@ -213,6 +219,11 @@ int main(int argc,char** argv){
             double moment=replay?double(now-start)+replay->span()*i/count:0,pace=speed;
             if(replay){auto r=replay->at(moment,{0,0,0});pace=std::min(30.,std::hypot(r.velocity[0],r.velocity[2]));}
             auto s=p.walker->step(pace,dt);
+            if(signals){
+                s.health=mod::groupsignals::gauge(80,false);s.stamina=mod::groupsignals::gauge(50,false);
+                if(i==0){double c=std::fmod(t,30.);uint16_t f=c<6?ds::Down:c>=10&&c<16?ds::Caught:c>=20&&c<21.5?ds::Call:0;s.flags|=f;
+                    static uint16_t was=0;if(f!=was){was=f;std::printf("SWARM signals %llu: %s\n",(unsigned long long)p.id,f==ds::Down?"down":f==ds::Caught?"caught":f==ds::Call?"calling":"none");std::fflush(stdout);}}
+            }
             p.state=s;
             if(p.client){
                 // Broadcast: this stand-in published once a tick; the server copies it to everybody near.
