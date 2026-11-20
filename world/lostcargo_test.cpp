@@ -204,8 +204,15 @@ static void front(){
     auto r=get("GET","/P/coop/lost?since=",t);CHECK(r.status==200&&json::parse(r.body).get("delivered").isArray()&&json::parse(r.body).get("format").integer()==1);
     CHECK(get("GET","/P/coop/lost","").status==403&&get("POST","/P/coop/lost",t).status==404&&get("GET","/coop/lost",t).status==404);
 }
+// A mission that is neither lost cargo nor a locker's (an order's delivery, no place) is kept and handed to nobody.
+static void kinds(){
+    Server s;s.signIn("ann","Ann");s.signIn("bob","Bob");
+    auto ms=s.add("ann",{mission("Private",100,bag(15,40,0,0),"Delivery"),mission("Private",100,bag(16,40,0,0))});
+    CHECK(ms.size()==2&&ms[0].get("mt").string()=="Delivery");
+    if(ms.size()==2)CHECK((s.find("bob")==Ids{ms[1].get("id").string()}));
+}
 int main(){
-    pure();shared();choosing();policy();once();bounded();kept();front();
+    pure();shared();kinds();choosing();policy();once();bounded();kept();front();
     if(failures){std::fprintf(stderr,"%u lost cargo checks failed\n",failures);return 1;}
     std::puts("lost cargo: ok");return 0;
 }
