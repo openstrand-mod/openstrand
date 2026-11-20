@@ -63,13 +63,15 @@ Reply World::travelCall(const std::string& token,const std::string& method,const
                 auto next=travelNext_.find(me);if(next!=travelNext_.end()&&now<next->second)return fail(429,"Travel is cooling down.");
 #endif
                 travelNext_[me]=now+policy_.travelCooldown;
-                auto& news=travelNews_[target];if(news.size()==4)news.pop_front();news.push_back(who->name+" is travelling to you.");
+                auto& meSpot=spots_.at(me);
+                const std::string whoName=!who->name.empty()?who->name:!meSpot.name.empty()?meSpot.name:std::string("Porter");
+                auto& news=travelNews_[target];if(news.size()==4)news.pop_front();news.push_back(whoName+" is travelling to you.");
                 auto& p=spots_.at(target);json::Value out=json::Value::object();out.set("format",1);out.set("target",text);out.set("x",p.x);out.set("y",p.y);out.set("z",p.z);out.set("area",int64_t(p.area));out.set("cases",policy_.travelCases);return Reply{200,out.dump()};
             }
         }catch(const std::exception&){return fail(400,"Invalid travel request.");}
     }
     json::Value out=json::Value::object(),players=json::Value::array(),news=json::Value::array();
-    for(auto& e:spots_)if(permitted(e.first)){json::Value v=json::Value::object();v.set("id",std::to_string(e.first));v.set("name",e.second.name);players.push(v);if(players.items().size()==128)break;}
+    for(auto& e:spots_)if(permitted(e.first)){json::Value v=json::Value::object();v.set("id",std::to_string(e.first));v.set("name",e.second.name.empty()?"Porter":e.second.name);players.push(v);if(players.items().size()==128)break;}
     for(auto& text:travelNews_[me])news.push(text);
     travelNews_.erase(me);
     out.set("format",1);out.set("on",enabled());out.set("players",players);out.set("news",news);return Reply{200,out.dump()};

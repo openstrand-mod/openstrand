@@ -1679,5 +1679,8 @@ attempt; the requesting mod can still reject the landing. Reports and cooldowns 
 in memory, retained across token renewal/disconnect but reset on server restart.
 State reports are assertions by an authenticated mod; this is not an anti-cheat system.
 
-Built and tested without a game; not run live. The mod's local state, landing and
-native-call checks remain necessary; see [the mod's travel notes](../mod/README.md#go-to-another-player-game-free).
+Built and tested without a game; not run live (`travel_test.cpp` with seven mutants:
+`TRAVEL_TOKEN`, `TRAVEL_POLICY`, `TRAVEL_FRESH`, `TRAVEL_STATE`, `TRAVEL_AREA`, `TRAVEL_FRIENDS`,
+`TRAVEL_COOLDOWN`; and `test_travel.py` over real UDP relay and HTTP sockets). The mod's local
+state, landing and native-call checks remain necessary; see
+[the mod's travel notes](../mod/README.md#go-to-another-player-game-free).
