@@ -3,7 +3,7 @@ from pathlib import Path
 import os,subprocess,sys,tempfile
 from concurrent.futures import ThreadPoolExecutor
 ROOT=Path(__file__).resolve().parent
-families=[('voidouts_test.cpp',['../mod/groupvoidouts.cpp','../mod/groupevents.cpp','../mod/voidout.cpp','../mod/discovery.cpp','front.cpp','api.cpp','link.cpp','world.cpp','collections.cpp','collection.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],['VOIDOUT_PAYLOAD','VOIDOUT_EXPIRES','VOIDOUT_SAVE']),
+families=[('voidouts_test.cpp',['../mod/groupvoidouts.cpp','../mod/groupevents.cpp','../mod/voidout.cpp','../mod/discovery.cpp','front.cpp','api.cpp','link.cpp','world.cpp','collections.cpp','collection.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],['VOIDOUT_PAYLOAD','VOIDOUT_EXPIRES','VOIDOUT_SAVE','VOIDOUT_PAGE']),
           ('world_test.cpp',['world.cpp','collections.cpp','collection.cpp'],['WORLD_NO_TOKEN','WORLD_OWNER','WORLD_OWN','WORLD_OBJECT_CAP','WORLD_PLAYER_CAP','WORLD_LIKE_RANGE','WORLD_ID_LETTER','WORLD_LIKES_MINE','WORLD_LIKES_SINCE','WORLD_ID_SHAPE','WORLD_ID_AGAIN','WORLD_ID_TAKEN','WORLD_ID_KEEP','WORLD_STRIP_STORE','WORLD_STRIP_SERVE']),
           ('policy_test.cpp',['world.cpp','collections.cpp','collection.cpp'],['POLICY_PLAYERS','POLICY_BUILD_NOBODY','POLICY_BUILD_MEMBERS','POLICY_LIMIT','POLICY_ASK','POLICY_REVIEW','POLICY_PENDING_SERVED','POLICY_OFFER_NO_SERVED',
                                              'POLICY_REMNANT_CHANGE','POLICY_REMNANT_LIKES','POLICY_PLAYER_ANY','POLICY_WITHDRAW_STAY_REMOVES','POLICY_WITHDRAW_GO_KEEPS','POLICY_REMOVE_PLAYER_OTHERS',
@@ -50,6 +50,10 @@ families=[('voidouts_test.cpp',['../mod/groupvoidouts.cpp','../mod/groupevents.c
           ('presence_test.cpp',['relay.cpp','../core/broadcast_client.cpp','../core/core.cpp'],['RELAY_ONLINE_LINKS','LINK_PRESENCE_MAC','LINK_PRESENCE_REPLAY','LINK_PRESENCE_REMAP','LINK_PRESENCE_LOCAL_FIRST',
                                            'LINK_PRESENCE_STATE_ANY','LINK_PRESENCE_BUILD','LINK_PRESENCE_NAME','LINK_PRESENCE_INTEREST','LINK_PRESENCE_BUDGET','LINK_PRESENCE_TIMEOUT',
                                            'LINK_PRESENCE_GONE','LINK_PRESENCE_REEXPORT','LINK_PRESENCE_CLOCK','RELAY_NEAR_LINKED'])]
+if sys.argv[1:]:
+    unknown=set(sys.argv[1:])-{test for test,_,_ in families}
+    if unknown:sys.exit('no such mutant test: '+', '.join(sorted(unknown)))
+    families=[family for family in families if family[0] in sys.argv[1:]]
 with tempfile.TemporaryDirectory() as d:
     def one(job):
         test,sources,name=job;exe=Path(d)/name

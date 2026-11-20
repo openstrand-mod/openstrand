@@ -134,7 +134,7 @@ static void events(){
     const std::string v1=first.get("version").string();
     CHECK(say(ta,R"({"kind":"mule","key":4503599627370495,"value":0})")==200&&say(ta,R"({"kind":"camp","key":77,"value":100})")==200);
     auto d=read(tb,v1);CHECK(d.get("events").items().size()==2&&!d.get("full").boolean(true));
-    if(d.get("events").items().size()==2){auto& m=d.get("events").items()[1];CHECK(m.get("kind").string()=="mule"&&m.get("key").integer()==4503599627370495LL&&m.get("value").integer()==0);}
+    if(d.get("events").items().size()==2){auto& m=d.get("events").items()[0];CHECK(m.get("kind").string()=="mule"&&m.get("key").integer()==4503599627370495LL&&m.get("value").integer()==0);}
     CHECK(read(ta).get("events").items().empty());                          // never his own
     // The same MULE again (now asleep): one entry, the newest; listed again after the version.
     const std::string v2=d.get("version").string();

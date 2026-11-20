@@ -174,11 +174,15 @@ build/marker-test: marker_test.cpp marker.cpp marker.h discovery.cpp | build
 	$(CXX) $(FLAGS) marker_test.cpp marker.cpp discovery.cpp -o $@
 # The empty carrier's critical sections on Windows (WSL interop; skipped without it); the uninitialised mutant must fail.
 gear-windows-test: gear_test.cpp gear.cpp gear.h puppet.cpp pose.cpp discovery.cpp | build
+ifeq ($(SKIP_WINDOWS_TESTS),1)
+	@echo "gear-windows-test: skipped (SKIP_WINDOWS_TESTS=1)"
+else
 	$(MINGW) $(WINFLAGS) gear_test.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp -o build/gear-test.exe -lbcrypt -lwinmm
 	$(MINGW) $(WINFLAGS) -DMUTANT_GEAR_LOCKS gear_test.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp -o build/mutant-gear-locks.exe -lbcrypt -lwinmm
 	@./build/gear-test.exe >/dev/null 2>&1; code=$$?; if test $$code -eq 126 -o $$code -eq 127; then echo "gear-windows-test: no Windows interop, skipped"; exit 0; fi; \
 	 ./build/gear-test.exe || exit 1; \
 	 ./build/mutant-gear-locks.exe >/dev/null 2>build/gear-locks.err; code=$$?; if test $$code -ne 1 || ! grep -q oracle build/gear-locks.err; then echo "SURVIVED GEAR_LOCKS (exit $$code)"; exit 1; fi; echo KILLED MUTANT_GEAR_LOCKS
+endif
 .PHONY: gear-windows-test
 build/nametag-test: nametag_test.cpp nametag.cpp nametag.h discovery.cpp ../core/core.cpp | build
 	$(CXX) $(FLAGS) nametag_test.cpp nametag.cpp discovery.cpp ../core/core.cpp -o $@

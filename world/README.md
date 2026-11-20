@@ -1668,5 +1668,8 @@ Reads include the geometry, `age` in seconds, and `name` from the authenticated 
 never reads its own event. Craters are saved in the world file's optional `voidouts` array and kept across restarts,
 without a wall-clock expiry. Older world files remain readable. No shared healing event exists: a game's story may
 heal its own crater, and a fresh load can place retained server history again. This is an opt-in persistent terrain
-change. Tests: `voidouts_test.cpp` (server plus three fake games); mutants `VOIDOUT_PAYLOAD`, `VOIDOUT_EXPIRES`,
-`VOIDOUT_SAVE`. See `../mod/README.md`, “Voidout craters in group play”, for the live checklist.
+change. Reads are capped at 2000 events, in change order; when more remain, the returned version resumes after
+the last returned event on the next read. Tests: `voidouts_test.cpp` (server plus three fake games); mutants
+`VOIDOUT_PAYLOAD`, `VOIDOUT_EXPIRES`, `VOIDOUT_SAVE`, `VOIDOUT_PAGE`. See `../mod/README.md`, “Voidout craters in
+group play”, for the live checklist.
+To repeat just these mutants: `MUTANT_JOBS=2 python3 -B test_mutants.py voidouts_test.cpp`.

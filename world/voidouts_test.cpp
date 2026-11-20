@@ -36,7 +36,7 @@ int main(){
     now+=8*24*3600;bob=token("Bob");ann=token("Ann");
     CHECK(call("POST","events",R"({"kind":"camp","key":7,"value":100})",ann).status==200);
     auto history=read(bob);bool found=false;for(auto& e:history.events)if(e.kind=="voidout")found=true;CHECK(found);
-    auto saved=server.snapshot();CHECK(saved.get("voidouts").items().size()==1);server.restore(saved);
+    auto saved=server.snapshot();CHECK(saved.get("voidouts").items().size()==1);server.restore(json::parse(saved.dump()));
     auto restored=read(bob);found=false;for(auto& e:restored.events)if(e.kind=="voidout"){found=true;CHECK(e.name=="Ann"&&e.age==8*24*3600);}CHECK(found);
     // The enemies rule blocks both reads and writes; no sender-supplied display name is trusted.
     policy.enemies="off";server.setPolicy(policy);CHECK(call("POST","events",body,ann).status==403&&read(bob).events.empty());policy.enemies="on";server.setPolicy(policy);
@@ -48,6 +48,15 @@ int main(){
     json::Value rows=json::Value::array(),row=json::Value::object();row.set("key",1);row.set("by","bad");row.set("at",now);rows.push(row);broken.set("voidouts",rows);
     bool refused=false;try{server.restore(broken);}catch(const std::exception&){refused=true;}CHECK(refused);
     World old;auto empty=old.snapshot();server.restore(empty);CHECK(server.snapshot().get("voidouts").items().empty());
+    // Persistent history can exceed a single read. Follow the actual courier cursor,
+    // with keys deliberately opposite to creation order, and lose no crater.
+    ann=token("Ann");bob=token("Bob");
+    for(size_t i=0;i<BuiltFullMax+3;++i){auto e=mod::groupvoidouts::encode(crater);e.key=int64_t(BuiltFullMax+3-i);
+        CHECK(call("POST","events",mod::groupevents::body(e),ann).status==200);}
+    auto page=read(bob);CHECK(page.events.size()==BuiltFullMax);
+    auto tail=read(bob,page.version);CHECK(tail.events.size()==3);
+    std::set<int64_t> keys;for(auto& e:page.events)keys.insert(e.key);for(auto& e:tail.events)keys.insert(e.key);
+    CHECK(keys.size()==BuiltFullMax+3&&read(bob,tail.version).events.empty());
     if(failures)return 1;
     std::puts("voidouts server and fake-world oracles passed");return 0;
 }
