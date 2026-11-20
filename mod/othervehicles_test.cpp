@@ -48,6 +48,16 @@ static void fleet(){
     Game b;b.broken=true;std::vector<std::string> l2;Fleet none([&]{return b.make();},[&](const std::string& l){l2.push_back(l);});
     none.tick(0,true,{rider(1,2)});none.tick(10,true,{rider(2,2)});CHECK(none.size()==0&&none.unavailable()&&l2.size()==1);
 }
+// A real vehicle stands here for a player's parked one (parked.h): his display goes while he is on foot, never while he
+// drives, and comes back under him when he rides again.
+static void hiding(){
+    Game g;Fleet f([&]{return g.make();},[](const std::string&){});
+    f.tick(0,true,{rider(1,2)});f.hide(1,50);CHECK(g.vehicles.size()==1);          // driving: kept
+    f.tick(100,true,{rider(1,0)});f.hide(1,150);CHECK(g.vehicles.empty()&&f.size()==1);
+    f.tick(200,true,{rider(1,0)});CHECK(g.vehicles.empty());                       // on foot: stays hidden
+    f.tick(300,true,{rider(1,2)});CHECK(g.vehicles.size()==1);                     // rides again: back under him
+    f.hide(9,400);CHECK(g.vehicles.size()==1);                                     // nobody of that id: nothing
+}
 static Candidate truck(uint64_t id,double x,bool driven=true){Candidate c;c.id=id;c.entity=id*16;c.kind=2;c.driven=driven;c.at={x,0,0};return c;}
 static void choosing(){
     std::vector<Candidate> cs{truck(1,3),truck(2,1.5),truck(3,1,false),truck(4,9)};
@@ -58,7 +68,7 @@ static void choosing(){
     CHECK(!choose({truck(4,9,false)},{0,0,0},4.5,4));                   // he got out: off
 }
 int main(){
-    fleet();choosing();
+    fleet();hiding();choosing();
     if(failures){std::fprintf(stderr,"%u othervehicles oracle failures\n",failures);return 1;}
     std::puts("othervehicles oracles passed");return 0;
 }

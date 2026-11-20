@@ -64,6 +64,8 @@ constexpr int64_t EventWaitMs=2000,EventKeepSeconds=3600,LevelKeepSeconds=30*24*
 // Orders taken together (README, "Orders taken together"): kinds `order` and `unit` are kept per party (a run of one
 // order that its leader started), a day; a party is a number 1..MaxParty; `place` and `data` hold at most 3 numbers.
 constexpr int64_t OrderKeepSeconds=24*3600,MaxParty=(int64_t(1)<<53)-1;constexpr size_t EventDataMax=3;
+// Vehicles left for the others (vehicleRead, vehicleSay): how often to read, how many a world and one player keep, how long.
+constexpr int64_t VehicleWaitMs=3000,VehicleKeepSeconds=7*24*3600;constexpr size_t VehiclesMax=1000,VehiclesPerPlayer=4,VehicleGoneMax=4096;
 constexpr int64_t CargoWaitMs=3000,CargoKeepSeconds=7*24*3600;constexpr size_t CargoMax=4000,CargoPerPlayer=200,CargoGoneMax=4096;   // who counts as there for the map, how many it lists, how often to ask
 constexpr int64_t SpotFreshSeconds=600,MaxNearMetres=2000,AreaSearchMetres=1500;
 // What may travel between two servers. Text form: "all", "none", or terms separated by ';':
@@ -201,6 +203,12 @@ public:
     // and reads, as built does, the crates of others and the ids of those taken since a version.
     Reply cargoSay(const std::string& token,const std::string& body,int64_t now);
     Reply cargoRead(const std::string& token,const std::string& since,int64_t now);
+    // Vehicles left for the others (policy `cargo`, README "Vehicles left for the others"): a game says that its porter
+    // left a vehicle ({"op":"park","kind","variant","paint","x","y","z","rot","area","pid"}: its id back), that he took
+    // another player's ({"op":"take","id"}: 409 when someone was first), or that he drives his own again ({"op":"back",
+    // "id"}); and reads, as cargo does, the vehicles of others and the ids of those gone since a version.
+    Reply vehicleSay(const std::string& token,const std::string& body,int64_t now);
+    Reply vehicleRead(const std::string& token,const std::string& since,int64_t now);
     // What happens to the world's enemies (policy `enemies`): a game says {"kind":"mule|camp|gazer","key":N,"value":V}
     // (a MULE down and how, a camp alarmed, a BT gone) and reads the others' since a version; each is kept an hour.
     Reply eventSay(const std::string& token,const std::string& body,int64_t now);
@@ -355,6 +363,12 @@ private:
     std::map<std::string,Crate> crates_;std::deque<std::pair<std::string,uint64_t>> cargoGone_;uint64_t cargoFloor_=0;
     void crateGone(const std::string& id){cargoGone_.emplace_back(id,++stamps_);if(cargoGone_.size()>CargoGoneMax){cargoFloor_=cargoGone_.front().second;cargoGone_.pop_front();}}
     void cargoPrune(int64_t now);
+    // Vehicles left for the others: kind (1 bike, 2 truck), variant and paint as the game words them, the place (game axes)
+    // and rotation (row-major), the relay id the owner's mod gave (pid), and who took it (kept with the id when it goes).
+    struct Parked { std::string id,owner;uint64_t pid=0;int64_t kind=0,variant=0,paint=0,area=0,placed=0;double x=0,y=0,z=0;std::array<double,9> rot{};uint64_t stamp=0; };
+    std::map<std::string,Parked> parked_;std::deque<std::pair<std::string,uint64_t>> parkedGone_;uint64_t parkedFloor_=0;std::map<std::string,std::string> parkedTaker_;
+    void parkedGoneId(const std::string& id){parkedGone_.emplace_back(id,++stamps_);if(parkedGone_.size()>VehicleGoneMax){parkedTaker_.erase(parkedGone_.front().first);parkedFloor_=parkedGone_.front().second;parkedGone_.pop_front();}}
+    void parkedPrune(int64_t now);
     // leader: for an order's party, who said its start (only he may say its start or its end in failure again).
     struct Event { std::string by,leader;int64_t value=0,at=0;uint64_t stamp=0;std::vector<double> place,data; };
     std::map<std::tuple<std::string,int64_t,int64_t>,Event> events_;   // (kind, key, party: 0 but for orders)

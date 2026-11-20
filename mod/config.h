@@ -95,6 +95,7 @@ struct Config {
     // at once instead of held by the game's range test or taken down by its placement check (received.h). Not run live.
     bool buildReceived=false;
     bool groupCargo=false;
+    bool parkedVehicles=false;   // parked_vehicles: vehicles left for the others through the server, real and drivable there (parked.h)
     bool othersVehicles=false;
     bool othersCarts=false;
     bool groupEnemies=false;
