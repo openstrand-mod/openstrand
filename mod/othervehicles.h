@@ -30,6 +30,9 @@ public:
     void tick(uint64_t now,bool permitted,const std::vector<Seen>& seen);
     // The world was replaced: the entities went with it; forget them without calling the game.
     void forget(const char* why);
+    // A real vehicle stands here in place of this player's parked one (parked.h): while he is on foot his display
+    // vehicle goes; it comes back under him when he rides again.
+    void hide(uint64_t id,uint64_t now);
     struct Vehicle { uint64_t id=0,entity=0; uint8_t kind=0; bool driven=false; ride::Transform at; };   // at: where it was last put
     std::vector<Vehicle> vehicles() const;
     size_t size() const {return rides_.size();}

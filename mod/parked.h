@@ -1,0 +1,124 @@
+#pragma once
+// Vehicles left for the others in group play (opt-in `parked_vehicles`; the server's rule `cargo`; ../world/README.md,
+// "Vehicles left for the others"). As in the game's own online play, a truck or bike another player left behind stands
+// in this world as a real vehicle of the game, and whoever gets in first has it:
+//
+// - This porter gets out of a vehicle and stays out ParkAfterMs: it is told to `…/coop/vehicles` (op park: kind, look,
+//   place, rotation, area, his relay id) and the server's id comes back. When he gets into it again, op back: it goes
+//   from the others' worlds. His own vehicle stays in his world as it is; nothing changes there.
+// - The others' vehicles the server lists are made here near the porter with the game's own request for an online
+//   vehicle (game_offsets.md, "Vehicles left by other players"): a whole vehicle of the game, physics, driving and all,
+//   but with no cargo (the request carries none), marked as an online vehicle, so the game keeps it out of the save
+//   as it keeps its online vehicles out (unless the player used it or stands near it when the game saves, as the game
+//   does for online vehicles). The copy carries the server's id, so this plan finds it again among the game's vehicles.
+// - When this porter gets into such a copy, op take: the first take wins and the server lists it as gone to everyone
+//   else; the copy is his from then on (left again, it is parked as his). A copy whose vehicle the server lists as gone
+//   (taken by someone else, driven back by its owner, a week old) is removed here, unless this porter sits in it or
+//   has driven it. A copy the save kept from an earlier session is found again by its id: still listed, it is this
+//   plan's again; no longer listed and never driven here, it goes.
+// - While a copy stands here, the owner's display vehicle (othervehicles.h, parked where he got off) is hidden: the
+//   real one takes its place.
+//
+// Game-free here: the answer, the message bodies, the plan, the courier with a stand-in for HTTP.
+#include <array>
+#include <atomic>
+#include <condition_variable>
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <map>
+#include <mutex>
+#include <optional>
+#include <set>
+#include <string>
+#include <thread>
+#include <vector>
+namespace mod::parked {
+constexpr uint64_t ParkAfterMs=3000;          // out of his vehicle this long: it is left for the others
+constexpr double NearMetres=800,FarMetres=1200;   // others' vehicles are made within NearMetres; a copy beyond FarMetres goes
+constexpr unsigned MaxCopies=8,TriesPerVehicle=3,MakesPerStep=1;
+constexpr uint64_t AppearMs=6000;             // a copy asked for that the game has not made by then is asked again
+constexpr size_t MaxOwn=8;                    // vehicles of this porter the plan follows
+constexpr uint64_t WaitMinMs=1000,WaitMaxMs=60000,FailWaitMs=10000;
+struct Look { uint8_t variant=0; uint16_t paint=0; };
+struct Place { std::array<double,3> position{}; std::array<float,9> rotation{1,0,0,0,1,0,0,0,1}; };   // game axes, row-major
+// A vehicle on the server: kind 1 bike, 2 truck (ds::VehicleKind); owner: the relay id its owner's mod gave.
+struct Vehicle { std::string id; uint8_t kind=0; Look look; Place at; int64_t area=0; uint64_t owner=0; };
+struct Answer { bool read=false,full=false,on=true,more=false; std::string version; uint64_t waitMs=3000;
+                std::vector<Vehicle> vehicles; std::vector<std::string> removed; };
+Answer parse(const std::string& body);
+uint64_t delayAfter(const Answer&,unsigned& failures);
+enum class Op { Park, Take, Back };
+struct Say { Op op=Op::Park; uint64_t local=0; std::string id; uint8_t kind=0; Look look; Place at; int64_t area=0; uint64_t owner=0; };
+std::string body(const Say&);   // the JSON the server takes
+// A copy as the game holds it (any online vehicle with an id this server gave, made in this session or kept by the
+// save from an earlier one): its actor, its entity (0 while the game has not made one, far away), and whether this
+// porter has driven it (the game's "used" bit, actor +0x198 bit 31: the game then keeps it, and so does this plan).
+struct Copy { uint64_t actor=0,entity=0; bool used=false; };
+// What the game shows this step.
+struct Seen {
+    bool porterKnown=false; std::array<double,3> porter{};   // game axes
+    bool rideKnown=false;   // whether `riding` was read this step; false: no conclusion about riding
+    uint64_t riding=0;      // the vehicle entity this porter sits in, 0 on foot
+    uint8_t kind=0; Look look;   // that vehicle's
+    std::map<uint64_t,Place> own;              // where each vehicle of wanted() stands now; absent: gone from this world
+    std::map<std::string,Copy> copies;         // every copy the game holds now, by id
+    int64_t area=0; uint64_t me=0;             // the game's area; this player's relay id
+};
+struct Step {
+    std::vector<Say> say;                      // for the server, in order
+    std::vector<Vehicle> make;                 // others' vehicles to ask the game for
+    std::vector<std::string> remove;           // copies to take out of the game (their ids)
+    std::vector<uint64_t> hide;                // owners whose display vehicle the copy replaces
+    std::vector<std::string> notes;            // log lines
+};
+class Plan {
+public:
+    Step step(const Seen&,uint64_t now);
+    // The server answered a park: its id, or "" when refused (the vehicle then stays this porter's alone until he
+    // rides it again).
+    std::vector<Say> answered(uint64_t local,const std::string& id);
+    void take(const Answer&);
+    std::vector<uint64_t> wanted() const;      // own vehicles whose place the next step needs
+    void forget();                             // the world was replaced: own vehicles and copies went with it
+    size_t listed() const {return listed_.size();}
+    size_t copies() const {size_t n=0;for(auto& m:made_)if(m.second.actor)++n;return n;}
+    size_t parkedHere() const {size_t n=0;for(auto& o:own_)if(!o.second.id.empty())++n;return n;}
+private:
+    struct Own { uint8_t kind=0; Look look; uint64_t outSince=0,since=0; std::string id; bool inFlight=false,refused=false,backWhenAnswered=false; };
+    struct Made { uint64_t askedAt=0; unsigned tries=0; uint64_t actor=0,entity=0; };
+    std::map<uint64_t,Own> own_;uint64_t riding_=0;
+    std::map<std::string,Vehicle> listed_;std::map<std::string,Made> made_;
+    std::set<std::string> givenUp_,takenHere_;bool fullRead_=false;   // fullRead_: listed_ is the server's whole list
+};
+// The one thread that talks to the server: messages in order, then reads (since the last version) at the server's pace.
+struct Result { int status=0; std::string body; };
+class Courier {
+public:
+    using Get=std::function<Result(const std::string& since)>;
+    using Post=std::function<Result(const std::string& body)>;
+    Courier(Get,Post,std::function<void(const std::string&)> log);
+    ~Courier();
+    void send(std::vector<Say>);
+    struct Answered { uint64_t local=0; std::string id; };
+    std::vector<Answered> answered();
+    std::vector<Answer> reads();
+    uint64_t sent() const {return sent_.load(std::memory_order_relaxed);}
+    uint64_t lost() const {return lost_.load(std::memory_order_relaxed);}   // takes and backs answered 409 (someone was first)
+private:
+    void run();
+    Get get_;Post post_;std::function<void(const std::string&)> log_;
+    std::deque<Say> out_;std::vector<Answered> answered_;std::vector<Answer> reads_;
+    std::atomic<uint64_t> sent_{0},lost_{0};std::mutex lock_;std::condition_variable wake_;bool stop_=false;std::thread thread_;
+};
+// The game's side (Windows, pinned build; signature-checked, throws when the image differs).
+struct Where { uint8_t kind=0; Look look; Place at; };
+struct Api {
+    std::function<bool(const Vehicle&)> spawn;                                        // the game's online-vehicle request
+    std::function<std::map<std::string,Copy>()> copies;                              // the copies the game holds, by id
+    std::function<bool(const std::string& id)> remove;                                // release the copy's actor
+    std::function<std::optional<Where>(uint64_t entity)> where;                       // a truck or bike entity: kind, look, place
+};
+}
+namespace mod::discovery { class Sampler; }
+namespace mod::parked { Api nativeApi(discovery::Sampler&); }

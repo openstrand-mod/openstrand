@@ -44,6 +44,16 @@ void Fleet::tick(uint64_t now,bool permitted,const std::vector<Seen>& seen){
         ++it;
     }
 }
+void Fleet::hide(uint64_t id,uint64_t now){
+    auto r=rides_.find(id);
+#ifndef MUTANT_OTHERVEHICLES_HIDE_DRIVEN
+    if(r==rides_.end()||r->second.driven||!r->second.vehicle->entity())return;
+#else
+    if(r==rides_.end()||!r->second.vehicle->entity())return;
+#endif
+    r->second.vehicle->tick(now,false,0,nullptr);   // the display goes through its pool; made again when he rides
+    log_("VEHICLES player "+std::to_string(id)+": his parked vehicle stands here for real, the display goes\n");
+}
 void Fleet::forget(const char* why){
     for(auto& r:rides_){r.second.vehicle->forget(why);spare_.push_back(r.second.api);}
     rides_.clear();

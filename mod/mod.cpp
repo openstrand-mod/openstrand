@@ -71,6 +71,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "serverworld.h"
 #include "livebuild.h"
 #include "groupcargo.h"
+#include "parked.h"
 #include "othervehicles.h"
 #include "groupevents.h"
 #include "grouporders.h"
@@ -1463,6 +1464,75 @@ struct Runtime final:ds::Transport {
         for(auto& tk:groupSync.takeTaken()){
             auto says=groupPlan->taken(tk);if(says.empty())continue;
             courier->send(std::move(says));++groupTook;note(("CARGOSRV took a shared item "+std::to_string(tk.hash)+" -> server\n").c_str());}
+    }
+    // --- Vehicles left for the others (parked.h): with parked_vehicles, while signed in to the server. A vehicle this
+    // porter gets out of and leaves is told to `…/coop/vehicles`; the others' are made here near him with the game's own
+    // online-vehicle request, taken when he gets into one, and removed when the server lists them as gone.
+    std::unique_ptr<mod::parked::Plan> parkedPlan;std::unique_ptr<mod::parked::Courier> parkedCourier;std::optional<mod::parked::Api> parkedApi;bool parkedTried=false;
+    uint64_t parkedAt=0,parkedPorter=0,parkedReads=0,parkedMade=0,parkedRemoved=0,parkedParks=0,parkedTakes=0,parkedBacks=0;
+#ifdef MOD_FAKE_NETWORK
+    // The fake world's vehicles: what this porter rides (mod_test_set_ride), his own vehicles' places, and the copies
+    // the plan asked for (each made at once with an entity of its own).
+    struct FakeCopy { std::string id;uint64_t entity=0;uint8_t kind=0;mod::parked::Place at;bool used=false; };
+    std::vector<FakeCopy> fakeCopies;uint64_t fakeNextEntity=0x7a0000,fakeRiding=0;std::map<uint64_t,mod::parked::Where> fakeOwn;
+    mod::parked::Api fakeParkedApi(){
+        mod::parked::Api api;
+        api.spawn=[this](const mod::parked::Vehicle& v){for(auto& c:fakeCopies)if(c.id==v.id)return true;fakeCopies.push_back({v.id,fakeNextEntity+=0x1000,v.kind,v.at,false});return true;};
+        api.copies=[this](){std::map<std::string,mod::parked::Copy> out;for(auto& c:fakeCopies)out[c.id]={c.entity,c.entity,c.used};return out;};
+        api.remove=[this](const std::string& id){for(auto it=fakeCopies.begin();it!=fakeCopies.end();++it)if(it->id==id){fakeCopies.erase(it);return true;}return false;};
+        api.where=[this](uint64_t e)->std::optional<mod::parked::Where>{
+            if(auto f=fakeOwn.find(e);f!=fakeOwn.end())return f->second;
+            for(auto& c:fakeCopies)if(c.entity==e){mod::parked::Where w;w.kind=c.kind;w.at=c.at;return w;}
+            return std::nullopt;};
+        return api;}
+#endif
+    void tickParked(uint64_t now){
+        if(!config.parkedVehicles||config.strandToken.empty()||config.onlineServer.empty()||!sampler)return;
+        if(!parkedTried){parkedTried=true;
+#ifdef MOD_FAKE_NETWORK
+            parkedApi=fakeParkedApi();
+#else
+            try{parkedApi=mod::parked::nativeApi(*sampler);}catch(const std::exception& e){note((std::string("PARKED unavailable: ")+e.what()+"\n").c_str());}
+#endif
+        }
+        if(!parkedApi)return;
+        if(!parkedCourier){
+            auto at=serverAt();if(!at)return;
+            const std::string target=at->base+"/coop/vehicles",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
+            parkedPlan=std::make_unique<mod::parked::Plan>();
+            parkedCourier=std::make_unique<mod::parked::Courier>(
+                [=](const std::string& since){auto r=mod::strand::get(address,port,target+(since.empty()?std::string():"?since="+since),token,mod::strand::ConnectMs);return mod::parked::Result{r.status,r.body};},
+                [=](const std::string& body){auto r=mod::strand::post(address,port,target,token,body,mod::strand::ConnectMs);return mod::parked::Result{r.status,r.body};},
+                [this](const std::string& s){note(s.c_str());});
+            note("PARKED on: vehicles this porter leaves are shared through the server, the others' stand here\n");
+        }
+        for(auto& a:parkedCourier->answered()){
+            parkedCourier->send(parkedPlan->answered(a.local,a.id));
+            note(("PARKED left vehicle "+std::to_string(a.local)+(a.id.empty()?" refused by the server: it stays in this world only":" is "+a.id+" on the server")+"\n").c_str());}
+        for(auto& r:parkedCourier->reads()){parkedPlan->take(r);++parkedReads;}
+        if(now-parkedAt<250)return;
+        parkedAt=now;
+        auto anchor=anchorNow();
+        if(anchor.entity!=parkedPorter){if(parkedPorter)parkedPlan->forget();parkedPorter=anchor.entity;}
+        if(!anchor.entity||cache.gated||inEvent)return;   // a game event or no porter: nothing made, removed or concluded
+        mod::parked::Seen seen;seen.porterKnown=anchor.pose.available;seen.porter=anchor.pose.position;seen.area=gameArea;seen.me=config.playerId;
+#ifdef MOD_FAKE_NETWORK
+        seen.rideKnown=true;seen.riding=fakeRiding;
+#else
+        seen.rideKnown=localVehicle.at+1500>now;seen.riding=localVehicle.riding?localVehicle.entity:0;   // a stale read concludes nothing
+#endif
+        if(seen.riding)if(auto w=parkedApi->where(seen.riding)){seen.kind=w->kind;seen.look=w->look;}
+        for(auto e:parkedPlan->wanted())if(auto w=parkedApi->where(e))seen.own[e]=w->at;
+        seen.copies=parkedApi->copies();
+        auto step=parkedPlan->step(seen,now);
+        for(auto& n:step.notes)note((n+"\n").c_str());
+        for(auto& say:step.say){if(say.op==mod::parked::Op::Park)++parkedParks;else if(say.op==mod::parked::Op::Take)++parkedTakes;else ++parkedBacks;}
+        parkedCourier->send(std::move(step.say));
+        for(auto& v:step.make){
+            const bool asked=parkedApi->spawn(v);if(asked)++parkedMade;
+            std::ostringstream o;o<<"PARKED "<<(asked?"asked the game for":"could not ask for")<<" another player's "<<(v.kind==1?"bike ":"truck ")<<v.id<<" at "<<v.at.position[0]<<","<<v.at.position[1]<<","<<v.at.position[2]<<"\n";note(o.str().c_str());}
+        for(auto& id:step.remove)if(parkedApi->remove(id))++parkedRemoved;
+        if(fleet)for(auto id:step.hide)fleet->hide(id,now);
     }
     // --- Other players' vehicles in group play (othervehicles.h): with others_vehicles, each other player drawn here
     // who rides has his truck or bike under him; the passenger key gets on and off the nearest one being driven.
@@ -4617,7 +4687,7 @@ struct Runtime final:ds::Transport {
             stage="online";stages.enter("online",mod::nowUs());
             if(gameContext)tickOnline(now);
             stage="received";stages.enter("received",mod::nowUs());
-            if(gameContext){tickReceived();tickLiveBuild(now);tickGroupCargo(now);}
+            if(gameContext){tickReceived();tickLiveBuild(now);tickGroupCargo(now);tickParked(now);}
             stage="offer";stages.enter("offer",mod::nowUs());
             if(gameContext)tickOffer(now);
             stage="test mode";stages.enter("test mode",mod::nowUs());
@@ -5284,6 +5354,16 @@ MOD_API int mod_test_take_crate(unsigned index) {std::lock_guard<std::mutex> loc
     r.fakeDrops.erase(r.fakeDrops.begin()+index);return 1;}
 // What the fake porter shows of his gear (bit 0 the backpack, bit 1 the wrist cuff) and what he carries (the
 // coop-partner --carry form, "hash[:slot[:count]],..." or "none").
+// Vehicles in the fake world (parked.h): the porter rides `entity` (0: on foot) of `kind` standing at `position` (game
+// axes); a copy's entity rides that copy. mod_test_parked lists the copies made: "id,entity,kind,x,y,z;" each.
+MOD_API void mod_test_set_ride(uint64_t entity,int kind,const double* position) {
+    std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    bool copy=false;for(auto& c:r.fakeCopies)if(entity&&c.entity==entity){copy=true;c.used=true;}   // the game marks a vehicle driven
+    if(entity&&!copy&&position){auto& w=r.fakeOwn[entity];w.kind=uint8_t(kind);w.look={0,71};w.at.position={position[0],position[1],position[2]};}
+    r.fakeRiding=entity;}
+MOD_API unsigned mod_test_parked(char* out,unsigned cap){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    std::ostringstream o;for(auto& c:r.fakeCopies)o<<c.id<<","<<c.entity<<","<<int(c.kind)<<","<<c.at.position[0]<<","<<c.at.position[1]<<","<<c.at.position[2]<<";";
+    auto t=o.str();unsigned n=unsigned(t.size());if(cap){std::memcpy(out,t.data(),std::min(n,cap-1));out[std::min(n,cap-1)]=0;}return n;}
 MOD_API void mod_test_set_gear(unsigned shown) {std::lock_guard<std::mutex> lock(lifecycle);if(runtime)runtime->fakeGear=shown;}
 MOD_API int mod_test_set_carry(const char* spec) {
     std::lock_guard<std::mutex> lock(lifecycle);if(!runtime||!spec)return 0;
@@ -5469,6 +5549,9 @@ unsigned mod_status(char* out,unsigned cap) {
         {auto s=mod::serverworld::stats();o<<",\"server_world\":{\"on\":"<<(r.serverWorld?"true":"false")<<",\"listed\":"<<(r.serverWorld?r.serverWorld->listed():0)<<",\"reads\":"<<(r.serverWorldLink?r.serverWorldLink->reads():0)<<",\"asked\":"<<s.asked<<",\"refused\":"<<s.refused<<",\"loads\":"<<s.loads<<",\"saves\":"<<s.saves<<",\"left_out\":"<<s.leftOut<<"}";}
         o<<",\"server_info\":{\"ready\":"<<(r.infoScreen?"true":"false")<<",\"open\":"<<(r.infoScreen&&r.infoScreen->open()?"true":"false")<<",\"opens\":"<<(r.infoScreen?r.infoScreen->opens():0)
          <<",\"page\":"<<(r.infoScreen?r.infoScreen->page():0)<<",\"pages\":"<<(r.infoScreen?r.infoScreen->pageCount():0)<<",\"answered\":"<<(r.infoScreen&&r.infoScreen->answered()?"true":"false")<<"}";
+        o<<",\"parked_vehicles\":{\"on\":"<<(r.parkedCourier?"true":"false")<<",\"reads\":"<<r.parkedReads<<",\"listed\":"<<(r.parkedPlan?r.parkedPlan->listed():0)
+         <<",\"copies\":"<<(r.parkedPlan?r.parkedPlan->copies():0)<<",\"parked_here\":"<<(r.parkedPlan?r.parkedPlan->parkedHere():0)<<",\"made\":"<<r.parkedMade<<",\"removed\":"<<r.parkedRemoved
+         <<",\"parks\":"<<r.parkedParks<<",\"takes\":"<<r.parkedTakes<<",\"backs\":"<<r.parkedBacks<<",\"lost\":"<<(r.parkedCourier?r.parkedCourier->lost():0)<<"}";
         o<<",\"free_build\":\""<<mod::freebuild::label(r.freeBuild)<<"\"";
         o<<",\"received_structures\":{\"on\":"<<(r.receivedOn?"true":"false")<<",\"answers\":\""<<mod::received::label(r.receivedEarly)<<"\",\"built\":"<<r.receivedBuilder.changed()<<",\"skipped\":"<<r.receivedBuilder.skipped()<<"}";
         {mod::strand::Poller::Counters k;if(r.strandPoller)k=r.strandPoller->counters();

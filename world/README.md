@@ -829,8 +829,9 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
 - `map`: `on` shows every player here to the others wherever they are ("Players on the map", below).
 - `world`: `server` makes this server's structures the only ones that stand in a player's game here ("A world that is the
   server's", below); `save` keeps what each save holds and adds the server's.
-- `cargo`: `on` shares cargo a player sets down here with the others until someone takes it ("Cargo set down for the
-  others"); `off` leaves it in the world of whoever set it down.
+- `cargo`: `on` shares cargo a player sets down here, and the vehicles he leaves, with the others until someone takes
+  them ("Cargo set down for the others", "Vehicles left for the others"); `off` leaves them in the world of whoever left
+  them.
 - `free_build`: `on` makes every game that joins here through the launcher switch off the game's rules on where a structure may
   stand (`../mod/README.md`, "Free build").
 - `test_mode`: `on` puts every player's game here in test mode (`../mod/README.md`, "Test mode": material crates on U,
@@ -1018,6 +1019,28 @@ about cargo set down, so the mod does, with the notice token:
 The first take wins. A world keeps at most 4000 crates (the oldest goes) and each for a week (a crate delivered or
 destroyed far from every player is never told). The world file keeps them (`cargo`). Tests: `built_test.cpp`; mutants
 `CARGO_FOREVER`, `CARGO_OFF`, `CARGO_UNLIMITED`, `CARGO_TOKEN`, `CARGO_OWN`, `CARGO_SAVE_LOST`.
+
+### Vehicles left for the others
+
+Under the same rule `cargo`: what a player leaves in the world lies there for the others until someone takes it. A
+vehicle a player gets out of and leaves is told here by his mod (`../mod/README.md`, "Vehicles left for the others"), and
+the others' mods make it in their worlds as a real vehicle of the game; whoever gets in first has it. Built and tested
+without a game (2026-11-20).
+
+| Call | Answer |
+|---|---|
+| `POST …/coop/vehicles` `{"op":"park","kind":1\|2,"variant":N,"paint":N,"x":…,"y":…,"z":…,"rot":[9 numbers],"area":N,"pid":N}` | `format` 1, `id`: the vehicle's id here (a tagged id starting with `y`). Kind 1 a bike, 2 a truck; variant 0..63, paint 0..4095 as the game words them; `rot` the rotation row by row; `pid` the relay id the owner's mod gave (the others' mods hide his display vehicle while the real one stands there). 403 when `cargo` is off |
+| `POST …/coop/vehicles` `{"op":"take","id":ID}` | `format` 1; 409 when someone took it first, it is gone, or it is his own (he drives it back instead) |
+| `POST …/coop/vehicles` `{"op":"back","id":ID}` | `format` 1: the owner drives it again, it goes from the others' worlds; 403 when it is not his, 409 when it is gone |
+| `GET …/coop/vehicles[?since=VERSION]` | `format` 1, `on`, `version`, `full`, `wait_ms` (3 s), `vehicles` (others' vehicles: `id`, `kind`, `variant`, `paint`, `x`, `y`, `z`, `rot`, `area`, `pid`), `removed` (ids gone since), `more` |
+
+The first take wins, and the server keeps who took it (in memory, with the id among the gone ones; the log names
+him). One player has at most 4 vehicles lying here: a fifth takes his oldest away (a vehicle left the day before is not
+driven again by the game that left it, which knows it only for one session). A world keeps at most 1000 (the oldest
+goes), each a week. The world file keeps them (`vehicles`); a `coop-world` from before ignores them. Tests:
+`vehicles_test.cpp`; mutants `VEHICLES_FOREVER`, `VEHICLES_OFF`, `VEHICLES_BACK_ANYONE`, `VEHICLES_TAKE_OWN`,
+`VEHICLES_UNLIMITED`, `VEHICLES_TOKEN`, `VEHICLES_OWN`, `VEHICLES_SAVE_LOST`. Not protected: as for cargo, a player with
+the group's key under `identity none` can act as another; `pid` is the mod's claim, used only to hide a display.
 
 ### Orders taken together
 
