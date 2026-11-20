@@ -420,7 +420,15 @@ json::Value World::objectResponse(const Object& o) const {
 #endif
     r.set("mt",q.has("mt")?q.get("mt"):Value::array());r.set("rmt",q.has("rmt")?q.get("rmt"):Value::array());r.set("bgs",Value::array());
     r.set("st",p.get("st").isString()?p.get("st"):Value(""));
-    Value comments=Value::array();if(p.get("c").isObject())comments.push(p.get("c"));r.set("cm",comments);
+    Value comments=Value::array();
+    if(p.get("c").isObject()){
+        Value c=p.get("c");
+#ifndef MUTANT_SIGNS_LIKES_UNSHOWN
+        // A sign's likes are shown on its comment (the game reads the comment's lp, never the object's): this server's count.
+        if(p.get("t").string()=="t")c.set("lp",o.likes);
+#endif
+        comments.push(c);}
+    r.set("cm",comments);
     for(const char* k:{"ri","si","bi","pi","vi","ei","ci"})if(p.get(k).isObject())r.set(k,p.get(k));
     r.set("tags",p.has("tags")?p.get("tags"):Value::array());
     return r;
@@ -581,6 +589,9 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
             if(n<0||n>100000)return refuse(400,"bad-like","like count refused");
 #endif
             found->second.likes+=n;dirty_=true;++changes_;
+#ifndef MUTANT_SIGNS_LIKE_UNLISTED
+            if(found->second.post.get("t").string()=="t")touch(found->second);   // the others' games show a sign's likes (signs)
+#endif
             // The builder hears of it in his like history (never of his own likes); a remnant's likes stay on it.
 #ifndef MUTANT_POLICY_REMNANT_LIKES
             if(found->second.remnant)n=0;

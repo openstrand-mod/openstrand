@@ -62,6 +62,7 @@ constexpr int64_t MapFreshSeconds=5,MapWaitMinMs=2000,MapWaitMaxMs=30000;constex
 // What other players built, read by each game while it plays (built): how often, how many ids of removed objects are
 // remembered (an older version reads everything again), and how many objects one full read lists.
 constexpr int64_t BuiltWaitMs=3000;constexpr size_t BuiltGoneMax=4096,BuiltFullMax=2000;
+constexpr int64_t SignsWaitMs=3000;constexpr size_t SignsFullMax=1000;   // signs (signs): how often, how many one full read lists
 // Cargo set down for the others (cargoRead, cargoSay): how often to read, how many a world and one player keep, how long.
 constexpr int64_t EventWaitMs=2000,EventKeepSeconds=3600,LevelKeepSeconds=30*24*3600,RainKeepSeconds=60,ReplayKeepSeconds=300;constexpr size_t EventsMax=20000;   // world events (eventSay, eventRead)
 // Orders taken together (README, "Orders taken together"): kinds `order` and `unit` are kept per party (a run of one
@@ -206,6 +207,9 @@ public:
     // `since`, and the ids of those removed or no longer handed to him since. Read with the notice token, every
     // `wait_ms`, so a game builds what another player built at once instead of at its next load of that area.
     Reply built(const std::string& token,const std::string& since,int64_t now);
+    // Signs other players put up here (README "Signs, at once"): as built, for signs only (`t`, which built leaves out),
+    // each as findQpidObjects answers it with its kind (`st`) and its comment (`cm`, whose `lp` is the sign's likes).
+    Reply signs(const std::string& token,const std::string& since,int64_t now);
     // Cargo set down for the others (policy `cargo`): a game says what its porter set down ({"op":"place","hash",
     // "x","y","z","yaw","area"}: the crate's id back) and what he took ({"op":"take","id"}: 409 when someone was first),
     // and reads, as built does, the crates of others and the ids of those taken since a version.
