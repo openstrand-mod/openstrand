@@ -136,7 +136,13 @@ int main() {
      assert(!mod::parseConfig(relayed).groupPings&&mod::parseConfig(withKeys(relayed,"\"group_pings\":true")).groupPings);
      assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_pings\":true")));   // pairs
      assert(refused(withKeys(o,"\"group_pings\":true"))&&refused(withKeys(relayed,"\"group_pings\":1")));                          // no relay; not a bool
-     assert(refused(withKeys(porter,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"group_pings\":true")));}   // no others
+     assert(refused(withKeys(porter,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"group_pings\":true")));   // no others
+     // Signals of the players near (groupsignals.h): off by default; the same group play; the voice only with them.
+     {auto on=mod::parseConfig(withKeys(relayed,"\"group_signals\":true"));assert(on.groupSignals&&!on.groupShout&&!mod::parseConfig(relayed).groupSignals);
+      assert(mod::parseConfig(withKeys(relayed,"\"group_signals\":true,\"group_shout\":true")).groupShout);
+      assert(refused(withKeys(relayed,"\"group_shout\":true"))&&refused(withKeys(relayed,"\"group_signals\":1")));
+      assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_signals\":true")));   // pairs
+      assert(refused(withKeys(o,"\"group_signals\":true")));}}                                                                   // no relay
     // The relay for other players: numeric address on loopback (or the partner's), a key, an id, and others on.
     {auto o=withKeys(probe,"\"others\":4");auto r=[&](const char* more){return withKeys(o,more);};
      auto c=mod::parseConfig(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"group-1\",\"player_id\":77"));
