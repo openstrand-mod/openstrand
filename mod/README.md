@@ -1706,6 +1706,61 @@ Not built: a ping where the porter looks (the server allows 300 m for it), and g
 porters' animation controls in broadcast mode too, so a gesture the game plays on a porter may already show on his body
 here; whether it does is unknown until a live run looks, and nothing plays one on a key.
 
+## Blood for a downed or caught player (`group_rescue`, off by default; built 2026-11-20, not run in a game)
+
+A player near another who is down (dead or collapsed) or caught by BTs can give him blood from his own: a transfusion,
+like the game's blood bags. With `"group_rescue": true` in a group config over the broadcast relay (`rescue.h`):
+
+- **N**, within 3 m of a player shown here whose presence says Down or Caught (the flags every porter sends,
+  `vitals.h`), offers him a quarter of this porter's maximum blood. The helper needs at least half his blood, and one
+  offer every 3 s leaves his game. The offer is a SIGNAL of kind BloodGive (61) naming that player; the server passes it
+  only to him, while he is near the helper, shown him and within 8 m of him by the server's own record
+  (`../world/README.md`, "Pings and likes").
+- The helped player's game decides by its own reading, not the helper's: it gives the blood only while its porter is
+  down or caught (the lasting presence flags), at most one transfusion in 10 s from anyone (never stacking: a second
+  helper is refused), each (sender, serial) once and at most 3 a minute from one helper. It sets his blood with the
+  game's own blood setter (`0x27400f0`, checked by its signature before the first use, on the game thread), never above
+  his maximum, and its info log says "Ann gave you blood (25%).". It then answers with BloodGiven (62) naming the helper,
+  the share given in the serial's high byte.
+- Only that answer costs the helper: his game takes the same share of his maximum with the same setter, never leaving
+  him below a quarter, and his info log says "You gave Bob blood (25%).". An answer that matches no offer of his in the
+  last 15 s costs nothing, so nobody can drain a player's blood by sending answers. With nobody down or caught within
+  3 m: "Nobody near you is down or caught." and nothing is sent.
+- The key works only in the world, outside a game event; signals share the rate of pings and likes (one every 500 ms,
+  20 a minute) at both ends.
+
+**Pulling a caught player free is not built.** The BT drag is the player's state 16, sub-state 4 (`0x287f250`); no
+routine of the game ends it from outside, and the sub-state that looks like an escape (5, `Int_Is_GazerCut`) is the
+interaction that cuts a BT's cord, which would play without its target. The catcher's own end message with reason
+`0x073933db` was followed by a voidout live (2026-11-14). `game_offsets.md`, "Blood for a downed or caught player", has the
+details. The transfusion does reach a caught porter.
+
+**What blood does for a downed porter is unknown.** A dead porter's death state runs on whatever his blood reads; a
+porter knocked out by MULEs or held by BTs may keep the blood and get up with it, or the game may set it again. The live
+check below finds out.
+
+Log lines: `RESCUE on (group play): ...`, `RESCUE blood setter found` / `RESCUE unavailable: WHY`, `RESCUE blood offered
+to NAME`, `RESCUE not offered: nobody down or caught within 3 m|at most one every 3 s|this porter has less than half his
+blood|...`, `RESCUE blood from NAME: P% (V -> W of M)`, `RESCUE blood from NAME refused: this porter is neither down nor
+caught|one transfusion every 10 s|a repeat|at most 3 a minute from one player|blood full`, `RESCUE blood from NAME
+dropped: not in play|blood unavailable|...`, `RESCUE blood given to NAME (P%), this porter's blood V -> W of M`,
+`RESCUE answer from NAME ignored: nothing asked`. The fake world's status has `group_rescue` (`on`, `asked`, `given`,
+`received`, `refused`).
+
+Tests: `rescue_test.cpp` (the key's target, the helper's offers and the answers that cost him, the helped player's
+gate, both gauges, the answer's serial, the lines), eight mutants (`RESCUE_STATE`, `_RANGE`, `_ANSWER_ANY`, `_DEDUPE`,
+`_SELF_STATE`, `_STACK`, `_CAP`, `_FLOOR`); the config rule in `unit.cpp` (`CONFIG_GROUP_RESCUE`); the wire in
+`core/tests/broadcast.cpp` and the server's reach in `world/broadcast_test.cpp` (`RELAY_RESCUE_REACH`); and
+`test_rescue_group.py`: four fake-world games through the real `coop-world`: Bob down with a quarter of his blood is
+given a quarter by Ann (both info logs), Ann pays a quarter, Cee's offer a second later is refused by Bob's game and
+costs him nothing, the far player's N sends nothing; the mutant build `fake-rescue-group.so` (the helper pays nothing)
+fails it.
+
+Not run in a game; the launcher does not turn it on. A live run must check: that N does nothing else in the game's
+default keys; that the setter raises a caught porter's blood (read back from `S+0xc0`) without disturbing the drag;
+what a transfusion does for a porter who is down (his blood read during and after the death or knock-out, and whether
+he gets up sooner); and that the helper's blood falls by the share.
+
 ## Shout, scan and vitals for the partner (`partner_shout`, `partner_scan`, `partner_vitals`, off by default)
 
 Three small things that make the partner feel alive from a distance (`signals.h`; `game_offsets.md`, "Shout, scan and
