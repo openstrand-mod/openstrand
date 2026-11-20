@@ -23,7 +23,7 @@ const std::array<Gesture,Count> Table={{
     {FirstKey+4,0x42b1876cu,0,5,-1.f,"gesture 5"},
 }};
 const Gesture* forKey(unsigned vk){for(auto& g:Table)if(g.key==vk)return &g;return nullptr;}
-int indexOf(const Gesture* g){return g&&g>=Table.data()&&g<Table.data()+Table.size()?int(g-Table.data()):-1;}
+int indexOf(const Gesture* g){for(size_t i=0;i<Table.size();++i)if(g==&Table[i])return int(i);return -1;}
 
 namespace {
 unsigned boolIndex(const char* name){
@@ -52,7 +52,9 @@ bool Pacer::accept(uint64_t now){
 #ifndef MUTANT_GESTURES_GAP
     if(!sent_.empty()&&now>=sent_.back()&&now-sent_.back()<MinGapMs)return false;
 #endif
+#ifndef MUTANT_GESTURES_MINUTE
     if(sent_.size()>=PerMinute)return false;
+#endif
     sent_.push_back(now);return true;
 }
 Decision decide(const Gesture& g,const Situation& s,Pacer& pacer,uint64_t now){
@@ -69,6 +71,9 @@ std::optional<Outcome> Watch::sample(const std::array<uint8_t,ds::AnimationBoolB
     if(pending_<0)return std::nullopt;
     static const unsigned on=boolIndex("Is_InGameGesture"),type=floatIndex("InGameGesture_Type"),variant=floatIndex("Temporary_Float0");
     const uint64_t after=now>=since_?now-since_:0;
+#ifndef MUTANT_GESTURES_WATCH_LATE
+    if(after>WatchMs){Outcome o{pending_,false,0,0,after};pending_=-1;return o;}
+#endif
     if(on<controls::BoolCount&&controls::bit(held,on)){
         Outcome o{pending_,true,type<controls::FloatCount?floats[type]:0.f,variant<controls::FloatCount?floats[variant]:0.f,after};
         pending_=-1;return o;}

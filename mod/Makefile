@@ -48,9 +48,10 @@ build/fake-others-undressed.so: $(SRC) $(HEADERS) | build
 # F2 in group play kept to the player's own log (test_bugmark_group.py must fail on it).
 build/fake-mark-group.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_MARK_GROUP -fPIC -shared $(SRC) -o $@
-# Route challenges fed in the game's axes instead of the presence axes (test_route_world.py must fail on it).
+# A gesture requested during a game event (test_gestures.py must fail on it).
 build/fake-gestures-event.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_GESTURES_EVENT -fPIC -shared $(SRC) -o $@
+# Route challenges fed in the game's axes instead of the presence axes (test_route_world.py must fail on it).
 build/fake-route-axes.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_ROUTE_AXES -fPIC -shared $(SRC) -o $@
 # B in group play sends nothing (test_pings_group.py must fail on it).
@@ -187,6 +188,16 @@ build/nametag-test: nametag_test.cpp nametag.cpp nametag.h discovery.cpp ../core
 	$(CXX) $(FLAGS) nametag_test.cpp nametag.cpp discovery.cpp ../core/core.cpp -o $@
 build/gestures-test: gestures_test.cpp gestures.cpp gestures.h controls.cpp controls.h discovery.cpp ../core/core.cpp | build
 	$(CXX) $(FLAGS) gestures_test.cpp gestures.cpp controls.cpp discovery.cpp ../core/core.cpp -o $@
+GESTURES_GROUP_SRC = gestures_group_test.cpp gestures.cpp controls.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp ../world/relay.cpp
+build/gestures-group-test: $(GESTURES_GROUP_SRC) gestures.h controls.h ../core/core.h ../core/broadcast.h ../core/broadcast_client.h ../world/relay.h | build
+	$(CXX) $(FLAGS) $(GESTURES_GROUP_SRC) -o $@
+gestures-test: build/gestures-test build/gestures-group-test
+	./build/gestures-test
+	python3 -B mutants.py --sources "gestures_test.cpp gestures.cpp controls.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-gestures- GESTURES_TABLE GESTURES_BUSY GESTURES_GAP GESTURES_MINUTE GESTURES_UNREAD GESTURES_SEEN GESTURES_WATCH_LATE CONTROLS_SHORT CONTROLS_ROSE CONTROLS_PULSE_HELD CONTROLS_BLEND_KINDS && echo KILLED 11 gestures mutants
+	./build/gestures-group-test
+	python3 -B mutants.py --sources "$(GESTURES_GROUP_SRC)" --prefix build/mutant-gestures-group- RELAY_BCAST_ANIMATION_FAR CONTROLS_SHORT CONTROLS_PULSE_HELD && echo KILLED 3 gestures group mutants
+.PHONY: gestures-test
+test: gestures-test
 build/help-test: help_test.cpp help.cpp help.h discovery.cpp | build
 	$(CXX) $(FLAGS) help_test.cpp help.cpp discovery.cpp -o $@
 build/groupcargo-test: groupcargo_test.cpp groupcargo.cpp groupcargo.h cargo.h ../world/json.h | build
@@ -419,8 +430,6 @@ game-thread-test: build/groupreplay-test build/grouppings-test build/groupweathe
 	./build/link-test
 	./build/notice-test
 	./build/help-test
-	./build/gestures-test
-	python3 -B mutants.py --sources "gestures_test.cpp gestures.cpp controls.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-gestures- GESTURES_TABLE GESTURES_BUSY GESTURES_GAP GESTURES_UNREAD GESTURES_SEEN CONTROLS_SHORT CONTROLS_ROSE CONTROLS_PULSE_HELD && echo KILLED 8 gestures mutants
 	./build/debugmenu-test
 	./build/serverinfo-test
 	./build/chat-test
