@@ -66,6 +66,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "hudmarkers.h"
 #include "bodylod.h"
 #include "grouppings.h"
+#include "rescue.h"
 #include "reptrace.h"
 #include "repguard.h"
 #include "serverworld.h"
@@ -1183,7 +1184,7 @@ struct Runtime final:ds::Transport {
         std::optional<std::array<double,3>> here;if(cache.available)here=cache.local.position;   // the core's State axes (y up)
         auto game=[](const std::array<double,3>& a){return std::array<double,3>{a[0],a[2],a[1]};};   // -> game axes (z up)
         auto named=[](const ds::broadcast::SignalNews& n){return n.name.empty()?"player "+std::to_string(n.source):n.name;};
-        for(auto& n:client.takeSignals()){
+        for(auto& n:takeGroupSignals(false)){
             const std::string name=named(n);
             if(n.kind==ds::broadcast::SignalKind::Ping){
                 if(!groupPings.take(n.source,n.serial,game(n.place),now))continue;
@@ -1217,6 +1218,99 @@ struct Runtime final:ds::Transport {
             else{std::string name;for(auto& s:othersShown)if(s.id==*target)name=s.name;
                 if(client.signal(ds::broadcast::SignalKind::Like,groupSerials.next(),*target,*here,now)){++groupLikesSent;note(("LIKE sent to "+(name.empty()?"player "+std::to_string(*target):name)+"\n").c_str());}
                 else note(client.online()?"LIKE not sent: at most one signal every 500 ms and 20 a minute\n":"LIKE not sent: offline\n");}
+        }
+    }
+    // Every signal arrives in one queue (core broadcast_client.h): pings and likes for tickGroupPings, blood for a downed
+    // or caught player for tickGroupRescue. Each tick takes its own kinds; a kind whose setting is off is dropped.
+    std::vector<ds::broadcast::SignalNews> pingSignalsIn,rescueSignalsIn;
+    std::vector<ds::broadcast::SignalNews> takeGroupSignals(bool rescue){
+        if(crowd)for(auto& n:crowd->client().takeSignals()){
+            using K=ds::broadcast::SignalKind;
+            if(n.kind==K::BloodGive||n.kind==K::BloodGiven){if(config.groupRescue)rescueSignalsIn.push_back(std::move(n));}
+            else if((n.kind==K::Ping||n.kind==K::Like)&&config.groupPings)pingSignalsIn.push_back(std::move(n));}
+        auto& in=rescue?rescueSignalsIn:pingSignalsIn;auto out=std::move(in);in.clear();return out;}
+    // --- Blood for a downed or caught player in group play (rescue.h): opt-in group_rescue, over the relay's broadcast
+    // mode (SIGNAL kinds BloodGive and BloodGiven). N next to a player whose presence says down or caught offers him a
+    // quarter of this porter's blood; his game gives it with the game's blood setter only while its porter is down or
+    // caught (its own reading), one transfusion in 10 s, and answers; the answer costs this porter the same share. Both
+    // info logs name the other player.
+    std::optional<mod::rescue::Api> rescueApi;bool rescueTried=false,rescueNoted=false;Background<mod::rescue::Api> rescueJob;
+    mod::rescue::Asker rescueAsker;mod::rescue::Gate rescueGate;mod::marker::KeyEdge rescueEdge;mod::grouppings::Serials rescueSerials{1};
+    std::vector<std::u16string> rescueLines;uint64_t rescueAsked=0,rescueGiven=0,rescueReceived=0,rescueRefused=0;
+    bool rescueReady(){
+#ifndef MOD_FAKE_NETWORK
+        if(!rescueTried){
+            auto* sp=&*sampler;if(!rescueJob.ready([sp]{return mod::rescue::nativeApi(*sp);}))return false;   // checked beside the game
+            rescueTried=true;
+            try{rescueApi=rescueJob.job.get();note("RESCUE blood setter found\n");}
+            catch(const std::exception& e){note((std::string("RESCUE unavailable: ")+e.what()+"\n").c_str());}}
+#else
+        if(!rescueApi&&fake){   // the fake world: the status block at 0xf800 (as test mode's), written as the setter would
+            mod::rescue::Api a;const uint64_t block=fake->base+0xf800;
+            a.status=[block](uint64_t entity){return entity?block:0;};
+            a.read=[this](uint64_t status,float& v,float& m){return status&&sampler->read(status+mod::testmode::BloodValue,&v,4)&&sampler->read(status+mod::testmode::BloodMax,&m,4)&&mod::rescue::rate(v,m).has_value();};
+            a.set=[this](uint64_t status,float value){if(!status)return false;fake->mutate([&]{fake->put<float>(status-fake->base+mod::testmode::BloodValue,value);});return true;};
+            rescueApi=a;}
+#endif
+        return rescueApi.has_value();
+    }
+    void tickGroupRescue(uint64_t now){
+        if(!config.groupRescue||!crowd)return;
+        auto& client=crowd->client();
+        if(!rescueNoted){rescueNoted=true;rescueSerials=mod::grouppings::Serials(uint32_t(nonce()^0x5eedu));
+            note("RESCUE on (group play): N gives a downed or caught player within 3 m a quarter of this porter's blood\n");}
+        const bool play=cache.available&&!cache.gated&&!inEvent;
+        const auto anchor=anchorNow();
+        const bool ready=play&&anchor.entity&&rescueReady();
+        std::optional<std::array<double,3>> here;if(cache.available)here=cache.local.position;   // the core's State axes (y up)
+        auto nameOf=[this](uint64_t id,const std::string& given){if(!given.empty())return given;for(auto& s:othersShown)if(s.id==id&&!s.name.empty())return s.name;return "player "+std::to_string(id);};
+        auto blood=[&](float& v,float& m)->uint64_t{uint64_t status=ready?rescueApi->status(anchor.entity):0;return status&&rescueApi->read(status,v,m)?status:0;};
+        for(auto& n:takeGroupSignals(true)){
+            const std::string name=nameOf(n.source,n.name);
+            if(n.kind==ds::broadcast::SignalKind::BloodGive){
+                if(!ready){note(("RESCUE blood from "+name+" dropped: "+(play?"blood unavailable":"not in play")+"\n").c_str());continue;}
+                auto why=rescueGate.accept(n.source,n.serial,now,(vitalsFlags&(ds::Down|ds::Caught))!=0);
+                if(!why.empty()){++rescueRefused;note(("RESCUE blood from "+name+" refused: "+why+"\n").c_str());continue;}
+                float v=0,m=0;const uint64_t status=blood(v,m);
+                if(!status){note(("RESCUE blood from "+name+" dropped: no blood gauge\n").c_str());continue;}
+                auto t=mod::rescue::transfused(v,m);
+                if(!t){note(("RESCUE blood from "+name+" refused: blood full\n").c_str());continue;}
+                if(!rescueApi->set(status,t->value)){note(("RESCUE blood from "+name+" dropped: not set\n").c_str());continue;}
+                ++rescueReceived;
+                {float r=0,rm=0;const bool back=rescueApi->read(status,r,rm);   // read back from the game
+                 std::ostringstream o;o<<"RESCUE blood from "<<name<<": "<<t->percent<<"% ("<<v<<" -> "<<t->value<<" of "<<m<<", read back "<<(back?std::to_string(long(std::lround(r))):"unknown")<<")\n";note(o.str().c_str());}
+                rescueLines.push_back(mod::rescue::receivedLine(name,t->percent));
+                if(!client.signal(ds::broadcast::SignalKind::BloodGiven,mod::rescue::answerSerial(t->percent,n.serial),n.source,here?*here:std::array<double,3>{},now))
+                    note(("RESCUE answer to "+name+" not sent: "+(client.online()?"at most one signal every 500 ms":"offline")+"\n").c_str());
+                continue;}
+            // An answer: this porter pays the share his blood was taken for, once per ask; an answer nobody asked for costs nothing.
+            auto percent=rescueAsker.answered(n.source,n.serial,now);
+            if(!percent){note(("RESCUE answer from "+name+" ignored: nothing asked\n").c_str());continue;}
+            ++rescueGiven;rescueLines.push_back(mod::rescue::givenLine(name,*percent));
+            float v=0,m=0;const uint64_t status=blood(v,m);std::optional<float> w;
+#ifndef MOD_MUTANT_RESCUE_GROUP
+            if(status)w=mod::rescue::donated(v,m,*percent);
+            if(w&&!rescueApi->set(status,*w))w.reset();
+#endif
+            std::ostringstream o;o<<"RESCUE blood given to "<<name<<" ("<<*percent<<"%)";
+            if(w){float r=0,rm=0;const bool back=rescueApi->read(status,r,rm);
+                o<<", this porter's blood "<<v<<" -> "<<*w<<" of "<<m<<", read back "<<(back?std::to_string(long(std::lround(r))):"unknown");}
+            else o<<", nothing taken from this porter";
+            note((o.str()+"\n").c_str());
+        }
+        if(rescueEdge.pressed(play&&here.has_value()&&keyFree(mod::rescue::Key)&&modKey(mod::rescue::Key),now)){
+            std::vector<mod::rescue::Candidate> candidates;
+            for(auto& s:othersShown)candidates.push_back({s.id,s.render.state.position,s.visible,s.render.state.flags});
+            auto target=mod::rescue::target(*here,candidates);
+            std::optional<double> rate;{float v=0,m=0;if(blood(v,m))rate=mod::rescue::rate(v,m);}
+            auto p=rescueAsker.press(now,target,rate,rescueSerials.next());
+            if(!p.ask){++rescueRefused;note(("RESCUE not offered: "+p.refused+"\n").c_str());rescueLines.push_back(mod::rescue::refusedLine(p.refused));
+                if(!target){   // where the nearest player who needs help is (game axes), for a player or a test to walk there
+                    auto far=mod::rescue::target(*here,candidates,1e7);
+                    for(auto& c:candidates)if(far&&c.id==*far){double d=0;for(int i=0;i<3;++i)d+=(c.at[i]-(*here)[i])*(c.at[i]-(*here)[i]);
+                        std::ostringstream o;o<<"RESCUE nearest down or caught: "<<nameOf(c.id,"")<<" "<<long(std::lround(std::sqrt(d)))<<" m away at "<<c.at[0]<<","<<c.at[2]<<","<<c.at[1]<<"\n";note(o.str().c_str());}}}
+            else if(client.signal(ds::broadcast::SignalKind::BloodGive,p.ask->serial,p.ask->target,*here,now)){++rescueAsked;note(("RESCUE blood offered to "+nameOf(p.ask->target,"")+"\n").c_str());}
+            else note(client.online()?"RESCUE not offered: at most one signal every 500 ms and 20 a minute\n":"RESCUE not offered: offline\n");
         }
     }
     // --- Shout, scan and vitals for the partner (signals.h). Each key covers both directions: what this porter does
@@ -1828,7 +1922,7 @@ struct Runtime final:ds::Transport {
         helpPage->tick(helpHeld||modKey(mod::help::Key),cache.available&&!cache.gated&&gameEvent&&!gameEvent(),f,now);
     }
     void tickNotices(uint64_t now) {
-        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupReplays)return;
+        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupRescue&&!config.groupReplays)return;
 #ifndef MOD_FAKE_NETWORK
         if(!noticeApi&&!noticeTried){
             auto* sp=&*sampler;if(!noticeJob.ready([sp]{return mod::notice::nativeApi(*sp);}))return;   // checked beside the game
@@ -1841,7 +1935,7 @@ struct Runtime final:ds::Transport {
         if(!noticeApi)return;
         if(noticeTest){noticeTest=false;note(noticeApi->show(u"Co-op mod: test notice.",mod::notice::PlainIcon)?"NOTICE test shown\n":"NOTICE test refused: no info log now\n");}
 #ifndef MOD_MUTANT_STRAND_PARTNER
-        if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays)return;
+        if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupRescue&&!config.groupOrders&&!config.groupReplays)return;
 #else
         if(!config.notices&&!config.testMode.on)return;   // the mutant: strand lines only beside the partner's notices
 #endif
@@ -1855,6 +1949,8 @@ struct Runtime final:ds::Transport {
         chatLines.clear();
         for(auto& line:pingLines)notices->ping(line,now);   // the others' pings (tickGroupPings)
         pingLines.clear();
+        for(auto& line:rescueLines)notices->ping(line,now);   // blood given and taken (tickGroupRescue)
+        rescueLines.clear();
         for(auto& line:orderLines)notices->strand(line,now);   // orders taken together (tickGroupOrders), finished like the strand's
         orderLines.clear();
         if(strandPoller&&config.strandNotices){for(auto& row:strandPoller->logs())note(row.c_str());for(auto& line:strandPoller->lines())notices->strand(line,now);}
@@ -1887,7 +1983,7 @@ struct Runtime final:ds::Transport {
     mod::testmode::Writable testWritable;mod::testmode::Poke testPoke;
 #ifdef MOD_FAKE_NETWORK
     std::vector<mod::testmode::Drop> fakeDrops;   // the fake world's crates: every one asked for, until the test takes it
-    mod::vitals::State fakeVitals{true,false,false,false};
+    mod::vitals::State fakeVitals{true,false,false,false};bool fakeVitalsSet=false;
     bool fakeDialogUp=false;unsigned fakeDialogAnswer=mod::dialog::NoAnswer;std::u16string fakeDialogBody,fakeTelop;   // the fake world's common dialogue and telop
 #endif
     static std::string keyName(unsigned vk){
@@ -4474,7 +4570,11 @@ struct Runtime final:ds::Transport {
                 if(anchor.entity&&twin&&(doubleBusy(anchor.entity)||inEvent))cache.local.flags|=ds::PrivateRoom;
                 // Down or caught by BTs (vitals.h), read ten times a second; the partner is told in his info log.
                 if(now>=vitalsAt){
-                    vitalsAt=now+100;auto v=mod::vitals::read(*sampler,anchor.entity);vitalsFlags=vitalsReport.flags(now,v);
+                    vitalsAt=now+100;auto v=mod::vitals::read(*sampler,anchor.entity);
+#ifdef MOD_FAKE_NETWORK
+                    if(fakeVitalsSet)v=fakeVitals;   // the state a test set (mod_test_set_vitals), as the porter's own
+#endif
+                    vitalsFlags=vitalsReport.flags(now,v);
                     if(!(v==vitalsSeen)){vitalsSeen=v;note(("VITALS known="+std::to_string(v.known)+" dead="+std::to_string(v.dead)+" caught="+std::to_string(v.caught)+" crouch="+std::to_string(v.crouch)+"\n").c_str());}}
                 cache.local.flags|=vitalsFlags;
                 // A call-out (the shout key), from the upper-body layer's two values.
@@ -4612,6 +4712,7 @@ struct Runtime final:ds::Transport {
             stage="likes";stages.enter("likes",mod::nowUs());
             if(twin&&gameContext)tickLikes(now);
             if(gameContext)tickGroupPings(now);
+            if(gameContext)tickGroupRescue(now);
             stage="signals";stages.enter("signals",mod::nowUs());
             if(twin&&gameContext)tickSignals(now);
             stage="online";stages.enter("online",mod::nowUs());
@@ -5262,7 +5363,7 @@ MOD_API void mod_test_set_event(int on) {std::lock_guard<std::mutex> lock(lifecy
 // Test mode in the fake world: the porter's state (dead, caught by BTs), his status block's two gauges (value, maximum)
 // and the crates asked for; take_crate removes one, as a pick-up would.
 MOD_API void mod_test_set_vitals(int dead,int caught) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
-    r.fakeVitals=mod::vitals::State{true,dead!=0,caught!=0,false};}
+    r.fakeVitals=mod::vitals::State{true,dead!=0,caught!=0,false};r.fakeVitalsSet=true;}
 MOD_API void mod_test_set_gauges(float blood,float bloodMax,float stamina,float staminaMax) {
     std::lock_guard<std::mutex> lock(lifecycle);if(!runtime||!runtime->fake)return;auto* f=runtime->fake.get();
     f->mutate([&]{f->put<float>(0xf800+mod::testmode::BloodValue,blood);f->put<float>(0xf800+mod::testmode::BloodMax,bloodMax);
@@ -5480,6 +5581,8 @@ unsigned mod_status(char* out,unsigned cap) {
           <<",\"likes_sent\":"<<r.groupLikesSent<<",\"likes_given\":"<<r.groupLikesGiven<<",\"hud\":[";
          for(uint32_t i=0;i<hud.count;++i)o<<(i?",":"")<<"{\"id\":"<<hud.marks[i].id<<",\"at\":["<<hud.marks[i].x<<","<<hud.marks[i].y<<","<<hud.marks[i].z<<"]}";
          o<<"]}";}
+        o<<",\"group_rescue\":{\"on\":"<<(r.config.groupRescue&&r.crowd?"true":"false")<<",\"asked\":"<<r.rescueAsked<<",\"given\":"<<r.rescueGiven
+         <<",\"received\":"<<r.rescueReceived<<",\"refused\":"<<r.rescueRefused<<"}";
         {auto& k=r.offerer.counters();
          o<<",\"offer_strand\":{\"on\":"<<(k.on?"true":"false")<<",\"asked\":"<<k.asked<<",\"uploaded\":"<<k.uploaded<<",\"sent_again\":"<<k.recreated<<",\"refused\":"<<k.refused
           <<",\"no_answer\":"<<k.timedOut<<",\"not_queued\":"<<k.unqueued<<",\"gone\":"<<k.gone<<",\"left_out\":"<<k.left<<",\"stopped\":"<<(k.broken?"true":"false")<<"}";}

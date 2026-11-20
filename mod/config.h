@@ -12,7 +12,7 @@ constexpr unsigned BodyMetresMax=10000;   // bodylod.h MetresMax
 // switch at its default. materials: the virtual-key code of the key that drops a set of material crates (0: none).
 constexpr unsigned TestMaterialsKey=0x55;   // U: free in the game's default bindings and not one of the mod's keys
 struct TestMode { bool on=false;unsigned materialsKey=0;bool stamina=false,blood=false,battery=false; };
-// Keys test mode may not take: the mod's own (F1 guide, F2 bug mark, F3 switches, P server page, Y chat, Tab, B ping, L like) and the mouse buttons,
+// Keys test mode may not take: the mod's own (F1 guide, F2 bug mark, F3 switches, P server page, Y chat, Tab, B ping, L like, N blood) and the mouse buttons,
 // Escape, Enter and modifiers; the partner's passenger and catch-up keys are checked against the config's own values.
 bool testKeyRefused(unsigned vk);
 struct Config {
@@ -100,6 +100,7 @@ struct Config {
     bool groupEnemies=false;
     bool groupReplays=false;     // group_replays: Boss Battle replays started together and one boss life (groupreplay.h); with group_enemies
     bool groupPings=false;       // group_pings: B pings where this porter stands, L likes the nearest other player (grouppings.h)
+    bool groupRescue=false;      // group_rescue: N gives a downed or caught player within 3 m blood from this porter's (rescue.h)
     bool groupOrders=false;      // group_orders: standard orders taken together by the players at one terminal, through the server (grouporders.h)
     bool groupRoads=false;       // group_roads: the others' paver materials the server names given into this game's pavers (roadshare.h)     // group_enemies: MULEs down and camps alarmed shared through the server (groupevents.h)      // others_carts: the floating carriers other players tow, sent and shown (carts.h)   // others_vehicles: other players' trucks and bikes shown, and ridden along (othervehicles.h)   // group_cargo: cargo set down shared through the server (groupcargo.h)
     // With online_server and strand_token: the structures this player's save already holds are offered to that server,

@@ -6987,3 +6987,33 @@ live when it was written.
 
 The mod: `replayhooks.h` (the four call sites, through padding at `0x30ee89f`, `0x27679fe`, `0x33c9c6e`,
 `0x33b8710`), lab commands in `puppet.cargo` (README "Boss Battle replays together"), `groupreplay.h`.
+
+## Blood for a downed or caught player (static, 2026-11-20; nothing called yet)
+
+For `mod/rescue.h` (README "Blood for a downed or caught player"). Build 13300582, read from the executable only.
+
+- **The blood setter** `0x27400f0(S, float value, int32 mode, int32 noStat)`, S the porter's status component
+  (`*(entity+0x54e0)`, "Blood, stamina and battery: the real values"). It clamps `value` to `[0, max(S+0xc0, S+0xc4)]`
+  (mode 1 or 2 scales the maximum by the constant at `0x3bcad78` first; config bits `[*(S+0x98)+0x5c8]` bit 25 or
+  `+0x5cc` bit 27 raise `value` to the floor at `0x3b87f94`; bit 23 or `+0x5cc` bit 25 skip any write that would lower it),
+  writes `S+0xc0`, and when the blood fell: unless `noStat == 1` it reports the loss to the mission system
+  (`*(image+0x7c0aff8)+0xa8`, `0x3333010`); at zero (and two global flags clear) it posts `0x2dce3d0(.., 1 << 42)`.
+  `0x2740210(S, rate)` is the same with `value = rate * S+0xc4`. **Established** by its callers: `RecoverFull`
+  (`0x2738940`, value = maximum), `0x2739930` (value = maximum), the add-blood routine `0x27023c0(S, delta, mode, noStat,
+  u16 cause, u32* causeRef)` (value + delta, then records the cause when blood reaches zero), the cryptobiote
+  (`0x277df93`: value + `[+0x1928]`) and the death state, which sets 0 (`0x28d43ce..0x28d46d2`, `0x28fd717`). Signature:
+  the first 40 bytes (`40 53 48 83 ec 30 48 8b 81 98 00 00 00 48 8b d9 8b 88 c8 05 00 00 0f ba e1 19 72 0c f7 80 cc 05
+  00 00 00 00 00 08 74 08`), unique in `.text`. The mod calls it with mode 0 and noStat 0 for a value in `(0, maximum]`,
+  so never through the zero path. Which item effect the blood bag runs (strings `BloodPack`, `SpeedOfAutoRevoeryBlood
+  FromBloodPack`, `BloodTransfusion` at `0x3e33118`) was not traced; a pack refills over time, the mod gives at once.
+- **The BT drag cannot be ended from outside.** The player's state 16 (`+0x8a0`, sub-state table `0x4bd1420`: 1
+  `0x287ecb0` caught, 4 `0x287f250` dragged, 5 `0x2881a10`, 8 `0x2881ee0` ...) changes sub-state through the request
+  byte `state+0x10a` (the current one at `+0x108`, a forced change `+0x10b`), applied by `0x2792680`. The dragged
+  sub-state writes no request of its own; its exits are inside the catch. Sub-state 5 writes `Int_Is_GazerCut` and
+  `Interactive_Type`: the interaction that cuts a BT's cord, not an escape, and it is entered from sub-state 8
+  (`0x28838b2`) after checks of the interaction's target. A request of 5 while dragged would play it with no target:
+  **not done**. No export ends a catch for the porter; the catcher's end message with reason `0x073933db` ended the
+  fight and the porter voided out (2026-11-14, "Real captures"). So the mod gives a caught porter blood and does not
+  pull him free.
+- **Unknown, for the live check:** whether a porter who is down (death state 9, or a MULE knock-out) keeps blood given
+  while down and gets up sooner, or the game sets it again; whether the setter's config bits are set in some state.
