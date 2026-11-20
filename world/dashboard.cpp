@@ -118,7 +118,7 @@ std::string dashboardPage(){return R"HTML(<!doctype html>
 <p>Read the world your group shares.</p>
 <label>Browser token <input id="token" type="password" autocomplete="off" spellcheck="false"></label>
 <button id="connect" type="button">Connect</button> <button id="disconnect" type="button">Disconnect</button>
-<p id="status" role="status">Paste a token from your launcher or the server's signed dashboard-token call.</p>
+<p id="status" role="status">Paste a browser token from a signed dashboard-token call (coop-world call --key owner.key, or a player's player.key, ... POST dashboard-token).</p>
 <div id="data" hidden>
 <section><h2>Online players</h2><p id="online"></p></section>
 <section><h2>World map</h2><label>Game area <select id="area"></select></label>
