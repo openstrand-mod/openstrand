@@ -71,6 +71,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "repguard.h"
 #include "serverworld.h"
 #include "livebuild.h"
+#include "groupsigns.h"
 #include "groupcargo.h"
 #include "handover.h"
 #include "othervehicles.h"
@@ -1490,6 +1491,49 @@ struct Runtime final:ds::Transport {
         }
         for(auto& id:step.givenUp)note(("LIVEBUILD given up: "+id+" did not stand after "+std::to_string(mod::livebuild::TriesPerPiece)+" asks\n").c_str());
         if(step.twice!=liveTwice){liveTwice=step.twice;note(("LIVEBUILD records with one online id twice: "+std::to_string(step.twice)+"\n").c_str());}
+    }
+    // --- Signs other players put up, at once (groupsigns.h): with group_signs, `…/coop/signs` is read on a thread of
+    // its own with the notice token and, once a second on the game thread, the signs missing near the porter are put up
+    // through the game's own steps for a served sign, the removed ones taken down, new likes shown.
+    std::unique_ptr<mod::groupsigns::Reader> signReader;mod::groupsigns::Plan signPlan;std::unique_ptr<mod::groupsigns::Game> signGame;
+    bool signTried=false;uint64_t signStepAt=0,signsMade=0,signsRemoved=0,signsRefused=0;
+    void tickGroupSigns(uint64_t now) {
+        if(!config.groupSigns||config.strandToken.empty()||config.onlineServer.empty()||!sampler)return;
+        if(!signReader){
+            auto at=serverAt();if(!at)return;
+            #ifndef MOD_MUTANT_SIGNS_TOKEN
+            const std::string target=at->base+"/coop/signs",token=config.strandToken;
+#else
+            const std::string target=at->base+"/coop/signs",token;
+#endif
+            const uint32_t address=at->address;const uint16_t port=at->port;
+            signReader=std::make_unique<mod::groupsigns::Reader>([=](const std::string& since){
+                auto r=mod::strand::get(address,port,target+(since.empty()?std::string():"?since="+since),token,mod::strand::ConnectMs);
+                return mod::groupsigns::Result{r.status,r.body};},[this](const std::string& s){note(s.c_str());});
+            note("SIGNS on: signs other players put up here stand at once\n");
+        }
+        for(auto& a:signReader->take()){
+            signPlan.take(a);
+            if(!a.signs.empty()||!a.removed.empty()||a.skipped){std::ostringstream o;o<<"SIGNS read "<<(a.full?"all":"changes")<<": "<<a.signs.size()<<" signs, "<<a.removed.size()<<" removed"<<(a.skipped?", "+std::to_string(a.skipped)+" not understood":"")<<(a.more?" (more on the server)":"")<<"\n";note(o.str().c_str());}
+        }
+        if(now<signStepAt+1000||signPlan.idle())return;
+        signStepAt=now;
+        if(!cache.available||cache.gated||inEvent)return;
+        if(!signGame&&!signTried){signTried=true;
+            try{signGame=mod::groupsigns::openGame(*sampler);}catch(const std::exception& e){note((std::string("SIGNS unavailable: ")+e.what()+"\n").c_str());}}
+        if(!signGame)return;
+        auto anchor=anchorNow();
+        auto step=signPlan.step(signGame->held(),anchor.pose.position,anchor.entity&&anchor.pose.available,now);
+        for(auto& s:step.make){
+            auto made=signGame->make(s);std::ostringstream o;
+            if(made.ok){++signsMade;o<<"SIGNS put up "<<s.id<<" kind "<<s.kind<<" comments "<<s.comments.size()<<" at "<<s.at.position[0]<<","<<s.at.position[1]<<","<<s.at.position[2]<<"\n";}
+            else{++signsRefused;if(!made.transient)signPlan.refused(s.id);o<<"SIGNS refused "<<s.id<<": "<<made.why<<"\n";}
+            note(o.str().c_str());}
+        for(auto& r:step.remove){
+            if(signGame->remove(r)){++signsRemoved;note(("SIGNS taken down "+r.id+"\n").c_str());}
+            else note(("SIGNS not taken down "+r.id+": it moved in the game's list, tried again with the next read\n").c_str());}
+        for(auto& u:step.update)if(signGame->update(u)){std::ostringstream o;o<<"SIGNS likes "<<u.sign.id<<":";for(auto& c:u.sign.comments)o<<" "<<c.likes;o<<"\n";note(o.str().c_str());}
+        for(auto& id:step.givenUp)note(("SIGNS given up: "+id+" did not stand after "+std::to_string(mod::groupsigns::TriesPerSign)+" tries\n").c_str());
     }
     // --- Cargo shared in group play (groupcargo.h): with group_cargo, while signed in to the server. The same detection
     // as two-player cargo, on a Sync of its own; set-downs and pick-ups go to `…/coop/cargo`, and the others' crates near
@@ -4849,7 +4893,7 @@ struct Runtime final:ds::Transport {
             stage="online";stages.enter("online",mod::nowUs());
             if(gameContext)tickOnline(now);
             stage="received";stages.enter("received",mod::nowUs());
-            if(gameContext){tickReceived();tickLiveBuild(now);tickGroupCargo(now);}
+            if(gameContext){tickReceived();tickLiveBuild(now);tickGroupSigns(now);tickGroupCargo(now);}
             stage="offer";stages.enter("offer",mod::nowUs());
             if(gameContext)tickOffer(now);
             stage="test mode";stages.enter("test mode",mod::nowUs());

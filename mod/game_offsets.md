@@ -6275,6 +6275,64 @@ an upload's `c` as `cm` and keeps `st`. The game asks for signs per area like an
 the letter map gives `t` sync type 12. The request builder for constructions makes nothing for `t` (previous sections),
 so another consumer makes the sign; which, and whether a served sign is placed, is **unknown** (live check 3 below).
 
+#### Signs at once (2026-11-20, static)
+
+Read from the pinned executable only, nothing called and no game run; confidence as above (**high** for loads, stores,
+branches and call arguments read instruction by instruction, **medium** for meanings). Used by `groupsigns.h`.
+
+**Which consumer makes a served sign (high).** The sign service `DSNetSignboard` (0xf8 bytes, vtable `0x3e091d0`, made at
+`0x2e0d2ce` and registered with the online object manager `[[0x4df9df0]]` under the type descriptor `0x4df75e0`; its slot 7
+`0x34698e0` is the upload of the section above) has slot 15, `0x3468f00(service, Array<OTGCObjectResponse*>*)`: for each
+answer object whose `t` parses (enum `0x4d82c30`) to 10, with exactly three `m`, `l` and `r` numbers and comments whose
+phrases are all in the game's tables, it fills a sign record and asks the sign manager for the sign. So a served sign is
+placed by the game itself (whether it is drawn: live check 4 above). `this` is not used (only passed on as an unused
+first argument).
+
+**The sign record and a sign (high).** Both are `DSNetSignboard` objects (0x88 bytes; the record's vtable `0x3edcf50`,
+slot 0 `0x34668f0` returns the descriptor): `+8` a world transform (position 3 f64, rotation 3x3 f32 at `+0x20`), `+0x48`
+the builder's user id (u32; `0x34b0100` from the creator string, `0x34ac430` assign, `0x34abff0` release), `+0x4c` the
+area (`m[2]`, the upload's `m`), `+0x50` the online id (engine string), `+0x58` the comments (count, capacity, pointer;
+0x38 bytes each), `+0x68` a serial, `+0x74` 0 the player's own / 1 another player's / 2 (not followed), `+0x80` the kind
+(`EDSSignboardType` value: `Type1001`..`TypeCheckpointYellow` are 0..112, 106 unused; descriptor `0x4c478e8`, 112 entries
+of 0x28 bytes at `0x3de18c0`), `+0x82` a word (0xffff in the record; the world word of `0x262a860` in a sign), `+0x84`
+flags (0x40 in the record; 0x8 from answer `+0x110`), `+0x85` flags (0x2 from answer `+0x112`: may replace a nearby Net
+sign; also set by `0x34685a0` for signs of blocked users). The consumer fills the place from `l / 10^exp` (an exp of
+zero or less counts as 2) and the rotation from `r` (degrees x 10^5), the kind from `st` by `0x19f24b0(0x4c478e8,
+&string, &byte)` (a name it does not know: refused), `+0x74` from `0x34adf30` (user id 1 is the player).
+
+**The sign manager (high).** `M = [0x7c12f10]`: `+0x18/+0x20` a pool of free sign objects, `+0x28` count and `+0x30` the
+signs in the world, `+0x38` the player's own (at most 100: the oldest goes), `+0x3c` other players' (at most 150: the
+oldest goes), `+0x44` the serial, `+0x48`/`+0x58` the phrase tables (`0x3466590(M, &ref, id)` base phrases,
+`0x3466790` option phrases; a null ref: unknown id; `0x19f5e50` releases a ref), `+0x68` an SRW lock, `+0x80` 350 entity
+slots of 0x30 bytes keyed by the serial.
+
+- Create `0x34651e0(M, record, Array* made)`: another player's sign is refused within 10 m of a sign of the same kind,
+  5 m of another kind, 15 m when both kinds are in one set (a 128-bit mask made by `0x3464ae0`), unless the record has
+  `+0x85` 0x2 and the near sign is a Net sign without it (then that one goes); past 150 Net signs the first Net sign goes;
+  then `0x3465bb0(M, &transform, kind, 0, &id)` must agree (the area restrictions, `DSNetSignboardRestrictionResource`
+  onsen locators, are its likely subject: medium). Under the lock it copies the record into a pool object, gives it the
+  next serial, the time (`0x1920bf0`) and the world word, appends it, counts it, and spawns it (`0x3466b00`, `0x3465fe0`,
+  `0x3468700`, `0x34687a0`). Returns the sign or 0. A sign of the player's own (user 1) instead removes Net signs near it.
+- Comments: `0x34650e0(sign+0x58)` adds an empty entry and returns its index; `0x3468c50(_, sign, index, whole,
+  Ref<OTGCComment>*)` fills it: with `whole`, the base phrase (`p[0]`) and the options (`p[1..]`, int32 elements read
+  as u16) as phrase refs, the writer's user (`wr` "" is the sign's builder), the parent (`pi`), the reference (`r`);
+  always the deleted flag (`d`) and the likes: `0x2e157a0([0x7bf83b0], entry+0x30, lp)` sets the shown count of a like
+  target (a registry of 0x70-byte entries; the difference to the last count is added). So a sign's likes are its
+  comments' `lp`; answer `+0x6c` (the object's `lp`) is not read for signs.
+- The consumer then calls the online object manager's slot 9 (`0x3485110`) with the made signs; for a sign the service's
+  slot 4 is `0x1920dc0` (false), so that call only matches ids the manager is waiting for (its own uploads) and adds no
+  element for a served sign: the element came with the answer (`0x34844f0`).
+- Remove `0x34675b0(M, index)`: under the lock, counts down, frees the entity slot, takes it out of the list, tells the
+  online object manager (slot 6, `0x3487d70`, the element's removal) unless `+0x74` is 2 or `+0x84` has 0x4, and gives
+  the object back to the pool. The record's destructor is `0x3464da0`.
+
+What the mod does with this (`groupsigns.h`): the consumer's steps for one sign without an answer object (phrases checked
+first, the record filled as above, create, each comment through `0x3468c50`, the record destroyed), removal by index
+after checking the list again, and `0x3468c50` with `whole` false for new likes. Not done, as the game does for a served
+sign: the construction overlap check (`0x2c656d0` on the construction manager) and the online element. Unknown until a
+live run: whether a sign made this way draws, shows its text and likes, stays after a load, and can be liked (whether
+the game's like needs the element).
+
 #### Lost cargo (missions)
 
 **Shapes (high), meaning (medium to low).** `addMissions` sends `OTGCAddMissionOrderBody` items with `mt` the name of

@@ -263,6 +263,43 @@ Reply World::built(const std::string& token,const std::string& since,int64_t now
     out.set("wait_ms",BuiltWaitMs);out.set("objects",list);out.set("removed",removed);out.set("more",more);
     return ok(out);
 }
+// Signs, at once (README "Signs, at once"): what built does, for the signs it leaves out. A sign is listed again when
+// it is liked (sendLike touches it), so the others' games show its likes.
+Reply World::signs(const std::string& token,const std::string& since,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);
+    auto* me=chatPlayer(token,now);
+#ifndef MUTANT_SIGNS_TOKEN
+    if(!me)return noticeTokenRefused();
+#endif
+    const std::string myId=me?me->id:std::string();
+    uint64_t after=0;bool full=true;const std::string mark=epoch_+"-";
+    if(since.size()>mark.size()&&since.size()<=mark.size()+19&&since.compare(0,mark.size(),mark)==0){
+        uint64_t n=0;bool digits=true;for(size_t i=mark.size();i<since.size();++i){digits=digits&&since[i]>='0'&&since[i]<='9';if(digits)n=n*10+uint64_t(since[i]-'0');}
+#ifndef MUTANT_SIGNS_SINCE
+        if(digits&&n<=stamps_&&n>=goneFloor_){after=n;full=false;}
+#endif
+    }
+    Value list=Value::array(),removed=Value::array();bool more=false;
+    for(auto& o:objects_){
+        const Object& ob=o.second;
+#ifndef MUTANT_SIGNS_KINDS
+        if(ob.post.get("t").string()!="t")continue;   // structures are built's
+#endif
+#ifndef MUTANT_SIGNS_OWN
+        if(ob.creator==myId)continue;                 // his own: his game put it up
+#endif
+        if(!full&&ob.stamp<=after)continue;
+#ifndef MUTANT_SIGNS_UNSERVED
+        if(!servedTo(ob,myId)){if(!full)removed.push(ob.id);continue;}   // held, kept or waiting now: gone from his world
+#endif
+        if(list.items().size()>=SignsFullMax){more=true;continue;}
+        list.push(objectResponse(ob));}
+    // Removed ids of every kind: a game takes down only the signs it holds under that id.
+    if(!full)for(auto& d:gone_)if(d.second>after)removed.push(d.first);
+    Value out=Value::object();out.set("format",1);out.set("version",epoch_+"-"+std::to_string(stamps_));out.set("full",full);
+    out.set("wait_ms",SignsWaitMs);out.set("signs",list);out.set("removed",removed);out.set("more",more);
+    return ok(out);
+}
 void World::cargoPrune(int64_t now){
     // Cargo nobody took in a week goes (an item delivered or destroyed far from every player is never told).
     for(auto it=crates_.begin();it!=crates_.end();){
