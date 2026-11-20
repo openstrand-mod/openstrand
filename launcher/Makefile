@@ -61,3 +61,14 @@ build/net-fixture.exe: net_fixture.cpp saves_vectors.h net_win.h $(SRC) $(HEADER
 
 build/discover-win-test.exe: vendor/tests/coop_discover_win_test.c $(HEADERS) | build
 	x86_64-w64-mingw32-gcc -std=c99 -O1 -Wall -Wextra -Ivendor $< -o $@ -lws2_32 -liphlpapi
+
+# Voice foundation: pure codec, PTT/VAD and bounded jitter/mixing; no Windows programs run.
+build/voice-test: voice_test.cpp voice.cpp voice.h voice_wire.h ../vendor/g711/g711.h | build
+	g++ -std=c++17 -O2 -Wall -Wextra -Werror voice_test.cpp voice.cpp -o $@
+build/voice.o: voice.cpp voice.h voice_wire.h ../vendor/g711/g711.h | build
+	$(CXX) $(FLAGS) -Werror -c voice.cpp -o $@
+voice-test: build/voice-test build/voice.o
+	./build/voice-test
+	python3 -B ../mod/mutants.py --sources "voice_test.cpp voice.cpp" --prefix build/mutant-voice- VOICE_JITTER_STALE VOICE_JITTER_CAP VOICE_JITTER_REPLAY VOICE_MUTE VOICE_WIRE_LENGTH && echo KILLED 5 voice launcher mutants
+test: voice-test
+.PHONY: voice-test
