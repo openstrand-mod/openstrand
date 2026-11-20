@@ -112,6 +112,7 @@ config names the server instead:
 | `relay_mode` | `"pairs"` (default) or `"broadcast"`: how other players travel through the relay ("Other players", below); requires `relay`. Every player of a group uses the same mode: the server never puts players of different modes near each other |
 | `show_others` | `"everyone"` (default), `"friends"` or `"nobody"`: who of the players near this player the server shows him (broadcast only, sent in every HELLO; `world/README.md`, "How many players one player sees"). The server's own record of his choice, set from the launcher, comes first; `friends` needs a server with player keys. Requires `relay_mode` `"broadcast"`. A server from before this refuses a HELLO with anything but everyone |
 | `group_pings` | B pings where this porter stands, L likes the nearest other player within 25 m, through the broadcast relay ("Pings and likes in group play", below); requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`. Off by default; the launcher does not write it yet |
+| `group_rescue` | N gives a downed or caught player within 3 m a quarter of this porter's maximum blood, through the broadcast relay ("Blood for a downed or caught player", below); requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`. Off by default; the launcher does not write it yet |
 | `slot` | still required (0..15), but no port is bound from it |
 | refused without `peer` | `role` other than `none`, `peer_slot`, `bind`, `partner` other than `off`, `join_at_host` and every `share_*` setting that is on: they need the partner and would silently do nothing |
 
@@ -1726,8 +1727,8 @@ like the game's blood bags. With `"group_rescue": true` in a group config over t
   him below a quarter, and his info log says "You gave Bob blood (25%).". An answer that matches no offer of his in the
   last 15 s costs nothing, so nobody can drain a player's blood by sending answers. With nobody down or caught within
   3 m: "Nobody near you is down or caught." and nothing is sent.
-- The key works only in the world, outside a game event; signals share the rate of pings and likes (one every 500 ms,
-  20 a minute) at both ends.
+- The key works only in the world, outside a game event, and not while typing a chat line; signals share the rate of
+  pings and likes (one every 500 ms, 20 a minute) at both ends. F1 lists the key.
 
 **Pulling a caught player free is not built.** The BT drag is the player's state 16, sub-state 4 (`0x287f250`); no
 routine of the game ends it from outside, and the sub-state that looks like an escape (5, `Int_Is_GazerCut`) is the
@@ -1749,7 +1750,8 @@ dropped: not in play|blood unavailable|...`, `RESCUE blood given to NAME (P%), t
 
 Tests: `rescue_test.cpp` (the key's target, the helper's offers and the answers that cost him, the helped player's
 gate, both gauges, the answer's serial, the lines), eight mutants (`RESCUE_STATE`, `_RANGE`, `_ANSWER_ANY`, `_DEDUPE`,
-`_SELF_STATE`, `_STACK`, `_CAP`, `_FLOOR`); the config rule in `unit.cpp` (`CONFIG_GROUP_RESCUE`); the wire in
+`_SELF_STATE`, `_STACK`, `_CAP`, `_FLOOR`); the config rule in `unit.cpp` (`CONFIG_GROUP_RESCUE`); the F1 line in
+`help_test.cpp`; the wire in
 `core/tests/broadcast.cpp` and the server's reach in `world/broadcast_test.cpp` (`RELAY_RESCUE_REACH`); and
 `test_rescue_group.py`: four fake-world games through the real `coop-world`: Bob down with a quarter of his blood is
 given a quarter by Ann (both info logs), Ann pays a quarter, Cee's offer a second later is refused by Bob's game and

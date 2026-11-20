@@ -1306,8 +1306,8 @@ struct Runtime final:ds::Transport {
             auto p=rescueAsker.press(now,target,rate,rescueSerials.next());
             if(!p.ask){++rescueRefused;note(("RESCUE not offered: "+p.refused+"\n").c_str());rescueLines.push_back(mod::rescue::refusedLine(p.refused));
                 if(!target){   // where the nearest player who needs help is (game axes), for a player or a test to walk there
-                    auto far=mod::rescue::target(*here,candidates,1e7);
-                    for(auto& c:candidates)if(far&&c.id==*far){double d=0;for(int i=0;i<3;++i)d+=(c.at[i]-(*here)[i])*(c.at[i]-(*here)[i]);
+                    auto distant=mod::rescue::target(*here,candidates,1e7);
+                    for(auto& c:candidates)if(distant&&c.id==*distant){double d=0;for(int i=0;i<3;++i)d+=(c.at[i]-(*here)[i])*(c.at[i]-(*here)[i]);
                         std::ostringstream o;o<<"RESCUE nearest down or caught: "<<nameOf(c.id,"")<<" "<<long(std::lround(std::sqrt(d)))<<" m away at "<<c.at[0]<<","<<c.at[2]<<","<<c.at[1]<<"\n";note(o.str().c_str());}}}
             else if(client.signal(ds::broadcast::SignalKind::BloodGive,p.ask->serial,p.ask->target,*here,now)){++rescueAsked;note(("RESCUE blood offered to "+nameOf(p.ask->target,"")+"\n").c_str());}
             else note(client.online()?"RESCUE not offered: at most one signal every 500 ms and 20 a minute\n":"RESCUE not offered: offline\n");
@@ -1917,7 +1917,7 @@ struct Runtime final:ds::Transport {
             else if(verb=="at"){helpPage->close();helpPage->place=p;std::ostringstream o;o<<"HELP at "<<p.pivot<<" "<<p.x<<" "<<p.y<<"\n";note(o.str().c_str());}
             else if(verb=="show"||verb=="hide")helpHeld=verb=="show";
         }
-        mod::help::Facts f;f.ping=pingKey?pingKey:(config.groupPings&&crowd?mod::grouppings::PingKey:0);f.like=partnerMode()||(config.groupPings&&crowd);f.likeNear=!partnerMode()&&config.groupPings&&crowd;f.ride=ride?config.passengerKey:0;f.route=config.routeRecordKey;
+        mod::help::Facts f;f.ping=pingKey?pingKey:(config.groupPings&&crowd?mod::grouppings::PingKey:0);f.like=partnerMode()||(config.groupPings&&crowd);f.likeNear=!partnerMode()&&config.groupPings&&crowd;f.rescue=config.groupRescue&&crowd&&keyFree(mod::rescue::Key)?mod::rescue::Key:0;f.ride=ride?config.passengerKey:0;f.route=config.routeRecordKey;
         f.materials=config.testMode.on?config.testMode.materialsKey:0;f.story=config.storyResync!="off"?config.storyKey:0;f.debug=config.testMode.on&&debugMenu?mod::debugmenu::Key:0;f.server=infoScreen&&infoKeyFree()?mod::serverinfo::Key:0;f.chat=chatBox&&chatLink&&chatLink->counters().on&&keyFree(mod::chat::Key)?mod::chat::Key:0;
         helpPage->tick(helpHeld||modKey(mod::help::Key),cache.available&&!cache.gated&&gameEvent&&!gameEvent(),f,now);
     }
