@@ -348,3 +348,7 @@ The native setter can advance its day counter for backwards corrections; effects
 on quests/saves are unknown. Rain is shared differently (see "Works", 2026-11-09): not by copying the forecast,
 whose state is not deterministic from a seed, but by placing the game's own local rain or clear influence around the
 host. See `mod/README.md` for the one-copy experiments.
+
+| Feature | Evidence | Live status |
+|---|---|---|
+| Server player statistics and P-page Players leaderboards | Bounded persistent counters from accepted server reports, private/visible policy, relay travel with solo presence, pure layout and game-free tests/mutants | Built and tested without a game; not run live |

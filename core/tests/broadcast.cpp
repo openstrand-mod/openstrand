@@ -199,7 +199,7 @@ static void wire(){
 struct Bench {
     uint64_t now=10000;int64_t offset=500000;   // the server's clock is this side's plus offset
     std::vector<Buffer> sent;Client client;uint32_t stream=77;uint32_t rosterNext=1;
-    explicit Bench(uint32_t delayMs=120):client(config(delayMs),[this](const uint8_t* d,size_t n){sent.emplace_back(d,d+n);}){}
+    explicit Bench(uint32_t delayMs=120,bool solo=false):client([&]{auto c=config(delayMs);c.soloPresence=solo;return c;}(),[this](const uint8_t* d,size_t n){sent.emplace_back(d,d+n);}){}
     static ClientConfig config(uint32_t delayMs){ClientConfig c;c.id=1;c.token="group";c.nickname="Me";c.build=buildOf(1);c.delayMs=delayMs;return c;}
     uint64_t server() const {return uint64_t(int64_t(now)+offset);}
     std::vector<Message> take(Type t){std::vector<Message> out;for(auto& b:sent){Message m;if(parse(b.data(),b.size(),m)==WireError::None&&m.type==t)out.push_back(m);}return out;}
@@ -345,6 +345,15 @@ static void state(){
     t.now+=500;t.client.tick(t.now);t.answer(10,10,{2,0,0,0});CHECK(t.take(Type::State).size()==3);
 }
 
+static void soloStats(){
+    Bench t(120,true);t.online();
+    for(int i=0;i<40;++i){t.now+=50;t.client.setLocal(walker(0.1*i),true,false,t.now,false);t.client.tick(t.now);}
+    auto u=t.take(Type::Publish);CHECK(u.size()>=3&&u.size()<=5);
+    for(auto& p:u)CHECK(p.publish.parts==HasPresence);
+    const auto count=u.size();
+    for(int i=0;i<10;++i){t.now+=50;t.client.setLocal(walker(4),true,true,t.now,false);t.client.tick(t.now);}
+    CHECK(t.take(Type::Publish).size()==count);
+}
 static void publishing(){
     Bench t;t.online();
     ds::State me=walker(5);t.client.setLocal(me,true,false,t.now,false);
@@ -568,7 +577,7 @@ static void signalsTest(){
 }
 
 int main(){
-    wire();clockAndRoster();entries();state();publishing();interpolation();fights();marks();signalsTest();
+    wire();clockAndRoster();entries();state();publishing();soloStats();interpolation();fights();marks();signalsTest();
     if(failures)return 1;
     std::puts("broadcast tests passed");return 0;
 }

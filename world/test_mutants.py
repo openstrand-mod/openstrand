@@ -43,7 +43,7 @@ families=[('world_test.cpp',['world.cpp','collections.cpp','collection.cpp'],['W
                                            'RELAY_BCAST_STATE_OLD','RELAY_BCAST_FETCH_FAR','RELAY_NEAR_CAP','RELAY_NEAR_NEAREST','RELAY_NEAR_HYSTERESIS','RELAY_NEAR_HIDDEN',
                                            'RELAY_NEAR_FRIENDS_FIRST','RELAY_SHOW_FRIENDS','RELAY_SHOW_NOBODY','RELAY_SHOW_HELLO_FIRST',
                                            'RELAY_MARK_FAR','RELAY_MARK_HIDDEN','RELAY_MARK_RATE','RELAY_MARK_ANY_SOURCE','RELAY_SPOT_YAW',
-                                           'RELAY_SIGNAL_RATE','RELAY_SIGNAL_REACH','RELAY_SIGNAL_HIDDEN','RELAY_SIGNAL_LIKE_ANY']),
+                                           'STATS_RELAY_HOOK','RELAY_SIGNAL_RATE','RELAY_SIGNAL_REACH','RELAY_SIGNAL_HIDDEN','RELAY_SIGNAL_LIKE_ANY']),
           ('fight_test.cpp',['relay.cpp','../core/broadcast_client.cpp','../core/core.cpp'],['RELAY_FIGHT_REACH','RELAY_FIGHT_OWNER_GONE','RELAY_FIGHT_ONE_ROLE','RELAY_FIGHT_CAP',
                                            'RELAY_FIGHT_STATE_ANY','RELAY_FIGHT_UNJOINED','RELAY_FIGHT_SOURCE','RELAY_FIGHT_VISITOR_STATE','RELAY_FIGHT_SILENT','RELAY_BCAST_SPOOF']),
           ('presence_test.cpp',['relay.cpp','../core/broadcast_client.cpp','../core/core.cpp'],['RELAY_ONLINE_LINKS','LINK_PRESENCE_MAC','LINK_PRESENCE_REPLAY','LINK_PRESENCE_REMAP','LINK_PRESENCE_LOCAL_FIRST',
@@ -52,6 +52,7 @@ families=[('world_test.cpp',['world.cpp','collections.cpp','collection.cpp'],['W
 with tempfile.TemporaryDirectory() as d:
     def one(job):
         test,sources,name=job;exe=Path(d)/name
+        sources=sources+(["stats.cpp"] if "world.cpp" in sources else [])
         subprocess.run(['g++','-std=c++17','-O1','-pthread','-DMUTANT_'+name,str(ROOT/test),*[str(ROOT/s) for s in sources],'-o',str(exe)],check=True)
         r=subprocess.run([str(exe)],text=True,capture_output=True,timeout=120)
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED',name,r.returncode,r.stderr[-300:])

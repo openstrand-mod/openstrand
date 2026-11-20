@@ -4,8 +4,8 @@ CXX ?= g++
 MINGW ?= $(shell command -v x86_64-w64-mingw32-g++-posix >/dev/null 2>&1 && echo x86_64-w64-mingw32-g++-posix || echo x86_64-w64-mingw32-g++)
 FLAGS = -std=c++17 -O2 -Wall -Wextra -Wpedantic -pthread
 WINFLAGS = $(FLAGS) -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static
-SRC = bodylod.cpp groupreplay.cpp replayhooks.cpp grouporders.cpp grouppings.cpp roadshare.cpp groupevents.cpp othervehicles.cpp groupcargo.cpp livebuild.cpp serverworld.cpp mapicons.cpp hudmarkers.cpp reptrace.cpp repguard.cpp groupweather.cpp route.cpp testmode.cpp offer_strand.cpp received.cpp own_strand.cpp strand_notices.cpp others.cpp crowd.cpp fights.cpp ../core/broadcast_client.cpp mule_goal.cpp enemy_poses.cpp rewards.cpp signals.cpp ui.cpp orderload.cpp carts.cpp wheels.cpp controls.cpp voidout.cpp passenger.cpp carry_place.cpp roads.cpp bts.cpp enemies.cpp orders.cpp story.cpp ../launcher/saves.cpp vitals.cpp online.cpp notice.cpp help.cpp dialog.cpp debugmenu.cpp serverinfo.cpp chat.cpp nametag.cpp likes.cpp cargo_stack.cpp weather.cpp ride.cpp environment.cpp join.cpp game_thread.cpp puppet.cpp double.cpp body.cpp gear.cpp outfit.cpp pad.cpp cargo.cpp carry_visual.cpp marker.cpp structures.cpp vehicle.cpp discovery.cpp mod.cpp config.cpp providers.cpp pose.cpp ../core/core.cpp freebuild.cpp
-HEADERS = bodylod.h groupreplay.h replayhooks.h groupevents.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h enemy_poses.h rewards.h signals.h ui.h orderload.h carts.h wheels.h controls.h link.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h serverinfo.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h outfit.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h identity.h ../core/core.h ../core/build_id.h freebuild.h
+SRC = bodylod.cpp groupreplay.cpp replayhooks.cpp grouporders.cpp grouppings.cpp roadshare.cpp groupevents.cpp othervehicles.cpp groupcargo.cpp livebuild.cpp serverworld.cpp mapicons.cpp hudmarkers.cpp reptrace.cpp repguard.cpp groupweather.cpp route.cpp testmode.cpp offer_strand.cpp received.cpp own_strand.cpp strand_notices.cpp others.cpp crowd.cpp fights.cpp ../core/broadcast_client.cpp mule_goal.cpp enemy_poses.cpp rewards.cpp signals.cpp ui.cpp orderload.cpp carts.cpp wheels.cpp controls.cpp voidout.cpp passenger.cpp carry_place.cpp roads.cpp bts.cpp enemies.cpp orders.cpp story.cpp ../launcher/saves.cpp vitals.cpp online.cpp notice.cpp help.cpp dialog.cpp debugmenu.cpp serverinfo.cpp playerstats.cpp chat.cpp nametag.cpp likes.cpp cargo_stack.cpp weather.cpp ride.cpp environment.cpp join.cpp game_thread.cpp puppet.cpp double.cpp body.cpp gear.cpp outfit.cpp pad.cpp cargo.cpp carry_visual.cpp marker.cpp structures.cpp vehicle.cpp discovery.cpp mod.cpp config.cpp providers.cpp pose.cpp ../core/core.cpp freebuild.cpp
+HEADERS = bodylod.h groupreplay.h replayhooks.h groupevents.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h enemy_poses.h rewards.h signals.h ui.h orderload.h carts.h wheels.h controls.h link.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h serverinfo.h playerstats.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h outfit.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h identity.h ../core/core.h ../core/build_id.h freebuild.h
 build:
 	mkdir -p $@
 identity:
@@ -196,16 +196,16 @@ build/groupreplay-test: groupreplay_test.cpp groupreplay.cpp groupreplay.h | bui
 	$(CXX) $(FLAGS) groupreplay_test.cpp groupreplay.cpp -o $@
 build/groupweather-test: groupweather_test.cpp groupweather.cpp groupweather.h | build
 	$(CXX) $(FLAGS) groupweather_test.cpp groupweather.cpp -o $@
-build/grouppings-test: grouppings_test.cpp grouppings.cpp grouppings.h hudmarkers.cpp hudmarkers.h likes.cpp likes.h nametag.cpp nametag.h mapicons.cpp serverinfo.cpp dialog.cpp discovery.cpp ../core/core.cpp | build
-	$(CXX) $(FLAGS) -pthread grouppings_test.cpp grouppings.cpp hudmarkers.cpp likes.cpp nametag.cpp mapicons.cpp serverinfo.cpp dialog.cpp discovery.cpp ../core/core.cpp -o $@
-build/hudmarkers-test: hudmarkers_test.cpp hudmarkers.cpp hudmarkers.h mapicons.cpp mapicons.h serverinfo.cpp serverinfo.h dialog.cpp dialog.h ../world/json.h discovery.cpp | build
-	$(CXX) $(FLAGS) -pthread hudmarkers_test.cpp hudmarkers.cpp mapicons.cpp serverinfo.cpp dialog.cpp discovery.cpp -o $@
-build/mapicons-test: mapicons_test.cpp mapicons.cpp mapicons.h serverinfo.cpp serverinfo.h dialog.cpp dialog.h ../world/json.h discovery.cpp | build
-	$(CXX) $(FLAGS) -pthread mapicons_test.cpp mapicons.cpp serverinfo.cpp dialog.cpp discovery.cpp -o $@
-build/chat-test: chat_test.cpp chat.cpp chat.h serverinfo.cpp serverinfo.h dialog.cpp dialog.h ../world/json.h discovery.cpp | build
-	$(CXX) $(FLAGS) -pthread chat_test.cpp chat.cpp serverinfo.cpp dialog.cpp discovery.cpp -o $@
-build/serverinfo-test: serverinfo_test.cpp serverinfo.cpp serverinfo.h dialog.cpp dialog.h ../world/json.h discovery.cpp | build
-	$(CXX) $(FLAGS) serverinfo_test.cpp serverinfo.cpp dialog.cpp discovery.cpp -o $@
+build/grouppings-test: grouppings_test.cpp grouppings.cpp grouppings.h hudmarkers.cpp hudmarkers.h likes.cpp likes.h nametag.cpp nametag.h mapicons.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp ../core/core.cpp | build
+	$(CXX) $(FLAGS) -pthread grouppings_test.cpp grouppings.cpp hudmarkers.cpp likes.cpp nametag.cpp mapicons.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp ../core/core.cpp -o $@
+build/hudmarkers-test: hudmarkers_test.cpp hudmarkers.cpp hudmarkers.h mapicons.cpp mapicons.h serverinfo.cpp playerstats.cpp serverinfo.h playerstats.h dialog.cpp dialog.h ../world/json.h discovery.cpp | build
+	$(CXX) $(FLAGS) -pthread hudmarkers_test.cpp hudmarkers.cpp mapicons.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp -o $@
+build/mapicons-test: mapicons_test.cpp mapicons.cpp mapicons.h serverinfo.cpp playerstats.cpp serverinfo.h playerstats.h dialog.cpp dialog.h ../world/json.h discovery.cpp | build
+	$(CXX) $(FLAGS) -pthread mapicons_test.cpp mapicons.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp -o $@
+build/chat-test: chat_test.cpp chat.cpp chat.h serverinfo.cpp playerstats.cpp serverinfo.h playerstats.h dialog.cpp dialog.h ../world/json.h discovery.cpp | build
+	$(CXX) $(FLAGS) -pthread chat_test.cpp chat.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp -o $@
+build/serverinfo-test: serverinfo_test.cpp serverinfo.cpp playerstats.cpp serverinfo.h playerstats.h dialog.cpp dialog.h ../world/json.h discovery.cpp | build
+	$(CXX) $(FLAGS) serverinfo_test.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp -o $@
 build/debugmenu-test: debugmenu_test.cpp debugmenu.cpp debugmenu.h dialog.cpp dialog.h discovery.cpp | build
 	$(CXX) $(FLAGS) debugmenu_test.cpp debugmenu.cpp dialog.cpp discovery.cpp -o $@
 build/notice-test: notice_test.cpp notice.cpp notice.h nametag.cpp nametag.h discovery.cpp ../core/core.cpp | build
@@ -458,3 +458,11 @@ environment-test: build/environment-test build/coop-partner
 environment-udp-test: build/coop-partner
 	python3 -B test_environment_partner.py
 .PHONY: environment-udp-test
+
+build/playerstats-test: playerstats_test.cpp playerstats.cpp playerstats.h serverinfo.cpp serverinfo.h dialog.cpp discovery.cpp | build
+	$(CXX) $(FLAGS) playerstats_test.cpp playerstats.cpp serverinfo.cpp dialog.cpp discovery.cpp -o $@
+playerstats-test: build/playerstats-test
+	./build/playerstats-test
+	python3 -B mutants.py --sources "playerstats_test.cpp playerstats.cpp serverinfo.cpp dialog.cpp discovery.cpp" --prefix build/mutant-playerstats- PLAYERSTATS_BOUND PLAYERSTATS_OWN
+.PHONY: playerstats-test
+test: playerstats-test

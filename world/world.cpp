@@ -518,6 +518,7 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
         if(o.share=="held"){o.held=why;o.heldAsk=choice=="ask";note("object held for "+me.name+" only: "+heldText(why));}
         if(o.share=="kept")o.kept=choice=="no"?"choice":"server";
         touch(o);
+        players_.at(me.key).stats.add(stats::Structures);
         auto& kept=objects_[o.id]=o;dirty_=true;++changes_;note("object "+kept.id+" type "+in.get("t").string()+" in area "+std::to_string(in.get("q").integer())+" by "+me.name+(o.share.empty()?"":" ("+o.share+")"));
         return ok(objectResponse(kept));}
     if(name=="deleteObject"||name=="updateObject"){
@@ -586,6 +587,8 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
                 Like l;l.to=found->second.creator;l.from=me.id;l.object=found->first;l.type=in.get("lt").string();l.time=now;
                 l.points=in.get("lp").integer();l.autoPoints=in.get("lp2").integer();
                 if(likes_.size()>=MaxLikes)likes_.erase(likes_.begin());
+                players_.at(me.key).stats.add(stats::LikesGiven,n);
+                for(auto& p:players_)if(p.second.id==l.to)p.second.stats.add(stats::LikesReceived,n);
                 likes_.push_back(l);}}
         return ok(Value::object());}
     if(name=="lookup"||name=="reverseLookup"){
@@ -646,7 +649,7 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
 #ifndef MUTANT_HIGHWAY_KEYS
         if(mine.size()+fresh>MaxHighwayKeys){if(mine.empty())devoted_.erase(me.id);note("refused devoteHighwayResources: "+me.name+" has too many pavers");return refuse(403,"too-many","too many pavers");}
 #endif
-        for(auto& a:add)mine[a.first]=std::min(MaxHighwayTotal,mine[a.first]+a.second);
+        for(auto& a:add){const auto before=mine[a.first];mine[a.first]=std::min(MaxHighwayTotal,before+a.second);players_.at(me.key).stats.add(stats::RoadMaterials,mine[a.first]-before);}
         dirty_=true;++changes_;note("paver materials from "+me.name+": "+std::to_string(add.size())+" entries");
         Value out=Value::object();out.set("e",0);return ok(out);}
     if(name=="getHighwayResources"){
@@ -705,7 +708,8 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
             if(!p)continue;
 #endif
             if(h.get("l").integer()==0)continue;
-            auto& l=highwayLikes_[to];l=std::min(MaxHighwayTotal,l+h.get("l").integer());dirty_=true;++changes_;}
+            auto& l=highwayLikes_[to];const auto before=l;l=std::min(MaxHighwayTotal,l+h.get("l").integer());
+            players_.at(me.key).stats.add(stats::LikesGiven,l-before);for(auto& entry:players_)if(entry.second.id==to)entry.second.stats.add(stats::LikesReceived,l-before);dirty_=true;++changes_;}
         return ok(Value::object());}
     if(name=="getRankingSchedules"){Value out=Value::object();out.set("rs",Value::array());out.set("ut",now);return ok(out);}
     if(name=="getWastedBaggages"){Value out=Value::object();out.set("ws",Value::array());out.set("ud",now);return ok(out);}
@@ -747,6 +751,9 @@ json::Value World::snapshot() const {
 #ifndef MUTANT_FRIENDS_SAVE_LOST
         if(!p.second.showOthers.empty())v.set("show_others",p.second.showOthers);
         if(!p.second.friends.empty()){Value f=Value::array();for(auto& x:p.second.friends)f.push(x);v.set("friends",f);}
+#endif
+#ifndef MUTANT_STATS_SAVE
+        v.set("stats",p.second.stats.snapshot());
 #endif
         players.push(v);}
     out.set("players",players);
@@ -822,7 +829,7 @@ void World::restore(const json::Value& v){
     const std::string owner=v.get("owner").string(),worldName=v.get("name").string();
     if(!owner.empty()&&!identity::accountIsKey(owner))throw std::runtime_error("world file: bad owner");
     if(v.has("name")&&!serverNameText(worldName))throw std::runtime_error("world file: bad server name");
-    players_.clear();tokens_.clear();objects_.clear();byOrigin_.clear();tickets_.clear();relayTokens_.clear();noticeTokens_.clear();++changes_;policy_=policy;owner_=owner;name_=worldName;
+    travelAccounts_.clear();travelIndexSize_=0;players_.clear();tokens_.clear();objects_.clear();byOrigin_.clear();tickets_.clear();relayTokens_.clear();noticeTokens_.clear();++changes_;policy_=policy;owner_=owner;name_=worldName;
     // A world file from before linked servers has no id: it keeps the one made for this process, and is saved with it.
     bool hadId=v.has("server_id");
     if(hadId){if(!serverIdText(v.get("server_id").string()))throw std::runtime_error("world file: bad server id");serverId_=v.get("server_id").string();}
@@ -835,6 +842,7 @@ void World::restore(const json::Value& v){
         for(auto& f:p.get("friends").items()){if(!f.isString()||!keyText(f.string())||f.string()==pl.key)throw std::runtime_error("world file: bad friend");pl.friends.insert(f.string());}
         if(pl.key.empty()||pl.id!=playerId(pl.key)||!oneOf(pl.offerBuilds,{"","yes","no","ask"})||!oneOf(pl.offerOld,{"","yes","no"})||!oneOf(pl.showOthers,{"","everyone","friends","nobody"})
            ||(p.has("friends")&&!p.get("friends").isArray())||pl.friends.size()>MaxFriends)throw std::runtime_error("world file: bad player");
+        pl.stats.restore(p.get("stats"));
         players_[pl.key]=pl;}
     for(auto& t:v.get("sessions").members())if(playerById(t.second.string()))tokens_[t.first]=t.second.string();
     for(auto* passes:{&tickets_,&relayTokens_})
@@ -1248,9 +1256,9 @@ void World::remember(const std::string& player,int64_t area,const std::vector<st
 Policy presetPolicy(const std::string& name){
     Policy p;p.preset=name;
     if(name=="friends")return p;
-    if(name=="solo"){p.players=1;p.chat="off";p.map="off";p.cargo="off";p.enemies="off";return p;}
+    if(name=="solo"){p.stats="own";p.players=1;p.chat="off";p.map="off";p.cargo="off";p.enemies="off";return p;}
     // Everyone on a public server sees the same world: the server's. Friends and a solo server keep what each save holds.
-    if(name=="public"){p.chat="off";p.map="off";p.world="server";p.join="open";p.build="members";p.acceptOffers="review";p.limit=200;p.withdrawal="stay";p.order="liked";p.perBuilder=3;p.identity="keys";p.nearCap=16;p.challenges="members";p.importWho="members";return p;}
+    if(name=="public"){p.stats="own";p.chat="off";p.map="off";p.world="server";p.join="open";p.build="members";p.acceptOffers="review";p.limit=200;p.withdrawal="stay";p.order="liked";p.perBuilder=3;p.identity="keys";p.nearCap=16;p.challenges="members";p.importWho="members";return p;}
     bad("policy: unknown preset '"+name+"' (friends, solo or public)");
 }
 void setPolicy(Policy& p,const std::string& keyValue){
@@ -1283,6 +1291,7 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="map")pick(p.map,{"on","off"});
     else if(key=="world")pick(p.world,{"save","server"});
     else if(key=="free_build")pick(p.freeBuild,{"off","on"});
+    else if(key=="stats")pick(p.stats,{"everyone","own"});
     else if(key=="test_mode")pick(p.testMode,{"off","on"});
     else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, import, import_cost, chat, map, world, cargo, free_build, enemies, test_mode)");
 }
@@ -1290,7 +1299,7 @@ std::vector<std::pair<std::string,std::string>> policyItems(const Policy& p){
     return {{"join",p.join},{"build",p.build},{"accept_offers",p.acceptOffers},{"limit",std::to_string(p.limit)},{"withdrawal",p.withdrawal},
             {"players",std::to_string(p.players)},{"offer_builds",p.offerBuilds},{"offer_old",p.offerOld},
             {"order",p.order},{"per_builder",std::to_string(p.perBuilder)},{"spread",std::to_string(p.spread)},{"identity",p.identity},{"near_cap",std::to_string(p.nearCap)},{"challenges",p.challenges},
-            {"import",p.importWho},{"import_cost",p.importCost},{"chat",p.chat},{"map",p.map},{"world",p.world},{"cargo",p.cargo},{"free_build",p.freeBuild},{"enemies",p.enemies},{"test_mode",p.testMode}};
+            {"import",p.importWho},{"import_cost",p.importCost},{"chat",p.chat},{"map",p.map},{"world",p.world},{"cargo",p.cargo},{"free_build",p.freeBuild},{"enemies",p.enemies},{"test_mode",p.testMode},{"stats",p.stats}};
 }
 void World::setPolicy(const Policy& p){std::lock_guard<std::mutex> g(lock_);policy_=p;dirty_=true;++changes_;}
 bool World::handsBack(const Object& o,const std::string& player) const {
