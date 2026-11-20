@@ -80,6 +80,9 @@ build/fight-test: fight_test.cpp $(RELAY) $(PLAYER) | build
 # Linked servers' presence: two and three relays in memory with real players' sides.
 build/presence-test: presence_test.cpp $(RELAY) $(PLAYER) | build
 	$(CXX) $(FLAGS) presence_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp -o $@
+# Pings and likes across a link (README "Pings and likes across a link"): on presence_test.cpp's network in memory.
+build/link-signals-test: link_signals_test.cpp presence_test.cpp $(RELAY) $(PLAYER) | build
+	$(CXX) $(FLAGS) link_signals_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp -o $@
 SERVER := ../common/diag_log.h ../common/crash_handler.h main.cpp front.cpp front.h limits.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h $(RELAY) $(CHALLENGES)
 SERVER_SOURCES := main.cpp front.cpp api.cpp link_events.cpp link.cpp world.cpp collections.cpp collection.cpp relay.cpp identity.cpp signatures.cpp challenges.cpp ../mod/route.cpp $(MONO)
 build/coop-world: $(SERVER) | build
@@ -99,7 +102,7 @@ FORCE:
 build/link-events-test: link_events_test.cpp front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) link_events_test.cpp front.cpp api.cpp link_events.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 
-test: build/link-events-test build/chat-test build/map-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/built-test build/ban-test build/challenges-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/coop-world ../mod/build/coop-swarm build/collection-test build/collections-test
+test: build/link-events-test build/link-signals-test build/chat-test build/map-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/built-test build/ban-test build/challenges-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/coop-world ../mod/build/coop-swarm build/collection-test build/collections-test
 	./build/identity-test
 	./build/collection-test 3000
 	./build/collections-test
@@ -125,6 +128,7 @@ test: build/link-events-test build/chat-test build/map-test build/serverworld-te
 	./build/fight-test
 	./build/presence-test
 	./build/link-events-test
+	./build/link-signals-test
 	python3 -B test_server.py build/coop-world
 	python3 -B test_link.py build/coop-world
 	python3 -B test_names.py build/coop-world

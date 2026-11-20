@@ -59,6 +59,12 @@
 // gets another), with his own build, and his name followed by " · " and the name this server gave the link. He is never
 // sent anything, never near another linked server's player, and never sent on to a third server. The link's key makes
 // a tag on every datagram; a link silent for LinkSilentMs loses its players (LEAVE to everyone near them).
+//
+// Pings and likes across a link (README.md, "Pings and likes across a link"), when both sides' link says `signals`: a
+// ping or like this server took from its own player (its rate and reach) also goes to a linked server he is sent to, and
+// a like for a linked server's player only there. The receiving server is the authority for its own players: it takes a
+// signal only from a player of that link it holds, with its own rate per player, and passes it on by its own rules
+// (near, shown, the ping's reach and the like's target and reach, measured where it has both players).
 #include "presence.h"
 #include <deque>
 #include <functional>
@@ -84,6 +90,7 @@ struct RelayLink {
     RelayAddress peer;      // the other server's relay; ip 0: learned from its first HELLO with the right tag
     uint32_t budget=250000; // bytes a second sent to it (2000..100000000; a second's worth can be saved up)
     size_t players=64;      // players sent to it, and taken from it, at most (1..1024)
+    bool signals=false;     // pings and likes of the players sent each way (README.md, "Pings and likes across a link"); both sides must say yes
 };
 struct RelayLinkStats {
     uint64_t sent=0,sentBytes=0,received=0,receivedBytes=0;
@@ -93,6 +100,8 @@ struct RelayLinkStats {
     uint64_t malformed=0,rateDropped=0,sessions=0;
     uint64_t entries=0,budgetDropped=0,stripped=0;   // updates sent; left out for the budget; sent without animation for it
     uint64_t joined=0,left=0,unknown=0,otherBuild=0,overCap=0,clockless=0,shares=0,fetches=0;
+    uint64_t signalsOut=0;    // pings and likes of this server's players sent to it
+    uint64_t signalsIn=0,signalsRefused=0,signalsSent=0;   // its players' taken; refused here (off, rate, reach, target); SIGNALLED sent to players here
 };
 // What the server holds for one relay id (World::relayViewer): his choice of who he is shown, if he made one there
 // (else his HELLO's applies), the relay ids of his friends, and the cap for him (-1: the relay's nearCap).
@@ -249,6 +258,7 @@ private:
     void linkFrame(Link&,const uint8_t*,size_t,uint64_t now);
     void linkShare(Link&,const uint8_t*,size_t,uint64_t now);
     void linkFetch(Link&,const uint8_t*,size_t,uint64_t now);
+    void linkSignal(Link&,const uint8_t*,size_t,uint64_t now);
     void linkTick(Link&,size_t index,uint64_t now);
     void linkDown(Link&,const char* why);
     void linkExports(Link&,uint64_t now);
