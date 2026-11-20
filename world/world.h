@@ -3,6 +3,7 @@
 // Game-free core: sign-in and one gateway call at a time on JSON values; `http.cpp` puts it on a socket. The
 // message shapes are the game's own (mod/game_offsets.md, "Online protocol"); nothing here talks to the publisher's
 // service or knows its keys. One World is one co-op group's shared world and is saved as one JSON document.
+#include "handover.h"
 #include "identity.h"
 #include "json.h"
 #include <array>
@@ -201,6 +202,11 @@ public:
     // and reads, as built does, the crates of others and the ids of those taken since a version.
     Reply cargoSay(const std::string& token,const std::string& body,int64_t now);
     Reply cargoRead(const std::string& token,const std::string& since,int64_t now);
+    // Cargo handed from one player to another (policy `cargo`; handover.h, README "Cargo handed over"): a game says one
+    // step of a hand-over ({"op":"offer|accept|withdraw|released|cannot|received",...}) and reads its own and those it
+    // may take. `relay`: the relay id the game says it has (under identity keys the server's own record of it counts).
+    Reply handoverSay(const std::string& token,const std::string& body,int64_t now);
+    Reply handoverRead(const std::string& token,const std::string& relay,int64_t now);
     // What happens to the world's enemies (policy `enemies`): a game says {"kind":"mule|camp|gazer","key":N,"value":V}
     // (a MULE down and how, a camp alarmed, a BT gone) and reads the others' since a version; each is kept an hour.
     Reply eventSay(const std::string& token,const std::string& body,int64_t now);
@@ -355,6 +361,8 @@ private:
     std::map<std::string,Crate> crates_;std::deque<std::pair<std::string,uint64_t>> cargoGone_;uint64_t cargoFloor_=0;
     void crateGone(const std::string& id){cargoGone_.emplace_back(id,++stamps_);if(cargoGone_.size()>CargoGoneMax){cargoFloor_=cargoGone_.front().second;cargoGone_.pop_front();}}
     void cargoPrune(int64_t now);
+    handover::Store handovers_;   // cargo handed over (handoverSay); saved with the world
+    handover::Who handoverWho(const std::string& token,const Player& p,const std::string& relay) const;
     // leader: for an order's party, who said its start (only he may say its start or its end in failure again).
     struct Event { std::string by,leader;int64_t value=0,at=0;uint64_t stamp=0;std::vector<double> place,data; };
     std::map<std::tuple<std::string,int64_t,int64_t>,Event> events_;   // (kind, key, party: 0 but for orders)

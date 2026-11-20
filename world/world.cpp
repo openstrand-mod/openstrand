@@ -781,6 +781,9 @@ json::Value World::snapshot() const {
         objects.push(v);}
     out.set("objects",objects);
     // Cargo set down for the others; a world without any is written as before.
+#ifndef MUTANT_HANDOVER_SAVE_LOST
+    if(handovers_.size())out.set("handovers",handovers_.save());   // cargo handed over; a world without any is written as before
+#endif
 #ifndef MUTANT_CARGO_SAVE_LOST
     Value cargo=Value::array();
     for(auto& k:crates_){const Crate& c=k.second;Value v=Value::object();v.set("id",c.id);v.set("creator",c.creator);v.set("hash",int64_t(c.hash));
@@ -866,6 +869,7 @@ void World::restore(const json::Value& v){
     for(auto& k:v.get("cargo").items()){Crate c;c.id=k.get("id").string();c.creator=k.get("creator").string();c.hash=uint64_t(k.get("hash").integer());
         c.x=k.get("x").real();c.y=k.get("y").real();c.z=k.get("z").real();c.yaw=k.get("yaw").real();c.area=k.get("area").integer();c.placed=k.get("placed").integer();
         if(!objectIdText(c.id)||c.creator.empty()||!c.hash||!crates_.emplace(c.id,c).second)throw std::runtime_error("world file: bad cargo");}
+    handovers_.load(v.get("handovers"));
     likes_.clear();
     for(auto& l:v.get("likes").items()){Like k;k.to=l.get("to").string();k.from=l.get("from").string();k.object=l.get("object").string();k.type=l.get("type").string();
         k.time=l.get("time").integer();k.points=l.get("points").integer();k.autoPoints=l.get("auto").integer();

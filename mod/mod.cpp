@@ -72,6 +72,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "serverworld.h"
 #include "livebuild.h"
 #include "groupcargo.h"
+#include "handover.h"
 #include "othervehicles.h"
 #include "groupevents.h"
 #include "grouporders.h"
@@ -1535,6 +1536,81 @@ struct Runtime final:ds::Transport {
             auto says=groupPlan->taken(tk);if(says.empty())continue;
             courier->send(std::move(says));++groupTook;note(("CARGOSRV took a shared item "+std::to_string(tk.hash)+" -> server\n").c_str());}
     }
+    // --- Cargo handed to another player in group play (handover.h): with group_handover. The key (H) takes an offer
+    // shown here, else takes back this porter's open offer, else offers the cargo he holds to the nearest other player
+    // shown within 4 m. The server decides each step (`…/coop/handover`); the game's own calls take the item out of the
+    // giver's load (DeleteBaggage) and make it in the taker's (CreateAndAddBaggageToPlayer, or CreateBaggage at his feet
+    // when that made nothing). The calls are the game's, or the fake world's (mod_test_hand_set).
+    std::unique_ptr<mod::handover::Desk> handDesk;std::unique_ptr<mod::handover::Courier> handCourier;mod::marker::KeyEdge handEdge;
+    std::vector<std::u16string> handoverLines;uint64_t handReadAt=0,handFullAt=0;unsigned handLimit=mod::cargo::FirstRecords;bool handNoted=false;
+    std::vector<mod::cargo::Record> handSeen;
+    std::function<std::vector<mod::cargo::Record>(bool)> handRecords;std::function<std::optional<std::vector<mod::carry::Item>>()> handCarried;
+    std::function<void(uint32_t)> handRemove,handGive;std::function<void(uint32_t,const std::array<double,3>&)> handDrop;
+#ifdef MOD_FAKE_NETWORK
+    std::vector<mod::cargo::Record> fakeHand;uint32_t fakeHandNext=200;   // the fake porter's load and what lies at his feet
+#endif
+    void tickGroupHandover(uint64_t now){
+        if(!config.groupHandover||!crowd||!sampler)return;
+        if(!handDesk){
+            auto at=serverAt();if(!at)return;
+#ifndef MOD_FAKE_NETWORK
+            if(!cargoGive||!cargoDelete||!cargoCreate||!cargoManagerSlot){
+                if(!handNoted){handNoted=true;note("HANDOVER unavailable: the game's cargo calls were not found\n");}
+                return;}
+            handRecords=[this](bool full){
+                uint64_t manager=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager)return std::vector<mod::cargo::Record>{};
+                auto r=mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,full?mod::cargo::MaxRecords:handLimit);if(full&&!r.empty())handLimit=mod::cargo::scanLimit(r);
+                return r;};
+            handCarried=[this]()->std::optional<std::vector<mod::carry::Item>>{
+                auto anchor=anchorNow();uint64_t manager=0;
+                if(!anchor.entity||!sampler->read(cargoManagerSlot,&manager,8)||!manager)return std::nullopt;
+                return mod::carry::readCarried(*sampler,anchor.entity,sampler->base+mod::carry::ComponentVtable,manager);};
+            handRemove=[this](uint32_t index){cargoDelete(index);};
+            handGive=[this](uint32_t hash){cargoGive(hash);};
+            handDrop=[this](uint32_t hash,const std::array<double,3>& p){mod::puppet::Transform t;t.position=p;t.rotation={1,0,0,0,1,0,0,0,1};cargoCreate(hash,t);};
+#else
+            handRecords=[this](bool){return fakeHand;};
+            handCarried=[]{return std::optional<std::vector<mod::carry::Item>>{};};
+            handRemove=[this](uint32_t index){for(auto it=fakeHand.begin();it!=fakeHand.end();++it)if(it->index==index){fakeHand.erase(it);break;}};
+            handGive=[this](uint32_t hash){mod::cargo::Record r;r.index=fakeHandNext++;r.hash=hash;r.state=uint32_t(mod::cargo::OnPorter)<<8|mod::cargo::SharedKind;fakeHand.push_back(r);};
+            handDrop=[this](uint32_t hash,const std::array<double,3>& p){mod::cargo::Record r;r.index=fakeHandNext++;r.hash=hash;r.position=p;r.state=uint32_t(mod::cargo::InWorld)<<8|mod::cargo::SharedKind;fakeHand.push_back(r);};
+#endif
+            const std::string target=at->base+"/coop/handover",token=config.strandToken,relay=mod::handover::hex(config.playerId);
+            const uint32_t address=at->address;const uint16_t port=at->port;
+            handCourier=std::make_unique<mod::handover::Courier>(
+                [=]{auto r=mod::strand::get(address,port,target+"?relay="+relay,token,mod::strand::ConnectMs);return mod::handover::Result{r.status,r.body};},
+                [=](const std::string& body){auto r=mod::strand::post(address,port,target,token,body,mod::strand::ConnectMs);return mod::handover::Result{r.status,r.body};});
+            handDesk=std::make_unique<mod::handover::Desk>(config.playerId,mod::handover::hex(nonce()).substr(6)+"n");
+            note(("HANDOVER on: "+keyName(config.handoverKey)+" hands the cargo held to the nearest player within 4 m, or takes what one offers\n").c_str());
+        }
+        for(auto& r:handCourier->replies())handDesk->answered(r,now);
+        for(auto& a:handCourier->reads())handDesk->read(a,now);
+        handCourier->quick(handDesk->busy());
+        // Nothing is done to the game while it is not in play: the answers and reads wait in the Desk.
+        if(!cache.available||cache.gated||inEvent)return;
+        auto game=[](const std::array<double,3>& a){return std::array<double,3>{a[0],a[2],a[1]};};   // the core's State axes -> game axes
+        const auto here=game(cache.local.position);
+        auto handle=[&](mod::handover::Step st){
+            for(auto& l:st.log)note((l+"\n").c_str());
+            for(auto& l:st.lines)handoverLines.push_back(l);
+            for(auto& a:st.act){
+#ifndef MOD_MUTANT_HANDOVER_GROUP
+                if(a.kind==mod::handover::Act::Remove)handRemove(a.index);
+#else
+                if(a.kind==mod::handover::Act::Remove){}   // the mutant: the giver's game never takes the item out
+#endif
+                else if(a.kind==mod::handover::Act::Give)handGive(a.hash);
+                else handDrop(a.hash,here);}
+            handCourier->send(std::move(st.say));};
+        if(handEdge.pressed(keyFree(config.handoverKey)&&modKey(config.handoverKey),now)){
+            std::vector<mod::handover::Near> nearby;
+            for(auto& o:othersShown)nearby.push_back({o.id,game(o.render.state.position),o.visible,o.name});
+            handle(handDesk->press(mod::handover::choose(handCarried(),handSeen),mod::handover::nearest(here,nearby),here,int64_t(gameArea),now));}
+        if(now-handReadAt<250)return;
+        handReadAt=now;const bool full=!handFullAt||now-handFullAt>=4000;if(full)handFullAt=now;
+        handSeen=handRecords(full);
+        handle(handDesk->step(handSeen,here,int64_t(gameArea),now));
+    }
     // --- Other players' vehicles in group play (othervehicles.h): with others_vehicles, each other player drawn here
     // who rides has his truck or bike under him; the passenger key gets on and off the nearest one being driven.
     std::unique_ptr<mod::othervehicles::Fleet> fleet;uint64_t fleetPorter=0,groupRideId=0,riderNotedAt=0;bool fleetNoted=false;
@@ -1900,6 +1976,7 @@ struct Runtime final:ds::Transport {
     }
     void tickNotices(uint64_t now) {
         if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupReplays&&!config.groupSignals)return;
+        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupReplays&&!config.groupHandover)return;
 #ifndef MOD_FAKE_NETWORK
         if(!noticeApi&&!noticeTried){
             auto* sp=&*sampler;if(!noticeJob.ready([sp]{return mod::notice::nativeApi(*sp);}))return;   // checked beside the game
@@ -1913,6 +1990,7 @@ struct Runtime final:ds::Transport {
         if(noticeTest){noticeTest=false;note(noticeApi->show(u"Co-op mod: test notice.",mod::notice::PlainIcon)?"NOTICE test shown\n":"NOTICE test refused: no info log now\n");}
 #ifndef MOD_MUTANT_STRAND_PARTNER
         if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals)return;
+        if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupHandover)return;
 #else
         if(!config.notices&&!config.testMode.on)return;   // the mutant: strand lines only beside the partner's notices
 #endif
@@ -1928,6 +2006,8 @@ struct Runtime final:ds::Transport {
         pingLines.clear();
         for(auto& l:groupSignalLines)notices->event(l.kind,l.name,now);   // the players near: down, caught, calling (tickGroupSignals)
         groupSignalLines.clear();
+        for(auto& line:handoverLines)notices->strand(line,now);   // cargo handed over (tickGroupHandover)
+        handoverLines.clear();
         for(auto& line:orderLines)notices->strand(line,now);   // orders taken together (tickGroupOrders), finished like the strand's
         orderLines.clear();
         if(strandPoller&&config.strandNotices){for(auto& row:strandPoller->logs())note(row.c_str());for(auto& line:strandPoller->lines())notices->strand(line,now);}
@@ -4701,6 +4781,7 @@ struct Runtime final:ds::Transport {
             if(twin&&gameContext)tickLikes(now);
             if(gameContext)tickGroupPings(now);
             if(gameContext)tickGroupSignals(now);
+            if(gameContext)tickGroupHandover(now);
             stage="signals";stages.enter("signals",mod::nowUs());
             if(twin&&gameContext)tickSignals(now);
             stage="online";stages.enter("online",mod::nowUs());
@@ -5381,6 +5462,19 @@ MOD_API int mod_test_set_carry(const char* spec) {
     auto summary=mod::carry::parseSpec(spec);if(!summary)return 0;
     auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeCarried=*summary;return 1;
 }
+// The fake porter's load for cargo handed over: "hash[,hash...]" (a trailing "o": an order's case), "none" for nothing.
+MOD_API int mod_test_hand_set(const char* spec) {
+    std::lock_guard<std::mutex> lock(lifecycle);if(!runtime||!spec)return 0;
+    std::vector<mod::cargo::Record> load;std::string all(spec);uint32_t index=1;
+    if(all!="none"){std::istringstream in(all);std::string item;
+        while(std::getline(in,item,',')){
+            mod::cargo::Record x;x.index=index++;x.state=uint32_t(mod::cargo::OnPorter)<<8|mod::cargo::SharedKind;
+            if(!item.empty()&&item.back()=='o'){x.mission=77;item.pop_back();}
+            try{x.hash=uint32_t(std::stoul(item));}catch(const std::exception&){return 0;}
+            if(!x.hash)return 0;
+            load.push_back(x);}}
+    auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeHand=load;return 1;
+}
 MOD_API void mod_test_set_pose(const double* position,const float* rotation,int menu) {
     std::lock_guard<std::mutex> lock(lifecycle);if(!runtime||!runtime->fake)return;
     auto* f=runtime->fake.get();
@@ -5575,6 +5669,15 @@ unsigned mod_status(char* out,unsigned cap) {
          <<",\"watched\":"<<r.groupWatch.watched()<<",\"voices\":"<<r.groupVoices<<",\"gauges\":["<<unsigned(r.groupGauges.first)<<","<<unsigned(r.groupGauges.second)<<"],\"voiced\":[";
         for(size_t i=0;i<r.groupVoiced.size();++i)o<<(i?",":"")<<r.groupVoiced[i];
         o<<"]}";
+        {mod::handover::Desk::Counts k;if(r.handDesk)k=r.handDesk->counts();
+         o<<",\"group_handover\":{\"on\":"<<(r.handDesk?"true":"false")<<",\"offered\":"<<k.offered<<",\"handed\":"<<k.handed<<",\"kept\":"<<k.kept<<",\"received\":"<<k.received
+          <<",\"restored\":"<<k.restored<<",\"refused\":"<<k.refused<<",\"dropped\":"<<k.dropped<<",\"under_way\":\""<<(r.handDesk?r.handDesk->describe():std::string())<<"\"";
+#ifdef MOD_FAKE_NETWORK
+         o<<",\"load\":[";bool first=true;for(auto& x:r.fakeHand)if(mod::cargo::location(x)==mod::cargo::OnPorter){o<<(first?"":",")<<x.hash;first=false;}
+         o<<"],\"ground\":[";first=true;for(auto& x:r.fakeHand)if(mod::cargo::location(x)==mod::cargo::InWorld){o<<(first?"":",")<<x.hash;first=false;}
+         o<<"]";
+#endif
+         o<<"}";}
         {auto& k=r.offerer.counters();
          o<<",\"offer_strand\":{\"on\":"<<(k.on?"true":"false")<<",\"asked\":"<<k.asked<<",\"uploaded\":"<<k.uploaded<<",\"sent_again\":"<<k.recreated<<",\"refused\":"<<k.refused
           <<",\"no_answer\":"<<k.timedOut<<",\"not_queued\":"<<k.unqueued<<",\"gone\":"<<k.gone<<",\"left_out\":"<<k.left<<",\"stopped\":"<<(k.broken?"true":"false")<<"}";}

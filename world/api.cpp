@@ -696,3 +696,44 @@ Reply launcherApi(World& w,const std::string& method,const std::string& call,con
     }catch(const std::exception& e){return answer(403,e.what());}
 }
 }
+namespace world {
+// Cargo handed from one player to another (handover.h): the World identifies the player by his notice token and finds
+// his relay id (under identity keys its own record, made from his key; otherwise what his game says), the Store decides.
+handover::Who World::handoverWho(const std::string& token,const Player& p,const std::string& relay) const {
+    handover::Who who;who.id=p.id;who.name=p.name;
+    if(policy_.identity=="keys"){auto t=noticeTokens_.find(token);if(t!=noticeTokens_.end())who.relay=relayIdOf(t->second.account);}
+    else{uint64_t r=0;if(handover::unhex(relay,r))who.relay=r;}
+    return who;
+}
+Reply World::handoverSay(const std::string& token,const std::string& body,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);
+    auto* me=chatPlayer(token,now);
+    if(!me)return noticeTokenRefused();
+    Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"handover","not JSON");}
+#ifndef MUTANT_HANDOVER_OFF
+    // A hand-over already under way finishes when the rule changes; a new one needs the rule.
+    if(policy_.cargo!="on"&&(d.get("op").string()=="offer"||d.get("op").string()=="accept"))return refuse(403,"cargo-off","cargo is not shared on this server");
+#endif
+    const std::string myId=me->id;const uint64_t before=handovers_.changes();
+    auto a=handovers_.say(handoverWho(token,*me,d.get("me").string()),d,now,[&]{return freshId("h",myId);});
+    if(handovers_.changes()!=before)dirty_=true;
+    if(a.status!=200){
+        if(a.status!=409)note("handover refused for "+me->name+": "+a.message+" ("+a.code+")");
+        Value e=a.body;e.set("status",std::to_string(a.status));e.set("code",a.status);e.set("message",a.message+" ("+a.code+")");return Reply{a.status,e.dump()};}
+    const std::string op=d.get("op").string();
+    if(op!="offer"||a.body.get("state").string()=="open")note("handover "+a.body.get("id").string()+" "+op+" by "+me->name);
+    return ok(a.body);
+}
+Reply World::handoverRead(const std::string& token,const std::string& relay,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);
+    auto* me=chatPlayer(token,now);
+#ifndef MUTANT_HANDOVER_TOKEN
+    if(!me)return noticeTokenRefused();
+#endif
+    handover::Who who;if(me)who=handoverWho(token,*me,relay);
+    const uint64_t before=handovers_.changes();
+    Value out=handovers_.read(who,now,policy_.cargo=="on");
+    if(handovers_.changes()!=before)dirty_=true;
+    return ok(out);
+}
+}
