@@ -362,6 +362,9 @@ private:
     // A boss replay started and a replay boss's life last five minutes (a replay is joined from the private room soon
     // after it starts; a fight's life is said again while it runs).
     static int64_t eventKeep(const std::string& kind){
+#ifndef MUTANT_VOIDOUT_EXPIRES
+        if(kind=="voidout")return INT64_MAX;   // persistent terrain, no invented wall-clock expiry
+#endif
 #ifndef MUTANT_EVENTS_REPLAY_HOUR
         if(kind=="replay"||kind=="bosslife")return ReplayKeepSeconds;
 #endif

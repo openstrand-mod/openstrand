@@ -1654,3 +1654,19 @@ The Windows server writes UTF-8 session logs to
 `--max-log-mb N` sets the startup pruning budget (5–2000, default 200).
 Existing `--log` output is unchanged. Windows unhandled exceptions create a
 crash marker and a small minidump. See [shared diagnostics](../common/README.md).
+
+### Voidout crater events
+
+Built and tested without a game; not run live. The mod's opt-in `group_voidouts` uses `POST …/coop/events` with
+`{"kind":"voidout","key":N,"value":1,"place":[x,y,z],"data":[radius,yaw,areaFlags]}` under the `enemies` rule.
+The key is a stable 52-bit hash of area and position in centimetres; `areaFlags` is the 16-bit area plus the disabled
+bit at bit 16. Coordinates must be finite and within 100000 m, radius strictly between 0 and 1000 m, yaw within
+±pi, and area must be known (not 65535). Invalid payloads return 400; authentication and the shared event limit
+apply as for other world events.
+
+Reads include the geometry, `age` in seconds, and `name` from the authenticated sender's server record; the sender
+never reads its own event. Craters are saved in the world file's optional `voidouts` array and kept across restarts,
+without a wall-clock expiry. Older world files remain readable. No shared healing event exists: a game's story may
+heal its own crater, and a fresh load can place retained server history again. This is an opt-in persistent terrain
+change. Tests: `voidouts_test.cpp` (server plus three fake games); mutants `VOIDOUT_PAYLOAD`, `VOIDOUT_EXPIRES`,
+`VOIDOUT_SAVE`. See `../mod/README.md`, “Voidout craters in group play”, for the live checklist.

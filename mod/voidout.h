@@ -18,7 +18,8 @@ constexpr uint8_t WireType=17;
 struct Crater { uint32_t id=0; std::array<double,3> position{}; float radius=0,yaw=0; uint32_t area=0; bool disabled=false,active=false; };
 struct Table { bool readable=false; uint32_t counter=0; std::vector<Crater> craters; };
 // The active list and the id counter (C+0x2a8). Not readable: the manager is not there.
-Table read(const discovery::Sampler&,uint64_t base);
+// Group play also reads pending records so a locally queued crater cannot be placed twice.
+Table read(const discovery::Sampler&,uint64_t base,bool includePending=false);
 // One crater on the wire: item = radius in cm, ref = area (16 bits) | disabled << 16, position = game axes, yaw.
 ds::CargoEvent encode(const Crater&);
 std::optional<Crater> decode(const ds::CargoEvent&);

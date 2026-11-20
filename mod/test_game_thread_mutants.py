@@ -5,7 +5,8 @@ import tempfile
 import sys
 import mutants
 ROOT=Path(__file__).resolve().parent
-families=[('dispatch',['ABI','THREAD','CALLER','DEPTH','NETWORK','STACK','SIGNATURE','TARGET'],
+families=[('groupvoidouts',['PAYLOAD','RULE','AREA','TWICE','RETRY','ECHO','NEAR','LOAD','STALE','NOTICE_AGAIN','PENDING'],['groupvoidouts_test.cpp','groupvoidouts.cpp','voidout.cpp','groupevents.cpp','discovery.cpp']),
+          ('dispatch',['ABI','THREAD','CALLER','DEPTH','NETWORK','STACK','SIGNATURE','TARGET'],
            ['game_thread_test.cpp','game_thread.cpp','discovery.cpp']),
           ('puppet',['LAID_AXES','LAID_LIFT','PERMISSION','WORLD','ALIAS','LOCAL','READBACK','LIFETIME','ONCE','ARGUMENTS','REMOVE_MODE','RESOURCE'],
            ['puppet_test.cpp','puppet.cpp','pose.cpp','discovery.cpp']),

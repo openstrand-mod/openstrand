@@ -7,18 +7,24 @@
 #endif
 namespace mod::voidout {
 constexpr uint64_t Manager=0x7bee060,Active=0x280,Pending=0x290,Counter=0x2a8,Dirty=0x2ac,Resource=0x2a0,Stride=0x60;
-Table read(const discovery::Sampler& s,uint64_t base){
+Table read(const discovery::Sampler& s,uint64_t base,bool includePending){
     Table t;uint64_t c=0,list=0;int32_t n=0;
     if(!s.read(base+Manager,&c,8)||!c||!s.read(c+Active,&n,4)||!s.read(c+Active+8,&list,8)||!s.read(c+Counter,&t.counter,4))return t;
-    if(n<0||n>512||(n&&!list))return t;
-    std::vector<uint8_t> raw(size_t(n)*Stride);if(n&&!s.read(list,raw.data(),raw.size()))return t;
-    for(int i=0;i<n;++i){
-        const uint8_t* r=raw.data()+size_t(i)*Stride;Crater k;uint32_t flags=0;uint32_t area=0;
-        std::memcpy(k.position.data(),r+0x18,24);std::memcpy(&k.radius,r+0x30,4);std::memcpy(&k.id,r+0x48,4);
-        std::memcpy(&area,r+0x50,4);std::memcpy(&k.yaw,r+0x54,4);std::memcpy(&flags,r+0x58,4);
-        k.area=area&0xffff;k.disabled=flags&1;k.active=r[0x3c]!=0;
-        bool sane=std::isfinite(k.radius)&&k.radius>0&&k.radius<1000;for(auto v:k.position)sane=sane&&std::isfinite(v)&&std::fabs(v)<100000;
-        if(sane&&!(flags&2))t.craters.push_back(k);
+#ifdef MUTANT_GROUPVOIDOUTS_PENDING
+    includePending=false;
+#endif
+    for(unsigned which=0;which<(includePending?2u:1u);++which){
+        if(which&&(!s.read(c+Pending,&n,4)||!s.read(c+Pending+8,&list,8)))return Table{};
+        if(n<0||n>512||(n&&!list))return t;
+        std::vector<uint8_t> raw(size_t(n)*Stride);if(n&&!s.read(list,raw.data(),raw.size()))return t;
+        for(int i=0;i<n;++i){
+            const uint8_t* r=raw.data()+size_t(i)*Stride;Crater k;uint32_t flags=0;uint32_t area=0;
+            std::memcpy(k.position.data(),r+0x18,24);std::memcpy(&k.radius,r+0x30,4);std::memcpy(&k.id,r+0x48,4);
+            std::memcpy(&area,r+0x50,4);std::memcpy(&k.yaw,r+0x54,4);std::memcpy(&flags,r+0x58,4);
+            k.area=area&0xffff;k.disabled=flags&1;k.active=r[0x3c]!=0;
+            bool sane=std::isfinite(k.radius)&&k.radius>0&&k.radius<1000;for(auto v:k.position)sane=sane&&std::isfinite(v)&&std::fabs(v)<100000;
+            if(sane&&!(flags&2))t.craters.push_back(k);
+        }
     }
     t.readable=true;return t;
 }
