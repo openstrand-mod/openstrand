@@ -70,6 +70,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "repguard.h"
 #include "serverworld.h"
 #include "livebuild.h"
+#include "ziplines.h"
 #include "groupcargo.h"
 #include "othervehicles.h"
 #include "groupevents.h"
@@ -1416,6 +1417,41 @@ struct Runtime final:ds::Transport {
         }
         for(auto& id:step.givenUp)note(("LIVEBUILD given up: "+id+" did not stand after "+std::to_string(mod::livebuild::TriesPerPiece)+" asks\n").c_str());
         if(step.twice!=liveTwice){liveTwice=step.twice;note(("LIVEBUILD records with one online id twice: "+std::to_string(step.twice)+"\n").c_str());}
+    }
+    // --- A zipline network across players (ziplines.h): with group_ziplines, every 5 s the ziplines of this world and
+    // their links are read and checked against the game's own rule; what was found at two checks running is repaired
+    // with the game's own pieces of its link routine (a few at a time); this player's own zipline levels go to the
+    // server as world events `level`. A line when the picture changes; lab `puppet.zipline links STAMP` lists them all.
+    mod::ziplines::Keeper zipKeeper;std::optional<mod::ziplines::Api> zipApi;bool zipTried=false;uint64_t zipAt=0;std::string zipNoted;
+    void tickGroupZiplines(uint64_t now){
+        if(!config.groupZiplines||!sampler||now<zipAt+mod::ziplines::StepMs)return;
+        zipAt=now;
+        if(!cache.available||cache.gated||inEvent)return;
+        if(!zipTried){zipTried=true;
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+            try{zipApi=mod::ziplines::nativeApi(*sampler);note("ZIPLINES on: links between players' ziplines are checked and repaired\n");}
+            catch(const std::exception& e){note((std::string("ZIPLINES repair unavailable, links only read: ")+e.what()+"\n").c_str());}
+#else
+            note("ZIPLINES on: links only read (no game to call)\n");
+#endif
+        }
+        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
+        auto all=mod::ziplines::read(*sampler,sampler->base,imageSize);
+        auto c=mod::ziplines::check(all);auto step=zipKeeper.step(all,c);
+        unsigned linked=0,unlinked=0;
+        if(zipApi){for(auto& p:step.unlink)unlinked+=zipApi->unlink(p.from,p.to);for(auto& p:step.link)linked+=zipApi->link(p.from,p.to);}
+        const std::string text=mod::ziplines::line(c);
+        if(text!=zipNoted){zipNoted=text;note(text.c_str());}
+        if(linked||unlinked){std::ostringstream o;o<<"ZIPLINES repaired: "<<linked<<" linked, "<<unlinked<<" unlinked with the game's routine\n";note(o.str().c_str());}
+        if(!step.givenUp.empty())note(("ZIPLINES given up on "+std::to_string(step.givenUp.size())+" links after "+std::to_string(mod::ziplines::TriesPerPair)+" tries\n").c_str());
+        if(!step.say.empty())if(auto* courier=groupCourier()){std::vector<mod::groupevents::Event> out;
+            for(auto& l:step.say){out.push_back({"level",mod::groupevents::levelKey(l.online),int64_t(l.level)});note(("ZIPLINES "+l.online+" is level "+std::to_string(l.level)+" here -> server\n").c_str());}
+            courier->send(std::move(out));}
+        const auto command=modFolder/"puppet.zipline";
+        if(!modFolder.empty()&&std::filesystem::exists(command)){
+            auto words=readConfig(command);std::filesystem::remove(command);
+            if(words.find("links")==0&&words.find(mod::runStamp())!=std::string::npos)for(auto& row:mod::ziplines::dump(all))note(row.c_str());
+            else note("ZIPLINES ignored command for another process\n");}
     }
     // --- Cargo shared in group play (groupcargo.h): with group_cargo, while signed in to the server. The same detection
     // as two-player cargo, on a Sync of its own; set-downs and pick-ups go to `…/coop/cargo`, and the others' crates near
@@ -4618,6 +4654,8 @@ struct Runtime final:ds::Transport {
             if(gameContext)tickOnline(now);
             stage="received";stages.enter("received",mod::nowUs());
             if(gameContext){tickReceived();tickLiveBuild(now);tickGroupCargo(now);}
+            stage="ziplines";stages.enter("ziplines",mod::nowUs());
+            if(gameContext)tickGroupZiplines(now);
             stage="offer";stages.enter("offer",mod::nowUs());
             if(gameContext)tickOffer(now);
             stage="test mode";stages.enter("test mode",mod::nowUs());
