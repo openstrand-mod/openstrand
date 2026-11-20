@@ -195,6 +195,11 @@ int main() {
       assert(mod::parseConfig(withKeys(game,"\"free_build\":true")).freeBuild);
       {auto seen=mod::parseConfig(withKeys(online,"\"player_map\":true,\"strand_token\":\"abcDEF123\""));assert(seen.playerMap&&!seen.chat);
        assert(refused(withKeys(online,"\"player_map\":true"))&&refused(withKeys(game,"\"player_map\":true,\"strand_token\":\"abc\"")));}
+      // Map markers shared (groupmarkers.h): the same server and token, group play only.
+      {auto pins=mod::parseConfig(withKeys(online,"\"group_markers\":true,\"strand_token\":\"abcDEF123\""));assert(pins.groupMarkers&&!pins.playerMap&&!mod::parseConfig(withKeys(online,"\"player_map\":true,\"strand_token\":\"abcDEF123\"")).groupMarkers);
+       assert(refused(withKeys(online,"\"group_markers\":true"))&&refused(withKeys(game,"\"group_markers\":true,\"strand_token\":\"abc\""))&&refused(withKeys(online,"\"group_markers\":1,\"strand_token\":\"abc\"")));
+       std::string pairs=R"({"role":"host","peer":"127.0.0.1","slot":0,"peer_slot":1,"nickname":"test","provider":"game","session":123,"game_thread":true,"puppet_probe":true,"required":true,"online_server":"http://127.0.0.1:8089/auth/ds","strand_token":"abc",)"+pin+"}";
+       assert(mod::parseConfig(withKeys(pairs,"\"player_map\":true")).playerMap&&refused(withKeys(pairs,"\"group_markers\":true")));}
       {auto kept=mod::parseConfig(withKeys(online,"\"server_world\":\"a1b2c3d4\",\"strand_token\":\"abcDEF123\""));assert(kept.serverWorld=="a1b2c3d4");
        assert(refused(withKeys(online,"\"server_world\":\"a1b2c3d4\""))&&refused(withKeys(game,"\"server_world\":\"a1b2c3d4\",\"strand_token\":\"abc\""))&&refused(withKeys(online,"\"server_world\":\"a1\",\"strand_token\":\"abc\""))&&refused(withKeys(online,"\"server_world\":\"a b c d\",\"strand_token\":\"abc\"")));}
       {auto said=mod::parseConfig(withKeys(online,"\"chat\":true,\"strand_token\":\"abcDEF123\""));assert(said.chat&&!said.strandNotices);

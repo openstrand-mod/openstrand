@@ -70,6 +70,12 @@ Reply Front::handle(const Request& r,int64_t now){
         if(r.method!="GET")return notFound();
         auto token=r.headers.find("x-coop-token");
         return world_.mapRead(token==r.headers.end()?std::string():token->second,now,query(q,"x"),query(q,"y"),query(q,"area"));}
+    // Map markers shared (world.h pinsSay, pinsRead): the same token; it says this player's pins and reads the others'.
+    if(path=="/coop/pins"){
+        auto token=r.headers.find("x-coop-token");const std::string t=token==r.headers.end()?std::string():token->second;
+        if(r.method=="GET")return world_.pinsRead(t,now,query(q,"x"),query(q,"y"),query(q,"area"));
+        if(r.method=="POST")return world_.pinsSay(t,r.body,now);
+        return notFound();}
     // What a game needs to show only this server's structures (world.h worldIds): the same token.
     if(path=="/coop/world-ids"){
         if(r.method!="GET")return notFound();

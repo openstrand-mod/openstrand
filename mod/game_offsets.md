@@ -6585,6 +6585,33 @@ The label under the cursor comes from the call at `0x319c5e6` to `0x31c5fd0(item
 to set the title of its own icons (id top byte `0x4d`). `mapicons.cpp` retargets both calls through stubs in the padding at
 `0x31ba24b` and `0x31b9cfb`. No marker is made, so none of this is saved.
 
+## Map markers shared: another player's pin on this map (static, 2026-11-20, nothing called)
+
+For `mod/groupmarkers.h`: a player's pins are read from the user-marker block ("Map markers" above) and the others' are
+drawn as map icons ("Icons on the device map"), never as user markers. What the code says:
+
+- **No map is kept with a user marker.** The set routine `0x2f22d00(manager, pos, group, point, snap, flag, u16)` takes a
+  seventh argument (`[rsp+0x70]` in its frame) that its body never reads: it writes `+0x10` position, `+0x20` id, `+0x28`
+  flags, `+0x2c` in use, `+0x41`/`+0x42` snap, `+0x43` flag, `+0x4c` group, `+0x4d` point, and sets bits 2 (and 10 with
+  snap) of the manager's dirty mask `+0x5f08`. The map menu's wrapper `0x2f22c90` passes the porter's area
+  (`0x262a860(*(image+0x7be6318))`) there, and the load path (`0x2f35b83`) passes the saved u16, so the save carries an
+  area per pin but memory does not. The mod tags a pin with the map its porter is in when it first sees it.
+- **The map's paths for kind `0xae` ("Custom Marker") take an item without a marker.** Each looks the item's id up first
+  and goes on when nothing is found: the label (`0x319c44d`: `0x2f28d10(manager, 6, id)`, null → `0x319c5da`, the generic
+  call at `0x319c5e6` that `mapicons.cpp` retargets, so the mod's label is used), the icon texture (`0x31c72d2` and
+  `0x31c7454`: null → the kind's own item, `0x31c7319` / `0x31c7494`), the item under the cursor (`0x31c2edf` looks up with
+  the item's marker type `+0x22`, 0 for the mod's; the group it records at `map+0x4e0` is -1 without a marker). The sort
+  `0x31916d0` puts `0xae` first, then 1, 3 and `0xaf`. `0x2f28d10(manager, type, id)` walks the type's pointer range
+  (`+0x5dc4+4*type` first index, `+0x5e4c+4*type` count) and returns a record in use with that type and id, else 0. Not
+  established: what the map's own "remove marker" action does with such an icon under the cursor (to be seen live: it should
+  find no marker and do nothing).
+- **Enemies one player tags (not built).** The manager has a MULE marker pool, type 4: allocated by `0x2f27530` (records of
+  0x40 bytes built by `0x2f1f730`, type byte `+0x2d` = 4), its first index at `+0x5dd4`, count at `+0x5e5c`; `0x2f2d300(manager,
+  type, index)` returns the index-th record of a type. Unknown: whether a type-4 record in use is a MULE the player tagged
+  (scanner, binoculars) or any MULE the HUD marks, which MULE it follows (its attached type and id at `+0x30`/`+0x38`, if it
+  has the user marker's layout there), and the game's own routine that marks a MULE. A live read of the pool before and
+  after a tag is the next step.
+
 ## HUD markers: the icon a slot shows, and names over far players (static, 2026-11-20)
 
 The marker HUD logic `L` (vtable `0x3e53b50`) rebuilds its record list `P = L+0x1a3c0` every frame in `0x30941b0` (called

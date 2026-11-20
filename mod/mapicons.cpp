@@ -103,15 +103,18 @@ namespace {
 constexpr uint64_t CallSite=0x31bac63,Gather=0x31bda70,AddItem=0x31a8780,Stub=0x31ba24b,LabelSite=0x319c5e6,Label=0x31c5fd0,LabelStub=0x31b9cfb;
 using GatherFn=void(*)(void*,float);using AddFn=bool(*)(void*,void*);using Text=uint64_t;using LabelFn=void(*)(void*,Text*,Text*,uint8_t);
 LabelFn labelOriginal=nullptr;void(*textMake)(Text*,const char16_t*)=nullptr;void(*textAssign)(Text*,const Text*)=nullptr;void(*textDrop)(Text*)=nullptr;
-std::atomic<const Board*> board{nullptr};std::atomic<uint8_t> kind{DefaultKind};GatherFn original=nullptr;AddFn addItem=nullptr;
-std::atomic<uint64_t> updates{0},taken{0},refused{0};std::atomic<uint32_t> shownArea{0},mode{0};
+std::atomic<const Board*> board{nullptr},extraBoard{nullptr};std::atomic<uint8_t> kind{DefaultKind},extraKind{0};std::atomic<bool> hooked{false};GatherFn original=nullptr;AddFn addItem=nullptr;
+std::atomic<uint64_t> updates{0},taken{0},refused{0},extraTaken{0},extraRefused{0};std::atomic<uint32_t> shownArea{0},mode{0};
 // The map's own update, before it gathers its icons (sorting and slots are done in there). No allocation, no lock.
 void hook(void* map,float dt){
     if(auto* b=board.load(std::memory_order_acquire)){
         auto* m=static_cast<uint8_t*>(map);uint32_t area=0;
         if(auto* shown=*reinterpret_cast<uint8_t**>(m+0x1d10))area=*reinterpret_cast<uint16_t*>(shown+0x20);
         shownArea.store(area,std::memory_order_relaxed);mode.store(m[0x1d1a],std::memory_order_relaxed);updates.fetch_add(1,std::memory_order_relaxed);
-        unsigned no=0;const unsigned yes=addIcons(*b,area,kind.load(std::memory_order_relaxed),[&](uint8_t* item){if(addItem(map,item))return true;++no;return false;});
+        unsigned no=0;auto add=[&](uint8_t* item){if(addItem(map,item))return true;++no;return false;};
+        unsigned yes=addIcons(*b,area,kind.load(std::memory_order_relaxed),add);
+        if(auto* e=extraBoard.load(std::memory_order_acquire)){const unsigned before=no,more=addIcons(*e,area,extraKind.load(std::memory_order_relaxed),add);yes+=more;
+            extraTaken.fetch_add(more,std::memory_order_relaxed);extraRefused.fetch_add(no-before,std::memory_order_relaxed);}
         taken.fetch_add(yes,std::memory_order_relaxed);refused.fetch_add(no,std::memory_order_relaxed);
     }
     original(map,dt);
@@ -121,7 +124,8 @@ void label(void* item,Text* title,Text* detail,uint8_t flag){
     labelOriginal(item,title,detail,flag);
     auto* b=board.load(std::memory_order_acquire);if(!b||!item||!title)return;
     uint64_t id=0;std::memcpy(&id,static_cast<uint8_t*>(item)+0x28,8);if((id>>56)!=0x4d)return;
-    char16_t name[NameChars+1];if(!b->nameOf(id,name))return;
+    char16_t name[NameChars+1];
+    if(!b->nameOf(id,name)){auto* e=extraBoard.load(std::memory_order_acquire);if(!e||!e->nameOf(id,name))return;}
     Text t=0;textMake(&t,name);textAssign(title,&t);textDrop(&t);
 }
 void writeCode(uint64_t at,const void* bytes,size_t n){
@@ -145,9 +149,13 @@ void install(discovery::Sampler& s,const Board& b){
     const int32_t rel=int32_t(int64_t(Stub)-int64_t(CallSite+5));writeCode(s.base+CallSite+1,&rel,4);   // four aligned bytes: one store
     uint8_t stub2[12]={0x48,0xb8,0,0,0,0,0,0,0,0,0xff,0xe0};void* target2=reinterpret_cast<void*>(label);std::memcpy(stub2+2,&target2,8);writeCode(s.base+LabelStub,stub2,12);
     const int32_t rel2=int32_t(int64_t(LabelStub)-int64_t(LabelSite+5));writeCode(s.base+LabelSite+1,&rel2,4);   // the map is closed now: nothing runs this
+    hooked.store(true,std::memory_order_release);
 }
 void setKind(uint8_t k){kind.store(k,std::memory_order_relaxed);}
-Stats stats(){return {updates.load(std::memory_order_relaxed),taken.load(std::memory_order_relaxed),refused.load(std::memory_order_relaxed),shownArea.load(std::memory_order_relaxed),mode.load(std::memory_order_relaxed)};}
+void attach(const Board& e,uint8_t k){extraKind.store(k,std::memory_order_relaxed);extraBoard.store(&e,std::memory_order_release);}
+void setAttachedKind(uint8_t k){extraKind.store(k,std::memory_order_relaxed);}
+bool installed(){return hooked.load(std::memory_order_acquire);}
+Stats stats(){return {updates.load(std::memory_order_relaxed),taken.load(std::memory_order_relaxed),refused.load(std::memory_order_relaxed),shownArea.load(std::memory_order_relaxed),mode.load(std::memory_order_relaxed),extraTaken.load(std::memory_order_relaxed),extraRefused.load(std::memory_order_relaxed)};}
 std::function<uint32_t()> nativeArea(discovery::Sampler& s){
     static const uint8_t want[12]={0x48,0x83,0xec,0x28,0x48,0x8b,0x05,0x7d,0xe8,0x4b,0x05,0x48};uint8_t got[12]{};
     if(!s.read(s.base+0x262a860,got,12)||std::memcmp(got,want,12))throw std::runtime_error("area function differs");
@@ -157,6 +165,9 @@ std::function<uint32_t()> nativeArea(discovery::Sampler& s){
 #else
 void install(discovery::Sampler&,const Board&){throw std::runtime_error("the map needs the game");}
 void setKind(uint8_t){}
+void attach(const Board&,uint8_t){}
+void setAttachedKind(uint8_t){}
+bool installed(){return false;}
 Stats stats(){return {};}
 std::function<uint32_t()> nativeArea(discovery::Sampler&){throw std::runtime_error("the map needs the game");}
 #endif
