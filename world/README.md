@@ -1654,3 +1654,30 @@ The Windows server writes UTF-8 session logs to
 `--max-log-mb N` sets the startup pruning budget (5–2000, default 200).
 Existing `--log` output is unchanged. Windows unhandled exceptions create a
 crash marker and a small minidump. See [shared diagnostics](../common/README.md).
+
+## Travel to another player
+
+Travel is off in every preset: `travel=nobody`. Owners may set `travel=everyone` or
+`travel=friends` (both players list the other as a friend), `travel_cases=0..1000`
+(default 0), and `travel_cooldown=10..3600` seconds (default 60). These settings are
+saved with the world, appended to the policy response, and can change while running.
+Travel requires `identity=keys`; it refuses legacy accounts because their relay ids
+cannot be tied to a notice token. Players' `show_others` restrictions also apply in
+both directions. Linked-server players cannot travel through this route.
+
+`GET [/PREFIX]/coop/travel`, with `X-Coop-Token`, lists at most 128 eligible players
+as string relay ids and names, and drains at most four private notices for the caller.
+`POST` on that route reports `{"play":true,"vehicle":false,"cases":0}` once a second;
+`cases:-1` means unreadable and refuses travel. A post with an additional string
+`target` requests travel. No client-supplied coordinates authorize a move: the server
+uses its relay position, checks both reported states and positions are no more than
+three seconds old, requires the same known region, checks the rule and both carried
+counts, and consumes the caller's cooldown before returning the destination and cargo
+limit. A refused request returns 400, 403 or 429 and no destination. The target gets a
+private “Name is travelling to you” notice even when chat is off. This is an approved
+attempt; the requesting mod can still reject the landing. Reports and cooldowns are
+in memory, retained across token renewal/disconnect but reset on server restart.
+State reports are assertions by an authenticated mod; this is not an anti-cheat system.
+
+Built and tested without a game; not run live. The mod's local state, landing and
+native-call checks remain necessary; see [the mod's travel notes](../mod/README.md#go-to-another-player-game-free).

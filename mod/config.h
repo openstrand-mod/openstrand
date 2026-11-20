@@ -23,6 +23,7 @@ struct Config {
     // Group play: a config without `peer` has no partner. The direct socket is never opened and nothing is sent to a
     // partner; other players are met through the players' own server (`server`, `relay`, `others`).
     bool group=false;
+    bool travel=false; // Opt-in travel through the server page; requires a notice token and group play.
     // The players' own server when it is not on this PC or the partner's: a numeric IPv4 address that `relay` and
     // `online_server` may then name. The proxy's network policy must list it too (COOP_NETWORK_PEERS). 0 = none.
     std::string server;uint32_t serverAddress=0;

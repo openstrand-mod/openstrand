@@ -124,6 +124,8 @@ struct Policy {
 #else
     std::string testMode="on";
 #endif
+    std::string travel="nobody";
+    int64_t travelCases=0,travelCooldown=60;
     int64_t limit=0,players=int64_t(MaxAccounts),perBuilder=0,spread=20,nearCap=32;
 };
 Policy presetPolicy(const std::string& name);       // friends, solo or public; throws for anything else
@@ -186,6 +188,7 @@ public:
     // known; the MapPlayersMax nearest to (x, y) when the game says where it is, only those of its `area` when it says that.
     // `wait_ms`: how long the game should wait before it asks again, longer the more players are placed.
     // Under identity keys his own entry is left out and his choice of who he is shown holds; elsewhere the game knows its id.
+    Reply travelCall(const std::string& token,const std::string& method,const std::string& body,int64_t now);
     Reply mapRead(const std::string& token,int64_t now,const std::string& x="",const std::string& y="",const std::string& area="");
     // What a game needs to show only this server's structures (policy `world`; ../mod/serverworld.h): the server's id, which
     // is the key of the ids it gives, and the ids of what this player may be handed that do not carry it (built before the
@@ -397,6 +400,10 @@ private:
     std::set<std::string> friendsOf(const std::string& player) const;   // the player ids of a player's friends (curate)
     std::string friendEntry(const std::string& key,const std::string& entry) const;   // an account key for a list entry, or it throws
     mutable std::map<std::string,uint64_t> relayIds_;    // account of a key -> its relay id (relayViewer)
+    struct TravelState {int64_t at=0;bool play=false,vehicle=true;int64_t cases=-1;};
+    std::map<uint64_t,TravelState> travelStates_;
+    std::map<uint64_t,int64_t> travelNext_;
+    std::map<uint64_t,std::deque<std::string>> travelNews_;
     std::map<uint64_t,Spot> spots_;                       // relay id -> where his game last was (collections)
     std::string freshId(const std::string& type,const std::string& creator);
     std::string versionLocked() const {return epoch_+"-"+std::to_string(changes_);}

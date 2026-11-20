@@ -37,7 +37,7 @@ Config parseConfig(const std::string& s) {
     }
     take('}');ws();if(at!=s.size()) throw std::runtime_error("trailing JSON");
     if(values.count("test_mode")&&!testGiven) throw std::runtime_error("test_mode must be an object");
-    for(auto& kv:values) if(!std::set<std::string>{"slot","group_orders","server","relay","relay_key","relay_mode","show_others","host_fights","join_fights","player_id","share_story_orders","share_rewards","story_resync","story_key","share_environment","share_enemies","share_enemy_positions","enemy_position_pull","enemy_position_goal","share_orders","share_order_units","share_order_load","share_roads","share_saved_structures","body_rep_guard","body_update_link","passenger_key","partner_poses","partner_animation","partner_cart","record_animation","join_move","carry_visual","partner","partner_gear","others_gear","others_carry","partner_marker","partner_vehicle","partner_likes","partner_tag","help_page","server_info","chat","server_world","player_hud","player_map","free_build","notices","online_server","strand_notices","strand_token","build_received","group_cargo","others_vehicles","others_carts","group_enemies","group_replays","group_roads","group_pings","offer_strand","peer_slot","role","peer","nickname","provider","session","logging","required","impairment","link","fault","discovery","discovery_sha256","discovery_hz","discovery_max_mib","discovery_animation_slots","discovery_player_rva","discovery_worldnode_rva","discovery_controller_rva","discovery_animation_rva","discovery_vehicle_rva","discovery_bb_rva","discovery_velocity_rva","discovery_angular_velocity_rva","self_tick","game_thread","puppet_probe","virtual_pad","auto_continue","presence_log_max_mib","max_log_mb","bind","progress_mismatch","join_at_host","partner_shout","partner_shout_voice","partner_scan","partner_vitals","others","route","route_record_key","test_mode","body_detail_metres","body_hide_metres"}.count(kv.first)) throw std::runtime_error("unknown config key: "+kv.first);
+    for(auto& kv:values) if(!std::set<std::string>{"slot","travel","group_orders","server","relay","relay_key","relay_mode","show_others","host_fights","join_fights","player_id","share_story_orders","share_rewards","story_resync","story_key","share_environment","share_enemies","share_enemy_positions","enemy_position_pull","enemy_position_goal","share_orders","share_order_units","share_order_load","share_roads","share_saved_structures","body_rep_guard","body_update_link","passenger_key","partner_poses","partner_animation","partner_cart","record_animation","join_move","carry_visual","partner","partner_gear","others_gear","others_carry","partner_marker","partner_vehicle","partner_likes","partner_tag","help_page","server_info","chat","server_world","player_hud","player_map","free_build","notices","online_server","strand_notices","strand_token","build_received","group_cargo","others_vehicles","others_carts","group_enemies","group_replays","group_roads","group_pings","offer_strand","peer_slot","role","peer","nickname","provider","session","logging","required","impairment","link","fault","discovery","discovery_sha256","discovery_hz","discovery_max_mib","discovery_animation_slots","discovery_player_rva","discovery_worldnode_rva","discovery_controller_rva","discovery_animation_rva","discovery_vehicle_rva","discovery_bb_rva","discovery_velocity_rva","discovery_angular_velocity_rva","self_tick","game_thread","puppet_probe","virtual_pad","auto_continue","presence_log_max_mib","max_log_mb","bind","progress_mismatch","join_at_host","partner_shout","partner_shout_voice","partner_scan","partner_vitals","others","route","route_record_key","test_mode","body_detail_metres","body_hide_metres"}.count(kv.first)) throw std::runtime_error("unknown config key: "+kv.first);
     auto text=[&](const char* k){if(!strings.count(k)) throw std::runtime_error(std::string("missing/string expected: ")+k);return values.at(k);};
     auto number=[&](const char* k){auto v=values[k];if(strings.count(k)||v.empty()||v.size()>15||v.find_first_not_of("0123456789")!=std::string::npos||(v.size()>1&&v[0]=='0')) throw std::runtime_error(std::string("invalid integer: ")+k);return std::stoull(v);};
     auto boolean=[&](const char* k,bool d){if(!values.count(k)) return d;auto v=values[k];if(strings.count(k)||(v!="true"&&v!="false")) throw std::runtime_error("boolean expected");return v=="true";};
@@ -191,6 +191,10 @@ Config parseConfig(const std::string& s) {
         if(!onlineAddress(c.onlineServer,c.peerAddress,c.serverAddress))throw std::runtime_error("online_server must be http://ADDRESS:PORT/path on loopback, at the partner's address or at the listed server");
     }
     // What the game is told about this player's builds on that server: read with the notice token the launcher took.
+    c.travel=boolean("travel",false);
+#ifdef MUTANT_CONFIG_TRAVEL
+    c.travel=false;
+#endif
     c.strandNotices=boolean("strand_notices",false);
     // Offering the existing strand (offer_strand.h): the server's word for his older strand is read with the same token.
     c.offerStrand=boolean("offer_strand",false);
@@ -199,7 +203,8 @@ Config parseConfig(const std::string& s) {
 #ifndef MUTANT_CONFIG_STRAND
     if(c.strandNotices&&(c.onlineServer.empty()||!serverApiBase(c.onlineServer)))throw std::runtime_error("strand_notices requires online_server (http://ADDRESS:PORT[/PREFIX]/auth/ds)");
     if(c.strandNotices&&!tokenText)throw std::runtime_error("strand_notices requires strand_token (letters and digits, at most 32)");
-    if(!c.strandNotices&&!c.offerStrand&&!boolean("chat",false)&&!boolean("player_map",false)&&!values.count("server_world")&&values.count("strand_token"))throw std::runtime_error("strand_token requires strand_notices, offer_strand, chat or player_map");
+    if(c.travel&&!tokenText)throw std::runtime_error("travel requires strand_token");
+    if(!c.travel&&!c.strandNotices&&!c.offerStrand&&!boolean("chat",false)&&!boolean("player_map",false)&&!values.count("server_world")&&values.count("strand_token"))throw std::runtime_error("strand_token requires strand_notices, offer_strand, chat or player_map");
 #endif
     c.freeBuild=boolean("free_build",false);
     if(c.freeBuild&&(c.provider!="game"||!c.gameThread))throw std::runtime_error("free_build requires the game provider and game_thread");
@@ -321,6 +326,7 @@ Config parseConfig(const std::string& s) {
     c.hostFights=boolean("host_fights",false);c.joinFights=boolean("join_fights",false);
 // Pings and likes between players (grouppings.h): through the broadcast relay, on the game thread (a like is given
     // the game's way, the pings drawn on the HUD), only in group play with others shown.
+    if(c.travel&&(!c.serverInfo||!c.puppetProbe||c.relayMode!="broadcast"||c.relay.empty()||!c.group||!c.gameThread||c.provider!="game"||c.onlineServer.empty()||!serverApiBase(c.onlineServer)))throw std::runtime_error("travel requires group play, game_thread, game provider and online_server");
     c.groupPings=boolean("group_pings",false);
 #ifndef MUTANT_CONFIG_GROUP_PINGS
     if(c.groupPings&&(c.relayMode!="broadcast"||c.relay.empty()||c.others==0||!c.gameThread||!c.puppetProbe||!c.peer.empty()))
