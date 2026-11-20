@@ -1089,9 +1089,10 @@ own ask-again byte (`[[image+0x7bfa148]+0x628]+0x3611`, the byte the game's rese
 (state `+0x3038` 0), at most once a minute; the game's next idle tick then asks for the walks of the porter's area and
 fetches the new ones. Before the first write the game's code that reads, clears and sets that byte and reads the state
 is checked byte for byte (`groupfootpaths.h`, `Checked`); nothing is called. Log lines `FOOTPATH`. Tests
-`groupfootpaths_test.cpp` (mutants CODE, STATE, BUSY, FULL, COOLDOWN); config mutant CONFIG_GROUP_FOOTPATHS. Built and
-tested without a game (2026-11-20); not run live. Not in the launcher's group config yet: whether the game draws a
-received walk is unknown (`game_offsets.md`, "Footpaths: the roads porters walk").
+`groupfootpaths_test.cpp` (mutants CODE, STATE, BUSY, FULL, COOLDOWN), `test_footpaths.py` (fake world through the real
+`coop-world`); config mutant CONFIG_GROUP_FOOTPATHS. Built and tested without a game (2026-11-20); not run live. Not in
+the launcher's group config yet: whether the game draws a received walk is unknown (`game_offsets.md`, "Footpaths: the
+roads porters walk").
 
 **Structure levels** (with `group_enemies`, the same events, kind `level`, kept a month on the server): the game tells its
 server nothing when its porter upgrades another player's structure (probe 2026-11-20), so every 2 s the mod compares

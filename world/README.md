@@ -211,7 +211,7 @@ hands each player the others' walks, the most walked routes first.
 - **Not carried by linked servers**; likes for walks (the game's `lp`) are kept at 0: the game's like for a road was not
   read.
 
-Built and tested without a game (2026-11-20, `footpaths_test.cpp`, fourteen mutants). Not run with a game: whether the
+Built and tested without a game (2026-11-20, `footpaths_test.cpp`, fourteen mutants, and `test_server.py` over sockets). Not run with a game: whether the
 game uploads through `createRoad` with these bodies, takes the answer, asks, fetches and draws the walks.
 
 ## The relay (`--relay-port`)

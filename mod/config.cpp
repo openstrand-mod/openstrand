@@ -199,7 +199,7 @@ Config parseConfig(const std::string& s) {
 #ifndef MUTANT_CONFIG_STRAND
     if(c.strandNotices&&(c.onlineServer.empty()||!serverApiBase(c.onlineServer)))throw std::runtime_error("strand_notices requires online_server (http://ADDRESS:PORT[/PREFIX]/auth/ds)");
     if(c.strandNotices&&!tokenText)throw std::runtime_error("strand_notices requires strand_token (letters and digits, at most 32)");
-    if(!c.strandNotices&&!c.offerStrand&&!boolean("chat",false)&&!boolean("player_map",false)&&!values.count("server_world")&&values.count("strand_token"))throw std::runtime_error("strand_token requires strand_notices, offer_strand, chat or player_map");
+    if(!c.strandNotices&&!c.offerStrand&&!boolean("chat",false)&&!boolean("player_map",false)&&!values.count("server_world")&&!boolean("group_footpaths",false)&&values.count("strand_token"))throw std::runtime_error("strand_token requires strand_notices, offer_strand, chat, player_map, server_world or group_footpaths");
 #endif
     c.freeBuild=boolean("free_build",false);
     if(c.freeBuild&&(c.provider!="game"||!c.gameThread))throw std::runtime_error("free_build requires the game provider and game_thread");
@@ -245,7 +245,7 @@ Config parseConfig(const std::string& s) {
 #endif
     c.groupFootpaths=boolean("group_footpaths",false);
 #ifndef MUTANT_CONFIG_GROUP_FOOTPATHS
-    if(c.groupFootpaths&&(c.onlineServer.empty()||c.strandToken.empty()||!c.gameThread||!c.peer.empty()))
+    if(c.groupFootpaths&&(c.onlineServer.empty()||!serverApiBase(c.onlineServer)||!tokenText||!c.gameThread||!c.peer.empty()))
         throw std::runtime_error("group_footpaths requires online_server, strand_token and game_thread, and no peer (group play)");
 #endif
     c.groupRoads=boolean("group_roads",false);

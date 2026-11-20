@@ -5263,6 +5263,7 @@ struct Runtime final:ds::Transport {
         if(chatBox)chatBox->close();chatTyping=false;chatLink.reset();   // its thread ends within a read's time-outs
         if(infoRead.valid())infoRead.wait();   // a read of the server page ends within its time-outs
         strandPoller.reset();   // its thread ends within a read's time-outs, before the sockets' library goes
+        footpathPoller.reset(); // its thread ends within a read's time-outs, before logs and sockets go
         if(socket!=INVALID_SOCKET)closesocket(socket);
         diagnostic.Close();
 #ifdef _WIN32
