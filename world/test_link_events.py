@@ -102,18 +102,20 @@ class Server:
 for wrong in (['--link-events-import', 'all'],
               ['--link', 'south', '--link-key', KEY, '--link-events-import', 'all'],
               ['--link', 'south', '--link-key', KEY, '--link-events-export', 'unknown'],
-              ['--link', 'south', '--link-key', KEY, '--link-events-export', 'rain,rain']):
+              ['--link', 'south', '--link-key', KEY, '--link-events-export', 'rain,rain'],
+              ['--link', 'south', '--link-key', KEY, '--link-signals', 'yes'],
+              ['--relay-port', '1', '--link', 'south', '--link-key', KEY, '--link-presence', 'yes', '--link-signals', 'maybe']):
     r = subprocess.run([exe, '--port', '1', *wrong], capture_output=True, timeout=20)
     assert r.returncode == 2, (wrong, r.returncode)
 
 with tempfile.TemporaryDirectory() as folder:
     a, b = Server(folder, 'north'), Server(folder, 'south')
     a.args = ['--link', 'south', '--link-key', KEY, '--link-url', f'http://127.0.0.1:{b.port}/secret',
-              '--link-every', '1', '--link-presence', 'yes', '--link-relay', f'127.0.0.1:{b.relay}',
+              '--link-every', '1', '--link-presence', 'yes', '--link-relay', f'127.0.0.1:{b.relay}', '--link-signals', 'yes',
               '--link-export', 'types=ladder', '--link-import', 'all',
               '--link-events-export', 'all', '--link-events-import', 'all']
     b.args = ['--link', 'north', '--link-key', KEY, '--link-url', f'http://127.0.0.1:{a.port}/secret',
-              '--link-every', '1', '--link-presence', 'yes', '--link-export', 'all', '--link-import', 'areas=226',
+              '--link-every', '1', '--link-presence', 'yes', '--link-signals', 'yes', '--link-export', 'all', '--link-import', 'areas=226',
               '--link-events-export', 'camp,mule,rain,order,unit', '--link-events-import', 'mule,level,order,unit']
     children = []
     try:
@@ -125,7 +127,7 @@ with tempfile.TemporaryDirectory() as folder:
         for server in (a, b):
             children.append(subprocess.Popen([swarm, '--relay', f'127.0.0.1:{server.relay}', '--mode', 'broadcast',
                                               '--key', 'secret', '--count', '1', '--centre', '0', '0', '20',
-                                              '--radius', '1', '--seconds', '8', '--names'],
+                                              '--radius', '1', '--seconds', '8', '--names', '--pings'],
                                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True))
         ladder = a.gate('createObject', dict(t='l', q=226, px=1, py=2, pz=3))['id']
         a.gate('createObject', dict(t='l', q=227, px=200, py=2, pz=3))  # B's import filter drops the area
@@ -155,6 +157,8 @@ with tempfile.TemporaryDirectory() as folder:
             out, err = p.communicate(timeout=38)
             assert p.returncode == 0 and 'online=1/1 near=1 live=1' in out, (out, err)
             assert re.search(r'SWARM name id=\d+ "Sam 1001 · ' + home + '"', out), out
+            # Pings cross the link both ways: the stand-in of the other server, under his id here, with his home's name.
+            assert re.search(r'SWARM signal id=1001 from=\d+ name="Sam 1001 · ' + home + '" kind=ping', out), out
         # Source restart loses ephemeral events, but objects and the source identity remain. The next full snapshot
         # removes that source's records; south's own events remain available to north after it returns.
         a.stop()
@@ -169,4 +173,4 @@ with tempfile.TemporaryDirectory() as folder:
                 p.wait()
         a.stop()
         b.stop()
-print('linked co-op sockets: presence, events, filtered structures, authority and restart passed')
+print('linked co-op sockets: presence, pings, events, filtered structures, authority and restart passed')

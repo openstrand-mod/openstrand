@@ -350,7 +350,7 @@ coop-world --port 8089 --relay-port 8090 [--fight-visitors 9]
 | A joined visitor's POST (for the fight he visits, a later version than his last) goes to the owner and to nobody else, with the visitor as its source; any other POST (from a player who has not joined, for another fight, older) is dropped and counted (`fightRefused`) | only joined visitors' reports reach the owner, and a visitor cannot pass his report off as the owner's state |
 | One role at a time: an owner joins nothing (Busy), and a visitor who sends a FIGHT of his own leaves the fight he visits | a player's game is either running a fight or showing one |
 | The visitors are released with STATUS Closed when the owner closes the fight or opens another, Gone when the owner leaves, times out, restarts (HELLO stream 0) or sends no FIGHT for 3 s, and a visitor with Released when he is more than 50 m beyond the radius; a visitor who asks to leave gets Left; the owner gets STATUS Open with the number of visitors after every change | nobody keeps visiting a fight that is over, and the owner knows who is there |
-| Linked servers' players neither own nor visit fights | co-op across servers is not built |
+| Linked servers' players neither own nor visit fights | fights across servers are not built (presence, pings and likes, events and structures are: "Linked servers") |
 
 Costs: an owner sends a FIGHT a second and a POST four times a second; each POST costs one DELIVER per visitor (at
 most 32, 36 bytes plus the state, about 6 bytes for one catcher). A visitor sends a report when it changes (at most
@@ -392,7 +392,7 @@ lets players see each other lets them ping and like.
 | Rule | Why |
 |---|---|
 | A signal is from the player whose address sent it (`unknownSource`, `spoofed` as for every broadcast message) | nobody pings or likes in somebody else's name |
-| A ping goes, as SIGNALLED with the server's record of the sender as its source, to the players near who are shown him, and to nobody else (not a player near who is not shown him, a player far away, a pairs player, a linked server) | as a bug mark: a ping reaches the players who can see its porter |
+| A ping goes, as SIGNALLED with the server's record of the sender as its source, to the players near who are shown him, and to nobody else (not a player near who is not shown him, a player far away, a pairs player, a linked server unless both sides' link says signals: "Pings and likes across a link") | as a bug mark: a ping reaches the players who can see its porter |
 | A ping's place is at most 300 m from where the server has the sender | a ping marks where a porter is or looks, not a place across the map |
 | A like goes to the one player it names, while he is near the sender, shown him, and within 50 m of where the server has him; it carries that place, not the one the sender gave | a like is for a porter next to you, and the receiving game gives it as a real like |
 | At most one signal every 500 ms and 20 a minute from one player, pings and likes together (`signalsRefused` counts the rest, with the refused reaches and targets) | a held key or a broken game cannot flood the others |
@@ -410,7 +410,7 @@ Sams around one game copy once the mod speaks to the relay, and it loads a serve
 ```
 coop-swarm --relay 127.0.0.1:8090 --count 20 --centre X Y Z --radius 15 [--mode pairs|broadcast] [--key TEXT]
            [--session N] [--speed 1.6] [--area N] [--first-id 1001] [--only ID] [--role auto|host|client]
-           [--seconds N] [--stop FILE] [--require-connected] [--replay FILE [--with-animation]] [--names]
+           [--seconds N] [--stop FILE] [--require-connected] [--replay FILE [--with-animation]] [--names] [--pings]
 ```
 
 `--mode broadcast` makes every stand-in a player of the relay's broadcast mode (the mod's `relay_mode`): one broadcast
@@ -425,7 +425,9 @@ same crowd (those numbers: 8 stand-ins on a 10 m circle in broadcast; in pairs t
 datagrams, 23 kB, a second each). With `--names` (broadcast) the last lines give every player near a stand-in and the
 name he shows, read from his state as the mod reads it: `SWARM name id=1203948 "Sam 1001 · north"`. A bug mark
 the server passes to a stand-in (broadcast) gives a line at once, `SWARM mark id=1001 from=1 name="Ann" mark=1048577`,
-and the last line then ends `marks=N`.
+and the last line then ends `marks=N`. With `--pings` (broadcast) every stand-in pings where it stands every 2 s, each ping or
+like the server passes to a stand-in gives a line at once, `SWARM signal id=1001 from=4318 name="Sam 1001 · north"
+kind=ping`, and a line before the last says `SWARM signals sent=N got=N`.
 
 `--centre` is in the core's axes (metres; x, y up, z). `--session` is the core session number every pair shares
 (default 1); of two players the lower id is the host unless `--role` says otherwise. `--only ID` makes the stand-ins
@@ -730,6 +732,76 @@ Not done (presence): more than two servers in one place need every pair linked (
 links of his own server: in a line A, B, C the players of A and C do not see each other); pairs-mode players are not
 sent (they publish nothing to copy); both servers behind NAT; IPv4 only; the sequence of one session does not wrap
 (about four billion datagrams, 50 days at a thousand a second); no game has seen a linked server's player.
+
+### World events across a link (`--link-events-export`, `--link-events-import`)
+
+What group play shares through `…/coop/events` ("What happens to the world's enemies", "Orders taken together", the
+structure levels) can cross a link too, so that two groups playing near each other see the same MULEs down, the same
+camps alarmed, the same rain and replays, each other's structure levels and orders taken together. Built and tested
+without a game (2026-11-21); not run with a game. Off unless asked for, on each side and in each direction.
+
+```
+coop-world ... --link NAME --link-key KEY [--link-url http://ADDRESS:PORT[/PREFIX]]
+               [--link-events-export KINDS] [--link-events-import KINDS]
+```
+
+- `KINDS`: `all`, `none` (the default for both), or kinds separated by commas: `mule`, `camp`, `gazer`, `rain`,
+  `replay`, `bosslife`, `level`, `order`, `unit` (each once). Anything else stops the server at start.
+- `--link-events-export`: what that server may take from here. `--link-events-import`: what is taken from it; needs
+  `--link-url`. Independent of the object filters and of presence; the same key.
+- The taking side asks (`POST /link/events`, the key in `Authorization: Link KEY`, as `/link/pull`) every
+  `--link-every` seconds and takes the other's events whole: pages of at most 250 events and 1 MiB, at most 20000, all
+  from the same server and the same state of its events, or nothing (the events it held from that link stay). A link's
+  key stays with the server it first answered for: another server answering under it is refused.
+- The mod needs nothing new: a linked server's events come in the same answer of `GET …/coop/events` as this server's
+  own, with the same fields, and its `version` moves when they change.
+
+What it holds to (`link_events.cpp`):
+
+| Rule | Why |
+|---|---|
+| `/link/events` does not exist (404) without a link, for a key that is no link's, for a game's session token, and for a link that exports no events | being able to reach the port, or being a player, does not make someone a linked server |
+| A server gives only the kinds its export filter names and its own rules share now (`enemies` on for the enemy kinds, `cargo` on for orders and units; levels always), and only its own events, never ones it took from a link | each server is the authority for what its players said, and nothing goes round (A to B to C) |
+| A server takes only the kinds its import filter names, and hands them to its players only while its own rules share that kind | each server keeps its own rules, also when they change after an event arrived |
+| A level travels only with its structure: given only for a structure handed to everyone here that passes that link's object export filter, under the structure's first server and id; shown on the taking side only for a structure it holds from that server (or one of its own the other holds) under its own id there, that its object filters pass and that this player may be handed | a level never reveals or reaches a structure the filters keep apart, and the remapped ids line up |
+| Kept apart per link, in memory only, never saved and never given on; each kept for its kind's time counted from when it was said at home (its `age`), and a repeated list does not make it younger | an event lasts as long as at home and no longer |
+| A link not heard for three rounds (at least 15 s) loses its events; a full answer replaces everything held from it, so an event gone there is gone here | nothing stays that its own server no longer has |
+| A record said here wins over a linked one of the same kind and key while it lasts, except an order's success over a start here and a higher level than the one said here | a linked server cannot overwrite what a player here said |
+| An order's party started by a linked server's player stays his: a player here may say its success and its units, which go back over the link, but not its start or its give-up (403 `order-party`) | the party's leader is on his own server, and only he gives it up for everyone |
+| A request or answer in the wrong form is refused whole (unknown fields too, numbers out of the ranges `…/coop/events` takes) | bounded work for whatever arrives |
+
+Not done: a linked server cannot be told an event at once (it asks every `--link-every` seconds, so it shows a MULE
+down up to that much later); the events are not signed (the link key, in the clear, is the only credential, as for
+objects: "What is not protected").
+
+### Pings and likes across a link (`--link-signals`)
+
+Two servers linked with presence (above) can pass their players' pings and likes ("Pings and likes") to each other:
+a player of one pings, and the players of the other near him who are shown him see the ping; a like for a player of
+the other server reaches him as a real like. Built and tested without a game (2026-11-21); not run with a game.
+
+```
+coop-world ... --relay-port 8090 --link NAME --link-key KEY --link-presence yes --link-signals yes
+```
+
+- `--link-signals yes` (default `no`): needs `--link-presence yes`, and the other side's link must say yes too: a server
+  sends none of its players' signals on a link that says no, and takes none from it.
+- On the wire: link envelope type 7, SIGNAL (`presence.h`): the sender's id on his server, the kind, the serial, a
+  like's target by his id on the receiving server, and the place.
+
+Each server is the authority for its own players, both ways (`relay.cpp`, `linkSignal`):
+
+| Rule | Why |
+|---|---|
+| The sender's server takes his signal by its own rules (from his address, its rate, a ping within 300 m of where it has him), passes it to its own players as before, and sends it on a link only while it sends him there; a like for a linked server's player only if he is near the sender and within 50 m of where this server has him | a server speaks only for its own players |
+| The receiving server takes a signal only on a link whose side here says signals, only from a player of that link it holds (an id there; never a player of its own), and keeps its own rate for him (one every 500 ms, 20 a minute) | a linked server, whatever it sends with the key, cannot speak for a player here, flood the players here, or pass anything on a link this side keeps closed |
+| A ping goes to the players here near him who are shown him, if its place is within 300 m of where this server has him | a ping across a link reaches whom his body reaches here, by this server's own record of him |
+| A like goes only to the player of this server it names, while he is near the sender, shown him and within 50 m by this server's places, with the place this server has the sender at | a like is for a porter standing next to him here, whatever the other side wrote |
+| The game is told the sender under this server's id for him and with his server's name (`Bea · north`) | the game takes it as from the body it shows |
+
+`RelayLinkStats` counts `signalsOut` (this server's sent on the link), `signalsIn` (taken from it), `signalsRefused`
+and `signalsSent` (SIGNALLED to players here), and the link's five-second report line adds them. A server from before
+this takes a type 7 datagram as malformed. Not done: bug marks and fights do not cross a link.
 
 ### Not done (linked servers)
 
@@ -1633,6 +1705,24 @@ updates a second; Fay never reaches the south); the north stopped and Carl losin
 other's four, whose names read as the mod reads them end with ` · north` (or ` · south`); thirty stand-ins in the north
 on a 20000-byte link, within it, and each of the four in the south shown 32 of his 33 (the `near_cap` of a friends
 server), all live.
+
+Across links (2026-11-21): `link_events_test.cpp` runs two worlds through their real `Front` and `EventPuller`: every
+kind both ways, the filters on each side, each side's rules (also changed afterwards), a local record and a local
+party leader that a link cannot overwrite, a party led on the other server (success and units only), levels under the
+remapped ids and only with their structure's filter, paging taken whole, a key pinned to its server, a silent link and
+repeated lists that do not make an event younger; mutants `LINK_EVENTS_EXPORT`, `LINK_EVENTS_IMPORT`,
+`LINK_EVENTS_POLICY_OUT`, `LINK_EVENTS_POLICY_IN`, `LINK_EVENTS_OBJECT_OUT`, `LINK_EVENTS_OBJECT_IN`,
+`LINK_EVENTS_AUTHORITY`, `LINK_EVENTS_LEADER`, `LINK_EVENTS_TIMEOUT`, `LINK_EVENTS_ATOMIC`, `LINK_EVENTS_PEER`.
+`link_signals_test.cpp`, on `presence_test.cpp`'s network: a ping and likes each way with the same id on both servers,
+the receiving server's checks against link datagrams forged with the key (a far ping, a player it does not hold, likes
+for a player not shown, too far, far away, unknown or linked, the place it writes, its own rate), and both sides'
+switch; mutants `LINK_SIGNAL_SEND_OFF`, `LINK_SIGNAL_TAKE_OFF`, `LINK_SIGNAL_SOURCE`, `LINK_SIGNAL_RATE`,
+`LINK_SIGNAL_REACH`, `LINK_SIGNAL_HIDDEN`, `LINK_SIGNAL_LIKE_ANY`. `test_link_events.py` runs two built servers linked
+for objects, events, presence and signals with a `coop-swarm --mode broadcast --names --pings` stand-in of the same id
+on each: option lines that are refused; a ladder through the object filters and its level under the remapped id; the
+event filters each way; an order started in the north whose give-up the south may not say, and a unit and success
+from the south back to the north; each stand-in seeing the other with its home's name and receiving its pings; the
+north restarted and its events gone from the south while the south's come back.
 
 ## Not done
 
