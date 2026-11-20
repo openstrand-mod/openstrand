@@ -1039,7 +1039,7 @@ mod reads instead, every few seconds, what changed:
 - **What is listed.** Every object another player built here that this player may be handed (the policy's sharing:
   never what is held, kept or waiting), of a kind the game's construction manager makes (posts, generators, safe houses,
   watchtowers, bridges, rain shelters, ropes, ladders, chiral bridges, jump ramps, ziplines, catapults); never his own,
-  never roads, signs, cairns or bikes. Imported ones too.
+  never roads, signs (those are "Signs, at once"), cairns or bikes. Imported ones too.
 - **Versions.** As notices: a version of this process lists only what changed after it; anything else (the first read, a
   server started again) is a full read, and the mod compares it with what it built.
 - **Removed.** An object removed after the version (taken down by its builder, withdrawn, the owner's removal, a linked
