@@ -1165,7 +1165,10 @@ server nothing when its porter upgrades another player's structure (probe 2026-1
 the levels of the structures that have an online id; a rise here is said under the hash of that id, and another
 player's rise raises the structure with the same id here with the game's own routine (`roads.h` raise: the missing
 materials given, the level-up queued). What was raised for another player is not said back; a structure first seen at
-some level is not said. Live once (2026-11-20). Materials short of a level are not shared.
+some level is not said. Live once (2026-11-20). Materials short of a level, and repairs: `group_materials` ("Materials and
+repairs on shared structures" below). (The probe went through the lab's delivery, which skips the game's own report; the
+structure's menu does send `setConstructionMaterials`, which the server does not keep: `game_offsets.md`, "Materials and
+repairs of a structure".)
 
 **Story bosses:** a fight that runs while the game's BossBattle state is set (a whale, a titan), or while a Boss Battle
 replay runs (fact 12), is never offered to the players near, and a game in one joins nobody's: a visitor's copy would
@@ -1203,6 +1206,50 @@ game-flow manager to enter or leave the private room, `0x3411950`), `replaycode 
 code to the blackboard, `GF+0x80` and `+0x8c`; CODE+256 first makes the game's own call `0x273fe10(porter, 0x1a, 1,
 0)`), `bosslife 1` (read-only, every 2 s: the porter's destructibility floats, the catchers' lives, and the actor
 manager's units when they change).
+
+## Materials and repairs on shared structures (`group_materials`, off by default; built without a game, 2026-11-20)
+
+Levels are shared with `group_enemies` (kind `level`, above). With `"group_materials": true` (needs `online_server`,
+`strand_token`, `game_thread`, no `peer`) what a porter puts into a structure short of a level, and what he repairs,
+reaches the same structure in the other players' games, through the server's world events (`../world/README.md`,
+"Materials and repairs on shared structures", kind `supply`). `game_offsets.md`, "Materials and repairs of a
+structure", has the fields and routines.
+
+- **What is said.** Every 2 s the mod reads each built structure with an online id: this porter's materials
+  (`+0x210`), its contributors list (`+0x228`, what a served object's `mt` brought), other players' materials
+  (`+0x248`) and this porter's repair materials (`+0x260`). When this porter's totals for a structure change they are
+  said under the hash of its online id (the key the levels use): his own counts, and for his own structure the
+  contributors list too (it came with his save). Not before the porter has settled after a load (10 s), at most 16 a
+  look, again after the server's full answer (a server that started again). Pavers are left to `group_roads`.
+- **Materials heard.** The server keeps one entry per structure and player; the mod sums the others'. What they put
+  in, less what this game already counts from others (`+0x248`, and on another player's structure its contributors
+  list, which the builder's totals include), is given with the game's routine for other players' materials (`0x2c321a0`), never past the top level's need, nothing at the top level. A rule on the game's
+  own state: the same answer read again, a `level` event's raise that came first, or a reloaded save cannot make it
+  count anything twice. When a give leaves the next level supplied, the level-up is queued as the menu does after a
+  delivery (`0x2c69170`), once per structure and level.
+- **Repairs heard.** The others' repair counts not applied here before are turned into durability with the
+  structure's own repair values and its repair method (vtable `+0x140`, `0x2ca2d30`: capped at the level's full
+  durability), only where the structure wears and is worn. What was applied is kept per server in
+  `repairs-applied-<hash>.txt` beside the config, so neither a restart nor a reload repairs twice.
+- **Not shared:** wear itself. Each game's timefall wears its own copy (its own rain and time); sharing the lowest
+  durability would undo a repair still on its way.
+- **The builder is told:** when another player's materials or repairs reach one of this porter's own structures, the
+  info log says "A porter put materials into one of your structures." (or "... repaired one of your structures.").
+  Likes are not given (they are real, saved likes; `group_pings` gives those by hand).
+
+The server decides: a player's entries are taken and listed only while what he puts into pavers would be shared there
+(he offers his builds, the server takes offers without review, he may build). Log lines `SUPPLY ...`; status
+`group_materials` (said, heard, given, repaired, level_ups, credits, players). `groupsupply.h`; tests
+`groupsupply_test.cpp` (mutants LIST_ANY, SAY_AGAIN, TOP, ADDS, PAST_TOP, TWICE, CREDIT_ANY, CREDIT_FIRST,
+QUEUE_AGAIN; two games through a server, without a game), `test_supply_group.py` (two copies of the real mod in the
+fake world through the real `coop-world`; mutant build `fake-supply-adds.so`); config mutant CONFIG_GROUP_MATERIALS.
+Not run with a game; not in the launcher yet.
+
+Test commands in `puppet.cargo` (lab only, each `VERB N <stamp>`): `supply 0` lists every structure with an online id
+(key, record id, type, owner, level/top, durability, own, listed, net and repair counts); `supply 2000000+ID*10+M`
+repairs record ID with 50 of material M as this porter (the repair method, then `0x2c41cb0`; not the menu, so no
+`setConstructionMaterials`); `supply 3000000+ID` writes half its level's full durability into record ID (to see a
+repair arrive). Materials as this porter: `upgrade 1000000+ID*10+M` (above).
 
 ## Orders taken together in group play (`group_orders`, off by default; the server's rule `cargo`; not run in a game)
 

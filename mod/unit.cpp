@@ -248,6 +248,9 @@ int main() {
       assert(!mod::parseConfig(token).groupOrders&&mod::parseConfig(withKeys(token,"\"group_orders\":true")).groupOrders);
       assert(refused(withKeys(online,"\"group_orders\":true"))&&refused(withKeys(game,"\"group_orders\":true")));
       assert(mod::parseConfig(withKeys(online,"\"group_roads\":true")).groupRoads&&refused(withKeys(game,"\"group_roads\":true")));
+      // Materials and repairs on shared structures (groupsupply.h): group play with the notice token only.
+      assert(!mod::parseConfig(token).groupMaterials&&mod::parseConfig(withKeys(token,"\"group_materials\":true")).groupMaterials);
+      assert(refused(withKeys(online,"\"group_materials\":true"))&&refused(withKeys(game,"\"group_materials\":true")));
       // Other players' vehicles (othervehicles.h): group play with others drawn.
       assert(!mod::parseConfig(withKeys(game,"\"others\":8")).othersVehicles&&mod::parseConfig(withKeys(game,"\"others\":8,\"others_vehicles\":true")).othersVehicles);
       assert(refused(withKeys(game,"\"others_vehicles\":true")));   // no others drawn
