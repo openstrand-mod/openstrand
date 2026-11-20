@@ -11,6 +11,8 @@ families=[('world_test.cpp',['world.cpp','collections.cpp','collection.cpp'],['W
                                             'CURATE_SAVE_LOST','CURATE_UNBOUNDED']),
           ('highway_test.cpp',['world.cpp','collections.cpp','collection.cpp'],['HIGHWAY_OWN','HIGHWAY_ASKED','HIGHWAY_RANGE','HIGHWAY_WHOLE','HIGHWAY_KEYS','HIGHWAY_CHOICE','HIGHWAY_REVIEW','HIGHWAY_BUILD',
                                              'HIGHWAY_LIKES','HIGHWAY_WITHDRAW','HIGHWAY_REMOVE','HIGHWAY_SAVE_LOST']),
+          ('lockers_test.cpp',['world.cpp','collections.cpp','collection.cpp'],['LOCKERS_OWN','LOCKERS_TAKEN','LOCKERS_PLACE','LOCKERS_PER_PLACE','LOCKERS_SECOND_TAKE','LOCKERS_LIKE_TWICE',
+                                             'LOCKERS_LIKE_SELF','LOCKERS_DELETE_ANY','LOCKERS_FOREVER','LOCKERS_RULE','LOCKERS_SAVE_LOST']),
           ('names_test.cpp',['world.cpp','collections.cpp','collection.cpp'],['LOOKUP_HOME_MISSING','LOOKUP_LOCAL_SUFFIX','LOOKUP_CUT']),
           ('link_test.cpp',['link.cpp','world.cpp','collections.cpp','collection.cpp'],['LINK_KEEP_ID','LINK_DUPLICATE','LINK_PASS_IMPORTED','LINK_ECHO','LINK_IMPORT_OWN','LINK_IMPORT_OWNER','LINK_FILTER_TYPE','LINK_FILTER_OWNER',
                                                       'LINK_FILTER_AREA','LINK_FILTER_AGE','LINK_NO_PRUNE','LINK_FORGET_ANY','LINK_CAP','LINK_SIZE','LINK_STRICT','LINK_LIKES','LINK_VERSION']),

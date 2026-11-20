@@ -66,7 +66,8 @@ loopback, a LAN or a VPN.
 | `lookup` | a builder's name: this server's players by name only, a builder from a linked server as "Name · Home" ("Builder names"), a player's collection builder as "Name · collection" ("Collections") |
 | `sendLike`, `getLikeHistory` | a like is added to the object and to its builder's history (the last 2000 likes are kept); a player reads only his own history, after the time he names |
 | `devoteHighwayResources`, `getHighwayResources`, `sendHighwayLikes` | what each player put into the game's auto-pavers, added up; each player is answered with what the others put in that the policy shares, and his own ("Roads paved together") |
-| `getRankingSchedules`, `getWastedBaggages`, `findMissions`, `getOrderedMissions`, … | empty lists |
+| `addMissions`, `findMissions`, `setMissionProgress`, `getOrderedMissions`, `getMissionsInProgress`, `deleteMissions` | what players leave in a facility's shared locker, handed to the others there; the first who takes it has it ("Shared lockers"). Lost cargo in the open is answered and not kept |
+| `getRankingSchedules`, `getWastedBaggages`, … | empty lists |
 | anything else | `{}` and an `unhandled NAME` line in the log |
 | `POST …/link/pull` with `Authorization: Link KEY` | not the game's: one page of objects for a linked server ("Linked servers") |
 | `GET`/`POST …/coop/NAME` | not the game's: the launcher's API ("The launcher's API"), and the owner's calls ("Identity") |
@@ -795,6 +796,7 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
 | `world` | `save`, `server` | save | save | server |
 | `cargo` | `on`, `off` | on | off | on |
 | `enemies` | `on`, `off` | on | off | on |
+| `lockers` | `on`, `off` | on | off | on |
 | `free_build` | `off`, `on` | off | off | off |
 | `test_mode` | `off`, `on` | off | off | off |
 
@@ -831,6 +833,8 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
   server's", below); `save` keeps what each save holds and adds the server's.
 - `cargo`: `on` shares cargo a player sets down here with the others until someone takes it ("Cargo set down for the
   others"); `off` leaves it in the world of whoever set it down.
+- `lockers`: `on` hands what a player leaves in a facility's shared locker to the others there ("Shared lockers");
+  `off` leaves it in his own world. A `coop-world` from before it refuses a world file that has it (unknown setting).
 - `free_build`: `on` makes every game that joins here through the launcher switch off the game's rules on where a structure may
   stand (`../mod/README.md`, "Free build").
 - `test_mode`: `on` puts every player's game here in test mode (`../mod/README.md`, "Test mode": material crates on U,
@@ -1037,6 +1041,41 @@ success or a unit (a member's give-up is not said: he leaves alone). Whole numbe
 integers, so a unit's packed word is exact. Who stands where is the mod's decision (it is the one that knows its porter);
 the server keeps nothing of an order in the world file. Tests: `built_test.cpp` (`orders`); mutants `EVENTS_PARTY` (one
 entry per order), `EVENTS_LEADER` (a member gives the party up), `EVENTS_ORDERS_RULE` (the rule ignored).
+
+### Shared lockers
+
+The policy setting `lockers` (`on` in the friends and public presets, `off` in solo). Unlike cargo set down, this is the
+game's own online layer: a signed-in game (`../mod/README.md`, "A private online server") tells its service what its
+player leaves in a facility's shared locker, and asks it what others left there, with the gateway calls below
+(`../mod/game_offsets.md`, "Shared lockers through the server"; `lockers.h`). The mod adds nothing.
+
+| Call | What the server does |
+|---|---|
+| `addMissions` `{"ms":[...]}` | One answer per mission, in the order sent, as `{"ms":[mission]}`: an id (`m` and 12 letters or digits), `cr` the depositor, `pr` `Available`, `rt` and `et` in ms. A **locker's** mission is kept: a supply (`mt` `Supply`) or one that starts at a place (`sid` a facility's construction id, or `dsi` a structure's place): cases left in a shared locker or a postbox. Any other (lost cargo in the open) is answered and not kept here. 400 for more than 64, a mission without `mt` and `omt`, more than 16 cases or 8 KB |
+| `findMissions` `{"qids":[...],"limit","mlpp","plpp","targetIds",...}` | The other players' open locker missions at the asked places (`qids`), at most `limit` (200), per place at most `mlpp`, of those a player left of his own cargo (`omt` `Private`) at most `plpp` (a number below 1: no cap of the game's); the players named in `targetIds` first, then the newest. Never the asker's own (his game holds them), never one taken, never one of a depositor whose cargo is not shared now |
+| `setMissionProgress` `{"cr","id","pr",...}` | For a locker mission: its depositor sets its state at any time. Another player takes it with any state but `Available` or `Ready` and has it: **the first wins**, every later taker gets 409; he may put it back (`Available`, `Ready`) and go on (`Progress`, `Success`, ...). The answer is the mission. 403 when its depositor's cargo is not shared now, 400 for a state the game does not have. Any other mission id is answered as before |
+| `getOrderedMissions` | The asker's own locker missions that changed (taken, ended), newest first, with `wkr` the taker |
+| `getMissionsInProgress` | The locker missions the asker took and has `Progress` |
+| `deleteMissions` `{"missions":[{"cr","id"}]}` | Its depositor's own go, with the likes given for them; any other entry is left |
+| `sendLike` `{"oid":MISSION,"lp","lp2",...}` | Likes for a locker mission reach its depositor (`getLikeHistory`), never from himself |
+
+**Likes.** A player's first take gives the depositor one like at once (an automatic one, `lp2` 1, in his like history).
+The taker's game may send its own likes for the take (the game has a like target for it, `TakeShared`): they reach the
+depositor only beyond what that player has already given for that mission, so a take is never liked twice by the server
+and the game. Which likes the game sends, if any, is unknown until a live run.
+
+**Kept.** At most 4000 locker missions in a world (the oldest goes) and 200 of one depositor (more are answered and not
+handed out). One nobody took goes after 30 days; one taken or ended stays 7 days more for its depositor's game to read.
+The world file keeps them (`lockers`: who took each and the likes given). The rule `off` hands out and lets take nothing
+and keeps no new deposit; a banned player's deposits are handed to nobody; `remove-player` takes his deposits away with
+their likes (what he took stays taken). Linked servers do not carry them.
+
+**Unknown until a live run** (static research only): that the game sends `addMissions` when a case is put in a shared
+locker (and with which `mt`, `omt`, `sid`), that a mission handed back shows in the other game's locker, which state a
+take sends, what the depositor's game does with `getOrderedMissions`, and whether a supply's counted items (`si`, which
+has no JSON keys in this build) carry anything. Tests: `lockers_test.cpp`; mutants `LOCKERS_OWN`, `LOCKERS_TAKEN`,
+`LOCKERS_PLACE`, `LOCKERS_PER_PLACE`, `LOCKERS_SECOND_TAKE`, `LOCKERS_LIKE_TWICE`, `LOCKERS_LIKE_SELF`,
+`LOCKERS_DELETE_ANY`, `LOCKERS_FOREVER`, `LOCKERS_RULE`, `LOCKERS_SAVE_LOST`.
 
 ### Text chat
 
@@ -1641,8 +1680,8 @@ server), all live.
   no ladders. Rain shelters are made by the receiving game and taken down again.
 - Positions are `px, py, pz` divided by 10 to the power `exp` (2 when missing: centimetres), in the game's x, y, z.
   The server stores and returns what the builder sent.
-- Road paths (`findQpidObjects` `ro`, `createRoad`, `getRoadData`), missions (lost cargo and shared lockers), wasted
-  cargo, rankings, profiles, relationships. The game's shapes for paths and missions, and a plan for each: `../mod/game_offsets.md`,
+- Road paths (`findQpidObjects` `ro`, `createRoad`, `getRoadData`), missions of lost cargo in the open, wasted
+  cargo, rankings, profiles, relationships (shared lockers: "Shared lockers"). The game's shapes for paths and missions, and a plan for each: `../mod/game_offsets.md`,
   "Roads, signs and lost cargo through the server". Signs (`t`) are uploaded and served as objects like any other
   kind (the sign's kind in `st`, its comment answered as `cm`); no game has been handed one yet.
 
