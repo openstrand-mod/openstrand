@@ -11,9 +11,9 @@ unsigned failures=0;
 #define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"parked oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 constexpr uint64_t Me=7,Ann=11,Truck=0x50000,Bike=0x60000;
 static Place at(double x,double y,double z=10){Place p;p.position={x,y,z};return p;}
-static std::string vehicle(const std::string& id,double x,double y,uint64_t owner=Ann,int kind=2){
+static std::string vehicle(const std::string& id,double x,double y,uint64_t owner=Ann,int kind=2,int64_t area=226){
     return "{\"id\":\""+id+"\",\"kind\":"+std::to_string(kind)+",\"variant\":0,\"paint\":71,\"x\":"+std::to_string(x)+",\"y\":"+std::to_string(y)
-          +",\"z\":10,\"rot\":[0,-1,0,1,0,0,0,0,1],\"area\":226,\"pid\":"+std::to_string(owner)+"}";}
+          +",\"z\":10,\"rot\":[0,-1,0,1,0,0,0,0,1],\"area\":"+std::to_string(area)+",\"pid\":"+std::to_string(owner)+"}";}
 static Answer answer(const std::vector<std::string>& vehicles,const std::vector<std::string>& removed={},bool full=false,bool on=true){
     std::string v,r;for(auto& x:vehicles)v+=(v.empty()?"":",")+x;for(auto& x:removed)r+=(r.empty()?"\"":",\"")+x+"\"";
     auto a=parse("{\"format\":1,\"version\":\"e-1\",\"full\":"+std::string(full?"true":"false")+",\"on\":"+(on?"true":"false")+",\"wait_ms\":3000,\"vehicles\":["+v+"],\"removed\":["+r+"]}");
@@ -82,22 +82,23 @@ static void own(){
 // says so; taken when he gets in; the owner's display hidden while a copy stands.
 static void others(){
     Plan plan;
-    plan.take(answer({vehicle("y1",100,0),vehicle("y2",0,NearMetres+50),vehicle("y3",10,10,Me),vehicle("y4",200,0)},{},true));
-    CHECK(plan.listed()==4);
+    plan.take(answer({vehicle("y1",100,0),vehicle("y2",0,NearMetres+50),vehicle("y3",10,10,Me),vehicle("y4",200,0),vehicle("y5",15,0,Ann,2,100),vehicle("y6",150,0,Ann,2,0)},{},true));
+    CHECK(plan.listed()==6);
     auto s=plan.step(seen(),1000);
-    CHECK(s.make.size()==1&&s.make[0].id=="y1"&&s.hide.empty());   // nearest first; never his own (y3), not y2 (far)
+    CHECK(s.make.size()==1&&s.make[0].id=="y1"&&s.hide.empty());   // nearest first; never his own (y3), not y2 (far), not y5 (another map)
+    s=plan.step(seen(),1050);CHECK(s.make.size()==1&&s.make[0].id=="y6");   // unknown area (0) is allowed
     s=plan.step(seen(),1100);CHECK(s.make.size()==1&&s.make[0].id=="y4");
     s=plan.step(seen(),1200);CHECK(s.make.empty());
-    // y1 appears with an entity: its owner's display is hidden; y4 never appears: asked again, then given up.
-    const std::map<std::string,Copy> one{{"y1",{0xa1,0xe1}}};
-    s=plan.step(seen(0,{},one),2000);CHECK(s.hide==std::vector<uint64_t>{Ann}&&s.make.empty()&&plan.copies()==1);
+    // y1 appears with an entity: its owner's display is hidden; y6 also appears; y4 never appears: asked again, then given up.
+    const std::map<std::string,Copy> one{{"y1",{0xa1,0xe1}},{"y6",{0xa6,0xe6}}};
+    s=plan.step(seen(0,{},one),2000);CHECK(s.hide==std::vector<uint64_t>{Ann}&&s.make.empty()&&plan.copies()==2);
     s=plan.step(seen(0,{},one),1100+AppearMs);CHECK(s.make.size()==1&&s.make[0].id=="y4");
     s=plan.step(seen(0,{},one),1100+2*AppearMs);CHECK(s.make.size()==1&&s.make[0].id=="y4");
     s=plan.step(seen(0,{},one),1100+3*AppearMs);CHECK(s.make.empty());
     for(uint64_t t=1100+4*AppearMs;t<1100+12*AppearMs;t+=AppearMs)CHECK(plan.step(seen(0,{},one),t).make.empty());
-    // The server lists y1 as gone: removed here, and the display is shown again.
-    plan.take(answer({},{"y1"}));
-    s=plan.step(seen(0,{},one),100000);CHECK(s.remove==std::vector<std::string>{"y1"}&&s.hide.empty());
+    // The server lists y1 and y6 as gone: removed here, and the display is shown again.
+    plan.take(answer({},{"y1","y6"}));
+    s=plan.step(seen(0,{},one),100000);CHECK(s.remove==std::vector<std::string>{"y1","y6"}&&s.hide.empty());
     CHECK(plan.step(seen(),100100).remove.empty());
     // Taking: he gets into a copy; one take; it is his (left, it is told as his); the server's "gone" does not remove it.
     Plan t;t.take(answer({vehicle("y7",30,0)},{},true));

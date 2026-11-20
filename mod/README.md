@@ -1063,7 +1063,7 @@ the game that anyone may drive away, and whoever gets in first has it (`parked.h
   (op `park`: kind, variant, paint, where it stands now and its rotation, the area, his relay id) and keeps the
   server's id. When he gets into it again, op `back`: it goes from the others' worlds. Nothing changes in his own
   world. A vehicle gone from his world before he leaves it (stored at a garage, destroyed) is never told.
-- **The others'.** Every 3 s the server's list is read; the vehicles within 800 m of the porter are asked of the game,
+- **The others'.** Every 3 s the server's list is read; the vehicles on the same map within 800 m of the porter are asked of the game,
   nearest first, one a step (every 250 ms), at most 8 at once, with the game's own request for an online vehicle
   (`0x2f654e0` with the online path's flags; `game_offsets.md`, "Vehicles left by other players"): an ordinary vehicle
   of the game, not the display vehicle other players ride on, made empty (the request carries no cargo) and marked as
@@ -1089,7 +1089,7 @@ vehicle E is ID on the server`, `PARKED asked the game for another player's truc
 the vehicle ID`, `PARKED this porter drives his vehicle ID again`, `PARKED removed the copy of ID: …`, `PARKED given up:
 …`, `PARKED unavailable: …` (the game's code differs: nothing is made). Status `parked_vehicles` (reads, listed, copies,
 parked_here, made, removed, parks, takes, backs, lost). Tests: `parked_test.cpp` (mutants `AT_ONCE`, `NO_BACK`,
-`TAKE_LOST`, `KEEP_REMOVED`, `FAR`, `UNCAPPED`, `RETRY_FOREVER`, `HIDE_EARLY`, `OWN`, `REMOVE_USED`), config mutant
+`TAKE_LOST`, `KEEP_REMOVED`, `FAR`, `AREA`, `UNCAPPED`, `RETRY_FOREVER`, `HIDE_EARLY`, `OWN`, `REMOVE_USED`), config mutant
 `CONFIG_PARKED_VEHICLES`, and in the fake world with the real server `test_parked_group.py` (park after the wait, the
 copy at its place, back removes it, a take is the taker's, a vehicle he leaves reaches its first owner as his, nothing
 with `cargo=off`). Not known until a live run: that the request makes a drivable vehicle at the place asked, the "Use"
