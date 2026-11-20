@@ -3353,6 +3353,7 @@ struct Runtime final:ds::Transport {
                 [=](const std::string& body){auto r=mod::strand::post(address,port,target,token,body,mod::strand::ConnectMs);return mod::groupevents::Result{r.status,r.body};},
                 [this](const std::string& s){note(s.c_str());});
             if(config.groupEnemies)note("ENEMYSRV on: MULEs down and camps alarmed are shared through the server\n");
+            if(config.groupVoidouts)note("VOIDOUTSRV on: new craters are shared through the server\n");
             if(config.groupOrders)note("GROUPORDER on: standard orders are taken together by the players at one terminal, through the server\n");}
         for(auto& a:enemyCourier->reads()){
             if(config.groupVoidouts)voidReads.push_back(a);

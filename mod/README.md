@@ -2720,7 +2720,8 @@ build `fake-route-axes.so`), the config in `unit.cpp` (mutant CONFIG_ROUTE).
 Built and tested without a game; not run live. `"group_voidouts": true` opts into sharing new voidout craters
 through the strand server's world events, independently of `group_enemies`. It requires group play (no `peer`),
 `online_server`, `strand_token`, `game_thread` and `puppet_probe`; the server's `enemies` rule must be on. The
-launcher does not enable this option: add it to the game's generated config for a controlled test.
+token must be the server's alphanumeric notice token; other notice options may stay off. The launcher does not
+enable this option: add it to the game's generated config for a controlled test.
 
 Every second the mod reads the game's crater table. The first read learns its history; subsequent new craters go
 to `…/coop/events` as kind `voidout`. The server keeps their position, radius, yaw, area and disabled bit in its
@@ -2739,6 +2740,8 @@ Game-free checks: `groupvoidouts_test.cpp`, eleven `GROUPVOIDOUTS_*` mutants, co
 `CONFIG_GROUP_VOIDOUTS`; `../world/voidouts_test.cpp` drives three fake games through the real server's HTTP
 handler (no sockets) and checks persistence, geometry, no echoes and the enemies rule. The native writer's memory,
 identity and writable-region guards remain covered by `voidout_test.cpp` and its existing mutants.
+For a Linux-only test run, `MUTANT_JOBS=2 make -j2 test SKIP_WINDOWS_TESTS=1` skips the optional Windows gear
+fixture; all Linux tests and mutants still run.
 
 Live checklist for the supported build, all games on the same server and mod build:
 

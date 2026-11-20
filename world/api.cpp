@@ -379,8 +379,13 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
 #endif
     // A whole number goes out as an integer (a unit's packed word is exact), anything else as a real.
     auto exact=[](double x){return std::floor(x)==x&&std::fabs(x)<9e15?Value(int64_t(x)):Value(x);};
-    Value list=Value::array();
-    for(auto& e:events_){
+    // Read in change order so a capped response can resume at its last event.
+    // Persistent crater history can outgrow a page without losing the tail.
+    std::vector<decltype(events_)::const_iterator> ordered;
+    for(auto it=events_.cbegin();it!=events_.cend();++it)ordered.push_back(it);
+    std::sort(ordered.begin(),ordered.end(),[](auto a,auto b){return a->second.stamp<b->second.stamp;});
+    Value list=Value::array();uint64_t cursor=stamps_;bool more=false;
+    for(auto it:ordered){const auto& e=*it;
         const std::string& kind=std::get<0>(e.first);
         if(orderKind(kind)?!orders:(!on&&kind!="level"))continue;
 #ifndef MUTANT_EVENTS_OWN
@@ -390,7 +395,8 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
         if(now-e.second.at>eventKeep(kind))continue;
 #endif
         if(!full&&e.second.stamp<=after)continue;
-        if(list.items().size()>=BuiltFullMax)break;
+        if(list.items().size()>=BuiltFullMax){more=true;break;}
+        cursor=e.second.stamp;
         Value v=Value::object();v.set("kind",kind);v.set("key",std::get<1>(e.first));v.set("value",e.second.value);
         if(orderKind(kind)||kind=="voidout"){
             if(kind=="voidout"){if(auto* player=playerById(e.second.by))v.set("name",player->name);}
@@ -399,7 +405,10 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
             if(!e.second.place.empty()){Value p=Value::array();for(double x:e.second.place)p.push(exact(x));v.set("place",p);}
             if(!e.second.data.empty()){Value p=Value::array();for(double x:e.second.data)p.push(exact(x));v.set("data",p);}}
         list.push(v);}
-    Value out=Value::object();out.set("format",1);out.set("on",on);out.set("orders",orders);out.set("version",epoch_+"-"+std::to_string(stamps_));out.set("full",full);out.set("wait_ms",EventWaitMs);out.set("events",list);
+#ifdef MUTANT_VOIDOUT_PAGE
+    more=false;
+#endif
+    Value out=Value::object();out.set("format",1);out.set("on",on);out.set("orders",orders);out.set("version",epoch_+"-"+std::to_string(more?cursor:stamps_));out.set("full",full);out.set("wait_ms",EventWaitMs);out.set("events",list);
     return ok(out);
 }
 Reply World::cargoRead(const std::string& token,const std::string& since,int64_t now){

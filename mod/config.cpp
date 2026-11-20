@@ -199,7 +199,7 @@ Config parseConfig(const std::string& s) {
 #ifndef MUTANT_CONFIG_STRAND
     if(c.strandNotices&&(c.onlineServer.empty()||!serverApiBase(c.onlineServer)))throw std::runtime_error("strand_notices requires online_server (http://ADDRESS:PORT[/PREFIX]/auth/ds)");
     if(c.strandNotices&&!tokenText)throw std::runtime_error("strand_notices requires strand_token (letters and digits, at most 32)");
-    if(!c.strandNotices&&!c.offerStrand&&!boolean("chat",false)&&!boolean("player_map",false)&&!values.count("server_world")&&values.count("strand_token"))throw std::runtime_error("strand_token requires strand_notices, offer_strand, chat or player_map");
+    if(!c.strandNotices&&!c.offerStrand&&!boolean("chat",false)&&!boolean("player_map",false)&&!boolean("group_voidouts",false)&&!values.count("server_world")&&values.count("strand_token"))throw std::runtime_error("strand_token requires strand_notices, offer_strand, chat, player_map or group_voidouts");
 #endif
     c.freeBuild=boolean("free_build",false);
     if(c.freeBuild&&(c.provider!="game"||!c.gameThread))throw std::runtime_error("free_build requires the game provider and game_thread");
@@ -241,7 +241,7 @@ Config parseConfig(const std::string& s) {
 #endif
     c.groupVoidouts=boolean("group_voidouts",false);
 #ifndef MUTANT_CONFIG_GROUP_VOIDOUTS
-    if(c.groupVoidouts&&(c.onlineServer.empty()||c.strandToken.empty()||!c.gameThread||!c.puppetProbe||!c.peer.empty()))
+    if(c.groupVoidouts&&(c.onlineServer.empty()||!serverApiBase(c.onlineServer)||!tokenText||!c.gameThread||!c.puppetProbe||!c.peer.empty()))
         throw std::runtime_error("group_voidouts requires online_server, strand_token, game_thread and puppet_probe, and no peer (group play)");
 #endif
     c.groupReplays=boolean("group_replays",false);

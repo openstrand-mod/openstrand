@@ -223,6 +223,12 @@ int main() {
       assert(!mod::parseConfig(withKeys(token,"\"group_voidouts\":false")).groupVoidouts);
       assert(refused(withKeys(online,"\"group_voidouts\":true"))&&refused(withKeys(game,"\"group_voidouts\":true")));
       assert(refused(withKeys(token,"\"group_voidouts\":1")));
+      auto voidOnly=withKeys(online,"\"strand_token\":\"abcDEF123\",\"group_voidouts\":true");
+      assert(mod::parseConfig(voidOnly).groupVoidouts&&!mod::parseConfig(voidOnly).strandNotices);
+      for(auto bad:{"", "bad-token", "abcdefghijklmnopqrstuvwxyz0123456"}){
+          auto config=voidOnly;auto at=config.find("abcDEF123");config.replace(at,9,bad);assert(refused(config));}
+      auto noProbe=voidOnly;auto at=noProbe.find("\"puppet_probe\":true");assert(at!=std::string::npos);
+      noProbe.replace(at,19,"\"puppet_probe\":false");assert(refused(noProbe));
       assert(mod::parseConfig(withKeys(token,"\"group_enemies\":true")).groupEnemies&&refused(withKeys(online,"\"group_enemies\":true")));
       assert(mod::parseConfig(withKeys(token,"\"group_enemies\":true,\"group_replays\":true")).groupReplays&&!mod::parseConfig(withKeys(token,"\"group_enemies\":true")).groupReplays);
       assert(refused(withKeys(token,"\"group_replays\":true")));   // without the world events
