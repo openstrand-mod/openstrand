@@ -797,6 +797,7 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
 | `enemies` | `on`, `off` | on | off | on |
 | `free_build` | `off`, `on` | off | off | off |
 | `test_mode` | `off`, `on` | off | off | off |
+| `voice` | `off`, `on` | off | off | off |
 
 - `join`: recorded and shown, nothing more yet (there are no invitations).
 - `build`: whose uploads are shared. `members` are the players the owner marked (`player-set ... member=yes`); anyone
@@ -1654,3 +1655,18 @@ The Windows server writes UTF-8 session logs to
 `--max-log-mb N` sets the startup pruning budget (5–2000, default 200).
 Existing `--log` output is unchanged. Windows unhandled exceptions create a
 crash marker and a small minidump. See [shared diagnostics](../common/README.md).
+
+## Proximity voice foundation
+
+The relay accepts separate launcher voice sockets when the owner explicitly sets
+`voice=on` (`--policy-set voice=on`, or the policy owner API). It forwards 20 ms
+G.711 audio frames only between opted-in local broadcast players within 30 m,
+with volume falling linearly with distance, using the relay's fresh places and
+receiver visibility. It never echoes a speaker, forwards to linked servers, or
+learns a position from audio. Every preset defaults to off.
+
+Built and tested without a game; not run live. The launcher audio worker,
+WASAPI capture/playback and Settings UI remain to be implemented. See
+[the protocol, codec rationale and completion checklist](../launcher/VOICE.md).
+`make -j2 voice-test` exercises the pure router, the built server over UDP with
+independent stand-in game/launcher sockets, and protection mutants.

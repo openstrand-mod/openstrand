@@ -689,3 +689,16 @@ Windows server logs. `[launcher] max_log_mb` in `launcher.ini` accepts 5–2000
 (default 200). Windows unhandled exceptions create a crash marker and a small
 minidump. Legacy diagnostic files remain readable. See
 [shared diagnostics](../common/README.md) for formats and retention.
+
+## Proximity voice foundation
+
+`voice.*` implements a default-muted PTT/voice-activity gate, an original MIT
+G.711 codec and bounded distance-gain jitter mixing. `voice_wire.h` is the
+launcher/server envelope; the server now routes it using its known game places
+under an opt-in `voice` policy. The pure layer compiles for Windows with MinGW
+and runs Linux tests/mutants in `make -j2 test`.
+
+This is a staged foundation, built and tested without a game; not run live.
+There is no working Settings voice control, UDP worker, WASAPI capture or
+playback yet. [VOICE.md](VOICE.md) documents the wire format, codec choice,
+remaining implementation and exact live acceptance steps.

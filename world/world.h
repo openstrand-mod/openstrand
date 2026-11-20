@@ -124,6 +124,11 @@ struct Policy {
 #else
     std::string testMode="on";
 #endif
+#ifndef MUTANT_POLICY_VOICE_DEFAULT
+    std::string voice="off"; // launcher proximity voice; explicitly enabled by the server owner
+#else
+    std::string voice="on";
+#endif
     int64_t limit=0,players=int64_t(MaxAccounts),perBuilder=0,spread=20,nearCap=32;
 };
 Policy presetPolicy(const std::string& name);       // friends, solo or public; throws for anything else

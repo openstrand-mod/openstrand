@@ -60,6 +60,7 @@
 // sent anything, never near another linked server's player, and never sent on to a third server. The link's key makes
 // a tag on every datagram; a link silent for LinkSilentMs loses its players (LEAVE to everyone near them).
 #include "presence.h"
+#include "voice.h"
 #include <deque>
 #include <functional>
 #include <map>
@@ -171,6 +172,8 @@ public:
     bool exports(size_t link,uint64_t id) const;
     uint64_t remoteId(size_t link,uint64_t theirs) const;        // this server's id for that server's player (0: none)
     const RelayLinkStats& linkStats(size_t link) const;
+    std::optional<VoicePeer> voicePeer(uint64_t id,uint64_t now) const;
+    bool voiceAdmit(uint64_t id,const std::string& token) const {return rightToken(token,id);}
     bool areNear(uint64_t a,uint64_t b) const;
     bool shows(uint64_t viewer,uint64_t source) const;          // broadcast: is `viewer` shown `source` (told, sent)
     size_t shown(uint64_t viewer) const;                         // how many players `viewer` is shown
