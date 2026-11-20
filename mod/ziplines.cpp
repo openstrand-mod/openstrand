@@ -8,7 +8,7 @@
 namespace mod::ziplines {
 bool standing(const Zip& z){
 #ifndef MUTANT_ZIPLINES_STANDING
-    if(z.state==0||z.state==3)return false;          // inactive (refused, pending, or kept out of play), being removed
+    if(z.state!=1&&z.state!=2&&z.state!=4)return false; // built, realized or being realized only
 #endif
     return !z.removing;
 }
@@ -49,6 +49,12 @@ std::vector<Zip> read(const discovery::Sampler& s,uint64_t base,uint64_t imageSi
 static double distance(const Zip& a,const Zip& b){
     double d=0;for(int i=0;i<3;++i){const double k=a.at[size_t(i)]-b.at[size_t(i)];d+=k*k;}return std::sqrt(d);
 }
+static bool placed(const Zip& z){
+#ifndef MUTANT_ZIPLINES_POSITION
+    for(auto x:z.at)if(!std::isfinite(x))return false;
+#endif
+    return std::isfinite(z.reach)&&z.reach>=MinReach&&z.reach<=MaxReach;
+}
 Check check(const std::vector<Zip>& all){
     Check c;std::map<uint64_t,const Zip*> byRecord;
     for(auto& z:all){byRecord[z.record]=&z;++c.ziplines;if(z.owner==own_strand::Player)++c.own;else if(z.owner==own_strand::Net)++c.others;}
@@ -60,9 +66,9 @@ Check check(const std::vector<Zip>& all){
     for(auto& p:pairs){const Zip& a=*byRecord[p.first];const Zip& b=*byRecord[p.second];
         if(a.owner!=b.owner||(a.owner==own_strand::Net&&a.creator!=b.creator))++c.across;}
     for(size_t i=0;i<all.size();++i){
-        const Zip& a=all[i];if(!standing(a)||!a.reach)continue;
+        const Zip& a=all[i];if(!standing(a)||!placed(a))continue;
         for(size_t j=i+1;j<all.size();++j){
-            const Zip& b=all[j];if(!standing(b)||!b.reach)continue;
+            const Zip& b=all[j];if(!standing(b)||!placed(b))continue;
 #ifndef MUTANT_ZIPLINES_WORLD
             if(a.world!=b.world)continue;
 #endif
@@ -131,6 +137,9 @@ Step Keeper::step(const std::vector<Zip>& all,const Check& c){
         if(z.owner!=own_strand::Player)continue;     // the builder speaks for a zipline's level; a copy is raised by it
 #endif
         if(z.online.empty()||z.level<2||!standing(z))continue;
+#ifndef MUTANT_ZIPLINES_LEVEL_VALUE
+        if(z.level>3)continue;
+#endif
         auto& said=said_[z.online];
 #ifndef MUTANT_ZIPLINES_LEVEL_TWICE
         if(z.level<=said)continue;
