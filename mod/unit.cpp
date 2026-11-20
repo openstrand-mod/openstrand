@@ -217,6 +217,10 @@ int main() {
       assert(!mod::parseConfig(withKeys(game,"\"build_received\":false")).buildReceived);
       // Cargo through the server (groupcargo.h): group play with the notice token only.
       auto token=withKeys(online,"\"strand_notices\":true,\"strand_token\":\"abcDEF123\"");
+      // Signs at once (groupsigns.h): with the server, its notice token and the game thread; off by default.
+      assert(!mod::parseConfig(token).groupSigns&&mod::parseConfig(withKeys(token,"\"group_signs\":true")).groupSigns);
+      assert(refused(withKeys(online,"\"group_signs\":true"))&&refused(withKeys(game,"\"group_signs\":true")));
+      assert(refused(withKeys(token,"\"group_signs\":1"))&&!mod::parseConfig(withKeys(token,"\"group_signs\":false")).groupSigns);
       assert(!mod::parseConfig(token).groupCargo&&mod::parseConfig(withKeys(token,"\"group_cargo\":true")).groupCargo);
       assert(refused(withKeys(online,"\"group_cargo\":true"))&&refused(withKeys(game,"\"group_cargo\":true")));
       assert(mod::parseConfig(withKeys(token,"\"group_enemies\":true")).groupEnemies&&refused(withKeys(online,"\"group_enemies\":true")));

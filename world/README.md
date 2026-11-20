@@ -989,6 +989,25 @@ mod reads instead, every few seconds, what changed:
 
 Tests: `built_test.cpp`; mutants `BUILT_TOKEN`, `BUILT_OWN`, `BUILT_SINCE`, `BUILT_UNSERVED`, `BUILT_GONE`.
 
+### Signs, at once
+
+What built leaves out, for signs (`t`): the signs other players put up here, read by each game while it plays, so a sign
+stands in the others' worlds within seconds instead of at their next load of that area (`../mod/README.md`, "Signs at once").
+
+| Call | Answer |
+|---|---|
+| `GET …/coop/signs[?since=VERSION]` with `X-Coop-Token: TOKEN` (the notice token) | `format` 1, `version`, `full`, `wait_ms` (3 s), `signs`: each as `findQpidObjects` answers it (`id`, `c`, `t`, `m`, `l`, `r`, `exp`, `st` the sign's kind, `cm` its comment, …), `removed`: ids, and `more` (a full read lists at most 1000). 403 for a bad token |
+
+- **What is listed.** Every sign another player put up here that this player may be handed (the policy's sharing, as for
+  structures: never what is held, kept or waiting), never his own. Versions and removals as built (the same list of
+  removed ids: a game takes down only the signs it holds under one of them).
+- **Likes.** A sign's likes on this server are its comment's `lp` wherever the sign is handed (here and in `findQpidObjects`):
+  the game shows the comment's likes, not the object's. A like (`sendLike`) for a sign lists it again, so the other games
+  show the new count; the like reaches the builder's like history as for any object.
+
+Tests: `signs_test.cpp`; mutants `SIGNS_TOKEN`, `SIGNS_SINCE`, `SIGNS_KINDS`, `SIGNS_OWN`, `SIGNS_UNSERVED`,
+`SIGNS_LIKES_UNSHOWN`, `SIGNS_LIKE_UNLISTED`.
+
 ### What happens to the world's enemies
 
 The policy setting `enemies` (`on` in the friends and public presets, `off` in solo). Each game runs its own MULEs and

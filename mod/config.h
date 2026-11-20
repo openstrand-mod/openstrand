@@ -94,6 +94,9 @@ struct Config {
     // With online_server: structures other players built, as the game makes them from that server's answer, are built
     // at once instead of held by the game's range test or taken down by its placement check (received.h). Not run live.
     bool buildReceived=false;
+    // group_signs: with online_server and strand_token, the signs other players put up on that server stand here
+    // within seconds (`…/coop/signs`), with their kind, comment and likes, and go when taken down (groupsigns.h).
+    bool groupSigns=false;
     bool groupCargo=false;
     bool othersVehicles=false;
     bool othersCarts=false;

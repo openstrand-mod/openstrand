@@ -36,6 +36,7 @@ families=[('dispatch',['ABI','THREAD','CALLER','DEPTH','NETWORK','STACK','SIGNAT
           ('groupcargo',['LOSE_EARLY_TAKE','KEEP_TAKEN','FAR'],['groupcargo_test.cpp','groupcargo.cpp']),
           ('grouporders',['ECHO','FAR','STALE','NOT_MINE','MEMBER_FAIL','UNIT_ANY','REJOIN','OLD_START','STATE'],['grouporders_test.cpp','grouporders.cpp','groupevents.cpp']),
           ('livebuild',['BRIDGE','ROTATION','FULL_KEEPS','REMOVED_KEPT','REMOVE_OWN','FAR','RETRY_AT_ONCE'],['livebuild_test.cpp','livebuild.cpp']),
+          ('groupsigns',['PHRASES','EXP','FULL_KEEPS','REMOVED_KEPT','REMOVE_OWN','LIKES_STALE','FAR','RETRY_AT_ONCE','CAP'],['groupsigns_test.cpp','groupsigns.cpp','livebuild.cpp']),
           ('serverworld',['GAME','ANY_ID','NO_LIST','NET_COPY','SAVE_OWN','NOCHECK','ROLLBACK','OTHER_SERVER','SAVE_PLAYER','SAVE_ALL'],['serverworld_test.cpp','serverworld.cpp','discovery.cpp']),
           ('mapicons',['AREA','OFF','SELF','PLACE','MANY','STUCK','NAME','SPLIT','WAIT'],['mapicons_test.cpp','mapicons.cpp','serverinfo.cpp','dialog.cpp','discovery.cpp']),
           ('chat',['CONTROL','LONG','SURROGATE','BACKOFF','WAIT','REPEAT','NO_CURSOR','REDRAW','EVENT'],['chat_test.cpp','chat.cpp','serverinfo.cpp','dialog.cpp','discovery.cpp']),
