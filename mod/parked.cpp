@@ -133,7 +133,7 @@ Step Plan::step(const Seen& s,uint64_t now){
         if(auto c=s.copies.find(it->first);c!=s.copies.end()&&c->second.used){it=made_.erase(it);continue;}   // driven by him: his, left alone
         bool far=false;
         if(m.actor&&s.porterKnown){auto l=listed_.find(it->first);
-            if(l!=listed_.end())far=std::hypot(l->second.at.position[0]-s.porter[0],l->second.at.position[1]-s.porter[1])>FarMetres;}
+            if(l!=listed_.end())far=(s.area&&l->second.area&&l->second.area!=s.area)||std::hypot(l->second.at.position[0]-s.porter[0],l->second.at.position[1]-s.porter[1])>FarMetres;}
 #ifndef MUTANT_PARKED_KEEP_REMOVED
         const bool gone=!listed_.count(it->first);
 #else
@@ -168,6 +168,9 @@ Step Plan::step(const Seen& s,uint64_t now){
             if(made_.count(l.first)||s.copies.count(l.first)||removedNow.count(l.first)||givenUp_.count(l.first)||takenHere_.count(l.first))continue;
 #ifndef MUTANT_PARKED_OWN
             if(v.owner&&v.owner==s.me)continue;   // never his own (the server does not list them; a second game of his might)
+#endif
+#ifndef MUTANT_PARKED_AREA
+            if(s.area&&v.area&&v.area!=s.area)continue;   // another map (regions reuse coordinates)
 #endif
             const double d=std::hypot(v.at.position[0]-s.porter[0],v.at.position[1]-s.porter[1]);
 #ifndef MUTANT_PARKED_FAR
@@ -286,7 +289,7 @@ Api nativeApi(discovery::Sampler& s){
         return out;};
     Api api;
     api.spawn=[sp,b,unit](const Vehicle& v)->bool{
-        const uint64_t u=unit(v.kind);if(!u||v.id.empty()||v.id.size()>64)return false;
+        const uint64_t u=unit(v.kind);uint64_t res=0;if(!u||!q(*sp,u+0x80,res)||!res||v.id.empty()||v.id.size()>64)return false;
         const auto look=ride::paint(v.kind,{v.look.variant,v.look.paint});
         alignas(16) unsigned char request[0x70]{};
         std::memcpy(request,v.at.position.data(),24);std::memcpy(request+0x18,v.at.rotation.data(),36);
