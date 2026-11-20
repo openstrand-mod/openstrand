@@ -460,10 +460,10 @@ environment-udp-test: build/coop-partner
 .PHONY: environment-udp-test
 
 TRAVEL_SOURCES := travel_test.cpp travel.cpp serverinfo.cpp
-build/travel-test: $(TRAVEL_SOURCES) travel.h serverinfo.h | build
+build/travel-test: $(TRAVEL_SOURCES) travel.h serverinfo.h structures.h | build
 	$(CXX) $(FLAGS) $(TRAVEL_SOURCES) -o $@
 travel-test: build/travel-test
 	./build/travel-test
-	MUTANT_JOBS=2 python3 -B mutants.py --sources "$(TRAVEL_SOURCES)" --prefix build/mutant-travel- TRAVEL_LOCAL TRAVEL_BOUNDS TRAVEL_STRUCTURE TRAVEL_GRANT TRAVEL_MENU_EVENT
+	MUTANT_JOBS=$${MUTANT_JOBS:-2} python3 -B mutants.py --sources "$(TRAVEL_SOURCES)" --prefix build/mutant-travel- TRAVEL_LOCAL TRAVEL_BOUNDS TRAVEL_STRUCTURE TRAVEL_GRANT TRAVEL_MENU_EVENT TRAVEL_TABLE
 .PHONY: travel-test
 test: travel-test

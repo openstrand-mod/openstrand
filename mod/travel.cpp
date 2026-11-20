@@ -1,23 +1,44 @@
 #include "travel.h"
 #include "serverinfo.h"
+#include "structures.h"
 #include "../world/json.h"
+#include <cstring>
+#include <set>
 namespace mod::travel {
 namespace {
 bool idText(const std::string& s){if(s.empty()||s.size()>20||s=="0")return false;uint64_t n=0;for(char c:s){if(c<'0'||c>'9'||n>(UINT64_MAX-uint64_t(c-'0'))/10)return false;n=n*10+uint64_t(c-'0');}return n!=0;}
 }
 Answer parse(const std::string& body){
-    Answer a;try{if(body.size()>65536)return a;auto d=json::parse(body);if(d.get("format").integer()!=1||d.get("on").kind()!=json::Value::Bool||!d.get("players").isArray()||!d.get("news").isArray())return a;
-        a.on=d.get("on").boolean();for(auto& p:d.get("players").items()){auto id=p.get("id").string();if(!idText(id)||a.players.size()>=128)return Answer{};a.players.push_back({id,p.get("name").string()});}
+    Answer a;try{if(body.size()>65536)return a;auto d=json::parse(body);if(!d.get("format").isInt()||d.get("format").integer()!=1||d.get("on").kind()!=json::Value::Bool||!d.get("players").isArray()||!d.get("news").isArray())return a;
+        std::set<std::string> ids;
+        a.on=d.get("on").boolean();for(auto& p:d.get("players").items()){auto id=p.get("id").string();if(!idText(id)||!p.get("name").isString()||p.get("name").string().size()>256||!ids.insert(id).second||a.players.size()>=128)return Answer{};a.players.push_back({id,p.get("name").string()});}
         for(auto& n:d.get("news").items()){if(!n.isString()||a.news.size()>=4)return Answer{};a.news.push_back(serverinfo::wide(n.string()));}a.read=true;
     }catch(const std::exception&){return Answer{};}return a;
 }
 std::optional<Grant> grant(const std::string& body){
-    try{if(body.size()>4096)return {};auto d=json::parse(body);Grant g;g.target=d.get("target").string();if(d.get("format").integer()!=1||!idText(g.target))return {};
+    try{if(body.size()>4096)return {};auto d=json::parse(body);Grant g;g.target=d.get("target").string();if(!d.get("format").isInt()||d.get("format").integer()!=1||!idText(g.target)||!d.get("cases").isInt()||!d.get("area").isInt())return {};
         for(unsigned i=0;i<3;++i){auto& v=d.get(i==0?"x":i==1?"y":"z");if(v.kind()!=json::Value::Int&&v.kind()!=json::Value::Real)return {};g.game[i]=v.real();if(!std::isfinite(g.game[i]))return {};}
         auto n=d.get("cases").integer(-1),area=d.get("area").integer();if(n<0||n>1000||area<=0||area>65535)return {};g.cases=unsigned(n);g.area=uint32_t(area);return g;
     }catch(const std::exception&){return {};}
 }
 std::string body(const State& s,const std::string& target){json::Value d=json::Value::object();d.set("play",s.play);d.set("vehicle",s.vehicle.value_or(true));d.set("cases",s.cases?int64_t(*s.cases):int64_t(-1));if(!target.empty())d.set("target",target);return d.dump();}
+std::optional<std::vector<std::array<double,3>>> structures(const std::vector<uint8_t>& table,uint64_t base,uint64_t size){
+    if(table.size()!=size_t(mod::structures::MaxRecords)*mod::structures::Stride||!base||!size||size>UINT64_MAX-base)return {};
+    std::vector<std::array<double,3>> out;
+    for(size_t at=0;at<table.size();at+=mod::structures::Stride){
+        uint64_t a=0,b=0;uint32_t id=0;
+        std::memcpy(&a,table.data()+at,8);std::memcpy(&b,table.data()+at+16,8);std::memcpy(&id,table.data()+at+0x18,4);
+        if(a<base||a>=base+size||b!=a+0x10||!id)continue;
+        std::array<double,3> p{};std::memcpy(p.data(),table.data()+at+0x28,24);
+#ifndef MUTANT_TRAVEL_TABLE
+        for(double v:p)if(!std::isfinite(v))return {};
+#else
+        if(!std::isfinite(p[0]))continue;
+#endif
+        out.push_back(p);
+    }
+    return out;
+}
 std::optional<join::Plan> landing(const Grant& g,const std::vector<std::array<double,3>>& structures,bool known){
     auto p=g.game;
 #ifndef MUTANT_TRAVEL_BOUNDS

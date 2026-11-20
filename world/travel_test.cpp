@@ -28,6 +28,14 @@ int main(){
     {Server s;s.policy("travel_cases=2");s.heartbeat(s.tb,"\"play\":true,\"vehicle\":false,\"cases\":2");CHECK(s.go().status==200);}
     {Server s;s.now+=4;s.heartbeat(s.tb);CHECK(s.go().status==403);s.spot(s.a,"Ann");s.spot(s.b,"Bob");s.now+=4;CHECK(s.go().status==403);}
     {Server s;s.spot(s.b,"Bob",100);CHECK(s.go().status==403);}
+    {Server s;auto list=json::parse(s.call(s.ta,"","GET").body).get("players");CHECK(list.items().size()==1&&list.items()[0].get("id").string()==std::to_string(id::relayId(s.b.pub)));
+     CHECK(s.signedCall(s.b,"friends","{\"player\":\""+id::account(s.b.pub)+"\",\"show_others\":\"nobody\"}").status==200);CHECK(s.go().status==403);CHECK(json::parse(s.call(s.ta,"","GET").body).get("players").items().empty());}
+    for(auto state:{"\"play\":false,\"vehicle\":false,\"cases\":0","\"play\":true,\"vehicle\":true,\"cases\":0","\"play\":true,\"vehicle\":false,\"cases\":-1","\"play\":true,\"vehicle\":false,\"cases\":1"}){
+        Server s;CHECK(s.call(s.ta,"{"+std::string(state)+",\"target\":\""+std::to_string(id::relayId(s.b.pub))+"\"}").status==403);}
+    {Server s;s.ta=s.token(s.a);CHECK(s.go().status==200);s.ta=s.token(s.a);CHECK(s.go().status==429);}
+    {Server s;s.policy("identity=none");CHECK(s.go().status==403);}
+    {Server s;auto target=std::to_string(id::relayId(s.b.pub));CHECK(s.call(s.ta,"{\"play\":true,\"vehicle\":false,\"cases\":0,\"target\":\""+std::to_string(id::relayId(s.a.pub))+"\"}").status==403);
+     auto r=s.call(s.ta,"{\"play\":true,\"vehicle\":false,\"cases\":0,\"target\":\""+target+"\",\"x\":999,\"y\":999,\"z\":999}");CHECK(r.status==200&&json::parse(r.body).get("x").real()==100);}
     {Server s;CHECK(s.call(s.ta,"{}").status==400);CHECK(s.call(s.ta,"{\"play\":true,\"vehicle\":false,\"cases\":1.5}").status==400);
      auto p=s.w.policy();World restored;restored.restore(s.w.snapshot());CHECK(restored.policy().travel=="everyone");for(auto value:{"travel=anyone","travel_cases=-1","travel_cooldown=0"}){bool bad=false;try{setPolicy(p,value);}catch(...){bad=true;}CHECK(bad);}}
     if(failures)return 1;
