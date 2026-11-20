@@ -33,6 +33,9 @@
 //   --names    broadcast: at the end, one line for every player near a stand-in, with the name he shows as the mod
 //              reads it from his state (crowd.h, nametag.h): SWARM name id=ID "NAME" (a linked server's player shows
 //              his name, " · " and his server's name; world/README.md, "Presence across linked servers")
+//   --pings    broadcast: every stand-in pings where it stands every 2 s (the mod's group_pings), and every ping or like
+//              the server passes on gives a line at once: SWARM signal id=ID from=ID name="NAME" kind=ping|like (a linked
+//              server's player's: world/README.md, "Pings and likes across a link"); a last line SWARM signals sent=N got=N
 //   --with-animation     with --replay: also sends the animation samples recorded in FILE (mod lab option
 //              record_animation) at their moment of the recording, to every connected session, the controls only (as
 //              the mod sends other players). Without it the stand-ins send presence only and a game shows them gliding.
@@ -91,6 +94,7 @@ struct Player {
     uint64_t id=0;Socket socket{};std::unique_ptr<ds::relay::Client> relay;ds::State state{};std::unique_ptr<CircleWalker> walker;
     std::map<uint64_t,std::unique_ptr<Session>> sessions;
     std::unique_ptr<ds::broadcast::Client> client;AnimationCursor cursor;   // broadcast mode
+    uint64_t nextPing=0;uint32_t pingSerial=0;                            // --pings
     uint64_t in=0,inBytes=0,out=0,outBytes=0;std::set<uint64_t> heard;         // traffic; who was heard this second
 };
 bool Session::readLocal(ds::State& s){s=owner.state;return true;}
@@ -106,7 +110,7 @@ size_t frameSources(const uint8_t* d,size_t n,Player& p){
 [[noreturn]] void usage(const char* why){std::fprintf(stderr,"coop-swarm: %s\n(see the comment at the top of swarm.cpp)\n",why);std::exit(2);}
 }
 int main(int argc,char** argv){
-    std::string relayText,key,stopFile,replayFile,role="auto",mode="pairs";bool withAnimation=false,haveSession=false,names=false;unsigned count=0;std::array<double,3> centre{};bool haveCentre=false,requireConnected=false;
+    std::string relayText,key,stopFile,replayFile,role="auto",mode="pairs";bool withAnimation=false,haveSession=false,names=false,pings=false;unsigned count=0;std::array<double,3> centre{};bool haveCentre=false,requireConnected=false;
     double radius=-1,speed=Walk,seconds=3600;uint64_t session=1,firstId=1001,only=0;uint32_t area=0;
     for(int i=1;i<argc;++i){
         std::string a=argv[i];auto next=[&]{if(i+1>=argc)usage(("missing value after "+a).c_str());return std::string(argv[++i]);};
@@ -119,7 +123,7 @@ int main(int argc,char** argv){
             else if(a=="--first-id")firstId=std::stoull(next());else if(a=="--only")only=std::stoull(next());
             else if(a=="--role")role=next();else if(a=="--seconds")seconds=std::stod(next());else if(a=="--stop")stopFile=next();
             else if(a=="--require-connected")requireConnected=true;
-            else if(a=="--replay")replayFile=next();else if(a=="--with-animation")withAnimation=true;else if(a=="--names")names=true;
+            else if(a=="--replay")replayFile=next();else if(a=="--with-animation")withAnimation=true;else if(a=="--names")names=true;else if(a=="--pings")pings=true;
             else usage(("unknown option "+a).c_str());
         }catch(const std::exception&){usage(("not a number after "+a).c_str());}
     }
@@ -139,6 +143,7 @@ int main(int argc,char** argv){
     if(mode!="pairs"&&mode!="broadcast")usage("--mode is pairs or broadcast");
     bool broadcast=mode=="broadcast";
     if(names&&!broadcast)usage("--names is for --mode broadcast");
+    if(pings&&!broadcast)usage("--pings is for --mode broadcast");
     if(broadcast&&(only||role!="auto"||haveSession))usage("--session, --only and --role are for --mode pairs (broadcast has no sessions)");
     if(!ds::relay::positionValid({centre[0]+radius,centre[1],centre[2]+radius})||!ds::relay::positionValid({centre[0]-radius,centre[1],centre[2]-radius}))usage("the circle leaves the map (100 km)");
     std::optional<Replay> replay;std::vector<std::pair<double,ds::Animation>> recorded;
@@ -188,7 +193,7 @@ int main(int argc,char** argv){
     std::fflush(stdout);
     auto start=nowMs(),last=start;uint64_t nextStatus=start+1000,nonces=0,accepted=0,strangers=0,otherIdentity=0;ds::Error lastError=ds::Error::None;
     uint64_t animationIn=0,animationInBytes=0,animationOut=0;
-    unsigned online=0,nearby=0,sessions=0,connected=0;uint64_t marks=0;
+    unsigned online=0,nearby=0,sessions=0,connected=0;uint64_t marks=0,signalsSent=0,signalsGot=0;
     auto census=[&]{
         online=nearby=sessions=connected=0;accepted=0;
         for(auto& p:players){
@@ -226,6 +231,8 @@ int main(int argc,char** argv){
                 p.client->tick(now);p.client->takeEvents();
                 // Bug marks the server passed on (F2 of a player near): one line each, as a game's log has one.
                 for(auto& m:p.client->takeMarks()){++marks;std::printf("SWARM mark id=%llu from=%llu name=\"%s\" mark=%u\n",(unsigned long long)p.id,(unsigned long long)m.source,m.name.c_str(),m.mark);}
+                for(auto& k:p.client->takeSignals()){++signalsGot;std::printf("SWARM signal id=%llu from=%llu name=\"%s\" kind=%s\n",(unsigned long long)p.id,(unsigned long long)k.source,k.name.c_str(),k.kind==ds::broadcast::SignalKind::Like?"like":"ping");}
+                if(pings&&p.client->online()&&now>=p.nextPing){p.nextPing=now+2000;if(p.client->signal(ds::broadcast::SignalKind::Ping,++p.pingSerial,0,s.position,now))++signalsSent;}
                 for(auto& n:p.client->nearby())p.client->takeAnimation(n.first,now);   // taken as a game would, so the queues stay short
                 if(!recorded.empty()){
                     long due=p.cursor.due(recorded,moment,replay->span());
@@ -314,6 +321,7 @@ int main(int argc,char** argv){
     {auto total=traffic();double span=std::max(1e-3,double(nowMs()-start)/1000)*count;
      std::printf("SWARM traffic mode=%s seconds=%.1f per player and second: in=%.1f in_bytes=%.0f out=%.1f out_bytes=%.0f heard=%.1f\n",mode.c_str(),double(nowMs()-start)/1000,
                  double(total.in)/span,double(total.inBytes)/span,double(total.out)/span,double(total.outBytes)/span,statusSeconds?double(heardTotal)/double(statusSeconds):0.);}
+    if(pings||signalsGot)std::printf("SWARM signals sent=%llu got=%llu\n",(unsigned long long)signalsSent,(unsigned long long)signalsGot);
     for(auto& p:players){auto now=nowMs();for(auto& s:p->sessions)s.second->core->disconnect(now);if(p->client)p->client->bye();else p->relay->bye();}
     if(broadcast)std::printf("SWARM done mode=broadcast online=%u/%u near=%u live=%u accepted=%llu",online,count,nearby,connected,(unsigned long long)accepted);
     if(broadcast&&marks)std::printf(" marks=%llu",(unsigned long long)marks);
