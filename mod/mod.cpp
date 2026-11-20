@@ -2132,12 +2132,12 @@ struct Runtime final:ds::Transport {
 #endif
         if(!pinsHooked&&inWorldNow()){
             if(config.playerMap&&!mapHooked)return;   // player_map installs the map's hook this tick
-            pinsHooked=true;mod::mapicons::attach(pinsBoard(),mod::groupmarkers::DefaultKind);
 #ifndef MOD_FAKE_NETWORK
             if(!mod::mapicons::installed()){
                 static mod::mapicons::Board none;   // no players: player_map is off
                 try{mod::mapicons::install(*sampler,none);}catch(const std::exception& e){note((std::string("PINS unavailable: ")+e.what()+"\n").c_str());config.groupMarkers=false;return;}}
 #endif
+            mod::mapicons::attach(pinsBoard(),mod::groupmarkers::DefaultKind);pinsHooked=true;
             note("PINS on: the others' map markers on this map, this player's said to the server\n");
         }
         if(!pinsLink){

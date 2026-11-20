@@ -97,9 +97,12 @@ int main(){
         CHECK(xs()=="1,3,"||xs()=="3,1,");   // under keys a name comes with the launcher's ticket: here both are "Porter"
         CHECK(s.signedPost(a,"friends","{\"player\":\""+A+"\",\"add\":[\""+B+"\"],\"show_others\":\"friends\"}").status==200);CHECK(xs()=="1,");
         CHECK(s.signedPost(a,"friends","{\"player\":\""+A+"\",\"show_others\":\"nobody\"}").status==200);CHECK(s.names(ta).empty()&&s.read(ta).get("on").boolean());}
-    {   // A banned player (friends server, the owner's command on the world): his pins are shown to nobody.
+    {   // A kicked or banned player: his pins go at once (and stay gone if unbanned).
         Server s;auto ann=s.token("ann","Ann"),bob=s.token("bob","Bob");CHECK(s.say(ann,set({pin(1,2,0)}))==200&&s.names(bob)=="Ann:1,");
-        s.w.ban(playerId("ann"),true);CHECK(s.names(bob).empty());}
+        s.w.kick(playerId("ann"));CHECK(s.names(bob).empty());
+        ann=s.token("ann","Ann");CHECK(s.say(ann,set({pin(1,2,0)}))==200&&s.names(bob)=="Ann:1,");
+        s.w.ban(playerId("ann"),true);CHECK(s.names(bob).empty());
+        s.w.ban(playerId("ann"),false);CHECK(s.names(bob).empty());}
     if(!failures)std::puts("pins checks passed");
     return failures?1:0;
 }

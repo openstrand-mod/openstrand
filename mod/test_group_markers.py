@@ -4,16 +4,19 @@ for the partner path) reach Bob's map with their places, Ann's map and her name;
 removes goes; a menu (no block) changes nothing on Bob's map; Ann never sees her own; with the server's rule map=off
 nothing is said or shown.
 
-  python3 test_group_markers.py WORLD [FAKE_LIBRARY]   (build/fake.so by default)
+  python3 test_group_markers.py WORLD                 the test, then its mutant build
+  python3 test_group_markers.py WORLD FAKE_LIBRARY    the test against another build
 """
 import ctypes as c
 from pathlib import Path
 import socket
+import subprocess
 import sys
 import tempfile
 import time
 import test_strand_notices as strand
 from test_testmode import Game,oracle
+ROOT=Path(__file__).resolve().parent
 class Server(strand.Server):
     def __init__(self,world,folder,port,*rules):
         self.world,self.folder,self.port=world,Path(folder),port;self.data,self.trace=self.folder/'world.json',self.folder/'calls.log';self.process=None
@@ -47,7 +50,7 @@ def main(world):
             ann.lib.mod_test_set_area(200)
             mark(ann,'100,-50,7,0,0;110,-40,7.5,1,0;111,-41,7.5,1,1;50,50,5,4,0,s')
             state=lambda g:g.status()['group_markers']
-            oracle(pump([ann,bob],15,lambda:len(pins(bob))==3),('Ann\'s pins not on Bob\'s map',pins(bob),state(ann),state(bob)))
+            oracle(pump([ann,bob],15,lambda:len(pins(bob))>=3),('Ann\'s pins not on Bob\'s map',pins(bob),state(ann),state(bob)))
             want=[(100,-50,7,200,"Ann's marker"),(110,-40,7.5,200,"Ann's marker"),(111,-41,7.5,200,"Ann's marker")]
             oracle(pins(bob)==want,('places, map or name',pins(bob)))
             oracle(state(ann)['own']==3 and state(ann)['said']>=1 and state(bob)['on'] and state(bob)['players']==1,('counters',state(ann),state(bob)))
@@ -77,5 +80,12 @@ def main(world):
             ann.close();bob.close();server.stop()
     print('map markers shared (fake world): pins reach the others with place, map and name, the mod\'s own never; a removed pin goes; a menu keeps them; map=off says and shows nothing')
 if __name__=='__main__':
-    if len(sys.argv)>2:LIBRARY=Path(sys.argv[2]).resolve()
-    main(str(Path(sys.argv[1]).resolve()))
+    world=str(Path(sys.argv[1]).resolve())
+    if len(sys.argv)>2:
+        LIBRARY=Path(sys.argv[2]).resolve()
+        main(world)
+    else:
+        main(world)
+        r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake-groupmarkers-stamped.so')],capture_output=True,text=True,timeout=120)
+        assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-groupmarkers-stamped.so',r.returncode,r.stderr[-800:])
+        print('KILLED fake-groupmarkers-stamped.so')

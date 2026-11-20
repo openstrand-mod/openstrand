@@ -107,6 +107,7 @@ config names the server instead:
 | `chat` | Y: text chat through the server ("Text chat", below); requires `online_server` and `strand_token`. The launcher turns it on with the notice token |
 | `server_info` | P: the server, who is online and its rules on the game's common dialogue ("The server page", below). The launcher turns it on |
 | `player_map` | the other players on the game's map ("Players on the map", below); requires `online_server`, `strand_token`, the game provider and `game_thread`. The launcher turns it on with the notice token |
+| `group_markers` | the pins each player puts on his map shown on the others' maps ("Map markers shared", below); requires `online_server`, `strand_token`, the game provider, `game_thread` and no `peer`. Off by default; the launcher does not write it yet |
 | `server_world` | the server's id: only that server's structures stand in the world ("A world that is the server's", below); requires `online_server`, `strand_token`, the game provider and `game_thread`. The launcher sets it from the server's rule `world` |
 | `test_mode` | the launcher writes `{}` when the server's rules say `test_mode` on ("Test mode", below): material crates on U; blood, stamina and battery kept full, switched with F3 |
 | `relay_mode` | `"pairs"` (default) or `"broadcast"`: how other players travel through the relay ("Other players", below); requires `relay`. Every player of a group uses the same mode: the server never puts players of different modes near each other |
