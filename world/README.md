@@ -826,7 +826,8 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
   sees"), unless the server was started with `--broadcast-near`. A world file from before it has its preset's value; a
   `coop-world` from before it refuses a world file that has it (unknown setting).
 - `chat`: `on` lets the players here talk with text chat ("Text chat", below).
-- `map`: `on` shows every player here to the others wherever they are ("Players on the map", below).
+- `map`: `on` shows every player here to the others wherever they are ("Players on the map", below), and the pins each puts
+  on his map ("Map markers shared").
 - `world`: `server` makes this server's structures the only ones that stand in a player's game here ("A world that is the
   server's", below); `save` keeps what each save holds and adds the server's.
 - `cargo`: `on` shares cargo a player sets down here with the others until someone takes it ("Cargo set down for the
@@ -942,6 +943,22 @@ so the game leaves itself out. That choice is about who he sees: nobody can hide
 Places are not encrypted and are not kept: only the latest one of each player is held, in memory.
 
 Tests: `map_test.cpp`; mutants `MAP_TOKEN`, `MAP_OFF`, `MAP_STALE`, `MAP_SELF`, `MAP_CHOICE`, `MAP_AREA`, `MAP_NEAREST`.
+
+### Map markers shared
+
+Under the same setting `map`: the pins each player has on his game's map, for the others' maps (`../mod/README.md`, "Map
+markers shared"; `pins.h`). Built and tested without a game (2026-11-20). A game talks with its notice token in
+`X-Coop-Token`:
+
+| Call | Answer |
+|---|---|
+| `POST …/coop/pins` `{"pins":[{"x","y","z","area","group","point"},…]}` | the whole set, which replaces his last: at most 50 pins, one per `group` 0..4 and `point` 0..9, places finite within 100 km on every axis, `area` 0..65535 or left out. `format` 1 and `pins` (how many). 400 another form, 403 a bad token or `map` off, 429 more than 30 sets a minute |
+| `GET …/coop/pins[?x=&y=&area=]` | `format` 1, `on`, `wait_ms` (3 s), `players`: the others' sets said in the last 60 s, each `id` (player id), `name` and `pins` (`x`, `y`, `z`, `area` when known, `group`, `point`); with `x` and `y` the nearest players first (by their nearest pin), with `area` only that map's pins (a pin without one on every map); whole sets only, at most 128 pins in all. While `on` is false, none |
+
+A set lives in memory only (the player's save keeps his pins) and goes when his game has not said it for 60 s; a game says
+it again every 20 s. Never his own; a banned player's are nobody's; under identity keys his choice of whom he is shown holds
+(`friends`, `nobody`). Places are not encrypted. Tests: `pins_test.cpp`; mutants `PINS_TOKEN`, `PINS_OFF`, `PINS_OWN`,
+`PINS_STALE`, `PINS_CHOICE`, `PINS_AREA`, `PINS_NEAREST`, `PINS_PLACE`, `PINS_RATE`.
 
 ### A world that is the server's
 

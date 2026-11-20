@@ -5,6 +5,7 @@
 // service or knows its keys. One World is one co-op group's shared world and is saved as one JSON document.
 #include "identity.h"
 #include "json.h"
+#include "pins.h"
 #include <array>
 #include <cstdint>
 #include <deque>
@@ -205,6 +206,11 @@ public:
     // (a MULE down and how, a camp alarmed, a BT gone) and reads the others' since a version; each is kept an hour.
     Reply eventSay(const std::string& token,const std::string& body,int64_t now);
     Reply eventRead(const std::string& token,const std::string& since,int64_t now);
+    // Map markers shared (README, "Map markers shared"; pins.h), under the policy's `map`: a game says its player's pins
+    // ({"pins":[...]}: the whole set, which replaces his last) and reads the others' (the nearest players' sets first
+    // with x and y, only that map's with area; under identity keys his choice of whom he is shown holds).
+    Reply pinsSay(const std::string& token,const std::string& body,int64_t now);
+    Reply pinsRead(const std::string& token,int64_t now,const std::string& x="",const std::string& y="",const std::string& area="");
     // The owner's account key (identity::account of the host's launcher key; "" none): his signed calls are the
     // owner's actions in the API. Saved with the world.
     void setOwner(const std::string& account);
@@ -398,6 +404,7 @@ private:
     std::string friendEntry(const std::string& key,const std::string& entry) const;   // an account key for a list entry, or it throws
     mutable std::map<std::string,uint64_t> relayIds_;    // account of a key -> its relay id (relayViewer)
     std::map<uint64_t,Spot> spots_;                       // relay id -> where his game last was (collections)
+    pins::Store pins_;                                    // each player's map pins, as his game last said them (memory only)
     std::string freshId(const std::string& type,const std::string& creator);
     std::string versionLocked() const {return epoch_+"-"+std::to_string(changes_);}
     bool servedTo(const Object&,const std::string& player) const;          // may this player be handed it

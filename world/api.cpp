@@ -48,7 +48,7 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
     if(key=="enemies")return value=="on"?"Enemies one player puts down here, and camps he alarms, are down and alarmed for the others too; timefall where one player stands falls there for the others.":"Each player's enemies are his own.";
     if(key=="cargo")return value=="on"?"Cargo one player sets down here lies there for the others, until someone takes it.":"Cargo stays in the world of whoever set it down.";
     if(key=="chat")return value=="on"?"Players can talk here with text chat (Y in the game).":"Text chat is off on this server.";
-    if(key=="map")return value=="on"?"Every player here is shown on the others' map, wherever they are.":"Other players are not shown on the map here.";
+    if(key=="map")return value=="on"?"Every player here is shown on the others' map, wherever they are, with the pins he puts on his map.":"Other players and their map pins are not shown on the map here.";
     if(key=="world")return value=="server"?"Only what is on this server stands in the world here. What your save holds is hidden while you play here, and stays in your save.":
                            "Your save's structures stay in the world here, with this server's added.";
     if(key=="free_build")return value=="on"?"Free build: structures can stand anywhere, on each other and inside walls.":"The game's usual rules decide where structures can stand.";
@@ -463,6 +463,50 @@ Reply World::mapRead(const std::string& token,int64_t now,const std::string& xTe
             list.push(v);}
     }
     out.set("players",list);out.set("wait_ms",std::min<int64_t>(MapWaitMaxMs,std::max<int64_t>(MapWaitMinMs,int64_t(seen)*20)));Reply r;r.body=out.dump();return r;
+}
+// Map markers shared (pins.h): the whole set a game says replaces its player's last; the others read every set still
+// fresh, under the policy's `map` as the players' places on the map are.
+Reply World::pinsSay(const std::string& token,const std::string& body,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);
+    auto* me=chatPlayer(token,now);
+#ifndef MUTANT_PINS_TOKEN
+    if(!me)return noticeTokenRefused();
+#endif
+#ifndef MUTANT_PINS_OFF
+    if(policy_.map!="on")return refuse(403,"map-off","the map is each player's own on this server");
+#endif
+    std::vector<pins::Pin> set;std::string why;
+    if(!pins::parse(body,set,why))return refuse(400,"pins",why);
+    const size_t count=set.size();
+    if(!pins_.say(me?me->id:std::string(),me?me->name:std::string(),std::move(set),now))return refuse(429,"pins-rate","the map's pins are said too often");
+    Value out=Value::object();out.set("format",1);out.set("pins",int64_t(count));return ok(out);
+}
+Reply World::pinsRead(const std::string& token,int64_t now,const std::string& xText,const std::string& yText,const std::string& areaText){
+    std::lock_guard<std::mutex> g(lock_);
+    auto* me=chatPlayer(token,now);
+#ifndef MUTANT_PINS_TOKEN
+    if(!me)return noticeTokenRefused();
+#endif
+    auto number=[](const std::string& s,double& out){if(s.empty()||s.size()>24)return false;char* end=nullptr;out=std::strtod(s.c_str(),&end);return end&&!*end&&std::isfinite(out);};
+    pins::Ask ask;double wanted=0;ask.me=me?me->id:std::string();ask.placed=number(xText,ask.x)&&number(yText,ask.y);
+    ask.area=number(areaText,wanted)&&wanted>=1&&wanted<=65535?uint32_t(wanted):0;
+    // Under identity keys a relay id is a key's, so his choice of whom he is shown holds here as on the map; a banned
+    // player's pins are nobody's to be shown.
+    Viewer choice;if(me&&policy_.identity=="keys")if(uint64_t mine=relayIdOf(me->key))choice=viewerOf(mine);
+    std::map<std::string,const Player*> byId;if(pins_.sets())for(auto& p:players_)byId[p.second.id]=&p.second;
+    ask.shown=[&](const std::string& owner){
+        auto found=byId.find(owner);const Player* p=found==byId.end()?nullptr:found->second;if(!p||p->banned)return false;
+        if(choice.show=="nobody")return false;
+        if(choice.show=="friends")return choice.friends.count(relayIdOf(p->key))>0;
+        return true;};
+    const bool on=policy_.map=="on";
+    Value out=Value::object();out.set("format",1);out.set("on",on);out.set("wait_ms",pins::WaitMs);
+#ifndef MUTANT_PINS_OFF
+    out.set("players",on?pins_.read(ask,now):Value::array());
+#else
+    out.set("players",pins_.read(ask,now));
+#endif
+    return ok(out);
 }
 uint64_t World::relayIdOf(const std::string& account) const {
     auto it=relayIds_.find(account);if(it!=relayIds_.end())return it->second;
