@@ -130,6 +130,7 @@ test: build/chat-test build/map-test build/serverworld-test build/identity-test 
 	python3 -B test_limits.py build/coop-world
 	python3 -B test_challenges.py build/coop-world
 	python3 -B test_collections.py build/coop-world
+	python3 -B test_travel.py build/coop-world
 	python3 -B test_mutants.py
 all: build/coop-world.exe
 clean:

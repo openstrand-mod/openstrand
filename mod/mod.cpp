@@ -2011,10 +2011,10 @@ struct Runtime final:ds::Transport {
             auto got=travelRead.get();
             if(!travelPending.empty()){
                 auto granted=got.status==200?mod::travel::grant(got.body):std::nullopt;
-                if(!granted){chatLines.push_back(u"Travel refused or the server did not answer.");note(("TRAVEL request refused: HTTP "+std::to_string(got.status)+"\n").c_str());}
+                if(!granted){chatLines.push_back(got.status==429?u"Travel is cooling down.":u"Travel refused or the server did not answer.");note(("TRAVEL request refused: HTTP "+std::to_string(got.status)+"\n").c_str());}
                 else{
                     std::vector<std::array<double,3>> positions;uint64_t manager=0;bool known=false;
-                    if(sampler->read(sampler->base+0x7bf4960,&manager,8)&&manager){
+                    if(sampler->readStrict(sampler->base+0x7bf4960,&manager,8)&&manager){
                         // Refuse a partially readable table: readTable's normal per-record fallback is for display only.
                         std::vector<uint8_t> raw(mod::structures::MaxRecords*mod::structures::Stride);
                         known=sampler->readStrict(manager+mod::structures::TableEnd-raw.size(),raw.data(),raw.size());
@@ -2045,6 +2045,7 @@ struct Runtime final:ds::Transport {
         }
         if(now<travelNextPoll)return;
         auto at=serverAt();if(!at)return;
+        if(travelMover&&travelMover->stage()==mod::join::Mover::Stage::Settling)travelWanted.clear();
         travelPending=std::move(travelWanted);travelWanted.clear();
         if(!travelPending.empty()){travelDecision.request(travelPending,now);travelEntity=anchorNow().entity;}
         const auto data=mod::travel::body(travelState(now),travelPending);const auto a=*at;const auto token=config.strandToken;
@@ -2206,7 +2207,7 @@ struct Runtime final:ds::Transport {
         }
         mod::serverinfo::Facts f;f.group=config.group;f.server=!config.onlineServer.empty();f.partner=partnerName;f.partnerHere=core&&core->connected();
         for(auto& s:othersShown)if(s.visible&&!s.name.empty())f.nearby.push_back(s.name);
-        infoScreen->tick(infoEdge.pressed(infoKeyFree()&&modKey(mod::serverinfo::Key),now),inWorldNow(),f,now);
+        infoScreen->tick(infoEdge.pressed(infoKeyFree()&&modKey(mod::serverinfo::Key),now),inWorldNow()&&!(travelMenu&&travelMenu->active()),f,now);
     }
     // --- Names over heads (nametag.h): one of the game's hologram-name records above the partner body and above every
     // other player's body (others.h). On with config partner_tag; `puppet.ride` "tag on" / "tag off" test it. The
@@ -5546,6 +5547,8 @@ unsigned mod_status(char* out,unsigned cap) {
         {auto s=mod::serverworld::stats();o<<",\"server_world\":{\"on\":"<<(r.serverWorld?"true":"false")<<",\"listed\":"<<(r.serverWorld?r.serverWorld->listed():0)<<",\"reads\":"<<(r.serverWorldLink?r.serverWorldLink->reads():0)<<",\"asked\":"<<s.asked<<",\"refused\":"<<s.refused<<",\"loads\":"<<s.loads<<",\"saves\":"<<s.saves<<",\"left_out\":"<<s.leftOut<<"}";}
         o<<",\"server_info\":{\"ready\":"<<(r.infoScreen?"true":"false")<<",\"open\":"<<(r.infoScreen&&r.infoScreen->open()?"true":"false")<<",\"opens\":"<<(r.infoScreen?r.infoScreen->opens():0)
          <<",\"page\":"<<(r.infoScreen?r.infoScreen->page():0)<<",\"pages\":"<<(r.infoScreen?r.infoScreen->pageCount():0)<<",\"answered\":"<<(r.infoScreen&&r.infoScreen->answered()?"true":"false")<<"}";
+        o<<",\"travel\":{\"on\":"<<(r.config.travel?"true":"false")<<",\"server_on\":"<<(r.travelAnswer.read&&r.travelAnswer.on?"true":"false")<<",\"players\":"<<r.travelAnswer.players.size()
+         <<",\"menu\":"<<(r.travelMenu&&r.travelMenu->active()?"true":"false")<<",\"stage\":"<<(r.travelMover?int(r.travelMover->stage()):0)<<"}";
         o<<",\"free_build\":\""<<mod::freebuild::label(r.freeBuild)<<"\"";
         o<<",\"received_structures\":{\"on\":"<<(r.receivedOn?"true":"false")<<",\"answers\":\""<<mod::received::label(r.receivedEarly)<<"\",\"built\":"<<r.receivedBuilder.changed()<<",\"skipped\":"<<r.receivedBuilder.skipped()<<"}";
         {mod::strand::Poller::Counters k;if(r.strandPoller)k=r.strandPoller->counters();

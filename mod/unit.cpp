@@ -15,7 +15,8 @@ int main() {
     std::string good=R"({"role":"host","peer":"127.0.0.1","slot":0,"peer_slot":1,"nickname":"test","provider":"synthetic","session":123})";
     {std::string group=R"({"server":"127.0.0.1","others":8,"discovery_sha256":"9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b","slot":0,"nickname":"test","provider":"game","session":123,"required":true,"game_thread":true,"puppet_probe":true,"server_info":true,"relay":"127.0.0.1:8090","relay_key":"key","relay_mode":"broadcast","player_id":7,"online_server":"http://127.0.0.1:8089/auth/ds","strand_token":"abc","travel":true})";
      auto travel=mod::parseConfig(group);assert(travel.travel&&travel.group);
-     for(auto field:{std::string("server_info"),std::string("game_thread"),std::string("puppet_probe")}){auto bad=group;auto at=bad.find("\""+field+"\":true");bad.replace(at,field.size()+7,"\""+field+"\":false");bool refused=false;try{mod::parseConfig(bad);}catch(...){refused=true;}assert(refused);}}
+     for(auto field:{std::string("server_info"),std::string("game_thread"),std::string("puppet_probe")}){auto bad=group;auto at=bad.find("\""+field+"\":true");bad.replace(at,field.size()+7,"\""+field+"\":false");bool refused=false;try{mod::parseConfig(bad);}catch(...){refused=true;}assert(refused);}
+     for(auto pair:std::vector<std::pair<std::string,std::string>>{{"\"relay_mode\":\"broadcast\"","\"relay_mode\":\"pairs\""},{"\"strand_token\":\"abc\",",""}}){auto bad=group;auto at=bad.find(pair.first);bad.replace(at,pair.first.size(),pair.second);bool refused=false;try{mod::parseConfig(bad);}catch(...){refused=true;}assert(refused);}}
     auto c=mod::parseConfig(good);assert(!c.travel);assert(c.slot==0&&c.peerSlot==1&&c.logging&&c.peerAddress==0x7f000001&&!c.bindAddress);
     // Bodies: guarded and not joined to this porter's update group by default; joined again without the guard.
     assert(c.bodyRepGuard&&!c.bodyUpdateLink);

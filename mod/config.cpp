@@ -192,9 +192,6 @@ Config parseConfig(const std::string& s) {
     }
     // What the game is told about this player's builds on that server: read with the notice token the launcher took.
     c.travel=boolean("travel",false);
-#ifdef MUTANT_CONFIG_TRAVEL
-    c.travel=false;
-#endif
     c.strandNotices=boolean("strand_notices",false);
     // Offering the existing strand (offer_strand.h): the server's word for his older strand is read with the same token.
     c.offerStrand=boolean("offer_strand",false);
@@ -326,7 +323,9 @@ Config parseConfig(const std::string& s) {
     c.hostFights=boolean("host_fights",false);c.joinFights=boolean("join_fights",false);
 // Pings and likes between players (grouppings.h): through the broadcast relay, on the game thread (a like is given
     // the game's way, the pings drawn on the HUD), only in group play with others shown.
+#ifndef MUTANT_CONFIG_TRAVEL
     if(c.travel&&(!c.serverInfo||!c.puppetProbe||c.relayMode!="broadcast"||c.relay.empty()||!c.group||!c.gameThread||c.provider!="game"||c.onlineServer.empty()||!serverApiBase(c.onlineServer)))throw std::runtime_error("travel requires group play, game_thread, game provider and online_server");
+#endif
     c.groupPings=boolean("group_pings",false);
 #ifndef MUTANT_CONFIG_GROUP_PINGS
     if(c.groupPings&&(c.relayMode!="broadcast"||c.relay.empty()||c.others==0||!c.gameThread||!c.puppetProbe||!c.peer.empty()))

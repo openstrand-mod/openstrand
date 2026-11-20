@@ -20,8 +20,12 @@ struct Server {
 };
 int main(){
     for(auto name:{"friends","public","solo"})CHECK(presetPolicy(name).travel=="nobody");
-    {Server s;auto r=s.go();CHECK(r.status==200);auto g=json::parse(r.body);CHECK(g.get("x").real()==100&&g.get("y").real()==200&&g.get("z").real()==30&&g.get("area").integer()==200);
-     auto news=json::parse(s.call(s.tb,"","GET").body);CHECK(news.get("news").items().size()==1);CHECK(json::parse(s.call(s.tb,"","GET").body).get("news").items().empty());CHECK(s.go().status==429);s.now+=60;s.spot(s.a,"Ann");s.spot(s.b,"Bob");s.heartbeat(s.tb);CHECK(s.go().status==200);}
+    {Server s;CHECK(s.signedCall(s.a,"ticket","{\"player\":\""+id::account(s.a.pub)+"\",\"name\":\"Ann\"}").status==200);
+     auto r=s.go();CHECK(r.status==200);auto g=json::parse(r.body);CHECK(g.get("x").real()==100&&g.get("y").real()==200&&g.get("z").real()==30&&g.get("area").integer()==200);
+     auto news=json::parse(s.call(s.tb,"","GET").body);CHECK(news.get("news").items().size()==1&&news.get("news").items()[0].string()=="Ann is travelling to you.");CHECK(json::parse(s.call(s.tb,"","GET").body).get("news").items().empty());CHECK(s.go().status==429);
+     s.now+=60;s.spot(s.a,"");s.spot(s.b,"");s.heartbeat(s.ta);s.heartbeat(s.tb);
+     auto unnamed=json::parse(s.call(s.ta,"","GET").body).get("players");CHECK(unnamed.items().size()==1&&unnamed.items()[0].get("name").string()=="Porter");
+     CHECK(s.go().status==200);}
     {Server s;CHECK(s.call("bad").status==403);CHECK(s.call(s.ta,"","PUT").status==404);CHECK(s.f.handle({"GET","/coop/travel","",{{"x-coop-token",s.ta}}},s.now).status==404);s.policy("travel=nobody");CHECK(s.go().status==403);CHECK(!json::parse(s.call(s.ta,"","GET").body).get("on").boolean());}
     {Server s;s.policy("travel=friends");CHECK(s.go().status==403);auto A=id::account(s.a.pub),B=id::account(s.b.pub);CHECK(s.signedCall(s.a,"friends","{\"player\":\""+A+"\",\"add\":[\""+B+"\"]}").status==200);CHECK(s.go().status==403);CHECK(s.signedCall(s.b,"friends","{\"player\":\""+B+"\",\"add\":[\""+A+"\"]}").status==200);CHECK(s.go().status==200);}
     for(auto state:{"\"play\":false,\"vehicle\":false,\"cases\":0","\"play\":true,\"vehicle\":true,\"cases\":0","\"play\":true,\"vehicle\":false,\"cases\":-1","\"play\":true,\"vehicle\":false,\"cases\":1"}){Server s;CHECK(s.heartbeat(s.tb,state).status==200);CHECK(s.go().status==403);}

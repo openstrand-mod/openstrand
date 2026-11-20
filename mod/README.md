@@ -2754,7 +2754,9 @@ The feature is experimental and off by default; no claim of arbitrary safe long-
 landing has been established.
 
 Built and tested without a game; not run live. `make -j2 test` includes the pure picker,
-state, grant, landing and mutation tests. A live check must use two same-build group
+state, grant, landing and mutation tests (`TRAVEL_LOCAL`, `TRAVEL_BOUNDS`, `TRAVEL_STRUCTURE`,
+`TRAVEL_GRANT`, `TRAVEL_MENU_EVENT`, `TRAVEL_TABLE`, and config mutant `CONFIG_TRAVEL`);
+`mod_status` reports `travel` (`on`, `server_on`, `players`, `menu`, `stage`). A live check must use two same-build group
 clients with fresh notice tokens on a keys server: start with travel disabled and
 confirm no move; enable `travel=everyone`, stand on open level ground with no cargo,
 select the other player through P and Go, read the local player's actual transform
