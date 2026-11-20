@@ -66,13 +66,15 @@ loopback, a LAN or a VPN.
 | `lookup` | a builder's name: this server's players by name only, a builder from a linked server as "Name · Home" ("Builder names"), a player's collection builder as "Name · collection" ("Collections") |
 | `sendLike`, `getLikeHistory` | a like is added to the object and to its builder's history (the last 2000 likes are kept); a player reads only his own history, after the time he names |
 | `devoteHighwayResources`, `getHighwayResources`, `sendHighwayLikes` | what each player put into the game's auto-pavers, added up; each player is answered with what the others put in that the policy shares, and his own ("Roads paved together") |
-| `getRankingSchedules`, `getWastedBaggages`, `findMissions`, `getOrderedMissions`, … | empty lists |
+| `addMissions`, `findMissions`, `setMissionProgress`, `getOrderedMissions`, `getMissionsInProgress`, `deleteMissions` | lost cargo: what a player's game lost, handed to the others' games to deliver, one porter at a time, its owner told and liked ("Lost cargo") |
+| `getRankingSchedules`, `getWastedBaggages`, … | empty lists |
 | anything else | `{}` and an `unhandled NAME` line in the log |
 | `POST …/link/pull` with `Authorization: Link KEY` | not the game's: one page of objects for a linked server ("Linked servers") |
 | `GET`/`POST …/coop/NAME` | not the game's: the launcher's API ("The launcher's API"), and the owner's calls ("Identity") |
 | `GET …/coop/notices` with `X-Coop-Token` | not the game's: the mod's read of its player's own objects ("What the game is told") |
 | `GET …/coop/built` with `X-Coop-Token` | not the game's: the mod's read of what other players built, while it plays ("What others build, at once") |
 | `GET`/`POST …/coop/cargo` with `X-Coop-Token` | not the game's: cargo set down for the others, and what was taken ("Cargo set down for the others") |
+| `GET …/coop/lost` with `X-Coop-Token` | not the game's: the mod's read of its player's lost cargo that others delivered ("Lost cargo") |
 
 Limits: 65536 accounts a world keeps and 1024 players at once on its relay, 4000 objects built here per player, 20000 objects held from each other server, 4 MiB per body,
 32 connections (`--max-connections`), and the limits per address below.
@@ -174,6 +176,57 @@ Built and tested without a game (2026-11-17). Not run with a game: whether the g
 the share it takes from others, and whether its last `n` per paver is kept in its save (if not, a restarted game takes
 the whole `n` again, within its share). With the mod's `share_roads` on as well, two players' games in one session
 also exchange paver materials directly; whether that counts the partner's materials twice is a live check.
+
+## Lost cargo
+
+Cargo a player lost (left lying, swept away, dropped when he died or was caught) turns up in the other players'
+worlds as lost cargo they can deliver, as on the original service. The game does it with its own mission calls (static
+research: `../mod/game_offsets.md`, "Lost cargo (missions)"); the server keeps the missions (`lostcargo.h`).
+
+| Call | Body | Answer |
+|---|---|---|
+| `addMissions` | `{"ms":[...]}`: per mission `mt` (an `EDSMissionType` name: `LostObject` for lost cargo), `omt` (`Private` for ordinary cargo, `Dynamic` or `Static` for an order's, ...), `qid` the pot (a location id), `aid` the area, `mid`, `sid`, `eid`, `dsi`, `dei`, and `b` the cases (`nm` the item's name hash, `ui` the order's unit, `x`, `y`, `z` in centimetres, `a`, `am`, `ret`) | `{"ms":[...]}`: each mission in the order sent, with the server's id (`m` and 12 characters), `cr` its owner, `pr` `Available`, `rt` and `et` in milliseconds |
+| `findMissions` | `areaId`, `qids` (the pots), `limit`, `targetIds` and `targetRate` (the players it prefers), `lpb`, `mlpp`, `plpp` (per pot: cases, order missions, other missions) | `{"missions":[...]}`: other players' lost cargo in those pots (in the area when no pot is named) that is there for anyone to take, the preferred players' first when a rate is given, then the newest; within the caps (0: none; at most 200) |
+| `setMissionProgress` | `cr`, `id`, `pr` (an `EDSMissionState` name), `bgs`, `did`, `ddi`, `qid` | the mission as it stands after the change; 409 when someone else delivers it, 403 when it is not his to change, 404 when there is none |
+| `getOrderedMissions` | | `{"missions":[...]}`: his own missions as they stand here, the latest changed first: a delivered one has `pr` `Success` and `wkr` the porter |
+| `getMissionsInProgress` | | `{"missions":[...]}`: the lost cargo he is delivering |
+| `deleteMissions` | `{"missions":[{"cr","id"}]}` | `{}`; only his own are removed |
+
+- **Who may do what.** Its owner sets any state of his own mission (he took it back, delivered it himself, gave it
+  up). Anyone else only of lost cargo (`mt` `LostObject`): one that is there for anyone (`Available`) he takes
+  (`Progress`) or delivers at once (`Success`), and is its porter until he puts it back (`Available`); nobody else
+  changes it meanwhile (409: the first wins). Other kinds of mission (supplies, lockers) are stored and answered for
+  their owner only.
+- **Delivered.** When another player delivers someone's lost cargo (`Success`), its owner gets 10 likes, once, as a like
+  in his like history (`getLikeHistory`: `oid` the mission, `lt` `lost_cargo`), his game's next `getOrderedMissions`
+  says who delivered it, and the mod's read (`GET …/coop/lost` with the notice token, below) lists it.
+- **The policy.** A player's lost cargo is handed to the others while the server shares cargo (rule `cargo` on; off in
+  the solo preset), he has not said no to sharing what he makes here (`offer_builds` no keeps it his), and he may build
+  here (`build`: everyone, or members and he is one). Nobody is asked about it or reviews it: `ask` and `review` do not
+  hold it back, so a member's lost cargo is shared under the public preset. The rule applies when the others ask. A
+  banned player's lost cargo is handed to nobody.
+- **Never twice.** Cargo set down for the others (`cargo`, `group_cargo` in the mod) is already in the others' worlds as
+  a crate. A lost cargo mission whose every case is one of its owner's crates on the server now (the same item hash,
+  within 3 m) is marked when it arrives and never handed as lost cargo, whatever happens to the crate later.
+- **Bounds.** A call holds at most 64 missions of at most 64 cases each; a body in the wrong form is refused whole (400)
+  and changes nothing. A player keeps at most 256 missions here (403 beyond; his game keeps at most 10 `Dynamic`, 120
+  `Private`, 50 `Static`), the world 20000. Lost cargo nobody delivered goes after 14 days; a delivered or ended mission
+  7 days after that.
+- **Taking back.** A withdrawal of everything takes his missions away (under `stay` as under `go`); the owner's
+  `remove-player` too, and what that player was delivering is there for anyone again.
+- **Kept** in the world file (`missions`, each in the game's shape with `registered`, `expires`, `delivered`,
+  `delivered_by`, `as_cargo`). A world file without them loads; one with a mission of an unknown player or of a wrong
+  shape is refused. Not carried by linked servers.
+
+The mod's read, `GET …/coop/lost?since=VERSION` with `X-Coop-Token` (the notice token): `on` (the rule `cargo`),
+`version`, `full`, and `delivered`: his lost cargo that another player delivered (`id`, `by` the porter's name, `cases`,
+`likes`, `at`), every one on a first read or a `since` of another process, else those delivered since. 403 for a token
+that is unknown or expired. The mod's `lost_cargo_notices` tells him in the game (`../mod/README.md`, "Lost cargo").
+
+Built and tested without a game (2026-11-20; `lostcargo_test.cpp`, 26 mutants). Not run with a game: whether the game
+sends `addMissions` for cargo it loses and which kinds, whether it takes the answer's ids, whether it makes another
+player's lost cargo from `findMissions` and sends `setMissionProgress` when it is taken and delivered, and what it does
+with `getOrderedMissions` and the like.
 
 ## The relay (`--relay-port`)
 
@@ -1671,9 +1724,10 @@ server), all live.
   no ladders. Rain shelters are made by the receiving game and taken down again.
 - Positions are `px, py, pz` divided by 10 to the power `exp` (2 when missing: centimetres), in the game's x, y, z.
   The server stores and returns what the builder sent.
-- Road paths (`findQpidObjects` `ro`, `createRoad`, `getRoadData`), missions (lost cargo and shared lockers), wasted
-  cargo, rankings, profiles, relationships. The game's shapes for paths and missions, and a plan for each: `../mod/game_offsets.md`,
-  "Roads, signs and lost cargo through the server". Signs (`t`) are uploaded and served as objects like any other
+- Road paths (`findQpidObjects` `ro`, `createRoad`, `getRoadData`), shared lockers (missions other than lost cargo are
+  kept for their owner only), wasted cargo, rankings, profiles, relationships. The game's shapes for paths and missions,
+  and a plan for each: `../mod/game_offsets.md`, "Roads, signs and lost cargo through the server". Lost cargo: "Lost
+  cargo" above, not run with a game. Signs (`t`) are uploaded and served as objects like any other
   kind (the sign's kind in `st`, its comment answered as `cm`); no game has been handed one yet.
 
 ## Session diagnostics

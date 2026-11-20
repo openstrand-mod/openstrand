@@ -93,6 +93,11 @@ Reply Front::handle(const Request& r,int64_t now){
         if(r.method=="GET")return world_.handoverRead(t,query(q,"relay"),now);
         if(r.method=="POST")return world_.handoverSay(t,r.body,now);
         return notFound();}
+    // Lost cargo of his that other players delivered (world.h lostRead): the same token.
+    if(path=="/coop/lost"){
+        if(r.method!="GET")return notFound();
+        auto token=r.headers.find("x-coop-token");
+        return world_.lostRead(token==r.headers.end()?std::string():token->second,query(q,"since"),now);}
     // What other players built, read while the game plays (world.h built): the same token.
     if(path=="/coop/built"){
         if(r.method!="GET")return notFound();
