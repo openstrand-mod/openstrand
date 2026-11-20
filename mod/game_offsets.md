@@ -6987,3 +6987,59 @@ live when it was written.
 
 The mod: `replayhooks.h` (the four call sites, through padding at `0x30ee89f`, `0x27679fe`, `0x33c9c6e`,
 `0x33b8710`), lab commands in `puppet.cargo` (README "Boss Battle replays together"), `groupreplay.h`.
+
+## Gestures (2026-11-20, static only, nothing called)
+
+Build 13300582. Read from the executable only; no address here has been read or called in a running game. The mod's
+use of it is `mod/gestures.h` (README "Gestures").
+
+**Established - no gesture key outdoors:** the game's key functions (`EDSFunction`, names `kDSFunction...`) have
+`Common_Shout`, `Common_Sensor`, the markers, and four `PrivateRoom_Button0..3`, but nothing for a gesture in the field.
+The private room's own gestures are named by its action table (`GestureThumbsUp`, `GesturePleaseLook`, `GestureStepping`
+near `0x3dd4418`).
+
+**Established - the gesture is a player action:** the player's action enum (entries from `0x3d8fd78`, 40 bytes each:
+value, name) has `InGameGesture` = 0x15 (21), between `Damage` 0x14 and `Ghost` 0x16. Its action object (0x2e0 bytes,
+made at `0x2798700`, vtable `0x3d830a8`, kept at the action owner `+0x860`) runs a sub-state machine: the current
+handler at `+0x130`, chosen from the table `0x4bcd450` by `0x27bcba0(action, _, u8 index)` (exit the old, enter the new;
+vtable `+0x98`). Handlers (phase byte r8b: 0 enter, 1 exit, 2 update): 1 `0x277d050`, 2 `0x277d2a0`, 3 `0x277d410`,
+4 `0x277d9b0`, 5 `0x277dcb0`, 6 `0x277e610`. On entry each pulses `Action_Rewind` (bool 0x29) and `Action_Rewind_Long`
+(0x42) with `0x2741c80`, sets `Is_InGameGesture` (bool 0x38, `0x273f7f0`) and `InGameGesture_Type` (float 0x31,
+`0x2741df0`): 0, 1, 3, 4, 7 and 8 for handlers 1, 2, 3, 4, 5, 6 (constants `0x3b87f94` 1.0, `0x3b87f98` 3.0,
+`0x3b8f2e0` 4.0, `0x3b9304c` 7.0, `0x3b93050` 8.0). On exit each clears `Is_InGameGesture`. The registration writes the
+two enums at `0x188416f` (bool 0x38) and `0x1884fca` (float 0x31); the mod's mirror has them as bool 56 and float 49.
+
+**Established - how it starts:** a request byte at the player entity `+0x5af0` (with an id at `+0x5b58`, a target
+transform at `+0x5b10..`, two floats at `+0x5b5c`/`+0x5b60`, a mask at `+0x5b70`), written by `0x273f9a0(entity, u32
+kind, const transform*, u32 id, float, float)` (the last request wins) and through the wrapper
+`0x273fba0(entity, kind, id, float variant)` (the entity's own transform `+0x2c0 -> +0xc8`); `0x2737e60` clears it. The
+gesture action's start test (vtable `+0x8`, `0x27d56f0`) maps kind 2 to handler 6, kinds 5 and 6 to handler 3, kind 7 to
+handler 4, and an interaction prompt of type 0x9a (built at `0x279d740`) to handler 5. Handler 3 reads the variant
+(`+0x5b5c`: 1.0 -> `Temporary_Float0` 1, 2.0 -> 2 and a flag, else 0); with kind 6 it holds the pose (`Temporary_Bool0`,
+type 3) and ends after 40 s or a cancel input; with kind 5 it takes another path (`0x28dbee0` on the action `+0xb0`,
+camera-like fields at action `+0x90 -> +0xab0..+0xadd` written on entry for both). Handler 4 (kind 7) ends after 15 s or a
+cancel input (`+0x5340` bit 26) and sends message `0x4e6fbb3e` through `0x284a7d0` when it does.
+
+**Established - who asks:** the script export `DSPlayerSystem_sExportedSendDSPlayerMessage` (registered at `0x266c326`,
+implementation `0x26e7120(u32 message, i32 arg, float, void*, void*)`): returns when the player system global
+`0x7be7980` is null, else finds the local player (`0x283ec30`) and calls `0x2737db0(player, message, arg, float, p, q)`,
+which checks the class of the player's message handler (`player+0x520`) and calls `0x27e0750(handler, message, arg,
+float, p, q)`. That handler is a switch on name hashes (CRC-32C, initial value 0, no final xor, as `0x190d040`); the
+names are not in the executable. Three of its cases make gesture requests on `handler+0x428` (the entity) with id
+`*(0x4af1150)`: `0x26c38479` -> kind 7 (unless `0x3409690(*(0x7c0d6c0), 4)` is true; at `0x27e0c39`), `0x42b1876c` ->
+kind 5 (variant 1.0 when arg is 1, else 0; `0x27e0c5a`), `0x46fe4b26` -> kind 6 (arg 1 -> 1.0, arg 2 -> 2.0 at
+`0x3b8f2c8`, else 0; `0x27e0cf7`). Kind 2 comes from an animation-event name hash `0xa04073d` in another action
+(`0x27da692`), not from a message. Signatures the mod checks (each unique in `.text`, at its address): `0x26e7120`
+(24 bytes), `0x2737db0` (24), `0x27e0750` (32), the three comparisons `0x27e0776`, `0x27e09a2`, `0x27e0cb9` (16 each)
+and the three request blocks `0x27e0c39` (24), `0x27e0c5a` (32), `0x27e0cf7` (32).
+
+**Established - the mirror carries it:** `Is_InGameGesture` is not a pulse-only control (`controls.cpp` holds and steps
+it), `InGameGesture_Type` is a stepped float, and the two entry pulses reach the body as triggers (`gestures_test.cpp`).
+
+**Unknown:** what each message's gesture looks like and what the game's scripts call them; whether the `0x3409690` guard
+or the action rules refuse a request in ordinary play; whether kind 5's other path moves the camera visibly; that the
+pinned call has no effect beyond the porter's action (the handler's other cases were not followed). Handlers 1, 2 and 5
+(types 0, 1, 7) have no message route found.
+
+**Confidence:** high for the addresses, the enums and the message-to-request mapping (straight-line code); medium for
+the meaning of the variants and the ends (read from the update phases, not run); none for the look of any gesture.
