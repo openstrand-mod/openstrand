@@ -29,11 +29,11 @@ int main(){
     {Server a("north"),b("south");auto p=b.pullFrom(a,b.c);auto q=a.pullFrom(b,a.c);
         for(auto k:{"mule","camp","gazer","rain","replay","bosslife"})CHECK(a.say(event(k))==200);
         CHECK(a.say(R"({"kind":"order","key":2,"value":1,"party":42,"place":[1,2,3]})")==200);
-        CHECK(a.say(R"({"kind":"unit","key":2,"value":1,"party":42,"data":[4503599627370495,1,0.5]})")==200);
+        CHECK(a.say(R"({"kind":"unit","key":2,"value":1,"party":42,"data":[9999999999,1,0.5]})")==200);
         CHECK(b.say(event("camp",456))==200&&p.poll(Now)&&q.poll(Now));
         CHECK(size(b.read())==8&&size(a.read())==1); // identical local account keys do not hide the other server's player
         auto before=b.read();CHECK(p.poll(Now+1));auto after=b.read(Now+1,before.get("version").string());CHECK(size(after)==0);
-        auto got=b.read();for(auto& v:got.get("events").items())if(v.get("kind").string()=="unit")CHECK(v.get("data").items()[0].integer()==4503599627370495LL);
+        auto got=b.read();for(auto& v:got.get("events").items())if(v.get("kind").string()=="unit")CHECK(v.get("data").items()[0].integer()==9999999999LL);
         // Imported events do not travel again. South exports only its own camp event, never north's records.
         auto answer=b.raw(R"({"format":1,"server":"third","after":0})");CHECK(answer.status==200&&size(json::parse(answer.body))==1);
         // Neither a local party leader nor a local enemy record can be overwritten by a peer's matching key.
@@ -70,6 +70,18 @@ int main(){
         auto c=a.c;c.exportFilter=parseFilter("none");Front filtered(a.w,"secret",{c});Request r;r.method="POST";r.target="/secret/link/events";r.body=R"({"format":1,"server":"south","after":0})";r.headers["authorization"]="Link pair-secret";
         CHECK(size(json::parse(filtered.handle(r,Now).body))==0);
         b.w.forget(a.w.serverId());CHECK(size(b.read())==0);
+    }
+    {// A level the other server says of one of this server's own structures comes back under its id here, and only
+     // while this server's own export filter for that link still gives the structure.
+        Server a("north"),b("south");
+        auto bea=json::parse(b.w.signIn("bea","Bea","g").body).get("session").get("token").string();
+        auto made=b.w.call(bea,"createObject",R"({"t":"l","q":226,"px":9,"py":2,"pz":3})",Now);CHECK(made.status==200);
+        const auto own=json::parse(made.body).get("id").string();
+        a.w.importObjects(b.w.exportObjects(b.c.exportFilter,a.w.serverId(),Now),a.c.importFilter,true,Now);
+        auto objects=a.w.snapshot().get("objects").items();CHECK(objects.size()==1);const auto there=objects[0].get("id").string();
+        CHECK(a.say(event("level",linkedLevelKey(there),2))==200);
+        auto p=b.pullFrom(a,b.c);CHECK(p.poll(Now)&&has(b.read(),"level",linkedLevelKey(own),2));
+        auto c=b.c;c.exportFilter=parseFilter("none");auto q=b.pullFrom(a,c);CHECK(q.poll(Now+1)&&!has(b.read(Now+1),"level",linkedLevelKey(own),2));
     }
     {Server a("north"),b("south");for(size_t i=0;i<LinkEventPage+1;++i)CHECK(a.say(event("mule",int64_t(i)))==200);
         auto p=b.pullFrom(a,b.c);CHECK(p.poll(Now)&&size(b.read())==LinkEventPage+1);

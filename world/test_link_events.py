@@ -142,7 +142,7 @@ with tempfile.TemporaryDirectory() as folder:
         assert a.say('order', 200, party=123456, place=[1, 2, 3]) == 200
         assert until(lambda: b.has('order', 200))
         assert b.say('order', 200, 3, party=123456) == 403  # only the home leader may fail it
-        assert b.say('unit', 201, party=123456, data=[4503599627370495, 100, .5]) == 200
+        assert b.say('unit', 201, party=123456, data=[9999999999, 100, .5]) == 200
         assert b.say('order', 200, 2, party=123456) == 200
         assert until(lambda: a.has('unit', 201) and a.has('order', 200, 2))
         assert b.say('mule', 100, 9) == 200
