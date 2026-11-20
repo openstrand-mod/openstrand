@@ -28,29 +28,29 @@ MONO := ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed2551
 KEYS := identity.cpp identity.h signatures.cpp signatures.h $(MONO) ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h
 build/identity-test: identity_test.cpp $(KEYS) | build
 	$(CXX) $(FLAGS) identity_test.cpp identity.cpp signatures.cpp $(MONO) -o $@
-API := api.cpp api.h relay.h presence.h ../core/relay.h ../core/broadcast.h $(KEYS)
+API := travel.cpp api.cpp api.h relay.h presence.h ../core/relay.h ../core/broadcast.h $(KEYS)
 build/front-test: front_test.cpp front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) front_test.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) front_test.cpp front.cpp travel.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/api-test: api_test.cpp front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) api_test.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) api_test.cpp front.cpp travel.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 # What the game is told (README "What the game is told"): the notice token and the mod's read.
 build/map-test: map_test.cpp front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) map_test.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) map_test.cpp front.cpp travel.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/serverworld-test: serverworld_test.cpp idtag.h front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) serverworld_test.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) serverworld_test.cpp front.cpp travel.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/chat-test: chat_test.cpp front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) chat_test.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) chat_test.cpp front.cpp travel.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/built-test: built_test.cpp front.cpp front.h $(API) $(LINK) world.cpp world.h json.h idtag.h collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) built_test.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) built_test.cpp front.cpp travel.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/notices-test: notices_test.cpp front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) notices_test.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) notices_test.cpp front.cpp travel.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 # Kick and ban (README "Kick and ban"): the owner's calls end a player's sessions and passes; a ban refuses new ones.
 build/ban-test: ban_test.cpp front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) ban_test.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) ban_test.cpp front.cpp travel.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 # Route challenges (challenges.h, ../docs/ROUTES.md "On the server"): the store, the API through the Front's hook, and
 # the mod's own route core (../mod/route.*) that replays a run before it counts; a mutant for every check.
 CHALLENGES := challenges.cpp challenges.h ../mod/route.cpp ../mod/route.h
-CHALLENGE_SOURCES := challenges_test.cpp challenges.cpp ../mod/route.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+CHALLENGE_SOURCES := challenges_test.cpp challenges.cpp ../mod/route.cpp front.cpp travel.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
 build/challenges-test: challenges_test.cpp $(CHALLENGES) front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) $(CHALLENGE_SOURCES) -o $@
 challenges-test: build/challenges-test
@@ -64,9 +64,9 @@ build/limits-test: limits_test.cpp limits.h | build
 build/collection-test: collection_test.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) $(SANITIZE) -g collection_test.cpp collection.cpp -o $@
 build/collections-test: collections_test.cpp front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) collections_test.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) collections_test.cpp front.cpp travel.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/keys-test: keys_test.cpp front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h $(RELAY) | build
-	$(CXX) $(FLAGS) keys_test.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp relay.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) keys_test.cpp front.cpp travel.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp relay.cpp $(MONO) -o $@
 RELAY := relay.cpp relay.h presence.h ../core/relay.h ../core/broadcast.h
 build/relay-test: relay_test.cpp $(RELAY) | build
 	$(CXX) $(FLAGS) relay_test.cpp relay.cpp -o $@
@@ -81,7 +81,7 @@ build/fight-test: fight_test.cpp $(RELAY) $(PLAYER) | build
 build/presence-test: presence_test.cpp $(RELAY) $(PLAYER) | build
 	$(CXX) $(FLAGS) presence_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp -o $@
 SERVER := ../common/diag_log.h ../common/crash_handler.h main.cpp front.cpp front.h limits.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h $(RELAY) $(CHALLENGES)
-SERVER_SOURCES := main.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp relay.cpp identity.cpp signatures.cpp challenges.cpp ../mod/route.cpp $(MONO)
+SERVER_SOURCES := main.cpp front.cpp travel.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp relay.cpp identity.cpp signatures.cpp challenges.cpp ../mod/route.cpp $(MONO)
 build/coop-world: $(SERVER) | build
 	$(CXX) $(FLAGS) $(SERVER_SOURCES) -o $@
 # The server for a rented Linux machine (../deploy/vps/README.md): x86_64, linked statically so it needs nothing of
@@ -135,3 +135,12 @@ all: build/coop-world.exe
 clean:
 	rm -rf build
 .PHONY: test all clean linux FORCE
+
+TRAVEL_SOURCES := travel_test.cpp front.cpp travel.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+build/travel-test: $(TRAVEL_SOURCES) world.h front.h | build
+	$(CXX) $(FLAGS) $(TRAVEL_SOURCES) -o $@
+travel-test: build/travel-test
+	./build/travel-test
+	MUTANT_JOBS=2 python3 -B ../mod/mutants.py --sources "$(TRAVEL_SOURCES)" --prefix build/mutant-travel- TRAVEL_TOKEN TRAVEL_POLICY TRAVEL_FRESH TRAVEL_STATE TRAVEL_AREA TRAVEL_FRIENDS TRAVEL_COOLDOWN
+.PHONY: travel-test
+test: travel-test

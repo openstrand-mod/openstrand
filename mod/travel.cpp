@@ -1,0 +1,62 @@
+#include "travel.h"
+#include "serverinfo.h"
+#include "../world/json.h"
+namespace mod::travel {
+namespace {
+bool idText(const std::string& s){if(s.empty()||s.size()>20||s=="0")return false;uint64_t n=0;for(char c:s){if(c<'0'||c>'9'||n>(UINT64_MAX-uint64_t(c-'0'))/10)return false;n=n*10+uint64_t(c-'0');}return n!=0;}
+}
+Answer parse(const std::string& body){
+    Answer a;try{if(body.size()>65536)return a;auto d=json::parse(body);if(d.get("format").integer()!=1||d.get("on").kind()!=json::Value::Bool||!d.get("players").isArray()||!d.get("news").isArray())return a;
+        a.on=d.get("on").boolean();for(auto& p:d.get("players").items()){auto id=p.get("id").string();if(!idText(id)||a.players.size()>=128)return Answer{};a.players.push_back({id,p.get("name").string()});}
+        for(auto& n:d.get("news").items()){if(!n.isString()||a.news.size()>=4)return Answer{};a.news.push_back(serverinfo::wide(n.string()));}a.read=true;
+    }catch(const std::exception&){return Answer{};}return a;
+}
+std::optional<Grant> grant(const std::string& body){
+    try{if(body.size()>4096)return {};auto d=json::parse(body);Grant g;g.target=d.get("target").string();if(d.get("format").integer()!=1||!idText(g.target))return {};
+        for(unsigned i=0;i<3;++i){auto& v=d.get(i==0?"x":i==1?"y":"z");if(v.kind()!=json::Value::Int&&v.kind()!=json::Value::Real)return {};g.game[i]=v.real();if(!std::isfinite(g.game[i]))return {};}
+        auto n=d.get("cases").integer(-1),area=d.get("area").integer();if(n<0||n>1000||area<=0||area>65535)return {};g.cases=unsigned(n);g.area=uint32_t(area);return g;
+    }catch(const std::exception&){return {};}
+}
+std::string body(const State& s,const std::string& target){json::Value d=json::Value::object();d.set("play",s.play);d.set("vehicle",s.vehicle.value_or(true));d.set("cases",s.cases?int64_t(*s.cases):int64_t(-1));if(!target.empty())d.set("target",target);return d.dump();}
+std::optional<join::Plan> landing(const Grant& g,const std::vector<std::array<double,3>>& structures,bool known){
+    auto p=g.game;
+#ifndef MUTANT_TRAVEL_BOUNDS
+    if(!known||!std::isfinite(p[0])||!std::isfinite(p[1])||!std::isfinite(p[2])||std::abs(p[0])>15990||std::abs(p[1])>15990||p[2]<-499||p[2]>2999)return {};
+#else
+    (void)known;
+#endif
+    // Three metres beside the target, with the same one-metre lift the riders use when set down.
+    p[0]+=3;p[2]+=1;
+#ifndef MUTANT_TRAVEL_STRUCTURE
+    for(auto& s:structures){for(double v:s)if(!std::isfinite(v))return {};if(std::hypot(s[0]-p[0],s[1]-p[1])<60&&std::abs(s[2]-p[2])<30)return {};}
+#else
+    (void)structures;
+#endif
+    join::Plan plan;plan.position={p[0],p[2],p[1]};return plan;
+}
+std::optional<join::Plan> Decision::take(const Grant& g,const State& s,uint32_t area,uint64_t now,const std::vector<std::array<double,3>>& structures,bool known){
+    auto target=std::move(target_);target_.clear();
+#ifndef MUTANT_TRAVEL_GRANT
+    if(target.empty()||target!=g.target||now<at_||now-at_>FreshMs||area!=g.area)return {};
+#else
+    (void)target;(void)area;(void)now;
+#endif
+    if(!ready(s,g.cases))return {};
+    return landing(g,structures,known);
+}
+bool Menu::show(){dialog::Request r;if(players_.empty()){r.body=u"No player is available for travel. Both must be in play, on foot, within the cargo rule and in the same region.";r.rows={u"Close"};}
+    else{r.body=u"Travel to "+serverinfo::wide(players_[page_].name)+u"?";r.rows={u"Next player",u"Go",u"Close"};}return api_.open(r);}
+bool Menu::start(std::vector<Player> p,uint64_t now){if(active_||!api_.free())return false;players_=std::move(p);page_=0;seen_=false;turn_=false;until_=now+3000;active_=show();return active_;}
+std::optional<std::string> Menu::tick(bool allowed,uint64_t now){
+    if(!active_)return {};
+    if(turn_){if(!allowed||now>=until_){active_=false;return {};}if(api_.free()){active_=show();turn_=false;seen_=false;}return {};}
+    unsigned row=api_.take();if(row==dialog::NoAnswer){if(api_.showing())seen_=true;else if(seen_)active_=false;return {};}
+#ifndef MUTANT_TRAVEL_MENU_EVENT
+    if(!allowed||players_.empty()){active_=false;return {};}
+#else
+    if(players_.empty()){active_=false;return {};}
+#endif
+    if(row==0){page_=(page_+1)%players_.size();turn_=true;until_=now+3000;return {};}
+    active_=false;if(row==1)return players_[page_].id;return {};
+}
+}

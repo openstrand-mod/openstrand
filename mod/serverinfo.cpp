@@ -74,6 +74,7 @@ std::vector<std::u16string> pages(const Facts& f,const Policy& p){
 bool Screen::show(){
     dialog::Request r;r.body=pages_[page_];
     if(pages_.size()>1)r.rows={u"Next page",u"Close"};else r.rows={u"Close"};
+    if(page_==0&&fetch_.travel)r.rows.push_back(u"Go to player");
     if(!api_.open(r)){state_=State::Idle;log_("SERVERINFO could not open\n");return false;}
     state_=State::Open;seen_=false;++opens_;return true;
 }
@@ -109,6 +110,7 @@ void Screen::tick(bool pressed,bool allowed,const Facts& facts,uint64_t now){
             if(api_.showing())seen_=true;else if(seen_){state_=State::Idle;log_("SERVERINFO closed by the game\n");}
             return;
         }
+        if(page_==0&&fetch_.travel&&row==(pages_.size()>1?2u:1u)){state_=State::Idle;fetch_.travel();return;}
         if(pages_.size()>1&&row==0){
 #ifndef MUTANT_SERVERINFO_PAGE
             page_=(page_+1)%pages_.size();

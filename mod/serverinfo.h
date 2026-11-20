@@ -30,6 +30,7 @@ std::vector<std::u16string> pages(const Facts&,const Policy&);
 struct Fetch {
     std::function<void()> start;
     std::function<std::optional<std::string>()> poll;   // the answer's body once done ("": none)
+    std::function<void()> travel; // Optional: choose an online player on the same server.
 };
 class Screen {
 public:

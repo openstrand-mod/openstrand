@@ -1,0 +1,77 @@
+// Travel uses the authenticated mod's state and the relay's own position; a request never supplies a destination.
+#include "world.h"
+#include <cmath>
+namespace world {
+Reply World::travelCall(const std::string& token,const std::string& method,const std::string& body,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);
+    auto fail=[](int status,const char* message){json::Value v=json::Value::object();v.set("message",message);return Reply{status,v.dump()};};
+    const Player* who=chatPlayer(token,now);
+#ifndef MUTANT_TRAVEL_TOKEN
+    if(!who)return fail(403,"Travel token refused.");
+#else
+    if(!who&&!players_.empty())who=&players_.begin()->second;
+#endif
+    if(!who)return fail(403,"No player.");
+    if(policy_.identity!="keys")return fail(403,"Travel requires player keys.");
+    const uint64_t me=relayIdOf(who->key);
+    if(!me)return fail(403,"No relay identity.");
+    auto enabled=[&]{
+#ifndef MUTANT_TRAVEL_POLICY
+        return policy_.travel!="nobody";
+#else
+        return true;
+#endif
+    };
+    auto ready=[&](uint64_t id){
+        auto st=travelStates_.find(id);auto pos=spots_.find(id);
+        if(st==travelStates_.end()||pos==spots_.end())return false;
+#ifndef MUTANT_TRAVEL_FRESH
+        if(st->second.at>now||now-st->second.at>3||pos->second.at>now||now-pos->second.at>3)return false;
+#endif
+#ifndef MUTANT_TRAVEL_STATE
+        if(!st->second.play||st->second.vehicle||st->second.cases<0||st->second.cases>policy_.travelCases)return false;
+#endif
+        auto& p=pos->second;return p.area&&std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z);
+    };
+    auto permitted=[&](uint64_t id){
+        if(id==me||!enabled()||!ready(me)||!ready(id))return false;
+#ifndef MUTANT_TRAVEL_AREA
+        if(spots_.at(id).area!=spots_.at(me).area)return false;
+#endif
+#ifndef MUTANT_TRAVEL_FRIENDS
+        auto a=viewerOf(me),b=viewerOf(id);
+        bool mutual=a.friends.count(id)&&b.friends.count(me);
+        if(policy_.travel=="friends"&&!mutual)return false;
+        if(a.show=="nobody"||b.show=="nobody"||(a.show=="friends"&&!a.friends.count(id))||(b.show=="friends"&&!b.friends.count(me)))return false;
+#endif
+        return true;
+    };
+    if(method=="POST"){
+        try{
+            auto d=json::parse(body);
+            if(!d.isObject())return fail(400,"Invalid travel request.");
+            auto& play=d.get("play");auto& vehicle=d.get("vehicle");auto& cases=d.get("cases");
+            if(play.kind()!=json::Value::Bool||vehicle.kind()!=json::Value::Bool||!cases.isInt())return fail(400,"Travel state is required.");
+            double n=cases.real();if(!std::isfinite(n)||n!=std::floor(n)||n< -1||n>1000)return fail(400,"Invalid carried count.");
+            travelStates_[me]={now,play.boolean(),vehicle.boolean(),int64_t(n)};
+            if(d.has("target")){
+                auto text=d.get("target").string();uint64_t target=0;
+                if(text.empty()||text.size()>20)return fail(400,"Invalid target.");
+                for(char c:text){if(c<'0'||c>'9'||target>(UINT64_MAX-uint64_t(c-'0'))/10)return fail(400,"Invalid target.");target=target*10+uint64_t(c-'0');}
+                if(!permitted(target))return fail(403,"Travel refused: rule, player state or destination changed.");
+#ifndef MUTANT_TRAVEL_COOLDOWN
+                auto next=travelNext_.find(me);if(next!=travelNext_.end()&&now<next->second)return fail(429,"Travel is cooling down.");
+#endif
+                travelNext_[me]=now+policy_.travelCooldown;
+                auto& news=travelNews_[target];if(news.size()==4)news.pop_front();news.push_back(who->name+" is travelling to you.");
+                auto& p=spots_.at(target);json::Value out=json::Value::object();out.set("format",1);out.set("target",text);out.set("x",p.x);out.set("y",p.y);out.set("z",p.z);out.set("area",int64_t(p.area));out.set("cases",policy_.travelCases);return Reply{200,out.dump()};
+            }
+        }catch(const std::exception&){return fail(400,"Invalid travel request.");}
+    }
+    json::Value out=json::Value::object(),players=json::Value::array(),news=json::Value::array();
+    for(auto& e:spots_)if(permitted(e.first)){json::Value v=json::Value::object();v.set("id",std::to_string(e.first));v.set("name",e.second.name);players.push(v);if(players.items().size()==128)break;}
+    for(auto& text:travelNews_[me])news.push(text);
+    travelNews_.erase(me);
+    out.set("format",1);out.set("on",enabled());out.set("players",players);out.set("news",news);return Reply{200,out.dump()};
+}
+}

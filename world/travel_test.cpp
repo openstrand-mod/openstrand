@@ -1,0 +1,35 @@
+#include "front.h"
+#include "api.h"
+#include "identity.h"
+#include <cstdio>
+using namespace world;namespace id=world::identity;
+unsigned failures=0;
+#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"travel oracle: %s line %d\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
+struct Server {
+    unsigned count=0;World w;Front f;int64_t now=1800000000;id::Keys a=id::makeKeys(),b=id::makeKeys();std::string ta,tb;
+    Server():w([this]{return "tok"+std::to_string(++count);}),f(w,"secret"){
+        Policy p=presetPolicy("public");setPolicy(p,"travel=everyone");w.setPolicy(p);ta=token(a);tb=token(b);spot(a,"Ann");spot(b,"Bob");heartbeat(ta);heartbeat(tb);}
+    Reply signedCall(const id::Keys& k,const std::string& call,const std::string& body){std::string target="/secret/coop/"+call;Request r{"POST",target,body,{}};
+        for(auto& e:id::signRequest(k,"POST",target,w.serverId(),body,now,id::newNonce())){auto n=e.first;for(char& c:n)c=char(std::tolower(static_cast<unsigned char>(c)));r.headers[n]=e.second;}return f.handle(r,now);}
+    std::string token(const id::Keys& k){auto r=signedCall(k,"notice-token","{\"player\":\""+id::account(k.pub)+"\"}");CHECK(r.status==200);return json::parse(r.body).get("token").string();}
+    void spot(const id::Keys& k,const char* name,uint32_t area=200){Spot s;s.x=100;s.y=200;s.z=30;s.area=area;s.name=name;s.at=now;w.noteSpot(id::relayId(k.pub),s);}
+    Reply call(const std::string& token,const std::string& body="",const char* method="POST"){return f.handle({method,"/secret/coop/travel",body,{{"x-coop-token",token}}},now);}
+    Reply heartbeat(const std::string& token,const char* state="\"play\":true,\"vehicle\":false,\"cases\":0"){return call(token,"{"+std::string(state)+"}");}
+    Reply go(){return call(ta,"{\"play\":true,\"vehicle\":false,\"cases\":0,\"target\":\""+std::to_string(id::relayId(b.pub))+"\"}");}
+    void policy(const char* setting){auto p=w.policy();setPolicy(p,setting);w.setPolicy(p);}
+};
+int main(){
+    for(auto name:{"friends","public","solo"})CHECK(presetPolicy(name).travel=="nobody");
+    {Server s;auto r=s.go();CHECK(r.status==200);auto g=json::parse(r.body);CHECK(g.get("x").real()==100&&g.get("y").real()==200&&g.get("z").real()==30&&g.get("area").integer()==200);
+     auto news=json::parse(s.call(s.tb,"","GET").body);CHECK(news.get("news").items().size()==1);CHECK(json::parse(s.call(s.tb,"","GET").body).get("news").items().empty());CHECK(s.go().status==429);s.now+=60;s.spot(s.a,"Ann");s.spot(s.b,"Bob");s.heartbeat(s.tb);CHECK(s.go().status==200);}
+    {Server s;CHECK(s.call("bad").status==403);CHECK(s.call(s.ta,"","PUT").status==404);CHECK(s.f.handle({"GET","/coop/travel","",{{"x-coop-token",s.ta}}},s.now).status==404);s.policy("travel=nobody");CHECK(s.go().status==403);CHECK(!json::parse(s.call(s.ta,"","GET").body).get("on").boolean());}
+    {Server s;s.policy("travel=friends");CHECK(s.go().status==403);auto A=id::account(s.a.pub),B=id::account(s.b.pub);CHECK(s.signedCall(s.a,"friends","{\"player\":\""+A+"\",\"add\":[\""+B+"\"]}").status==200);CHECK(s.go().status==403);CHECK(s.signedCall(s.b,"friends","{\"player\":\""+B+"\",\"add\":[\""+A+"\"]}").status==200);CHECK(s.go().status==200);}
+    for(auto state:{"\"play\":false,\"vehicle\":false,\"cases\":0","\"play\":true,\"vehicle\":true,\"cases\":0","\"play\":true,\"vehicle\":false,\"cases\":-1","\"play\":true,\"vehicle\":false,\"cases\":1"}){Server s;CHECK(s.heartbeat(s.tb,state).status==200);CHECK(s.go().status==403);}
+    {Server s;s.policy("travel_cases=2");s.heartbeat(s.tb,"\"play\":true,\"vehicle\":false,\"cases\":2");CHECK(s.go().status==200);}
+    {Server s;s.now+=4;s.heartbeat(s.tb);CHECK(s.go().status==403);s.spot(s.a,"Ann");s.spot(s.b,"Bob");s.now+=4;CHECK(s.go().status==403);}
+    {Server s;s.spot(s.b,"Bob",100);CHECK(s.go().status==403);}
+    {Server s;CHECK(s.call(s.ta,"{}").status==400);CHECK(s.call(s.ta,"{\"play\":true,\"vehicle\":false,\"cases\":1.5}").status==400);
+     auto p=s.w.policy();World restored;restored.restore(s.w.snapshot());CHECK(restored.policy().travel=="everyone");for(auto value:{"travel=anyone","travel_cases=-1","travel_cooldown=0"}){bool bad=false;try{setPolicy(p,value);}catch(...){bad=true;}CHECK(bad);}}
+    if(failures)return 1;
+    std::puts("travel server tests passed");
+}
