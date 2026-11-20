@@ -987,7 +987,18 @@ mod reads instead, every few seconds, what changed:
   server's prune), or no longer handed to this player (held, kept), is listed by id. The last 4096 removals are
   remembered; a version older than those reads everything again.
 
-Tests: `built_test.cpp`; mutants `BUILT_TOKEN`, `BUILT_OWN`, `BUILT_SINCE`, `BUILT_UNSERVED`, `BUILT_GONE`.
+- **Builder and likes** (2026-11-21). Each object also carries `builder_name`, the name the game's `lookup` would give
+  for its `c` (the player's name; "Name · Home" for a linked server's; "Name · collection"), and `lp`, its likes. A like
+  (`sendLike` with a count above 0) changes the object's version, so every game's next read brings the new count; the
+  mod puts both on its copy (`../mod/README.md`, "Builder names and likes on received structures").
+- **Like history for the builder.** The like goes into the builder's history as before (never his own likes; a
+  remnant's likes stay on it). A history entry's `t` is at least one more than the previous entry for that builder,
+  so a second like in the same second is not hidden behind the `since` the game already read, also after the server
+  starts again; `lp` and `lp2` are each refused below 0 or above 100000, not only their sum.
+
+Tests: `built_test.cpp`; mutants `BUILT_TOKEN`, `BUILT_OWN`, `BUILT_SINCE`, `BUILT_UNSERVED`, `BUILT_GONE`;
+`structure_social_test.cpp` (the name, the count after a like, the history and its cursor through a restart); mutants
+`SOCIAL_NAME`, `SOCIAL_STAMP`, `SOCIAL_CURSOR`.
 
 ### What happens to the world's enemies
 

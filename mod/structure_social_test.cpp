@@ -73,5 +73,31 @@ static void pacing(){
     m.blocks.clear();CHECK(!patchHistory(Memory::Base,read,write)&&writes==0);
     m.blocks[Memory::Base+HistoryPace]={original.begin(),original.end()};
     CHECK(!patchHistory(Memory::Base,read,[](uint64_t,const uint8_t*,size_t){return false;}));
+    // A write that changes three bytes and then fails leaves the game's instruction as it was.
+    bool once=false;
+    CHECK(!patchHistory(Memory::Base,read,[&](uint64_t a,const uint8_t* p,size_t n){
+        if(once){std::memcpy(m.at(a,n),p,n);return true;}once=true;std::memcpy(m.at(a,3),p,3);return false;}));
+    CHECK(m.blocks.at(Memory::Base+HistoryPace)==std::vector<uint8_t>(original.begin(),original.end()));
 }
-int main(){labels();protection();pacing();if(failures)return 1;std::puts("structure social oracles passed");}
+static void memo(){
+    Memory m;auto s=m.sampler();auto c=m.calls();Memo done;Metadata social{"zygo_builder","Builder",4};
+    CHECK(apply(s,m.st,social,c,&done)&&m.resolved==1&&m.bound==1&&m.updated==1&&done.size()==1);
+    // A steady world: asked every step, nothing native is called again.
+    for(int n=0;n<5;++n)CHECK(apply(s,m.st,social,c,&done));
+    CHECK(m.resolved==1&&m.bound==1&&m.updated==1);
+    // The server's like count changed: the total is given again (the record stays bound).
+    social.likes=9;CHECK(apply(s,m.st,social,c,&done)&&m.updated==2&&m.total==9&&m.bound==1);
+    CHECK(apply(s,m.st,social,c,&done)&&m.updated==2);
+    // A new name from the server is published again.
+    social.name="Builder 2";CHECK(apply(s,m.st,social,c,&done)&&m.resolved==3&&m.name=="Builder 2");
+    // The game rebuilt its like record (key 0, as after a load): registered again, not skipped.
+    m.put<uint32_t>(Memory::Object+0x3c,0);CHECK(apply(s,m.st,social,c,&done)&&m.bound==2&&m.updated==4);
+    // The game's creator user changed under it: fixed again.
+    m.put<uint32_t>(Memory::Object+0xb4,3);CHECK(apply(s,m.st,social,c,&done)&&m.bound==3&&m.get<uint32_t>(Memory::Object+0xb4)==7);
+    // A failed native call is never remembered as done.
+    Memo fresh;m.bindOk=false;m.put<uint32_t>(Memory::Object+0x3c,0);const unsigned before=m.bound;
+    CHECK(!apply(s,m.st,social,c,&fresh)&&fresh.empty());m.bindOk=true;CHECK(apply(s,m.st,social,c,&fresh)&&m.bound==before+2&&fresh.size()==1);
+    // A changed identity is still refused with a memo entry present.
+    m.put<uint8_t>(Memory::Object+0xb2,1);const unsigned calls=m.resolved;CHECK(!apply(s,m.st,social,c,&done)&&m.resolved==calls);
+}
+int main(){labels();protection();pacing();memo();if(failures)return 1;std::puts("structure social oracles passed");}

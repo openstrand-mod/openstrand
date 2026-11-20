@@ -1376,10 +1376,23 @@ struct Runtime final:ds::Transport {
     std::function<uint32_t(uint8_t,const mod::puppet::Transform&,const std::string&)> constructServed;bool liveTried=false;
     uint64_t liveStepAt=0,liveBuilt=0,liveRemoved=0;unsigned liveTwice=0;
     std::optional<mod::structure_social::Calls> structureSocial;bool structureSocialTried=false;
+    mod::structure_social::Memo structureSocialMemo;std::set<std::string> structureSocialRefused;
+    void structureSocialApply(const mod::own_strand::Structure& s,const mod::structure_social::Metadata& social) {
+        auto was=structureSocialMemo.find(s.online);const bool had=was!=structureSocialMemo.end();
+        const uint64_t object=had?was->second.object:0;const int64_t likes=had?was->second.social.likes:-1;
+        if(!mod::structure_social::apply(*sampler,s,social,*structureSocial,&structureSocialMemo)){
+            if(structureSocialRefused.size()<256&&structureSocialRefused.insert(s.online).second)note(("STRUCTURE SOCIAL not applied to "+s.online+" (record changed, or no builder or likes from the server)\n").c_str());
+            return;}
+        auto now=structureSocialMemo.find(s.online);
+        if(now!=structureSocialMemo.end()&&(!had||now->second.object!=object||now->second.social.likes!=likes)){
+            std::ostringstream o;o<<"STRUCTURE SOCIAL "<<s.online<<" record "<<s.record.id<<" builder "<<social.creator<<" \""<<social.name<<"\" likes "<<social.likes<<" user "<<now->second.creator<<" key "<<now->second.key<<"\n";note(o.str().c_str());}
+    }
     void structureSocialPatch() {
-        if(!sampler||!config.buildReceived||config.onlineServer.empty())return;
+        if(!sampler||!config.buildSocial||!config.buildReceived||config.onlineServer.empty())return;
         auto* sp=&*sampler;
-        const bool on=mod::structure_social::patchHistory(sampler->base,[sp](uint64_t at,uint8_t* out,size_t n){return sp->read(at,out,n);},mod::received::nativeCodeWrite());
+        auto byte=mod::received::nativeCodeWrite();   // byte by byte, once, before the game signs in (as the changes beside it)
+        const bool on=mod::structure_social::patchHistory(sampler->base,[sp](uint64_t at,uint8_t* out,size_t n){return sp->read(at,out,n);},
+            [byte](uint64_t at,const uint8_t* in,size_t n){for(size_t i=0;i<n;++i)if(!byte(at+i,in[i]))return false;return true;});
         note(on?"STRUCTURE SOCIAL native like history every 3 s (awards and notices stay native)\n":"STRUCTURE SOCIAL history pace unavailable: code differs or write refused\n");
     }
     void tickLiveBuild(uint64_t now) {
@@ -1406,14 +1419,14 @@ struct Runtime final:ds::Transport {
         if(!constructServed)return;
         if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
         std::vector<mod::livebuild::Seen> seen;
-        if(!structureSocial&&!structureSocialTried){structureSocialTried=true;
+        if(config.buildSocial&&!structureSocial&&!structureSocialTried){structureSocialTried=true;
 #ifndef MOD_FAKE_NETWORK
             try{structureSocial=mod::structure_social::nativeCalls(*sampler);note("STRUCTURE SOCIAL native builder names and likes on\n");}
             catch(const std::exception& e){note((std::string("STRUCTURE SOCIAL unavailable: ")+e.what()+"\n").c_str());}
 #endif
         }
         for(auto& s:mod::own_strand::readStructures(*sampler,sampler->base,imageSize)){
-            if(structureSocial)if(auto p=livePlan.find(s.online))mod::structure_social::apply(*sampler,s,p->social,*structureSocial);
+            if(structureSocial)if(auto p=livePlan.find(s.online))structureSocialApply(s,p->social);
             mod::livebuild::Seen v;v.online=s.online;v.owner=s.owner;v.state=s.record.state;v.position=s.record.at.position;seen.push_back(std::move(v));}
         auto anchor=anchorNow();
         auto step=livePlan.step(seen,anchor.pose.position,anchor.entity&&anchor.pose.available,now);

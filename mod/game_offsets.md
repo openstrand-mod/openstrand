@@ -6987,3 +6987,49 @@ live when it was written.
 
 The mod: `replayhooks.h` (the four call sites, through padding at `0x30ee89f`, `0x27679fe`, `0x33c9c6e`,
 `0x33b8710`), lab commands in `puppet.cargo` (README "Boss Battle replays together"), `groupreplay.h`.
+
+## Builder names and likes on live-built copies (static, 2026-11-20/21; not run in a game)
+
+Pinned build 13300582, the hash in "Static reverse-engineering inventory"; focused `objdump` disassembly only, nothing
+called. **High** where the stores and calls are named (read instruction by instruction), **medium** where a meaning
+is put on them. All addresses are RVAs. The mod: `structure_social.h` (`build_social`).
+
+**Why a live-built copy has no name.** The game's own copies of served objects get their creator from the answer's
+`c` (request `+0x50`, `0x34b0100`; "Construction records" in "The player's own strand"), and the hologram resolves that
+user's name through the user manager (getter `0x34ad870`; that an unknown user's name comes from the server's
+`lookup` is medium, seen live for the game's own copies, row "strand notices" in `../STATUS.md`; a caller at `0x2c301df` passes it the user id of the object it labels, `0x30929f0` then shows the text). `build_received`'s
+copies (`LIVEBUILD`) are made through the construction queue with the online id only, so creator `+0xb4` stays 0 and
+there is no name and no like record. **Medium**: that the label of a construction is the `0x2c30100` caller and that it
+reads the creator at `+0xb4`; a live check must confirm the name appears.
+
+**The user record.** `0x34ad380(manager, &user, &fallback)` returns the 0x30-byte user record for an id (or the
+fallback's address when the id is unknown): `+0x18` the display name (engine string, assigned with `0x190adf0`),
+`+0x2e` the state byte; the getter `0x34ad870` returns `+0x18` for states 5 to 9 (5 = resolved) and a placeholder
+or a fresh lookup otherwise. The manager's lock is the critical section at manager `+0x38`. `0x34abff0` releases a
+user reference (`0x34b0100` returns an owned one).
+
+**The like record.** A construction's likes live in a 0x70-byte record of the likes state (`[0x7bf83b0]`, records
+counted at `+0`, array at `+8`, a lock at `+0x11f0`), keyed by the object's `+0x3c` (0 = none).
+`0x2c48730(object)` drops the old record (`0x2e13bd0` when `+0x3c` is not 0) and makes a new one for the object's
+creator, skipping type 0x24 and some class kinds (medium: the new key is stored at `+0x3c`); the construction init calls it at
+`0x2c32fd6`, after the creator is copied. `0x2e157a0(likes, key, total)` finds the record by key (stride 0x70) under
+the lock and sets its online total (clamped to 999,999,999); online code calls it at `0x34a56fd` and `0x34a09d0`
+(medium: with an answer's `lp`). Likes given locally and not yet sent stay in the record's own fields, so setting the total
+again does not lose them (**medium**).
+
+**Likes given to the builder.** The game asks the server for its like history itself (`getLikeHistory`, names at
+`0x4d9861f`/`0x4d9875f`/`0x4d987a1`): the like tick `0x2e1a690` re-arms its timer at `0x2e1b839` with
+`imul ecx,[rax+0xd8],1000` (a setting in seconds, times 1000; bytes `69 88 d8 00 00 00 e8 03 00 00`), and the answer
+handler around `0x346d6cc` calls the named award `0x2e12d40` (the likes state, the count, the sender's user, flags 7:
+the counter popup) and then the info log `0x30929f0` with message hash `0x123e6440`: the "received likes" notice with
+the sender's name. So the builder's game awards and announces likes on its own once the server has them in its
+history; only the pace is the setting's. The mod writes `b9 b8 0b 00 00 90 90 90 90 90` there (`mov ecx,3000`, nops):
+every 3 s whatever the setting, and only after the ten bytes match.
+
+What the mod does with this (`structure_social.cpp`): for a LIVEBUILD copy (owner `+0xb2` 2, state 1 or 2, record id
+and online id re-read and equal to the server's), `0x34b0100` the server's `c`, publish the server's `builder_name`
+into that user's record (state 5) under the manager's lock, call `0x34ac430` + `0x2c48730` when the creator or the
+like key differs, then `0x2e157a0` with the server's `lp`; user 1 (the local porter) is never bound to a Net copy.
+Unknown until a live run: that the hologram then shows the name and the count, that a like given to the copy is sent
+with the copy's online id (`sendLike` `oid`), and that the 3 s history read causes nothing else (the same tick also
+sends this game's pending likes).
