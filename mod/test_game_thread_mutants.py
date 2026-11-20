@@ -28,6 +28,7 @@ families=[('dispatch',['ABI','THREAD','CALLER','DEPTH','NETWORK','STACK','SIGNAT
           ('dialog',['CANCEL'],['debugmenu_test.cpp','debugmenu.cpp','dialog.cpp','discovery.cpp']),
           ('freebuild',['NOCHECK','ROLLBACK'],['freebuild_test.cpp','freebuild.cpp']),
           ('roadshare',['BUILT','TWICE','PAST_NEED'],['roadshare_test.cpp','roadshare.cpp','discovery.cpp']),
+          ('groupsupply',['LIST_ANY','SAY_AGAIN','TOP','ADDS','PAST_TOP','TWICE','CREDIT_ANY','CREDIT_FIRST','QUEUE_AGAIN','OWN_LIST'],['groupsupply_test.cpp','groupsupply.cpp','groupevents.cpp','own_strand.cpp','structures.cpp','discovery.cpp']),
           ('groupweather',['ECHO','ANY_DISTANCE'],['groupweather_test.cpp','groupweather.cpp']),
           ('hudmarkers',['DRAWN','FARTHEST','SOURCE','GAMESLOT','INDEX','LAPSE','BACK','RETRY','MARKUP','NAMES_LIMIT'],['hudmarkers_test.cpp','hudmarkers.cpp','mapicons.cpp','serverinfo.cpp','dialog.cpp','discovery.cpp']),
           ('groupreplay',['JOIN_ANYWHERE','JOIN_IN_FIGHT','REJOIN','STALE','UP','ZERO','OTHER_FIGHT','SAY_JOINED','WRONG_MISSION'],['groupreplay_test.cpp','groupreplay.cpp']),

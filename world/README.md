@@ -996,7 +996,7 @@ BTs; what is shared is who is down:
 
 | Call | Answer |
 |---|---|
-| `POST …/coop/events` `{"kind":"mule\|camp\|gazer\|rain\|replay\|bosslife\|level","key":N,"value":V}` with `X-Coop-Token` | `format` 1. 403 when `enemies` is off (except `level`), 429 past 20000 events at once (every kind together) |
+| `POST …/coop/events` `{"kind":"mule\|camp\|gazer\|rain\|replay\|bosslife\|level","key":N,"value":V}` with `X-Coop-Token` | `format` 1. 403 when `enemies` is off (except `level` and `supply`, below), 429 past 20000 events at once (every kind together) |
 | `GET …/coop/events[?since=VERSION]` | `format` 1, `on`, `version`, `full`, `wait_ms` (2 s), `events` (others' only: `kind`, `key`, `value`) |
 
 One entry per kind and key (the newest wins), kept an hour; rain a minute; `replay` (a boss replay started: key the
@@ -1037,6 +1037,27 @@ success or a unit (a member's give-up is not said: he leaves alone). Whole numbe
 integers, so a unit's packed word is exact. Who stands where is the mod's decision (it is the one that knows its porter);
 the server keeps nothing of an order in the world file. Tests: `built_test.cpp` (`orders`); mutants `EVENTS_PARTY` (one
 entry per order), `EVENTS_LEADER` (a member gives the party up), `EVENTS_ORDERS_RULE` (the rule ignored).
+
+### Materials and repairs on shared structures
+
+What a porter puts into a structure short of a level, and his repairs, for the mod's `group_materials`
+(`../mod/README.md`, "Materials and repairs on shared structures"): one more kind of world event, `supply`, under the
+rule of roads paved together (a player's entries are taken and listed while what he puts into pavers would be shared:
+he offers his builds, the server takes offers without review, and he may build here; whatever stops him now stops what
+he put in before), whatever `enemies` says.
+
+| Call | Answer |
+|---|---|
+| `POST …/coop/events` `{"kind":"supply","key":KEY,"value":0,"data":[m0..m5,r0..r5]}` | the structure's key (its online id's hash, as for `level`), his totals: six material and six repair counts, whole numbers 0..1000000. 400 otherwise; 403 when he may not contribute; 429 past 2000 structures of one player |
+| `GET …/coop/events[?since=VERSION]` | as above; a `supply` event also lists `party` (the server's number for its player, the same for every structure) and `data` |
+
+One entry per structure and player (the party is the server's, from the player's id: nobody can change another's
+entry); the newest wins. The same counts again (a game says its totals after every start and after a full answer)
+keep the entry and wake nobody. Kept half a year after it was last said, and in the world file (`supply`: key, player,
+time, counts). The game's own `setConstructionMaterials` (sent after a delivery or repair at the structure's menu,
+`{"id","mat","rmat"}`) is still answered as an unhandled call: the mod's totals are what the server keeps. Tests:
+`built_test.cpp` (`supply`); mutants `EVENTS_SUPPLY_RULE` (the paver rule ignored), `EVENTS_SUPPLY_UNLIMITED`,
+`SUPPLY_SAVE_LOST`.
 
 ### Text chat
 
