@@ -1041,6 +1041,33 @@ integers, so a unit's packed word is exact. Who stands where is the mod's decisi
 the server keeps nothing of an order in the world file. Tests: `built_test.cpp` (`orders`); mutants `EVENTS_PARTY` (one
 entry per order), `EVENTS_LEADER` (a member gives the party up), `EVENTS_ORDERS_RULE` (the rule ignored).
 
+### Cargo handed over
+
+Under the same setting `cargo`, two players standing together pass cargo by hand (`../mod/README.md`, "Handing cargo
+over in group play"). Each player's cargo is in his own save, so a hand-over is two changes in two games; the server
+holds it and decides each step, one at a time, so that the item leaves the giver's game once and enters the taker's
+once (`handover.h`):
+
+| Call (with `X-Coop-Token`) | Answer |
+|---|---|
+| `POST …/coop/handover` `{"op":"offer","ref":R,"to":RELAYID\|"","me":RELAYID,"hash":N,"x":…,"y":…,"z":…,"area":N}` | `format` 1, `id` (tagged, starting with `h`), `state` `open`. The same `ref` again: the same hand-over. 409 while he offers something else, 429 past 4 under way, 400 to himself, 403 when `cargo` is off |
+| `{"op":"accept","id":ID,"me":RELAYID,"x":…,"y":…,"z":…,"area":N}` | `accepted`: the first accept wins (409 after). 403 for the giver himself, for another player than the one named in `to`, or from more than 10 m of the offer's place or another area |
+| `{"op":"withdraw","id":ID}` (the giver) | the offer is gone; 409 with `state` `accepted` when the taker was first |
+| `{"op":"released","id":ID}` (the giver) | his game took the item out of its load: `released`. 409 with `state` `void` when it went void first |
+| `{"op":"cannot","id":ID}` (the giver) | his game no longer has the item: before an accept a withdrawal, after it `void` |
+| `{"op":"received","id":ID}` (the taker) | his game has it: `done` |
+| `GET …/coop/handover[?relay=RELAYID]` | `format` 1, `on`, `wait_ms` (500 while a hand-over of his is under way or one is offered to him by name, else 2000), `mine` (his offers in every state), `forme` (the open offers to him or to anyone, at most 32, and the ones he took): `id`, `state`, `hash`, `ref`, `from`, `to`, `taker`, `x`, `y`, `z`, `area`, `age` |
+
+States: `open`, `accepted`, `released`, `done`; `withdrawn`, `expired` (nobody accepted within 60 s), `void` (accepted,
+not released within 2 minutes: the giver keeps the item), `lost` (released, not received within a week). An ended one
+is forgotten 10 minutes later. Every step said twice answers the same, so a game that lost an answer asks again. The
+relay id is the one the game says, except under identity keys, where the server's own (made from the player's key)
+counts. Places are the games' own word (the server does not check them against the relay's record). A new offer or
+accept needs `cargo` on; one under way finishes when it is turned off. The world file keeps every hand-over
+(`handovers`). Tests: `handover_test.cpp`; mutants `HANDOVER_TWICE`, `HANDOVER_WITHDRAW_LATE`, `HANDOVER_NOT_YOURS`,
+`HANDOVER_FAR`, `HANDOVER_VOID_RELEASE`, `HANDOVER_FOREVER`, `HANDOVER_SAVE_LOST`, `HANDOVER_OFF`, `HANDOVER_TOKEN`,
+`HANDOVER_OWN`, `HANDOVER_REF`.
+
 ### Text chat
 
 The policy setting `chat` (`on` in the friends preset, `off` in solo and public until there is more moderation than kick and

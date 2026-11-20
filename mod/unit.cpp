@@ -142,7 +142,18 @@ int main() {
       assert(mod::parseConfig(withKeys(relayed,"\"group_signals\":true,\"group_shout\":true")).groupShout);
       assert(refused(withKeys(relayed,"\"group_shout\":true"))&&refused(withKeys(relayed,"\"group_signals\":1")));
       assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_signals\":true")));   // pairs
-      assert(refused(withKeys(o,"\"group_signals\":true")));}}                                                                   // no relay
+      assert(refused(withKeys(o,"\"group_signals\":true")));}                                                                   // no relay
+     assert(refused(withKeys(porter,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"group_pings\":true")));;   // no others
+     // Cargo handed over (handover.h): off by default; group play over the broadcast relay with others shown, and the
+     // server with the notice token; H unless handover_key says another key, never another co-op key.
+     {auto served=withKeys(relayed,"\"online_server\":\"http://10.1.2.3:49100/w77/auth/ds\",\"strand_notices\":true,\"strand_token\":\"abcDEF123\"");
+      assert(!mod::parseConfig(served).groupHandover);
+      auto h=mod::parseConfig(withKeys(served,"\"group_handover\":true"));assert(h.groupHandover&&h.handoverKey==0x48);
+      assert(mod::parseConfig(withKeys(served,"\"group_handover\":true,\"handover_key\":78")).handoverKey==78);
+      assert(refused(withKeys(relayed,"\"group_handover\":true")));                                                   // no server
+      assert(refused(withKeys(withKeys(o,"\"online_server\":\"http://10.1.2.3:49100/w77/auth/ds\",\"strand_notices\":true,\"strand_token\":\"abcDEF123\""),"\"group_handover\":true")));   // no relay
+      assert(refused(withKeys(served,"\"handover_key\":78"))&&refused(withKeys(served,"\"group_handover\":true,\"handover_key\":0")));
+      assert(refused(withKeys(served,"\"group_handover\":true,\"handover_key\":74"))&&refused(withKeys(served,"\"group_handover\":1")));}}   // J: the passenger key
     // The relay for other players: numeric address on loopback (or the partner's), a key, an id, and others on.
     {auto o=withKeys(probe,"\"others\":4");auto r=[&](const char* more){return withKeys(o,more);};
      auto c=mod::parseConfig(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"group-1\",\"player_id\":77"));

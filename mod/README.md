@@ -112,7 +112,7 @@ config names the server instead:
 | `relay_mode` | `"pairs"` (default) or `"broadcast"`: how other players travel through the relay ("Other players", below); requires `relay`. Every player of a group uses the same mode: the server never puts players of different modes near each other |
 | `show_others` | `"everyone"` (default), `"friends"` or `"nobody"`: who of the players near this player the server shows him (broadcast only, sent in every HELLO; `world/README.md`, "How many players one player sees"). The server's own record of his choice, set from the launcher, comes first; `friends` needs a server with player keys. Requires `relay_mode` `"broadcast"`. A server from before this refuses a HELLO with anything but everyone |
 | `group_pings` | B pings where this porter stands, L likes the nearest other player within 25 m, through the broadcast relay ("Pings and likes in group play", below); requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`. Off by default; the launcher does not write it yet |
-| `group_signals`, `group_shout` | the players near who are down, caught by BTs or calling out, told in the info log by name, and their blood and stamina on their tags; with `group_shout` a call within 80 m voiced on the caller's body ("Signals of the players near in group play", below); `group_signals` has the rule of `group_pings`, `group_shout` needs it. Off by default; the launcher does not write them yet |
+| `group_signals` `group_handover`, `group_shout` `handover_key` | the H players near who are down, caught by BTs or calling out, told in hands the info cargo log this by porter name holds to the nearest other player within 4 m, and their takes blood what and one stamina offers on their tags; with `group_shout` a call within 80 m voiced on him, the caller's server body deciding each step ("Signals "Handing of cargo the players near over in group play", below); `group_signals` requires has `relay_mode` the rule of `group_pings` `"broadcast"`, `group_shout` `others`, needs `online_server`, it. `strand_token`, `game_thread` and `puppet_probe`. `handover_key`: another virtual-key code than H (not another co-op key). Off by default; the launcher does not write them it yet |
 | `slot` | still required (0..15), but no port is bound from it |
 | refused without `peer` | `role` other than `none`, `peer_slot`, `bind`, `partner` other than `off`, `join_at_host` and every `share_*` setting that is on: they need the partner and would silently do nothing |
 
@@ -1030,6 +1030,64 @@ player's item …`, `CARGOSRV another player took it: removed record …`. Not c
 within the 3 s between reads (each keeps one), cargo of a world that is the server's going into the save (no way to
 leave it out is known yet), a crate's heading. `groupcargo.h`; tests `groupcargo_test.cpp`, mutants `LOSE_EARLY_TAKE`,
 `KEEP_TAKEN`, `FAR`; config mutant `CONFIG_GROUP_CARGO`; launcher mutant `GROUP_NO_CARGO`.
+
+## Handing cargo over in group play (`group_handover`, off by default; built 2026-11-20, not run in a game)
+
+Two porters standing together pass cargo by hand: the item leaves one porter's load and enters the other's, with the
+game's own calls, exactly once. With `"group_handover": true` in a group config over the broadcast relay, with the
+server's notice token (`handover.h`; the server's side `../world/README.md`, "Cargo handed over"):
+
+- **H** with nothing offered to him: this porter offers the cargo he holds (the case in a hand first, else the top
+  case of his back, else any case on him) to the nearest other player shown here within 4 m. His info log says "You
+  offer Bob your cargo. H again takes it back."; H again before Bob takes it withdraws the offer ("You keep your cargo.").
+- **H** with an offer shown to him (named to him, or to anyone and within 8 m of its place): he takes it. Bob's info
+  log said "Ann offers you cargo: press H to take it.".
+- The server decides each step, first come first served: an accept takes the offer (a second taker, or the giver's
+  withdrawal after it, is refused); then the giver's game takes the item out of his load (DeleteBaggage on its record)
+  and says so (`released`); then the taker's game makes it in his load (CreateAndAddBaggageToPlayer; when no new record
+  of that item appears within 8 s, CreateBaggage at his feet, once) and says so (`received`). "You handed your cargo to
+  Bob.", "You took Ann's cargo.".
+- Only ordinary cargo (record kind 7) is handed over. **An order's case stays with its porter** ("An order's cargo
+  stays with its porter: deliver it, or set it down for others to deliver."): the order is in his save, not the
+  taker's, and a case without its order in the taker's world could not be delivered for either of them. The game's own
+  way to have another porter deliver an order's cargo is lost cargo: set it down. Story cargo and gear are refused too.
+
+Exactly once, whoever drops out: the item is out of the giver's load before it is made in the taker's, and the server
+holds each hand-over (in the world file) until both have said their part.
+
+| What happens | Result |
+|---|---|
+| both keys at the same moment (Ann takes it back, Bob takes it) | whichever reaches the server first; the other is told ("Bob took it first." or the offer has ended) |
+| nobody takes it within 60 s | it expires; Ann keeps it |
+| Ann puts it down, delivers it or uses it up while it is offered | the offer ends (`cannot`) |
+| Ann's game drops out after Bob took it | after 2 minutes the hand-over is void; Bob is told; Ann keeps her item |
+| Ann's game took it out of her load but her release reached the server after the 2 minutes | the release is refused and her game gives the item back to her porter |
+| Bob's game drops out after he took it | the server keeps it released for a week; his game makes it at its next start (the mod reads its hand-overs first thing) |
+| the game makes nothing for Bob (load full?) | set down at his feet once; if that makes nothing too, it waits on the server ("it waits for you on the server") |
+| the game never takes it out of Ann's load | after 5 s nothing is handed over (`cannot`), Bob gets nothing |
+| Ann's or Bob's mod starts again with a hand-over under way | an open offer of his is taken back (which item is not known any more); an accepted one is finished (the item found on his porter by kind) |
+
+What is not covered: a game that crashes after making or removing the item but before its save, the save then being
+older or newer than the server (a game that saved the removal and lost the release counts as handed; one that saved the
+item made and crashed before `received` makes it again at its start); the case's condition and look (the taker's is a new
+case of the same item); handing a vehicle's or cart's load; a prompt other than the info log line.
+
+Log lines: `HANDOVER on: ...`, `HANDOVER offer REF item HASH (record N) to RELAYID (NAME)`, `HANDOVER offer REF is ID`,
+`HANDOVER offer ID from NAME shown`, `HANDOVER accept ID from NAME`, `HANDOVER ID: removing record N (item HASH)`,
+`HANDOVER ID: removed, released`, `HANDOVER handed ID`, `HANDOVER ID: making item HASH on the porter`, `HANDOVER ID: the
+item is here, received`, `HANDOVER received ID`, `HANDOVER ID went void`, `HANDOVER nothing offered: ...`, `HANDOVER found
+STATE ID from before`. The status has `group_handover` (`on`, `offered`, `handed`, `kept`, `received`, `restored`,
+`refused`, `dropped`, `under_way`; in the fake world also `load` and `ground`, the fake porter's cases).
+
+Tests: `handover_test.cpp`: which item and whom, the messages, and whole hand-overs of two or three stand-in games
+against the server's own `world/handover.h` (once; both keys at once in either order; the giver gone; the release too
+late; the taker gone and started again; a Give that makes nothing; a removal that never happens; a released hand-over
+read twice), six mutants (`HANDOVER_ORDER`, `_REACH`, `_KEEP_VOID`, `_RELEASE_EARLY`, `_RECEIVED_BLIND`, `_GIVE_AGAIN`);
+the config rule in `unit.cpp` (`CONFIG_GROUP_HANDOVER`); and `test_handover_group.py`: four fake-world games through the
+real `coop-world`: Ann's crate offered to Bob (3 m) and not Cee (6 m), taken by Bob, out of her load and in his once,
+her order's case kept, the far player's H reaching nobody; the mutant build `fake-handover-group.so` (the giver's game
+never takes the item out) fails it. Not run in a game: whether CreateAndAddBaggageToPlayer puts the case on the back or
+in a hand, what it does with a full load, and DeleteBaggage on a carried record (static: the queue takes location 2).
 
 ## Vehicles in group play (`others_vehicles`; on in the launcher's group play)
 
