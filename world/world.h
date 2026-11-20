@@ -67,6 +67,10 @@ constexpr int64_t EventWaitMs=2000,EventKeepSeconds=3600,LevelKeepSeconds=30*24*
 // Orders taken together (README, "Orders taken together"): kinds `order` and `unit` are kept per party (a run of one
 // order that its leader started), a day; a party is a number 1..MaxParty; `place` and `data` hold at most 3 numbers.
 constexpr int64_t OrderKeepSeconds=24*3600,MaxParty=(int64_t(1)<<53)-1;constexpr size_t EventDataMax=3;
+// Materials and repairs on shared structures (README, "Materials and repairs on shared structures"): kind `supply`, one
+// entry per structure (key) and player (party: supplyParty of his id), data six material and six repair counts.
+constexpr int64_t SupplyKeepSeconds=180*24*3600,SupplyCountMost=1000000;constexpr size_t SupplyCounts=12,SupplyPerPlayer=2000;
+int64_t supplyParty(const std::string& playerId);   // 1..2^52: the same number for every structure he supplies
 constexpr int64_t CargoWaitMs=3000,CargoKeepSeconds=7*24*3600;constexpr size_t CargoMax=4000,CargoPerPlayer=200,CargoGoneMax=4096;   // who counts as there for the map, how many it lists, how often to ask
 constexpr int64_t SpotFreshSeconds=600,MaxNearMetres=2000,AreaSearchMetres=1500;
 // What may travel between two servers. Text form: "all", "none", or terms separated by ';':
@@ -382,6 +386,7 @@ private:
 #ifndef MUTANT_EVENTS_REPLAY_HOUR
         if(kind=="replay"||kind=="bosslife")return ReplayKeepSeconds;
 #endif
+        if(kind=="supply")return SupplyKeepSeconds;   // what was put into a structure stays with it
         return kind=="level"?LevelKeepSeconds:kind=="rain"?RainKeepSeconds:orderKind(kind)?OrderKeepSeconds:EventKeepSeconds;}   // a level stays, rain a minute (it is said again while it falls), an order's party a day, the rest an hour
     void dropped(const std::string& id){
 #ifndef MUTANT_BUILT_GONE

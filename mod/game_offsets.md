@@ -7141,3 +7141,53 @@ live when it was written.
 
 The mod: `replayhooks.h` (the four call sites, through padding at `0x30ee89f`, `0x27679fe`, `0x33c9c6e`,
 `0x33b8710`), lab commands in `puppet.cargo` (README "Boss Battle replays together"), `groupreplay.h`.
+
+## Materials and repairs of a structure (static, 2026-11-20)
+
+RVAs of build 13300582, read from the executable only (nothing here was run live when it was written). **Established**
+means read instruction by instruction; **inferred** is marked. The mod: `groupsupply.h` (`group_materials`).
+
+**The construction object's counts (established).** Six i32 per material set, in the material order the menus use:
+
+| Offset | What | Who writes it |
+|---|---|---|
+| `+0x210` | this porter's delivered materials | `0x2c41540` (a delivery, the menu's job `0x2cf98e0`); the record maker `0x2c32d70` from request `+0x90` |
+| `+0x228` / `+0x230` | count / pointer of a contributors list, 0x38 bytes an entry, materials at `+0x10` | the record maker, from request `+0xa8` (entries with a valid user id, `0x1434adf40`) |
+| `+0x248` | other players' materials | `0x2c321a0` (the routine the partner's and the mod's gives use); the record maker from request `+0x528` |
+| `+0x260` | this porter's repair materials | `0x2c41cb0` (the menu's repair job); the record maker from request `+0x558` |
+| `+0x278` | float, durability restored by repairs in all | the repair method below |
+| `+0x27c`, `+0x2b8` | two more repair sets (the first clamped per level by `0x2c41af0`, called from the online code at `0x344c6e7`); `+0x298` a repair contributors list | inferred: the others' repairs, as `+0x248` is for materials; not used by the mod |
+| `+0xd8` / `+0xdc` | float durability / wear not yet applied | below |
+
+- `0x2c58a50(obj, out[6])` is the game's "have": `+0x210` + every list entry + `+0x248`. `0x2c5d9d0(obj, level, out)`
+  sums the steps 0..level-1 (the vtable's `+0xf8`), so the counts are totals over the structure's life and a level's
+  need includes the levels below. `0x2c59770` (status) reports `total(level+1) - total(level)` as the need and
+  `have - total(level)` as what is there, and returns 0 when that is supplied, 1 while not, 2 at the top level.
+- `0x2c321a0` adds to `+0x248` only below the top level (`config+0x98`); at the top it only reaches the road branch
+  (category 14: materials become road repair) and the object's `+0xf0` method.
+- `setConstructionMaterials` (body `OTGCSetConstructionMaterialsBody`: `id`, `mat` = `+0x210`, `rmat` = `+0x260`) is
+  sent by `0x2cb5bc0` after the menu's material job (`0x2cf9c27`) and repair job (`0x2d32dcb`) for any structure with
+  an online id, the porter's own and other players' alike (pavers send their highway calls instead). The lab command
+  `upgrade 1000000+…` goes through `0x2c41540` only and never reaches it; that is why the 2026-11-20 probe saw nothing
+  sent for another player's structure. `coop-world` answers it as an unhandled call (200, nothing kept).
+
+**Durability (established).** `+0xd8` is a float; the full value for a level is the config's
+`RainDurabilitySec[level]` (`config +0xa0 + 4*(min(level,5)-1)`; 0 for structures that do not wear). The construction
+update (`0x2cb9xxx`) collects wear from the rain at the structure (`0x2e0c3a0`, times `+0x348`, scaled by `+0x374`) in
+`+0xdc` and moves it into `+0xd8`; a structure of the game's own never drops below `config+0xb4`. A level-up sets
+`+0xd8` to the new level's full value and `+0xdc` to 0. Wear is each game's own (its own rain and time).
+
+**Repairs (established).** The menu's repair job `0x2d32aa0` turns the six repair counts into durability:
+`amount = sum(count[k] * repairValue[k])`, the values being floats at `config +0x210 + 4k` (config = `obj+0x90`; the
+reflected names `CrystalRepairValue`, `ResinRepairValue`, `MetalRepairValue`, ... belong to them, the order not
+checked), then calls the object's method at vtable `+0x140`, which is `0x2ca2d30(obj, float amount)` in all ten
+construction vtables (`0x3dd9408`, `0x3ddaec8`, `0x3ddcc38`, `0x3ddd0e0`, `0x3dddea0`, `0x3dde098`, `0x3dde4d0`,
+`0x3dde768`, `0x3dde978`, `0x3de03f0`): `+0xd8 += amount` capped at the level's full value, `+0x278 += amount`,
+`+0xdc = 0`, and a message (`0x2cad900`, id `0x102856c`) when it crosses `config+0xb4`. Then `0x2c41cb0(obj, counts)`
+adds the counts to `+0x260` (and keeps statistics), then `setConstructionMaterials`. A paver (type 36) divides the
+amount by the job's `+0x20` and repairs its road through `0x2e79650` instead.
+
+**Not established.** Whether a served object's `mt` entries all go into the contributors list (the receiver's
+`+0x210` staying 0) or the builder's own entry lands elsewhere; whether the repair values are in the material order of
+`+0x210`; which menu path a "Repair" in the structure's menu takes besides `0x2d32aa0`. The lab command `supply 0`
+(mod/README.md, "Materials and repairs on shared structures") lists each structure's counts and durability to check them.

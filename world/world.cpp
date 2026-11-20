@@ -77,6 +77,7 @@ bool utf8Text(const std::string& s){
         i+=n;}
     return true;}
 }
+int64_t supplyParty(const std::string& id){return 1+int64_t(fnv(id,0x5199ull)&((uint64_t(1)<<52)-1));}
 bool serverNameText(const std::string& s){
     return !s.empty()&&s.front()!=' '&&s.back()!=' '&&s.size()<=MaxHomeBytes&&utf8Text(s)&&chars(s)<=MaxHomeChars;}
 std::string cutText(const std::string& s,size_t most,size_t bytes){
@@ -797,6 +798,15 @@ json::Value World::snapshot() const {
 #ifndef MUTANT_LOCKERS_SAVE_LOST
     if(!lockers_.empty())out.set("lockers",lockers_.save());
 #endif
+    // What players put into structures (kind `supply` of the world events); a world without any is written as before.
+#ifndef MUTANT_SUPPLY_SAVE_LOST
+    Value supply=Value::array();
+    for(auto& e:events_){
+        if(std::get<0>(e.first)!="supply")continue;
+        Value v=Value::object();v.set("key",std::get<1>(e.first));v.set("by",e.second.by);v.set("at",e.second.at);
+        Value counts=Value::array();for(double x:e.second.data)counts.push(int64_t(x));v.set("counts",counts);supply.push(v);}
+    if(!supply.items().empty())out.set("supply",supply);
+#endif
     Value likes=Value::array();
     for(auto& l:likes_){Value v=Value::object();v.set("to",l.to);v.set("from",l.from);v.set("object",l.object);v.set("type",l.type);v.set("time",l.time);v.set("points",l.points);v.set("auto",l.autoPoints);likes.push(v);}
     out.set("likes",likes);
@@ -886,6 +896,12 @@ void World::restore(const json::Value& v){
         if(!objectIdText(c.id)||c.creator.empty()||!c.hash||!crates_.emplace(c.id,c).second)throw std::runtime_error("world file: bad cargo");}
     handovers_.load(v.get("handovers"));
     lockers_.load(v.get("lockers"),[&](const std::string& p){return playerById(p)!=nullptr;});
+    for(auto it=events_.begin();it!=events_.end();)if(std::get<0>(it->first)=="supply")it=events_.erase(it);else ++it;
+    for(auto& s:v.get("supply").items()){
+        const std::string by=s.get("by").string();Event e;e.by=by;e.at=s.get("at").integer();
+        if(!playerById(by)||!s.get("key").isInt()||!s.get("at").isInt()||!s.get("counts").isArray()||s.get("counts").items().size()!=SupplyCounts)throw std::runtime_error("world file: bad supply");
+        for(auto& n:s.get("counts").items()){if(!n.isInt()||n.integer()<0||n.integer()>SupplyCountMost)throw std::runtime_error("world file: bad supply");e.data.push_back(double(n.integer()));}
+        e.stamp=++stamps_;events_[std::make_tuple(std::string("supply"),s.get("key").integer(),supplyParty(by))]=e;}
     likes_.clear();
     for(auto& l:v.get("likes").items()){Like k;k.to=l.get("to").string();k.from=l.get("from").string();k.object=l.get("object").string();k.type=l.get("type").string();
         k.time=l.get("time").integer();k.points=l.get("points").integer();k.autoPoints=l.get("auto").integer();

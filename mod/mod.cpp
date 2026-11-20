@@ -75,6 +75,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "handover.h"
 #include "othervehicles.h"
 #include "groupevents.h"
+#include "groupsupply.h"
 #include "grouporders.h"
 #include "roadshare.h"
 #include "freebuild.h"
@@ -1992,6 +1993,7 @@ struct Runtime final:ds::Transport {
         if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupReplays&&!config.groupSignals)return;
         if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupReplays&&!config.groupHandover)return;
         if(!config.notices&&!noticeTest&&!config.strandNotices&&!config.lostCargoNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupReplays)return;
+        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupReplays&&!config.groupMaterials)return;
 #ifndef MOD_FAKE_NETWORK
         if(!noticeApi&&!noticeTried){
             auto* sp=&*sampler;if(!noticeJob.ready([sp]{return mod::notice::nativeApi(*sp);}))return;   // checked beside the game
@@ -2007,6 +2009,7 @@ struct Runtime final:ds::Transport {
         if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals)return;
         if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupHandover)return;
         if(!config.notices&&!config.strandNotices&&!config.lostCargoNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays)return;
+        if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupMaterials)return;
 #else
         if(!config.notices&&!config.testMode.on)return;   // the mutant: strand lines only beside the partner's notices
 #endif
@@ -2026,6 +2029,8 @@ struct Runtime final:ds::Transport {
         handoverLines.clear();
         for(auto& line:orderLines)notices->strand(line,now);   // orders taken together (tickGroupOrders), finished like the strand's
         orderLines.clear();
+        for(auto& line:supplyLines)notices->strand(line,now);   // the builder's credits (tickGroupMaterials)
+        supplyLines.clear();
         if(strandPoller&&config.strandNotices){for(auto& row:strandPoller->logs())note(row.c_str());for(auto& line:strandPoller->lines())notices->strand(line,now);}
 #ifdef MOD_MUTANT_OFFER_LINES
         else if(strandPoller){for(auto& line:strandPoller->lines())notices->strand(line,now);}
@@ -3309,6 +3314,43 @@ struct Runtime final:ds::Transport {
             std::ostringstream o;o<<"ROADSRV gave paver "<<g.id<<" the others' materials:";for(auto n:g.set)o<<" "<<n;o<<"\n";note(o.str().c_str());}
         if(!gives.empty()){auto p=roadLedgerPath();if(!p.empty()){std::ofstream f(p,std::ios::trunc);f<<roadLedger.dump();}}
     }
+    // --- Materials and repairs on shared structures in group play (groupsupply.h): with group_materials, every 2 s,
+    // through the world events (groupCourier, kind supply). The answers are taken at every look (a load does not lose
+    // the first full one); the game is read and changed only while it runs outside an event.
+    mod::groupsupply::Supply supply;mod::groupsupply::Ledger supplyLedger;mod::groupsupply::Counters supplyCount;
+    std::optional<mod::groupsupply::Api> supplyApi;bool supplyTried=false,supplyLedgerRead=false;uint64_t supplyAt=0,supplyPorter=0,supplySettled=0;
+    std::vector<mod::groupevents::Answer> supplyReads;std::vector<std::u16string> supplyLines;
+    mod::groupsupply::Sandbox fakeSupply;   // the fake world's structures (mod_test_supply_*)
+    std::filesystem::path supplyLedgerPath() const {
+        uint64_t h=1469598103934665603ull;for(unsigned char c:config.onlineServer){h^=c;h*=1099511628211ull;}
+        std::ostringstream n;n<<"repairs-applied-"<<std::hex<<h<<".txt";return modFolder.empty()?std::filesystem::path():modFolder/n.str();}
+    void tickGroupMaterials(uint64_t now){
+        if(!config.groupMaterials||config.strandToken.empty()||!sampler)return;
+        auto* courier=groupCourier();if(!courier)return;
+        mod::groupsupply::take(supply,std::exchange(supplyReads,{}),supplyCount);
+        if(now<supplyAt)return;
+        supplyAt=now+2000;
+        if(!cache.available||cache.gated||inEvent)return;
+#ifdef MOD_FAKE_NETWORK
+        if(!supplyApi){supplyApi=fakeSupply.api();note("SUPPLY on: materials and repairs put into structures are shared through the server\n");}
+        auto all=fakeSupply.read();constexpr uint64_t settle=1000;
+#else
+        if(!supplyTried){supplyTried=true;try{supplyApi=mod::groupsupply::nativeApi(*sampler);note("SUPPLY on: materials and repairs put into structures are shared through the server\n");}
+            catch(const std::exception& e){note((std::string("SUPPLY unavailable: ")+e.what()+"\n").c_str());}}
+        if(!supplyApi)return;
+        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
+        auto all=mod::groupsupply::read(*sampler,sampler->base,imageSize);constexpr uint64_t settle=10000;
+#endif
+        // After a load the save's numbers arrive over the first looks: nothing is said until the porter has settled.
+        auto anchor=anchorNow();if(anchor.entity!=supplyPorter){supplyPorter=anchor.entity;supplySettled=now+settle;}
+        supply.ready(supplyPorter&&now>=supplySettled);
+        if(!supplyLedgerRead){supplyLedgerRead=true;auto p=supplyLedgerPath();if(!p.empty()){std::ifstream f(p);std::stringstream b;b<<f.rdbuf();supplyLedger=mod::groupsupply::Ledger::load(b.str());}}
+        auto st=mod::groupsupply::step(supply,supplyLedger,all,*supplyApi,supplyCount);
+        for(auto& n:st.notes)note(n.c_str());
+        for(auto& l:st.lines){supplyLines.push_back(l);if(supplyLines.size()>8)supplyLines.erase(supplyLines.begin());}
+        if(st.ledgerChanged){auto p=supplyLedgerPath();if(!p.empty()){std::ofstream f(p,std::ios::trunc);f<<supplyLedger.dump();}}
+        if(!st.say.empty())courier->send(std::move(st.say));
+    }
     // --- MULEs down and camps alarmed in group play (groupevents.h): with group_enemies, the same detection as the
     // partner's (enemies.h Sync, CampSync), told to `…/coop/events` and read from it; the others' applied with the
     // game's own defeat and alert. After a load, once it has settled, every MULE down here is told once.
@@ -3530,9 +3572,10 @@ struct Runtime final:ds::Transport {
         for(auto& a:enemyCourier->reads()){
             if(config.groupOrders)orderReads.push_back(a);
             if(config.groupReplays)replayReads.push_back(a);
+            if(config.groupMaterials)supplyReads.push_back(a);
             if(config.groupEnemies)enemyReads.push_back(std::move(a));}
         auto cap=[](std::vector<mod::groupevents::Answer>& v){if(v.size()>32)v.erase(v.begin(),v.end()-32);};   // a consumer that cannot take them yet
-        cap(enemyReads);cap(orderReads);cap(replayReads);
+        cap(enemyReads);cap(orderReads);cap(replayReads);cap(supplyReads);
         return enemyCourier.get();
     }
     // --- Orders taken together in group play (grouporders.h): with group_orders, a standard order taken at a terminal
@@ -4779,6 +4822,7 @@ struct Runtime final:ds::Transport {
             stage="enemies";stages.enter("enemies",mod::nowUs());
             if(twin&&gameContext)tickEnemies(now);
             if(gameContext){tickGroupEnemies(now);tickGroupOrders(now);tickGroupReplays(now);tickGroupRoads(now);}
+            if(gameContext)tickGroupMaterials(now);
             if(twin&&gameContext)tickEnemyPositions(now);
             if(gameContext)tickMuleGoto(now);
             stage="bts";stages.enter("bts",mod::nowUs());
@@ -4962,6 +5006,37 @@ struct Runtime final:ds::Transport {
                         }
                         note(o.str().empty()?"STRUCT test: nothing\n":o.str().c_str());
                     }catch(const std::exception& e){note((std::string("STRUCT test unavailable: ")+e.what()+"\n").c_str());}
+                }
+                else if(auto sp=mod::puppet::parseCargoCommand(text,mod::runStamp(),"supply");sp) {
+                    // Test (groupsupply.h): "supply 0" lists the structures with an online id (key, record id, owner,
+                    // level, durability, this porter's, listed, others' materials and his repairs); "supply 2000000 +
+                    // ID*10 + M" repairs structure ID with 50 of material M as this porter (the menu's routines);
+                    // "supply 3000000 + ID" wears it to half its durability (a lab write, to see a repair arrive).
+                    try{
+                        uint64_t manager=0;sampler->read(sampler->base+0x7bf4960,&manager,8);if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
+                        auto table=mod::structures::readTable(*sampler,manager,sampler->base,imageSize);auto all=mod::groupsupply::read(*sampler,sampler->base,imageSize);std::ostringstream o;
+                        auto idOf=[&](uint64_t object){for(auto& r:table)if(r.object==object)return r.id;return 0u;};
+                        auto list=[&](const mod::groupsupply::Set& s){std::string x;for(auto v:s)x+=" "+std::to_string(v);return x;};
+                        for(auto& s:all){
+                            const uint32_t id=idOf(s.object);
+                            if(!*sp)o<<"SUPPLY key "<<s.key<<" id "<<id<<" type "<<int(s.type)<<" owner "<<int(s.owner)<<" level "<<s.level<<"/"<<s.top<<" durability "<<s.durability
+                                   <<" own"<<list(s.own)<<" listed"<<list(s.listed)<<" net"<<list(s.net)<<" repair"<<list(s.repair)<<"\n";
+                            else if(*sp>=3000000&&id==*sp-3000000){
+                                uint64_t config=0;float most=0;const uint32_t i=std::min<uint32_t>(std::max<uint32_t>(s.level,1)-1,4);
+                                if(sampler->read(s.object+0x90,&config,8)&&config&&sampler->read(config+0xa0+4*i,&most,4)&&std::isfinite(most)&&most>0){
+                                    float half=most/2;
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+                                    std::memcpy(reinterpret_cast<void*>(s.object+0xd8),&half,4);
+#endif
+                                    o<<"SUPPLY test: "<<id<<" worn from "<<s.durability<<" to "<<half<<" of "<<most<<"\n";}
+                                else o<<"SUPPLY test: "<<id<<" does not wear\n";}
+                            else if(*sp>=2000000&&*sp<3000000&&id==(*sp-2000000)/10){
+                                if(!supplyApi&&!supplyTried){supplyTried=true;try{supplyApi=mod::groupsupply::nativeApi(*sampler);}catch(const std::exception& e){o<<"SUPPLY unavailable: "<<e.what()<<"\n";}}
+                                if(supplyApi){mod::groupsupply::Set c{};c[(*sp-2000000)%10%6]=50;const float a=supplyApi->deliverRepair(s.object,c);
+                                    o<<"SUPPLY test: 50 of material "<<(*sp-2000000)%10%6<<" repaired into "<<id<<": durability +"<<a<<"\n";}}
+                        }
+                        note(o.str().empty()?"SUPPLY test: nothing\n":o.str().c_str());
+                    }catch(const std::exception& e){note((std::string("SUPPLY test unavailable: ")+e.what()+"\n").c_str());}
                 }
                 else if(auto vo=mod::puppet::parseCargoCommand(text,mod::runStamp(),"voidout");vo&&anchor.pose.available) {
                     // Test: "voidout 0" lists the craters; "voidout N" adds a crater of N metres 70 m ahead of this porter
@@ -5545,6 +5620,16 @@ MOD_API unsigned mod_test_relay_drain(unsigned char* bytes,unsigned capacity) {
     }
     return 0;
 }
+// The fake world's structures for group_materials (groupsupply.h Sandbox): add one, put materials or repairs in as this
+// porter, wear it, and read it back (level, durability, levels queued, then own, net and repair counts: 21 numbers).
+MOD_API void mod_test_supply_add(int64_t key,int owner,unsigned level,unsigned top,const int32_t* need,float durability){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    mod::groupsupply::Set n{};for(int k=0;k<mod::groupsupply::Kinds;++k)n[size_t(k)]=need[k];r.fakeSupply.add(key,uint8_t(owner),level,top,n,durability);}
+MOD_API int mod_test_supply_put(int64_t key,int repair,const int32_t* counts){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    mod::groupsupply::Set c{};for(int k=0;k<mod::groupsupply::Kinds;++k)c[size_t(k)]=counts[k];return repair?r.fakeSupply.repairHere(key,c):r.fakeSupply.deliver(key,c);}
+MOD_API int mod_test_supply_wear(int64_t key,float durability){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);return r.fakeSupply.wear(key,durability);}
+MOD_API int mod_test_supply_state(int64_t key,double* out){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    auto* t=r.fakeSupply.find(key);if(!t)return 0;out[0]=t->s.level;out[1]=t->s.durability;out[2]=r.fakeSupply.levelUps;
+    for(int k=0;k<mod::groupsupply::Kinds;++k){out[3+k]=t->s.own[size_t(k)];out[9+k]=t->s.net[size_t(k)];out[15+k]=t->s.repair[size_t(k)];}return 1;}
 // The fake world's BTs (fights.h Sandbox): a catcher fight that starts or ends by itself, this porter's own hits, gazers.
 MOD_API void mod_test_bts_start(unsigned catchers) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeBts.start(catchers);}
 MOD_API void mod_test_bts_hit(unsigned ordinal,float percent) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeBts.hit(ordinal,percent);}
@@ -5697,6 +5782,9 @@ unsigned mod_status(char* out,unsigned cap) {
          o<<"]";
 #endif
          o<<"}";}
+        {auto& k=r.supplyCount;
+         o<<",\"group_materials\":{\"on\":"<<(r.config.groupMaterials&&r.supplyApi?"true":"false")<<",\"said\":"<<k.said<<",\"heard\":"<<k.heard<<",\"given\":"<<k.given
+          <<",\"repaired\":"<<k.repaired<<",\"level_ups\":"<<k.levelUps<<",\"credits\":"<<k.credits<<",\"players\":"<<r.supply.parties()<<"}";}
         {auto& k=r.offerer.counters();
          o<<",\"offer_strand\":{\"on\":"<<(k.on?"true":"false")<<",\"asked\":"<<k.asked<<",\"uploaded\":"<<k.uploaded<<",\"sent_again\":"<<k.recreated<<",\"refused\":"<<k.refused
           <<",\"no_answer\":"<<k.timedOut<<",\"not_queued\":"<<k.unqueued<<",\"gone\":"<<k.gone<<",\"left_out\":"<<k.left<<",\"stopped\":"<<(k.broken?"true":"false")<<"}";}
