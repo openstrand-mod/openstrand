@@ -112,6 +112,7 @@ config names the server instead:
 | `relay_mode` | `"pairs"` (default) or `"broadcast"`: how other players travel through the relay ("Other players", below); requires `relay`. Every player of a group uses the same mode: the server never puts players of different modes near each other |
 | `show_others` | `"everyone"` (default), `"friends"` or `"nobody"`: who of the players near this player the server shows him (broadcast only, sent in every HELLO; `world/README.md`, "How many players one player sees"). The server's own record of his choice, set from the launcher, comes first; `friends` needs a server with player keys. Requires `relay_mode` `"broadcast"`. A server from before this refuses a HELLO with anything but everyone |
 | `group_pings` | B pings where this porter stands, L likes the nearest other player within 25 m, through the broadcast relay ("Pings and likes in group play", below); requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`. Off by default; the launcher does not write it yet |
+| `group_ziplines` | a zipline network across players: the links between this world's ziplines checked against the game's own rule and repaired, this player's zipline levels said to the server ("Zipline networks across players", below); requires `build_received`, `strand_token`, `game_thread` and `puppet_probe`, and no `peer`. Off by default; the launcher does not write it yet |
 | `slot` | still required (0..15), but no port is bound from it |
 | refused without `peer` | `role` other than `none`, `peer_slot`, `bind`, `partner` other than `off`, `join_at_host` and every `share_*` setting that is on: they need the partner and would silently do nothing |
 
@@ -1011,6 +1012,51 @@ The log says `LIVEBUILD on`, `LIVEBUILD read …`, `LIVEBUILD built ID type T re
 name over the copy (the record has no creator), and a second record if the game later makes its own from
 `findQpidObjects` (counted: `LIVEBUILD records with one online id twice`). `livebuild.h`; tests `livebuild_test.cpp`,
 mutants `BRIDGE`, `ROTATION`, `FULL_KEEPS`, `REMOVED_KEPT`, `REMOVE_OWN`, `FAR`, `RETRY_AT_ONCE`.
+
+## Zipline networks across players (`group_ziplines`, off by default; built 2026-11-20, not run in a game)
+
+In the game a zipline joins every zipline within its reach, other players' included, so the late game's networks
+span players. Read statically (`game_offsets.md`, "Ziplines: how the game links them"): **a link is not data**. No
+server message carries one (the upload and the answer hold a zipline's place, rotation and kind only), and nothing of
+it is a record of its own. Each game links a zipline when the zipline is made: its construction queue calls the
+zipline's set-up, which asks the construction manager for every zipline of the same world closer than the reach
+(`PassableRadiusLv2` of the zipline's config; its value in the game's data was not read), whoever
+built either and whatever state it is in, and puts each into the other's list both ways (weak handles, so a zipline
+that goes leaves a null entry, which the game skips). Taking a zipline down removes it from every list it is in. So:
+
+- **Others' ziplines can be linked to and ridden across** as soon as they stand in this game: `build_received` makes
+  them as the game's own Net ziplines, the variant it makes for other players' (live for other kinds; not for a
+  zipline yet), and the game links them like any other.
+- **A link one player makes between his zipline and another's reaches the others** without being sent: every game
+  that holds both ziplines links them itself. What has to travel is the ziplines (livebuild, at once) and their levels,
+  because the reach follows the level.
+- **Removing one end breaks the link everywhere**: the server lists it as removed, each game's livebuild takes its copy
+  down, and the game's own removal takes it out of every list.
+
+What `group_ziplines` adds, on the game thread every 5 s (`ziplines.h`):
+
+- It reads every zipline (both class pointers checked: `DSZiplineConstructionPoint`) with its list, and checks them
+  against the game's rule: two standing ziplines of one world closer than the reach of both must be linked both ways
+  (one end made while the other's record was not in the table yet is the case the game misses), and none may stay
+  linked to a zipline that does not stand. The second matters under a world that is the server's (`server_world`):
+  the save's own ziplines are kept in state 0, and the game's range query looks at no state, so a server zipline built
+  next to one of them is linked to a zipline nobody can see.
+- What it finds at two checks running it repairs with the game's own pieces of its link routine, the ones the
+  zipline's set-up and removal call (weak handle, the list's append, release and move; each checked by its first bytes
+  and by the call sites in the zipline's own code before first use): at most eight a step, a pair at most three times.
+- This player's own ziplines on the server (owner 1, level 2 and up) are said once per level to `…/coop/events` as
+  `level` (key the hash of the online id, as structure levels are), so the others' games raise their copies with the
+  game's own routine (that part runs with `group_enemies`, "The world's enemies in group play") and the zipline reaches
+  as far there. A level reached before this session is said too; a copy's level is never said by a game that does not
+  own the zipline.
+
+Nothing new on the server: links are each game's, and levels use the world events it already keeps (30 days). The log
+says `ZIPLINES on`, a line `ZIPLINES N here (… this player's, … other players'), L links (C between players), M
+missing, G to ziplines not standing` when it changes, `ZIPLINES repaired: …`, `ZIPLINES ID is level N here -> server`;
+the lab command `puppet.zipline` with `links STAMP` lists every zipline (`ZIPLINE …`). Tests: `ziplines_test.cpp` (a
+fake construction table) and the mutants `ZIPLINES_STANDING`, `CLASS`, `COUNT`, `WORLD`, `RANGE`, `HASTY`, `CAP`,
+`LEVEL_ANY`, `LEVEL_TWICE`; the config's `CONFIG_GROUP_ZIPLINES`. Not run in a game: whether a Net zipline built by
+livebuild is linked and ridden (the set-up call is read statically), the repair calls, and riding across.
 
 ## Cargo in group play (`group_cargo`; the server's rule `cargo`; live once, 2026-11-20)
 

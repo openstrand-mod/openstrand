@@ -226,6 +226,11 @@ int main() {
       assert(!mod::parseConfig(token).groupOrders&&mod::parseConfig(withKeys(token,"\"group_orders\":true")).groupOrders);
       assert(refused(withKeys(online,"\"group_orders\":true"))&&refused(withKeys(game,"\"group_orders\":true")));
       assert(mod::parseConfig(withKeys(online,"\"group_roads\":true")).groupRoads&&refused(withKeys(game,"\"group_roads\":true")));
+      // A zipline network (ziplines.h): the others' structures built here and the notice token, never beside a partner.
+      {auto zip=withKeys(token,"\"build_received\":true");
+       assert(!mod::parseConfig(zip).groupZiplines&&mod::parseConfig(withKeys(zip,"\"group_ziplines\":true")).groupZiplines);
+       assert(refused(withKeys(token,"\"group_ziplines\":true"))&&refused(withKeys(withKeys(online,"\"build_received\":true"),"\"group_ziplines\":true")));   // no build_received; no token
+       assert(refused(withKeys(zip,"\"group_ziplines\":1")));}
       // Other players' vehicles (othervehicles.h): group play with others drawn.
       assert(!mod::parseConfig(withKeys(game,"\"others\":8")).othersVehicles&&mod::parseConfig(withKeys(game,"\"others\":8,\"others_vehicles\":true")).othersVehicles);
       assert(refused(withKeys(game,"\"others_vehicles\":true")));   // no others drawn
