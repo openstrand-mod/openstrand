@@ -390,7 +390,7 @@ Config parseConfig(const std::string& s) {
             t.materialsKey=unsigned(std::stoul(v));}
 #ifndef MUTANT_CONFIG_TEST_KEYS
         if(t.materialsKey&&(testKeyRefused(t.materialsKey)||t.materialsKey==c.passengerKey||t.materialsKey==c.storyKey))
-            throw std::runtime_error("test_mode materials: that key is the co-op mod's own (F1, F2, F3, P, Y, Tab, B, L, the passenger or catch-up key) or a mouse button or modifier");
+            throw std::runtime_error("test_mode materials: that key is the co-op mod's own (F1, F2, F3, P, Y, Tab, B, L, N, the passenger or catch-up key) or a mouse button or modifier");
 #endif
 #ifndef MUTANT_CONFIG_TEST_NEEDS
         if(c.provider!="game"||!c.gameThread)throw std::runtime_error("test_mode requires the game provider and game_thread");
