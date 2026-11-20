@@ -47,7 +47,7 @@ constexpr size_t MaxFriends=256;constexpr int64_t MaxNearCap=1024;
 // in one entry.
 constexpr size_t MaxHighwayEntries=64,MaxHighwayKeys=1024;
 constexpr int64_t MaxPaverId=999999,HighwayResources=6,MaxHighwayAmount=100000,MaxHighwayTotal=1000000000;
-struct Reply { int status=200;std::string body="{}"; };
+struct Reply { int status=200;std::string body="{}";std::string contentType="application/json"; };
 // A launcher's call refused with this status and reason (the collection calls: 400, 403 or 409).
 struct Refused : std::runtime_error { int status;Refused(int s,const std::string& why):std::runtime_error(why),status(s){} };
 // Collections (../docs/COLLECTIONS.md): where a player's game last was, as the relay heard it (World::noteSpot). Game
@@ -124,6 +124,7 @@ struct Policy {
 #else
     std::string testMode="on";
 #endif
+    std::string dashboard="owner";   // browser access: owner, players or off; positions still obey map
     int64_t limit=0,players=int64_t(MaxAccounts),perBuilder=0,spread=20,nearCap=32;
 };
 Policy presetPolicy(const std::string& name);       // friends, solo or public; throws for anything else
@@ -204,6 +205,8 @@ public:
     // What happens to the world's enemies (policy `enemies`): a game says {"kind":"mule|camp|gazer","key":N,"value":V}
     // (a MULE down and how, a camp alarmed, a BT gone) and reads the others' since a version; each is kept an hour.
     Reply eventSay(const std::string& token,const std::string& body,int64_t now);
+    Reply dashboardRead(const std::string& token,const std::string& signer,int64_t now,const json::Value& health);
+    Reply dashboardToken(const std::string& signer,int64_t now);
     Reply eventRead(const std::string& token,const std::string& since,int64_t now);
     // The owner's account key (identity::account of the host's launcher key; "" none): his signed calls are the
     // owner's actions in the API. Saved with the world.
@@ -347,7 +350,7 @@ private:
     Policy policy_;
     // Identity: the owner's account, and the tickets and relay tokens the launchers took (by text).
     struct Pass { std::string account;uint64_t relayId=0;int64_t issued=0,used=0; };   // used: first sign-in; a token's last HELLO
-    std::string owner_;std::map<std::string,Pass> tickets_,relayTokens_,noticeTokens_;
+    std::string owner_;std::map<std::string,Pass> tickets_,relayTokens_,noticeTokens_,dashboardTokens_;
     uint64_t stamps_=0;void touch(Object& o){o.stamp=++stamps_;}   // an object's state changed (what notices reads)
     // An object removed (what built reads): its id with a stamp, the oldest forgotten past BuiltGoneMax.
     std::deque<std::pair<std::string,uint64_t>> gone_;uint64_t goneFloor_=0;

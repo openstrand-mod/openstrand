@@ -1,5 +1,6 @@
 #include "front.h"
 #include "api.h"
+#include "dashboard.h"
 #include <cctype>
 namespace world {
 namespace {
@@ -40,6 +41,8 @@ Reply Front::handle(const Request& r,int64_t now){
 #else
     if(!prefix_.empty()&&path.compare(0,prefix_.size()+1,"/"+prefix_)==0){path.erase(0,prefix_.size()+1);base="/"+prefix_;}
 #endif
+    if(path=="/dashboard"&&r.method=="GET")return {200,dashboardPage(),"text/html; charset=utf-8"};
+    if(path=="/dashboard.js"&&r.method=="GET")return {200,dashboardScript(),"text/javascript; charset=utf-8"};
     if(path=="/link/pull"){
         // A linked server asking for objects. Its key says which link it is, and so which filter applies; without a
         // configured link, or with a key that is none of theirs, this path does not exist.
@@ -100,6 +103,11 @@ Reply Front::handle(const Request& r,int64_t now){
             if(world_.log)world_.log("signed call refused: "+why);
             Reply e;e.status=401;json::Value v=json::Value::object();v.set("status","401");v.set("code",401);v.set("message",why);e.body=v.dump();return e;}
         const std::string call=path.substr(6);
+        if(call=="dashboard-token"&&r.method=="POST")return world_.dashboardToken(signer,now);
+        if(call=="dashboard"&&r.method=="GET"){
+            auto t=r.headers.find("x-coop-token");
+            return world_.dashboardRead(t==r.headers.end()?std::string():t->second,signer,now,dashboardHealth?dashboardHealth():json::Value::object());}
+
         if(challenges&&(call=="challenges"||call.compare(0,10,"challenge-")==0))return challenges(r.method,call,r.body,signer,now);
         return launcherApi(world_,r.method,call,query(q,"player"),r.body,signer,now);}
     std::string key,ticket;
