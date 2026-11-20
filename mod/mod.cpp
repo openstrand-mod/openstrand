@@ -61,6 +61,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "dialog.h"
 #include "debugmenu.h"
 #include "serverinfo.h"
+#include "playerstats.h"
 #include "chat.h"
 #include "mapicons.h"
 #include "hudmarkers.h"
@@ -332,7 +333,7 @@ struct Runtime final:ds::Transport {
         if(!config.others||!self)return;
         mod::others::Settings s;s.self=self;s.session=config.session;s.cap=config.others;s.build=mod::WireBuild;s.nickname=config.nickname;
         s.gear=config.othersGear;s.carry=config.othersCarry!=0;
-        ds::broadcast::ClientConfig c;c.soloPresence=!config.strandToken.empty();c.token=config.relayKey;c.nickname=ds::relay::nicknameText(config.nickname)?config.nickname:std::string();
+        ds::broadcast::ClientConfig c;c.soloPresence=config.playerStats;c.token=config.relayKey;c.nickname=ds::relay::nicknameText(config.nickname)?config.nickname:std::string();
         c.show=config.showOthers=="nobody"?ds::broadcast::Show::Nobody:config.showOthers=="friends"?ds::broadcast::Show::Friends:ds::broadcast::Show::Everyone;
         auto made=std::make_unique<mod::crowd::Crowd>(s,c,std::move(send),[this](const std::string& row){note(row.c_str());});
         crowd=made.get();others=std::move(made);
@@ -2120,11 +2121,12 @@ struct Runtime final:ds::Transport {
 #else
                 const std::string target="/coop/policy";
 #endif
-                fetch.start=[this,a=*at,target,token=config.strandToken]{infoRead=std::async(std::launch::async,[a,target,token]{
-                    auto policy=mod::strand::get(a.address,a.port,target,std::string(),1000);
+                // With player_stats: the leaderboards too, with the notice token (playerstats.h); both reads within WaitMs.
+                fetch.start=[this,a=*at,target,token=config.playerStats?config.strandToken:std::string()]{infoRead=std::async(std::launch::async,[a,target,token]{
+                    auto policy=mod::strand::get(a.address,a.port,target,std::string(),token.empty()?mod::strand::ConnectMs:mod::playerstats::ReadMs);
                     if(policy.status==200&&!token.empty()){
-                        auto stats=mod::strand::get(a.address,a.port,a.base+"/coop/stats",token,1000);
-                        if(stats.status==200)try{auto doc=json::parse(policy.body);doc.set("leaderboard",json::parse(stats.body));policy.body=doc.dump();}catch(const std::exception&){}
+                        auto stats=mod::strand::get(a.address,a.port,a.base+"/coop/stats",token,mod::playerstats::ReadMs);
+                        if(stats.status==200)policy.body=mod::playerstats::withLeaderboard(policy.body,stats.body);
                     }
                     return policy;});};
                 fetch.poll=[this]()->std::optional<std::string>{

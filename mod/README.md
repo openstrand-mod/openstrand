@@ -2717,14 +2717,23 @@ build `fake-route-axes.so`), the config in `unit.cpp` (mutant CONFIG_ROUTE).
 
 ### Players on the server page
 
-With `server_info` enabled, press **P** in the world and choose **Next page** past the server rules to reach
-**Players**: top five per server statistic and a separate **You** line with your rank, including outside the top
-five. The launcher must supply `strand_token`; without it or on an older server only the existing server pages
-appear. `stats=own` on the server shows your totals and says that other players' stats are private.
+`player_stats` (off by default; on in the launcher's group play with a notice token; needs `online_server` and
+`strand_token`) adds the server's leaderboards to the server page: press **P** in the world and choose **Next page**
+past the server's rules. With the server's rule `stats=everyone` there is a **Players N of M** page for each statistic
+somebody has counted: the top five (this porter marked "(you)") and a **You** line with his rank, also when he is not
+in the top five. With `stats=own` (the solo and public presets) the pages say other players' statistics are private
+and list only his own totals, eight to a page. Distances are shown in metres or kilometres, time in minutes or hours.
+A server from before statistics, or no answer from its route, leaves the server page as it was.
 
-The mod reads `/coop/stats` with its notice token under the configured prefix when P is pressed; a later press
-refreshes it. Values are the server's accepted reports, starting at zero when statistics are installed, rather than
-all progress in your save. Units and definitions are on the pages (distance in centimetres, time in milliseconds).
-See `../world/README.md`, “Player statistics”, for limits and what is unknown. `playerstats.*` bounds and sanitizes
-the pure page layout; unit tests, mutants and the fake-world P-page test run without a game. Built and tested
-without a game; not run live.
+The mod reads `GET …/coop/stats` with its notice token right after the policy, both within the page's three seconds
+(`serverinfo.h`, `WaitMs`), each time P is pressed. The totals are what this server accepted from the games since it
+had statistics, not a save's whole history (`../world/README.md`, "Player statistics", has what is counted and what is
+not). With `player_stats` the broadcast client also sends this porter's presence to the relay twice a second while
+nobody is near (`../core/CORE.md`, `ClientConfig::soloPresence`; no animation), so distance and time count when he plays
+alone; without it nothing is sent alone.
+
+`playerstats.h` is the pure layout: text from the server cleaned and cut (names 24 characters, labels 48), at most 16
+statistics and five leaders each, an answer over 64 KiB or of another format dropped. Tests: `playerstats_test.cpp`
+(mutants `PLAYERSTATS_BOUND`, `OWN`, `UNITS`, `EMPTY`), the config in `unit.cpp` (mutant `CONFIG_PLAYER_STATS`), and
+`test_serverinfo.py`, where a fake game reads the Players page from a fake server. Built and tested without a game;
+not run live.
