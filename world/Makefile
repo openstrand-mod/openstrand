@@ -123,6 +123,7 @@ test: build/dashboard-test build/chat-test build/map-test build/serverworld-test
 	./build/fight-test
 	./build/presence-test
 	python3 -B test_dashboard.py build/coop-world
+	@if command -v node >/dev/null 2>&1; then node test_dashboard_ui.js; else echo "node not found: dashboard page logic check skipped"; fi
 	python3 -B test_server.py build/coop-world
 	python3 -B test_link.py build/coop-world
 	python3 -B test_names.py build/coop-world
