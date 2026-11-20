@@ -72,6 +72,7 @@ struct Session {
     // (../mod/README.md, "A world that is the server's"); "" keeps the save's.
     std::string serverWorld;
     bool serverFreeBuild=false;   // group play: the server's rule free_build (../mod/README.md, "Free build")
+    bool serverVoice=false;       // group play: the server's rule voice (launcher/VOICE.md; launcher only, never mod.json)
 };
 // The mod config's test_mode object: every switch at its default (U drops crates; stamina and blood kept full).
 inline constexpr const char* TestModeConfig=",\"test_mode\":{}";

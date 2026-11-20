@@ -210,6 +210,11 @@ void usePolicy(Session& s,const Policy& p){
 #else
     s.serverFreeBuild=!p.settings.empty();
 #endif
+#ifndef MUTANT_STRAND_VOICE
+    s.serverVoice=p.value("voice")=="on";
+#else
+    s.serverVoice=!p.settings.empty();
+#endif
 }
 bool takeNoticeToken(const Target& t,const Transport& send,std::string& token,std::string& why){
     token.clear();

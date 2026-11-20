@@ -282,7 +282,12 @@ int main(int argc,char** argv) {
             auto free=st::parsePolicy(doc.substr(0,doc.size()-2)+R"(,{"key":"free_build","value":"on","preset":"off","text":"Free build."}]})");
             st::usePolicy(g,free);check(g.serverFreeBuild,"free_build on: the game starts with it");
             auto usual=st::parsePolicy(doc.substr(0,doc.size()-2)+R"(,{"key":"free_build","value":"off","preset":"off","text":"Usual."}]})");
-            st::usePolicy(g,usual);check(!g.serverFreeBuild,"free_build off: not");}
+            st::usePolicy(g,usual);check(!g.serverFreeBuild,"free_build off: not");
+            check(!g.serverVoice,"no voice setting: off");
+            auto voiceOn=st::parsePolicy(doc.substr(0,doc.size()-2)+R"(,{"key":"voice","value":"on","preset":"off","text":"Proximity voice chat is on for players within 30 m."}]})");
+            st::usePolicy(g,voiceOn);check(g.serverVoice&&voiceOn.text().find("30 m")!=std::string::npos,"voice on: launcher knows and join screen says so");
+            auto voiceOff=st::parsePolicy(doc.substr(0,doc.size()-2)+R"(,{"key":"voice","value":"off","preset":"off","text":"Proximity voice chat is off on this server."}]})");
+            st::usePolicy(g,voiceOff);check(!g.serverVoice,"voice off: not");}
         auto edit=[&](const std::string& from,const std::string& to){auto x=doc;auto at=x.find(from);check(at!=std::string::npos,"fixture");return x.replace(at,from.size(),to);};
         for(auto wrong:{edit("\"format\":1","\"format\":2"),edit("a1b2c3d4e5f6a7b8","a1b2]\\nx=y"),edit("a1b2c3d4e5f6a7b8","ab"),edit("\"preset\":\"public\"","\"preset\":\"club\""),
                         edit("\"key\":\"offer_builds\"","\"key\":\"offer_new\""),edit("Open to anyone.","Open\\u0007"),edit("\"value\":\"ask\"","\"value\":\"maybe\""),

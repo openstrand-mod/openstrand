@@ -1,12 +1,11 @@
-# Proximity voice foundation
+# Proximity voice chat
 
-Built and tested without a game; not run live. This is the staged relay, codec
-and pure client logic deliverable. The launcher does **not** open audio devices
-or offer a working voice Settings control yet. `voice.o` is compiled with MinGW;
-no Windows program is run by these tests. The UDP stand-in test is included;
-its execution is pending in an environment permitting sockets.
+Built and tested without a game; not run live. The server relay router, codec,
+pure client protocol/resampler/jitter logic, launcher Settings UI, and Windows
+WASAPI + UDP worker are implemented and compiled (`deathstranding-coop.exe`
+with MinGW). No Windows program or audio device has been run by these tests.
 
-The voice process will be the launcher. The game mod remains responsible only
+The voice process is the launcher. The game mod remains responsible only
 for its existing authenticated broadcast HELLOs and places. Voice uses the
 server's existing UDP relay port and a separate launcher socket. It neither
 opens a game-memory handle nor sends microphone samples through the mod.
@@ -101,53 +100,67 @@ checks the AUDIO id/nonce/address, and stamps the destination nonce and gain.
 There is only one codec in version 1. Adding Opus needs a new negotiated version
 or an explicitly checked codec field, never interpretation of an existing frame.
 
-## Remaining launcher implementation
+## Launcher implementation
 
-1. Add local Settings `Voice: Off / Push to talk / Voice activation`, default
-   Off. Show the server's voice policy before joining. Do not write this into
-   `mod.json`; the option belongs to the launcher. Persist PTT binding (avoid
-   the existing game bindings), microphone/output choices and playback volume.
-   Selecting Off must release capture/render devices, detach and clear queues.
-2. Start one bounded launcher worker after a group game joins. Use the session's
-   player id/relay token, keep its own socket and nonce, filter the remote
-   address, estimate clock offset from timed ATTACH/WELCOME round trips, and
-   reattach after timeout. Stop and join the worker on leaving or launcher exit.
-   No audio device may be opened before the user's opt-in. No permanent token
-   or audio recording is needed.
-3. Implement thin `voice_wasapi_win.*` on the worker: initialize COM MTA, obtain
-   `IMMDeviceEnumerator`, the chosen capture/render endpoints and `IAudioClient`
-   in shared event-driven mode. Capture through `IAudioCaptureClient`; render
-   through `IAudioRenderClient`. Honour silent/discontinuity flags and device
-   invalidation, and release every COM interface/event on all exit paths.
-   Convert the endpoint's supported format to/from bounded 8 kHz mono PCM using
-   the Windows audio converter (or a separately tested resampler with anti-alias
-   filtering). Do not assume every device accepts 8 kHz or 16-bit PCM. Aggregate
-   partial capture packets into exactly 160 samples, apply Gate, then encode.
-   Render Mixer output with its fixed 20 ms cadence and endpoint buffering.
-   Capture backlog must be discarded on reactivation, never transmitted late.
-4. Compile that adapter with MinGW and link `ole32`, `uuid` (and the converter's
-   required Windows libraries). Add tests for worker lifetime, conversion and
-   reconnects. The current MinGW target compiles only the pure logic; it does
-   not establish that WASAPI works. Add mute/deafen/per-speaker controls and
-   record counters/levels only. Headphones are recommended for initial tests;
-   echo cancellation, noise suppression and adaptive VAD are not implemented.
+- **Pure client and resampler (`launcher/voice_client.*`):**
+  - Opt-in Settings (`voice_mode=off|ptt|vad`, `voice_ptt`, `voice_volume` 0..200%,
+    `voice_input`, `voice_output`), default Off; never written to `mod.json`.
+  - Server policy `voice=on|off` is shown in words before joining (`world/api.cpp`)
+    and read into `Session::serverVoice` (`launcher/strand.cpp`). The worker refuses
+    to start unless both the player opted in and the server allows voice.
+  - `CaptureResampler` converts 8..192 kHz, 1..8 channel `float32`/`int16`/`int32`
+    endpoint audio to 8 kHz mono PCM with Hamming-windowed sinc anti-alias filtering
+    and aggregates exact 160-sample (20 ms) frames; `reset()` discards all pending
+    backlog on device discontinuity or reconnect.
+  - `RenderResampler` upsamples 8 kHz mono mixed PCM to endpoint format with bounded
+    buffering and silence padding.
+  - `Client` filters incoming datagrams strictly by the server's IPv4 address and
+    UDP port, estimates server clock offset from timed `ATTACH`/`WELCOME` exchanges,
+    repeats `ATTACH` every 500 ms, clears queues on 1500 ms timeout or `DETACH`,
+    supports live mute/deafen/volume, and formats counter-only diagnostics (never
+    tokens, IPs, or audio payloads).
+- **Thin Windows WASAPI + UDP worker (`launcher/voice_wasapi_win.*`):**
+  - Uses Win32 `CreateThread`, COM MTA (`CoInitializeEx`), `IMMDeviceEnumerator`,
+    and `IAudioClient` in shared event-driven mode (`IAudioCaptureClient`,
+    `IAudioRenderClient`), respecting `AUDCLNT_BUFFERFLAGS_SILENT`,
+    `AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY`, and `AUDCLNT_E_DEVICE_INVALIDATED`
+    with RAII COM cleanup on every exit path.
+  - Polls the chosen non-colliding PTT binding (`T` default, `V`, `F4`, `Caps Lock`,
+    `Right Alt`, `Mouse 4`, `Mouse 5`) with read-only `GetAsyncKeyState` (never
+    injects input or changes focus).
+  - Opens no audio endpoint until the user opts in and joins/hosts a group server
+    with `voice=on`. Switching to `Off`, clicking **Stop voice**, closing the game,
+    or closing the launcher stops and joins the worker, sends `DETACH`, and
+    releases all devices.
+- **Launcher UI (`launcher/main.cpp`):**
+  - Settings tab: Voice mode (`Off` / `Push to talk` / `Voice activation`),
+    PTT key, playback volume %, microphone and playback endpoint dropdowns
+    (populated lazily when opening Settings).
+  - Play tab: compact voice status bar with Mute, Deafen and Stop voice buttons
+    while active.
+- **Known limits (not yet built):** echo cancellation, noise suppression, adaptive
+  VAD, per-speaker volume sliders, and audio encryption (same unencrypted LAN/VPN
+  transport model as the rest of the relay). Headphones are recommended for live tests.
 
 ## Verification and live acceptance
 
 `MUTANT_JOBS=2 make -j2 test` in `world/` includes `voice_test.cpp`, real UDP
-stand-ins in `test_voice.py` and radius, sender echo, stale/replayed frames,
-authentication, rate, visibility, policy, position freshness, game epoch and
-endpoint mutants. The policy suite checks default,
-strict parsing and persistence, with a default-on mutant. In `launcher/`, the
-same command includes known codec vectors, a waveform round trip, strict wire
-parsing, gate decisions, ordered/reordered/lost/late frames, session/stream
-changes, caps, attenuation, clipping and jitter protection mutants.
+stand-ins in `test_voice.py`, policy text/default checks, and 10 voice relay
+mutants (radius, sender echo, stale/replayed frames, authentication, rate,
+visibility, policy, position freshness, game epoch and endpoint). In `launcher/`,
+the same command runs `voice_test.cpp` (5 mutants), `voice_client_test.cpp`
+(8 mutants covering opt-in, server policy, settings default, anti-aliasing,
+backlog reset, remote source filter, attach timeout, and playback volume),
+`test_voice_client.py` (two real `ds::voice::Client` + resampler instances over
+UDP loopback against the built `coop-world` at 0 m, 15 m and 31 m), `STRAND_VOICE`
+in `test_mutants.py`, and MinGW compilation of `voice.o`, `voice_client.o`,
+`voice_wasapi_win.o` and `deathstranding-coop.exe`.
 
-After the remaining worker and WASAPI work, the caller should run two group
+For live Windows acceptance, the caller should run two group
 games from their own saves with this server, `voice=on`, and two opted-in
 launchers. Record each game's broadcast area/position and the voice worker's
-capture/encode/send/receive/render counters, gain, queue depth and late drops
-(no audio payloads). Drive both games through `pad.script`: stand at 0, 15,
+`VOICE stop ...` counters (capture/encode/send/receive/render, gain, queue depth,
+drops; no audio payloads). Drive both games through `pad.script`: stand at 0, 15,
 29 and 31 metres separation, including vertical separation. Verify near-full,
 half, faint and silent output respectively using loopback RMS measurement;
 verify no self output. With a third far player verify no receive counter
@@ -158,4 +171,5 @@ network interruption: no old speech burst, bounded queues, no game input/focus
 changes. Close one game: its microphone must stop and others' queues expire.
 Disable policy while speaking and verify delivery stops, then re-enable and
 verify reattachment is required. Audio quality, Windows device compatibility,
-CPU/latency under game load and this end-to-end path are unknown until run.
+Settings UI layout on screen, CPU/latency under game load and this end-to-end
+WASAPI path are unknown until run on Windows.

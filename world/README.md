@@ -1656,17 +1656,18 @@ The Windows server writes UTF-8 session logs to
 Existing `--log` output is unchanged. Windows unhandled exceptions create a
 crash marker and a small minidump. See [shared diagnostics](../common/README.md).
 
-## Proximity voice foundation
+## Proximity voice chat
 
 The relay accepts separate launcher voice sockets when the owner explicitly sets
 `voice=on` (`--policy-set voice=on`, or the policy owner API). It forwards 20 ms
 G.711 audio frames only between opted-in local broadcast players within 30 m,
 with volume falling linearly with distance, using the relay's fresh places and
 receiver visibility. It never echoes a speaker, forwards to linked servers, or
-learns a position from audio. Every preset defaults to off.
+learns a position from audio. Every preset defaults to off, and `/coop/policy`
+reports the setting in words before joining.
 
-Built and tested without a game; not run live. The launcher audio worker,
-WASAPI capture/playback and Settings UI remain to be implemented. See
-[the protocol, codec rationale and completion checklist](../launcher/VOICE.md).
-`make -j2 voice-test` exercises the pure router, the built server over UDP with
-independent stand-in game/launcher sockets, and protection mutants.
+Built and tested without a game; not run live. See
+[the protocol, codec rationale, launcher WASAPI adapter and live checks](../launcher/VOICE.md).
+`make -j2 voice-test voice-socket-test` exercises the pure router, the built
+server over UDP with independent stand-in game/launcher sockets, and 10
+protection mutants.
