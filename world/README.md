@@ -1710,7 +1710,8 @@ limits; no CORS access is enabled. Dashboard requests count as server activity f
 
 Game-free checks: `make -j2 test` includes `dashboard_test.cpp`, its access/privacy mutants in `test_mutants.py`, and
 `test_dashboard.py` over real sockets (assets and headers, signed owner, tokens, health, trace redaction and 429s).
-Optional `node test_dashboard_ui.js` checks polling, text safety, map axes and disconnect/access-loss handling without a browser.
+`test_dashboard_ui.js` runs the page's script under Node with a stand-in document (polling, text safety, map axes,
+disconnect and access loss, without a browser); `make test` runs it when `node` is installed and says so when it is not.
 Live check for the caller: connect two players on their own saves; mint browser tokens; move them in one area and
 then change area. Compare plotted X/Y/Z and area to the mod/relay state, and verify a player disappears five seconds
 after losing position updates. Build and upgrade a structure, give likes, down a MULE, trigger a camp/gazer/rain

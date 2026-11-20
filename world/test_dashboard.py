@@ -73,7 +73,9 @@ with tempfile.TemporaryDirectory() as tmp:
         d = json.loads(request('/group/coop/dashboard', token)[2])
         assert d['health']['relay']['enabled'] and d['health']['relay']['players'] == 0
         assert request('/group/coop/dashboard', token, 'POST')[0] != 200
-        assert request('/group/coop/dashboard', headers={'X-Coop-Key': pub})[0] == 403
+        # The public key alone is no password: an unsigned key header is refused before any data.
+        status, _, body = request('/group/coop/dashboard', headers={'X-Coop-Key': pub})
+        assert status in (401, 403) and 'structures' not in body
         call('POST', 'owner/policy', '{"set":["dashboard=off"]}')
         assert request('/group/coop/dashboard', token)[0] == 403
         # Both the shell and data use the server's existing address bucket.
