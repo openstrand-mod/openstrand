@@ -77,6 +77,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "roadshare.h"
 #include "freebuild.h"
 #include "strand_notices.h"
+#include "lostcargo.h"
 #include "received.h"
 #include "offer_strand.h"
 #include "weather.h"
@@ -1677,6 +1678,19 @@ struct Runtime final:ds::Transport {
         strandPoller=std::make_unique<mod::strand::Poller>(base,[a=*address,port,token](const std::string& target){return mod::strand::get(a,port,target,token,mod::strand::ConnectMs);});
         note(config.strandNotices?"STRAND notices on: this player's builds on the server are read every 5 s\n":"STRAND read on: the server's word on this player's older strand is read every 5 s (offer_strand)\n");
     }
+    // --- Lost cargo notices (lostcargo.h): opt-in `lost_cargo_notices`. The game shares lost cargo through the server by
+    // itself; this reads, on a thread of its own with the same notice token, which of this player's lost cargo other
+    // players delivered, and its lines go into the notices' queue as the strand's do.
+    std::unique_ptr<mod::lostcargo::Reader> lostReader;
+    void lostStart() {
+        if(!config.lostCargoNotices)return;
+        const std::string& url=config.onlineServer;const size_t colon=url.find(':',7),slash=url.find('/',7);
+        auto address=mod::peerAddress(url.substr(7,colon-7));if(!address||colon==std::string::npos||slash==std::string::npos)return;   // checked by the config
+        const uint16_t port=uint16_t(std::stoul(url.substr(colon+1,slash-colon-1)));const std::string token=config.strandToken;
+        lostReader=std::make_unique<mod::lostcargo::Reader>(mod::serverApiBase(url).value_or(std::string()),[a=*address,port,token](const std::string& target){
+            auto r=mod::strand::get(a,port,target,token,mod::strand::ConnectMs);return mod::lostcargo::Fetched{r.status,r.body};});
+        note("LOST notices on: this player's lost cargo delivered by others is read every 10 s\n");
+    }
     // --- Route challenges (route.h, docs/ROUTES.md). The recording key (config route_record_key, K by default) starts and
     // stops recording the porter's path; the string goes into the log and a file in the co-op data folder's routes\.
     // A config `route` is a challenge this game runs: the checker is fed every tick with the porter's position; what it
@@ -1828,7 +1842,7 @@ struct Runtime final:ds::Transport {
         helpPage->tick(helpHeld||modKey(mod::help::Key),cache.available&&!cache.gated&&gameEvent&&!gameEvent(),f,now);
     }
     void tickNotices(uint64_t now) {
-        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupReplays)return;
+        if(!config.notices&&!noticeTest&&!config.strandNotices&&!config.lostCargoNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupReplays)return;
 #ifndef MOD_FAKE_NETWORK
         if(!noticeApi&&!noticeTried){
             auto* sp=&*sampler;if(!noticeJob.ready([sp]{return mod::notice::nativeApi(*sp);}))return;   // checked beside the game
@@ -1841,7 +1855,7 @@ struct Runtime final:ds::Transport {
         if(!noticeApi)return;
         if(noticeTest){noticeTest=false;note(noticeApi->show(u"Co-op mod: test notice.",mod::notice::PlainIcon)?"NOTICE test shown\n":"NOTICE test refused: no info log now\n");}
 #ifndef MOD_MUTANT_STRAND_PARTNER
-        if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays)return;
+        if(!config.notices&&!config.strandNotices&&!config.lostCargoNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays)return;
 #else
         if(!config.notices&&!config.testMode.on)return;   // the mutant: strand lines only beside the partner's notices
 #endif
@@ -1861,6 +1875,7 @@ struct Runtime final:ds::Transport {
 #ifdef MOD_MUTANT_OFFER_LINES
         else if(strandPoller){for(auto& line:strandPoller->lines())notices->strand(line,now);}
 #endif
+        if(lostReader){for(auto& row:lostReader->logs())note(row.c_str());for(auto& line:lostReader->lines())notices->strand(line,now);}   // lost cargo delivered (lostStart)
         if(!config.notices){notices->tick(now,poseAvailable&&!inEvent,false,{});return;}
         bool connected=core&&core->connected();
         // Away: he reports an event or private room, or no pose of his has arrived (his game is at the title screen or
@@ -4065,6 +4080,7 @@ struct Runtime final:ds::Transport {
         #endif
         relayStart();
         strandStart();
+        lostStart();
         ds::Config c;c.role=(config.role=="host"||(config.role=="none"&&config.slot<config.peerSlot))?ds::Role::Host:ds::Role::Client;
         c.progressPolicy=config.progressMismatch=="refuse"?ds::ProgressPolicy::Refuse:ds::ProgressPolicy::Warn;c.session=config.session;c.nonce=nonce();
         core=std::make_unique<ds::Core>(c,cache,*this);
@@ -5232,6 +5248,7 @@ struct Runtime final:ds::Transport {
         if(chatBox)chatBox->close();chatTyping=false;chatLink.reset();   // its thread ends within a read's time-outs
         if(infoRead.valid())infoRead.wait();   // a read of the server page ends within its time-outs
         strandPoller.reset();   // its thread ends within a read's time-outs, before the sockets' library goes
+        lostReader.reset();
         if(socket!=INVALID_SOCKET)closesocket(socket);
         diagnostic.Close();
 #ifdef _WIN32
