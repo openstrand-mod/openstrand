@@ -444,6 +444,8 @@ Reply World::call(const std::string& token,const std::string& name,const std::st
     return gateway(*player,name,in,now);
 }
 Reply World::gateway(const Player& me,const std::string& name,const Value& in,int64_t now){
+    // Shared lockers (README "Shared lockers", lockers.h): the missions left at a facility, and likes for them.
+    if(Reply r;missionCall(me,name,in,now,r))return r;
     if(name=="getVersion"){
         Value v=Value::object();v.set("version",std::to_string(VersionMajor)+"."+std::to_string(VersionMinor));v.set("major",VersionMajor);v.set("minor",VersionMinor);return ok(v);}
     if(name=="createObject"){
@@ -787,6 +789,10 @@ json::Value World::snapshot() const {
         v.set("x",c.x);v.set("y",c.y);v.set("z",c.z);v.set("yaw",c.yaw);v.set("area",c.area);v.set("placed",c.placed);cargo.push(v);}
     if(!cargo.items().empty())out.set("cargo",cargo);
 #endif
+    // Shared lockers; a world without any is written as before.
+#ifndef MUTANT_LOCKERS_SAVE_LOST
+    if(!lockers_.empty())out.set("lockers",lockers_.save());
+#endif
     Value likes=Value::array();
     for(auto& l:likes_){Value v=Value::object();v.set("to",l.to);v.set("from",l.from);v.set("object",l.object);v.set("type",l.type);v.set("time",l.time);v.set("points",l.points);v.set("auto",l.autoPoints);likes.push(v);}
     out.set("likes",likes);
@@ -866,6 +872,7 @@ void World::restore(const json::Value& v){
     for(auto& k:v.get("cargo").items()){Crate c;c.id=k.get("id").string();c.creator=k.get("creator").string();c.hash=uint64_t(k.get("hash").integer());
         c.x=k.get("x").real();c.y=k.get("y").real();c.z=k.get("z").real();c.yaw=k.get("yaw").real();c.area=k.get("area").integer();c.placed=k.get("placed").integer();
         if(!objectIdText(c.id)||c.creator.empty()||!c.hash||!crates_.emplace(c.id,c).second)throw std::runtime_error("world file: bad cargo");}
+    lockers_.load(v.get("lockers"),[&](const std::string& p){return playerById(p)!=nullptr;});
     likes_.clear();
     for(auto& l:v.get("likes").items()){Like k;k.to=l.get("to").string();k.from=l.get("from").string();k.object=l.get("object").string();k.type=l.get("type").string();
         k.time=l.get("time").integer();k.points=l.get("points").integer();k.autoPoints=l.get("auto").integer();
@@ -1248,7 +1255,7 @@ void World::remember(const std::string& player,int64_t area,const std::vector<st
 Policy presetPolicy(const std::string& name){
     Policy p;p.preset=name;
     if(name=="friends")return p;
-    if(name=="solo"){p.players=1;p.chat="off";p.map="off";p.cargo="off";p.enemies="off";return p;}
+    if(name=="solo"){p.players=1;p.chat="off";p.map="off";p.cargo="off";p.enemies="off";p.lockers="off";return p;}
     // Everyone on a public server sees the same world: the server's. Friends and a solo server keep what each save holds.
     if(name=="public"){p.chat="off";p.map="off";p.world="server";p.join="open";p.build="members";p.acceptOffers="review";p.limit=200;p.withdrawal="stay";p.order="liked";p.perBuilder=3;p.identity="keys";p.nearCap=16;p.challenges="members";p.importWho="members";return p;}
     bad("policy: unknown preset '"+name+"' (friends, solo or public)");
@@ -1280,17 +1287,18 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="chat")pick(p.chat,{"on","off"});
     else if(key=="cargo")pick(p.cargo,{"on","off"});
     else if(key=="enemies")pick(p.enemies,{"on","off"});
+    else if(key=="lockers")pick(p.lockers,{"on","off"});
     else if(key=="map")pick(p.map,{"on","off"});
     else if(key=="world")pick(p.world,{"save","server"});
     else if(key=="free_build")pick(p.freeBuild,{"off","on"});
     else if(key=="test_mode")pick(p.testMode,{"off","on"});
-    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, import, import_cost, chat, map, world, cargo, free_build, enemies, test_mode)");
+    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, import, import_cost, chat, map, world, cargo, free_build, enemies, lockers, test_mode)");
 }
 std::vector<std::pair<std::string,std::string>> policyItems(const Policy& p){
     return {{"join",p.join},{"build",p.build},{"accept_offers",p.acceptOffers},{"limit",std::to_string(p.limit)},{"withdrawal",p.withdrawal},
             {"players",std::to_string(p.players)},{"offer_builds",p.offerBuilds},{"offer_old",p.offerOld},
             {"order",p.order},{"per_builder",std::to_string(p.perBuilder)},{"spread",std::to_string(p.spread)},{"identity",p.identity},{"near_cap",std::to_string(p.nearCap)},{"challenges",p.challenges},
-            {"import",p.importWho},{"import_cost",p.importCost},{"chat",p.chat},{"map",p.map},{"world",p.world},{"cargo",p.cargo},{"free_build",p.freeBuild},{"enemies",p.enemies},{"test_mode",p.testMode}};
+            {"import",p.importWho},{"import_cost",p.importCost},{"chat",p.chat},{"map",p.map},{"world",p.world},{"cargo",p.cargo},{"free_build",p.freeBuild},{"enemies",p.enemies},{"lockers",p.lockers},{"test_mode",p.testMode}};
 }
 void World::setPolicy(const Policy& p){std::lock_guard<std::mutex> g(lock_);policy_=p;dirty_=true;++changes_;}
 bool World::handsBack(const Object& o,const std::string& player) const {
@@ -1532,10 +1540,63 @@ size_t World::removePlayer(const std::string& id){
     for(auto& k:gone){auto& o=objects_[k];if(!o.originServer.empty())byOrigin_.erase({o.originServer,o.originId});dropped(k);objects_.erase(k);}
     likes_.erase(std::remove_if(likes_.begin(),likes_.end(),[&](const Like& l){return gone.count(l.object)>0;}),likes_.end());
     if(!gone.empty()){dirty_=true;++changes_;note("removed "+std::to_string(gone.size())+" objects of "+id);}
+    // And what he left in shared lockers, with the likes given for it.
+    {bool touched=false;const auto left=lockers_.dropPlayer(id,touched);
+     const std::set<std::string> ids(left.begin(),left.end());
+     likes_.erase(std::remove_if(likes_.begin(),likes_.end(),[&](const Like& l){return ids.count(l.object)>0;}),likes_.end());
+     if(touched){dirty_=true;++changes_;note("removed "+std::to_string(ids.size())+" locker missions of "+id);}}
     // And what he put into pavers, with its likes.
 #ifndef MUTANT_HIGHWAY_REMOVE
     if(devoted_.erase(id)+highwayLikes_.erase(id)){dirty_=true;++changes_;note("removed the paver materials of "+id);}
 #endif
     return gone.size();
+}
+// ---- Shared lockers (README "Shared lockers", lockers.h): the game's own mission calls for what players leave at a
+// facility. Any other mission (lost cargo in the open) is left to the calls after this one.
+bool World::lockerShares(const std::string& creator) const {
+#ifndef MUTANT_LOCKERS_RULE
+    if(policy_.lockers!="on")return false;
+#endif
+    const Player* p=playerById(creator);
+    return p&&!p->banned;
+}
+bool World::missionCall(const Player& me,const std::string& name,const Value& in,int64_t now,Reply& out){
+    static const std::set<std::string> calls={"addMissions","findMissions","setMissionProgress","getOrderedMissions","getMissionsInProgress","deleteMissions","sendLike"};
+    if(!calls.count(name))return false;
+    if(name=="sendLike"&&objects_.count(in.get("oid").string()))return false;   // a structure's like: the objects' own
+    if(size_t n=lockers_.prune(now)){dirty_=true;++changes_;note("locker missions expired: "+std::to_string(n));}
+    const Lockers::Shares shares=[this](const std::string& creator){return lockerShares(creator);};
+    Lockers::Answer a;
+    if(name=="addMissions"){
+        const size_t before=lockers_.size();a=lockers_.add(me.id,in,lockerShares(me.id),now);
+        if(a.status==200)note("missions from "+me.name+": "+std::to_string(a.body.get("ms").items().size())+", "+std::to_string(lockers_.size()-std::min(before,lockers_.size()))+" kept in shared lockers");}
+    else if(name=="findMissions")a=lockers_.find(me.id,in,shares,now);
+    else if(name=="getOrderedMissions")a=lockers_.ordered(me.id,now);
+    else if(name=="getMissionsInProgress")a=lockers_.inProgress(me.id);
+    else if(name=="deleteMissions"){std::vector<std::string> gone;a=lockers_.remove(me.id,in,gone);
+        if(!gone.empty()){const std::set<std::string> ids(gone.begin(),gone.end());
+            likes_.erase(std::remove_if(likes_.begin(),likes_.end(),[&](const Like& l){return ids.count(l.object)>0;}),likes_.end());}}
+    else if(name=="setMissionProgress"){
+        bool handled=false;std::string likeTo;a=lockers_.progress(me.id,in,shares,now,handled,likeTo);
+        if(!handled)return false;
+        if(a.status==409)note("locker mission "+in.get("id").string()+": "+me.name+" was too late");
+        // The depositor's like for a take, as the game shows a like from a player (getLikeHistory).
+        if(!likeTo.empty()&&playerById(likeTo)){
+            Like l;l.to=likeTo;l.from=me.id;l.object=in.get("id").string();l.type="normal";l.time=now;l.autoPoints=1;
+            if(likes_.size()>=MaxLikes)likes_.erase(likes_.begin());
+            likes_.push_back(l);note("locker mission "+l.object+" taken by "+me.name);}}
+    else{   // sendLike for a mission kept here
+        const int64_t lp=in.get("lp").integer(),lp2=in.get("lp2").integer();
+        if(lp<0||lp2<0||lp+lp2>LockerMaxLike){if(lockers_.get(in.get("oid").string())){out=refuse(400,"bad-like","like count refused");return true;}return false;}
+        bool handled=false;std::string to;const int64_t n=lockers_.like(me.id,in.get("oid").string(),lp+lp2,to,handled);
+        if(!handled)return false;
+        if(n>0&&playerById(to)){
+            Like l;l.to=to;l.from=me.id;l.object=in.get("oid").string();l.type=in.get("lt").string();l.time=now;l.points=n;
+            if(likes_.size()>=MaxLikes)likes_.erase(likes_.begin());
+            likes_.push_back(l);a.changed=true;}
+        a.body=Value::object();}
+    if(a.changed){dirty_=true;++changes_;}
+    out=a.status==200?ok(a.body):refuse(a.status,a.code.c_str(),a.why);
+    return true;
 }
 }
