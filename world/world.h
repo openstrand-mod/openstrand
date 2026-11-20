@@ -3,6 +3,7 @@
 // Game-free core: sign-in and one gateway call at a time on JSON values; `http.cpp` puts it on a socket. The
 // message shapes are the game's own (mod/game_offsets.md, "Online protocol"); nothing here talks to the publisher's
 // service or knows its keys. One World is one co-op group's shared world and is saved as one JSON document.
+#include "footpaths.h"
 #include "identity.h"
 #include "json.h"
 #include <array>
@@ -64,6 +65,7 @@ constexpr int64_t EventWaitMs=2000,EventKeepSeconds=3600,LevelKeepSeconds=30*24*
 // Orders taken together (README, "Orders taken together"): kinds `order` and `unit` are kept per party (a run of one
 // order that its leader started), a day; a party is a number 1..MaxParty; `place` and `data` hold at most 3 numbers.
 constexpr int64_t OrderKeepSeconds=24*3600,MaxParty=(int64_t(1)<<53)-1;constexpr size_t EventDataMax=3;
+constexpr int64_t FootpathWaitMs=10000;   // how often a mod reads footpathRead
 constexpr int64_t CargoWaitMs=3000,CargoKeepSeconds=7*24*3600;constexpr size_t CargoMax=4000,CargoPerPlayer=200,CargoGoneMax=4096;   // who counts as there for the map, how many it lists, how often to ask
 constexpr int64_t SpotFreshSeconds=600,MaxNearMetres=2000,AreaSearchMetres=1500;
 // What may travel between two servers. Text form: "all", "none", or terms separated by ';':
@@ -116,6 +118,8 @@ struct ImportResult { size_t added=0,updated=0,unchanged=0,removed=0,filtered=0,
 //   free_build off|on: the games here switch off the rules on where a structure may stand (../mod/freebuild.h)
 //   test_mode off|on: every player's co-op mod starts in test mode (unlimited materials, stamina and blood; for alpha
 //   testers); the launcher writes it into the game's config, the server itself does nothing with it
+//   footpaths everyone|members|nobody: whose walked paths the other players' games are handed (footpaths.h); footpath_days N
+//   (0..365, 0 = never): how long a walk stays before it fades
 struct Policy {
     std::string preset="friends",join="invite",build="everyone",acceptOffers="auto",withdrawal="go",offerBuilds="yes",offerOld="no",order="newest",identity="none",challenges="everyone";
     std::string importWho="everyone",importCost="free",chat="on",map="on",world="save",cargo="on",freeBuild="off",enemies="on";
@@ -125,6 +129,7 @@ struct Policy {
     std::string testMode="on";
 #endif
     int64_t limit=0,players=int64_t(MaxAccounts),perBuilder=0,spread=20,nearCap=32;
+    std::string footpaths="everyone";int64_t footpathDays=30;   // footpaths everyone|members|nobody, footpath_days 0..365 (README "Footpaths walked together")
 };
 Policy presetPolicy(const std::string& name);       // friends, solo or public; throws for anything else
 void setPolicy(Policy&,const std::string& keyValue); // "KEY=VALUE"; throws with the reason and leaves it as it was
@@ -205,6 +210,9 @@ public:
     // (a MULE down and how, a camp alarmed, a BT gone) and reads the others' since a version; each is kept an hour.
     Reply eventSay(const std::string& token,const std::string& body,int64_t now);
     Reply eventRead(const std::string& token,const std::string& since,int64_t now);
+    // Footpaths walked together (README "Footpaths walked together"): with the notice token, how many walks of other
+    // players he may be handed came after `since` (a version this read gave), and their areas; every one on a first read.
+    Reply footpathRead(const std::string& token,const std::string& since,int64_t now);
     // The owner's account key (identity::account of the host's launcher key; "" none): his signed calls are the
     // owner's actions in the API. Saved with the world.
     void setOwner(const std::string& account);
@@ -391,6 +399,17 @@ private:
     // contributions earned (player id -> likes). Saved with the world.
     std::map<std::string,std::map<std::pair<int64_t,int64_t>,int64_t>> devoted_;
     std::map<std::string,int64_t> highwayLikes_;
+    // Footpaths walked together (footpaths_world.h): the roads the players' games uploaded, by id. Saved with the world.
+    std::map<std::string,footpaths::Road> roads_;
+    bool walksShared(const Player&) const;
+    bool roadFor(const footpaths::Road&,const std::string& player,int64_t now) const;
+    void footpathsPrune(int64_t now);
+    std::string roadId(const std::string& creator);
+    json::Value footpathAnswer(const Player& me,const footpaths::Ask&,int64_t now);
+    Reply footpathGateway(const Player& me,const std::string& name,const json::Value& in,int64_t now,bool& handled);
+    void footpathsSave(json::Value& out) const;
+    void footpathsLoad(const json::Value&);
+    size_t footpathsDrop(const std::string& player);
     bool contributes(const Player&) const;          // do the other players get what he puts into pavers, now
     Candidate candidateOf(const Object&) const;
     void remember(const std::string& player,int64_t area,const std::vector<std::string>& ids,int64_t now);

@@ -65,6 +65,7 @@ loopback, a LAN or a VPN.
 | `getQpidObjects`, `reverseLookup` | from the stored objects and players |
 | `lookup` | a builder's name: this server's players by name only, a builder from a linked server as "Name · Home" ("Builder names"), a player's collection builder as "Name · collection" ("Collections") |
 | `sendLike`, `getLikeHistory` | a like is added to the object and to its builder's history (the last 2000 likes are kept); a player reads only his own history, after the time he names |
+| `createRoad`, `getRoadData`, `deleteRoads`, and `ro` in `findQpidObjects` | the paths players walked: stored, and the others' handed, the most walked first ("Footpaths walked together") |
 | `devoteHighwayResources`, `getHighwayResources`, `sendHighwayLikes` | what each player put into the game's auto-pavers, added up; each player is answered with what the others put in that the policy shares, and his own ("Roads paved together") |
 | `getRankingSchedules`, `getWastedBaggages`, `findMissions`, `getOrderedMissions`, … | empty lists |
 | anything else | `{}` and an `unhandled NAME` line in the log |
@@ -174,6 +175,44 @@ Built and tested without a game (2026-11-17). Not run with a game: whether the g
 the share it takes from others, and whether its last `n` per paver is kept in its save (if not, a restarted game takes
 the whole `n` again, within its share). With the mod's `share_roads` on as well, two players' games in one session
 also exchange paver materials directly; whether that counts the partner's materials twice is a live check.
+
+## Footpaths walked together
+
+The game records the path its porter walks between two of the game's own locations (delivery terminals and the other
+places of the game) and uploads it as a "road"; it asks for other porters' roads near where it is and fetches the ones
+it takes (static research: `../mod/game_offsets.md`, "Footpaths: the roads porters walk"). `coop-world` keeps them and
+hands each player the others' walks, the most walked routes first.
+
+| Call | Body | Answer |
+|---|---|---|
+| `createRoad` | `{"sid","eid","aid","ver","len","hdif","sq","eq","vq":[...],"data":"<base64>"}`: the two locations, the area hash, the data version (4), the length, the largest height difference, the areas at both ends and those passed, the path | the game's road answer: `id` (`o` and 22 characters, the shape of the game's road ids), `sid`, `eid`, `aid`, `ver`, `uid` (the id), `url` `""`, `cr` (the walker), `lp`, `sq`, `eq` |
+| `findQpidObjects` with `ro` | `{"q":AREA,"aid":...,"ro":{"qe":[...],"rlid":LOCATION,"plid":LOCATION,"ver":4,"ct":N}}` | `n.ro`: other players' walks (the road answer each) that end at `rlid`, or start or end in `q` or one of `qe`, of the same `ver`; `plid`'s first. An ask with `ro` and no `o` (the road manager's own) gets no objects; one with both gets both |
+| `getRoadData` | `{"id"}` | `{"data"}` as uploaded; 404 for a walk that is not his and not handed to him |
+| `deleteRoads` | the ids of walks his game replaced (the key it uses was not read: every text in the body's lists, or an entry's `id`) | `{}`; only his own go |
+| `GET …/coop/footpaths?since=V` with `X-Coop-Token` | not the game's: the mod's read (`group_footpaths`) | `format`, `on`, `version`, `full`, `wait_ms` (10 s), `count` (walks of others he may be handed that came after `V`, every one on a first read), `areas` (their end areas, at most 64) |
+
+- **Which walks, in which order.** Never his own (his game has it). A route is the pair of locations, either way round.
+  Walks are ranked by how many different porters walked their route, each porter counted by his newest walk and that
+  walk weighted by its age (halved every half of `footpath_days`); then the newer. At most two walks of one route and at
+  most `ct` (10) in one answer. The game then checks for itself that both ends are its own locations and that it has
+  room for roads there, fetches each walk it does not have yet with `getRoadData`, and checks the path's digest (a key
+  of the game's: the server cannot make or change a walk, only hand it on).
+- **The policy.** `footpaths everyone|members|nobody`: whose walks the others are handed (a banned player's never);
+  `footpath_days N` (0..365, 0 never): a walk older than that is no longer handed and is dropped. Presets: friends
+  everyone and 30, public members and 14, solo nobody. Applied when the others ask: a change applies to what was
+  walked before. His own walks are kept whatever the policy.
+- **Bounds.** A walk's data 24 to 262144 base64 characters, at most 64 areas passed, locations positive int32; a body
+  in the wrong form is refused whole (400). A player keeps his three newest walks of one route and 500 walks; the world
+  20000; the oldest go first.
+- **Taking back.** A withdrawal of everything and the owner's `remove-player` take his walks. What the others' games
+  fetched stays in them until their game drops it.
+- **Kept** in the world file (`footpaths`: id, walker, the road's fields, when it was walked, likes, data). A world file
+  without it loads; one with a walk of an unknown player, a bad id or bad data is refused.
+- **Not carried by linked servers**; likes for walks (the game's `lp`) are kept at 0: the game's like for a road was not
+  read.
+
+Built and tested without a game (2026-11-20, `footpaths_test.cpp`, fourteen mutants). Not run with a game: whether the
+game uploads through `createRoad` with these bodies, takes the answer, asks, fetches and draws the walks.
 
 ## The relay (`--relay-port`)
 
@@ -797,6 +836,8 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
 | `enemies` | `on`, `off` | on | off | on |
 | `free_build` | `off`, `on` | off | off | off |
 | `test_mode` | `off`, `on` | off | off | off |
+| `footpaths` | `everyone`, `members`, `nobody`: whose walked paths the others are handed | everyone | nobody | members |
+| `footpath_days` | days a walk stays before it fades, 0 for never (up to 365) | 30 | 30 | 14 |
 
 - `join`: recorded and shown, nothing more yet (there are no invitations).
 - `build`: whose uploads are shared. `members` are the players the owner marked (`player-set ... member=yes`); anyone

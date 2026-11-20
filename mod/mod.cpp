@@ -75,6 +75,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "groupevents.h"
 #include "grouporders.h"
 #include "roadshare.h"
+#include "groupfootpaths.h"
 #include "freebuild.h"
 #include "strand_notices.h"
 #include "received.h"
@@ -3133,6 +3134,36 @@ struct Runtime final:ds::Transport {
             std::ostringstream o;o<<"ROADSRV gave paver "<<g.id<<" the others' materials:";for(auto n:g.set)o<<" "<<n;o<<"\n";note(o.str().c_str());}
         if(!gives.empty()){auto p=roadLedgerPath();if(!p.empty()){std::ofstream f(p,std::ios::trunc);f<<roadLedger.dump();}}
     }
+    // --- Footpaths walked together in group play (groupfootpaths.h): the server read on a thread of its own; when other
+    // players walked new paths, the road manager's own ask-again byte is set while it is idle (at most once a minute), so
+    // the game asks for the walks near its porter now instead of at its next arrival somewhere.
+    std::unique_ptr<mod::groupfootpaths::Poller> footpathPoller;mod::groupfootpaths::Refresh footpathRefresh;
+    bool footpathCodeChecked=false,footpathCodeGood=false;uint64_t footpathAt=0,footpathAsked=0;std::string footpathRefusal;
+    void tickGroupFootpaths(uint64_t now){
+        if(!config.groupFootpaths||config.strandToken.empty()||!sampler)return;
+        if(!footpathPoller){
+            auto at=serverAt();if(!at)return;
+            const std::string target=at->base+"/coop/footpaths",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
+            footpathPoller=std::make_unique<mod::groupfootpaths::Poller>(
+                [=](const std::string& since){auto r=mod::strand::get(address,port,target+(since.empty()?std::string():"?since="+since),token,mod::strand::ConnectMs);return mod::groupfootpaths::Result{r.status,r.body};},
+                [this](const std::string& s){note(s.c_str());});
+            note("FOOTPATH on: other players' walked paths are asked for as soon as the server has new ones\n");}
+        for(auto& a:footpathPoller->reads())footpathRefresh.heard(a);
+        if(now<footpathAt+1000)return;
+        footpathAt=now;
+        if(!cache.available||cache.gated||inEvent||!footpathRefresh.pending())return;
+        const mod::groupfootpaths::Read read=[this](uint64_t a,uint8_t* o,size_t n){return sampler->read(a,o,n);};
+        if(!footpathCodeChecked){footpathCodeChecked=true;const auto why=mod::groupfootpaths::checkCode(sampler->base,read);footpathCodeGood=why.empty();
+            if(!footpathCodeGood)note(("FOOTPATH unavailable: "+why+"\n").c_str());}
+        if(!footpathCodeGood)return;
+        std::string why;auto manager=mod::groupfootpaths::readManager(sampler->base,read,why);
+        if(!footpathRefresh.due(now,manager&&manager->state==0))return;
+        auto writable=mod::mulegoal::nativeWritable();auto poke=mod::mulegoal::nativePoke();
+        why=mod::groupfootpaths::askAgain(sampler->base,read,[&](uint64_t at,uint8_t v){if(!writable(at,1))return false;poke(at,&v,1);return true;});
+        if(why.empty()||why=="the game asks already"){footpathRefresh.done(now);++footpathAsked;
+            note(("FOOTPATH the server has new walks of others: the game asks for the walks near its porter ("+std::to_string(footpathAsked)+")\n").c_str());}
+        else if(why!=footpathRefusal){footpathRefusal=why;note(("FOOTPATH not asked: "+why+"\n").c_str());}
+    }
     // --- MULEs down and camps alarmed in group play (groupevents.h): with group_enemies, the same detection as the
     // partner's (enemies.h Sync, CampSync), told to `…/coop/events` and read from it; the others' applied with the
     // game's own defeat and alert. After a load, once it has settled, every MULE down here is told once.
@@ -4592,7 +4623,7 @@ struct Runtime final:ds::Transport {
             if(twin&&gameContext)tickStructures(now);
             stage="enemies";stages.enter("enemies",mod::nowUs());
             if(twin&&gameContext)tickEnemies(now);
-            if(gameContext){tickGroupEnemies(now);tickGroupOrders(now);tickGroupReplays(now);tickGroupRoads(now);}
+            if(gameContext){tickGroupEnemies(now);tickGroupOrders(now);tickGroupReplays(now);tickGroupRoads(now);tickGroupFootpaths(now);}
             if(twin&&gameContext)tickEnemyPositions(now);
             if(gameContext)tickMuleGoto(now);
             stage="bts";stages.enter("bts",mod::nowUs());
