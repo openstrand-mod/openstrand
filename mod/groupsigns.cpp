@@ -259,11 +259,12 @@ public:
     }
     bool update(const Update& u) override {
         const uint64_t m=manager();if(!m)return false;
-        auto* lock=reinterpret_cast<PSRWLOCK>(m+0x68);AcquireSRWLockShared(lock);
-        bool ok=stillLocked(m,u.held);
-        if(ok){uint32_t count=0;s_.read(u.held.address+0x58,&count,4);
-            for(uint32_t i=0;i<count&&i<u.sign.comments.size();++i)fill(u.sign.comments[i],int(i),u.held.address,false);}
-        ReleaseSRWLockShared(lock);return ok;
+        // Checked under the lock, filled after it as the game's consumer fills comments (0x3468c50 takes the like
+        // registry's own lock; holding the manager's meanwhile could order the two locks against another thread).
+        if(!still(m,u.held))return false;
+        uint32_t count=0;s_.read(u.held.address+0x58,&count,4);
+        for(uint32_t i=0;i<count&&i<u.sign.comments.size();++i)fill(u.sign.comments[i],int(i),u.held.address,false);
+        return true;
     }
 private:
     bool stillLocked(uint64_t m,const Held& h){
