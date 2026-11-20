@@ -224,6 +224,45 @@ with tempfile.TemporaryDirectory() as d:
         p.kill();p.wait()
     r=run('remove-player','--data',paved,'--player',ann_id);assert r.returncode==0,r.stderr
     assert 'highway' not in json.load(open(paved)) and 'highway_likes' not in json.load(open(paved))
+    # Footpaths walked together: Ann's createRoad (wrapped as the game sends it) reaches Bob's findQpidObjects `ro`,
+    # getRoadData and /coop/footpaths, survives a restart, and goes with deleteRoads or remove-player.
+    walked=os.path.join(d,'walked.json');port=free_port();p=start(port,path=walked)
+    try:
+        c=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
+        (ann,ann_id),(bob,_)=sign_in('ann'),sign_in('bob')
+        status,given=coop('POST','notice-token',{'player':'bob'});assert status==200,given
+        bob_tok=given['token']
+        path_b64='QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo0NTY3ODk='
+        def create_road(token,sid,eid,sq,eq):
+            inner=json.dumps({'sid':sid,'eid':eid,'aid':22123,'ver':4,'len':1200,'hdif':30,'sq':sq,'eq':eq,'vq':[sq,eq],'data':path_b64},separators=(',',':'))
+            c.request('POST','/abc/gate/e/createRoad',body='{"data":"'+inner+'"}',headers={'Authorization':'Bearer '+token})
+            r=c.getresponse();return r.status,json.loads(r.read() or b'{}')
+        def read_fp(token,since=''):
+            c.request('GET','/abc/coop/footpaths'+('?since='+since if since else ''),headers={'X-Coop-Token':token})
+            r=c.getresponse();return r.status,json.loads(r.read() or b'{}')
+        status,fp0=read_fp(bob_tok);assert status==200 and fp0['on'] and fp0['full'] and fp0['count']==0,fp0
+        status,road=create_road(ann,2101,2102,226,227);assert status==200 and road['id'].startswith('o') and len(road['id'])==23 and road['cr']==ann_id,(status,road)
+        status,fp1=read_fp(bob_tok,fp0['version']);assert status==200 and not fp1['full'] and fp1['count']==1 and fp1['areas']==[226,227],fp1
+        status,asked_ro=gate(bob,'findQpidObjects',{'q':226,'aid':22123,'ro':{'qe':[],'rlid':-1,'plid':-1,'ver':4,'ct':10}})
+        assert status==200 and [r['id'] for r in asked_ro['n']['ro']]==[road['id']] and asked_ro['n']['oa']==[],asked_ro
+        status,got_data=gate(bob,'getRoadData',{'id':road['id']});assert status==200 and got_data=={'data':path_b64},got_data
+        c.close()
+    finally:
+        p.kill();p.wait()
+    assert len(json.load(open(walked))['footpaths'])==1
+    port=free_port();p=start(port,path=walked)
+    try:
+        c=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
+        status,asked_ro=gate(bob,'findQpidObjects',{'q':226,'aid':22123,'ro':{'qe':[],'rlid':-1,'plid':-1,'ver':4,'ct':10}})
+        assert status==200 and [r['id'] for r in asked_ro['n']['ro']]==[road['id']],asked_ro
+        assert gate(ann,'deleteRoads',{'ids':[road['id']]})[0]==200
+        assert gate(bob,'getRoadData',{'id':road['id']})[0]==404
+        status,road2=create_road(ann,2101,2102,226,227);assert status==200
+        c.close()
+    finally:
+        p.kill();p.wait()
+    r=run('remove-player','--data',walked,'--player',ann_id);assert r.returncode==0,r.stderr
+    assert 'footpaths' not in json.load(open(walked))
     # --idle-exit: a server nobody asks anything leaves by itself.
     port=free_port();p=subprocess.Popen([exe,'--port',str(port),'--idle-exit','1'],stdout=subprocess.PIPE,text=True)
     try:assert p.wait(timeout=20)==0

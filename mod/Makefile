@@ -124,6 +124,7 @@ test: footpaths-test route-test environment-test join-test vehicle-test game-thr
 	python3 -B test_serverinfo.py
 	python3 -B test_chat.py ../world/build/coop-world
 	python3 -B test_map.py ../world/build/coop-world build/coop-swarm
+	python3 -B test_footpaths.py ../world/build/coop-world
 .PHONY: all identity host test FORCE
 
 build/vehicle-test: vehicle_test.cpp vehicle.cpp vehicle.h discovery.cpp fake_memory.h discovery_signatures.h | build
