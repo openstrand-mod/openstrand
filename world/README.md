@@ -73,6 +73,7 @@ loopback, a LAN or a VPN.
 | `GET …/coop/notices` with `X-Coop-Token` | not the game's: the mod's read of its player's own objects ("What the game is told") |
 | `GET …/coop/built` with `X-Coop-Token` | not the game's: the mod's read of what other players built, while it plays ("What others build, at once") |
 | `GET`/`POST …/coop/cargo` with `X-Coop-Token` | not the game's: cargo set down for the others, and what was taken ("Cargo set down for the others") |
+| `GET`/`POST …/coop/vehicles` with `X-Coop-Token` | not the game's: vehicles left for the others, taken, or driven back ("Vehicles left for the others") |
 
 Limits: 65536 accounts a world keeps and 1024 players at once on its relay, 4000 objects built here per player, 20000 objects held from each other server, 4 MiB per body,
 32 connections (`--max-connections`), and the limits per address below.

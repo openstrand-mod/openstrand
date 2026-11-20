@@ -1507,7 +1507,7 @@ struct Runtime final:ds::Transport {
             note("PARKED on: vehicles this porter leaves are shared through the server, the others' stand here\n");
         }
         for(auto& a:parkedCourier->answered()){
-            parkedCourier->send(parkedPlan->answered(a.local,a.id));
+            auto backs=parkedPlan->answered(a.local,a.id);parkedBacks+=backs.size();parkedCourier->send(std::move(backs));
             note(("PARKED left vehicle "+std::to_string(a.local)+(a.id.empty()?" refused by the server: it stays in this world only":" is "+a.id+" on the server")+"\n").c_str());}
         for(auto& r:parkedCourier->reads()){parkedPlan->take(r);++parkedReads;}
         if(now-parkedAt<250)return;
@@ -5301,6 +5301,7 @@ struct Runtime final:ds::Transport {
         relayStop();
         if(chatBox)chatBox->close();chatTyping=false;chatLink.reset();   // its thread ends within a read's time-outs
         if(infoRead.valid())infoRead.wait();   // a read of the server page ends within its time-outs
+        parkedCourier.reset();
         strandPoller.reset();   // its thread ends within a read's time-outs, before the sockets' library goes
         if(socket!=INVALID_SOCKET)closesocket(socket);
         diagnostic.Close();
