@@ -1804,6 +1804,8 @@ struct Runtime final:ds::Transport {
     mod::travel::Answer travelAnswer;mod::travel::Decision travelDecision;std::unique_ptr<mod::travel::Menu> travelMenu;
     std::future<mod::strand::Fetched> travelRead;std::string travelWanted,travelPending;bool travelOpen=false;uint64_t travelNextPoll=0,travelLastAnswer=0,travelEntity=0;
     std::unique_ptr<mod::join::Mover> travelMover;
+    using TravelTeleport=std::function<void(uint64_t,const mod::puppet::Transform&)>;
+    Background<TravelTeleport> travelNativeJob;TravelTeleport travelTeleport;bool travelNativeTried=false;
     std::unique_ptr<mod::serverinfo::Screen> infoScreen;mod::marker::KeyEdge infoEdge;std::future<mod::strand::Fetched> infoRead;
     // Hold F1: the co-op keys on the game's common telop (help.h). puppet.help (lab): "at <pivot> <x> <y> <stamp>" moves
     // it, "show <stamp>" / "hide <stamp>" hold and release the key for an unattended test.
@@ -1988,6 +1990,12 @@ struct Runtime final:ds::Transport {
     }
     void tickTravel(uint64_t now){
         if(!config.travel||!sampler)return;
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+        // The native signature scan reads the image; do it once beside the game, never while confirming a move.
+        if(!travelNativeTried){auto* sp=&*sampler;if(travelNativeJob.ready([sp]{return mod::join::nativeTeleport(*sp);})){
+            travelNativeTried=true;try{travelTeleport=travelNativeJob.job.get();}
+            catch(const std::exception& e){note((std::string("TRAVEL unavailable: ")+e.what()+"\n").c_str());}}}
+#endif
         if(travelMover){auto line=travelMover->tick(now);if(!line.empty()){note(("TRAVEL "+line).c_str());chatLines.push_back(travelMover->stage()==mod::join::Mover::Stage::Done?u"Travel complete.":u"Travel landing check failed. See the co-op log.");}}
         if(travelMenu)if(auto id=travelMenu->tick(inWorldNow(),now)){
             const bool busy=travelMover&&travelMover->stage()==mod::join::Mover::Stage::Settling;
@@ -2011,7 +2019,7 @@ struct Runtime final:ds::Transport {
                         std::vector<uint8_t> raw(mod::structures::MaxRecords*mod::structures::Stride);
                         known=sampler->readStrict(manager+mod::structures::TableEnd-raw.size(),raw.data(),raw.size());
                         if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
-                        if(known)for(auto& r:mod::structures::readTable(*sampler,manager,sampler->base,imageSize))positions.push_back(r.at.position);}
+                        if(known){auto decoded=mod::travel::structures(raw,sampler->base,imageSize);known=bool(decoded);if(decoded)positions=std::move(*decoded);}}
                     auto plan=travelDecision.take(*granted,travelState(now),gameArea,now,positions,known&&travelEntity&&travelEntity==anchorNow().entity);
                     if(plan){
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
@@ -2020,7 +2028,7 @@ struct Runtime final:ds::Transport {
                             api.porter=[sp]{return mod::join::readPorter(*sp);};
                             const unsigned limit=granted->cases;api.gameplay=[this,limit]{return mod::travel::ready(travelState(mod::nowUs()/1000),limit);};
                             api.riding=[v]()->std::optional<bool>{auto s=v->read(mod::nowUs());if(!s.available||!s.coherent)return {};return s.riding;};
-                            api.teleport=mod::join::nativeTeleport(*sampler);travelMover=std::make_unique<mod::join::Mover>(std::move(api));
+                            api.teleport=travelTeleport;travelMover=std::make_unique<mod::join::Mover>(std::move(api));
                             note(("TRAVEL "+travelMover->start(*plan,now)).c_str());
                             if(travelMover->stage()!=mod::join::Mover::Stage::Settling)chatLines.push_back(u"Travel could not move this porter.");
                         }catch(const std::exception& e){note((std::string("TRAVEL unavailable: ")+e.what()+"\n").c_str());chatLines.push_back(u"Travel is unavailable on this game build.");}

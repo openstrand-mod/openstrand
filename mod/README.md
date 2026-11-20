@@ -2738,10 +2738,15 @@ log, independently of text chat. This reports the approved attempt, not successf
 picker. The game-thread hook consumes a grant once, within three seconds, rechecks the
 region, porter identity, gameplay, vehicle and carried count, and refuses an unreadable
 structure table or a candidate within 60 m horizontally and 30 m vertically of a known
-construction record. It selects a spot 3 m beside the destination with the riders'
+construction record. Clearance uses the exact double-checked table snapshot, including
+records with a nonzero menu pointer; a record with nonfinite coordinates refuses travel.
+It selects a spot 3 m beside the destination with the riders'
 1 m lift and calls the existing signature-checked `join::Mover`: the game's player
 teleport with ground placement, immediate identity/arrival readback, and a fall check
-three seconds later. It never retries a failed move. Ground placement searches only
+three seconds later. It never retries a failed move.
+The native code scan runs once on a worker thread; it must finish before a move can run.
+An unreadable, replaced or nonfinite porter at the settle check is a failed arrival.
+Ground placement searches only
 2 m up/down and falls back to the supplied height without a hit. A positive collision
 hit is not exposed by this adapter; terrain streaming, walls not represented by
 construction records, slopes and landing clearance remain live-check requirements.

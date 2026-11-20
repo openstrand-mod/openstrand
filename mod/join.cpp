@@ -113,7 +113,9 @@ std::string Mover::tick(uint64_t now) {
     if(stage_!=Stage::Settling||now<settleAt_)return {};
     stage_=Stage::Done;
     auto p=api_.porter?api_.porter():Porter{};
-    if(!p.readable||p.player!=player_||p.entity!=entity_||!finite(p))return "JOIN settle check: porter unreadable or replaced (load or death?)\n";
+#ifndef MUTANT_MOVE_SETTLE
+    if(!p.readable||p.player!=player_||p.entity!=entity_||!finite(p)){stage_=Stage::Failed;return "JOIN settle check failed: porter unreadable or replaced (load or death?)\n";}
+#endif
     double drop=arrived_[2]-p.position[2];
     if(drop>ArriveMetres){stage_=Stage::Failed;return "JOIN settle check failed: porter dropped "+fixed(drop)+" m after the move (ground not streamed in?)\n";}
     return "JOIN settle check: porter holding, "+fixed(metres(p.position,target_))+" m from the target after "+std::to_string(SettleMs/1000)+" s\n";

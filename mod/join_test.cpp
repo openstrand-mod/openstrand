@@ -152,6 +152,12 @@ int main(){
     {Game g;g.replace=true;Mover m(g.api());CHECK(has(m.start(plan(),0),"replaced"));}
     {Game g;Mover m(g.api());m.start(plan(),0);g.porter.position[2]-=6;CHECK(has(m.tick(Mover::SettleMs),"settle check failed: porter dropped 6.00 m"));CHECK(m.stage()==Mover::Stage::Failed);}
     {Game g;Mover m(g.api());m.start(plan(),0);g.porter.position[0]+=20;CHECK(has(m.tick(Mover::SettleMs),"porter holding"));} // walking on is fine
+    for(unsigned failure=0;failure<4;++failure){Game g;Mover m(g.api());m.start(plan(),0);
+        if(failure==0)g.porter.readable=false;
+        if(failure==1)++g.porter.player;
+        if(failure==2)++g.porter.entity;
+        if(failure==3)g.porter.position[2]=std::numeric_limits<double>::quiet_NaN();
+        CHECK(has(m.tick(Mover::SettleMs),"settle check failed")&&m.stage()==Mover::Stage::Failed);}
     {Image i;auto s=i.sampler();auto p=readPorter(s);
         CHECK(p.readable&&p.player==i.base+0x2800&&p.entity==i.base+0x2a00&&p.position==std::array<double,3>({1,2,3})&&p.rotation[4]==1);}
     {Image i;i.put<double>(0x2ad0,std::numeric_limits<double>::quiet_NaN());auto s=i.sampler();auto p=readPorter(s);CHECK(!p.readable&&!p.player);}
