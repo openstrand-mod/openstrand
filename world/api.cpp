@@ -255,7 +255,14 @@ Reply World::built(const std::string& token,const std::string& since,int64_t now
         if(!servedTo(ob,myId)){if(!full)removed.push(ob.id);continue;}   // held, kept or waiting now: gone from his world
 #endif
         if(list.items().size()>=BuiltFullMax){more=true;continue;}
-        list.push(objectResponse(ob));}
+        Value row=objectResponse(ob);
+#ifndef MUTANT_SOCIAL_NAME
+        std::string builder=ob.name;
+        if(!ob.originServer.empty())builder=builderLabel(ob.originName.empty()?"Porter":ob.originName,homeLocked(ob.originServer,ob.home));
+        else if(auto* p=playerById(ob.creator))builder=ob.collection.empty()?p->name:builderLabel(p->name,CollectionHome);
+        row.set("builder_name",builder.empty()?"Porter":builder);
+#endif
+        list.push(row);}
     if(!full)for(auto& d:gone_)if(d.second>after)removed.push(d.first);
     Value out=Value::object();out.set("format",1);out.set("version",epoch_+"-"+std::to_string(stamps_));out.set("full",full);
     out.set("wait_ms",BuiltWaitMs);out.set("objects",list);out.set("removed",removed);out.set("more",more);

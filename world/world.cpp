@@ -573,11 +573,15 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
     if(name=="sendLike"){
         auto found=objects_.find(in.get("oid").string());
         if(found!=objects_.end()&&servedTo(found->second,me.id)){
-            int64_t n=in.get("lp").integer()+in.get("lp2").integer();
+            const int64_t manual=in.get("lp").integer(),automatic=in.get("lp2").integer();
 #ifndef MUTANT_WORLD_LIKE_RANGE
-            if(n<0||n>100000)return refuse(400,"bad-like","like count refused");
+            if(manual<0||manual>100000||automatic<0||automatic>100000||manual>100000-automatic)return refuse(400,"bad-like","like count refused");
 #endif
+            int64_t n=manual+automatic;
             found->second.likes+=n;dirty_=true;++changes_;
+#ifndef MUTANT_SOCIAL_STAMP
+            if(n)touch(found->second);   // running games refresh the native label's like total
+#endif
             // The builder hears of it in his like history (never of his own likes); a remnant's likes stay on it.
 #ifndef MUTANT_POLICY_REMNANT_LIKES
             if(found->second.remnant)n=0;
@@ -585,6 +589,11 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
             if(found->second.creator!=me.id&&n>0&&playerById(found->second.creator)){
                 Like l;l.to=found->second.creator;l.from=me.id;l.object=found->first;l.type=in.get("lt").string();l.time=now;
                 l.points=in.get("lp").integer();l.autoPoints=in.get("lp2").integer();
+#ifndef MUTANT_SOCIAL_CURSOR
+                // History uses a strict `t > since` cursor. A second like in the same second must survive a read
+                // of the first, including after a server restart. Each recipient's cursor is monotonic.
+                for(auto it=likes_.rbegin();it!=likes_.rend();++it)if(it->to==l.to){l.time=std::max(l.time,it->time+1);break;}
+#endif
                 if(likes_.size()>=MaxLikes)likes_.erase(likes_.begin());
                 likes_.push_back(l);}}
         return ok(Value::object());}

@@ -1305,7 +1305,7 @@ struct Runtime final:ds::Transport {
             onlinePointed=true;
             if(!onlineApi->plain()||!onlineApi->point(config.onlineServer)){note("ONLINE unavailable: address or body functions not set\n");onlineApi.reset();return;}
             note(("ONLINE server "+config.onlineServer+"\n").c_str());
-            freeBuildPatch();receivedPatch();serverWorldPatch();}   // before the game can sign in or load a save: no answer has arrived yet
+            freeBuildPatch();receivedPatch();serverWorldPatch();structureSocialPatch();}   // before the game can sign in or load a save: no answer has arrived yet
         auto st=onlineApi->state();
         if(!(st==onlineSeen)){
             onlineSeen=st;
@@ -1375,6 +1375,13 @@ struct Runtime final:ds::Transport {
     std::unique_ptr<mod::livebuild::Reader> liveReader;mod::livebuild::Plan livePlan;
     std::function<uint32_t(uint8_t,const mod::puppet::Transform&,const std::string&)> constructServed;bool liveTried=false;
     uint64_t liveStepAt=0,liveBuilt=0,liveRemoved=0;unsigned liveTwice=0;
+    std::optional<mod::structure_social::Calls> structureSocial;bool structureSocialTried=false;
+    void structureSocialPatch() {
+        if(!sampler||!config.buildReceived||config.onlineServer.empty())return;
+        auto* sp=&*sampler;
+        const bool on=mod::structure_social::patchHistory(sampler->base,[sp](uint64_t at,uint8_t* out,size_t n){return sp->read(at,out,n);},mod::received::nativeCodeWrite());
+        note(on?"STRUCTURE SOCIAL native like history every 3 s (awards and notices stay native)\n":"STRUCTURE SOCIAL history pace unavailable: code differs or write refused\n");
+    }
     void tickLiveBuild(uint64_t now) {
         // The notice token is all the reads need: the game's own sign-in may come and go (one more game on the same
         // Steam account ends it), what others build still arrives.
@@ -1399,7 +1406,14 @@ struct Runtime final:ds::Transport {
         if(!constructServed)return;
         if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
         std::vector<mod::livebuild::Seen> seen;
+        if(!structureSocial&&!structureSocialTried){structureSocialTried=true;
+#ifndef MOD_FAKE_NETWORK
+            try{structureSocial=mod::structure_social::nativeCalls(*sampler);note("STRUCTURE SOCIAL native builder names and likes on\n");}
+            catch(const std::exception& e){note((std::string("STRUCTURE SOCIAL unavailable: ")+e.what()+"\n").c_str());}
+#endif
+        }
         for(auto& s:mod::own_strand::readStructures(*sampler,sampler->base,imageSize)){
+            if(structureSocial)if(auto p=livePlan.find(s.online))mod::structure_social::apply(*sampler,s,p->social,*structureSocial);
             mod::livebuild::Seen v;v.online=s.online;v.owner=s.owner;v.state=s.record.state;v.position=s.record.at.position;seen.push_back(std::move(v));}
         auto anchor=anchorNow();
         auto step=livePlan.step(seen,anchor.pose.position,anchor.entity&&anchor.pose.available,now);
