@@ -797,6 +797,7 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
 | `enemies` | `on`, `off` | on | off | on |
 | `free_build` | `off`, `on` | off | off | off |
 | `test_mode` | `off`, `on` | off | off | off |
+| `dashboard` | `owner`, `players`, `off` ("Live web dashboard") | owner | owner | owner |
 
 - `join`: recorded and shown, nothing more yet (there are no invitations).
 - `build`: whose uploads are shared. `members` are the players the owner marked (`player-set ... member=yes`); anyone
@@ -1674,7 +1675,8 @@ the owner, for scripts using `coop-world call`. The unauthenticated page and scr
 
 The policy `dashboard=owner|players|off` defaults to `owner` in every preset. The owner can set `dashboard=players`
 through `owner/policy` or the stopped server's `policy --set dashboard=players`. Registered players can then mint
-their own browser tokens with a signed `POST …/coop/dashboard-token`; their existing per-player notice token also
+their own browser tokens with a signed `POST …/coop/dashboard-token` (`coop-world call --key player.key …`, the key
+beside their `launcher.ini`); their existing per-player notice token also
 reads the dashboard with `X-Coop-Token`. Under `identity=none`, notice tokens have that mode's existing trust limits:
 anyone with the group's prefix can request one for a player. Use `identity=keys` to establish individual identity.
 Changing to `owner` or `off` takes effect on the next poll. Player browser tokens are revoked by kick/ban. Browser
