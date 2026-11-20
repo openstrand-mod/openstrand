@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <limits>
 #include <stdexcept>
 #include <vector>
 using namespace mod::ziplines;
@@ -90,6 +91,8 @@ int main(){
      CHECK(check({a,b}).missing.size()==2);b.at={350,0,0};CHECK(check({a,b}).missing.empty());
      a.removing=true;b.at={10,0,0};CHECK(check({a,b}).missing.empty());   // marked for removal: not standing
      a.removing=false;a.state=3;CHECK(check({a,b}).missing.empty());a.state=4;CHECK(check({a,b}).missing.size()==2);
+     a.state=5;CHECK(check({a,b}).missing.empty());a.state=2;
+     a.at[0]=std::numeric_limits<double>::quiet_NaN();CHECK(check({a,b}).missing.empty());a.at[0]=0;
      a.reach=0;CHECK(check({a,b}).missing.empty());}                       // a reach not believed: left out
 
     // The repair's pace: found at two checks running, then asked; asked again only after two more; given up after three.
@@ -109,6 +112,7 @@ int main(){
      // A level rise is said again, the same level not.
      auto more=all;for(auto& z:more)if(z.record==R(3))z.level=3;
      auto lv=k.step(more,none);CHECK(lv.say.size()==1&&lv.say[0].level==3);CHECK(k.step(more,none).say.empty());}
+    {auto bad=all;for(auto& z:bad)z.level=1000;Keeper k;CHECK(k.step(bad,{}).say.empty());}
     // At most RepairsPerStep in one step.
     {Check many;for(uint64_t i=1;i<=20;++i)many.missing.push_back({0x1000*i,0x1000*i+0x18});
      Keeper k;k.step({},many);auto s2=k.step({},many);CHECK(s2.link.size()==RepairsPerStep);

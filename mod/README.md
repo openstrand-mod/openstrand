@@ -1046,17 +1046,47 @@ What `group_ziplines` adds, on the game thread every 5 s (`ziplines.h`):
   and by the call sites in the zipline's own code before first use): at most eight a step, a pair at most three times.
 - This player's own ziplines on the server (owner 1, level 2 and up) are said once per level to `…/coop/events` as
   `level` (key the hash of the online id, as structure levels are), so the others' games raise their copies with the
-  game's own routine (that part runs with `group_enemies`, "The world's enemies in group play") and the zipline reaches
+  game's own routine, independently of `group_enemies`, and the zipline reaches
   as far there. A level reached before this session is said too; a copy's level is never said by a game that does not
   own the zipline.
+- Received levels are kept until the matching Net zipline streams in, including through a load or game event. Only
+  levels 2 and 3 can raise a standing Net zipline; a save's own zipline and a newer local level stay as they are.
+  At most eight upgrades are asked per check, each target at most three times until it changes or leaves the table.
 
 Nothing new on the server: links are each game's, and levels use the world events it already keeps (30 days). The log
 says `ZIPLINES on`, a line `ZIPLINES N here (… this player's, … other players'), L links (C between players), M
 missing, G to ziplines not standing` when it changes, `ZIPLINES repaired: …`, `ZIPLINES ID is level N here -> server`;
 the lab command `puppet.zipline` with `links STAMP` lists every zipline (`ZIPLINE …`). Tests: `ziplines_test.cpp` (a
-fake construction table) and the mutants `ZIPLINES_STANDING`, `CLASS`, `COUNT`, `WORLD`, `RANGE`, `HASTY`, `CAP`,
-`LEVEL_ANY`, `LEVEL_TWICE`; the config's `CONFIG_GROUP_ZIPLINES`. Not run in a game: whether a Net zipline built by
+fake construction table), `zipline_levels_test.cpp` (late arrivals, ownership, level bounds and retries), and
+`test_ziplines_world.py` (three fake games through the real server with enemies off, late copies, the game-event gate,
+no echo, reciprocal links and removal). Mutants: the `ziplines` and `ziplevel` families in
+`test_game_thread_mutants.py`, plus the config's `CONFIG_GROUP_ZIPLINES`. Not run in a game: whether a Net zipline built by
 livebuild is linked and ridden (the set-up call is read statically), the repair calls, and riding across.
+
+Live check for an operator (not run):
+
+1. Use two disposable copies on the supported build with the same mod wire identity and enforced network policy.
+   Join the same private server on separate saves with ziplines unlocked. Add `group_ziplines: true` to both configs
+   with `build_received`, `strand_token`, `game_thread` and `puppet_probe`; omit `peer`. Leave `group_enemies` off and
+   set the server's `enemies` rule off. The launcher does not write `group_ziplines` yet.
+2. Through each copy's `pad.script`, build one zipline per player in the same area within 200 m of the other.
+   Write `links STAMP` to each process's `puppet.zipline` (`STAMP` is its run stamp). Read the actual construction
+   table and weak-handle lists in both processes: type 22 for its own, 23 for a Net copy; both class pointers as in
+   `game_offsets.md`; state 1, 2 or 4; equal world words; reciprocal record pointers at object `+0x528`. The `ZIPLINE`
+   lines report those same fields. Within two checks (up to 10 s), expect no missing links or links to inactive targets.
+3. Upgrade one player's zipline to level 2, then 3, through its menu and `pad.script`. Read record `+0x6c` in both
+   games and the server's `level` event: the Net copy must reach that level, with one announcement per owned level
+   and no echoed announcement. Keep the receiver away until after the announcement, then load the area: it must
+   still receive the level. Repeat after restarting the receiver. Keep a save's own inactive zipline nearby under
+   `server_world`; a standing zipline must have no link to it after two checks.
+4. Drive each player onto the other player's zipline through `pad.script`, select the other endpoint and ride both
+   ways. Read the player's position from each process before and after: it must travel from one endpoint to the
+   other. Read `PassableRadius` and `PassableRadiusLv2` at config `+0x4a8` and `+0x4ac`; add an endpoint between
+   those distances and verify that upgrading to level 2 permits the longer ride. Native collision/visibility checks may still refuse a link:
+   whether these repair calls alone make every geometric connection rideable is unknown.
+5. Dismantle one endpoint through its menu. Read its removal on the server, its disappearance from both construction
+   tables and the surviving endpoint's weak-handle list: neither game may retain a live handle to the removed end.
+   Load the saves without the server's world afterwards to verify their original ziplines are present again.
 
 ## Cargo in group play (`group_cargo`; the server's rule `cargo`; live once, 2026-11-20)
 
