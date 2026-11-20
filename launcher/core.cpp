@@ -176,6 +176,9 @@ std::string config(const Session& s) {
 #ifndef MUTANT_GROUP_NO_CHAT
                 +",\"chat\":true"   // Y, through the server; its rules say whether anyone may (../mod/README.md, "Text chat")
 #endif
+#if !defined(MUTANT_GROUP_NO_TRAVEL)&&!defined(MUTANT_GROUP_PAIRS)   // the mod refuses travel over pairs
+                +",\"travel\":true"   // P, Go to player; the server's rule `travel` (off by default) decides
+#endif
 #ifndef MUTANT_GROUP_OFFER_STRAND
                 +",\"offer_strand\":true"
 #endif

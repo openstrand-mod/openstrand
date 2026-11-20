@@ -12,7 +12,17 @@ Reply World::travelCall(const std::string& token,const std::string& method,const
     if(!who&&!players_.empty())who=&players_.begin()->second;
 #endif
     if(!who)return fail(403,"No player.");
-    if(policy_.identity!="keys")return fail(403,"Travel requires player keys.");
+    // Without player keys the server answers "off" to the mod's once-a-second report, and refuses a request.
+    auto off=[]{json::Value out=json::Value::object();out.set("format",1);out.set("on",false);out.set("players",json::Value::array());out.set("news",json::Value::array());return Reply{200,out.dump()};};
+#ifndef MUTANT_TRAVEL_KEYS_OFF
+    if(policy_.identity!="keys"){
+        if(method=="GET")return off();
+        try{auto d=json::parse(body);if(d.isObject()&&!d.has("target"))return off();}catch(const std::exception&){}
+        return fail(403,"Travel requires player keys.");
+    }
+#else
+    (void)off;if(policy_.identity!="keys")return fail(403,"Travel requires player keys.");
+#endif
     const uint64_t me=relayIdOf(who->key);
     if(!me)return fail(403,"No relay identity.");
     auto enabled=[&]{

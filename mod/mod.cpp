@@ -2003,7 +2003,7 @@ struct Runtime final:ds::Transport {
         if(travelOpen&&!inWorldNow())travelOpen=false;
         if(travelOpen&&dialogReady()&&dialogApi->free()){
             travelOpen=false;
-            if(now<travelLastAnswer||now-travelLastAnswer>mod::travel::FreshMs||!travelAnswer.read)chatLines.push_back(u"Travel: waiting for the server. Try P again.");
+            if(now<travelLastAnswer||now-travelLastAnswer>(travelAnswer.on?mod::travel::FreshMs:mod::travel::OffPollMs+mod::travel::FreshMs)||!travelAnswer.read)chatLines.push_back(u"Travel: waiting for the server. Try P again.");
             else if(!travelAnswer.on)chatLines.push_back(u"Travel is off on this server.");
             else{if(!travelMenu)travelMenu=std::make_unique<mod::travel::Menu>(*dialogApi);travelMenu->start(travelAnswer.players,now);}}
         if(travelRead.valid()){
@@ -2049,7 +2049,7 @@ struct Runtime final:ds::Transport {
         travelPending=std::move(travelWanted);travelWanted.clear();
         if(!travelPending.empty()){travelDecision.request(travelPending,now);travelEntity=anchorNow().entity;}
         const auto data=mod::travel::body(travelState(now),travelPending);const auto a=*at;const auto token=config.strandToken;
-        travelNextPoll=now+1000;
+        travelNextPoll=now+mod::travel::pollMs(travelAnswer,!travelPending.empty());
         travelRead=std::async(std::launch::async,[a,token,data]{return mod::strand::post(a.address,a.port,a.base+"/coop/travel",token,data,mod::strand::ConnectMs);});
     }
     bool infoKeyFree() const {return keyFree(mod::serverinfo::Key);}

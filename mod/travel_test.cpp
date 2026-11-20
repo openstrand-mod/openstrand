@@ -38,6 +38,7 @@ int main(){
      serverinfo::Screen info(game.api(),fetch,[](const std::string&){});serverinfo::Facts facts;facts.server=true;
      info.tick(true,true,facts,0);info.tick(false,true,facts,1);CHECK(game.last.rows.size()==3&&game.last.rows.back()==u"Go to player");
      game.answer=2;info.tick(false,true,facts,2);CHECK(selected&&!info.open());}
+    {Answer off;off.read=true;Answer on=off;on.on=true;CHECK(pollMs(on,false)==1000&&pollMs(Answer{},false)==1000&&pollMs(off,true)==1000&&pollMs(off,false)==OffPollMs);}
     if(failures)return 1;
     std::puts("travel mod tests passed");
 }
