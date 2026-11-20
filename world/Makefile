@@ -20,6 +20,11 @@ build/highway-test: highway_test.cpp world.cpp world.h json.h collections.cpp co
 # Lost cargo (README "Lost cargo", lostcargo.h): the game's mission calls between players, and the mod's read.
 build/lostcargo-test: lostcargo_test.cpp lostcargo.h front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) lostcargo_test.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+# Shared lockers (README "Shared lockers"): what players leave at a facility, through the game's own mission calls.
+build/lockers-test: lockers_test.cpp lockers.h world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
+	$(CXX) $(FLAGS) lockers_test.cpp world.cpp collections.cpp collection.cpp -o $@
+# Everything built from world.h is built again when the locker store (included by it) changes.
+build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/coop-world build/coop-world-linux build/coop-world.exe: lockers.h
 # Builder names (README "Builder names"): display names, the label lookup gives, the home in exports.
 build/names-test: names_test.cpp world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) names_test.cpp world.cpp collections.cpp collection.cpp -o $@
@@ -102,7 +107,7 @@ build/coop-world.exe: $(SERVER) | build
 ../mod/build/coop-swarm: FORCE
 	$(MAKE) -C ../mod build/coop-swarm
 FORCE:
-test: build/chat-test build/map-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/lostcargo-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/built-test build/ban-test build/challenges-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/coop-world ../mod/build/coop-swarm build/collection-test build/collections-test build/handover-test
+test: build/chat-test build/map-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/lostcargo-test build/lockers-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/built-test build/ban-test build/challenges-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/coop-world ../mod/build/coop-swarm build/collection-test build/collections-test build/handover-test
 	./build/identity-test
 	./build/collection-test 3000
 	./build/collections-test
@@ -111,6 +116,7 @@ test: build/chat-test build/map-test build/serverworld-test build/identity-test 
 	./build/curate-test
 	./build/highway-test
 	./build/lostcargo-test
+	./build/lockers-test
 	./build/names-test
 	./build/link-test
 	./build/front-test
