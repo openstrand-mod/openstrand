@@ -6362,6 +6362,8 @@ no game run. Confidence as above: **high** for loads, stores, branches and table
   server's and answered in order; `findMissions` with the others' lost cargo of the asked pots that nobody has taken,
   within the game's caps; `setMissionProgress` by `cr` and `id`, one porter at a time; `getOrderedMissions` the asker's
   own; `deleteMissions` by the owner only; under the rule `cargo` and the owner's standing. Not run with a game.
+- **Shared lockers: built** (`world/README.md`, "Shared lockers"; "Shared lockers through the server" below): the
+  missions that start at a place (a facility's `sid`, a structure's `dsi`) and supplies.
 
 **Live checks to run first** (one signed-in game unless said; the server's `--trace` gives the bodies):
 
@@ -6380,6 +6382,85 @@ no game run. Confidence as above: **high** for loads, stores, branches and table
 6. Find a `findQpidObjects` with `ro` in a trace, and the reserve-upload address (`otgc://gateway_reserve_upload/...`)
    if a path is uploaded.
 
+
+### Shared lockers through the server (2026-11-20, static)
+
+Read from the pinned executable only (build 13300582), nothing called and no game run. Confidence: **high** for loads,
+stores, enum values and message shapes read instruction by instruction; **medium** for which game action reaches which
+routine; **low** where only names say it. All addresses are RVAs. The server side is built (`world/lockers.h`,
+`world/README.md` "Shared lockers").
+
+**Names (high).** The game calls the shared locker the *share box* (strings `ShareBox`, `UseShareBoxIn`,
+`UseShareBoxOut`, `MenuItemTitle_ShareBox_In/Out`, `Dialog_SharedBaggageFull`, `AtSelectShareBox_IfHasOnlineLostBaggage`).
+A facility's carrier has the slots (`EDSBaggage2SlotType`, `0x4c31a08`) 19 `Private` (the private locker), 20 `Public`
+(the shared locker), 21 `PublicReceived`, 22 `Supply`. `EDSMissionType` (`0x4dca278`): 0 Delivery, 1 Collect, 2
+LostObject, 3 Supply, 4 Special, 5 Free. `EDSOnlineMissionType` (`0x4df9650`): 0 Unknown_Online_Type, 1 Online_Supply, 2
+Private, 3 Dynamic, 4 Static, 5 Shared_Last_Stranding. `EDSMissionCategoryDetail` (`0x4dca118`) 4 OnlineLostMission, 5
+OnlineSupplyMission. `EDSLikeTargetType` (`0x4c74560`) has 22 `Supply` and 23 `TakeShared`; `EDSLikeType` normal, ur,
+nr, as; `EDSTakeLikeReason` has `PickUpOnlineBaggages`, `DeliverOnlineUserBaggages`, `DonationUsed`.
+
+**The online mission manager (high).** `M = **(S+0x58)`, `S` the mission system (`*(image+0x7c0aff8)`); its update
+`0x347fed0` (through `0x347e3f0`, called from the mission system's update `0x33c4065`) sends, from `0x3480120`:
+`findMissions` (request `M+0x298`) and `getOrderedMissions` (`M+0x208`) unless the game-state bits `0x18420041441932`
+are set, then `addMissions` (`M+0x178`), `setMissionProgress` (`M+0x328`) and `deleteMissions` (`M+0x3b8`). Queues:
+`M+0` count / `M+8` the missions to add, `M+0x10`/`M+0x18` the progress to send (one per request), `M+0x50`/`M+0x58`
+the missions the service handed this game. `M+0x46c` is "signed in" (`0x346f680` of the login task). A find runs when
+the timer `M+0x448` runs out (600 s, or the online configuration's `MissionsUpdateIntervalMsec` x 1000) and when the
+porter arrives at a place (`0x347d110(holder, 1, 0)`, from `0x3350577`; it needs a current place, `0x2f49770` on
+`[0x7bfdff0]`).
+
+**A mission entry (high).** `+0` mid, `+8` mt (u16), `+0xa` omt (u8; sent and read only while the online manager's
+`+0x5a` is set, which it is from the start), `+0xc` state (`EDSMissionState`), `+0xe` area, `+0x10` qid (the place's
+qpid id: a construction's `+0x370`), `+0x14` flags (bit 1 sent), `+0x18` sid, `+0x1c` eid, `+0x20` did, `+0x28` rt,
+`+0x30` et, `+0x38` id (string), `+0x40` cr and `+0x44` wkr (user handles), `+0x48` b, `+0x58` an, `+0x60` si, `+0x68`
+dmi, `+0x70` dsi, `+0x78` dei, `+0x80` ddi, `+0x88` csi, `+0x90` rels.
+
+**What the game sends when cargo is left (medium).**
+- Cases: `0x33b84f0(S, records, construction id)` (from `0x33b0e90`, which walks a batch of cargo moves at one facility)
+  and `0x33b8720` (one record) end in `0x347cbd0` / `0x347cdc0`, which make one mission per case with `0x347a080`: mt
+  **LostObject**, state Available, cr and wkr the player, omt **Private** for a case of no order, **Dynamic** or
+  **Static** for an order's case (record `+0x204` bit 22), **Shared_Last_Stranding** in area 100; with a construction
+  id `0x347d2b0(M, 0, id, entry)` sets **sid** to that facility's construction id (or **dsi** {id, x, y, z} for a
+  player's structure, construction `+0xb2`) and qid to its `+0x370`. A case put in a MULE postbox comes the same way
+  (`0x2c69716`, carrier type 9).
+- Counted items: `0x33b8a70(S, construction id, item hash, count)` (from the menu code at `0x32334c1`) ->
+  `0x347a650`: mt **Supply**, omt **Online_Supply**, state Available, `si` = {ItemHash: item `+0x34`, Num}, qid the
+  facility's place, sid -1 and eid the facility (`0x347d2b0` kind 1); then telemetry (`0x3423ae0`). `OTGCMissionSupplyInfo`'s
+  two members have **no JSON keys** in this build, so what a supply's `si` carries on the wire is unknown.
+- Low: that `0x33b0e90` is the shared locker's "put in" and `0x33b8a70` its "give items" is read from what they pass, not
+  from the menus.
+
+**The calls (high).** `addMissions` sends the queue in order and reads `{"ms":[OTGCMission]}` (its request's type list
+ends with `OTGCAddMissionsBody` and `OTGCMissions`): each answer, in order, fills the first queued entry
+(`0x347af50`) and takes it off the queue, so the answer must have one mission per mission sent. `findMissions` sends
+`areaId` (`M+0x110`), `qids` (the current place, or with `M+0x46f` a list from `0x2f49b20`), `limit` (between
+`MissionsFindNumMin` and `Max`), `lpb` (by how many cases the player has: 60/40/20, the configuration's
+`MissionFindMin/MaxPotLimitNumMax*`), `mlpp` (`MissionFindPotMissionLimit`), `plpp` (`MissionFindPotPrivateLimit`),
+`targetRate` (`MissionFindPriorityRate`) and `targetIds` (`0x34801a0`), and reads `{"missions":[...]}` into `M+0x50`
+(`0x3478200`). `setMissionProgress` sends one entry: `cr`, `id`, `pr` (state name), `bgs`, `did`, `ddi`, `qid`, `csi`,
+and reads one `OTGCMission` back (the top level): for `Progress` it updates the kept entry of that id; a failed call
+(status) reaches the mission system as event 4 with the error. The online configuration is `0x34ba180()` (members:
+`MissionsFindNumMin +0x6c`, `Max +0x70`, `MissionsUpdateIntervalMsec +0x74`, `MissionsGroundDistributeNum +0x78`,
+`MissionsShareBoxDistributeNum +0x7c`, `MissionsPhatomDistributeNum +0x80`, `MissionsShareBoxMaxNum +0x84`, ...,
+`MissionFindPotMissionLimit +0xb8`, `PotPrivateLimit +0xbc`, `PriorityRate +0xc0`).
+
+**What the game reads (high).** `0x347af50`: id, mid, qid, mt (by name), omt (by name), aid (the current area when it is
+`M+0x110`), sid, eid, did, dsi, dei, ddi, **rt and et in milliseconds** (divided by 1000 while `+0x5a` is set), pr (an
+empty one is **Ready**), cr (by name to a user handle), **only the first case of `b`**, an, si, dmi, csi, rels; `wkr` is
+not read. A Supply answered without omt gets Online_Supply (`0x3478f65`). The mission system places a handed mission
+that has a **sid** in that facility's **Public slot** (`0x334c4ad`..`0x334c536`: construction by sid `0x2c57350`, its
+carrier `0x2c5e250`, slot 20, or 74 for construction type `0x27`, `0x2c52010`), unless the slot already holds
+`min(MissionsShareBoxMaxNum (default 100), 800)`; then the mission goes back (`0x347e380`). Lost cargo without a sid
+goes through the ground distribution (`0x3339140`: LostObject only).
+
+**Likes (low).** The like target `TakeShared` suggests the taker's game sends `sendLike` for a take, with `oid` the
+mission id; not followed.
+
+**Live checks to run first** (two signed-in copies on `world/`, `--trace`): (1) put a case in a facility's shared
+locker: the `addMissions` body (mt, omt, sid, qid, b); (2) the second copy at that facility: its `findMissions` body and
+whether the case shows in its shared locker (`M+0x50` entries, and the locker's list on screen); (3) take it: the
+`setMissionProgress` state, and the first copy's next `getOrderedMissions` and what its locker shows; (4) any
+`sendLike` with the mission id; (5) give counted items to the shared locker: the Supply mission's `si`.
 
 ## Which screen is up: state flags and the open menu page (2026-11-14, static only)
 

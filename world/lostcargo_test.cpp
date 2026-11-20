@@ -65,7 +65,7 @@ static void pure(){
 static void shared(){
     Server s;s.signIn("ann","Ann");s.signIn("bob","Bob");s.signIn("carl","Carl");
     // Answered in order, each with an id of the server's, its owner, Available, the times in milliseconds.
-    auto ms=s.add("ann",{mission("Private",100,bag(11,10,0,0)),mission("Dynamic",100,bag(12,20,0,0)+","+bag(13,20,1,0)),mission("Online_Supply",100,bag(14,30,0,0),"Supply")});
+    auto ms=s.add("ann",{mission("Private",100,bag(11,10,0,0)),mission("Dynamic",100,bag(12,20,0,0)+","+bag(13,20,1,0)),mission("Online_Supply",300,bag(14,30,0,0),"Supply")});
     CHECK(ms.size()==3);if(ms.size()!=3)return;
     CHECK(ms[0].get("id").string()!=ms[1].get("id").string()&&ms[0].get("cr").string()==Ann&&ms[1].get("pr").string()=="Available"&&ms[1].get("b").items().size()==2
           &&ms[2].get("mt").string()=="Supply"&&ms[0].get("rt").integer()==T0*1000&&ms[0].get("et").integer()>ms[0].get("rt").integer()&&ms[0].get("wkr").string().empty());
@@ -87,7 +87,7 @@ static void shared(){
     CHECK(s.set("bob",ms[1],"Success").status==200);
     {auto o=s.call("ann","getOrderedMissions","{}");CHECK(o.status==200);bool seen=false;const json::Value answer=json::parse(o.body);
      for(auto& m:answer.get("missions").items())if(m.get("id").string()==ms[1].get("id").string())seen=m.get("pr").string()=="Success"&&m.get("wkr").string()==Bob;
-     CHECK(seen);CHECK(json::parse(o.body).get("missions").items().size()==3);}
+     CHECK(seen);CHECK(json::parse(o.body).get("missions").items().size()==2);}   // her supply is the lockers' (unchanged: not listed)
     CHECK(json::parse(s.call("bob","getOrderedMissions","{}").body).get("missions").items().empty());
     {const json::Value answer=json::parse(s.call("ann","getLikeHistory","{\"uid\":\"\",\"since\":0}").body);auto h=answer.get("like_histories").items();
      CHECK(h.size()==1&&h[0].get("oid").string()==ms[1].get("id").string()&&h[0].get("uid").string()==Bob&&h[0].get("lp").integer()==lost::LikesPerDelivery);}
@@ -101,12 +101,7 @@ static void shared(){
      CHECK(json::parse(s.w.lostRead(s.notice("bob"),"",T0).body).get("delivered").items().empty());
      CHECK(s.w.lostRead("nobody","",T0).status==403);}
     CHECK(s.find("bob").empty());
-    // Her other missions are hers: nobody else changes or deletes them; she does.
-    CHECK(s.set("bob",ms[2],"Progress").status==403);
-    CHECK(s.call("bob","deleteMissions","{\"missions\":[{\"cr\":\""+Ann+"\",\"id\":\""+ms[2].get("id").string()+"\"}]}").status==200);
-    CHECK(json::parse(s.call("ann","getOrderedMissions","{}").body).get("missions").items().size()==3);
-    CHECK(s.call("ann","deleteMissions","{\"missions\":[{\"cr\":\""+Ann+"\",\"id\":\""+ms[2].get("id").string()+"\"}]}").status==200);
-    CHECK(json::parse(s.call("ann","getOrderedMissions","{}").body).get("missions").items().size()==2);
+    // Her supply, sent in the same call, is the shared lockers' (lockers_test.cpp), answered in its place above.
     // Her own she may set as she likes; given up, nobody is handed it; a porter who puts it back makes it there again.
     auto more=s.add("ann",{mission("Private",100,bag(21,40,0,0))});CHECK(more.size()==1);
     CHECK(s.set("ann",more[0],"Cancel").status==200&&s.find("bob").empty());

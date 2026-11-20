@@ -7,6 +7,7 @@
 #include "identity.h"
 #include "json.h"
 #include "lostcargo.h"
+#include "lockers.h"
 #include <array>
 #include <cstdint>
 #include <deque>
@@ -116,11 +117,14 @@ struct ImportResult { size_t added=0,updated=0,unchanged=0,removed=0,filtered=0,
 //   map on|off: every player here is shown on the others' map (World::mapRead); off in the public preset, where strangers
 //   would follow each other across the world
 //   free_build off|on: the games here switch off the rules on where a structure may stand (../mod/freebuild.h)
+//   lockers on|off: what a player leaves in a facility's shared locker is handed to the others there (lockers.h); off
+//   in solo
 //   test_mode off|on: every player's co-op mod starts in test mode (unlimited materials, stamina and blood; for alpha
 //   testers); the launcher writes it into the game's config, the server itself does nothing with it
 struct Policy {
     std::string preset="friends",join="invite",build="everyone",acceptOffers="auto",withdrawal="go",offerBuilds="yes",offerOld="no",order="newest",identity="none",challenges="everyone";
     std::string importWho="everyone",importCost="free",chat="on",map="on",world="save",cargo="on",freeBuild="off",enemies="on";
+    std::string lockers="on";   // lockers on|off: what one player leaves in a facility's shared locker is there for the others (lockers.h)
 #ifndef MUTANT_POLICY_TEST_DEFAULT
     std::string testMode="off";
 #else
@@ -433,6 +437,10 @@ private:
     Reply gateway(const Player&,const std::string& name,const json::Value& in,int64_t now);
     const Player* playerById(const std::string& id) const;
     std::string shownCreator(const Object&) const;   // the builder the games are told (its collection builder for an import from a collection)
+    // Shared lockers (README "Shared lockers", lockers.h): the game's own mission calls for what is left at a facility.
+    Lockers lockers_;
+    bool lockerShares(const std::string& creator) const;
+    bool missionCall(const Player&,const std::string& name,const json::Value& in,int64_t now,Reply& out);
     void note(const std::string& line) const {if(log)log(line);}
 };
 // The player id for an account key: "zygo_" and 27 characters, the form the game's own ids have.
