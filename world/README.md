@@ -1701,7 +1701,7 @@ has none: every total starts at zero, so totals are what this server saw, not a 
 exported to linked servers.
 
 Tests: `stats_test.cpp` (counters, replay markers, saturation, travel, the route, privacy, saving), `broadcast_test.cpp`
-(the relay's presence hook) and `../core/tests/broadcast.cpp` (presence alone); mutants `STATS_TOKEN`, `STATS_PRIVACY`,
-`STATS_REPLAY`, `STATS_SATURATE`, `STATS_TRAVEL_GAP`, `STATS_TELEPORT`, `STATS_SAVE`, `STATS_RELAY_HOOK`,
+(the relay's presence and like hooks) and `../core/tests/broadcast.cpp` (presence alone); mutants `STATS_TOKEN`, `STATS_PRIVACY`,
+`STATS_REPLAY`, `STATS_SATURATE`, `STATS_TRAVEL_GAP`, `STATS_TELEPORT`, `STATS_SAVE`, `STATS_RELAY_HOOK`, `STATS_RELAY_LIKE`,
 `BCAST_STATS_ALONE`. Unknown: whether the presence flags for a vehicle and a private room are set as `stats.cpp` reads
 them in every case, so the walked and driven totals were never compared with what a porter did.

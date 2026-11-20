@@ -453,7 +453,8 @@ bool Relay::publish(Player& s,const bc::Update& u,uint64_t now){
     if(u.parts&bc::HasPresence){
         auto at=bc::presencePosition(u.presence);
         if(positionValid(at)){s.at=at;s.haveAt=s.have;
-            #ifndef MUTANT_STATS_RELAY_HOOK
+#ifndef MUTANT_STATS_RELAY_HOOK
+            // The server's travel totals (stats.h): this server's own players' accepted samples only.
             if(!s.link&&config_.travelled)config_.travelled(s.id,s.area,at,bc::presenceFlags(u.presence),now);
 #endif
         }
@@ -641,6 +642,9 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
             send_(r.address,b.data(),b.size());++stats_.signalsSent;}
         return;}
     // A like.
+#ifdef MUTANT_STATS_RELAY_LIKE
+    if(config_.liked)config_.liked(s.id,k.target,k.serial);   // the mutant: counted before it is accepted
+#endif
     auto it=players_.find(k.target);
 #ifndef MUTANT_RELAY_SIGNAL_LIKE_ANY
     if(it==players_.end()||it->second.mode!=bc::Version||it->second.link||!s.nearby.count(k.target)||!it->second.shown.count(s.id))return refuse();
@@ -649,7 +653,9 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
     if(it==players_.end())return refuse();
 #endif
     s.signals.push_back(now);++stats_.signals;
-    if(config_.liked)config_.liked(s.id,k.target,k.serial);
+#ifndef MUTANT_STATS_RELAY_LIKE
+    if(config_.liked)config_.liked(s.id,k.target,k.serial);   // only an accepted like counts in the server's statistics
+#endif
     out.place=here;Buffer b=bc::encodeSignalled(out);send_(it->second.address,b.data(),b.size());++stats_.signalsSent;
 }
 

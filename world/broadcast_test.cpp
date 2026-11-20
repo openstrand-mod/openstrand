@@ -474,7 +474,10 @@ static Buffer signalRaw(uint64_t player,bc::SignalKind kind,uint32_t serial,uint
 // the one player it names, while he is near, shown the sender and within reach; one every 500 ms and 20 a minute;
 // nothing from an address that never said HELLO or in another's name.
 static void signalsRelay(){
-    Sim s;
+    // The server's statistics (stats.h) hear of each like the relay accepted, and of nothing else.
+    std::vector<std::tuple<uint64_t,uint64_t,uint32_t>> liked;RelayConfig config;
+    config.liked=[&](uint64_t from,uint64_t to,uint32_t serial){liked.emplace_back(from,to,serial);};
+    Sim s(config);
     // Bob near and shown Ann; Cy near but shown nobody; Di far away; Ed near and shown, but 80 m from Ann.
     auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{10,0,0});auto& c=s.add(3,"Cy",{20,0,0},buildOf(1),ds::GameBuild,bc::Show::Nobody);
     auto& d=s.add(4,"Di",{1000,0,0});auto& e=s.add(5,"Ed",{0,0,80});
@@ -511,6 +514,7 @@ static void signalsRelay(){
     s.step(600);s.raw(Stranger,signalRaw(1,bc::SignalKind::Ping,91,0,{0,0,0}));s.raw(c.address,signalRaw(1,bc::SignalKind::Ping,92,0,{0,0,0}));
     s.raw(d.address,signalRaw(2,bc::SignalKind::Like,93,1,{0,0,0}));
     CHECK(s.relay->stats().unknownSource==unknown+1&&s.relay->stats().spoofed==spoofed+2&&got(b)==toBob&&got(a)==0);
+    CHECK(liked.size()==1&&liked[0]==std::make_tuple(uint64_t(1),uint64_t(2),uint32_t(3)));
 }
 
 int main(){
