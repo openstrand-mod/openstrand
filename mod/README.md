@@ -112,6 +112,7 @@ config names the server instead:
 | `relay_mode` | `"pairs"` (default) or `"broadcast"`: how other players travel through the relay ("Other players", below); requires `relay`. Every player of a group uses the same mode: the server never puts players of different modes near each other |
 | `show_others` | `"everyone"` (default), `"friends"` or `"nobody"`: who of the players near this player the server shows him (broadcast only, sent in every HELLO; `world/README.md`, "How many players one player sees"). The server's own record of his choice, set from the launcher, comes first; `friends` needs a server with player keys. Requires `relay_mode` `"broadcast"`. A server from before this refuses a HELLO with anything but everyone |
 | `group_pings` | B pings where this porter stands, L likes the nearest other player within 25 m, through the broadcast relay ("Pings and likes in group play", below); requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`. Off by default; the launcher does not write it yet |
+| `group_signals`, `group_shout` | the players near who are down, caught by BTs or calling out, told in the info log by name, and their blood and stamina on their tags; with `group_shout` a call within 80 m voiced on the caller's body ("Signals of the players near in group play", below); `group_signals` has the rule of `group_pings`, `group_shout` needs it. Off by default; the launcher does not write them yet |
 | `slot` | still required (0..15), but no port is bound from it |
 | refused without `peer` | `role` other than `none`, `peer_slot`, `bind`, `partner` other than `off`, `join_at_host` and every `share_*` setting that is on: they need the partner and would silently do nothing |
 
@@ -1705,6 +1706,61 @@ keys (both were the partner path's keys, and L is live there), and that a ping f
 Not built: a ping where the porter looks (the server allows 300 m for it), and gestures. Others' bodies mirror their
 porters' animation controls in broadcast mode too, so a gesture the game plays on a porter may already show on his body
 here; whether it does is unknown until a live run looks, and nothing plays one on a key.
+
+## Signals of the players near in group play (`group_signals`, `group_shout`, off by default; built 2026-11-20, not run in a game)
+
+The partner path's "is down", "caught by BTs", "calls out", shout voice and vitals on the tag ("The partner is down or
+caught", "Shout, scan and vitals for the partner") for every player near. With `"group_signals": true` in a group config
+over the broadcast relay (the same rule as `group_pings`: `relay_mode` broadcast, `others`, `game_thread`,
+`puppet_probe`, no `peer`; `groupsignals.h`):
+
+- **No message of its own.** Every game already publishes its porter's presence flags Down, Caught and Call (`vitals.h`:
+  raised after 0.4 s of the state, a call held 1.5 s) and Rest, and the server copies presence to every player near
+  who is shown him. Nothing new travels, the server is unchanged, and no rate budget is shared with pings and likes.
+- **The info log**, by name, for each player near (shown here, within 300 m): "Ann is down.", "Ann is back on his
+  feet.", "Bob has been caught by BTs.", "Bob got free.", "Cee is calling out.". Each player's own edges: "up" and
+  "free" only close a line that was told; caught and then down is one story ("free" is not told while he is down); a
+  call at most once every 8 s per player. A player first seen while down is told down; one who goes out of reach is
+  forgotten without a line; one in a private room or cutscene keeps his state and is told nothing until he is shown
+  again. At most 12 lines a minute for everybody (an "up" or "free" is always told); this porter's own id never.
+  The lines go through the notices' queue (`notice.h`: one line every 2.5 s, at most four waiting, the oldest dropped).
+- **The tags** (with `partner_tag`): each player's blood and stamina after his name, "Ann  B90 S30 heavy unsteady", a
+  new text at most every 2 s per player (`signals.h` label and LabelPacer). This porter's own are published in the
+  presence bytes the core has for health and stamina (92 and 93, 255 when not sent; `../core/CORE.md`): a percent in
+  bits 0..6 (127 when not read) and "carrying too much" / "off balance" in bit 7 (the partner path's `Is_Loading_Over`
+  and `Unbalance_Rate` reads). They are read twice a second from the porter's status component (`S = *(entity +
+  0x54e0)`: blood `S+0xc0` of `S+0xc4`, stamina `S+0x110` of `S+0x104`; `game_offsets.md`, "Blood, stamina and battery:
+  the real values", live 2026-11-19), move only by 5 points or more (empty and full exactly), and a state counts after
+  0.6 s. A game that cannot read them sends 255 and shows nothing. Only with `group_signals`: the partner path's
+  presence is unchanged.
+- **`group_shout`** (needs `group_signals`): a call that starts within 80 m plays a voice line from the caller's body
+  here, with the partner path's voice call (`signals.h` VoiceApi: the game's "play this body's sentence", container
+  `partner_shout_voice`, 0 by default; refused for an entity that is not the body class), at most once every 4 s per
+  player and 12 a minute in all, only in play.
+- **The bodies' poses** were there before: a player who is down lies in the collapse, one caught by BTs is dragged,
+  one resting sits (`others.h` drive, from the same flags; `partner_poses`).
+
+Log lines: `SIGNALS on (group play): ...`, `SIGNALS gauges published: health byte H stamina byte S`, `SIGNALS from ID:
+LINE`, `SIGNALS tag ID: TEXT` (each change of a player's tag text), `SHOUT voiced on the body of ID, container N`, `SHOUT of ID not voiced: not in play|no body|voice unavailable|voice
+not found yet`, `SHOUT voice on (group play)`. The fake world's status has `group_signals` (`on`, `told`, `dropped`,
+`watched`, `voices`, `gauges`: the two bytes published, `voiced`: the players whose call was voiced).
+
+Tests: `groupsignals_test.cpp` (the bytes, the sender's steps and hold, the status reader, the lines and voices of the
+players near, the rate limits, the tags) with thirteen mutants (`GROUPSIGNALS_NOTHING`, `_HOLD`, `_STEP`, `_RATE`,
+`_RATE_LIMIT`, `_ECHO`, `_RANGE`, `_HIDDEN`, `_UNPAIRED`, `_FREE_DOWN`, `_CALL_GAP`, `_SHOUT_RANGE`, `_FORGET`); the
+config rule in `unit.cpp` (`CONFIG_GROUP_SIGNALS`); and `test_signals_group.py`: four fake-world games through the real
+`coop-world` (the fake porter's state and call set by `mod_test_set_vitals` and `mod_test_set_call`): Ann's gauges on
+her tag in Bob's game; Ann down and up, Bob caught and free, Cee calling, each told once and in order at the two others
+near, never in the player's own game, nothing at the far player's; Cee's call voiced on her body at Ann's and Bob's;
+the mutant build `fake-signals-group.so` (the others' flags never looked at) fails it. A second property puts a `coop-swarm --signals`
+stand-in beside one game (`../world/README.md`, "The relay"): its down, up, caught, free and call told by its name in
+order, its gauges on its tag ("Sam 1001  B80 S50"), its call voiced; the live smoke test uses the same stand-in.
+
+Not run in a game. A live run must check: the lines in the info log of the others near (a real down and a real call:
+the flags are live in the partner path), the gauges on the tag following a sprint and a fall, and whether the voice
+line plays from another player's body (the partner path ran the call without a fault but nobody judged what was heard;
+which container holds a call-out is not known). Not built: the Odradek scan for the players near (it needs a signal of
+its own through the server), and a marker for a player who is down.
 
 ## Shout, scan and vitals for the partner (`partner_shout`, `partner_scan`, `partner_vitals`, off by default)
 
