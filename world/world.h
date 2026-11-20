@@ -5,6 +5,7 @@
 // service or knows its keys. One World is one co-op group's shared world and is saved as one JSON document.
 #include "identity.h"
 #include "json.h"
+#include "link_events.h"
 #include <array>
 #include <cstdint>
 #include <deque>
@@ -205,6 +206,9 @@ public:
     // (a MULE down and how, a camp alarmed, a BT gone) and reads the others' since a version; each is kept an hour.
     Reply eventSay(const std::string& token,const std::string& body,int64_t now);
     Reply eventRead(const std::string& token,const std::string& since,int64_t now);
+    // Authenticated by Front's configured link key, with separate event-kind and object filters.
+    Reply linkEvents(const EventFilter&,const Filter&,const std::string& body,int64_t now) const;
+    void importEvents(const std::string& link,const std::string& server,const std::map<EventKey,LinkEvent>&,int64_t lease,int64_t now,const Filter& objectImport,const Filter& objectExport);
     // The owner's account key (identity::account of the host's launcher key; "" none): his signed calls are the
     // owner's actions in the API. Saved with the world.
     void setOwner(const std::string& account);
@@ -358,6 +362,10 @@ private:
     // leader: for an order's party, who said its start (only he may say its start or its end in failure again).
     struct Event { std::string by,leader;int64_t value=0,at=0;uint64_t stamp=0;std::vector<double> place,data; };
     std::map<std::tuple<std::string,int64_t,int64_t>,Event> events_;   // (kind, key, party: 0 but for orders)
+    struct LinkedEvents {std::string server;int64_t heard=0,lease=15;Filter objectImport,objectExport;std::map<EventKey,LinkEvent> entries;};
+    std::map<std::string,LinkedEvents> linkedEvents_; // isolated by configured link, never re-exported or saved
+    void appendLinkedEvents(json::Value& list,const std::string& player,uint64_t after,bool full,int64_t now) const;
+    bool linkedParty(const EventKey&,int64_t now) const;
     static bool orderKind(const std::string& kind){return kind=="order"||kind=="unit";}
     // A boss replay started and a replay boss's life last five minutes (a replay is joined from the private room soon
     // after it starts; a fight's life is said again while it runs).
