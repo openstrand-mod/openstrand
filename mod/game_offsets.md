@@ -797,6 +797,23 @@ sends a capped summary (item, slot, stack, level, count) as CARGO events of type
 summary and only logs it (`CARRY partner shows ...`); it never makes or moves a record. Unconfirmed live: the whole
 chain, the stack order, and the slot types seen for a back carry and a hand carry.
 
+### Handing cargo over: the calls it relies on (2026-11-20, from the records above; nothing new read or called)
+
+`mod/handover.h` (`group_handover`) takes a case out of the giver's load and makes it in the taker's. What it relies on,
+and how sure each piece is:
+
+| Step | Call | Evidence | Confidence |
+|---|---|---|---|
+| which case the giver holds | `carry::readCarried` (the carrier chain above: slot `+1` type 6/7 a hand, 1 the back; stack and level order) | the chain read live 2026-11-09 for the partner's cases; hand slots seen only through the lab `hand` command | medium (the stack order bottom-first is assumed) |
+| that it may go | record `+20` kind 7, `+b0` mission 0, `+21` location 2 | live 2026-11-07 (kind, location), 2026-11-14 (mission) | high |
+| out of the giver's load | `DeleteBaggage` (2cd6d40) with the record's index | live 2026-11-07 on a crate in the world (location 1); the queue loop (2c95540) takes location 1, 2 or 8, so a carried record (2) is accepted statically | medium: never run on a carried record; whether the carrier's slot and stack are emptied with it is unknown |
+| into the taker's load | `CreateAndAddBaggageToPlayer` (2cd6a60) with the item hash, `false` | live 2026-11-03: a record was added | low to medium: where the case lands (back, hand), the weight check and what a full load does are unknown; the mod waits 8 s for a new record of the item |
+| else at his feet | `CreateBaggage` (2cd6b20) with the hash and a transform | live since 2026-11-03 (shared cargo, test mode) | high |
+
+Each is called on the game thread and checked by its signature first (`double.cpp`: `nativeCargoDelete`,
+`nativeCargoGive`, `nativeCargoCreate`). An order's case is never handed over (`mod/README.md`: its order is in the
+giver's save), so the order fields of a record are not written by this feature.
+
 ## Outfit (2026-11-03, read-only)
 
 The double has no backpack or hood (the backpack is now copied onto the own body: "Gear on the partner body"). The

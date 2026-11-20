@@ -100,6 +100,9 @@ struct Config {
     bool groupEnemies=false;
     bool groupReplays=false;     // group_replays: Boss Battle replays started together and one boss life (groupreplay.h); with group_enemies
     bool groupPings=false;       // group_pings: B pings where this porter stands, L likes the nearest other player (grouppings.h)
+    // group_handover: H hands the cargo this porter holds to the nearest other player, and takes what one offers him,
+    // the server deciding each step (handover.h); handover_key: that key (a virtual-key code, H by default).
+    bool groupHandover=false;unsigned handoverKey=0x48;
     bool groupOrders=false;      // group_orders: standard orders taken together by the players at one terminal, through the server (grouporders.h)
     bool groupRoads=false;       // group_roads: the others' paver materials the server names given into this game's pavers (roadshare.h)     // group_enemies: MULEs down and camps alarmed shared through the server (groupevents.h)      // others_carts: the floating carriers other players tow, sent and shown (carts.h)   // others_vehicles: other players' trucks and bikes shown, and ridden along (othervehicles.h)   // group_cargo: cargo set down shared through the server (groupcargo.h)
     // With online_server and strand_token: the structures this player's save already holds are offered to that server,
