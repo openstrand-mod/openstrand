@@ -772,5 +772,5 @@ Twenty-seven mutants must fail it: `BCAST_WIRE_VERSION`, `BCAST_WIRE_LENGTH`, `B
 fails the 200 ms case without loss: p95 0.06 m, shown past the newest sample 81 % of the time), `BCAST_CLIENT_ROSE`,
 `BCAST_CLIENT_STREAM`, `BCAST_CLIENT_JUMP`, `BCAST_WIRE_SHOW`, `BCAST_WIRE_FIGHT`, `BCAST_CLIENT_FIGHT_SOURCE`,
 `BCAST_CLIENT_FIGHT_ORDER`, `BCAST_WIRE_MARK`, `BCAST_CLIENT_MARK_RATE`, `BCAST_CLIENT_MARK_STRANGER`, `BCAST_WIRE_SIGNAL`,
-`BCAST_CLIENT_SIGNAL_RATE`, `BCAST_CLIENT_SIGNAL_TARGET`. The server's side and both sides together are tested in `world/` (README
+`BCAST_CLIENT_SIGNAL_RATE`, `BCAST_CLIENT_SIGNAL_TARGET`, `BCAST_STATS_ALONE` (presence alone only with `soloPresence`, and no animation). The server's side and both sides together are tested in `world/` (README
 there, "Broadcast mode").

@@ -199,6 +199,9 @@ int main() {
        assert(refused(withKeys(online,"\"server_world\":\"a1b2c3d4\""))&&refused(withKeys(game,"\"server_world\":\"a1b2c3d4\",\"strand_token\":\"abc\""))&&refused(withKeys(online,"\"server_world\":\"a1\",\"strand_token\":\"abc\""))&&refused(withKeys(online,"\"server_world\":\"a b c d\",\"strand_token\":\"abc\"")));}
       {auto said=mod::parseConfig(withKeys(online,"\"chat\":true,\"strand_token\":\"abcDEF123\""));assert(said.chat&&!said.strandNotices);
        assert(refused(withKeys(online,"\"chat\":true"))&&refused(withKeys(game,"\"chat\":true,\"strand_token\":\"abc\"")));}
+      // Player statistics (playerstats.h): off by default; the server and its token, nothing else.
+      {auto counted=mod::parseConfig(withKeys(online,"\"player_stats\":true,\"strand_token\":\"abcDEF123\""));assert(counted.playerStats&&!counted.chat&&!mod::parseConfig(online).playerStats);
+       assert(refused(withKeys(online,"\"player_stats\":true"))&&refused(withKeys(game,"\"player_stats\":true,\"strand_token\":\"abc\""))&&refused(withKeys(online,"\"player_stats\":1,\"strand_token\":\"abc\"")));}
       auto told=mod::parseConfig(withKeys(online,"\"strand_notices\":true,\"strand_token\":\"abcDEF123\""));
       assert(told.strandNotices&&told.strandToken=="abcDEF123"&&!mod::parseConfig(online).strandNotices&&!told.notices);
       assert(refused(withKeys(game,"\"strand_notices\":true,\"strand_token\":\"abc\"")));                  // no online server

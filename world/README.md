@@ -797,6 +797,7 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
 | `enemies` | `on`, `off` | on | off | on |
 | `free_build` | `off`, `on` | off | off | off |
 | `test_mode` | `off`, `on` | off | off | off |
+| `stats` | `everyone`, `own` | everyone | own | own |
 
 - `join`: recorded and shown, nothing more yet (there are no invitations).
 - `build`: whose uploads are shared. `members` are the players the owner marked (`player-set ... member=yes`); anyone
@@ -838,6 +839,8 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
   with the rules before his game starts and writes the mod's `test_mode` into the game's config. Its line in words
   (`on`): "Test mode: unlimited materials (U), stamina and blood for everyone here. For testing: the game does not play
   as it should." A world file from before it is off; a `coop-world` from before it refuses a world file that has it.
+- `stats`: whose player statistics a game is shown ("Player statistics", below): `everyone` the leaderboards with the
+  others' names and totals, `own` only the player's own totals. A world file from before it shows everyone's.
   Set it with `--policy-set test_mode=on` (or `coop-world policy --set test_mode=on`, or the Server owner window).
 
 ### The players' choices
@@ -1657,34 +1660,48 @@ crash marker and a small minidump. See [shared diagnostics](../common/README.md)
 
 ## Player statistics
 
-Built and tested without a game; not run live. `GET [/PREFIX]/coop/stats` takes the mod's notice token in
-`X-Coop-Token`. It returns `format:1`, `others`, `top:5` and `boards`: each has `stat`, `label`, the top five
-`leaders` (`name`, `value`, `rank`, `own`), and the requesting player's `me` line even outside the top five.
-There are no account keys, tokens, addresses, coordinates or Steam ids in this answer.
+Built and tested without a game; not run live. The server counts, for each player, what it accepts from him, and the
+game shows the totals on the server page (P, `../mod/README.md`, "Players on the server page").
 
-The policy setting `stats=everyone|own` controls visibility: friends defaults to `everyone`; solo and public default
-to `own`. Under `own`, leaders are empty and the own line has rank zero (no information about other players).
-Change it with `coop-world policy --data world.json --set stats=everyone`, or the owner's existing policy API.
-The P server page reads this route with the launcher-issued notice token; older servers still show their policy.
+**The route.** `GET [/PREFIX]/coop/stats` with the mod's notice token in `X-Coop-Token` (no token, a wrong or idle one:
+403; any other method: 404). The answer: `format` 1, `others` (whether other players are shown), `top` (5) and
+`boards`, one a statistic in a fixed order, each with `stat` (its key), `label` (its name in words), `leaders` (the top
+five: `name`, `value`, `rank`, `own`) and `me` (the asking player's line, also outside the top five, with his rank).
+Banned players are left out. Nothing in it is an account key, a token, an address, a place or a Steam id: the names are
+the display names players already see here.
 
-Counters start at zero on upgrade and belong to this server, rather than a player's ordinary save. Accepted reports
-count orders taken together, successful deliveries together and individual units handed in, structures uploaded,
-reports of structures raised to each level 1–3, likes given/received on local structures and pavers and accepted nearby player likes, road material
-amounts, cargo set down/taken and MULEs downed (including defeat kind zero). Structure deletions and withdrawals do
-not subtract from lifetime totals. Imported structures and pre-existing likes do not inflate the counters. A newly
-offered older structure counts as an upload; its original build time and initial level are unknown. Orders completed
-alone and events the mod does not report are unknown. Counts describe accepted reports, not an anti-cheat ranking.
+**Who sees what.** The policy's `stats`: `everyone` (the friends preset) shows the leaderboards; `own` (the solo and
+public presets) gives empty `leaders` and rank 0, so the answer says nothing about anybody else. Set it with
+`coop-world policy --data world.json --set stats=own`, or through the owner's policy call.
 
-Walking/driving distance (centimetres) and active time (milliseconds) use accepted broadcast presence samples.
-Player keys (`identity=keys`) are required for travel and nearby player likes to bind relay ids to accounts; display names are never used to guess.
-The mod sends presence without animation at most twice a second while alone, so meeting somebody is not required.
-Travel skips gaps over five seconds, area changes, private-room/teleport flags, changes between foot and vehicle,
-and implausible speeds (15 m/s walking, 100 m/s driving). Time covers contiguous reported world presence, excluding
-menus, disconnections and private rooms. Travel baselines are not saved: a restart does not join two journeys.
+**What is counted** (keys in `stats.h`): `orders_taken` (orders this player started for a party, `…/coop/events` kind
+`order` value 1: only the one who takes it says so), `deliveries` (orders given in with success, value 2: every member
+says so), `units_delivered` (kind `unit`), `structures_built` (each `createObject` accepted, also an older structure
+offered from a save), `level_1` to `level_3` (kind `level`: the highest level a player reported for each structure),
+`likes_given` and `likes_received` (likes on structures and pavers given here, and likes between players near each other
+through the relay), `road_materials` (paver materials accepted from `devoteHighwayResources`), `cargo_set_down` and
+`cargo_taken` (`…/coop/cargo`), `mules_downed` (kind `mule`), and from the relay `walked_cm`, `driven_cm` and
+`played_ms`. Totals only grow: removing a structure takes nothing off. Structures imported from a linked server, and
+likes they arrived with, count for nobody. Order, unit, MULE and level reports and likes between players are counted
+once each (a replay marker per report); a gateway like or a material delivery the game sends again counts again, as the
+gateway itself counts it.
 
-Storage is fixed counters per existing player (bounded by `MaxAccounts`), each saturating at 10^12, plus at most 256
-replay markers per player for order/unit/MULE/level events and nearby likes. Both are saved in the player's `stats` field in the world
-file; malformed counters/markers refuse loading. Marker eviction bounds memory: a very old report replayed after
-its marker is evicted may count again. Gateway likes/material deliveries and cargo placements retain their existing
-retry semantics; they have no extra transaction id. No travel tracks are retained or exported to linked servers.
-Tests: `stats_test.cpp`, `broadcast_test.cpp`, and the stats mutants in `make test`.
+**Travel and time.** Taken from the broadcast relay's presence samples, under `identity=keys` only (that is what binds a
+relay id to an account; a display name is never used to guess). With `player_stats` the mod sends its presence to the
+relay twice a second while nobody is near too (no animation), so a player alone is counted. A step counts when it
+follows the last within five seconds, in the same area, with neither in a private room nor a teleport, and not between
+foot and vehicle; on foot at most 15 m/s, driving at most 100 m/s, or the step is dropped. `played_ms` is the time
+between counted samples: time in the world with the relay, not menus, disconnections or private rooms. Where a player
+was is never kept: the last sample is in memory only, so a restart starts a new journey.
+
+**Storage.** Sixteen counters a player (players are bounded by `MaxAccounts`), each stopping at 10^12, and at most 256
+replay markers a player (the oldest goes first, so a report replayed after its marker went counts again). Both are saved
+in the player's `stats` in the world file; a counter or marker out of range refuses the file. A world file from before
+has none: every total starts at zero, so totals are what this server saw, not a save's whole history. Statistics are not
+exported to linked servers.
+
+Tests: `stats_test.cpp` (counters, replay markers, saturation, travel, the route, privacy, saving), `broadcast_test.cpp`
+(the relay's presence hook) and `../core/tests/broadcast.cpp` (presence alone); mutants `STATS_TOKEN`, `STATS_PRIVACY`,
+`STATS_REPLAY`, `STATS_SATURATE`, `STATS_TRAVEL_GAP`, `STATS_TELEPORT`, `STATS_SAVE`, `STATS_RELAY_HOOK`,
+`BCAST_STATS_ALONE`. Unknown: whether the presence flags for a vehicle and a private room are set as `stats.cpp` reads
+them in every case, so the walked and driven totals were never compared with what a porter did.
