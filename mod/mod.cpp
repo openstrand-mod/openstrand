@@ -66,6 +66,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "hudmarkers.h"
 #include "bodylod.h"
 #include "grouppings.h"
+#include "gestures.h"
 #include "reptrace.h"
 #include "repguard.h"
 #include "serverworld.h"
@@ -1219,6 +1220,71 @@ struct Runtime final:ds::Transport {
                 else note(client.online()?"LIKE not sent: at most one signal every 500 ms and 20 a minute\n":"LIKE not sent: offline\n");}
         }
     }
+    // --- Gestures (gestures.h): opt-in `gestures`. NumPad 1-5 send this porter one of the player messages that start the
+    // game's own in-game gesture action, on the game thread (the script export's way); nothing else is written. His
+    // mirrored animation controls (controls.h) carry the gesture to the partner's and the other players' games. A press is
+    // refused while he is not in play, while his controls are unreadable or show him busy, and beyond the pace; the watch
+    // logs whether the game played it and the type it set.
+    std::optional<mod::gestures::Api> gestureApi;Background<mod::gestures::Api> gestureJob;bool gestureTried=false,gesturesNoted=false;
+    std::array<mod::marker::KeyEdge,mod::gestures::Count> gestureEdges;mod::gestures::Pacer gesturePacer;mod::gestures::Watch gestureWatch;
+    mod::controls::Binding gestureBinding;mod::gestures::Seen gestureSeen;uint64_t gesturesRequested=0,gesturesRefused=0,gesturesPlayed=0,gesturesMissed=0,gesturesSeen=0;float gestureLastType=-1;
+#ifdef MOD_FAKE_NETWORK
+    int fakeGesture=-1;uint64_t fakeGestureAt=0,fakeGestureNow=0;   // the fake world's porter plays a requested gesture for 1.2 s
+#endif
+    bool gestureApiReady(){
+#ifndef MOD_FAKE_NETWORK
+        if(!gestureTried){auto* sp=&*sampler;if(!gestureJob.ready([sp]{return mod::gestures::nativeApi(*sp);}))return false;
+            gestureTried=true;
+            try{gestureApi=gestureJob.job.get();note("GESTURES the game's gesture messages found\n");}
+            catch(const std::exception& e){note((std::string("GESTURES unavailable: ")+e.what()+"\n").c_str());}}
+#else
+        if(!gestureApi){mod::gestures::Api a;
+            a.send=[this](uint32_t message,int32_t arg){for(size_t i=0;i<mod::gestures::Count;++i){auto& g=mod::gestures::Table[i];
+                if(g.message==message&&g.arg==arg){fakeGesture=int(i);fakeGestureAt=fakeGestureNow;return true;}}return false;};
+            gestureApi=a;}
+#endif
+        return gestureApi.has_value();
+    }
+    void tickGestures(uint64_t now){
+        if(!config.gestures||!sampler)return;
+        if(!gesturesNoted){gesturesNoted=true;note("GESTURES on: NumPad 1-5 play the game's in-game gestures on this porter\n");}
+        auto anchor=anchorNow();
+#ifndef MOD_MUTANT_GESTURES_EVENT
+        const bool play=cache.available&&!cache.gated&&!inEvent&&anchor.entity&&anchor.pose.available;
+#else
+        const bool play=cache.available&&!cache.gated&&anchor.entity&&anchor.pose.available;
+#endif
+        const bool ready=play&&gestureApiReady();
+        mod::gestures::Situation s;s.inPlay=play;std::array<float,ds::AnimationFloats> floats{};
+#ifndef MOD_FAKE_NETWORK
+        if(play)s.controlsRead=mod::controls::readPorter(*sampler,anchor.entity,animatorVtable,gestureBinding,s.held,floats);
+#else
+        fakeGestureNow=now;s.controlsRead=play;
+        if(fakeGesture>=0&&now-fakeGestureAt<1200){
+            auto find=[](const char* const* names,unsigned n,const char* name){for(unsigned i=0;i<n;++i)if(names[i]&&!std::strcmp(names[i],name))return i;return n;};
+            mod::controls::setBit(s.held,find(mod::controls::BoolNames,mod::controls::BoolCount,"Is_InGameGesture"),true);
+            floats[find(mod::controls::FloatNames,mod::controls::FloatCount,"InGameGesture_Type")]=std::max(0.f,mod::gestures::Table[size_t(fakeGesture)].type);}
+#endif
+        if(s.controlsRead)if(auto o=gestureWatch.sample(s.held,floats,now)){
+            if(o->played){++gesturesPlayed;gestureLastType=o->type;}else ++gesturesMissed;
+            note((mod::gestures::line(*o)+"\n").c_str());}
+        for(size_t i=0;i<mod::gestures::Count;++i){auto& g=mod::gestures::Table[i];
+            if(!gestureEdges[i].pressed(keyFree(g.key)&&modKey(g.key),now))continue;
+            const std::string name="GESTURE "+std::to_string(i+1);
+            if(play&&!ready){++gesturesRefused;note((name+(gestureTried?" refused: the game's gesture messages are unavailable\n":" refused: the game's gesture messages are not found yet\n")).c_str());continue;}
+            auto d=mod::gestures::decide(g,s,gesturePacer,now);
+            if(!d.request){++gesturesRefused;note((name+" refused: "+d.why+"\n").c_str());continue;}
+            if(!gestureApi->send(g.message,g.arg)){++gesturesRefused;note((name+" refused: the game has no player to take it\n").c_str());continue;}
+            ++gesturesRequested;gestureWatch.requested(int(i),now);
+            std::ostringstream o;o<<name<<" asked (message 0x"<<std::hex<<g.message<<std::dec<<", argument "<<g.arg<<", request "<<unsigned(g.kind)<<")\n";note(o.str().c_str());
+        }
+        // The other players' gestures, for the log only (their bodies play them through the mirror): who, the type, the body.
+        for(auto& o:othersShown){if(!o.animation)continue;
+            if(auto type=gestureSeen.feed(o.id,o.animation->animation)){++gesturesSeen;
+                std::ostringstream m;m<<"GESTURE seen from "<<(o.name.empty()?"player "+std::to_string(o.id):o.name)<<": InGameGesture_Type "<<*type;
+                if(otherBodies)if(auto e=otherBodies->entity(o.id))m<<" (body 0x"<<std::hex<<e<<std::dec<<")";
+                m<<"\n";note(m.str().c_str());}}
+    }
     // --- Shout, scan and vitals for the partner (signals.h). Each key covers both directions: what this porter does
     // is sent, and what the partner does is shown. `puppet.ride` "voice N", "pulse" and "vitals" try one piece alone.
     std::vector<ds::CargoEvent> signalIn;mod::signals::EventSender signalTx;mod::signals::EventReceiver signalRx;
@@ -1823,7 +1889,7 @@ struct Runtime final:ds::Transport {
             else if(verb=="at"){helpPage->close();helpPage->place=p;std::ostringstream o;o<<"HELP at "<<p.pivot<<" "<<p.x<<" "<<p.y<<"\n";note(o.str().c_str());}
             else if(verb=="show"||verb=="hide")helpHeld=verb=="show";
         }
-        mod::help::Facts f;f.ping=pingKey?pingKey:(config.groupPings&&crowd?mod::grouppings::PingKey:0);f.like=partnerMode()||(config.groupPings&&crowd);f.likeNear=!partnerMode()&&config.groupPings&&crowd;f.ride=ride?config.passengerKey:0;f.route=config.routeRecordKey;
+        mod::help::Facts f;f.ping=pingKey?pingKey:(config.groupPings&&crowd?mod::grouppings::PingKey:0);f.like=partnerMode()||(config.groupPings&&crowd);f.likeNear=!partnerMode()&&config.groupPings&&crowd;f.gestures=config.gestures;f.ride=ride?config.passengerKey:0;f.route=config.routeRecordKey;
         f.materials=config.testMode.on?config.testMode.materialsKey:0;f.story=config.storyResync!="off"?config.storyKey:0;f.debug=config.testMode.on&&debugMenu?mod::debugmenu::Key:0;f.server=infoScreen&&infoKeyFree()?mod::serverinfo::Key:0;f.chat=chatBox&&chatLink&&chatLink->counters().on&&keyFree(mod::chat::Key)?mod::chat::Key:0;
         helpPage->tick(helpHeld||modKey(mod::help::Key),cache.available&&!cache.gated&&gameEvent&&!gameEvent(),f,now);
     }
@@ -4612,6 +4678,7 @@ struct Runtime final:ds::Transport {
             stage="likes";stages.enter("likes",mod::nowUs());
             if(twin&&gameContext)tickLikes(now);
             if(gameContext)tickGroupPings(now);
+            if(gameContext)tickGestures(now);
             stage="signals";stages.enter("signals",mod::nowUs());
             if(twin&&gameContext)tickSignals(now);
             stage="online";stages.enter("online",mod::nowUs());
@@ -5480,6 +5547,8 @@ unsigned mod_status(char* out,unsigned cap) {
           <<",\"likes_sent\":"<<r.groupLikesSent<<",\"likes_given\":"<<r.groupLikesGiven<<",\"hud\":[";
          for(uint32_t i=0;i<hud.count;++i)o<<(i?",":"")<<"{\"id\":"<<hud.marks[i].id<<",\"at\":["<<hud.marks[i].x<<","<<hud.marks[i].y<<","<<hud.marks[i].z<<"]}";
          o<<"]}";}
+        o<<",\"gestures\":{\"on\":"<<(r.config.gestures?"true":"false")<<",\"asked\":"<<r.gesturesRequested<<",\"refused\":"<<r.gesturesRefused
+         <<",\"played\":"<<r.gesturesPlayed<<",\"not_played\":"<<r.gesturesMissed<<",\"last_type\":"<<r.gestureLastType<<",\"seen\":"<<r.gesturesSeen<<"}";
         {auto& k=r.offerer.counters();
          o<<",\"offer_strand\":{\"on\":"<<(k.on?"true":"false")<<",\"asked\":"<<k.asked<<",\"uploaded\":"<<k.uploaded<<",\"sent_again\":"<<k.recreated<<",\"refused\":"<<k.refused
           <<",\"no_answer\":"<<k.timedOut<<",\"not_queued\":"<<k.unqueued<<",\"gone\":"<<k.gone<<",\"left_out\":"<<k.left<<",\"stopped\":"<<(k.broken?"true":"false")<<"}";}
