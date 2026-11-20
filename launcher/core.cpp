@@ -142,6 +142,11 @@ std::string config(const Session& s) {
 #else
             +",\"build_received\":true"
 #endif
+#ifndef MUTANT_GROUP_NO_BUILD_SOCIAL
+            // and they show their builder's name and likes, a like given to his reaches him at once (../mod/README.md,
+            // "Builder names and likes on received structures")
+            +std::string(s.buildReceived?",\"build_social\":true":"")
+#endif
 #endif
 #ifndef MUTANT_GROUP_NO_VEHICLES
             +",\"others_vehicles\":true"   // other players' trucks and bikes, and riding along (J)

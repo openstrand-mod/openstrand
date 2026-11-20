@@ -102,6 +102,7 @@ config names the server instead:
 | `online_server` (group) | `http://SERVER:PORT/KEY/auth/ds`; on a server that takes player keys `http://SERVER:PORT/KEY/t/TICKET/auth/ds`, with the sign-in ticket the launcher took (good for 30 minutes until the game signs in). The mod passes the address on as it is |
 | `strand_notices`, `strand_token` | with `online_server`: lines in the game's info log about this player's builds on the server, read with the notice token the launcher took ("Strand notices", below); the launcher writes both |
 | `build_received` | with `online_server`: other players' structures that server hands the game are built at once, without the game's range, placement and area checks ("Received structures built", below); off by default; the launcher writes it in group play from its setting (on unless the player turns it off); live: served bridges are built straight from the answer; received rain shelters were still removed before the area check was skipped (2026-11-17, not run since) |
+| `build_social` | with `build_received` and `game_thread`: the structures built at once carry their builder's name and the server's like count, and the game reads its like history every 3 s, so likes others give reach the builder at once ("Builder names and likes on received structures", below); off by default; the launcher writes it whenever it writes `build_received` on; not run in a game |
 | `offer_strand` | with `online_server` and `strand_token`: the structures this player's save already holds are offered to that server through the game's own upload, one at a time, while the server says his older strand may be ("Offering your existing strand", below); off by default; the launcher writes it on in group play with `strand_token`, so the player's `offer_old` on that server decides; live: all 26 own structures of an Episode 3 save offered in about 3 minutes |
 | `help_page` | hold F1: the co-op keys on the game's common telop ("The F1 page", below). The launcher turns it on |
 | `chat` | Y: text chat through the server ("Text chat", below); requires `online_server` and `strand_token`. The launcher turns it on with the notice token |
@@ -1007,10 +1008,40 @@ the Net copies only, a 3 m box around it. Under a world that is the server's the
 stand, the save leaves them out, and the next load builds them again.
 
 The log says `LIVEBUILD on`, `LIVEBUILD read …`, `LIVEBUILD built ID type T record R at …`, `LIVEBUILD removed …` and
-`LIVEBUILD given up: …`. Not covered: upgrades and materials put into another player's structure, likes, the builder's
-name over the copy (the record has no creator), and a second record if the game later makes its own from
+`LIVEBUILD given up: …`. Not covered: upgrades and materials put into another player's structure (names and likes:
+`build_social`, next section), and a second record if the game later makes its own from
 `findQpidObjects` (counted: `LIVEBUILD records with one online id twice`). `livebuild.h`; tests `livebuild_test.cpp`,
 mutants `BRIDGE`, `ROTATION`, `FULL_KEEPS`, `REMOVED_KEPT`, `REMOVE_OWN`, `FAR`, `RETRY_AT_ONCE`.
+
+## Builder names and likes on received structures (`build_social`, off by default; built 2026-11-21, not run in a game)
+
+The game's own copies of other players' structures show the builder's name and likes on their hologram; the copies
+`build_received` makes at once had neither, as the game makes them with an online id and no creator. With
+`build_social` (needs `build_received`; the launcher writes both), on the game thread at the live build's step (once a
+second), for each copy the server listed: the mod checks the record again (a Net copy, built or under construction,
+the same record id and exactly the server's online id; never the player's own or the game's), gives it the server's
+builder (`c`, the game's own user lookup, the same as for a structure the game asks for itself) with the name the
+server says (`builder_name`: the player's name, "Name · Home" for a linked server's, "Name · collection"), makes the
+game's like record for it, and sets its like total to the server's `lp`. Each copy is done once and again only when
+the server's name or likes change or the game rebuilt the record (a load), so a quiet world makes no calls.
+`../world/README.md` "What others build, at once": a like changes the object's version, so the next read (3 s) brings
+the new count to every game.
+
+Likes given to a player's structures reach him through the game's own path: the server keeps each like in his like
+history and his game asks for it (`getLikeHistory`), awards it with the counter popup and writes the named "received
+likes" line in the info log, as with the official servers. The game asks at a pace from its settings; with
+`build_social` the mod changes that one instruction, before the game signs in, to every 3 s (`game_offsets.md`,
+"Builder names and likes on live-built copies"; ten bytes compared first, and put back if a write stops part way). The award is the game's own, so it is
+never counted twice and his save keeps it.
+
+The log says `STRUCTURE SOCIAL native like history every 3 s`, `STRUCTURE SOCIAL native builder names and likes on`,
+`STRUCTURE SOCIAL ID record R builder C "NAME" likes N user U key K` when one is given or its likes change, and
+`STRUCTURE SOCIAL not applied to ID …` once per copy refused. Not covered: the likes of a copy that is the game's own
+(it reads those from the server itself), and likes when the game's own sign-in is down (the history is read by the
+game's online code; the copies and their names do not need it). `structure_social.h`; tests
+`structure_social_test.cpp` (the identity checks, the memo, the instruction change interpreted), the `livebuild_test.cpp`
+answer, mutants `CODE`, `PACE`, `HALF`, `OWN`, `ID`, `BIND`, `LIKES`, `STALE`, `REPEAT`, `PARSE` and the config mutant
+`CONFIG_BUILD_SOCIAL`.
 
 ## Cargo in group play (`group_cargo`; the server's rule `cargo`; live once, 2026-11-20)
 

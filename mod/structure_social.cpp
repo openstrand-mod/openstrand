@@ -19,10 +19,15 @@ bool patchHistory(uint64_t base,const Read& read,const Write& write){
 #ifdef MUTANT_SOCIAL_PACE
     return true;
 #else
-    return write(base+HistoryPace,after.data(),after.size());
+    if(write(base+HistoryPace,after.data(),after.size()))return true;
+    // A write that stopped part way would leave a broken instruction: put the game's bytes back.
+#ifndef MUTANT_SOCIAL_HALF
+    write(base+HistoryPace,before.data(),before.size());
+#endif
+    return false;
 #endif
 }
-bool apply(const discovery::Sampler& s,const own_strand::Structure& st,const Metadata& m,const Calls& calls){
+bool apply(const discovery::Sampler& s,const own_strand::Structure& st,const Metadata& m,const Calls& calls,Memo* memo){
     if(!st.record.object||st.online.empty()||m.creator.empty()||m.creator.size()>64||m.creator.find('\0')!=std::string::npos||m.name.size()>128||m.name.find('\0')!=std::string::npos||m.likes<0||m.likes>999999999)return false;
     const uint64_t o=st.record.object;uint8_t state=0,owner=0;uint32_t id=0,creator=0,chars=0;uint64_t str=0;
     if(!s.read(o+0x30,&id,4)||!s.read(o+0x36,&state,1)||!s.read(o+0xb2,&owner,1)||!s.read(o+0xb4,&creator,4)||!s.read(o+0xb8,&str,8))return false;
@@ -34,6 +39,18 @@ bool apply(const discovery::Sampler& s,const own_strand::Structure& st,const Met
 #ifndef MUTANT_SOCIAL_ID
     if(online!=st.online)return false;
 #endif
+    uint32_t keyNow=0;if(!s.read(o+0x3c,&keyNow,4))return false;
+    if(memo){auto d=memo->find(st.online);
+#ifndef MUTANT_SOCIAL_STALE
+        const bool sameLikes=d!=memo->end()&&d->second.social.likes==m.likes;
+#else
+        const bool sameLikes=true;
+#endif
+#ifndef MUTANT_SOCIAL_REPEAT
+        if(d!=memo->end()&&d->second.object==o&&d->second.creator==creator&&d->second.key==keyNow&&keyNow&&
+           d->second.social.creator==m.creator&&d->second.social.name==m.name&&sameLikes)return true;
+#endif
+    }
     uint32_t user=calls.user(m.creator,m.name);if(!user)return false;
     // User 1 is always the local porter, never the builder of a Net copy (including collections handed back).
     if(user==own_strand::Self){calls.release(user);return false;}
@@ -45,10 +62,13 @@ bool apply(const discovery::Sampler& s,const own_strand::Structure& st,const Met
     calls.release(user);
     if(!bound)return false;
 #ifndef MUTANT_SOCIAL_LIKES
-    return calls.likes(o,uint32_t(m.likes));
-#else
-    return true;
+    if(!calls.likes(o,uint32_t(m.likes)))return false;
 #endif
+    if(memo){Done d;d.object=o;d.social=m;
+        if(!s.read(o+0xb4,&d.creator,4)||!s.read(o+0x3c,&d.key,4))return true;   // applied; just not remembered
+        if(memo->size()>=MemoMax&&!memo->count(st.online))memo->clear();
+        (*memo)[st.online]=std::move(d);}
+    return true;
 }
 Calls nativeCalls(discovery::Sampler& s){
 #ifndef _WIN32

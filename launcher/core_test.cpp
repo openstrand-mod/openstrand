@@ -170,7 +170,8 @@ int main(int argc,char** argv) {
         check(hc.helpPage&&hc.serverInfo,"a group game has the hold-F1 page and the server page");
         // Other players' structures built when they arrive: the player's setting, on unless he turned it off.
         check(hc.buildReceived,"a group game builds other players' structures when they arrive");
-        {auto off=h;off.buildReceived=false;check(!mod::parseConfig(launcher::config(off)).buildReceived,"unless the player turned it off");}
+        check(hc.buildSocial,"and shows their builders' names and likes");
+        {auto off=h;off.buildReceived=false;auto oc=mod::parseConfig(launcher::config(off));check(!oc.buildReceived&&!oc.buildSocial,"unless the player turned it off");}
         // Test mode in group play: the server's rules, never the player's own Settings choice.
         check(!hc.testMode.on,"no test mode unless the server's rules say so");
         check(!hc.freeBuild,"no free build unless the server's rules say so");

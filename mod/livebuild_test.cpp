@@ -47,6 +47,14 @@ static void answers(){
 static Piece piece(const std::string& id,double x){Piece p;p.id=id;p.type=26;p.at.position={x,0,0};return p;}
 static Answer full(std::vector<Piece> ps,const std::string& v="e-1"){Answer a;a.read=true;a.full=true;a.version=v;a.pieces=std::move(ps);return a;}
 static Seen seen(const std::string& online,uint8_t owner=2){Seen s;s.online=online;s.owner=owner;s.state=2;return s;}
+// The builder and likes the server says now are what find() gives (a like re-lists the object in a changes read).
+static void social(){
+    Plan plan;auto p=piece("lA",1);p.social={"zygo_x","Ann",2};plan.take(full({p}));
+    CHECK(plan.find("lA")&&plan.find("lA")->social.likes==2&&plan.find("lA")->social.name=="Ann"&&!plan.find("lB"));
+    Answer changed;changed.read=true;changed.version="e-2";p.social.likes=5;changed.pieces={p};plan.take(changed);
+    CHECK(plan.find("lA")&&plan.find("lA")->social.likes==5);
+    Answer gone;gone.read=true;gone.version="e-3";gone.removed={"lA"};plan.take(gone);CHECK(!plan.find("lA"));
+}
 static std::vector<std::string> ids(const std::vector<Piece>& ps){std::vector<std::string> out;for(auto& p:ps)out.push_back(p.id);return out;}
 static void plan(){
     const std::array<double,3> here{0,0,0};
@@ -85,7 +93,7 @@ static void plan(){
     Answer none;q.take(none);CHECK(q.since()=="e-2");
 }
 int main(){
-    kinds();rotation();answers();plan();
+    kinds();rotation();answers();plan();social();
     if(failures){std::fprintf(stderr,"%u livebuild oracle failures\n",failures);return 1;}
     std::puts("livebuild oracles passed");return 0;
 }
