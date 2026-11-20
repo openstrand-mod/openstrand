@@ -956,9 +956,9 @@ markers shared"; `pins.h`). Built and tested without a game (2026-11-20). A game
 | `GET …/coop/pins[?x=&y=&area=]` | `format` 1, `on`, `wait_ms` (3 s), `players`: the others' sets said in the last 60 s, each `id` (player id), `name` and `pins` (`x`, `y`, `z`, `area` when known, `group`, `point`); with `x` and `y` the nearest players first (by their nearest pin), with `area` only that map's pins (a pin without one on every map); whole sets only, at most 128 pins in all. While `on` is false, none |
 
 A set lives in memory only (the player's save keeps his pins) and goes when his game has not said it for 60 s; a game says
-it again every 20 s. Never his own; a banned player's are nobody's; under identity keys his choice of whom he is shown holds
+it again every 20 s. Never his own; a kicked or banned player's go at once; under identity keys his choice of whom he is shown holds
 (`friends`, `nobody`). Places are not encrypted. Tests: `pins_test.cpp`; mutants `PINS_TOKEN`, `PINS_OFF`, `PINS_OWN`,
-`PINS_STALE`, `PINS_CHOICE`, `PINS_AREA`, `PINS_NEAREST`, `PINS_PLACE`, `PINS_RATE`.
+`PINS_STALE`, `PINS_CHOICE`, `PINS_AREA`, `PINS_NEAREST`, `PINS_PLACE`, `PINS_RATE`, `PINS_KICK`.
 
 ### A world that is the server's
 

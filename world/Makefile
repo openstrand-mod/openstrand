@@ -28,7 +28,7 @@ MONO := ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed2551
 KEYS := identity.cpp identity.h signatures.cpp signatures.h $(MONO) ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h
 build/identity-test: identity_test.cpp $(KEYS) | build
 	$(CXX) $(FLAGS) identity_test.cpp identity.cpp signatures.cpp $(MONO) -o $@
-API := api.cpp api.h relay.h presence.h ../core/relay.h ../core/broadcast.h $(KEYS)
+API := api.cpp api.h pins.h relay.h presence.h ../core/relay.h ../core/broadcast.h $(KEYS)
 build/front-test: front_test.cpp front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) front_test.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/api-test: api_test.cpp front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h | build

@@ -1376,6 +1376,9 @@ size_t World::kickLocked(Player& p){
     for(auto* passes:{&tickets_,&relayTokens_,&noticeTokens_})
         for(auto it=passes->begin();it!=passes->end();)if(it->second.account==p.key){it=passes->erase(it);++n;}else ++it;
 #endif
+#ifndef MUTANT_PINS_KICK
+    pins_.forget(p.id);
+#endif
     dirty_=true;return n;
 }
 size_t World::kick(const std::string& id){
