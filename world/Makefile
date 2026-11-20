@@ -142,6 +142,6 @@ build/travel-test: $(TRAVEL_SOURCES) world.h front.h | build
 	$(CXX) $(FLAGS) $(TRAVEL_SOURCES) -o $@
 travel-test: build/travel-test
 	./build/travel-test
-	MUTANT_JOBS=$${MUTANT_JOBS:-2} python3 -B ../mod/mutants.py --sources "$(TRAVEL_SOURCES)" --prefix build/mutant-travel- TRAVEL_TOKEN TRAVEL_POLICY TRAVEL_FRESH TRAVEL_STATE TRAVEL_AREA TRAVEL_FRIENDS TRAVEL_COOLDOWN
+	MUTANT_JOBS=$${MUTANT_JOBS:-2} python3 -B ../mod/mutants.py --sources "$(TRAVEL_SOURCES)" --prefix build/mutant-travel- TRAVEL_TOKEN TRAVEL_POLICY TRAVEL_FRESH TRAVEL_STATE TRAVEL_AREA TRAVEL_FRIENDS TRAVEL_COOLDOWN TRAVEL_KEYS_OFF
 .PHONY: travel-test
 test: travel-test

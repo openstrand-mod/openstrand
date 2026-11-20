@@ -37,7 +37,9 @@ int main(){
     for(auto state:{"\"play\":false,\"vehicle\":false,\"cases\":0","\"play\":true,\"vehicle\":true,\"cases\":0","\"play\":true,\"vehicle\":false,\"cases\":-1","\"play\":true,\"vehicle\":false,\"cases\":1"}){
         Server s;CHECK(s.call(s.ta,"{"+std::string(state)+",\"target\":\""+std::to_string(id::relayId(s.b.pub))+"\"}").status==403);}
     {Server s;s.ta=s.token(s.a);CHECK(s.go().status==200);s.ta=s.token(s.a);CHECK(s.go().status==429);}
-    {Server s;s.policy("identity=none");CHECK(s.go().status==403);}
+    {Server s;s.policy("identity=none");CHECK(s.go().status==403);
+     for(auto r:{s.call(s.ta,"","GET"),s.heartbeat(s.ta)}){CHECK(r.status==200);if(r.status==200){auto d=json::parse(r.body);CHECK(d.get("format").integer()==1&&!d.get("on").boolean()&&d.get("players").items().empty());}}
+     CHECK(s.call(s.ta,"bad").status==403);}
     {Server s;auto target=std::to_string(id::relayId(s.b.pub));CHECK(s.call(s.ta,"{\"play\":true,\"vehicle\":false,\"cases\":0,\"target\":\""+std::to_string(id::relayId(s.a.pub))+"\"}").status==403);
      auto r=s.call(s.ta,"{\"play\":true,\"vehicle\":false,\"cases\":0,\"target\":\""+target+"\",\"x\":999,\"y\":999,\"z\":999}");CHECK(r.status==200&&json::parse(r.body).get("x").real()==100);}
     {Server s;CHECK(s.call(s.ta,"{}").status==400);CHECK(s.call(s.ta,"{\"play\":true,\"vehicle\":false,\"cases\":1.5}").status==400);

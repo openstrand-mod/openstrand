@@ -1662,7 +1662,8 @@ Travel is off in every preset: `travel=nobody`. Owners may set `travel=everyone`
 (default 0), and `travel_cooldown=10..3600` seconds (default 60). These settings are
 saved with the world, appended to the policy response, and can change while running.
 Travel requires `identity=keys`; it refuses legacy accounts because their relay ids
-cannot be tied to a notice token. Players' `show_others` restrictions also apply in
+cannot be tied to a notice token. Without player keys the route answers every report and
+list with `"on":false` (so the mod asks only every ten seconds) and refuses a request. Players' `show_others` restrictions also apply in
 both directions. Linked-server players cannot travel through this route.
 
 `GET [/PREFIX]/coop/travel`, with `X-Coop-Token`, lists at most 128 eligible players
@@ -1679,8 +1680,8 @@ attempt; the requesting mod can still reject the landing. Reports and cooldowns 
 in memory, retained across token renewal/disconnect but reset on server restart.
 State reports are assertions by an authenticated mod; this is not an anti-cheat system.
 
-Built and tested without a game; not run live (`travel_test.cpp` with seven mutants:
+Built and tested without a game; not run live (`travel_test.cpp` with eight mutants:
 `TRAVEL_TOKEN`, `TRAVEL_POLICY`, `TRAVEL_FRESH`, `TRAVEL_STATE`, `TRAVEL_AREA`, `TRAVEL_FRIENDS`,
-`TRAVEL_COOLDOWN`; and `test_travel.py` over real UDP relay and HTTP sockets). The mod's local
+`TRAVEL_COOLDOWN`, `TRAVEL_KEYS_OFF`; and `test_travel.py` over real UDP relay and HTTP sockets). The mod's local
 state, landing and native-call checks remain necessary; see
 [the mod's travel notes](../mod/README.md#go-to-another-player-game-free).

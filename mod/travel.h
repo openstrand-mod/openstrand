@@ -8,6 +8,7 @@
 #include <vector>
 namespace mod::travel {
 constexpr uint64_t FreshMs=3000;
+constexpr uint64_t OffPollMs=10000;
 struct State {bool play=false;std::optional<bool> vehicle;std::optional<unsigned> cases;};
 inline bool ready(const State& s,unsigned limit){
 #ifndef MUTANT_TRAVEL_LOCAL
@@ -18,6 +19,14 @@ inline bool ready(const State& s,unsigned limit){
 }
 struct Player {std::string id,name;};
 struct Answer {bool read=false,on=false;std::vector<Player> players;std::vector<std::u16string> news;};
+// Once a second while travel is on (the server needs this porter's state fresh); every ten seconds while it is off.
+inline uint64_t pollMs(const Answer& a,bool asking){
+#ifndef MUTANT_TRAVEL_POLL
+    return asking||!a.read||a.on?1000:OffPollMs;
+#else
+    (void)a;(void)asking;return OffPollMs;
+#endif
+}
 struct Grant {std::string target;std::array<double,3> game{};unsigned cases=0;uint32_t area=0;};
 Answer parse(const std::string&);
 std::optional<Grant> grant(const std::string&);
