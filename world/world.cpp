@@ -709,7 +709,8 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
         return ok(Value::object());}
     if(name=="getRankingSchedules"){Value out=Value::object();out.set("rs",Value::array());out.set("ut",now);return ok(out);}
     if(name=="getWastedBaggages"){Value out=Value::object();out.set("ws",Value::array());out.set("ud",now);return ok(out);}
-    if(name=="findMissions"||name=="getOrderedMissions"||name=="getMissionsInProgress"){Value out=Value::object();out.set("missions",Value::array());return ok(out);}
+    // Lost cargo (lostcargo.h): the game's mission calls.
+    if(name=="addMissions"||name=="findMissions"||name=="getOrderedMissions"||name=="getMissionsInProgress"||name=="setMissionProgress"||name=="deleteMissions")return missionCall(me,name,in,now);
     if(name=="getLikeHistory"){
         // What others gave this player's objects after `since`; nobody reads another player's history.
         int64_t since=in.get("since").integer();Value list=Value::array();
@@ -807,6 +808,14 @@ json::Value World::snapshot() const {
     if(!highway.items().empty())out.set("highway",highway);
     if(!liked.items().empty())out.set("highway_likes",liked);
 #endif
+    // Lost cargo; a world without any is written as before.
+#ifndef MUTANT_LOST_SAVE_LOST
+    Value missions=Value::array();
+    for(auto& k:missions_){const lost::Mission& m=k.second;Value v=lost::response(m);
+        v.set("registered",m.registered);v.set("expires",m.expires);v.set("delivered",m.delivered);v.set("delivered_by",m.deliveredBy);v.set("as_cargo",m.asCargo);
+        v.erase("rt");v.erase("et");v.erase("rels");missions.push(v);}
+    if(!missions.items().empty())out.set("missions",missions);
+#endif
     return out;
 }
 void World::restore(const json::Value& v){
@@ -899,6 +908,18 @@ void World::restore(const json::Value& v){
         const std::string player=l.get("player").string();const int64_t n=l.get("likes").integer(-1);
         if(!playerById(player)||!l.get("likes").isInt()||n<1||n>MaxHighwayTotal||highwayLikes_.count(player))throw std::runtime_error("world file: bad highway likes");
         highwayLikes_[player]=n;}
+    // Lost cargo: each mission as lostcargo.h reads one, with what the server added; a world file from before has none.
+    missions_.clear();
+    if(v.has("missions")&&!v.get("missions").isArray())throw std::runtime_error("world file: bad missions");
+    for(auto& e:v.get("missions").items()){
+        lost::Mission m;const std::string why=lost::read(e,m);
+        m.id=e.get("id").string();m.creator=e.get("cr").string();m.worker=e.get("wkr").string();m.state=e.get("pr").string();
+        m.did=e.get("did").integer(-1);m.registered=e.get("registered").integer();m.expires=e.get("expires").integer();m.delivered=e.get("delivered").integer();
+        m.deliveredBy=e.get("delivered_by").string();m.asCargo=e.get("as_cargo").boolean();m.stamp=++stamps_;
+        if(!lost::detail::location(e.get("ddi"),m.ddi)||!why.empty()||m.id.empty()||m.id.size()>lost::MaxTextBytes||!playerById(m.creator)||!lost::named(lost::states(),m.state)
+           ||m.worker.size()>lost::MaxTextBytes||m.deliveredBy.size()>lost::MaxTextBytes||missions_.count(m.id)||missions_.size()>=lost::MaxMissions)
+            throw std::runtime_error("world file: bad missions");
+        missions_[m.id]=m;}
     dirty_=!hadId;
 }
 // ---- Linked servers: filters, the travelling form of an object, export, import, forget.
@@ -1523,6 +1544,11 @@ World::Withdrawn World::withdraw(const std::string& player,const std::string& ob
 #ifndef MUTANT_HIGHWAY_WITHDRAW
     if(object.empty()&&devoted_.erase(player)+highwayLikes_.erase(player)){dirty_=true;++changes_;note("paver materials of "+player+" taken back");}
 #endif
+    // And his lost cargo, under either setting: nobody delivers it any more (what is already in others' worlds stays).
+#ifndef MUTANT_LOST_WITHDRAW
+    if(object.empty()){size_t n=0;for(auto it=missions_.begin();it!=missions_.end();)if(it->second.creator==player){it=missions_.erase(it);++n;}else ++it;
+        if(n){dirty_=true;++changes_;note("lost cargo of "+player+" taken back: "+std::to_string(n));}}
+#endif
     return r;
 }
 size_t World::removePlayer(const std::string& id){
@@ -1540,6 +1566,165 @@ size_t World::removePlayer(const std::string& id){
 #ifndef MUTANT_HIGHWAY_REMOVE
     if(devoted_.erase(id)+highwayLikes_.erase(id)){dirty_=true;++changes_;note("removed the paver materials of "+id);}
 #endif
+    // And his lost cargo; what he was delivering is there for anyone again.
+#ifndef MUTANT_LOST_REMOVE
+    {size_t n=0;for(auto it=missions_.begin();it!=missions_.end();){
+        if(it->second.creator==id){it=missions_.erase(it);++n;continue;}
+        if(it->second.worker==id&&it->second.state=="Progress"){it->second.worker.clear();it->second.state="Available";it->second.stamp=++stamps_;++n;}
+        ++it;}
+     if(n){dirty_=true;++changes_;note("removed the lost cargo of "+id);}}
+#endif
     return gone.size();
+}
+// ---- Lost cargo (README "Lost cargo"; lostcargo.h): the game's mission calls, kept per owner, handed to the others as
+// the rule `cargo` and the owner's standing say, delivered once, and told to the owner.
+// A player's lost cargo reaches the others while the server shares cargo (rule `cargo` on), he has not said no to
+// sharing what he makes here (offer_builds), and he may build here (build). Nobody reviews or is asked about lost cargo:
+// `ask` and `review` do not hold it back. The rule applies when the others ask: a change applies to what was lost before.
+bool World::lostShared(const Player& p) const {
+#ifndef MUTANT_LOST_RULE
+    if(policy_.cargo!="on")return false;
+#endif
+#ifndef MUTANT_LOST_CHOICE
+    if((p.offerBuilds.empty()?policy_.offerBuilds:p.offerBuilds)=="no")return false;
+#endif
+#ifndef MUTANT_LOST_BUILD
+    if(policy_.build=="nobody"||(policy_.build=="members"&&!p.member))return false;
+#endif
+    return !p.banned;
+}
+// Lost cargo nobody delivered goes after lost::KeepSeconds; a delivered or ended one after lost::EndedSeconds more.
+void World::lostPrune(int64_t now){
+    for(auto it=missions_.begin();it!=missions_.end();){
+        const lost::Mission& m=it->second;const bool open=m.state=="Available"||m.state=="Progress";
+#ifndef MUTANT_LOST_FOREVER
+        if(now>=(open?m.expires:std::max(m.expires,m.delivered)+lost::EndedSeconds)){it=missions_.erase(it);dirty_=true;++changes_;continue;}
+#endif
+        ++it;}
+}
+Reply World::missionCall(const Player& me,const std::string& name,const Value& in,int64_t now){
+    lostPrune(now);
+    if(name=="addMissions"){
+        // What his game lost (or otherwise sends as a mission): every entry is read first, a body in the wrong form changes
+        // nothing. Each gets an id here and is answered in the same order (the game pairs answer and entry by place).
+        const Value& list=in.get("ms");
+        if(!list.isArray()||list.items().size()>lost::MaxPerCall)return refuse(400,"bad-mission","ms: a list of at most 64 missions");
+        std::vector<lost::Mission> fresh;
+        for(auto& e:list.items()){lost::Mission m;const std::string why=lost::read(e,m);if(!why.empty())return refuse(400,"bad-mission",why);fresh.push_back(std::move(m));}
+        size_t mine=0;for(auto& m:missions_)if(m.second.creator==me.id)++mine;
+#ifndef MUTANT_LOST_UNLIMITED
+        if(mine+fresh.size()>lost::MaxPerPlayer||missions_.size()+fresh.size()>lost::MaxMissions){note("refused addMissions: "+me.name+" has too many missions here");return refuse(403,"too-many","too many missions");}
+#endif
+        // His crates set down for the others, to tell a crate that is shared already from cargo really lost.
+        std::vector<lost::Crate> crates;
+        for(auto& k:crates_)if(k.second.creator==me.id)crates.push_back({k.second.creator,k.second.hash,k.second.x,k.second.y,k.second.z});
+        Value ms=Value::array();
+        for(auto& m:fresh){
+            do{m.id=freshId("m",me.id);}while(missions_.count(m.id));
+            m.creator=me.id;m.registered=now;m.expires=now+lost::KeepSeconds;m.state="Available";m.stamp=++stamps_;
+#ifndef MUTANT_LOST_TWICE
+            m.asCargo=lost::lostKind(m)&&lost::sharedAsCargo(m,crates);
+#endif
+            note("mission "+m.id+" ("+m.mt+(m.omt.empty()?"":" "+m.omt)+", "+std::to_string(m.b.items().size())+" cases, pot "+std::to_string(m.qid)+") from "+me.name+(m.asCargo?" (shared as cargo set down)":""));
+            ms.push(lost::response(m));missions_[m.id]=m;}
+        dirty_=true;++changes_;
+        Value out=Value::object();out.set("ms",ms);return ok(out);}
+    if(name=="findMissions"){
+        // Other players' lost cargo in the pots his game asks for, as lostcargo.h picks it from those the policy shares.
+        lost::Ask ask;const std::string why=lost::readAsk(in,ask);if(!why.empty())return refuse(400,"bad-mission",why);
+        std::vector<const lost::Mission*> candidates;
+        for(auto& m:missions_){
+            const Player* owner=playerById(m.second.creator);
+#ifndef MUTANT_LOST_POLICY
+            if(!owner||!lostShared(*owner))continue;
+#else
+            (void)owner;
+#endif
+            candidates.push_back(&m.second);}
+        Value list=Value::array();
+        for(auto* m:lost::pick(me.id,ask,candidates,now))list.push(lost::response(*m));
+        if(!list.items().empty())note("lost cargo for "+me.name+": "+std::to_string(list.items().size())+" missions");
+        Value out=Value::object();out.set("missions",list);return ok(out);}
+    if(name=="getOrderedMissions"){
+        // His own missions as they stand here (a delivered one says by whom: `wkr`, `pr` Success), newest first.
+        std::vector<const lost::Mission*> own;
+        for(auto& m:missions_)
+#ifndef MUTANT_LOST_ORDERED_OTHERS
+            if(m.second.creator==me.id)
+#endif
+                own.push_back(&m.second);
+        std::sort(own.begin(),own.end(),[](auto* a,auto* b){return a->stamp>b->stamp;});
+        Value list=Value::array();for(auto* m:own){if(list.items().size()>=lost::MaxFound)break;list.push(lost::response(*m));}
+        Value out=Value::object();out.set("missions",list);return ok(out);}
+    if(name=="getMissionsInProgress"){
+        Value list=Value::array();
+        for(auto& m:missions_)if(m.second.worker==me.id&&m.second.state=="Progress"&&list.items().size()<lost::MaxFound)list.push(lost::response(m.second));
+        Value out=Value::object();out.set("missions",list);return ok(out);}
+    if(name=="setMissionProgress"){
+        // By its owner `cr` and id. The answer is the mission as it stands after the change (OTGCMission).
+        auto found=missions_.find(in.get("id").string());
+        if(found==missions_.end()||(in.has("cr")&&in.get("cr").string()!=found->second.creator))return refuse(404,"no-mission","no such mission");
+        lost::Mission m=found->second;std::string why;
+        const int status=lost::progress(m,me.id,in.get("pr").string(),why);
+        if(status!=200){note("refused setMissionProgress of "+m.id+" by "+me.name+": "+why);return refuse(status,status==409?"mission-taken":"bad-mission",why);}
+        if(in.has("did")&&in.get("did").isInt())m.did=in.get("did").integer();
+        if(in.has("ddi")){Value d;if(!lost::detail::location(in.get("ddi"),d))return refuse(400,"bad-mission","ddi is a place");m.ddi=d;}
+        if(in.has("bgs")&&!in.get("bgs").isNull()){Value b;if(!lost::detail::baggages(in.get("bgs"),b))return refuse(400,"bad-mission","bgs: at most 64 cases");if(!b.items().empty())m.b=b;}
+        const bool delivered=m.state=="Success"&&found->second.state!="Success"&&me.id!=m.creator;
+        if(delivered){
+            // Delivered by another player: its owner hears of it (his game's next getOrderedMissions, his like history
+            // and the mod's read) and gets the likes; once.
+            m.delivered=now;m.deliveredBy=me.id;
+#ifndef MUTANT_LOST_NO_LIKES
+            if(playerById(m.creator)){
+                Like l;l.to=m.creator;l.from=me.id;l.object=m.id;l.type="lost_cargo";l.time=now;l.points=lost::LikesPerDelivery;
+                if(likes_.size()>=MaxLikes)likes_.erase(likes_.begin());
+                likes_.push_back(l);}
+#endif
+            note("lost cargo "+m.id+" of "+m.creator+" delivered by "+me.name);}
+        else if(m.state=="Available")m.delivered=0;
+        m.stamp=++stamps_;found->second=m;dirty_=true;++changes_;
+        return ok(lost::response(m));}
+    if(name=="deleteMissions"){
+        // Only its owner removes a mission; anyone else's entry is left as it is. A body in the wrong form changes nothing.
+        const Value& list=in.get("missions");
+        if(!list.isArray()||list.items().size()>lost::MaxPerCall)return refuse(400,"bad-mission","missions: a list of at most 64");
+        size_t removed=0;
+        for(auto& e:list.items()){
+            auto found=missions_.find(e.get("id").string());if(found==missions_.end())continue;
+#ifndef MUTANT_LOST_DELETE_ANY
+            if(found->second.creator!=me.id){note("refused deleteMissions of "+found->first+" by "+me.name+": not his");continue;}
+#endif
+            missions_.erase(found);++removed;}
+        if(removed){dirty_=true;++changes_;}
+        return ok(Value::object());}
+    return ok(Value::object());
+}
+Reply World::lostRead(const std::string& token,const std::string& since,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);
+    auto* me=chatPlayer(token,now);
+#ifndef MUTANT_LOST_READ_TOKEN
+    if(!me)return noticeTokenRefused();
+#endif
+    const std::string myId=me?me->id:std::string();
+    lostPrune(now);
+    uint64_t after=0;bool full=true;const std::string mark=epoch_+"-";
+    if(since.size()>mark.size()&&since.size()<=mark.size()+19&&since.compare(0,mark.size(),mark)==0){
+        uint64_t n=0;bool digits=true;for(size_t i=mark.size();i<since.size();++i){digits=digits&&since[i]>='0'&&since[i]<='9';if(digits)n=n*10+uint64_t(since[i]-'0');}
+        if(digits&&n<=stamps_){after=n;full=false;}}
+    Value list=Value::array();
+    for(auto& k:missions_){
+        const lost::Mission& m=k.second;
+#ifndef MUTANT_LOST_READ_OTHERS
+        if(m.creator!=myId)continue;
+#endif
+        if(m.deliveredBy.empty()||(!full&&m.stamp<=after))continue;
+        if(list.items().size()>=lost::MaxFound)break;
+        const Player* by=playerById(m.deliveredBy);
+        Value v=Value::object();v.set("id",m.id);v.set("by",by?by->name:std::string("Porter"));v.set("cases",int64_t(m.b.items().size()));
+        v.set("likes",lost::LikesPerDelivery);v.set("at",m.delivered);list.push(v);}
+    Value out=Value::object();out.set("format",1);out.set("on",policy_.cargo=="on");out.set("version",epoch_+"-"+std::to_string(stamps_));out.set("full",full);
+    out.set("delivered",list);
+    return ok(out);
 }
 }

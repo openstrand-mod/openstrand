@@ -6290,6 +6290,60 @@ LostObject), found with `findMissions` per area (`areaId`, `qids`), taken and de
 (`wkr` the porter, `pr` Progress then Success, `did` the location, `b[].ret`), and its owner learns it with
 `getOrderedMissions`. Which of these the game sends in which order was not read.
 
+#### Lost cargo: the mission calls read further (2026-11-20, static)
+
+Read from the pinned executable only (build 13300582, a copy whose SHA-256 matches the pinned one), nothing called and
+no game run. Confidence as above: **high** for loads, stores, branches and tables read instruction by instruction,
+**medium** where a meaning is put on them.
+
+- **The manager (high for the code, medium for the name).** The mission system's create step (`0x33ab3d9`) makes an
+  8-byte holder with `0x3479610` and keeps it at `S+0x58` (`S = *(image+0x7c0aff8)`): `M = [[S+0x58]]`, 0x4a0 bytes,
+  constructor `0x3479690`. Its request objects, each with an answer-type function at vtable `+0x18` (the class for a
+  status 200..299, else the common error `0x4d87a70`/`0x4d879b0`): `M+0x180` vtable `0x3ede930` answers
+  `OTGCMissions` (`{"ms":[...]}`, `0x347b9d0`), `M+0x210` and `M+0x2a0` vtable `0x3ede958` answer `OTGCMissionArray`
+  (`{"missions":[...]}`, `0x347ba20`), `M+0x330` vtable `0x3ede980` answers one `OTGCMission` (`0x347ba70`), `M+0x3c0`
+  vtable `0x3e09348`. The dispatcher `0x3480120(M, all)` runs `findMissions` (`0x347f010`, slot `M+0x298`, request
+  `+0x2a0`), `getOrderedMissions` (`0x347f700`, `M+0x208`/`+0x210`), `addMissions` (`0x347e400`, `M+0x178`/`+0x180`),
+  `setMissionProgress` (`0x347f8e0`, `M+0x328`/`+0x330`) and `deleteMissions` (`0x347ec10`, `M+0x3b8`/`+0x3c0`); with
+  `all` 0 and certain game-state bits (`0x18420041441932` of `[0x7bf6e88]+8`) the first two are skipped. So:
+  `addMissions` is answered `{"ms":[...]}`, `findMissions` and `getOrderedMissions` `{"missions":[...]}`, and
+  `setMissionProgress` one mission.
+- **Enum values (high).** `EDSMissionType` Delivery 0, Collect 1, LostObject 2, Supply 3, Special 4, Free 5;
+  `EDSOnlineMissionType` Unknown_Online_Type 0, Online_Supply 1, Private 2, Dynamic 3, Static 4, Shared_Last_Stranding 5;
+  `EDSMissionState` bits: Invalid 0, Available 1, Ready 2, Progress 4, Failed 8, Success 16, Cancel 32, NotAvailable
+  64, Returned 128, Used 256, Missing 512, Consign 1024, CompleteAutomation 2048.
+- **The game's mission entry (high).** What `addMissions` sends (`0x347e670..`) and what an answer fills (`0x347af50`)
+  are one record: `+0x00` `mid`, `+0x08` `mt` (u16), `+0x0a` `omt` (u8; sent and read only while the online manager's
+  `+0x5a` is set), `+0x0c` `pr` (u16; an answer without `pr` reads as 2), `+0x0e` the area (from `aid`), `+0x10` `qid`,
+  `+0x14` flags (bit 1 sent), `+0x18` `sid`, `+0x1c` `eid`, `+0x20` `did`, `+0x28` `et` and `+0x30` `rt` (divided by
+  1000 while `+0x5a` is set: milliseconds on the wire), `+0x38` the id, `+0x40` `cr` as a user index (`0x7c1d780`),
+  `+0x48` `b`, `+0x58` `an`, `+0x60` `si`, `+0x68` `dmi` (no JSON keys: never on the wire), `+0x70` `dsi`, `+0x78`
+  `dei`, `+0x80` `ddi`, `+0x88` `csi`. `M+0` / `M+8` is the queue of entries to add; the answer's missions are taken in
+  order, each with the first queued entry (`0x347af50(M, &mission, entry)`), which is then dropped: the answer must hold
+  one mission per entry sent, in the same order. A LostObject answer then goes to `0x347c060`.
+- **Which cargo becomes lost cargo (high for the choice, medium for when).** `0x347cbd0(holder, cargo list, area)`
+  (from the mission system at `0x33b86ce`, inside `0x33b84f0`, which `0x33b0e90` calls for list entries of kind 4, and
+  of kind 2 with bit 61 in the id; `0x33b0e90` is called from five places of one state routine around
+  `0x289d000..0x28a1400`, medium: the porter's death or loss of cargo) runs only while `M+0x46c` (signed in, from
+  `0x346f680`) is set. Per cargo record: no order (`+0xb0` 0) gives `omt` Private, or Shared_Last_Stranding in area 100
+  when that kind has room and `0x347a930` agrees; an order's cargo gives Dynamic when `+0x204` bit 22 is set, else
+  Static. `0x347a080` makes the entry: `mt` LostObject, `pr` Available, `sid` -1, `mid` the order's id (0 none), for a
+  dynamic order (`mid` bit 61) `eid` its end location and `dmi`; the area from the cargo's `+0xc4`; `qid` from the
+  cargo's place (`0x142f493d0`) or the order's end location; per case `nm` the item's own hash (item `+0x34`), `a` the
+  cargo's `+0x100`, `ui` the unit (`+0xdc`, 0 without an order), `x`, `y`, `z` the place times `powf(10, 2)` (a delay-loaded import)
+  (centimetres). An entry the online layer cannot take goes to a pool instead (`0x347d770`).
+- **Caps per kind (high).** `0x347bf50(M, omt)`: a kind may hold Online_Supply 10, Private 120, Dynamic 10, Static 50,
+  Shared_Last_Stranding 15 (the count at `M+0x68+16*omt`; the per-kind lists are `M+0x60+16*omt`).
+- **Asking (high).** `findMissions` (`0x347f188..`): `areaId` the current area (`M+0x110`), `limit` from
+  `0x3480680(M+0x454)`, `targetIds` from `0x34801a0` (players of the block list `0x7c1c4d0` and others, medium: the
+  strand contracts), `targetRate`, `mlpp`, `plpp` from the online config (`0x34ba180()+0xc0`, `+0xb8`, `+0xbc`), `lpb`
+  by a count of four tiers (`+0x98..+0xb4`), `qids` the pots from the location manager `0x7bfdff0`. The answer is kept
+  in `M+0x50` (`0x3478200`); on an area change the list is cleared. Asked again every 600 s (`0x927c0` ms, or the
+  config's `+0x74` s).
+- **Not read:** what `0x3478200` keeps of another player's mission and how it makes its cargo, what
+  `0x347cdc0`/`0x347d050` (from `0x33b886c`, `0x33b8abf`: next to the mission system's success and fail requests)
+  send, and what `getOrderedMissions` changes for the owner.
+
 #### What the server does with them (`world/`)
 
 - **Pavers: built** (`world/README.md`, "Roads paved together"). `devoteHighwayResources` adds each entry to what that
@@ -6304,10 +6358,10 @@ LostObject), found with `findMissions` per area (`areaId`, `qids`), taken and de
   bodies once the reserve-upload address is known; answer `ro` by `rlid`/`qe` and `ct`, and `getRoadData` by id.
 - **Signs: served as objects today**, through the same curation (per-kind counts, spread, picks); nothing to build until
   a live run shows a served sign placed or not.
-- **Lost cargo: not built.** Plan: keep `addMissions` bodies per creator with an id of the game's shape; answer
-  `findMissions` with other players' missions of the asked areas that nobody has taken (at most `limit`), and
-  `getOrderedMissions` with the asker's own that changed; `setMissionProgress` by `cr` and `id` (the worker is the
-  asker); `deleteMissions` by their creator only; under the policy like uploads (a kept player's lost cargo is his own).
+- **Lost cargo: built** (2026-11-20, `world/README.md`, "Lost cargo"): `addMissions` kept per owner with an id of the
+  server's and answered in order; `findMissions` with the others' lost cargo of the asked pots that nobody has taken,
+  within the game's caps; `setMissionProgress` by `cr` and `id`, one porter at a time; `getOrderedMissions` the asker's
+  own; `deleteMissions` by the owner only; under the rule `cargo` and the owner's standing. Not run with a game.
 
 **Live checks to run first** (one signed-in game unless said; the server's `--trace` gives the bodies):
 
@@ -6320,7 +6374,9 @@ LostObject), found with `findMissions` per area (`areaId`, `qids`), taken and de
 4. Place a sign while signed in: the `createObject` with `t`, `st` and `c`; then serve it to a second copy and read
    its online objects list (state of the `t` element) and whether the sign shows.
 5. Drop cargo and leave it while signed in: whether `addMissions` is sent, with which `mt`, `omt`, `b`; and the
-   `findMissions` body of a second copy in that area.
+   `findMissions` body of a second copy in that area. (2026-11-20: the server answers both; the uploader is reached
+   from the porter's state routine, so dying with cargo, or losing it to a river or a BT, is the likelier trigger than
+   leaving it lying: try those too.)
 6. Find a `findQpidObjects` with `ro` in a trace, and the reserve-upload address (`otgc://gateway_reserve_upload/...`)
    if a path is uploaded.
 

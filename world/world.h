@@ -6,6 +6,7 @@
 #include "handover.h"
 #include "identity.h"
 #include "json.h"
+#include "lostcargo.h"
 #include <array>
 #include <cstdint>
 #include <deque>
@@ -207,6 +208,10 @@ public:
     // may take. `relay`: the relay id the game says it has (under identity keys the server's own record of it counts).
     Reply handoverSay(const std::string& token,const std::string& body,int64_t now);
     Reply handoverRead(const std::string& token,const std::string& relay,int64_t now);
+    // Lost cargo (README "Lost cargo"; lostcargo.h): the game's mission calls go through `call`. The mod's read for its
+    // player (notice token): his lost cargo that other players delivered, every one on a first read (or a `since` of
+    // another process), else those delivered since; with `on` (the rule `cargo`) and the version to ask from next.
+    Reply lostRead(const std::string& token,const std::string& since,int64_t now);
     // What happens to the world's enemies (policy `enemies`): a game says {"kind":"mule|camp|gazer","key":N,"value":V}
     // (a MULE down and how, a camp alarmed, a BT gone) and reads the others' since a version; each is kept an hour.
     Reply eventSay(const std::string& token,const std::string& body,int64_t now);
@@ -400,6 +405,11 @@ private:
     std::map<std::string,std::map<std::pair<int64_t,int64_t>,int64_t>> devoted_;
     std::map<std::string,int64_t> highwayLikes_;
     bool contributes(const Player&) const;          // do the other players get what he puts into pavers, now
+    // Lost cargo: every mission by id; the calls; is a player's lost cargo handed to the others now; the old ones gone.
+    std::map<std::string,lost::Mission> missions_;
+    Reply missionCall(const Player&,const std::string& name,const json::Value& in,int64_t now);
+    bool lostShared(const Player&) const;
+    void lostPrune(int64_t now);
     Candidate candidateOf(const Object&) const;
     void remember(const std::string& player,int64_t area,const std::vector<std::string>& ids,int64_t now);
     std::set<std::string> friendsOf(const std::string& player) const;   // the player ids of a player's friends (curate)

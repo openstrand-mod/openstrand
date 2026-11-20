@@ -91,6 +91,9 @@ struct Config {
     // player built is not shared on that server (held, kept, waiting) and when it becomes shared. The mod reads his
     // own objects' states with `strand_token`, a notice token the launcher took for him (world/README.md).
     bool strandNotices=false;std::string strandToken;
+    // Lost cargo (lostcargo.h): with online_server and strand_token, a line in the game's info log when another player
+    // delivered this player's lost cargo on that server. The sharing itself is the game's and the server's.
+    bool lostCargoNotices=false;
     // With online_server: structures other players built, as the game makes them from that server's answer, are built
     // at once instead of held by the game's range test or taken down by its placement check (received.h). Not run live.
     bool buildReceived=false;
