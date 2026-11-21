@@ -333,7 +333,12 @@ int main(int argc,char** argv) {
           check(gc.serverWorld.empty(),"the save's structures stay unless the server's rules say otherwise");
           {auto own=g;own.serverWorld="a1b2c3d4e5f6a7b8";check(mod::parseConfig(launcher::config(own)).serverWorld=="a1b2c3d4e5f6a7b8","the server's world reaches its game");}
           auto bare=mod::parseConfig(launcher::config(launcher::groupJoin(v,0,me)));check(bare.groupPings&&!bare.groupOrders&&!bare.groupTogether,"without a token: pings through the relay, no orders or deliveries together");check(!bare.chat&&!bare.groupCargo&&!bare.strandNotices&&!bare.offerStrand&&bare.strandToken.empty(),"without a token: no strand notices, nothing offered");check(!bare.playerStats,"without a token: no player statistics");check(!bare.travel,"without a token: no travel");check(!bare.playerColours,"without a token: no player colours");
-          auto host=h;st::useNoticeToken(host,j.passes);auto hc2=mod::parseConfig(launcher::config(host));check(hc2.offerStrand&&hc2.strandNotices&&hc2.buildReceived,"the host's game the same");}
+          auto host=h;st::useNoticeToken(host,j.passes);auto hc2=mod::parseConfig(launcher::config(host));check(hc2.offerStrand&&hc2.strandNotices&&hc2.buildReceived,"the host's game the same");
+          // Quick chat (hold X): the player's own setting, off by default, written only beside chat (it needs it).
+          check(!launcher::Session{}.quickChat&&!gc.quickChat&&!hc2.quickChat&&launcher::config(g).find("quick_chat")==std::string::npos,"no quick chat unless the player turns it on");
+          {auto on=g;on.quickChat=true;auto hon=host;hon.quickChat=true;check(mod::parseConfig(launcher::config(on)).quickChat&&mod::parseConfig(launcher::config(hon)).quickChat,"quick chat for a joiner and a host who turned it on");
+           auto none=launcher::groupJoin(v,0,me);none.quickChat=true;auto nc=mod::parseConfig(launcher::config(none));check(!nc.chat&&!nc.quickChat,"without a token: no chat, so no quick chat");
+           auto solo=launcher::Session{};solo.quickChat=true;check(launcher::config(solo).find("quick_chat")==std::string::npos,"not outside group play");}}
          // A server that gives none (an older one, or one that refuses): the game starts all the same, without them.
          {Fake o;o.answers=f.answers;o.answers.erase("POST /w305419896/coop/notice-token");auto k=st::join(t,fake(o),"",{});
           check(k.start&&k.passes.noticeToken.empty()&&o.sent.size()==3,"no notice token: joined all the same");

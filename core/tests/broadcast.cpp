@@ -540,11 +540,15 @@ static void signalsTest(){
             CHECK(std::fabs(m.signal.place[0]+1234.56)<1e-6&&std::fabs(m.signal.place[2]-99999.99)<1e-6);
             auto v=b;v[20]=v[21]=v[22]=v[23]=0;CHECK(parseBuffer(v)==WireError::Range);      // serial 0
             v=b;for(size_t i=8;i<16;++i)v[i]=0;CHECK(parseBuffer(v)==WireError::Range);       // player 0
-            v=b;v[16]=0;CHECK(parseBuffer(v)==WireError::Range);v[16]=3;CHECK(parseBuffer(v)==WireError::Range);   // kind
+            v=b;v[16]=0;CHECK(parseBuffer(v)==WireError::Range);v[16]=4;CHECK(parseBuffer(v)==WireError::Range);   // kind
             v=b;v[24]=9;CHECK(parseBuffer(v)==WireError::Range);                              // a ping names nobody
             v=b;v[18]=1;CHECK(parseBuffer(v)==WireError::Reserved);
             v=b;v[35]=0x7f;CHECK(parseBuffer(v)==WireError::Range);                           // a place beyond 100 km
             v=b;v.push_back(0);CHECK(parseBuffer(v)==WireError::Length);}
+        g.kind=SignalKind::QuickChat;g.target=5;
+        {auto b=encodeSignal(g);Message m;CHECK(parseBuffer(b,m)==WireError::None&&m.signal.kind==SignalKind::QuickChat&&m.signal.target==5);
+         auto v=b;v[24]=0;CHECK(parseBuffer(v)==WireError::Range);                            // quick chat phrase 0
+         v=b;v[24]=9;CHECK(parseBuffer(v)==WireError::Range);}                                // quick chat phrase > 8
         g.kind=SignalKind::Like;g.target=0x99;
         {auto b=encodeSignal(g);Message m;CHECK(parseBuffer(b,m)==WireError::None&&m.signal.kind==SignalKind::Like&&m.signal.target==0x99);
          auto v=b;for(size_t i=24;i<32;++i)v[i]=0;CHECK(parseBuffer(v)==WireError::Range);       // a like names somebody
@@ -568,10 +572,11 @@ static void signalsTest(){
         auto signalled=[&](uint64_t source,SignalKind kind,uint64_t target,uint32_t serial){Signal k;k.player=source;k.kind=kind;k.target=target;k.serial=serial;k.place={5,6,7};
             auto b=encodeSignalled(k);t.client.receive(b.data(),b.size(),t.now);};
         signalled(2,SignalKind::Ping,0,11);signalled(9,SignalKind::Ping,0,12);signalled(1,SignalKind::Ping,0,13);
-        signalled(2,SignalKind::Like,1,14);signalled(2,SignalKind::Like,3,15);
+        signalled(2,SignalKind::Like,1,14);signalled(2,SignalKind::Like,3,15);signalled(2,SignalKind::QuickChat,4,17);
         auto got=t.client.takeSignals();
-        CHECK(got.size()==2&&got[0].source==2&&got[0].name=="Ann"&&got[0].kind==SignalKind::Ping&&got[0].serial==11&&got[0].place[1]==6);
-        CHECK(got[1].kind==SignalKind::Like&&got[1].serial==14&&t.client.counters().signalled==2&&t.client.counters().signalRefused==3);
+        CHECK(got.size()==3&&got[0].source==2&&got[0].name=="Ann"&&got[0].kind==SignalKind::Ping&&got[0].serial==11&&got[0].place[1]==6);
+        CHECK(got[1].kind==SignalKind::Like&&got[1].serial==14&&got[1].target==1&&got[2].kind==SignalKind::QuickChat&&got[2].serial==17&&got[2].target==4);
+        CHECK(t.client.counters().signalled==3&&t.client.counters().signalRefused==3);
         // A SIGNAL (the server's type) sent to a player is not his.
         {Signal k;k.player=2;k.serial=16;auto b=encodeSignal(k);t.client.receive(b.data(),b.size(),t.now);}CHECK(t.client.takeSignals().empty());
         for(unsigned i=0;i<SignalNewsMax+10;++i)signalled(2,SignalKind::Ping,0,100+i);
@@ -600,7 +605,7 @@ static void signalsTest(){
             auto v=b;for(size_t i=24;i<32;++i)v[i]=0;CHECK(parseBuffer(v)==WireError::Range);           // names somebody
             v=b;v[24]=5;CHECK(parseBuffer(v)==WireError::Range);                                        // not the sender
             CHECK(signalTargeted(kind));}
-        {g.kind=SignalKind::CarryAsk;auto b=encodeSignal(g);for(uint8_t k:{uint8_t(3),uint8_t(63),uint8_t(72),uint8_t(77),uint8_t(255)}){auto v=b;v[16]=k;CHECK(parseBuffer(v)==WireError::Range);}}
+        {g.kind=SignalKind::CarryAsk;auto b=encodeSignal(g);for(uint8_t k:{uint8_t(4),uint8_t(63),uint8_t(72),uint8_t(77),uint8_t(255)}){auto v=b;v[16]=k;CHECK(parseBuffer(v)==WireError::Range);}}
         CHECK(uint8_t(SignalKind::CarryAsk)==73&&uint8_t(SignalKind::CarryHold)==76&&!signalKindKnown(0)&&signalKindKnown(2));
         g.target=0;CHECK(throws([&]{encodeSignal(g);}));
         Bench t;t.online();t.roster({{true,2,"Ann"}});

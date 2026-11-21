@@ -260,7 +260,9 @@ int main() {
        assert(mod::parseConfig(withKeys(pairs,"\"player_map\":true")).playerMap&&refused(withKeys(pairs,"\"group_markers\":true")));}
       {auto kept=mod::parseConfig(withKeys(online,"\"server_world\":\"a1b2c3d4\",\"strand_token\":\"abcDEF123\""));assert(kept.serverWorld=="a1b2c3d4");
        assert(refused(withKeys(online,"\"server_world\":\"a1b2c3d4\""))&&refused(withKeys(game,"\"server_world\":\"a1b2c3d4\",\"strand_token\":\"abc\""))&&refused(withKeys(online,"\"server_world\":\"a1\",\"strand_token\":\"abc\""))&&refused(withKeys(online,"\"server_world\":\"a b c d\",\"strand_token\":\"abc\"")));}
-      {auto said=mod::parseConfig(withKeys(online,"\"chat\":true,\"strand_token\":\"abcDEF123\""));assert(said.chat&&!said.strandNotices);
+      {auto said=mod::parseConfig(withKeys(online,"\"chat\":true,\"strand_token\":\"abcDEF123\""));assert(said.chat&&!said.quickChat&&!said.strandNotices);
+       assert(mod::parseConfig(withKeys(online,"\"chat\":true,\"quick_chat\":true,\"strand_token\":\"abcDEF123\"")).quickChat);
+       assert(refused(withKeys(online,"\"quick_chat\":true"))&&refused(withKeys(online,"\"quick_chat\":true,\"strand_token\":\"abcDEF123\""))&&refused(withKeys(online,"\"chat\":true,\"quick_chat\":1,\"strand_token\":\"abcDEF123\"")));
        assert(refused(withKeys(online,"\"chat\":true"))&&refused(withKeys(game,"\"chat\":true,\"strand_token\":\"abc\"")));}
       // Lost cargo notices (lostcargo.h): the same server and token; off by default, nothing alone.
       {auto lost=mod::parseConfig(withKeys(online,"\"lost_cargo_notices\":true,\"strand_token\":\"abcDEF123\""));assert(lost.lostCargoNotices&&!lost.strandNotices);
@@ -407,11 +409,11 @@ int main() {
         assert(some.on&&some.materialsKey==72&&!some.stamina&&some.blood&&!some.battery);
         auto none=mod::parseConfig(withKeys(probe,"\"test_mode\":{ \"materials\" : 0 }")).testMode;assert(none.on&&!none.materialsKey);
         // The mod's own keys, mouse buttons and modifiers are refused, and the partner's passenger and catch-up keys.
-        for(auto key:{"89","114","80","113","112","9","66","76","78","1","2","16","17","18","27","13","74","120"})
+        for(auto key:{"88","89","114","80","113","112","9","66","76","78","1","2","16","17","18","27","13","74","120"})
             assert(refused(withKeys(probe,std::string("\"test_mode\":{\"materials\":")+key+"}")));
         assert(refused(withKeys(probe,"\"passenger_key\":72,\"test_mode\":{\"materials\":72}")));
         assert(mod::parseConfig(withKeys(probe,"\"passenger_key\":72,\"test_mode\":{\"materials\":74}")).testMode.materialsKey==74);   // J once the passenger key moved
-        for(int vk=0;vk<=0xfe;++vk)assert(mod::testKeyRefused(unsigned(vk))==(vk==1||vk==2||vk==4||vk==5||vk==6||vk==9||vk==13||vk==27||(vk>=16&&vk<=18)||(vk>=0xa0&&vk<=0xa5)||vk==0x70||vk==0x71||vk==0x72||vk==0x50||vk==0x59||vk==0x42||vk==0x4c||vk==0x4e));
+        for(int vk=0;vk<=0xfe;++vk)assert(mod::testKeyRefused(unsigned(vk))==(vk==1||vk==2||vk==4||vk==5||vk==6||vk==9||vk==13||vk==27||(vk>=16&&vk<=18)||(vk>=0xa0&&vk<=0xa5)||vk==0x70||vk==0x71||vk==0x72||vk==0x50||vk==0x58||vk==0x59||vk==0x42||vk==0x4c||vk==0x4e));
         // Malformed: not an object, unknown or repeated switches, strings, nesting, out-of-range keys, other objects.
         for(auto bad:{"\"test_mode\":true","\"test_mode\":\"on\"","\"test_mode\":{\"sprint\":true}","\"test_mode\":{\"stamina\":1}",
                       "\"test_mode\":{\"stamina\":true,\"stamina\":true}","\"test_mode\":{\"materials\":\"U\"}","\"test_mode\":{\"blood\":{}}",

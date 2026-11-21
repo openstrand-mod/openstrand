@@ -64,12 +64,12 @@
 // At most one mark every MarkEveryMs and MarksPerHour in an hour from one player: his game sends no more, the server
 // takes no more. An older server refuses both as unknown types; players near each other share one build.
 //
-// Pings and likes between players (mod/README.md "Pings and likes in group play"): a player's signal goes to the
-// server, which passes a ping to the players near who are shown him and a like to the one player it names, only while
-// that player is near, shown the sender and within LikeReachMetres of him.
-//   SIGNAL    19  player -> server, 44 bytes: 8 u64 player id | 16 u8 kind (1 ping, 2 like) | 17 reserved[3]
-//             | 20 u32 serial (not 0) | 24 u64 target (a like: the player liked, not the sender; a ping: 0)
-//             | 32 i32 x3 place (cm, within 100 km; the core's State axes): a ping's place, a like's sender
+// Pings, likes and quick chat between players (mod/README.md "Pings and likes in group play", "Quick chat in group play"):
+// a player's signal goes to the server, which passes a ping or quick chat to the players near who are shown him and a like
+// to the one player it names, only while that player is near, shown the sender and within LikeReachMetres of him.
+//   SIGNAL    19  player -> server, 44 bytes: 8 u64 player id | 16 u8 kind (1 ping, 2 like, 3 quick chat) | 17 reserved[3]
+//             | 20 u32 serial (not 0) | 24 u64 target (like: the player liked, not the sender; ping: 0; quick chat: 1..8)
+//             | 32 i32 x3 place (cm, within 100 km; the core's State axes): a ping's place, a like's or quick chat's sender
 //   SIGNALLED 20  server -> player, 44 bytes: as SIGNAL with the source (the server's record of the sender) in place of
 //             the player id
 // At most one signal every SignalEveryMs and SignalsPerMinute in a minute from one player; a ping's place at most
@@ -131,12 +131,14 @@ constexpr uint16_t FightRadiusMax=1000;
 constexpr uint8_t FightVisitorsMax=32;
 enum class Type : uint8_t { Hello=1, Welcome, Refused, Roster, Publish, Frame, State, Share, Fetch, Bye, Fight, Offer, Join, Status, Post, Deliver, Mark, Marked, Signal, Signalled };
 constexpr uint8_t TypeLast=uint8_t(Type::Signalled);
-enum class SignalKind : uint8_t { Ping=1, Like=2, BloodGive=61, BloodGiven=62, Scan=69, CarryAsk=73, CarryAccept=74, CarryEnd=75, CarryHold=76 };
-constexpr uint8_t SignalKindLast=uint8_t(SignalKind::Like);   // the contiguous kinds; signalKindKnown has every kind
+enum class SignalKind : uint8_t { Ping=1, Like=2, QuickChat=3, BloodGive=61, BloodGiven=62, Scan=69, CarryAsk=73, CarryAccept=74, CarryEnd=75, CarryHold=76 };
+constexpr uint8_t SignalKindLast=uint8_t(SignalKind::QuickChat);   // the contiguous kinds; signalKindKnown has every kind
+constexpr uint64_t QuickChatMax=8;
 inline bool signalKindKnown(uint8_t k){return (k>=1&&k<=SignalKindLast)||k==uint8_t(SignalKind::BloodGive)||k==uint8_t(SignalKind::BloodGiven)||k==uint8_t(SignalKind::Scan)
                                               ||(k>=uint8_t(SignalKind::CarryAsk)&&k<=uint8_t(SignalKind::CarryHold));}
-// A signal for one named player (a like, a transfusion and its answer, a carry's messages), not for everyone near (a ping, a scan).
-inline bool signalTargeted(SignalKind k){return k!=SignalKind::Ping&&k!=SignalKind::Scan;}
+// A signal for one named player (a like, a transfusion and its answer, a carry's messages), not for everyone near (a ping,
+// a scan, quick chat: its target is the line, 1..QuickChatMax).
+inline bool signalTargeted(SignalKind k){return k!=SignalKind::Ping&&k!=SignalKind::Scan&&k!=SignalKind::QuickChat;}
 enum class ScanMarkKind : uint8_t { Bt=1, Cargo=2 };
 constexpr uint8_t ScanMarkKindLast=uint8_t(ScanMarkKind::Cargo);
 enum class FightOp : uint8_t { Open=1, Close=2 };
@@ -318,6 +320,7 @@ inline bool signalValid(const Signal& s){
         return true;}
     if(s.range||!s.marks.empty())return false;
     if(s.kind==SignalKind::Ping)return s.target==0;
+    if(s.kind==SignalKind::QuickChat)return s.target>=1&&s.target<=QuickChatMax;
     return s.target!=0&&s.target!=s.player;}
 inline void putPlace(Buffer& b,const std::array<double,3>& p){for(double x:p){put(b,uint32_t(int32_t(std::llround(x*100))),4);}}
 inline Buffer signalBody(Type t,const Signal& s){
