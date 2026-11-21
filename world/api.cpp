@@ -369,8 +369,8 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
     if(!me)return noticeTokenRefused();
     Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"event","not JSON");}
     const std::string kind=d.get("kind").string();
-    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","replay","bosslife","supply","voidout"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||d.get("value").integer()>1000)
-        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, replay, bosslife, supply or voidout, an integer key, a value 0..1000");
+    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","replay","bosslife","supply","voidout","wear"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||d.get("value").integer()>1000)
+        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, replay, bosslife, supply, voidout or wear, an integer key, a value 0..1000");
     const int64_t key=d.get("key").integer(),value=d.get("value").integer();
     // An order taken together (README, "Orders taken together"): kept per party, with where it was taken and what a
     // unit's hand-in left in its row; the rule `cargo` decides.
@@ -402,10 +402,26 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
         for(auto& x:v.items()){if(!x.isInt()||x.integer()<0||x.integer()>SupplyCountMost)return refuse(400,"event","supply counts are whole numbers 0..1000000");data.push_back(double(x.integer()));}
         party=supplyParty(me->id);
     }
+    // A structure's durability as one game reads it (README "Timefall wear kept in step"): his own entry per structure
+    // (the party is his number), the durability and whether he built it; shared as what he puts into it is.
+    if(kind=="wear"){
+#ifndef MUTANT_EVENTS_WEAR_RULE
+        if(!contributes(*me))return refuse(403,"wear-off","structures are each player's own on this server");
+#endif
+        const Value& v=d.get("data");
+#ifndef MUTANT_EVENTS_WEAR_DATA
+        if(v.kind()!=json::Value::Array||v.items().size()!=2)return refuse(400,"event","wear data is a durability and 0 or 1");
+        const Value& dur=v.items()[0];const Value& b=v.items()[1];
+        if((!dur.isInt()&&dur.kind()!=json::Value::Real)||!std::isfinite(dur.real())||dur.real()<0||dur.real()>WearMost||!b.isInt()||(b.integer()!=0&&b.integer()!=1))
+            return refuse(400,"event","wear data is a durability 0..10000000 and 0 or 1");
+#endif
+        for(auto& x:v.items())data.push_back(x.real(0));
+        party=supplyParty(me->id);
+    }
 #ifndef MUTANT_EVENTS_OFF
-    // A structure's level and what was put into it follow the structure (shared as the policy shares it); orders the
-    // cargo rule; the others are the enemies' rule.
-    if(kind!="level"&&kind!="supply"&&!orderKind(kind)&&policy_.enemies!="on")return refuse(403,"enemies-off","enemies are each player's own on this server");
+    // A structure's level, what was put into it and its wear follow the structure (shared as the policy shares it);
+    // orders the cargo rule; the others are the enemies' rule.
+    if(kind!="level"&&kind!="supply"&&kind!="wear"&&!orderKind(kind)&&policy_.enemies!="on")return refuse(403,"enemies-off","enemies are each player's own on this server");
 #endif
     if(kind=="voidout"){
         for(auto& x:d.get("place").items())place.push_back(x.real(std::nan("")));
@@ -431,6 +447,15 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
         // The same counts again (a game says its totals after every start): kept, and nobody reads them again.
         if(found!=events_.end()&&found->second.data==data){found->second.at=now;Value out=Value::object();out.set("format",1);return ok(out);}
         dirty_=true;
+    }
+    if(kind=="wear"){
+        size_t mine=0;for(auto& e:events_)if(std::get<0>(e.first)=="wear"&&e.second.by==me->id)++mine;
+#ifndef MUTANT_EVENTS_WEAR_UNLIMITED
+        if(found==events_.end()&&mine>=WearPerPlayer)return refuse(429,"wear-limit","you say too many structures at once");
+#endif
+        // Not kept with the world (the durability lives in each save) and counted in no stat: every say is fresh.
+        auto& e=events_[at];e.by=me->id;e.value=value;e.at=now;e.stamp=++stamps_;e.data=data;
+        Value out=Value::object();out.set("format",1);return ok(out);
     }
 #ifndef MUTANT_LINK_EVENTS_LEADER
     if(kind=="order"&&(value==1||value==3)&&
@@ -556,10 +581,31 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
     std::vector<decltype(events_)::const_iterator> ordered;
     for(auto it=events_.cbegin();it!=events_.cend();++it)ordered.push_back(it);
     std::sort(ordered.begin(),ordered.end(),[](auto a,auto b){return a->second.stamp<b->second.stamp;});
+    // Timefall wear (README "Timefall wear kept in step"): per structure one game's durability is the one the others
+    // follow. Among the entries said in the last WearFreshSeconds: its builder's (the lowest party of those who say
+    // they built it), else the lowest party's. Only that entry is handed, and not to its own game.
+    std::map<int64_t,decltype(events_)::const_iterator> wearLead;
+    for(auto it=events_.cbegin();it!=events_.cend();++it){
+        if(std::get<0>(it->first)!="wear"||it->second.data.size()!=2)continue;
+#ifndef MUTANT_EVENTS_WEAR_STALE
+        if(now-it->second.at>WearFreshSeconds)continue;
+#endif
+        const Player* by=playerById(it->second.by);if(!by||!contributes(*by))continue;
+        auto& lead=wearLead.try_emplace(std::get<1>(it->first),it).first->second;if(lead==it)continue;
+#ifndef MUTANT_EVENTS_WEAR_BUILDER
+        const bool built=it->second.data[1]==1,leadBuilt=lead->second.data[1]==1;
+        if(built!=leadBuilt){if(built)lead=it;continue;}
+#endif
+        if(std::get<2>(it->first)<std::get<2>(lead->first))lead=it;}
     Value list=Value::array();uint64_t cursor=stamps_;bool more=false;
     for(auto it:ordered){const auto& e=*it;
         const std::string& kind=std::get<0>(e.first);
-        if(orderKind(kind)?!orders:(!on&&kind!="level"&&kind!="supply"))continue;
+        if(orderKind(kind)?!orders:(!on&&kind!="level"&&kind!="supply"&&kind!="wear"))continue;
+#ifndef MUTANT_EVENTS_WEAR_AUTHORITY
+        if(kind=="wear"){auto lead=wearLead.find(std::get<1>(e.first));if(lead==wearLead.end()||lead->second!=it)continue;}
+#else
+        if(kind=="wear"&&wearLead.find(std::get<1>(e.first))==wearLead.end())continue;
+#endif
 #ifndef MUTANT_EVENTS_SUPPLY_RULE
         if(kind=="supply"){const Player* by=playerById(e.second.by);if(!by||!contributes(*by))continue;}   // whatever stops him now stops what he put in before
 #endif
@@ -579,7 +625,7 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
             v.set("age",std::max<int64_t>(0,now-e.second.at));
             if(!e.second.place.empty()){Value p=Value::array();for(double x:e.second.place)p.push(exact(x));v.set("place",p);}
             if(!e.second.data.empty()){Value p=Value::array();for(double x:e.second.data)p.push(exact(x));v.set("data",p);}}
-        if(kind=="supply"){v.set("party",std::get<2>(e.first));Value p=Value::array();for(double x:e.second.data)p.push(exact(x));v.set("data",p);}
+        if(kind=="supply"||kind=="wear"){v.set("party",std::get<2>(e.first));Value p=Value::array();for(double x:e.second.data)p.push(exact(x));v.set("data",p);}
         list.push(v);}
     appendLinkedEvents(list,myId,after,full,now);
 #ifdef MUTANT_VOIDOUT_PAGE

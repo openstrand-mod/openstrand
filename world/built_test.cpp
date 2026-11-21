@@ -7,6 +7,7 @@
 #include "idtag.h"
 #include <algorithm>
 #include <cstdio>
+#include <sstream>
 using namespace world;
 unsigned failures=0;
 #define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"built oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
@@ -259,8 +260,51 @@ static void supply(){
     for(size_t i=1;i<SupplyPerPlayer;++i)if(say(ta,body(1000+int64_t(i),1,0))!=200){CHECK(false);break;}
     CHECK(say(ta,body(999999,1,0))==429&&say(ta,body(77,151,3))==200);
 }
+// Timefall wear kept in step (kind wear): each game says a structure's durability; the others are handed only the one
+// to follow (its builder's while he says it, else the lowest party's among those said lately), never their own, while
+// the paver rule shares what they put in; a durability and 0 or 1, at most WearPerPlayer structures a player.
+static void wear(){
+    Server s;s.signIn("ann","Ann");s.signIn("bob","Bob");s.signIn("cid","Cid");auto ta=s.token("ann"),tb=s.token("bob"),tc=s.token("cid");
+    auto say=[&](const std::string& t,int64_t key,double durability,int built){
+        std::ostringstream b;b<<"{\"kind\":\"wear\",\"key\":"<<key<<",\"value\":0,\"data\":["<<durability<<","<<built<<"]}";
+        return s.raw("POST","/s3cret/coop/events",b.str(),{{"x-coop-token",t}}).status;};
+    auto heard=[&](const std::string& t){auto r=s.raw("GET","/s3cret/coop/events","",{{"x-coop-token",t}});CHECK(r.status==200);
+        std::map<int64_t,std::pair<double,int64_t>> out;if(r.status!=200)return out;
+        const json::Value d=json::parse(r.body);
+        for(auto& e:d.get("events").items())if(e.get("kind").string()=="wear"){CHECK(!out.count(e.get("key").integer()));
+            out[e.get("key").integer()]={e.get("data").items()[0].real(),e.get("data").items()[1].integer()};}
+        return out;};
+    for(auto bad:{R"({"kind":"wear","key":7,"value":0})",R"({"kind":"wear","key":7,"value":0,"data":[5]})",R"({"kind":"wear","key":7,"value":0,"data":[5,2]})",
+                  R"({"kind":"wear","key":7,"value":0,"data":[-1,0]})",R"({"kind":"wear","key":7,"value":0,"data":[20000000,0]})",R"({"kind":"wear","key":7,"value":0,"data":[5,0.5]})"})
+        CHECK(s.raw("POST","/s3cret/coop/events",bad,{{"x-coop-token",ta}}).status==400);
+    // Bob built 7; Ann and Cid have copies. Everyone follows his; he hears nobody's.
+    CHECK(say(ta,7,500.5,0)==200&&say(tb,7,800,1)==200&&say(tc,7,300,0)==200);
+    {auto a=heard(ta),c=heard(tc),b=heard(tb);CHECK(a.size()==1&&a[7].first==800&&a[7].second==1&&c.size()==1&&c[7].first==800&&b.empty());}
+    // His game goes quiet (he left, or went far): the lowest party among those said lately leads, the others follow it.
+    s.now+=WearFreshSeconds-10;ta=s.token("ann");tb=s.token("bob");tc=s.token("cid");
+    CHECK(say(ta,7,490,0)==200&&say(tc,7,290,0)==200);
+    s.now+=20;ta=s.token("ann");tb=s.token("bob");tc=s.token("cid");
+    {const bool annLeads=supplyParty(playerId("ann"))<supplyParty(playerId("cid"));
+     auto a=heard(ta),c=heard(tc),b=heard(tb);
+     CHECK(b.size()==1&&b[7].first==(annLeads?490:290));
+     CHECK(annLeads?(a.empty()&&c.size()==1&&c[7].first==490):(c.empty()&&a.size()==1&&a[7].first==290));}
+    // He says it again: his leads again.
+    CHECK(say(tb,7,780,1)==200);{auto a=heard(ta);CHECK(a.size()==1&&a[7].first==780);}
+    // Whatever the enemies rule says; nothing on a server where he may not build.
+    {Server off("friends",{"enemies=off"});off.signIn("dee","Dee");auto td=off.token("dee");
+     CHECK(off.raw("POST","/s3cret/coop/events",R"({"kind":"wear","key":1,"value":0,"data":[1,0]})",{{"x-coop-token",td}}).status==200);}
+    {Policy p=presetPolicy("friends");p.identity="none";p.build="nobody";s.w.setPolicy(p);
+     CHECK(say(ta,8,1,0)==403&&heard(ta).empty());
+     p.build="everyone";s.w.setPolicy(p);}
+    // Not kept with the world.
+    {Server t;t.w.restore(s.w.snapshot());auto t2=t.token("ann");auto r=t.raw("GET","/s3cret/coop/events","",{{"x-coop-token",t2}});
+     CHECK(r.status==200&&json::parse(r.body).get("events").items().empty());}
+    // At most WearPerPlayer structures at once.
+    for(size_t i=1;i<WearPerPlayer;++i)if(say(tc,1000+int64_t(i),1,0)!=200){CHECK(false);break;}
+    CHECK(say(tc,999999,1,0)==429&&say(tc,7,280,0)==200);
+}
 int main(){
-    reads();held();cargo();events();orders();supply();
+    reads();held();cargo();events();orders();supply();wear();
     if(failures){std::fprintf(stderr,"%u built oracle failures\n",failures);return 1;}
     std::puts("built oracles passed");return 0;
 }
