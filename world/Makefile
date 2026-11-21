@@ -24,7 +24,7 @@ build/lostcargo-test: lostcargo_test.cpp lostcargo.h front.cpp front.h $(API) $(
 build/lockers-test: lockers_test.cpp lockers.h world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) lockers_test.cpp world.cpp collections.cpp collection.cpp -o $@
 # Everything built from world.h is built again when the locker store (included by it) changes.
-build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/coop-world build/coop-world-linux build/coop-world.exe: lockers.h
+build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/coop-world build/coop-world-linux build/coop-world.exe build/lostcargo-test build/signs-test build/handover-test: lockers.h lostcargo.h handover.h
 # Builder names (README "Builder names"): display names, the label lookup gives, the home in exports.
 build/names-test: names_test.cpp world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) names_test.cpp world.cpp collections.cpp collection.cpp -o $@

@@ -195,7 +195,7 @@ research: `../mod/game_offsets.md`, "Lost cargo (missions)"); the server keeps t
 - **Who may do what.** Its owner sets any state of his own mission (he took it back, delivered it himself, gave it
   up). Anyone else only of lost cargo (`mt` `LostObject`): one that is there for anyone (`Available`) he takes
   (`Progress`) or delivers at once (`Success`), and is its porter until he puts it back (`Available`); nobody else
-  changes it meanwhile (409: the first wins). Other kinds of mission (supplies, lockers) are stored and answered for
+  changes it meanwhile (409: the first wins). Other kinds of mission without a start place are stored and answered for
   their owner only.
 - **Delivered.** When another player delivers someone's lost cargo (`Success`), its owner gets 10 likes, once, as a like
   in his like history (`getLikeHistory`: `oid` the mission, `lt` `lost_cargo`), his game's next `getOrderedMissions`
@@ -223,7 +223,7 @@ The mod's read, `GET …/coop/lost?since=VERSION` with `X-Coop-Token` (the notic
 `likes`, `at`), every one on a first read or a `since` of another process, else those delivered since. 403 for a token
 that is unknown or expired. The mod's `lost_cargo_notices` tells him in the game (`../mod/README.md`, "Lost cargo").
 
-Built and tested without a game (2026-11-20; `lostcargo_test.cpp`, 26 mutants). Not run with a game: whether the game
+Built and tested without a game (2026-11-20; `lostcargo_test.cpp`, 28 mutants (two of them for the split with the shared lockers)). Not run with a game: whether the game
 sends `addMissions` for cargo it loses and which kinds, whether it takes the answer's ids, whether it makes another
 player's lost cargo from `findMissions` and sends `setMissionProgress` when it is taken and delivered, and what it does
 with `getOrderedMissions` and the like.
@@ -1144,6 +1144,7 @@ accept needs `cargo` on; one under way finishes when it is turned off. The world
 (`handovers`). Tests: `handover_test.cpp`; mutants `HANDOVER_TWICE`, `HANDOVER_WITHDRAW_LATE`, `HANDOVER_NOT_YOURS`,
 `HANDOVER_FAR`, `HANDOVER_VOID_RELEASE`, `HANDOVER_FOREVER`, `HANDOVER_SAVE_LOST`, `HANDOVER_OFF`, `HANDOVER_TOKEN`,
 `HANDOVER_OWN`, `HANDOVER_REF`.
+
 ### Shared lockers
 
 The policy setting `lockers` (`on` in the friends and public presets, `off` in solo). Unlike cargo set down, this is the
@@ -1178,6 +1179,7 @@ take sends, what the depositor's game does with `getOrderedMissions`, and whethe
 has no JSON keys in this build) carry anything. Tests: `lockers_test.cpp`; mutants `LOCKERS_OWN`, `LOCKERS_TAKEN`,
 `LOCKERS_PLACE`, `LOCKERS_PER_PLACE`, `LOCKERS_SECOND_TAKE`, `LOCKERS_LIKE_TWICE`, `LOCKERS_LIKE_SELF`,
 `LOCKERS_DELETE_ANY`, `LOCKERS_FOREVER`, `LOCKERS_RULE`, `LOCKERS_SAVE_LOST`.
+
 ### Materials and repairs on shared structures
 
 What a porter puts into a structure short of a level, and his repairs, for the mod's `group_materials`

@@ -207,6 +207,11 @@ static void front(){
 // A mission that is neither lost cargo nor a locker's (an order's delivery, no place) is kept and handed to nobody.
 static void kinds(){
     Server s;s.signIn("ann","Ann");s.signIn("bob","Bob");
+    // A call with lost cargo and a locker's case the lockers refuse (17 cases) is refused whole: nothing is kept.
+    {std::string bags;for(int i=0;i<17;++i)bags+=(i?",":"")+bag(1,0,0,0);
+     const std::string locker="{\"mid\":0,\"qid\":40,\"mt\":\"LostObject\",\"omt\":\"Private\",\"aid\":2,\"sid\":1,\"eid\":-1,\"b\":["+bags+"]}";
+     CHECK(s.call("ann","addMissions","{\"ms\":["+mission("Private",100,bag(9,1,0,0))+","+locker+"]}").status==400);
+     CHECK(s.find("bob").empty());}
     auto ms=s.add("ann",{mission("Private",100,bag(15,40,0,0),"Delivery"),mission("Private",100,bag(16,40,0,0))});
     CHECK(ms.size()==2&&ms[0].get("mt").string()=="Delivery");
     if(ms.size()==2)CHECK((s.find("bob")==Ids{ms[1].get("id").string()}));

@@ -795,10 +795,10 @@ json::Value World::snapshot() const {
             from.set("name",o.second.originName);from.set("likes",o.second.originLikes);if(!o.second.home.empty())from.set("home",o.second.home);v.set("origin",from);}
         objects.push(v);}
     out.set("objects",objects);
-    // Cargo set down for the others; a world without any is written as before.
 #ifndef MUTANT_HANDOVER_SAVE_LOST
     if(handovers_.size())out.set("handovers",handovers_.save());   // cargo handed over; a world without any is written as before
 #endif
+    // Cargo set down for the others; a world without any is written as before.
 #ifndef MUTANT_CARGO_SAVE_LOST
     Value cargo=Value::array();
     for(auto& k:crates_){const Crate& c=k.second;Value v=Value::object();v.set("id",c.id);v.set("creator",c.creator);v.set("hash",int64_t(c.hash));
@@ -1802,6 +1802,9 @@ bool World::missionCall(const Player& me,const std::string& name,const Value& in
             Value lockerMs=Value::array(),lostMs=Value::array();
             for(auto& e:items.items())(toLockers(e)?lockerMs:lostMs).push(e);
             Value lockerIn=Value::object();lockerIn.set("ms",lockerMs);Value lostIn=Value::object();lostIn.set("ms",lostMs);
+#ifndef MUTANT_MISSIONS_HALF_KEPT
+            if(Lockers::Answer bad=Lockers::check(lockerIn);bad.status!=200){out=refuse(bad.status,bad.code.c_str(),bad.why);return true;}   // nothing kept
+#endif
             const Reply lr=missionCall(me,name,lostIn,now);if(lr.status!=200){out=lr;return true;}
             a=lockers_.add(me.id,lockerIn,lockerShares(me.id),now);
             if(a.status!=200){out=refuse(a.status,a.code.c_str(),a.why);return true;}
