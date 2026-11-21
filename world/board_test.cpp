@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "front.h"
 #include <cstdio>
 using namespace world;
@@ -13,7 +14,7 @@ struct Server {
 };
 int main(){
     CHECK(presetPolicy("friends").board=="on"&&presetPolicy("public").board=="on"&&presetPolicy("solo").board=="off");
-    Policy p;setPolicy(p,"board=off");CHECK(p.board=="off");CHECK(policyItems(p).back().first=="board");
+    Policy p;setPolicy(p,"board=off");CHECK(p.board=="off");{auto items=policyItems(p);CHECK(std::count_if(items.begin(),items.end(),[](const auto& i){return i.first=="board"&&i.second=="off";})==1);}   // listed once, with its value
     try{setPolicy(p,"board=maybe");CHECK(false);}catch(const std::exception&){}CHECK(p.board=="off");
     {Server s;auto a=s.token("Ann"),b=s.token("Bob");
      CHECK(s.call(a,"POST",summary(2)).status==200&&s.call(b,"POST",summary(5)).status==200);
