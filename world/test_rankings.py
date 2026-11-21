@@ -40,7 +40,7 @@ def record(mid,score,d=0):return {'mid':mid,'sid':1,'s':score,'tc':2,'cc':1,'f':
 
 with tempfile.TemporaryDirectory() as d:
     data=os.path.join(d,'world.json')
-    port=free_port();p=start(port,data)
+    port=free_port();p=start(port,data,'--policy-set','rankings=on')
     try:
         c=Client(port);ann,bob,cee=c.sign_in('ann'),c.sign_in('bob'),c.sign_in('cee')
         status,sch=c.gate(ann,'getRankingSchedules',{'rn':4,'ct':1800000000})
@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory() as d:
     finally:
         p.kill();p.wait()
     saved=json.load(open(data));oracle(len(saved['rankings'])==3,('the world file',saved.get('rankings')))
-    port=free_port();p=start(port,data)   # a restart keeps the scores
+    port=free_port();p=start(port,data,'--policy-set','rankings=on')   # a restart keeps the scores
     try:
         c=Client(port);ann=c.sign_in('ann')
         status,mine=c.gate(ann,'getPlayerRankingRecords',{})

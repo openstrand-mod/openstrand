@@ -1052,7 +1052,7 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
 | `footpaths` | `everyone`, `members`, `nobody`: whose walked paths the others are handed | everyone | nobody | members |
 | `footpath_days` | days a walk stays before it fades, 0 for never (up to 365) | 30 | 30 | 14 |
 | `stats` | `everyone`, `own` | everyone | own | own |
-| `rankings` | `on`, `off` ("Rankings") | on | on | on |
+| `rankings` | `on`, `off` ("Rankings") | off | off | off |
 | `dashboard` | `owner`, `players`, `off` ("Live web dashboard") | owner | owner | owner |
 | `voice` | `off`, `on` | off | off | off |
 | `board` | `on`, `off` | on | off | on |
@@ -2335,6 +2335,10 @@ them in every case, so the walked and driven totals were never compared with wha
 
 ## Rankings
 
+
+Off by default in every preset (2026-11-22): with rankings on, a live run of two games crashed one of them in the game's
+own reader for gateway answers (ds.exe+0x19e6000, a value after the outermost object closed) once after the medals
+fix; until a live run with `rankings on` passes, a server turns them on only on purpose (`--policy-set rankings=on`).
 The game's own leaderboards (the Director's Cut ranking orders, the races and the firing range) go to this server, and
 each player is ranked among its players. Built and tested without a game (2026-11-21); **not run live**. The calls and
 their shapes are read from the executable (`../mod/game_offsets.md`, "Rankings: the Director's Cut leaderboards").
