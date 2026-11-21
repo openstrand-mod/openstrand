@@ -3411,8 +3411,16 @@ launcher's selection is stored on the server, but needs the native drawing work
 to become visible. Map/HUD icon tint also remains unknown; their bytes and
 resources are unchanged (see `game_offsets.md`, "Player colour rendering limits").
 
+The launcher writes `player_colours` into every group config that has a notice token
+(`../launcher/core.cpp`; launcher mutant `GROUP_NO_COLOURS`).
+
 Game-free checks: `make -j2 colours-test` includes seven rendering/lookup/log mutants;
-the configuration runner includes `CONFIG_PLAYER_COLOURS`. Built and tested
+the configuration runner includes `CONFIG_PLAYER_COLOURS`. `test_colours_group.py` runs two
+fake-world games through the real `coop-world` relay and server: Ann chooses teal in her
+notice-token request, Bob is automatic and gets orange by join order; both games hold the same
+roster, each mod log says `COLOURS 2 players: 1=teal 2=orange` once, and each ping line in the
+other's info log reaches the notice adapter in its sender's colour (only those lines); the mutant
+build `fake-colours-lookup.so` (every player looked up as the roster's first) fails it. Built and tested
 without a game; not run live. What a live run can check now: with
 `player_colours:true` on two clients, both logs carry the same `COLOURS` line
 for the same players; after one player picks another colour in the launcher and
