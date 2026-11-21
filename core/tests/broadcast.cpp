@@ -126,6 +126,15 @@ static void wire(){
         Fetch f;f.player=1;f.source=2;b=encode(f);CHECK(b.size()==FetchSize&&get(b,16,8)==2&&parseBuffer(b,m)==WireError::None&&m.fetch.source==2);
         v=b;std::fill(v.begin()+16,v.end(),uint8_t(0));CHECK(parseBuffer(v)==WireError::Range);
     }
+    {
+        Transfer t;t.previous=10;t.owner=20;t.fight=1;t.info.fight=2;t.info.kind=1;t.info.most=8;t.info.radius=300;t.info.handoff=true;t.state={2,1,1,0,0x10,0x27,0};
+        auto b=encode(t);Message m;CHECK(b[6]==115&&b.size()==67&&parseBuffer(b,m)==WireError::None);
+        CHECK(m.transfer.previous==10&&m.transfer.owner==20&&m.transfer.fight==1&&m.transfer.info.fight==2&&m.transfer.state==t.state);
+        for(size_t n=0;n<b.size();++n){auto cut=b;cut.resize(n);CHECK(parseBuffer(cut)!=WireError::None);}
+        auto bad=b;bad[58]=1;CHECK(parseBuffer(bad)==WireError::Reserved);
+        bad=b;bad[56]++;CHECK(parseBuffer(bad)==WireError::Length);
+        bad=b;std::fill(bad.begin()+44,bad.begin()+52,0);CHECK(parseBuffer(bad)==WireError::Range);
+    }
     // The fight channel: FIGHT and OFFER share a layout, JOIN, STATUS, POST and DELIVER.
     FightInfo info;info.fight=0x01020304;info.kind=1;info.most=9;info.radius=300;info.place={1.25,-2,1000};info.area=7;
     {
@@ -139,7 +148,7 @@ static void wire(){
         v=b;v[22]=0;CHECK(parseBuffer(v)==WireError::Range);v=b;v[22]=33;CHECK(parseBuffer(v)==WireError::Range);
         v=b;v[24]=0;v[25]=0;CHECK(parseBuffer(v)==WireError::Range);v=b;v[24]=0xe9;v[25]=3;CHECK(parseBuffer(v)==WireError::Range);   // 1001 m
         v=b;std::fill(v.begin()+16,v.begin()+20,uint8_t(0));CHECK(parseBuffer(v)==WireError::Range);
-        v=b;v[23]=1;CHECK(parseBuffer(v)==WireError::Reserved);v=b;v[27]=1;CHECK(parseBuffer(v)==WireError::Reserved);
+        v=b;v[23]=1;CHECK(parseBuffer(v,m)==WireError::None&&m.fight.info.handoff);v[23]=2;CHECK(parseBuffer(v)==WireError::Reserved);v=b;v[27]=1;CHECK(parseBuffer(v)==WireError::Reserved);
         v=b;v[31]=0x7f;CHECK(parseBuffer(v)==WireError::Range);   // a place beyond 100 km
         info.most=0;f.info=info;CHECK(throws([&]{encode(f);}));info.most=9;
         f.info=info;f.op=FightOp(3);CHECK(throws([&]{encode(f);}));
@@ -149,7 +158,7 @@ static void wire(){
         Join j;j.player=0x66;j.owner=0x55;j.fight=info.fight;j.op=JoinOp::Join;b=encode(j);
         CHECK(b.size()==JoinSize&&JoinSize==32&&b[6]==13&&get(b,8,8)==0x66&&get(b,16,8)==0x55&&get(b,24,4)==info.fight&&b[28]==1);
         CHECK(parseBuffer(b,m)==WireError::None&&m.type==Type::Join&&m.join.owner==0x55&&m.join.op==JoinOp::Join);
-        v=b;v[28]=3;CHECK(parseBuffer(v)==WireError::Range);v=b;v[29]=1;CHECK(parseBuffer(v)==WireError::Reserved);
+        v=b;v[28]=3;CHECK(parseBuffer(v)==WireError::Range);v=b;v[29]=1;CHECK(parseBuffer(v,m)==WireError::None&&m.join.takeover);v[29]=2;CHECK(parseBuffer(v)==WireError::Reserved);
         v=b;std::fill(v.begin()+16,v.begin()+24,uint8_t(0));CHECK(parseBuffer(v)==WireError::Range);
         Status st;st.owner=0x55;st.fight=info.fight;st.status=FightStatus::Released;st.visitors=9;b=encode(st);
         CHECK(b.size()==StatusSize&&b[6]==14&&b[20]==9&&b[21]==9&&parseBuffer(b,m)==WireError::None&&m.type==Type::Status&&m.status.status==FightStatus::Released);

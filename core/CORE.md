@@ -821,3 +821,17 @@ fails the 200 ms case without loss: p95 0.06 m, shown past the newest sample 81 
 `BCAST_CLIENT_FIGHT_ORDER`, `BCAST_WIRE_MARK`, `BCAST_CLIENT_MARK_RATE`, `BCAST_CLIENT_MARK_STRANGER`, `BCAST_WIRE_SIGNAL`,
 `BCAST_CLIENT_SIGNAL_RATE`, `BCAST_CLIENT_SIGNAL_TARGET`, `BCAST_STATS_ALONE` (presence alone only with `soloPresence`, and no animation). The server's side and both sides together are tested in `world/` (README
 there, "Broadcast mode").
+
+### Fight ownership transfer (broadcast kind 115)
+
+The coordinating relay can transfer an opt-in running fight to one eligible visitor. FIGHT/OFFER byte 23 is now a
+handoff flag (0 or 1), and JOIN byte 29 is the visitor's current takeover eligibility (0 or 1); the remaining reserved
+bytes stay zero. Visitors offering takeover repeat JOIN every 500 ms to keep eligibility current and acknowledge transfers.
+
+TRANSFER (115) uses the FIGHT/OFFER layout through byte 43 with the new owner at byte 8, new FightInfo at byte 16,
+and byte 20 zero. Byte 44 is the previous owner (u64), 52 the previous fight (u32), 56 the snapshot size (u16),
+58 two zero bytes, and 60 the snapshot (at most 1076 bytes). The client takes it only for its current owner/visitor
+role and previous owner/fight, clears delivery versions, and switches to the single successor. Duplicates do nothing.
+The mod imports the committed snapshot before applying further reports; opaque visit tokens keep its damage ledger
+independent of a server's remapped player ids. The relay retries until the successor keeps/posts and visitors join
+the new fight. Gone also revokes an owner's role when its coordinating link is lost.

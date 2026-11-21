@@ -231,7 +231,9 @@ int main() {
      assert(refused(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"show_others\":\"friends\"")));   // pairs
      assert(refused(r("\"show_others\":\"nobody\"")));                                         // no relay
      // Fights with visitors: off by default; only in broadcast, with a relay, the game provider and the game thread.
-     assert(!c.hostFights&&!c.joinFights);
+     assert(!c.hostFights&&!c.joinFights&&!c.fightHandoff);
+     assert(refused(r("\"fight_handoff\":true")));
+     {auto f=mod::parseConfig(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"join_fights\":true,\"fight_handoff\":true"));assert(f.fightHandoff);}
      {auto b=r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"host_fights\":true,\"join_fights\":true");
       auto f=mod::parseConfig(b);assert(f.hostFights&&f.joinFights);
       assert(!mod::parseConfig(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"join_fights\":true")).hostFights);}
