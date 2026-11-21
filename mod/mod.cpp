@@ -67,6 +67,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "serverinfo.h"
 #include "playerstats.h"
 #include "travel.h"
+#include "spectate.h"
 #include "chat.h"
 #include "colours.h"
 #include "quickchat.h"
@@ -237,16 +238,23 @@ PadShared padShared;
 // One of the mod's own keys (like, ping): held by the player (focused window only), or by a running pad script, so an
 // unattended test presses it like any other scripted key.
 std::atomic<bool> chatTyping{false};   // text is being typed: letters are not the mod's keys (chat.h)
-bool modKey(unsigned vk) {
-#ifndef MUTANT_CHAT_KEYS
-    if(chatTyping.load(std::memory_order_relaxed))return false;
-#endif
+std::atomic<bool> spectatingNow{false}; // spectating another player: mod hotkeys are held back (spectate.h)
+bool rawKeyDown(unsigned vk) {
     if(mod::marker::keyDown(vk))return true;
     if(!vk||!padShared.enabled.load(std::memory_order_acquire))return false;
     std::lock_guard<std::mutex> l(padShared.lock);mod::pad::Gamepad g;mod::pad::Keys k;
     if(!padShared.player.sample(mod::nowMs(),g,&k))return false;
     for(size_t i=0;i<k.count;++i)if(k.vk[i]==vk)return true;
     return false;
+}
+bool modKey(unsigned vk) {
+#ifndef MUTANT_CHAT_KEYS
+    if(chatTyping.load(std::memory_order_relaxed))return false;
+#endif
+#ifndef MOD_MUTANT_SPECTATE_KEYS
+    if(spectatingNow.load(std::memory_order_relaxed))return false;
+#endif
+    return rawKeyDown(vk);
 }
 struct Cache final:ds::StateProvider {
     // Game-thread progress discovery precedes the first game-provider handshake.
@@ -531,7 +539,8 @@ struct Runtime final:ds::Transport {
         mod::bodylod::Settings s;s.detailMetres=config.bodyDetailMetres;s.hideMetres=perfHideMetres>0?perfHideMetres:double(config.bodyHideMetres);
         bodyLod.tick(bodies,here?&*here:nullptr,s);
         perfHidden=0;
-        for(auto& w:othersPlan.wants)if(w.goal&&bodyLod.hidden(w.key)){w.goal=nullptr;w.sample=nullptr;++perfHidden;}
+        const uint64_t keepWatched=spectator&&spectator->active()?spectator->target():0;
+        for(auto& w:othersPlan.wants)if(w.goal&&w.key!=keepWatched&&bodyLod.hidden(w.key)){w.goal=nullptr;w.sample=nullptr;++perfHidden;}
     }
     // After the bodies are driven: the game's calls for each of the mod's bodies of other players that is shown.
     void perfBodies(const mod::puppet::Anchor& anchor,uint64_t now){
@@ -614,6 +623,14 @@ struct Runtime final:ds::Transport {
         if(gears)for(auto key:mod::others::undress(shown,gears->keys(),othersPlan))gears->remove(key,anchor.entity);
 #endif
         bodyLodTick(anchor);
+#ifndef MOD_MUTANT_SPECTATE_GONE
+        if(spectator&&spectator->active()){
+            std::vector<uint64_t> liveKeys;liveKeys.reserve(othersPlan.wants.size());
+            for(auto& w:othersPlan.wants)if(w.goal)liveKeys.push_back(w.key);
+            spectator->beforeRemove(liveKeys);
+            spectatingNow.store(spectator->active(),std::memory_order_relaxed);
+        }
+#endif
         otherBodies->drive(othersPlan.wants,anchor,now);
         perfBodies(anchor,now);
         tickOtherVehicles(anchor,event,now);
@@ -1740,6 +1757,7 @@ struct Runtime final:ds::Transport {
     std::optional<mod::hudmarkers::Mark> rosterMark() const {
         if(!roster||!roster->watched())return std::nullopt;
         auto& w=*roster->watched();
+        if(config.spectate&&spectating()&&spectator->target()==w.key)return std::nullopt;   // the free camera shows him
         mod::hudmarkers::Mark m;m.x=float(w.at[0]);m.y=float(w.at[1]);m.z=float(w.at[2]);m.id=mod::roster::markId(w.key);return m;}
     void tickGroupRoster(uint64_t now){
         if(!config.groupRoster||!crowd)return;
@@ -1798,8 +1816,11 @@ struct Runtime final:ds::Transport {
         mod::roster::Here here;if(cache.available){here.known=true;here.at=cache.local.position;here.area=gameArea;}
         rosterRows=mod::roster::rows(nearPlayers,farPlayers,here,config.playerId,&rosterLeft);
         // The keys: O held; [, ] and Esc on the tick they go down.
-        const bool prev=modKey(mod::roster::PrevKey),next=modKey(mod::roster::NextKey),stop=modKey(mod::roster::StopKey);
-        mod::roster::Keys k;k.held=modKey(mod::roster::ListKey);k.prev=prev&&!rosterPrevDown;k.next=next&&!rosterNextDown;k.stop=stop&&!rosterStopDown;
+        // While the free camera watches (spectate.h) the mod's keys are held back from the other features; the list's own
+        // keys are read as they are, so holding O keeps the watch.
+        auto key=[this](unsigned vk){return spectating()?rawKeyDown(vk):modKey(vk);};
+        const bool prev=key(mod::roster::PrevKey),next=key(mod::roster::NextKey),stop=key(mod::roster::StopKey);
+        mod::roster::Keys k;k.held=key(mod::roster::ListKey);k.prev=prev&&!rosterPrevDown;k.next=next&&!rosterNextDown;k.stop=stop&&!rosterStopDown;
         rosterPrevDown=prev;rosterNextDown=next;rosterStopDown=stop;
         const bool pageUp=keyFree(mod::roster::PageUpKey)&&modKey(mod::roster::PageUpKey),pageDown=keyFree(mod::roster::PageDownKey)&&modKey(mod::roster::PageDownKey);
         k.pageUp=pageUp&&!rosterPageUpDown;k.pageDown=pageDown&&!rosterPageDownDown;rosterPageUpDown=pageUp;rosterPageDownDown=pageDown;
@@ -1808,7 +1829,17 @@ struct Runtime final:ds::Transport {
         const bool help=helpHeld||modKey(mod::help::Key);
         if(k.held&&!help&&helpPage)helpPage->close();
         roster->tick(k,inWorldNow()&&!help&&(!chatBox||!chatBox->typing())&&(!dialogApi||dialogApi->free()),rosterRows,rosterLeft,ping,now);
+        // The watch through the free camera (spectate.h) when `spectate` is on: started for the watched player and stopped
+        // with the watch. A player for whom the game kept its own camera over the free one stays on the HUD marker.
+        if(config.spectate){
+            const uint64_t w=roster->watching();
+            if(rosterSpectated&&!spectating()&&spectateCameraOverridden())rosterCameraGaveUp=rosterSpectated;
+            if(!w){if(rosterSpectated&&spectating()&&spectator->target()==rosterSpectated)spectateStop("roster watch ended");rosterSpectated=0;rosterCameraGaveUp=0;}
+            else if(spectator&&roster->watched()&&roster->watched()->nearby   // the free camera follows a shown body only
+                    &&mod::roster::watchView(true,rosterCameraGaveUp==w)==mod::roster::WatchView::Camera&&(!spectating()||spectator->target()!=w)){
+                if(spectateWatch(w,roster->watched()->name))rosterSpectated=w;else rosterCameraGaveUp=w;}}
     }
+    uint64_t rosterSpectated=0,rosterCameraGaveUp=0;   // the player the free camera was started for by the watch; one it gave up on
     // --- Carrying another player in group play (carryplayer.h): opt-in group_carry. H next to a player who is down or
     // caught asks to carry him (SIGNAL kinds 73..76 through the broadcast relay). His game, when its porter is down or
     // caught by its own reading, agrees and holds the porter at this porter's back with the passenger code's hold at a
@@ -2968,6 +2999,24 @@ struct Runtime final:ds::Transport {
     std::optional<mod::dialog::Api> dialogApi;int dialogState=0;
     // Y: text chat (chat.h, tickChat). puppet.chat (lab): "open", "type WORD" (_ for a space), "enter", "esc", each with the run's stamp.
     std::unique_ptr<mod::chat::Link> chatLink;std::unique_ptr<mod::chat::Box> chatBox;Background<mod::help::Api> chatHudJob;bool chatHudTried=false;std::optional<mod::help::Api> chatHud;
+    // Spectating another player (spectate.h, config `spectate`): free-follow camera on local CameraEntity.
+    std::unique_ptr<mod::spectate::Controller> spectator;
+    Background<mod::spectate::CameraApi> spectateCamJob;bool spectateCamTried=false;std::optional<mod::spectate::CameraApi> spectateCamApi;
+    Background<mod::help::Api> spectateHudJob;bool spectateHudTried=false;std::optional<mod::help::Api> spectateHud;
+    std::filesystem::path spectateCommand;mod::marker::KeyEdge spectateEscEdge;std::vector<std::u16string> spectateLines;
+    bool spectateWatch(uint64_t relayId,const std::string& name={}){
+        if(!config.spectate||!spectator)return false;
+        return spectator->watch(relayId,name);
+    }
+    void spectateStop(const char* reason="stopped"){
+        if(spectator)spectator->stop(reason);
+        spectatingNow.store(spectator&&spectator->active(),std::memory_order_relaxed);
+    }
+    bool spectating() const {return spectator&&spectator->active();}
+    // The game kept driving its own camera over the free camera (spectate.h, OverrideTicks): the roster's watch then falls
+    // back to its map marker.
+    bool spectateCameraOverridden() const {return spectator&&spectator->cameraOverridden();}
+    void applySpectateFrame(){if(spectator&&spectator->active())spectator->frame();}
     mod::marker::KeyEdge chatEdge;std::vector<mod::colours::Text> chatLines;std::filesystem::path chatCommand;std::vector<mod::chat::Press> chatScripted;bool chatOpenCommand=false;
     // P: the server page (serverinfo.h, tickServerInfo).
     struct MapWhere {std::atomic<float> x{0},y{0};std::atomic<uint32_t> area{0};std::atomic<bool> known{false};};std::shared_ptr<MapWhere> mapWhere=std::make_shared<MapWhere>();
@@ -3011,7 +3060,7 @@ struct Runtime final:ds::Transport {
         helpPage->tick(helpHeld||modKey(mod::help::Key),cache.available&&!cache.gated&&gameEvent&&!gameEvent(),f,now);
     }
     void tickNotices(uint64_t now) {
-        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan&&!config.groupTogether&&!config.groupCarry&&!config.groupBosses&&!config.groupPullFree)return;
+        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan&&!config.groupTogether&&!config.groupCarry&&!config.groupBosses&&!config.groupPullFree&&!config.spectate)return;
 #ifndef MOD_FAKE_NETWORK
         if(!noticeApi&&!noticeTried){
             auto* sp=&*sampler;if(!noticeJob.ready([sp]{return mod::notice::nativeApi(*sp);}))return;   // checked beside the game
@@ -3025,7 +3074,7 @@ struct Runtime final:ds::Transport {
         if(!noticeApi)return;
         if(noticeTest){noticeTest=false;note(noticeApi->show(u"Co-op mod: test notice.",mod::notice::PlainIcon)?"NOTICE test shown\n":"NOTICE test refused: no info log now\n");}
 #ifndef MOD_MUTANT_STRAND_PARTNER
-        if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan&&!config.groupTogether&&!config.groupCarry&&!config.groupBosses&&!config.groupPullFree)return;
+        if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan&&!config.groupTogether&&!config.groupCarry&&!config.groupBosses&&!config.groupPullFree&&!config.spectate)return;
 #else
         if(!config.notices&&!config.testMode.on)return;   // the mutant: strand lines only beside the partner's notices
 #endif
@@ -3058,6 +3107,8 @@ struct Runtime final:ds::Transport {
         voidLines.clear();
         for(auto& line:deliveryLines)notices->strand(line,now);   // deliveries made together (tickGroupTogether)
         deliveryLines.clear();
+        for(auto& line:spectateLines)notices->strand(line,now);
+        spectateLines.clear();
         if(strandPoller&&config.strandNotices){for(auto& row:strandPoller->logs())note(row.c_str());for(auto& line:strandPoller->lines())notices->strand(line,now);}
 #ifdef MOD_MUTANT_OFFER_LINES
         else if(strandPoller){for(auto& line:strandPoller->lines())notices->strand(line,now);}
@@ -3326,7 +3377,7 @@ struct Runtime final:ds::Transport {
         const auto seen=chatLink->counters();
         if(pressed&&seen.reads&&!seen.on){chatLines.emplace_back(u"Text chat is off on this server.");pressed=false;}
         const bool active=pressed||chatBox->typing();
-        const bool allowed=active&&inWorldNow()&&(!quickWheel||!quickWheel->open())&&(chatBox->typing()||!dialogApi||!config.testMode.on&&!config.serverInfo||dialogApi->free());
+        const bool allowed=active&&inWorldNow()&&!spectating()&&(!quickWheel||!quickWheel->open())&&(chatBox->typing()||!dialogApi||!config.testMode.on&&!config.serverInfo||dialogApi->free());
         chatBox->tick(pressed,mod::marker::keyDown(mod::chat::Key),allowed,scripted);
         chatTyping.store(chatBox->typing(),std::memory_order_relaxed);
     }
@@ -3401,6 +3452,97 @@ struct Runtime final:ds::Transport {
 #endif
             }
         }
+    }
+    // Watching another player's delivery (spectate.h, config `spectate`): free-follow camera on local CameraEntity
+    // while local input is held back. `puppet.spectate`: "spectate <relay id> <stamp>", "spectate stop <stamp>",
+    // "esc <stamp>", "orbit <dx> <dy> <stamp>". Roster code calls spectateWatch(relayId, name) / spectateStop().
+    void tickSpectate(uint64_t now){
+        if(!config.spectate||!sampler)return;
+        if(!spectateCamApi){
+#ifndef MOD_FAKE_NETWORK
+            if(spectateCamTried)return;
+            auto* sp=&*sampler;if(!spectateCamJob.ready([sp]{return mod::spectate::nativeApi(*sp);}))return;
+            spectateCamTried=true;
+            try{spectateCamApi=spectateCamJob.job.get();note("SPECTATE camera API ready\n");}
+            catch(const std::exception& e){note((std::string("SPECTATE unavailable: ")+e.what()+"\n").c_str());return;}
+#else
+            mod::spectate::CameraApi api;
+            auto* sp=&*sampler;const uint64_t vt=fake->base+0xff00;
+            api.find=[sp,vt](uint64_t porter){return mod::spectate::findCamera(*sp,porter,vt);};
+            api.alive=[sp,vt](uint64_t porter,uint64_t cam){return mod::spectate::verifyCamera(*sp,porter,cam,vt);};
+            api.read=[sp](uint64_t cam){return mod::puppet::readEntityPose(*sp,cam);};
+            api.write=[this,sp,vt](uint64_t porter,uint64_t cam,const mod::puppet::Transform& t){
+                if(!mod::spectate::verifyCamera(*sp,porter,cam,vt))return false;
+                if(cam<fake->base||cam-fake->base+0x104>fake->data.size())return false;
+                fake->setEntityPose(size_t(cam-fake->base),t.position.data(),t.rotation.data());
+                return true;
+            };
+            api.bodyPose=[sp](uint64_t body){return mod::puppet::readEntityPose(*sp,body);};
+            spectateCamApi=std::move(api);
+#endif
+        }
+        if(!spectateHudTried){
+#ifndef MOD_FAKE_NETWORK
+            auto* sp=&*sampler;if(!spectateHudJob.ready([sp]{return mod::help::nativeApi(*sp);}))return;
+            spectateHudTried=true;
+            try{spectateHud=spectateHudJob.job.get();}catch(const std::exception&){}
+#else
+            mod::help::Api a;a.show=[this](const std::u16string&,const std::u16string& text,const mod::help::Place&){fakeTelop=text;return true;};a.hide=[this]{fakeTelop.clear();};spectateHud=a;spectateHudTried=true;
+#endif
+        }
+        if(!spectator){
+            mod::spectate::HudCaption hud;
+            if(spectateHud){
+                auto api=*spectateHud;mod::help::Place place;place.y=700;
+                hud.show=[api,place](const std::u16string& title,const std::u16string& text){return api.show(title,text,place);};
+                hud.hide=api.hide;
+            }
+            spectator=std::make_unique<mod::spectate::Controller>(*spectateCamApi,mod::spectate::nativeInput(),std::move(hud),config.playerId,[this](const std::string& row){note(row.c_str());});
+            note("SPECTATE ready: use roster watch or puppet.spectate (`spectate <relay id> <stamp>`), Esc returns\n");
+        }
+        if(!spectateCommand.empty()&&std::filesystem::exists(spectateCommand)){
+            auto text=readConfig(spectateCommand);std::filesystem::remove(spectateCommand);
+            auto cmd=mod::spectate::parseCommand(text,mod::runStamp());
+            if(cmd.kind==mod::spectate::Command::Kind::Watch)spectateWatch(cmd.id);
+            else if(cmd.kind==mod::spectate::Command::Kind::Stop)spectateStop("command");
+            else if(cmd.kind==mod::spectate::Command::Kind::Orbit)spectator->orbit(cmd.dx,cmd.dy);
+            else note("SPECTATE ignored malformed or foreign command\n");
+        }
+        auto anchor=anchorNow();
+        mod::spectate::LocalContext local;
+        local.allowed=inWorldNow()&&!(cache.local.flags&(ds::PrivateRoom|ds::Down|ds::Caught|ds::Passenger))&&!(chatBox&&chatBox->typing())&&!(travelMenu&&travelMenu->active())&&!(debugMenu&&debugMenu->open())&&!(infoScreen&&infoScreen->open());
+        local.porter=anchor.entity;
+        local.porterValid=anchor.entity&&anchor.pose.available;
+        local.escPressed=spectateEscEdge.pressed(rawKeyDown(0x1b),now);
+        std::vector<mod::spectate::Target> targets;
+        targets.reserve(othersShown.size());
+        for(const auto& s:othersShown){
+            mod::spectate::Target t;
+            t.id=s.id;
+            t.visible=s.connected&&s.visible&&!(s.render.state.flags&ds::PrivateRoom)&&!inEvent;
+            t.name=s.name;
+            t.body=otherBodies?otherBodies->entity(s.id):0;
+            t.bodyAlive=t.body!=0&&t.visible;
+            if(t.bodyAlive){
+                uint64_t flags=0;
+                const bool shownBody=sampler->read(t.body+mod::puppet::FlagsOffset,&flags,8)&&(flags&mod::puppet::FlagVisible)&&!(flags&mod::puppet::FlagSleeping);
+                auto p=shownBody?mod::puppet::readEntityPose(*sampler,t.body):mod::Pose{};
+                if(p.available&&p.coherent)t.pose=mod::puppet::transform(p);
+                else t.bodyAlive=false;
+            }
+            t.yaw=s.render.state.yaw;
+            targets.push_back(std::move(t));
+        }
+#ifdef MOD_MUTANT_SPECTATE_GONE
+        if(spectator->active()&&std::none_of(targets.begin(),targets.end(),[&](const mod::spectate::Target& t){return t.id==spectator->target();})){
+            mod::spectate::Target stale;stale.id=spectator->target();stale.body=spectator->targetBody();stale.visible=true;stale.bodyAlive=true;stale.name=spectator->targetName();
+            stale.pose.position={0,0,0};stale.pose.rotation={1,0,0,0,1,0,0,0,1};
+            targets.push_back(std::move(stale));
+        }
+#endif
+        spectator->tick(local,targets);
+        spectatingNow.store(spectator->active(),std::memory_order_relaxed);
+        for(auto& line:spectator->takeNotices())spectateLines.push_back(std::move(line));
     }
     // Which of the game's maps this porter is in: the relay keeps players of different maps apart (they reuse coordinates), and
     // the map page shows each player on his own. The last known value stands while the game is between maps.
@@ -5667,13 +5809,14 @@ struct Runtime final:ds::Transport {
 #endif
                 puppet=std::make_unique<mod::puppet::Probe>(std::move(api),[this](const std::string& row){note(row.c_str());});
                 twinCommand=path.parent_path()/"puppet.double";cargoCommand=path.parent_path()/"puppet.cargo";bodyCommand=path.parent_path()/"puppet.body";gearCommand=path.parent_path()/"puppet.gear";
-                markerCommand=path.parent_path()/"puppet.marker";rideCommand=path.parent_path()/"puppet.ride";helpCommand=path.parent_path()/"puppet.help";rosterCommand=path.parent_path()/"puppet.roster";mapCommand=path.parent_path()/"puppet.map";pinsCommand=path.parent_path()/"puppet.pins";chatCommand=path.parent_path()/"puppet.chat";
+                markerCommand=path.parent_path()/"puppet.marker";rideCommand=path.parent_path()/"puppet.ride";helpCommand=path.parent_path()/"puppet.help";rosterCommand=path.parent_path()/"puppet.roster";spectateCommand=path.parent_path()/"puppet.spectate";mapCommand=path.parent_path()/"puppet.map";pinsCommand=path.parent_path()/"puppet.pins";chatCommand=path.parent_path()/"puppet.chat";
 #ifdef MOD_FAKE_NETWORK
                 // Fake tree: player entity 0x6000 -> CameraEntity 0xa000 -> parked double 0xa800.
                 fake->mutate([&]{auto B=fake->base;fake->put<uint64_t>(0x6078,B+0xa000);
                     fake->put<uint64_t>(0xa000,B+0xff00);fake->put<uint64_t>(0xa070,B+0x6000);fake->put<uint64_t>(0xa078,B+0xa800);
                     fake->put<uint64_t>(0xa800,B+0xff10);fake->put<uint64_t>(0xa870,B+0xa000);fake->put<uint64_t>(0xa888,mod::puppet::FlagSleeping|0x551);
-                    const double origin[3]{};const float identity[9]{1,0,0,0,1,0,0,0,1};
+                    const double camOrigin[3]{0,0,1.6},origin[3]{};const float identity[9]{1,0,0,0,1,0,0,0,1};
+                    memcpy(fake->data.data()+0xa0c8,camOrigin,24);memcpy(fake->data.data()+0xa0e0,identity,36);
                     memcpy(fake->data.data()+0xa8c8,origin,24);memcpy(fake->data.data()+0xa8e0,identity,36);});
                 mod::puppet::DoubleApi twinApi;
                 twinApi.local=[this]{return anchorNow();};
@@ -5745,7 +5888,7 @@ struct Runtime final:ds::Transport {
                     p.drive.sleep=[flag](uint64_t e,bool b){flag(e,mod::puppet::FlagSleeping,b);};
                     p.drive.visible=[flag](uint64_t e,bool b){flag(e,mod::puppet::FlagVisible,b);};
                     p.drive.place=[this,at](uint64_t e,const mod::puppet::Transform& t){fake->setEntityPose(at(e),t.position.data(),t.rotation.data());};
-                    p.drive.anchor=[this,at](uint64_t e,const mod::puppet::Transform& t){fake->mutate([&]{memcpy(fake->data.data()+at(e)+0x358,&t,60);});};
+                    p.drive.anchor=[this,at](uint64_t e,const mod::puppet::Transform& t){fake->mutate([&]{memcpy(fake->data.data()+at(e)+0x358,&t,60);});fake->setEntityPose(at(e),t.position.data(),t.rotation.data());};
                     return p;};
                 otherBodies=std::make_unique<mod::others::Bodies>([this](uint64_t){
                     return std::make_unique<mod::others::Body>(bodyParts(),[this](const std::string& row){note(("OTHERS "+row).c_str());});});
@@ -6513,6 +6656,8 @@ struct Runtime final:ds::Transport {
             tickPlayerColours();
             stage="chat";stages.enter("chat",mod::nowUs());
             if(gameContext){tickChat(now);tickQuickChat(now);}
+            stage="spectate";stages.enter("spectate",mod::nowUs());
+            if(gameContext)tickSpectate(now);
             stage="notices";stages.enter("notices",mod::nowUs());
             if(gameContext)tickNotices(now);
             stage="help";stages.enter("help",mod::nowUs());
@@ -7146,6 +7291,7 @@ struct Runtime final:ds::Transport {
         playerColours.reset();
         if(quickWheel){quickWheel->close();if(quickNative.setActive)quickNative.setActive(false);}
         if(chatBox)chatBox->close();chatTyping=false;chatLink.reset();   // its thread ends within a read's time-outs
+        spectateStop("shutdown");spectator.reset();
         if(travelRead.valid())travelRead.wait(); // End travel HTTP work before socket teardown.
         if(infoRead.valid())infoRead.wait();   // a read of the server page ends within its time-outs
         parkedCourier.reset();
@@ -7268,6 +7414,15 @@ MOD_API unsigned mod_test_pins(char* out,unsigned cap){std::lock_guard<std::mute
     auto s=o.str();unsigned n=unsigned(s.size());if(cap){std::memcpy(out,s.data(),std::min(n,cap-1));out[std::min(n,cap-1)]=0;}return n;}
 MOD_API unsigned mod_test_telop(char* out,unsigned cap){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
     unsigned n=0;for(char16_t c:r.fakeTelop){if(n+1<cap)out[n]=c<0x80?char(c):'?';++n;}if(cap)out[std::min(n,cap-1)]=0;return n;}
+MOD_API int mod_test_camera_pose(double* position,float* rotation){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime||!runtime->sampler||!runtime->fake||!position||!rotation)return 0;
+    auto& r=*runtime;auto p=mod::puppet::readEntityPose(*r.sampler,r.fake->base+0xa000);if(!p.available||!p.coherent)return 0;
+    memcpy(position,p.position.data(),24);memcpy(rotation,p.rotation.data(),36);return 1;}
+MOD_API void mod_test_set_camera_pose(const double* position,const float* rotation){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime||!runtime->fake||!position||!rotation)return;
+    runtime->fake->setEntityPose(0xa000,position,rotation);}
+MOD_API int mod_test_spectate_watch(uint64_t relay_id,const char* name){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    return r.spectateWatch(relay_id,name?std::string(name):std::string())?1:0;}
+MOD_API void mod_test_spectate_stop(){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    r.spectateStop("api");}
 MOD_API void mod_test_dialog_answer(unsigned row) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeDialogAnswer=row;}
 MOD_API int mod_test_take_crate(unsigned index) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
     if(index>=r.fakeDrops.size())return 0;
@@ -7475,7 +7630,7 @@ int mod_game_thread_frame(const mod_game_thread_context* context) {
     auto& r=*runtime;
     if(!r.config.gameThread||!r.dispatchVerified||!r.gameGate.accept(*context,currentThread()))return 0;
     if(r.failed)return 0;
-    try{r.movePassenger();r.moveCarried();return r.sampleControls()?1:0;}catch(...){return 0;}
+    try{r.movePassenger();r.moveCarried();r.applySpectateFrame();return r.sampleControls()?1:0;}catch(...){return 0;}
 }
 int mod_game_thread_tick(const mod_game_thread_context* context) {
     // A hook must never wait for bootstrap or shutdown to release lifecycle.
@@ -7567,6 +7722,19 @@ unsigned mod_status(char* out,unsigned cap) {
         o<<",\"parked_vehicles\":{\"on\":"<<(r.parkedCourier?"true":"false")<<",\"reads\":"<<r.parkedReads<<",\"listed\":"<<(r.parkedPlan?r.parkedPlan->listed():0)
          <<",\"copies\":"<<(r.parkedPlan?r.parkedPlan->copies():0)<<",\"parked_here\":"<<(r.parkedPlan?r.parkedPlan->parkedHere():0)<<",\"made\":"<<r.parkedMade<<",\"removed\":"<<r.parkedRemoved
          <<",\"parks\":"<<r.parkedParks<<",\"takes\":"<<r.parkedTakes<<",\"backs\":"<<r.parkedBacks<<",\"lost\":"<<(r.parkedCourier?r.parkedCourier->lost():0)<<"}";
+        {auto safe=[](const std::string& t){std::string s;for(unsigned char ch:t)if(ch>=0x20&&ch<0x7f&&ch!='"'&&ch!='\\')s.push_back(char(ch));return s;};
+         o<<",\"spectate\":{\"on\":"<<(r.config.spectate?"true":"false")<<",\"ready\":"<<(r.spectator?"true":"false")
+          <<",\"active\":"<<(r.spectator&&r.spectator->active()?"true":"false")
+          <<",\"input_held\":"<<(r.spectator&&r.spectator->inputHeld()?"true":"false")
+          <<",\"target\":"<<(r.spectator?r.spectator->target():0)
+          <<",\"target_body\":"<<(r.spectator?r.spectator->targetBody():0)
+          <<",\"target_name\":\""<<(r.spectator?safe(r.spectator->targetName()):std::string())<<"\""
+          <<",\"writes\":"<<(r.spectator?r.spectator->writes():0)
+          <<",\"starts\":"<<(r.spectator?r.spectator->starts():0)
+          <<",\"stops\":"<<(r.spectator?r.spectator->stops():0)
+          <<",\"refusals\":"<<(r.spectator?r.spectator->refusals():0)
+          <<",\"camera_overridden\":"<<(r.spectator&&r.spectator->cameraOverridden()?"true":"false")
+          <<",\"last_reason\":\""<<(r.spectator?safe(r.spectator->lastReason()):std::string())<<"\"}";}
         o<<",\"free_build\":\""<<mod::freebuild::label(r.freeBuild)<<"\"";
         o<<",\"received_structures\":{\"on\":"<<(r.receivedOn?"true":"false")<<",\"answers\":\""<<mod::received::label(r.receivedEarly)<<"\",\"built\":"<<r.receivedBuilder.changed()<<",\"skipped\":"<<r.receivedBuilder.skipped()<<"}";
         {mod::strand::Poller::Counters k;if(r.strandPoller)k=r.strandPoller->counters();

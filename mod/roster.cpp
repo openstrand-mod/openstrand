@@ -179,6 +179,13 @@ uint64_t pick(const std::vector<Row>& rs,uint64_t current,bool forward){
     size_t i=size_t(it-can.begin());
     return forward?can[(i+1)%can.size()]:can[(i+can.size()-1)%can.size()];
 }
+WatchView watchView(bool spectateOn,bool cameraGaveUp){
+#ifndef MUTANT_ROSTER_VIEW
+    return spectateOn&&!cameraGaveUp?WatchView::Camera:WatchView::Marker;
+#else
+    return spectateOn?WatchView::Camera:WatchView::Marker;
+#endif
+}
 uint64_t markId(uint64_t key){
     uint64_t h=1469598103934665603ull;
     for(unsigned i=0;i<8;++i){h^=uint8_t(key>>(8*i));h*=1099511628211ull;}

@@ -72,6 +72,10 @@ uint64_t pick(const std::vector<Row>&,uint64_t current,bool forward);
 // The HUD marker's id for the watched player: the pings' tag (hudmarkers::ownId), so it is the mod's own and drawn
 // with the second set (hudmarkers::attach), and a hash no ping takes (grouppings::markId hashes 12 bytes, this 9).
 uint64_t markId(uint64_t key);
+// How a watched player is shown beside the list's line: the free camera behind him (spectate.h) when `spectate` is on and
+// the game has not kept its own camera over the free one for him; the HUD marker at his place otherwise.
+enum class WatchView : uint8_t { Marker, Camera };
+WatchView watchView(bool spectateOn,bool cameraGaveUp);
 struct Api {
     std::function<bool(const std::u16string& title,const std::u16string& body)> show;   // false: no HUD now
     std::function<void()> hide;
