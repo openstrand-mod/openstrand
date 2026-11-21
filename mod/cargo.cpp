@@ -32,7 +32,7 @@ std::vector<Record> readRecords(const discovery::Sampler& s,uint64_t manager,uin
         r.slot=uint32_t(r.slot);
 #endif
 std::memcpy(&r.state,block+0x20,4);std::memcpy(&r.hash,block+0xc8,4);
-        std::memcpy(r.position.data(),block+0x38,24);std::memcpy(&r.holder,block+0x1c,4);r.index=i;std::memcpy(&r.mission,block+0xb0,8);r.unit=block[0xdc];
+        std::memcpy(r.position.data(),block+0x38,24);std::memcpy(&r.holder,block+0x1c,4);r.index=i;std::memcpy(&r.mission,block+0xb0,8);r.unit=block[0xdc];r.def=item;
         if(r.mission){r.type=block[0x104];std::memcpy(&r.flags,block+0x204,4);std::memcpy(&r.flags2,block+0x208,4);std::memcpy(r.life,block+0x30,8);
             if(!s.read(item+0x34,&r.item,4))r.item=0;}
         out.push_back(r);

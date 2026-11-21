@@ -158,27 +158,53 @@ constexpr uint64_t CallSite=0x3096571,Sort=0x30934b0,Add=0x308ea00,Stub=0x309694
 constexpr uint64_t ListInLogic=0x1a3c0,IconsInLogic=0x1a358,FirstSlot=0x80,SlotSize=0x130,SlotLayers=0x10,SlotLayerArray=0x18,
                    SlotKind=0xac,SlotId=0xb0,SlotIndex=0xbc,SlotStateAt=0xca,LayerTexture=0x158;
 using SortFn=void(*)(void*);using AddFn=void(*)(void*,uint8_t,const float*,void*,uint64_t,uint8_t);
-using AssignFn=void(*)(void*,void*,uint8_t);using ShownFn=void*(*)(void*);
-std::atomic<const Board*> board{nullptr},pings{nullptr};std::atomic<uint8_t> kind{DefaultKind};SortFn sort=nullptr;AddFn add=nullptr;
-AssignFn assign=nullptr;ShownFn shown=nullptr;uint64_t imageBase=0;
+using AssignFn=void(*)(void*,void*,uint8_t);using ShownFn=void*(*)(void*);using CameraFn=bool(*)(void*,void*);
+std::atomic<const Board*> board{nullptr},pings{nullptr},help{nullptr};std::atomic<uint8_t> kind{DefaultKind};SortFn sort=nullptr;AddFn add=nullptr;
+AssignFn assign=nullptr;ShownFn shown=nullptr;CameraFn cameraOf=nullptr;uint64_t imageBase=0;
+constexpr uint64_t CameraGetter=0x3703ab0,MenuInLogic=0x18;
+std::atomic<bool> cameraWanted{false};std::array<Camera,8> cameras{};std::atomic<unsigned> cameraCurrent{0};std::atomic<bool> cameraRead{false};
 std::atomic<uint64_t> frames{0},added{0},kept{0},restyled{0},lastLogic{0};
 Restyle restyle;   // the HUD job's own
 template<class T> T at(const uint8_t* p,uint64_t offset){T v;std::memcpy(&v,p+offset,sizeof v);return v;}
+// The camera the HUD is about to project with, read the way its projector does (0x3703ab0 on menu = *(L+0x18)).
+void readCamera(uint8_t* logic,uint64_t frame){
+    if(!cameraWanted.load(std::memory_order_relaxed)||!cameraOf)return;
+    void* menu=at<void*>(logic,MenuInLogic);if(!menu)return;
+    alignas(16) uint8_t out[0x60]{};
+    if(!cameraOf(menu,out))return;
+    const unsigned next=(cameraCurrent.load(std::memory_order_relaxed)+1)%cameras.size();Camera& c=cameras[next];
+    std::memcpy(c.at.data(),out,24);std::memcpy(c.rot.data(),out+0x18,36);c.frame=frame;
+    cameraCurrent.store(next,std::memory_order_release);cameraRead.store(true,std::memory_order_release);
+}
 // The mod's slots get the look of the source kind (or their own back), with the game's own assignment 0x3091090.
+// The textures of one look: none when it is the mark's own (nothing to set), or when the kind has nothing to draw with
+// or its scale would read a missing item (the slot is then left as it is).
+struct Look {uint8_t kind=0;bool usable=false;void* want[MaxLayers]{};int32_t wanted=0;};
+Look lookAt(uint8_t* icons,uint8_t target,uint8_t mark){
+    Look l;l.kind=target;
+    if(target==mark){l.usable=true;return l;}
+    auto item=[icons](uint8_t k){return at<uint8_t*>(icons,0x20+8*uint64_t(k));};
+    uint8_t* it=item(target);uint8_t* icon=it?at<uint8_t*>(it,0x20):nullptr;
+    if(!icon||!item(scaleAlias(target)))return l;
+    const int32_t n=at<int32_t>(icon,0x20);auto* data=at<void**>(icon,0x28);if(n<=0||!data)return l;
+    l.wanted=std::min<int32_t>(n,int32_t(MaxLayers));for(int32_t j=0;j<l.wanted;++j)l.want[j]=data[j];
+    l.usable=true;return l;
+}
 void restyleSlots(uint8_t* logic,uint8_t mark,uint64_t frame){
-    const uint8_t from=source.load(std::memory_order_relaxed),target=from==NoIcon?mark:from;
+    const uint8_t from=source.load(std::memory_order_relaxed);
     auto* icons=at<uint8_t*>(logic,IconsInLogic);if(!icons)return;
-    void* want[MaxLayers]{};int32_t wanted=0;
-    if(target!=mark){
-        auto item=[icons](uint8_t k){return at<uint8_t*>(icons,0x20+8*uint64_t(k));};
-        uint8_t* it=item(target);uint8_t* icon=it?at<uint8_t*>(it,0x20):nullptr;
-        if(!icon||!item(scaleAlias(target)))return;   // nothing to draw with, or the scale would read a missing item: no change
-        const int32_t n=at<int32_t>(icon,0x20);auto* data=at<void**>(icon,0x28);if(n<=0||!data)return;
-        wanted=std::min<int32_t>(n,int32_t(MaxLayers));for(int32_t j=0;j<wanted;++j)want[j]=data[j];
-    }
+    // At most three looks a frame (the source's, down, caught), each read once.
+    Look looks[3];size_t known=0;
+    auto lookFor=[&](uint8_t target)->const Look&{
+        for(size_t k=0;k<known;++k)if(looks[k].kind==target)return looks[k];
+        if(known==3)return looks[2];   // three targets at most (the source's or the mark's, down, caught)
+        looks[known]=lookAt(icons,target,mark);return looks[known++];};
     for(size_t i=0;i<HudSlots;++i){
         uint8_t* slot=logic+FirstSlot+SlotSize*i;
         SlotState s;s.kind=slot[SlotKind];s.state=slot[SlotStateAt];s.id=at<uint64_t>(slot,SlotId);s.index=at<uint32_t>(slot,SlotIndex);
+        const uint8_t target=lookOf(s.id,mark,from);const Look& look=lookFor(target);
+        if(!look.usable)continue;   // nothing to draw with: the slot keeps its look
+        void* const* want=look.want;const int32_t wanted=look.wanted;
         const int32_t layers=at<int32_t>(slot,SlotLayers);auto* layer=at<uint8_t**>(slot,SlotLayerArray);
         const bool usable=layer&&layers>0&&layers<=int32_t(MaxLayers);
         if(usable&&target!=mark&&s.kind==mark&&ownId(s.id)&&s.state==SlotAssigned)
@@ -202,11 +228,15 @@ void hook(void* list){
         const uint8_t k=kind.load(std::memory_order_relaxed);
         addAll(list,b,k);
         if(auto* q=pings.load(std::memory_order_acquire))addAll(list,q,k);
+        const Board* h=help.load(std::memory_order_acquire);
+        if(h)addAll(list,h,k);
         const uint64_t frame=frames.fetch_add(1,std::memory_order_relaxed);
         auto* logic=static_cast<uint8_t*>(list)-ListInLogic;
         if(at<uint64_t>(logic,0)==imageBase+LogicVtable){
             lastLogic.store(reinterpret_cast<uint64_t>(logic),std::memory_order_relaxed);
-            if(styled.load(std::memory_order_relaxed))restyleSlots(logic,k,frame);   // never before a source was set (far players and pings alike)
+            // Far players and pings: never before a source was set. Help marks: their states' icons from the start.
+            if(styled.load(std::memory_order_relaxed)||h)restyleSlots(logic,k,frame);
+            readCamera(logic,frame);
         }
     }
     sort(list);
@@ -224,12 +254,16 @@ void install(discovery::Sampler& s,const Board& b){
     // The slot assignment (its first test reads the slot's kind at +0xac against 0xaf) and the layer's texture getter.
     static const uint8_t assignHead[20]={0x40,0x53,0x55,0x56,0x57,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x58,0x80,0xba,0xac,0x00,0x00,0x00,0xaf};
     static const uint8_t shownHead[16]={0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x01,0x33,0xc9,0x89};
-    uint8_t got[8]{},a[16]{},c[16]{},g[20]{},h[16]{},pad[12]{};
+    // The projector's camera getter: menu+8, then +0xd0, then +0x20 (the camera), each tested for null.
+    static const uint8_t cameraHead[20]={0x40,0x53,0x48,0x81,0xec,0x90,0x00,0x00,0x00,0x48,0x8b,0x41,0x08,0x48,0x8b,0xda,0x48,0x85,0xc0,0x0f};
+    uint8_t got[8]{},a[16]{},c[16]{},g[20]{},h[16]{},pad[12]{},cam[20]{};
     if(!s.read(s.base+CallSite-3,got,8)||std::memcmp(got,site,8))throw std::runtime_error("HUD marker sort call differs");
     if(!s.read(s.base+Add,a,16)||std::memcmp(a,addHead,16))throw std::runtime_error("HUD marker adder differs");
     if(!s.read(s.base+Sort,c,16)||std::memcmp(c,sortHead,16))throw std::runtime_error("HUD marker sort differs");
     if(!s.read(s.base+Assign,g,20)||std::memcmp(g,assignHead,20))throw std::runtime_error("HUD slot assignment differs");
     if(!s.read(s.base+Shown,h,16)||std::memcmp(h,shownHead,16))throw std::runtime_error("HUD texture getter differs");
+    // The camera getter is optional: without it the HUD works and an aimed ping falls back to the porter's place.
+    if(s.read(s.base+CameraGetter,cam,20)&&!std::memcmp(cam,cameraHead,20))cameraOf=reinterpret_cast<CameraFn>(s.base+CameraGetter);
     if(!s.read(s.base+Stub,pad,12))throw std::runtime_error("HUD padding unreadable");for(auto x:pad)if(x!=0xcc)throw std::runtime_error("HUD padding in use");
     imageBase=s.base;sort=reinterpret_cast<SortFn>(s.base+Sort);add=reinterpret_cast<AddFn>(s.base+Add);
     assign=reinterpret_cast<AssignFn>(s.base+Assign);shown=reinterpret_cast<ShownFn>(s.base+Shown);board.store(&b,std::memory_order_release);
@@ -237,6 +271,9 @@ void install(discovery::Sampler& s,const Board& b){
     const int32_t rel=int32_t(int64_t(Stub)-int64_t(CallSite+5));writeCode(s.base+CallSite+1,&rel,4);
 }
 void attach(const Board& b){pings.store(&b,std::memory_order_release);}
+void attachHelp(const Board& b){help.store(&b,std::memory_order_release);}
+void wantCamera(bool on){if(on&&!cameraWanted.load(std::memory_order_relaxed))cameraRead.store(false,std::memory_order_release);cameraWanted.store(on,std::memory_order_relaxed);}
+bool camera(Camera& out){if(!cameraRead.load(std::memory_order_acquire))return false;out=cameras[cameraCurrent.load(std::memory_order_acquire)];return true;}
 void setKind(uint8_t k){if(safeKind(k))kind.store(k,std::memory_order_relaxed);}
 std::vector<std::string> iconTableNow(discovery::Sampler& s){
     const uint64_t logic=lastLogic.load(std::memory_order_relaxed);uint64_t vtable=0,icons=0;
@@ -248,6 +285,9 @@ Stats stats(){return {frames.load(std::memory_order_relaxed),added.load(std::mem
 #else
 void install(discovery::Sampler&,const Board&){throw std::runtime_error("the HUD needs the game");}
 void attach(const Board&){}
+void attachHelp(const Board&){}
+void wantCamera(bool){}
+bool camera(Camera&){return false;}
 void setKind(uint8_t){}
 std::vector<std::string> iconTableNow(discovery::Sampler&){return {"HUD icons: the HUD needs the game\n"};}
 Stats stats(){return {};}

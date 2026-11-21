@@ -128,6 +128,29 @@ Step Watch::tick(uint64_t now,uint64_t self,const std::vector<Seen>& seen){
 #endif
     return out;
 }
+std::vector<mod::hudmarkers::Mark> helpMarks(uint64_t self,const std::vector<Seen>& seen){
+    std::vector<mod::hudmarkers::Mark> out;
+    for(const auto& s:seen){
+        if(!s.id||s.id==self)continue;
+#ifndef MUTANT_GROUPSIGNALS_HELP_HIDDEN
+        if(!s.shown||s.metres<0||s.metres>Watch::NoticeMetres)continue;
+#endif
+        const bool down=(s.flags&ds::Down)!=0,caught=(s.flags&ds::Caught)!=0;
+#ifndef MUTANT_GROUPSIGNALS_HELP_STAYS
+        if(!down&&!caught)continue;
+#endif
+        if(!std::isfinite(s.at[0])||!std::isfinite(s.at[1])||!std::isfinite(s.at[2]))continue;
+        mod::hudmarkers::Mark m;m.x=float(s.at[0]);m.y=float(s.at[1]);m.z=float(s.at[2]);
+#ifndef MUTANT_GROUPSIGNALS_HELP_LOOK
+        m.id=mod::hudmarkers::helpId(s.id,!down&&caught);
+#else
+        m.id=mod::hudmarkers::helpId(s.id,false);
+#endif
+        out.push_back(m);
+        if(out.size()>=mod::hudmarkers::MaxMarks)break;
+    }
+    return out;
+}
 const std::u16string& Tags::text(uint64_t id,uint64_t now,const std::u16string& name,const signals::Vitals* v){
     return pacers_[id].text(now,name,v);
 }
