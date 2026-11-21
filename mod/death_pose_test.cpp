@@ -104,10 +104,70 @@ void edgeCases(){
      mod::others::plan({alive},true,true,true,p);tr.apply({alive},true,true,1000,p);CHECK(tr.size()==1);
      mod::others::plan({},true,true,true,p);tr.apply({},true,true,2000,p);CHECK(tr.size()==0);}
 }
+// A real death (live gn32): the dying player's game event marks his presence PrivateRoom before his Down arrives, so
+// here he is never visible and down at once. Connected, fresh and down while invisible is a death in his own event.
+Shown privateRoom(uint64_t id,std::array<double,3> pos,bool down,bool connected=true){
+    auto v=makePlayer(id,pos,down,false);v.connected=connected;v.render.stale=true;v.render.state.flags|=ds::PrivateRoom;return v;
+}
+void privateRoomDeath(){
+    Tracker tr;Plan p;std::vector<std::pair<uint64_t,Stage>> log;
+    auto record=[&](uint64_t id,Stage s){log.push_back({id,s});};
+    auto step=[&](const Shown& v,uint64_t now){mod::others::plan({v},true,true,true,p);tr.apply({v},true,true,now,p,record);};
+    step(makePlayer(5,{10,8,20},false),1000);                       // seen alive, 6 m up (falling)
+    step(privateRoom(5,{10,8,20},false),1100);                      // his death camera: hidden, not down yet
+    CHECK(tr.stage(5)==Stage::Alive&&!p.wants[0].goal);
+    step(privateRoom(5,{11,2,21},true),1700);                       // Down arrives: landed below where he was seen
+    CHECK(tr.stage(5)==Stage::Collapsing&&tr.collapses()==1&&p.wants[0].goal);
+    CHECK(p.wants[0].actions==(mod::puppet::DeadPoseBit|mod::puppet::DeadCollapseBit));
+    CHECK(std::fabs(p.wants[0].goal->position[0]-11.0)<1e-6&&std::fabs(p.wants[0].goal->position[2]-2.0)<1e-6);
+    step(privateRoom(5,{11,2,21},true),1700+CollapseMs);
+    CHECK(tr.stage(5)==Stage::Lying&&p.wants[0].actions==mod::puppet::DeadPoseBit&&p.wants[0].goal);
+    step(privateRoom(5,{900,-40,700},true),5000);                   // the Seam: his presence is far away, he stays here
+    CHECK(tr.stage(5)==Stage::Lying&&p.wants[0].goal&&std::fabs(p.wants[0].goal->position[0]-11.0)<1e-6&&std::fabs(p.wants[0].goal->position[1]-21.0)<1e-6);
+    step(privateRoom(5,{40,2,50},false),60000);                     // alive again inside the respawn cutscene
+    CHECK(tr.stage(5)==Stage::Respawning&&!p.wants[0].goal);
+    step(makePlayer(5,{40,2,50},false),70000);                      // seen again: upright where he respawned
+    CHECK(tr.stage(5)==Stage::Alive&&tr.respawns()==1&&p.wants[0].goal&&std::fabs(p.wants[0].goal->position[0]-40.0)<1e-6);
+    CHECK(log.size()==4&&log[0].second==Stage::Collapsing&&log[1].second==Stage::Lying&&log[2].second==Stage::Respawning&&log[3].second==Stage::Alive);
+    // Down arrives with his presence already in the Seam, far from where he was last seen: the body falls there.
+    {Tracker t2;Plan q;auto st=[&](const Shown& v,uint64_t now){mod::others::plan({v},true,true,true,q);t2.apply({v},true,true,now,q);};
+     st(makePlayer(6,{10,2,20},false),1000);st(privateRoom(6,{900,-40,700},true),1800);
+     CHECK(t2.stage(6)==Stage::Collapsing&&q.wants[0].goal&&std::fabs(q.wants[0].goal->position[0]-10.0)<1e-6&&std::fabs(q.wants[0].goal->position[1]-20.0)<1e-6);}
+    // Not shown: never seen alive recently, or not connected (the link, not a death); the link lost while lying hides.
+    {Tracker t2;Plan q;auto st=[&](const Shown& v,uint64_t now){mod::others::plan({v},true,true,true,q);t2.apply({v},true,true,now,q);};
+     st(makePlayer(8,{10,2,20},false),1000);st(privateRoom(8,{10,2,20},true),1000+SeenRecentMs+1);
+     CHECK(t2.stage(8)==Stage::Alive&&!q.wants[0].goal&&t2.collapses()==0);
+     st(makePlayer(10,{10,2,20},false),9000);st(privateRoom(10,{10,2,20},true,false),9500);
+     CHECK(t2.stage(10)==Stage::Alive&&!q.wants[0].goal);
+     st(privateRoom(10,{10,2,20},true),9600);CHECK(t2.stage(10)==Stage::Collapsing);
+     st(privateRoom(10,{10,2,20},true,false),9700);CHECK(t2.stage(10)==Stage::HiddenDead&&!q.wants[0].goal);}
+    // This game in its own event or loading (show = false): nothing is driven.
+    {Tracker t2;Plan q;auto v=makePlayer(14,{10,2,20},false);mod::others::plan({v},true,true,true,q);t2.apply({v},true,true,1000,q);
+     auto d=privateRoom(14,{10,2,20},true);mod::others::plan({d},false,true,true,q);t2.apply({d},false,true,1500,q);
+     CHECK(t2.stage(14)==Stage::Alive&&!q.wants[0].goal);}
+}
+// Live 2026-11-22: back alive, the body mirrored the Temporary_Bool0 his own dead state left held on his porter.
+void lyingResidue(){
+    const unsigned k=lyingControl();CHECK(k<mod::controls::BoolCount);
+    auto withTb0=[&](Shown v,bool held){ds::AnimationShown a;if(held){a.animation.held[k/8]|=uint8_t(1u<<(k%8));a.animation.rose[k/8]|=uint8_t(1u<<(k%8));}
+        a.fresh=true;v.animation=a;return v;};
+    auto tb0=[&](const Plan& p){return p.wants[0].sample&&mod::controls::bit(p.wants[0].sample->held,k);};
+    Tracker tr;Plan p;
+    auto step=[&](const Shown& v,uint64_t now){mod::others::plan({v},true,true,true,p);tr.apply({v},true,true,now,p);};
+    step(withTb0(makePlayer(4,{1,0,1},false),true),1000);              // never died here: mirrored as sent
+    CHECK(tr.stage(4)==Stage::Alive&&tb0(p));
+    step(withTb0(makePlayer(4,{1,0,1},false),false),1100);
+    step(makePlayer(4,{1,0,1},true),2000);step(makePlayer(4,{1,0,1},true),2000+CollapseMs);CHECK(tr.stage(4)==Stage::Lying);
+    step(withTb0(makePlayer(4,{5,0,5},false),true),5000);step(withTb0(makePlayer(4,{5,0,5},false),true),5000+RespawnHideMs);
+    CHECK(tr.stage(4)==Stage::Alive&&p.wants[0].sample&&!tb0(p)&&!mod::controls::bit(p.wants[0].sample->rose,k));   // left over: masked
+    step(withTb0(makePlayer(4,{5,0,5},false),true),9000);CHECK(p.wants[0].sample&&!tb0(p));                     // still held: still masked
+    step(withTb0(makePlayer(4,{5,0,5},false),false),9100);CHECK(p.wants[0].sample&&!tb0(p));
+    step(withTb0(makePlayer(4,{5,0,5},false),true),9200);CHECK(tb0(p));                                          // released once: as sent
+}
 }
 int main(){
-    geometry();lifecycle();edgeCases();
+    geometry();lifecycle();edgeCases();privateRoomDeath();lyingResidue();
     if(failures){std::fprintf(stderr,"death_pose: %u checks failed\n",failures);return 1;}
-    std::puts("death_pose: pitch geometry, collapse -> lying -> hide -> respawn, first-seen lying, Seam return, poses off, prune passed");
+    std::puts("death_pose: pitch geometry, collapse -> lying -> hide -> respawn, first-seen lying, Seam return, poses off, prune, death in his own event, lying control left over passed");
     return 0;
 }

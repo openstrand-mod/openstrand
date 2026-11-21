@@ -775,12 +775,12 @@ game-thread-test: fights-test
 
 # Death animation for other players (death_pose.h) and Photo Mode with others (photo_mode.h): pure tests + mutants.
 DEATHPOSE_SRC = death_pose_test.cpp death_pose.cpp others.cpp double.cpp puppet.cpp pose.cpp providers.cpp controls.cpp nametag.cpp gear.cpp carry_visual.cpp carry_place.cpp cargo_stack.cpp discovery.cpp ../core/core.cpp
-DEATHPOSE_MUTANTS = DEATHPOSE_AXES DEATHPOSE_LIFT DEATHPOSE_COLLAPSE_BIT DEATHPOSE_STAY_COLLAPSING DEATHPOSE_ANCHOR DEATHPOSE_RESPAWN_HIDE DEATHPOSE_RESPAWN_SHOW DEATHPOSE_FIRST_LYING DEATHPOSE_PRUNE DEATHPOSE_POSES_OFF
+DEATHPOSE_MUTANTS = DEATHPOSE_AXES DEATHPOSE_LIFT DEATHPOSE_COLLAPSE_BIT DEATHPOSE_STAY_COLLAPSING DEATHPOSE_ANCHOR DEATHPOSE_RESPAWN_HIDE DEATHPOSE_RESPAWN_SHOW DEATHPOSE_FIRST_LYING DEATHPOSE_PRUNE DEATHPOSE_POSES_OFF DEATHPOSE_PRIVATE DEATHPOSE_PRIVATE_ANCHOR DEATHPOSE_RESIDUE
 build/death-pose-test: $(DEATHPOSE_SRC) death_pose.h others.h double.h puppet.h | build
 	$(CXX) $(FLAGS) $(DEATHPOSE_SRC) -o $@
 death-pose-test: build/death-pose-test
 	./build/death-pose-test
-	python3 -B mutants.py --sources "$(DEATHPOSE_SRC)" --prefix build/mutant-deathpose- $(DEATHPOSE_MUTANTS) && echo KILLED 10 death pose mutants
+	python3 -B mutants.py --sources "$(DEATHPOSE_SRC)" --prefix build/mutant-deathpose- $(DEATHPOSE_MUTANTS) && echo KILLED 13 death pose mutants
 test: death-pose-test
 .PHONY: death-pose-test
 
