@@ -6,6 +6,7 @@ ROOT=Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT.parent/'mod'))
 from mutants import MacroBuilds
 families=[('link_events_test.cpp',['front.cpp','api.cpp','link.cpp','world.cpp','collections.cpp','collection.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],['LINK_EVENTS_EXPORT','LINK_EVENTS_IMPORT','LINK_EVENTS_POLICY_OUT','LINK_EVENTS_POLICY_IN','LINK_EVENTS_OBJECT_OUT','LINK_EVENTS_AUTHORITY','LINK_EVENTS_LEADER','LINK_EVENTS_TIMEOUT','LINK_EVENTS_ATOMIC','LINK_EVENTS_PEER','LINK_EVENTS_OBJECT_IN']),
+          ('swarm_test.cpp',['swarm.cpp','front.cpp','api.cpp','link.cpp','world.cpp','collections.cpp','collection.cpp','relay.cpp','../core/core.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],['LOCKERS_SECOND_TAKE','HANDOVER_TWICE']),
           ('voidouts_test.cpp',['../mod/groupvoidouts.cpp','../mod/groupevents.cpp','../mod/voidout.cpp','../mod/discovery.cpp','front.cpp','api.cpp','link.cpp','world.cpp','collections.cpp','collection.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],['VOIDOUT_PAYLOAD','VOIDOUT_EXPIRES','VOIDOUT_SAVE','VOIDOUT_PAGE']),
           ('dashboard_test.cpp',['front.cpp','dashboard.cpp','api.cpp','link.cpp','world.cpp','collections.cpp','collection.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],['DASH_AUTH','DASH_POLICY','DASH_EXPIRED','DASH_MAP','DASH_CHAT','DASH_PRIVATE','DASH_MINT','DASH_STALE','DASH_OFF','DASH_SIGNER','DASH_REVOKE','DASH_CHOICE','DASH_RAW','DASH_EVENT_AGE','DASH_EVENT_RULE']),
           ('structure_social_test.cpp',['front.cpp','dashboard.cpp','api.cpp','link.cpp','world.cpp','collections.cpp','collection.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],['SOCIAL_STAMP','SOCIAL_CURSOR','SOCIAL_NAME']),
@@ -66,7 +67,7 @@ families=[('link_events_test.cpp',['front.cpp','api.cpp','link.cpp','world.cpp',
                                            'RELAY_BCAST_STATE_OLD','RELAY_BCAST_FETCH_FAR','RELAY_NEAR_CAP','RELAY_NEAR_NEAREST','RELAY_NEAR_HYSTERESIS','RELAY_NEAR_HIDDEN',
                                            'RELAY_NEAR_FRIENDS_FIRST','RELAY_SHOW_FRIENDS','RELAY_SHOW_NOBODY','RELAY_SHOW_HELLO_FIRST',
                                            'RELAY_MARK_FAR','RELAY_MARK_HIDDEN','RELAY_MARK_RATE','RELAY_MARK_ANY_SOURCE','RELAY_SPOT_YAW',
-                                           'STATS_RELAY_HOOK','STATS_RELAY_LIKE','RELAY_SIGNAL_RATE','RELAY_SIGNAL_REACH','RELAY_SIGNAL_HIDDEN','RELAY_SIGNAL_LIKE_ANY','RELAY_RESCUE_REACH','RELAY_SCAN_LIKE']),
+                                           'STATS_RELAY_HOOK','STATS_RELAY_LIKE','RELAY_SIGNAL_RATE','RELAY_SIGNAL_REACH','RELAY_SIGNAL_HIDDEN','RELAY_SIGNAL_LIKE_ANY','RELAY_RESCUE_REACH','RELAY_SCAN_LIKE','RELAY_CARRY_REACH']),
           ('fight_test.cpp',['relay.cpp','../core/broadcast_client.cpp','../core/core.cpp'],['RELAY_FIGHT_REACH','RELAY_FIGHT_OWNER_GONE','RELAY_FIGHT_ONE_ROLE','RELAY_FIGHT_CAP',
                                            'RELAY_FIGHT_STATE_ANY','RELAY_FIGHT_UNJOINED','RELAY_FIGHT_SOURCE','RELAY_FIGHT_VISITOR_STATE','RELAY_FIGHT_SILENT','RELAY_BCAST_SPOOF']),
           ('presence_test.cpp',['relay.cpp','../core/broadcast_client.cpp','../core/core.cpp'],['RELAY_ONLINE_LINKS','LINK_PRESENCE_MAC','LINK_PRESENCE_REPLAY','LINK_PRESENCE_REMAP','LINK_PRESENCE_LOCAL_FIRST',
@@ -92,8 +93,10 @@ with tempfile.TemporaryDirectory() as d:
     def one(job):
         test,sources,name=job;exe=Path(d)/name
         builds.build('MUTANT_'+name,[ROOT/test,*[ROOT/s for s in sources]],exe)
-        r=subprocess.run([str(exe)],text=True,capture_output=True,timeout=120)
+        args=['--players','10','--seconds','20'] if test=='swarm_test.cpp' else []
+        r=subprocess.run([str(exe),*args],text=True,capture_output=True,timeout=120)
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED',name,r.returncode,r.stderr[-300:])
+        assert test!='swarm_test.cpp' or 'budget' not in r.stderr,('KILLED ONLY BY A CPU OR MEMORY BUDGET',name,r.stderr[-300:])   # the swarm's first-wins must kill it
         return name
     with ThreadPoolExecutor(max(1,int(os.environ.get('MUTANT_JOBS',8)))) as pool:
         for name in pool.map(one,jobs):print('KILLED MUTANT_'+name,flush=True)

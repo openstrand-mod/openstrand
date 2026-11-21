@@ -27,7 +27,7 @@
 namespace launcher::strand {
 namespace {
 constexpr size_t MaxAnswer=16u*1024*1024;
-constexpr size_t MaxSettings=64;   // a policy's settings at most (the server lists 33 now; room for more rules)
+constexpr size_t MaxSettings=64;   // a policy's settings at most (the server lists 34 now; room for more rules)
 bool oneOf(const std::string& s,std::initializer_list<const char*> allowed){for(auto a:allowed)if(s==a)return true;return false;}
 [[noreturn]] void bad(const char* why){throw std::runtime_error(std::string("policy: ")+why);}
 bool plain(const std::string& s){for(unsigned char c:s)if(c<0x20||c==0x7f)return false;return true;}
@@ -52,7 +52,7 @@ std::string account(const Session& s,uint32_t steamAccount){
 }
 Target target(const Session& s,uint32_t steamAccount){
     Target t;t.address=s.group==Group::Host?"127.0.0.1":s.group==Group::Join?s.server:s.host?"127.0.0.1":s.peer;
-    t.port=worldPort(s);t.prefix=worldPrefix(s);t.account=account(s,steamAccount);t.name=s.name;return t;
+    t.port=worldPort(s);t.prefix=worldPrefix(s);t.account=account(s,steamAccount);t.name=s.name;t.colour=s.colour;t.relayId=s.playerId;return t;
 }
 std::string Policy::value(const std::string& key) const {for(auto& s:settings)if(s.key==key)return s.value;return {};}
 std::string Policy::text() const {
@@ -221,6 +221,9 @@ bool takeNoticeToken(const Target& t,const Transport& send,std::string& token,st
     token.clear();
     if(t.account.empty()){why="your account on the server is not known.";return false;}
     json::Value body=json::Value::object();body.set("player",t.account);
+#ifndef MUTANT_COLOURS_LAUNCHER
+    body.set("colour",t.colour);if(!t.sign&&t.relayId)body.set("relay_id",std::to_string(t.relayId));
+#endif
     Http h;if(!call(t,send,"POST",base(t)+"/coop/notice-token",body.dump(),h)){why="the server did not answer.";return false;}
     if(h.status!=200){why=message(h)+".";return false;}
     try{auto v=json::parseFile(h.body,MaxAnswer);if(!passText(v.get("token").string()))throw std::runtime_error("bad token");token=v.get("token").string();}

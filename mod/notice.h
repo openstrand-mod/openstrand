@@ -5,6 +5,7 @@
 // and comes back, so a hidden partner is explained. The game's info-log queue takes a finished text
 // (game_offsets.md "Info log"); the mod adds an entry there and nothing else: no table item, no saved state.
 #include "discovery.h"
+#include "colours.h"
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -13,6 +14,7 @@ namespace mod::notice {
 struct Api {
     // true: queued in the game's info log; false: no HUD now. icon: PlainIcon or LikeIcon (the game's own icon numbers).
     std::function<bool(const std::u16string& text,uint8_t icon)> show;
+    std::function<bool(const colours::Text&,uint8_t)> showColoured;
 };
 enum class Kind : uint8_t {Joined,Left,Alone,Away,Back,Liked,Down,Up,Caught,Free,Call,Slow,Steady,Episode,Scan,StoryOffer,StoryLoaded,StoryFailed,Strand,Route,Test,Chat,Ping};
 constexpr uint8_t PlainIcon=0,LikeIcon=3;   // "20 minutes have passed." / "{1} Like(s) received from {0}."
@@ -60,15 +62,15 @@ public:
     // A finished line of test mode (testmode.h): that it is on, a set of crates dropped.
     void test(const std::u16string& line,uint64_t nowMs){add(Kind::Test,{},nowMs);pending_.back().line=line;}
     // A finished line of text chat (chat.h), with a shorter gap than the other notices.
-    void chat(const std::u16string& line,uint64_t nowMs){add(Kind::Chat,{},nowMs);pending_.back().line=line;}
+    void chat(const std::u16string& line,uint64_t nowMs,uint32_t rgb=0,size_t units=0){add(Kind::Chat,{},nowMs);pending_.back().line=line;pending_.back().rgb=rgb;pending_.back().units=units;}
     // A finished line about another player's ping (grouppings.h), with the chat's gap.
-    void ping(const std::u16string& line,uint64_t nowMs){add(Kind::Ping,{},nowMs);pending_.back().line=line;}
+    void ping(const std::u16string& line,uint64_t nowMs,uint32_t rgb=0,size_t units=0){add(Kind::Ping,{},nowMs);pending_.back().line=line;pending_.back().rgb=rgb;pending_.back().units=units;}
     // Something the partner did that is worth a line of its own (Liked: his like has just been given to this porter).
     void event(Kind kind,const std::string& partnerName,uint64_t nowMs){add(kind,partnerName.empty()?lastName_:partnerName,nowMs);}
     size_t pending() const {return pending_.size();}
     unsigned shown() const {return shown_;}
 private:
-    struct Entry {Kind kind;std::string name;std::u16string line;uint64_t since=0,nextTry=0;bool named=false,held=false;};
+    struct Entry {Kind kind;std::string name;std::u16string line;uint64_t since=0,nextTry=0;bool named=false,held=false;uint32_t rgb=0;size_t units=0;};
     void add(Kind kind,const std::string& name,uint64_t now);
     Api api_;std::function<void(const std::string&)> log_;std::deque<Entry> pending_;
     bool started_=false,connected_=false,everConnected_=false,aloneTold_=false,away_=false,awayTold_=false,joining_=false;uint64_t worldSince_=0,lastShown_=0,awaySince_=0;bool inWorld_=false;unsigned shown_=0;

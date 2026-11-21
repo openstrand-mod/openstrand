@@ -41,7 +41,7 @@ Answer parse(const std::string& body){
     Answer a;
     try{auto d=json::parse(body);if(d.get("format").integer()!=1)return a;
         a.on=d.get("on").boolean();a.next=std::to_string(d.get("next").integer());a.waitMs=uint64_t(std::max<int64_t>(0,d.get("wait_ms").integer()));
-        for(auto& l:d.get("lines").items())a.lines.push_back({l.get("name").string(),l.get("text").string()});
+        for(auto& l:d.get("lines").items())a.lines.push_back({l.get("name").string(),l.get("text").string(),l.get("colour").isInt()&&world::colours::valid(l.get("colour").integer())?int(l.get("colour").integer()):-1});
         a.read=true;
     }catch(const std::exception&){a=Answer{};}
     return a;
@@ -77,7 +77,8 @@ Link::Link(Get get,Post post,Schedule schedule):get_(std::move(get)),post_(std::
 }
 Link::~Link(){{std::lock_guard<std::mutex> g(lock_);stop_=true;}wake_.notify_all();thread_.join();}
 void Link::say(const std::string& utf8){{std::lock_guard<std::mutex> g(lock_);if(out_.size()<8)out_.push_back(utf8);}wake_.notify_all();}
-std::vector<std::u16string> Link::take(){std::lock_guard<std::mutex> g(lock_);std::vector<std::u16string> v(in_.begin(),in_.end());in_.clear();return v;}
+std::vector<std::u16string> Link::take(){std::lock_guard<std::mutex> g(lock_);std::vector<std::u16string> v;for(auto& l:in_)v.push_back(l.text);in_.clear();return v;}
+std::vector<colours::Text> Link::takeColoured(){std::lock_guard<std::mutex> g(lock_);std::vector<colours::Text> v(in_.begin(),in_.end());in_.clear();return v;}
 Link::Counters Link::counters() const {std::lock_guard<std::mutex> g(lock_);return counters_;}
 void Link::run(){
     unsigned failures=0;std::unique_lock<std::mutex> g(lock_);
@@ -94,7 +95,13 @@ void Link::run(){
 #ifndef MUTANT_CHAT_REPEAT
             next_=a.next;
 #endif
-            for(auto& l:a.lines){++counters_.received;in_.push_back(shown(l));while(in_.size()>64)in_.pop_front();}}
+            for(auto& l:a.lines){++counters_.received;
+#ifndef MUTANT_COLOURS_CHAT
+                in_.emplace_back(shown(l),colours::rgb(l.colour),serverinfo::wide(l.name).size());
+#else
+                in_.emplace_back(shown(l));
+#endif
+                while(in_.size()>64)in_.pop_front();}}
         const uint64_t wait=pollAfter(schedule_(a.read,failures),a.waitMs);
         wake_.wait_for(g,std::chrono::milliseconds(wait),[this]{return stop_||!out_.empty();});
     }

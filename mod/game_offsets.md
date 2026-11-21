@@ -1525,6 +1525,55 @@ looked at.
   held from a roof stayed 9.5 m above the place, so something after this (most likely his collision) stops him going
   down: unknown. The mod moves such a porter to the vehicle with the teleport first (passenger.h `board`).
 
+### Carrying another player (2026-11-21, static only, nothing called)
+
+How the game carries a body, read in build 13300582 (`ds.exe` sha256 `9d5306d7...edd2b`, opened read-only):
+
+- **A carried body is cargo.** The President's corpse, porters the player rescues, Mama and the like are all
+  `DeadBodyBag` entities (`DeadBodyBagEntityResource`, `DeadBodyBagModelResources`, `DeadBodyBagMoverResources`) with
+  extra components for a living person: `DSDBBAlivePorterComponent` (+ `...FacialComponent`), `DeadBodyBagMamaComponent`,
+  `DeadBodyBagFoodWomanComponent` (all names from RTTI). Their records are `DSBaggage2` with case type 6 `BodyBag` and
+  volume type 4 `Human` (above, "Skip or substitute nonstandard objects"); the private room refuses a porter who carries
+  one ("Cannot enter to the privateroom : CorpseBag"), `Deactive_Vehicle_CorpseBag` and `DSSdRestingWithBodyBag`,
+  `DSSdBodyBagPickUp` exist for the vehicle, rest and pick-up cases. So the game has no "carry a humanoid" path: it carries
+  a body-bag cargo record on the porter's carrier, and the record's entity draws a body.
+- **Where it hangs.** `HLP_DeadBody`, `HLP_DeadBody_2nd`, `_3rd`, `_4th` (string `0x3dd9f20`, `0x3dd9f30`, ...), the
+  vehicle variants `HLP_LR_DeadBody`, `HLP_RR_LR_DeadBody` and the private-storage `HLP_PSDeadBody*`. References:
+  `0x2c54810` (the slot's helper chooser, "Carried cargo" above), `0x2cc33b0` (the cargo entity's update, which re-parents
+  a body bag to the holder and sets the helper), two more in `0x2cbfc7d` and `0x2cc21bd`, and `0x2d60340`.
+- **`0x2d60340`, the body bag's "held" state.** Called only from `0x2d46b0f`, a dispatch in `0x2d46630` on a state byte
+  (2 -> `0x2d60340`, 5 -> `0x2d60880`, others to `0x2d627e0`/`0x2d63080`): with `this` a component of the bag entity
+  (`this+0x48` the entity), it looks at the holder (`entity+0x70`, then `+0x70`), and when that is a `DSPlayerEntity`
+  (metadata `0x4bc6e00`, the porter's own class) and `0x2717100(holder, 3)` holds, it chooses a posture number in
+  `*(this+0xd8)+0x190`: 100 (one case), 0x40 or 0x41 by whether the slot helper (`0x2c54810`) is `HLP_DeadBody`, else 99 or
+  5/4 likewise, then `0x2d420a0(this, arg, posture, blend)` applies it (that looks up a component of the entity by type
+  `0x4baac00` and steps its own state `+0x2e8`). **Inference:** the bag's body takes a pose by where it hangs (on the back
+  under `HLP_DeadBody`, in another slot, on a non-porter holder). Not established: what the numbers mean, what `0x2717100`
+  checks, whether a non-bag entity can take these postures.
+- **The mod's drawn body is not a bag.** It is a `DSPlayerAKukanEntity` (the resident double's class), driven by the mod's
+  transform playback; nothing above makes it hang on a helper. The visual route that exists is the one in "Carried
+  cargo: what a porter carries" above: `Entity_ExportedSetParentAndAttachToHelper` (thunk `0x2361dc0` -> `0x234ceb0`:
+  entity, parent, helper name as a C string, bool) sets the parent and an `AttachToHelperMover` with the helper name.
+- **The carried player's side** uses what is live already: the player mover's hold at a fixed place (`0x26bd130`, "Riding
+  along" above), the passenger code's `place` seat; nothing new is called.
+
+What the mod does without a live run (`carryplayer.h`, mod/README.md "Carrying another player in group play"): the carried
+player's porter is held 0.35 m behind and 0.25 m above the carrier by that hold; the carrier's game draws the carried body
+there by its transform, in the pose its presence says (the collapse or the drag), not hung on a helper.
+
+The live experiment for the carrier's side (one copy first; the body guard and update link as they are):
+1. With A carrying B, stop driving B's body in A's game (no goal for that key) and call `0x2361dc0(body, A's porter
+   entity, "HLP_DeadBody", false)` on the game thread. Read the body's world transform each frame against A's porter and
+   the body's `+0x70` parent and `+0xb0` mover (an `AttachToHelperMover`, vtable from type `0x4b140a0`). Expect it on A's
+   back and following A without the mod's playback.
+2. Judge the pose on screen: the body lies in the collapse pose of the presence; if it hangs wrong, try the drag pose and
+   no pose; record which looks carried.
+3. Undo: `0x2361dc0(body, 0, "", false)` or the body's own parent back, then the playback again; read that the body
+   stands where its presence says and that removing it later does not fault (the deferred-call corruption: "Deferred rep
+   calls" below).
+4. Also read, with a real body bag on the porter (an episode 1 save carries the President's), the bag entity's
+   `*(component+0xd8)+0x190` and the state at `+0x2e8` while carried and while set down, to name the posture numbers.
+
 ### Carried cargo: where the game puts each case (2026-11-13, static, the reads confirmed live)
 
 - The porter's carrier is also at `*(image+0x7be7980)+0x20220`. Per stack of a slot: `+0x3c` the helper it hangs on
@@ -7817,3 +7866,51 @@ and on the next three frames, and take a screenshot each time. Note whether the 
 `f` means), whether it springs back when the mouse moves, and whether `C+0x29d` bit `0x40` clears after one frame (a
 one-shot request) or stays. Then the same with `SetCameraRotationPitch`. Only if all of that is clean would the watch
 turn the camera towards the watched player while the list is held.
+## Delivery board metadata (2026-11-21, static only)
+
+Read-only evidence in build 13300582; nothing in this section was run in a game. The board uses the same static mission
+array and 0xa0-byte records as `orders.cpp` (section "Orders"). State 4 means active. Resource `+40` is DisplayNo;
+`+46` is the category detail. The script registration at `0x33278e9..0x3327911` binds `DSMissionInfo_IsPremium` to
+`0x335e7d0`, which returns bit 9 of the record's `u32 +30`. Thus premium status is a direct read, not a guess from cargo.
+
+Reflected resource layouts:
+
+- `DSDeliveryMissionResource` and `DSCollectMissionResource` both have DeliveryPoints `Array<Ref<DSDeliveryPointInfoResource>>` at
+  `+c0`. Arrays use count i32 at +0 and data pointer at +8. A delivery point has DSArea u16 at `+68` and
+  DeliveryPointLocatorId i32 at `+70`. These give a destination ID/area; resolving localized facility names is unknown.
+- Delivery BaggageResources at `+d0` is an array of refs to `DSMissionBaggageResource`; collection BaggageInfos at `+d0`
+  is an array of 0x48-byte `DSMissionAppearPosInfo`, with BaggageResource at `+28`.
+- `DSMissionBaggageResource` (descriptor `0x4dd6090`) has BaggageListItem ref at `+20`. `DSGameBaggageListItem` has
+  TypeOfVolume u8 at `+3e` (enum descriptor `0x4de8c50`, values table `0x3ed63f0`: 0 S, 1 M, 2 L, 3 LL, 4 Human),
+  and Weight float at `+50`. The board reports volume classes and total resource count, not remaining cargo on the body.
+- The final or predicted premium grade of an active order is unknown; a previous completion's rank must not be presented
+  as this delivery's grade. Other resource categories are listed with metadata unknown rather than read as a delivery.
+
+The reader bounds counts, preserves 64-bit mission IDs as hex strings, returns no snapshot on an unreadable mission table
+and returns an empty snapshot only when the table was read and there are no active orders. Fake-memory fixtures exercise
+these offsets; the mapping from category 2/3 to these reflected resources and terminal IDs/classes must still be compared
+with the live order menu on the supported build.
+## Player colour rendering limits (I5, source/static-record review)
+
+Reviewed the established hologram-name, info-log, device-map and HUD-marker
+contracts above against their current adapters. This review did not examine a
+new binary or run a game.
+
+- The hologram record is 0x30 bytes, position +0, native string +0x10,
+  presentation mode +0x18 and provider id +0x1c. No RGB field or validated
+  per-record tint setter is established by the existing static record. The
+  optional `nametag::Api::tint` is deliberately not bound to a guessed offset.
+- Info-log entries have a **palette index byte**, not RGB, at +0x15 in the
+  queued entry. Its index-to-colour mapping and a per-name colour-span contract
+  are unknown. Passing an RGB byte to it would not implement this palette.
+- The established device-map item +0x3c is **alpha**, not tint. The HUD icon
+  resource and texture setter are shared with stock markers. No per-item RGB
+  setter is established; the mod leaves map/HUD icons unchanged.
+- The common dialogue currently accepts one native string and button strings;
+  per-name RGB spans are metadata only until a native implementation is found.
+
+Unknown: supported rich-text colour syntax, a safe UI-phase tint setter, native
+outlines/shadows for light scenes, colour changes while a label stays selected,
+and colour propagation across linked servers. No speculative markup or memory
+writes were added. The palette's black/white contrast is tested numerically;
+actual scene readability still needs live checks after native rendering exists.

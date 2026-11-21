@@ -713,3 +713,18 @@ run on Linux in `make -j2 test`, and the full launcher including
 `voice_wasapi_win.cpp` cross-compiles with MinGW. Windows WASAPI device
 compatibility, UI layout on screen and audio quality are unknown until run live.
 [VOICE.md](VOICE.md) documents the wire format, codec choice and live checks.
+## Your colour (group play)
+
+Settings, **Your colour**, saves a palette name in `launcher.ini` as
+`your_colour`. Automatic lets each server assign a colour on first join and
+keeps that server's assignment thereafter; choosing a name sends it in the
+notice-token request during sign-in preparation. Join again after changing the
+setting. The same player key keeps its assignment across server restarts.
+
+Group play with a notice token also writes `player_colours` into the game's
+config, so the mod reads every player's colour from the server.
+
+The selector and request are built and tested without a game; not run live.
+The mod currently carries the selected colour to its presentation adapters,
+but native tint rendering remains to be implemented, so this choice does not
+yet change the game's visible names. See `mod/README.md`, "Player colours".

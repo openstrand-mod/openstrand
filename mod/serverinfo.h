@@ -25,9 +25,12 @@ std::u16string wide(const std::string& utf8);   // for the screen: control chara
 struct Facts {
     bool group=false,server=false;      // server: this game has a server to ask
     std::string partner;bool partnerHere=false;
+    std::vector<std::string> deliveries; // cached delivery board, appended to the player page
+    std::vector<uint32_t> nearbyColours;
     std::vector<std::string> nearby;    // the other players shown around this porter now
 };
 std::vector<std::u16string> pages(const Facts&,const Policy&);
+std::vector<colours::Span> nameColours(const Facts&,const std::u16string& firstPage);
 struct Fetch {
     std::function<void()> start;
     std::function<std::optional<std::string>()> poll;   // the answer's body once done ("": none)
@@ -46,6 +49,7 @@ public:
 private:
     enum class State {Idle,Reading,Open,Turning};
     bool show();
+    std::vector<colours::Span> nameColours_;
     dialog::Api api_;Fetch fetch_;std::function<void(const std::string&)> log_;
     State state_=State::Idle;bool seen_=false;uint64_t until_=0;size_t page_=0;unsigned opens_=0;
     Policy policy_;std::vector<std::u16string> pages_;

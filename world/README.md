@@ -489,6 +489,7 @@ lets players see each other lets them ping and like.
 | A ping's place is at most 300 m from where the server has the sender | a ping marks where a porter is or looks, not a place across the map |
 | A like goes to the one player it names, while he is near the sender, shown him, and within 50 m of where the server has him; it carries that place, not the one the sender gave | a like is for a porter next to you, and the receiving game gives it as a real like |
 | Blood for a downed or caught player (`group_rescue`; kinds 61 BloodGive and 62 BloodGiven, `../mod/README.md`, "Blood for a downed or caught player") goes like a like to the one player it names; an offer only within 8 m of where the server has him, its answer within 50 m | the helper's key reaches 3 m; the rest is movement between two presence updates. The helped player's game decides whether it gives the blood, and only its answer costs the helper |
+| Carrying another player (`../mod/README.md`, "Carrying another player in group play"; kinds 73..76): the ask goes to the one player it names as a like does, only within 8 m of where the server has him; the answer, the end and the carrier's hold as a like | the key reaches 3 m; the rest is movement between two presence updates |
 | At most one signal every 500 ms and 20 a minute from one player, pings and likes together (`signalsRefused` counts the rest, with the refused reaches and targets) | a held key or a broken game cannot flood the others |
 
 `RelayStats` counts `signals` (taken), `signalsRefused` and `signalsSent` (SIGNALLED datagrams). Tests: `broadcast_test.cpp`
@@ -983,6 +984,7 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
 | `stats` | `everyone`, `own` | everyone | own | own |
 | `dashboard` | `owner`, `players`, `off` ("Live web dashboard") | owner | owner | owner |
 | `voice` | `off`, `on` | off | off | off |
+| `board` | `on`, `off` | on | off | on |
 
 - `join`: recorded and shown, nothing more yet (there are no invitations).
 - `build`: whose uploads are shared. `members` are the players the owner marked (`player-set ... member=yes`); anyone
@@ -1769,6 +1771,60 @@ config and live checklist. Built and tested without a game; not run live.
 construction lists: zipline uploads and removal, reciprocal links, levels 2 and 3, a late construction and a new
 player, a gated step, and no echo. It requires no sockets. `../mod/test_ziplines_world.py` also checks the actual mod
 runtime and courier through the HTTP server; it needs permission to create loopback sockets.
+### Many players at once (`make swarm-test`)
+
+`swarm.cpp` (`build/swarm-test`) is a group of stand-in players using the group-play features of one server at the
+same time, in one process, without sockets: the server's own `Front` (every HTTP call as the game and the mod make
+it, with the session and the notice token each player signed in for) and its broadcast `Relay` (HELLO, 20 Hz presence,
+pings and targeted likes), the adapters joined as `coop-world`'s main joins them. Simulated time runs in 50 ms steps;
+every ten simulated seconds each player starts a cargo cycle:
+
+- adds a lost-cargo mission and a locker mission in one `addMissions`, offers a hand-over (and the same offer again:
+  the same cargo), puts up a sign another player likes, sends a supply event;
+- the next second two other players both `findMissions` and see the same cargo, then race: the winner accepts the
+  hand-over and takes both missions (each twice: a retry), the rival gets 409 for each;
+- then the giver releases the hand-over (twice), the winner receives it (twice) and delivers both missions (`Success`
+  twice, the rival's `Success` refused);
+- every other second every player reads the map, signs, events, hand-overs and lost cargo and the game's
+  `getOrderedMissions` and `getMissionsInProgress`.
+
+At the end, and again after one player has pushed every per-player cap to its edge with real requests (lost cargo,
+lockers, signs and objects, supply events, live hand-overs; one beyond each cap must be refused), it asserts from the
+server's state (`World::snapshot`): each handed-over item has exactly one owner and the server's record names the same
+giver and taker; each lost-cargo mission was delivered once, by the winner, with exactly one 10-like reward; each locker
+mission is the first taker's; no player is over a cap and no global cap is passed; every presence update, ping and
+like was taken, every like reached only its target, a broadcast frame never passed 1200 bytes and no player was shown
+more than the near cap. The world file is written, read back and restored three times (early, half-way, at the end)
+and must give the same document. Then CPU time and memory against budgets.
+
+```
+make -C world swarm-test               # 30 players, 180 simulated seconds, seeds 713 1 2 (SWARM_SEEDS, SWARM_ARGS)
+build/swarm-test --players 10 --seconds 20   # the short run inside make test
+make -C world -j2 swarm-measure        # two full runs at once, budgets not enforced: for measuring again
+```
+
+A seed changes the order the players act in each step. `--players` is 3 to 128, `--seconds` a multiple of 10 up to
+300, players times cycles at most 600 (so the bounded like history keeps every delivery). One 30-player run is about
+39,500 HTTP calls and 120,000 relay datagrams and takes about 3 s.
+
+Budgets (CPU time measured with `clock()` around each call; peak resident memory of the process): three times the
+worst of six full runs made two at a time with `make -j2 swarm-measure` on the development PC while other workers
+built (load average about 11 on 16 CPUs), 2026-11-21:
+
+| | measured (worst) | budget |
+|---|---|---|
+| HTTP call, mean CPU | 41.6 us | 125 us |
+| relay datagram, mean CPU | 6.34 us | 19 us |
+| relay tick, mean CPU | 4.86 us | 15 us |
+| peak resident memory | 61,976 KiB | 186,000 KiB |
+
+The world file at the end is about 2.0 MB. The dearest calls in a 30-player run were `addMissions` (about 150 us, a
+batch) and `createObject` and supply events (about 30 to 40 us); reads cost 4 to 20 us. Mutants: `LOCKERS_SECOND_TAKE`
+(a second player takes a locker another already took) and `HANDOVER_TWICE` (a second player accepts a hand-over
+already accepted) must fail the short run by its first-wins check, not by a budget (`test_mutants.py`).
+
+Not covered: sockets and threads (the `coop-swarm` tests above do those, with fewer features), linked servers,
+`identity keys` sign-in, and any game.
 
 ## Tests
 
@@ -2244,3 +2300,48 @@ the last returned event on the next read. Tests: `voidouts_test.cpp` (server plu
 `VOIDOUT_PAYLOAD`, `VOIDOUT_EXPIRES`, `VOIDOUT_SAVE`, `VOIDOUT_PAGE`. See `../mod/README.md`, “Voidout craters in
 group play”, for the live checklist.
 To repeat just these mutants: `MUTANT_JOBS=2 python3 -B test_mutants.py voidouts_test.cpp`.
+### Delivery board
+
+`board=on|off` controls the read-only group delivery board (`../mod/board.*`, opt-in `group_board`). It is on in the
+friends and public presets, off in solo. GET and POST `[/PREFIX]/coop/board` require the player's notice token in
+`X-Coop-Token`; an expired token, kicked player or banned player is refused. POST replaces only that player's entire
+snapshot (`{"orders":[...]}`), never another player's row. An order has `id` (hex), `number`, `destination`, `cargo`,
+`weight`, `premium` and `grade`; unresolved values say `unknown` (number/count may be -1, premium may be null).
+At most 64 orders and 1024 players are held, only in memory. A changed row may be posted once every ten seconds (429
+otherwise). An empty orders array clears it. Unknown fields, control characters and oversized summaries are refused.
+
+GET returns `format:1`, `on`, `wait_ms:10000`, `self` (the authenticated player's ID) and `players` (ID, name and orders).
+GET refreshes only its own row's liveness: an unchanged order need not be posted again. After sixty seconds without a
+GET or POST from that player the row is removed; another player's reads cannot keep it. Nothing is shared while the
+rule is off (POST 403, GET on:false and no rows). No board rows are saved, exported or exchanged with linked servers.
+The live web dashboard does not show the board; the mod shows it on its P server/player page. Built and tested without a
+game; not run live. `make -j2 board-test` covers the HTTP surface, owner isolation, rule, expiry, token and malformed
+summaries; all four required protection mutants must fail. `make -j2 test` includes it.
+## Player colours (I5, game-free foundation)
+
+The first time an account joins, the server assigns the next entry in palette 1
+(`colours.h`), wrapping after eight players. The index and relay id are saved on
+the player in the world file, so reconnecting and restarting keep the assignment.
+Old world files receive indices in their stored player order; their historical
+join order is unknown. Explicit choices may match another player's colour.
+
+During sign-in preparation, POST `coop/notice-token` also accepts `colour`
+(`auto`, `blue`, `orange`, `purple`, `green`, `pink`, `olive`, `coral`, `teal`)
+and, under identity none, `relay_id` as decimal text. Automatic keeps the existing
+assignment. Under keys, the signed caller's key determines the relay id; a supplied
+relay id cannot impersonate another player. Invalid choices are refused before
+changing a player. This uses the existing account/signature rules. A relay id
+names one player: under identity none, the newest account to claim an id takes
+it from the older one (a reinstall keeps its player id), and the roster never
+lists an id twice.
+
+GET `coop/colours`, with `X-Coop-Token`, returns `format:1`, `palette:1`,
+`wait_ms:5000`, and `players:[{id:"decimal relay id",colour:0}]` for accounts the
+relay placed in the last five seconds. It carries neither names nor locations,
+and works when map sharing is off. Chat lines carry the sender's colour at send
+time, so duplicate names never resolve to the wrong colour. Linked servers do
+not exchange these assignments yet.
+
+`make -j2 colours-test` checks assignment, persistence, selection, token checks,
+chat and one entry per relay id, with six mutants. Native game rendering is still pending; this is
+not a claim that I5 is complete.
