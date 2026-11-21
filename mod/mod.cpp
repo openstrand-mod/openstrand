@@ -87,6 +87,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "othervehicles.h"
 #include "groupevents.h"
 #include "groupsupply.h"
+#include "groupwear.h"
 #include "grouporders.h"
 #include "roadshare.h"
 #include "groupfootpaths.h"
@@ -3748,6 +3749,44 @@ struct Runtime final:ds::Transport {
         if(st.ledgerChanged){auto p=supplyLedgerPath();if(!p.empty()){std::ofstream f(p,std::ios::trunc);f<<supplyLedger.dump();}}
         if(!st.say.empty())courier->send(std::move(st.say));
     }
+    // --- Timefall wear kept in step in group play (groupwear.h): with group_wear, every 2 s through the world events
+    // (groupCourier, kind wear): the durability of the structures near the porter is said, and where the server hands
+    // another game's to follow, this copy is set to it (one write, game thread). Read only outside an event.
+#ifdef MOD_FAKE_NETWORK
+    mod::groupwear::Wear wear{3000};   // the fake world: said again every 3 s (the tests do not wait 20)
+#else
+    mod::groupwear::Wear wear;
+#endif
+    mod::groupwear::Counters wearCount;std::optional<mod::groupwear::Api> wearApi;bool wearTried=false;uint64_t wearAt=0,wearPorter=0,wearSettled=0;
+    std::vector<mod::groupevents::Answer> wearReads;
+    void tickGroupWear(uint64_t now){
+        if(!config.groupWear||config.strandToken.empty()||!sampler)return;
+        auto* courier=groupCourier();if(!courier)return;
+        wear.take(std::exchange(wearReads,{}),now,wearCount);
+        if(now<wearAt)return;
+        wearAt=now+2000;
+        if(!cache.available||cache.gated||inEvent)return;
+        auto anchor=anchorNow();
+#ifdef MOD_FAKE_NETWORK
+        if(!wearApi){wearApi=mod::groupwear::sandboxApi(fakeSupply);note("WEAR on: the durability of shared structures is kept in step through the server\n");}
+        auto all=fakeSupply.read();constexpr uint64_t settle=1000;const std::array<double,3> at{0,0,0};const std::array<double,3>* porter=&at;
+#else
+        if(!wearTried){wearTried=true;
+            try{auto writable=mod::mulegoal::nativeWritable();auto poke=mod::mulegoal::nativePoke();
+                wearApi=mod::groupwear::nativeApi(*sampler,[writable,poke](uint64_t a,const void* from,size_t n){if(!writable(a,n))return false;poke(a,from,n);return true;});
+                note("WEAR on: the durability of shared structures is kept in step through the server\n");}
+            catch(const std::exception& e){note((std::string("WEAR unavailable: ")+e.what()+"\n").c_str());}}
+        if(!wearApi)return;
+        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
+        auto all=mod::groupsupply::read(*sampler,sampler->base,imageSize);constexpr uint64_t settle=10000;
+        const std::array<double,3> at=anchor.pose.position;const std::array<double,3>* porter=anchor.entity&&anchor.pose.available?&at:nullptr;
+#endif
+        // After a load the save's numbers arrive over the first looks: nothing is said or set until the porter has settled.
+        if(anchor.entity!=wearPorter){wearPorter=anchor.entity;wearSettled=now+settle;}
+        auto st=wear.step(all,porter,wearPorter&&now>=wearSettled,*wearApi,now,wearCount);
+        for(auto& n:st.notes)note(n.c_str());
+        if(!st.say.empty())courier->send(std::move(st.say));
+    }
     // --- Footpaths walked together in group play (groupfootpaths.h): the server read on a thread of its own; when other
     // players walked new paths, the road manager's own ask-again byte is set while it is idle (at most once a minute), so
     // the game asks for the walks near its porter now instead of at its next arrival somewhere.
@@ -4004,10 +4043,11 @@ struct Runtime final:ds::Transport {
             if(config.groupOrders)orderReads.push_back(a);
             if(config.groupReplays)replayReads.push_back(a);
             if(config.groupMaterials)supplyReads.push_back(a);
+            if(config.groupWear)wearReads.push_back(a);
             if(config.groupZiplines)zipReads.push_back(a);
             if(config.groupEnemies)enemyReads.push_back(std::move(a));}
         auto cap=[](std::vector<mod::groupevents::Answer>& v){if(v.size()>32)v.erase(v.begin(),v.end()-32);};   // a consumer that cannot take them yet
-        cap(enemyReads);cap(orderReads);cap(replayReads);cap(supplyReads);cap(voidReads);cap(zipReads);
+        cap(enemyReads);cap(orderReads);cap(replayReads);cap(supplyReads);cap(wearReads);cap(voidReads);cap(zipReads);
         return enemyCourier.get();
     }
     // --- Orders taken together in group play (grouporders.h): with group_orders, a standard order taken at a terminal
@@ -5279,6 +5319,7 @@ struct Runtime final:ds::Transport {
             if(twin&&gameContext)tickEnemies(now);
             if(gameContext){tickGroupEnemies(now);tickGroupVoidouts(now);tickGroupOrders(now);tickGroupReplays(now);tickGroupRoads(now);tickGroupFootpaths(now);}
             if(gameContext)tickGroupMaterials(now);
+            if(gameContext)tickGroupWear(now);
             if(twin&&gameContext)tickEnemyPositions(now);
             if(gameContext)tickMuleGoto(now);
             stage="bts";stages.enter("bts",mod::nowUs());
@@ -6280,6 +6321,8 @@ unsigned mod_status(char* out,unsigned cap) {
          o<<"]";
 #endif
          o<<"}";}
+        {auto& k=r.wearCount;
+         o<<",\"group_wear\":{\"on\":"<<(r.config.groupWear&&r.wearApi?"true":"false")<<",\"said\":"<<k.said<<",\"heard\":"<<k.heard<<",\"set\":"<<k.set<<",\"held\":"<<k.held<<"}";}
         {auto& k=r.supplyCount;
          o<<",\"group_materials\":{\"on\":"<<(r.config.groupMaterials&&r.supplyApi?"true":"false")<<",\"said\":"<<k.said<<",\"heard\":"<<k.heard<<",\"given\":"<<k.given
           <<",\"repaired\":"<<k.repaired<<",\"level_ups\":"<<k.levelUps<<",\"credits\":"<<k.credits<<",\"players\":"<<r.supply.parties()<<"}";}
