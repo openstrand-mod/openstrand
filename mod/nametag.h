@@ -4,6 +4,7 @@
 // partner body. The game's own HUD projects and draws the nearest few records; the mod only registers its record, moves
 // its point every tick and unregisters it. The record and its memory are the mod's.
 #include "discovery.h"
+#include "colours.h"
 #include "../core/core.h"
 #include <optional>
 #include <vector>
@@ -18,13 +19,14 @@ struct Api {
     std::function<uint64_t(const std::u16string& name,const std::array<double,3>& at)> create;   // a registered record, or 0
     std::function<void(uint64_t record,const std::array<double,3>& at)> move;
     std::function<void(uint64_t record)> remove;    // unregistered and freed (only from a list still current)
+    std::function<void(uint64_t,uint32_t)> tint;   // optional RGB adapter; 0 restores the native style
 };
 class Tag {
 public:
     static constexpr unsigned MaxFailures=3;static constexpr size_t MaxName=24;
     Tag(Api api,std::function<void(const std::string&)> log):api_(std::move(api)),log_(std::move(log)){}
     // permitted=false or no point: the label goes. A new name replaces it.
-    void tick(bool permitted,const std::u16string& name,const std::array<double,3>* at);
+    void tick(bool permitted,const std::u16string& name,const std::array<double,3>* at,uint32_t colour=0);
     void forget(const char* why);   // the world was replaced: the record goes back to remove(), which checks its list
     uint64_t record() const {return record_;}
 private:
@@ -42,7 +44,7 @@ constexpr size_t LabelsAtOnce=4;constexpr double KeepMetres=2;
 using Where=std::function<std::optional<std::array<double,3>>(uint64_t body)>;
 // at: where the label goes for one without a body (a player not drawn here, at his place on the map); a body's label
 // always goes where its body is.
-struct Named {uint64_t key=0,body=0;std::u16string name;std::optional<std::array<double,3>> at;};
+struct Named {uint64_t key=0,body=0;std::u16string name;std::optional<std::array<double,3>> at;uint32_t colour=0;};
 class Tags {
 public:
     Tags(Api api,Where where,std::function<void(const std::string&)> log,size_t limit=LabelsAtOnce):api_(std::move(api)),where_(std::move(where)),log_(std::move(log)),limit_(limit){}

@@ -123,6 +123,11 @@ int main(int argc,char** argv) {
         auto t=launcher::strand::target(h,0);t.keys=&keys;
         std::cout<<ow::run(t,launcher::strand::transport(t,2000),a).dump()<<'\n';return 0;
     }
+    {launcher::Session s;s.colour="purple";s.playerId=77;auto t=launcher::strand::target(s,123);t.account="ann";
+     check(t.colour=="purple"&&t.relayId==77,"chosen colour follows the player's session");
+     std::string token,why;bool sent=false;
+     launcher::strand::Transport transport=[&](const std::string&,const std::string&,const auto&,const std::string& body,launcher::strand::Http& out){auto d=json::parse(body);sent=d.get("colour").string()=="purple"&&d.get("relay_id").string()=="77";out.status=200;out.body="{\"token\":\"pass123\"}";return true;};
+     check(launcher::strand::takeNoticeToken(t,transport,token,why)&&sent,"Your colour sent during sign-in preparation");}
     check(argc==2,"temporary test root required");fs::path root=argv[1];fs::create_directories(root);
     launcher::Session s;s.peer="100.90.1.2";s.name="Porter";s.port=49003;s.secret=0x12345678;
     for(bool host:{false,true}) {s.host=host;launcher::writeConfig(root,s);

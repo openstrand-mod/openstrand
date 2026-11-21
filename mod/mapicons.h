@@ -22,7 +22,7 @@ constexpr uint8_t DefaultKind=0x9e;     // the map's "Porter" icon (seen live), 
 struct Player {std::string id,name;double x=0,y=0,z=0;uint32_t area=0;};
 struct Answer {bool read=false,on=false;uint64_t waitMs=0;std::vector<Player> players;};   // waitMs: the server asks for this long between reads
 Answer parse(const std::string& body);  // never throws
-struct Icon {float x=0,y=0,z=0;uint32_t area=0;uint64_t id=0;char16_t name[NameChars+1]={};};
+struct Icon {float x=0,y=0,z=0;uint32_t area=0;uint64_t id=0;char16_t name[NameChars+1]={};uint64_t relayId=0;};
 void setName(Icon&,const std::string& utf8);   // control characters dropped, cut to NameChars, a surrogate pair kept whole
 // The icons of an answer: not this player's own (self: his relay id as text), only finite places inside the world's range,
 // at most MaxIcons. Each id is stable for a player and cannot be a real marker's.

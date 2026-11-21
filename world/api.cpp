@@ -657,7 +657,7 @@ Reply launcherApi(World& w,const std::string& method,const std::string& call,con
     try{if(text.size()>MaxApiBody)bad("too long");in=json::parse(text);if(!in.isObject())bad("not an object");}
     catch(const std::exception&){return answer(400,"the body is a JSON object");}
     const std::vector<std::string> fields=call=="choices"?std::vector<std::string>{"player","offer_builds","offer_old"}:
-                                          call=="offer"?std::vector<std::string>{"player","object","all","answer"}:call=="ticket"?std::vector<std::string>{"player","name"}:pass||call=="notice-token"?std::vector<std::string>{"player"}:std::vector<std::string>{"player","object","all"};
+                                          call=="offer"?std::vector<std::string>{"player","object","all","answer"}:call=="ticket"?std::vector<std::string>{"player","name"}:call=="notice-token"?std::vector<std::string>{"player","colour","relay_id"}:pass?std::vector<std::string>{"player"}:std::vector<std::string>{"player","object","all"};
     for(auto& m:in.members()){
 #ifdef MUTANT_API_CHOICES_MEMBER
         if(m.first=="member")continue;
@@ -675,7 +675,17 @@ Reply launcherApi(World& w,const std::string& method,const std::string& call,con
             if(call=="ticket")return ok(w.apiTicket(key,now,in.get("name").string()));
             identity::PublicKey k{};if(!identity::keyOf(key,k))return answer(403,"a relay token is for a player's key");
             return ok(w.apiRelayToken(key,identity::relayId(k),now));}
-        if(call=="notice-token")return ok(w.apiNoticeToken(key,now));
+        if(call=="notice-token"){
+            try{colours::preference(in.get("colour").string());}catch(const std::exception& e){return answer(400,e.what());}
+            uint64_t relay=0;
+            if(w.policy().identity=="keys"){identity::PublicKey pub{};if(!identity::keyOf(key,pub))return answer(403,"a player key is required");relay=identity::relayId(pub);}
+            else if(in.has("relay_id")){
+                const auto id=in.get("relay_id").string();if(id.empty()||id.size()>20)return answer(400,"bad relay id");
+                for(char c:id){if(c<'0'||c>'9'||relay>(UINT64_MAX-uint64_t(c-'0'))/10)return answer(400,"bad relay id");relay=relay*10+uint64_t(c-'0');}
+                if(!relay)return answer(400,"bad relay id");
+            }
+            return ok(w.apiNoticeToken(key,now,in.get("colour").string(),relay));
+        }
         if(call=="choices"){
             w.apiChoices(key,in.get("offer_builds").string(),in.get("offer_old").string());
 #ifdef MUTANT_API_CHOICES_MEMBER

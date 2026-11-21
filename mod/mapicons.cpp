@@ -43,7 +43,7 @@ std::vector<Icon> icons(const Answer& a,const std::string& self){
         if(out.size()==MaxIcons)break;
 #endif
         uint64_t h=1469598103934665603ull;for(unsigned char c:p.id){h^=c;h*=1099511628211ull;}
-        Icon n;n.x=float(p.x);n.y=float(p.y);n.z=float(p.z);n.area=p.area;n.id=0x4d50000000000000ull|(h&0xffffffffffffull);setName(n,p.name);out.push_back(n);
+        Icon n;try{size_t used=0;n.relayId=std::stoull(p.id,&used);if(used!=p.id.size())n.relayId=0;}catch(const std::exception&){}n.x=float(p.x);n.y=float(p.y);n.z=float(p.z);n.area=p.area;n.id=0x4d50000000000000ull|(h&0xffffffffffffull);setName(n,p.name);out.push_back(n);
     }
     return out;
 }
