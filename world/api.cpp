@@ -51,6 +51,8 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
     if(key=="map")return value=="on"?"Every player here is shown on the others' map, wherever they are.":"Other players are not shown on the map here.";
     if(key=="world")return value=="server"?"Only what is on this server stands in the world here. What your save holds is hidden while you play here, and stays in your save.":
                            "Your save's structures stay in the world here, with this server's added.";
+    if(key=="together")return value=="on"?"Deliveries made together: when you deliver an order with other players near you, each of them gets likes from you, and you from them.":
+                              "Deliveries are each player's own: nobody is credited for being near.";
     if(key=="free_build")return value=="on"?"Free build: structures can stand anywhere, on each other and inside walls.":"The game's usual rules decide where structures can stand.";
     if(key=="test_mode")return value=="on"?"Test mode: unlimited materials (U), stamina and blood for everyone here. For testing: the game does not play as it should.":
                                "No test mode: the game plays as usual.";
@@ -350,6 +352,88 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
     if(kind=="order"&&value==1&&e.leader.empty())e.leader=me->id;
     if(orderKind(kind)){e.place=place;e.data=data;}
     Value out=Value::object();out.set("format",1);return ok(out);
+}
+// ---- Deliveries made together (together.h; README "Deliveries made together").
+uint64_t World::togetherRelay(const std::string& token,const Player& p,const std::string& me){
+    if(policy_.identity=="keys"){   // the token's account is a key: its relay id is made from it, whatever the game says
+        auto t=noticeTokens_.find(token);return t==noticeTokens_.end()?0:relayIdOf(t->second.account);}
+    // Identity none: the game says its relay id (nothing is protected against a player acting as another there).
+    if(me.empty()||me.size()>15||me.find_first_not_of("0123456789")!=std::string::npos)return 0;
+    const uint64_t id=std::stoull(me);if(!id)return 0;
+    if(!p.id.empty()){
+        if(!togetherPlayers_.count(id)&&togetherPlayers_.size()>=together::TrailPlayers)togetherPlayers_.erase(togetherPlayers_.begin());
+        togetherPlayers_[id]=p.id;}
+    return id;
+}
+void World::togetherLikes(int64_t now){
+    for(auto* c:togetherBook_.unliked()){
+        if(c->helperPlayer.empty()){
+            if(policy_.identity=="keys"){for(auto& p:players_)if(relayIdOf(p.first)==c->helper){c->helperPlayer=p.second.id;break;}}
+            else{auto f=togetherPlayers_.find(c->helper);if(f!=togetherPlayers_.end())c->helperPlayer=f->second;}}
+        if(c->helperPlayer.empty()||!playerById(c->helperPlayer))continue;
+        c->liked=true;dirty_=true;++changes_;
+        if(c->helperPlayer==c->porterPlayer)continue;   // one account under two relay ids: no likes for himself
+        Like l;l.to=c->helperPlayer;l.from=c->porterPlayer;l.object=c->id;l.type="together";l.time=now;l.points=c->likes;
+        if(likes_.size()>=MaxLikes)likes_.erase(likes_.begin());
+        likes_.push_back(l);
+        note("together: "+c->helperPlayer+" credited "+std::to_string(c->likes)+" likes for delivering with "+c->porterName);}
+}
+Reply World::togetherSay(const std::string& token,const std::string& body,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);
+    auto* me=chatPlayer(token,now);
+#ifndef MUTANT_TOGETHER_TOKEN
+    if(!me)return noticeTokenRefused();
+#else
+    static const Player nobody;if(!me)me=&nobody;   // the mutant: any token
+#endif
+#ifndef MUTANT_TOGETHER_RULE
+    if(policy_.together!="on")return refuse(403,"together-off","deliveries made together are not credited on this server");
+#endif
+    Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"together","not JSON");}
+    auto finite=[&](const char* k,double& out){const Value& v=d.get(k);if(!v.isInt()&&v.kind()!=json::Value::Real)return false;out=v.real();return std::isfinite(out)&&std::fabs(out)<1e7;};
+    together::Delivery dl;
+    const Value& order=d.get("order");const Value& helpers=d.get("helpers");
+    if(!order.isInt()||order.integer()<1||!finite("x",dl.place.x)||!finite("y",dl.place.y)||!finite("z",dl.place.z)||!helpers.isArray()||helpers.items().size()>together::HelpersMax)
+        return refuse(400,"together","an order (an integer above 0), a place (x, y, z) and at most 16 helpers are needed");
+    for(auto& h:helpers.items()){if(!h.isInt()||h.integer()<1||h.integer()>999999999999999)return refuse(400,"together","a helper is a relay id");dl.helpers.push_back(uint64_t(h.integer()));}
+    dl.order=order.integer();dl.number=std::clamp<int64_t>(d.get("number").integer(),0,together::NumberMax);dl.cases=std::clamp<int64_t>(d.get("cases").integer(),0,together::CasesMax);
+    dl.premium=d.get("premium").boolean();dl.place.at=now;
+    std::string meText;{const Value& m=d.get("me");if(m.isInt()&&m.integer()>0)meText=std::to_string(m.integer());}
+    dl.porter=togetherRelay(token,*me,meText);dl.porterPlayer=me->id;dl.porterName=me->name;
+    if(!dl.porter)return refuse(409,"together-who","the server does not know your game's relay id");
+    {auto f=spots_.find(dl.porter);if(f!=spots_.end()&&!f->second.name.empty())dl.porterName=f->second.name;}
+    if(dl.porterName.size()>together::NameBytes)dl.porterName.resize(together::NameBytes);
+    if(!together::porterThere(trails_,dl.porter,dl.place,now))return refuse(409,"together-away","the relay did not have your game near that place in the last minute");
+    if(!togetherBook_.allow(dl.porter,now))return refuse(429,"together-limit","too many deliveries said in the last hour");
+    auto nameOf=[this](uint64_t id){auto f=spots_.find(id);return f==spots_.end()?std::string():f->second.name;};
+    auto playerOf=[this](uint64_t id){
+        if(policy_.identity=="keys"){for(auto& p:players_)if(relayIdOf(p.first)==id)return p.second.id;return std::string();}
+        auto f=togetherPlayers_.find(id);return f==togetherPlayers_.end()?std::string():f->second;};
+    auto outcome=togetherBook_.say(trails_,dl,now,playerOf,nameOf,[this]{return ++stamps_;});
+    Value credited=Value::array(),refused=Value::array();
+    for(auto* c:outcome.credited){Value v=Value::object();v.set("id",int64_t(c->helper));v.set("name",nameOf(c->helper));v.set("likes",c->likes);credited.push(v);}
+    for(auto& r:outcome.refused){Value v=Value::object();v.set("id",int64_t(r.first));v.set("why",r.second);refused.push(v);}
+    if(!outcome.credited.empty()){dirty_=true;++changes_;note("together: "+dl.porterName+" delivered order "+std::to_string(dl.order)+" with "+std::to_string(outcome.credited.size())+" near");}
+    togetherLikes(now);
+    Value out=Value::object();out.set("format",1);out.set("credited",credited);out.set("refused",refused);return ok(out);
+}
+Reply World::togetherRead(const std::string& token,const std::string& since,const std::string& me,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);
+    auto* p=chatPlayer(token,now);
+    if(!p)return noticeTokenRefused();
+    const uint64_t self=togetherRelay(token,*p,me);
+    togetherBook_.prune(now);togetherLikes(now);
+    uint64_t after=0;bool full=true;const std::string mark=epoch_+"-";
+    if(since.size()>mark.size()&&since.size()<=mark.size()+19&&since.compare(0,mark.size(),mark)==0){
+        uint64_t n=0;bool digits=true;for(size_t i=mark.size();i<since.size();++i){digits=digits&&since[i]>='0'&&since[i]<='9';if(digits)n=n*10+uint64_t(since[i]-'0');}
+        if(digits&&n<=stamps_){after=n;full=false;}}
+    const bool on=policy_.together=="on";Value list=Value::array();
+    if(self&&on)for(auto* c:togetherBook_.read(self,after)){
+        Value v=Value::object();v.set("id",c->id);v.set("from",c->porterName);v.set("order",c->order);v.set("number",c->number);v.set("cases",c->cases);
+        v.set("premium",c->premium);v.set("likes",c->likes);v.set("age",std::max<int64_t>(0,now-c->at));
+        Value w=Value::array();for(auto& n:c->with)w.push(n);v.set("with",w);list.push(v);}
+    Value out=Value::object();out.set("format",1);out.set("on",on);out.set("known",self!=0);out.set("version",epoch_+"-"+std::to_string(stamps_));out.set("full",full);
+    out.set("wait_ms",together::WaitMs);out.set("credits",list);return ok(out);
 }
 Reply World::eventRead(const std::string& token,const std::string& since,int64_t now){
     std::lock_guard<std::mutex> g(lock_);

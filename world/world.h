@@ -5,6 +5,7 @@
 // service or knows its keys. One World is one co-op group's shared world and is saved as one JSON document.
 #include "identity.h"
 #include "json.h"
+#include "together.h"
 #include <array>
 #include <cstdint>
 #include <deque>
@@ -119,6 +120,7 @@ struct ImportResult { size_t added=0,updated=0,unchanged=0,removed=0,filtered=0,
 struct Policy {
     std::string preset="friends",join="invite",build="everyone",acceptOffers="auto",withdrawal="go",offerBuilds="yes",offerOld="no",order="newest",identity="none",challenges="everyone";
     std::string importWho="everyone",importCost="free",chat="on",map="on",world="save",cargo="on",freeBuild="off",enemies="on";
+    std::string together="on";   // deliveries made together (together.h): off in the solo preset
 #ifndef MUTANT_POLICY_TEST_DEFAULT
     std::string testMode="off";
 #else
@@ -205,6 +207,12 @@ public:
     // (a MULE down and how, a camp alarmed, a BT gone) and reads the others' since a version; each is kept an hour.
     Reply eventSay(const std::string& token,const std::string& body,int64_t now);
     Reply eventRead(const std::string& token,const std::string& since,int64_t now);
+    // Deliveries made together (policy `together`; together.h): a porter's game says an order it completed with the
+    // players near ({"order","number","cases","premium","x","y","z","helpers":[relay ids],"me"}); each helper the relay's
+    // own places put near is credited once, with likes in his like history. A game reads its own credits since a version.
+    // `me`: the game's relay id, used under identity none only (under keys it is the token's key's).
+    Reply togetherSay(const std::string& token,const std::string& body,int64_t now);
+    Reply togetherRead(const std::string& token,const std::string& since,const std::string& me,int64_t now);
     // The owner's account key (identity::account of the host's launcher key; "" none): his signed calls are the
     // owner's actions in the API. Saved with the world.
     void setOwner(const std::string& account);
@@ -398,6 +406,10 @@ private:
     std::string friendEntry(const std::string& key,const std::string& entry) const;   // an account key for a list entry, or it throws
     mutable std::map<std::string,uint64_t> relayIds_;    // account of a key -> its relay id (relayViewer)
     std::map<uint64_t,Spot> spots_;                       // relay id -> where his game last was (collections)
+    together::Trails trails_;together::Book togetherBook_;   // deliveries made together: places of the last 90 s, credits
+    std::map<uint64_t,std::string> togetherPlayers_;         // identity none: relay id -> player id, as his game said it
+    uint64_t togetherRelay(const std::string& token,const Player&,const std::string& me);   // 0: unknown
+    void togetherLikes(int64_t now);                        // credits whose helper is known now get their likes
     std::string freshId(const std::string& type,const std::string& creator);
     std::string versionLocked() const {return epoch_+"-"+std::to_string(changes_);}
     bool servedTo(const Object&,const std::string& player) const;          // may this player be handed it
