@@ -1,0 +1,323 @@
+#include "parked.h"
+#include "../world/json.h"
+#include "discovery.h"
+#include "ride.h"
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstring>
+#include <stdexcept>
+namespace mod::parked {
+Answer parse(const std::string& text){
+    Answer a;
+    try{
+        auto d=json::parse(text);
+        if(d.get("format").integer()!=1||!d.get("version").isString())return a;
+        a.version=d.get("version").string();a.full=d.get("full").boolean();a.on=d.get("on").boolean(true);a.more=d.get("more").boolean();
+        a.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(),int64_t(WaitMinMs),int64_t(WaitMaxMs)));
+        for(auto& v:d.get("vehicles").items()){
+            Vehicle k;k.id=v.get("id").string();const int64_t kind=v.get("kind").integer();
+            const int64_t variant=v.get("variant").integer(),paint=v.get("paint").integer();
+            if(k.id.empty()||k.id.size()>64||(kind!=1&&kind!=2)||variant<0||variant>63||paint<0||paint>0xfff)continue;
+            k.kind=uint8_t(kind);k.look={uint8_t(variant),uint16_t(paint)};
+            k.at.position={v.get("x").real(),v.get("y").real(),v.get("z").real()};
+            bool ok=std::isfinite(k.at.position[0])&&std::isfinite(k.at.position[1])&&std::isfinite(k.at.position[2]);
+            const auto& rot=v.get("rot").items();ok=ok&&rot.size()==9;
+            for(size_t i=0;ok&&i<9;++i){const double r=rot[i].real(2);ok=std::isfinite(r)&&std::fabs(r)<=1.01;k.at.rotation[i]=float(r);}
+            if(!ok)continue;
+            k.area=v.get("area").integer();const int64_t owner=v.get("pid").integer();k.owner=owner>0?uint64_t(owner):0;
+            a.vehicles.push_back(k);}
+        for(auto& v:d.get("removed").items())if(v.isString()&&!v.string().empty()&&v.string().size()<=64)a.removed.push_back(v.string());
+        a.read=true;
+    }catch(const std::exception&){a=Answer{};}
+    return a;
+}
+uint64_t delayAfter(const Answer& a,unsigned& failures){
+    if(a.read){failures=0;return a.waitMs;}
+    failures=std::min(failures+1,6u);return std::min<uint64_t>(FailWaitMs<<(failures-1),WaitMaxMs);
+}
+std::string body(const Say& s){
+    json::Value v=json::Value::object();
+    if(s.op!=Op::Park){v.set("op",s.op==Op::Take?"take":"back");v.set("id",s.id);return v.dump();}
+    v.set("op","park");v.set("kind",int64_t(s.kind));v.set("variant",int64_t(s.look.variant));v.set("paint",int64_t(s.look.paint));
+    v.set("x",s.at.position[0]);v.set("y",s.at.position[1]);v.set("z",s.at.position[2]);
+    json::Value r=json::Value::array();for(float x:s.at.rotation)r.push(double(x));v.set("rot",r);
+    v.set("area",s.area);v.set("pid",int64_t(s.owner));
+    return v.dump();
+}
+std::vector<uint64_t> Plan::wanted() const {std::vector<uint64_t> out;for(auto& o:own_)out.push_back(o.first);return out;}
+void Plan::forget(){own_.clear();riding_=0;made_.clear();givenUp_.clear();}
+std::vector<Say> Plan::answered(uint64_t local,const std::string& id){
+    auto o=own_.find(local);
+    if(o==own_.end())return {};   // gone from this world before the answer: the vehicle stays on the server as left
+    o->second.inFlight=false;
+    if(id.empty()){o->second.refused=true;o->second.backWhenAnswered=false;return {};}
+    if(o->second.backWhenAnswered){o->second.backWhenAnswered=false;Say s;s.op=Op::Back;s.id=id;return {s};}
+    o->second.id=id;return {};
+}
+void Plan::take(const Answer& a){
+    if(!a.read)return;
+    if(a.full){listed_.clear();fullRead_=true;}
+    for(auto& v:a.vehicles)if(!takenHere_.count(v.id))listed_[v.id]=v;
+    for(auto& id:a.removed)listed_.erase(id);
+    if(!a.on)listed_.clear();
+    for(auto it=givenUp_.begin();it!=givenUp_.end();)it=listed_.count(*it)?std::next(it):givenUp_.erase(it);
+}
+Step Plan::step(const Seen& s,uint64_t now){
+    Step out;
+    // 1. This porter's ride. Getting into a copy takes it; getting into his own parked vehicle brings it back.
+    if(s.rideKnown){
+        if(s.riding){
+            for(auto it=made_.begin();it!=made_.end();++it){
+                if(!it->second.entity||it->second.entity!=s.riding)continue;
+                const std::string id=it->first;
+#ifndef MUTANT_PARKED_TAKE_LOST
+                Say t;t.op=Op::Take;t.id=id;out.say.push_back(t);
+#endif
+                takenHere_.insert(id);listed_.erase(id);made_.erase(it);
+                out.notes.push_back("PARKED this porter took the vehicle "+id+": it is his now");
+                break;}
+            auto& o=own_[s.riding];
+            if(!o.since)o.since=now;
+            if(s.kind)o.kind=s.kind;
+            o.look=s.look;o.outSince=0;o.refused=false;
+            if(!o.id.empty()){
+#ifndef MUTANT_PARKED_NO_BACK
+                Say b;b.op=Op::Back;b.id=o.id;out.say.push_back(b);
+#endif
+                out.notes.push_back("PARKED this porter drives his vehicle "+o.id+" again: it goes from the others' worlds");o.id.clear();}
+            else if(o.inFlight)o.backWhenAnswered=true;
+            riding_=s.riding;
+        }else if(riding_){
+            if(auto o=own_.find(riding_);o!=own_.end())o->second.outSince=now;
+            riding_=0;}
+    }
+    // 2. His vehicles left long enough are told; one gone from this world is forgotten (stored, destroyed, a load).
+    for(auto it=own_.begin();it!=own_.end();){
+        auto& o=it->second;const auto at=s.own.find(it->first);
+        if(at==s.own.end()&&it->first!=riding_){it=own_.erase(it);continue;}
+#ifndef MUTANT_PARKED_AT_ONCE
+        const bool long_enough=o.outSince&&now>=o.outSince+ParkAfterMs;
+#else
+        const bool long_enough=o.outSince!=0;
+#endif
+        if(long_enough&&o.id.empty()&&!o.inFlight&&!o.refused&&at!=s.own.end()&&o.kind){
+            Say p;p.op=Op::Park;p.local=it->first;p.kind=o.kind;p.look=o.look;p.at=at->second;p.area=s.area;p.owner=s.me;out.say.push_back(p);
+            o.inFlight=true;out.notes.push_back("PARKED this porter left his vehicle: told to the server");}
+        ++it;}
+    while(own_.size()>MaxOwn){   // the oldest he is out of and that is not on the server goes
+        auto oldest=own_.end();
+        for(auto it=own_.begin();it!=own_.end();++it)if(it->first!=riding_&&it->second.id.empty()&&!it->second.inFlight&&(oldest==own_.end()||it->second.since<oldest->second.since))oldest=it;
+        if(oldest==own_.end())break;
+        own_.erase(oldest);}
+    // 3. The copies asked for: made, still coming, asked again, or given up; one the game dropped is not made again.
+    for(auto it=made_.begin();it!=made_.end();){
+        auto& m=it->second;auto c=s.copies.find(it->first);
+        if(c!=s.copies.end()&&c->second.actor){m.actor=c->second.actor;m.entity=c->second.entity;++it;continue;}
+        if(m.actor){out.notes.push_back("PARKED the copy of "+it->first+" is gone from the game (destroyed or released by it): not made again");
+            givenUp_.insert(it->first);it=made_.erase(it);continue;}
+        if(now<m.askedAt+AppearMs){++it;continue;}
+        auto l=listed_.find(it->first);
+#ifndef MUTANT_PARKED_RETRY_FOREVER
+        const bool again=m.tries<TriesPerVehicle;
+#else
+        const bool again=true;
+#endif
+        if(again&&l!=listed_.end()){m.askedAt=now;++m.tries;out.make.push_back(l->second);++it;continue;}
+        if(l!=listed_.end())out.notes.push_back("PARKED given up: the game did not make "+it->first+" after "+std::to_string(m.tries)+" asks");
+        givenUp_.insert(it->first);it=made_.erase(it);}
+    // 4. What the server no longer lists goes (never the one this porter sits in); a copy far away goes until he is near.
+    for(auto it=made_.begin();it!=made_.end();){
+        auto& m=it->second;
+        if(m.entity&&m.entity==s.riding){++it;continue;}
+        if(auto c=s.copies.find(it->first);c!=s.copies.end()&&c->second.used){it=made_.erase(it);continue;}   // driven by him: his, left alone
+        bool far=false;
+        if(m.actor&&s.porterKnown){auto l=listed_.find(it->first);
+            if(l!=listed_.end())far=(s.area&&l->second.area&&l->second.area!=s.area)||std::hypot(l->second.at.position[0]-s.porter[0],l->second.at.position[1]-s.porter[1])>FarMetres;}
+#ifndef MUTANT_PARKED_KEEP_REMOVED
+        const bool gone=!listed_.count(it->first);
+#else
+        const bool gone=false;
+#endif
+        if(!gone&&!far){++it;continue;}
+        if(m.actor){out.remove.push_back(it->first);out.notes.push_back("PARKED removed the copy of "+it->first+(gone?": gone from the server":": far away"));}
+        it=made_.erase(it);}   // one asked for and not made yet goes when it appears (below)
+    // A copy the game holds that this plan does not follow: still listed, it is followed again (a save kept it, or it
+    // appeared late); no longer listed (after a whole list was read), never driven by this porter and not under him, it
+    // goes (left over from an earlier session, or removed before it appeared).
+    const std::set<std::string> removedNow(out.remove.begin(),out.remove.end());
+    for(auto& c:s.copies){
+        if(!c.second.actor||made_.count(c.first)||takenHere_.count(c.first)||removedNow.count(c.first))continue;
+#ifndef MUTANT_PARKED_REMOVE_USED
+        if(c.second.used||(c.second.entity&&c.second.entity==s.riding)){   // his: he drove it (a take not told yet is told now)
+            if(listed_.count(c.first)){Say t;t.op=Op::Take;t.id=c.first;out.say.push_back(t);takenHere_.insert(c.first);listed_.erase(c.first);
+                out.notes.push_back("PARKED this porter drove the vehicle "+c.first+": it is his now");}
+            continue;}
+#endif
+        if(listed_.count(c.first)){
+            if(givenUp_.count(c.first))continue;
+            Made m;m.askedAt=now;m.tries=1;m.actor=c.second.actor;m.entity=c.second.entity;made_[c.first]=m;
+            out.notes.push_back("PARKED found the copy of "+c.first+" in the game: followed again");continue;}
+        if(!fullRead_)continue;
+        out.remove.push_back(c.first);out.notes.push_back("PARKED removed the copy of "+c.first+": no longer on the server");}
+    // 5. Others' vehicles near the porter, nearest first, a few at a time.
+    if(s.porterKnown){
+        std::vector<std::pair<double,std::string>> order;
+        for(auto& l:listed_){
+            const auto& v=l.second;
+            if(made_.count(l.first)||s.copies.count(l.first)||removedNow.count(l.first)||givenUp_.count(l.first)||takenHere_.count(l.first))continue;
+#ifndef MUTANT_PARKED_OWN
+            if(v.owner&&v.owner==s.me)continue;   // never his own (the server does not list them; a second game of his might)
+#endif
+#ifndef MUTANT_PARKED_AREA
+            if(s.area&&v.area&&v.area!=s.area)continue;   // another map (regions reuse coordinates)
+#endif
+            const double d=std::hypot(v.at.position[0]-s.porter[0],v.at.position[1]-s.porter[1]);
+#ifndef MUTANT_PARKED_FAR
+            if(d>NearMetres)continue;
+#endif
+            order.push_back({d,l.first});}
+        std::sort(order.begin(),order.end());
+        unsigned made=0;
+        for(auto& o:order){
+#ifndef MUTANT_PARKED_UNCAPPED
+            if(made_.size()>=MaxCopies||made>=MakesPerStep)break;
+#endif
+            Made m;m.askedAt=now;m.tries=1;made_[o.second]=m;out.make.push_back(listed_.at(o.second));++made;}
+    }
+    // 6. The owners whose vehicle stands here as a copy: their display vehicle is hidden.
+    std::set<uint64_t> hide;
+    for(auto& m:made_){
+#ifndef MUTANT_PARKED_HIDE_EARLY
+        if(!m.second.actor)continue;
+#endif
+        auto l=listed_.find(m.first);if(l!=listed_.end()&&l->second.owner)hide.insert(l->second.owner);}
+    out.hide.assign(hide.begin(),hide.end());
+    return out;
+}
+Courier::Courier(Get get,Post post,std::function<void(const std::string&)> log):get_(std::move(get)),post_(std::move(post)),log_(std::move(log)){thread_=std::thread([this]{run();});}
+Courier::~Courier(){{std::lock_guard<std::mutex> g(lock_);stop_=true;}wake_.notify_all();thread_.join();}
+void Courier::send(std::vector<Say> says){
+    if(says.empty())return;
+    {std::lock_guard<std::mutex> g(lock_);for(auto& s:says)out_.push_back(std::move(s));}
+    wake_.notify_all();
+}
+std::vector<Courier::Answered> Courier::answered(){std::lock_guard<std::mutex> g(lock_);std::vector<Answered> out;out.swap(answered_);return out;}
+std::vector<Answer> Courier::reads(){std::lock_guard<std::mutex> g(lock_);std::vector<Answer> out;out.swap(reads_);return out;}
+void Courier::run(){
+    unsigned failures=0;std::string since;bool told=false;
+    auto next=std::chrono::steady_clock::now();
+    std::unique_lock<std::mutex> g(lock_);
+    while(!stop_){
+        while(!out_.empty()&&!stop_){
+            Say s=out_.front();out_.pop_front();g.unlock();
+            Result r;try{r=post_(body(s));}catch(const std::exception&){r=Result{};}
+            sent_.fetch_add(1,std::memory_order_relaxed);
+            std::string id;
+            if(s.op==Op::Park&&r.status==200){try{id=json::parse(r.body).get("id").string();}catch(const std::exception&){}}
+            if(s.op!=Op::Park&&r.status==409){lost_.fetch_add(1,std::memory_order_relaxed);
+                log_(std::string("PARKED ")+(s.op==Op::Take?"take":"back")+" of "+s.id+": someone was first, or it is gone (409)\n");}
+            else if(r.status!=200)log_(std::string("PARKED ")+(s.op==Op::Park?"park":s.op==Op::Take?"take":"back")+" refused: status "+std::to_string(r.status)+"\n");
+            g.lock();
+            if(s.op==Op::Park)answered_.push_back({s.local,id});}
+        if(stop_)break;
+        if(std::chrono::steady_clock::now()>=next){
+            g.unlock();
+            Result r;try{r=get_(since);}catch(const std::exception&){r=Result{};}
+            Answer a;if(r.status==200)a=parse(r.body);
+            if(a.read&&!told){told=true;log_("PARKED the server lists "+std::to_string(a.vehicles.size())+" vehicles of other players"+(a.on?"":" (vehicles are not shared there)")+"\n");}
+            const uint64_t wait=delayAfter(a,failures);
+            g.lock();
+            if(a.read){if(reads_.size()>=16){reads_.clear();since.clear();}else{since=a.version;reads_.push_back(std::move(a));}}
+            next=std::chrono::steady_clock::now()+std::chrono::milliseconds(wait);}
+        wake_.wait_until(g,next,[&]{return stop_||!out_.empty();});
+    }
+}
+// --- The game's side (game_offsets.md, "Vehicles left by other players"). Pinned build 13300582; every routine and
+// table is compared with the pinned bytes before the first call.
+#ifndef _WIN32
+Api nativeApi(discovery::Sampler&){throw std::runtime_error("the game's vehicle requests need Windows");}
+#else
+namespace {
+constexpr uint64_t VehicleManager=0x7bfecc0,QueueRequest=0x2f654e0,ReleaseActor=0x2f69a70,StringFrom=0x190aa00,StringFree=0x190ad20;
+constexpr uint64_t BikeVtable=0x3e25db8,TruckVtable=0x3e26790,BikeUnitVtable=0x3e261c0,TruckUnitVtable=0x3e26b98;
+// The unit's actors (GameActorUnit: count +0x40, array +0x48), an actor's live byte +0x20, source bits +0x198 (0x1800:
+// 0x1000 an online vehicle), its online id (engine string) +0x1b8, its entity reference +0x68 (the entity's +0x20).
+constexpr uint64_t UnitCount=0x40,UnitActors=0x48,ActorLive=0x20,ActorEntityRef=0x68,ActorFlags=0x198,ActorId=0x1b8;
+constexpr uint32_t SourceMask=0x1800,SourceOnline=0x1000,UsedBit=0x80000000u;   // used: set by the driver registration (0x2f7c729)
+// The request (0x68 bytes, game_offsets.md): world transform +0, id string +0x40, parking controller +0x48, user handle
+// +0x50, paint +0x54, flags +0x60: (variant << 4) | 0xc0a, the online path's (0x34b4fa1..0x34b4fbd).
+constexpr uint32_t OnlineFlags=0xc0a;
+constexpr unsigned MaxActors=512;
+bool q(const discovery::Sampler& s,uint64_t a,uint64_t& v){return s.read(a,&v,8);}
+std::string text(const discovery::Sampler& s,uint64_t p){
+    uint32_t n=0;if(!p||!s.read(p-8,&n,4)||!n||n>64)return {};
+    std::string out(n,'\0');if(!s.read(p,out.data(),n))return {};
+    return out;}
+}
+Api nativeApi(discovery::Sampler& s){
+    const uint64_t b=s.base;
+    auto same=[&](uint64_t rva,std::initializer_list<uint8_t> want){std::vector<uint8_t> got(want.size());return s.read(b+rva,got.data(),got.size())&&std::equal(want.begin(),want.end(),got.begin());};
+    if(!same(QueueRequest,{0x40,0x53,0x57,0x48,0x83,0xec,0x48,0x48,0x8b,0x05})||!same(QueueRequest+0x16,{0x48,0x8b,0x01,0x48,0x8b,0xfa,0x48,0x8b,0xd9,0xff,0x90,0x50,0x01,0x00,0x00})
+       ||!same(ReleaseActor,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9})
+       ||!same(StringFrom,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9})||!same(StringFree,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x19}))
+        throw std::runtime_error("the game's vehicle request or release differs from the pinned build");
+    uint64_t g=0;
+    if(!q(s,b+BikeVtable,g)||g!=b+0x2f6bb60||!q(s,b+TruckVtable,g)||g!=b+0x2f6bcb0||!q(s,b+BikeUnitVtable,g)||g!=b+0x2f6bbb0||!q(s,b+TruckUnitVtable,g)||g!=b+0x2f6bd00)
+        throw std::runtime_error("vehicle tables differ from the pinned build");
+    auto* sp=&s;
+    auto unit=[sp,b](uint8_t kind)->uint64_t{   // the game's vehicle unit of this kind, its class checked
+        uint64_t manager=0,u=0,vt=0;const bool bike=kind==1;
+        if(kind!=1&&kind!=2)return 0;
+        if(!q(*sp,b+VehicleManager,manager)||!manager||!q(*sp,manager+0x28+8ull*(bike?3:2),u)||!u||!q(*sp,u,vt)||vt!=b+(bike?BikeUnitVtable:TruckUnitVtable))return 0;
+        return u;};
+    auto entityOf=[sp,b](uint64_t ref)->std::pair<uint64_t,uint8_t>{   // the entity behind a reference, if a bike or truck
+        if(ref<0x10000||(ref&7))return {0,0};
+        uint64_t vt=0;const uint64_t e=ref-0x20;
+        if(!q(*sp,e,vt))return {0,0};
+        if(vt==b+BikeVtable)return {e,1};
+        if(vt==b+TruckVtable)return {e,2};
+        return {0,0};};
+    // Every online vehicle of this unit with an id the mod gave: id -> actor.
+    auto actors=[sp,unit](uint8_t kind){
+        std::map<std::string,std::pair<uint64_t,uint32_t>> out;const uint64_t u=unit(kind);uint32_t count=0;uint64_t array=0;   // id -> actor, flags
+        if(!u||!sp->read(u+UnitCount,&count,4)||count>MaxActors||!q(*sp,u+UnitActors,array)||!array)return out;
+        std::vector<uint64_t> list(count);if(count&&!sp->read(array,list.data(),8ull*count))return out;
+        for(auto a:list){uint8_t live=0;uint32_t flags=0;uint64_t id=0;
+            if(!a||!sp->read(a+ActorLive,&live,1)||!live||!sp->read(a+ActorFlags,&flags,4)||(flags&SourceMask)!=SourceOnline||!q(*sp,a+ActorId,id))continue;
+            auto t=text(*sp,id);if(!t.empty()&&t[0]=='y')out[t]={a,flags};}
+        return out;};
+    Api api;
+    api.spawn=[sp,b,unit](const Vehicle& v)->bool{
+        const uint64_t u=unit(v.kind);uint64_t res=0;if(!u||!q(*sp,u+0x80,res)||!res||v.id.empty()||v.id.size()>64)return false;
+        const auto look=ride::paint(v.kind,{v.look.variant,v.look.paint});
+        alignas(16) unsigned char request[0x70]{};
+        std::memcpy(request,v.at.position.data(),24);std::memcpy(request+0x18,v.at.rotation.data(),36);
+        reinterpret_cast<void(*)(void*,const char*)>(b+StringFrom)(request+0x40,v.id.c_str());
+        const uint16_t paint=look.paint;std::memcpy(request+0x54,&paint,2);
+        const uint32_t flags=(uint32_t(look.variant&0x3f)<<4)|OnlineFlags;std::memcpy(request+0x60,&flags,4);
+        reinterpret_cast<void(*)(uint64_t,void*)>(b+QueueRequest)(u,request);
+        reinterpret_cast<void(*)(void*)>(b+StringFree)(request+0x40);
+        (void)sp;return true;};
+    api.copies=[sp,actors,entityOf](){
+        std::map<std::string,Copy> out;
+        for(uint8_t kind:{uint8_t(1),uint8_t(2)})for(auto& [id,actor]:actors(kind)){
+            uint64_t ref=0;Copy c;c.actor=actor.first;c.used=(actor.second&UsedBit)!=0;if(q(*sp,actor.first+ActorEntityRef,ref))c.entity=entityOf(ref).first;
+            out[id]=c;}
+        return out;};
+    api.remove=[b,actors](const std::string& id){
+        for(uint8_t kind:{uint8_t(1),uint8_t(2)}){auto all=actors(kind);auto f=all.find(id);
+            if(f!=all.end()){reinterpret_cast<void(*)(uint64_t)>(b+ReleaseActor)(f->second.first);return true;}}
+        return false;};
+    api.where=[sp,entityOf](uint64_t e)->std::optional<Where>{
+        auto [entity,kind]=entityOf(e+0x20);if(!entity)return std::nullopt;
+        Where w;w.kind=kind;uint32_t variant=0;uint16_t paint=0;
+        if(!sp->read(e+0xc8,w.at.position.data(),24)||!sp->read(e+0xe0,w.at.rotation.data(),36)||!sp->read(e+0x4c8,&variant,4)||!sp->read(e+0x664,&paint,2))return std::nullopt;
+        for(double p:w.at.position)if(!std::isfinite(p))return std::nullopt;
+        for(float r:w.at.rotation)if(!std::isfinite(r)||std::fabs(r)>1.01f)return std::nullopt;
+        auto look=ride::paint(kind,{uint8_t(variant&0x3f),paint});w.look={look.variant,look.paint};
+        return w;};
+    return api;
+}
+#endif
+}

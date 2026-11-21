@@ -853,6 +853,14 @@ json::Value World::snapshot() const {
         v.set("place",place);v.set("data",data);voidouts.push(v);}
     if(!voidouts.items().empty())out.set("voidouts",voidouts);
 #endif
+    // Vehicles left for the others; a world without any is written as before.
+#ifndef MUTANT_VEHICLES_SAVE_LOST
+    Value vehicles=Value::array();
+    for(auto& k:parked_){const Parked& p=k.second;Value v=Value::object();v.set("id",p.id);v.set("owner",p.owner);v.set("pid",int64_t(p.pid));v.set("kind",p.kind);
+        v.set("variant",p.variant);v.set("paint",p.paint);v.set("x",p.x);v.set("y",p.y);v.set("z",p.z);Value r=Value::array();for(double x:p.rot)r.push(x);v.set("rot",r);
+        v.set("area",p.area);v.set("placed",p.placed);vehicles.push(v);}
+    if(!vehicles.items().empty())out.set("vehicles",vehicles);
+#endif
     Value likes=Value::array();
     for(auto& l:likes_){Value v=Value::object();v.set("to",l.to);v.set("from",l.from);v.set("object",l.object);v.set("type",l.type);v.set("time",l.time);v.set("points",l.points);v.set("auto",l.autoPoints);likes.push(v);}
     out.set("likes",likes);
@@ -959,6 +967,11 @@ void World::restore(const json::Value& v){
         if(!playerById(by)||!s.get("key").isInt()||!s.get("at").isInt()||!s.get("counts").isArray()||s.get("counts").items().size()!=SupplyCounts)throw std::runtime_error("world file: bad supply");
         for(auto& n:s.get("counts").items()){if(!n.isInt()||n.integer()<0||n.integer()>SupplyCountMost)throw std::runtime_error("world file: bad supply");e.data.push_back(double(n.integer()));}
         e.stamp=++stamps_;events_[std::make_tuple(std::string("supply"),s.get("key").integer(),supplyParty(by))]=e;}
+    parked_.clear();
+    for(auto& k:v.get("vehicles").items()){Parked p;p.id=k.get("id").string();p.owner=k.get("owner").string();p.pid=uint64_t(k.get("pid").integer());
+        p.kind=k.get("kind").integer();p.variant=k.get("variant").integer();p.paint=k.get("paint").integer();p.x=k.get("x").real();p.y=k.get("y").real();p.z=k.get("z").real();
+        const auto& r=k.get("rot").items();for(size_t i=0;i<9&&i<r.size();++i)p.rot[i]=r[i].real();p.area=k.get("area").integer();p.placed=k.get("placed").integer();
+        if(!objectIdText(p.id)||p.owner.empty()||(p.kind!=1&&p.kind!=2)||r.size()!=9||!parked_.emplace(p.id,p).second)throw std::runtime_error("world file: bad vehicle");}
     likes_.clear();
     for(auto& l:v.get("likes").items()){Like k;k.to=l.get("to").string();k.from=l.get("from").string();k.object=l.get("object").string();k.type=l.get("type").string();
         k.time=l.get("time").integer();k.points=l.get("points").integer();k.autoPoints=l.get("auto").integer();
