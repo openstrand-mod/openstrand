@@ -175,7 +175,7 @@ std::vector<Structure> read(const discovery::Sampler& s,uint64_t base,uint64_t i
     std::vector<Structure> out;
     for(auto& o:own_strand::readStructures(s,base,imageSize)){
         if(o.online.empty()||(o.record.state!=1&&o.record.state!=2))continue;
-        Structure x;x.key=groupevents::levelKey(o.online);x.owner=o.owner;x.built=true;
+        Structure x;x.key=groupevents::levelKey(o.online);x.owner=o.owner;x.built=true;x.position=o.record.at.position;
         if(fields(s,o.record.object,x))out.push_back(x);}
     return out;
 }
