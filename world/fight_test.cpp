@@ -156,8 +156,28 @@ static void ten(){
         CHECK(o.reports(p->id)==20);}
 }
 
+// Story boss fights (kinds 110..114): two players who open the same story boss kind simultaneously still receive each
+// other's Offer so they can elect one owner and merge; different story boss kinds and ordinary catchers (kind 1) do not.
+static void storyBossMerge(){
+    Sim s;auto& a=s.add(1,{0,0,0});auto& b=s.add(2,{10,0,0});auto& c=s.add(3,{12,0,0});s.run(1000);
+    auto f=[](uint8_t kind,uint32_t id){bc::FightInfo x=fightAt({0,0,0},id);x.kind=kind;return x;};
+    // All three open their fights first, then clear initial pre-open offers and check the next keep-alive offer wave.
+    a.client->hostFight(f(bc::StoryBossWhale,1),s.now);b.client->hostFight(f(bc::StoryBossWhale,2),s.now);
+    c.client->hostFight(f(bc::StoryBossTitan,3),s.now);
+    s.run(200);s.clear();s.run(1200);
+    // Same story boss kind (Whale, 111): both owners receive each other's Offer.
+    CHECK(a.of(bc::Type::Offer).size()==1&&a.of(bc::Type::Offer)[0].offer.owner==2&&a.of(bc::Type::Offer)[0].offer.info.kind==bc::StoryBossWhale);
+    CHECK(b.of(bc::Type::Offer).size()==1&&b.of(bc::Type::Offer)[0].offer.owner==1&&b.of(bc::Type::Offer)[0].offer.info.kind==bc::StoryBossWhale);
+    // Different story boss kind (Titan, 112): does not receive Whale offers while owning Titan.
+    CHECK(c.of(bc::Type::Offer).empty());
+    // Ordinary catcher (kind 1): owners still do not receive each other's Offer once both own a fight.
+    a.client->closeFight();b.client->closeFight();c.client->closeFight();s.run(100);
+    a.client->hostFight(f(1,4),s.now);b.client->hostFight(f(1,5),s.now);s.run(200);s.clear();s.run(1200);
+    CHECK(a.of(bc::Type::Offer).empty()&&b.of(bc::Type::Offer).empty());
+}
+
 int main(){
-    visitors();endings();ten();
+    visitors();endings();ten();storyBossMerge();
     if(failures)return 1;
     std::puts("fight relay tests passed");return 0;
 }

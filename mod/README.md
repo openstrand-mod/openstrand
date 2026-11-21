@@ -117,6 +117,7 @@ config names the server instead:
 | `group_signals`, `group_shout` | the players near who are down, caught by BTs or calling out, told in the info log by name, and their blood and stamina on their tags; with `group_shout` a call within 80 m voiced on the caller's body ("Signals of the players near in group play", below); `group_signals` has the rule of `group_pings`, `group_shout` needs it. Off by default; the launcher does not write them yet |
 | `group_handover`, `handover_key` | H hands the cargo this porter holds to the nearest other player within 4 m, and takes what one offers him, the server deciding each step ("Handing cargo over in group play", below); requires `relay_mode` `"broadcast"`, `others`, `online_server`, `strand_token`, `game_thread` and `puppet_probe`. `handover_key`: another virtual-key code than H (not another co-op key). Off by default; the launcher does not write it yet |
 | `group_rescue` | N gives a downed or caught player within 3 m a quarter of this porter's maximum blood, through the broadcast relay ("Blood for a downed or caught player", below); requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`. Off by default; the launcher does not write it yet |
+| `group_bosses` | story bosses fought together in group play ("Story bosses together", below): players near each other in the same `BossBattle` share one authoritative boss health bar over the broadcast relay's fight channel (kinds 110–114), with nearest-player ownership, hand-off, and safe refusal for unrecognised boss types; requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`, and no `peer`. Off by default; the launcher does not write it yet |
 | `group_ziplines` | a zipline network across players: the links between this world's ziplines checked against the game's own rule and repaired, this player's zipline levels said to the server ("Zipline networks across players", below); requires `build_received`, `strand_token`, `game_thread` and `puppet_probe`, and no `peer`. Off by default; the launcher does not write it yet |
 | `slot` | still required (0..15), but no port is bound from it |
 | refused without `peer` | `role` other than `none`, `peer_slot`, `bind`, `partner` other than `off`, `join_at_host` and every `share_*` setting that is on: they need the partner and would silently do nothing |
@@ -1369,9 +1370,50 @@ repairs on shared structures" below). (The probe went through the lab's delivery
 structure's menu does send `setConstructionMaterials`, which the server does not keep: `game_offsets.md`, "Materials and
 repairs of a structure".)
 
-**Story bosses:** a fight that runs while the game's BossBattle state is set (a whale, a titan), or while a Boss Battle
-replay runs (fact 12), is never offered to the players near, and a game in one joins nobody's: a visitor's copy would
-be an ordinary catcher (fights.h, mutant FIGHT_BOSS_OFFERED). Replays are played together instead (next section).
+**Story bosses:** `fights.h` leaves `BossBattle` fights and private-room replays alone because a visitor's copy would be
+an ordinary catcher (`MUTANT_FIGHT_BOSS_OFFERED`). Replays from the private room are shared with `group_replays` (next
+section), and campaign story bosses with `group_bosses` ("Story bosses together", below).
+
+## Story bosses together (`group_bosses`; built without a game, 2026-11-21)
+
+With `"group_bosses": true` (needs `relay_mode` `"broadcast"`, `others`, `game_thread`, `puppet_probe` and no `peer`;
+off by default), players near each other on the broadcast relay who are in the same campaign story boss fight
+(`BossBattle` bit 15 set, not a private-room replay where fact 12 is set) share one authoritative boss health bar while
+seeing each other fight through normal presence (`others`). Each player fights the boss in his own save: the mod never
+spawns a boss into a bystander's game and never ends a scripted boss with a catcher command.
+
+- **Relay fight kinds (110–114 only).** Uses the broadcast relay's existing fight channel (`core/broadcast.h` types
+  11–16) with `FightInfo::kind` 110 (`StoryBossCatcher`: octopus/quad/ghost under `BossBattle`), 111 (`StoryBossWhale`:
+  catcher type 2), 112 (`StoryBossTitan`: catcher type 3), 113 (`StoryBossHiggs`), 114 (`StoryBossCliff`). Players in
+  different boss kinds never join each other, and `world/relay.cpp` still delivers `Offer`s between two simultaneous
+  owners of the same story boss kind so they merge onto one owner.
+- **Authoritative owner, nearest player and hand-off.** When multiple players enter the same boss fight, a short
+  distance-weighted election delay plus simultaneous-owner tie-breaking elects the player nearest the boss (entity
+  position at `entity+0xc8` for BT catchers; lowest player id on ties). If a joined participant stays at least 15 m
+  nearer to the boss than the owner for 2 s (after a 5 s cooldown), the owner sends a `HandOff` state naming that
+  participant and steps down to visitor while the successor takes over at the current health. If the owner dies, leaves
+  or disconnects, the nearest surviving participant takes over at the synced health.
+- **Health and damage mirroring.** Other players send cumulative damage (and optional stagger) reports (`ReportFormat`
+  111, every 250 ms on change or 1 s keep-alive) to the owner; the owner applies incremental deltas (`>= 0.05 %`, never
+  below `Floor = 0.05 %` so BT catchers stay killable). The owner broadcasts authoritative health (`StateFormat` 110,
+  every 250 ms on change or 1 s keep-alive); participants mirror it only downward (never healing), clamped to `Floor`,
+  with a write rate limit (`MirrorEveryMs = 200 ms`) and threshold (`MirrorThreshold = 0.25 %`), updating their own
+  baseline so mirrored drops are never echoed back.
+- **Safe refusal for unrecognised or unverified boss types.** BT story bosses (catcher types 0–4) use the verified
+  catcher reader and writer (`bts.h`). Human story bosses (`HiggsFistfight`, `MemoriesOfCliff`, `WW1`, `M650Beach`)
+  and any unrecognised `BossBattle` state or unknown catcher type (`> 4`) do not have a verified entity health reader
+  in build 13300582 yet (`game_offsets.md`, "Story bosses in group play"): the mod refuses safely, logs
+  `STORYBOSS refused safely: ...` (plus a one-shot actor-unit summary), notifies the player once in the info log, and
+  writes nothing.
+
+Log lines: `STORYBOSS ready`, `STORYBOSS owning ...`, `STORYBOSS joining ...`, `STORYBOSS player X dealt ...`,
+`STORYBOSS handing off ...`, `STORYBOSS received hand-off ...`, `STORYBOSS refused safely: ...`. `mod_status` has
+`"group_bosses"` (and `"fake_boss"` in the fake build). Tests: `storyboss_test.cpp` (13 mutants: `UNKNOWN_ALLOW`,
+`KIND_MIX`, `NO_BOSS_JOINS`, `REPLAY_HOSTS`, `HEAL`, `KILL_ZERO`, `ECHO`, `DOUBLE`, `MIRROR_RATE`, `MIRROR_THRESHOLD`,
+`NO_HANDOFF`, `HANDOFF_FLAP`, `NO_MERGE`), `test_storyboss_group.py` (seven real mod copies in the fake world against
+the real `coop-world`, with mutant builds `fake-storyboss-settings.so`, `fake-storyboss-unknown.so`,
+`fake-storyboss-echo.so`), `unit.cpp` (`CONFIG_GROUP_BOSSES`), and `world/fight_test.cpp` (`RELAY_STORYBOSS_MERGE`).
+Not run with a game.
 
 ## Boss Battle replays together (`group_replays`, with `group_enemies`; built without a game, 2026-11-20)
 

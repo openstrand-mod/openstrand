@@ -43,6 +43,9 @@ struct Config {
     // Fights with visitors (fights.h; broadcast only; not run live): a catcher fight in this game is offered to the
     // players near (host_fights), and this game joins one it is offered as a visitor (join_fights).
     bool hostFights=false,joinFights=false;
+    // Story bosses fought together (storyboss.h; broadcast only, group play): players near each other in the same story
+    // boss fight (BossBattle, kinds 110..114) share one authoritative health bar with nearest-player ownership and hand-off.
+    bool groupBosses=false;
     // What other players are shown with besides body, pose and name (others.h). Shown only: nothing of the world.
     bool othersGear=false;     // the gear each other player wears, copied onto that player's body (gear.h, Mirrors); not run live
     unsigned othersCarry=0;    // with others_gear: the carried cases of the nearest N other players (cargo_stack.h, Stacks); 0: off; not run live

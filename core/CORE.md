@@ -675,14 +675,14 @@ Same header, same rules (little endian, reserved bytes zero, at most 1200 bytes,
 
 | Type | Direction | Size | After the 8 bytes |
 |---|---|---:|---|
-| FIGHT 11 | player to server | 44 | u64 player id; u32 fight (not 0); u8 op (1 open or keep, 2 close); u8 kind (not 0; 1 a catcher fight); u8 visitors at most (1..32); reserved; u16 radius metres (1..1000); reserved[2]; i32 x3 place (centimetres, the core's axes, within 100 km); u32 area |
+| FIGHT 11 | player to server | 44 | u64 player id; u32 fight (not 0); u8 op (1 open or keep, 2 close); u8 kind (not 0; 1 a catcher fight; 110..114 story bosses); u8 visitors at most (1..32); reserved; u16 radius metres (1..1000); reserved[2]; i32 x3 place (centimetres, the core's axes, within 100 km); u32 area |
 | OFFER 12 | server to player | 44 | as FIGHT, with the owner's id first and, in place of op, the number of visitors now (0..32) |
 | JOIN 13 | player to server | 32 | u64 player id; u64 owner; u32 fight; u8 op (1 join, 2 leave); reserved[3] |
 | STATUS 14 | server to player | 24 | u64 owner; u32 fight; u8 status (1 Open, 2 Joined, 3 Full, 4 NoFight, 5 Far, 6 Busy, 7 Closed, 8 Gone, 9 Released, 10 Left, 11 Off); u8 visitors now; reserved[2] |
 | POST 15 | player to server | 36 + payload | u64 player id; u64 owner (the owner himself for his state, the fight's owner for a visitor's report); u32 fight; u32 version (not 0); u16 bytes (1..1100); reserved[2]; payload |
 | DELIVER 16 | server to player | 36 + payload | as POST, with the source (the server's record of who posted it) in place of the player id |
 
-The payloads are the mod's (`mod/fights.h`: the owner's state, the visitor's report) and are covered by its wire
+The payloads are the mod's (`mod/fights.h` for ordinary catcher fights, `mod/storyboss.h` for story boss kinds 110..114: the owner's state, the visitor's report) and are covered by its wire
 identity: the server offers a fight only to players of the owner's build. **Compatibility:** a server from before
 this refuses types 11..16 as unknown (counted as malformed): an owner then never hears STATUS Open and nobody is
 offered anything, and presence goes on as before; a game from before this is never offered a fight (another build),
