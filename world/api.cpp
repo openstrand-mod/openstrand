@@ -49,6 +49,7 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
     if(key=="cargo")return value=="on"?"Cargo one player sets down here lies there for the others, until someone takes it.":"Cargo stays in the world of whoever set it down.";
     if(key=="lockers")return value=="on"?"What one player leaves in a facility's shared locker is there for the others; the first who takes it has it, and its owner gets a like.":
                              "What you leave in a shared locker stays in your own world.";
+    if(key=="stats")return value=="everyone"?"Players can see each other's server statistics.":"Each player sees only their own server statistics.";
     if(key=="chat")return value=="on"?"Players can talk here with text chat (Y in the game).":"Text chat is off on this server.";
     if(key=="map")return value=="on"?"Every player here is shown on the others' map, wherever they are, with the pins he puts on his map.":"Other players and their map pins are not shown on the map here.";
     if(key=="world")return value=="server"?"Only what is on this server stands in the world here. What your save holds is hidden while you play here, and stays in your save.":
@@ -331,6 +332,7 @@ Reply World::cargoSay(const std::string& token,const std::string& body,int64_t n
     if(op=="take"){
         auto found=crates_.find(d.get("id").string());
         if(found==crates_.end())return refuse(409,"cargo-taken","someone took it first, or it is gone");
+        players_.at(me->key).stats.add(stats::CargoTaken);
         note("cargo "+found->first+" taken by "+me->name);crateGone(found->first);crates_.erase(found);dirty_=true;++changes_;
         Value out=Value::object();out.set("format",1);return ok(out);}
     if(op!="place")return refuse(400,"cargo","op is place or take");
@@ -347,6 +349,7 @@ Reply World::cargoSay(const std::string& token,const std::string& body,int64_t n
         crateGone(oldest->first);crates_.erase(oldest);}
 #endif
     c.id=freshId("k",me->id);c.stamp=++stamps_;crates_[c.id]=c;dirty_=true;++changes_;
+    players_.at(me->key).stats.add(stats::CargoPlaced);
     note("cargo "+c.id+" set down by "+me->name);
     Value out=Value::object();out.set("format",1);out.set("id",c.id);return ok(out);
 }
@@ -417,6 +420,7 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
     if(kind=="order"&&found!=events_.end()&&!found->second.leader.empty()&&found->second.leader!=me->id&&(value==1||value==3))
         return refuse(403,"order-party","only the player who took this order for his party starts or gives it up");
 #endif
+    players_.at(me->key).stats.event(kind,key,party,value);dirty_=true;
     auto& e=events_[at];e.by=me->id;e.value=value;e.at=now;e.stamp=++stamps_;
     if(kind=="order"&&value==1&&e.leader.empty())e.leader=me->id;
     if(orderKind(kind)){e.place=place;e.data=data;}
@@ -855,5 +859,42 @@ Reply World::handoverRead(const std::string& token,const std::string& relay,int6
     Value out=handovers_.read(who,now,policy_.cargo=="on");
     if(handovers_.changes()!=before)dirty_=true;
     return ok(out);
+}
+}
+
+namespace world {
+Reply World::statsRead(const std::string& token,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);auto* me=chatPlayer(token,now);
+#ifndef MUTANT_STATS_TOKEN
+    if(!me)return noticeTokenRefused();
+#endif
+    std::vector<stats::Player> players;
+    for(auto& p:players_)if(!p.second.banned&&(policy_.stats=="everyone"||(me&&p.second.id==me->id)))players.push_back({p.second.id,p.second.name,p.second.stats.values});
+    return Reply{200,stats::leaderboard(players,me?me->id:std::string(),policy_.stats=="everyone").dump()};
+}
+}
+
+namespace world {
+World::Player* World::statsPlayer(uint64_t relayId){
+    // Only player keys bind a relay id to an account. Never infer identity from a display name.
+    if(policy_.identity!="keys")return nullptr;
+    if(travelIndexSize_!=players_.size()){
+        travelAccounts_.clear();for(auto& p:players_)if(identity::accountIsKey(p.first))travelAccounts_[relayIdOf(p.first)]=p.first;
+        travelIndexSize_=players_.size();
+    }
+    auto account=travelAccounts_.find(relayId);if(account==travelAccounts_.end())return nullptr;
+    auto player=players_.find(account->second);if(player==players_.end()||player->second.banned)return nullptr;
+    return &player->second;
+}
+void World::noteTravel(uint64_t relayId,uint32_t area,const std::array<double,3>& position,uint16_t flags,uint64_t ms){
+    std::lock_guard<std::mutex> g(lock_);auto* p=statsPlayer(relayId);if(!p)return;
+    const auto before=p->stats.values;stats::travel(p->stats,p->travel,stats::Place{position,ms,area,flags,true});
+    if(before!=p->stats.values)dirty_=true;
+}
+void World::noteLike(uint64_t from,uint64_t to,uint32_t serial){
+    std::lock_guard<std::mutex> g(lock_);if(from==to)return;
+    auto* giver=statsPlayer(from);auto* receiver=statsPlayer(to);if(!giver||!receiver)return;
+    if(!giver->stats.once("like:"+std::to_string(to)+":"+std::to_string(serial),1))return;
+    giver->stats.add(stats::LikesGiven);receiver->stats.add(stats::LikesReceived);dirty_=true;
 }
 }

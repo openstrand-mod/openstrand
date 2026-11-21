@@ -1,4 +1,5 @@
 #include "serverinfo.h"
+#include "playerstats.h"
 #include "../world/json.h"
 namespace mod::serverinfo {
 namespace {
@@ -41,6 +42,7 @@ Policy parse(const std::string& body){
         p.known=long(d.get("players").get("count").integer());p.limit=long(d.get("players").get("limit").integer());
         if(d.has("online")){auto& o=d.get("online");p.onlineKnown=true;p.online=long(o.get("count").integer());for(auto& n:o.get("names").items())p.names.push_back(n.string());}
         for(auto& s:d.get("settings").items())p.rules.push_back(s.get("text").string());
+        if(d.has("leaderboard"))p.players=playerstats::pages(d.get("leaderboard").dump());
         p.read=true;
     }catch(const std::exception&){p=Policy{};}
     return p;
@@ -69,6 +71,7 @@ std::vector<std::u16string> pages(const Facts& f,const Policy& p){
         for(size_t i=k*RulesPerPage;i<p.rules.size()&&i<(k+1)*RulesPerPage;++i)t+=u"\n"+wide(p.rules[i]);
         out.push_back(t);
     }
+    out.insert(out.end(),p.players.begin(),p.players.end());
     return out;
 }
 bool Screen::show(){

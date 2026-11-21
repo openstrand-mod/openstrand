@@ -82,7 +82,13 @@ void Client::tick(uint64_t now){
         Fetch f;f.player=config_.id;f.source=id;sendDatagram(encode(f));++counters_.fetches;s.fetchAt=now+FetchEveryMs;}
 }
 void Client::publish(uint64_t now){
-    if(!online_||near_.empty()||!clockValid_)return;
+    if(!online_||!clockValid_)return;
+#ifndef MUTANT_BCAST_STATS_ALONE
+    if(near_.empty()&&!config_.soloPresence)return;
+#else
+    if(near_.empty())return;
+#endif
+    if(near_.empty()){pendingAnimation_.reset();if(haveSentPresence_&&now<lastPresenceAt_+500)return;}
     Update u;u.player=config_.id;
     Presence block{};ds::State s=local_;
     bool presenceDue=false;

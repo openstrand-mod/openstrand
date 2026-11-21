@@ -6,6 +6,7 @@
 #include "handover.h"
 #include "footpaths.h"
 #include "identity.h"
+#include "stats.h"
 #include "json.h"
 #include "lostcargo.h"
 #include "lockers.h"
@@ -133,7 +134,7 @@ struct ImportResult { size_t added=0,updated=0,unchanged=0,removed=0,filtered=0,
 //   (0..365, 0 = never): how long a walk stays before it fades
 struct Policy {
     std::string preset="friends",join="invite",build="everyone",acceptOffers="auto",withdrawal="go",offerBuilds="yes",offerOld="no",order="newest",identity="none",challenges="everyone";
-    std::string importWho="everyone",importCost="free",chat="on",map="on",world="save",cargo="on",freeBuild="off",enemies="on";
+    std::string importWho="everyone",importCost="free",chat="on",map="on",world="save",cargo="on",freeBuild="off",enemies="on",stats="everyone";
     std::string lockers="on";   // lockers on|off: what one player leaves in a facility's shared locker is there for the others (lockers.h)
 #ifndef MUTANT_POLICY_TEST_DEFAULT
     std::string testMode="off";
@@ -191,6 +192,10 @@ public:
     // his own objects built here and nothing else. `since` is the `version` of his last answer: the objects whose state
     // changed after it, or every one of his objects (`full`) when it is not a version of this process.
     json::Value apiNoticeToken(const std::string& account,int64_t now);
+    // Server totals and top five per stat, gated by a notice token; stats=own hides other players and ranks.
+    Reply statsRead(const std::string& token,int64_t now);
+    void noteLike(uint64_t from,uint64_t to,uint32_t serial);
+    void noteTravel(uint64_t relayId,uint32_t area,const std::array<double,3>& position,uint16_t flags,uint64_t ms);
     Reply notices(const std::string& token,const std::string& since,int64_t now);
     // Text chat (README, "Text chat"): a game's notice token names the player. chatRead: `on`, `next` (what to ask for next
     // time) and the lines from `since` on, at most ChatBatch; without `since`, none (a game joining sees no history).
@@ -354,7 +359,8 @@ public:
 private:
     // offerBuilds, offerOld: "" when the player chose nothing (the policy's value applies).
     // friends: account keys; showOthers: everyone|friends|nobody, "" when he chose nothing here.
-    struct Player { std::string id,name,key,offerBuilds,offerOld,showOthers;bool member=false,banned=false;std::set<std::string> friends; };
+    struct Player { std::string id,name,key,offerBuilds,offerOld,showOthers;bool member=false,banned=false;std::set<std::string> friends;stats::Totals stats;stats::Place travel; };
+    Player* statsPlayer(uint64_t relayId); // lock held, player keys only
     // An imported object keeps where it was first built (originServer, originId), which server handed it over (via),
     // its builder's name there and the like count it arrived with; `likes` is that count plus what was given here.
     // `name` is the builder's name when it was built (kept for a remnant); `share` is "" for an object every player
@@ -453,6 +459,7 @@ private:
     std::set<std::string> friendsOf(const std::string& player) const;   // the player ids of a player's friends (curate)
     std::string friendEntry(const std::string& key,const std::string& entry) const;   // an account key for a list entry, or it throws
     mutable std::map<std::string,uint64_t> relayIds_;    // account of a key -> its relay id (relayViewer)
+    std::map<uint64_t,std::string> travelAccounts_;size_t travelIndexSize_=0; // rebuilt when the account set grows
     std::map<uint64_t,Spot> spots_;                       // relay id -> where his game last was (collections)
     pins::Store pins_;                                    // each player's map pins, as his game last said them (memory only)
     std::string freshId(const std::string& type,const std::string& creator);

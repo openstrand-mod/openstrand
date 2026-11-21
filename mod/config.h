@@ -54,6 +54,7 @@ struct Config {
     bool playerMap=false;      // the other players on the game's map (mapicons.h); needs online_server and strand_token
     bool groupMarkers=false;   // group_markers: this player's map pins said to the server, the others' drawn on his map (groupmarkers.h); online_server and strand_token, no peer
     bool chat=false;           // Y: text chat through the server (chat.h); needs online_server and strand_token
+    bool playerStats=false;    // player_stats: P shows the server's leaderboards; presence to the relay while alone (playerstats.h)
     bool serverInfo=false;     // P: the server, who is on it and its rules, on the game's common dialogue (serverinfo.h)
     bool shareOrderUnits=false; // with share_orders: a cargo unit one player hands in is delivered for the partner too (a split delivery); not yet run with a real partial hand-in
     bool shareOrderLoad=false;  // with share_orders: one shared load per order (orderload.h); not run live yet

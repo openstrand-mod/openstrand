@@ -231,6 +231,9 @@ int main() {
        assert(!mod::parseConfig(withKeys(online,"\"strand_notices\":true,\"strand_token\":\"abc\"")).lostCargoNotices);
        assert(refused(withKeys(online,"\"lost_cargo_notices\":true"))&&refused(withKeys(game,"\"lost_cargo_notices\":true,\"strand_token\":\"abc\""))
               &&refused(withKeys(withKeys(game,"\"online_server\":\"http://10.1.2.3:49100/w77/gate\""),"\"lost_cargo_notices\":true,\"strand_token\":\"abc\"")));}
+      // Player statistics (playerstats.h): off by default; the server and its token, nothing else.
+      {auto counted=mod::parseConfig(withKeys(online,"\"player_stats\":true,\"strand_token\":\"abcDEF123\""));assert(counted.playerStats&&!counted.chat&&!mod::parseConfig(online).playerStats);
+       assert(refused(withKeys(online,"\"player_stats\":true"))&&refused(withKeys(game,"\"player_stats\":true,\"strand_token\":\"abc\""))&&refused(withKeys(online,"\"player_stats\":1,\"strand_token\":\"abc\"")));}
       auto told=mod::parseConfig(withKeys(online,"\"strand_notices\":true,\"strand_token\":\"abcDEF123\""));
       assert(told.strandNotices&&told.strandToken=="abcDEF123"&&!mod::parseConfig(online).strandNotices&&!told.notices);
       assert(refused(withKeys(game,"\"strand_notices\":true,\"strand_token\":\"abc\"")));                  // no online server
