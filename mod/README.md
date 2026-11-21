@@ -1277,7 +1277,19 @@ server's notice token (`handover.h`; the server's side `../world/README.md`, "Ca
 - Only ordinary cargo (record kind 7) is handed over. **An order's case stays with its porter** ("An order's cargo
   stays with its porter: deliver it, or set it down for others to deliver."): the order is in his save, not the
   taker's, and a case without its order in the taker's world could not be delivered for either of them. The game's own
-  way to have another porter deliver an order's cargo is lost cargo: set it down. Story cargo and gear are refused too.
+  way to have another porter deliver an order's cargo is lost cargo: set it down. Story cargo is refused too.
+- **His own gear of four kinds** goes too (2026-11-21, not run in a game): a weapon, a PCC, a ladder or a climbing anchor
+  (the record's kind 0, Private, and its item's case type Weapon, ConstractionMachine, Ladder or Rope; `game_offsets.md`,
+  "Handing equipment over"), carried on the back, an arm, the waist or a carrier (not in a hand: "Put the equipment on
+  your back first, then hand it over."; not when the carrier chain cannot be read). Only the record offered is taken out
+  (another of the same item may be worn or in a weapon slot); after a restart of the giver's mod that record is not
+  known, so the hand-over ends and he keeps it. The taker gets a new one at his feet the same way as a case, with the
+  game's initial values: wear and ammunition do not travel. Other gear (boots, suits and the like, items such as blood
+  bags, equipment) is refused: "This item stays with you: weapons, PCCs, ladders and climbing anchors can be handed
+  over." The server's side does not change (it holds the item's hash). Log line `HANDOVER gear chosen: item H record I
+  case type T`. Tests: `handover_test.cpp` (the choice; the offered record taken, never another; a moved record; a
+  restart), mutants `HANDOVER_EQUIPMENT_ANY`, `_EQUIPMENT_HAND`, `_GEAR_OTHER`, `_GEAR_ADOPTED`; `test_handover_group.py`
+  `equipment` (a ladder handed over through the real `coop-world`, an item kept; the fake load spec `HASHgCASE@SLOT`).
 
 The taker gets the case set down at his feet, an ordinary crate he picks up (E): the game's give, tried first, made the
 item somewhere off the porter in a late save (live, 2026-11-21), so it is not used; a case given back to the giver is set
@@ -2106,6 +2118,16 @@ players. With `"group_pings": true` in a group config over the broadcast relay (
   distance and pinned to the screen's edge; `hudmarkers.h`, a second set on the same hook with ids of its own), and a
   line in the info log: "Ann pinged a place 120 m away." ("here" within 5 m). His own game shows his ping on his HUD
   too. A player's newer ping replaces his older one; at most 16 are shown, each (sender, serial) once.
+- **B held** (0.5 s, 2026-11-21, not run in a game) pings **where the player looks** instead: while B is down the HUD
+  markers' hook reads the camera the HUD projects with, with the game's own call (`hudmarkers.h` Camera;
+  `game_offsets.md`, "Where the player looks"); the ray of the camera row that points at the porter meets the plane of
+  his feet (the ground under the point is not read), at most 290 m from him (the server's 300 m, less a margin), else
+  290 m along the ray's heading. No camera read (the hook not on, its call not found, a camera not near the porter): the
+  ping goes where he stands. A tap is still the ping where he stands, now on release; one ping a second either way.
+  Log: `PING sent at X,Y,Z (aimed: camera row R, D m from the porter[, at the limit])` or `(aimed, but ...: where the
+  porter stands)`; status `group_pings.aimed`. Tests: `grouppings_test.cpp` (PingPress, aim), mutants
+  `GROUPPINGS_HOLD`, `_AIM_AXIS`, `_AIM_REACH`; `test_pings_group.py` `aimed` (the fake HUD's camera set by
+  `mod_test_set_camera`).
 - **L** gives the nearest other player shown here within 25 m a like. The server passes it only to that player, while
   he is near the sender, is shown him and is within 50 m of him; his game gives his porter the like the game's own way,
   as the partner's (`likes.h`, the like counter popup; real, saved likes), and the info log says "Ann sent you a like.".
@@ -2139,7 +2161,11 @@ nothing) fails it.
 Not run in a game. A live run must check: that the ping's marker shows at the place (the kind is the far players'
 placeholder icon), that the info-log line and the like popup show, that B and L do nothing else in the game's default
 keys (both were the partner path's keys, and L is live there), and that a ping from 300 m shows at the screen's edge.
-Not built: a ping where the porter looks (the server allows 300 m for it). Gestures are the next section.
+A ping where the player looks: built (above), not run in a game; a live run must check which camera row the log names
+and that the marker lands where the screen's centre was. Not built: gestures. Others' bodies mirror their
+porters' animation controls in broadcast mode too, so a gesture the game plays on a porter may already show on his body
+here; whether it does is unknown until a live run looks, and nothing plays one on a key.
+Gestures are the next section.
 
 ## Gestures (`gestures`, off by default; built 2026-11-20, not run in a game)
 
@@ -2240,6 +2266,15 @@ over the broadcast relay (the same rule as `group_pings`: `relay_mode` broadcast
   player and 12 a minute in all, only in play.
 - **The bodies' poses** were there before: a player who is down lies in the collapse, one caught by BTs is dragged,
   one resting sits (`others.h` drive, from the same flags; `partner_poses`).
+- **A marker on him** (2026-11-21, not run in a game): each player near (shown, within 300 m) who is down, else caught,
+  has a HUD marker at his place for as long as his presence says so, gone the tick it ends (`groupsignals.h`
+  helpMarks; `hudmarkers.h` attachHelp, a third set on the HUD markers' hook, installed with `group_signals` too). Kind
+  0x98 like the far players' (any distance, pinned to the screen's edge), restyled with the game's MULE "fainted" icon
+  (0x95) while he is down and "restrained" (0x96) while BTs hold him (`game_offsets.md`, "Markers on a player who is down
+  or caught"). Log `SIGNALS help markers: N`; the fake world's status `group_help` (id, tag 0x4844 down / 0x4843 caught,
+  place). Tests: `groupsignals_test.cpp`, mutants `GROUPSIGNALS_HELP_HIDDEN`, `_HELP_STAYS`, `_HELP_LOOK`;
+  `hudmarkers_test.cpp`, mutant `HUDMARKERS_HELP_LOOK`; `test_signals_group.py` `help` (down at the two near, then caught,
+  then none; nothing at home or far; the mutant build `fake-signals-group.so` fails it).
 
 Log lines: `SIGNALS on (group play): ...`, `SIGNALS gauges published: health byte H stamina byte S`, `SIGNALS from ID:
 LINE`, `SIGNALS tag ID: TEXT` (each change of a player's tag text), `SHOUT voiced on the body of ID, container N`, `SHOUT of ID not voiced: not in play|no body|voice unavailable|voice
