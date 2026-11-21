@@ -260,6 +260,11 @@ int main() {
       // Materials and repairs on shared structures (groupsupply.h): group play with the notice token only.
       assert(!mod::parseConfig(token).groupMaterials&&mod::parseConfig(withKeys(token,"\"group_materials\":true")).groupMaterials);
       assert(refused(withKeys(online,"\"group_materials\":true"))&&refused(withKeys(game,"\"group_materials\":true")));
+      // Footpaths walked together (groupfootpaths.h): group play with the notice token, never beside a partner.
+      assert(!mod::parseConfig(token).groupFootpaths&&mod::parseConfig(withKeys(token,"\"group_footpaths\":true")).groupFootpaths);
+      assert(mod::parseConfig(withKeys(online,"\"group_footpaths\":true,\"strand_token\":\"abcDEF123\"")).groupFootpaths);
+      assert(refused(withKeys(online,"\"group_footpaths\":true,\"strand_token\":\"a-b\"")));
+      assert(refused(withKeys(online,"\"group_footpaths\":true"))&&refused(withKeys(game,"\"group_footpaths\":true")));
       // Other players' vehicles (othervehicles.h): group play with others drawn.
       assert(!mod::parseConfig(withKeys(game,"\"others\":8")).othersVehicles&&mod::parseConfig(withKeys(game,"\"others\":8,\"others_vehicles\":true")).othersVehicles);
       assert(refused(withKeys(game,"\"others_vehicles\":true")));   // no others drawn
