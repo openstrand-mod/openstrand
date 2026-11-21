@@ -2,6 +2,7 @@
 // parked when he gets off, gone with him, at most Max at once, pools used again, all gone in a game event, forgotten
 // when the world drops them; and which vehicle a passenger gets on.
 #include "othervehicles.h"
+#include <cmath>
 #include <cstdio>
 #include <map>
 #include <string>
@@ -67,8 +68,26 @@ static void choosing(){
     c=choose(cs,{0,0,0},4.5,4);CHECK(c&&c->id==4);                     // riding already: the same one, wherever it is
     CHECK(!choose({truck(4,9,false)},{0,0,0},4.5,4));                   // he got out: off
 }
+static Fleet::Vehicle shown(uint64_t id,uint8_t kind,double x,double y,bool driven=true){Fleet::Vehicle v;v.id=id;v.entity=id*16;v.kind=kind;v.driven=driven;
+    v.at.position={x,y,10};v.at.rotation={1,0,0, 0,1,0, 0,0,1};return v;}   // facing +y: right +x
+static void solid(){
+    // On foot: inside any vehicle shown here, driven or parked, he is put out through the nearest side.
+    std::vector<Fleet::Vehicle> vs{shown(1,2,0,0),shown(2,2,20,0,false),shown(3,1,40,0)};
+    CHECK(!keepOut(vs,{5,0,10})&&!keepOut(vs,{0,0,14}));                // beside one, on a roof: nothing
+    auto a=keepOut(vs,{1.2,0.5,10.2});CHECK(a&&std::fabs((*a)[0]-1.65)<1e-9&&std::fabs((*a)[1]-0.5)<1e-9);
+    auto b=keepOut(vs,{19.0,1,10});CHECK(b&&std::fabs((*b)[0]-(20-1.65))<1e-9);   // the parked truck is solid too
+    auto c=keepOut(vs,{40.3,0.2,10});CHECK(c&&std::fabs((*c)[0]-40.6)<1e-9);       // the bike's smaller box
+    CHECK(!keepOut(vs,{40.7,0.2,10}));
+    Fleet::Vehicle unplaced=shown(4,2,0,0);unplaced.at.position={};CHECK(!keepOut({unplaced},{0.2,0.1,0.5}));   // never put: skipped
+    // Driving his own: out of the one it overlaps most deeply, across the ground; nothing when clear.
+    mod::ride::Transform own;own.position={2.6,20,10};own.rotation={1,0,0, 0,1,0, 0,0,1};
+    std::vector<Fleet::Vehicle> two{shown(5,2,0,20),shown(6,2,5.4,20,false)};   // 0.4 m into one, 0.2 m into the other
+    auto m=push(two,own,2);CHECK(m&&std::fabs((*m)[0]-(0.4+0.15))<1e-9);
+    CHECK(!push(two,own,3));                                            // a kind with no box: never pushed
+    own.position={2.6,40,10};CHECK(!push(two,own,2));
+}
 int main(){
-    fleet();hiding();choosing();
+    fleet();hiding();choosing();solid();
     if(failures){std::fprintf(stderr,"%u othervehicles oracle failures\n",failures);return 1;}
     std::puts("othervehicles oracles passed");return 0;
 }

@@ -1356,6 +1356,31 @@ the driver getting out or the vehicle going is put beside the vehicle's place, o
 or the fleet took it in the same tick, at the vehicle's height plus 1 m with the ground placement, never at the height
 he hung (`PASSENGER set down beside the vehicle`). Tests: `passenger_test.cpp` (mutants HIGH, CLIMB, DROP, FORGET).
 The partner's truck and bike in two-player play keep their own rules (their reach is measured in 3D).
+Whether he is above or below is measured from the vehicle's own height (its wheels' ground), not the seat's.
+**Set down on the ground:** each place is tried with the game's ground placement (2 m up and down) and read back: one
+left at the asked height found no ground. Beside the vehicle on his side, then the other side, behind and in front;
+the first that stands within 2.5 m below to 2 m above the vehicle's height is kept, else he is put beside it at the
+vehicle's own height exactly (`PASSENGER set down beside the vehicle (place N of 4) ... on the ground`). The partner's
+truck and bike in two-player play are set down the same way now (before, at the height he hung).
+**Solid:** none of these vehicles has collision of its own, so a porter on foot found inside the box of any of them,
+driven or parked, is put just outside its nearest side, as by the partner's truck (`PASSENGER kept out of another
+player's vehicle`). **Driving into one** (`vehicle_push`, off by default, not run live): this porter's own vehicle is
+moved out of the box it overlaps most deeply, across the ground, with the game's entity placement
+(`Entity_ExportedPlaceOnWorldTransform`, no ground placement; its velocity is left to the game, so it may stop at
+the side with a jitter; deeper than 2 m: left alone) (`VEHICLES this porter's vehicle pushed out ...`).
+**Seated (`rider_pose`, off by default, not run live):** a rider gets the game's own riding pose: the mod makes the
+mount's own calls on his animation records (`Is_Vehicle`, the two entry pulses, `Vehicle_Type` 1 for a truck, 0 for
+a bike, 10 for a floating carrier, `Vehicle_Seat` and `Turn_Heading` 0) and clears `Is_Vehicle` when he gets off;
+the truck's rider sits in the cab's other seat (0.43 m right, 0.82 m ahead, 1.94 m up, where the driver's game shows
+him) instead of hanging on its side (`PASSENGER seated: ...`, `PASSENGER stands again`). **Kept at the seat's
+height:** a rider found more than 0.75 m off his seat's height three ticks running once held is moved onto it exactly
+and held again, at most every 2 s and five times a ride (`PASSENGER back on the seat: ...`). game_offsets.md, "A
+seated rider and solid vehicles". Tests: `passenger_test.cpp` (mutants CAB, POSE, DRIFT, RESEAT_GAP, ONE_SIDE,
+LANDED, DEEP, INWARD), `othervehicles_test.cpp` (PARKED_GHOST, FIRST_ONLY, NO_PUSH, SHALLOWEST), config mutants
+CONFIG_RIDER_POSE and CONFIG_VEHICLE_PUSH, and `test_vehicles_group.py` (two fake games through the real
+`coop-world`: kept out, seated in the cab and carried, put back on the seat under a roof, set down on the ground on
+the side that has some, a driven bike pushed out; mutant builds `fake-rider-stands.so`, `fake-vehicles-ghosts.so`).
+The launcher does not write `rider_pose` or `vehicle_push` yet.
 `othervehicles.h`; tests `othervehicles_test.cpp` (mutants UNCAPPED, NO_REUSE, KEEP_GONE, ANY_DISTANCE), config
 mutant CONFIG_OTHERS_VEHICLES, launcher mutant GROUP_NO_VEHICLES. Live: the host's truck was shown in the visitor's
 game and followed the real one (2026-11-20); riding along live the same day: held on the host's truck with J and

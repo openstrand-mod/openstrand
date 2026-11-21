@@ -864,6 +864,82 @@ struct Runtime final:ds::Transport {
         if(!at){auto p=mod::puppet::readEntityPose(*sampler,rider.truck());if(p.available)at=mod::puppet::transform(p);}
         if(at){const auto seat=mod::passenger::seatPlace(*at,*heldSeat);seatTarget=seat.position;seatMoved=passengerApi.move(heldPorter,seat);}
     }
+    // rider_pose (passenger.h Pose): the game's riding controls are on this porter while he rides along.
+    bool riderSeated=false;float riderType=0;mod::passenger::Height riderHeight;
+    struct RideCounts { unsigned seated=0,stood=0,reseats=0,setDowns=0,setDownTries=0,lastResorts=0,keptOut=0,pushes=0,pushRefused=0; std::array<double,3> setDownAt{}; };
+    RideCounts rideCount;std::array<double,3> riderHere{};uint64_t keptOutOthersAt=0,pushedAt=0;
+    std::function<bool(uint64_t,const mod::puppet::Transform&)> placeVehicle;bool placeVehicleTried=false;
+    void seatRider(uint64_t porter,uint8_t kind){
+        if(!config.riderPose||!passengerApi.seated)return;
+        auto p=mod::passenger::pose(kind);if(!p)return;
+#ifndef MOD_MUTANT_RIDER_STANDS
+        if(!passengerApi.seated(porter,p))return;
+#endif
+        riderSeated=true;riderType=p->vehicleType;++rideCount.seated;
+        std::ostringstream o;o<<"PASSENGER seated: the game's riding pose (Is_Vehicle, Vehicle_Type "<<p->vehicleType<<")\n";note(o.str().c_str());
+    }
+    void standRider(uint64_t porter){
+        if(!riderSeated)return;
+        riderSeated=false;
+        if(porter&&passengerApi.seated&&passengerApi.seated(porter,std::nullopt)){++rideCount.stood;note("PASSENGER stands again (Is_Vehicle cleared)\n");}
+    }
+    // Moving this porter: the game's player teleport with its ground placement (ground) or exactly. The fake world moves
+    // its own porter.
+    bool movePorter(const mod::puppet::Transform& t,bool ground){
+#ifdef MOD_FAKE_NETWORK
+        fakePlace(t,ground);return true;
+#elif defined(_WIN32)
+        if(!sampler)return false;
+        auto porter=mod::join::readPorter(*sampler);if(!porter.readable)return false;
+        try{
+            if(ground){if(!rideTeleport)return false;rideTeleport(porter.player,t);}
+            else{if(!keepOut)keepOut=mod::join::nativeTeleportExact(*sampler);keepOut(porter.player,t);}
+            return true;}
+        catch(const std::exception& e){note((std::string("PASSENGER move failed: ")+e.what()+"\n").c_str());return false;}
+#else
+        (void)t;(void)ground;return false;
+#endif
+    }
+    // Set down beside the vehicle with a ground check (passenger.h setDownPlaces): each place with the game's ground
+    // placement and read back; the first that stands on ground near the vehicle's height is kept, else the last resort
+    // (beside him at the vehicle's own height, exactly).
+    void setDownBeside(const std::optional<mod::puppet::Transform>& vehicle,uint8_t kind,const std::optional<mod::puppet::Transform>& here,uint64_t porterEntity){
+        if(!vehicle){note("PASSENGER set-down: no place of the vehicle known\n");return;}
+        const auto places=mod::passenger::setDownPlaces(*vehicle,kind,here);
+        for(size_t i=0;i<places.size();++i){
+            ++rideCount.setDownTries;
+            if(!movePorter(places[i],true)){note("PASSENGER set-down unavailable: no teleport\n");return;}
+            auto p=mod::puppet::readEntityPose(*sampler,porterEntity);
+            const double z=p.available?mod::puppet::transform(p).position[2]:std::nan("");
+            std::ostringstream o;o<<std::fixed<<std::setprecision(2);
+            if(mod::passenger::landed(places[i],z,vehicle->position[2])){
+                ++rideCount.setDowns;rideCount.setDownAt={places[i].position[0],places[i].position[1],z};
+                o<<"PASSENGER set down beside the vehicle (place "<<i+1<<" of "<<places.size()<<") at "<<places[i].position[0]<<","<<places[i].position[1]<<","<<z<<" on the ground";
+                if(here)o<<" (he was at "<<here->position[2]<<")";
+                o<<"\n";note(o.str().c_str());return;}
+            o<<"PASSENGER set-down place "<<i+1<<": no ground near the vehicle's height (read back "<<z<<", asked "<<places[i].position[2]<<")\n";note(o.str().c_str());
+        }
+        auto t=mod::passenger::lastResort(*vehicle,kind,here);
+        if(movePorter(t,false)){++rideCount.lastResorts;rideCount.setDownAt=t.position;
+            std::ostringstream o;o<<std::fixed<<std::setprecision(2)<<"PASSENGER set down beside the vehicle at its own height (no ground found) at "<<t.position[0]<<","<<t.position[1]<<","<<t.position[2]<<"\n";note(o.str().c_str());}
+    }
+    // Kept at the seat's height (passenger.h Height): a `place` seat's rider found off it is moved there exactly and held again.
+    void keepSeatHeight(const mod::puppet::Anchor& anchor,const std::optional<mod::puppet::Transform>& here,const std::optional<mod::puppet::Transform>& at,uint8_t kind,uint8_t mover,uint64_t now){
+        if(!rider.riding()||!heldSeat||!here||!at){riderHeight.reset();return;}
+        const auto seat=mod::passenger::seatPlace(*at,*heldSeat);
+        switch(riderHeight.tick(mover==mod::passenger::Held,here->position[2],seat.position[2],now)){
+            case mod::passenger::Height::Do::Reseat:{
+                const auto to=mod::passenger::boardPlace(*at,kind,*heldSeat,here);
+                const bool moved=movePorter(to,false);
+                const bool held=moved&&passengerApi.hold&&passengerApi.hold(anchor.entity,seat);
+                if(held)++rideCount.reseats;
+                std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"PASSENGER back on the seat: "<<here->position[2]-seat.position[2]<<" m off its height, moved "<<(moved?"":"(failed) ")<<"and held "<<(held?"":"(refused) ")<<"at "<<seat.position[2]<<"\n";note(o.str().c_str());
+                break;}
+            case mod::passenger::Height::Do::GiveUp:
+                note("PASSENGER kept off the seat's height after five moves back: left as he is until he gets off\n");break;
+            default:break;
+        }
+    }
     void tickPassenger(const mod::puppet::Anchor& anchor,bool connected,uint64_t now){
         // In group play the rider is tickGroupPassenger's: this partner path, with no partner, would let him go.
         if(config.othersVehicles&&!partnerMode())return;
@@ -874,7 +950,7 @@ struct Runtime final:ds::Transport {
         const auto& r=cache.remote;mod::passenger::Look l;
         l.permitted=connected&&partnerMode()&&!inEvent&&(rider.riding()||!cache.local.vehicle);
         uint64_t truck=ride->entity();
-        auto seat=mod::passenger::seat(r.state.vehicle);   // a truck's side, or behind the driver of a bike
+        auto seat=mod::passenger::seat(r.state.vehicle,config.riderPose);   // a truck's side (its cab with rider_pose), or behind the driver of a bike
         if(seat&&seatTest){seat->right=(*seatTest)[0];seat->forward=(*seatTest)[1];seat->up=(*seatTest)[2];}
         l.partnerInTruck=r.visible&&seat&&truck&&ride->kind()==r.state.vehicle;
         l.truck=l.partnerInTruck?truck:0;
@@ -890,18 +966,13 @@ struct Runtime final:ds::Transport {
         switch(rider.tick(l)){
             case mod::passenger::Do::GetOn:
                 if(seat&&(seat->place?(at&&passengerApi.hold(anchor.entity,mod::passenger::seatPlace(*at,*seat))):passengerApi.attach(anchor.entity,rider.truck(),*seat))){if(seat->place)heldSeat=*seat;}
-                if(seat&&passengerApi.state(anchor.entity)!=mod::passenger::Free){seatedAt=now;note(r.state.vehicle==ds::Truck?"PASSENGER on the partner's truck\n":"PASSENGER on the partner's bike\n");}
+                if(seat&&passengerApi.state(anchor.entity)!=mod::passenger::Free){seatedAt=now;if(at)ridden.see(*at,r.state.vehicle);riderHeight.reset();note(r.state.vehicle==ds::Truck?"PASSENGER on the partner's truck\n":"PASSENGER on the partner's bike\n");seatRider(anchor.entity,r.state.vehicle);}
                 else{rider.forget();note("PASSENGER refused by the game\n");}
                 break;
             case mod::passenger::Do::GetOff:{
-                heldSeat.reset();passengerApi.release(anchor.entity);
-                // Set down beside the truck, a step further out from its middle than he hung, on the ground.
-                if(here&&at&&rideTeleport){
-                    double dx=here->position[0]-at->position[0],dy=here->position[1]-at->position[1],n=std::sqrt(dx*dx+dy*dy);
-                    if(n>0.1){mod::puppet::Transform t=*here;t.position[0]+=dx/n*1.5;t.position[1]+=dy/n*1.5;t.position[2]+=1.0;
-                        auto porter=mod::join::readPorter(*sampler);
-                        try{if(porter.readable)rideTeleport(porter.player,t);}catch(const std::exception& e){note((std::string("PASSENGER set-down failed: ")+e.what()+"\n").c_str());}}
-                }
+                heldSeat.reset();passengerApi.release(anchor.entity);standRider(anchor.entity);
+                // Set down beside the truck on the ground (passenger.h setDownPlaces), never at the height he hung.
+                setDownBeside(ridden.vehicle(at),ridden.kind()?ridden.kind():r.state.vehicle,here,anchor.entity);ridden.clear();
                 note(("PASSENGER off: "+rider.why()+"\n").c_str());break;}
             default:break;
         }
@@ -910,16 +981,19 @@ struct Runtime final:ds::Transport {
             auto driver=mod::puppet::fromState(r.state.position,r.state.yaw);double e[3]={here->position[0]-driver.position[0],here->position[1]-driver.position[1],here->position[2]-driver.position[2]};
             auto dotE=[&](int row){return e[0]*at->rotation[size_t(3*row)]+e[1]*at->rotation[size_t(3*row+1)]+e[2]*at->rotation[size_t(3*row+2)];};
             std::ostringstream o;o<<"PASSENGER held at right "<<dot(0)<<" forward "<<dot(1)<<" up "<<dot(2)<<" of the vehicle; right "<<dotE(0)<<" forward "<<dotE(1)<<" up "<<dotE(2)<<" of its driver\n";note(o.str().c_str());}
-        if(!rider.riding())heldSeat.reset();
+        if(rider.riding()&&at)ridden.see(*at,ride->kind());
+        if(!rider.riding()){heldSeat.reset();standRider(anchor.entity);}
         movePassenger();
-        if(!rider.riding()&&!rider.why().empty()&&rider.why()=="the game let go"){note("PASSENGER off: the game let go\n");rider.forget();}
+        keepSeatHeight(anchor,here,at,ride->kind(),l.mover,now);
+        if(!rider.riding()&&!rider.why().empty()&&rider.why()=="the game let go"){note("PASSENGER off: the game let go\n");rider.forget();ridden.clear();}
         // Not riding: kept out of the partner's truck, which has no collision of its own.
         auto keepBox=truck?mod::passenger::box(ride->kind()):std::nullopt;
-        if(!rider.riding()&&keepBox&&here&&at&&connected&&!inEvent&&!cache.local.vehicle){
-            if(auto out=mod::passenger::pushOut(*at,here->position,*keepBox)){
+        auto now_=here;if(here){auto p=mod::puppet::readEntityPose(*sampler,anchor.entity);if(p.available)now_=mod::puppet::transform(p);}   // after a set-down this tick
+        if(!rider.riding()&&keepBox&&now_&&at&&connected&&!inEvent&&!cache.local.vehicle){
+            if(auto out=mod::passenger::pushOut(*at,now_->position,*keepBox)){
 #ifdef _WIN32
                 try{auto porter=mod::join::readPorter(*sampler);
-                    if(porter.readable){if(!keepOut)keepOut=mod::join::nativeTeleportExact(*sampler);mod::puppet::Transform t=*here;t.position=*out;keepOut(porter.player,t);
+                    if(porter.readable){if(!keepOut)keepOut=mod::join::nativeTeleportExact(*sampler);mod::puppet::Transform t=*now_;t.position=*out;keepOut(porter.player,t);
                         if(now-keptOutNoted>=10000){keptOutNoted=now;note(ride->kind()==ds::Truck?"PASSENGER kept out of the partner's truck\n":"PASSENGER kept out of the partner's bike\n");}}}
                 catch(const std::exception& e){if(now-keptOutNoted>=10000){keptOutNoted=now;note((std::string("PASSENGER keep-out failed: ")+e.what()+"\n").c_str());}}
 #endif
@@ -2273,13 +2347,13 @@ struct Runtime final:ds::Transport {
         if(!fleet){
             fleet=std::make_unique<mod::othervehicles::Fleet>([this]()->std::optional<mod::ride::Api>{
 #ifdef MOD_FAKE_NETWORK
-                return std::nullopt;
+                return fakeVehicleApi();
 #else
                 try{return mod::ride::nativeApi(*sampler);}catch(const std::exception& e){note((std::string("VEHICLES pool unavailable: ")+e.what()+"\n").c_str());return std::nullopt;}
 #endif
             },[this](const std::string& row){note(row.c_str());});
             note("VEHICLES on: other players' trucks and bikes are shown here\n");}
-        if(anchor.entity!=fleetPorter){if(fleetPorter)fleet->forget("world changed");fleetPorter=anchor.entity;if(rider.riding())rider.forget();groupRideId=0;}
+        if(anchor.entity!=fleetPorter){if(fleetPorter)fleet->forget("world changed");fleetPorter=anchor.entity;if(rider.riding())rider.forget();groupRideId=0;riderSeated=false;riderHeight.reset();heldSeat.reset();ridden.clear();}
         std::vector<mod::othervehicles::Seen> seen;
         for(auto& s:othersShown){
             mod::othervehicles::Seen v;v.id=s.id;v.visible=s.visible&&s.render.visible;const auto& st=s.render.state;v.kind=st.vehicle;
@@ -2287,6 +2361,52 @@ struct Runtime final:ds::Transport {
             seen.push_back(v);}
         fleet->tick(now,!event&&anchor.entity,seen);
         tickGroupPassenger(anchor,event,now);
+        tickSolidVehicles(anchor,event,now);
+    }
+    // Other players' vehicles are solid for this porter (othervehicles.h keepOut, push): on foot he is kept out of their
+    // boxes; driving his own (vehicle_push) his vehicle is moved out of the one it runs into, with the game's entity
+    // placement (Entity_ExportedPlaceOnWorldTransform 0x2361c00, no ground placement): game_offsets.md "Solid vehicles".
+    void tickSolidVehicles(const mod::puppet::Anchor& anchor,bool event,uint64_t now){
+        if(!fleet||!anchor.entity||event||!sampler)return;
+        // Read now, not the tick's start: a set-down or a move back to the seat may have moved him this tick.
+        const auto pose=mod::puppet::readEntityPose(*sampler,anchor.entity);if(!pose.available)return;
+        const auto here=mod::puppet::transform(pose);riderHere=here.position;
+        const auto vs=fleet->vehicles();if(vs.empty())return;
+#ifndef MOD_MUTANT_OTHERS_VEHICLES_GHOSTS
+        if(!rider.riding()&&!localVehicle.riding&&!cache.local.vehicle)
+            if(auto out=mod::othervehicles::keepOut(vs,here.position)){
+                auto t=here;t.position=*out;
+                if(movePorter(t,false)){++rideCount.keptOut;if(now>=keptOutOthersAt+10000){keptOutOthersAt=now;note("PASSENGER kept out of another player's vehicle\n");}}}
+#endif
+        if(!config.vehiclePush||!localVehicle.riding||!localVehicle.entity||localVehicle.at+1500<=now)return;
+        mod::ride::Transform own;own.position=localVehicle.position;own.rotation=localVehicle.rotation;
+        auto m=mod::othervehicles::push(vs,own,localVehicle.kind);if(!m)return;
+        if(!placeVehicleTried){placeVehicleTried=true;placeVehicle=vehiclePlacer();if(!placeVehicle)note("VEHICLES push unavailable: the game's entity placement differs\n");}
+        if(!placeVehicle)return;
+        auto t=own;t.position[0]+=(*m)[0];t.position[1]+=(*m)[1];
+        if(placeVehicle(localVehicle.entity,t)){++rideCount.pushes;localVehicle.position=t.position;
+            if(now>=pushedAt+2000){pushedAt=now;std::ostringstream o;o<<std::fixed<<std::setprecision(2)<<"VEHICLES this porter's vehicle pushed out of another player's by "<<std::hypot((*m)[0],(*m)[1])<<" m\n";note(o.str().c_str());}}
+        else ++rideCount.pushRefused;
+    }
+    // This porter's own vehicle put at a transform: the game's entity placement without ground placement (the entity
+    // tree, its seated porter included, and its physics bodies go with it: MsgEntityTeleported). Checked code; the
+    // vehicle's class is one of the three player vehicles. The fake world moves its porter (his vehicle is under him).
+    std::function<bool(uint64_t,const mod::puppet::Transform&)> vehiclePlacer(){
+#ifdef MOD_FAKE_NETWORK
+        return [this](uint64_t,const mod::puppet::Transform& t){fakePlace(t,false);return true;};
+#elif defined(_WIN32)
+        auto same=[this](uint64_t rva,std::initializer_list<uint8_t> want){std::vector<uint8_t> got(want.size());return sampler->read(sampler->base+rva,got.data(),got.size())&&std::equal(want.begin(),want.end(),got.begin());};
+        if(!same(0x2361c00,{0x48,0x85,0xc9,0x74,0x08,0x45,0x33,0xc9,0xe9,0x03,0x84,0xff,0xff})||!same(0x235a010,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x48,0x89,0x70,0x20,0x55,0x57,0x41,0x56}))return {};
+        return [this](uint64_t vehicle,const mod::puppet::Transform& t){
+            uint64_t vt=0;if(!sampler->read(vehicle,&vt,8))return false;
+            const uint64_t b=sampler->base;if(vt!=b+0x3e25db8&&vt!=b+0x3e26790&&vt!=b+0x3e274d8)return false;   // motorbike, truck, speed car
+            for(double x:t.position)if(!std::isfinite(x))return false;
+            alignas(16) mod::puppet::Transform copy=t;
+            reinterpret_cast<void(*)(uint64_t,const mod::puppet::Transform*,bool)>(b+0x2361c00)(vehicle,&copy,false);
+            return true;};
+#else
+        return {};
+#endif
     }
     // The floating carriers other players tow (carts.h): one display per player, from his samples, at his body.
     std::map<uint64_t,mod::carts::Display> otherCarts;size_t groupCartsNoted=0,otherCartsNoted=0;uint64_t otherCartsSummaryAt=0;
@@ -2353,8 +2473,14 @@ struct Runtime final:ds::Transport {
 #ifdef _WIN32
             try{rideTeleport=mod::join::nativeTeleport(*sampler);}catch(const std::exception&){}
 #endif
+#else
+            passengerApi=fakePassengerApi();rideTeleport=[](uint64_t,const mod::puppet::Transform&){};   // the fake world's (movePorter)
 #endif
+            if(config.riderPose&&!passengerApi.seated)note("PASSENGER rider pose unavailable: the game's riding setters differ\n");
         }
+#ifdef MOD_FAKE_NETWORK
+        fakeMoverStep();
+#endif
         if(!passengerApi.attach)return;
         auto here=anchor.pose.available?std::optional<mod::puppet::Transform>(mod::puppet::transform(anchor.pose)):std::nullopt;
         std::vector<mod::othervehicles::Candidate> cs;
@@ -2372,7 +2498,7 @@ struct Runtime final:ds::Transport {
         auto chosen=here?mod::othervehicles::choose(cs,here->position,rider.riding()?1e9:mod::passenger::Reach,rider.riding()?groupRideId:0):std::nullopt;
         mod::passenger::Look l;
         l.permitted=!event&&(rider.riding()||!cache.local.vehicle);
-        auto seat=chosen?mod::passenger::seat(chosen->kind):std::nullopt;
+        auto seat=chosen?mod::passenger::seat(chosen->kind,config.riderPose):std::nullopt;
         l.partnerInTruck=chosen&&seat;l.truck=l.partnerInTruck?chosen->entity:0;
         std::optional<mod::puppet::Transform> at;
         if(chosen){if(placed.count(chosen->entity))at=placed[chosen->entity];else{auto p=mod::puppet::readEntityPose(*sampler,chosen->entity);if(p.available)at=mod::puppet::transform(p);}}
@@ -2383,10 +2509,11 @@ struct Runtime final:ds::Transport {
         // From above or below the seat (a roof, a ledge): moved to the vehicle first, or refused (passenger.h board).
         auto boarding=mod::passenger::Board::Hold;std::optional<mod::puppet::Transform> boardTo;
         if(l.key&&!rider.riding()&&seat&&at&&here){
-            const auto s=mod::passenger::seatPlace(*at,*seat);
+            // Measured from the vehicle's own height (its wheels' ground), not the seat's: the cab seat is 1.94 m up.
+            const auto s=*at;
             boarding=mod::passenger::board(here->position[2],s.position[2],bool(rideTeleport));
             if(boarding==mod::passenger::Board::Refuse&&l.permitted&&l.distance<=mod::passenger::Reach&&l.mover==mod::passenger::Free){l.key=false;
-                std::ostringstream o;o<<"PASSENGER key: not now ("<<std::fixed<<std::setprecision(1)<<here->position[2]-s.position[2]<<" m above the seat: "
+                std::ostringstream o;o<<"PASSENGER key: not now ("<<std::fixed<<std::setprecision(1)<<here->position[2]-s.position[2]<<" m above the vehicle: "
                     <<(rideTeleport?"further than "+std::to_string(int(mod::passenger::SeatClimb))+" m":std::string("the move to it is unavailable"))<<")\n";note(o.str().c_str());}
             if(boarding==mod::passenger::Board::MoveFirst)boardTo=mod::passenger::boardPlace(*at,chosen->kind,*seat,here);}
         if(l.key&&!rider.riding()&&!(l.permitted&&l.partnerInTruck&&l.distance<=mod::passenger::Reach&&l.mover==mod::passenger::Free)){
@@ -2399,32 +2526,29 @@ struct Runtime final:ds::Transport {
                 if(boardTo&&rideTeleport){   // the game's teleport with its ground placement (a dismount first), then the hold
                     auto porter=mod::join::readPorter(*sampler);
                     try{if(porter.readable){rideTeleport(porter.player,*boardTo);std::ostringstream o;o<<"PASSENGER moved to the vehicle first ("<<std::fixed<<std::setprecision(1)
-                        <<here->position[2]-mod::passenger::seatPlace(*at,*seat).position[2]<<" m above the seat) to "<<boardTo->position[0]<<","<<boardTo->position[1]<<","<<boardTo->position[2]<<"\n";note(o.str().c_str());}}
+                        <<here->position[2]-at->position[2]<<" m above the vehicle) to "<<boardTo->position[0]<<","<<boardTo->position[1]<<","<<boardTo->position[2]<<"\n";note(o.str().c_str());}}
                     catch(const std::exception& e){note((std::string("PASSENGER move to the vehicle failed: ")+e.what()+"\n").c_str());}}
                 if(seat&&(seat->place?(at&&passengerApi.hold(anchor.entity,mod::passenger::seatPlace(*at,*seat))):passengerApi.attach(anchor.entity,rider.truck(),*seat))){if(seat->place)heldSeat=*seat;}
-                if(seat&&passengerApi.state(anchor.entity)!=mod::passenger::Free){groupRideId=chosen->id;if(at)ridden.see(*at,chosen->kind);note(("PASSENGER on player "+std::to_string(chosen->id/16)+(chosen->kind==ds::Truck?"'s truck\n":chosen->kind==mod::passenger::CartKind?"'s floating carrier\n":"'s bike\n")).c_str());}
+                if(seat&&passengerApi.state(anchor.entity)!=mod::passenger::Free){groupRideId=chosen->id;if(at)ridden.see(*at,chosen->kind);riderHeight.reset();note(("PASSENGER on player "+std::to_string(chosen->id/16)+(chosen->kind==ds::Truck?"'s truck\n":chosen->kind==mod::passenger::CartKind?"'s floating carrier\n":"'s bike\n")).c_str());seatRider(anchor.entity,chosen->kind);}
                 else{rider.forget();ridden.clear();note("PASSENGER refused by the game\n");}
                 break;}
             case mod::passenger::Do::GetOff:{
-                heldSeat.reset();passengerApi.release(anchor.entity);groupRideId=0;
+                heldSeat.reset();passengerApi.release(anchor.entity);groupRideId=0;standRider(anchor.entity);
                 // Set down beside the vehicle (where it is now, else where it last was: a game event or the fleet may
-                // have taken it this tick) at its height, never where he hung: held up high he would fall from there.
-                if(auto t=ridden.setDown(at,here);t&&rideTeleport){
-                    auto porter=mod::join::readPorter(*sampler);
-                    try{if(porter.readable){rideTeleport(porter.player,*t);std::ostringstream o;o<<"PASSENGER set down beside the vehicle"<<(at?"":"'s last place")<<" at "<<std::fixed<<std::setprecision(1)<<t->position[0]<<","<<t->position[1]<<","<<t->position[2];
-                        if(here){o<<" (he was at "<<here->position[2]<<")";}
-                        o<<"\n";note(o.str().c_str());}}
-                    catch(const std::exception& e){note((std::string("PASSENGER set-down failed: ")+e.what()+"\n").c_str());}}
-                else note(rideTeleport?"PASSENGER set-down: no place of the vehicle known\n":"PASSENGER set-down unavailable: no teleport\n");
+                // have taken it this tick) on the ground, never where he hung: held up high he would fall from there.
+                if(!at&&ridden.vehicle(at))note("PASSENGER set down beside the vehicle's last place\n");
+                if(rideTeleport)setDownBeside(ridden.vehicle(at),ridden.kind(),here,anchor.entity);
+                else note("PASSENGER set-down unavailable: no teleport\n");
                 ridden.clear();
                 note(("PASSENGER off: "+rider.why()+"\n").c_str());break;}
             default:break;
         }
         if(rider.riding()&&at)ridden.see(*at,chosen->kind);
-        if(!rider.riding()){heldSeat.reset();ridden.clear();}
+        if(!rider.riding()){heldSeat.reset();ridden.clear();standRider(anchor.entity);}
         if(rider.riding()&&here&&now>=riderNotedAt+2000){riderNotedAt=now;std::ostringstream o;o<<"PASSENGER riding at "<<here->position[0]<<","<<here->position[1]<<","<<here->position[2];
             if(heldSeat)o<<" seat at "<<seatTarget[0]<<","<<seatTarget[1]<<","<<seatTarget[2]<<(seatMoved?" (held there)":" (not held: the game's hold is off)");o<<"\n";note(o.str().c_str());}
         movePassenger();
+        keepSeatHeight(anchor,here,at,chosen?chosen->kind:ridden.kind(),l.mover,now);
     }
     // --- Offering the existing strand (offer_strand.h): opt-in `offer_strand`. While the game is signed in to the server
     // the config names and that server says this player's older strand may be offered (its notices answer, read with
@@ -2726,6 +2850,46 @@ struct Runtime final:ds::Transport {
 #ifdef MOD_FAKE_NETWORK
     std::vector<mod::testmode::Drop> fakeDrops;   // the fake world's crates: every one asked for, until the test takes it
     mod::vitals::State fakeVitals{true,false,false,false};   // fakeVitalsSet: with the signals above
+    // The fake world's vehicles (others_vehicles, passenger.h): what this fake porter drives (mod_test_set_ride_kind; his
+    // vehicle is under him), the fake player mover (holds him at a place; a roof he cannot pass down through while above
+    // it), the fake ground placement (ground at one height, none at x >= the cliff), his riding controls, and the
+    // vehicles the fleet made here.
+    uint8_t fakeRideKind=0,fakeMover=0;std::optional<mod::puppet::Transform> fakeHeld;double fakeRoof=std::nan("");
+    double fakeGround=std::nan(""),fakeCliffX=1e18;bool fakeIsVehicle=false;float fakeVehicleType=-1;
+    std::map<uint64_t,mod::puppet::Transform> fakeVehicles;uint64_t fakeVehicleNext=0x7000000;
+    static constexpr uint64_t FakeOwnVehicle=0x6f00000;
+    void fakePlace(const mod::puppet::Transform& t,bool ground){
+        auto p=t.position;
+        if(ground&&std::isfinite(fakeGround)&&p[0]<fakeCliffX&&std::fabs(fakeGround-p[2])<=2.0)p[2]=fakeGround;   // the game's probe: 2 m up and down
+        fake->mutate([&]{fake->pose(p[0],p[1],p[2],t.rotation.data());});
+    }
+    void fakeMoverStep(){
+        if(fakeMover!=mod::passenger::Held||!fakeHeld)return;
+        double z=0;fake->mutate([&]{std::memcpy(&z,fake->data.data()+0x60d8,8);});
+        auto t=*fakeHeld;if(std::isfinite(fakeRoof)&&z>=fakeRoof)t.position[2]=std::max(t.position[2],fakeRoof);
+        fake->mutate([&]{fake->pose(t.position[0],t.position[1],t.position[2],t.rotation.data());});
+    }
+    mod::passenger::Api fakePassengerApi(){
+        mod::passenger::Api a;
+        a.state=[this](uint64_t){return fakeMover;};
+        a.hold=[this](uint64_t,const mod::puppet::Transform& at){fakeMover=mod::passenger::Held;fakeHeld=at;return true;};
+        a.move=[this](uint64_t,const mod::puppet::Transform& at){if(fakeMover!=mod::passenger::Held)return false;fakeHeld=at;return true;};
+        a.attach=[this](uint64_t,uint64_t vehicle,const mod::passenger::Seat&){   // a helper seat: on the vehicle's right side
+            auto it=fakeVehicles.find(vehicle);if(it==fakeVehicles.end())return false;auto t=it->second;
+            for(int k=0;k<3;++k)t.position[size_t(k)]+=1.7*t.rotation[size_t(k)];
+            fakeMover=mod::passenger::Held;fakeHeld=t;return true;};
+        a.release=[this](uint64_t){fakeMover=mod::passenger::Free;fakeHeld.reset();};
+        a.seated=[this](uint64_t,const std::optional<mod::passenger::Pose>& p){fakeIsVehicle=bool(p);if(p)fakeVehicleType=p->vehicleType;return true;};
+        return a;
+    }
+    mod::ride::Api fakeVehicleApi(){
+        mod::ride::Api a;
+        a.spawn=[this](uint8_t,const mod::puppet::Transform& t,mod::ride::Look){auto e=fakeVehicleNext+=0x100;fakeVehicles[e]=t;return e;};
+        a.remove=[this](uint64_t e){fakeVehicles.erase(e);};
+        a.place=[this](uint64_t e,const mod::puppet::Transform& t){auto it=fakeVehicles.find(e);if(it==fakeVehicles.end())return false;it->second=t;return true;};
+        a.alive=[this](uint64_t e,uint8_t){return fakeVehicles.count(e)>0;};
+        return a;
+    }
     bool fakeDialogUp=false;unsigned fakeDialogAnswer=mod::dialog::NoAnswer;std::u16string fakeDialogBody,fakeTelop;   // the fake world's common dialogue and telop
 #endif
     static std::string keyName(unsigned vk){
@@ -5256,6 +5420,9 @@ struct Runtime final:ds::Transport {
             {auto rides=std::make_shared<mod::vehicle::Reader>(*raw);auto lastKind=std::make_shared<int>(-1);
              auto steerVar=std::make_shared<mod::puppet::FloatVariable>();
              g->ride([this,rides,lastKind,steerVar,raw](const mod::Pose& p){
+#ifdef MOD_FAKE_NETWORK
+                if(fakeRideKind){localVehicle={true,fakeRideKind,p.position,p.rotation,mod::nowMs(),FakeOwnVehicle};return mod::rideFrom(fakeRideKind,p.position,p.rotation,p.position);}   // mod_test_set_ride_kind
+#endif
                 auto o=rides->read(mod::nowUs());mod::Ride r;
                 if(o.available&&o.riding){
                     uint8_t kind=o.kind==mod::vehicle::Kind::Motorbike?ds::Motorbike:o.kind==mod::vehicle::Kind::Truck?ds::Truck:o.kind==mod::vehicle::Kind::Car?ds::Car:0;
@@ -6718,6 +6885,14 @@ MOD_API void mod_test_set_pose(const double* position,const float* rotation,int 
     auto* f=runtime->fake.get();
     f->mutate([&]{f->pose(position[0],position[1],position[2],rotation);if(menu)f->menu();else f->game();});
 }
+// The fake world's vehicles (others_vehicles, passenger.h): this porter drives a vehicle of `kind` (0: on foot) under
+// him; the ground the game's placement finds (NaN: none) and the cliff beyond which it finds none; a roof a held
+// porter cannot pass down through while above it (NaN: none).
+MOD_API void mod_test_set_ride_kind(int kind) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    r.fakeRideKind=uint8_t(kind);if(!kind)r.localVehicle.riding=false;}
+MOD_API void mod_test_set_ground(double z,double cliffX) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    r.fakeGround=z;r.fakeCliffX=cliffX;}
+MOD_API void mod_test_set_roof(double z) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeRoof=z;}
 MOD_API int mod_test_drain(unsigned char* bytes) {
     std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;
     auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
@@ -6941,6 +7116,15 @@ unsigned mod_status(char* out,unsigned cap) {
         {auto& k=r.supplyCount;
          o<<",\"group_materials\":{\"on\":"<<(r.config.groupMaterials&&r.supplyApi?"true":"false")<<",\"said\":"<<k.said<<",\"heard\":"<<k.heard<<",\"given\":"<<k.given
           <<",\"repaired\":"<<k.repaired<<",\"level_ups\":"<<k.levelUps<<",\"credits\":"<<k.credits<<",\"players\":"<<r.supply.parties()<<"}";}
+        {auto& k=r.rideCount;auto v3=[](const std::array<double,3>& a){std::ostringstream x;x<<std::setprecision(9)<<"["<<a[0]<<","<<a[1]<<","<<a[2]<<"]";return x.str();};
+         o<<",\"rider\":{\"riding\":"<<(r.rider.riding()?"true":"false")<<",\"seated\":"<<(r.riderSeated?"true":"false")<<",\"vehicle_type\":"<<r.riderType
+          <<",\"place_seat\":"<<(r.heldSeat?"true":"false")<<",\"seated_count\":"<<k.seated<<",\"stood\":"<<k.stood<<",\"reseats\":"<<k.reseats<<",\"set_downs\":"<<k.setDowns
+          <<",\"set_down_tries\":"<<k.setDownTries<<",\"last_resorts\":"<<k.lastResorts<<",\"set_down_at\":"<<v3(k.setDownAt)<<",\"kept_out\":"<<k.keptOut
+          <<",\"pushes\":"<<k.pushes<<",\"push_refused\":"<<k.pushRefused<<",\"porter\":"<<v3(r.riderHere)<<",\"vehicles\":"<<(r.fleet?r.fleet->size():0);
+#ifdef MOD_FAKE_NETWORK
+         o<<",\"fake_is_vehicle\":"<<(r.fakeIsVehicle?"true":"false")<<",\"fake_vehicle_type\":"<<r.fakeVehicleType<<",\"fake_mover\":"<<int(r.fakeMover)<<",\"fake_vehicles\":"<<r.fakeVehicles.size();
+#endif
+         o<<"}";}
         o<<",\"group_rescue\":{\"on\":"<<(r.config.groupRescue&&r.crowd?"true":"false")<<",\"asked\":"<<r.rescueAsked<<",\"given\":"<<r.rescueGiven
          <<",\"received\":"<<r.rescueReceived<<",\"refused\":"<<r.rescueRefused<<"}";
         o<<",\"gestures\":{\"on\":"<<(r.config.gestures?"true":"false")<<",\"asked\":"<<r.gesturesRequested<<",\"refused\":"<<r.gesturesRefused
