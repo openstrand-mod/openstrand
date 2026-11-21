@@ -128,11 +128,25 @@ build/coop-world.exe: $(SERVER) | build
 # The swarm of stand-in players (mod/swarm.cpp) talks to the built server over real sockets.
 ../mod/build/coop-swarm: FORCE
 	$(MAKE) -C ../mod build/coop-swarm
+# Group features together on one accelerated clock. Long workload is opt-in; test runs ten players briefly.
+SWARM_SOURCES := swarm_test.cpp swarm.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp relay.cpp ../core/core.cpp identity.cpp signatures.cpp $(MONO)
+build/swarm-test: swarm.h $(SWARM_SOURCES) $(SERVER) ../core/core.h ../core/build_id.h | build
+	$(CXX) $(FLAGS) $(SWARM_SOURCES) -o $@
+# README "Many players at once": 30 stand-ins for three simulated minutes, once per seed.
+SWARM_SEEDS ?= 713 1 2
+swarm-test: build/swarm-test
+	for seed in $(SWARM_SEEDS); do ./build/swarm-test --seed $$seed $(SWARM_ARGS) || exit 1; done
+# Two full runs at once under make -j2, for recording a repeatable calibration under shared CPU load.
+swarm-measure: swarm-measure-1 swarm-measure-2
+swarm-measure-1 swarm-measure-2: build/swarm-test
+	./build/swarm-test --measure
+.PHONY: swarm-test swarm-measure swarm-measure-1 swarm-measure-2
 FORCE:
 build/link-events-test: link_events_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) link_events_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 
-test: build/ziplines-test build/link-events-test build/link-signals-test build/dashboard-test build/structure-social-test build/chat-test build/map-test build/pins-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/lostcargo-test build/lockers-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/vehicles-test build/together-test build/built-test build/signs-test build/ban-test build/footpaths-test build/challenges-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/coop-world ../mod/build/coop-swarm build/collection-test build/collections-test build/handover-test
+test: board-test build/swarm-test build/ziplines-test build/link-events-test build/link-signals-test build/dashboard-test build/structure-social-test build/chat-test build/map-test build/pins-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/lostcargo-test build/lockers-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/vehicles-test build/together-test build/built-test build/signs-test build/ban-test build/footpaths-test build/challenges-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/coop-world ../mod/build/coop-swarm build/collection-test build/collections-test build/handover-test
+	./build/swarm-test --players 10 --seconds 20
 	./build/ziplines-test
 	./build/dashboard-test
 	./build/identity-test
@@ -233,3 +247,20 @@ test: voidouts-test
 .PHONY: voidouts-test
 
 $(addprefix build/,world-test policy-test curate-test highway-test names-test link-test): voidouts.h
+BOARD_SOURCES = board_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+build/board-test: $(BOARD_SOURCES) board.h world.h front.h json.h | build
+	$(CXX) $(FLAGS) $(BOARD_SOURCES) -o $@
+board-test: build/board-test
+	./build/board-test
+	python3 -B ../mod/mutants.py --sources "$(BOARD_SOURCES)" --prefix build/mutant-board- BOARD_OTHERS BOARD_OFF BOARD_FOREVER BOARD_TOKEN
+.PHONY: board-test
+COLOURS_SOURCES = colours_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+build/colours-test: $(COLOURS_SOURCES) world.h colours.h | build
+	$(CXX) $(FLAGS) $(COLOURS_SOURCES) -o $@
+colours-test: build/colours-test
+	./build/colours-test
+	python3 -B ../mod/mutants.py --sources "$(COLOURS_SOURCES)" --prefix build/mutant-colours- COLOURS_JOIN COLOURS_CHOICE COLOURS_SAVE COLOURS_TOKEN COLOURS_STALE COLOURS_UNIQUE
+.PHONY: colours-test
+test: colours-test
+
+build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/coop-world build/coop-world-linux build/coop-world.exe: colours.h

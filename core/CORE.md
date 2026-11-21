@@ -750,6 +750,13 @@ percent, its low 24 bits the offer's serial). Both name one player, never nobody
 like: an offer only within `RescueReachMetres` (8), an answer within `LikeReachMetres`. `takeSignals()` keeps them only
 for the player named, as a like. A server from before them refuses both kinds as out of range; other kinds between and
 after are refused (`signalKindKnown`).
+Carrying another player (`mod/README.md`, "Carrying another player in group play"; kinds 73 to 76 are kept for it) adds
+four kinds to the same messages: 73 CarryAsk (the carrier names the player to carry), 74 CarryAccept (that player's game
+agrees), 75 CarryEnd (either side; the serial's high byte says why, its low 24 bits are the carry's serial) and 76
+CarryHold (the carrier's heartbeat). Each names one player, never nobody or the sender (`signalTargeted`), and is passed
+like a like: an ask only within `CarryReachMetres` (8), the rest within `LikeReachMetres`. `takeSignals()` keeps them only
+for the player named. A server from before them refuses the kinds as out of range; other kinds between and after are
+refused (`signalKindKnown`).
 
 **Odradek scans (kind 69; 69..72 reserved).** A scan (`mod/README.md`, "Odradek scans in group play") is a SIGNAL or
 SIGNALLED of kind 69 whose 44 bytes are a ping's (target 0, place: where the porter scanned) followed by a tail: u16 marks

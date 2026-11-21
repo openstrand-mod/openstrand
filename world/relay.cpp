@@ -615,9 +615,10 @@ void Relay::mark(Player& s,const bc::Mark& k,uint64_t now){
 
 // ---- Pings and likes (README.md, "Pings and likes") ------------------------------------------------------------------
 // A ping to the players near who are shown the sender; a like to the one player it names, while he is near, shown the
-// sender and within LikeReachMetres of where the server has him; blood for a downed or caught player the same way within
-// RescueReachMetres, and its answer as a like. The rate is per player, every kind together. An Odradek scan (kind Scan,
-// with what it marked; README.md "Odradek scans") goes where a ping goes, under the same rate, and stays on this server.
+// sender and within LikeReachMetres of where the server has him; blood for a downed or caught player and a carry's ask
+// the same way within RescueReachMetres and CarryReachMetres, their other messages as a like. The rate is per player,
+// every kind together. An Odradek scan (kind Scan, with what it marked; README.md "Odradek scans") goes where a ping
+// goes, under the same rate, and stays on this server.
 void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
     if(s.link)return;
     auto refuse=[&]{++stats_.signalsRefused;};
@@ -658,7 +659,8 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
             if(!l.up||!l.exported.count(s.id))continue;
             auto c=presence::encodeSignal(out);linkSend(l,presence::Type::Signal,c.data(),c.size());++l.stats.signalsOut;}
         return;}
-    // A like, or blood for a downed or caught player (BloodGive) and his game's answer (BloodGiven): one named player.
+    // A like, blood for a downed or caught player (BloodGive) and his game's answer (BloodGiven), or a carry's messages
+    // (an ask within CarryReachMetres): one named player.
 #ifdef MUTANT_STATS_RELAY_LIKE
     if(config_.liked&&k.kind==bc::SignalKind::Like)config_.liked(s.id,k.target,k.serial);   // the mutant: counted before it is accepted
 #endif
@@ -677,10 +679,12 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
         return;}
 #ifndef MUTANT_RELAY_SIGNAL_LIKE_ANY
     if(it==players_.end()||it->second.mode!=bc::Version||it->second.link||!s.nearby.count(k.target)||!it->second.shown.count(s.id))return refuse();
-#ifndef MUTANT_RELAY_RESCUE_REACH
-    const double reach=k.kind==bc::SignalKind::BloodGive?bc::RescueReachMetres:bc::LikeReachMetres;
+#if !defined(MUTANT_RELAY_RESCUE_REACH)&&!defined(MUTANT_RELAY_CARRY_REACH)
+    const double reach=k.kind==bc::SignalKind::BloodGive?bc::RescueReachMetres:k.kind==bc::SignalKind::CarryAsk?bc::CarryReachMetres:bc::LikeReachMetres;
+#elif defined(MUTANT_RELAY_RESCUE_REACH)
+    const double reach=k.kind==bc::SignalKind::CarryAsk?bc::CarryReachMetres:bc::LikeReachMetres;
 #else
-    const double reach=bc::LikeReachMetres;
+    const double reach=k.kind==bc::SignalKind::BloodGive?bc::RescueReachMetres:bc::LikeReachMetres;
 #endif
     if(apart(where(it->second),here)>reach)return refuse();
 #else

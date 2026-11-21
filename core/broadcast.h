@@ -87,6 +87,11 @@
 //                cargo: its item hash in the first four bytes, the rest zero)
 // SIGNALLED passes the tail on unchanged. The server passes a scan as it passes a ping (the players near who are shown the
 // sender, its place near where it has him, the same rate). An older server refuses kind 69 as out of range.
+// Carrying another player (mod/README.md "Carrying another player"; kinds 73..76 are reserved for it): CarryAsk (73)
+// names the player to carry and goes to him only while he is near, shown the sender and within CarryReachMetres of him;
+// CarryAccept (74, his game's answer), CarryEnd (75, either side; the serial's high byte says why) and CarryHold (76, the
+// carrier's heartbeat) name the other player and go under the like's rule (LikeReachMetres). Every kind counts against
+// the same rate as pings and likes. An older server refuses them as out of range.
 //
 // presence[52] is the core's PRESENCE frame (core.cpp) bytes 60..63 (flags, action, phase) and 72..119 (position,
 // velocity, yaw, health, stamina, the BYE reason and reserved byte, the vehicle block): the receiver rebuilds the
@@ -121,14 +126,16 @@ constexpr double RescueReachMetres=8;   // the mod's key reaches 3 m; the rest i
 constexpr size_t ScanHeader=48,ScanMarkSize=32,ScanMarksMax=32;   // a scan's datagram: at most 1072 bytes
 constexpr uint16_t ScanRangeMax=1000;
 constexpr double ScanSlackMetres=50;   // a mark a little beyond the range: what the wave reached moves a little
+constexpr double CarryReachMetres=8;    // the mod's key reaches 3 m; the rest is movement between two presence updates
 constexpr uint16_t FightRadiusMax=1000;
 constexpr uint8_t FightVisitorsMax=32;
 enum class Type : uint8_t { Hello=1, Welcome, Refused, Roster, Publish, Frame, State, Share, Fetch, Bye, Fight, Offer, Join, Status, Post, Deliver, Mark, Marked, Signal, Signalled };
 constexpr uint8_t TypeLast=uint8_t(Type::Signalled);
-enum class SignalKind : uint8_t { Ping=1, Like=2, BloodGive=61, BloodGiven=62, Scan=69 };
+enum class SignalKind : uint8_t { Ping=1, Like=2, BloodGive=61, BloodGiven=62, Scan=69, CarryAsk=73, CarryAccept=74, CarryEnd=75, CarryHold=76 };
 constexpr uint8_t SignalKindLast=uint8_t(SignalKind::Like);   // the contiguous kinds; signalKindKnown has every kind
-inline bool signalKindKnown(uint8_t k){return (k>=1&&k<=SignalKindLast)||k==uint8_t(SignalKind::BloodGive)||k==uint8_t(SignalKind::BloodGiven)||k==uint8_t(SignalKind::Scan);}
-// A signal for one named player (a like, a transfusion and its answer), not for everyone near (a ping, a scan).
+inline bool signalKindKnown(uint8_t k){return (k>=1&&k<=SignalKindLast)||k==uint8_t(SignalKind::BloodGive)||k==uint8_t(SignalKind::BloodGiven)||k==uint8_t(SignalKind::Scan)
+                                              ||(k>=uint8_t(SignalKind::CarryAsk)&&k<=uint8_t(SignalKind::CarryHold));}
+// A signal for one named player (a like, a transfusion and its answer, a carry's messages), not for everyone near (a ping, a scan).
 inline bool signalTargeted(SignalKind k){return k!=SignalKind::Ping&&k!=SignalKind::Scan;}
 enum class ScanMarkKind : uint8_t { Bt=1, Cargo=2 };
 constexpr uint8_t ScanMarkKindLast=uint8_t(ScanMarkKind::Cargo);

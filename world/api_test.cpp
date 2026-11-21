@@ -38,16 +38,16 @@ static void policy(){
     CHECK(!p.has("online"));                                   // no relay has spoken: the policy does not guess
     {std::vector<std::string> on={"","Ann"};for(int i=0;i<70;++i)on.push_back("P");s.w.setOnline(on);auto o=s.doc(s.get("policy")).get("online");
      CHECK(o.get("count").integer()==72&&o.get("names").items().size()==64&&o.get("names").items()[0].string()=="Ann");s.w.setOnline({});CHECK(s.doc(s.get("policy")).get("online").get("count").integer()==0);}
-    auto& settings=p.get("settings").items();CHECK(settings.size()==33);
+    auto& settings=p.get("settings").items();CHECK(settings.size()==34);
     for(auto& item:settings)CHECK(item.get("text").string().size()>20&&item.get("value").string()==item.get("preset").string());
-    CHECK(settings.size()==33&&settings[1].get("key").string()=="build"&&settings[1].get("text").string()=="What any player builds here may be shared with the others.");
+    CHECK(settings.size()==34&&settings[1].get("key").string()=="build"&&settings[1].get("text").string()=="What any player builds here may be shared with the others.");
     Server pub("public",{"limit=50"});
     auto q=pub.doc(pub.get("policy"));auto& qs=q.get("settings").items();
-    CHECK(q.get("preset").string()=="public"&&qs.size()==33&&qs[1].get("value").string()=="members"&&qs[3].get("value").string()=="50"&&qs[3].get("preset").string()=="200");
-    CHECK(qs.size()==33&&qs[3].get("text").string().find("At most 50 of your objects")==0&&qs[2].get("text").string().find("owner's review")!=std::string::npos&&qs[4].get("text").string().find("remnant")!=std::string::npos);
+    CHECK(q.get("preset").string()=="public"&&qs.size()==34&&qs[1].get("value").string()=="members"&&qs[3].get("value").string()=="50"&&qs[3].get("preset").string()=="200");
+    CHECK(qs.size()==34&&qs[3].get("text").string().find("At most 50 of your objects")==0&&qs[2].get("text").string().find("owner's review")!=std::string::npos&&qs[4].get("text").string().find("remnant")!=std::string::npos);
     Server solo("solo");solo.signIn("a","A");auto r=solo.doc(solo.get("policy"));
     CHECK(r.get("players").get("count").integer()==1&&r.get("players").get("limit").integer()==1&&r.get("settings").items()[5].get("text").string()=="One player only: a personal archive. It has 1 now.");
-    for(const char* k:{"join","build","accept_offers","limit","withdrawal","players","offer_builds","offer_old","order","per_builder","spread","identity","near_cap","challenges","import","import_cost","lockers","together","test_mode","dashboard","voice"})CHECK(settingText(k,"x",0).size()>20);
+    for(const char* k:{"join","build","accept_offers","limit","withdrawal","players","offer_builds","offer_old","order","per_builder","spread","identity","near_cap","challenges","import","import_cost","lockers","together","test_mode","dashboard","voice","board"})CHECK(settingText(k,"x",0).size()>20);
     CHECK(settingText("players",std::to_string(MaxAccounts),3)=="Any number of players. It has 3 now."&&settingText("players","40",3)=="At most 40 players. It has 3 now."&&settingText("players","1",1)=="One player only: a personal archive. It has 1 now.");
     CHECK(settingText("test_mode","on",0)=="Test mode: unlimited materials (U), stamina and blood for everyone here. For testing: the game does not play as it should."&&settingText("test_mode","off",0).find("No test mode")==0);
     CHECK(settingText("voice","on",0).find("30 m")!=std::string::npos&&settingText("voice","off",0).find("off")!=std::string::npos);

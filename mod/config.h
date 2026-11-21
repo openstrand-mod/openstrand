@@ -16,6 +16,7 @@ struct TestMode { bool on=false;unsigned materialsKey=0;bool stamina=false,blood
 // Escape, Enter and modifiers; the partner's passenger and catch-up keys are checked against the config's own values.
 bool testKeyRefused(unsigned vk);
 struct Config {
+    bool playerColours=false;
     unsigned slot=0, peerSlot=1;
     std::string role="none", progressMismatch="warn", joinMove="log", peer, nickname, provider, fault="none", bind;   // bind: local IPv4 for a non-loopback peer (empty = the route's)
     uint32_t peerAddress=0x7f000001, bindAddress=0;                       // host byte order; 0 = choose the route's local address
@@ -125,6 +126,8 @@ struct Config {
     bool groupScan=false;        // group_scan: this porter's Odradek scans sent to the players near, theirs told and shown (groupscan.h)
     bool groupTogether=false;    // group_together: deliveries made with players near credited through the server (together.h)
     bool groupRoster=false;      // group_roster: hold O for the player list, [ and ] watch a player (roster.h)
+    bool groupBoard=false;       // group_board: read-only delivery summaries on the server/player page (board.h)
+    bool groupCarry=false;       // group_carry: H carries a player near who is down or caught; his game holds him at the carrier's back (carryplayer.h)
     bool groupOrders=false;      // group_orders: standard orders taken together by the players at one terminal, through the server (grouporders.h)
     bool groupRoads=false;       // group_roads: the others' paver materials the server names given into this game's pavers (roadshare.h)     // group_enemies: MULEs down and camps alarmed shared through the server (groupevents.h)      // others_carts: the floating carriers other players tow, sent and shown (carts.h)   // others_vehicles: other players' trucks and bikes shown, and ridden along (othervehicles.h)   // group_cargo: cargo set down shared through the server (groupcargo.h)
     bool groupMaterials=false;   // group_materials: materials and repairs put into structures shared through the server (groupsupply.h)

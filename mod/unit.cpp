@@ -53,6 +53,9 @@ int main() {
     auto gameBase=good;gameBase.replace(gameBase.find("synthetic"),9,"game");
     auto game=withKeys(gameBase,"\"self_tick\":true,"+pin);
     auto parsed=mod::parseConfig(game);assert(parsed.selfTick&&!parsed.discovery&&parsed.presenceLogMaxMiB==8&&parsed.provider=="game");
+    assert(!mod::parseConfig(good).playerColours);
+    assert(refused(withKeys(good,"\"player_colours\":true")));
+    assert(refused(withKeys(good,"\"player_colours\":1")));
     assert(!mod::parseConfig(good).joinAtHost&&mod::parseConfig(good).progressMismatch=="warn");
     assert(mod::parseConfig(withKeys(good,"\"progress_mismatch\":\"refuse\"")).progressMismatch=="refuse");
     assert(refused(withKeys(good,"\"progress_mismatch\":\"ignore\"")));
@@ -137,6 +140,9 @@ int main() {
      assert(mod::parseConfig(withKeys(o,"\"others_gear\":false,\"others_carry\":0")).othersCarry==0);
      // Pings and likes (grouppings.h): off by default; group play over the broadcast relay with others shown.
      auto relayed=withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\"");
+     auto coloured=withKeys(relayed,"\"online_server\":\"http://10.1.2.3:8090/auth/ds\",\"strand_token\":\"pass123\",\"player_colours\":true");
+     assert(mod::parseConfig(coloured).playerColours);
+     assert(refused(withKeys(relayed,"\"player_colours\":true")));
      assert(!mod::parseConfig(relayed).groupPings&&mod::parseConfig(withKeys(relayed,"\"group_pings\":true")).groupPings);
      assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_pings\":true")));   // pairs
      assert(refused(withKeys(o,"\"group_pings\":true"))&&refused(withKeys(relayed,"\"group_pings\":1")));                          // no relay; not a bool
@@ -179,7 +185,12 @@ int main() {
       assert(refused(withKeys(relayed,"\"group_roster\":1")));
       assert(mod::parseConfig(withKeys(relayed,"\"group_roster\":true,\"online_server\":\"http://10.1.2.3:49100/w1/auth/ds\",\"strand_token\":\"t0ken\"")).groupRoster);   // its far players: the server's map list with the token
       assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_roster\":true")));   // pairs
-      assert(refused(withKeys(o,"\"group_roster\":true")));}}                                                                   // no relay
+      assert(refused(withKeys(o,"\"group_roster\":true")));}                                                                   // no relay
+     // Carrying another player (carryplayer.h): off by default; the same group play.
+     {assert(!mod::parseConfig(relayed).groupCarry&&mod::parseConfig(withKeys(relayed,"\"group_carry\":true")).groupCarry);
+      assert(refused(withKeys(relayed,"\"group_carry\":1")));
+      assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_carry\":true")));   // pairs
+      assert(refused(withKeys(o,"\"group_carry\":true")));}}                                                                     // no relay
     // Gestures (gestures.h): off by default; the game thread, puppet_probe and the mirrored animation controls.
     {assert(!mod::parseConfig(probe).gestures&&mod::parseConfig(withKeys(probe,"\"gestures\":true")).gestures);
      assert(refused(withKeys(threaded,"\"gestures\":true"))&&refused(withKeys(probe,"\"gestures\":true,\"partner_animation\":false")));
@@ -301,6 +312,8 @@ int main() {
       assert(refused(withKeys(online,"\"parked_vehicles\":true"))&&refused(withKeys(game,"\"parked_vehicles\":true")));
       assert(!mod::parseConfig(withKeys(online,"\"parked_vehicles\":false")).parkedVehicles);
       // Orders taken together (grouporders.h): group play with the notice token only, never beside a partner.
+      assert(!mod::parseConfig(token).groupBoard&&mod::parseConfig(withKeys(token,"\"group_board\":true")).groupBoard);
+      assert(refused(withKeys(online,"\"group_board\":true"))&&refused(withKeys(game,"\"group_board\":true")));
       assert(!mod::parseConfig(token).groupOrders&&mod::parseConfig(withKeys(token,"\"group_orders\":true")).groupOrders);
       assert(refused(withKeys(online,"\"group_orders\":true"))&&refused(withKeys(game,"\"group_orders\":true")));
       assert(mod::parseConfig(withKeys(online,"\"group_roads\":true")).groupRoads&&refused(withKeys(game,"\"group_roads\":true")));
