@@ -125,9 +125,9 @@ constexpr uint16_t FightRadiusMax=1000;
 constexpr uint8_t FightVisitorsMax=32;
 enum class Type : uint8_t { Hello=1, Welcome, Refused, Roster, Publish, Frame, State, Share, Fetch, Bye, Fight, Offer, Join, Status, Post, Deliver, Mark, Marked, Signal, Signalled };
 constexpr uint8_t TypeLast=uint8_t(Type::Signalled);
-enum class SignalKind : uint8_t { Ping=1, Like=2, BloodGive=61, BloodGiven=62, Scan=69 };
+enum class SignalKind : uint8_t { Ping=1, Like=2, BloodGive=61, BloodGiven=62, Scan=69, PullFree=125, PullHelped=126, PullOrBlood=127 };
 constexpr uint8_t SignalKindLast=uint8_t(SignalKind::Like);   // the contiguous kinds; signalKindKnown has every kind
-inline bool signalKindKnown(uint8_t k){return (k>=1&&k<=SignalKindLast)||k==uint8_t(SignalKind::BloodGive)||k==uint8_t(SignalKind::BloodGiven)||k==uint8_t(SignalKind::Scan);}
+inline bool signalKindKnown(uint8_t k){return (k>=1&&k<=SignalKindLast)||k==uint8_t(SignalKind::BloodGive)||k==uint8_t(SignalKind::BloodGiven)||k==uint8_t(SignalKind::Scan)||k==125||k==126||k==127;}
 // A signal for one named player (a like, a transfusion and its answer), not for everyone near (a ping, a scan).
 inline bool signalTargeted(SignalKind k){return k!=SignalKind::Ping&&k!=SignalKind::Scan;}
 enum class ScanMarkKind : uint8_t { Bt=1, Cargo=2 };

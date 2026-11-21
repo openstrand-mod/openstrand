@@ -579,11 +579,11 @@ static void signalsTest(){
     {   // Blood for a downed or caught player (kinds 61 and 62): each names one player, never nobody or the sender; the
         // kinds between and after are refused; taken only by the player named.
         Signal g;g.player=5;g.kind=SignalKind::BloodGive;g.serial=0x19000007;g.target=6;g.place={1,2,3};
-        for(auto kind:{SignalKind::BloodGive,SignalKind::BloodGiven}){g.kind=kind;auto b=encodeSignal(g);Message m;
+        for(auto kind:{SignalKind::BloodGive,SignalKind::BloodGiven,SignalKind::PullFree,SignalKind::PullHelped,SignalKind::PullOrBlood}){g.kind=kind;auto b=encodeSignal(g);Message m;
             CHECK(b[16]==uint8_t(kind)&&parseBuffer(b,m)==WireError::None&&m.signal.kind==kind&&m.signal.target==6&&m.signal.serial==0x19000007);
             auto v=b;for(size_t i=24;i<32;++i)v[i]=0;CHECK(parseBuffer(v)==WireError::Range);           // names somebody
             v=b;v[24]=5;CHECK(parseBuffer(v)==WireError::Range);}                                       // not the sender
-        {auto b=encodeSignal(g);for(uint8_t k:{uint8_t(60),uint8_t(63),uint8_t(64),uint8_t(255)}){auto v=b;v[16]=k;CHECK(parseBuffer(v)==WireError::Range);}}
+        {auto b=encodeSignal(g);for(uint8_t k:{uint8_t(60),uint8_t(63),uint8_t(64),uint8_t(124),uint8_t(128),uint8_t(129),uint8_t(255)}){auto v=b;v[16]=k;CHECK(parseBuffer(v)==WireError::Range);}}
         CHECK(uint8_t(SignalKind::BloodGive)==61&&uint8_t(SignalKind::BloodGiven)==62&&!signalTargeted(SignalKind::Ping)&&signalTargeted(SignalKind::BloodGive));
         g.target=0;CHECK(throws([&]{encodeSignal(g);}));
         Bench t;t.online();t.roster({{true,2,"Ann"}});
