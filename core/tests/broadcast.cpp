@@ -178,6 +178,8 @@ static void wire(){
      for(auto x:{encode(g),encode(o),encode(j),encode(st),encodePost(q),encodeDeliver(q)})samples.push_back(x);}
     {Mark k;k.player=5;k.mark=0x12300001;samples.push_back(encodeMark(k));samples.push_back(encodeMarked(k));}
     {Signal g;g.player=5;g.serial=3;g.place={1,2,3};samples.push_back(encodeSignal(g));g.kind=SignalKind::Like;g.target=6;samples.push_back(encodeSignalled(g));}
+    {Signal g;g.player=5;g.serial=3;g.place={1,2,3};g.kind=SignalKind::Scan;g.range=90;g.marks.resize(2);g.marks[1].kind=ScanMarkKind::Cargo;g.marks[1].place={4,5,6};
+     samples.push_back(encodeSignal(g));samples.push_back(encodeSignalled(g));}
     for(auto& s:samples){
         for(size_t n=0;n<s.size();++n){Message m;CHECK(parse(s.data(),n,m)!=WireError::None);}
         auto more=s;more.push_back(0);CHECK(parseBuffer(more)!=WireError::None);
@@ -592,8 +594,61 @@ static void signalsTest(){
         CHECK(got.size()==2&&got[0].kind==SignalKind::BloodGive&&got[0].serial==23&&got[1].kind==SignalKind::BloodGiven&&got[1].serial==24&&t.client.counters().signalRefused==2);}
 }
 
+// Odradek scans: kind 69 with its marks after the ping's bytes, byte for byte, refused when bad; the player's side sends
+// one under the signals' rate and keeps the others' scans apart from pings and likes.
+static void scansTest(){
+    Signal g;g.player=0x1122334455667788ull;g.kind=SignalKind::Scan;g.serial=9;g.place={100,2,-50};g.range=150;
+    g.marks.resize(3);
+    g.marks[0].kind=ScanMarkKind::Bt;g.marks[0].place={150.25,3,-60};for(uint8_t i=0;i<16;++i)g.marks[0].id[i]=uint8_t(0xa0+i);
+    g.marks[1].kind=ScanMarkKind::Bt;g.marks[1].place={-90,2,-50};   // 190 m: within range and slack
+    g.marks[2].kind=ScanMarkKind::Cargo;g.marks[2].place={101,2,-49};g.marks[2].id[0]=0x78;g.marks[2].id[3]=0x12;
+    CHECK(uint8_t(SignalKind::Scan)==69&&ScanHeader==48&&ScanMarkSize==32&&ScanHeader+ScanMarkSize*ScanMarksMax<=MaxDatagram);
+    for(auto b:{encodeSignal(g),encodeSignalled(g)}){
+        CHECK(b.size()==ScanHeader+3*ScanMarkSize&&b[16]==69&&get(b,24,8)==0&&get(b,44,2)==3&&get(b,46,2)==150);
+        CHECK(b[48]==1&&get(b,49,3)==0&&int32_t(uint32_t(get(b,52,4)))==15025&&b[64]==0xa0&&b[79]==0xaf&&b[48+64]==2&&b[48+64+16]==0x78);
+        Message m;CHECK(parseBuffer(b,m)==WireError::None&&m.signal.kind==SignalKind::Scan&&m.signal.range==150&&m.signal.marks.size()==3&&m.signal.serial==9);
+        if(m.signal.marks.size()==3){auto& k=m.signal.marks;
+            CHECK(k[0].kind==ScanMarkKind::Bt&&k[0].id==g.marks[0].id&&std::fabs(k[0].place[0]-150.25)<1e-6&&k[1].place[0]==-90);
+            CHECK(k[2].kind==ScanMarkKind::Cargo&&k[2].id==g.marks[2].id&&k[2].place[2]==-49);}
+        auto v=b;v.push_back(0);CHECK(parseBuffer(v)==WireError::Length);                      // one byte more
+        v=b;v.pop_back();CHECK(parseBuffer(v)==WireError::Length);                             // one byte less
+        v=b;v[44]=4;CHECK(parseBuffer(v)==WireError::Length);                                  // a count the marks do not fill
+        v=b;v[44]=uint8_t(ScanMarksMax+1);CHECK(parseBuffer(v)==WireError::Range);             // too many
+        v=b;v[46]=v[47]=0;CHECK(parseBuffer(v)==WireError::Range);                             // range 0
+        v=b;v[46]=0xe9;v[47]=0x03;CHECK(parseBuffer(v)==WireError::Range);                     // range 1001
+        v=b;v[48]=0;CHECK(parseBuffer(v)==WireError::Range);v[48]=3;CHECK(parseBuffer(v)==WireError::Range);   // mark kind
+        v=b;v[50]=1;CHECK(parseBuffer(v)==WireError::Reserved);
+        v=b;v[24]=1;CHECK(parseBuffer(v)==WireError::Range);                                   // a scan names nobody
+        v=b;v[55]=0x01;CHECK(parseBuffer(v)==WireError::Range);                                // a mark 167 km away: beyond its reach
+        Buffer ping(b.begin(),b.begin()+SignalSize);CHECK(parseBuffer(ping)==WireError::Length);}   // a scan without its tail
+    {   // A mark beyond the range and the slack, or with a scan of no range, is no scan; marks on a ping are no ping.
+        auto h=g;h.marks[1].place={-101,2,-50};CHECK(throws([&]{encodeSignal(h);}));
+        h=g;h.range=0;CHECK(throws([&]{encodeSignal(h);}));
+        h=g;h.marks.resize(ScanMarksMax+1);CHECK(throws([&]{encodeSignal(h);}));
+        h=g;h.kind=SignalKind::Ping;CHECK(throws([&]{encodeSignal(h);}));
+        h=g;h.marks.clear();{auto b=encodeSignal(h);Message m;CHECK(b.size()==ScanHeader&&parseBuffer(b,m)==WireError::None&&m.signal.marks.empty());}
+        h=g;h.marks.resize(ScanMarksMax);for(auto& k:h.marks)k.place=h.place;{auto b=encodeSignal(h);CHECK(b.size()==ScanHeader+ScanMarkSize*ScanMarksMax&&parseBuffer(b)==WireError::None);}}
+    {   // Sending: offline nothing; online one, under the signals' rate (a ping right after it waits); signal() takes no scan.
+        Bench t;CHECK(!t.client.scan(1,g.place,150,g.marks,t.now)&&t.take(Type::Signal).empty());
+        t.online();CHECK(!t.client.signal(SignalKind::Scan,1,0,g.place,t.now)&&t.take(Type::Signal).empty());
+        CHECK(!t.client.scan(1,g.place,0,g.marks,t.now)&&t.take(Type::Signal).empty());
+        CHECK(t.client.scan(1,g.place,150,g.marks,t.now));
+        auto sent=t.take(Type::Signal);CHECK(sent.size()==1&&sent[0].signal.kind==SignalKind::Scan&&sent[0].signal.player==1&&sent[0].signal.marks.size()==3);
+        CHECK(!t.client.signal(SignalKind::Ping,2,0,{0,0,0},t.now+100)&&!t.client.scan(3,g.place,150,{},t.now+100));}
+    {   // Receiving: from a player in the roster, apart from pings and likes; strangers and himself nothing; kept at most ScanNewsMax.
+        Bench t;t.online();t.roster({{true,2,"Ann"}});
+        auto scanned=[&](uint64_t source,uint32_t serial){auto k=g;k.player=source;k.serial=serial;auto b=encodeSignalled(k);t.client.receive(b.data(),b.size(),t.now);};
+        scanned(2,11);scanned(9,12);scanned(1,13);
+        {Signal k;k.player=2;k.serial=14;k.place={5,6,7};auto b=encodeSignalled(k);t.client.receive(b.data(),b.size(),t.now);}
+        auto got=t.client.takeScans();auto pings=t.client.takeSignals();
+        CHECK(got.size()==1&&got[0].source==2&&got[0].name=="Ann"&&got[0].serial==11&&got[0].range==150&&got[0].marks.size()==3&&got[0].place[2]==-50);
+        CHECK(pings.size()==1&&pings[0].kind==SignalKind::Ping&&pings[0].serial==14);
+        for(unsigned i=0;i<ScanNewsMax+5;++i)scanned(2,100+i);
+        CHECK(t.client.takeScans().size()==ScanNewsMax&&t.client.takeSignals().empty());}
+}
+
 int main(){
-    wire();clockAndRoster();entries();state();publishing();soloStats();interpolation();fights();marks();signalsTest();
+    wire();clockAndRoster();entries();state();publishing();soloStats();interpolation();fights();marks();signalsTest();scansTest();
     if(failures)return 1;
     std::puts("broadcast tests passed");return 0;
 }

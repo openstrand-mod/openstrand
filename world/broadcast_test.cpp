@@ -538,8 +538,36 @@ static void rescueRelay(){
     {auto n=a.client->takeSignals();CHECK(n.size()==1&&n[0].source==2&&n[0].kind==bc::SignalKind::BloodGiven&&n[0].serial==0x19000007);}
 }
 
+// Odradek scans: a scan goes where a ping goes (the players near who are shown the sender), with its marks unchanged,
+// under the signals' rate; never to a player it does not reach, and not taken as a like.
+static void scansRelay(){
+    Sim s;
+    auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{10,0,0});auto& c=s.add(3,"Cy",{20,0,0},buildOf(1),ds::GameBuild,bc::Show::Nobody);
+    auto& d=s.add(4,"Di",{1000,0,0});auto& e=s.add(5,"Ed",{0,0,80});
+    s.run(1000);CHECK(b.sees(1)&&e.sees(1)&&s.relay->shows(2,1)&&!s.relay->shows(3,1)&&!s.relay->areNear(4,1));
+    s.clear();
+    std::vector<bc::ScanMark> marks(3);
+    marks[0].kind=bc::ScanMarkKind::Bt;marks[0].place={30,1,4};marks[0].id[0]=0xab;marks[0].id[15]=0xcd;
+    marks[1].kind=bc::ScanMarkKind::Bt;marks[1].place={-40,0,9};marks[1].id[3]=7;
+    marks[2].kind=bc::ScanMarkKind::Cargo;marks[2].place={5,0,-12.5};marks[2].id[0]=0x44;
+    CHECK(a.client->scan(1,{3,1,4},120,marks,a.clock(s.now)));s.step(10);
+    CHECK(b.count(bc::Type::Signalled)==1&&e.count(bc::Type::Signalled)==1&&c.count(bc::Type::Signalled)==0&&d.count(bc::Type::Signalled)==0&&a.count(bc::Type::Signalled)==0);
+    for(auto* p:{&b,&e}){
+        CHECK(p->client->takeSignals().empty());   // not a ping, and never a like
+        auto n=p->client->takeScans();
+        CHECK(n.size()==1&&n[0].source==1&&n[0].name=="Ann"&&n[0].serial==1&&n[0].range==120&&n[0].place[0]==3&&n[0].marks.size()==3);
+        if(n.size()==1&&n[0].marks.size()==3){auto& m=n[0].marks;
+            CHECK(m[0].kind==bc::ScanMarkKind::Bt&&m[0].id[0]==0xab&&m[0].id[15]==0xcd&&m[0].place[0]==30&&m[1].place[0]==-40&&m[1].id[3]==7);
+            CHECK(m[2].kind==bc::ScanMarkKind::Cargo&&m[2].place[2]==-12.5&&m[2].id[0]==0x44);}}
+    // Under the signals' rate: within 500 ms of the last one, not sent.
+    CHECK(!a.client->scan(2,{3,1,4},120,{},a.clock(s.now)+100));
+    // A scan 400 m from where the server has her is refused, as a ping would be.
+    s.step(600);{bc::Signal k;k.player=1;k.kind=bc::SignalKind::Scan;k.serial=3;k.place={400,0,0};k.range=100;s.raw(a.address,bc::encodeSignal(k));}
+    CHECK(b.count(bc::Type::Signalled)==1&&s.relay->stats().signalsRefused==1);
+}
+
 int main(){
-    marks();signalsRelay();rescueRelay();spots();
+    marks();signalsRelay();rescueRelay();scansRelay();spots();
     interest();teleport();shownState();senders();orderAndStamp();modesAndBuilds();batching();crowd();
     nearCap();nearHysteresis();showChoice();hundred();
     if(failures)return 1;
