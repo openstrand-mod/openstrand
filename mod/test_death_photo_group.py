@@ -3,6 +3,7 @@ world through the real `coop-world` relay:
   1. death_pose: Ann (`others_death_pose: true`) and Bob (default off) stand near Cee. Cee dies (`mod_test_set_vitals`):
      Ann's body for Cee enters collapsing (DeadPoseBit | DeadCollapseBit), then lying (DeadPoseBit only), while Bob
      keeps the default behaviour. When Cee is alive again, Ann's body hides (respawning) and reappears upright (alive).
+     death_in_event: the same through a real death's order: Cee's game event (PrivateRoom) starts before his Down.
   2. photo_mode: Ann and Bob stand near each other with gear. Ann enters Photo Mode (with `gameEvent` true); Bob's body
      stays shown and posed (not hidden or removed, gear intact). Even while Bob temporarily leaves range and Ann's pose
      flickers unavailable, Bob's body is not removed while paused; when Ann exits Photo Mode and Bob returns within the
@@ -76,6 +77,48 @@ def death_pose(library,world):
             for g in games:g.close()
             server.kill();server.wait()
 
+def death_in_event(library,world):
+    """A real death (live gn32): the dying game's death camera is a game event, so its presence says PrivateRoom (hidden)
+    before Down is raised. Ann (`others_death_pose`) still sees Cee collapse and lie where Cee was last seen, and when
+    Cee is alive again inside the respawn cutscene, Cee's body hides (respawning) and comes back upright (alive)."""
+    port,relay=free_port(),free_port(socket.SOCK_DGRAM)
+    server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+    games=[]
+    with tempfile.TemporaryDirectory() as folder:
+        try:
+            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            a=Game(folder,library,'Ann',(10,20,30),1,0,relay,{'others_death_pose':True})
+            cc=Game(folder,library,'Cee',(10,24,30),3,1,relay)
+            games=[a,cc]
+            for g in games:setup_extra_exports(g)
+            oracle(run(games,15,lambda:others(a.status())['shown']==1 and a.status()['death_pose']['stages'].get('3')=='alive'),
+                   ('Ann never saw Cee',others(a.status()),a.status()['death_pose']))
+            # Cee's death camera starts first (the event hides Cee from Ann), then Cee's game reads him dead.
+            cc.lib.mod_test_set_event(1)
+            oracle(run(games,5,lambda:others(a.status())['shown']==0),('Cee in an event stayed shown',others(a.status())))
+            cc.lib.mod_test_set_vitals(1,0)
+            oracle(run(games,6,lambda:a.status()['death_pose']['stages'].get('3')=='collapsing'
+                       and a.status()['death_pose']['actions'].get('3')==(DEAD_POSE_BIT|DEAD_COLLAPSE_BIT)),
+                   ('Ann never saw Cee collapsing in his own event',a.status()['death_pose'],others(a.status()),a.log()[-1200:]))
+            oracle(run(games,6,lambda:a.status()['death_pose']['stages'].get('3')=='lying'
+                       and a.status()['death_pose']['actions'].get('3')==DEAD_POSE_BIT and others(a.status())['shown']==1),
+                   ('Ann never saw Cee lying in his own event',a.status()['death_pose'],others(a.status()),a.log()[-1200:]))
+            # The Seam: Cee's presence moves away (still near for the relay); the body stays where Cee fell.
+            cc.place((40,24,30));run(games,1.5)
+            oracle(a.status()['death_pose']['stages'].get('3')=='lying' and others(a.status())['shown']==1,('Cee left the death spot',a.status()['death_pose']))
+            # Alive inside the respawn cutscene: hidden (respawning); the event over: upright again (alive).
+            cc.lib.mod_test_set_vitals(0,0)
+            oracle(run(games,6,lambda:a.status()['death_pose']['stages'].get('3')=='respawning' and others(a.status())['shown']==0),
+                   ('Cee alive in his event was not hidden as respawning',a.status()['death_pose'],others(a.status())))
+            cc.lib.mod_test_set_event(0)
+            oracle(run(games,10,lambda:a.status()['death_pose']['stages'].get('3')=='alive' and a.status()['death_pose']['respawns']>=1
+                       and others(a.status())['shown']==1),('Cee never came back alive',a.status()['death_pose'],others(a.status())))
+            log=a.log();lines=[log.find('DEATH player 3 '+stage) for stage in ('collapsing','lying','respawning','alive')]
+            oracle(min(lines)>=0 and lines==sorted(lines),('death lines missing or out of order',log[-1500:]))
+        finally:
+            for g in games:g.close()
+            server.kill();server.wait()
+
 def photo_mode(library,world):
     port,relay=free_port(),free_port(socket.SOCK_DGRAM)
     server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
@@ -129,14 +172,14 @@ def photo_mode(library,world):
             for g in games:g.close()
             server.kill();server.wait()
 
-PROPERTIES=dict(death_pose=death_pose,photo_mode=photo_mode)
+PROPERTIES=dict(death_pose=death_pose,death_in_event=death_in_event,photo_mode=photo_mode)
 if __name__=='__main__':
     world=str(Path(sys.argv[1]).resolve())
     if len(sys.argv)==4:
         PROPERTIES[sys.argv[3]](Path(sys.argv[2]).resolve(),world)
     else:
         for name,check in PROPERTIES.items():check(ROOT/'build/fake.so',world)
-        for mutant,prop in [('fake-death-pose-off.so','death_pose'),('fake-photo-hides.so','photo_mode')]:
+        for mutant,prop in [('fake-death-pose-off.so','death_pose'),('fake-death-pose-off.so','death_in_event'),('fake-photo-hides.so','photo_mode')]:
             r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build'/mutant),prop],capture_output=True,text=True,timeout=300)
             assert r.returncode==1 and 'death-photo-group oracle' in r.stderr,('SURVIVED '+mutant,r.returncode,r.stderr[-800:])
             print('KILLED',mutant)

@@ -630,8 +630,9 @@ struct Runtime final:ds::Transport {
 #endif
         mod::others::plan(shown,show,config.partnerPoses,config.partnerAnimation,othersPlan);
 #ifndef MOD_MUTANT_DEATH_POSE_OFF
+        // Not while this game loads or plays a cutscene: nobody is shown then, not even a player dying in his own event.
         if(config.othersDeathPose&&!photoGuard.paused())
-            deathPose.apply(shown,show,config.partnerPoses,now,othersPlan,[this](uint64_t id,mod::deathpose::Stage st){
+            deathPose.apply(shown,show&&!cache.gated,config.partnerPoses,now,othersPlan,[this](uint64_t id,mod::deathpose::Stage st){
                 note(("DEATH player "+std::to_string(id)+" "+mod::deathpose::stageName(st)+"\n").c_str());});
 #endif
         // A player who left while the body wears gear copies: the copies' removal is queued now, the body's next tick.
