@@ -8559,6 +8559,20 @@ was called and no game ran. This is the route `mod/spectate.h` now takes (`Stack
   Whether the third-person component is in the camera's type table at all is **unknown** (the id table read may be
   wrong, or the component may be found elsewhere); the live kit should dump the porter camera's components
   (`+0x90` count, `+0x98` pointers, each one's vtable) and `Player + 0x180`.
+- **Suspending the porter camera's third-person update instead (static, 2026-11-22): no gate found.**
+  - `component + 0x211` is not an enable flag: the component's compute step `0x36e52b0` sets it to 1 on every run
+    (first instruction after the prologue) and the next update `0x36d5f20` commits the computed transform through
+    `0x36c3010`, which clears it. A cleared byte is set again on the next frame.
+  - `0x36d4480(component, bool)` is Photo Mode's hook, not the per-frame write: Photo Mode's script methods (a table
+    at `0x4e69aa8`: `Enable` `0x36228a0` → `0x3630bb0` → `0x362a7a0(this, enable, 0)`, `SetCameraControlsEnabledByMenu`,
+    `SetSelectedFOV`, depth of field, rule of thirds, body pose...) call it from `0x362a7a0` with true on entry (it
+    then drives the same component's angles at `+0x380`/`+0x388` through `0x36b9ec0`/`0x36e9df0`) and from
+    `0x362ab4d..` on exit (false: reset and commit through `0x22dff80`). Photo Mode moves the porter's camera through
+    the third-person component while the world is paused; it does not stop the component for a running world.
+  - The bool member `IsGameCameraUpdateEnabled` (member offset `0x1ee`, a separate table at `0x4b4b6b8` next to
+    `HasMasterSequenceCounter` `0x1e9`) is not read by the camera code (`0x3680000..0x3700000`, `0x2420000..0x2440000`,
+    `0x23c0000..0x23d0000` have no `+0x1ee` access); its owner and reader were not found.
+  - So the game's own way to take the view from the porter's camera is still another camera on top of the stack.
 - **Unknown until a live run:** whether any plain camera is ever on the stack in play (not in gn63), that the copied resource brings no component that moves the
   camera, how the view, audio listener and streaming follow a camera away from the porter, and whether the game pushes
   its own cameras over the mod's (then the watch ends with "game camera took the view").
