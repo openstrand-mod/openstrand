@@ -42,7 +42,11 @@ Answer parse(const std::string& body){
         a.version=d.get("version").string();a.full=d.get("full").boolean();a.more=d.get("more").boolean();
         a.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(),int64_t(WaitMinMs),int64_t(WaitMaxMs)));
         for(auto& o:d.get("objects").items()){
-            Piece p;p.id=o.get("id").string();const std::string t=o.get("t").string();
+            Piece p;p.id=o.get("id").string();
+#ifndef MUTANT_SOCIAL_PARSE
+            p.social.creator=o.get("c").string();p.social.name=o.get("builder_name").string();p.social.likes=o.get("lp").integer(-1);
+#endif
+            const std::string t=o.get("t").string();
             p.type=t.size()==1?netType(t[0],o.get("st").string()):0;
             auto& l=o.get("l").items();auto& r=o.get("r").items();double pos[3],rot[3]={0,0,0};
             bool good=!p.id.empty()&&p.id.size()<=64&&p.type&&l.size()==3;

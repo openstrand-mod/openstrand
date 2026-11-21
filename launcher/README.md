@@ -194,7 +194,10 @@ porter is 1 km away and take received rain shelters down. The trade-off, said be
 spacing and area checks, so one may overlap something in the player's world or stand where the game keeps other
 players' structures out (the server keeps the objects of one kind in one answer 20 m apart, nothing more). Turned off, the config
 says `"build_received": false` and the game keeps its own rules. It is each player's own setting, not the host's;
-it does not apply to the two-player shared world.
+it does not apply to the two-player shared world. With it on the config also says `"build_social": true`
+(`../mod/README.md`, "Builder names and likes on received structures"): those structures carry their builder's name
+and the server's like count, and likes others give his structures reach the builder's game within seconds; turned
+off, neither is written.
 
 **Test mode.** A group server whose rules say `test_mode` on (`../world/README.md`, "Server policy") puts every game
 there in test mode (`../mod/README.md`, "Test mode": material crates on U, blood and stamina kept full). The joiner

@@ -274,7 +274,11 @@ int main() {
       assert(!mod::parseConfig(withKeys(game,"\"others\":8")).othersVehicles&&mod::parseConfig(withKeys(game,"\"others\":8,\"others_vehicles\":true")).othersVehicles);
       assert(refused(withKeys(game,"\"others_vehicles\":true")));   // no others drawn
       assert(mod::parseConfig(withKeys(game,"\"others\":8,\"others_carts\":true")).othersCarts&&refused(withKeys(game,"\"others_carts\":true")));
-      assert(refused(withKeys(online,"\"build_received\":1"))&&refused(withKeys(online,"\"build_received\":\"true\"")));}
+      assert(refused(withKeys(online,"\"build_received\":1"))&&refused(withKeys(online,"\"build_received\":\"true\"")));
+      // Builder names and likes on received structures (structure_social.h): off by default, only with build_received.
+      assert(!mod::parseConfig(withKeys(online,"\"build_received\":true")).buildSocial&&mod::parseConfig(withKeys(online,"\"build_received\":true,\"build_social\":true")).buildSocial);
+      assert(refused(withKeys(online,"\"build_social\":true"))&&refused(withKeys(game,"\"build_social\":true")));   // nothing built at once
+      assert(refused(withKeys(online,"\"build_received\":true,\"build_social\":1")));}
      // Offering the existing strand (offer_strand.h): off by default; with online_server and the notice token only.
      {auto online=withKeys(game,"\"online_server\":\"http://10.1.2.3:49100/w77/auth/ds\"");
       auto offer=mod::parseConfig(withKeys(online,"\"offer_strand\":true,\"strand_token\":\"abcDEF123\""));
