@@ -78,6 +78,10 @@ public:
     void reset();
     void pushFrame(const Pcm& pcm, unsigned volumePercent = 100);
     void pull(void* outData, size_t frames);
+    // Endpoint frames pull() can write from queued audio alone, without padding silence: the
+    // device layer writes only these, so a short queue becomes a device underrun, never a gap
+    // inserted mid-stream.
+    size_t readyFrames() const;
     const AudioFormat& format() const { return fmt_; }
     size_t queuedSamples() const { return queue_.size() - head_; }
 private:
@@ -88,6 +92,15 @@ private:
     std::vector<float> queue_;
     size_t head_ = 0;
 };
+
+// Playback pacing, driven by the device's demand rather than a wall-clock timer.
+// How many 20 ms mixer frames to render now so the endpoint (its queued frames plus the
+// resampler's queue) holds at least targetMs of audio; at most 4 per call.
+unsigned renderFramesNeeded(uint32_t deviceQueuedFrames, size_t resamplerQueued8k, uint32_t endpointRate, unsigned targetMs);
+// The mixer's playout clock has drifted from local time (the device stalled, or ran fast):
+// the caller drops its render backlog and restarts the clock at now.
+bool renderClockSlipped(uint64_t localNowMs, uint64_t nextRenderAtMs);
+constexpr unsigned RenderTargetMs = 40;
 
 struct ClientConfig {
     uint64_t playerId = 0;

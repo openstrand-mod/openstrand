@@ -276,6 +276,36 @@ int main(int argc, char** argv) {
         CHECK(ren.queuedSamples() <= Samples * 4);
     }
 
+    // 3b. Device-paced playback: only frames the queue can fill are written (no silence padded
+    //     mid-stream), the device is topped up to the 40 ms target, and a slipped clock resyncs.
+    {
+        RenderResampler ren;
+        CHECK(ren.configure({48000, 2, SampleFormat::Float32}));
+        CHECK(ren.readyFrames() == 0);
+        Pcm pcm;
+        pcm.fill(16384);
+        for (int round = 0; round < 3; ++round) {
+            ren.pushFrame(pcm, 100);
+            const size_t ready = ren.readyFrames();
+            CHECK(ready >= 900 && ready <= 966);
+            std::vector<float> out(ready * 2, 0.0f);
+            ren.pull(out.data(), ready);
+            bool steady = true;
+            for (float v : out) steady = steady && std::fabs(v - 0.5f) < 0.02f;
+            CHECK(steady);
+            CHECK(ren.readyFrames() == 0 && ren.queuedSamples() == 1);
+        }
+        CHECK(renderFramesNeeded(0, 0, 48000, RenderTargetMs) == 2);
+        CHECK(renderFramesNeeded(480, 0, 48000, RenderTargetMs) == 2);    // 10 ms queued
+        CHECK(renderFramesNeeded(960, 160, 48000, RenderTargetMs) == 0);  // 20 + 20 ms
+        CHECK(renderFramesNeeded(0, 0, 48000, 1000) == 4);                 // capped per call
+        CHECK(renderFramesNeeded(0, 0, 0, RenderTargetMs) == 0);
+        CHECK(!renderClockSlipped(1000, 1040));
+        CHECK(!renderClockSlipped(1000, 1000));
+        CHECK(renderClockSlipped(1000, 950));   // device stalled: drop the backlog
+        CHECK(renderClockSlipped(1000, 1200));  // rendered far ahead of time
+    }
+
     // 4. Client protocol state machine: ATTACH/WELCOME clock sync, source IP/port check, PTT/VAD,
     //    mute/deafen, playback volume, attach timeout clearing mixer, detach, and redacted statsLine.
     {
@@ -327,7 +357,7 @@ int main(int argc, char** argv) {
         CHECK(!cli.onDatagram(0x0a000001u, serverPort, db.data(), db.size(), 1040));
         CHECK(cli.onDatagram(serverIp, serverPort, db.data(), db.size(), 1040));
         cli.setVolume(50);
-        auto half = cli.renderFrame(1100); // serverNow(1100) = 50090 = 50030 + 60ms jitter delay
+        auto half = cli.renderFrame(1040 + JitterMs); // serverNow = 50030 + the jitter delay
         CHECK(std::abs(half[0] - 5000) < 300);
 
         // Deafened clears mixer and renders silence.

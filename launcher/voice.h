@@ -3,7 +3,8 @@
 #include <map>
 namespace ds::voice {
 // Socket/audio-device-free launcher core. All times passed here are on the server clock.
-constexpr uint64_t JitterMs=60;
+// Playout delay after capture on the server clock: two relay hops over the internet plus clock error.
+constexpr uint64_t JitterMs=120;
 Audio compress(const Pcm&);
 Pcm decompress(const Audio&);
 enum class Mode {Off,PushToTalk,Activity};
