@@ -10,6 +10,7 @@
 #include "json.h"
 #include "lostcargo.h"
 #include "lockers.h"
+#include "contracts.h"
 #include "pins.h"
 #include "link_events.h"
 #include <array>
@@ -133,10 +134,13 @@ struct ImportResult { size_t added=0,updated=0,unchanged=0,removed=0,filtered=0,
 //   testers); the launcher writes it into the game's config, the server itself does nothing with it
 //   footpaths everyone|members|nobody: whose walked paths the other players' games are handed (footpaths.h); footpath_days N
 //   (0..365, 0 = never): how long a walk stays before it fades
+//   contracts on|off: a player's strand contracts (contracts.h) put those builders' objects, locker cases and lost cargo
+//   first in what his game is handed; off: they are kept and listed but change no answer
 struct Policy {
     std::string preset="friends",join="invite",build="everyone",acceptOffers="auto",withdrawal="go",offerBuilds="yes",offerOld="no",order="newest",identity="none",challenges="everyone";
     std::string importWho="everyone",importCost="free",chat="on",map="on",world="save",cargo="on",freeBuild="off",enemies="on",stats="everyone";
     std::string lockers="on";   // lockers on|off: what one player leaves in a facility's shared locker is there for the others (lockers.h)
+    std::string contracts="on"; // contracts on|off: a player's strand contracts come first in what his game is handed (contracts.h)
 #ifndef MUTANT_POLICY_TEST_DEFAULT
     std::string testMode="off";
 #else
@@ -171,10 +175,12 @@ struct Candidate {
 struct Curated { std::vector<std::string> handed,remember; };
 constexpr size_t MaxPickAreas=128,MaxPicksPerArea=1000;   // what is remembered per player, and per player and area
 // `counts`: the number the game asks per kind (nullptr: no number, every kind); `previous`: what was remembered for this
-// player and area, most recently handed first; `friends`: the asker's friends. Returns the answer (`handed`) and what
-// to remember for the next one: what was handed, then what was remembered before and is still there.
+// player and area, most recently handed first; `friends`: the asker's friends; `contracts`: the builders he has a strand
+// contract with, whose objects come before everything else (README "Strand contracts"). Returns the answer (`handed`)
+// and what to remember for the next one: what was handed, then what was remembered before and is still there.
 Curated curate(const std::string& player,int64_t area,const std::map<std::string,int64_t>* counts,const std::vector<Candidate>& candidates,
-               const std::vector<std::string>& previous,const Policy& policy,const std::set<std::string>& friends={});
+               const std::vector<std::string>& previous,const Policy& policy,const std::set<std::string>& friends={},
+               const std::set<std::string>& contracts={});
 std::string typeName(const std::string& letter);    // "ladder" for "l"; the letter itself for a kind without a name
 // A gateway request body as the game sends it with plain bodies: {"data":"<json, quotes not escaped>"}, or plain JSON.
 std::string unwrap(const std::string& body);
@@ -354,6 +360,9 @@ public:
     // `show_others` everyone|friends|nobody|default ("" leaves it). Throws std::runtime_error with the reason when
     // refused, and then changed nothing; makes the player when the key is new, as apiChoices does.
     json::Value apiFriends(const std::string& key) const;
+    // Strand contracts (README "Strand contracts"): the players he has a contract with (id, name, since) and the players
+    // who have one with him, as his game made them with setStrand. Read only: the game makes and cancels them.
+    json::Value apiContracts(const std::string& key) const;
     // Collections (../docs/COLLECTIONS.md; collections.cpp). `relayId`: the player's relay id (made from his key under
     // identity keys, else the one his launcher names; 0 none), for his spot. Both throw Refused with the status and the
     // reason, and then changed nothing. `owner`: the call is signed with the owner's key (the import setting `owner`).
@@ -507,6 +516,12 @@ private:
     std::string shownCreator(const Object&) const;   // the builder the games are told (its collection builder for an import from a collection)
     // Shared lockers (README "Shared lockers", lockers.h): the game's own mission calls for what is left at a facility.
     Lockers lockers_;
+    // Strand contracts (README "Strand contracts", contracts.h): each player's, saved with the world. `preferred`: the
+    // builders whose objects, locker cases and lost cargo come first for this player (none while the rule is off): his
+    // contracts, and the players of this world his game names in `users` (findQpidObjects `u`).
+    contracts::Store contracts_;
+    std::set<std::string> preferred(const Player&,const json::Value& users=json::Value()) const;
+    Reply relationships(const Player&,const json::Value& in) const;
     bool lockerShares(const std::string& creator) const;
     bool missionCall(const Player&,const std::string& name,const json::Value& in,int64_t now,Reply& out);
     void note(const std::string& line) const {if(log)log(line);}
