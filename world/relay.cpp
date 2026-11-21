@@ -348,6 +348,7 @@ void Relay::remove(uint64_t id,const char* why){
 #endif
     if(it->second.visits)leaveVisit(it->second,bc::FightStatus::Gone);
     for(auto& [other,q]:players_)q.fight.offeredAt.erase(id);
+    fightNames_[id]={it->second.link,it->second.theirs};
     Player gone=std::move(it->second);players_.erase(it);
     if(gone.link){--remotes_;auto& l=links_[gone.link-1];l.remote.erase(gone.theirs);++l.stats.left;}
     else{byAddress_.erase(gone.address);for(auto& l:links_)if(l.exported.erase(id))l.presentDue=true;}
@@ -686,6 +687,9 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
 
 // ---- Fights with visitors (README.md, "The fight channel") ------------------------------------------------------------
 // Within reach of the owner's fight: the same area, a known place, at most the radius (and `extra`) from the fight's place.
+bool Relay::fightCompatible(const Player& p,const Player& q) const {
+    return p.mode==bc::Version&&q.mode==bc::Version&&p.game==q.game&&p.build==q.build;
+}
 bool Relay::inReach(const Player& o,const Player& q,double extra) const {
 #ifndef MUTANT_RELAY_FIGHT_REACH
     if(!q.have||q.area!=o.fight.info.area)return false;
@@ -701,15 +705,21 @@ bool Relay::sees(const Player& r,const Player& o) const {
     return r.show!=bc::Show::Friends||r.friends.count(o.id)!=0;
 }
 void Relay::fightStatus(const Player& to,uint64_t owner,uint32_t fight,bc::FightStatus s,size_t visitors){
-    if(to.link)return;
     bc::Status x;x.owner=owner;x.fight=fight;x.status=s;x.visitors=uint8_t(std::min<size_t>(visitors,bc::FightVisitorsMax));
-    auto b=bc::encode(x);send_(to.address,b.data(),b.size());}
+    auto b=bc::encode(x);fightSend(to,b);}
 void Relay::deliver(const Player& to,uint64_t source,uint64_t owner,uint32_t fight,uint32_t version,const uint8_t* bytes,size_t size){
-    if(to.link)return;
     bc::Post p;p.player=source;p.owner=owner;p.fight=fight;p.version=version;p.payload=bytes;p.size=size;
-    auto b=bc::encodeDeliver(p);send_(to.address,b.data(),b.size());++stats_.delivered;}
+    auto b=bc::encodeDeliver(p);fightSend(to,b);++stats_.delivered;}
 void Relay::fight(Player& o,const bc::Fight& f,uint64_t now){
-    if(o.link)return;
+    if(o.fightRoute&&!o.link){
+        if(o.fight.on&&o.fight.info.fight==f.info.fight)o.election.clear();
+        linkFightSend(links_[o.fightRoute-1],0,bc::encode(f));
+#ifndef MUTANT_LINK_FIGHT_CLOSE
+        if(f.op==bc::FightOp::Close&&o.fight.info.fight==f.info.fight){o.fightRoute=0;o.visits=0;o.fight=Player::Hosted{};}
+#endif
+        return;}
+    if(o.retiredFights.count(f.info.fight)){if(!o.election.empty())fightSend(o,o.election);else fightStatus(o,o.id,f.info.fight,bc::FightStatus::Gone,0);return;}
+    o.election.clear();
     if(!config_.fightVisitors){fightStatus(o,o.id,f.info.fight,bc::FightStatus::Off,0);return;}
     if(f.op==bc::FightOp::Close){if(o.fight.on&&o.fight.info.fight==f.info.fight)endFight(o,bc::FightStatus::Closed,"closed by its owner");return;}
     // One role at a time: a visitor whose own game starts a fight leaves the one he visits.
@@ -719,7 +729,7 @@ void Relay::fight(Player& o,const bc::Fight& f,uint64_t now){
         note("relay: player "+hex(o.id)+" owns fight "+std::to_string(f.info.fight)+" (kind "+std::to_string(f.info.kind)+", "+std::to_string(f.info.radius)+" m)");}
     o.fight.info=f.info;o.fight.keptAt=now;
     fightStatus(o,o.id,f.info.fight,bc::FightStatus::Open,o.fight.visitors.size());
-    offer(o,now);
+    offer(o,now);fightAnnounce(o);
 }
 // The fight to every player of the same build in reach who would be shown its owner, owns no fight and is not its
 // visitor yet, at most once a FightOfferEveryMs each.
@@ -727,22 +737,35 @@ void Relay::offer(Player& o,uint64_t now){
     bc::Offer x;x.owner=o.id;x.info=o.fight.info;x.visitors=uint8_t(std::min<size_t>(o.fight.visitors.size(),bc::FightVisitorsMax));
     Buffer b;
     for(auto& [id,q]:players_){
-        if(id==o.id||q.link||q.mode!=bc::Version||!compatible(o,q)||q.fight.on||q.visits==o.id||!sees(q,o)||!inReach(o,q,0))continue;
+        if(id==o.id||(q.link&&!links_[q.link-1].config.fights)||q.mode!=bc::Version||!fightCompatible(o,q)||q.fight.on||q.visits==o.id||!sees(q,o)||!inReach(o,q,0))continue;
         auto& at=o.fight.offeredAt[id];if(at&&now<at+FightOfferEveryMs)continue;
         at=now;if(b.empty())b=bc::encode(x);
-        send_(q.address,b.data(),b.size());++stats_.offers;}
+        fightSend(q,b);++stats_.offers;}
 }
 void Relay::join(Player& v,const bc::Join& j){
-    if(v.link)return;
+    // An old JOIN can race a lost election datagram. Repair it instead of ending the visit with NoFight.
+    if(!v.election.empty()){
+        bc::Message pending;if(bc::parse(v.election.data(),v.election.size(),pending)==Error::None&&
+           pending.transfer.previous==j.owner&&pending.transfer.fight==j.fight){fightSend(v,v.election);return;}}
     auto it=players_.find(j.owner);
+    if(!v.link&&(v.fightRoute||(it!=players_.end()&&it->second.fightRoute))){
+        size_t route=v.fightRoute?v.fightRoute:it->second.fightRoute;
+        if(!links_[route-1].config.fights)return;
+        if(j.op==bc::JoinOp::Join){
+            if(v.visits==j.owner&&v.fight.info.fight==j.fight)v.election.clear();
+            v.fightRoute=route;v.visits=j.owner;v.fight.info.fight=j.fight;}
+        linkFightSend(links_[route-1],0,bc::encode(j));
+        if(j.op==bc::JoinOp::Leave&&v.visits==j.owner&&v.fight.info.fight==j.fight){v.fightRoute=0;v.visits=0;v.fight=Player::Hosted{};v.election.clear();}
+        return;}
+    v.takeover=j.takeover;
     if(j.op==bc::JoinOp::Leave){
         if(v.visits&&v.visits==j.owner&&it!=players_.end()&&it->second.fight.info.fight==j.fight)leaveVisit(v,bc::FightStatus::Left);
         return;}
     auto refuse=[&](bc::FightStatus why){++stats_.joinsRefused;fightStatus(v,j.owner,j.fight,why,0);};
-    if(it==players_.end()||j.owner==v.id||it->second.link||!it->second.fight.on||it->second.fight.info.fight!=j.fight||!compatible(v,it->second)||!sees(v,it->second)){
+    if(it==players_.end()||j.owner==v.id||!it->second.fight.on||it->second.fight.info.fight!=j.fight||!fightCompatible(v,it->second)||!sees(v,it->second)){
         refuse(bc::FightStatus::NoFight);return;}
     Player& o=it->second;
-    if(v.visits==o.id){fightStatus(v,o.id,j.fight,bc::FightStatus::Joined,o.fight.visitors.size());return;}   // a JOIN whose answer was lost
+    if(v.visits==o.id){v.election.clear();fightStatus(v,o.id,j.fight,bc::FightStatus::Joined,o.fight.visitors.size());return;}   // a JOIN whose answer was lost
 #ifndef MUTANT_RELAY_FIGHT_ONE_ROLE
     if(v.fight.on||v.visits){refuse(bc::FightStatus::Busy);return;}
 #endif
@@ -759,10 +782,11 @@ void Relay::join(Player& v,const bc::Join& j){
 }
 // The owner's POST goes to its joined visitors only; a joined visitor's to the owner only; nothing else goes anywhere.
 void Relay::post(Player& s,const bc::Post& p){
+    if(s.fightRoute&&!s.link){linkFightSend(links_[s.fightRoute-1],0,bc::encodePost(p));return;}
     ++stats_.fightPosts;
     if(s.fight.on&&p.owner==s.id&&p.fight==s.fight.info.fight){
         if(s.fight.version&&!bc::later(p.version,s.fight.version)){++stats_.fightRefused;return;}
-        s.fight.version=p.version;s.fight.state.assign(p.payload,p.payload+p.size);
+        s.election.clear();s.fight.version=p.version;s.fight.state.assign(p.payload,p.payload+p.size);
 #ifndef MUTANT_RELAY_FIGHT_STATE_ANY
         for(auto id:s.fight.visitors)deliver(players_.at(id),s.id,s.id,p.fight,p.version,p.payload,p.size);
 #else
@@ -790,6 +814,7 @@ void Relay::post(Player& s,const bc::Post& p){
 }
 void Relay::endFight(Player& o,bc::FightStatus why,const char* text){
     if(!o.fight.on)return;
+    if(why==bc::FightStatus::Gone&&handoff(o))return;
     auto visitors=std::move(o.fight.visitors);uint32_t id=o.fight.info.fight;o.fight=Player::Hosted{};
     for(auto v:visitors){auto it=players_.find(v);if(it==players_.end())continue;it->second.visits=0;++stats_.released;fightStatus(it->second,o.id,id,why,0);}
     note("relay: fight "+std::to_string(id)+" of "+hex(o.id)+" "+text+", "+std::to_string(visitors.size())+" visitors released");
@@ -805,7 +830,8 @@ void Relay::leaveVisit(Player& v,bc::FightStatus why){
 void Relay::fightTick(uint64_t now){
     std::vector<uint64_t> silent;
     for(auto& [id,o]:players_){
-        if(!o.fight.on)continue;
+        if(!o.election.empty()&&now>=o.electionAt+250){fightSend(o,o.election);o.electionAt=now;}
+        if(!o.fight.on||o.fightRoute)continue;
 #ifndef MUTANT_RELAY_FIGHT_SILENT
         if(now>o.fight.keptAt&&now-o.fight.keptAt>config_.fightSilentMs){silent.push_back(id);continue;}
 #endif
@@ -814,6 +840,143 @@ void Relay::fightTick(uint64_t now){
         for(auto v:away)leaveVisit(players_.at(v),bc::FightStatus::Released);
     }
     for(auto id:silent)endFight(players_.at(id),bc::FightStatus::Gone,"went silent");
+}
+
+// Election is performed only by the coordinating relay. Mirrors never elect on a link partition.
+bool Relay::handoff(Player& old){
+#ifndef MUTANT_RELAY_FIGHT_HANDOFF
+    if(old.fightRoute||!old.fight.info.handoff||old.fight.state.size()<4||old.fight.state[0]!=2||old.fight.state[1]!=1)return false;
+    Player* next=nullptr;double best=0;
+    for(auto id:old.fight.visitors){auto& p=players_.at(id);
+        if(!p.takeover||!inReach(old,p,0)||(p.link&&(!links_[p.link-1].up||!links_[p.link-1].reach.fights)))continue;
+        double d=distance2(where(p),old.fight.info.place);
+        if(!next||d<best||(d==best&&p.id<next->id)){next=&p;best=d;}}
+    if(!next)return false;
+    uint32_t previous=old.fight.info.fight;auto hosted=std::move(old.fight);old.fight=Player::Hosted{};
+    old.retiredFights.insert(previous); // reject delayed keeps from the previous owner
+    do {if(++hosted.info.fight==0)++hosted.info.fight;}
+#ifndef MUTANT_RELAY_FIGHT_REUSE
+    while(next->retiredFights.count(hosted.info.fight));
+#else
+    while(false);
+#endif
+    hosted.keptAt=now_;hosted.version=0;hosted.reports.clear();hosted.offeredAt.clear();hosted.visitors.erase(next->id);
+    next->visits=0;next->fight=std::move(hosted);
+#ifdef MUTANT_RELAY_FIGHT_TWO_OWNERS
+    old.fight=next->fight;
+#endif
+    bc::Transfer t;t.previous=old.id;t.owner=next->id;t.fight=previous;t.info=next->fight.info;t.state=next->fight.state;
+    auto bytes=bc::encode(t);
+    auto tell=[&](Player& p){p.election=bytes;p.electionAt=now_;fightSend(p,bytes);};
+    tell(old);tell(*next);
+    for(auto id:next->fight.visitors){auto& p=players_.at(id);p.visits=next->id;tell(p);}
+    note("relay: fight hand-off from "+hex(old.id)+" to "+hex(next->id)+" with "+std::to_string(next->fight.visitors.size())+" visitors");
+    return true;
+#else
+    (void)old;return false;
+#endif
+}
+// The ids in a linked fight datagram have explicit namespaces. The bit for an id says it belongs to the receiver's
+// own players; otherwise it belongs to the sender's players and is translated through the presence mapping.
+static std::vector<size_t> fightRefs(bc::Type type){
+    switch(type){
+    case bc::Type::Fight:case bc::Type::Offer:case bc::Type::Status:return {8};
+    case bc::Type::Join:case bc::Type::Post:case bc::Type::Deliver:return {8,16};
+    case bc::Type::Transfer:return {8,44};
+    default:return {};}
+}
+static void fightPut(Buffer& b,size_t at,uint64_t id){for(unsigned i=0;i<8;++i)b[at+i]=uint8_t(id>>(8*i));}
+void Relay::linkFightSend(Link& l,uint64_t target,Buffer b){
+#ifndef MUTANT_LINK_FIGHT_SEND_OFF
+    if(!l.config.fights||!l.reach.fights)return;
+#endif
+    if(!l.up)return;
+    auto refs=fightRefs(bc::Type(b[6]));if(refs.empty())return;
+    uint8_t mask=0;size_t index=size_t(&l-links_.data())+1;
+    for(size_t i=0;i<refs.size();++i){uint64_t id=ds::relay::detail::get(b.data()+refs[i],8);
+        auto p=players_.find(id);size_t home=0;uint64_t theirs=id;
+        if(p!=players_.end()){home=p->second.link;theirs=p->second.theirs;}
+        else if(auto it=fightNames_.find(id);it!=fightNames_.end()){home=it->second.first;theirs=it->second.second;}
+        else return;
+        if(home){if(home!=index)return;mask|=uint8_t(1u<<i);fightPut(b,refs[i],theirs);}}
+    Buffer out;ds::relay::detail::put(out,target,8);out.push_back(mask);out.insert(out.end(),7,0);out.insert(out.end(),b.begin(),b.end());
+    if(out.size()>presence::BodyMax)return;
+    // Combat shares the configured link budget with presence; cumulative reports repair a dropped packet.
+    size_t cost=out.size()+presence::HeaderSize+presence::TagBytes;
+    if(l.tokens<double(cost)){++l.stats.budgetDropped;return;}
+    linkSend(l,presence::Type::Fight,out.data(),out.size()); // linkSend debits the complete datagram once
+}
+void Relay::fightSend(const Player& p,const Buffer& bytes){
+    if(p.link){linkFightSend(links_[p.link-1],p.theirs,bytes);return;}
+    send_(p.address,bytes.data(),bytes.size());
+}
+void Relay::fightAnnounce(Player& p){
+    if(p.link||p.fightRoute||!p.fight.on)return;
+    bc::Fight f;f.player=p.id;f.info=p.fight.info;auto b=bc::encode(f);
+    for(auto& l:links_)if(l.exported.count(p.id))linkFightSend(l,0,b);
+}
+void Relay::linkFight(Link& l,const uint8_t* body,size_t n,uint64_t now){
+#ifndef MUTANT_LINK_FIGHT_TAKE_OFF
+    if(!l.config.fights||!l.reach.fights)return;
+#endif
+    if(n<24||ds::relay::detail::get(body+9,7)){++l.stats.malformed;return;}
+    uint64_t target=ds::relay::detail::get(body,8);uint8_t mask=body[8];Buffer b(body+16,body+n);
+    bc::Message m;if(bc::parse(b.data(),b.size(),m)!=Error::None){++l.stats.malformed;return;}
+    auto refs=fightRefs(m.type);if(refs.empty()||(mask>>refs.size())){++l.stats.malformed;return;}
+    for(size_t i=0;i<refs.size();++i){uint64_t id=ds::relay::detail::get(b.data()+refs[i],8);
+        if(mask&(1u<<i)){auto it=players_.find(id);if(it==players_.end()||it->second.link)return;}
+        else {auto it=l.remote.find(id);
+            if(it!=l.remote.end())id=it->second;
+            else {auto past=l.fightRemote.find(id);if(past==l.fightRemote.end())return;id=past->second;}}
+        fightPut(b,refs[i],id);}
+    if(bc::parse(b.data(),b.size(),m)!=Error::None)return;
+    size_t route=size_t(&l-links_.data())+1;
+    if(target){
+        auto it=players_.find(target);if(it==players_.end()||it->second.link)return;auto& p=it->second;
+        // Only the relay this local player joined may change the role of his game.
+        if(m.type==bc::Type::Transfer){
+            if(p.fightRoute!=route)return;
+            auto& t=m.transfer;
+            bool owned=p.fight.on&&p.id==t.previous;
+#ifdef MUTANT_LINK_FIGHT_DEMOTE
+            owned=false;
+#endif
+            if(p.fight.info.fight!=t.fight||(!owned&&p.visits!=t.previous))return;
+            p.fight=Player::Hosted{};p.fight.info=t.info;p.fight.on=t.owner==p.id;p.visits=owned||t.owner==p.id?0:t.owner;
+            if(owned){p.retiredFights.insert(t.fight);p.fightRoute=0;}
+#ifndef MUTANT_LINK_FIGHT_RETRY
+            // The coordinator's datagram can arrive while the last hop to the game is lost. Keep the election
+            // locally until a keep/join for the new role acknowledges it, just as the coordinating relay does.
+            p.election=b;p.electionAt=now;
+#endif
+            if(auto old=players_.find(t.previous);old!=players_.end()&&old->second.fightRoute==route)old->second.fight=Player::Hosted{};
+        }else if(m.type==bc::Type::Status){
+            if(p.fightRoute!=route||p.fight.info.fight!=m.status.fight||(p.fight.on?p.id:p.visits)!=m.status.owner)return;
+            if(m.status.status==bc::FightStatus::Joined){p.visits=m.status.owner;p.fight.info.fight=m.status.fight;}
+            else if(m.status.status!=bc::FightStatus::Open){p.visits=0;p.fightRoute=0;p.fight=Player::Hosted{};}
+        }else if(m.type==bc::Type::Deliver){if(p.fightRoute!=route)return;}
+        else if(m.type!=bc::Type::Offer)return;
+        fightSend(p,b);return;
+    }
+    uint64_t source=m.type==bc::Type::Fight?m.fight.player:m.type==bc::Type::Join?m.join.player:m.type==bc::Type::Post?m.post.player:0;
+    auto it=players_.find(source);
+#ifndef MUTANT_LINK_FIGHT_SOURCE
+    if(it==players_.end()||it->second.link!=route)return;
+#else
+    if(it==players_.end())return;
+#endif
+    Player& p=it->second;
+    if(m.type==bc::Type::Fight){
+        if(p.fight.on&&!p.fightRoute){fight(p,m.fight,now);return;} // successor kept through his home server
+        // An announcement is only a mirror for finding the coordinator; it has no visitors and never elects.
+        p.fightRoute=route;p.fight.on=m.fight.op==bc::FightOp::Open;p.fight.info=m.fight.info;p.fight.keptAt=now;
+    }else if(m.type==bc::Type::Join){
+        auto owner=players_.find(m.join.owner);if(owner==players_.end()||owner->second.fightRoute)return;
+        join(p,m.join);
+    }else if(m.type==bc::Type::Post){
+        auto owner=players_.find(m.post.owner);if(owner==players_.end()||owner->second.fightRoute)return;
+        post(p,m.post);
+    }
 }
 
 // ---- Linked servers' presence (README.md, "Presence across linked servers"; presence.h) --------------------------------
@@ -886,6 +1049,7 @@ void Relay::receiveLink(const RelayAddress& from,const uint8_t* data,size_t size
     case presence::Type::Share:linkShare(l,body,n,now);return;
     case presence::Type::Fetch:linkFetch(l,body,n,now);return;
     case presence::Type::Signal:linkSignal(l,body,n,now);return;
+    case presence::Type::Fight:linkFight(l,body,n,now);return;
     default:++s.malformed;return;
     }
 }
@@ -905,7 +1069,7 @@ void Relay::linkHello(Link& l,size_t,const RelayAddress& from,const presence::He
         else if(now>=l.probeAt){
             // The other side started again while this side still holds its old session: one HELLO naming the new one.
             l.probeAt=now+LinkHelloMs;
-            presence::Hello mine;mine.server=config_.serverId;mine.t0=std::min<uint64_t>(now,1ull<<53);
+            presence::Hello mine;mine.fights=l.config.fights;mine.server=config_.serverId;mine.t0=std::min<uint64_t>(now,1ull<<53);
             mine.enter=uint16_t(config_.enterMetres);mine.leave=uint16_t(config_.leaveMetres);mine.full=uint16_t(config_.fullMetres);
             mine.animation=uint16_t(config_.animationMetres);mine.interval=uint16_t(config_.intervalMs);
             auto b=presence::encode(mine);linkSend(l,presence::Type::Hello,b.data(),b.size(),h.sender);}
@@ -930,9 +1094,16 @@ void Relay::linkHello(Link& l,size_t,const RelayAddress& from,const presence::He
     l.echo=hello.t0;l.echoAt=now;
 }
 void Relay::linkDown(Link& l,const char* why){
+    // Down before the fight releases and removals below, so none of them is sent over or elects across this link.
+    size_t route=size_t(&l-links_.data())+1;bool wasUp=l.up;l.up=false;
+    for(auto& [id,p]:players_)if(!p.link&&p.fightRoute==route){
+        if(p.visits||p.fight.on)fightStatus(p,p.fight.on?p.id:p.visits,p.fight.info.fight,bc::FightStatus::Gone,0);
+        if(p.fight.on)p.retiredFights.insert(p.fight.info.fight);
+        p.fightRoute=0;p.visits=0;p.fight=Player::Hosted{};p.election.clear();}
+
     std::vector<uint64_t> ids;for(auto& entry:l.remote)ids.push_back(entry.second);
     for(auto id:ids)remove(id,"left with his server's link");
-    if(l.up)note("link "+l.config.name+": presence lost ("+why+"), "+std::to_string(ids.size())+" of its players gone");
+    if(wasUp)note("link "+l.config.name+": presence lost ("+why+"), "+std::to_string(ids.size())+" of its players gone");
     l.up=false;l.peer=0;l.candidate=0;l.window={};l.cells.clear();l.cellsIn={};l.presentIn={};l.exported.clear();l.batch.clear();
     l.clock=false;l.samples.clear();l.sentT0.clear();l.echo=0;l.presentDue=false;
 }
@@ -943,7 +1114,7 @@ void Relay::linkTick(Link& l,size_t,uint64_t now){
     if(l.up&&now>l.lastHeard&&now-l.lastHeard>LinkSilentMs)linkDown(l,"silent");
 #endif
     if(now>=l.nextHello){
-        presence::Hello h;h.server=config_.serverId;h.t0=std::min<uint64_t>(now,1ull<<53);
+        presence::Hello h;h.fights=l.config.fights;h.server=config_.serverId;h.t0=std::min<uint64_t>(now,1ull<<53);
         if(l.up&&l.echo){h.echo=l.echo;h.held=uint32_t(std::min<uint64_t>(now-l.echoAt,0xffffffffu));}
         h.enter=uint16_t(config_.enterMetres);h.leave=uint16_t(config_.leaveMetres);h.full=uint16_t(config_.fullMetres);
         h.animation=uint16_t(config_.animationMetres);h.interval=uint16_t(config_.intervalMs);
@@ -1085,7 +1256,7 @@ void Relay::linkPresent(Link& l,size_t index,const uint8_t* body,size_t n,uint64
 #else
             players_[id]=std::move(p);
 #endif
-            r=&players_.at(id);l.remote[e.id]=id;++remotes_;++l.stats.joined;
+            r=&players_.at(id);l.remote[e.id]=id;l.fightRemote[e.id]=id;++remotes_;++l.stats.joined;
             note("relay: player "+hex(id)+" ("+linkName(l,nullptr,0,e.nickname)+") of link "+l.config.name+" joined, "+std::to_string(players())+" players and "+std::to_string(remotes_)+" of linked servers");}
         bool named=r->name!=e.nickname||r->nickname.empty();
         r->area=e.area;r->name=e.nickname;r->lastSeen=now;

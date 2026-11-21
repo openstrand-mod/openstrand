@@ -76,7 +76,7 @@ void Client::tick(uint64_t now){
     if(!sentHello_||now>=nextHello_)sendHello(now);
     publish(now);
     if(online_&&hosting_&&now>=keepAt_){sendFight(FightOp::Open);keepAt_=now+FightKeepMs;}
-    if(online_&&visiting_&&!joined_&&now>=joinAt_){sendJoin(JoinOp::Join);joinAt_=now+FightJoinEveryMs;}
+    if(online_&&visiting_&&(!joined_||takeoverUpdates_)&&now>=joinAt_){sendJoin(JoinOp::Join);joinAt_=now+FightJoinEveryMs;}
     for(auto& [id,s]:sources_){
         if(!s.wantFetch||now<s.mismatchSince+FetchGraceMs||now<s.fetchAt)continue;
         Fetch f;f.player=config_.id;f.source=id;sendDatagram(encode(f));++counters_.fetches;s.fetchAt=now+FetchEveryMs;}
@@ -173,6 +173,7 @@ void Client::receive(const uint8_t* data,size_t size,uint64_t now){
         return;
     case Type::Share:share(m.share,now);return;
     case Type::Offer:++counters_.offers;offers_[m.offer.owner]={m.offer,now};return;
+    case Type::Transfer:transfer(m.transfer,now);return;
     case Type::Status:fightStatus(m.status);return;
     case Type::Deliver:delivered(m.post);return;
     case Type::Marked:marked(m.mark);return;
@@ -309,7 +310,7 @@ std::optional<AnimationShown> Client::takeAnimation(uint64_t source,uint64_t now
 void Client::sendFight(FightOp op){
     Fight f;f.player=config_.id;f.op=op;f.info=host_;sendDatagram(encode(f));++counters_.fights;}
 void Client::sendJoin(JoinOp op){
-    Join j;j.player=config_.id;j.owner=visitOwner_;j.fight=visitFight_;j.op=op;sendDatagram(encode(j));++counters_.joins;}
+    Join j;j.player=config_.id;j.owner=visitOwner_;j.fight=visitFight_;j.op=op;j.takeover=takeover_;sendDatagram(encode(j));++counters_.joins;}
 void Client::hostFight(const FightInfo& f,uint64_t now){
     relay::detail::need(detail::fightValid(f),"broadcast: fight");
     if(visiting_)leaveFight();
@@ -321,7 +322,8 @@ void Client::closeFight(){
     if(!hosting_)return;
     if(online_)sendFight(FightOp::Close);
     hosting_=false;visitors_=0;deliveredVersion_.clear();}
-bool Client::joinFight(uint64_t owner,uint32_t fight,uint64_t now){
+bool Client::joinFight(uint64_t owner,uint32_t fight,uint64_t now,bool takeover){
+    takeover_=takeover;takeoverUpdates_=takeover;
     if(hosting_||!owner||owner==config_.id||!fight)return false;
     if(visiting_&&visitOwner_==owner&&visitFight_==fight)return true;
     if(visiting_)leaveFight();
@@ -349,11 +351,21 @@ std::vector<FightNews> Client::takeFightNews(){auto n=std::move(fightNews_);figh
 void Client::visitEnds(FightStatus why){
     FightNews n;n.status.owner=visitOwner_;n.status.fight=visitFight_;n.status.status=why;fightNews_.push_back(std::move(n));
     visiting_=joined_=false;deliveredVersion_.clear();}
+void Client::transfer(const Transfer& t,uint64_t now){
+    bool wasOwner=hosting_&&config_.id==t.previous&&host_.fight==t.fight;
+    bool wasVisitor=visiting_&&visitOwner_==t.previous&&visitFight_==t.fight;
+    if(!wasOwner&&!wasVisitor)return; // also makes election retries idempotent
+    hosting_=visiting_=joined_=false;deliveredVersion_.clear();offers_.erase(t.previous);
+    if(config_.id==t.owner){host_=t.info;hosting_=true;keepAt_=now+FightKeepMs;}
+    else if(wasVisitor){visitOwner_=t.owner;visitFight_=t.info.fight;visiting_=joined_=true;joinAt_=now;sendJoin(JoinOp::Join);}
+    FightNews n;n.transferred=true;n.transfer=t;fightNews_.push_back(std::move(n));
+}
 void Client::fightStatus(const Status& s){
     ++counters_.statuses;
     if(hosting_&&s.owner==config_.id&&s.fight==host_.fight){
         if(s.status==FightStatus::Open){fightsHere_=true;visitors_=s.visitors;}
         else if(s.status==FightStatus::Off)fightsHere_=false;
+        else if(s.status==FightStatus::Gone){hosting_=false;fightsHere_=false;visitors_=0;deliveredVersion_.clear();}
         else{++counters_.fightRefused;return;}
         FightNews n;n.status=s;fightNews_.push_back(std::move(n));return;}
     if(!visiting_||s.owner!=visitOwner_||s.fight!=visitFight_||s.status==FightStatus::Open||s.status==FightStatus::Off){++counters_.fightRefused;return;}

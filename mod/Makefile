@@ -128,7 +128,7 @@ test: footpaths-test route-test environment-test join-test vehicle-test game-thr
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_OTHERS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-others && if ./build/unit-config-others >/dev/null 2>&1; then echo SURVIVED CONFIG_OTHERS; exit 1; else echo KILLED MUTANT_CONFIG_OTHERS; fi
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_RELAY_ADDRESS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-relay-address && if ./build/unit-config-relay-address >/dev/null 2>&1; then echo SURVIVED CONFIG_RELAY_ADDRESS; exit 1; else echo KILLED MUTANT_CONFIG_RELAY_ADDRESS; fi
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_RELAY_NEEDS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-relay-needs && if ./build/unit-config-relay-needs >/dev/null 2>&1; then echo SURVIVED CONFIG_RELAY_NEEDS; exit 1; else echo KILLED MUTANT_CONFIG_RELAY_NEEDS; fi
-	python3 -B mutants.py --sources "unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-unit- CONFIG_GROUP_VOIDOUTS CONFIG_TRAVEL CONFIG_GROUP_REPLAYS CONFIG_GROUP CONFIG_SERVER_ANY CONFIG_OTHERS_SHOW CONFIG_RELAY_MODE CONFIG_SHOW_OTHERS CONFIG_STRAND CONFIG_FIGHTS CONFIG_RECEIVED CONFIG_OFFER CONFIG_ROUTE CONFIG_TEST_KEYS CONFIG_TEST_DEFAULTS CONFIG_TEST_NEEDS CONFIG_GROUP_CARGO CONFIG_OTHERS_VEHICLES CONFIG_OTHERS_CARTS CONFIG_GROUP_ENEMIES CONFIG_GROUP_ROADS CONFIG_GROUP_PINGS CONFIG_GROUP_ZIPLINES CONFIG_PLAYER_STATS CONFIG_BUILD_SOCIAL CONFIG_GROUP_MARKERS CONFIG_GROUP_FOOTPATHS CONFIG_GROUP_SIGNALS CONFIG_GROUP_HANDOVER CONFIG_LOST_CARGO CONFIG_GROUP_MATERIALS CONFIG_GROUP_ORDERS CONFIG_SIGNS CONFIG_GROUP_RESCUE CONFIG_HANDOVER_KEY_SHARED && echo KILLED MUTANT_CONFIG_GROUP_ZIPLINES the config mutants
+	python3 -B mutants.py --sources "unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-unit- CONFIG_GROUP_VOIDOUTS CONFIG_TRAVEL CONFIG_GROUP_REPLAYS CONFIG_GROUP CONFIG_SERVER_ANY CONFIG_OTHERS_SHOW CONFIG_RELAY_MODE CONFIG_SHOW_OTHERS CONFIG_STRAND CONFIG_FIGHTS CONFIG_FIGHT_HANDOFF CONFIG_RECEIVED CONFIG_OFFER CONFIG_ROUTE CONFIG_TEST_KEYS CONFIG_TEST_DEFAULTS CONFIG_TEST_NEEDS CONFIG_GROUP_CARGO CONFIG_OTHERS_VEHICLES CONFIG_OTHERS_CARTS CONFIG_GROUP_ENEMIES CONFIG_GROUP_ROADS CONFIG_GROUP_PINGS CONFIG_GROUP_ZIPLINES CONFIG_PLAYER_STATS CONFIG_BUILD_SOCIAL CONFIG_GROUP_MARKERS CONFIG_GROUP_FOOTPATHS CONFIG_GROUP_SIGNALS CONFIG_GROUP_HANDOVER CONFIG_LOST_CARGO CONFIG_GROUP_MATERIALS CONFIG_GROUP_ORDERS CONFIG_SIGNS CONFIG_GROUP_RESCUE CONFIG_HANDOVER_KEY_SHARED && echo KILLED MUTANT_CONFIG_GROUP_ZIPLINES the config mutants
 	python3 -B test_probe.py
 	python3 -B test_diag.py
 	python3 -B -m unittest -q test_game_thread_api test_probe_puppet test_actor_resources test_actor_reader_windows
@@ -478,8 +478,6 @@ game-thread-test: build/zipline-levels-test build/ziplines-test build/structure-
 	./build/others-test
 	python3 -B mutants.py --sources "$(OTHERS_SRC)" --prefix build/mutant-others- OTHERS_CAP OTHERS_UNKNOWN OTHERS_BUILD OTHERS_SELF OTHERS_LEFT OTHERS_ROLE OTHERS_PAIR BODIES_ONE_NEW OTHERS_STICKY OTHERS_KINDS OTHERS_STALE BODIES_HIDE BODIES_REMOVE BODIES_ONCE BODIES_RATE BODIES_MIX OTHERS_LABEL_BODY OTHERS_LABEL_NAME OTHERS_EVENTS_OFF OTHERS_EVENTS_MIX OTHERS_WEAR_BODY OTHERS_WEAR_MIX OTHERS_CARRY_LOST OTHERS_CARRY_LIMIT OTHERS_CARRY_NEAREST OTHERS_CARRY_FLAP OTHERS_CARRY_HIDDEN OTHERS_CARRY_PACK OTHERS_CARRY_MIX OTHERS_UNDRESS OTHERS_PLACE_FRESH && echo KILLED 31 others mutants
 	./build/crowd-test
-	./build/fights-test
-	python3 -B mutants.py --sources "$(FIGHTS_SRC)" --prefix build/mutant-fights- FIGHT_VISITOR_HOSTS FIGHT_OWN FIGHT_HEAL FIGHT_KILL FIGHT_ECHO FIGHT_DOUBLE FIGHT_KILL_CLAIM FIGHT_RELEASE FIGHT_GONE_CLEARS FIGHT_BOSS_OFFERED && echo KILLED 10 fights mutants
 	python3 -B mutants.py --sources "$(CROWD_SRC)" --prefix build/mutant-crowd- CROWD_NO_CARTS CROWD_BLOB_LENGTH CROWD_BLOB_TYPE CROWD_BLOB_RANGE CROWD_WHOLE CROWD_EVENTS_OFF CROWD_SEND_OFF CROWD_MIX CROWD_CAP CROWD_LEFT CROWD_CARRY_LOST CROWD_CARRY_BACK CROWD_ROSE CROWD_GATED && echo KILLED 13 crowd mutants
 	./build/guard-test
 	./build/orders-test
@@ -571,3 +569,20 @@ groupvoidouts-test: build/groupvoidouts-test
 	./build/groupvoidouts-test
 test: groupvoidouts-test
 .PHONY: groupvoidouts-test
+
+# The group fight fake-world mutants run side by side using mutants.parallel.
+FIGHT_GROUP_FAKES = build/fake-fight-double.so build/fake-fight-no-handoff.so build/fake-fight-two-owners.so
+$(FIGHT_GROUP_FAKES): build/fight-fakes.stamp
+build/fight-fakes.stamp: $(SRC) $(HEADERS) build_fight_fakes.py build/fake.so
+	python3 -B build_fight_fakes.py
+	touch $@
+fights-group-test: build/fake.so $(FIGHT_GROUP_FAKES) ../world/build/coop-world
+	MUTANT_JOBS=$${MUTANT_JOBS:-2} python3 -B test_fights_group.py ../world/build/coop-world
+.PHONY: fights-group-test
+test: fights-group-test
+
+fights-test: build/fights-test
+	./build/fights-test
+	python3 -B mutants.py --sources "$(FIGHTS_SRC)" --prefix build/mutant-fights- FIGHT_VISITOR_HOSTS FIGHT_OWN FIGHT_HEAL FIGHT_KILL FIGHT_ECHO FIGHT_DOUBLE FIGHT_KILL_CLAIM FIGHT_RELEASE FIGHT_GONE_CLEARS FIGHT_BOSS_OFFERED FIGHT_PENDING_HIT FIGHT_HANDOFF_RECEIPTS FIGHT_NO_HANDOFF FIGHT_TWO_OWNERS RELAY_FIGHT_REUSE && echo KILLED 15 fights mutants
+game-thread-test: fights-test
+.PHONY: fights-test

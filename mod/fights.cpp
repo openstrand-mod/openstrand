@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <random>
 namespace mod::fights {
 namespace bc=ds::broadcast;
 namespace {
@@ -13,24 +14,44 @@ std::vector<uint8_t> encode(const State& s){
     std::vector<uint8_t> b;if(s.lives.size()>MaxCatchers)return b;
     b.push_back(1);b.push_back(uint8_t(s.phase));b.push_back(uint8_t(s.lives.size()));b.push_back(0);
     for(float l:s.lives)put(b,uint16_t(std::lround(std::clamp(std::isfinite(l)?l:0.f,0.f,100.f)*100)),2);
+    if(s.handoff&&s.receipts.size()<=32){
+        b[0]=2;b.push_back(uint8_t(s.receipts.size()));
+        for(auto& [token,r]:s.receipts){
+            put(b,token,8);b.push_back(uint8_t(r.damage.size()));b.push_back(r.killed?1:0);put(b,r.caught,2);
+            for(float d:r.damage)put(b,uint32_t(std::lround(d*1000)),4);}
+        // Large historical ledgers cannot be transferred in one datagram: retain ordinary sharing, release on departure.
+        if(b.size()>1076){State plain=s;plain.handoff=false;plain.receipts.clear();return encode(plain);}}
     return b;}
 std::optional<State> decodeState(const std::vector<uint8_t>& b){
-    if(b.size()<4||b[0]!=1||b[1]<1||b[1]>3||b[2]>MaxCatchers||b[3]||b.size()!=4+2*size_t(b[2]))return std::nullopt;
+    if(b.size()<4||(b[0]!=1&&b[0]!=2)||b[1]<1||b[1]>3||b[2]>MaxCatchers||b[3]||b.size()<4+2*size_t(b[2]))return std::nullopt;
     State s;s.phase=Phase(b[1]);
     for(size_t i=0;i<b[2];++i){auto v=get(b.data()+4+2*i,2);if(v>10000)return std::nullopt;s.lives.push_back(float(v)/100.f);}
+    size_t o=4+2*size_t(b[2]);s.handoff=b[0]==2;
+    if(s.handoff){
+        if(o>=b.size())return std::nullopt;
+        size_t count=b[o++];if(count>32)return std::nullopt;
+        for(size_t i=0;i<count;++i){
+            if(o+12>b.size())return std::nullopt;
+            auto token=get(b.data()+o,8);size_t n=b[o+8];Receipt r;r.killed=b[o+9]!=0;r.caught=uint16_t(get(b.data()+o+10,2));
+            if(!token||s.receipts.count(token)||n>MaxCatchers||b[o+9]>1||o+12+4*n>b.size())return std::nullopt;
+            o+=12;for(size_t j=0;j<n;++j,o+=4){auto d=get(b.data()+o,4);if(d>1000000000)return std::nullopt;r.damage.push_back(float(d)/1000.f);}
+            s.receipts.emplace(token,std::move(r));}}
+    if(o!=b.size())return std::nullopt;
     return s;}
-bool Report::operator==(const Report& o) const {return killed==o.killed&&caught==o.caught&&damage==o.damage&&gazers==o.gazers;}
+bool Report::operator==(const Report& o) const {return token==o.token&&killed==o.killed&&caught==o.caught&&damage==o.damage&&gazers==o.gazers;}
 std::vector<uint8_t> encode(const Report& r){
     std::vector<uint8_t> b;if(r.damage.size()>MaxCatchers||r.gazers.size()>MaxGazers)return b;
     b.push_back(1);b.push_back(r.killed?1:0);b.push_back(uint8_t(r.damage.size()));b.push_back(uint8_t(r.gazers.size()));put(b,r.caught,2);put(b,0,2);
     for(float d:r.damage)put(b,uint32_t(std::lround(std::clamp(std::isfinite(d)?d:0.f,0.f,1000000.f)*1000)),4);
     for(auto k:r.gazers)put(b,k,8);
+    if(r.token){b[0]=2;put(b,r.token,8);}
     return b;}
 std::optional<Report> decodeReport(const std::vector<uint8_t>& b){
-    if(b.size()<8||b[0]!=1||b[1]>1||b[2]>MaxCatchers||b[3]>MaxGazers||get(b.data()+6,2)||b.size()!=8+4*size_t(b[2])+8*size_t(b[3]))return std::nullopt;
+    if(b.size()<8||(b[0]!=1&&b[0]!=2)||b[1]>1||b[2]>MaxCatchers||b[3]>MaxGazers||get(b.data()+6,2)||b.size()!=8+4*size_t(b[2])+8*size_t(b[3])+(b[0]==2?8:0))return std::nullopt;
     Report r;r.killed=b[1]!=0;r.caught=uint16_t(get(b.data()+4,2));size_t o=8;
     for(size_t i=0;i<b[2];++i,o+=4){auto v=get(b.data()+o,4);if(v>1000000000)return std::nullopt;r.damage.push_back(float(v)/1000.f);}
     for(size_t i=0;i<b[3];++i,o+=8){auto k=get(b.data()+o,8);if(k>=(uint64_t(1)<<52))return std::nullopt;r.gazers.push_back(k);}
+    if(b[0]==2){r.token=get(b.data()+o,8);if(!r.token)return std::nullopt;}
     return r;}
 
 Fights::Fights(Settings s,Api a,std::function<void(const std::string&)> log):settings_(s),api_(std::move(a)),log_(log?std::move(log):[](const std::string&){}){
@@ -39,8 +60,15 @@ void Fights::tick(const Local& l,bc::Client& client,uint64_t now){
     bool readable=l.fights.readable,active=readable&&l.fights.active>0;
     rose_=primed_&&readable&&active&&!active_;fell_=primed_&&readable&&!active&&active_;won_=primed_&&readable&&l.fights.cleared>cleared_;
     catchers_=active?l.catchers:std::vector<bts::Catcher>{};
+    client.setFightTakeover(settings_.handoff&&role_==Role::Visitor&&copy_&&active&&l.available&&!l.dead&&!l.boss);
+    // Capture this porter's hits before an incoming state changes the copy and its observation baseline.
+#ifndef MUTANT_FIGHT_PENDING_HIT
+    if(role_==Role::Visitor)observeVisit(l,client,now);
+    news(l,client,now);
+#else
     news(l,client,now);
     if(role_==Role::Visitor)observeVisit(l,client,now);
+#endif
     if(fell_)copy_=false;   // a shown copy that ended is gone: the next fight here is this game's own again
     host(l,client,now);
     if(role_==Role::None)visit(l,client,now);
@@ -49,7 +77,8 @@ void Fights::tick(const Local& l,bc::Client& client,uint64_t now){
 // ---- The owner -------------------------------------------------------------------------------------------------------
 void Fights::host(const Local& l,bc::Client& client,uint64_t now){
     auto post=[&]{
-        State s;s.phase=phase_;
+        State s;s.phase=phase_;s.handoff=settings_.handoff;
+        if(s.handoff)for(auto& [token,v]:visitors_)s.receipts[token]={v.damage,v.caught,v.killed};
         if(phase_==Phase::Running)for(size_t i=0;i<catchers_.size()&&i<MaxCatchers;++i)s.lives.push_back(catchers_[i].percent);
         if(client.postFight(encode(s)))++counters_.states;
         stateAt_=now;};
@@ -75,7 +104,7 @@ void Fights::host(const Local& l,bc::Client& client,uint64_t now){
 #endif
     if(role_==Role::Visitor)release(client,now,"this game owns a fight now",true);
     if(++nextFight_==0)nextFight_=1;
-    info_=bc::FightInfo{};info_.fight=nextFight_;info_.kind=Catcher;info_.most=settings_.most;info_.radius=uint16_t(bts::FightRange);info_.place=l.at;
+    info_=bc::FightInfo{};info_.fight=nextFight_;info_.handoff=settings_.handoff;info_.kind=Catcher;info_.most=settings_.most;info_.radius=uint16_t(bts::FightRange);info_.place=l.at;
     role_=Role::Owner;owner_=client.id();fight_=info_.fight;phase_=Phase::Running;visitors_.clear();claimed_=false;
     client.hostFight(info_,now);++counters_.hosted;post();
     log_("FIGHT a catcher fight runs here: offered to the players near as fight "+std::to_string(fight_)+"\n");
@@ -83,7 +112,7 @@ void Fights::host(const Local& l,bc::Client& client,uint64_t now){
 // A visitor's report: what is new since his last one, checked against this game's fight.
 void Fights::report(const bc::FightNews& n,const Local& l){
     auto r=decodeReport(n.bytes);if(!r){++counters_.malformed;return;}
-    ++counters_.reportsTaken;auto& v=visitors_[n.source];
+    ++counters_.reportsTaken;auto& v=visitors_[r->token?r->token:n.source];
     for(size_t i=0;i<r->damage.size();++i){
         if(v.damage.size()<=i)v.damage.resize(i+1,0.f);
 #ifndef MUTANT_FIGHT_DOUBLE
@@ -128,20 +157,23 @@ void Fights::visit(const Local& l,bc::Client& client,uint64_t now){
         return;}
 #endif
     ownTold_=false;
-    if(!client.joinFight(best->owner,best->info.fight,now))return;
+    if(!client.joinFight(best->owner,best->info.fight,now,false))return;
     // A visit to the fight visited last goes on counting from where it was (the owner takes what is new only).
     bool again=lastVisit_==std::make_pair(best->owner,best->info.fight);
     role_=Role::Visitor;owner_=best->owner;fight_=best->info.fight;joined_=false;commanded_=shownOnce_=false;state_.reset();
-    if(!again){mine_=Report{};sent_=Report{};}
+    if(!again){mine_=Report{};sent_=Report{};
+        {std::random_device random;do{mine_.token=(uint64_t(random())<<32)^random();}while(!mine_.token);}}
     lastVisit_={owner_,fight_};sentOnce_=false;last_.clear();caught_=l.caught;alive_.clear();
     for(auto& g:l.gazers)alive_[bts::key(g.uuid)]=g.life>0;
     log_("FIGHT joining the fight of player "+std::to_string(owner_)+"\n");
 }
 void Fights::news(const Local& l,bc::Client& client,uint64_t now){
     for(auto& n:client.takeFightNews()){
+        if(n.transferred){transfer(n.transfer,l,client,now);continue;}
         if(!n.delivered){
             auto s=n.status.status;
             if(role_==Role::Owner){
+                if(s==bc::FightStatus::Gone){role_=Role::None;owner_=0;fight_=0;copy_=true;log_("FIGHT coordinator left: ownership released\n");continue;}
                 if(s==bc::FightStatus::Off&&!offTold_){offTold_=true;log_("FIGHT the server takes no fights\n");}
                 if(s==bc::FightStatus::Open&&n.status.visitors!=visitorsTold_){visitorsTold_=n.status.visitors;log_("FIGHT "+std::to_string(visitorsTold_)+" visitors\n");}
                 continue;}
@@ -156,6 +188,37 @@ void Fights::news(const Local& l,bc::Client& client,uint64_t now){
         auto s=decodeState(n.bytes);if(!s){++counters_.malformed;continue;}
         ++counters_.statesTaken;state_=*s;applyState(*s,l,client,now);
     }
+}
+void Fights::transfer(const bc::Transfer& t,const Local& l,bc::Client& client,uint64_t now){
+#ifdef MUTANT_FIGHT_NO_HANDOFF
+    return;
+#endif
+    auto snapshot=decodeState(t.state);
+    if(!snapshot||!snapshot->handoff||owner_!=t.previous||fight_!=t.fight||(t.owner==client.id()&&!settings_.handoff))return;
+    auto oldRole=role_;owner_=t.owner;fight_=t.info.fight;state_=*snapshot;
+#ifndef MUTANT_FIGHT_TWO_OWNERS
+    if(t.owner==client.id()){
+#else
+    if(oldRole==Role::Visitor){
+#endif
+        // The snapshot contains exactly the totals committed with its health. Retries beyond those totals remain due.
+        visitors_.clear();for(auto& [token,r]:snapshot->receipts){auto& v=visitors_[token];
+#ifndef MUTANT_FIGHT_HANDOFF_RECEIPTS
+            v.damage=r.damage;
+#endif
+            v.caught=r.caught;v.killed=r.killed;}
+        role_=Role::Owner;joined_=false;copy_=false;info_=t.info;nextFight_=std::max(nextFight_,fight_);phase_=snapshot->phase;claimed_=false;
+        for(size_t i=0;i<snapshot->lives.size()&&i<catchers_.size();++i){
+            float want=std::max(snapshot->lives[i],Floor);
+            api_.hurt(catchers_[i],want);catchers_[i].percent=want;++counters_.writes;}
+        // This successor's own uncommitted hits count too, once.
+        bc::FightNews own;own.source=client.id();own.bytes=encode(mine_);report(own,l);
+        stateAt_=now>=StateEveryMs?now-StateEveryMs:0;
+        log_("FIGHT hand-off: this game owns fight "+std::to_string(fight_)+"\n");
+    }else if(oldRole==Role::Visitor){
+        role_=Role::Visitor;joined_=true;lastVisit_={owner_,fight_};sentOnce_=false;reportAt_=0;
+        applyState(*snapshot,l,client,now);log_("FIGHT hand-off: visiting player "+std::to_string(owner_)+"\n");
+    }else{role_=Role::None;owner_=0;fight_=0;visitors_.clear();log_("FIGHT hand-off: this game gave up ownership\n");}
 }
 void Fights::applyState(const State& s,const Local& l,bc::Client& client,uint64_t now){
     bool active=l.fights.readable&&l.fights.active>0;
