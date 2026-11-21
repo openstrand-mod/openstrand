@@ -742,6 +742,16 @@ roster's name (`SignalNews`: source, name, kind, serial, place), a like only whe
 not shown or a like not given. **Compatibility:** a server from before this refuses both types as unknown (counted as
 malformed); players near each other share one build, so a game from before this is never sent a SIGNALLED.
 
+**Odradek scans (kind 69; 69..72 reserved).** A scan (`mod/README.md`, "Odradek scans in group play") is a SIGNAL or
+SIGNALLED of kind 69 whose 44 bytes are a ping's (target 0, place: where the porter scanned) followed by a tail: u16 marks
+(0..`ScanMarksMax`, 32), u16 range (metres, 1..1000), then 32 bytes per mark: u8 kind (1 a BT, 2 cargo), reserved[3], i32
+x3 place (cm, the State's axes, at most range + `ScanSlackMetres` (50) from the scan's place), id[16] (a BT: its locator
+UUID; cargo: its item hash in the first four bytes). Refused whole: a count the bytes do not fill, more than 32 marks, a
+range outside 1..1000, a mark of another kind, out of reach or with a reserved byte set, a target. Every other kind keeps
+44 bytes and has no tail. `scan(serial, place, range, marks, now)` sends one under the signals' rate; `takeScans()` gives
+the others' scans (`ScanNews`, at most `ScanNewsMax` (16) kept) apart from `takeSignals()`, so a reader of pings and likes
+never sees one. Mutants `BCAST_WIRE_SCAN`, `BCAST_CLIENT_SCAN_APART`.
+
 ### Tests
 
 `make -C core broadcast-test` (part of `make test`): `tests/broadcast.cpp` pins the layout byte for byte, sends every

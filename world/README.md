@@ -400,6 +400,12 @@ lets players see each other lets them ping and like.
 `RelayStats` counts `signals` (taken), `signalsRefused` and `signalsSent` (SIGNALLED datagrams). Tests: `broadcast_test.cpp`
 (`signalsRelay`); mutants `RELAY_SIGNAL_RATE`, `RELAY_SIGNAL_REACH`, `RELAY_SIGNAL_HIDDEN`, `RELAY_SIGNAL_LIKE_ANY`.
 
+An Odradek scan (`../mod/README.md`, "Odradek scans in group play"; `group_scan`) is a SIGNAL of kind 69 with what it
+marked after the ping's bytes (at most 32 marks, 1072 bytes). The server passes it on unchanged under the ping's rules:
+to the players near who are shown the sender, its place at most 300 m from where the server has him, under the same
+rate; it is never taken as a like. Kinds 69..72 are reserved for scans. A server from before this refuses kind 69 as out
+of range. Tests: `broadcast_test.cpp` (`scansRelay`); mutant `RELAY_SCAN_LIKE` (a scan routed as a like).
+
 ### A swarm of stand-in players (`coop-swarm`)
 
 `mod/swarm.cpp` (built by `make -C mod build/coop-swarm`, or `build/coop-swarm.exe` with the Windows binaries) is K
