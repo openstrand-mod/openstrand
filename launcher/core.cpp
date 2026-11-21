@@ -175,6 +175,11 @@ std::string config(const Session& s) {
 #endif
 #ifndef MUTANT_GROUP_NO_CHAT
                 +",\"chat\":true"   // Y, through the server; its rules say whether anyone may (../mod/README.md, "Text chat")
+#if defined(MUTANT_GROUP_QUICK_CHAT_ALWAYS)
+                +",\"quick_chat\":true"
+#elif !defined(MUTANT_GROUP_NO_QUICK_CHAT)
+                +(s.quickChat?",\"quick_chat\":true":"")   // hold X: fixed lines through the same chat, off unless chosen
+#endif
 #endif
 #ifndef MUTANT_GROUP_OFFER_STRAND
                 +",\"offer_strand\":true"

@@ -57,6 +57,9 @@ struct Session {
     // Group play: other players' structures the server hands this game are built at once (`build_received`), skipping
     // the game's spacing and area checks for them. The player's setting, on unless he turns it off.
     bool buildReceived=true;
+    // Group play with text chat: hold X for the quick-chat wheel (`quick_chat`, ../mod/README.md "Quick chat in group play").
+    // The player's setting (`quick_chat` in launcher.ini), off unless he turns it on; not run in a game yet.
+    bool quickChat=false;
     // Other players drawn as full bodies at once (the nearest), the player's choice in Settings: each costs the game frame
     // time; the rest show on the map. At most the mod's 32.
     unsigned othersDrawn=GroupOthers;

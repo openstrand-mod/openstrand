@@ -196,6 +196,12 @@ players' structures out (the server keeps the objects of one kind in one answer 
 says `"build_received": false` and the game keeps its own rules. It is each player's own setting, not the host's;
 it does not apply to the two-player shared world.
 
+**Quick chat** (2026-11-21, not run in a game). `quick_chat=1` in `launcher.ini` (off by default; no box in Settings
+yet) adds `"quick_chat": true` to the player's own group config beside `chat`, so holding X opens the wheel of fixed lines
+(`../mod/README.md`, "Quick chat in group play"). Without a notice token there is no `chat`, so it is not written
+either; solo and two-player configs never have it. `core_test.cpp` checks off by default, on for a host and a joiner
+who chose it, and nothing without the token; the mutants `GROUP_QUICK_CHAT_ALWAYS` and `GROUP_NO_QUICK_CHAT` fail it.
+
 **Test mode.** A group server whose rules say `test_mode` on (`../world/README.md`, "Server policy") puts every game
 there in test mode (`../mod/README.md`, "Test mode": material crates on U, blood and stamina kept full). The joiner
 sees it in the rules before he joins ("Test mode: unlimited materials (U), stamina and blood for everyone here. ...");
