@@ -163,6 +163,9 @@ std::string config(const Session& s) {
 #ifndef MUTANT_GROUP_NO_ORDERS
                 +",\"group_orders\":true"   // standard orders taken together by the players at one terminal
 #endif
+#if !defined(MUTANT_GROUP_NO_TOGETHER)&&!defined(MUTANT_GROUP_PAIRS)
+                +",\"group_together\":true"   // deliveries made with players near credited; the server's rule `together` decides
+#endif
 #ifndef MUTANT_GROUP_NO_CARGO
                 +",\"group_cargo\":true"   // cargo set down shared through the server; its rule `cargo` decides
 #endif
