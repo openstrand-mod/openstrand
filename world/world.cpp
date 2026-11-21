@@ -455,6 +455,7 @@ Reply World::call(const std::string& token,const std::string& name,const std::st
 Reply World::gateway(const Player& me,const std::string& name,const Value& in,int64_t now){
     // Shared lockers (README "Shared lockers", lockers.h): the missions left at a facility, and likes for them.
     if(Reply r;missionCall(me,name,in,now,r))return r;
+    {bool roads=false;Reply r=footpathGateway(me,name,in,now,roads);if(roads)return r;}   // footpaths (footpaths_world.h)
     if(name=="getVersion"){
         Value v=Value::object();v.set("version",std::to_string(VersionMajor)+"."+std::to_string(VersionMinor));v.set("major",VersionMajor);v.set("minor",VersionMinor);return ok(v);}
     if(name=="createObject"){
@@ -555,6 +556,13 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
         // has those in its save. Where the world is the server's (policy `world`), his own are handed too, told as his
         // collection builder's: a game whose save has the object does not make it twice, and one whose save lacks it
         // builds it as another player's, where told as his own it would set it to Fail.
+        // The game's road manager asks for footpaths alone (`ro` without `o`): no objects then (footpaths.h).
+        footpaths::Ask roadAsk;const bool roads=footpaths::parseAsk(in,roadAsk);
+#ifndef MUTANT_FOOTPATH_OBJECTS
+        if(roads&&!in.has("o")){Value set=Value::object();set.set("ro",footpathAnswer(me,roadAsk,now));set.set("m",Value::array());
+            for(const char* k:{"oa","ob","od","oe","op"})set.set(k,Value::array());
+            Value out=Value::object();out.set("n",set);return ok(out);}
+#endif
         int64_t area=in.get("q").integer();const Value& counts=in.get("o").get("ct");
         std::map<std::string,int64_t> asked;for(auto& m:counts.members())asked[m.first]=m.second.integer();
         std::vector<Candidate> here;for(auto& o:objects_)if(o.second.post.get("q").integer()==area){
@@ -574,7 +582,7 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
             if(handsBack(o,me.id))r.set("c",collectionBuilderId(me.id));
 #endif
             list.push(r);}
-        Value set=Value::object();set.set("ro",Value::array());set.set("m",Value::array());set.set("oa",list);
+        Value set=Value::object();set.set("ro",roads?footpathAnswer(me,roadAsk,now):Value::array());set.set("m",Value::array());set.set("oa",list);
         for(const char* k:{"ob","od","oe","op"})set.set(k,Value::array());
         Value out=Value::object();out.set("n",set);return ok(out);}
     if(name=="getQpidObjects"){
@@ -843,6 +851,7 @@ json::Value World::snapshot() const {
         v.erase("rt");v.erase("et");v.erase("rels");missions.push(v);}
     if(!missions.items().empty())out.set("missions",missions);
 #endif
+    footpathsSave(out);   // footpaths walked together; a world without any is written as before
     return out;
 }
 void World::restore(const json::Value& v){
@@ -954,6 +963,7 @@ void World::restore(const json::Value& v){
            ||m.worker.size()>lost::MaxTextBytes||m.deliveredBy.size()>lost::MaxTextBytes||missions_.count(m.id)||missions_.size()>=lost::MaxMissions)
             throw std::runtime_error("world file: bad missions");
         missions_[m.id]=m;}
+    footpathsLoad(v);   // footpaths walked together; a world file from before has none
     dirty_=!hadId;
 }
 // ---- Linked servers: filters, the travelling form of an object, export, import, forget.
@@ -1307,9 +1317,10 @@ void World::remember(const std::string& player,int64_t area,const std::vector<st
 Policy presetPolicy(const std::string& name){
     Policy p;p.preset=name;
     if(name=="friends")return p;
-    if(name=="solo"){p.players=1;p.chat="off";p.map="off";p.cargo="off";p.enemies="off";p.lockers="off";return p;}
+    if(name=="solo"){p.players=1;p.chat="off";p.map="off";p.cargo="off";p.enemies="off";p.footpaths="nobody";p.lockers="off";return p;}
     // Everyone on a public server sees the same world: the server's. Friends and a solo server keep what each save holds.
-    if(name=="public"){p.chat="off";p.map="off";p.world="server";p.join="open";p.build="members";p.acceptOffers="review";p.limit=200;p.withdrawal="stay";p.order="liked";p.perBuilder=3;p.identity="keys";p.nearCap=16;p.challenges="members";p.importWho="members";return p;}
+    if(name=="public"){p.chat="off";p.map="off";p.world="server";p.join="open";p.build="members";p.acceptOffers="review";p.limit=200;p.withdrawal="stay";p.order="liked";p.perBuilder=3;p.identity="keys";p.nearCap=16;p.challenges="members";p.importWho="members";
+        p.footpaths="members";p.footpathDays=14;return p;}
     bad("policy: unknown preset '"+name+"' (friends, solo or public)");
 }
 void setPolicy(Policy& p,const std::string& keyValue){
@@ -1344,13 +1355,16 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="world")pick(p.world,{"save","server"});
     else if(key=="free_build")pick(p.freeBuild,{"off","on"});
     else if(key=="test_mode")pick(p.testMode,{"off","on"});
-    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, import, import_cost, chat, map, world, cargo, free_build, enemies, lockers, test_mode)");
+    else if(key=="footpaths")pick(p.footpaths,{"everyone","members","nobody"});
+    else if(key=="footpath_days")number(p.footpathDays,0,footpaths::MaxDays);
+    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, import, import_cost, chat, map, world, cargo, free_build, enemies, lockers, test_mode, footpaths, footpath_days)");
 }
 std::vector<std::pair<std::string,std::string>> policyItems(const Policy& p){
     return {{"join",p.join},{"build",p.build},{"accept_offers",p.acceptOffers},{"limit",std::to_string(p.limit)},{"withdrawal",p.withdrawal},
             {"players",std::to_string(p.players)},{"offer_builds",p.offerBuilds},{"offer_old",p.offerOld},
             {"order",p.order},{"per_builder",std::to_string(p.perBuilder)},{"spread",std::to_string(p.spread)},{"identity",p.identity},{"near_cap",std::to_string(p.nearCap)},{"challenges",p.challenges},
-            {"import",p.importWho},{"import_cost",p.importCost},{"chat",p.chat},{"map",p.map},{"world",p.world},{"cargo",p.cargo},{"free_build",p.freeBuild},{"enemies",p.enemies},{"lockers",p.lockers},{"test_mode",p.testMode}};
+            {"import",p.importWho},{"import_cost",p.importCost},{"chat",p.chat},{"map",p.map},{"world",p.world},{"cargo",p.cargo},{"free_build",p.freeBuild},{"enemies",p.enemies},{"lockers",p.lockers},{"test_mode",p.testMode},
+            {"footpaths",p.footpaths},{"footpath_days",std::to_string(p.footpathDays)}};
 }
 void World::setPolicy(const Policy& p){std::lock_guard<std::mutex> g(lock_);policy_=p;dirty_=true;++changes_;}
 bool World::handsBack(const Object& o,const std::string& player) const {
@@ -1584,6 +1598,9 @@ World::Withdrawn World::withdraw(const std::string& player,const std::string& ob
     if(object.empty()){size_t n=0;for(auto it=missions_.begin();it!=missions_.end();)if(it->second.creator==player){it=missions_.erase(it);++n;}else ++it;
         if(n){dirty_=true;++changes_;note("lost cargo of "+player+" taken back: "+std::to_string(n));}}
 #endif
+#ifndef MUTANT_FOOTPATH_WITHDRAW
+    if(object.empty())footpathsDrop(player);   // and his walks: a footpath is nobody's remnant
+#endif
     return r;
 }
 size_t World::removePlayer(const std::string& id){
@@ -1614,6 +1631,7 @@ size_t World::removePlayer(const std::string& id){
         ++it;}
      if(n){dirty_=true;++changes_;note("removed the lost cargo of "+id);}}
 #endif
+    footpathsDrop(id);
     return gone.size();
 }
 // ---- Lost cargo (README "Lost cargo"; lostcargo.h): the game's mission calls, kept per owner, handed to the others as
@@ -1846,3 +1864,4 @@ bool World::missionCall(const Player& me,const std::string& name,const Value& in
     return true;
 }
 }
+#include "footpaths_world.h"

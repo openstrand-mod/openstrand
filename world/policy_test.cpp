@@ -2,6 +2,7 @@
 // sharing choices, what waits for the builder or the owner and is handed to nobody else meanwhile, withdrawal that
 // leaves remnants or removes, the owner removing one builder's objects, what linked servers are given, the saved world.
 #include "world.h"
+#include <algorithm>
 #include <cstdio>
 using namespace world;
 unsigned failures=0;
@@ -49,10 +50,10 @@ static void presets(){
         Policy before=q;CHECK(throws([&]{setPolicy(q,wrong);}));CHECK(policyItems(q)==policyItems(before));}
     // Test mode (README "Server policy"): off in every preset, on only when the owner sets it; nothing else accepted.
     CHECK(f.testMode=="off"&&s.testMode=="off"&&p.testMode=="off");
-    {Policy c=f;CHECK(!throws([&]{setPolicy(c,"test_mode=on");})&&c.testMode=="on"&&policyItems(c).back()==std::make_pair(std::string("test_mode"),std::string("on")));
+    {Policy c=f;CHECK(!throws([&]{setPolicy(c,"test_mode=on");})&&c.testMode=="on"&&[&]{auto it=policyItems(c);return std::find(it.begin(),it.end(),std::make_pair(std::string("test_mode"),std::string("on")))!=it.end();}());
      for(const char* wrong:{"test_mode=","test_mode=yes","test_mode=On","test_mode=1","test_mode=true"}){Policy before=c;CHECK(throws([&]{setPolicy(c,wrong);}));CHECK(policyItems(c)==policyItems(before));}
      CHECK(!throws([&]{setPolicy(c,"test_mode=off");})&&c.testMode=="off");}
-    auto items=policyItems(p);CHECK(items.size()==24&&items[19]==std::make_pair(std::string("cargo"),std::string("on"))&&items[20]==std::make_pair(std::string("free_build"),std::string("off"))&&items[21]==std::make_pair(std::string("enemies"),std::string("on"))&&items[22]==std::make_pair(std::string("lockers"),std::string("on"))&&items[23]==std::make_pair(std::string("test_mode"),std::string("off"))&&items[0].first=="join"&&items[3]==std::make_pair(std::string("limit"),std::string("200"))&&items[11]==std::make_pair(std::string("identity"),std::string("keys")));
+    auto items=policyItems(p);CHECK(items.size()==26&&items[19]==std::make_pair(std::string("cargo"),std::string("on"))&&items[20]==std::make_pair(std::string("free_build"),std::string("off"))&&items[21]==std::make_pair(std::string("enemies"),std::string("on"))&&items[22]==std::make_pair(std::string("lockers"),std::string("on"))&&items[23]==std::make_pair(std::string("test_mode"),std::string("off"))&&items[0].first=="join"&&items[3]==std::make_pair(std::string("limit"),std::string("200"))&&items[11]==std::make_pair(std::string("identity"),std::string("keys")));
     CHECK(f.identity=="none"&&s.identity=="none"&&p.identity=="keys");
     // How many players near one player he is shown on the relay: generous for friends, 16 for a public server.
     CHECK(f.nearCap==32&&s.nearCap==32&&p.nearCap==16&&items[12]==std::make_pair(std::string("near_cap"),std::string("16")));

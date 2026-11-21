@@ -7278,3 +7278,121 @@ For `mod/rescue.h` (README "Blood for a downed or caught player"). Build 1330058
   pull him free.
 - **Unknown, for the live check:** whether a porter who is down (death state 9, or a MULE knock-out) keeps blood given
   while down and gets up sooner, or the game sets it again; whether the setter's config bits are set in some state.
+
+## Footpaths: the roads porters walk (2026-11-20, static)
+
+Read from the pinned executable only (build 13300582), nothing called and no game run. Confidence: **high** for loads,
+stores, branches and message shapes read instruction by instruction or from the reflection data; **medium** where a
+meaning is put on them (marked); **unknown** where nothing here shows it. All addresses are RVAs. This extends "The road
+paths `o`" above: these "roads" are the paths porters walked between two of the game's own locations.
+
+**The road manager.** `R = [[image+0x7bfa148]+0x628]` (the road system's `+0x628`: the system's update calls
+`0x34a2b10(R)` at `0x2e83424` with `mov rcx,[rsi+0x628]`). Its update `0x34a2b10` is a state machine on the dword
+`R+0x3038` (13 states, jump table at `0x34a41f4`): 0 idle, 1 build an upload, 2..4 upload and its answer, 5..8 fetch the
+data of taken roads one by one, 9 send `deleteRoads`, 10 its answer, 11 send an ask, 12 wait for the ask's answer.
+Which branch a step takes in states 1, 4, 6 and 8 is chosen by the online manager's byte `[0x7c192f0]+0x5a` (1 in a
+signed-in game, as above); the other branch is an older upload through `reserveRoadUpload` and an upload address, not
+followed.
+
+**An upload (high for the shape).** State 1 (`0x34a2cc1`) appends a 16-byte digest to the serialized path at `R+0x38`
+(`0x14349ecd0`: HMAC-MD5 with a 16-byte key made from two constants, `0x3edf2b0` xor `0x3edf2c0`; MD5 init `0x18fd4b0`),
+base64-encodes it (`0x1915470`) and sends `createRoad` (getter `0x32aa640`, sender `0x34a2f04`, the address
+`otgc://gateway_reserve_upload/e/createRoad`) with `OTGCCreateRoadBody` (descriptor `0x4d8d090`) from `R+0x3060..+0x3080`:
+
+| Key | Member | From |
+|---|---|---|
+| `sid`, `eid` | StartLocationId, EndLocationId: int32 | `R+0x3060`, `+0x3064` |
+| `aid`, `ver` | AreaHash, DataVersion: uint32 | `+0x3068`, `+0x306c` |
+| `len`, `hdif` | PathLength, MaxHeightDifference: uint32 | `+0x3070`, `+0x3074` |
+| `sq`, `eq` | StartQpid, EndQpid: int32 | `+0x3078`, `+0x307c` |
+| `vq` | ViaQpids: int32 array | `+0x3080` |
+| `data` | the path and its digest, base64 | `R+0x38` |
+
+- The base `gateway_reserve_upload` is registered at sign-in (`0x347007b` and `0x34704a6`, service registry `0x32ae1e0`)
+  with the same address and `Bearer` token as `gateway` (in the branch a signed-in game takes, the session's `gateway`
+  with `/` appended): so `createRoad` reaches `<gateway>/e/createRoad` like every other call (medium: the branch is read,
+  the request was never seen).
+- State 4 (`0x34a3202`): when the request is done without error, its answer object (`R+0x3298`) is passed to the check
+  below and the road is given to the road system (`0x2e745e0(system, &road, R+0x3098)`) and set to state 2 in the online
+  object manager for both locations: the answer is an `OTGCRoadResponse` (descriptor `0x4d9f800`, keys at `0x4d9e060`:
+  `id`, `sid`, `eid`, `aid`, `ver`, `uid`, `url`, `cr`, `lp`, `sq`, `eq`; size 0x70, `id +0x20`, `sid +0x28`, `eid
+  +0x2c`, `aid +0x30`, `ver +0x34`, `uid +0x38`, `url +0x40`, `cr +0x48`, `lp +0x50`, `sq +0x54`, `eq +0x58`). The static
+  descriptor of the `e/` variant has no answer type (`0x4d8ead0` is 0; it is filled when the getter first runs,
+  `0x32a6220`), so the answer type is inferred from that use (medium).
+- `reserveRoadUpload` (descriptor at `0x4da3448`: body `OTGCReserveRoadUploadPost`, answer `OTGCRoadResponse`) has no
+  sender outside the request registry: not used by this build (medium).
+- **What starts one (medium).** The road system's `0x34a13e0` (called at `0x2e80bc1` with data version 4) fills the
+  fields above and queues the upload; it is reached through `0x2e802b0`, which serializes the walked path with the
+  engine's writer (`0x1d3d4a0`, `0x1d42820`, `0x1d3e8d0`). `0x2e802b0` runs from `0x2e80de0(system, location id)`
+  (callers `0x27f4249`, `0x2e88116`, `0x3415a29`, `0x341f230`) and `0x2e80d50(system, position)` (`0x341f21c`): in the
+  game-flow code at `0x341f208` a location whose owner byte `+0xb2` is 0 (the game's own) passes its construction id,
+  any other its position. So a path is closed and uploaded when the porter reaches one of the game's locations.
+
+**The check of a road (high).** `0x34a0d60(R, road)`: both `sid` and `eid` must be construction records (`0x2c57350` on
+the construction manager) whose owner byte `+0xb2` is 0, else the road is set to AlwaysFail (5) for both locations; the
+creator `cr` becomes a user id (`0x34b0100`); the road is added to the online object manager as kind 15 (Road) under
+**each location id as its area** (`0x3498de0`); the kind's room for both must not be negative (`0x3497c50`); a creator on
+the block list `0x7c1c4d0` sets it to Fail (4).
+
+**The ask (high).** Two senders put an `OTGCFindQpidObjectsRoad` (`ro`, descriptor `0x4d93640`: `qe` EndQpids int32
+array, `rlid` RequiredLocationId, `plid` PrioritizedLocationId, `ver` Version, `ct` Count) into a findQpidObjects body
+(`OTGCFindQpidObjectsBody`, `0x4d937c0`: `q`, `aid`, `u`, `ro`, `m`, `o`):
+
+- the road manager's own ask, state 11 (`0x34a3f9a`): a body with `q` = the porter's area (`R+0x30bc`), `aid` (`R+0x30ac`)
+  and only `ro`: `qe` from `0x349fa30(area)`, `rlid` (`R+0x30b4`), `plid` (`+0x30b0`), `ver` (`+0x30b8`, 4), `ct`
+  (`+0x30a8`, the kind's room for that place, at most 10), sent through the object manager (`0x3499330`);
+- `0x34a0420`, in the road manager's table at `0x3edf398` (a hook the object manager calls while it builds an area's
+  ask): `rlid` = that area, `ver` 4, `ct` at most 10.
+
+`0x34a0f80(R, location, prioritized, flag, version)` sets an ask up (state 0 then sends it): nothing while the state is 5,
+11 or 12; a location of 0 or less means the nearest of the game's own locations around the porter (searched only with
+the flag) or none. Its callers: `0x2e79830(system, plid, rlid, flag)` with version 4, called by the idle tick below, and
+at `0x334a418` and `0x33e7663` (medium: arrival at a terminal; `0x33e765c` passes a location of the game's own).
+
+**When the game asks (high).** In state 0 the idle tick `0x349f5d0(R)`:
+
+1. If the byte `R+0x3611` is set, and the game is signed in (`0x346f680`) and not in the states `0x2630370` and
+   `[0x7be6318]+0x44c` test, it asks for the porter's area with no location (`0x2e79830(system, -1, -1, 0)`) and clears
+   the byte. **The road manager's reset `0x34a1540` sets it** (`mov word [rdi+0x3610], 0x100` at `0x34a174a`; the reset
+   aborts its requests and empties its lists; called by the road system's reset at `0x2e7a626`, medium: on a load). No
+   other write to `R+0x3611` was found.
+2. Else, when the last fetch is more than 300 s ago (`R+0x3620` against the clock `0x2f30fd0`), and the nearest
+   construction (`0x2c52fe0`) is a new one (`R+0x3618`) whose owner byte is 2 and category 1 or 3, it asks with the flag
+   set (nearest location).
+3. Else it sends again an ask that failed (`R+0x3598`) once the porter is in its area.
+
+So, alone, a game asks once after a load and then only as its porter moves between places, at most every five minutes.
+**Derived:** setting `R+0x3611` while `R+0x3038` is 0 makes the next idle tick ask for the porter's area at once
+(`groupfootpaths.h`); nothing else the reset does is needed.
+
+**The answer (high).** The answer callback `0x34a0210` (table `0x3edf370`; edx = the error): for each road of the answer
+set's `ro` (`+0x20`) that the object manager does not have yet (`0x3497540` by id and `eid`), the check above; the kept
+ones go to `R+0x30e8`. If none was kept while the state is 12, the state goes back to 0 (an empty `ro` does not leave the
+manager waiting). On an error the ask is kept in `R+0x3598` (case 3 above). State 12 then moves them to `R+0x30d8` and
+state 6 fetches each one: in a signed-in game `getRoadData {"id"}` (getter `0x32af170`, sender `0x34a3852`), answer
+`{"data"}` (`OTGCGetRoadDataResponse`, `0x4d955c0`); else the road's `url` through `otgc://road_download`. A second
+callback, `0x34a00f0` (table `0x3edf378`), moves a road the manager already has from state 0 to Activating (1) when both
+its areas `sq` and `eq` exist in the area table `[0x7bfdff0]` and are at least at state 2 (`0x2f4a090`, `0x2f46840`;
+medium: connected to the network).
+
+**The data (high for the checks).** State 8 (`0x34a38e3`): the base64 is decoded (`0x19151d0`, length `3n/4` less the
+`=`), at least 17 bytes, its last 16 must equal the digest of the rest (else AlwaysFail for both locations); then, when
+`R+0x3378` is set, `0x2e6ff50(system, stream, &road, 1, 1)` reads it into the road system's table of roads (`system+0x148`
+count, `+0x150` entries of 0x150 bytes keyed by the road's id at `+8`; a road whose id is there already gives Fail), else
+it is kept with the road (`0x32b3c50`) in `R+0x30f8`; the time of the fetch goes to `R+0x3620`. The format of the path
+itself: a byte count of names, that many u32, a length-prefixed block of zero-ended names, a byte count of segments
+(`0x2e6ffcd..0x2e703c2`); not read further. **A server cannot make a road**: the digest's key is the game's. It can only
+hand on what games uploaded.
+
+**Taking back.** `deleteRoads` (getter `0x32aad90`, sender `0x34a3ca3`, state 9) is sent 30 s after the first id was
+queued (`R+0x35a8` count, `+0x35b0` ids, `+0x35b8` time; queued in `0x34a1540`'s region by the road system at
+`0x2e7a626`): a list of road ids under a key not read (the body is built from a type whose descriptor was not found).
+`refreshRoad` (`OTGCRefreshRoadQuery`: `id`, `sq`, `eq`) and `findRoads` (`OTGCFindRoadsPost`) have no sender.
+
+**What the game shows of them: unknown.** The fetched roads join the road system's table, the one that also holds the
+roads the game draws; whether a received walk is drawn as a worn path on the ground, shown on the map, used for the
+"other porters' routes" of the original game, or only counted, nothing here shows. Live check: two games, one walks
+from a terminal to the next while signed in to `coop-world`, the other asks (the mod's ask-again byte) and fetches it;
+read `system+0x148` before and after, and look along the walked line in the second game.
+
+The mod: `groupfootpaths.h` (the ask-again byte), the server: `world/footpaths.h` (README "Footpaths walked together").
