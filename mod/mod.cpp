@@ -1924,7 +1924,7 @@ struct Runtime final:ds::Transport {
     // --- A private online server (online.h): opt-in `online_server`. The game's sign-in address is pointed at it as
     // soon as the image is checked, and the game is asked to sign in while its login task is idle.
     std::optional<mod::online::Api> onlineApi;bool onlineTried=false,onlinePointed=false;Background<mod::online::Api> onlineJob;
-    mod::online::Requester onlineAsk;mod::online::State onlineSeen;
+    mod::online::Requester onlineAsk;mod::online::Resumer onlineResume;mod::online::State onlineSeen;
     mod::vitals::Reporter vitalsReport;mod::vitals::State vitalsSeen;uint64_t vitalsAt=0;uint16_t vitalsFlags=0;bool partnerLaid=false;
     mod::vitals::CallReporter callReport;mod::puppet::FloatVariable callTypeVar,callForceVar;bool callSeen=false;
     void tickOnline(uint64_t now) {
@@ -1943,6 +1943,11 @@ struct Runtime final:ds::Transport {
             note(("ONLINE server "+config.onlineServer+"\n").c_str());
             freeBuildPatch();receivedPatch();serverWorldPatch();structureSocialPatch();}   // before the game can sign in or load a save: no answer has arrived yet
         auto st=onlineApi->state();
+        if(onlineResume.tick(st)){
+            bool done=onlineApi->resume&&onlineApi->resume();
+            note(done?"ONLINE login task knocked back to step 3 by a Steam ticket answer not its own: signed in again (step 7)\n"
+                     :"ONLINE login task knocked back to step 3: not resumed (state changed)\n");
+            if(done)st=onlineApi->state();}
         if(!(st==onlineSeen)){
             onlineSeen=st;
             note(("ONLINE login task state "+std::to_string(st.taskState)+" step "+std::to_string(st.step)+" error "+std::to_string(st.error)+(st.signedIn()?" (signed in)":"")+"\n").c_str());}
@@ -6295,7 +6300,7 @@ struct Runtime final:ds::Transport {
                 else if(auto sp=mod::puppet::parseCargoCommand(text,mod::runStamp(),"supply");sp) {
                     // Test (groupsupply.h): "supply 0" lists the structures with an online id (key, record id, owner,
                     // level, durability, this porter's, listed, others' materials and his repairs); "supply 2000000 +
-                    // ID*10 + M" repairs structure ID with 50 of material M as this porter (the menu's routines);
+                    // ID*10 + M" (10000000 + ID*10 + M for an ID of 100000 or more) repairs structure ID with 50 of material M as this porter (the menu's routines);
                     // "supply 3000000 + ID" wears it to half its durability (a lab write, to see a repair arrive).
                     try{
                         uint64_t manager=0;sampler->read(sampler->base+0x7bf4960,&manager,8);if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
@@ -6306,7 +6311,7 @@ struct Runtime final:ds::Transport {
                             const uint32_t id=idOf(s.object);
                             if(!*sp)o<<"SUPPLY key "<<s.key<<" id "<<id<<" type "<<int(s.type)<<" owner "<<int(s.owner)<<" level "<<s.level<<"/"<<s.top<<" durability "<<s.durability
                                    <<" own"<<list(s.own)<<" listed"<<list(s.listed)<<" net"<<list(s.net)<<" repair"<<list(s.repair)<<"\n";
-                            else if(*sp>=3000000&&id==*sp-3000000){
+                            else if(*sp>=3000000&&*sp<10000000&&id==*sp-3000000){
                                 uint64_t config=0;float most=0;const uint32_t i=std::min<uint32_t>(std::max<uint32_t>(s.level,1)-1,4);
                                 if(sampler->read(s.object+0x90,&config,8)&&config&&sampler->read(config+0xa0+4*i,&most,4)&&std::isfinite(most)&&most>0){
                                     float half=most/2;
@@ -6315,10 +6320,10 @@ struct Runtime final:ds::Transport {
 #endif
                                     o<<"SUPPLY test: "<<id<<" worn from "<<s.durability<<" to "<<half<<" of "<<most<<"\n";}
                                 else o<<"SUPPLY test: "<<id<<" does not wear\n";}
-                            else if(*sp>=2000000&&*sp<3000000&&id==(*sp-2000000)/10){
+                            else if(((*sp>=2000000&&*sp<3000000)||*sp>=10000000)&&id==(*sp-(*sp>=10000000?10000000:2000000))/10){
                                 if(!supplyApi&&!supplyTried){supplyTried=true;try{supplyApi=mod::groupsupply::nativeApi(*sampler);}catch(const std::exception& e){o<<"SUPPLY unavailable: "<<e.what()<<"\n";}}
-                                if(supplyApi){mod::groupsupply::Set c{};c[(*sp-2000000)%10%6]=50;const float a=supplyApi->deliverRepair(s.object,c);
-                                    o<<"SUPPLY test: 50 of material "<<(*sp-2000000)%10%6<<" repaired into "<<id<<": durability +"<<a<<"\n";}}
+                                if(supplyApi){mod::groupsupply::Set c{};c[*sp%10%6]=50;const float a=supplyApi->deliverRepair(s.object,c);
+                                    o<<"SUPPLY test: 50 of material "<<*sp%10%6<<" repaired into "<<id<<": durability +"<<a<<"\n";}}
                         }
                         note(o.str().empty()?"SUPPLY test: nothing\n":o.str().c_str());
                     }catch(const std::exception& e){note((std::string("SUPPLY test unavailable: ")+e.what()+"\n").c_str());}
