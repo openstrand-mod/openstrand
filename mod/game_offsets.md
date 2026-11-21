@@ -7527,3 +7527,128 @@ made first and this one later appears without its set-up running, which is not k
 of play in state 0 (`server_world`, "Keeping structures out of the world"), which the query still links. The mod's
 `ziplines.h` checks the lists against the rule and repairs with the four routines above (high confidence in the
 layout and the routines: read from the zipline's own code; the repair calls not yet run in a game).
+
+## Spectating another player: camera target and transform write (2026-11-21; static pass on ds.exe 2026-11-22)
+
+Goal: watch another player's delivery (`spectate` in `mod/spectate.h`), either by retargeting the third-person camera
+onto another player's shown body (`DSPlayerAKukanEntity`, `mod/body.h`) or by driving the camera's world transform as a
+free-follow camera behind the watched player while holding back local porter input.
+
+**Scope:** the first part ("Established from the pinned record") reuses addresses already in this document. The static
+pass of 2026-11-22 ("How the game picks the camera it shows", below) read `<game dir>/ds.exe` (build 13300582) read-only
+with the name-reference method (exported-function registration sites, rel32 call index, `.pdata` bounds, objdump);
+nothing was called and no game ran. Anything not read from code is marked **unknown**.
+
+### Established from the pinned record
+
+- **Camera entity in the porter's entity tree** ("The resident Sam double"):
+  `porter DSPlayerEntity` -> direct child `CameraEntity` (vtable `image + 0x3d198e8`, type getter `0x242daf0`, parent
+  back-link `camera + 0x70 == porter`) -> child `DSPlayerAKukanEntity` (vtable `0x3d7de48`). The existing
+  `mod::puppet::findDouble` already walks `porter + 0x78` / `+0x80` to locate `CameraEntity` by vtable `0x3d198e8` and
+  verify `+0x70 == porter`.
+- **World transform layout and setter** ("Puppet leads", "The resident Sam double", `mod/puppet.cpp`):
+  Every `Entity` stores its 60-byte `WorldTransform` at `entity + 0xc8` (3 x `float64` position, Z up) and
+  `entity + 0xe0` (3 x 3 `float32` row-major rotation: rows Right, Forward, Up). `Entity_ExportedSetWorldTransform`
+  (`0x2361ea0`, 28-byte signature pinned in `mod/puppet.cpp`) calls `0x22dff80(entity, transform)` under the entity
+  lock (`+0x288`) and `0x235bf60(entity, 0)` for subtree dirty propagation.
+- **View and UI paths** ("Finding the marker HUD", "Which screen is up"):
+  `*(image + 0x7bc7568)` -> player 0 -> `player + 0xd0` (`GameView`), `GameView + 0x610` (HUD menu). Game state flags
+  include `Cutscene` (bit 6), `Movie` (18), `InGameCutscene` (19), `CanMoveCameraForInGameCutscene` (49), and menu page
+  16 (`PhotoModeMenu`).
+- **Holding back local input** (`mod/chat.cpp`):
+  A `WH_GETMESSAGE` hook on the foreground game window thread intercepts `WM_INPUT` (`RIM_TYPEKEYBOARD` key-downs,
+  letting `RI_KEY_BREAK` key-ups through so held keys release cleanly) and `WM_KEYDOWN`/`WM_CHAR`. For spectating,
+  `mod/spectate.cpp` extends the same hook to swallow `RIM_TYPEMOUSE` moves and button-downs (always passing every
+  `RI_MOUSE_*_BUTTON_UP` through) while collecting relative mouse deltas for camera orbit and `VK_ESCAPE` to return.
+
+### How the game picks the camera it shows (static, 2026-11-22)
+
+All addresses are RVAs. `Player` is the object the manager `0x7bc7568` hands out (`Player_sExportedGetLocalPlayer`,
+`0x23ca2e0`); its constructor is `0x23c2220` (vtable `0x3d0f1c0`, second vtable at `+0x40`).
+
+- **Player fields (established, constructor and accessors):** `+0x70` the player's entity (`Player_ExportedGetEntity` is
+  `0x2361b80`, `mov rax,[rcx+0x70]`), `+0x78`/`+0x79` the bytes `Player_ExportedIsLocalHuman` (`0x23ca080`) tests
+  (`+0x78 != 0 && +0x79 == 0`), `+0xd0` the `GameView`, and a **camera stack**: `+0xe8` count (int32), `+0xec` capacity,
+  `+0xf0` array of 24-byte reference entries whose first qword points at `camera + 0x20` (the code subtracts `0x20`),
+  guarded by a lock at `+0xf8` (TryEnter / Enter / Leave through the import table).
+- **The camera shown is the top of that stack (established).** `Player_ExportedGetLastActivatedCamera` (registered at
+  `0x23ba0bf`, function `0x23c9f90`) and the internal getter `0x23c5ea0` both return the last entry minus `0x20`.
+  `0x23c5930` builds the view from the top camera: under the camera's entity lock (`+0x288`) it copies the camera
+  entity's own `WorldTransform` (`+0xc8` position, `+0xe0` rotation, `+0x100` last float) and reads the field of view at
+  `camera + 0x3c4` and a second float at `+0x3c0`. When `Player + 0x79` is set it uses the player entity's transform
+  and a fixed 90 degrees instead. Seven call sites use it (`0x2360811`, `0x237f0e4`, `0x23d27a2`, `0x242d782`,
+  `0x2629e47`, `0x335af6a`, `0x36d8f23`); which of them feeds the renderer is **unknown**.
+- **Switching cameras (established):** `0x23c3070` (`ActivateCamera(player, camera, ?, blend seconds in xmm2, int,
+  stack index on the stack)`) inserts a camera, calls the camera's vtable `+0xc8` with the player (`CameraEntity` stores
+  it at `camera + 0x330`, `0x24310f0`) and `0x23f4040` on the player entity's `+0x208`, and tells the `GameView` to
+  blend (`0x23c3be0`). `0x23c4b30` (`DeactivateCamera`) removes one, calls vtable `+0xc8` with null and, when the top
+  changes, vtable `+0x148` on the old top (`camera + 0x388 = 0`, `0x242e5c0`) and `+0x140` on the new one
+  (`camera + 0x388 = 1` and transform-dirty propagation, `0x242e480`). `0x23c6360` reports whether a camera is on the
+  stack. Cutscene, flyover, death and photo-mode cameras are separate camera entity types
+  (`SequenceCameraEntity`, `FlyoverCameraEntity`, `FlyoverDeathCameraEntity`, `DeathCameraEntity`; photo mode has a
+  `DSPhotoModeCameraCollisionComponent`), so the game points the view elsewhere by pushing another camera entity, not by
+  retargeting the porter's camera. Callers pair up (`0x2630c99`/`0x2630bab`, `0x36d2414`/`0x36d4940`,
+  `0x2f11dd5`/`0x2f11f3a`, `0x3564cc3`/`0x3564506`, `0x24960bb`/`0x249b11a`).
+- **The porter's camera writes its own transform (established).** The third-person camera is a component of the camera
+  entity: code at `0x362a9a5` takes the top camera (`0x23c5ea0`), looks up the component of type
+  `ThirdPersonPlayerCameraComponent` (type record `0x4e99d50`; its getter `0x36aca30`) in the camera's component list
+  (`camera + 0x90`, lookup `0x22b2a60`) and calls `0x36d4480` on it. That routine, and `0x36c3010` (reached from the
+  component's update at `0x36d5f20` when the byte `component + 0x211` is set, and from three other camera routines),
+  copy the component's own 60-byte transform at `component + 0x88` into its entity (`component + 0x48`) through
+  `0x22dff80`, after saving the entity's previous transform at `entity + 0x108`. The Death Stranding subclass is
+  `DSThirdPersonPlayerCameraComponent` (type record `0x4bb25e0`).
+- **Consequence for the free camera (inferred):** the mod's per-frame hook runs in the message pump
+  (`mod_game_thread_frame`, return chain `1a19387 -> ... -> 263d2ae`), before the world update of that frame. When the
+  third-person component writes the camera entity later in the same frame, the view (`0x23c5930`) shows the game's camera,
+  not the mod's. Whether the component writes on every frame or only when `+0x211` is set is **unknown**, so the mod
+  checks it at run time: each tick it reads the camera back and, when the game moved it away from the mod's last write
+  on 10 ticks running (half a second), it stops spectating with `last_reason` "camera driven by the game" and status
+  `camera_overridden: true` (the roster's watch then falls back to its map marker).
+- **Where the orbit target comes from:** **unknown.** The component's target was not found in this pass; reads of
+  `camera + 0x330` in the camera code (`0x36a6653`, `0x36cea01`, `0x36d3d35`, `0x36d52e0`, `0x36d6455`) treat the value as
+  a reference to an object at `-0x20`, which does not match the raw `Player` pointer stored by `0x24310f0`; they may be
+  other camera entity types. Retargeting the orbit onto a borrowed body therefore stays unattempted.
+
+### Unknown (requires further static inspection of `ds.exe` or live verification)
+
+1. **Third-person follow/orbit target retargeting:** where `ThirdPersonPlayerCameraComponent` stores its follow/orbit
+   target (the camera stack and how cutscene cameras take over are now read, above), and whether pointing the orbit target at a
+   borrowed `DSPlayerAKukanEntity` (which has no `DSPlayerController` or `HumanoidMover`) is safe without crashing or
+   confusing gameplay systems — all **unknown**. Retargeting is therefore not attempted.
+2. **Per-frame `CameraEntity` transform write (`Entity_ExportedSetWorldTransform`):** the view is built from the top
+   camera's own `WorldTransform`, and the third-person component does write that transform (above). Whether it does so
+   on every frame, after the mod's write, is **unknown** until a live run; the mod detects it and stops.
+3. **Side effects of moving `CameraEntity`:** Whether moving `CameraEntity` away from the local porter affects Decima
+   world streaming, LOD selection, audio listener position, or the parked resident double child (`DSPlayerAKukanEntity`,
+   whose `FixedPositionMover` keeps it at its own anchor; "The resident Sam double" notes it stayed at origin while
+   `CameraEntity` moved with the porter) — **unknown**.
+4. **Gamepad suppression:** `WH_GETMESSAGE` holds back keyboard and mouse messages; suppressing XInput gamepad movement
+   of the local porter while spectating (without `virtual_pad`) is **unknown** / not hooked in `mod.dll`.
+
+### Chosen fallback implementation (`mod/spectate.h`)
+
+Because third-person camera retargeting is not established, `spectate` implements the free-follow camera fallback:
+- Finds the unique `CameraEntity` child of the local porter (checked by vtable `0x3d198e8` and parent back-link
+  `+0x70 == porter`), saves its resting `WorldTransform`, and takes keyboard/mouse input.
+- Every game-thread tick (20 Hz) and frame (`mod_game_thread_frame`), verifies `CameraEntity` identity and writes a
+  right-handed Z-up `WorldTransform` 4.5 m behind and above the watched player's shown body (facing `feet + (0, 0, 1.45)`,
+  with mouse-orbit yaw and clamped pitch `[-0.35, 1.15]` rad) via signature-checked `Entity_ExportedSetWorldTransform`
+  (`0x2361ea0`).
+- Releases and restores the saved camera transform **before** `otherBodies->drive` removes a leaving body, and
+  immediately on Esc, target hidden/removed/changed, local game event/menu/death/chat, world reload (without writing to
+  a stale camera pointer), or shutdown.
+- Reads the camera back on every tick and stops (`camera driven by the game`, status `camera_overridden`) when the
+  game moved it away from the mod's last write on 10 ticks running, so the porter is never left frozen behind the
+  game's own view.
+
+### Next static / live checks
+
+- Static (on `ds.exe`): when `0x36d5f20` runs relative to the view read, and what sets `component + 0x211`; where
+  `ThirdPersonPlayerCameraComponent` keeps its follow target; and whether a camera entity of the game's own kind (a
+  flyover or sequence camera) can be made and pushed with `0x23c3070` for the watched player, which would be the clean
+  route (the game's own way of pointing the view elsewhere).
+- Live (two copies on loopback `coop-world`): enable `spectate: true`, issue `spectate <id> <stamp>` via
+  `puppet.spectate`, read back `CameraEntity + 0xc8/+0xe0` and the status `spectate.camera_overridden`, and confirm
+  whether the viewport follows the other player and restores cleanly on Esc and when the watched player leaves range.
+  Also read `Player + 0xe8` (stack count) and the top entry minus `0x20`: it should be the porter's `CameraEntity`
+  during play.

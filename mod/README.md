@@ -118,6 +118,7 @@ config names the server instead:
 | `group_handover`, `handover_key` | H hands the cargo this porter holds to the nearest other player within 4 m, and takes what one offers him, the server deciding each step ("Handing cargo over in group play", below); requires `relay_mode` `"broadcast"`, `others`, `online_server`, `strand_token`, `game_thread` and `puppet_probe`. `handover_key`: another virtual-key code than H (not another co-op key). Off by default; the launcher does not write it yet |
 | `group_rescue` | N gives a downed or caught player within 3 m a quarter of this porter's maximum blood, through the broadcast relay ("Blood for a downed or caught player", below); requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`. Off by default; the launcher does not write it yet |
 | `group_ziplines` | a zipline network across players: the links between this world's ziplines checked against the game's own rule and repaired, this player's zipline levels said to the server ("Zipline networks across players", below); requires `build_received`, `strand_token`, `game_thread` and `puppet_probe`, and no `peer`. Off by default; the launcher does not write it yet |
+| `spectate` | watch another nearby player's delivery with a free-follow camera on the local `CameraEntity`, local keyboard/mouse held back, Esc to return ("Watching another player", below); requires `others`, `relay`, `game_thread` and `puppet_probe`, and no `peer`. Off by default; the launcher does not write it yet |
 | `slot` | still required (0..15), but no port is bound from it |
 | refused without `peer` | `role` other than `none`, `peer_slot`, `bind`, `partner` other than `off`, `join_at_host` and every `share_*` setting that is on: they need the partner and would silently do nothing |
 
@@ -3285,3 +3286,54 @@ Live checklist for the supported build, all games on the same server and mod bui
 4. Cause a real BT voidout through `pad.script`; repeat the record comparisons after respawn. Confirm ordinary
    play continues and no fault or stalled game-thread record appears. Real-voidout detection, terrain/collision,
    save/reload behavior and the named HUD line remain unverified live for this group path.
+
+## Watching another player (`spectate`)
+
+Built and tested without a game; not run live. `"spectate": true` opts into watching another nearby player's delivery
+in group play (no `peer`; requires `others`, `relay`, `game_thread` and `puppet_probe`). No new wire kinds are added:
+it follows players already shown by the relay and `otherBodies`.
+
+Because third-person camera target retargeting onto a borrowed `DSPlayerAKukanEntity` body is not established for build
+13300582 (`game_offsets.md`, "Spectating another player"), `spectate` uses the free-follow camera fallback:
+
+- **Entry points:** `Runtime::spectateWatch(uint64_t relayId, const std::string& name)` / `spectateStop()` for the
+  player list (`group_roster`) watch action, and the stamped lab command file `puppet.spectate` beside `mod.json`:
+  - `spectate <relay id> <stamp>` — start watching that nearby player (1..15 digits, never self or absent)
+  - `spectate stop <stamp>`, `spectate 0 <stamp>`, `stop <stamp>` or `esc <stamp>` — return camera to own porter
+  - `orbit <dx> <dy> <stamp>` — apply relative orbit deltas (clamped to ±2000)
+- **Camera placement (`spectate.h`):** locates the unique `CameraEntity` direct child of the local porter (vtable
+  `0x3d198e8`, parent back-link `+0x70 == porter`), saves its resting `WorldTransform`, and writes a right-handed Z-up
+  follow transform (4.5 m behind and above `feet + (0, 0, 1.45)`, pitch clamped to `[-0.35, 1.15]` rad) every game-thread
+  tick and frame (`mod_game_thread_frame`) via signature-checked `Entity_ExportedSetWorldTransform` (`0x2361ea0`).
+  While active, `body_hide_metres` does not hide the watched player's body.
+- **Local porter freeze and Esc return:** a `WH_GETMESSAGE` hook holds back keyboard and mouse button-downs/moves from
+  the game (all key-up and mouse button-up messages pass through so held inputs release cleanly), extracts mouse deltas
+  for orbiting and `Esc` to exit, and suppresses mod hotkeys (`modKey`) while spectating. Pressing `Esc` immediately
+  restores the saved camera transform and gives input back. (XInput gamepad suppression is not hooked in `mod.dll`.)
+- **Never left on a removed body:** `beforeRemove` releases and restores the camera **before** `otherBodies->drive`
+  removes a leaving body; spectating also ends and restores immediately on target hidden/stale/body-changed, local game
+  event/cutscene/menu/death/caught/chat, camera identity loss, or shutdown. On a world reload (porter entity changed),
+  input is released without writing to the old camera address.
+
+- **The game's camera wins:** the game shows the top camera of the player's camera stack and builds the view from that
+  camera's own transform, and the porter's `ThirdPersonPlayerCameraComponent` writes that transform during its update
+  (`game_offsets.md`, "How the game picks the camera it shows"). Whether it does so after the mod's write on every
+  frame is not known before a live run, so each tick the mod reads the camera back; when the game moved it away from
+  the mod's last write on 10 ticks running (half a second), spectating stops with `last_reason` "camera driven by the
+  game", input goes back to the player, and `Runtime::spectateCameraOverridden()` tells the roster to fall back to its
+  map marker.
+
+Status JSON reports `spectate` (`on`, `ready`, `active`, `input_held`, `target`, `target_body`, `target_name`, `writes`,
+`starts`, `stops`, `refusals`, `camera_overridden`, `last_reason`).
+
+Game-free checks: `spectate_test.cpp` (fake memory camera discovery/verification, geometry, pitch clamp, finite guard,
+command parser, full controller lifecycle, target switching preserving original saved camera, pre-removal, body change,
+local gate, world reload, the game overriding the camera) with 21 mutants (`SPECTATE_*`), config mutant `CONFIG_SPECTATE` in `unit.cpp`, and
+`test_spectate_group.py` through the real `coop-world` broadcast relay (asserting fake-memory `CameraEntity` writes,
+following, orbiting, Esc restore, body-removal fallback, game-event fallback, and key hold-back) with two mutant builds
+(`fake-spectate-gone.so`, `fake-spectate-keys.so`).
+
+Unknown until a live run: whether the third-person component overwrites the mod's write on every frame (if it does,
+the free camera never shows and spectating stops as above; the clean route then is pushing a camera entity of the
+game's own kind for the watched player, the way cutscenes do), where that component keeps its orbit target, and
+whether moving `CameraEntity` affects world streaming or audio listener placement.
