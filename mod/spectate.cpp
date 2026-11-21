@@ -452,13 +452,20 @@ bool Controller::enterTarget(const LocalContext& local,const Target& t,bool swit
             std::string why="follow pose not finite";
             if(at&&pushed_.push(local.porter,*at,why)){stackRoute_=true;camera_=pushed_.camera();}
             else{
+                // No camera of the game's own kind can be pushed (live 2026-11-22: only the porter's camera exists in
+                // play). The porter's camera cannot be written either (its third-person component wins every frame), so
+                // the watch ends here: input back, and cameraOverridden() set so the roster's watch shows the map marker.
                 pushRefusal_=why;
-                if(log_)log_("SPECTATE camera push refused: "+why+"; free camera instead\n");
-                if(!findFree()){
-                    if(inputHeld_){if(input_.give)input_.give();inputHeld_=false;}
-                    porter_=0;
-                    return false;
-                }
+                if(inputHeld_){if(input_.give)input_.give();inputHeld_=false;}
+                porter_=0;
+                ++refusals_;
+#ifndef MUTANT_SPECTATE_REFUSAL_MARKER
+                cameraOverridden_=true;
+#endif
+                lastReason_="no camera to push: "+why;
+                if(log_)log_("SPECTATE refused: camera push refused ("+why+"); the game keeps its own camera\n");
+                notices_.push_back(u"Spectate unavailable: the game keeps its own camera.");
+                return false;
             }
         }
         if(!stackRoute_){camera_=cam;savedCamera_=puppet::transform(current);}
