@@ -1,4 +1,5 @@
 #include "world.h"
+#include "voidouts.h"
 #include "idtag.h"
 #include <algorithm>
 #include <cmath>
@@ -843,6 +844,15 @@ json::Value World::snapshot() const {
         Value counts=Value::array();for(double x:e.second.data)counts.push(int64_t(x));v.set("counts",counts);supply.push(v);}
     if(!supply.items().empty())out.set("supply",supply);
 #endif
+    // Voidouts are terrain history, kept across server restarts like the game's crater list.
+#ifndef MUTANT_VOIDOUT_SAVE
+    Value voidouts=Value::array();
+    for(auto& [key,e]:events_)if(std::get<0>(key)=="voidout"){
+        Value v=Value::object();v.set("key",std::get<1>(key));v.set("by",e.by);v.set("at",e.at);
+        Value place=Value::array(),data=Value::array();for(double x:e.place)place.push(x);for(double x:e.data)data.push(x);
+        v.set("place",place);v.set("data",data);voidouts.push(v);}
+    if(!voidouts.items().empty())out.set("voidouts",voidouts);
+#endif
     Value likes=Value::array();
     for(auto& l:likes_){Value v=Value::object();v.set("to",l.to);v.set("from",l.from);v.set("object",l.object);v.set("type",l.type);v.set("time",l.time);v.set("points",l.points);v.set("auto",l.autoPoints);likes.push(v);}
     out.set("likes",likes);
@@ -932,6 +942,15 @@ void World::restore(const json::Value& v){
     for(auto& k:v.get("cargo").items()){Crate c;c.id=k.get("id").string();c.creator=k.get("creator").string();c.hash=uint64_t(k.get("hash").integer());
         c.x=k.get("x").real();c.y=k.get("y").real();c.z=k.get("z").real();c.yaw=k.get("yaw").real();c.area=k.get("area").integer();c.placed=k.get("placed").integer();
         if(!objectIdText(c.id)||c.creator.empty()||!c.hash||!crates_.emplace(c.id,c).second)throw std::runtime_error("world file: bad cargo");}
+    events_.clear();
+    if(v.has("voidouts")&&(!v.get("voidouts").isArray()||v.get("voidouts").items().size()>EventsMax))throw std::runtime_error("world file: bad voidouts");
+    for(auto& k:v.get("voidouts").items()){
+        Event e;e.by=k.get("by").string();e.at=k.get("at").integer();e.value=1;e.stamp=++stamps_;
+        for(auto& x:k.get("place").items())e.place.push_back(x.real(std::nan("")));
+        for(auto& x:k.get("data").items())e.data.push_back(x.real(std::nan("")));
+        const auto key=k.get("key").integer();
+        if(!k.get("key").isInt()||!k.get("at").isInt()||e.at<0||!playerById(e.by)||!voidouts::valid(key,1,e.place,e.data)
+            ||!events_.emplace(std::make_tuple("voidout",key,0),e).second)throw std::runtime_error("world file: bad voidout");}
     handovers_.load(v.get("handovers"));
     lockers_.load(v.get("lockers"),[&](const std::string& p){return playerById(p)!=nullptr;});
     for(auto it=events_.begin();it!=events_.end();)if(std::get<0>(it->first)=="supply")it=events_.erase(it);else ++it;
