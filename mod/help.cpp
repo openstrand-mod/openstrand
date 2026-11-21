@@ -14,7 +14,20 @@ std::u16string body(const Facts& f){
     auto line=[&out](unsigned key,const char16_t* what){if(key)out+=u"\n"+keyName(key)+u"  "+what;};
     line(f.ping,u"Ping");
     line(f.like?0x4c:0,f.likeNear?u"Like the nearest player":u"Like the partner");
-    line(f.rescue,u"Give blood");
+#ifndef MUTANT_HELP_HANDOVER_MISSING
+#ifndef MUTANT_HELP_HANDOVER_OFF
+    line(f.handover,u"Hand the cargo you hold to the player next to you");
+#else
+    line(f.handover?f.handover:0x48,u"Hand the cargo you hold to the player next to you");
+#endif
+#endif
+#ifndef MUTANT_HELP_RESCUE_MISSING
+#ifndef MUTANT_HELP_RESCUE_OFF
+    line(f.rescue,u"Give blood to a nearby player who is down or caught by BTs");
+#else
+    line(f.rescue?f.rescue:0x4e,u"Give blood to a nearby player who is down or caught by BTs");
+#endif
+#endif
     line(f.ride,u"Ride along");
     line(f.route,u"Record a route");
 #ifndef MUTANT_HELP_MATERIALS

@@ -2124,6 +2124,7 @@ struct Runtime final:ds::Transport {
             else if(verb=="show"||verb=="hide")helpHeld=verb=="show";
         }
         mod::help::Facts f;f.ping=pingKey?pingKey:(config.groupPings&&crowd?mod::grouppings::PingKey:0);f.like=partnerMode()||(config.groupPings&&crowd);f.likeNear=!partnerMode()&&config.groupPings&&crowd;f.rescue=config.groupRescue&&crowd&&keyFree(mod::rescue::Key)?mod::rescue::Key:0;f.ride=ride?config.passengerKey:0;f.route=config.routeRecordKey;
+        f.handover=config.groupHandover&&crowd&&keyFree(config.handoverKey)?config.handoverKey:0;
         f.materials=config.testMode.on?config.testMode.materialsKey:0;f.story=config.storyResync!="off"?config.storyKey:0;f.debug=config.testMode.on&&debugMenu?mod::debugmenu::Key:0;f.server=infoScreen&&infoKeyFree()?mod::serverinfo::Key:0;f.chat=chatBox&&chatLink&&chatLink->counters().on&&keyFree(mod::chat::Key)?mod::chat::Key:0;
         helpPage->tick(helpHeld||modKey(mod::help::Key),cache.available&&!cache.gated&&gameEvent&&!gameEvent(),f,now);
     }
