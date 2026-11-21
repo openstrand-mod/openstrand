@@ -2304,6 +2304,7 @@ struct Runtime final:ds::Transport {
     std::unique_ptr<mod::notice::Notifier> notices;std::optional<mod::notice::Api> noticeApi;bool noticeTried=false,noticeTest=false;Background<mod::notice::Api> noticeJob;
 #ifdef MOD_FAKE_NETWORK
     std::vector<std::u16string> fakeNotices;   // the fake world's info log: every line shown, in order
+    std::vector<uint32_t> fakeNoticeColours;   // and the sender's colour each line was given (0: the native style)
 #endif
     // F3: the test-mode switches on the game's common dialogue (debugmenu.h, tickDebugMenu).
     std::unique_ptr<mod::debugmenu::Menu> debugMenu;Background<mod::dialog::Api> dialogJob;mod::marker::KeyEdge debugEdge;
@@ -2356,7 +2357,8 @@ struct Runtime final:ds::Transport {
             try{noticeApi=noticeJob.job.get();note("NOTICE on\n");}
             catch(const std::exception& e){note((std::string("NOTICE unavailable: ")+e.what()+"\n").c_str());}}
 #else
-        if(!noticeApi){mod::notice::Api a;a.show=[this](const std::u16string& text,uint8_t){fakeNotices.push_back(text);return true;};noticeApi=a;}
+        if(!noticeApi){mod::notice::Api a;a.show=[this](const std::u16string& text,uint8_t){fakeNotices.push_back(text);fakeNoticeColours.push_back(0);return true;};
+            a.showColoured=[this](const mod::colours::Text& t,uint8_t){fakeNotices.push_back(t.text);fakeNoticeColours.push_back(t.rgb);return true;};noticeApi=a;}
 #endif
         if(!noticeApi)return;
         if(noticeTest){noticeTest=false;note(noticeApi->show(u"Co-op mod: test notice.",mod::notice::PlainIcon)?"NOTICE test shown\n":"NOTICE test refused: no info log now\n");}
@@ -6467,6 +6469,9 @@ unsigned mod_status(char* out,unsigned cap) {
          if(!r.fakeCarryAt)held.reset();   // the fake world: only what its hold took
 #endif
          vec(held);o<<",\"body_at\":";vec(r.config.groupCarry&&r.carryLink.role()==mod::carryplayer::Role::Carrying?r.carryBodyAt:std::nullopt);o<<"}";}
+        {o<<",\"player_colours\":{\"on\":"<<(r.config.playerColours&&r.playerColours?"true":"false")<<",\"players\":{";bool first=true;
+         if(r.playerColours)for(auto& [id,c]:r.playerColours->roster()){o<<(first?"":",")<<"\""<<id<<"\":"<<c;first=false;}
+         o<<"}}";}
         {auto& k=r.offerer.counters();
          o<<",\"offer_strand\":{\"on\":"<<(k.on?"true":"false")<<",\"asked\":"<<k.asked<<",\"uploaded\":"<<k.uploaded<<",\"sent_again\":"<<k.recreated<<",\"refused\":"<<k.refused
           <<",\"no_answer\":"<<k.timedOut<<",\"not_queued\":"<<k.unqueued<<",\"gone\":"<<k.gone<<",\"left_out\":"<<k.left<<",\"stopped\":"<<(k.broken?"true":"false")<<"}";}
@@ -6474,6 +6479,7 @@ unsigned mod_status(char* out,unsigned cap) {
         {auto ascii=[](const std::u16string& n){std::string t;for(auto ch:n)t+=(ch>=0x20&&ch<0x7f&&ch!='"'&&ch!='\\')?char(ch):'?';return t;};
          o<<",\"label_names\":[";bool first=true;for(auto& [id,l]:r.fakeLabels){o<<(first?"":",")<<"\""<<ascii(l.name)<<"\"";first=false;}
          o<<"],\"notices_shown\":[";first=true;for(auto& n:r.fakeNotices){o<<(first?"":",")<<"\""<<ascii(n)<<"\"";first=false;}
+         o<<"],\"notices_rgb\":[";first=true;for(auto c:r.fakeNoticeColours){o<<(first?"":",")<<c;first=false;}
          o<<"],\"fake_drops\":[";first=true;for(auto& d:r.fakeDrops){o<<(first?"":",")<<"{\"item\":"<<d.hash<<",\"at\":["<<d.at[0]<<","<<d.at[1]<<","<<d.at[2]<<"]}";first=false;}
          o<<"],\"labels\":[";first=true;for(auto& [id,l]:r.fakeLabels){o<<(first?"":",")<<"{\"name\":\""<<ascii(l.name)<<"\",\"at\":["<<l.at[0]<<","<<l.at[1]<<","<<l.at[2]<<"]}";first=false;}
          o<<"]";

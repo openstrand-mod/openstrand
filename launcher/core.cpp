@@ -187,6 +187,9 @@ std::string config(const Session& s) {
 #if !defined(MUTANT_GROUP_NO_TRAVEL)&&!defined(MUTANT_GROUP_PAIRS)   // the mod refuses travel over pairs
                 +",\"travel\":true"   // P, Go to player; the server's rule `travel` (off by default) decides
 #endif
+#if !defined(MUTANT_GROUP_NO_COLOURS)&&!defined(MUTANT_GROUP_PAIRS)   // the mod refuses player_colours over pairs
+                +",\"player_colours\":true"   // each player's colour from the server (Settings, Your colour); ../mod/README.md "Player colours"
+#endif
 #ifndef MUTANT_GROUP_OFFER_STRAND
                 +",\"offer_strand\":true"
 #endif
