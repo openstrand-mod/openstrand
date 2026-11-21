@@ -89,6 +89,9 @@ void Fights::host(const Local& l,bc::Client& client,uint64_t now){
         if(phase_!=Phase::Running&&now>=endAt_+LingerMs){
             client.closeFight();log_("FIGHT closed ("+std::to_string(visitors_.size())+" visitors reported)\n");
             role_=Role::None;owner_=0;fight_=0;visitors_.clear();claimed_=false;return;}
+#ifndef MUTANT_FIGHT_AREA_ZERO
+        if(l.area)info_.area=l.area;   // a map known late, or a fight taken over by hand-off: its announcements carry it
+#endif
         client.hostFight(info_,now);
         if(now>=stateAt_+StateEveryMs)post();
         return;}
@@ -105,6 +108,9 @@ void Fights::host(const Local& l,bc::Client& client,uint64_t now){
     if(role_==Role::Visitor)release(client,now,"this game owns a fight now",true);
     if(++nextFight_==0)nextFight_=1;
     info_=bc::FightInfo{};info_.fight=nextFight_;info_.handoff=settings_.handoff;info_.kind=Catcher;info_.most=settings_.most;info_.radius=uint16_t(bts::FightRange);info_.place=l.at;
+#ifndef MUTANT_FIGHT_AREA_ZERO
+    info_.area=l.area;   // the relay offers a fight to the players in the same map only
+#endif
     role_=Role::Owner;owner_=client.id();fight_=info_.fight;phase_=Phase::Running;visitors_.clear();claimed_=false;
     client.hostFight(info_,now);++counters_.hosted;post();
     log_("FIGHT a catcher fight runs here: offered to the players near as fight "+std::to_string(fight_)+"\n");
@@ -207,7 +213,11 @@ void Fights::transfer(const bc::Transfer& t,const Local& l,bc::Client& client,ui
             v.damage=r.damage;
 #endif
             v.caught=r.caught;v.killed=r.killed;}
-        role_=Role::Owner;joined_=false;copy_=false;info_=t.info;nextFight_=std::max(nextFight_,fight_);phase_=snapshot->phase;claimed_=false;
+        role_=Role::Owner;joined_=false;copy_=false;info_=t.info;
+#ifndef MUTANT_FIGHT_AREA_ZERO
+        if(l.area)info_.area=l.area;
+#endif
+        nextFight_=std::max(nextFight_,fight_);phase_=snapshot->phase;claimed_=false;
         for(size_t i=0;i<snapshot->lives.size()&&i<catchers_.size();++i){
             float want=std::max(snapshot->lives[i],Floor);
             api_.hurt(catchers_[i],want);catchers_[i].percent=want;++counters_.writes;}
