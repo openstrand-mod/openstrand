@@ -745,7 +745,8 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
             players_.at(me.key).stats.add(stats::LikesGiven,l-before);for(auto& entry:players_)if(entry.second.id==to)entry.second.stats.add(stats::LikesReceived,l-before);dirty_=true;++changes_;}
         return ok(Value::object());}
     if(name=="getRankingSchedules"){Value out=Value::object();out.set("rs",Value::array());out.set("ut",now);return ok(out);}
-    if(name=="getWastedBaggages"){Value out=Value::object();out.set("ws",Value::array());out.set("ud",now);return ok(out);}
+    // Wasted cargo (wasted.h): the game's three calls.
+    if(name=="getWastedBaggages"||name=="putWastedBaggages"||name=="deleteWastedBaggages")return wastedCall(me,name,in,now);
     // Lost cargo (lostcargo.h): the game's mission calls.
     if(name=="addMissions"||name=="findMissions"||name=="getOrderedMissions"||name=="getMissionsInProgress"||name=="setMissionProgress"||name=="deleteMissions")return missionCall(me,name,in,now);
     if(name=="getLikeHistory"){
@@ -878,6 +879,12 @@ json::Value World::snapshot() const {
         v.erase("rt");v.erase("et");v.erase("rels");missions.push(v);}
     if(!missions.items().empty())out.set("missions",missions);
 #endif
+    // Wasted cargo; a world without any is written as before.
+#ifndef MUTANT_WASTED_SAVE_LOST
+    Value wasted=Value::array();
+    for(auto& k:wasted_){const wasted::Bag& b=k.second;Value v=wasted::response(b);v.set("put",b.put);wasted.push(v);}
+    if(!wasted.items().empty())out.set("wasted",wasted);
+#endif
     footpathsSave(out);   // footpaths walked together; a world without any is written as before
     return out;
 }
@@ -1000,6 +1007,18 @@ void World::restore(const json::Value& v){
            ||m.worker.size()>lost::MaxTextBytes||m.deliveredBy.size()>lost::MaxTextBytes||missions_.count(m.id)||missions_.size()>=lost::MaxMissions)
             throw std::runtime_error("world file: bad missions");
         missions_[m.id]=m;}
+    // Wasted cargo: each case as the game reads one, with when it was put; a world file from before has none. Read in
+    // the order put (the ids say nothing of it), so the caps drop the oldest first after a restart too.
+    wasted_.clear();
+    if(v.has("wasted")&&(!v.get("wasted").isArray()||v.get("wasted").items().size()>wasted::MaxWasted))throw std::runtime_error("world file: bad wasted cargo");
+    {std::vector<wasted::Bag> bags;
+     for(auto& e:v.get("wasted").items()){
+        wasted::Bag b;b.id=e.get("bid").string();b.creator=e.get("uid").string();b.qid=e.get("qid").integer(-1);b.put=e.get("put").integer(-1);
+        if(!wasted::readCase(e.get("wb"),b)||!objectIdText(b.id)||!playerById(b.creator)||!e.get("qid").isInt()||b.qid<0||b.qid>wasted::MaxQpid||!e.get("put").isInt()||b.put<0)
+            throw std::runtime_error("world file: bad wasted cargo");
+        bags.push_back(b);}
+     std::stable_sort(bags.begin(),bags.end(),[](const wasted::Bag& a,const wasted::Bag& b){return a.put<b.put;});
+     for(auto& b:bags){b.stamp=++stamps_;if(!wasted_.emplace(b.id,b).second)throw std::runtime_error("world file: bad wasted cargo");}}
     footpathsLoad(v);   // footpaths walked together; a world file from before has none
     dirty_=!hadId;
 }
@@ -1648,6 +1667,11 @@ World::Withdrawn World::withdraw(const std::string& player,const std::string& ob
     if(object.empty()){size_t n=0;for(auto it=missions_.begin();it!=missions_.end();)if(it->second.creator==player){it=missions_.erase(it);++n;}else ++it;
         if(n){dirty_=true;++changes_;note("lost cargo of "+player+" taken back: "+std::to_string(n));}}
 #endif
+#ifndef MUTANT_WASTED_WITHDRAW
+    // And his wasted cargo: nobody is handed it any more (what is in others' worlds already stays).
+    if(object.empty()){size_t n=0;for(auto it=wasted_.begin();it!=wasted_.end();)if(it->second.creator==player){it=wasted_.erase(it);++n;}else ++it;
+        if(n){dirty_=true;++changes_;note("wasted cargo of "+player+" taken back: "+std::to_string(n));}}
+#endif
 #ifndef MUTANT_FOOTPATH_WITHDRAW
     if(object.empty())footpathsDrop(player);   // and his walks: a footpath is nobody's remnant
 #endif
@@ -1680,6 +1704,10 @@ size_t World::removePlayer(const std::string& id){
         if(it->second.worker==id&&it->second.state=="Progress"){it->second.worker.clear();it->second.state="Available";it->second.stamp=++stamps_;++n;}
         ++it;}
      if(n){dirty_=true;++changes_;note("removed the lost cargo of "+id);}}
+#endif
+#ifndef MUTANT_WASTED_REMOVE
+    {size_t n=0;for(auto it=wasted_.begin();it!=wasted_.end();)if(it->second.creator==id){it=wasted_.erase(it);++n;}else ++it;
+     if(n){dirty_=true;++changes_;note("removed the wasted cargo of "+id);}}
 #endif
     footpathsDrop(id);
     return gone.size();
@@ -1834,6 +1862,66 @@ Reply World::lostRead(const std::string& token,const std::string& since,int64_t 
     Value out=Value::object();out.set("format",1);out.set("on",policy_.cargo=="on");out.set("version",epoch_+"-"+std::to_string(stamps_));out.set("full",full);
     out.set("delivered",list);
     return ok(out);
+}
+// ---- Wasted cargo (README "Wasted cargo"; wasted.h): the cases a player's game reports wasted at a place, kept per
+// place, handed to the others' games that ask for that place as the rule `cargo` and the owner's standing say (the
+// same rule as lost cargo: lostShared), gone for everyone once one game takes it, and kept in the world file.
+void World::wastedPrune(int64_t now){
+    for(auto it=wasted_.begin();it!=wasted_.end();){
+#ifndef MUTANT_WASTED_FOREVER
+        if(now-it->second.put>wasted::KeepSeconds){it=wasted_.erase(it);dirty_=true;++changes_;continue;}
+#endif
+        ++it;}
+}
+Reply World::wastedCall(const Player& me,const std::string& name,const Value& in,int64_t now){
+    wastedPrune(now);
+    if(name=="putWastedBaggages"){
+        // What his game wasted at one place: every case read first, a body in the wrong form changes nothing. Each gets
+        // an id here; the caps drop the oldest first (his own at that place before anyone else's).
+        std::vector<wasted::Bag> fresh;const std::string why=wasted::readPut(in,fresh);
+        if(!why.empty()){note("refused putWastedBaggages from "+me.name+": "+why);return refuse(400,"bad-wasted",why);}
+        for(auto& b:fresh){
+            for(auto& id:wasted::evict(wasted_,me.id,b.qid))wasted_.erase(id);
+            do{b.id=freshId("w",me.id);}while(wasted_.count(b.id));
+            b.creator=me.id;b.put=now;b.stamp=++stamps_;wasted_[b.id]=b;}
+        if(!fresh.empty()){dirty_=true;++changes_;note("wasted cargo from "+me.name+": "+std::to_string(fresh.size())+" cases at place "+std::to_string(fresh.front().qid));}
+        return ok(Value::object());}
+    if(name=="getWastedBaggages"){
+        // The others' cases at the places his game asks for, as wasted.h picks them from those the policy shares.
+        std::map<int64_t,int64_t> asks;const std::string why=wasted::readGet(in,asks);
+        if(!why.empty())return refuse(400,"bad-wasted",why);
+        std::vector<const wasted::Bag*> candidates;
+        for(auto& k:wasted_){
+            const Player* owner=playerById(k.second.creator);
+#ifndef MUTANT_WASTED_RULE
+            if(!owner||!lostShared(*owner))continue;
+#else
+            (void)owner;
+#endif
+            candidates.push_back(&k.second);}
+        Value list=Value::array();
+        for(auto* b:wasted::pick(me.id,asks,candidates,now))list.push(wasted::response(*b));
+        if(!list.items().empty())note("wasted cargo for "+me.name+": "+std::to_string(list.items().size())+" cases");
+        Value out=Value::object();out.set("ws",list);out.set("ud",now);return ok(out);}
+    // deleteWastedBaggages: a game took a case (or its owner's game removed his own). Its owner, or another player while
+    // it is shared with him; the owner named must be its owner. A body in the wrong form changes nothing.
+    std::vector<std::pair<std::string,std::string>> reqs;const std::string why=wasted::readDelete(in,reqs);
+    if(!why.empty())return refuse(400,"bad-wasted",why);
+    size_t removed=0;
+    for(auto& [uid,bid]:reqs){
+        auto found=wasted_.find(bid);if(found==wasted_.end())continue;
+#ifndef MUTANT_WASTED_DELETE_UID
+        if(found->second.creator!=uid)continue;
+#endif
+        const Player* owner=playerById(found->second.creator);
+#ifndef MUTANT_WASTED_DELETE_HIDDEN
+        if(found->second.creator!=me.id&&(!owner||!lostShared(*owner))){note("refused deleteWastedBaggages of "+bid+" by "+me.name+": not shared with him");continue;}
+#else
+        (void)owner;
+#endif
+        wasted_.erase(found);++removed;}
+    if(removed){dirty_=true;++changes_;note("wasted cargo taken by "+me.name+": "+std::to_string(removed)+" cases");}
+    return ok(Value::object());
 }
 // ---- Shared lockers (README "Shared lockers", lockers.h): the game's own mission calls for what players leave at a
 // facility. Any other mission (lost cargo in the open) is left to the calls after this one.
