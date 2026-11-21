@@ -106,6 +106,9 @@ build/link-signals-test: link_signals_test.cpp presence_test.cpp $(RELAY) $(PLAY
 	$(CXX) $(FLAGS) link_signals_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp -o $@
 SERVER := voice.cpp voice.h ../launcher/voice_wire.h ../common/diag_log.h ../common/crash_handler.h main.cpp front.cpp front.h limits.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h $(RELAY) $(CHALLENGES)
 SERVER_SOURCES := main.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp relay.cpp voice.cpp identity.cpp signatures.cpp challenges.cpp ../mod/route.cpp $(MONO)
+ZIPLINES := ../mod/zipline_levels.cpp ../mod/ziplines.cpp ../mod/groupevents.cpp ../mod/own_strand.cpp ../mod/structures.cpp ../mod/discovery.cpp
+build/ziplines-test: ziplines_test.cpp $(ZIPLINES) ../mod/zipline_levels.h ../mod/ziplines.h ../mod/ziplines_fixture.h ../mod/groupevents.h ../mod/own_strand.h ../mod/structures.h ../mod/discovery.h front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
+	$(CXX) $(FLAGS) ziplines_test.cpp $(ZIPLINES) front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/coop-world: $(SERVER) | build
 	$(CXX) $(FLAGS) $(SERVER_SOURCES) -o $@
 # The server for a rented Linux machine (../deploy/vps/README.md): x86_64, linked statically so it needs nothing of
@@ -123,7 +126,8 @@ FORCE:
 build/link-events-test: link_events_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) link_events_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 
-test: build/link-events-test build/link-signals-test build/dashboard-test build/structure-social-test build/chat-test build/map-test build/pins-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/lostcargo-test build/lockers-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/built-test build/signs-test build/ban-test build/footpaths-test build/challenges-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/coop-world ../mod/build/coop-swarm build/collection-test build/collections-test build/handover-test
+test: build/ziplines-test build/link-events-test build/link-signals-test build/dashboard-test build/structure-social-test build/chat-test build/map-test build/pins-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/lostcargo-test build/lockers-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/built-test build/signs-test build/ban-test build/footpaths-test build/challenges-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/coop-world ../mod/build/coop-swarm build/collection-test build/collections-test build/handover-test
+	./build/ziplines-test
 	./build/dashboard-test
 	./build/identity-test
 	./build/collection-test 3000

@@ -7469,3 +7469,61 @@ like key differs, then `0x2e157a0` with the server's `lp`; user 1 (the local por
 Unknown until a live run: that the hologram then shows the name and the count, that a like given to the copy is sent
 with the copy's online id (`sendLike` `oid`), and that the 3 s history read causes nothing else (the same tick also
 sends this game's pending likes).
+
+## Ziplines: how the game links them (static, 2026-11-20)
+
+Question: can a received zipline (another player's, made as the Net variant 23) be linked to and ridden across, and
+does a link one player makes between his and another's zipline reach the others? Read from the pinned executable only.
+
+**The class.** `DSZiplineConstructionPoint` (reflection descriptor `0x4c45150`, size 0x590, no reflected members of its
+own; base `DSConstructionPoint`). Constructor `0x2cf1aa0`, destructor `0x2cf31c0` (behind the deleting destructor
+`0x2ce6710`, slot 1). Table at object `+0` `0x3ddcc38`; object `+0x18` (the construction record of "Structures") holds
+`0x3ddcde8`, so a record whose first pointer is `image+0x3ddcde8` is a zipline. Its config (`object+0x90`,
+`DSZiplineConstructionPointConfig`) has `ConnectCheckHeightOffset +0x4a0`, `ConnectCheckSphereSize +0x4a4`,
+`PassableRadius +0x4a8`, `PassableRadiusLv2 +0x4ac`, `DistanceToOpen +0x4b0` (values are game data, not read).
+
+**The links.** Object `+0x528` is an array: count (i32), capacity (i32, `+0x52c`), entries (`+0x530`), 24 bytes each: a
+weak handle `{target, prev, next}` whose target is the other zipline's record (object + 0x18). `0x191c790` registers a
+handle with its target (a list at target `+8`, under a lock picked by a CRC of the target), `0x191c810` unregisters it,
+`0x1b54bd0(array, handle*)` appends a copy, `0x1b3e9d0(dst, src, n)` moves n handles. A handle whose target goes is
+nulled; every loop over the list skips a null entry.
+
+**Linking (slot 2, `0x2ce5520`).** After the base set-up `0x2c612e0` it calls `0x2caa000(manager, world word
+[obj+0x38], &position [obj+0x40], category 9, radius = config +0x4ac, out array)`, which walks the manager's list for
+that category (`manager+0x56a118 + 16*category`: count, pointers) and keeps every object of the same world word whose
+distance (float, from the f64 positions) is below the radius. **No owner, creator or state test.** For each result it
+appends a handle to this zipline into the other's list and a handle to the other into its own (`0x2ce55e3..0x2ce565f`:
+`0x191c790`, `0x1b54bd0`, `0x191c810` at `0x2ce55fa`, `0x2ce560b`, `0x2ce5615`, and again for the other direction). No
+uniqueness test (the array append is a plain push).
+
+Who calls it: the construction queue processor `0x2c85ce0` calls slot 2 (`call [rax+0x10]` at `0x2c863fd`) for every
+new construction object, after loading it from its request (`[rax+0x50]`) and before the gate `0x2c35fb0`, the state
+change `0x2c6acf0` and the insertion into the category list (`0x2c86567`). So every zipline the game makes, from the
+save, the menu, `CreateConstruction`, a `findQpidObjects` answer or the mod's livebuild request, links itself to every
+zipline already in the table within its reach, both ways; it is not in its own category list yet, so not to itself.
+
+**Unlinking (slot 4, `0x2ce57f0`).** For each entry it finds itself in the other's list, unregisters that entry, moves the
+last entry into its place (`0x1b3e9d0(entry, last, 1)` at `0x2ce58ec`) and lowers the count (`0x2ce58b8..0x2ce5900`); then
+unregisters and frees its own list and calls the base slot 4 `0x2c45760` (map marker, collision, online notices). The
+removal paths `0x2c45076` and `0x2c953f8` take the object out of the manager's lists (`0x2ca1260`) and call slot 5 (base
+`0x2c44cf0`), which calls slot 4, then slot 1. So **a zipline taken down leaves every list in that game**.
+
+Other uses of the list: slot `0x2ce5ac0` (vtable `+0x80`) takes the lowest of the linked ziplines' `+0x448` (record
+relative, object `+0x460`) for its own `+0x4b8`/`+0x4bc`; `0x2ce6510` (vtable `+0x150`) marks every linked zipline
+(`+0x4a8` of the record, object `+0x4c0`) and hands each to `0x2ca3380`. Neither was followed further. The ride itself
+(`HumanoidZiplineState`, `ZiplineDetectionComponent`) was not traced: **whether the ride checks the target's owner or
+state is unknown**; the game's online mode lets players ride others' ziplines.
+
+**On the wire.** `OTGCCreateObjectPost` and `OTGCObjectResponse` carry no link: `ExtraInfo` (`ei`) is only
+`AlternativeQpidId` (`aq`), `CustomizeInfo` is `cp` and `col`, and no gateway call names a link. No object kind is a link.
+
+**Conclusions.** A link is each game's, made from range when a zipline is made, so it never travels: a link between
+player A's zipline and player B's exists in every game that holds both, and goes in every game that takes one down.
+Held for a network across players: (1) every game holds the same ziplines (`build_received`, livebuild); (2) at the same
+level, because the reach the ride uses follows the level (`PassableRadius` against `PassableRadiusLv2`; the link itself
+is made with the level-2 radius whatever the level); (3) two cases the range query gets wrong for co-op: a zipline made
+while the other end's record is not in the table yet (it is linked when the other is made later, unless the other was
+made first and this one later appears without its set-up running, which is not known to happen), and a zipline kept out
+of play in state 0 (`server_world`, "Keeping structures out of the world"), which the query still links. The mod's
+`ziplines.h` checks the lists against the rule and repairs with the four routines above (high confidence in the
+layout and the routines: read from the zipline's own code; the repair calls not yet run in a game).

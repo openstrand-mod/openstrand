@@ -77,6 +77,11 @@ constexpr int INVALID_SOCKET=-1;
 #include "serverworld.h"
 #include "livebuild.h"
 #include "groupsigns.h"
+#include "ziplines.h"
+#include "zipline_levels.h"
+#ifdef MOD_FAKE_NETWORK
+#include "ziplines_fixture.h"
+#endif
 #include "groupcargo.h"
 #include "handover.h"
 #include "othervehicles.h"
@@ -1660,6 +1665,62 @@ struct Runtime final:ds::Transport {
             else note(("SIGNS not taken down "+r.id+": it moved in the game's list, tried again with the next read\n").c_str());}
         for(auto& u:step.update)if(signGame->update(u)){std::ostringstream o;o<<"SIGNS likes "<<u.sign.id<<":";for(auto& c:u.sign.comments)o<<" "<<c.likes;o<<"\n";note(o.str().c_str());}
         for(auto& id:step.givenUp)note(("SIGNS given up: "+id+" did not stand after "+std::to_string(mod::groupsigns::TriesPerSign)+" tries\n").c_str());
+    }
+    // --- A zipline network across players (ziplines.h): with group_ziplines, every 5 s the ziplines of this world and
+    // their links are read and checked against the game's own rule; what was found at two checks running is repaired
+    // with the game's own pieces of its link routine (a few at a time); this player's own zipline levels go to the
+    // server as world events `level`. A line when the picture changes; lab `puppet.zipline links STAMP` lists them all.
+    mod::ziplines::Keeper zipKeeper;mod::ziplines::Levels zipLevels;std::optional<mod::ziplines::Api> zipApi;bool zipTried=false;uint64_t zipAt=0;std::string zipNoted;
+#ifdef MOD_FAKE_NETWORK
+    mod::ziplines::Sandbox fakeZips;
+#endif
+    void tickGroupZiplines(uint64_t now){
+        if(!config.groupZiplines||!sampler||now<zipAt+mod::ziplines::StepMs)return;
+        zipAt=now;
+        auto* courier=groupCourier();if(!courier)return;
+        zipLevels.hear(std::exchange(zipReads,{}));   // keep levels through loads and until their ziplines arrive
+        if(!cache.available||cache.gated||inEvent)return;
+        if(!zipTried){zipTried=true;
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+            try{zipApi=mod::ziplines::nativeApi(*sampler);note("ZIPLINES on: links between players' ziplines are checked and repaired\n");}
+            catch(const std::exception& e){note((std::string("ZIPLINES repair unavailable, links only read: ")+e.what()+"\n").c_str());}
+#elif defined(MOD_FAKE_NETWORK)
+            zipApi=fakeZips.api();
+#else
+            note("ZIPLINES on: links only read (no game to call)\n");
+#endif
+        }
+        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
+#ifdef MOD_FAKE_NETWORK
+        auto all=fakeZips.all;
+#else
+        auto all=mod::ziplines::read(*sampler,sampler->base,imageSize);
+#endif
+        if(!levelTried){levelTried=true;
+#ifdef MOD_FAKE_NETWORK
+            levelApi.raise=[this](uint64_t object,uint32_t level){return fakeZips.raise(object,level)?std::string("raised"):std::string("missing");};
+#else
+            try{levelApi=mod::roads::nativeLevels(*sampler);}catch(const std::exception& e){note((std::string("ZIPLINES upgrades unavailable: ")+e.what()+"\n").c_str());}
+#endif
+        }
+        if(levelApi.raise)for(auto& l:zipLevels.step(all)){
+            const auto done=levelApi.raise(l.object,l.level);
+            note(("ZIPLINES another player raised "+l.online+" to level "+std::to_string(l.level)+": "+done+"\n").c_str());}
+        auto c=mod::ziplines::check(all);auto step=zipKeeper.step(all,c);
+        unsigned linked=0,unlinked=0;
+        if(zipApi){for(auto& p:step.unlink)unlinked+=zipApi->unlink(p.from,p.to);for(auto& p:step.link)linked+=zipApi->link(p.from,p.to);}
+        const std::string text=mod::ziplines::line(c);
+        if(text!=zipNoted){zipNoted=text;note(text.c_str());}
+        if(linked||unlinked){std::ostringstream o;o<<"ZIPLINES repaired: "<<linked<<" linked, "<<unlinked<<" unlinked with the game's routine\n";note(o.str().c_str());}
+        if(!step.givenUp.empty())note(("ZIPLINES given up on "+std::to_string(step.givenUp.size())+" links after "+std::to_string(mod::ziplines::TriesPerPair)+" tries\n").c_str());
+        if(!step.say.empty()){std::vector<mod::groupevents::Event> out;
+            for(auto& l:step.say){out.push_back({"level",mod::groupevents::levelKey(l.online),int64_t(l.level)});note(("ZIPLINES "+l.online+" is level "+std::to_string(l.level)+" here -> server\n").c_str());}
+            courier->send(std::move(out));}
+        const auto command=modFolder/"puppet.zipline";
+        if(!modFolder.empty()&&std::filesystem::exists(command)){
+            auto words=readConfig(command);std::filesystem::remove(command);
+            if(words.find("links")==0&&words.find(mod::runStamp())!=std::string::npos)for(auto& row:mod::ziplines::dump(all))note(row.c_str());
+            else note("ZIPLINES ignored command for another process\n");}
     }
     // --- Cargo shared in group play (groupcargo.h): with group_cargo, while signed in to the server. The same detection
     // as two-player cargo, on a Sync of its own; set-downs and pick-ups go to `…/coop/cargo`, and the others' crates near
@@ -3733,7 +3794,9 @@ struct Runtime final:ds::Transport {
         if(!levelApi.raise)return;
         if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
         auto all=mod::own_strand::readStructures(*sampler,sampler->base,imageSize);
-        std::map<int64_t,const mod::own_strand::Structure*> byKey;for(auto& s:all)if(!s.online.empty())byKey[mod::groupevents::levelKey(s.online)]=&s;
+        std::map<int64_t,const mod::own_strand::Structure*> byKey;for(auto& s:all)if(!s.online.empty()){
+            if(config.groupZiplines&&s.record.type>=mod::ziplines::FirstType&&s.record.type<=mod::ziplines::LastType)continue;
+            byKey[mod::groupevents::levelKey(s.online)]=&s;}
         for(auto& a:reads)for(auto& e:a.events){
             if(e.kind!="level")continue;
             auto f=byKey.find(e.key);if(f==byKey.end()||int64_t(f->second->record.level)>=e.value)continue;
@@ -3924,7 +3987,7 @@ struct Runtime final:ds::Transport {
     // The server's world events (`…/coop/events`): one courier for every group feature that says or reads them (the
     // enemies, levels and timefall with group_enemies; orders with group_orders; boss replays with group_replays); each
     // takes its own copy of the reads.
-    std::vector<mod::groupevents::Answer> enemyReads,orderReads,replayReads,voidReads;
+    std::vector<mod::groupevents::Answer> enemyReads,orderReads,replayReads,voidReads,zipReads;
     mod::groupevents::Courier* groupCourier(){
         if(!enemyCourier){
             auto at=serverAt();if(!at)return nullptr;
@@ -3941,9 +4004,10 @@ struct Runtime final:ds::Transport {
             if(config.groupOrders)orderReads.push_back(a);
             if(config.groupReplays)replayReads.push_back(a);
             if(config.groupMaterials)supplyReads.push_back(a);
+            if(config.groupZiplines)zipReads.push_back(a);
             if(config.groupEnemies)enemyReads.push_back(std::move(a));}
         auto cap=[](std::vector<mod::groupevents::Answer>& v){if(v.size()>32)v.erase(v.begin(),v.end()-32);};   // a consumer that cannot take them yet
-        cap(enemyReads);cap(orderReads);cap(replayReads);cap(supplyReads);cap(voidReads);
+        cap(enemyReads);cap(orderReads);cap(replayReads);cap(supplyReads);cap(voidReads);cap(zipReads);
         return enemyCourier.get();
     }
     // --- Orders taken together in group play (grouporders.h): with group_orders, a standard order taken at a terminal
@@ -5243,6 +5307,8 @@ struct Runtime final:ds::Transport {
             if(gameContext)tickOnline(now);
             stage="received";stages.enter("received",mod::nowUs());
             if(gameContext){tickReceived();tickLiveBuild(now);tickGroupSigns(now);tickGroupCargo(now);}
+            stage="ziplines";stages.enter("ziplines",mod::nowUs());
+            if(gameContext)tickGroupZiplines(now);
             stage="offer";stages.enter("offer",mod::nowUs());
             if(gameContext)tickOffer(now);
             stage="test mode";stages.enter("test mode",mod::nowUs());
@@ -5920,6 +5986,20 @@ MOD_API uint32_t mod_test_thread_id() {return currentThread();}
 MOD_API uint64_t mod_test_frame_caller() {return mod::dispatch::FixtureSites.framePattern+16;}
 MOD_API const char* mod_test_run_stamp() {static std::string stamp=mod::runStamp();return stamp.c_str();}
 MOD_API void mod_test_set_event(int on) {std::lock_guard<std::mutex> lock(lifecycle);if(runtime)runtime->fakeEvent=on!=0;}
+// Fake construction state, read back by test_ziplines_world.py; production exports none of these.
+MOD_API void mod_test_zipline(unsigned slot,const char* online,unsigned owner,unsigned level,double x,unsigned state){
+    std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    r.fakeZips.put(slot,online?online:"",owner,level,x,state);
+}
+MOD_API unsigned mod_test_zipline_level(unsigned slot){
+    std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    auto* z=r.fakeZips.find(mod::ziplines::Sandbox::record(slot));return z?z->level:0;
+}
+MOD_API int mod_test_zipline_link(unsigned from,unsigned to){
+    std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    auto* z=r.fakeZips.find(mod::ziplines::Sandbox::record(from));if(!z)return 0;
+    return std::find(z->links.begin(),z->links.end(),mod::ziplines::Sandbox::record(to))!=z->links.end();
+}
 // Test mode in the fake world: the porter's state (dead, caught by BTs), his status block's two gauges (value, maximum)
 // and the crates asked for; take_crate removes one, as a pick-up would.
 MOD_API void mod_test_set_vitals(int dead,int caught) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
