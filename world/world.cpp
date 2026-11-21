@@ -139,6 +139,47 @@ std::set<std::string> World::friendsOf(const std::string& player) const {
     (void)player;
 #endif
     return out;}
+// Strand contracts (README "Strand contracts"): the builders whose objects, locker cases and lost cargo come first for
+// this player, while the rule is on: his contracts, and the players of this world his game names in findQpidObjects `u`.
+std::set<std::string> World::preferred(const Player& me,const Value& users) const {
+    std::set<std::string> out;
+#ifndef MUTANT_CONTRACTS_RULE
+    if(policy_.contracts!="on")return out;
+#endif
+    out=contracts_.ids(me.id);
+#ifndef MUTANT_CONTRACTS_USERS
+    size_t n=0;
+    for(auto& u:users.items()){if(++n>contracts::Batch)break;if(u.isString()&&u.string()!=me.id&&playerById(u.string()))out.insert(u.string());}
+#else
+    (void)users;
+#endif
+    return out;}
+// getRelationships {"uid"}: his contracts (`strand`) and the players he met (`history`: whose likes he had or who had
+// his, the latest first), each {"uid","t"} with t the server's seconds. Only his own: a uid naming another player of
+// this world is answered with empty lists; none, or one in a form not known here, is taken as his.
+Reply World::relationships(const Player& me,const Value& in) const {
+    const std::string uid=in.get("uid").string();
+    Value strand=Value::array(),history=Value::array(),out=Value::object();
+    const Player* whose=&me;
+    if(!uid.empty()&&uid!=me.id&&uid!=me.key){
+        const Player* named=playerById(uid);
+        if(!named)if(auto k=players_.find(uid);k!=players_.end())named=&k->second;
+#ifndef MUTANT_CONTRACTS_OTHERS_LIST
+        if(named){out.set("strand",strand);out.set("history",history);return ok(out);}
+#else
+        if(named)whose=named;
+#endif
+    }
+    for(auto& e:contracts_.of(whose->id)){Value v=Value::object();v.set("uid",e.id);v.set("t",e.since);strand.push(v);}
+    std::map<std::string,int64_t> met;
+    for(auto& l:likes_){
+        const std::string other=l.to==whose->id?l.from:l.from==whose->id?l.to:std::string();
+        if(other.empty()||other==whose->id||!playerById(other))continue;
+        auto& t=met[other];t=std::max(t,l.time);}
+    std::vector<std::pair<int64_t,std::string>> order;for(auto& m:met)order.emplace_back(m.second,m.first);
+    std::sort(order.begin(),order.end(),[](auto& a,auto& b){return a.first!=b.first?a.first>b.first:a.second<b.second;});
+    for(size_t i=0;i<order.size()&&i<contracts::History;++i){Value v=Value::object();v.set("uid",order[i].second);v.set("t",order[i].first);history.push(v);}
+    out.set("strand",strand);out.set("history",history);return ok(out);}
 std::string World::playerOf(const std::string& token) const {std::lock_guard<std::mutex> g(lock_);auto t=tokens_.find(token);return t==tokens_.end()?std::string():t->second;}
 Reply World::signIn(const std::string& key,const std::string& displayName,const std::string& gateway){
     std::lock_guard<std::mutex> g(lock_);
@@ -575,7 +616,7 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
         }
         std::vector<std::string> before;
         if(auto p=picks_.find(me.id);p!=picks_.end())if(auto a=p->second.find(area);a!=p->second.end())before=a->second.ids;
-        Curated chosen=curate(me.id,area,counts.isObject()?&asked:nullptr,here,before,policy_,friendsOf(me.id));
+        Curated chosen=curate(me.id,area,counts.isObject()?&asked:nullptr,here,before,policy_,friendsOf(me.id),preferred(me,in.get("u")));
         remember(me.id,area,chosen.remember,now);
         Value list=Value::array();
         for(auto& id:chosen.handed){
@@ -760,7 +801,17 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
 #endif
             Value v=Value::object();v.set("t",l.time);v.set("oid",l.object);v.set("lp",l.points);v.set("lp2",l.autoPoints);v.set("uid",l.from);v.set("sc",1);v.set("lt",l.type);list.push(v);}
         Value out=Value::object();out.set("like_histories",list);return ok(out);}
-    if(name=="getRelationships"){Value out=Value::object();out.set("strand",Value::array());out.set("history",Value::array());return ok(out);}
+    if(name=="getRelationships")return relationships(me,in);
+    if(name=="setStrand"){
+        // Strand contracts (README "Strand contracts"): {"add":[ids],"del":[ids]}; what is not a player of this world,
+        // his own id, or past the game's most is left out and the rest is done. The answer is empty, as the game's.
+        std::vector<std::string> add,del;std::string why;
+        if(!contracts::read(in,add,del,why))return refuse(400,"bad-strand",why);
+        const auto c=contracts_.set(me.id,add,del,now,[&](const std::string& id){const Player* p=playerById(id);return p&&!p->banned;});
+        if(c.added||c.removed){dirty_=true;++changes_;}
+        note("strand contracts of "+me.name+": "+std::to_string(c.added)+" made, "+std::to_string(c.removed)+" cancelled"+(c.refused?", "+std::to_string(c.refused)+" refused":"")+
+             " ("+std::to_string(contracts_.of(me.id).size())+" now)");
+        return ok(Value::object());}
     if(name=="getPlayerProfile"){Value out=Value::object();out.set("profiles",Value::array());return ok(out);}
     note("unhandled "+name);
     return ok(Value::object());
@@ -879,6 +930,7 @@ json::Value World::snapshot() const {
     if(!missions.items().empty())out.set("missions",missions);
 #endif
     footpathsSave(out);   // footpaths walked together; a world without any is written as before
+    if(!contracts_.empty())out.set("contracts",contracts_.save());   // strand contracts; a world without any is written as before
     return out;
 }
 void World::restore(const json::Value& v){
@@ -953,6 +1005,7 @@ void World::restore(const json::Value& v){
             ||!events_.emplace(std::make_tuple("voidout",key,0),e).second)throw std::runtime_error("world file: bad voidout");}
     handovers_.load(v.get("handovers"));
     lockers_.load(v.get("lockers"),[&](const std::string& p){return playerById(p)!=nullptr;});
+    contracts_.load(v.get("contracts"),[&](const std::string& p){return playerById(p)!=nullptr;});   // a world file from before has none
     for(auto it=events_.begin();it!=events_.end();)if(std::get<0>(it->first)=="supply")it=events_.erase(it);else ++it;
     for(auto& s:v.get("supply").items()){
         const std::string by=s.get("by").string();Event e;e.by=by;e.at=s.get("at").integer();
@@ -1257,7 +1310,8 @@ Reply World::linkPull(const Filter& f,const std::string& body,int64_t now) const
 }
 // ---- Which objects a game is handed (README, "Which objects a game is handed").
 Curated curate(const std::string& player,int64_t area,const std::map<std::string,int64_t>* counts,const std::vector<Candidate>& candidates,
-               const std::vector<std::string>& previous,const Policy& policy,const std::set<std::string>& friends){
+               const std::vector<std::string>& previous,const Policy& policy,const std::set<std::string>& friends,
+               const std::set<std::string>& contracts){
     // Who may be handed what: every player's shared objects of this area, never the asker's own (by the builder the
     // games are told: what he imported from a collection is told as another builder's, ../docs/COLLECTIONS.md).
     // Whose an object is (`owner`): its builder, or the importer of a structure from a collection.
@@ -1278,9 +1332,18 @@ Curated curate(const std::string& player,int64_t area,const std::map<std::string
 #endif
 #endif
         pool.push_back(&c);byId[c.id]=&c;}
-    // The order: newest first; with `liked`, the asker's friends first, then the most liked, then the newest.
+    // The order: newest first; with `liked`, the asker's friends first, then the most liked, then the newest. Before all of
+    // it, the builders he has a strand contract with.
     const bool liked=policy.order=="liked";
+    auto contracted=[&](const Candidate& c){
+#ifndef MUTANT_CONTRACTS_CURATE
+        return contracts.count(owner(c))>0;
+#else
+        (void)c;return false;
+#endif
+    };
     std::stable_sort(pool.begin(),pool.end(),[&](const Candidate* a,const Candidate* b){
+        if(contracted(*a)!=contracted(*b))return contracted(*a);
 #ifndef MUTANT_CURATE_ORDER
         if(liked){bool fa=friends.count(owner(*a))>0,fb=friends.count(owner(*b))>0;if(fa!=fb)return fa;if(a->likes!=b->likes)return a->likes>b->likes;}
         if(a->updated!=b->updated)return a->updated>b->updated;
@@ -1300,24 +1363,33 @@ Curated curate(const std::string& player,int64_t area,const std::map<std::string
 #endif
     };
     auto take=[&](const Candidate& c){out.handed.push_back(c.id);taken.insert(c.id);if(counts)--left[c.type];++byBuilder[{c.type,owner(c)}];if(c.placed)placed[c.type].push_back(&c);};
-    // What this game was handed here before comes first, as long as it is still there and shared.
+    // What this game was handed here before comes first, as long as it is still there and shared; a contracted builder's
+    // objects before it (what was handed of them before first), so a contract made since takes room from the others.
+    auto before=[&](bool ofContracts){
 #ifndef MUTANT_CURATE_UNSTABLE
-    for(auto& id:previous){auto f=byId.find(id);if(f!=byId.end()&&!taken.count(id)&&room(*f->second))take(*f->second);}
+        for(auto& id:previous){auto f=byId.find(id);if(f!=byId.end()&&!taken.count(id)&&contracted(*f->second)==ofContracts&&room(*f->second))take(*f->second);}
+#else
+        (void)ofContracts;
 #endif
-    for(auto* c:pool){
-        if(taken.count(c->id)||!room(*c))continue;
+    };
+    auto rest=[&](bool ofContracts){
+        for(auto* c:pool){
+            if(contracted(*c)!=ofContracts)continue;
+            if(taken.count(c->id)||!room(*c))continue;
 #ifndef MUTANT_CURATE_BUILDER_CAP
-        // No one builder fills a kind of an area.
-        if(policy.perBuilder>0&&byBuilder[{c->type,owner(*c)}]>=policy.perBuilder)continue;
+            // No one builder fills a kind of an area.
+            if(policy.perBuilder>0&&byBuilder[{c->type,owner(*c)}]>=policy.perBuilder)continue;
 #endif
 #ifndef MUTANT_CURATE_SPREAD
-        // The game fails an object placed too close to another of its kind: one farther away is handed instead.
-        if(policy.spread>0&&c->placed){
-            bool near=false;double d2=double(policy.spread)*double(policy.spread);
-            for(auto* o:placed[c->type]){double dx=c->x-o->x,dy=c->y-o->y,dz=c->z-o->z;if(dx*dx+dy*dy+dz*dz<d2){near=true;break;}}
-            if(near)continue;}
+            // The game fails an object placed too close to another of its kind: one farther away is handed instead.
+            if(policy.spread>0&&c->placed){
+                bool near=false;double d2=double(policy.spread)*double(policy.spread);
+                for(auto* o:placed[c->type]){double dx=c->x-o->x,dy=c->y-o->y,dz=c->z-o->z;if(dx*dx+dy*dy+dz*dz<d2){near=true;break;}}
+                if(near)continue;}
 #endif
-        take(*c);}
+            take(*c);}};
+    if(!contracts.empty()){before(true);rest(true);}
+    before(false);rest(false);
     // Remembered for next time: what was handed now, then what was handed before and is still there (a kind the game
     // did not ask for this time, or fewer of it).
     out.remember=out.handed;
@@ -1400,14 +1472,15 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="test_mode")pick(p.testMode,{"off","on"});
     else if(key=="footpaths")pick(p.footpaths,{"everyone","members","nobody"});
     else if(key=="footpath_days")number(p.footpathDays,0,footpaths::MaxDays);
-    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, import, import_cost, chat, map, world, cargo, free_build, enemies, lockers, test_mode, footpaths, footpath_days, stats, dashboard, voice, travel, travel_cases, travel_cooldown)");
+    else if(key=="contracts")pick(p.contracts,{"on","off"});
+    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, import, import_cost, chat, map, world, cargo, free_build, enemies, lockers, contracts, test_mode, footpaths, footpath_days, stats, dashboard, voice, travel, travel_cases, travel_cooldown)");
 }
 std::vector<std::pair<std::string,std::string>> policyItems(const Policy& p){
     return {{"join",p.join},{"build",p.build},{"accept_offers",p.acceptOffers},{"limit",std::to_string(p.limit)},{"withdrawal",p.withdrawal},
             {"players",std::to_string(p.players)},{"offer_builds",p.offerBuilds},{"offer_old",p.offerOld},
             {"order",p.order},{"per_builder",std::to_string(p.perBuilder)},{"spread",std::to_string(p.spread)},{"identity",p.identity},{"near_cap",std::to_string(p.nearCap)},{"challenges",p.challenges},
             {"import",p.importWho},{"import_cost",p.importCost},{"chat",p.chat},{"map",p.map},{"world",p.world},{"cargo",p.cargo},{"free_build",p.freeBuild},{"enemies",p.enemies},{"lockers",p.lockers},{"test_mode",p.testMode},
-            {"footpaths",p.footpaths},{"footpath_days",std::to_string(p.footpathDays)},{"stats",p.stats},{"dashboard",p.dashboard},{"voice",p.voice},{"travel",p.travel},{"travel_cases",std::to_string(p.travelCases)},{"travel_cooldown",std::to_string(p.travelCooldown)}};
+            {"footpaths",p.footpaths},{"footpath_days",std::to_string(p.footpathDays)},{"stats",p.stats},{"dashboard",p.dashboard},{"voice",p.voice},{"travel",p.travel},{"travel_cases",std::to_string(p.travelCases)},{"travel_cooldown",std::to_string(p.travelCooldown)},{"contracts",p.contracts}};
 }
 void World::setPolicy(const Policy& p){std::lock_guard<std::mutex> g(lock_);policy_=p;dirty_=true;++changes_;}
 bool World::handsBack(const Object& o,const std::string& player) const {
@@ -1682,6 +1755,8 @@ size_t World::removePlayer(const std::string& id){
      if(n){dirty_=true;++changes_;note("removed the lost cargo of "+id);}}
 #endif
     footpathsDrop(id);
+    // And his strand contracts, and everyone's with him.
+    if(size_t n=contracts_.drop(id)){dirty_=true;++changes_;note("removed "+std::to_string(n)+" strand contracts of or with "+id);}
     return gone.size();
 }
 // ---- Lost cargo (README "Lost cargo"; lostcargo.h): the game's mission calls, kept per owner, handed to the others as
@@ -1740,6 +1815,9 @@ Reply World::missionCall(const Player& me,const std::string& name,const Value& i
     if(name=="findMissions"){
         // Other players' lost cargo in the pots his game asks for, as lostcargo.h picks it from those the policy shares.
         lost::Ask ask;const std::string why=lost::readAsk(in,ask);if(!why.empty())return refuse(400,"bad-mission",why);
+#ifndef MUTANT_CONTRACTS_LOST
+        ask.contracts=preferred(me);   // his strand contracts' lost cargo first (README "Strand contracts")
+#endif
         std::vector<const lost::Mission*> candidates;
         for(auto& m:missions_){
             const Player* owner=playerById(m.second.creator);
@@ -1882,7 +1960,13 @@ bool World::missionCall(const Player& me,const std::string& name,const Value& in
 #endif
         const size_t before=lockers_.size();a=lockers_.add(me.id,in,lockerShares(me.id),now);
         if(a.status==200)note("missions from "+me.name+": "+std::to_string(a.body.get("ms").items().size())+", "+std::to_string(lockers_.size()-std::min(before,lockers_.size()))+" kept in shared lockers");}
-    else if(name=="findMissions"){a=lockers_.find(me.id,in,shares,now);joinLost();}
+    else if(name=="findMissions"){
+#ifndef MUTANT_CONTRACTS_LOCKERS
+        a=lockers_.find(me.id,in,shares,now,preferred(me));   // his strand contracts' cases first (README "Strand contracts")
+#else
+        a=lockers_.find(me.id,in,shares,now);
+#endif
+        joinLost();}
     else if(name=="getOrderedMissions"){a=lockers_.ordered(me.id,now);joinLost();}
     else if(name=="getMissionsInProgress"){a=lockers_.inProgress(me.id);joinLost();}
     else if(name=="deleteMissions"){std::vector<std::string> gone;a=lockers_.remove(me.id,in,gone);
