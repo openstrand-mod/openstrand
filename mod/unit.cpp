@@ -296,6 +296,17 @@ int main() {
       assert(!mod::parseConfig(withKeys(game,"\"others\":8")).othersVehicles&&mod::parseConfig(withKeys(game,"\"others\":8,\"others_vehicles\":true")).othersVehicles);
       assert(refused(withKeys(game,"\"others_vehicles\":true")));   // no others drawn
       assert(mod::parseConfig(withKeys(game,"\"others\":8,\"others_carts\":true")).othersCarts&&refused(withKeys(game,"\"others_carts\":true")));
+      // Spectating another player (spectate.h): opt-in, group play with others on a relay, game_thread and puppet_probe.
+      {auto rel=withKeys(game,"\"others\":8,\"relay\":\"10.1.2.3:49100\",\"relay_key\":\"w77\",\"player_id\":7,\"relay_mode\":\"broadcast\"");
+       assert(!mod::parseConfig(rel).spectate&&mod::parseConfig(withKeys(rel,"\"spectate\":true")).spectate);
+       assert(!mod::parseConfig(withKeys(rel,"\"spectate\":false")).spectate);
+       assert(refused(withKeys(rel,"\"spectate\":1"))&&refused(withKeys(rel,"\"spectate\":\"true\"")));
+       assert(refused(withKeys(game,"\"others\":8,\"spectate\":true")));                  // no relay
+       assert(refused(withKeys(game,"\"spectate\":true")));                               // no others or relay
+       auto noProbe=rel;auto at=noProbe.find("\"puppet_probe\":true");assert(at!=std::string::npos);
+       noProbe.replace(at,19,"\"puppet_probe\":false");assert(refused(withKeys(noProbe,"\"spectate\":true")));
+       std::string pairs=R"({"role":"host","peer":"127.0.0.1","slot":0,"peer_slot":1,"nickname":"test","provider":"game","session":123,"game_thread":true,"puppet_probe":true,"required":true,"others":4,"relay":"127.0.0.1:49100","relay_key":"k","player_id":7,)"+pin+"}";
+       assert(refused(withKeys(pairs,"\"spectate\":true")));}
       assert(refused(withKeys(online,"\"build_received\":1"))&&refused(withKeys(online,"\"build_received\":\"true\"")));
       // Builder names and likes on received structures (structure_social.h): off by default, only with build_received.
       assert(!mod::parseConfig(withKeys(online,"\"build_received\":true")).buildSocial&&mod::parseConfig(withKeys(online,"\"build_received\":true,\"build_social\":true")).buildSocial);
