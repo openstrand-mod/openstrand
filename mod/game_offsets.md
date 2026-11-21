@@ -7527,3 +7527,41 @@ made first and this one later appears without its set-up running, which is not k
 of play in state 0 (`server_world`, "Keeping structures out of the world"), which the query still links. The mod's
 `ziplines.h` checks the lists against the rule and repairs with the four routines above (high confidence in the
 layout and the routines: read from the zipline's own code; the repair calls not yet run in a game).
+
+## Strand contracts (static, 2026-11-21; nothing called)
+
+Question: which gateway calls make, cancel and read a strand contract, and in what shape? Read from the pinned
+executable (build 13300582) only; no game was launched.
+
+**The calls.** The executable names `otgc://gateway/e/setStrand` (engine string at `0x4da3a78`, its string object at
+`0x4da3a98`) and `otgc://gateway/e/getRelationships` (`0x4d98ee0`, object `0x4d98f08`), beside the plain forms. Each is
+registered by a getter of its call descriptor: `0x32b4a50` (setStrand, descriptor `0x4da3ad0`) and `0x32af040`
+(getRelationships, descriptor `0x4d98f60`). Their message classes, read with the reflection method of "Sign-in and the
+online protocol":
+
+| Class | Members (JSON key: type) |
+|---|---|
+| `OTGCSetStrandBody` | `AddAccount` `add`: strings; `DelAccount` `del`: strings |
+| `OTGCGetRelationshipsQuery` | `Uid` `uid`: String |
+| `OTGCGetRelationshipsResponse` | `Strand` `strand`, `History` `history`: arrays of `OTGCGetRelationshipsOneResponse` |
+| `OTGCGetRelationshipsOneResponse` | `UidTarget` `uid`: String; `Time` `t`: int64 |
+| `OTGCFindQpidObjectsBody` (for `u`) | `Users` `u`: strings (beside `q`, `aid`, `ro`, `m`, `o`) |
+| `OTGCFindMissionsBody` (for the targets) | `TargetIds` `targetIds`: strings; `TargetRate` `targetRate`: uint32 |
+
+**Who calls them.** Both descriptor getters are called (besides from the call table's registration, `0x2dd89b0` and
+`0x2ddaaf0`, and from `0x2de6b40` and `0x2debaf0`, not read) from one function, `0x34a9a50` (reached by a jump at `0x34a7ad3`), which reads
+the descriptor of `DSNetStrandManagerConfig` (`0x4dfa5b0`; one reflected member, `StrandCounts`: int32 array) and
+clamps the count it takes from it to 30 (`0x34a9b45`: `mov ecx,0x1e; cmovg`, stored at manager `+0x1d0`). Its timer is
+`DSNetworkParam +0x50` (`StrandUpdateIntervalSec`, times 1000 at `0x34a9b75`; the parameter object from `0x34ba180`).
+It walks a list of entries whose byte `+0x18` holds bit 0 (to add) and bit 1 (to cancel), turns each entry into an
+account string through `0x34ad380` (on the global `0x7c1d780`), collects two string arrays and sends them as
+`setStrand` (`0x34aa1cd`..`0x34aa312`, request state 2). `DSNetworkParam` also has `StrandSendIntervalSec` (`+0x54`) and
+`MissionFindPriorityRate` (`+0xc0`, likely `targetRate`). Other names in the executable: `DSOnlineSetFriendStrand`,
+`DSNetFriendManager`, `AcceptStrand`, `CancelStrand`, `AllowedStrandNumbers`, `MaxStrandAmount`.
+
+Inferred (medium): this is the strand manager; the game makes and cancels contracts with `setStrand` `add`/`del` of
+account ids and reads them with `getRelationships`, at most 30. Unknown: which account form the ids have (the server's
+player ids, which the game knows from the objects' `c`, are expected), what `uid` the game asks with, what it shows of
+`history`, the unit of `t`, and what fills `u` and `targetIds`. The server side is in `../world/README.md`, "Strand
+contracts". A live check: sign in to `coop-world` with `--trace`, make a contract from the game's menu, and read the
+`setStrand` and `getRelationships` bodies in the trace.
