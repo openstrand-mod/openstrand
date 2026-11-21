@@ -109,8 +109,20 @@ build/coop-world.exe: $(SERVER) | build
 # The swarm of stand-in players (mod/swarm.cpp) talks to the built server over real sockets.
 ../mod/build/coop-swarm: FORCE
 	$(MAKE) -C ../mod build/coop-swarm
+# Group features together on one accelerated clock. Long workload is opt-in; test runs ten players briefly.
+SWARM_SOURCES := swarm_test.cpp swarm.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp relay.cpp ../core/core.cpp identity.cpp signatures.cpp $(MONO)
+build/swarm-test: swarm.h $(SWARM_SOURCES) $(SERVER) ../core/core.h ../core/build_id.h | build
+	$(CXX) $(FLAGS) $(SWARM_SOURCES) -o $@
+swarm-test: build/swarm-test
+	./build/swarm-test $(SWARM_ARGS)
+# Two full runs at once under make -j2, for recording a repeatable calibration under shared CPU load.
+swarm-measure: swarm-measure-1 swarm-measure-2
+swarm-measure-1 swarm-measure-2: build/swarm-test
+	./build/swarm-test --measure
+.PHONY: swarm-test swarm-measure swarm-measure-1 swarm-measure-2
 FORCE:
-test: build/chat-test build/map-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/lostcargo-test build/lockers-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/built-test build/signs-test build/ban-test build/challenges-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/coop-world ../mod/build/coop-swarm build/collection-test build/collections-test build/handover-test
+test: build/swarm-test build/chat-test build/map-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/lostcargo-test build/lockers-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/built-test build/signs-test build/ban-test build/challenges-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/coop-world ../mod/build/coop-swarm build/collection-test build/collections-test build/handover-test
+	./build/swarm-test --players 10 --seconds 20
 	./build/identity-test
 	./build/collection-test 3000
 	./build/collections-test
