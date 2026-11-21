@@ -2,6 +2,7 @@
 // and the answers that cost him, the helped player's gate (his own state, never stacking, each once), the two gauges
 // after a transfusion, the answer's serial and the lines.
 #include "rescue.h"
+#include "fake_memory.h"
 #include <cmath>
 #include <cstdio>
 using namespace mod::rescue;
@@ -62,6 +63,29 @@ int main(){
         CHECK(receivedLine("<b>Cy</b>",25).find(u'<')==std::u16string::npos);
         CHECK(refusedLine("nobody down or caught within 3 m")==u"Nobody near you is down or caught.");
         CHECK(refusedLine("this porter has less than half his blood")==u"You have too little blood to give.");}
+    {   // The actual native guard and one-float writer against the game's layout, including stale snapshots.
+        fakemem::Fake f;auto s=f.sampler();const auto b=f.base;const uint64_t entity=b+0x6000,player=b+0x8000,state=b+0x9000,params=b+0xc000;
+        f.put<uint64_t>(0x6000+0x54c8,player);f.put<uint64_t>(0x8060,entity);f.put<uint64_t>(0x88a0,state);
+        f.put<uint64_t>(0x9000,b+PullVtable);f.put<uint64_t>(0x9028,entity);f.put<uint64_t>(0x9038,params);
+        f.put<uint64_t>(0x9130,b+DragRoutine);f.put<uint8_t>(0x9008,1);f.put<uint8_t>(0x9108,4);f.put<uint8_t>(0x910a,4);f.put<uint8_t>(0x9140,3);
+        f.put<float>(0x93c8,10);f.put<float>(0xd144,100);f.put<float>(0xd160,20);f.put<float>(0x92c8,1);
+        auto a=struggle(s,entity);CHECK(a&&a->before==10&&a->after==30&&a->threshold==100);
+        auto before=f.data;unsigned writes=0;
+        auto write=[&](uint64_t at,float value){++writes;f.put<float>(at-b,value);return true;};
+        CHECK(a&&assist(s,*a,write)&&writes==1);
+        auto expected=before;const float thirty=30;std::memcpy(expected.data()+0x93c8,&thirty,4);CHECK(f.data==expected);
+        CHECK(!assist(s,*a,write)&&writes==1);f.data=before;
+        for(auto off:{0x9008,0x9108,0x910a,0x9140}){const auto old=f.data[off];f.data[off]=0;CHECK(!struggle(s,entity));f.data[off]=old;}
+        f.put<uint8_t>(0x910b,1);CHECK(!struggle(s,entity));f.put<uint8_t>(0x910b,0);
+        f.put<uint8_t>(0x9008,5);CHECK(!struggle(s,entity));f.put<uint8_t>(0x9008,1);
+        for(auto off:{0x8060,0x88a0,0x9000,0x9028,0x9038,0x9130}){uint64_t old=0;std::memcpy(&old,f.data.data()+off,8);f.put<uint64_t>(off,0);CHECK(!struggle(s,entity));f.put<uint64_t>(off,old);}
+        f.blocked=b+0x93c8;CHECK(!struggle(s,entity));f.blocked=0;
+        a=struggle(s,entity);f.put<uint8_t>(0x9140,12);CHECK(a&&!assist(s,*a,write)&&writes==1);f.put<uint8_t>(0x9140,3);
+        CHECK(assisted(90,100,20,1)==std::optional<float>(100));CHECK(assisted(0,100,100,4)==std::optional<float>(25));
+        CHECK(!assisted(0,0,1,1)&&!assisted(100,100,20,1)&&!assisted(-1,100,20,1)&&!assisted(0,100,0,1));
+        CHECK(!assisted(0,100,20,0)&&!assisted(0,100,20,5)&&!assisted(0,2e6,20,1));
+        CHECK(!assisted(std::nan(""),100,20,1)&&!assisted(0,100,std::nan(""),1));
+    }
     if(failures){std::fprintf(stderr,"%u rescue oracle failures\n",failures);return 1;}
     std::puts("rescue oracles passed");return 0;
 }
