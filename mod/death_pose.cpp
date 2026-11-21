@@ -1,6 +1,7 @@
 #include "death_pose.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <set>
 namespace mod::deathpose {
 namespace {
@@ -28,6 +29,10 @@ puppet::Transform laidProgress(const puppet::Transform& upright,double progress,
     o.position[2]+=lift*f;
 #endif
     return o;
+}
+unsigned lyingControl(){
+    static const unsigned k=[]{for(unsigned i=0;i<controls::BoolCount;++i)if(controls::BoolNames[i]&&!std::strcmp(controls::BoolNames[i],"Temporary_Bool0"))return i;return controls::BoolCount;}();
+    return k;
 }
 bool privateDown(const others::Shown& v){
     const auto& s=v.render.state;
@@ -147,6 +152,7 @@ void Tracker::apply(const std::vector<others::Shown>& shown,bool show,bool poses
 #endif
             }
             w.goal=&d.goal;w.speed=0;w.actions=d.actions;w.sample=nullptr;w.fresh=false;
+            e.residue=true;
         }else{
             if(e.stage==Stage::Collapsing||e.stage==Stage::Lying){
                 e.since=nowMs;
@@ -170,6 +176,15 @@ void Tracker::apply(const std::vector<others::Shown>& shown,bool show,bool poses
 #else
                 (void)hidden;
 #endif
+            }
+            // Back alive: the dead state's Temporary_Bool0 left held on his own porter is not mirrored onto the body.
+            if(e.stage==Stage::Alive&&e.residue&&i<plan.samples.size()&&plan.samples[i]){
+                auto& a=*plan.samples[i];const unsigned k=lyingControl();
+                if(k<controls::BoolCount&&controls::bit(a.held,k)){
+#ifndef MUTANT_DEATHPOSE_RESIDUE
+                    a.held[k/8]&=uint8_t(~(1u<<(k%8)));a.rose[k/8]&=uint8_t(~(1u<<(k%8)));
+#endif
+                }else e.residue=false;   // his own game cleared it: mirrored as sent from now on
             }
             if(e.stage==Stage::Respawning){
                 d.shown=false;w.goal=nullptr;w.sample=nullptr;w.fresh=false;w.speed=0;w.actions=0;

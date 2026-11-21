@@ -4195,6 +4195,11 @@ however far his presence goes in the Seam. When it clears while he is still in h
 body goes to Respawning (hidden) and comes back upright when he is seen again. A player whose link is lost while dead
 goes to `hidden_dead`. Nothing is shown while the watcher's own game loads or plays a cutscene.
 
+Back alive, the body mirrors the player's own animation controls again, and his own porter keeps the dead state's
+`Temporary_Bool0` held after a respawn (live 2026-11-22: the body came back alive with it set). That control is masked
+out of his mirrored sample after a death until his sample shows it released; from then on it is mirrored as sent. The
+mod's own pose writes (`Is_Dead`, `Temporary_Bool0`) are cleared whenever the body is hidden or released.
+
 The dying player needs no setting beyond group play: `ds::Down` is in every porter's presence (`vitals.h`, read with
 `game_thread` and `puppet_probe`); `partner_vitals` and `group_signals` are not involved. Only the watcher needs
 `others_death_pose` (and `partner_poses` for the game's dead pose on the body).
@@ -4202,8 +4207,9 @@ The dying player needs no setting beyond group play: `ds::Down` is in every port
 Logs `DEATH player <id> collapsing|lying|hidden_dead|respawning|alive`; `mod_status` reports `death_pose`
 (`on`, `collapses`, `respawns`, `stages`).
 
-Game-free checks: `death_pose_test.cpp` (12 `DEATHPOSE_*` mutants; `DEATHPOSE_PRIVATE` ignores a death in the player's
-own event, `DEATHPOSE_PRIVATE_ANCHOR` lays the body at his Seam position), `unit.cpp` (`CONFIG_OTHERS_DEATH_POSE`), and
+Game-free checks: `death_pose_test.cpp` (13 `DEATHPOSE_*` mutants; `DEATHPOSE_PRIVATE` ignores a death in the player's
+own event, `DEATHPOSE_PRIVATE_ANCHOR` lays the body at his Seam position, `DEATHPOSE_RESIDUE` mirrors the left-over
+`Temporary_Bool0`), `unit.cpp` (`CONFIG_OTHERS_DEATH_POSE`), and
 `test_death_photo_group.py` through the real `coop-world` (with mutant `fake-death-pose-off.so`; its `death_in_event`
 property starts the dying game's event before its `ds::Down`, as live, and fails on a build without `privateDown`). Unknown until a live
 run: how `DSPlayerAKukanEntity` animates `Is_Dead = 1, Temporary_Bool0 = 0` + `Action_Rewind` without a ragdoll
