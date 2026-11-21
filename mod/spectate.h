@@ -115,6 +115,12 @@ constexpr uint64_t SystemAssetsSlot=0x7c309a8,SystemAssetsVtable=0x3f50638,Syste
 // entity's components from them). The third-person ones (base 0x3f2d478, DS 0x3d5e460) must not be among them.
 constexpr uint64_t ResourceComponentCount=0x90,ResourceComponents=0x98;
 constexpr uint64_t ThirdPersonResourceVtable=0x3f2d478,DSThirdPersonResourceVtable=0x3d5e460;
+// Live gn105: that resource is a FlyoverCameraEntityResource (vtable 0x3ee94f8, getter 0x34f6dc0) with no component
+// resources; it makes a FlyoverCameraEntity (vtable 0x3ee95b8, getter 0x34f6da0), a CameraEntity subclass whose own
+// update (+0x110, 0x34fb8d0) writes only its view offset (+0x510, identity from the constructor 0x34f4ca0), never its
+// world transform, and which the game itself pushes unparented on the player's stack (0x2f11dd5). Accepted only with no
+// component resources.
+constexpr uint64_t FlyoverResourceVtable=0x3ee94f8,FlyoverCameraVtable=0x3ee95b8;
 constexpr uint64_t CameraModeOffset=0x39c;          // 2 for the game's own player cameras (0x242c990), 0 for the mod's
 constexpr uint64_t ActivateCameraRva=0x23c3070,DeactivateCameraRva=0x23c4b30;
 
@@ -133,7 +139,8 @@ std::optional<bool> hasComponent(const discovery::Sampler&,uint64_t entity,uint6
 std::optional<bool> hasAnyComponent(const discovery::Sampler&,uint64_t entity,const std::vector<uint64_t>& typeRecords);
 // A camera resource a camera may be made from: exactly `resourceVtable`, a readable component-resource list of at most 64
 // entries, none of them of a `forbidden` vtable (the third-person component resources).
-bool plainResource(const discovery::Sampler&,uint64_t resource,uint64_t resourceVtable,const std::vector<uint64_t>& forbidden);
+// maxComponents: 64 for a CameraEntityResource, 0 for the flyover one.
+bool plainResource(const discovery::Sampler&,uint64_t resource,uint64_t resourceVtable,const std::vector<uint64_t>& forbidden,int32_t maxComponents=64);
 // Cameras on the stack whose resource may be copied, top first: exact CameraEntity class, below the top (never the
 // camera shown), no parent entity (+0x70 == 0: never the porter's camera, a child of DSPlayerEntity) and known to lack
 // the third-person component. Empty: the route refuses before any game call ("no plain camera to copy").

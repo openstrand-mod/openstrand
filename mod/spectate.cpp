@@ -192,10 +192,13 @@ std::vector<uint64_t> plainCameras(const discovery::Sampler& s,const std::vector
     return out;
 }
 
-bool plainResource(const discovery::Sampler& s,uint64_t resource,uint64_t resourceVtable,const std::vector<uint64_t>& forbidden){
+bool plainResource(const discovery::Sampler& s,uint64_t resource,uint64_t resourceVtable,const std::vector<uint64_t>& forbidden,int32_t maxComponents){
     uint64_t vt=0,list=0;int32_t count=0;
+#ifdef MUTANT_SPECTATE_FLYOVER_EMPTY
+    maxComponents=64;
+#endif
     if(!resource||!q(s,resource,vt)||vt!=resourceVtable)return false;
-    if(!s.read(resource+ResourceComponentCount,&count,4)||count<0||count>64)return false;
+    if(!s.read(resource+ResourceComponentCount,&count,4)||count<0||count>std::min(maxComponents,64))return false;
     if(!count)return true;
     if(!q(s,resource+ResourceComponents,list)||!list)return false;
     for(int32_t i=0;i<count;++i){
@@ -791,6 +794,8 @@ StackApi nativeStackApi(discovery::Sampler& s,std::function<bool()> gameThread){
     if(!q(s,s.base+SystemAssetsVtable,g)||g!=s.base+0x37cc350||!q(s,s.base+ThirdPersonResourceVtable,g)||g!=s.base+0x36abab0
        ||!q(s,s.base+DSThirdPersonResourceVtable,g)||g!=s.base+0x26471f0)
         throw std::runtime_error("camera resource classes differ from pinned image");
+    if(!q(s,s.base+FlyoverCameraVtable,g)||g!=s.base+0x34f6da0||!q(s,s.base+FlyoverResourceVtable,g)||g!=s.base+0x34f6dc0)
+        throw std::runtime_error("flyover camera classes differ from pinned image");
     using ActivateFn=void(*)(uint64_t,uint64_t,float,int,int);
     using DeactivateFn=void(*)(uint64_t,uint64_t,float,int);
     auto activate=reinterpret_cast<ActivateFn>(s.base+ActivateCameraRva);
@@ -798,7 +803,7 @@ StackApi nativeStackApi(discovery::Sampler& s,std::function<bool()> gameThread){
     // The creator, transform write and removal of the shown bodies (signature-checked there); one instance per
     // camera made, so its identity check covers exactly the mod's camera.
     auto made=std::make_shared<puppet::Api>(puppet::nativeApi(s));
-    struct Mine{uint64_t camera=0,resourceRef=0;};auto mine=std::make_shared<Mine>();
+    struct Mine{uint64_t camera=0,resourceRef=0,vtable=0;};auto mine=std::make_shared<Mine>();
     auto* sp=&s;
     const uint64_t slot=s.base+PlayerManagerSlot,camVt=s.base+CameraVtable,resVt=s.base+CameraResourceVtable,third0=s.base+ThirdPersonType,third1=s.base+DSThirdPersonType;
     const std::vector<uint64_t> third={third0,third1};
@@ -808,7 +813,8 @@ StackApi nativeStackApi(discovery::Sampler& s,std::function<bool()> gameThread){
     api.stack=[sp](uint64_t player){return readStack(*sp,player);};
     auto ours=[sp,camVt,mine](uint64_t cam){
         uint64_t vt=0,ref=0;uint8_t mode=0xff;
-        return cam&&cam==mine->camera&&q(*sp,cam,vt)&&vt==camVt&&q(*sp,cam+0x58,ref)&&ref==mine->resourceRef
+        return cam&&cam==mine->camera&&q(*sp,cam,vt)&&vt==mine->vtable&&(vt==camVt||vt==sp->base+FlyoverCameraVtable)
+            &&q(*sp,cam+0x58,ref)&&ref==mine->resourceRef
             &&sp->read(cam+CameraModeOffset,&mode,1)&&mode==0;};
     api.ours=ours;
     const std::vector<uint64_t> thirdResources={s.base+ThirdPersonResourceVtable,s.base+DSThirdPersonResourceVtable};
@@ -820,15 +826,21 @@ StackApi nativeStackApi(discovery::Sampler& s,std::function<bool()> gameThread){
         for(uint64_t tpl:plainCameras(*sp,*st,camVt,third))if(auto r=made->resource(tpl))sources.push_back(r);
         {uint64_t assets=0,vt=0,res=0;
          if(q(*sp,assetsSlot,assets)&&assets&&q(*sp,assets,vt)&&vt==assetsVt&&q(*sp,assets+SystemAssetsCamera,res)&&res)sources.push_back(res);}
+        const uint64_t flyResVt=sp->base+FlyoverResourceVtable,flyVt=sp->base+FlyoverCameraVtable;
         for(uint64_t res:sources){
-            if(!plainResource(*sp,res,resVt,thirdResources))continue;
+            // The class the resource makes: a CameraEntity from a CameraEntityResource, a FlyoverCameraEntity from the
+            // flyover one (accepted only without component resources).
+            uint64_t rvt=0;if(!q(*sp,res,rvt))continue;
+            const bool flyover=rvt==flyResVt;
+            if(!(flyover?plainResource(*sp,res,flyResVt,thirdResources,0):plainResource(*sp,res,resVt,thirdResources)))continue;
+            const uint64_t wantVt=flyover?flyVt:camVt;
             uint64_t cam=0;
             try{cam=made->create(res,at);}catch(const std::exception&){cam=0;}
             if(!cam)continue;
             uint64_t cvt=0,ref=0,parent=1;uint8_t mode=0xff;auto thirdOn=hasAnyComponent(*sp,cam,third);
-            if(q(*sp,cam,cvt)&&cvt==camVt&&q(*sp,cam+0x58,ref)&&ref&&sp->read(cam+CameraModeOffset,&mode,1)&&mode==0&&thirdOn&&!*thirdOn
+            if(q(*sp,cam,cvt)&&cvt==wantVt&&q(*sp,cam+0x58,ref)&&ref&&sp->read(cam+CameraModeOffset,&mode,1)&&mode==0&&thirdOn&&!*thirdOn
                &&sp->read(cam+puppet::ParentOffset,&parent,8)&&parent==0){
-                *mine={cam,ref};return cam;}
+                *mine={cam,ref,cvt};return cam;}
             try{made->remove(cam);}catch(const std::exception&){}
         }
         return 0;
