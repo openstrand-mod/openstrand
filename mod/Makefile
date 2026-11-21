@@ -632,7 +632,7 @@ game-thread-test: build/groupmules-test build/quickchat-test build/carryplayer-t
 	./build/groupsignals-test
 	python3 -B mutants.py --sources "$(GROUPSIGNALS_SRC)" --prefix build/mutant-groupsignals- $(GROUPSIGNALS_MUTANTS) && echo KILLED 16 group signals mutants
 	./build/rescue-test
-	python3 -B mutants.py --sources "rescue_test.cpp rescue.cpp vitals.cpp nametag.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-pull-free- PULL_FREE_STATE
+	python3 -B mutants.py --sources "rescue_test.cpp rescue.cpp vitals.cpp nametag.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-pull-free- PULL_FREE_STATE PULL_FREE_OLD_CHAIN && echo KILLED 2 pull-free mutants
 	./build/groupmarkers-test
 	./build/groupscan-test
 	python3 -B mutants.py --sources "$(GROUPSCAN_SRC)" --prefix build/mutant-groupscan- $(GROUPSCAN_MUTANTS) && echo KILLED 13 group scan mutants

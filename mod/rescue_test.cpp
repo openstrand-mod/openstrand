@@ -63,10 +63,16 @@ int main(){
         CHECK(receivedLine("<b>Cy</b>",25).find(u'<')==std::u16string::npos);
         CHECK(refusedLine("nobody down or caught within 3 m")==u"Nobody near you is down or caught.");
         CHECK(refusedLine("this porter has less than half his blood")==u"You have too little blood to give.");}
-    {   // The actual native guard and one-float writer against the game's layout, including stale snapshots.
-        fakemem::Fake f;auto s=f.sampler();const auto b=f.base;const uint64_t entity=b+0x6000,player=b+0x8000,state=b+0x9000,params=b+0xc000;
-        f.put<uint64_t>(0x6000+0x54c8,player);f.put<uint64_t>(0x8060,entity);f.put<uint64_t>(0x88a0,state);
-        f.put<uint64_t>(0x9000,b+PullVtable);f.put<uint64_t>(0x9028,entity);f.put<uint64_t>(0x9038,params);
+    {   // The actual native guard and one-float writer against the game's layout, including stale snapshots. The live
+        // chain (2026-11-22): porter E -> controller C = *(E+0x5460) -> player state P = *(C+0x54a0) -> drag T = *(P+0x8a0),
+        // T+0x28 = C, T+0x30 = E, T+0x38 = *(E+0x54c0). E+0x54c8 is the inventory: owned by E, its +0x8a0 null (as live).
+        fakemem::Fake f;auto s=f.sampler();const auto b=f.base;
+        const uint64_t entity=b+0x6000,player=b+0x8000,state=b+0x9000,controller=b+0xa000,params=b+0xc000,inventory=b+0xe000;
+        f.put<uint64_t>(0x6000,b+PorterVtable);f.put<uint64_t>(0x6000+0x5460,controller);f.put<uint64_t>(0x6000+0x54c0,params);
+        f.put<uint64_t>(0x6000+0x54c8,inventory);f.put<uint64_t>(0xe000,b+0x3d81a88);f.put<uint64_t>(0xe060,entity);
+        f.put<uint64_t>(0xa000,b+ControllerVtable);f.put<uint64_t>(0xa000+0x54a0,player);
+        f.put<uint64_t>(0x8000,b+StateVtable);f.put<uint64_t>(0x8030,entity);f.put<uint64_t>(0x8418,controller);f.put<uint64_t>(0x88a0,state);
+        f.put<uint64_t>(0x9000,b+PullVtable);f.put<uint64_t>(0x9028,controller);f.put<uint64_t>(0x9030,entity);f.put<uint64_t>(0x9038,params);
         f.put<uint64_t>(0x9130,b+DragRoutine);f.put<uint8_t>(0x9008,1);f.put<uint8_t>(0x9108,4);f.put<uint8_t>(0x910a,4);f.put<uint8_t>(0x9140,3);
         f.put<float>(0x93c8,10);f.put<float>(0xd144,100);f.put<float>(0xd160,20);f.put<float>(0x92c8,1);
         auto a=struggle(s,entity);CHECK(a&&a->before==10&&a->after==30&&a->threshold==100);
@@ -78,7 +84,11 @@ int main(){
         for(auto off:{0x9008,0x9108,0x910a,0x9140}){const auto old=f.data[off];f.data[off]=0;CHECK(!struggle(s,entity));f.data[off]=old;}
         f.put<uint8_t>(0x910b,1);CHECK(!struggle(s,entity));f.put<uint8_t>(0x910b,0);
         f.put<uint8_t>(0x9008,5);CHECK(!struggle(s,entity));f.put<uint8_t>(0x9008,1);
-        for(auto off:{0x8060,0x88a0,0x9000,0x9028,0x9038,0x9130}){uint64_t old=0;std::memcpy(&old,f.data.data()+off,8);f.put<uint64_t>(off,0);CHECK(!struggle(s,entity));f.put<uint64_t>(off,old);}
+        for(auto off:{0x6000,0xb460,0xa000,0xf4a0,0x8000,0x8030,0x8418,0xb4c0,0x88a0,0x9000,0x9028,0x9030,0x9038,0x9130}){
+            uint64_t old=0;std::memcpy(&old,f.data.data()+off,8);f.put<uint64_t>(off,0);CHECK(!struggle(s,entity));f.put<uint64_t>(off,old);}
+        f.put<uint64_t>(0x9028,entity);CHECK(!struggle(s,entity));f.put<uint64_t>(0x9028,controller);   // T+0x28 is C, not E
+        f.put<uint64_t>(0x9038,inventory);CHECK(!struggle(s,entity));f.put<uint64_t>(0x9038,params);    // not the porter's parameters
+        a=struggle(s,entity);f.put<uint64_t>(0xa000+0x54a0,inventory);CHECK(a&&!assist(s,*a,write)&&writes==1);f.put<uint64_t>(0xa000+0x54a0,player);
         f.blocked=b+0x93c8;CHECK(!struggle(s,entity));f.blocked=0;
         a=struggle(s,entity);f.put<uint8_t>(0x9140,12);CHECK(a&&!assist(s,*a,write)&&writes==1);f.put<uint8_t>(0x9140,3);
         CHECK(assisted(90,100,20,1)==std::optional<float>(100));CHECK(assisted(0,100,100,4)==std::optional<float>(25));

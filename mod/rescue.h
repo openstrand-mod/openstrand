@@ -103,6 +103,14 @@ Api nativeApi(discovery::Sampler&);   // throws when the setter's signature is n
 namespace mod::rescue {
 // One native kick, capped at a quarter of the release threshold. Only the caught porter's game writes this float;
 // it never changes a phase, animation flag, target, timer or catcher. All addresses are re-read on the game thread.
+// The drag state T is reached through the porter's controller (game_offsets.md, "Assisting the BT struggle", read live
+// 2026-11-22): porter entity E, controller C = *(E+0x5460), player state P = *(C+0x54a0), T = *(P+0x8a0) (state slot 16
+// of P's slots at +0x820), each by its vtable; back links P+0x30 = E, P+0x418 = C, T+0x28 = C, T+0x30 = E and
+// T+0x38 = *(E+0x54c0) (the porter's parameters, where the threshold is). E+0x54c8 is the inventory, not P.
+constexpr uint64_t PorterVtable=0x3d7d0d8,ControllerVtable=0x3d6f488,StateVtable=0x3d82348;
+constexpr uint64_t PorterController=0x5460,PorterParams=0x54c0,ControllerState=0x54a0;
+constexpr uint64_t StatePorter=0x30,StateController=0x418,StateDrag=0x8a0;
+constexpr uint64_t DragController=0x28,DragPorter=0x30,DragParams=0x38;
 constexpr uint64_t PullVtable=0x3d841f8,DragRoutine=0x287f250,PullProgress=0x3c8;
 struct Struggle {uint64_t entity=0,state=0;float before=0,after=0,threshold=0;};
 std::optional<float> assisted(float progress,float threshold,float kick,float scale);
