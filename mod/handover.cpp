@@ -268,8 +268,8 @@ Step Desk::step(const std::vector<cargo::Record>& records,const std::array<doubl
             if(onPorter(recordAt(records,o.index),o.hash)){
                 if(now-o.sentAt>RemoveWaitMs){o.phase=Phase::Done;note("HANDOVER "+o.id+": void, and the item never left the porter");}
                 break;}
-            Act a;a.kind=Act::Give;a.hash=o.hash;a.id=o.id;pending_.act.push_back(a);++counts_.restored;o.phase=Phase::Done;
-            line(who(o.taker)+u" did not take it in time: the cargo is back on you.");note("HANDOVER "+o.id+": void after removal, item given back");break;}
+            Act a;a.kind=Act::Drop;a.hash=o.hash;a.id=o.id;pending_.act.push_back(a);++counts_.restored;o.phase=Phase::Done;
+            line(who(o.taker)+u" did not take it in time: the cargo is back at your feet.");note("HANDOVER "+o.id+": void after removal, item set down at his feet");break;}
         default:break;}
         if(o.phase==Phase::Done)it=out_.erase(it);else ++it;}
     for(auto it=in_.begin();it!=in_.end();){
@@ -282,7 +282,10 @@ Step Desk::step(const std::vector<cargo::Record>& records,const std::array<doubl
         case Phase::Giving:
             if(!i.sentAt){
                 i.before.clear();for(auto& r:records)if(r.hash==i.hash)i.before.insert(r.index);
-                Act a;a.kind=Act::Give;a.hash=i.hash;a.id=i.id;pending_.act.push_back(a);i.sentAt=now;note("HANDOVER "+i.id+": making item "+std::to_string(i.hash)+" on the porter");break;}
+                // Set down at his feet, an ordinary crate he picks up (E): the game's give made the item somewhere off the
+                // porter in a late save (live, 2026-11-21), and a give that lands elsewhere cannot be told from one that worked.
+                Act a;a.kind=Act::Drop;a.hash=i.hash;a.id=i.id;pending_.act.push_back(a);i.sentAt=now;i.phase=Phase::Dropping;
+                line(who(i.from)+u"'s cargo is at your feet: pick it up.");note("HANDOVER "+i.id+": setting item "+std::to_string(i.hash)+" down at his feet");break;}
             [[fallthrough]];
         case Phase::Dropping:{
             bool made=false;for(auto& r:records)made=made||(r.hash==i.hash&&!i.before.count(r.index));
