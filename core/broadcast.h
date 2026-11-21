@@ -112,6 +112,12 @@ constexpr double PingReachMetres=300,LikeReachMetres=50;
 constexpr double RescueReachMetres=8;   // the mod's key reaches 3 m; the rest is movement between two presence updates
 constexpr uint16_t FightRadiusMax=1000;
 constexpr uint8_t FightVisitorsMax=32;
+// Story bosses fought together in group play (mod/storyboss.h, config group_bosses): FightInfo::kind values 110..114
+// only. Each kind names one story boss family so players in the same BossBattle share one authoritative health bar and
+// never mix with ordinary BT-area catchers (kind 1) or with a different boss.
+constexpr uint8_t StoryBossKindFirst=110,StoryBossKindLast=114;
+constexpr uint8_t StoryBossCatcher=110,StoryBossWhale=111,StoryBossTitan=112,StoryBossHiggs=113,StoryBossCliff=114;
+inline bool storyBossFightKind(uint8_t k){return k>=StoryBossKindFirst&&k<=StoryBossKindLast;}
 enum class Type : uint8_t { Hello=1, Welcome, Refused, Roster, Publish, Frame, State, Share, Fetch, Bye, Fight, Offer, Join, Status, Post, Deliver, Mark, Marked, Signal, Signalled };
 constexpr uint8_t TypeLast=uint8_t(Type::Signalled);
 enum class SignalKind : uint8_t { Ping=1, Like=2, BloodGive=61, BloodGiven=62 };

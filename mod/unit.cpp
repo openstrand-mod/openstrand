@@ -162,7 +162,13 @@ int main() {
      assert(!mod::parseConfig(relayed).groupRescue&&mod::parseConfig(withKeys(relayed,"\"group_rescue\":true")).groupRescue);
      assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_rescue\":true")));   // pairs
      assert(refused(withKeys(o,"\"group_rescue\":true"))&&refused(withKeys(relayed,"\"group_rescue\":1")));                          // no relay; not a bool
-     assert(refused(withKeys(porter,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"group_rescue\":true")));}   // no others
+     assert(refused(withKeys(porter,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"group_rescue\":true")));   // no others
+     // Story bosses together (storyboss.h): opt-in, group play over broadcast relay with others, game_thread and puppet_probe.
+     assert(!mod::parseConfig(relayed).groupBosses&&mod::parseConfig(withKeys(relayed,"\"group_bosses\":true")).groupBosses);
+     assert(!mod::parseConfig(withKeys(relayed,"\"group_bosses\":false")).groupBosses);
+     assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_bosses\":true")));   // pairs
+     assert(refused(withKeys(o,"\"group_bosses\":true"))&&refused(withKeys(relayed,"\"group_bosses\":1")));                   // no relay; not a bool
+     assert(refused(withKeys(porter,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"group_bosses\":true")));}   // no others
     // The relay for other players: numeric address on loopback (or the partner's), a key, an id, and others on.
     {auto o=withKeys(probe,"\"others\":4");auto r=[&](const char* more){return withKeys(o,more);};
      auto c=mod::parseConfig(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"group-1\",\"player_id\":77"));
@@ -194,7 +200,8 @@ int main() {
          assert(refused(r((std::string("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"")+key+"\":true").c_str())));   // pairs
          assert(refused(r((std::string("\"")+key+"\":true").c_str())));                                                                        // no relay
          assert(refused(r((std::string("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"")+key+"\":1").c_str())));}
-     assert(refused(withKeys(probe,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":77")));}   // others off
+     assert(refused(withKeys(probe,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":77")));   // others off
+     assert(refused(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"group_bosses\":true")));}   // group_bosses refused with peer
     // Group play: a config without `peer` has no partner; the players' own server is listed as `server`, and only a
     // listed address (or loopback, or the partner's) may be the relay or the online server.
     {std::string synthetic=R"({"server":"10.1.2.3","slot":0,"nickname":"test","provider":"synthetic","session":123})";

@@ -112,6 +112,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "others.h"
 #include "crowd.h"
 #include "fights.h"
+#include "storyboss.h"
 #include "route.h"
 #include "testmode.h"
 #include "../core/relay.h"
@@ -354,7 +355,7 @@ struct Runtime final:ds::Transport {
         crowd=made.get();others=std::move(made);
         note(("OTHERS ready (broadcast): up to "+std::to_string(config.others)+" other players"+(otherBodies?"\n":" (no bodies in this build)\n")).c_str());
     }
-    void othersStop(){if(!others)return;others->clear(mod::nowMs());pairs=nullptr;crowd=nullptr;others.reset();fights.reset();note("OTHERS stopped\n");}
+    void othersStop(){if(!others)return;others->clear(mod::nowMs());pairs=nullptr;crowd=nullptr;others.reset();fights.reset();storyBoss.reset();note("OTHERS stopped\n");}
     // `now` is the network loop's time for this pass, the one its tick is given. A later reading here put a session's
     // last receive after the tick's time, and the core's timeout (then an unsigned difference) fired at once (live
     // 2026-11-16: sessions dropped and reconnected all the time). The core no longer does that (CORE.md, "times out
@@ -2226,7 +2227,7 @@ struct Runtime final:ds::Transport {
         helpPage->tick(helpHeld||modKey(mod::help::Key),cache.available&&!cache.gated&&gameEvent&&!gameEvent(),f,now);
     }
     void tickNotices(uint64_t now) {
-        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts)return;
+        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupBosses)return;
 #ifndef MOD_FAKE_NETWORK
         if(!noticeApi&&!noticeTried){
             auto* sp=&*sampler;if(!noticeJob.ready([sp]{return mod::notice::nativeApi(*sp);}))return;   // checked beside the game
@@ -2239,7 +2240,7 @@ struct Runtime final:ds::Transport {
         if(!noticeApi)return;
         if(noticeTest){noticeTest=false;note(noticeApi->show(u"Co-op mod: test notice.",mod::notice::PlainIcon)?"NOTICE test shown\n":"NOTICE test refused: no info log now\n");}
 #ifndef MOD_MUTANT_STRAND_PARTNER
-        if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts)return;
+        if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupBosses)return;
 #else
         if(!config.notices&&!config.testMode.on)return;   // the mutant: strand lines only beside the partner's notices
 #endif
@@ -2247,6 +2248,7 @@ struct Runtime final:ds::Transport {
             if(config.group||!config.notices)notices->partnerless();}   // nobody is expected: no "No partner yet"
         {for(auto& line:routeLines)notices->route(line,now);routeLines.clear();}   // the route challenge's lines (tickRoute)
         {for(auto& line:replayLines)notices->route(line,now);replayLines.clear();}   // boss replays together (replayStep), finished lines
+        {for(auto& line:storyBossLines)notices->route(line,now);storyBossLines.clear();}   // story bosses together (tickStoryBoss)
         for(auto& line:testLines)notices->test(line,now);   // test mode's lines (tickTestMode), finished like the strand's
         testLines.clear();
         for(auto& line:chatLines)notices->chat(line,now);   // what the players said (tickChat)
@@ -3600,6 +3602,7 @@ struct Runtime final:ds::Transport {
     // goes to the partner, and the partner's fight news is not applied to it (tickBts).
     bool fightVisiting() const {return fights&&(fights->role()==mod::fights::Role::Visitor||fights->shown());}
     void tickFights(uint64_t now){
+        if(storyBoss&&storyBoss->role()!=mod::storyboss::Role::None)return;   // story boss owns the fight channel right now
 #ifndef MOD_MUTANT_FIGHT_SETTINGS
         if(!crowd||!sampler||!(config.hostFights||config.joinFights))return;
 #else
@@ -3631,6 +3634,59 @@ struct Runtime final:ds::Transport {
         if(fights->role()!=mod::fights::Role::None)l.gazers=mod::bts::readGazers(*sampler,sampler->base);
 #endif
         fights->tick(l,crowd->client(),now);
+    }
+    // Story bosses fought together (storyboss.h): config `group_bosses`, over the broadcast client's fight channel
+    // (FightInfo::kind 110..114). Nearest player owns boss health, participants send cumulative damage events, owner
+    // mirrors health back with rate and threshold; unsupported boss types are refused safely and logged.
+    std::unique_ptr<mod::storyboss::StoryBoss> storyBoss;uint64_t storyBossReadAt=0;bool storyBossTold=false,storyBossUnitsDumped=false;
+    std::vector<std::u16string> storyBossLines;
+#ifdef MOD_FAKE_NETWORK
+    mod::storyboss::Sandbox fakeBoss;
+#endif
+    void tickStoryBoss(uint64_t now){
+        if(fights&&fights->role()!=mod::fights::Role::None)return;   // ordinary catcher fight owns the fight channel right now
+#ifndef MOD_MUTANT_STORYBOSS_SETTINGS
+        if(!crowd||!sampler||!config.groupBosses)return;
+#else
+        if(!crowd||!sampler)return;
+#endif
+        if(!storyBoss){
+            mod::storyboss::Api api;
+#ifdef MOD_FAKE_NETWORK
+            api=fakeBoss.api([]{return mod::nowMs();});
+#else
+            try{
+                auto hurtCatcher=mod::bts::nativeHurt(*sampler);
+                api.hurt=[hurtCatcher](const mod::storyboss::Part& p,float percent){
+                    mod::bts::Catcher c;c.life=p.address;c.percent=p.percent;c.type=p.catcherType;
+                    hurtCatcher(c,percent);
+                };
+            }catch(const std::exception& e){if(!storyBossTold){storyBossTold=true;note((std::string("STORYBOSS unavailable: ")+e.what()+"\n").c_str());}return;}
+#endif
+            storyBoss=std::make_unique<mod::storyboss::StoryBoss>(mod::storyboss::Settings{},std::move(api),[this](const std::string& row){note(row.c_str());});
+            note("STORYBOSS ready (group_bosses on; kinds 110..114)\n");
+        }
+        if(now<storyBossReadAt+100)return;
+        storyBossReadAt=now;
+        std::array<double,3> at{cache.local.position[0],cache.local.position[1],cache.local.position[2]};
+        bool available=cache.available&&!cache.gated;
+#ifdef MOD_FAKE_NETWORK
+        auto l=fakeBoss.local(at,available);l.area=gameArea;
+#else
+        auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+        bool isRep=replayRunning||(replayFact()==1);
+        auto l=mod::storyboss::readLocal(*sampler,sampler->base,at,gameArea,available,vitalsSeen.dead,isRep,u.flags,u.flagsKnown);
+        if(l.inBoss&&!l.understood&&!storyBossUnitsDumped){
+            storyBossUnitsDumped=true;
+            auto units=mod::storyboss::actorUnitsSummary(*sampler,sampler->base);
+            if(!units.empty())note(("STORYBOSS actor units during refused BossBattle (vtable:actors):"+units+"\n").c_str());
+        }else if(!l.inBoss)storyBossUnitsDumped=false;
+#endif
+        storyBoss->tick(l,crowd->client(),now);
+        for(auto& line:storyBoss->takeNotices()){
+            storyBossLines.push_back(wide(line));
+            if(storyBossLines.size()>8)storyBossLines.erase(storyBossLines.begin());
+        }
     }
     // Shared MULEs (enemies.h): opt-in share_enemies. Each look sends the MULEs this player's game saw go down and
     // puts down the ones the partner reports, with the game's own defeat function.
@@ -5283,7 +5339,7 @@ struct Runtime final:ds::Transport {
             if(gameContext)tickMuleGoto(now);
             stage="bts";stages.enter("bts",mod::nowUs());
             if(twin&&gameContext)tickBts(now);
-            if(gameContext)tickFights(now);
+            if(gameContext){tickFights(now);tickStoryBoss(now);}
             if(twin&&gameContext)tickVoidouts(now);
             stage="roads";stages.enter("roads",mod::nowUs());
             if(twin&&gameContext)tickRoads(now);
@@ -6131,6 +6187,15 @@ MOD_API void mod_test_bts_end(int cleared) {std::lock_guard<std::mutex> lock(lif
 MOD_API void mod_test_bts_gazer(uint64_t key,float life) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeBts.gazer(key,life);}
 MOD_API void mod_test_bts_kill(uint64_t key) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeBts.kill(key);}
 MOD_API float mod_test_bts_gazer_life(uint64_t key) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return -1;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);return r.fakeBts.life(key);}
+// The fake world's story bosses (storyboss.h Sandbox): BT, human, or unknown boss, hits, stagger, boss position.
+MOD_API void mod_test_boss_start(unsigned kind,unsigned parts,int hasStagger) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeBoss.start(uint8_t(kind),parts,true,hasStagger!=0);}
+MOD_API void mod_test_boss_start_unknown(const char* reason) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeBoss.startUnknown(reason?reason:"unknown boss");}
+MOD_API void mod_test_boss_hit(unsigned part,float percent) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeBoss.hit(part,percent);}
+MOD_API void mod_test_boss_stagger(unsigned part,float percent) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeBoss.addStagger(part,percent);}
+MOD_API void mod_test_boss_end(int defeated) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeBoss.end(defeated!=0);}
+MOD_API void mod_test_boss_pos(double x,double y,double z) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeBoss.setBossPos({x,y,z});}
+MOD_API void mod_test_boss_dead(int dead) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeBoss.dead=dead!=0;}
+MOD_API void mod_test_boss_replay(int replay) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeBoss.isReplay=replay!=0;}
 MOD_API unsigned mod_test_others_drain(uint64_t* to,unsigned char* bytes,unsigned capacity) {
     std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;
     auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
@@ -6238,6 +6303,15 @@ unsigned mod_status(char* out,unsigned cap) {
           <<",\"hosted\":"<<k.hosted<<",\"visits\":"<<k.joined<<",\"released\":"<<k.released<<",\"states\":"<<k.states<<",\"reports\":"<<k.reports
           <<",\"states_taken\":"<<k.statesTaken<<",\"reports_taken\":"<<k.reportsTaken<<",\"damage_applied\":"<<k.damageApplied<<",\"gazers_applied\":"<<k.gazersApplied
           <<",\"kills_taken\":"<<k.killsTaken<<",\"kills_refused\":"<<k.killsRefused<<",\"own_first\":"<<k.ownFirst<<",\"commands\":"<<k.commands<<",\"writes\":"<<k.writes<<"}";}
+        {mod::storyboss::Counters k;if(r.storyBoss)k=r.storyBoss->counters();auto role=r.storyBoss?r.storyBoss->role():mod::storyboss::Role::None;
+         o<<",\"group_bosses\":{\"on\":"<<(r.storyBoss?"true":"false")<<",\"role\":\""<<(role==mod::storyboss::Role::Owner?"owner":role==mod::storyboss::Role::Visitor?"visitor":"none")
+          <<"\",\"owner\":"<<(r.storyBoss?r.storyBoss->owner():0)<<",\"fight\":"<<(r.storyBoss?r.storyBoss->fight():0)<<",\"kind\":"<<(r.storyBoss?unsigned(r.storyBoss->kind()):0u)
+          <<",\"joined\":"<<(r.storyBoss&&r.storyBoss->joined()?"true":"false")<<",\"visitors\":"<<(r.crowd?unsigned(r.crowd->client().visitors()):0u)
+          <<",\"hosted\":"<<k.hosted<<",\"visits\":"<<k.joined<<",\"released\":"<<k.released<<",\"states\":"<<k.states<<",\"reports\":"<<k.reports
+          <<",\"states_taken\":"<<k.statesTaken<<",\"reports_taken\":"<<k.reportsTaken<<",\"damage_applied\":"<<k.damageApplied<<",\"stagger_applied\":"<<k.staggerApplied
+          <<",\"writes\":"<<k.writes<<",\"mirror_writes\":"<<k.mirrorWrites<<",\"mirror_skipped_rate\":"<<k.mirrorSkippedRate<<",\"mirror_skipped_threshold\":"<<k.mirrorSkippedThreshold
+          <<",\"hand_offs_sent\":"<<k.handOffsSent<<",\"hand_offs_taken\":"<<k.handOffsTaken<<",\"merges\":"<<k.merges
+          <<",\"refused_unknown\":"<<k.refusedUnknown<<",\"kind_mismatch\":"<<k.kindMismatch<<",\"malformed\":"<<k.malformed<<"}";}
         o<<",\"route\":{\"on\":"<<(r.routeRun?"true":"false")<<",\"state\":\""<<(r.routeRun?mod::route::phaseName(r.routeRun->phase()):"none")<<"\",\"elapsed_ms\":"<<(r.routeRun?r.routeRun->elapsed():0)
          <<",\"progress_m\":"<<(r.routeRun?r.routeRun->progress():0)<<",\"outside_m\":"<<(r.routeRun?r.routeRun->outside():0)<<",\"reason\":\""<<(r.routeRun?r.routeRun->reason():std::string())
          <<"\",\"recording\":"<<(r.routeRecorder.on()?"true":"false")<<",\"recorded_samples\":"<<r.routeRecorder.samples()<<"}";
@@ -6307,7 +6381,11 @@ unsigned mod_status(char* out,unsigned cap) {
          for(float l:b.lives()){o<<(first?"":",")<<l;first=false;}
          o<<"],\"commands\":[";first=true;for(auto c:b.commands){o<<(first?"":",")<<int(c);first=false;}
          o<<"],\"writes\":"<<b.writes<<",\"unkillable\":"<<b.unkillable<<",\"destroyed\":[";first=true;for(auto k:b.destroyed){o<<(first?"":",")<<k;first=false;}
-         o<<"]}";}
+         o<<"]}";
+         auto& sb=r.fakeBoss;o<<",\"fake_boss\":{\"active\":"<<(sb.active()?"true":"false")<<",\"defeated\":"<<(sb.defeated()?"true":"false")<<",\"kind\":"<<unsigned(sb.kind())<<",\"lives\":[";first=true;
+         for(float l:sb.lives()){o<<(first?"":",")<<l;first=false;}
+         o<<"],\"staggers\":[";first=true;for(float g:sb.staggers()){o<<(first?"":",")<<g;first=false;}
+         o<<"],\"writes\":"<<sb.writes<<",\"stagger_writes\":"<<sb.staggerWrites<<",\"unkillable\":"<<sb.unkillable<<",\"heals\":"<<sb.heals<<"}";}
 #endif
         o<<",\"carry\":{\"enabled\":"<<(r.config.carryVisual?"true":"false")<<",\"events_sent\":"<<r.carrySent<<",\"shown_entries\":"<<r.carry.view().shown().size()<<"}";   // ds3
         o<<",\"double\":{\"stage\":\""<<(r.twin?r.twin->name():"disabled")<<"\",\"mode\":\""<<(r.twinMode==Runtime::TwinMode::Echo?"echo":r.twinMode==Runtime::TwinMode::Lead?"lead":r.twinMode==Runtime::TwinMode::Peer?"peer":r.twinMode==Runtime::TwinMode::Own?"own":"none")<<"\",\"entity\":"<<(r.twin?r.twin->entity():0)<<"}";

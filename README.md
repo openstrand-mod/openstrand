@@ -23,7 +23,7 @@ the game, and it never will. You need your own copy of the game.
 | 💀 | **Down, caught by BTs or resting**: shown in the game's own poses | ✅ |
 | 👥 | **Many players at once** through the server's relay (one game showed 16 others) | ✅ |
 | ⚔️ | **Boss fights with visitors**: one game owns a BT catcher fight, the others join it, everyone's hits count, and it ends cleared for all | ✅ |
-| 🎭 | **Story bosses** (scripted fights) with visitors | ❌ |
+| 🎭 | **Story bosses** (scripted fights) with visitors (option `group_bosses`: BT story bosses verified; human bosses safely refused until verified) | 🧪 |
 | 🎬 | **Cutscenes** together | ❌ |
 
 ## 🌐 Your strand on a private server

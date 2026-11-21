@@ -7527,3 +7527,49 @@ made first and this one later appears without its set-up running, which is not k
 of play in state 0 (`server_world`, "Keeping structures out of the world"), which the query still links. The mod's
 `ziplines.h` checks the lists against the rule and repairs with the four routines above (high confidence in the
 layout and the routines: read from the zipline's own code; the repair calls not yet run in a game).
+
+
+## Story bosses in group play (static synthesis, 2026-11-21)
+
+RVAs of build 13300582, synthesized from the verified records in this file (no `ds.exe` binary was mounted in the
+game-free worker sandbox, so no new disassembly was run). The mod: `storyboss.h` / `storyboss.cpp` (`group_bosses`).
+
+- **How the game flags a story boss fight (established / inferred).**
+  - Game-state object `G = *(image+0x7bf6e88)` (vtable `image+0x3dfedb0`, current frame 64-bit word at `G+0x8`,
+    requested at `G+0x10`; "Which screen is up"):
+    - **Established:** bit 15 (`0x8000`) is `BossBattle` (`EDSGameStateForScript::BossBattle`); bit 16 (`0x10000`) is
+      `AfterBeatBoss`. Neither bit is in `StoppingMask` (`0x184f407fe47f7f`), so normal gameplay presence and other
+      players' bodies remain active during a story boss fight.
+    - **Established (replay exclusion):** private-room Boss Battle replays also set `BossBattle` while fact 12
+      (`0x33acd40(*(image+0x7c0aff8), 12)`) is 1 ("Boss replays"). Campaign story bosses have `BossBattle == 1` and
+      fact 12 `== 0`.
+    - **Inferred (human boss and arena bits):** bit 32 `WW1`, bit 33 `M650Beach`, bit 34 `HiggsFistfight` (script-settable
+      via `0x2dd3b80`), bit 51 `MemoriesOfCliff` (script-settable), bit 58 `AfterBeatBossForTimer`.
+- **BT story bosses — catcher, whale and titan fights in tar (established, read and write confirmed live).**
+  - Catcher manager `C = *(image+0x7bee060)` ("Catcher life", "BTs: the gazer and catcher managers"):
+    - Records at `C+0x88` (count) / `C+0x90` (pointer), stride `0x110`: `+0x0` weak entity (`entity = weak - 0x20`),
+      `+0x20` actor id, `+0x28` catcher type (`0` octopus, `1` quad, `2` whale, `3` titan, `4` ghost), `+0xf0` inactive
+      byte (`0` = active), `+0xf4` life in percent.
+    - Catcher base component (vtable `image+0x3daf340`, found in `entity+0x90` / `entity+0x98`, verified by `+0x48 == entity`
+      and `+0x58 == actor id`): `+0x138` full life (100), `+0x13c` current life (percent, read and write confirmed live),
+      `+0x140` bar life. Death fires only inside the hit handler when life transitions to zero and exits if already zero;
+      so the mod clamps all writes to `Floor = 0.05` percent (never writes `<= 0`).
+    - Entity world position at `entity+0xc8` (3 doubles in game axes `(x, y, z-up)`, converted to core axes `(x, z, y)`)
+      supplies distance from each porter to the boss for nearest-player ownership and hand-off.
+    - Any catcher type outside `0..4` is refused safely.
+- **Human story bosses — Higgs and Cliff (inferred / unknown).**
+  - **Inferred (from "Boss replays"):** generic entity health uses `Entity_ExportedGetHealth` (`entity->vtable[0x78]`),
+    `Entity_ExportedGetMaxHealth` (`entity->vtable[0x80]`), and `Entity_ExportedSetHealth` (`0x2361d10` -> `0x23ec3f0`),
+    which accesses the destructibility component `D = *(entity+0xc0)` and writes damage `D+0x68 = full + D+0x6c - health`
+    where `full = *(*(D+0x30)+0x24)`, then calls `0x23ec970`. Also noted elsewhere in this file: HUD marker
+    `BossCliffIcon` (`+0x5c0`), MULE AI domain symbols `..._by_cliff_order`, and animation bool `Is_HiggsPhase`.
+  - **Unknown (not guessed; safely refused in `storyboss.cpp`):**
+    1. Where Higgs's and Cliff's live entities are enumerated (their GameActor unit vtable(s) under `*(image+0x7bbb8c0)`
+       or a dedicated boss manager global — only MULE `0x3db71b8`, camp `0x3dbe8d0`, Gazer `0x3da58a8`, Catcher
+       `0x3daf530`, and Jellyfish `0x3da81d8` are mapped so far).
+    2. Whether Higgs/Cliff health uses `entity+0xc0` directly and whether writing `D+0x68` or calling `0x2361d10` safely
+       triggers phase transitions and defeat cutscenes without an unkillable-on-zero bug.
+    3. Where boss stagger / guard / poise gauges live (for both BT bosses and human bosses).
+  - **Diagnostic hook for the next live run:** when `group_bosses` refuses an unrecognised or human `BossBattle` state,
+    it logs `STORYBOSS refused safely: ...` together with a one-shot dump of active GameActor manager units
+    (`vtable-base:count`), complementing `bosslife 1`.
