@@ -68,11 +68,17 @@ private:
 };
 uint64_t delayAfter(bool good,unsigned& failures);
 uint64_t pollAfter(uint64_t own,uint64_t server);   // the longer of the two, the server's at most MaxWaitMs
-struct Stats {uint64_t updates=0,taken=0,refused=0;uint32_t shownArea=0,mode=0;};
+struct Stats {uint64_t updates=0,taken=0,refused=0;uint32_t shownArea=0,mode=0;uint64_t attachedTaken=0,attachedRefused=0;};   // attached: the second set's (attach)
 // Windows: puts the map's update and its icon label through the mod (two retargeted calls; every byte checked first, nothing changed on a mismatch).
 // Throws when it cannot. board lives as long as the process. Game thread.
 void install(discovery::Sampler&,const Board& board);
 void setKind(uint8_t);
+// A second set of icons beside the players (groupmarkers.h: the other players' map pins), with its own kind and its own
+// labels; its ids carry a tag of their own (top byte 0x4d too, for the label). May be given before or after install;
+// nothing is drawn of it without install. extra lives as long as the process.
+void attach(const Board& extra,uint8_t kind);
+void setAttachedKind(uint8_t);
+bool installed();
 Stats stats();
 // The area this porter is in, as the map names it (0: not known yet).
 std::function<uint32_t()> nativeArea(discovery::Sampler&);

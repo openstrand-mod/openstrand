@@ -63,6 +63,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "serverinfo.h"
 #include "chat.h"
 #include "mapicons.h"
+#include "groupmarkers.h"
 #include "hudmarkers.h"
 #include "bodylod.h"
 #include "grouppings.h"
@@ -2420,6 +2421,91 @@ struct Runtime final:ds::Transport {
             o<<"HUD markers: "<<marks.size()<<" far players ("<<drawn.size()<<" drawn as bodies), HUD frames "<<seen.frames<<" records added "<<seen.added<<" kept "<<seen.kept
              <<" icon "<<unsigned(mod::hudmarkers::iconSource())<<" restyled "<<seen.restyled<<" names "<<farNamesNow.size()<<"\n";note(o.str().c_str());}
     }
+    // Map markers shared (groupmarkers.h, config group_markers): this player's map pins, read from the game's user-marker
+    // records (read only) about once a second, said to the server when they change; the others' read on the link's thread
+    // and drawn by the map's update as a second icon set (mapicons::attach). With player_map the map's hook is that
+    // feature's; without it the hook is installed here with no players. puppet.pins (lab), each with the run's stamp: "kind N"
+    // draws the pins with another of the map's icon kinds; "place X Y Z GROUP POINT" and "remove GROUP" below.
+    std::unique_ptr<mod::groupmarkers::Link> pinsLink;mod::groupmarkers::Own pinsOwn;mod::groupmarkers::Outbox pinsOutbox;
+    bool pinsHooked=false;uint64_t pinsLookAt=0,pinsNotedAt=0,pinsMapNoted=0,pinsMapNotedAt=0;size_t pinsMine=0;unsigned pinsNotedShown=~0u;std::filesystem::path pinsCommand;
+    Background<mod::marker::Api> pinsApiJob;std::optional<mod::marker::Api> pinsApi;bool pinsApiTried=false;   // lab only: puppet.pins place/remove
+    std::shared_ptr<MapWhere> pinsWhere=std::make_shared<MapWhere>();
+#ifdef MOD_FAKE_NETWORK
+    std::optional<std::vector<mod::marker::Record>> fakeUserMarkers;   // the fake world's user-marker block (mod_test_set_user_markers)
+    uint32_t fakeArea=0;
+#endif
+    static mod::mapicons::Board& pinsBoard(){static mod::mapicons::Board b;return b;}   // the map's update reads it for as long as the game runs
+    void tickGroupMarkers(uint64_t now){
+        if(!config.groupMarkers||!sampler)return;
+#ifdef MOD_FAKE_NETWORK
+        if(fakeArea)gameArea=fakeArea;
+#endif
+        if(!pinsHooked&&inWorldNow()){
+            if(config.playerMap&&!mapHooked)return;   // player_map installs the map's hook this tick
+#ifndef MOD_FAKE_NETWORK
+            if(!mod::mapicons::installed()){
+                static mod::mapicons::Board none;   // no players: player_map is off
+                try{mod::mapicons::install(*sampler,none);}catch(const std::exception& e){note((std::string("PINS unavailable: ")+e.what()+"\n").c_str());config.groupMarkers=false;return;}}
+#endif
+            mod::mapicons::attach(pinsBoard(),mod::groupmarkers::DefaultKind);pinsHooked=true;
+            note("PINS on: the others' map markers on this map, this player's said to the server\n");
+        }
+        if(!pinsLink){
+            auto at=serverAt();if(!at){note("PINS unavailable: no server address\n");config.groupMarkers=false;return;}
+            const std::string target=at->base+"/coop/pins",token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;auto where=pinsWhere;
+            pinsLink=std::make_unique<mod::groupmarkers::Link>(
+                [=]{std::string q;
+                    if(where->known.load(std::memory_order_relaxed)){std::ostringstream o;o<<"?x="<<where->x.load(std::memory_order_relaxed)<<"&y="<<where->y.load(std::memory_order_relaxed);if(auto a=where->area.load(std::memory_order_relaxed))o<<"&area="<<a;q=o.str();}
+                    auto r=mod::strand::get(address,port,target+q,token,mod::strand::ConnectMs);return mod::groupmarkers::Result{r.status,r.body};},
+                [=](const std::string& body){auto r=mod::strand::post(address,port,target,token,body,mod::strand::ConnectMs);return mod::groupmarkers::Result{r.status,r.body};},
+                pinsBoard());
+        }
+        if(cache.available){pinsWhere->x.store(float(cache.local.position[0]),std::memory_order_relaxed);pinsWhere->y.store(float(cache.local.position[2]),std::memory_order_relaxed);pinsWhere->area.store(gameArea,std::memory_order_relaxed);pinsWhere->known.store(true,std::memory_order_relaxed);}
+        // Lab: "place X Y Z GROUP POINT" puts a pin of this player's own with the game's own set (the call the map menu makes,
+        // game axes), "remove GROUP" removes his pins of that group with the game's own remove: a player's own pins, as if
+        // placed on the map, for an unattended test. The game's routines are checked first (beside the game, once).
+        if(!pinsCommand.empty()&&std::filesystem::exists(pinsCommand)){
+            auto text=readConfig(pinsCommand);std::istringstream in(text);std::vector<std::string> w;std::string one;while(in>>one)w.push_back(one);
+            const bool native=!w.empty()&&(w[0]=="place"||w[0]=="remove")&&w.back()==mod::runStamp();
+#ifndef MOD_FAKE_NETWORK
+            if(native&&!pinsApiTried){auto* sp=&*sampler;if(!pinsApiJob.ready([sp]{return mod::marker::nativeApi(*sp);}))return;   // the file waits for the check
+                pinsApiTried=true;try{pinsApi=pinsApiJob.job.get();}catch(const std::exception& e){note((std::string("PINS lab: the game's marker routines are not usable: ")+e.what()+"\n").c_str());}}
+#endif
+            std::filesystem::remove(pinsCommand);
+            if(w.size()<2||w.back()!=mod::runStamp())note("PINS ignored command for another process\n");
+            else if(w[0]=="kind"&&w.size()==3){mod::mapicons::setAttachedKind(uint8_t(std::strtoul(w[1].c_str(),nullptr,0)));note(("PINS kind "+w[1]+"\n").c_str());}
+            else if(native&&!pinsApi)note("PINS lab: no marker routines\n");
+            else if(w[0]=="place"&&w.size()==7&&inWorldNow()){
+                const std::array<float,3> at{std::strtof(w[1].c_str(),nullptr),std::strtof(w[2].c_str(),nullptr),std::strtof(w[3].c_str(),nullptr)};
+                const unsigned g=unsigned(std::strtoul(w[4].c_str(),nullptr,10)),p=unsigned(std::strtoul(w[5].c_str(),nullptr,10));
+                if(g<mod::marker::Groups&&p<mod::marker::Points&&std::isfinite(at[0])&&std::isfinite(at[1])&&std::isfinite(at[2])){pinsApi->set(at,uint8_t(g),uint8_t(p));note(("PINS lab: placed group "+w[4]+" point "+w[5]+"\n").c_str());}
+                else note("PINS lab: place refused\n");}
+            else if(w[0]=="remove"&&w.size()==3&&inWorldNow()){
+                const unsigned g=unsigned(std::strtoul(w[1].c_str(),nullptr,10));unsigned n=0;
+                for(unsigned k=0;k<mod::marker::Points;++k){   // one at a time, read again after each: a removal closes the gap in a route
+                    bool found=false;for(auto& r:pinsApi->read())if(r.used&&r.group==g&&!mod::marker::stamped(r.position)){pinsApi->remove(r.index);++n;found=true;break;}
+                    if(!found)break;}
+                note(("PINS lab: removed "+std::to_string(n)+" of group "+w[1]+"\n").c_str());}
+            else note("PINS lab: command not taken\n");}
+        {const auto m=mod::mapicons::stats();
+         if(m.updates!=pinsMapNoted&&now>=pinsMapNotedAt+5000){pinsMapNoted=m.updates;pinsMapNotedAt=now;std::ostringstream o;
+             o<<"PINS map open: updates "<<m.updates<<" pins taken "<<m.attachedTaken<<" refused "<<m.attachedRefused<<" map area "<<m.shownArea<<" porter area "<<gameArea<<"\n";note(o.str().c_str());}}
+        // His own pins: only in the world (a menu or a load says nothing), at most once per LookMs.
+        if(now<pinsLookAt+mod::groupmarkers::LookMs||!inWorldNow())return;
+        pinsLookAt=now;
+        std::vector<mod::marker::Record> records;
+#ifndef MOD_FAKE_NETWORK
+        records=mod::marker::readRecords(*sampler,sampler->base+0x7bfd940);
+#else
+        if(fakeUserMarkers)records=*fakeUserMarkers;
+#endif
+        auto mine=pinsOwn.update(records,gameArea);if(!mine)return;
+        if(mine->size()!=pinsMine){pinsMine=mine->size();note(("PINS own: "+std::to_string(pinsMine)+"\n").c_str());}
+        if(auto body=pinsOutbox.due(*mine,now))pinsLink->offer(std::move(*body));
+        const auto k=pinsLink->counters();
+        if(k.shown!=pinsNotedShown&&now>=pinsNotedAt+5000){pinsNotedShown=k.shown;pinsNotedAt=now;std::ostringstream o;
+            o<<"PINS shown: "<<k.shown<<" of "<<k.players<<" players (server on "<<k.on<<", reads "<<k.reads<<", said "<<k.posts<<", refused "<<k.refused<<", last "<<k.lastStatus<<")\n";note(o.str().c_str());}
+    }
     void tickServerInfo(uint64_t now){
         if(!config.serverInfo||!sampler||!dialogReady())return;
         if(!infoScreen){
@@ -4199,7 +4285,7 @@ struct Runtime final:ds::Transport {
 #endif
                 puppet=std::make_unique<mod::puppet::Probe>(std::move(api),[this](const std::string& row){note(row.c_str());});
                 twinCommand=path.parent_path()/"puppet.double";cargoCommand=path.parent_path()/"puppet.cargo";bodyCommand=path.parent_path()/"puppet.body";gearCommand=path.parent_path()/"puppet.gear";
-                markerCommand=path.parent_path()/"puppet.marker";rideCommand=path.parent_path()/"puppet.ride";helpCommand=path.parent_path()/"puppet.help";mapCommand=path.parent_path()/"puppet.map";chatCommand=path.parent_path()/"puppet.chat";
+                markerCommand=path.parent_path()/"puppet.marker";rideCommand=path.parent_path()/"puppet.ride";helpCommand=path.parent_path()/"puppet.help";mapCommand=path.parent_path()/"puppet.map";pinsCommand=path.parent_path()/"puppet.pins";chatCommand=path.parent_path()/"puppet.chat";
 #ifdef MOD_FAKE_NETWORK
                 // Fake tree: player entity 0x6000 -> CameraEntity 0xa000 -> parked double 0xa800.
                 fake->mutate([&]{auto B=fake->base;fake->put<uint64_t>(0x6078,B+0xa000);
@@ -5025,7 +5111,7 @@ struct Runtime final:ds::Transport {
             stage="server page";stages.enter("server page",mod::nowUs());
             if(gameContext)tickServerInfo(now);
             stage="map";stages.enter("map",mod::nowUs());
-            if(gameContext){tickArea();tickPlayerMap(now);tickHudMarkers(now);tickServerWorld(now);tickTow(now);tickReplayWatch(now);}
+            if(gameContext){tickArea();tickPlayerMap(now);tickGroupMarkers(now);tickHudMarkers(now);tickServerWorld(now);tickTow(now);tickReplayWatch(now);}
             stage="chat";stages.enter("chat",mod::nowUs());
             if(gameContext)tickChat(now);
             stage="notices";stages.enter("notices",mod::nowUs());
@@ -5664,6 +5750,7 @@ struct Runtime final:ds::Transport {
         lostReader.reset();
         signReader.reset();
         footpathPoller.reset(); // its thread ends within a read's time-outs, before logs and sockets go
+        pinsLink.reset();   // the same for the map pins' link
         if(socket!=INVALID_SOCKET)closesocket(socket);
         diagnostic.Close();
 #ifdef _WIN32
@@ -5709,6 +5796,23 @@ MOD_API unsigned mod_test_dialog_body(char* out,unsigned cap){std::lock_guard<st
     unsigned n=0;for(char16_t c:r.fakeDialogBody){if(n+1<cap)out[n]=c<0x80?char(c):'?';++n;}if(cap)out[std::min(n,cap-1)]=0;return n;}
 MOD_API unsigned mod_test_map(char* out,unsigned cap){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
     std::ostringstream o;if(r.mapBoard){mod::mapicons::Board::Picture p;r.mapBoard->read(p);for(uint32_t i=0;i<p.count;++i)o<<p.icons[i].x<<","<<p.icons[i].y<<","<<p.icons[i].z<<","<<p.icons[i].area<<";";}
+    auto s=o.str();unsigned n=unsigned(s.size());if(cap){std::memcpy(out,s.data(),std::min(n,cap-1));out[std::min(n,cap-1)]=0;}return n;}
+// Map markers shared in the fake world: the user-marker block ("x,y,z,group,point[,s];...": s = the mod's own fingerprinted
+// place; "none": no block, as in a menu), the porter's area, and the others' pins as the map would draw them ("x,y,z,area,label;").
+MOD_API int mod_test_set_user_markers(const char* spec){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime||!spec)return 0;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    if(std::string(spec)=="none"){r.fakeUserMarkers.reset();return 1;}
+    std::vector<mod::marker::Record> v(mod::marker::Records);for(unsigned i=0;i<v.size();++i)v[i].index=i;
+    std::istringstream in(spec);std::string one;unsigned i=0;
+    while(std::getline(in,one,';')&&i<v.size()){if(one.empty())continue;std::istringstream f(one);std::string x,y,z,g,p,mark;
+        if(!std::getline(f,x,',')||!std::getline(f,y,',')||!std::getline(f,z,',')||!std::getline(f,g,',')||!std::getline(f,p,','))return 0;
+        std::getline(f,mark,',');
+        auto& m=v[i];m.used=true;m.id=100+i;m.group=uint8_t(std::stoul(g));m.point=uint8_t(std::stoul(p));
+        if(mark=="s")m.position=mod::marker::stamp({std::stod(x),std::stod(y),std::stod(z)});else m.position={std::stof(x),std::stof(y),std::stof(z)};++i;}
+    r.fakeUserMarkers=std::move(v);return 1;}
+MOD_API void mod_test_set_area(unsigned area){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeArea=area;}
+MOD_API unsigned mod_test_pins(char* out,unsigned cap){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    std::ostringstream o;mod::mapicons::Board::Picture p;r.pinsBoard().read(p);
+    for(uint32_t i=0;i<p.count;++i){o<<p.icons[i].x<<","<<p.icons[i].y<<","<<p.icons[i].z<<","<<p.icons[i].area<<",";for(const char16_t* c=p.icons[i].name;*c;++c)o<<(*c<0x80?char(*c):'?');o<<";";}
     auto s=o.str();unsigned n=unsigned(s.size());if(cap){std::memcpy(out,s.data(),std::min(n,cap-1));out[std::min(n,cap-1)]=0;}return n;}
 MOD_API unsigned mod_test_telop(char* out,unsigned cap){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
     unsigned n=0;for(char16_t c:r.fakeTelop){if(n+1<cap)out[n]=c<0x80?char(c):'?';++n;}if(cap)out[std::min(n,cap-1)]=0;return n;}
@@ -5923,6 +6027,8 @@ unsigned mod_status(char* out,unsigned cap) {
          o<<",\"chat\":{\"ready\":"<<(r.chatBox?"true":"false")<<",\"on\":"<<(k.on?"true":"false")<<",\"typing\":"<<(r.chatBox&&r.chatBox->typing()?"true":"false")<<",\"reads\":"<<k.reads<<",\"sent\":"<<k.sent<<",\"refused\":"<<k.refused<<",\"received\":"<<k.received<<"}";}
         {mod::mapicons::Link::Counters k;if(r.mapLink)k=r.mapLink->counters();auto s=mod::mapicons::stats();
          o<<",\"player_map\":{\"ready\":"<<(r.mapLink?"true":"false")<<",\"on\":"<<(k.on?"true":"false")<<",\"reads\":"<<k.reads<<",\"shown\":"<<k.shown<<",\"area\":"<<r.gameArea<<",\"updates\":"<<s.updates<<",\"taken\":"<<s.taken<<",\"refused\":"<<s.refused<<",\"shown_area\":"<<s.shownArea<<",\"mode\":"<<s.mode<<"}";}
+        {mod::groupmarkers::Link::Counters k;if(r.pinsLink)k=r.pinsLink->counters();
+         o<<",\"group_markers\":{\"ready\":"<<(r.pinsLink?"true":"false")<<",\"hooked\":"<<(r.pinsHooked?"true":"false")<<",\"on\":"<<(k.on?"true":"false")<<",\"own\":"<<r.pinsMine<<",\"reads\":"<<k.reads<<",\"said\":"<<k.posts<<",\"refused\":"<<k.refused<<",\"shown\":"<<k.shown<<",\"players\":"<<k.players<<"}";}
         {auto s=mod::serverworld::stats();o<<",\"server_world\":{\"on\":"<<(r.serverWorld?"true":"false")<<",\"listed\":"<<(r.serverWorld?r.serverWorld->listed():0)<<",\"reads\":"<<(r.serverWorldLink?r.serverWorldLink->reads():0)<<",\"asked\":"<<s.asked<<",\"refused\":"<<s.refused<<",\"loads\":"<<s.loads<<",\"saves\":"<<s.saves<<",\"left_out\":"<<s.leftOut<<"}";}
         o<<",\"server_info\":{\"ready\":"<<(r.infoScreen?"true":"false")<<",\"open\":"<<(r.infoScreen&&r.infoScreen->open()?"true":"false")<<",\"opens\":"<<(r.infoScreen?r.infoScreen->opens():0)
          <<",\"page\":"<<(r.infoScreen?r.infoScreen->page():0)<<",\"pages\":"<<(r.infoScreen?r.infoScreen->pageCount():0)<<",\"answered\":"<<(r.infoScreen&&r.infoScreen->answered()?"true":"false")<<"}";
