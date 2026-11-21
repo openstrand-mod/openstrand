@@ -113,6 +113,7 @@ config names the server instead:
 | `show_others` | `"everyone"` (default), `"friends"` or `"nobody"`: who of the players near this player the server shows him (broadcast only, sent in every HELLO; `world/README.md`, "How many players one player sees"). The server's own record of his choice, set from the launcher, comes first; `friends` needs a server with player keys. Requires `relay_mode` `"broadcast"`. A server from before this refuses a HELLO with anything but everyone |
 | `group_pings` | B pings where this porter stands, L likes the nearest other player within 25 m, through the broadcast relay ("Pings and likes in group play", below); requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`. Off by default; the launcher does not write it yet |
 | `group_signals`, `group_shout` | the players near who are down, caught by BTs or calling out, told in the info log by name, and their blood and stamina on their tags; with `group_shout` a call within 80 m voiced on the caller's body ("Signals of the players near in group play", below); `group_signals` has the rule of `group_pings`, `group_shout` needs it. Off by default; the launcher does not write them yet |
+| `group_roster` | hold O for the players on this server (near and far, distance, direction, state) and, while it is held, ] and [ to watch one ("The player list in group play", below); the rule of `group_pings`. Off by default; the launcher does not write it yet |
 | `slot` | still required (0..15), but no port is bound from it |
 | refused without `peer` | `role` other than `none`, `peer_slot`, `bind`, `partner` other than `off`, `join_at_host` and every `share_*` setting that is on: they need the partner and would silently do nothing |
 
@@ -1761,6 +1762,59 @@ the flags are live in the partner path), the gauges on the tag following a sprin
 line plays from another player's body (the partner path ran the call without a fault but nobody judged what was heard;
 which container holds a call-out is not known). Not built: the Odradek scan for the players near (it needs a signal of
 its own through the server), and a marker for a player who is down.
+
+## The player list in group play (`group_roster`, off by default; built 2026-11-21, not run in a game)
+
+The co-op standard's player list and spectating, as far as this game allows (`roster.h`). With `"group_roster": true`
+in a group config over the broadcast relay (the rule of `group_pings`: `relay_mode` broadcast, `others`, `game_thread`,
+`puppet_probe`, no `peer`):
+
+- **Hold O** (not the standard's Tab: the game binds Tab to its cuff links, and the mod cannot keep a key from the
+  game; O is free in the recorded default bindings, `game_offsets.md` "Keys"). While the porter is in the world and no
+  game event runs, the game's common telop (the caption F1's page uses, `help.h`) shows "Players: N · ping P ms" (P:
+  this game's round trip to the server) and one row per player, at most 32, then "and N more":
+  `   Bob  320 m NE  riding`. Near players come first, nearest first (the relay's players near, `others.h` and
+  `crowd.h`); then the far ones from the server's map list (`mapicons.h`, so only with `player_map` and the server's
+  rule `map` on), nearest first, those in another area of the map as "another region", those without a place last.
+  This porter is never listed, and a near player's map entry is left out. States, the first that applies: loading (his
+  presence does not arrive), in private room, down, caught by BTs, riding. A player straight above or below shows only
+  his distance; within 5 m, "here". Names are cut to 16 characters.
+- **Watch: ] and [** (while O is held) pick the next or previous player with a known place in this region, wrapping.
+  His row gets "> ", a line under the list says where he is ("Watching Bob: 320 m north-east"), his name tag reads
+  ">> Bob <<" (with `partner_tag`), and with the HUD markers' hook (`player_hud` or `group_pings`) a marker stands at
+  his place (the pings' set and look, `hudmarkers.h`). **Esc** stops watching (the game opens its pause menu too; whether the
+  mod sees the menu as a game event and hides the list is a live check); letting go of O, a game event, or the player leaving or losing his place stops it as well.
+- **The camera stays with the porter.** The game's camera exports only turn the porter's own camera (heading, pitch, a
+  world position to keep in view); nothing makes it follow another body (`game_offsets.md`, "Watching another
+  player", with the live experiment for a camera turn).
+- **Drawing.** A key's change is drawn within 0.5 s; distances and the ping alone at most every 2 s, each draw the
+  caption shown anew (its earlier text hidden first). F1's page uses the same caption: holding F1 and O together is not
+  handled (which one shows is not known). Lab: `puppet.roster` takes `at PIVOT X Y STAMP` to place the list (1920 x 1080 coordinates,
+  default 0, 140, 120), as `puppet.help` does for F1.
+- **Ping per player is not shown**: the relay carries no player's round trip. The title's ping is this game's to the
+  server; a per-player value needs the server to report each player's round trip (a later change of the relay).
+
+Log lines: `ROSTER on (group play): hold O for the players, [ and ] watch one` (or `ROSTER off: O is another key of
+this game's config`), `ROSTER shown: N players`, `ROSTER watching ID (NAME)`, `ROSTER nobody to watch: ...`, `ROSTER
+watch off: Esc|released|a game event or menu|the player is gone|his place is not known here|closed`, `ROSTER hidden`,
+`ROSTER at P X Y`, `ROSTER unavailable: ...`. The status has `group_roster` (`on`, `shown`, `watching`, `rows`, `left`,
+`opens`, `draws`, `picks`, `stops`, `title` and `body` as lines, `mark`: the watched player's HUD mark, and in the fake
+world `telop_up`).
+
+Tests: `roster_test.cpp` (the rows' order, self and a near player's map entry left out, areas, states, the limit, the
+words, picking, the list's ticks: shown while held and allowed, the redraw pace, Esc, release, a game event, a player
+gone, the HUD not ready) with fifteen mutants (`ROSTER_LOADING`, `_STATE_ORDER`, `_SELF`, `_TWICE`, `_AREA`, `_ORDER`,
+`_LIMIT`, `_DIRECTION`, `_PICK_PLACE`, `_EVENT`, `_RELEASE`, `_HIDE`, `_ESC`, `_GONE`, `_REFRESH`); the config rule in
+`unit.cpp` (`CONFIG_GROUP_ROSTER`); and `test_roster_group.py`: four fake-world games through the real `coop-world`
+(relay and map list). Ann holds O (a pad script): her list has Bob (30 m east, down), Cee (40 m north) and Dee (only on
+the map, 2970 m above: "3.0 km"), never herself; ] watches Bob (his row, the watch line, ">> Bob <<" on his tag, the HUD
+mark at his place), ] again Cee, Esc stops it, letting go hides it; nobody else's list opens. The mutant build
+`fake-roster-group.so` (the list never given the players near) fails it.
+
+Not run in a game. A live run must check: that the caption takes 32 rows and stays readable at 1280 x 720 (and where to
+place it), that showing it anew every 2 s does not flicker or stack, that O, [ and ] reach the mod and nothing in the
+game, the watched player's marker on the HUD, and which way north is on the map (the rows take +x east and +z of the
+core's axes as north).
 
 ## Shout, scan and vitals for the partner (`partner_shout`, `partner_scan`, `partner_vitals`, off by default)
 
