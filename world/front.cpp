@@ -129,6 +129,12 @@ Reply Front::handle(const Request& r,int64_t now){
         if(r.method=="GET")return world_.vehicleRead(t,query(q,"since"),now);
         if(r.method=="POST")return world_.vehicleSay(t,r.body,now);
         return notFound();}
+    // Deliveries made together (world.h togetherSay, togetherRead): the same token.
+    if(path=="/coop/together"){
+        auto token=r.headers.find("x-coop-token");const std::string t=token==r.headers.end()?std::string():token->second;
+        if(r.method=="GET")return world_.togetherRead(t,query(q,"since"),query(q,"me"),now);
+        if(r.method=="POST")return world_.togetherSay(t,r.body,now);
+        return notFound();}
     // What other players built, read while the game plays (world.h built): the same token.
     if(path=="/coop/built"){
         if(r.method!="GET")return notFound();

@@ -887,6 +887,7 @@ json::Value World::snapshot() const {
     if(!missions.items().empty())out.set("missions",missions);
 #endif
     footpathsSave(out);   // footpaths walked together; a world without any is written as before
+    if(togetherBook_.size())out.set("together",togetherBook_.save());   // deliveries made together (together.h)
     return out;
 }
 void World::restore(const json::Value& v){
@@ -1014,6 +1015,7 @@ void World::restore(const json::Value& v){
             throw std::runtime_error("world file: bad missions");
         missions_[m.id]=m;}
     footpathsLoad(v);   // footpaths walked together; a world file from before has none
+    togetherBook_.load(v.get("together"),[this]{return ++stamps_;});   // deliveries made together (together.h)
     dirty_=!hadId;
 }
 // ---- Linked servers: filters, the travelling form of an object, export, import, forget.
@@ -1367,7 +1369,7 @@ void World::remember(const std::string& player,int64_t area,const std::vector<st
 Policy presetPolicy(const std::string& name){
     Policy p;p.preset=name;
     if(name=="friends")return p;
-    if(name=="solo"){p.stats="own";p.players=1;p.chat="off";p.map="off";p.cargo="off";p.enemies="off";p.footpaths="nobody";p.lockers="off";return p;}
+    if(name=="solo"){p.stats="own";p.players=1;p.chat="off";p.map="off";p.cargo="off";p.enemies="off";p.footpaths="nobody";p.lockers="off";p.together="off";return p;}
     // Everyone on a public server sees the same world: the server's. Friends and a solo server keep what each save holds.
     if(name=="public"){p.stats="own";p.chat="off";p.map="off";p.world="server";p.join="open";p.build="members";p.acceptOffers="review";p.limit=200;p.withdrawal="stay";p.order="liked";p.perBuilder=3;p.identity="keys";p.nearCap=16;p.challenges="members";p.importWho="members";
         p.footpaths="members";p.footpathDays=14;return p;}
@@ -1402,6 +1404,7 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="cargo")pick(p.cargo,{"on","off"});
     else if(key=="enemies")pick(p.enemies,{"on","off"});
     else if(key=="lockers")pick(p.lockers,{"on","off"});
+    else if(key=="together")pick(p.together,{"on","off"});   // deliveries made together (together.h)
     else if(key=="map")pick(p.map,{"on","off"});
     else if(key=="world")pick(p.world,{"save","server"});
     else if(key=="free_build")pick(p.freeBuild,{"off","on"});
@@ -1413,13 +1416,13 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="test_mode")pick(p.testMode,{"off","on"});
     else if(key=="footpaths")pick(p.footpaths,{"everyone","members","nobody"});
     else if(key=="footpath_days")number(p.footpathDays,0,footpaths::MaxDays);
-    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, import, import_cost, chat, map, world, cargo, free_build, enemies, lockers, test_mode, footpaths, footpath_days, stats, dashboard, voice, travel, travel_cases, travel_cooldown)");
+    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, import, import_cost, chat, map, world, cargo, free_build, enemies, lockers, together, test_mode, footpaths, footpath_days, stats, dashboard, voice, travel, travel_cases, travel_cooldown)");
 }
 std::vector<std::pair<std::string,std::string>> policyItems(const Policy& p){
     return {{"join",p.join},{"build",p.build},{"accept_offers",p.acceptOffers},{"limit",std::to_string(p.limit)},{"withdrawal",p.withdrawal},
             {"players",std::to_string(p.players)},{"offer_builds",p.offerBuilds},{"offer_old",p.offerOld},
             {"order",p.order},{"per_builder",std::to_string(p.perBuilder)},{"spread",std::to_string(p.spread)},{"identity",p.identity},{"near_cap",std::to_string(p.nearCap)},{"challenges",p.challenges},
-            {"import",p.importWho},{"import_cost",p.importCost},{"chat",p.chat},{"map",p.map},{"world",p.world},{"cargo",p.cargo},{"free_build",p.freeBuild},{"enemies",p.enemies},{"lockers",p.lockers},{"test_mode",p.testMode},
+            {"import",p.importWho},{"import_cost",p.importCost},{"chat",p.chat},{"map",p.map},{"world",p.world},{"cargo",p.cargo},{"free_build",p.freeBuild},{"enemies",p.enemies},{"lockers",p.lockers},{"together",p.together},{"test_mode",p.testMode},
             {"footpaths",p.footpaths},{"footpath_days",std::to_string(p.footpathDays)},{"stats",p.stats},{"dashboard",p.dashboard},{"voice",p.voice},{"travel",p.travel},{"travel_cases",std::to_string(p.travelCases)},{"travel_cooldown",std::to_string(p.travelCooldown)}};
 }
 void World::setPolicy(const Policy& p){std::lock_guard<std::mutex> g(lock_);policy_=p;dirty_=true;++changes_;}

@@ -27,6 +27,7 @@
 namespace launcher::strand {
 namespace {
 constexpr size_t MaxAnswer=16u*1024*1024;
+constexpr size_t MaxSettings=64;   // a policy's settings at most (the server lists 33 now; room for more rules)
 bool oneOf(const std::string& s,std::initializer_list<const char*> allowed){for(auto a:allowed)if(s==a)return true;return false;}
 [[noreturn]] void bad(const char* why){throw std::runtime_error(std::string("policy: ")+why);}
 bool plain(const std::string& s){for(unsigned char c:s)if(c<0x20||c==0x7f)return false;return true;}
@@ -73,7 +74,7 @@ Policy parsePolicy(const std::string& body){
     for(char c:p.server)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')))bad("bad server id");
     p.preset=v.get("preset").string();if(!oneOf(p.preset,{"friends","solo","public"}))bad("unknown preset");
     if(!v.get("players").get("count").isInt()||!v.get("players").get("limit").isInt())bad("no players");
-    if(!v.get("settings").isArray()||v.get("settings").items().empty()||v.get("settings").items().size()>32)bad("no settings");
+    if(!v.get("settings").isArray()||v.get("settings").items().empty()||v.get("settings").items().size()>MaxSettings)bad("no settings");
 #else
     p.server=v.get("server").string();p.preset=v.get("preset").string();
 #endif

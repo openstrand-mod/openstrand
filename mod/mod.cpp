@@ -74,6 +74,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "rescue.h"
 #include "gestures.h"
 #include "groupscan.h"
+#include "together.h"
 #include "reptrace.h"
 #include "repguard.h"
 #include "serverworld.h"
@@ -2432,7 +2433,7 @@ struct Runtime final:ds::Transport {
         helpPage->tick(helpHeld||modKey(mod::help::Key),cache.available&&!cache.gated&&gameEvent&&!gameEvent(),f,now);
     }
     void tickNotices(uint64_t now) {
-        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan)return;
+        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan&&!config.groupTogether)return;
 #ifndef MOD_FAKE_NETWORK
         if(!noticeApi&&!noticeTried){
             auto* sp=&*sampler;if(!noticeJob.ready([sp]{return mod::notice::nativeApi(*sp);}))return;   // checked beside the game
@@ -2445,7 +2446,7 @@ struct Runtime final:ds::Transport {
         if(!noticeApi)return;
         if(noticeTest){noticeTest=false;note(noticeApi->show(u"Co-op mod: test notice.",mod::notice::PlainIcon)?"NOTICE test shown\n":"NOTICE test refused: no info log now\n");}
 #ifndef MOD_MUTANT_STRAND_PARTNER
-        if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan)return;
+        if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan&&!config.groupTogether)return;
 #else
         if(!config.notices&&!config.testMode.on)return;   // the mutant: strand lines only beside the partner's notices
 #endif
@@ -2473,6 +2474,8 @@ struct Runtime final:ds::Transport {
         supplyLines.clear();
         for(auto& line:voidLines)notices->strand(line,now);
         voidLines.clear();
+        for(auto& line:deliveryLines)notices->strand(line,now);   // deliveries made together (tickGroupTogether)
+        deliveryLines.clear();
         if(strandPoller&&config.strandNotices){for(auto& row:strandPoller->logs())note(row.c_str());for(auto& line:strandPoller->lines())notices->strand(line,now);}
 #ifdef MOD_MUTANT_OFFER_LINES
         else if(strandPoller){for(auto& line:strandPoller->lines())notices->strand(line,now);}
@@ -4260,7 +4263,8 @@ struct Runtime final:ds::Transport {
                     std::ostringstream o;o<<"GROUPORDER unit "<<int(r.unit)<<" of "<<std::hex<<r.mission<<std::dec<<" marked delivered, "<<removed<<" cargo record(s) removed\n";note(o.str().c_str());}}
             else{ok=orderRequest(r.mission,uint8_t(r.what));
                 if(!ok){std::ostringstream o;o<<"GROUPORDER the game refused the request "<<int(r.what)<<" for order "<<std::hex<<r.mission<<std::dec<<"\n";note(o.str().c_str());}}
-            together->done(r,ok);}
+            together->done(r,ok);
+            if(ok&&r.what==mod::grouporders::Request::Success)deliveryWatch.skip(r.mission);}   // not this porter's own delivery (tickGroupTogether)
         if(!step.say.empty())courier->send(std::move(step.say));
         for(auto l:step.lines)switch(l){
             case mod::grouporders::Line::Joined:orderLines.push_back(u"A porter here took this order: it is under way for you too. Give it up to go alone.");break;
@@ -4292,6 +4296,58 @@ struct Runtime final:ds::Transport {
         courier->send(std::move(step.say));
         for(auto& name:step.names){auto clean=mod::nametag::fromUtf8(name);if(clean.empty())clean=u"A porter";voidLines.push_back(clean+u" voided out nearby.");}
         if(voidLines.size()>8)voidLines.erase(voidLines.begin(),voidLines.end()-8);
+    }
+    // --- Deliveries made together in group play (together.h): with group_together, a standard order this porter completes
+    // with other players near (shown here within 30 m in the last minute) is said to the server with who they were; the
+    // server credits those its relay places near, with likes; every game reads its own credits and tells each once.
+    mod::together::Watch deliveryWatch;std::unique_ptr<mod::together::Courier> deliveryCourier;mod::together::Told deliveryTold;
+    std::vector<std::u16string> deliveryLines;std::map<uint64_t,uint8_t> deliveryDetails;
+    uint64_t deliveryAt=0,deliveryPorter=0,deliverySaid=0,deliveryCredited=0,deliveryHeard=0;bool deliveryOffTold=false;
+#ifdef MOD_FAKE_NETWORK
+    std::vector<mod::orders::Order> fakeOrders;std::vector<mod::orders::Unit> fakeUnits;std::map<uint64_t,mod::together::Facts> fakeFacts;   // mod_test_set_order
+#endif
+    void tickGroupTogether(uint64_t now){
+        if(!config.groupTogether||config.strandToken.empty()||!sampler)return;
+        if(!deliveryCourier){
+            auto at=serverAt();if(!at)return;
+            const std::string target=at->base+"/coop/together",token=config.strandToken,me="me="+std::to_string(config.playerId);const uint32_t address=at->address;const uint16_t port=at->port;
+            deliveryCourier=std::make_unique<mod::together::Courier>(
+                [=](const std::string& since){auto r=mod::strand::get(address,port,target+"?"+me+(since.empty()?std::string():"&since="+since),token,mod::strand::ConnectMs);return mod::together::Result{r.status,r.body};},
+                [=](const std::string& body){auto r=mod::strand::post(address,port,target,token,body,mod::strand::ConnectMs);return mod::together::Result{r.status,r.body};},
+                [this](const std::string& s){note(s.c_str());});
+            note("TOGETHER on (group play): deliveries made with players near are said to the server, credits read back\n");}
+        for(auto& s:deliveryCourier->said()){
+            if(s.status!=200||s.credited.empty())continue;
+            std::vector<std::string> names;for(auto& c:s.credited)names.push_back(c.second.empty()?"player "+std::to_string(c.first):c.second);
+            deliveryCredited+=s.credited.size();deliveryLines.push_back(mod::together::deliveredLine(names));
+            note(("TOGETHER the server credited "+std::to_string(s.credited.size())+" near, refused "+std::to_string(s.refused)+"\n").c_str());}
+        for(auto& r:deliveryCourier->reads()){
+            if(!r.on&&!deliveryOffTold){deliveryOffTold=true;note("TOGETHER the server's rule together is off: nobody is credited there\n");}
+            for(auto& c:deliveryTold.take(r)){
+                ++deliveryHeard;deliveryLines.push_back(mod::together::creditLine(c));
+                std::ostringstream o;o<<"TOGETHER credited: delivered with "<<c.from<<", order "<<std::hex<<c.order<<std::dec<<", "<<c.cases<<" cases, "<<c.likes<<" likes\n";note(o.str().c_str());}}
+        if(deliveryLines.size()>8)deliveryLines.erase(deliveryLines.begin(),deliveryLines.end()-8);
+        if(now<deliveryAt+1000)return;
+        deliveryAt=now;
+        if(!cache.available||cache.gated||inEvent)return;
+        auto anchor=anchorNow();
+        if(anchor.entity!=deliveryPorter){if(deliveryPorter)deliveryWatch.reset();deliveryPorter=anchor.entity;}   // a load: learn again
+        if(!anchor.entity)return;
+        std::optional<mod::together::Place> porter;porter=cache.local.position;   // the core's axes, like the others'
+        std::vector<mod::together::Near> near;for(auto& s:othersShown)near.push_back({s.id,s.name.empty()?"player "+std::to_string(s.id):s.name,s.render.state.position});
+#ifndef MOD_FAKE_NETWORK
+        auto orders=mod::orders::readOrders(*sampler,sampler->base,deliveryDetails);if(orders.empty())return;
+        auto units=mod::orders::readUnits(*sampler,sampler->base);
+        std::set<uint64_t> going;for(auto& o:orders)if(o.state==mod::orders::Progress&&mod::orders::shareable(o))going.insert(o.id);
+        auto facts=mod::together::readFacts(*sampler,sampler->base,going);
+#else
+        auto orders=fakeOrders;auto units=fakeUnits;auto facts=fakeFacts;
+#endif
+        auto step=deliveryWatch.step(now,orders,units,facts,porter,near);
+        for(auto& line:step.log)note((line+"\n").c_str());
+#ifndef MOD_MUTANT_TOGETHER_GROUP
+        for(auto& d:step.deliveries){deliveryCourier->send(mod::together::body(d,config.playerId));++deliverySaid;}
+#endif
     }
     void tickGroupEnemies(uint64_t now){
         if(!config.groupEnemies||config.strandToken.empty()||!sampler)return;
@@ -5493,6 +5549,7 @@ struct Runtime final:ds::Transport {
             if(twin&&gameContext)tickEnemies(now);
             if(gameContext){tickGroupEnemies(now);tickGroupVoidouts(now);tickGroupOrders(now);tickGroupReplays(now);tickGroupRoads(now);tickGroupFootpaths(now);}
             if(gameContext)tickGroupMaterials(now);
+            if(gameContext)tickGroupTogether(now);
             if(twin&&gameContext)tickEnemyPositions(now);
             if(gameContext)tickMuleGoto(now);
             stage="bts";stages.enter("bts",mod::nowUs());
@@ -6221,6 +6278,14 @@ MOD_API int mod_test_zipline_link(unsigned from,unsigned to){
 // and the crates asked for; take_crate removes one, as a pick-up would.
 MOD_API void mod_test_set_vitals(int dead,int caught) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
     r.fakeVitals=mod::vitals::State{true,dead!=0,caught!=0,false};r.fakeVitalsSet=true;}
+// Deliveries made together in the fake world: one order of the fake mission system (state 1 available, 4 under way,
+// 16 completed), its number, its cases (rows while under way) and whether it is premium.
+MOD_API void mod_test_set_order(uint64_t id,unsigned number,unsigned cases,unsigned state,int premium) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    mod::orders::Order o;o.id=id;o.state=uint16_t(state);o.result=state==mod::together::SuccessState?mod::orders::Completed:state==mod::orders::Progress?2:1;o.detail=2;
+    bool found=false;for(auto& e:r.fakeOrders)if(e.id==id){e=o;found=true;}if(!found)r.fakeOrders.push_back(o);
+    r.fakeUnits.erase(std::remove_if(r.fakeUnits.begin(),r.fakeUnits.end(),[&](const mod::orders::Unit& u){return u.mission==id;}),r.fakeUnits.end());
+    if(state==mod::orders::Progress)for(unsigned i=0;i<cases;++i){mod::orders::Unit u;u.mission=id;u.unit=uint8_t(i);u.state=mod::orders::NotDelivered;r.fakeUnits.push_back(u);}
+    r.fakeFacts[id]=mod::together::Facts{premium?mod::together::PremiumFlag:0u,uint16_t(number)};}
 // The fake porter calls out (the shout key held) while on is set.
 MOD_API void mod_test_set_call(int on) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeCall=on!=0;}
 // The fake porter's Odradek scan (group_scan): his scan counter (pulse; -1 unreadable), the scanner's range (0: unknown) and
@@ -6529,6 +6594,8 @@ unsigned mod_status(char* out,unsigned cap) {
          <<",\"received\":"<<r.rescueReceived<<",\"refused\":"<<r.rescueRefused<<"}";
         o<<",\"gestures\":{\"on\":"<<(r.config.gestures?"true":"false")<<",\"asked\":"<<r.gesturesRequested<<",\"refused\":"<<r.gesturesRefused
          <<",\"played\":"<<r.gesturesPlayed<<",\"not_played\":"<<r.gesturesMissed<<",\"last_type\":"<<r.gestureLastType<<",\"seen\":"<<r.gesturesSeen<<"}";
+        o<<",\"group_together\":{\"on\":"<<(r.config.groupTogether&&r.deliveryCourier?"true":"false")<<",\"said\":"<<r.deliverySaid<<",\"credited\":"<<r.deliveryCredited
+         <<",\"heard\":"<<r.deliveryHeard<<",\"near\":"<<r.deliveryWatch.near()<<"}";
         {auto& k=r.offerer.counters();
          o<<",\"offer_strand\":{\"on\":"<<(k.on?"true":"false")<<",\"asked\":"<<k.asked<<",\"uploaded\":"<<k.uploaded<<",\"sent_again\":"<<k.recreated<<",\"refused\":"<<k.refused
           <<",\"no_answer\":"<<k.timedOut<<",\"not_queued\":"<<k.unqueued<<",\"gone\":"<<k.gone<<",\"left_out\":"<<k.left<<",\"stopped\":"<<(k.broken?"true":"false")<<"}";}
