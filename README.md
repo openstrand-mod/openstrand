@@ -54,6 +54,32 @@ the game, and it never will. You need your own copy of the game.
 | 🪧 | **Signs** through the server | 🧪 |
 | 🧳 | **Lost cargo**: what another player lost turns up in your world to deliver, through the server; he is told and gets likes (option `lost_cargo_notices`) | 🧪 |
 
+## Playing together on a server
+
+Join the same group server from the launcher. Each player keeps their own save and story. Hold **F1** in the game
+to see the co-op keys enabled for your session; **P** shows the server and players, and **Y** opens text chat.
+
+| Feature | What to do |
+|---|---|
+| Pings and likes | **B** marks where you stand for nearby players (hold **B** half a second to mark where you look); **L** thanks the nearest player with a like. |
+| Quick chat | Hold **X** for a wheel of eight fixed lines; pick one with **1**-**8**, the mouse or the right stick and let go. Players near see it on your name tag. Needs text chat. |
+| Handing over cargo | **H**: hand the cargo you hold to the player next to you. They press **H** to take it; press **H** again to take back an offer. Ordinary cargo only: an order's cargo stays with its porter. Your own weapons, PCCs, ladders and climbing anchors go the same way. |
+| Carrying a player | **H** next to a player who is down or caught by BTs carries him on your back; **H** again sets him down. When hand-over is on too, a down player near you takes the press first. |
+| Loading another player's vehicle | **H** next to another player's truck, bike or floating carrier offers the cargo you hold; it is loaded onto it in his game. Cargo only, not gear. |
+| Rescue | **N** gives some of your blood to a player within 3 m who is down or caught by BTs. It costs you blood too. |
+| The player list | Hold **O** for the players near you; **[** and **]** watch one of them, **Esc** stops watching. |
+| Gestures | **NumPad 1**-**5** play one of the game's gestures; the players near see it. |
+| Signals | Call out with the game's own call-out control. Nearby players get messages when you call, go down or get caught; your name tag shows blood and stamina. No new key. |
+| Signs | Place a sign with the game's sign menu; other players receive it while they play. No new key. |
+| Lost cargo | Find another player's lost cases and deliver them at a terminal. Their owner gets likes and a message. Use the game's cargo menus; no new key. |
+| Shared lockers | Leave or take cargo through a facility's shared locker. The first player to take a case gets it. Use the terminal menus; no new key. |
+| Materials and repairs | Add materials or repair a shared structure through its usual menu; your contribution reaches the others' copies. No new key. |
+| Also without a new key | Odradek scans, deliveries made together, the delivery board (on **P**), MULEs in the same place, story bosses fought together, vehicles left for the others, seated riding (the ride key **J**), wasted cargo, timefall wear and strand contracts work through the game's own controls or by themselves when the server and your settings turn them on. |
+
+The additions above that have not yet run live are off by default, behind the launcher setting **New group-play
+features**. They have been built and tested without a game; they still need checks in the real game. Server rules
+also decide what can be shared. [STATUS.md](STATUS.md) records what has actually run live.
+
 ## 🤝 Two players on one link (opt-in, no longer developed)
 
 The first version shared one playthrough between two players. It stays as settings, but new work goes to the

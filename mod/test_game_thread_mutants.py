@@ -25,7 +25,7 @@ families=[('groupvoidouts',['PAYLOAD','RULE','AREA','TWICE','RETRY','ECHO','NEAR
           ('marker',['LEFT','TWICE','RATE','FOREIGN','NEAR'],['marker_test.cpp','marker.cpp','discovery.cpp']),
           ('gear',['RESOURCE','REBUILD','CARGO','HIDDEN','NESTED','STALE_WORLD','VISIBILITY','SLOTS','FLICKER','ORDINAL','MIXED','RESEND','FIELDS','SET_BUDGET','SET_KEEP','SET_MIX','SET_SITE','SET_READS','SET_LOCAL'],['gear_test.cpp','gear.cpp','puppet.cpp','pose.cpp','discovery.cpp']),
           ('nametag',['MARKUP','STILL','ORDER','TAGS_KEEP','TAGS_MIX','TAGS_BODY','TAGS_EVENT','TAGS_FORGET','TAGS_LIMIT','TAGS_NEAREST','TAGS_FLAP','TAGS_FIRST','TAGS_POINT'],['nametag_test.cpp','nametag.cpp','discovery.cpp','../core/core.cpp']),
-          ('help',['MATERIALS','EVENT','RELEASE','AGAIN','RETRY'],['help_test.cpp','help.cpp','discovery.cpp']),
+          ('help',['MATERIALS','EVENT','RELEASE','AGAIN','RETRY','HANDOVER_MISSING','HANDOVER_OFF','RESCUE_MISSING','RESCUE_OFF','CARRY_MISSING','LOAD_MISSING','ROSTER_MISSING'],['help_test.cpp','help.cpp','discovery.cpp']),
           ('dialog',['CANCEL'],['debugmenu_test.cpp','debugmenu.cpp','dialog.cpp','discovery.cpp']),
           ('freebuild',['NOCHECK','ROLLBACK'],['freebuild_test.cpp','freebuild.cpp']),
           ('roadshare',['BUILT','TWICE','PAST_NEED'],['roadshare_test.cpp','roadshare.cpp','discovery.cpp']),

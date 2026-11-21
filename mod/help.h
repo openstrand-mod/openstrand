@@ -19,7 +19,9 @@ struct Api {
 };
 // The mod's keys that do something in this session; 0 or false: not listed.
 struct Facts {unsigned ping=0,ride=0,route=0,materials=0,story=0,debug=0,server=0,chat=0,rescue=0,quickChat=0;bool like=false,likeNear=false,pingAim=false;
-    bool gestures=false;};   // likeNear: group play's L (the nearest player); pingAim: its B held pings where he looks; gestures: NumPad 1-5 (gestures.h)
+    unsigned handover=0,carry=0,load=0;bool gestures=false,roster=false;};   // likeNear: group play's L (the nearest player); pingAim: its B held pings
+    // where he looks; handover, carry and load: the hand-over key's three uses (H by default); gestures: NumPad 1-5 (gestures.h);
+    // roster: hold O for the player list, [ and ] watch a player (roster.h)
 std::u16string keyName(unsigned vk);
 std::u16string body(const Facts&);
 class Page {
