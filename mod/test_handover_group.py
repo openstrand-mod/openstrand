@@ -2,7 +2,7 @@
 mod (fake.so, each with a log folder of its own) on the real coop-world's relay (broadcast) and its `/coop/handover`
 with the notice tokens this test takes. Ann carries a crate and an order's case; Bob stands 3 m from her, Cee 6 m, Dee
 far away with a crate of his own. Ann's H: the crate is offered to Bob (the nearest within 4 m), his info log says so,
-Cee's does not. Bob's H: the crate leaves Ann's load and is in Bob's, once (the fake porters' loads, read from the processes); Ann's info log
+Cee's does not. Bob's H: the crate leaves Ann's load and is set down at Bob's feet, once (the fake porters' loads, read from the processes); Ann's info log
 says she handed it, Bob's that he took it. Ann's H again: only the order's case is left, and it stays. Dee's H: nobody
 within reach. Every log's chain holds.
 
@@ -57,7 +57,7 @@ def handover(library,world):
             # Ann's H: offered to Bob; his info log tells him, Cee's not.
             press(a,'key H 250\nwait 250\n')
             oracle(run(games,10,lambda:'Ann offers you cargo: press H to take it.' in b.status()['notices_shown']),('Bob never told',[hand(g.status()) for g in games]))
-            # Bob's H: the crate goes from Ann's load to his, once.
+            # Bob's H: the crate leaves Ann's load and is set down at his feet, once.
             press(b,'key H 250\nwait 250\n')
             oracle(run(games,20,lambda:hand(a.status())['handed']==1 and hand(b.status())['received']==1),('never handed over',[hand(g.status()) for g in games]))
             run(games,2)   # anything more that would happen
@@ -76,8 +76,8 @@ def handover(library,world):
             files=logs(state,'game');oracle(len(files)==1,('one game log',name,files))
             text[name]=files[0].read_text(encoding='utf-8');verify_chain(files[0])
         h={n:hand(s) for n,s in got.items()}
-        oracle(h['Ann']['load']==[ORDER] and h['Bob']['load']==[RESINS] and h['Cee']['load']==[] and h['Dee']['load']==[RESINS],('one crate, now Bob\'s',h))
-        oracle(all(x['ground']==[] for x in h.values()),('nothing set down',h))
+        oracle(h['Ann']['load']==[ORDER] and h['Bob']['load']==[] and h['Cee']['load']==[] and h['Dee']['load']==[RESINS],('one crate, out of Ann\'s load',h))
+        oracle(h['Bob']['ground']==[RESINS] and all(x['ground']==[] for n,x in h.items() if n!='Bob'),('the crate at Bob\'s feet, once',h))
         oracle(h['Ann']['offered']==1 and h['Ann']['handed']==1 and h['Bob']['received']==1 and h['Cee']['received']==0,('the counts',h))
         oracle('You handed your cargo to Bob.' in got['Ann']['notices_shown'] and "You took Ann's cargo." in got['Bob']['notices_shown'],('the info logs',got['Ann']['notices_shown'],got['Bob']['notices_shown']))
         oracle(not any('offers you cargo' in n for n in got['Cee']['notices_shown']),('Cee was not offered it',got['Cee']['notices_shown']))
