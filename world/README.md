@@ -973,6 +973,7 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
 | `stats` | `everyone`, `own` | everyone | own | own |
 | `dashboard` | `owner`, `players`, `off` ("Live web dashboard") | owner | owner | owner |
 | `voice` | `off`, `on` | off | off | off |
+| `board` | `on`, `off` | on | off | on |
 
 - `join`: recorded and shown, nothing more yet (there are no invitations).
 - `build`: whose uploads are shared. `members` are the players the owner marked (`player-set ... member=yes`); anyone
@@ -2179,3 +2180,20 @@ the last returned event on the next read. Tests: `voidouts_test.cpp` (server plu
 `VOIDOUT_PAYLOAD`, `VOIDOUT_EXPIRES`, `VOIDOUT_SAVE`, `VOIDOUT_PAGE`. See `../mod/README.md`, “Voidout craters in
 group play”, for the live checklist.
 To repeat just these mutants: `MUTANT_JOBS=2 python3 -B test_mutants.py voidouts_test.cpp`.
+### Delivery board
+
+`board=on|off` controls the read-only group delivery board (`../mod/board.*`, opt-in `group_board`). It is on in the
+friends and public presets, off in solo. GET and POST `[/PREFIX]/coop/board` require the player's notice token in
+`X-Coop-Token`; an expired token, kicked player or banned player is refused. POST replaces only that player's entire
+snapshot (`{"orders":[...]}`), never another player's row. An order has `id` (hex), `number`, `destination`, `cargo`,
+`weight`, `premium` and `grade`; unresolved values say `unknown` (number/count may be -1, premium may be null).
+At most 64 orders and 1024 players are held, only in memory. A changed row may be posted once every ten seconds (429
+otherwise). An empty orders array clears it. Unknown fields, control characters and oversized summaries are refused.
+
+GET returns `format:1`, `on`, `wait_ms:10000`, `self` (the authenticated player's ID) and `players` (ID, name and orders).
+GET refreshes only its own row's liveness: an unchanged order need not be posted again. After sixty seconds without a
+GET or POST from that player the row is removed; another player's reads cannot keep it. Nothing is shared while the
+rule is off (POST 403, GET on:false and no rows). No board rows are saved, exported or exchanged with linked servers.
+The live web dashboard does not show the board; the mod shows it on its P server/player page. Built and tested without a
+game; not run live. `make -j2 board-test` covers the HTTP surface, owner isolation, rule, expiry, token and malformed
+summaries; all four required protection mutants must fail. `make -j2 test` includes it.

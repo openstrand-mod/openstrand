@@ -245,6 +245,28 @@ const World::Player* World::chatPlayer(const std::string& token,int64_t now){
     t->second.used=std::max(t->second.used,now);
     return &found->second;
 }
+Reply World::boardCall(const std::string& token,const std::string& method,const std::string& body,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);
+    auto* p=chatPlayer(token,now);
+#ifdef MUTANT_BOARD_TOKEN
+    if(!p&&!players_.empty())p=&players_.begin()->second;
+#endif
+    if(!p)return noticeTokenRefused();
+    bool on=policy_.board=="on";
+#ifdef MUTANT_BOARD_OFF
+    on=true;
+#endif
+    if(method=="POST"){
+        if(!on)return refuse(403,"board-off","the delivery board is off on this server");
+        try{if(!board_.put(p->id,p->name,json::parse(body),now))return refuse(429,"board-rate","wait ten seconds between board changes");}
+        catch(const std::exception&){return refuse(400,"board-body","invalid delivery summary");}
+        return ok(Value::object());
+    }
+    board_.prune(now);board_.touch(p->id,now);
+    for(auto& pair:players_)if(pair.second.banned)board_.erase(pair.second.id);
+    Value out=Value::object();out.set("format",1);out.set("on",on);out.set("wait_ms",board::WaitMs);out.set("self",p->id);
+    out.set("players",on?board_.read(now):Value::array());return ok(out);
+}
 Reply World::chatRead(const std::string& token,const std::string& since,int64_t now){
     std::lock_guard<std::mutex> g(lock_);
     if(!chatPlayer(token,now))return refuse(403,"notice-token","the notice token is unknown or expired: start the game from the launcher again");
@@ -897,7 +919,7 @@ void World::restore(const json::Value& v){
     const std::string owner=v.get("owner").string(),worldName=v.get("name").string();
     if(!owner.empty()&&!identity::accountIsKey(owner))throw std::runtime_error("world file: bad owner");
     if(v.has("name")&&!serverNameText(worldName))throw std::runtime_error("world file: bad server name");
-    travelAccounts_.clear();travelIndexSize_=0;players_.clear();tokens_.clear();objects_.clear();byOrigin_.clear();tickets_.clear();relayTokens_.clear();noticeTokens_.clear();dashboardTokens_.clear();++changes_;policy_=policy;owner_=owner;name_=worldName;
+    travelAccounts_.clear();travelIndexSize_=0;players_.clear();tokens_.clear();objects_.clear();byOrigin_.clear();tickets_.clear();relayTokens_.clear();noticeTokens_.clear();dashboardTokens_.clear();++changes_;board_=board::Store{};policy_=policy;owner_=owner;name_=worldName;
     // A world file from before linked servers has no id: it keeps the one made for this process, and is saved with it.
     bool hadId=v.has("server_id");
     if(hadId){if(!serverIdText(v.get("server_id").string()))throw std::runtime_error("world file: bad server id");serverId_=v.get("server_id").string();}
@@ -1354,7 +1376,7 @@ void World::remember(const std::string& player,int64_t area,const std::vector<st
 Policy presetPolicy(const std::string& name){
     Policy p;p.preset=name;
     if(name=="friends")return p;
-    if(name=="solo"){p.stats="own";p.players=1;p.chat="off";p.map="off";p.cargo="off";p.enemies="off";p.footpaths="nobody";p.lockers="off";return p;}
+    if(name=="solo"){p.stats="own";p.players=1;p.board="off";p.chat="off";p.map="off";p.cargo="off";p.enemies="off";p.footpaths="nobody";p.lockers="off";return p;}
     // Everyone on a public server sees the same world: the server's. Friends and a solo server keep what each save holds.
     if(name=="public"){p.stats="own";p.chat="off";p.map="off";p.world="server";p.join="open";p.build="members";p.acceptOffers="review";p.limit=200;p.withdrawal="stay";p.order="liked";p.perBuilder=3;p.identity="keys";p.nearCap=16;p.challenges="members";p.importWho="members";
         p.footpaths="members";p.footpathDays=14;return p;}
@@ -1400,14 +1422,15 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="test_mode")pick(p.testMode,{"off","on"});
     else if(key=="footpaths")pick(p.footpaths,{"everyone","members","nobody"});
     else if(key=="footpath_days")number(p.footpathDays,0,footpaths::MaxDays);
-    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, import, import_cost, chat, map, world, cargo, free_build, enemies, lockers, test_mode, footpaths, footpath_days, stats, dashboard, voice, travel, travel_cases, travel_cooldown)");
+    else if(key=="board")pick(p.board,{"on","off"});
+    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, import, import_cost, chat, map, world, cargo, free_build, enemies, lockers, test_mode, footpaths, footpath_days, stats, dashboard, voice, travel, travel_cases, travel_cooldown, board)");
 }
 std::vector<std::pair<std::string,std::string>> policyItems(const Policy& p){
     return {{"join",p.join},{"build",p.build},{"accept_offers",p.acceptOffers},{"limit",std::to_string(p.limit)},{"withdrawal",p.withdrawal},
             {"players",std::to_string(p.players)},{"offer_builds",p.offerBuilds},{"offer_old",p.offerOld},
             {"order",p.order},{"per_builder",std::to_string(p.perBuilder)},{"spread",std::to_string(p.spread)},{"identity",p.identity},{"near_cap",std::to_string(p.nearCap)},{"challenges",p.challenges},
             {"import",p.importWho},{"import_cost",p.importCost},{"chat",p.chat},{"map",p.map},{"world",p.world},{"cargo",p.cargo},{"free_build",p.freeBuild},{"enemies",p.enemies},{"lockers",p.lockers},{"test_mode",p.testMode},
-            {"footpaths",p.footpaths},{"footpath_days",std::to_string(p.footpathDays)},{"stats",p.stats},{"dashboard",p.dashboard},{"voice",p.voice},{"travel",p.travel},{"travel_cases",std::to_string(p.travelCases)},{"travel_cooldown",std::to_string(p.travelCooldown)}};
+            {"footpaths",p.footpaths},{"footpath_days",std::to_string(p.footpathDays)},{"stats",p.stats},{"dashboard",p.dashboard},{"voice",p.voice},{"travel",p.travel},{"travel_cases",std::to_string(p.travelCases)},{"travel_cooldown",std::to_string(p.travelCooldown)},{"board",p.board}};
 }
 void World::setPolicy(const Policy& p){std::lock_guard<std::mutex> g(lock_);policy_=p;dirty_=true;++changes_;}
 bool World::handsBack(const Object& o,const std::string& player) const {
