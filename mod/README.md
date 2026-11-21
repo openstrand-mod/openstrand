@@ -4084,7 +4084,8 @@ Evidence exposed by the mod: `PULL struggle path found`, `PULL unavailable: WHY`
 `PULL progress from NAME: V -> W of M (release left to the game)`, refusal lines, and `PULL helped NAME: struggle
 progress accepted; release unconfirmed`. F1 lists N. Fake-world status `group_pull_free` counts `asked`, `received`
 and `helped`; `mod_test_struggle_progress` exposes the synthetic progress independently from those counters.
-`rescue_test.cpp` checks the native memory guard and exact write, with `PULL_FREE_STATE`; config uses
+`rescue_test.cpp` checks the native memory guard and exact write on the live chain, with `PULL_FREE_STATE` and
+`PULL_FREE_OLD_CHAIN` (the first chain through `E+0x54c8`, which never found the drag live); config uses
 `CONFIG_GROUP_PULL_FREE`; `test_pull_free_group.py` checks the real relay and N routing with a no-write mutant
 `fake-pull-free-group.so` that must fail. Executing that socket test needs loopback socket permission.
 
@@ -4093,8 +4094,10 @@ Live smoke specification (not executed):
 1. Use two disposable copies with the Episode 3 28-hour save, identical rebuilt mod/proxy files and wire identity,
    group play on a loopback `coop-world`, enforced network policy, and both options enabled. Keep test-mode blood
    refills off. Drive both copies through their stamped `pad.script` files.
-2. Let Bob be caught naturally in a BT area. Read his porter entity E and P=`*(E+0x54c8)`, T=`*(P+0x8a0)`,
-   D=`*(T+0x38)`. Establish T's owner/vtable, current/requested sub-state 4, active bit, phase 3, and read
+2. Let Bob be caught naturally in a BT area. Read his porter entity E, its controller C=`*(E+0x5460)`, the player
+   state P=`*(C+0x54a0)` (not `*(E+0x54c8)`, which is the inventory), T=`*(P+0x8a0)` and D=`*(T+0x38)`. Establish the
+   vtables and back links (`T+0x28` is C, `T+0x30` is E, D is `*(E+0x54c0)`), current/requested sub-state 4, active bit,
+   phase 3 (a read-only probe of 2026-11-22 saw phase 3 for about 2.8 s of a 6.4 s catch), and read
    `T+0x3c8`, `D+0x1144`, `D+0x1160`, `T+0x2c8`. Record the drag context
    C=`*(T+0xd8)+0x4a0`, its handle `+0xc` and tracked target `+0x18`.
 3. Walk Ann within 3 m by process positions, press N, and correlate the receiver's `PULL progress` line with an
