@@ -742,6 +742,14 @@ roster's name (`SignalNews`: source, name, kind, serial, place), a like only whe
 not shown or a like not given. **Compatibility:** a server from before this refuses both types as unknown (counted as
 malformed); players near each other share one build, so a game from before this is never sent a SIGNALLED.
 
+Blood for a downed or caught player (`mod/README.md`, "Blood for a downed or caught player"; kinds 61 to 64 are kept for
+it) adds two kinds to the same messages: 61 BloodGive (the helper's offer, naming the player helped) and 62 BloodGiven
+(that player's game's answer when it gave the blood, naming the helper; the serial's high byte is the share given in
+percent, its low 24 bits the offer's serial). Both name one player, never nobody or the sender, and are passed like a
+like: an offer only within `RescueReachMetres` (8), an answer within `LikeReachMetres`. `takeSignals()` keeps them only
+for the player named, as a like. A server from before them refuses both kinds as out of range; other kinds between and
+after are refused (`signalKindKnown`).
+
 ### Tests
 
 `make -C core broadcast-test` (part of `make test`): `tests/broadcast.cpp` pins the layout byte for byte, sends every

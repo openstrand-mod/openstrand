@@ -153,7 +153,12 @@ int main() {
       assert(refused(withKeys(relayed,"\"group_handover\":true")));                                                   // no server
       assert(refused(withKeys(withKeys(o,"\"online_server\":\"http://10.1.2.3:49100/w77/auth/ds\",\"strand_notices\":true,\"strand_token\":\"abcDEF123\""),"\"group_handover\":true")));   // no relay
       assert(refused(withKeys(served,"\"handover_key\":78"))&&refused(withKeys(served,"\"group_handover\":true,\"handover_key\":0")));
-      assert(refused(withKeys(served,"\"group_handover\":true,\"handover_key\":74"))&&refused(withKeys(served,"\"group_handover\":1")));}}   // J: the passenger key
+      assert(refused(withKeys(served,"\"group_handover\":true,\"handover_key\":74"))&&refused(withKeys(served,"\"group_handover\":1")));}   // J: the passenger key
+     // Blood for a downed or caught player (rescue.h): the same conditions as pings.
+     assert(!mod::parseConfig(relayed).groupRescue&&mod::parseConfig(withKeys(relayed,"\"group_rescue\":true")).groupRescue);
+     assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_rescue\":true")));   // pairs
+     assert(refused(withKeys(o,"\"group_rescue\":true"))&&refused(withKeys(relayed,"\"group_rescue\":1")));                          // no relay; not a bool
+     assert(refused(withKeys(porter,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"group_rescue\":true")));}   // no others
     // The relay for other players: numeric address on loopback (or the partner's), a key, an id, and others on.
     {auto o=withKeys(probe,"\"others\":4");auto r=[&](const char* more){return withKeys(o,more);};
      auto c=mod::parseConfig(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"group-1\",\"player_id\":77"));
@@ -328,11 +333,11 @@ int main() {
         assert(some.on&&some.materialsKey==72&&!some.stamina&&some.blood&&!some.battery);
         auto none=mod::parseConfig(withKeys(probe,"\"test_mode\":{ \"materials\" : 0 }")).testMode;assert(none.on&&!none.materialsKey);
         // The mod's own keys, mouse buttons and modifiers are refused, and the partner's passenger and catch-up keys.
-        for(auto key:{"89","114","80","113","112","9","66","76","1","2","16","17","18","27","13","74","120"})
+        for(auto key:{"89","114","80","113","112","9","66","76","78","1","2","16","17","18","27","13","74","120"})
             assert(refused(withKeys(probe,std::string("\"test_mode\":{\"materials\":")+key+"}")));
         assert(refused(withKeys(probe,"\"passenger_key\":72,\"test_mode\":{\"materials\":72}")));
         assert(mod::parseConfig(withKeys(probe,"\"passenger_key\":72,\"test_mode\":{\"materials\":74}")).testMode.materialsKey==74);   // J once the passenger key moved
-        for(int vk=0;vk<=0xfe;++vk)assert(mod::testKeyRefused(unsigned(vk))==(vk==1||vk==2||vk==4||vk==5||vk==6||vk==9||vk==13||vk==27||(vk>=16&&vk<=18)||(vk>=0xa0&&vk<=0xa5)||vk==0x70||vk==0x71||vk==0x72||vk==0x50||vk==0x59||vk==0x42||vk==0x4c));
+        for(int vk=0;vk<=0xfe;++vk)assert(mod::testKeyRefused(unsigned(vk))==(vk==1||vk==2||vk==4||vk==5||vk==6||vk==9||vk==13||vk==27||(vk>=16&&vk<=18)||(vk>=0xa0&&vk<=0xa5)||vk==0x70||vk==0x71||vk==0x72||vk==0x50||vk==0x59||vk==0x42||vk==0x4c||vk==0x4e));
         // Malformed: not an object, unknown or repeated switches, strings, nesting, out-of-range keys, other objects.
         for(auto bad:{"\"test_mode\":true","\"test_mode\":\"on\"","\"test_mode\":{\"sprint\":true}","\"test_mode\":{\"stamina\":1}",
                       "\"test_mode\":{\"stamina\":true,\"stamina\":true}","\"test_mode\":{\"materials\":\"U\"}","\"test_mode\":{\"blood\":{}}",

@@ -448,10 +448,12 @@ lets players see each other lets them ping and like.
 | A ping goes, as SIGNALLED with the server's record of the sender as its source, to the players near who are shown him, and to nobody else (not a player near who is not shown him, a player far away, a pairs player, a linked server) | as a bug mark: a ping reaches the players who can see its porter |
 | A ping's place is at most 300 m from where the server has the sender | a ping marks where a porter is or looks, not a place across the map |
 | A like goes to the one player it names, while he is near the sender, shown him, and within 50 m of where the server has him; it carries that place, not the one the sender gave | a like is for a porter next to you, and the receiving game gives it as a real like |
+| Blood for a downed or caught player (`group_rescue`; kinds 61 BloodGive and 62 BloodGiven, `../mod/README.md`, "Blood for a downed or caught player") goes like a like to the one player it names; an offer only within 8 m of where the server has him, its answer within 50 m | the helper's key reaches 3 m; the rest is movement between two presence updates. The helped player's game decides whether it gives the blood, and only its answer costs the helper |
 | At most one signal every 500 ms and 20 a minute from one player, pings and likes together (`signalsRefused` counts the rest, with the refused reaches and targets) | a held key or a broken game cannot flood the others |
 
 `RelayStats` counts `signals` (taken), `signalsRefused` and `signalsSent` (SIGNALLED datagrams). Tests: `broadcast_test.cpp`
-(`signalsRelay`); mutants `RELAY_SIGNAL_RATE`, `RELAY_SIGNAL_REACH`, `RELAY_SIGNAL_HIDDEN`, `RELAY_SIGNAL_LIKE_ANY`.
+(`signalsRelay`, `rescueRelay`); mutants `RELAY_SIGNAL_RATE`, `RELAY_SIGNAL_REACH`, `RELAY_SIGNAL_HIDDEN`, `RELAY_SIGNAL_LIKE_ANY`,
+`RELAY_RESCUE_REACH`.
 
 ### A swarm of stand-in players (`coop-swarm`)
 

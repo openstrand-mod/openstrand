@@ -112,7 +112,7 @@ config names the server instead:
 | `relay_mode` | `"pairs"` (default) or `"broadcast"`: how other players travel through the relay ("Other players", below); requires `relay`. Every player of a group uses the same mode: the server never puts players of different modes near each other |
 | `show_others` | `"everyone"` (default), `"friends"` or `"nobody"`: who of the players near this player the server shows him (broadcast only, sent in every HELLO; `world/README.md`, "How many players one player sees"). The server's own record of his choice, set from the launcher, comes first; `friends` needs a server with player keys. Requires `relay_mode` `"broadcast"`. A server from before this refuses a HELLO with anything but everyone |
 | `group_pings` | B pings where this porter stands, L likes the nearest other player within 25 m, through the broadcast relay ("Pings and likes in group play", below); requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`. Off by default; the launcher does not write it yet |
-| `group_signals` `group_handover`, `group_shout` `handover_key` | the H players near who are down, caught by BTs or calling out, told in hands the info cargo log this by porter name holds to the nearest other player within 4 m, and their takes blood what and one stamina offers on their tags; with `group_shout` a call within 80 m voiced on him, the caller's server body deciding each step ("Signals "Handing of cargo the players near over in group play", below); `group_signals` requires has `relay_mode` the rule of `group_pings` `"broadcast"`, `group_shout` `others`, needs `online_server`, it. `strand_token`, `game_thread` and `puppet_probe`. `handover_key`: another virtual-key code than H (not another co-op key). Off by default; the launcher does not write them it yet |
+| `group_signals` `group_handover`, `group_shout` `handover_key`,`group_rescue` | the,N H,gives players,a near who are down, caught by BTs,downed or calling out, told in hands the info cargo log this by porter name holds to the nearest other,caught player within 4,3 m a quarter of this porter's maximum blood, and,through their,the takes,broadcast blood,relay what,("Blood and one stamina offers on their tags; with `group_shout`,for a call,downed within,or 80,caught m voiced on him, the caller's server body deciding each step ("Signals "Handing of cargo the players near over in group play",player", below); `group_signals` requires has `relay_mode` the rule of `group_pings` `"broadcast"`, `group_shout` `others`, needs `online_server`, it. `strand_token`, `game_thread` and `puppet_probe`. `handover_key`: another virtual-key code than H (not another co-op key). Off by default; the launcher does not write them it yet |
 | `slot` | still required (0..15), but no port is bound from it |
 | refused without `peer` | `role` other than `none`, `peer_slot`, `bind`, `partner` other than `off`, `join_at_host` and every `share_*` setting that is on: they need the partner and would silently do nothing |
 
@@ -1919,6 +1919,61 @@ the flags are live in the partner path), the gauges on the tag following a sprin
 line plays from another player's body (the partner path ran the call without a fault but nobody judged what was heard;
 which container holds a call-out is not known). Not built: the Odradek scan for the players near (it needs a signal of
 its own through the server), and a marker for a player who is down.
+## Blood for a downed or caught player (`group_rescue`, off by default; built 2026-11-20, not run in a game)
+
+A player near another who is down (dead or collapsed) or caught by BTs can give him blood from his own: a transfusion,
+like the game's blood bags. With `"group_rescue": true` in a group config over the broadcast relay (`rescue.h`):
+
+- **N**, within 3 m of a player shown here whose presence says Down or Caught (the flags every porter sends,
+  `vitals.h`), offers him a quarter of this porter's maximum blood. The helper needs at least half his blood, and one
+  offer every 3 s leaves his game. The offer is a SIGNAL of kind BloodGive (61) naming that player; the server passes it
+  only to him, while he is near the helper, shown him and within 8 m of him by the server's own record
+  (`../world/README.md`, "Pings and likes").
+- The helped player's game decides by its own reading, not the helper's: it gives the blood only while its porter is
+  down or caught (the lasting presence flags), at most one transfusion in 10 s from anyone (never stacking: a second
+  helper is refused), each (sender, serial) once and at most 3 a minute from one helper. It sets his blood with the
+  game's own blood setter (`0x27400f0`, checked by its signature before the first use, on the game thread), never above
+  his maximum, and its info log says "Ann gave you blood (25%).". It then answers with BloodGiven (62) naming the helper,
+  the share given in the serial's high byte.
+- Only that answer costs the helper: his game takes the same share of his maximum with the same setter, never leaving
+  him below a quarter, and his info log says "You gave Bob blood (25%).". An answer that matches no offer of his in the
+  last 15 s costs nothing, so nobody can drain a player's blood by sending answers. With nobody down or caught within
+  3 m: "Nobody near you is down or caught." and nothing is sent.
+- The key works only in the world, outside a game event, and not while typing a chat line; signals share the rate of
+  pings and likes (one every 500 ms, 20 a minute) at both ends. F1 lists the key.
+
+**Pulling a caught player free is not built.** The BT drag is the player's state 16, sub-state 4 (`0x287f250`); no
+routine of the game ends it from outside, and the sub-state that looks like an escape (5, `Int_Is_GazerCut`) is the
+interaction that cuts a BT's cord, which would play without its target. The catcher's own end message with reason
+`0x073933db` was followed by a voidout live (2026-11-14). `game_offsets.md`, "Blood for a downed or caught player", has the
+details. The transfusion does reach a caught porter.
+
+**What blood does for a downed porter is unknown.** A dead porter's death state runs on whatever his blood reads; a
+porter knocked out by MULEs or held by BTs may keep the blood and get up with it, or the game may set it again. The live
+check below finds out.
+
+Log lines: `RESCUE on (group play): ...`, `RESCUE blood setter found` / `RESCUE unavailable: WHY`, `RESCUE blood offered
+to NAME`, `RESCUE not offered: nobody down or caught within 3 m|at most one every 3 s|this porter has less than half his
+blood|...`, `RESCUE blood from NAME: P% (V -> W of M)`, `RESCUE blood from NAME refused: this porter is neither down nor
+caught|one transfusion every 10 s|a repeat|at most 3 a minute from one player|blood full`, `RESCUE blood from NAME
+dropped: not in play|blood unavailable|...`, `RESCUE blood given to NAME (P%), this porter's blood V -> W of M`,
+`RESCUE answer from NAME ignored: nothing asked`. The fake world's status has `group_rescue` (`on`, `asked`, `given`,
+`received`, `refused`).
+
+Tests: `rescue_test.cpp` (the key's target, the helper's offers and the answers that cost him, the helped player's
+gate, both gauges, the answer's serial, the lines), eight mutants (`RESCUE_STATE`, `_RANGE`, `_ANSWER_ANY`, `_DEDUPE`,
+`_SELF_STATE`, `_STACK`, `_CAP`, `_FLOOR`); the config rule in `unit.cpp` (`CONFIG_GROUP_RESCUE`); the F1 line in
+`help_test.cpp`; the wire in
+`core/tests/broadcast.cpp` and the server's reach in `world/broadcast_test.cpp` (`RELAY_RESCUE_REACH`); and
+`test_rescue_group.py`: four fake-world games through the real `coop-world`: Bob down with a quarter of his blood is
+given a quarter by Ann (both info logs), Ann pays a quarter, Cee's offer a second later is refused by Bob's game and
+costs him nothing, the far player's N sends nothing; the mutant build `fake-rescue-group.so` (the helper pays nothing)
+fails it.
+
+Not run in a game; the launcher does not turn it on. A live run must check: that N does nothing else in the game's
+default keys; that the setter raises a caught porter's blood (read back from `S+0xc0`) without disturbing the drag;
+what a transfusion does for a porter who is down (his blood read during and after the death or knock-out, and whether
+he gets up sooner); and that the helper's blood falls by the share.
 
 ## Shout, scan and vitals for the partner (`partner_shout`, `partner_scan`, `partner_vitals`, off by default)
 
