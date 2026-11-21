@@ -3,7 +3,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <algorithm>
 #include <cstring>
+#include <functional>
 #include <limits>
 #include <map>
 #include <optional>
@@ -311,6 +313,167 @@ int main(){
         CHECK(ctl.watch(2,"Bob"));ctl.tick(local,{bob});
         CHECK(ctl.active()&&!ctl.cameraOverridden());
         ctl.stop("esc");
+    }
+
+    // 7. The camera stack read statically (game_offsets.md, "Pushing a camera for the watched player"): the local
+    //    player, the stack bottom..top, the game's component lookup and the plain cameras whose resource may be copied.
+    {
+        fakemem::Fake g;
+        const uint64_t B=g.base,slot=B+0x8000,manager=B+0x8100,list=B+0x8200,p0=B+0x8300,p1=B+0x8400,porter=B+0x6000;
+        g.put<uint64_t>(0x8000,manager);g.put<int32_t>(0x8138,2);g.put<uint64_t>(0x8140,list);
+        g.put<uint64_t>(0x8200,p0);g.put<uint64_t>(0x8208,p1);
+        g.put<uint32_t>(0x8388,1);g.data[0x8378]=1;g.put<uint64_t>(0x8370,porter);          // p0: player number 1
+        g.put<uint32_t>(0x8488,0);g.data[0x8478]=1;g.data[0x8479]=0;g.put<uint64_t>(0x8470,porter);
+        auto s=g.sampler();
+        CHECK(findPlayer(s,slot,porter)==p1);
+        CHECK(findPlayer(s,slot,B+0x1234)==0);
+        CHECK(playerLive(s,slot,p1)&&!playerLive(s,slot,p0));
+        // Stack: three weak entries (camera + 0x20), the middle one emptied by the game.
+        const uint64_t camA=B+0x9000,camB=B+0x9400,camC=B+0x9800,camVt=B+0xff00,otherVt=B+0xff08,third=B+0xa000;
+        g.put<int32_t>(0x84e8,3);g.put<uint64_t>(0x84f0,B+0x8800);
+        g.put<uint64_t>(0x8800,camA+0x20);g.put<uint64_t>(0x8818,0);g.put<uint64_t>(0x8830,camC+0x20);
+        auto st=readStack(s,p1);
+        CHECK(st&&st->size()==3&&(*st)[0]==camA&&(*st)[1]==0&&(*st)[2]==camC);
+        g.put<int32_t>(0x84e8,int32_t(MaxStack)+1);CHECK(!readStack(s,p1));g.put<int32_t>(0x84e8,3);
+        // Component lookup: record id 0x40, range 3 (a subclass id 0x42 counts; kills MUTANT_SPECTATE_COMPONENT_RANGE).
+        g.put<uint16_t>(0xa000,0x40);g.put<uint16_t>(0xa002,3);
+        auto table=[&](uint64_t cam,std::vector<uint16_t> ids){size_t o=size_t(cam-B);g.put<int32_t>(o+0xa0,int32_t(ids.size()));
+            g.put<uint64_t>(o+0xa8,cam+0x200);for(size_t i=0;i<ids.size();++i)g.put<uint16_t>(o+0x200+2*i,ids[i]);};
+        g.put<uint64_t>(0x9000,camVt);table(camA,{5,9});            // plain
+        g.put<uint64_t>(0x9400,camVt);table(camB,{5,0x42});         // has the third-person component (subclass id)
+        g.put<uint64_t>(0x9800,otherVt);table(camC,{5});            // another camera class
+        CHECK(hasComponent(s,camA,third)==std::optional<bool>(false));
+        CHECK(hasComponent(s,camB,third)==std::optional<bool>(true));
+        g.put<uint16_t>(0xa000,0xffff);CHECK(!hasComponent(s,camA,third));g.put<uint16_t>(0xa000,0x40);
+        CHECK(plainCameras(s,{camA,camB,camC},camVt,third)==std::vector<uint64_t>{camA});
+        CHECK(plainCameras(s,{camB},camVt,third).empty());
+    }
+
+    // 8. The camera-stack route: one camera pushed for the watch, written behind the body, popped exactly once on every
+    //    stop path, and never a camera of the game.
+    {
+        struct FakeStack {
+            uint64_t player=0x9000,porter=0x6000;bool live=true,pushBelow=false,refuseMake=false;
+            std::vector<uint64_t> stack{0xb000,0xa000};           // the game's default camera, the porter's camera
+            uint64_t next=0xc000;std::vector<uint64_t> made,removed,notOurs;
+            std::vector<std::pair<uint64_t,uint64_t>> pops;int pushes=0,writes=0;
+            std::map<uint64_t,Transform> poses;std::optional<Transform> stomp;
+            static bool has(const std::vector<uint64_t>& v,uint64_t x){return std::find(v.begin(),v.end(),x)!=v.end();}
+            StackApi api(){
+                StackApi a;
+                a.player=[this](uint64_t p){return p==porter?player:0;};
+                a.live=[this](uint64_t p){return live&&p==player;};
+                a.stack=[this](uint64_t p)->std::optional<std::vector<uint64_t>>{if(p!=player||!live)return std::nullopt;return stack;};
+                a.make=[this](uint64_t,const Transform& t)->uint64_t{if(refuseMake)return 0;uint64_t c=next+=0x400;made.push_back(c);poses[c]=t;return c;};
+                a.ours=[this](uint64_t c){return has(made,c)&&!has(removed,c)&&!has(notOurs,c);};
+                a.push=[this](uint64_t,uint64_t c){++pushes;if(pushBelow)stack.insert(stack.end()-1,c);else stack.push_back(c);};
+                a.pop=[this](uint64_t p,uint64_t c){pops.push_back({p,c});auto it=std::find(stack.begin(),stack.end(),c);if(it!=stack.end())stack.erase(it);};
+                a.write=[this](uint64_t c,const Transform& t){++writes;poses[c]=stomp?*stomp:t;return true;};
+                a.read=[this](uint64_t c){mod::Pose p;auto it=poses.find(c);if(it!=poses.end()){p.available=p.coherent=true;p.position=it->second.position;p.rotation=it->second.rotation;}return p;};
+                a.remove=[this](uint64_t c){removed.push_back(c);};
+                return a;
+            }
+        };
+        const std::vector<uint64_t> gameStack{0xb000,0xa000};
+        Target bob{2,0xd000,true,true,"Bob",poseAt(40,40,10,0),0};
+        const std::array<double,3> focus{40,40,10+LookHeight};
+        // One watch started on the stack route; `stopper` ends it; the camera the mod pushed must be popped exactly once.
+        auto runStop=[&](const char* what,const std::function<void(Controller&,FakeEnv&,FakeStack&,LocalContext&)>& stopper){
+            FakeEnv env;FakeStack fs;
+            uint64_t cam=0;
+            {
+                Controller ctl(env.camApi(),env.inputGate(),env.hud(),1,[&](const std::string& l){env.logs.push_back(l);},fs.api());
+                LocalContext local{true,env.porter,true,false};
+                env.bodies[bob.body]=bob.pose;
+                CHECK(ctl.watch(2,"Bob"));ctl.tick(local,{bob});
+                CHECK(ctl.active()&&std::string(ctl.route())=="stack"&&ctl.pushed().held());
+                cam=ctl.cameraEntity();
+                CHECK(cam&&fs.stack.back()==cam&&fs.stack.size()==3&&ctl.pushed().top()==cam&&ctl.pushed().depth()==3);
+                CHECK(std::abs(dist(fs.poses[cam].position,focus)-FollowDistance)<1e-5);
+                CHECK(env.writeCalls==0);                         // the porter's own camera is never written on this route
+                ctl.frame();ctl.tick(local,{bob});
+                CHECK(ctl.active());
+                stopper(ctl,env,fs,local);
+                if(std::string(what)!="shutdown")CHECK(!ctl.active()&&!env.inputHeld&&!ctl.pushed().held());
+            }
+            if(fs.pops.size()!=1||fs.pops[0]!=std::make_pair(fs.player,cam)||fs.stack!=gameStack||!FakeStack::has(fs.removed,cam)){
+                std::fprintf(stderr,"stop path '%s': pops=%zu stack=%zu\n",what,fs.pops.size(),fs.stack.size());CHECK(false);}
+        };
+        // Every stop path pops (kills MUTANT_SPECTATE_POP_RELEASE).
+        runStop("esc",[](Controller& c,FakeEnv& e,FakeStack&,LocalContext& l){e.nextInput={true,0,0};c.tick(l,{Target{2,0xd000,true,true,"Bob",poseAt(40,40,10,0),0}});});
+        runStop("range",[](Controller& c,FakeEnv&,FakeStack&,LocalContext& l){c.tick(l,{});});
+        runStop("body removed",[](Controller& c,FakeEnv&,FakeStack&,LocalContext&){c.beforeRemove({});});
+        runStop("private room",[](Controller& c,FakeEnv&,FakeStack&,LocalContext& l){Target t{2,0xd000,false,true,"Bob",poseAt(40,40,10,0),0};c.tick(l,{t});});
+        runStop("local gate",[](Controller& c,FakeEnv&,FakeStack&,LocalContext& l){LocalContext ev=l;ev.allowed=false;c.tick(ev,{Target{2,0xd000,true,true,"Bob",poseAt(40,40,10,0),0}});});
+        runStop("world change",[](Controller& c,FakeEnv&,FakeStack&,LocalContext& l){LocalContext w=l;w.porter=0x7000;c.tick(w,{Target{2,0xd000,true,true,"Bob",poseAt(40,40,10,0),0}});});
+        runStop("command",[](Controller& c,FakeEnv&,FakeStack&,LocalContext&){c.stop("command");});
+        runStop("shutdown",[](Controller&,FakeEnv&,FakeStack&,LocalContext&){});   // the destructor stops
+        runStop("driven by the game",[](Controller& c,FakeEnv&,FakeStack& f,LocalContext& l){
+            f.stomp=poseAt(1,2,3,0);Target t{2,0xd000,true,true,"Bob",poseAt(40,40,10,0),0};
+            for(unsigned i=0;i<OverrideTicks;++i){c.frame();c.tick(l,{t});}
+            CHECK(c.cameraOverridden()&&c.lastReason()=="camera driven by the game");});
+
+        // A camera of the game pushed over the mod's (an event of this game): the watch ends, only the mod's camera is
+        // popped and the game's stays on top (kills MUTANT_SPECTATE_COVERED and MUTANT_SPECTATE_POP_FOREIGN).
+        {
+            FakeEnv env;FakeStack fs;env.bodies[bob.body]=bob.pose;
+            Controller ctl(env.camApi(),env.inputGate(),env.hud(),1,[&](const std::string& l){env.logs.push_back(l);},fs.api());
+            LocalContext local{true,env.porter,true,false};
+            CHECK(ctl.watch(2,"Bob"));ctl.tick(local,{bob});
+            const uint64_t cam=ctl.cameraEntity();
+            fs.stack.push_back(0xe000);
+            ctl.tick(local,{bob});
+            CHECK(!ctl.active()&&!env.inputHeld&&ctl.lastReason()=="game camera took the view");
+            CHECK(fs.pops.size()==1&&fs.pops[0].second==cam);
+            CHECK((fs.stack==std::vector<uint64_t>{0xb000,0xa000,0xe000}));
+        }
+        // The mod's camera went with the world and the address now holds something else: nothing is popped or removed
+        // (kills MUTANT_SPECTATE_POP_GONE).
+        {
+            FakeEnv env;FakeStack fs;env.bodies[bob.body]=bob.pose;
+            Controller ctl(env.camApi(),env.inputGate(),env.hud(),1,[&](const std::string& l){env.logs.push_back(l);},fs.api());
+            LocalContext local{true,env.porter,true,false};
+            CHECK(ctl.watch(2,"Bob"));ctl.tick(local,{bob});
+            const uint64_t cam=ctl.cameraEntity();
+            fs.notOurs.push_back(cam);                       // same address on the stack, no longer the mod's entity
+            ctl.tick(local,{bob});
+            CHECK(!ctl.active()&&!env.inputHeld&&ctl.lastReason()=="camera lost");
+            CHECK(fs.pops.empty()&&fs.removed.empty()&&fs.stack.back()==cam&&ctl.pushed().popSkipped()==1);
+        }
+        // A push that does not leave the camera on top is refused: that camera (the mod's) is popped and removed, and
+        // the watch falls back to the free camera (kills MUTANT_SPECTATE_PUSH_TOP).
+        {
+            FakeEnv env;FakeStack fs;fs.pushBelow=true;env.bodies[bob.body]=bob.pose;
+            Controller ctl(env.camApi(),env.inputGate(),env.hud(),1,[&](const std::string& l){env.logs.push_back(l);},fs.api());
+            LocalContext local{true,env.porter,true,false};
+            CHECK(ctl.watch(2,"Bob"));ctl.tick(local,{bob});
+            CHECK(ctl.active()&&std::string(ctl.route())=="free"&&ctl.pushRefusal()=="push did not put the camera on top");
+            CHECK(fs.pops.size()==1&&fs.stack==gameStack&&fs.removed.size()==1&&!ctl.pushed().held()&&env.writeCalls>0);
+            ctl.stop("esc");
+            CHECK(fs.pops.size()==1);
+        }
+        // No plain camera to copy: the free fallback, nothing pushed.
+        {
+            FakeEnv env;FakeStack fs;fs.refuseMake=true;env.bodies[bob.body]=bob.pose;
+            Controller ctl(env.camApi(),env.inputGate(),env.hud(),1,[&](const std::string& l){env.logs.push_back(l);},fs.api());
+            LocalContext local{true,env.porter,true,false};
+            CHECK(ctl.watch(2,"Bob"));ctl.tick(local,{bob});
+            CHECK(ctl.active()&&std::string(ctl.route())=="free"&&ctl.pushRefusal()=="no plain camera to copy"&&fs.pushes==0);
+            ctl.stop("esc");
+            CHECK(fs.pops.empty()&&fs.stack==gameStack);
+        }
+        // Popped exactly once: a second pop does nothing, and a second watch pushes (and pops) a new camera
+        // (kills MUTANT_SPECTATE_POP_TWICE).
+        {
+            FakeStack fs;std::string why;
+            PushedCamera pc(fs.api(),nullptr);
+            CHECK(pc.push(fs.porter,poseAt(1,2,3,0),why)&&pc.held());
+            std::string again;CHECK(!pc.push(fs.porter,poseAt(1,2,3,0),again)&&again=="a camera is already pushed"&&fs.pushes==1);
+            CHECK(pc.pop("esc")&&!pc.held());
+            CHECK(!pc.pop("esc")&&fs.pops.size()==1&&fs.stack==gameStack);
+            CHECK(pc.push(fs.porter,poseAt(1,2,3,0),why));
+            CHECK(pc.pop("esc")&&fs.pops.size()==2&&fs.pops[0].second!=fs.pops[1].second&&fs.stack==gameStack);
+        }
     }
 
     std::printf("spectate tests passed\n");
