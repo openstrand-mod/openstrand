@@ -114,6 +114,7 @@ config names the server instead:
 | `group_pings` | B pings where this porter stands, L likes the nearest other player within 25 m, through the broadcast relay ("Pings and likes in group play", below); requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`. Off by default; the launcher does not write it yet |
 | `group_signals`, `group_shout` | the players near who are down, caught by BTs or calling out, told in the info log by name, and their blood and stamina on their tags; with `group_shout` a call within 80 m voiced on the caller's body ("Signals of the players near in group play", below); `group_signals` has the rule of `group_pings`, `group_shout` needs it. Off by default; the launcher does not write them yet |
 | `group_handover`, `handover_key` | H hands the cargo this porter holds to the nearest other player within 4 m, and takes what one offers him, the server deciding each step ("Handing cargo over in group play", below); requires `relay_mode` `"broadcast"`, `others`, `online_server`, `strand_token`, `game_thread` and `puppet_probe`. `handover_key`: another virtual-key code than H (not another co-op key). Off by default; the launcher does not write it yet |
+| `group_load` | The hand-over key next to another player's truck, bike or floating carrier loads the cargo held onto it, in its owner's game ("Loading cargo onto another player's vehicle", below); requires `group_handover` and `others_vehicles` or `others_carts`. Off by default; the launcher does not write it |
 | `group_rescue` | N gives a downed or caught player within 3 m a quarter of this porter's maximum blood, through the broadcast relay ("Blood for a downed or caught player", below); requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`. Off by default; the launcher does not write it yet |
 | `slot` | still required (0..15), but no port is bound from it |
 | refused without `peer` | `role` other than `none`, `peer_slot`, `bind`, `partner` other than `off`, `join_at_host` and every `share_*` setting that is on: they need the partner and would silently do nothing |
@@ -1064,6 +1065,58 @@ player's item …`, `CARGOSRV another player took it: removed record …`. Not c
 within the 3 s between reads (each keeps one), cargo of a world that is the server's going into the save (no way to
 leave it out is known yet), a crate's heading. `groupcargo.h`; tests `groupcargo_test.cpp`, mutants `LOSE_EARLY_TAKE`,
 `KEEP_TAKEN`, `FAR`; config mutant `CONFIG_GROUP_CARGO`; launcher mutant `GROUP_NO_CARGO`.
+
+## Loading cargo onto another player's vehicle (`group_load`, off by default; built 2026-11-21, not run in a game)
+
+A porter standing next to another player's truck, bike or floating carrier puts one of his cases onto it. The case
+leaves his load and is made in the owner's game, on the owner's real vehicle, once. With `"group_load": true` beside
+`group_handover` and `others_vehicles` or `others_carts` (`vehicleload.h`; the server's side `../world/README.md`,
+"Cargo handed over", loads):
+
+- **H** within 1.5 m of the outline of another player's vehicle as this game shows it (riding, parked where he got off,
+  or a cart he tows; within 2.5 m of its height): the case he holds (the same choice as a hand-over: a hand, the top of
+  the back, any case; never an order's case) is offered to be loaded onto it. "You load your cargo onto Bob's truck. H
+  again takes it back."; H again before it is taken withdraws it. The key is the hand-over key: an offer shown to him or
+  his own open hand-over comes first, then his open load or a vehicle next to him, then the nearest player (a hand-over;
+  another feature may route H to a downed player there).
+- The owner's game takes it without a key ("Ann loads cargo onto your vehicle."), naming his own carrier of that kind
+  nearest the offer's place within 15 m (never one his game draws for another player), else his own place.
+- The server's steps are the hand-over's: the giver's game takes the case out of his load (DeleteBaggage) and says
+  `released`; the owner's game makes it with CreateBaggage where the giver stood, beside the vehicle, says `received`
+  once the record is there, then asks the game to load it (game_offsets.md, "Loading another player's vehicle": the
+  game's own fit test first, then a kind-1 request with the record's index, the carrier's id and its slot type; never
+  the repacking flag, so none of the owner's cases is moved).
+- Loaded only when the record says so: its holder slot's carrier is the vehicle's (read back within 4 s). "Ann's cargo
+  is on your vehicle." Otherwise (does not fit, no carrier found, the load call differs from the pinned build, or the
+  record does not show it) the case stays beside the vehicle, an ordinary crate he loads himself: "Ann's cargo did not
+  fit: it is beside your vehicle." This is the hand-over's lesson (2026-11-21): a call that seems to work is not counted
+  until the record is read.
+
+Timeouts, drop-outs and restarts are the hand-over's table above (a void after the removal puts the case back at the
+giver's feet; a released load waits a week on the server and is made at the owner's next start, onto the carrier named
+at the accept). Not covered: loading onto a vehicle whose owner is not shown here (his presence carries the vehicle);
+taking cargo off another player's vehicle; the case's condition (a new case of the same item); which slot of a truck the
+mod picks (the first that is not a passenger seat: logged as `LOAD own carrier ID type T slots ... -> slot S` for a
+live check).
+
+Log lines: `LOAD on: ...`, `LOAD offer REF item HASH (record N) onto RELAYID's vehicle|cart kind K (NAME)`, `LOAD offer
+REF is ID`, `LOAD accept ID from NAME onto vehicle|cart carrier C slot S`, `LOAD own carrier ...`, `LOAD ID: removing
+record N`, `LOAD ID: removed, released`, `LOAD handed ID`, `LOAD ID: making item HASH beside the vehicle|cart`, `LOAD
+ID: made as record N, received`, `LOAD ID: loading record N onto carrier C slot S`, `LOAD record N carrier C slot S:
+load asked | does not fit (the game's own test), left beside it | the carrier or its slot is gone`, `LOAD ID: record N
+is on carrier C`, `LOAD ID: record N not on carrier C, left beside it`, `LOAD the game's load call is not used (...)`.
+The status has `group_load` (`on`, `offered`, `handed`, `kept`, `restored`, `refused`, `accepted`, `received`,
+`loaded`, `beside`, `under_way`; in the fake world also `onto`, the fake records on a carrier).
+
+Tests: `vehicleload_test.cpp`: the outline (beside, behind, turned, height, the nearest, a bike's smaller one), the
+owner's carrier, the request's bytes, and whole loads of stand-in games against the server's own `world/handover.h`
+(loaded once and read back; a carrier that refuses it; none found; a removal that never happens; a make that makes
+nothing, then the owner's game started again; the giver gone; taken back; an offer not his or with cargo off), mutants
+`LOAD_REACH`, `LOAD_BLIND`, `LOAD_RECEIVED_EARLY`, `LOAD_RELEASE_EARLY`, `LOAD_ACCEPT_ANY`; the config rule in `unit.cpp`
+(`CONFIG_GROUP_LOAD`); and `test_vehicleload_group.py`: four fake-world games through the real `coop-world`: Bob rides
+a truck, Ann beside it loads a crate onto it (not handed to Bob 2.5 m away), it is on his carrier once; his truck full,
+her second crate is beside it; Cee near is never part of it; Dee's H with no vehicle near reaches the hand-over. The
+mutant build `fake-vehicleload-group.so` (a load counted without reading the record) fails it. Not run in a game.
 
 ## Handing cargo over in group play (`group_handover`, off by default; built 2026-11-20, not run in a game)
 

@@ -1145,6 +1145,17 @@ accept needs `cargo` on; one under way finishes when it is turned off. The world
 `HANDOVER_FAR`, `HANDOVER_VOID_RELEASE`, `HANDOVER_FOREVER`, `HANDOVER_SAVE_LOST`, `HANDOVER_OFF`, `HANDOVER_TOKEN`,
 `HANDOVER_OWN`, `HANDOVER_REF`.
 
+**Loads onto another player's vehicle** (`../mod/README.md`, "Loading cargo onto another player's vehicle") are
+hand-overs with a destination: the offer adds `"dest":"vehicle"` (a truck or bike) or `"dest":"cart"` (a floating
+carrier) and must name the vehicle's owner in `to` (400 without). Only his game accepts, with the same `dest` (409
+otherwise; a hand-over's accept on a load and a load's accept on a hand-over are refused alike), the place of his vehicle
+as his game reads it (within 15 m of the offer's place and the same area, 403 farther) and `"carrier":N`, the id of his
+carrier it goes onto (0: none found); the server keeps it as `onto`, and an accept said again with another carrier is
+refused (409 `handover-loaded`: one case, one vehicle). Offers, reads and answers carry `dest` and `onto`; the world file
+keeps both. The rule `cargo` decides new loads as it decides hand-overs. The steps after the accept are the hand-over's.
+Tests: `handover_test.cpp` `loads()`; mutants `LOAD_ANYONE` (a load without its owner named), `LOAD_TWICE` (a second
+carrier taken), `LOAD_FAR` (the owner's vehicle far), `LOAD_OFF` (a load past `cargo` off).
+
 ### Shared lockers
 
 The policy setting `lockers` (`on` in the friends and public presets, `off` in solo). Unlike cargo set down, this is the

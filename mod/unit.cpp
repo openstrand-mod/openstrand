@@ -153,7 +153,14 @@ int main() {
       assert(refused(withKeys(relayed,"\"group_handover\":true")));                                                   // no server
       assert(refused(withKeys(withKeys(o,"\"online_server\":\"http://10.1.2.3:49100/w77/auth/ds\",\"strand_notices\":true,\"strand_token\":\"abcDEF123\""),"\"group_handover\":true")));   // no relay
       assert(refused(withKeys(served,"\"handover_key\":71"))&&refused(withKeys(served,"\"group_handover\":true,\"handover_key\":0")));
-      assert(refused(withKeys(served,"\"group_handover\":true,\"handover_key\":74"))&&refused(withKeys(served,"\"group_handover\":1")));}   // J: the passenger key
+      assert(refused(withKeys(served,"\"group_handover\":true,\"handover_key\":74"))&&refused(withKeys(served,"\"group_handover\":1")));   // J: the passenger key
+      // Loading onto another player's vehicle (vehicleload.h): off by default; with the hand-over and his vehicles or carts shown.
+      assert(!mod::parseConfig(withKeys(served,"\"group_handover\":true,\"others_vehicles\":true")).groupLoad);
+      assert(mod::parseConfig(withKeys(served,"\"group_handover\":true,\"others_vehicles\":true,\"group_load\":true")).groupLoad);
+      assert(mod::parseConfig(withKeys(served,"\"group_handover\":true,\"others_carts\":true,\"group_load\":true")).groupLoad);
+      assert(refused(withKeys(served,"\"group_handover\":true,\"group_load\":true")));                          // nothing of theirs shown
+      assert(refused(withKeys(served,"\"others_vehicles\":true,\"group_load\":true")));                         // no hand-over
+      assert(refused(withKeys(served,"\"group_handover\":true,\"others_vehicles\":true,\"group_load\":1")));}
      // Blood for a downed or caught player (rescue.h): the same conditions as pings.
      assert(!mod::parseConfig(relayed).groupRescue&&mod::parseConfig(withKeys(relayed,"\"group_rescue\":true")).groupRescue);
      assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_rescue\":true")));   // pairs
