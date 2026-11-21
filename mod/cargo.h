@@ -23,8 +23,10 @@ namespace mod::cargo {
 // mission: +b0, the order it belongs to (0 = none); unit: +dc, which of the order's cargo units it is. For order cargo
 // only: item = the item's own hash (item +34; +c8 then holds the order's name for the case), type = +104 (1 main or
 // sub order, 2 standard), flags = +204, flags2 = +208, life = +30, +34 (the case's two condition values).
+// def: +28, the item's DSGameBaggageListItem; caseType: its TypeOfCase (+0x3b), read only where it is needed (NoCase: not read).
+constexpr uint8_t NoCase=0xff;
 struct Record { uint64_t slot=0; uint32_t state=0, hash=0; std::array<double,3> position{}; uint32_t holder=0, index=0; uint64_t mission=0; uint8_t unit=0;
-                uint32_t item=0; uint8_t type=0; uint32_t flags=0, flags2=0; float life[2]{}; };
+                uint32_t item=0; uint8_t type=0; uint32_t flags=0, flags2=0; float life[2]{}; uint64_t def=0; uint8_t caseType=NoCase; };
 //   // game axes, z up;
 // holder = +1c (candidate); index = position in the manager's array (what DeleteBaggage takes)
 constexpr uint8_t InWorld=1,OnPorter=2;
@@ -33,6 +35,15 @@ inline uint8_t location(const Record& r){return uint8_t(r.state>>8);}
 // president's corpse (story cargo), 0 on equipped gear (live 2026-11-07). Only kind 7 is shared: a story item copied to
 // the partner, or deleted there because one was picked up here, could break either story.
 constexpr uint8_t SharedKind=7;
+// The kind byte is the record's EDSBaggage2Category (static 2026-11-21: 0 Private, 1 SamMission, ..., 5 FriendlyMule,
+// 7 DynamicOffline, ...): PrivateKind is the porter's own gear (equipped or carried).
+constexpr uint8_t PrivateKind=0;
+// DSGameBaggageListItem +0x3b TypeOfCase (EDSGameBaggageListItem_BaggageCaseType, static 2026-11-21): 0 Normal,
+// 1 LiquidOnly, 2 Weapon, 3 Item, 4 Equipment, 5 BBPod, 6 BodyBag, 7 Dummy, 8 Handcuffs, 9 Material, 10 Cart,
+// 11 ConstractionMachine (the PCC), 12 Ladder, 13 Delicate, 14 Rope (the climbing anchor), 15 Vehicle, 16 LivingThing,
+// 17 SmallDelicate, 18 ToxicGas.
+constexpr uint64_t CaseTypeInItem=0x3b;
+constexpr uint8_t CaseWeapon=2,CaseItem=3,CaseEquipment=4,CaseMachine=11,CaseLadder=12,CaseRope=14;
 inline uint8_t kind(const Record& r){return uint8_t(r.state);}
 // Every record in use. Empty when the manager is absent or does not look like one (wrong vtable).
 // The game scans 0x1e98 records (0x2c55180) and a late save used records past 511 (live 2026-11-09: index 557).

@@ -85,7 +85,52 @@ def handover(library,world):
         oracle('Nobody is near enough to hand cargo to.' in got['Dee']['notices_shown'] and h['Dee']['offered']==0,('nobody near Dee',got['Dee']['notices_shown']))
         oracle('HANDOVER offer ' in text['Ann'] and 'HANDOVER handed ' in text['Ann'] and 'HANDOVER received ' in text['Bob'],('the logs',text['Ann'][-1500:],text['Bob'][-1500:]))
 
-PROPERTIES=dict(handover=handover)
+LADDER,KIT=0x5a5a,0x6b6b
+def equipment(library,world):
+    """His own gear: Ann carries a ladder (gear of case type 12) under a blood bag (gear of case type 3, an item) on her
+    back, Bob stands 3 m from her. Ann's H offers the ladder (the item stays); Bob's H: the ladder leaves her load and is
+    set down at his feet, once; her H again: the item stays with her."""
+    with tempfile.TemporaryDirectory() as folder:
+        root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM)
+        before=os.environ.get('XDG_STATE_HOME');states={};games=[];server=None
+        try:
+            os.environ['XDG_STATE_HOME']=str(root/'state-world')
+            (root/'server').mkdir();server=Server(world,root/'server',port,relay)
+            for name,at,player in [('Ann',(10,20,30),1),('Bob',(13,20,30),2)]:
+                server.sign_in(name);token=server.notice_token(name)
+                states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
+                games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'group_handover':True,'strand_notices':True,'strand_token':token,
+                                                                         'online_server':'http://127.0.0.1:%d/%s/k/%s/auth/ds'%(port,strand.PREFIX,name.lower())}))
+            a,b=games
+            for g in games:g.lib.mod_test_hand_set.argtypes=[c.c_char_p];g.lib.mod_test_hand_set.restype=c.c_int
+            oracle(a.lib.mod_test_hand_set(b'%dg12@1,%dg3@1'%(LADDER,KIT))==1,'the fake load')
+            broadcast_oracle(run(games,15,lambda:all(others(g.status())['bodies']==1 for g in games)),('the games never saw each other',[others(g.status()) for g in games]))
+            oracle(run(games,10,lambda:all(hand(g.status())['on'] for g in games)),('hand-over on',[hand(g.status()) for g in games]))
+            run(games,2)   # each shown to the other
+            press(a,'key H 250\nwait 250\n')
+            oracle(run(games,10,lambda:'Ann offers you cargo: press H to take it.' in b.status()['notices_shown']),('Bob never told',[hand(g.status()) for g in games]))
+            press(b,'key H 250\nwait 250\n')
+            oracle(run(games,20,lambda:hand(a.status())['handed']==1 and hand(b.status())['received']==1),('never handed over',[hand(g.status()) for g in games]))
+            run(games,2)
+            press(a,'key H 250\nwait 250\n')
+            run(games,10,lambda:any('stays with you' in n for n in a.status()['notices_shown']))
+            got={g.name:g.status() for g in games}
+        finally:
+            for g in games:g.close()
+            if server:server.stop()
+            if before is None:os.environ.pop('XDG_STATE_HOME',None)
+            else:os.environ['XDG_STATE_HOME']=before
+        text={}
+        for name,state in states.items():
+            files=logs(state,'game');oracle(len(files)==1,('one game log',name,files))
+            text[name]=files[0].read_text(encoding='utf-8');verify_chain(files[0])
+        h={n:hand(s) for n,s in got.items()}
+        oracle(h['Ann']['load']==[KIT] and h['Bob']['load']==[] and h['Bob']['ground']==[LADDER] and h['Ann']['ground']==[],('the ladder at Bob\'s feet, the item kept',h))
+        oracle(h['Ann']['offered']==1 and h['Ann']['handed']==1 and h['Bob']['received']==1,('the counts',h))
+        oracle('HANDOVER gear chosen: item %d record 1 case type 12'%LADDER in text['Ann'],('the gear chosen',text['Ann'][-1500:]))
+        oracle(any(n.startswith('This item stays with you') for n in got['Ann']['notices_shown']),('the item stays',got['Ann']['notices_shown']))
+
+PROPERTIES=dict(handover=handover,equipment=equipment)
 if __name__=='__main__':
     world=str(Path(sys.argv[1]).resolve())
     if len(sys.argv)==4:
@@ -93,7 +138,8 @@ if __name__=='__main__':
     else:
         for name,check in PROPERTIES.items():check(ROOT/'build/fake.so',world)
         # The mutant: the giver's game never takes the item out of its load.
-        r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake-handover-group.so'),'handover'],capture_output=True,text=True,timeout=300)
-        assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-handover-group.so',r.returncode,r.stderr[-800:])
-        print('KILLED fake-handover-group.so')
-        print('Cargo handed over in group play (fake world through coop-world): offered to the nearest, taken once, the order case kept, nobody far')
+        for prop in PROPERTIES:
+            r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake-handover-group.so'),prop],capture_output=True,text=True,timeout=300)
+            assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-handover-group.so',prop,r.returncode,r.stderr[-800:])
+            print('KILLED fake-handover-group.so',prop)
+        print('Cargo handed over in group play (fake world through coop-world): offered to the nearest, taken once, the order case kept, nobody far; a ladder handed over, an item kept')

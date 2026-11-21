@@ -2,6 +2,7 @@
 // the status component's reader, the lines and voices told of the players near, and each player's tag text.
 #include "groupsignals.h"
 #include "testmode.h"
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -102,7 +103,23 @@ int main(){
         a.stamina=35;CHECK(tags.text(11,t+500,u"Ann",&a)==u"Ann  B90 S40"&&tags.text(11,t+2000,u"Ann",&a)==u"Ann  B90 S35");
         tags.keep({11});CHECK(tags.size()==1);
     }
+    {   // Markers on the players near who need help: down (a down mark), else caught (a caught mark), at his place, for as
+        // long as the flag holds; none for himself, one not shown, beyond reach or of unknown distance.
+        auto at=[](Seen s,double x,double y,double z){s.at={x,y,z};return s;};
+        std::vector<Seen> v{at(seen(2,"Ann",ds::Down),10,20,30),at(seen(3,"Bob",ds::Caught),40,50,60),at(seen(4,"Cee",ds::Down|ds::Caught),1,2,3),
+                            at(seen(5,"Dee",0),7,7,7),at(seen(6,"Eve",ds::Down,10,false),8,8,8),at(seen(7,"Fay",ds::Down,301),9,9,9),
+                            at(seen(8,"Gus",ds::Caught,-1),9,9,9),at(seen(1,"Me",ds::Down),0,0,0),at(seen(9,"Hal",ds::Call),5,5,5)};
+        auto m=helpMarks(1,v);
+        CHECK(m.size()==3);
+        CHECK(m.size()==3&&m[0].id==mod::hudmarkers::helpId(2,false)&&m[0].x==10&&m[0].y==20&&m[0].z==30);
+        CHECK(m.size()==3&&m[1].id==mod::hudmarkers::helpId(3,true)&&m[1].x==40&&(m[1].id>>48)==mod::hudmarkers::HelpCaughtTag);
+        CHECK(m.size()==3&&m[2].id==mod::hudmarkers::helpId(4,false)&&(m[2].id>>48)==mod::hudmarkers::HelpDownTag);   // down and caught: down
+        CHECK(mod::hudmarkers::ownId(m[0].id)&&mod::hudmarkers::helpId(2,false)!=mod::hudmarkers::helpId(2,true));
+        v[0].flags=0;v[1].flags=0;v[2].flags=ds::Caught;   // Ann up, Bob free, Cee still held: only Cee's, now caught
+        m=helpMarks(1,v);CHECK(m.size()==1&&m[0].id==mod::hudmarkers::helpId(4,true));
+        v[2].at={std::nan(""),0,0};CHECK(helpMarks(1,v).empty());
+    }
     if(failures)return 1;
-    std::puts("groupsignals: the gauges in presence, the sender, the reader, the lines and voices of the players near, the tags");
+    std::puts("groupsignals: the gauges in presence, the sender, the reader, the lines and voices of the players near, the tags, the help marks");
     return 0;
 }

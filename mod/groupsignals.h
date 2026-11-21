@@ -15,9 +15,14 @@
 //            "off balance" in bit 7 of each. GaugeSender keeps them steady (a percent moves by Step or more, a state
 //            after HoldMs); vitalsOf reads them back, and Tags paces each player's tag text (signals.h label, LabelPacer).
 //
+//   help     a player near who is down or caught gets a HUD marker of its own on him (hudmarkers.h, a third set with the
+//            game's "fainted" or "restrained" MULE icon) for as long as his presence says so: helpMarks, each tick.
+//
 // The bodies' poses for down, caught and resting are others.h drive (the same flags), not here.
+#include "hudmarkers.h"
 #include "notice.h"
 #include "signals.h"
+#include <array>
 #include <cstdint>
 #include <deque>
 #include <map>
@@ -55,7 +60,7 @@ signals::Raw readGauges(const discovery::Sampler&,uint64_t status);
 // ---- Flags of the players near --------------------------------------------------------------------------------------
 // One other player as this game shows him this tick: shown (his presence arrives, he is not in a private room or
 // cutscene, this game is not gated), his presence flags, how far he is (metres; < 0 when not known).
-struct Seen { uint64_t id=0;std::string name;bool shown=false;uint16_t flags=0;double metres=-1; };
+struct Seen { uint64_t id=0;std::string name;bool shown=false;uint16_t flags=0;double metres=-1;std::array<double,3> at{}; };   // at: game axes (z up)
 struct Line { notice::Kind kind=notice::Kind::Down;uint64_t id=0;std::string name; };
 struct Step { std::vector<Line> lines;std::vector<uint64_t> voices; };
 class Watch {
@@ -78,6 +83,12 @@ private:
     static bool room(std::deque<uint64_t>&,size_t most,uint64_t now);
     std::map<uint64_t,Player> players_;std::deque<uint64_t> lines_,voices_;uint64_t dropped_=0;
 };
+// ---- Markers on the players near who need help ----------------------------------------------------------------------
+// The HUD marks for this tick: one for each other player shown here within Watch::NoticeMetres whose presence says Down
+// (a "down" mark) or else Caught (a "caught" mark), at his place (game axes); none for `self`, a player not shown, one
+// beyond reach or of unknown distance, or a place that is not finite. Nothing is remembered: a mark goes with the flag.
+// Ids: hudmarkers::helpId (a tag per state, 48 bits of the player id), so the HUD restyles each with its state's icon.
+std::vector<mod::hudmarkers::Mark> helpMarks(uint64_t self,const std::vector<Seen>&);
 // Each player's tag text (signals.h label: "Ann  B90 S40 heavy"), a new text at most every LabelPacer::GapMs; players
 // not kept are forgotten.
 class Tags {

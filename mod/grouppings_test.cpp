@@ -45,6 +45,41 @@ int main(){
         CHECK(pingLine("Bea",2340)==u"Bea pinged a place 2.3 km away."&&pingLine("",-1)==u"A player pinged a place.");
         CHECK(pingLine("<b>Cy</b>",10).find(u'<')==std::u16string::npos);
         Serials s(0xffffffffu);CHECK(s.next()==0xffffffffu&&s.next()==1);Serials z(0);CHECK(z.next()==1);}
+    {   // The ping key: a tap pings here on release, a hold (500 ms) where he looks, once, while still held; 1 s apart.
+        using K=PingPress::Kind;PingPress k;const uint64_t t=900000;
+        CHECK(k.tick(true,t)==K::None&&k.holding()&&k.tick(true,t+200)==K::None&&k.tick(false,t+250)==K::Here&&!k.holding());
+        CHECK(k.tick(true,t+2000)==K::None&&k.tick(true,t+2000+AimHoldMs-1)==K::None&&k.holding());
+        CHECK(k.tick(true,t+2000+AimHoldMs)==K::Aimed&&!k.holding()&&k.tick(true,t+2900)==K::None&&k.tick(false,t+3000)==K::None);
+        CHECK(k.tick(true,t+3100)==K::None&&k.tick(false,t+3200)==K::None);   // 700 ms after the aimed ping: none
+        CHECK(k.tick(true,t+3500)==K::None&&k.tick(false,t+3600)==K::Here);   // 1.1 s after it
+        CHECK(k.tick(true,t+3700)==K::None&&k.tick(false,t+3800)==K::None);
+        CHECK(k.tick(false,t+9000)==K::None);}
+    {   // Where he looks: the camera 4 m behind and 2 m above the porter, pitched down 5.7 degrees: the ray meets his
+        // ground 20.1 m from the camera (16 m beyond him, at y 216). The forward row may be any row, of either sign.
+        const std::array<double,3> porter{100,200,30},cam{100,196,32};
+        const double c=0.995037,s=0.0995037;
+        std::array<float,9> ry{1,0,0, 0,float(c),float(-s), 0,float(s),float(c)};   // forward = row 2 (+Y)
+        auto a=aim(cam,ry,porter);
+        CHECK(a&&!a->clamped&&a->axis==2&&std::abs(a->at[0]-100)<0.01&&std::abs(a->at[1]-216)<0.05&&a->at[2]==30&&std::abs(a->metres-16)<0.05);
+        std::array<float,9> rz{1,0,0, 0,float(-s),float(-c), 0,float(-c),float(s)};    // forward = minus row 3
+        auto b=aim(cam,rz,porter);CHECK(b&&b->axis==-3&&std::abs(b->at[1]-216)<0.05);
+        // Looking level or up, or down but landing beyond the reach: the point at the reach along his heading.
+        std::array<float,9> level{1,0,0, 0,1,0, 0,0,1};
+        auto l=aim({100,196,30.5},level,porter);CHECK(l&&l->clamped&&std::abs(l->at[1]-(200+AimReachMetres))<1e-6&&l->at[2]==30);
+        std::array<float,9> shallow{1,0,0, 0,0.99999f,-0.0044721f, 0,0.0044721f,0.99999f};
+        auto f=aim({100,196,32},shallow,porter);CHECK(f&&f->clamped&&f->metres==AimReachMetres);
+        auto n=aim({100,196,32},shallow,porter,1000);CHECK(n&&!n->clamped&&n->metres>400);
+        // Not a camera near him, not one at all, or nothing pointing at him: no place.
+        CHECK(!aim({100,100,32},ry,porter)&&!aim(porter,ry,porter));
+        std::array<float,9> bad=ry;bad[4]=3;CHECK(!aim(cam,bad,porter));
+        bad=ry;bad[0]=std::nanf("");CHECK(!aim(cam,bad,porter));
+        std::array<float,9> side{0,1,0, 0,0,1, 1,0,0};   // rows: +Y, +Z, +X; the porter ahead along +Y is row 1
+        auto sd=aim(cam,side,porter);CHECK(sd&&sd->axis==1);
+        std::array<float,9> away{1,0,0, 0,0,1, 0,-1,0};   // looking along -Y? row 3 is -Y: its minus points at him
+        auto aw=aim(cam,away,porter);CHECK(aw&&aw->axis==-3);
+        // No row within 45 degrees of him (every row 54.7 degrees off): not looking at him.
+        std::array<float,9> across{0.7071068f,0.5773503f,0.4082483f, -0.7071068f,0.5773503f,0.4082483f, 0,0.5773503f,-0.8164966f};
+        CHECK(!aim({100,196,30},across,porter));}
     if(failures){std::fprintf(stderr,"%u grouppings oracle failures\n",failures);return 1;}
     std::puts("grouppings oracles passed");return 0;
 }

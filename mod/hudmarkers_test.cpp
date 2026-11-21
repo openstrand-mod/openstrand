@@ -80,6 +80,19 @@ int main(){
         CHECK(f[0].key==far[0].id&&f[0].at[0]==50&&f[0].at[2]==10+NameHeight&&f[2].at[0]==200);
         CHECK(farNames(np,far,1).size()==1&&farNames(np,far,99).size()==MaxFarNames&&farNames(np,far,0).empty());
     }
+    // A player who needs help: his own tag per state, the mod's, and his state's icon whatever the source.
+    {
+        const uint64_t d=helpId(42,false),c=helpId(42,true);
+        CHECK((d>>48)==HelpDownTag&&(c>>48)==HelpCaughtTag&&(d&0xffffffffffffull)==(c&0xffffffffffffull)&&helpId(43,false)!=d);
+        CHECK(ownId(d)&&ownId(c)&&!ownId(0x4d50000000000001ull)&&!ownId(1));
+        CHECK(lookOf(d,0x98,NoIcon)==DownIcon&&lookOf(c,0x98,NoIcon)==CaughtIcon&&lookOf(c,0x98,0x01)==CaughtIcon);
+        CHECK(lookOf(0x5047000000000001ull,0x98,NoIcon)==0x98&&lookOf(0x4855000000000001ull,0x98,0x01)==0x01);
+        CHECK(safeSource(DownIcon)&&safeSource(CaughtIcon)&&scaleAlias(DownIcon)==DownIcon&&scaleAlias(CaughtIcon)==CaughtIcon);
+        // The slot of a help mark is restyled once after each assignment, then not again; its state's change is a new id.
+        Restyle r;SlotState s;s.kind=0x98;s.state=SlotAssigned;s.id=d;s.index=3;
+        CHECK(r.due(5,s,0x98,DownIcon,10));r.done(5,s,0x98,DownIcon,10);CHECK(!r.due(5,s,0x98,DownIcon,11));
+        s.id=c;CHECK(r.due(5,s,0x98,CaughtIcon,12));
+    }
     if(failures){std::fprintf(stderr,"%u hudmarkers oracle failures\n",failures);return 1;}
     std::puts("hudmarkers oracles passed");return 0;
 }

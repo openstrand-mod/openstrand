@@ -9,7 +9,10 @@
 //   likeTarget  whom the like key gives a like: the nearest other player shown here within LikeRangeMetres;
 //   LikeGate    whether a like that arrived is given: each (sender, serial) once, at most PerSenderPerMinute from one
 //               sender and the partner path's cap for all (likes.h Receiver: one a second, ten a minute);
-//   pingLine    the info-log line that names the sender.
+//   pingLine    the info-log line that names the sender;
+//   PingPress   the ping key: a tap pings where the porter stands, a hold (AimHoldMs) where the player looks;
+//   aim         where the player looks: along the HUD's camera (hudmarkers.h Camera) to the porter's ground height, at
+//               most AimReachMetres from him (the server takes a ping's place within 300 m of where it has the sender).
 #include "hudmarkers.h"
 #include "likes.h"
 #include <array>
@@ -56,6 +59,31 @@ private:
 // "Ann pinged a place 120 m away." ("here" within 5 m; no distance when not known: metres < 0). The name is cleaned
 // like the name tag's; "A player" without one.
 std::u16string pingLine(const std::string& name,double metres);
+// ---- A ping where the player looks -----------------------------------------------------------------------------------
+constexpr uint64_t AimHoldMs=500;          // the ping key held this long pings where the player looks
+constexpr double AimReachMetres=290;       // the server's 300 m (core broadcast.h PingReachMetres), less a margin for a late place
+// The ping key, one press at a time: Here when it is let go before AimHoldMs, Aimed once when it has been held that long
+// (while still held), nothing else; a ping at most every KeyEdge::Cooldown (1 s, as before). holding(): the key is down
+// and no ping was given for this press yet (the camera is wanted).
+class PingPress {
+public:
+    enum class Kind:uint8_t{None,Here,Aimed};
+    static constexpr uint64_t CooldownMs=1000;
+    Kind tick(bool down,uint64_t now);
+    bool holding() const {return down_&&!fired_;}
+private:
+    bool down_=false,fired_=false,ever_=false;uint64_t since_=0,last_=0;
+    Kind fire(Kind,uint64_t now);
+};
+// Where the player looks, in game axes (z up): the camera's place and rotation as the HUD has them (rows), the porter's
+// place. The camera's forward is the row (either sign) that points most nearly at the porter (a third-person camera
+// looks at him; within 45 degrees), so no axis convention is assumed. Its ray meets the porter's ground height
+// (the plane of his feet: the terrain under the point is not read) when it points down and lands within `reach` of him;
+// else the point is `reach` from him along the ray's heading, at his height (clamped). Nothing when the camera is not one
+// (a row not of unit length, not finite), is not near the porter (over 50 m or under 0.3 m: a cutscene or the map), or
+// no row points at him.
+struct Aim { std::array<double,3> at{}; int axis=0; bool clamped=false; double metres=0; };   // axis: +-1..3, the row used
+std::optional<Aim> aim(const std::array<double,3>& camera,const std::array<float,9>& rows,const std::array<double,3>& porter,double reach=AimReachMetres);
 // Serial numbers for this porter's signals: never 0, starting from a base (so a restarted game does not repeat the
 // serials the others remember).
 class Serials {

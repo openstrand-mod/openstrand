@@ -46,6 +46,10 @@ struct Game {
         std::vector<Near> near;for(auto* o:others)near.push_back({o->relay,o->at,true,o->name});
         handle(s,desk.press(choose(std::nullopt,records),nearest(at,near),at,1,s.ms));}
     size_t actsOf(Act::Kind k) const {size_t n=0;for(auto& a:acts)n+=a.kind==k;return n;}
+    void pressCarried(Server& s,std::vector<Game*> others,const std::vector<mod::carry::Item>& carried){
+        std::vector<Near> near;for(auto* o:others)near.push_back({o->relay,o->at,true,o->name});
+        handle(s,desk.press(choose(carried,records),nearest(at,near),at,1,s.ms));}
+    bool has(uint32_t index) const {for(auto& r:records)if(r.index==index)return true;return false;}
 };
 static void run(Server& s,std::vector<Game*> games,unsigned steps,uint64_t stepMs=250){for(unsigned i=0;i<steps;++i){s.ms+=stepMs;for(auto* g:games)g->pump(s);}}
 static void choosing(){
@@ -61,6 +65,27 @@ static void choosing(){
     c=choose(std::vector<mod::carry::Item>{item(6,1,0,0),item(2,14,0,0)},recs);CHECK(c.refused);   // a record in the world; a gear slot
     c=choose(std::vector<mod::carry::Item>{},recs);CHECK(c.refused&&std::string(c.refused)=="You carry no cargo to hand over.");
     c=choose(std::nullopt,recs);CHECK(!c.refused&&c.index==3);
+    // His own gear (kind 0): a weapon, a PCC, a ladder or a climbing anchor, from the back, an arm, the waist or a carrier;
+    // not from a hand, not when the carrier chain is not readable, and no other gear (an item, equipment, unknown).
+    auto gear=[](uint32_t index,uint32_t hash,uint8_t type){auto r=record(index,hash,mod::cargo::OnPorter,mod::cargo::PrivateKind);r.caseType=type;return r;};
+    std::vector<mod::cargo::Record> kit={gear(21,31,mod::cargo::CaseLadder),gear(22,32,mod::cargo::CaseItem),gear(23,33,mod::cargo::CaseWeapon),
+                                         gear(24,34,mod::cargo::CaseMachine),gear(25,35,mod::cargo::CaseRope),gear(26,36,mod::cargo::NoCase),gear(27,37,mod::cargo::CaseEquipment)};
+    CHECK(equipment(mod::cargo::CaseLadder)&&equipment(mod::cargo::CaseWeapon)&&equipment(mod::cargo::CaseMachine)&&equipment(mod::cargo::CaseRope));
+    CHECK(!equipment(mod::cargo::CaseItem)&&!equipment(mod::cargo::CaseEquipment)&&!equipment(mod::cargo::NoCase)&&!equipment(0));
+    for(uint32_t i:{21u,23u,24u,25u})for(uint8_t slot:{1,2,5,8,9}){
+        c=choose(std::vector<mod::carry::Item>{item(i,slot,0,0)},kit);CHECK(!c.refused&&c.index==i&&c.gear);}
+    c=choose(std::vector<mod::carry::Item>{item(22,1,0,0)},kit);CHECK(c.refused&&std::string(c.refused).find("stays with you")!=std::string::npos);
+    c=choose(std::vector<mod::carry::Item>{item(26,1,0,0)},kit);CHECK(c.refused);
+    c=choose(std::vector<mod::carry::Item>{item(27,1,0,0)},kit);CHECK(c.refused);
+    c=choose(std::vector<mod::carry::Item>{item(21,6,0,0)},kit);CHECK(c.refused&&std::string(c.refused).find("on your back")!=std::string::npos);   // in a hand
+    c=choose(std::vector<mod::carry::Item>{item(23,7,0,0)},kit);CHECK(c.refused);
+    c=choose(std::vector<mod::carry::Item>{item(23,10,0,0)},kit);CHECK(c.refused&&std::string(c.refused)=="You carry no cargo to hand over.");   // a weapon slot: not cargo
+    c=choose(std::nullopt,kit);CHECK(c.refused);   // where it is is not known
+    c=choose(std::vector<mod::carry::Item>{item(22,1,0,1),item(21,1,0,0),item(3,7,0,0)},[&]{auto v=kit;v.push_back(record(3,13));return v;}());
+    CHECK(!c.refused&&c.index==3&&!c.gear);   // the hand's cargo first
+    c=choose(std::vector<mod::carry::Item>{item(22,1,0,1),item(21,1,0,0)},kit);CHECK(!c.refused&&c.index==21&&c.gear);   // under the refused item
+    auto order=gear(28,38,mod::cargo::CaseLadder);order.mission=5;c=choose(std::vector<mod::carry::Item>{item(28,1,0,0)},std::vector<mod::cargo::Record>{order});
+    CHECK(c.refused&&std::string(c.refused).find("order")!=std::string::npos);
     // Whom: the nearest shown player within reach.
     std::vector<Near> near={{2,{3,0,0},true,"Bob"},{3,{1,0,0},false,"Cee"},{4,{2,0,0},true,"Dee"},{5,{4.5,0,0},true,"Eve"}};
     auto n=nearest({0,0,0},near);CHECK(n&&n->id==4&&n->name=="Dee");
@@ -192,8 +217,33 @@ static void courier(){
     }
     CHECK(posted.size()==2&&posted[0]==R"({"op":"withdraw","id":"h1"})");
 }
+// Gear: Ann's ladder on her back (record 5) and another in her hand (record 9, the same item). The one offered is the
+// one taken out of her load; when it is not found as offered (moved, or her mod started again), nothing is taken and
+// nothing handed over: never the other ladder.
+static void gear(){
+    const uint32_t Ladder=0x5a5a;
+    auto ladder=[&](uint32_t index){auto r=record(index,Ladder,mod::cargo::OnPorter,mod::cargo::PrivateKind);r.caseType=mod::cargo::CaseLadder;return r;};
+    auto item=[](uint32_t index,uint8_t slot){mod::carry::Item i;i.index=index;i.slot=slot;return i;};
+    {   Server s;Game ann("Ann",1,{0,0,0}),bob("Bob",2,{2,0,0});ann.records={ladder(5),ladder(9)};
+        ann.pressCarried(s,{&bob},{item(9,6),item(5,1)});CHECK(ann.said(u"You offer Bob your cargo."));
+        run(s,{&ann,&bob},2);bob.press(s,{&ann});run(s,{&ann,&bob},6);
+        CHECK(!ann.has(5)&&ann.has(9)&&bob.count(Ladder,mod::cargo::InWorld)==1&&ann.desk.counts().handed==1&&bob.desk.counts().received==1);}
+    {   Server s;Game ann("Ann",1,{0,0,0}),bob("Bob",2,{2,0,0});ann.records={ladder(5),ladder(9)};
+        ann.pressCarried(s,{&bob},{item(9,6),item(5,1)});run(s,{&ann,&bob},2);
+        bob.press(s,{&ann});bob.pump(s);s.ms+=250;
+        ann.handle(s,ann.desk.step(ann.records,ann.at,1,s.ms));ann.desk.read(s.read(ann.who()),s.ms);   // she hears the accept
+        ann.records[0].index=7;   // and the offered ladder's record has moved
+        ann.handle(s,ann.desk.step(ann.records,ann.at,1,s.ms));run(s,{&ann,&bob},8);
+        CHECK(ann.count(Ladder)==2&&ann.has(9)&&ann.actsOf(Act::Remove)==0&&bob.count(Ladder,mod::cargo::InWorld)==0&&bob.said(u"Ann could not hand the cargo over."));}
+    {   Server s;Game ann("Ann",1,{0,0,0}),bob("Bob",2,{2,0,0});ann.records={ladder(5),ladder(9)};
+        ann.pressCarried(s,{&bob},{item(9,6),item(5,1)});run(s,{&ann,&bob},2);
+        ann.online=false;bob.press(s,{&ann});bob.pump(s);
+        Game ann2("Ann",1,{0,0,0});ann2.records={ladder(5),ladder(9)};   // her mod started again: the offer's record is not known
+        run(s,{&ann2,&bob},10);
+        CHECK(ann2.count(Ladder)==2&&ann2.actsOf(Act::Remove)==0&&bob.count(Ladder,mod::cargo::InWorld)==0&&ann2.desk.counts().handed==0);}
+}
 int main(){
-    courier();choosing();wire();whole();together();giverGone();releaseLate();takerGone();giveFails();removeFails();once();
+    courier();choosing();wire();whole();together();giverGone();releaseLate();takerGone();giveFails();removeFails();once();gear();
     if(failures){std::fprintf(stderr,"%u handover oracle failures\n",failures);return 1;}
     std::puts("handover tests passed");return 0;
 }

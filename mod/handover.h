@@ -12,8 +12,12 @@
 // whose hand-over went void after he took the item out (he released too late) gets it back in his load.
 //
 // What may be handed over: the cargo the porter holds in a hand, else the top case of his back, else any case on him;
-// only ordinary cargo (record kind 7) that belongs to no order. An order's case stays with its porter: the order is in
-// his save, not the taker's (the game's own way to have another porter deliver it is lost cargo: set it down).
+// ordinary cargo (record kind 7) that belongs to no order, and his own gear (kind 0, Private) of four kinds: a weapon, a
+// PCC, a ladder or a climbing anchor (the item's case type, cargo.h), carried in a cargo slot that is not a hand (the
+// back, an arm, the waist or a carrier; a hand may be using it, and with the carrier chain not readable it is not known
+// where it is). An order's case stays with its porter: the order is in his save, not the taker's (the game's own way to
+// have another porter deliver it is lost cargo: set it down). Other gear stays too (game_offsets.md, "Handing equipment
+// over"): boots, suits and the like are worn, an item's or equipment's use is not known to survive the remake.
 //
 // Game-free here: which item, whom, the messages, the answers and reads, and the Desk that turns them into what the
 // game must do. mod.cpp runs it on the game thread with the game's calls (or the fake world's).
@@ -38,8 +42,11 @@ constexpr double ReachMetres=4;              // the nearest other player this ne
 constexpr double ShowMetres=8;               // an offer to anyone is shown to a player this near its place
 constexpr uint64_t RemoveWaitMs=5000,GiveWaitMs=8000,AskAgainMs=3000;
 // --- Which item.
-struct Choice { uint32_t hash=0,index=0; const char* refused=nullptr; };   // refused: why nothing is offered
-// carried: the porter's load as carry_visual reads it (nullopt: not readable); records: the manager's records.
+struct Choice { uint32_t hash=0,index=0; const char* refused=nullptr; bool gear=false; };   // refused: why nothing is offered
+// The gear that may be handed over: a weapon, a PCC, a ladder, a climbing anchor (cargo.h case types).
+bool equipment(uint8_t caseType);
+// carried: the porter's load as carry_visual reads it (nullopt: not readable); records: the manager's records (the
+// case type read for his Private ones, else they stay).
 Choice choose(const std::optional<std::vector<carry::Item>>& carried,const std::vector<cargo::Record>& records);
 // --- Whom.
 struct Near { uint64_t id=0; std::array<double,3> at{}; bool shown=false; std::string name; };   // game axes (z up)
@@ -76,7 +83,7 @@ public:
 private:
     enum class Phase:uint8_t{Asking,Open,Withdrawing,Removing,Removed,Releasing,Cannot,Restore,Done,
                              Shown,Accepting,Accepted,Giving,Dropping,Receiving,Stuck};
-    struct Out { std::string ref,id,taker; uint32_t hash=0,index=0; uint64_t to=0,since=0,sentAt=0; Phase phase=Phase::Asking; bool removed=false,adopted=false; };
+    struct Out { std::string ref,id,taker; uint32_t hash=0,index=0; uint64_t to=0,since=0,sentAt=0; Phase phase=Phase::Asking; bool removed=false,adopted=false,gear=false; };
     struct In { std::string id,from; uint32_t hash=0; uint64_t to=0,since=0,sentAt=0; std::array<double,3> at{}; int64_t area=0; Phase phase=Phase::Shown;
                 std::set<uint32_t> before; bool told=false; };
     Step pending_;   // what answers and reads decided, handed out with the next step

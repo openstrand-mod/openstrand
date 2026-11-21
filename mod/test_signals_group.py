@@ -119,7 +119,43 @@ def swarm_signals(library,world):
         oracle(at==sorted(at),('in order',shown))
         oracle(signals(got)['voiced']==[1001],('its call voiced',signals(got)))
 
-PROPERTIES=dict(signals=group_signals,swarm=swarm_signals)
+def help_markers(library,world):
+    """A marker on a player near who is down or caught: Ann goes down, and the games of Bob and Cee (near) show a "down"
+    HUD marker on her place, Dee's (far) and her own none; she gets up and Bob is caught: hers is gone everywhere, his
+    "caught" marker shows at Ann's and Cee's; he gets free: no marker anywhere."""
+    with tempfile.TemporaryDirectory() as folder:
+        root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM)
+        env=dict(os.environ,XDG_STATE_HOME=str(root/'state-world'))
+        server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
+        games=[];before=os.environ.get('XDG_STATE_HOME')
+        DOWN,CAUGHT=0x4844,0x4843
+        def marks(g):return [(m['tag'],[round(x) for x in m['at']]) for m in g.status()['group_help']]
+        try:
+            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            for name,at,player in [('Ann',(10,20,30),1),('Bob',(13,20,30),2),('Cee',(10,26,30),3),('Dee',(10,20,3000),4)]:
+                os.environ['XDG_STATE_HOME']=str(root/('state-'+name))
+                games.append(Game(folder,library,name,at,player,0,relay,{'group_signals':True}))
+            a,b,cc,d=games
+            for g in games:g.lib.mod_test_set_vitals.argtypes=[c.c_int,c.c_int]
+            broadcast_oracle(run(games,15,lambda:all(others(g.status())['bodies']==2 for g in (a,b,cc))),('the games never saw each other',[others(g.status()) for g in games]))
+            oracle(all(marks(g)==[] for g in games),('no marker before',[marks(g) for g in games]))
+            a.lib.mod_test_set_vitals(1,0)
+            oracle(run(games,10,lambda:marks(b)==[(DOWN,[10,20,30])] and marks(cc)==[(DOWN,[10,20,30])]),('Ann\'s down marker never shown',[marks(g) for g in games]))
+            run(games,1);oracle(marks(a)==[] and marks(d)==[],('her own game and the far one',marks(a),marks(d)))
+            a.lib.mod_test_set_vitals(0,0);b.lib.mod_test_set_vitals(0,1)
+            oracle(run(games,10,lambda:marks(a)==[(CAUGHT,[13,20,30])] and marks(cc)==[(CAUGHT,[13,20,30])] and marks(b)==[]),('Bob\'s caught marker, Ann\'s gone',[marks(g) for g in games]))
+            oracle(marks(d)==[],('the far one',marks(d)))
+            b.lib.mod_test_set_vitals(0,0)
+            oracle(run(games,10,lambda:all(marks(g)==[] for g in games)),('the markers never went',[marks(g) for g in games]))
+        finally:
+            for g in games:g.close()
+            server.terminate()
+            try:server.wait(timeout=10)
+            except subprocess.TimeoutExpired:server.kill();server.wait()
+            if before is None:os.environ.pop('XDG_STATE_HOME',None)
+            else:os.environ['XDG_STATE_HOME']=before
+
+PROPERTIES=dict(signals=group_signals,swarm=swarm_signals,help=help_markers)
 if __name__=='__main__':
     world=str(Path(sys.argv[1]).resolve())
     if len(sys.argv)==4:
@@ -127,7 +163,8 @@ if __name__=='__main__':
     else:
         for name,check in PROPERTIES.items():check(ROOT/'build/fake.so',world)
         # The mutant: the others' flags are never looked at.
-        r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake-signals-group.so'),'signals'],capture_output=True,text=True,timeout=300)
-        assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-signals-group.so',r.returncode,r.stderr[-800:])
-        print('KILLED fake-signals-group.so')
-        print('Signals in group play (fake world through coop-world): down, up, caught, free and a call told by name at the players near, the call voiced, gauges on the tag, nothing at home or far')
+        for prop in ('signals','help'):
+            r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake-signals-group.so'),prop],capture_output=True,text=True,timeout=300)
+            assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-signals-group.so',prop,r.returncode,r.stderr[-800:])
+            print('KILLED fake-signals-group.so',prop)
+        print('Signals in group play (fake world through coop-world): down, up, caught, free and a call told by name at the players near, the call voiced, gauges on the tag, nothing at home or far; a marker on a player near while he is down or caught')

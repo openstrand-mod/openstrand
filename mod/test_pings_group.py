@@ -76,7 +76,51 @@ def group_pings(library,world):
         oracle(p['Dee']['pings_shown']==0 and p['Dee']['hud']==[] and p['Dee']['likes_sent']==0 and 'PING from' not in text['Dee'],('the far player',p['Dee']))
         oracle('LIKE not sent: nobody within 25 m' in text['Dee'] and 'Nobody is near enough to like.' in got['Dee']['notices_shown'],('nobody near Dee',text['Dee'][-800:]))
 
-PROPERTIES=dict(pings=group_pings)
+def aimed_pings(library,world):
+    """A ping where Ann looks: B tapped pings where she stands; B held (0.8 s) with the fake HUD's camera 4 m behind her
+    and 2 m up, pitched down 5.7 degrees, pings the place its ray meets her ground height, 16 m ahead of her (game axes
+    10,36,30): on her HUD and on Bob's and Cee's, with their distances in the line; Dee, far away, sees neither."""
+    with tempfile.TemporaryDirectory() as folder:
+        root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM)
+        env=dict(os.environ,XDG_STATE_HOME=str(root/'state-world'))
+        server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
+        games=[];before=os.environ.get('XDG_STATE_HOME');states={}
+        try:
+            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            for name,at,player in [('Ann',(10,20,30),1),('Bob',(13,20,30),2),('Cee',(10,26,30),3),('Dee',(10,20,3000),4)]:
+                states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
+                games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'group_pings':True}))
+            a,b,cc,d=games
+            broadcast_oracle(run(games,15,lambda:all(others(g.status())['bodies']==2 for g in (a,b,cc))),('the games never saw each other',[others(g.status()) for g in games]))
+            cs,sn=0.995037,0.0995037
+            a.lib.mod_test_set_camera.argtypes=[c.POINTER(c.c_double),c.POINTER(c.c_float)];a.lib.mod_test_set_camera.restype=c.c_int
+            oracle(a.lib.mod_test_set_camera((c.c_double*3)(10,16,32),(c.c_float*9)(1,0,0,0,cs,-sn,0,sn,cs))==1,'the fake camera')
+            a.lib.mod_test_run_stamp.restype=c.c_char_p
+            (a.root/'pad.script').write_text(f'pad {a.lib.mod_test_run_stamp().decode()}\nkey B 200\nwait 1300\nkey B 800\nwait 300\n')
+            oracle(run(games,10,lambda:pings(b.status())['pings_shown']==2 and pings(cc.status())['pings_shown']==2),('the pings never arrived',[pings(g.status()) for g in games]))
+            run(games,2)
+            got={g.name:g.status() for g in games}
+        finally:
+            for g in games:g.close()
+            server.terminate()
+            try:server.wait(timeout=10)
+            except subprocess.TimeoutExpired:server.kill();server.wait()
+            if before is None:os.environ.pop('XDG_STATE_HOME',None)
+            else:os.environ['XDG_STATE_HOME']=before
+        text={}
+        for name,state in states.items():
+            files=logs(state,'game');oracle(len(files)==1,('one game log',name,files))
+            text[name]=files[0].read_text(encoding='utf-8');verify_chain(files[0])
+        p={n:pings(s) for n,s in got.items()}
+        oracle(p['Ann']['pings_sent']==2 and p['Ann']['aimed']==1,('Ann sent a ping here and one aimed',p['Ann']))
+        oracle(re.search(r'PING sent at 10,30,36(\.0+\d*)? \(aimed: camera row 2, 16 m from the porter\)',text['Ann']) or 'PING sent at 10,30,36 (aimed' in text['Ann'],('her log',text['Ann'][-1500:]))
+        for name in ('Ann','Bob','Cee'):
+            hud=p[name]['hud'];oracle(len(hud)==1 and [round(x) for x in hud[0]['at']]==[10,36,30],('the aimed ping on the HUD',name,hud))
+        oracle('Ann pinged a place 16 m away.' in got['Bob']['notices_shown'] and 'Ann pinged a place 10 m away.' in got['Cee']['notices_shown'],('the lines',got['Bob']['notices_shown'],got['Cee']['notices_shown']))
+        oracle('Ann pinged a place here.' in got['Bob']['notices_shown'],('the tap: here',got['Bob']['notices_shown']))
+        oracle(p['Dee']['pings_shown']==0 and p['Dee']['hud']==[],('the far player',p['Dee']))
+
+PROPERTIES=dict(pings=group_pings,aimed=aimed_pings)
 if __name__=='__main__':
     world=str(Path(sys.argv[1]).resolve())
     if len(sys.argv)==4:
@@ -84,7 +128,8 @@ if __name__=='__main__':
     else:
         for name,check in PROPERTIES.items():check(ROOT/'build/fake.so',world)
         # The mutant: B in group play sends nothing.
-        r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake-pings-group.so'),'pings'],capture_output=True,text=True,timeout=300)
-        assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-pings-group.so',r.returncode,r.stderr[-800:])
-        print('KILLED fake-pings-group.so')
-        print('Pings and likes in group play (fake world through coop-world): the ping on the near players\' HUD and info log, the like given to the nearest, nothing far')
+        for prop in PROPERTIES:
+            r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build/fake-pings-group.so'),prop],capture_output=True,text=True,timeout=300)
+            assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-pings-group.so',prop,r.returncode,r.stderr[-800:])
+            print('KILLED fake-pings-group.so',prop)
+        print('Pings and likes in group play (fake world through coop-world): the ping on the near players\' HUD and info log, the like given to the nearest, nothing far; a held B pings where she looks')
