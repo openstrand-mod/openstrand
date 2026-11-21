@@ -304,8 +304,42 @@ static void track(){
     for(int i=0;i<5000;++i){std::string s="DST1-";int n=rng()%200;for(int k=0;k<n;++k)s+="0123456789ABCDEFGHJKMNPQRSTVWXYZ"[rng()%32];decodeTrack(s,{0,0,0});}
 }
 
+// A start together (docs/ROUTES.md, "Starting together"): held at the start until the moment, the clock from the moment
+// itself; leaving the start before it starts nothing; a porter away at the moment may start alone later; the track of a
+// run that stayed in the start zone after the moment is accepted with its longer time, and a shorter claim is not.
+static void together(){
+    {   Walk w(straight());w.wait(0,0,300);CHECK(w.c.phase()==Phase::Ready);
+        const uint64_t go=w.ms+3000;CHECK(w.c.hold(go)&&w.c.held());
+        w.go(0,0,15,0,15);   // out of the start zone before the moment: nothing starts
+        CHECK(w.c.phase()==Phase::Away&&!w.has(Kind::Started));
+        bool told=false;for(auto& e:w.events)told|=e.kind==Kind::Wait&&e.text.find("Back to the start: Straight starts together in")==0;CHECK(told);
+        w.go(15,0,0,0,15);CHECK(w.ms<go);w.wait(0,0,go-w.ms+100);   // back, and still there at the moment
+        CHECK(w.c.phase()==Phase::Running&&w.c.together()&&!w.c.held()&&w.has(Kind::Started));
+        CHECK(w.events.back().text=="Straight started together."&&w.c.elapsed()<=200);
+        w.wait(0,0,6000);   // he stays at the start 6 s after the moment: his time runs
+        w.go(0,0,300,0,5);CHECK(w.c.phase()==Phase::Finished);
+        CHECK(w.c.result()>=63800&&w.c.result()<=64500);   // 6.1 s at the start, 2.1 s to its edge, 55.9 s to the finish
+        Track t{id(encode(straight())),w.c.result(),w.c.track()};auto back=decodeTrack(encodeTrack(t,{0,0,0}),{0,0,0});
+        CHECK(back&&verify(straight(),*back).empty());
+        if(back){auto v=verify(straight(),*back);if(!v.empty())std::fprintf(stderr,"together verify: %s\n",v.c_str());
+            Track x=*back;x.claimedMs=40000;CHECK(verify(straight(),x).find("not the track's")!=std::string::npos);   // shorter than the replay: no
+            x=*back;x.claimedMs+=5000;CHECK(verify(straight(),x).find("not the track's")!=std::string::npos);}}      // longer than the span: no
+    {   // Away from the start at the moment: told, and the run may start alone later as always.
+        Walk w(straight());w.wait(-40,0,300);CHECK(w.c.phase()==Phase::Away&&w.c.hold(w.ms+1000));
+        w.wait(-40,0,1200);CHECK(!w.c.held()&&w.c.phase()==Phase::Away&&!w.c.together());
+        bool told=false;for(auto& e:w.events)told|=e.text=="Not at the start of Straight when it started: start it alone from the start.";CHECK(told);
+        w.go(-40,0,0,0,10);w.wait(0,0,300);w.go(0,0,300,0,5);CHECK(w.c.phase()==Phase::Finished&&!w.c.together()&&std::llabs(int64_t(w.c.result())-55900)<=100);}
+    {   // A run under way is not held again.
+        Walk w(straight());w.wait(0,0,300);w.go(0,0,50,0,5);CHECK(w.c.phase()==Phase::Running&&!w.c.hold(w.ms+1000));}
+    {   // The countdown's lines: the first names who started it, one a second, then Go! once.
+        Countdown c;CHECK(!c.tick(100,"X"));c.arm(10000,"Ann");std::vector<std::string> lines;
+        for(uint64_t t=5000;t<=10500;t+=100)if(auto l=c.tick(t,"Straight"))lines.push_back(*l);
+        CHECK((lines==std::vector<std::string>{"Ann starts Straight together in 5 s.","4.","3.","2.","1.","Go!"}));CHECK(!c.armed());
+        c.arm(3000,"You");CHECK(c.tick(500,"Straight")==std::optional<std::string>("You start Straight together in 3 s."));}
+}
+
 int main(){
-    geometry();runs();format();recording();track();
+    geometry();runs();format();recording();track();together();
     if(failures){std::fprintf(stderr,"route: %d checks failed\n",failures);return 1;}
     std::puts("route: geometry, runs, the string, recording and the track hold");
     return 0;

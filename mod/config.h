@@ -130,6 +130,7 @@ struct Config {
     // Route challenges (route.h, docs/ROUTES.md): the challenge this game runs ("DSR1-...", checked when the config is
     // read; empty: none), and the key that starts and stops recording a route (a virtual-key code; 0: off; K by default).
     std::string route;unsigned routeRecordKey=0x4b;
+    bool routeTogether=false;    // route_together: K at the start of the challenge starts it with the players near who run it too (docs/ROUTES.md "Starting together")
     unsigned presenceLogMaxMiB=8;
     unsigned maxLogMb=200;
     std::string shareEnvironment="off"; // "host": the host's time and rain; "rain": its rain only (weather.h)

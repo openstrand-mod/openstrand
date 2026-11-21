@@ -154,6 +154,7 @@ std::string config(const Session& s) {
 #endif
 #if !defined(MUTANT_GROUP_NO_PINGS)&&!defined(MUTANT_GROUP_PAIRS)   // pings need the broadcast mode: the mod refuses them over pairs
             +",\"group_pings\":true"   // B pings where this porter stands, L likes the nearest player, through the relay
+            +",\"route_together\":true"   // K at the start of the chosen challenge starts it with the players near (../docs/ROUTES.md)
 #endif
 #ifndef MUTANT_GROUP_NOTICE_TOKEN
             // With the token: the notices, and the save's older strand offered while the server says his offer_old is
