@@ -8506,9 +8506,10 @@ All addresses are RVAs. `Player` is the object the manager `0x7bc7568` hands out
 4. **Gamepad suppression:** `WH_GETMESSAGE` holds back keyboard and mouse messages; suppressing XInput gamepad movement
    of the local porter while spectating (without `virtual_pad`) is **unknown** / not hooked in `mod.dll`.
 
-### Chosen fallback implementation (`mod/spectate.h`)
+### Fallback implementation (`mod/spectate.h`)
 
-Because third-person camera retargeting is not established, `spectate` implements the free-follow camera fallback:
+The watch now pushes a camera of its own ("Pushing a camera for the watched player", below). When that route is not
+available or refuses, `spectate` uses the free-follow camera fallback:
 - Finds the unique `CameraEntity` child of the local porter (checked by vtable `0x3d198e8` and parent back-link
   `+0x70 == porter`), saves its resting `WorldTransform`, and takes keyboard/mouse input.
 - Every game-thread tick (20 Hz) and frame (`mod_game_thread_frame`), verifies `CameraEntity` identity and writes a
@@ -8533,6 +8534,123 @@ Because third-person camera retargeting is not established, `spectate` implement
   whether the viewport follows the other player and restores cleanly on Esc and when the watched player leaves range.
   Also read `Player + 0xe8` (stack count) and the top entry minus `0x20`: it should be the porter's `CameraEntity`
   during play.
+- Live result (2026-11-22): the free camera does not hold. The watch started (input held, 34 writes) but the view never
+  moved and the override detection stopped it with "camera driven by the game"; Esc restored everything.
+
+### Pushing a camera for the watched player (static, 2026-11-22)
+
+Read from `<game dir>/ds.exe` (build 13300582) with objdump, the `.pdata` bounds and a rel32/RIP-reference index; nothing
+was called and no game ran. This is the route `mod/spectate.h` now takes (`StackApi`, `PushedCamera`).
+
+- **ActivateCamera `0x23c3070` (established):** `(Player*, CameraEntity*, float blend seconds [xmm2], int [r9], int index
+  [stack])`. Under the stack lock (`Player + 0xf8`) it remembers the old top, returns at once when the camera is already
+  on the stack, calls the camera's vtable `+0xc8` with the player (stored at `camera + 0x330`), `0x23f4040` on the
+  player entity's `+0x208`, then inserts at `index` or, for `index < 0` or `>= count`, appends (top). When the top
+  changed it calls vtable `+0x140` (activated) on the new top and `+0x148` (deactivated) on the old, and on the append
+  path tells the `GameView` (`Player + 0xd0`) to blend (`0x23c3be0`, `blend` 0 is a cut). Every game caller pushes with
+  blend 0 or a resource value, `r9` 0 and index -1.
+- **DeactivateCamera `0x23c4b30` (established):** `(Player*, CameraEntity*, float blend, int)`. Finds that exact camera
+  on the stack (nothing happens when it is absent), removes only that entry, calls vtable `+0xc8` with null, notifies
+  the player entity (`0x23fdcb0`) and, when it was the top, blends the view to the new top. It never removes another
+  entry.
+- **The stack holds weak references (established):** each 24-byte entry is a weak pointer node `{target, prev, next}`
+  linked into the target's list (`0x191c790` links, `0x191c810` unlinks; the target is `camera + 0x20`). An entry whose
+  camera was destroyed reads 0.
+- **How the game makes its own cameras (established):** `0x242c990(CameraEntityResource*, u8 mode)` creates through the
+  generic entity creator `0x2373940` (the resource's type getter `+0x68`, the RTTI factory `0x1a8eee0`, transform,
+  vtable `+0x28` init from the resource) at the origin with an identity rotation, checks the result is a `CameraEntity`
+  and stores `mode` at `camera + 0x39c`. Its callers then call `0x234f3e0(camera, 0)`, add it to the world through the
+  manager `*(image + 0x7bc4e70)` vtable `+0x18`, and push it: the player's own game camera (`PlayerGame` `0x2630a60`,
+  kept at `Player + 0x180`, resource looked up through `0x2467560`, unparented), the porter's camera (`0x36d22e0`,
+  resource at its component resource `+0x20`, parented to the porter, so it is the `CameraEntity` child of
+  `DSPlayerEntity`), sequence/component cameras (`0x3564b30`) and a DS camera (`0x269f540`). Every one passes mode 2.
+  Removal is the reverse: DeactivateCamera with blend 0, then the manager's vtable `+0x20`.
+- **CameraEntity constructor `0x242b2f0` (established):** vtable `0x3d198e8`, player `+0x330` = 0, mode `+0x39c` = 0,
+  field of view `+0x3c4`/`+0x3c8` = 70.0 and `+0x3c0` = 1.0. Mode 2 is read once (`0x24324e0`, from `0x36ea0b9`) for
+  third-person behaviour of the top camera; a camera of mode 0 skips it.
+- **Who moves a camera (established):** the third-person update (`0x362a9a5`) looks up `ThirdPersonPlayerCameraComponent`
+  (type record `0x4e99d50`, name at `+0x40` = `0x3f2b0d8`) in the **top** camera's type table and writes only through
+  it. The lookup `0x22b2a60` binary-searches the entity's sorted u16 type ids (count i32 at `entity + 0xa0`, ids at
+  `entity + 0xa8`; components at `+0x98`) for `id - record.id <= record.range` (u16 at record `+0`/`+2`, assigned at
+  run time; `0xffff` before). A camera without that component is moved by nobody on this path, so the mod's writes hold
+  (other components, if a copied resource has any, are **unknown**; the override detection stays).
+- **The entity creator the shown bodies use makes cameras too (established):** `EntityResource_ExportedCreateEntity`
+  (`0x23806a0` → `0x2374400`) calls the resource's vtable `+0x80`; for `CameraEntityResource` (vtable `0x3d19670`, slot 0
+  type getter `0x2429c60`) that is `0x2366570` → the same generic creator `0x2373940`, then `0x234f3e0(entity, 0)`, the
+  place and the world add (manager vtable `+0x18`). `Entity_ExportedGetResource` (`0x2362ba0`) gives the resource of a
+  camera; `Entity_ExportedRemove` (`0x2361c20`) queues the removal.
+- **What the mod does:** the local `Player` is the manager's player with u32 `+0x88` = 0, `+0x78` != 0, `+0x79` = 0 and
+  `+0x70` = the porter. It reads the stack (count i32 `+0xe8`, at most 32; entries `+0xf0`, 24 bytes, target minus
+  `0x20`), picks a camera on it of the exact `CameraEntity` class whose type table lacks the third-person component,
+  takes its resource (accepted only with the `CameraEntityResource` vtable), creates a camera from it through the puppet
+  creator at the follow pose, accepts it only as a `CameraEntity` with mode 0 and no third-person component (otherwise
+  removes it), and pushes it with ActivateCamera(player, camera, 0, 0, -1), accepted only when it is the top afterwards.
+  It writes the camera through `Entity_ExportedSetWorldTransform` every tick and frame. To stop it re-reads the stack
+  and calls DeactivateCamera(player, camera, 0, 0) only when the player is still a local player, the stack holds the
+  camera and the camera is still the mod's entity (class, resource reference `+0x58`, mode 0), then queues its removal
+  (on the game thread only). Signatures (40 bytes from each start, both unique) pin ActivateCamera and DeactivateCamera;
+  44 bytes at `0x23c5eca` pin the top getter's reads of `+0xe8`/`+0xf0`/`-0x20` (checked, never called).
+- **Live (2026-11-22, first run of this route): the stack held one camera**, the porter's (`CameraEntity`, mode 2, the
+  top); the player's game camera at `Player + 0x180` was not on it. The type-table check did not find the third-person
+  id on the porter's camera, so the first version copied the porter's camera resource: the creator's update
+  (`0x2374400` → `0x234f3e0` → `0x237c5c3`) reached a DS camera component (`0x269d9a0`) that passes its entity's parent
+  (`entity + 0x70`, null on the copy) to `0x235c990`, which reads `+0x60` of it: an access violation on the game thread
+  (the mod's stall watchdog reported the held tick first). Since then a template must be **below the top and have no
+  parent** (`+0x70 == 0`), besides the class and component checks; with only the porter's camera on the stack the route
+  refuses before any game call ("no plain camera to copy") and the free fallback runs (and stops on the override).
+  Whether the third-person component is in the camera's type table at all is **unknown** (the id table read may be
+  wrong, or the component may be found elsewhere); the live kit should dump the porter camera's components
+  (`+0x90` count, `+0x98` pointers, each one's vtable) and `Player + 0x180`.
+- **Live probe (2026-11-22, gn68, read only, before any watch and again with the pause menu open: identical):** the stack
+  held one camera, the porter's (`CameraEntity`, mode 2, parent = the porter); `Player + 0x180` was 0 (no game camera
+  of the player's own). The porter camera's 9 components: `DSThirdPersonPlayerCameraComponent` (vtable `0x3d6edd0`),
+  `VegetationCollisionComponent`, `AttachedLightsComponent`, `SceneComponent`, `SoundComponent`,
+  `QueryTriggersComponent` and three `EffectComponent`; its type-id table (count `+0xa0`, ids `+0xa8`, layout confirmed)
+  holds `6445, 6487, 6664, 6721, 6735, 6795, 6806 x3`. Run-time ids: `DSThirdPersonPlayerCameraComponent` (record
+  `0x4bb25e0`, name `0x3d66f80`) 6445, `ThirdPersonPlayerCameraComponent` (`0x4e99d50`) 6592, **both range 0**: a check
+  against the base record alone never matches the porter's camera, which is why the first version took it for plain.
+  The mod now checks both records. With no camera to copy the route refuses ("no plain camera to copy").
+- **A camera without a resource is not possible through the game's creators (static, 2026-11-22).** The post-create
+  step every creator runs, the export included (`0x234f3e0`), resolves the resource from `entity + 0x58` (`0x1dde990`)
+  and adds its component count (`add ebx, [resource + 0x90]` at `0x234f500`) without a null check; it rebuilds the
+  entity's component list from the resource and sets flag `0x40000`. A bare `CameraEntity` (constructor `0x242b2f0`)
+  would fault there, and skipping the step leaves an entity the world add and update were not written for. Not built.
+- **The camera resources reachable from the porter (live probe gn72):** the porter camera's own `CameraEntityResource`
+  (vtable `0x3d19670`; resolved like `0x1dde990`: block `[entity + 0x58]`, object `[block]`, loaded when bit 59 of
+  `[block + 8]`, resource `[object + 0x20]`) lists five component resources (`+0x90` count, `+0x98` pointers):
+  `DSThirdPersonPlayerCameraComponentResource` (vtable `0x3d5e460`), `VegetationCollisionComponentResource`,
+  `SceneComponentResource`, `QueryTriggersComponentResource`, `AttachedLightsComponentResource`. The DS porter
+  parameter block `[porter + 0x510]` (whose `+0x320` camera resource `0x269f540` uses for a child camera of the porter's
+  camera) was null in play.
+- **Where this leaves the watch (2026-11-22): no safe camera source in play.** Ruled out: copying the porter camera's
+  resource (its DS third-person component needs the porter as parent: crash gn63); a camera without a resource
+  (`0x234f3e0`); the player's own game camera (`Player + 0x180` null); the DS parameter block's camera resource (null);
+  suspending the third-person update (no gate the game toggles, below); cutscene, flyover and death cameras (their
+  resources exist only during those events). Not attempted because they change or forge game data: a copy of the
+  porter camera's resource with a filtered component list (the resource is registered with the streaming manager
+  `*(image + 0x7ae90e0)` through the entity's reference, and which of the four other components need the parent is
+  unknown), or swapping the shared resource's component list around a creation. **Missing for a safe route:** a
+  `CameraEntityResource` loaded in play whose component resources hold no third-person component and nothing that
+  needs a parent entity, or a reviewed way to make a resource object of the game's own (a static pass on the RTTI
+  factory `0x1a8eee0` and the streaming manager's `+0x18` for an object not loaded from a file). The mod therefore
+  refuses the watch before any game call; the roster's watch then shows the map marker.
+- **Suspending the porter camera's third-person update instead (static, 2026-11-22): no gate found.**
+  - `component + 0x211` is not an enable flag: the component's compute step `0x36e52b0` sets it to 1 on every run
+    (first instruction after the prologue) and the next update `0x36d5f20` commits the computed transform through
+    `0x36c3010`, which clears it. A cleared byte is set again on the next frame.
+  - `0x36d4480(component, bool)` is Photo Mode's hook, not the per-frame write: Photo Mode's script methods (a table
+    at `0x4e69aa8`: `Enable` `0x36228a0` → `0x3630bb0` → `0x362a7a0(this, enable, 0)`, `SetCameraControlsEnabledByMenu`,
+    `SetSelectedFOV`, depth of field, rule of thirds, body pose...) call it from `0x362a7a0` with true on entry (it
+    then drives the same component's angles at `+0x380`/`+0x388` through `0x36b9ec0`/`0x36e9df0`) and from
+    `0x362ab4d..` on exit (false: reset and commit through `0x22dff80`). Photo Mode moves the porter's camera through
+    the third-person component while the world is paused; it does not stop the component for a running world.
+  - The bool member `IsGameCameraUpdateEnabled` (member offset `0x1ee`, a separate table at `0x4b4b6b8` next to
+    `HasMasterSequenceCounter` `0x1e9`) is not read by the camera code (`0x3680000..0x3700000`, `0x2420000..0x2440000`,
+    `0x23c0000..0x23d0000` have no `+0x1ee` access); its owner and reader were not found.
+  - So the game's own way to take the view from the porter's camera is still another camera on top of the stack.
+- **Unknown until a live run:** whether any plain camera is ever on the stack in play (not in gn63), that the copied resource brings no component that moves the
+  camera, how the view, audio listener and streaming follow a camera away from the porter, and whether the game pushes
+  its own cameras over the mod's (then the watch ends with "game camera took the view").
 ## Other players' death animation and Photo Mode (2026-11-21, static)
 
 Read from the pinned executable and the mod's own code only (build 13300582); nothing here has been run in a game yet.
