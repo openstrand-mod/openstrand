@@ -184,6 +184,9 @@ std::string config(const Session& s) {
 #ifndef MUTANT_GROUP_NO_STATS
                 +",\"player_stats\":true"   // P shows the server's leaderboards; its rule `stats` says whose (../mod/README.md, "Players on the server page")
 #endif
+#if !defined(MUTANT_GROUP_NO_TRAVEL)&&!defined(MUTANT_GROUP_PAIRS)   // the mod refuses travel over pairs
+                +",\"travel\":true"   // P, Go to player; the server's rule `travel` (off by default) decides
+#endif
 #ifndef MUTANT_GROUP_OFFER_STRAND
                 +",\"offer_strand\":true"
 #endif
