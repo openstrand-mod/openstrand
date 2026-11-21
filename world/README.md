@@ -2146,3 +2146,22 @@ Built and tested without a game; not run live (`travel_test.cpp` with eight muta
 `TRAVEL_COOLDOWN`, `TRAVEL_KEYS_OFF`; and `test_travel.py` over real UDP relay and HTTP sockets). The mod's local
 state, landing and native-call checks remain necessary; see
 [the mod's travel notes](../mod/README.md#go-to-another-player-game-free).
+
+### Voidout crater events
+
+Built and tested without a game; not run live. The mod's opt-in `group_voidouts` uses `POST …/coop/events` with
+`{"kind":"voidout","key":N,"value":1,"place":[x,y,z],"data":[radius,yaw,areaFlags]}` under the `enemies` rule.
+The key is a stable 52-bit hash of area and position in centimetres; `areaFlags` is the 16-bit area plus the disabled
+bit at bit 16. Coordinates must be finite and within 100000 m, radius strictly between 0 and 1000 m, yaw within
+±pi, and area must be known (not 65535). Invalid payloads return 400; authentication and the shared event limit
+apply as for other world events.
+
+Reads include the geometry, `age` in seconds, and `name` from the authenticated sender's server record; the sender
+never reads its own event. Craters are saved in the world file's optional `voidouts` array and kept across restarts,
+without a wall-clock expiry. Older world files remain readable. No shared healing event exists: a game's story may
+heal its own crater, and a fresh load can place retained server history again. This is an opt-in persistent terrain
+change. Reads are capped at 2000 events, in change order; when more remain, the returned version resumes after
+the last returned event on the next read. Tests: `voidouts_test.cpp` (server plus three fake games); mutants
+`VOIDOUT_PAYLOAD`, `VOIDOUT_EXPIRES`, `VOIDOUT_SAVE`, `VOIDOUT_PAGE`. See `../mod/README.md`, “Voidout craters in
+group play”, for the live checklist.
+To repeat just these mutants: `MUTANT_JOBS=2 python3 -B test_mutants.py voidouts_test.cpp`.

@@ -14,16 +14,16 @@ Answer parse(const std::string& text){
         a.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(),int64_t(WaitMinMs),int64_t(WaitMaxMs)));
         for(auto& e:d.get("events").items()){
             Event v;v.kind=e.get("kind").string();
-            if((v.kind!="mule"&&v.kind!="camp"&&v.kind!="gazer"&&v.kind!="level"&&v.kind!="rain"&&v.kind!="order"&&v.kind!="unit"&&v.kind!="supply")||!e.get("key").isInt()||!e.get("value").isInt())continue;
+            if((v.kind!="mule"&&v.kind!="camp"&&v.kind!="gazer"&&v.kind!="level"&&v.kind!="rain"&&v.kind!="order"&&v.kind!="unit"&&v.kind!="supply"&&v.kind!="voidout")||!e.get("key").isInt()||!e.get("value").isInt())continue;
             v.key=e.get("key").integer();v.value=e.get("value").integer();
             if(v.kind=="supply"){   // groupsupply.h: whose (party) and twelve counts
                 if(!e.get("party").isInt()||e.get("party").integer()<=0)continue;
                 v.party=e.get("party").integer();bool fine=true;
                 for(auto& x:e.get("data").items()){if(!x.isInt())fine=false;else v.data.push_back(double(x.integer()));}
                 if(!fine||v.data.size()!=SupplyCounts)continue;}
-            if(v.kind=="order"||v.kind=="unit"){
-                if(!e.get("party").isInt()||e.get("party").integer()<=0)continue;
-                v.party=e.get("party").integer();v.age=std::max<int64_t>(0,e.get("age").integer());
+            if(v.kind=="order"||v.kind=="unit"||v.kind=="voidout"){
+                if(v.kind!="voidout"&&(!e.get("party").isInt()||e.get("party").integer()<=0))continue;
+                v.name=e.get("name").string();v.party=e.get("party").integer();v.age=std::max<int64_t>(0,e.get("age").integer());
                 bool fine=true;
                 auto numbers=[&](const char* k,std::vector<double>& out){for(auto& x:e.get(k).items()){const double n=x.real(std::nan(""));if(!std::isfinite(n))fine=false;else out.push_back(n);}};
                 numbers("place",v.place);numbers("data",v.data);
@@ -36,7 +36,7 @@ Answer parse(const std::string& text){
 int64_t levelKey(const std::string& online){uint64_t h=1469598103934665603ull;for(unsigned char c:online){h^=c;h*=1099511628211ull;}return int64_t(h&((uint64_t(1)<<52)-1));}
 std::string body(const Event& e){json::Value v=json::Value::object();v.set("kind",e.kind);v.set("key",e.key);v.set("value",e.value);
     if(e.kind=="supply"){json::Value a=json::Value::array();for(double x:e.data)a.push(int64_t(x));v.set("data",a);}   // the server sets the party
-    if(e.party){v.set("party",e.party);
+    if(e.party||e.kind=="voidout"){if(e.party)v.set("party",e.party);
         auto numbers=[&](const char* k,const std::vector<double>& in){if(in.empty())return;json::Value a=json::Value::array();for(double x:in)a.push(std::floor(x)==x&&std::fabs(x)<9e15?json::Value(int64_t(x)):json::Value(x));v.set(k,a);};
         numbers("place",e.place);numbers("data",e.data);}
     return v.dump();}

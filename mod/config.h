@@ -107,6 +107,7 @@ struct Config {
     bool othersVehicles=false;
     bool othersCarts=false;
     bool groupEnemies=false;
+    bool groupVoidouts=false;    // group_voidouts: opt-in craters through the server, independently of group_enemies
     bool groupReplays=false;     // group_replays: Boss Battle replays started together and one boss life (groupreplay.h); with group_enemies
     bool groupPings=false;       // group_pings: B pings where this porter stands, L likes the nearest other player (grouppings.h)
     // group_signals: the players near who are down, caught by BTs or calling out told in the info log by name, and their

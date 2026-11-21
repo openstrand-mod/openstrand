@@ -37,7 +37,7 @@ MONO := ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed2551
 KEYS := identity.cpp identity.h signatures.cpp signatures.h $(MONO) ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h
 build/identity-test: identity_test.cpp $(KEYS) | build
 	$(CXX) $(FLAGS) identity_test.cpp identity.cpp signatures.cpp $(MONO) -o $@
-API := travel.cpp link_events.cpp link_events.h dashboard.cpp dashboard.h api.cpp api.h pins.h handover.h relay.h presence.h ../core/relay.h ../core/broadcast.h $(KEYS)
+API := travel.cpp link_events.cpp link_events.h dashboard.cpp dashboard.h api.cpp api.h voidouts.h pins.h handover.h relay.h presence.h ../core/relay.h ../core/broadcast.h $(KEYS)
 build/front-test: front_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) front_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/api-test: api_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
@@ -211,3 +211,13 @@ travel-test: build/travel-test
 	MUTANT_JOBS=$${MUTANT_JOBS:-2} python3 -B ../mod/mutants.py --sources "$(TRAVEL_SOURCES)" --prefix build/mutant-travel- TRAVEL_TOKEN TRAVEL_POLICY TRAVEL_FRESH TRAVEL_STATE TRAVEL_AREA TRAVEL_FRIENDS TRAVEL_COOLDOWN TRAVEL_KEYS_OFF
 .PHONY: travel-test
 test: travel-test
+
+VOIDOUT_SOURCES = voidouts_test.cpp ../mod/groupvoidouts.cpp ../mod/groupevents.cpp ../mod/voidout.cpp ../mod/discovery.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+build/voidouts-test: $(VOIDOUT_SOURCES) $(API) stats.h voidouts.h world.h ../mod/groupvoidouts.h ../mod/groupevents.h ../mod/voidout.h | build
+	$(CXX) $(FLAGS) $(VOIDOUT_SOURCES) -o $@
+voidouts-test: build/voidouts-test
+	./build/voidouts-test
+test: voidouts-test
+.PHONY: voidouts-test
+
+$(addprefix build/,world-test policy-test curate-test highway-test names-test link-test): voidouts.h
