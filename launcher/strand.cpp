@@ -73,7 +73,7 @@ Policy parsePolicy(const std::string& body){
     for(char c:p.server)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')))bad("bad server id");
     p.preset=v.get("preset").string();if(!oneOf(p.preset,{"friends","solo","public"}))bad("unknown preset");
     if(!v.get("players").get("count").isInt()||!v.get("players").get("limit").isInt())bad("no players");
-    if(!v.get("settings").isArray()||v.get("settings").items().empty()||v.get("settings").items().size()>32)bad("no settings");
+    if(!v.get("settings").isArray()||v.get("settings").items().empty()||v.get("settings").items().size()>64)bad("no settings");
 #else
     p.server=v.get("server").string();p.preset=v.get("preset").string();
 #endif
