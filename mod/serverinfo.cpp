@@ -64,6 +64,10 @@ std::vector<std::u16string> pages(const Facts& f,const Policy& p){
     }
     auto nearby=nameList(f.nearby);first+=u"\nNear you: "+(nearby.empty()?std::u16string(u"nobody"):nearby);
     std::vector<std::u16string> out{first};
+    for(size_t i=0;i<f.deliveries.size();i+=3){
+        std::u16string page=u"Delivery board";
+        for(size_t j=i;j<f.deliveries.size()&&j<i+3;++j)page+=u"\n"+wide(f.deliveries[j]);
+        out.push_back(page);}
     if(!f.server||!p.read)return out;
     const size_t rulePages=(p.rules.size()+RulesPerPage-1)/RulesPerPage;
     for(size_t k=0;k<rulePages;++k){

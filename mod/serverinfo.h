@@ -25,6 +25,7 @@ std::u16string wide(const std::string& utf8);   // for the screen: control chara
 struct Facts {
     bool group=false,server=false;      // server: this game has a server to ask
     std::string partner;bool partnerHere=false;
+    std::vector<std::string> deliveries; // cached delivery board, appended to the player page
     std::vector<std::string> nearby;    // the other players shown around this porter now
 };
 std::vector<std::u16string> pages(const Facts&,const Policy&);

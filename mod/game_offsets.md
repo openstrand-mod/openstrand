@@ -7527,3 +7527,27 @@ made first and this one later appears without its set-up running, which is not k
 of play in state 0 (`server_world`, "Keeping structures out of the world"), which the query still links. The mod's
 `ziplines.h` checks the lists against the rule and repairs with the four routines above (high confidence in the
 layout and the routines: read from the zipline's own code; the repair calls not yet run in a game).
+## Delivery board metadata (2026-11-21, static only)
+
+Read-only evidence in build 13300582; nothing in this section was run in a game. The board uses the same static mission
+array and 0xa0-byte records as `orders.cpp` (section "Orders"). State 4 means active. Resource `+40` is DisplayNo;
+`+46` is the category detail. The script registration at `0x33278e9..0x3327911` binds `DSMissionInfo_IsPremium` to
+`0x335e7d0`, which returns bit 9 of the record's `u32 +30`. Thus premium status is a direct read, not a guess from cargo.
+
+Reflected resource layouts:
+
+- `DSDeliveryMissionResource` and `DSCollectMissionResource` both have DeliveryPoints `Array<Ref<DSDeliveryPointInfoResource>>` at
+  `+c0`. Arrays use count i32 at +0 and data pointer at +8. A delivery point has DSArea u16 at `+68` and
+  DeliveryPointLocatorId i32 at `+70`. These give a destination ID/area; resolving localized facility names is unknown.
+- Delivery BaggageResources at `+d0` is an array of refs to `DSMissionBaggageResource`; collection BaggageInfos at `+d0`
+  is an array of 0x48-byte `DSMissionAppearPosInfo`, with BaggageResource at `+28`.
+- `DSMissionBaggageResource` (descriptor `0x4dd6090`) has BaggageListItem ref at `+20`. `DSGameBaggageListItem` has
+  TypeOfVolume u8 at `+3e` (enum descriptor `0x4de8c50`, values table `0x3ed63f0`: 0 S, 1 M, 2 L, 3 LL, 4 Human),
+  and Weight float at `+50`. The board reports volume classes and total resource count, not remaining cargo on the body.
+- The final or predicted premium grade of an active order is unknown; a previous completion's rank must not be presented
+  as this delivery's grade. Other resource categories are listed with metadata unknown rather than read as a delivery.
+
+The reader bounds counts, preserves 64-bit mission IDs as hex strings, returns no snapshot on an unreadable mission table
+and returns an empty snapshot only when the table was read and there are no active orders. Fake-memory fixtures exercise
+these offsets; the mapping from category 2/3 to these reflected resources and terminal IDs/classes must still be compared
+with the live order menu on the supported build.
