@@ -47,7 +47,7 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
                                 value=="owner"?"Only the server's owner publishes route challenges; everyone may run them.":
                                 value=="nobody"?"No route challenges are published here.":"Any player may publish a route challenge for the others to run.";
     if(key=="enemies")return value=="on"?"Enemies one player puts down here, and camps he alarms, are down and alarmed for the others too; timefall where one player stands falls there for the others.":"Each player's enemies are his own.";
-    if(key=="cargo")return value=="on"?"Cargo one player sets down here lies there for the others, until someone takes it.":"Cargo stays in the world of whoever set it down.";
+    if(key=="cargo")return value=="on"?"Cargo one player sets down here, and the vehicles he leaves, lie there for the others until someone takes them.":"Cargo and vehicles stay in the world of whoever left them.";
     if(key=="lockers")return value=="on"?"What one player leaves in a facility's shared locker is there for the others; the first who takes it has it, and its owner gets a like.":
                              "What you leave in a shared locker stays in your own world.";
     if(key=="stats")return value=="everyone"?"Players can see each other's server statistics.":"Each player sees only their own server statistics.";
@@ -850,6 +850,95 @@ Reply launcherApi(World& w,const std::string& method,const std::string& call,con
         else{auto r=w.withdraw(playerId(key),object);out.set("remnants",int64_t(r.remnants));out.set("removed",int64_t(r.removed));}
         out.set("me",w.apiMe(key));return ok(out);
     }catch(const std::exception& e){return answer(403,e.what());}
+}
+// Vehicles left for the others (world.h vehicleSay, vehicleRead; README "Vehicles left for the others"), under the rule
+// `cargo`: what a player leaves in the world lies there for the others until someone takes it.
+void World::parkedPrune(int64_t now){
+    // A vehicle nobody took in a week goes.
+    for(auto it=parked_.begin();it!=parked_.end();){
+#ifndef MUTANT_VEHICLES_FOREVER
+        if(now-it->second.placed>VehicleKeepSeconds){parkedGoneId(it->first);it=parked_.erase(it);dirty_=true;continue;}
+#endif
+        ++it;}
+}
+Reply World::vehicleSay(const std::string& token,const std::string& body,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);
+    auto* me=chatPlayer(token,now);
+    if(!me)return noticeTokenRefused();
+#ifndef MUTANT_VEHICLES_OFF
+    if(policy_.cargo!="on")return refuse(403,"vehicles-off","vehicles are not shared on this server");
+#endif
+    Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"vehicles","not JSON");}
+    const std::string op=d.get("op").string();
+    parkedPrune(now);
+    if(op=="take"||op=="back"){
+        auto found=parked_.find(d.get("id").string());
+        if(found==parked_.end())return refuse(409,"vehicle-gone","someone took it first, or it is gone");
+        const bool own=found->second.owner==me->id;
+#ifndef MUTANT_VEHICLES_BACK_ANYONE
+        if(op=="back"&&!own)return refuse(403,"vehicle-not-yours","only its owner drives it back");
+#endif
+#ifndef MUTANT_VEHICLES_TAKE_OWN
+        if(op=="take"&&own)return refuse(409,"vehicle-own","it is yours: drive it back instead");
+#endif
+        note("vehicle "+found->first+(op=="take"?" taken by ":" driven again by its owner ")+me->name);
+        parkedGoneId(found->first);parked_.erase(found);dirty_=true;++changes_;
+        Value out=Value::object();out.set("format",1);return ok(out);}
+    if(op!="park")return refuse(400,"vehicles","op is park, take or back");
+    auto finite=[&](const Value& v,double& out,double limit){if(v.isInt()||v.kind()==json::Value::Real)out=v.real();else return false;return std::isfinite(out)&&std::fabs(out)<limit;};
+    Parked p;p.owner=me->id;p.placed=now;
+    p.kind=d.get("kind").integer();p.variant=d.get("variant").integer();p.paint=d.get("paint").integer();
+    if((p.kind!=1&&p.kind!=2)||p.variant<0||p.variant>63||p.paint<0||p.paint>0xfff)return refuse(400,"vehicles","kind 1 (bike) or 2 (truck), variant 0..63, paint 0..4095");
+    if(!finite(d.get("x"),p.x,1e7)||!finite(d.get("y"),p.y,1e7)||!finite(d.get("z"),p.z,1e7))return refuse(400,"vehicles","a place (x, y, z) is needed");
+    const auto& rot=d.get("rot").items();
+    bool rotOk=rot.size()==9;for(size_t i=0;rotOk&&i<9;++i)rotOk=finite(rot[i],p.rot[i],1.01);
+    if(!rotOk)return refuse(400,"vehicles","rot: the nine numbers of a rotation, row by row");
+    p.area=std::clamp<int64_t>(d.get("area").integer(),0,65535);
+    const int64_t pid=d.get("pid").integer();p.pid=pid>0&&pid<=999999999999999?uint64_t(pid):0;
+#ifndef MUTANT_VEHICLES_UNLIMITED
+    // His oldest goes past VehiclesPerPlayer (a vehicle left the day before is not driven again by this game), the world's
+    // oldest past VehiclesMax.
+    auto oldestOf=[&](bool his){auto best=parked_.end();
+        for(auto it=parked_.begin();it!=parked_.end();++it){if(his&&it->second.owner!=me->id)continue;
+            if(best==parked_.end()||it->second.placed<best->second.placed||(it->second.placed==best->second.placed&&it->first<best->first))best=it;}
+        return best;};
+    size_t mine=0;for(auto& k:parked_)if(k.second.owner==me->id)++mine;
+    if(mine>=VehiclesPerPlayer){auto o=oldestOf(true);parkedGoneId(o->first);parked_.erase(o);}
+    if(parked_.size()>=VehiclesMax){auto o=oldestOf(false);parkedGoneId(o->first);parked_.erase(o);}
+#endif
+    p.id=freshId("y",me->id);p.stamp=++stamps_;parked_[p.id]=p;dirty_=true;++changes_;
+    note("vehicle "+p.id+" left by "+me->name);
+    Value out=Value::object();out.set("format",1);out.set("id",p.id);return ok(out);
+}
+Reply World::vehicleRead(const std::string& token,const std::string& since,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);
+    auto* me=chatPlayer(token,now);
+#ifndef MUTANT_VEHICLES_TOKEN
+    if(!me)return noticeTokenRefused();
+#endif
+    const std::string myId=me?me->id:std::string();
+    parkedPrune(now);
+    uint64_t after=0;bool full=true;const std::string mark=epoch_+"-";
+    if(since.size()>mark.size()&&since.size()<=mark.size()+19&&since.compare(0,mark.size(),mark)==0){
+        uint64_t n=0;bool digits=true;for(size_t i=mark.size();i<since.size();++i){digits=digits&&since[i]>='0'&&since[i]<='9';if(digits)n=n*10+uint64_t(since[i]-'0');}
+        if(digits&&n<=stamps_&&n>=parkedFloor_){after=n;full=false;}}
+    Value list=Value::array(),removed=Value::array();bool more=false;
+    const bool on=policy_.cargo=="on";
+    for(auto& k:parked_){
+        const Parked& p=k.second;
+        if(!on)break;
+#ifndef MUTANT_VEHICLES_OWN
+        if(p.owner==myId)continue;   // his game has it
+#endif
+        if(!full&&p.stamp<=after)continue;
+        if(list.items().size()>=BuiltFullMax){more=true;continue;}
+        Value v=Value::object();v.set("id",p.id);v.set("kind",p.kind);v.set("variant",p.variant);v.set("paint",p.paint);
+        v.set("x",p.x);v.set("y",p.y);v.set("z",p.z);Value r=Value::array();for(double x:p.rot)r.push(x);v.set("rot",r);v.set("area",p.area);v.set("pid",int64_t(p.pid));
+        list.push(v);}
+    if(!full)for(auto& d:parkedGone_)if(d.second>after)removed.push(d.first);
+    Value out=Value::object();out.set("format",1);out.set("on",on);out.set("version",epoch_+"-"+std::to_string(stamps_));out.set("full",full);
+    out.set("wait_ms",VehicleWaitMs);out.set("vehicles",list);out.set("removed",removed);out.set("more",more);
+    return ok(out);
 }
 }
 namespace world {

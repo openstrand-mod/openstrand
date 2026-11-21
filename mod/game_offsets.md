@@ -7654,3 +7654,78 @@ its own first): read the reaction-point list after the porter's own scan (lab: n
 give the ids), then, for one gazer id not in the list, call `0x22fb870(actor manager, id, &MsgDsNotify{hash
 0x32c2a99d, +0x18 = 1})` alone and watch whether that BT is drawn; then `0x278aeb0` alone with the arguments above;
 compare the entry written with one the game wrote.
+
+## Vehicles left by other players: the game's online-vehicle request (2026-11-20, static only, nothing called)
+
+Build 13300582 (hash above), read-only, RVAs. Used by `parked.h` (`parked_vehicles`). Confidence: the call sites,
+layouts and flag writes below are read from the instructions; what a flag *means* is marked as inference.
+
+**The online path.** `0x34b4660` (called from `0x34b937d` and `0x34b9467`, both in `0x34b8f60`) makes a vehicle the
+online layer handed the game. It turns the served place into game units (`l[i] / 10^exp`, as for structures), takes a
+free `DSNetVehicleInfo` from its manager's list (`+0xa0`, count `+0xa8`), gets the vehicle unit with
+`0x2f6c840(*0x7bfecc0, type)`, builds a request on its stack and queues it with `0x2f654e0(unit, &request)`
+(`0x34b4fcd`); the flags are `(old & 0xfffffc0e) | (variant & 0x3f) << 4 | 0xc0a` (`0x34b4fa1..0x34b4fbd`), the paint word
+from the object's vehicle block (`vi`, `+0x3c` of `+0xe8`). The parking take-out (`0x2f830a0`, "Actual parking
+take-out" above) queues the same request with other flags.
+
+| Request (0x68 bytes) | Meaning (both builders) |
+|---|---|
+| `+0x00` | world transform: 3 doubles, 9 floats (row-major), 0x3c bytes |
+| `+0x40` | engine string: the online object's id (parking: the record's name); empty is the static empty string `0x4562cb0` |
+| `+0x48` | parking controller (`+8` of it); 0 online |
+| `+0x50` | user handle (dword into the registry `*0x7c1d780`; `0x19566d0` makes 0, `0x34ac430` copies, `0x34abff0` frees); 0 = none |
+| `+0x54` | paint word |
+| `+0x58`, `+0x5c`, `+0x5e` | parking only: a stored vehicle's state (applied for source 0 by `0x2f82910`) |
+| `+0x60` | flags: bits 0-1 source (online 2), bit 2 the player's vehicle list (parking: `R9B`), bit 3, bits 4-9 variant, bits 10, 11 (online), 12-14 |
+
+**The queue** `0x2f654e0(unit, request)` takes the unit's lock (`+0x3e0`), refuses silently when four wait (`+0x3f8`,
+entries at `+0x240`, 0x68 each), refuses variants the unit type does not have (unit virtual `+0x150`: variant 3 and 7
+only on type 3, 4, 5, 6 only on type 2), refuses during some story states (`0x262a860(*0x7be6318)` 500, 510, 520, 1100,
+1200, 1400; and 200 within a distance of a fixed place), and with bit 11 set asks `0x2af5140(*0x7bf09d8, request, 0)`
+(the MULE manager, "Enemies" above; inference: no online vehicle inside a camp); these last two report the request's id
+to `*0x7c18670` virtual `+0x40` before refusing (`0x2f65651`). Nothing is returned: the caller learns of the vehicle
+only by finding it.
+
+**Making it.** The unit's update (`0x2f98520` -> `0x2f98f40`) takes a free actor of the unit (`+0x48` array, `+0x40`
+count; free: `+0x20` 0 and not `+0x19e` bit 3; with none free, `0x2f7db10` picks one to recycle and `0x2f69a70` releases
+it), copies the request's source bits into actor `+0x198` bits 11-12 and its variant into bits 22-27, the paint to
+`+0x1a2`, calls the actor's spawn (virtual `+0xb8`) and then the unit's `+0x100`. Then: the id string to `+0x1b8`
+(`0x2f9953e`), the user handle to `+0x1c0` (source 1 makes a fresh one with `0x34abdb0`), the parking controller to
+`+0x148`; source 0 only: `0x2f82910` with the stored state; flag bit 2: `0x2f5ab00(0x2fa8030(), actor)` and `+0x19d`
+bit `0x40`; bit 3: `+0x19c` bit `0x20`; bit 10: `+0x19d` bit 4. The entity the actor makes is an ordinary vehicle
+(`0x2f68b70`: the unit's virtual `+0xc0` creates it, `0x2f6905a` links entity `+0x8a8` = actor, entity `+0x898` =
+actor `+0xb0`), not the pooled display vehicle ("The partner's vehicle"), so it has its physics (inference from the
+path; to be seen live). The actor's entity reference is `+0x68` and points at the entity's `+0x20` (`0x2f69aa9`).
+
+**Releasing it.** `0x2f69a70(actor)`: despawns the entity (`0x22f6ec0` when `+0x24` is not 0), takes the actor out of
+the manager's `+0x58` lists (`0x2f5a1d0`, `0x2f5a180`), frees its state (`+0x140`), clears the source bits, the id,
+the handle and the paint. The unit's update calls it to recycle an actor.
+
+**Driving it** (`0x2f7c4c0`, the driver registration that writes `+0x63c`): an actor of source 0, 1 or 2 not yet listed
+goes into the manager's `+0x58` list (`0x2f52740`, `0x2f7c5f3`), and the actor gets `+0x198` bit 31 (`0x2f7c729`);
+`*0x7bfecc0 +0x190` is the vehicle driven.
+
+**The save.** `0x2fa6bc0` writes at most 100 vehicle records; before each it asks `0x2f70020(actor)`: a live actor
+(`+0x20`, not `+0x19e` bit 3) of source 0, 1 or 3 is always written; one of source 2 (online) only when its bit 31 is
+set (driven by this porter), when its state `+0x140` has `+0xc` above 0, or when it stands within 150 m of the porter
+(`0x3bd83d8` = 22500 = 150²). The record (`0x2f7cf20`) keeps the source at `+0x3e` and the variant at `+0x3f`.
+**So the game itself keeps an online vehicle in the player's save once he drove it, or when it stands near him at a
+save**, marked as online (source 2), not as one he built or took out of a garage. Whether the record keeps the id
+string, and what a load makes of a source-2 record, is not known.
+
+Also seen: `0x2f742f0` (an entity below a height) reports a source-2 vehicle's id to `*0x7c18670` virtual `+0x40` and
+sets entity `+0x560` bit 24 (inference: an online vehicle lost); the parking record word keeps the source in bits 4-5
+(`0x2f7fe60`).
+
+**What the mod relies on** (`parked.cpp`, each checked against the pinned bytes before use): `0x2f654e0` (first 10
+bytes and the `+0x150` call at `+0x16`), `0x2f69a70`, the string routines `0x190aa00`/`0x190ad20`, the unit table
+`*0x7bfecc0 +0x28 + 8 * type` with the unit vtables (`0x3e261c0` bike, `0x3e26b98` truck), the vehicle vtables, and the
+actor fields above. The request is the online path's: source 2, flags `0xc0a | variant << 4`, the server's id (`y` and
+12 letters, never a letter of the game's online kinds) as the id string, no user handle, no parking controller.
+
+Still unknown, for the live check: that the request makes a drivable vehicle where it was asked (and how long the
+unit's update takes); whether the game offers "Use" on it; its battery and damage (the online path sets none: the
+actor's defaults); whether `*0x7c18670` virtual `+0x40` or anything else does something visible with an id the online
+layer does not know (the queue's story-state refusal, a lost vehicle); what `0x34b2db0` adds for the game's own online
+vehicles (the mod does not call it: the `DSNetVehicleInfo` stays unused); whether a save keeps the copy's id; how many
+free actors a unit has.

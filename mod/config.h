@@ -104,6 +104,7 @@ struct Config {
     // within seconds (`…/coop/signs`), with their kind, comment and likes, and go when taken down (groupsigns.h).
     bool groupSigns=false;
     bool groupCargo=false;
+    bool parkedVehicles=false;   // parked_vehicles: vehicles left for the others through the server, real and drivable there (parked.h)
     bool othersVehicles=false;
     bool othersCarts=false;
     bool groupEnemies=false;

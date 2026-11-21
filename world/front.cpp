@@ -123,6 +123,12 @@ Reply Front::handle(const Request& r,int64_t now){
         if(r.method!="GET")return notFound();
         auto token=r.headers.find("x-coop-token");
         return world_.lostRead(token==r.headers.end()?std::string():token->second,query(q,"since"),now);}
+    // Vehicles left for the others (world.h vehicleSay, vehicleRead): the same token.
+    if(path=="/coop/vehicles"){
+        auto token=r.headers.find("x-coop-token");const std::string t=token==r.headers.end()?std::string():token->second;
+        if(r.method=="GET")return world_.vehicleRead(t,query(q,"since"),now);
+        if(r.method=="POST")return world_.vehicleSay(t,r.body,now);
+        return notFound();}
     // What other players built, read while the game plays (world.h built): the same token.
     if(path=="/coop/built"){
         if(r.method!="GET")return notFound();

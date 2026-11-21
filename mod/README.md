@@ -119,6 +119,7 @@ config names the server instead:
 | `group_rescue` | N gives a downed or caught player within 3 m a quarter of this porter's maximum blood, through the broadcast relay ("Blood for a downed or caught player", below); requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`. Off by default; the launcher does not write it yet |
 | `group_ziplines` | a zipline network across players: the links between this world's ziplines checked against the game's own rule and repaired, this player's zipline levels said to the server ("Zipline networks across players", below); requires `build_received`, `strand_token`, `game_thread` and `puppet_probe`, and no `peer`. Off by default; the launcher does not write it yet |
 | `gestures` | NumPad 1-5 play one of the game's in-game gestures on this porter, carried to the others by the mirrored animation controls ("Gestures", below); requires `game_thread`, `puppet_probe` and `partner_animation`. Off by default; the launcher does not write it yet |
+| `parked_vehicles` | the vehicles this player leaves are told to the server, the others' stand here as real vehicles of the game, the first to get in has one ("Vehicles left for the others", below); requires `online_server`, `strand_token`, `game_thread` and `puppet_probe`. Off by default; the launcher does not write it yet |
 | `slot` | still required (0..15), but no port is bound from it |
 | refused without `peer` | `role` other than `none`, `peer_slot`, `bind`, `partner` other than `off`, `join_at_host` and every `share_*` setting that is on: they need the partner and would silently do nothing |
 
@@ -1319,6 +1320,48 @@ The partner's truck and bike in two-player play keep their own rules (their reac
 mutant CONFIG_OTHERS_VEHICLES, launcher mutant GROUP_NO_VEHICLES. Live: the host's truck was shown in the visitor's
 game and followed the real one (2026-11-20); riding along live the same day: held on the host's truck with J and
 carried 24 m. The copy is placed where the mod last put it: its entity's own pose lags tens of metres while driven.
+
+## Vehicles left for the others (`parked_vehicles`, off by default; the server's rule `cargo`; built without a game, 2026-11-20)
+
+As in the game's own online play, a truck or bike another player left behind stands in this world as a real vehicle of
+the game that anyone may drive away, and whoever gets in first has it (`parked.h`; the server's side:
+`../world/README.md`, "Vehicles left for the others").
+
+- **Leaving one.** When this porter gets out of a truck or bike and stays out 3 s, the mod tells `…/coop/vehicles`
+  (op `park`: kind, variant, paint, where it stands now and its rotation, the area, his relay id) and keeps the
+  server's id. When he gets into it again, op `back`: it goes from the others' worlds. Nothing changes in his own
+  world. A vehicle gone from his world before he leaves it (stored at a garage, destroyed) is never told.
+- **The others'.** Every 3 s the server's list is read; the vehicles on the same map within 800 m of the porter are asked of the game,
+  nearest first, one a step (every 250 ms), at most 8 at once, with the game's own request for an online vehicle
+  (`0x2f654e0` with the online path's flags; `game_offsets.md`, "Vehicles left by other players"): an ordinary vehicle
+  of the game, not the display vehicle other players ride on, made empty (the request carries no cargo) and marked as
+  an online vehicle with the server's id. One the game has not made within 6 s is asked again, three asks at most. A
+  copy beyond 1200 m goes, and is made again when he comes near.
+- **Taking one.** Getting into a copy sends op `take`: the server lists it as gone to everyone else, and the copy stays
+  in this world, his from then on (left again, it is told as his). Two players getting in within the 3 s between reads
+  each keep theirs (the second take is answered 409, logged).
+- **Gone.** A copy whose vehicle the server lists as gone (taken by someone else, driven back by its owner, a week old,
+  the rule `cargo` off) is released with the game's own routine (`0x2f69a70`), never while this porter sits in it.
+- **The owner's display.** While a copy of a player's vehicle stands here, his display vehicle parked where he got off
+  (`others_vehicles`) goes, never while he drives; it comes back under him when he rides again (`othervehicles.h`
+  `Fleet::hide`; mutant `OTHERVEHICLES_HIDE_DRIVEN`).
+- **The save.** The game keeps an online vehicle out of the save unless the player has driven it or it stands within
+  150 m of him when the game saves (static, `0x2f70020`); then it is written as an online vehicle, not as his own, as
+  the game does with its own online vehicles. A copy the save kept and that comes back with the next load is found again
+  by its id: still on the server, it is followed again; no longer there and never driven by this porter, it is released;
+  driven by him, it stays his.
+
+Requires `online_server`, `strand_token`, `game_thread` and `puppet_probe`, and no `peer`. The launcher does not write
+it yet (not run in a game). Log lines `PARKED on`, `PARKED this porter left his vehicle: told to the server`, `PARKED left
+vehicle E is ID on the server`, `PARKED asked the game for another player's truck ID at X,Y,Z`, `PARKED this porter took
+the vehicle ID`, `PARKED this porter drives his vehicle ID again`, `PARKED removed the copy of ID: …`, `PARKED given up:
+…`, `PARKED unavailable: …` (the game's code differs: nothing is made). Status `parked_vehicles` (reads, listed, copies,
+parked_here, made, removed, parks, takes, backs, lost). Tests: `parked_test.cpp` (mutants `AT_ONCE`, `NO_BACK`,
+`TAKE_LOST`, `KEEP_REMOVED`, `FAR`, `AREA`, `UNCAPPED`, `RETRY_FOREVER`, `HIDE_EARLY`, `OWN`, `REMOVE_USED`), config mutant
+`CONFIG_PARKED_VEHICLES`, and in the fake world with the real server `test_parked_group.py` (park after the wait, the
+copy at its place, back removes it, a take is the taker's, a vehicle he leaves reaches its first owner as his, nothing
+with `cargo=off`). Not known until a live run: that the request makes a drivable vehicle at the place asked, the "Use"
+prompt, its battery, and whether a load keeps the copy's id.
 
 ## Floating carriers in group play (`others_carts`; on in the launcher's group play)
 
