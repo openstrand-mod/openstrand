@@ -800,6 +800,7 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
 | `enemies` | `on`, `off` | on | off | on |
 | `free_build` | `off`, `on` | off | off | off |
 | `test_mode` | `off`, `on` | off | off | off |
+| `board` | `on`, `off` | on | off | on |
 
 - `join`: recorded and shown, nothing more yet (there are no invitations).
 - `build`: whose uploads are shared. `members` are the players the owner marked (`player-set ... member=yes`); anyone
