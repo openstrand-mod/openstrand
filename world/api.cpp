@@ -726,7 +726,6 @@ Reply World::vehicleSay(const std::string& token,const std::string& body,int64_t
         if(op=="take"&&own)return refuse(409,"vehicle-own","it is yours: drive it back instead");
 #endif
         note("vehicle "+found->first+(op=="take"?" taken by ":" driven again by its owner ")+me->name);
-        if(op=="take")parkedTaker_[found->first]=me->id;
         parkedGoneId(found->first);parked_.erase(found);dirty_=true;++changes_;
         Value out=Value::object();out.set("format",1);return ok(out);}
     if(op!="park")return refuse(400,"vehicles","op is park, take or back");
