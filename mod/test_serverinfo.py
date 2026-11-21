@@ -23,7 +23,7 @@ class Answer(BaseHTTPRequestHandler):
     seen=[];protocol_version='HTTP/1.1'
     def do_GET(self):
         Answer.seen.append(self.path);ok=self.path=='/s3cret/coop/policy'
-        stats=self.path=='/s3cret/coop/stats' and self.headers.get('X-Coop-Token')=='test-token'
+        stats=self.path=='/s3cret/coop/stats' and self.headers.get('X-Coop-Token')=='testt0ken'
         body=json.dumps(POLICY if ok else STATS if stats else {}).encode()
         ok=ok or stats
         self.send_response(200 if ok else 404);self.send_header('Content-Length',str(len(body)));self.send_header('Connection','close');self.end_headers();self.wfile.write(body)
@@ -35,7 +35,7 @@ def run(library):
     server=ThreadingHTTPServer(('127.0.0.1',0),Answer);port=server.server_address[1];threading.Thread(target=server.serve_forever,daemon=True).start()
     url='http://127.0.0.1:%d/s3cret/auth/ds'%port
     with tempfile.TemporaryDirectory() as folder:
-        game=Game(folder,library,dict(server_info=True,online_server=url,strand_token='test-token',player_stats=True))
+        game=Game(folder,library,dict(server_info=True,online_server=url,strand_token='testt0ken',player_stats=True))
         try:
             info=lambda:game.status()['server_info']
             oracle(game.pump(3,lambda:info()['ready']),('no page',info()))
