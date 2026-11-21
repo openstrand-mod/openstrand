@@ -11,6 +11,7 @@ static unsigned sequence=0;
 struct Server {
     World w;Front f;int64_t now=1800000000;std::map<std::string,std::string> session,notice;
     Server():w([]{return "token"+std::to_string(++sequence);}),f(w,"secret"){
+        set("rankings=on");   // off by default in every preset since 2026-11-22; these tests are about rankings on
         for(auto who:{"ann","bob","cee"}){
             auto auth=json::parse(w.signIn(who,who,"g").body);session[who]=auth.get("session").get("token").string();
             notice[who]=w.apiNoticeToken(who,now).get("token").string();}}
