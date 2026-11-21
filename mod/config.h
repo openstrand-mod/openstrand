@@ -117,6 +117,7 @@ struct Config {
     // group_handover: H hands the cargo this porter holds to the nearest other player, and takes what one offers him,
     // the server deciding each step (handover.h); handover_key: that key (a virtual-key code, H by default).
     bool groupHandover=false;unsigned handoverKey=0x48;
+    bool groupPullFree=false;    // group_pull_free: N assists an active BT struggle before giving blood
     bool groupRescue=false;      // group_rescue: N gives a downed or caught player within 3 m blood from this porter's (rescue.h)
     bool groupFootpaths=false;   // group_footpaths: the game asks again for other players' walked paths when the server has new ones (groupfootpaths.h)
     bool buildSocial=false;      // build_social: received structures show their builder's name and the server's likes, the game's like history read every 3 s (structure_social.h); with build_received
