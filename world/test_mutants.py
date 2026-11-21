@@ -3,7 +3,10 @@ from pathlib import Path
 import os,subprocess,sys,tempfile
 from concurrent.futures import ThreadPoolExecutor
 ROOT=Path(__file__).resolve().parent
-families=[('dashboard_test.cpp',['front.cpp','dashboard.cpp','api.cpp','link.cpp','world.cpp','collections.cpp','collection.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],['DASH_AUTH','DASH_POLICY','DASH_EXPIRED','DASH_MAP','DASH_CHAT','DASH_PRIVATE','DASH_MINT','DASH_STALE','DASH_OFF','DASH_SIGNER','DASH_REVOKE','DASH_CHOICE','DASH_RAW','DASH_EVENT_AGE','DASH_EVENT_RULE']),
+sys.path.insert(0,str(ROOT.parent/'mod'))
+from mutants import MacroBuilds
+families=[('link_events_test.cpp',['front.cpp','api.cpp','link.cpp','world.cpp','collections.cpp','collection.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],['LINK_EVENTS_EXPORT','LINK_EVENTS_IMPORT','LINK_EVENTS_POLICY_OUT','LINK_EVENTS_POLICY_IN','LINK_EVENTS_OBJECT_OUT','LINK_EVENTS_AUTHORITY','LINK_EVENTS_LEADER','LINK_EVENTS_TIMEOUT','LINK_EVENTS_ATOMIC','LINK_EVENTS_PEER','LINK_EVENTS_OBJECT_IN']),
+          ('dashboard_test.cpp',['front.cpp','dashboard.cpp','api.cpp','link.cpp','world.cpp','collections.cpp','collection.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],['DASH_AUTH','DASH_POLICY','DASH_EXPIRED','DASH_MAP','DASH_CHAT','DASH_PRIVATE','DASH_MINT','DASH_STALE','DASH_OFF','DASH_SIGNER','DASH_REVOKE','DASH_CHOICE','DASH_RAW','DASH_EVENT_AGE','DASH_EVENT_RULE']),
           ('structure_social_test.cpp',['front.cpp','dashboard.cpp','api.cpp','link.cpp','world.cpp','collections.cpp','collection.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],['SOCIAL_STAMP','SOCIAL_CURSOR','SOCIAL_NAME']),
           ('world_test.cpp',['world.cpp','collections.cpp','collection.cpp'],['WORLD_NO_TOKEN','WORLD_OWNER','WORLD_OWN','WORLD_OBJECT_CAP','WORLD_PLAYER_CAP','WORLD_LIKE_RANGE','WORLD_ID_LETTER','WORLD_LIKES_MINE','WORLD_LIKES_SINCE','WORLD_ID_SHAPE','WORLD_ID_AGAIN','WORLD_ID_TAKEN','WORLD_ID_KEEP','WORLD_STRIP_STORE','WORLD_STRIP_SERVE']),
           ('policy_test.cpp',['world.cpp','collections.cpp','collection.cpp'],['POLICY_PLAYERS','POLICY_BUILD_NOBODY','POLICY_BUILD_MEMBERS','POLICY_LIMIT','POLICY_ASK','POLICY_REVIEW','POLICY_PENDING_SERVED','POLICY_OFFER_NO_SERVED',
@@ -63,14 +66,28 @@ families=[('dashboard_test.cpp',['front.cpp','dashboard.cpp','api.cpp','link.cpp
                                            'RELAY_FIGHT_STATE_ANY','RELAY_FIGHT_UNJOINED','RELAY_FIGHT_SOURCE','RELAY_FIGHT_VISITOR_STATE','RELAY_FIGHT_SILENT','RELAY_BCAST_SPOOF']),
           ('presence_test.cpp',['relay.cpp','../core/broadcast_client.cpp','../core/core.cpp'],['RELAY_ONLINE_LINKS','LINK_PRESENCE_MAC','LINK_PRESENCE_REPLAY','LINK_PRESENCE_REMAP','LINK_PRESENCE_LOCAL_FIRST',
                                            'LINK_PRESENCE_STATE_ANY','LINK_PRESENCE_BUILD','LINK_PRESENCE_NAME','LINK_PRESENCE_INTEREST','LINK_PRESENCE_BUDGET','LINK_PRESENCE_TIMEOUT',
-                                           'LINK_PRESENCE_GONE','LINK_PRESENCE_REEXPORT','LINK_PRESENCE_CLOCK','RELAY_NEAR_LINKED'])]
+                                           'LINK_PRESENCE_GONE','LINK_PRESENCE_REEXPORT','LINK_PRESENCE_CLOCK','RELAY_NEAR_LINKED']),
+          ('link_signals_test.cpp',['relay.cpp','../core/broadcast_client.cpp','../core/core.cpp'],['LINK_SIGNAL_SEND_OFF','LINK_SIGNAL_TAKE_OFF','LINK_SIGNAL_SOURCE','LINK_SIGNAL_RATE',
+                                           'LINK_SIGNAL_REACH','LINK_SIGNAL_HIDDEN','LINK_SIGNAL_LIKE_ANY'])]
 with tempfile.TemporaryDirectory() as d:
+    # Share unchanged objects between mutants, as the mod's runner does. MUTANT_JOBS bounds both compilation and
+    # execution. Optional family filenames select a focused run; no arguments still checks every protection.
+    if sys.argv[1:]:
+        wanted=set(sys.argv[1:]);families=[f for f in families if f[0] in wanted]
+        assert {f[0] for f in families}==wanted,'unknown mutant family'
+    jobs=[]
+    for test,sources,names in families:
+        if 'api.cpp' in sources and 'link_events.cpp' not in sources:sources=[*sources,'link_events.cpp']
+        if 'world.cpp' in sources and 'stats.cpp' not in sources:sources=[*sources,'stats.cpp']
+        if 'api.cpp' in sources and 'dashboard.cpp' not in sources:sources=[*sources,'dashboard.cpp']
+        jobs.extend((test,sources,name) for name in names)
+    builds=MacroBuilds(d,[ROOT,ROOT.parent/'core'])
+    builds.prepare([ROOT/s for test,sources,name in jobs for s in [test,*sources]])
     def one(job):
         test,sources,name=job;exe=Path(d)/name
-        sources=sources+(["stats.cpp"] if "world.cpp" in sources else [])
-        subprocess.run(['g++','-std=c++17','-O1','-pthread','-DMUTANT_'+name,str(ROOT/test),*[str(ROOT/s) for s in sources],'-o',str(exe)],check=True)
+        builds.build('MUTANT_'+name,[ROOT/test,*[ROOT/s for s in sources]],exe)
         r=subprocess.run([str(exe)],text=True,capture_output=True,timeout=120)
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED',name,r.returncode,r.stderr[-300:])
         return name
     with ThreadPoolExecutor(max(1,int(os.environ.get('MUTANT_JOBS',8)))) as pool:
-        for name in pool.map(one,[(t,s,n) for t,s,names in families for n in names]):print('KILLED MUTANT_'+name,flush=True)
+        for name in pool.map(one,jobs):print('KILLED MUTANT_'+name,flush=True)

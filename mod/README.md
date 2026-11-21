@@ -2190,7 +2190,10 @@ server for fewer (the launcher's choice on the server comes first). Built and te
 Players of a linked server (`world/README.md`, "Presence across linked servers") arrive as ordinary broadcast
 players and need nothing here: the server gives each an id of its own, keeps his build, and puts his home server
 into his name state (`Bea · north`, at most 24 characters), so his label shows it. Built and tested without a game
-(2026-11-17), with `coop-swarm` stand-ins on two linked servers; no game has seen one.
+(2026-11-17), with `coop-swarm` stand-ins on two linked servers; no game has seen one. Their pings and likes (when
+both servers' link says `--link-signals yes`) and the world events of their server (`--link-events-*`) arrive the same
+way, through the relay and `…/coop/events`, and need no setting in `mod.json` either (`../world/README.md`, "Pings and
+likes across a link" and "World events across a link"; built without a game, 2026-11-21).
 
 The log says `OTHERS ready (broadcast)`, `RELAY online (broadcast)`, `RELAY refused this player: the server wants
 another build`, and every 10 s `RELAY broadcast online near N taken N in .. (.. bytes) out .. (.. bytes) frames ..
