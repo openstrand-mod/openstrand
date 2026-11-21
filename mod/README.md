@@ -4130,9 +4130,11 @@ porter's camera: a copy of it crashed the game live, its components need the por
   the mod's entity (class, resource reference, mode byte 0). A camera of the game is never popped, and the mod never
   holds two. The entity is then removed (queued on the game thread only; a shutdown elsewhere pops and leaves the
   entity to the game). A push that does not leave the camera on top is undone at once.
-- **Free fallback:** when the stack route is unavailable (pinned code differs) or refuses (`push_refusal`, for example
-  "no plain camera to copy"), the old free-follow write on the porter's camera runs, which the game overrides; the
-  override detection below then stops it cleanly.
+- **A refused push ends the watch:** when the stack route refuses (`push_refusal`, in play today "no plain camera to
+  copy"), the watch ends at once before any game call: input goes back, the porter's camera is never written, the
+  notice says the game keeps its own camera, and `cameraOverridden()` is set, so the roster's watch shows the map
+  marker for that player. Only when the native stack API is unavailable (pinned code differs, or the fake world) does
+  the old free-follow write on the porter's camera run; the game overrides it and the detection below stops it.
 
 - **Entry points:** `Runtime::spectateWatch(uint64_t relayId, const std::string& name)` / `spectateStop()` for the
   player list (`group_roster`) watch action, and the stamped lab command file `puppet.spectate` beside `mod.json`:
@@ -4177,7 +4179,7 @@ Game-free checks: `spectate_test.cpp` (fake memory camera discovery/verification
 command parser, full controller lifecycle, target switching preserving original saved camera, pre-removal, body change,
 local gate, world reload, the game overriding the camera; the stack read, the component lookup, the plain-camera choice, and
 the push/pop bookkeeping: pushed once and only when on top, popped exactly once on every stop path, never a camera of the
-game, nothing popped once the camera went with the world) with 31 mutants (`SPECTATE_*`), config mutant `CONFIG_SPECTATE` in `unit.cpp`, and
+game, nothing popped once the camera went with the world) with 32 mutants (`SPECTATE_*`), config mutant `CONFIG_SPECTATE` in `unit.cpp`, and
 `test_spectate_group.py` through the real `coop-world` broadcast relay (asserting fake-memory `CameraEntity` writes,
 following, orbiting, Esc restore, body-removal fallback, game-event fallback, and key hold-back) with two mutant builds
 (`fake-spectate-gone.so`, `fake-spectate-keys.so`).
@@ -4185,7 +4187,9 @@ following, orbiting, Esc restore, body-removal fallback, game-event fallback, an
 Live 2026-11-22 (gn63): the stack held only the porter's camera, the first version copied it and the game crashed;
 the route now refuses then (`push_refusal` "no plain camera to copy", free fallback). The probe gn68 found no camera
 to copy in play: the stack holds only the porter's camera (its third-person component is the DS subclass; both type
-records are checked) and the player has no game camera of its own, so the watch currently ends on the override. Unknown: whether a plain camera
+records are checked) and the player has no game camera of its own; gn72: the porter camera's resource carries the DS
+third-person component resource and the DS porter parameter block is empty. The watch therefore always refuses in play
+and the roster shows the map marker (`game_offsets.md`, "Where this leaves the watch": what is missing). Unknown: whether a plain camera
 is ever on the stack in play, that the copied camera is moved by nothing but the mod, and how streaming
 and the audio listener follow a camera away from the porter.
 

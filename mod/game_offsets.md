@@ -8573,10 +8573,25 @@ was called and no game ran. This is the route `mod/spectate.h` now takes (`Stack
   and adds its component count (`add ebx, [resource + 0x90]` at `0x234f500`) without a null check; it rebuilds the
   entity's component list from the resource and sets flag `0x40000`. A bare `CameraEntity` (constructor `0x242b2f0`)
   would fault there, and skipping the step leaves an entity the world add and update were not written for. Not built.
-- **Next lead:** the DS porter's parameter block (`porter + 0x510`, read throughout the DS player code) holds a
-  `CameraEntityResource` at `+0x320` that `0x269f540` uses to make a child camera of the porter's camera (parented to
-  `[owner + 0x270]`). Whether its component resources (`resource + 0x90` count, `+0x98`) avoid the DS third-person
-  component and the other parent-needing components is **unknown**: the kit's camera probe reads it.
+- **The camera resources reachable from the porter (live probe gn72):** the porter camera's own `CameraEntityResource`
+  (vtable `0x3d19670`; resolved like `0x1dde990`: block `[entity + 0x58]`, object `[block]`, loaded when bit 59 of
+  `[block + 8]`, resource `[object + 0x20]`) lists five component resources (`+0x90` count, `+0x98` pointers):
+  `DSThirdPersonPlayerCameraComponentResource` (vtable `0x3d5e460`), `VegetationCollisionComponentResource`,
+  `SceneComponentResource`, `QueryTriggersComponentResource`, `AttachedLightsComponentResource`. The DS porter
+  parameter block `[porter + 0x510]` (whose `+0x320` camera resource `0x269f540` uses for a child camera of the porter's
+  camera) was null in play.
+- **Where this leaves the watch (2026-11-22): no safe camera source in play.** Ruled out: copying the porter camera's
+  resource (its DS third-person component needs the porter as parent: crash gn63); a camera without a resource
+  (`0x234f3e0`); the player's own game camera (`Player + 0x180` null); the DS parameter block's camera resource (null);
+  suspending the third-person update (no gate the game toggles, below); cutscene, flyover and death cameras (their
+  resources exist only during those events). Not attempted because they change or forge game data: a copy of the
+  porter camera's resource with a filtered component list (the resource is registered with the streaming manager
+  `*(image + 0x7ae90e0)` through the entity's reference, and which of the four other components need the parent is
+  unknown), or swapping the shared resource's component list around a creation. **Missing for a safe route:** a
+  `CameraEntityResource` loaded in play whose component resources hold no third-person component and nothing that
+  needs a parent entity, or a reviewed way to make a resource object of the game's own (a static pass on the RTTI
+  factory `0x1a8eee0` and the streaming manager's `+0x18` for an object not loaded from a file). The mod therefore
+  refuses the watch before any game call; the roster's watch then shows the map marker.
 - **Suspending the porter camera's third-person update instead (static, 2026-11-22): no gate found.**
   - `component + 0x211` is not an enable flag: the component's compute step `0x36e52b0` sets it to 1 on every run
     (first instruction after the prologue) and the next update `0x36d5f20` commits the computed transform through

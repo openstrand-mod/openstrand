@@ -463,26 +463,28 @@ int main(){
             CHECK(fs.pops.empty()&&fs.removed.empty()&&fs.stack.back()==cam&&ctl.pushed().popSkipped()==1);
         }
         // A push that does not leave the camera on top is refused: that camera (the mod's) is popped and removed, and
-        // the watch falls back to the free camera (kills MUTANT_SPECTATE_PUSH_TOP).
+        // the watch ends (kills MUTANT_SPECTATE_PUSH_TOP).
         {
             FakeEnv env;FakeStack fs;fs.pushBelow=true;env.bodies[bob.body]=bob.pose;
             Controller ctl(env.camApi(),env.inputGate(),env.hud(),1,[&](const std::string& l){env.logs.push_back(l);},fs.api());
             LocalContext local{true,env.porter,true,false};
             CHECK(ctl.watch(2,"Bob"));ctl.tick(local,{bob});
-            CHECK(ctl.active()&&std::string(ctl.route())=="free"&&ctl.pushRefusal()=="push did not put the camera on top");
-            CHECK(fs.pops.size()==1&&fs.stack==gameStack&&fs.removed.size()==1&&!ctl.pushed().held()&&env.writeCalls>0);
-            ctl.stop("esc");
-            CHECK(fs.pops.size()==1);
+            CHECK(!ctl.active()&&ctl.pushRefusal()=="push did not put the camera on top");
+            CHECK(fs.pops.size()==1&&fs.stack==gameStack&&fs.removed.size()==1&&!ctl.pushed().held()&&env.writeCalls==0);
         }
-        // No plain camera to copy: the free fallback, nothing pushed.
+        // No camera to copy (live gn63/gn68: only the porter's camera in play): refused before any game call, input given
+        // back, the porter's camera never written, and cameraOverridden() set so the roster's watch shows the map marker
+        // (kills MUTANT_SPECTATE_REFUSAL_MARKER).
         {
             FakeEnv env;FakeStack fs;fs.refuseMake=true;env.bodies[bob.body]=bob.pose;
             Controller ctl(env.camApi(),env.inputGate(),env.hud(),1,[&](const std::string& l){env.logs.push_back(l);},fs.api());
             LocalContext local{true,env.porter,true,false};
             CHECK(ctl.watch(2,"Bob"));ctl.tick(local,{bob});
-            CHECK(ctl.active()&&std::string(ctl.route())=="free"&&ctl.pushRefusal()=="no plain camera to copy"&&fs.pushes==0);
-            ctl.stop("esc");
-            CHECK(fs.pops.empty()&&fs.stack==gameStack);
+            CHECK(!ctl.active()&&!env.inputHeld&&env.takeCalls==env.giveCalls&&env.writeCalls==0);
+            CHECK(ctl.pushRefusal()=="no plain camera to copy"&&fs.pushes==0&&fs.pops.empty()&&fs.stack==gameStack);
+            CHECK(ctl.cameraOverridden()&&ctl.refusals()==1&&ctl.starts()==0);
+            auto notes=ctl.takeNotices();
+            CHECK(!notes.empty()&&notes.back()==u"Spectate unavailable: the game keeps its own camera.");
         }
         // Popped exactly once: a second pop does nothing, and a second watch pushes (and pops) a new camera
         // (kills MUTANT_SPECTATE_POP_TWICE).

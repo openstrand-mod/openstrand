@@ -22,7 +22,7 @@ the game, and it never will. You need your own copy of the game.
 | 🗺️ | **On the map**, with pings | ✅ |
 | 💀 | **Down, caught by BTs or resting**: shown in the game's own poses | ✅ |
 | 👥 | **Many players at once** through the server's relay (one game showed 16 others) | ✅ |
-| 🎥 | **Watching another player's delivery** (`spectate`, opt-in): a camera of its own pushed on the game's camera stack, Esc to return ([mod/README.md](mod/README.md)) | 🧪 |
+| 🎥 | **Watching another player's delivery** (`spectate`, opt-in): built, but no safe camera to show the other player exists in play yet, so a watch shows the map marker ([mod/README.md](mod/README.md)) | 🧪 |
 | ⚔️ | **Boss fights with visitors**: one game owns a BT catcher fight, the others join it, everyone's hits count, and it ends cleared for all | ✅ |
 | 🎭 | **Story bosses** (scripted fights) with visitors (option `group_bosses`: BT story bosses verified; human bosses safely refused until verified) | 🧪 |
 | 🎬 | **Cutscenes** together | ❌ |
