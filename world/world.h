@@ -9,6 +9,7 @@
 #include "stats.h"
 #include "json.h"
 #include "lostcargo.h"
+#include "wasted.h"
 #include "lockers.h"
 #include "pins.h"
 #include "link_events.h"
@@ -76,6 +77,10 @@ constexpr int64_t OrderKeepSeconds=24*3600,MaxParty=(int64_t(1)<<53)-1;constexpr
 // entry per structure (key) and player (party: supplyParty of his id), data six material and six repair counts.
 constexpr int64_t SupplyKeepSeconds=180*24*3600,SupplyCountMost=1000000;constexpr size_t SupplyCounts=12,SupplyPerPlayer=2000;
 int64_t supplyParty(const std::string& playerId);   // 1..2^52: the same number for every structure he supplies
+// Timefall wear kept in step (README "Timefall wear kept in step"): kind `wear`, one entry per structure (key) and player
+// (party: supplyParty), data the durability his game reads and 1 when he built it (0 otherwise). An entry is fresh for
+// WearFreshSeconds after it was last said, kept WearKeepSeconds; a player says at most WearPerPlayer structures at once.
+constexpr int64_t WearFreshSeconds=60,WearKeepSeconds=120;constexpr size_t WearPerPlayer=256;constexpr double WearMost=10000000;
 constexpr int64_t FootpathWaitMs=10000;   // how often a mod reads footpathRead
 constexpr int64_t CargoWaitMs=3000,CargoKeepSeconds=7*24*3600;constexpr size_t CargoMax=4000,CargoPerPlayer=200,CargoGoneMax=4096;   // who counts as there for the map, how many it lists, how often to ask
 constexpr int64_t SpotFreshSeconds=600,MaxNearMetres=2000,AreaSearchMetres=1500;
@@ -433,6 +438,7 @@ private:
         if(kind=="replay"||kind=="bosslife")return ReplayKeepSeconds;
 #endif
         if(kind=="supply")return SupplyKeepSeconds;   // what was put into a structure stays with it
+        if(kind=="wear")return WearKeepSeconds;       // a durability is said again while its game is near
         return kind=="level"?LevelKeepSeconds:kind=="rain"?RainKeepSeconds:orderKind(kind)?OrderKeepSeconds:EventKeepSeconds;}   // a level stays, rain a minute (it is said again while it falls), an order's party a day, the rest an hour
     void dropped(const std::string& id){
 #ifndef MUTANT_BUILT_GONE
@@ -476,6 +482,10 @@ private:
     Reply missionCall(const Player&,const std::string& name,const json::Value& in,int64_t now);
     bool lostShared(const Player&) const;
     void lostPrune(int64_t now);
+    // Wasted cargo (README "Wasted cargo"; wasted.h): every case by id; the game's three calls; the old ones gone.
+    std::map<std::string,wasted::Bag> wasted_;
+    Reply wastedCall(const Player&,const std::string& name,const json::Value& in,int64_t now);
+    void wastedPrune(int64_t now);
     Candidate candidateOf(const Object&) const;
     void remember(const std::string& player,int64_t area,const std::vector<std::string>& ids,int64_t now);
     std::set<std::string> friendsOf(const std::string& player) const;   // the player ids of a player's friends (curate)

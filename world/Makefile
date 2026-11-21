@@ -23,9 +23,12 @@ build/lostcargo-test: lostcargo_test.cpp lostcargo.h front.cpp front.h $(API) $(
 # Shared lockers (README "Shared lockers"): what players leave at a facility, through the game's own mission calls.
 build/lockers-test: lockers_test.cpp lockers.h world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) lockers_test.cpp world.cpp stats.cpp collections.cpp collection.cpp -o $@
+# Wasted cargo (README "Wasted cargo", wasted.h): what one game wastes at a place, handed to the others asking there.
+build/wasted-test: wasted_test.cpp wasted.h world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
+	$(CXX) $(FLAGS) wasted_test.cpp world.cpp stats.cpp collections.cpp collection.cpp -o $@
 # Everything built from world.h or world.cpp is built again when a store it includes changes (world.cpp includes the
 # footpaths' logic, footpaths.h, and its part of the World, footpaths_world.h).
-build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/coop-world build/coop-world-linux build/coop-world.exe build/lostcargo-test build/lockers-test build/signs-test build/handover-test build/footpaths-test build/structure-social-test build/pins-test build/dashboard-test build/stats-test: lockers.h lostcargo.h handover.h footpaths.h footpaths_world.h
+build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/coop-world build/coop-world-linux build/coop-world.exe build/lostcargo-test build/lockers-test build/signs-test build/handover-test build/footpaths-test build/structure-social-test build/pins-test build/dashboard-test build/stats-test build/wasted-test: lockers.h lostcargo.h wasted.h handover.h footpaths.h footpaths_world.h
 # Builder names (README "Builder names"): display names, the label lookup gives, the home in exports.
 build/names-test: names_test.cpp world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) names_test.cpp world.cpp stats.cpp collections.cpp collection.cpp -o $@
@@ -126,7 +129,7 @@ FORCE:
 build/link-events-test: link_events_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) link_events_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 
-test: build/ziplines-test build/link-events-test build/link-signals-test build/dashboard-test build/structure-social-test build/chat-test build/map-test build/pins-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/lostcargo-test build/lockers-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/built-test build/signs-test build/ban-test build/footpaths-test build/challenges-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/coop-world ../mod/build/coop-swarm build/collection-test build/collections-test build/handover-test
+test: build/ziplines-test build/link-events-test build/link-signals-test build/dashboard-test build/structure-social-test build/chat-test build/map-test build/pins-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/lostcargo-test build/wasted-test build/lockers-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/built-test build/signs-test build/ban-test build/footpaths-test build/challenges-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/coop-world ../mod/build/coop-swarm build/collection-test build/collections-test build/handover-test
 	./build/ziplines-test
 	./build/dashboard-test
 	./build/identity-test
@@ -137,6 +140,7 @@ test: build/ziplines-test build/link-events-test build/link-signals-test build/d
 	./build/curate-test
 	./build/highway-test
 	./build/lostcargo-test
+	./build/wasted-test
 	./build/lockers-test
 	./build/names-test
 	./build/link-test
