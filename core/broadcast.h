@@ -74,6 +74,11 @@
 //             the player id
 // At most one signal every SignalEveryMs and SignalsPerMinute in a minute from one player; a ping's place at most
 // PingReachMetres from where the server last had the sender. An older server refuses both as unknown types.
+// Blood for a downed or caught player (mod/README.md "Blood for a downed or caught player"; kinds 61..64 are reserved for
+// it): BloodGive (61) names the player helped and goes to him only while he is near, shown the sender and within
+// RescueReachMetres of him; BloodGiven (62), his game's answer when it gave the blood, names the helper and goes to him
+// under the like's rule (LikeReachMetres). Its serial carries the share given (percent, high byte) and the ask's serial
+// (low 24 bits). Both count against the same rate as pings and likes. An older server refuses both kinds as out of range.
 //
 // presence[52] is the core's PRESENCE frame (core.cpp) bytes 60..63 (flags, action, phase) and 72..119 (position,
 // velocity, yaw, health, stamina, the BYE reason and reserved byte, the vehicle block): the receiver rebuilds the
@@ -104,12 +109,16 @@ constexpr size_t SignalSize=44;
 constexpr uint64_t SignalEveryMs=500,SignalMinuteMs=60000;
 constexpr size_t SignalsPerMinute=20;
 constexpr double PingReachMetres=300,LikeReachMetres=50;
+constexpr double RescueReachMetres=8;   // the mod's key reaches 3 m; the rest is movement between two presence updates
 constexpr uint16_t FightRadiusMax=1000;
 constexpr uint8_t FightVisitorsMax=32;
 enum class Type : uint8_t { Hello=1, Welcome, Refused, Roster, Publish, Frame, State, Share, Fetch, Bye, Fight, Offer, Join, Status, Post, Deliver, Mark, Marked, Signal, Signalled };
 constexpr uint8_t TypeLast=uint8_t(Type::Signalled);
-enum class SignalKind : uint8_t { Ping=1, Like=2 };
-constexpr uint8_t SignalKindLast=uint8_t(SignalKind::Like);
+enum class SignalKind : uint8_t { Ping=1, Like=2, BloodGive=61, BloodGiven=62 };
+constexpr uint8_t SignalKindLast=uint8_t(SignalKind::Like);   // the contiguous kinds; signalKindKnown has every kind
+inline bool signalKindKnown(uint8_t k){return (k>=1&&k<=SignalKindLast)||k==uint8_t(SignalKind::BloodGive)||k==uint8_t(SignalKind::BloodGiven);}
+// A signal for one named player (a like, a transfusion and its answer), not for everyone near.
+inline bool signalTargeted(SignalKind k){return k!=SignalKind::Ping;}
 enum class FightOp : uint8_t { Open=1, Close=2 };
 enum class JoinOp : uint8_t { Join=1, Leave=2 };
 // What the server says of a fight (STATUS): to the owner Open (it holds the fight; how many visitors) or Off (this
@@ -275,8 +284,9 @@ inline Buffer encodeMarked(const Mark& k){return detail::markBody(Type::Marked,k
 namespace detail {
 inline bool signalValid(const Signal& s){
     if(!s.player||!s.serial||!relay::positionValid(s.place))return false;
+    if(!signalKindKnown(uint8_t(s.kind)))return false;
     if(s.kind==SignalKind::Ping)return s.target==0;
-    return s.kind==SignalKind::Like&&s.target!=0&&s.target!=s.player;}
+    return s.target!=0&&s.target!=s.player;}
 inline Buffer signalBody(Type t,const Signal& s){
     need(s.player!=0,"broadcast: player id 0");need(signalValid(s),"broadcast: signal");
     auto b=start(t,SignalSize);put(b,s.player,8);b.push_back(uint8_t(s.kind));put(b,0,3);put(b,s.serial,4);put(b,s.target,8);
@@ -446,7 +456,7 @@ inline Error parse(const uint8_t* b,size_t n,Message& m){
         if(get(b+17,3))return Error::Reserved;
         auto& s=m.signal;s.player=get(b+8,8);s.serial=uint32_t(get(b+20,4));s.target=get(b+24,8);
         for(unsigned i=0;i<3;++i)s.place[i]=int32_t(uint32_t(get(b+32+4*i,4)))/100.;
-        if(b[16]<1||b[16]>SignalKindLast)return Error::Range;
+        if(!signalKindKnown(b[16]))return Error::Range;
         s.kind=SignalKind(b[16]);
 #ifndef MUTANT_BCAST_WIRE_SIGNAL
         if(!signalValid(s))return Error::Range;

@@ -610,7 +610,8 @@ void Relay::mark(Player& s,const bc::Mark& k,uint64_t now){
 
 // ---- Pings and likes (README.md, "Pings and likes") ------------------------------------------------------------------
 // A ping to the players near who are shown the sender; a like to the one player it names, while he is near, shown the
-// sender and within LikeReachMetres of where the server has him. The rate is per player, pings and likes together.
+// sender and within LikeReachMetres of where the server has him; blood for a downed or caught player the same way within
+// RescueReachMetres, and its answer as a like. The rate is per player, every kind together.
 void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
     if(s.link)return;
     auto refuse=[&]{++stats_.signalsRefused;};
@@ -636,11 +637,16 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
 #endif
             send_(r.address,b.data(),b.size());++stats_.signalsSent;}
         return;}
-    // A like.
+    // A like, or blood for a downed or caught player (BloodGive) and his game's answer (BloodGiven): one named player.
     auto it=players_.find(k.target);
 #ifndef MUTANT_RELAY_SIGNAL_LIKE_ANY
     if(it==players_.end()||it->second.mode!=bc::Version||it->second.link||!s.nearby.count(k.target)||!it->second.shown.count(s.id))return refuse();
-    if(apart(where(it->second),here)>bc::LikeReachMetres)return refuse();
+#ifndef MUTANT_RELAY_RESCUE_REACH
+    const double reach=k.kind==bc::SignalKind::BloodGive?bc::RescueReachMetres:bc::LikeReachMetres;
+#else
+    const double reach=bc::LikeReachMetres;
+#endif
+    if(apart(where(it->second),here)>reach)return refuse();
 #else
     if(it==players_.end())return refuse();
 #endif
