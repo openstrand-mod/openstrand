@@ -11,6 +11,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <vector>
 namespace mod::passenger {
 using puppet::Transform;
 constexpr double Reach=4.5;                          // metres from the porter to the truck to get on
@@ -52,7 +53,33 @@ struct Seat { const char* helper;float right,forward,up;bool place=false; };
 Transform seatPlace(const Transform& vehicle,const Seat&);
 // CartKind: a floating carrier another player tows (group play): the rider stands on it, held at its place.
 constexpr uint8_t CartKind=9;
-std::optional<Seat> seat(uint8_t vehicleKind);
+// seated (rider_pose): the truck's rider sits in the cab's other seat, where the driver's game shows him (0.43 m right
+// of the truck's middle, 0.82 m ahead, 1.94 m up: the place the driver's game holds the partner's body, live), held
+// at that place like the bike's rider instead of on the side helper.
+constexpr Seat CabSeat{"",0.43f,0.82f,1.94f,true};
+std::optional<Seat> seat(uint8_t vehicleKind,bool seated=false);
+// The rider's own pose (rider_pose, game_offsets.md "A seated rider"): the game's mount writes these into the porter's
+// own animation records with its player-side setters (0x273f7f0 bools, 0x2741df0 floats, 0x2741c80 one-frame pulses);
+// the mod makes the same calls on getting on and clears Is_Vehicle on getting off, as the riding state's cleanup does.
+// Vehicle_Type: 0 the bike, 1 a truck (doors), 10 riding a floating carrier (the player's carrier-riding entry,
+// 0x27794d0, the sibling of the vehicle mount 0x2772c10 in one handler table). Nothing for a kind with no pose.
+namespace control { constexpr unsigned TurnHeading=0x04,IsVehicle=0x19,VehicleType=0x1b,VehicleSeat=0x1c,RewindNoInter=0x44,ForceUpperReset=0x7d; }
+struct Pose { float vehicleType=0; };
+std::optional<Pose> pose(uint8_t vehicleKind);
+// Keeping a rider at the seat's height (a `place` seat; the place carries its height, but something can keep him off
+// it: live, held 9.5 m above a carrier's seat from a roof). Once the game holds him (mover state Held), DriftTicks
+// ticks in a row more than SeatDrift off the seat's height put him back: moved there exactly and held again, at most
+// once every ReseatGapMs and MaxReseats times a ride (then said once and left: GiveUp).
+constexpr double SeatDrift=0.75;constexpr unsigned DriftTicks=3,MaxReseats=5;constexpr uint64_t ReseatGapMs=2000;
+class Height {
+public:
+    enum class Do { Nothing, Reseat, GiveUp };
+    Do tick(bool held,double porterHeight,double seatHeight,uint64_t now);
+    void reset(){over_=0;reseats_=0;last_=0;gaveUp_=false;}
+    unsigned reseats() const {return reseats_;}
+private:
+    unsigned over_=0,reseats_=0;uint64_t last_=0;bool gaveUp_=false;
+};
 // The keep-out box of a kind (the truck's, a bike's much smaller one); nothing for other kinds.
 std::optional<Box> box(uint8_t vehicleKind);
 // Where the driver's game shows a partner who rides along on a bike: behind the driver, from the driver's own place.
@@ -65,13 +92,15 @@ std::optional<std::array<double,3>> pushOut(const Transform& truck,const std::ar
 // porter on a roof or a ledge over it can press the key. The game's hold does not bring him down (live: held 9.5 m above
 // a carrier's seat on a roof): the hold writes the whole place, height too, into the mover's target (0x26ca560 copies
 // +0x7c0 into +0x800, 0x268a688 makes it the position once blended in), so what keeps him up comes later (most likely
-// his own collision under the roof; unknown). Within SeatStep of the seat's height he is held as before; up to
+// his own collision under the roof; unknown). Within SeatStep of the vehicle's height he is held as before; up to
 // SeatClimb above or below he is first moved to the vehicle with the game's teleport (its ground placement looks 2 m
 // above and below the target, so he lands on the ground there, not on the roof), then held; further than that (a
 // bridge over a road, a cliff) the key is refused, as is any gap over SeatStep when the teleport is unavailable.
 constexpr double SeatStep=1.5,SeatClimb=20;
 enum class Board { Hold, MoveFirst, Refuse };
-Board board(double porterHeight,double seatHeight,bool canMove);
+// The heights compared are the porter's and the vehicle's own (its wheels' ground), so a seat high up (the cab's) does
+// not count as a climb.
+Board board(double porterHeight,double vehicleHeight,bool canMove);
 // Where a porter is put beside a vehicle (getting on a truck from above, set down after a ride): out of the vehicle's
 // box (1.5 m out for a kind with none) on the side he is on, at the vehicle's own height plus SetDownLift (the ground
 // placement then finds the ground within 2 m), never at his own height. Upright, facing as he does (or as the vehicle,
@@ -80,6 +109,21 @@ constexpr double SetDownLift=1.0,SetDownOut=1.0;
 Transform beside(const Transform& vehicle,uint8_t kind,const std::optional<Transform>& porter);
 // Where a porter who gets on from above or below is moved first: a place seat's own place (upright), else beside.
 Transform boardPlace(const Transform& vehicle,uint8_t kind,const Seat&,const std::optional<Transform>& porter);
+// Set down with a ground check: the places tried in turn (beside the vehicle on his side, the other side, behind, in
+// front), each with the game's ground placement (it looks 2 m above and below the place). The placement leaves the
+// place as it is when it hits nothing, so a read-back still at the asked height means no ground there: landed() says
+// whether he stands on ground within GroundBelow below to GroundAbove above the vehicle's height. When none of them
+// lands, lastResort(): beside him at the vehicle's own height (the wheels' ground), put there exactly.
+constexpr double GroundBelow=2.5,GroundAbove=2.0,NoHit=0.005;
+std::vector<Transform> setDownPlaces(const Transform& vehicle,uint8_t kind,const std::optional<Transform>& porter);
+bool landed(const Transform& asked,double readHeight,double vehicleHeight);
+Transform lastResort(const Transform& vehicle,uint8_t kind,const std::optional<Transform>& porter);
+// Driving into a vehicle that has no collision (vehicle_push): the two boxes across the ground (separating axes). The
+// smallest move of `own` across the ground that ends the overlap, plus the box margin; nothing when they are apart,
+// when their heights differ by more than the taller box, or when the overlap is deeper than MaxPush (made on top of it
+// or teleported there: pushed that far it would jump).
+constexpr double MaxPush=2.0;
+std::optional<std::array<double,2>> separate(const Transform& own,const Box& ownBox,const Transform& other,const Box& otherBox);
 // Group play: the vehicle being ridden, as last seen. A game event or the fleet dropping the vehicle can end the ride
 // in the same tick the vehicle goes; the rider is then set down beside where it last was, not let go where he is.
 class Ridden {
@@ -88,6 +132,9 @@ public:
     void clear(){at_.reset();kind_=0;}
     // The vehicle's place now when it is read, else its last known one; nothing when it was never seen.
     std::optional<Transform> setDown(const std::optional<Transform>& now,const std::optional<Transform>& porter) const;
+    // The vehicle to set him down by (now, else last seen) and its kind.
+    std::optional<Transform> vehicle(const std::optional<Transform>& now) const {if(now)return now;return at_;}
+    uint8_t kind() const {return kind_;}
 private:
     std::optional<Transform> at_;uint8_t kind_=0;
 };
@@ -99,6 +146,9 @@ struct Api {
     std::function<bool(uint64_t porter,const Transform& at)> hold;
     std::function<bool(uint64_t porter,const Transform& at)> move;   // false: the game does not hold him at a place (state, fixed)
     std::function<uint8_t(uint64_t porter)> state;
+    // rider_pose: the game's riding controls on this porter (a pose) or Is_Vehicle cleared (nothing). Empty when the
+    // setters differ from the pinned build (the ride itself still works).
+    std::function<bool(uint64_t porter,const std::optional<Pose>&)> seated;
 };
 Api nativeApi(discovery::Sampler&);
 }

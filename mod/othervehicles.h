@@ -40,6 +40,14 @@ private:
     Make make_;std::function<void(const std::string&)> log_;std::map<uint64_t,Entry> rides_;std::vector<ride::Api> spare_;
     size_t made_=0;bool unavailable_=false;
 };
+// Other players' vehicles are solid for this porter. None of them has collision (the pooled creation skips the game's
+// physics setup: game_offsets.md, "Riding along"), so the mod keeps him out of their boxes (passenger.h Box), parked
+// ones too. On foot: found inside any of them, he is put just outside the nearest side (passenger.h pushOut); nothing
+// when he is in none. keepOut takes the vehicles as the mod last put them (Fleet::vehicles); one never put is skipped.
+std::optional<std::array<double,3>> keepOut(const std::vector<Fleet::Vehicle>&,const std::array<double,3>& porter);
+// Driving his own vehicle (vehicle_push): the move across the ground that takes `own` (a vehicle of ownKind) out of the
+// one it overlaps most deeply (passenger.h separate), or nothing.
+std::optional<std::array<double,2>> push(const std::vector<Fleet::Vehicle>&,const ride::Transform& own,uint8_t ownKind);
 // The vehicle this porter gets on: the nearest within reach (metres, ground distance) of the vehicles whose driver is
 // in them; `sticky` (riding already) keeps that one while it is there and driven.
 struct Candidate { uint64_t id=0,entity=0; uint8_t kind=0; bool driven=false; std::array<double,3> at{}; };

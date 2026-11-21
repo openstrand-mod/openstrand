@@ -27,7 +27,12 @@ Do Rider::tick(const Look& l){
     else freeLooks_=0;
     return Do::Nothing;
 }
-std::optional<Seat> seat(uint8_t kind){
+std::optional<Seat> seat(uint8_t kind,bool seated){
+#ifndef MUTANT_PASSENGER_CAB
+    if(kind==2&&seated)return CabSeat;
+#else
+    (void)seated;
+#endif
     if(kind==2)return Seat{"HLP_Enemy",0,0,0};
 #ifndef MUTANT_PASSENGER_BIKE
     if(kind==1)return Seat{"",0,float(-(BikeDriverBehind+BikeBehind)),0.1f,true};
@@ -36,6 +41,30 @@ std::optional<Seat> seat(uint8_t kind){
     if(kind==CartKind)return Seat{"",0,0,0.85f,true};
 #endif
     return std::nullopt;
+}
+std::optional<Pose> pose(uint8_t kind){
+#ifndef MUTANT_PASSENGER_POSE
+    if(kind==2)return Pose{1.0f};       // a truck with doors (0x2774483: vtable +0x120 true selects 1.0)
+#else
+    if(kind==2)return Pose{0.0f};
+#endif
+    if(kind==1)return Pose{0.0f};       // the motorbike (kind 3 in the game: the zero branch at 0x2774418)
+    if(kind==CartKind)return Pose{10.0f};   // riding a floating carrier (0x2779931: the constant 10.0)
+    return std::nullopt;
+}
+Height::Do Height::tick(bool held,double porter,double seatZ,uint64_t now){
+    if(!held||!std::isfinite(porter)||!std::isfinite(seatZ)){over_=0;return Do::Nothing;}
+#ifndef MUTANT_PASSENGER_DRIFT
+    if(std::fabs(porter-seatZ)<=SeatDrift){over_=0;return Do::Nothing;}
+#else
+    if(porter-seatZ>=-SeatDrift){over_=0;return Do::Nothing;}   // the mutant: only a rider below the seat is put back
+#endif
+    if(++over_<DriftTicks||gaveUp_)return Do::Nothing;
+    if(reseats_>=MaxReseats){gaveUp_=true;return Do::GiveUp;}
+#ifndef MUTANT_PASSENGER_RESEAT_GAP
+    if(last_&&now<last_+ReseatGapMs)return Do::Nothing;
+#endif
+    ++reseats_;last_=now?now:1;over_=0;return Do::Reseat;
 }
 Transform seatPlace(const Transform& v,const Seat& s){
     Transform t=v;
@@ -106,6 +135,54 @@ Transform boardPlace(const Transform& v,uint8_t kind,const Seat& s,const std::op
     Transform t=seatPlace(v,s);t.rotation=upright(v.rotation,v.rotation);
     return t;
 }
+std::vector<Transform> setDownPlaces(const Transform& v,uint8_t kind,const std::optional<Transform>& porter){
+    std::vector<Transform> out{beside(v,kind,porter)};
+#ifndef MUTANT_PASSENGER_ONE_SIDE
+    // The other side: the same place mirrored through the vehicle's middle, across the ground.
+    Transform other=out[0];for(int k=0;k<2;++k)other.position[size_t(k)]=2*v.position[size_t(k)]-out[0].position[size_t(k)];
+    out.push_back(other);
+    // Behind and in front, out of the box along the vehicle's forward across the ground.
+    double fx=v.rotation[3],fy=v.rotation[4],n=std::hypot(fx,fy);
+    if(n>1e-3){fx/=n;fy/=n;const auto b=box(kind);const double reach=(b?b->halfForward:0.5)+SetDownOut;
+        for(double sign:{-1.0,1.0}){Transform t=out[0];t.position[0]=v.position[0]+sign*fx*reach;t.position[1]=v.position[1]+sign*fy*reach;out.push_back(t);}}
+#endif
+    return out;
+}
+bool landed(const Transform& asked,double read,double vehicleZ){
+    if(!std::isfinite(read))return false;
+#ifndef MUTANT_PASSENGER_LANDED
+    if(std::fabs(read-asked.position[2])<=NoHit)return false;          // the placement hit nothing: left where asked
+#endif
+    return read>=vehicleZ-GroundBelow&&read<=vehicleZ+GroundAbove;
+}
+Transform lastResort(const Transform& v,uint8_t kind,const std::optional<Transform>& porter){
+    Transform t=beside(v,kind,porter);t.position[2]=v.position[2]+0.05;return t;
+}
+std::optional<std::array<double,2>> separate(const Transform& a,const Box& ab,const Transform& b,const Box& bb){
+    if(std::fabs(a.position[2]-b.position[2])>std::max(ab.height,bb.height))return std::nullopt;
+    // Each box across the ground: its middle, its right and forward axes (flattened, normalised) and half sizes.
+    struct Flat { double c[2],r[2],f[2],hr,hf; };
+    auto flat=[](const Transform& t,const Box& x){Flat o{{t.position[0],t.position[1]},{t.rotation[0],t.rotation[1]},{t.rotation[3],t.rotation[4]},x.halfRight,x.halfForward};
+        for(double* v:{o.r,o.f}){double n=std::hypot(v[0],v[1]);if(n<1e-6){v[0]=v==o.r?1:0;v[1]=v==o.r?0:1;}else{v[0]/=n;v[1]/=n;}}return o;};
+    const Flat A=flat(a,ab),B=flat(b,bb);
+    const double d[2]={A.c[0]-B.c[0],A.c[1]-B.c[1]};
+    double best=1e18;std::array<double,2> axis{};
+    for(const double* ax:{A.r,A.f,B.r,B.f}){
+        auto reach=[&](const Flat& x){return x.hr*std::fabs(x.r[0]*ax[0]+x.r[1]*ax[1])+x.hf*std::fabs(x.f[0]*ax[0]+x.f[1]*ax[1]);};
+        const double gap=d[0]*ax[0]+d[1]*ax[1],overlap=reach(A)+reach(B)-std::fabs(gap);
+        if(overlap<=0)return std::nullopt;                              // a separating axis: apart
+        if(overlap<best){best=overlap;const double sign=gap>=0?1:-1;axis={sign*ax[0],sign*ax[1]};}
+    }
+#ifndef MUTANT_PASSENGER_DEEP
+    if(best>MaxPush)return std::nullopt;
+#endif
+    const double move=best+std::max(ab.margin,bb.margin);
+#ifndef MUTANT_PASSENGER_INWARD
+    return std::array<double,2>{axis[0]*move,axis[1]*move};
+#else
+    return std::array<double,2>{-axis[0]*move,-axis[1]*move};
+#endif
+}
 std::optional<Transform> Ridden::setDown(const std::optional<Transform>& now,const std::optional<Transform>& porter) const {
     if(now)return beside(*now,kind_,porter);
 #ifndef MUTANT_PASSENGER_FORGET
@@ -152,6 +229,23 @@ Api nativeApi(discovery::Sampler& s){
         return true;
     };
     a.release=[base,mover](uint64_t porter){uint64_t m=mover(porter);if(m)reinterpret_cast<void(*)(uint64_t,float)>(base+0x2696c50)(m,0.0f);};
+    // The player-side setters (leaf functions on the porter entity's own records: bools at +0x4dc8, floats at +0x470c,
+    // 12 bytes each; the player's flush hands changed ones to its animation network). Not offered when they differ.
+    if(same(0x273f7f0,{0x8b,0xc2,0x41,0xc0,0xe0,0x04,0x48,0x8d,0x14,0x40,0x0f,0xb6,0x84,0x91,0xc8,0x4d,0x00,0x00})
+       &&same(0x2741df0,{0x8b,0xc2,0x48,0x8d,0x14,0x40,0xc5,0xfa,0x10,0x84,0x91,0x0c,0x47,0x00,0x00})
+       &&same(0x2741c80,{0x8b,0xc2,0x48,0x8d,0x14,0x40,0x0f,0xb6,0x84,0x91,0xc8,0x4d,0x00,0x00,0x24,0xfb,0x0c,0x02})){
+        a.seated=[base,mover](uint64_t porter,const std::optional<Pose>& p){
+            if(!mover(porter))return false;   // the player's own entity (its mover is the player mover)
+            auto setBool=reinterpret_cast<void(*)(uint64_t,uint32_t,bool)>(base+0x273f7f0);
+            auto setFloat=reinterpret_cast<void(*)(uint64_t,uint32_t,float)>(base+0x2741df0);   // the value is the third argument: xmm2
+            auto pulse=reinterpret_cast<void(*)(uint64_t,uint32_t)>(base+0x2741c80);
+            if(!p){setBool(porter,control::IsVehicle,false);return true;}   // the riding state's cleanup (0x27e96fb)
+            // The mount's order (0x2772ee9..0x2772f05, 0x2774469..0x2774693): Is_Vehicle, the two pulses, the type,
+            // the seat and the steering.
+            setBool(porter,control::IsVehicle,true);pulse(porter,control::RewindNoInter);pulse(porter,control::ForceUpperReset);
+            setFloat(porter,control::VehicleType,p->vehicleType);setFloat(porter,control::VehicleSeat,0);setFloat(porter,control::TurnHeading,0);
+            return true;};
+    }
     return a;
 #else
     (void)s;throw std::runtime_error("passenger needs the game");

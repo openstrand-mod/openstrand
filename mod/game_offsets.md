@@ -1525,6 +1525,67 @@ looked at.
   held from a roof stayed 9.5 m above the place, so something after this (most likely his collision) stops him going
   down: unknown. The mod moves such a porter to the vehicle with the teleport first (passenger.h `board`).
 
+### A seated rider and solid vehicles (2026-11-21, static only, nothing called)
+
+Pinned build 13300582 (SHA-256 checked), objdump, `.pdata` bounds and rel32/pointer scans. No game ran.
+
+- **The pose the game gives a porter on a vehicle is a handful of his own animation records, written with three leaf
+  setters** on the porter entity (the `[state+0x30]` the mount passes, the same entity whose `+0x934` is the joint):
+  `0x273f7f0(porter, u32 enum, bool)` sets the bool record at `porter+0x4dc8+12*enum` (bit 4 the value, bit 2 dirty),
+  `0x2741df0(porter, u32 enum, float)` the float at `+0x470c+12*enum` (dirty bit 2 of `+0x4708+12*enum`; the value is
+  the third argument, `xmm2`), `0x2741c80(porter, u32 enum)` a one-frame pulse (bit 1). No lock, no call out; the
+  player's flush (`0x278b4d1..`) hands dirty records to his animation network. The mount `0x2772c10` writes
+  `Is_Vehicle` (0x19) true, pulses `Action_Rewind_NoInter` (0x44) and `Is_Force_Upper_Reset` (0x7d), then
+  `Vehicle_Type` (0x1b), `Vehicle_Seat` (0x1c) and `Turn_Heading` (0x04); the riding state's cleanup `0x27e96fb`
+  clears `Is_Vehicle`.
+- The bool setter's calls with an immediate 0x19 (a byte scan of the 270 call sites; a register-held enum would be
+  missed) are `0x2772ee9`, `0x27749be`, `0x277992c` (true) and
+  `0x27e96fb` (false); no code in the player's range addresses that record (`+0x4ef4`) directly, and its one reader
+  through the getter `0x2717c40` is the action selector (`0x2803f0b`, which makes `Is_Actions` from it and pulses
+  `Action_Rewind` when the set changes). So a value written once stays until cleared. Writers of `Vehicle_Type`:
+  `0x2774469`/`0x277448c`/`0x27744b5` (0, 1, 2 or 3 by vehicle) and `0x2779942`.
+- **`Vehicle_Type` 10: riding a floating carrier.** `0x27794d0` is the entry next to the vehicle mount `0x2772c10` in
+  one handler table (`0x4bcd230..`, slots `0x2772c10, 0x2774a40, 0x2777120, 0x2778170, 0x27786f0, 0x2778fd0,
+  0x27794d0, ...`). Its phase 0 links the actor at `state+0x1e0` (a carrier) with `0x265a260(carrier, porter, false)`
+  and `0x265a5a0`, parents the porter to it (`0x235e990`), and at `0x277992c..0x2779978` sets `Is_Vehicle`, then
+  `Vehicle_Type` = the constant at `0x3b9c178` (10.0), `Turn_Heading` 0 and `Temporary_Float0/1` 0.
+- The buddy bot's carry (`0x2911e30`, `HLP_C_SitDown`) parents the porter and holds him on the helper with the mover's
+  follow mode (`state+0x58` vtable `+0x338`, then `+0x230`, `+0x10` with 6, `+0x2d0`, `+0x280`); no animation setter is
+  called there, so its sitting pose comes from another state (not found).
+- **What the mod does with it (`rider_pose`, passenger.h `Pose`):** on getting on, `Is_Vehicle` true, the two pulses,
+  `Vehicle_Type` (truck 1, bike 0, a carrier 10), `Vehicle_Seat` 0 and `Turn_Heading` 0, in the mount's order; on
+  getting off (key, link, event, the game letting go) `Is_Vehicle` false. The setters' first bytes are checked; the
+  ride works without them. The truck's rider is held at the cab's other seat (0.43 m right, 0.82 m ahead, 1.94 m up of
+  the truck's origin, where the driver's game holds his body, live 2026-11-13) with the mover's "hold at a place"
+  form, like the bike's. **Unknown until live:** whether the network shows the seated pose while the player's own
+  state is on foot (the mover holds him, the player state is not the riding state), and whether anything else reads
+  `Is_Vehicle` through the record (none found).
+- **Keeping him at the seat's height:** a `place` seat carries its height (`0x26ca560` takes `+0x7c0` with its z), but
+  live a porter held from a roof stayed 9.5 m above the seat (something after the mover, most likely his collision).
+  The mod reads him every tick; three ticks off the seat's height by more than 0.75 m once held put him there exactly
+  (the player teleport, mode 0) and hold him again, at most every 2 s and five times a ride (passenger.h `Height`).
+- **Set down on the ground:** the ground placement of the player teleport (`DSPlayerEntity` slot `+0x20`,
+  `0x3737930`) casts from 2 m above to 2 m below the place and leaves the place as given when nothing is hit
+  (`0x3737ad2`). The teleport writes the entity transform at once, so a read-back after it tells whether ground was
+  found: still at the asked height (within 5 mm) means no hit. The mod tries beside the vehicle on his side, the other
+  side, behind and in front, each at the vehicle's height plus 1 m, and keeps the first that stands within 2.5 m below
+  to 2 m above the vehicle's height; with none, beside him at the vehicle's own height exactly (passenger.h
+  `setDownPlaces`, `landed`, `lastResort`). Nothing longer than the game's 2 m probe was found to call.
+- **Other players' vehicles are solid:** none has collision objects (pooled creation, above), so for a porter on foot
+  the partner truck's keep-out box now covers every vehicle the fleet shows, parked ones too (othervehicles.h
+  `keepOut`, the exact teleport as before). For a porter driving his own vehicle (`vehicle_push`): the vehicle is an
+  entity with physics; `Entity_ExportedPlaceOnWorldTransform` (`0x2361c00`: `test rcx,rcx; je; xor r9d,r9d; jmp
+  0x235a010`) is the game's scripted entity placement: without placement it writes the transform under the entity
+  lock and delivers `MsgEntityTeleported` to the entity's physics representation and handlers (see "Moving the
+  porter"), which moves the physics bodies and the children (the seated porter). The mod moves his vehicle out of the
+  other's box across the ground by the smallest separating move (two boxes, separating axes; not when deeper than
+  2 m), checking the call's bytes and that the vehicle's vtable is the motorbike's, truck's or speed car's
+  (`0x3e25db8`, `0x3e26790`, `0x3e274d8`). **Unknown:** what the teleport does to the vehicle's velocity (it keeps
+  driving into the box until the driver stops, so it may jitter at the side); no vehicle-specific velocity or brake
+  setter was found (the VehicleMover's velocity slot reads the physics object, see "VehicleMover"). A game routine
+  that teleports a vehicle through its mover was seen (`0x2fee525..0x2fee65f` writes mover `+0xa68` and calls
+  `0x235a010`), but the mover type it checks (`0x4cacb20`) was not identified, so it is not used.
+
 ### Carried cargo: where the game puts each case (2026-11-13, static, the reads confirmed live)
 
 - The porter's carrier is also at `*(image+0x7be7980)+0x20220`. Per stack of a slot: `+0x3c` the helper it hangs on

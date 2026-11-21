@@ -1,4 +1,5 @@
 #include "othervehicles.h"
+#include "passenger.h"
 #include <cmath>
 #include <set>
 #include <sstream>
@@ -63,6 +64,42 @@ std::optional<Candidate> choose(const std::vector<Candidate>& cs,const std::arra
         if(d>reach)continue;
 #endif
         if(!best||d<bestD){best=c;bestD=d;}
+    }
+    return best;
+}
+namespace {
+bool placed(const Fleet::Vehicle& v){return v.entity&&v.at.position!=std::array<double,3>{};}
+}
+std::optional<std::array<double,3>> keepOut(const std::vector<Fleet::Vehicle>& vs,const std::array<double,3>& porter){
+    for(auto& v:vs){
+        if(!placed(v))continue;
+#ifdef MUTANT_OTHERVEHICLES_PARKED_GHOST
+        if(!v.driven)continue;
+#endif
+        auto b=passenger::box(v.kind);if(!b)continue;
+        if(auto out=passenger::pushOut(v.at,porter,*b))return out;
+#ifdef MUTANT_OTHERVEHICLES_FIRST_ONLY
+        break;
+#endif
+    }
+    return std::nullopt;
+}
+std::optional<std::array<double,2>> push(const std::vector<Fleet::Vehicle>& vs,const ride::Transform& own,uint8_t ownKind){
+#ifdef MUTANT_OTHERVEHICLES_NO_PUSH
+    return std::nullopt;
+#endif
+    auto mine=passenger::box(ownKind);if(!mine)return std::nullopt;
+    std::optional<std::array<double,2>> best;double bestLength=0;
+    for(auto& v:vs){
+        if(!placed(v))continue;
+        auto b=passenger::box(v.kind);if(!b)continue;
+        auto m=passenger::separate(own,*mine,v.at,*b);if(!m)continue;
+        const double length=std::hypot((*m)[0],(*m)[1]);
+#ifndef MUTANT_OTHERVEHICLES_SHALLOWEST
+        if(!best||length>bestLength){best=m;bestLength=length;}
+#else
+        if(!best||length<bestLength){best=m;bestLength=length;}
+#endif
     }
     return best;
 }
