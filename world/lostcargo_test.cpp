@@ -115,6 +115,7 @@ static void choosing(){
     Server s;s.signIn("ann","Ann");s.signIn("bob","Bob");s.signIn("carl","Carl");
     Ids newest;
     for(int i=0;i<6;++i){auto m=s.add("ann",{mission(i%2?"Dynamic":"Private",100,bag(30+i,double(i*10),0,0))},T0+i);if(!m.empty())newest.insert(newest.begin(),m[0].get("id").string());}
+    CHECK(newest.size()==6);if(newest.size()!=6)return;   // (a mutant that keeps none would index past the end below)
     CHECK(s.find("bob","\"qids\":[100]",T0+10)==newest);
     CHECK((s.find("bob","\"qids\":[100],\"limit\":2",T0+10)==Ids{newest[0],newest[1]}));
     // Per pot: order missions (Dynamic) and the others (Private) apart, and cases.
@@ -122,9 +123,9 @@ static void choosing(){
     CHECK((s.find("bob","\"qids\":[100],\"plpp\":1",T0+10)==Ids{newest[0],newest[1],newest[2],newest[4]}));
     CHECK((s.find("bob","\"qids\":[100],\"lpb\":3",T0+10)==Ids{newest[0],newest[1],newest[2]}));
     // Carl's contract first, when the game gives a rate.
-    auto c=s.add("carl",{mission("Private",100,bag(50,0,0,0))},T0-1);CHECK(c.size()==1);
-    CHECK(s.find("bob","\"qids\":[100],\"targetIds\":[\""+Carl+"\"],\"targetRate\":50",T0+10).front()==c[0].get("id").string());
-    CHECK(s.find("bob","\"qids\":[100],\"targetIds\":[\""+Carl+"\"],\"targetRate\":0",T0+10).back()==c[0].get("id").string());
+    auto c=s.add("carl",{mission("Private",100,bag(50,0,0,0))},T0-1);CHECK(c.size()==1);if(c.size()!=1)return;
+    {const Ids first=s.find("bob","\"qids\":[100],\"targetIds\":[\""+Carl+"\"],\"targetRate\":50",T0+10);CHECK(!first.empty()&&first.front()==c[0].get("id").string());}
+    {const Ids last=s.find("bob","\"qids\":[100],\"targetIds\":[\""+Carl+"\"],\"targetRate\":0",T0+10);CHECK(!last.empty()&&last.back()==c[0].get("id").string());}
 }
 static void policy(){
     // The rule `cargo`, the owner's choice and the rule `build` decide whose lost cargo is handed, when the others ask.
