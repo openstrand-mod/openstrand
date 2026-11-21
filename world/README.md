@@ -495,6 +495,12 @@ lets players see each other lets them ping and like.
 (`signalsRelay`, `rescueRelay`); mutants `RELAY_SIGNAL_RATE`, `RELAY_SIGNAL_REACH`, `RELAY_SIGNAL_HIDDEN`, `RELAY_SIGNAL_LIKE_ANY`,
 `RELAY_RESCUE_REACH`.
 
+A route challenge started together (`../docs/ROUTES.md`, "Starting together") is a signal too: RaceStart (kind 111) from
+a player at a challenge's start, within 300 m of where the server has him, at most one every 10 s; the relay answers at
+once with RaceGo (kind 112, the same challenge id, him as source) to him and to every player near who is shown him and
+within 100 m of him, never across a link; a RaceGo from a player is refused. `RelayStats` counts `races`. Tests:
+`broadcast_test.cpp` (`raceRelay`); mutants `RELAY_RACE_EVERY`, `RELAY_RACE_REACH`, `BCAST_CLIENT_RACE_OWN`.
+
 ### A swarm of stand-in players (`coop-swarm`)
 
 `mod/swarm.cpp` (built by `make -C mod build/coop-swarm`, or `build/coop-swarm.exe` with the Windows binaries) is K

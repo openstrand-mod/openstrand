@@ -167,6 +167,7 @@ struct RelayStats {
     uint64_t marks=0,marksRefused=0,marksSent=0;   // taken and logged; dropped for the rate; MARKED datagrams sent
     // Pings and likes.
     uint64_t signals=0,signalsRefused=0,signalsSent=0;   // taken; refused (rate, reach, a like's target); SIGNALLED sent
+    uint64_t races=0;    // starts together taken (RaceStart; each counted in `signals` too and answered as RaceGo SIGNALLED)
 };
 class Relay {
 public:
@@ -225,6 +226,7 @@ private:
         Hosted fight; uint64_t visits=0;
         std::deque<uint64_t> marks;   // when his bug marks were taken (the last hour)
         std::deque<uint64_t> signals; // when his pings and likes were taken (the last minute)
+        uint64_t raceAt=0;            // when his last start together was taken (RaceStart; at most one every RaceEveryMs)
     };
     // How much of a source a receiver at some distance is sent (squared metres).
     struct Reach {double full2=0,animation2=0;uint32_t intervalMs=0;};

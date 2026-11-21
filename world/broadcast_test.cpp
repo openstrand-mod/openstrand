@@ -538,8 +538,36 @@ static void rescueRelay(){
     {auto n=a.client->takeSignals();CHECK(n.size()==1&&n[0].source==2&&n[0].kind==bc::SignalKind::BloodGiven&&n[0].serial==0x19000007);}
 }
 
+// A route challenge started together (../docs/ROUTES.md, "Starting together"): Ann's RaceStart comes back as RaceGo to her
+// and, at the same moment, to Bob (10 m) and Ed (80 m), shown her; not to Cy (near, not shown her), Fay (150 m: shown her,
+// beyond RaceReachMetres) or Di (far). A second start within RaceEveryMs, one from far from where the server has her and
+// a RaceGo sent by a player are refused; the client takes the answer to its own start.
+static void raceRelay(){
+    Sim s;
+    auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{10,0,0});auto& c=s.add(3,"Cy",{20,0,0},buildOf(1),ds::GameBuild,bc::Show::Nobody);
+    auto& d=s.add(4,"Di",{3000,0,0});auto& e=s.add(5,"Ed",{0,0,80});auto& f=s.add(6,"Fay",{0,0,150});
+    s.run(1000);CHECK(s.relay->shows(2,1)&&s.relay->shows(5,1)&&s.relay->shows(6,1)&&!s.relay->shows(3,1)&&!s.relay->areNear(4,1));
+    s.clear();
+    auto got=[&](Sim::Peer& p){return p.count(bc::Type::Signalled);};
+    CHECK(a.client->signal(bc::SignalKind::RaceStart,0xabcd1234u,0,{1,0,2},a.clock(s.now)));s.step(10);
+    CHECK(got(a)==1&&got(b)==1&&got(e)==1&&got(c)==0&&got(d)==0&&got(f)==0&&s.relay->stats().races==1);
+    {auto n=a.client->takeSignals();CHECK(n.size()==1&&n[0].source==1&&n[0].kind==bc::SignalKind::RaceGo&&n[0].serial==0xabcd1234u);}
+    {auto n=b.client->takeSignals();CHECK(n.size()==1&&n[0].source==1&&n[0].name=="Ann"&&n[0].kind==bc::SignalKind::RaceGo&&n[0].serial==0xabcd1234u);}
+    auto refused=s.relay->stats().signalsRefused;
+    s.step(600);s.raw(a.address,signalRaw(1,bc::SignalKind::RaceStart,7,0,{0,0,0}));   // within RaceEveryMs
+    s.step(600);s.raw(b.address,signalRaw(2,bc::SignalKind::RaceStart,8,0,{900,0,0}));   // far from where Bob is
+    s.step(600);s.raw(b.address,signalRaw(2,bc::SignalKind::RaceGo,9,0,{10,0,0}));       // the server's answer, from a player
+    CHECK(s.relay->stats().signalsRefused==refused+3&&got(a)==1&&got(b)==1&&s.relay->stats().races==1);
+    s.step(bc::RaceEveryMs);s.raw(a.address,signalRaw(1,bc::SignalKind::RaceStart,10,0,{0,0,0}));
+    CHECK(s.relay->stats().races==2&&got(a)==2&&got(b)==2);
+    // On the wire: a start names nobody (a target is refused); kinds above the ones known are refused.
+    bc::Signal k;k.player=1;k.kind=bc::SignalKind::RaceStart;k.serial=1;k.target=2;CHECK(!bc::detail::signalValid(k));
+    k.target=0;CHECK(bc::detail::signalValid(k));
+    auto raw=signalRaw(1,bc::SignalKind::RaceStart,1,0,{0,0,0});raw[16]=113;bc::Message m;CHECK(bc::parse(raw.data(),raw.size(),m)==bc::Error::Range);
+}
+
 int main(){
-    marks();signalsRelay();rescueRelay();spots();
+    marks();signalsRelay();rescueRelay();raceRelay();spots();
     interest();teleport();shownState();senders();orderAndStamp();modesAndBuilds();batching();crowd();
     nearCap();nearHysteresis();showChoice();hundred();
     if(failures)return 1;
