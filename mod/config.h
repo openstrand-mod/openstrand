@@ -115,6 +115,7 @@ struct Config {
     bool groupHandover=false;unsigned handoverKey=0x48;
     bool groupRescue=false;      // group_rescue: N gives a downed or caught player within 3 m blood from this porter's (rescue.h)
     bool groupFootpaths=false;   // group_footpaths: the game asks again for other players' walked paths when the server has new ones (groupfootpaths.h)
+    bool buildSocial=false;      // build_social: received structures show their builder's name and the server's likes, the game's like history read every 3 s (structure_social.h); with build_received
     bool groupOrders=false;      // group_orders: standard orders taken together by the players at one terminal, through the server (grouporders.h)
     bool groupRoads=false;       // group_roads: the others' paver materials the server names given into this game's pavers (roadshare.h)     // group_enemies: MULEs down and camps alarmed shared through the server (groupevents.h)      // others_carts: the floating carriers other players tow, sent and shown (carts.h)   // others_vehicles: other players' trucks and bikes shown, and ridden along (othervehicles.h)   // group_cargo: cargo set down shared through the server (groupcargo.h)
     bool groupMaterials=false;   // group_materials: materials and repairs put into structures shared through the server (groupsupply.h)

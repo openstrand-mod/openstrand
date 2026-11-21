@@ -25,7 +25,7 @@ static void rotation(){
     auto yaw=rotationOf(0,0,90);CHECK(std::fabs(yaw[0])<1e-6&&std::fabs(yaw[1]-1)<1e-6&&std::fabs(yaw[8]-1)<1e-6);
 }
 static const char* Body=R"({"format":1,"version":"ab-7","full":true,"wait_ms":3000,"more":false,"objects":[
- {"id":"lAAAAAAAAAAAA","c":"zygo_x","t":"l","l":[100000,-200000,30000],"r":[0,0,9000000],"exp":5,"q":226,"st":""},
+ {"id":"lAAAAAAAAAAAA","c":"zygo_x","t":"l","l":[100000,-200000,30000],"r":[0,0,9000000],"exp":5,"q":226,"st":"","builder_name":"Builder","lp":17},
  {"id":"bBBBBBBBBBBBB","c":"zygo_x","t":"b","l":[103000,49000,15600],"exp":2,"q":226,"st":"30"},
  {"id":"tCCCCCCCCCCCC","c":"zygo_x","t":"t","l":[1,2,3],"exp":2,"q":226},
  {"id":"nDDDDDDDDDDDD","c":"zygo_x","t":"n","l":[1,2],"exp":2,"q":226}],"removed":["lZZZZZZZZZZZZ",7]})";
@@ -33,7 +33,7 @@ static void answers(){
     auto a=parse(Body);
     CHECK(a.read&&a.full&&!a.more&&a.version=="ab-7"&&a.waitMs==3000&&a.pieces.size()==2&&a.skipped==2);
     if(a.pieces.size()==2){
-        auto& l=a.pieces[0];CHECK(l.id=="lAAAAAAAAAAAA"&&l.type==26&&std::fabs(l.at.position[0]-1)<1e-9&&std::fabs(l.at.position[1]+2)<1e-9&&std::fabs(l.at.position[2]-0.3)<1e-9);
+        auto& l=a.pieces[0];CHECK(l.social.creator=="zygo_x"&&l.social.name=="Builder"&&l.social.likes==17);CHECK(l.id=="lAAAAAAAAAAAA"&&l.type==26&&std::fabs(l.at.position[0]-1)<1e-9&&std::fabs(l.at.position[1]+2)<1e-9&&std::fabs(l.at.position[2]-0.3)<1e-9);
         CHECK(std::fabs(l.at.rotation[1]-1)<1e-5);   // rz 90 degrees
         auto& b=a.pieces[1];CHECK(b.type==32&&std::fabs(b.at.position[0]-1030)<1e-9&&std::fabs(b.at.rotation[0]-1)<1e-6);}
     CHECK(a.removed==std::vector<std::string>{"lZZZZZZZZZZZZ"});
@@ -47,6 +47,14 @@ static void answers(){
 static Piece piece(const std::string& id,double x){Piece p;p.id=id;p.type=26;p.at.position={x,0,0};return p;}
 static Answer full(std::vector<Piece> ps,const std::string& v="e-1"){Answer a;a.read=true;a.full=true;a.version=v;a.pieces=std::move(ps);return a;}
 static Seen seen(const std::string& online,uint8_t owner=2){Seen s;s.online=online;s.owner=owner;s.state=2;return s;}
+// The builder and likes the server says now are what find() gives (a like re-lists the object in a changes read).
+static void social(){
+    Plan plan;auto p=piece("lA",1);p.social={"zygo_x","Ann",2};plan.take(full({p}));
+    CHECK(plan.find("lA")&&plan.find("lA")->social.likes==2&&plan.find("lA")->social.name=="Ann"&&!plan.find("lB"));
+    Answer changed;changed.read=true;changed.version="e-2";p.social.likes=5;changed.pieces={p};plan.take(changed);
+    CHECK(plan.find("lA")&&plan.find("lA")->social.likes==5);
+    Answer gone;gone.read=true;gone.version="e-3";gone.removed={"lA"};plan.take(gone);CHECK(!plan.find("lA"));
+}
 static std::vector<std::string> ids(const std::vector<Piece>& ps){std::vector<std::string> out;for(auto& p:ps)out.push_back(p.id);return out;}
 static void plan(){
     const std::array<double,3> here{0,0,0};
@@ -85,7 +93,7 @@ static void plan(){
     Answer none;q.take(none);CHECK(q.since()=="e-2");
 }
 int main(){
-    kinds();rotation();answers();plan();
+    kinds();rotation();answers();plan();social();
     if(failures){std::fprintf(stderr,"%u livebuild oracle failures\n",failures);return 1;}
     std::puts("livebuild oracles passed");return 0;
 }
