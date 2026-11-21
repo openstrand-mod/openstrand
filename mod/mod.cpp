@@ -1458,7 +1458,7 @@ struct Runtime final:ds::Transport {
     // --- A private online server (online.h): opt-in `online_server`. The game's sign-in address is pointed at it as
     // soon as the image is checked, and the game is asked to sign in while its login task is idle.
     std::optional<mod::online::Api> onlineApi;bool onlineTried=false,onlinePointed=false;Background<mod::online::Api> onlineJob;
-    mod::online::Requester onlineAsk;mod::online::State onlineSeen;
+    mod::online::Requester onlineAsk;mod::online::Resumer onlineResume;mod::online::State onlineSeen;
     mod::vitals::Reporter vitalsReport;mod::vitals::State vitalsSeen;uint64_t vitalsAt=0;uint16_t vitalsFlags=0;bool partnerLaid=false;
     mod::vitals::CallReporter callReport;mod::puppet::FloatVariable callTypeVar,callForceVar;bool callSeen=false;
     void tickOnline(uint64_t now) {
@@ -1477,6 +1477,11 @@ struct Runtime final:ds::Transport {
             note(("ONLINE server "+config.onlineServer+"\n").c_str());
             freeBuildPatch();receivedPatch();serverWorldPatch();}   // before the game can sign in or load a save: no answer has arrived yet
         auto st=onlineApi->state();
+        if(onlineResume.tick(st)){
+            bool done=onlineApi->resume&&onlineApi->resume();
+            note(done?"ONLINE login task knocked back to step 3 by a Steam ticket answer not its own: signed in again (step 7)\n"
+                     :"ONLINE login task knocked back to step 3: not resumed (state changed)\n");
+            if(done)st=onlineApi->state();}
         if(!(st==onlineSeen)){
             onlineSeen=st;
             note(("ONLINE login task state "+std::to_string(st.taskState)+" step "+std::to_string(st.step)+" error "+std::to_string(st.error)+(st.signedIn()?" (signed in)":"")+"\n").c_str());}

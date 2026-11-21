@@ -2751,16 +2751,21 @@ The mod then does three things in the game (`online.h`; addresses in `game_offse
 - replaces the two functions every gateway body passes through with a pass-through, so bodies are plain JSON instead
   of being encrypted under a key of the publisher's service;
 - asks the game's login task to sign in while it is idle (at most five times, 30 s apart): the title menu's login
-  message, which makes that call in a normal game, never arrives in a modded copy.
+  message, which makes that call in a normal game, never arrives in a modded copy;
+- puts a signed-in game back to signed in when a Steam ticket answer that is not its own knocked its finished login
+  task back to step 3 (at most 16 times): the game takes any ticket answer that reaches it as its own, and a second
+  game on the same Steam account (two copies on one PC) asking for its ticket left the first one signed out for good,
+  so it made no mission, object or like call again (live 2026-11-21, every two-copy run; `game_offsets.md`, "Sign-in").
 
-The log says `ONLINE server …`, `ONLINE sign-in asked` and each change of the login task, with `(signed in)` at the
-end. Game-free tests: the address rules and the asking logic, five mutants (`online_test.cpp`).
+The log says `ONLINE server …`, `ONLINE sign-in asked`, `ONLINE login task knocked back to step 3 …: signed in again`
+and each change of the login task, with `(signed in)` at the end. Game-free tests: the address rules, the asking and
+the putting back, eight mutants (`online_test.cpp`).
 
 ### Shared lockers (the game's own, through the server; built 2026-11-20, not run in a game)
 
 What a player leaves in a facility's shared locker reaches the other players at that facility through the game's own
 mission calls, which a signed-in game makes by itself: `addMissions` when cargo is left, `findMissions` when the porter
-arrives at a place and every ten minutes, `setMissionProgress` when it is taken (`game_offsets.md`, "Shared lockers
+arrives at a place (not when it walks about inside one) and every ten minutes, `setMissionProgress` when it is taken (`game_offsets.md`, "Shared lockers
 through the server"). `coop-world` answers them (`../world/README.md`, "Shared lockers"; its rule `lockers`), and the
 game itself puts a handed mission into that facility's shared locker. The mod adds no key and no code for it: group play
 already signs the game in (`online_server`). Cargo in a locker is in a carrier, not in the world, so `group_cargo` never
