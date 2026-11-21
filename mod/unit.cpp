@@ -167,7 +167,13 @@ int main() {
      {assert(mod::parseConfig(withKeys(relayed,"\"group_scan\":true")).groupScan&&!mod::parseConfig(relayed).groupScan);
       assert(refused(withKeys(relayed,"\"group_scan\":1")));
       assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_scan\":true")));   // pairs
-      assert(refused(withKeys(o,"\"group_scan\":true")));}}                                                                    // no relay
+      assert(refused(withKeys(o,"\"group_scan\":true")));}                                                                    // no relay
+     // Deliveries made together (together.h): off by default; the same group play, with the server and its notice token.
+     {auto served=withKeys(relayed,"\"online_server\":\"http://10.1.2.3:49100/w1/auth/ds\",\"strand_token\":\"t0ken\",\"strand_notices\":true");
+      assert(!mod::parseConfig(served).groupTogether&&mod::parseConfig(withKeys(served,"\"group_together\":true")).groupTogether);
+      assert(refused(withKeys(relayed,"\"group_together\":true")));                                                  // no server or token
+      assert(refused(withKeys(served,"\"group_together\":1")));                                                       // not a bool
+      assert(refused(withKeys(o,"\"online_server\":\"http://10.1.2.3:49100/w1/auth/ds\",\"strand_token\":\"t0ken\",\"strand_notices\":true,\"group_together\":true")));}}   // no relay
     // Gestures (gestures.h): off by default; the game thread, puppet_probe and the mirrored animation controls.
     {assert(!mod::parseConfig(probe).gestures&&mod::parseConfig(withKeys(probe,"\"gestures\":true")).gestures);
      assert(refused(withKeys(threaded,"\"gestures\":true"))&&refused(withKeys(probe,"\"gestures\":true,\"partner_animation\":false")));

@@ -976,6 +976,7 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
 | `enemies` | `on`, `off` | on | off | on |
 | `lockers` | `on`, `off` | on | off | on |
 | `free_build` | `off`, `on` | off | off | off |
+| `together` | `on`, `off` | on | off | on |
 | `test_mode` | `off`, `on` | off | off | off |
 | `footpaths` | `everyone`, `members`, `nobody`: whose walked paths the others are handed | everyone | nobody | members |
 | `footpath_days` | days a walk stays before it fades, 0 for never (up to 365) | 30 | 30 | 14 |
@@ -1379,6 +1380,38 @@ time, counts). The game's own `setConstructionMaterials` (sent after a delivery 
 `{"id","mat","rmat"}`) is still answered as an unhandled call: the mod's totals are what the server keeps. Tests:
 `built_test.cpp` (`supply`); mutants `EVENTS_SUPPLY_RULE` (the paver rule ignored), `EVENTS_SUPPLY_UNLIMITED`,
 `SUPPLY_SAVE_LOST`.
+
+### Deliveries made together
+
+Under the setting `together` (on in the friends and public presets, off in solo), a porter who completes an order with
+other players near him credits them (`../mod/README.md`, "Deliveries made together in group play"; `together.h`).
+
+| Call | Answer |
+|---|---|
+| `POST …/coop/together` `{"order":MISSION,"number":N,"cases":C,"premium":B,"x":X,"y":Y,"z":Z,"helpers":[RELAY-ID,...],"me":RELAY-ID}` | `credited` (`id`, `name`, `likes`) and `refused` (`id`, `why`: `self`, `not near`, `already credited`). 400 for a malformed body or more than 16 helpers, 403 without a good notice token or while `together` is off, 409 when the server does not know the porter's relay id (`together-who`) or the relay did not have him near that place in the last minute (`together-away`), 429 past 60 deliveries in an hour |
+| `GET …/coop/together?me=RELAY-ID[&since=VERSION]` | `on` (the rule), `known` (his relay id), `version`, `full`, `wait_ms` (5000) and his `credits`: `id`, `from` (the porter's name), `order`, `number`, `cases`, `premium`, `likes`, `with` (the others credited for it), `age` (seconds) |
+
+- **Who was near is the server's own record.** The relay's places of every broadcast player (World::noteSpot, about once
+  a second) are kept for 90 s per relay id. A helper is credited only when one of his places of the last 60 s is within
+  30 m of the place of the delivery, or within 30 m of the porter's own place at about the same time (3 s: a rider is
+  beside his driver, wherever they drive). The porter himself must have been within 30 m of the place he names in the
+  last minute. The client's list only names whom to look at.
+- **Once.** A helper is credited once per porter and order (a retry, or the same delivery said again, credits nobody);
+  never the porter himself.
+- **The likes.** Each credit gives the helper one like per case (at least one, at most 10; one more for a premium
+  order) from the porter, in his like history (`getLikeHistory`: type `together`, the credit's id as the object, the
+  porter's player id as `uid`), once. The helper's player id is known at once under identity keys (his relay id is
+  made from his key); under identity none from the first call of his game that names its relay id (`me`), so a helper
+  whose game has not yet read gets the likes at his first read.
+- **Kept.** Credits a week, in the world file (`together`); the places only in memory.
+- **Identity.** Under `keys` the porter's relay id is his key's, whatever his game says. Under `none` a game names its
+  own relay id (`me`), and nothing protects a player who acts as another there (as everywhere under `none`).
+
+Tests: `together_test.cpp` through the HTTP surface: three helpers near (one 25 m away, one who rode beside the porter
+and stopped 45 m out) credited and not the one 500 m away, the one there 70 s before, the porter or an unknown id; once;
+the read and the version; the likes in the history at once or at the first read; a premium order's cap; saved and read
+back; a week; the porter not there, no relay id; the token, the rule, the solo preset; the hourly limit; identity keys.
+Mutants `TOGETHER_FAR`, `_TWICE`, `_RULE`, `_TOKEN`, `_SELF`, `_AWAY`, `_OTHERS`, `_FOREVER`, `_SAVE_LOST`, `_UNLIMITED`.
 
 ### Text chat
 

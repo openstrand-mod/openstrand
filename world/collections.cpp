@@ -81,7 +81,8 @@ void World::noteSpot(uint64_t relayId,const Spot& s){
     if(!spots_.count(relayId)&&spots_.size()>=MaxSpots){
         auto oldest=spots_.begin();for(auto it=spots_.begin();it!=spots_.end();++it)if(it->second.at<oldest->second.at)oldest=it;
         spots_.erase(oldest);}
-    spots_[relayId]=s;}
+    spots_[relayId]=s;
+    trails_.note(relayId,{s.x,s.y,s.z,s.at});}   // deliveries made together (together.h)
 bool World::spotOf(uint64_t relayId,Spot& out) const {
     std::lock_guard<std::mutex> g(lock_);
     auto it=spots_.find(relayId);if(it==spots_.end())return false;out=it->second;return true;}

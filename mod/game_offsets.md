@@ -7729,3 +7729,46 @@ actor's defaults); whether `*0x7c18670` virtual `+0x40` or anything else does so
 layer does not know (the queue's story-state refusal, a lost vehicle); what `0x34b2db0` adds for the game's own online
 vehicles (the mod does not call it: the `DSNetVehicleInfo` stays unused); whether a save keeps the copy's id; how many
 free actors a unit has.
+
+## Deliveries made together (static, 2026-11-21, read-only executable; nothing called)
+
+What the mod needs to see that this porter completed an order, and what the delivery carried (`together.h`). Method: the
+script bindings' names (`DSMissionInfo_*`) are registered by `0x3327...` with a `lea rax,[function]` just before the
+`lea r8,[name]` of each registration call (`0x332b8a0`); the functions are tiny readers of the order record.
+
+- **The record is `DSMissionInfo`.** `DSMissionInfo_GetMissionId` is `0x1926c20`: `mov rax,[rcx+0x38]; ret`, the mission
+  id of the 0xa0-byte static order record ("Orders: the mission system", above). The other bindings take the same
+  record.
+- **The moment it completes.** A hand-in at a terminal ends in the success request (`0x33b82d0`), and the mission
+  system's next update runs the reward (`0x3348f70`; "Delivery rewards", above). What a reader of the records sees
+  then (live 2026-11-12, a success by request): state `+0x2c` 4 (in progress) -> 16 (success), result `+0x2a` 2 -> 4,
+  no instance at `+0x08`. The mod treats a standard order (resource `+0x46` 2 or 3) seen in progress at one look and
+  success or result 4 at the next as completed here; an order the mod itself completed by request (a party's success,
+  `group_orders`) is excluded by the mod, not by the game.
+- **Premium.** `DSMissionInfo_IsPremium` is `0x335e7d0`: `mov eax,[rcx+0x30]; shr eax,9; and al,1`: bit 9 of the
+  record's flags. This is the bit the start request's first flag sets (`0x33b80a0(S, id, a, b)`: `a` sets bit 9 and
+  clears bit 10, above), so a premium order is a standard order started with that flag. The script's debug start
+  `DEBUG_RequestDSMissionStartPremium` is registered at `0x336375f`. Whether the bit stays set after the success is
+  unknown: the mod reads it while the order is under way.
+- **The order number shown to the player**: the resource's `+0x40` (above). Its width is not read from code; the mod
+  reads two bytes (numbers seen live are below 1000).
+- **Cases.** `DSMissionInfo_GetDeliveryCount` is `0x335e5f0` -> `0x333ce40`: it looks the mission id up in a table at
+  `*(image+0x7c0aff0)+0x816f8` (`0x2f28680(table, id, &entry)`) and returns the entry's byte `+0x24`. Note the global
+  is `0x7c0aff0`, eight bytes before the mission system's `0x7c0aff8`; which object it is was not followed.
+  `DSMissionInfo_GetDeliveryMaxCount` (`0x335e600` -> `0x333cf60`) takes `resource+0x20` (with resource `+0x74` bit 9)
+  or, for category 5, a virtual `+0x130` and its `+0xe4`. The mod does not use either: it counts the order's rows in
+  the unit table (`S+0x18`, read live) while the order is under way, because the rows of a completed order may be gone.
+- **Where it is handed in.** `DSMissionInfo_GetGoalDeliveryPointPosition` is `0x335e630` -> `0x333d700`: the resource's
+  virtual `+0xd0` gives the goal delivery point, whose virtual `+0x80` gives its position (24 bytes copied: three
+  doubles). Not used: the porter's own place at the look that sees the success stands for the terminal.
+- **Grade.** Not found: `DSMissionInfo_GetEvaluationType` (`0x333d650`) returns `*(resource+0x20)+0x20`, a type and
+  not the grade a delivery earned; the evaluation's result lives with the reward routine `0x3348f70` and was not
+  followed. The mod says no grade.
+- **Never written.** The helper's own order stats are not touched: no order record of his is changed, no story order is
+  completed and no fake order made. His likes come through his game's own like history (`getLikeHistory`, the
+  server's entries of type `together`).
+
+Unknown until a live run: that the state and result read as above for a hand-in at a terminal (they were read for a
+success by request), the bit 9 of a premium order while it is under way, the number's width, and whether the game
+counts or shows a like-history entry whose object id is not an object of the world (the server names the credit
+there).

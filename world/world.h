@@ -12,6 +12,7 @@
 #include "lockers.h"
 #include "pins.h"
 #include "link_events.h"
+#include "together.h"
 #include <array>
 #include <cstdint>
 #include <deque>
@@ -139,6 +140,7 @@ struct Policy {
     std::string preset="friends",join="invite",build="everyone",acceptOffers="auto",withdrawal="go",offerBuilds="yes",offerOld="no",order="newest",identity="none",challenges="everyone";
     std::string importWho="everyone",importCost="free",chat="on",map="on",world="save",cargo="on",freeBuild="off",enemies="on",stats="everyone";
     std::string lockers="on";   // lockers on|off: what one player leaves in a facility's shared locker is there for the others (lockers.h)
+    std::string together="on";   // deliveries made together (together.h): off in the solo preset
 #ifndef MUTANT_POLICY_TEST_DEFAULT
     std::string testMode="off";
 #else
@@ -270,6 +272,12 @@ public:
     // Authenticated by Front's configured link key, with separate event-kind and object filters.
     Reply linkEvents(const EventFilter&,const Filter&,const std::string& body,int64_t now) const;
     void importEvents(const std::string& link,const std::string& server,const std::map<EventKey,LinkEvent>&,int64_t lease,int64_t now,const Filter& objectImport,const Filter& objectExport);
+    // Deliveries made together (policy `together`; together.h): a porter's game says an order it completed with the
+    // players near ({"order","number","cases","premium","x","y","z","helpers":[relay ids],"me"}); each helper the relay's
+    // own places put near is credited once, with likes in his like history. A game reads its own credits since a version.
+    // `me`: the game's relay id, used under identity none only (under keys it is the token's key's).
+    Reply togetherSay(const std::string& token,const std::string& body,int64_t now);
+    Reply togetherRead(const std::string& token,const std::string& since,const std::string& me,int64_t now);
     // The owner's account key (identity::account of the host's launcher key; "" none): his signed calls are the
     // owner's actions in the API. Saved with the world.
     void setOwner(const std::string& account);
@@ -502,6 +510,10 @@ private:
     std::map<uint64_t,std::deque<std::string>> travelNews_;
     std::map<uint64_t,Spot> spots_;                       // relay id -> where his game last was (collections)
     pins::Store pins_;                                    // each player's map pins, as his game last said them (memory only)
+    together::Trails trails_;together::Book togetherBook_;   // deliveries made together: places of the last 90 s, credits
+    std::map<uint64_t,std::string> togetherPlayers_;         // identity none: relay id -> player id, as his game said it
+    uint64_t togetherRelay(const std::string& token,const Player&,const std::string& me);   // 0: unknown
+    void togetherLikes(int64_t now);                        // credits whose helper is known now get their likes
     std::string freshId(const std::string& type,const std::string& creator);
     std::string versionLocked() const {return epoch_+"-"+std::to_string(changes_);}
     bool servedTo(const Object&,const std::string& player) const;          // may this player be handed it
