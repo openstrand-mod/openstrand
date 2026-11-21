@@ -6995,7 +6995,8 @@ can the camera follow another player's body (the mod's own Sam, `others.h`) inst
 camera in other co-op games does? Answer from static research: **not safely**. The mod's `group_roster` therefore marks
 the watched player (row, name tag, HUD marker, a "Watching Bea: 320 m north-east" line, `roster.h`) and leaves the
 camera with the porter. Its key is O, not the standard's Tab: Tab opens the cuff links (see "Keys" above), and [ and ]
-are not among the bound keys recorded there.
+and PgUp/PgDn are not among the bound keys recorded there. Eight-row pages avoid putting all 32 rows
+on the common caption at once; readability at 1280x720 remains a live check.
 
 - **The camera's script exports** (`DSCameraInterface`, registered in `0x266b1c1..0x266b40a`: `lea r8, name` /
   `lea rdx, short name` / `[rsp+0x20] = implementation`). Every one works on one global request block

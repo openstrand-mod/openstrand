@@ -1293,13 +1293,14 @@ struct Runtime final:ds::Transport {
     }
     // --- The player list and watching a player in group play (roster.h): opt-in group_roster. Hold O: the players on this
     // server on the game's common telop (F1's caption, help.h), the near ones from the relay (othersShown), the far ones from
-    // the server's map list (mapBoard, with player_map). While it is held, ] and [ pick a player to watch: his row and his
-    // name tag are marked, a line says where he is, and with the HUD markers' hook (player_hud or group_pings) a marker
+    // the server's map list (a separate read, independent of player_map). While it is held, ] and [ pick a player to watch: his row and his
+    // name tag are marked, a line says where he is, and a HUD marker
     // stands at his place. Esc or letting go of O stops it. The camera stays with this porter (game_offsets.md, "Watching
     // another player"). puppet.roster (lab): "at PIVOT X Y STAMP" places the list (as puppet.help's "at").
     std::unique_ptr<mod::roster::List> roster;bool rosterTried=false,rosterNoted=false;Background<mod::help::Api> rosterJob;
     mod::help::Place rosterPlace{0,140,120};std::filesystem::path rosterCommand;
-    bool rosterPrevDown=false,rosterNextDown=false,rosterStopDown=false;std::vector<mod::roster::Row> rosterRows;size_t rosterLeft=0;
+    bool rosterPrevDown=false,rosterNextDown=false,rosterStopDown=false,rosterPageUpDown=false,rosterPageDownDown=false;std::vector<mod::roster::Row> rosterRows;size_t rosterLeft=0;
+    mod::mapicons::Board rosterMap;std::unique_ptr<mod::mapicons::Link> rosterMapLink;
 #ifdef MOD_FAKE_NETWORK
     std::u16string fakeTelopTitle,fakeTelopBody;bool fakeTelopUp=false;   // the fake world's caption, for mod_status
 #endif
@@ -1329,6 +1330,14 @@ struct Runtime final:ds::Transport {
 #endif
         }
         if(!roster)return;
+        // A separate map read: the list works without player_map and includes other regions (the device map's
+        // request filters by this porter's region). The server's map policy and visibility choices still apply.
+        if(!rosterMapLink&&!config.strandToken.empty())if(auto at=serverAt()){
+            const std::string target=at->base+"/coop/map",token=config.strandToken;
+            const uint32_t address=at->address;const uint16_t port=at->port;
+            rosterMapLink=std::make_unique<mod::mapicons::Link>([=]{
+                auto r=mod::strand::get(address,port,target,token,mod::strand::ConnectMs);
+                return mod::mapicons::Result{r.status,r.body};},rosterMap,std::to_string(config.playerId));}
         if(!rosterCommand.empty()&&std::filesystem::exists(rosterCommand)){
             auto text=readConfig(rosterCommand);std::filesystem::remove(rosterCommand);
             std::istringstream in(text);std::string verb,stamp;in>>verb;mod::help::Place p=rosterPlace;
@@ -1338,13 +1347,13 @@ struct Runtime final:ds::Transport {
             else if(verb=="at"){roster->close();rosterPlace=p;std::ostringstream o;o<<"ROSTER at "<<p.pivot<<" "<<p.x<<" "<<p.y<<"\n";note(o.str().c_str());}
         }
         // The players: near from the relay, far from the server's map list (its entry of a near player is left out).
-        std::vector<mod::roster::Near> near;near.reserve(othersShown.size());
+        std::vector<mod::roster::Near> nearPlayers;nearPlayers.reserve(othersShown.size());
 #ifndef MOD_MUTANT_ROSTER_GROUP
         for(auto& o:othersShown){mod::roster::Near n;n.id=o.id;n.icon=mod::hudmarkers::iconId(o.id);n.name=o.name;n.connected=o.connected;
-            n.stale=o.render.stale;n.flags=o.render.state.flags;n.at=o.render.state.position;near.push_back(std::move(n));}
+            n.stale=o.render.stale;n.flags=o.render.state.flags;n.at=o.render.state.position;nearPlayers.push_back(std::move(n));}
 #endif
-        std::vector<mod::roster::Far> far;
-        if(mapBoard){static mod::mapicons::Board::Picture p;mapBoard->read(p);   // static: a large picture, read on the game thread only
+        std::vector<mod::roster::Far> farPlayers;
+        if(rosterMapLink){static mod::mapicons::Board::Picture p;rosterMap.read(p);   // static: a large picture, read on the game thread only
             for(uint32_t i=0;i<p.count&&i<mod::mapicons::MaxIcons;++i){const auto& k=p.icons[i];mod::roster::Far f;f.id=k.id;f.at={k.x,k.y,k.z};f.area=k.area;
                 for(size_t j=0;j<mod::mapicons::NameChars&&k.name[j];++j){uint32_t cp=k.name[j];
                     if(cp>=0xd800&&cp<0xdc00&&j+1<mod::mapicons::NameChars&&k.name[j+1]>=0xdc00&&k.name[j+1]<0xe000){cp=0x10000+((cp-0xd800)<<10)+(k.name[j+1]-0xdc00);++j;}
@@ -1353,15 +1362,20 @@ struct Runtime final:ds::Transport {
                     else if(cp<0x800){f.name+=char(0xc0|(cp>>6));f.name+=char(0x80|(cp&0x3f));}
                     else if(cp<0x10000){f.name+=char(0xe0|(cp>>12));f.name+=char(0x80|((cp>>6)&0x3f));f.name+=char(0x80|(cp&0x3f));}
                     else{f.name+=char(0xf0|(cp>>18));f.name+=char(0x80|((cp>>12)&0x3f));f.name+=char(0x80|((cp>>6)&0x3f));f.name+=char(0x80|(cp&0x3f));}}
-                far.push_back(std::move(f));}}
+                farPlayers.push_back(std::move(f));}}
         mod::roster::Here here;if(cache.available){here.known=true;here.at=cache.local.position;here.area=gameArea;}
-        rosterRows=mod::roster::rows(near,far,here,config.playerId,&rosterLeft);
+        rosterRows=mod::roster::rows(nearPlayers,farPlayers,here,config.playerId,&rosterLeft);
         // The keys: O held; [, ] and Esc on the tick they go down.
         const bool prev=modKey(mod::roster::PrevKey),next=modKey(mod::roster::NextKey),stop=modKey(mod::roster::StopKey);
         mod::roster::Keys k;k.held=modKey(mod::roster::ListKey);k.prev=prev&&!rosterPrevDown;k.next=next&&!rosterNextDown;k.stop=stop&&!rosterStopDown;
         rosterPrevDown=prev;rosterNextDown=next;rosterStopDown=stop;
+        const bool pageUp=keyFree(mod::roster::PageUpKey)&&modKey(mod::roster::PageUpKey),pageDown=keyFree(mod::roster::PageDownKey)&&modKey(mod::roster::PageDownKey);
+        k.pageUp=pageUp&&!rosterPageUpDown;k.pageDown=pageDown&&!rosterPageDownDown;rosterPageUpDown=pageUp;rosterPageDownDown=pageDown;
         const auto& client=crowd->client();const int ping=client.online()&&client.rttMs()>=0?int(std::lround(client.rttMs())):-1;
-        roster->tick(k,inWorldNow(),rosterRows,rosterLeft,ping,now);
+        // F1 owns the common caption while held. Close its previous page before the roster takes it back.
+        const bool help=helpHeld||modKey(mod::help::Key);
+        if(k.held&&!help&&helpPage)helpPage->close();
+        roster->tick(k,inWorldNow()&&!help&&(!chatBox||!chatBox->typing())&&(!dialogApi||dialogApi->free()),rosterRows,rosterLeft,ping,now);
     }
     // --- Shout, scan and vitals for the partner (signals.h). Each key covers both directions: what this porter does
     // is sent, and what the partner does is shown. `puppet.ride` "voice N", "pulse" and "vitals" try one piece alone.
@@ -2225,9 +2239,9 @@ struct Runtime final:ds::Transport {
     bool hudHooked=false,hudFailed=false;uint64_t hudNotedAt=0,hudNotedFrames=0;size_t hudNames=0;std::vector<mod::hudmarkers::FarName> farNamesNow;
     static mod::hudmarkers::Board& pingBoard(){static mod::hudmarkers::Board b;return b;}   // read by the HUD's job for as long as the game runs
     void tickHudMarkers(uint64_t now){
-        const bool distant=config.playerHud&&mapBoard,pings=config.groupPings&&crowd;
+        const bool distant=config.playerHud&&mapBoard,pings=config.groupPings&&crowd,watch=config.groupRoster&&crowd;
         if(!distant||!sampler||hudFailed)farNamesNow.clear();
-        if((!distant&&!pings)||!sampler||hudFailed)return;
+        if((!distant&&!pings&&!watch)||!sampler||hudFailed)return;
         static mod::hudmarkers::Board board;   // the HUD's job reads it for as long as the game runs
         if(!hudHooked&&inWorldNow()){hudHooked=true;
 #ifndef MOD_FAKE_NETWORK
@@ -4794,13 +4808,12 @@ struct Runtime final:ds::Transport {
             stage="server page";stages.enter("server page",mod::nowUs());
             if(gameContext)tickServerInfo(now);
             stage="map";stages.enter("map",mod::nowUs());
-            if(gameContext){tickArea();tickPlayerMap(now);tickHudMarkers(now);tickServerWorld(now);tickTow(now);tickReplayWatch(now);}
+            if(gameContext){tickArea();tickPlayerMap(now);tickGroupRoster(now);tickHudMarkers(now);tickServerWorld(now);tickTow(now);tickReplayWatch(now);}
             stage="chat";stages.enter("chat",mod::nowUs());
             if(gameContext)tickChat(now);
             stage="notices";stages.enter("notices",mod::nowUs());
             if(gameContext)tickNotices(now);
             stage="help";stages.enter("help",mod::nowUs());
-            if(gameContext)tickGroupRoster(now);
             if(gameContext)tickHelp(now);
             stage="cargo command";stages.enter("cargo command",mod::nowUs());
             if(cargoCreate&&gameContext&&std::filesystem::exists(cargoCommand)) {
@@ -5655,7 +5668,7 @@ unsigned mod_status(char* out,unsigned cap) {
         for(size_t i=0;i<r.groupVoiced.size();++i)o<<(i?",":"")<<r.groupVoiced[i];
         o<<"]}";
         {o<<",\"group_roster\":{\"on\":"<<(r.config.groupRoster&&r.crowd&&r.roster?"true":"false");
-         if(r.roster){auto& k=r.roster->counters();o<<",\"shown\":"<<(r.roster->shown()?"true":"false")<<",\"watching\":"<<r.roster->watching()<<",\"rows\":"<<r.rosterRows.size()<<",\"left\":"<<r.rosterLeft
+         if(r.roster){auto& k=r.roster->counters();o<<",\"shown\":"<<(r.roster->shown()?"true":"false")<<",\"watching\":"<<r.roster->watching()<<",\"rows\":"<<r.rosterRows.size()<<",\"left\":"<<r.rosterLeft<<",\"page\":"<<r.roster->page()
              <<",\"opens\":"<<k.opens<<",\"draws\":"<<k.draws<<",\"picks\":"<<k.picks<<",\"stops\":"<<k.stops;
              auto lines=[](const std::u16string& n){std::string t="[\"";for(auto ch:n){if(ch=='\n')t+="\",\"";else t+=(ch>=0x20&&ch<0x7f&&ch!='"'&&ch!='\\')?char(ch):'?';}return t+"\"]";};
              o<<",\"title\":"<<lines(r.roster->lastTitle())<<",\"body\":"<<lines(r.roster->lastBody());

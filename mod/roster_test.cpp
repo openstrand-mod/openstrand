@@ -4,6 +4,7 @@
 #include "roster.h"
 #include "../core/core.h"
 #include <cmath>
+#include <algorithm>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -30,9 +31,9 @@ int main(){
         size_t left=99;auto rs=rows(n,f,origin(),9,&left);
         CHECK(left==0);
         CHECK(keys(rs)==std::vector<uint64_t>({2,3,4,51,50,52,53}));   // never Me (9), never Cee's map entry (1003)
-        CHECK(rs[0].near&&rs[0].placeKnown&&rs[0].metres==10&&rs[1].metres==40);
+        CHECK(rs[0].nearby&&rs[0].placeKnown&&rs[0].metres==10&&rs[1].metres==40);
         CHECK(!rs[2].placeKnown&&rs[2].state==State::Loading);
-        CHECK(!rs[3].near&&rs[3].metres==900&&rs[4].metres==3000);
+        CHECK(!rs[3].nearby&&rs[3].metres==900&&rs[4].metres==3000);
         CHECK(rs[5].otherArea&&rs[5].placeKnown&&rs[5].metres==0);
         CHECK(!rs[6].placeKnown);
         // A far player whose area is not known (0), or ours unknown, is in ours.
@@ -42,6 +43,23 @@ int main(){
         Near up=near(5,"Up",3,4);up.at[1]=2;auto u=rows({up},{},origin(),9);CHECK(u[0].at[0]==3&&u[0].at[1]==4&&u[0].at[2]==2);
         // Where this porter is not known: nobody has a place.
         auto blind=rows({near(2,"Bob",10,0)},{far(50,"F",10,0)},Here{},9);CHECK(!blind[0].placeKnown&&!blind[1].placeKnown);
+        auto invalid=near(6,"Invalid",0,0);invalid.at[0]=std::nan("");
+        CHECK(!rows({invalid},{},origin(),9)[0].placeKnown);
+    }
+    {   // Eight rows per caption, every row reachable, wrapping pages and following a selected player.
+        std::vector<Far> farRows;for(uint64_t i=1;i<=32;++i)farRows.push_back(far(i,"P",double(i)*10,0));
+        auto rs=rows({},farRows,origin(),99);
+        for(size_t page=0;page<4;++page){auto text=body(rs,0,0,page);
+            CHECK(std::count(text.begin(),text.end(),u'\n')==9);
+            CHECK(text.find(u"page "+wide(std::to_string(page+1))+u"/4")!=std::u16string::npos);
+            CHECK(text.find(rowText(rs[page*PageRows],false))!=std::u16string::npos);}
+        Screen s;List l(s.api(),[](const std::string&){});Keys k;k.held=true;
+        l.tick(k,true,rs,0,12,0);CHECK(l.page()==0);
+        k.pageUp=true;l.tick(k,true,rs,0,12,500);k.pageUp=false;CHECK(l.page()==3&&s.body.find(u"320 m E")!=std::u16string::npos);
+        k.pageDown=true;l.tick(k,true,rs,0,12,1000);k.pageDown=false;CHECK(l.page()==0);
+        k.prev=true;l.tick(k,true,rs,0,12,1500);k.prev=false;CHECK(l.page()==3&&l.watching()==32&&s.body.find(u"> P  320 m E")!=std::u16string::npos);
+        auto shortRows=rows({}, {far(1,"P",10,0)},origin(),99);l.tick(k,true,shortRows,0,12,3500);CHECK(l.page()==0&&l.watching()==0);
+        k.held=false;l.tick(k,true,rs,0,12,3600);CHECK(l.page()==0);
     }
     {   // States, the first that applies: loading, private room, down, caught, riding.
         auto st=[](uint16_t flags,bool connected=true){return rows({near(2,"B",1,1,flags,connected)},{},origin(),9)[0].state;};
