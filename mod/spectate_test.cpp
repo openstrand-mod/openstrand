@@ -347,6 +347,15 @@ int main(){
         g.put<uint16_t>(0xa000,0xffff);CHECK(!hasComponent(s,camA,third));g.put<uint16_t>(0xa000,0x40);
         CHECK(plainCameras(s,{camA,camB,camC},camVt,third)==std::vector<uint64_t>{camA});
         CHECK(plainCameras(s,{camB},camVt,third).empty());
+        // Live 2026-11-22: the stack held only the porter's camera (the top, a child of the porter, its type table
+        // without the third-person id). Copying it crashed the game. The top is never a template (kills
+        // MUTANT_SPECTATE_TEMPLATE_TOP), nor a camera with a parent (kills MUTANT_SPECTATE_TEMPLATE_PARENT).
+        CHECK(plainCameras(s,{camA},camVt,third).empty());
+        CHECK(plainCameras(s,{camC,camA},camVt,third).empty());
+        g.put<uint64_t>(0x9070,porter);
+        CHECK(plainCameras(s,{camA,camC},camVt,third).empty());
+        g.put<uint64_t>(0x9070,0);
+        CHECK(plainCameras(s,{camA,camC},camVt,third)==std::vector<uint64_t>{camA});
     }
 
     // 8. The camera-stack route: one camera pushed for the watch, written behind the body, popped exactly once on every

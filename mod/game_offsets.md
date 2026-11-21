@@ -8548,9 +8548,18 @@ was called and no game ran. This is the route `mod/spectate.h` now takes (`Stack
   camera and the camera is still the mod's entity (class, resource reference `+0x58`, mode 0), then queues its removal
   (on the game thread only). Signatures (40 bytes from each start, both unique) pin ActivateCamera and DeactivateCamera;
   44 bytes at `0x23c5eca` pin the top getter's reads of `+0xe8`/`+0xf0`/`-0x20` (checked, never called).
-- **Unknown until a live run:** that a camera on the stack of the exact class lacks the third-person component (the
-  player's game camera at `Player + 0x180` is expected; if only the porter's camera is there, the push is refused with
-  "no plain camera to copy" and the free fallback runs), that the copied resource brings no component that moves the
+- **Live (2026-11-22, first run of this route): the stack held one camera**, the porter's (`CameraEntity`, mode 2, the
+  top); the player's game camera at `Player + 0x180` was not on it. The type-table check did not find the third-person
+  id on the porter's camera, so the first version copied the porter's camera resource: the creator's update
+  (`0x2374400` → `0x234f3e0` → `0x237c5c3`) reached a DS camera component (`0x269d9a0`) that passes its entity's parent
+  (`entity + 0x70`, null on the copy) to `0x235c990`, which reads `+0x60` of it: an access violation on the game thread
+  (the mod's stall watchdog reported the held tick first). Since then a template must be **below the top and have no
+  parent** (`+0x70 == 0`), besides the class and component checks; with only the porter's camera on the stack the route
+  refuses before any game call ("no plain camera to copy") and the free fallback runs (and stops on the override).
+  Whether the third-person component is in the camera's type table at all is **unknown** (the id table read may be
+  wrong, or the component may be found elsewhere); the live kit should dump the porter camera's components
+  (`+0x90` count, `+0x98` pointers, each one's vtable) and `Player + 0x180`.
+- **Unknown until a live run:** whether any plain camera is ever on the stack in play (not in gn63), that the copied resource brings no component that moves the
   camera, how the view, audio listener and streaming follow a camera away from the porter, and whether the game pushes
   its own cameras over the mod's (then the watch ends with "game camera took the view").
 ## Other players' death animation and Photo Mode (2026-11-21, static)
