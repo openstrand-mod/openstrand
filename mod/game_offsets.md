@@ -7509,7 +7509,8 @@ For `mod/rescue.h` (README "Blood for a downed or caught player"). Build 1330058
   00 00 00 00 00 08 74 08`), unique in `.text`. The mod calls it with mode 0 and noStat 0 for a value in `(0, maximum]`,
   so never through the zero path. Which item effect the blood bag runs (strings `BloodPack`, `SpeedOfAutoRevoeryBlood
   FromBloodPack`, `BloodTransfusion` at `0x3e33118`) was not traced; a pack refills over time, the mod gives at once.
-- **No external terminal BT escape was established in this pass.** The player's state 16 (`+0x8a0`, sub-state table `0x4bd1420`: 1
+- **No external terminal BT escape was established in this pass.** The player's state 16 (`P+0x8a0`, P the player state
+  `*(*(porter+0x5460)+0x54a0)`, not `*(porter+0x54c8)`: corrected live 2026-11-22, see "Assisting the BT struggle"; sub-state table `0x4bd1420`: 1
   `0x287ecb0` caught, 4 `0x287f250` dragged, 5 `0x2881a10`, 8 `0x2881ee0` ...) changes sub-state through the request
   byte `state+0x10a` (the current one at `+0x108`, a forced change `+0x10b`), applied by `0x2792680`. The dragged
   sub-state writes no request of its own; its exits are inside the catch. Sub-state 5 writes `Int_Is_GazerCut` and
@@ -8287,7 +8288,7 @@ RVAs of build 13300582, read in the disassembly and the reflection data (`otgc.p
   bosses, races and firings: `DSRankingResources`); when the game sends updateRankingRecords and
   deletePlayerRankingRecords; the JSON key of getPlayerRankingRecords' season.
 
-## Assisting the BT struggle (static, 2026-11-21)
+## Assisting the BT struggle (static, 2026-11-21; chain corrected live, 2026-11-22)
 
 Build 13300582, executable SHA-256 `9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`.
 Read-only PE inspection and focused MinGW objdump disassembly; no game launched or native function called.
@@ -8295,11 +8296,29 @@ This refines the earlier "Blood for a downed or caught player": an external **te
 unverified, but the drag has a native accumulator that can be assisted without requesting a state transition.
 All addresses below are RVAs.
 
-**Established: objects and dispatch.** Let `P = *(porter+0x54c8)` (owner `P+0x60`) and `T = *(P+0x8a0)`.
-`0x2798d4f..0x2798d8a` allocates 0x620 bytes, constructs T with `0x2781e70`, and stores it at `+0x8a0`.
-The constructor installs vtable `0x3d841f8` at `0x2781eac`; `0x2799cc7` also aliases this object into the state
-slot at `P+0x980` (index 16 of the array beginning at `+0x900`). `T+0x28` is the porter used by these handlers;
-`T+0x38` is the shared player object used for drag parameters below. The generic active bit is `T+8` bit 0:
+**Corrected 2026-11-22 (static re-derivation, then read live): the chain to T.** The first pass took
+`P = *(porter+0x54c8)` (owner `P+0x60`). That is wrong: `porter+0x54c8` is the porter's **inventory component**
+(`DSPlayerInventoryComponent`, vtable `0x3d81a88` live; it is owned by the porter, so the `+0x60` check passed), and its
+`+0x8a0` was null all through two live catches, so the first implementation never found a struggle. The player state is
+reached through the controller:
+
+```
+E = porter entity                 DSPlayerEntity, vtable 0x3d7d0d8
+C = *(E + 0x5460)                 DSPlayerController, vtable 0x3d6f488 (cached by 0x271fa60)
+P = *(C + 0x54a0)                 DSPlayerState, vtable 0x3d82348 (set by P's init 0x27e6538, cleared by 0x279a3d2)
+T = *(P + 0x8a0)                  the drag state, vtable 0x3d841f8
+```
+
+Back links, all true live: `P+0x30 = E`, `P+0x418 = C`, `P+0x428 = *(E+0x54c0)` (`DSPlayerParamComponent`),
+`*(C+0x5370) = P+0x820` (written by `0x26b8b00`). `*(E+0x520)` gave the same P live (`0x2706e30`/`0x26e9f27` type-check it
+as `DSPlayerState`); the mod uses the controller route. P's `+0x820` is an array of 0x25 state slots, and `+0x8a0` is
+**slot 16 itself** (the first pass's "alias at `P+0x980`, index 16 of an array at `+0x900`" was not seen live). T is
+allocated unconditionally in P's init (`0x2798690`): it lives the whole session, active or not. P's init loop
+(`0x27e6621`) sets `T+0x28 = C` (**the controller, not the porter**, as the first pass said), `T+0x30 = E` and
+`T+0x38 = D = *(E+0x54c0)`, the parameter component holding the threshold below.
+
+**Established: dispatch.** `0x2798d4f..0x2798d8a` allocates 0x620 bytes, constructs T with `0x2781e70`, and stores it
+at `+0x8a0`. The constructor installs vtable `0x3d841f8` at `0x2781eac`. The generic active bit is `T+8` bit 0:
 `0x27d4fa0` sets it on entry; `0x27d1ed0` runs the exit and clears bits 0 and 2. Bit 2 requests completion.
 
 The current/requested sub-states are bytes `T+0x108/+0x10a`, with a forced re-entry byte `+0x10b`.
@@ -8308,7 +8327,7 @@ The current/requested sub-states are bytes `T+0x108/+0x10a`, with a forced re-en
 Sub-state 4 selects `0x287f250`; its **internal phase** is a different byte, `T+0x140`.
 The internal phase jump table at `0x28819c4` has 14 entries.
 
-**Established: native progress and release.** Write `D = *(T+0x38)`:
+**Established: native progress and release.** Write `D = *(T+0x38)` (`= *(E+0x54c0)`, checked live):
 
 | Site | Native behavior |
 |---|---|
@@ -8354,9 +8373,30 @@ an escape from sub-state 4. Calling `0x28d0c00` alone lacks the sub-state/player
 would skip the native threshold decision and its preceding gameplay. Ending the catcher through `0x2a6cf20` /
 reason `0x073933db` has the earlier voidout observation; this pass supplies no safer reason hash or terminal call.
 
+**Live probe (2026-11-22, read only, one natural catch on a disposable copy, nothing written).** Every link above and
+every back link read true. While caught, slot 16 (T, vtable `0x3d841f8`) was the active slot besides slot 1, and T read
+`[active byte T+8, current, requested, phase, routine T+0x130]`:
+
+| Time in the catch | T | Other fields |
+|---|---|---|
+| 0.0 .. 0.8 s | `[1, 4, 4, 1, 0x287f250]` | progress `T+0x3c8` 0, scale `T+0x2c8` 1.0, `T+0x2d0` 0, handle `C'+0xc` 0xe001, `C'+0x74` 2 |
+| 1.0 .. 3.7 s | `[1, 4, 4, 3, 0x287f250]` | progress 0: **phase 3 lasted about 2.8 s** |
+| 3.9 .. 6.4 s | `[1, 4, 4, 13, 0x287f250]` | progress **100** (threshold `D+0x1144` 100.0, kick `D+0x1160` 100.0), `T+0x2d0` 1 |
+| 6.5 s on | `[0, 0, 0, 13, 0x18e9b10]` | caught cleared, `Is_Drag` back to its idle value, handle 0x1fffff (invalid), `C'+0x74` 0 |
+| about 4.5 s later, 5.7 s | `[1, 17, 17, 13, 0x288b580]` | sub-state 17 of the same slot, caught not set |
+
+(`C' = *(T+0xd8)+0x4a0`, the drag context.) Elapsed `T+0x138` counted seconds from the drag's entry. The porter's input
+was idle all through, so the release came from the native path completion: `T+0x2d0` set, phase 3 took the phase-7
+increment (`D+0x1160 * T+0x2c8` = 100, the whole threshold in one step), then 12 and 13, and the game's own exit
+cleared the drag after 6.4 s. The phase byte `T+0x140` and the progress keep their last values (13, 100) after the
+exit; only the active bit, current sub-state and routine show the drag is over. So with these values a catch can
+end without any struggle and the assist's window is phase 3 (seconds); the quarter cap is 25 per assist. Whether
+other catches (other BT kinds, a longer path) keep phase 3 longer is **unknown**. No assist was applied in this run.
+
 **Implemented boundary (`group_pull_free`, default off).** On the caught porter's game thread only, with the
-pinned progress and comparison signatures checked for unique matches, require the same owned porter and drag
-object, its exact vtable and active handler, active bit 0 without completion bit 2, current=requested sub-state 4,
+pinned progress and comparison signatures checked for unique matches, require the chain above with every vtable
+(porter, controller, player state, drag state) and back link (`P+0x30`, `P+0x418`, `T+0x28 = C`, `T+0x30 = E`,
+`T+0x38 = *(E+0x54c0)`), the active handler, active bit 0 without completion bit 2, current=requested sub-state 4,
 no forced re-entry and internal phase 3. Read the actual native progress, threshold, increment and scale; reject
 non-finite or implausible gauges/scales. Add at most one native increment, further capped at one quarter of the
 threshold, and clamp to the threshold. Re-read all guards and require the identical snapshot before writing only
@@ -8366,7 +8406,9 @@ an escape**. Live timing, phase availability, the native release and its safety 
 
 Validation: the executable hash matched; both runtime signature byte sequences matched at their stated RVAs and
 occurred exactly once in `.text`; focused disassembly corroborated the sites above. Game-free fake-memory tests
-exercise the guard, bounded increment, stale snapshot refusal and exact four-byte write. No live check ran.
+exercise the guard, bounded increment, stale snapshot refusal and exact four-byte write on the live layout (with the
+inventory at `E+0x54c8` and its null `+0x8a0`); mutant `PULL_FREE_OLD_CHAIN` (the first pass's chain) must fail them.
+The chain and the sub-states were read live (above); an assist itself has not run live.
 ## Spectating another player: camera target and transform write (2026-11-21; static pass on ds.exe 2026-11-22)
 
 Goal: watch another player's delivery (`spectate` in `mod/spectate.h`), either by retargeting the third-person camera

@@ -137,13 +137,36 @@ std::optional<float> assisted(float progress,float threshold,float kick,float sc
     if(!(after>progress))return std::nullopt;
     return after;
 }
+namespace {
+// E -> C -> P -> T and the porter's parameters, every link checked by its vtable or back link; nothing when one differs.
+struct Chain {uint64_t controller=0,player=0,state=0,params=0;};
+std::optional<Chain> chain(const discovery::Sampler& s,uint64_t entity){
+    auto q=[&](uint64_t at,uint64_t& out){return at&&at<0x800000000000ULL&&s.read(at,&out,8);};
+    Chain c;uint64_t vt=0,link=0;
+#ifndef MUTANT_PULL_FREE_OLD_CHAIN
+    if(!entity||!q(entity,vt)||vt!=s.base+PorterVtable
+       ||!q(entity+PorterController,c.controller)||!c.controller||!q(c.controller,vt)||vt!=s.base+ControllerVtable
+       ||!q(c.controller+ControllerState,c.player)||!c.player||!q(c.player,vt)||vt!=s.base+StateVtable
+       ||!q(c.player+StatePorter,link)||link!=entity||!q(c.player+StateController,link)||link!=c.controller
+       ||!q(entity+PorterParams,c.params)||!c.params
+       ||!q(c.player+StateDrag,c.state)||!c.state||!q(c.state,vt)||vt!=s.base+PullVtable
+       ||!q(c.state+DragController,link)||link!=c.controller||!q(c.state+DragPorter,link)||link!=entity
+       ||!q(c.state+DragParams,link)||link!=c.params)return std::nullopt;
+#else
+    // The chain before the live probe: E+0x54c8 (the inventory) taken for P, owner P+0x60, T+0x28 taken for the porter.
+    if(!entity||!q(entity+0x54c8,c.player)||!c.player||!q(c.player+0x60,link)||link!=entity
+       ||!q(c.player+0x8a0,c.state)||!c.state||!q(c.state,vt)||vt!=s.base+PullVtable||!q(c.state+0x28,link)||link!=entity
+       ||!q(c.state+0x38,c.params)||!c.params)return std::nullopt;
+#endif
+    return c;
+}
+}
 std::optional<Struggle> struggle(const discovery::Sampler& s,uint64_t entity){
     auto q=[&](uint64_t at,uint64_t& out){return at&&at<0x800000000000ULL&&s.read(at,&out,8);};
-    uint64_t player=0,owner=0,state=0,vt=0,params=0,routine=0;
+    const auto c=chain(s,entity);if(!c)return std::nullopt;
+    const uint64_t state=c->state,params=c->params;uint64_t routine=0;
     uint8_t active=0,phase=0,current=0,requested=0,forced=0;
-    if(!entity||!q(entity+0x54c8,player)||!player||!q(player+0x60,owner)||owner!=entity
-       ||!q(player+0x8a0,state)||!state||!q(state,vt)||vt!=s.base+PullVtable||!q(state+0x28,owner)||owner!=entity
-       ||!q(state+0x38,params)||!params||!q(state+0x130,routine)||routine!=s.base+DragRoutine
+    if(!q(state+0x130,routine)||routine!=s.base+DragRoutine
        ||!s.read(state+8,&active,1)||!s.read(state+0x108,&current,1)||!s.read(state+0x10a,&requested,1)
        ||!s.read(state+0x10b,&forced,1)||!s.read(state+0x140,&phase,1))return std::nullopt;
 #ifndef MUTANT_PULL_FREE_STATE
@@ -153,7 +176,9 @@ std::optional<Struggle> struggle(const discovery::Sampler& s,uint64_t entity){
     if(!s.read(state+PullProgress,&out.before,4)||!s.read(params+0x1144,&out.threshold,4)
        ||!s.read(params+0x1160,&kick,4)||!s.read(state+0x2c8,&scale,4))return std::nullopt;
     const auto after=assisted(out.before,out.threshold,kick,scale);if(!after)return std::nullopt;out.after=*after;
-    uint64_t back=0;if(!q(entity+0x54c8,back)||back!=player||!q(player+0x8a0,back)||back!=state)return std::nullopt;
+    // The whole chain again: the same controller, player state, drag state and parameters.
+    const auto again=chain(s,entity);
+    if(!again||again->controller!=c->controller||again->player!=c->player||again->state!=state||again->params!=params)return std::nullopt;
     return out;
 }
 bool assist(const discovery::Sampler& s,const Struggle& old,const PullWrite& write){
