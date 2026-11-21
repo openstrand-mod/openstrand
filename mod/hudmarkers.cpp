@@ -23,7 +23,7 @@ std::vector<Mark> marks(const mapicons::Board::Picture& p,uint32_t area,const st
 #endif
         if(area&&n.area&&n.area!=area)continue;
         if(!std::isfinite(n.x)||!std::isfinite(n.y)||!std::isfinite(n.z))continue;
-        Mark m;m.x=n.x;m.y=n.y;m.z=n.z;m.id=(n.id&0xffffffffffffull)|0x4855000000000000ull;
+        Mark m;m.player=n.relayId;m.x=n.x;m.y=n.y;m.z=n.z;m.id=(n.id&0xffffffffffffull)|0x4855000000000000ull;
         double d=0;if(here){const double dx=n.x-(*here)[0],dy=n.y-(*here)[1],dz=n.z-(*here)[2];d=dx*dx+dy*dy+dz*dz;}
         found.push_back({d,m});}
 #ifndef MUTANT_HUDMARKERS_FARTHEST
@@ -138,7 +138,7 @@ std::vector<FarName> farNames(const mapicons::Board::Picture& p,const std::vecto
 #endif
             name.push_back(c);}
         if(name.empty())continue;
-        FarName f;f.key=m.id;f.at={m.x,m.y,double(m.z)+NameHeight};f.name=std::move(name);out.push_back(std::move(f));
+        FarName f;f.player=m.player;f.key=m.id;f.at={m.x,m.y,double(m.z)+NameHeight};f.name=std::move(name);out.push_back(std::move(f));
     }
     return out;
 }

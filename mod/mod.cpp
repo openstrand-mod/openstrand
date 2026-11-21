@@ -66,6 +66,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "playerstats.h"
 #include "travel.h"
 #include "chat.h"
+#include "colours.h"
 #include "mapicons.h"
 #include "groupmarkers.h"
 #include "hudmarkers.h"
@@ -1177,7 +1178,7 @@ struct Runtime final:ds::Transport {
     // naming the sender; a like for this porter is given the game's way, as the partner's (likes.h).
     mod::grouppings::Pings groupPings;mod::grouppings::LikeGate groupLikeGate;mod::grouppings::Serials groupSerials{1};
     mod::marker::KeyEdge groupPingEdge,groupLikeEdge;mod::likes::Sender groupLikeTx;bool groupPingsNoted=false;size_t pingMarksNoted=0;
-    std::vector<std::u16string> pingLines;uint64_t groupPingsSent=0,groupPingsShown=0,groupLikesSent=0,groupLikesGiven=0;
+    std::vector<mod::colours::Text> pingLines;uint64_t groupPingsSent=0,groupPingsShown=0,groupLikesSent=0,groupLikesGiven=0;
     bool groupLikesReady(){
 #ifndef MOD_FAKE_NETWORK
         if(!likesTried){
@@ -1209,7 +1210,7 @@ struct Runtime final:ds::Transport {
                 ++groupPingsShown;double d=-1;
                 if(here){d=0;for(int i=0;i<3;++i)d+=(n.place[i]-(*here)[i])*(n.place[i]-(*here)[i]);d=std::sqrt(d);}
                 std::ostringstream o;o<<"PING from "<<name<<" at "<<n.place[0]<<","<<n.place[1]<<","<<n.place[2]<<" ("<<long(std::lround(d))<<" m)\n";note(o.str().c_str());
-                pingLines.push_back(mod::grouppings::pingLine(name,d));
+                pingLines.emplace_back(mod::grouppings::pingLine(name,d),playerColour(n.source),mod::nametag::fromUtf8(name).size());
                 continue;}
             if(!play){note(("LIKE from "+name+" dropped: not in play\n").c_str());continue;}
             if(!likesReady){note(("LIKE from "+name+(likesTried?" dropped: likes unavailable\n":" dropped: likes not found yet\n")).c_str());continue;}
@@ -1231,7 +1232,7 @@ struct Runtime final:ds::Transport {
             std::vector<mod::grouppings::Candidate> candidates;
             for(auto& s:othersShown)candidates.push_back({s.id,s.render.state.position,s.visible});
             auto target=mod::grouppings::likeTarget(*here,candidates);
-            if(!target){note("LIKE not sent: nobody within 25 m\n");pingLines.push_back(u"Nobody is near enough to like.");}
+            if(!target){note("LIKE not sent: nobody within 25 m\n");pingLines.emplace_back(u"Nobody is near enough to like.");}
             else if(!groupLikeTx.press(now,true))note("LIKE not sent: at most one every 1.5 s\n");
             else{std::string name;for(auto& s:othersShown)if(s.id==*target)name=s.name;
                 if(client.signal(ds::broadcast::SignalKind::Like,groupSerials.next(),*target,*here,now)){++groupLikesSent;note(("LIKE sent to "+(name.empty()?"player "+std::to_string(*target):name)+"\n").c_str());}
@@ -2310,7 +2311,7 @@ struct Runtime final:ds::Transport {
     std::optional<mod::dialog::Api> dialogApi;int dialogState=0;
     // Y: text chat (chat.h, tickChat). puppet.chat (lab): "open", "type WORD" (_ for a space), "enter", "esc", each with the run's stamp.
     std::unique_ptr<mod::chat::Link> chatLink;std::unique_ptr<mod::chat::Box> chatBox;Background<mod::help::Api> chatHudJob;bool chatHudTried=false;std::optional<mod::help::Api> chatHud;
-    mod::marker::KeyEdge chatEdge;std::vector<std::u16string> chatLines;std::filesystem::path chatCommand;std::vector<mod::chat::Press> chatScripted;bool chatOpenCommand=false;
+    mod::marker::KeyEdge chatEdge;std::vector<mod::colours::Text> chatLines;std::filesystem::path chatCommand;std::vector<mod::chat::Press> chatScripted;bool chatOpenCommand=false;
     // P: the server page (serverinfo.h, tickServerInfo).
     struct MapWhere {std::atomic<float> x{0},y{0};std::atomic<uint32_t> area{0};std::atomic<bool> known{false};};std::shared_ptr<MapWhere> mapWhere=std::make_shared<MapWhere>();
     std::unique_ptr<mod::mapicons::Link> mapLink;const mod::mapicons::Board* mapBoard=nullptr;bool mapHooked=false,areaTried=false;uint32_t gameArea=0;uint64_t mapNotedUpdates=0,mapNotedAt=0;std::function<uint32_t()> areaOf;std::filesystem::path mapCommand;
@@ -2370,9 +2371,9 @@ struct Runtime final:ds::Transport {
         {for(auto& line:replayLines)notices->route(line,now);replayLines.clear();}   // boss replays together (replayStep), finished lines
         for(auto& line:testLines)notices->test(line,now);   // test mode's lines (tickTestMode), finished like the strand's
         testLines.clear();
-        for(auto& line:chatLines)notices->chat(line,now);   // what the players said (tickChat)
+        for(auto& line:chatLines)notices->chat(line.text,now,config.playerColours?line.rgb:0,line.nameUnits);   // what the players said (tickChat)
         chatLines.clear();
-        for(auto& line:pingLines)notices->ping(line,now);   // the others' pings (tickGroupPings)
+        for(auto& line:pingLines)notices->ping(line.text,now,line.rgb,line.nameUnits);   // the others' pings (tickGroupPings)
         pingLines.clear();
         for(auto& l:groupSignalLines)notices->event(l.kind,l.name,now);   // the players near: down, caught, calling (tickGroupSignals)
         groupSignalLines.clear();
@@ -2522,22 +2523,22 @@ struct Runtime final:ds::Transport {
             travelNativeTried=true;try{travelTeleport=travelNativeJob.job.get();}
             catch(const std::exception& e){note((std::string("TRAVEL unavailable: ")+e.what()+"\n").c_str());}}}
 #endif
-        if(travelMover){auto line=travelMover->tick(now);if(!line.empty()){note(("TRAVEL "+line).c_str());chatLines.push_back(travelMover->stage()==mod::join::Mover::Stage::Done?u"Travel complete.":u"Travel landing check failed. See the co-op log.");}}
+        if(travelMover){auto line=travelMover->tick(now);if(!line.empty()){note(("TRAVEL "+line).c_str());chatLines.emplace_back(travelMover->stage()==mod::join::Mover::Stage::Done?u"Travel complete.":u"Travel landing check failed. See the co-op log.");}}
         if(travelMenu)if(auto id=travelMenu->tick(inWorldNow(),now)){
             const bool busy=travelMover&&travelMover->stage()==mod::join::Mover::Stage::Settling;
-            if(!busy){travelWanted=*id;travelNextPoll=0;chatLines.push_back(u"Asking the server for travel...");}}
+            if(!busy){travelWanted=*id;travelNextPoll=0;chatLines.emplace_back(u"Asking the server for travel...");}}
         if(travelOpen&&!inWorldNow())travelOpen=false;
         if(travelOpen&&dialogReady()&&dialogApi->free()){
             travelOpen=false;
-            if(now<travelLastAnswer||now-travelLastAnswer>(travelAnswer.on?mod::travel::FreshMs:mod::travel::OffPollMs+mod::travel::FreshMs)||!travelAnswer.read)chatLines.push_back(u"Travel: waiting for the server. Try P again.");
-            else if(!travelAnswer.on)chatLines.push_back(u"Travel is off on this server.");
+            if(now<travelLastAnswer||now-travelLastAnswer>(travelAnswer.on?mod::travel::FreshMs:mod::travel::OffPollMs+mod::travel::FreshMs)||!travelAnswer.read)chatLines.emplace_back(u"Travel: waiting for the server. Try P again.");
+            else if(!travelAnswer.on)chatLines.emplace_back(u"Travel is off on this server.");
             else{if(!travelMenu)travelMenu=std::make_unique<mod::travel::Menu>(*dialogApi);travelMenu->start(travelAnswer.players,now);}}
         if(travelRead.valid()){
             if(travelRead.wait_for(std::chrono::seconds(0))!=std::future_status::ready)return;
             auto got=travelRead.get();
             if(!travelPending.empty()){
                 auto granted=got.status==200?mod::travel::grant(got.body):std::nullopt;
-                if(!granted){chatLines.push_back(got.status==429?u"Travel is cooling down.":u"Travel refused or the server did not answer.");note(("TRAVEL request refused: HTTP "+std::to_string(got.status)+"\n").c_str());}
+                if(!granted){chatLines.emplace_back(got.status==429?u"Travel is cooling down.":u"Travel refused or the server did not answer.");note(("TRAVEL request refused: HTTP "+std::to_string(got.status)+"\n").c_str());}
                 else{
                     std::vector<std::array<double,3>> positions;uint64_t manager=0;bool known=false;
                     if(sampler->readStrict(sampler->base+0x7bf4960,&manager,8)&&manager){
@@ -2556,17 +2557,17 @@ struct Runtime final:ds::Transport {
                             api.riding=[v]()->std::optional<bool>{auto s=v->read(mod::nowUs());if(!s.available||!s.coherent)return {};return s.riding;};
                             api.teleport=travelTeleport;travelMover=std::make_unique<mod::join::Mover>(std::move(api));
                             note(("TRAVEL "+travelMover->start(*plan,now)).c_str());
-                            if(travelMover->stage()!=mod::join::Mover::Stage::Settling)chatLines.push_back(u"Travel could not move this porter.");
-                        }catch(const std::exception& e){note((std::string("TRAVEL unavailable: ")+e.what()+"\n").c_str());chatLines.push_back(u"Travel is unavailable on this game build.");}
+                            if(travelMover->stage()!=mod::join::Mover::Stage::Settling)chatLines.emplace_back(u"Travel could not move this porter.");
+                        }catch(const std::exception& e){note((std::string("TRAVEL unavailable: ")+e.what()+"\n").c_str());chatLines.emplace_back(u"Travel is unavailable on this game build.");}
 #else
-                        chatLines.push_back(u"Travel native move unavailable in this build.");
+                        chatLines.emplace_back(u"Travel native move unavailable in this build.");
 #endif
-                    }else{chatLines.push_back(u"Travel refused: player state, stale answer or landing near a structure.");note("TRAVEL refused local state, answer age, region or landing\n");}
+                    }else{chatLines.emplace_back(u"Travel refused: player state, stale answer or landing near a structure.");note("TRAVEL refused local state, answer age, region or landing\n");}
                 }
                 travelPending.clear();
             }else{
                 travelAnswer=got.status==200?mod::travel::parse(got.body):mod::travel::Answer{};travelLastAnswer=now;
-                for(auto& line:travelAnswer.news)chatLines.push_back(line);
+                for(auto& line:travelAnswer.news)chatLines.emplace_back(line);
             }
         }
         if(now<travelNextPoll)return;
@@ -2602,7 +2603,7 @@ struct Runtime final:ds::Transport {
             chatBox=std::make_unique<mod::chat::Box>(hud,mod::chat::nativeKeyboard(),[this](const std::string& line){chatLink->say(line);},[this](const std::string& row){note(row.c_str());});
             note(keyFree(mod::chat::Key)?"CHAT on: Y\n":"CHAT off: Y is another key of this game's config\n");
         }
-        for(auto& line:chatLink->take())chatLines.push_back(line);
+        for(auto& line:chatLink->takeColoured())chatLines.push_back(line);
         std::vector<mod::chat::Press> scripted;
         if(!chatCommand.empty()&&std::filesystem::exists(chatCommand)){
             auto text=readConfig(chatCommand);std::filesystem::remove(chatCommand);std::istringstream in(text);std::vector<std::string> words;std::string w;while(in>>w)words.push_back(w);
@@ -2614,7 +2615,7 @@ struct Runtime final:ds::Transport {
         }
         bool pressed=chatEdge.pressed(keyFree(mod::chat::Key)&&modKey(mod::chat::Key),now)||chatOpenCommand;chatOpenCommand=false;
         const auto seen=chatLink->counters();
-        if(pressed&&seen.reads&&!seen.on){chatLines.push_back(u"Text chat is off on this server.");pressed=false;}
+        if(pressed&&seen.reads&&!seen.on){chatLines.emplace_back(u"Text chat is off on this server.");pressed=false;}
         const bool active=pressed||chatBox->typing();
         const bool allowed=active&&inWorldNow()&&(chatBox->typing()||!dialogApi||!config.testMode.on&&!config.serverInfo||dialogApi->free());
         chatBox->tick(pressed,mod::marker::keyDown(mod::chat::Key),allowed,scripted);
@@ -2843,7 +2844,7 @@ struct Runtime final:ds::Transport {
             note(infoKeyFree()?"SERVERINFO on: P\n":"SERVERINFO off: P is another key of this game's config\n");
         }
         mod::serverinfo::Facts f;f.group=config.group;f.server=!config.onlineServer.empty();f.partner=partnerName;f.partnerHere=core&&core->connected();
-        for(auto& s:othersShown)if(s.visible&&!s.name.empty())f.nearby.push_back(s.name);
+        for(auto& s:othersShown)if(s.visible&&!s.name.empty()){f.nearby.push_back(s.name);f.nearbyColours.push_back(playerColour(s.id));}
         if(deliveryBoard)f.deliveries=deliveryBoard->picture();
         infoScreen->tick(infoEdge.pressed(infoKeyFree()&&modKey(mod::serverinfo::Key),now),inWorldNow()&&!(travelMenu&&travelMenu->active()),f,now);
     }
@@ -2868,6 +2869,17 @@ struct Runtime final:ds::Transport {
     }
     void makeTags(mod::nametag::Api api) {
         nameTags=std::make_unique<mod::nametag::Tags>(std::move(api),[this](uint64_t body){return labelPoint(body);},[this](const std::string& row){note(row.c_str());});
+    }
+    std::unique_ptr<mod::colours::Link> playerColours;
+    uint32_t playerColour(uint64_t id) const {return config.playerColours&&playerColours?playerColours->get(id):0;}
+    mod::colours::Roster coloursLogged;
+    void tickPlayerColours(){
+        if(!config.playerColours)return;
+        if(playerColours){auto now=playerColours->roster();if(now!=coloursLogged){coloursLogged=std::move(now);note(mod::colours::describe(coloursLogged).c_str());}return;}
+        if(auto at=serverAt()){
+            const auto target=at->base+"/coop/colours",token=config.strandToken;const auto address=at->address;const auto port=at->port;
+            playerColours=std::make_unique<mod::colours::Link>([=]{auto r=mod::strand::get(address,port,target,token,mod::strand::ConnectMs);return mod::colours::Result{r.status,r.body};});
+        }
     }
     void tickTag(uint64_t body,const mod::puppet::Anchor& anchor) {
         // This player's name goes to the partner on every connection (both ends send; each shows the other's).
@@ -2907,7 +2919,8 @@ struct Runtime final:ds::Transport {
             groupTags.keep(kept);for(auto it=groupTagLogged.begin();it!=groupTagLogged.end();)it=kept.count(it->first)?std::next(it):groupTagLogged.erase(it);}
         // The nearest far players (not drawn here) at their place on the map, after the bodies in the limit's choice
         // since they are farther (hudmarkers::farNames; key: the mark's id).
-        for(auto& f:farNamesNow)named.push_back({f.key,0,f.name,f.at});
+        for(auto& f:farNamesNow)named.push_back({f.key,0,f.name,f.at,playerColour(f.player)});
+        for(auto& n:named)if(n.body)n.colour=playerColour(n.key);
         nameTags->limit(tagLimit);
         nameTags->tick(!inEvent,named,anchor.pose.available&&anchor.pose.coherent?&anchor.pose.position:nullptr);
     }
@@ -5464,6 +5477,7 @@ struct Runtime final:ds::Transport {
             if(gameContext){tickServerInfo(now);tickTravel(now);}
             stage="map";stages.enter("map",mod::nowUs());
             if(gameContext){tickArea();tickPlayerMap(now);tickGroupMarkers(now);tickHudMarkers(now);tickServerWorld(now);tickTow(now);tickReplayWatch(now);}
+            tickPlayerColours();
             stage="chat";stages.enter("chat",mod::nowUs());
             if(gameContext)tickChat(now);
             stage="notices";stages.enter("notices",mod::nowUs());
@@ -6096,6 +6110,7 @@ struct Runtime final:ds::Transport {
         if(core && socket!=INVALID_SOCKET) {try{core->disconnect(mod::nowMs());}catch(...){}}
         if(others){try{others->clear(mod::nowMs());}catch(...){}}
         relayStop();
+        playerColours.reset();
         if(chatBox)chatBox->close();chatTyping=false;chatLink.reset();   // its thread ends within a read's time-outs
         if(travelRead.valid())travelRead.wait(); // End travel HTTP work before socket teardown.
         if(infoRead.valid())infoRead.wait();   // a read of the server page ends within its time-outs

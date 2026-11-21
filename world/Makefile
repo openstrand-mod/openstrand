@@ -246,3 +246,13 @@ board-test: build/board-test
 	./build/board-test
 	python3 -B ../mod/mutants.py --sources "$(BOARD_SOURCES)" --prefix build/mutant-board- BOARD_OTHERS BOARD_OFF BOARD_FOREVER BOARD_TOKEN
 .PHONY: board-test
+COLOURS_SOURCES = colours_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+build/colours-test: $(COLOURS_SOURCES) world.h colours.h | build
+	$(CXX) $(FLAGS) $(COLOURS_SOURCES) -o $@
+colours-test: build/colours-test
+	./build/colours-test
+	python3 -B ../mod/mutants.py --sources "$(COLOURS_SOURCES)" --prefix build/mutant-colours- COLOURS_JOIN COLOURS_CHOICE COLOURS_SAVE COLOURS_TOKEN COLOURS_STALE COLOURS_UNIQUE
+.PHONY: colours-test
+test: colours-test
+
+build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/coop-world build/coop-world-linux build/coop-world.exe: colours.h

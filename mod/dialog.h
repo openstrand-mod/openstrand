@@ -3,6 +3,7 @@
 // buttons, drawn and driven by the game. The mod's in-game menus are made of it, so they look and handle like the game's.
 // Game thread only. A dialogue that is open is closed by the player's answer; the mod does not close it.
 #include "discovery.h"
+#include "colours.h"
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -10,7 +11,7 @@
 namespace mod::dialog {
 constexpr unsigned MaxRows=3;
 constexpr unsigned NoAnswer=~0u,Dismissed=~0u-1;   // take(): nothing yet; backed out without a row
-struct Request {std::u16string body;std::vector<std::u16string> rows;unsigned start=0;};   // rows: 1..MaxRows; start: the row first selected
+struct Request {std::u16string body;std::vector<std::u16string> rows;unsigned start=0;std::vector<colours::Span> tints{};};   // rows: 1..MaxRows; start: the row first selected
 struct Api {
     std::function<bool()> free;                     // nothing of the game's menus is up and no dialogue waits
     std::function<bool(const Request&)> open;       // false: not opened

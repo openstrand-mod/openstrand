@@ -29,6 +29,7 @@ inline uint64_t playerId(uint64_t random) {
 #endif
 }
 struct Session {
+    std::string colour="auto";   // palette name, or keep this server's assignment
     bool host=true;
     std::string peer="127.0.0.1",name="Porter";
     unsigned port=49000;
