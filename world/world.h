@@ -364,10 +364,10 @@ private:
     void crateGone(const std::string& id){cargoGone_.emplace_back(id,++stamps_);if(cargoGone_.size()>CargoGoneMax){cargoFloor_=cargoGone_.front().second;cargoGone_.pop_front();}}
     void cargoPrune(int64_t now);
     // Vehicles left for the others: kind (1 bike, 2 truck), variant and paint as the game words them, the place (game axes)
-    // and rotation (row-major), the relay id the owner's mod gave (pid), and who took it (kept with the id when it goes).
+    // and rotation (row-major), and the relay id the owner's mod gave (pid).
     struct Parked { std::string id,owner;uint64_t pid=0;int64_t kind=0,variant=0,paint=0,area=0,placed=0;double x=0,y=0,z=0;std::array<double,9> rot{};uint64_t stamp=0; };
-    std::map<std::string,Parked> parked_;std::deque<std::pair<std::string,uint64_t>> parkedGone_;uint64_t parkedFloor_=0;std::map<std::string,std::string> parkedTaker_;
-    void parkedGoneId(const std::string& id){parkedGone_.emplace_back(id,++stamps_);if(parkedGone_.size()>VehicleGoneMax){parkedTaker_.erase(parkedGone_.front().first);parkedFloor_=parkedGone_.front().second;parkedGone_.pop_front();}}
+    std::map<std::string,Parked> parked_;std::deque<std::pair<std::string,uint64_t>> parkedGone_;uint64_t parkedFloor_=0;
+    void parkedGoneId(const std::string& id){parkedGone_.emplace_back(id,++stamps_);if(parkedGone_.size()>VehicleGoneMax){parkedFloor_=parkedGone_.front().second;parkedGone_.pop_front();}}
     void parkedPrune(int64_t now);
     // leader: for an order's party, who said its start (only he may say its start or its end in failure again).
     struct Event { std::string by,leader;int64_t value=0,at=0;uint64_t stamp=0;std::vector<double> place,data; };
