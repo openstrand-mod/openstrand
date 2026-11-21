@@ -1296,6 +1296,7 @@ struct Runtime final:ds::Transport {
             groupSignalLines.push_back(l);}
         if(groupSignalLines.size()>16)groupSignalLines.erase(groupSignalLines.begin(),groupSignalLines.end()-16);   // no info log yet: the newest
         if(!config.groupShout)return;
+        if(play)groupVoiceReady();   // look for the voice as soon as the porter is in play, not at the first call (that one was lost; the live signals smoke checks it)
         for(auto id:step.voices){
             uint64_t body=otherBodies?otherBodies->entity(id):0;
             if(!play||!body){note(("SHOUT of "+std::to_string(id)+" not voiced: "+(play?"no body":"not in play")+"\n").c_str());continue;}

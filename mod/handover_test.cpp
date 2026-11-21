@@ -89,9 +89,9 @@ static void whole(){
     CHECK(bob.said(u"Ann offers you cargo: press H to take it.")&&!cee.said(u"offers you cargo"));
     bob.press(s,{&ann,&cee});
     run(s,{&ann,&bob,&cee},6);
-    CHECK(ann.count(Resins)==0&&bob.count(Resins)==1&&cee.count(Resins)==0&&ann.count(Order)==1);
+    CHECK(ann.count(Resins)==0&&bob.count(Resins,mod::cargo::InWorld)==1&&cee.count(Resins)==0&&cee.count(Resins,mod::cargo::InWorld)==0&&ann.count(Order)==1);   // at his feet
     CHECK(ann.desk.counts().handed==1&&bob.desk.counts().received==1&&ann.said(u"You handed your cargo to Bob.")&&bob.said(u"You took Ann's cargo."));
-    CHECK(ann.actsOf(Act::Remove)==1&&bob.actsOf(Act::Give)==1&&!ann.desk.busy()&&!bob.desk.busy());
+    CHECK(ann.actsOf(Act::Remove)==1&&bob.actsOf(Act::Drop)==1&&bob.actsOf(Act::Give)==0&&!ann.desk.busy()&&!bob.desk.busy());
     // Ann's order case is refused; with nothing else on her, nothing is offered.
     ann.press(s,{&bob});CHECK(ann.said(u"An order's cargo stays with its porter")&&ann.desk.counts().offered==1);
     // Nobody in reach.
@@ -107,8 +107,8 @@ static void together(){
         auto b=bob.desk.press(Choice{},std::nullopt,bob.at,1,s.ms);auto a=ann.desk.press(choose(std::nullopt,ann.records),std::nullopt,ann.at,1,s.ms);
         if(bobFirst){bob.handle(s,b);ann.handle(s,a);}else{ann.handle(s,a);bob.handle(s,b);}
         run(s,{&ann,&bob},8);
-        CHECK(ann.count(Resins)+bob.count(Resins)==1);
-        CHECK(bobFirst?bob.count(Resins)==1&&ann.said(u"Bob took it first."):ann.count(Resins)==1&&ann.said(u"You keep your cargo.")&&bob.said(u"offer has ended"));
+        CHECK(ann.count(Resins)+bob.count(Resins,mod::cargo::InWorld)==1);
+        CHECK(bobFirst?bob.count(Resins,mod::cargo::InWorld)==1&&ann.said(u"Bob took it first."):ann.count(Resins)==1&&ann.said(u"You keep your cargo.")&&bob.said(u"offer has ended"));
         CHECK(!ann.desk.busy()&&!bob.desk.busy());
     }
 }
@@ -132,7 +132,7 @@ static void releaseLate(){
     s.down=true;s.ms+=250;ann.handle(s,ann.desk.step(ann.records,ann.at,1,s.ms));   // her release: not reached
     s.ms+=uint64_t(world::handover::AcceptedSeconds+1)*1000;s.down=false;
     run(s,{&ann,&bob},40);
-    CHECK(ann.count(Resins)==1&&bob.count(Resins)==0&&ann.desk.counts().restored==1&&bob.said(u"Ann could not hand the cargo over."));
+    CHECK(ann.count(Resins,mod::cargo::InWorld)==1&&bob.count(Resins,mod::cargo::InWorld)==0&&ann.desk.counts().restored==1&&bob.said(u"Ann could not hand the cargo over."));
     CHECK(!ann.desk.busy()&&!bob.desk.busy());
 }
 // Bob's game is gone after he accepted; Ann released; his game starts again and makes it then, once.
@@ -142,17 +142,18 @@ static void takerGone(){
     run(s,{&ann,&bob},6);CHECK(ann.count(Resins)==0&&ann.desk.counts().handed==1);
     Game bob2("Bob",2,{40,0,0});   // a new run of his mod, far from Ann now
     run(s,{&ann,&bob2},4);run(s,{&ann,&bob2},4);
-    CHECK(bob2.count(Resins)==1&&bob2.actsOf(Act::Give)==1&&bob2.desk.counts().received==1);
+    CHECK(bob2.count(Resins,mod::cargo::InWorld)==1&&bob2.actsOf(Act::Drop)==1&&bob2.desk.counts().received==1);
     const world::handover::Offer* o=nullptr;for(int i=1;i<=int(s.ids)&&!o;++i)o=s.store.find("h"+std::to_string(i));
     CHECK(o&&o->state==world::handover::State::Done);
 }
-// A Give that makes nothing: the crate is set down at his feet; when that makes nothing too, it stays on the server.
+// The crate is set down at his feet (never the game's give: live, it made the item off the porter); when that makes
+// nothing, it stays on the server.
 static void giveFails(){
     for(int drops=1;drops>=0;--drops){
         Server s;Game ann("Ann",1,{0,0,0}),bob("Bob",2,{2,0,0});ann.records={record(5,Resins)};bob.gives=false;bob.drops=drops;
         ann.press(s,{&bob});run(s,{&ann,&bob},2);bob.press(s,{&ann});
         run(s,{&ann,&bob},(GiveWaitMs*2+4000)/250);
-        CHECK(ann.count(Resins)==0&&bob.actsOf(Act::Give)==1&&bob.actsOf(Act::Drop)==1);
+        CHECK(ann.count(Resins)==0&&bob.actsOf(Act::Give)==0&&bob.actsOf(Act::Drop)==1);
         if(drops)CHECK(bob.count(Resins,mod::cargo::InWorld)==1&&bob.desk.counts().received==1);
         else{CHECK(bob.desk.counts().received==0&&bob.said(u"it waits for you on the server"));
              const world::handover::Offer* o=s.store.find("h1");CHECK(o&&o->state==world::handover::State::Released);}
@@ -169,7 +170,7 @@ static void removeFails(){
 static void once(){
     Server s;Game ann("Ann",1,{0,0,0}),bob("Bob",2,{2,0,0});ann.records={record(5,Resins)};bob.gives=false;bob.drops=false;
     ann.press(s,{&bob});run(s,{&ann,&bob},2);bob.press(s,{&ann});run(s,{&ann,&bob},6);
-    CHECK(bob.actsOf(Act::Give)==1);
+    CHECK(bob.actsOf(Act::Drop)==1);
     Server t;Game cid("Cid",1,{0,0,0}),dee("Dee",2,{2,0,0});cid.records={record(5,Resins)};
     cid.press(t,{&dee});run(t,{&cid,&dee},2);
     cid.records[0]=record(5,Resins,mod::cargo::InWorld);run(t,{&cid,&dee},4);
