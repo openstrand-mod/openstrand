@@ -2086,7 +2086,7 @@ bool World::rankingCall(const Player& me,const std::string& name,const Value& in
     if(policy_.rankings!="on"){
         Value v=Value::object();
         if(name=="getRankingSchedules"){v.set("rs",Value::array());v.set("ut",now);}
-        else if(name!="deletePlayerRankingRecords"){Value rw=Value::object();rw.set("ms",Value::array());v.set("rs",Value::array());v.set("rw",rw);v.set("ut",now);}
+        else if(name!="deletePlayerRankingRecords"){Value rw=Value::object();rw.set("ms",Rankings::medals());v.set("rs",Value::array());v.set("rw",rw);v.set("ut",now);}
         out=ok(v);return true;}
 #endif
     const Rankings::Counts counts=[this](const std::string& p){return ranked(p);};

@@ -37,13 +37,18 @@ int main(){
         auto a=s.put("ann",1001,500);auto& r=a.get("rs").items();
         CHECK(r.size()==1&&r[0].get("mid").integer()==1001&&r[0].get("s").integer()==500&&r[0].get("r").integer()==0&&r[0].get("dr").integer()==1&&r[0].get("c").integer()==8&&r[0].get("tc").integer()==3);
         CHECK(a.get("rw").get("ms").isArray()&&a.get("ut").integer()==s.now);
+        // Every records answer carries its ten medals: the game reads ten without a length check (an empty list crashed it).
+        auto tenMedals=[](const json::Value& v){auto& ms=v.get("rw").get("ms").items();if(ms.size()!=Rankings::RankingMedals)return false;
+            for(auto& m:ms){if(!m.isInt())return false;}
+            return true;};
+        CHECK(tenMedals(a)&&tenMedals(s.latest("ann",1001))&&tenMedals(s.call("ann","getPlayerRankingRecords","{}")));
         // Bob beats her: he is first, she is second of two (51 %, the 60 % tier).
         s.now+=10;auto b=s.put("bob",1001,700);CHECK(b.get("rs").items().size()==1&&b.get("rs").items()[0].get("dr").integer()==1&&b.get("rs").items()[0].get("r").integer()==0);
         auto l=s.latest("ann",1001);CHECK(l.get("rs").items().size()==1&&l.get("rs").items()[0].get("dr").integer()==51&&l.get("rs").items()[0].get("r").integer()==4&&l.get("rs").items()[0].get("s").integer()==500);
         // A worse run keeps her best; a better one counts (updateRankingRecords as putRankingRecords).
         s.now+=10;auto worse=s.put("ann",1001,300);CHECK(worse.get("rs").items().size()==1&&worse.get("rs").items()[0].get("s").integer()==500);
         CHECK(s.call("ann","getPlayerRankingRecords","{}").get("rs").items().size()==1&&s.call("ann","getPlayerRankingRecords","{}").get("rs").items()[0].get("s").integer()==500);
-        s.now+=10;auto better=s.put("ann",1001,900,0,"updateRankingRecords");CHECK(better.get("rs").items().size()==1&&better.get("rs").items()[0].get("dr").integer()==1);
+        s.now+=10;auto better=s.put("ann",1001,900,0,"updateRankingRecords");CHECK(better.get("rs").items().size()==1&&better.get("rs").items()[0].get("dr").integer()==1);CHECK(tenMedals(better));
         CHECK(s.latest("bob",1001).get("rs").items()[0].get("dr").integer()==51);
         // Another difficulty is another board; Cee has no score: nothing on hers, and never someone else's.
         s.put("cee",1001,10,1);CHECK(s.latest("cee",1001).get("rs").items().size()==1&&s.latest("cee",1001).get("rs").items()[0].get("d").integer()==1&&s.latest("cee",1001).get("rs").items()[0].get("dr").integer()==1);
@@ -72,6 +77,7 @@ int main(){
         CHECK(s.latest("bob",1001).get("rs").items()[0].get("dr").integer()==1);
         // rankings=off: no season open, nothing kept, nothing answered.
         s.set("rankings=off");CHECK(s.call("ann","getRankingSchedules","{\"rn\":4}").get("rs").items().empty());
+        CHECK(s.put("ann",3003,10).get("rw").get("ms").items().size()==Rankings::RankingMedals&&s.call("ann","getPlayerRankingRecords","{}").get("rw").get("ms").items().size()==Rankings::RankingMedals);
         CHECK(s.put("ann",3003,10).get("rs").items().empty()&&s.latest("bob",1001).get("rs").items().empty()&&s.boards("bob").get("boards").items().empty()&&!s.boards("bob").get("on").boolean());
         s.set("rankings=on");CHECK(s.latest("ann",3003).get("rs").items().empty()&&s.latest("bob",1001).get("rs").items().size()==1);
         // A removed player's scores go with him.

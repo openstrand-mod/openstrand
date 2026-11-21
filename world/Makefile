@@ -289,7 +289,7 @@ build/rankings-test: $(RANKINGS_SOURCES) $(API) rankings.h stats.h world.h front
 	$(CXX) $(FLAGS) $(RANKINGS_SOURCES) -o $@
 rankings-test: build/rankings-test
 	./build/rankings-test
-	MUTANT_JOBS=$${MUTANT_JOBS:-2} python3 -B ../mod/mutants.py --sources "$(RANKINGS_SOURCES)" --prefix build/mutant-ranking- RANKING_SEASON RANKING_BEST RANKING_ORDER RANKING_OWN RANKING_SAVE RANKING_POLICY RANKING_NAMES && echo KILLED 7 ranking mutants
+	MUTANT_JOBS=$${MUTANT_JOBS:-2} python3 -B ../mod/mutants.py --sources "$(RANKINGS_SOURCES)" --prefix build/mutant-ranking- RANKING_SEASON RANKING_BEST RANKING_ORDER RANKING_OWN RANKING_SAVE RANKING_POLICY RANKING_NAMES RANKING_MEDALS_EMPTY && echo KILLED 8 ranking mutants
 rankings-socket-test: build/coop-world
 	python3 -B test_rankings.py build/coop-world
 test: rankings-test rankings-socket-test

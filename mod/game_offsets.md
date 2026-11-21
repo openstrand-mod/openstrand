@@ -8260,7 +8260,7 @@ RVAs of build 13300582, read in the disassembly and the reflection data (`otgc.p
 | `OTGCRankingSchedule` | `bi` BasementIndex int64, `s` StartDate int64, `e` EndDate int64 |
 | `OTGCRankingPutRecordsBody`, `OTGCRankingUpdateRecordsBody` | `recs` Array of `OTGCRankingRecord` |
 | `OTGCRankingRecord` | `mid` uint64, `sid` int64, `s` Score uint64, `tc`, `cc`, `f` uint32, `c` Category, `r` Rank, `d` Difficulty, `dr` DetailRank (uint8) |
-| `OTGCRankingRecordsResponse` | `rs` Array of `OTGCRankingRecord`, `rw` `OTGCRankingRewardsRecord` (`ms` Array of uint32, medals), `ut` int64 |
+| `OTGCRankingRecordsResponse` | `rs` Array of `OTGCRankingRecord`, `rw` `OTGCRankingRewardsRecord` (`ms` Array of uint32, medals: the game reads 10 of them unchecked at `0x3459890`, the array data at +0x10; an empty `ms` crashed both games live, 2026-11-22), `ut` int64 |
 | `OTGCRankingGetLatestRankBody` | `mid` uint64 |
 | `OTGCRankingGetPlayerRecordsBody` | SeasonId uint32, **no JSON key** in the reflection data |
 | `OTGCRankingDeletePlayerRecordsBody` | `sid` uint32 |
