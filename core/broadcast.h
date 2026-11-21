@@ -108,6 +108,13 @@
 // Positions and cells are in the game's axes (x, y flat, z up): a cell is floor(x / 128), floor(y / 128); the core's
 // State axes are (x, z, y). The server takes at most one STEER every SteerEveryMs from a player, only while its rule
 // `enemies` is on, and only when every cell's centre is within SteerReachMetres (flat) of where it has the sender.
+// A route challenge started together (../docs/ROUTES.md, "Starting together"): RaceStart (111), a player at the start of
+// a challenge asks for a start; its serial is the challenge's id (the CRC-32 of its DSR1 string), its target 0, its place
+// where he stands (within PingReachMetres of where the server has him). The server answers with RaceGo (112, the same
+// serial, the sender as source, the server's place of him) at once to him and to every player near who is shown him and
+// within RaceReachMetres of him: each game's countdown starts when it arrives and the run starts RaceCountdownMs later.
+// At most one start every RaceEveryMs from one player, on top of the signals' rate; never across a link. An older server
+// refuses both kinds as out of range.
 //
 // presence[52] is the core's PRESENCE frame (core.cpp) bytes 60..63 (flags, action, phase) and 72..119 (position,
 // velocity, yaw, health, stamina, the BYE reason and reserved byte, the vehicle block): the receiver rebuilds the
@@ -144,6 +151,8 @@ constexpr size_t ScanHeader=48,ScanMarkSize=32,ScanMarksMax=32;   // a scan's da
 constexpr uint16_t ScanRangeMax=1000;
 constexpr double ScanSlackMetres=50;   // a mark a little beyond the range: what the wave reached moves a little
 constexpr double CarryReachMetres=8;    // the mod's key reaches 3 m; the rest is movement between two presence updates
+constexpr double RaceReachMetres=100;
+constexpr uint64_t RaceCountdownMs=5000,RaceEveryMs=10000;   // a start together: the countdown each game counts; one start a player
 constexpr uint16_t FightRadiusMax=1000;
 constexpr size_t SteerHeader=24,SteerGroupBytes=12,SteerPoseBytes=22,SteerGroupsMax=4,SteerPosesMax=12;
 constexpr uint64_t SteerEveryMs=400;
@@ -161,14 +170,15 @@ enum class Type : uint8_t { Hello=1, Welcome, Refused, Roster, Publish, Frame, S
                             Steer=106, Steered=107, Transfer=115 };
 constexpr uint8_t TypeLast=uint8_t(Type::Signalled);   // the contiguous types; typeKnown has every type
 inline bool typeKnown(uint8_t t){return (t>=1&&t<=TypeLast)||t==uint8_t(Type::Steer)||t==uint8_t(Type::Steered)||t==uint8_t(Type::Transfer);}
-enum class SignalKind : uint8_t { Ping=1, Like=2, QuickChat=3, BloodGive=61, BloodGiven=62, Scan=69, CarryAsk=73, CarryAccept=74, CarryEnd=75, CarryHold=76 };
+enum class SignalKind : uint8_t { Ping=1, Like=2, QuickChat=3, BloodGive=61, BloodGiven=62, Scan=69, CarryAsk=73, CarryAccept=74, CarryEnd=75, CarryHold=76, RaceStart=111, RaceGo=112 };
 constexpr uint8_t SignalKindLast=uint8_t(SignalKind::QuickChat);   // the contiguous kinds; signalKindKnown has every kind
 constexpr uint64_t QuickChatMax=8;
 inline bool signalKindKnown(uint8_t k){return (k>=1&&k<=SignalKindLast)||k==uint8_t(SignalKind::BloodGive)||k==uint8_t(SignalKind::BloodGiven)||k==uint8_t(SignalKind::Scan)
-                                              ||(k>=uint8_t(SignalKind::CarryAsk)&&k<=uint8_t(SignalKind::CarryHold));}
+                                              ||(k>=uint8_t(SignalKind::CarryAsk)&&k<=uint8_t(SignalKind::CarryHold))
+                                              ||k==uint8_t(SignalKind::RaceStart)||k==uint8_t(SignalKind::RaceGo);}
 // A signal for one named player (a like, a transfusion and its answer, a carry's messages), not for everyone near (a ping,
 // a scan, quick chat: its target is the line, 1..QuickChatMax).
-inline bool signalTargeted(SignalKind k){return k!=SignalKind::Ping&&k!=SignalKind::Scan&&k!=SignalKind::QuickChat;}
+inline bool signalTargeted(SignalKind k){return k!=SignalKind::Ping&&k!=SignalKind::Scan&&k!=SignalKind::QuickChat&&k!=SignalKind::RaceStart&&k!=SignalKind::RaceGo;}
 enum class ScanMarkKind : uint8_t { Bt=1, Cargo=2 };
 constexpr uint8_t ScanMarkKindLast=uint8_t(ScanMarkKind::Cargo);
 enum class FightOp : uint8_t { Open=1, Close=2 };
@@ -367,6 +377,7 @@ inline bool signalValid(const Signal& s){
     if(s.range||!s.marks.empty())return false;
     if(s.kind==SignalKind::Ping)return s.target==0;
     if(s.kind==SignalKind::QuickChat)return s.target>=1&&s.target<=QuickChatMax;
+    if(s.kind==SignalKind::RaceStart||s.kind==SignalKind::RaceGo)return s.target==0;   // a start together names nobody
     return s.target!=0&&s.target!=s.player;}
 inline void putPlace(Buffer& b,const std::array<double,3>& p){for(double x:p){put(b,uint32_t(int32_t(std::llround(x*100))),4);}}
 inline Buffer signalBody(Type t,const Signal& s){

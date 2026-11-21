@@ -13,6 +13,7 @@
 #include "wasted.h"
 #include "lockers.h"
 #include "contracts.h"
+#include "rankings.h"
 #include "pins.h"
 #include "link_events.h"
 #include "together.h"
@@ -142,6 +143,8 @@ struct ImportResult { size_t added=0,updated=0,unchanged=0,removed=0,filtered=0,
 //   in solo
 //   test_mode off|on: every player's co-op mod starts in test mode (unlimited materials, stamina and blood; for alpha
 //   testers); the launcher writes it into the game's config, the server itself does nothing with it
+//   rankings on|off: the game's own leaderboards (Director's Cut races, the firing range, ranking orders) are this
+//   server's: each player ranked among its players (rankings.h); off: the game is told no season is open, as before
 //   footpaths everyone|members|nobody: whose walked paths the other players' games are handed (footpaths.h); footpath_days N
 //   (0..365, 0 = never): how long a walk stays before it fades
 //   contracts on|off: a player's strand contracts (contracts.h) put those builders' objects, locker cases and lost cargo
@@ -149,6 +152,7 @@ struct ImportResult { size_t added=0,updated=0,unchanged=0,removed=0,filtered=0,
 struct Policy {
     std::string preset="friends",join="invite",build="everyone",acceptOffers="auto",withdrawal="go",offerBuilds="yes",offerOld="no",order="newest",identity="none",challenges="everyone";
     std::string importWho="everyone",importCost="free",chat="on",map="on",world="save",cargo="on",freeBuild="off",enemies="on",stats="everyone";
+    std::string rankings="on";  // rankings on|off: the game's leaderboards (races, the firing range, ranking orders) among this server's players (rankings.h)
     std::string lockers="on";   // lockers on|off: what one player leaves in a facility's shared locker is there for the others (lockers.h)
     std::string together="on";   // deliveries made together (together.h): off in the solo preset
     std::string contracts="on"; // contracts on|off: a player's strand contracts come first in what his game is handed (contracts.h)
@@ -222,6 +226,9 @@ public:
     Reply playerColours(const std::string& token,int64_t now);
     // Server totals and top five per stat, gated by a notice token; stats=own hides other players and ranks.
     Reply statsRead(const std::string& token,int64_t now);
+    // The game's leaderboards with names (README "Rankings"; rankings.h), gated by a notice token: the boards this
+    // player has a score on (`all`: every board), the first ten of each and his own line; names only under stats=everyone.
+    Reply rankingsRead(const std::string& token,bool all,int64_t now);
     void noteLike(uint64_t from,uint64_t to,uint32_t serial);
     void noteTravel(uint64_t relayId,uint32_t area,const std::array<double,3>& position,uint16_t flags,uint64_t ms);
     Reply notices(const std::string& token,const std::string& since,int64_t now);
@@ -566,6 +573,10 @@ private:
     Reply relationships(const Player&,const json::Value& in) const;
     bool lockerShares(const std::string& creator) const;
     bool missionCall(const Player&,const std::string& name,const json::Value& in,int64_t now,Reply& out);
+    // The game's leaderboards (README "Rankings", rankings.h): its six ranking calls, under the policy's `rankings`.
+    Rankings rankings_;
+    bool rankingCall(const Player&,const std::string& name,const json::Value& in,int64_t now,Reply& out);
+    bool ranked(const std::string& player) const;   // counts on the boards: a player here, not banned
     void note(const std::string& line) const {if(log)log(line);}
 };
 // The player id for an account key: "zygo_" and 27 characters, the form the game's own ids have.

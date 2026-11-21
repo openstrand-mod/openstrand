@@ -1430,11 +1430,11 @@ struct Runtime final:ds::Transport {
         }
     }
     // Every signal arrives in one queue (core broadcast_client.h): pings and likes for tickGroupPings, blood for a downed
-    // or caught player for tickGroupRescue, a carry's messages for tickGroupCarry, quick chat for tickQuickChat. Each tick
-    // takes its own kinds; a kind whose setting is off is dropped. Each list is kept to the client's own bound, since a
-    // reader may return early (no HUD yet) and leave its list unread.
-    enum class SignalQueue{Pings,Rescue,Carry,QuickChat};
-    std::vector<ds::broadcast::SignalNews> pingSignalsIn,rescueSignalsIn,carrySignalsIn,quickChatSignalsIn;
+    // or caught player for tickGroupRescue, a carry's messages for tickGroupCarry, quick chat for tickQuickChat, a start
+    // together of a route challenge (RaceGo) for tickRoute. Each tick takes its own kinds; a kind whose setting is off is
+    // dropped. Each list is kept to the client's own bound, since a reader may return early and leave its list unread.
+    enum class SignalQueue{Pings,Rescue,Carry,QuickChat,Route};
+    std::vector<ds::broadcast::SignalNews> pingSignalsIn,rescueSignalsIn,carrySignalsIn,quickChatSignalsIn,routeSignalsIn;
     std::vector<ds::broadcast::SignalNews> takeGroupSignals(SignalQueue which){
         if(crowd)for(auto& n:crowd->client().takeSignals()){
             using K=ds::broadcast::SignalKind;
@@ -1442,8 +1442,9 @@ struct Runtime final:ds::Transport {
             if(n.kind==K::BloodGive||n.kind==K::BloodGiven){if(config.groupRescue)keep(rescueSignalsIn);}
             else if(mod::carryplayer::isCarryKind(uint8_t(n.kind))){if(config.groupCarry)keep(carrySignalsIn);}
             else if(n.kind==K::QuickChat){if(config.quickChat)keep(quickChatSignalsIn);}
+            else if(n.kind==K::RaceGo){if(config.routeTogether)keep(routeSignalsIn);}
             else if((n.kind==K::Ping||n.kind==K::Like)&&config.groupPings)keep(pingSignalsIn);}
-        auto& in=which==SignalQueue::Rescue?rescueSignalsIn:which==SignalQueue::Carry?carrySignalsIn:which==SignalQueue::QuickChat?quickChatSignalsIn:pingSignalsIn;
+        auto& in=which==SignalQueue::Rescue?rescueSignalsIn:which==SignalQueue::Carry?carrySignalsIn:which==SignalQueue::QuickChat?quickChatSignalsIn:which==SignalQueue::Route?routeSignalsIn:pingSignalsIn;
         auto out=std::move(in);in.clear();return out;}
     // --- Blood for a downed or caught player in group play (rescue.h): opt-in group_rescue, over the relay's broadcast
     // mode (SIGNAL kinds BloodGive and BloodGiven). N next to a player whose presence says down or caught offers him a
@@ -2762,6 +2763,10 @@ struct Runtime final:ds::Transport {
     mod::route::Recorder routeRecorder;mod::marker::KeyEdge routeEdge;std::optional<mod::route::Checker> routeRun;
     std::string routeString;std::vector<std::u16string> routeLines;bool routeOver=false,routeTold=false;   // routeTold: a line was ever said
     uint64_t routeCasesAt=0;std::optional<unsigned> routeCasesSeen;
+    // A start together (route_together; docs/ROUTES.md "Starting together"): K at the start asks the relay (RaceStart);
+    // its RaceGo, to this game and the players near, arms the countdown and holds the checker until the moment.
+    mod::route::Countdown routeCountdown;uint64_t routeAskedAt=0;std::string routeTogetherFrom;
+    static std::string routeJson(const std::string& s){std::string o;for(unsigned char c:s)o+=char(c>=0x20&&c<0x7f&&c!='"'&&c!='\\'?c:'?');return o;}
     static std::u16string routeWide(const std::string& s){std::u16string w;for(unsigned char c:s)w+=char16_t(c>=0x20&&c<0x7f?c:'?');return w;}
     static std::string routeStamp(){
         std::time_t t=std::time(nullptr);std::tm utc{};
@@ -2813,6 +2818,29 @@ struct Runtime final:ds::Transport {
         if(!read){routeCasesSeen.reset();return routeCasesSeen;}
         unsigned n=0;for(auto& e:*read)n+=e.count;routeCasesSeen=n;return routeCasesSeen;
     }
+    void routeAskTogether(uint64_t now,const mod::route::Point& at,bool pose){
+        const auto& name=routeRun->route().name;const auto phase=routeRun->phase();
+        if(routeOver||(phase!=mod::route::Phase::Away&&phase!=mod::route::Phase::Ready)){note("ROUTE start together not asked: the run is under way or over\n");routeSay(name+" is already under way.");return;}
+        if(routeRun->held()){note("ROUTE start together not asked: a countdown runs\n");return;}
+        if(!pose||phase!=mod::route::Phase::Ready){note("ROUTE start together not asked: not at the start\n");routeSay("Go to the start of "+name+" to start it together.");return;}
+#ifndef MOD_MUTANT_ROUTE_TOGETHER
+        const std::array<double,3> here{at.x,at.y,at.z};   // the core's State axes (y up), as route points
+        if(!crowd->client().signal(ds::broadcast::SignalKind::RaceStart,mod::route::id(routeString),0,here,now)){
+            note(crowd->client().online()?"ROUTE start together not asked: at most one signal every 500 ms\n":"ROUTE start together not asked: offline\n");
+            routeSay("Not connected: the start together was not asked.");return;}
+#endif
+        routeAskedAt=now;note("ROUTE start together asked\n");routeSay("Starting "+name+" together...");}
+    static_assert(mod::route::CountdownMs==ds::broadcast::RaceCountdownMs,"one countdown for the mod and the relay");
+    void routeTakeTogether(uint64_t now){
+        for(auto& n:takeGroupSignals(SignalQueue::Route)){
+            const bool mine=n.source==config.playerId;const std::string who=mine?std::string("You"):(n.name.empty()?"player "+std::to_string(n.source):n.name);
+            if(!routeRun||routeOver){note(("ROUTE start together from "+who+" ignored: no challenge to run\n").c_str());continue;}
+            if(n.serial!=mod::route::id(routeString)){note(("ROUTE start together from "+who+" ignored: another challenge\n").c_str());continue;}
+            if(routeCountdown.armed()||!routeRun->hold(now+mod::route::CountdownMs)){note(("ROUTE start together from "+who+" ignored: "+(routeCountdown.armed()?"a countdown runs":"the run is under way")+"\n").c_str());continue;}
+            routeCountdown.arm(now+mod::route::CountdownMs,who);routeTogetherFrom=who;routeAskedAt=0;
+            note(("ROUTE start together from "+who+": the run starts in "+std::to_string(mod::route::CountdownMs)+" ms\n").c_str());}
+        if(routeAskedAt&&now-routeAskedAt>3000){routeAskedAt=0;note("ROUTE start together: no answer from the server\n");routeSay("No answer: this server cannot start challenges together.");}
+    }
     void tickRoute(uint64_t now){
         const bool pose=cache.available&&!cache.gated;
 #ifndef MOD_MUTANT_ROUTE_AXES
@@ -2820,7 +2848,10 @@ struct Runtime final:ds::Transport {
 #else
         const mod::route::Point at{cache.local.position[0],cache.local.position[2],cache.local.position[1]};   // the mutant: the game's axes (z up)
 #endif
-        if(config.routeRecordKey&&routeEdge.pressed(modKey(config.routeRecordKey),now)){
+        // With route_together and a challenge to run in group play, K is the start key, not the recorder's.
+        const bool startKey=config.routeTogether&&routeRun&&crowd&&!routeRecorder.on();
+        if(startKey&&config.routeRecordKey&&routeEdge.pressed(modKey(config.routeRecordKey),now))routeAskTogether(now,at,pose);
+        else if(!startKey&&config.routeRecordKey&&routeEdge.pressed(modKey(config.routeRecordKey),now)){
             if(!routeRecorder.on()){routeRecorder.start();if(pose)routeRecorder.sample(at,now);note("ROUTE recording started\n");routeSay("Recording a route. Press the key again to stop.");}
             else{
                 if(pose)routeRecorder.sample(at,now);
@@ -2838,6 +2869,8 @@ struct Runtime final:ds::Transport {
             }
         }
         if(routeRecorder.on()&&pose)routeRecorder.sample(at,now);
+        if(config.routeTogether)routeTakeTogether(now);
+        if(routeRun&&!routeOver)if(auto line=routeCountdown.tick(now,routeRun->route().name)){note(("ROUTE countdown: "+*line+"\n").c_str());routeSay(*line);}
         if(!routeRun||routeOver||!pose)return;
         mod::route::Sample sm;sm.ms=now;sm.at=at;sm.yaw=cache.local.yaw;
         sm.vehicle=(cache.local.flags&(ds::Vehicle|ds::Passenger))!=0;
@@ -2912,6 +2945,7 @@ struct Runtime final:ds::Transport {
         f.carry=config.groupCarry&&crowd&&keyFree(mod::carryplayer::Key)?mod::carryplayer::Key:0;
         f.load=config.groupLoad&&config.groupHandover&&crowd&&keyFree(config.handoverKey)?config.handoverKey:0;
         f.roster=config.groupRoster&&crowd&&keyFree(mod::roster::ListKey);
+        f.routeTogether=config.routeTogether&&crowd;
         f.materials=config.testMode.on?config.testMode.materialsKey:0;f.story=config.storyResync!="off"?config.storyKey:0;f.debug=config.testMode.on&&debugMenu?mod::debugmenu::Key:0;f.server=infoScreen&&infoKeyFree()?mod::serverinfo::Key:0;f.chat=chatBox&&chatLink&&chatLink->counters().on&&keyFree(mod::chat::Key)?mod::chat::Key:0;
         f.quickChat=quickWheel&&chatLink&&chatLink->counters().on&&keyFree(mod::quickchat::Key)?mod::quickchat::Key:0;
         helpPage->tick(helpHeld||modKey(mod::help::Key),cache.available&&!cache.gated&&gameEvent&&!gameEvent(),f,now);
@@ -7444,7 +7478,9 @@ unsigned mod_status(char* out,unsigned cap) {
           <<",\"refused_unknown\":"<<k.refusedUnknown<<",\"kind_mismatch\":"<<k.kindMismatch<<",\"malformed\":"<<k.malformed<<"}";}
         o<<",\"route\":{\"on\":"<<(r.routeRun?"true":"false")<<",\"state\":\""<<(r.routeRun?mod::route::phaseName(r.routeRun->phase()):"none")<<"\",\"elapsed_ms\":"<<(r.routeRun?r.routeRun->elapsed():0)
          <<",\"progress_m\":"<<(r.routeRun?r.routeRun->progress():0)<<",\"outside_m\":"<<(r.routeRun?r.routeRun->outside():0)<<",\"reason\":\""<<(r.routeRun?r.routeRun->reason():std::string())
-         <<"\",\"recording\":"<<(r.routeRecorder.on()?"true":"false")<<",\"recorded_samples\":"<<r.routeRecorder.samples()<<"}";
+         <<"\",\"recording\":"<<(r.routeRecorder.on()?"true":"false")<<",\"recorded_samples\":"<<r.routeRecorder.samples()
+         <<",\"together\":"<<(r.routeRun&&r.routeRun->together()?"true":"false")<<",\"held\":"<<(r.routeRun&&r.routeRun->held()?"true":"false")
+         <<",\"together_from\":\""<<Runtime::routeJson(r.routeTogetherFrom)<<"\"}";
         o<<",\"test_mode\":{\"on\":"<<(r.config.testMode.on?"true":"false")<<",\"sets\":"<<r.testSets<<",\"crates\":"<<r.testCrates<<",\"refused\":"<<r.testRefused
          <<",\"on_ground\":"<<r.testDropper.onGround()<<",\"blood_writes\":"<<r.testBloodWrites<<",\"stamina_writes\":"<<r.testStaminaWrites<<",\"battery_writes\":"<<r.testBatteryWrites<<",\"gauges\":\""<<r.testGaugeWhy<<"\""
          <<",\"keep\":{\"stamina\":"<<(r.testStamina?"true":"false")<<",\"blood\":"<<(r.testBlood?"true":"false")<<",\"battery\":"<<(r.testBattery?"true":"false")<<"}"

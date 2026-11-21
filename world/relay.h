@@ -180,6 +180,7 @@ struct RelayStats {
     // MULE positions.
     uint64_t steers=0,steersRefused=0,steersSent=0;      // taken; refused (rule, rate, reach); STEERED sent
     uint64_t steerBytesIn=0,steerBytesOut=0;             // the bytes of the STEERs taken and of the STEEREDs sent
+    uint64_t races=0;    // starts together taken (RaceStart; each counted in `signals` too and answered as RaceGo SIGNALLED)
 };
 class Relay {
 public:
@@ -241,6 +242,7 @@ private:
         std::deque<uint64_t> marks;   // when his bug marks were taken (the last hour)
         std::deque<uint64_t> signals; // when his pings and likes were taken (the last minute)
         bool steered=false; uint64_t steerAt=0;   // when his last STEER was taken
+        uint64_t raceAt=0;            // when his last start together was taken (RaceStart; at most one every RaceEveryMs)
     };
     // How much of a source a receiver at some distance is sent (squared metres).
     struct Reach {double full2=0,animation2=0;uint32_t intervalMs=0;};

@@ -3800,11 +3800,18 @@ stay inside the corridor. The whole design, the formats and the server side: [..
   lines); at the end `ROUTE result finished|failed <ms> ms ... track=DST1-...`
   and `routes\result-<UTC>-<id>.json`. The status JSON has `route` (state, elapsed_ms, progress_m, outside_m, reason,
   recording, recorded_samples).
+- **Starting together** (`route_together`, off by default, on in the launcher's group play; needs the broadcast relay,
+  others, no peer and K; built 2026-11-21, not run in a game): with a challenge to run, K at its start asks the relay
+  for a start (SIGNAL RaceStart 111); the relay's RaceGo (112) to this game and the players near arms a 5 s countdown in
+  the info log and holds the checker until the moment, when every game at the start begins its clock. A RaceGo for
+  another challenge is ignored. Status `route.together`, `route.held`, `route.together_from`. ROUTES.md, "Starting
+  together".
 - Not used: the provider's own Teleport flag (5 m between samples is a truck in a long frame), the map pins (the
   game's user markers are saved; see ROUTES.md "Later").
 
-Tests: `route_test.cpp` (29 mutants), `test_route_world.py` (the fake world through the pad script, with the mutant
-build `fake-route-axes.so`), the config in `unit.cpp` (mutant CONFIG_ROUTE).
+Tests: `route_test.cpp` (31 mutants), `test_route_world.py` (the fake world through the pad script, with the mutant
+build `fake-route-axes.so`), `test_route_together.py` (four games through the real `coop-world`, with the mutant build
+`fake-route-together.so`), the config in `unit.cpp` (mutants CONFIG_ROUTE, CONFIG_ROUTE_TOGETHER).
 
 ### Players on the server page
 
