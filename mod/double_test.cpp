@@ -460,9 +460,27 @@ void triggerLiveness(){
     trigger(0,0,.1f);trigger(B+0x7000,-1,.1f);CHECK(calls==1);
     f.put<int32_t>(0x8008,-1);trigger(B+0x7000,0,.1f);CHECK(calls==2); // stored only, as with the setters
 }
+void resumeGraceTest(){
+    // During resume grace after Photo Mode, a still-driven body whose mover has not stepped yet does not false-yield;
+    // once grace ends, normal yield returns. A body whose flags are no longer driven still yields during grace.
+    Scene s;auto d=s.make();d.enable();d.walk(true);auto t=at(5);d.tick(true,&t);CHECK(d.stage()==Double::Stage::Driving);
+    auto u=at(8);d.resumeGrace(true);
+    // Mover did not step (no s.frame()): body stays at x=5 while placed_ was updated to x=8 on the previous tick.
+    d.tick(true,&u);CHECK(d.stage()==Double::Stage::Driving&&s.mover.position[0]==8);
+    auto v=at(9);d.tick(true,&v);CHECK(d.stage()==Double::Stage::Driving&&s.mover.position[0]==9&&s.downgrades==0);
+    // Once the game's mover steps and grace turns off, normal driving continues.
+    s.frame();d.resumeGrace(false);auto w=at(10);d.tick(true,&w);CHECK(d.stage()==Double::Stage::Driving&&s.mover.position[0]==10);
+    // Without grace, a stale body yields as before.
+    auto z=at(12);d.tick(true,&z);CHECK(d.stage()==Double::Stage::Yielded&&s.downgrades==1);
+    // Even with grace, if the game changes flags (!driven), it yields immediately.
+    Scene s2;auto d2=s2.make();d2.enable();d2.walk(true);d2.tick(true,&t);d2.resumeGrace(true);
+    s2.flags&=~FlagVisible;d2.tick(true,&u);CHECK(d2.stage()==Double::Stage::Yielded&&s2.downgrades==1);
+    // DeadCollapseBit passes through ReplayedActions.
+    {Scene s3;auto d3=s3.make();d3.enable();d3.tick(true,&t,0,DeadPoseBit|DeadCollapseBit);CHECK(s3.actions==(DeadPoseBit|DeadCollapseBit));}
+}
 int main(){
     triggerLiveness();
-    lifecycle();mirror();mover();animation();network();refusedUpgrade();actions();effects();releasedByGame();cargoCommand();privateRoom();ownBody();ownCommand();modelSwap();inPlaceSwap();bodyReport();
+    lifecycle();mirror();mover();animation();network();refusedUpgrade();actions();effects();releasedByGame();cargoCommand();privateRoom();ownBody();ownCommand();modelSwap();inPlaceSwap();bodyReport();resumeGraceTest();
     try{transient();}catch(const std::exception& e){std::fprintf(stderr,"double oracle: transient threw %s\n",e.what());++failures;}
     hold();busy();yields(true);yields(false);identity();unconfirmed();tree();ownParts();conversion();
     if(!failures)std::puts("double borrow, yield, release and pointer-path checks passed");

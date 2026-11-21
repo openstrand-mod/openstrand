@@ -23,6 +23,7 @@ constexpr uint64_t PagesVtable=0x3bc8820, Owner=0x8, PagesCurrent=0x10;
 constexpr uint64_t LayersVtable=0x3bc88d8, LayerCountA=0x10, LayerArrayA=0x18, LayerCountB=0x20, LayerArrayB=0x28;
 constexpr uint64_t ResourceVtable=0x3e67750, PageTable=0x1e8, PageIdentity=0x8, PageName=0x20;
 constexpr unsigned PageCount=19, MaxLayers=64, MaxName=48;
+constexpr int PagePhotoMode=16;   // EDSUIMenuPageId::PhotoModeMenu (game_offsets.md)
 // The mask of the game's own "an event is stopping the game" test (0x2dd3760).
 constexpr uint64_t StoppingMask=0x184f407fe47f7full;
 constexpr uint64_t bit(unsigned n){return uint64_t(1)<<n;}

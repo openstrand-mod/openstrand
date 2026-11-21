@@ -20,7 +20,8 @@ Body::Body(BodyParts parts,std::function<void(const std::string&)> log)
     :settle_(std::move(parts.settle)),own_(std::move(parts.own),std::move(log)),drive_(drivesOnly(std::move(parts.drive),&entity_),[](const std::string&){}){
     drive_.walk(true);drive_.enable();   // the porter's animation network, so the body walks (double.h)
 }
-uint64_t Body::tick(const puppet::Anchor& porter,const puppet::Transform* goal,const ds::Animation* sample,bool fresh,double speed,uint32_t actions,uint64_t now,bool mayMake){
+uint64_t Body::tick(const puppet::Anchor& porter,const puppet::Transform* goal,const ds::Animation* sample,bool fresh,double speed,uint32_t actions,uint64_t now,bool mayMake,bool freeze,bool grace){
+    if(freeze)return entity_;
     // A body that has to be made (none yet, or the porter's world is a new one) waits for its turn.
     bool toMake=!own_.body()||porter.entity!=porter_;
     if(own_.exhausted()||(toMake&&!mayMake))entity_=0;
@@ -29,7 +30,8 @@ uint64_t Body::tick(const puppet::Anchor& porter,const puppet::Transform* goal,c
         entity_=own_.tick(porter);if(porter.entity&&porter.pose.available)porter_=porter.entity;
         if(entity_&&entity_!=before)++creations_;
     }
-    if(!entity_){drive_.mirror(nullptr,false);drive_.tick(true,nullptr);return 0;}
+    if(!entity_){drive_.mirror(nullptr,false);drive_.resumeGrace(false);drive_.tick(true,nullptr);return 0;}
+    drive_.resumeGrace(grace);
     if(goal){drive_.mirror(sample,fresh);drive_.tick(true,goal,speed,actions,false);}
     else{
 #ifndef MUTANT_BODIES_HIDE
@@ -60,6 +62,7 @@ void Bodies::drive(const std::vector<Want>& wants,const puppet::Anchor& porter,u
         it=bodies_.end();
 #endif
         if(it==bodies_.end()){
+            if(w.freeze)continue;   // never make a brand-new body while paused/frozen
             // One new body object per call: building one looks the game's routines up again, and thirty players
             // arriving in one tick held the game thread for over 5 s (live 2026-11-16).
 #ifndef MUTANT_BODIES_ONE_NEW
@@ -80,7 +83,7 @@ void Bodies::drive(const std::vector<Want>& wants,const puppet::Anchor& porter,u
 #else
         const Want& use=wants.front();
 #endif
-        if(body.tick(porter,use.goal,use.sample,use.fresh,use.speed,use.actions,now,mayMake))++made_;
+        if(body.tick(porter,use.goal,use.sample,use.fresh,use.speed,use.actions,now,mayMake,use.freeze,use.grace))++made_;
         if(body.creations()!=before){madeAt_=now;madeOnce_=true;++makes_;}
         if(body.givenUp())++givenUp_;
         if(body.driving())++driving_;
