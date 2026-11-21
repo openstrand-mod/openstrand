@@ -110,6 +110,13 @@ TESTMODE_FAKES = build/fake-testmode-event.so build/fake-testmode-rate.so build/
 # Materials and repairs with the others' totals added instead of topped up (test_supply_group.py must fail on it).
 build/fake-supply-adds.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_GROUPSUPPLY_ADDS -fPIC -shared $(SRC) -o $@
+# Other players' vehicles (test_vehicles_group.py must fail on each): the rider never given the game's riding pose, and
+# the others' vehicles not solid for a porter on foot.
+build/fake-rider-stands.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_RIDER_STANDS -fPIC -shared $(SRC) -o $@
+build/fake-vehicles-ghosts.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_OTHERS_VEHICLES_GHOSTS -fPIC -shared $(SRC) -o $@
+VEHICLE_FAKES = build/fake-rider-stands.so build/fake-vehicles-ghosts.so
 # The real server (Linux build) for the broadcast fake-world test.
 ../world/build/coop-world: FORCE
 	$(MAKE) -C ../world build/coop-world
@@ -117,7 +124,7 @@ FORCE:
 build/unit: unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp $(HEADERS) | build
 	$(CXX) $(FLAGS) unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o $@
 host: identity build/mod.so build/mod-no-build.so build/mod-no-interpolation.so build/mod_probe build/unit
-test: footpaths-test route-test environment-test join-test vehicle-test game-thread-test discovery-test pose-test timing-test host build/fake.so build/fake-no-build.so build/fake-no-interpolation.so build/fake-others-to-partner.so build/fake-others-no-relay.so build/fake-group-sends.so build/fake-others-undressed.so build/fake-relay-mode.so build/fake-mark-group.so build/fake-pings-group.so build/fake-groupmarkers-stamped.so build/fake-signals-group.so build/fake-handover-group.so build/fake-signs-token.so build/fake-rescue-group.so build/fake-route-axes.so build/fake-strand-once.so build/fake-strand-partner.so build/fake-strand-off.so build/fake-offer-lines.so build/fake-lost-first.so build/fake-supply-adds.so $(FIGHT_FAKES) $(TESTMODE_FAKES) build/coop-swarm ../world/build/coop-world
+test: footpaths-test route-test environment-test join-test vehicle-test game-thread-test discovery-test pose-test timing-test host build/fake.so build/fake-no-build.so build/fake-no-interpolation.so build/fake-others-to-partner.so build/fake-others-no-relay.so build/fake-group-sends.so build/fake-others-undressed.so build/fake-relay-mode.so build/fake-mark-group.so build/fake-pings-group.so build/fake-groupmarkers-stamped.so build/fake-signals-group.so build/fake-handover-group.so build/fake-signs-token.so build/fake-rescue-group.so build/fake-route-axes.so build/fake-strand-once.so build/fake-strand-partner.so build/fake-strand-off.so build/fake-offer-lines.so build/fake-lost-first.so build/fake-supply-adds.so $(FIGHT_FAKES) $(TESTMODE_FAKES) $(VEHICLE_FAKES) build/coop-swarm ../world/build/coop-world
 	./build/unit
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_PARTNER unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-partner && if ./build/unit-config-partner >/dev/null 2>&1; then echo SURVIVED CONFIG_PARTNER; exit 1; else echo KILLED MUTANT_CONFIG_PARTNER; fi
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_MARKER unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-marker && if ./build/unit-config-marker >/dev/null 2>&1; then echo SURVIVED CONFIG_MARKER; exit 1; else echo KILLED MUTANT_CONFIG_MARKER; fi
@@ -128,7 +135,7 @@ test: footpaths-test route-test environment-test join-test vehicle-test game-thr
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_OTHERS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-others && if ./build/unit-config-others >/dev/null 2>&1; then echo SURVIVED CONFIG_OTHERS; exit 1; else echo KILLED MUTANT_CONFIG_OTHERS; fi
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_RELAY_ADDRESS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-relay-address && if ./build/unit-config-relay-address >/dev/null 2>&1; then echo SURVIVED CONFIG_RELAY_ADDRESS; exit 1; else echo KILLED MUTANT_CONFIG_RELAY_ADDRESS; fi
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_RELAY_NEEDS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-relay-needs && if ./build/unit-config-relay-needs >/dev/null 2>&1; then echo SURVIVED CONFIG_RELAY_NEEDS; exit 1; else echo KILLED MUTANT_CONFIG_RELAY_NEEDS; fi
-	python3 -B mutants.py --sources "unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-unit- CONFIG_GROUP_VOIDOUTS CONFIG_TRAVEL CONFIG_GROUP_REPLAYS CONFIG_GROUP CONFIG_SERVER_ANY CONFIG_OTHERS_SHOW CONFIG_RELAY_MODE CONFIG_SHOW_OTHERS CONFIG_STRAND CONFIG_FIGHTS CONFIG_RECEIVED CONFIG_OFFER CONFIG_ROUTE CONFIG_TEST_KEYS CONFIG_TEST_DEFAULTS CONFIG_TEST_NEEDS CONFIG_GROUP_CARGO CONFIG_OTHERS_VEHICLES CONFIG_OTHERS_CARTS CONFIG_GROUP_ENEMIES CONFIG_GROUP_ROADS CONFIG_GROUP_PINGS CONFIG_GROUP_ZIPLINES CONFIG_PLAYER_STATS CONFIG_BUILD_SOCIAL CONFIG_GROUP_MARKERS CONFIG_GROUP_FOOTPATHS CONFIG_GROUP_SIGNALS CONFIG_GROUP_HANDOVER CONFIG_LOST_CARGO CONFIG_GROUP_MATERIALS CONFIG_GROUP_ORDERS CONFIG_SIGNS CONFIG_GROUP_RESCUE CONFIG_HANDOVER_KEY_SHARED && echo KILLED MUTANT_CONFIG_GROUP_ZIPLINES the config mutants
+	python3 -B mutants.py --sources "unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-unit- CONFIG_GROUP_VOIDOUTS CONFIG_TRAVEL CONFIG_GROUP_REPLAYS CONFIG_GROUP CONFIG_SERVER_ANY CONFIG_OTHERS_SHOW CONFIG_RELAY_MODE CONFIG_SHOW_OTHERS CONFIG_STRAND CONFIG_FIGHTS CONFIG_RECEIVED CONFIG_OFFER CONFIG_ROUTE CONFIG_TEST_KEYS CONFIG_TEST_DEFAULTS CONFIG_TEST_NEEDS CONFIG_GROUP_CARGO CONFIG_OTHERS_VEHICLES CONFIG_RIDER_POSE CONFIG_VEHICLE_PUSH CONFIG_OTHERS_CARTS CONFIG_GROUP_ENEMIES CONFIG_GROUP_ROADS CONFIG_GROUP_PINGS CONFIG_GROUP_ZIPLINES CONFIG_PLAYER_STATS CONFIG_BUILD_SOCIAL CONFIG_GROUP_MARKERS CONFIG_GROUP_FOOTPATHS CONFIG_GROUP_SIGNALS CONFIG_GROUP_HANDOVER CONFIG_LOST_CARGO CONFIG_GROUP_MATERIALS CONFIG_GROUP_ORDERS CONFIG_SIGNS CONFIG_GROUP_RESCUE CONFIG_HANDOVER_KEY_SHARED && echo KILLED MUTANT_CONFIG_GROUP_ZIPLINES the config mutants
 	python3 -B test_probe.py
 	python3 -B test_diag.py
 	python3 -B -m unittest -q test_game_thread_api test_probe_puppet test_actor_resources test_actor_reader_windows
@@ -142,6 +149,7 @@ test: footpaths-test route-test environment-test join-test vehicle-test game-thr
 	python3 -B test_handover_group.py ../world/build/coop-world
 	python3 -B test_signs_group.py ../world/build/coop-world
 	python3 -B test_rescue_group.py ../world/build/coop-world
+	python3 -B test_vehicles_group.py ../world/build/coop-world
 	python3 -B test_route_world.py
 	python3 -B test_strand_notices.py ../world/build/coop-world
 	python3 -B test_lostcargo.py ../world/build/coop-world
@@ -375,8 +383,8 @@ build/groupevents-test: groupevents_test.cpp groupevents.cpp groupevents.h ../wo
 	$(CXX) $(FLAGS) -pthread groupevents_test.cpp groupevents.cpp -o $@
 build/grouporders-test: grouporders_test.cpp grouporders.cpp grouporders.h groupevents.cpp groupevents.h orders.h ../world/json.h | build
 	$(CXX) $(FLAGS) -pthread grouporders_test.cpp grouporders.cpp groupevents.cpp -o $@
-build/othervehicles-test: othervehicles_test.cpp othervehicles.cpp othervehicles.h ride.cpp ride.h providers.cpp pose.cpp discovery.cpp ../core/core.cpp | build
-	$(CXX) $(FLAGS) othervehicles_test.cpp othervehicles.cpp ride.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o $@
+build/othervehicles-test: othervehicles_test.cpp othervehicles.cpp othervehicles.h passenger.cpp passenger.h ride.cpp ride.h providers.cpp pose.cpp discovery.cpp ../core/core.cpp | build
+	$(CXX) $(FLAGS) othervehicles_test.cpp othervehicles.cpp passenger.cpp ride.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o $@
 build/ride-test: ride_test.cpp ride.cpp ride.h providers.cpp pose.cpp discovery.cpp ../core/core.cpp | build
 	$(CXX) $(FLAGS) ride_test.cpp ride.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o $@
 build/outfit-test: outfit_test.cpp outfit.cpp outfit.h discovery.cpp | build

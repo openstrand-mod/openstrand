@@ -1,0 +1,106 @@
+"""Other players' vehicles in group play (others_vehicles, rider_pose, vehicle_push), in the fake world through the real
+server: two copies of the real mod (fake.so) and the real coop-world in broadcast mode. Bob drives a truck (the fake
+porter's vehicle, under him) at (10,20,30), facing +y. In Ann's game, checked from her status and her fake porter:
+  - walked into Bob's truck she is put just outside its side (it has no collision of its own);
+  - J beside it seats her in the cab's other seat with the game's riding pose (Is_Vehicle, Vehicle_Type 1) and she
+    goes with the truck when Bob drives on;
+  - held above the seat by a roof (the fake mover cannot bring her down through it) she is put back on the seat;
+  - J again: she stands (Is_Vehicle cleared) and is set down beside the truck on the ground: her own side has no
+    ground (a cliff), so the other side, at the ground's height, never where she sat;
+  - driving her own bike into the truck (vehicle_push) her bike is moved out of its box.
+
+  python3 test_vehicles_group.py WORLD                     the test, then its mutant builds
+  python3 test_vehicles_group.py WORLD LIBRARY PROPERTY    one property (vehicles) against another build
+"""
+import ctypes as c
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+
+from test_others_broadcast import Game, KEY, free_port, run
+
+ROOT=Path(__file__).resolve().parent
+def oracle(ok,what):
+    if not ok:raise AssertionError('vehicles-group oracle: '+str(what))
+def rider(g):return g.status()['rider']
+def near(a,b,tolerance):return all(abs(x-y)<=tolerance for x,y in zip(a,b))
+
+def vehicles(library,world):
+    with tempfile.TemporaryDirectory() as folder:
+        root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM)
+        env=dict(os.environ,XDG_STATE_HOME=str(root/'state-world'))
+        server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
+        games=[];before=os.environ.get('XDG_STATE_HOME')
+        try:
+            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            for name,at,player,extra in [('Ann',(14,20,30),1,{'virtual_pad':True,'others_vehicles':True,'rider_pose':True,'vehicle_push':True}),
+                                         ('Bob',(10,20,30),2,{'others_vehicles':True})]:
+                os.environ['XDG_STATE_HOME']=str(root/('state-'+name))
+                g=Game(folder,library,name,at,player,0,relay,extra)
+                g.lib.mod_test_set_ride.argtypes=[c.c_int];g.lib.mod_test_set_ground.argtypes=[c.c_double,c.c_double];g.lib.mod_test_set_roof.argtypes=[c.c_double]
+                g.lib.mod_test_run_stamp.restype=c.c_char_p
+                games.append(g)
+            a,b=games
+            def key(g,script):(g.root/'pad.script').write_text(f'pad {g.lib.mod_test_run_stamp().decode()}\n'+script)
+            # Bob drives a truck: Ann's game shows it under him.
+            b.lib.mod_test_set_ride(2)
+            oracle(run(games,15,lambda:rider(a)['vehicles']==1 and rider(a)['fake_vehicles']==1),('Bob\'s truck never shown',rider(a),a.log()[-1500:]))
+            # On foot, walked into it: put out through the nearest side (its right, +x) by the margin.
+            a.place((10.5,21,30))
+            oracle(run(games,5,lambda:rider(a)['kept_out']>=1 and near(rider(a)['porter'],(11.65,21,30),.05)),('not kept out of the truck',rider(a)))
+            # J beside it: seated in the cab's other seat (0.43 right, 0.82 ahead, 1.94 up) in the game's riding pose.
+            a.place((13.5,20,30));run(games,.5)
+            key(a,'key J 250\nwait 250\n')
+            oracle(run(games,8,lambda:rider(a)['riding'] and rider(a)['fake_mover']==2),('never got on',rider(a),a.log()[-1500:]))
+            run(games,1)
+            r=rider(a)
+            oracle(r['seated'] and r['fake_is_vehicle'] and r['fake_vehicle_type']==1 and r['vehicle_type']==1 and r['place_seat'],('not seated in the riding pose',r))
+            oracle(near(r['porter'],(10.43,20.82,31.94),.1),('not held in the cab',r['porter']))
+            # Bob drives on 20 m: she goes with the truck.
+            b.place((10,40,30))
+            oracle(run(games,8,lambda:near(rider(a)['porter'],(10.43,40.82,31.94),.1)),('not carried with the truck',rider(a)))
+            # Held above the seat by a roof: put back on it.
+            a.lib.mod_test_set_roof(38);a.place((10.43,40.82,40))
+            oracle(run(games,8,lambda:rider(a)['reseats']>=1 and near(rider(a)['porter'],(10.43,40.82,31.94),.1)),('not put back on the seat',rider(a),a.log()[-1500:]))
+            oracle(rider(a)['riding'] and rider(a)['fake_is_vehicle'],('the move back ended the ride',rider(a)))
+            # J again: she stands and is set down on the ground beside the truck. No ground on her side (x >= 11: a
+            # cliff), ground at 30 on the other: set down there, at 30, not at the seat's 31.94.
+            a.lib.mod_test_set_roof(float('nan'));a.lib.mod_test_set_ground(30.0,11.0)
+            key(a,'key J 250\nwait 250\n')
+            oracle(run(games,8,lambda:not rider(a)['riding'] and rider(a)['set_downs']==1),('never set down',rider(a),a.log()[-1500:]))
+            run(games,.5)
+            r=rider(a)
+            oracle(not r['seated'] and not r['fake_is_vehicle'] and r['stood']==1 and r['fake_mover']==0,('still in the riding pose',r))
+            oracle(r['set_down_tries']==2 and r['last_resorts']==0 and near(r['set_down_at'],(7.5,40,30),.05) and near(r['porter'],(7.5,40,30),.05),('not set down on the ground on the other side',r))
+            kept=r['kept_out']
+            # Driving her own bike into the truck: her bike is pushed out of its box (0.45 m in, out by 0.6).
+            a.lib.mod_test_set_ride(1);a.place((11.5,40,30))
+            oracle(run(games,6,lambda:rider(a)['pushes']>=1 and rider(a)['porter'][0]>=12.05),('the bike drove into the truck',rider(a),a.log()[-1500:]))
+            run(games,1)
+            oracle(rider(a)['kept_out']==kept and rider(a)['porter'][0]<12.2,('a driver is not kept out on foot, nor pushed on',rider(a)))
+            # Bob's game: no push, no rider (it has none of the two settings).
+            oracle(rider(b)['pushes']==0 and not rider(b)['seated'],('Bob\'s game',rider(b)))
+        finally:
+            for g in games:g.close()
+            server.terminate()
+            try:server.wait(timeout=10)
+            except subprocess.TimeoutExpired:server.kill();server.wait()
+            if before is None:os.environ.pop('XDG_STATE_HOME',None)
+            else:os.environ['XDG_STATE_HOME']=before
+
+PROPERTIES=dict(vehicles=vehicles)
+if __name__=='__main__':
+    world=str(Path(sys.argv[1]).resolve())
+    if len(sys.argv)==4:
+        PROPERTIES[sys.argv[3]](Path(sys.argv[2]).resolve(),world)
+    else:
+        for name,check in PROPERTIES.items():check(ROOT/'build/fake.so',world)
+        # The mutants: the rider never given the game's riding pose; other players' vehicles not solid on foot.
+        for mutant in ('fake-rider-stands.so','fake-vehicles-ghosts.so'):
+            r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build'/mutant),'vehicles'],capture_output=True,text=True,timeout=300)
+            assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED '+mutant,r.returncode,r.stderr[-800:])
+            print('KILLED '+mutant)
+        print('Vehicles in group play (fake world through coop-world): kept out of another player\'s truck, seated in its cab in the riding pose and carried, put back on the seat, set down on the ground, a driven bike pushed out')

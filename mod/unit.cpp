@@ -295,6 +295,12 @@ int main() {
       // Other players' vehicles (othervehicles.h): group play with others drawn.
       assert(!mod::parseConfig(withKeys(game,"\"others\":8")).othersVehicles&&mod::parseConfig(withKeys(game,"\"others\":8,\"others_vehicles\":true")).othersVehicles);
       assert(refused(withKeys(game,"\"others_vehicles\":true")));   // no others drawn
+      // A seated rider and solid vehicles (passenger.h, othervehicles.h): opt-in, only where vehicles are drawn.
+      {auto drawn=withKeys(game,"\"others\":8,\"others_vehicles\":true");
+       assert(!mod::parseConfig(drawn).riderPose&&!mod::parseConfig(drawn).vehiclePush);
+       auto both=mod::parseConfig(withKeys(drawn,"\"rider_pose\":true,\"vehicle_push\":true"));assert(both.riderPose&&both.vehiclePush);
+       assert(refused(withKeys(game,"\"others\":8,\"rider_pose\":true"))&&refused(withKeys(drawn,"\"rider_pose\":true,\"passenger_key\":0")));
+       assert(refused(withKeys(game,"\"others\":8,\"vehicle_push\":true"))&&refused(withKeys(drawn,"\"vehicle_push\":1")));}
       assert(mod::parseConfig(withKeys(game,"\"others\":8,\"others_carts\":true")).othersCarts&&refused(withKeys(game,"\"others_carts\":true")));
       assert(refused(withKeys(online,"\"build_received\":1"))&&refused(withKeys(online,"\"build_received\":\"true\"")));
       // Builder names and likes on received structures (structure_social.h): off by default, only with build_received.
