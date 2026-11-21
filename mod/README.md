@@ -1604,7 +1604,7 @@ the real `coop-world`, with mutant builds `fake-storyboss-settings.so`, `fake-st
 `fake-storyboss-echo.so`), `unit.cpp` (`CONFIG_GROUP_BOSSES`), and `world/fight_test.cpp` (`RELAY_STORYBOSS_MERGE`).
 Not run with a game.
 
-## MULEs in the same place in group play (`group_enemy_positions`, off by default; patrol correction updated 2026-11-22)
+## MULEs in the same place in group play (`group_enemy_positions`, off by default; built 2026-11-21, not run in a game)
 
 `group_enemies` shares who is down and which camp is alarmed; each game still walks its own MULEs, so two players raiding
 one camp saw its MULEs in different places. With `group_enemy_positions` (needs `group_enemies`, `relay_mode`
@@ -1621,42 +1621,24 @@ one camp saw its MULEs in different places. With `group_enemy_positions` (needs 
   is 15 m nearer the centre than the holder's (the hand-off's hysteresis). Two holders settle it at the next STEER: the
   nearer keeps it, the lower player id on a tie. A holder lets a group go when none of its MULEs is near any more, and
   holds nothing once silent for 1.5 s. Nobody near: nothing is sent.
-- **The others follow.** For each group held elsewhere, MULEs with the same key walk with the game's own forced
-  destination (`mule_goal.h` steer). The last two poses from that holder estimate velocity (capped at 6 m/s; samples
-  less than 1 s apart). While the newest pose is younger than 1 s, the walk aims ahead by its age plus the 500 ms STEER
-  interval and the follower's along-track gap / 1.5 m/s (walk lag capped at 1 s); total lead is capped at 8 m. Snaps and
-  the 0.75 m deadband use the reported pose, not this walking target. A new holder or a gap of 1 s starts without velocity.
-- **No popping near the camera.** The MULE actor's teleport is allowed from 7 m error, about 4.7 s of walking at the
-  simulator's 1.5 m/s or 1.2 s at the 6 m/s prediction cap (these are tuning assumptions, not measured native speeds).
-  Both the current and landing positions must be outside a broad 75 degree camera half-cone or beyond 60 m, with a
-  further 2 m margin. The active CameraEntity is read afresh, with its vtable, parent and active byte checked; no usable
-  camera means no snaps. In view it keeps walking, even above 7 m. `mule_goal` has no verified run-speed field or setter,
-  so the game's own gait is retained. This also gates moves without a body, in case its LOD changes before drawing.
-  A MULE within 3 m of this porter, one down, one that rides or runs like a vehicle is left alone; forced destinations
-  additionally refuse within 6 m (`mule_goal`). A game never moves a MULE of a group it holds, or one it says itself.
-  Poses older than 1 s move nothing; the existing teleport hold, cooldown and native-call budgets still apply.
+- **The others follow.** For each group held elsewhere, the MULEs with the same key walk to the holder's places with the
+  game's own forced destination (`mule_goal.h` steer, the write `enemy_position_goal` makes), and are teleported with the
+  MULE actor's own teleport only from 15 m off (`groupmules::SnapM`); a MULE without a body here is simply put there.
+  Below 0.75 m nothing is done; a MULE within 3 m of this porter, one down, one that rides or runs like a vehicle is
+  left alone (enemy_poses.h Corrector, the same rules). A game never moves a MULE of a group it holds, or one it says
+  itself. A holder's poses older than a second move nothing.
 - **Bytes.** A STEER is 24 bytes, 12 a group and 22 a MULE: a camp of 12 MULEs costs its holder about 600 bytes a
   second up and each other player near the same down; nobody else sends anything for it (`groupmules_test.cpp` budget,
   `../world/broadcast_test.cpp` steerBudget; 10 players at one camp: one sender).
 
 Log lines `MULEPOS` (holds, gives up, lets go, follows, sent walking, teleported, a summary every 10 s with the bytes);
-status `group_mules`. Tests: `groupmules_test.cpp` (holders, hand-off, ties, silence, cells, byte budget, camera
-visibility, capped/fresh prediction, teleports, fake herd; mutants TIE, STALE, RELEASE, KEEP, HANDOFF, OWN, PREDICTION,
-SNAP_IN_VIEW). Its 12-MULE circular patrol simulation uses 1.3 m/s holders, 500 ms samples, 100 ms delivery delay and
-followers with a 1.2 s destination response capped at 1.5 m/s: median gap 1.23 m after settling, zero teleports;
-prediction disabled gives 2.21 m and fails. These are game-free measurements, not a live convergence claim.
-`test_mules_group.py` runs three copies of the real mod in the fake world through `coop-world`: walking, hidden snaps,
-no snap while visible, camera turned away, holders and far players untouched, hand-off and bytes (mutant build
-`fake-groupmules-keep.so`). The revised relay test built but could not run in the development sandbox (loopback socket
-creation denied); its camera-turn checks remain unverified. Config mutant: CONFIG_GROUP_ENEMY_POSITIONS. Not in the
-launcher's group config.
-
-Live evidence supplied for the previous controller: two games in one Episode 3 camp agreed on MULE ids, holder/follower
-and applied corrections, but patrol gaps were 0.6–14 m over eight paired reads (median about 5 m). This revision has
-not run live. Required smoke: same camp and ids, paired moving-MULE gap median below 2 m after settling, teleports in
-view **0**, including camera turns, stops and hand-off; verify hidden corrections and unchanged byte rate. Unknown:
-actual native gait/response, camera-cone coverage at different lens settings, truck patrols (riders remain local),
-standing MULEs (forced destinations refused; now only hidden snaps), and whether grid cells split real camps badly.
+status `group_mules`. Tests: `groupmules_test.cpp` (holders, hand-off, ties, silence, cells, the budget, teleports, the
+fake herd; mutants TIE, STALE, RELEASE, KEEP, HANDOFF, OWN), `test_mules_group.py` (three copies of the real mod in the
+fake world through the real `coop-world`: Bob's copies walk to Ann's places and the one 30 m off is teleported, Ann's
+and a far player's never move, the hand-off when Bob comes nearer, the bytes; mutant build `fake-groupmules-keep.so`);
+config mutant CONFIG_GROUP_ENEMY_POSITIONS. Not in the launcher's group config. Not done: truck patrols (riders are left
+to each game), a MULE that stands in a wait step refuses the forced destination and is only teleported from 15 m, what
+the MULEs do when they arrive, fights hand to hand (each game's own), and whether the cells split a real camp badly.
 
 ## Boss Battle replays together (`group_replays`, with `group_enemies`; built without a game, 2026-11-20)
 
