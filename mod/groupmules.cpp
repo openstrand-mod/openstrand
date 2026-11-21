@@ -25,8 +25,21 @@ bc::SteerPose wire(const ds::EnemyPose& p){bc::SteerPose w;w.key=p.key;w.positio
 ds::EnemyPose pose(const bc::SteerPose& w){ds::EnemyPose p;p.key=w.key;p.position=w.position;p.heading=w.heading;p.flags=w.flags;return p;}
 void Authority::heard(const bc::SteerNews& n,uint64_t now){
     ++counters_.heard;
+    std::map<uint64_t,std::pair<uint64_t,bc::SteerPose>> previous;
+    for(auto& [cell,holders]:claims_)if(auto it=holders.find(n.source);it!=holders.end())
+        for(auto& p:it->second.poses)previous[p.key]={it->second.at,p};
     for(auto it=claims_.begin();it!=claims_.end();){it->second.erase(n.source);it=it->second.empty()?claims_.erase(it):std::next(it);}
-    for(auto& g:n.groups)claims_[{g.x,g.y}][n.source]=Claim{g.distance,now,g.poses};
+    for(auto& g:n.groups){
+        Claim claim{g.distance,now,g.poses,{}};
+        for(auto& p:g.poses){
+            auto it=previous.find(p.key);if(it==previous.end())continue;
+            auto& [at,old]=it->second;
+            if(now<=at||now-at>=PoseStaleMs||(p.flags&enemyposes::Fast)||(old.flags&enemyposes::Fast))continue;
+            std::array<double,3> v{};for(size_t i=0;i<3;++i)v[i]=(p.position[i]-old.position[i])*1000./double(now-at);
+            double speed=std::hypot(v[0],v[1],v[2]);if(!std::isfinite(speed))continue;
+            if(speed>PredictMps)for(auto& x:v)x*=PredictMps/speed;
+            claim.velocity[p.key]=v;}
+        claims_[{g.x,g.y}][n.source]=std::move(claim);}
 }
 void Authority::forget(){claims_.clear();held_.clear();}
 Plan Authority::step(uint64_t self,const ds::EnemyPoses& sample,const std::array<double,3>& porter,uint64_t now){
@@ -76,7 +89,7 @@ Plan Authority::step(uint64_t self,const ds::EnemyPoses& sample,const std::array
         for(auto& p:mine[c]){if(poses>=bc::SteerPosesMax)break;g.poses.push_back(wire(p));own.insert(p.key);++poses;}
         plan.say.push_back(std::move(g));}
     // The groups held elsewhere: the best holder of each, with poses fresh enough to move anything.
-    struct Pick { uint16_t d=0; uint64_t id=0; ds::EnemyPose pose; };
+    struct Pick { uint16_t d=0; uint64_t id=0; ds::EnemyPose pose; Plan::Motion motion; };
     std::map<uint64_t,Pick> keyed;
     for(auto& [c,holders]:claims_){
 #ifndef MUTANT_GROUPMULES_OWN
@@ -93,9 +106,42 @@ Plan Authority::step(uint64_t self,const ds::EnemyPoses& sample,const std::array
             if(own.count(w.key))continue;   // a MULE this game says itself (it stands in another cell here)
 #endif
             auto it=keyed.find(w.key);
-            if(it==keyed.end()||better(bestD,best,it->second.d,it->second.id))keyed[w.key]=Pick{bestD,best,pose(w)};}}
-    for(auto& [k,p]:keyed)plan.follow.push_back(p.pose);
+            Plan::Motion motion;motion.ageMs=now>=chosen->at?now-chosen->at:PoseStaleMs;
+            if(auto v=chosen->velocity.find(w.key);v!=chosen->velocity.end())motion.velocity=v->second;
+            if(it==keyed.end()||better(bestD,best,it->second.d,it->second.id))keyed[w.key]=Pick{bestD,best,pose(w),motion};}}
+    for(auto& [k,p]:keyed){plan.follow.push_back(p.pose);plan.motion[k]=p.motion;}
     return plan;
+}
+bool hidden(const View& view,const std::array<double,3>& at){
+    double dot=0,d2=0,n2=0;
+    for(size_t i=0;i<3;++i){
+        if(!std::isfinite(at[i])||!std::isfinite(view.at[i])||!std::isfinite(view.forward[i]))return false;
+        double d=at[i]-view.at[i];dot+=d*view.forward[i];d2+=d*d;n2+=view.forward[i]*view.forward[i];}
+    if(n2<0.81||n2>1.21)return false;
+    const double d=std::sqrt(d2);
+    return d>SnapFarM+ViewMarginM||dot/std::sqrt(n2)+ViewMarginM<d*ViewCos;
+}
+std::vector<enemyposes::Move> Follower::decide(const std::vector<enemies::Mule>& mules,const Plan& plan,const std::array<double,3>& porter,
+        uint64_t now,const std::map<uint64_t,uint64_t>& steered,std::vector<enemyposes::Move>& steer,const std::optional<View>& view){
+    auto canSnap=[&](const enemyposes::Move& m){
+#ifndef MUTANT_GROUPMULES_SNAP_IN_VIEW
+        return view&&hidden(*view,m.from)&&hidden(*view,m.position);
+#else
+        (void)m;(void)view;return true;
+#endif
+    };
+    auto moves=corrector_.decide(mules,plan.follow,porter,now,false,&steered,&steer,SnapM,SnapM,canSnap);
+#ifndef MUTANT_GROUPMULES_PREDICTION
+    for(auto& g:steer){
+        auto it=plan.motion.find(g.key);if(it==plan.motion.end()||it->second.ageMs>=PoseStaleMs)continue;
+        const auto& v=it->second.velocity;double speed=std::hypot(v[0],v[1],v[2]);if(!(speed>0.05))continue;
+        double behind=0;for(size_t i=0;i<3;++i)behind+=(g.position[i]-g.from[i])*v[i]/speed;
+        // The positive along-track error is time spent catching up at walking speed. Bound it at one second.
+        double lag=std::clamp(behind/Herd::WalkMps,0.,WalkLagMaxS);
+        double seconds=std::min(double(it->second.ageMs+SendMs)/1000.+lag,LeadMaxM/speed);
+        for(size_t i=0;i<3;++i)g.position[i]+=v[i]*seconds;}
+#endif
+    return moves;
 }
 void Herd::set(uint64_t key,const std::array<double,3>& at,bool standing){auto& m=mules_[key];m.at=at;m.standing=standing;m.to.reset();}
 std::vector<enemies::Mule> Herd::mules() const {
