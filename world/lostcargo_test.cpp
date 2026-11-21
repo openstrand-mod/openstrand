@@ -210,6 +210,13 @@ static void kinds(){
     auto ms=s.add("ann",{mission("Private",100,bag(15,40,0,0),"Delivery"),mission("Private",100,bag(16,40,0,0))});
     CHECK(ms.size()==2&&ms[0].get("mt").string()=="Delivery");
     if(ms.size()==2)CHECK((s.find("bob")==Ids{ms[1].get("id").string()}));
+    // Nobody but its owner changes it; she does.
+    if(ms.size()==2)CHECK(s.set("bob",ms[0],"Progress").status==403&&s.set("ann",ms[0],"Progress").status==200);
+    // Nobody but its owner deletes it either.
+    if(ms.size()==2){
+        const std::string del="{\"missions\":[{\"cr\":\""+Ann+"\",\"id\":\""+ms[0].get("id").string()+"\"}]}";
+        CHECK(s.call("bob","deleteMissions",del).status==200&&json::parse(s.call("ann","getOrderedMissions","{}").body).get("missions").items().size()==2);
+        CHECK(s.call("ann","deleteMissions",del).status==200&&json::parse(s.call("ann","getOrderedMissions","{}").body).get("missions").items().size()==1);}
 }
 int main(){
     pure();shared();kinds();choosing();policy();once();bounded();kept();front();
