@@ -76,6 +76,10 @@ Reply Front::handle(const Request& r,int64_t now){
         auto token=r.headers.find("x-coop-token");
         return world_.worldIds(token==r.headers.end()?std::string():token->second,now);}
     // What happens to the world's enemies (world.h eventSay, eventRead): the same token.
+    if(path=="/coop/board"){
+        if(r.method!="GET"&&r.method!="POST")return notFound();
+        auto t=r.headers.find("x-coop-token");
+        return world_.boardCall(t==r.headers.end()?std::string():t->second,r.method,r.body,now);}
     if(path=="/coop/events"){
         auto token=r.headers.find("x-coop-token");const std::string t=token==r.headers.end()?std::string():token->second;
         if(r.method=="GET")return world_.eventRead(t,query(q,"since"),now);

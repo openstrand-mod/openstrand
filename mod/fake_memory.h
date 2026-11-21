@@ -14,11 +14,13 @@ using namespace mod::discovery;
 struct Fake {
     uint64_t base=0x100000;
     std::vector<unsigned char> data=std::vector<unsigned char>(0x10000);
+    uint64_t boardSystem=0; // only populated by the board fake-world fixture
     bool deny=false,torn=false;unsigned calls=0;
     uint64_t blocked=0;
     template<class T> void put(size_t o,T v) {memcpy(data.data()+o,&v,sizeof v);}
     bool read(uint64_t a,void* p,size_t n) {
         ++calls;
+        if(a==base+0x7c0aff8&&n==8){memcpy(p,&boardSystem,8);return true;}
         if(deny||a<base||a-base>=data.size()||n>data.size()-(a-base)||(blocked&&a<=blocked&&blocked<a+n))return false;
         memcpy(p,data.data()+a-base,n);if(torn&&calls%2)static_cast<unsigned char*>(p)[0]^=1;return true;
     }
