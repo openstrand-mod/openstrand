@@ -306,7 +306,7 @@ build/groupsignals-test: $(GROUPSIGNALS_SRC) groupsignals.h signals.h notice.h t
 	$(CXX) $(FLAGS) $(GROUPSIGNALS_SRC) -o $@
 # The player list and the watch in group play (roster.h): rows, words, picking, the list's ticks.
 ROSTER_SRC = roster_test.cpp roster.cpp
-ROSTER_MUTANTS = ROSTER_LOADING ROSTER_STATE_ORDER ROSTER_SELF ROSTER_TWICE ROSTER_AREA ROSTER_ORDER ROSTER_LIMIT ROSTER_DIRECTION ROSTER_PICK_PLACE ROSTER_EVENT ROSTER_RELEASE ROSTER_HIDE ROSTER_ESC ROSTER_GONE ROSTER_REFRESH
+ROSTER_MUTANTS = ROSTER_LOADING ROSTER_STATE_ORDER ROSTER_SELF ROSTER_TWICE ROSTER_AREA ROSTER_ORDER ROSTER_LIMIT ROSTER_DIRECTION ROSTER_PICK_PLACE ROSTER_EVENT ROSTER_RELEASE ROSTER_HIDE ROSTER_ESC ROSTER_GONE ROSTER_REFRESH ROSTER_PAGE_LIMIT ROSTER_PAGE_KEYS ROSTER_PICK_PAGE
 build/roster-test: $(ROSTER_SRC) roster.h ../core/core.h | build
 	$(CXX) $(FLAGS) $(ROSTER_SRC) -o $@
 build/likes-test: likes_test.cpp likes.cpp likes.h discovery.cpp ../core/core.cpp | build
@@ -441,7 +441,7 @@ game-thread-test: build/roster-test build/groupsignals-test build/groupreplay-te
 	./build/groupsignals-test
 	python3 -B mutants.py --sources "$(GROUPSIGNALS_SRC)" --prefix build/mutant-groupsignals- $(GROUPSIGNALS_MUTANTS) && echo KILLED 13 group signals mutants
 	./build/roster-test
-	python3 -B mutants.py --sources "$(ROSTER_SRC)" --prefix build/mutant-roster- $(ROSTER_MUTANTS) && echo KILLED 15 roster mutants
+	python3 -B mutants.py --sources "$(ROSTER_SRC)" --prefix build/mutant-roster- $(ROSTER_MUTANTS) && echo KILLED 18 roster mutants
 	./build/groupweather-test
 	./build/groupreplay-test
 	./build/roadshare-test

@@ -31,31 +31,31 @@ State stateOf(const Near& n){
     if(n.flags&ds::Vehicle)return State::Riding;
     return State::Fine;
 }
-// Group: 0 near with a place, 1 near without, 2 far in this area (or not known), 3 far in another area, 4 far without a place.
+// Group: 0 nearby with a place, 1 nearby without, 2 distant in this area (or not known), 3 distant in another area, 4 distant without a place.
 int group(const Row& r){
-    if(r.near)return r.placeKnown?0:1;
+    if(r.nearby)return r.placeKnown?0:1;
     if(!r.placeKnown)return 4;
     return r.otherArea?3:2;
 }
 }
-std::vector<Row> rows(const std::vector<Near>& near,const std::vector<Far>& far,const Here& here,uint64_t self,size_t* left){
+std::vector<Row> rows(const std::vector<Near>& nearby,const std::vector<Far>& distant,const Here& here,uint64_t self,size_t* left){
     std::vector<Row> out;std::set<uint64_t> nearIcons,nearIds;
-    for(auto& n:near){
+    for(auto& n:nearby){
 #ifndef MUTANT_ROSTER_SELF
         if(n.id==self)continue;
 #endif
         if(!nearIds.insert(n.id).second)continue;
         nearIcons.insert(n.icon);
-        Row r;r.key=n.id;r.name=n.name;r.near=true;r.state=stateOf(n);
+        Row r;r.key=n.id;r.name=n.name;r.nearby=true;r.state=stateOf(n);
         r.at={n.at[0],n.at[2],n.at[1]};
         // A place is known for a player whose presence arrives and who is not in his private room (where the porter's
         // place says nothing about where he is in the world).
-        r.placeKnown=here.known&&r.state!=State::Loading&&r.state!=State::PrivateRoom;
+        r.placeKnown=here.known&&std::isfinite(n.at[0])&&std::isfinite(n.at[1])&&std::isfinite(n.at[2])&&r.state!=State::Loading&&r.state!=State::PrivateRoom;
         if(r.placeKnown){r.east=n.at[0]-here.at[0];r.north=n.at[2]-here.at[2];const double up=n.at[1]-here.at[1];
             r.metres=std::sqrt(r.east*r.east+r.north*r.north+up*up);}
         out.push_back(std::move(r));
     }
-    for(auto& f:far){
+    for(auto& f:distant){
 #ifndef MUTANT_ROSTER_TWICE
         if(nearIcons.count(f.id))continue;
 #endif
@@ -127,7 +127,7 @@ std::u16string nameOf(const Row& r){
 }
 std::u16string where(const Row& r,bool shortForm){
     if(r.otherArea)return u"another region";
-    if(!r.placeKnown)return r.near?u"":u"place not known";
+    if(!r.placeKnown)return r.nearby?u"":u"place not known";
     const auto* d=direction(r.east,r.north,shortForm);
     if(!*d)return r.metres<HereMetres?u"here":distance(r.metres);   // straight above or below
     return distance(r.metres)+u" "+d;
@@ -149,10 +149,18 @@ std::u16string title(size_t players,int pingMs){
     if(pingMs>=0)t+=u" · ping "+wide(std::to_string(pingMs))+u" ms";
     return t;
 }
-std::u16string body(const std::vector<Row>& rs,size_t left,uint64_t watching){
+std::u16string body(const std::vector<Row>& rs,size_t left,uint64_t watching,size_t page){
     std::u16string b;
     if(rs.empty())b=u"Nobody else on this server now.";
-    for(auto& r:rs){if(!b.empty())b+=u"\n";b+=rowText(r,watching&&r.key==watching);}
+    const size_t pages=std::max<size_t>(1,(rs.size()+PageRows-1)/PageRows);
+    const size_t start=std::min(page,pages-1)*PageRows;
+#ifndef MUTANT_ROSTER_PAGE_LIMIT
+    const size_t end=std::min(rs.size(),start+PageRows);
+#else
+    const size_t end=rs.size();
+#endif
+    for(size_t i=start;i<end;++i){auto& r=rs[i];if(!b.empty())b+=u"\n";b+=rowText(r,watching&&r.key==watching);}
+    if(pages>1)b+=u"\nPgUp/PgDn  page "+wide(std::to_string(start/PageRows+1))+u"/"+wide(std::to_string(pages));
     if(left)b+=u"\n   and "+wide(std::to_string(left))+u" more";
     if(watching)for(auto& r:rs)if(r.key==watching){b+=u"\n\n"+watchText(r);break;}
     b+=watching?u"\n[ ]  watch another   Esc  stop watching":u"\n[ ]  watch a player";
@@ -183,6 +191,7 @@ void List::stopWatching(const char* why){
 }
 void List::close(){
     stopWatching("closed");
+    page_=0;keyed_=false;
     if(!shown_)return;
     api_.hide();shown_=false;log_("ROSTER hidden\n");
 }
@@ -193,6 +202,7 @@ void List::tick(const Keys& k,bool allowed,const std::vector<Row>& rs,size_t lef
     const bool want=k.held;
 #endif
     if(!want){
+        page_=0;keyed_=false;
 #ifndef MUTANT_ROSTER_RELEASE
         stopWatching(k.held?"a game event or menu":"released");
 #endif
@@ -207,7 +217,11 @@ void List::tick(const Keys& k,bool allowed,const std::vector<Row>& rs,size_t lef
     if(k.next||k.prev){
         const uint64_t was=watching_,next=pick(rs,watching_,k.next);
         if(next&&next!=was){watching_=next;++counters_.picks;keyed_=true;
-            for(auto& r:rs)if(r.key==next){std::string n;for(auto ch:nameOf(r))n+=ch>=0x20&&ch<0x7f?char(ch):'?';log_("ROSTER watching "+std::to_string(next)+" ("+n+")\n");}}
+            for(size_t i=0;i<rs.size();++i)if(rs[i].key==next){
+#ifndef MUTANT_ROSTER_PICK_PAGE
+                page_=i/PageRows;
+#endif
+                std::string n;for(auto ch:nameOf(rs[i]))n+=ch>=0x20&&ch<0x7f?char(ch):'?';log_("ROSTER watching "+std::to_string(next)+" ("+n+")\n");}}
         else if(!next)log_("ROSTER nobody to watch: no player with a place in this region\n");
     }
     watched_.reset();
@@ -218,7 +232,12 @@ void List::tick(const Keys& k,bool allowed,const std::vector<Row>& rs,size_t lef
         else if(!watched_->placeKnown||watched_->otherArea)stopWatching("his place is not known here");
 #endif
     }
-    auto t=title(rs.size()+left,pingMs);auto b=body(rs,left,watching_);
+    const size_t pages=std::max<size_t>(1,(rs.size()+PageRows-1)/PageRows);
+    page_=std::min(page_,pages-1);
+#ifndef MUTANT_ROSTER_PAGE_KEYS
+    if(k.pageDown||k.pageUp){page_=(page_+(k.pageDown?1:pages-1))%pages;keyed_=true;}
+#endif
+    auto t=title(rs.size()+left,pingMs);auto b=body(rs,left,watching_,page_);
     const bool changed=t!=title_||b!=body_;
     if(shown_&&!changed)return;
 #ifndef MUTANT_ROSTER_REFRESH

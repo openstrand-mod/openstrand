@@ -12,6 +12,8 @@
 // the mod cannot keep a key from the game, so Tab would open the cuff links under the list. O is free in the
 // supported build's recorded default bindings and not one of the mod's keys; [ and ] are not bound either.
 //
+// PgUp/PgDn change eight-row pages; picking a player opens his page. F1 takes priority over this caption.
+//
 // Pure: no game, no socket. The mod gives the players it knows (the relay's players near, others.h/crowd.h, and the
 // server's map list for the far ones, mapicons.h) and the keys; this file decides the rows, the text and the watch.
 #include <array>
@@ -25,7 +27,9 @@ namespace mod::roster {
 constexpr unsigned ListKey=0x4f;                 // O (held)
 constexpr unsigned PrevKey=0xdb,NextKey=0xdd;    // [ and ] (VK_OEM_4, VK_OEM_6 on a US layout)
 constexpr unsigned StopKey=0x1b;                 // Esc: stop watching (the game opens its pause menu as well)
+constexpr unsigned PageUpKey=0x21,PageDownKey=0x22; // PgUp/PgDn: free in the recorded default bindings
 constexpr size_t MaxRows=32;                     // player rows at most; one more says how many were left out
+constexpr size_t PageRows=8;                     // a short caption at 1280x720; PgUp/PgDn reach every row
 constexpr size_t NameChars=16;                   // a name is cut to this many characters in a row
 constexpr uint64_t RefreshMs=500;                // after a key: a changed list is drawn again at most this often
 constexpr uint64_t SettleMs=2000;                // otherwise (distances, ping): at most this often
@@ -45,7 +49,7 @@ struct Far {uint64_t id=0;std::string name;std::array<double,3> at{};uint32_t ar
 struct Here {bool known=false;std::array<double,3> at{};uint32_t area=0;};
 struct Row {
     uint64_t key=0;          // near: the player's relay id; far: the map's icon id
-    std::string name;bool near=false;
+    std::string name;bool nearby=false;
     bool placeKnown=false,otherArea=false;double metres=0,east=0,north=0;
     State state=State::Fine;
     std::array<double,3> at{};   // game axes (x, y, z up), for the HUD marker
@@ -61,7 +65,7 @@ std::u16string wide(const std::string& utf8);    // control characters and inval
 std::u16string rowText(const Row&,bool watched);
 std::u16string watchText(const Row&);            // "Watching Bea: 320 m north-east"
 std::u16string title(size_t players,int pingMs); // "Players: 5 · ping 34 ms" (ping < 0: not known)
-std::u16string body(const std::vector<Row>&,size_t left,uint64_t watching);
+std::u16string body(const std::vector<Row>&,size_t left,uint64_t watching,size_t page=0);
 // The next player to watch after `current` (0: none) in the rows' order, forward or back, wrapping; only rows with a
 // known place in this porter's area. 0 when there is none.
 uint64_t pick(const std::vector<Row>&,uint64_t current,bool forward);
@@ -73,7 +77,7 @@ struct Api {
     std::function<void()> hide;
 };
 // The keys this tick: held (the list key down), and prev, next, stop going down this tick.
-struct Keys {bool held=false,prev=false,next=false,stop=false;};
+struct Keys {bool held=false,prev=false,next=false,stop=false,pageUp=false,pageDown=false;};
 struct Counters {uint64_t opens=0,draws=0,picks=0,stops=0;};
 class List {
 public:
@@ -84,6 +88,7 @@ public:
     void close();                            // hidden now, and nobody watched
     bool shown() const {return shown_;}
     uint64_t watching() const {return watching_;}
+    size_t page() const {return page_;}
     const std::optional<Row>& watched() const {return watched_;}   // the watched player's row as of the last tick
     const std::u16string& lastTitle() const {return title_;}
     const std::u16string& lastBody() const {return body_;}
@@ -92,6 +97,7 @@ private:
     void stopWatching(const char* why);
     Api api_;std::function<void(const std::string&)> log_;
     bool shown_=false,keyed_=false;uint64_t retryAt_=0,drawnAt_=0,watching_=0;std::optional<Row> watched_;
+    size_t page_=0;
     std::u16string title_,body_;Counters counters_;
 };
 }
