@@ -73,11 +73,11 @@ std::optional<uint32_t> holder(const discovery::Sampler&,uint64_t manager,uint32
 // +0x11 GUID 0, +0x28 3 f64 0, +0x40 9 f32 identity, +0x80 flags 0 (never repack the slot: no case of the owner's moves).
 using Request=std::array<uint8_t,0x90>;
 Request request(uint32_t index,uint32_t carrier,uint8_t slot);
-#ifdef _WIN32
-// The game's own calls, checked by their bytes at the pinned addresses first (throws when they differ): fits is the
-// queue's own test 0x2cd22c0(record, slot) under the manager's lock (0x7bf49e8, its enter 0x1a03f20 and leave
+// The game's own calls, checked by their bytes at the pinned addresses first (nativeLoad throws when they differ): fits
+// is the queue's own test 0x2cd22c0(record, slot) under the manager's lock (0x7bf49e8, its enter 0x1a03f20 and leave
 // 0x1943a30); queue appends a request with 0x2c2a9c0(manager + Queue, &request). Game thread only.
 struct Native { std::function<bool(uint64_t record,uint64_t slot)> fits; std::function<void(const Request&)> queue; };
+#ifdef _WIN32
 Native nativeLoad(discovery::Sampler&);
 #endif
 // --- What the game must do (game thread).
