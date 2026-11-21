@@ -33,7 +33,7 @@ fs::path settingsFile,executable;
 int selectedTab=0,choice=0;
 std::string yourColour="auto";
 unsigned othersDrawn=GroupOthers;   // Settings: other players drawn as full bodies
-bool lan=true,tailscale=true,privacy=false,sharedWorld=false,groupHost=false,buildReceived=true,quickChat=false,testMode=false,pasteGroup=false,initializing=true,joinAfterScan=false,joinScanStarted=false,remembered=false;
+bool lan=true,tailscale=true,privacy=false,sharedWorld=false,groupHost=false,buildReceived=true,quickChat=false,testMode=false,newGroupFeatures=false,pasteGroup=false,initializing=true,joinAfterScan=false,joinScanStarted=false,remembered=false;
 std::string joinQuery;
 unsigned port=49000;
 std::wstring player=L"Porter",gameFolder;
@@ -53,7 +53,7 @@ bool voiceMuted=false,voiceDeafened=false,voiceSawGame=false,voiceDevicesLoaded=
 std::vector<ds::voice::AudioDevice> voiceInputs,voiceOutputs;
 enum {Name=101,Host,Join,Solo,Primary,Paste,Rows,Status,Invite,Copy,Leave,Ready,BackUp,OpenSaves,GamePath,Port,Lan,Tailscale,Privacy,Protocol,Guide,Home,Diagnose,World,HostSave,Import,Remove,GroupHost,GroupPolicy,Strand,Owner,BuildReceived,TestList,UseTest,GetTest,TestModeBox,OthersDrawn,
       ChRecorded,ChName,ChWidth,ChStart,ChFinish,ChGrace,ChTime,ChCases,ChVehicles,ChCopy,ChPublish,ChUse,ChPaste,ChServer,ChRefresh,ChRun,ChClear,ChResults,ChSend,
-      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,YourColour};
+      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,YourColour,NewGroupFeatures,CoopRules};
 const char* PolicyNames[]={"friends","solo","public"};
 HWND child(int id){return GetDlgItem(window,id);}
 std::wstring text(HWND h){int n=GetWindowTextLengthW(h);std::wstring s(n+1,0);GetWindowTextW(h,s.data(),n+1);s.resize(n);return s;}
@@ -210,7 +210,7 @@ void writeSettings(){
     std::string name=utf8(player),game=utf8(gameFolder);
     if(name.find_first_of("\r\n")!=std::string::npos||game.find_first_of("\r\n")!=std::string::npos)return;
     std::vector<std::pair<std::string,std::string>> pairs{{"name",name},{"game",game},{"choice",std::to_string(choice)},{"port",std::to_string(port)},{"lan",std::to_string(lan)},{"tailscale",std::to_string(tailscale)},
-        {"your_colour",yourColour},{"privacy",std::to_string(privacy)},{"others_drawn",std::to_string(othersDrawn)},{"world",std::to_string(sharedWorld)},{"group",std::to_string(groupHost)},{"group_secret",std::to_string(groupSecret)},{"player_id",std::to_string(playerNumber)},{"group_policy",groupPolicy},{"build_received",std::to_string(buildReceived)},{"quick_chat",std::to_string(quickChat)},{"challenge",challenge},{"test_mode",std::to_string(testMode)}};
+        {"your_colour",yourColour},{"privacy",std::to_string(privacy)},{"others_drawn",std::to_string(othersDrawn)},{"world",std::to_string(sharedWorld)},{"group",std::to_string(groupHost)},{"group_secret",std::to_string(groupSecret)},{"player_id",std::to_string(playerNumber)},{"group_policy",groupPolicy},{"build_received",std::to_string(buildReceived)},{"quick_chat",std::to_string(quickChat)},{"challenge",challenge},{"test_mode",std::to_string(testMode)},{"new_group_features",std::to_string(newGroupFeatures)}};
     for(auto& kv:ds::voice::settingsPairs(voiceSettings))pairs.push_back(std::move(kv));
     atomicWrite(settingsFile,settingsText(readIni(),pairs));
 }
@@ -243,7 +243,7 @@ uint32_t groupKey(){if(!groupSecret){groupSecret=random32();writeSettings();}ret
 // Windows Firewall's verdict for the game's two UDP ports, read when the launcher starts and when a lobby opens.
 Firewall firewall=Firewall::Unknown;
 void readFirewallNow(){if(!gameFolder.empty())firewall=readFirewall(fs::path(gameFolder)/"ds.exe",{port,port+1});}
-Session chosenSession(){Session s;s.colour=yourColour;s.name=utf8(player);s.port=port;s.sharedWorld=sharedWorld;s.playerId=playerNumber;s.policy=groupPolicy;s.buildReceived=buildReceived;s.quickChat=quickChat;s.othersDrawn=othersDrawn;s.route=challenge;s.testMode=testMode;return s;}   // a guest's choice is replaced by the host's (net_win.h)
+Session chosenSession(){Session s;s.colour=yourColour;s.name=utf8(player);s.port=port;s.sharedWorld=sharedWorld;s.playerId=playerNumber;s.policy=groupPolicy;s.buildReceived=buildReceived;s.quickChat=quickChat;s.othersDrawn=othersDrawn;s.route=challenge;s.testMode=testMode;s.newGroupFeatures=newGroupFeatures;return s;}   // a guest's choice is replaced by the host's (net_win.h)
 void render();
 // ---- A group server's rules (strand.h): the join screen and "My strand on this server", each a window of its own
 // over the launcher, which is disabled while one is open. Built without being seen on a screen (README).
@@ -841,8 +841,9 @@ void render(){
         place(229,30,474,105,22);place(VoiceInput,140,470,w-170,160);
         place(231,30,508,105,22);place(VoiceOutput,140,504,w-170,160);
         place(232,30,544,105,22);place(YourColour,140,540,200,260);
-        place(Protocol,30,578,w-60,32);place(222,30,616,w-60,60);
-        bool edit=!net->lobby;for(int id:{GamePath,Port,Lan,Tailscale,Privacy,World,GroupHost,BuildReceived,GroupPolicy,TestModeBox,OthersDrawn,YourColour})EnableWindow(child(id),edit);
+        place(CoopRules,30,580,100,22);place(NewGroupFeatures,135,576,w-165,26);
+        place(Protocol,30,608,w-60,32);place(222,30,642,w-60,50);
+        bool edit=!net->lobby;for(int id:{GamePath,Port,Lan,Tailscale,Privacy,World,GroupHost,BuildReceived,GroupPolicy,TestModeBox,OthersDrawn,YourColour,NewGroupFeatures})EnableWindow(child(id),edit);
         bool voiceOn=voiceSettings.mode!=ds::voice::Mode::Off;
         EnableWindow(child(VoicePtt),voiceSettings.mode==ds::voice::Mode::PushToTalk);
         for(int id:{VoiceVolume,VoiceInput,VoiceOutput})EnableWindow(child(id),voiceOn);}
@@ -984,7 +985,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id==UseTest)useTestSave(h);
                 if(id==GetTest)ShellExecuteW(h,L"open",wtext(testsaves::ReleasePage).c_str(),nullptr,nullptr,SW_SHOWNORMAL);
                 if(id==Remove)removeSetup(h);
-                if(id==Lan||id==Tailscale||id==Privacy||id==World||id==GroupHost||id==BuildReceived||id==TestModeBox){auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;if(id==Lan)lan=checked;if(id==Tailscale)tailscale=checked;if(id==Privacy)privacy=checked;if(id==World)sharedWorld=checked;if(id==GroupHost)groupHost=checked;if(id==BuildReceived)buildReceived=checked;if(id==TestModeBox)testMode=checked;saveSettings();}
+                if(id==Lan||id==Tailscale||id==Privacy||id==World||id==GroupHost||id==BuildReceived||id==TestModeBox||id==NewGroupFeatures){auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;if(id==Lan)lan=checked;if(id==Tailscale)tailscale=checked;if(id==Privacy)privacy=checked;if(id==World)sharedWorld=checked;if(id==GroupHost)groupHost=checked;if(id==BuildReceived)buildReceived=checked;if(id==TestModeBox)testMode=checked;if(id==NewGroupFeatures)newGroupFeatures=checked;saveSettings();}
                 if(id==Protocol){registerHandler(executable);MessageBoxW(h,L"Invite links now open this launcher for your Windows account.",L"Invite links",MB_OK);}
                 if(id==OpenSaves){fs::create_directories(options.data/"redirect-data");ShellExecuteW(h,L"open",(options.data/"redirect-data").c_str(),nullptr,nullptr,SW_SHOWNORMAL);}
                 if(id==BackUp){if(!backupAllowed(net->lobby,gameRunning(gameFolder)))throw std::runtime_error("Leave the lobby and close the game before backing up.");auto dest=options.data/"backups"/std::to_string(std::time(nullptr));backup(options.data,dest);MessageBoxW(h,(L"Co-op saves backed up to:\n"+dest.wstring()).c_str(),L"Backup complete",MB_OK);}
@@ -1044,6 +1045,9 @@ void buildControls(){
     // Test mode for the player's own solo and two-player games (U drops materials, stamina and blood stay full); a group
     // server's rules decide for its games.
     control(PageSettings,TestModeBox,L"BUTTON",L"Test mode (alpha)",BS_AUTOCHECKBOX);SendMessageW(child(TestModeBox),BM_SETCHECK,testMode?BST_CHECKED:BST_UNCHECKED,0);
+    label(PageSettings,CoopRules,L"Co-op rules");
+    control(PageSettings,NewGroupFeatures,L"BUTTON",L"New group-play features (not yet tested in a real game)",BS_AUTOCHECKBOX);
+    SendMessageW(child(NewGroupFeatures),BM_SETCHECK,newGroupFeatures?BST_CHECKED:BST_UNCHECKED,0);
     label(PageSettings,223,L"Rules of a new group world:");control(PageSettings,GroupPolicy,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     for(auto name:{L"Friends: everything shared",L"Solo archive: one player",L"Public: members, review, limits"})SendMessageW(child(GroupPolicy),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
     for(int i=0;i<3;++i)if(groupPolicy==PolicyNames[i])SendMessageW(child(GroupPolicy),CB_SETCURSEL,i,0);
@@ -1086,6 +1090,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         quickChat=GetPrivateProfileIntW(L"launcher",L"quick_chat",0,settingsFile.c_str())!=0;             // off unless turned on (no box yet)
         othersDrawn=std::min(unsigned(GetPrivateProfileIntW(L"launcher",L"others_drawn",int(GroupOthers),settingsFile.c_str())),32u);
         try{challenge=challenges::chosen(readIni());if(!challenge.empty())challenge=challenges::canonical(challenge);}catch(const std::exception&){challenge.clear();}   // a damaged one is dropped
+        newGroupFeatures=GetPrivateProfileIntW(L"launcher",L"new_group_features",0,settingsFile.c_str())!=0;
         testMode=GetPrivateProfileIntW(L"launcher",L"test_mode",0,settingsFile.c_str())!=0;             // off unless turned on
         voiceSettings=ds::voice::settingsFromIni(readIni());
         {auto kept=utf8(read(L"group_policy",L"friends"));for(auto name:PolicyNames)if(kept==name)groupPolicy=name;}
