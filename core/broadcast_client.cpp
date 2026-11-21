@@ -412,9 +412,13 @@ bool Client::signal(SignalKind kind,uint32_t serial,uint64_t target,const std::a
     if(signalTimes_.size()>=SignalsPerMinute){++counters_.signalsHeld;return false;}
 #endif
     signalTimes_.push_back(now);sendDatagram(encodeSignal(k));++counters_.signals;return true;}
-// Only from a player in the roster, never this player's own, and a like (or any signal for one player) only when it
-// names this player.
+// Only from a player in the roster, never this player's own (but the server's answer to his own start together), and a
+// like (or any signal for one player) only when it names this player.
 void Client::signalled(const Signal& k){
+    // A start together this player asked for comes back to him too (RaceGo, the server's answer to everyone near).
+#ifndef MUTANT_BCAST_CLIENT_RACE_OWN
+    if(k.player==config_.id&&k.kind==SignalKind::RaceGo&&signals_.size()<SignalNewsMax){++counters_.signalled;signals_.push_back({k.player,std::string(),k.kind,k.serial,k.place});return;}
+#endif
     auto it=near_.find(k.player);
     if(it==near_.end()||k.player==config_.id){++counters_.signalRefused;return;}
 #ifndef MUTANT_BCAST_CLIENT_SIGNAL_TARGET

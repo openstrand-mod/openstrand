@@ -649,6 +649,25 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
             if(!l.up||!l.exported.count(s.id))continue;
             auto c=presence::encodeSignal(out);linkSend(l,presence::Type::Signal,c.data(),c.size());++l.stats.signalsOut;}
         return;}
+    // A route challenge started together (../docs/ROUTES.md, "Starting together"): the start is now, for him and for the
+    // players near who are shown him and within RaceReachMetres of him, all told at once. Never across a link.
+    if(k.kind==bc::SignalKind::RaceGo)return refuse();   // the server's answer, never a player's
+    if(k.kind==bc::SignalKind::RaceStart){
+        if(apart(k.place,here)>bc::PingReachMetres)return refuse();
+#ifndef MUTANT_RELAY_RACE_EVERY
+        if(s.raceAt&&now<s.raceAt+bc::RaceEveryMs)return refuse();
+#endif
+        s.signals.push_back(now);s.raceAt=now;++stats_.signals;++stats_.races;
+        out.kind=bc::SignalKind::RaceGo;out.place=here;Buffer b=bc::encodeSignalled(out);
+        send_(s.address,b.data(),b.size());++stats_.signalsSent;
+        for(auto id:s.nearby){
+            auto it=players_.find(id);if(it==players_.end())continue;
+            Player& r=it->second;if(r.mode!=bc::Version||r.link)continue;
+#ifndef MUTANT_RELAY_RACE_REACH
+            if(!r.shown.count(s.id)||apart(where(r),here)>bc::RaceReachMetres)continue;
+#endif
+            send_(r.address,b.data(),b.size());++stats_.signalsSent;}
+        return;}
     // A like, or blood for a downed or caught player (BloodGive) and his game's answer (BloodGiven): one named player.
 #ifdef MUTANT_STATS_RELAY_LIKE
     if(config_.liked&&k.kind==bc::SignalKind::Like)config_.liked(s.id,k.target,k.serial);   // the mutant: counted before it is accepted

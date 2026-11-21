@@ -79,6 +79,13 @@
 // RescueReachMetres of him; BloodGiven (62), his game's answer when it gave the blood, names the helper and goes to him
 // under the like's rule (LikeReachMetres). Its serial carries the share given (percent, high byte) and the ask's serial
 // (low 24 bits). Both count against the same rate as pings and likes. An older server refuses both kinds as out of range.
+// A route challenge started together (../docs/ROUTES.md, "Starting together"): RaceStart (111), a player at the start of
+// a challenge asks for a start; its serial is the challenge's id (the CRC-32 of its DSR1 string), its target 0, its place
+// where he stands (within PingReachMetres of where the server has him). The server answers with RaceGo (112, the same
+// serial, the sender as source, the server's place of him) at once to him and to every player near who is shown him and
+// within RaceReachMetres of him: each game's countdown starts when it arrives and the run starts RaceCountdownMs later.
+// At most one start every RaceEveryMs from one player, on top of the signals' rate; never across a link. An older server
+// refuses both kinds as out of range.
 //
 // presence[52] is the core's PRESENCE frame (core.cpp) bytes 60..63 (flags, action, phase) and 72..119 (position,
 // velocity, yaw, health, stamina, the BYE reason and reserved byte, the vehicle block): the receiver rebuilds the
@@ -110,15 +117,18 @@ constexpr uint64_t SignalEveryMs=500,SignalMinuteMs=60000;
 constexpr size_t SignalsPerMinute=20;
 constexpr double PingReachMetres=300,LikeReachMetres=50;
 constexpr double RescueReachMetres=8;   // the mod's key reaches 3 m; the rest is movement between two presence updates
+constexpr double RaceReachMetres=100;
+constexpr uint64_t RaceCountdownMs=5000,RaceEveryMs=10000;   // a start together: the countdown each game counts; one start a player
 constexpr uint16_t FightRadiusMax=1000;
 constexpr uint8_t FightVisitorsMax=32;
 enum class Type : uint8_t { Hello=1, Welcome, Refused, Roster, Publish, Frame, State, Share, Fetch, Bye, Fight, Offer, Join, Status, Post, Deliver, Mark, Marked, Signal, Signalled };
 constexpr uint8_t TypeLast=uint8_t(Type::Signalled);
-enum class SignalKind : uint8_t { Ping=1, Like=2, BloodGive=61, BloodGiven=62 };
+enum class SignalKind : uint8_t { Ping=1, Like=2, BloodGive=61, BloodGiven=62, RaceStart=111, RaceGo=112 };
 constexpr uint8_t SignalKindLast=uint8_t(SignalKind::Like);   // the contiguous kinds; signalKindKnown has every kind
-inline bool signalKindKnown(uint8_t k){return (k>=1&&k<=SignalKindLast)||k==uint8_t(SignalKind::BloodGive)||k==uint8_t(SignalKind::BloodGiven);}
+inline bool signalKindKnown(uint8_t k){return (k>=1&&k<=SignalKindLast)||k==uint8_t(SignalKind::BloodGive)||k==uint8_t(SignalKind::BloodGiven)
+                                              ||k==uint8_t(SignalKind::RaceStart)||k==uint8_t(SignalKind::RaceGo);}
 // A signal for one named player (a like, a transfusion and its answer), not for everyone near.
-inline bool signalTargeted(SignalKind k){return k!=SignalKind::Ping;}
+inline bool signalTargeted(SignalKind k){return k!=SignalKind::Ping&&k!=SignalKind::RaceStart&&k!=SignalKind::RaceGo;}
 enum class FightOp : uint8_t { Open=1, Close=2 };
 enum class JoinOp : uint8_t { Join=1, Leave=2 };
 // What the server says of a fight (STATUS): to the owner Open (it holds the fight; how many visitors) or Off (this
@@ -285,7 +295,7 @@ namespace detail {
 inline bool signalValid(const Signal& s){
     if(!s.player||!s.serial||!relay::positionValid(s.place))return false;
     if(!signalKindKnown(uint8_t(s.kind)))return false;
-    if(s.kind==SignalKind::Ping)return s.target==0;
+    if(!signalTargeted(s.kind))return s.target==0;
     return s.target!=0&&s.target!=s.player;}
 inline Buffer signalBody(Type t,const Signal& s){
     need(s.player!=0,"broadcast: player id 0");need(signalValid(s),"broadcast: signal");
