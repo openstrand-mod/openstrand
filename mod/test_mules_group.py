@@ -47,6 +47,8 @@ def group_mules(library,world):
                 g.lib.mod_test_mule.argtypes=[c.c_uint64,c.c_double,c.c_double,c.c_double,c.c_int]
                 g.lib.mod_test_mule_at.argtypes=[c.c_uint64,c.POINTER(c.c_double)];g.lib.mod_test_mule_at.restype=c.c_int
                 g.lib.mod_test_mule_moves.argtypes=[c.c_int];g.lib.mod_test_mule_moves.restype=c.c_uint64
+                g.lib.mod_test_set_camera.argtypes=[c.POINTER(c.c_double),c.POINTER(c.c_float)]
+                oracle(g.lib.mod_test_set_camera((c.c_double*3)(*g.position),(c.c_float*9)(1,0,0,0,1,0,0,0,1))==1,'the fake camera')
             # MULE 11 is 6 m off in Bob's world, MULE 12 30 m off; Dee's are her own, somewhere else.
             for g,m11,m12 in [(a,(190,190,0),(200,200,0)),(b,(196,190,0),(200,230,0)),(d,(150,190,3000),(160,200,3000))]:
                 g.lib.mod_test_mule(11,*m11,1);g.lib.mod_test_mule(12,*m12,1)
@@ -66,6 +68,16 @@ def group_mules(library,world):
             oracle(sa['sent']>0 and sa['sent_bytes']==80*sa['sent'] and sb['heard_bytes']==80*sb['heard'] and sb['heard']>0,('bytes',sa,sb))
             n0,t0=sa['sent'],time.monotonic();run(games,3);rate=(mules(a)['sent']-n0)/(time.monotonic()-t0)
             oracle(rate<=2.6,('Ann sends too often',rate))
+            # An error above SnapM in this camera's view walks. Turn only the camera away: a hidden snap may finish it.
+            b.place((192,150,0))
+            b.lib.mod_test_set_camera((c.c_double*3)(192,150,2),(c.c_float*9)(1,0,0,0,1,0,0,0,1))
+            before_snap=b.lib.mod_test_mule_moves(1);before_walk=b.lib.mod_test_mule_moves(0)
+            b.lib.mod_test_mule(11,205,190,0,1);run(games,1.2)
+            oracle(b.lib.mod_test_mule_moves(1)==before_snap and b.lib.mod_test_mule_moves(0)>before_walk
+                   and apart(at(b,11),(190,190,0))<15,('a visible MULE must walk',mules(b),at(b,11)))
+            b.lib.mod_test_set_camera((c.c_double*3)(192,150,2),(c.c_float*9)(-1,0,0,0,-1,0,0,0,1))
+            oracle(run(games,4,lambda:b.lib.mod_test_mule_moves(1)==before_snap+1 and apart(at(b,11),(190,190,0))<0.1),
+                   ('the hidden MULE never snapped',mules(b),at(b,11)))
             # Bob comes 30 m nearer the camp's centre than Ann: he takes the group, she gives it up and follows him.
             b.place((192,182,0));a.place((192,150,0))
             oracle(run(games,10,lambda:mules(b)['held']==1 and mules(a)['held']==0 and mules(a)['lost']>=1 and mules(a)['following']==1),('no hand-off',mules(a),mules(b)))
