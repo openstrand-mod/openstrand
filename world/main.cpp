@@ -58,6 +58,7 @@ static void closeSocket(sock_t s){close(s);}
 namespace {
 constexpr size_t MaxHeader=16*1024,MaxBody=4*1024*1024;constexpr int IdleSeconds=60;
 int maxConnections=32,requestSeconds=30;
+std::mutex dashboardLock;json::Value dashboardRelay=json::Value::object();
 std::mutex outLock;std::atomic<int> connections{0};std::atomic<int64_t> lastRequest{0};
 diag::Session* diagnostic=new diag::Session; // worker threads may still run at process exit
 std::unique_ptr<world::Gate> gate;   // limits per address (limits.h)
@@ -129,10 +130,10 @@ void serve(sock_t s,uint32_t ip,world::Front& front,world::World& w){
             auto target=r.target;if(auto code=target.find("code=");code!=std::string::npos)target.resize(code+5);
             if(auto t=target.find("/t/");t!=std::string::npos){auto end=target.find('/',t+3);target.replace(t+3,(end==std::string::npos?target.size():end)-t-3,"<ticket>");}
             // The answers that hand out a ticket or a token (a mod's notice token travels in a header, which is not written).
-            bool pass=false;for(const char* call:{"/coop/ticket","/coop/relay-token","/coop/notice-token"})pass=pass||target.find(call)!=std::string::npos;
+            bool pass=false;for(const char* call:{"/coop/ticket","/coop/relay-token","/coop/notice-token","/coop/dashboard-token"})pass=pass||target.find(call)!=std::string::npos;
             std::lock_guard<std::mutex> g(outLock);std::ofstream f(tracePath,std::ios::app);
             f<<nowSeconds()<<' '<<r.method<<' '<<target<<' '<<r.body.substr(0,4000)<<" -> "<<reply.status<<' '<<(pass?std::string("<pass>"):reply.body.substr(0,600))<<'\n';}
-        std::string out="HTTP/1.1 "+std::to_string(reply.status)+" "+reason(reply.status)+"\r\nContent-Type: application/json\r\nContent-Length: "+std::to_string(reply.body.size())+"\r\n"+(close?"Connection: close\r\n":"")+"\r\n"+reply.body;
+        std::string out="HTTP/1.1 "+std::to_string(reply.status)+" "+reason(reply.status)+"\r\nContent-Type: "+reply.contentType+"\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'none'\r\nContent-Length: "+std::to_string(reply.body.size())+"\r\n"+(close?"Connection: close\r\n":"")+"\r\n"+reply.body;
         if(!sendAll(s,out)||close)return;}
 }
 void setTimeouts(sock_t s,int seconds){
@@ -425,7 +426,13 @@ void serveRelay(sock_t s,world::RelayConfig config){
         }else if(ready<0)std::this_thread::sleep_for(std::chrono::milliseconds(1));
         now=nowMs();
         if(now>=relay.flushDue())relay.flush(now);
-        if(now>=nextTick){relay.tick(now);nextTick=now+250;if(relay.players())lastRequest=nowSeconds();}}
+        if(now>=nextTick){relay.tick(now);nextTick=now+250;if(relay.players())lastRequest=nowSeconds();
+            auto h=json::Value::object();const auto& stats=relay.stats();
+            h.set("enabled",true);h.set("players",int64_t(relay.players()));h.set("linked_players",int64_t(relay.remotePlayers()));
+            h.set("received",int64_t(stats.received));h.set("forwarded",int64_t(stats.forwarded));h.set("frames",int64_t(stats.frames));
+            h.set("frame_bytes",int64_t(stats.frameBytes));h.set("rate_dropped",int64_t(stats.rateDropped));
+            std::lock_guard<std::mutex> g(dashboardLock);dashboardRelay=std::move(h);}}
+
 }
 // --link-relay A.B.C.D:PORT, a linked server's relay.
 bool parseRelayAddress(const std::string& text,world::RelayAddress& out){
@@ -552,6 +559,8 @@ int main(int argc,char** argv){
     // This world's display name, saved with it (README, "Builder names").
     if(naming&&name!=w.name()){w.setName(name);save(w);}
     world::Front front(w,prefix,links);
+    front.dashboardHealth=[] {std::lock_guard<std::mutex> g(dashboardLock);auto h=json::Value::object();
+        h.set("connections",connections.load());h.set("relay",dashboardRelay);return h;};
     front.challenges=[&w](const std::string& m,const std::string& c,const std::string& b,const std::string& signer,int64_t now){
         auto r=world::challengesApi(w,challenges,m,c,b,signer,now);if(challenges.dirty())save(w);return r;};
     if(limits)gate=std::make_unique<world::Gate>(gateConfig);

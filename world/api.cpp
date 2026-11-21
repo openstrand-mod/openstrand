@@ -51,6 +51,7 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
                              "What you leave in a shared locker stays in your own world.";
     if(key=="stats")return value=="everyone"?"Players can see each other's server statistics.":"Each player sees only their own server statistics.";
     if(key=="chat")return value=="on"?"Players can talk here with text chat (Y in the game).":"Text chat is off on this server.";
+    if(key=="dashboard")return value=="players"?"Players may read the web dashboard.":value=="off"?"The web dashboard is off.":"Only the owner may read the web dashboard.";
     if(key=="map")return value=="on"?"Every player here is shown on the others' map, wherever they are, with the pins he puts on his map.":"Other players and their map pins are not shown on the map here.";
     if(key=="world")return value=="server"?"Only what is on this server stands in the world here. What your save holds is hidden while you play here, and stays in your save.":
                            "Your save's structures stay in the world here, with this server's added.";
