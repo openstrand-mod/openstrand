@@ -36,23 +36,24 @@ int main(){
     gate.mode(Mode::Activity);CHECK(!gate.capture(quiet,false,1000)&&gate.capture(loud,false,1020));
     CHECK(gate.capture(quiet,false,1219)&&!gate.capture(quiet,false,1220));gate.mode(Mode::Off);CHECK(!gate.capture(loud,true,1221));
     Mixer m(1,99);auto a=frame(2,1,1000),b=frame(2,2,1020);
-    CHECK(m.push(b,1030)&&m.push(a,1040));CHECK(!m.push(a,1040));CHECK(silent(m.render(1059)));
-    CHECK(m.render(1060)[0]==ds::g711::decode(a.audio[0]));CHECK(!m.push(a,1061));
-    CHECK(m.render(1080)[0]==ds::g711::decode(b.audio[0])&&silent(m.render(1100)));
-    CHECK(!m.push(frame(2,3,1020),1100));CHECK(!m.push(frame(2,4,0),1100));CHECK(!m.push(frame(2,5,1200),1100));
-    CHECK(!m.push(frame(1,1,1100),1100));auto wrong=frame(2,6,1100);wrong.session=100;CHECK(!m.push(wrong,1100));
+    const uint64_t J=JitterMs,T=1040+J;
+    CHECK(m.push(b,1030)&&m.push(a,1040));CHECK(!m.push(a,1040));CHECK(silent(m.render(1000+J-1)));
+    CHECK(m.render(1000+J)[0]==ds::g711::decode(a.audio[0]));CHECK(!m.push(a,1000+J+1));
+    CHECK(m.render(1020+J)[0]==ds::g711::decode(b.audio[0])&&silent(m.render(T)));
+    CHECK(!m.push(frame(2,3,1020),T));CHECK(!m.push(frame(2,4,0),T));CHECK(!m.push(frame(2,5,T+AheadMs+1),T));
+    CHECK(!m.push(frame(1,1,T),T));auto wrong=frame(2,6,T);wrong.session=100;CHECK(!m.push(wrong,T));
     // Late callback drops old frames rather than replaying a queue.
-    CHECK(m.push(frame(2,7,1120),1120)&&silent(m.render(1300)));
+    CHECK(m.push(frame(2,7,T+20),T+20)&&silent(m.render(T+20+J+FrameMs+20)));
     // New source stream resets its sequence; a delayed retired stream cannot replace it.
     auto restart=frame(2,0,1400);restart.stream=555;CHECK(m.push(restart,1400));
-    CHECK(!m.push(frame(2,8,1390),1400));CHECK(!silent(m.render(1460)));
+    CHECK(!m.push(frame(2,8,1390),1400));CHECK(!silent(m.render(1400+J)));
     // Sequence rollover and reordering across it.
     m.clear();CHECK(m.push(frame(2,0,1500),1500));CHECK(m.push(frame(2,0xffffffffu,1480),1500));
     CHECK(!m.push(frame(2,0xffffffffu,1480),1500));
     // Bounded talkers, bounded queues, mix attenuation and clipping.
     m.clear();for(size_t i=0;i<MaxTalkers;++i)CHECK(m.push(frame(2+i,1,2000,32000),2000));
-    CHECK(!m.push(frame(100,1,2000),2000)&&m.talkers()==MaxTalkers);CHECK(m.render(2060)[0]==32767);
-    m.clear();auto half=frame(2,1,3000);half.gain=32768;CHECK(m.push(half,3000));CHECK(std::abs(m.render(3060)[0]-5000)<100);
+    CHECK(!m.push(frame(100,1,2000),2000)&&m.talkers()==MaxTalkers);CHECK(m.render(2000+J)[0]==32767);
+    m.clear();auto half=frame(2,1,3000);half.gain=32768;CHECK(m.push(half,3000));CHECK(std::abs(m.render(3000+J)[0]-5000)<100);
     m.clear();for(size_t i=0;i<MaxFrames;++i)CHECK(m.push(frame(2,uint32_t(i),4000+i),4000));
     CHECK(!m.push(frame(2,17,4017),4000)&&m.queued()==MaxFrames);CHECK(silent(m.render(4300))&&m.talkers()==0);
     return failures?1:0;

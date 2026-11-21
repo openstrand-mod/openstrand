@@ -299,7 +299,8 @@ void VoiceWorker::update(const Settings& s, bool muted, bool deafened) {
 void VoiceWorker::stop() {
     if (stopEvent_) SetEvent(stopEvent_);
     if (thread_) {
-        WaitForSingleObject(thread_, 5000);
+        // The loop wakes at least every 10 ms; the thread uses this object, so never stop waiting.
+        WaitForSingleObject(thread_, INFINITE);
         CloseHandle(thread_);
         thread_ = nullptr;
     }
@@ -527,31 +528,35 @@ void VoiceWorker::run() {
             }
         }
 
-        // Render mixed audio on fixed 20 ms cadence into the WASAPI endpoint buffer.
+        // Render on the device's demand: keep about RenderTargetMs of audio queued, write only
+        // what the queue can fill (a short queue underruns the device instead of padding silence
+        // mid-stream), and restart the playout clock when it slips (a missed wakeup drops backlog).
         if (ren.open) {
             now = GetTickCount64();
-            // If a callback was missed by more than 40 ms, skip ahead rather than rendering backlog.
-            if (now > nextRenderAt + 40) {
+            if (renderClockSlipped(now, nextRenderAt)) {
                 nextRenderAt = now;
                 ren.resampler.reset();
             }
-            while (now >= nextRenderAt) {
-                auto mixed = client.renderFrame(nextRenderAt);
-                ren.resampler.pushFrame(mixed, 100); // volume already applied in Client::renderFrame
-                nextRenderAt += FrameMs;
-            }
             UINT32 padding = 0;
             HRESULT hr = ren.client->GetCurrentPadding(&padding);
-            if (SUCCEEDED(hr) && padding < ren.bufferFrames) {
-                UINT32 avail = ren.bufferFrames - padding;
-                BYTE* outBuf = nullptr;
-                hr = ren.render->GetBuffer(avail, &outBuf);
-                if (SUCCEEDED(hr) && outBuf) {
-                    if (ren.resampler.queuedSamples() == 0) {
-                        ren.render->ReleaseBuffer(avail, AUDCLNT_BUFFERFLAGS_SILENT);
-                    } else {
-                        ren.resampler.pull(outBuf, avail);
-                        ren.render->ReleaseBuffer(avail, 0);
+            if (SUCCEEDED(hr) && padding <= ren.bufferFrames) {
+                unsigned need = renderFramesNeeded(padding, ren.resampler.queuedSamples(),
+                                                   ren.resampler.format().sampleRate, RenderTargetMs);
+                while (need--) {
+                    // The mixer's due time is when the frame is queued (nextRenderAt runs ahead by the
+                    // device queue), so the jitter budget is not spent on the endpoint buffer.
+                    const uint64_t due = nextRenderAt > RenderTargetMs ? nextRenderAt - RenderTargetMs : 0;
+                    auto mixed = client.renderFrame(std::min(due, now));
+                    ren.resampler.pushFrame(mixed, 100); // volume already applied in Client::renderFrame
+                    nextRenderAt += FrameMs;
+                }
+                const size_t write = std::min<size_t>(ren.bufferFrames - padding, ren.resampler.readyFrames());
+                if (write > 0) {
+                    BYTE* outBuf = nullptr;
+                    hr = ren.render->GetBuffer(UINT32(write), &outBuf);
+                    if (SUCCEEDED(hr) && outBuf) {
+                        ren.resampler.pull(outBuf, write);
+                        ren.render->ReleaseBuffer(UINT32(write), 0);
                     }
                 }
             }

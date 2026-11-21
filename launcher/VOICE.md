@@ -59,11 +59,12 @@ MACed. Audio and tokens must never enter logs or diagnostics.
 `launcher/voice.*` provides the codec, a gate muted by default (PTT, or activity
 with RMS threshold 600 on signed 16-bit PCM and 200 ms release), and a mixer.
 The mixer takes authenticated server deliveries on the server clock, delays
-playback 60 ms, allows reordering within a bounded sequence window, rejects
+playback 120 ms after capture (two relay hops to a rented server over the
+internet plus clock-offset error; 60 ms left no room for that), allows reordering within a bounded sequence window, rejects
 self/session/replay/late packets, and buffers at most 32 speakers x 16 frames.
 Loss produces silence. Stream changes reset the decoder queue; retired streams
-with older stamps cannot replace the current stream. Render once every 20 ms;
-a missed callback discards the backlog. Gain is applied before saturating the
+with older stamps cannot replace the current stream. One frame is rendered per
+20 ms of playout time; a missed callback discards the backlog. Gain is applied before saturating the
 sum. The caller must filter the server's IP and port before parsing deliveries,
 map its monotonic clock to the server, and clear the mixer on mute/disconnect.
 The mixer does not infer authentication from the packet's fields.
@@ -113,7 +114,15 @@ or an explicitly checked codec field, never interpretation of an existing frame.
     and aggregates exact 160-sample (20 ms) frames; `reset()` discards all pending
     backlog on device discontinuity or reconnect.
   - `RenderResampler` upsamples 8 kHz mono mixed PCM to endpoint format with bounded
-    buffering and silence padding.
+    buffering. `readyFrames()` says how many endpoint frames the queue can fill;
+    the device layer writes only those, so a short queue becomes a device underrun
+    rather than silence inserted mid-stream.
+  - Playback is paced by the device's demand (`renderFramesNeeded`): the worker
+    keeps about 40 ms queued in the endpoint and the resampler, renders the mixer
+    frame due when it is queued (so the endpoint buffer does not eat the jitter
+    budget), and restarts the playout clock when it slips (`renderClockSlipped`:
+    a stalled device drops its backlog; drift between the device and tick clocks
+    costs one short glitch).
   - `Client` filters incoming datagrams strictly by the server's IPv4 address and
     UDP port, estimates server clock offset from timed `ATTACH`/`WELCOME` exchanges,
     repeats `ATTACH` every 500 ms, clears queues on 1500 ms timeout or `DETACH`,
@@ -149,8 +158,9 @@ stand-ins in `test_voice.py`, policy text/default checks, and 10 voice relay
 mutants (radius, sender echo, stale/replayed frames, authentication, rate,
 visibility, policy, position freshness, game epoch and endpoint). In `launcher/`,
 the same command runs `voice_test.cpp` (5 mutants), `voice_client_test.cpp`
-(8 mutants covering opt-in, server policy, settings default, anti-aliasing,
-backlog reset, remote source filter, attach timeout, and playback volume),
+(9 mutants covering opt-in, server policy, settings default, anti-aliasing,
+backlog reset, remote source filter, attach timeout, playback volume and
+playback underrun padding),
 `test_voice_client.py` (two real `ds::voice::Client` + resampler instances over
 UDP loopback against the built `coop-world` at 0 m, 15 m and 31 m), `STRAND_VOICE`
 in `test_mutants.py`, and MinGW compilation of `voice.o`, `voice_client.o`,

@@ -293,6 +293,32 @@ void RenderResampler::pushFrame(const Pcm& pcm, unsigned volumePercent) {
     }
 }
 
+size_t RenderResampler::readyFrames() const {
+    if (!configured_) return 0;
+    const size_t queued = queue_.size() - head_;
+#ifdef MUTANT_VOICE_RENDER_UNDERRUN
+    return size_t(double(queued) / step_); // counts the last sample as if it could be interpolated
+#else
+    if (queued < 2) return 0;
+    const double x = (double(queued) - 1.0 - phase_) / step_;
+    if (x <= 0.0) return 0;
+    return size_t(std::ceil(x - 1e-9));
+#endif
+}
+
+unsigned renderFramesNeeded(uint32_t deviceQueuedFrames, size_t resamplerQueued8k, uint32_t endpointRate, unsigned targetMs) {
+    if (endpointRate == 0) return 0;
+    const double bufferedMs = double(deviceQueuedFrames) * 1000.0 / double(endpointRate) + double(resamplerQueued8k) / 8.0;
+    if (bufferedMs >= double(targetMs)) return 0;
+    const double need = std::ceil((double(targetMs) - bufferedMs) / double(FrameMs));
+    return unsigned(std::min(need, 4.0));
+}
+
+bool renderClockSlipped(uint64_t localNowMs, uint64_t nextRenderAtMs) {
+    // Steady state: nextRenderAt runs about RenderTargetMs ahead of now.
+    return nextRenderAtMs + 2 * FrameMs < localNowMs || nextRenderAtMs > localNowMs + 3 * RenderTargetMs;
+}
+
 void RenderResampler::pull(void* outData, size_t frames) {
     if (!configured_ || !outData || frames == 0) return;
     const size_t stride = size_t(fmt_.channels) * bytesPerSample(fmt_.format);

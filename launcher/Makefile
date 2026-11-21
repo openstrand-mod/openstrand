@@ -81,6 +81,6 @@ voice-test: build/voice-test build/voice-client-test build/voice.o build/voice_c
 	./build/voice-client-test
 	python3 -B test_voice_client.py build/voice-client-test ../world/build/coop-world
 	python3 -B ../mod/mutants.py --sources "voice_test.cpp voice.cpp" --prefix build/mutant-voice- VOICE_JITTER_STALE VOICE_JITTER_CAP VOICE_JITTER_REPLAY VOICE_MUTE VOICE_WIRE_LENGTH && echo KILLED 5 voice launcher mutants
-	python3 -B ../mod/mutants.py --sources "voice_client_test.cpp voice_client.cpp voice.cpp" --prefix build/mutant-voice-client- VOICE_OPTIN VOICE_SERVER_OFF VOICE_SETTINGS_DEFAULT VOICE_ANTIALIAS VOICE_RESET_BACKLOG VOICE_CLIENT_SOURCE VOICE_CLIENT_TIMEOUT VOICE_VOLUME && echo KILLED 8 voice client mutants
+	python3 -B ../mod/mutants.py --sources "voice_client_test.cpp voice_client.cpp voice.cpp" --prefix build/mutant-voice-client- VOICE_OPTIN VOICE_SERVER_OFF VOICE_SETTINGS_DEFAULT VOICE_ANTIALIAS VOICE_RESET_BACKLOG VOICE_CLIENT_SOURCE VOICE_CLIENT_TIMEOUT VOICE_VOLUME VOICE_RENDER_UNDERRUN && echo KILLED 9 voice client mutants
 test: voice-test
 .PHONY: voice-test
