@@ -5410,7 +5410,7 @@ struct Runtime final:ds::Transport {
     // look this game's standing MULEs near its porter are sampled (enemyposes::Sampler); the enemy groups whose nearest
     // porter is this one are said through the relay (STEER), and the MULEs of the groups held elsewhere are walked to the
     // holder's places with the game's forced destination (mule_goal.h) and teleported only from groupmules::SnapM.
-    mod::groupmules::Authority muleAuthority;mod::enemyposes::Sampler muleSampler;mod::enemyposes::Corrector muleCorrector;
+    mod::groupmules::Authority muleAuthority;mod::enemyposes::Sampler muleSampler;mod::groupmules::Follower muleCorrector;
     std::map<uint64_t,uint64_t> muleSteered;std::map<std::string,uint64_t> muleRefusals;
     std::function<bool(uint64_t,const mod::enemyposes::Place&)> muleMove;bool muleMoveTried=false,muleNoted=false;
     uint64_t muleAt=0,muleSentAt=0,mulePorter=0,muleLogAt=0,muleSent=0,muleWrites=0,muleRefused=0,muleSnaps=0,muleSnapRefused=0;size_t muleFollowing=0;
@@ -5448,7 +5448,19 @@ struct Runtime final:ds::Transport {
             std::ostringstream o;o<<"MULEPOS follows "<<muleFollowing<<" group(s) held by others:";for(auto& [c,id]:plan.following)o<<" "<<cell(c)<<" by "<<id;o<<"\n";note(o.str().c_str());}
         std::vector<mod::enemyposes::Move> steer;
         for(auto at=muleSteered.begin();at!=muleSteered.end();)if(now>at->second+mod::enemyposes::SteerHoldMs)at=muleSteered.erase(at);else ++at;
-        auto moves=muleCorrector.decide(mules,plan.follow,here,now,false,&muleSteered,&steer,mod::groupmules::SnapM,mod::groupmules::SnapM);
+        std::optional<mod::groupmules::View> view;
+#ifdef MOD_FAKE_NETWORK
+        if(fakeCamera)view=mod::groupmules::View{fakeCamera->at,{fakeCamera->rot[3],fakeCamera->rot[4],fakeCamera->rot[5]}};
+#else
+        // Read the porter's camera afresh: no camera writes or HUD hook needed. A missing/incoherent camera forbids snaps.
+        auto camera=mod::spectate::findCamera(*sampler,anchor.entity,sampler->base+mod::spectate::CameraVtable);
+        uint8_t active=0,stillActive=0; // CameraEntity +0x388: this is the active camera, rather than another on the stack
+        if(camera&&sampler->read(camera+0x388,&active,1)&&active==1){auto p=mod::puppet::readEntityPose(*sampler,camera);
+            if(p.available&&p.coherent&&sampler->read(camera+0x388,&stillActive,1)&&stillActive==1
+                &&mod::spectate::verifyCamera(*sampler,anchor.entity,camera,sampler->base+mod::spectate::CameraVtable))
+                view=mod::groupmules::View{p.position,{p.rotation[3],p.rotation[4],p.rotation[5]}};}
+#endif
+        auto moves=muleCorrector.decide(mules,plan,here,now,muleSteered,steer,view);
         // The walk first: the MULE's own forced destination, a checked write and no call (mule_goal.h).
 #ifndef MOD_FAKE_NETWORK
         auto writable=mod::mulegoal::nativeWritable();auto poke=mod::mulegoal::nativePoke();

@@ -69,13 +69,15 @@ public:
     // The same for poses that are fresh already (group play, groupmules.h: the holders of the enemy groups), with the
     // error from which a MULE with a body is teleported (snapM; while it walks the error off, steerSnapM) given.
     std::vector<Move> decide(const std::vector<enemies::Mule>&,const std::vector<ds::EnemyPose>& poses,const std::array<double,3>& porter,uint64_t now,bool pull,
-                             const std::map<uint64_t,uint64_t>* steered,std::vector<Move>* steer,double snapM,double steerSnapM);
+                             const std::map<uint64_t,uint64_t>* steered,std::vector<Move>* steer,double snapM,double steerSnapM,
+                             const std::function<bool(const Move&)>& canSnap={});
     void forget(){seen_.clear();}
     uint64_t snaps() const {return snaps_;}
     uint64_t pulls() const {return pulls_;}
 private:
     std::vector<Move> decide(const std::vector<enemies::Mule>&,const ds::EnemyPose* poses,size_t count,const std::array<double,3>& porter,uint64_t now,bool pull,
-                             const std::map<uint64_t,uint64_t>* steered,std::vector<Move>* steer,double snapM,double steerSnapM);
+                             const std::map<uint64_t,uint64_t>* steered,std::vector<Move>* steer,double snapM,double steerSnapM,
+                             const std::function<bool(const Move&)>& canSnap={});
     struct Seen { std::array<double,3> position{},before{}; uint64_t at=0,farSince=0,movedAt=0; bool fast=false,wasFar=false,moved=false,judged=false; unsigned stuck=0; };
     std::map<uint64_t,Seen> seen_;uint64_t snaps_=0,pulls_=0;
 };
