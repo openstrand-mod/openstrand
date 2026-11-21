@@ -159,7 +159,19 @@ std::optional<bool> hasComponent(const discovery::Sampler& s,uint64_t entity,uin
     }
     return false;
 }
-std::vector<uint64_t> plainCameras(const discovery::Sampler& s,const std::vector<uint64_t>& stack,uint64_t cameraVtable,uint64_t thirdPersonType){
+std::optional<bool> hasAnyComponent(const discovery::Sampler& s,uint64_t entity,const std::vector<uint64_t>& typeRecords){
+    bool unknown=false;
+    for(size_t i=0;i<typeRecords.size();++i){
+#ifdef MUTANT_SPECTATE_THIRD_DS
+        if(i)break;   // the base record only
+#endif
+        auto r=hasComponent(s,entity,typeRecords[i]);
+        if(!r)unknown=true;else if(*r)return true;
+    }
+    if(unknown||typeRecords.empty())return std::nullopt;
+    return false;
+}
+std::vector<uint64_t> plainCameras(const discovery::Sampler& s,const std::vector<uint64_t>& stack,uint64_t cameraVtable,const std::vector<uint64_t>& thirdPersonTypes){
     std::vector<uint64_t> out;
     if(stack.empty())return out;
     for(auto it=stack.rbegin();it!=stack.rend();++it){
@@ -174,7 +186,7 @@ std::vector<uint64_t> plainCameras(const discovery::Sampler& s,const std::vector
 #ifndef MUTANT_SPECTATE_TEMPLATE_PARENT
         if(!s.read(*it+puppet::ParentOffset,&parent,8)||parent!=0)continue;
 #endif
-        auto third=hasComponent(s,*it,thirdPersonType);
+        auto third=hasAnyComponent(s,*it,thirdPersonTypes);
         if(third&&!*third)out.push_back(*it);
     }
     return out;
@@ -751,7 +763,7 @@ StackApi nativeStackApi(discovery::Sampler& s,std::function<bool()> gameThread){
     // third-person component's type record names its class.
     uint64_t g=0;
     if(!q(s,s.base+CameraVtable,g)||g!=s.base+0x242daf0||!q(s,s.base+CameraResourceVtable,g)||g!=s.base+0x2429c60
-       ||!q(s,s.base+ThirdPersonType+0x40,g)||g!=s.base+0x3f2b0d8)
+       ||!q(s,s.base+ThirdPersonType+0x40,g)||g!=s.base+0x3f2b0d8||!q(s,s.base+DSThirdPersonType+0x40,g)||g!=s.base+0x3d66f80)
         throw std::runtime_error("camera stack classes differ from pinned image");
     using ActivateFn=void(*)(uint64_t,uint64_t,float,int,int);
     using DeactivateFn=void(*)(uint64_t,uint64_t,float,int);
@@ -762,7 +774,8 @@ StackApi nativeStackApi(discovery::Sampler& s,std::function<bool()> gameThread){
     auto made=std::make_shared<puppet::Api>(puppet::nativeApi(s));
     struct Mine{uint64_t camera=0,resourceRef=0;};auto mine=std::make_shared<Mine>();
     auto* sp=&s;
-    const uint64_t slot=s.base+PlayerManagerSlot,camVt=s.base+CameraVtable,resVt=s.base+CameraResourceVtable,third=s.base+ThirdPersonType;
+    const uint64_t slot=s.base+PlayerManagerSlot,camVt=s.base+CameraVtable,resVt=s.base+CameraResourceVtable,third0=s.base+ThirdPersonType,third1=s.base+DSThirdPersonType;
+    const std::vector<uint64_t> third={third0,third1};
     StackApi api;
     api.player=[sp,slot](uint64_t porter){return findPlayer(*sp,slot,porter);};
     api.live=[sp,slot](uint64_t player){return playerLive(*sp,slot,player);};
@@ -780,8 +793,8 @@ StackApi nativeStackApi(discovery::Sampler& s,std::function<bool()> gameThread){
             uint64_t cam=0;
             try{cam=made->create(res,at);}catch(const std::exception&){cam=0;}
             if(!cam)continue;
-            uint64_t cvt=0,ref=0;uint8_t mode=0xff;auto third0=hasComponent(*sp,cam,third);
-            if(q(*sp,cam,cvt)&&cvt==camVt&&q(*sp,cam+0x58,ref)&&ref&&sp->read(cam+CameraModeOffset,&mode,1)&&mode==0&&third0&&!*third0){
+            uint64_t cvt=0,ref=0;uint8_t mode=0xff;auto thirdOn=hasAnyComponent(*sp,cam,third);
+            if(q(*sp,cam,cvt)&&cvt==camVt&&q(*sp,cam+0x58,ref)&&ref&&sp->read(cam+CameraModeOffset,&mode,1)&&mode==0&&thirdOn&&!*thirdOn){
                 *mine={cam,ref};return cam;}
             try{made->remove(cam);}catch(const std::exception&){}
         }

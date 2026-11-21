@@ -345,17 +345,30 @@ int main(){
         CHECK(hasComponent(s,camA,third)==std::optional<bool>(false));
         CHECK(hasComponent(s,camB,third)==std::optional<bool>(true));
         g.put<uint16_t>(0xa000,0xffff);CHECK(!hasComponent(s,camA,third));g.put<uint16_t>(0xa000,0x40);
-        CHECK(plainCameras(s,{camA,camB,camC},camVt,third)==std::vector<uint64_t>{camA});
-        CHECK(plainCameras(s,{camB},camVt,third).empty());
+        CHECK(plainCameras(s,{camA,camB,camC},camVt,{third})==std::vector<uint64_t>{camA});
+        CHECK(plainCameras(s,{camB},camVt,{third}).empty());
+        // Live gn68: the porter's camera carries the DS subclass (id 6445) while the base record says 6592, both range 0.
+        // Both records are checked (kills MUTANT_SPECTATE_THIRD_DS).
+        {
+            const uint64_t base=B+0xa010,ds=B+0xa020;
+            g.put<uint16_t>(0xa010,6592);g.put<uint16_t>(0xa012,0);g.put<uint16_t>(0xa020,6445);g.put<uint16_t>(0xa022,0);
+            table(camA,{6445,6487,6664});
+            CHECK(hasComponent(s,camA,base)==std::optional<bool>(false));
+            CHECK(hasAnyComponent(s,camA,{base,ds})==std::optional<bool>(true));
+            CHECK(plainCameras(s,{camA,camC},camVt,{base,ds}).empty());
+            table(camA,{5,9});
+            CHECK(hasAnyComponent(s,camA,{base,ds})==std::optional<bool>(false));
+            g.put<uint16_t>(0xa020,0xffff);CHECK(!hasAnyComponent(s,camA,{base,ds}));g.put<uint16_t>(0xa020,6445);
+        }
         // Live 2026-11-22: the stack held only the porter's camera (the top, a child of the porter, its type table
         // without the third-person id). Copying it crashed the game. The top is never a template (kills
         // MUTANT_SPECTATE_TEMPLATE_TOP), nor a camera with a parent (kills MUTANT_SPECTATE_TEMPLATE_PARENT).
-        CHECK(plainCameras(s,{camA},camVt,third).empty());
-        CHECK(plainCameras(s,{camC,camA},camVt,third).empty());
+        CHECK(plainCameras(s,{camA},camVt,{third}).empty());
+        CHECK(plainCameras(s,{camC,camA},camVt,{third}).empty());
         g.put<uint64_t>(0x9070,porter);
-        CHECK(plainCameras(s,{camA,camC},camVt,third).empty());
+        CHECK(plainCameras(s,{camA,camC},camVt,{third}).empty());
         g.put<uint64_t>(0x9070,0);
-        CHECK(plainCameras(s,{camA,camC},camVt,third)==std::vector<uint64_t>{camA});
+        CHECK(plainCameras(s,{camA,camC},camVt,{third})==std::vector<uint64_t>{camA});
     }
 
     // 8. The camera-stack route: one camera pushed for the watch, written behind the body, popped exactly once on every

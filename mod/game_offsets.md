@@ -8559,6 +8559,24 @@ was called and no game ran. This is the route `mod/spectate.h` now takes (`Stack
   Whether the third-person component is in the camera's type table at all is **unknown** (the id table read may be
   wrong, or the component may be found elsewhere); the live kit should dump the porter camera's components
   (`+0x90` count, `+0x98` pointers, each one's vtable) and `Player + 0x180`.
+- **Live probe (2026-11-22, gn68, read only, before any watch and again with the pause menu open: identical):** the stack
+  held one camera, the porter's (`CameraEntity`, mode 2, parent = the porter); `Player + 0x180` was 0 (no game camera
+  of the player's own). The porter camera's 9 components: `DSThirdPersonPlayerCameraComponent` (vtable `0x3d6edd0`),
+  `VegetationCollisionComponent`, `AttachedLightsComponent`, `SceneComponent`, `SoundComponent`,
+  `QueryTriggersComponent` and three `EffectComponent`; its type-id table (count `+0xa0`, ids `+0xa8`, layout confirmed)
+  holds `6445, 6487, 6664, 6721, 6735, 6795, 6806 x3`. Run-time ids: `DSThirdPersonPlayerCameraComponent` (record
+  `0x4bb25e0`, name `0x3d66f80`) 6445, `ThirdPersonPlayerCameraComponent` (`0x4e99d50`) 6592, **both range 0**: a check
+  against the base record alone never matches the porter's camera, which is why the first version took it for plain.
+  The mod now checks both records. With no camera to copy the route refuses ("no plain camera to copy").
+- **A camera without a resource is not possible through the game's creators (static, 2026-11-22).** The post-create
+  step every creator runs, the export included (`0x234f3e0`), resolves the resource from `entity + 0x58` (`0x1dde990`)
+  and adds its component count (`add ebx, [resource + 0x90]` at `0x234f500`) without a null check; it rebuilds the
+  entity's component list from the resource and sets flag `0x40000`. A bare `CameraEntity` (constructor `0x242b2f0`)
+  would fault there, and skipping the step leaves an entity the world add and update were not written for. Not built.
+- **Next lead:** the DS porter's parameter block (`porter + 0x510`, read throughout the DS player code) holds a
+  `CameraEntityResource` at `+0x320` that `0x269f540` uses to make a child camera of the porter's camera (parented to
+  `[owner + 0x270]`). Whether its component resources (`resource + 0x90` count, `+0x98`) avoid the DS third-person
+  component and the other parent-needing components is **unknown**: the kit's camera probe reads it.
 - **Suspending the porter camera's third-person update instead (static, 2026-11-22): no gate found.**
   - `component + 0x211` is not an enable flag: the component's compute step `0x36e52b0` sets it to 1 on every run
     (first instruction after the prologue) and the next update `0x36d5f20` commits the computed transform through
