@@ -347,6 +347,21 @@ int main(){
         g.put<uint16_t>(0xa000,0xffff);CHECK(!hasComponent(s,camA,third));g.put<uint16_t>(0xa000,0x40);
         CHECK(plainCameras(s,{camA,camB,camC},camVt,{third})==std::vector<uint64_t>{camA});
         CHECK(plainCameras(s,{camB},camVt,{third}).empty());
+        // Camera resources (the system assets' one, live): exact class, component resources without a third-person one
+        // (kills MUTANT_SPECTATE_RESOURCE_THIRD). gn72: the porter camera's resource lists the DS third-person resource.
+        {
+            const uint64_t res=B+0xb000,resVt=B+0xff20,tpVt=B+0xff28,dsVt=B+0xff30,sceneVt=B+0xff38,list=B+0xb100;
+            const uint64_t scene=B+0xb200,ds=B+0xb300;
+            g.put<uint64_t>(0xb000,resVt);g.put<int32_t>(0xb090,1);g.put<uint64_t>(0xb098,list);g.put<uint64_t>(0xb100,scene);
+            g.put<uint64_t>(0xb200,sceneVt);g.put<uint64_t>(0xb300,dsVt);
+            CHECK(plainResource(s,res,resVt,{tpVt,dsVt}));
+            CHECK(!plainResource(s,res,B+0xff40,{tpVt,dsVt}));                // another resource class
+            g.put<int32_t>(0xb090,2);g.put<uint64_t>(0xb108,ds);             // + the DS third-person resource
+            CHECK(!plainResource(s,res,resVt,{tpVt,dsVt}));
+            g.put<uint64_t>(0xb108,0);CHECK(!plainResource(s,res,resVt,{tpVt,dsVt}));   // unreadable entry
+            g.put<int32_t>(0xb090,0);CHECK(plainResource(s,res,resVt,{tpVt,dsVt}));
+            g.put<int32_t>(0xb090,65);CHECK(!plainResource(s,res,resVt,{tpVt,dsVt}));
+        }
         // Live gn68: the porter's camera carries the DS subclass (id 6445) while the base record says 6592, both range 0.
         // Both records are checked (kills MUTANT_SPECTATE_THIRD_DS).
         {

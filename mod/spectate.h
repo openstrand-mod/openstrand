@@ -107,6 +107,14 @@ constexpr uint64_t ThirdPersonType=0x4e99d50;       // ThirdPersonPlayerCameraCo
 // check against the base record alone never matches it: both records are checked.
 constexpr uint64_t DSThirdPersonType=0x4bb25e0;     // DSThirdPersonPlayerCameraComponent type record
 constexpr uint64_t ComponentIdCount=0xa0,ComponentIds=0xa8;   // entity component type table (lookup 0x22b2a60)
+// The camera resource the game keeps in its system assets: GameLibSystemAssets (vtable 0x3f50638), looked up by type
+// (0x1a980e0) at PlayerGame setup and kept in *(image + 0x7c309a8); +0xc8 is a CameraEntityResource from which the game
+// itself makes an unparented camera (0x3643114, 0x3644320: 0x242c990, 0x234f3e0, world add, no parent).
+constexpr uint64_t SystemAssetsSlot=0x7c309a8,SystemAssetsVtable=0x3f50638,SystemAssetsCamera=0xc8;
+// A resource's component resources (i32 count +0x90, pointers +0x98; the creator's post-step 0x234f3e0 builds the
+// entity's components from them). The third-person ones (base 0x3f2d478, DS 0x3d5e460) must not be among them.
+constexpr uint64_t ResourceComponentCount=0x90,ResourceComponents=0x98;
+constexpr uint64_t ThirdPersonResourceVtable=0x3f2d478,DSThirdPersonResourceVtable=0x3d5e460;
 constexpr uint64_t CameraModeOffset=0x39c;          // 2 for the game's own player cameras (0x242c990), 0 for the mod's
 constexpr uint64_t ActivateCameraRva=0x23c3070,DeactivateCameraRva=0x23c4b30;
 
@@ -123,6 +131,9 @@ std::optional<std::vector<uint64_t>> readStack(const discovery::Sampler&,uint64_
 std::optional<bool> hasComponent(const discovery::Sampler&,uint64_t entity,uint64_t typeRecord);
 // Any of the records: true when one matches, nullopt when none matches and one was unreadable.
 std::optional<bool> hasAnyComponent(const discovery::Sampler&,uint64_t entity,const std::vector<uint64_t>& typeRecords);
+// A camera resource a camera may be made from: exactly `resourceVtable`, a readable component-resource list of at most 64
+// entries, none of them of a `forbidden` vtable (the third-person component resources).
+bool plainResource(const discovery::Sampler&,uint64_t resource,uint64_t resourceVtable,const std::vector<uint64_t>& forbidden);
 // Cameras on the stack whose resource may be copied, top first: exact CameraEntity class, below the top (never the
 // camera shown), no parent entity (+0x70 == 0: never the porter's camera, a child of DSPlayerEntity) and known to lack
 // the third-person component. Empty: the route refuses before any game call ("no plain camera to copy").

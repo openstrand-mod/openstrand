@@ -8592,6 +8592,17 @@ was called and no game ran. This is the route `mod/spectate.h` now takes (`Stack
   needs a parent entity, or a reviewed way to make a resource object of the game's own (a static pass on the RTTI
   factory `0x1a8eee0` and the streaming manager's `+0x18` for an object not loaded from a file). The mod therefore
   refuses the watch before any game call; the roster's watch then shows the map marker.
+- **A camera resource the game keeps loaded (static, 2026-11-22, after gn72):** `GameLibSystemAssets` (type record
+  `0x4ef1760`, vtable `0x3f50638`, slot 0 getter `0x37cc350`) is looked up by type (`0x1a980e0`) during PlayerGame setup
+  (`0x2630a06`) and kept in `*(image + 0x7c309a8)` (cleared at `0x262864a`). Its `+0xc8` is a `CameraEntityResource` from
+  which the game itself makes a camera with **no parent**: `0x3643114` and `0x3644320` (a menu/UI system, object field
+  `+0x158`) call `0x242c990(resource, 1)`, `0x234f3e0(camera, 0)` and the world add with `(0, 0, 0)`, and never
+  `0x235e990`. Its component resources are **unknown** statically (the kit probe reads them). The mod now tries it after
+  the stack's plain cameras: it is accepted only with the `CameraEntityResource` class and a component-resource list
+  (`+0x90` i32 count, at most 64, `+0x98` pointers) holding neither third-person resource (`ThirdPersonPlayerCameraComponentResource`
+  vtable `0x3f2d478`, getter `0x36abab0`; `DSThirdPersonPlayerCameraComponentResource` `0x3d5e460`, getter `0x26471f0`);
+  the camera made from it must have the `CameraEntity` class, mode 0, neither third-person type id and **no parent**.
+  Photo Mode pushes no camera of its own: its enable (`0x362a7a0`) drives the porter camera's third-person component.
 - **Suspending the porter camera's third-person update instead (static, 2026-11-22): no gate found.**
   - `component + 0x211` is not an enable flag: the component's compute step `0x36e52b0` sets it to 1 on every run
     (first instruction after the prologue) and the next update `0x36d5f20` commits the computed transform through
