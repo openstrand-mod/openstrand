@@ -4,8 +4,8 @@
 // of a 128 m grid they stand in (ds::broadcast::steerCell): an enemy group. For each group one game, its authority, says
 // where its MULEs are, about twice a second, through the relay (core/broadcast.h STEER, types 106 and 107) to the players
 // near; the other games walk their own MULE with the same locator UUID there with the game's forced destination
-// (mule_goal.h), the way the two-player experiment `enemy_position_goal` does, and teleport it (enemy_poses.h) only when
-// it is SnapM or more off.
+// (mule_goal.h), the way the two-player experiment `enemy_position_goal` does, and teleport it (enemy_poses.h) when it
+// is SteerSnapM or more off while it walks, SnapM or more off when it does not take the walk.
 //
 // Who holds a group: the game whose porter is nearest the cell's centre (flat), decided by each game from what the
 // holders say, with nothing else on the wire. Only a holder sends; each STEER says the holder's distance to the centre
@@ -14,7 +14,14 @@
 // hand it back and forth). Two holders of one group (both took it at once, or a hand-off) settle it at the next STEER:
 // the nearer keeps it (decimetres as on the wire, the lower player id on a tie) and the other lets it go. A holder whose
 // porter has no MULE of that group near any more lets it go; a holder that says nothing for ClaimStaleMs holds nothing,
-// and its poses move nothing after PoseStaleMs. A game never moves a MULE of a group it holds, or one it says itself.
+// and its poses move nothing after PoseStaleMs. A game never moves a MULE it says itself.
+//
+// One MULE, one voice. A MULE that stands on the two sides of a cell's edge in two games (live: the edge x = 1408 ran
+// through a camp, each of two porters 8 m apart held one side) would be said by both holders, or by neither. So a
+// holder also says the MULEs near it that stand in a group held elsewhere here when no holder says them from the
+// group they stand in there (it puts them in its nearest group), and a MULE said by two holders is the better claim's
+// (one said from the group it stands in first, then the distance of the group it is said in, then the lower id, as for
+// a group): the other game follows it.
 //
 // No game, socket or clock here: the mod hands in what it heard, its sample of MULEs (enemyposes::Sampler) and its
 // porter's place, and does what the plan says. Herd is a game without the game for the fake world's tests.
@@ -35,7 +42,21 @@ constexpr uint64_t SendMs=500;          // a holder's STEER at most this often (
 constexpr uint64_t ClaimStaleMs=1500;   // a holder silent this long holds nothing (three STEERs lost)
 constexpr uint64_t PoseStaleMs=1000;    // a holder's poses older than this move nothing (ds::EnemyStaleMs)
 constexpr double HandoffM=15;           // a game takes a held group only when this much nearer its centre than the holder
-constexpr double SnapM=15;              // a MULE with a body is teleported from this error; below it, it walks there
+// A MULE with a body walks to the holder's place (the forced destination) and is teleported only from an error of
+// SteerSnapM while it takes the walk; one that does not take it (it stands in a wait step: live, a copy stood 4.5 to
+// 13 m from the holder's for half a minute, 77 writes refused) is teleported from SnapM, as in two-player play
+// (enemy_poses.h). Live, a walking copy trailed the holder's 5 to 9 m once the camp was alarmed: the forced walk is
+// slower than the holder's MULE, so a lag that big does not close by walking.
+#ifndef MUTANT_GROUPMULES_STANDSNAP
+constexpr double SnapM=4;
+#else
+constexpr double SnapM=10;
+#endif
+#ifndef MUTANT_GROUPMULES_STEERSNAP
+constexpr double SteerSnapM=10;
+#else
+constexpr double SteerSnapM=15;
+#endif
 using Cell=std::pair<int32_t,int32_t>;
 // The flat distance from a place (the game's axes) to a cell's centre, in decimetres as the wire carries it.
 uint16_t decimetres(const std::array<double,3>& at,const Cell&);
@@ -72,6 +93,7 @@ class Herd {
 public:
     static constexpr double WalkMps=1.5;
     void set(uint64_t key,const std::array<double,3>& at,bool standing=true);
+    void waits(uint64_t key,bool);                       // it stands in a wait step: the forced destination is refused
     std::vector<enemies::Mule> mules() const;            // as enemies::readMules gives them: each with a body (LOD 2)
     bool steer(uint64_t key,const std::array<double,3>& to);
     bool teleport(uint64_t key,const std::array<double,3>& to);
@@ -79,7 +101,7 @@ public:
     std::optional<std::array<double,3>> at(uint64_t key) const;
     uint64_t steers=0,teleports=0;
 private:
-    struct One { std::array<double,3> at{}; bool standing=true; std::optional<std::array<double,3>> to; };
+    struct One { std::array<double,3> at{}; bool standing=true,waits=false; std::optional<std::array<double,3>> to; };
     std::map<uint64_t,One> mules_;uint64_t walked_=0;
 };
 }

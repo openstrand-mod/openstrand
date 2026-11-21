@@ -5409,11 +5409,13 @@ struct Runtime final:ds::Transport {
     // --- MULEs in the same place in group play (groupmules.h): opt-in group_enemy_positions, with group_enemies. Every
     // look this game's standing MULEs near its porter are sampled (enemyposes::Sampler); the enemy groups whose nearest
     // porter is this one are said through the relay (STEER), and the MULEs of the groups held elsewhere are walked to the
-    // holder's places with the game's forced destination (mule_goal.h) and teleported only from groupmules::SnapM.
+    // holder's places with the game's forced destination (mule_goal.h) and teleported from groupmules::SteerSnapM while
+    // they walk, from groupmules::SnapM when they do not take the walk.
     mod::groupmules::Authority muleAuthority;mod::enemyposes::Sampler muleSampler;mod::enemyposes::Corrector muleCorrector;
     std::map<uint64_t,uint64_t> muleSteered;std::map<std::string,uint64_t> muleRefusals;
     std::function<bool(uint64_t,const mod::enemyposes::Place&)> muleMove;bool muleMoveTried=false,muleNoted=false;
     uint64_t muleAt=0,muleSentAt=0,mulePorter=0,muleLogAt=0,muleSent=0,muleWrites=0,muleRefused=0,muleSnaps=0,muleSnapRefused=0;size_t muleFollowing=0;
+    std::vector<double> muleErrors;   // since the last summary: each look, how far each followed MULE with a body is from the holder's
 #ifdef MOD_FAKE_NETWORK
     mod::groupmules::Herd fakeHerd;   // the fake world's MULEs (mod_test_mule_*)
 #endif
@@ -5448,7 +5450,11 @@ struct Runtime final:ds::Transport {
             std::ostringstream o;o<<"MULEPOS follows "<<muleFollowing<<" group(s) held by others:";for(auto& [c,id]:plan.following)o<<" "<<cell(c)<<" by "<<id;o<<"\n";note(o.str().c_str());}
         std::vector<mod::enemyposes::Move> steer;
         for(auto at=muleSteered.begin();at!=muleSteered.end();)if(now>at->second+mod::enemyposes::SteerHoldMs)at=muleSteered.erase(at);else ++at;
-        auto moves=muleCorrector.decide(mules,plan.follow,here,now,false,&muleSteered,&steer,mod::groupmules::SnapM,mod::groupmules::SnapM);
+        auto moves=muleCorrector.decide(mules,plan.follow,here,now,false,&muleSteered,&steer,mod::groupmules::SnapM,mod::groupmules::SteerSnapM);
+        for(auto& p:plan.follow)if(!(p.flags&mod::enemyposes::Fast))for(auto& m:mules)if(mod::enemies::key(m.uuid)==p.key){   // riders are each game's own
+            double d=std::hypot(m.position[0]-p.position[0],m.position[1]-p.position[1],m.position[2]-p.position[2]);
+            if(m.lod==2&&!m.rides&&mod::enemies::condition(m.state,m.flags)==mod::enemies::Up&&d<mod::enemyposes::MaxErrorM&&std::hypot(m.position[0]-here[0],m.position[1]-here[1],m.position[2]-here[2])>=mod::enemyposes::ReachM)muleErrors.push_back(d);
+            break;}
         // The walk first: the MULE's own forced destination, a checked write and no call (mule_goal.h).
 #ifndef MOD_FAKE_NETWORK
         auto writable=mod::mulegoal::nativeWritable();auto poke=mod::mulegoal::nativePoke();
@@ -5481,6 +5487,8 @@ struct Runtime final:ds::Transport {
             muleLogAt=now+10000;auto& k=muleAuthority.counters();auto& c=client.counters();
             std::ostringstream o;o<<"MULEPOS holds "<<muleAuthority.held()<<" follows "<<muleFollowing<<" sent "<<c.steers<<" ("<<c.steerBytes<<" bytes) heard "<<c.steered<<" ("<<c.steeredBytes<<" bytes) walks "<<muleWrites
              <<" refused "<<muleRefused<<" teleports "<<muleSnaps<<" taken "<<k.taken<<" lost "<<k.lost<<" released "<<k.released;
+            if(!muleErrors.empty()){std::sort(muleErrors.begin(),muleErrors.end());
+                o<<" error median "<<muleErrors[muleErrors.size()/2]<<" m max "<<muleErrors.back()<<" m ("<<muleErrors.size()<<" samples)";muleErrors.clear();}
             for(auto& r:muleRefusals)o<<"; "<<r.first<<" "<<r.second;
             o<<"\n";note(o.str().c_str());}
     }

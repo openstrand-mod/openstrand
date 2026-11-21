@@ -1604,7 +1604,7 @@ the real `coop-world`, with mutant builds `fake-storyboss-settings.so`, `fake-st
 `fake-storyboss-echo.so`), `unit.cpp` (`CONFIG_GROUP_BOSSES`), and `world/fight_test.cpp` (`RELAY_STORYBOSS_MERGE`).
 Not run with a game.
 
-## MULEs in the same place in group play (`group_enemy_positions`, off by default; built 2026-11-21, not run in a game)
+## MULEs in the same place in group play (`group_enemy_positions`, off by default; built 2026-11-21, run live 2026-11-22)
 
 `group_enemies` shares who is down and which camp is alarmed; each game still walks its own MULEs, so two players raiding
 one camp saw its MULEs in different places. With `group_enemy_positions` (needs `group_enemies`, `relay_mode`
@@ -1621,24 +1621,44 @@ one camp saw its MULEs in different places. With `group_enemy_positions` (needs 
   is 15 m nearer the centre than the holder's (the hand-off's hysteresis). Two holders settle it at the next STEER: the
   nearer keeps it, the lower player id on a tie. A holder lets a group go when none of its MULEs is near any more, and
   holds nothing once silent for 1.5 s. Nobody near: nothing is sent.
+- **One MULE, one voice.** Live, the edge of two cells (x = 1408) ran through the camp and each of two porters 8 m apart
+  held one side; a MULE that patrols across the edge stood on one side in one game and on the other side in the other,
+  so both holders said it (and neither followed) or neither did (and nobody corrected it: 17 to 22 m apart for a
+  quarter of a minute). Now a holder also says the MULEs near it that stand in a group held elsewhere here when no
+  holder says them from the group they stand in there (in its own nearest group: the wire's poses need not stand in
+  their group's cell), and a MULE that two holders say is the better claim's (one said from the group it stands in
+  first, then the distance of the group it is said in, then the lower id): the other game follows it like any other.
 - **The others follow.** For each group held elsewhere, the MULEs with the same key walk to the holder's places with the
   game's own forced destination (`mule_goal.h` steer, the write `enemy_position_goal` makes), and are teleported with the
-  MULE actor's own teleport only from 15 m off (`groupmules::SnapM`); a MULE without a body here is simply put there.
-  Below 0.75 m nothing is done; a MULE within 3 m of this porter, one down, one that rides or runs like a vehicle is
-  left alone (enemy_poses.h Corrector, the same rules). A game never moves a MULE of a group it holds, or one it says
-  itself. A holder's poses older than a second move nothing.
+  MULE actor's own teleport from 10 m off while they take the walk (`groupmules::SteerSnapM`) and from 4 m off when
+  they do not (`groupmules::SnapM`: a MULE that stands in a wait step refuses the forced destination; live, one stood
+  4.5 to 13 m from the holder's for half a minute with 77 refusals under the earlier 15 m for both), after 0.3 s and at
+  most every 2 s; a MULE without a body here is simply put there. Live, a walking copy trailed the holder's 5 to 9 m
+  once the camp was alarmed (the forced walk is slower than an alarmed MULE), so a lag of 10 m is put right by a
+  teleport. Below 0.75 m nothing is done; a MULE within 3 m of this porter, one down, one that rides or runs like a
+  vehicle is left alone (enemy_poses.h Corrector, the same rules). A game never moves a MULE it says itself. A holder's
+  poses older than a second move nothing.
 - **Bytes.** A STEER is 24 bytes, 12 a group and 22 a MULE: a camp of 12 MULEs costs its holder about 600 bytes a
   second up and each other player near the same down; nobody else sends anything for it (`groupmules_test.cpp` budget,
   `../world/broadcast_test.cpp` steerBudget; 10 players at one camp: one sender).
 
-Log lines `MULEPOS` (holds, gives up, lets go, follows, sent walking, teleported, a summary every 10 s with the bytes);
-status `group_mules`. Tests: `groupmules_test.cpp` (holders, hand-off, ties, silence, cells, the budget, teleports, the
-fake herd; mutants TIE, STALE, RELEASE, KEEP, HANDOFF, OWN), `test_mules_group.py` (three copies of the real mod in the
+Log lines `MULEPOS` (holds, gives up, lets go, follows, sent walking, teleported, a summary every 10 s with the bytes
+and, while it follows, `error median M m max X m (N samples)`: at each look, how far each followed MULE with a body is
+from the holder's newest pose, riders and the ones within 3 m left out; this is the number to judge a live run by, as
+it does not depend on reading two games at the same moment); status `group_mules`. Tests: `groupmules_test.cpp`
+(holders, hand-off, ties, silence, cells, the edge through a camp, a late holder, the budget, teleports, a standing copy, a copy
+behind a running MULE, the fake herd; mutants TIE, STALE, RELEASE, KEEP, HANDOFF, OWN, ORPHAN, REGULAR, STANDSNAP, STEERSNAP),
+`test_mules_group.py` (three copies of the real mod in the
 fake world through the real `coop-world`: Bob's copies walk to Ann's places and the one 30 m off is teleported, Ann's
 and a far player's never move, the hand-off when Bob comes nearer, the bytes; mutant build `fake-groupmules-keep.so`);
 config mutant CONFIG_GROUP_ENEMY_POSITIONS. Not in the launcher's group config. Not done: truck patrols (riders are left
-to each game), a MULE that stands in a wait step refuses the forced destination and is only teleported from 15 m, what
-the MULEs do when they arrive, fights hand to hand (each game's own), and whether the cells split a real camp badly.
+to each game), a MULE that stands in a wait step cannot be made to walk (it is teleported from 4 m instead), what the
+MULEs do when they arrive, a MULE that runs at this porter in this game is put back every 2 s like a standing one,
+fights hand to hand (each game's own), and the walk's speed (an alarmed MULE runs; the forced walk does not).
+
+Live 2026-11-22, two copies 8 m apart about 60 m from the camp at 1437,216 (the smoke's paired reads, eight rounds):
+the same MULEs in both games, one holder per group the whole run, the forced destinations taken (6 refusals in 40 s);
+the two followed MULEs 0.6 to 14 m apart, median about 5 m, before the edge and snap changes above.
 
 ## Boss Battle replays together (`group_replays`, with `group_enemies`; built without a game, 2026-11-20)
 
