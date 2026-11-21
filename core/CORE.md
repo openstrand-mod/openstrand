@@ -730,8 +730,8 @@ which passes a ping to the players near who are shown him and a like to the one 
 
 | Type | Direction | Size | After the 8 bytes |
 |---|---|---:|---|
-| SIGNAL 19 | player to server | 44 | u64 player id; u8 kind (1 ping, 2 like); reserved[3]; u32 serial (not 0); u64 target (a like: the player liked, never the sender; a ping: 0); i32 x3 place (cm, within 100 km, the axes of the core's State) |
-| SIGNALLED 20 | server to player | 44 | as SIGNAL, with the source (the server's record of the sender) in place of the player id; a like's place is where the server has the sender |
+| SIGNAL 19 | player to server | 44 | u64 player id; u8 kind (1 ping, 2 like, 3 quick chat); reserved[3]; u32 serial (not 0); u64 target (a like: the player liked, never the sender; a ping: 0; quick chat: phrase 1..8); i32 x3 place (cm, within 100 km, the axes of the core's State) |
+| SIGNALLED 20 | server to player | 44 | as SIGNAL, with the source (the server's record of the sender) in place of the player id; a like's or quick chat's place is where the server has the sender |
 
 At most one signal every `SignalEveryMs` (500 ms) and `SignalsPerMinute` (20) a minute from one player, pings and likes
 together: the player's side sends no more (`signal(...)` returns false, counted in `signalsHeld`), and the server takes no
