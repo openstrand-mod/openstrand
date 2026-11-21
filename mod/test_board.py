@@ -17,12 +17,12 @@ class Answer(BaseHTTPRequestHandler):
     def do_GET(self):
         Answer.seen.append((self.path,self.headers.get('X-Coop-Token')))
         if self.path=='/secret/coop/policy':self.reply(200,dict(format=1,name='Bridges',preset='friends',settings=[],online=dict(count=2,names=['Ann','Bob'])));return
-        if self.path!='/secret/coop/board' or self.headers.get('X-Coop-Token')!='board-token':self.reply(403,{});return
+        if self.path!='/secret/coop/board' or self.headers.get('X-Coop-Token')!='boardtoken1':self.reply(403,{});return
         row=dict(id='cd',number=34,destination='terminal 8',cargo=5,weight='M',premium=True,grade='unknown')
         self.reply(200,dict(format=1,on=True,players=[dict(id='bob',name='Bob',orders=[row])]))
     def do_POST(self):
         body=self.rfile.read(int(self.headers.get('Content-Length',0)))
-        if self.path!='/secret/coop/board' or self.headers.get('X-Coop-Token')!='board-token':self.reply(403,{});return
+        if self.path!='/secret/coop/board' or self.headers.get('X-Coop-Token')!='boardtoken1':self.reply(403,{});return
         Answer.posts.append((time.monotonic(),json.loads(body)));self.reply(200,{})
     def log_message(self,*args):pass
 def body(game):
@@ -33,14 +33,14 @@ def run(library,quick=False):
     url='http://127.0.0.1:%d/secret/auth/ds'%server.server_address[1]
     try:
         with tempfile.TemporaryDirectory() as folder:
-            game=Game(folder,library,dict(group_board=True,online_server=url,strand_token='board-token'))
+            game=Game(folder,library,dict(group_board=True,online_server=url,strand_notices=True,strand_token='boardtoken1'))
             try:
                 game.lib.mod_test_board.argtypes=[c.c_int,c.c_int];game.lib.mod_test_board(4,2)
                 oracle(game.pump(15,lambda:len(Answer.posts)>0),('board not posted',Answer.seen,game.log()[-800:]))
                 posted=Answer.posts[0][1]['orders'];oracle(len(posted)==1 and posted[0]['id']=='ab' and posted[0]['cargo']==2 and posted[0]['weight']=='L' and posted[0]['premium'],posted)
                 # P is already reserved by testKeyRefused and honours keyFree; group_board makes its page available.
                 game.script('key P 200\nwait 300\n');oracle(game.pump(5,lambda:game.status()['server_info']['open']),game.status()['server_info'])
-                game.lib.mod_test_dialog_answer(0);oracle(game.pump(4,lambda:game.status()['server_info']['page']==1),game.status()['server_info'])
+                game.lib.mod_test_dialog_answer(0);oracle(game.pump(4,lambda:game.status()['server_info']['open'] and game.status()['server_info']['page']==1),game.status()['server_info'])
                 oracle('Delivery board' in body(game) and 'Bob: order 34 to terminal 8, 5 cargo, class M, premium grade unknown' in body(game),body(game))
                 if not quick:
                     game.pump(11);oracle(len(Answer.posts)==1,Answer.posts)
@@ -50,7 +50,7 @@ def run(library,quick=False):
             finally:game.close()
         if not quick:
             with tempfile.TemporaryDirectory() as folder:
-                Answer.posts=[];game=Game(folder,library,dict(online_server=url,strand_token='board-token'))
+                Answer.posts=[];game=Game(folder,library,dict(online_server=url,strand_notices=True,strand_token='boardtoken1'))
                 try:game.lib.mod_test_board(4,2);game.pump(2);oracle(not Answer.posts,Answer.posts)
                 finally:game.close()
     finally:server.shutdown();server.server_close()

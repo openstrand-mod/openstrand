@@ -20,7 +20,7 @@ struct Fake {
     template<class T> void put(size_t o,T v) {memcpy(data.data()+o,&v,sizeof v);}
     bool read(uint64_t a,void* p,size_t n) {
         ++calls;
-        if(a==base+0x7c0aff8&&n==8){memcpy(p,&boardSystem,8);return true;}
+        if(boardSystem&&a==base+0x7c0aff8&&n==8){memcpy(p,&boardSystem,8);return true;}
         if(deny||a<base||a-base>=data.size()||n>data.size()-(a-base)||(blocked&&a<=blocked&&blocked<a+n))return false;
         memcpy(p,data.data()+a-base,n);if(torn&&calls%2)static_cast<unsigned char*>(p)[0]^=1;return true;
     }
