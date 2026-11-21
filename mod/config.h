@@ -124,6 +124,7 @@ struct Config {
     bool gestures=false;         // gestures: NumPad 1-5 play one of the game's in-game gestures on this porter (gestures.h)
     bool groupScan=false;        // group_scan: this porter's Odradek scans sent to the players near, theirs told and shown (groupscan.h)
     bool groupTogether=false;    // group_together: deliveries made with players near credited through the server (together.h)
+    bool groupRoster=false;      // group_roster: hold O for the player list, [ and ] watch a player (roster.h)
     bool groupOrders=false;      // group_orders: standard orders taken together by the players at one terminal, through the server (grouporders.h)
     bool groupRoads=false;       // group_roads: the others' paver materials the server names given into this game's pavers (roadshare.h)     // group_enemies: MULEs down and camps alarmed shared through the server (groupevents.h)      // others_carts: the floating carriers other players tow, sent and shown (carts.h)   // others_vehicles: other players' trucks and bikes shown, and ridden along (othervehicles.h)   // group_cargo: cargo set down shared through the server (groupcargo.h)
     bool groupMaterials=false;   // group_materials: materials and repairs put into structures shared through the server (groupsupply.h)

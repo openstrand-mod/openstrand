@@ -7772,3 +7772,48 @@ Unknown until a live run: that the state and result read as above for a hand-in 
 success by request), the bit 9 of a premium order while it is under way, the number's width, and whether the game
 counts or shows a like-history entry whose object id is not an object of the world (the server names the credit
 there).
+
+## Watching another player (static, 2026-11-21, nothing called)
+
+Build 13300582, read from the executable only; no address here has been read or called in a running game. The question:
+can the camera follow another player's body (the mod's own Sam, `others.h`) instead of the porter, the way a spectator
+camera in other co-op games does? Answer from static research: **not safely**. The mod's `group_roster` therefore marks
+the watched player (row, name tag, HUD marker, a "Watching Bea: 320 m north-east" line, `roster.h`) and leaves the
+camera with the porter. Its key is O, not the standard's Tab: Tab opens the cuff links (see "Keys" above), and [ and ]
+and PgUp/PgDn are not among the bound keys recorded there. Eight-row pages avoid putting all 32 rows
+on the common caption at once; readability at 1280x720 remains a live check.
+
+- **The camera's script exports** (`DSCameraInterface`, registered in `0x266b1c1..0x266b40a`: `lea r8, name` /
+  `lea rdx, short name` / `[rsp+0x20] = implementation`). Every one works on one global request block
+  C = `*(image+0x7be7998)`, never on an entity:
+
+  | Export (short name) | Implementation | What it does |
+  |---|---|---|
+  | `SetCameraRotationHeading(deg, f)` | `0x26e60d0` | `C+0x200 = deg * pi/180`, `C+0x204 = f`, sets bit `0x40` of `C+0x29d` (inferred: a request the camera takes later; the reader was not traced) |
+  | `SetCameraRotationPitch(deg, f)` | `0x26e6100` | `C+0x1f8 = deg * pi/180`, `C+0x1fc = f`, bit `0x20` of `C+0x29d` |
+  | `GetCameraPosition` / `GetCameraRotation` | `0x26e5fb0` / `0x26e5fc0` (jumps to `0x26e8f80` / `0x26e9020`) | read the active camera through `*(image+0x7bc7568)` (`0x23c5060`, then `+0xd0`) |
+  | `RequestTargetConstrainCamera(...)` | `0x26e6050` (→ `0x26ea1d0`) | under the lock at `C+0x2a0` (`0x1a03f20`) copies two 16-byte vectors, floats and five bools, and a `WorldPosition` (16 bytes + a double at `+0x10`) into `C+0x40..`: the porter's camera made to keep a **world position** in view |
+  | `RequestShowdownCamera` / `StopShowdownCamera` | `0x26e6040` (→ `0x26ea050`) / `0x26e6190` | the boss "showdown" framing (not followed further) |
+  | `RequestForceRadioCallCamera` | `0x26e6020` | sets bit `0x04` of `C+0x29d` |
+  | `SetEnableForceSubjectiveCameraMode(bool, f)` / `IsForceSubjectiveCamera` | `0x26e6130` / `0x26e5fd0` | bit 7 of `C+0x29c`, `C+0x208 = f`; first person |
+  | `Set/ResetAroundCameraCollisionTriggerType`, `SetStock` | `0x26e60b0` / `0x26e6090`, `0x26e6160` | `C+0x1e4` (reset: `0x13`); `C+0x20c` (only 1.0 or -1.0) |
+
+  None takes an entity to follow; the heading, pitch and target-constrain requests turn the porter's own camera, which
+  stays at the porter. `CameraNodeGraphBindings::sExportedAdd/RemoveCameraModifier` (name strings at RVA `0x3f1ed90`, `0x3f1ede0`)
+  add modifiers to the same camera.
+- **The follow camera** is a component of the porter: `ThirdPersonPlayerCameraComponent` (name string `0x3f2a7b0`; exports `GetCurrCameraMode`,
+  `GetPrevCameraMode`, `ECameraFollowMode`, `CameraFollowResource`, `CameraModeSelector`), and the porter's child
+  `CameraEntity` (vtable `0x3d198e8`, see "the entity tree" above: porter `DSPlayerEntity` → `CameraEntity`). Following
+  another body would mean re-parenting that entity or retargeting the component's subject, which other systems (input
+  relative to the camera, streaming around the camera and porter, the HUD) also read. Nothing static shows a supported
+  way, so the mod does not try.
+- **Photo mode** has its own camera collision component (`DSPhotoModeCameraCollisionComponent`, string `0x3de8f58`); in the
+  game its camera stays within a short distance of the porter (a player's observation, not read from the code).
+
+The live experiment, if a camera turn is wanted later (lab only, one copy, Episode 3 baseline, the porter standing
+still, another body 20-50 m away): call `SetCameraRotationHeading(deg, f)` on the game thread with the heading from
+the porter to the body (`atan2(east, north)` in degrees) and `f` 0, then 0.5, then 1; read `GetCameraRotation` before
+and on the next three frames, and take a screenshot each time. Note whether the camera turns at once or eases (what
+`f` means), whether it springs back when the mouse moves, and whether `C+0x29d` bit `0x40` clears after one frame (a
+one-shot request) or stays. Then the same with `SetCameraRotationPitch`. Only if all of that is clean would the watch
+turn the camera towards the watched player while the list is held.
