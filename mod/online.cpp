@@ -21,6 +21,19 @@ bool Requester::tick(uint64_t now,const State& s){
 #endif
     last_=now;++asks_;return true;
 }
+bool Resumer::tick(const State& s){
+    if(s.signedIn()){signedIn_=true;return false;}
+#ifndef MUTANT_ONLINE_RESUME_NEVER_SIGNED
+    if(!signedIn_)return false;   // never signed in here: a first sign-in runs its own course
+#endif
+#ifndef MUTANT_ONLINE_RESUME_ANY_STEP
+    if(!s.knocked())return false;
+#endif
+#ifndef MUTANT_ONLINE_RESUME_FOREVER
+    if(resumes_>=MaxResumes)return false;
+#endif
+    signedIn_=false;++resumes_;return true;   // asked again only after the game reads signed in once more
+}
 #ifdef _WIN32
 namespace {
 // The game's string assignment (destination, source), and the replacement for both body functions: the body goes
@@ -88,6 +101,10 @@ Api nativeApi(discovery::Sampler& s){
     a.plain=[base,readRva,writeRva,assignRva]{
         assignString=reinterpret_cast<void(*)(void*,void*)>(base+assignRva);
         return redirect(base+readRva,reinterpret_cast<void*>(&plainBody))&&redirect(base+writeRva,reinterpret_cast<void*>(&plainBody));};
+    a.resume=[sp,base,taskSlot]{
+        uint64_t task=0;uint32_t ts=0;uint8_t step=0;
+        if(!sp->read(base+taskSlot,&task,8)||!task||!sp->read(task+8,&ts,4)||!sp->read(task+0x38,&step,1)||ts!=3||step!=3)return false;
+        *reinterpret_cast<volatile uint8_t*>(task+0x38)=7;return true;};
     a.request=[sp,base,taskSlot,request]{
         uint64_t task=0;if(!sp->read(base+taskSlot,&task,8)||!task)return false;
         request(reinterpret_cast<void*>(task),0);return true;};

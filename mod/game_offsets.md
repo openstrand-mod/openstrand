@@ -5393,6 +5393,22 @@ what sends it in a normal game is unknown.
 Observed (live, loopback): with these three, the game sent the sign-in request, accepted the answer, asked the
 gateway for its version and reached step 7.
 
+**Signed out by another game's ticket (2026-11-21, static read after live logs).** Every two-copy group run on one PC
+logged `ONLINE login task state 3 step 3` in the copy launched first, minutes after `state 3 step 7 (signed in)`, at
+about the time the second copy signed in; the second copy never did. Step 7 sets the task state to 3 (done,
+`0x141b95bc0`). The task's Steam ticket listener `0x34714a0` (its `this` is task `+0x338`) checks only the answer's
+result (`+4` == 1), writes the task's own ticket as hex into `+0x348`, sets **step 3** and calls the request builder
+`0x348cb10`; it checks neither the task state nor the ticket handle. A ticket answer of the other process (same Steam
+account) therefore knocks a done task to step 3, where nothing moves it: the update `0x346f760` runs its steps only at
+state 2, and the mod's five later asks through `0x346f690` changed nothing (it only starts the parent task
+`*(0x7c141e0)` when that is at state 0 or 6). `0x346f680` (step == 7) is false from then on; the mission manager copies
+it into `M+0x46c` each update (`0x347feff`) and skips its whole timer and send block (`0x3480120`) while it is 0, so no
+`findMissions`, `addMissions` or `setMissionProgress` leaves that game (live: the copy launched first was handed nothing
+and read `M+0x46c` 0). When `M+0x46c` turns 1 again the manager zeroes its find timers (`+0x448`, `+0x44c`) and asks at
+once. The mod writes step 7 back while the task is at state 3 step 3 after it was signed in (`online.h` `Resumer`);
+nothing was sent in between (the update did not run), so the session stays valid. A lone game is not affected (its own
+ticket answer arrives while the task runs at state 2).
+
 ### The protocol
 
 Observed (live, against a logging server and then `world/`):
@@ -6464,8 +6480,10 @@ are set, then `addMissions` (`M+0x178`), `setMissionProgress` (`M+0x328`) and `d
 `M+0` count / `M+8` the missions to add, `M+0x10`/`M+0x18` the progress to send (one per request), `M+0x50`/`M+0x58`
 the missions the service handed this game. `M+0x46c` is "signed in" (`0x346f680` of the login task). A find runs when
 the timer `M+0x448` runs out (600 s, or the online configuration's `MissionsUpdateIntervalMsec` x 1000) and when the
-porter arrives at a place (`0x347d110(holder, 1, 0)`, from `0x3350577`; it needs a current place, `0x2f49770` on
-`[0x7bfdff0]`).
+porter arrives at a place (`0x347d110(holder, 1, 0)`, from `0x3350577`; it needs a current place, `0x2f496f0` on
+`[0x7bfdff0]`, the game signed in and no find pending at `M+0x298`; it sets the timer to the clock `M+0x450` plus the
+interval). Standing at a facility after something is left there, a game is not asked again until the timer runs out or
+the porter arrives anew (live 2026-11-21). Nothing is sent while `M+0x46c` is 0 ("Signed out by another game's ticket").
 
 **A mission entry (high).** `+0` mid, `+8` mt (u16), `+0xa` omt (u8; sent and read only while the online manager's
 `+0x5a` is set, which it is from the start), `+0xc` state (`EDSMissionState`), `+0xe` area, `+0x10` qid (the place's
