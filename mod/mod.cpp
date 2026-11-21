@@ -62,6 +62,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "debugmenu.h"
 #include "serverinfo.h"
 #include "playerstats.h"
+#include "travel.h"
 #include "chat.h"
 #include "mapicons.h"
 #include "groupmarkers.h"
@@ -2054,8 +2055,8 @@ struct Runtime final:ds::Transport {
               +std::to_string(long(std::lround(mod::route::length(r->points))))+" m (id "+id+")\n").c_str());
     }
     // The porter's carried cases, read at most twice a second (carry_visual.h: cargo slots only); nullopt: unreadable.
-    std::optional<unsigned> routeCases(uint64_t now){
-        if(now-routeCasesAt<500)return routeCasesSeen;
+    std::optional<unsigned> routeCases(uint64_t now,bool fresh=false){
+        if(!fresh&&now-routeCasesAt<500)return routeCasesSeen;
         routeCasesAt=now;std::optional<mod::carry::Summary> read;auto anchor=anchorNow();uint64_t manager=0;
         if(sampler&&anchor.entity&&cargoManagerSlot&&sampler->read(cargoManagerSlot,&manager,8)&&manager)
             if(auto items=mod::carry::readCarried(*sampler,anchor.entity,sampler->base+mod::carry::ComponentVtable,manager))read=mod::carry::summarise(*items);
@@ -2130,6 +2131,11 @@ struct Runtime final:ds::Transport {
     // P: the server page (serverinfo.h, tickServerInfo).
     struct MapWhere {std::atomic<float> x{0},y{0};std::atomic<uint32_t> area{0};std::atomic<bool> known{false};};std::shared_ptr<MapWhere> mapWhere=std::make_shared<MapWhere>();
     std::unique_ptr<mod::mapicons::Link> mapLink;const mod::mapicons::Board* mapBoard=nullptr;bool mapHooked=false,areaTried=false;uint32_t gameArea=0;uint64_t mapNotedUpdates=0,mapNotedAt=0;std::function<uint32_t()> areaOf;std::filesystem::path mapCommand;
+    mod::travel::Answer travelAnswer;mod::travel::Decision travelDecision;std::unique_ptr<mod::travel::Menu> travelMenu;
+    std::future<mod::strand::Fetched> travelRead;std::string travelWanted,travelPending;bool travelOpen=false;uint64_t travelNextPoll=0,travelLastAnswer=0,travelEntity=0;
+    std::unique_ptr<mod::join::Mover> travelMover;
+    using TravelTeleport=std::function<void(uint64_t,const mod::puppet::Transform&)>;
+    Background<TravelTeleport> travelNativeJob;TravelTeleport travelTeleport;bool travelNativeTried=false;
     std::unique_ptr<mod::serverinfo::Screen> infoScreen;mod::marker::KeyEdge infoEdge;std::future<mod::strand::Fetched> infoRead;
     // Hold F1: the co-op keys on the game's common telop (help.h). puppet.help (lab): "at <pivot> <x> <y> <stamp>" moves
     // it, "show <stamp>" / "hide <stamp>" hold and release the key for an unattended test.
@@ -2158,7 +2164,7 @@ struct Runtime final:ds::Transport {
         helpPage->tick(helpHeld||modKey(mod::help::Key),cache.available&&!cache.gated&&gameEvent&&!gameEvent(),f,now);
     }
     void tickNotices(uint64_t now) {
-        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue)return;
+        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel)return;
 #ifndef MOD_FAKE_NETWORK
         if(!noticeApi&&!noticeTried){
             auto* sp=&*sampler;if(!noticeJob.ready([sp]{return mod::notice::nativeApi(*sp);}))return;   // checked beside the game
@@ -2171,7 +2177,7 @@ struct Runtime final:ds::Transport {
         if(!noticeApi)return;
         if(noticeTest){noticeTest=false;note(noticeApi->show(u"Co-op mod: test notice.",mod::notice::PlainIcon)?"NOTICE test shown\n":"NOTICE test refused: no info log now\n");}
 #ifndef MOD_MUTANT_STRAND_PARTNER
-        if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue)return;
+        if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel)return;
 #else
         if(!config.notices&&!config.testMode.on)return;   // the mutant: strand lines only beside the partner's notices
 #endif
@@ -2315,6 +2321,76 @@ struct Runtime final:ds::Transport {
         ServerAt at;at.address=*address;at.port=uint16_t(std::stoul(url.substr(colon+1,slash-colon-1)));at.base=mod::serverApiBase(url).value_or(std::string());return at;
     }
     bool keyFree(unsigned k) const {return config.passengerKey!=k&&config.storyKey!=k&&config.routeRecordKey!=k&&config.testMode.materialsKey!=k;}
+    mod::travel::State travelState(uint64_t now){
+        mod::travel::State s;s.play=inWorldNow()&&!(cache.local.flags&(ds::PrivateRoom|ds::Down|ds::Caught|ds::Passenger))&&provider&&!provider->isInCutsceneOrLoading()&&!rider.riding()&&!(anchorNow().entity&&doubleBusy(anchorNow().entity))&&!(chatBox&&chatBox->typing());
+        mod::vehicle::Reader reader(*sampler);auto v=reader.read(mod::nowUs());
+        if(v.available&&v.coherent)s.vehicle=v.riding;
+        s.cases=routeCases(now,true);return s;
+    }
+    void tickTravel(uint64_t now){
+        if(!config.travel||!sampler)return;
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+        // The native signature scan reads the image; do it once beside the game, never while confirming a move.
+        if(!travelNativeTried){auto* sp=&*sampler;if(travelNativeJob.ready([sp]{return mod::join::nativeTeleport(*sp);})){
+            travelNativeTried=true;try{travelTeleport=travelNativeJob.job.get();}
+            catch(const std::exception& e){note((std::string("TRAVEL unavailable: ")+e.what()+"\n").c_str());}}}
+#endif
+        if(travelMover){auto line=travelMover->tick(now);if(!line.empty()){note(("TRAVEL "+line).c_str());chatLines.push_back(travelMover->stage()==mod::join::Mover::Stage::Done?u"Travel complete.":u"Travel landing check failed. See the co-op log.");}}
+        if(travelMenu)if(auto id=travelMenu->tick(inWorldNow(),now)){
+            const bool busy=travelMover&&travelMover->stage()==mod::join::Mover::Stage::Settling;
+            if(!busy){travelWanted=*id;travelNextPoll=0;chatLines.push_back(u"Asking the server for travel...");}}
+        if(travelOpen&&!inWorldNow())travelOpen=false;
+        if(travelOpen&&dialogReady()&&dialogApi->free()){
+            travelOpen=false;
+            if(now<travelLastAnswer||now-travelLastAnswer>(travelAnswer.on?mod::travel::FreshMs:mod::travel::OffPollMs+mod::travel::FreshMs)||!travelAnswer.read)chatLines.push_back(u"Travel: waiting for the server. Try P again.");
+            else if(!travelAnswer.on)chatLines.push_back(u"Travel is off on this server.");
+            else{if(!travelMenu)travelMenu=std::make_unique<mod::travel::Menu>(*dialogApi);travelMenu->start(travelAnswer.players,now);}}
+        if(travelRead.valid()){
+            if(travelRead.wait_for(std::chrono::seconds(0))!=std::future_status::ready)return;
+            auto got=travelRead.get();
+            if(!travelPending.empty()){
+                auto granted=got.status==200?mod::travel::grant(got.body):std::nullopt;
+                if(!granted){chatLines.push_back(got.status==429?u"Travel is cooling down.":u"Travel refused or the server did not answer.");note(("TRAVEL request refused: HTTP "+std::to_string(got.status)+"\n").c_str());}
+                else{
+                    std::vector<std::array<double,3>> positions;uint64_t manager=0;bool known=false;
+                    if(sampler->readStrict(sampler->base+0x7bf4960,&manager,8)&&manager){
+                        // Refuse a partially readable table: readTable's normal per-record fallback is for display only.
+                        std::vector<uint8_t> raw(mod::structures::MaxRecords*mod::structures::Stride);
+                        known=sampler->readStrict(manager+mod::structures::TableEnd-raw.size(),raw.data(),raw.size());
+                        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
+                        if(known){auto decoded=mod::travel::structures(raw,sampler->base,imageSize);known=bool(decoded);if(decoded)positions=std::move(*decoded);}}
+                    auto plan=travelDecision.take(*granted,travelState(now),gameArea,now,positions,known&&travelEntity&&travelEntity==anchorNow().entity);
+                    if(plan){
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+                        try{
+                            mod::join::MoveApi api;auto* sp=&*sampler;auto v=std::make_shared<mod::vehicle::Reader>(*sampler);
+                            api.porter=[sp]{return mod::join::readPorter(*sp);};
+                            const unsigned limit=granted->cases;api.gameplay=[this,limit]{return mod::travel::ready(travelState(mod::nowUs()/1000),limit);};
+                            api.riding=[v]()->std::optional<bool>{auto s=v->read(mod::nowUs());if(!s.available||!s.coherent)return {};return s.riding;};
+                            api.teleport=travelTeleport;travelMover=std::make_unique<mod::join::Mover>(std::move(api));
+                            note(("TRAVEL "+travelMover->start(*plan,now)).c_str());
+                            if(travelMover->stage()!=mod::join::Mover::Stage::Settling)chatLines.push_back(u"Travel could not move this porter.");
+                        }catch(const std::exception& e){note((std::string("TRAVEL unavailable: ")+e.what()+"\n").c_str());chatLines.push_back(u"Travel is unavailable on this game build.");}
+#else
+                        chatLines.push_back(u"Travel native move unavailable in this build.");
+#endif
+                    }else{chatLines.push_back(u"Travel refused: player state, stale answer or landing near a structure.");note("TRAVEL refused local state, answer age, region or landing\n");}
+                }
+                travelPending.clear();
+            }else{
+                travelAnswer=got.status==200?mod::travel::parse(got.body):mod::travel::Answer{};travelLastAnswer=now;
+                for(auto& line:travelAnswer.news)chatLines.push_back(line);
+            }
+        }
+        if(now<travelNextPoll)return;
+        auto at=serverAt();if(!at)return;
+        if(travelMover&&travelMover->stage()==mod::join::Mover::Stage::Settling)travelWanted.clear();
+        travelPending=std::move(travelWanted);travelWanted.clear();
+        if(!travelPending.empty()){travelDecision.request(travelPending,now);travelEntity=anchorNow().entity;}
+        const auto data=mod::travel::body(travelState(now),travelPending);const auto a=*at;const auto token=config.strandToken;
+        travelNextPoll=now+mod::travel::pollMs(travelAnswer,!travelPending.empty());
+        travelRead=std::async(std::launch::async,[a,token,data]{return mod::strand::post(a.address,a.port,a.base+"/coop/travel",token,data,mod::strand::ConnectMs);});
+    }
     bool infoKeyFree() const {return keyFree(mod::serverinfo::Key);}
     void tickChat(uint64_t now){
         if(!config.chat||!sampler)return;
@@ -2538,6 +2614,7 @@ struct Runtime final:ds::Transport {
         if(!config.serverInfo||!sampler||!dialogReady())return;
         if(!infoScreen){
             mod::serverinfo::Fetch fetch;
+            if(config.travel)fetch.travel=[this]{travelOpen=true;};
             if(auto at=serverAt()){
 #ifndef MUTANT_SERVERINFO_BASE
                 const std::string target=at->base+"/coop/policy";
@@ -2561,7 +2638,7 @@ struct Runtime final:ds::Transport {
         }
         mod::serverinfo::Facts f;f.group=config.group;f.server=!config.onlineServer.empty();f.partner=partnerName;f.partnerHere=core&&core->connected();
         for(auto& s:othersShown)if(s.visible&&!s.name.empty())f.nearby.push_back(s.name);
-        infoScreen->tick(infoEdge.pressed(infoKeyFree()&&modKey(mod::serverinfo::Key),now),inWorldNow(),f,now);
+        infoScreen->tick(infoEdge.pressed(infoKeyFree()&&modKey(mod::serverinfo::Key),now),inWorldNow()&&!(travelMenu&&travelMenu->active()),f,now);
     }
     // --- Names over heads (nametag.h): one of the game's hologram-name records above the partner body and above every
     // other player's body (others.h). On with config partner_tag; `puppet.ride` "tag on" / "tag off" test it. The
@@ -5144,7 +5221,7 @@ struct Runtime final:ds::Transport {
             stage="debug menu";stages.enter("debug menu",mod::nowUs());
             if(gameContext)tickDebugMenu(now);
             stage="server page";stages.enter("server page",mod::nowUs());
-            if(gameContext)tickServerInfo(now);
+            if(gameContext){tickServerInfo(now);tickTravel(now);}
             stage="map";stages.enter("map",mod::nowUs());
             if(gameContext){tickArea();tickPlayerMap(now);tickGroupMarkers(now);tickHudMarkers(now);tickServerWorld(now);tickTow(now);tickReplayWatch(now);}
             stage="chat";stages.enter("chat",mod::nowUs());
@@ -5780,6 +5857,7 @@ struct Runtime final:ds::Transport {
         if(others){try{others->clear(mod::nowMs());}catch(...){}}
         relayStop();
         if(chatBox)chatBox->close();chatTyping=false;chatLink.reset();   // its thread ends within a read's time-outs
+        if(travelRead.valid())travelRead.wait(); // End travel HTTP work before socket teardown.
         if(infoRead.valid())infoRead.wait();   // a read of the server page ends within its time-outs
         strandPoller.reset();   // its thread ends within a read's time-outs, before the sockets' library goes
         lostReader.reset();
@@ -6067,6 +6145,8 @@ unsigned mod_status(char* out,unsigned cap) {
         {auto s=mod::serverworld::stats();o<<",\"server_world\":{\"on\":"<<(r.serverWorld?"true":"false")<<",\"listed\":"<<(r.serverWorld?r.serverWorld->listed():0)<<",\"reads\":"<<(r.serverWorldLink?r.serverWorldLink->reads():0)<<",\"asked\":"<<s.asked<<",\"refused\":"<<s.refused<<",\"loads\":"<<s.loads<<",\"saves\":"<<s.saves<<",\"left_out\":"<<s.leftOut<<"}";}
         o<<",\"server_info\":{\"ready\":"<<(r.infoScreen?"true":"false")<<",\"open\":"<<(r.infoScreen&&r.infoScreen->open()?"true":"false")<<",\"opens\":"<<(r.infoScreen?r.infoScreen->opens():0)
          <<",\"page\":"<<(r.infoScreen?r.infoScreen->page():0)<<",\"pages\":"<<(r.infoScreen?r.infoScreen->pageCount():0)<<",\"answered\":"<<(r.infoScreen&&r.infoScreen->answered()?"true":"false")<<"}";
+        o<<",\"travel\":{\"on\":"<<(r.config.travel?"true":"false")<<",\"server_on\":"<<(r.travelAnswer.read&&r.travelAnswer.on?"true":"false")<<",\"players\":"<<r.travelAnswer.players.size()
+         <<",\"menu\":"<<(r.travelMenu&&r.travelMenu->active()?"true":"false")<<",\"stage\":"<<(r.travelMover?int(r.travelMover->stage()):0)<<"}";
         o<<",\"free_build\":\""<<mod::freebuild::label(r.freeBuild)<<"\"";
         o<<",\"received_structures\":{\"on\":"<<(r.receivedOn?"true":"false")<<",\"answers\":\""<<mod::received::label(r.receivedEarly)<<"\",\"built\":"<<r.receivedBuilder.changed()<<",\"skipped\":"<<r.receivedBuilder.skipped()<<"}";
         {mod::strand::Poller::Counters k;if(r.strandPoller)k=r.strandPoller->counters();

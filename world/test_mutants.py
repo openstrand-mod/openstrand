@@ -80,6 +80,7 @@ with tempfile.TemporaryDirectory() as d:
         if 'api.cpp' in sources and 'link_events.cpp' not in sources:sources=[*sources,'link_events.cpp']
         if 'world.cpp' in sources and 'stats.cpp' not in sources:sources=[*sources,'stats.cpp']
         if 'api.cpp' in sources and 'dashboard.cpp' not in sources:sources=[*sources,'dashboard.cpp']
+        if 'api.cpp' in sources and 'travel.cpp' not in sources:sources=[*sources,'travel.cpp']
         jobs.extend((test,sources,name) for name in names)
     builds=MacroBuilds(d,[ROOT,ROOT.parent/'core'])
     builds.prepare([ROOT/s for test,sources,name in jobs for s in [test,*sources]])

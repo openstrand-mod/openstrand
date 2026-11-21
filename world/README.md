@@ -2115,3 +2115,34 @@ Built and tested without a game; not run live. See
 `make -j2 voice-test voice-socket-test` exercises the pure router, the built
 server over UDP with independent stand-in game/launcher sockets, and 10
 protection mutants.
+
+## Travel to another player
+
+Travel is off in every preset: `travel=nobody`. Owners may set `travel=everyone` or
+`travel=friends` (both players list the other as a friend), `travel_cases=0..1000`
+(default 0), and `travel_cooldown=10..3600` seconds (default 60). These settings are
+saved with the world, appended to the policy response, and can change while running.
+Travel requires `identity=keys`; it refuses legacy accounts because their relay ids
+cannot be tied to a notice token. Without player keys the route answers every report and
+list with `"on":false` (so the mod asks only every ten seconds) and refuses a request. Players' `show_others` restrictions also apply in
+both directions. Linked-server players cannot travel through this route.
+
+`GET [/PREFIX]/coop/travel`, with `X-Coop-Token`, lists at most 128 eligible players
+as string relay ids and names, and drains at most four private notices for the caller.
+`POST` on that route reports `{"play":true,"vehicle":false,"cases":0}` once a second;
+`cases:-1` means unreadable and refuses travel. A post with an additional string
+`target` requests travel. No client-supplied coordinates authorize a move: the server
+uses its relay position, checks both reported states and positions are no more than
+three seconds old, requires the same known region, checks the rule and both carried
+counts, and consumes the caller's cooldown before returning the destination and cargo
+limit. A refused request returns 400, 403 or 429 and no destination. The target gets a
+private “Name is travelling to you” notice even when chat is off. This is an approved
+attempt; the requesting mod can still reject the landing. Reports and cooldowns are
+in memory, retained across token renewal/disconnect but reset on server restart.
+State reports are assertions by an authenticated mod; this is not an anti-cheat system.
+
+Built and tested without a game; not run live (`travel_test.cpp` with eight mutants:
+`TRAVEL_TOKEN`, `TRAVEL_POLICY`, `TRAVEL_FRESH`, `TRAVEL_STATE`, `TRAVEL_AREA`, `TRAVEL_FRIENDS`,
+`TRAVEL_COOLDOWN`, `TRAVEL_KEYS_OFF`; and `test_travel.py` over real UDP relay and HTTP sockets). The mod's local
+state, landing and native-call checks remain necessary; see
+[the mod's travel notes](../mod/README.md#go-to-another-player-game-free).

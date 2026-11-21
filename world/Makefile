@@ -19,7 +19,7 @@ build/highway-test: highway_test.cpp world.cpp stats.cpp stats.h world.h json.h 
 	$(CXX) $(FLAGS) highway_test.cpp world.cpp stats.cpp collections.cpp collection.cpp -o $@
 # Lost cargo (README "Lost cargo", lostcargo.h): the game's mission calls between players, and the mod's read.
 build/lostcargo-test: lostcargo_test.cpp lostcargo.h front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) lostcargo_test.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) lostcargo_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 # Shared lockers (README "Shared lockers"): what players leave at a facility, through the game's own mission calls.
 build/lockers-test: lockers_test.cpp lockers.h world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) lockers_test.cpp world.cpp stats.cpp collections.cpp collection.cpp -o $@
@@ -37,41 +37,41 @@ MONO := ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed2551
 KEYS := identity.cpp identity.h signatures.cpp signatures.h $(MONO) ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h
 build/identity-test: identity_test.cpp $(KEYS) | build
 	$(CXX) $(FLAGS) identity_test.cpp identity.cpp signatures.cpp $(MONO) -o $@
-API := link_events.cpp link_events.h dashboard.cpp dashboard.h api.cpp api.h pins.h handover.h relay.h presence.h ../core/relay.h ../core/broadcast.h $(KEYS)
+API := travel.cpp link_events.cpp link_events.h dashboard.cpp dashboard.h api.cpp api.h pins.h handover.h relay.h presence.h ../core/relay.h ../core/broadcast.h $(KEYS)
 build/front-test: front_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) front_test.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) front_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/api-test: api_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) api_test.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) api_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 # What the game is told (README "What the game is told"): the notice token and the mod's read.
 build/map-test: map_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) map_test.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) map_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 # Map markers shared (README "Map markers shared"): the pins each game says and the others read (pins.h).
 build/pins-test: pins_test.cpp pins.h front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) pins_test.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) pins_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/serverworld-test: serverworld_test.cpp idtag.h front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) serverworld_test.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) serverworld_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/chat-test: chat_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) chat_test.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) chat_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/built-test: built_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h idtag.h collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) built_test.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) built_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 # Signs, at once (README "Signs, at once"): the signs other players put up, read while the game plays.
 build/signs-test: signs_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) signs_test.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) signs_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/notices-test: notices_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) notices_test.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) notices_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 # Cargo handed from one player to another (README "Cargo handed over"): the server decides each step.
 build/handover-test: handover_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) handover_test.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) handover_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 # Footpaths walked together (README "Footpaths walked together"): the game's roads stored, chosen, faded and served.
 build/footpaths-test: footpaths_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) footpaths_test.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) footpaths_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 # Kick and ban (README "Kick and ban"): the owner's calls end a player's sessions and passes; a ban refuses new ones.
 build/ban-test: ban_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) ban_test.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) ban_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 # Route challenges (challenges.h, ../docs/ROUTES.md "On the server"): the store, the API through the Front's hook, and
 # the mod's own route core (../mod/route.*) that replays a run before it counts; a mutant for every check.
 CHALLENGES := challenges.cpp challenges.h ../mod/route.cpp ../mod/route.h
-CHALLENGE_SOURCES := challenges_test.cpp challenges.cpp ../mod/route.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+CHALLENGE_SOURCES := challenges_test.cpp challenges.cpp ../mod/route.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
 build/challenges-test: challenges_test.cpp $(CHALLENGES) front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) $(CHALLENGE_SOURCES) -o $@
 challenges-test: build/challenges-test
@@ -85,9 +85,9 @@ build/limits-test: limits_test.cpp limits.h | build
 build/collection-test: collection_test.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) $(SANITIZE) -g collection_test.cpp collection.cpp -o $@
 build/collections-test: collections_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) collections_test.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) collections_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/keys-test: keys_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h $(RELAY) | build
-	$(CXX) $(FLAGS) keys_test.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp relay.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) keys_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp relay.cpp $(MONO) -o $@
 RELAY := relay.cpp relay.h voice.h ../launcher/voice_wire.h presence.h ../core/relay.h ../core/broadcast.h
 build/relay-test: relay_test.cpp $(RELAY) | build
 	$(CXX) $(FLAGS) relay_test.cpp relay.cpp -o $@
@@ -105,7 +105,7 @@ build/presence-test: presence_test.cpp $(RELAY) $(PLAYER) | build
 build/link-signals-test: link_signals_test.cpp presence_test.cpp $(RELAY) $(PLAYER) | build
 	$(CXX) $(FLAGS) link_signals_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp -o $@
 SERVER := voice.cpp voice.h ../launcher/voice_wire.h ../common/diag_log.h ../common/crash_handler.h main.cpp front.cpp front.h limits.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h $(RELAY) $(CHALLENGES)
-SERVER_SOURCES := main.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp relay.cpp voice.cpp identity.cpp signatures.cpp challenges.cpp ../mod/route.cpp $(MONO)
+SERVER_SOURCES := main.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp relay.cpp voice.cpp identity.cpp signatures.cpp challenges.cpp ../mod/route.cpp $(MONO)
 build/coop-world: $(SERVER) | build
 	$(CXX) $(FLAGS) $(SERVER_SOURCES) -o $@
 # The server for a rented Linux machine (../deploy/vps/README.md): x86_64, linked statically so it needs nothing of
@@ -121,7 +121,7 @@ build/coop-world.exe: $(SERVER) | build
 	$(MAKE) -C ../mod build/coop-swarm
 FORCE:
 build/link-events-test: link_events_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) link_events_test.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) link_events_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 
 test: build/link-events-test build/link-signals-test build/dashboard-test build/structure-social-test build/chat-test build/map-test build/pins-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/lostcargo-test build/lockers-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/built-test build/signs-test build/ban-test build/footpaths-test build/challenges-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/coop-world ../mod/build/coop-swarm build/collection-test build/collections-test build/handover-test
 	./build/dashboard-test
@@ -170,6 +170,7 @@ test: build/link-events-test build/link-signals-test build/dashboard-test build/
 	python3 -B test_limits.py build/coop-world
 	python3 -B test_challenges.py build/coop-world
 	python3 -B test_collections.py build/coop-world
+	python3 -B test_travel.py build/coop-world
 	python3 -B test_mutants.py
 all: build/coop-world.exe
 clean:
@@ -177,9 +178,9 @@ clean:
 .PHONY: test all clean linux FORCE
 
 build/structure-social-test: structure_social_test.cpp world.cpp stats.cpp stats.h world.h api.cpp $(API) $(LINK) collections.cpp collection.cpp collection.h | build
-	$(CXX) $(FLAGS) structure_social_test.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) structure_social_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 
-STATS_SOURCES := stats_test.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+STATS_SOURCES := stats_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
 build/stats-test: $(STATS_SOURCES) stats.h world.h front.h | build
 	$(CXX) $(FLAGS) $(STATS_SOURCES) -o $@
 stats-test: build/stats-test
@@ -188,7 +189,7 @@ stats-test: build/stats-test
 .PHONY: stats-test
 test: stats-test
 
-DASHBOARD_SOURCES := dashboard_test.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+DASHBOARD_SOURCES := dashboard_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
 build/dashboard-test: dashboard_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) $(DASHBOARD_SOURCES) -o $@
 
@@ -201,3 +202,12 @@ voice-socket-test: build/coop-world
 	python3 -B test_voice.py build/coop-world
 test: voice-test voice-socket-test
 .PHONY: voice-test voice-socket-test
+
+TRAVEL_SOURCES := travel_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+build/travel-test: $(TRAVEL_SOURCES) $(API) stats.h world.h front.h | build
+	$(CXX) $(FLAGS) $(TRAVEL_SOURCES) -o $@
+travel-test: build/travel-test
+	./build/travel-test
+	MUTANT_JOBS=$${MUTANT_JOBS:-2} python3 -B ../mod/mutants.py --sources "$(TRAVEL_SOURCES)" --prefix build/mutant-travel- TRAVEL_TOKEN TRAVEL_POLICY TRAVEL_FRESH TRAVEL_STATE TRAVEL_AREA TRAVEL_FRIENDS TRAVEL_COOLDOWN TRAVEL_KEYS_OFF
+.PHONY: travel-test
+test: travel-test
