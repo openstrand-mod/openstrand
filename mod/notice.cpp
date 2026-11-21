@@ -175,7 +175,13 @@ void Notifier::tick(uint64_t now,bool inWorld,bool connected,const std::string& 
 #ifndef MUTANT_NOTICE_GAP
     if(shown_&&now-lastShown_<((e.kind==Kind::Chat||e.kind==Kind::Ping)?ChatGapMs:GapMs))return;
 #endif
-    if(api_.show&&api_.show((e.kind==Kind::Strand||e.kind==Kind::Route||e.kind==Kind::Test||e.kind==Kind::Chat||e.kind==Kind::Ping)?e.line:text(e.kind,e.name),icon(e.kind))){
+    const auto line=(e.kind==Kind::Strand||e.kind==Kind::Route||e.kind==Kind::Test||e.kind==Kind::Chat||e.kind==Kind::Ping)?e.line:text(e.kind,e.name);
+#ifndef MUTANT_COLOURS_NOTICE
+    const bool shown=e.rgb&&api_.showColoured?api_.showColoured({line,e.rgb,e.units},icon(e.kind)):api_.show&&api_.show(line,icon(e.kind));
+#else
+    const bool shown=api_.show&&api_.show(line,icon(e.kind));
+#endif
+    if(shown){
         ++shown_;lastShown_=now;if(e.kind==Kind::Joined)joining_=false;
         static const char* const names[]={"joined","left","alone","away","back","liked","down","up","caught","free","call","slow","steady","episode","scan","story offer","story loaded","story failed","strand","route","test mode","chat","ping"};static_assert(sizeof(names)/sizeof(names[0])==size_t(Kind::Ping)+1,"a name for every notice");
         log_(std::string("NOTICE shown: ")+names[unsigned(e.kind)]+"\n");

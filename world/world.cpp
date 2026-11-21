@@ -183,7 +183,7 @@ World::Player& World::playerFor(const std::string& account,const char* why){
     if(found!=players_.end())return found->second;
     size_t room=std::min(MaxAccounts,size_t(policy_.players));
     if(players_.size()>=room){note(std::string(why)+" refused: world is full ("+std::to_string(room)+" players)");bad("this world has all its players");}
-    Player p;p.key=account;p.id=playerId(account);p.name="Porter";note("new player "+p.id+" ("+why+")");
+    Player p;p.colour=colours::assigned(players_.size());p.key=account;p.id=playerId(account);p.name="Porter";note("new player "+p.id+" ("+why+")");
     dirty_=true;++changes_;return players_.emplace(account,p).first->second;
 }
 // One good pass of a kind per player: a new one ends his older one, and passes that can no longer be used are dropped.
@@ -225,12 +225,29 @@ json::Value World::apiRelayToken(const std::string& account,uint64_t relayId,int
     Value out=Value::object();out.set("format",1);out.set("token",pass(relayTokens_,account,relayId,now));out.set("relay_id",int64_t(relayId));out.set("expires",now+RelayTokenUnusedSeconds);
     note("relay token for "+playerId(account));return out;
 }
-json::Value World::apiNoticeToken(const std::string& account,int64_t now){
+json::Value World::apiNoticeToken(const std::string& account,int64_t now,const std::string& colour,uint64_t relayId){
     std::lock_guard<std::mutex> g(lock_);
     if(account.empty()||account.size()>MaxKeyBytes)bad("a notice token is for a player's account");
-    const Player& p=playerFor(account,"notice token");
+    colours::preference(colour);   // validate before allocating an account or changing it
+    Player& p=playerFor(account,"notice token");
+    unsigned chosen=colours::selected(p.colour,colour);
+    if(p.colour!=chosen||(relayId&&p.relayId!=relayId)){p.colour=chosen;if(relayId)p.relayId=relayId;dirty_=true;}
+#ifndef MUTANT_COLOURS_UNIQUE
+    // A relay id names one player: the newest account to claim it takes it (identity none lets a reinstall claim its id).
+    if(relayId)for(auto& other:players_)if(&other.second!=&p&&other.second.relayId==relayId){other.second.relayId=0;dirty_=true;}
+#endif
+
     Value out=Value::object();out.set("format",1);out.set("token",pass(noticeTokens_,account,0,now));out.set("expires",now+NoticeTokenUnusedSeconds);
     note("notice token for "+p.id);return out;
+}
+Reply World::playerColours(const std::string& token,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);
+#ifndef MUTANT_COLOURS_TOKEN
+    if(!chatPlayer(token,now))return noticeTokenRefused();
+#else
+    (void)token;
+#endif
+    return Reply{200,colours::roster(players_,spots_,now,MapFreshSeconds).dump()};
 }
 Reply World::noticeTokenRefused(){return refuse(403,"notice-token","the notice token is unknown or expired: start the game from the launcher again");}
 const World::Player* World::chatPlayer(const std::string& token,int64_t now){
@@ -279,7 +296,7 @@ Reply World::chatRead(const std::string& token,const std::string& since,int64_t 
 #endif
         size_t given=0;
         for(auto& l:chat_){if(l.n<from)continue;if(given==ChatBatch){next=l.n;break;}
-            Value v=Value::object();v.set("n",int64_t(l.n));v.set("name",l.name);v.set("text",l.text);lines.push(v);++given;}}
+            Value v=Value::object();v.set("n",int64_t(l.n));v.set("name",l.name);v.set("text",l.text);v.set("colour",int64_t(l.colour));lines.push(v);++given;}}
     out.set("next",int64_t(next));out.set("lines",lines);
 #ifndef MUTANT_CHAT_WAIT
     out.set("wait_ms",std::min(ChatWaitMaxMs,std::max(ChatWaitMinMs,int64_t(online_.size())*10)));
@@ -307,7 +324,7 @@ Reply World::chatSay(const std::string& token,const std::string& body,int64_t no
     if(times.size()>=ChatPerWindow)return refuse(429,"chat-rate","too many lines: wait a moment");
 #endif
     times.push_back(now);
-    ChatLine l;l.n=chatNext_++;l.name=p->name.empty()?"Porter":p->name;l.text=text;chat_.push_back(l);
+    ChatLine l;l.colour=p->colour;l.n=chatNext_++;l.name=p->name.empty()?"Porter":p->name;l.text=text;chat_.push_back(l);
 #ifndef MUTANT_CHAT_KEEP
     while(chat_.size()>ChatKept)chat_.pop_front();
 #endif
@@ -402,7 +419,7 @@ Reply World::signInLocked(const std::string& key,const std::string& displayName,
 #else
         (void)room;
 #endif
-        Player p;p.key=key;p.id=playerId(key);p.name=displayName.empty()?"Porter":displayName;
+        Player p;p.colour=colours::assigned(players_.size());p.key=key;p.id=playerId(key);p.name=displayName.empty()?"Porter":displayName;
         found=players_.emplace(key,p).first;note("new player "+p.id+" "+p.name);
     }else if(!displayName.empty()&&found->second.name!=displayName){found->second.name=displayName;++changes_;}
     auto& p=found->second;
@@ -798,6 +815,9 @@ json::Value World::snapshot() const {
 #endif
     Value players=Value::array();
     for(auto& p:players_){Value v=Value::object();v.set("key",p.second.key);v.set("id",p.second.id);v.set("name",p.second.name);
+#ifndef MUTANT_COLOURS_SAVE
+        v.set("colour",int64_t(p.second.colour));v.set("relay_id",std::to_string(p.second.relayId));
+#endif
         if(!p.second.offerBuilds.empty())v.set("offer_builds",p.second.offerBuilds);
         if(!p.second.offerOld.empty())v.set("offer_old",p.second.offerOld);
         if(p.second.member)v.set("member",true);
@@ -933,6 +953,13 @@ void World::restore(const json::Value& v){
         if(pl.key.empty()||pl.id!=playerId(pl.key)||!oneOf(pl.offerBuilds,{"","yes","no","ask"})||!oneOf(pl.offerOld,{"","yes","no"})||!oneOf(pl.showOthers,{"","everyone","friends","nobody"})
            ||(p.has("friends")&&!p.get("friends").isArray())||pl.friends.size()>MaxFriends)throw std::runtime_error("world file: bad player");
         pl.stats.restore(p.get("stats"));
+        pl.colour=colours::assigned(players_.size());
+        if(p.has("colour")){if(!p.get("colour").isInt()||!colours::valid(p.get("colour").integer()))throw std::runtime_error("world file: bad colour");pl.colour=unsigned(p.get("colour").integer());}
+        if(p.has("relay_id")){
+            const auto id=p.get("relay_id").string();
+            if(id.empty()||id.size()>20)throw std::runtime_error("world file: bad colour relay id");
+            for(char c:id){if(c<'0'||c>'9'||pl.relayId>(UINT64_MAX-uint64_t(c-'0'))/10)throw std::runtime_error("world file: bad colour relay id");pl.relayId=pl.relayId*10+uint64_t(c-'0');}
+        }
         players_[pl.key]=pl;}
     for(auto& t:v.get("sessions").members())if(playerById(t.second.string()))tokens_[t.first]=t.second.string();
     for(auto* passes:{&tickets_,&relayTokens_})

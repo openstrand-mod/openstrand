@@ -57,7 +57,7 @@ std::vector<ds::CargoEvent> Sender::tick(const std::string& name,bool connected)
     if(fresh||!haveSent_||name!=sent_){sent_=name;haveSent_=true;return encode(name);}
     return {};
 }
-void Tag::tick(bool permitted,const std::u16string& name,const std::array<double,3>* at){
+void Tag::tick(bool permitted,const std::u16string& name,const std::array<double,3>* at,uint32_t colour){
     bool want=permitted&&at&&!name.empty();
     if(record_&&(!want||name!=name_)){api_.remove(record_);record_=0;log_("TAG removed\n");}
     if(!want)return;
@@ -66,10 +66,17 @@ void Tag::tick(bool permitted,const std::u16string& name,const std::array<double
         if(failures_>=MaxFailures)return;
         record_=api_.create(name,*at);
         if(!record_){++failures_;log_(failures_>=MaxFailures?"TAG refused (giving up)\n":"TAG refused\n");return;}
-        name_=name;log_("TAG shown\n");return;
+        name_=name;log_("TAG shown\n");
+#ifndef MUTANT_COLOURS_TAG
+        if(api_.tint)api_.tint(record_,colour);
+#endif
+        return;
     }
 #ifndef MUTANT_NAMETAG_STILL
     api_.move(record_,*at);
+#ifndef MUTANT_COLOURS_TAG
+    if(api_.tint)api_.tint(record_,colour);
+#endif
 #endif
 }
 void Tag::forget(const char* why){
@@ -153,7 +160,7 @@ void Tags::tick(bool permitted,const std::vector<Named>& named,const std::array<
                 if(!log)return;
                 log(key&&row.rfind("TAG ",0)==0?"TAG player "+std::to_string(key)+" "+row.substr(4):row);})).first;
         }
-        it->second->tick(show,named[i].name,show?&*at[i]:nullptr);
+        it->second->tick(show,named[i].name,show?&*at[i]:nullptr,named[i].colour);
     }
 }
 void Tags::forget(const char* why){

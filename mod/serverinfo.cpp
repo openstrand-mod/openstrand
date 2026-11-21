@@ -78,8 +78,20 @@ std::vector<std::u16string> pages(const Facts& f,const Policy& p){
     out.insert(out.end(),p.players.begin(),p.players.end());
     return out;
 }
+std::vector<colours::Span> nameColours(const Facts& f,const std::u16string& first){
+    std::vector<colours::Span> out;const auto label=first.rfind(u"\nNear you: ");if(label==std::u16string::npos)return out;
+    size_t at=label+11,shown=0;
+    for(size_t i=0;i<f.nearby.size()&&shown<NamesShown;++i){auto name=wide(f.nearby[i]);if(name.empty())continue;
+        if(shown++)at+=2;
+#ifndef MUTANT_COLOURS_LIST
+        if(i<f.nearbyColours.size()&&f.nearbyColours[i])out.push_back({at,name.size(),f.nearbyColours[i]});
+#endif
+        at+=name.size();
+    }
+    return out;
+}
 bool Screen::show(){
-    dialog::Request r;r.body=pages_[page_];
+    dialog::Request r;r.body=pages_[page_];if(!page_)r.tints=nameColours_;
     if(pages_.size()>1)r.rows={u"Next page",u"Close"};else r.rows={u"Close"};
     if(page_==0&&fetch_.travel)r.rows.push_back(u"Go to player");
     if(!api_.open(r)){state_=State::Idle;log_("SERVERINFO could not open\n");return false;}
@@ -96,7 +108,7 @@ void Screen::tick(bool pressed,bool allowed,const Facts& facts,uint64_t now){
         if(!api_.free()){log_("SERVERINFO not now: a menu or dialogue of the game is up\n");return;}
         policy_=Policy{};
         if(facts.server&&fetch_.start){fetch_.start();state_=State::Reading;until_=now+WaitMs;return;}
-        pages_=pages(facts,policy_);page_=0;if(show())log_("SERVERINFO opened\n");
+        pages_=pages(facts,policy_);nameColours_=nameColours(facts,pages_.front());page_=0;if(show())log_("SERVERINFO opened\n");
         return;}
     case State::Reading:{
         auto body=fetch_.poll?fetch_.poll():std::optional<std::string>{};
@@ -109,7 +121,7 @@ void Screen::tick(bool pressed,bool allowed,const Facts& facts,uint64_t now){
         log_(policy_.read?"SERVERINFO read the server's policy\n":"SERVERINFO no answer from the server\n");
         state_=State::Idle;
         if(!allowed||!api_.free())return;   // the moment passed: nothing pops up later
-        pages_=pages(facts,policy_);page_=0;if(show())log_("SERVERINFO opened\n");
+        pages_=pages(facts,policy_);nameColours_=nameColours(facts,pages_.front());page_=0;if(show())log_("SERVERINFO opened\n");
         return;}
     case State::Open:{
         const unsigned row=api_.take();

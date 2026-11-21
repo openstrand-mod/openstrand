@@ -7,6 +7,7 @@
 #include "footpaths.h"
 #include "identity.h"
 #include "stats.h"
+#include "colours.h"
 #include "json.h"
 #include "lostcargo.h"
 #include "lockers.h"
@@ -202,7 +203,8 @@ public:
     // when new, as by choices; any identity: the API's own rules say who may ask), and the read it allows: the states of
     // his own objects built here and nothing else. `since` is the `version` of his last answer: the objects whose state
     // changed after it, or every one of his objects (`full`) when it is not a version of this process.
-    json::Value apiNoticeToken(const std::string& account,int64_t now);
+    json::Value apiNoticeToken(const std::string& account,int64_t now,const std::string& colour="",uint64_t relayId=0);
+    Reply playerColours(const std::string& token,int64_t now);
     // Server totals and top five per stat, gated by a notice token; stats=own hides other players and ranks.
     Reply statsRead(const std::string& token,int64_t now);
     void noteLike(uint64_t from,uint64_t to,uint32_t serial);
@@ -377,7 +379,7 @@ public:
 private:
     // offerBuilds, offerOld: "" when the player chose nothing (the policy's value applies).
     // friends: account keys; showOthers: everyone|friends|nobody, "" when he chose nothing here.
-    struct Player { std::string id,name,key,offerBuilds,offerOld,showOthers;bool member=false,banned=false;std::set<std::string> friends;stats::Totals stats;stats::Place travel; };
+    struct Player { unsigned colour=0;uint64_t relayId=0;std::string id,name,key,offerBuilds,offerOld,showOthers;bool member=false,banned=false;std::set<std::string> friends;stats::Totals stats;stats::Place travel; };
     Player* statsPlayer(uint64_t relayId); // lock held, player keys only
     // An imported object keeps where it was first built (originServer, originId), which server handed it over (via),
     // its builder's name there and the like count it arrived with; `likes` is that count plus what was given here.
@@ -449,7 +451,7 @@ private:
     Player& playerFor(const std::string& account,const char* why);   // made when new, within `players`
     size_t kickLocked(Player&);
     std::vector<std::string> evictions_,online_;bool onlineKnown_=false;
-    struct ChatLine {uint64_t n=0;std::string name,text;};
+    struct ChatLine {uint64_t n=0;std::string name,text;unsigned colour=0;};
     std::deque<ChatLine> chat_;uint64_t chatNext_=1;std::map<std::string,std::deque<int64_t>> chatTimes_;
     const Player* chatPlayer(const std::string& token,int64_t now);
     static Reply noticeTokenRefused();

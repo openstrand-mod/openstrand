@@ -27,7 +27,7 @@ constexpr size_t MaxMarks=64;
 // marker unchecked, or (0xaf) look up a real user marker by id.
 constexpr uint8_t DefaultKind=0x98;
 inline bool safeKind(uint8_t k){return k==0x98||k==0x79||k==0xbc;}
-struct Mark {float x=0,y=0,z=0;uint64_t id=0;};   // game axes (z up)
+struct Mark {float x=0,y=0,z=0;uint64_t id=0;uint64_t player=0;};   // game axes (z up)
 // The map's icon id of a player (mapicons::icons: the player's relay id as text, hashed).
 uint64_t iconId(uint64_t player);
 // The marks: the picture's icons not drawn here (their icon ids), in this area (0, theirs or ours: not known, kept),
@@ -93,7 +93,7 @@ std::vector<std::string> iconTable(const Read&,uint64_t icons);
 // The nearest `most` marks with a name on the map get a hologram name label (nametag.h) NameHeight above the place the
 // server gave; key: the mark's id (never a player id, so a body's label and this one are two labels).
 constexpr double NameHeight=2.1;constexpr size_t MaxFarNames=3;
-struct FarName {uint64_t key=0;std::array<double,3> at{};std::u16string name;};
+struct FarName {uint64_t key=0;std::array<double,3> at{};std::u16string name;uint64_t player=0;};
 std::vector<FarName> farNames(const mapicons::Board::Picture&,const std::vector<Mark>&,size_t most);
 struct Stats {uint64_t frames=0,added=0,kept=0,restyled=0;};   // kept: records the HUD's list took (the adder drops one beyond its kind's distance)
 // Windows: the HUD's sort call through the mod (every byte checked first, nothing changed on a mismatch). Throws when
