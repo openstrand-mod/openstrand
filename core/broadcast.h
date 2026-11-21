@@ -80,6 +80,22 @@
 // under the like's rule (LikeReachMetres). Its serial carries the share given (percent, high byte) and the ask's serial
 // (low 24 bits). Both count against the same rate as pings and likes. An older server refuses both kinds as out of range.
 //
+// MULEs in the same place in group play (mod/README.md "MULEs in the same place in group play"; the mod's option
+// group_enemy_positions): the MULEs of one cell of a 128 m grid (an enemy group) are said by one game, the authority, and
+// the other games near walk their own MULEs of that cell there. A game that holds a group says it about twice a second;
+// the server passes it on (STEERED, the server's record of the sender as its source) to the players near who are shown
+// him, and to nobody else. Types 106 and 107 (above the range other features take their numbers from).
+//   STEER   106  player -> server: 8 u64 player id | 16 u32 sequence | 20 u8 groups (1..4) | 21 u8 poses (0..12)
+//                | 22 reserved[2] | 24 groups x 12 bytes: i32 cell x | i32 cell y | u16 the sender's distance to the
+//                cell's centre (decimetres, flat) | u8 poses of the group | u8 reserved; then the poses, group by group,
+//                22 bytes each as the core's ENEMIES (CORE.md, kind 11): u56 key (1..2^52-1) | i32 x3 position (cm)
+//                | i16 heading (pi/32767) | u8 flags (0..15). Cells in increasing order (x, then y), keys increasing
+//                within a group and each key once in the datagram.
+//   STEERED 107  server -> player: as STEER with the source (the server's record of the sender) in place of the player id
+// Positions and cells are in the game's axes (x, y flat, z up): a cell is floor(x / 128), floor(y / 128); the core's
+// State axes are (x, z, y). The server takes at most one STEER every SteerEveryMs from a player, only while its rule
+// `enemies` is on, and only when every cell's centre is within SteerReachMetres (flat) of where it has the sender.
+//
 // presence[52] is the core's PRESENCE frame (core.cpp) bytes 60..63 (flags, action, phase) and 72..119 (position,
 // velocity, yaw, health, stamina, the BYE reason and reserved byte, the vehicle block): the receiver rebuilds the
 // 128-byte frame around it and the core's own decoder checks every value. The animation payload is the core's
@@ -87,6 +103,7 @@
 //
 // No identifier here is called `near` or `far`: the Windows headers define both as macros.
 #include "relay.h"
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
@@ -111,9 +128,16 @@ constexpr size_t SignalsPerMinute=20;
 constexpr double PingReachMetres=300,LikeReachMetres=50;
 constexpr double RescueReachMetres=8;   // the mod's key reaches 3 m; the rest is movement between two presence updates
 constexpr uint16_t FightRadiusMax=1000;
+constexpr size_t SteerHeader=24,SteerGroupBytes=12,SteerPoseBytes=22,SteerGroupsMax=4,SteerPosesMax=12;
+constexpr uint64_t SteerEveryMs=400;
+constexpr double SteerCellMetres=128,SteerReachMetres=250;
+constexpr uint64_t SteerKeyMax=(uint64_t(1)<<52)-1;
+constexpr uint8_t SteerFlagMask=15;
 constexpr uint8_t FightVisitorsMax=32;
-enum class Type : uint8_t { Hello=1, Welcome, Refused, Roster, Publish, Frame, State, Share, Fetch, Bye, Fight, Offer, Join, Status, Post, Deliver, Mark, Marked, Signal, Signalled };
-constexpr uint8_t TypeLast=uint8_t(Type::Signalled);
+enum class Type : uint8_t { Hello=1, Welcome, Refused, Roster, Publish, Frame, State, Share, Fetch, Bye, Fight, Offer, Join, Status, Post, Deliver, Mark, Marked, Signal, Signalled,
+                            Steer=106, Steered=107 };
+constexpr uint8_t TypeLast=uint8_t(Type::Signalled);   // the contiguous types; typeKnown has every type
+inline bool typeKnown(uint8_t t){return (t>=1&&t<=TypeLast)||t==uint8_t(Type::Steer)||t==uint8_t(Type::Steered);}
 enum class SignalKind : uint8_t { Ping=1, Like=2, BloodGive=61, BloodGiven=62 };
 constexpr uint8_t SignalKindLast=uint8_t(SignalKind::Like);   // the contiguous kinds; signalKindKnown has every kind
 inline bool signalKindKnown(uint8_t k){return (k>=1&&k<=SignalKindLast)||k==uint8_t(SignalKind::BloodGive)||k==uint8_t(SignalKind::BloodGiven);}
@@ -161,10 +185,20 @@ struct Mark { uint64_t player=0; uint32_t mark=0; };
 // A ping or a like: SIGNAL up (player: the sender's own id) and SIGNALLED down (player: the source). place in the axes
 // of the core's State (metres).
 struct Signal { uint64_t player=0; SignalKind kind=SignalKind::Ping; uint32_t serial=0; uint64_t target=0; std::array<double,3> place{}; };
+// MULE positions of the groups one game holds: STEER up (player: the sender's own id) and STEERED down (player: the
+// source). Positions in the game's axes (metres), heading in radians, distance in decimetres.
+struct SteerPose { uint64_t key=0; std::array<double,3> position{}; double heading=0; uint8_t flags=0;
+    bool operator==(const SteerPose& o) const {return key==o.key&&position==o.position&&heading==o.heading&&flags==o.flags;} };
+struct SteerGroup { int32_t x=0,y=0; uint16_t distance=0; std::vector<SteerPose> poses;
+    bool operator==(const SteerGroup& o) const {return x==o.x&&y==o.y&&distance==o.distance&&poses==o.poses;} };
+struct Steer { uint64_t player=0; uint32_t sequence=0; std::vector<SteerGroup> groups; };
+// The cell of a place (the game's axes) and the centre of a cell.
+inline std::array<int32_t,2> steerCell(const std::array<double,3>& p){return {int32_t(std::floor(p[0]/SteerCellMetres)),int32_t(std::floor(p[1]/SteerCellMetres))};}
+inline std::array<double,2> steerCentre(int32_t x,int32_t y){return {(double(x)+0.5)*SteerCellMetres,(double(y)+0.5)*SteerCellMetres};}
 struct Message {
     Type type=Type::Hello; Hello hello; Welcome welcome; Refused refused; relay::Roster roster; Update publish; Frame frame;
     StatePost state; Share share; Fetch fetch; relay::Bye bye;
-    Fight fight; Offer offer; Join join; Status status; Post post; Mark mark; Signal signal;
+    Fight fight; Offer offer; Join join; Status status; Post post; Mark mark; Signal signal; Steer steer;
 };
 // The version of a datagram's envelope (0 when it is no envelope at all): the server's dispatch.
 inline uint16_t versionOf(const uint8_t* b,size_t n){
@@ -295,6 +329,43 @@ inline Buffer signalBody(Type t,const Signal& s){
 }
 inline Buffer encodeSignal(const Signal& s){return detail::signalBody(Type::Signal,s);}
 inline Buffer encodeSignalled(const Signal& s){return detail::signalBody(Type::Signalled,s);}
+namespace detail {
+// A cell index the wire can carry: its centre within the 100 km of every place.
+inline bool steerCellValid(int32_t c){return c>=-int32_t(relay::PositionMax/SteerCellMetres)-1&&c<=int32_t(relay::PositionMax/SteerCellMetres);}
+inline bool steerPoseValid(const SteerPose& p){
+    if(!p.key||p.key>SteerKeyMax||p.flags>SteerFlagMask||!std::isfinite(p.heading)||std::fabs(p.heading)>3.1416)return false;
+    for(double x:p.position)if(!std::isfinite(x)||std::fabs(x)>relay::PositionMax)return false;
+    return true;}
+inline bool steerValid(const Steer& s){
+    if(!s.player||s.groups.empty()||s.groups.size()>SteerGroupsMax)return false;
+    size_t poses=0;std::vector<uint64_t> keys;
+    for(size_t i=0;i<s.groups.size();++i){
+        auto& g=s.groups[i];
+        if(!steerCellValid(g.x)||!steerCellValid(g.y))return false;
+        if(i&&!(s.groups[i-1].x<g.x||(s.groups[i-1].x==g.x&&s.groups[i-1].y<g.y)))return false;
+        poses+=g.poses.size();if(poses>SteerPosesMax)return false;
+        for(size_t k=0;k<g.poses.size();++k){
+            if(!steerPoseValid(g.poses[k]))return false;
+            if(k&&g.poses[k].key<=g.poses[k-1].key)return false;
+            keys.push_back(g.poses[k].key);}}
+    std::sort(keys.begin(),keys.end());
+    return std::adjacent_find(keys.begin(),keys.end())==keys.end();}
+inline Buffer steerBody(Type t,const Steer& s){
+    need(steerValid(s),"broadcast: steer");
+    size_t poses=0;for(auto& g:s.groups)poses+=g.poses.size();
+    auto b=start(t,SteerHeader+s.groups.size()*SteerGroupBytes+poses*SteerPoseBytes);
+    put(b,s.player,8);put(b,s.sequence,4);b.push_back(uint8_t(s.groups.size()));b.push_back(uint8_t(poses));put(b,0,2);
+    for(auto& g:s.groups){put(b,uint32_t(g.x),4);put(b,uint32_t(g.y),4);put(b,g.distance,2);b.push_back(uint8_t(g.poses.size()));b.push_back(0);}
+    for(auto& g:s.groups)for(auto& p:g.poses){
+        put(b,p.key,7);for(double x:p.position)put(b,uint32_t(int32_t(std::llround(x*100))),4);
+        put(b,uint16_t(int16_t(std::lround(std::max(-1.,std::min(1.,p.heading/3.14159265358979323846))*32767))),2);b.push_back(p.flags);}
+    return b;}
+}
+inline Buffer encodeSteer(const Steer& s){return detail::steerBody(Type::Steer,s);}
+inline Buffer encodeSteered(const Steer& s){return detail::steerBody(Type::Steered,s);}
+// The size a STEER or STEERED of these groups takes on the wire.
+inline size_t steerSize(const Steer& s){size_t n=SteerHeader+s.groups.size()*SteerGroupBytes;for(auto& g:s.groups)n+=g.poses.size()*SteerPoseBytes;return n;}
+
 
 // Refused whole: another magic or version, an unknown type, a nonzero reserved byte, a size that is not the type's, a
 // player id 0, a part, kind, count or length out of range, entries that do not fill a FRAME exactly.
@@ -305,7 +376,7 @@ inline Error parse(const uint8_t* b,size_t n,Message& m){
 #ifndef MUTANT_BCAST_WIRE_VERSION
     if(get(b+4,2)!=Version)return Error::Version;
 #endif
-    if(b[6]<1||b[6]>TypeLast)return Error::Type;
+    if(!typeKnown(b[6]))return Error::Type;
     if(b[7])return Error::Reserved;
     m.type=Type(b[6]);
     auto exact=[&](size_t size){
@@ -449,6 +520,29 @@ inline Error parse(const uint8_t* b,size_t n,Message& m){
         auto& k=m.mark;k.player=get(b+8,8);k.mark=uint32_t(get(b+16,4));
 #ifndef MUTANT_BCAST_WIRE_MARK
         if(!k.player||!k.mark)return Error::Range;
+#endif
+        return Error::None;}
+    case Type::Steer:case Type::Steered:{
+        if(n<SteerHeader)return Error::Length;
+        auto& s=m.steer;s.player=get(b+8,8);s.sequence=uint32_t(get(b+16,4));s.groups.clear();
+        if(get(b+22,2))return Error::Reserved;
+        size_t groups=b[20],poses=b[21];
+        if(!s.player||groups<1||groups>SteerGroupsMax||poses>SteerPosesMax)return Error::Range;
+        if(n!=SteerHeader+groups*SteerGroupBytes+poses*SteerPoseBytes)return Error::Length;
+        size_t o=SteerHeader,p=SteerHeader+groups*SteerGroupBytes,counted=0;
+        for(size_t i=0;i<groups;++i,o+=SteerGroupBytes){
+            SteerGroup g;g.x=int32_t(uint32_t(get(b+o,4)));g.y=int32_t(uint32_t(get(b+o+4,4)));g.distance=uint16_t(get(b+o+8,2));
+            if(b[o+11])return Error::Reserved;
+            size_t count=b[o+10];counted+=count;if(counted>poses)return Error::Range;
+            for(size_t k=0;k<count;++k,p+=SteerPoseBytes){
+                SteerPose q;q.key=get(b+p,7);
+                for(unsigned a=0;a<3;++a)q.position[a]=int32_t(uint32_t(get(b+p+7+4*a,4)))/100.;
+                q.heading=double(int16_t(uint16_t(get(b+p+19,2))))*3.14159265358979323846/32767.;q.flags=b[p+21];
+                g.poses.push_back(q);}
+            s.groups.push_back(std::move(g));}
+        if(counted!=poses)return Error::Range;
+#ifndef MUTANT_BCAST_WIRE_STEER
+        if(!detail::steerValid(s))return Error::Range;
 #endif
         return Error::None;}
     case Type::Signal:case Type::Signalled:{

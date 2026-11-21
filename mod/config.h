@@ -107,6 +107,7 @@ struct Config {
     bool othersVehicles=false;
     bool othersCarts=false;
     bool groupEnemies=false;
+    bool groupEnemyPositions=false; // group_enemy_positions: MULEs in the same place, one game per enemy group says where (groupmules.h)
     bool groupVoidouts=false;    // group_voidouts: opt-in craters through the server, independently of group_enemies
     bool groupReplays=false;     // group_replays: Boss Battle replays started together and one boss life (groupreplay.h); with group_enemies
     bool groupPings=false;       // group_pings: B pings where this porter stands, L likes the nearest other player (grouppings.h)

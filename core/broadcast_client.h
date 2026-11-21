@@ -26,6 +26,9 @@
 //
 // Pings and likes: signal() sends one, at most one every SignalEveryMs and SignalsPerMinute in a minute; takeSignals()
 // gives the ones the server passed on from players in the roster, a like only when it names this player.
+//
+// MULE positions (group_enemy_positions): steer() sends this game's groups, at most one every SteerEveryMs;
+// takeSteers() gives the groups the server passed on from players in the roster (anyone else's, and his own, dropped).
 #include "broadcast.h"
 #include "core.h"
 #include <deque>
@@ -65,6 +68,9 @@ struct Counters {
     // Pings and likes.
     uint64_t signals=0,signalsHeld=0;        // SIGNAL sent; not sent for the rate or offline
     uint64_t signalled=0,signalRefused=0;    // SIGNALLED taken; refused (a stranger, himself, a like for another)
+    // MULE positions.
+    uint64_t steers=0,steerBytes=0,steersHeld=0;   // STEER sent and its bytes; not sent (the rate, offline, invalid)
+    uint64_t steered=0,steeredBytes=0,steerRefused=0;   // STEERED taken and its bytes; refused (a stranger, himself, too many)
 };
 // A bug mark the server passed on: who it came from (the server's record, and his name as the roster gave it).
 struct MarkNews { uint64_t source=0; std::string name; uint32_t mark=0; };
@@ -73,6 +79,9 @@ constexpr size_t MarkNewsMax=64;   // marks kept for the adapter at most (the se
 // his serial, and the place (the core's State axes, metres).
 struct SignalNews { uint64_t source=0; std::string name; SignalKind kind=SignalKind::Ping; uint32_t serial=0; std::array<double,3> place{}; };
 constexpr size_t SignalNewsMax=64;
+// MULE groups the server passed on: who holds them (the server's record, his name as the roster gave it) and the groups.
+struct SteerNews { uint64_t source=0; std::string name; std::vector<SteerGroup> groups; uint32_t sequence=0; };
+constexpr size_t SteerNewsMax=32;   // kept for the adapter at most (each player near sends at most one every SteerEveryMs)
 // The fight channel's timing on the player's side.
 constexpr uint64_t FightKeepMs=1000,FightJoinEveryMs=500,FightOfferMs=3000;
 // What the fight channel brought: a STATUS for this player's fight, or a DELIVER taken (a visitor: the owner's state;
@@ -146,6 +155,9 @@ public:
     // Pings and likes: true when sent (online, a valid signal, within the rate). target: a like's player, 0 for a ping.
     bool signal(SignalKind,uint32_t serial,uint64_t target,const std::array<double,3>& place,uint64_t now);
     std::vector<SignalNews> takeSignals();
+    // MULE positions: true when sent (online, valid groups, within the rate). The sequence is the client's.
+    bool steer(const std::vector<SteerGroup>&,uint64_t now);
+    std::vector<SteerNews> takeSteers();
 private:
     struct Blob {std::vector<uint8_t> bytes;uint32_t version=0;uint16_t generation=0;bool have=false;uint64_t revision=0;};
     struct AnimationSample {Animation animation;uint64_t time=0;uint32_t sequence=0;};
@@ -194,5 +206,7 @@ private:
     std::deque<uint64_t> markTimes_;std::vector<MarkNews> marks_;
     void signalled(const Signal&);
     std::deque<uint64_t> signalTimes_;std::vector<SignalNews> signals_;
+    void steered(const Steer&,size_t bytes);
+    bool steerSent_=false;uint64_t steerAt_=0;uint32_t steerSequence_=0;std::vector<SteerNews> steers_;
 };
 }
