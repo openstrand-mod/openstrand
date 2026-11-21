@@ -67,6 +67,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "travel.h"
 #include "chat.h"
 #include "colours.h"
+#include "quickchat.h"
 #include "mapicons.h"
 #include "groupmarkers.h"
 #include "hudmarkers.h"
@@ -1317,17 +1318,20 @@ struct Runtime final:ds::Transport {
         }
     }
     // Every signal arrives in one queue (core broadcast_client.h): pings and likes for tickGroupPings, blood for a downed
-    // or caught player for tickGroupRescue, a carry's messages for tickGroupCarry. Each tick takes its own kinds; a kind
-    // whose setting is off is dropped.
-    enum class SignalQueue{Pings,Rescue,Carry};
-    std::vector<ds::broadcast::SignalNews> pingSignalsIn,rescueSignalsIn,carrySignalsIn;
+    // or caught player for tickGroupRescue, a carry's messages for tickGroupCarry, quick chat for tickQuickChat. Each tick
+    // takes its own kinds; a kind whose setting is off is dropped. Each list is kept to the client's own bound, since a
+    // reader may return early (no HUD yet) and leave its list unread.
+    enum class SignalQueue{Pings,Rescue,Carry,QuickChat};
+    std::vector<ds::broadcast::SignalNews> pingSignalsIn,rescueSignalsIn,carrySignalsIn,quickChatSignalsIn;
     std::vector<ds::broadcast::SignalNews> takeGroupSignals(SignalQueue which){
         if(crowd)for(auto& n:crowd->client().takeSignals()){
             using K=ds::broadcast::SignalKind;
-            if(n.kind==K::BloodGive||n.kind==K::BloodGiven){if(config.groupRescue)rescueSignalsIn.push_back(std::move(n));}
-            else if(mod::carryplayer::isCarryKind(uint8_t(n.kind))){if(config.groupCarry)carrySignalsIn.push_back(std::move(n));}
-            else if((n.kind==K::Ping||n.kind==K::Like)&&config.groupPings)pingSignalsIn.push_back(std::move(n));}
-        auto& in=which==SignalQueue::Rescue?rescueSignalsIn:which==SignalQueue::Carry?carrySignalsIn:pingSignalsIn;
+            auto keep=[&](std::vector<ds::broadcast::SignalNews>& to){if(to.size()<ds::broadcast::SignalNewsMax)to.push_back(std::move(n));};
+            if(n.kind==K::BloodGive||n.kind==K::BloodGiven){if(config.groupRescue)keep(rescueSignalsIn);}
+            else if(mod::carryplayer::isCarryKind(uint8_t(n.kind))){if(config.groupCarry)keep(carrySignalsIn);}
+            else if(n.kind==K::QuickChat){if(config.quickChat)keep(quickChatSignalsIn);}
+            else if((n.kind==K::Ping||n.kind==K::Like)&&config.groupPings)keep(pingSignalsIn);}
+        auto& in=which==SignalQueue::Rescue?rescueSignalsIn:which==SignalQueue::Carry?carrySignalsIn:which==SignalQueue::QuickChat?quickChatSignalsIn:pingSignalsIn;
         auto out=std::move(in);in.clear();return out;}
     // --- Blood for a downed or caught player in group play (rescue.h): opt-in group_rescue, over the relay's broadcast
     // mode (SIGNAL kinds BloodGive and BloodGiven). N next to a player whose presence says down or caught offers him a
@@ -2640,6 +2644,7 @@ struct Runtime final:ds::Transport {
         }
         mod::help::Facts f;f.ping=pingKey?pingKey:(config.groupPings&&crowd?mod::grouppings::PingKey:0);f.like=partnerMode()||(config.groupPings&&crowd);f.likeNear=!partnerMode()&&config.groupPings&&crowd;f.gestures=config.gestures;f.rescue=config.groupRescue&&crowd&&keyFree(mod::rescue::Key)?mod::rescue::Key:0;f.ride=ride?config.passengerKey:0;f.route=config.routeRecordKey;
         f.materials=config.testMode.on?config.testMode.materialsKey:0;f.story=config.storyResync!="off"?config.storyKey:0;f.debug=config.testMode.on&&debugMenu?mod::debugmenu::Key:0;f.server=infoScreen&&infoKeyFree()?mod::serverinfo::Key:0;f.chat=chatBox&&chatLink&&chatLink->counters().on&&keyFree(mod::chat::Key)?mod::chat::Key:0;
+        f.quickChat=quickWheel&&chatLink&&chatLink->counters().on&&keyFree(mod::quickchat::Key)?mod::quickchat::Key:0;
         helpPage->tick(helpHeld||modKey(mod::help::Key),cache.available&&!cache.gated&&gameEvent&&!gameEvent(),f,now);
     }
     void tickNotices(uint64_t now) {
@@ -2917,9 +2922,81 @@ struct Runtime final:ds::Transport {
         const auto seen=chatLink->counters();
         if(pressed&&seen.reads&&!seen.on){chatLines.emplace_back(u"Text chat is off on this server.");pressed=false;}
         const bool active=pressed||chatBox->typing();
-        const bool allowed=active&&inWorldNow()&&(chatBox->typing()||!dialogApi||!config.testMode.on&&!config.serverInfo||dialogApi->free());
+        const bool allowed=active&&inWorldNow()&&(!quickWheel||!quickWheel->open())&&(chatBox->typing()||!dialogApi||!config.testMode.on&&!config.serverInfo||dialogApi->free());
         chatBox->tick(pressed,mod::marker::keyDown(mod::chat::Key),allowed,scripted);
         chatTyping.store(chatBox->typing(),std::memory_order_relaxed);
+    }
+    // Hold X: quick-chat wheel of fixed lines (quickchat.h, tickQuickChat). Sends via chatLink and (in broadcast mode)
+    // as SignalKind::QuickChat so nearby players see the line on the sender's name tag for 5 s.
+    std::unique_ptr<mod::quickchat::Wheel> quickWheel;mod::quickchat::Bubbles quickBubbles;mod::grouppings::Serials quickSerials{1};
+    mod::quickchat::NativeInput quickNative;mod::marker::KeyEdge quickOffEdge;
+    uint64_t quickLastTick=0,quickChatSent=0,quickChatSignalsSent=0,quickChatSignalsShown=0;
+    void tickQuickChat(uint64_t now){
+        if(!config.quickChat||!sampler||!chatHud||!chatLink)return;
+        if(!quickWheel){
+            mod::quickchat::Hud hud;auto api=*chatHud;mod::help::Place place;place.y=360;
+            hud.show=[api,place](const std::u16string& title,const std::u16string& text){return api.show(title,text,place);};hud.hide=api.hide;
+            quickNative=mod::quickchat::nativeInput();
+            quickSerials=mod::grouppings::Serials(uint32_t(nonce()));
+            quickWheel=std::make_unique<mod::quickchat::Wheel>(hud,[this](const std::string& row){note(row.c_str());});
+            note(keyFree(mod::quickchat::Key)?"QUICKCHAT on: hold X (Y is text chat)\n":"QUICKCHAT off: X is another key of this game's config\n");
+        }
+        auto incoming=takeGroupSignals(SignalQueue::QuickChat);
+        for(auto& n:incoming){
+            if(n.kind!=ds::broadcast::SignalKind::QuickChat)continue;
+            const unsigned phrase=unsigned(n.target);
+            if(!quickBubbles.take(n.source,n.serial,phrase,now))continue;
+            ++quickChatSignalsShown;
+            const std::string name=n.name.empty()?"player "+std::to_string(n.source):n.name;
+            const char* text=mod::quickchat::line(phrase);
+            note(("QUICKCHAT from "+name+": "+(text?text:"?")+"\n").c_str());
+        }
+        const double dt=quickLastTick&&now>quickLastTick?std::clamp(double(now-quickLastTick)/1000.,0.001,0.2):0.05;
+        quickLastTick=now;
+        mod::quickchat::Input in;
+        in.held=keyFree(mod::quickchat::Key)&&modKey(mod::quickchat::Key);
+        if(padShared.enabled.load(std::memory_order_acquire)){
+            std::lock_guard<std::mutex> l(padShared.lock);mod::pad::Gamepad g;mod::pad::Keys k;
+            if(padShared.player.sample(now,g,&k)){
+                for(size_t i=0;i<k.count;++i){
+                    if(k.vk[i]>='1'&&k.vk[i]<='8')in.digit=k.vk[i]-'0';
+                    else if(k.vk[i]==0x1b)in.cancel=true;
+                }
+                in.mouseDx+=double(k.mouseX)*dt;in.mouseDy+=double(k.mouseY)*dt;
+                if(g.rx||g.ry){in.stickX=double(g.rx)/32767.;in.stickY=double(g.ry)/32767.;}
+            }
+        }
+        if(quickNative.pollMouseAndKeys){
+            double ndx=0,ndy=0;unsigned ndigit=0;bool ncancel=false;
+            quickNative.pollMouseAndKeys(ndx,ndy,ndigit,ncancel);
+            in.mouseDx+=ndx;in.mouseDy+=ndy;
+            if(!in.digit&&ndigit)in.digit=ndigit;
+            if(ncancel)in.cancel=true;
+        }
+        if(quickWheel->open()){
+            if(!in.digit)for(unsigned d=1;d<=mod::quickchat::Count;++d)if(mod::marker::keyDown('0'+d)){in.digit=d;break;}
+            if(!in.cancel&&mod::marker::keyDown(0x1b))in.cancel=true;
+        }
+        if(in.stickX==0&&in.stickY==0&&quickNative.pollStick)quickNative.pollStick(in.stickX,in.stickY);
+        const auto seen=chatLink->counters();
+        if(quickOffEdge.pressed(in.held&&seen.reads&&!seen.on,now))chatLines.push_back(mod::colours::Text(u"Text chat is off on this server."));
+        const bool chatAllowed=!seen.reads||seen.on;
+        in.allowed=chatAllowed&&inWorldNow()&&(!chatBox||!chatBox->typing())&&(!dialogApi||(!config.testMode.on&&!config.serverInfo)||dialogApi->free());
+        const bool wasOpen=quickWheel->open();
+        const unsigned picked=quickWheel->tick(now,in);
+        if(wasOpen!=quickWheel->open()&&quickNative.setActive)quickNative.setActive(quickWheel->open());
+        if(picked){
+            if(const char* text=mod::quickchat::line(picked)){
+                chatLink->say(text);++quickChatSent;
+                note((std::string("QUICKCHAT sent: ")+text+"\n").c_str());
+#ifndef MOD_MUTANT_QUICKCHAT_SIGNAL
+                if(crowd&&cache.available){
+                    if(crowd->client().signal(ds::broadcast::SignalKind::QuickChat,quickSerials.next(),picked,cache.local.position,now))++quickChatSignalsSent;
+                    else note(crowd->client().online()?"QUICKCHAT signal not sent: at most one signal every 500 ms and 20 a minute\n":"QUICKCHAT signal not sent: offline\n");
+                }
+#endif
+            }
+        }
     }
     // Which of the game's maps this porter is in: the relay keeps players of different maps apart (they reuse coordinates), and
     // the map page shows each player on his own. The last known value stands while the game is between maps.
@@ -3228,6 +3305,11 @@ struct Runtime final:ds::Transport {
                 auto v=mod::groupsignals::vitalsOf(o.render.state.health,o.render.state.stamina);n.name=groupTags.text(o.id,at,n.name,v?&*v:nullptr);
                 auto& was=groupTagLogged[o.id];if(was!=n.name){was=n.name;std::string t;for(auto ch:n.name)t+=ch>=0x20&&ch<0x7f?char(ch):'?';note(("SIGNALS tag "+std::to_string(o.id)+": "+t+"\n").c_str());}}
             groupTags.keep(kept);for(auto it=groupTagLogged.begin();it!=groupTagLogged.end();)it=kept.count(it->first)?std::next(it):groupTagLogged.erase(it);}
+        // quick_chat: a player's recent quick-chat line shown on his name tag for 5 s (quickchat.h).
+        if(config.quickChat&&crowd){std::set<uint64_t> kept;const uint64_t at=mod::nowMs();
+            for(auto& n:named)if(n.body&&n.key){kept.insert(n.key);
+                if(auto phrase=quickBubbles.active(n.key,at))n.name=mod::quickchat::tagText(n.name,*phrase);}
+            quickBubbles.keep(kept);}
         // The nearest far players (not drawn here) at their place on the map, after the bodies in the limit's choice
         // since they are farther (hudmarkers::farNames; key: the mark's id).
         for(auto& f:farNamesNow)named.push_back({f.key,0,f.name,f.at,playerColour(f.player)});
@@ -5846,7 +5928,7 @@ struct Runtime final:ds::Transport {
             if(gameContext){tickArea();tickPlayerMap(now);tickGroupMarkers(now);tickGroupRoster(now);tickHudMarkers(now);tickServerWorld(now);tickTow(now);tickReplayWatch(now);}
             tickPlayerColours();
             stage="chat";stages.enter("chat",mod::nowUs());
-            if(gameContext)tickChat(now);
+            if(gameContext){tickChat(now);tickQuickChat(now);}
             stage="notices";stages.enter("notices",mod::nowUs());
             if(gameContext)tickNotices(now);
             stage="help";stages.enter("help",mod::nowUs());
@@ -6478,6 +6560,7 @@ struct Runtime final:ds::Transport {
         if(others){try{others->clear(mod::nowMs());}catch(...){}}
         relayStop();
         playerColours.reset();
+        if(quickWheel){quickWheel->close();if(quickNative.setActive)quickNative.setActive(false);}
         if(chatBox)chatBox->close();chatTyping=false;chatLink.reset();   // its thread ends within a read's time-outs
         if(travelRead.valid())travelRead.wait(); // End travel HTTP work before socket teardown.
         if(infoRead.valid())infoRead.wait();   // a read of the server page ends within its time-outs
@@ -6814,6 +6897,8 @@ unsigned mod_status(char* out,unsigned cap) {
          <<",\"menu\":{\"ready\":"<<(r.debugMenu?"true":"false")<<",\"open\":"<<(r.debugMenu&&r.debugMenu->open()?"true":"false")<<",\"opens\":"<<(r.debugMenu?r.debugMenu->opens():0)<<",\"switches\":"<<(r.debugMenu?r.debugMenu->switches():0)<<",\"selected\":"<<(r.debugMenu?r.debugMenu->selected():0)<<"}}";
         {mod::chat::Link::Counters k;if(r.chatLink)k=r.chatLink->counters();
          o<<",\"chat\":{\"ready\":"<<(r.chatBox?"true":"false")<<",\"on\":"<<(k.on?"true":"false")<<",\"typing\":"<<(r.chatBox&&r.chatBox->typing()?"true":"false")<<",\"reads\":"<<k.reads<<",\"sent\":"<<k.sent<<",\"refused\":"<<k.refused<<",\"received\":"<<k.received<<"}";}
+        o<<",\"quick_chat\":{\"on\":"<<(r.quickWheel?"true":"false")<<",\"open\":"<<(r.quickWheel&&r.quickWheel->open()?"true":"false")<<",\"selected\":"<<(r.quickWheel?r.quickWheel->selected():0)
+         <<",\"sent\":"<<r.quickChatSent<<",\"signals_sent\":"<<r.quickChatSignalsSent<<",\"signals_shown\":"<<r.quickChatSignalsShown<<",\"active_bubbles\":"<<r.quickBubbles.shown(mod::nowMs())<<"}";
         {mod::mapicons::Link::Counters k;if(r.mapLink)k=r.mapLink->counters();auto s=mod::mapicons::stats();
          o<<",\"player_map\":{\"ready\":"<<(r.mapLink?"true":"false")<<",\"on\":"<<(k.on?"true":"false")<<",\"reads\":"<<k.reads<<",\"shown\":"<<k.shown<<",\"area\":"<<r.gameArea<<",\"updates\":"<<s.updates<<",\"taken\":"<<s.taken<<",\"refused\":"<<s.refused<<",\"shown_area\":"<<s.shownArea<<",\"mode\":"<<s.mode<<"}";}
         {mod::groupmarkers::Link::Counters k;if(r.pinsLink)k=r.pinsLink->counters();

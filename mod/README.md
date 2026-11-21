@@ -106,6 +106,7 @@ config names the server instead:
 | `offer_strand` | with `online_server` and `strand_token`: the structures this player's save already holds are offered to that server through the game's own upload, one at a time, while the server says his older strand may be ("Offering your existing strand", below); off by default; the launcher writes it on in group play with `strand_token`, so the player's `offer_old` on that server decides; live: all 26 own structures of an Episode 3 save offered in about 3 minutes |
 | `help_page` | hold F1: the co-op keys on the game's common telop ("The F1 page", below). The launcher turns it on |
 | `chat` | Y: text chat through the server ("Text chat", below); requires `online_server` and `strand_token`. The launcher turns it on with the notice token |
+| `quick_chat` | hold X: quick-chat wheel of eight fixed lines ("Quick chat in group play", below; Y is taken by text chat); requires `chat`. Off by default; the launcher writes it beside `chat` when the player set `quick_chat=1` in `launcher.ini` |
 | `server_info` | P: the server, who is online and its rules on the game's common dialogue ("The server page", below). The launcher turns it on |
 | `player_map` | the other players on the game's map ("Players on the map", below); requires `online_server`, `strand_token`, the game provider and `game_thread`. The launcher turns it on with the notice token |
 | `group_markers` | the pins each player puts on his map shown on the others' maps ("Map markers shared", below); requires `online_server`, `strand_token`, the game provider, `game_thread` and no `peer`. Off by default; the launcher does not write it yet |
@@ -929,6 +930,43 @@ server whose rules say `chat` off, Y only says so. Requires `online_server` and 
 (`ready`, `on`, `typing`, `reads`, `sent`, `refused`, `received`). Each change of the line hides the caption and shows it
 again in one tick; shown over itself the game would fade the old one out first. The lab's `puppet.chat` takes `open`, `type WORD` (`_` for a
 space), `enter` and `esc`, each with the run stamp.
+
+## Quick chat in group play (`quick_chat`, off by default; built 2026-11-21, not run in a game)
+
+A quick-chat wheel of eight fixed lines for players without a keyboard in the moment (`quickchat.h`; requires `chat`):
+**Ready**, **Wait for me**, **Over here**, **Come look at this**, **Thanks**, **Need cargo help**, **BTs here**, and
+**Going to the next knot**.
+
+- **Hold X** (Y is already taken by text chat; X is free in the game's recorded default bindings and in the mod, checked
+  against `keyFree` and refused in `testKeyRefused`) opens the wheel/list on the game's common telop.
+- **Pick a line** by moving the mouse, tilting the right stick (read through the game's already-loaded `xinput1_4.dll`),
+  or pressing **1–8** (keys 1–8 and Esc are swallowed on Windows while the wheel is open so 1–5 do not open the game's
+  tool wheel and Esc does not open the pause menu; pure mouse motion is also swallowed so the camera stays still).
+- **Release X** sends the highlighted line through the existing text chat path (`POST .../coop/chat`, so it appears in
+  the info log as `"Name: line"`) and, in broadcast group play, sends a ping-like relay signal
+  (`SignalKind::QuickChat`, `../core/CORE.md` "Pings and likes") to the players near who are shown this porter so it
+  also shows over the sender's head on their name tag (`"Name: line"`) for 5 s (`BubbleMs`).
+- Releasing X with nothing picked, pressing **Esc**, or entering a game event, menu, dialogue or text chat cancels
+  without sending. At most one quick-chat send per second locally; the server's chat and relay signal rate limits also
+  apply. On a server whose rules say `chat` off, holding X only tells the player. F1 lists `X (hold)  Quick chat`.
+
+Log lines: `QUICKCHAT on: hold X (Y is text chat)`, `QUICKCHAT opened`, `QUICKCHAT closed`, `QUICKCHAT sent: LINE`,
+`QUICKCHAT from NAME: LINE`, `QUICKCHAT held: cooldown`, `QUICKCHAT signal not sent: ...`. `mod_status` has
+`quick_chat` (`on`, `open`, `selected`, `sent`, `signals_sent`, `signals_shown`, `active_bubbles`).
+
+Tests: `quickchat_test.cpp` (lines, tag formatting, octants and deadzone, mouse/stick/1–8 picks, instant redraw,
+cooldown, Esc/event/neutral cancel, 5 s name-tag bubbles and dedupe) with twelve mutants in `test_game_thread_mutants.py`
+(`QUICKCHAT_EVENT`, `_CANCEL`, `_DIGIT`, `_MOUSE`, `_STICK`, `_DEADZONE`, `_COOLDOWN`, `_REDRAW`, `_RANGE`, `_DEDUPE`,
+`_EXPIRE`, `_FORGET`); the config rule and `testKeyRefused(0x58)` in `unit.cpp` (`CONFIG_QUICK_CHAT`); the F1 line in
+`help_test.cpp`; the wire and relay in `core/tests/broadcast.cpp` and `world/broadcast_test.cpp`; and `test_quickchat.py`
+(four fake-world games through the real `coop-world`: 1–8 and mouse picks reach everyone's info log and nearby players'
+name tags for 5 s, then expire back to plain names, nothing on the far player's tag, Esc and neutral release send
+nothing, `chat=off` refuses and tells; the mutant `fake-quickchat.so` fails it).
+
+Not run in a game. A live run must check: that holding X opens the telop cleanly and does not trigger any game action,
+that moving the mouse or right stick or pressing 1–5 selects without moving the camera or opening the game's tool wheel,
+that releasing X sends the line to both info logs and shows it on the sender's name tag for 5 s before reverting, and
+that Esc cancels without opening the pause menu.
 
 ## Players on the map (`player_map`, off by default; the launcher turns it on for group play)
 

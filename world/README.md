@@ -475,8 +475,10 @@ organiser finds every report of a session in this one file, and each player's ow
 
 ### Pings and likes
 
-A broadcast player's ping and like (`../mod/README.md`, "Pings and likes in group play"; `group_pings`) are a SIGNAL
-(`../core/CORE.md`, "Pings and likes", types 19 and 20). They go through the relay, not through `…/coop/events`: the relay
+A broadcast player's ping, like and quick-chat bubble (`../mod/README.md`, "Pings and likes in group play", "Quick chat
+in group play"; `group_pings`, `quick_chat`) are a SIGNAL (`../core/CORE.md`, "Pings and likes", types 19 and 20). Quick
+chat (kind 3, target 1..8) fans out to the players near who are shown the sender like a ping, stamped with the server's
+place of the sender, sharing the same per-player signal rate limit. They go through the relay, not through `…/coop/events`: the relay
 already knows who is near whom and who is shown whom, so a ping reaches exactly the players who can see the porter who
 made it, a player's choice of whom he sees (`show_others`, the cap) holds for pings and likes as for bodies, nothing is
 stored, and it arrives within a datagram's time instead of the next two-second read. No policy setting: a server that

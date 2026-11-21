@@ -434,7 +434,7 @@ void Client::signalled(const Signal& k){
         if(scans_.size()>=ScanNewsMax){++counters_.signalRefused;return;}
         ++counters_.signalled;scans_.push_back({k.player,it->second,k.serial,k.place,k.range,k.marks});return;}
     if(signals_.size()>=SignalNewsMax){++counters_.signalRefused;return;}
-    ++counters_.signalled;signals_.push_back({k.player,it->second,k.kind,k.serial,k.place});}
+    ++counters_.signalled;signals_.push_back({k.player,it->second,k.kind,k.serial,k.target,k.place});}
 std::vector<SignalNews> Client::takeSignals(){auto n=std::move(signals_);signals_.clear();return n;}
 std::vector<ScanNews> Client::takeScans(){auto n=std::move(scans_);scans_.clear();return n;}
 }

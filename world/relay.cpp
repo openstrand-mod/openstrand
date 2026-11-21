@@ -631,13 +631,15 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
     auto apart=[](const std::array<double,3>& a,const std::array<double,3>& b){double d=0;for(int i=0;i<3;++i)d+=(a[i]-b[i])*(a[i]-b[i]);return std::sqrt(d);};
     bc::Signal out=k;out.player=s.id;
 #ifndef MUTANT_RELAY_SCAN_LIKE
-    if(k.kind==bc::SignalKind::Ping||k.kind==bc::SignalKind::Scan){   // a scan goes where a ping goes, with its marks
+    if(k.kind==bc::SignalKind::Ping||k.kind==bc::SignalKind::Scan||k.kind==bc::SignalKind::QuickChat){   // a scan goes where a ping goes, with its marks; so does quick chat
 #else
-    if(k.kind==bc::SignalKind::Ping){
+    if(k.kind==bc::SignalKind::Ping||k.kind==bc::SignalKind::QuickChat){
 #endif
+        if(k.kind!=bc::SignalKind::QuickChat){
 #ifndef MUTANT_RELAY_SIGNAL_REACH
-        if(apart(k.place,here)>bc::PingReachMetres)return refuse();   // a ping is where its porter is, or looks
+            if(apart(k.place,here)>bc::PingReachMetres)return refuse();   // a ping is where its porter is, or looks
 #endif
+        }else out.place=here;   // quick chat: always stamped with the server's own place of the sender
         s.signals.push_back(now);++stats_.signals;
         Buffer b=bc::encodeSignalled(out);
         for(auto id:s.nearby){
@@ -648,7 +650,7 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
 #endif
             send_(r.address,b.data(),b.size());++stats_.signalsSent;}
         // And to every linked server he is sent to that takes signals (it judges who of its players gets it). A scan's
-        // marks have no place in the link's SIGNAL: it stays on this server.
+        // marks have no place in the link's SIGNAL: it stays on this server; so does quick chat (its target is a line).
 #ifndef MUTANT_LINK_SCAN_ACROSS
         if(k.kind==bc::SignalKind::Ping)
 #endif
