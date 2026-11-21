@@ -1,0 +1,154 @@
+#include "death_pose.h"
+#include <algorithm>
+#include <cmath>
+#include <set>
+namespace mod::deathpose {
+namespace {
+constexpr double HalfPi=1.57079632679489661923;
+bool finiteTransform(const puppet::Transform& t){
+    for(double x:t.position)if(!std::isfinite(x))return false;
+    for(float x:t.rotation)if(!std::isfinite(x))return false;
+    return true;
+}
+}
+puppet::Transform laidProgress(const puppet::Transform& upright,double progress,double lift){
+    double p=std::isfinite(progress)?std::clamp(progress,0.,1.):0.;
+    double f=p*p;   // ease-in: slow initial lean accelerating into the fall
+    puppet::Transform o=upright;
+#ifndef MUTANT_DEATHPOSE_AXES
+    double angle=HalfPi*f;
+    float c=float(std::cos(angle)),s=float(std::sin(angle));
+    for(int i=0;i<3;++i){
+        float fwd=upright.rotation[3+i],up=upright.rotation[6+i];
+        o.rotation[3+i]=c*fwd+s*up;
+        o.rotation[6+i]=-s*fwd+c*up;
+    }
+#endif
+#ifndef MUTANT_DEATHPOSE_LIFT
+    o.position[2]+=lift*f;
+#endif
+    return o;
+}
+Stage Tracker::stage(uint64_t id) const {
+    auto it=states_.find(id);return it==states_.end()?Stage::Alive:it->second.stage;
+}
+std::map<uint64_t,Stage> Tracker::stages() const {
+    std::map<uint64_t,Stage> out;
+    for(const auto& [id,e]:states_)out[id]=e.stage;
+    return out;
+}
+void Tracker::apply(const std::vector<others::Shown>& shown,bool show,bool poses,uint64_t nowMs,others::Plan& plan,const OnStage& onStage){
+    std::set<uint64_t> present;
+    for(const auto& v:shown)present.insert(v.id);
+#ifndef MUTANT_DEATHPOSE_PRUNE
+    for(auto it=states_.begin();it!=states_.end();)
+        if(present.count(it->first))++it;else it=states_.erase(it);
+#endif
+    if(!show)return;
+    const size_t n=std::min({shown.size(),plan.drives.size(),plan.wants.size()});
+    auto setStage=[&](uint64_t id,Entry& e,Stage next){
+        if(e.stage==next)return;
+        e.stage=next;
+        if(onStage)onStage(id,next);
+    };
+    for(size_t i=0;i<n;++i){
+        const auto& v=shown[i];
+        auto& d=plan.drives[i];
+        auto& w=plan.wants[i];
+        auto [it,fresh]=states_.try_emplace(v.id);
+        auto& e=it->second;
+        if(!v.visible){
+            if(e.stage==Stage::Collapsing||e.stage==Stage::Lying){
+                e.since=nowMs;setStage(v.id,e,Stage::HiddenDead);
+            }
+            continue;
+        }
+        const auto& s=v.render.state;
+        const bool down=!s.vehicle&&(s.flags&ds::Down)!=0;
+        const auto upright=puppet::fromState(s.position,s.yaw);
+        if(down){
+            if(fresh){
+#ifndef MUTANT_DEATHPOSE_FIRST_LYING
+                e.anchor=upright;e.hasAnchor=true;e.since=nowMs;
+                setStage(v.id,e,Stage::Lying);
+#else
+                e.anchor=upright;e.hasAnchor=true;e.since=nowMs;++collapses_;
+                setStage(v.id,e,Stage::Collapsing);
+#endif
+            }else if(e.stage==Stage::Alive||e.stage==Stage::Respawning){
+                e.anchor=upright;e.hasAnchor=true;e.since=nowMs;++collapses_;
+                setStage(v.id,e,Stage::Collapsing);
+            }else if(e.stage==Stage::HiddenDead){
+                if(!e.hasAnchor||!finiteTransform(e.anchor)){e.anchor=upright;e.hasAnchor=true;}
+                e.since=nowMs;setStage(v.id,e,Stage::Lying);
+            }else if(e.stage==Stage::Collapsing){
+                uint64_t elapsed=nowMs>=e.since?nowMs-e.since:0;
+#ifndef MUTANT_DEATHPOSE_STAY_COLLAPSING
+                if(elapsed>=CollapseMs)setStage(v.id,e,Stage::Lying);
+#endif
+            }
+            const auto& base=(e.hasAnchor&&finiteTransform(e.anchor))?
+#ifndef MUTANT_DEATHPOSE_ANCHOR
+                e.anchor
+#else
+                upright
+#endif
+                :upright;
+            d.shown=true;d.mirror=false;d.speed=0;
+            if(e.stage==Stage::Collapsing){
+                uint64_t elapsed=nowMs>=e.since?nowMs-e.since:0;
+                double p=elapsed<=CollapseDelayMs?0.:double(elapsed-CollapseDelayMs)/double(CollapseMs-CollapseDelayMs);
+                d.goal=laidProgress(base,p);
+#ifndef MUTANT_DEATHPOSE_POSES_OFF
+                if(poses)
+#endif
+                {
+#ifndef MUTANT_DEATHPOSE_COLLAPSE_BIT
+                    d.actions=puppet::DeadPoseBit|puppet::DeadCollapseBit;
+#else
+                    d.actions=puppet::DeadPoseBit;
+#endif
+                }
+#ifndef MUTANT_DEATHPOSE_POSES_OFF
+                else d.actions&=puppet::FlagCrouchBit;
+#endif
+            }else{
+                d.goal=puppet::laidDown(base);
+#ifndef MUTANT_DEATHPOSE_POSES_OFF
+                d.actions=poses?puppet::DeadPoseBit:(d.actions&puppet::FlagCrouchBit);
+#else
+                d.actions=puppet::DeadPoseBit;
+#endif
+            }
+            w.goal=&d.goal;w.speed=0;w.actions=d.actions;w.sample=nullptr;w.fresh=false;
+        }else{
+            if(e.stage==Stage::Collapsing||e.stage==Stage::Lying){
+                e.since=nowMs;
+#ifndef MUTANT_DEATHPOSE_RESPAWN_HIDE
+                setStage(v.id,e,Stage::Respawning);
+#else
+                ++respawns_;setStage(v.id,e,Stage::Alive);
+#endif
+            }else if(e.stage==Stage::HiddenDead){
+                uint64_t hidden=nowMs>=e.since?nowMs-e.since:0;
+#ifndef MUTANT_DEATHPOSE_RESPAWN_HIDE
+                if(hidden>=RespawnHideMs){++respawns_;setStage(v.id,e,Stage::Alive);}
+                else setStage(v.id,e,Stage::Respawning);
+#else
+                (void)hidden;++respawns_;setStage(v.id,e,Stage::Alive);
+#endif
+            }else if(e.stage==Stage::Respawning){
+                uint64_t hidden=nowMs>=e.since?nowMs-e.since:0;
+#ifndef MUTANT_DEATHPOSE_RESPAWN_SHOW
+                if(hidden>=RespawnHideMs){++respawns_;setStage(v.id,e,Stage::Alive);}
+#else
+                (void)hidden;
+#endif
+            }
+            if(e.stage==Stage::Respawning){
+                d.shown=false;w.goal=nullptr;w.sample=nullptr;w.fresh=false;w.speed=0;w.actions=0;
+            }
+        }
+    }
+}
+}

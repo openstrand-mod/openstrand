@@ -159,7 +159,7 @@ What is left before a public release, and the features planned: [docs/ROADMAP.md
 - 🧱 With `build_received`, a received structure **skips the game's own spacing and area checks**, so it may overlap something in your world or stand where the game keeps other players' structures out. The server keeps the objects it hands out 20 m apart.
 - 🗑️ A structure **removed from the server** stays in a running game until its area loads again.
 - 🔢 The game takes **only so many objects of each kind per area** (5 cairns at Lake Knot, no ladders there); the server chooses which.
-- 🧟 A dead partner is laid down stiffly: there is no death animation for him yet.
+- 🧟 A dead partner is laid down stiffly: there is no death animation for him yet (opt-in `others_death_pose` adds a collapse-and-respawn transition for other players in group play; built without a game, not yet run live).
 - 🔓 Keys and objects travel **unencrypted**: play on a LAN or a VPN such as Tailscale.
 - 🔄 **Only build 13300582** is supported. Other builds are refused rather than risk a crash.
 - 🛡️ **Alpha:** the Setup and the binaries are not code-signed, so SmartScreen and some antivirus programs warn.
