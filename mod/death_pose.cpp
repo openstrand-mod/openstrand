@@ -29,6 +29,10 @@ puppet::Transform laidProgress(const puppet::Transform& upright,double progress,
 #endif
     return o;
 }
+bool privateDown(const others::Shown& v){
+    const auto& s=v.render.state;
+    return !v.visible&&v.connected&&!s.vehicle&&(s.flags&ds::Down)!=0;
+}
 Stage Tracker::stage(uint64_t id) const {
     auto it=states_.find(id);return it==states_.end()?Stage::Alive:it->second.stage;
 }
@@ -57,15 +61,37 @@ void Tracker::apply(const std::vector<others::Shown>& shown,bool show,bool poses
         auto& w=plan.wants[i];
         auto [it,fresh]=states_.try_emplace(v.id);
         auto& e=it->second;
-        if(!v.visible){
-            if(e.stage==Stage::Collapsing||e.stage==Stage::Lying){
-                e.since=nowMs;setStage(v.id,e,Stage::HiddenDead);
-            }
-            continue;
-        }
         const auto& s=v.render.state;
-        const bool down=!s.vehicle&&(s.flags&ds::Down)!=0;
         const auto upright=puppet::fromState(s.position,s.yaw);
+        if(!v.visible){
+#ifndef MUTANT_DEATHPOSE_PRIVATE
+            const bool dying=privateDown(v);
+#else
+            const bool dying=false;
+#endif
+            const bool seenRecently=e.hasSeen&&nowMs>=e.seenAt&&nowMs-e.seenAt<=SeenRecentMs;
+            if(dying&&(e.stage==Stage::Alive||e.stage==Stage::Respawning)&&seenRecently){
+                // Dying in his own event: the collapse starts where he fell, not in the Seam.
+                const double dx=upright.position[0]-e.seen.position[0],dy=upright.position[1]-e.seen.position[1];
+#ifndef MUTANT_DEATHPOSE_PRIVATE_ANCHOR
+                e.anchor=std::hypot(dx,dy)<=NearMetres&&finiteTransform(upright)?upright:e.seen;
+#else
+                (void)dx;(void)dy;e.anchor=upright;
+#endif
+                e.hasAnchor=true;e.since=nowMs;++collapses_;
+                setStage(v.id,e,Stage::Collapsing);
+            }else if(!(dying&&(e.stage==Stage::Collapsing||e.stage==Stage::Lying))){
+                if(e.stage==Stage::Collapsing||e.stage==Stage::Lying){
+                    // Alive again inside his own event (the respawn cutscene): respawning, hidden until he is seen.
+                    // The link lost while dead: hidden dead.
+                    const bool back=v.connected&&(s.flags&ds::Down)==0;
+                    e.since=nowMs;setStage(v.id,e,back?Stage::Respawning:Stage::HiddenDead);
+                }
+                continue;
+            }
+        }
+        const bool down=!v.visible||(!s.vehicle&&(s.flags&ds::Down)!=0);   // invisible here: only a private-room death
+        if(!down&&finiteTransform(upright)){e.seen=upright;e.seenAt=nowMs;e.hasSeen=true;}
         if(down){
             if(fresh){
 #ifndef MUTANT_DEATHPOSE_FIRST_LYING
