@@ -2351,7 +2351,9 @@ The store is `rankings.h`, saved in the world file as `"rankings"`.
 **The rank.** On each board the players are ordered by score, the earlier first on a tie; banned players do not count.
 A player's `dr` is his place as a percentage, the players before him per hundred plus one (the best is always 1, the
 second of two 51); `r` is the reward tier of the game's `DSRankingRankRewards` it falls in: 0 for the top 1 %, then 10,
-30, 50, 60, 70, 80, 90, 95, 100 % (0..9); 12 when he has no score there. Rewards (`rw`, medals) are always empty.
+30, 50, 60, 70, 80, 90, 95, 100 % (0..9); 12 when he has no score there. Rewards (`rw.ms`, medals) are always ten zeros:
+the game reads ten medals from every records answer without checking the list's length (`0x3459890`, the array's data at
++0x10; `../mod/game_offsets.md` "Rankings"), and an empty list crashed both games in a live run (2026-11-22).
 
 **The boards with names.** `GET [/PREFIX]/coop/rankings` with the mod's notice token in `X-Coop-Token` (no token, a wrong
 or idle one: 403) answers `on` and the boards the player has a score on (`?all=1`: every board, under `stats=everyone`):

@@ -37,6 +37,16 @@ constexpr int RankUnranked=12;
 constexpr int RankTiers[]={1,10,30,50,60,70,80,90,95,100};
 class Rankings {
 public:
+    // A records answer's medals (`rw.ms`): the game copies exactly RankingMedals numbers from it without checking its
+    // length (../mod/game_offsets.md "Rankings": 0x3459890 reads the array's data at +0x10), so an empty list crashes
+    // the game. Every records answer carries them, zeros while this server gives none.
+    static constexpr size_t RankingMedals=10;
+    static json::Value medals(){
+        json::Value ms=json::Value::array();
+#ifndef MUTANT_RANKING_MEDALS_EMPTY
+        for(size_t i=0;i<RankingMedals;++i)ms.push(json::Value(int64_t(0)));
+#endif
+        return ms;}
     using Value=json::Value;
     struct Record { std::string player;int64_t mission=0,score=0,tries=0,clears=0,flags=0,season=RankingSeason,at=0;int difficulty=0,category=0; };
     // A call's outcome: the game's answer, or a refusal (status, code, reason). `changed`: the world must be saved.
@@ -197,7 +207,7 @@ private:
         Value v=Value::object();v.set("mid",r.mission);v.set("sid",RankingSeason);v.set("s",r.score);v.set("tc",r.tries);v.set("cc",r.clears);
         v.set("f",r.flags);v.set("c",r.category);v.set("r",place.first);v.set("d",r.difficulty);v.set("dr",place.second);return v;}
     static Value records(const Value& rs,int64_t now){
-        Value rw=Value::object();rw.set("ms",Value::array());
+        Value rw=Value::object();rw.set("ms",medals());
         Value out=Value::object();out.set("rs",rs);out.set("rw",rw);out.set("ut",now);return out;}
 };
 }
