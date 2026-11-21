@@ -1496,6 +1496,42 @@ repairs of a structure".)
 replay runs (fact 12), is never offered to the players near, and a game in one joins nobody's: a visitor's copy would
 be an ordinary catcher (fights.h, mutant FIGHT_BOSS_OFFERED). Replays are played together instead (next section).
 
+## MULEs in the same place in group play (`group_enemy_positions`, off by default; built 2026-11-21, not run in a game)
+
+`group_enemies` shares who is down and which camp is alarmed; each game still walks its own MULEs, so two players raiding
+one camp saw its MULEs in different places. With `group_enemy_positions` (needs `group_enemies`, `relay_mode`
+`broadcast` and `others`) the two-player experiment "MULEs in the same place" (`share_enemy_positions` with
+`enemy_position_goal`, below) is carried over to group play through the relay (`groupmules.h`):
+
+- **Enemy groups.** The MULEs are grouped by the cell of a 128 m grid they stand in (the game's flat axes). Every 200 ms
+  the mod samples its standing MULEs within 80 m of its porter (100 m for one already sampled; at most 12, the nearest;
+  `enemy_poses.h` Sampler, so riders and fast MULEs are flagged as in two-player play).
+- **One authority per group: the nearest porter.** Only the game that holds a group says it: about twice a second a
+  STEER (`../core/CORE.md`, "MULEs in the same place", types 106 and 107) with each group it holds, its porter's distance
+  to the cell's centre and its MULEs there (locator UUID key, position, heading, flags), which the server passes to the
+  players near who are shown it. A game takes a group with MULEs near its porter when nobody holds it, or when its porter
+  is 15 m nearer the centre than the holder's (the hand-off's hysteresis). Two holders settle it at the next STEER: the
+  nearer keeps it, the lower player id on a tie. A holder lets a group go when none of its MULEs is near any more, and
+  holds nothing once silent for 1.5 s. Nobody near: nothing is sent.
+- **The others follow.** For each group held elsewhere, the MULEs with the same key walk to the holder's places with the
+  game's own forced destination (`mule_goal.h` steer, the write `enemy_position_goal` makes), and are teleported with the
+  MULE actor's own teleport only from 15 m off (`groupmules::SnapM`); a MULE without a body here is simply put there.
+  Below 0.75 m nothing is done; a MULE within 3 m of this porter, one down, one that rides or runs like a vehicle is
+  left alone (enemy_poses.h Corrector, the same rules). A game never moves a MULE of a group it holds, or one it says
+  itself. A holder's poses older than a second move nothing.
+- **Bytes.** A STEER is 24 bytes, 12 a group and 22 a MULE: a camp of 12 MULEs costs its holder about 600 bytes a
+  second up and each other player near the same down; nobody else sends anything for it (`groupmules_test.cpp` budget,
+  `../world/broadcast_test.cpp` steerBudget; 10 players at one camp: one sender).
+
+Log lines `MULEPOS` (holds, gives up, lets go, follows, sent walking, teleported, a summary every 10 s with the bytes);
+status `group_mules`. Tests: `groupmules_test.cpp` (holders, hand-off, ties, silence, cells, the budget, teleports, the
+fake herd; mutants TIE, STALE, RELEASE, KEEP, HANDOFF, OWN), `test_mules_group.py` (three copies of the real mod in the
+fake world through the real `coop-world`: Bob's copies walk to Ann's places and the one 30 m off is teleported, Ann's
+and a far player's never move, the hand-off when Bob comes nearer, the bytes; mutant build `fake-groupmules-keep.so`);
+config mutant CONFIG_GROUP_ENEMY_POSITIONS. Not in the launcher's group config. Not done: truck patrols (riders are left
+to each game), a MULE that stands in a wait step refuses the forced destination and is only teleported from 15 m, what
+the MULEs do when they arrive, fights hand to hand (each game's own), and whether the cells split a real camp badly.
+
 ## Boss Battle replays together (`group_replays`, with `group_enemies`; built without a game, 2026-11-20)
 
 The Director's Cut replays story bosses from the private room's Boss Battle menu (`game_offsets.md`, "Boss replays").

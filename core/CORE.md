@@ -768,6 +768,28 @@ range outside 1..1000, a mark of another kind, out of reach or with a reserved b
 the others' scans (`ScanNews`, at most `ScanNewsMax` (16) kept) apart from `takeSignals()`, so a reader of pings and likes
 never sees one. Mutants `BCAST_WIRE_SCAN`, `BCAST_CLIENT_SCAN_APART`.
 
+### MULEs in the same place (types 106, 107)
+
+Group play's MULE positions (`mod/README.md`, "MULEs in the same place in group play"): the game that holds an enemy
+group (the MULEs of one cell of a 128 m grid) says where they are; the server passes it to the players near who are
+shown it (`world/README.md`, "MULEs in the same place"). The types are 106 and 107, above the numbers other features
+take (`typeKnown`; `TypeLast` stays the last of the contiguous types).
+
+| Type | Direction | Size | After the 8 bytes |
+|---|---|---:|---|
+| STEER 106 | player to server | 24 + 12 g + 22 p | u64 player id; u32 sequence; u8 groups g (1..4); u8 poses p (0..12); reserved[2]; g x (i32 cell x; i32 cell y; u16 the sender's flat distance to the cell's centre in decimetres; u8 poses of the group; reserved); then the poses group by group, 22 bytes each as ENEMIES (kind 11): u56 key (1..2^52-1), i32 x3 position (cm, the game's axes, within 100 km), i16 heading (pi / 32767), u8 flags (0..15) |
+| STEERED 107 | server to player | as STEER | as STEER, with the source (the server's record of the sender) in place of the player id |
+
+Cells in increasing order (x, then y), within the 100 km; keys increasing within a group and each key once in the
+datagram; the groups' pose counts add up to p; anything else is refused whole (mutant `BCAST_WIRE_STEER`). A cell is
+floor(x / 128), floor(y / 128) of the game's flat axes; the core's State axes are (x, z, y). At most one STEER every
+`SteerEveryMs` (400 ms) from one player: the player's side sends no more (`steer(...)` returns false, `steersHeld`;
+mutant `BCAST_CLIENT_STEER_RATE`), the server takes no more. `takeSteers()` gives STEERED from a source in the roster,
+never this player's own, with the roster's name (`SteerNews`), at most `SteerNewsMax` (32) kept (mutant
+`BCAST_CLIENT_STEER_STRANGER`). Counted with their bytes both ways (`steers`, `steerBytes`, `steered`,
+`steeredBytes`). Nothing is repeated or acknowledged: a lost one is a place a MULE is not walked to for half a second.
+**Compatibility:** a server from before this refuses both types as unknown; players near each other share one build.
+
 ### Tests
 
 `make -C core broadcast-test` (part of `make test`): `tests/broadcast.cpp` pins the layout byte for byte, sends every

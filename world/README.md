@@ -506,6 +506,25 @@ of range. A scan stays on its own server: a linked server is not sent it (the li
 Tests: `broadcast_test.cpp` (`scansRelay`), `link_signals_test.cpp`; mutants `RELAY_SCAN_LIKE` (a scan routed as a like),
 `LINK_SCAN_ACROSS` (a scan sent across a link).
 
+### MULEs in the same place
+
+A broadcast player's game that holds an enemy group says where its MULEs are in a STEER (`../mod/README.md`, "MULEs in
+the same place in group play"; `group_enemy_positions`; `../core/CORE.md`, types 106 and 107). The game decides who holds
+a group (the nearest porter, with a 15 m hand-off); the relay only passes it on, under the rule `enemies`:
+
+| Rule | Why |
+|---|---|
+| A STEER is from the player whose address sent it (`unknownSource`, `spoofed` as for every broadcast message) | nobody says MULEs in somebody else's name |
+| It goes, as STEERED with the server's record of the sender as its source, to the players near who are shown him, and to nobody else (not a player near who is not shown him, a player far away, a pairs player, a linked server) | the games that can see his porter are the ones near his MULEs |
+| None while the policy's `enemies` is off | the world's enemies are each player's own there |
+| Every group's cell centre within 250 m (flat) of where the server has the sender | a game holds only groups whose MULEs are near its porter |
+| At most one STEER every 400 ms from one player (`steersRefused` counts the rest, with the rule and the reach) | a broken game cannot flood the others; a holder sends two a second |
+
+`RelayStats` counts `steers`, `steersRefused`, `steersSent` and the bytes in (`steerBytesIn`) and out (`steerBytesOut`).
+Tests: `broadcast_test.cpp` (`steers`, and `steerBudget`: ten players at one camp of twelve MULEs, one holder, 600 bytes a
+second to each other player against about 13 kB of presence frames); mutants `RELAY_STEER_RULE`, `RELAY_STEER_RATE`,
+`RELAY_STEER_REACH`, `RELAY_STEER_HIDDEN`.
+
 ### A swarm of stand-in players (`coop-swarm`)
 
 `mod/swarm.cpp` (built by `make -C mod build/coop-swarm`, or `build/coop-swarm.exe` with the Windows binaries) is K

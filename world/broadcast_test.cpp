@@ -594,8 +594,61 @@ static void carryRelay(){
     {auto n=a.client->takeSignals();CHECK(n.size()==2&&n[0].source==2&&n[0].kind==bc::SignalKind::CarryAccept&&n[1].kind==bc::SignalKind::CarryEnd&&n[1].serial==0x01000007);}
 }
 
+// MULE positions (core/broadcast.h types 106, 107): a STEER to the players near who are shown the sender and to nobody
+// else, one every SteerEveryMs, only under the rule and within reach of where the relay has him; and the bytes it costs.
+static bc::SteerGroup steerGroup(int32_t x,int32_t y,unsigned poses){
+    bc::SteerGroup g;g.x=x;g.y=y;g.distance=600;
+    for(unsigned i=0;i<poses;++i){bc::SteerPose p;p.key=100+i+20*uint64_t(x+50)+2000*uint64_t(y+50);p.position={x*128.+10+i,y*128.+20,1.5};p.heading=0;p.flags=1;g.poses.push_back(p);}
+    return g;}
+static Buffer steerRaw(uint64_t player,std::vector<bc::SteerGroup> groups){bc::Steer k;k.player=player;k.sequence=1;k.groups=std::move(groups);return bc::encodeSteer(k);}
+static void steers(){
+    bool rule=true;RelayConfig config;config.steer=[&]{return rule;};Sim s(config);
+    // Bob near and shown Ann; Cy near but shown nobody (his choice); Di far away. The core's axes: x, up, then the game's y.
+    auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{10,0,0});auto& c=s.add(3,"Cy",{20,0,0},buildOf(1),ds::GameBuild,bc::Show::Nobody);auto& d=s.add(4,"Di",{1000,0,0});
+    s.run(1000);CHECK(b.sees(1)&&s.relay->shows(2,1)&&s.relay->areNear(3,1)&&!s.relay->shows(3,1)&&!s.relay->areNear(4,1));
+    s.clear();
+    auto steered=[&](Sim::Peer& p){return p.count(bc::Type::Steered);};
+    std::vector<bc::SteerGroup> groups={steerGroup(0,0,3),steerGroup(0,1,2)};
+    CHECK(a.client->steer(groups,a.clock(s.now)));s.step(10);
+    auto got=b.client->takeSteers();
+    CHECK(got.size()==1&&got[0].source==1&&got[0].name=="Ann"&&got[0].groups==groups);
+    CHECK(steered(b)==1&&steered(a)==0&&steered(c)==0&&steered(d)==0&&c.client->takeSteers().empty()&&d.client->takeSteers().empty());
+    CHECK(s.relay->stats().steers==1&&s.relay->stats().steersSent==1&&s.relay->stats().steerBytesIn==bc::steerSize({1,1,groups})&&s.relay->stats().steerBytesOut==bc::steerSize({1,1,groups}));
+    // The rate: another within SteerEveryMs is dropped by the server (the game's own check skipped), the next one taken.
+    uint64_t first=s.now;s.now=first+bc::SteerEveryMs-50;s.raw(a.address,steerRaw(1,groups));
+    CHECK(steered(b)==1&&s.relay->stats().steersRefused==1);
+    s.now=first+bc::SteerEveryMs;s.raw(a.address,steerRaw(1,groups));CHECK(steered(b)==2&&s.relay->stats().steers==2);
+    // Reach: a cell whose centre is beyond SteerReachMetres from where the server has Ann (cell 2,0: centre 320 m away).
+    s.now+=bc::SteerEveryMs;s.raw(a.address,steerRaw(1,{steerGroup(0,0,1),steerGroup(2,0,1)}));CHECK(steered(b)==2&&s.relay->stats().steersRefused==2);
+    s.now+=bc::SteerEveryMs;s.raw(a.address,steerRaw(1,{steerGroup(-3,-1,1)}));CHECK(steered(b)==2&&s.relay->stats().steersRefused==3);   // centre (-320,-64): 326 m
+    // The rule: off, nothing goes; on again, it does.
+    rule=false;s.now+=bc::SteerEveryMs;s.raw(a.address,steerRaw(1,groups));CHECK(steered(b)==2&&s.relay->stats().steersRefused==4);
+    rule=true;s.now+=bc::SteerEveryMs;s.raw(a.address,steerRaw(1,groups));CHECK(steered(b)==3);
+    // Senders: a stranger's address, and one player in another's name, are not taken.
+    auto unknown=s.relay->stats().unknownSource,spoofed=s.relay->stats().spoofed;
+    s.now+=bc::SteerEveryMs;s.raw(Stranger,steerRaw(1,groups));s.raw(c.address,steerRaw(1,groups));s.raw(d.address,steerRaw(2,groups));
+    CHECK(s.relay->stats().unknownSource==unknown+1&&s.relay->stats().spoofed==spoofed+2&&steered(b)==3&&steered(a)==0&&s.stray.empty());
+    // Bob's own goes to Ann (shown him), not to Cy or Di.
+    s.now+=bc::SteerEveryMs;CHECK(b.client->steer({steerGroup(0,0,1)},b.clock(s.now)));s.step(10);
+    CHECK(steered(a)==1&&steered(c)==0&&steered(d)==0&&a.client->takeSteers().size()==1);
+}
+// The budget: ten players around one camp, one of them its authority with twelve MULEs, two STEERs a second for 10 s.
+static void steerBudget(){
+    Sim s;const unsigned N=10;
+    for(unsigned i=0;i<N;++i){auto& p=s.add(1+i,"P"+std::to_string(i),{60+5.*i,0,60});p.pose=circle({60+5.*i,0,60});}
+    s.run(2000);
+    std::vector<bc::SteerGroup> groups={steerGroup(0,0,12)};auto& a=*s.peers[0];
+    auto beforeOut=s.relay->stats().steerBytesOut;auto beforeFrames=s.relay->stats().frameBytes;
+    for(unsigned t=0;t<10000;t+=10){if(t%500==0)CHECK(a.client->steer(groups,a.clock(s.now)));s.step(10);}
+    double toEach=double(s.relay->stats().steerBytesOut-beforeOut)/double(N-1)/10.,frames=double(s.relay->stats().frameBytes-beforeFrames)/double(N)/10.;
+    double fromIt=double(a.client->counters().steerBytes)/10.;
+    std::printf("broadcast relay: MULE positions, 10 players at one camp, 12 MULEs from one authority: %.0f bytes a second up from it, %.0f to each other player (presence frames %.0f)\n",fromIt,toEach,frames);
+    CHECK(s.relay->stats().steers==20&&s.relay->stats().steersSent==20*(N-1));
+    CHECK(fromIt<=2*bc::steerSize({1,1,groups})+1&&toEach<=2*bc::steerSize({1,1,groups})+1&&toEach<700);
+}
+
 int main(){
-    marks();signalsRelay();rescueRelay();scansRelay();carryRelay();spots();
+    marks();signalsRelay();rescueRelay();scansRelay();carryRelay();spots();steers();steerBudget();
     interest();teleport();shownState();senders();orderAndStamp();modesAndBuilds();batching();crowd();
     nearCap();nearHysteresis();showChoice();hundred();
     if(failures)return 1;
