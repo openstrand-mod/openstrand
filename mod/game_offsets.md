@@ -814,6 +814,59 @@ Each is called on the game thread and checked by its signature first (`double.cp
 `nativeCargoGive`, `nativeCargoCreate`). An order's case is never handed over (`mod/README.md`: its order is in the
 giver's save), so the order fields of a record are not written by this feature.
 
+### Loading another player's vehicle (2026-11-21, static only, nothing called)
+
+`mod/vehicleload.h` (`group_load`) puts a case onto the truck, bike or floating carrier of the player who owns it, in
+the owner's game. Read from the pinned `ds.exe` (read-only disassembly):
+
+- **No export takes a carrier.** `AddBaggageToPlayer` (thunk `2cd1370` -> `2cd6330`) and
+  `AddBaggageToPlayerByGameActorId` (`2cd1360` -> `2cd6400`) fill a 0x90-byte request on the stack and append it with
+  `0x2c2a9c0(manager + 0x46d9f0, &request)` (the queue: count `+0`, capacity `+4`, array `+8`), like `CreateBaggage`
+  and `DeleteBaggage`. Only the export thunks (and `2cd8e62`, `2cdbc3c`) append to that queue; the game's own loading
+  (cargo menu, terminals) adds to a carrier directly with `0x2c7dbd0` (over thirty callers), so no game path is known
+  that loads a carrier through the queue.
+- **The request, kind 1:** `+0` u8 kind 1; `+4` u32 an item hash (`0xffffffff`: use `+8`); `+8` u32 the record's index
+  (`0x1fffff`: none; the queue masks it with `0x1fff`); `+0xc` u32 the **carrier id** (`0x1fffff`: find the holder by
+  the GUID at `+0x11` instead); `+0x10` u8 the slot type (`EDSBaggage2SlotType`; the exports turn 11 SubWeapon into 12
+  SubWeaponPouch); `+0x11` 16 bytes GUID; `+0x28` 3 f64 (zero) and `+0x40` 9 f32 (identity, copied from `0x4591d70`,
+  checked: 1 0 0 0 1 0 0 0 1); `+0x80` u8 flags (bit 0: repack). `2cd6330` writes `+4` = hash, `+8` = `0x1fffff`, `+0xc`
+  = 0; `2cd6400` writes `+4` = `0xffffffff`, `+8` = its argument, `+0xc` = 0. So **the local porter's carrier is the
+  one with id 0** (inferred, not read live), and the "game actor id" is the record index.
+- **The queue's kind-1 path** (`0x2c95540`, branch `2c95c7c`..`2c961bd`): the record by index (`2c95b2b`) must be in use
+  (`+0x21` != 0) and in the world, on the porter or on a carrier (`+0x21` 1, 2 or 8). A hash instead finds the first
+  record of that item not already on that carrier (`2c95ab6`..`2c95b1b`), so the mod always gives the index. The carrier
+  is looked up in the manager's list (`+0x46d280` count, `+0x46d288` array) by `+0x38` (nothing happens when none has
+  that id), its slot by type (`+0x10` count, `+0x18` array, slot `+1`; none: a null slot). Then, under the lock at
+  `0x7bf49e8` (enter `0x1a03f20`, leave `0x1943a30`: both plain jumps through the import table),
+  `0x2cd22c0(record, slot)` tests whether the case fits that slot (a one-record list for `0x2cd2390`: a null slot, a
+  slot with `+0` 0x10..0x12 or 0x14, or the slot's `+0x75` bits refuse). **Fits:** the record is taken off its present
+  holder when it has one (`+0x80` != 0: `0x2c50150(holder slot +0x28, record, holder slot +1, 1, 0)`) and added with
+  `0x2c7dbd0(carrier, slot type, record, 1, 1)`. **Does not fit, flag bit 0 clear:** the slot's records are listed, the
+  slot's own settings are rewritten (`0x2c50950(carrier, type, 0, zero 16 bytes, 0, 0, 0)`: slot `+0x34`, `+0x40`, the
+  `+0x75` bits), records are moved to a terminal found by the request's GUID (`0x7bf4960` `+0x56a260` list, entity
+  `+0x300`), and then the case is added anyway. **Flag bit 0 set:** the slot is repacked (`0x2c5e100`, `0x2c50950`) and
+  the records left out go one by one to `0x2cdd460`. Either way a full vehicle's slot would be changed, so the mod runs
+  the game's own fit test first (`0x2cd22c0` under the same lock, on the game thread) and asks for the load only when
+  it fits, with flags 0.
+- **Capacity** is that test (`0x2cd2390`: not read further); the UI has `VehicleCanPutBaggageIcon`,
+  `CartCanPutBaggageIcon` and a "creatable cart baggage limit" caption.
+- **Carriers.** `EDSBaggage2CarrierType`: 2 Cart, 3 Truck, 4 Bike (above). `EDSBaggage2SlotType` has no truck or cart
+  value (0..18 the porter's, 19..22 storage, 24 MuleBackPack, 69 PassengerSeat, terminal shelves), so the mod reads the
+  slot types each carrier has and uses the first that is not a passenger seat (logged for a live check). The carrier's
+  entity: `+0x20` less 0x20 (live for carts, "Floating carriers"; assumed for trucks and bikes), its place `+0xc8`.
+  Which slot types a truck's and a bike's carrier have: **unknown**, read live.
+- **Loaded or not** (`2c95ae4`, `2c960aa`..`2c960c5`): record `+0x80` (u8) set while held, `+0x90` the holder slot, slot
+  `+0x28` its carrier, carrier `+0x38` its id. The mod counts a case loaded only when that chain names the vehicle's
+  carrier.
+
+The owner's game makes the case with `CreateBaggage` where the giver stood, beside the vehicle, says it has it, then
+asks for the load with the new record's index: a load that does not fit or does nothing leaves the case on the ground
+beside the vehicle, never lost and never twice. Calls checked by their bytes before use (`vehicleload.cpp`
+`nativeLoad`): `0x2c2a9c0`, `0x2cd22c0`, `0x1a03f20`, `0x1943a30`. Confidence: the request layout high (two exports and
+the queue agree); the kind-1 path with another carrier medium (read, never run); the fit test's stack (0x1e9d8 plus
+0xf590 bytes) on the game thread, the truck's carrier link and slot types, and whether the case's entity is attached to
+the vehicle once its record is held: unknown until a live run.
+
 ## Outfit (2026-11-03, read-only)
 
 The double has no backpack or hood (the backpack is now copied onto the own body: "Gear on the partner body"). The

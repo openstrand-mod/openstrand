@@ -86,7 +86,8 @@ std::string body(const Say& s){
     else v.set("id",s.id);
     if(s.op==Op::Offer||s.op==Op::Accept){
         v.set("me",hex(s.me));if(s.op==Op::Offer)v.set("hash",int64_t(s.hash));
-        v.set("x",s.at[0]);v.set("y",s.at[1]);v.set("z",s.at[2]);v.set("area",s.area);}
+        v.set("x",s.at[0]);v.set("y",s.at[1]);v.set("z",s.at[2]);v.set("area",s.area);
+        if(!s.dest.empty()){v.set("dest",s.dest);if(s.op==Op::Accept)v.set("carrier",int64_t(s.onto));}}
     return v.dump();
 }
 Answer parse(const std::string& text){
@@ -101,6 +102,7 @@ Answer parse(const std::string& text){
                 const int64_t h=v.get("hash").integer();e.at={v.get("x").real(),v.get("y").real(),v.get("z").real()};e.area=v.get("area").integer();
                 if(e.id.empty()||e.id.size()>64||e.state.empty()||h<=0||h>0xffffffffll||!std::isfinite(e.at[0])||!std::isfinite(e.at[1])||!std::isfinite(e.at[2]))continue;
                 e.hash=uint32_t(h);if(!v.get("to").string().empty()&&!unhex(v.get("to").string(),e.to))continue;
+                e.dest=v.get("dest").string();e.onto=uint32_t(std::clamp<int64_t>(v.get("onto").integer(),0,0xffffffffll));
                 out.push_back(e);}};
         list(d.get("mine"),a.mine);list(d.get("forme"),a.forme);
         a.read=true;
@@ -114,6 +116,10 @@ Reply reply(const Say& s,int status,const std::string& text){
 }
 // --- The Desk.
 Desk::Out* Desk::outById(const std::string& id){for(auto& o:out_)if(o.second.id==id)return &o.second;return nullptr;}
+bool Desk::keyBusy() const {
+    for(auto& i:in_)if(i.second.phase==Phase::Shown&&i.second.told)return true;
+    for(auto& o:out_)if(o.second.phase==Phase::Asking||o.second.phase==Phase::Open)return true;
+    return false;}
 bool Desk::busy() const {
     for(auto& o:out_)if(o.second.phase!=Phase::Done)return true;
     for(auto& i:in_)if(i.second.phase!=Phase::Shown&&i.second.phase!=Phase::Stuck&&i.second.phase!=Phase::Done)return true;
@@ -146,6 +152,7 @@ Step Desk::press(const Choice& choice,const std::optional<Near>& target,const st
     return take();
 }
 void Desk::answered(const Reply& r,uint64_t now){
+    if(!r.say.dest.empty())return;   // a load's step: vehicleload.h's
     const std::string code=std::to_string(r.status);
     if(r.say.op==Op::Offer||r.say.op==Op::Withdraw||r.say.op==Op::Released||r.say.op==Op::Cannot){
         Out* o=nullptr;
@@ -192,6 +199,7 @@ void Desk::answered(const Reply& r,uint64_t now){
 void Desk::read(const Answer& a,uint64_t now){
     if(!a.read)return;
     for(auto& e:a.mine){
+        if(!e.dest.empty())continue;   // a load onto a vehicle: vehicleload.h's
         Out* o=outById(e.id);
         if(!o)for(auto& k:out_)if(k.second.ref==e.ref&&!e.ref.empty()){o=&k.second;if(o->id.empty())o->id=e.id;break;}
         if(!o){
@@ -219,6 +227,7 @@ void Desk::read(const Answer& a,uint64_t now){
         }}
     std::set<std::string> listed;
     for(auto& e:a.forme){
+        if(!e.dest.empty())continue;
         listed.insert(e.id);
         auto f=in_.find(e.id);
         if(e.state=="open"){
