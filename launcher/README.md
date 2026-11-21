@@ -94,6 +94,25 @@ talks to that server only (`../README.md`, "A group on one server"; `../mod/READ
 their own co-op save. Near each other, players see each other (presence only, with names); the server also carries
 the game's own online layer as under "Shared world".
 
+**New group-play features.** Settings > Co-op rules has "New group-play features (not yet tested in a real game)",
+off by default (`new_group_features` in `launcher.ini`, saved on change). Each player chooses it for their own game,
+whether hosting or joining. Off leaves the existing group configuration unchanged; solo and two-player games are
+unchanged either way. With it on:
+
+- `group_signals`, `group_shout` and `group_rescue` turn on: nearby players' states and calls, voice from a caller's
+  body, and **N** to give blood to a nearby downed or caught player, over the broadcast relay.
+- With the player's notice token also available: `group_handover` and `handover_key` **H** (`72`) to hand over held
+  cargo, `lost_cargo_notices`, `group_materials` and `group_signs`. The same `strand_token` already used by
+  `group_orders` is reused; an older server that supplies none leaves these features off.
+- Shared lockers need no mod key: the game's own online layer and server handle them.
+
+Body interactions require other players drawn (at least 1). The existing group relay config refuses 0 bodies before
+writing a config. These features were built and tested without a game; not run live. `core_test.cpp` parses the
+actual generated configs with `mod::parseConfig` for hosts and joiners, with and without tokens and identity-key
+passes, and checks each key. `GROUP_NO_HANDOVER`, `GROUP_NO_HANDOVER_KEY`, `GROUP_NO_LOST_CARGO_NOTICES`,
+`GROUP_NO_MATERIALS`, `GROUP_NO_SIGNS`, `GROUP_NO_RESCUE`, `GROUP_NO_SIGNALS`, `GROUP_NO_SHOUT` each omit one key;
+`GROUP_FEATURES_ALWAYS` ignores the setting. All must fail the unchanged core oracle in `make test`.
+
 **Host.** Settings, "Group server", and "Rules of a new group world": Friends (everything shared), Solo archive (one
 player) or Public (members' builds only, the owner's review, 200 objects per player, withdrawn objects stay as
 remnants); `group_policy` in `launcher.ini`, `../world/README.md` "Server policy" for what each means. Then Play, Host

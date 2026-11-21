@@ -1,4 +1,5 @@
 #include "core.h"
+#include "group_features.h"
 #include "strand.h"
 #include "owner.h"
 #include "../world/collection.h"
@@ -604,6 +605,47 @@ int main(int argc,char** argv) {
         {std::ofstream(folder/"big.dsk",std::ios::binary)<<std::string(70000,'0');}
         check(!st::loadCollection(folder/"big.dsk",text,description,why)&&!st::loadCollection(folder/"none.dsk",text,description,why),"too big a file, and none");
         std::error_code e;fs::remove_all(folder,e);
+    }
+    {   // The experimental setting: real mod parser, host and join, keyed and older servers, on and off.
+        struct Feature {const char* key;bool mod::Config::*field;bool token;bool bodies;};
+        const Feature features[]={
+            {"group_handover",&mod::Config::groupHandover,true,true},
+            {"lost_cargo_notices",&mod::Config::lostCargoNotices,true,false},
+            {"group_materials",&mod::Config::groupMaterials,true,false},
+            {"group_signs",&mod::Config::groupSigns,true,false},
+            {"group_rescue",&mod::Config::groupRescue,false,true},
+            {"group_signals",&mod::Config::groupSignals,false,true},
+            {"group_shout",&mod::Config::groupShout,false,true}};
+        check(!launcher::Session{}.newGroupFeatures,"new group-play features default off");
+        for(auto group:{launcher::Group::Host,launcher::Group::Join})
+        for(bool enabled:{false,true})for(bool token:{false,true})for(bool keyed:{false,true})
+        for(unsigned bodies:{1u,15u,32u,40u}){
+            launcher::Session one;one.group=group;one.server="100.70.1.2";one.playerId=77;
+            one.newGroupFeatures=enabled;one.noticeToken=token?"Ab12cd34":"";one.othersDrawn=bodies;
+            if(keyed){one.signInTicket="abc123";one.relayToken="tok9";}
+            auto text=launcher::config(one);auto parsed=mod::parseConfig(text);
+            for(const auto& feature:features){
+                const bool expected=enabled&&(!feature.token||token);
+                check(parsed.*(feature.field)==expected,feature.key);
+                check((text.find(std::string("\"")+feature.key+"\":")!=std::string::npos)==expected,feature.key);
+            }
+            const bool handover=enabled&&token;
+            check((text.find("\"handover_key\":72")!=std::string::npos)==handover,"handover_key explicitly written only with handover");
+            if(handover)check(parsed.handoverKey==0x48&&parsed.handoverKey!=parsed.passengerKey
+                              &&parsed.handoverKey!=parsed.storyKey&&parsed.handoverKey!=parsed.routeRecordKey,"handover_key is H and distinct from other keys");
+            check(parsed.strandToken==(token?"Ab12cd34":""),"experimental features reuse the available notice token");
+        }
+        for(bool solo:{false,true})for(bool world:{false,true}){
+            launcher::Session one;one.solo=solo;one.sharedWorld=world;
+            auto before=launcher::config(one);one.newGroupFeatures=true;
+            check(launcher::config(one)==before,"new group-play setting leaves solo and two-player config unchanged");
+        }
+        // Zero bodies is already refused by the group's relay config. The new fragment must add no body interactions.
+        launcher::Session zero;zero.group=launcher::Group::Host;zero.playerId=77;zero.newGroupFeatures=true;
+        zero.othersDrawn=0;zero.noticeToken="Ab12cd34";auto fragment=launcher::groupFeaturesConfig(zero);
+        for(const auto& feature:features)check((fragment.find(feature.key)!=std::string::npos)==!feature.bodies,feature.key);
+        check(fragment.find("handover_key")==std::string::npos,"no handover key without bodies");
+        rejects([&]{launcher::config(zero);});   // fail before writing a config the game would refuse
     }
     // Setup from the launcher: install_test.cpp (the shared install core).
     std::cout<<"PASS: launcher config, DS invites, discovery, rendezvous, safe release startup, isolated backups and diagnostics\n";
