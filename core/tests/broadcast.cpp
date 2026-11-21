@@ -730,8 +730,21 @@ static void steersTest(){
         CHECK(t.client.takeSteers().size()==SteerNewsMax);}
 }
 
+static void storyBossKinds(){
+    CHECK(StoryBossKindFirst==110&&StoryBossKindLast==114);
+    CHECK(StoryBossCatcher==110&&StoryBossWhale==111&&StoryBossTitan==112&&StoryBossHiggs==113&&StoryBossCliff==114);
+    for(uint8_t k=110;k<=114;++k){
+        CHECK(storyBossFightKind(k));
+        Fight f;f.player=1;f.op=FightOp::Open;f.info.fight=5;f.info.kind=k;f.info.most=9;f.info.radius=300;f.info.place={1,2,3};
+        auto b=encode(f);Message m;CHECK(parseBuffer(b,m)==WireError::None&&m.type==Type::Fight&&m.fight.info.kind==k);
+        Offer o;o.owner=1;o.visitors=2;o.info=f.info;
+        auto ob=encode(o);Message om;CHECK(parseBuffer(ob,om)==WireError::None&&om.type==Type::Offer&&om.offer.info.kind==k);
+    }
+    for(uint8_t k:{uint8_t(0),uint8_t(1),uint8_t(109),uint8_t(115),uint8_t(255)})CHECK(!storyBossFightKind(k));
+}
+
 int main(){
-    wire();clockAndRoster();entries();state();publishing();soloStats();interpolation();fights();marks();signalsTest();scansTest();steersTest();
+    wire();clockAndRoster();entries();state();publishing();soloStats();interpolation();fights();marks();signalsTest();scansTest();steersTest();storyBossKinds();
     if(failures)return 1;
     std::puts("broadcast tests passed");return 0;
 }

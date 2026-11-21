@@ -773,7 +773,13 @@ void Relay::offer(Player& o,uint64_t now){
     bc::Offer x;x.owner=o.id;x.info=o.fight.info;x.visitors=uint8_t(std::min<size_t>(o.fight.visitors.size(),bc::FightVisitorsMax));
     Buffer b;
     for(auto& [id,q]:players_){
-        if(id==o.id||q.link||q.mode!=bc::Version||!compatible(o,q)||q.fight.on||q.visits==o.id||!sees(q,o)||!inReach(o,q,0))continue;
+        bool sameStoryBoss=
+#ifndef MUTANT_RELAY_STORYBOSS_MERGE
+            bc::storyBossFightKind(o.fight.info.kind)&&q.fight.on&&q.fight.info.kind==o.fight.info.kind;
+#else
+            false;
+#endif
+        if(id==o.id||q.link||q.mode!=bc::Version||!compatible(o,q)||(q.fight.on&&!sameStoryBoss)||q.visits==o.id||!sees(q,o)||!inReach(o,q,0))continue;
         auto& at=o.fight.offeredAt[id];if(at&&now<at+FightOfferEveryMs)continue;
         at=now;if(b.empty())b=bc::encode(x);
         send_(q.address,b.data(),b.size());++stats_.offers;}
