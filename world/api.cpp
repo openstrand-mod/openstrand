@@ -1098,7 +1098,12 @@ Reply World::handoverSay(const std::string& token,const std::string& body,int64_
     Value d;try{d=json::parse(body);}catch(const std::exception&){return refuse(400,"handover","not JSON");}
 #ifndef MUTANT_HANDOVER_OFF
     // A hand-over already under way finishes when the rule changes; a new one needs the rule.
-    if(policy_.cargo!="on"&&(d.get("op").string()=="offer"||d.get("op").string()=="accept"))return refuse(403,"cargo-off","cargo is not shared on this server");
+    // A load onto another player's vehicle (`dest`) is cargo too.
+    if(policy_.cargo!="on"&&(d.get("op").string()=="offer"||d.get("op").string()=="accept")
+#ifdef MUTANT_LOAD_OFF
+       &&d.get("dest").string().empty()
+#endif
+      )return refuse(403,"cargo-off","cargo is not shared on this server");
 #endif
     const std::string myId=me->id;const uint64_t before=handovers_.changes();
     auto a=handovers_.say(handoverWho(token,*me,d.get("me").string()),d,now,[&]{return freshId("h",myId);});

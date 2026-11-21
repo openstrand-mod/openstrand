@@ -93,6 +93,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "groupcargo.h"
 #include "handover.h"
 #include "parked.h"
+#include "vehicleload.h"
 #include "othervehicles.h"
 #include "groupevents.h"
 #include "groupmules.h"
@@ -2247,6 +2248,70 @@ struct Runtime final:ds::Transport {
     std::vector<mod::cargo::Record> fakeHand;uint32_t fakeHandNext=200;   // the fake porter's load and what lies at his feet
     std::map<uint32_t,uint8_t> fakeHandSlots;   // the slot of each record set with "@SLOT" (none: the carrier is not readable)
 #endif
+    // Cargo loaded onto another player's vehicle (vehicleload.h): with group_load, beside the hand-over, through its courier.
+    std::unique_ptr<mod::vehicleload::Desk> loadDesk;mod::vehicleload::Desk::Find loadFind;mod::vehicleload::Desk::LoadedOn loadedOn;
+    std::function<void(const mod::vehicleload::Act&)> loadAct;
+#ifdef MOD_FAKE_NETWORK
+    std::vector<mod::vehicleload::Carrier> fakeCarriers;std::set<uint32_t> fakeFull;std::map<uint32_t,uint32_t> fakeOnto;   // this fake porter's own carriers
+    struct FakeRide { uint8_t kind=0; std::array<double,3> offset{}; } fakeRide;   // what he rides (mod_test_set_ride_offset)
+#endif
+    // The vehicles and floating carriers of other players this game shows, to load onto: each one riding (his sample)
+    // or parked where he got off (the fleet), and the carts he tows.
+    std::vector<mod::vehicleload::Target> loadTargets(){
+        std::vector<mod::vehicleload::Target> out;std::set<uint64_t> riding;
+        for(auto& s:othersShown){
+            if(!s.visible||!s.render.visible)continue;
+            const auto& st=s.render.state;
+            if(config.othersVehicles&&st.vehicle){auto v=mod::ride::vehicleTransform(st.position,st.vehicleOffset,st.vehicleAngles);
+                out.push_back({s.id,st.vehicle,v.position,v.rotation,s.name});riding.insert(s.id);}
+            if(config.othersCarts&&s.animation){auto body=mod::puppet::fromState(st.position,st.yaw).position;
+                for(size_t i=0;i<s.animation->animation.cartCount;++i){auto c=mod::carts::place(s.animation->animation.carts[i],body);
+                    out.push_back({s.id,mod::vehicleload::CartKind,c.position,c.rotation,s.name});}}}
+        if(fleet)for(auto& v:fleet->vehicles())if(!riding.count(v.id)&&v.at.position!=std::array<double,3>{}){
+            std::string name;for(auto& s:othersShown)if(s.id==v.id)name=s.name;
+            out.push_back({v.id,v.kind,v.at.position,v.at.rotation,name});}
+        return out;
+    }
+    void setupLoad(){
+#ifndef MOD_FAKE_NETWORK
+        std::shared_ptr<mod::vehicleload::Native> native;
+#ifdef _WIN32
+        try{native=std::make_shared<mod::vehicleload::Native>(mod::vehicleload::nativeLoad(*sampler));}
+        catch(const std::exception& e){note((std::string("LOAD the game's load call is not used (")+e.what()+"): cases are set down beside the vehicle\n").c_str());}
+#endif
+        loadFind=[this](mod::vehicleload::Dest d,const std::array<double,3>& place)->std::optional<mod::vehicleload::Own>{
+            auto all=mod::vehicleload::readCarriers(*sampler,sampler->base);
+            std::set<uint64_t> drawn;if(fleet)for(auto& v:fleet->vehicles())drawn.insert(v.entity);
+            if(auto c=mod::vehicleload::own(d,place,all,otherCartIds(),drawn)){
+                std::ostringstream o;o<<"LOAD own carrier "<<c->id<<" type "<<c->type<<" slots";for(auto t:c->slots)o<<" "<<int(t);o<<" -> slot "<<int(c->slot)<<"\n";note(o.str().c_str());
+                return mod::vehicleload::Own{c->at,c->id,c->slot};}
+            if(d==mod::vehicleload::Dest::Vehicle&&localVehicle.riding&&localVehicle.entity)return mod::vehicleload::Own{localVehicle.position,0,0};   // under him, its carrier not found
+            return std::nullopt;};
+        loadedOn=[this](uint32_t index)->std::optional<uint32_t>{uint64_t m=0;if(!sampler->read(cargoManagerSlot,&m,8)||!m)return std::nullopt;return mod::vehicleload::holder(*sampler,m,index);};
+        loadAct=[this,native](const mod::vehicleload::Act& a){
+            if(!native)return;
+            uint64_t m=0;if(!sampler->read(cargoManagerSlot,&m,8)||!m)return;
+            uint64_t slot=0;for(auto& c:mod::vehicleload::readCarriers(*sampler,sampler->base))if(c.id==a.carrier)slot=mod::vehicleload::slotOf(*sampler,c,a.slot);
+            std::ostringstream o;o<<"LOAD record "<<a.index<<" carrier "<<a.carrier<<" slot "<<int(a.slot);
+            if(!slot){note((o.str()+": the carrier or its slot is gone, left beside it\n").c_str());return;}
+            if(!native->fits(mod::vehicleload::recordAddress(m,a.index),slot)){note((o.str()+": does not fit (the game's own test), left beside it\n").c_str());return;}
+            native->queue(mod::vehicleload::request(a.index,a.carrier,a.slot));note((o.str()+": load asked\n").c_str());};
+#else
+        loadFind=[this](mod::vehicleload::Dest d,const std::array<double,3>& place)->std::optional<mod::vehicleload::Own>{
+            if(auto c=mod::vehicleload::own(d,place,fakeCarriers))return mod::vehicleload::Own{c->at,c->id,c->slot};
+            return std::nullopt;};
+        loadedOn=[this](uint32_t index)->std::optional<uint32_t>{
+#ifdef MOD_MUTANT_VEHICLELOAD_GROUP
+            (void)index;if(!fakeCarriers.empty())return fakeCarriers.front().id;   // the mutant: never reads the record
+#endif
+            auto f=fakeOnto.find(index);if(f==fakeOnto.end())return std::nullopt;return f->second;};
+        loadAct=[this](const mod::vehicleload::Act& a){
+            if(fakeFull.count(a.carrier))return;
+            for(auto& c:fakeCarriers)if(c.id==a.carrier&&c.slot==a.slot)for(auto& r:fakeHand)if(r.index==a.index){fakeOnto[a.index]=a.carrier;r.state=8u<<8|mod::cargo::SharedKind;}};
+#endif
+        loadDesk=std::make_unique<mod::vehicleload::Desk>(config.playerId,mod::handover::hex(nonce()).substr(6)+"v");
+        note(("LOAD on: "+keyName(config.handoverKey)+" next to another player's vehicle or floating carrier loads the cargo held onto it\n").c_str());
+    }
     void tickGroupHandover(uint64_t now){
         if(!config.groupHandover||!crowd||!sampler)return;
         if(!handDesk){
@@ -2288,9 +2353,10 @@ struct Runtime final:ds::Transport {
             handDesk=std::make_unique<mod::handover::Desk>(config.playerId,mod::handover::hex(nonce()).substr(6)+"n");
             note(("HANDOVER on: "+keyName(config.handoverKey)+" hands the cargo held to the nearest player within 4 m, or takes what one offers\n").c_str());
         }
-        for(auto& r:handCourier->replies())handDesk->answered(r,now);
-        for(auto& a:handCourier->reads())handDesk->read(a,now);
-        handCourier->quick(handDesk->busy());
+        if(config.groupLoad&&!loadDesk)setupLoad();
+        for(auto& r:handCourier->replies()){if(r.say.dest.empty())handDesk->answered(r,now);else if(loadDesk)loadDesk->answered(r,now);}
+        for(auto& a:handCourier->reads()){handDesk->read(a,now);if(loadDesk)loadDesk->read(a,now);}
+        handCourier->quick(handDesk->busy()||(loadDesk&&loadDesk->busy()));
         // Nothing is done to the game while it is not in play: the answers and reads wait in the Desk.
         if(!cache.available||cache.gated||inEvent)return;
         auto game=[](const std::array<double,3>& a){return std::array<double,3>{a[0],a[2],a[1]};};   // the core's State axes -> game axes
@@ -2307,6 +2373,14 @@ struct Runtime final:ds::Transport {
                 else if(a.kind==mod::handover::Act::Give)handGive(a.hash);
                 else handDrop(a.hash,here);}
             handCourier->send(std::move(st.say));};
+        auto handleLoad=[&](mod::vehicleload::Step st){
+            for(auto& l:st.log)note((l+"\n").c_str());
+            for(auto& l:st.lines)handoverLines.push_back(l);
+            for(auto& a:st.act){
+                if(a.kind==mod::vehicleload::Act::Remove)handRemove(a.index);
+                else if(a.kind==mod::vehicleload::Act::Load)loadAct(a);
+                else handDrop(a.hash,a.at);}   // Drop (back at the giver's feet), Make (beside the owner's vehicle)
+            handCourier->send(std::move(st.say));};
         const bool handPressed=handKeyShared()?handKeyNow==mod::carryplayer::KeyOwner::Handover   // routeHandKey: H shared with carrying
                                               :handEdge.pressed(keyFree(config.handoverKey)&&modKey(config.handoverKey),now);
         if(handPressed){
@@ -2321,11 +2395,19 @@ struct Runtime final:ds::Transport {
             auto choice=mod::handover::choose(handCarried(),records);
             if(choice.gear){uint8_t c=mod::cargo::NoCase;for(auto& r:records)if(r.index==choice.index)c=r.caseType;
                 note(("HANDOVER gear chosen: item "+std::to_string(choice.hash)+" record "+std::to_string(choice.index)+" case type "+std::to_string(c)+"\n").c_str());}
-            handle(handDesk->press(choice,mod::handover::nearest(here,nearby),here,int64_t(gameArea),now));}
+            // The key's target: an offer shown or his own hand-over first; else his load offer, or a vehicle he stands next
+            // to (cargo only: gear goes to a player); else the nearest player (the hand-over).
+            std::optional<mod::vehicleload::Target> aimed;
+            const bool loadable=loadDesk&&!handDesk->keyBusy()&&!choice.gear;
+            if(loadable)aimed=mod::vehicleload::aim(here,loadTargets());
+            if(loadable&&(aimed||loadDesk->offerOpen()))
+                handleLoad(loadDesk->press(choice,aimed,here,int64_t(gameArea),now));
+            else handle(handDesk->press(choice,mod::handover::nearest(here,nearby),here,int64_t(gameArea),now));}
         if(now-handReadAt<250)return;
         handReadAt=now;const bool full=!handFullAt||now-handFullAt>=4000;if(full)handFullAt=now;
         handSeen=handRecords(full);
         handle(handDesk->step(handSeen,here,int64_t(gameArea),now));
+        if(loadDesk)handleLoad(loadDesk->step(handSeen,here,int64_t(gameArea),loadFind,loadedOn,now));
     }
     // --- Vehicles left for the others (parked.h): with parked_vehicles, while signed in to the server. A vehicle this
     // porter gets out of and leaves is told to `…/coop/vehicles`; the others' are made here near him with the game's own
@@ -5599,6 +5681,11 @@ struct Runtime final:ds::Transport {
                 if(fakeRideKind){localVehicle={true,fakeRideKind,p.position,p.rotation,mod::nowMs(),FakeOwnVehicle};return mod::rideFrom(fakeRideKind,p.position,p.rotation,p.position);}   // mod_test_set_ride_kind
 #endif
                 auto o=rides->read(mod::nowUs());mod::Ride r;
+#ifdef MOD_FAKE_NETWORK
+                if(fakeRide.kind){   // the fake porter rides (mod_test_set_ride_offset): his vehicle beside him, facing north
+                    const std::array<double,3> at{p.position[0]+fakeRide.offset[0],p.position[1]+fakeRide.offset[1],p.position[2]+fakeRide.offset[2]};
+                    r=mod::rideFrom(fakeRide.kind,at,{1,0,0,0,1,0,0,0,1},p.position);localVehicle={true,fakeRide.kind,at,{1,0,0,0,1,0,0,0,1},mod::nowMs(),0};return r;}
+#endif
                 if(o.available&&o.riding){
                     uint8_t kind=o.kind==mod::vehicle::Kind::Motorbike?ds::Motorbike:o.kind==mod::vehicle::Kind::Truck?ds::Truck:o.kind==mod::vehicle::Kind::Car?ds::Car:0;
                     r=mod::rideFrom(kind,o.position,o.rotation,p.position);
@@ -7069,6 +7156,26 @@ MOD_API int mod_test_set_camera(const double* at,const float* rows) {
     if(!at||!rows){r.fakeCamera.reset();return 1;}
     mod::hudmarkers::Camera c;for(int i=0;i<3;++i)c.at[size_t(i)]=at[i];for(int i=0;i<9;++i)c.rot[size_t(i)]=rows[i];r.fakeCamera=c;return 1;
 }
+// The fake porter's own carriers for loads onto his vehicles: "id,type,x,y,z,slot[,full];..." (type 2 cart, 3 truck,
+// 4 bike; full: the game loads nothing onto it), "none" for none.
+MOD_API int mod_test_load_set(const char* spec) {
+    std::lock_guard<std::mutex> lock(lifecycle);if(!runtime||!spec)return 0;
+    std::vector<mod::vehicleload::Carrier> all;std::set<uint32_t> full;std::string text(spec);
+    if(text!="none"){std::istringstream in(text);std::string one;
+        while(std::getline(in,one,';')){
+            std::istringstream f(one);std::string v;std::vector<std::string> parts;while(std::getline(f,v,','))parts.push_back(v);
+            if(parts.size()<6||parts.size()>7)return 0;
+            mod::vehicleload::Carrier c;
+            try{c.id=uint32_t(std::stoul(parts[0]));c.type=uint32_t(std::stoul(parts[1]));for(int i=0;i<3;++i)c.at[size_t(i)]=std::stod(parts[size_t(2+i)]);c.slot=uint8_t(std::stoul(parts[5]));}
+            catch(const std::exception&){return 0;}
+            c.placed=true;c.slots={c.slot};all.push_back(c);if(parts.size()==7&&parts[6]=="full")full.insert(c.id);}}
+    auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeCarriers=all;r.fakeFull=full;return 1;
+}
+// The fake porter rides a vehicle of `kind` (ds::Truck 2...) at `offset` from him (game axes), 0: on foot.
+MOD_API void mod_test_set_ride_offset(int kind,double dx,double dy,double dz) {
+    std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    r.fakeRide.kind=uint8_t(kind);r.fakeRide.offset={dx,dy,dz};
+}
 MOD_API void mod_test_set_pose(const double* position,const float* rotation,int menu) {
     std::lock_guard<std::mutex> lock(lifecycle);if(!runtime||!runtime->fake)return;
     auto* f=runtime->fake.get();
@@ -7318,6 +7425,15 @@ unsigned mod_status(char* out,unsigned cap) {
          o<<"}";}
         {auto& k=r.wearCount;
          o<<",\"group_wear\":{\"on\":"<<(r.config.groupWear&&r.wearApi?"true":"false")<<",\"said\":"<<k.said<<",\"heard\":"<<k.heard<<",\"set\":"<<k.set<<",\"held\":"<<k.held<<"}";}
+        {mod::vehicleload::Desk::Counts k;if(r.loadDesk)k=r.loadDesk->counts();
+         o<<",\"group_load\":{\"on\":"<<(r.loadDesk?"true":"false")<<",\"offered\":"<<k.offered<<",\"handed\":"<<k.handed<<",\"kept\":"<<k.kept<<",\"restored\":"<<k.restored
+          <<",\"refused\":"<<k.refused<<",\"accepted\":"<<k.accepted<<",\"received\":"<<k.received<<",\"loaded\":"<<k.loaded<<",\"beside\":"<<k.beside
+          <<",\"under_way\":\""<<(r.loadDesk?r.loadDesk->describe():std::string())<<"\"";
+#ifdef MOD_FAKE_NETWORK
+         o<<",\"onto\":[";bool first=true;for(auto& x:r.fakeHand){auto f=r.fakeOnto.find(x.index);if(f!=r.fakeOnto.end()){o<<(first?"":",")<<"["<<x.hash<<","<<f->second<<"]";first=false;}}
+         o<<"]";
+#endif
+         o<<"}";}
         {auto& k=r.supplyCount;
          o<<",\"group_materials\":{\"on\":"<<(r.config.groupMaterials&&r.supplyApi?"true":"false")<<",\"said\":"<<k.said<<",\"heard\":"<<k.heard<<",\"given\":"<<k.given
           <<",\"repaired\":"<<k.repaired<<",\"level_ups\":"<<k.levelUps<<",\"credits\":"<<k.credits<<",\"players\":"<<r.supply.parties()<<"}";}
