@@ -19,6 +19,7 @@ constexpr int INVALID_SOCKET=-1;
 #endif
 #include "mod.h"
 #include "config.h"
+#include "board.h"
 #include "discovery.h"
 #include "providers.h"
 #include "timing.h"
@@ -2183,8 +2184,27 @@ struct Runtime final:ds::Transport {
             o<<"HUD markers: "<<marks.size()<<" far players ("<<drawn.size()<<" drawn as bodies), HUD frames "<<seen.frames<<" records added "<<seen.added<<" kept "<<seen.kept
              <<" icon "<<unsigned(mod::hudmarkers::iconSource())<<" restyled "<<seen.restyled<<" names "<<farNamesNow.size()<<"\n";note(o.str().c_str());}
     }
+    std::unique_ptr<mod::board::Link> deliveryBoard;uint64_t boardAt=0;
+    void tickBoard(uint64_t now){
+        if(!config.groupBoard||!sampler)return;
+        if(!deliveryBoard){
+            auto at=serverAt();if(!at)return;
+#ifndef MUTANT_BOARD_BASE
+            const std::string target=at->base+"/coop/board";
+#else
+            const std::string target="/coop/board";
+#endif
+            const auto token=config.strandToken;const auto a=*at;
+            deliveryBoard=std::make_unique<mod::board::Link>(
+                [a,target,token]{auto r=mod::strand::get(a.address,a.port,target,token,mod::strand::ConnectMs);return mod::board::Result{r.status,r.body};},
+                [a,target,token](const std::string& body){auto r=mod::strand::post(a.address,a.port,target,token,body,mod::strand::ConnectMs);return mod::board::Result{r.status,r.body};});
+            note("BOARD on: deliveries on the server/player page (P)\n");}
+        if(now<boardAt+1000||!inWorldNow())return;
+        boardAt=now;
+        if(auto snapshot=mod::board::read(*sampler,sampler->base))deliveryBoard->publish(*snapshot);
+    }
     void tickServerInfo(uint64_t now){
-        if(!config.serverInfo||!sampler||!dialogReady())return;
+        if((!config.serverInfo&&!config.groupBoard)||!sampler||!dialogReady())return;
         if(!infoScreen){
             mod::serverinfo::Fetch fetch;
             if(auto at=serverAt()){
@@ -2203,6 +2223,7 @@ struct Runtime final:ds::Transport {
         }
         mod::serverinfo::Facts f;f.group=config.group;f.server=!config.onlineServer.empty();f.partner=partnerName;f.partnerHere=core&&core->connected();
         for(auto& s:othersShown)if(s.visible&&!s.name.empty())f.nearby.push_back(s.name);
+        if(deliveryBoard)f.deliveries=deliveryBoard->picture();
         infoScreen->tick(infoEdge.pressed(infoKeyFree()&&modKey(mod::serverinfo::Key),now),inWorldNow(),f,now);
     }
     // --- Names over heads (nametag.h): one of the game's hologram-name records above the partner body and above every
@@ -4680,7 +4701,7 @@ struct Runtime final:ds::Transport {
             if(twin&&gameContext)tickStructures(now);
             stage="enemies";stages.enter("enemies",mod::nowUs());
             if(twin&&gameContext)tickEnemies(now);
-            if(gameContext){tickGroupEnemies(now);tickGroupOrders(now);tickGroupReplays(now);tickGroupRoads(now);}
+            if(gameContext){tickBoard(now);tickGroupEnemies(now);tickGroupOrders(now);tickGroupReplays(now);tickGroupRoads(now);}
             if(twin&&gameContext)tickEnemyPositions(now);
             if(gameContext)tickMuleGoto(now);
             stage="bts";stages.enter("bts",mod::nowUs());
@@ -5350,6 +5371,17 @@ MOD_API const char* mod_test_run_stamp() {static std::string stamp=mod::runStamp
 MOD_API void mod_test_set_event(int on) {std::lock_guard<std::mutex> lock(lifecycle);if(runtime)runtime->fakeEvent=on!=0;}
 // Test mode in the fake world: the porter's state (dead, caught by BTs), his status block's two gauges (value, maximum)
 // and the crates asked for; take_crate removes one, as a pick-up would.
+MOD_API void mod_test_board(int state,int cases) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    if(!r.fake||cases<0||cases>64)return;
+    r.fake->mutate([&]{auto& m=*r.fake;auto b=m.base;m.boardSystem=b+0xd000;
+        m.put<uint64_t>(0xd108,b+0xd200);m.put<int32_t>(0xd200,1);m.put<uint64_t>(0xd208,b+0xd400);
+        std::memset(m.data.data()+0xd400,0,0xa0);m.put<uint64_t>(0xd400,b+0xd600);m.put<uint16_t>(0xd42c,uint16_t(state));m.put<uint64_t>(0xd438,0xab);
+        m.put<uint8_t>(0xd646,2);m.put<uint32_t>(0xd640,12);m.put<uint32_t>(0xd430,1u<<9);
+        m.put<int32_t>(0xd6c0,1);m.put<uint64_t>(0xd6c8,b+0xd800);m.put<uint64_t>(0xd800,b+0xd900);m.put<int32_t>(0xd970,4);m.put<uint16_t>(0xd968,226);
+        m.put<int32_t>(0xd6d0,cases);m.put<uint64_t>(0xd6d8,b+0xda00);
+        for(int i=0;i<cases;++i)m.put<uint64_t>(0xda00+8*i,b+0xdd00);
+        m.put<uint64_t>(0xdd20,b+0xde00);m.put<uint8_t>(0xde3e,2);});
+}
 MOD_API void mod_test_set_vitals(int dead,int caught) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
     r.fakeVitals=mod::vitals::State{true,dead!=0,caught!=0,false};r.fakeVitalsSet=true;}
 // The fake porter calls out (the shout key held) while on is set.

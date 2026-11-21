@@ -96,7 +96,7 @@ build/coop-world.exe: $(SERVER) | build
 ../mod/build/coop-swarm: FORCE
 	$(MAKE) -C ../mod build/coop-swarm
 FORCE:
-test: build/chat-test build/map-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/built-test build/ban-test build/challenges-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/coop-world ../mod/build/coop-swarm build/collection-test build/collections-test
+test: board-test build/chat-test build/map-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/built-test build/ban-test build/challenges-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/coop-world ../mod/build/coop-swarm build/collection-test build/collections-test
 	./build/identity-test
 	./build/collection-test 3000
 	./build/collections-test
@@ -135,3 +135,11 @@ all: build/coop-world.exe
 clean:
 	rm -rf build
 .PHONY: test all clean linux FORCE
+
+BOARD_SOURCES = board_test.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+build/board-test: $(BOARD_SOURCES) board.h world.h front.h json.h | build
+	$(CXX) $(FLAGS) $(BOARD_SOURCES) -o $@
+board-test: build/board-test
+	./build/board-test
+	python3 -B ../mod/mutants.py --sources "$(BOARD_SOURCES)" --prefix build/mutant-board- BOARD_OTHERS BOARD_OFF BOARD_FOREVER BOARD_TOKEN
+.PHONY: board-test

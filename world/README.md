@@ -1657,3 +1657,21 @@ The Windows server writes UTF-8 session logs to
 `--max-log-mb N` sets the startup pruning budget (5–2000, default 200).
 Existing `--log` output is unchanged. Windows unhandled exceptions create a
 crash marker and a small minidump. See [shared diagnostics](../common/README.md).
+
+### Delivery board
+
+`board=on|off` controls the read-only group delivery board (`../mod/board.*`, opt-in `group_board`). It is on in the
+friends and public presets, off in solo. GET and POST `[/PREFIX]/coop/board` require the player's notice token in
+`X-Coop-Token`; an expired token, kicked player or banned player is refused. POST replaces only that player's entire
+snapshot (`{"orders":[...]}`), never another player's row. An order has `id` (hex), `number`, `destination`, `cargo`,
+`weight`, `premium` and `grade`; unresolved values say `unknown` (number/count may be -1, premium may be null).
+At most 64 orders and 1024 players are held, only in memory. A changed row may be posted once every ten seconds (429
+otherwise). An empty orders array clears it. Unknown fields, control characters and oversized summaries are refused.
+
+GET returns `format:1`, `on`, `wait_ms:10000`, `self` (the authenticated player's ID) and `players` (ID, name and orders).
+GET refreshes only its own row's liveness: an unchanged order need not be posted again. After sixty seconds without a
+GET or POST from that player the row is removed; another player's reads cannot keep it. Nothing is shared while the
+rule is off (POST 403, GET on:false and no rows). No board rows are saved, exported or exchanged with linked servers.
+No web dashboard exists on this base; the mod shows the board on its P server/player page. Built and tested without a
+game; not run live. `make -j2 board-test` covers the HTTP surface, owner isolation, rule, expiry, token and malformed
+summaries; all four required protection mutants must fail. `make -j2 test` includes it.

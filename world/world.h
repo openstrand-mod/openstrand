@@ -5,6 +5,7 @@
 // service or knows its keys. One World is one co-op group's shared world and is saved as one JSON document.
 #include "identity.h"
 #include "json.h"
+#include "board.h"
 #include <array>
 #include <cstdint>
 #include <deque>
@@ -124,6 +125,7 @@ struct Policy {
 #else
     std::string testMode="on";
 #endif
+    std::string board="on";
     int64_t limit=0,players=int64_t(MaxAccounts),perBuilder=0,spread=20,nearCap=32;
 };
 Policy presetPolicy(const std::string& name);       // friends, solo or public; throws for anything else
@@ -179,6 +181,7 @@ public:
     // time) and the lines from `since` on, at most ChatBatch; without `since`, none (a game joining sees no history).
     // chatSay {"text":...}: one line under the player's name. Kept in memory only, the last ChatKept lines, and written
     // to the server's event log for its owner. 403 off or no good token, 400 no usable text, 429 too fast.
+    Reply boardCall(const std::string& token,const std::string& method,const std::string& body,int64_t now);
     Reply chatRead(const std::string& token,const std::string& since,int64_t now);
     Reply chatSay(const std::string& token,const std::string& body,int64_t now);
     // The other players for this player's map (README, "Players on the map"): with a notice token, `on` and, while the policy
@@ -352,6 +355,7 @@ private:
     // An object removed (what built reads): its id with a stamp, the oldest forgotten past BuiltGoneMax.
     std::deque<std::pair<std::string,uint64_t>> gone_;uint64_t goneFloor_=0;
     struct Crate { std::string id,creator;uint64_t hash=0;double x=0,y=0,z=0,yaw=0;int64_t area=0,placed=0;uint64_t stamp=0; };
+    board::Store board_;
     std::map<std::string,Crate> crates_;std::deque<std::pair<std::string,uint64_t>> cargoGone_;uint64_t cargoFloor_=0;
     void crateGone(const std::string& id){cargoGone_.emplace_back(id,++stamps_);if(cargoGone_.size()>CargoGoneMax){cargoFloor_=cargoGone_.front().second;cargoGone_.pop_front();}}
     void cargoPrune(int64_t now);
