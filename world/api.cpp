@@ -50,6 +50,8 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
     if(key=="cargo")return value=="on"?"Cargo one player sets down here lies there for the others, until someone takes it.":"Cargo stays in the world of whoever set it down.";
     if(key=="lockers")return value=="on"?"What one player leaves in a facility's shared locker is there for the others; the first who takes it has it, and its owner gets a like.":
                              "What you leave in a shared locker stays in your own world.";
+    if(key=="rankings")return value=="on"?"The game's leaderboards (races, the firing range, ranking orders) rank you among the players here.":
+                              "The game's leaderboards are off here: no ranking season is open.";
     if(key=="stats")return value=="everyone"?"Players can see each other's server statistics.":"Each player sees only their own server statistics.";
     if(key=="chat")return value=="on"?"Players can talk here with text chat (Y in the game).":"Text chat is off on this server.";
     if(key=="dashboard")return value=="players"?"Players may read the web dashboard.":value=="off"?"The web dashboard is off.":"Only the owner may read the web dashboard.";
@@ -903,6 +905,15 @@ Reply World::statsRead(const std::string& token,int64_t now){
     std::vector<stats::Player> players;
     for(auto& p:players_)if(!p.second.banned&&(policy_.stats=="everyone"||(me&&p.second.id==me->id)))players.push_back({p.second.id,p.second.name,p.second.stats.values});
     return Reply{200,stats::leaderboard(players,me?me->id:std::string(),policy_.stats=="everyone").dump()};
+}
+Reply World::rankingsRead(const std::string& token,bool all,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);auto* me=chatPlayer(token,now);
+    if(!me)return noticeTokenRefused();
+    Value out=Value::object();out.set("on",policy_.rankings=="on");out.set("others",policy_.stats=="everyone");
+    const Rankings::Counts counts=[this](const std::string& p){return ranked(p);};
+    const bool names=policy_.stats=="everyone";
+    out.set("boards",policy_.rankings=="on"?rankings_.boards(me->id,names,all&&names,10,counts,[this](const std::string& id){const Player* p=playerById(id);return p?p->name:std::string();}):Value::array());
+    return Reply{200,out.dump()};
 }
 }
 

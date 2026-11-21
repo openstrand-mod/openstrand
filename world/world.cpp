@@ -456,6 +456,7 @@ Reply World::call(const std::string& token,const std::string& name,const std::st
 Reply World::gateway(const Player& me,const std::string& name,const Value& in,int64_t now){
     // Shared lockers (README "Shared lockers", lockers.h): the missions left at a facility, and likes for them.
     if(Reply r;missionCall(me,name,in,now,r))return r;
+    if(Reply r;rankingCall(me,name,in,now,r))return r;   // the game's leaderboards (rankings.h)
     {bool roads=false;Reply r=footpathGateway(me,name,in,now,roads);if(roads)return r;}   // footpaths (footpaths_world.h)
     if(name=="getVersion"){
         Value v=Value::object();v.set("version",std::to_string(VersionMajor)+"."+std::to_string(VersionMinor));v.set("major",VersionMajor);v.set("minor",VersionMinor);return ok(v);}
@@ -744,7 +745,6 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
             auto& l=highwayLikes_[to];const auto before=l;l=std::min(MaxHighwayTotal,l+h.get("l").integer());
             players_.at(me.key).stats.add(stats::LikesGiven,l-before);for(auto& entry:players_)if(entry.second.id==to)entry.second.stats.add(stats::LikesReceived,l-before);dirty_=true;++changes_;}
         return ok(Value::object());}
-    if(name=="getRankingSchedules"){Value out=Value::object();out.set("rs",Value::array());out.set("ut",now);return ok(out);}
     if(name=="getWastedBaggages"){Value out=Value::object();out.set("ws",Value::array());out.set("ud",now);return ok(out);}
     // Lost cargo (lostcargo.h): the game's mission calls.
     if(name=="addMissions"||name=="findMissions"||name=="getOrderedMissions"||name=="getMissionsInProgress"||name=="setMissionProgress"||name=="deleteMissions")return missionCall(me,name,in,now);
@@ -834,6 +834,10 @@ json::Value World::snapshot() const {
     // Shared lockers; a world without any is written as before.
 #ifndef MUTANT_LOCKERS_SAVE_LOST
     if(!lockers_.empty())out.set("lockers",lockers_.save());
+#endif
+    // The game's leaderboards (rankings.h); a world without any score is written as before.
+#ifndef MUTANT_RANKING_SAVE
+    if(!rankings_.empty())out.set("rankings",rankings_.save());
 #endif
     // What players put into structures (kind `supply` of the world events); a world without any is written as before.
 #ifndef MUTANT_SUPPLY_SAVE_LOST
@@ -953,6 +957,7 @@ void World::restore(const json::Value& v){
             ||!events_.emplace(std::make_tuple("voidout",key,0),e).second)throw std::runtime_error("world file: bad voidout");}
     handovers_.load(v.get("handovers"));
     lockers_.load(v.get("lockers"),[&](const std::string& p){return playerById(p)!=nullptr;});
+    rankings_.load(v.get("rankings"),[&](const std::string& p){return playerById(p)!=nullptr;});
     for(auto it=events_.begin();it!=events_.end();)if(std::get<0>(it->first)=="supply")it=events_.erase(it);else ++it;
     for(auto& s:v.get("supply").items()){
         const std::string by=s.get("by").string();Event e;e.by=by;e.at=s.get("at").integer();
@@ -1389,6 +1394,7 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="cargo")pick(p.cargo,{"on","off"});
     else if(key=="enemies")pick(p.enemies,{"on","off"});
     else if(key=="lockers")pick(p.lockers,{"on","off"});
+    else if(key=="rankings")pick(p.rankings,{"on","off"});
     else if(key=="map")pick(p.map,{"on","off"});
     else if(key=="world")pick(p.world,{"save","server"});
     else if(key=="free_build")pick(p.freeBuild,{"off","on"});
@@ -1400,14 +1406,14 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="test_mode")pick(p.testMode,{"off","on"});
     else if(key=="footpaths")pick(p.footpaths,{"everyone","members","nobody"});
     else if(key=="footpath_days")number(p.footpathDays,0,footpaths::MaxDays);
-    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, import, import_cost, chat, map, world, cargo, free_build, enemies, lockers, test_mode, footpaths, footpath_days, stats, dashboard, voice, travel, travel_cases, travel_cooldown)");
+    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, import, import_cost, chat, map, world, cargo, free_build, enemies, lockers, test_mode, footpaths, footpath_days, stats, dashboard, voice, travel, travel_cases, travel_cooldown, rankings)");
 }
 std::vector<std::pair<std::string,std::string>> policyItems(const Policy& p){
     return {{"join",p.join},{"build",p.build},{"accept_offers",p.acceptOffers},{"limit",std::to_string(p.limit)},{"withdrawal",p.withdrawal},
             {"players",std::to_string(p.players)},{"offer_builds",p.offerBuilds},{"offer_old",p.offerOld},
             {"order",p.order},{"per_builder",std::to_string(p.perBuilder)},{"spread",std::to_string(p.spread)},{"identity",p.identity},{"near_cap",std::to_string(p.nearCap)},{"challenges",p.challenges},
             {"import",p.importWho},{"import_cost",p.importCost},{"chat",p.chat},{"map",p.map},{"world",p.world},{"cargo",p.cargo},{"free_build",p.freeBuild},{"enemies",p.enemies},{"lockers",p.lockers},{"test_mode",p.testMode},
-            {"footpaths",p.footpaths},{"footpath_days",std::to_string(p.footpathDays)},{"stats",p.stats},{"dashboard",p.dashboard},{"voice",p.voice},{"travel",p.travel},{"travel_cases",std::to_string(p.travelCases)},{"travel_cooldown",std::to_string(p.travelCooldown)}};
+            {"footpaths",p.footpaths},{"footpath_days",std::to_string(p.footpathDays)},{"stats",p.stats},{"dashboard",p.dashboard},{"voice",p.voice},{"travel",p.travel},{"travel_cases",std::to_string(p.travelCases)},{"travel_cooldown",std::to_string(p.travelCooldown)},{"rankings",p.rankings}};
 }
 void World::setPolicy(const Policy& p){std::lock_guard<std::mutex> g(lock_);policy_=p;dirty_=true;++changes_;}
 bool World::handsBack(const Object& o,const std::string& player) const {
@@ -1669,6 +1675,8 @@ size_t World::removePlayer(const std::string& id){
      const std::set<std::string> ids(left.begin(),left.end());
      likes_.erase(std::remove_if(likes_.begin(),likes_.end(),[&](const Like& l){return ids.count(l.object)>0;}),likes_.end());
      if(touched){dirty_=true;++changes_;note("removed "+std::to_string(ids.size())+" locker missions of "+id);}}
+    // And his scores on the game's leaderboards.
+    if(size_t n=rankings_.dropPlayer(id)){dirty_=true;++changes_;note("removed "+std::to_string(n)+" ranking records of "+id);}
     // And what he put into pavers, with its likes.
 #ifndef MUTANT_HIGHWAY_REMOVE
     if(devoted_.erase(id)+highwayLikes_.erase(id)){dirty_=true;++changes_;note("removed the paver materials of "+id);}
@@ -1834,6 +1842,33 @@ Reply World::lostRead(const std::string& token,const std::string& since,int64_t 
     Value out=Value::object();out.set("format",1);out.set("on",policy_.cargo=="on");out.set("version",epoch_+"-"+std::to_string(stamps_));out.set("full",full);
     out.set("delivered",list);
     return ok(out);
+}
+// ---- The game's leaderboards (README "Rankings", rankings.h): getRankingSchedules, putRankingRecords,
+// updateRankingRecords, getPlayerRankingRecords, getLatestRank, deletePlayerRankingRecords. Under rankings=off the game
+// is told no season is open (as before this store) and every other call is answered empty and keeps nothing.
+bool World::ranked(const std::string& player) const {const Player* p=playerById(player);return p&&!p->banned;}
+bool World::rankingCall(const Player& me,const std::string& name,const Value& in,int64_t now,Reply& out){
+    static const std::set<std::string> calls={"getRankingSchedules","putRankingRecords","updateRankingRecords","getPlayerRankingRecords","getLatestRank","deletePlayerRankingRecords"};
+    if(!calls.count(name))return false;
+#ifndef MUTANT_RANKING_POLICY
+    if(policy_.rankings!="on"){
+        Value v=Value::object();
+        if(name=="getRankingSchedules"){v.set("rs",Value::array());v.set("ut",now);}
+        else if(name!="deletePlayerRankingRecords"){Value rw=Value::object();rw.set("ms",Value::array());v.set("rs",Value::array());v.set("rw",rw);v.set("ut",now);}
+        out=ok(v);return true;}
+#endif
+    const Rankings::Counts counts=[this](const std::string& p){return ranked(p);};
+    Rankings::Answer a;
+    if(name=="getRankingSchedules"){out=ok(Rankings::schedules(now));return true;}
+    if(name=="putRankingRecords"||name=="updateRankingRecords"){
+        a=rankings_.put(me.id,in,counts,now);
+        if(a.status==200)note("ranking records from "+me.name+": "+std::to_string(a.body.get("rs").items().size())+(a.changed?" (a best kept)":""));}
+    else if(name=="getPlayerRankingRecords")a=rankings_.player(me.id,counts,now);
+    else if(name=="getLatestRank")a=rankings_.latest(me.id,in,counts,now);
+    else{size_t gone=0;a=rankings_.remove(me.id,in,gone);if(gone)note("ranking records of "+me.name+" deleted by his game: "+std::to_string(gone)+" (season "+std::to_string(in.get("sid").integer())+")");}
+    if(a.status!=200){note("refused "+name+" from "+me.name+": "+a.why);out=refuse(a.status,a.code.c_str(),a.why);return true;}
+    if(a.changed){dirty_=true;++changes_;}
+    out=ok(a.body);return true;
 }
 // ---- Shared lockers (README "Shared lockers", lockers.h): the game's own mission calls for what players leave at a
 // facility. Any other mission (lost cargo in the open) is left to the calls after this one.

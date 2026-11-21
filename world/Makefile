@@ -25,7 +25,7 @@ build/lockers-test: lockers_test.cpp lockers.h world.cpp stats.cpp stats.h world
 	$(CXX) $(FLAGS) lockers_test.cpp world.cpp stats.cpp collections.cpp collection.cpp -o $@
 # Everything built from world.h or world.cpp is built again when a store it includes changes (world.cpp includes the
 # footpaths' logic, footpaths.h, and its part of the World, footpaths_world.h).
-build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/coop-world build/coop-world-linux build/coop-world.exe build/lostcargo-test build/lockers-test build/signs-test build/handover-test build/footpaths-test build/structure-social-test build/pins-test build/dashboard-test build/stats-test: lockers.h lostcargo.h handover.h footpaths.h footpaths_world.h
+build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/coop-world build/coop-world-linux build/coop-world.exe build/lostcargo-test build/lockers-test build/signs-test build/handover-test build/footpaths-test build/structure-social-test build/pins-test build/dashboard-test build/stats-test: lockers.h lostcargo.h handover.h footpaths.h footpaths_world.h rankings.h
 # Builder names (README "Builder names"): display names, the label lookup gives, the home in exports.
 build/names-test: names_test.cpp world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) names_test.cpp world.cpp stats.cpp collections.cpp collection.cpp -o $@
@@ -225,3 +225,15 @@ test: voidouts-test
 .PHONY: voidouts-test
 
 $(addprefix build/,world-test policy-test curate-test highway-test names-test link-test): voidouts.h
+
+# The game's leaderboards (README "Rankings", rankings.h): its six ranking calls, the ranks, the boards with names.
+RANKINGS_SOURCES := rankings_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+build/rankings-test: $(RANKINGS_SOURCES) $(API) rankings.h stats.h world.h front.h json.h | build
+	$(CXX) $(FLAGS) $(RANKINGS_SOURCES) -o $@
+rankings-test: build/rankings-test
+	./build/rankings-test
+	MUTANT_JOBS=$${MUTANT_JOBS:-2} python3 -B ../mod/mutants.py --sources "$(RANKINGS_SOURCES)" --prefix build/mutant-ranking- RANKING_SEASON RANKING_BEST RANKING_ORDER RANKING_OWN RANKING_SAVE RANKING_POLICY RANKING_NAMES && echo KILLED 7 ranking mutants
+rankings-socket-test: build/coop-world
+	python3 -B test_rankings.py build/coop-world
+test: rankings-test rankings-socket-test
+.PHONY: rankings-test rankings-socket-test
