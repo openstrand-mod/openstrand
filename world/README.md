@@ -1691,6 +1691,20 @@ Not built: choosing by distance from the player (the game does not say where he 
 Unknown: whether a game counts the objects it already has from the server against the number it asks for, and what
 it does when one it was handed is no longer in the answer. Nothing of this has been run with a game yet.
 
+## Zipline networks across players
+
+Ziplines keep kind `z` and the normal object upload, built stream and removal. Links are local weak handles made by
+each game from the ziplines it holds; no link object or new wire type is needed. The opt-in mod option
+`group_ziplines` checks and repairs those lists and sends the builder's levels through the existing `level` world
+events. These levels work with the `enemies` rule off. The receiver keeps a level until its Net zipline arrives,
+without raising a save's own zipline or echoing it. See `../mod/README.md`, "Zipline networks across players", for the
+config and live checklist. Built and tested without a game; not run live.
+
+`ziplines_test.cpp` runs the mod's keeper and level handling against the real strand API in process, with fake
+construction lists: zipline uploads and removal, reciprocal links, levels 2 and 3, a late construction and a new
+player, a gated step, and no echo. It requires no sockets. `../mod/test_ziplines_world.py` also checks the actual mod
+runtime and courier through the HTTP server; it needs permission to create loopback sockets.
+
 ## Tests
 
 Collections: `collection_test.cpp` (the DSK string and its fuzzer, under the sanitizers), `collections_test.cpp` (the
