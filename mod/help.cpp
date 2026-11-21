@@ -14,7 +14,26 @@ std::u16string body(const Facts& f){
     auto line=[&out](unsigned key,const char16_t* what){if(key)out+=u"\n"+keyName(key)+u"  "+what;};
     line(f.ping,f.pingAim?u"Ping (hold: where you look)":u"Ping");
     line(f.like?0x4c:0,f.likeNear?u"Like the nearest player":u"Like the partner");
-    line(f.rescue,u"Give blood");
+#ifndef MUTANT_HELP_HANDOVER_MISSING
+#ifndef MUTANT_HELP_HANDOVER_OFF
+    line(f.handover,u"Hand the cargo you hold to the player next to you");
+#else
+    line(f.handover?f.handover:0x48,u"Hand the cargo you hold to the player next to you");
+#endif
+#endif
+#ifndef MUTANT_HELP_CARRY_MISSING
+    line(f.carry,u"Carry a nearby player who is down or caught by BTs (again: set him down)");
+#endif
+#ifndef MUTANT_HELP_LOAD_MISSING
+    line(f.load,u"Next to another player's vehicle: load the cargo you hold onto it");
+#endif
+#ifndef MUTANT_HELP_RESCUE_MISSING
+#ifndef MUTANT_HELP_RESCUE_OFF
+    line(f.rescue,u"Give blood to a nearby player who is down or caught by BTs");
+#else
+    line(f.rescue?f.rescue:0x4e,u"Give blood to a nearby player who is down or caught by BTs");
+#endif
+#endif
     line(f.ride,u"Ride along");
     line(f.route,u"Record a route");
 #ifndef MUTANT_HELP_MATERIALS
@@ -28,6 +47,9 @@ std::u16string body(const Facts& f){
     if(f.quickChat)out+=u"\n"+keyName(f.quickChat)+u" (hold)  Quick chat";
     line(f.debug,u"Test mode switches");
     if(f.gestures)out+=u"\nNumPad 1-5  Gestures";
+#ifndef MUTANT_HELP_ROSTER_MISSING
+    if(f.roster)out+=u"\nO (hold)  Players near you; [ and ] watch one, Esc stops";
+#endif
     return out;
 }
 void Page::close(){
