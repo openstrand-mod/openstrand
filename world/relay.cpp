@@ -610,7 +610,8 @@ void Relay::mark(Player& s,const bc::Mark& k,uint64_t now){
 
 // ---- Pings and likes (README.md, "Pings and likes") ------------------------------------------------------------------
 // A ping to the players near who are shown the sender; a like to the one player it names, while he is near, shown the
-// sender and within LikeReachMetres of where the server has him. The rate is per player, pings and likes together.
+// sender and within LikeReachMetres of where the server has him. The rate is per player, pings and likes together. An
+// Odradek scan (kind Scan, with what it marked; README.md "Odradek scans") goes where a ping goes, under the same rate.
 void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
     if(s.link)return;
     auto refuse=[&]{++stats_.signalsRefused;};
@@ -622,7 +623,11 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
     const auto here=where(s);
     auto apart=[](const std::array<double,3>& a,const std::array<double,3>& b){double d=0;for(int i=0;i<3;++i)d+=(a[i]-b[i])*(a[i]-b[i]);return std::sqrt(d);};
     bc::Signal out=k;out.player=s.id;
+#ifndef MUTANT_RELAY_SCAN_LIKE
+    if(k.kind==bc::SignalKind::Ping||k.kind==bc::SignalKind::Scan){   // a scan goes where a ping goes, with its marks
+#else
     if(k.kind==bc::SignalKind::Ping){
+#endif
 #ifndef MUTANT_RELAY_SIGNAL_REACH
         if(apart(k.place,here)>bc::PingReachMetres)return refuse();   // a ping is where its porter is, or looks
 #endif

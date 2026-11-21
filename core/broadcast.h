@@ -74,6 +74,14 @@
 //             the player id
 // At most one signal every SignalEveryMs and SignalsPerMinute in a minute from one player; a ping's place at most
 // PingReachMetres from where the server last had the sender. An older server refuses both as unknown types.
+// Odradek scans (mod/README.md "Odradek scans in group play"; signal kinds 69..72 are reserved for them, 69 is used): a
+// SIGNAL of kind Scan (69) is a ping's 44 bytes (target 0, place: where the porter scanned) and a tail of what it marked:
+//             44 u16 marks (0..ScanMarksMax) | 46 u16 range (m, 1..ScanRangeMax) | 48 marks x ScanMarkSize:
+//                0 u8 kind (1 a BT, 2 cargo) | 1 reserved[3] | 4 i32 x3 place (cm, the core's State axes, at most range +
+//                ScanSlackMetres from the scan's place) | 16 id[16] (a BT: its locator UUID, the same in every game;
+//                cargo: its item hash in the first four bytes, the rest zero)
+// SIGNALLED passes the tail on unchanged. The server passes a scan as it passes a ping (the players near who are shown the
+// sender, its place near where it has him, the same rate). An older server refuses kind 69 as out of range.
 //
 // presence[52] is the core's PRESENCE frame (core.cpp) bytes 60..63 (flags, action, phase) and 72..119 (position,
 // velocity, yaw, health, stamina, the BYE reason and reserved byte, the vehicle block): the receiver rebuilds the
@@ -104,12 +112,18 @@ constexpr size_t SignalSize=44;
 constexpr uint64_t SignalEveryMs=500,SignalMinuteMs=60000;
 constexpr size_t SignalsPerMinute=20;
 constexpr double PingReachMetres=300,LikeReachMetres=50;
+constexpr size_t ScanHeader=48,ScanMarkSize=32,ScanMarksMax=32;   // a scan's datagram: at most 1072 bytes
+constexpr uint16_t ScanRangeMax=1000;
+constexpr double ScanSlackMetres=50;   // a mark a little beyond the range: what the wave reached moves a little
 constexpr uint16_t FightRadiusMax=1000;
 constexpr uint8_t FightVisitorsMax=32;
 enum class Type : uint8_t { Hello=1, Welcome, Refused, Roster, Publish, Frame, State, Share, Fetch, Bye, Fight, Offer, Join, Status, Post, Deliver, Mark, Marked, Signal, Signalled };
 constexpr uint8_t TypeLast=uint8_t(Type::Signalled);
-enum class SignalKind : uint8_t { Ping=1, Like=2 };
-constexpr uint8_t SignalKindLast=uint8_t(SignalKind::Like);
+enum class SignalKind : uint8_t { Ping=1, Like=2, Scan=69 };
+constexpr uint8_t SignalKindLast=uint8_t(SignalKind::Like);   // the contiguous kinds; signalKindKnown has every kind
+inline bool signalKindKnown(uint8_t k){return (k>=1&&k<=SignalKindLast)||k==uint8_t(SignalKind::Scan);}
+enum class ScanMarkKind : uint8_t { Bt=1, Cargo=2 };
+constexpr uint8_t ScanMarkKindLast=uint8_t(ScanMarkKind::Cargo);
 enum class FightOp : uint8_t { Open=1, Close=2 };
 enum class JoinOp : uint8_t { Join=1, Leave=2 };
 // What the server says of a fight (STATUS): to the owner Open (it holds the fight; how many visitors) or Off (this
@@ -151,7 +165,10 @@ struct Post { uint64_t player=0,owner=0; uint32_t fight=0,version=0; const uint8
 struct Mark { uint64_t player=0; uint32_t mark=0; };
 // A ping or a like: SIGNAL up (player: the sender's own id) and SIGNALLED down (player: the source). place in the axes
 // of the core's State (metres).
-struct Signal { uint64_t player=0; SignalKind kind=SignalKind::Ping; uint32_t serial=0; uint64_t target=0; std::array<double,3> place{}; };
+// A scan's marks (kind Scan only; every other kind has none and range 0): place in the same axes.
+struct ScanMark { ScanMarkKind kind=ScanMarkKind::Bt; std::array<double,3> place{}; std::array<uint8_t,16> id{}; };
+struct Signal { uint64_t player=0; SignalKind kind=SignalKind::Ping; uint32_t serial=0; uint64_t target=0; std::array<double,3> place{};
+                uint16_t range=0; std::vector<ScanMark> marks; };
 struct Message {
     Type type=Type::Hello; Hello hello; Welcome welcome; Refused refused; relay::Roster roster; Update publish; Frame frame;
     StatePost state; Share share; Fetch fetch; relay::Bye bye;
@@ -273,14 +290,27 @@ inline Buffer markBody(Type t,const Mark& k){
 inline Buffer encodeMark(const Mark& k){return detail::markBody(Type::Mark,k);}
 inline Buffer encodeMarked(const Mark& k){return detail::markBody(Type::Marked,k);}
 namespace detail {
+inline bool scanMarkValid(const Signal& s,const ScanMark& k){
+    if(uint8_t(k.kind)<1||uint8_t(k.kind)>ScanMarkKindLast||!relay::positionValid(k.place))return false;
+    double d=0;for(int i=0;i<3;++i)d+=(k.place[i]-s.place[i])*(k.place[i]-s.place[i]);
+    const double reach=double(s.range)+ScanSlackMetres;return d<=reach*reach;}
 inline bool signalValid(const Signal& s){
     if(!s.player||!s.serial||!relay::positionValid(s.place))return false;
+    if(s.kind==SignalKind::Scan){
+        if(s.target!=0||s.range<1||s.range>ScanRangeMax||s.marks.size()>ScanMarksMax)return false;
+        for(auto& k:s.marks)if(!scanMarkValid(s,k))return false;
+        return true;}
+    if(s.range||!s.marks.empty())return false;
     if(s.kind==SignalKind::Ping)return s.target==0;
     return s.kind==SignalKind::Like&&s.target!=0&&s.target!=s.player;}
+inline void putPlace(Buffer& b,const std::array<double,3>& p){for(double x:p){put(b,uint32_t(int32_t(std::llround(x*100))),4);}}
 inline Buffer signalBody(Type t,const Signal& s){
     need(s.player!=0,"broadcast: player id 0");need(signalValid(s),"broadcast: signal");
-    auto b=start(t,SignalSize);put(b,s.player,8);b.push_back(uint8_t(s.kind));put(b,0,3);put(b,s.serial,4);put(b,s.target,8);
-    for(double x:s.place){put(b,uint32_t(int32_t(std::llround(x*100))),4);}
+    const bool scan=s.kind==SignalKind::Scan;
+    auto b=start(t,scan?ScanHeader+ScanMarkSize*s.marks.size():SignalSize);put(b,s.player,8);b.push_back(uint8_t(s.kind));put(b,0,3);put(b,s.serial,4);put(b,s.target,8);
+    putPlace(b,s.place);
+    if(scan){put(b,s.marks.size(),2);put(b,s.range,2);
+        for(auto& k:s.marks){b.push_back(uint8_t(k.kind));put(b,0,3);putPlace(b,k.place);b.insert(b.end(),k.id.begin(),k.id.end());}}
     return b;}
 }
 inline Buffer encodeSignal(const Signal& s){return detail::signalBody(Type::Signal,s);}
@@ -442,11 +472,25 @@ inline Error parse(const uint8_t* b,size_t n,Message& m){
 #endif
         return Error::None;}
     case Type::Signal:case Type::Signalled:{
-        if(!exact(SignalSize))return Error::Length;
+        if(n<SignalSize)return Error::Length;
+        auto& s=m.signal;s=Signal{};
+        if(b[16]==uint8_t(SignalKind::Scan)){   // a scan: the ping's bytes, then its marks
+            if(n<ScanHeader)return Error::Length;
+            const size_t count=size_t(get(b+44,2));
+#ifndef MUTANT_BCAST_WIRE_SCAN
+            if(count>ScanMarksMax)return Error::Range;
+#endif
+            if(!exact(ScanHeader+ScanMarkSize*count))return Error::Length;
+            s.range=uint16_t(get(b+46,2));
+            for(size_t i=0;i<count;++i){const uint8_t* e=b+ScanHeader+ScanMarkSize*i;
+                if(get(e+1,3))return Error::Reserved;
+                ScanMark k;k.kind=ScanMarkKind(e[0]);for(unsigned j=0;j<3;++j)k.place[j]=int32_t(uint32_t(get(e+4+4*j,4)))/100.;
+                std::memcpy(k.id.data(),e+16,16);s.marks.push_back(k);}}
+        else if(!exact(SignalSize))return Error::Length;
         if(get(b+17,3))return Error::Reserved;
-        auto& s=m.signal;s.player=get(b+8,8);s.serial=uint32_t(get(b+20,4));s.target=get(b+24,8);
+        s.player=get(b+8,8);s.serial=uint32_t(get(b+20,4));s.target=get(b+24,8);
         for(unsigned i=0;i<3;++i)s.place[i]=int32_t(uint32_t(get(b+32+4*i,4)))/100.;
-        if(b[16]<1||b[16]>SignalKindLast)return Error::Range;
+        if(!signalKindKnown(b[16]))return Error::Range;
         s.kind=SignalKind(b[16]);
 #ifndef MUTANT_BCAST_WIRE_SIGNAL
         if(!signalValid(s))return Error::Range;

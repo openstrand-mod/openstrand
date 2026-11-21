@@ -399,6 +399,12 @@ std::vector<MarkNews> Client::takeMarks(){auto n=std::move(marks_);marks_.clear(
 // ---- Pings and likes --------------------------------------------------------------------------------------------------
 bool Client::signal(SignalKind kind,uint32_t serial,uint64_t target,const std::array<double,3>& place,uint64_t now){
     Signal k;k.player=config_.id;k.kind=kind;k.serial=serial;k.target=target;k.place=place;
+    if(kind==SignalKind::Scan){++counters_.signalsHeld;return false;}   // a scan goes through scan(), with its marks
+    return sendSignal(k,now);}
+bool Client::scan(uint32_t serial,const std::array<double,3>& place,uint16_t range,const std::vector<ScanMark>& marks,uint64_t now){
+    Signal k;k.player=config_.id;k.kind=SignalKind::Scan;k.serial=serial;k.place=place;k.range=range;k.marks=marks;
+    return sendSignal(k,now);}
+bool Client::sendSignal(const Signal& k,uint64_t now){
     if(!online_||!detail::signalValid(k)){++counters_.signalsHeld;return false;}
     while(!signalTimes_.empty()&&signalTimes_.front()+SignalMinuteMs<=now)signalTimes_.pop_front();
 #ifndef MUTANT_BCAST_CLIENT_SIGNAL_RATE
@@ -413,7 +419,15 @@ void Client::signalled(const Signal& k){
 #ifndef MUTANT_BCAST_CLIENT_SIGNAL_TARGET
     if(k.kind==SignalKind::Like&&k.target!=config_.id){++counters_.signalRefused;return;}
 #endif
+#ifndef MUTANT_BCAST_CLIENT_SCAN_APART
+    if(k.kind==SignalKind::Scan){   // a scan is kept apart: the pings' and likes' readers never see one
+#else
+    if(false){
+#endif
+        if(scans_.size()>=ScanNewsMax){++counters_.signalRefused;return;}
+        ++counters_.signalled;scans_.push_back({k.player,it->second,k.serial,k.place,k.range,k.marks});return;}
     if(signals_.size()>=SignalNewsMax){++counters_.signalRefused;return;}
     ++counters_.signalled;signals_.push_back({k.player,it->second,k.kind,k.serial,k.place});}
 std::vector<SignalNews> Client::takeSignals(){auto n=std::move(signals_);signals_.clear();return n;}
+std::vector<ScanNews> Client::takeScans(){auto n=std::move(scans_);scans_.clear();return n;}
 }
