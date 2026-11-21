@@ -4189,7 +4189,7 @@ presence `ds::PrivateRoom` during an event, which hides him from the others; his
 0.4 s of the dead state) arrives only after that. In a live run with two real copies (2026-11-22) the watcher therefore
 never saw him visible and down at once and logged no `DEATH` line. So a player who is hidden here but still connected
 and whose presence says `ds::Down` is dying in his own event (`deathpose::privateDown`): if he was seen alive within
-`SeenRecentMs = 5000`, the collapse starts where he was last seen, or at his presence's spot when that is within
+`SeenRecentMs = 10000`, the collapse starts where he was last seen, or at his presence's spot when that is within
 `NearMetres = 10` horizontally (a fall ends below the last sighting), and the body lies there until `ds::Down` clears,
 however far his presence goes in the Seam. When it clears while he is still in his event (the respawn cutscene), the
 body goes to Respawning (hidden) and comes back upright when he is seen again. A player whose link is lost while dead
