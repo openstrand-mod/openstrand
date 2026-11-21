@@ -25,6 +25,7 @@ constexpr uint64_t SpeedWindowMs=1000;
 // verify: the claimed time against the track's own. Its points are 2 s apart and quantised to 0.5 m, so the replay may
 // see the start or the finish one point late (a point a few centimetres outside a zone lands on its edge).
 constexpr uint64_t ClaimSlackMs=1000+TrackEveryMs;
+constexpr uint64_t CountdownMs=5000;                    // a start together: from the server's word to the start
 
 struct Point { double x=0,y=0,z=0; };                   // y up
 struct Rules {
@@ -108,6 +109,12 @@ public:
     const std::vector<TrackPoint>& track() const {return track_;}
     // Server replay (verify): no away notices, and each track point counts as it is.
     void quiet(bool q){quiet_=q;}
+    // A start together (docs/ROUTES.md, "Starting together"): the run starts at `goMs` for a porter in the start zone
+    // then (the clock from that moment, wherever he goes after it); until then leaving the start zone starts nothing.
+    // A porter not at the start then may still start alone later. Only before a run has started.
+    bool hold(uint64_t goMs);
+    bool held() const {return goMs_!=0;}
+    bool together() const {return together_;}         // this run started together
 private:
     void fail(std::vector<Event>&,const std::string& why,uint64_t ms);
     void keep(const Sample&,bool force=false);
@@ -117,6 +124,7 @@ private:
     bool fewCases_=false,casesVerified_=true,quiet_=false,awayOnce_=false;
     std::optional<Sample> speedFrom_,footFrom_,readySample_;
     double progress_=0,outsideBy_=0;std::string reason_;
+    uint64_t goMs_=0;bool together_=false;
     std::vector<TrackPoint> track_;uint64_t trackAt_=0,trackBase_=0;
 };
 
@@ -127,5 +135,20 @@ struct Track { uint32_t route=0;uint64_t claimedMs=0;std::vector<TrackPoint> poi
 std::string encodeTrack(const Track&,const Point& origin);
 std::optional<Track> decodeTrack(const std::string&,const Point& origin,std::string* why=nullptr);
 // The server's check of a finished run (docs/ROUTES.md, "The result and its track"): "" when it holds, else why not.
+// The claimed time may be longer than the replay's own (a run started together counts from the common moment, while the
+// replay counts from leaving the start zone), up to the track's span from its first point; never shorter.
 std::string verify(const Route&,const Track&);
+
+// ---- A start together: the countdown's lines -------------------------------------------------------------------
+// Armed with the moment and who started it ("You" for this player): "Ann starts NAME together in 5 s.", then one line
+// a second ("4", "3", "2", "1"), then "Go!" at the moment, after which it is disarmed.
+class Countdown {
+public:
+    void arm(uint64_t goMs,std::string who){go_=goMs;who_=std::move(who);told_=-1;}
+    bool armed() const {return go_!=0;}
+    uint64_t go() const {return go_;}
+    std::optional<std::string> tick(uint64_t now,const std::string& name);
+private:
+    uint64_t go_=0;std::string who_;long told_=-1;
+};
 }

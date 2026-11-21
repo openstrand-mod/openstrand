@@ -22,6 +22,7 @@ API, the launcher's core). **Not run in a real game**; the launcher's Challenges
 - [What the mod checks](#what-the-mod-checks)
 - [Recording a route](#recording-a-route)
 - [Running a challenge](#running-a-challenge)
+- [Starting together](#starting-together)
 - [The result and its track (DST1)](#the-result-and-its-track-dst1)
 - [On the server](#on-the-server)
 - [The launcher](#the-launcher)
@@ -182,6 +183,35 @@ the mod's marker code keeps two groups for the partner and pings ([Later](#later
 - Not run live yet: the launcher's Challenges tab, publishing to a server and its boards, vehicles, a long route over
   hills, loading screens and fast travel during a run.
 
+## Starting together
+
+Players near each other who run the same challenge can start it at one moment (config `route_together`, opt-in; the
+launcher's group play turns it on). Built and tested without a game (2026-11-21); **not run live**.
+
+- With `route_together` and a challenge to run, **K is the start key** (not the recorder's). At the start of the
+  challenge (ready), K sends the relay a SIGNAL of kind **RaceStart (111)** with the challenge's id (the CRC-32 of its
+  string) and where the porter stands; away from the start the info log says "Go to the start of NAME to start it
+  together.".
+- The relay answers at once with a SIGNALLED of kind **RaceGo (112)** (the same id, the starter as source) to the
+  starter and to every player near who is shown him and within 100 m of him (`core/broadcast.h`); at most one start
+  every 10 s from one player, on top of the signals' rate; never across a link. No clock is shared: each game counts
+  `CountdownMs` (5 s) from the moment the answer arrives, so the games start within the difference of their one-way
+  delays from the server.
+- A game whose challenge has that id arms a countdown and holds its checker (`route.h` `Checker::hold`): in the info log
+  "You start NAME together in 5 s." (the starter) or "Ann starts NAME together in 5 s.", then "4." ... "1.", then
+  "Go!" and "NAME started together.". The clock runs from the moment itself, for everyone at the start then, wherever
+  they go after it: staying at the start costs time. Leaving the start zone during the countdown starts nothing ("Back
+  to the start: NAME starts together in 3 s."); a porter not at the start at the moment is told so and may still start
+  alone later as always. A game with another challenge (or none, or a run under way) ignores it (a `ROUTE start together
+  from ... ignored` line). No answer within 3 s: "No answer: this server cannot start challenges together." (a
+  `coop-world` from before refuses the kind).
+- The result goes to the server's board as any other. The track's first point is the moment, in the start zone, so the
+  server's replay (`verify`) accepts a claimed time **longer** than the replay's own (which counts from leaving the start
+  zone) up to the track's span from that point; never a shorter one.
+- The mod's status has `route.together` (this run started together), `route.held` (a countdown runs) and
+  `route.together_from` (who started it); the log `ROUTE start together asked`, `ROUTE start together from NAME: the run
+  starts in 5000 ms`, `ROUTE countdown: ...`.
+
 ## The result and its track (DST1)
 
 `DST1-` and base32 like the challenge. Bytes: version 1; the claimed time in ms (u32); the number of points (u16,
@@ -246,9 +276,13 @@ rules are typed numbers (width, zones, grace, minutes, cases): STANDARD.md E3's 
 
 | Test | What |
 |---|---|
-| `mod/route_test.cpp` (`make -C mod route-test`) | geometry (slopes, corners, zones), the checker's states and notices (left and right), grace, time limit, vehicles, cases, teleports and speed, progress on a loop and a hairpin, simplification and recording, the format both ways, the parser fuzzed (random strings, every truncation, every one-character change, random byte changes with a right CRC) and crafted bytes for every check the CRC cannot make, the track and `verify`; 29 mutants (`MUTANT_ROUTE_*`) |
+| `mod/route_test.cpp` (`make -C mod route-test`) | geometry (slopes, corners, zones), the checker's states and notices (left and right), grace, time limit, vehicles, cases, teleports and speed, progress on a loop and a hairpin, simplification and recording, the format both ways, the parser fuzzed (random strings, every truncation, every one-character change, random byte changes with a right CRC) and crafted bytes for every check the CRC cannot make, the track and `verify`; 31 mutants (`MUTANT_ROUTE_*`) |
 | `mod/test_route_world.py` | the real mod (`fake.so`) in the fake world, one game at a time: K (through the pad script) records a 60 m walk over a hill and writes the string to the log and `routes/recorded-*.txt`; that string run as `route`: a walk 300 m above the recorded heights and 2 m aside finishes (`ROUTE started`, `ROUTE finished`, the result line and file, the info-log notice), a step 15 m aside fails as "left the corridor" after the leaving notice, a 35 m jump fails as "teleported"; a damaged string refuses the start; the mutant build `fake-route-axes.so` (positions in the game's axes, z up) must fail it |
 | `mod/unit.cpp` | the config keys `route` and `route_record_key` (the string's form, the game provider, F2 and the other co-op keys refused, the 8192-byte cap with the longest route), with the mutant `CONFIG_ROUTE` |
+| `mod/route_test.cpp` `together` | a start together: held until the moment, leaving the start before it starts nothing, the clock from the moment, a porter away told and free to start alone, a run under way not held, the countdown's lines, the longer claim accepted and a shorter one refused (mutants `ROUTE_HOLD`, `ROUTE_TOGETHER_CLAIM`) |
+| `mod/test_route_together.py` | four copies of the real mod in the fake world through the real `coop-world`: Ann's K at the start, Ann and Bob count down and start within 300 ms of each other, Bob's 3 s at the start after the moment cost him 3 s, Cee (another challenge) ignores it, Dee (300 m) never hears of it, both results counted on the server's board; the mutant build `fake-route-together.so` (K asks nothing) must fail it |
+| `world/broadcast_test.cpp` `raceRelay` | RaceGo to the starter and the players near, shown him and within 100 m; one start every 10 s; a start far from where the server has him, and a RaceGo from a player, refused; the client takes the answer to its own start (mutants `RELAY_RACE_EVERY`, `RELAY_RACE_REACH`, `BCAST_CLIENT_RACE_OWN`) |
+| `mod/unit.cpp` | `route_together`: off by default, group play with K only (mutant `CONFIG_ROUTE_TOGETHER`) |
 | `world/challenges_test.cpp` | through the Front with the hook: publish and the list, a damaged or repeated string, wrong bodies, a run replayed and counted, the best time kept, a teleport, an edited time and another challenge's track refused, the policy (`nobody`, `owner`, `members`), identity keys and signatures, a ban, the limits, removal by the author and the owner, save and restore; 6 mutants (`CHALLENGE_*`) |
 | `world/test_challenges.py` | the real `coop-world` over HTTP with a DSR1 and DST1 encoder written in Python (a second reading of the formats): published, listed, a run counted, a teleport refused, all of it kept across a restart on the same world file |
 | `launcher/challenges_test.cpp` | recordings and results read from the routes folder, a pasted string read and made canonical, a route's rules edited, the chosen challenge in launcher.ini and in both kinds of game config, the server's list, publish and submit over a stand-in transport; 3 mutants |
@@ -264,5 +298,5 @@ rules are typed numbers (width, zones, grace, minutes, cases): STANDARD.md E3's 
 - **Map pins** for the start, the finish and the route: the user markers are saved with the game (`marker.h`), so
   they need a group of their own and the same fingerprint-and-remove care as the partner's pin; a route takes up to
   ten points per group.
-- **A run again without restarting the game**, a countdown at the start, a ghost of the best run.
+- **A run again without restarting the game**, a ghost of the best run. (A countdown at the start: "Starting together".)
 - **Challenges across linked servers.**

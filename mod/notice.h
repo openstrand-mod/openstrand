@@ -55,7 +55,8 @@ public:
     void partnerless(){partner_=false;}
     // A finished line about this player's builds on the server (strand_notices.h), through the same queue.
     void strand(const std::u16string& line,uint64_t nowMs){add(Kind::Strand,{},nowMs);pending_.back().line=line;}
-    // A finished line about this player's route challenge (route.h, docs/ROUTES.md), through the same queue.
+    // A finished line about this player's route challenge (route.h, docs/ROUTES.md), through the same queue, with the
+    // chat's gap (a start together counts down one line a second).
     void route(const std::u16string& line,uint64_t nowMs){add(Kind::Route,{},nowMs);pending_.back().line=line;}
     // A finished line of test mode (testmode.h): that it is on, a set of crates dropped.
     void test(const std::u16string& line,uint64_t nowMs){add(Kind::Test,{},nowMs);pending_.back().line=line;}
