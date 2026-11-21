@@ -742,6 +742,14 @@ roster's name (`SignalNews`: source, name, kind, serial, place), a like only whe
 not shown or a like not given. **Compatibility:** a server from before this refuses both types as unknown (counted as
 malformed); players near each other share one build, so a game from before this is never sent a SIGNALLED.
 
+Carrying another player (`mod/README.md`, "Carrying another player in group play"; kinds 73 to 76 are kept for it) adds
+four kinds to the same messages: 73 CarryAsk (the carrier names the player to carry), 74 CarryAccept (that player's game
+agrees), 75 CarryEnd (either side; the serial's high byte says why, its low 24 bits are the carry's serial) and 76
+CarryHold (the carrier's heartbeat). Each names one player, never nobody or the sender (`signalTargeted`), and is passed
+like a like: an ask only within `CarryReachMetres` (8), the rest within `LikeReachMetres`. `takeSignals()` keeps them only
+for the player named. A server from before them refuses the kinds as out of range; other kinds between and after are
+refused (`signalKindKnown`).
+
 ### Tests
 
 `make -C core broadcast-test` (part of `make test`): `tests/broadcast.cpp` pins the layout byte for byte, sends every

@@ -395,6 +395,7 @@ lets players see each other lets them ping and like.
 | A ping goes, as SIGNALLED with the server's record of the sender as its source, to the players near who are shown him, and to nobody else (not a player near who is not shown him, a player far away, a pairs player, a linked server) | as a bug mark: a ping reaches the players who can see its porter |
 | A ping's place is at most 300 m from where the server has the sender | a ping marks where a porter is or looks, not a place across the map |
 | A like goes to the one player it names, while he is near the sender, shown him, and within 50 m of where the server has him; it carries that place, not the one the sender gave | a like is for a porter next to you, and the receiving game gives it as a real like |
+| Carrying another player (`../mod/README.md`, "Carrying another player in group play"; kinds 73..76): the ask goes to the one player it names as a like does, only within 8 m of where the server has him; the answer, the end and the carrier's hold as a like | the key reaches 3 m; the rest is movement between two presence updates |
 | At most one signal every 500 ms and 20 a minute from one player, pings and likes together (`signalsRefused` counts the rest, with the refused reaches and targets) | a held key or a broken game cannot flood the others |
 
 `RelayStats` counts `signals` (taken), `signalsRefused` and `signalsSent` (SIGNALLED datagrams). Tests: `broadcast_test.cpp`

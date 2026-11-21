@@ -565,6 +565,23 @@ static void signalsTest(){
         {Signal k;k.player=2;k.serial=16;auto b=encodeSignal(k);t.client.receive(b.data(),b.size(),t.now);}CHECK(t.client.takeSignals().empty());
         for(unsigned i=0;i<SignalNewsMax+10;++i)signalled(2,SignalKind::Ping,0,100+i);
         CHECK(t.client.takeSignals().size()==SignalNewsMax);}
+    {   // Carrying another player (kinds 73..76): each names one player, never nobody or the sender; the kinds around them
+        // are refused; taken only by the player named.
+        Signal g;g.player=5;g.serial=0x02000007;g.target=6;g.place={1,2,3};
+        for(auto kind:{SignalKind::CarryAsk,SignalKind::CarryAccept,SignalKind::CarryEnd,SignalKind::CarryHold}){g.kind=kind;auto b=encodeSignal(g);Message m;
+            CHECK(b[16]==uint8_t(kind)&&parseBuffer(b,m)==WireError::None&&m.signal.kind==kind&&m.signal.target==6&&m.signal.serial==0x02000007);
+            auto v=b;for(size_t i=24;i<32;++i)v[i]=0;CHECK(parseBuffer(v)==WireError::Range);           // names somebody
+            v=b;v[24]=5;CHECK(parseBuffer(v)==WireError::Range);                                        // not the sender
+            CHECK(signalTargeted(kind));}
+        {g.kind=SignalKind::CarryAsk;auto b=encodeSignal(g);for(uint8_t k:{uint8_t(3),uint8_t(72),uint8_t(77),uint8_t(255)}){auto v=b;v[16]=k;CHECK(parseBuffer(v)==WireError::Range);}}
+        CHECK(uint8_t(SignalKind::CarryAsk)==73&&uint8_t(SignalKind::CarryHold)==76&&!signalKindKnown(0)&&signalKindKnown(2));
+        g.target=0;CHECK(throws([&]{encodeSignal(g);}));
+        Bench t;t.online();t.roster({{true,2,"Ann"}});
+        auto signalled=[&](SignalKind kind,uint64_t target,uint32_t serial){Signal k;k.player=2;k.kind=kind;k.target=target;k.serial=serial;k.place={5,6,7};
+            auto b=encodeSignalled(k);t.client.receive(b.data(),b.size(),t.now);};
+        signalled(SignalKind::CarryAsk,3,31);signalled(SignalKind::CarryEnd,3,32);signalled(SignalKind::CarryAsk,1,33);signalled(SignalKind::CarryHold,1,34);
+        auto got=t.client.takeSignals();
+        CHECK(got.size()==2&&got[0].kind==SignalKind::CarryAsk&&got[0].serial==33&&got[1].kind==SignalKind::CarryHold&&got[1].serial==34&&t.client.counters().signalRefused==2);}
 }
 
 int main(){
