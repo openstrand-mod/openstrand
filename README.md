@@ -50,7 +50,7 @@ the game, and it never will. You need your own copy of the game.
 | 👋 | **Seeing players on a linked server** when you meet | ✅ |
 | 🧭 | **Route challenges**: record a delivery route, set a corridor (say 5 m wide over a mountain) and rules, share it as a string or on the server; others run it, the mod checks they stay inside, the server keeps the best times ([docs/ROUTES.md](docs/ROUTES.md)) | 🧪 |
 | 🛣️ | **Roads paved together through the server**: what each player puts into the auto-pavers adds up for the others; the game asks and gets the answer, but has not taken materials from it yet | 🧪 |
-| 🪧 | **Signs** through the server | ❌ |
+| 🪧 | **Signs** through the server | 🧪 |
 | 🧳 | **Lost cargo**: what another player lost turns up in your world to deliver, through the server; he is told and gets likes (option `lost_cargo_notices`) | 🧪 |
 
 ## 🤝 Two players on one link (opt-in, no longer developed)

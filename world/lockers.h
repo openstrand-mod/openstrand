@@ -45,12 +45,17 @@ public:
     // addMissions {"ms":[...]}: one answer per item, in order, as {"ms":[OTGCMission]} (the game matches them to its
     // queue in order). A locker's item is kept when `share` (else answered and not kept: his game holds it anyway); any
     // other item is answered with an id and not kept here (lost cargo in the open is not built).
-    Answer add(const std::string& me,const Value& in,bool share,int64_t now){
-        Answer a;const Value& list=in.get("ms");
+    // The form add() accepts: 200, or the refusal (a mixed call is checked before either store keeps anything).
+    static Answer check(const Value& in){
+        const Value& list=in.get("ms");
         if(!list.isArray()||list.items().size()>LockerBatch)return refuse(400,"bad-missions","ms: a list of at most 64 missions");
         for(auto& item:list.items())if(!item.isObject()||item.dump().size()>LockerBodyBytes||!item.get("mt").isString()||!item.get("omt").isString()
                                         ||item.get("b").items().size()>LockerItems||(item.has("b")&&!item.get("b").isArray()))
             return refuse(400,"bad-missions","a mission is an object with mt and omt, at most 16 cases");
+        return Answer{};}
+    Answer add(const std::string& me,const Value& in,bool share,int64_t now){
+        Answer a;const Value& list=in.get("ms");
+        if(Answer bad=check(in);bad.status!=200)return bad;
         size_t mine=0;for(auto& m:missions_)if(m.second.creator==me)++mine;
         Value out=Value::array();
         for(auto& item:list.items()){

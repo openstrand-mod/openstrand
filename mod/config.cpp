@@ -366,6 +366,10 @@ Config parseConfig(const std::string& s) {
         c.handoverKey=unsigned(k);}
     if(c.groupHandover&&(c.handoverKey==c.passengerKey||c.handoverKey==c.storyKey||c.handoverKey==c.routeRecordKey))
         throw std::runtime_error("handover_key is another co-op key (passenger_key, story_key or route_record_key)");
+#ifndef MUTANT_CONFIG_HANDOVER_KEY_SHARED
+    if(c.groupHandover&&testKeyRefused(c.handoverKey))   // N (blood for a downed player), the guide, the list, the game's keys
+        throw std::runtime_error("handover_key is a key co-op or the game already uses");
+#endif
     // Blood for a downed or caught player (rescue.h): through the broadcast relay to one named player, his blood set with
     // the game's own setter on the game thread; only in group play with others shown.
     c.groupRescue=boolean("group_rescue",false);
@@ -429,7 +433,7 @@ Config parseConfig(const std::string& s) {
                 throw std::runtime_error("test_mode materials must be a virtual-key code 0..254 (0: none)");
             t.materialsKey=unsigned(std::stoul(v));}
 #ifndef MUTANT_CONFIG_TEST_KEYS
-        if(t.materialsKey&&(testKeyRefused(t.materialsKey)||t.materialsKey==c.passengerKey||t.materialsKey==c.storyKey))
+        if(t.materialsKey&&(testKeyRefused(t.materialsKey)||t.materialsKey==c.passengerKey||t.materialsKey==c.storyKey||(c.groupHandover&&t.materialsKey==c.handoverKey)))
             throw std::runtime_error("test_mode materials: that key is the co-op mod's own (F1, F2, F3, P, Y, Tab, B, L, N, the passenger or catch-up key) or a mouse button or modifier");
 #endif
 #ifndef MUTANT_CONFIG_TEST_NEEDS
