@@ -154,9 +154,11 @@ def game_provider_fake(tmp):
     libs = [load(tmp/'gp0', 0), load(tmp/'gp1', 1)]
     confs = [x[1] for x in libs]
     libs = [x[0] for x in libs]
+    started = []
     for lib, config in zip(libs, confs):
         # The main menu (no pose) is NORMAL at startup: the mod must not refuse.
         assert lib.mod_init(str(config).encode()), lib.mod_last_error()
+        started.append(time.monotonic())
     packet = (c.c_ubyte*128)()
     sent_presence = [0, 0]
 
@@ -173,13 +175,13 @@ def game_provider_fake(tmp):
                         sent_presence[i] += 1
                     libs[1-i].mod_test_deliver(packet)
             time.sleep(.005)
-    begin = time.monotonic()
     try:
         # Phase 1: menu. Ticking, but pairing waits for a loaded save observation and no presence is sent.
         pump(1.2)
-        for s in map(status, libs):
+        for s, since in zip(map(status, libs), started):
             assert not s['failed'] and s['pose'] == {'available': False, 'reason': 'manager null'}, s
-            assert not s['connected'] and s['self_tick']['enabled'] and 15 <= s['self_tick']['ticks'] <= 26, s
+            # 20 Hz from its own start: the first mod's count also covers the second's start, which is slow on a busy PC.
+            assert not s['connected'] and s['self_tick']['enabled'] and 15 <= s['self_tick']['ticks'] <= 20*(time.monotonic()-since)+2, s
         assert sent_presence == [0, 0], 'presence must stay gated while no pose is available'
         ticks = status(libs[0])['self_tick']['ticks']
         assert libs[0].mod_tick(.01) == 1 and status(libs[0])['self_tick']['ticks'] <= ticks+2, 'external ticks must not add ticks'
@@ -200,8 +202,8 @@ def game_provider_fake(tmp):
         for s in map(status, libs):
             assert s['pose']['available'] and s['connected'] and s['accepted'] > 20, s
         assert min(sent_presence) > 20, sent_presence
-        elapsed = time.monotonic()-begin
-        for s in map(status, libs):
+        for s, since in zip(map(status, libs), started):
+            elapsed = time.monotonic()-since   # from this mod's own start, as above
             assert s['self_tick']['ticks'] <= 20*elapsed+3, ('self_tick must never catch up', s['self_tick'], elapsed)
         # What the verifier checks live: each peer's presence log shows the other's track, 120 ms behind, within 0.5 m / 10 deg.
         for viewer, owner in ((1, 0), (0, 1)):
