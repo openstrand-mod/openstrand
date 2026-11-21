@@ -117,8 +117,52 @@ static void kept(){
     CHECK(off.say(oa,offerBody("o1","")).status==403);
     auto r=off.read(ob,BobRelay);CHECK(!r.get("on").boolean(true)&&r.get("forme").items().empty());
 }
+// A load onto another player's vehicle (dest): only the named owner's game takes it, saying it is a load of that kind,
+// with his vehicle near the offer and the carrier it goes onto (said again: the same carrier); the steps after are the
+// hand-over's; the world file keeps where it goes; the rule decides new loads too.
+static std::string loadBody(const std::string& ref,const std::string& to,const char* dest,double x=10){
+    std::string b=offerBody(ref,to,x);b.pop_back();return b+",\"dest\":\""+dest+"\"}";}
+static std::string loadAccept(const std::string& id,const std::string& me,const char* dest,int64_t carrier,double x=14){
+    std::string b=acceptBody(id,me,x);b.pop_back();return b+",\"dest\":\""+dest+"\",\"carrier\":"+std::to_string(carrier)+"}";}
+static json::Value entryOf(const json::Value& list,const std::string& id){auto* v=find(list,id);return v?*v:json::Value();}
+static void loads(){
+    Server s;auto ta=s.token("ann","Ann"),tb=s.token("bob","Bob"),tc=s.token("cee","Cee");
+    CHECK(s.say(ta,loadBody("v0","","vehicle")).status==400);          // a load names the owner
+    CHECK(s.say(ta,loadBody("v0",BobRelay,"boat")).status==400);       // a vehicle or a cart
+    auto first=s.say(ta,loadBody("v1",BobRelay,"vehicle"));CHECK(first.status==200&&doc(first).get("dest").string()=="vehicle");
+    const std::string id=doc(first).get("id").string();
+    auto rb=s.read(tb,BobRelay);CHECK(stateIn(rb,"forme",id)=="open"&&entryOf(rb.get("forme"),id).get("dest").string()=="vehicle");
+    CHECK(!find(s.read(tc,CeeRelay).get("forme"),id));
+    // Not Cee's vehicle; not as a hand-over or onto Bob's cart; not with Bob's truck 30 m away; at 12 m it is (a
+    // hand-over would be refused there).
+    CHECK(s.say(tc,loadAccept(id,CeeRelay,"vehicle",7)).status==403);
+    CHECK(s.say(tb,acceptBody(id,BobRelay)).status==409&&s.say(tb,loadAccept(id,BobRelay,"cart",7)).status==409);
+    CHECK(s.say(tb,loadAccept(id,BobRelay,"vehicle",7,40)).status==403);
+    auto took=s.say(tb,loadAccept(id,BobRelay,"vehicle",7,22));CHECK(took.status==200&&doc(took).get("onto").integer()==7);
+    CHECK(stateIn(s.read(ta,AnnRelay),"mine",id)=="accepted");
+    auto mine=s.read(ta,AnnRelay);CHECK(entryOf(mine.get("mine"),id).get("onto").integer()==7&&entryOf(mine.get("mine"),id).get("taker").string()=="Bob");
+    // Said again: the same carrier answers the same; another carrier is refused (one case, one vehicle).
+    CHECK(s.say(tb,loadAccept(id,BobRelay,"vehicle",7)).status==200);
+    auto twice=s.say(tb,loadAccept(id,BobRelay,"vehicle",9));CHECK(twice.status==409&&doc(twice).get("state").string()=="accepted");
+    CHECK(entryOf(s.read(tb,BobRelay).get("forme"),id).get("onto").integer()==7);
+    CHECK(s.say(ta,step("released",id)).status==200&&stateIn(s.read(tb,BobRelay),"forme",id)=="released");
+    // The world file keeps it, where it goes too; Bob's game started again finds it and says it has it.
+    auto file=s.w.snapshot();
+    Server again;try{again.w.restore(file);}catch(const std::exception&){CHECK(!"the world file with a load refused");}
+    again.now=s.now+60;auto tb2=again.token("bob","Bob");
+    auto rb2=again.read(tb2,BobRelay);CHECK(stateIn(rb2,"forme",id)=="released"&&entryOf(rb2.get("forme"),id).get("onto").integer()==7&&entryOf(rb2.get("forme"),id).get("dest").string()=="vehicle");
+    CHECK(again.say(tb2,step("received",id)).status==200&&stateIn(again.read(tb2,BobRelay),"forme",id)=="done");
+    // A hand-over is not a load: a load's accept on one is refused.
+    const std::string h=doc(s.say(tc,offerBody("c1",BobRelay))).get("id").string();
+    CHECK(s.say(tb,loadAccept(h,BobRelay,"cart",3)).status==409&&s.say(tb,acceptBody(h,BobRelay)).status==200);
+    // A cart: the same; cargo=off: no load offered or accepted.
+    const std::string k=doc(s.say(ta,loadBody("v2",BobRelay,"cart"))).get("id").string();
+    CHECK(!k.empty()&&s.say(tb,loadAccept(k,BobRelay,"cart",0)).status==200);
+    Server off({"cargo=off"});auto oa=off.token("ann","Ann");off.token("bob","Bob");
+    CHECK(off.say(oa,loadBody("o1",BobRelay,"vehicle")).status==403&&off.say(oa,loadBody("o2",BobRelay,"cart")).status==403);
+}
 int main(){
-    named();race();kept();
+    named();race();kept();loads();
     if(failures){std::fprintf(stderr,"%u handover oracle failures\n",failures);return 1;}
     std::puts("handover tests passed");return 0;
 }

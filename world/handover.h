@@ -15,6 +15,11 @@
 // keeps the item; a late `released` is refused, so it gives the item back to its porter); a released offer waits for
 // its taker's `received` a week (his game makes the item at its next start). Every step said twice answers the same, so
 // a game that lost an answer asks again. Game-free: the World calls it under its lock with the player it identified.
+//
+// A load (`dest` "vehicle" or "cart", README "Loading cargo onto another player's vehicle"): the same steps, for a case
+// put onto the truck, bike or floating carrier of the player named in `to` (a load always names him). Only his game
+// accepts it, saying it is a load of that kind, where that vehicle is (within LoadReachMetres of the offer) and which of
+// his carriers it goes onto (`carrier`, kept as `onto`, 0: none known); an accept said again names the same carrier.
 #include "json.h"
 #include <algorithm>
 #include <array>
@@ -29,6 +34,7 @@
 namespace world::handover {
 constexpr int64_t OpenSeconds=60,AcceptedSeconds=120,ReleasedSeconds=7*24*3600,EndedSeconds=600;
 constexpr double ReachMetres=10;            // the taker's place within this of the offer's (same area)
+constexpr double LoadReachMetres=15;        // a load: the owner's vehicle within this of the offer's place (a truck is 7 m long)
 constexpr size_t PerGiver=4,MaxOffers=2000,ListMax=32,RefMax=32;
 constexpr int64_t WaitLiveMs=500,WaitIdleMs=2000;   // how often a game reads: quickly while a hand-over of his is under way
 enum class State:uint8_t{Open,Accepted,Released,Done,Withdrawn,Expired,Void,Lost};
@@ -47,8 +53,9 @@ inline bool unhex(const std::string& t,uint64_t& out){
     uint64_t v=0;for(char c:t){int n=c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:c>='A'&&c<='F'?c-'A'+10:-1;if(n<0)return false;v=v<<4|uint64_t(n);}
     out=v;return true;}
 struct Who { std::string id,name;uint64_t relay=0; };   // the caller: his player id, name, relay id (0: unknown)
+inline bool destOk(const std::string& d){return d.empty()||d=="vehicle"||d=="cart";}   // "": handed to a player
 struct Offer {
-    std::string id,giver,giverName,ref,taker,takerName;uint64_t to=0,takerRelay=0;uint32_t hash=0;
+    std::string id,giver,giverName,ref,taker,takerName,dest;uint64_t to=0,takerRelay=0;uint32_t hash=0,onto=0;
     std::array<double,3> at{};int64_t area=0;State state=State::Open;int64_t made=0,changed=0;
 };
 struct Answer { int status=200;std::string code,message;json::Value body; };
@@ -131,7 +138,9 @@ public:
         for(auto& k:offers_){const Offer& o=k.second;json::Value v=json::Value::object();
             v.set("id",o.id);v.set("giver",o.giver);v.set("giver_name",o.giverName);v.set("ref",o.ref);v.set("taker",o.taker);v.set("taker_name",o.takerName);
             v.set("to",hex(o.to));v.set("taker_relay",hex(o.takerRelay));v.set("hash",int64_t(o.hash));v.set("x",o.at[0]);v.set("y",o.at[1]);v.set("z",o.at[2]);
-            v.set("area",o.area);v.set("state",name(o.state));v.set("made",o.made);v.set("changed",o.changed);list.push(v);}
+            v.set("area",o.area);v.set("state",name(o.state));v.set("made",o.made);v.set("changed",o.changed);
+            if(!o.dest.empty()){v.set("dest",o.dest);v.set("onto",int64_t(o.onto));}
+            list.push(v);}
         return list;
     }
     void load(const json::Value& list){
@@ -139,8 +148,10 @@ public:
         for(auto& v:list.items()){Offer o;o.id=v.get("id").string();o.giver=v.get("giver").string();o.giverName=v.get("giver_name").string();o.ref=v.get("ref").string();
             o.taker=v.get("taker").string();o.takerName=v.get("taker_name").string();o.hash=uint32_t(v.get("hash").integer());
             o.at={v.get("x").real(),v.get("y").real(),v.get("z").real()};o.area=v.get("area").integer();o.made=v.get("made").integer();o.changed=v.get("changed").integer();
+            o.dest=v.get("dest").string();o.onto=uint32_t(v.get("onto").integer());
             if(o.id.empty()||o.giver.empty()||!o.hash||!stateOf(v.get("state").string(),o.state)||!unhex(v.get("to").string(),o.to)||!unhex(v.get("taker_relay").string(),o.takerRelay)
-               ||(o.state!=State::Open&&o.state!=State::Withdrawn&&o.state!=State::Expired&&o.taker.empty())||!offers_.emplace(o.id,o).second)
+               ||(o.state!=State::Open&&o.state!=State::Withdrawn&&o.state!=State::Expired&&o.taker.empty())||!destOk(o.dest)||(!o.dest.empty()&&!o.to)
+               ||!offers_.emplace(o.id,o).second)
                 throw std::runtime_error("world file: bad hand-over");}
     }
 private:
@@ -152,11 +163,15 @@ private:
     static Answer refused(int status,const char* code,const std::string& message,const Offer& o){return refused(status,code,message,&o);}
     static Answer done(const Offer& o){
         Answer a;a.body=json::Value::object();a.body.set("format",1);a.body.set("id",o.id);a.body.set("state",name(o.state));a.body.set("hash",int64_t(o.hash));
-        a.body.set("from",o.giverName);if(!o.takerName.empty())a.body.set("taker",o.takerName);return a;}
+        a.body.set("from",o.giverName);if(!o.takerName.empty())a.body.set("taker",o.takerName);
+        if(!o.dest.empty()){a.body.set("dest",o.dest);a.body.set("onto",int64_t(o.onto));}
+        return a;}
     static json::Value entry(const Offer& o,int64_t now){
         json::Value v=json::Value::object();v.set("id",o.id);v.set("state",name(o.state));v.set("hash",int64_t(o.hash));v.set("ref",o.ref);
         v.set("from",o.giverName);v.set("to",o.to?hex(o.to):std::string());v.set("taker",o.takerName);
-        v.set("x",o.at[0]);v.set("y",o.at[1]);v.set("z",o.at[2]);v.set("area",o.area);v.set("age",std::max<int64_t>(0,now-o.made));return v;}
+        v.set("x",o.at[0]);v.set("y",o.at[1]);v.set("z",o.at[2]);v.set("area",o.area);v.set("age",std::max<int64_t>(0,now-o.made));
+        if(!o.dest.empty()){v.set("dest",o.dest);v.set("onto",int64_t(o.onto));}
+        return v;}
     static bool place(const json::Value& d,std::array<double,3>& at){
         const char* k[3]={"x","y","z"};
         for(int i=0;i<3;++i){const json::Value& v=d.get(k[i]);if(!v.isInt()&&v.kind()!=json::Value::Real)return false;at[size_t(i)]=v.real();
@@ -171,6 +186,11 @@ private:
             return refused(400,"handover","an offer needs a ref (letters and digits, at most 32), the item's hash, a place (x, y, z) and maybe a relay id `to`");
         o.hash=uint32_t(h.integer());
         if(o.to&&o.to==me.relay)return refused(400,"handover","not to yourself");
+        o.dest=d.get("dest").string();
+        if(!destOk(o.dest))return refused(400,"handover","dest is vehicle or cart (a load), or none (handed to a player)");
+#ifndef MUTANT_LOAD_ANYONE
+        if(!o.dest.empty()&&!o.to)return refused(400,"handover","a load names the vehicle's owner (to)");
+#endif
 #ifndef MUTANT_HANDOVER_REF
         // Said again (its answer was lost): the same hand-over.
         for(auto& k:offers_)if(k.second.giver==me.id&&k.second.ref==ref)return done(k.second);
@@ -182,7 +202,14 @@ private:
         offers_[o.id]=o;++changes_;return done(o);
     }
     Answer accept(const Who& me,Offer& o,const json::Value& d,int64_t now){
-        if(o.taker==me.id)return done(o);   // said again (its answer was lost)
+        const json::Value& c=d.get("carrier");const int64_t carrier=c.isInt()?c.integer():0;
+        if(o.taker==me.id){   // said again (its answer was lost); a load goes onto one carrier
+#ifndef MUTANT_LOAD_TWICE
+            if(!o.dest.empty()&&carrier!=int64_t(o.onto))return refused(409,"handover-loaded","it is loaded onto another of your carriers",o);
+#else
+            if(!o.dest.empty()){o.onto=uint32_t(carrier);o.changed=now;++changes_;}
+#endif
+            return done(o);}
 #ifndef MUTANT_HANDOVER_OWN
         if(o.giver==me.id)return refused(403,"handover-own","you cannot take your own offer");
 #endif
@@ -192,14 +219,21 @@ private:
 #ifndef MUTANT_HANDOVER_NOT_YOURS
         if(o.to&&o.to!=me.relay)return refused(403,"handover-not-yours","it is offered to another player");
 #endif
+        if(d.get("dest").string()!=o.dest)
+            return refused(409,"handover-dest",o.dest.empty()?"it is handed to a player, not loaded":"it is a load onto a "+o.dest);
+        if(!o.dest.empty()&&(carrier<0||carrier>0xffffffffll))return refused(400,"handover","a load's carrier is a number");
         std::array<double,3> at{};
-        if(!place(d,at))return refused(400,"handover","an accept needs where the taker stands (x, y, z)");
+        if(!place(d,at))return refused(400,"handover","an accept needs where the taker stands, or a load's vehicle (x, y, z)");
 #ifndef MUTANT_HANDOVER_FAR
         const double dx=at[0]-o.at[0],dy=at[1]-o.at[1],dz=at[2]-o.at[2];
-        if(std::clamp<int64_t>(d.get("area").integer(),0,65535)!=o.area||std::sqrt(dx*dx+dy*dy+dz*dz)>ReachMetres)
-            return refused(403,"handover-far","the giver is not near you");
+        const bool area=std::clamp<int64_t>(d.get("area").integer(),0,65535)==o.area;const double apart=std::sqrt(dx*dx+dy*dy+dz*dz);
+        if(o.dest.empty()&&(!area||apart>ReachMetres))return refused(403,"handover-far","the giver is not near you");
+#ifndef MUTANT_LOAD_FAR
+        if(!o.dest.empty()&&(!area||apart>LoadReachMetres))return refused(403,"handover-far","your "+o.dest+" is not where the cargo is");
+#endif
 #endif
         o.state=State::Accepted;o.taker=me.id;o.takerName=me.name;o.takerRelay=me.relay;o.changed=now;++changes_;
+        if(!o.dest.empty())o.onto=uint32_t(carrier);
         return done(o);
     }
 };
