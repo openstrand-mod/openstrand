@@ -67,8 +67,9 @@ public:
         a.body=Value::object();a.body.set("ms",out);return a;}
     // findMissions: the other players' open locker missions at the places the game asks for (`qids`), those whose
     // depositor shares now; at most `limit`, per place at most `mlpp` (a case of his own cargo, omt "Private": `plpp`);
-    // a player named in `targetIds` first (the game's own preference), then the newest. {"missions":[OTGCMission]}.
-    Answer find(const std::string& me,const Value& in,const Shares& shares,int64_t now) const {
+    // the depositors in `contracts` first (the asker's strand contracts, README "Strand contracts"), then a player named
+    // in `targetIds` (the game's own preference), then the newest. {"missions":[OTGCMission]}.
+    Answer find(const std::string& me,const Value& in,const Shares& shares,int64_t now,const std::set<std::string>& contracts={}) const {
         const Value& qids=in.get("qids");
         if((in.has("qids")&&!qids.isArray())||qids.items().size()>LockerBatch)return refuse(400,"bad-find","qids: a list of at most 64 places");
         std::set<int64_t> places;for(auto& q:qids.items()){if(!q.isInt())return refuse(400,"bad-find","a place is a number");places.insert(q.integer());}
@@ -89,6 +90,8 @@ public:
 #endif
             here.push_back(&m);}
         std::sort(here.begin(),here.end(),[&](const Mission* x,const Mission* y){
+            const bool cx=contracts.count(x->creator)>0,cy=contracts.count(y->creator)>0;
+            if(cx!=cy)return cx;
             const bool fx=first.count(x->creator)>0,fy=first.count(y->creator)>0;
             if(fx!=fy)return fx;
             return x->registered!=y->registered?x->registered>y->registered:x->id<y->id;});

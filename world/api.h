@@ -8,6 +8,7 @@
 //   POST [/PREFIX]/coop/offer     {"player":KEY,"object":ID} or {"player":KEY,"all":true}, and "answer":"no" to keep
 //   POST [/PREFIX]/coop/withdraw  {"player":KEY,"object":ID} or {"player":KEY,"all":true}
 //   GET  [/PREFIX]/coop/friends?player=KEY                         his friend list and his choice of who he sees
+//   GET  [/PREFIX]/coop/contracts?player=KEY                       his strand contracts (made in his game: setStrand)
 //   POST [/PREFIX]/coop/friends   {"player":KEY,"add":[KEY|SHORT,...],"remove":[...],"show_others":"everyone|friends|nobody|default"}
 //   POST [/PREFIX]/coop/ticket       {"player":KEY}   signed, identity keys: a sign-in ticket for his game (world.h)
 //   POST [/PREFIX]/coop/relay-token  {"player":KEY}   signed, identity keys: a relay token for his relay id (identity.h)
