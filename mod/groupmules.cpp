@@ -14,6 +14,16 @@ bool better(uint16_t d,uint64_t id,uint16_t thanD,uint64_t thanId){
     (void)id;(void)thanId;return d<thanD;
 #endif
 }
+// A claim on one MULE better than another: one said from the group it stands in beats one said for nobody else (a
+// holder whose say was late a moment gets it back), then as for a group.
+bool betterSay(bool regular,uint16_t d,uint64_t id,bool thanRegular,uint16_t thanD,uint64_t thanId){
+#ifndef MUTANT_GROUPMULES_REGULAR
+    if(regular!=thanRegular)return regular;
+#else
+    (void)regular;(void)thanRegular;
+#endif
+    return better(d,id,thanD,thanId);
+}
 }
 uint16_t decimetres(const std::array<double,3>& at,const Cell& c){
     auto centre=bc::steerCentre(c.first,c.second);
@@ -69,15 +79,11 @@ Plan Authority::step(uint64_t self,const ds::EnemyPoses& sample,const std::array
         std::vector<std::pair<uint16_t,Cell>> byDistance;for(auto& c:held_)byDistance.push_back({decimetres(porter,c),c});
         std::sort(byDistance.begin(),byDistance.end());
         for(size_t i=bc::SteerGroupsMax;i<byDistance.size();++i){held_.erase(byDistance[i].second);++counters_.released;plan.released.push_back(byDistance[i].second);}}
-    std::set<uint64_t> own;
-    size_t poses=0;
-    for(auto& c:held_){   // a std::set: cells in the wire's order
-        bc::SteerGroup g;g.x=c.first;g.y=c.second;g.distance=decimetres(porter,c);
-        for(auto& p:mine[c]){if(poses>=bc::SteerPosesMax)break;g.poses.push_back(wire(p));own.insert(p.key);++poses;}
-        plan.say.push_back(std::move(g));}
-    // The groups held elsewhere: the best holder of each, with poses fresh enough to move anything.
-    struct Pick { uint16_t d=0; uint64_t id=0; ds::EnemyPose pose; };
-    std::map<uint64_t,Pick> keyed;
+    // The groups held elsewhere: the best holder of each, with poses fresh enough to move anything. Each MULE once:
+    // the best claim that says it (the group's distance, then the lower id). `regular`: said by a holder in whose
+    // group it stands there (not one it says for nobody, below).
+    struct Pick { bool regular=false; uint16_t d=0; uint64_t id=0; ds::EnemyPose pose; };
+    std::map<uint64_t,Pick> keyed;std::set<uint64_t> regular;
     for(auto& [c,holders]:claims_){
 #ifndef MUTANT_GROUPMULES_OWN
         if(held_.count(c))continue;
@@ -89,12 +95,36 @@ Plan Authority::step(uint64_t self,const ds::EnemyPoses& sample,const std::array
         if(!chosen)continue;
         plan.following[c]=best;
         for(auto& w:chosen->poses){
-#ifndef MUTANT_GROUPMULES_OWN
-            if(own.count(w.key))continue;   // a MULE this game says itself (it stands in another cell here)
-#endif
+            const bool reg=cellOf(w.position)==c;if(reg)regular.insert(w.key);
             auto it=keyed.find(w.key);
-            if(it==keyed.end()||better(bestD,best,it->second.d,it->second.id))keyed[w.key]=Pick{bestD,best,pose(w)};}}
-    for(auto& [k,p]:keyed)plan.follow.push_back(p.pose);
+            if(it==keyed.end()||betterSay(reg,bestD,best,it->second.regular,it->second.d,it->second.id))keyed[w.key]=Pick{reg,bestD,best,pose(w)};}}
+    // What this game says: the MULEs of the groups it holds, and (when it holds any) the MULEs near it that stand in a
+    // group held elsewhere here and that no holder says from the group they stand in there: a MULE on the two sides of
+    // a cell's edge in two games (live: a camp's edge at x 1408, each porter holding one side) has nobody else to say
+    // it. Such a MULE goes in this game's nearest group. A MULE another holder says too goes to the better claim; this
+    // game follows it when that is the other's.
+    struct Say { Cell group; bool regular=false; uint16_t d=0; ds::EnemyPose pose; };
+    std::vector<Say> saying;
+    for(auto& c:held_)for(auto& p:mine[c])saying.push_back({c,true,decimetres(porter,c),p});
+#ifndef MUTANT_GROUPMULES_ORPHAN
+    if(!held_.empty()){
+        Cell nearest=*held_.begin();for(auto& c:held_)if(decimetres(porter,c)<decimetres(porter,nearest))nearest=c;
+        for(auto& [c,poses]:mine)if(!held_.count(c))for(auto& p:poses)if(!regular.count(p.key))saying.push_back({nearest,false,decimetres(porter,nearest),p});}
+#endif
+    std::set<uint64_t> own;std::map<Cell,std::vector<bc::SteerPose>> groups;
+    for(auto& c:held_)groups[c];
+    size_t poses=0;
+    for(size_t i=0;i<saying.size();++i){
+        auto& s=saying[i];
+#ifndef MUTANT_GROUPMULES_OWN
+        if(auto it=keyed.find(s.pose.key);it!=keyed.end()&&betterSay(it->second.regular,it->second.d,it->second.id,s.regular,s.d,self))continue;   // a better claim says it
+#endif
+        if(poses>=bc::SteerPosesMax)break;
+        groups[s.group].push_back(wire(s.pose));own.insert(s.pose.key);++poses;}
+    for(auto& [c,g]:groups){   // a std::map: cells in the wire's order, keys increasing in each
+        std::sort(g.begin(),g.end(),[](const bc::SteerPose& a,const bc::SteerPose& b){return a.key<b.key;});
+        bc::SteerGroup out;out.x=c.first;out.y=c.second;out.distance=decimetres(porter,c);out.poses=std::move(g);plan.say.push_back(std::move(out));}
+    for(auto& [k,p]:keyed)if(!own.count(k))plan.follow.push_back(p.pose);
     return plan;
 }
 void Herd::set(uint64_t key,const std::array<double,3>& at,bool standing){auto& m=mules_[key];m.at=at;m.standing=standing;m.to.reset();}
@@ -106,7 +136,8 @@ std::vector<enemies::Mule> Herd::mules() const {
         out.push_back(m);}
     return out;
 }
-bool Herd::steer(uint64_t key,const std::array<double,3>& to){auto it=mules_.find(key);if(it==mules_.end()||!it->second.standing)return false;it->second.to=to;++steers;return true;}
+void Herd::waits(uint64_t key,bool w){auto it=mules_.find(key);if(it!=mules_.end()){it->second.waits=w;if(w)it->second.to.reset();}}
+bool Herd::steer(uint64_t key,const std::array<double,3>& to){auto it=mules_.find(key);if(it==mules_.end()||!it->second.standing||it->second.waits)return false;it->second.to=to;++steers;return true;}
 bool Herd::teleport(uint64_t key,const std::array<double,3>& to){auto it=mules_.find(key);if(it==mules_.end())return false;it->second.at=to;it->second.to.reset();++teleports;return true;}
 void Herd::walk(uint64_t now){
     double dt=walked_&&now>walked_?double(now-walked_)/1000.:0;walked_=now;

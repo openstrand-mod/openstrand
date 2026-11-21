@@ -1,7 +1,8 @@
 // MULEs in the same place in group play (groupmules.h): who holds an enemy group (the nearest porter, the hand-off's
 // hysteresis, a tie, two holders settled, a silent holder, a holder whose MULEs went), what the others follow (never a
-// group or a MULE of their own, never a stale holder), the bytes it costs with ten players at one camp, and the whole
-// loop with the fake world's MULEs: the others' copies walk to the holder's places, a MULE far off is teleported.
+// MULE they say themselves, never a stale holder; one voice for a MULE on the two sides of a cell's edge), the bytes it
+// costs with ten players at one camp, and the whole loop with the fake world's MULEs: the others' copies walk to the
+// holder's places, a MULE far off, one that does not take the walk and one left behind a running MULE are teleported.
 #include "groupmules.h"
 #include "enemy_poses.h"
 #include <cmath>
@@ -37,7 +38,7 @@ struct World {
             if(!g->act)continue;
             std::vector<ep::Move> steer;
             for(auto at=g->steered.begin();at!=g->steered.end();)if(now>at->second+ep::SteerHoldMs)at=g->steered.erase(at);else ++at;
-            auto moves=g->corrector.decide(mules,g->plan.follow,g->porter,now,false,&g->steered,&steer,SnapM,SnapM);
+            auto moves=g->corrector.decide(mules,g->plan.follow,g->porter,now,false,&g->steered,&steer,SnapM,SteerSnapM);
             for(auto& s:steer)if(g->herd.steer(s.key,s.position))g->steered[s.key]=now;
             for(auto& m:moves){g->herd.teleport(m.key,m.position);++g->moves;}}
         for(auto& [to,n]:out)for(auto& g:games)if(g->id==to)g->authority.heard(n,now);
@@ -93,16 +94,55 @@ static void silence(){
     w.run(2000);CHECK(b.authority.holds(Camp));
 }
 static void cells(){
-    // A MULE that stands in Ann's group here and in Bob's there: each says it in his own group; neither moves it, a
-    // third player follows the nearer holder of the two.
+    // A MULE that stands in Ann's group here and in Bob's there: both would say it. The better claim keeps it (both
+    // holders 5.7 m from their centres: the lower id, Ann's); Bob follows her and walks his copy to her place, and a
+    // third player follows Ann too.
     World w;auto& a=w.add(1,{60,60,0});auto& b=w.add(2,{196,60,0});auto& c=w.add(3,{130,30,0});
     w.mule(21,{{126,60,0},{130,60,0},{128,61,0}});w.mule(22,{{40,40,0},{40,40,0},{40,40,0}});w.mule(23,{{210,50,0},{210,50,0},{210,50,0}});
     w.run(2000);
     CHECK(a.authority.holds({0,0})&&b.authority.holds({1,0})&&!c.authority.holds({0,0})&&!c.authority.holds({1,0}));
-    bool aFollows21=false,bFollows21=false;for(auto& p:a.plan.follow)aFollows21|=p.key==21;for(auto& p:b.plan.follow)bFollows21|=p.key==21;
-    CHECK(!aFollows21&&!bFollows21);
+    auto follows=[](const Game& g,uint64_t k){for(auto& p:g.plan.follow)if(p.key==k)return true;return false;};
+    auto says=[](const Game& g,uint64_t k){for(auto& gr:g.plan.say)for(auto& p:gr.poses)if(p.key==k)return true;return false;};
+    CHECK(says(a,21)&&!follows(a,21)&&!says(b,21)&&follows(b,21));
     const ds::EnemyPose* p21=nullptr;for(auto& p:c.plan.follow)if(p.key==21)p21=&p;
-    CHECK(p21&&p21->position==(std::array<double,3>{126,60,0}));   // Ann's: both holders 5.7 m from their centres, the lower id
+    CHECK(p21&&p21->position==(std::array<double,3>{126,60,0}));
+    w.run(6000);
+    CHECK(apart(*b.herd.at(21),{126,60,0})<1&&*a.herd.at(21)==(std::array<double,3>{126,60,0})&&apart(*c.herd.at(21),{126,60,0})<1);
+    CHECK(says(a,21)&&!says(b,21)&&follows(b,21));   // and it stays Ann's once Bob's copy is in her group
+    // Each holder keeps the MULEs of its own group: Bob says 23, Ann follows it.
+    CHECK(says(b,23)&&follows(a,23)&&says(a,22)&&follows(b,22));
+}
+static void edge(){
+    // The live case: the cells' edge runs through a camp, Ann holds the west side and Bob the east. A MULE stands on
+    // Bob's side in Ann's game and on Ann's side in Bob's: no holder has it in his own group. Each says it for nobody
+    // else, the better claim (Bob, nearer his centre) keeps it, and Ann's copy walks to Bob's.
+    World w;auto& a=w.add(1,{100,64,0});auto& b=w.add(2,{160,64,0});   // 36 and 32 m from their centres
+    w.mule(31,{{110,60,0},{110,60,0}});w.mule(32,{{150,60,0},{150,60,0}});   // one in each group, the same in both games
+    w.mule(33,{{131,70,0},{124,70,0}});
+    w.run(2000);
+    CHECK(a.authority.holds({0,0})&&b.authority.holds({1,0})&&w.holders({0,0})==1&&w.holders({1,0})==1);
+    auto says=[](const Game& g,uint64_t k){for(auto& gr:g.plan.say)for(auto& p:gr.poses)if(p.key==k)return true;return false;};
+    CHECK(says(b,33)&&!says(a,33));
+    w.run(8000);
+    CHECK(apart(*a.herd.at(33),{124,70,0})<1&&*b.herd.at(33)==(std::array<double,3>{124,70,0})&&a.herd.teleports==0);
+    // Bob's MULE walks on into his own group there: it stays his, and Ann's copy follows it over the edge.
+    b.herd.set(33,{140,70,0});w.run(10000);
+    CHECK(says(b,33)&&!says(a,33)&&apart(*a.herd.at(33),{140,70,0})<1);
+    for(auto& g:w.games)for(auto& gr:g->plan.say){bc::Steer k{g->id,1,g->plan.say};bc::encodeSteer(k);(void)gr;}   // the wire takes a MULE said in another group
+}
+static void late(){
+    // A MULE of Ann's group stands near Bob, who holds a group of his own nearer its centre than Ann is to hers. Ann's
+    // STEERs come late for a moment: Bob says it for nobody else meanwhile. When Ann speaks again it is hers again (said
+    // from the group it stands in), her copy never moves, and Bob's walks to hers.
+    World w;auto& a=w.add(1,{192,162,0});auto& b=w.add(2,{318,192,0});
+    w.mule(41,{{250,190,0},{250,186,0}});w.mule(42,{{330,190,0},{330,190,0}});w.mule(43,{{190,190,0},{190,190,0}});
+    w.run(2000);
+    auto says=[](const Game& g,uint64_t k){for(auto& gr:g.plan.say)for(auto& p:gr.poses)if(p.key==k)return true;return false;};
+    CHECK(a.authority.holds(Camp)&&b.authority.holds({2,1})&&!b.authority.holds(Camp)&&says(a,41)&&!says(b,41));
+    a.silent=true;w.run(1200);
+    CHECK(says(b,41)&&says(a,41)&&a.authority.holds(Camp));   // Bob says it for nobody; Ann keeps saying it
+    a.silent=false;w.run(3000);
+    CHECK(says(a,41)&&!says(b,41)&&*a.herd.at(41)==(std::array<double,3>{250,190,0})&&apart(*b.herd.at(41),{250,190,0})<1);
 }
 static void budget(){
     // Ten players around one camp of twelve MULEs: one holder, two STEERs a second, nobody else sends.
@@ -118,12 +158,34 @@ static void budget(){
     for(auto& g:w.games)if(g->id!=1)CHECK(g->plan.follow.size()==12);
 }
 static void snaps(){
-    // A MULE 8 m off walks there; one 30 m off is teleported (SnapM); one without its holder's pose is left alone.
+    // A MULE 8 m off walks there; one 30 m off is teleported (SteerSnapM); one without its holder's pose is left alone.
     World w;auto& a=w.add(1,{192,162,0});auto& b=w.add(2,{192,132,0});
     w.mule(11,{{190,190,0},{190,198,0}});w.mule(12,{{200,200,0},{200,230,0}});
     w.run(1200);
     CHECK(b.herd.teleports==1&&apart(*b.herd.at(12),{200,200,0})<0.01&&apart(*b.herd.at(11),{190,190,0})<7.5&&apart(*b.herd.at(11),{190,190,0})>0.5&&b.herd.steers>=1);   // 11 on its way
     (void)a;
+}
+static void standing(){
+    // Live: a copy that stood in a wait step refused every forced destination and stayed 4.5 to 13 m off. One that
+    // does not take the walk is teleported from SnapM; one 3 m off that does not walk is left there.
+    World w;auto& a=w.add(1,{192,162,0});auto& b=w.add(2,{192,132,0});
+    w.mule(11,{{190,190,0},{190,196,0}});w.mule(12,{{200,200,0},{200,203,0}});
+    b.herd.waits(11,true);b.herd.waits(12,true);
+    w.run(1500);
+    CHECK(b.herd.teleports==1&&apart(*b.herd.at(11),{190,190,0})<0.01&&apart(*b.herd.at(12),{200,203,0})<0.01&&b.herd.steers==0);
+    (void)a;
+}
+static void trailing(){
+    // Live: once the camp was alarmed the holder's MULE went faster than the forced walk, and the follower's copy
+    // trailed it 5 to 9 m. Ann's MULE runs at 3 m/s, Bob's copy walks at 1.5 m/s: from SteerSnapM it is put there.
+    World w;auto& a=w.add(1,{192,162,0});auto& b=w.add(2,{192,132,0});
+    w.mule(11,{{150,190,0},{150,190,0}});
+    w.run(1000);
+    double worst=0;
+    for(int i=0;i<60;++i){a.herd.set(11,{150+0.6*double(i),190,0});w.look();
+        if(i>=10)worst=std::max(worst,apart(*b.herd.at(11),*a.herd.at(11)));}
+    std::printf("group MULE positions: a copy walking behind a running MULE: at most %.1f m behind, %llu teleports\n",worst,(unsigned long long)b.herd.teleports);
+    CHECK(b.herd.teleports>=1&&b.herd.steers>0&&worst<14);
 }
 static void wireAndHerd(){
     ds::EnemyPose p;p.key=77;p.position={1,2,3};p.heading=0.5;p.flags=0x13;
@@ -138,7 +200,7 @@ static void wireAndHerd(){
     h.set(6,{1,1,1},false);CHECK(!h.steer(6,{0,0,0})&&mod::enemies::condition(h.mules()[1].state,h.mules()[1].flags)!=mod::enemies::Up);
 }
 int main(){
-    holding();ties();silence();cells();budget();snaps();wireAndHerd();
+    holding();ties();silence();cells();edge();late();budget();snaps();standing();trailing();wireAndHerd();
     if(failures)return 1;
-    std::puts("group MULE positions: holders, hand-off, ties, silence, cells, budget, snaps and the fake herd passed");return 0;
+    std::puts("group MULE positions: holders, hand-off, ties, silence, cells, the edge, a late holder, budget, snaps, standing, trailing and the fake herd passed");return 0;
 }
