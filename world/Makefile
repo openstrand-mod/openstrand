@@ -25,7 +25,7 @@ build/lockers-test: lockers_test.cpp lockers.h world.cpp stats.cpp stats.h world
 	$(CXX) $(FLAGS) lockers_test.cpp world.cpp stats.cpp collections.cpp collection.cpp -o $@
 # Everything built from world.h or world.cpp is built again when a store it includes changes (world.cpp includes the
 # footpaths' logic, footpaths.h, and its part of the World, footpaths_world.h).
-build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/coop-world build/coop-world-linux build/coop-world.exe build/lostcargo-test build/lockers-test build/signs-test build/handover-test build/footpaths-test build/structure-social-test build/pins-test build/dashboard-test build/stats-test: lockers.h lostcargo.h handover.h footpaths.h footpaths_world.h
+build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/coop-world build/coop-world-linux build/coop-world.exe build/lostcargo-test build/lockers-test build/signs-test build/handover-test build/footpaths-test build/structure-social-test build/pins-test build/dashboard-test build/stats-test build/swarm-test: lockers.h lostcargo.h handover.h footpaths.h footpaths_world.h
 # Builder names (README "Builder names"): display names, the label lookup gives, the home in exports.
 build/names-test: names_test.cpp world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) names_test.cpp world.cpp stats.cpp collections.cpp collection.cpp -o $@
@@ -122,11 +122,25 @@ build/coop-world.exe: $(SERVER) | build
 # The swarm of stand-in players (mod/swarm.cpp) talks to the built server over real sockets.
 ../mod/build/coop-swarm: FORCE
 	$(MAKE) -C ../mod build/coop-swarm
+# Group features together on one accelerated clock. Long workload is opt-in; test runs ten players briefly.
+SWARM_SOURCES := swarm_test.cpp swarm.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp relay.cpp ../core/core.cpp identity.cpp signatures.cpp $(MONO)
+build/swarm-test: swarm.h $(SWARM_SOURCES) $(SERVER) ../core/core.h ../core/build_id.h | build
+	$(CXX) $(FLAGS) $(SWARM_SOURCES) -o $@
+# README "Many players at once": 30 stand-ins for three simulated minutes, once per seed.
+SWARM_SEEDS ?= 713 1 2
+swarm-test: build/swarm-test
+	for seed in $(SWARM_SEEDS); do ./build/swarm-test --seed $$seed $(SWARM_ARGS) || exit 1; done
+# Two full runs at once under make -j2, for recording a repeatable calibration under shared CPU load.
+swarm-measure: swarm-measure-1 swarm-measure-2
+swarm-measure-1 swarm-measure-2: build/swarm-test
+	./build/swarm-test --measure
+.PHONY: swarm-test swarm-measure swarm-measure-1 swarm-measure-2
 FORCE:
 build/link-events-test: link_events_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) link_events_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 
-test: board-test build/ziplines-test build/link-events-test build/link-signals-test build/dashboard-test build/structure-social-test build/chat-test build/map-test build/pins-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/lostcargo-test build/lockers-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/built-test build/signs-test build/ban-test build/footpaths-test build/challenges-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/coop-world ../mod/build/coop-swarm build/collection-test build/collections-test build/handover-test
+test: board-test build/swarm-test build/ziplines-test build/link-events-test build/link-signals-test build/dashboard-test build/structure-social-test build/chat-test build/map-test build/pins-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/lostcargo-test build/lockers-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/built-test build/signs-test build/ban-test build/footpaths-test build/challenges-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/coop-world ../mod/build/coop-swarm build/collection-test build/collections-test build/handover-test
+	./build/swarm-test --players 10 --seconds 20
 	./build/ziplines-test
 	./build/dashboard-test
 	./build/identity-test
