@@ -103,6 +103,9 @@ constexpr uint64_t StackCount=0xe8,StackEntries=0xf0,StackEntrySize=0x18,WeakBas
 constexpr unsigned MaxStack=32;
 constexpr uint64_t CameraResourceVtable=0x3d19670;  // CameraEntityResource (slot 0: type getter 0x2429c60)
 constexpr uint64_t ThirdPersonType=0x4e99d50;       // ThirdPersonPlayerCameraComponent type record: u16 id, u16 range
+// The porter's camera carries the DS subclass (live gn68: run-time id 6445, the base class 6592, both range 0), so a
+// check against the base record alone never matches it: both records are checked.
+constexpr uint64_t DSThirdPersonType=0x4bb25e0;     // DSThirdPersonPlayerCameraComponent type record
 constexpr uint64_t ComponentIdCount=0xa0,ComponentIds=0xa8;   // entity component type table (lookup 0x22b2a60)
 constexpr uint64_t CameraModeOffset=0x39c;          // 2 for the game's own player cameras (0x242c990), 0 for the mod's
 constexpr uint64_t ActivateCameraRva=0x23c3070,DeactivateCameraRva=0x23c4b30;
@@ -118,10 +121,12 @@ std::optional<std::vector<uint64_t>> readStack(const discovery::Sampler&,uint64_
 // The game's component lookup (0x22b2a60): does `entity`'s type table hold an id in the record's [id, id + range]?
 // nullopt when unreadable or the record's id is not assigned yet (0xffff).
 std::optional<bool> hasComponent(const discovery::Sampler&,uint64_t entity,uint64_t typeRecord);
+// Any of the records: true when one matches, nullopt when none matches and one was unreadable.
+std::optional<bool> hasAnyComponent(const discovery::Sampler&,uint64_t entity,const std::vector<uint64_t>& typeRecords);
 // Cameras on the stack whose resource may be copied, top first: exact CameraEntity class, below the top (never the
 // camera shown), no parent entity (+0x70 == 0: never the porter's camera, a child of DSPlayerEntity) and known to lack
 // the third-person component. Empty: the route refuses before any game call ("no plain camera to copy").
-std::vector<uint64_t> plainCameras(const discovery::Sampler&,const std::vector<uint64_t>& stack,uint64_t cameraVtable,uint64_t thirdPersonType);
+std::vector<uint64_t> plainCameras(const discovery::Sampler&,const std::vector<uint64_t>& stack,uint64_t cameraVtable,const std::vector<uint64_t>& thirdPersonTypes);
 
 struct StackApi {
     std::function<uint64_t(uint64_t porter)> player;                                    // local Player, 0 none

@@ -4177,13 +4177,15 @@ Game-free checks: `spectate_test.cpp` (fake memory camera discovery/verification
 command parser, full controller lifecycle, target switching preserving original saved camera, pre-removal, body change,
 local gate, world reload, the game overriding the camera; the stack read, the component lookup, the plain-camera choice, and
 the push/pop bookkeeping: pushed once and only when on top, popped exactly once on every stop path, never a camera of the
-game, nothing popped once the camera went with the world) with 30 mutants (`SPECTATE_*`), config mutant `CONFIG_SPECTATE` in `unit.cpp`, and
+game, nothing popped once the camera went with the world) with 31 mutants (`SPECTATE_*`), config mutant `CONFIG_SPECTATE` in `unit.cpp`, and
 `test_spectate_group.py` through the real `coop-world` broadcast relay (asserting fake-memory `CameraEntity` writes,
 following, orbiting, Esc restore, body-removal fallback, game-event fallback, and key hold-back) with two mutant builds
 (`fake-spectate-gone.so`, `fake-spectate-keys.so`).
 
 Live 2026-11-22 (gn63): the stack held only the porter's camera, the first version copied it and the game crashed;
-the route now refuses then (`push_refusal` "no plain camera to copy", free fallback). Unknown: whether a plain camera
+the route now refuses then (`push_refusal` "no plain camera to copy", free fallback). The probe gn68 found no camera
+to copy in play: the stack holds only the porter's camera (its third-person component is the DS subclass; both type
+records are checked) and the player has no game camera of its own, so the watch currently ends on the override. Unknown: whether a plain camera
 is ever on the stack in play, that the copied camera is moved by nothing but the mod, and how streaming
 and the audio listener follow a camera away from the porter.
 
