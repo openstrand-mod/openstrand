@@ -21,8 +21,8 @@
 // In the game (rescue.cpp nativeApi): blood is the float S+0xc0 of S+0xc4, S = *(entity + 0x54e0) (testmode.h); it is
 // set with the game's own blood setter 0x27400f0(S, value, 0, 0), which the full recovery and the cryptobiotes use
 // (game_offsets.md, "Blood for a downed or caught player"), on the game thread, checked by its signature first.
-// Pulling a caught player free of the BTs' drag is not built: no routine of the game ends the drag (player state 16,
-// sub-state 4) from outside, and its sub-state 5 is the cord-cut interaction, not an escape (same section).
+// group_pull_free adds bounded struggle progress in the active drag, leaving escape and cleanup to the game.
+// See game_offsets.md, "Assisting the BT struggle"; the cord-cut sub-state is never requested.
 #include "vitals.h"
 #include "../core/core.h"
 #include <array>
@@ -98,4 +98,21 @@ struct Api {
     std::function<bool(uint64_t status,float value)> set;
 };
 Api nativeApi(discovery::Sampler&);   // throws when the setter's signature is not where the pinned build has it
+}
+
+namespace mod::rescue {
+// One native kick, capped at a quarter of the release threshold. Only the caught porter's game writes this float;
+// it never changes a phase, animation flag, target, timer or catcher. All addresses are re-read on the game thread.
+constexpr uint64_t PullVtable=0x3d841f8,DragRoutine=0x287f250,PullProgress=0x3c8;
+struct Struggle {uint64_t entity=0,state=0;float before=0,after=0,threshold=0;};
+std::optional<float> assisted(float progress,float threshold,float kick,float scale);
+std::optional<Struggle> struggle(const discovery::Sampler&,uint64_t entity);
+using PullWrite=std::function<bool(uint64_t,float)>;
+// Re-read the entire guard and require the same snapshot before the single bounded write.
+bool assist(const discovery::Sampler&,const Struggle&,const PullWrite&);
+struct PullApi {
+    std::function<std::optional<Struggle>(uint64_t)> read;
+    std::function<bool(const Struggle&)> apply;
+};
+PullApi nativePullApi(discovery::Sampler&);
 }

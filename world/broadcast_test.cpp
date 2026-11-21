@@ -542,6 +542,13 @@ static void rescueRelay(){
     s.step(600);CHECK(b.client->signal(bc::SignalKind::BloodGiven,0x19000007,1,{5,0,0},b.clock(s.now)));s.step(10);
     CHECK(got(a)==1);
     {auto n=a.client->takeSignals();CHECK(n.size()==1&&n[0].source==2&&n[0].kind==bc::SignalKind::BloodGiven&&n[0].serial==0x19000007);}
+    for(auto kind:{bc::SignalKind::PullFree,bc::SignalKind::PullOrBlood}){
+        s.step(600);s.clear();CHECK(a.client->signal(kind,100+uint8_t(kind),2,{0,0,0},a.clock(s.now)));s.step(10);
+        CHECK(got(b)==1&&got(e)==0&&got(a)==0);
+        s.step(600);s.clear();auto old=s.relay->stats().signalsRefused;
+        CHECK(a.client->signal(kind,200+uint8_t(kind),5,{0,0,0},a.clock(s.now)));s.step(10);
+        CHECK(got(e)==0&&s.relay->stats().signalsRefused==old+1);
+    }
 }
 
 // Odradek scans: a scan goes where a ping goes (the players near who are shown the sender), with its marks unchanged,

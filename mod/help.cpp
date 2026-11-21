@@ -29,7 +29,7 @@ std::u16string body(const Facts& f){
 #endif
 #ifndef MUTANT_HELP_RESCUE_MISSING
 #ifndef MUTANT_HELP_RESCUE_OFF
-    line(f.rescue,u"Give blood to a nearby player who is down or caught by BTs");
+    line(f.rescue,f.pullFree?u"Help a nearby player caught by BTs struggle free, or give blood to one who is down or caught":u"Give blood to a nearby player who is down or caught by BTs");
 #else
     line(f.rescue?f.rescue:0x4e,u"Give blood to a nearby player who is down or caught by BTs");
 #endif
