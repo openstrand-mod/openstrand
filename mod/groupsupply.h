@@ -17,7 +17,8 @@
 // cannot count twice, whatever arrived first (a `level` event's raise, a reload, the same answer read again). Repairs
 // are effects, not counts: the others' repair counts not applied before are turned into durability with the
 // structure's own repair values and repair routine; what was applied is kept per server world (a Ledger file), so a
-// restart or a reload never repairs twice. Wear itself is not shared: each game's timefall wears its own copy.
+// restart or a reload never repairs twice. Wear itself is not shared here: each game's timefall wears its own copy, and
+// groupwear.h (group_wear) keeps the copies' durability in step.
 #include "discovery.h"
 #include "groupevents.h"
 #include <array>
@@ -49,6 +50,7 @@ struct Structure {
     uint32_t level=0,top=0;
     Set own{},listed{},net{},repair{};
     float durability=0;
+    std::array<double,3> position{};             // game axes, metres (groupwear.h: which structures are near)
 };
 // The totals one player put into one structure: what is said, and what is heard of the others (party: the server's
 // number for that player, the same for every structure).

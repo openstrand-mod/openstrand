@@ -1589,8 +1589,8 @@ structure", has the fields and routines.
   structure's own repair values and its repair method (vtable `+0x140`, `0x2ca2d30`: capped at the level's full
   durability), only where the structure wears and is worn. What was applied is kept per server in
   `repairs-applied-<hash>.txt` beside the config, so neither a restart nor a reload repairs twice.
-- **Not shared:** wear itself. Each game's timefall wears its own copy (its own rain and time); sharing the lowest
-  durability would undo a repair still on its way.
+- **Not shared here:** wear itself. Each game's timefall wears its own copy (its own rain and time); sharing the lowest
+  durability would undo a repair still on its way. `group_wear` (below) keeps the copies in step.
 - **The builder is told:** when another player's materials or repairs reach one of this porter's own structures, the
   info log says "A porter put materials into one of your structures." (or "... repaired one of your structures.").
   Likes are not given (they are real, saved likes; `group_pings` gives those by hand).
@@ -1608,6 +1608,38 @@ Test commands in `puppet.cargo` (lab only, each `VERB N <stamp>`): `supply 0` li
 repairs record ID with 50 of material M as this porter (the repair method, then `0x2c41cb0`; not the menu, so no
 `setConstructionMaterials`); `supply 3000000+ID` writes half its level's full durability into record ID (to see a
 repair arrive). Materials as this porter: `upgrade 1000000+ID*10+M` (above).
+
+## Timefall wear kept in step (`group_wear`, off by default; built without a game, 2026-11-21)
+
+Repairs are shared (`group_materials`), but each game's timefall wears its own copy of a structure, so the copies'
+durability drifts apart. With `"group_wear": true` (needs `online_server`, `strand_token`, `game_thread`, no `peer`;
+independent of `group_materials`, which it complements) one game's durability is the one the others follow, through
+the server's world events (`../world/README.md`, "Timefall wear kept in step", kind `wear`).
+
+- **What is said.** Every 2 s, outside events, the mod reads each built structure with an online id (as
+  `group_materials` does) and, for those within 300 m of the porter that wear (a full durability at their level,
+  config `+0xa0`), says its durability (`+0xd8`) and whether this porter built it: when it changed by the threshold
+  since it was last said, else every 20 s (the server forgets a say after 60 s). Not before the porter has settled after
+  a load (10 s), at most 16 a look. Pavers are left out.
+- **Who is followed** is the server's choice, so every game agrees: the builder's game while it says the structure (he
+  is near it), else the lowest player number among the games near it that said it in the last minute. The followed
+  game hears nothing for it and never changes its own copy.
+- **Following.** When the server hands a durability for a structure near the porter and it differs from this copy's
+  by more than the threshold (2% of the full durability at its level, at least 1), this copy is set to it: one write of
+  the float at `+0xd8` on the game thread (the place the lab's `supply 3000000+ID` writes), after checking that the
+  object is a construction object (its table's `+0x140` is the structure repair method `0x2ca2d30`, whose bytes are
+  checked first) and through the mod's committed-memory check. Never on this porter's own structures, never past the
+  full durability, never below 1 (a structure collapses by its own game's wear), once per durability heard (one heard
+  more than 45 s ago is dropped), and no lower value for 60 s after the durability rose here (a repair here, or the
+  others' repair that `group_materials` applied, is newer than a durability said before it).
+
+Log lines `WEAR ...`; status `group_wear` (said, heard, set, held). `groupwear.h`; tests `groupwear_test.cpp` (mutants
+GRACE, NEAR, READY, OWNER, CLAMP, THRESHOLD; two games through a server, without a game), `test_wear_group.py` (two
+copies of the real mod in the fake world through the real `coop-world`; mutant build `fake-wear-threshold.so`); config
+mutant CONFIG_GROUP_WEAR. Not run with a game; not in the launcher yet. Unknown: whether the game's own wear or its
+structure state reacts to a durability written from outside (the lab's half-durability write was followed by a repair
+live, 2026-11-20, so the field is the one the game reads), and how fast timefall wears a structure (so whether 2% is
+the right threshold).
 
 ## Orders taken together in group play (`group_orders`, off by default; the server's rule `cargo`; not run in a game)
 

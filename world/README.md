@@ -68,7 +68,8 @@ loopback, a LAN or a VPN.
 | `createRoad`, `getRoadData`, `deleteRoads`, and `ro` in `findQpidObjects` | the paths players walked: stored, and the others' handed, the most walked first ("Footpaths walked together") |
 | `devoteHighwayResources`, `getHighwayResources`, `sendHighwayLikes` | what each player put into the game's auto-pavers, added up; each player is answered with what the others put in that the policy shares, and his own ("Roads paved together") |
 | `addMissions`, `findMissions`, `setMissionProgress`, `getOrderedMissions`, `getMissionsInProgress`, `deleteMissions` | what players leave in a facility's shared locker, handed to the others there, the first who takes it has it ("Shared lockers"); lost cargo: what a player's game lost, handed to the others' games to deliver, one porter at a time, its owner told and liked ("Lost cargo"). A call with both kinds is split and its answers joined in order |
-| `getRankingSchedules`, `getWastedBaggages`, … | empty lists |
+| `putWastedBaggages`, `getWastedBaggages`, `deleteWastedBaggages` | what a player's game wasted at a place, handed to the others' games that ask for that place, gone for everyone once one takes it ("Wasted cargo") |
+| `getRankingSchedules`, … | empty lists |
 | anything else | `{}` and an `unhandled NAME` line in the log |
 | `POST …/link/pull` with `Authorization: Link KEY` | not the game's: one page of objects for a linked server ("Linked servers") |
 | `GET`/`POST …/coop/NAME` | not the game's: the launcher's API ("The launcher's API"), and the owner's calls ("Identity") |
@@ -229,6 +230,46 @@ Built and tested without a game (2026-11-20; `lostcargo_test.cpp`, 28 mutants (t
 sends `addMissions` for cargo it loses and which kinds, whether it takes the answer's ids, whether it makes another
 player's lost cargo from `findMissions` and sends `setMissionProgress` when it is taken and delivered, and what it does
 with `getOrderedMissions` and the like.
+
+## Wasted cargo
+
+What a player's game reports as wasted cargo at a place turns up in the other players' games when they ask for that
+place, as on the original service. The game's three calls and their shapes are its reflected classes (static research:
+`../mod/game_offsets.md`, "Wasted cargo (static)"); the server keeps the cases (`wasted.h`). A place is a `qid`, the
+game's id of a place such as a facility (the first ask seen live was for place 102).
+
+| Call | Body | Answer |
+|---|---|---|
+| `putWastedBaggages` | `{"qid":PLACE,"wbs":[{"h","b","x","y","z"}]}`: the place and its cases (`h` the item hash, `b` the game's Broken field, `x`, `y`, `z` integers as the game sends them) | `{}`; each case gets an id of the server's (`w` and 12 characters) |
+| `getWastedBaggages` | `{"qpids":[{"id":PLACE,"lgd":DATE}]}` | `{"ws":[{"qid","uid","bid","wb":{"h","b","x","y","z"}}],"ud":NOW}`: the other players' cases at the asked places put at or after that place's `lgd`, the newest first, at most 200; `uid` the owner, `bid` the case's id; `ud` the server's time in seconds |
+| `deleteWastedBaggages` | `{"reqs":[{"uid","bid"}]}` | `{}`; each named case of that owner is gone for everyone |
+
+- **Never his own.** A game is never handed its own player's cases (its own world has them).
+- **What came since.** `lgd` (the game's LastLoginDate per place) is read as a time: 0 or none is everything; a value
+  past 10^11 is taken as milliseconds. A game that sends back the `ud` it was given is handed only what came since. What
+  the game really sends there after its first ask is unknown (the one ask seen live sent 0).
+- **Taken.** A `deleteWastedBaggages` entry removes the case when `uid` is its owner and the asker is its owner or a
+  player it is shared with now (the policy below); a wrong owner, an unknown id or a case not shared with him is left
+  as it is. The first game to take one has it; there is no hold or porter as for lost cargo.
+- **The policy.** The rule `cargo` and the owner's standing decide, exactly as for lost cargo ("Lost cargo": rule
+  `cargo` on, he has not said no with `offer_builds`, he may build here, not banned), when the others ask.
+- **Bounds.** A put holds at most 64 cases, a get at most 64 places, a delete at most 64 entries; a body in the wrong
+  form is refused whole (400) and changes nothing. The server keeps at most 50 cases of one player at one place, 500
+  of one player, 200 at one place and 20000 in all: one more drops the oldest of whichever is full (his own at that
+  place first). A case goes after 7 days.
+- **Taking back.** A withdrawal of everything takes his cases away (under `stay` as under `go`); the owner's
+  `remove-player` too.
+- **Kept** in the world file (`wasted`: each case in the answer's shape with `put`), read back in the order put. A
+  world file without them loads; one with a case of an unknown player or of a wrong shape is refused. Not carried by
+  linked servers.
+
+Built and tested without a game (2026-11-21; `wasted_test.cpp`, 12 mutants: `WASTED_PARSE`, `WASTED_OWN`, `WASTED_AREA`,
+`WASTED_SINCE`, `WASTED_FOREVER`, `WASTED_UNLIMITED`, `WASTED_RULE`, `WASTED_DELETE_UID`, `WASTED_DELETE_HIDDEN`,
+`WASTED_SAVE_LOST`, `WASTED_WITHDRAW`, `WASTED_REMOVE`). Not run with a game: which of the player's actions make the game
+send `putWastedBaggages` (cargo thrown away, left behind, dropped in the tar?) and at which places, whether it makes the
+others' cases in its world from the answer (and how many: its parameter `WastesRealizeNumMaxPerRequest`), the unit of
+`x`, `y`, `z`, what `lgd` it sends after the first answer, and whether it sends `deleteWastedBaggages` when its porter
+picks one up.
 
 ## Footpaths walked together
 
@@ -1436,6 +1477,27 @@ the read and the version; the likes in the history at once or at the first read;
 back; a week; the porter not there, no relay id; the token, the rule, the solo preset; the hourly limit; identity keys.
 Mutants `TOGETHER_FAR`, `_TWICE`, `_RULE`, `_TOKEN`, `_SELF`, `_AWAY`, `_OTHERS`, `_FOREVER`, `_SAVE_LOST`, `_UNLIMITED`.
 
+### Timefall wear kept in step
+
+The durability of a shared structure as each game reads it, for the mod's `group_wear` (`../mod/README.md`, "Timefall
+wear kept in step"): one more kind of world event, `wear`, under the same rule as `supply` (a player's entries are
+taken and handed while what he puts into pavers would be shared), whatever `enemies` says. Not kept in the world file:
+the durability lives in each save, and a game says it again while its porter is near.
+
+| Call | Answer |
+|---|---|
+| `POST …/coop/events` `{"kind":"wear","key":KEY,"value":0,"data":[DURABILITY,BUILT]}` | the structure's key (its online id's hash, as for `level`), the durability his game reads (0..10000000) and 1 when he built it (else 0). 400 otherwise; 403 when he may not contribute; 429 past 256 structures of one player at once |
+| `GET …/coop/events[?since=VERSION]` | as above; per structure at most one `wear` event: the one to follow (`party`, `data`) |
+
+One entry per structure and player (the party is the server's number for the player), refreshed by every say, kept two
+minutes. **Who is followed** (decided here, so every game agrees): among the entries said in the last 60 seconds, the
+builder's (an entry with `BUILT` 1; the lowest party if more than one says so), else the lowest party's. That is the
+builder's game while he is near the structure, else the game with the lowest player number among the players near it
+(a game says only the structures within 300 m of its porter). Only that entry is handed, and never to the game it came
+from, so the followed game hears nothing for that structure. Tests: `built_test.cpp` (`wear`); mutants
+`EVENTS_WEAR_RULE`, `EVENTS_WEAR_DATA`, `EVENTS_WEAR_UNLIMITED`, `EVENTS_WEAR_STALE` (an old entry still followed),
+`EVENTS_WEAR_BUILDER` (the builder not preferred), `EVENTS_WEAR_AUTHORITY` (every entry handed).
+
 ### Text chat
 
 The policy setting `chat` (`on` in the friends preset, `off` in solo and public until there is more moderation than kick and
@@ -2126,11 +2188,11 @@ north restarted and its events gone from the south while the south's come back.
 - Positions are `px, py, pz` divided by 10 to the power `exp` (2 when missing: centimetres), in the game's x, y, z.
   The server stores and returns what the builder sent.
 - Road paths (`findQpidObjects` `ro`, `createRoad`, `getRoadData`), shared lockers (missions other than lost cargo are
-  kept for their owner only), wasted cargo, rankings, profiles, relationships. The game's shapes for paths and missions,
+  kept for their owner only), rankings, profiles, relationships (wasted cargo: "Wasted cargo", not run with a game). The game's shapes for paths and missions,
   and a plan for each: `../mod/game_offsets.md`, "Roads, signs and lost cargo through the server". Lost cargo: "Lost
   cargo" above, not run with a game. Signs (`t`) are uploaded and served as objects like any other
-- Road paths (`findQpidObjects` `ro`, `createRoad`, `getRoadData`), missions of lost cargo in the open, wasted
-  cargo, rankings, profiles, relationships (shared lockers: "Shared lockers"). The game's shapes for paths and missions, and a plan for each: `../mod/game_offsets.md`,
+- Road paths (`findQpidObjects` `ro`, `createRoad`, `getRoadData`), missions of lost cargo in the open, rankings,
+  profiles, relationships (shared lockers: "Shared lockers"; wasted cargo: "Wasted cargo"). The game's shapes for paths and missions, and a plan for each: `../mod/game_offsets.md`,
   "Roads, signs and lost cargo through the server". Signs (`t`) are uploaded and served as objects like any other
   kind (the sign's kind in `st`, its comment answered as `cm`); no game has been handed one yet.
 

@@ -29,6 +29,10 @@ int main(){
     {auto s=parse(R"({"format":1,"version":"v","events":[{"kind":"supply","key":9,"value":0,"party":4,"data":[1,2,3,4,5,6,7,8,9,10,11,12]},{"kind":"supply","key":9,"value":0,"party":5,"data":[1]},{"kind":"supply","key":9,"value":0,"data":[1,2,3,4,5,6,7,8,9,10,11,12]}]})");
      CHECK(s.events.size()==1&&s.events[0].party==4&&s.events[0].data.size()==12&&s.events[0].data[11]==12);   // a short one and one without its player: left out
      Event e;e.kind="supply";e.key=9;e.data.assign(12,0);e.data[0]=150;CHECK(body(e)==R"({"kind":"supply","key":9,"value":0,"data":[150,0,0,0,0,0,0,0,0,0,0,0]})");}
+    // Timefall wear (groupwear.h): a player, a durability and 0 or 1; anything else left out. Said without a party.
+    {auto w=parse(R"({"format":1,"version":"v","events":[{"kind":"wear","key":9,"value":0,"party":4,"data":[512.5,1]},{"kind":"wear","key":9,"value":0,"party":4,"data":[5]},{"kind":"wear","key":9,"value":0,"data":[5,0]},{"kind":"wear","key":9,"value":0,"party":4,"data":[5,2]},{"kind":"wear","key":9,"value":0,"party":4,"data":[-1,0]}]})");
+     CHECK(w.events.size()==1&&w.events[0].party==4&&w.events[0].data==(std::vector<double>{512.5,1}));
+     CHECK(body(Event{"wear",9,0,0,{},{512.5,0}})==R"({"kind":"wear","key":9,"value":0,"data":[512.5,0]})");}
     unsigned f=0;Answer bad;CHECK(delayAfter(bad,f)==FailWaitMs&&delayAfter(a,f)==2000&&f==0);
     std::vector<std::string> posted,since;std::mutex m;
     {

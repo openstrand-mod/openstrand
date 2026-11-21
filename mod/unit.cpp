@@ -330,6 +330,9 @@ int main() {
       // Materials and repairs on shared structures (groupsupply.h): group play with the notice token only.
       assert(!mod::parseConfig(token).groupMaterials&&mod::parseConfig(withKeys(token,"\"group_materials\":true")).groupMaterials);
       assert(refused(withKeys(online,"\"group_materials\":true"))&&refused(withKeys(game,"\"group_materials\":true")));
+      // Timefall wear kept in step (groupwear.h): the same, a key of its own, off by default.
+      assert(!mod::parseConfig(token).groupWear&&mod::parseConfig(withKeys(token,"\"group_wear\":true")).groupWear&&!mod::parseConfig(withKeys(token,"\"group_materials\":true")).groupWear);
+      assert(refused(withKeys(online,"\"group_wear\":true"))&&refused(withKeys(game,"\"group_wear\":true"))&&refused(withKeys(token,"\"group_wear\":1")));
       // Footpaths walked together (groupfootpaths.h): group play with the notice token, never beside a partner.
       assert(!mod::parseConfig(token).groupFootpaths&&mod::parseConfig(withKeys(token,"\"group_footpaths\":true")).groupFootpaths);
       assert(mod::parseConfig(withKeys(online,"\"group_footpaths\":true,\"strand_token\":\"abcDEF123\"")).groupFootpaths);

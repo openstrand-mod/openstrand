@@ -6566,6 +6566,41 @@ no game run. Confidence as above: **high** for loads, stores, branches and table
    if a path is uploaded.
 
 
+### Wasted cargo (static, 2026-11-21)
+
+Read from the pinned executable only (build 13300582), nothing called and no game run. The reflected classes, dumped
+with the method of "Message layouts from the reflection data" (offsets in the object; JSON key in brackets):
+
+| Class | Members |
+|---|---|
+| `OTGCWastesPutBody` (0x38) | `QpidId` +0x20 int32 [`qid`]; `WastedBaggages` +0x28 `Array<OTGCWastedBaggageData>` [`wbs`] |
+| `OTGCWastedBaggageData` (0x20) | `ItemHash` +0x8 int32 [`h`]; `Broken` +0xc int32 [`b`]; `X`, `Y`, `Z` +0x10, +0x14, +0x18 int32 [`x`, `y`, `z`] |
+| `OTGCWastesGetBody` (0x30) | `Qpids` +0x20 `Array<OTGCWastesQpidData>` [`qpids`] |
+| `OTGCWastesQpidData` (0x18) | `QpidId` +0x8 int32 [`id`]; `LastLoginDate` +0x10 int64 [`lgd`] |
+| `OTGCWastesGetResponse` (0x38) | `Wasteds` +0x20 `Array<Ref<OTGCGetWastesBaggage>>` [`ws`]; `UpdateDate` +0x30 int64 [`ud`] |
+| `OTGCGetWastesBaggage` (0x58) | `QpidId` +0x20 int32 [`qid`]; `UserId` +0x28 String [`uid`]; `BaggageId` +0x30 String [`bid`]; `Item` +0x38 `OTGCWastedBaggageData` [`wb`] |
+| `OTGCWastesDeleteBody` (0x30) | `DeleteRequests` +0x20 `Array<OTGCWastedDeleteRequest>` [`reqs`] |
+| `OTGCWastedDeleteRequest` (0x18) | `UserId` +0x8 String [`uid`]; `BaggageId` +0x10 String [`bid`] |
+
+The gateway names next to them (strings): `otgc://gateway/e/putWastedBaggages`, `.../getWastedBaggages`,
+`.../deleteWastedBaggages` (request names `otgc_put_wasted_baggages`, `otgc_get_wasted_baggages`,
+`otgc_delete_wasted_baggages`). No put response class exists (the answer is taken as empty). A game parameter
+`WastesRealizeNumMaxPerRequest` sits beside the highway parameters. The getters of the classes are at `0x32b1650`
+(delete body), `0x32b1960` (baggage data), `0x32b1970` (put body), `0x32b1a70` (get body); the get response descriptor
+`0x4da1a10` is returned by `0x34899c0` when `0x32adcb0` of its object's `+0x28` gives 200..299 (what that number is was
+not read).
+
+Observed (live, 2026-11-11, an Episode 3 save right after loading): `getWastedBaggages {"qpids":[{"id":102,"lgd":0}]}`.
+
+Derived: the upload side exists. A game puts the cases it calls wasted at one place (`qid`, a qpid: the game's id of a
+place such as a facility) with item hash, a broken flag and a position; it asks per place with a date (`lgd`), and is
+answered with cases each carrying its owner and an id; it deletes by owner and id. `world/` implements all three
+("Wasted cargo" in `world/README.md`).
+
+Unknown: which actions send `putWastedBaggages` (thrown away, left behind, sunk in tar: `CarriedWastedCargoToSwamps`
+is a nearby name), the unit of `x`, `y`, `z`, whether `lgd` echoes the last `ud`, how many answered cases the game makes
+(`WastesRealizeNumMaxPerRequest`), and whether it deletes a case when its porter picks one up.
+
 ### Shared lockers through the server (2026-11-20, static)
 
 Read from the pinned executable only (build 13300582), nothing called and no game run. Confidence: **high** for loads,
