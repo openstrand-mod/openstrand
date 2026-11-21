@@ -4130,6 +4130,10 @@ porter's camera: a copy of it crashed the game live, its components need the por
   the mod's entity (class, resource reference, mode byte 0). A camera of the game is never popped, and the mod never
   holds two. The entity is then removed (queued on the game thread only; a shutdown elsewhere pops and leaves the
   entity to the game). A push that does not leave the camera on top is undone at once.
+- **Camera sources, in order:** a plain camera on the stack below the top (none in play so far), then the camera
+  resource the game keeps in its system assets (`GameLibSystemAssets` `+0xc8`, which the game itself turns into an
+  unparented camera), accepted only when its component resources hold no third-person one. The camera made must be a
+  `CameraEntity` with mode 0, no parent and no third-person component.
 - **A refused push ends the watch:** when the stack route refuses (`push_refusal`, in play today "no plain camera to
   copy"), the watch ends at once before any game call: input goes back, the porter's camera is never written, the
   notice says the game keeps its own camera, and `cameraOverridden()` is set, so the roster's watch shows the map
@@ -4179,7 +4183,7 @@ Game-free checks: `spectate_test.cpp` (fake memory camera discovery/verification
 command parser, full controller lifecycle, target switching preserving original saved camera, pre-removal, body change,
 local gate, world reload, the game overriding the camera; the stack read, the component lookup, the plain-camera choice, and
 the push/pop bookkeeping: pushed once and only when on top, popped exactly once on every stop path, never a camera of the
-game, nothing popped once the camera went with the world) with 32 mutants (`SPECTATE_*`), config mutant `CONFIG_SPECTATE` in `unit.cpp`, and
+game, nothing popped once the camera went with the world) with 33 mutants (`SPECTATE_*`), config mutant `CONFIG_SPECTATE` in `unit.cpp`, and
 `test_spectate_group.py` through the real `coop-world` broadcast relay (asserting fake-memory `CameraEntity` writes,
 following, orbiting, Esc restore, body-removal fallback, game-event fallback, and key hold-back) with two mutant builds
 (`fake-spectate-gone.so`, `fake-spectate-keys.so`).
