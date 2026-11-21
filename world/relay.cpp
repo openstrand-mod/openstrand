@@ -641,12 +641,31 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
             if(!r.shown.count(s.id))continue;   // near, but not shown him
 #endif
             send_(r.address,b.data(),b.size());++stats_.signalsSent;}
+        // And to every linked server he is sent to that takes signals (it judges who of its players gets it).
+        for(auto& l:links_){
+#ifndef MUTANT_LINK_SIGNAL_SEND_OFF
+            if(!l.config.signals)continue;
+#endif
+            if(!l.up||!l.exported.count(s.id))continue;
+            auto c=presence::encodeSignal(out);linkSend(l,presence::Type::Signal,c.data(),c.size());++l.stats.signalsOut;}
         return;}
     // A like, or blood for a downed or caught player (BloodGive) and his game's answer (BloodGiven): one named player.
 #ifdef MUTANT_STATS_RELAY_LIKE
     if(config_.liked&&k.kind==bc::SignalKind::Like)config_.liked(s.id,k.target,k.serial);   // the mutant: counted before it is accepted
 #endif
     auto it=players_.find(k.target);
+    if(it!=players_.end()&&it->second.link){
+        // For a linked server's player: near him and within reach here; whether he is shown the sender, and his reach
+        // there, his own server decides. It goes as his id there.
+        Player& t=it->second;Link& l=links_[t.link-1];
+        if(k.kind!=bc::SignalKind::Like)return refuse();   // blood for a downed player stays between players of one server
+#ifndef MUTANT_LINK_SIGNAL_SEND_OFF
+        if(!l.config.signals)return refuse();
+#endif
+        if(!l.up||!l.exported.count(s.id)||!s.nearby.count(t.id)||apart(where(t),here)>bc::LikeReachMetres)return refuse();
+        s.signals.push_back(now);++stats_.signals;
+        out.target=t.theirs;out.place=here;auto c=presence::encodeSignal(out);linkSend(l,presence::Type::Signal,c.data(),c.size());++l.stats.signalsOut;
+        return;}
 #ifndef MUTANT_RELAY_SIGNAL_LIKE_ANY
     if(it==players_.end()||it->second.mode!=bc::Version||it->second.link||!s.nearby.count(k.target)||!it->second.shown.count(s.id))return refuse();
 #ifndef MUTANT_RELAY_RESCUE_REACH
@@ -866,6 +885,7 @@ void Relay::receiveLink(const RelayAddress& from,const uint8_t* data,size_t size
     case presence::Type::Frame:linkFrame(l,body,n,now);return;
     case presence::Type::Share:linkShare(l,body,n,now);return;
     case presence::Type::Fetch:linkFetch(l,body,n,now);return;
+    case presence::Type::Signal:linkSignal(l,body,n,now);return;
     default:++s.malformed;return;
     }
 }
@@ -955,7 +975,9 @@ void Relay::linkTick(Link& l,size_t,uint64_t now){
             note("link "+l.config.name+": presence, "+std::to_string(int(seconds))+" s: sent "+std::to_string(a.sent-b.sent)+" datagrams, "+std::to_string(a.sentBytes-b.sentBytes)+" bytes ("
                  +std::to_string(uint64_t(double(a.sentBytes-b.sentBytes)/seconds))+" a second, budget "+std::to_string(l.config.budget)+"), "+std::to_string(a.entries-b.entries)+" updates, "
                  +std::to_string(a.budgetDropped-b.budgetDropped)+" left out and "+std::to_string(a.stripped-b.stripped)+" without animation for the budget; "
-                 +std::to_string(l.exported.size())+" players sent, "+std::to_string(l.remote.size())+" held from it");}
+                 +std::to_string(l.exported.size())+" players sent, "+std::to_string(l.remote.size())+" held from it"
+                 +(l.config.signals?"; pings and likes: "+std::to_string(a.signalsOut-b.signalsOut)+" sent, "+std::to_string(a.signalsIn-b.signalsIn)+" taken, "
+                   +std::to_string(a.signalsRefused-b.signalsRefused)+" refused":std::string()));}
         l.reported=l.stats;l.reportAt=now+LinkReportMs;}
 }
 // This server's players sent to the link: those near one of its players' cells (from the leave distance it gave and a
@@ -1113,5 +1135,56 @@ void Relay::linkShare(Link& l,const uint8_t* body,size_t n,uint64_t now){
     else if(sh.version)bytes.assign(sh.payload,sh.payload+sh.size);
     if(sh.version!=r.states[k].version||bytes!=r.states[k].bytes)takeState(r,k,sh.version,bytes.data(),bytes.size());
     for(size_t i=0;i<bc::StateKinds;++i)if(sh.versions[i]!=r.states[i].version){linkFetchFrom(l,r,now);break;}
+}
+// A ping or like of a linked server's player (README.md, "Pings and likes across a link"). That server took it from its
+// own player by its rules; this one is the authority for its own players and checks everything again by its own: only
+// while this side's link takes signals, only from a player of that link held here, at most its own rate for him, a
+// ping within reach of where it has him to the players near who are shown him, a like only for a player of this server
+// near him, shown him and within reach, with the place it has him at.
+void Relay::linkSignal(Link& l,const uint8_t* body,size_t n,uint64_t now){
+    auto& st=l.stats;auto refuse=[&]{++st.signalsRefused;};
+    bc::Signal k;if(!presence::parse(body,n,k)){++st.malformed;return;}
+#ifndef MUTANT_LINK_SIGNAL_TAKE_OFF
+    if(!l.config.signals)return refuse();
+#endif
+#ifndef MUTANT_LINK_SIGNAL_SOURCE
+    auto from=l.remote.find(k.player);if(from==l.remote.end()){++st.unknown;return;}
+    Player& s=players_.at(from->second);
+#else
+    auto found=players_.find(k.player);
+    if(found==players_.end()){auto from=l.remote.find(k.player);if(from==l.remote.end()){++st.unknown;return;}found=players_.find(from->second);}
+    Player& s=found->second;
+#endif
+    if(!s.have&&!s.haveAt)return refuse();
+    while(!s.signals.empty()&&s.signals.front()+bc::SignalMinuteMs<=now)s.signals.pop_front();
+#ifndef MUTANT_LINK_SIGNAL_RATE
+    if((!s.signals.empty()&&now<s.signals.back()+bc::SignalEveryMs)||s.signals.size()>=bc::SignalsPerMinute)return refuse();
+#endif
+    const auto here=where(s);
+    auto apart=[](const std::array<double,3>& a,const std::array<double,3>& b){double d=0;for(int i=0;i<3;++i)d+=(a[i]-b[i])*(a[i]-b[i]);return std::sqrt(d);};
+    bc::Signal out=k;out.player=s.id;
+    if(k.kind==bc::SignalKind::Ping){
+#ifndef MUTANT_LINK_SIGNAL_REACH
+        if(apart(k.place,here)>bc::PingReachMetres)return refuse();
+#endif
+        s.signals.push_back(now);++st.signalsIn;
+        Buffer b=bc::encodeSignalled(out);
+        for(auto id:s.nearby){
+            auto it=players_.find(id);if(it==players_.end())continue;
+            Player& r=it->second;if(r.mode!=bc::Version||r.link)continue;
+#ifndef MUTANT_LINK_SIGNAL_HIDDEN
+            if(!r.shown.count(s.id))continue;
+#endif
+            send_(r.address,b.data(),b.size());++st.signalsSent;}
+        return;}
+    auto it=players_.find(k.target);
+#ifndef MUTANT_LINK_SIGNAL_LIKE_ANY
+    if(it==players_.end()||it->second.mode!=bc::Version||it->second.link||!s.nearby.count(k.target)||!it->second.shown.count(s.id))return refuse();
+    if(apart(where(it->second),here)>bc::LikeReachMetres)return refuse();
+#else
+    if(it==players_.end())return refuse();
+#endif
+    s.signals.push_back(now);++st.signalsIn;
+    out.place=here;Buffer b=bc::encodeSignalled(out);send_(it->second.address,b.data(),b.size());++st.signalsSent;
 }
 }

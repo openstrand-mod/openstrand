@@ -7,7 +7,7 @@
 //               [--broadcast-build GAME:HEX] [--broadcast-near N] [--broadcast-near-margin METRES] [--fight-visitors N]]
 //              [--link NAME --link-key KEY [--link-url http://ADDRESS:PORT[/PREFIX]] [--link-export FILTER] [--link-import FILTER]
 //               [--link-every SECONDS] [--link-presence yes|no [--link-relay ADDRESS:PORT] [--link-presence-budget BYTES]
-//               [--link-presence-players N]]]...
+//               [--link-presence-players N] [--link-signals yes|no]]]...
 //   coop-world export  --data world.json --out FILE [--filter FILTER]
 //   coop-world import  --data world.json --in FILE [--filter FILTER] [--prune]
 //   coop-world forget  --data world.json --server ID
@@ -119,7 +119,7 @@ void serve(sock_t s,uint32_t ip,world::Front& front,world::World& w){
         if(gate&&!gate->request(ip,steadyMs())){sendAll(s,"HTTP/1.1 429 Too Many Requests\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}");return;}
         world::Reply reply;
         // A linked server asking is not a game asking: two servers that ask each other would never be idle.
-        if(r.target.find("/link/pull")==std::string::npos)lastRequest=nowSeconds();
+        if(r.target.find("/link/")==std::string::npos)lastRequest=nowSeconds();
         try{reply=front.handle(r,nowSeconds());}
         catch(const std::exception& e){reply.status=500;reply.body="{}";line(std::string("error: ")+e.what());}
         save(w);
@@ -145,7 +145,7 @@ void setTimeouts(sock_t s,int seconds){
 }
 // One request to a linked server's /link/pull, on a connection of its own. Only a 200 with exactly the body its
 // Content-Length names, within the size a request body may have here, is an answer.
-bool linkPost(const world::LinkEndpoint& e,const std::string& key,const std::string& body,std::string& out){
+bool linkPost(const world::LinkEndpoint& e,const std::string& key,const std::string& body,std::string& out,const std::string& path="/link/pull"){
     sockaddr_in a{};a.sin_family=AF_INET;a.sin_port=htons(uint16_t(e.port));
     if(inet_pton(AF_INET,e.host.c_str(),&a.sin_addr)!=1)return false;
     sock_t s=socket(AF_INET,SOCK_STREAM,0);
@@ -157,7 +157,7 @@ bool linkPost(const world::LinkEndpoint& e,const std::string& key,const std::str
     setTimeouts(s,10);
     std::string in;
     if(connect(s,reinterpret_cast<sockaddr*>(&a),sizeof a)==0&&
-       sendAll(s,"POST "+(e.prefix.empty()?std::string():"/"+e.prefix)+"/link/pull HTTP/1.1\r\nHost: "+e.host+":"+std::to_string(e.port)+"\r\nAuthorization: Link "+key+
+       sendAll(s,"POST "+(e.prefix.empty()?std::string():"/"+e.prefix)+path+" HTTP/1.1\r\nHost: "+e.host+":"+std::to_string(e.port)+"\r\nAuthorization: Link "+key+
                  "\r\nContent-Type: application/json\r\nContent-Length: "+std::to_string(body.size())+"\r\nConnection: close\r\n\r\n"+body)){
         char chunk[8192];
         while(in.size()<=MaxHeader+MaxBody){auto n=recv(s,chunk,sizeof chunk,0);if(n<=0)break;in.append(chunk,size_t(n));}}
@@ -184,19 +184,25 @@ bool linkPost(const world::LinkEndpoint& e,const std::string& key,const std::str
 void serveLink(world::World& w,world::LinkConfig c,world::LinkEndpoint e){
     using Result=world::Puller::Result;
     world::Puller puller(w,c,[e,key=c.key](const std::string& ask,std::string& answer){return linkPost(e,key,ask,answer);});
+    world::EventPuller events(w,c,[e,key=c.key](const std::string& ask,std::string& answer){return linkPost(e,key,ask,answer,"/link/events");});
+    bool eventsFirst=true,eventsGood=false;std::string eventsWhy;
     bool first=true,wasGood=false;Result last=Result::Same;
     while(true){
-        Result r=puller.poll(nowSeconds());auto& n=puller.last();
+        Result r=c.importFilter.none?Result::Same:puller.poll(nowSeconds());auto& n=puller.last();
         bool good=r==Result::Same||r==Result::Synced,moved=r==Result::Synced&&(n.added||n.updated||n.removed);
         // The link's name is what its builders' home is called here while that server gives no name of its own.
         if(good)w.setLinkName(puller.peer(),c.name);
-        if(first||good!=wasGood||(!good&&r!=last)||moved){
+        if(!c.importFilter.none&&(first||good!=wasGood||(!good&&r!=last)||moved)){
             std::string text="link "+c.name+": "+world::Puller::text(r);
             if(good)text+=" with server "+puller.peer();
             if(r==Result::Synced)text+=" (added "+std::to_string(n.added)+", changed "+std::to_string(n.updated)+", removed "+std::to_string(n.removed)+", "+std::to_string(n.unchanged)+" as before)";
             if(r==Result::Refused)text+=" ("+puller.why()+")";
             line(text);}
         first=false;wasGood=good;last=r;
+        if(!c.eventImport.empty()){
+            const bool up=events.poll(nowSeconds());
+            if(eventsFirst||up!=eventsGood||(!up&&events.why()!=eventsWhy))line("link "+c.name+": events "+(up?"synced":events.why()));
+            eventsFirst=false;eventsGood=up;eventsWhy=events.why();}
         save(w);
         std::this_thread::sleep_for(std::chrono::seconds(c.everySeconds));}
 }
@@ -464,7 +470,7 @@ int main(int argc,char** argv){
     if(argc>1&&argv[1][0]!='-')return offline(argc,argv);
     std::string bind="127.0.0.1",prefix,relayKey;int port=0,relayPort=0;long idleExit=0;bool haveRelayKey=false,nearGiven=false;world::RelayConfig relayConfig;
     std::vector<world::LinkConfig> links;
-    struct Presence {std::string on,relay;long budget=250000,players=64;};std::vector<Presence> presence;   // per link: --link-presence and its options
+    struct Presence {std::string on,relay,signals;long budget=250000,players=64;};std::vector<Presence> presence;   // per link: --link-presence and its options
     std::string policyPreset,owner,name;bool naming=false;std::vector<std::string> policySets;
     world::GateConfig gateConfig;bool limits=true;
     auto link=[&](const std::string& option)->world::LinkConfig&{if(links.empty()){std::cerr<<option<<" comes after --link NAME\n";std::exit(2);}return links.back();};
@@ -493,8 +499,13 @@ int main(int argc,char** argv){
         else if(a=="--link-key")link(a).key=next();else if(a=="--link-url")link(a).url=next();
         else if(a=="--link-export")link(a).exportFilter=filter(a,next());else if(a=="--link-import")link(a).importFilter=filter(a,next());
         else if(a=="--link-every")link(a).everySeconds=std::atoi(next().c_str());
+        else if(a=="--link-events-export"||a=="--link-events-import"){
+            auto& l=link(a);const auto value=next();
+            try{(a=="--link-events-export"?l.eventExport:l.eventImport)=world::parseEventFilter(value);}
+            catch(const std::exception& e){std::cerr<<a<<": "<<e.what()<<"\n";return 2;}}
         else if(a=="--link-presence"){link(a);presence.back().on=next();}else if(a=="--link-relay"){link(a);presence.back().relay=next();}
         else if(a=="--link-presence-budget"){link(a);presence.back().budget=std::min(std::max(std::atol(next().c_str()),0L),1000000000L);}
+        else if(a=="--link-signals"){link(a);presence.back().signals=next();}
         else if(a=="--link-presence-players"){link(a);presence.back().players=std::min(std::max(std::atol(next().c_str()),0L),100000L);}
         else if(a=="--policy")policyPreset=next();else if(a=="--policy-set")policySets.push_back(next());
         else if(a=="--max-connections")maxConnections=int(std::min(std::max(std::atol(next().c_str()),1L),4096L));
@@ -515,7 +526,9 @@ int main(int argc,char** argv){
                         "                   [--broadcast-flush MS] [--broadcast-rate N] [--broadcast-build GAME:HEX] [--broadcast-near N]\n"
                         "                   [--broadcast-near-margin METRES] [--fight-visitors N]]\n"
                         "                  [--link NAME --link-key KEY [--link-url http://ADDRESS:PORT[/PREFIX]] [--link-export FILTER] [--link-import FILTER] [--link-every SECONDS]\n"
-                        "                   [--link-presence yes|no [--link-relay ADDRESS:PORT] [--link-presence-budget BYTES] [--link-presence-players N]]]...\n"
+                        "                   [--link-events-export KINDS] [--link-events-import KINDS]\n"
+                        "                   [--link-presence yes|no [--link-relay ADDRESS:PORT] [--link-presence-budget BYTES] [--link-presence-players N]\n"
+                        "                    [--link-signals yes|no]]]...\n"
                       <<OfflineUsage;return 2;}}
     if(port<1||port>65535){std::cerr<<"--port 1..65535 required\n";return 2;}
     try{world::Policy p=world::presetPolicy(policyPreset.empty()?"friends":policyPreset);for(auto& s:policySets)world::setPolicy(p,s);}
@@ -532,14 +545,16 @@ int main(int argc,char** argv){
         for(size_t k=0;k<i;++k)if(links[k].key==l.key||links[k].name==l.name){std::cerr<<"link "<<l.name<<": every link needs a name and a key of its own\n";return 2;}
         if(!l.url.empty()&&!world::parseLinkUrl(l.url,linkEndpoints[i])){std::cerr<<"link "<<l.name<<": --link-url is http://ADDRESS:PORT or http://ADDRESS:PORT/PREFIX with a numeric IPv4 address\n";return 2;}
         if(l.url.empty()&&!l.importFilter.none){std::cerr<<"link "<<l.name<<": --link-import needs --link-url (the server to take from)\n";return 2;}
+        if(l.url.empty()&&!l.eventImport.empty()){std::cerr<<"link "<<l.name<<": --link-events-import needs --link-url\n";return 2;}
         if(l.everySeconds<1||l.everySeconds>3600){std::cerr<<"link "<<l.name<<": --link-every 1..3600 seconds\n";return 2;}
         // Presence across the link (README, "Presence across linked servers"): off unless asked for, and only with a relay here.
         auto& p=presence[i];
         if(!p.on.empty()&&p.on!="yes"&&p.on!="no"){std::cerr<<"link "<<l.name<<": --link-presence yes or no\n";return 2;}
-        if(p.on!="yes"&&(!p.relay.empty()||p.budget!=250000||p.players!=64)){std::cerr<<"link "<<l.name<<": --link-relay and --link-presence-* need --link-presence yes\n";return 2;}
+        if(!p.signals.empty()&&p.signals!="yes"&&p.signals!="no"){std::cerr<<"link "<<l.name<<": --link-signals yes or no\n";return 2;}
+        if(p.on!="yes"&&(!p.relay.empty()||p.budget!=250000||p.players!=64||p.signals=="yes")){std::cerr<<"link "<<l.name<<": --link-relay, --link-signals and --link-presence-* need --link-presence yes\n";return 2;}
         if(p.on!="yes")continue;
         if(!relayPort){std::cerr<<"link "<<l.name<<": --link-presence needs --relay-port (this server's relay)\n";return 2;}
-        world::RelayLink r;r.name=l.name;r.key=l.key;r.budget=uint32_t(p.budget);r.players=size_t(p.players);
+        world::RelayLink r;r.name=l.name;r.key=l.key;r.budget=uint32_t(p.budget);r.players=size_t(p.players);r.signals=p.signals=="yes";
         if(!p.relay.empty()&&!parseRelayAddress(p.relay,r.peer)){std::cerr<<"link "<<l.name<<": --link-relay is ADDRESS:PORT with a numeric IPv4 address (the other server's --relay-port)\n";return 2;}
         relayConfig.links.push_back(r);}
 #ifdef _WIN32
@@ -608,11 +623,11 @@ int main(int argc,char** argv){
     line("coop-world listening on "+bind+":"+std::to_string(port)+(prefix.empty()?"":" (secret prefix set)"));
     for(size_t i=0;i<links.size();++i){
         line("link "+links[i].name+": "+(links[i].exportFilter.none?"gives nothing":"gives objects")+", "+(links[i].importFilter.none?"takes nothing":"takes objects from "+links[i].url)+" (this server is "+w.serverId()+")");
-        if(!links[i].url.empty()&&!links[i].importFilter.none)std::thread([&w,l=links[i],e=linkEndpoints[i]]{serveLink(w,l,e);}).detach();}
+        if(!links[i].url.empty()&&(!links[i].importFilter.none||!links[i].eventImport.empty()))std::thread([&w,l=links[i],e=linkEndpoints[i]]{serveLink(w,l,e);}).detach();}
     if(relayPort)line("coop-world relay on "+bind+":"+std::to_string(relayPort)+" (UDP; near from "+std::to_string(int(relayConfig.enterMetres))+" m to "+std::to_string(int(relayConfig.leaveMetres))+" m, "+std::to_string(relayConfig.maxPlayers)+" players)");
     for(auto& l:relayConfig.links)
         line("link "+l.name+": presence of broadcast players with the relay at "+(l.peer.ip?std::to_string(l.peer.ip>>24)+"."+std::to_string((l.peer.ip>>16)&255)+"."+std::to_string((l.peer.ip>>8)&255)+"."+std::to_string(l.peer.ip&255)+":"+std::to_string(l.peer.port):std::string("the address of its first HELLO"))
-             +" (at most "+std::to_string(l.budget)+" bytes a second and "+std::to_string(l.players)+" players each way)");
+             +" (at most "+std::to_string(l.budget)+" bytes a second and "+std::to_string(l.players)+" players each way"+(l.signals?"; pings and likes":"")+")");
     if(relayPort)line("coop-world relay speaks pairs and broadcast (every update within "+std::to_string(int(relayConfig.fullMetres))+" m, beyond it one in "+std::to_string(relayConfig.intervalMs)+" ms, animation within "
                       +std::to_string(int(relayConfig.animationMetres))+" m, frames of "+std::to_string(relayConfig.budget)+" bytes within "+std::to_string(relayConfig.flushMs)+" ms"+(relayConfig.pinBuild?", one build":"")
                       +(nearGiven?relayConfig.nearCap?", at most "+std::to_string(relayConfig.nearCap)+" players near shown to each":", every player near shown to each"

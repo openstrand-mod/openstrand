@@ -21,6 +21,10 @@
 //   FRAME     4  a version 2 FRAME (core/broadcast.h): the updates of the sender's players, on the sender's clock
 //   SHARE     5  a version 2 SHARE: one kind of a sender's player's shown state, with his versions of every kind
 //   FETCH     6  a version 2 FETCH: send that player's state again (every kind)
+//   SIGNAL    7  a ping or like of a sender's player: 0 u64 his id there | 8 u8 kind (1 ping, 2 like) | 9 reserved[3] |
+//                12 u32 serial | 16 u64 a like's target, the receiver's player by his id there (a ping: 0) | 24 i32 x3
+//                place, centimetres. Sent only when both sides' link says signals, and checked again by the receiver.
+//                (Not a version 2 SIGNALLED: a sender and a target of two servers may have the same id.)
 //
 // The key never travels. A receiver takes a datagram only with the right tag; anything but a HELLO only from the
 // session it holds for that link, naming its own session, with a sequence it has not seen (a 64-datagram window).
@@ -37,7 +41,7 @@ constexpr uint16_t Version=3;
 constexpr size_t HeaderSize=32,TagBytes=8,MaxDatagram=1200,BodyMax=MaxDatagram-HeaderSize-TagBytes;   // 1160
 constexpr size_t HelloBody=64,ListHeader=8,CellBytes=10,EntryFixed=48,ServerIdBytes=32;
 constexpr double CellMetres=8;
-enum class Type : uint8_t { Hello=1, Present, Interest, Frame, Share, Fetch };
+enum class Type : uint8_t { Hello=1, Present, Interest, Frame, Share, Fetch, Signal };
 namespace detail {
 using ds::relay::detail::put;using ds::relay::detail::get;
 inline uint64_t rotl(uint64_t x,int b){return (x<<b)|(x>>(64-b));}
@@ -66,7 +70,7 @@ inline Buffer seal(const Header& h,const uint8_t* body,size_t size,const Key& k)
 // false: not a datagram of this envelope, or not made with this key. body points into the datagram.
 inline bool open(const uint8_t* b,size_t n,const Key& k,Header& h,const uint8_t*& body,size_t& size){
     using namespace detail;
-    if(!b||n<HeaderSize+TagBytes||n>MaxDatagram||get(b,4)!=ds::relay::Magic||get(b+4,2)!=Version||b[6]<1||b[6]>6||b[7]||get(b+28,4))return false;
+    if(!b||n<HeaderSize+TagBytes||n>MaxDatagram||get(b,4)!=ds::relay::Magic||get(b+4,2)!=Version||b[6]<1||b[6]>7||b[7]||get(b+28,4))return false;
 #ifndef MUTANT_LINK_PRESENCE_MAC
     uint64_t want=siphash(k.k0,k.k1,b,n-TagBytes),got=get(b+n-TagBytes,8),diff=want^got;
     if(diff)return false;
@@ -117,6 +121,22 @@ inline double distanceTo(const Cell& c,const std::array<double,3>& p){
     double d=0;int16_t at[3]={c.x,c.y,c.z};
     for(unsigned k=0;k<3;++k){double lo=at[k]*CellMetres,hi=lo+CellMetres,e=p[k]<lo?lo-p[k]:p[k]>hi?p[k]-hi:0;d+=e*e;}
     return std::sqrt(d);}
+constexpr size_t SignalBody=36;
+// A ping or like across the link (type SIGNAL). The ids are of two servers, so a like's target may equal its sender's id.
+inline bool signalValid(const ds::broadcast::Signal& s){
+    if(!s.player||!s.serial||!ds::relay::positionValid(s.place))return false;
+    return s.kind==ds::broadcast::SignalKind::Ping?s.target==0:s.kind==ds::broadcast::SignalKind::Like&&s.target!=0;}
+inline Buffer encodeSignal(const ds::broadcast::Signal& s){
+    using namespace detail;ds::relay::detail::need(signalValid(s),"presence: signal");
+    Buffer b;put(b,s.player,8);b.push_back(uint8_t(s.kind));put(b,0,3);put(b,s.serial,4);put(b,s.target,8);
+    for(double x:s.place)put(b,uint32_t(int32_t(std::llround(x*100))),4);
+    return b;}
+inline bool parse(const uint8_t* b,size_t n,ds::broadcast::Signal& s){
+    using namespace detail;
+    if(n!=SignalBody||get(b+9,3)||b[8]<1||b[8]>ds::broadcast::SignalKindLast)return false;
+    s.player=get(b,8);s.kind=ds::broadcast::SignalKind(b[8]);s.serial=uint32_t(get(b+12,4));s.target=get(b+16,8);
+    for(unsigned i=0;i<3;++i)s.place[i]=int32_t(uint32_t(get(b+24+4*i,4)))/100.;
+    return signalValid(s);}
 struct Present {uint64_t id=0;uint32_t area=0;uint16_t generation=0;std::array<double,3> position{};uint32_t game=0;ds::broadcast::BuildId build{};std::string nickname;};
 struct List {uint32_t list=0;uint8_t part=0,parts=0;};
 inline size_t sizeOf(const Present& p){return EntryFixed+p.nickname.size();}

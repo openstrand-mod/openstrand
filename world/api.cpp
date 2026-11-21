@@ -416,6 +416,11 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
         if(found!=events_.end()&&found->second.data==data){found->second.at=now;Value out=Value::object();out.set("format",1);return ok(out);}
         dirty_=true;
     }
+#ifndef MUTANT_LINK_EVENTS_LEADER
+    if(kind=="order"&&(value==1||value==3)&&
+       (found==events_.end()||found->second.leader.empty())&&linkedParty(at,now))
+        return refuse(403,"order-party","this party belongs to a player on a linked server");
+#endif
 #ifndef MUTANT_EVENTS_LEADER
     // Only who started a party says its start again or gives it up for everyone in it; the others say a success or a unit.
     if(kind=="order"&&found!=events_.end()&&!found->second.leader.empty()&&found->second.leader!=me->id&&(value==1||value==3))
@@ -469,6 +474,7 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
             if(!e.second.data.empty()){Value p=Value::array();for(double x:e.second.data)p.push(exact(x));v.set("data",p);}}
         if(kind=="supply"){v.set("party",std::get<2>(e.first));Value p=Value::array();for(double x:e.second.data)p.push(exact(x));v.set("data",p);}
         list.push(v);}
+    appendLinkedEvents(list,myId,after,full,now);
     Value out=Value::object();out.set("format",1);out.set("on",on);out.set("orders",orders);out.set("version",epoch_+"-"+std::to_string(stamps_));out.set("full",full);out.set("wait_ms",EventWaitMs);out.set("events",list);
     return ok(out);
 }

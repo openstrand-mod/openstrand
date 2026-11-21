@@ -43,7 +43,7 @@ Reply Front::handle(const Request& r,int64_t now){
 #endif
     if(path=="/dashboard"&&r.method=="GET")return {200,dashboardPage(),"text/html; charset=utf-8"};
     if(path=="/dashboard.js"&&r.method=="GET")return {200,dashboardScript(),"text/javascript; charset=utf-8"};
-    if(path=="/link/pull"){
+    if(path=="/link/pull"||path=="/link/events"){
         // A linked server asking for objects. Its key says which link it is, and so which filter applies; without a
         // configured link, or with a key that is none of theirs, this path does not exist.
         if(r.method!="POST"||links_.empty())return notFound();
@@ -55,6 +55,9 @@ Reply Front::handle(const Request& r,int64_t now){
         if(!link)link=&links_.front();
 #endif
         if(!link){if(world_.log)world_.log("link request refused: no link has that key");return notFound();}
+        if(path=="/link/events"){
+            if(link->eventExport.empty())return notFound();
+            return world_.linkEvents(link->eventExport,link->exportFilter,r.body,now);}
         return world_.linkPull(link->exportFilter,r.body,now);}
     // The mod's read of its player's own objects (world.h notices): its notice token is the only credential it has,
     // in a header (never in the address, which --trace writes), and the token reads and does nothing else.

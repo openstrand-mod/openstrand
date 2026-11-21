@@ -18,6 +18,7 @@ struct LinkConfig {
     std::string name,key,url;          // url: the other server, when this one asks it ("" = it only answers)
     Filter exportFilter,importFilter;  // both pass nothing until they are set
     int everySeconds=5;
+    EventFilter eventExport,eventImport; // both default to none, independent of structure filters and presence
     LinkConfig(){exportFilter.none=true;importFilter.none=true;}
 };
 bool linkKeyText(const std::string&);                       // 8..64 letters, digits, - and _
