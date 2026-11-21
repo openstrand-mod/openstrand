@@ -12,4 +12,4 @@ with tempfile.TemporaryDirectory(prefix='fight-fakes-') as folder:
     def one(item):
         macro,name=item
         builds.build(macro,sources,root/'build'/name)
-    list(parallel(one,[('MUTANT_FIGHT_DOUBLE','fake-fight-double.so'),('MUTANT_FIGHT_NO_HANDOFF','fake-fight-no-handoff.so'),('MUTANT_FIGHT_TWO_OWNERS','fake-fight-two-owners.so')]))
+    list(parallel(one,[('MUTANT_FIGHT_DOUBLE','fake-fight-double.so'),('MUTANT_FIGHT_NO_HANDOFF','fake-fight-no-handoff.so'),('MUTANT_FIGHT_TWO_OWNERS','fake-fight-two-owners.so'),('MUTANT_FIGHT_AREA_ZERO','fake-fight-area-zero.so')]))

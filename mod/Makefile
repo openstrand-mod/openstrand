@@ -757,7 +757,7 @@ colours-test: build/colours-test
 test: colours-test
 
 # The group fight fake-world mutants run side by side using mutants.parallel.
-FIGHT_GROUP_FAKES = build/fake-fight-double.so build/fake-fight-no-handoff.so build/fake-fight-two-owners.so
+FIGHT_GROUP_FAKES = build/fake-fight-double.so build/fake-fight-no-handoff.so build/fake-fight-two-owners.so build/fake-fight-area-zero.so
 $(FIGHT_GROUP_FAKES): build/fight-fakes.stamp
 build/fight-fakes.stamp: $(SRC) $(HEADERS) build_fight_fakes.py build/fake.so
 	python3 -B build_fight_fakes.py
@@ -769,7 +769,7 @@ test: fights-group-test
 
 fights-test: build/fights-test
 	./build/fights-test
-	python3 -B mutants.py --sources "$(FIGHTS_SRC)" --prefix build/mutant-fights- FIGHT_VISITOR_HOSTS FIGHT_OWN FIGHT_HEAL FIGHT_KILL FIGHT_ECHO FIGHT_DOUBLE FIGHT_KILL_CLAIM FIGHT_RELEASE FIGHT_GONE_CLEARS FIGHT_BOSS_OFFERED FIGHT_PENDING_HIT FIGHT_HANDOFF_RECEIPTS FIGHT_NO_HANDOFF FIGHT_TWO_OWNERS RELAY_FIGHT_REUSE && echo KILLED 15 fights mutants
+	python3 -B mutants.py --sources "$(FIGHTS_SRC)" --prefix build/mutant-fights- FIGHT_VISITOR_HOSTS FIGHT_OWN FIGHT_HEAL FIGHT_KILL FIGHT_ECHO FIGHT_DOUBLE FIGHT_KILL_CLAIM FIGHT_RELEASE FIGHT_GONE_CLEARS FIGHT_BOSS_OFFERED FIGHT_PENDING_HIT FIGHT_HANDOFF_RECEIPTS FIGHT_NO_HANDOFF FIGHT_TWO_OWNERS RELAY_FIGHT_REUSE FIGHT_AREA_ZERO && echo KILLED 16 fights mutants
 game-thread-test: fights-test
 .PHONY: fights-test
 

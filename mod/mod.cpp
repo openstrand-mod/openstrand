@@ -3579,6 +3579,8 @@ struct Runtime final:ds::Transport {
         if(!sampler||config.provider!="game")return;
         if(!areaTried){areaTried=true;try{areaOf=mod::mapicons::nativeArea(*sampler);}catch(const std::exception& e){note((std::string("MAP area unknown: ")+e.what()+"\n").c_str());}}
         if(!areaOf)return;const uint32_t a=areaOf();if(a&&a!=gameArea){gameArea=a;note(("MAP area "+std::to_string(a)+"\n").c_str());}
+#else
+        if(fakeArea&&fakeArea!=gameArea){gameArea=fakeArea;note(("MAP area "+std::to_string(fakeArea)+"\n").c_str());}   // mod_test_set_area
 #endif
     }
     // The other players on the game's map (mapicons.h). puppet.map (lab): "kind N", "ring METRES COUNT" (test icons around this
@@ -4747,9 +4749,9 @@ struct Runtime final:ds::Transport {
         fightsReadAt=now;
         std::array<double,3> at{cache.local.position[0],cache.local.position[1],cache.local.position[2]};bool available=cache.available&&!cache.gated;
 #ifdef MOD_FAKE_NETWORK
-        auto l=fakeBts.local(at,available);
+        auto l=fakeBts.local(at,available);l.area=gameArea;
 #else
-        mod::fights::Local l;l.fights=mod::bts::readFights(*sampler,sampler->base);l.at=at;l.available=available;l.dead=vitalsSeen.dead;l.caught=vitalsSeen.caught;
+        mod::fights::Local l;l.fights=mod::bts::readFights(*sampler,sampler->base);l.at=at;l.area=gameArea;l.available=available;l.dead=vitalsSeen.dead;l.caught=vitalsSeen.caught;
         {auto u=mod::ui::read(*sampler,sampler->base,cache.available);l.boss=(u.flagsKnown&&(u.flags&(uint64_t(1)<<15)))||replayRunning;}   // BossBattle (ui.h), or a boss replay (fact 12)
         if(l.fights.active>0)l.catchers=mod::bts::readCatchers(*sampler,sampler->base);
         if(fights->role()!=mod::fights::Role::None)l.gazers=mod::bts::readGazers(*sampler,sampler->base);

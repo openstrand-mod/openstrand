@@ -16,7 +16,7 @@ unsigned failures=0;
 namespace {
 const std::array<uint8_t,16> Build{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16};
 struct Player {
-    uint64_t id=0;world::RelayAddress address;uint64_t offset=0;std::array<double,3> at{};bool electionLost=false,keepsLost=false;bool gone=false,postsLost=false;   // postsLost: its POSTs never arrive
+    uint64_t id=0;world::RelayAddress address;uint64_t offset=0;std::array<double,3> at{};uint32_t area=200;bool electionLost=false,keepsLost=false;bool gone=false,postsLost=false;   // postsLost: its POSTs never arrive
     std::unique_ptr<bc::Client> client;fights::Sandbox game;std::unique_ptr<fights::Fights> fights;
     std::vector<std::vector<float>> livesSeen;   // this game's catchers at every look while a fight runs
     bool rose=false;                              // a catcher's life here ever went up during one fight
@@ -40,9 +40,10 @@ struct Sim {
         now+=20;
         for(auto& p:players){
             if(p->gone)continue;
-            auto t=clock(*p);p->client->setPosition(p->at);p->client->tick(t);p->client->takeEvents();
+            auto t=clock(*p);p->client->setPosition(p->at,p->area);p->client->tick(t);p->client->takeEvents();
             auto before=p->game.lives();bool was=p->game.active();
-            p->fights->tick(p->game.local(p->at),*p->client,t);
+            auto local=p->game.local(p->at);local.area=p->area;
+            p->fights->tick(local,*p->client,t);
             if(p->game.active()){
                 if(was&&before.size()==p->game.lives().size())for(size_t i=0;i<before.size();++i)if(p->game.lives()[i]>before[i]+0.001f)p->rose=true;
                 p->livesSeen.push_back(p->game.lives());}
@@ -279,8 +280,16 @@ static void pendingHitBeforeState(){
     s.run(2000);CHECK(near(life(o),75)&&near(life(v),75));
 }
 
+// The map: a fight is offered within its owner's map only (the relay compares the fight's area with each player's), so the
+// fight carries the owner's map; a player at the same coordinates in another map is never offered it.
+static void areas(){
+    Sim s;auto& o=s.add(1,{0,0,0},true,false);auto& same=s.add(2,{3,0,0},false,true);auto& other=s.add(3,{3,0,0},false,true);other.area=300;
+    s.run(1500);o.game.start(1);s.run(1500);
+    CHECK(o.fights->role()==fights::Role::Owner&&same.fights->role()==fights::Role::Visitor&&same.game.active());
+    CHECK(other.fights->role()==fights::Role::None&&!other.game.active());
+}
 int main(){
-    manyHandoffs();successorIdReuse();pendingHitBeforeState();formats();ten();ownerLeaves();ownFirst();floor();rejoin();boss();
+    areas();manyHandoffs();successorIdReuse();pendingHitBeforeState();formats();ten();ownerLeaves();ownFirst();floor();rejoin();boss();
     if(failures)return 1;
     std::puts("fights ok");return 0;
 }

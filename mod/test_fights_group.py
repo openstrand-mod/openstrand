@@ -2,6 +2,7 @@
 Also exercises two linked coop-world processes with colliding player ids. Game-free only.
 """
 from test_fights import Game, oracle, run, near, free_port, KEY, ROOT
+import ctypes as c
 import socket
 import subprocess
 import sys
@@ -21,7 +22,9 @@ def scenario(library,world,linked=False):
                 server=subprocess.Popen(args,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True);servers.append(server)
                 oracle('listening' in server.stdout.readline(),'coop-world did not start')
             def add(name,player,x,index):
-                g=Game(folder,library,name,(x,0,0),player,len(games),relays[index],dict(host_fights=True,join_fights=True,fight_handoff=True));games.append(g);return g
+                g=Game(folder,library,name,(x,0,0),player,len(games),relays[index],dict(host_fights=True,join_fights=True,fight_handoff=True));games.append(g)
+                g.lib.mod_test_set_area.argtypes=[c.c_uint];g.lib.mod_test_set_area(200)   # every porter in the same map, as live (MAP area 200)
+                return g
             o=add('Owner',1,0,0)
             visitors=[add('Visitor%d'%i,i+1 if linked else i+2,3+5*i,1 if linked else 0) for i in range(4)]
             oracle(run(games,18,lambda:all(g.fights()['on'] for g in games) and all(g.status()['others']['bodies']>=1 for g in games)),('not ready',[g.status()['others'] for g in games]))
@@ -63,5 +66,5 @@ if __name__=='__main__':
     else:
         scenario(ROOT/'build/fake.so',world)
         scenario(ROOT/'build/fake.so',world,True)
-        for line in parallel(mutant,[(world,name) for name in ['fake-fight-double.so','fake-fight-no-handoff.so','fake-fight-two-owners.so']]):print(line)
+        for line in parallel(mutant,[(world,name) for name in ['fake-fight-double.so','fake-fight-no-handoff.so','fake-fight-two-owners.so','fake-fight-area-zero.so']]):print(line)
         print('many visitors and linked fights passed')

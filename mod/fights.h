@@ -58,6 +58,7 @@ struct Local {
     std::array<double,3> at{};       // this porter, in the core's axes (the relay's)
     bool dead=false,caught=false;    // vitals.h
     bool boss=false;                 // a story boss fight runs here (the game's BossBattle state, ui.h): never offered, never joined
+    uint32_t area=0;                 // the game's map this porter is in (MAP area): the relay offers a fight only within it
 };
 // What the fights do to this game: the catcher command (0 starts a fight here, 1 ends it with the area cleared), a
 // catcher's life in percent, a gazer destroyed (bts.h natives).
