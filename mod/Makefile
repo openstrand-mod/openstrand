@@ -475,6 +475,6 @@ build/colours-test: $(COLOURS_SOURCES) colours.h ../world/colours.h | build
 	$(CXX) $(FLAGS) $(COLOURS_SOURCES) -o $@
 colours-test: build/colours-test
 	./build/colours-test
-	python3 -B mutants.py --sources "$(COLOURS_SOURCES)" --prefix build/mutant-colours- COLOURS_LOOKUP COLOURS_PARSE COLOURS_TAG COLOURS_NOTICE COLOURS_LIST COLOURS_CHAT
+	python3 -B mutants.py --sources "$(COLOURS_SOURCES)" --prefix build/mutant-colours- COLOURS_LOOKUP COLOURS_PARSE COLOURS_TAG COLOURS_NOTICE COLOURS_LIST COLOURS_CHAT COLOURS_DESCRIBE
 .PHONY: colours-test
 test: colours-test

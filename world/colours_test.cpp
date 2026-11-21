@@ -41,6 +41,14 @@ int main(){
     auto chat=json::parse(w.chatRead(token,"1",100).body);CHECK(chat.get("lines").items().size()==1&&chat.get("lines").items()[0].get("colour").integer()==0);
     CHECK(json::parse(w.playerColours(token,106).body).get("players").items().empty());
     CHECK(w.playerColours(token,106+NoticeTokenIdleSeconds+1).status==403);
+    // One relay id, one entry: a second account claiming an id takes it (the mod refuses a roster that repeats an id).
+    {World one([&]{return "pass"+std::to_string(++serial);});auto t=one.apiNoticeToken("old-install",100,"blue",5).get("token").string();
+     one.apiNoticeToken("new-install",100,"teal",5);Spot spot;spot.at=100;one.noteSpot(5,spot);
+     auto list=json::parse(one.playerColours(t,100).body).get("players").items();
+     CHECK(list.size()==1);if(list.size()==1)CHECK(list[0].get("id").string()=="5"&&list[0].get("colour").integer()==7);
+     auto saved=one.snapshot();auto players=json::Value::array();for(auto p:saved.get("players").items()){p.set("relay_id","5");players.push(p);}saved.set("players",players);
+     World restored;restored.restore(saved);auto tok=restored.apiNoticeToken("other",100).get("token").string();restored.noteSpot(5,spot);
+     CHECK(json::parse(restored.playerColours(tok,100).body).get("players").items().size()==1);}
     // Signed identity: supplied relay ids cannot change who owns a colour.
     {namespace id=world::identity;auto keys=id::makeKeys();World keyed([&]{return "pass"+std::to_string(++serial);});keyed.setPolicy(presetPolicy("public"));Front front(keyed,"secret");
      Request request;request.method="POST";request.target="/secret/coop/notice-token";const auto account=id::account(keys.pub);

@@ -22,6 +22,18 @@ std::optional<Roster> parse(const std::string& body){
 }
 Link::Link(Get get):fetch_(std::move(get)),thread_([this]{run();}){}
 Link::~Link(){{std::lock_guard<std::mutex> g(lock_);stop_=true;}wake_.notify_all();thread_.join();}
+std::string describe(const Roster& roster){
+    std::string out="COLOURS "+std::to_string(roster.size())+(roster.size()==1?" player:":" players:");
+    for(const auto& [id,index]:roster){
+#ifndef MUTANT_COLOURS_DESCRIBE
+        out+=" "+std::to_string(id)+"="+(world::colours::valid(index)?world::colours::Palette[index].name:"?");
+#else
+        out+=" "+std::to_string(id);(void)index;
+#endif
+    }
+    return out+"\n";
+}
+Roster Link::roster() const {std::lock_guard<std::mutex> g(lock_);return roster_;}
 uint32_t Link::get(uint64_t id) const {std::lock_guard<std::mutex> g(lock_);return lookup(roster_,id);}
 void Link::run(){
     std::unique_lock<std::mutex> g(lock_);

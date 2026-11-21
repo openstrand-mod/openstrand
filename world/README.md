@@ -1671,7 +1671,10 @@ During sign-in preparation, POST `coop/notice-token` also accepts `colour`
 and, under identity none, `relay_id` as decimal text. Automatic keeps the existing
 assignment. Under keys, the signed caller's key determines the relay id; a supplied
 relay id cannot impersonate another player. Invalid choices are refused before
-changing a player. This uses the existing account/signature rules.
+changing a player. This uses the existing account/signature rules. A relay id
+names one player: under identity none, the newest account to claim an id takes
+it from the older one (a reinstall keeps its player id), and the roster never
+lists an id twice.
 
 GET `coop/colours`, with `X-Coop-Token`, returns `format:1`, `palette:1`,
 `wait_ms:5000`, and `players:[{id:"decimal relay id",colour:0}]` for accounts the
@@ -1680,6 +1683,6 @@ and works when map sharing is off. Chat lines carry the sender's colour at send
 time, so duplicate names never resolve to the wrong colour. Linked servers do
 not exchange these assignments yet.
 
-`make -j2 colours-test` checks assignment, persistence, selection, token checks
-and chat, with five mutants. Native game rendering is still pending; this is
+`make -j2 colours-test` checks assignment, persistence, selection, token checks,
+chat and one entry per relay id, with six mutants. Native game rendering is still pending; this is
 not a claim that I5 is complete.

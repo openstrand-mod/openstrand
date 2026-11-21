@@ -2230,8 +2230,10 @@ struct Runtime final:ds::Transport {
     }
     std::unique_ptr<mod::colours::Link> playerColours;
     uint32_t playerColour(uint64_t id) const {return config.playerColours&&playerColours?playerColours->get(id):0;}
+    mod::colours::Roster coloursLogged;
     void tickPlayerColours(){
-        if(!config.playerColours||playerColours)return;
+        if(!config.playerColours)return;
+        if(playerColours){auto now=playerColours->roster();if(now!=coloursLogged){coloursLogged=std::move(now);note(mod::colours::describe(coloursLogged).c_str());}return;}
         if(auto at=serverAt()){
             const auto target=at->base+"/coop/colours",token=config.strandToken;const auto address=at->address;const auto port=at->port;
             playerColours=std::make_unique<mod::colours::Link>([=]{auto r=mod::strand::get(address,port,target,token,mod::strand::ConnectMs);return mod::colours::Result{r.status,r.body};});

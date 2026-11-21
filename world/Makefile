@@ -141,7 +141,7 @@ build/colours-test: $(COLOURS_SOURCES) world.h colours.h | build
 	$(CXX) $(FLAGS) $(COLOURS_SOURCES) -o $@
 colours-test: build/colours-test
 	./build/colours-test
-	python3 -B ../mod/mutants.py --sources "$(COLOURS_SOURCES)" --prefix build/mutant-colours- COLOURS_JOIN COLOURS_CHOICE COLOURS_SAVE COLOURS_TOKEN COLOURS_STALE
+	python3 -B ../mod/mutants.py --sources "$(COLOURS_SOURCES)" --prefix build/mutant-colours- COLOURS_JOIN COLOURS_CHOICE COLOURS_SAVE COLOURS_TOKEN COLOURS_STALE COLOURS_UNIQUE
 .PHONY: colours-test
 test: colours-test
 
