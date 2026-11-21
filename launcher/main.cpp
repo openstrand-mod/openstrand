@@ -30,7 +30,7 @@ LaunchOptions options;
 fs::path settingsFile,executable;
 int selectedTab=0,choice=0;
 unsigned othersDrawn=GroupOthers;   // Settings: other players drawn as full bodies
-bool lan=true,tailscale=true,privacy=false,sharedWorld=false,groupHost=false,buildReceived=true,testMode=false,pasteGroup=false,initializing=true,joinAfterScan=false,joinScanStarted=false,remembered=false;
+bool lan=true,tailscale=true,privacy=false,sharedWorld=false,groupHost=false,buildReceived=true,quickChat=false,testMode=false,pasteGroup=false,initializing=true,joinAfterScan=false,joinScanStarted=false,remembered=false;
 std::string joinQuery;
 unsigned port=49000;
 std::wstring player=L"Porter",gameFolder;
@@ -202,7 +202,7 @@ void writeSettings(){
     std::string name=utf8(player),game=utf8(gameFolder);
     if(name.find_first_of("\r\n")!=std::string::npos||game.find_first_of("\r\n")!=std::string::npos)return;
     atomicWrite(settingsFile,settingsText(readIni(),{{"name",name},{"game",game},{"choice",std::to_string(choice)},{"port",std::to_string(port)},{"lan",std::to_string(lan)},{"tailscale",std::to_string(tailscale)},
-        {"privacy",std::to_string(privacy)},{"others_drawn",std::to_string(othersDrawn)},{"world",std::to_string(sharedWorld)},{"group",std::to_string(groupHost)},{"group_secret",std::to_string(groupSecret)},{"player_id",std::to_string(playerNumber)},{"group_policy",groupPolicy},{"build_received",std::to_string(buildReceived)},{"challenge",challenge},{"test_mode",std::to_string(testMode)}}));
+        {"privacy",std::to_string(privacy)},{"others_drawn",std::to_string(othersDrawn)},{"world",std::to_string(sharedWorld)},{"group",std::to_string(groupHost)},{"group_secret",std::to_string(groupSecret)},{"player_id",std::to_string(playerNumber)},{"group_policy",groupPolicy},{"build_received",std::to_string(buildReceived)},{"quick_chat",std::to_string(quickChat)},{"challenge",challenge},{"test_mode",std::to_string(testMode)}}));
 }
 void saveSettings(){if(!initializing)writeSettings();}
 // A headless report (one line of JSON): to standard output for "-", else to that file.
@@ -233,7 +233,7 @@ uint32_t groupKey(){if(!groupSecret){groupSecret=random32();writeSettings();}ret
 // Windows Firewall's verdict for the game's two UDP ports, read when the launcher starts and when a lobby opens.
 Firewall firewall=Firewall::Unknown;
 void readFirewallNow(){if(!gameFolder.empty())firewall=readFirewall(fs::path(gameFolder)/"ds.exe",{port,port+1});}
-Session chosenSession(){Session s;s.name=utf8(player);s.port=port;s.sharedWorld=sharedWorld;s.playerId=playerNumber;s.policy=groupPolicy;s.buildReceived=buildReceived;s.othersDrawn=othersDrawn;s.route=challenge;s.testMode=testMode;return s;}   // a guest's choice is replaced by the host's (net_win.h)
+Session chosenSession(){Session s;s.name=utf8(player);s.port=port;s.sharedWorld=sharedWorld;s.playerId=playerNumber;s.policy=groupPolicy;s.buildReceived=buildReceived;s.quickChat=quickChat;s.othersDrawn=othersDrawn;s.route=challenge;s.testMode=testMode;return s;}   // a guest's choice is replaced by the host's (net_win.h)
 void render();
 // ---- A group server's rules (strand.h): the join screen and "My strand on this server", each a window of its own
 // over the launcher, which is disabled while one is open. Built without being seen on a screen (README).
@@ -970,6 +970,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         port=GetPrivateProfileIntW(L"launcher",L"port",49000,settingsFile.c_str());if(port<49000||port>49014)port=49000;
         lan=GetPrivateProfileIntW(L"launcher",L"lan",1,settingsFile.c_str());tailscale=GetPrivateProfileIntW(L"launcher",L"tailscale",1,settingsFile.c_str());privacy=GetPrivateProfileIntW(L"launcher",L"privacy",0,settingsFile.c_str());sharedWorld=GetPrivateProfileIntW(L"launcher",L"world",0,settingsFile.c_str())!=0;groupHost=GetPrivateProfileIntW(L"launcher",L"group",0,settingsFile.c_str())!=0;
         buildReceived=GetPrivateProfileIntW(L"launcher",L"build_received",1,settingsFile.c_str())!=0;   // on unless turned off
+        quickChat=GetPrivateProfileIntW(L"launcher",L"quick_chat",0,settingsFile.c_str())!=0;             // off unless turned on (no box yet)
         othersDrawn=std::min(unsigned(GetPrivateProfileIntW(L"launcher",L"others_drawn",int(GroupOthers),settingsFile.c_str())),32u);
         try{challenge=challenges::chosen(readIni());if(!challenge.empty())challenge=challenges::canonical(challenge);}catch(const std::exception&){challenge.clear();}   // a damaged one is dropped
         testMode=GetPrivateProfileIntW(L"launcher",L"test_mode",0,settingsFile.c_str())!=0;             // off unless turned on
