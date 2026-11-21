@@ -146,10 +146,28 @@ void privateRoomDeath(){
      auto d=privateRoom(14,{10,2,20},true);mod::others::plan({d},false,true,true,q);t2.apply({d},false,true,1500,q);
      CHECK(t2.stage(14)==Stage::Alive&&!q.wants[0].goal);}
 }
+// Live 2026-11-22: back alive, the body mirrored the Temporary_Bool0 his own dead state left held on his porter.
+void lyingResidue(){
+    const unsigned k=lyingControl();CHECK(k<mod::controls::BoolCount);
+    auto withTb0=[&](Shown v,bool held){ds::AnimationShown a;if(held){a.animation.held[k/8]|=uint8_t(1u<<(k%8));a.animation.rose[k/8]|=uint8_t(1u<<(k%8));}
+        a.fresh=true;v.animation=a;return v;};
+    auto tb0=[&](const Plan& p){return p.wants[0].sample&&mod::controls::bit(p.wants[0].sample->held,k);};
+    Tracker tr;Plan p;
+    auto step=[&](const Shown& v,uint64_t now){mod::others::plan({v},true,true,true,p);tr.apply({v},true,true,now,p);};
+    step(withTb0(makePlayer(4,{1,0,1},false),true),1000);              // never died here: mirrored as sent
+    CHECK(tr.stage(4)==Stage::Alive&&tb0(p));
+    step(withTb0(makePlayer(4,{1,0,1},false),false),1100);
+    step(makePlayer(4,{1,0,1},true),2000);step(makePlayer(4,{1,0,1},true),2000+CollapseMs);CHECK(tr.stage(4)==Stage::Lying);
+    step(withTb0(makePlayer(4,{5,0,5},false),true),5000);step(withTb0(makePlayer(4,{5,0,5},false),true),5000+RespawnHideMs);
+    CHECK(tr.stage(4)==Stage::Alive&&p.wants[0].sample&&!tb0(p)&&!mod::controls::bit(p.wants[0].sample->rose,k));   // left over: masked
+    step(withTb0(makePlayer(4,{5,0,5},false),true),9000);CHECK(p.wants[0].sample&&!tb0(p));                     // still held: still masked
+    step(withTb0(makePlayer(4,{5,0,5},false),false),9100);CHECK(p.wants[0].sample&&!tb0(p));
+    step(withTb0(makePlayer(4,{5,0,5},false),true),9200);CHECK(tb0(p));                                          // released once: as sent
+}
 }
 int main(){
-    geometry();lifecycle();edgeCases();privateRoomDeath();
+    geometry();lifecycle();edgeCases();privateRoomDeath();lyingResidue();
     if(failures){std::fprintf(stderr,"death_pose: %u checks failed\n",failures);return 1;}
-    std::puts("death_pose: pitch geometry, collapse -> lying -> hide -> respawn, first-seen lying, Seam return, poses off, prune, death in his own event passed");
+    std::puts("death_pose: pitch geometry, collapse -> lying -> hide -> respawn, first-seen lying, Seam return, poses off, prune, death in his own event, lying control left over passed");
     return 0;
 }

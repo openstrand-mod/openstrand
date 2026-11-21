@@ -22,7 +22,12 @@
 // last seen), and the body lies there until `Down` clears; when it clears while he is still in his event (the respawn
 // cutscene), the body goes to Respawning, hidden until he is seen again. Without a recent sighting nothing is shown. The caller
 // passes `show = false` while this game is itself in an event, loading or a cutscene.
+// After a death the dying player's own porter keeps `Temporary_Bool0` (the dead state's "lying" control) held: live
+// 2026-11-22 the body came back alive mirroring it. Once alive again, that control is masked out of the mirrored sample
+// until his sample shows it released; from then on it is mirrored as sent (a gesture's hold uses it too).
+// The mod's own writes are cleared on every hide and release (`Double::hide` / `release` animate with no pose).
 #include "others.h"
+#include "controls.h"
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -43,6 +48,7 @@ puppet::Transform laidProgress(const puppet::Transform& upright,double progress,
 // Down in his own event: invisible here, yet connected and down (not riding). Not `Render::stale`: a player who
 // stands still is refreshed only every half second, which is stale by that measure.
 bool privateDown(const others::Shown&);
+unsigned lyingControl();   // Temporary_Bool0's index in controls::BoolNames
 class Tracker {
 public:
     using OnStage=std::function<void(uint64_t id,Stage stage)>;
@@ -55,7 +61,7 @@ public:
     void clear(){states_.clear();}
 private:
     struct Entry {Stage stage=Stage::Alive;uint64_t since=0;puppet::Transform anchor{};bool hasAnchor=false;
-        puppet::Transform seen{};uint64_t seenAt=0;bool hasSeen=false;};   // seen: upright, the last tick visible and alive
+        puppet::Transform seen{};uint64_t seenAt=0;bool hasSeen=false;bool residue=false;};   // residue: down since the last release of Temporary_Bool0   // seen: upright, the last tick visible and alive
     std::map<uint64_t,Entry> states_;
     uint64_t collapses_=0,respawns_=0;
 };
