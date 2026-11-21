@@ -538,8 +538,30 @@ static void rescueRelay(){
     {auto n=a.client->takeSignals();CHECK(n.size()==1&&n[0].source==2&&n[0].kind==bc::SignalKind::BloodGiven&&n[0].serial==0x19000007);}
 }
 
+// Carrying another player: an ask to the one player it names only within CarryReachMetres of him (a like would reach
+// 50 m); the answer, the end and the carrier's hold under the like's rule.
+static void carryRelay(){
+    Sim s;
+    auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{5,0,0});auto& e=s.add(5,"Ed",{0,0,20});
+    s.run(1000);CHECK(s.relay->shows(2,1)&&s.relay->shows(5,1)&&s.relay->shows(1,2));
+    s.clear();
+    auto got=[&](Sim::Peer& p){return p.count(bc::Type::Signalled);};
+    CHECK(a.client->signal(bc::SignalKind::CarryAsk,7,2,{0,0,0},a.clock(s.now)));s.step(10);
+    CHECK(got(b)==1&&got(e)==0&&got(a)==0);
+    {auto n=b.client->takeSignals();CHECK(n.size()==1&&n[0].source==1&&n[0].kind==bc::SignalKind::CarryAsk&&n[0].serial==7);}
+    auto refused=s.relay->stats().signalsRefused;
+    s.step(600);CHECK(a.client->signal(bc::SignalKind::CarryAsk,8,5,{0,0,0},a.clock(s.now)));s.step(10);   // Ed: 20 m away
+    CHECK(got(e)==0&&s.relay->stats().signalsRefused==refused+1);
+    s.step(600);CHECK(a.client->signal(bc::SignalKind::CarryHold,9,5,{0,0,0},a.clock(s.now)));s.step(10);   // a hold reaches him
+    CHECK(got(e)==1);
+    s.step(600);CHECK(b.client->signal(bc::SignalKind::CarryAccept,7,1,{5,0,0},b.clock(s.now)));s.step(10);
+    s.step(600);CHECK(b.client->signal(bc::SignalKind::CarryEnd,0x01000007,1,{5,0,0},b.clock(s.now)));s.step(10);
+    CHECK(got(a)==2);
+    {auto n=a.client->takeSignals();CHECK(n.size()==2&&n[0].source==2&&n[0].kind==bc::SignalKind::CarryAccept&&n[1].kind==bc::SignalKind::CarryEnd&&n[1].serial==0x01000007);}
+}
+
 int main(){
-    marks();signalsRelay();rescueRelay();spots();
+    marks();signalsRelay();rescueRelay();carryRelay();spots();
     interest();teleport();shownState();senders();orderAndStamp();modesAndBuilds();batching();crowd();
     nearCap();nearHysteresis();showChoice();hundred();
     if(failures)return 1;

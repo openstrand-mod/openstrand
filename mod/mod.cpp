@@ -73,6 +73,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "grouppings.h"
 #include "groupsignals.h"
 #include "rescue.h"
+#include "carryplayer.h"
 #include "reptrace.h"
 #include "repguard.h"
 #include "serverworld.h"
@@ -592,6 +593,7 @@ struct Runtime final:ds::Transport {
         othersShown.clear();
         if(!otherBodies||(!others&&!otherBodies->size()))return;
         if(others)othersShown=others->frame(now);
+        carryPlaceBody();   // group_carry: the carried player's body at this porter's back
         const auto& shown=othersShown;
         mod::others::plan(shown,!event,config.partnerPoses,config.partnerAnimation,othersPlan);
         // A player who left while the body wears gear copies: the copies' removal is queued now, the body's next tick.
@@ -1200,7 +1202,7 @@ struct Runtime final:ds::Transport {
         std::optional<std::array<double,3>> here;if(cache.available)here=cache.local.position;   // the core's State axes (y up)
         auto game=[](const std::array<double,3>& a){return std::array<double,3>{a[0],a[2],a[1]};};   // -> game axes (z up)
         auto named=[](const ds::broadcast::SignalNews& n){return n.name.empty()?"player "+std::to_string(n.source):n.name;};
-        for(auto& n:takeGroupSignals(false)){
+        for(auto& n:takeGroupSignals(SignalQueue::Pings)){
             const std::string name=named(n);
             if(n.kind==ds::broadcast::SignalKind::Ping){
                 if(!groupPings.take(n.source,n.serial,game(n.place),now))continue;
@@ -1247,6 +1249,7 @@ struct Runtime final:ds::Transport {
     bool groupSignalsNoted=false;uint64_t groupGaugesAt=0,groupSignalsTold=0,groupVoices=0;std::pair<uint8_t,uint8_t> groupGauges{255,255};
 #ifdef MOD_FAKE_NETWORK
     bool fakeVitalsSet=false,fakeCall=false;   // mod_test_set_vitals / mod_test_set_call: the porter's state for presence
+    std::optional<std::array<double,3>> fakeCarryAt;   // group_carry: where the fake world's porter is held (game axes)
 #endif
     // This porter's blood and stamina into the presence the crowd publishes (read twice a second, on the game thread).
     void groupGaugesInto(ds::State& state,uint64_t now){
@@ -1307,14 +1310,18 @@ struct Runtime final:ds::Transport {
         }
     }
     // Every signal arrives in one queue (core broadcast_client.h): pings and likes for tickGroupPings, blood for a downed
-    // or caught player for tickGroupRescue. Each tick takes its own kinds; a kind whose setting is off is dropped.
-    std::vector<ds::broadcast::SignalNews> pingSignalsIn,rescueSignalsIn;
-    std::vector<ds::broadcast::SignalNews> takeGroupSignals(bool rescue){
+    // or caught player for tickGroupRescue, a carry's messages for tickGroupCarry. Each tick takes its own kinds; a kind
+    // whose setting is off is dropped.
+    enum class SignalQueue{Pings,Rescue,Carry};
+    std::vector<ds::broadcast::SignalNews> pingSignalsIn,rescueSignalsIn,carrySignalsIn;
+    std::vector<ds::broadcast::SignalNews> takeGroupSignals(SignalQueue which){
         if(crowd)for(auto& n:crowd->client().takeSignals()){
             using K=ds::broadcast::SignalKind;
             if(n.kind==K::BloodGive||n.kind==K::BloodGiven){if(config.groupRescue)rescueSignalsIn.push_back(std::move(n));}
+            else if(mod::carryplayer::isCarryKind(uint8_t(n.kind))){if(config.groupCarry)carrySignalsIn.push_back(std::move(n));}
             else if((n.kind==K::Ping||n.kind==K::Like)&&config.groupPings)pingSignalsIn.push_back(std::move(n));}
-        auto& in=rescue?rescueSignalsIn:pingSignalsIn;auto out=std::move(in);in.clear();return out;}
+        auto& in=which==SignalQueue::Rescue?rescueSignalsIn:which==SignalQueue::Carry?carrySignalsIn:pingSignalsIn;
+        auto out=std::move(in);in.clear();return out;}
     // --- Blood for a downed or caught player in group play (rescue.h): opt-in group_rescue, over the relay's broadcast
     // mode (SIGNAL kinds BloodGive and BloodGiven). N next to a player whose presence says down or caught offers him a
     // quarter of this porter's blood; his game gives it with the game's blood setter only while its porter is down or
@@ -1351,7 +1358,7 @@ struct Runtime final:ds::Transport {
         std::optional<std::array<double,3>> here;if(cache.available)here=cache.local.position;   // the core's State axes (y up)
         auto nameOf=[this](uint64_t id,const std::string& given){if(!given.empty())return given;for(auto& s:othersShown)if(s.id==id&&!s.name.empty())return s.name;return "player "+std::to_string(id);};
         auto blood=[&](float& v,float& m)->uint64_t{uint64_t status=ready?rescueApi->status(anchor.entity):0;return status&&rescueApi->read(status,v,m)?status:0;};
-        for(auto& n:takeGroupSignals(true)){
+        for(auto& n:takeGroupSignals(SignalQueue::Rescue)){
             const std::string name=nameOf(n.source,n.name);
             if(n.kind==ds::broadcast::SignalKind::BloodGive){
                 if(!ready){note(("RESCUE blood from "+name+" dropped: "+(play?"blood unavailable":"not in play")+"\n").c_str());continue;}
@@ -1398,6 +1405,117 @@ struct Runtime final:ds::Transport {
             else if(client.signal(ds::broadcast::SignalKind::BloodGive,p.ask->serial,p.ask->target,*here,now)){++rescueAsked;note(("RESCUE blood offered to "+nameOf(p.ask->target,"")+"\n").c_str());}
             else note(client.online()?"RESCUE not offered: at most one signal every 500 ms and 20 a minute\n":"RESCUE not offered: offline\n");
         }
+    }
+    // --- Carrying another player in group play (carryplayer.h): opt-in group_carry. H next to a player who is down or
+    // caught asks to carry him (SIGNAL kinds 73..76 through the broadcast relay). His game, when its porter is down or
+    // caught by its own reading, agrees and holds the porter at this porter's back with the passenger code's hold at a
+    // place (passenger.h Api hold/move), moved every tick and frame from where the carrier's body is drawn there
+    // (moveCarried); this game draws the carried player's body at its own back (carryPlaceBody). H again ends it on
+    // either side; so do a game event, the other not shown for 3 s and, for the carried player, no hold heard for 20 s.
+    mod::carryplayer::Link carryLink;mod::marker::KeyEdge carryEdge;mod::grouppings::Serials carrySerials{1};
+    std::vector<std::u16string> carryLines;bool carryNoted=false,carryHeld=false,carryHoldTried=false;
+    uint64_t carryPorter=0,carryMoves=0,carrySendsHeld=0,carryTold=0,carryBodyPlaced=0;unsigned carryMoveFails=0;bool carryMoved=false;
+    std::optional<mod::puppet::Transform> carryAt;std::optional<std::array<double,3>> carryBodyAt;   // held here (game axes); the carried body drawn here (State axes)
+    std::function<bool(uint64_t,const mod::puppet::Transform&)> carryHold,carryMove;std::function<void(uint64_t)> carryRelease;
+    bool carryHoldReady(){
+        if(carryHoldTried)return bool(carryHold);
+        carryHoldTried=true;
+#ifndef MOD_FAKE_NETWORK
+        try{auto api=mod::passenger::nativeApi(*sampler);carryHold=api.hold;carryMove=api.move;carryRelease=api.release;note("CARRY hold ready (the passenger code's hold at a place)\n");}
+        catch(const std::exception& e){note((std::string("CARRY hold unavailable: ")+e.what()+"\n").c_str());}
+#else
+        // The fake world: the hold is where the porter would be put (status held_at), as the game's would take it.
+        carryHold=[this](uint64_t porter,const mod::puppet::Transform& at){if(!porter)return false;fakeCarryAt=at.position;return true;};
+        carryMove=carryHold;carryRelease=[this](uint64_t){fakeCarryAt.reset();};
+#endif
+        return bool(carryHold);
+    }
+    // The carrier's transform in this game (game axes): where his body is drawn, from his presence.
+    std::optional<mod::puppet::Transform> carrierTransform(){
+        if(carryLink.role()!=mod::carryplayer::Role::Carried)return std::nullopt;
+        for(auto& s:othersShown)if(s.id==carryLink.other()&&s.visible){
+            try{return mod::puppet::fromState(s.render.state.position,s.render.state.yaw);}catch(const std::exception&){return std::nullopt;}}
+        return std::nullopt;
+    }
+    // Every tick and frame while carried: the hold's place follows the carrier.
+    void moveCarried(){
+        if(!carryHeld||!carryMove||!carryPorter)return;
+        if(auto c=carrierTransform()){carryAt=mod::carryplayer::backPlace(*c);carryMoved=carryMove(carryPorter,*carryAt);if(carryMoved)++carryMoves;}
+    }
+    // The carrier's game: the carried player's body at this porter's back, not where his presence says.
+    void carryPlaceBody(){
+        if(!config.groupCarry||carryLink.role()!=mod::carryplayer::Role::Carrying||!cache.available)return;
+        for(auto& s:othersShown)if(s.id==carryLink.other()){
+            auto& st=s.render.state;st.position=mod::carryplayer::backState(cache.local.position,cache.local.yaw);st.yaw=cache.local.yaw;st.velocity=cache.local.velocity;
+            carryBodyAt=st.position;++carryBodyPlaced;}
+    }
+    // Whom H would carry now: the nearest player shown within 3 m who is down or caught (carryplayer.h target).
+    std::optional<uint64_t> carryTargetNow(){
+        if(!cache.available)return std::nullopt;
+        std::vector<mod::carryplayer::Candidate> cs;
+        for(auto& s:othersShown)cs.push_back({s.id,s.render.state.position,s.visible&&!(s.render.state.flags&ds::PrivateRoom),s.render.state.flags});
+        return mod::carryplayer::target(cache.local.position,cs);
+    }
+    // H is the hand-over's key too (handover_key, H by default). With group_carry and group_handover both on and the same
+    // key, each press is read once here, before either tick, and given to exactly one of them (carryplayer.h keyOwner):
+    // carrying while a carry goes on or a player near is down or caught, the hand-over otherwise.
+    mod::marker::KeyEdge handKeyEdge;mod::carryplayer::KeyOwner handKeyNow=mod::carryplayer::KeyOwner::None;uint64_t handKeyToCarry=0,handKeyToHandover=0;
+    bool handKeyShared() const {return config.groupCarry&&config.groupHandover&&config.handoverKey==mod::carryplayer::Key;}
+    void routeHandKey(uint64_t now){
+        handKeyNow=mod::carryplayer::KeyOwner::None;
+        if(!handKeyShared()||!crowd)return;
+        if(!handKeyEdge.pressed(keyFree(mod::carryplayer::Key)&&modKey(mod::carryplayer::Key),now))return;
+        handKeyNow=mod::carryplayer::keyOwner(true,true,carryLink.role(),carryTargetNow().has_value());
+        if(handKeyNow==mod::carryplayer::KeyOwner::Carry)++handKeyToCarry;else if(handKeyNow==mod::carryplayer::KeyOwner::Handover)++handKeyToHandover;
+        note((std::string("KEY H to ")+mod::carryplayer::keyOwnerName(handKeyNow)+"\n").c_str());
+    }
+    void tickGroupCarry(uint64_t now){
+        if(!config.groupCarry||!crowd)return;
+        auto& client=crowd->client();
+        if(!carryNoted){carryNoted=true;carrySerials=mod::grouppings::Serials(uint32_t(nonce()^0xca77u));
+            note("CARRY on (group play): H carries a player within 3 m who is down or caught; again, sets him down\n");}
+        auto anchor=anchorNow();
+        const bool play=cache.available&&!cache.gated&&!inEvent;
+        std::optional<std::array<double,3>> here;if(cache.available)here=cache.local.position;   // the core's State axes (y up)
+        auto nameOf=[&](uint64_t id){for(auto& s:othersShown)if(s.id==id&&!s.name.empty())return s.name;return std::string();};
+        auto shown=[&](uint64_t id){for(auto& s:othersShown)if(s.id==id&&s.visible)return true;return false;};
+        if(carryHeld&&anchor.entity!=carryPorter){carryHeld=false;carryAt.reset();note("CARRY the world was replaced: nothing held\n");}
+        auto apply=[&](const mod::carryplayer::Step& st){
+            for(auto& row:st.log)note(("CARRY "+row+"\n").c_str());
+            for(auto& l:st.lines){carryLines.push_back(mod::carryplayer::line(l,l.id?nameOf(l.id):std::string()));++carryTold;
+                std::string text;for(auto ch:carryLines.back())text+=ch>=0x20&&ch<0x7f?char(ch):'?';note(("CARRY told: "+text+"\n").c_str());}
+            if(st.release&&carryHeld){carryHeld=false;if(carryRelease)carryRelease(carryPorter);
+                std::ostringstream o;o<<"CARRY let go";if(carryAt)o<<" at "<<carryAt->position[0]<<","<<carryAt->position[1]<<","<<carryAt->position[2];o<<"\n";note(o.str().c_str());carryAt.reset();}
+            if(st.hold){
+                auto c=carrierTransform();
+                if(c&&anchor.entity&&carryHoldReady()){auto at=mod::carryplayer::backPlace(*c);
+                    if(carryHold(anchor.entity,at)){carryHeld=true;carryPorter=anchor.entity;carryAt=at;
+                        std::ostringstream o;o<<"CARRY held at the back of "<<carryLink.other()<<" at "<<at.position[0]<<","<<at.position[1]<<","<<at.position[2]<<"\n";note(o.str().c_str());}}
+                if(!carryHeld){note(c?"CARRY hold refused by the game: getting down\n":"CARRY the carrier is not drawn here: getting down\n");
+                    auto end=carryLink.press(now,std::nullopt,false,0);for(auto& row:end.log)note(("CARRY "+row+"\n").c_str());}}
+        };
+        // This porter down or caught by its own reading; free to be held or to carry.
+        const bool down=(vitalsFlags&(ds::Down|ds::Caught))!=0;
+        const bool onFoot=!cache.local.vehicle&&!rider.riding();
+        auto in=takeGroupSignals(SignalQueue::Carry);
+#ifndef MOD_MUTANT_CARRY_GROUP
+        for(auto& n:in)apply(carryLink.receive(now,mod::carryplayer::Msg(uint8_t(n.kind)),n.source,n.serial,down,play&&anchor.entity&&onFoot&&carryHoldReady()));
+#else
+        (void)in;   // the mutant: no carry message is ever answered
+#endif
+        const bool carryPressed=handKeyShared()?handKeyNow==mod::carryplayer::KeyOwner::Carry   // routeHandKey: H shared with the hand-over
+                                               :carryEdge.pressed(keyFree(mod::carryplayer::Key)&&modKey(mod::carryplayer::Key),now);
+        if(carryPressed)apply(carryLink.press(now,carryTargetNow(),play&&here.has_value()&&anchor.entity&&onFoot&&!down,carrySerials.next()));
+        apply(carryLink.tick(now,carryLink.role()!=mod::carryplayer::Role::None&&shown(carryLink.other()),inEvent));
+        carryMoved=true;moveCarried();
+        // The game no longer holds this porter at a place (its own state took the mover): get down rather than pretend.
+        carryMoveFails=carryHeld&&!carryMoved?carryMoveFails+1:0;
+        if(carryMoveFails>=10){carryMoveFails=0;note("CARRY the game no longer holds this porter: getting down\n");apply(carryLink.press(now,std::nullopt,false,0));}
+        // The outbox: as many as the client's rate takes now (one every 500 ms, shared with pings and likes).
+        for(int i=0;i<4;++i){auto s=carryLink.next(now);if(!s)break;
+            if(!client.signal(ds::broadcast::SignalKind(uint8_t(s->msg)),s->serial,s->to,here?*here:std::array<double,3>{},now)){++carrySendsHeld;break;}
+            carryLink.sent();
+            if(s->msg!=mod::carryplayer::Msg::Hold){std::ostringstream o;o<<"CARRY sent kind "<<int(s->msg)<<" to "<<s->to<<" serial 0x"<<std::hex<<s->serial<<"\n";note(o.str().c_str());}}
     }
     // --- Shout, scan and vitals for the partner (signals.h). Each key covers both directions: what this porter does
     // is sent, and what the partner does is shown. `puppet.ride` "voice N", "pulse" and "vitals" try one piece alone.
@@ -1836,7 +1954,9 @@ struct Runtime final:ds::Transport {
                 else if(a.kind==mod::handover::Act::Give)handGive(a.hash);
                 else handDrop(a.hash,here);}
             handCourier->send(std::move(st.say));};
-        if(handEdge.pressed(keyFree(config.handoverKey)&&modKey(config.handoverKey),now)){
+        const bool handPressed=handKeyShared()?handKeyNow==mod::carryplayer::KeyOwner::Handover   // routeHandKey: H shared with carrying
+                                              :handEdge.pressed(keyFree(config.handoverKey)&&modKey(config.handoverKey),now);
+        if(handPressed){
             std::vector<mod::handover::Near> nearby;
             for(auto& o:othersShown)nearby.push_back({o.id,game(o.render.state.position),o.visible,o.name});
             handle(handDesk->press(mod::handover::choose(handCarried(),handSeen),mod::handover::nearest(here,nearby),here,int64_t(gameArea),now));}
@@ -2227,7 +2347,7 @@ struct Runtime final:ds::Transport {
         helpPage->tick(helpHeld||modKey(mod::help::Key),cache.available&&!cache.gated&&gameEvent&&!gameEvent(),f,now);
     }
     void tickNotices(uint64_t now) {
-        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts)return;
+        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupCarry)return;
 #ifndef MOD_FAKE_NETWORK
         if(!noticeApi&&!noticeTried){
             auto* sp=&*sampler;if(!noticeJob.ready([sp]{return mod::notice::nativeApi(*sp);}))return;   // checked beside the game
@@ -2240,7 +2360,7 @@ struct Runtime final:ds::Transport {
         if(!noticeApi)return;
         if(noticeTest){noticeTest=false;note(noticeApi->show(u"Co-op mod: test notice.",mod::notice::PlainIcon)?"NOTICE test shown\n":"NOTICE test refused: no info log now\n");}
 #ifndef MOD_MUTANT_STRAND_PARTNER
-        if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts)return;
+        if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupCarry)return;
 #else
         if(!config.notices&&!config.testMode.on)return;   // the mutant: strand lines only beside the partner's notices
 #endif
@@ -2260,6 +2380,8 @@ struct Runtime final:ds::Transport {
         handoverLines.clear();
         for(auto& line:rescueLines)notices->ping(line,now);   // blood given and taken (tickGroupRescue)
         rescueLines.clear();
+        for(auto& line:carryLines)notices->ping(line,now);   // carrying and being carried (tickGroupCarry)
+        carryLines.clear();
         for(auto& line:orderLines)notices->strand(line,now);   // orders taken together (tickGroupOrders), finished like the strand's
         orderLines.clear();
         for(auto& line:supplyLines)notices->strand(line,now);   // the builder's credits (tickGroupMaterials)
@@ -5320,8 +5442,10 @@ struct Runtime final:ds::Transport {
             if(twin&&gameContext)tickLikes(now);
             if(gameContext)tickGroupPings(now);
             if(gameContext)tickGroupSignals(now);
+            if(gameContext)routeHandKey(now);   // H: carrying or the hand-over, before either tick looks at it
             if(gameContext)tickGroupHandover(now);
             if(gameContext)tickGroupRescue(now);
+            if(gameContext)tickGroupCarry(now);
             stage="signals";stages.enter("signals",mod::nowUs());
             if(twin&&gameContext)tickSignals(now);
             stage="online";stages.enter("online",mod::nowUs());
@@ -6213,7 +6337,7 @@ int mod_game_thread_frame(const mod_game_thread_context* context) {
     auto& r=*runtime;
     if(!r.config.gameThread||!r.dispatchVerified||!r.gameGate.accept(*context,currentThread()))return 0;
     if(r.failed)return 0;
-    try{r.movePassenger();return r.sampleControls()?1:0;}catch(...){return 0;}
+    try{r.movePassenger();r.moveCarried();return r.sampleControls()?1:0;}catch(...){return 0;}
 }
 int mod_game_thread_tick(const mod_game_thread_context* context) {
     // A hook must never wait for bootstrap or shutdown to release lifecycle.
@@ -6318,6 +6442,16 @@ unsigned mod_status(char* out,unsigned cap) {
           <<",\"repaired\":"<<k.repaired<<",\"level_ups\":"<<k.levelUps<<",\"credits\":"<<k.credits<<",\"players\":"<<r.supply.parties()<<"}";}
         o<<",\"group_rescue\":{\"on\":"<<(r.config.groupRescue&&r.crowd?"true":"false")<<",\"asked\":"<<r.rescueAsked<<",\"given\":"<<r.rescueGiven
          <<",\"received\":"<<r.rescueReceived<<",\"refused\":"<<r.rescueRefused<<"}";
+        {auto& k=r.carryLink.counts();auto vec=[&](const std::optional<std::array<double,3>>& v){if(!v){o<<"[]";return;}o<<"["<<(*v)[0]<<","<<(*v)[1]<<","<<(*v)[2]<<"]";};
+         o<<",\"group_carry\":{\"on\":"<<(r.config.groupCarry&&r.crowd?"true":"false")<<",\"role\":\""<<mod::carryplayer::roleName(r.carryLink.role())<<"\",\"other\":"<<r.carryLink.other()
+          <<",\"asked\":"<<k.asked<<",\"carried\":"<<k.carried<<",\"been_carried\":"<<k.beenCarried<<",\"ended\":"<<k.ended<<",\"refused\":"<<k.refused<<",\"dropped\":"<<k.dropped
+          <<",\"sends_held\":"<<r.carrySendsHeld<<",\"told\":"<<r.carryTold<<",\"held\":"<<(r.carryHeld?"true":"false")<<",\"moves\":"<<r.carryMoves<<",\"body_placed\":"<<r.carryBodyPlaced
+          <<",\"key_to_carry\":"<<r.handKeyToCarry<<",\"key_to_handover\":"<<r.handKeyToHandover<<",\"held_at\":";
+         std::optional<std::array<double,3>> held;if(r.carryAt)held=r.carryAt->position;
+#ifdef MOD_FAKE_NETWORK
+         if(!r.fakeCarryAt)held.reset();   // the fake world: only what its hold took
+#endif
+         vec(held);o<<",\"body_at\":";vec(r.config.groupCarry&&r.carryLink.role()==mod::carryplayer::Role::Carrying?r.carryBodyAt:std::nullopt);o<<"}";}
         {auto& k=r.offerer.counters();
          o<<",\"offer_strand\":{\"on\":"<<(k.on?"true":"false")<<",\"asked\":"<<k.asked<<",\"uploaded\":"<<k.uploaded<<",\"sent_again\":"<<k.recreated<<",\"refused\":"<<k.refused
           <<",\"no_answer\":"<<k.timedOut<<",\"not_queued\":"<<k.unqueued<<",\"gone\":"<<k.gone<<",\"left_out\":"<<k.left<<",\"stopped\":"<<(k.broken?"true":"false")<<"}";}
