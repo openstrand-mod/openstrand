@@ -628,7 +628,8 @@ hands it only datagrams from that address and calls `tick(now)` with its monoton
   PUBLISH: one a tick at most, presence at most 20 a second on a change that shows on the wire and every 500 ms
   unchanged, an animation sample at most every 50 ms (an unchanged one every 500 ms) whose pulses are merged into the
   next if it is replaced before it went, the teleport flag on the next PUBLISH with presence only. Nothing while
-  offline, alone or gated. `setState(kind, bytes)` makes a new version when the bytes change and sends it at once, and
+  offline or gated. Alone it publishes nothing by default; `ClientConfig::soloPresence` enables a presence-only
+  sample every 500 ms for server travel statistics, without animation. `setState(kind, bytes)` makes a new version when the bytes change and sends it at once, and
   again after every WELCOME that shows the server holds another version.
 - **Down.** The roster as in version 1 (`takeEvents`, `nearby`). FRAME entries from a source not in the roster are
   dropped (`unknown`). Per source, as the core does per session: order (a later sequence and a later stamp), a stamp
@@ -779,5 +780,5 @@ Twenty-seven mutants must fail it: `BCAST_WIRE_VERSION`, `BCAST_WIRE_LENGTH`, `B
 fails the 200 ms case without loss: p95 0.06 m, shown past the newest sample 81 % of the time), `BCAST_CLIENT_ROSE`,
 `BCAST_CLIENT_STREAM`, `BCAST_CLIENT_JUMP`, `BCAST_WIRE_SHOW`, `BCAST_WIRE_FIGHT`, `BCAST_CLIENT_FIGHT_SOURCE`,
 `BCAST_CLIENT_FIGHT_ORDER`, `BCAST_WIRE_MARK`, `BCAST_CLIENT_MARK_RATE`, `BCAST_CLIENT_MARK_STRANGER`, `BCAST_WIRE_SIGNAL`,
-`BCAST_CLIENT_SIGNAL_RATE`, `BCAST_CLIENT_SIGNAL_TARGET`. The server's side and both sides together are tested in `world/` (README
+`BCAST_CLIENT_SIGNAL_RATE`, `BCAST_CLIENT_SIGNAL_TARGET`, `BCAST_STATS_ALONE` (presence alone only with `soloPresence`, and no animation). The server's side and both sides together are tested in `world/` (README
 there, "Broadcast mode").

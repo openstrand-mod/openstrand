@@ -452,7 +452,12 @@ bool Relay::publish(Player& s,const bc::Update& u,uint64_t now){
     bool teleport=false;
     if(u.parts&bc::HasPresence){
         auto at=bc::presencePosition(u.presence);
-        if(positionValid(at)){s.at=at;s.haveAt=s.have;}
+        if(positionValid(at)){s.at=at;s.haveAt=s.have;
+#ifndef MUTANT_STATS_RELAY_HOOK
+            // The server's travel totals (stats.h): this server's own players' accepted samples only.
+            if(!s.link&&config_.travelled)config_.travelled(s.id,s.area,at,bc::presenceFlags(u.presence),now);
+#endif
+        }
 #ifndef MUTANT_RELAY_SPOT_YAW
         // His facing (collections): the core's yaw, int16 of pi at frame byte 90 (block byte 22).
         s.yaw=double(int16_t(uint16_t(ds::relay::detail::get(u.presence+22,2))))*3.14159265358979323846/32767.;s.haveYaw=true;
@@ -638,6 +643,9 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
             send_(r.address,b.data(),b.size());++stats_.signalsSent;}
         return;}
     // A like, or blood for a downed or caught player (BloodGive) and his game's answer (BloodGiven): one named player.
+#ifdef MUTANT_STATS_RELAY_LIKE
+    if(config_.liked&&k.kind==bc::SignalKind::Like)config_.liked(s.id,k.target,k.serial);   // the mutant: counted before it is accepted
+#endif
     auto it=players_.find(k.target);
 #ifndef MUTANT_RELAY_SIGNAL_LIKE_ANY
     if(it==players_.end()||it->second.mode!=bc::Version||it->second.link||!s.nearby.count(k.target)||!it->second.shown.count(s.id))return refuse();
@@ -651,6 +659,9 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
     if(it==players_.end())return refuse();
 #endif
     s.signals.push_back(now);++stats_.signals;
+#ifndef MUTANT_STATS_RELAY_LIKE
+    if(config_.liked&&k.kind==bc::SignalKind::Like)config_.liked(s.id,k.target,k.serial);   // only an accepted like counts in the server's statistics (blood given is not a like)
+#endif
     out.place=here;Buffer b=bc::encodeSignalled(out);send_(it->second.address,b.data(),b.size());++stats_.signalsSent;
 }
 

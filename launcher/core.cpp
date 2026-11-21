@@ -181,6 +181,9 @@ std::string config(const Session& s) {
 #ifndef MUTANT_GROUP_NO_CHAT
                 +",\"chat\":true"   // Y, through the server; its rules say whether anyone may (../mod/README.md, "Text chat")
 #endif
+#ifndef MUTANT_GROUP_NO_STATS
+                +",\"player_stats\":true"   // P shows the server's leaderboards; its rule `stats` says whose (../mod/README.md, "Players on the server page")
+#endif
 #ifndef MUTANT_GROUP_OFFER_STRAND
                 +",\"offer_strand\":true"
 #endif

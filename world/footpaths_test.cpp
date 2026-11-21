@@ -151,7 +151,7 @@ static void policy(){
     CHECK(presetPolicy("friends").footpaths=="everyone"&&presetPolicy("public").footpaths=="members"&&presetPolicy("solo").footpaths=="nobody");
     Policy p=presetPolicy("friends");
     for(const char* wrong:{"footpaths=all","footpaths=","footpath_days=-1","footpath_days=366","footpath_days=x"}){Policy before=p;bool threw=false;try{setPolicy(p,wrong);}catch(const std::exception&){threw=true;}CHECK(threw&&policyItems(p)==policyItems(before));}
-    setPolicy(p,"footpath_days=7");CHECK(p.footpathDays==7&&policyItems(p).back()==std::make_pair(std::string("footpath_days"),std::string("7")));
+    setPolicy(p,"footpath_days=7");CHECK(p.footpathDays==7&&[&]{auto it=policyItems(p);return std::find(it.begin(),it.end(),std::make_pair(std::string("footpath_days"),std::string("7")))!=it.end();}());
     CHECK(settingText("footpaths","members",0).size()>20&&settingText("footpath_days","0",0).find("never")!=std::string::npos);
 }
 static void reads(){

@@ -18,11 +18,14 @@ from test_testmode import Game,oracle
 ROOT=Path(__file__).resolve().parent
 POLICY=dict(format=1,server='s',name='Bridges',preset='friends',players=dict(count=5,limit=16),online=dict(count=2,names=['Ann','Bob']),
             settings=[dict(text='Rule %d.'%i) for i in range(7)])
+STATS=dict(format=1,others=True,boards=[dict(stat='likes_received',label='Likes received',leaders=[dict(name='Bob',value=27)],me=dict(value=12,rank=8))])
 class Answer(BaseHTTPRequestHandler):
     seen=[];protocol_version='HTTP/1.1'
     def do_GET(self):
         Answer.seen.append(self.path);ok=self.path=='/s3cret/coop/policy'
-        body=json.dumps(POLICY if ok else {}).encode()
+        stats=self.path=='/s3cret/coop/stats' and self.headers.get('X-Coop-Token')=='testt0ken'
+        body=json.dumps(POLICY if ok else STATS if stats else {}).encode()
+        ok=ok or stats
         self.send_response(200 if ok else 404);self.send_header('Content-Length',str(len(body)));self.send_header('Connection','close');self.end_headers();self.wfile.write(body)
     def log_message(self,*a):pass
 def body(game):
@@ -32,15 +35,19 @@ def run(library):
     server=ThreadingHTTPServer(('127.0.0.1',0),Answer);port=server.server_address[1];threading.Thread(target=server.serve_forever,daemon=True).start()
     url='http://127.0.0.1:%d/s3cret/auth/ds'%port
     with tempfile.TemporaryDirectory() as folder:
-        game=Game(folder,library,dict(server_info=True,online_server=url))
+        game=Game(folder,library,dict(server_info=True,online_server=url,strand_token='testt0ken',player_stats=True))
         try:
             info=lambda:game.status()['server_info']
             oracle(game.pump(3,lambda:info()['ready']),('no page',info()))
             press(game);oracle(game.pump(5,lambda:info()['open']),('P did not open it',info(),Answer.seen))
-            oracle(info()['answered'] and info()['pages']==3,('not read',info(),Answer.seen))
+            oracle(info()['answered'] and info()['pages']==4,('not read',info(),Answer.seen))
             t=body(game);oracle('Bridges (friends rules)' in t and 'Online now: 2\nAnn, Bob' in t,t)
             game.lib.mod_test_dialog_answer(0);oracle(game.pump(3,lambda:info()['open'] and info()['page']==1),('no next page',info()))
             t=body(game);oracle('Rules 1 of 2' in t and 'Rule 0.' in t,t)
+            for page in (2,3):
+                game.lib.mod_test_dialog_answer(0);oracle(game.pump(3,lambda:info()['open'] and info()['page']==page),('no players page',info()))
+            t=body(game);oracle('Players 1 of 1\nLikes received\n1. Bob: 27\nYou: 12 (rank 8)' in t,t)
+            oracle('/s3cret/coop/stats' in Answer.seen,Answer.seen)
             game.lib.mod_test_dialog_answer(1);oracle(game.pump(3,lambda:not info()['open']),('not closed',info()))
             server.shutdown();server.server_close()    # gone: the page still opens and says so
             game.pump(1.3)   # the key's cooldown

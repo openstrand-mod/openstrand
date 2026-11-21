@@ -18,6 +18,7 @@ struct Policy {
     std::string name,preset;long known=0,limit=0;
     bool onlineKnown=false;long online=0;std::vector<std::string> names;   // an older server does not say who is on
     std::vector<std::string> rules;
+    std::vector<std::u16string> players;
 };
 Policy parse(const std::string& body);  // nothing read from anything else; never throws
 std::u16string wide(const std::string& utf8);   // for the screen: control characters and invalid bytes dropped
