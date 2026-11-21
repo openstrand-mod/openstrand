@@ -8602,7 +8602,25 @@ was called and no game ran. This is the route `mod/spectate.h` now takes (`Stack
   (`+0x90` i32 count, at most 64, `+0x98` pointers) holding neither third-person resource (`ThirdPersonPlayerCameraComponentResource`
   vtable `0x3f2d478`, getter `0x36abab0`; `DSThirdPersonPlayerCameraComponentResource` `0x3d5e460`, getter `0x26471f0`);
   the camera made from it must have the `CameraEntity` class, mode 0, neither third-person type id and **no parent**.
-  Photo Mode pushes no camera of its own: its enable (`0x362a7a0`) drives the porter camera's third-person component.
+  Photo Mode pushes no camera of its own: its enable (`0x362a7a0`) drives the porter camera's third-person component
+  (live gn105: page 16 open, stack depth 1).
+- **That resource is the flyover camera's (live gn105, static after):** class `FlyoverCameraEntityResource` (vtable
+  `0x3ee94f8`, getter `0x34f6dc0`; type getter `+0x68` → `0x34f68a0`, creator `+0x80` = the generic `0x2366570`), **no
+  component resources** (`+0x90` = 0), the same pointer before and after Photo Mode (resident). It makes a
+  `FlyoverCameraEntity` (vtable `0x3ee95b8`, getter `0x34f6da0`; constructor `0x34f4ca0` calls the `CameraEntity`
+  constructor and sets the view offset `+0x510..+0x54f` to identity). Its overrides: `+0xc8` (`0x34fbd20`) stores the
+  player and, when it leaves a `PlayerGame` (pop), sets byte `+0x240` of `[PlayerGame + 0x160]` to 1, as every pop of
+  the game's own flyover does; `+0x110` (`0x34fb8d0`, its update) recomputes only the view offset `+0x510` from resource
+  floats `+0x1cc`/`+0x1d0`, never the world transform `+0xc8`; `+0x120` (`0x34fbf90`) is the parent setter; `+0x138`
+  (`0x34f6640`) returns the world transform times the view offset. The game keeps one such camera for its flyover
+  system (`*(image + 0x7bc7df8)`, made at `0x3643114`, fetched by `0x3642550`) and pushes it unparented on the player's
+  stack at `0x2f11dd5` (after `0x34f5790` copies the shown camera's transform and field of view into it) and pops it at
+  `0x2f11f3a`. The path it flies is driven by that system, not by the camera. So the mod makes its own
+  `FlyoverCameraEntity` from this resource (only with no component resources; the camera must be a
+  `FlyoverCameraEntity` with mode 0, no parent, no third-person id) and pushes and writes it like the stack route's
+  other cameras. **Unknown until live:** the field of view (the game copies it in `0x34f5790`, the mod does not: the
+  constructor's 70 degrees, or the flyover sub-object's), and whether the pop's `+0x240` flag does anything beyond what
+  the game's own flyover end does.
 - **Suspending the porter camera's third-person update instead (static, 2026-11-22): no gate found.**
   - `component + 0x211` is not an enable flag: the component's compute step `0x36e52b0` sets it to 1 on every run
     (first instruction after the prologue) and the next update `0x36d5f20` commits the computed transform through

@@ -361,6 +361,11 @@ int main(){
             g.put<uint64_t>(0xb108,0);CHECK(!plainResource(s,res,resVt,{tpVt,dsVt}));   // unreadable entry
             g.put<int32_t>(0xb090,0);CHECK(plainResource(s,res,resVt,{tpVt,dsVt}));
             g.put<int32_t>(0xb090,65);CHECK(!plainResource(s,res,resVt,{tpVt,dsVt}));
+            // The flyover resource (live gn105: no component resources) is accepted only with none
+            // (kills MUTANT_SPECTATE_FLYOVER_EMPTY).
+            g.put<int32_t>(0xb090,0);CHECK(plainResource(s,res,resVt,{tpVt,dsVt},0));
+            g.put<int32_t>(0xb090,1);g.put<uint64_t>(0xb100,scene);
+            CHECK(plainResource(s,res,resVt,{tpVt,dsVt})&&!plainResource(s,res,resVt,{tpVt,dsVt},0));
         }
         // Live gn68: the porter's camera carries the DS subclass (id 6445) while the base record says 6592, both range 0.
         // Both records are checked (kills MUTANT_SPECTATE_THIRD_DS).
