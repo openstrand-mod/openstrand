@@ -75,6 +75,7 @@ struct Session {
     // The server's id where its rule `world` says server: its game shows only that server's structures
     // (../mod/README.md, "A world that is the server's"); "" keeps the save's.
     std::string serverWorld;
+    bool newGroupFeatures=false;   // experimental group-play features; the player's choice, off by default
     bool serverFreeBuild=false;   // group play: the server's rule free_build (../mod/README.md, "Free build")
     bool serverVoice=false;       // group play: the server's rule voice (launcher/VOICE.md; launcher only, never mod.json)
 };
