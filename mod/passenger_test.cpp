@@ -76,6 +76,50 @@ int main(){
       Transform moved=v;moved.position={50,60,35};
       auto now=r.setDown(moved,rider);CHECK(now&&std::fabs(now->position[1]-60)<1e-9&&std::fabs(now->position[2]-36)<1e-9);
       r.clear();CHECK(!r.setDown(std::nullopt,rider)); }
+    {   // rider_pose: the truck's rider in the cab's other seat (a place, where the driver's game shows him), the others as before.
+      auto cab=seat(2,true);CHECK(cab&&cab->place&&std::fabs(cab->right-0.43f)<1e-6f&&std::fabs(cab->forward-0.82f)<1e-6f&&std::fabs(cab->up-1.94f)<1e-6f);
+      CHECK(!seat(2,false)->place&&seat(1,true)->place&&seat(1,true)->forward==seat(1,false)->forward&&!seat(3,true));
+      // The game's riding controls: the truck 1 (doors), the bike 0, a floating carrier 10; nothing for the car.
+      CHECK(pose(2)&&pose(2)->vehicleType==1.0f&&pose(1)&&pose(1)->vehicleType==0.0f&&pose(CartKind)&&pose(CartKind)->vehicleType==10.0f&&!pose(3)&&!pose(0));
+      CHECK(control::IsVehicle==0x19&&control::VehicleType==0x1b&&control::VehicleSeat==0x1c&&control::RewindNoInter==0x44&&control::ForceUpperReset==0x7d); }
+    {   // Kept at the seat's height: three held ticks off by more than SeatDrift put him back, at most once every 2 s, five times.
+      Height h;
+      CHECK(h.tick(false,160,144,0)==Height::Do::Nothing&&h.tick(false,160,144,50)==Height::Do::Nothing&&h.tick(false,160,144,100)==Height::Do::Nothing);   // not held yet (blending in)
+      CHECK(h.tick(true,144.5,144,150)==Height::Do::Nothing);           // within the drift
+      CHECK(h.tick(true,153.5,144,200)==Height::Do::Nothing&&h.tick(true,153.5,144,250)==Height::Do::Nothing);
+      CHECK(h.tick(true,153.5,144,300)==Height::Do::Reseat&&h.reseats()==1);   // live: held 9.5 m above the seat
+      CHECK(h.tick(true,153.5,144,350)==Height::Do::Nothing&&h.tick(true,153.5,144,400)==Height::Do::Nothing&&h.tick(true,153.5,144,450)==Height::Do::Nothing);   // within 2 s: not again
+      CHECK(h.tick(true,140,144,2400)==Height::Do::Reseat&&h.reseats()==2);   // still off after the gap (below it now): at once
+      CHECK(h.tick(true,144,144,2550)==Height::Do::Nothing&&h.tick(true,150,144,2600)==Height::Do::Nothing);   // back in place: counted again from one
+      Height g;unsigned reseat=0,gaveUp=0;for(uint64_t t=0;t<60000;t+=50){auto d=g.tick(true,150,144,t);if(d==Height::Do::Reseat)++reseat;if(d==Height::Do::GiveUp)++gaveUp;}
+      CHECK(reseat==MaxReseats&&gaveUp==1);                              // five times a ride, then said once and left
+      g.reset();CHECK(g.reseats()==0); }
+    {   // Set down with a ground check: his side, the other side, behind, in front; the placement found ground or not.
+      Transform v;v.position={100,200,143.65};v.rotation={0,-1,0, 1,0,0, 0,0,1};   // right = -y, forward = +x
+      Transform up;up.position={100.3,199.5,157.0};up.rotation=v.rotation;
+      auto ps=setDownPlaces(v,2,up);CHECK(ps.size()==4);
+      CHECK(std::fabs(ps[0].position[1]-(200-2.5))<1e-9&&std::fabs(ps[1].position[1]-(200+2.5))<1e-9&&std::fabs(ps[1].position[0]-100)<1e-9);
+      CHECK(std::fabs(ps[2].position[0]-(100-4.8))<1e-9&&std::fabs(ps[3].position[0]-(100+4.8))<1e-9&&std::fabs(ps[2].position[1]-200)<1e-9);   // behind and in front on its middle line
+      for(auto& t:ps){CHECK(std::fabs(t.position[2]-(143.65+SetDownLift))<1e-9&&!pushOut(v,t.position,*box(2)));}
+      CHECK(landed(ps[0],143.6,143.65)&&landed(ps[0],142.0,143.65)&&landed(ps[0],145.4,143.65));   // the ground within reach
+      CHECK(!landed(ps[0],143.65+SetDownLift,143.65));                    // left where asked: nothing hit
+      CHECK(!landed(ps[0],130.0,143.65)&&!landed(ps[0],146.0,143.65)&&!landed(ps[0],std::nan(""),143.65));   // a ledge far below, a roof
+      auto last=lastResort(v,2,up);CHECK(std::fabs(last.position[2]-143.70)<1e-9&&std::fabs(last.position[1]-(200-2.5))<1e-9);
+      Ridden r;r.see(v,2);CHECK(r.kind()==2&&r.vehicle(std::nullopt)&&r.vehicle(std::nullopt)->position==v.position); }
+    {   // Driving into a vehicle with no collision: pushed out across the ground by the smallest move, the margin added.
+      Transform other;other.position={0,0,10};other.rotation={1,0,0, 0,1,0, 0,0,1};   // a truck facing +y
+      Transform own=other;own.position={2.5,0,10};                        // a truck beside it, overlapping 0.5 m across
+      auto m=separate(own,*box(2),other,*box(2));CHECK(m&&std::fabs((*m)[0]-(0.5+0.15))<1e-9&&std::fabs((*m)[1])<1e-9);
+      own.position={-2.0,1,10};m=separate(own,*box(2),other,*box(2));CHECK(m&&std::fabs((*m)[0]+(1.0+0.15))<1e-9);   // from the left: out to the left
+      own.position={0.3,7.0,10};m=separate(own,*box(2),other,*box(2));CHECK(m&&std::fabs((*m)[1]-(0.6+0.15))<1e-9&&std::fabs((*m)[0])<1e-9);   // nose to tail
+      own.position={3.5,0,10};CHECK(!separate(own,*box(2),other,*box(2)));  // apart
+      own.position={2.5,0,15};CHECK(!separate(own,*box(2),other,*box(2)));  // above it (a bridge)
+      own.position={0.5,0,10};CHECK(!separate(own,*box(2),other,*box(2)));  // deep inside (2.5 m): not pushed (made on top of it)
+      own.position={1.2,0,10};CHECK(separate(own,*box(2),other,*box(2)));   // 1.8 m: pushed
+      // Turned 90 degrees (a bike across the truck's nose): the rotated box counts.
+      Transform bike;bike.position={0,4.0,10};bike.rotation={0,1,0, -1,0,0, 0,0,1};
+      m=separate(bike,*box(1),other,*box(2));CHECK(m&&(*m)[1]>0&&std::fabs((*m)[1]-(3.8+0.45-4.0+0.15))<1e-9);
+      bike.position={0,4.4,10};CHECK(!separate(bike,*box(1),other,*box(2))); }
     if(failures){std::fprintf(stderr,"passenger oracle: %d failures\n",failures);return 1;}
     std::puts("passenger ok");return 0;
 }

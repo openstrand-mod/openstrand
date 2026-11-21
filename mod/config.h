@@ -108,6 +108,13 @@ struct Config {
     bool groupCargo=false;
     bool parkedVehicles=false;   // parked_vehicles: vehicles left for the others through the server, real and drivable there (parked.h)
     bool othersVehicles=false;
+    // rider_pose: a porter riding along (J) gets the game's own riding pose (Is_Vehicle and Vehicle_Type on his own
+    // animation records) and sits in the truck's cab instead of hanging on its side (passenger.h Pose, CabSeat).
+    // Needs partner_vehicle or others_vehicles and the passenger key. Not run live.
+    bool riderPose=false;
+    // vehicle_push: driving into another player's vehicle (it has no collision) moves this porter's own vehicle out of
+    // its box with the game's entity placement (othervehicles.h push). Needs others_vehicles. Not run live.
+    bool vehiclePush=false;
     bool othersCarts=false;
     bool groupEnemies=false;
     bool groupVoidouts=false;    // group_voidouts: opt-in craters through the server, independently of group_enemies
