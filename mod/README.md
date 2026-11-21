@@ -2773,8 +2773,8 @@ build `fake-route-axes.so`), the config in `unit.cpp` (mutant CONFIG_ROUTE).
 
 ## Delivery board in group play
 
-Opt in with `"group_board": true` beside `online_server`, `strand_token`, `game_thread` and `puppet_probe`, without
-`peer`. Each player keeps their own save and orders. P opens the existing server/player page; Next page reaches the
+Opt in with `"group_board": true` beside `online_server`, `strand_notices` with its `strand_token`, `game_thread` and
+`puppet_probe`, without `peer`. Each player keeps their own save and orders. P opens the existing server/player page; Next page reaches the
 delivery board. No new key is assigned. This also enables that page when `server_info` is off. The board uses its own
 worker for GET/POST `…/coop/board`, under the server URL's prefix, with the notice token in `X-Coop-Token`.
 
