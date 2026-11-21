@@ -898,6 +898,7 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
 | `footpaths` | `everyone`, `members`, `nobody`: whose walked paths the others are handed | everyone | nobody | members |
 | `footpath_days` | days a walk stays before it fades, 0 for never (up to 365) | 30 | 30 | 14 |
 | `stats` | `everyone`, `own` | everyone | own | own |
+| `dashboard` | `owner`, `players`, `off` ("Live web dashboard") | owner | owner | owner |
 
 - `join`: recorded and shown, nothing more yet (there are no invitations).
 - `build`: whose uploads are shared. `members` are the players the owner marked (`player-set ... member=yes`); anyone
@@ -1941,3 +1942,68 @@ Tests: `stats_test.cpp` (counters, replay markers, saturation, travel, the route
 `STATS_REPLAY`, `STATS_SATURATE`, `STATS_TRAVEL_GAP`, `STATS_TELEPORT`, `STATS_SAVE`, `STATS_RELAY_HOOK`, `STATS_RELAY_LIKE`,
 `BCAST_STATS_ALONE`. Unknown: whether the presence flags for a vehicle and a private room are set as `stats.cpp` reads
 them in every case, so the walked and driven totals were never compared with what a porter did.
+
+## Live web dashboard
+
+Built and tested without a game; not run live. Open `http://HOST:PORT/PREFIX/dashboard` (omit `PREFIX/` when none is
+configured). The server bundles the page and JavaScript; no CDN, map tiles, game assets or third-party requests.
+Paste a browser token and Connect. The page polls every three seconds, backs off on errors, clears data when access
+ends, and keeps the token only in memory. Disconnect clears it. It makes no changes to the world.
+
+The owner obtains a browser token through a signed call on the server:
+
+```
+coop-world call --key owner.key --port 8089 --prefix SECRET POST dashboard-token
+```
+
+Use the returned `token` in the page's password field. Never put it in a URL. The public owner key alone is not a
+password: signed calls prove possession of its secret half. `GET …/coop/dashboard` also accepts a signed call from
+the owner, for scripts using `coop-world call`. The unauthenticated page and script contain no world data.
+
+The policy `dashboard=owner|players|off` defaults to `owner` in every preset. The owner can set `dashboard=players`
+through `owner/policy` or the stopped server's `policy --set dashboard=players`. Registered players can then mint
+their own browser tokens with a signed `POST …/coop/dashboard-token` (`coop-world call --key player.key …`, the key
+beside their `launcher.ini`); their existing per-player notice token also
+reads the dashboard with `X-Coop-Token`. Under `identity=none`, notice tokens have that mode's existing trust limits:
+anyone with the group's prefix can request one for a player. Use `identity=keys` to establish individual identity.
+Changing to `owner` or `off` takes effect on the next poll. Player browser tokens are revoked by kick/ban. Browser
+tokens expire after 30 minutes unused, or 15 minutes without a read once used; minting a new one replaces that
+player's previous browser token without replacing the game's notice token. Browser tokens are not saved: restart
+requires a new one. Token replies are redacted from `--trace`, and credentials travel in headers, never the URL.
+Use the same protected connection as other server calls (plain HTTP still needs a trusted network or HTTPS proxy).
+
+The page shows:
+
+- Online relay names and fresh positions (at most five seconds old). `map=off` hides positions from everyone,
+  including the owner; a player's `show_others`/friends choice also filters the positions he sees.
+- A coordinate map per game area, using X/Y on the ground and Z up in metres, matching `mapicons` and the relay's
+  conversion. Players are circles, structures squares; hover for names and places. The viewport fits the records.
+  Area IDs are shown as IDs: correspondence to named game regions is **unknown**. This is a coordinate plot without
+  terrain or facility artwork. Players whose relay has no place still appear in the online list.
+- Structures: kind, builder's public name, area, place, likes and last reported upgrade level. Position decoding is
+  the same `px/py/pz / 10^exp` as the world's object selection. Levels come from `coop/events`' `level` records using
+  the mod's 52-bit online-ID hash; no report means **unknown**, including a structure first seen already upgraded.
+  The owner sees held/kept records too; players see only structures that the world may hand them. At most 2000
+  structures are returned, with a truncation notice.
+- Up to 200 recent unexpired world events, newest first, with public player names, kind, key, value and time:
+  MULE downs, camps, gazers, rain, levels and orders (and replay events when present). Enemy and cargo rules filter
+  their respective event kinds as they do for games. Up to 200 chat lines appear only with `chat=on`.
+- TCP connections and a snapshot of relay players, linked players, received/forwarded datagrams, frames, frame
+  bytes and rate drops. The relay thread publishes these counters every quarter second; the HTTP thread never
+  reads the relay's mutable state directly.
+
+Only explicit display fields leave this API: no account keys, Steam IDs, addresses, raw uploads, sessions or other
+players' credentials. The page inserts text as text, never HTML. Responses disable caching, sniffing, referrers and
+framing, with a same-origin content policy. Both assets and data pass through the existing connection/request
+limits; no CORS access is enabled. Dashboard requests count as server activity for `--idle-exit`.
+
+Game-free checks: `make -j2 test` includes `dashboard_test.cpp`, its access/privacy mutants in `test_mutants.py`, and
+`test_dashboard.py` over real sockets (assets and headers, signed owner, tokens, health, trace redaction and 429s).
+`test_dashboard_ui.js` runs the page's script under Node with a stand-in document (polling, text safety, map axes,
+disconnect and access loss, without a browser); `make test` runs it when `node` is installed and says so when it is not.
+Live check for the caller: connect two players on their own saves; mint browser tokens; move them in one area and
+then change area. Compare plotted X/Y/Z and area to the mod/relay state, and verify a player disappears five seconds
+after losing position updates. Build and upgrade a structure, give likes, down a MULE, trigger a camp/gazer/rain
+update, take an order and send a chat line; compare the page with server records and each game's state. Toggle
+`map`, `chat` and `dashboard` on the running server and kick a player: the next poll must hide the corresponding
+data or clear/refuse the page. No game or browser rendering check has established those live paths yet.
