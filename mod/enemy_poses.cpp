@@ -69,11 +69,11 @@ std::vector<Move> Corrector::decide(const std::vector<enemies::Mule>& mules,cons
     return decide(mules,fresh?shown->enemies.poses.data():nullptr,fresh?shown->enemies.count:0,porter,now,pull,steered,steer,SnapM,SteerSnapM);
 }
 std::vector<Move> Corrector::decide(const std::vector<enemies::Mule>& mules,const std::vector<ds::EnemyPose>& poses,const std::array<double,3>& porter,uint64_t now,bool pull,
-                                  const std::map<uint64_t,uint64_t>* steered,std::vector<Move>* steer,double snapM,double steerSnapM){
-    return decide(mules,poses.data(),poses.size(),porter,now,pull,steered,steer,snapM,steerSnapM);
+                                  const std::map<uint64_t,uint64_t>* steered,std::vector<Move>* steer,double snapM,double steerSnapM,const std::function<bool(const Move&)>& canSnap){
+    return decide(mules,poses.data(),poses.size(),porter,now,pull,steered,steer,snapM,steerSnapM,canSnap);
 }
 std::vector<Move> Corrector::decide(const std::vector<enemies::Mule>& mules,const ds::EnemyPose* poses,size_t count,const std::array<double,3>& porter,uint64_t now,bool pull,
-                                  const std::map<uint64_t,uint64_t>* steered,std::vector<Move>* steer,double snapM,double steerSnapM){
+                                  const std::map<uint64_t,uint64_t>* steered,std::vector<Move>* steer,double snapM,double steerSnapM,const std::function<bool(const Move&)>& canSnap){
     std::vector<Move> out;if(steer)steer->clear();std::map<uint64_t,Seen> next;
     for(auto& m:mules){
         uint64_t k=enemies::key(m.uuid);if(!k||!finite(m.position))continue;
@@ -118,9 +118,11 @@ std::vector<Move> Corrector::decide(const std::vector<enemies::Mule>& mules,cons
         if(error<DeadbandM){keep(false);continue;}
 #endif
         Move mv;mv.address=m.address;mv.key=k;mv.error=error;mv.from=m.position;mv.stuck=s.stuck;
+        mv.position=h->position;mv.heading=h->heading;
         if(m.lod!=2){
             // No body in this game: nobody sees the move, the actor's transform is simply set.
             keep(false);
+            if(canSnap&&!canSnap(mv))continue;
 #ifndef MUTANT_ENEMYPOS_COOLDOWN
             if(s.movedAt&&now<s.movedAt+std::max(UnseenCooldownMs,stuckMs))continue;
 #endif
@@ -142,6 +144,8 @@ std::vector<Move> Corrector::decide(const std::vector<enemies::Mule>& mules,cons
         if(steering)snapFrom=MaxErrorM*2;
 #endif
         if(error>=snapFrom){
+            // Keep steering while a group-play teleport would be visible. Do not consume the cooldown or budget.
+            if(canSnap&&!canSnap(mv)){keep(false);continue;}
             if(!s.wasFar){s.wasFar=true;s.farSince=now;}
             keep(true);
 #ifndef MUTANT_ENEMYPOS_HOLD

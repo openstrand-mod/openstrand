@@ -19,6 +19,7 @@
 // No game, socket or clock here: the mod hands in what it heard, its sample of MULEs (enemyposes::Sampler) and its
 // porter's place, and does what the plan says. Herd is a game without the game for the fake world's tests.
 #include "enemies.h"
+#include "enemy_poses.h"
 #include "../core/broadcast_client.h"
 #include "../core/core.h"
 #include <array>
@@ -35,7 +36,9 @@ constexpr uint64_t SendMs=500;          // a holder's STEER at most this often (
 constexpr uint64_t ClaimStaleMs=1500;   // a holder silent this long holds nothing (three STEERs lost)
 constexpr uint64_t PoseStaleMs=1000;    // a holder's poses older than this move nothing (ds::EnemyStaleMs)
 constexpr double HandoffM=15;           // a game takes a held group only when this much nearer its centre than the holder
-constexpr double SnapM=15;              // a MULE with a body is teleported from this error; below it, it walks there
+constexpr double SnapM=7;               // over four seconds at 1.5 m/s walking; snap only out of view
+constexpr double PredictMps=6,WalkLagMaxS=1,LeadMaxM=8;
+constexpr double SnapFarM=60,ViewCos=0.2588190451,ViewMarginM=2; // 75 degree half-cone, padded for body/turns
 using Cell=std::pair<int32_t,int32_t>;
 // The flat distance from a place (the game's axes) to a cell's centre, in decimetres as the wire carries it.
 uint16_t decimetres(const std::array<double,3>& at,const Cell&);
@@ -47,6 +50,8 @@ struct Plan {
     std::vector<ds::EnemyPose> follow;        // where the holders have the MULEs of the groups held elsewhere (game axes)
     std::map<Cell,uint64_t> following;        // group -> the holder followed
     std::vector<Cell> taken,released,lost;    // what changed at this look
+    struct Motion {std::array<double,3> velocity{};uint64_t ageMs=0;};
+    std::map<uint64_t,Motion> motion;         // last two poses of this holder, never a different authority
 };
 class Authority {
 public:
@@ -60,13 +65,24 @@ public:
     size_t held() const {return held_.size();}
     const Counters& counters() const {return counters_;}
 private:
-    struct Claim { uint16_t distance=0; uint64_t at=0; std::vector<bc::SteerPose> poses; };
+    struct Claim { uint16_t distance=0; uint64_t at=0; std::vector<bc::SteerPose> poses; std::map<uint64_t,std::array<double,3>> velocity; };
     std::map<Cell,std::map<uint64_t,Claim>> claims_;   // group -> holder -> what it said last
     std::set<Cell> held_;Counters counters_;
 };
 // The core's pose of a MULE as the wire carries it, and back.
 bc::SteerPose wire(const ds::EnemyPose&);
 ds::EnemyPose pose(const bc::SteerPose&);
+struct View {std::array<double,3> at{},forward{};}; // camera axes, not the porter's facing
+bool hidden(const View&,const std::array<double,3>&);
+// Group-only policy around the shared Corrector: snaps land at the reported pose; walking leads it.
+class Follower {
+public:
+    std::vector<enemyposes::Move> decide(const std::vector<enemies::Mule>&,const Plan&,const std::array<double,3>& porter,
+        uint64_t now,const std::map<uint64_t,uint64_t>& steered,std::vector<enemyposes::Move>& steer,const std::optional<View>&);
+    void forget(){corrector_.forget();}
+private:
+    enemyposes::Corrector corrector_;
+};
 // A game without the game (the fake world): MULEs at places, the forced destination walked at WalkMps, the teleport.
 class Herd {
 public:
