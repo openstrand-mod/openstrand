@@ -27,7 +27,7 @@
 namespace launcher::strand {
 namespace {
 constexpr size_t MaxAnswer=16u*1024*1024;
-constexpr size_t MaxSettings=64;   // a policy's settings at most (the server lists 34 now; room for more rules)
+constexpr size_t MaxSettings=64;   // a policy's settings at most (the server lists 35 now; room for more rules)
 bool oneOf(const std::string& s,std::initializer_list<const char*> allowed){for(auto a:allowed)if(s==a)return true;return false;}
 [[noreturn]] void bad(const char* why){throw std::runtime_error(std::string("policy: ")+why);}
 bool plain(const std::string& s){for(unsigned char c:s)if(c<0x20||c==0x7f)return false;return true;}

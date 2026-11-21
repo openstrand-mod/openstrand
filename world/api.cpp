@@ -50,6 +50,8 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
     if(key=="cargo")return value=="on"?"Cargo one player sets down here, and the vehicles he leaves, lie there for the others until someone takes them.":"Cargo and vehicles stay in the world of whoever left them.";
     if(key=="lockers")return value=="on"?"What one player leaves in a facility's shared locker is there for the others; the first who takes it has it, and its owner gets a like.":
                              "What you leave in a shared locker stays in your own world.";
+    if(key=="contracts")return value=="on"?"Players you have a strand contract with (made in the game): their structures, signs, locker cases and lost cargo come first in what your game is handed.":
+                               "Strand contracts are kept, but what your game is handed does not depend on them.";
     if(key=="stats")return value=="everyone"?"Players can see each other's server statistics.":"Each player sees only their own server statistics.";
     if(key=="chat")return value=="on"?"Players can talk here with text chat (Y in the game).":"Text chat is off on this server.";
     if(key=="dashboard")return value=="players"?"Players may read the web dashboard.":value=="off"?"The web dashboard is off.":"Only the owner may read the web dashboard.";
@@ -199,6 +201,16 @@ json::Value World::apiFriends(const std::string& key) const {
         Value v=Value::object();v.set("key",f);v.set("id",playerId(f));identity::PublicKey k{};v.set("short",identity::keyOf(f,k)?identity::shortText(k):std::string());
         auto them=players_.find(f);v.set("known",them!=players_.end());v.set("name",them!=players_.end()?them->second.name:std::string());list.push(v);}
     out.set("friends",list);return out;
+}
+json::Value World::apiContracts(const std::string& key) const {
+    std::lock_guard<std::mutex> g(lock_);
+    auto found=players_.find(key);const Player* p=found==players_.end()?nullptr:&found->second;
+    Value out=Value::object();out.set("format",1);out.set("player",playerId(key));out.set("known",p!=nullptr);
+    out.set("on",policy_.contracts=="on");out.set("most",int64_t(contracts::PerPlayer));
+    Value list=Value::array();
+    if(p)for(auto& e:contracts_.of(p->id)){
+        Value v=Value::object();v.set("id",e.id);const Player* them=playerById(e.id);v.set("name",them?them->name:std::string());v.set("since",e.since);list.push(v);}
+    out.set("contracts",list);return out;
 }
 void World::apiSetFriends(const std::string& key,const std::vector<std::string>& add,const std::vector<std::string>& remove,const std::string& show){
     if(!oneOf(show,{"","everyone","friends","nobody","default"}))bad("show_others is everyone, friends, nobody or default");
@@ -850,7 +862,7 @@ Reply launcherApi(World& w,const std::string& method,const std::string& call,con
     if(call.compare(0,6,"owner/")==0)return ownerApi(w,method,call.substr(6),text,signer);
     const bool friends=call=="friends";   // GET reads the list, POST changes it
     // notice-token is taken as a change is: for any player under identity none, signed by its player under keys.
-    const bool read=call=="policy"||call=="me"||call=="mine"||(friends&&method=="GET"),change=call=="choices"||call=="offer"||call=="withdraw"||call=="notice-token"||call=="collection"||call=="import"||(friends&&method!="GET"),pass=call=="ticket"||call=="relay-token";
+    const bool read=call=="policy"||call=="me"||call=="mine"||call=="contracts"||(friends&&method=="GET"),change=call=="choices"||call=="offer"||call=="withdraw"||call=="notice-token"||call=="collection"||call=="import"||(friends&&method!="GET"),pass=call=="ticket"||call=="relay-token";
 #ifndef MUTANT_API_METHOD
     if((read&&method!="GET")||((change||pass)&&method!="POST")||(!read&&!change&&!pass))return answer(404,"not found");   // a change is never a GET
 #else
@@ -892,7 +904,7 @@ Reply launcherApi(World& w,const std::string& method,const std::string& call,con
 #endif
         if(int r=actor(player))return refusal(r);
         if(barred(player))return answer(403,"this player is banned from this server");
-        return ok(call=="me"?w.apiMe(player):friends?w.apiFriends(player):w.apiMine(player));}
+        return ok(call=="me"?w.apiMe(player):friends?w.apiFriends(player):call=="contracts"?w.apiContracts(player):w.apiMine(player));}
     if(collect){
         // Collections (../docs/COLLECTIONS.md). collection: {"player":KEY,"objects":[ID,...]} or {"player":KEY,"near":METRES},
         // optional "name"; import: {"player":KEY,"collection":TEXT,"place":"here|original"}. Both: optional "relay_id"

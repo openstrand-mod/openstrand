@@ -131,7 +131,8 @@ inline json::Value response(const Mission& m){
 // What a game asks with findMissions (OTGCFindMissionsBody): its pots (`qids`) or else its area (`areaId`), how many
 // (`limit`), the players it prefers (`targetIds`, its strand contracts) and how strongly (`targetRate`, percent), and per
 // pot at most `lpb` cases, `mlpp` order missions (Dynamic, Static) and `plpp` others (Private and the rest). 0 is no cap.
-struct Ask { std::vector<int64_t> qids;int64_t area=-1,limit=0,targetRate=0,lpb=0,mlpp=0,plpp=0;std::set<std::string> targets; };
+// `contracts` is not the game's: the asker's strand contracts as the server keeps them (README "Strand contracts").
+struct Ask { std::vector<int64_t> qids;int64_t area=-1,limit=0,targetRate=0,lpb=0,mlpp=0,plpp=0;std::set<std::string> targets,contracts; };
 inline std::string readAsk(const json::Value& in,Ask& a){
     using detail::whole;
     if(!in.isObject())return "the body is an object";
@@ -151,8 +152,8 @@ inline std::string readAsk(const json::Value& in,Ask& a){
 inline bool orderMission(const Mission& m){return m.omt=="Dynamic"||m.omt=="Static";}
 // Which missions a game is handed: another player's lost cargo (`candidates`: those the policy shares, chosen by the
 // World), still there for anyone to take (Available, nobody working on it), not a crate already shared as cargo, in one
-// of the asked pots (in the asked area when it names no pot). Its strand contracts' first when it gives a rate, then the
-// newest; the caps per pot and in all applied in that order. The same answer for the same missions every time.
+// of the asked pots (in the asked area when it names no pot). The server's record of his strand contracts first, then
+// the game's own targets when it gives a rate, then the newest; the caps per pot and in all applied in that order. The same answer for the same missions every time.
 inline std::vector<const Mission*> pick(const std::string& asker,const Ask& a,const std::vector<const Mission*>& candidates,int64_t now){
     std::vector<const Mission*> fit;
     std::set<int64_t> pots(a.qids.begin(),a.qids.end());
@@ -180,6 +181,8 @@ inline std::vector<const Mission*> pick(const std::string& asker,const Ask& a,co
         fit.push_back(m);}
     const bool prefer=a.targetRate>0&&!a.targets.empty();
     std::sort(fit.begin(),fit.end(),[&](const Mission* x,const Mission* y){
+        const bool cx=a.contracts.count(x->creator)>0,cy=a.contracts.count(y->creator)>0;
+        if(cx!=cy)return cx;
         const bool tx=prefer&&a.targets.count(x->creator),ty=prefer&&a.targets.count(y->creator);
         if(tx!=ty)return tx;
 #ifndef MUTANT_LOST_ORDER

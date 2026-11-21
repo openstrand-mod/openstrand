@@ -303,6 +303,10 @@ int main(int argc,char** argv) {
                         edit("\"key\":\"offer_builds\"","\"key\":\"offer_new\""),edit("Open to anyone.","Open\\u0007"),edit("\"value\":\"ask\"","\"value\":\"maybe\""),
                         edit("\"players\":{\"count\":2","\"players\":{\"count\":\"2\""),std::string("[]"),std::string("not json"),std::string()})
             rejects([&]{st::parsePolicy(wrong);});
+        {   // A server with more rules than before (coop-world has 33 since strand contracts) is read; more than 64 is refused.
+            auto many=[&](int n){std::string x=doc.substr(0,doc.size()-2);for(int i=0;i<n;++i)x+=R"(,{"key":"k)"+std::to_string(i)+R"(","value":"on","preset":"on","text":"A rule."})";return x+"]}";};
+            check(st::parsePolicy(many(60)).settings.size()==64,"64 settings: read");
+            rejects([&]{st::parsePolicy(many(61));});}
         // Kept per server: two servers, two sets of choices; the launcher's own settings untouched; another server
         // starts from its defaults.
         std::string ini="[launcher]\nname=Porter\nplayer_id=78\n";
