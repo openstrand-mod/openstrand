@@ -1,0 +1,244 @@
+#pragma once
+// Story bosses fought together in group play (opt-in `group_bosses`; README.md, "Story bosses together").
+//
+// Each player fights the story boss in his own save and story; the mod never spawns a story boss into a bystander's
+// game and never ends a scripted boss with a catcher command. When players near each other on the broadcast relay are
+// in the same understood story boss fight (BossBattle set, not a private-room replay), they elect one authoritative
+// owner (nearest to the boss, with hysteresis hand-off and automatic takeover if the owner dies or leaves) over the
+// relay's fight channel using FightInfo::kind 110..114 only:
+//   110  StoryBossCatcher (BT story catcher: octopus / quad / ghost under BossBattle)
+//   111  StoryBossWhale   (BT story whale: catcher type 2 under BossBattle)
+//   112  StoryBossTitan   (BT story titan: catcher type 3 under BossBattle)
+//   113  StoryBossHiggs   (human story boss: Higgs)
+//   114  StoryBossCliff   (human story boss: Cliff)
+//
+// Other players' hits are sent to the owner as cumulative damage events (format 111) and applied incrementally to the
+// owner's boss (never below Floor, never healing). The owner's authoritative health (format 110) is mirrored back to
+// participants with a rate (MirrorEveryMs) and a threshold (MirrorThreshold), updating each participant's baseline so
+// mirrored drops are never echoed back as local damage. When a story boss type is not understood (for example, a human
+// boss whose entity health reader is not yet verified for this build, or an unknown catcher type), the mod refuses
+// safely, logs why, writes nothing and leaves the player to fight alone.
+#include "bts.h"
+#include "../core/broadcast_client.h"
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+namespace mod::storyboss {
+constexpr uint8_t StateFormat=110,ReportFormat=111;
+constexpr size_t MaxParts=8;
+constexpr uint16_t BossRange=300;
+constexpr float Floor=0.05f;               // percent: never write 0 (a catcher written to 0 cannot die)
+constexpr float DamageThreshold=0.05f;     // percent: minimum damage step counted/applied
+constexpr float MirrorThreshold=0.25f;     // percent: minimum delta written when mirroring owner's health
+constexpr uint64_t StateEveryMs=250,StateKeepMs=1000;
+constexpr uint64_t ReportEveryMs=250,ReportAgainMs=1000;
+constexpr uint64_t MirrorEveryMs=200;
+constexpr uint64_t ElectionBaseMs=200,ElectionMaxMs=1500;
+constexpr double HandOffMarginMetres=15.0;
+constexpr uint64_t HandOffHoldMs=2000,HandOffCooldownMs=5000,HandOffLingerMs=250,VisitorFreshMs=2500;
+constexpr uint64_t RejoinQuietMs=3000;
+constexpr double UnknownDistance=-1.0;
+
+const char* kindName(uint8_t kind);
+// Maps a catcher type (0 octopus, 1 quad, 2 whale, 3 titan, 4 ghost) to a story boss kind (110..112), or 0 if unknown.
+uint8_t catcherStoryKind(uint8_t catcherType);
+
+enum class Phase : uint8_t { Running=1, Defeated=2, HandOff=3 };
+// Authoritative owner state (POST payload, format 110):
+//   0 u8 format(110) | 1 u8 phase(1..3) | 2 u8 bossKind(110..114) | 3 u8 nParts(1..8)
+//   4 u8 flags(bit 0: hasStagger) | 5 u8 reserved(0) | 6 u16 ownerDistanceDm(65535=unknown)
+//   8 u64 handOffTo(nonzero iff phase==HandOff) | 16 nParts*u16 lives(pct*100) | [nParts*u16 stagger(pct*100)]
+struct State {
+    Phase phase=Phase::Running;
+    uint8_t kind=0;
+    double ownerDistance=UnknownDistance;
+    uint64_t handOffTo=0;
+    std::vector<float> lives;
+    std::vector<float> stagger;            // empty unless hasStagger
+};
+std::vector<uint8_t> encode(const State&);
+std::optional<State> decodeState(const std::vector<uint8_t>&);
+
+// Participant damage report (POST payload, format 111):
+//   0 u8 format(111) | 1 u8 bossKind(110..114) | 2 u8 nParts(1..8) | 3 u8 flags(bit 0: hasStagger, bit 1: alive)
+//   4 u16 distanceDm(65535=unknown) | 6 u16 reserved(0)
+//   8 nParts*u32 cumulativeDamage(pct*1000) | [nParts*u32 cumulativeStagger(pct*1000)]
+struct Report {
+    uint8_t kind=0;
+    bool alive=true;
+    double distance=UnknownDistance;
+    std::vector<float> damage;
+    std::vector<float> stagger;            // empty unless hasStagger
+    bool operator==(const Report&) const;
+};
+std::vector<uint8_t> encode(const Report&);
+std::optional<Report> decodeReport(const std::vector<uint8_t>&);
+
+struct Part {
+    uint64_t address=0;                    // health address (for BT catchers: component+0x13c)
+    float percent=100.f;                   // current life in percent (0..100)
+    bool hasStagger=false;
+    float stagger=0.f;                     // stagger gauge in percent (0..100, higher = more staggered)
+    uint8_t catcherType=0;                 // BT catcher type (0..4) when kind is 110..112
+};
+
+// One look at this game.
+struct Local {
+    bool inBoss=false;                     // BossBattle game-state flag is set
+    bool isReplay=false;                   // fact 12: private-room Boss Battle replay (left to group_replays)
+    bool understood=false;                 // boss kind and health entity are recognised and verified
+    uint8_t kind=0;                        // 110..114 when recognised, 0 otherwise
+    std::string refusalReason;             // non-empty when inBoss && !understood
+    std::vector<Part> parts;               // boss parts in deterministic order
+    bool available=false;                  // porter readable, not loading/cutscene
+    bool dead=false;
+    bool defeated=false;                   // AfterBeatBoss flag rose
+    std::array<double,3> at{};             // porter position in core/relay axes (metres)
+    uint32_t area=0;
+    double bossDistance=UnknownDistance;   // metres from porter to boss (UnknownDistance if unreadable)
+    bool hasBossPos=false;
+    std::array<double,3> bossPos{};        // boss position in core/relay axes, when known
+};
+
+struct Api {
+    std::function<void(const Part&,float percent)> hurt;
+    std::function<void(const Part&,float stagger)> setStagger;
+};
+
+struct Settings {
+    uint8_t most=9;                        // max participants (1..32, default 9: ten Sams)
+};
+
+struct Counters {
+    uint64_t hosted=0,joined=0,released=0,states=0,reports=0;
+    uint64_t statesTaken=0,reportsTaken=0,damageApplied=0,staggerApplied=0,writes=0,mirrorWrites=0;
+    uint64_t mirrorSkippedRate=0,mirrorSkippedThreshold=0;
+    uint64_t handOffsSent=0,handOffsTaken=0,merges=0,refusedUnknown=0,kindMismatch=0,malformed=0;
+};
+
+enum class Role : uint8_t { None, Owner, Visitor };
+
+class StoryBoss {
+public:
+    StoryBoss(Settings,Api,std::function<void(const std::string&)> log);
+    void tick(const Local&,ds::broadcast::Client&,uint64_t now);
+    Role role() const {return role_;}
+    uint64_t owner() const {return owner_;}
+    uint32_t fight() const {return fight_;}
+    uint8_t kind() const {return kind_;}
+    bool joined() const {return role_==Role::Visitor&&joined_;}
+    const Counters& counters() const {return counters_;}
+    std::vector<std::string> takeNotices();
+private:
+    void resetAll(ds::broadcast::Client&,const char* why,bool tellServer,uint64_t now,bool quiet);
+    void handleNews(const Local&,ds::broadcast::Client&,uint64_t now);
+    void handleReport(const ds::broadcast::FightNews&,const Local&,uint64_t now);
+    void applyMirrored(const State&,const Local&,uint64_t now,bool force);
+    void ownerTick(const Local&,ds::broadcast::Client&,uint64_t now);
+    void visitorTick(const Local&,ds::broadcast::Client&,uint64_t now);
+    void idleTick(const Local&,ds::broadcast::Client&,uint64_t now);
+    void becomeOwner(const Local&,ds::broadcast::Client&,uint64_t now,const char* why);
+    void becomeVisitor(uint64_t ownerId,uint32_t fightId,const Local&,ds::broadcast::Client&,uint64_t now);
+    void postState(Phase,uint64_t handOffTo,const Local&,ds::broadcast::Client&,uint64_t now);
+    void refuseUnknown(const Local&,ds::broadcast::Client&,uint64_t now);
+    bool offerBeatsUs(const ds::broadcast::Offer&,const Local&,uint64_t selfId) const;
+    uint64_t electionDelay(const Local&,uint64_t selfId) const;
+
+    Settings settings_;
+    Api api_;
+    std::function<void(const std::string&)> log_;
+    Counters counters_;
+    std::vector<std::string> notices_;
+
+    Role role_=Role::None;
+    uint64_t owner_=0;
+    uint32_t fight_=0,nextFight_=0;
+    uint8_t kind_=0;
+    std::vector<Part> parts_;
+    bool refusedNoted_=false;
+    std::string lastRefusal_;
+    bool offTold_=false;
+    uint8_t visitorsTold_=0;
+
+    // Election / hand-off coordination.
+    uint64_t waitingSince_=0;
+    bool becomeOwnerNow_=false;
+    uint64_t handOffTarget_=0;
+    uint64_t handOffTargetUntil_=0;
+    std::map<std::pair<uint64_t,uint32_t>,uint64_t> leftAt_;
+
+    // Owner state.
+    ds::broadcast::FightInfo info_{};
+    uint64_t ownedSince_=0,stateAt_=0;
+    std::vector<float> postedLives_;
+    struct VisitorInfo {
+        std::vector<float> damage;
+        std::vector<float> stagger;
+        double distance=UnknownDistance;
+        bool alive=true;
+        uint64_t lastHeardAt=0;
+    };
+    std::map<uint64_t,VisitorInfo> visitors_;
+    uint64_t handOffCandidateId_=0,handOffCandidateSince_=0;
+    bool handingOff_=false;
+    uint64_t handOffSentAt_=0,handOffSentTo_=0;
+
+    // Visitor state.
+    bool joined_=false,sentOnce_=false;
+    std::vector<float> lastLives_,lastStagger_;
+    Report mine_,sent_;
+    std::pair<uint64_t,uint32_t> lastVisit_{0,0};
+    Report lastMine_;
+    uint64_t reportAt_=0,lastMirrorAt_=0;
+    bool mirroredOnce_=false;
+    std::optional<State> pendingMirror_;
+};
+
+// Native game reader for story bosses (game_offsets.md, "Story bosses in group play").
+// Reads BT story bosses from the catcher manager (0x7bee060) + entity world pose (+0xc8) when BossBattle (bit 15) is
+// set and not a private-room replay. Safely reports understood=false for human bosses (Higgs/Cliff) or unrecognised
+// BossBattle states whose entity health reader is not yet verified for build 13300582.
+struct CatcherDetail {
+    bts::Catcher catcher;
+    bool hasPos=false;
+    std::array<double,3> pos{};            // core/relay axes (game x, game z, game y)
+};
+std::vector<CatcherDetail> readStoryCatchers(const discovery::Sampler&,uint64_t base);
+std::string actorUnitsSummary(const discovery::Sampler&,uint64_t base);
+Local readLocal(const discovery::Sampler&,uint64_t base,const std::array<double,3>& porterAt,uint32_t area,
+                bool available,bool dead,bool isReplay,uint64_t uiFlags,bool uiFlagsKnown);
+
+// Game-free test sandbox representing one game's story boss fight (BT, human, or unknown).
+class Sandbox {
+public:
+    void start(uint8_t kind,size_t parts=1,bool understood=true,bool hasStagger=false,const std::string& reason="");
+    void startUnknown(const std::string& reason="unrecognised BossBattle state");
+    void hit(size_t part,float percent);
+    void addStagger(size_t part,float percent);
+    void end(bool defeated=true);
+    void setBossPos(const std::array<double,3>& pos);
+    void clearBossPos();
+    bool dead=false,isReplay=false;
+    uint32_t area=0;
+    Local local(const std::array<double,3>& porterAt,bool available=true) const;
+    Api api(std::function<uint64_t()> nowFn=nullptr);
+
+    bool active() const {return active_;}
+    bool defeated() const {return defeated_;}
+    uint8_t kind() const {return kind_;}
+    const std::vector<float>& lives() const {return lives_;}
+    const std::vector<float>& staggers() const {return staggers_;}
+    uint64_t writes=0,staggerWrites=0,unkillable=0,heals=0;
+    std::vector<uint64_t> writeTimes;
+private:
+    bool active_=false,understood_=false,defeated_=false,hasStagger_=false,hasBossPos_=false;
+    uint8_t kind_=0;
+    std::string reason_;
+    std::array<double,3> bossPos_{};
+    std::vector<float> lives_,staggers_;
+};
+}

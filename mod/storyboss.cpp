@@ -1,0 +1,757 @@
+#include "storyboss.h"
+#include "ui.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <sstream>
+namespace mod::storyboss {
+namespace bc=ds::broadcast;
+namespace {
+using ds::relay::detail::put;
+using ds::relay::detail::get;
+constexpr uint16_t UnknownDm=0xffffu;
+std::string pct(float v){char b[32];std::snprintf(b,sizeof b,"%.2f",double(v));return b;}
+std::string distText(double d){if(d<0)return "unknown";char b[32];std::snprintf(b,sizeof b,"%.1f m",d);return b;}
+uint16_t encodeDm(double m){
+    if(!(m>=0)||!std::isfinite(m))return UnknownDm;
+    double dm=std::round(m*10.0);
+    return dm>=65534.0?uint16_t(65534u):uint16_t(dm);
+}
+double decodeDm(uint16_t dm){return dm==UnknownDm?UnknownDistance:double(dm)/10.0;}
+double dist3(const std::array<double,3>& a,const std::array<double,3>& b){
+    double d=0;for(unsigned i=0;i<3;++i)d+=(a[i]-b[i])*(a[i]-b[i]);return std::sqrt(d);
+}
+}
+
+const char* kindName(uint8_t k){
+    switch(k){
+    case bc::StoryBossCatcher:return "BT Catcher";
+    case bc::StoryBossWhale:return "BT Whale";
+    case bc::StoryBossTitan:return "BT Titan";
+    case bc::StoryBossHiggs:return "Higgs";
+    case bc::StoryBossCliff:return "Cliff";
+    default:return "unknown";
+    }
+}
+
+uint8_t catcherStoryKind(uint8_t t){
+    if(t==2)return bc::StoryBossWhale;
+    if(t==3)return bc::StoryBossTitan;
+    if(t==0||t==1||t==4)return bc::StoryBossCatcher;
+    return 0;
+}
+
+std::vector<uint8_t> encode(const State& s){
+    std::vector<uint8_t> b;
+    if(!bc::storyBossFightKind(s.kind)||s.lives.empty()||s.lives.size()>MaxParts)return b;
+    if(s.phase!=Phase::Running&&s.phase!=Phase::Defeated&&s.phase!=Phase::HandOff)return b;
+    if((s.phase==Phase::HandOff)!=(s.handOffTo!=0))return b;
+    const bool hasStagger=!s.stagger.empty();
+    if(hasStagger&&s.stagger.size()!=s.lives.size())return b;
+    b.reserve(16+2*s.lives.size()*(hasStagger?2:1));
+    b.push_back(StateFormat);
+    b.push_back(uint8_t(s.phase));
+    b.push_back(s.kind);
+    b.push_back(uint8_t(s.lives.size()));
+    b.push_back(hasStagger?1u:0u);
+    b.push_back(0);
+    put(b,encodeDm(s.ownerDistance),2);
+    put(b,s.handOffTo,8);
+    for(float l:s.lives)put(b,uint16_t(std::lround(std::clamp(std::isfinite(l)?l:0.f,0.f,100.f)*100.f)),2);
+    if(hasStagger)for(float g:s.stagger)put(b,uint16_t(std::lround(std::clamp(std::isfinite(g)?g:0.f,0.f,100.f)*100.f)),2);
+    return b;
+}
+
+std::optional<State> decodeState(const std::vector<uint8_t>& b){
+    if(b.size()<16||b[0]!=StateFormat)return std::nullopt;
+    if(b[1]<1||b[1]>3||!bc::storyBossFightKind(b[2]))return std::nullopt;
+    const size_t n=b[3];if(n<1||n>MaxParts)return std::nullopt;
+    const uint8_t flags=b[4];if((flags&~1u)||b[5])return std::nullopt;
+    const bool hasStagger=(flags&1u)!=0;
+    const size_t expected=16+2*n*(hasStagger?2:1);
+    if(b.size()!=expected)return std::nullopt;
+    State s;
+    s.phase=Phase(b[1]);s.kind=b[2];
+    s.ownerDistance=decodeDm(uint16_t(get(b.data()+6,2)));
+    s.handOffTo=get(b.data()+8,8);
+    if((s.phase==Phase::HandOff)!=(s.handOffTo!=0))return std::nullopt;
+    size_t o=16;
+    s.lives.reserve(n);
+    for(size_t i=0;i<n;++i,o+=2){auto v=get(b.data()+o,2);if(v>10000)return std::nullopt;s.lives.push_back(float(v)/100.f);}
+    if(hasStagger){
+        s.stagger.reserve(n);
+        for(size_t i=0;i<n;++i,o+=2){auto v=get(b.data()+o,2);if(v>10000)return std::nullopt;s.stagger.push_back(float(v)/100.f);}
+    }
+    return s;
+}
+
+bool Report::operator==(const Report& o) const {
+    return kind==o.kind&&alive==o.alive&&encodeDm(distance)==encodeDm(o.distance)&&damage==o.damage&&stagger==o.stagger;
+}
+
+std::vector<uint8_t> encode(const Report& r){
+    std::vector<uint8_t> b;
+    if(!bc::storyBossFightKind(r.kind)||r.damage.empty()||r.damage.size()>MaxParts)return b;
+    const bool hasStagger=!r.stagger.empty();
+    if(hasStagger&&r.stagger.size()!=r.damage.size())return b;
+    b.reserve(8+4*r.damage.size()*(hasStagger?2:1));
+    b.push_back(ReportFormat);
+    b.push_back(r.kind);
+    b.push_back(uint8_t(r.damage.size()));
+    b.push_back(uint8_t((hasStagger?1u:0u)|(r.alive?2u:0u)));
+    put(b,encodeDm(r.distance),2);
+    put(b,0,2);
+    for(float d:r.damage)put(b,uint32_t(std::lround(std::clamp(std::isfinite(d)?d:0.f,0.f,1000000.f)*1000.f)),4);
+    if(hasStagger)for(float g:r.stagger)put(b,uint32_t(std::lround(std::clamp(std::isfinite(g)?g:0.f,0.f,1000000.f)*1000.f)),4);
+    return b;
+}
+
+std::optional<Report> decodeReport(const std::vector<uint8_t>& b){
+    if(b.size()<8||b[0]!=ReportFormat||!bc::storyBossFightKind(b[1]))return std::nullopt;
+    const size_t n=b[2];if(n<1||n>MaxParts)return std::nullopt;
+    const uint8_t flags=b[3];if(flags&~3u)return std::nullopt;
+    if(get(b.data()+6,2))return std::nullopt;
+    const bool hasStagger=(flags&1u)!=0;
+    const size_t expected=8+4*n*(hasStagger?2:1);
+    if(b.size()!=expected)return std::nullopt;
+    Report r;r.kind=b[1];r.alive=(flags&2u)!=0;
+    r.distance=decodeDm(uint16_t(get(b.data()+4,2)));
+    size_t o=8;
+    r.damage.reserve(n);
+    for(size_t i=0;i<n;++i,o+=4){auto v=get(b.data()+o,4);if(v>1000000000u)return std::nullopt;r.damage.push_back(float(v)/1000.f);}
+    if(hasStagger){
+        r.stagger.reserve(n);
+        for(size_t i=0;i<n;++i,o+=4){auto v=get(b.data()+o,4);if(v>1000000000u)return std::nullopt;r.stagger.push_back(float(v)/1000.f);}
+    }
+    return r;
+}
+
+// ---- StoryBoss state machine -----------------------------------------------------------------------------------------
+StoryBoss::StoryBoss(Settings s,Api a,std::function<void(const std::string&)> log)
+    :settings_(s),api_(std::move(a)),log_(log?std::move(log):[](const std::string&){}){
+    settings_.most=uint8_t(std::clamp<unsigned>(settings_.most,1,bc::FightVisitorsMax));
+}
+
+std::vector<std::string> StoryBoss::takeNotices(){
+    auto out=std::move(notices_);notices_.clear();return out;
+}
+
+void StoryBoss::refuseUnknown(const Local& l,bc::Client& client,uint64_t now){
+    if(role_!=Role::None)resetAll(client,"story boss changed to an unsupported type",true,now,false);
+    const std::string reason=l.refusalReason.empty()?"unrecognised story boss type":l.refusalReason;
+    if(!refusedNoted_||lastRefusal_!=reason){
+        refusedNoted_=true;lastRefusal_=reason;++counters_.refusedUnknown;
+        log_("STORYBOSS refused safely: "+reason+" (fighting alone)\n");
+        notices_.push_back("This story boss is not supported for co-op yet; fighting alone.");
+    }
+}
+
+void StoryBoss::resetAll(bc::Client& client,const char* why,bool tellServer,uint64_t now,bool quiet){
+    if(role_==Role::Owner){
+        if(tellServer)client.closeFight();
+        log_(std::string("STORYBOSS closed ownership (")+why+")\n");
+    }else if(role_==Role::Visitor){
+        lastVisit_={owner_,fight_};
+        lastMine_=mine_;
+        if(tellServer)client.leaveFight();
+        if(quiet)leftAt_[{owner_,fight_}]=now;
+        ++counters_.released;
+        log_(std::string("STORYBOSS left fight of player ")+std::to_string(owner_)+" ("+why+")\n");
+    }
+    role_=Role::None;owner_=0;fight_=0;kind_=0;joined_=false;
+    visitors_.clear();handingOff_=false;handOffCandidateId_=0;handOffCandidateSince_=0;
+    lastLives_.clear();lastStagger_.clear();mine_=Report{};sent_=Report{};sentOnce_=false;
+    pendingMirror_.reset();mirroredOnce_=false;visitorsTold_=0;waitingSince_=0;
+}
+
+void StoryBoss::postState(Phase phase,uint64_t handOffTo,const Local& l,bc::Client& client,uint64_t now){
+    if(parts_.empty()||!bc::storyBossFightKind(kind_))return;
+    State s;s.phase=phase;s.kind=kind_;s.ownerDistance=l.bossDistance;s.handOffTo=handOffTo;
+    bool hasStagger=false;
+    for(size_t i=0;i<parts_.size()&&i<MaxParts;++i){
+        s.lives.push_back(parts_[i].percent);
+        if(parts_[i].hasStagger)hasStagger=true;
+    }
+    if(hasStagger)for(size_t i=0;i<parts_.size()&&i<MaxParts;++i)s.stagger.push_back(parts_[i].stagger);
+    auto bytes=encode(s);
+    if(!bytes.empty()&&client.postFight(bytes)){
+        ++counters_.states;stateAt_=now;postedLives_=s.lives;
+    }
+}
+
+void StoryBoss::becomeOwner(const Local& l,bc::Client& client,uint64_t now,const char* why){
+    if(role_==Role::Visitor)resetAll(client,"taking over ownership",true,now,false);
+    if(++nextFight_==0)nextFight_=1;
+    info_=bc::FightInfo{};
+    info_.fight=nextFight_;info_.kind=l.kind;info_.most=settings_.most;info_.radius=BossRange;
+    info_.place=l.at;info_.area=l.area;
+    role_=Role::Owner;owner_=client.id();fight_=info_.fight;kind_=l.kind;
+    ownedSince_=now;stateAt_=0;visitors_.clear();visitorsTold_=0;
+    handingOff_=false;handOffCandidateId_=0;handOffCandidateSince_=0;
+    becomeOwnerNow_=false;handOffTarget_=0;waitingSince_=0;
+    client.hostFight(info_,now);++counters_.hosted;
+    postState(Phase::Running,0,l,client,now);
+    log_("STORYBOSS owning "+std::string(kindName(kind_))+" fight "+std::to_string(fight_)+" ("+why+", distance "+distText(l.bossDistance)+")\n");
+}
+
+void StoryBoss::becomeVisitor(uint64_t ownerId,uint32_t fightId,const Local& l,bc::Client& client,uint64_t now){
+    if(role_==Role::Owner){client.closeFight();visitors_.clear();handingOff_=false;}
+    if(!client.joinFight(ownerId,fightId,now))return;
+    role_=Role::Visitor;owner_=ownerId;fight_=fightId;kind_=l.kind;joined_=false;
+    sentOnce_=false;reportAt_=0;mirroredOnce_=false;lastMirrorAt_=0;pendingMirror_.reset();
+    waitingSince_=0;handOffTarget_=0;
+    lastLives_.clear();lastStagger_.clear();
+    bool hasStagger=false;
+    for(size_t i=0;i<parts_.size()&&i<MaxParts;++i){
+        lastLives_.push_back(parts_[i].percent);
+        if(parts_[i].hasStagger)hasStagger=true;
+    }
+    if(hasStagger)for(size_t i=0;i<parts_.size()&&i<MaxParts;++i)lastStagger_.push_back(parts_[i].stagger);
+    // Rejoining the exact same fight continues cumulative totals so the owner's watermark never drops later hits.
+    const bool again=lastVisit_==std::make_pair(ownerId,fightId)&&lastMine_.kind==kind_
+        &&lastMine_.damage.size()==lastLives_.size()&&lastMine_.stagger.size()==lastStagger_.size();
+    if(again){
+        mine_=lastMine_;mine_.alive=!l.dead;mine_.distance=l.bossDistance;
+    }else{
+        mine_=Report{};mine_.kind=kind_;mine_.alive=!l.dead;mine_.distance=l.bossDistance;
+        mine_.damage.assign(lastLives_.size(),0.f);
+        if(hasStagger)mine_.stagger.assign(lastStagger_.size(),0.f);
+    }
+    lastVisit_={ownerId,fightId};
+    sent_=Report{};
+    log_("STORYBOSS joining "+std::string(kindName(kind_))+" fight "+std::to_string(fight_)+" of player "+std::to_string(owner_)+"\n");
+}
+
+bool StoryBoss::offerBeatsUs(const bc::Offer& o,const Local& l,uint64_t selfId) const {
+    // Prefer a fight that already has more participants so established groups do not split.
+    if(o.visitors!=visitors_.size())return o.visitors>visitors_.size();
+    // Next, prefer the player nearer to the boss when boss position is known.
+    if(l.hasBossPos&&l.bossDistance>=0){
+        double od=dist3(o.info.place,l.bossPos);
+        if(std::fabs(od-l.bossDistance)>2.0)return od<l.bossDistance;
+    }
+    // Deterministic tie-break: lower player id wins.
+    return o.owner<selfId;
+}
+
+uint64_t StoryBoss::electionDelay(const Local& l,uint64_t selfId) const {
+    double d=l.bossDistance>=0?std::clamp(l.bossDistance,0.0,100.0):50.0;
+    uint64_t wait=ElectionBaseMs+uint64_t(d*15.0)+(selfId%7)*20;
+    return std::min(wait,ElectionMaxMs);
+}
+
+void StoryBoss::handleNews(const Local& l,bc::Client& client,uint64_t now){
+    if(role_==Role::None)return;
+    for(auto& n:client.takeFightNews()){
+        if(!n.delivered){
+            auto s=n.status.status;
+            if(role_==Role::Owner){
+                if(s==bc::FightStatus::Off&&!offTold_){offTold_=true;log_("STORYBOSS the server takes no fights\n");}
+                if(s==bc::FightStatus::Open&&n.status.visitors!=visitorsTold_){
+                    visitorsTold_=n.status.visitors;
+                    log_("STORYBOSS "+std::to_string(visitorsTold_)+" other porter(s) in this "+std::string(kindName(kind_))+" fight\n");
+                    if(visitorsTold_>0)notices_.push_back("Fighting "+std::string(kindName(kind_))+" together ("+std::to_string(unsigned(visitorsTold_)+1)+" porters).");
+                }
+                continue;
+            }
+            if(role_!=Role::Visitor||n.status.owner!=owner_||n.status.fight!=fight_)continue;
+            if(s==bc::FightStatus::Joined){
+                if(!joined_){
+                    joined_=true;++counters_.joined;
+                    log_("STORYBOSS joined "+std::string(kindName(kind_))+" fight of player "+std::to_string(owner_)+"\n");
+                    notices_.push_back("Joined story boss fight ("+std::string(kindName(kind_))+").");
+                }
+                continue;
+            }
+            static const char* why[]={"","","","full","no such fight","out of reach","busy","closed by owner","owner left","out of reach","left","no fights here"};
+            const bool quiet=(s==bc::FightStatus::Full||s==bc::FightStatus::Far||s==bc::FightStatus::Released);
+            resetAll(client,why[std::min<size_t>(size_t(s),11)],false,now,quiet);
+            continue;
+        }
+        if(role_==Role::Owner){handleReport(n,l,now);continue;}
+        if(role_!=Role::Visitor||!joined_)continue;
+        auto st=decodeState(n.bytes);
+        if(!st){++counters_.malformed;continue;}
+#ifndef MUTANT_STORYBOSS_KIND_MIX
+        if(st->kind!=kind_){++counters_.kindMismatch;continue;}
+#endif
+        ++counters_.statesTaken;
+        if(st->phase==Phase::HandOff){
+            applyMirrored(*st,l,now,true);
+            if(st->handOffTo==client.id()){
+                ++counters_.handOffsTaken;
+                becomeOwnerNow_=true;
+                log_("STORYBOSS received hand-off from player "+std::to_string(owner_)+": becoming owner\n");
+                resetAll(client,"handed off to this player",true,now,true);
+            }else{
+                handOffTarget_=st->handOffTo;handOffTargetUntil_=now+5000;
+                resetAll(client,"owner handed off to another player",true,now,true);
+            }
+            continue;
+        }
+        if(st->phase==Phase::Defeated){
+            applyMirrored(*st,l,now,true);
+            resetAll(client,"owner defeated the story boss",true,now,true);
+            continue;
+        }
+        applyMirrored(*st,l,now,false);
+    }
+}
+
+void StoryBoss::handleReport(const bc::FightNews& n,const Local&,uint64_t now){
+    auto r=decodeReport(n.bytes);
+    if(!r){++counters_.malformed;return;}
+#ifndef MUTANT_STORYBOSS_KIND_MIX
+    if(r->kind!=kind_){++counters_.kindMismatch;return;}
+#endif
+    ++counters_.reportsTaken;
+    auto& v=visitors_[n.source];
+    v.distance=r->distance;v.alive=r->alive;v.lastHeardAt=now;
+    for(size_t i=0;i<r->damage.size()&&i<parts_.size();++i){
+        if(v.damage.size()<=i)v.damage.resize(i+1,0.f);
+#ifndef MUTANT_STORYBOSS_DOUBLE
+        float due=r->damage[i]-v.damage[i];
+#else
+        float due=r->damage[i];
+#endif
+        v.damage[i]=std::max(v.damage[i],r->damage[i]);
+        if(!(due>=DamageThreshold))continue;
+        float was=parts_[i].percent;
+        if(was<=Floor)continue;
+#ifndef MUTANT_STORYBOSS_KILL_ZERO
+        float next=std::max(was-due,Floor);
+#else
+        float next=std::max(was-due,0.f);
+#endif
+        if(api_.hurt)api_.hurt(parts_[i],next);
+        parts_[i].percent=next;
+        ++counters_.writes;++counters_.damageApplied;
+        log_("STORYBOSS player "+std::to_string(n.source)+" dealt "+pct(due)+"% to part "+std::to_string(i)+" -> "+pct(next)+"%\n");
+    }
+    if(!r->stagger.empty()&&api_.setStagger){
+        for(size_t i=0;i<r->stagger.size()&&i<parts_.size();++i){
+            if(!parts_[i].hasStagger)continue;
+            if(v.stagger.size()<=i)v.stagger.resize(i+1,0.f);
+            float due=r->stagger[i]-v.stagger[i];
+            v.stagger[i]=std::max(v.stagger[i],r->stagger[i]);
+            if(!(due>=DamageThreshold))continue;
+            float next=std::min(parts_[i].stagger+due,100.f);
+            api_.setStagger(parts_[i],next);
+            parts_[i].stagger=next;++counters_.staggerApplied;
+        }
+    }
+}
+
+void StoryBoss::applyMirrored(const State& s,const Local&,uint64_t now,bool force){
+    if(parts_.empty()||s.lives.size()!=parts_.size())return;
+#ifndef MUTANT_STORYBOSS_MIRROR_RATE
+    if(!force&&mirroredOnce_&&now<lastMirrorAt_+MirrorEveryMs){
+        pendingMirror_=s;++counters_.mirrorSkippedRate;return;
+    }
+#else
+    (void)force;
+#endif
+    bool wrote=false;
+    for(size_t i=0;i<s.lives.size()&&i<parts_.size();++i){
+#ifndef MUTANT_STORYBOSS_KILL_ZERO
+        float want=std::max(s.lives[i],Floor);
+#else
+        float want=s.lives[i];
+#endif
+#ifndef MUTANT_STORYBOSS_HEAL
+        if(want>=parts_[i].percent)continue;
+#endif
+#ifndef MUTANT_STORYBOSS_MIRROR_THRESHOLD
+        if(!force&&std::fabs(parts_[i].percent-want)<MirrorThreshold){
+            ++counters_.mirrorSkippedThreshold;continue;
+        }
+#endif
+        if(api_.hurt)api_.hurt(parts_[i],want);
+        parts_[i].percent=want;
+        ++counters_.writes;++counters_.mirrorWrites;wrote=true;
+#ifndef MUTANT_STORYBOSS_ECHO
+        if(i<lastLives_.size())lastLives_[i]=want;
+#endif
+    }
+    if(!s.stagger.empty()&&api_.setStagger){
+        for(size_t i=0;i<s.stagger.size()&&i<parts_.size();++i){
+            if(!parts_[i].hasStagger)continue;
+            float want=std::clamp(s.stagger[i],0.f,100.f);
+            if(want>parts_[i].stagger+MirrorThreshold){
+                api_.setStagger(parts_[i],want);
+                parts_[i].stagger=want;
+                if(i<lastStagger_.size())lastStagger_[i]=want;
+                wrote=true;
+            }
+        }
+    }
+    if(wrote){lastMirrorAt_=now;mirroredOnce_=true;}
+    pendingMirror_.reset();
+}
+
+void StoryBoss::ownerTick(const Local& l,bc::Client& client,uint64_t now){
+    if(handingOff_){
+        if(now>=handOffSentAt_+HandOffLingerMs){
+            uint64_t target=handOffSentTo_;
+            resetAll(client,"handed off to nearer player",true,now,false);
+            handOffTarget_=target;handOffTargetUntil_=now+5000;
+        }
+        return;
+    }
+    // Owner died: immediately hand off to the nearest alive visitor if any, else close.
+    if(l.dead){
+        uint64_t next=0;double bestD=1e18;
+        for(auto& [id,v]:visitors_){
+            if(!v.alive||now>v.lastHeardAt+VisitorFreshMs)continue;
+            double d=v.distance>=0?v.distance:1e9;
+            if(!next||d<bestD){next=id;bestD=d;}
+        }
+        if(next){
+            postState(Phase::HandOff,next,l,client,now);
+            ++counters_.handOffsSent;handingOff_=true;handOffSentAt_=now;handOffSentTo_=next;
+            log_("STORYBOSS owner died: handing off to player "+std::to_string(next)+"\n");
+        }else resetAll(client,"owner died",true,now,false);
+        return;
+    }
+    // Simultaneous-start merge: if another owner hosts the same story boss kind and beats us, yield and join them.
+    for(auto it=leftAt_.begin();it!=leftAt_.end();)if(now>=it->second+RejoinQuietMs)it=leftAt_.erase(it);else ++it;
+#ifndef MUTANT_STORYBOSS_NO_MERGE
+    for(auto& o:client.fightOffers(now)){
+        if(o.owner==client.id()||o.info.kind!=kind_)continue;
+        auto left=leftAt_.find({o.owner,o.info.fight});
+        if(left!=leftAt_.end()&&now<left->second+RejoinQuietMs)continue;
+        if(offerBeatsUs(o,l,client.id())){
+            ++counters_.merges;
+            log_("STORYBOSS yielding ownership of "+std::string(kindName(kind_))+" to player "+std::to_string(o.owner)+"\n");
+            becomeVisitor(o.owner,o.info.fight,l,client,now);
+            return;
+        }
+    }
+#endif
+    // Active nearest-player hand-off with hysteresis (margin + hold time + cooldown).
+#ifndef MUTANT_STORYBOSS_NO_HANDOFF
+    if(l.bossDistance>=0&&now>=ownedSince_+HandOffCooldownMs){
+        uint64_t bestId=0;double bestD=1e18;
+        for(auto& [id,v]:visitors_){
+            if(!v.alive||v.distance<0||now>v.lastHeardAt+VisitorFreshMs)continue;
+            if(v.distance<bestD||(v.distance==bestD&&id<bestId)){bestId=id;bestD=v.distance;}
+        }
+#ifndef MUTANT_STORYBOSS_HANDOFF_FLAP
+        const bool nearer=bestId!=0&&(bestD+HandOffMarginMetres<l.bossDistance);
+        const uint64_t hold=HandOffHoldMs;
+#else
+        const bool nearer=bestId!=0&&(bestD<l.bossDistance);
+        const uint64_t hold=0;
+#endif
+        if(nearer){
+            if(handOffCandidateId_!=bestId){handOffCandidateId_=bestId;handOffCandidateSince_=now;}
+            if(now>=handOffCandidateSince_+hold){
+                postState(Phase::HandOff,bestId,l,client,now);
+                ++counters_.handOffsSent;handingOff_=true;handOffSentAt_=now;handOffSentTo_=bestId;
+                log_("STORYBOSS handing off "+std::string(kindName(kind_))+" to nearer player "+std::to_string(bestId)
+                    +" ("+distText(bestD)+" vs "+distText(l.bossDistance)+")\n");
+                return;
+            }
+        }else{handOffCandidateId_=0;handOffCandidateSince_=0;}
+    }
+#endif
+    info_.place=l.at;info_.area=l.area;
+    client.hostFight(info_,now);
+    bool changed=postedLives_.size()!=parts_.size();
+    for(size_t i=0;!changed&&i<parts_.size();++i)if(std::fabs(parts_[i].percent-postedLives_[i])>=DamageThreshold)changed=true;
+    if((changed&&now>=stateAt_+StateEveryMs)||now>=stateAt_+StateKeepMs)postState(Phase::Running,0,l,client,now);
+}
+
+void StoryBoss::visitorTick(const Local& l,bc::Client& client,uint64_t now){
+    if(l.dead){resetAll(client,"porter died",true,now,false);return;}
+    if(!joined_)return;
+    // Flush any rate-deferred mirrored state once MirrorEveryMs has elapsed.
+    if(pendingMirror_&&now>=lastMirrorAt_+MirrorEveryMs)applyMirrored(*pendingMirror_,l,now,false);
+    // Observe local hits since joining.
+    if(lastLives_.size()!=parts_.size()){
+        lastLives_.clear();for(size_t i=0;i<parts_.size()&&i<MaxParts;++i)lastLives_.push_back(parts_[i].percent);
+        mine_.damage.resize(lastLives_.size(),0.f);
+    }else{
+        for(size_t i=0;i<parts_.size()&&i<MaxParts;++i){
+            float p=parts_[i].percent;
+            if(p<lastLives_[i]-DamageThreshold){
+                if(mine_.damage.size()<=i)mine_.damage.resize(i+1,0.f);
+                mine_.damage[i]+=lastLives_[i]-p;
+            }
+            lastLives_[i]=p;
+        }
+    }
+    bool hasStagger=false;
+    for(size_t i=0;i<parts_.size()&&i<MaxParts;++i)if(parts_[i].hasStagger)hasStagger=true;
+    if(hasStagger){
+        if(lastStagger_.size()!=parts_.size()){
+            lastStagger_.clear();for(size_t i=0;i<parts_.size()&&i<MaxParts;++i)lastStagger_.push_back(parts_[i].stagger);
+            mine_.stagger.resize(lastStagger_.size(),0.f);
+        }else{
+            for(size_t i=0;i<parts_.size()&&i<MaxParts;++i){
+                float g=parts_[i].stagger;
+                if(g>lastStagger_[i]+DamageThreshold){
+                    if(mine_.stagger.size()<=i)mine_.stagger.resize(i+1,0.f);
+                    mine_.stagger[i]+=g-lastStagger_[i];
+                }
+                lastStagger_[i]=g;
+            }
+        }
+    }
+    mine_.kind=kind_;mine_.alive=!l.dead;mine_.distance=l.bossDistance;
+    bool changed=!sentOnce_||!(mine_==sent_);
+    if((changed&&now>=reportAt_+ReportEveryMs)||now>=reportAt_+ReportAgainMs){
+        auto bytes=encode(mine_);
+        if(!bytes.empty()&&client.postFight(bytes)){sent_=mine_;sentOnce_=true;reportAt_=now;++counters_.reports;}
+    }
+}
+
+void StoryBoss::idleTick(const Local& l,bc::Client& client,uint64_t now){
+    if(l.dead||!client.online())return;
+    // Prune expired quiet entries.
+    for(auto it=leftAt_.begin();it!=leftAt_.end();)if(now>=it->second+RejoinQuietMs)it=leftAt_.erase(it);else ++it;
+    if(handOffTarget_&&now>handOffTargetUntil_)handOffTarget_=0;
+
+    if(becomeOwnerNow_){
+        becomeOwner(l,client,now,"hand-off successor");
+        return;
+    }
+    // Look for an active offer of the SAME story boss kind.
+    const bc::Offer* best=nullptr;
+    auto offers=client.fightOffers(now);
+    for(auto& o:offers){
+        if(o.owner==client.id())continue;
+#ifndef MUTANT_STORYBOSS_KIND_MIX
+        if(o.info.kind!=l.kind)continue;
+#else
+        if(!bc::storyBossFightKind(o.info.kind))continue;
+#endif
+        auto left=leftAt_.find({o.owner,o.info.fight});
+        if(left!=leftAt_.end()&&now<left->second+RejoinQuietMs)continue;
+        if(handOffTarget_&&o.owner==handOffTarget_){best=&o;break;}
+        if(!best||o.visitors>best->visitors||(o.visitors==best->visitors&&o.owner<best->owner))best=&o;
+    }
+    if(best){becomeVisitor(best->owner,best->info.fight,l,client,now);return;}
+    // Wait briefly if another player is expected to take over via hand-off.
+    if(handOffTarget_)return;
+    // No matching offer: if alone on relay, host right away; otherwise wait deterministic distance-weighted election delay.
+    if(client.nearby().empty()){becomeOwner(l,client,now,"sole porter near boss");return;}
+    if(!waitingSince_)waitingSince_=now;
+    if(now>=waitingSince_+electionDelay(l,client.id()))becomeOwner(l,client,now,"nearest porter elected");
+}
+
+void StoryBoss::tick(const Local& l,bc::Client& client,uint64_t now){
+    // Private-room Boss Battle replays belong to group_replays, never to story bosses.
+#ifndef MUTANT_STORYBOSS_REPLAY_HOSTS
+    if(l.isReplay){
+        if(role_!=Role::None)resetAll(client,"boss replay runs",true,now,false);
+        return;
+    }
+#endif
+    // Not in a story boss fight.
+    if(!l.inBoss){
+        refusedNoted_=false;lastRefusal_.clear();becomeOwnerNow_=false;handOffTarget_=0;
+        if(role_==Role::Owner){
+            if(l.defeated&&!parts_.empty())postState(Phase::Defeated,0,l,client,now);
+            resetAll(client,l.defeated?"story boss defeated":"left story boss fight",true,now,false);
+        }else if(role_==Role::Visitor){
+            resetAll(client,l.defeated?"story boss defeated":"left story boss fight",true,now,false);
+        }
+#ifdef MUTANT_STORYBOSS_NO_BOSS_JOINS
+        // Mutant: a bystander who is not in a story boss joins a story boss offer anyway.
+        if(l.available&&!l.dead){
+            for(auto& o:client.fightOffers(now)){
+                if(o.owner!=client.id()&&bc::storyBossFightKind(o.info.kind)){
+                    parts_.resize(1);parts_[0].percent=100.f;Local fake=l;fake.kind=o.info.kind;
+                    becomeVisitor(o.owner,o.info.fight,fake,client,now);break;
+                }
+            }
+        }
+#endif
+        return;
+    }
+    if(!l.available)return;
+    // Refuse safely when the boss type is not understood or has no verified health parts.
+#ifndef MUTANT_STORYBOSS_UNKNOWN_ALLOW
+    if(!l.understood||!bc::storyBossFightKind(l.kind)||l.parts.empty()){
+        refuseUnknown(l,client,now);
+        return;
+    }
+#else
+    if(!bc::storyBossFightKind(l.kind)){
+        Local forced=l;forced.kind=bc::StoryBossCatcher;forced.understood=true;
+        if(forced.parts.empty())forced.parts.push_back(Part{0x1000,100.f,false,0.f,0});
+        parts_=forced.parts;
+        handleNews(forced,client,now);
+        if(role_==Role::Owner)ownerTick(forced,client,now);
+        else if(role_==Role::Visitor)visitorTick(forced,client,now);
+        else idleTick(forced,client,now);
+        return;
+    }
+#endif
+    // Boss kind changed mid-fight (e.g., multi-stage transition from Whale to Higgs): leave old fight first.
+    if(role_!=Role::None&&kind_!=l.kind)resetAll(client,"story boss kind changed",true,now,false);
+    parts_=l.parts;
+    if(parts_.size()>MaxParts)parts_.resize(MaxParts);
+    handleNews(l,client,now);
+    if(role_==Role::Owner)ownerTick(l,client,now);
+    else if(role_==Role::Visitor)visitorTick(l,client,now);
+    else idleTick(l,client,now);
+}
+
+// ---- Native game reader ----------------------------------------------------------------------------------------------
+std::vector<CatcherDetail> readStoryCatchers(const discovery::Sampler& s,uint64_t base){
+    std::vector<CatcherDetail> out;
+    uint64_t manager=0,records=0;int32_t n=0;
+    if(!s.read(base+0x7bee060,&manager,8)||!manager||!s.read(manager+0x88,&n,4)||!s.read(manager+0x90,&records,8)||!records||n<=0||n>64)return out;
+    for(int32_t i=0;i<n;++i){
+        uint8_t r[0x110];uint64_t weak=0,list=0;uint32_t id=0;int32_t count=0;
+        if(!s.read(records+0x110*uint64_t(i),r,sizeof r)||r[0xf0])continue;
+        std::memcpy(&weak,r,8);std::memcpy(&id,r+0x20,4);
+        if(weak<0x20)continue;
+        const uint64_t entity=weak-0x20;
+        if(!s.read(entity+0x90,&count,4)||!s.read(entity+0x98,&list,8)||!list||count<=0||count>512)continue;
+        std::vector<uint64_t> comps;comps.resize(size_t(count));
+        if(!s.read(list,comps.data(),comps.size()*8))continue;
+        for(auto comp:comps){
+            uint64_t vtable=0,ownerEntity=0;uint32_t owner=0;float life[2]{};
+            if(!comp||!s.read(comp,&vtable,8)||vtable!=base+0x3daf340)continue;
+            if(!s.read(comp+0x48,&ownerEntity,8)||ownerEntity!=entity||!s.read(comp+0x58,&owner,4)||owner!=id||!s.read(comp+0x138,life,8))break;
+            if(!(life[0]>0)||!(life[1]>=0)||life[1]>life[0])break;
+            CatcherDetail d;
+            d.catcher.life=comp+0x13c;d.catcher.percent=life[1]/life[0]*100.f;d.catcher.type=r[0x28];
+            double gpos[3]{};
+            if(s.read(entity+0xc8,gpos,24)&&std::isfinite(gpos[0])&&std::isfinite(gpos[1])&&std::isfinite(gpos[2])){
+                d.hasPos=true;d.pos={gpos[0],gpos[2],gpos[1]};   // game (x,y,z-up) -> core (x,y-up,z)
+            }
+            out.push_back(d);break;
+        }
+    }
+    return out;
+}
+
+std::string actorUnitsSummary(const discovery::Sampler& s,uint64_t base){
+    uint64_t manager=0,units=0;int32_t count=0;
+    if(!s.read(base+0x7bbb8c0,&manager,8)||!manager||!s.read(manager+0x440,&count,4)||!s.read(manager+0x448,&units,8)||!units||count<=0||count>256)return {};
+    std::ostringstream o;
+    for(int32_t i=0;i<count;++i){
+        uint64_t unit=0,vt=0;uint32_t n=0;
+        if(s.read(units+8*uint64_t(i),&unit,8)&&unit&&s.read(unit,&vt,8)&&s.read(unit+0x40,&n,4)&&n>0)
+            o<<" 0x"<<std::hex<<(vt-base)<<std::dec<<":"<<n;
+    }
+    return o.str();
+}
+
+Local readLocal(const discovery::Sampler& s,uint64_t base,const std::array<double,3>& porterAt,uint32_t area,
+                bool available,bool dead,bool isReplay,uint64_t uiFlags,bool uiFlagsKnown){
+    Local l;l.available=available;l.dead=dead;l.isReplay=isReplay;l.at=porterAt;l.area=area;
+    if(!uiFlagsKnown)return l;
+    const bool bossBattle=(uiFlags&ui::bit(15))!=0;
+    const bool afterBeat=(uiFlags&ui::bit(16))!=0;
+    const bool ww1=(uiFlags&ui::bit(32))!=0;
+    const bool m650Beach=(uiFlags&ui::bit(33))!=0;
+    const bool higgsFistfight=(uiFlags&ui::bit(34))!=0;
+    const bool memoriesOfCliff=(uiFlags&ui::bit(51))!=0;
+    l.defeated=afterBeat;
+    if(!bossBattle||isReplay)return l;
+    l.inBoss=true;
+    auto catchers=readStoryCatchers(s,base);
+    if(!catchers.empty()){
+        uint8_t chosen=0;
+        double minDist=1e18;
+        bool gotPos=false;
+        std::array<double,3> closestPos{};
+        for(auto& cd:catchers){
+            uint8_t k=catcherStoryKind(cd.catcher.type);
+            if(!k){
+                l.understood=false;l.kind=0;l.parts.clear();
+                l.refusalReason="unknown BT catcher type "+std::to_string(unsigned(cd.catcher.type))+" in BossBattle";
+                return l;
+            }
+            // Prefer specific boss kind (Whale / Titan) if present alongside supporting catchers.
+            if(!chosen||k==bc::StoryBossWhale||k==bc::StoryBossTitan)chosen=k;
+            Part p;p.address=cd.catcher.life;p.percent=cd.catcher.percent;p.catcherType=cd.catcher.type;
+            l.parts.push_back(p);
+            if(cd.hasPos){
+                double d=dist3(porterAt,cd.pos);
+                if(d<minDist){minDist=d;gotPos=true;closestPos=cd.pos;}
+            }
+        }
+        l.kind=chosen;l.understood=true;
+        if(gotPos){l.bossDistance=minDist;l.hasBossPos=true;l.bossPos=closestPos;}
+        return l;
+    }
+    // No active BT catcher in BossBattle: identify known human boss flags and refuse safely until their entity reader is verified.
+    if(higgsFistfight){
+        l.kind=bc::StoryBossHiggs;l.understood=false;
+        l.refusalReason="Higgs story boss (HiggsFistfight): human boss entity health reader is not verified for build 13300582";
+    }else if(memoriesOfCliff||ww1){
+        l.kind=bc::StoryBossCliff;l.understood=false;
+        l.refusalReason="Cliff story boss (MemoriesOfCliff/WW1): human boss entity health reader is not verified for build 13300582";
+    }else if(m650Beach){
+        l.kind=bc::StoryBossHiggs;l.understood=false;
+        l.refusalReason="Beach story boss (M650Beach): entity health reader is not verified for build 13300582";
+    }else{
+        l.kind=0;l.understood=false;
+        l.refusalReason="unrecognised BossBattle state (no active BT catcher entity)";
+    }
+    return l;
+}
+
+// ---- Sandbox ---------------------------------------------------------------------------------------------------------
+void Sandbox::start(uint8_t kind,size_t parts,bool understood,bool hasStagger,const std::string& reason){
+    active_=true;defeated_=false;kind_=kind;understood_=understood;hasStagger_=hasStagger;reason_=reason;
+    lives_.assign(parts,100.f);
+    staggers_.assign(hasStagger?parts:0,0.f);
+}
+void Sandbox::startUnknown(const std::string& reason){
+    active_=true;defeated_=false;kind_=0;understood_=false;hasStagger_=false;reason_=reason;
+    lives_.clear();staggers_.clear();
+}
+void Sandbox::hit(size_t part,float percent){
+    if(!active_||part>=lives_.size())return;
+    lives_[part]-=percent;
+    if(lives_[part]<=0.f){lives_[part]=0.f;active_=false;defeated_=true;}
+}
+void Sandbox::addStagger(size_t part,float percent){
+    if(!active_||!hasStagger_||part>=staggers_.size())return;
+    staggers_[part]=std::clamp(staggers_[part]+percent,0.f,100.f);
+}
+void Sandbox::end(bool defeated){active_=false;defeated_=defeated;lives_.clear();staggers_.clear();}
+void Sandbox::setBossPos(const std::array<double,3>& pos){hasBossPos_=true;bossPos_=pos;}
+void Sandbox::clearBossPos(){hasBossPos_=false;}
+
+Local Sandbox::local(const std::array<double,3>& porterAt,bool available) const {
+    Local l;l.inBoss=active_;l.isReplay=isReplay;l.understood=understood_;l.kind=kind_;l.refusalReason=reason_;
+    l.available=available;l.dead=dead;l.defeated=defeated_;l.at=porterAt;l.area=area;
+    if(hasBossPos_){l.hasBossPos=true;l.bossPos=bossPos_;l.bossDistance=dist3(porterAt,bossPos_);}
+    for(size_t i=0;i<lives_.size();++i){
+        Part p;p.address=0x2000+i;p.percent=lives_[i];
+        if(hasStagger_&&i<staggers_.size()){p.hasStagger=true;p.stagger=staggers_[i];}
+        p.catcherType=kind_==bc::StoryBossWhale?2:kind_==bc::StoryBossTitan?3:0;
+        l.parts.push_back(p);
+    }
+    return l;
+}
+
+Api Sandbox::api(std::function<uint64_t()> nowFn){
+    Api a;
+    a.hurt=[this,nowFn](const Part& p,float percent){
+        if(!active_||p.address<0x2000)return;
+        size_t i=size_t(p.address-0x2000);
+        if(i>=lives_.size())return;
+        if(percent>lives_[i]+0.001f)++heals;
+        lives_[i]=percent;++writes;
+        if(nowFn)writeTimes.push_back(nowFn());
+        if(!(percent>0.f))++unkillable;
+    };
+    a.setStagger=[this](const Part& p,float stagger){
+        if(!active_||!hasStagger_||p.address<0x2000)return;
+        size_t i=size_t(p.address-0x2000);
+        if(i>=staggers_.size())return;
+        staggers_[i]=std::clamp(stagger,0.f,100.f);++staggerWrites;
+    };
+    return a;
+}
+}

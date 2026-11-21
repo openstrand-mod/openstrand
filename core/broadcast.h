@@ -151,6 +151,12 @@ constexpr double SteerCellMetres=128,SteerReachMetres=250;
 constexpr uint64_t SteerKeyMax=(uint64_t(1)<<52)-1;
 constexpr uint8_t SteerFlagMask=15;
 constexpr uint8_t FightVisitorsMax=32;
+// Story bosses fought together in group play (mod/storyboss.h, config group_bosses): FightInfo::kind values 110..114
+// only. Each kind names one story boss family so players in the same BossBattle share one authoritative health bar and
+// never mix with ordinary BT-area catchers (kind 1) or with a different boss.
+constexpr uint8_t StoryBossKindFirst=110,StoryBossKindLast=114;
+constexpr uint8_t StoryBossCatcher=110,StoryBossWhale=111,StoryBossTitan=112,StoryBossHiggs=113,StoryBossCliff=114;
+inline bool storyBossFightKind(uint8_t k){return k>=StoryBossKindFirst&&k<=StoryBossKindLast;}
 enum class Type : uint8_t { Hello=1, Welcome, Refused, Roster, Publish, Frame, State, Share, Fetch, Bye, Fight, Offer, Join, Status, Post, Deliver, Mark, Marked, Signal, Signalled,
                             Steer=106, Steered=107 };
 constexpr uint8_t TypeLast=uint8_t(Type::Signalled);   // the contiguous types; typeKnown has every type
