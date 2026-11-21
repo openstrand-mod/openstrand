@@ -2244,3 +2244,13 @@ the last returned event on the next read. Tests: `voidouts_test.cpp` (server plu
 `VOIDOUT_PAYLOAD`, `VOIDOUT_EXPIRES`, `VOIDOUT_SAVE`, `VOIDOUT_PAGE`. See `../mod/README.md`, “Voidout craters in
 group play”, for the live checklist.
 To repeat just these mutants: `MUTANT_JOBS=2 python3 -B test_mutants.py voidouts_test.cpp`.
+
+
+### BT struggle assistance signals
+
+Opt-in `group_pull_free` on a group player's mod adds targeted SIGNAL kinds 125 PullFree, 126 PullHelped and
+127 PullOrBlood. Both request kinds use the blood offer's `RescueReachMetres` (8 m, checked from server positions),
+plus the existing authenticated group/build, near, shown and signal-rate rules. The acknowledgement uses the
+existing targeted answer reach. The receiver's game decides whether its porter has an eligible struggle; an
+acknowledgement confirms progress assistance, not release. PullOrBlood permits the existing blood transfusion as a
+fallback, requiring `group_rescue`; its answer remains kind 62. Kinds 128 and 129 are not used.

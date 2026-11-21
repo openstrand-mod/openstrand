@@ -7294,7 +7294,7 @@ For `mod/rescue.h` (README "Blood for a downed or caught player"). Build 1330058
   00 00 00 00 00 08 74 08`), unique in `.text`. The mod calls it with mode 0 and noStat 0 for a value in `(0, maximum]`,
   so never through the zero path. Which item effect the blood bag runs (strings `BloodPack`, `SpeedOfAutoRevoeryBlood
   FromBloodPack`, `BloodTransfusion` at `0x3e33118`) was not traced; a pack refills over time, the mod gives at once.
-- **The BT drag cannot be ended from outside.** The player's state 16 (`+0x8a0`, sub-state table `0x4bd1420`: 1
+- **No external terminal BT escape was established in this pass.** The player's state 16 (`+0x8a0`, sub-state table `0x4bd1420`: 1
   `0x287ecb0` caught, 4 `0x287f250` dragged, 5 `0x2881a10`, 8 `0x2881ee0` ...) changes sub-state through the request
   byte `state+0x10a` (the current one at `+0x108`, a forced change `+0x10b`), applied by `0x2792680`. The dragged
   sub-state writes no request of its own; its exits are inside the catch. Sub-state 5 writes `Int_Is_GazerCut` and
@@ -7302,7 +7302,7 @@ For `mod/rescue.h` (README "Blood for a downed or caught player"). Build 1330058
   (`0x28838b2`) after checks of the interaction's target. A request of 5 while dragged would play it with no target:
   **not done**. No export ends a catch for the porter; the catcher's end message with reason `0x073933db` ended the
   fight and the porter voided out (2026-11-14, "Real captures"). So the mod gives a caught porter blood and does not
-  pull him free.
+  pull him free in this implementation. See "Assisting the BT struggle" for the later bounded progress assist.
 - **Unknown, for the live check:** whether a porter who is down (death state 9, or a MULE knock-out) keeps blood given
   while down and gets up sooner, or the game sets it again; whether the setter's config bits are set in some state.
 
@@ -7817,3 +7817,84 @@ and on the next three frames, and take a screenshot each time. Note whether the 
 `f` means), whether it springs back when the mouse moves, and whether `C+0x29d` bit `0x40` clears after one frame (a
 one-shot request) or stays. Then the same with `SetCameraRotationPitch`. Only if all of that is clean would the watch
 turn the camera towards the watched player while the list is held.
+
+## Assisting the BT struggle (static, 2026-11-21)
+
+Build 13300582, executable SHA-256 `9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`.
+Read-only PE inspection and focused MinGW objdump disassembly; no game launched or native function called.
+This refines the earlier "Blood for a downed or caught player": an external **terminal escape call** is still
+unverified, but the drag has a native accumulator that can be assisted without requesting a state transition.
+All addresses below are RVAs.
+
+**Established: objects and dispatch.** Let `P = *(porter+0x54c8)` (owner `P+0x60`) and `T = *(P+0x8a0)`.
+`0x2798d4f..0x2798d8a` allocates 0x620 bytes, constructs T with `0x2781e70`, and stores it at `+0x8a0`.
+The constructor installs vtable `0x3d841f8` at `0x2781eac`; `0x2799cc7` also aliases this object into the state
+slot at `P+0x980` (index 16 of the array beginning at `+0x900`). `T+0x28` is the porter used by these handlers;
+`T+0x38` is the shared player object used for drag parameters below. The generic active bit is `T+8` bit 0:
+`0x27d4fa0` sets it on entry; `0x27d1ed0` runs the exit and clears bits 0 and 2. Bit 2 requests completion.
+
+The current/requested sub-states are bytes `T+0x108/+0x10a`, with a forced re-entry byte `+0x10b`.
+`0x2792680` compares these, calls the vtable's `+0x98`, and installs the new current sub-state. For T,
+`0x27bcc00` dispatches through table `0x4bd1420` and saves the selected routine at `T+0x130`.
+Sub-state 4 selects `0x287f250`; its **internal phase** is a different byte, `T+0x140`.
+The internal phase jump table at `0x28819c4` has 14 entries.
+
+**Established: native progress and release.** Write `D = *(T+0x38)`:
+
+| Site | Native behavior |
+|---|---|
+| `0x287f5cb` | Initializes float `T+0x3c8` to zero on entry to the drag. |
+| `0x287fd96..0x287fdb5` | Internal phase 6/7 adds `D+0x1160` times `T+0x2c8` to that float. |
+| `0x287fd26..0x287fd43` | In internal phase 3, compares that float with `D+0x1144`; at or above it selects internal phase 12. |
+| `0x287fe00..0x287fe21` | Repeats the same comparison after the native increment. |
+| `0x287fe4a..0x287fe9f` | Phase 12 clears control 0x1c, sets 0x1b, advances to 13, resets player effects and calls the controller's virtual `+0x280`. |
+| `0x287fe9f..0x287fec4`, `0x2880065..0x28800a8` | Phase 13 waits for native animation/control completion (query 0x59), then clears 0x1b/0x1c/0x1d and returns to phase 2. |
+| `0x287faca..0x287fb48` | The ordinary update can mark the whole state complete when no drag entity and no `T+0x460` remain, or the native action conditions finish. It does not simply replace the main state number. |
+
+**Interpretation:** `T+0x3c8` is accumulated resistance/damage toward this drag's release threshold; the native
+increment is an escape-progress contribution. The exact resource-name mapping of `D+0x1144/+0x1160` and their live
+values is **unknown**. The metadata has `HunterHpWhenPlayerDragged` (name `0x3d79928`, member record `0x4bc5958`,
+resource offset `+0x5d4`) and `mHunterDragGoalKickPower` (name `0x3d79ab0`, record `0x4bc5bc0`, `+0x5e4`), but this
+pass did not prove that resource-to-runtime mapping. The implementation uses the actual native compare/add fields.
+
+**Established: the timeout is another route into the same comparison.** At `0x287fb4d..0x287fb93`, after the
+elapsed float `T+0x138` exceeds 120 seconds (constant `0x3b89108`), the game raises `T+0x3c8` to at least
+`D+0x1144 + 10` (constant `0x3b9c178`). Resetting/advancing this timer would change the whole drag timeline;
+that is not used for an assist.
+
+**Established / unresolved: the player's struggle input.** The native drag calls `0x28f1bd0` while updating.
+That routine follows the drag entity handle from `C+0xc`, where `C = *(T+0xd8)+0x4a0`, and the path waypoint list
+(`T+0x208/+0x210`, index `+0x2cc`). At a missing entity or exhausted path it sets `T+0x2d0` (`0x28f1d6a`,
+`0x28f1ff5`); phase 3 sees this byte at `0x287fd11` and selects phase 7, which makes the increment above.
+This is path completion, **not a proven struggle-button pulse**. The phase-3 test of `T+0x480` selects phase 8;
+phases 8..11 manipulate controls 0x1c/0x1d and a teleport notification, then return to phase 2. The precise input
+binding, its upstream input sample and whether each kick consumes lung/stamina were not established. Calling the
+whole update with synthetic arguments would also advance path following, animations and effects and is unsafe.
+
+**Established: cleanup is more than clearing a flag.** The drag's normal sub-state exit
+`0x287f8a6..0x287faa0` clears `Is_Drag` (control 0x12) and control 0x13, removes its temporary object at `T+0x3c0`,
+and calls `0x28d0c00(C)`. That function, when `C+0x74` bit 1 is set, builds a tracked-reference message from
+`C+0x18`, passes it to `0x27e4d40` on the owner's `+0x54c0` component, and releases the tracked target through
+`0x191c810/0x191c790`. It then clears the bit, sets `C+8=0`, `C+0xc=0x1fffff` (invalid handle), and `C+0x78=0`.
+The whole state's exit `0x28e1e80` also clears the porter's `+0x5350` bits 13 and 8 and exits any active sub-state.
+The exact catcher-side message handling is **unknown**. Manually clearing `Is_Drag`, those porter bits, the drag
+handle or its tracked target would skip part of this coordinated cleanup; none is written by the assist.
+
+**Rejected terminal shortcuts.** Sub-state 5 (`0x2881a10`) is still cord-cutting with an interaction target, not
+an escape from sub-state 4. Calling `0x28d0c00` alone lacks the sub-state/player exit sequence. Forcing phase 12
+would skip the native threshold decision and its preceding gameplay. Ending the catcher through `0x2a6cf20` /
+reason `0x073933db` has the earlier voidout observation; this pass supplies no safer reason hash or terminal call.
+
+**Implemented boundary (`group_pull_free`, default off).** On the caught porter's game thread only, with the
+pinned progress and comparison signatures checked for unique matches, require the same owned porter and drag
+object, its exact vtable and active handler, active bit 0 without completion bit 2, current=requested sub-state 4,
+no forced re-entry and internal phase 3. Read the actual native progress, threshold, increment and scale; reject
+non-finite or implausible gauges/scales. Add at most one native increment, further capped at one quarter of the
+threshold, and clamp to the threshold. Re-read all guards and require the identical snapshot before writing only
+the four-byte progress float. The game decides when to enter phase 12 and performs all cleanup. Each helper request
+is handled once with rescue's 10-second receive gap across all helpers. Receipt confirms a progress write, **not
+an escape**. Live timing, phase availability, the native release and its safety after assistance remain unverified.
+
+Validation: the executable hash matched; both runtime signature byte sequences matched at their stated RVAs and
+occurred exactly once in `.text`; focused disassembly corroborated the sites above. Game-free fake-memory tests
+exercise the guard, bounded increment, stale snapshot refusal and exact four-byte write. No live check ran.
