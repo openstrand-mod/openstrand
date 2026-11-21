@@ -2778,6 +2778,8 @@ requires group broadcast play, `game_thread`, `online_server` and `strand_token`
 A background reader asks GET `coop/colours` every five seconds and resolves
 colours by the full relay id, never by nickname or a hash. An unknown player or
 older server leaves native styling in place. A refused token clears the roster.
+Each change of the roster is written to the mod log as one line, ids in order:
+`COLOURS 2 players: 7=blue 9=teal`.
 
 The palette has eight distinct RGB colours with a measured contrast ratio of at
 least 3:1 against both black and white. Tests cover contrast, malformed rosters,
@@ -2791,8 +2793,11 @@ launcher's selection is stored on the server, but needs the native drawing work
 to become visible. Map/HUD icon tint also remains unknown; their bytes and
 resources are unchanged (see `game_offsets.md`, "Player colour rendering limits").
 
-Game-free checks: `make -j2 colours-test` includes six rendering/lookup mutants;
+Game-free checks: `make -j2 colours-test` includes seven rendering/lookup/log mutants;
 the configuration runner includes `CONFIG_PLAYER_COLOURS`. Built and tested
-without a game; not run live. A live check must establish native tint setters
-first, then compare the same player's tag, chat, ping and list colours on two
-clients, including after a colour change and server restart.
+without a game; not run live. What a live run can check now: with
+`player_colours:true` on two clients, both logs carry the same `COLOURS` line
+for the same players; after one player picks another colour in the launcher and
+joins again, and after a server restart, both logs show it. Visible colours need
+native tint setters first (the leads: the info-log add's colour byte, whose
+index-to-colour table is unknown; see `game_offsets.md`).

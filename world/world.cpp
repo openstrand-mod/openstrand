@@ -230,6 +230,10 @@ json::Value World::apiNoticeToken(const std::string& account,int64_t now,const s
     Player& p=playerFor(account,"notice token");
     unsigned chosen=colours::selected(p.colour,colour);
     if(p.colour!=chosen||(relayId&&p.relayId!=relayId)){p.colour=chosen;if(relayId)p.relayId=relayId;dirty_=true;}
+#ifndef MUTANT_COLOURS_UNIQUE
+    // A relay id names one player: the newest account to claim it takes it (identity none lets a reinstall claim its id).
+    if(relayId)for(auto& other:players_)if(&other.second!=&p&&other.second.relayId==relayId){other.second.relayId=0;dirty_=true;}
+#endif
 
     Value out=Value::object();out.set("format",1);out.set("token",pass(noticeTokens_,account,0,now));out.set("expires",now+NoticeTokenUnusedSeconds);
     note("notice token for "+p.id);return out;

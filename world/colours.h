@@ -3,6 +3,7 @@
 #include "json.h"
 #include <array>
 #include <cstdint>
+#include <set>
 #include <stdexcept>
 #include <string>
 namespace world::colours {
@@ -33,8 +34,11 @@ inline unsigned selected(unsigned current,const std::string& name){
 
 // Only players currently placed by the relay; no names/locations and no dependence on map-sharing policy.
 template<class Players,class Spots> json::Value roster(const Players& players,const Spots& spots,int64_t now,int64_t fresh){
-    json::Value out=json::Value::object(),list=json::Value::array();
+    json::Value out=json::Value::object(),list=json::Value::array();std::set<uint64_t> listed;
     for(const auto& entry:players){const auto& p=entry.second;if(!p.relayId)continue;
+#ifndef MUTANT_COLOURS_UNIQUE
+        if(!listed.insert(p.relayId).second)continue;   // an old world file may hold an id twice: the mod refuses a roster that repeats one
+#endif
 #ifndef MUTANT_COLOURS_STALE
         auto spot=spots.find(p.relayId);if(spot==spots.end()||spot->second.at+fresh<now)continue;
 #else
