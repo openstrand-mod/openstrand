@@ -3031,6 +3031,9 @@ struct Runtime final:ds::Transport {
     // Spectating another player (spectate.h, config `spectate`): free-follow camera on local CameraEntity.
     std::unique_ptr<mod::spectate::Controller> spectator;
     Background<mod::spectate::CameraApi> spectateCamJob;bool spectateCamTried=false;std::optional<mod::spectate::CameraApi> spectateCamApi;
+    // The camera-stack route (spectate.h StackApi): built once in the background like the camera API; empty when the
+    // pinned code differs, then the watch uses the free fallback.
+    Background<mod::spectate::StackApi> spectateStackJob;bool spectateStackTried=false;mod::spectate::StackApi spectateStackApi;
     Background<mod::help::Api> spectateHudJob;bool spectateHudTried=false;std::optional<mod::help::Api> spectateHud;
     std::filesystem::path spectateCommand;mod::marker::KeyEdge spectateEscEdge;std::vector<std::u16string> spectateLines;
     bool spectateWatch(uint64_t relayId,const std::string& name={}){
@@ -3510,6 +3513,15 @@ struct Runtime final:ds::Transport {
             spectateCamApi=std::move(api);
 #endif
         }
+#ifndef MOD_FAKE_NETWORK
+        if(!spectateStackTried){
+            auto* sp=&*sampler;
+            if(!spectateStackJob.ready([this,sp]{return mod::spectate::nativeStackApi(*sp,[this]{return gameGate.thread()==currentThread();});}))return;
+            spectateStackTried=true;
+            try{spectateStackApi=spectateStackJob.job.get();note("SPECTATE camera stack ready: a pushed camera shows the watch\n");}
+            catch(const std::exception& e){note((std::string("SPECTATE camera stack unavailable (free camera only): ")+e.what()+"\n").c_str());}
+        }
+#endif
         if(!spectateHudTried){
 #ifndef MOD_FAKE_NETWORK
             auto* sp=&*sampler;if(!spectateHudJob.ready([sp]{return mod::help::nativeApi(*sp);}))return;
@@ -3526,7 +3538,7 @@ struct Runtime final:ds::Transport {
                 hud.show=[api,place](const std::u16string& title,const std::u16string& text){return api.show(title,text,place);};
                 hud.hide=api.hide;
             }
-            spectator=std::make_unique<mod::spectate::Controller>(*spectateCamApi,mod::spectate::nativeInput(),std::move(hud),config.playerId,[this](const std::string& row){note(row.c_str());});
+            spectator=std::make_unique<mod::spectate::Controller>(*spectateCamApi,mod::spectate::nativeInput(),std::move(hud),config.playerId,[this](const std::string& row){note(row.c_str());},spectateStackApi);
             note("SPECTATE ready: use roster watch or puppet.spectate (`spectate <relay id> <stamp>`), Esc returns\n");
         }
         if(!spectateCommand.empty()&&std::filesystem::exists(spectateCommand)){
@@ -7807,7 +7819,19 @@ unsigned mod_status(char* out,unsigned cap) {
           <<",\"stops\":"<<(r.spectator?r.spectator->stops():0)
           <<",\"refusals\":"<<(r.spectator?r.spectator->refusals():0)
           <<",\"camera_overridden\":"<<(r.spectator&&r.spectator->cameraOverridden()?"true":"false")
-          <<",\"last_reason\":\""<<(r.spectator?safe(r.spectator->lastReason()):std::string())<<"\"}";}
+          <<",\"last_reason\":\""<<(r.spectator?safe(r.spectator->lastReason()):std::string())<<"\""
+          // The camera-stack route: which route shows the watch, the pushed camera, the stack as last read on the game
+          // thread (depth, top camera entity), pushes/pops and why a push was refused.
+          <<",\"stack_ready\":"<<(r.spectateStackApi.available()?"true":"false")
+          <<",\"route\":\""<<(r.spectator?r.spectator->route():"")<<"\""
+          <<",\"pushed\":"<<(r.spectator&&r.spectator->pushed().held()?"true":"false")
+          <<",\"camera\":"<<(r.spectator?r.spectator->cameraEntity():0)
+          <<",\"stack_depth\":"<<(r.spectator?r.spectator->pushed().depth():0)
+          <<",\"stack_top\":"<<(r.spectator?r.spectator->pushed().top():0)
+          <<",\"pushes\":"<<(r.spectator?r.spectator->pushed().pushes():0)
+          <<",\"pops\":"<<(r.spectator?r.spectator->pushed().pops():0)
+          <<",\"pop_skipped\":"<<(r.spectator?r.spectator->pushed().popSkipped():0)
+          <<",\"push_refusal\":\""<<(r.spectator?safe(r.spectator->pushRefusal()):std::string())<<"\"}";}
         o<<",\"free_build\":\""<<mod::freebuild::label(r.freeBuild)<<"\"";
         o<<",\"received_structures\":{\"on\":"<<(r.receivedOn?"true":"false")<<",\"answers\":\""<<mod::received::label(r.receivedEarly)<<"\",\"built\":"<<r.receivedBuilder.changed()<<",\"skipped\":"<<r.receivedBuilder.skipped()<<"}";
         {mod::strand::Poller::Counters k;if(r.strandPoller)k=r.strandPoller->counters();
