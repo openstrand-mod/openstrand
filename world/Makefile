@@ -37,7 +37,7 @@ MONO := ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed2551
 KEYS := identity.cpp identity.h signatures.cpp signatures.h $(MONO) ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h
 build/identity-test: identity_test.cpp $(KEYS) | build
 	$(CXX) $(FLAGS) identity_test.cpp identity.cpp signatures.cpp $(MONO) -o $@
-API := api.cpp api.h handover.h relay.h presence.h ../core/relay.h ../core/broadcast.h $(KEYS)
+API := api.cpp api.h pins.h handover.h relay.h presence.h ../core/relay.h ../core/broadcast.h $(KEYS)
 build/front-test: front_test.cpp front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) front_test.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/api-test: api_test.cpp front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
@@ -45,6 +45,9 @@ build/api-test: api_test.cpp front.cpp front.h $(API) $(LINK) world.cpp world.h 
 # What the game is told (README "What the game is told"): the notice token and the mod's read.
 build/map-test: map_test.cpp front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) map_test.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+# Map markers shared (README "Map markers shared"): the pins each game says and the others read (pins.h).
+build/pins-test: pins_test.cpp pins.h front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
+	$(CXX) $(FLAGS) pins_test.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/serverworld-test: serverworld_test.cpp idtag.h front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) serverworld_test.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/chat-test: chat_test.cpp front.cpp front.h $(API) $(LINK) world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
@@ -114,7 +117,7 @@ build/coop-world.exe: $(SERVER) | build
 ../mod/build/coop-swarm: FORCE
 	$(MAKE) -C ../mod build/coop-swarm
 FORCE:
-test: build/chat-test build/map-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/lostcargo-test build/lockers-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/built-test build/signs-test build/ban-test build/footpaths-test build/challenges-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/coop-world ../mod/build/coop-swarm build/collection-test build/collections-test build/handover-test
+test: build/chat-test build/map-test build/pins-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/lostcargo-test build/lockers-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/built-test build/signs-test build/ban-test build/footpaths-test build/challenges-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/coop-world ../mod/build/coop-swarm build/collection-test build/collections-test build/handover-test
 	./build/identity-test
 	./build/collection-test 3000
 	./build/collections-test
@@ -130,6 +133,7 @@ test: build/chat-test build/map-test build/serverworld-test build/identity-test 
 	./build/api-test
 	./build/chat-test
 	./build/map-test
+	./build/pins-test
 	./build/serverworld-test
 	./build/notices-test
 	./build/built-test
