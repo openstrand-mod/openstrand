@@ -7583,3 +7583,74 @@ pinned call has no effect beyond the porter's action (the handler's other cases 
 
 **Confidence:** high for the addresses, the enums and the message-to-request mapping (straight-line code); medium for
 the meaning of the variants and the ends (read from the update phases, not run); none for the look of any gesture.
+
+## Odradek scan (static, 2026-11-21, nothing called; for `group_scan`)
+
+Build 13300582, read from the pinned executable only. It extends "Shout, scan and vitals for the partner" above (the
+scan state machine `0x282b530` on the porter's state object `S = *(entity+0x54c8)`, the pulse counter `S+0x4874`, live
+since 2026-11-15). Nothing here has been read or called in a running game yet unless it says so. The mod's use of it is
+`mod/groupscan.h`.
+
+**How a scan starts.** The script export `DSPlayerSystem_sExportedActivateOdradek` (`0x26e64c0`) sets bit 0 of
+`S+0x4c7f` as a request; the key's path ends in the same state machine (states 0, 2, 3 charging, 4 fired, 5). When it
+leaves state 3 (`0x282bdf2`..) it fires: the origin is the porter's transform (`*(S+0x58)+0xc8`, 3 doubles and the
+rotation) **unless bit 6 of `S+0x4c7c` is set**, when it is the transform stored at `S+0x4890` (position 3 doubles,
+then 0x24 bytes). `0x27e7d00(S, bool on, const transform*)` sets that bit and copies the transform; its two callers
+(`0x28a2736` on, `0x28a2f74` off) belong to a component near the cart code (`0x2cb2800` is called just before); what
+it is is **unknown**. So a scan at another place is, statically, the porter's own scan with this override: request
+bit plus override. **Not tried**: it would also run the porter's own animation, battery cost and wave, and reveal what
+is near that place *in this game* (see below for what that means for BTs).
+
+**What a pulse does** (`0x282be1a`..`0x282c6fa`, in order):
+- writes the origin to the player system `P = *(image+0x7be7980)`: `P+0x205d8` (3 doubles), `P+0x205f8 = 2.356` (an
+  angle, 135 degrees), `P+0x205f4` (a float from `0x25e48d0`), and increments `P+0x205d4` (a second scan counter);
+  `0x2849960(pos)` is the visibility test every reveal below uses (position against `P+0x205d8`, `+0x205f4`, `+0x205f8`:
+  a cone in the emit direction `S+0x4880`/`+0x4884`); the road manager (`0x349f222`..`0x34a5308`) reads the same fields;
+- clears byte `+0x2d` on every entry of the porter's **reaction-point list** (count `S+0x48d0`, entries `S+0x48d8`, 0x40
+  bytes each; below);
+- copies two lists into the state: **MULE camp points** from the MULE manager `*(image+0x7bf09d8)`
+  (`0x2afabe0`: for every camp actor id at `+0xd8`/`+0xe0`, the camp actor's `+0x120` points, 24-byte positions at
+  `+0x128`, 16-byte UUIDs at `+0x118`) into `S+0x4ab8` (count) / `S+0x4ac0` (0x30-byte entries: position, UUID, a
+  done byte `+0x28`); and **objects with an entity** from the manager `*(image+0x7bf29b8)` (`0x2b7e7d0`: every pointer
+  of its list `+0xb0`/`+0xb8` but the porter's; a manager used by the MULE, BT and vehicle code; what it holds exactly
+  is **unknown**) as references into `S+0x4ac8` (count) / `S+0x4ad0` (0x20-byte entries, done byte `+0x18`);
+- counts the pulse (`S+0x4874`), sets `S+0x4868 = 0.8`, state 4, and writes the render variables named above and the
+  scanner's range: `*(scanner+0x2ac)` to `P+0x205f0` and to `*(0x2f40090())+0x5fd0`; with no scanner `P+0x205f0 = 0`
+  and `OdradekSensorLastIndexValid = false`;
+- fills a 0x48-byte block of a render object found through `0x141a8f4e0(*(image+0x578c120), type 0x48779a0)`
+  (`+0xe0`: origin, range, the emit direction, two flags 0x101): the drawn wave, **inferred**.
+
+**What the wave reveals** (`0x27cf2e5`..`0x27cf735`, each frame while the wave's radius `S+0x485c` grows):
+- **BTs**: the gazer manager `*(image+0x7bebec0)` is asked for the ids within the radius (`0x299d6f0`, flags 0x80000);
+  for each id that passes `0x2849960` and is not in the reaction-point list yet, a `MsgDsNotify` (vtable `0x3d603f0`,
+  event hash `0x32c2a99d`) goes to the actor through the actor manager (`0x22fb870(*(image+0x7bbb8c0), id, &msg)`) and
+  `0x278aeb0(S, 0, id, ...)` adds or refreshes its reaction point. An entry: `+0` the game actor id, `+0x8` byte,
+  `+0xc` / `+0x10` floats (durations, **inferred**), `+0x14` byte set for a script point (`AddOdradekReactionPoint`)
+  rather than an actor, `+0x18` the script point's id, `+0x20` an entity pointer, `+0x28` u32 the pulse count when it
+  was last refreshed (`S+0x4874`), `+0x2c` byte, `+0x2d` byte "reached by this pulse" (the scan path passes 1).
+  **This is what the mod reads**: entries with `+0x14 == 0`, `+0x2d == 1` and `+0x28 ==` the pulse are the BTs the
+  pulse revealed; their actor ids give the gazer actor and its locator UUID (the gazer unit, "BTs: the gazer and
+  catcher managers"), which is the same in every game (live 2026-11-12).
+- **MULE camp points**: when reached and visible, `0x2af15e0(MULE manager, &uuid)` (each camp actor's `0x2b37660`), and
+  the entry's done byte is set. What a point is (a post, a sensor pole) is **unknown**.
+- **Objects with an entity**: when reached and visible, a `MsgDsNotify` with hash `0x1bd2ebe2` goes to the entity
+  (`0x235c990(entity, &msg, 1)`); its effect is **unknown** (an outline, inferred).
+- **Cargo**: no cargo list is touched by the pulse or the wave. The scanner settings `DSPlayerOdradekConfig.BaggageSensor*`
+  (detect, search and spread ranges, `BaggageSensorDisplayMarkTime`, `...DisplayOutlineTime`) are data, not in the
+  executable; a per-object effect that remembers the scan count `P+0x205d4` exists (`0x2747160`: record `+0x34`, a
+  0.3 s fade, a marker id `0x1a000 | (index & 0x1fff)` given to `*(image+0x7bf9a30)` through `0x2e2dc60`), and is
+  **inferred** to be how cargo shows its scan mark. So which cargo a scan marked is **not read**: the mod sends the
+  cargo lying in the world (`mod/cargo.h`, location 1) within the scanner's range of the origin instead.
+- **Terrain colours**: drawn by the renderer from the render variables and the block above; replaying them is the
+  partner path's `pulse` experiment (writing the variables at another place), not tried live for what it shows.
+
+**Showing a scan from code, statically:** the BT reveal for a given gazer is two calls on the game thread (the
+`MsgDsNotify` 0x32c2a99d to the actor, and `0x278aeb0` on the porter's state with the scan's arguments: `rdx = 0`,
+`r8d =` id, `xmm3 =` a float from `*(arg)+0x3320`, then on the stack a float, 1, 1, 0, 0, 0, 0 and a pointer); its
+arguments are only partly read and nothing was called, so **the mod does not call it**: it shows the others' BTs and
+cargo as HUD marks (`hudmarkers.h`, the pings' set) for 20 s, a BT at the place of the same BT (locator UUID) in this
+game when it is loaded. **Live experiment to settle it** (one copy in a BT area, timefall, BTs revealed by a scan of
+its own first): read the reaction-point list after the porter's own scan (lab: nothing yet; the mod's log lines below
+give the ids), then, for one gazer id not in the list, call `0x22fb870(actor manager, id, &MsgDsNotify{hash
+0x32c2a99d, +0x18 = 1})` alone and watch whether that BT is drawn; then `0x278aeb0` alone with the arguments above;
+compare the entry written with one the game wrote.

@@ -25,7 +25,9 @@
 // hour; takeMarks() gives the marks the server passed on from players in the roster (anyone else's are dropped).
 //
 // Pings and likes: signal() sends one, at most one every SignalEveryMs and SignalsPerMinute in a minute; takeSignals()
-// gives the ones the server passed on from players in the roster, a like only when it names this player.
+// gives the ones the server passed on from players in the roster, a like only when it names this player. scan() sends an
+// Odradek scan (a signal of kind Scan with its marks, under the same rate); takeScans() gives the others' scans apart from
+// the pings and likes.
 #include "broadcast.h"
 #include "core.h"
 #include <deque>
@@ -73,6 +75,9 @@ constexpr size_t MarkNewsMax=64;   // marks kept for the adapter at most (the se
 // his serial, and the place (the core's State axes, metres).
 struct SignalNews { uint64_t source=0; std::string name; SignalKind kind=SignalKind::Ping; uint32_t serial=0; std::array<double,3> place{}; };
 constexpr size_t SignalNewsMax=64;
+// An Odradek scan the server passed on: as a ping, with the scanner's range and what it marked (the same axes).
+struct ScanNews { uint64_t source=0; std::string name; uint32_t serial=0; std::array<double,3> place{}; uint16_t range=0; std::vector<ScanMark> marks; };
+constexpr size_t ScanNewsMax=16;
 // The fight channel's timing on the player's side.
 constexpr uint64_t FightKeepMs=1000,FightJoinEveryMs=500,FightOfferMs=3000;
 // What the fight channel brought: a STATUS for this player's fight, or a DELIVER taken (a visitor: the owner's state;
@@ -146,6 +151,9 @@ public:
     // Pings and likes: true when sent (online, a valid signal, within the rate). target: a like's player, 0 for a ping.
     bool signal(SignalKind,uint32_t serial,uint64_t target,const std::array<double,3>& place,uint64_t now);
     std::vector<SignalNews> takeSignals();
+    // Odradek scans: true when sent (online, a valid scan, within the signals' rate).
+    bool scan(uint32_t serial,const std::array<double,3>& place,uint16_t range,const std::vector<ScanMark>& marks,uint64_t now);
+    std::vector<ScanNews> takeScans();
 private:
     struct Blob {std::vector<uint8_t> bytes;uint32_t version=0;uint16_t generation=0;bool have=false;uint64_t revision=0;};
     struct AnimationSample {Animation animation;uint64_t time=0;uint32_t sequence=0;};
@@ -193,6 +201,7 @@ private:
     void marked(const Mark&);
     std::deque<uint64_t> markTimes_;std::vector<MarkNews> marks_;
     void signalled(const Signal&);
-    std::deque<uint64_t> signalTimes_;std::vector<SignalNews> signals_;
+    std::deque<uint64_t> signalTimes_;std::vector<SignalNews> signals_;std::vector<ScanNews> scans_;
+    bool sendSignal(const Signal&,uint64_t now);
 };
 }

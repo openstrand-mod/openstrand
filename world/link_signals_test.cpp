@@ -77,6 +77,11 @@ static void signalsAcross(){
         net.run(600);net.clear();auto out=north.relay->linkStats(0).signalsOut;
         CHECK(p.bea->client->signal(bc::SignalKind::Like,4,edThere,{0,0,0},p.bea->clock(net.now)));net.run(50);
         CHECK(signalled(*p.ed)==0&&north.relay->linkStats(0).signalsOut==out);}
+    // An Odradek scan stays on its own server: Nia near Bea gets it, nothing goes across the link (the link's SIGNAL has
+    // no room for its marks).
+    {net.run(600);net.clear();auto out=north.relay->linkStats(0).signalsOut;
+     CHECK(p.bea->client->scan(5,{0,0,0},100,{},p.bea->clock(net.now)));net.run(50);
+     CHECK(p.nia->client->takeScans().size()==1&&p.sam->client->takeScans().empty()&&p.carl->client->takeScans().empty()&&north.relay->linkStats(0).signalsOut==out);}
 }
 
 // The south checks everything again by its own rules, whatever the north sends with the link's key.

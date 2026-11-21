@@ -73,6 +73,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "groupsignals.h"
 #include "rescue.h"
 #include "gestures.h"
+#include "groupscan.h"
 #include "reptrace.h"
 #include "repguard.h"
 #include "serverworld.h"
@@ -1465,6 +1466,74 @@ struct Runtime final:ds::Transport {
                 if(otherBodies)if(auto e=otherBodies->entity(o.id))m<<" (body 0x"<<std::hex<<e<<std::dec<<")";
                 m<<"\n";note(m.str().c_str());}}
     }
+    // --- Odradek scans in group play (groupscan.h): opt-in group_scan, over the relay's broadcast mode (SIGNAL kind Scan).
+    // This porter's scan (his scan counter going up, read-only) is read once its wave has spread: the BTs it revealed (the
+    // porter's reaction points the pulse reached, by their locator UUIDs) and the cargo lying within the scanner's range,
+    // sent to the players near who see him. Theirs are told in the info log by name and shown on the HUD for 20 s
+    // (tickHudMarkers), a BT at the place of the same BT in this game when it is here.
+    mod::groupscan::Sender groupScanTx;std::optional<mod::groupscan::Shown> groupScans;mod::grouppings::Serials groupScanSerials{1};
+    std::vector<std::u16string> scanLines;bool groupScanNoted=false;size_t scanMarksNoted=0;
+    uint64_t groupScanReadAt=0,groupScansSent=0,groupScansTold=0,groupScanGazersAt=0;std::array<size_t,3> groupScanLast{};   // BTs, cargo, range of the last sent
+    std::map<uint64_t,std::array<double,3>> groupScanGazers;   // this game's BTs by UUID key (game axes), read when a scan arrives
+#ifdef MOD_FAKE_NETWORK
+    std::optional<uint32_t> fakeScanPulse;std::vector<mod::groupscan::Found> fakeScanFound;uint16_t fakeScanRange=0;   // mod_test_scan
+#endif
+    void tickGroupScan(uint64_t now){
+        if(!config.groupScan||!crowd||!sampler)return;
+        auto& client=crowd->client();
+        if(!groupScanNoted){groupScanNoted=true;groupScanSerials=mod::grouppings::Serials(uint32_t(nonce()));groupScans.emplace(config.playerId);
+            note("SCAN on (group play): this porter's Odradek scans go to the players near, theirs are told and shown\n");}
+        const bool play=cache.available&&!cache.gated&&!inEvent;
+        std::optional<std::array<double,3>> here;if(cache.available)here=cache.local.position;   // the core's State axes (y up)
+        auto state=[](const std::array<double,3>& a){return std::array<double,3>{a[0],a[2],a[1]};};   // game axes (z up) <-> State axes
+        // The others' scans: told once each, shown for a while.
+        auto arrived=client.takeScans();
+        if(!arrived.empty()&&now>=groupScanGazersAt){groupScanGazersAt=now+2000;groupScanGazers.clear();   // this game's BTs, for their places here
+            for(auto& g:mod::groupscan::readGazers(*sampler,sampler->base))groupScanGazers[mod::groupscan::uuidKey(g.uuid)]=g.at;}
+        for(auto& n:arrived){
+            mod::groupscan::Scan s;s.sender=n.source;s.serial=n.serial;s.origin=n.place;s.range=n.range;s.marks=n.marks;
+            if(!groupScans->take(s,now))continue;
+            ++groupScansTold;const std::string name=n.name.empty()?"player "+std::to_string(n.source):n.name;
+            auto tally=mod::groupscan::tally(n.marks,n.place,n.range,here);
+            std::ostringstream o;o<<"SCAN from "<<name<<" at "<<n.place[0]<<","<<n.place[1]<<","<<n.place[2]<<": "<<tally.bts<<" BTs, "<<tally.cargo<<" cargo, range "<<n.range
+                <<" m ("<<(tally.metres<0?std::string("unknown"):std::to_string(long(std::lround(tally.metres)))+" m")<<" away)\n";note(o.str().c_str());
+            scanLines.push_back(mod::groupscan::scanLine(name,tally));}
+        if(scanLines.size()>8)scanLines.erase(scanLines.begin(),scanLines.end()-8);   // no info log yet: the newest
+        // This porter's scans: the counter read ten times a second; a new pulse read and sent once its wave has spread.
+        if(now<groupScanReadAt)return;
+        groupScanReadAt=now+100;
+        auto anchor=anchorNow();std::optional<uint32_t> pulse;
+#ifndef MOD_FAKE_NETWORK
+        if(play)pulse=mod::signals::readScanCount(*sampler,anchor.entity);
+#else
+        if(play)pulse=fakeScanPulse;
+#endif
+        auto due=groupScanTx.observe(now,pulse,play?here:std::nullopt);
+        if(!due)return;
+        std::vector<mod::groupscan::Found> found;uint16_t range=mod::groupscan::DefaultRange;
+#ifndef MOD_FAKE_NETWORK
+        range=mod::groupscan::rangeOf(mod::groupscan::readRange(*sampler,sampler->base));
+        auto revealed=mod::groupscan::readRevealed(*sampler,anchor.entity,due->pulse);
+        if(!revealed.empty())for(auto& g:mod::groupscan::readGazers(*sampler,sampler->base))
+            if(std::find(revealed.begin(),revealed.end(),g.id)!=revealed.end()){mod::groupscan::Found f;f.kind=ds::broadcast::ScanMarkKind::Bt;f.at=state(g.at);f.id=g.uuid;found.push_back(f);}
+        uint64_t manager=0;
+        if(cargoManagerSlot&&sampler->read(cargoManagerSlot,&manager,8)&&manager)
+            for(auto& r:mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,mod::cargo::MaxRecords)){
+                if(mod::cargo::location(r)!=mod::cargo::InWorld)continue;   // lying in the world, not carried or stored
+                mod::groupscan::Found f;f.kind=ds::broadcast::ScanMarkKind::Cargo;f.at=state(r.position);std::memcpy(f.id.data(),&r.hash,4);found.push_back(f);}
+#else
+        found=fakeScanFound;if(fakeScanRange)range=fakeScanRange;(void)state;
+#endif
+        auto marks=mod::groupscan::compose(due->origin,range,found);
+        size_t bts=0;for(auto& k:marks)bts+=k.kind==ds::broadcast::ScanMarkKind::Bt;
+        std::ostringstream o;o<<bts<<" BTs, "<<marks.size()-bts<<" cargo, range "<<range<<" m, pulse "<<due->pulse;
+#ifndef MOD_MUTANT_SCAN_GROUP
+        if(client.scan(groupScanSerials.next(),due->origin,range,marks,now)){++groupScansSent;groupScanLast={bts,marks.size()-bts,range};note(("SCAN sent: "+o.str()+"\n").c_str());}
+        else note(client.online()?("SCAN not sent (the signals' rate: one every 500 ms, 20 a minute): "+o.str()+"\n").c_str():"SCAN not sent: offline\n");
+#else
+        note(("SCAN read, not sent (mutant): "+o.str()+"\n").c_str());
+#endif
+    }
     // --- Shout, scan and vitals for the partner (signals.h). Each key covers both directions: what this porter does
     // is sent, and what the partner does is shown. `puppet.ride` "voice N", "pulse" and "vitals" try one piece alone.
     std::vector<ds::CargoEvent> signalIn;mod::signals::EventSender signalTx;mod::signals::EventReceiver signalRx;
@@ -2293,7 +2362,7 @@ struct Runtime final:ds::Transport {
         helpPage->tick(helpHeld||modKey(mod::help::Key),cache.available&&!cache.gated&&gameEvent&&!gameEvent(),f,now);
     }
     void tickNotices(uint64_t now) {
-        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts)return;
+        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan)return;
 #ifndef MOD_FAKE_NETWORK
         if(!noticeApi&&!noticeTried){
             auto* sp=&*sampler;if(!noticeJob.ready([sp]{return mod::notice::nativeApi(*sp);}))return;   // checked beside the game
@@ -2306,7 +2375,7 @@ struct Runtime final:ds::Transport {
         if(!noticeApi)return;
         if(noticeTest){noticeTest=false;note(noticeApi->show(u"Co-op mod: test notice.",mod::notice::PlainIcon)?"NOTICE test shown\n":"NOTICE test refused: no info log now\n");}
 #ifndef MOD_MUTANT_STRAND_PARTNER
-        if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts)return;
+        if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan)return;
 #else
         if(!config.notices&&!config.testMode.on)return;   // the mutant: strand lines only beside the partner's notices
 #endif
@@ -2320,6 +2389,8 @@ struct Runtime final:ds::Transport {
         chatLines.clear();
         for(auto& line:pingLines)notices->ping(line,now);   // the others' pings (tickGroupPings)
         pingLines.clear();
+        for(auto& line:scanLines)notices->ping(line,now);   // the others' Odradek scans (tickGroupScan)
+        scanLines.clear();
         for(auto& l:groupSignalLines)notices->event(l.kind,l.name,now);   // the players near: down, caught, calling (tickGroupSignals)
         groupSignalLines.clear();
         for(auto& line:handoverLines)notices->strand(line,now);   // cargo handed over (tickGroupHandover)
@@ -2624,7 +2695,7 @@ struct Runtime final:ds::Transport {
     bool hudHooked=false,hudFailed=false;uint64_t hudNotedAt=0,hudNotedFrames=0;size_t hudNames=0;std::vector<mod::hudmarkers::FarName> farNamesNow;
     static mod::hudmarkers::Board& pingBoard(){static mod::hudmarkers::Board b;return b;}   // read by the HUD's job for as long as the game runs
     void tickHudMarkers(uint64_t now){
-        const bool distant=config.playerHud&&mapBoard,pings=config.groupPings&&crowd;
+        const bool distant=config.playerHud&&mapBoard,pings=(config.groupPings||config.groupScan)&&crowd;   // the others' scans on the pings' set
         if(!distant||!sampler||hudFailed)farNamesNow.clear();
         if((!distant&&!pings)||!sampler||hudFailed)return;
         static mod::hudmarkers::Board board;   // the HUD's job reads it for as long as the game runs
@@ -2638,6 +2709,12 @@ struct Runtime final:ds::Transport {
         }
         if(pings){auto marks=groupPings.marks(now);
             if(marks.size()!=pingMarksNoted){pingMarksNoted=marks.size();note(("HUD pings: "+std::to_string(marks.size())+"\n").c_str());}
+            if(config.groupScan&&groupScans){   // the others' scans: a BT where the same BT is in this game, if it is here
+                auto scanned=groupScans->marks(now,[this](const ds::broadcast::ScanMark& k)->std::optional<std::array<double,3>>{
+                    if(k.kind!=ds::broadcast::ScanMarkKind::Bt)return std::nullopt;
+                    auto it=groupScanGazers.find(mod::groupscan::uuidKey(k.id));if(it==groupScanGazers.end())return std::nullopt;return it->second;});
+                if(scanned.size()!=scanMarksNoted){scanMarksNoted=scanned.size();note(("HUD scan marks: "+std::to_string(scanned.size())+"\n").c_str());}
+                for(auto& m:scanned)if(marks.size()<mod::hudmarkers::MaxMarks)marks.push_back(m);}
             pingBoard().publish(marks);
             const auto seen=mod::hudmarkers::stats();   // without far players: what the HUD took, as their line says it
             if(!distant&&seen.frames!=hudNotedFrames&&now>=hudNotedAt+10000){hudNotedFrames=seen.frames;hudNotedAt=now;std::ostringstream o;
@@ -5369,6 +5446,7 @@ struct Runtime final:ds::Transport {
             if(gameContext)tickGroupHandover(now);
             if(gameContext)tickGroupRescue(now);
             if(gameContext)tickGestures(now);
+            if(gameContext)tickGroupScan(now);
             stage="signals";stages.enter("signals",mod::nowUs());
             if(twin&&gameContext)tickSignals(now);
             stage="online";stages.enter("online",mod::nowUs());
@@ -6074,6 +6152,15 @@ MOD_API void mod_test_set_vitals(int dead,int caught) {std::lock_guard<std::mute
     r.fakeVitals=mod::vitals::State{true,dead!=0,caught!=0,false};r.fakeVitalsSet=true;}
 // The fake porter calls out (the shout key held) while on is set.
 MOD_API void mod_test_set_call(int on) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeCall=on!=0;}
+// The fake porter's Odradek scan (group_scan): his scan counter (pulse; -1 unreadable), the scanner's range (0: unknown) and
+// what the scan found, `count` rows of five numbers: kind (1 a BT, 2 cargo), x, y, z (the core's State axes, y up), and a
+// seed for the BT's UUID (its sixteen bytes seed*16+i) or the cargo's item hash.
+MOD_API void mod_test_scan(long long pulse,unsigned range,const double* rows,unsigned count) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    if(pulse<0)r.fakeScanPulse.reset();else r.fakeScanPulse=uint32_t(pulse);r.fakeScanRange=uint16_t(range);r.fakeScanFound.clear();
+    for(unsigned i=0;i<count&&rows;++i){const double* w=rows+5*i;mod::groupscan::Found f;f.kind=ds::broadcast::ScanMarkKind(uint8_t(w[0]));f.at={w[1],w[2],w[3]};
+        const uint32_t seed=uint32_t(w[4]);
+        if(f.kind==ds::broadcast::ScanMarkKind::Bt)for(unsigned j=0;j<16;++j)f.id[j]=uint8_t(seed*16+j);else std::memcpy(f.id.data(),&seed,4);
+        r.fakeScanFound.push_back(f);}}
 MOD_API void mod_test_set_gauges(float blood,float bloodMax,float stamina,float staminaMax) {
     std::lock_guard<std::mutex> lock(lifecycle);if(!runtime||!runtime->fake)return;auto* f=runtime->fake.get();
     f->mutate([&]{f->put<float>(0xf800+mod::testmode::BloodValue,blood);f->put<float>(0xf800+mod::testmode::BloodMax,bloodMax);
@@ -6335,6 +6422,9 @@ unsigned mod_status(char* out,unsigned cap) {
           <<",\"likes_sent\":"<<r.groupLikesSent<<",\"likes_given\":"<<r.groupLikesGiven<<",\"hud\":[";
          for(uint32_t i=0;i<hud.count;++i)o<<(i?",":"")<<"{\"id\":"<<hud.marks[i].id<<",\"at\":["<<hud.marks[i].x<<","<<hud.marks[i].y<<","<<hud.marks[i].z<<"]}";
          o<<"]}";}
+        o<<",\"group_scan\":{\"on\":"<<(r.config.groupScan&&r.crowd?"true":"false")<<",\"sent\":"<<r.groupScansSent<<",\"told\":"<<r.groupScansTold
+         <<",\"shown\":"<<(r.groupScans?r.groupScans->shown(mod::nowMs()):0)<<",\"hud_marks\":"<<r.scanMarksNoted
+         <<",\"last_sent\":{\"bts\":"<<r.groupScanLast[0]<<",\"cargo\":"<<r.groupScanLast[1]<<",\"range\":"<<r.groupScanLast[2]<<"}}";
         o<<",\"group_signals\":{\"on\":"<<(r.config.groupSignals&&r.crowd?"true":"false")<<",\"told\":"<<r.groupSignalsTold<<",\"dropped\":"<<r.groupWatch.dropped()
          <<",\"watched\":"<<r.groupWatch.watched()<<",\"voices\":"<<r.groupVoices<<",\"gauges\":["<<unsigned(r.groupGauges.first)<<","<<unsigned(r.groupGauges.second)<<"],\"voiced\":[";
         for(size_t i=0;i<r.groupVoiced.size();++i)o<<(i?",":"")<<r.groupVoiced[i];
