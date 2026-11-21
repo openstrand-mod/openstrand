@@ -70,7 +70,7 @@ families=[('groupvoidouts',['PAYLOAD','RULE','AREA','TWICE','RETRY','ECHO','NEAR
           ('reward',['VTABLE','FOREIGN','RANGE','MASK','ZERO','LEVEL','ECHO','LOAD','CAP','LOWER','UNCAPPED','CONTEXT','FACT','HOLD'],['rewards_test.cpp','rewards.cpp','discovery.cpp','../core/core.cpp']),
           ('guard',['ANY_FAULT','IN_IMAGE','CULL_ANY','REPAIR_ANY','WALK_ANY','WALK_WIDE'],['guard_test.cpp']),
           ('vitals',['BIT4','UNREADABLE_DEAD','NO_HOLD','CALL_ANY','CALL_HOLD'],['vitals_test.cpp','vitals.cpp','discovery.cpp','../core/core.cpp']),
-          ('online',['HOST_ANY','PATH_ANY','ASK_BUSY','ASK_FOREVER','ASK_GAP'],['online_test.cpp','online.cpp','config.cpp','discovery.cpp']),
+          ('online',['HOST_ANY','PATH_ANY','ASK_BUSY','ASK_FOREVER','ASK_GAP','RESUME_NEVER_SIGNED','RESUME_ANY_STEP','RESUME_FOREVER'],['online_test.cpp','online.cpp','config.cpp','discovery.cpp']),
           ('link',['NO_LOSS','PRESENCE_ONLY','FLAT','ENV_WINS'],['link_test.cpp']),
           ('signals',['KIND','SHOUT_HELD','SCAN_LEARN','SCAN_GAP','RECEIVE_GAP','SCAN_OWNER','VITALS_RANGE','INFO_OWNER','INFO_RANGE','STATE_HOLD','STEP','VITALS_CHANGED','VITALS_GAP','LABEL_GAP'],['signals_test.cpp','signals.cpp','discovery.cpp','../core/core.cpp']),
           ('likes',['GAP','CAP'],['likes_test.cpp','likes.cpp','discovery.cpp','../core/core.cpp']),

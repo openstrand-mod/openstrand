@@ -28,6 +28,20 @@ int main(){
     State failed=idle;failed.taskState=2;failed.step=8;CHECK(b.tick(5000,failed));   // a failed sign-in is asked again
     Requester m;unsigned asked=0;for(uint64_t t=0;t<100*Requester::Every;t+=Requester::Every)asked+=m.tick(1000+t,idle);
     CHECK(asked==Requester::MaxAsks);
+    // A signed-in game knocked back by a stray Steam ticket answer (state 3 step 3) is put back, once per knock.
+    State signedIn=idle;signedIn.taskState=3;signedIn.step=7;State knocked=idle;knocked.taskState=3;knocked.step=3;
+    CHECK(knocked.knocked()&&!knocked.signedIn()&&!knocked.busy());
+    Resumer k;CHECK(!k.tick(knocked));                      // never signed in here: left alone
+    State running=idle;running.taskState=2;running.step=3;CHECK(!running.knocked());
+    CHECK(!k.tick(running));CHECK(!k.tick(signedIn));CHECK(k.resumes()==0);
+    CHECK(k.tick(knocked));CHECK(k.resumes()==1);
+    CHECK(!k.tick(knocked));                                // not again until it reads signed in
+    CHECK(k.tick(signedIn)==false);CHECK(k.tick(knocked));CHECK(k.resumes()==2);
+    Resumer f;f.tick(signedIn);CHECK(!f.tick(running));     // a sign-in the game runs again itself is left alone
+    State failedDone=idle;failedDone.taskState=3;failedDone.step=8;CHECK(!f.tick(failedDone));
+    CHECK(f.tick(knocked));
+    Resumer cap;unsigned resumed=0;for(unsigned i=0;i<3*Resumer::MaxResumes;++i){cap.tick(signedIn);resumed+=cap.tick(knocked);}
+    CHECK(resumed==Resumer::MaxResumes);
     if(failures)return 1;
     std::puts("online tests passed");return 0;
 }
