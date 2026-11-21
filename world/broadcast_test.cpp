@@ -509,6 +509,12 @@ static void signalsRelay(){
     s.step(600);s.raw(Stranger,signalRaw(1,bc::SignalKind::Ping,91,0,{0,0,0}));s.raw(c.address,signalRaw(1,bc::SignalKind::Ping,92,0,{0,0,0}));
     s.raw(d.address,signalRaw(2,bc::SignalKind::Like,93,1,{0,0,0}));
     CHECK(s.relay->stats().unknownSource==unknown+1&&s.relay->stats().spoofed==spoofed+2&&got(b)==toBob&&got(a)==0);
+    // Quick chat: broadcast to the players near who are shown the sender (Bob and Ed), stamped with her place; not Cy, Di or Ann.
+    b.client->takeSignals();e.client->takeSignals();size_t toEd=got(e);
+    s.step(600);CHECK(a.client->signal(bc::SignalKind::QuickChat,94,5,{9,9,9},a.clock(s.now)));s.step(10);
+    CHECK(got(b)==toBob+1&&got(e)==toEd+1&&got(c)==0&&got(d)==0&&got(a)==0);
+    {auto n=b.client->takeSignals();CHECK(n.size()==1&&n[0].source==1&&n[0].name=="Ann"&&n[0].kind==bc::SignalKind::QuickChat&&n[0].serial==94&&n[0].target==5&&n[0].place[0]==0&&n[0].place[2]==0);}
+    {auto n=e.client->takeSignals();CHECK(n.size()==1&&n[0].kind==bc::SignalKind::QuickChat&&n[0].target==5);}
 }
 
 int main(){

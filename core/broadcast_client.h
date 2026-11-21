@@ -68,9 +68,9 @@ struct Counters {
 // A bug mark the server passed on: who it came from (the server's record, and his name as the roster gave it).
 struct MarkNews { uint64_t source=0; std::string name; uint32_t mark=0; };
 constexpr size_t MarkNewsMax=64;   // marks kept for the adapter at most (the server sends at most one per source in 2 s)
-// A ping or a like the server passed on: who sent it (the server's record, his name as the roster gave it), its kind,
-// his serial, and the place (the core's State axes, metres).
-struct SignalNews { uint64_t source=0; std::string name; SignalKind kind=SignalKind::Ping; uint32_t serial=0; std::array<double,3> place{}; };
+// A ping, like or quick-chat signal the server passed on: who sent it (the server's record, his name as the roster gave
+// it), its kind, his serial, target (like: this player's id; quick chat: 1..8; ping: 0), and the place (State axes, metres).
+struct SignalNews { uint64_t source=0; std::string name; SignalKind kind=SignalKind::Ping; uint32_t serial=0; uint64_t target=0; std::array<double,3> place{}; };
 constexpr size_t SignalNewsMax=64;
 // The fight channel's timing on the player's side.
 constexpr uint64_t FightKeepMs=1000,FightJoinEveryMs=500,FightOfferMs=3000;

@@ -414,6 +414,6 @@ void Client::signalled(const Signal& k){
     if(k.kind==SignalKind::Like&&k.target!=config_.id){++counters_.signalRefused;return;}
 #endif
     if(signals_.size()>=SignalNewsMax){++counters_.signalRefused;return;}
-    ++counters_.signalled;signals_.push_back({k.player,it->second,k.kind,k.serial,k.place});}
+    ++counters_.signalled;signals_.push_back({k.player,it->second,k.kind,k.serial,k.target,k.place});}
 std::vector<SignalNews> Client::takeSignals(){auto n=std::move(signals_);signals_.clear();return n;}
 }

@@ -24,6 +24,7 @@ std::u16string body(const Facts& f){
     line(f.story,u"Catch up with the story");
     line(f.server,u"Server and players");
     line(f.chat,u"Text chat");
+    if(f.quickChat)out+=u"\n"+keyName(f.quickChat)+u" (hold)  Quick chat";
     line(f.debug,u"Test mode switches");
     return out;
 }

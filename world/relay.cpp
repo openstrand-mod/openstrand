@@ -622,10 +622,12 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
     const auto here=where(s);
     auto apart=[](const std::array<double,3>& a,const std::array<double,3>& b){double d=0;for(int i=0;i<3;++i)d+=(a[i]-b[i])*(a[i]-b[i]);return std::sqrt(d);};
     bc::Signal out=k;out.player=s.id;
-    if(k.kind==bc::SignalKind::Ping){
+    if(k.kind==bc::SignalKind::Ping||k.kind==bc::SignalKind::QuickChat){
+        if(k.kind==bc::SignalKind::Ping){
 #ifndef MUTANT_RELAY_SIGNAL_REACH
-        if(apart(k.place,here)>bc::PingReachMetres)return refuse();   // a ping is where its porter is, or looks
+            if(apart(k.place,here)>bc::PingReachMetres)return refuse();   // a ping is where its porter is, or looks
 #endif
+        }else out.place=here;   // quick chat: always stamped with the server's own place of the sender
         s.signals.push_back(now);++stats_.signals;
         Buffer b=bc::encodeSignalled(out);
         for(auto id:s.nearby){

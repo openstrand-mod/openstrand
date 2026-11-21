@@ -12,7 +12,7 @@ constexpr unsigned BodyMetresMax=10000;   // bodylod.h MetresMax
 // switch at its default. materials: the virtual-key code of the key that drops a set of material crates (0: none).
 constexpr unsigned TestMaterialsKey=0x55;   // U: free in the game's default bindings and not one of the mod's keys
 struct TestMode { bool on=false;unsigned materialsKey=0;bool stamina=false,blood=false,battery=false; };
-// Keys test mode may not take: the mod's own (F1 guide, F2 bug mark, F3 switches, P server page, Y chat, Tab, B ping, L like) and the mouse buttons,
+// Keys test mode may not take: the mod's own (F1 guide, F2 bug mark, F3 switches, P server page, X quick chat, Y chat, Tab, B ping, L like) and the mouse buttons,
 // Escape, Enter and modifiers; the partner's passenger and catch-up keys are checked against the config's own values.
 bool testKeyRefused(unsigned vk);
 struct Config {
@@ -53,6 +53,7 @@ struct Config {
     bool playerHud=false;      // other players beyond the bodies drawn here as HUD markers (hudmarkers.h); needs player_map
     bool playerMap=false;      // the other players on the game's map (mapicons.h); needs online_server and strand_token
     bool chat=false;           // Y: text chat through the server (chat.h); needs online_server and strand_token
+    bool quickChat=false;      // X (hold): quick-chat wheel of fixed lines (quickchat.h); needs chat
     bool serverInfo=false;     // P: the server, who is on it and its rules, on the game's common dialogue (serverinfo.h)
     bool shareOrderUnits=false; // with share_orders: a cargo unit one player hands in is delivered for the partner too (a split delivery); not yet run with a real partial hand-in
     bool shareOrderLoad=false;  // with share_orders: one shared load per order (orderload.h); not run live yet
