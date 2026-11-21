@@ -142,7 +142,13 @@ int main() {
       assert(mod::parseConfig(withKeys(relayed,"\"group_signals\":true,\"group_shout\":true")).groupShout);
       assert(refused(withKeys(relayed,"\"group_shout\":true"))&&refused(withKeys(relayed,"\"group_signals\":1")));
       assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_signals\":true")));   // pairs
-      assert(refused(withKeys(o,"\"group_signals\":true")));}}                                                                   // no relay
+      assert(refused(withKeys(o,"\"group_signals\":true")));}
+     // Deliveries made together (together.h): off by default; the same group play, with the server and its notice token.
+     {auto served=withKeys(relayed,"\"online_server\":\"http://10.1.2.3:49100/w1/auth/ds\",\"strand_token\":\"t0ken\",\"strand_notices\":true");
+      assert(!mod::parseConfig(served).groupTogether&&mod::parseConfig(withKeys(served,"\"group_together\":true")).groupTogether);
+      assert(refused(withKeys(relayed,"\"group_together\":true")));                                                  // no server or token
+      assert(refused(withKeys(served,"\"group_together\":1")));                                                       // not a bool
+      assert(refused(withKeys(o,"\"online_server\":\"http://10.1.2.3:49100/w1/auth/ds\",\"strand_token\":\"t0ken\",\"strand_notices\":true,\"group_together\":true")));}}   // no relay
     // The relay for other players: numeric address on loopback (or the partner's), a key, an id, and others on.
     {auto o=withKeys(probe,"\"others\":4");auto r=[&](const char* more){return withKeys(o,more);};
      auto c=mod::parseConfig(r("\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"group-1\",\"player_id\":77"));
