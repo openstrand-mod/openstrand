@@ -1,6 +1,7 @@
 #include "swarm.h"
 #include <cstdio>
 #include <stdexcept>
+#include <string>
 int main(int argc,char** argv){
     try{
         world::swarm::Options o;

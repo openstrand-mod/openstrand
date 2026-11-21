@@ -24,7 +24,7 @@ build/lostcargo-test: lostcargo_test.cpp lostcargo.h front.cpp front.h $(API) $(
 build/lockers-test: lockers_test.cpp lockers.h world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) lockers_test.cpp world.cpp collections.cpp collection.cpp -o $@
 # Everything built from world.h is built again when the locker store (included by it) changes.
-build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/coop-world build/coop-world-linux build/coop-world.exe build/lostcargo-test build/signs-test build/handover-test: lockers.h lostcargo.h handover.h
+build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/coop-world build/coop-world-linux build/coop-world.exe build/lostcargo-test build/signs-test build/handover-test build/swarm-test: lockers.h lostcargo.h handover.h
 # Builder names (README "Builder names"): display names, the label lookup gives, the home in exports.
 build/names-test: names_test.cpp world.cpp world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) names_test.cpp world.cpp collections.cpp collection.cpp -o $@
@@ -113,8 +113,10 @@ build/coop-world.exe: $(SERVER) | build
 SWARM_SOURCES := swarm_test.cpp swarm.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp relay.cpp ../core/core.cpp identity.cpp signatures.cpp $(MONO)
 build/swarm-test: swarm.h $(SWARM_SOURCES) $(SERVER) ../core/core.h ../core/build_id.h | build
 	$(CXX) $(FLAGS) $(SWARM_SOURCES) -o $@
+# README "Many players at once": 30 stand-ins for three simulated minutes, once per seed.
+SWARM_SEEDS ?= 713 1 2
 swarm-test: build/swarm-test
-	./build/swarm-test $(SWARM_ARGS)
+	for seed in $(SWARM_SEEDS); do ./build/swarm-test --seed $$seed $(SWARM_ARGS) || exit 1; done
 # Two full runs at once under make -j2, for recording a repeatable calibration under shared CPU load.
 swarm-measure: swarm-measure-1 swarm-measure-2
 swarm-measure-1 swarm-measure-2: build/swarm-test
