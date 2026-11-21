@@ -4,7 +4,6 @@
 // loop with the fake world's MULEs: the others' copies walk to the holder's places, a MULE far off is teleported.
 #include "groupmules.h"
 #include "enemy_poses.h"
-#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -16,7 +15,7 @@ unsigned failures=0;
 static double apart(const std::array<double,3>& a,const std::array<double,3>& b){return std::hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);}
 // One game: its porter, its own MULEs (a Herd), its authority, and the loop the mod runs (mod.cpp tickGroupEnemyPositions).
 struct Game {
-    uint64_t id=0;std::array<double,3> porter{};Herd herd;Authority authority;ep::Sampler sampler;Follower corrector;
+    uint64_t id=0;std::array<double,3> porter{};Herd herd;Authority authority;ep::Sampler sampler;ep::Corrector corrector;
     std::map<uint64_t,uint64_t> steered;Plan plan;uint64_t sentAt=0,sends=0,bytes=0,moves=0;bool silent=false,sent=false,act=true;
 };
 struct World {
@@ -38,7 +37,7 @@ struct World {
             if(!g->act)continue;
             std::vector<ep::Move> steer;
             for(auto at=g->steered.begin();at!=g->steered.end();)if(now>at->second+ep::SteerHoldMs)at=g->steered.erase(at);else ++at;
-            auto moves=g->corrector.decide(mules,g->plan,g->porter,now,g->steered,steer,View{g->porter,{0,1,0}});
+            auto moves=g->corrector.decide(mules,g->plan.follow,g->porter,now,false,&g->steered,&steer,SnapM,SnapM);
             for(auto& s:steer)if(g->herd.steer(s.key,s.position))g->steered[s.key]=now;
             for(auto& m:moves){g->herd.teleport(m.key,m.position);++g->moves;}}
         for(auto& [to,n]:out)for(auto& g:games)if(g->id==to)g->authority.heard(n,now);
@@ -119,11 +118,11 @@ static void budget(){
     for(auto& g:w.games)if(g->id!=1)CHECK(g->plan.follow.size()==12);
 }
 static void snaps(){
-    // A MULE 6 m off walks there; one 30 m off beyond the view distance is teleported.
+    // A MULE 8 m off walks there; one 30 m off is teleported (SnapM); one without its holder's pose is left alone.
     World w;auto& a=w.add(1,{192,162,0});auto& b=w.add(2,{192,132,0});
-    w.mule(11,{{190,190,0},{190,196,0}});w.mule(12,{{200,200,0},{200,230,0}});
+    w.mule(11,{{190,190,0},{190,198,0}});w.mule(12,{{200,200,0},{200,230,0}});
     w.run(1200);
-    CHECK(b.herd.teleports==1&&apart(*b.herd.at(12),{200,200,0})<0.01&&apart(*b.herd.at(11),{190,190,0})<5.5&&apart(*b.herd.at(11),{190,190,0})>0.5&&b.herd.steers>=1);   // 11 on its way
+    CHECK(b.herd.teleports==1&&apart(*b.herd.at(12),{200,200,0})<0.01&&apart(*b.herd.at(11),{190,190,0})<7.5&&apart(*b.herd.at(11),{190,190,0})>0.5&&b.herd.steers>=1);   // 11 on its way
     (void)a;
 }
 static void wireAndHerd(){
@@ -138,86 +137,8 @@ static void wireAndHerd(){
     auto m=h.mules();CHECK(m.size()==1&&mod::enemies::key(m[0].uuid)==5&&m[0].lod==2&&mod::enemies::condition(m[0].state,m[0].flags)==mod::enemies::Up);
     h.set(6,{1,1,1},false);CHECK(!h.steer(6,{0,0,0})&&mod::enemies::condition(h.mules()[1].state,h.mules()[1].flags)!=mod::enemies::Up);
 }
-static void prediction(){
-    Authority a;bc::SteerNews n;n.source=1;n.groups={{1,1,10,{}}};
-    ds::EnemyPose p;p.key=11;p.position={190,190,0};p.flags=ep::HasBody;
-    n.groups[0].poses={wire(p)};a.heard(n,1000);
-    p.position[0]+=1;n.groups[0].poses={wire(p)};a.heard(n,1500);
-    auto plan=a.step(2,{}, {192,132,0},1700);
-    CHECK(plan.follow.size()==1&&plan.motion[11].ageMs==200&&std::fabs(plan.motion[11].velocity[0]-2)<1e-9);
-    Herd h;h.set(11,{187,190,0});Follower f;std::map<uint64_t,uint64_t> steered;std::vector<ep::Move> steer;
-    f.decide(h.mules(),plan,{192,132,0},1700,steered,steer,std::nullopt);
-    CHECK(steer.size()==1&&std::fabs(steer[0].position[0]-194.4)<1e-9);
-    // At one second old a pose is no longer extrapolated; a missing update never extends its lifetime.
-    Authority stale=a;
-    plan=stale.step(2,{}, {192,132,0},2500);f.decide(h.mules(),plan,{192,132,0},2500,steered,steer,std::nullopt);
-    CHECK(steer.size()==1&&steer[0].position==p.position);
-    CHECK(stale.step(2,{}, {192,132,0},2501).follow.empty());
-    // Discontinuities are capped; switching holders and long gaps start without velocity.
-    p.position[0]+=20;n.groups[0].poses={wire(p)};a.heard(n,2000);
-    plan=a.step(2,{}, {192,132,0},2100);CHECK(std::fabs(plan.motion[11].velocity[0]-PredictMps)<1e-9);
-    n.source=3;n.groups[0].distance=0;a.heard(n,2200);
-    plan=a.step(2,{}, {192,132,0},2300);CHECK(plan.following[Camp]==3&&plan.motion[11].velocity==(std::array<double,3>{}));
-    a.heard(n,3300);plan=a.step(2,{}, {192,132,0},3400);CHECK(plan.motion[11].velocity==(std::array<double,3>{}));
-}
-static void visibility(){
-    const View view{{192,160,2},{0,1,0}};
-    CHECK(!hidden(view,{192,180,0})&&hidden(view,{192,140,0})&&hidden(view,{222,160,0}));
-    CHECK(!hidden(view,{192,220,0})&&hidden(view,{192,224,0}));
-    CHECK(!hidden(View{{192,160,2},{0,0,0}},{192,140,0}));
-    for(auto camera:{std::optional<View>(view),std::optional<View>()}){
-        Follower f;Herd h;h.set(11,{192,184,0});Plan plan;ds::EnemyPose p;p.key=11;p.position={192,194,0};p.flags=ep::HasBody;plan.follow={p};
-        std::map<uint64_t,uint64_t> steered;std::vector<ep::Move> steer;
-        for(uint64_t now=1000;now<5000;now+=LookMs){
-            auto moves=f.decide(h.mules(),plan,{192,160,0},now,steered,steer,camera);
-            CHECK(moves.empty()&&steer.size()==1);}
-    }
-    // Neither an off-screen source with an on-screen landing nor the reverse may pop.
-    for(bool reverse:{false,true}){
-        Follower f;Herd h;h.set(11,reverse?std::array<double,3>{192,190,0}:std::array<double,3>{192,140,0});
-        Plan plan;ds::EnemyPose p;p.key=11;p.position=reverse?std::array<double,3>{192,140,0}:std::array<double,3>{192,190,0};plan.follow={p};
-        std::map<uint64_t,uint64_t> steered;std::vector<ep::Move> steer;
-        for(uint64_t now=1000;now<2200;now+=LookMs)CHECK(f.decide(h.mules(),plan,{192,160,0},now,steered,steer,view).empty());
-    }
-    Follower f;Herd h;h.set(11,{192,140,0});Plan plan;ds::EnemyPose p;p.key=11;p.position={202,140,0};plan.follow={p};
-    std::map<uint64_t,uint64_t> steered;std::vector<ep::Move> steer;unsigned snaps=0;
-    for(uint64_t now=1000;now<2200;now+=LookMs)snaps+=unsigned(f.decide(h.mules(),plan,{192,160,0},now,steered,steer,view).size());
-    CHECK(snaps==1); // hidden and 10 m off: the lower threshold really takes effect
-}
-static void patrol(){
-    // Twelve patrollers, 1.3 m/s, 500 ms samples and 100 ms delivery delay. The follower's walk approaches its
-    // destination with a 1.2 s response, capped at the herd's 1.5 m/s (no assumed run-speed memory write).
-    Authority authority;Follower follower;std::map<uint64_t,uint64_t> steered;
-    std::array<std::array<double,3>,12> at{},goal{};std::vector<double> gaps;unsigned snapsInView=0,snaps=0;
-    std::optional<bc::SteerNews> pending;const View view{{192,145,2},{0,1,0}};
-    auto holder=[](size_t k,double t){double angle=t*1.3/12.+double(k)*0.3;return std::array<double,3>{192+12*std::cos(angle),192+12*std::sin(angle),0};};
-    for(size_t k=0;k<12;++k){at[k]=holder(k,0);at[k][0]-=8;goal[k]=at[k];}
-    for(uint64_t now=1000;now<91000;now+=100){
-        double t=double(now-1000)/1000.;
-        if(pending){authority.heard(*pending,now);pending.reset();}
-        if((now-1000)%SendMs==0){bc::SteerNews n;n.source=1;n.groups={{1,1,10,{}}};
-            for(size_t k=0;k<12;++k){ds::EnemyPose p;p.key=100+k;p.position=holder(k,t);p.flags=ep::HasBody;n.groups[0].poses.push_back(wire(p));}pending=n;}
-        if(now%LookMs==0){
-            Herd local;ds::EnemyPoses sample;
-            for(size_t k=0;k<12;++k){local.set(100+k,at[k]);auto& p=sample.poses[sample.count++];p.key=100+k;p.position=at[k];p.flags=ep::HasBody;}
-            auto plan=authority.step(2,sample,{192,140,0},now);std::vector<ep::Move> steer;
-            auto moves=follower.decide(local.mules(),plan,{192,140,0},now,steered,steer,view);
-            for(auto& g:steer){goal[g.key-100]=g.position;steered[g.key]=now;}
-            for(auto& m:moves){++snaps;snapsInView+=!hidden(view,m.from)||!hidden(view,m.position);at[m.key-100]=m.position;goal[m.key-100]=m.position;}
-        }
-        for(size_t k=0;k<12;++k){
-            if(t>=20)gaps.push_back(apart(at[k],holder(k,t)));
-            const double d=apart(at[k],goal[k]);if(d==0)continue;
-            const double step=std::min(d/1.2,Herd::WalkMps)*0.1;
-            for(size_t i=0;i<3;++i)at[k][i]+=(goal[k][i]-at[k][i])*step/d;
-        }
-    }
-    std::sort(gaps.begin(),gaps.end());const double median=gaps[gaps.size()/2];
-    std::printf("patrolling herd: median gap %.3f m, teleports %u, in view %u\n",median,snaps,snapsInView);
-    CHECK(median<2&&snapsInView==0&&snaps==0);
-}
 int main(){
-    holding();ties();silence();cells();budget();snaps();wireAndHerd();prediction();visibility();patrol();
+    holding();ties();silence();cells();budget();snaps();wireAndHerd();
     if(failures)return 1;
     std::puts("group MULE positions: holders, hand-off, ties, silence, cells, budget, snaps and the fake herd passed");return 0;
 }
