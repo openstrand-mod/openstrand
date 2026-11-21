@@ -78,7 +78,7 @@ constexpr uint64_t FightKeepMs=1000,FightJoinEveryMs=500,FightOfferMs=3000;
 // What the fight channel brought: a STATUS for this player's fight, or a DELIVER taken (a visitor: the owner's state;
 // the owner: a visitor's report; source is the server's record of who posted it).
 struct FightNews {
-    bool delivered=false; Status status; uint64_t source=0; uint32_t version=0; std::vector<uint8_t> bytes;
+    bool delivered=false,transferred=false; Transfer transfer; Status status; uint64_t source=0; uint32_t version=0; std::vector<uint8_t> bytes;
 };
 class Client {
 public:
@@ -127,7 +127,7 @@ public:
     void hostFight(const FightInfo&,uint64_t now);
     void closeFight();
     // joinFight: JOIN now and every FightJoinEveryMs until the server answers; false while hosting. leaveFight: JOIN leave.
-    bool joinFight(uint64_t owner,uint32_t fight,uint64_t now);
+    bool joinFight(uint64_t owner,uint32_t fight,uint64_t now,bool takeover=false);
     void leaveFight();
     // The owner: its fight's state for the visitors; a joined visitor: his report for the owner. A new version each
     // call; false (nothing sent) in any other role, offline, or for bytes the wire cannot carry.
@@ -138,6 +138,7 @@ public:
     uint64_t visitingOwner() const {return visiting_?visitOwner_:0;}
     uint32_t visitingFight() const {return visiting_?visitFight_:0;}
     bool joined() const {return visiting_&&joined_;}
+    void setFightTakeover(bool ready){takeover_=ready;takeoverUpdates_=takeoverUpdates_||ready;}
     bool fightsHere() const {return fightsHere_;}            // the server said Open to this player's FIGHT
     uint8_t visitors() const {return hosting_?visitors_:0;}   // the owner's visitors, as the server last said
     // Bug marks: true when sent (online, and within the rate); the adapter writes its own log line either way.
@@ -184,9 +185,10 @@ private:
     void sendFight(FightOp);
     void sendJoin(JoinOp);
     void fightStatus(const Status&);
+    void transfer(const Transfer&,uint64_t now);
     void delivered(const Post&);
     void visitEnds(FightStatus);
-    bool hosting_=false,visiting_=false,joined_=false,fightsHere_=false;FightInfo host_{};uint64_t keepAt_=0,joinAt_=0;uint8_t visitors_=0;
+    bool takeover_=false,takeoverUpdates_=false;bool hosting_=false,visiting_=false,joined_=false,fightsHere_=false;FightInfo host_{};uint64_t keepAt_=0,joinAt_=0;uint8_t visitors_=0;
     uint64_t visitOwner_=0;uint32_t visitFight_=0,postVersion_=0;std::map<uint64_t,uint32_t> deliveredVersion_;
     std::map<uint64_t,std::pair<Offer,uint64_t>> offers_;std::vector<FightNews> fightNews_;
     // Bug marks: when this player's were sent (the last hour), and the ones passed on to him.

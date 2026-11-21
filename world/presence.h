@@ -41,7 +41,7 @@ constexpr uint16_t Version=3;
 constexpr size_t HeaderSize=32,TagBytes=8,MaxDatagram=1200,BodyMax=MaxDatagram-HeaderSize-TagBytes;   // 1160
 constexpr size_t HelloBody=64,ListHeader=8,CellBytes=10,EntryFixed=48,ServerIdBytes=32;
 constexpr double CellMetres=8;
-enum class Type : uint8_t { Hello=1, Present, Interest, Frame, Share, Fetch, Signal };
+enum class Type : uint8_t { Hello=1, Present, Interest, Frame, Share, Fetch, Signal, Fight=116 };
 namespace detail {
 using ds::relay::detail::put;using ds::relay::detail::get;
 inline uint64_t rotl(uint64_t x,int b){return (x<<b)|(x>>(64-b));}
@@ -70,7 +70,7 @@ inline Buffer seal(const Header& h,const uint8_t* body,size_t size,const Key& k)
 // false: not a datagram of this envelope, or not made with this key. body points into the datagram.
 inline bool open(const uint8_t* b,size_t n,const Key& k,Header& h,const uint8_t*& body,size_t& size){
     using namespace detail;
-    if(!b||n<HeaderSize+TagBytes||n>MaxDatagram||get(b,4)!=ds::relay::Magic||get(b+4,2)!=Version||b[6]<1||b[6]>7||b[7]||get(b+28,4))return false;
+    if(!b||n<HeaderSize+TagBytes||n>MaxDatagram||get(b,4)!=ds::relay::Magic||get(b+4,2)!=Version||b[6]<1||(b[6]>7&&b[6]!=uint8_t(Type::Fight))||b[7]||get(b+28,4))return false;
 #ifndef MUTANT_LINK_PRESENCE_MAC
     uint64_t want=siphash(k.k0,k.k1,b,n-TagBytes),got=get(b+n-TagBytes,8),diff=want^got;
     if(diff)return false;
@@ -94,17 +94,17 @@ struct Window {
     }
 };
 
-struct Hello {std::string server;uint64_t t0=0,echo=0;uint32_t held=0;uint16_t enter=0,leave=0,full=0,animation=0,interval=0;};
+struct Hello {std::string server;uint64_t t0=0,echo=0;uint32_t held=0;bool fights=false;uint16_t enter=0,leave=0,full=0,animation=0,interval=0;};
 inline Buffer encode(const Hello& h){
     using namespace detail;ds::relay::detail::need(h.server.size()<=ServerIdBytes&&h.t0<=(1ull<<53)&&h.echo<=(1ull<<53),"presence: hello");
     Buffer b;b.insert(b.end(),h.server.begin(),h.server.end());b.insert(b.end(),ServerIdBytes-h.server.size(),0);
-    put(b,h.t0,8);put(b,h.echo,8);put(b,h.held,4);put(b,h.enter,2);put(b,h.leave,2);put(b,h.full,2);put(b,h.animation,2);put(b,h.interval,2);put(b,0,2);return b;}
+    put(b,h.t0,8);put(b,h.echo,8);put(b,h.held,4);put(b,h.enter,2);put(b,h.leave,2);put(b,h.full,2);put(b,h.animation,2);put(b,h.interval,2);b.push_back(h.fights?1:0);b.push_back(0);return b;}
 inline bool parse(const uint8_t* b,size_t n,Hello& h){
     using namespace detail;
-    if(n!=HelloBody||get(b+62,2))return false;
+    if(n!=HelloBody||b[62]>1||b[63])return false;
     if(!ds::relay::detail::getPadded(b,ServerIdBytes,h.server)||h.server.size()<4)return false;
     for(char c:h.server)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')))return false;
-    h.t0=get(b+32,8);h.echo=get(b+40,8);h.held=uint32_t(get(b+48,4));
+    h.fights=b[62]!=0;h.t0=get(b+32,8);h.echo=get(b+40,8);h.held=uint32_t(get(b+48,4));
     h.enter=uint16_t(get(b+52,2));h.leave=uint16_t(get(b+54,2));h.full=uint16_t(get(b+56,2));h.animation=uint16_t(get(b+58,2));h.interval=uint16_t(get(b+60,2));
     return h.t0<=(1ull<<53)&&h.echo<=(1ull<<53)&&h.enter>=1&&h.leave>=h.enter;}
 

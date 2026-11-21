@@ -441,8 +441,8 @@ coop-world --port 8089 --relay-port 8090 [--fight-visitors 9]
 | The owner's POST (its own fight, a later version) goes to its joined visitors, each as a DELIVER with the owner as its source, and the latest is kept and handed to whoever joins later | only the owner's state reaches visitors, and a late visitor sees the fight at once |
 | A joined visitor's POST (for the fight he visits, a later version than his last) goes to the owner and to nobody else, with the visitor as its source; any other POST (from a player who has not joined, for another fight, older) is dropped and counted (`fightRefused`) | only joined visitors' reports reach the owner, and a visitor cannot pass his report off as the owner's state |
 | One role at a time: an owner joins nothing (Busy), and a visitor who sends a FIGHT of his own leaves the fight he visits | a player's game is either running a fight or showing one |
-| The visitors are released with STATUS Closed when the owner closes the fight or opens another, Gone when the owner leaves, times out, restarts (HELLO stream 0) or sends no FIGHT for 3 s, and a visitor with Released when he is more than 50 m beyond the radius; a visitor who asks to leave gets Left; the owner gets STATUS Open with the number of visitors after every change | nobody keeps visiting a fight that is over, and the owner knows who is there |
-| Linked servers' players neither own nor visit fights | fights across servers are not built (presence, pings and likes, events and structures are: "Linked servers") |
+| With hand-off off, the visitors are released with STATUS Closed when the owner closes the fight or opens another, Gone when the owner leaves, times out, restarts (HELLO stream 0) or sends no FIGHT for 3 s, and a visitor with Released when he is more than 50 m beyond the radius; a visitor who asks to leave gets Left; the owner gets STATUS Open with the number of visitors after every change | nobody keeps visiting a fight that is over, and the owner knows who is there |
+| Linked players may own or visit through a direct link when both policies say `--link-fights yes` | the original relay coordinates membership and hand-off; see "Fights across a direct link" |
 
 Costs: an owner sends a FIGHT a second and a POST four times a second; each POST costs one DELIVER per visitor (at
 most 32, 36 bytes plus the state, about 6 bytes for one catcher). A visitor sends a report when it changes (at most
@@ -899,7 +899,7 @@ Each server is the authority for its own players, both ways (`relay.cpp`, `linkS
 
 `RelayLinkStats` counts `signalsOut` (this server's sent on the link), `signalsIn` (taken from it), `signalsRefused`
 and `signalsSent` (SIGNALLED to players here), and the link's five-second report line adds them. A server from before
-this takes a type 7 datagram as malformed. Not done: bug marks and fights do not cross a link.
+this takes a type 7 datagram as malformed. Bug marks do not cross a link. Fights use the separate opt-in `--link-fights` channel below.
 
 ### Not done (linked servers)
 
@@ -2179,3 +2179,40 @@ the last returned event on the next read. Tests: `voidouts_test.cpp` (server plu
 `VOIDOUT_PAYLOAD`, `VOIDOUT_EXPIRES`, `VOIDOUT_SAVE`, `VOIDOUT_PAGE`. See `../mod/README.md`, “Voidout craters in
 group play”, for the live checklist.
 To repeat just these mutants: `MUTANT_JOBS=2 python3 -B test_mutants.py voidouts_test.cpp`.
+
+### Fights across a direct link (`--link-fights`)
+
+`--link-fights yes|no` is a per-link policy, default `no`. It requires `--link-presence yes` and must be enabled on
+both servers. It is independent of structure/event filters and `--link-signals`. For example, on each server add
+`--link other --link-key KEY --link-presence yes --link-fights yes`, with `--link-relay ADDRESS:PORT` on at least one.
+The mods still opt in with `host_fights`/`join_fights`, and optionally `fight_handoff` (see `../mod/README.md`).
+
+The original owner's relay remains the coordinator. It checks build, area, distance, viewer choices, capacity,
+joined membership and report versions for every visitor, including a linked player. Announcements find a fight's
+coordinator; joins, owner states and visitor reports travel over the authenticated presence link. Explicit namespace
+bits distinguish local and linked ids, including collisions. Combat packets consume the link's existing byte
+budget, session checks and replay window. Only the directly linked server's own players take part; no fight is
+forwarded around a triangle of servers.
+
+With hand-off enabled, the coordinator alone elects the nearest eligible visitor, with relay id breaking ties. A
+new fight id fences delayed traffic from the previous owner. Every participant receives the same transfer and
+committed snapshot, retried until acknowledged. The coordinator also remembers reports across a visitor's leave
+and rejoin; the mod retains cumulative accepted totals. Explicit close/replacement ends normally. If the link is
+lost, its proxy roles are revoked and that side does not elect another owner; the coordinator can elect a remaining
+local visitor. Losing the coordinating server releases the other server's participants. No cross-server authority
+migration is attempted.
+
+The participant's home relay also retries a transfer until the game acknowledges its new role. This covers a lost
+last hop after the link delivered the election, including visitors who have opted out of taking ownership. A former
+remote owner is demoted even if it still sends ordinary presence. Closing a remotely owned fight releases its home
+relay's role, so the next fight can be coordinated there normally. Fight traffic is charged once to the link budget.
+
+Wire additions use only kind 115 (broadcast TRANSFER, `../core/CORE.md`) and kind 116 (presence FIGHT). The latter
+wraps a broadcast fight datagram with an eight-byte target (0 for a request/announcement), one byte of id namespace
+bits, and seven zero bytes. HELLO byte 62 advertises the fights policy; byte 63 stays zero. The receiver checks its
+own policy and its peer's advertisement. A transfer carries the previous owner/fight, successor, new fight description
+and the committed mod snapshot. Tests: `fight_link_test.cpp` (colliding ids, clocks, late joins, remote successor,
+link partition and default/off policy), `../mod/fights_test.cpp` and `../mod/test_fights_group.py` (real server and
+mutant shared libraries). The linked tests also cover lost last-hop transfers, a remote owner that stops keeping
+its fight, and a remote successor closing and starting another fight, with mutants for each protection. These
+changes have not run with game clients; the real-server fake-world scenarios pass and their mutants fail them.

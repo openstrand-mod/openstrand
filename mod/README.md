@@ -2497,7 +2497,7 @@ games run their own fight and either one's news applies in the other's. With vis
 |---|---|
 | The owner's fight is cleared (state "cleared") | The copy ends with the cleared command, as in the two-player sharing (a cleared sphere is left in his world: research below); the visit ends |
 | The owner's fight is lost (state "lost": he got away, died or voided out) | Nothing is written: the copy is his game's fight now, which he leaves as in the game (out of the tar). The visit ends |
-| The owner closes the fight, leaves the server, goes silent for 3 s or his game restarts (STATUS Closed or Gone) | The same: nothing more is written; his game's own state is what it has |
+| With hand-off off: the owner closes the fight, leaves the server, goes silent for 3 s or his game restarts (STATUS Closed or Gone) | The same: nothing more is written; his game's own state is what it has |
 | The visitor goes more than 50 m beyond the fight's radius (Released), asks to leave, or his relay goes offline | The same |
 | His copy ends by his own hit (killed) or he gets away from it | He stays a visitor until the owner's fight ends; no second copy is started in that visit |
 
@@ -3285,3 +3285,58 @@ Live checklist for the supported build, all games on the same server and mod bui
 4. Cause a real BT voidout through `pad.script`; repeat the record comparisons after respawn. Confirm ordinary
    play continues and no fault or stalled game-thread record appears. Real-voidout detection, terrain/collision,
    save/reload behavior and the named HUD line remain unverified live for this group path.
+
+## Several fight visitors and ownership hand-off (`fight_handoff`)
+
+`host_fights` and `join_fights` also support several simultaneous visitors: each visitor's cumulative damage has its
+own high-water mark, and a new visitor receives the current health immediately. Hits observed between two owner
+updates are counted before applying the next update, so that update cannot hide a visitor's hit.
+
+`"fight_handoff": true` is an additional opt-in, off by default, requiring `host_fights` or `join_fights`. An owner
+with it publishes a committed health snapshot with the damage totals already accepted. A visitor with it allows the
+relay to promote his running copy when the owner leaves or stops keeping the fight. Other joined visitors follow
+the new owner even when they have not opted into taking ownership themselves. The relay chooses the eligible
+visitor nearest the fight's place, breaking equal distances by relay id. It gives every participant the same new
+owner and fight id, retries the transfer until acknowledged, and refuses the old owner's delayed keeps. The successor
+imports the committed totals before accepting repeated reports, including his own outstanding hits. A visitor whose
+copy has ended, who is unavailable, dead, or fighting a story boss does not offer to take ownership. Explicit closes
+and cleared/lost fights still end normally. Without an eligible successor the existing release behavior applies.
+
+The snapshot ledger uses opaque visit tokens, so two linked servers can have identical player ids. It fits in one
+bounded datagram; a ledger too large for that (over 32 historical reporting visitors or over 1076 bytes) disables
+hand-off for that snapshot while ordinary sharing continues. Two through eight simultaneous visitors with eight
+catchers fit. Visitors keep their cumulative totals when the owner changes; they never start a second copy for the
+transfer. A promoted copy becomes authoritative: importing the committed snapshot can correct its predicted health
+before its own uncommitted hits are applied. Story bosses remain excluded.
+
+For a direct link between two servers, enable `--link-fights yes` alongside `--link-presence yes` on both ends
+(`../world/README.md`). Existing host/join settings authorize fights across that link; hand-off remains the separate
+opt-in above. The original owner's relay coordinates the whole fight even after a visitor on the other server
+becomes owner. A broken link releases that server's participants and revokes its proxy owner's role; it never elects
+an independent owner. A stopped coordinating server releases the remote participants instead of migrating authority
+to another server. Fight participants are not forwarded through a third server.
+
+Game-free checks: `fights_test.cpp` runs two through eight visitors, cumulative retries, a late join, outstanding
+successor damage and consecutive transfers. `test_fights_group.py` runs one owner, four visitors and a late join
+through the real `coop-world`, both on one relay and across two linked servers with colliding ids; mutant shared
+libraries double damage, lose the hand-off, and create two owners. `../world/fight_link_test.cpp` checks the same
+production fight logic on linked relays with separate clocks, both link policy switches and link loss.
+The in-memory scenarios also cover a former owner taking over an unrelated fight: the relay skips any fight id
+already fenced for that successor. The real-server fake-world scenarios pass (2026-11-22), and their three mutant
+shared libraries fail them.
+Run the fight simulation and its protection mutants with `make fights-test`, or the real-server scenarios with
+`make fights-group-test`.
+
+Live smoke specification (not run for this change): start two disposable copies on the Episode 3 28-hour save, in
+group play on loopback `coop-world`, with enforced networking, identical rebuilt proxies/mods and wire identity,
+`host_fights`, `join_fights` and `fight_handoff` enabled. Use `pad.script` and catcher test commands to bring both
+porters within 300 m of one catcher fight. Read the catcher manager's active count and each catcher's component life
+(`game_offsets.md`, "Catcher life"), cleared spheres, and `mod_status.fights` from each process. Start the owner's
+fight; assert one owner, one joined visitor, one shown copy and equal health. Hit from each copy and assert each
+health reduction appears once in both processes. Leave the owner; assert the visitor becomes owner under a new fight
+id, retains health and clears no sphere on transfer; its next real hit must still work. Check `FIGHT hand-off` log
+lines against those process reads. Repeat on two loopback servers with a direct presence/fights link, then interrupt
+the link and assert the remote proxy owner releases ownership. A multi-visitor live extension needs at least three
+real copies: position visitors at distinct measured distances, repeat with 2..8 visitors, reconnect one mid-fight,
+assert all health bars converge, the nearest eligible visitor alone succeeds, and repeated reports change no life.
+The two-copy smoke cannot establish the behavior of several real visitors or what a visit leaves in a saved game.

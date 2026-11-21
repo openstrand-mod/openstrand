@@ -40,14 +40,15 @@ constexpr uint8_t Catcher=1;                       // the FIGHT kind: a catcher 
 constexpr size_t MaxCatchers=8,MaxGazers=16;
 constexpr uint64_t StateEveryMs=250,ReportEveryMs=250,ReportAgainMs=1000,LingerMs=1000,RejoinQuietMs=10000;
 enum class Phase : uint8_t { Running=1, Cleared=2, Lost=3 };
-// The owner's state (POST payload): u8 format (1) | u8 phase | u8 n catchers (0..8) | u8 reserved | n x u16 life
+// The owner's state (POST payload): u8 format (1; 2 adds a bounded committed receipt ledger) | u8 phase | u8 n catchers (0..8) | u8 reserved | n x u16 life
 // (percent x 100, 0..10000).
-struct State { Phase phase=Phase::Running; std::vector<float> lives; };
+struct Receipt {std::vector<float> damage; uint16_t caught=0; bool killed=false;};
+struct State { Phase phase=Phase::Running; std::vector<float> lives; std::map<uint64_t,Receipt> receipts; bool handoff=false; };
 std::vector<uint8_t> encode(const State&);
 std::optional<State> decodeState(const std::vector<uint8_t>&);
-// A visitor's report: u8 format (1) | u8 flags (1: his hit killed his copy) | u8 n catchers (0..8) | u8 m gazers (0..16)
+// A visitor's report: u8 format (1; 2 appends an opaque u64 visit token) | u8 flags (1: his hit killed his copy) | u8 n catchers (0..8) | u8 m gazers (0..16)
 // | u16 caught | u16 reserved | n x u32 damage (percent x 1000, counted since he joined) | m x u64 gazer keys.
-struct Report { bool killed=false; uint16_t caught=0; std::vector<float> damage; std::vector<uint64_t> gazers; bool operator==(const Report&) const; };
+struct Report { uint64_t token=0; bool killed=false; uint16_t caught=0; std::vector<float> damage; std::vector<uint64_t> gazers; bool operator==(const Report&) const; };
 std::vector<uint8_t> encode(const Report&);
 std::optional<Report> decodeReport(const std::vector<uint8_t>&);
 // One look at this game.
@@ -65,7 +66,7 @@ struct Api {
     std::function<void(const bts::Catcher&,float)> hurt;
     std::function<void(uint64_t actor)> destroy;
 };
-struct Settings { bool host=false,join=false; uint8_t most=9; };   // most: the visitors this game's fights take (9: ten Sams)
+struct Settings { bool host=false,join=false,handoff=false; uint8_t most=9; };   // most: the visitors this game's fights take (9: ten Sams)
 struct Counters {
     uint64_t hosted=0,joined=0,released=0,states=0,reports=0;          // fights owned, visits, visits ended, posts
     uint64_t statesTaken=0,reportsTaken=0,damageApplied=0,gazersApplied=0,killsTaken=0,killsRefused=0,malformed=0;
@@ -89,6 +90,7 @@ private:
     void visit(const Local&,ds::broadcast::Client&,uint64_t now);
     void news(const Local&,ds::broadcast::Client&,uint64_t now);
     void report(const ds::broadcast::FightNews&,const Local&);
+    void transfer(const ds::broadcast::Transfer&,const Local&,ds::broadcast::Client&,uint64_t now);
     void applyState(const State&,const Local&,ds::broadcast::Client&,uint64_t now);
     void release(ds::broadcast::Client&,uint64_t now,const char* why,bool tellServer);
     void observeVisit(const Local&,ds::broadcast::Client&,uint64_t now);

@@ -16,7 +16,7 @@ unsigned failures=0;
 namespace {
 const std::array<uint8_t,16> Build{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16};
 struct Player {
-    uint64_t id=0;world::RelayAddress address;uint64_t offset=0;std::array<double,3> at{};bool gone=false,postsLost=false;   // postsLost: its POSTs never arrive
+    uint64_t id=0;world::RelayAddress address;uint64_t offset=0;std::array<double,3> at{};bool electionLost=false,keepsLost=false;bool gone=false,postsLost=false;   // postsLost: its POSTs never arrive
     std::unique_ptr<bc::Client> client;fights::Sandbox game;std::unique_ptr<fights::Fights> fights;
     std::vector<std::vector<float>> livesSeen;   // this game's catchers at every look while a fight runs
     bool rose=false;                              // a catcher's life here ever went up during one fight
@@ -27,12 +27,12 @@ struct Sim {
     static world::RelayConfig relayConfig(){world::RelayConfig c;c.token="k";c.seed=7;c.maxPlayers=64;return c;}
     world::Relay relay{relayConfig(),[this](const world::RelayAddress& to,const uint8_t* d,size_t n){queue.push_back({false,to,{d,d+n}});}};
     uint64_t clock(const Player& p) const {return now+p.offset;}
-    Player& add(uint64_t id,std::array<double,3> at,bool host,bool join){
+    Player& add(uint64_t id,std::array<double,3> at,bool host,bool join,bool handoff=false){
         auto p=std::make_unique<Player>();p->id=id;p->at=at;p->offset=id*7919;p->address={0x7f000001,uint16_t(40000+players.size())};
         auto address=p->address;
         bc::ClientConfig c;c.token="k";c.nickname="Porter "+std::to_string(id);c.id=id;c.build=Build;
         p->client=std::make_unique<bc::Client>(c,[this,address](const uint8_t* d,size_t n){queue.push_back({true,address,{d,d+n}});});
-        fights::Settings s;s.host=host;s.join=join;
+        fights::Settings s;s.host=host;s.join=join;s.handoff=handoff;
         p->fights=std::make_unique<fights::Fights>(s,p->game.api(),[](const std::string&){});
         players.push_back(std::move(p));return *players.back();}
     Player& at(uint64_t id){for(auto& p:players)if(p->id==id)return *p;std::abort();}
@@ -51,10 +51,13 @@ struct Sim {
         for(size_t i=0;i<due;++i){
             auto d=std::move(queue.front());queue.pop_front();
             if(d.up){
-                bool lost=false;for(auto& p:players)lost=lost||(p->address==d.address&&p->postsLost&&d.bytes.size()>6&&d.bytes[6]==uint8_t(bc::Type::Post));
+                bool lost=false;for(auto& p:players)if(p->address==d.address&&d.bytes.size()>6)
+                    lost=lost||(p->postsLost&&d.bytes[6]==uint8_t(bc::Type::Post))||(p->keepsLost&&d.bytes[6]==uint8_t(bc::Type::Fight));
                 if(!lost)relay.receive(d.address,d.bytes.data(),d.bytes.size(),now);
                 continue;}
-            for(auto& p:players)if(!p->gone&&p->address==d.address)p->client->receive(d.bytes.data(),d.bytes.size(),clock(*p));}
+            for(auto& p:players)if(!p->gone&&p->address==d.address){
+                if(p->electionLost&&d.bytes.size()>6&&d.bytes[6]==uint8_t(bc::Type::Transfer)){p->electionLost=false;continue;}
+                p->client->receive(d.bytes.data(),d.bytes.size(),clock(*p));}}
         relay.tick(now);
     }
     void run(uint64_t ms){for(uint64_t t=0;t<ms;t+=20)step();}
@@ -223,8 +226,61 @@ static void rejoin(){
     s.hit(a,5);s.run(1500);CHECK(near(life(o),85)&&near(life(a),85));
 }
 
+// Two through eight visitors: independent cumulative reports, late join, one nearest successor, then the next.
+static void manyHandoffs(){
+    for(size_t count=2;count<=8;++count){
+        Sim s;auto& o=s.add(1,{0,0,0},true,false,true);std::vector<Player*> visitors;
+        for(size_t i=0;i<count;++i)visitors.push_back(&s.add(100-i,{double(i+1)*3,0,0},true,true,i<2));
+        s.run(1500);o.game.start();s.run(2000);
+        for(auto* p:visitors)CHECK(p->fights->joined());
+        for(auto* p:visitors)s.hit(*p,2);
+        s.run(1800);
+        float expected=100-2*float(count);CHECK(near(life(o),expected));
+        auto& late=s.add(30,{35,0,0},false,true,false);s.run(1800);CHECK(late.fights->joined()&&near(life(late),expected));
+        // The successor has a hit that never reached the old owner. Its report must count once after the snapshot.
+        visitors[0]->postsLost=true;s.hit(*visitors[0],3);s.run(500);
+        for(auto* p:visitors)p->electionLost=true;
+        o.client->bye();o.gone=true;visitors[0]->postsLost=false;s.run(2200);expected-=3;
+        CHECK(s.relay.fightOf(1)==0&&visitors[0]->fights->role()==fights::Role::Owner);
+        for(auto* p:visitors)CHECK(near(life(*p),expected));
+        CHECK(near(life(late),expected));
+        for(auto* p:visitors)s.hit(*p,1);
+        s.run(2500);expected-=float(count);
+        for(auto* p:visitors)CHECK(near(life(*p),expected));
+        CHECK(near(life(late),expected));
+        visitors[0]->client->bye();visitors[0]->gone=true;s.run(2200);
+        CHECK(visitors[1]->fights->role()==fights::Role::Owner);
+        size_t owners=0;for(auto& p:s.players)if(!p->gone&&p->fights->role()==fights::Role::Owner)++owners;CHECK(owners==1);
+        s.run(2000);for(size_t i=1;i<visitors.size();++i)CHECK(near(life(*visitors[i]),expected));
+    }
+}
+static void successorIdReuse(){
+    Sim s;auto& a=s.add(1,{0,0,0},true,false,true);auto& b=s.add(2,{3,0,0},true,true,true);auto& c=s.add(3,{6,0,0},true,true,true);
+    s.run(1500);a.game.start();s.run(2000);a.client->bye();a.gone=true;s.run(2000);
+    CHECK(b.fights->role()==fights::Role::Owner&&b.fights->fight()==2);
+    b.keepsLost=true;s.run(4500);CHECK(c.fights->role()==fights::Role::Owner&&b.fights->role()==fights::Role::None);
+    b.keepsLost=false;c.game.end(true);s.run(2500);b.game.end(false);s.run(500);
+    auto& d=s.add(4,{0,0,0},true,false,true);s.run(500);d.game.start();s.run(2500);
+    CHECK(b.fights->joined());
+    d.client->bye();d.gone=true;s.run(2500);
+    // b retired fight 2 earlier. An unrelated owner's fight 1 must not give b that fenced id again.
+    CHECK(b.fights->role()==fights::Role::Owner&&b.fights->fight()!=2);
+    s.hit(c,7);s.run(2000);CHECK(near(life(b),93)&&near(life(c),93));
+}
+static void pendingHitBeforeState(){
+    Sim s;auto& o=s.add(1,{0,0,0},true,false,true);auto& v=s.add(2,{3,0,0},false,true,true);
+    s.run(1500);o.game.start();s.run(2000);CHECK(v.fights->joined());
+    // The visitor's 5% hit and a lower owner snapshot arrive before the next game-thread look. Applying that
+    // snapshot first would replace both his observed health and baseline, silently dropping his own hit.
+    s.hit(o,20);s.hit(v,5);
+    fights::State state;state.lives={80};auto bytes=fights::encode(state);
+    bc::Post p;p.player=o.id;p.owner=o.id;p.fight=o.fights->fight();p.version=uint32_t(o.client->counters().posts+1);p.payload=bytes.data();p.size=bytes.size();
+    auto wire=bc::encodeDeliver(p);v.client->receive(wire.data(),wire.size(),s.clock(v));
+    s.run(2000);CHECK(near(life(o),75)&&near(life(v),75));
+}
+
 int main(){
-    formats();ten();ownerLeaves();ownFirst();floor();rejoin();boss();
+    manyHandoffs();successorIdReuse();pendingHitBeforeState();formats();ten();ownerLeaves();ownFirst();floor();rejoin();boss();
     if(failures)return 1;
     std::puts("fights ok");return 0;
 }
