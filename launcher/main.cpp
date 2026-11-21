@@ -12,6 +12,7 @@
 #include "testsaves.h"
 #include "install.h"
 #include "challenges.h"
+#include "voice_wasapi_win.h"
 #include "../world/json.h"
 #include "../common/crash_handler.h"
 #include <sstream>
@@ -44,8 +45,13 @@ world::identity::Keys keys;                             // this install's key pa
 enum Page {PagePlay=0,PageSaves,PageChallenges,PageSettings,PageAbout,Pages};
 std::vector<HWND> controls[Pages];
 std::string challenge;   // the route challenge the next game runs (../docs/ROUTES.md; launcher.ini challenge=, Session::route)
+ds::voice::Settings voiceSettings;
+ds::voice::VoiceWorker voiceWorker;
+bool voiceMuted=false,voiceDeafened=false,voiceSawGame=false,voiceDevicesLoaded=false;
+std::vector<ds::voice::AudioDevice> voiceInputs,voiceOutputs;
 enum {Name=101,Host,Join,Solo,Primary,Paste,Rows,Status,Invite,Copy,Leave,Ready,BackUp,OpenSaves,GamePath,Port,Lan,Tailscale,Privacy,Protocol,Guide,Home,Diagnose,World,HostSave,Import,Remove,GroupHost,GroupPolicy,Strand,Owner,BuildReceived,TestList,UseTest,GetTest,TestModeBox,OthersDrawn,
-      ChRecorded,ChName,ChWidth,ChStart,ChFinish,ChGrace,ChTime,ChCases,ChVehicles,ChCopy,ChPublish,ChUse,ChPaste,ChServer,ChRefresh,ChRun,ChClear,ChResults,ChSend};
+      ChRecorded,ChName,ChWidth,ChStart,ChFinish,ChGrace,ChTime,ChCases,ChVehicles,ChCopy,ChPublish,ChUse,ChPaste,ChServer,ChRefresh,ChRun,ChClear,ChResults,ChSend,
+      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop};
 const char* PolicyNames[]={"friends","solo","public"};
 HWND child(int id){return GetDlgItem(window,id);}
 std::wstring text(HWND h){int n=GetWindowTextLengthW(h);std::wstring s(n+1,0);GetWindowTextW(h,s.data(),n+1);s.resize(n);return s;}
@@ -201,8 +207,10 @@ std::string readIni(){std::ifstream f(settingsFile,std::ios::binary);return std:
 void writeSettings(){
     std::string name=utf8(player),game=utf8(gameFolder);
     if(name.find_first_of("\r\n")!=std::string::npos||game.find_first_of("\r\n")!=std::string::npos)return;
-    atomicWrite(settingsFile,settingsText(readIni(),{{"name",name},{"game",game},{"choice",std::to_string(choice)},{"port",std::to_string(port)},{"lan",std::to_string(lan)},{"tailscale",std::to_string(tailscale)},
-        {"privacy",std::to_string(privacy)},{"others_drawn",std::to_string(othersDrawn)},{"world",std::to_string(sharedWorld)},{"group",std::to_string(groupHost)},{"group_secret",std::to_string(groupSecret)},{"player_id",std::to_string(playerNumber)},{"group_policy",groupPolicy},{"build_received",std::to_string(buildReceived)},{"challenge",challenge},{"test_mode",std::to_string(testMode)}}));
+    std::vector<std::pair<std::string,std::string>> pairs{{"name",name},{"game",game},{"choice",std::to_string(choice)},{"port",std::to_string(port)},{"lan",std::to_string(lan)},{"tailscale",std::to_string(tailscale)},
+        {"privacy",std::to_string(privacy)},{"others_drawn",std::to_string(othersDrawn)},{"world",std::to_string(sharedWorld)},{"group",std::to_string(groupHost)},{"group_secret",std::to_string(groupSecret)},{"player_id",std::to_string(playerNumber)},{"group_policy",groupPolicy},{"build_received",std::to_string(buildReceived)},{"challenge",challenge},{"test_mode",std::to_string(testMode)}};
+    for(auto& kv:ds::voice::settingsPairs(voiceSettings))pairs.push_back(std::move(kv));
+    atomicWrite(settingsFile,settingsText(readIni(),pairs));
 }
 void saveSettings(){if(!initializing)writeSettings();}
 // A headless report (one line of JSON): to standard output for "-", else to that file.
@@ -580,16 +588,64 @@ std::string groupCode(){
     if(code.empty())throw std::runtime_error("No LAN or Tailscale IPv4 address is available. Connect to a network and try again.");
     return code;
 }
+void stopVoice(){
+    if(!voiceWorker.running())return;
+    auto summary=voiceWorker.statsLine();
+    voiceWorker.stop();
+    voiceSawGame=false;
+    if(!summary.empty())diagnostic.Line("VOICE stop "+summary);
+}
+void startVoiceForGroup(const Session& s){
+    stopVoice();
+    if(options.prepareOnly)return;
+    std::string host=s.group==Group::Host?"127.0.0.1":s.server;
+    auto ip=mod::peerAddress(host);
+    if(!ip)return;
+    ds::voice::WorkerConfig cfg;
+    cfg.playerId=s.playerId;
+    cfg.serverIp=*ip;
+    cfg.serverPort=uint16_t(worldPort(s));
+    cfg.token=s.relayToken.empty()?worldPrefix(s):s.relayToken;
+    cfg.serverVoice=s.serverVoice;
+    cfg.settings=voiceSettings;
+    if(voiceWorker.start(cfg)){
+        voiceMuted=false;voiceDeafened=false;voiceSawGame=false;
+        diagnostic.Line(std::string("VOICE start mode=")+ds::voice::modeName(voiceSettings.mode));
+    }
+}
+void applyVoiceChange(){
+    saveSettings();
+    if(voiceSettings.mode==ds::voice::Mode::Off){stopVoice();return;}
+    if(voiceWorker.running())voiceWorker.update(voiceSettings,voiceMuted,voiceDeafened);
+    else if(haveStrand&&strandSession.serverVoice)startVoiceForGroup(strandSession);
+}
+void populateVoiceDevices(){
+    if(voiceDevicesLoaded)return;
+    voiceDevicesLoaded=true;
+    voiceInputs=ds::voice::listAudioDevices(true);
+    voiceOutputs=ds::voice::listAudioDevices(false);
+    auto fill=[](int id,const std::vector<ds::voice::AudioDevice>& list,const std::string& chosen){
+        SendMessageW(child(id),CB_RESETCONTENT,0,0);
+        int sel=0;
+        for(size_t i=0;i<list.size();++i){
+            SendMessageW(child(id),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(wtext(list[i].name).c_str()));
+            if(list[i].id==chosen)sel=int(i);
+        }
+        SendMessageW(child(id),CB_SETCURSEL,sel,0);
+    };
+    fill(VoiceInput,voiceInputs,voiceSettings.inputDevice);
+    fill(VoiceOutput,voiceOutputs,voiceSettings.outputDevice);
+}
 void startGroup(){
     Session s=chosenSession();s.group=Group::Host;s.secret=groupKey();s.ownerKey=world::identity::hex(keys.pub);options.game=gameFolder;
-    launchGame(options,s,false,hostIdentity);strandSession=s;haveStrand=true;
+    launchGame(options,s,false,hostIdentity);strandSession=s;haveStrand=true;startVoiceForGroup(strandSession);
     net->status=options.prepareOnly?"Configuration prepared; no game started.":"Group server started on this PC; Steam launch requested using separate co-op saves. Friends can join with the invite at any time.";
 }
 void joinGroup(const ci_invite& invite){
     auto s=groupJoin(invite,groupRoute(invite,probeServers(invite)),chosenSession());
     saveNote.clear();if(!agreeToServer(s)){net->status="Not joined: you cancelled before the game started.";return;}
     strandSession=s;haveStrand=true;
-    options.game=gameFolder;launchGame(options,s);
+    options.game=gameFolder;launchGame(options,s);startVoiceForGroup(strandSession);
     net->status=(options.prepareOnly?"Configuration prepared; no game started.":"Joining the group's server at "+s.server+". Steam launch requested using separate co-op saves.")+(saveNote.empty()?"":" "+saveNote);
 }
 const wchar_t* primaryLabel(){return net->lobby?L"Start game":choice==0?(groupHost?L"Start group server and play":L"Open lobby"):choice==1?(pasteGroup?L"Join group":L"Join selected host"):L"Play solo";}
@@ -718,7 +774,7 @@ void sendResult(){
     auto id=challenges::challengeOf(serverList,r);if(id.empty())throw std::runtime_error("That challenge is not on the group server: publish it there first, then run it again.");
     int64_t place=0;if(!challenges::submit(t,send,id,r,place,why))throw std::runtime_error("Not counted: "+why);
     refreshServer();MessageBoxW(window,wtext("Counted: place "+std::to_string(place)+" on "+id+".").c_str(),L"Run sent",MB_OK);}
-void switchTab(int next){selectedTab=next;TabCtrl_SetCurSel(tab,next);if(next==PageSaves)loadTestSaves();if(next==PageChallenges)loadChallenges();render();}
+void switchTab(int next){selectedTab=next;TabCtrl_SetCurSel(tab,next);if(next==PageSaves)loadTestSaves();if(next==PageChallenges)loadChallenges();if(next==PageSettings)populateVoiceDevices();render();}
 void scan(bool force=false){
     if(choice!=1||net->lobby||selectedTab!=0||joinAfterScan)return;
     auto now=GetTickCount();if(!net->scanning&&(force||now-lastScan>=5000)){lastScan=now;net->scan(lan,tailscale,port,utf8(text(child(Paste))));}
@@ -744,9 +800,16 @@ void render(){
     if(selectedTab==0){
         place(200,30,115,120,24);place(Name,155,110,w-185,28);
         for(int i=0;i<3;++i){place(Host+i,30+i*(w-60)/3,155,(w-75)/3,56);SendMessageW(child(Host+i),BM_SETCHECK,i==choice?BST_CHECKED:BST_UNCHECKED,0);show(Host+i,!net->lobby);}
-        bool strandShown=haveStrand&&!net->lobby,ownerShown=strandShown&&owner::available(strandSession,keys);show(Strand,strandShown);show(Owner,ownerShown);
+        bool strandShown=haveStrand&&!net->lobby,ownerShown=strandShown&&owner::available(strandSession,keys),voiceShown=voiceWorker.running()&&!net->lobby;
+        show(Strand,strandShown);show(Owner,ownerShown);show(204,voiceShown);show(VoiceMute,voiceShown);show(VoiceDeafen,voiceShown);show(VoiceStop,voiceShown);
+        if(voiceShown){
+            int vy=strandShown?h-220:h-176;
+            place(204,30,vy+4,w-345,24);place(VoiceMute,w-305,vy,85,30);place(VoiceDeafen,w-212,vy,92,30);place(VoiceStop,w-112,vy,82,30);
+            set(204,wtext(voiceWorker.statusText()));
+            set(VoiceMute,voiceMuted?L"Unmute":L"Mute");set(VoiceDeafen,voiceDeafened?L"Undeafen":L"Deafen");
+        }
         place(Strand,30,h-182,ownerShown?(w-75)/2:w-60,40);place(Owner,45+(w-75)/2,h-182,(w-75)/2,40);
-        place(201,30,230,w-60,28);place(Paste,30,260,w-60,30);place(202,30,298,w-60,25);place(Rows,30,330,w-60,h-480-(strandShown?50:0));
+        place(201,30,230,w-60,28);place(Paste,30,260,w-60,30);place(202,30,298,w-60,25);place(Rows,30,330,w-60,h-480-(strandShown?50:0)-(voiceShown?38:0));
         place(Status,30,h-132,w-60,50);place(Primary,30,h-70,w-60,40);
         bool join=choice==1&&!net->lobby;show(201,join);show(Paste,join);show(202,join);show(Rows,join);show(Primary,!net->lobby||net->hosting);
         set(Primary,primaryLabel());
@@ -764,8 +827,22 @@ void render(){
     }
     if(selectedTab==1){int half=(w-75)/2;place(210,30,115,w-60,45);place(211,30,160,w-60,85);place(OpenSaves,30,250,half,36);place(BackUp,45+half,250,half,36);place(Import,30,292,w-60,36);
         place(212,30,342,w-60,25);place(TestList,30,370,half,150);place(213,45+half,370,half,150);place(UseTest,30,530,half,36);place(GetTest,45+half,530,half,36);}
-    if(selectedTab==PageSettings){place(220,30,115,w-60,55);place(GamePath,30,170,w-60,30);place(221,30,220,280,25);place(Port,320,215,100,30);place(TestModeBox,440,215,w-470,30);place(Lan,30,265,w-60,30);place(Tailscale,30,300,w-60,30);place(Privacy,30,335,w-60,30);place(World,30,370,w-60,30);place(GroupHost,30,405,w-60,30);place(BuildReceived,30,440,w-60,46);place(223,30,497,330,25);place(GroupPolicy,370,493,w-400,120);place(224,30,535,w-60,40);place(225,30,585,330,25);place(OthersDrawn,370,580,100,30);place(Protocol,30,620,w-60,36);place(222,30,662,w-60,50);
-        bool edit=!net->lobby;for(int id:{GamePath,Port,Lan,Tailscale,Privacy,World,GroupHost,BuildReceived,GroupPolicy,TestModeBox,OthersDrawn})EnableWindow(child(id),edit);}
+    if(selectedTab==PageSettings){
+        int half=(w-75)/2;
+        place(220,30,106,w-60,38);place(GamePath,30,146,w-60,26);
+        place(221,30,182,210,22);place(Port,245,178,76,26);place(TestModeBox,335,178,165,26);place(225,505,182,w-600,22);place(OthersDrawn,w-90,178,60,26);
+        place(Lan,30,210,half,24);place(Tailscale,45+half,210,half,24);
+        place(Privacy,30,238,w-60,24);place(World,30,264,w-60,24);place(GroupHost,30,290,w-60,24);place(BuildReceived,30,316,w-60,38);
+        place(223,30,362,240,22);place(GroupPolicy,280,358,w-310,120);
+        place(224,30,394,w-60,36);
+        place(226,30,440,235,22);place(VoiceMode,270,436,160,110);place(227,440,440,56,22);place(VoicePtt,500,436,130,160);place(228,640,440,52,22);place(VoiceVolume,696,436,64,26);
+        place(229,30,474,105,22);place(VoiceInput,140,470,w-170,160);
+        place(231,30,508,105,22);place(VoiceOutput,140,504,w-170,160);
+        place(Protocol,30,544,w-60,32);place(222,30,582,w-60,60);
+        bool edit=!net->lobby;for(int id:{GamePath,Port,Lan,Tailscale,Privacy,World,GroupHost,BuildReceived,GroupPolicy,TestModeBox,OthersDrawn})EnableWindow(child(id),edit);
+        bool voiceOn=voiceSettings.mode!=ds::voice::Mode::Off;
+        EnableWindow(child(VoicePtt),voiceSettings.mode==ds::voice::Mode::PushToTalk);
+        for(int id:{VoiceVolume,VoiceInput,VoiceOutput})EnableWindow(child(id),voiceOn);}
     if(selectedTab==PageChallenges){int half=(w-75)/2,q=(w-60-3*10)/4;
         place(240,30,110,w-60,22);place(ChRecorded,30,134,w-60,80);
         place(241,30,222,90,22);place(ChName,125,218,w-155,26);
@@ -836,7 +913,12 @@ void timer(){
     if(net->saveArrived)placeHostSave();
     if(net->launch){options.game=gameFolder;launchGame(options,net->session);net->launched();}
     scan();
-    std::string state=std::to_string(net->lobby)+std::to_string(net->hosting)+std::to_string(net->joined)+std::to_string(net->ready)+std::to_string(net->peerReady)+std::to_string(net->incoming.offered)+std::to_string(net->fetchingSave())+net->incoming.title+saveNote+net->status;
+    if(voiceWorker.running()&&!gameFolder.empty()){
+        bool up=false;try{up=gameRunning(gameFolder);}catch(const std::exception&){}
+        if(up)voiceSawGame=true;
+        else if(voiceSawGame)stopVoice();
+    }
+    std::string state=std::to_string(net->lobby)+std::to_string(net->hosting)+std::to_string(net->joined)+std::to_string(net->ready)+std::to_string(net->peerReady)+std::to_string(net->incoming.offered)+std::to_string(net->fetchingSave())+net->incoming.title+saveNote+net->status+voiceWorker.statusText();
     if(state!=lastState){diagnostic.Line("STATE "+state);lastState=state;render();}
 }
 LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
@@ -857,6 +939,17 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
             if(id==OthersDrawn&&event==EN_CHANGE){auto v=utf8(text(child(OthersDrawn)));if(!v.empty()&&v.size()<=2&&v.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(v));if(n<=32){othersDrawn=n;saveSettings();}}}
             if(id==Port&&event==EN_CHANGE){auto v=utf8(text(child(Port)));if(!v.empty()&&v.find_first_not_of("0123456789")==std::string::npos&&v.size()==5){auto p=std::stoul(v);if(p>=49000&&p<=49014){port=unsigned(p);saveSettings();}}}
             if(id==GroupPolicy&&event==CBN_SELCHANGE){auto i=SendMessageW(child(GroupPolicy),CB_GETCURSEL,0,0);if(i>=0&&i<3){groupPolicy=PolicyNames[i];saveSettings();}}
+            if(id==VoiceMode&&event==CBN_SELCHANGE){auto i=SendMessageW(child(VoiceMode),CB_GETCURSEL,0,0);
+                voiceSettings.mode=i==1?ds::voice::Mode::PushToTalk:i==2?ds::voice::Mode::Activity:ds::voice::Mode::Off;
+                applyVoiceChange();render();}
+            if(id==VoicePtt&&event==CBN_SELCHANGE){auto i=SendMessageW(child(VoicePtt),CB_GETCURSEL,0,0);
+                const auto& opts=ds::voice::pttOptions();if(i>=0&&size_t(i)<opts.size()){voiceSettings.pttKey=opts[size_t(i)].vk;applyVoiceChange();}}
+            if(id==VoiceVolume&&event==EN_CHANGE){auto v=utf8(text(child(VoiceVolume)));
+                if(!v.empty()&&v.size()<=3&&v.find_first_not_of("0123456789")==std::string::npos){voiceSettings.volume=ds::voice::clampVolume(int(std::stoul(v)));applyVoiceChange();}}
+            if(id==VoiceInput&&event==CBN_SELCHANGE){auto i=SendMessageW(child(VoiceInput),CB_GETCURSEL,0,0);
+                if(i>=0&&size_t(i)<voiceInputs.size()){voiceSettings.inputDevice=voiceInputs[size_t(i)].id;applyVoiceChange();}}
+            if(id==VoiceOutput&&event==CBN_SELCHANGE){auto i=SendMessageW(child(VoiceOutput),CB_GETCURSEL,0,0);
+                if(i>=0&&size_t(i)<voiceOutputs.size()){voiceSettings.outputDevice=voiceOutputs[size_t(i)].id;applyVoiceChange();}}
             if(id==Paste&&event==EN_CHANGE){auto s=utf8(text(child(Paste)));cr_result r{};bool group=false;int kind=recognise(s,r,group);char desc[256];
                 pasteGroup=group&&(kind==CR_INVITE||kind==CR_LINK);
                 set(202,pasteGroup?wtext("Group invite: "+std::to_string(r.invite.n)+(r.invite.n==1?" route":" routes")+" to the group's server. Join starts your game there; there is no lobby."):wtext(cr_describe(&r,desc,sizeof(desc))));
@@ -866,6 +959,9 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id==Primary)primary();
                 if(id==Strand)strandView();
                 if(id==Owner)ownerView();
+                if(id==VoiceMute){voiceMuted=!voiceMuted;voiceWorker.update(voiceSettings,voiceMuted,voiceDeafened);render();}
+                if(id==VoiceDeafen){voiceDeafened=!voiceDeafened;voiceWorker.update(voiceSettings,voiceMuted,voiceDeafened);render();}
+                if(id==VoiceStop){stopVoice();render();}
                 if(id==Copy)copyInvite();
                 if(id==Leave){net->leave();render();}
                 if(id==Ready){net->setReady();render();}
@@ -888,14 +984,14 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id==Protocol){registerHandler(executable);MessageBoxW(h,L"Invite links now open this launcher for your Windows account.",L"Invite links",MB_OK);}
                 if(id==OpenSaves){fs::create_directories(options.data/"redirect-data");ShellExecuteW(h,L"open",(options.data/"redirect-data").c_str(),nullptr,nullptr,SW_SHOWNORMAL);}
                 if(id==BackUp){if(!backupAllowed(net->lobby,gameRunning(gameFolder)))throw std::runtime_error("Leave the lobby and close the game before backing up.");auto dest=options.data/"backups"/std::to_string(std::time(nullptr));backup(options.data,dest);MessageBoxW(h,(L"Co-op saves backed up to:\n"+dest.wstring()).c_str(),L"Backup complete",MB_OK);}
-                if(id==Guide)MessageBoxW(h,L"Host: Open lobby, copy invite, wait for Ready, Start game.\nJoin: paste an invite or choose a LAN/Tailscale host, Join, Ready.\nGroup (experimental): Settings, Group server; Host starts the server and your game; friends paste the group invite under Join.\nTab moves focus; Enter confirms; Esc returns to Play.\nCo-op saves are separate. Back up with the game closed.\nThis development build exchanges read-only presence.\nNo internet matchmaking, Steam friends, voice or shared story yet.",L"Quick guide",MB_OK);
+                if(id==Guide)MessageBoxW(h,L"Host: Open lobby, copy invite, wait for Ready, Start game.\nJoin: paste an invite or choose a LAN/Tailscale host, Join, Ready.\nGroup (experimental): Settings, Group server; Host starts the server and your game; friends paste the group invite under Join.\nTab moves focus; Enter confirms; Esc returns to Play.\nCo-op saves are separate. Back up with the game closed.\nThis development build exchanges read-only presence.\nProximity voice (group play): Settings, Proximity voice; the server owner must allow it.\nNo internet matchmaking, Steam friends or shared story yet.",L"Quick guide",MB_OK);
                 if(id==Home)ShellExecuteW(h,L"open",L"https://github.com/TommoDotCommo/death-stranding-coop",nullptr,nullptr,SW_SHOWNORMAL);
                 if(id==Diagnose){EnableWindow(child(Diagnose),FALSE);try{auto file=saveDiagnosticsZip();
                     MessageBoxW(h,(L"Saved:\n"+file.wstring()+L"\n\nAttach this zip to a bug report. Nothing was uploaded.").c_str(),L"Diagnostics saved",MB_OK);
                     }catch(...){EnableWindow(child(Diagnose),TRUE);throw;}EnableWindow(child(Diagnose),TRUE);}
             }return 0;
         }
-        if(msg==WM_CLOSE){if(net->lobby&&MessageBoxW(h,net->hosting?L"Close the lobby? Your friend will need to join again.":L"Leave the lobby? The host can keep playing.",L"Leave co-op",MB_YESNO)!=IDYES)return 0;net->leave();DestroyWindow(h);return 0;}
+        if(msg==WM_CLOSE){if(net->lobby&&MessageBoxW(h,net->hosting?L"Close the lobby? Your friend will need to join again.":L"Leave the lobby? The host can keep playing.",L"Leave co-op",MB_YESNO)!=IDYES)return 0;stopVoice();net->leave();DestroyWindow(h);return 0;}
         if(msg==WM_DESTROY){PostQuitMessage(0);return 0;}
     }catch(const std::exception& e){net->launch=false;joinAfterScan=false;error(e);}
     return DefWindowProcW(h,msg,wp,lp);
@@ -908,7 +1004,7 @@ void buildControls(){
     control(0,Host,L"BUTTON",L"Host a game",BS_AUTORADIOBUTTON|WS_GROUP);control(0,Join,L"BUTTON",L"Join a friend",BS_AUTORADIOBUTTON);control(0,Solo,L"BUTTON",L"Play solo",BS_AUTORADIOBUTTON);
     label(0,201,L"Paste an invite code, link, address or Tailscale name");control(0,Paste,L"EDIT",L"",ES_AUTOHSCROLL);SendMessageW(child(Paste),EM_SETLIMITTEXT,CR_INPUT_MAX,0);
     label(0,202,L"LAN and Tailscale hosts appear below.");control(0,Rows,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_BORDER);label(0,Status,L"");control(0,Primary,L"BUTTON",L"Open lobby",BS_DEFPUSHBUTTON);
-    label(0,203,L"");control(0,Strand,L"BUTTON",L"My strand on this server");control(0,Owner,L"BUTTON",L"Server owner");control(0,Invite,L"EDIT",L"",ES_READONLY|ES_MULTILINE);control(0,Copy,L"BUTTON",L"Copy invite");control(0,Leave,L"BUTTON",L"Leave lobby");control(0,Ready,L"BUTTON",L"Ready");control(0,HostSave,L"BUTTON",L"",BS_AUTOCHECKBOX|BS_MULTILINE|BS_TOP);
+    label(0,203,L"");label(0,204,L"");control(0,VoiceMute,L"BUTTON",L"Mute");control(0,VoiceDeafen,L"BUTTON",L"Deafen");control(0,VoiceStop,L"BUTTON",L"Stop voice");control(0,Strand,L"BUTTON",L"My strand on this server");control(0,Owner,L"BUTTON",L"Server owner");control(0,Invite,L"EDIT",L"",ES_READONLY|ES_MULTILINE);control(0,Copy,L"BUTTON",L"Copy invite");control(0,Leave,L"BUTTON",L"Leave lobby");control(0,Ready,L"BUTTON",L"Ready");control(0,HostSave,L"BUTTON",L"",BS_AUTOCHECKBOX|BS_MULTILINE|BS_TOP);
     label(1,210,L"Co-op saves\nOnly the separate co-op save trees are included in backups. Close the game first.");
     label(1,211,(L"Co-op data: "+options.data.wstring()+L"\nSave trees: redirect-data\\local, roaming, documents, savedgames, profile. Backups: backups\\<time>\nYour ordinary game saves are opened only when you choose Copy my Steam saves, and then only read.").c_str());
     control(1,OpenSaves,L"BUTTON",L"Open co-op save folder");control(1,BackUp,L"BUTTON",L"Back up co-op saves");control(1,Import,L"BUTTON",L"Copy my Steam saves into co-op");
@@ -944,7 +1040,15 @@ void buildControls(){
     for(auto name:{L"Friends: everything shared",L"Solo archive: one player",L"Public: members, review, limits"})SendMessageW(child(GroupPolicy),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
     for(int i=0;i<3;++i)if(groupPolicy==PolicyNames[i])SendMessageW(child(GroupPolicy),CB_SETCURSEL,i,0);
     label(PageSettings,224,wtext("Your player key (made by this launcher; its secret half never leaves this PC): "+world::identity::shortText(keys.pub)+". On group servers that take keys it is you, and the host's key is the owner's.").c_str());
-    control(PageSettings,Protocol,L"BUTTON",L"Open deathstranding-coop invite links in this launcher");label(PageSettings,222,L"Settings are saved on change. Each game uses two adjacent UDP ports. A group world that exists keeps its own rules.\nCo-op networking is always enforced offline. Voice, controller navigation and router mapping are not available yet.");
+    label(PageSettings,226,L"Proximity voice (group play, opt-in):");control(PageSettings,VoiceMode,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
+    for(auto name:{L"Off",L"Push to talk",L"Voice activation"})SendMessageW(child(VoiceMode),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
+    SendMessageW(child(VoiceMode),CB_SETCURSEL,voiceSettings.mode==ds::voice::Mode::PushToTalk?1:voiceSettings.mode==ds::voice::Mode::Activity?2:0,0);
+    label(PageSettings,227,L"PTT key:");control(PageSettings,VoicePtt,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
+    {const auto& opts=ds::voice::pttOptions();int pttSel=0;for(size_t i=0;i<opts.size();++i){SendMessageW(child(VoicePtt),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(wtext(opts[i].label).c_str()));if(opts[i].vk==voiceSettings.pttKey)pttSel=int(i);}SendMessageW(child(VoicePtt),CB_SETCURSEL,pttSel,0);}
+    label(PageSettings,228,L"Vol %:");control(PageSettings,VoiceVolume,L"EDIT",std::to_wstring(voiceSettings.volume).c_str(),ES_NUMBER|ES_AUTOHSCROLL);SendMessageW(child(VoiceVolume),EM_SETLIMITTEXT,3,0);
+    label(PageSettings,229,L"Microphone:");control(PageSettings,VoiceInput,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
+    label(PageSettings,231,L"Playback:");control(PageSettings,VoiceOutput,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
+    control(PageSettings,Protocol,L"BUTTON",L"Open deathstranding-coop invite links in this launcher");label(PageSettings,222,L"Settings are saved on change. Each game uses two adjacent UDP ports. A group world that exists keeps its own rules.\nCo-op networking is always enforced offline. Proximity voice is opt-in (server policy voice=on; unencrypted UDP). Controller navigation and router mapping are not available yet.");
     label(PageAbout,230,(L"Death Stranding co-op "+wtext(COOP_VERSION)+L"\nSteam Director's Cut build 13300582\n\nExperimental; not a playable release. Native Windows launcher.\nCo-op mod standard: Play, Saves, Challenges, Settings, About; DS invites and LAN/Tailscale discovery.\n\nInvite/discovery reference code: coop-mod-kit (MIT).\nNot affiliated with Kojima Productions or the game's publishers.\n\nWire version: "+wtext(wireVersion())).c_str());
     control(PageAbout,Guide,L"BUTTON",L"Quick guide (F1)");control(PageAbout,Home,L"BUTTON",L"Project and issue tracker");control(PageAbout,Diagnose,L"BUTTON",L"Send diagnostics");control(PageAbout,Remove,L"BUTTON",L"Remove co-op from the game");
 }
@@ -973,6 +1077,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         othersDrawn=std::min(unsigned(GetPrivateProfileIntW(L"launcher",L"others_drawn",int(GroupOthers),settingsFile.c_str())),32u);
         try{challenge=challenges::chosen(readIni());if(!challenge.empty())challenge=challenges::canonical(challenge);}catch(const std::exception&){challenge.clear();}   // a damaged one is dropped
         testMode=GetPrivateProfileIntW(L"launcher",L"test_mode",0,settingsFile.c_str())!=0;             // off unless turned on
+        voiceSettings=ds::voice::settingsFromIni(readIni());
         {auto kept=utf8(read(L"group_policy",L"friends"));for(auto name:PolicyNames)if(kept==name)groupPolicy=name;}
         std::string listTests,useTest;bool listTestsOnly=false;   // --list-test-saves, --use-test-save ID
         bool registerOnly=false,devStart=false,diagnosticsOnly=false,diagnosticsZipOnly=false,firewallOnly=false,forceWorld=false,devSessionGiven=false;std::string devPeer="127.0.0.1",groupTarget;uint32_t devSession=1;fs::path takeSave;
@@ -1115,6 +1220,6 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
                 if(!IsDialogMessageW(window,&msg)){TranslateMessage(&msg);DispatchMessageW(&msg);}
             }catch(const std::exception& e){error(e);}
         }
-        net.reset();DeleteObject(font);DeleteObject(titleFont);WSACleanup();CoUninitialize();return 0;
+        stopVoice();net.reset();DeleteObject(font);DeleteObject(titleFont);WSACleanup();CoUninitialize();return 0;
     }catch(const std::exception& e){diagnostic.Line(std::string("fatal: ")+e.what());MessageBoxW(nullptr,wtext(e.what()).c_str(),L"Death Stranding co-op",MB_OK|MB_ICONERROR);return 1;}
 }

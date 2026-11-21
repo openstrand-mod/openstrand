@@ -143,6 +143,11 @@ struct Policy {
     std::string testMode="on";
 #endif
     std::string dashboard="owner";   // browser access: owner, players or off; positions still obey map
+#ifndef MUTANT_POLICY_VOICE_DEFAULT
+    std::string voice="off"; // launcher proximity voice; explicitly enabled by the server owner
+#else
+    std::string voice="on";
+#endif
     int64_t limit=0,players=int64_t(MaxAccounts),perBuilder=0,spread=20,nearCap=32;
     std::string footpaths="everyone";int64_t footpathDays=30;   // footpaths everyone|members|nobody, footpath_days 0..365 (README "Footpaths walked together")
 };
