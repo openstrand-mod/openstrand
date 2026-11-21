@@ -61,7 +61,8 @@ loopback, a LAN or a VPN.
 | `GET …/auth/ds?provider=steam&display_name=&code=TICKET` | the player (stable id per account) and a session: token and gateway address; under identity keys only at `…/t/TICKET/auth/ds` with a launcher's ticket ("Identity") |
 | `…/gate/e/getVersion` | major 0, minor 12 (the game refuses anything else) |
 | `createObject`, `updateObject`, `deleteObject` | stored; the new id is the type letter and 12 characters (the game reads the kind from that letter), or the id the upload brings ("An object's own id"); only the builder changes or removes an object; an upload the server policy does not let be shared is answered the same way and held for its builder ("Server policy"); over 4000 objects of one player, 403; the account names in an upload's materials are kept for this server's players only ("An object's own id") |
-| `findQpidObjects` | the other players' objects in that area that every player is handed ("Server policy"), at most the asked number per type, never the asker's own, chosen as "Which objects a game is handed" says |
+| `findQpidObjects` | the other players' objects in that area that every player is handed ("Server policy"), at most the asked number per type, never the asker's own, chosen as "Which objects a game is handed" says (his strand contracts' first) |
+| `setStrand`, `getRelationships` | a player's strand contracts: made and cancelled, kept, read back with the players he met ("Strand contracts") |
 | `getQpidObjects`, `reverseLookup` | from the stored objects and players |
 | `lookup` | a builder's name: this server's players by name only, a builder from a linked server as "Name · Home" ("Builder names"), a player's collection builder as "Name · collection" ("Collections") |
 | `sendLike`, `getLikeHistory` | a like is added to the object and to its builder's history (the last 2000 likes are kept); a player reads only his own history, after the time he names |
@@ -187,7 +188,7 @@ research: `../mod/game_offsets.md`, "Lost cargo (missions)"); the server keeps t
 | Call | Body | Answer |
 |---|---|---|
 | `addMissions` | `{"ms":[...]}`: per mission `mt` (an `EDSMissionType` name: `LostObject` for lost cargo), `omt` (`Private` for ordinary cargo, `Dynamic` or `Static` for an order's, ...), `qid` the pot (a location id), `aid` the area, `mid`, `sid`, `eid`, `dsi`, `dei`, and `b` the cases (`nm` the item's name hash, `ui` the order's unit, `x`, `y`, `z` in centimetres, `a`, `am`, `ret`) | `{"ms":[...]}`: each mission in the order sent, with the server's id (`m` and 12 characters), `cr` its owner, `pr` `Available`, `rt` and `et` in milliseconds |
-| `findMissions` | `areaId`, `qids` (the pots), `limit`, `targetIds` and `targetRate` (the players it prefers), `lpb`, `mlpp`, `plpp` (per pot: cases, order missions, other missions) | `{"missions":[...]}`: other players' lost cargo in those pots (in the area when no pot is named) that is there for anyone to take, the preferred players' first when a rate is given, then the newest; within the caps (0: none; at most 200) |
+| `findMissions` | `areaId`, `qids` (the pots), `limit`, `targetIds` and `targetRate` (the players it prefers), `lpb`, `mlpp`, `plpp` (per pot: cases, order missions, other missions) | `{"missions":[...]}`: other players' lost cargo in those pots (in the area when no pot is named) that is there for anyone to take, his strand contracts' first ("Strand contracts"), then the preferred players' when a rate is given, then the newest; within the caps (0: none; at most 200) |
 | `setMissionProgress` | `cr`, `id`, `pr` (an `EDSMissionState` name), `bgs`, `did`, `ddi`, `qid` | the mission as it stands after the change; 409 when someone else delivers it, 403 when it is not his to change, 404 when there is none |
 | `getOrderedMissions` | | `{"missions":[...]}`: his own missions as they stand here, the latest changed first: a delivered one has `pr` `Success` and `wkr` the porter |
 | `getMissionsInProgress` | | `{"missions":[...]}`: the lost cargo he is delivering |
@@ -973,6 +974,7 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
 | `stats` | `everyone`, `own` | everyone | own | own |
 | `dashboard` | `owner`, `players`, `off` ("Live web dashboard") | owner | owner | owner |
 | `voice` | `off`, `on` | off | off | off |
+| `contracts` | `on`, `off` | on | on | on |
 
 - `join`: recorded and shown, nothing more yet (there are no invitations).
 - `build`: whose uploads are shared. `members` are the players the owner marked (`player-set ... member=yes`); anyone
@@ -1008,6 +1010,9 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
   server's", below); `save` keeps what each save holds and adds the server's.
 - `cargo`: `on` shares cargo a player sets down here with the others until someone takes it ("Cargo set down for the
   others"); `off` leaves it in the world of whoever set it down.
+- `contracts`: `on` puts the builders a player has a strand contract with first in what his game is handed, in shared
+  lockers and in lost cargo ("Strand contracts"); `off` keeps the contracts and answers as if there were none. A world
+  file from before it has it on; a `coop-world` from before it refuses a world file that has it (unknown setting).
 - `lockers`: `on` hands what a player leaves in a facility's shared locker to the others there ("Shared lockers");
   `off` leaves it in his own world. A `coop-world` from before it refuses a world file that has it (unknown setting).
 - `free_build`: `on` makes every game that joins here through the launcher switch off the game's rules on where a structure may
@@ -1302,7 +1307,7 @@ player leaves in a facility's shared locker, and asks it what others left there,
 | Call | What the server does |
 |---|---|
 | `addMissions` `{"ms":[...]}` | One answer per mission, in the order sent, as `{"ms":[mission]}`: an id (`m` and 12 letters or digits), `cr` the depositor, `pr` `Available`, `rt` and `et` in ms. A **locker's** mission is kept: a supply (`mt` `Supply`) or one that starts at a place (`sid` a facility's construction id, or `dsi` a structure's place): cases left in a shared locker or a postbox. Any other (lost cargo in the open) is answered and not kept here. 400 for more than 64, a mission without `mt` and `omt`, more than 16 cases or 8 KB |
-| `findMissions` `{"qids":[...],"limit","mlpp","plpp","targetIds",...}` | The other players' open locker missions at the asked places (`qids`), at most `limit` (200), per place at most `mlpp`, of those a player left of his own cargo (`omt` `Private`) at most `plpp` (a number below 1: no cap of the game's); the players named in `targetIds` first, then the newest. Never the asker's own (his game holds them), never one taken, never one of a depositor whose cargo is not shared now |
+| `findMissions` `{"qids":[...],"limit","mlpp","plpp","targetIds",...}` | The other players' open locker missions at the asked places (`qids`), at most `limit` (200), per place at most `mlpp`, of those a player left of his own cargo (`omt` `Private`) at most `plpp` (a number below 1: no cap of the game's); his strand contracts' first ("Strand contracts"), then the players named in `targetIds`, then the newest. Never the asker's own (his game holds them), never one taken, never one of a depositor whose cargo is not shared now |
 | `setMissionProgress` `{"cr","id","pr",...}` | For a locker mission: its depositor sets its state at any time. Another player takes it with any state but `Available` or `Ready` and has it: **the first wins**, every later taker gets 409; he may put it back (`Available`, `Ready`) and go on (`Progress`, `Success`, ...). The answer is the mission. 403 when its depositor's cargo is not shared now, 400 for a state the game does not have. Any other mission id is answered as before |
 | `getOrderedMissions` | The asker's own locker missions that changed (taken, ended), newest first, with `wkr` the taker |
 | `getMissionsInProgress` | The locker missions the asker took and has `Progress` |
@@ -1377,6 +1382,7 @@ sets whom he sees and his friend list (`launcher/README.md`, "A group on one ser
 | `POST …/coop/choices` `{"player":KEY,"offer_builds":"yes\|no\|ask\|default","offer_old":"yes\|no\|default"}` | sets his choices (one or both) and answers as `me`. A key the world does not have yet becomes a player, as a sign-in would (within `players`), so the choices are in place before his game first signs in |
 | `POST …/coop/offer` `{"player":KEY,"object":ID}` or `{"player":KEY,"all":true}`, `"answer":"no"` to keep it his | as `coop-world offer` (`--no`): `offered` (or `kept`) and `me` |
 | `POST …/coop/withdraw` `{"player":KEY,"object":ID}` or `{"player":KEY,"all":true}` | as `coop-world withdraw`: `remnants`, `removed` and `me` |
+| `GET …/coop/contracts?player=KEY` | his strand contracts as his game made them ("Strand contracts"): `on` (the rule), `most` (30), `contracts`, each with `id`, `name` and `since` (the server's seconds). Read only: the game makes and cancels them |
 | `GET …/coop/friends?player=KEY` | who he sees: `show_others` (his choice here, `""` for none: his game's own applies) and `friends`, each with `key` (his account key), `id`, `short` (a key's short form, `""` for an account that is no key), `known` and `name` |
 | `POST …/coop/friends` `{"player":KEY,"add":[…],"remove":[…],"show_others":"everyone\|friends\|nobody\|default"}` (one or more of the last three) | changes them and answers as the `GET`. A friend is an account key, or the short form of a key (`a1b2 c3d4 e5f6 a7b8`), which names the one player of this world whose key begins so (403 when none does); at most 256 friends, never himself. A key the world does not have yet becomes a player, as by `choices` |
 | `POST …/coop/ticket` `{"player":KEY}`, signed | identity keys: a sign-in ticket for his game, `ticket` and `expires` ("Identity") |
@@ -1403,7 +1409,7 @@ What it holds to:
 
 | Rule | Why |
 |---|---|
-| Only under the prefix, never under `/k/NAME`, and only the seven calls | the game's paths and the API do not mix, and nothing answers without the group's key |
+| Only under the prefix, never under `/k/NAME`, and only the calls above | the game's paths and the API do not mix, and nothing answers without the group's key |
 | A change is a `POST`; a `GET` (or any other method) of a change is 404 and changes nothing | a link that is opened or fetched ahead never offers or withdraws |
 | A body is one JSON object with only that call's fields, all checked before anything changes | a request in the wrong form changes nothing |
 | `offer` and `withdraw` name one object or `all: true`, never neither | a body that forgot the object does not take back everything |
@@ -1641,6 +1647,9 @@ players, remnants and imported ones alike. Never the asker's own (his game has t
 held or waiting ("Server policy"), except to its owner what he imported from a collection ("Collections"). In this
 order:
 
+0. **The builders he has a strand contract with** ("Strand contracts"; while the rule `contracts` is on): their
+   objects that were handed to him there before, then their others best first (as in 2, with the skips of 3). A
+   contract made since the last answer takes room from what was handed before; with no contract this step is empty.
 1. **What his game was handed there before**, while it is still on the server and handed to everyone, in the order it
    was handed. A structure that was there last time is there again, so structures do not change between sessions.
    Newer or more liked ones do not push it out. It counts for the cap per builder below and is not checked for spread.
@@ -1690,6 +1699,55 @@ what was handed before and the policy):
 Not built: choosing by distance from the player (the game does not say where he is when it asks).
 Unknown: whether a game counts the objects it already has from the server against the number it asks for, and what
 it does when one it was handed is no longer in the answer. Nothing of this has been run with a game yet.
+
+## Strand contracts
+
+A player makes a strand contract in his game with a player whose structure he liked or used, and cancels it there. The
+game tells its service with its own gateway calls, and the server keeps each player's contracts and puts the builders
+he has one with first in what his game is handed (`contracts.h`, the rule `contracts`).
+
+| Call | Body | Answer |
+|---|---|---|
+| `setStrand` | `{"add":[ids],"del":[ids]}` (`OTGCSetStrandBody`): player ids to make a contract with and to cancel | `{}`. What it cancels goes first, then what it adds. An id is added when it is a player of this world (not banned), not his own, not already his contract, and he has fewer than 30; anything else is left out (the log counts it). 400 for any other form, or more than 64 ids |
+| `getRelationships` | `{"uid":ID}` (`OTGCGetRelationshipsQuery`) | `{"strand":[{"uid","t"}],"history":[{"uid","t"}]}` (`OTGCGetRelationshipsResponse`): his contracts, oldest first, `t` when made; and the players he met, the latest first, at most 50: whose objects he liked and who liked his (the like history the server keeps), `t` the latest. Only his own: a `uid` naming another player of this world gets two empty lists; none, or one in a form the server does not know, is taken as his |
+
+What a contract does, while `contracts` is on (all three presets):
+
+- **Structures and signs** (`findQpidObjects`): the contracted builders' objects come before every other ("Which objects a
+  game is handed", step 0), and also the players of this world that the game names in the body's `u` (`Users`), which
+  the server takes as the game's own list of contracts. `per_builder` and `spread` still apply to them.
+- **Shared lockers and lost cargo** (`findMissions`): their cases and lost cargo come first, before the players the game
+  names in `targetIds` (whether or not the game gives a `targetRate`), then the newest.
+- Nothing else: a contract is one player's choice and says nothing to the other, who is not told; likes, the like
+  history and what a game uploads are as before. `off` keeps the contracts (the game reads them back) and answers as if
+  there were none.
+
+**Kept** in the world file (`contracts`: `player`, `with` each `id` and `since`); a world file without them loads with
+none; one naming a player who is not in it, his own id, or the same id twice is refused. The owner's `remove-player`
+takes a player's contracts away and every contract with him. Linked servers do not carry them: a builder known here only
+from another server is no player here and is left out of `setStrand`.
+
+**The launcher** reads them with `GET …/coop/contracts?player=KEY` ("The launcher's API"); its windows do not show them
+yet.
+
+**What the game does (static research, `../mod/game_offsets.md`, "Strand contracts").** The pinned build names both
+calls (`otgc://gateway/e/setStrand`, `otgc://gateway/e/getRelationships`) and their message classes with the JSON keys
+above. One function of its strand manager (it reads `DSNetStrandManagerConfig`) builds the `add` and `del` lists from
+entries flagged to add or to cancel and sends `setStrand`, and asks `getRelationships` on a timer
+(`StrandUpdateIntervalSec` of the game's network parameters); it holds at most 30 contracts. `findQpidObjects` carries
+`u` and `findMissions` `targetIds`; that these are the contracts is likely, not shown.
+
+**Unknown until a live run**: that the game's strand contract menu sends `setStrand` to this server (and with which
+ids: the server's player ids, which it knows from the objects' `c`, are expected), when it asks `getRelationships` and
+what it shows of `history`, whether `t` is read as seconds, and what it puts in `u` and `targetIds`. The server's
+trace (`--trace`) shows all of it. Before this, the server answered `getRelationships` with two empty lists and
+`setStrand` with `{}` and an `unhandled setStrand` line in the log.
+
+Tests: `contracts_test.cpp` (twelve mutants: `CONTRACTS_DEL`, `CONTRACTS_SELF`, `CONTRACTS_UNKNOWN`, `CONTRACTS_CAP`,
+`CONTRACTS_SAVE_LOST`, `CONTRACTS_REMOVE`, `CONTRACTS_CURATE`, `CONTRACTS_LOCKERS`, `CONTRACTS_LOST`, `CONTRACTS_USERS`,
+`CONTRACTS_RULE`, `CONTRACTS_OTHERS_LIST`) and `test_contracts.py` (the built server over a socket, bodies in the game's
+plain form, a restart, the rule set on the stopped world, `remove-player`). Built and tested without a game
+(2026-11-21); not run live.
 
 ## Zipline networks across players
 
