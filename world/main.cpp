@@ -412,10 +412,16 @@ int offline(int argc,char** argv){
 }
 uint64_t nowMs(){return uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());}
 // The relay's socket: datagrams in and out, the clock, and nothing else. All of the relay's state lives on this thread.
-void serveRelay(sock_t s,world::RelayConfig config){
+void serveRelay(sock_t s,world::RelayConfig config,std::function<bool()> voiceEnabled){
     world::Relay relay(std::move(config),[s](const world::RelayAddress& to,const uint8_t* data,size_t size){
         sockaddr_in a{};a.sin_family=AF_INET;a.sin_port=htons(to.port);a.sin_addr.s_addr=htonl(to.ip);
         sendto(s,reinterpret_cast<const char*>(data),int(size),0,reinterpret_cast<const sockaddr*>(&a),sizeof a);});
+    world::VoiceRouter voice([&](uint64_t id,uint64_t now){return relay.voicePeer(id,now);},
+        [&](uint64_t id,const std::string& token){return relay.voiceAdmit(id,token);},
+        [&](uint64_t viewer,uint64_t source){return viewer==source||relay.shows(viewer,source);},std::move(voiceEnabled),
+        [s](const world::VoiceAddress& to,const uint8_t* data,size_t size){
+            sockaddr_in a{};a.sin_family=AF_INET;a.sin_port=htons(to.port);a.sin_addr.s_addr=htonl(to.ip);
+            sendto(s,reinterpret_cast<const char*>(data),int(size),0,reinterpret_cast<const sockaddr*>(&a),sizeof a);});
     relay.log=[](const std::string& text){line(text);};relay.utc=[]{return diag::UtcMs();};   // bug mark lines carry the UTC time
     std::vector<uint8_t> buffer(ds::relay::MaxDatagram+1);uint64_t nextTick=0;   // one byte more: a longer datagram is seen as too long
     while(true){
@@ -427,12 +433,15 @@ void serveRelay(sock_t s,world::RelayConfig config){
             sockaddr_in from{};socklen_t size=sizeof from;
             auto n=recvfrom(s,reinterpret_cast<char*>(buffer.data()),int(buffer.size()),0,reinterpret_cast<sockaddr*>(&from),&size);
             now=nowMs();
-            if(n>0&&from.sin_family==AF_INET)relay.receive({ntohl(from.sin_addr.s_addr),ntohs(from.sin_port)},buffer.data(),size_t(n),now);
+            if(n>0&&from.sin_family==AF_INET){
+                if(ds::voice::isVoice(buffer.data(),size_t(n)))voice.receive({ntohl(from.sin_addr.s_addr),ntohs(from.sin_port)},buffer.data(),size_t(n),now);
+                else relay.receive({ntohl(from.sin_addr.s_addr),ntohs(from.sin_port)},buffer.data(),size_t(n),now);
+            }
             else if(n<0)std::this_thread::sleep_for(std::chrono::milliseconds(1));   // an error: never spin
         }else if(ready<0)std::this_thread::sleep_for(std::chrono::milliseconds(1));
         now=nowMs();
         if(now>=relay.flushDue())relay.flush(now);
-        if(now>=nextTick){relay.tick(now);nextTick=now+250;if(relay.players())lastRequest=nowSeconds();
+        if(now>=nextTick){relay.tick(now);voice.tick(now);nextTick=now+250;if(relay.players())lastRequest=nowSeconds();
             auto h=json::Value::object();const auto& stats=relay.stats();
             h.set("enabled",true);h.set("players",int64_t(relay.players()));h.set("linked_players",int64_t(relay.remotePlayers()));
             h.set("received",int64_t(stats.received));h.set("forwarded",int64_t(stats.forwarded));h.set("frames",int64_t(stats.frames));
@@ -609,7 +618,7 @@ int main(int argc,char** argv){
         timeval wait{0,250000};setsockopt(relaySocket,SOL_SOCKET,SO_RCVTIMEO,&wait,sizeof wait);
 #endif
         if(::bind(relaySocket,reinterpret_cast<sockaddr*>(&relayAddress),sizeof relayAddress)!=0){std::cerr<<"cannot listen on "<<bind<<":"<<relayPort<<" (UDP)\n";return 1;}
-        std::thread([relaySocket,relayConfig]{serveRelay(relaySocket,relayConfig);}).detach();
+        std::thread([relaySocket,relayConfig,&w]{serveRelay(relaySocket,relayConfig,[&w]{return w.policy().voice=="on";});}).detach();
     }
     sock_t listener=socket(AF_INET,SOCK_STREAM,0);int yes=1;
 #ifndef _WIN32

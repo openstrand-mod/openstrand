@@ -972,6 +972,7 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
 | `footpath_days` | days a walk stays before it fades, 0 for never (up to 365) | 30 | 30 | 14 |
 | `stats` | `everyone`, `own` | everyone | own | own |
 | `dashboard` | `owner`, `players`, `off` ("Live web dashboard") | owner | owner | owner |
+| `voice` | `off`, `on` | off | off | off |
 
 - `join`: recorded and shown, nothing more yet (there are no invitations).
 - `build`: whose uploads are shared. `members` are the players the owner marked (`player-set ... member=yes`); anyone
@@ -2098,3 +2099,19 @@ after losing position updates. Build and upgrade a structure, give likes, down a
 update, take an order and send a chat line; compare the page with server records and each game's state. Toggle
 `map`, `chat` and `dashboard` on the running server and kick a player: the next poll must hide the corresponding
 data or clear/refuse the page. No game or browser rendering check has established those live paths yet.
+
+## Proximity voice chat
+
+The relay accepts separate launcher voice sockets when the owner explicitly sets
+`voice=on` (`--policy-set voice=on`, or the policy owner API). It forwards 20 ms
+G.711 audio frames only between opted-in local broadcast players within 30 m,
+with volume falling linearly with distance, using the relay's fresh places and
+receiver visibility. It never echoes a speaker, forwards to linked servers, or
+learns a position from audio. Every preset defaults to off, and `/coop/policy`
+reports the setting in words before joining.
+
+Built and tested without a game; not run live. See
+[the protocol, codec rationale, launcher WASAPI adapter and live checks](../launcher/VOICE.md).
+`make -j2 voice-test voice-socket-test` exercises the pure router, the built
+server over UDP with independent stand-in game/launcher sockets, and 10
+protection mutants.

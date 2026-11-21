@@ -88,7 +88,7 @@ build/collections-test: collections_test.cpp front.cpp front.h $(API) $(LINK) wo
 	$(CXX) $(FLAGS) collections_test.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/keys-test: keys_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h $(RELAY) | build
 	$(CXX) $(FLAGS) keys_test.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp relay.cpp $(MONO) -o $@
-RELAY := relay.cpp relay.h presence.h ../core/relay.h ../core/broadcast.h
+RELAY := relay.cpp relay.h voice.h ../launcher/voice_wire.h presence.h ../core/relay.h ../core/broadcast.h
 build/relay-test: relay_test.cpp $(RELAY) | build
 	$(CXX) $(FLAGS) relay_test.cpp relay.cpp -o $@
 # The broadcast mode against the real player's side (core/broadcast_client.*), which needs the presence core.
@@ -104,8 +104,8 @@ build/presence-test: presence_test.cpp $(RELAY) $(PLAYER) | build
 # Pings and likes across a link (README "Pings and likes across a link"): on presence_test.cpp's network in memory.
 build/link-signals-test: link_signals_test.cpp presence_test.cpp $(RELAY) $(PLAYER) | build
 	$(CXX) $(FLAGS) link_signals_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp -o $@
-SERVER := ../common/diag_log.h ../common/crash_handler.h main.cpp front.cpp front.h limits.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h $(RELAY) $(CHALLENGES)
-SERVER_SOURCES := main.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp relay.cpp identity.cpp signatures.cpp challenges.cpp ../mod/route.cpp $(MONO)
+SERVER := voice.cpp voice.h ../launcher/voice_wire.h ../common/diag_log.h ../common/crash_handler.h main.cpp front.cpp front.h limits.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h $(RELAY) $(CHALLENGES)
+SERVER_SOURCES := main.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp relay.cpp voice.cpp identity.cpp signatures.cpp challenges.cpp ../mod/route.cpp $(MONO)
 build/coop-world: $(SERVER) | build
 	$(CXX) $(FLAGS) $(SERVER_SOURCES) -o $@
 # The server for a rented Linux machine (../deploy/vps/README.md): x86_64, linked statically so it needs nothing of
@@ -191,3 +191,13 @@ test: stats-test
 DASHBOARD_SOURCES := dashboard_test.cpp front.cpp dashboard.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
 build/dashboard-test: dashboard_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) $(DASHBOARD_SOURCES) -o $@
+
+build/voice-test: voice_test.cpp voice.cpp voice.h relay.cpp relay.h ../launcher/voice_wire.h | build
+	$(CXX) $(FLAGS) voice_test.cpp voice.cpp relay.cpp -o $@
+voice-test: build/voice-test
+	./build/voice-test
+	python3 -B ../mod/mutants.py --sources "voice_test.cpp voice.cpp relay.cpp" --prefix build/mutant-voice- VOICE_RADIUS VOICE_ECHO VOICE_STALE VOICE_AUTH VOICE_RATE VOICE_HIDDEN VOICE_POLICY VOICE_POSITION VOICE_EPOCH VOICE_ENDPOINT && echo KILLED 10 voice relay mutants
+voice-socket-test: build/coop-world
+	python3 -B test_voice.py build/coop-world
+test: voice-test voice-socket-test
+.PHONY: voice-test voice-socket-test
