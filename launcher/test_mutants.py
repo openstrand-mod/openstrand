@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-mutants-') as directory:
     def one(name):
         exe = work/name
         result = run(['g++', '-std=c++17', '-O1', '-Wall', '-Wextra', '-Werror', '-DMUTANT_'+name,
-                      'core_test.cpp', 'core.cpp', 'strand.cpp', 'owner.cpp', '../mod/config.cpp', '../redirect/path_map.cpp', *KEYS, '../world/signatures.cpp', '-o', str(exe)])
+                      'core_test.cpp', 'core.cpp', 'group_features.cpp', 'strand.cpp', 'owner.cpp', '../mod/config.cpp', '../redirect/path_map.cpp', *KEYS, '../world/signatures.cpp', '-o', str(exe)])
         if result.returncode:
             raise SystemExit(result.stderr)
         with tempfile.TemporaryDirectory(dir=work) as fixture:
@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-mutants-') as directory:
     for name in mutants.parallel(one, ['CONFIG_ROLE', 'CONFIG_PLAY', 'WORLD_GUEST_ADDRESS', 'WORLD_ONE_ACCOUNT', 'WORLD_BIND', 'WORLD_SOLO', 'WORLD_GUEST_DECIDES', 'LOBBY_WORLD_BIT', 'LOBBY_SECRET', 'GROUP_PEER', 'GROUP_PEERS', 'GROUP_NO_RELAY', 'GROUP_KEY', 'GROUP_ID', 'GROUP_ROUTE', 'GROUP_INVITE_KIND', 'GROUP_SAME_PC', 'DIAG_GROUP_KEY',
                                       'GROUP_POLICY', 'STRAND_ACCOUNT', 'STRAND_PARSE', 'STRAND_WRONG_KEY', 'STRAND_OLD_SERVER', 'STRAND_SEND_FAIL', 'STRAND_FRIENDS_READ', 'STRAND_DEFAULTS', 'STRAND_PER_SERVER', 'STRAND_SETTINGS_KEEP', 'BACKUP_LINKS', 'OUTPUT_LINKS',
                                       'MISSING_CONFIG_CLOSES', 'TICKET_TARGET', 'TICKET_EXPIRY', 'TICKET_NETWORK',
-                                      'KEYS_KEEP', 'STRAND_SERVER_WORLD', 'GROUP_NO_SERVER_WORLD', 'STRAND_SIGN', 'STRAND_NO_PASSES', 'GROUP_TICKET', 'GROUP_RELAY_TOKEN', 'DIAG_TICKET', 'GROUP_NOTICE_TOKEN', 'GROUP_NO_MAP', 'GROUP_NO_PINGS', 'GROUP_NO_ORDERS', 'GROUP_NO_CARGO', 'GROUP_NO_ENEMIES', 'GROUP_NO_ROADS', 'GROUP_NO_VEHICLES', 'GROUP_PAIRS', 'GROUP_NO_GEAR', 'GROUP_NO_HELP', 'GROUP_NO_CHAT', 'GROUP_BUILD_RECEIVED', 'GROUP_BUILD_SETTING', 'GROUP_OFFER_STRAND', 'GROUP_TEST_OWN', 'STRAND_TEST_MODE', 'STRAND_NOTICE_FATAL', 'DIAG_NOTICE_TOKEN', 'STRAND_FREE_BUILD',
+                                      'KEYS_KEEP', 'STRAND_SERVER_WORLD', 'GROUP_NO_SERVER_WORLD', 'STRAND_SIGN', 'STRAND_NO_PASSES', 'GROUP_TICKET', 'GROUP_RELAY_TOKEN', 'DIAG_TICKET', 'GROUP_NOTICE_TOKEN', 'GROUP_NO_MAP', 'GROUP_NO_PINGS', 'GROUP_NO_HANDOVER', 'GROUP_NO_HANDOVER_KEY', 'GROUP_NO_LOST_CARGO_NOTICES', 'GROUP_NO_MATERIALS', 'GROUP_NO_SIGNS', 'GROUP_NO_RESCUE', 'GROUP_NO_SIGNALS', 'GROUP_NO_SHOUT', 'GROUP_FEATURES_ALWAYS', 'GROUP_NO_ORDERS', 'GROUP_NO_CARGO', 'GROUP_NO_ENEMIES', 'GROUP_NO_ROADS', 'GROUP_NO_VEHICLES', 'GROUP_PAIRS', 'GROUP_NO_GEAR', 'GROUP_NO_HELP', 'GROUP_NO_CHAT', 'GROUP_BUILD_RECEIVED', 'GROUP_BUILD_SETTING', 'GROUP_OFFER_STRAND', 'GROUP_TEST_OWN', 'STRAND_TEST_MODE', 'STRAND_NOTICE_FATAL', 'DIAG_NOTICE_TOKEN', 'STRAND_FREE_BUILD',
                                       'OWNER_UNSIGNED', 'OWNER_CLOCK', 'OWNER_REJECT_ALL', 'OWNER_REFUSAL', 'OWNER_REMOVE_TEXT', 'OWNER_HOST_ONLY', 'OWNER_PARSE',
                                       'BACKUP_RUNNING', 'NESTED_LAB', 'NESTED_RELEASE',
                                       'DIAG_SECRET', 'DIAG_STEAM_ACCOUNT', 'DIAG_ADDRESS', 'DIAG_USER', 'DIAG_BOUND', 'FIREWALL_BLOCK_WINS', 'FIREWALL_ANY_PROGRAM',
@@ -89,7 +89,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-mutants-') as directory:
     def save(name):
         exe = work/name
         result = run(['g++', '-std=c++17', '-O1', '-Wall', '-Wextra', '-Werror', '-DMUTANT_'+name,
-                      'saves_test.cpp', 'saves.cpp', 'core.cpp', 'strand.cpp', '../mod/config.cpp', '../redirect/path_map.cpp', *KEYS, '-o', str(exe)])
+                      'saves_test.cpp', 'saves.cpp', 'core.cpp', 'group_features.cpp', 'strand.cpp', '../mod/config.cpp', '../redirect/path_map.cpp', *KEYS, '-o', str(exe)])
         if result.returncode:
             raise SystemExit(result.stderr)
         with tempfile.TemporaryDirectory(dir=work) as fixture:
@@ -104,7 +104,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-mutants-') as directory:
     def testsave(name):
         exe = work/name
         result = run(['g++', '-std=c++17', '-O1', '-Wall', '-Wextra', '-Werror', '-DMUTANT_'+name,
-                      'testsaves_test.cpp', 'testsaves.cpp', 'saves.cpp', 'core.cpp', 'strand.cpp', '../mod/config.cpp', '../redirect/path_map.cpp', *KEYS, '-o', str(exe)])
+                      'testsaves_test.cpp', 'testsaves.cpp', 'saves.cpp', 'core.cpp', 'group_features.cpp', 'strand.cpp', '../mod/config.cpp', '../redirect/path_map.cpp', *KEYS, '-o', str(exe)])
         if result.returncode:
             raise SystemExit(result.stderr)
         with tempfile.TemporaryDirectory(dir=work) as fixture:
