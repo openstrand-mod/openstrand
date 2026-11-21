@@ -7,12 +7,19 @@
 #include <ctime>
 #include <memory>
 #include <random>
+#include <set>
+#include <stdexcept>
 #include <sys/resource.h>
 namespace world::swarm {
 namespace {
 using json::Value;
 namespace bc=ds::broadcast;
 constexpr int64_t Epoch=1800000000;
+// Budgets: three times the worst of six 30-player, 180-second runs, two at a time under make -j2 (swarm-measure)
+// on the development PC while other builds ran (load average 11 on 16 CPUs). Measured worst: 41.6 us of CPU per
+// HTTP request, 6.34 us per relay datagram, 4.86 us per relay tick, 61976 KiB peak resident memory. README "Many players at once".
+constexpr double HttpBudgetMicroseconds=125,DatagramBudgetMicroseconds=19,TickBudgetMicroseconds=15;
+constexpr size_t PeakBudgetKiB=186000;
 void require(bool good,const std::string& why){if(!good)throw std::runtime_error(why);}
 Value object(std::initializer_list<std::pair<std::string,Value>> fields){
     Value v=Value::object();for(const auto& f:fields)v.set(f.first,f.second);return v;
@@ -91,10 +98,10 @@ public:
             require(relay->shown(p.relay)<=32,"relay per-player shown cap");}
         struct rusage usage{};require(getrusage(RUSAGE_SELF,&usage)==0,"peak memory measurement");report.peakKiB=size_t(usage.ru_maxrss);
         if(options.budgets){
-            // Fixed regression ceilings, calibrated with two concurrent 30-player runs; README records the measurements.
-            require(report.http.microseconds()<=3000,"mean HTTP CPU budget (microseconds/request)");
-            require(report.datagrams.microseconds()<=300,"mean relay CPU budget (microseconds/datagram)");
-            require(report.peakKiB<=600000,"peak resident memory budget (KiB)");
+            require(report.http.microseconds()<=HttpBudgetMicroseconds,"mean HTTP CPU budget (microseconds/request)");
+            require(report.datagrams.microseconds()<=DatagramBudgetMicroseconds,"mean relay CPU budget (microseconds/datagram)");
+            require(report.ticks.microseconds()<=TickBudgetMicroseconds,"mean relay tick CPU budget (microseconds/tick)");
+            require(report.peakKiB<=PeakBudgetKiB,"peak resident memory budget (KiB)");
         }
         return report;
     }

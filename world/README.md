@@ -1544,6 +1544,61 @@ Not built: choosing by distance from the player (the game does not say where he 
 Unknown: whether a game counts the objects it already has from the server against the number it asks for, and what
 it does when one it was handed is no longer in the answer. Nothing of this has been run with a game yet.
 
+### Many players at once (`make swarm-test`)
+
+`swarm.cpp` (`build/swarm-test`) is a group of stand-in players using the group-play features of one server at the
+same time, in one process, without sockets: the server's own `Front` (every HTTP call as the game and the mod make
+it, with the session and the notice token each player signed in for) and its broadcast `Relay` (HELLO, 20 Hz presence,
+pings and targeted likes), the adapters joined as `coop-world`'s main joins them. Simulated time runs in 50 ms steps;
+every ten simulated seconds each player starts a cargo cycle:
+
+- adds a lost-cargo mission and a locker mission in one `addMissions`, offers a hand-over (and the same offer again:
+  the same cargo), puts up a sign another player likes, sends a supply event;
+- the next second two other players both `findMissions` and see the same cargo, then race: the winner accepts the
+  hand-over and takes both missions (each twice: a retry), the rival gets 409 for each;
+- then the giver releases the hand-over (twice), the winner receives it (twice) and delivers both missions (`Success`
+  twice, the rival's `Success` refused);
+- every other second every player reads the map, signs, events, hand-overs and lost cargo and the game's
+  `getOrderedMissions` and `getMissionsInProgress`.
+
+At the end, and again after one player has pushed every per-player cap to its edge with real requests (lost cargo,
+lockers, signs and objects, supply events, live hand-overs; one beyond each cap must be refused), it asserts from the
+server's state (`World::snapshot`): each handed-over item has exactly one owner and the server's record names the same
+giver and taker; each lost-cargo mission was delivered once, by the winner, with exactly one 10-like reward; each locker
+mission is the first taker's; no player is over a cap and no global cap is passed; every presence update, ping and
+like was taken, every like reached only its target, a broadcast frame never passed 1200 bytes and no player was shown
+more than the near cap. The world file is written, read back and restored three times (early, half-way, at the end)
+and must give the same document. Then CPU time and memory against budgets.
+
+```
+make -C world swarm-test               # 30 players, 180 simulated seconds, seeds 713 1 2 (SWARM_SEEDS, SWARM_ARGS)
+build/swarm-test --players 10 --seconds 20   # the short run inside make test
+make -C world -j2 swarm-measure        # two full runs at once, budgets not enforced: for measuring again
+```
+
+A seed changes the order the players act in each step. `--players` is 3 to 128, `--seconds` a multiple of 10 up to
+300, players times cycles at most 600 (so the bounded like history keeps every delivery). One 30-player run is about
+39,500 HTTP calls and 120,000 relay datagrams and takes about 3 s.
+
+Budgets (CPU time measured with `clock()` around each call; peak resident memory of the process): three times the
+worst of six full runs made two at a time with `make -j2 swarm-measure` on the development PC while other workers
+built (load average about 11 on 16 CPUs), 2026-11-21:
+
+| | measured (worst) | budget |
+|---|---|---|
+| HTTP call, mean CPU | 41.6 us | 125 us |
+| relay datagram, mean CPU | 6.34 us | 19 us |
+| relay tick, mean CPU | 4.86 us | 15 us |
+| peak resident memory | 61,976 KiB | 186,000 KiB |
+
+The world file at the end is about 2.0 MB. The dearest calls in a 30-player run were `addMissions` (about 150 us, a
+batch) and `createObject` and supply events (about 30 to 40 us); reads cost 4 to 20 us. Mutants: `LOCKERS_SECOND_TAKE`
+(a second player takes a locker another already took) and `HANDOVER_TWICE` (a second player accepts a hand-over
+already accepted) must fail the short run by its first-wins check, not by a budget (`test_mutants.py`).
+
+Not covered: sockets and threads (the `coop-swarm` tests above do those, with fewer features), linked servers,
+`identity keys` sign-in, and any game.
+
 ## Tests
 
 Collections: `collection_test.cpp` (the DSK string and its fuzzer, under the sanitizers), `collections_test.cpp` (the
