@@ -26,6 +26,7 @@ std::u16string body(const Facts& f){
     line(f.server,u"Server and players");
     line(f.chat,u"Text chat");
     line(f.debug,u"Test mode switches");
+    if(f.gestures)out+=u"\nNumPad 1-5  Gestures";
     return out;
 }
 void Page::close(){
