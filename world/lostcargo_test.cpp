@@ -123,8 +123,10 @@ static void choosing(){
     CHECK((s.find("bob","\"qids\":[100],\"lpb\":3",T0+10)==Ids{newest[0],newest[1],newest[2]}));
     // Carl's contract first, when the game gives a rate.
     auto c=s.add("carl",{mission("Private",100,bag(50,0,0,0))},T0-1);CHECK(c.size()==1);
-    CHECK(s.find("bob","\"qids\":[100],\"targetIds\":[\""+Carl+"\"],\"targetRate\":50",T0+10).front()==c[0].get("id").string());
-    CHECK(s.find("bob","\"qids\":[100],\"targetIds\":[\""+Carl+"\"],\"targetRate\":0",T0+10).back()==c[0].get("id").string());
+    const auto rated=s.find("bob","\"qids\":[100],\"targetIds\":[\""+Carl+"\"],\"targetRate\":50",T0+10);
+    const auto unrated=s.find("bob","\"qids\":[100],\"targetIds\":[\""+Carl+"\"],\"targetRate\":0",T0+10);
+    CHECK(!c.empty()&&!rated.empty()&&rated.front()==c[0].get("id").string());   // empty answers fail, never crash
+    CHECK(!c.empty()&&!unrated.empty()&&unrated.back()==c[0].get("id").string());
 }
 static void policy(){
     // The rule `cargo`, the owner's choice and the rule `build` decide whose lost cargo is handed, when the others ask.
