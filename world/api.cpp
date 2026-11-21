@@ -409,7 +409,7 @@ Reply World::togetherSay(const std::string& token,const std::string& body,int64_
     auto playerOf=[this](uint64_t id){
         if(policy_.identity=="keys"){for(auto& p:players_)if(relayIdOf(p.first)==id)return p.second.id;return std::string();}
         auto f=togetherPlayers_.find(id);return f==togetherPlayers_.end()?std::string():f->second;};
-    auto outcome=togetherBook_.say(trails_,dl,now,playerOf,nameOf,[this]{return ++stamps_;});
+    auto outcome=togetherBook_.say(trails_,dl,now,playerOf,nameOf,[this]{return ++stamps_;},epoch_+"x");
     Value credited=Value::array(),refused=Value::array();
     for(auto* c:outcome.credited){Value v=Value::object();v.set("id",int64_t(c->helper));v.set("name",nameOf(c->helper));v.set("likes",c->likes);credited.push(v);}
     for(auto& r:outcome.refused){Value v=Value::object();v.set("id",int64_t(r.first));v.set("why",r.second);refused.push(v);}

@@ -103,8 +103,9 @@ public:
         if(int64_t(d.size())>=SaysPerHour)return false;
 #endif
         d.push_back(now);return true;}
-    // Credits each helper the trails put near; `stamp` makes each credit's stamp (the World's version counter).
-    Outcome say(const Trails& trails,const Delivery& d,int64_t now,const Lookup& playerOf,const Lookup& nameOf,const std::function<uint64_t()>& stamp){
+    // Credits each helper the trails put near; `stamp` makes each credit's stamp (the World's version counter), `idPrefix`
+    // keeps its id apart from those of an earlier process (the World's epoch).
+    Outcome say(const Trails& trails,const Delivery& d,int64_t now,const Lookup& playerOf,const Lookup& nameOf,const std::function<uint64_t()>& stamp,const std::string& idPrefix={}){
         Outcome out;prune(now);std::set<uint64_t> seen;std::vector<uint64_t> near;
         for(uint64_t h:d.helpers){
             if(!seen.insert(h).second)continue;
@@ -118,7 +119,7 @@ public:
             near.push_back(h);}
         for(uint64_t h:near){
             if(credits_.size()>=CreditsMax)credits_.pop_front();
-            Credit c;c.stamp=stamp();c.id="g"+std::to_string(c.stamp);c.helper=h;c.porter=d.porter;c.helperPlayer=playerOf(h);c.porterPlayer=d.porterPlayer;c.porterName=d.porterName;
+            Credit c;c.stamp=stamp();c.id="g"+idPrefix+std::to_string(c.stamp);c.helper=h;c.porter=d.porter;c.helperPlayer=playerOf(h);c.porterPlayer=d.porterPlayer;c.porterName=d.porterName;
             c.order=d.order;c.number=d.number;c.cases=std::clamp<int64_t>(d.cases,0,CasesMax);c.premium=d.premium;c.likes=likesFor(d.cases,d.premium);c.at=now;
             for(uint64_t o:near)if(o!=h){std::string n=nameOf(o);if(!n.empty())c.with.push_back(n);}
             credits_.push_back(c);out.credited.push_back(&credits_.back());}
