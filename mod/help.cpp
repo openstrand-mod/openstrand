@@ -35,7 +35,7 @@ std::u16string body(const Facts& f){
 #endif
 #endif
     line(f.ride,u"Ride along");
-    line(f.route,u"Record a route");
+    line(f.route,f.routeTogether?u"Record a route; at a loaded challenge's start: start it with the players near":u"Record a route");
 #ifndef MUTANT_HELP_MATERIALS
     line(f.materials,u"Drop test materials");
 #else

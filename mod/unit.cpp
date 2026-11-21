@@ -203,7 +203,13 @@ int main() {
      assert(!mod::parseConfig(withKeys(relayed,"\"group_bosses\":false")).groupBosses);
      assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_bosses\":true")));   // pairs
      assert(refused(withKeys(o,"\"group_bosses\":true"))&&refused(withKeys(relayed,"\"group_bosses\":1")));                   // no relay; not a bool
-     assert(refused(withKeys(porter,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"group_bosses\":true")));}   // no others
+     assert(refused(withKeys(porter,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"group_bosses\":true")));   // no others
+     // A route challenge started together (docs/ROUTES.md "Starting together"): off by default; group play with K.
+     assert(!mod::parseConfig(relayed).routeTogether&&mod::parseConfig(withKeys(relayed,"\"route_together\":true")).routeTogether);
+     assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"route_together\":true")));   // pairs
+     assert(refused(withKeys(o,"\"route_together\":true"))&&refused(withKeys(relayed,"\"route_together\":1")));                         // no relay; not a bool
+     assert(refused(withKeys(relayed,"\"route_together\":true,\"route_record_key\":0")));                                             // no K
+     assert(refused(withKeys(porter,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"route_together\":true")));}   // no others
     // Gestures (gestures.h): off by default; the game thread, puppet_probe and the mirrored animation controls.
     {assert(!mod::parseConfig(probe).gestures&&mod::parseConfig(withKeys(probe,"\"gestures\":true")).gestures);
      assert(refused(withKeys(threaded,"\"gestures\":true"))&&refused(withKeys(probe,"\"gestures\":true,\"partner_animation\":false")));

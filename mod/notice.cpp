@@ -173,7 +173,8 @@ void Notifier::tick(uint64_t now,bool inWorld,bool connected,const std::string& 
 #endif
     if(now<e.nextTry)return;
 #ifndef MUTANT_NOTICE_GAP
-    if(shown_&&now-lastShown_<((e.kind==Kind::Chat||e.kind==Kind::Ping)?ChatGapMs:GapMs))return;
+    // A route challenge's lines take the chat's gap too: a start together counts down one line a second.
+    if(shown_&&now-lastShown_<((e.kind==Kind::Chat||e.kind==Kind::Ping||e.kind==Kind::Route)?ChatGapMs:GapMs))return;
 #endif
     const auto line=(e.kind==Kind::Strand||e.kind==Kind::Route||e.kind==Kind::Test||e.kind==Kind::Chat||e.kind==Kind::Ping)?e.line:text(e.kind,e.name);
 #ifndef MUTANT_COLOURS_NOTICE

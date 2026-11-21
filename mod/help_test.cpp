@@ -46,7 +46,9 @@ int main(){
         f.load=0;f.roster=true;t=body(f);
         CHECK(has(t,u"\nO (hold)  Players near you; [ and ] watch one, Esc stops")&&!has(t,u"Carry a nearby player"));
         f.handover='H';f.carry='H';f.load='H';t=body(f);
-        CHECK(has(t,u"\nH  Hand the cargo")&&has(t,u"\nH  Carry a nearby player")&&has(t,u"\nH  Next to another player's vehicle")&&has(t,u"\nO (hold)"));}
+        CHECK(has(t,u"\nH  Hand the cargo")&&has(t,u"\nH  Carry a nearby player")&&has(t,u"\nH  Next to another player's vehicle")&&has(t,u"\nO (hold)"));
+        f.route='K';CHECK(has(body(f),u"\nK  Record a route")&&!has(body(f),u"start it with the players near"));
+        f.routeTogether=true;CHECK(has(body(f),u"\nK  Record a route; at a loaded challenge's start: start it with the players near"));}
     {   // Shown once for a hold, gone on release, and again for the next hold.
         Hud h;auto p=h.page();p.place={2,.5f,.25f};
         p.tick(false,true,{},0);CHECK(!h.shows&&!h.hides&&!p.shown());

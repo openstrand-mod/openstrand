@@ -298,6 +298,9 @@ void Checker::fail(std::vector<Event>& out,const std::string& why,uint64_t ms){
     phase_=Phase::Failed;reason_=why;result_=ms-startMs_;
     out.push_back({Kind::Failed,route_.name+" failed: "+why+".",ms});
 }
+bool Checker::hold(uint64_t goMs){
+    if(phase_!=Phase::Away&&phase_!=Phase::Ready)return false;
+    goMs_=goMs?goMs:1;return true;}
 std::vector<Event> Checker::feed(const Sample& s){
     std::vector<Event> out;
     if(phase_==Phase::Failed||phase_==Phase::Finished)return out;
@@ -311,6 +314,26 @@ std::vector<Event> Checker::feed(const Sample& s){
 #else
         const bool ready=inStart&&enough;
 #endif
+        // A start together: at the moment, a porter at the start runs from it (the clock from the moment itself, so
+        // every game's clock starts together); before it he waits in the start zone.
+        if(goMs_&&s.ms>=goMs_){
+            const uint64_t go=goMs_;goMs_=0;
+            if(ready){
+                phase_=Phase::Running;together_=true;startMs_=go;readySample_=s;speedFrom_=s;footFrom_=s;trackAt_=s.ms;
+                if(u.minCases&&!s.cases)casesVerified_=false;
+                out.push_back({Kind::Started,route_.name+" started together.",s.ms});
+                keep(s,true);
+                return out;}
+            out.push_back({Kind::Wait,"Not at the start of "+route_.name+" when it started: start it alone from the start.",s.ms});
+        }else if(goMs_){
+#ifndef MUTANT_ROUTE_HOLD
+            if(ready){
+                if(phase_!=Phase::Ready)out.push_back({Kind::Ready,"At the start of "+route_.name+".",s.ms});
+                phase_=Phase::Ready;readySample_=s;return out;}
+            if(phase_==Phase::Ready)out.push_back({Kind::Wait,"Back to the start: "+route_.name+" starts together in "+std::to_string((goMs_-s.ms+999)/1000)+" s.",s.ms});
+            phase_=Phase::Away;return out;
+#endif
+        }
         if(ready){
             if(phase_!=Phase::Ready)out.push_back({Kind::Ready,"At the start of "+route_.name+". Go when ready.",s.ms});
             phase_=Phase::Ready;readySample_=s;return out;}
@@ -467,16 +490,34 @@ std::string verify(const Route& r,const Track& t){
     if(t.points.size()<2)return "the track is too short";
     Checker c(r);c.quiet(true);
     const uint64_t base=1000000;   // a clock that never goes below zero
+    uint64_t finishedAt=0;
     for(auto& p:t.points){
         Sample s;s.ms=base+p.ms;s.at=p.at;s.vehicle=p.vehicle;
         c.feed(s);
         if(c.phase()==Phase::Failed)return "the run "+c.reason()+" (at "+clock(p.ms)+" of the track)";
-        if(c.phase()==Phase::Finished)break;}
+        if(c.phase()==Phase::Finished){finishedAt=p.ms;break;}}
     if(c.phase()!=Phase::Finished)return c.phase()==Phase::Away?"the track does not begin at the start":"the track does not reach the finish";
 #ifndef MUTANT_ROUTE_TRACK_CLAIM
     uint64_t own=c.result(),claimed=t.claimedMs;
+#ifndef MUTANT_ROUTE_TOGETHER_CLAIM
+    // A run started together counts from the common moment: a porter who stayed in the start zone after it lost that
+    // time, which the replay (from leaving the zone) does not see. A longer claim is no cheat, up to the track's span
+    // from its first point (in the start zone) to where the replay finished.
+    const uint64_t span=finishedAt-t.points.front().ms,most=std::max(own,span);
+    if(claimed+ClaimSlackMs<own||claimed>most+ClaimSlackMs)return "the time "+clock(claimed)+" is not the track's ("+clock(own)+")";
+#else
     if((own>claimed?own-claimed:claimed-own)>ClaimSlackMs)return "the time "+clock(claimed)+" is not the track's ("+clock(own)+")";
 #endif
+#endif
     return {};
+}
+std::optional<std::string> Countdown::tick(uint64_t now,const std::string& name){
+    if(!go_)return std::nullopt;
+    if(now>=go_){go_=0;return std::string("Go!");}
+    const long left=long((go_-now+999)/1000);   // whole seconds to go, rounded up
+    if(told_==left)return std::nullopt;
+    const bool first=told_<0;told_=left;
+    if(first)return who_+(who_=="You"?" start ":" starts ")+name+" together in "+std::to_string(left)+" s.";
+    return std::to_string(left)+".";
 }
 }

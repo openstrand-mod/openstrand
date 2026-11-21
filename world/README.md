@@ -71,6 +71,8 @@ loopback, a LAN or a VPN.
 | `addMissions`, `findMissions`, `setMissionProgress`, `getOrderedMissions`, `getMissionsInProgress`, `deleteMissions` | what players leave in a facility's shared locker, handed to the others there, the first who takes it has it ("Shared lockers"); lost cargo: what a player's game lost, handed to the others' games to deliver, one porter at a time, its owner told and liked ("Lost cargo"). A call with both kinds is split and its answers joined in order |
 | `putWastedBaggages`, `getWastedBaggages`, `deleteWastedBaggages` | what a player's game wasted at a place, handed to the others' games that ask for that place, gone for everyone once one takes it ("Wasted cargo") |
 | `getRankingSchedules`, … | empty lists |
+| `getRankingSchedules`, `putRankingRecords`, `updateRankingRecords`, `getPlayerRankingRecords`, `getLatestRank`, `deletePlayerRankingRecords` | the game's leaderboards among this server's players ("Rankings") |
+| `getWastedBaggages`, … | empty lists |
 | anything else | `{}` and an `unhandled NAME` line in the log |
 | `POST …/link/pull` with `Authorization: Link KEY` | not the game's: one page of objects for a linked server ("Linked servers") |
 | `GET`/`POST …/coop/NAME` | not the game's: the launcher's API ("The launcher's API"), and the owner's calls ("Identity") |
@@ -566,6 +568,11 @@ a group (the nearest porter, with a 15 m hand-off); the relay only passes it on,
 Tests: `broadcast_test.cpp` (`steers`, and `steerBudget`: ten players at one camp of twelve MULEs, one holder, 600 bytes a
 second to each other player against about 13 kB of presence frames); mutants `RELAY_STEER_RULE`, `RELAY_STEER_RATE`,
 `RELAY_STEER_REACH`, `RELAY_STEER_HIDDEN`.
+A route challenge started together (`../docs/ROUTES.md`, "Starting together") is a signal too: RaceStart (kind 111) from
+a player at a challenge's start, within 300 m of where the server has him, at most one every 10 s; the relay answers at
+once with RaceGo (kind 112, the same challenge id, him as source) to him and to every player near who is shown him and
+within 100 m of him, never across a link; a RaceGo from a player is refused. `RelayStats` counts `races`. Tests:
+`broadcast_test.cpp` (`raceRelay`); mutants `RELAY_RACE_EVERY`, `RELAY_RACE_REACH`, `BCAST_CLIENT_RACE_OWN`.
 
 ### A swarm of stand-in players (`coop-swarm`)
 
@@ -1045,6 +1052,7 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
 | `footpaths` | `everyone`, `members`, `nobody`: whose walked paths the others are handed | everyone | nobody | members |
 | `footpath_days` | days a walk stays before it fades, 0 for never (up to 365) | 30 | 30 | 14 |
 | `stats` | `everyone`, `own` | everyone | own | own |
+| `rankings` | `on`, `off` ("Rankings") | on | on | on |
 | `dashboard` | `owner`, `players`, `off` ("Live web dashboard") | owner | owner | owner |
 | `voice` | `off`, `on` | off | off | off |
 | `board` | `on`, `off` | on | off | on |
@@ -1097,6 +1105,9 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
   with the rules before his game starts and writes the mod's `test_mode` into the game's config. Its line in words
   (`on`): "Test mode: unlimited materials (U), stamina and blood for everyone here. For testing: the game does not play
   as it should." A world file from before it is off; a `coop-world` from before it refuses a world file that has it.
+- `rankings`: `on` makes the game's own leaderboards (the Director's Cut races, the firing range, ranking orders) this
+  server's: every player ranked among the players here ("Rankings", below); `off` tells the game no season is open, as
+  before. A world file from before it is on; a `coop-world` from before it refuses a world file that has it.
 - `stats`: whose player statistics a game is shown ("Player statistics", below): `everyone` the leaderboards with the
   others' names and totals, `own` only the player's own totals. A world file from before it shows everyone's.
   Set it with `--policy-set test_mode=on` (or `coop-world policy --set test_mode=on`, or the Server owner window).
@@ -2321,6 +2332,52 @@ Tests: `stats_test.cpp` (counters, replay markers, saturation, travel, the route
 `STATS_REPLAY`, `STATS_SATURATE`, `STATS_TRAVEL_GAP`, `STATS_TELEPORT`, `STATS_SAVE`, `STATS_RELAY_HOOK`, `STATS_RELAY_LIKE`,
 `BCAST_STATS_ALONE`. Unknown: whether the presence flags for a vehicle and a private room are set as `stats.cpp` reads
 them in every case, so the walked and driven totals were never compared with what a porter did.
+
+## Rankings
+
+The game's own leaderboards (the Director's Cut ranking orders, the races and the firing range) go to this server, and
+each player is ranked among its players. Built and tested without a game (2026-11-21); **not run live**. The calls and
+their shapes are read from the executable (`../mod/game_offsets.md`, "Rankings: the Director's Cut leaderboards").
+The store is `rankings.h`, saved in the world file as `"rankings"`.
+
+| Call | Answer |
+|---|---|
+| `getRankingSchedules {"rn":4,"ct":T}` | four seasons `{"bi","s","e"}` (seconds), the second the current: season 1, 2020-01-01 to 2100-01-01, so every board is always open |
+| `putRankingRecords`, `updateRankingRecords {"recs":[...]}` | each record (`mid` order, `d` difficulty, `c` category, `s` score, `tc`/`cc` tries and clears, `f` flags) kept as the player's best on its board (one board per order and difficulty; a higher score is better, as the game itself keeps them); answered with his record on each board named, ranked |
+| `getPlayerRankingRecords` | every record of his, ranked |
+| `getLatestRank {"mid":N}` | his records of that order, ranked (the game takes only `r` and `dr` from it); none when he has no score there |
+| `deletePlayerRankingRecords {"sid":N}` | his records of that season go |
+
+**The rank.** On each board the players are ordered by score, the earlier first on a tie; banned players do not count.
+A player's `dr` is his place as a percentage, the players before him per hundred plus one (the best is always 1, the
+second of two 51); `r` is the reward tier of the game's `DSRankingRankRewards` it falls in: 0 for the top 1 %, then 10,
+30, 50, 60, 70, 80, 90, 95, 100 % (0..9); 12 when he has no score there. Rewards (`rw`, medals) are always empty.
+
+**The boards with names.** `GET [/PREFIX]/coop/rankings` with the mod's notice token in `X-Coop-Token` (no token, a wrong
+or idle one: 403) answers `on` and the boards the player has a score on (`?all=1`: every board, under `stats=everyone`):
+`mission`, `difficulty`, `category`, `players`, and `lines` (`place`, `name`, `score`, `percent`, `own`): the first ten
+and his own. Under the policy's `stats=own` only his own line; the game itself never shows the others' names.
+
+**Limits.** 64 records in one call, 4000 boards in a world, 1000 boards for one player (a record beyond is answered
+unranked and not kept), a score up to 2^53. A malformed body is refused whole (400). `remove-player` takes his scores.
+
+**Tests.** `rankings_test.cpp` (the calls with the game's own bodies, the ranks, the best kept, another difficulty, bad
+bodies, the boards with names under both `stats`, the world file and a file naming nobody here, a season deleted,
+`rankings=off`, a removed and a banned player, the limits) with 7 mutants (`RANKING_SEASON`, `RANKING_BEST`,
+`RANKING_ORDER`, `RANKING_OWN`, `RANKING_SAVE`, `RANKING_POLICY`, `RANKING_NAMES`); `test_rankings.py` (the built server
+over HTTP: three players, the bodies wrapped as the game sends them, kept over a restart, `--policy-set rankings=off`).
+
+**Unknown, and the probe that settles each** (a live run against this server with `--trace`):
+- What the game shows for `r` and `dr`: open the ranking page of a race after a run with two players' scores here; read
+  `RS+0xe4` and `RS+0x108` (`RS = *(image+0x7c0dd60)`) and the page's text, and serve fixed `r` 0..12 to see each.
+- Whether `s`, `e` are seconds: the season text on the ranking page ("Ranking_Season_Format_text") with this answer;
+  1970 or 2100 dates there tell.
+- Which category `c` a race and the firing range send, and whether their score is a time made higher-is-better: the
+  `putRankingRecords` body in the trace after a race and after the firing range.
+- When the game sends `updateRankingRecords` and `deletePlayerRankingRecords`, and the body of
+  `getPlayerRankingRecords` (its season has no JSON key): the trace over a session with a finished race.
+- Whether the game needs a reward (`rw.ms`) or a non-empty schedule list to open the menu at all: the ranking menu's
+  greyed entries (`Deactive_RankingInterval`, `RankingOutOfTermText`) with this server.
 
 ## Live web dashboard
 

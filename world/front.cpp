@@ -80,6 +80,11 @@ Reply Front::handle(const Request& r,int64_t now){
         if(r.method!="GET")return notFound();
         auto token=r.headers.find("x-coop-token");
         return world_.statsRead(token==r.headers.end()?std::string():token->second,now);}
+    // The game's leaderboards with names (world.h rankingsRead): the same token; `all=1` every board.
+    if(path=="/coop/rankings"){
+        if(r.method!="GET")return notFound();
+        auto token=r.headers.find("x-coop-token");
+        return world_.rankingsRead(token==r.headers.end()?std::string():token->second,query(q,"all")=="1",now);}
     if(path=="/coop/travel"){
         if(r.method!="GET"&&r.method!="POST")return notFound();
         auto token=r.headers.find("x-coop-token");
