@@ -1173,12 +1173,15 @@ struct Runtime final:ds::Transport {
 #endif
         return likesApi.has_value();
     }
+    // The relay's signals, split between group_pings and quick_chat; each list kept to the client's own bound, since
+    // either reader may return early (no HUD yet) and leave its list unread.
     std::vector<ds::broadcast::SignalNews> groupSignalsIn,quickChatSignalsIn;
     void drainRelaySignals(){
         if(!crowd)return;
         for(auto& n:crowd->client().takeSignals()){
-            if(n.kind==ds::broadcast::SignalKind::QuickChat){if(config.quickChat)quickChatSignalsIn.push_back(std::move(n));}
-            else if(config.groupPings)groupSignalsIn.push_back(std::move(n));
+            auto& to=n.kind==ds::broadcast::SignalKind::QuickChat?quickChatSignalsIn:groupSignalsIn;
+            if(!(n.kind==ds::broadcast::SignalKind::QuickChat?config.quickChat:config.groupPings))continue;
+            if(to.size()<ds::broadcast::SignalNewsMax)to.push_back(std::move(n));
         }
     }
     void tickGroupPings(uint64_t now){
