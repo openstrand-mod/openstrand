@@ -51,7 +51,7 @@ public:
     // says so, then driven to goal with that speed, those actions and that animation sample. goal==nullptr: hidden and
     // asleep where it stands, still the mod's (no new acquire when it is shown again). Returns the body's entity, 0
     // while there is none.
-    uint64_t tick(const puppet::Anchor& porter,const puppet::Transform* goal,const ds::Animation* sample,bool fresh,double speed,uint32_t actions,uint64_t now,bool mayMake=true);
+    uint64_t tick(const puppet::Anchor& porter,const puppet::Transform* goal,const ds::Animation* sample,bool fresh,double speed,uint32_t actions,uint64_t now,bool mayMake=true,bool freeze=false,bool grace=false);
     uint64_t creations() const {return creations_;}   // entities the game made for this body (one per world)
     void remove();                          // handed back and removed by the game
     uint64_t entity() const {return entity_;}
@@ -62,7 +62,9 @@ private:
     puppet::OwnBody own_;puppet::Double drive_;
 };
 // What one body is to do this tick. The pointers must stay valid until drive() returns.
-struct Want {uint64_t key=0;const puppet::Transform* goal=nullptr;const ds::Animation* sample=nullptr;bool fresh=false;double speed=0;uint32_t actions=0;};
+// freeze: keep the existing body untouched in its current pose (Photo Mode / resume grace); grace: do not false-yield
+// in Double::drive() while the engine's movers unpause.
+struct Want {uint64_t key=0;const puppet::Transform* goal=nullptr;const ds::Animation* sample=nullptr;bool fresh=false;double speed=0;uint32_t actions=0;bool freeze=false;bool grace=false;};
 // A set of bodies by key (a player id, or an index for the crowd). drive(): a body whose key is no longer wanted is
 // removed; a wanted key without a body gets one; every body is driven with its own Want and nothing else. The game is
 // asked for at most one new entity every MakeEveryMs, also when a new world needs every body made again.
@@ -73,6 +75,7 @@ public:
     bool available() const {return bool(make_);}
     void drive(const std::vector<Want>& wants,const puppet::Anchor& porter,uint64_t now);
     size_t size() const {return bodies_.size();}
+    std::vector<uint64_t> keys() const {std::vector<uint64_t> out;out.reserve(bodies_.size());for(const auto& [k,b]:bodies_)out.push_back(k);return out;}
     uint64_t entity(uint64_t key) const {auto it=bodies_.find(key);return it==bodies_.end()?0:it->second->entity();}
     size_t made() const {return made_;}           // bodies that exist in the game, as of the last drive()
     size_t driving() const {return driving_;}

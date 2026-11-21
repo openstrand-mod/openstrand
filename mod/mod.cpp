@@ -125,6 +125,8 @@ constexpr int INVALID_SOCKET=-1;
 #include "outfit.h"
 #include "structures.h"
 #include "others.h"
+#include "death_pose.h"
+#include "photo_mode.h"
 #include "crowd.h"
 #include "fights.h"
 #include "storyboss.h"
@@ -347,6 +349,10 @@ struct Runtime final:ds::Transport {
     // may be (0 = off). By the relay's pairs mode (`pairs`: a core session each) or its broadcast mode (`crowd`, crowd.h:
     // one client for everybody); `others` is whichever of the two runs, and everything past the transport uses it.
     std::unique_ptr<mod::others::Players> others;mod::others::Others* pairs=nullptr;mod::crowd::Crowd* crowd=nullptr;mod::others::Plan othersPlan;uint64_t othersNotedAt=0;std::array<size_t,4> othersNoted{{~size_t(0),0,0,0}};
+    mod::deathpose::Tracker deathPose;mod::photomode::Guard photoGuard;bool photoModeNow=false;
+#ifdef MOD_FAKE_NETWORK
+    std::atomic<bool> fakePhotoMode{false};std::map<uint64_t,uint32_t> fakeOtherActions;
+#endif
     std::vector<mod::others::Shown> othersShown;   // the other players as of this tick's tickOthers (their labels use it)
     mod::controls::Gather othersGather;std::atomic<bool> othersControls{false};   // this porter's controls for them (under controlsLock)
     // ---- SEAM: the transport for other players. ---------------------------------------------------------------------
@@ -540,7 +546,7 @@ struct Runtime final:ds::Transport {
         bodyLod.tick(bodies,here?&*here:nullptr,s);
         perfHidden=0;
         const uint64_t keepWatched=spectator&&spectator->active()?spectator->target():0;
-        for(auto& w:othersPlan.wants)if(w.goal&&w.key!=keepWatched&&bodyLod.hidden(w.key)){w.goal=nullptr;w.sample=nullptr;++perfHidden;}
+        for(auto& w:othersPlan.wants)if(w.goal&&!w.freeze&&w.key!=keepWatched&&bodyLod.hidden(w.key)){w.goal=nullptr;w.sample=nullptr;++perfHidden;}
     }
     // After the bodies are driven: the game's calls for each of the mod's bodies of other players that is shown.
     void perfBodies(const mod::puppet::Anchor& anchor,uint64_t now){
@@ -617,10 +623,27 @@ struct Runtime final:ds::Transport {
         if(others)othersShown=others->frame(now);
         carryPlaceBody();   // group_carry: the carried player's body at this porter's back
         const auto& shown=othersShown;
-        mod::others::plan(shown,!event,config.partnerPoses,config.partnerAnimation,othersPlan);
+#ifndef MOD_MUTANT_PHOTO_HIDES
+        const bool show=!event||photoGuard.paused();
+#else
+        const bool show=!event;
+#endif
+        mod::others::plan(shown,show,config.partnerPoses,config.partnerAnimation,othersPlan);
+#ifndef MOD_MUTANT_DEATH_POSE_OFF
+        if(config.othersDeathPose&&!photoGuard.paused())
+            deathPose.apply(shown,show,config.partnerPoses,now,othersPlan,[this](uint64_t id,mod::deathpose::Stage st){
+                note(("DEATH player "+std::to_string(id)+" "+mod::deathpose::stageName(st)+"\n").c_str());});
+#endif
         // A player who left while the body wears gear copies: the copies' removal is queued now, the body's next tick.
 #ifndef MOD_MUTANT_OTHERS_UNDRESSED
-        if(gears)for(auto key:mod::others::undress(shown,gears->keys(),othersPlan))gears->remove(key,anchor.entity);
+        if(gears){auto gone=mod::others::undress(shown,gears->keys(),othersPlan);
+#ifndef MOD_MUTANT_PHOTO_HIDES
+            photoGuard.protectUndress(gone,now);
+#endif
+            for(auto key:gone)gears->remove(key,anchor.entity);}
+#endif
+#ifndef MOD_MUTANT_PHOTO_HIDES
+        photoGuard.apply(shown,now,othersPlan);
 #endif
         bodyLodTick(anchor);
 #ifndef MOD_MUTANT_SPECTATE_GONE
@@ -633,8 +656,10 @@ struct Runtime final:ds::Transport {
 #endif
         otherBodies->drive(othersPlan.wants,anchor,now);
         perfBodies(anchor,now);
-        tickOtherVehicles(anchor,event,now);
-        tickOtherCarts(event,now);
+        if(!photoGuard.paused()){
+            tickOtherVehicles(anchor,event,now);
+            tickOtherCarts(event,now);
+        }
         std::array<size_t,4> state{{shown.size(),others?others->connected():0,otherBodies->made(),otherBodies->driving()}};
         if(state!=othersNoted&&now-othersNotedAt>=2000){othersNoted=state;othersNotedAt=now;std::ostringstream o;
             o<<"OTHERS near "<<state[0]<<" connected "<<state[1]<<" bodies made "<<state[2]<<" shown "<<state[3]<<"\n";note(o.str().c_str());}
@@ -1201,6 +1226,9 @@ struct Runtime final:ds::Transport {
             stacks=std::make_unique<mod::stack::Stacks>(std::move(api),[this](const std::string& row){note(row.c_str());});}
 #endif
         if(!stacks)return;
+#ifndef MOD_MUTANT_PHOTO_HIDES
+        if(photoGuard.paused())return;
+#endif
         if(anchor.entity!=stackPorter){if(stackPorter)stacks->forget("world changed");stackPorter=anchor.entity;}
         std::vector<mod::stack::Load> loads;
         // The partner's (key 0), listed first: not permitted means his cases go.
@@ -5888,7 +5916,9 @@ struct Runtime final:ds::Transport {
                     p.drive.sleep=[flag](uint64_t e,bool b){flag(e,mod::puppet::FlagSleeping,b);};
                     p.drive.visible=[flag](uint64_t e,bool b){flag(e,mod::puppet::FlagVisible,b);};
                     p.drive.place=[this,at](uint64_t e,const mod::puppet::Transform& t){fake->setEntityPose(at(e),t.position.data(),t.rotation.data());};
-                    p.drive.anchor=[this,at](uint64_t e,const mod::puppet::Transform& t){fake->mutate([&]{memcpy(fake->data.data()+at(e)+0x358,&t,60);});fake->setEntityPose(at(e),t.position.data(),t.rotation.data());};
+                    p.drive.anchor=[this,at](uint64_t e,const mod::puppet::Transform& t){fake->mutate([&]{memcpy(fake->data.data()+at(e)+0x358,&t,60);});
+                        if(!fakePhotoMode.load())fake->setEntityPose(at(e),t.position.data(),t.rotation.data());};
+                    p.drive.animate=[this](uint64_t e,double,uint32_t actions){fakeOtherActions[e]=actions;};
                     return p;};
                 otherBodies=std::make_unique<mod::others::Bodies>([this](uint64_t){
                     return std::make_unique<mod::others::Body>(bodyParts(),[this](const std::string& row){note(("OTHERS "+row).c_str());});});
@@ -6156,6 +6186,9 @@ struct Runtime final:ds::Transport {
         // gearOn: the partner's body (partner_gear, or the command). forOthers: the other players' bodies (others_gear).
         bool forOthers=config.othersGear&&others&&otherBodies;
         if(!anchor.entity)return;
+#ifndef MOD_MUTANT_PHOTO_HIDES
+        if(photoGuard.paused())return;
+#endif
         if(!gearOn&&!forOthers){if(gears->size())gears->tick(anchor.entity,{});return;}   // whatever is left comes off
         if(gearOn&&gearChurnLeft){
             auto* one=gears->of(0);
@@ -6196,7 +6229,14 @@ struct Runtime final:ds::Transport {
         // flush of deferred rep calls (repTickEnd) watches only the partner's body. Whether attaching copies to other
         // bodies leaves calls waiting on their queues must be seen live (REP and GUARD lines, fault records) before
         // others_gear is on for anybody; generalising the watch to every body is the step after that.
-        if(forOthers)for(auto& w:mod::others::wearers(othersShown,*otherBodies))wearers.push_back(std::move(w));
+        if(forOthers){
+            for(auto& w:mod::others::wearers(othersShown,*otherBodies))wearers.push_back(std::move(w));
+#ifndef MOD_MUTANT_PHOTO_HIDES
+            if(photoGuard.inGrace(now))for(auto key:gears->keys())if(key&&photoGuard.holding(key,now)){
+                bool listed=std::any_of(wearers.begin(),wearers.end(),[key](const mod::gear::Wearer& w){return w.key==key;});
+                if(!listed)if(uint64_t e=otherBodies->entity(key)){mod::gear::Wearer w;w.key=key;w.body=e;wearers.push_back(std::move(w));}}
+#endif
+        }
         gearPorter=anchor.entity;
         gears->tick(anchor.entity,wearers);
     }
@@ -6467,6 +6507,20 @@ struct Runtime final:ds::Transport {
                 if(progress.reason!=progressReason){progressReason=progress.reason;   // why an episode is (not) known, once per change
                     note(("PROGRESS episode="+(progress.value.episode==ds::UnknownProgress?std::string("unknown"):std::to_string(progress.value.episode))+" reason="+progress.reason+"\n").c_str());}
             }
+            if(gameContext){
+                bool nextPhoto=false;
+#ifdef MOD_FAKE_NETWORK
+                nextPhoto=fakePhotoMode.load();
+#else
+                if(sampler)nextPhoto=mod::photomode::active(mod::ui::read(*sampler,sampler->base,cache.available));
+#endif
+                if(nextPhoto!=photoModeNow){
+                    photoModeNow=nextPhoto;
+                    if(nextPhoto)note(("PHOTO mode on: freezing "+std::to_string(otherBodies?otherBodies->size():0)+" other bodies\n").c_str());
+                    else note(("PHOTO mode off: resuming other bodies (grace "+std::to_string(mod::photomode::ResumeGraceMs)+" ms)\n").c_str());
+                }
+                photoGuard.step(photoModeNow,now,otherBodies?otherBodies->keys():std::vector<uint64_t>{});
+            }
             if(game&&cache.available&&gameContext) {
                 // What the porter is doing, from his own animation variables (read-only): sprint and crouch.
                 auto anchor=anchorNow();
@@ -6475,7 +6529,9 @@ struct Runtime final:ds::Transport {
                     cache.local.flags|=uint16_t(a&0xffff);cache.local.action=uint8_t((a>>16)&31);}
                 // In the private room the game uses this porter's own double: tell the partner, whose core then hides us.
                 // Same for a game event or cutscene: the partner hides us instead of showing a porter in a cutscene pose.
-                if(anchor.entity&&twin&&(doubleBusy(anchor.entity)||inEvent))cache.local.flags|=ds::PrivateRoom;
+                // In Photo Mode this porter is still standing in the world (do not mark PrivateRoom).
+                const bool eventNow=gameEvent?gameEvent():inEvent;
+                if(anchor.entity&&twin&&(doubleBusy(anchor.entity)||(eventNow&&!photoModeNow)))cache.local.flags|=ds::PrivateRoom;
                 // Down or caught by BTs (vitals.h), read ten times a second; the partner is told in his info log.
                 if(now>=vitalsAt){
                     vitalsAt=now+100;auto v=mod::vitals::read(*sampler,anchor.entity);
@@ -6503,6 +6559,9 @@ struct Runtime final:ds::Transport {
             // The other players' sessions read this porter from here (each keeps the jump until it has sent it).
             if(others){mod::others::Local l;l.state=cache.local;l.available=cache.available;l.gated=cache.gated;l.jumped=jumped;l.sampledAt=cache.sampledAt;l.area=gameArea;
                 if(gameContext&&cache.available)groupGaugesInto(l.state,now);   // group_signals: blood and stamina in presence (groupsignals.h)
+#ifndef MOD_MUTANT_PHOTO_HIDES
+                l=photoGuard.filterLocal(l);
+#endif
                 others->local(l);}
             if(game){poseAvailable=cache.available;poseReason=game->reason();}
             // Read-only, explicit per-process command; also usable with the ordinary self-tick provider.
@@ -7327,6 +7386,7 @@ MOD_API uint32_t mod_test_thread_id() {return currentThread();}
 MOD_API uint64_t mod_test_frame_caller() {return mod::dispatch::FixtureSites.framePattern+16;}
 MOD_API const char* mod_test_run_stamp() {static std::string stamp=mod::runStamp();return stamp.c_str();}
 MOD_API void mod_test_set_event(int on) {std::lock_guard<std::mutex> lock(lifecycle);if(runtime)runtime->fakeEvent=on!=0;}
+MOD_API void mod_test_set_photo(int on) {std::lock_guard<std::mutex> lock(lifecycle);if(runtime)runtime->fakePhotoMode=on!=0;}
 // Fake construction state, read back by test_ziplines_world.py; production exports none of these.
 MOD_API void mod_test_zipline(unsigned slot,const char* online,unsigned owner,unsigned level,double x,unsigned state){
     std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
@@ -7672,8 +7732,18 @@ unsigned mod_status(char* out,unsigned cap) {
         o<<",\"event\":"<<(r.inEvent?"true":"false")<<",\"cargo\":{\"sent\":"<<r.cargoSent<<",\"created\":"<<r.cargoMade<<",\"taken\":"<<r.cargoTaken<<",\"removed\":"<<r.cargoRemoved<<",\"shared\":"<<r.cargoSync.shared()<<",\"mirrored\":"<<r.cargoSync.mirrored()<<",\"structures_sent\":"<<r.structSent<<",\"structures_created\":"<<r.structMade<<",\"pending\":"<<(r.core?r.core->cargoPending():0)<<"}";
         {mod::others::Counters k;if(r.others)k=r.others->counters();
          o<<",\"others\":{\"on\":"<<(r.others?"true":"false")<<",\"mode\":\""<<(r.crowd?"broadcast":"pairs")<<"\",\"near\":"<<(r.others?r.others->size():0)<<",\"connected\":"<<(r.others?r.others->connected():0)
-          <<",\"bodies\":"<<(r.otherBodies?r.otherBodies->made():0)<<",\"shown\":"<<(r.otherBodies?r.otherBodies->driving():0)
+          <<",\"bodies\":"<<(r.otherBodies?r.otherBodies->made():0)<<",\"shown\":"<<(r.otherBodies?r.otherBodies->driving():0)<<",\"removes\":"<<(r.otherBodies?r.otherBodies->removes():0)
           <<",\"sent\":"<<k.sent<<",\"received\":"<<k.received<<",\"accepted\":"<<k.accepted<<",\"refused\":"<<k.refused<<",\"unknown\":"<<k.unknown<<",\"malformed\":"<<k.malformed<<"}";
+         o<<",\"death_pose\":{\"on\":"<<(r.config.othersDeathPose?"true":"false")<<",\"collapses\":"<<r.deathPose.collapses()<<",\"respawns\":"<<r.deathPose.respawns()<<",\"stages\":{";
+         {bool first=true;for(const auto& [id,st]:r.deathPose.stages()){o<<(first?"":",")<<"\""<<id<<"\":\""<<mod::deathpose::stageName(st)<<"\"";first=false;}}
+         o<<"},\"actions\":{";
+#ifdef MOD_FAKE_NETWORK
+         if(r.otherBodies){bool first=true;for(auto id:r.otherBodies->keys()){auto e=r.otherBodies->entity(id);auto it=r.fakeOtherActions.find(e);if(it!=r.fakeOtherActions.end()){o<<(first?"":",")<<"\""<<id<<"\":"<<it->second;first=false;}}}
+#endif
+         o<<"}}";
+         {auto nowMs=mod::nowMs();
+          o<<",\"photo_mode\":{\"paused\":"<<(r.photoGuard.paused()?"true":"false")<<",\"grace\":"<<(r.photoGuard.inGrace(nowMs)?"true":"false")
+           <<",\"pauses\":"<<r.photoGuard.pauses()<<",\"frozen\":"<<r.photoGuard.frozen()<<",\"kept_pause\":"<<r.photoGuard.keptPause()<<",\"kept_grace\":"<<r.photoGuard.keptGrace()<<"}";}
          o<<",\"labels_shown\":"<<(r.nameTags?r.nameTags->shown():0);
          // What is shown on the bodies: gear copies and case meshes that exist now, in all and per key (0: the partner).
          o<<",\"gear_shown\":{\"pieces\":"<<(r.gears?r.gears->made():0)<<",\"by\":{";

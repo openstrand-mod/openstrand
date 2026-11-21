@@ -390,6 +390,10 @@ int main() {
        noProbe.replace(at,19,"\"puppet_probe\":false");assert(refused(withKeys(noProbe,"\"spectate\":true")));
        std::string pairs=R"({"role":"host","peer":"127.0.0.1","slot":0,"peer_slot":1,"nickname":"test","provider":"game","session":123,"game_thread":true,"puppet_probe":true,"required":true,"others":4,"relay":"127.0.0.1:49100","relay_key":"k","player_id":7,)"+pin+"}";
        assert(refused(withKeys(pairs,"\"spectate\":true")));}
+      // Death animation for other players (death_pose.h): opt-in, group play with others drawn.
+      assert(!mod::parseConfig(withKeys(game,"\"others\":8")).othersDeathPose&&mod::parseConfig(withKeys(game,"\"others\":8,\"others_death_pose\":true")).othersDeathPose);
+      assert(refused(withKeys(game,"\"others_death_pose\":true"))&&refused(withKeys(game,"\"others\":8,\"others_death_pose\":1")));
+      assert(refused(withKeys(probe,"\"others\":4,\"others_death_pose\":true")));
       assert(refused(withKeys(online,"\"build_received\":1"))&&refused(withKeys(online,"\"build_received\":\"true\"")));
       // Builder names and likes on received structures (structure_social.h): off by default, only with build_received.
       assert(!mod::parseConfig(withKeys(online,"\"build_received\":true")).buildSocial&&mod::parseConfig(withKeys(online,"\"build_received\":true,\"build_social\":true")).buildSocial);

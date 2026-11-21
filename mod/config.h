@@ -120,6 +120,7 @@ struct Config {
     // its box with the game's entity placement (othervehicles.h push). Needs others_vehicles. Not run live.
     bool vehiclePush=false;
     bool othersCarts=false;
+    bool othersDeathPose=false;  // others_death_pose: collapse -> lying -> disappear/respawn lifecycle for downed players in group play (death_pose.h)
     bool groupEnemies=false;
     bool groupEnemyPositions=false; // group_enemy_positions: MULEs in the same place, one game per enemy group says where (groupmules.h)
     bool groupVoidouts=false;    // group_voidouts: opt-in craters through the server, independently of group_enemies

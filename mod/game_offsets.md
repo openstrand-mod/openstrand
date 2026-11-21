@@ -8491,3 +8491,70 @@ Because third-person camera retargeting is not established, `spectate` implement
   whether the viewport follows the other player and restores cleanly on Esc and when the watched player leaves range.
   Also read `Player + 0xe8` (stack count) and the top entry minus `0x20`: it should be the porter's `CameraEntity`
   during play.
+## Other players' death animation and Photo Mode (2026-11-21, static)
+
+Read from the pinned executable and the mod's own code only (build 13300582); nothing here has been run in a game yet.
+
+### Death animation on shown bodies (`others_death_pose`)
+
+- **Established (previous sections):** Shown bodies for other players are `DSPlayerAKukanEntity` (`0x3d7de48`, 0x7a0
+  bytes) created from the resident double's resource with the porter's `MorphemeAnimationManager` network definition.
+  They carry no ragdoll component: the porter's 0.3 s ragdoll impulse at `0x2858a6e` applies only to the player's own
+  entity.
+- **Established (porter death state 9, `0x28fd717..0x28fd86b`):** When the porter dies (`Is_Dead` enum `0x0c`), the
+  game sets `Is_Dead = 1`, clears `Temporary_Bool0`, `Temporary_Bool1` and `Temporary_Bool2` to 0, and pulses
+  `Action_Rewind` to enter the collapse sub-state; once collapsed/lying it sets `Temporary_Bool0 = 1`.
+- **Previous mod behaviour:** `mod/double.cpp` wrote `Temporary_Bool0 = 1` *before* pulsing `Action_Rewind`, jumping
+  straight past the collapse sub-state, while `mod/others.cpp` snapped the transform to `puppet::laidDown` in a single
+  frame and snapped back upright the instant `ds::Down` cleared.
+- **New opt-in path (`mod/death_pose.h`, `others_death_pose`, no new wire kinds):**
+  1. On `ds::Down` rising, lock the collapse anchor at the body's last upright transform and drive
+     `DeadPoseBit | DeadCollapseBit` (`1u<<28`, internal only). `double.cpp` writes `Is_Dead = 1, Temporary_Bool0 = 0`
+     with a single `Action_Rewind` pulse while `laidProgress` smoothly pitches the orthonormal transform from upright
+     to `laidDown` over 1.2 s after a 0.3 s hold (`CollapseDelayMs = 300`, `CollapseMs = 1200`).
+  2. Once collapsed (`Lying`), `DeadCollapseBit` clears; `double.cpp` sets `Temporary_Bool0 = 1` without firing a
+     second `Action_Rewind`.
+  3. When `ds::Down` clears, the body hides (`goal = nullptr`) for `RespawnHideMs = 500` ms (counting any Seam
+     invisibility already elapsed) and then respawns upright at the player's live position.
+  4. A player first seen already dead starts directly in `Lying` without replaying a collapse.
+- **Unknown until live:** Whether `Is_Dead = 1, Temporary_Bool0 = 0` + `Action_Rewind` on `DSPlayerAKukanEntity` plays
+  a full collapse clip before settling or holds a still pose until `Temporary_Bool0 = 1`, and whether `laidProgress`'s
+  pitch and `0.18 m` lift match or over-rotate the Morpheme clip on uneven terrain.
+
+### Photo Mode with other players (`photo_mode.h`)
+
+- **Established — menu page:** `EDSUIMenuPageId` (descriptor `0x4d0d048`, `DSUIMenuResource +0x1e8`) slot **16** is
+  `PhotoModeMenu` (slot 13 is `PrivateRoomPhotoMenu`). `mod::ui::read` reads `*(image+0x57965f8)` -> page manager
+  `+0xb0` -> open page `+0x10` and matches it against the 19 slots at `+0x1e8`.
+- **Established — game-state stopping mask:** `DSGameState_sExportedIsStoppingGameEvent` (`0x2dd3760`) tests mask
+  `0x184f407fec7f7f` on `*(image+0x7bf6e88)+0x8/+0x10`, which includes `PauseMenu` (bit 2) and `SystemPause` (bit 28).
+  Which exact bit(s) Photo Mode sets in `+0x8` is **unknown** until read live.
+- **Established — tick and network cadence:** `mod_game_thread_tick` runs on `hook_PeekMessageA` (`0x1a19381` ->
+  `FrameReturn 0x263d2ae`, 20 Hz) and the network worker (`Runtime::loop()`) runs on its own thread (2 ms cadence,
+  sending relay `HELLO` every 500 ms against the relay's 10 s timeout). Both remain active while gameplay simulation is
+  paused, so the relay does not time out during Photo Mode as long as local position is not cleared.
+- **Three static failure modes fixed by `mod::photomode::Guard`:**
+  1. If `IsStoppingGameEvent` returns true while Photo Mode is open, `tickOthers` previously passed `show = !event = false`
+     (hiding every other player's body), `tickStack` passed `!inEvent = false` (stripping carried case meshes), and
+     `tickOnce` tagged local presence with `ds::PrivateRoom`.
+  2. If `Double::drive()` keeps writing new `anchor` targets while Photo Mode pauses `FixedPositionMover`, the next
+     tick's `atTarget(p, placed_)` check fails and permanently drops the body into `Stage::Yielded` (stripping its
+     animation network).
+  3. If `PoseReader` flickers unavailable while Photo Mode is open, `Crowd::local()` would call `clearPosition()`,
+     causing the relay to emit `LEAVE` to/from every nearby player and removing their bodies.
+- **Behaviour:** While `mod::photomode::active(ui)` is true (open page slot 16, not Loading/Cutscene/PrivateRoom),
+  `Guard` freezes all existing other bodies in their current poses (`Want::freeze = true`, skipping `Double::drive()`,
+  gear/case/vehicle/cart mutations, and body removal), suppresses `ds::PrivateRoom` from `inEvent`, and holds the last
+  valid local pose for relay `HELLO` if `PoseReader` flickers. On Photo Mode exit, a 3 s resume grace
+  (`ResumeGraceMs = 3000`) sets `Double::resumeGrace(true)` (suppressing false `Yielded` on the first resumed ticks)
+  and keeps frozen bodies and their gear until fresh presence arrives.
+- **Live check list (what remains unknown until run in a game):**
+  1. Read `puppet.ui` (`pageId`, `pageName`, `flags`) and `inEvent` (`IsStoppingGameEvent`) while Photo Mode is open
+     and after closing it; verify `pageId == 16` and record the exact state bit(s) set.
+  2. Verify `FRAMES` / `self_tick` / `mod_game_thread_tick` continue running while Photo Mode is open (and log
+     `PHOTO mode on: freezing N other bodies` / `PHOTO mode off: resuming other bodies`).
+  3. Observe whether other players' bodies, gear copies and carried cases stay posed and visible in the Photo Mode
+     camera for 15+ s (longer than the 10 s relay timeout), and whether their `FixedPositionMover` / Morpheme animation
+     freezes or keeps stepping while Photo Mode is active.
+  4. Exit Photo Mode and verify zero `Yielded` transitions, zero body removals (`others.removes == 0`), zero relay
+     timeouts / `LEAVE` churn, and that moving the other player immediately updates their body again.

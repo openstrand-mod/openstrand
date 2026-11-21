@@ -126,6 +126,7 @@ config names the server instead:
 | `group_together` | a standard order this porter completes with other players near is said to the server, which credits them with likes; each game tells its own credits in the info log ("Deliveries made together in group play", below); requires `relay_mode` `"broadcast"`, `others`, `game_thread`, `puppet_probe`, `online_server` and `strand_token`, no `peer`. Off by default; the launcher writes it in group play with the notice token |
 | `group_roster` | hold O for the players on this server (near and far, distance, direction, state) and, while it is held, ] and [ to watch one ("The player list in group play", below); the rule of `group_pings`. Off by default; the launcher does not write it yet |
 | `spectate` | watch another nearby player's delivery with a free-follow camera on the local `CameraEntity`, local keyboard/mouse held back, Esc to return ("Watching another player", below); requires `others`, `relay`, `game_thread` and `puppet_probe`, and no `peer`. Off by default; the launcher does not write it yet |
+| `others_death_pose` | smooth collapse-and-respawn transition for downed other players in group play ("Death animation for other players", below); requires `puppet_probe`, `others`, and no `peer`. Off by default; the launcher does not write it yet |
 | `slot` | still required (0..15), but no port is bound from it |
 | refused without `peer` | `role` other than `none`, `peer_slot`, `bind`, `partner` other than `off`, `join_at_host` and every `share_*` setting that is on: they need the partner and would silently do nothing |
 
@@ -4161,3 +4162,54 @@ Unknown until a live run: whether the third-person component overwrites the mod'
 the free camera never shows and spectating stops as above; the clean route then is pushing a camera entity of the
 game's own kind for the watched player, the way cutscenes do), where that component keeps its orbit target, and
 whether moving `CameraEntity` affects world streaming or audio listener placement.
+
+## Death animation for other players (`others_death_pose`)
+
+Built and tested without a game; not run live. `"others_death_pose": true` opts into a staged death, lying, and
+respawn transition for other players' shown bodies in group play (no `peer`, requires `puppet_probe` and `others`;
+off by default and not written by the launcher). No new wire kinds are used: it reacts to the existing `ds::Down`
+presence flag.
+
+Without `others_death_pose`, a downed player's body snaps onto its back in a single frame with `Temporary_Bool0 = 1`
+already set (skipping the game's collapse sub-state) and snaps upright as soon as `ds::Down` clears. With
+`others_death_pose`, `mod/death_pose.h` (`Tracker`) drives each downed player through:
+
+1. **Collapsing** (`CollapseDelayMs = 300` hold, then `CollapseMs = 1200` ease-in pitch via `laidProgress`): locks the
+   collapse anchor at the last upright transform and drives `DeadPoseBit | DeadCollapseBit` (`1u<<28`, internal only)
+   so `Double::drive()` sets `Is_Dead = 1, Temporary_Bool0 = 0` with a single `Action_Rewind` pulse.
+2. **Lying**: clears `DeadCollapseBit` so `Double::drive()` sets `Temporary_Bool0 = 1` without a second rewind,
+   holding the body flat at the locked collapse anchor (ignoring drift while down). A player first seen already dead
+   starts directly in `Lying`.
+3. **Respawning**: when `ds::Down` clears, hides the body (`goal = nullptr`) for `RespawnHideMs = 500` ms (counting
+   any time already hidden in the Seam), then shows the body upright at the player's live position.
+
+Logs `DEATH player <id> collapsing|lying|hidden_dead|respawning|alive`; `mod_status` reports `death_pose`
+(`on`, `collapses`, `respawns`, `stages`).
+
+Game-free checks: `death_pose_test.cpp` (10 `DEATHPOSE_*` mutants), `unit.cpp` (`CONFIG_OTHERS_DEATH_POSE`), and
+`test_death_photo_group.py` through the real `coop-world` (with mutant `fake-death-pose-off.so`). Unknown until a live
+run: how `DSPlayerAKukanEntity` animates `Is_Dead = 1, Temporary_Bool0 = 0` + `Action_Rewind` without a ragdoll
+component, and whether `laidProgress`'s pitch/lift aligns cleanly with that clip on sloped ground.
+
+## Photo mode with others
+
+Built and tested without a game; not run live. While the game's Photo Mode page (`EDSUIMenuPageId::PhotoModeMenu`,
+slot 16; `mod/ui.h`) is open outside loading, cutscenes, or the private room, `mod/photo_mode.h` (`Guard`) keeps
+existing other players' bodies posed and intact:
+
+- Freezes existing other bodies (`Want::freeze = true`) so `Double::drive()` does not write moving targets into a
+  paused `FixedPositionMover` (which would otherwise fail `atTarget` and permanently yield the body).
+- Keeps shown bodies, gear copies, carried case meshes, vehicles, and carts intact even if `IsStoppingGameEvent`
+  returns true during Photo Mode, and suppresses `ds::PrivateRoom` on local presence.
+- Holds the last valid local world position for relay `HELLO` if `PoseReader` flickers unavailable while paused,
+  preventing relay timeouts or `LEAVE` churn.
+- Grants `ResumeGraceMs = 3000` ms on exit: sets `Double::resumeGrace(true)` so resumed bodies do not false-yield on
+  the first ticks back, and holds frozen bodies and their gear until fresh presence arrives.
+
+Logs `PHOTO mode on: freezing N other bodies` and `PHOTO mode off: resuming other bodies (grace 3000 ms)`;
+`mod_status` reports `photo_mode` (`paused`, `grace`, `pauses`, `frozen`, `kept_pause`, `kept_grace`).
+
+Game-free checks: `photo_mode_test.cpp` (9 `PHOTOMODE_*` mutants), `double_test.cpp` (`GRACE` mutant),
+`others_test.cpp`, and `test_death_photo_group.py` through the real `coop-world` (with mutant `fake-photo-hides.so`).
+Static findings and the live verification checklist are in `game_offsets.md` ("Other players' death animation and
+Photo Mode").

@@ -85,7 +85,8 @@ constexpr uint32_t VehicleShift=24,VehicleMask=7u<<VehicleShift;
 // fall is over, Temporary_Bool0; the BT state writes Is_Drag with Temporary_Float0 a heading), behind the Is_Actions
 // gate. The body has no player state machine, so these are written for it.
 constexpr uint32_t DeadPoseBit=1u<<21,DragPoseBit=1u<<22,RestPoseBit=1u<<23;   // 23: sitting down to rest (the rest state's writes)
-constexpr uint32_t ReplayedActions=FlagSprintBit|FlagCrouchBit|JumpBit|ActionMoveBit|ActionsBit|FallBit|LandedBit|VehicleMask|DeadPoseBit|DragPoseBit|RestPoseBit;
+constexpr uint32_t DeadCollapseBit=1u<<28;   // with DeadPoseBit (others_death_pose): Temporary_Bool0 = 0 for the collapse clip before lying
+constexpr uint32_t ReplayedActions=FlagSprintBit|FlagCrouchBit|JumpBit|ActionMoveBit|ActionsBit|FallBit|LandedBit|VehicleMask|DeadPoseBit|DeadCollapseBit|DragPoseBit|RestPoseBit;
 
 // Vehicle_Type for a wire kind (static, game_offsets.md "Riding"): motorbike 0, truck 1 (doors), speed car 3; -1 = none.
 float vehicleAnimationType(uint32_t kind);
@@ -238,6 +239,8 @@ public:
     void enable(){if(stage_==Stage::Off)stage_=Stage::Parked;}
     void walk(bool on){walk_=on;}   // use upgrade/downgrade on the next acquire
     void steering(double degrees){steer_=std::isfinite(degrees)?degrees:0;}   // the partner's Turn_Heading while he rides
+    // Resume grace (photo_mode.h): while true, drive() does not false-yield on !atTarget while the game's movers unpause.
+    void resumeGrace(bool on){grace_=on;}
     // The partner's own animation controls for this tick's drive (the caller keeps the sample alive until tick returns);
     // nullptr: none, and what the mirror set is cleared before animate runs.
     void mirror(const ds::Animation* sample,bool fresh){mirror_=sample;fresh_=fresh;}
@@ -258,7 +261,7 @@ private:
     DoubleApi api_;std::function<void(const std::string&)> record_;
     Stage stage_=Stage::Off;uint64_t player_=0,double_=0,parkedFlags_=0;
     Transform parked_{},placed_{};
-    double speed_=0,steer_=0;uint32_t flags_=0;bool walk_=false,hidEffects_=false;uint64_t original_=0;
+    double speed_=0,steer_=0;uint32_t flags_=0;bool walk_=false,hidEffects_=false,grace_=false;uint64_t original_=0;
     const ds::Animation* mirror_=nullptr;bool fresh_=false,mirrored_=false;
     void animateAll();
     void clearMirror();
