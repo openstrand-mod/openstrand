@@ -7527,3 +7527,48 @@ made first and this one later appears without its set-up running, which is not k
 of play in state 0 (`server_world`, "Keeping structures out of the world"), which the query still links. The mod's
 `ziplines.h` checks the lists against the rule and repairs with the four routines above (high confidence in the
 layout and the routines: read from the zipline's own code; the repair calls not yet run in a game).
+
+## Rankings: the Director's Cut leaderboards (static, 2026-11-21)
+
+RVAs of build 13300582, read in the disassembly and the reflection data (`otgc.py`); nothing here was run live.
+
+- **Six gateway calls** (each a static call record built lazily, getters `0x32afaf0`..`0x32b00e0`, the types each one
+  registers beside it): `getRankingSchedules`, `putRankingRecords`, `updateRankingRecords`, `getPlayerRankingRecords`,
+  `getLatestRank`, `deletePlayerRankingRecords`. Their requests are sent by the online ranking manager (an object of
+  0x470 bytes with six request slots of 0x88 bytes, constructor `0x349cc40`), whose update (`0x349db10`) runs again
+  every 300 s (`0x493e0` ms) while signed in.
+- **Shapes** (JSON keys from the reflection data):
+
+| Class | Members |
+|---|---|
+| `OTGCRankingGetSchedulesBody` | `rn` RequestNum int32 (4), `ct` ClientTime int64 |
+| `OTGCRankingGetSchedulesResponse` | `rs` Array of `OTGCRankingSchedule`, `ut` int64 |
+| `OTGCRankingSchedule` | `bi` BasementIndex int64, `s` StartDate int64, `e` EndDate int64 |
+| `OTGCRankingPutRecordsBody`, `OTGCRankingUpdateRecordsBody` | `recs` Array of `OTGCRankingRecord` |
+| `OTGCRankingRecord` | `mid` uint64, `sid` int64, `s` Score uint64, `tc`, `cc`, `f` uint32, `c` Category, `r` Rank, `d` Difficulty, `dr` DetailRank (uint8) |
+| `OTGCRankingRecordsResponse` | `rs` Array of `OTGCRankingRecord`, `rw` `OTGCRankingRewardsRecord` (`ms` Array of uint32, medals), `ut` int64 |
+| `OTGCRankingGetLatestRankBody` | `mid` uint64 |
+| `OTGCRankingGetPlayerRecordsBody` | SeasonId uint32, **no JSON key** in the reflection data |
+| `OTGCRankingDeletePlayerRecordsBody` | `sid` uint32 |
+
+- **Which answer each call reads** (the slot each sender fills, and the response type of the slot's holder, vtables
+  `0x3edf258` RecordsResponse and `0x3edf280` GetSchedulesResponse): getRankingSchedules (`0x349d620`, slot `+0x258`)
+  the schedules; putRankingRecords (`0x349de20`, `+0x38`), updateRankingRecords (`0x349e0b0`, `+0xc0`),
+  getPlayerRankingRecords (`0x349d410`, `+0x148`) and getLatestRank (`0x349d220`, `+0x2e0`) a RecordsResponse;
+  `+0x1d0` (a plain answer, vtable `0x3e09348`) is left for deletePlayerRankingRecords.
+- **The seasons.** Schedule `i` (at most four) is copied to the ranking system `RS = *(image+0x7c0dd60)` at
+  `RS+0x78+24*i` (`0x3459a50`); `GetCurrentRankingSeasonId` (`0x33ca5d0` -> `0x1a43180`) returns `RS+0x90`, the second
+  schedule's `bi`: the second schedule is the current season. An empty list sets the manager's error `0xc739`. Records
+  whose `sid` is the current season go to one map (`RS+0x148`), any other to a second (`RS+0x158`).
+- **What the game does with an answer's records** (`0x34593f0`, mode by call): getPlayerRankingRecords mode 0 (the whole
+  record kept, flag bit 11 set), putRankingRecords mode 1 (with flag bit 19 the record is the current one, `RS+0xd8`;
+  else only `r` and `dr` are taken, into `RS+0xe4`/`RS+0x108` and the map), updateRankingRecords mode 2 (the other
+  season's map, flag bit 3), getLatestRank mode 3: **only `r` and `dr`** are copied, into the entry of that order. So
+  `r` and `dr` are the server's rank. `RS+0xe4` starts at 12 (no rank); 12 is taken as "unranked".
+- **The upload queue** (`0x349d860`): a record is queued for putRankingRecords only when no queued record of the same
+  order has a higher difficulty or a score at least as high: a higher score is better, for every category.
+- **Not established:** what `r` and `dr` mean on screen (`DSRankingRankRewards` has rewards for the top 1, 10, 30, 50,
+  60, 70, 80, 90, 95 and 100 percent, which suggests a tier and a percentage); the unit of `s`/`e` and `ct` (seconds is
+  what the live request showed for `ct`, 2026-11-11); the meaning of category `c` (the ranking kinds are missions,
+  bosses, races and firings: `DSRankingResources`); when the game sends updateRankingRecords and
+  deletePlayerRankingRecords; the JSON key of getPlayerRankingRecords' season.
