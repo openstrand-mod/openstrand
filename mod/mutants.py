@@ -21,8 +21,9 @@ class MacroBuilds:
     """Builds `sources` with one -DMACRO each. A source is recompiled for a macro only when it, or any header beside
     the sources, mentions the macro; a macro mentioned in a header recompiles every source."""
 
-    def __init__(self, directory, roots, flags=()):
+    def __init__(self, directory, roots, flags=(), link_flags=()):
         self.directory, self.flags = Path(directory), list(flags)
+        self.link_flags = list(link_flags)
         self.headers = {p: p.read_text(errors='replace') for root in roots for p in Path(root).glob('*.h')}
         self.text, self.objects = {}, {}
 
@@ -42,7 +43,7 @@ class MacroBuilds:
         everywhere = any(macro in text for text in self.headers.values())
         parts = [self._object(s, macro) if everywhere or macro in self.text[s] else self.objects[s] for s in sources]
         assert everywhere or any(macro in self.text[s] for s in sources), f'{macro} appears in no source'
-        subprocess.run(FLAGS + [str(p) for p in parts] + ['-o', str(executable)], check=True, capture_output=True)
+        subprocess.run(FLAGS + self.link_flags + [str(p) for p in parts] + ['-o', str(executable)], check=True, capture_output=True)
         return executable
 
 

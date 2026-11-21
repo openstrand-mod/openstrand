@@ -273,3 +273,12 @@ colours-test: build/colours-test
 test: colours-test
 
 build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/coop-world build/coop-world-linux build/coop-world.exe: colours.h
+
+FIGHT_LINK_SOURCES = fight_link_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp ../mod/fights.cpp ../mod/bts.cpp ../mod/discovery.cpp
+build/fight-link-test: $(FIGHT_LINK_SOURCES) presence_test.cpp $(RELAY) $(PLAYER) ../mod/fights.h | build
+	$(CXX) $(FLAGS) $(FIGHT_LINK_SOURCES) -o $@
+fight-link-test: build/fight-link-test
+	./build/fight-link-test
+	MUTANT_JOBS=$${MUTANT_JOBS:-2} python3 -B ../mod/mutants.py --sources "$(FIGHT_LINK_SOURCES)" --prefix build/mutant-linked-fight- LINK_FIGHT_SEND_OFF LINK_FIGHT_TAKE_OFF LINK_FIGHT_SOURCE LINK_FIGHT_DEMOTE LINK_FIGHT_RETRY LINK_FIGHT_CLOSE RELAY_FIGHT_HANDOFF RELAY_FIGHT_TWO_OWNERS
+.PHONY: fight-link-test
+test: fight-link-test

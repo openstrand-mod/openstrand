@@ -43,7 +43,7 @@ struct Config {
     unsigned others=0;         // the most other players shown besides the partner, presence only (others.h); 0: off
     // Fights with visitors (fights.h; broadcast only; not run live): a catcher fight in this game is offered to the
     // players near (host_fights), and this game joins one it is offered as a visitor (join_fights).
-    bool hostFights=false,joinFights=false;
+    bool hostFights=false,joinFights=false,fightHandoff=false;
     // Story bosses fought together (storyboss.h; broadcast only, group play): players near each other in the same story
     // boss fight (BossBattle, kinds 110..114) share one authoritative health bar with nearest-player ownership and hand-off.
     bool groupBosses=false;

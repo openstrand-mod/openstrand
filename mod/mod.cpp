@@ -4473,7 +4473,7 @@ struct Runtime final:ds::Transport {
             try{api.command=mod::bts::nativeCatcher(*sampler);api.hurt=mod::bts::nativeHurt(*sampler);api.destroy=mod::bts::nativeDestroy(*sampler);}
             catch(const std::exception& e){if(!fightsTold){fightsTold=true;note((std::string("FIGHT unavailable: ")+e.what()+"\n").c_str());}return;}
 #endif
-            mod::fights::Settings s;s.host=config.hostFights;s.join=config.joinFights;
+            mod::fights::Settings s;s.host=config.hostFights;s.join=config.joinFights;s.handoff=config.fightHandoff;
 #ifdef MOD_MUTANT_FIGHT_SETTINGS
             s.host=s.join=true;
 #endif

@@ -158,9 +158,9 @@ constexpr uint8_t StoryBossKindFirst=110,StoryBossKindLast=114;
 constexpr uint8_t StoryBossCatcher=110,StoryBossWhale=111,StoryBossTitan=112,StoryBossHiggs=113,StoryBossCliff=114;
 inline bool storyBossFightKind(uint8_t k){return k>=StoryBossKindFirst&&k<=StoryBossKindLast;}
 enum class Type : uint8_t { Hello=1, Welcome, Refused, Roster, Publish, Frame, State, Share, Fetch, Bye, Fight, Offer, Join, Status, Post, Deliver, Mark, Marked, Signal, Signalled,
-                            Steer=106, Steered=107 };
+                            Steer=106, Steered=107, Transfer=115 };
 constexpr uint8_t TypeLast=uint8_t(Type::Signalled);   // the contiguous types; typeKnown has every type
-inline bool typeKnown(uint8_t t){return (t>=1&&t<=TypeLast)||t==uint8_t(Type::Steer)||t==uint8_t(Type::Steered);}
+inline bool typeKnown(uint8_t t){return (t>=1&&t<=TypeLast)||t==uint8_t(Type::Steer)||t==uint8_t(Type::Steered)||t==uint8_t(Type::Transfer);}
 enum class SignalKind : uint8_t { Ping=1, Like=2, QuickChat=3, BloodGive=61, BloodGiven=62, Scan=69, CarryAsk=73, CarryAccept=74, CarryEnd=75, CarryHold=76 };
 constexpr uint8_t SignalKindLast=uint8_t(SignalKind::QuickChat);   // the contiguous kinds; signalKindKnown has every kind
 constexpr uint64_t QuickChatMax=8;
@@ -201,10 +201,10 @@ struct StatePost { uint64_t player=0; StateKind kind=StateKind::Name; uint32_t v
 struct Share { uint64_t source=0; StateKind kind=StateKind::Name; uint32_t version=0; uint16_t generation=0; Versions versions{}; const uint8_t* payload=nullptr; size_t size=0; };
 struct Fetch { uint64_t player=0,source=0; };
 // A fight as its owner announces it and the server offers it: place in the axes of the core's State (metres).
-struct FightInfo { uint32_t fight=0; uint8_t kind=0,most=0; uint16_t radius=0; std::array<double,3> place{}; uint32_t area=0; };
+struct FightInfo { bool handoff=false; uint32_t fight=0; uint8_t kind=0,most=0; uint16_t radius=0; std::array<double,3> place{}; uint32_t area=0; };
 struct Fight { uint64_t player=0; FightOp op=FightOp::Open; FightInfo info; };
 struct Offer { uint64_t owner=0; uint8_t visitors=0; FightInfo info; };
-struct Join { uint64_t player=0,owner=0; uint32_t fight=0; JoinOp op=JoinOp::Join; };
+struct Join { uint64_t player=0,owner=0; uint32_t fight=0; JoinOp op=JoinOp::Join; bool takeover=false; };
 struct Status { uint64_t owner=0; uint32_t fight=0; FightStatus status=FightStatus::Open; uint8_t visitors=0; };
 // POST up (player: the sender's own id) and DELIVER down (player: the source). payload points into the datagram.
 struct Post { uint64_t player=0,owner=0; uint32_t fight=0,version=0; const uint8_t* payload=nullptr; size_t size=0; };
@@ -226,10 +226,12 @@ struct Steer { uint64_t player=0; uint32_t sequence=0; std::vector<SteerGroup> g
 // The cell of a place (the game's axes) and the centre of a cell.
 inline std::array<int32_t,2> steerCell(const std::array<double,3>& p){return {int32_t(std::floor(p[0]/SteerCellMetres)),int32_t(std::floor(p[1]/SteerCellMetres))};}
 inline std::array<double,2> steerCentre(int32_t x,int32_t y){return {(double(x)+0.5)*SteerCellMetres,(double(y)+0.5)*SteerCellMetres};}
+// Relay election: old owner/fight, successor and new fight description, committed owner snapshot.
+struct Transfer { uint64_t previous=0,owner=0; uint32_t fight=0; FightInfo info; Buffer state; };
 struct Message {
     Type type=Type::Hello; Hello hello; Welcome welcome; Refused refused; relay::Roster roster; Update publish; Frame frame;
     StatePost state; Share share; Fetch fetch; relay::Bye bye;
-    Fight fight; Offer offer; Join join; Status status; Post post; Mark mark; Signal signal; Steer steer;
+    Fight fight; Offer offer; Join join; Status status; Post post; Mark mark; Signal signal; Steer steer; Transfer transfer;
 };
 // The version of a datagram's envelope (0 when it is no envelope at all): the server's dispatch.
 inline uint16_t versionOf(const uint8_t* b,size_t n){
@@ -310,11 +312,11 @@ inline bool fightValid(const FightInfo& f){
     return f.fight!=0&&f.kind!=0&&f.most>=1&&f.most<=FightVisitorsMax&&f.radius>=1&&f.radius<=FightRadiusMax&&relay::positionValid(f.place);}
 // FIGHT and OFFER share their layout from byte 16: fight, a byte (op or visitors now), kind, most, radius, place, area.
 inline Buffer fightBody(Type t,uint64_t who,uint8_t third,const FightInfo& f){
-    auto b=start(t,FightSize);put(b,who,8);put(b,f.fight,4);b.push_back(third);b.push_back(f.kind);b.push_back(f.most);b.push_back(0);
+    auto b=start(t,FightSize);put(b,who,8);put(b,f.fight,4);b.push_back(third);b.push_back(f.kind);b.push_back(f.most);b.push_back(f.handoff?1:0);
     put(b,f.radius,2);put(b,0,2);for(double x:f.place)put(b,uint32_t(int32_t(std::llround(x*100))),4);put(b,f.area,4);return b;}
 inline Error fightOf(const uint8_t* b,FightInfo& f){
-    if(b[23]||get(b+26,2))return Error::Reserved;
-    f.fight=uint32_t(get(b+16,4));f.kind=b[21];f.most=b[22];f.radius=uint16_t(get(b+24,2));f.area=uint32_t(get(b+40,4));
+    if(b[23]>1||get(b+26,2))return Error::Reserved;
+    f.handoff=b[23]!=0;f.fight=uint32_t(get(b+16,4));f.kind=b[21];f.most=b[22];f.radius=uint16_t(get(b+24,2));f.area=uint32_t(get(b+40,4));
     for(unsigned i=0;i<3;++i)f.place[i]=int32_t(uint32_t(get(b+28+4*i,4)))/100.;
     return fightValid(f)?Error::None:Error::Range;}
 inline Buffer postBody(Type t,const Post& p){
@@ -332,11 +334,15 @@ inline Buffer encode(const Offer& o){
 inline Buffer encode(const Join& j){
     using namespace detail;need(j.player!=0&&j.owner!=0,"broadcast: player id 0");need(j.fight!=0,"broadcast: fight");
     need(j.op==JoinOp::Join||j.op==JoinOp::Leave,"broadcast: join op");
-    auto b=start(Type::Join,JoinSize);put(b,j.player,8);put(b,j.owner,8);put(b,j.fight,4);b.push_back(uint8_t(j.op));put(b,0,3);return b;}
+    auto b=start(Type::Join,JoinSize);put(b,j.player,8);put(b,j.owner,8);put(b,j.fight,4);b.push_back(uint8_t(j.op));b.push_back(j.takeover?1:0);put(b,0,2);return b;}
 inline Buffer encode(const Status& s){
     using namespace detail;need(s.owner!=0&&s.fight!=0,"broadcast: fight");
     need(uint8_t(s.status)>=1&&uint8_t(s.status)<=FightStatusLast&&s.visitors<=FightVisitorsMax,"broadcast: status");
     auto b=start(Type::Status,StatusSize);put(b,s.owner,8);put(b,s.fight,4);b.push_back(uint8_t(s.status));b.push_back(s.visitors);put(b,0,2);return b;}
+inline Buffer encode(const Transfer& t){
+    using namespace detail;need(t.previous&&t.owner&&t.fight&&t.state.size()<=1076,"broadcast: transfer");
+    auto b=fightBody(Type::Transfer,t.owner,0,t.info);put(b,t.previous,8);put(b,t.fight,4);put(b,t.state.size(),2);put(b,0,2);
+    b.insert(b.end(),t.state.begin(),t.state.end());return b;}
 inline Buffer encodePost(const Post& p){return detail::postBody(Type::Post,p);}
 inline Buffer encodeDeliver(const Post& p){return detail::postBody(Type::Deliver,p);}
 namespace detail {
@@ -541,9 +547,18 @@ inline Error parse(const uint8_t* b,size_t n,Message& m){
     case Type::Join:{
         if(!exact(JoinSize))return Error::Length;
         auto& j=m.join;j.player=get(b+8,8);j.owner=get(b+16,8);j.fight=uint32_t(get(b+24,4));
-        if(get(b+29,3))return Error::Reserved;
+        if(b[29]>1||get(b+30,2))return Error::Reserved;
+        j.takeover=b[29]!=0;
         if(!j.player||!j.owner||!j.fight||(b[28]!=uint8_t(JoinOp::Join)&&b[28]!=uint8_t(JoinOp::Leave)))return Error::Range;
         j.op=JoinOp(b[28]);return Error::None;}
+    case Type::Transfer:{
+        if(n<60||n>1136)return Error::Length;
+        auto& t=m.transfer;t.owner=get(b+8,8);t.previous=get(b+44,8);t.fight=uint32_t(get(b+52,4));
+        if(b[20]||get(b+58,2))return Error::Reserved;
+        if(!t.owner||!t.previous||!t.fight)return Error::Range;
+        if(n!=60+get(b+56,2))return Error::Length;
+        auto e=fightOf(b,t.info);if(e!=Error::None)return e;
+        t.state.assign(b+60,b+n);return Error::None;}
     case Type::Status:{
         if(!exact(StatusSize))return Error::Length;
         auto& s=m.status;s.owner=get(b+8,8);s.fight=uint32_t(get(b+16,4));

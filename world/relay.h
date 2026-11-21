@@ -38,7 +38,7 @@
 // source of every DELIVER is the relay's record of the sender. One role at a time: an owner joins nothing, and a
 // visitor who opens a fight of his own leaves the one he visits. The visitors are released (STATUS) when the owner
 // closes the fight, opens another, leaves, restarts or keeps nothing for `fightSilentMs`, and a visitor when he goes
-// more than FightMarginMetres beyond the radius. A linked server's player neither owns nor visits a fight.
+// more than FightMarginMetres beyond the radius. Linked fights are opt-in on both ends; the original relay coordinates them and any ownership hand-off.
 //
 // Bug marks (README.md, "Bug marks"; core/broadcast.h types 17, 18): a broadcast player's F2 mark (MARK) is written to
 // the server's log, "bugmark <n> from <relay id> (<name>) at <UTC ms>", and passed on (MARKED, with the relay's record of
@@ -98,6 +98,7 @@ struct RelayLink {
     RelayAddress peer;      // the other server's relay; ip 0: learned from its first HELLO with the right tag
     uint32_t budget=250000; // bytes a second sent to it (2000..100000000; a second's worth can be saved up)
     size_t players=64;      // players sent to it, and taken from it, at most (1..1024)
+    bool fights=false; // fight channel across this link, default off on both ends
     bool signals=false;     // pings and likes of the players sent each way (README.md, "Pings and likes across a link"); both sides must say yes
 };
 struct RelayLinkStats {
@@ -235,6 +236,8 @@ private:
         struct Hosted {bool on=false; ds::broadcast::FightInfo info; uint64_t keptAt=0; std::set<uint64_t> visitors;
             uint32_t version=0; ds::relay::Buffer state; std::map<uint64_t,uint32_t> reports; std::map<uint64_t,uint64_t> offeredAt;};
         Hosted fight; uint64_t visits=0;
+        bool takeover=false; size_t fightRoute=0; // local participant's coordinating link (0: this relay)
+        std::set<uint32_t> retiredFights; ds::relay::Buffer election; uint64_t electionAt=0;
         std::deque<uint64_t> marks;   // when his bug marks were taken (the last hour)
         std::deque<uint64_t> signals; // when his pings and likes were taken (the last minute)
         bool steered=false; uint64_t steerAt=0;   // when his last STEER was taken
@@ -255,6 +258,7 @@ private:
         std::map<uint64_t,Export> exported; bool presentDue=false;
         double tokens=0; uint64_t bucketAt=0; ds::relay::Buffer batch; uint64_t batchSince=0;
         // In: its players held here, by their id there.
+        std::map<uint64_t,uint64_t> fightRemote;
         std::map<uint64_t,uint64_t> remote; world::presence::Assembly<world::presence::Present> presentIn;
         RelayLinkStats stats,reported;
     };
@@ -287,6 +291,7 @@ private:
     void linkFetchFrom(Link&,Player&,uint64_t now);
     uint64_t localId(Link&,uint64_t theirs) const;
     std::string linkName(const Link&,const uint8_t* blob,size_t size,const std::string& nickname) const;
+    std::map<uint64_t,std::pair<size_t,uint64_t>> fightNames_; // names of departed election participants
     // Fights (relay.cpp, "Fights with visitors").
     void fight(Player&,const ds::broadcast::Fight&,uint64_t now);
     void join(Player&,const ds::broadcast::Join&);
@@ -299,6 +304,12 @@ private:
     void fightStatus(const Player& to,uint64_t owner,uint32_t fight,ds::broadcast::FightStatus,size_t visitors);
     void deliver(const Player& to,uint64_t source,uint64_t owner,uint32_t fight,uint32_t version,const uint8_t*,size_t);
     void fightTick(uint64_t now);
+    bool handoff(Player&);
+    bool fightCompatible(const Player&,const Player&) const;
+    void fightSend(const Player&,const ds::relay::Buffer&);
+    void fightAnnounce(Player&);
+    void linkFightSend(Link&,uint64_t target,ds::relay::Buffer);
+    void linkFight(Link&,const uint8_t*,size_t,uint64_t now);
     void mark(Player&,const ds::broadcast::Mark&,uint64_t now);
     void signal(Player&,const ds::broadcast::Signal&,uint64_t now);
     void steer(Player&,const ds::broadcast::Steer&,size_t bytes,uint64_t now);
