@@ -31,7 +31,7 @@ namespace mod::deathpose {
 constexpr uint64_t CollapseDelayMs=300;
 constexpr uint64_t CollapseMs=1200;
 constexpr uint64_t RespawnHideMs=500;
-constexpr uint64_t SeenRecentMs=5000;   // a private-room death starts at a sighting at most this old
+constexpr uint64_t SeenRecentMs=10000;  // a private-room death starts at a sighting at most this old (a long fall)
 constexpr double NearMetres=10;         // horizontal: his presence's spot is used when this near the last sighting
 enum class Stage:uint8_t {Alive,Collapsing,Lying,HiddenDead,Respawning};
 inline const char* stageName(Stage s){
