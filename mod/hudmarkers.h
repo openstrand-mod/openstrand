@@ -61,9 +61,29 @@ private:
 // the default distance, 0xb3 is the MULE odradek's marker.)
 constexpr uint8_t NoIcon=0,DefaultIconSource=NoIcon,LastKind=0xc2;
 constexpr size_t HudSlots=256,MaxLayers=16;constexpr uint8_t SlotAssigned=2;
-// A record of the mod's: a far player's mark (marks() ids, 0x4855...) or a ping (grouppings::markId, 0x5047...). Both
-// sets use the same kind, so a ping is restyled like a far player (one look for the mod's markers).
-inline bool ownId(uint64_t id){const uint64_t tag=id>>48;return tag==0x4855||tag==0x5047;}
+// --- A player near who needs help (groupsignals.h helpMarks; a third set, attachHelp) ---
+// Same kind 0x98 (any distance, pinned to the screen's edge), restyled always, whatever the icon source, with the icon
+// of his state: kind 0x95 MuleFaintIcon (DSUIMarkerHUDIconResource +0x4c8) while he is down, 0x96 MuleRestrainedIcon
+// (+0x4d0) while BTs hold him (game_offsets.md, "Markers on a player who is down or caught"). Ids: a tag per state
+// ("HD", "HC") and 48 bits of the player id, so a state change is a new record and the game assigns its slot again.
+constexpr uint64_t HelpDownTag=0x4844,HelpCaughtTag=0x4843;
+constexpr uint8_t DownIcon=0x95,CaughtIcon=0x96;
+inline uint64_t helpId(uint64_t player,bool caught){
+    uint64_t h=1469598103934665603ull;for(unsigned i=0;i<8;++i){h^=uint8_t(player>>(8*i));h*=1099511628211ull;}
+    return ((caught?HelpCaughtTag:HelpDownTag)<<48)|(h&0xffffffffffffull);
+}
+// A record of the mod's: a far player's mark (marks() ids, 0x4855...), a ping (grouppings::markId, 0x5047...) or a
+// player who needs help (helpId). All use the same kind; far players and pings share one look (the icon source), each
+// help mark has its state's.
+inline bool ownId(uint64_t id){const uint64_t tag=id>>48;return tag==0x4855||tag==0x5047||tag==HelpDownTag||tag==HelpCaughtTag;}
+// The kind whose icon a slot of the mod's shows: a help mark its state's, the others the source (NoIcon: the mark's own).
+inline uint8_t lookOf(uint64_t id,uint8_t mark,uint8_t source){
+#ifndef MUTANT_HUDMARKERS_HELP_LOOK
+    if((id>>48)==HelpDownTag)return DownIcon;
+    if((id>>48)==HelpCaughtTag)return CaughtIcon;
+#endif
+    return source==0?mark:source;
+}
 // The kind whose item the HUD's scale reads as well for a slot of this kind (0x3089aa0: kinds 9..0x2d, unchecked);
 // the kind itself for the others.
 uint8_t scaleAlias(uint8_t kind);
@@ -95,6 +115,14 @@ std::vector<std::string> iconTable(const Read&,uint64_t icons);
 constexpr double NameHeight=2.1;constexpr size_t MaxFarNames=3;
 struct FarName {uint64_t key=0;std::array<double,3> at{};std::u16string name;uint64_t player=0;};
 std::vector<FarName> farNames(const mapicons::Board::Picture&,const std::vector<Mark>&,size_t most);
+// --- The camera the HUD projects with (grouppings.h: a ping where the player looks) ---
+// The marker HUD projects each record with 0x329dd60(out, menu, point), menu = *(L+0x18); its first call 0x3703ab0(menu,
+// &camera) fills the camera the HUD draws with: its place at +0 (3 x f64, game axes), its rotation at +0x18 (3 x 3 f32,
+// rows), near, far and the lens at +0x40..+0x58 (game_offsets.md, "Where the player looks"). While wanted, the hook
+// makes that same call once a frame, in the HUD's own job before the game's, and publishes the place and rotation.
+struct Camera {std::array<double,3> at{};std::array<float,9> rot{};uint64_t frame=0;};
+void wantCamera(bool);
+bool camera(Camera&);   // the latest the hook read since it was last wanted; false: none
 struct Stats {uint64_t frames=0,added=0,kept=0,restyled=0;};   // kept: records the HUD's list took (the adder drops one beyond its kind's distance)
 // Windows: the HUD's sort call through the mod (every byte checked first, nothing changed on a mismatch). Throws when
 // it cannot. board lives as long as the process. Game thread.
@@ -102,6 +130,9 @@ void install(discovery::Sampler&,const Board&);
 // A second set (grouppings.h: the pings of the players near, each for a short time), added after the first with the same
 // kind; its ids carry a tag of their own. May be given before or after install. pings lives as long as the process.
 void attach(const Board& pings);
+// A third set (groupsignals::helpMarks: the players near who are down or caught), added after the pings with the same
+// kind and restyled with their states' icons from the first frame. May be given before or after install.
+void attachHelp(const Board& help);
 void setKind(uint8_t);   // only a safe kind is taken
 bool setIconSource(uint8_t);   // NoIcon or a safe source; anything else is refused (false)
 uint8_t iconSource();

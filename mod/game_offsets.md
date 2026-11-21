@@ -7974,3 +7974,83 @@ outlines/shadows for light scenes, colour changes while a label stays selected,
 and colour propagation across linked servers. No speculative markup or memory
 writes were added. The palette's black/white contrast is tested numerically;
 actual scene readability still needs live checks after native rendering exists.
+## Markers on a player who is down or caught (static, 2026-11-21, nothing called)
+
+The HUD icon resource `DSUIMarkerHUDIconResource` (reflected members read from the pinned executable, offsets from the
+object): kind `k` has its item at `+0x20+8*k` (as "HUD markers: the icon a slot shows" above). Among them, `+0x4b8`
+MuleDeadIcon (kind `0x93`), `+0x4c0` MuleSleepingIcon (`0x94`), **`+0x4c8` MuleFaintIcon (`0x95`)**, **`+0x4d0`
+MuleRestrainedIcon (`0x96`)**, `+0x4d8` MuleCDTIcon (`0x97`), `+0x4e0` MuleLastKnownIcon (`0x98`), `+0x610`
+LifeGaugeIcon (`0xbe`). Kinds `0x95` and `0x96` are outside the scale alias table (`0x3089bf8`, kinds 9..`0x2d`), so a
+slot restyled with either reads its own item only.
+
+What the mod does (`groupsignals.h` `helpMarks`, `hudmarkers.h` `attachHelp`): each other player shown within 300 m
+whose presence says Down (else Caught) gets a record of kind `0x98` (any distance, pinned to the screen's edge) at his
+place, as a third set on the HUD markers' hook, id tag `0x4844` (down) or `0x4843` (caught); the hook restyles those
+slots with `0x95` or `0x96`'s textures through the game's own assignment `0x3091090`, as it does for the far players'
+icon source, whatever that source is. A state change is a new id, so the game reassigns the slot and the mod restyles it
+with the new state's icon; the record is gone the tick the flag is. Unknown until live: what MuleFaintIcon and
+MuleRestrainedIcon look like and whether their textures are loaded outside a MULE camp (the restyle leaves the slot with
+`0x98`'s icon when the item or its textures are missing).
+
+## Where the player looks (static, 2026-11-21, nothing called)
+
+The marker HUD's update `0x3096960` (`r12` = the logic `L`, `mov r12,rcx` at `0x3096989`) projects each record with
+`0x329dd60(out, *(L+0x18), point)` (`0x3096dcf` loads the menu from `L+0x18`). The projector's first call is
+`0x3703ab0(menu, &camera)` (its only caller, `0x329dd98`): `camera = *(*(*(menu+8)+0xd0)+0x20)` (each tested for null,
+false then), whose virtual `+0x98` returns a world transform; `0x3703ab0` copies its place (3 x f64, game axes) to `+0`,
+its 3 x 3 rotation (f32) to `+0x18`, and the camera's `+0x40..+0x58` (near 1.0, far 8192 and the lens, from the defaults
+`0x1932850` sets) to the same offsets, and returns true. `0x1e06150` then builds the view and projection from that block
+(`0x19378d0`, `0x1938320`). So the HUD's own camera is readable with the HUD's own call in the HUD's own job. Which
+rotation row is the view direction was not worked out from `0x19378d0`; the mod does not assume it (below).
+
+No ray cast or terrain-height query was found in the records above, and none was looked for further: an aimed ping uses
+the porter's ground height.
+
+What the mod does (`grouppings.h` `PingPress`, `aim`; `hudmarkers.h` `wantCamera`, `camera`): while the ping key is held,
+the HUD hook calls `0x3703ab0(*(L+0x18), buffer)` once a frame before the game's own projection (bytes checked at install;
+without them the HUD works and an aimed ping is sent where the porter stands) and publishes place and rotation. At 0.5 s
+the mod takes the row, of either sign, that points most nearly from the camera at the porter (a third-person camera looks
+at him; within 45 degrees, else no aim), follows it to the plane of the porter's feet, and sends the ping there; when the
+ray points level or up, or lands beyond 290 m (the server takes a ping's place within 300 m of where it has the sender),
+the place is 290 m along the ray's heading at his height. The log names the row used (`camera row N`): a live run shows
+which row the game uses.
+
+## Handing equipment over (static, 2026-11-21, nothing called)
+
+Reflected enums (descriptor `-1`, kind 3, u16 count at `+8`, values at `+0x18`, 0x28 bytes each):
+- `EDSBaggage2Category` (`0x4c31608`): 0 Private, 1 SamMission, 2 SimpleMission, 3 OnlineMission, 4 Mule,
+  5 FriendlyMule, 6 Discarded, 7 DynamicOffline, 8 BossBattle, 9 BossBattle640, 10 DynamicOffline640, 11 Reward,
+  12 EnemyDeadbody, 13 OnlineTrash, 14 Cart, 15 DummyBaggage, 16 SpawnFromMule, 17 HalfLifeCube, 18 FiringRange. The
+  record byte `+20` the mod calls the kind fits this: 7 on crates `CreateBaggage` makes, 0 on the porter's equipped gear
+  (live 2026-11-07); read as the category from now on (not confirmed by a write).
+- `EDSBaggage2Type` (`0x4c31508`): 0 Normal, 1 MainWeapon, 2 SubWeapon, 3 Item, 4 Cart, 5 Body.
+- `EDSGameBaggageListItem_BaggageCaseType` (`0x4de8a60`): 0 Normal, 1 LiquidOnly, **2 Weapon**, 3 Item, 4 Equipment,
+  5 BBPod, 6 BodyBag, 7 Dummy, 8 Handcuffs, 9 Material, 10 Cart, **11 ConstractionMachine** (the PCC), **12 Ladder**,
+  13 Delicate, **14 Rope**, 15 Vehicle, 16 LivingThing, 17 SmallDelicate, 18 ToxicGas.
+- `EDSGameBaggageListItem_ContentsType` (`0x4de8bd0`): 0 Commodity, 1 Weapon, 2 Equipment, 3 Special, 4 RawMaterial.
+- `EDSGameBaggageListItem_BaggageAttribute` (`0x4de8a20`): 0 Locked, 1 Personal, 2 Dummy, 3 Discarded, 4 DummyBaggage,
+  5 NonBaggage.
+
+`DSGameBaggageListItem` (0x70 bytes; the record's `+28`): `+0x3a` AttributeOfBaggage, **`+0x3b` TypeOfCase**, `+0x3c`
+TypeOfContentsDamage, `+0x3d` TypeOfContents, `+0x3e` TypeOfVolume, `+0x40` Contents, `+0x48` Amount, `+0x4c` SubAmount,
+`+0x50` Weight, `+0x54`/`+0x58` durability of contents and case, `+0x5c`/`+0x60` their initial values, `+0x64` MissionId,
+`+0x68` Rarity.
+
+The taker's side makes the item the way an ordinary case is made: `CreateBaggage` (`0x2cd6b20`) queues a kind-4 request
+(item hash at `+4`, transform) on the manager; the queue loop (`0x2c95540`) builds a creation block with the hash at
+`+0x48` and calls `0x2c470e0`, which tests only that the hash is not -1 and a manager flag, copies the block into a new
+record (`0x2c207f0`, a plain copy, no list-item read), takes a slot (`0x2c4dde0`) and inserts it (`0x2c2ac30`). Nothing on
+that path reads the item's case or contents type, so a weapon's, a PCC's, a ladder's or an anchor's hash is made like a
+crate's (statically; the record's category and what the game draws for it are for a live run). The giver's side is the
+ordinary `DeleteBaggage` on the record offered (location byte 2 is accepted, above).
+
+What the mod does (`handover.h`): besides ordinary cargo (kind 7), the porter's own gear (kind 0) whose case type is
+Weapon, ConstractionMachine, Ladder or Rope may be handed over, only from a cargo slot the carrier chain names that is not a
+hand (slots 1..5, 8, 9: back, arms, waist, carriers; a weapon in slots 10..12, the weapon slots, is not cargo); only that
+record is taken out (after a restart of the giver's mod the record is not known, and the hand-over ends with the gear kept).
+Refused, with the existing refusal line: Item (3) and Equipment (4) case types and any other gear (boots, suits, gloves,
+masks are worn; an item's or equipment's use after a remake is not known), gear in a hand, gear when the carrier chain is
+not readable, an order's case. What the taker gets is a new item of that kind with the list's initial values (durability,
+ammunition): the giver's wear and remaining ammunition do not travel. Unknown until live: whether a weapon or a PCC made
+by `CreateBaggage` is usable when picked up, whether the game counts a Private record taken out by `DeleteBaggage` as
+lost equipment anywhere, and the category the made record gets.

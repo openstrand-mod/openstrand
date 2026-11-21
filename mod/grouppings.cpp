@@ -83,4 +83,53 @@ std::u16string pingLine(const std::string& name,double metres){
     if(metres>=1000)d.insert(d.size()-4,".");   // tenths of a kilometre
     return n+u" pinged a place "+std::u16string(d.begin(),d.end())+u" away.";
 }
+PingPress::Kind PingPress::fire(Kind k,uint64_t now){
+    fired_=true;
+    if(ever_&&now-last_<CooldownMs)return Kind::None;
+    ever_=true;last_=now;return k;
+}
+PingPress::Kind PingPress::tick(bool down,uint64_t now){
+    if(down&&!down_){down_=true;fired_=false;since_=now;return Kind::None;}
+    if(!down&&down_){down_=false;
+#ifndef MUTANT_GROUPPINGS_HOLD
+        if(!fired_)return fire(Kind::Here,now);
+#else
+        if(!fired_)return fire(Kind::Aimed,now);
+#endif
+        return Kind::None;}
+    if(down&&!fired_&&now-since_>=AimHoldMs)return fire(Kind::Aimed,now);
+    return Kind::None;
+}
+std::optional<Aim> aim(const std::array<double,3>& camera,const std::array<float,9>& rows,const std::array<double,3>& porter,double reach){
+    for(double c:camera)if(!std::isfinite(c))return std::nullopt;
+    for(double c:porter)if(!std::isfinite(c))return std::nullopt;
+    std::array<std::array<double,3>,3> r{};
+    for(int i=0;i<3;++i){double n=0;
+        for(int j=0;j<3;++j){const double v=rows[size_t(3*i+j)];if(!std::isfinite(v))return std::nullopt;r[size_t(i)][size_t(j)]=v;n+=v*v;}
+        if(n<0.81||n>1.21)return std::nullopt;}
+    std::array<double,3> to{porter[0]-camera[0],porter[1]-camera[1],porter[2]-camera[2]};
+    const double d=std::sqrt(to[0]*to[0]+to[1]*to[1]+to[2]*to[2]);
+    if(!(d>=0.3&&d<=50))return std::nullopt;
+    for(auto& v:to)v/=d;
+    Aim a;double best=-2;std::array<double,3> f{};
+    for(int i=0;i<3;++i){
+        double dot=0;for(int j=0;j<3;++j)dot+=r[size_t(i)][size_t(j)]*to[size_t(j)];
+#ifdef MUTANT_GROUPPINGS_AIM_AXIS
+        if(i!=1)continue;   // the mutant: the second row is taken as forward, whatever the camera
+#endif
+        for(int s:{1,-1})if(s*dot>best){best=s*dot;a.axis=s*(i+1);for(int j=0;j<3;++j)f[size_t(j)]=s*r[size_t(i)][size_t(j)];}}
+    if(best<0.7)return std::nullopt;   // 45 degrees
+    auto from=[&](const std::array<double,3>& p){const double x=p[0]-porter[0],y=p[1]-porter[1];return std::sqrt(x*x+y*y);};
+    if(f[2]<-1e-3){
+        const double t=(porter[2]-camera[2])/f[2];
+        if(t>0){std::array<double,3> p{camera[0]+t*f[0],camera[1]+t*f[1],porter[2]};
+#ifndef MUTANT_GROUPPINGS_AIM_REACH
+            if(from(p)<=reach)
+#endif
+            {a.at=p;a.metres=from(p);return a;}}}
+    const double h=std::sqrt(f[0]*f[0]+f[1]*f[1]);
+    if(h<1e-3)return std::nullopt;
+    a.at={porter[0]+reach*f[0]/h,porter[1]+reach*f[1]/h,porter[2]};a.clamped=true;a.metres=reach;
+    return a;
+}
 }

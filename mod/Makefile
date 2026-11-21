@@ -272,7 +272,7 @@ build/help-test: help_test.cpp help.cpp help.h discovery.cpp | build
 	$(CXX) $(FLAGS) help_test.cpp help.cpp discovery.cpp -o $@
 # Cargo handed to another player (handover.h), against the server's own decisions (../world/handover.h).
 HANDOVER_SRC = handover_test.cpp handover.cpp nametag.cpp carry_visual.cpp discovery.cpp ../core/core.cpp
-HANDOVER_MUTANTS = HANDOVER_ORDER HANDOVER_REACH HANDOVER_KEEP_VOID HANDOVER_RELEASE_EARLY HANDOVER_RECEIVED_BLIND HANDOVER_GIVE_AGAIN
+HANDOVER_MUTANTS = HANDOVER_ORDER HANDOVER_REACH HANDOVER_KEEP_VOID HANDOVER_RELEASE_EARLY HANDOVER_RECEIVED_BLIND HANDOVER_GIVE_AGAIN HANDOVER_EQUIPMENT_ANY HANDOVER_EQUIPMENT_HAND HANDOVER_GEAR_OTHER HANDOVER_GEAR_ADOPTED
 build/handover-test: $(HANDOVER_SRC) handover.h ../world/handover.h ../world/json.h cargo.h carry_visual.h nametag.h | build
 	$(CXX) $(FLAGS) -pthread $(HANDOVER_SRC) -o $@
 # Lost cargo notices (lostcargo.h): the server's answer, the lines, the reader; three mutants.
@@ -305,6 +305,8 @@ build/groupweather-test: groupweather_test.cpp groupweather.cpp groupweather.h |
 	$(CXX) $(FLAGS) groupweather_test.cpp groupweather.cpp -o $@
 build/rescue-test: rescue_test.cpp rescue.cpp rescue.h vitals.cpp vitals.h nametag.cpp nametag.h discovery.cpp ../core/core.cpp | build
 	$(CXX) $(FLAGS) rescue_test.cpp rescue.cpp vitals.cpp nametag.cpp discovery.cpp ../core/core.cpp -o $@
+GROUPPINGS_SRC = grouppings_test.cpp grouppings.cpp hudmarkers.cpp likes.cpp nametag.cpp mapicons.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp ../core/core.cpp
+HUDMARKERS_SRC = hudmarkers_test.cpp hudmarkers.cpp mapicons.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp
 build/grouppings-test: grouppings_test.cpp grouppings.cpp grouppings.h hudmarkers.cpp hudmarkers.h likes.cpp likes.h nametag.cpp nametag.h mapicons.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp ../core/core.cpp | build
 	$(CXX) $(FLAGS) -pthread grouppings_test.cpp grouppings.cpp hudmarkers.cpp likes.cpp nametag.cpp mapicons.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp ../core/core.cpp -o $@
 build/hudmarkers-test: hudmarkers_test.cpp hudmarkers.cpp hudmarkers.h mapicons.cpp mapicons.h serverinfo.cpp playerstats.cpp serverinfo.h playerstats.h dialog.cpp dialog.h ../world/json.h discovery.cpp | build
@@ -424,8 +426,8 @@ build/together-test: $(TOGETHER_SRC) together.h orders.h nametag.h ../world/json
 	$(CXX) $(FLAGS) $(TOGETHER_SRC) -o $@
 # Signals in group play (groupsignals.h): the gauges in presence, the lines and voices of the players near, the tags.
 GROUPSIGNALS_SRC = groupsignals_test.cpp groupsignals.cpp signals.cpp discovery.cpp ../core/core.cpp
-GROUPSIGNALS_MUTANTS = GROUPSIGNALS_NOTHING GROUPSIGNALS_HOLD GROUPSIGNALS_STEP GROUPSIGNALS_RATE GROUPSIGNALS_RATE_LIMIT GROUPSIGNALS_ECHO GROUPSIGNALS_RANGE GROUPSIGNALS_HIDDEN GROUPSIGNALS_UNPAIRED GROUPSIGNALS_FREE_DOWN GROUPSIGNALS_CALL_GAP GROUPSIGNALS_SHOUT_RANGE GROUPSIGNALS_FORGET
-build/groupsignals-test: $(GROUPSIGNALS_SRC) groupsignals.h signals.h notice.h testmode.h | build
+GROUPSIGNALS_MUTANTS = GROUPSIGNALS_NOTHING GROUPSIGNALS_HOLD GROUPSIGNALS_STEP GROUPSIGNALS_RATE GROUPSIGNALS_RATE_LIMIT GROUPSIGNALS_ECHO GROUPSIGNALS_RANGE GROUPSIGNALS_HIDDEN GROUPSIGNALS_UNPAIRED GROUPSIGNALS_FREE_DOWN GROUPSIGNALS_CALL_GAP GROUPSIGNALS_SHOUT_RANGE GROUPSIGNALS_FORGET GROUPSIGNALS_HELP_HIDDEN GROUPSIGNALS_HELP_STAYS GROUPSIGNALS_HELP_LOOK
+build/groupsignals-test: $(GROUPSIGNALS_SRC) groupsignals.h signals.h notice.h testmode.h hudmarkers.h | build
 	$(CXX) $(FLAGS) $(GROUPSIGNALS_SRC) -o $@
 # The player list and the watch in group play (roster.h): rows, words, picking, the list's ticks.
 ROSTER_SRC = roster_test.cpp roster.cpp
@@ -568,9 +570,11 @@ game-thread-test: build/quickchat-test build/carryplayer-test build/roster-test 
 	./build/quickchat-test
 	./build/mapicons-test
 	./build/hudmarkers-test
+	python3 -B mutants.py --sources "$(HUDMARKERS_SRC)" --prefix build/mutant-hudmarkers- HUDMARKERS_HELP_LOOK && echo KILLED 1 HUD markers mutant
 	./build/grouppings-test
+	python3 -B mutants.py --sources "$(GROUPPINGS_SRC)" --prefix build/mutant-grouppings- GROUPPINGS_HOLD GROUPPINGS_AIM_AXIS GROUPPINGS_AIM_REACH && echo KILLED 3 aimed ping mutants
 	./build/groupsignals-test
-	python3 -B mutants.py --sources "$(GROUPSIGNALS_SRC)" --prefix build/mutant-groupsignals- $(GROUPSIGNALS_MUTANTS) && echo KILLED 13 group signals mutants
+	python3 -B mutants.py --sources "$(GROUPSIGNALS_SRC)" --prefix build/mutant-groupsignals- $(GROUPSIGNALS_MUTANTS) && echo KILLED 16 group signals mutants
 	./build/rescue-test
 	./build/groupmarkers-test
 	./build/groupscan-test
@@ -590,7 +594,7 @@ game-thread-test: build/quickchat-test build/carryplayer-test build/roster-test 
 	./build/othervehicles-test
 	./build/groupcargo-test
 	./build/handover-test
-	python3 -B mutants.py --sources "$(HANDOVER_SRC)" --prefix build/mutant-handover- $(HANDOVER_MUTANTS) && echo KILLED 6 handover mutants
+	python3 -B mutants.py --sources "$(HANDOVER_SRC)" --prefix build/mutant-handover- $(HANDOVER_MUTANTS) && echo KILLED 10 handover mutants
 	$(MAKE) lostcargo-test
 	./build/structure-social-test
 	./build/parked-test

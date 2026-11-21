@@ -1257,8 +1257,24 @@ struct Runtime final:ds::Transport {
     // player within 25 m a like. The others' pings are HUD marks for 30 s (tickHudMarkers) and a line in the info log
     // naming the sender; a like for this porter is given the game's way, as the partner's (likes.h).
     mod::grouppings::Pings groupPings;mod::grouppings::LikeGate groupLikeGate;mod::grouppings::Serials groupSerials{1};
-    mod::marker::KeyEdge groupPingEdge,groupLikeEdge;mod::likes::Sender groupLikeTx;bool groupPingsNoted=false;size_t pingMarksNoted=0;
-    std::vector<mod::colours::Text> pingLines;uint64_t groupPingsSent=0,groupPingsShown=0,groupLikesSent=0,groupLikesGiven=0;
+    mod::grouppings::PingPress groupPingPress;mod::marker::KeyEdge groupLikeEdge;mod::likes::Sender groupLikeTx;bool groupPingsNoted=false;size_t pingMarksNoted=0;
+    std::vector<mod::colours::Text> pingLines;uint64_t groupPingsSent=0,groupPingsShown=0,groupLikesSent=0,groupLikesGiven=0,groupPingsAimed=0;
+#ifdef MOD_FAKE_NETWORK
+    std::optional<mod::hudmarkers::Camera> fakeCamera;   // mod_test_set_camera: the camera the fake HUD projects with
+#endif
+    // Where the player looks (game axes), for a held ping key: the HUD's camera (hudmarkers.h), or the fake world's.
+    std::optional<mod::grouppings::Aim> aimNow(const std::array<double,3>& porter,std::string& why){
+        mod::hudmarkers::Camera c;
+#ifndef MOD_FAKE_NETWORK
+        if(!mod::hudmarkers::camera(c)){why="no camera read (HUD markers not on, or its camera call not found)";return std::nullopt;}
+#else
+        if(!fakeCamera){why="no camera read";return std::nullopt;}
+        c=*fakeCamera;
+#endif
+        auto a=mod::grouppings::aim(c.at,c.rot,porter);
+        if(!a){std::ostringstream o;o<<"the camera at "<<c.at[0]<<","<<c.at[1]<<","<<c.at[2]<<" does not look at the porter";why=o.str();}
+        return a;
+    }
     bool groupLikesReady(){
 #ifndef MOD_FAKE_NETWORK
         if(!likesTried){
@@ -1275,7 +1291,7 @@ struct Runtime final:ds::Transport {
         if(!config.groupPings||!crowd)return;
         auto& client=crowd->client();
         if(!groupPingsNoted){groupPingsNoted=true;groupSerials=mod::grouppings::Serials(uint32_t(nonce()));
-            note("PINGS on (group play): B pings where this porter stands, L likes the nearest player within 25 m\n");}
+            note("PINGS on (group play): B pings where this porter stands, B held (0.5 s) where the player looks, L likes the nearest player within 25 m\n");}
         const bool play=cache.available&&!cache.gated&&!inEvent;
         // The game's likes are found in the background as soon as this porter is in play, not when the first like
         // arrives: that like would be dropped while the search runs, and with no other like nothing collected the result.
@@ -1300,11 +1316,21 @@ struct Runtime final:ds::Transport {
         }
         const bool keys=play&&here.has_value();
 #ifndef MOD_MUTANT_PINGS_GROUP
-        if(groupPingEdge.pressed(keys&&keyFree(mod::grouppings::PingKey)&&modKey(mod::grouppings::PingKey),now)){
+        // B: a tap pings where this porter stands, a hold (0.5 s) where the player looks (grouppings.h PingPress, aim).
+        const auto press=groupPingPress.tick(keys&&keyFree(mod::grouppings::PingKey)&&modKey(mod::grouppings::PingKey),now);
+        mod::hudmarkers::wantCamera(groupPingPress.holding());   // the HUD's job reads its camera while the key is held
+        if(press!=mod::grouppings::PingPress::Kind::None){
+            std::array<double,3> place=*here;std::string how;bool aimed=false;   // the core's State axes (y up)
+            if(press==mod::grouppings::PingPress::Kind::Aimed){
+                std::string why;
+                if(auto a=aimNow(game(*here),why)){place=game(a->at);aimed=true;   // game -> State axes (the same swap)
+                    std::ostringstream o;o<<" (aimed: camera row "<<a->axis<<", "<<long(std::lround(a->metres))<<" m from the porter"<<(a->clamped?", at the limit":"")<<")";how=o.str();}
+                else how=" (aimed, but "+why+": where the porter stands)";}
             const uint32_t serial=groupSerials.next();
-            if(client.signal(ds::broadcast::SignalKind::Ping,serial,0,*here,now)){
-                ++groupPingsSent;groupPings.take(config.playerId,serial,game(*here),now);   // on his own HUD too
-                std::ostringstream o;o<<"PING sent at "<<(*here)[0]<<","<<(*here)[1]<<","<<(*here)[2]<<"\n";note(o.str().c_str());}
+            if(client.signal(ds::broadcast::SignalKind::Ping,serial,0,place,now)){
+                ++groupPingsSent;if(aimed)++groupPingsAimed;
+                groupPings.take(config.playerId,serial,game(place),now);   // on his own HUD too
+                std::ostringstream o;o<<"PING sent at "<<place[0]<<","<<place[1]<<","<<place[2]<<how<<"\n";note(o.str().c_str());}
             else note(client.online()?"PING not sent: at most one every 500 ms and 20 a minute\n":"PING not sent: offline\n");
         }
 #endif
@@ -1328,6 +1354,8 @@ struct Runtime final:ds::Transport {
     std::vector<mod::groupsignals::Line> groupSignalLines;std::deque<uint64_t> groupVoiced;
     std::map<uint64_t,std::u16string> groupTagLogged;   // each player's tag text as last logged (SIGNALS tag)
     bool groupSignalsNoted=false;uint64_t groupGaugesAt=0,groupSignalsTold=0,groupVoices=0;std::pair<uint8_t,uint8_t> groupGauges{255,255};
+    size_t helpMarksNoted=0;
+    static mod::hudmarkers::Board& helpBoard(){static mod::hudmarkers::Board b;return b;}   // read by the HUD's job for as long as the game runs
 #ifdef MOD_FAKE_NETWORK
     bool fakeVitalsSet=false,fakeCall=false;   // mod_test_set_vitals / mod_test_set_call: the porter's state for presence
     std::optional<std::array<double,3>> fakeCarryAt;   // group_carry: where the fake world's porter is held (game axes)
@@ -1368,9 +1396,15 @@ struct Runtime final:ds::Transport {
         std::optional<std::array<double,3>> here;if(cache.available)here=cache.local.position;   // the core's State axes
         std::vector<mod::groupsignals::Seen> seen;seen.reserve(othersShown.size());
         for(auto& o:othersShown){mod::groupsignals::Seen v;v.id=o.id;v.name=o.name.empty()?"player "+std::to_string(o.id):o.name;
-            const auto& st=o.render.state;v.flags=st.flags;v.shown=o.visible&&!(st.flags&ds::PrivateRoom);
+            const auto& st=o.render.state;v.flags=st.flags;v.shown=o.visible&&!(st.flags&ds::PrivateRoom);v.at={st.position[0],st.position[2],st.position[1]};   // game axes
             if(here){double d=0;for(int i=0;i<3;++i)d+=(st.position[i]-(*here)[i])*(st.position[i]-(*here)[i]);v.metres=std::sqrt(d);}
             seen.push_back(std::move(v));}
+        // The players near who are down or caught: a HUD marker on each while it lasts (tickHudMarkers draws the set).
+#ifndef MOD_MUTANT_SIGNALS_GROUP
+        {auto marks=mod::groupsignals::helpMarks(config.playerId,seen);
+         if(marks.size()!=helpMarksNoted){helpMarksNoted=marks.size();note(("SIGNALS help markers: "+std::to_string(marks.size())+"\n").c_str());}
+         helpBoard().publish(marks);}
+#endif
 #ifndef MOD_MUTANT_SIGNALS_GROUP
         auto step=groupWatch.tick(now,config.playerId,seen);
 #else
@@ -2204,6 +2238,7 @@ struct Runtime final:ds::Transport {
     std::function<void(uint32_t)> handRemove,handGive;std::function<void(uint32_t,const std::array<double,3>&)> handDrop;
 #ifdef MOD_FAKE_NETWORK
     std::vector<mod::cargo::Record> fakeHand;uint32_t fakeHandNext=200;   // the fake porter's load and what lies at his feet
+    std::map<uint32_t,uint8_t> fakeHandSlots;   // the slot of each record set with "@SLOT" (none: the carrier is not readable)
 #endif
     void tickGroupHandover(uint64_t now){
         if(!config.groupHandover||!crowd||!sampler)return;
@@ -2226,7 +2261,14 @@ struct Runtime final:ds::Transport {
             handDrop=[this](uint32_t hash,const std::array<double,3>& p){mod::puppet::Transform t;t.position=p;t.rotation={1,0,0,0,1,0,0,0,1};cargoCreate(hash,t);};
 #else
             handRecords=[this](bool){return fakeHand;};
-            handCarried=[]{return std::optional<std::vector<mod::carry::Item>>{};};
+            // The fake porter's carrier: what mod_test_hand_set put in a slot, in its order (the last on top), else nothing
+            // readable (the records alone, as before).
+            handCarried=[this]()->std::optional<std::vector<mod::carry::Item>>{
+                if(fakeHandSlots.empty())return std::nullopt;
+                std::vector<mod::carry::Item> v;uint8_t level=0;
+                for(auto& x:fakeHand){if(mod::cargo::location(x)!=mod::cargo::OnPorter)continue;auto s=fakeHandSlots.find(x.index);
+                    mod::carry::Item i;i.hash=x.hash;i.index=x.index;i.slot=s==fakeHandSlots.end()?1:s->second;i.level=level++;v.push_back(i);}
+                return v;};
             handRemove=[this](uint32_t index){for(auto it=fakeHand.begin();it!=fakeHand.end();++it)if(it->index==index){fakeHand.erase(it);break;}};
             handGive=[this](uint32_t hash){mod::cargo::Record r;r.index=fakeHandNext++;r.hash=hash;r.state=uint32_t(mod::cargo::OnPorter)<<8|mod::cargo::SharedKind;fakeHand.push_back(r);};
             handDrop=[this](uint32_t hash,const std::array<double,3>& p){mod::cargo::Record r;r.index=fakeHandNext++;r.hash=hash;r.position=p;r.state=uint32_t(mod::cargo::InWorld)<<8|mod::cargo::SharedKind;fakeHand.push_back(r);};
@@ -2263,7 +2305,16 @@ struct Runtime final:ds::Transport {
         if(handPressed){
             std::vector<mod::handover::Near> nearby;
             for(auto& o:othersShown)nearby.push_back({o.id,game(o.render.state.position),o.visible,o.name});
-            handle(handDesk->press(mod::handover::choose(handCarried(),handSeen),mod::handover::nearest(here,nearby),here,int64_t(gameArea),now));}
+            // His own gear: its case type from the item's list entry (cargo.h), read now for the records on him.
+            auto records=handSeen;
+#ifndef MOD_FAKE_NETWORK
+            for(auto& r:records)if(mod::cargo::location(r)==mod::cargo::OnPorter&&mod::cargo::kind(r)==mod::cargo::PrivateKind&&r.def){
+                uint8_t c=0;if(sampler->read(r.def+mod::cargo::CaseTypeInItem,&c,1))r.caseType=c;}
+#endif
+            auto choice=mod::handover::choose(handCarried(),records);
+            if(choice.gear){uint8_t c=mod::cargo::NoCase;for(auto& r:records)if(r.index==choice.index)c=r.caseType;
+                note(("HANDOVER gear chosen: item "+std::to_string(choice.hash)+" record "+std::to_string(choice.index)+" case type "+std::to_string(c)+"\n").c_str());}
+            handle(handDesk->press(choice,mod::handover::nearest(here,nearby),here,int64_t(gameArea),now));}
         if(now-handReadAt<250)return;
         handReadAt=now;const bool full=!handFullAt||now-handFullAt>=4000;if(full)handFullAt=now;
         handSeen=handRecords(full);
@@ -2766,7 +2817,7 @@ struct Runtime final:ds::Transport {
             else if(verb=="at"){helpPage->close();helpPage->place=p;std::ostringstream o;o<<"HELP at "<<p.pivot<<" "<<p.x<<" "<<p.y<<"\n";note(o.str().c_str());}
             else if(verb=="show"||verb=="hide")helpHeld=verb=="show";
         }
-        mod::help::Facts f;f.ping=pingKey?pingKey:(config.groupPings&&crowd?mod::grouppings::PingKey:0);f.like=partnerMode()||(config.groupPings&&crowd);f.likeNear=!partnerMode()&&config.groupPings&&crowd;f.gestures=config.gestures;f.rescue=config.groupRescue&&crowd&&keyFree(mod::rescue::Key)?mod::rescue::Key:0;f.ride=ride?config.passengerKey:0;f.route=config.routeRecordKey;
+        mod::help::Facts f;f.ping=pingKey?pingKey:(config.groupPings&&crowd?mod::grouppings::PingKey:0);f.pingAim=!pingKey&&config.groupPings&&crowd;f.like=partnerMode()||(config.groupPings&&crowd);f.likeNear=!partnerMode()&&config.groupPings&&crowd;f.gestures=config.gestures;f.rescue=config.groupRescue&&crowd&&keyFree(mod::rescue::Key)?mod::rescue::Key:0;f.ride=ride?config.passengerKey:0;f.route=config.routeRecordKey;
         f.materials=config.testMode.on?config.testMode.materialsKey:0;f.story=config.storyResync!="off"?config.storyKey:0;f.debug=config.testMode.on&&debugMenu?mod::debugmenu::Key:0;f.server=infoScreen&&infoKeyFree()?mod::serverinfo::Key:0;f.chat=chatBox&&chatLink&&chatLink->counters().on&&keyFree(mod::chat::Key)?mod::chat::Key:0;
         f.quickChat=quickWheel&&chatLink&&chatLink->counters().on&&keyFree(mod::quickchat::Key)?mod::quickchat::Key:0;
         helpPage->tick(helpHeld||modKey(mod::help::Key),cache.available&&!cache.gated&&gameEvent&&!gameEvent(),f,now);
@@ -3223,13 +3274,13 @@ struct Runtime final:ds::Transport {
     bool hudHooked=false,hudFailed=false;uint64_t hudNotedAt=0,hudNotedFrames=0;size_t hudNames=0;std::vector<mod::hudmarkers::FarName> farNamesNow;
     static mod::hudmarkers::Board& pingBoard(){static mod::hudmarkers::Board b;return b;}   // read by the HUD's job for as long as the game runs
     void tickHudMarkers(uint64_t now){
-        const bool distant=config.playerHud&&mapBoard,pings=(config.groupPings||config.groupScan)&&crowd,watch=config.groupRoster&&crowd;   // the others' scans on the pings' set
+        const bool distant=config.playerHud&&mapBoard,pings=(config.groupPings||config.groupScan)&&crowd,watch=config.groupRoster&&crowd,help=config.groupSignals&&crowd;   // the others' scans on the pings' set
         if(!distant||!sampler||hudFailed)farNamesNow.clear();
-        if((!distant&&!pings&&!watch)||!sampler||hudFailed)return;
+        if((!distant&&!pings&&!watch&&!help)||!sampler||hudFailed)return;
         static mod::hudmarkers::Board board;   // the HUD's job reads it for as long as the game runs
         if(!hudHooked&&inWorldNow()){hudHooked=true;
 #ifndef MOD_FAKE_NETWORK
-            try{mod::hudmarkers::attach(pingBoard());mod::hudmarkers::install(*sampler,board);note("HUD markers on\n");}
+            try{mod::hudmarkers::attach(pingBoard());if(help)mod::hudmarkers::attachHelp(helpBoard());mod::hudmarkers::install(*sampler,board);note("HUD markers on\n");}
             catch(const std::exception& e){note((std::string("HUD markers unavailable: ")+e.what()+"\n").c_str());hudFailed=true;return;}
 #else
             note("HUD markers on\n");
@@ -6868,17 +6919,30 @@ MOD_API int mod_test_set_carry(const char* spec) {
     auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeCarried=*summary;return 1;
 }
 // The fake porter's load for cargo handed over: "hash[,hash...]" (a trailing "o": an order's case), "none" for nothing.
+// "hash gCASE" is his own gear (kind 0) of that case type; "@SLOT" after any item puts it in that carrier slot (then
+// the carrier is readable, the others in slot 1).
 MOD_API int mod_test_hand_set(const char* spec) {
     std::lock_guard<std::mutex> lock(lifecycle);if(!runtime||!spec)return 0;
-    std::vector<mod::cargo::Record> load;std::string all(spec);uint32_t index=1;
+    std::vector<mod::cargo::Record> load;std::map<uint32_t,uint8_t> slots;std::string all(spec);uint32_t index=1;
     if(all!="none"){std::istringstream in(all);std::string item;
         while(std::getline(in,item,',')){
             mod::cargo::Record x;x.index=index++;x.state=uint32_t(mod::cargo::OnPorter)<<8|mod::cargo::SharedKind;
-            if(!item.empty()&&item.back()=='o'){x.mission=77;item.pop_back();}
-            try{x.hash=uint32_t(std::stoul(item));}catch(const std::exception&){return 0;}
+            try{
+                if(auto at=item.find('@');at!=std::string::npos){slots[x.index]=uint8_t(std::stoul(item.substr(at+1)));item.resize(at);}
+                if(auto g=item.find('g');g!=std::string::npos){x.state=uint32_t(mod::cargo::OnPorter)<<8|mod::cargo::PrivateKind;x.caseType=uint8_t(std::stoul(item.substr(g+1)));item.resize(g);}
+                if(!item.empty()&&item.back()=='o'){x.mission=77;item.pop_back();}
+                x.hash=uint32_t(std::stoul(item));}catch(const std::exception&){return 0;}
             if(!x.hash)return 0;
             load.push_back(x);}}
-    auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeHand=load;return 1;
+    auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeHand=load;r.fakeHandSlots=slots;return 1;
+}
+// The camera the fake HUD projects with, for a held ping key: its place (game axes) and rotation (3 x 3, rows); a null
+// place: none.
+MOD_API int mod_test_set_camera(const double* at,const float* rows) {
+    std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;
+    auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    if(!at||!rows){r.fakeCamera.reset();return 1;}
+    mod::hudmarkers::Camera c;for(int i=0;i<3;++i)c.at[size_t(i)]=at[i];for(int i=0;i<9;++i)c.rot[size_t(i)]=rows[i];r.fakeCamera=c;return 1;
 }
 MOD_API void mod_test_set_pose(const double* position,const float* rotation,int menu) {
     std::lock_guard<std::mutex> lock(lifecycle);if(!runtime||!runtime->fake)return;
@@ -7094,12 +7158,16 @@ unsigned mod_status(char* out,unsigned cap) {
           <<",\"offer_old\":\""<<(r.strandPoller?r.strandPoller->offerOld():std::string())<<"\"}";}
         {mod::hudmarkers::Board::Picture hud;r.pingBoard().read(hud);
          o<<",\"group_pings\":{\"on\":"<<(r.config.groupPings&&r.crowd?"true":"false")<<",\"pings_sent\":"<<r.groupPingsSent<<",\"pings_shown\":"<<r.groupPingsShown
-          <<",\"likes_sent\":"<<r.groupLikesSent<<",\"likes_given\":"<<r.groupLikesGiven<<",\"hud\":[";
+          <<",\"likes_sent\":"<<r.groupLikesSent<<",\"likes_given\":"<<r.groupLikesGiven<<",\"aimed\":"<<r.groupPingsAimed<<",\"hud\":[";
          for(uint32_t i=0;i<hud.count;++i)o<<(i?",":"")<<"{\"id\":"<<hud.marks[i].id<<",\"at\":["<<hud.marks[i].x<<","<<hud.marks[i].y<<","<<hud.marks[i].z<<"]}";
          o<<"]}";}
         o<<",\"group_scan\":{\"on\":"<<(r.config.groupScan&&r.crowd?"true":"false")<<",\"sent\":"<<r.groupScansSent<<",\"told\":"<<r.groupScansTold
          <<",\"shown\":"<<(r.groupScans?r.groupScans->shown(mod::nowMs()):0)<<",\"hud_marks\":"<<r.scanMarksNoted
          <<",\"last_sent\":{\"bts\":"<<r.groupScanLast[0]<<",\"cargo\":"<<r.groupScanLast[1]<<",\"range\":"<<r.groupScanLast[2]<<"}}";
+        {mod::hudmarkers::Board::Picture help;r.helpBoard().read(help);
+         o<<",\"group_help\":[";
+         for(uint32_t i=0;i<help.count;++i)o<<(i?",":"")<<"{\"id\":"<<help.marks[i].id<<",\"tag\":"<<(help.marks[i].id>>48)<<",\"at\":["<<help.marks[i].x<<","<<help.marks[i].y<<","<<help.marks[i].z<<"]}";
+         o<<"]";}
         o<<",\"group_signals\":{\"on\":"<<(r.config.groupSignals&&r.crowd?"true":"false")<<",\"told\":"<<r.groupSignalsTold<<",\"dropped\":"<<r.groupWatch.dropped()
          <<",\"watched\":"<<r.groupWatch.watched()<<",\"voices\":"<<r.groupVoices<<",\"gauges\":["<<unsigned(r.groupGauges.first)<<","<<unsigned(r.groupGauges.second)<<"],\"voiced\":[";
         for(size_t i=0;i<r.groupVoiced.size();++i)o<<(i?",":"")<<r.groupVoiced[i];
