@@ -296,6 +296,10 @@ int main() {
       assert(!mod::parseConfig(withKeys(game,"\"others\":8")).othersVehicles&&mod::parseConfig(withKeys(game,"\"others\":8,\"others_vehicles\":true")).othersVehicles);
       assert(refused(withKeys(game,"\"others_vehicles\":true")));   // no others drawn
       assert(mod::parseConfig(withKeys(game,"\"others\":8,\"others_carts\":true")).othersCarts&&refused(withKeys(game,"\"others_carts\":true")));
+      // Death animation for other players (death_pose.h): opt-in, group play with others drawn.
+      assert(!mod::parseConfig(withKeys(game,"\"others\":8")).othersDeathPose&&mod::parseConfig(withKeys(game,"\"others\":8,\"others_death_pose\":true")).othersDeathPose);
+      assert(refused(withKeys(game,"\"others_death_pose\":true"))&&refused(withKeys(game,"\"others\":8,\"others_death_pose\":1")));
+      assert(refused(withKeys(probe,"\"others\":4,\"others_death_pose\":true")));
       assert(refused(withKeys(online,"\"build_received\":1"))&&refused(withKeys(online,"\"build_received\":\"true\"")));
       // Builder names and likes on received structures (structure_social.h): off by default, only with build_received.
       assert(!mod::parseConfig(withKeys(online,"\"build_received\":true")).buildSocial&&mod::parseConfig(withKeys(online,"\"build_received\":true,\"build_social\":true")).buildSocial);

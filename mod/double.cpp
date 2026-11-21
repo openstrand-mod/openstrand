@@ -191,7 +191,12 @@ void Double::drive(const Anchor& source,const Transform& target){
     auto f=api_.flags(double_);auto p=api_.read(double_);
 #ifndef MUTANT_DOUBLE_YIELD
     // Anything we did not do means the game is using its double: stop calling, wait until it parks it again.
+    // During resume grace after Photo Mode, a still-driven body whose mover has not yet stepped must not false-yield.
+#ifndef MUTANT_DOUBLE_GRACE
+    if(!driven(f)||(!grace_&&!atTarget(p,placed_))){restoreNetwork();mirrored_=false;stage_=Stage::Yielded;note("yielded",f,p);return;}
+#else
     if(!driven(f)||!atTarget(p,placed_)){restoreNetwork();mirrored_=false;stage_=Stage::Yielded;note("yielded",f,p);return;}
+#endif
 #endif
     // Only the mover target changes: the game moves the double on its next frame. SetWorldTransform here would
     // mark it teleported every tick, which restarts its animation (live u4: frozen mid-stride). The next tick's
@@ -1040,28 +1045,32 @@ DoubleApi nativeDoubleApi(discovery::Sampler& s,bool ownBody){
             // A seated porter shows Is_Actions and Is_Landed (live 2026-11-08, driving a truck); locomotion at rest.
             if(riding){speed=0;flags=(flags&VehicleMask)|ActionsBit|LandedBit;}
             // A pose of the game's own player states (DeadPoseBit, DragPoseBit): the gate open, the state's own writes,
-            // the rewind pulses once on entry; for the death, the lying loop a few seconds after the fall.
-            uint32_t pose=riding?0:(flags&(DeadPoseBit|DragPoseBit|RestPoseBit));
+            // the rewind pulses once on entry; with DeadCollapseBit (others_death_pose) Temporary_Bool0 starts 0 for the
+            // collapse clip and flips to 1 without a second rewind when DeadCollapseBit clears.
+            uint32_t pose=riding?0:(flags&(DeadPoseBit|DeadCollapseBit|DragPoseBit|RestPoseBit));
             {auto ms=uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
-             if(pose!=handles->pose){handles->pose=pose;handles->poseAt=ms;
-                 if(handles->isDead>=0)setBool(manager,handles->isDead,pose&DeadPoseBit);
-                 if(handles->isDrag>=0)setBool(manager,handles->isDrag,pose&DragPoseBit);
-                 // The death enters the game's "dead" sub-state directly (Temporary_Bool0 = 1 before the pulse, as the game
-                 // does at 0x28fd86b): the collapse in between needs the ragdoll the body does not have.
-                 for(int h:{handles->tb1,handles->tb2})if(h>=0)setBool(manager,h,false);
-                 if(handles->tb0>=0)setBool(manager,handles->tb0,(pose&DeadPoseBit)!=0);
-                 if(handles->tf0>=0)setFloat(manager,handles->tf0,(pose&DragPoseBit)?90.f:0.f);
-                 // Rest (state 22's entry, research-pose): the sitting loop; leaving, the loop's end first.
-                 bool rest=pose&RestPoseBit;
-                 if(handles->restLoopEnd>=0)setBool(manager,handles->restLoopEnd,!rest&&handles->isRest>=0);
-                 if(handles->isRest>=0)setBool(manager,handles->isRest,rest);
-                 if(handles->restState>=0)setFloat(manager,handles->restState,rest?1.f:0.f);
-                 if(handles->restType>=0)setFloat(manager,handles->restType,0.f);
-                 if(handles->tf2>=0)setFloat(manager,handles->tf2,0.f);
-                 if(handles->tf8>=0)setFloat(manager,handles->tf8,rest?1.f:0.f);
-                 if(handles->tb5>=0)setBool(manager,handles->tb5,rest);
-                 if(pose){if(handles->rewind>=0)trigger(manager,handles->rewind,0.1f);
-                     if((pose&(DragPoseBit|RestPoseBit))&&handles->rewindLong>=0)trigger(manager,handles->rewindLong,0.1f);}}
+             if(pose!=handles->pose){
+                 bool wasDead=(handles->pose&DeadPoseBit)!=0,nowDead=(pose&DeadPoseBit)!=0;
+                 handles->pose=pose;handles->poseAt=ms;
+                 if(wasDead&&nowDead){
+                     if(handles->tb0>=0)setBool(manager,handles->tb0,(pose&DeadCollapseBit)==0);
+                 }else{
+                     if(handles->isDead>=0)setBool(manager,handles->isDead,nowDead);
+                     if(handles->isDrag>=0)setBool(manager,handles->isDrag,(pose&DragPoseBit)!=0);
+                     for(int h:{handles->tb1,handles->tb2})if(h>=0)setBool(manager,h,false);
+                     if(handles->tb0>=0)setBool(manager,handles->tb0,nowDead&&(pose&DeadCollapseBit)==0);
+                     if(handles->tf0>=0)setFloat(manager,handles->tf0,(pose&DragPoseBit)?90.f:0.f);
+                     // Rest (state 22's entry, research-pose): the sitting loop; leaving, the loop's end first.
+                     bool rest=(pose&RestPoseBit)!=0;
+                     if(handles->restLoopEnd>=0)setBool(manager,handles->restLoopEnd,!rest&&handles->isRest>=0);
+                     if(handles->isRest>=0)setBool(manager,handles->isRest,rest);
+                     if(handles->restState>=0)setFloat(manager,handles->restState,rest?1.f:0.f);
+                     if(handles->restType>=0)setFloat(manager,handles->restType,0.f);
+                     if(handles->tf2>=0)setFloat(manager,handles->tf2,0.f);
+                     if(handles->tf8>=0)setFloat(manager,handles->tf8,rest?1.f:0.f);
+                     if(handles->tb5>=0)setBool(manager,handles->tb5,rest);
+                     if(pose){if(handles->rewind>=0)trigger(manager,handles->rewind,0.1f);
+                         if((pose&(DragPoseBit|RestPoseBit))&&handles->rewindLong>=0)trigger(manager,handles->rewindLong,0.1f);}}}
              (void)ms;}
             if(pose){speed=0;flags=ActionsBit|LandedBit|((pose&RestPoseBit)?FlagCrouchBit:0);}
             // The partner's own controls (mirror, below) say everything, his Speed included.

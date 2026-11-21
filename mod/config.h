@@ -106,6 +106,7 @@ struct Config {
     bool groupCargo=false;
     bool othersVehicles=false;
     bool othersCarts=false;
+    bool othersDeathPose=false;  // others_death_pose: collapse -> lying -> disappear/respawn lifecycle for downed players in group play (death_pose.h)
     bool groupEnemies=false;
     bool groupVoidouts=false;    // group_voidouts: opt-in craters through the server, independently of group_enemies
     bool groupReplays=false;     // group_replays: Boss Battle replays started together and one boss life (groupreplay.h); with group_enemies

@@ -476,9 +476,29 @@ void kinds(){
     me.left(10,now);while(!raw.toRaw.empty()){auto b=raw.toRaw.front();raw.toRaw.pop_front();raw.core->receive(b.data(),b.size(),now);}
     CHECK(!raw.core->connected()&&me.size()==0);
 }
+void freezeAndGrace(){
+    Sim s;s.add(100,0);auto& b=s.add(50,20);
+    s.run(3000);auto body=s.bodies.entity(50);CHECK(body&&s.world.shown(body));
+    auto frozenPos=s.world.of(body)->pose.position;
+    // Frozen want keeps the body visible, posed at its frozen position, never driven or removed.
+    Want w;w.key=50;w.freeze=true;
+    for(int i=0;i<5;++i){s.now+=20;s.bodies.drive({w},s.world.anchor,s.now);}
+    CHECK(s.bodies.entity(50)==body&&s.world.shown(body)&&s.world.of(body)->pose.position==frozenPos&&s.world.removes==0);
+    // Freeze ignores a brand-new key (never makes a body while frozen).
+    Want extra;extra.key=999;extra.freeze=true;
+    s.bodies.drive({w,extra},s.world.anchor,s.now+1000);
+    CHECK(s.bodies.entity(999)==0&&s.bodies.size()==1&&s.bodies.keys()==std::vector<uint64_t>{50});
+    // Resume with grace=true: even without world.frame() stepping the mover, body stays driving (no yield).
+    auto next=mod::puppet::fromState({frozenPos[0]+10,0,frozenPos[1]},0);
+    Want r;r.key=50;r.goal=&next;r.grace=true;
+    s.bodies.drive({r},s.world.anchor,s.now+1050);
+    s.bodies.drive({r},s.world.anchor,s.now+1100);
+    CHECK(s.bodies.driving()==1&&s.world.shown(body));
+    (void)b;
+}
 }
 int main(){
-    pairing();several();stale();leaving();limits();isolation();identity();jump();animation();reload();showing();labelling();wearing();undressing();carrying();kinds();
+    pairing();several();stale();leaving();limits();isolation();identity();jump();animation();reload();showing();labelling();wearing();undressing();carrying();kinds();freezeAndGrace();
     if(failures){std::fprintf(stderr,"others: %u failures\n",failures);return 1;}
     std::puts("others: sessions per player, bodies per player, limits, isolation, staleness and leaving hold");
     return 0;
