@@ -5369,8 +5369,7 @@ MOD_API uint32_t mod_test_thread_id() {return currentThread();}
 MOD_API uint64_t mod_test_frame_caller() {return mod::dispatch::FixtureSites.framePattern+16;}
 MOD_API const char* mod_test_run_stamp() {static std::string stamp=mod::runStamp();return stamp.c_str();}
 MOD_API void mod_test_set_event(int on) {std::lock_guard<std::mutex> lock(lifecycle);if(runtime)runtime->fakeEvent=on!=0;}
-// Test mode in the fake world: the porter's state (dead, caught by BTs), his status block's two gauges (value, maximum)
-// and the crates asked for; take_crate removes one, as a pick-up would.
+// Delivery board in the fake world: one standard order (state, resource cargo count) in a fake mission table.
 MOD_API void mod_test_board(int state,int cases) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
     if(!r.fake||cases<0||cases>64)return;
     r.fake->mutate([&]{auto& m=*r.fake;auto b=m.base;m.boardSystem=b+0xd000;
@@ -5382,6 +5381,8 @@ MOD_API void mod_test_board(int state,int cases) {std::lock_guard<std::mutex> lo
         for(int i=0;i<cases;++i)m.put<uint64_t>(0xda00+8*i,b+0xdd00);
         m.put<uint64_t>(0xdd20,b+0xde00);m.put<uint8_t>(0xde3e,2);});
 }
+// Test mode in the fake world: the porter's state (dead, caught by BTs), his status block's two gauges (value, maximum)
+// and the crates asked for; take_crate removes one, as a pick-up would.
 MOD_API void mod_test_set_vitals(int dead,int caught) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
     r.fakeVitals=mod::vitals::State{true,dead!=0,caught!=0,false};r.fakeVitalsSet=true;}
 // The fake porter calls out (the shout key held) while on is set.
