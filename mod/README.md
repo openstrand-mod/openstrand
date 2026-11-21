@@ -2770,3 +2770,29 @@ stay inside the corridor. The whole design, the formats and the server side: [..
 
 Tests: `route_test.cpp` (29 mutants), `test_route_world.py` (the fake world through the pad script, with the mutant
 build `fake-route-axes.so`), the config in `unit.cpp` (mutant CONFIG_ROUTE).
+
+## Player colours (I5, presentation metadata)
+
+`player_colours:true` opts into palette 1 from the server (`colours.h/.cpp`). It
+requires group broadcast play, `game_thread`, `online_server` and `strand_token`.
+A background reader asks GET `coop/colours` every five seconds and resolves
+colours by the full relay id, never by nickname or a hash. An unknown player or
+older server leaves native styling in place. A refused token clears the roster.
+
+The palette has eight distinct RGB colours with a measured contrast ratio of at
+least 3:1 against both black and white. Tests cover contrast, malformed rosters,
+64-bit ids, live tag changes, chat/ping sender spans and nearby-player list spans.
+Tag `Api::tint`, notice `Api::showColoured`, and dialogue `Request::tints` carry
+colour separately from text, with no invented game markup. The native adapters
+currently leave these optional controls unimplemented: **tags, chat names,
+ping notices and player lists still draw in their native style in the game**.
+This is a foundation for I5, not a completed visible colour feature. The
+launcher's selection is stored on the server, but needs the native drawing work
+to become visible. Map/HUD icon tint also remains unknown; their bytes and
+resources are unchanged (see `game_offsets.md`, "Player colour rendering limits").
+
+Game-free checks: `make -j2 colours-test` includes six rendering/lookup mutants;
+the configuration runner includes `CONFIG_PLAYER_COLOURS`. Built and tested
+without a game; not run live. A live check must establish native tint setters
+first, then compare the same player's tag, chat, ping and list colours on two
+clients, including after a colour change and server restart.

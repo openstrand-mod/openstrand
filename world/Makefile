@@ -135,3 +135,14 @@ all: build/coop-world.exe
 clean:
 	rm -rf build
 .PHONY: test all clean linux FORCE
+
+COLOURS_SOURCES = colours_test.cpp front.cpp api.cpp link.cpp world.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+build/colours-test: $(COLOURS_SOURCES) world.h colours.h | build
+	$(CXX) $(FLAGS) $(COLOURS_SOURCES) -o $@
+colours-test: build/colours-test
+	./build/colours-test
+	python3 -B ../mod/mutants.py --sources "$(COLOURS_SOURCES)" --prefix build/mutant-colours- COLOURS_JOIN COLOURS_CHOICE COLOURS_SAVE COLOURS_TOKEN COLOURS_STALE
+.PHONY: colours-test
+test: colours-test
+
+build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/coop-world build/coop-world-linux build/coop-world.exe: colours.h

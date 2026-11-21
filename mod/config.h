@@ -16,6 +16,7 @@ struct TestMode { bool on=false;unsigned materialsKey=0;bool stamina=false,blood
 // Escape, Enter and modifiers; the partner's passenger and catch-up keys are checked against the config's own values.
 bool testKeyRefused(unsigned vk);
 struct Config {
+    bool playerColours=false;
     unsigned slot=0, peerSlot=1;
     std::string role="none", progressMismatch="warn", joinMove="log", peer, nickname, provider, fault="none", bind;   // bind: local IPv4 for a non-loopback peer (empty = the route's)
     uint32_t peerAddress=0x7f000001, bindAddress=0;                       // host byte order; 0 = choose the route's local address

@@ -6987,3 +6987,28 @@ live when it was written.
 
 The mod: `replayhooks.h` (the four call sites, through padding at `0x30ee89f`, `0x27679fe`, `0x33c9c6e`,
 `0x33b8710`), lab commands in `puppet.cargo` (README "Boss Battle replays together"), `groupreplay.h`.
+
+## Player colour rendering limits (I5, source/static-record review)
+
+Reviewed the established hologram-name, info-log, device-map and HUD-marker
+contracts above against their current adapters. This review did not examine a
+new binary or run a game.
+
+- The hologram record is 0x30 bytes, position +0, native string +0x10,
+  presentation mode +0x18 and provider id +0x1c. No RGB field or validated
+  per-record tint setter is established by the existing static record. The
+  optional `nametag::Api::tint` is deliberately not bound to a guessed offset.
+- Info-log entries have a **palette index byte**, not RGB, at +0x15 in the
+  queued entry. Its index-to-colour mapping and a per-name colour-span contract
+  are unknown. Passing an RGB byte to it would not implement this palette.
+- The established device-map item +0x3c is **alpha**, not tint. The HUD icon
+  resource and texture setter are shared with stock markers. No per-item RGB
+  setter is established; the mod leaves map/HUD icons unchanged.
+- The common dialogue currently accepts one native string and button strings;
+  per-name RGB spans are metadata only until a native implementation is found.
+
+Unknown: supported rich-text colour syntax, a safe UI-phase tint setter, native
+outlines/shadows for light scenes, colour changes while a label stays selected,
+and colour propagation across linked servers. No speculative markup or memory
+writes were added. The palette's black/white contrast is tested numerically;
+actual scene readability still needs live checks after native rendering exists.

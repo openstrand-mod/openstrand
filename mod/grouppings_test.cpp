@@ -8,6 +8,8 @@ using namespace mod::grouppings;
 unsigned failures=0;
 #define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"grouppings oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 int main(){
+    {Pings p;p.take(UINT64_MAX,1,{1,2,3},100);auto marks=p.marks(100);CHECK(marks.size()==1&&marks[0].player==UINT64_MAX);}
+
     {   // Shown once per (sender, serial), newest first, for ShowMs; a sender's newer ping replaces his older one.
         Pings p;const uint64_t t=1000000;
         CHECK(p.take(11,1,{1,2,3},t)&&!p.take(11,1,{1,2,3},t+10)&&p.shown(t+10)==1);   // a repeat is not shown again

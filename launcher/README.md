@@ -689,3 +689,16 @@ Windows server logs. `[launcher] max_log_mb` in `launcher.ini` accepts 5–2000
 (default 200). Windows unhandled exceptions create a crash marker and a small
 minidump. Legacy diagnostic files remain readable. See
 [shared diagnostics](../common/README.md) for formats and retention.
+
+## Your colour (group play)
+
+Settings, **Your colour**, saves a palette name in `launcher.ini` as
+`your_colour`. Automatic lets each server assign a colour on first join and
+keeps that server's assignment thereafter; choosing a name sends it in the
+notice-token request during sign-in preparation. Join again after changing the
+setting. The same player key keeps its assignment across server restarts.
+
+The selector and request are built and tested without a game; not run live.
+The mod currently carries the selected colour to its presentation adapters,
+but native tint rendering remains to be implemented, so this choice does not
+yet change the game's visible names. See `mod/README.md`, "Player colours".

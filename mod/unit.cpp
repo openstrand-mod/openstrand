@@ -49,6 +49,9 @@ int main() {
     auto gameBase=good;gameBase.replace(gameBase.find("synthetic"),9,"game");
     auto game=withKeys(gameBase,"\"self_tick\":true,"+pin);
     auto parsed=mod::parseConfig(game);assert(parsed.selfTick&&!parsed.discovery&&parsed.presenceLogMaxMiB==8&&parsed.provider=="game");
+    assert(!mod::parseConfig(good).playerColours);
+    assert(refused(withKeys(good,"\"player_colours\":true")));
+    assert(refused(withKeys(good,"\"player_colours\":1")));
     assert(!mod::parseConfig(good).joinAtHost&&mod::parseConfig(good).progressMismatch=="warn");
     assert(mod::parseConfig(withKeys(good,"\"progress_mismatch\":\"refuse\"")).progressMismatch=="refuse");
     assert(refused(withKeys(good,"\"progress_mismatch\":\"ignore\"")));
@@ -133,6 +136,9 @@ int main() {
      assert(mod::parseConfig(withKeys(o,"\"others_gear\":false,\"others_carry\":0")).othersCarry==0);
      // Pings and likes (grouppings.h): off by default; group play over the broadcast relay with others shown.
      auto relayed=withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\"");
+     auto coloured=withKeys(relayed,"\"online_server\":\"http://10.1.2.3:8090/auth/ds\",\"strand_token\":\"pass123\",\"player_colours\":true");
+     assert(mod::parseConfig(coloured).playerColours);
+     assert(refused(withKeys(relayed,"\"player_colours\":true")));
      assert(!mod::parseConfig(relayed).groupPings&&mod::parseConfig(withKeys(relayed,"\"group_pings\":true")).groupPings);
      assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_pings\":true")));   // pairs
      assert(refused(withKeys(o,"\"group_pings\":true"))&&refused(withKeys(relayed,"\"group_pings\":1")));                          // no relay; not a bool

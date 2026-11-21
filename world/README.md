@@ -1657,3 +1657,29 @@ The Windows server writes UTF-8 session logs to
 `--max-log-mb N` sets the startup pruning budget (5–2000, default 200).
 Existing `--log` output is unchanged. Windows unhandled exceptions create a
 crash marker and a small minidump. See [shared diagnostics](../common/README.md).
+
+## Player colours (I5, game-free foundation)
+
+The first time an account joins, the server assigns the next entry in palette 1
+(`colours.h`), wrapping after eight players. The index and relay id are saved on
+the player in the world file, so reconnecting and restarting keep the assignment.
+Old world files receive indices in their stored player order; their historical
+join order is unknown. Explicit choices may match another player's colour.
+
+During sign-in preparation, POST `coop/notice-token` also accepts `colour`
+(`auto`, `blue`, `orange`, `purple`, `green`, `pink`, `olive`, `coral`, `teal`)
+and, under identity none, `relay_id` as decimal text. Automatic keeps the existing
+assignment. Under keys, the signed caller's key determines the relay id; a supplied
+relay id cannot impersonate another player. Invalid choices are refused before
+changing a player. This uses the existing account/signature rules.
+
+GET `coop/colours`, with `X-Coop-Token`, returns `format:1`, `palette:1`,
+`wait_ms:5000`, and `players:[{id:"decimal relay id",colour:0}]` for accounts the
+relay placed in the last five seconds. It carries neither names nor locations,
+and works when map sharing is off. Chat lines carry the sender's colour at send
+time, so duplicate names never resolve to the wrong colour. Linked servers do
+not exchange these assignments yet.
+
+`make -j2 colours-test` checks assignment, persistence, selection, token checks
+and chat, with five mutants. Native game rendering is still pending; this is
+not a claim that I5 is complete.

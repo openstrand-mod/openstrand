@@ -37,7 +37,7 @@ bool Pings::take(uint64_t sender,uint32_t serial,const std::array<double,3>& at,
 std::vector<hudmarkers::Mark> Pings::marks(uint64_t now){
     expire(now);std::vector<hudmarkers::Mark> out;
     for(auto it=live_.rbegin();it!=live_.rend()&&out.size()<hudmarkers::MaxMarks;++it){
-        hudmarkers::Mark m;m.x=float(it->at[0]);m.y=float(it->at[1]);m.z=float(it->at[2]);m.id=markId(it->sender,it->serial);out.push_back(m);}
+        hudmarkers::Mark m;m.x=float(it->at[0]);m.y=float(it->at[1]);m.z=float(it->at[2]);m.id=markId(it->sender,it->serial);m.player=it->sender;out.push_back(m);}
     return out;
 }
 size_t Pings::shown(uint64_t now){expire(now);return live_.size();}
