@@ -108,6 +108,143 @@ std::optional<puppet::Transform> followCamera(const std::array<double,3>& target
     return out;
 }
 
+namespace {
+bool localHuman(const discovery::Sampler& s,uint64_t p){
+    uint32_t number=1;uint8_t human[2]{};
+    return p&&s.read(p+0x88,&number,4)&&number==0&&s.read(p+0x78,human,2)&&human[0]!=0&&human[1]==0;
+}
+template<class F> uint64_t eachPlayer(const discovery::Sampler& s,uint64_t managerSlot,F f){
+    uint64_t manager=0,list=0;int32_t count=0;
+    if(!q(s,managerSlot,manager)||!manager||!s.read(manager+0x38,&count,4)||count<=0||count>16||!q(s,manager+0x40,list)||!list)return 0;
+    for(int32_t i=0;i<count;++i){uint64_t p=0;if(q(s,list+8ull*uint32_t(i),p)&&localHuman(s,p)&&f(p))return p;}
+    return 0;
+}
+bool contains(const std::vector<uint64_t>& v,uint64_t x){return x&&std::find(v.begin(),v.end(),x)!=v.end();}
+}
+
+uint64_t findPlayer(const discovery::Sampler& s,uint64_t managerSlot,uint64_t porter){
+    if(!porter)return 0;
+    return eachPlayer(s,managerSlot,[&](uint64_t p){uint64_t owner=0;return q(s,p+0x70,owner)&&owner==porter;});
+}
+bool playerLive(const discovery::Sampler& s,uint64_t managerSlot,uint64_t player){
+    return player&&eachPlayer(s,managerSlot,[&](uint64_t p){return p==player;})==player;
+}
+std::optional<std::vector<uint64_t>> readStack(const discovery::Sampler& s,uint64_t player){
+    int32_t count=0;uint64_t entries=0;
+    if(!player||!s.read(player+StackCount,&count,4)||count<0||count>int32_t(MaxStack))return std::nullopt;
+    std::vector<uint64_t> out;
+    if(!count)return out;
+    if(!q(s,player+StackEntries,entries)||!entries)return std::nullopt;
+    for(int32_t i=0;i<count;++i){
+        uint64_t weak=0;
+        if(!s.read(entries+StackEntrySize*uint32_t(i),&weak,8))return std::nullopt;
+        out.push_back(weak>=WeakBase?weak-WeakBase:0);
+    }
+    return out;
+}
+std::optional<bool> hasComponent(const discovery::Sampler& s,uint64_t entity,uint64_t typeRecord){
+    uint16_t rec[2]{};int32_t count=0;uint64_t ids=0;
+    if(!entity||!s.read(typeRecord,rec,4)||rec[0]==0xffff)return std::nullopt;
+    if(!s.read(entity+ComponentIdCount,&count,4)||count<0||count>4096)return std::nullopt;
+    if(!count)return false;
+    if(!q(s,entity+ComponentIds,ids)||!ids)return std::nullopt;
+    std::vector<uint16_t> table(static_cast<size_t>(count));
+    if(!s.read(ids,table.data(),table.size()*2))return std::nullopt;
+    for(uint16_t id:table){
+#ifndef MUTANT_SPECTATE_COMPONENT_RANGE
+        if(uint16_t(id-rec[0])<=rec[1])return true;
+#else
+        if(id==rec[0])return true;
+#endif
+    }
+    return false;
+}
+std::vector<uint64_t> plainCameras(const discovery::Sampler& s,const std::vector<uint64_t>& stack,uint64_t cameraVtable,uint64_t thirdPersonType){
+    std::vector<uint64_t> out;
+    for(auto it=stack.rbegin();it!=stack.rend();++it){
+        uint64_t vt=0;
+        if(!*it||!q(s,*it,vt)||vt!=cameraVtable||contains(out,*it))continue;
+        auto third=hasComponent(s,*it,thirdPersonType);
+        if(third&&!*third)out.push_back(*it);
+    }
+    return out;
+}
+
+bool PushedCamera::push(uint64_t porter,const puppet::Transform& at,std::string& why){
+    if(camera_){why="a camera is already pushed";return false;}
+    if(!api_.available()){why="camera stack unavailable";return false;}
+    const uint64_t player=api_.player(porter);
+    if(!player){why="no local player";return false;}
+    auto before=api_.stack(player);
+    if(!before||before->empty()){why="camera stack unreadable";return false;}
+    const uint64_t cam=api_.make(player,at);
+    if(!cam){why="no plain camera to copy";return false;}
+    if(contains(*before,cam)||!api_.ours(cam)){why="made camera not the mod's";api_.remove(cam);return false;}
+    api_.push(player,cam);
+    auto after=api_.stack(player);
+#ifndef MUTANT_SPECTATE_PUSH_TOP
+    const bool onTop=after&&!after->empty()&&after->back()==cam;
+#else
+    const bool onTop=true;
+#endif
+    if(onTop){
+        player_=player;camera_=cam;++pushes_;depth_=unsigned(after?after->size():0);top_=cam;
+        if(log_){std::ostringstream o;o<<"SPECTATE pushed camera 0x"<<std::hex<<cam<<" on player 0x"<<player<<std::dec<<" (stack "<<depth_<<")\n";log_(o.str());}
+        return true;
+    }
+    // Not on top: take it back off if the stack holds it (it is the mod's), then out of the world.
+    player_=player;camera_=cam;
+    pop("push did not put the camera on top");
+    why="push did not put the camera on top";
+    return false;
+}
+PushedCamera::Where PushedCamera::where(){
+    if(!camera_)return Where::None;
+    if(!api_.live(player_)){depth_=0;top_=0;return Where::Gone;}
+    auto st=api_.stack(player_);
+    if(!st){depth_=0;top_=0;return Where::Gone;}
+    depth_=unsigned(st->size());top_=st->empty()?0:st->back();
+    if(!contains(*st,camera_)||!api_.ours(camera_))return Where::Gone;
+#ifndef MUTANT_SPECTATE_COVERED
+    return top_==camera_?Where::Top:Where::Covered;
+#else
+    return Where::Top;
+#endif
+}
+bool PushedCamera::write(const puppet::Transform& t){
+    return camera_&&api_.ours(camera_)&&api_.write(camera_,t);
+}
+Pose PushedCamera::read() const {return camera_&&api_.read?api_.read(camera_):Pose{};}
+bool PushedCamera::pop(const char* reason){
+    if(!camera_)return false;
+    const uint64_t player=player_,cam=camera_;
+    const bool live=api_.live(player);
+    const bool mine=api_.ours(cam);
+    auto st=live?api_.stack(player):std::nullopt;
+    bool popped=false;
+#ifndef MUTANT_SPECTATE_POP_GONE
+    const bool may=live&&mine&&st&&contains(*st,cam);
+#else
+    const bool may=live&&st&&!st->empty();
+#endif
+    if(may){
+#ifndef MUTANT_SPECTATE_POP_FOREIGN
+        api_.pop(player,cam);
+#else
+        api_.pop(player,st->back());
+#endif
+        ++pops_;popped=true;
+    }else ++popSkipped_;
+    if(mine)api_.remove(cam);
+#ifndef MUTANT_SPECTATE_POP_TWICE
+    camera_=0;player_=0;
+#endif
+    top_=0;depth_=0;
+    if(log_){std::ostringstream o;o<<"SPECTATE "<<(popped?"popped":"did not pop")<<" camera 0x"<<std::hex<<cam<<std::dec<<" ("<<(reason?reason:"stopped")
+        <<(popped?"":!live?": player gone":!mine?": no longer the mod's entity":": not on the stack")<<")\n";log_(o.str());}
+    return popped;
+}
+
 Command parseCommand(const std::string& text,const std::string& stamp){
     Command none;
     if(stamp.empty())return none;
@@ -144,8 +281,8 @@ Command parseCommand(const std::string& text,const std::string& stamp){
     return none;
 }
 
-Controller::Controller(CameraApi camera,InputGate input,HudCaption hud,uint64_t selfId,std::function<void(const std::string&)> log)
-    :cameraApi_(std::move(camera)),input_(std::move(input)),hud_(std::move(hud)),selfId_(selfId),log_(std::move(log)){}
+Controller::Controller(CameraApi camera,InputGate input,HudCaption hud,uint64_t selfId,std::function<void(const std::string&)> log,StackApi stack)
+    :cameraApi_(std::move(camera)),pushed_(std::move(stack),log),input_(std::move(input)),hud_(std::move(hud)),selfId_(selfId),log_(std::move(log)){}
 
 Controller::~Controller(){
     stop("shutdown");
@@ -209,12 +346,21 @@ void Controller::showCaption(){
     hudShown_=hud_.show(u"Spectating (Esc to return)",u"Watching "+asciiWide(targetName_));
 }
 
+bool Controller::cameraAlive(){
+    if(stackRoute_)return pushed_.held()&&pushed_.where()==PushedCamera::Where::Top;
+    return camera_&&porter_&&cameraApi_.alive&&cameraApi_.alive(porter_,camera_);
+}
+bool Controller::writeCamera(const puppet::Transform& t){
+    if(stackRoute_)return pushed_.write(t);
+    return cameraApi_.write&&cameraApi_.write(porter_,camera_,t);
+}
+
 bool Controller::applyPose(const std::array<double,3>& pos,double yaw){
-    if(!active_||!camera_||!porter_||!cameraApi_.write)return false;
-    if(!cameraApi_.alive||!cameraApi_.alive(porter_,camera_))return false;
+    if(!active_||!camera_||!porter_)return false;
+    if(!cameraAlive())return false;
     auto cam=followCamera(pos,yaw,orbitYaw_,orbitPitch_,distance_);
     if(!cam)return false;
-    if(!cameraApi_.write(porter_,camera_,*cam))return false;
+    if(!writeCamera(*cam))return false;
     lastWritten_=*cam;
     ++writes_;
     return true;
@@ -243,24 +389,32 @@ bool Controller::enterTarget(const LocalContext& local,const Target& t,bool swit
         return false;
     }
     if(!switching){
-        if(!cameraApi_.find||!cameraApi_.read||!cameraApi_.alive||!cameraApi_.write){
-            ++refusals_;
-            if(log_)log_("SPECTATE refused: camera API unavailable\n");
-            return false;
-        }
-        const uint64_t cam=cameraApi_.find(local.porter);
-        if(!cam){
-            ++refusals_;
-            if(log_)log_("SPECTATE refused: CameraEntity not found\n");
-            notices_.push_back(u"Spectate unavailable: camera not found.");
-            return false;
-        }
-        const auto current=cameraApi_.read(cam);
-        if(!finitePose(current)){
-            ++refusals_;
-            if(log_)log_("SPECTATE refused: camera pose unreadable\n");
-            return false;
-        }
+        stackRoute_=false;pushRefusal_.clear();
+        // The free fallback: the porter's own CameraEntity, its resting pose saved for the restore.
+        uint64_t cam=0;Pose current;
+        auto findFree=[&]()->bool{
+            if(!cameraApi_.find||!cameraApi_.read||!cameraApi_.alive||!cameraApi_.write){
+                ++refusals_;
+                if(log_)log_("SPECTATE refused: camera API unavailable\n");
+                return false;
+            }
+            cam=cameraApi_.find(local.porter);
+            if(!cam){
+                ++refusals_;
+                if(log_)log_("SPECTATE refused: CameraEntity not found\n");
+                notices_.push_back(u"Spectate unavailable: camera not found.");
+                return false;
+            }
+            current=cameraApi_.read(cam);
+            if(!finitePose(current)){
+                ++refusals_;
+                if(log_)log_("SPECTATE refused: camera pose unreadable\n");
+                return false;
+            }
+            return true;
+        };
+        const bool tryStack=pushed_.available();
+        if(!tryStack&&!findFree())return false;
 #ifndef MUTANT_SPECTATE_INPUT
         if(input_.take&&!input_.take()){
             ++refusals_;
@@ -270,8 +424,22 @@ bool Controller::enterTarget(const LocalContext& local,const Target& t,bool swit
         inputHeld_=true;
 #endif
         porter_=local.porter;
-        camera_=cam;
-        savedCamera_=puppet::transform(current);
+        if(tryStack){
+            // The camera-stack route: a camera of the game's own kind, pushed on top, made at the follow pose.
+            auto at=followCamera(t.pose.position,t.yaw,0,DefaultPitch,FollowDistance);
+            std::string why="follow pose not finite";
+            if(at&&pushed_.push(local.porter,*at,why)){stackRoute_=true;camera_=pushed_.camera();}
+            else{
+                pushRefusal_=why;
+                if(log_)log_("SPECTATE camera push refused: "+why+"; free camera instead\n");
+                if(!findFree()){
+                    if(inputHeld_){if(input_.give)input_.give();inputHeld_=false;}
+                    porter_=0;
+                    return false;
+                }
+            }
+        }
+        if(!stackRoute_){camera_=cam;savedCamera_=puppet::transform(current);}
     }else{
 #ifdef MUTANT_SPECTATE_SWITCH_SAVE
         if(cameraApi_.read){
@@ -309,7 +477,11 @@ bool Controller::enterTarget(const LocalContext& local,const Target& t,bool swit
 
 void Controller::release(const char* reason,bool restoreCamera,const std::u16string& notice){
     lastReason_=reason?reason:"stopped";
-    if(restoreCamera&&camera_&&porter_&&cameraApi_.write){
+    // The camera-stack route: pop exactly the camera the mod pushed (PushedCamera re-reads the stack first).
+#ifndef MUTANT_SPECTATE_POP_RELEASE
+    if(pushed_.held())pushed_.pop(lastReason_.c_str());
+#endif
+    if(!stackRoute_&&restoreCamera&&camera_&&porter_&&cameraApi_.write){
 #ifndef MUTANT_SPECTATE_RESTORE
         if(!cameraApi_.alive||cameraApi_.alive(porter_,camera_))cameraApi_.write(porter_,camera_,savedCamera_);
 #endif
@@ -325,6 +497,7 @@ void Controller::release(const char* reason,bool restoreCamera,const std::u16str
         hudShown_=false;
     }
     active_=false;
+    stackRoute_=false;
     porter_=0;
     camera_=0;
     targetId_=0;
@@ -350,12 +523,27 @@ void Controller::tick(const LocalContext& local,const std::vector<Target>& targe
             return;
         }
 #endif
-        // 2. CameraEntity identity check.
-        const bool camOk=cameraApi_.alive&&cameraApi_.alive(porter_,camera_);
-        if(!camOk){
-            release("camera lost",false,u"Spectate ended: camera unavailable.");
-            pendingId_.reset();
-            return;
+        // 2. Camera identity check. On the stack route: the pushed camera is still the mod's and on the stack; a camera
+        //    of the game on top of it (an event or cutscene of this game) ends the watch.
+        if(stackRoute_){
+            const auto w=pushed_.where();
+            if(w==PushedCamera::Where::Covered){
+                release("game camera took the view",true,u"Spectate ended.");
+                pendingId_.reset();
+                return;
+            }
+            if(w!=PushedCamera::Where::Top){
+                release("camera lost",false,u"Spectate ended: camera unavailable.");
+                pendingId_.reset();
+                return;
+            }
+        }else{
+            const bool camOk=cameraApi_.alive&&cameraApi_.alive(porter_,camera_);
+            if(!camOk){
+                release("camera lost",false,u"Spectate ended: camera unavailable.");
+                pendingId_.reset();
+                return;
+            }
         }
         // 3. Esc key returns camera immediately.
 #ifndef MUTANT_SPECTATE_ESC
@@ -409,8 +597,8 @@ void Controller::tick(const LocalContext& local,const std::vector<Target>& targe
 #endif
         // 7. The game's camera component moved the camera since the mod's last write: the free camera does not hold.
 #ifndef MUTANT_SPECTATE_OVERRIDE
-        if(lastWritten_&&cameraApi_.read){
-            const auto now=cameraApi_.read(camera_);
+        if(lastWritten_&&(stackRoute_||cameraApi_.read)){
+            const auto now=stackRoute_?pushed_.read():cameraApi_.read(camera_);
             if(finitePose(now)&&dist3(now.position,lastWritten_->position)>OverrideTolerance)++overrides_;
             else overrides_=0;
             if(overrides_>=OverrideTicks){
@@ -463,7 +651,7 @@ void Controller::tick(const LocalContext& local,const std::vector<Target>& targe
 bool Controller::frame(){
     if(!active_||!camera_||!porter_)return false;
 #ifndef MUTANT_SPECTATE_FRAME
-    if(!cameraApi_.alive||!cameraApi_.alive(porter_,camera_))return false;
+    if(!cameraAlive())return false;
 #endif
     // If the body pose can be read directly on this frame, follow its exact current position; otherwise keep last.
     std::array<double,3> pos=lastTargetPos_;
@@ -472,8 +660,8 @@ bool Controller::frame(){
         if(finitePose(p))pos=p.position;
     }
     auto cam=followCamera(pos,lastTargetYaw_,orbitYaw_,orbitPitch_,distance_);
-    if(!cam||!cameraApi_.write)return false;
-    if(!cameraApi_.write(porter_,camera_,*cam))return false;
+    if(!cam)return false;
+    if(!writeCamera(*cam))return false;
     lastWritten_=*cam;
     ++writes_;
     return true;
@@ -517,6 +705,89 @@ CameraApi nativeApi(discovery::Sampler& s){
         return true;
     };
     api.bodyPose=[sp](uint64_t body){return puppet::readEntityPose(*sp,body);};
+    return api;
+#endif
+}
+
+StackApi nativeStackApi(discovery::Sampler& s,std::function<bool()> gameThread){
+#ifndef _WIN32
+    (void)s;(void)gameThread;
+    throw std::runtime_error("native camera stack API requires Windows");
+#else
+    struct Entry{uint64_t rva;std::vector<uint8_t> bytes;};
+    // ActivateCamera and DeactivateCamera (prologue through the stack lock lea), and the stack top getter 0x23c5ea0's
+    // read of count +0xe8 / entries +0xf0 / entry - 0x20 (checked, never called). Each is unique in ds.exe 13300582.
+    static const std::array<Entry,3> entries={{
+        {ActivateCameraRva,{0x4c,0x8b,0xdc,0x53,0x48,0x81,0xec,0xb0,0x00,0x00,0x00,0x48,0x8b,0x05,0xae,0xdf,0xb9,0x02,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x60,0x49,0x89,0x73,0xf0,0x48,0x8d,0x99,0xf8,0x00,0x00,0x00,0x49,0x89,0x7b}},
+        {DeactivateCameraRva,{0x4c,0x8b,0xdc,0x53,0x48,0x81,0xec,0xb0,0x00,0x00,0x00,0x48,0x8b,0x05,0xee,0xc4,0xb9,0x02,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x60,0x49,0x89,0x6b,0x20,0x48,0x8d,0x99,0xf8,0x00,0x00,0x00,0x49,0x89,0x73}},
+        {0x23c5eca,{0x48,0x63,0x87,0xe8,0x00,0x00,0x00,0x85,0xc0,0x7e,0x1f,0x48,0x8d,0x0c,0x40,0x48,0x8b,0x87,0xf0,0x00,0x00,0x00,0x48,0x8b,0x54,0xc8,0xe8,0x33,0xc0,0x48,0x85,0xd2,0x48,0x8d,0x7a,0xe0,0x48,0x0f,0x44,0xf8,0xeb,0x04,0x33,0xc0}}}};
+    static std::atomic<uint64_t> checkedFor{0};
+    if(checkedFor.load(std::memory_order_acquire)!=s.base){
+        std::array<unsigned,3> counts{};
+        for(auto section:s.sections)if(section.executable){
+            if(section.size>128*1024*1024)throw std::runtime_error("camera stack code size cap");
+            std::vector<uint8_t> code(section.size);
+            if(!s.readOnce(section.address,code.data(),code.size()))throw std::runtime_error("camera stack code unreadable");
+            for(unsigned k=0;k<entries.size();++k){auto& e=entries[k];auto at=code.begin();
+                while((at=std::search(at,code.end(),e.bytes.begin(),e.bytes.end()))!=code.end()){
+                    ++counts[k];
+                    if(section.address+size_t(at-code.begin())!=s.base+e.rva)throw std::runtime_error("camera stack signature moved/duplicated");
+                    ++at;}}
+        }
+        for(auto n:counts)if(n!=1)throw std::runtime_error("camera stack signature missing/ambiguous");
+        checkedFor.store(s.base,std::memory_order_release);
+    }
+    // Class checks: CameraEntity and CameraEntityResource vtables carry their pinned type getters in slot 0, and the
+    // third-person component's type record names its class.
+    uint64_t g=0;
+    if(!q(s,s.base+CameraVtable,g)||g!=s.base+0x242daf0||!q(s,s.base+CameraResourceVtable,g)||g!=s.base+0x2429c60
+       ||!q(s,s.base+ThirdPersonType+0x40,g)||g!=s.base+0x3f2b0d8)
+        throw std::runtime_error("camera stack classes differ from pinned image");
+    using ActivateFn=void(*)(uint64_t,uint64_t,float,int,int);
+    using DeactivateFn=void(*)(uint64_t,uint64_t,float,int);
+    auto activate=reinterpret_cast<ActivateFn>(s.base+ActivateCameraRva);
+    auto deactivate=reinterpret_cast<DeactivateFn>(s.base+DeactivateCameraRva);
+    // The creator, transform write and removal of the shown bodies (signature-checked there); one instance per
+    // camera made, so its identity check covers exactly the mod's camera.
+    auto made=std::make_shared<puppet::Api>(puppet::nativeApi(s));
+    struct Mine{uint64_t camera=0,resourceRef=0;};auto mine=std::make_shared<Mine>();
+    auto* sp=&s;
+    const uint64_t slot=s.base+PlayerManagerSlot,camVt=s.base+CameraVtable,resVt=s.base+CameraResourceVtable,third=s.base+ThirdPersonType;
+    StackApi api;
+    api.player=[sp,slot](uint64_t porter){return findPlayer(*sp,slot,porter);};
+    api.live=[sp,slot](uint64_t player){return playerLive(*sp,slot,player);};
+    api.stack=[sp](uint64_t player){return readStack(*sp,player);};
+    auto ours=[sp,camVt,mine](uint64_t cam){
+        uint64_t vt=0,ref=0;uint8_t mode=0xff;
+        return cam&&cam==mine->camera&&q(*sp,cam,vt)&&vt==camVt&&q(*sp,cam+0x58,ref)&&ref==mine->resourceRef
+            &&sp->read(cam+CameraModeOffset,&mode,1)&&mode==0;};
+    api.ours=ours;
+    api.make=[sp,made,mine,camVt,resVt,third](uint64_t player,const puppet::Transform& at)->uint64_t{
+        auto st=readStack(*sp,player);if(!st)return 0;
+        for(uint64_t tpl:plainCameras(*sp,*st,camVt,third)){
+            const uint64_t res=made->resource(tpl);uint64_t vt=0;
+            if(!res||!q(*sp,res,vt)||vt!=resVt)continue;
+            uint64_t cam=0;
+            try{cam=made->create(res,at);}catch(const std::exception&){cam=0;}
+            if(!cam)continue;
+            uint64_t cvt=0,ref=0;uint8_t mode=0xff;auto third0=hasComponent(*sp,cam,third);
+            if(q(*sp,cam,cvt)&&cvt==camVt&&q(*sp,cam+0x58,ref)&&ref&&sp->read(cam+CameraModeOffset,&mode,1)&&mode==0&&third0&&!*third0){
+                *mine={cam,ref};return cam;}
+            try{made->remove(cam);}catch(const std::exception&){}
+        }
+        return 0;
+    };
+    api.push=[activate](uint64_t player,uint64_t cam){activate(player,cam,0.f,0,-1);};
+    api.pop=[deactivate](uint64_t player,uint64_t cam){deactivate(player,cam,0.f,0);};
+    api.write=[made,ours](uint64_t cam,const puppet::Transform& t){
+        if(!finiteTransform(t)||!ours(cam))return false;
+        try{made->place(cam,t);return true;}catch(const std::exception&){return false;}};
+    api.read=[sp](uint64_t cam){return puppet::readEntityPose(*sp,cam);};
+    api.remove=[made,mine,gameThread](uint64_t cam){
+        if(cam!=mine->camera)return;
+        if(gameThread&&!gameThread())return;   // left for the game: only the game thread queues an entity removal
+        try{made->remove(cam);}catch(const std::exception&){}
+        *mine={};};
     return api;
 #endif
 }

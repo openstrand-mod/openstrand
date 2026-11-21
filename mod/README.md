@@ -125,7 +125,7 @@ config names the server instead:
 | `parked_vehicles` | the vehicles this player leaves are told to the server, the others' stand here as real vehicles of the game, the first to get in has one ("Vehicles left for the others", below); requires `online_server`, `strand_token`, `game_thread` and `puppet_probe`. Off by default; the launcher does not write it yet |
 | `group_together` | a standard order this porter completes with other players near is said to the server, which credits them with likes; each game tells its own credits in the info log ("Deliveries made together in group play", below); requires `relay_mode` `"broadcast"`, `others`, `game_thread`, `puppet_probe`, `online_server` and `strand_token`, no `peer`. Off by default; the launcher writes it in group play with the notice token |
 | `group_roster` | hold O for the players on this server (near and far, distance, direction, state) and, while it is held, ] and [ to watch one ("The player list in group play", below); the rule of `group_pings`. Off by default; the launcher does not write it yet |
-| `spectate` | watch another nearby player's delivery with a free-follow camera on the local `CameraEntity`, local keyboard/mouse held back, Esc to return ("Watching another player", below); requires `others`, `relay`, `game_thread` and `puppet_probe`, and no `peer`. Off by default; the launcher does not write it yet |
+| `spectate` | watch another nearby player's delivery through a camera the mod pushes on the game's camera stack (free-follow write on the porter's camera as fallback), local keyboard/mouse held back, Esc to return ("Watching another player", below); requires `others`, `relay`, `game_thread` and `puppet_probe`, and no `peer`. Off by default; the launcher does not write it yet |
 | `others_death_pose` | smooth collapse-and-respawn transition for downed other players in group play ("Death animation for other players", below); requires `puppet_probe`, `others`, and no `peer`. Off by default; the launcher does not write it yet |
 | `slot` | still required (0..15), but no port is bound from it |
 | refused without `peer` | `role` other than `none`, `peer_slot`, `bind`, `partner` other than `off`, `join_at_host` and every `share_*` setting that is on: they need the partner and would silently do nothing |
@@ -4109,12 +4109,29 @@ Live smoke specification (not executed):
 
 ## Watching another player (`spectate`)
 
-Built and tested without a game; not run live. `"spectate": true` opts into watching another nearby player's delivery
+Built and tested without a game; the first version (free camera) ran live once and the game overrode it; the camera-stack route has not run live. `"spectate": true` opts into watching another nearby player's delivery
 in group play (no `peer`; requires `others`, `relay`, `game_thread` and `puppet_probe`). No new wire kinds are added:
 it follows players already shown by the relay and `otherBodies`.
 
-Because third-person camera target retargeting onto a borrowed `DSPlayerAKukanEntity` body is not established for build
-13300582 (`game_offsets.md`, "Spectating another player"), `spectate` uses the free-follow camera fallback:
+The game shows the top camera of the local player's camera stack. A live run of the first version (2026-11-22) showed
+that writing the porter's own camera does not hold: its third-person component writes it again every frame. The watch
+therefore pushes a camera of its own (`game_offsets.md`, "Pushing a camera for the watched player"):
+
+- **Camera stack route (`StackApi`, `PushedCamera`):** when a watch starts the mod finds the local `Player`, reads its
+  camera stack (`Player + 0xe8` count, `+0xf0` weak entries), copies the resource of a camera on it that is a plain
+  `CameraEntity` without the `ThirdPersonPlayerCameraComponent` (normally the player's own game camera), creates one
+  camera from it through the same signature-checked creator the shown bodies use, at the follow pose, and pushes it on
+  top with the game's ActivateCamera (`0x23c3070`, blend 0). Nobody else moves that camera; the mod writes it 4.5 m
+  behind and above the watched body every tick and frame. Every stop path (Esc, the player leaving range, his body
+  removed, private room, a local event, a world change, the game's own camera pushed over it, the camera driven by the
+  game, a write failure, shutdown) pops exactly that camera with DeactivateCamera (`0x23c4b30`): the stack is read again
+  first, and the pop happens only while the player is still a local player, the stack holds the camera and it is still
+  the mod's entity (class, resource reference, mode byte 0). A camera of the game is never popped, and the mod never
+  holds two. The entity is then removed (queued on the game thread only; a shutdown elsewhere pops and leaves the
+  entity to the game). A push that does not leave the camera on top is undone at once.
+- **Free fallback:** when the stack route is unavailable (pinned code differs) or refuses (`push_refusal`, for example
+  "no plain camera to copy"), the old free-follow write on the porter's camera runs, which the game overrides; the
+  override detection below then stops it cleanly.
 
 - **Entry points:** `Runtime::spectateWatch(uint64_t relayId, const std::string& name)` / `spectateStop()` for the
   player list (`group_roster`) watch action, and the stamped lab command file `puppet.spectate` beside `mod.json`:
@@ -4140,7 +4157,7 @@ Because third-person camera target retargeting onto a borrowed `DSPlayerAKukanEn
   event/cutscene/menu/death/caught/chat, camera identity loss, or shutdown. On a world reload (porter entity changed),
   input is released without writing to the old camera address.
 
-- **The game's camera wins:** the game shows the top camera of the player's camera stack and builds the view from that
+- **The game's camera wins (free fallback, and kept on the stack route):** the game shows the top camera of the player's camera stack and builds the view from that
   camera's own transform, and the porter's `ThirdPersonPlayerCameraComponent` writes that transform during its update
   (`game_offsets.md`, "How the game picks the camera it shows"). Whether it does so after the mod's write on every
   frame is not known before a live run, so each tick the mod reads the camera back; when the game moved it away from
@@ -4149,19 +4166,24 @@ Because third-person camera target retargeting onto a borrowed `DSPlayerAKukanEn
   map marker.
 
 Status JSON reports `spectate` (`on`, `ready`, `active`, `input_held`, `target`, `target_body`, `target_name`, `writes`,
-`starts`, `stops`, `refusals`, `camera_overridden`, `last_reason`).
+`starts`, `stops`, `refusals`, `camera_overridden`, `last_reason`) and, for the camera stack: `stack_ready` (the native
+stack API passed its checks), `route` (`stack`, `free` or empty when idle), `pushed` (a camera of the mod's is held),
+`camera` (the camera entity in use: the pushed one on the stack route), `stack_depth` and `stack_top` (the stack as last
+read on the game thread), `pushes`, `pops`, `pop_skipped` (stops where the camera was no longer there to pop) and
+`push_refusal`.
 
 Game-free checks: `spectate_test.cpp` (fake memory camera discovery/verification, geometry, pitch clamp, finite guard,
 command parser, full controller lifecycle, target switching preserving original saved camera, pre-removal, body change,
-local gate, world reload, the game overriding the camera) with 21 mutants (`SPECTATE_*`), config mutant `CONFIG_SPECTATE` in `unit.cpp`, and
+local gate, world reload, the game overriding the camera; the stack read, the component lookup, the plain-camera choice, and
+the push/pop bookkeeping: pushed once and only when on top, popped exactly once on every stop path, never a camera of the
+game, nothing popped once the camera went with the world) with 28 mutants (`SPECTATE_*`), config mutant `CONFIG_SPECTATE` in `unit.cpp`, and
 `test_spectate_group.py` through the real `coop-world` broadcast relay (asserting fake-memory `CameraEntity` writes,
 following, orbiting, Esc restore, body-removal fallback, game-event fallback, and key hold-back) with two mutant builds
 (`fake-spectate-gone.so`, `fake-spectate-keys.so`).
 
-Unknown until a live run: whether the third-person component overwrites the mod's write on every frame (if it does,
-the free camera never shows and spectating stops as above; the clean route then is pushing a camera entity of the
-game's own kind for the watched player, the way cutscenes do), where that component keeps its orbit target, and
-whether moving `CameraEntity` affects world streaming or audio listener placement.
+Unknown until a live run of the stack route: that the stack holds a plain camera to copy (otherwise `push_refusal` "no
+plain camera to copy" and the free fallback), that the copied camera is moved by nothing but the mod, and how streaming
+and the audio listener follow a camera away from the porter.
 
 ## Death animation for other players (`others_death_pose`)
 
