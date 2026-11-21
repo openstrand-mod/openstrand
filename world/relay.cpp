@@ -733,7 +733,8 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
 #ifndef MUTANT_RELAY_SIGNAL_LIKE_ANY
     if(it==players_.end()||it->second.mode!=bc::Version||it->second.link||!s.nearby.count(k.target)||!it->second.shown.count(s.id))return refuse();
 #if !defined(MUTANT_RELAY_RESCUE_REACH)&&!defined(MUTANT_RELAY_CARRY_REACH)
-    const double reach=k.kind==bc::SignalKind::BloodGive?bc::RescueReachMetres:k.kind==bc::SignalKind::CarryAsk?bc::CarryReachMetres:bc::LikeReachMetres;
+    const double reach=(k.kind==bc::SignalKind::BloodGive||k.kind==bc::SignalKind::PullFree||k.kind==bc::SignalKind::PullOrBlood)?bc::RescueReachMetres
+                      :k.kind==bc::SignalKind::CarryAsk?bc::CarryReachMetres:bc::LikeReachMetres;
 #elif defined(MUTANT_RELAY_RESCUE_REACH)
     const double reach=k.kind==bc::SignalKind::CarryAsk?bc::CarryReachMetres:bc::LikeReachMetres;
 #else

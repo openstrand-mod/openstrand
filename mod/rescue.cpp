@@ -2,9 +2,14 @@
 #include "nametag.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <stdexcept>
 #ifdef _WIN32
 #include "testmode.h"
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
 #endif
 namespace mod::rescue {
 bool needsHelp(uint16_t flags){
@@ -125,6 +130,37 @@ std::u16string refusedLine(const std::string& why){
     if(why.find("half his blood")!=std::string::npos)return u"You have too little blood to give.";
     return u"You cannot give blood now.";
 }
+std::optional<float> assisted(float progress,float threshold,float kick,float scale){
+    if(!std::isfinite(progress)||!std::isfinite(threshold)||!std::isfinite(kick)||!std::isfinite(scale)
+       ||threshold<=0||threshold>GaugeCeiling||progress<0||progress>=threshold||kick<=0||scale<=0||scale>4)return std::nullopt;
+    const float after=float(std::min(double(threshold),double(progress)+std::min(double(kick)*scale,double(threshold)*0.25)));
+    if(!(after>progress))return std::nullopt;
+    return after;
+}
+std::optional<Struggle> struggle(const discovery::Sampler& s,uint64_t entity){
+    auto q=[&](uint64_t at,uint64_t& out){return at&&at<0x800000000000ULL&&s.read(at,&out,8);};
+    uint64_t player=0,owner=0,state=0,vt=0,params=0,routine=0;
+    uint8_t active=0,phase=0,current=0,requested=0,forced=0;
+    if(!entity||!q(entity+0x54c8,player)||!player||!q(player+0x60,owner)||owner!=entity
+       ||!q(player+0x8a0,state)||!state||!q(state,vt)||vt!=s.base+PullVtable||!q(state+0x28,owner)||owner!=entity
+       ||!q(state+0x38,params)||!params||!q(state+0x130,routine)||routine!=s.base+DragRoutine
+       ||!s.read(state+8,&active,1)||!s.read(state+0x108,&current,1)||!s.read(state+0x10a,&requested,1)
+       ||!s.read(state+0x10b,&forced,1)||!s.read(state+0x140,&phase,1))return std::nullopt;
+#ifndef MUTANT_PULL_FREE_STATE
+    if((active&5)!=1||current!=4||requested!=4||forced||phase!=3)return std::nullopt;
+#endif
+    Struggle out;out.entity=entity;out.state=state;float kick=0,scale=0;
+    if(!s.read(state+PullProgress,&out.before,4)||!s.read(params+0x1144,&out.threshold,4)
+       ||!s.read(params+0x1160,&kick,4)||!s.read(state+0x2c8,&scale,4))return std::nullopt;
+    const auto after=assisted(out.before,out.threshold,kick,scale);if(!after)return std::nullopt;out.after=*after;
+    uint64_t back=0;if(!q(entity+0x54c8,back)||back!=player||!q(player+0x8a0,back)||back!=state)return std::nullopt;
+    return out;
+}
+bool assist(const discovery::Sampler& s,const Struggle& old,const PullWrite& write){
+    const auto now=struggle(s,old.entity);
+    return now&&now->state==old.state&&now->before==old.before&&now->after==old.after&&now->threshold==old.threshold
+        &&write&&write(now->state+PullProgress,now->after);
+}
 #ifdef _WIN32
 namespace {
 // The setter's bytes occur exactly once in the executable sections, at its address (as signals.cpp checks its own).
@@ -158,7 +194,23 @@ Api nativeApi(discovery::Sampler& s){
         set(status,value,0,0);return true;};
     return a;
 }
+PullApi nativePullApi(discovery::Sampler& s){
+    // Guard both the native increment and its release test, not just an animation name.
+    verify(s,0x287fd96,{0xc5,0xfa,0x10,0x80,0x60,0x11,0,0,0xc5,0xfa,0x59,0x8e,0xc8,2,0,0,
+                       0xc5,0xf2,0x58,0x96,0xc8,3,0,0,0xc5,0xfa,0x11,0x96,0xc8,3,0,0});
+    verify(s,0x287fd26,{0x48,0x8b,0x46,0x38,0xc5,0xfa,0x10,0x86,0xc8,3,0,0,0xc5,0xf8,0x2f,0x80,0x44,0x11,0,0,
+                       0x72,0x0c,0xc6,0x86,0x40,1,0,0,0x0c});
+    auto* sp=&s;PullApi a;a.read=[sp](uint64_t e){return struggle(*sp,e);};
+    a.apply=[sp](const Struggle& old){return assist(*sp,old,[](uint64_t at,float value){
+        MEMORY_BASIC_INFORMATION m{};
+        if(!VirtualQuery(reinterpret_cast<void*>(at),&m,sizeof m)||m.State!=MEM_COMMIT
+           ||(m.Protect&(PAGE_GUARD|PAGE_NOACCESS))||!(m.Protect&(PAGE_READWRITE|PAGE_WRITECOPY|PAGE_EXECUTE_READWRITE|PAGE_EXECUTE_WRITECOPY))
+           ||at+4>reinterpret_cast<uint64_t>(m.BaseAddress)+m.RegionSize)return false;
+        std::memcpy(reinterpret_cast<void*>(at),&value,4);return true;});};return a;
+}
+
 #else
+PullApi nativePullApi(discovery::Sampler&){throw std::runtime_error("native pull API requires Windows");}
 Api nativeApi(discovery::Sampler&){throw std::runtime_error("native rescue API requires Windows");}
 #endif
 }

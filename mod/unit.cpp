@@ -176,6 +176,10 @@ int main() {
      assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_rescue\":true")));   // pairs
      assert(refused(withKeys(o,"\"group_rescue\":true"))&&refused(withKeys(relayed,"\"group_rescue\":1")));                          // no relay; not a bool
      assert(refused(withKeys(porter,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"group_rescue\":true")));   // no others
+     assert(!mod::parseConfig(relayed).groupPullFree&&mod::parseConfig(withKeys(relayed,"\"group_pull_free\":true")).groupPullFree);
+     assert(refused(withKeys(relayed,"\"group_pull_free\":1")));
+     assert(refused(withKeys(o,"\"group_pull_free\":true")));
+     assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_pull_free\":true")));
      // Odradek scans for the players near (groupscan.h): off by default; the same group play.
      {assert(mod::parseConfig(withKeys(relayed,"\"group_scan\":true")).groupScan&&!mod::parseConfig(relayed).groupScan);
       assert(refused(withKeys(relayed,"\"group_scan\":1")));

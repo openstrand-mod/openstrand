@@ -5,6 +5,8 @@
 #include <ws2tcpip.h>
 #include <windows.h>
 #include <bcrypt.h>
+// Windows legacy memory-model macro conflicts with the player-nearness API.
+#undef near
 #else
 #include <sys/socket.h>
 #include <arpa/inet.h>
@@ -1439,7 +1441,7 @@ struct Runtime final:ds::Transport {
         if(crowd)for(auto& n:crowd->client().takeSignals()){
             using K=ds::broadcast::SignalKind;
             auto keep=[&](std::vector<ds::broadcast::SignalNews>& to){if(to.size()<ds::broadcast::SignalNewsMax)to.push_back(std::move(n));};
-            if(n.kind==K::BloodGive||n.kind==K::BloodGiven){if(config.groupRescue)keep(rescueSignalsIn);}
+            if(n.kind==K::BloodGive||n.kind==K::BloodGiven||n.kind==K::PullFree||n.kind==K::PullHelped||n.kind==K::PullOrBlood){if(config.groupRescue||config.groupPullFree)keep(rescueSignalsIn);}
             else if(mod::carryplayer::isCarryKind(uint8_t(n.kind))){if(config.groupCarry)keep(carrySignalsIn);}
             else if(n.kind==K::QuickChat){if(config.quickChat)keep(quickChatSignalsIn);}
             else if(n.kind==K::RaceGo){if(config.routeTogether)keep(routeSignalsIn);}
@@ -1471,20 +1473,65 @@ struct Runtime final:ds::Transport {
 #endif
         return rescueApi.has_value();
     }
+    std::optional<mod::rescue::PullApi> pullApi;Background<mod::rescue::PullApi> pullJob;bool pullTried=false;
+    mod::rescue::Asker pullAsker;
+    uint64_t pullAsked=0,pullReceived=0,pullHelped=0;std::optional<mod::rescue::Struggle> fakeStruggle;
+    bool pullReady(){
+#ifndef MOD_FAKE_NETWORK
+        if(!pullTried){auto* sp=&*sampler;if(!pullJob.ready([sp]{return mod::rescue::nativePullApi(*sp);}))return false;
+            pullTried=true;try{pullApi=pullJob.job.get();note("PULL struggle path found\n");}
+            catch(const std::exception& e){note((std::string("PULL unavailable: ")+e.what()+"\n").c_str());}}
+#else
+        if(!pullApi){mod::rescue::PullApi a;
+            a.read=[this](uint64_t)->std::optional<mod::rescue::Struggle>{return fakeStruggle;};
+            a.apply=[this](const mod::rescue::Struggle& s){
+#ifndef MOD_MUTANT_PULL_FREE_GROUP
+                if(!fakeStruggle||fakeStruggle->before!=s.before)return false;
+                fakeStruggle->before=s.after;
+                const auto next=mod::rescue::assisted(s.after,s.threshold,25,1);
+                if(next)fakeStruggle->after=*next;else fakeStruggle.reset();
+#else
+                (void)s;
+#endif
+                return true;};pullApi=a;}
+#endif
+        return pullApi.has_value();
+    }
     void tickGroupRescue(uint64_t now){
-        if(!config.groupRescue||!crowd)return;
+        if((!config.groupRescue&&!config.groupPullFree)||!crowd)return;
         auto& client=crowd->client();
         if(!rescueNoted){rescueNoted=true;rescueSerials=mod::grouppings::Serials(uint32_t(nonce()^0x5eedu));
-            note("RESCUE on (group play): N gives a downed or caught player within 3 m a quarter of this porter's blood\n");}
+            note("RESCUE on (group play): N helps a downed or caught player within 3 m\n");
+            if(config.groupPullFree)note("PULL on (group play): N assists an active BT struggle before blood\n");}
         const bool play=cache.available&&!cache.gated&&!inEvent;
         const auto anchor=anchorNow();
-        const bool ready=play&&anchor.entity&&rescueReady();
+        const bool ready=config.groupRescue&&play&&anchor.entity&&rescueReady();
+        const bool pullAvailable=config.groupPullFree&&play&&anchor.entity&&pullReady();
         std::optional<std::array<double,3>> here;if(cache.available)here=cache.local.position;   // the core's State axes (y up)
         auto nameOf=[this](uint64_t id,const std::string& given){if(!given.empty())return given;for(auto& s:othersShown)if(s.id==id&&!s.name.empty())return s.name;return "player "+std::to_string(id);};
         auto blood=[&](float& v,float& m)->uint64_t{uint64_t status=ready?rescueApi->status(anchor.entity):0;return status&&rescueApi->read(status,v,m)?status:0;};
         for(auto& n:takeGroupSignals(SignalQueue::Rescue)){
             const std::string name=nameOf(n.source,n.name);
-            if(n.kind==ds::broadcast::SignalKind::BloodGive){
+            using K=ds::broadcast::SignalKind;
+            if(n.kind==K::PullHelped){
+                if(pullAsker.answered(n.source,mod::rescue::answerSerial(1,n.serial),now)){
+                    rescueAsker.answered(n.source,mod::rescue::answerSerial(1,n.serial),now);   // closes blood fallback without charging
+                    ++pullHelped;rescueLines.push_back(u"You helped "+mod::nametag::fromUtf8(name)+u" with the struggle.");
+                    note(("PULL helped "+name+": struggle progress accepted; release unconfirmed\n").c_str());}
+                continue;}
+            if(n.kind==K::PullFree||n.kind==K::PullOrBlood){
+                auto s=pullAvailable?pullApi->read(anchor.entity):std::nullopt;
+                if(s){
+                    auto why=rescueGate.accept(n.source,n.serial,now,(vitalsFlags&ds::Caught)!=0);
+                    if(!why.empty()){note(("PULL from "+name+" refused: "+why+"\n").c_str());continue;}
+                    if(!pullApi->apply(*s)){note(("PULL from "+name+" refused: struggle changed\n").c_str());continue;}
+                    ++pullReceived;std::ostringstream o;o<<"PULL progress from "<<name<<": "<<s->before<<" -> "<<s->after<<" of "<<s->threshold<<" (release left to the game)\n";note(o.str().c_str());
+                    rescueLines.push_back(mod::nametag::fromUtf8(name)+u" helped your struggle.");
+                    client.signal(K::PullHelped,n.serial,n.source,here?*here:std::array<double,3>{},now);continue;}
+                if(n.kind==K::PullFree||!config.groupRescue){note(("PULL from "+name+" refused: no active struggle\n").c_str());continue;}
+                // PullOrBlood explicitly permits the existing transfusion when no active struggle can be assisted.
+            }
+            if(n.kind==K::BloodGive||n.kind==K::PullOrBlood){
                 if(!ready){note(("RESCUE blood from "+name+" dropped: "+(play?"blood unavailable":"not in play")+"\n").c_str());continue;}
                 auto why=rescueGate.accept(n.source,n.serial,now,(vitalsFlags&(ds::Down|ds::Caught))!=0);
                 if(!why.empty()){++rescueRefused;note(("RESCUE blood from "+name+" refused: "+why+"\n").c_str());continue;}
@@ -1500,9 +1547,11 @@ struct Runtime final:ds::Transport {
                 if(!client.signal(ds::broadcast::SignalKind::BloodGiven,mod::rescue::answerSerial(t->percent,n.serial),n.source,here?*here:std::array<double,3>{},now))
                     note(("RESCUE answer to "+name+" not sent: "+(client.online()?"at most one signal every 500 ms":"offline")+"\n").c_str());
                 continue;}
+            if(n.kind!=K::BloodGiven||!config.groupRescue)continue;
             // An answer: this porter pays the share his blood was taken for, once per ask; an answer nobody asked for costs nothing.
             auto percent=rescueAsker.answered(n.source,n.serial,now);
             if(!percent){note(("RESCUE answer from "+name+" ignored: nothing asked\n").c_str());continue;}
+            pullAsker.answered(n.source,mod::rescue::answerSerial(1,n.serial),now);
             ++rescueGiven;rescueLines.push_back(mod::rescue::givenLine(name,*percent));
             float v=0,m=0;const uint64_t status=blood(v,m);std::optional<float> w;
 #ifndef MOD_MUTANT_RESCUE_GROUP
@@ -1517,10 +1566,21 @@ struct Runtime final:ds::Transport {
         }
         if(rescueEdge.pressed(play&&here.has_value()&&keyFree(mod::rescue::Key)&&modKey(mod::rescue::Key),now)){
             std::vector<mod::rescue::Candidate> candidates;
-            for(auto& s:othersShown)candidates.push_back({s.id,s.render.state.position,s.visible,s.render.state.flags});
+            for(auto& s:othersShown)if(config.groupRescue||(s.render.state.flags&ds::Caught))candidates.push_back({s.id,s.render.state.position,s.visible,s.render.state.flags});
             auto target=mod::rescue::target(*here,candidates);
             std::optional<double> rate;{float v=0,m=0;if(blood(v,m))rate=mod::rescue::rate(v,m);}
-            auto p=rescueAsker.press(now,target,rate,rescueSerials.next());
+            const uint32_t serial=rescueSerials.next();bool caught=false;
+            for(auto& c:candidates)if(target&&c.id==*target)caught=(c.flags&ds::Caught)!=0;
+            if(config.groupPullFree&&target&&caught){
+                auto p=pullAsker.press(now,target,1.0,serial);
+                if(!p.ask){note(("PULL not offered: "+p.refused+"\n").c_str());return;}
+                const bool mayGive=config.groupRescue&&rate&&*rate>=mod::rescue::DonorMinRate
+                    &&rescueAsker.press(now,target,rate,serial).ask.has_value();
+                const auto kind=mayGive?ds::broadcast::SignalKind::PullOrBlood:ds::broadcast::SignalKind::PullFree;
+                if(client.signal(kind,serial,*target,*here,now)){++pullAsked;note(("PULL offered to "+nameOf(*target,"")+"\n").c_str());}
+                return;}
+            if(!config.groupRescue)return;
+            auto p=rescueAsker.press(now,target,rate,serial);
             if(!p.ask){++rescueRefused;note(("RESCUE not offered: "+p.refused+"\n").c_str());rescueLines.push_back(mod::rescue::refusedLine(p.refused));
                 if(!target){   // where the nearest player who needs help is (game axes), for a player or a test to walk there
                     auto distant=mod::rescue::target(*here,candidates,1e7);
@@ -2940,7 +3000,7 @@ struct Runtime final:ds::Transport {
             else if(verb=="at"){helpPage->close();helpPage->place=p;std::ostringstream o;o<<"HELP at "<<p.pivot<<" "<<p.x<<" "<<p.y<<"\n";note(o.str().c_str());}
             else if(verb=="show"||verb=="hide")helpHeld=verb=="show";
         }
-        mod::help::Facts f;f.ping=pingKey?pingKey:(config.groupPings&&crowd?mod::grouppings::PingKey:0);f.pingAim=!pingKey&&config.groupPings&&crowd;f.like=partnerMode()||(config.groupPings&&crowd);f.likeNear=!partnerMode()&&config.groupPings&&crowd;f.gestures=config.gestures;f.rescue=config.groupRescue&&crowd&&keyFree(mod::rescue::Key)?mod::rescue::Key:0;f.ride=ride?config.passengerKey:0;f.route=config.routeRecordKey;
+        mod::help::Facts f;f.ping=pingKey?pingKey:(config.groupPings&&crowd?mod::grouppings::PingKey:0);f.pingAim=!pingKey&&config.groupPings&&crowd;f.like=partnerMode()||(config.groupPings&&crowd);f.likeNear=!partnerMode()&&config.groupPings&&crowd;f.gestures=config.gestures;f.rescue=(config.groupRescue||config.groupPullFree)&&crowd&&keyFree(mod::rescue::Key)?mod::rescue::Key:0;f.pullFree=config.groupPullFree;f.ride=ride?config.passengerKey:0;f.route=config.routeRecordKey;
         f.handover=config.groupHandover&&crowd&&keyFree(config.handoverKey)?config.handoverKey:0;
         f.carry=config.groupCarry&&crowd&&keyFree(mod::carryplayer::Key)?mod::carryplayer::Key:0;
         f.load=config.groupLoad&&config.groupHandover&&crowd&&keyFree(config.handoverKey)?config.handoverKey:0;
@@ -2951,7 +3011,7 @@ struct Runtime final:ds::Transport {
         helpPage->tick(helpHeld||modKey(mod::help::Key),cache.available&&!cache.gated&&gameEvent&&!gameEvent(),f,now);
     }
     void tickNotices(uint64_t now) {
-        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan&&!config.groupTogether&&!config.groupCarry&&!config.groupBosses)return;
+        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan&&!config.groupTogether&&!config.groupCarry&&!config.groupBosses&&!config.groupPullFree)return;
 #ifndef MOD_FAKE_NETWORK
         if(!noticeApi&&!noticeTried){
             auto* sp=&*sampler;if(!noticeJob.ready([sp]{return mod::notice::nativeApi(*sp);}))return;   // checked beside the game
@@ -2965,7 +3025,7 @@ struct Runtime final:ds::Transport {
         if(!noticeApi)return;
         if(noticeTest){noticeTest=false;note(noticeApi->show(u"Co-op mod: test notice.",mod::notice::PlainIcon)?"NOTICE test shown\n":"NOTICE test refused: no info log now\n");}
 #ifndef MOD_MUTANT_STRAND_PARTNER
-        if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan&&!config.groupTogether&&!config.groupCarry&&!config.groupBosses)return;
+        if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan&&!config.groupTogether&&!config.groupCarry&&!config.groupBosses&&!config.groupPullFree)return;
 #else
         if(!config.notices&&!config.testMode.on)return;   // the mutant: strand lines only beside the partner's notices
 #endif
@@ -7149,6 +7209,12 @@ MOD_API void mod_test_board(int state,int cases) {std::lock_guard<std::mutex> lo
 }
 // Test mode in the fake world: the porter's state (dead, caught by BTs), his status block's two gauges (value, maximum)
 // and the crates asked for; take_crate removes one, as a pick-up would.
+// Fake-world struggle state; the real reader/writer guards are exercised by rescue_test.cpp.
+MOD_API void mod_test_struggle(int active,float progress) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    r.fakeStruggle.reset();if(active){auto next=mod::rescue::assisted(progress,100,25,1);
+        if(next)r.fakeStruggle=mod::rescue::Struggle{1,1,progress,*next,100};}}
+MOD_API float mod_test_struggle_progress() {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return -1;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    return r.fakeStruggle?r.fakeStruggle->before:-1;}
 MOD_API void mod_test_set_vitals(int dead,int caught) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
     r.fakeVitals=mod::vitals::State{true,dead!=0,caught!=0,false};r.fakeVitalsSet=true;}
 // Deliveries made together in the fake world: one order of the fake mission system (state 1 available, 4 under way,
@@ -7560,6 +7626,7 @@ unsigned mod_status(char* out,unsigned cap) {
          o<<",\"fake_is_vehicle\":"<<(r.fakeIsVehicle?"true":"false")<<",\"fake_vehicle_type\":"<<r.fakeVehicleType<<",\"fake_mover\":"<<int(r.fakeMover)<<",\"fake_vehicles\":"<<r.fakeVehicles.size();
 #endif
          o<<"}";}
+        o<<",\"group_pull_free\":{\"on\":"<<(r.config.groupPullFree&&r.crowd?"true":"false")<<",\"asked\":"<<r.pullAsked<<",\"received\":"<<r.pullReceived<<",\"helped\":"<<r.pullHelped<<"}";
         o<<",\"group_rescue\":{\"on\":"<<(r.config.groupRescue&&r.crowd?"true":"false")<<",\"asked\":"<<r.rescueAsked<<",\"given\":"<<r.rescueGiven
          <<",\"received\":"<<r.rescueReceived<<",\"refused\":"<<r.rescueRefused<<"}";
         o<<",\"gestures\":{\"on\":"<<(r.config.gestures?"true":"false")<<",\"asked\":"<<r.gesturesRequested<<",\"refused\":"<<r.gesturesRefused
