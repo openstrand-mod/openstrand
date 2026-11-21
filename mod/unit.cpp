@@ -275,6 +275,14 @@ int main() {
       assert(mod::parseConfig(withKeys(token,"\"group_enemies\":true")).groupEnemies&&refused(withKeys(online,"\"group_enemies\":true")));
       assert(mod::parseConfig(withKeys(token,"\"group_enemies\":true,\"group_replays\":true")).groupReplays&&!mod::parseConfig(withKeys(token,"\"group_enemies\":true")).groupReplays);
       assert(refused(withKeys(token,"\"group_replays\":true")));   // without the world events
+      // MULEs in the same place (groupmules.h): with the world's enemies and the relay's broadcast mode, others drawn.
+      {auto relayed=withKeys(token,"\"others\":8,\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7");
+       auto enemies=withKeys(relayed,"\"relay_mode\":\"broadcast\",\"group_enemies\":true");
+       assert(!mod::parseConfig(enemies).groupEnemyPositions&&mod::parseConfig(withKeys(enemies,"\"group_enemy_positions\":true")).groupEnemyPositions);
+       assert(refused(withKeys(relayed,"\"relay_mode\":\"broadcast\",\"group_enemy_positions\":true")));              // no group_enemies
+       assert(refused(withKeys(relayed,"\"group_enemies\":true,\"group_enemy_positions\":true")));                      // pairs
+       assert(refused(withKeys(token,"\"group_enemies\":true,\"group_enemy_positions\":true")));                        // no relay
+       assert(refused(withKeys(enemies,"\"group_enemy_positions\":1"))&&!mod::parseConfig(withKeys(enemies,"\"group_enemy_positions\":false")).groupEnemyPositions);}
       // Orders taken together (grouporders.h): group play with the notice token only, never beside a partner.
       assert(!mod::parseConfig(token).groupOrders&&mod::parseConfig(withKeys(token,"\"group_orders\":true")).groupOrders);
       assert(refused(withKeys(online,"\"group_orders\":true"))&&refused(withKeys(game,"\"group_orders\":true")));

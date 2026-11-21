@@ -4,6 +4,7 @@
 // versioned state with gaps repaired, what it publishes, and interpolation on the server's clock over a lossy, jittery
 // link at the full rate and at the rate the server keeps for far players.
 #include "../broadcast_client.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -592,8 +593,68 @@ static void signalsTest(){
         CHECK(got.size()==2&&got[0].kind==SignalKind::BloodGive&&got[0].serial==23&&got[1].kind==SignalKind::BloodGiven&&got[1].serial==24&&t.client.counters().signalRefused==2);}
 }
 
+// MULE positions (types 106, 107): the layout byte for byte, every refusal, the rate, and who is taken.
+static void steersTest(){
+    auto pose=[](uint64_t key,double x,double y,uint8_t flags=0){SteerPose p;p.key=key;p.position={x,y,-2.5};p.heading=double(int16_t(13038))*3.14159265358979323846/32767.;p.flags=flags;return p;};   // a heading the wire carries exactly
+    Steer g;g.player=5;g.sequence=9;
+    {SteerGroup a;a.x=0;a.y=1;a.distance=512;a.poses={pose(3,10,140,1),pose(0xfffffffffffffull,20.25,150)};
+     SteerGroup b;b.x=1;b.y=-1;b.distance=1499;b.poses={pose(2,130,-60,3)};g.groups={a,b};}
+    {   auto b=encodeSteer(g);CHECK(b.size()==SteerHeader+2*SteerGroupBytes+3*SteerPoseBytes&&b.size()==steerSize(g)&&b.size()==24+24+66);
+        CHECK(b[6]==106&&encodeSteered(g)[6]==107&&uint8_t(Type::Steer)==106&&uint8_t(Type::Steered)==107&&typeKnown(106)&&typeKnown(107)&&!typeKnown(105)&&!typeKnown(108)&&!typeKnown(21));
+        CHECK(get(b,8,8)==5&&get(b,16,4)==9&&b[20]==2&&b[21]==3&&get(b,22,2)==0);
+        CHECK(get(b,24,4)==0&&get(b,28,4)==1&&get(b,32,2)==512&&b[34]==2&&b[35]==0&&get(b,36,4)==1&&get(b,40,4)==0xffffffffu&&get(b,44,2)==1499&&b[46]==1);
+        CHECK(get(b,48,7)==3&&int32_t(uint32_t(get(b,55,4)))==1000&&int32_t(uint32_t(get(b,59,4)))==14000&&int32_t(uint32_t(get(b,63,4)))==-250&&b[69]==1);
+        CHECK(get(b,70,7)==0xfffffffffffffull&&get(b,92,7)==2&&b[113]==3);
+        Message m;CHECK(parseBuffer(b,m)==WireError::None&&m.type==Type::Steer&&m.steer.player==5&&m.steer.sequence==9&&m.steer.groups.size()==2);
+        CHECK(m.steer.groups[0].distance==512&&m.steer.groups[1].x==1&&m.steer.groups[1].y==-1&&m.steer.groups[0].poses.size()==2&&m.steer.groups[1].poses[0].key==2);
+        CHECK(m.steer.groups[0].poses[1].position[0]==20.25&&std::fabs(m.steer.groups[0].poses[0].heading-1.25)<1e-3&&m.steer.groups[1].poses[0].flags==3);
+        // What the server sends on is the same bytes: re-encoded from the parse, it is equal.
+        auto again=encodeSteer(m.steer);CHECK(again==b);
+        // Refused whole: cut, longer, reserved bytes, counts, a key, a flag, order, the same key twice, a cell or place out of range.
+        Buffer v=b;v.pop_back();CHECK(parseBuffer(v)==WireError::Length);v=b;v.push_back(0);CHECK(parseBuffer(v)==WireError::Length);
+        v=b;v[22]=1;CHECK(parseBuffer(v)==WireError::Reserved);v=b;v[35]=1;CHECK(parseBuffer(v)==WireError::Reserved);
+        v=b;for(size_t i=8;i<16;++i)v[i]=0;CHECK(parseBuffer(v)==WireError::Range);
+        v=b;v[20]=0;CHECK(parseBuffer(v)!=WireError::None);v=b;v[20]=5;CHECK(parseBuffer(v)!=WireError::None);
+        v=b;v[34]=3;CHECK(parseBuffer(v)==WireError::Range);v=b;v[34]=1;CHECK(parseBuffer(v)==WireError::Range);   // the groups' poses do not add up
+        v=b;for(size_t i=48;i<55;++i)v[i]=0;CHECK(parseBuffer(v)==WireError::Range);                        // key 0
+        v=b;v[76]=0x10;CHECK(parseBuffer(v)==WireError::Range);                                               // a key beyond 52 bits
+        v=b;v[69]=16;CHECK(parseBuffer(v)==WireError::Range);                                                 // a flag beyond the mask
+        v=b;for(size_t i=0;i<7;++i)std::swap(v[48+i],v[70+i]);CHECK(parseBuffer(v)==WireError::Range);      // keys out of order within a group
+        v=b;for(size_t i=0;i<7;++i)v[92+i]=v[48+i];CHECK(parseBuffer(v)==WireError::Range);                  // one key in two groups
+        v=b;for(size_t i=0;i<12;++i)std::swap(v[24+i],v[36+i]);std::rotate(v.begin()+48,v.begin()+92,v.end());CHECK(parseBuffer(v)==WireError::Range);   // cells out of order
+        v=b;v[58]=0x7f;CHECK(parseBuffer(v)==WireError::Range);                                               // a place beyond 100 km
+        v=b;v[27]=0x7f;CHECK(parseBuffer(v)==WireError::Range);}                                              // a cell beyond it
+    {   // The encoder refuses what the wire cannot carry.
+        auto bad=g;bad.groups.clear();CHECK(throws([&]{encodeSteer(bad);}));
+        bad=g;bad.groups[0].poses[0].key=0;CHECK(throws([&]{encodeSteer(bad);}));
+        bad=g;bad.groups[0].poses[0].flags=16;CHECK(throws([&]{encodeSteer(bad);}));
+        bad=g;bad.groups[0].poses[1].position[1]=2e5;CHECK(throws([&]{encodeSteer(bad);}));
+        bad=g;bad.groups[1].poses[0].key=3;CHECK(throws([&]{encodeSteer(bad);}));
+        bad=g;for(int i=0;i<4;++i){SteerGroup x;x.x=5+i;bad.groups.push_back(x);}CHECK(throws([&]{encodeSteer(bad);}));
+        bad=g;for(uint64_t k=10;k<30;++k)bad.groups[1].poses.push_back(pose(k,0,0));CHECK(throws([&]{encodeSteer(bad);}));
+        CHECK(steerCell({-0.5,127.9,0})==(std::array<int32_t,2>{-1,0})&&steerCell({128,-128,0})==(std::array<int32_t,2>{1,-1})&&steerCentre(1,-1)==(std::array<double,2>{192,-64}));}
+    {   // Sending: offline nothing; online one, then none within SteerEveryMs; one again after it.
+        Bench t;CHECK(!t.client.steer(g.groups,t.now)&&t.take(Type::Steer).empty());
+        t.online();CHECK(t.client.steer(g.groups,t.now));
+        auto sent=t.take(Type::Steer);CHECK(sent.size()==1&&sent[0].steer.player==1&&sent[0].steer.sequence==1&&sent[0].steer.groups==g.groups);
+        CHECK(!t.client.steer(g.groups,t.now+SteerEveryMs-1)&&t.take(Type::Steer).size()==1);
+        CHECK(t.client.steer(g.groups,t.now+SteerEveryMs));sent=t.take(Type::Steer);CHECK(sent.size()==2&&sent[1].steer.sequence==2);
+        auto bad=g.groups;bad[0].poses[0].key=0;CHECK(!t.client.steer(bad,t.now+10*SteerEveryMs));
+        CHECK(t.client.counters().steers==2&&t.client.counters().steerBytes==2*steerSize(g)&&t.client.counters().steersHeld==3);}
+    {   // Receiving: from a player in the roster with his name; strangers and himself nothing; at most SteerNewsMax kept.
+        Bench t;t.online();t.roster({{true,2,"Ann"}});
+        auto steered=[&](uint64_t source){Steer k=g;k.player=source;auto b=encodeSteered(k);t.client.receive(b.data(),b.size(),t.now);};
+        steered(2);steered(9);steered(1);
+        auto got=t.client.takeSteers();
+        CHECK(got.size()==1&&got[0].source==2&&got[0].name=="Ann"&&got[0].groups==g.groups&&got[0].sequence==9);
+        CHECK(t.client.counters().steered==1&&t.client.counters().steerRefused==2&&t.client.counters().steeredBytes==steerSize(g));
+        {auto b=encodeSteer(g);t.client.receive(b.data(),b.size(),t.now);}CHECK(t.client.takeSteers().empty());   // the server's type is not his
+        for(unsigned i=0;i<SteerNewsMax+10;++i)steered(2);
+        CHECK(t.client.takeSteers().size()==SteerNewsMax);}
+}
+
 int main(){
-    wire();clockAndRoster();entries();state();publishing();soloStats();interpolation();fights();marks();signalsTest();
+    wire();clockAndRoster();entries();state();publishing();soloStats();interpolation();fights();marks();signalsTest();steersTest();
     if(failures)return 1;
     std::puts("broadcast tests passed");return 0;
 }

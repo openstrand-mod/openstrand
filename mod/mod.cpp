@@ -86,6 +86,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "handover.h"
 #include "othervehicles.h"
 #include "groupevents.h"
+#include "groupmules.h"
 #include "groupsupply.h"
 #include "grouporders.h"
 #include "roadshare.h"
@@ -4122,6 +4123,84 @@ struct Runtime final:ds::Transport {
         for(auto& d:enemySync.observe(mules)){out.push_back({"mule",int64_t(d.key),d.kind});std::ostringstream o;o<<"ENEMY a MULE went down here: kind "<<int(d.kind)<<" -> server\n";note(o.str().c_str());}
         enemyCourier->send(std::move(out));
     }
+    // --- MULEs in the same place in group play (groupmules.h): opt-in group_enemy_positions, with group_enemies. Every
+    // look this game's standing MULEs near its porter are sampled (enemyposes::Sampler); the enemy groups whose nearest
+    // porter is this one are said through the relay (STEER), and the MULEs of the groups held elsewhere are walked to the
+    // holder's places with the game's forced destination (mule_goal.h) and teleported only from groupmules::SnapM.
+    mod::groupmules::Authority muleAuthority;mod::enemyposes::Sampler muleSampler;mod::enemyposes::Corrector muleCorrector;
+    std::map<uint64_t,uint64_t> muleSteered;std::map<std::string,uint64_t> muleRefusals;
+    std::function<bool(uint64_t,const mod::enemyposes::Place&)> muleMove;bool muleMoveTried=false,muleNoted=false;
+    uint64_t muleAt=0,muleSentAt=0,mulePorter=0,muleLogAt=0,muleSent=0,muleWrites=0,muleRefused=0,muleSnaps=0,muleSnapRefused=0;size_t muleFollowing=0;
+#ifdef MOD_FAKE_NETWORK
+    mod::groupmules::Herd fakeHerd;   // the fake world's MULEs (mod_test_mule_*)
+#endif
+    void tickGroupEnemyPositions(uint64_t now){
+        if(!config.groupEnemyPositions||!crowd||!sampler)return;
+        auto& client=crowd->client();
+        for(auto& n:client.takeSteers())muleAuthority.heard(n,now);   // taken at every call: the client keeps few
+        if(now<muleAt+mod::groupmules::LookMs)return;
+        muleAt=now;
+        if(!muleNoted){muleNoted=true;note("MULEPOS on (group play): the porter nearest an enemy group says where its MULEs are; the others walk theirs there\n");}
+#ifdef MOD_FAKE_NETWORK
+        fakeHerd.walk(now);
+#endif
+        auto anchor=anchorNow();
+        auto forget=[&]{if(muleAuthority.held())note("MULEPOS out of play: the groups held here are let go\n");muleAuthority.forget();muleCorrector.forget();muleSteered.clear();muleFollowing=0;};
+        if(!cache.available||cache.gated||inEvent||!anchor.entity||!anchor.pose.available){forget();return;}
+        if(anchor.entity!=mulePorter){mulePorter=anchor.entity;forget();}   // another world (a load): nothing held, nothing heard
+        const auto here=mod::puppet::transform(anchor.pose).position;   // the game's axes, as the MULEs'
+#ifdef MOD_FAKE_NETWORK
+        auto mules=fakeHerd.mules();
+#else
+        auto mules=mod::enemies::readMules(*sampler,sampler->base);
+#endif
+        auto sample=muleSampler.select(mules,here,std::nullopt,now);
+        auto plan=muleAuthority.step(config.playerId,sample,here,now);
+        auto cell=[](const mod::groupmules::Cell& c){return std::to_string(c.first)+","+std::to_string(c.second);};
+        for(auto& c:plan.taken)note(("MULEPOS holds group "+cell(c)+" (its porter is the nearest)\n").c_str());
+        for(auto& c:plan.lost)note(("MULEPOS gives group "+cell(c)+" up to a nearer porter\n").c_str());
+        for(auto& c:plan.released)note(("MULEPOS lets group "+cell(c)+" go (no MULE of it near)\n").c_str());
+        if(!plan.say.empty()&&!client.nearby().empty()&&now>=muleSentAt+mod::groupmules::SendMs&&client.steer(plan.say,now)){muleSentAt=now;++muleSent;}   // nobody near: said to nobody
+        if(plan.following.size()!=muleFollowing){muleFollowing=plan.following.size();
+            std::ostringstream o;o<<"MULEPOS follows "<<muleFollowing<<" group(s) held by others:";for(auto& [c,id]:plan.following)o<<" "<<cell(c)<<" by "<<id;o<<"\n";note(o.str().c_str());}
+        std::vector<mod::enemyposes::Move> steer;
+        for(auto at=muleSteered.begin();at!=muleSteered.end();)if(now>at->second+mod::enemyposes::SteerHoldMs)at=muleSteered.erase(at);else ++at;
+        auto moves=muleCorrector.decide(mules,plan.follow,here,now,false,&muleSteered,&steer,mod::groupmules::SnapM,mod::groupmules::SnapM);
+        // The walk first: the MULE's own forced destination, a checked write and no call (mule_goal.h).
+#ifndef MOD_FAKE_NETWORK
+        auto writable=mod::mulegoal::nativeWritable();auto poke=mod::mulegoal::nativePoke();
+#endif
+        for(auto& g:steer){
+#ifdef MOD_FAKE_NETWORK
+            std::string why=fakeHerd.steer(g.key,g.position)?std::string():std::string("the fake MULE does not walk");
+#else
+            auto chain=mod::mulegoal::read(*sampler,sampler->base,g.address);
+            auto why=mod::mulegoal::steer(*sampler,sampler->base,chain,g.from,here,g.position,!muleSteered.count(g.key),writable,poke);
+            if(why==mod::mulegoal::Pending)continue;   // not counted: the walk has not come round to the last one
+#endif
+            if(why.empty()){muleSteered[g.key]=now;
+                if(++muleWrites<=20||muleWrites%200==0){std::ostringstream o;o<<"MULEPOS MULE "<<std::hex<<g.key<<std::dec<<" sent walking, it was "<<g.error<<" m from the holder's, to "
+                    <<g.position[0]<<","<<g.position[1]<<","<<g.position[2]<<" (writes "<<muleWrites<<", refused "<<muleRefused<<")\n";note(o.str().c_str());}}
+            else{++muleRefused;++muleRefusals[why];}}
+#ifndef MOD_FAKE_NETWORK
+        if(!moves.empty()&&!muleMoveTried){muleMoveTried=true;try{muleMove=mod::enemyposes::nativeTeleport(*sampler);}catch(const std::exception& e){note((std::string("MULEPOS teleport unavailable: ")+e.what()+"\n").c_str());}}
+#endif
+        for(auto& mv:moves){
+            mod::enemyposes::Place p;p.position=mv.position;p.rotation=mod::enemyposes::upright(mv.heading);
+#ifdef MOD_FAKE_NETWORK
+            bool ok=fakeHerd.teleport(mv.key,p.position);
+#else
+            bool ok=muleMove&&muleMove(mv.address,p);
+#endif
+            ok?++muleSnaps:++muleSnapRefused;
+            std::ostringstream o;o<<"MULEPOS MULE "<<std::hex<<mv.key<<std::dec<<" teleported, it was "<<mv.error<<" m from the holder's, to "<<mv.position[0]<<","<<mv.position[1]<<","<<mv.position[2]<<(ok?"":" REFUSED")<<"\n";note(o.str().c_str());}
+        if(now>=muleLogAt&&(muleAuthority.held()||muleFollowing)){
+            muleLogAt=now+10000;auto& k=muleAuthority.counters();auto& c=client.counters();
+            std::ostringstream o;o<<"MULEPOS holds "<<muleAuthority.held()<<" follows "<<muleFollowing<<" sent "<<c.steers<<" ("<<c.steerBytes<<" bytes) heard "<<c.steered<<" ("<<c.steeredBytes<<" bytes) walks "<<muleWrites
+             <<" refused "<<muleRefused<<" teleports "<<muleSnaps<<" taken "<<k.taken<<" lost "<<k.lost<<" released "<<k.released;
+            for(auto& r:muleRefusals)o<<"; "<<r.first<<" "<<r.second;
+            o<<"\n";note(o.str().c_str());}
+    }
     // MULE positions (enemy_poses.h): opt-in share_enemy_positions, with share_enemies. The host's game says where the
     // MULEs near either player stand (the core's unreliable ENEMIES sample, five a second); the guest moves its own
     // MULEs there with the MULE actor's own teleport, except the ones its porter is fighting hand to hand.
@@ -5277,7 +5356,7 @@ struct Runtime final:ds::Transport {
             if(twin&&gameContext)tickStructures(now);
             stage="enemies";stages.enter("enemies",mod::nowUs());
             if(twin&&gameContext)tickEnemies(now);
-            if(gameContext){tickGroupEnemies(now);tickGroupVoidouts(now);tickGroupOrders(now);tickGroupReplays(now);tickGroupRoads(now);tickGroupFootpaths(now);}
+            if(gameContext){tickGroupEnemies(now);tickGroupEnemyPositions(now);tickGroupVoidouts(now);tickGroupOrders(now);tickGroupReplays(now);tickGroupRoads(now);tickGroupFootpaths(now);}
             if(gameContext)tickGroupMaterials(now);
             if(twin&&gameContext)tickEnemyPositions(now);
             if(gameContext)tickMuleGoto(now);
@@ -6125,6 +6204,11 @@ MOD_API int mod_test_supply_state(int64_t key,double* out){std::lock_guard<std::
     auto* t=r.fakeSupply.find(key);if(!t)return 0;out[0]=t->s.level;out[1]=t->s.durability;out[2]=r.fakeSupply.levelUps;
     for(int k=0;k<mod::groupsupply::Kinds;++k){out[3+k]=t->s.own[size_t(k)];out[9+k]=t->s.net[size_t(k)];out[15+k]=t->s.repair[size_t(k)];}return 1;}
 // The fake world's BTs (fights.h Sandbox): a catcher fight that starts or ends by itself, this porter's own hits, gazers.
+// The fake world's MULEs (groupmules.h Herd): one put at a place (game axes; standing or down), and where one is now.
+MOD_API void mod_test_mule(uint64_t key,double x,double y,double z,int standing){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeHerd.set(key,{x,y,z},standing!=0);}
+MOD_API int mod_test_mule_at(uint64_t key,double* out){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
+    auto at=r.fakeHerd.at(key);if(!at)return 0;for(int i=0;i<3;++i)out[i]=(*at)[size_t(i)];return 1;}
+MOD_API uint64_t mod_test_mule_moves(int teleports){std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);return teleports?r.fakeHerd.teleports:r.fakeHerd.steers;}
 MOD_API void mod_test_bts_start(unsigned catchers) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeBts.start(catchers);}
 MOD_API void mod_test_bts_hit(unsigned ordinal,float percent) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeBts.hit(ordinal,percent);}
 MOD_API void mod_test_bts_end(int cleared) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeBts.end(cleared!=0);}
@@ -6267,6 +6351,11 @@ unsigned mod_status(char* out,unsigned cap) {
           <<",\"likes_sent\":"<<r.groupLikesSent<<",\"likes_given\":"<<r.groupLikesGiven<<",\"hud\":[";
          for(uint32_t i=0;i<hud.count;++i)o<<(i?",":"")<<"{\"id\":"<<hud.marks[i].id<<",\"at\":["<<hud.marks[i].x<<","<<hud.marks[i].y<<","<<hud.marks[i].z<<"]}";
          o<<"]}";}
+        {auto& k=r.muleAuthority.counters();ds::broadcast::Counters c;if(r.crowd)c=r.crowd->client().counters();
+         o<<",\"group_mules\":{\"on\":"<<(r.config.groupEnemyPositions&&r.crowd?"true":"false")<<",\"held\":"<<r.muleAuthority.held()<<",\"following\":"<<r.muleFollowing
+          <<",\"sent\":"<<c.steers<<",\"sent_bytes\":"<<c.steerBytes<<",\"heard\":"<<c.steered<<",\"heard_bytes\":"<<c.steeredBytes<<",\"refused\":"<<c.steerRefused
+          <<",\"walks\":"<<r.muleWrites<<",\"walks_refused\":"<<r.muleRefused<<",\"teleports\":"<<r.muleSnaps<<",\"teleports_refused\":"<<r.muleSnapRefused
+          <<",\"taken\":"<<k.taken<<",\"lost\":"<<k.lost<<",\"released\":"<<k.released<<"}";}
         o<<",\"group_signals\":{\"on\":"<<(r.config.groupSignals&&r.crowd?"true":"false")<<",\"told\":"<<r.groupSignalsTold<<",\"dropped\":"<<r.groupWatch.dropped()
          <<",\"watched\":"<<r.groupWatch.watched()<<",\"voices\":"<<r.groupVoices<<",\"gauges\":["<<unsigned(r.groupGauges.first)<<","<<unsigned(r.groupGauges.second)<<"],\"voiced\":[";
         for(size_t i=0;i<r.groupVoiced.size();++i)o<<(i?",":"")<<r.groupVoiced[i];
