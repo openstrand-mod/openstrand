@@ -142,6 +142,11 @@ int main(){
         auto blind=rows({near(4,"D",0,0,0,false)},{},origin(),9);k.next=true;l.tick(k,true,blind,0,20,5510);CHECK(l.watching()==0);
         bool logged=false;for(auto& t:log)logged|=t.find("ROSTER watching 2 (B)")!=std::string::npos;CHECK(logged);
     }
+    {   // The watch's view: the free camera only with spectate on and while the game has not kept its own camera for him.
+        using V=mod::roster::WatchView;
+        CHECK(mod::roster::watchView(false,false)==V::Marker&&mod::roster::watchView(true,false)==V::Camera);
+        CHECK(mod::roster::watchView(true,true)==V::Marker&&mod::roster::watchView(false,true)==V::Marker);
+    }
     if(failures){std::fprintf(stderr,"%u roster check(s) failed\n",failures);return 1;}
     std::puts("roster: rows, words, picking and the list's ticks");
     return 0;
