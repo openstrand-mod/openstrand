@@ -161,9 +161,19 @@ std::optional<bool> hasComponent(const discovery::Sampler& s,uint64_t entity,uin
 }
 std::vector<uint64_t> plainCameras(const discovery::Sampler& s,const std::vector<uint64_t>& stack,uint64_t cameraVtable,uint64_t thirdPersonType){
     std::vector<uint64_t> out;
+    if(stack.empty())return out;
     for(auto it=stack.rbegin();it!=stack.rend();++it){
-        uint64_t vt=0;
+        uint64_t vt=0,parent=1;
         if(!*it||!q(s,*it,vt)||vt!=cameraVtable||contains(out,*it))continue;
+        // Never the camera shown (the top: in play the porter's), and never a camera that is a child of an entity: the
+        // porter's camera (a child of DSPlayerEntity) has components that need that parent, and a copy without one
+        // crashed the game in its first update (live 2026-11-22, 0x269d9a0 -> 0x235c990 on a null parent).
+#ifndef MUTANT_SPECTATE_TEMPLATE_TOP
+        if(*it==stack.back())continue;
+#endif
+#ifndef MUTANT_SPECTATE_TEMPLATE_PARENT
+        if(!s.read(*it+puppet::ParentOffset,&parent,8)||parent!=0)continue;
+#endif
         auto third=hasComponent(s,*it,thirdPersonType);
         if(third&&!*third)out.push_back(*it);
     }

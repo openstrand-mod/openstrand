@@ -118,8 +118,9 @@ std::optional<std::vector<uint64_t>> readStack(const discovery::Sampler&,uint64_
 // The game's component lookup (0x22b2a60): does `entity`'s type table hold an id in the record's [id, id + range]?
 // nullopt when unreadable or the record's id is not assigned yet (0xffff).
 std::optional<bool> hasComponent(const discovery::Sampler&,uint64_t entity,uint64_t typeRecord);
-// Cameras on the stack whose resource may be copied: exact CameraEntity class and known to lack the third-person
-// component, top first.
+// Cameras on the stack whose resource may be copied, top first: exact CameraEntity class, below the top (never the
+// camera shown), no parent entity (+0x70 == 0: never the porter's camera, a child of DSPlayerEntity) and known to lack
+// the third-person component. Empty: the route refuses before any game call ("no plain camera to copy").
 std::vector<uint64_t> plainCameras(const discovery::Sampler&,const std::vector<uint64_t>& stack,uint64_t cameraVtable,uint64_t thirdPersonType);
 
 struct StackApi {

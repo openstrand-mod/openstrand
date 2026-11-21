@@ -4119,7 +4119,8 @@ therefore pushes a camera of its own (`game_offsets.md`, "Pushing a camera for t
 
 - **Camera stack route (`StackApi`, `PushedCamera`):** when a watch starts the mod finds the local `Player`, reads its
   camera stack (`Player + 0xe8` count, `+0xf0` weak entries), copies the resource of a camera on it that is a plain
-  `CameraEntity` without the `ThirdPersonPlayerCameraComponent` (normally the player's own game camera), creates one
+  `CameraEntity` below the top, with no parent entity and without the `ThirdPersonPlayerCameraComponent` (never the
+porter's camera: a copy of it crashed the game live, its components need the porter as parent), creates one
   camera from it through the same signature-checked creator the shown bodies use, at the follow pose, and pushes it on
   top with the game's ActivateCamera (`0x23c3070`, blend 0). Nobody else moves that camera; the mod writes it 4.5 m
   behind and above the watched body every tick and frame. Every stop path (Esc, the player leaving range, his body
@@ -4176,13 +4177,14 @@ Game-free checks: `spectate_test.cpp` (fake memory camera discovery/verification
 command parser, full controller lifecycle, target switching preserving original saved camera, pre-removal, body change,
 local gate, world reload, the game overriding the camera; the stack read, the component lookup, the plain-camera choice, and
 the push/pop bookkeeping: pushed once and only when on top, popped exactly once on every stop path, never a camera of the
-game, nothing popped once the camera went with the world) with 28 mutants (`SPECTATE_*`), config mutant `CONFIG_SPECTATE` in `unit.cpp`, and
+game, nothing popped once the camera went with the world) with 30 mutants (`SPECTATE_*`), config mutant `CONFIG_SPECTATE` in `unit.cpp`, and
 `test_spectate_group.py` through the real `coop-world` broadcast relay (asserting fake-memory `CameraEntity` writes,
 following, orbiting, Esc restore, body-removal fallback, game-event fallback, and key hold-back) with two mutant builds
 (`fake-spectate-gone.so`, `fake-spectate-keys.so`).
 
-Unknown until a live run of the stack route: that the stack holds a plain camera to copy (otherwise `push_refusal` "no
-plain camera to copy" and the free fallback), that the copied camera is moved by nothing but the mod, and how streaming
+Live 2026-11-22 (gn63): the stack held only the porter's camera, the first version copied it and the game crashed;
+the route now refuses then (`push_refusal` "no plain camera to copy", free fallback). Unknown: whether a plain camera
+is ever on the stack in play, that the copied camera is moved by nothing but the mod, and how streaming
 and the audio listener follow a camera away from the porter.
 
 ## Death animation for other players (`others_death_pose`)
