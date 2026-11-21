@@ -47,10 +47,11 @@ std::optional<Near> nearest(const std::array<double,3>& here,const std::vector<N
 // --- The messages and answers.
 enum class Op:uint8_t{Offer,Accept,Withdraw,Released,Cannot,Received};
 const char* opName(Op);
-struct Say { Op op=Op::Offer; std::string id,ref; uint64_t to=0,me=0; uint32_t hash=0; std::array<double,3> at{}; int64_t area=0; };
+// dest: "" a hand-over; "vehicle" or "cart" a load onto the owner's (`to`) vehicle (vehicleload.h), onto: the carrier it goes on.
+struct Say { Op op=Op::Offer; std::string id,ref,dest; uint64_t to=0,me=0; uint32_t hash=0,onto=0; std::array<double,3> at{}; int64_t area=0; };
 std::string body(const Say&);
 std::string hex(uint64_t);
-struct Entry { std::string id,state,from,taker,ref; uint32_t hash=0; uint64_t to=0; std::array<double,3> at{}; int64_t area=0; };
+struct Entry { std::string id,state,from,taker,ref,dest; uint32_t hash=0,onto=0; uint64_t to=0; std::array<double,3> at{}; int64_t area=0; };
 struct Answer { bool read=false,on=true; uint64_t waitMs=2000; std::vector<Entry> mine,forme; };
 Answer parse(const std::string& body);
 struct Reply { Say say; int status=0; std::string id,state; };   // a step's answer: 0 when the server was not reached
@@ -70,6 +71,7 @@ public:
     // Each game-thread step: the records (to follow the offered item and the one given), where the porter is.
     Step step(const std::vector<cargo::Record>& records,const std::array<double,3>& here,int64_t area,uint64_t now);
     bool busy() const;   // something under way (read quickly)
+    bool keyBusy() const;   // the key has a hand-over to do: an offer told to this porter (taken), or his own open one (taken back)
     struct Counts { unsigned offered=0,handed=0,kept=0,taken=0,received=0,restored=0,refused=0,dropped=0; };
     const Counts& counts() const {return counts_;}
     std::string describe() const;   // one line per hand-over under way (status)
