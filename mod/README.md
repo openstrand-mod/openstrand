@@ -1237,7 +1237,9 @@ server's notice token (`handover.h`; the server's side `../world/README.md`, "Ca
   taker's, and a case without its order in the taker's world could not be delivered for either of them. The game's own
   way to have another porter deliver an order's cargo is lost cargo: set it down. Story cargo and gear are refused too.
 
-Exactly once, whoever drops out: the item is out of the giver's load before it is made in the taker's, and the server
+The taker gets the case set down at his feet, an ordinary crate he picks up (E): the game's give, tried first, made the
+item somewhere off the porter in a late save (live, 2026-11-21), so it is not used; a case given back to the giver is set
+down the same way. Exactly once, whoever drops out: the item is out of the giver's load before it is made at the taker's feet, and the server
 holds each hand-over (in the world file) until both have said their part.
 
 | What happens | Result |
