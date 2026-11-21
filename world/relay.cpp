@@ -434,6 +434,7 @@ void Relay::receiveBroadcast(const RelayAddress& from,Player* sender,const uint8
         if(auto* p=from2(m.mark.player))mark(*p,m.mark,now);
         return;
     case bc::Type::Signal:if(auto* p=from2(m.signal.player))signal(*p,m.signal,now);return;
+    case bc::Type::Steer:if(auto* p=from2(m.steer.player))steer(*p,m.steer,size,now);return;
     case bc::Type::Bye:
         if(sender&&sender->id==m.bye.id&&rightToken(m.bye.token,m.bye.id))remove(sender->id,"left");
         return;
@@ -611,6 +612,36 @@ void Relay::mark(Player& s,const bc::Mark& k,uint64_t now){
 #else
     for(auto& [id,r]:players_)if(id!=s.id&&r.mode==bc::Version&&!r.link){send_(r.address,b.data(),b.size());++stats_.marksSent;}
 #endif
+}
+
+// ---- MULEs in the same place (README.md, "MULEs in the same place") --------------------------------------------------
+// The groups one game holds, to the players near who are shown it: the rule, the rate and the reach of every cell first.
+void Relay::steer(Player& s,const bc::Steer& k,size_t bytes,uint64_t now){
+    if(s.link)return;   // a linked server's player sends nothing here
+    auto refuse=[&]{++stats_.steersRefused;};
+#ifndef MUTANT_RELAY_STEER_RULE
+    if(config_.steer&&!config_.steer())return refuse();
+#endif
+#ifndef MUTANT_RELAY_STEER_RATE
+    if(s.steered&&now<s.steerAt+bc::SteerEveryMs)return refuse();
+#endif
+    if(!s.have&&!s.haveAt)return refuse();
+    // Where the relay has him, in the game's flat axes (the core's State is x, up, then the game's y).
+    const auto here=where(s);
+#ifndef MUTANT_RELAY_STEER_REACH
+    for(auto& g:k.groups){auto c=bc::steerCentre(g.x,g.y);if(std::hypot(c[0]-here[0],c[1]-here[2])>bc::SteerReachMetres)return refuse();}
+#else
+    (void)here;
+#endif
+    s.steered=true;s.steerAt=now;++stats_.steers;stats_.steerBytesIn+=bytes;
+    bc::Steer out=k;out.player=s.id;Buffer b=bc::encodeSteered(out);
+    for(auto id:s.nearby){
+        auto it=players_.find(id);if(it==players_.end())continue;
+        Player& r=it->second;if(r.mode!=bc::Version||r.link)continue;
+#ifndef MUTANT_RELAY_STEER_HIDDEN
+        if(!r.shown.count(s.id))continue;   // near, but not shown him: he is sent nothing of him
+#endif
+        send_(r.address,b.data(),b.size());++stats_.steersSent;stats_.steerBytesOut+=b.size();}
 }
 
 // ---- Pings and likes (README.md, "Pings and likes") ------------------------------------------------------------------

@@ -51,6 +51,13 @@
 // place is within PingReachMetres of where the relay has him; a like only to the player it names, while that player is
 // near, shown the sender and within LikeReachMetres. At most one signal every 500 ms and 20 a minute from one player.
 //
+// MULEs in the same place in group play (README.md, "MULEs in the same place"; core/broadcast.h types 106, 107): a
+// broadcast player's STEER (the MULEs of the enemy groups his game holds) is passed on (STEERED, the relay's record of
+// the sender as its source) to the players near who are shown him, and to nobody else: not to a player near who is not
+// shown him, not to a linked server. At most one every SteerEveryMs from one player; none while `steer` says no (the
+// server's rule `enemies`), none with a cell whose centre is more than SteerReachMetres (flat) from where the relay has
+// him. Each is counted with its bytes, out and in, for the budget.
+//
 // Linked servers' presence (README.md, "Presence across linked servers"; the envelope is presence.h): the relays of two
 // linked servers tell each other where their broadcast players are (cells of 8 m), and each sends the other the players
 // of its own that are near one of the other's, with their updates and shown state, within a byte budget a second. A
@@ -142,6 +149,8 @@ struct RelayConfig {
     std::function<void(uint64_t,uint64_t,uint32_t)> liked; // accepted player-to-player like, giver/receiver/serial
     std::function<void(uint64_t,uint32_t,const std::array<double,3>&,uint16_t,uint64_t)> travelled; // accepted local presence samples only
     std::function<void(std::vector<std::string>)> online;
+    // Set: asked for each STEER (MULE positions); false drops it (the server's rule `enemies` is off). Unset: taken.
+    std::function<bool()> steer;
     // Set: what the server holds for a broadcast player (asked at each of his HELLOs): his choice, his friends, his cap.
     std::function<RelayViewer(uint64_t id)> viewer;
     // Fights with visitors.
@@ -167,6 +176,9 @@ struct RelayStats {
     uint64_t marks=0,marksRefused=0,marksSent=0;   // taken and logged; dropped for the rate; MARKED datagrams sent
     // Pings and likes.
     uint64_t signals=0,signalsRefused=0,signalsSent=0;   // taken; refused (rate, reach, a like's target); SIGNALLED sent
+    // MULE positions.
+    uint64_t steers=0,steersRefused=0,steersSent=0;      // taken; refused (rule, rate, reach); STEERED sent
+    uint64_t steerBytesIn=0,steerBytesOut=0;             // the bytes of the STEERs taken and of the STEEREDs sent
 };
 class Relay {
 public:
@@ -225,6 +237,7 @@ private:
         Hosted fight; uint64_t visits=0;
         std::deque<uint64_t> marks;   // when his bug marks were taken (the last hour)
         std::deque<uint64_t> signals; // when his pings and likes were taken (the last minute)
+        bool steered=false; uint64_t steerAt=0;   // when his last STEER was taken
     };
     // How much of a source a receiver at some distance is sent (squared metres).
     struct Reach {double full2=0,animation2=0;uint32_t intervalMs=0;};
@@ -288,6 +301,7 @@ private:
     void fightTick(uint64_t now);
     void mark(Player&,const ds::broadcast::Mark&,uint64_t now);
     void signal(Player&,const ds::broadcast::Signal&,uint64_t now);
+    void steer(Player&,const ds::broadcast::Steer&,size_t bytes,uint64_t now);
     void fetch(Player&,uint64_t source,uint64_t now);
     void share(Player& to,const Player& from,size_t kind);
     void enqueue(Player&,const ds::broadcast::Update&,uint64_t now);

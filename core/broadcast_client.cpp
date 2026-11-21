@@ -177,6 +177,7 @@ void Client::receive(const uint8_t* data,size_t size,uint64_t now){
     case Type::Deliver:delivered(m.post);return;
     case Type::Marked:marked(m.mark);return;
     case Type::Signalled:signalled(m.signal);return;
+    case Type::Steered:steered(m.steer,size);return;
     default:++counters_.malformed;return;   // the player's own message types are not for the player
     }
 }
@@ -437,4 +438,26 @@ void Client::signalled(const Signal& k){
     ++counters_.signalled;signals_.push_back({k.player,it->second,k.kind,k.serial,k.target,k.place});}
 std::vector<SignalNews> Client::takeSignals(){auto n=std::move(signals_);signals_.clear();return n;}
 std::vector<ScanNews> Client::takeScans(){auto n=std::move(scans_);scans_.clear();return n;}
+
+// ---- MULE positions (group_enemy_positions) ---------------------------------------------------------------------------
+bool Client::steer(const std::vector<SteerGroup>& groups,uint64_t now){
+    Steer k;k.player=config_.id;k.sequence=steerSequence_+1;k.groups=groups;
+    if(!online_||!detail::steerValid(k)){++counters_.steersHeld;return false;}
+#ifndef MUTANT_BCAST_CLIENT_STEER_RATE
+    if(steerSent_&&now<steerAt_+SteerEveryMs){++counters_.steersHeld;return false;}
+#endif
+    steerSent_=true;steerAt_=now;++steerSequence_;
+    auto b=encodeSteer(k);counters_.steerBytes+=b.size();sendDatagram(b);++counters_.steers;return true;}
+// Only from a player in the roster, never this player's own.
+void Client::steered(const Steer& k,size_t bytes){
+    auto it=near_.find(k.player);
+#ifndef MUTANT_BCAST_CLIENT_STEER_STRANGER
+    if(it==near_.end()||k.player==config_.id){++counters_.steerRefused;return;}
+    std::string name=it->second;
+#else
+    std::string name=it==near_.end()?std::string():it->second;
+#endif
+    if(steers_.size()>=SteerNewsMax){++counters_.steerRefused;return;}
+    ++counters_.steered;counters_.steeredBytes+=bytes;steers_.push_back({k.player,name,k.groups,k.sequence});}
+std::vector<SteerNews> Client::takeSteers(){auto n=std::move(steers_);steers_.clear();return n;}
 }

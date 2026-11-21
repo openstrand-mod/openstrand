@@ -62,11 +62,19 @@ ds::EnemyPoses Sampler::select(const std::vector<enemies::Mule>& mules,const std
 }
 std::vector<Move> Corrector::decide(const std::vector<enemies::Mule>& mules,const ds::EnemiesShown* shown,const std::array<double,3>& porter,uint64_t now,bool pull,
                                   const std::map<uint64_t,uint64_t>* steered,std::vector<Move>* steer){
-    std::vector<Move> out;if(steer)steer->clear();std::map<uint64_t,Seen> next;
     bool fresh=shown!=nullptr;
 #ifndef MUTANT_ENEMYPOS_STALE
     if(fresh&&shown->ageMs>StaleMs)fresh=false;
 #endif
+    return decide(mules,fresh?shown->enemies.poses.data():nullptr,fresh?shown->enemies.count:0,porter,now,pull,steered,steer,SnapM,SteerSnapM);
+}
+std::vector<Move> Corrector::decide(const std::vector<enemies::Mule>& mules,const std::vector<ds::EnemyPose>& poses,const std::array<double,3>& porter,uint64_t now,bool pull,
+                                  const std::map<uint64_t,uint64_t>* steered,std::vector<Move>* steer,double snapM,double steerSnapM){
+    return decide(mules,poses.data(),poses.size(),porter,now,pull,steered,steer,snapM,steerSnapM);
+}
+std::vector<Move> Corrector::decide(const std::vector<enemies::Mule>& mules,const ds::EnemyPose* poses,size_t count,const std::array<double,3>& porter,uint64_t now,bool pull,
+                                  const std::map<uint64_t,uint64_t>* steered,std::vector<Move>* steer,double snapM,double steerSnapM){
+    std::vector<Move> out;if(steer)steer->clear();std::map<uint64_t,Seen> next;
     for(auto& m:mules){
         uint64_t k=enemies::key(m.uuid);if(!k||!finite(m.position))continue;
         Seen s=seen_.count(k)?seen_[k]:Seen{};
@@ -83,7 +91,7 @@ std::vector<Move> Corrector::decide(const std::vector<enemies::Mule>& mules,cons
         bool fast=fastNow(s,m.position,now);
         auto keep=[&](bool away){if(!away){s.wasFar=false;s.farSince=0;}next[k]=s;};
         const ds::EnemyPose* h=nullptr;
-        if(fresh)for(size_t i=0;i<shown->enemies.count;++i)if(shown->enemies.poses[i].key==k){h=&shown->enemies.poses[i];break;}
+        for(size_t i=0;i<count;++i)if(poses[i].key==k){h=&poses[i];break;}
         if(!h||!finite(h->position)||!std::isfinite(h->heading)){keep(false);continue;}
 #ifndef MUTANT_ENEMYPOS_DOWN
         if(!standing(m)){keep(false);continue;}
@@ -126,9 +134,9 @@ std::vector<Move> Corrector::decide(const std::vector<enemies::Mule>& mules,cons
         if(steered)steering=steered->count(k)!=0;
 #endif
         if(steer){Move g=mv;g.position=h->position;g.heading=h->heading;steer->push_back(g);}
-        double snapFrom=SnapM;
+        double snapFrom=snapM;
 #ifndef MUTANT_ENEMYPOS_STEERROOM
-        if(steering)snapFrom=SteerSnapM;
+        if(steering)snapFrom=steerSnapM;
 #endif
 #ifdef MUTANT_ENEMYPOS_STEERSNAP
         if(steering)snapFrom=MaxErrorM*2;
