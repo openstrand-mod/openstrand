@@ -38,6 +38,18 @@ int main(){
       CHECK(k.size()==2&&k[0].keys.wheel==-1&&k[0].keys.count==1&&k[0].keys.vk[0]=='1'&&k[0].ms==400&&k[1].keys.wheel==2&&k[1].keys.count==0);
       Player q;Gamepad g;Keys a,b,c;q.load(k);CHECK(q.sample(10,g,&a)&&q.sample(500,g,&b)&&a.wheelStep&&b.wheelStep&&a.wheelStep!=b.wheelStep);
       q.load(k);CHECK(q.sample(2000,g,&c)&&c.wheelStep!=a.wheelStep); }
+    // The pointer: a point step puts it at a fraction of the client area, with keys or buttons if asked; no other step does.
+    { auto k=parse("pad S1\npoint 0.234 0.8 500\npoint 0.234 .80 200 LMB\npoint 1 0 50 ENTER+RMB\nkey LMB 10\n","S1");
+      CHECK(k.size()==4&&k[0].keys.point&&k[0].keys.pointX==2340&&k[0].keys.pointY==8000&&k[0].ms==500&&!k[0].keys.mouseButtons);
+      CHECK(k[1].keys.point&&k[1].keys.pointY==8000&&k[1].keys.mouseButtons==1&&k[1].keys.count==0&&k[1].ms==200);
+      CHECK(k[2].keys.point&&k[2].keys.pointX==PointScale&&k[2].keys.pointY==0&&k[2].keys.mouseButtons==2&&k[2].keys.count==1);
+      CHECK(!k[3].keys.point);
+      Player q;Gamepad g;Keys held;q.load(k);CHECK(q.sample(0,g,&held)&&held.point&&held.pointX==2340);
+      CHECK(q.sample(600,g,&held)&&held.point&&held.mouseButtons==1);CHECK(q.sample(720,g,&held)&&held.point&&held.mouseButtons==2);
+      CHECK(q.sample(755,g,&held)&&!held.point&&held.mouseButtons==1);CHECK(!q.sample(800,g,&held)&&!held.point); }
+    for(const char* bad:{"pad S1\npoint 1.5 0 10\n","pad S1\npoint 0 7 10\n","pad S1\npoint -0.1 0 10\n","pad S1\npoint 0.5 0.5\n",
+                         "pad S1\npoint 0.5 10\n","pad S1\npoint x 0 10\n","pad S1\npoint 0.5 0.5 10 LMB 3\n","pad S1\npoint 1e0 0 10\n"})
+        CHECK(refused([&]{parse(bad,"S1");}));
     for(const char* bad:{"pad S1\nwheel 0 10\n","pad S1\nwheel 21 10\n","pad S1\nwheel x 10\n","pad S1\nwheel 1\n"})
         CHECK(refused([&]{parse(bad,"S1");}));
     for(const char* bad:{"pad S1\nkey 10\n","pad S1\nkey WW 10\n","pad S1\nkey x01 10\n","pad S1\nkey xff 10\n","pad S1\nkey F13 10\n",

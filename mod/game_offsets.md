@@ -6851,6 +6851,31 @@ Each step: do it with a pad script, then read the newest `UI state:` line (`pupp
 Then correct the masks in `mod/ui.h` (`LoadingMask`, `PausedMask`, `MenuMask`, `CutsceneMask`) for anything that
 differed, and replace `item=unknown` once step 3 found the index.
 
+### Menus and the mouse: the pointer decides (2026-11-22, static; the cargo pages' Confirm, not yet seen live)
+
+- **Where the pointer comes from.** The game has two `GetCursorPos` calls. One is in the window procedure
+  (`0x1a19be0`, the `WM_SETCURSOR`/`WM_NCHITTEST` path). The other is the window's method `+0x88` (`0x1a17f70`):
+  `GetCursorPos`, then `+0x70` (`0x1a18c90`): `ScreenToClient` and the render-scale divisions. The mouse object (global
+  `0x5559200`, vtable `0x3b9e038`) returns the pointer through its `+0x30` (`0x19b7cb0`, which calls the window's `+0x88`)
+  and sets it with its `+0x70` (`0x19b9360`, which calls the window's `+0x90`: `SetCursorPos`). The tool wheel and the menus
+  read this pointer, not raw motion.
+- **The raw mouse handler** (`0x19b8d70`, called with each `RIM_TYPEMOUSE` record) adds motion to `+0xd8/+0xdc`. It sets
+  the left (`0x1`) and right (`0x4`) button-down bytes (`+0xd0`, `+0xd1` of the current buffer) only when the pointer
+  (window `+0x88`) is inside the client rectangle (window `+0x58`); the middle button (`0x10`) checks the stored place
+  `+0x118/+0x11c`. The handler returns at once while `+0xb9` (disabled) is set.
+- **Menu input functions** (enum `EMenuInputFunction`, reflection table at `0x3df2908`): `MOUSE_ACCEPT`, `MOUSE_CANCEL`,
+  `MOUSE_MIDDLE`, `MOUSE_OVER`, `MOUSE_RANGE_OUT`, `MOUSE_SCROLL_UP/DOWN`, `MOUSE_ACCEPT_PAD`, the `NAV_*`, `ACCEPT`,
+  `CANCEL`, `TAB_*`, `CYCLE_*`, `MENU_OPTIONS`, ... Which function a page's prompt uses is in the game's data, not the
+  executable; the key-assignment list (`kDSFunction*`) has no menu entry besides `Menu_OpenKeybindMenu`.
+- **The SELECT CARGO page** (terminal > Share Locker > Donate, and the cargo menu): the bottom "Confirm" prompt shows the
+  mouse with its left button lit; "Move To" beside the highlighted row is the same left button, "Select Multiple" the
+  middle one. Live (2026-11-21/22, 30 keys, buttons and holds): no key or pad button confirmed; ENTER, DOWN and ESC work.
+  A left click while the pointer is answered as the middle of the window lands on the porter's model, not on a widget,
+  so nothing happens: `MOUSE_ACCEPT` acts on the widget under the pointer. The `point` pad step (`mod/pad.h`) puts the
+  pointer on the button: in a 16:9 window the Confirm label is at about (0.234, 0.80) of the client area, its icon at
+  (0.117, 0.795). Unknown until a live run: whether the page wants the pointer to rest before the press, and whether it
+  accepts on the press or the release (the recipe holds it there through both).
+
 ## Shout, scan and vitals for the partner (2026-11-14, static only, nothing called)
 
 Build 13300582. Everything here was read from the executable; no address in this section has been read or called in a

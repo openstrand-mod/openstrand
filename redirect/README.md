@@ -320,6 +320,14 @@ game-thread dispatch):
   `GetForegroundWindow` call (by return address) is answered with the game's own window while scripted keys or
   buttons are held. No other caller is answered, so cursor clipping and centring stay tied to the real focus.
 
+The pointer: the game reads it only through `GetCursorPos` (the window's method `0x1a17f70`, then `ScreenToClient`),
+from its selection wheels, its menus and its raw mouse handler, which takes a left or right button press only while
+the pointer is inside the client area. While the script holds something the wrapper answers the middle of the window,
+pushed a third of its height the way the scripted mouse moves. A `point X Y MS [KEYS]` step answers the place it names
+(fractions of the client area) whether or not anything is held: menus act on the widget under the pointer, so a cargo
+page's Confirm button (a left click, no key bound) takes `point 0.234 0.80 500`, `point 0.234 0.80 200 LMB`,
+`point 0.234 0.80 500` (hover, click, let go over it). With no point step and nothing held, Windows answers.
+
 `kbm_test.cpp` pins the logic with four mutants (any handle answered, foreground answered when nothing is held,
 foreground answered to any caller, keys not released when the script ends). The two extra imports are patched only in
 the main executable and only when the pad is on; startup is refused if either is missing. Live (2026-11-10, one copy,

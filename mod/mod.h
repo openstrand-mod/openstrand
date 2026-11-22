@@ -45,6 +45,10 @@ typedef struct mod_pad_state {
     /* Mouse wheel: notches to turn once (120 each), and which script step asked (it turns once per new value). */
     int8_t mouse_wheel;
     uint8_t wheel_seq;
+    /* A point step: while pointer is 1 the game is told the pointer is at pointer_x,pointer_y, in 1/10000 of its
+       window's client area from the top left (menus act on the widget under it). */
+    uint8_t pointer, reserved;
+    uint16_t pointer_x, pointer_y;
 } mod_pad_state;
 MOD_API int mod_pad(mod_pad_state* state);
 /* Copies a NUL-terminated JSON status, returns required bytes including NUL. */
