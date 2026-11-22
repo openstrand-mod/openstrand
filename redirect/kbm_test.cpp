@@ -12,7 +12,16 @@ int main(){
     CHECK(answersForeground(true,ForegroundReturn));CHECK(!answersForeground(false,ForegroundReturn));
     CHECK(!answersForeground(true,ForegroundReturn+1));CHECK(!answersForeground(true,0x1a1871f));CHECK(!answersForeground(false,0));
     // The pointer answer: only while the script holds something; the middle, pushed a third of the height the way the mouse moves.
-    CHECK(answersCursor(true));CHECK(!answersCursor(false));
+    CHECK(answersCursor(true,false));CHECK(!answersCursor(false,false));
+    // A point step: answered held or not, at its fraction of the client area, kept inside it.
+    CHECK(answersCursor(false,true));CHECK(answersCursor(true,true));
+    {auto p=pointAt(1280,720,2340,8000);CHECK(p.x==299&&p.y==576);
+     p=pointAt(1280,720,0,0);CHECK(p.x==0&&p.y==0);p=pointAt(1280,720,PointScale,PointScale);CHECK(p.x==1279&&p.y==719);
+     p=pointAt(2560,1440,5000,2500);CHECK(p.x==1280&&p.y==360);p=pointAt(1280,720,60000,60000);CHECK(p.x==1279&&p.y==719);
+     p=pointAt(0,720,5000,5000);CHECK(p.x==0&&p.y==0);
+     Input in;CHECK(packPoint(in)==0);in.point=true;in.pointX=2340;in.pointY=8000;uint16_t x=0,y=0;
+     CHECK(unpackPoint(packPoint(in),x,y)&&x==2340&&y==8000);in.pointX=0;in.pointY=0;CHECK(packPoint(in)!=0&&unpackPoint(packPoint(in),x,y)&&!x&&!y);
+     CHECK(!unpackPoint(0,x,y));}
     {Point m;m.x=1000;m.y=500;auto c=cursor(m,900,0,0);CHECK(c.x==1000&&c.y==500);
      c=cursor(m,900,3000,0);CHECK(c.x==1300&&c.y==500);c=cursor(m,900,0,-50);CHECK(c.x==1000&&c.y==200);
      c=cursor(m,900,-300,-400);CHECK(c.x==820&&c.y==260);}

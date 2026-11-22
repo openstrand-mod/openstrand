@@ -333,6 +333,7 @@ GetForegroundWindowFn real_foreground=nullptr;
 using GetCursorPosFn=BOOL(WINAPI*)(LPPOINT);
 GetCursorPosFn real_cursor=nullptr;
 std::atomic<int32_t> kbm_mouse_x{0},kbm_mouse_y{0};
+std::atomic<uint32_t> kbm_point{0};   // redirect::kbm::packPoint of the running step: 0 when no point step runs
 redirect::kbm::Feed kbm_feed;
 redirect::kbm::Event kbm_current;
 HWND kbm_window=nullptr;
@@ -362,11 +363,14 @@ bool kbm_peek(const redirect::trace::Call& call,LPMSG msg,UINT lo,UINT hi,UINT r
         kbm_fill(msg);kbm_armed=true;return true;
     }
     redirect::kbm::Input in;bool active=kbm_sample(in)==1;
+    // A point step needs the window even when it sends no event (the pointer alone, before a click).
+    if(active&&in.point&&!kbm_window)EnumThreadWindows(GetCurrentThreadId(),kbm_find_window,reinterpret_cast<LPARAM>(&kbm_window));
     LARGE_INTEGER now;QueryPerformanceCounter(&now);
     auto us=uint64_t(now.QuadPart/cap_frequency.QuadPart)*1000000+uint64_t(now.QuadPart%cap_frequency.QuadPart)*1000000/uint64_t(cap_frequency.QuadPart);
     kbm_feed.frame(active,in,us);
     kbm_holding.store(kbm_feed.holding()||kbm_feed.pending(),std::memory_order_release);
     kbm_mouse_x.store(active?in.mouseX:0,std::memory_order_release);kbm_mouse_y.store(active?in.mouseY:0,std::memory_order_release);
+    kbm_point.store(active?redirect::kbm::packPoint(in):0u,std::memory_order_release);
     return false;
 }
 uint8_t* kbm_lifted=nullptr;uint8_t kbm_lifted_value=0;
@@ -409,12 +413,19 @@ __attribute__((noinline)) HWND WINAPI hook_GetForegroundWindow() {
     return real_foreground();
 }
 
-// The game's selection wheels read the pointer: while a script holds something they get the scripted one (virtual_kbm.h).
+// The game's selection wheels read the pointer: while a script holds something they get the scripted one, and during a
+// point step the menus get the step's pointer (virtual_kbm.h).
 BOOL WINAPI hook_GetCursorPos(LPPOINT point) {
-    auto window=kbm_window;
-    if(!point || !window || !redirect::kbm::answersCursor(kbm_holding.load(std::memory_order_acquire)))return real_cursor(point);
+    auto window=kbm_window;uint16_t px=0,py=0;
+    bool pointing=redirect::kbm::unpackPoint(kbm_point.load(std::memory_order_acquire),px,py);
+    if(!point || !window || !redirect::kbm::answersCursor(kbm_holding.load(std::memory_order_acquire),pointing))return real_cursor(point);
     RECT r{};POINT middle{};
     if(!GetClientRect(window,&r))return real_cursor(point);
+    if(pointing) {
+        auto at=redirect::kbm::pointAt(r.right-r.left,r.bottom-r.top,px,py);POINT client{at.x,at.y};
+        if(!ClientToScreen(window,&client))return real_cursor(point);
+        point->x=client.x;point->y=client.y;return TRUE;
+    }
     middle.x=(r.right-r.left)/2;middle.y=(r.bottom-r.top)/2;
     if(!ClientToScreen(window,&middle))return real_cursor(point);
     redirect::kbm::Point m;m.x=middle.x;m.y=middle.y;
@@ -547,6 +558,7 @@ int kbm_sample(redirect::kbm::Input& in) {
     mod_pad_state m{};m.size=sizeof m;if(source(&m)!=1)return 0;
     static_assert(sizeof m.keys==sizeof in.keys,"key slots");
     memcpy(in.keys,m.keys,sizeof in.keys);in.keyCount=m.key_count;in.buttons=m.mouse_buttons;in.mouseX=m.mouse_x;in.mouseY=m.mouse_y;in.wheel=m.mouse_wheel;in.wheelSeq=m.wheel_seq;
+    in.point=m.pointer==1;in.pointX=m.pointer_x;in.pointY=m.pointer_y;
     return 1;
 }
 DWORD WINAPI hook_XInputGetState(DWORD user,void* state) {

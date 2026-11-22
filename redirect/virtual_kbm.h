@@ -15,7 +15,8 @@ constexpr uint64_t ForegroundReturn=0x19b9697;        // return address of the k
 // only for the dispatch of one scripted event and put back before the loop's next PeekMessage returns.
 constexpr uint64_t KeyboardSlot=0x5559208,MouseSlot=0x5559200;constexpr unsigned KeyboardDisabled=0x1dc,MouseDisabled=0xb9;
 constexpr unsigned MaxKeys=8,QueueSize=64;
-struct Input {uint8_t keys[MaxKeys]{};uint8_t keyCount=0,buttons=0;int16_t mouseX=0,mouseY=0;int8_t wheel=0;uint8_t wheelSeq=0;};   // wheel: notches, turned once per new wheelSeq   // mouse: counts per second
+struct Input {uint8_t keys[MaxKeys]{};uint8_t keyCount=0,buttons=0;int16_t mouseX=0,mouseY=0;int8_t wheel=0;uint8_t wheelSeq=0;
+    bool point=false;uint16_t pointX=0,pointY=0;};   // point: a point step's pointer, in 1/PointScale of the client area   // wheel: notches, turned once per new wheelSeq   // mouse: counts per second
 // A raw keyboard edge, or one raw mouse report (relative motion and button transitions, RI_MOUSE_* flags).
 struct Event {bool mouse=false;uint8_t vk=0;bool up=false;int32_t dx=0,dy=0;uint16_t buttonFlags=0;int16_t wheel=0;};   // wheel: RAWMOUSE usButtonData
 inline bool serves(uint64_t handle){
@@ -35,17 +36,37 @@ inline bool answersForeground(bool holding,uint64_t callerRva){
 #endif
     return true;
 }
-// The pointer the game is told about (GetCursorPos) while a script holds something: the middle of its window, pushed
-// towards where the scripted mouse is moving by a third of the window's height. The game's selection wheels read the
-// pointer, not raw motion; without this they would follow the desktop's real pointer.
 struct Point {int32_t x=0,y=0;};
-inline bool answersCursor(bool holding){
+// A point step puts the pointer where the script says, held or not: menus act on the widget under the pointer (the
+// game's raw mouse handler and its menus read it through GetCursorPos), and the middle of the window is rarely one.
+inline bool answersCursor(bool holding,bool pointing){
 #ifdef MUTANT_KBM_CURSOR_ALWAYS
-    (void)holding;return true;
+    (void)holding;(void)pointing;return true;
+#elif defined(MUTANT_KBM_POINT_IGNORED)
+    (void)pointing;return holding;
 #else
-    return holding;
+    return holding||pointing;
 #endif
 }
+constexpr uint32_t PointScale=10000;
+// The pointer of a point step, in client coordinates: x and y in 1/PointScale of the width and height, kept inside.
+inline Point pointAt(int32_t width,int32_t height,uint16_t x,uint16_t y){
+    Point p;if(width<=0||height<=0)return p;
+#ifndef MUTANT_KBM_POINT_SCALE
+    p.x=int32_t(int64_t(x>PointScale?PointScale:x)*width/PointScale);p.y=int32_t(int64_t(y>PointScale?PointScale:y)*height/PointScale);
+#else
+    p.x=int32_t(int64_t(x>PointScale?PointScale:x)*height/PointScale);p.y=int32_t(int64_t(y>PointScale?PointScale:y)*width/PointScale);
+#endif
+    if(p.x>=width)p.x=width-1;
+    if(p.y>=height)p.y=height-1;
+    return p;
+}
+// The pointer state handed from the frame's sample to the GetCursorPos answer as one word: 0 when no point step runs.
+inline uint32_t packPoint(const Input& in){return in.point?(1u<<31)|(uint32_t(in.pointX&0x7fff)<<16)|uint32_t(in.pointY&0x7fff):0u;}
+inline bool unpackPoint(uint32_t word,uint16_t& x,uint16_t& y){x=uint16_t((word>>16)&0x7fff);y=uint16_t(word&0x7fff);return word>>31;}
+// The pointer the game is told about (GetCursorPos) while a script holds something: the middle of its window, pushed
+// towards where the scripted mouse is moving by a third of the window's height. The game's selection wheels read the
+// pointer, not raw motion; without this they would follow the desktop's real pointer. A point step overrides it.
 inline Point cursor(Point middle,int32_t height,int32_t mouseX,int32_t mouseY){
     Point p=middle;
     if(!mouseX&&!mouseY)return p;
