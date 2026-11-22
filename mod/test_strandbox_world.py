@@ -4,8 +4,8 @@ real coop-world: the real mod (fake.so) with `strandbox`.
 - editor: Ann opens Strandbox from the debug menu (puppet.menu run strandbox.new), moves through its pages with the
   menu's keys, records a 120 m line by walking, drops two checkpoints, a circle area with a message trigger and a MULE
   trap; the draft is valid and its places are HUD markers. She saves it (jobs/draft-NAME.dsjob.json), copies its DSJ1
-  string, dry-runs it to the finish (the runner posts the MULE trap; the editor comes back with the result) and
-  publishes it with her job token: the server accepts the document and keeps its checkpoints and triggers.
+  string, dry-runs it to the finish (the runner posts the MULE trap; the editor comes back with the result), stops a
+  second dry run half way (the job unloaded, its trap cleaned up) and publishes it with her job token: the server accepts the document and keeps its checkpoints and triggers.
 - gate: Bob has jobs but not strandbox: there is no Strandbox in his debug menu and an edit line is refused.
 - The mutant build fake-strandbox-ungated.so (the editor whatever the config says) must fail the gate.
 
@@ -111,6 +111,15 @@ def editor(library,world_):
             oracle(any('mulereinforce 2 100 0 5' in p for p in a.status()['job']['posted']),('the MULE trap not posted',a.status()['job']['posted']))
             oracle(run(games,5,lambda:sb(a)['shown'] and not sb(a)['dry_run']),('not back in the editor',sb(a)))
             oracle(any('dry run: finished in' in l for l in sb(a)['log']) and not a.status()['job']['on'],('the dry run\'s result',sb(a),a.status()['job']))
+            # A dry run stopped half way: the job unloaded, the MULE trap it set off cleaned up, the editor back.
+            a.place((0,0,5));run(games,0.1)
+            edit(games,a,'dry',lambda:a.status()['job']['state']=='ready')
+            walk([a],[[(0,0,5),(85,0,5)]],15)
+            oracle(run(games,3,lambda:any('mulereinforce 2 100 0 5' in p for p in a.status()['job']['posted'])),('the MULE trap not posted again',a.status()['job']))
+            refused=any(r.startswith('mule_trap:') for r in a.status()['job']['refused'])
+            mark=len(a.log());edit(games,a,'back',lambda:not a.status()['job']['on'] and sb(a)['shown'])
+            oracle(run(games,2,lambda:refused or 'JOB posted puppet.cargo mulerelease 0' in a.log()[mark:]),('the trap not cleaned up when the dry run stopped',a.log()[mark:][-600:]))
+            oracle('STRANDBOX dry run stopped' in a.log()[mark:],a.log()[mark:][-400:])
             # Publish with the job token: the server reads the same document.
             edit(games,a,'publish')
             oracle(run(games,6,lambda:'(Strandbox)' in a.log()),('not published',a.log()[-800:]))
