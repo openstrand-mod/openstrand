@@ -189,6 +189,13 @@ std::vector<Category> catalogue(const Facts& f){
         cmd("enemies.gazerbody","Kill the nearest gazer with a body",cargo,"gazer",{},words("2")),
         cmd("enemies.voidouts","Log the voidout craters",cargo,"voidout",{},words("0")),
         cmd("enemies.voidout","A voidout crater 70 m ahead (N metres)",cargo,"voidout",{num("metres",10,300,60,10)}),
+        cmd("enemies.mulereinforce","MULE reinforcements: N new MULEs (the game's call)",cargo,"mulereinforce",{num("MULEs",1,8,2)}),
+        cmd("enemies.mulereinforcehere","MULE reinforcements: N new MULEs, M m east of me",cargo,"mulereinforce",{num("MULEs",1,8,2),num("east",0,500,40,10)},
+            [](const std::vector<int64_t>& v,const Context& k)->std::string{
+                if(!k.hereKnown||v.size()<2)return {};
+                return std::to_string(v[0])+" "+metres(k.here[0]+double(v[1]))+" "+metres(k.here[1])+" "+metres(k.here[2]);}),
+        cmd("enemies.mulerelease","MULE reinforcements made here: remove",cargo,"mulerelease",{},words("0")),
+        cmd("enemies.muleexpire","MULE reinforcements made here: let the game expire them",cargo,"mulerelease",{},words("1")),
         later("enemies.spawnmule","Spawn a MULE","no MULE spawner yet (the game's actor spawn for a MULE is not known)"),
         later("enemies.spawnbt","Spawn BTs here","no BT spawner yet (needs the BT area's spawn call)"),
         later("enemies.terrorist","Spawn a terrorist","no spawner yet"),
@@ -200,6 +207,18 @@ std::vector<Category> catalogue(const Facts& f){
         cmd("bosses.catcheroff","Catcher: force it off",cargo,"catcher",{},words("4")),
         cmd("bosses.catcherhit","Catcher: take N percent off",cargo,"catcher",{num("percent",1,100,10,5)},packed(100)),
         cmd("bosses.end","End every catcher fight (reason)",cargo,"catcherend",{num("reason",0,8,0)}),
+        cmd("bosses.catcherat","Catcher fight at X Y Z (inside a BT area)",cargo,"catcherat",{at("x",0),at("y",1),at("z",2),num("type (8 any)",0,8,8)}),
+        cmd("bosses.catcherahead","Catcher fight N m east of me (inside a BT area)",cargo,"catcherat",{num("east",0,500,60,10),num("type (8 any)",0,8,8)},
+            [](const std::vector<int64_t>& v,const Context& k)->std::string{
+                if(!k.hereKnown||v.size()<2)return {};
+                return metres(k.here[0]+double(v[0]))+" "+metres(k.here[1])+" "+metres(k.here[2])+" "+std::to_string(v[1]);}),
+        cmd("bosses.catchermove","Catcher fight N m east of me, anywhere (moves a BT area for the call)",cargo,"catcherat_move",{num("east",0,500,60,10),num("type (8 any)",0,8,8)},
+            [](const std::vector<int64_t>& v,const Context& k)->std::string{
+                if(!k.hereKnown||v.size()<2)return {};
+                return metres(k.here[0]+double(v[0]))+" "+metres(k.here[1])+" "+metres(k.here[2])+" "+std::to_string(v[1]);}),
+        cmd("bosses.catcheratback","Catcher fight (catcherat): send it back",cargo,"catcherat_end",{},words("1")),
+        cmd("bosses.catcheratoff","Catcher fight (catcherat): force it off (untested)",cargo,"catcherat_end",{},words("4")),
+        cmd("bosses.catcheratread","Catcher fight (catcherat): log records and cleared spheres",cargo,"catcherat_end",{},words("0")),
         cmd("bosses.room","Private room: go in",cargo,"privateroom",{},words("1")),
         cmd("bosses.roomleave","Private room: leave",cargo,"privateroom",{},words("0")),
         cmd("bosses.replaycode","Boss Battle replay: menu code (private room)",cargo,"replaycode",{num("code",31,43,31),num("flag call first",0,1,1)},
