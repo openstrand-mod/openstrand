@@ -1102,8 +1102,25 @@ struct Runtime final:ds::Transport {
             if(passengerSeen!=0xff||state)note(("PASSENGER mover state "+std::to_string(state)+"\n").c_str());
             passengerSeen=state;}
     }
+    // `goto`: where it asked to be, watched for a while after (join.h liftedOff).
+    mod::puppet::Transform gotoAsked{};uint64_t gotoUntil=0;std::function<void(uint64_t,const mod::puppet::Transform&)> gotoExact;
+    void watchGoto(uint64_t now){
+        if(!gotoUntil)return;
+        if(now>=gotoUntil||inEvent){gotoUntil=0;return;}
+        auto porter=mod::join::readPorter(*sampler);if(!porter.readable)return;
+        if(!mod::join::liftedOff(gotoAsked.position,porter.position))return;
+        gotoUntil=0;
+        std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);o<<"RIDE goto: lifted "<<porter.position[2]-gotoAsked.position[2]<<" m above the asked height";
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+        try{if(!gotoExact)gotoExact=mod::join::nativeTeleportExact(*sampler);gotoExact(porter.player,gotoAsked);o<<"; put at the asked height\n";}
+        catch(const std::exception& e){o<<"; left there ("<<e.what()<<")\n";}
+#else
+        o<<"; left there (no game)\n";
+#endif
+        note(o.str().c_str());
+    }
     void tickRide(const mod::puppet::Anchor& anchor,uint64_t now) {
-        watchPassenger(anchor);
+        watchPassenger(anchor);watchGoto(now);
         auto stamp=" "+mod::runStamp()+"\n";
         if(config.partnerVehicle&&!rideConfigDone){rideConfigDone=true;if(!ride)makeRide();rideOn=ride!=nullptr;if(rideOn)note("RIDE partner vehicle on (config)\n");}
         if(commandWaiting(rideCommand)) {
@@ -1158,7 +1175,7 @@ struct Runtime final:ds::Transport {
                 double x=0,y=0,z=0;auto porter=mod::join::readPorter(*sampler);
                 if(rideTeleport&&std::sscanf(text.c_str()+5,"%lf %lf %lf",&x,&y,&z)==3&&std::isfinite(x)&&std::isfinite(y)&&std::isfinite(z)
                    &&porter.readable&&!inEvent){mod::puppet::Transform t;t.position={x,y,z};t.rotation=porter.rotation;rideTeleport(porter.player,t);
-                    note("RIDE goto done\n");}
+                    gotoAsked=t;gotoUntil=now+mod::join::GotoWatchMs;note("RIDE goto done\n");}
                 else note("RIDE goto refused\n");
                 return;}
             else if(text.rfind("passenger ",0)==0&&text.size()>stamp.size()&&text.compare(text.size()-stamp.size(),stamp.size(),stamp)==0){

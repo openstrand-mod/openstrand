@@ -1,4 +1,5 @@
 #pragma once
+#include <cmath>
 #include "../core/core.h"
 #include "discovery.h"
 #include "puppet.h"
@@ -34,6 +35,19 @@ struct Porter {
     uint64_t player=0, entity=0; bool readable=false;
     std::array<double,3> position{}; std::array<float,9> rotation{};
 };
+// After a player teleport with ground placement (`goto`): the placement only probes 2 m above and below the asked spot,
+// so a porter found more than GotoLiftMetres above it, near it, within GotoWatchMs, was lifted by something else (live:
+// the game put him on a distribution centre's roof, 19 m up, from a teleport 10 m along its floor). He is then put at the
+// asked height exactly, once (mode 0). Inside a hill that pushes him up again, so he ends on the hill as before.
+constexpr double GotoLiftMetres=2.5,GotoNearMetres=3;
+constexpr uint64_t GotoWatchMs=3000;
+inline bool liftedOff(const std::array<double,3>& asked,const std::array<double,3>& now){
+#ifndef MUTANT_JOIN_LIFT_ANY
+    return now[2]-asked[2]>GotoLiftMetres&&std::hypot(now[0]-asked[0],now[1]-asked[1])<GotoNearMetres;
+#else
+    return std::hypot(now[0]-asked[0],now[1]-asked[1])<GotoNearMetres;
+#endif
+}
 // Every hook is called on the game thread from the verified callback, immediately before and after the move.
 struct MoveApi {
     std::function<Porter()> porter;                    // fresh read each call
