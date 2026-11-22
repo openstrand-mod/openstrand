@@ -23,13 +23,20 @@
 // LMB RMB MMB in a key list hold that mouse button with the keys (key 1+LMB 300 mouse -3000 0).
 // While a script holds something the game is told the pointer is in the middle of its window, pushed the way the
 // scripted mouse moves: that is what the game's selection wheels read.
+//   point X Y MS [KEYS]        the pointer at X,Y (fractions of the window's client area, 0 0 top left, 1 1 bottom
+//                              right) for ms, optionally holding keys or mouse buttons. Menus act on the widget under
+//                              the pointer (a left click on a cargo page's Confirm button): put the pointer there for
+//                              a few frames, then click with it there, then let go with it still there:
+//                              point 0.234 0.80 500 / point 0.234 0.80 200 LMB / point 0.234 0.80 500
 #include <cstdint>
 #include <string>
 #include <vector>
 namespace mod::pad {
 struct Gamepad {uint16_t buttons=0;uint8_t leftTrigger=0,rightTrigger=0;int16_t lx=0,ly=0,rx=0,ry=0;};
 constexpr size_t MaxKeys=8;constexpr int MaxMouseSpeed=20000;
-struct Keys {uint8_t vk[MaxKeys]{};uint8_t count=0,mouseButtons=0;int16_t mouseX=0,mouseY=0;int8_t wheel=0;uint8_t wheelStep=0;};   // wheelStep: which step turned it (Player::sample)   // buttons: 1 L, 2 R, 4 M
+constexpr uint16_t PointScale=10000;   // a point step's X and Y in 1/10000 of the client area's width and height
+struct Keys {uint8_t vk[MaxKeys]{};uint8_t count=0,mouseButtons=0;int16_t mouseX=0,mouseY=0;int8_t wheel=0;uint8_t wheelStep=0;
+    bool point=false;uint16_t pointX=0,pointY=0;};   // wheelStep: which step turned it (Player::sample)   // buttons: 1 L, 2 R, 4 M
 struct Step {Gamepad pad;uint32_t ms=0;std::string line;Keys keys;std::string waitUi;};   // waitUi: the STATE of a waitui step (ms its timeout)
 constexpr uint32_t ReleaseGapMs=200,MaxStepMs=120000;constexpr size_t MaxSteps=2000,MaxBytes=32768;
 // Throws std::runtime_error naming the line on any malformed or foreign script.
