@@ -24,6 +24,7 @@ const el = id => doc.getElementById(id);
 const record = {format: 1, name: '<script>name</script>', time: 1800000000, wait_ms: 3000,
   players: [{name: 'Ann'}], positions: [{name: '<img src=x>', x: 10, y: 20, z: 30, area: 226}], map_on: true,
   structures: [{kind: 'bridge', builder: 'Bob', x: 100, y: 200, z: 300, area: 226, level: 3, likes: 7}],
+  jobs: [{name: '<script>job</script>', author: 'Ann', modes: ['coop'], length_m: 300, tier: 'weather', runs: 1, likes: 2, best: [{name: 'Bob', ms: 40000}]}],
   events: [{at: 1800000000, by: 'Ann', kind: 'mule', key: 1, value: 2}], chat_on: true,
   chat: [{name: 'Ann', text: '<script>chat</script>'}], health: {connections: 2, relay: {enabled: true, players: 2, frame_bytes: 100}}};
 function response(status, data = record) { return {status, ok: status === 200, json: async () => data}; }
@@ -36,6 +37,8 @@ async function settle() { for (let i = 0; i < 8; ++i) await Promise.resolve(); }
   assert.equal(el('title').textContent, '<script>name</script> · live dashboard');
   assert.equal(el('chat').children[0].textContent, 'Ann: <script>chat</script>');
   assert.equal(el('structures').children[0].children[3].textContent, '3');
+  assert.match(el('jobs').children[0].textContent, /<script>job<\/script> · Ann · convoy · 300 m/);
+  assert.match(el('jobs').children[0].textContent, /Bob 40.0 s/);
   const circle = el('map').children.find(n => n.tag === 'circle');
   const marker = el('map').children.find(n => n.tag === 'rect');
   assert.ok(Number(circle.attrs.cx) < Number(marker.attrs.x));
@@ -43,6 +46,7 @@ async function settle() { for (let i = 0; i < 8; ++i) await Promise.resolve(); }
   assert.equal(circle.children[0].textContent, '<img src=x> (10.0, 20.0, 30.0)');
   answer = response(403); await vm.runInContext('poll(generation)', ctx);
   assert.equal(el('data').hidden, true); assert.equal(el('map').children.length, 0);
+  assert.equal(el('jobs').children.length, 0);
   // An old in-flight answer cannot restore data after Disconnect.
   let resolve; pending.push(new Promise(r => { resolve = r; }));
   // fetch awaits this queued response before returning to poll.

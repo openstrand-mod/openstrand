@@ -308,3 +308,41 @@ fast-timers-test: build/fast-timers-test
 	python3 -B ../mod/mutants.py --sources "$(FAST_TIMERS_SOURCES)" --prefix build/mutant-fast-timers- WORLD_FAST_TIMERS_DEFAULT_ON && echo KILLED 1 world fast-timers mutant
 test: fast-timers-test
 .PHONY: fast-timers-test
+
+# Jobs share the mod's pure document parser/Runner. Override only for a focused shared-core snapshot check.
+JOB_CORE_DIR ?= ../mod
+JOB_CORE := $(JOB_CORE_DIR)/jobs.cpp
+JOB_SOURCES := jobs.cpp job_document.cpp $(JOB_CORE)
+JOB_HEADERS := jobs.h $(JOB_CORE_DIR)/jobs.h
+FLAGS += -I$(JOB_CORE_DIR)
+SERVER += $(JOB_SOURCES) $(JOB_HEADERS)
+SERVER_SOURCES += $(JOB_SOURCES)
+JOBS_TEST_SOURCES = jobs_test.cpp $(JOB_SOURCES) ../mod/route.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+build/jobs-test: $(JOBS_TEST_SOURCES) $(JOB_HEADERS) world.h front.h json.h | build
+	$(CXX) $(FLAGS) $(JOBS_TEST_SOURCES) -o $@
+jobs-test: build/jobs-test
+	./build/jobs-test
+	python3 -B test_mutants.py jobs_test.cpp
+jobs-socket-test: build/coop-world
+	python3 -B test_jobs.py build/coop-world
+test: jobs-test jobs-socket-test
+.PHONY: jobs-test jobs-socket-test
+build/coop-world build/coop-world-linux build/coop-world.exe: $(JOB_SOURCES) $(JOB_HEADERS)
+build/job-signals-test: job_signals_test.cpp job_signals.h | build
+	$(CXX) $(FLAGS) job_signals_test.cpp -o $@
+job-signals-test: build/job-signals-test
+	./build/job-signals-test
+	python3 -B test_mutants.py job_signals_test.cpp
+test: job-signals-test
+.PHONY: job-signals-test
+$(addprefix build/,coop-world coop-world-linux coop-world.exe relay-test broadcast-test fight-test presence-test link-signals-test keys-test fast-timers-test fight-link-test): job_signals.h
+# JOB_SHARED_ROOT selects an immutable snapshot when the core is being built in parallel.
+JOB_SHARED_ROOT ?= ..
+JOB_RELAY_SOURCES = job_relay_test.cpp $(JOB_SHARED_ROOT)/world/relay.cpp $(JOB_SHARED_ROOT)/core/broadcast_client.cpp $(JOB_SHARED_ROOT)/core/core.cpp
+build/job-relay-test: job_relay_test.cpp broadcast_test.cpp relay.cpp relay.h job_signals.h $(JOB_SHARED_ROOT)/core/broadcast.h | build
+	$(CXX) $(FLAGS) -I$(JOB_SHARED_ROOT)/world $(JOB_RELAY_SOURCES) -o $@
+job-relay-test: build/job-relay-test
+	./build/job-relay-test
+	python3 -B test_mutants.py job_relay_test.cpp
+test: job-relay-test
+.PHONY: job-relay-test

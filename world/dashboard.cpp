@@ -125,13 +125,14 @@ std::string dashboardPage(){return R"HTML(<!doctype html>
 <p class="hint">Coordinate map in metres: X east, Y north, Z height. Select one game area. Green circles: players; amber squares: structures. Hover for details. No game terrain assets are included.</p>
 <svg id="map" viewBox="0 0 1000 460" role="img" aria-label="Players and structures in the selected game area"></svg><p id="mapstatus" class="hint"></p></section>
 <section><h2>Structures</h2><p id="more" class="hint"></p><div class="scroll"><table><thead><tr><th>Kind</th><th>Builder</th><th>Area / place (m)</th><th>Level</th><th>Likes</th></tr></thead><tbody id="structures"></tbody></table></div></section>
+<section><h2>Jobs</h2><p class="hint">Convoys and races. Pick a job in the launcher or Strandbox to run it.</p><ol id="jobs" class="scroll"></ol></section>
 <section><h2>Recent world events</h2><ol id="events" class="scroll"></ol></section>
 <section><h2>Chat</h2><p id="chatstatus"></p><ol id="chat" class="scroll"></ol></section>
 <section><h2>Server health</h2><p id="health"></p></section>
 </div><script src="./dashboard.js" defer></script></html>)HTML";}
 std::string dashboardScript(){return R"JS('use strict';
 const el=id=>document.getElementById(id);let token='',timer=0,generation=0,snapshot=null;
-function clear(){snapshot=null;el('data').hidden=true;for(const id of ['online','structures','events','chat','health','map','mapstatus'])el(id).replaceChildren();}
+function clear(){snapshot=null;el('data').hidden=true;for(const id of ['online','structures','events','chat','jobs','health','map','mapstatus'])el(id).replaceChildren();}
 function stop(){++generation;clearTimeout(timer);token='';el('token').value='';clear();}
 function row(parent,tag,values){const r=document.createElement(tag);for(const value of values){const td=document.createElement('td');td.textContent=String(value);r.append(td);}parent.append(r);}
 function list(id,values){el(id).replaceChildren();for(const text of values){const li=document.createElement('li');li.textContent=text;el(id).append(li);}}
@@ -152,6 +153,7 @@ function render(d){snapshot=d;el('data').hidden=false;el('title').textContent=(d
  for(const area of areas){const o=document.createElement('option');o.value=String(area);o.textContent=area?`Area ${area}`:'Area unknown';el('area').append(o);}if(areas.includes(Number(chosen)))el('area').value=chosen;
  el('structures').replaceChildren();for(const o of d.structures)row(el('structures'),'tr',[o.kind,o.builder,`${o.area||'unknown'} / ${place(o)}`,o.level??'unknown',o.likes]);
  el('more').textContent=d.structures_more?'Showing the first 2000 structures.':'All visible structures shown.';
+ list('jobs',(d.jobs||[]).map(j=>`${j.name} · ${j.author} · ${(j.modes||[]).map(m=>m==='coop'?'convoy':m).join(' / ')} · ${Math.round(j.length_m)} m · ${j.tier} · ${j.runs} runs · ${j.likes} likes${(j.best||[]).length?' · best '+j.best.map(b=>b.name+' '+(b.ms/1000).toFixed(1)+' s').join(', '):''}`));
  list('events',d.events.map(e=>`${new Date(e.at*1000).toLocaleTimeString()} · ${e.by}: ${e.kind} ${e.key} → ${e.value}`));
  el('chatstatus').textContent=d.chat_on?'Recent server chat':'Chat is off on this server';list('chat',d.chat.map(l=>`${l.name}: ${l.text}`));
  const h=d.health,r=h.relay||{};el('health').textContent=`TCP connections: ${h.connections??'unknown'}\nRelay: ${r.enabled?'on':'off'} · players: ${r.players??0} · linked: ${r.linked_players??0}\nDatagrams received: ${r.received??0} · forwarded: ${r.forwarded??0} · frames: ${r.frames??0} · frame bytes: ${r.frame_bytes??0} · rate dropped: ${r.rate_dropped??0}`;draw();}

@@ -229,7 +229,7 @@ World::Player& World::playerFor(const std::string& account,const char* why){
 }
 // One good pass of a kind per player: a new one ends his older one, and passes that can no longer be used are dropped.
 std::string World::pass(std::map<std::string,Pass>& passes,const std::string& account,uint64_t relayId,int64_t now){
-    const bool ticket=&passes==&tickets_,notice=&passes==&noticeTokens_;
+    const bool ticket=&passes==&tickets_,notice=&passes==&noticeTokens_||&passes==&jobTokens_;
     for(auto it=passes.begin();it!=passes.end();){
         const Pass& p=it->second;
         bool over=ticket?(p.used?now>p.used+TicketGraceSeconds:now>p.issued+TicketUnusedSeconds):
@@ -289,6 +289,40 @@ Reply World::playerColours(const std::string& token,int64_t now){
     (void)token;
 #endif
     return Reply{200,colours::roster(players_,spots_,now,MapFreshSeconds,timers().coloursWaitMs).dump()};
+}
+json::Value World::apiJobToken(const std::string& account,bool publish,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);
+    playerFor(account,"job token");
+    const auto token=pass(jobTokens_,account,0,now);jobTokens_.at(token).publish=publish;
+    Value out=Value::object();out.set("token",token);out.set("publish",publish);
+    out.set("expires",now+NoticeTokenUnusedSeconds);out.set("idle_seconds",NoticeTokenIdleSeconds);return out;
+}
+std::string World::jobAccount(const std::string& token,bool publishing,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);
+    auto t=passText(token)?jobTokens_.find(token):jobTokens_.end();
+    if(t==jobTokens_.end())return {};
+#ifndef MUTANT_JOB_TOKEN_EXPIRY
+    if(now<t->second.issued||now>(t->second.used?t->second.used+NoticeTokenIdleSeconds:t->second.issued+NoticeTokenUnusedSeconds))return {};
+#endif
+#ifndef MUTANT_JOB_TOKEN_PUBLISH
+    if(publishing&&!t->second.publish)return {};
+#else
+    (void)publishing;
+#endif
+    const auto p=players_.find(t->second.account);
+    if(p==players_.end()||p->second.banned)return {};
+    if(!t->second.used||now>=t->second.used+NoticeTokenSaveSeconds)dirty_=true;
+    t->second.used=std::max(now,t->second.used);return p->first;
+}
+std::string World::jobPlayerName(const std::string& account){
+    std::lock_guard<std::mutex> g(lock_);return playerFor(account,"jobs").name;
+}
+void World::jobReward(const std::string& account,const std::string& run,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);auto p=players_.find(account);if(p==players_.end()||p->second.banned)return;
+    if(!p->second.stats.once("job:"+run,1))return;
+    Like l;l.to=p->second.id;l.from=p->second.id;l.object=run;l.type="job";l.time=now;l.autoPoints=1;
+    if(likes_.size()>=MaxLikes)likes_.erase(likes_.begin());
+    likes_.push_back(l);p->second.stats.add(stats::LikesReceived,1);dirty_=true;
 }
 Reply World::noticeTokenRefused(){return refuse(403,"notice-token","the notice token is unknown or expired: start the game from the launcher again");}
 const World::Player* World::chatPlayer(const std::string& token,int64_t now){
@@ -887,16 +921,17 @@ json::Value World::snapshot() const {
     out.set("players",players);
     Value tokens=Value::object();for(auto& t:tokens_)tokens.set(t.first,t.second);out.set("sessions",tokens);
     if(!owner_.empty())out.set("owner",owner_);
-    for(auto* passes:{&tickets_,&relayTokens_,&noticeTokens_}){
+    for(auto* passes:{&tickets_,&relayTokens_,&noticeTokens_,&jobTokens_}){
         Value list=Value::array();
         for(auto& t:*passes){Value v=Value::object();v.set("text",t.first);v.set("account",t.second.account);v.set("issued",t.second.issued);v.set("used",t.second.used);
             if(passes==&relayTokens_)v.set("relay_id",int64_t(t.second.relayId));
+            if(passes==&jobTokens_)v.set("publish",t.second.publish);
             list.push(v);}
 #ifdef MUTANT_NOTICES_SAVE
         if(passes==&noticeTokens_)continue;
 #endif
         if(passes==&noticeTokens_&&list.items().empty())continue;   // a world without notice tokens is written as before
-        out.set(passes==&tickets_?"tickets":passes==&relayTokens_?"relay_tokens":"notice_tokens",list);}
+        out.set(passes==&tickets_?"tickets":passes==&relayTokens_?"relay_tokens":passes==&jobTokens_?"job_tokens":"notice_tokens",list);}
     Value objects=Value::array();
     for(auto& o:objects_){Value v=Value::object();v.set("id",o.second.id);v.set("creator",o.second.creator);v.set("updated",o.second.updated);v.set("likes",o.second.likes);v.set("post",o.second.post);
         if(!o.second.name.empty())v.set("name",o.second.name);
@@ -1011,7 +1046,7 @@ void World::restore(const json::Value& v){
     const std::string owner=v.get("owner").string(),worldName=v.get("name").string();
     if(!owner.empty()&&!identity::accountIsKey(owner))throw std::runtime_error("world file: bad owner");
     if(v.has("name")&&!serverNameText(worldName))throw std::runtime_error("world file: bad server name");
-    travelAccounts_.clear();travelIndexSize_=0;players_.clear();tokens_.clear();objects_.clear();byOrigin_.clear();tickets_.clear();relayTokens_.clear();noticeTokens_.clear();dashboardTokens_.clear();++changes_;board_=board::Store{};policy_=policy;owner_=owner;name_=worldName;
+    travelAccounts_.clear();travelIndexSize_=0;players_.clear();tokens_.clear();objects_.clear();byOrigin_.clear();tickets_.clear();relayTokens_.clear();noticeTokens_.clear();dashboardTokens_.clear();jobTokens_.clear();++changes_;board_=board::Store{};policy_=policy;owner_=owner;name_=worldName;
     // A world file from before linked servers has no id: it keeps the one made for this process, and is saved with it.
     bool hadId=v.has("server_id");
     if(hadId){if(!serverIdText(v.get("server_id").string()))throw std::runtime_error("world file: bad server id");serverId_=v.get("server_id").string();}
@@ -1043,6 +1078,11 @@ void World::restore(const json::Value& v){
     for(auto& t:v.get("notice_tokens").items()){
         Pass p{t.get("account").string(),0,t.get("issued").integer(),t.get("used").integer()};const std::string text=t.get("text").string();
         if(!passText(text)||!players_.count(p.account)||t.has("relay_id")||!noticeTokens_.emplace(text,p).second)throw std::runtime_error("world file: bad notice token");}
+    for(auto& t:v.get("job_tokens").items()){
+        Pass p{t.get("account").string(),0,t.get("issued").integer(),t.get("used").integer(),t.get("publish").boolean()};
+        const auto text=t.get("text").string();
+        if(!passText(text)||!players_.count(p.account)||t.get("publish").kind()!=Value::Bool||p.issued<0||p.used<0||!jobTokens_.emplace(text,p).second)
+            throw std::runtime_error("world file: bad job token");}
     for(auto& o:v.get("objects").items()){Object ob;ob.id=o.get("id").string();ob.creator=o.get("creator").string();ob.updated=o.get("updated").integer();ob.likes=o.get("likes").integer();ob.post=o.get("post");
         ob.name=o.get("name").string();ob.share=o.get("share").string();ob.remnant=o.get("remnant").boolean();ob.held=o.get("held").string();ob.heldAsk=o.get("held_ask").boolean();
         ob.kept=o.get("kept").string();
@@ -1516,7 +1556,7 @@ Policy presetPolicy(const std::string& name){
     if(name=="friends")return p;
     if(name=="solo"){p.stats="own";p.players=1;p.board="off";p.chat="off";p.map="off";p.cargo="off";p.enemies="off";p.footpaths="nobody";p.lockers="off";p.together="off";return p;}
     // Everyone on a public server sees the same world: the server's. Friends and a solo server keep what each save holds.
-    if(name=="public"){p.stats="own";p.chat="off";p.map="off";p.world="server";p.join="open";p.build="members";p.acceptOffers="review";p.limit=200;p.withdrawal="stay";p.order="liked";p.perBuilder=3;p.identity="keys";p.nearCap=16;p.challenges="members";p.importWho="members";
+    if(name=="public"){p.stats="own";p.chat="off";p.map="off";p.world="server";p.join="open";p.build="members";p.acceptOffers="review";p.limit=200;p.withdrawal="stay";p.order="liked";p.perBuilder=3;p.identity="keys";p.nearCap=16;p.challenges="members";p.jobs="members";p.jobActions="enemies";p.importWho="members";
         p.footpaths="members";p.footpathDays=14;return p;}
     bad("policy: unknown preset '"+name+"' (friends, solo or public)");
 }
@@ -1541,6 +1581,11 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="spread")number(p.spread,0,1000);
     else if(key=="identity")pick(p.identity,{"none","keys"});
     else if(key=="near_cap")number(p.nearCap,0,MaxNearCap);
+    else if(key=="jobs")pick(p.jobs,{"everyone","members","owner","nobody"});
+    else if(key=="job_actions")pick(p.jobActions,{"message","weather","enemies","boss"});
+    else if(key=="job_saves")pick(p.jobSaves,{"on","off"});
+    else if(key=="job_fallback")pick(p.jobFallback,{"on","off"});
+    else if(key=="job_board")pick(p.jobBoard,{"on","off"});
     else if(key=="challenges")pick(p.challenges,{"everyone","members","owner","nobody"});
     else if(key=="import")pick(p.importWho,{"everyone","members","owner","nobody"});
     else if(key=="import_cost")pick(p.importCost,{"free","materials"});
@@ -1567,7 +1612,7 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, import, import_cost, chat, map, world, cargo, free_build, enemies, lockers, together, test_mode, footpaths, footpath_days, stats, dashboard, voice, travel, travel_cases, travel_cooldown, board, contracts, rankings)");
 }
 std::vector<std::pair<std::string,std::string>> policyItems(const Policy& p){
-    return {{"join",p.join},{"build",p.build},{"accept_offers",p.acceptOffers},{"limit",std::to_string(p.limit)},{"withdrawal",p.withdrawal},
+    return {{"jobs",p.jobs},{"job_actions",p.jobActions},{"job_saves",p.jobSaves},{"job_board",p.jobBoard},{"job_fallback",p.jobFallback},{"join",p.join},{"build",p.build},{"accept_offers",p.acceptOffers},{"limit",std::to_string(p.limit)},{"withdrawal",p.withdrawal},
             {"players",std::to_string(p.players)},{"offer_builds",p.offerBuilds},{"offer_old",p.offerOld},
             {"order",p.order},{"per_builder",std::to_string(p.perBuilder)},{"spread",std::to_string(p.spread)},{"identity",p.identity},{"near_cap",std::to_string(p.nearCap)},{"challenges",p.challenges},
             {"import",p.importWho},{"import_cost",p.importCost},{"chat",p.chat},{"map",p.map},{"world",p.world},{"cargo",p.cargo},{"free_build",p.freeBuild},{"enemies",p.enemies},{"lockers",p.lockers},{"together",p.together},{"test_mode",p.testMode},
@@ -1654,7 +1699,7 @@ size_t World::kickLocked(Player& p){
     if(identity::accountIsKey(p.key))evictions_.push_back(p.key);
 #endif
 #ifndef MUTANT_BAN_KEEP_PASSES
-    for(auto* passes:{&tickets_,&relayTokens_,&noticeTokens_
+    for(auto* passes:{&tickets_,&relayTokens_,&noticeTokens_,&jobTokens_
 #ifndef MUTANT_DASH_REVOKE
         ,&dashboardTokens_
 #endif

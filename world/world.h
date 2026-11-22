@@ -151,6 +151,7 @@ struct ImportResult { size_t added=0,updated=0,unchanged=0,removed=0,filtered=0,
 //   contracts on|off: a player's strand contracts (contracts.h) put those builders' objects, locker cases and lost cargo
 //   first in what his game is handed; off: they are kept and listed but change no answer
 struct Policy {
+    std::string jobs="everyone",jobActions="boss",jobSaves="off",jobBoard="on",jobFallback="off";
     std::string preset="friends",join="invite",build="everyone",acceptOffers="auto",withdrawal="go",offerBuilds="yes",offerOld="no",order="newest",identity="none",challenges="everyone";
     std::string importWho="everyone",importCost="free",chat="on",map="on",world="save",cargo="on",freeBuild="off",enemies="on",stats="everyone";
     std::string rankings="off";  // rankings on|off: the game's leaderboards (races, the firing range, ranking orders) among this server's players (rankings.h)
@@ -224,6 +225,12 @@ public:
     // his own objects built here and nothing else. `since` is the `version` of his last answer: the objects whose state
     // changed after it, or every one of his objects (`full`) when it is not a version of this process.
     json::Value apiNoticeToken(const std::string& account,int64_t now,const std::string& colour="",uint64_t relayId=0);
+    // Separate write credential: never accepted by the gateway, notice reads or owner calls.
+    json::Value apiJobToken(const std::string& account,bool publish,int64_t now);
+    std::string jobAccount(const std::string& token,bool publishing,int64_t now);
+    // Idempotent job rewards in the game's like history (object is the unique run id).
+    std::string jobPlayerName(const std::string& account);
+    void jobReward(const std::string& account,const std::string& run,int64_t now);
     Reply playerColours(const std::string& token,int64_t now);
     // Server totals and top five per stat, gated by a notice token; stats=own hides other players and ranks.
     Reply statsRead(const std::string& token,int64_t now);
@@ -457,8 +464,8 @@ private:
     std::map<std::pair<std::string,std::string>,std::string> byOrigin_;   // (origin server, id there) -> id here
     Policy policy_;
     // Identity: the owner's account, and the tickets and relay tokens the launchers took (by text).
-    struct Pass { std::string account;uint64_t relayId=0;int64_t issued=0,used=0; };   // used: first sign-in; a token's last HELLO
-    std::string owner_;std::map<std::string,Pass> tickets_,relayTokens_,noticeTokens_,dashboardTokens_;
+    struct Pass { std::string account;uint64_t relayId=0;int64_t issued=0,used=0;bool publish=false; };   // used: first sign-in; a token's last HELLO
+    std::string owner_;std::map<std::string,Pass> tickets_,relayTokens_,noticeTokens_,dashboardTokens_,jobTokens_;
     uint64_t stamps_=0;void touch(Object& o){o.stamp=++stamps_;}   // an object's state changed (what notices reads)
     // An object removed (what built reads): its id with a stamp, the oldest forgotten past BuiltGoneMax.
     std::deque<std::pair<std::string,uint64_t>> gone_;uint64_t goneFloor_=0;
