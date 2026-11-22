@@ -540,20 +540,25 @@ MissionVerdict missionCheck(const discovery::Sampler& s,uint64_t base,const Comm
     if(!rec){log(head+"no record (0x333b210)\n");v.canStart=api.canStart(id,flag);log(head+"the game's check says "+(v.canStart?"yes":"no")+"\n");return v;}
     const uint64_t res=get<uint64_t>(s,rec);const uint64_t r38=get<uint64_t>(s,rec+0x38);
     v.kind=res?get<uint8_t>(s,res+0x46):2;
-    v.kindGated=!flag&&(v.kind<=3||v.kind==5);
+    // Kind 0 skips the running-kind refusal for the replay ids (0x33cb020) and, for 320/500/615/630 (0x33cfa10), when
+    // rec+0x2a is 4; the refusal itself depends on what 0x3355ee0 / 0x3355cb0 gather (not read).
+    const bool listed=(id==320||id==500||id==615||id==630),replay=api.replayId?api.replayId(id):false;const uint8_t r2a=get<uint8_t>(s,rec+0x2a);
+    v.kindGated=!flag&&(v.kind<=3||v.kind==5)&&!(v.kind==0&&((listed&&r2a==4)||(!listed&&replay)));
     const uint16_t r44=res?get<uint16_t>(s,res+0x44):0;const uint8_t r48=res?get<uint8_t>(s,res+0x48):0;const uint32_t r74=res?get<uint32_t>(s,res+0x74):0;
     const unsigned low=res?(r48<16?1u<<r48:0u):1u;
     const bool bit7=res?((r74>>7)&1):((r38>>62)&1),bit12=res?((r74>>12)&1):((r38>>61)&1);
+    // 0x33b0d8e: jb (kind < 2) and je (+0x44 == 4) both go to the allowed branch (mc1 logged the inverse).
 #ifdef MUTANT_SPAWNERS_MISSION_RULE
-    v.allowed=true;
-#else
     v.allowed=(res&&v.kind>=2&&r44!=4)||(flag?(low&1)!=0:(bit7||(low&3)!=0||bit12));
+#else
+    v.allowed=(res&&(v.kind<2||r44==4))||(flag?(low&1)!=0:(bit7||(low&3)!=0||bit12));
 #endif
     const uint64_t r8=get<uint64_t>(s,rec+0x8);
     if(r8){const uint64_t x=get<uint64_t>(s,r8+0x10);v.versionValue=x?get<uint16_t>(s,x+0x2c):0;v.version=v.versionValue==1;}else v.version=true;
     v.busy=api.busy(id);v.canStart=api.canStart(id,flag);
     std::ostringstream o;o<<head<<"record "<<hex(rec)<<", resource "<<hex(res)<<", kind "<<v.kind<<(v.kindGated?" (refused while a mission of this kind runs)":"")
-     <<", +0x44 "<<r44<<", +0x48 "<<int(r48)<<", +0x74 "<<hex(r74)<<", rec+0x38 "<<hex(r38)<<", rec+0x2a "<<int(get<uint8_t>(s,rec+0x2a))
+     <<", +0x44 "<<r44<<", +0x48 "<<int(r48)<<", +0x74 "<<hex(r74)<<", rec+0x38 "<<hex(r38)<<", rec+0x28 "<<int(get<uint8_t>(s,rec+0x28))<<", +0x29 "<<int(get<uint8_t>(s,rec+0x29))
+     <<", +0x2a "<<int(r2a)<<", +0x2c "<<get<uint16_t>(s,rec+0x2c)<<", +0x30 "<<hex(get<uint32_t>(s,rec+0x30))<<", replay id "<<(replay?"yes":"no")
      <<"; flags rule "<<(v.allowed?"passes":"REFUSES")<<", version "<<v.versionValue<<(v.version?" (ok)":" (REFUSES: not 1)")<<", running or queued "<<(v.busy?"YES (refuses)":"no")
      <<"; the game's check says "<<(v.canStart?"yes":"no")<<"\n";
     log(o.str());
@@ -773,9 +778,11 @@ MissionApi nativeMissions(discovery::Sampler& s){
     check(s,MissionBusy,{0x4c,0x63,0x81,0x00,0x15,0x08,0x00,0x45,0x85,0xc0,0x74,0x22,0x48,0x8b,0x81,0x08},"the running/queued check 0x33a1890");
     const uint64_t B=s.base;MissionApi a;
     auto S=[B]{return *reinterpret_cast<uint64_t*>(B+MissionSystemSlot);};
-    a.lookup=[B,S](uint32_t id){const uint64_t s_=S();return s_?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t,uint8_t)>(B+MissionLookup)(s_+MissionRecords,id,0xff):0;};
-    a.canStart=[B,S](uint32_t id,bool flag){const uint64_t s_=S();return s_&&reinterpret_cast<bool(*)(uint64_t,uint32_t,bool)>(B+MissionCanStart)(s_,id,flag);};
-    a.busy=[B,S](uint32_t id){const uint64_t s_=S();return s_&&reinterpret_cast<bool(*)(uint64_t,uint32_t)>(B+MissionBusy)(s_,id);};
+    a.lookup=[B,S](uint32_t id){const uint64_t s_=S();return s_?reinterpret_cast<uint64_t(*)(uint64_t,uint64_t,uint8_t)>(B+MissionLookup)(s_+MissionRecords,uint64_t(id),0xff):0;};
+    a.canStart=[B,S](uint32_t id,bool flag){const uint64_t s_=S();return s_&&reinterpret_cast<bool(*)(uint64_t,uint64_t,bool)>(B+MissionCanStart)(s_,uint64_t(id),flag);};
+    a.busy=[B,S](uint32_t id){const uint64_t s_=S();return s_&&reinterpret_cast<bool(*)(uint64_t,uint64_t)>(B+MissionBusy)(s_,uint64_t(id));};
+    check(s,0x33cb020,{0x48,0x81,0xf9,0xa0,0x50,0x00,0x00},"the replay id table 0x33cb020");
+    a.replayId=[B](uint32_t id){return reinterpret_cast<bool(*)(uint64_t)>(B+0x33cb020)(uint64_t(id));};
     return a;
 #endif
 }
