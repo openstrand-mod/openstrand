@@ -854,12 +854,15 @@ the owner's game. Read from the pinned `ds.exe` (read-only disassembly):
   value (0..18 the porter's, 19..22 storage, 24 MuleBackPack, 69 PassengerSeat, terminal shelves), so the mod reads the
   slot types each carrier has and uses the first that is not a passenger seat (logged for a live check). The carrier's
   entity: `+0x20` less 0x20 (live for carts, "Floating carriers"; assumed for trucks and bikes), its place `+0xc8`.
-  Which slot types a truck's and a bike's carrier have: **unknown**, read live. Live 2026-11-22 (two copies, the owner
+  Which slot types a truck's and a bike's carrier have: a truck's 0 and 69 (below); a bike's: unknown. Live 2026-11-22 (two copies, the owner
   sitting in the garage truck he drove out): no truck carrier was found by place within 15 m, so that link does not
   hold for the truck (or its carrier is not listed). The mod now reads the ridden vehicle's own carrier first: the
   vehicle entity's `DSBaggage2CarrierComponent` (components `+0x90` count, `+0x98` array, vtable `0x3dd9750`) `+0x50`,
   the carrier the porter's cargo logic near a vehicle reads (`0x2796646` -> `0x2f66d80` -> `0x2c52010`; a display
-  copy's is null and faulted live 2026-11-09, `ride.cpp`), counted only when the manager lists it. Not yet run live.
+  copy's is null and faulted live 2026-11-09, `ride.cpp`), counted only when the manager lists it. Live 2026-11-22 (gn130) that read
+  found the truck's carrier, listed (type 3, id 131083 there), with two slots: type 0 (`Default`, the bed) and 69
+  (`PassengerSeat`). Type 0 was taken for "no slot" and the case left beside the truck; the mod now uses the bed's type
+  0 (no slot is `0xff`) in the fit test and the kind-1 request. The load itself: not yet run live.
 - **Loaded or not** (`2c95ae4`, `2c960aa`..`2c960c5`): record `+0x80` (u8) set while held, `+0x90` the holder slot, slot
   `+0x28` its carrier, carrier `+0x38` its id. The mod counts a case loaded only when that chain names the vehicle's
   carrier.
