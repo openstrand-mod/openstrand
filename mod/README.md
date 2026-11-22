@@ -4159,6 +4159,15 @@ porter's camera: a copy of it crashed the game live, its components need the por
   `FlyoverCameraEntity` that only the mod moves), accepted only when its component resources hold no third-person one
   (a flyover resource only with none). The camera made must be a
   `CameraEntity` with mode 0, no parent and no third-person component.
+- **Live (gn111):** the stack route works: the pushed `FlyoverCameraEntity` sat on top (stack depth 2), followed 4.5 m
+  behind the watched body with no override, and the stop popped it once and restored the porter's camera and input.
+  The smoke's scripted Esc reached the game there (the pad script's keys go to the game through `mod_pad` as raw input,
+  past the `WH_GETMESSAGE` hold-back), opened the pause menu, the others code hid every body for that event and the
+  watch stopped as "target body about to be removed"; the menu then refused the next watch. Since then the pad
+  script's keys, mouse and pad buttons are held back from the game too while a watch runs (`ScriptedHold`), and a key
+  still down when the watch ends stays away from the game until released; the mod still reads them (Esc ends the
+  watch). A remade body of the watched player (a new live, visible entity) is followed instead of ending the watch
+  (status `retargets`).
 - **A refused push ends the watch:** when the stack route refuses (`push_refusal`, in play today "no plain camera to
   copy"), the watch ends at once before any game call: input goes back, the porter's camera is never written, the
   notice says the game keeps its own camera, and `cameraOverridden()` is set, so the roster's watch shows the map
@@ -4202,13 +4211,13 @@ Status JSON reports `spectate` (`on`, `ready`, `active`, `input_held`, `target`,
 stack API passed its checks), `route` (`stack`, `free` or empty when idle), `pushed` (a camera of the mod's is held),
 `camera` (the camera entity in use: the pushed one on the stack route), `stack_depth` and `stack_top` (the stack as last
 read on the game thread), `pushes`, `pops`, `pop_skipped` (stops where the camera was no longer there to pop) and
-`push_refusal`.
+`push_refusal`, and `retargets` (the watched player's body remade and followed).
 
 Game-free checks: `spectate_test.cpp` (fake memory camera discovery/verification, geometry, pitch clamp, finite guard,
 command parser, full controller lifecycle, target switching preserving original saved camera, pre-removal, body change,
 local gate, world reload, the game overriding the camera; the stack read, the component lookup, the plain-camera choice, and
 the push/pop bookkeeping: pushed once and only when on top, popped exactly once on every stop path, never a camera of the
-game, nothing popped once the camera went with the world) with 34 mutants (`SPECTATE_*`), config mutant `CONFIG_SPECTATE` in `unit.cpp`, and
+game, nothing popped once the camera went with the world) with 35 mutants (`SPECTATE_*`), config mutant `CONFIG_SPECTATE` in `unit.cpp`, and
 `test_spectate_group.py` through the real `coop-world` broadcast relay (asserting fake-memory `CameraEntity` writes,
 following, orbiting, Esc restore, body-removal fallback, game-event fallback, and key hold-back) with two mutant builds
 (`fake-spectate-gone.so`, `fake-spectate-keys.so`).
