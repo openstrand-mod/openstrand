@@ -643,23 +643,38 @@ bool humanEnabled(const Settings& settings,uint8_t kind){
 }
 
 namespace {
-struct HumanHealth {uint64_t damage=0;float full=0,bonus=0,taken=0,life=0;};
-bool humanHealth(const discovery::Sampler& s,uint64_t entity,HumanHealth& h){
-    uint64_t d=0,resource=0;
-    if(!s.read(entity+human::EntityDestructibility,&d,8)||!d||!s.read(d+human::Resource,&resource,8)||!resource
-        ||!s.read(resource+human::FullHealth,&h.full,4)||!s.read(d+human::Damage,&h.taken,4)
-        ||!s.read(d+human::Bonus,&h.bonus,4))return false;
-    h.damage=d+human::Damage;
-#ifndef MUTANT_STORYBOSS_HUMAN_FORMULA
-    h.life=h.full+h.bonus-h.taken;
-#else
-    h.life=h.full-h.taken;
+// Higgs and Cliff keep their life on their game actors (game_offsets.md, "Titan and Higgs health", "Cliff health"):
+// Higgs a phase index and the life left in that phase out of the phase's own full life; Cliff one life out of his
+// config's MaxLife. The actor's class is checked first: the unit's actor is the boss, not a soldier or a stand-in.
+struct HumanHealth {uint8_t phase=0;float full=0,life=0;uint64_t address=0;};
+bool humanHealth(const discovery::Sampler& s,uint64_t base,uint8_t kind,uint64_t actor,HumanHealth& h){
+    uint64_t vt=0;
+    if(!s.read(actor,&vt,8))return false;
+#ifndef MUTANT_STORYBOSS_HUMAN_ACTOR
+    if(vt!=base+(kind==bc::StoryBossHiggs?higgs::ActorVtable:cliff::ActorVtable))return false;
 #endif
+    if(kind==bc::StoryBossHiggs){
+        if(!s.read(actor+higgs::Phase,&h.phase,1))return false;
+#ifndef MUTANT_STORYBOSS_HIGGS_PHASE
+        if(h.phase>=higgs::Phases)return false;    // after the last phase there is no full life to measure against
+#endif
+        if(!s.read(actor+higgs::PhaseFull+4*uint64_t(h.phase),&h.full,4))return false;
+        h.address=actor+higgs::Life;
+    }else{
+        uint64_t config=0;
+        if(!s.read(actor+cliff::Config,&config,8)||!config||!s.read(config+cliff::MaxLife,&h.full,4))return false;
+        h.address=actor+cliff::Life;
+    }
+    if(!s.read(h.address,&h.life,4))return false;
 #ifndef MUTANT_STORYBOSS_HUMAN_HEALTH
-    if(!std::isfinite(h.full)||!std::isfinite(h.bonus)||!std::isfinite(h.taken)||!std::isfinite(h.life)
-        ||h.full<=0||h.taken<0||h.life<=0||h.life>h.full)return false;
+    if(!std::isfinite(h.full)||!std::isfinite(h.life)||h.full<=0||h.life<=0||h.life>h.full)return false;
 #endif
     return true;
+}
+// One human boss actor: where its life is written, the percent and (Higgs) the phase.
+bool humanPart(const discovery::Sampler& s,uint64_t base,uint8_t kind,uint64_t actor,Part& p){
+    HumanHealth h;if(!humanHealth(s,base,kind,actor,h))return false;
+    p.address=h.address;p.percent=h.life/h.full*100.f;p.humanPhase=h.phase;return true;
 }
 }
 
@@ -700,9 +715,8 @@ Local readHumanBoss(const discovery::Sampler& s,uint64_t base,uint8_t kind,uint6
             if(lod!=2)return l;
 #endif
             if(!s.read(actor+human::ActorEntity,&weak,8)||weak<0x10000||(weak&7))return l;
-            uint64_t entity=weak-human::WeakBias;HumanHealth h;
-            if(!humanHealth(s,entity,h))return l;
-            Part p;p.address=h.damage;p.percent=h.life/h.full*100.f;
+            uint64_t entity=weak-human::WeakBias;Part p;
+            if(!humanPart(s,base,kind,actor,p))return l;
             p.humanActor=actor;p.humanEntity=entity;p.humanUnitRva=unitRva;p.humanKind=kind;
             parts.push_back(p);++candidates;
             double pos[3]{};
@@ -720,37 +734,76 @@ Local readHumanBoss(const discovery::Sampler& s,uint64_t base,uint8_t kind,uint6
     l.parts=std::move(parts);l.understood=true;l.refusalReason.clear();return l;
 }
 
-std::optional<float> humanDamageFor(const discovery::Sampler& s,const Part& part,float percent){
+std::optional<float> humanWriteFor(const discovery::Sampler& s,const Part& part,float percent){
     auto fresh=readHumanBoss(s,s.base,part.humanKind,part.humanUnitRva,{});
     if(!fresh.understood||fresh.parts.size()!=1)return {};
     const auto& p=fresh.parts[0];
 #ifndef MUTANT_STORYBOSS_HUMAN_STALE
     if(p.humanActor!=part.humanActor||p.humanEntity!=part.humanEntity||p.address!=part.address)return {};
 #endif
-    HumanHealth h;if(!humanHealth(s,p.humanEntity,h))return {};
-#ifndef MUTANT_STORYBOSS_HUMAN_STALE
-    if(h.damage!=p.address)return {};
+    HumanHealth h;if(!humanHealth(s,s.base,part.humanKind,p.humanActor,h))return {};
+#ifndef MUTANT_STORYBOSS_HIGGS_PHASE_CHANGE
+    // A new phase starts at its own full life: a percent taken in the last phase is not one of this phase.
+    if(h.phase!=part.humanPhase)return {};
 #endif
 #ifndef MUTANT_STORYBOSS_HUMAN_WRITE_SAFE
     if(!std::isfinite(percent)||percent<Floor||percent>=p.percent)return {};
 #endif
-    float damage=h.full+h.bonus-h.full*percent/100.f;
+    float life=h.full*percent/100.f;
 #ifndef MUTANT_STORYBOSS_HUMAN_WRITE_SAFE
-    // Float rounding must leave positive life too, even with a large full/bonus value.
-    if(!std::isfinite(damage)||damage<=h.taken||!(h.full+h.bonus-damage>0))return {};
+    // Never zero (both floor a hit at 1.0 and end the fight by their own script), never healing.
+    if(!std::isfinite(life)||!(life>0)||life>=h.life)return {};
 #endif
-    return damage;
+    return life;
+}
+
+namespace {
+// The titan's damage component on ENTITY: its life and full life (game_offsets.md, "Titan and Higgs health").
+bool titanHealth(const discovery::Sampler& s,uint64_t base,uint64_t comp,uint64_t entity,uint64_t& life,float& now,float& full){
+    uint64_t vt=0,owner=0,state=0;
+    if(!comp||!s.read(comp,&vt,8))return false;
+#ifndef MUTANT_STORYBOSS_TITAN_VTABLE
+    if(vt!=base+titan::DamageComponent)return false;
+#endif
+    if(!s.read(comp+titan::Owner,&owner,8))return false;
+#ifndef MUTANT_STORYBOSS_TITAN_OWNER
+    if(owner!=entity)return false;
+#endif
+    if(!s.read(comp+titan::State,&state,8)||!state||!s.read(state+titan::Life,&now,4)||!s.read(state+titan::Full,&full,4))return false;
+#ifndef MUTANT_STORYBOSS_HUMAN_HEALTH
+    if(!std::isfinite(now)||!std::isfinite(full)||!(full>0)||now<0||now>full)return false;
+#endif
+    life=state+titan::Life;return true;
+}
+}
+
+std::optional<float> titanLifeFor(const discovery::Sampler& s,const Part& part,float percent){
+    uint64_t entity=0,life=0;float now=0,full=0;
+    if(!part.titanDamage||!s.read(part.titanDamage+titan::Owner,&entity,8))return {};
+    if(!titanHealth(s,s.base,part.titanDamage,entity,life,now,full))return {};
+#ifndef MUTANT_STORYBOSS_TITAN_STALE
+    if(life!=part.address)return {};          // the component got another state block: not the life that was read
+#endif
+#ifndef MUTANT_STORYBOSS_TITAN_WRITE_SAFE
+    // The titan dies when its update sees life <= 0 (0x2a5fccf): never write that, never heal.
+    if(!std::isfinite(percent)||percent<Floor)return {};
+#endif
+    float next=full*percent/100.f;
+#ifndef MUTANT_STORYBOSS_TITAN_WRITE_SAFE
+    if(!std::isfinite(next)||!(next>0)||next>=now)return {};
+#endif
+    return next;
 }
 
 std::function<void(const Part&,float)> nativeHurt(discovery::Sampler& s){
     auto catcher=bts::nativeHurt(s);
     return [&s,catcher](const Part& p,float percent){
-        if(p.humanKind){
-            auto damage=humanDamageFor(s,p,percent);
+        if(p.humanKind||p.titanDamage){
+            auto value=p.humanKind?humanWriteFor(s,p,percent):titanLifeFor(s,p,percent);
 #ifdef _WIN32
-            if(damage)*reinterpret_cast<volatile float*>(p.address)=*damage;
+            if(value)*reinterpret_cast<volatile float*>(p.address)=*value;
 #else
-            (void)damage;
+            (void)value;
 #endif
         }else{
             bts::Catcher c;c.life=p.address;c.percent=p.percent;c.type=p.catcherType;catcher(c,percent);
@@ -773,7 +826,20 @@ std::vector<CatcherDetail> readStoryCatchers(const discovery::Sampler& s,uint64_
         if(!s.read(list,comps.data(),comps.size()*8))continue;
         for(auto comp:comps){
             uint64_t vtable=0,ownerEntity=0;uint32_t owner=0;float life[2]{};
-            if(!comp||!s.read(comp,&vtable,8)||vtable!=base+0x3daf340)continue;
+            if(!comp||!s.read(comp,&vtable,8))continue;
+            // The titan (type 3) has no catcher base component: its life is kept by its own damage component, which
+            // also writes the record's percent (+0xf4). UNVERIFIED until a live read.
+            if(r[0x28]==3&&vtable!=base+0x3daf340){
+                uint64_t at=0;float now=0,full=0;
+                if(!titanHealth(s,base,comp,entity,at,now,full))continue;
+                CatcherDetail d;d.catcher.life=at;d.catcher.percent=now/full*100.f;d.catcher.type=3;d.titanDamage=comp;
+                double gpos[3]{};
+                if(s.read(entity+0xc8,gpos,24)&&std::isfinite(gpos[0])&&std::isfinite(gpos[1])&&std::isfinite(gpos[2])){
+                    d.hasPos=true;d.pos={gpos[0],gpos[2],gpos[1]};
+                }
+                out.push_back(d);break;
+            }
+            if(vtable!=base+0x3daf340)continue;
             if(!s.read(comp+0x48,&ownerEntity,8)||ownerEntity!=entity||!s.read(comp+0x58,&owner,4)||owner!=id||!s.read(comp+0x138,life,8))break;
             if(!(life[0]>0)||!(life[1]>=0)||life[1]>life[0])break;
             CatcherDetail d;
@@ -837,7 +903,7 @@ Local readLocal(const discovery::Sampler& s,uint64_t base,const std::array<doubl
             }
             // Prefer specific boss kind (Whale / Titan) if present alongside supporting catchers.
             if(!chosen||k==bc::StoryBossWhale||k==bc::StoryBossTitan)chosen=k;
-            Part p;p.address=cd.catcher.life;p.percent=cd.catcher.percent;p.catcherType=cd.catcher.type;
+            Part p;p.address=cd.catcher.life;p.percent=cd.catcher.percent;p.catcherType=cd.catcher.type;p.titanDamage=cd.titanDamage;
             l.parts.push_back(p);
             if(cd.hasPos){
                 double d=dist3(porterAt,cd.pos);
@@ -863,6 +929,17 @@ Local readLocal(const discovery::Sampler& s,uint64_t base,const std::array<doubl
         // loading screen and opening cutscene): StoryBoss waits BossStartGraceMs before refusing it.
         l.kind=0;l.understood=false;l.starting=true;
         l.refusalReason="unrecognised BossBattle state (no active BT catcher entity)";
+        // A human boss without an arena flag (live 2026-11-23: the Boss Battle replay 290, Higgs, sets BossBattle
+        // alone): only with that boss's flag on, told by his own actor unit and actor class with readable health,
+        // never by proximity.
+        for(uint8_t kind:{bc::StoryBossHiggs,bc::StoryBossCliff}){
+            if(!humanEnabled(humans,kind))continue;
+            auto h=readHumanBoss(s,base,kind,kind==bc::StoryBossHiggs?humans.higgsUnitRva:humans.cliffUnitRva,porterAt);
+            if(h.understood){
+                l.kind=kind;l.starting=false;l.understood=true;l.parts=std::move(h.parts);l.refusalReason.clear();
+                l.hasBossPos=h.hasBossPos;l.bossPos=h.bossPos;l.bossDistance=h.bossDistance;return l;
+            }
+        }
     }
     if(humanEnabled(humans,l.kind)){
         auto h=readHumanBoss(s,base,l.kind,l.kind==bc::StoryBossHiggs?humans.higgsUnitRva:humans.cliffUnitRva,porterAt);

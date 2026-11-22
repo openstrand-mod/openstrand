@@ -544,15 +544,16 @@ Config parseConfig(const std::string& s) {
     if((c.groupBossHiggs||c.groupBossCliff)&&!c.groupBosses)
         throw std::runtime_error("group_boss_higgs and group_boss_cliff require group_bosses");
 #endif
-    auto bossUnitRva=[&](const char* key){
-        uint64_t rva=values.count(key)?number(key):0;
+    auto bossUnitRva=[&](const char* key,uint64_t measured){
+        uint64_t rva=values.count(key)?number(key):measured;
 #ifndef MUTANT_STORYBOSS_HUMAN_RVA
         if(rva>0xffffffffull||(rva&7))throw std::runtime_error(std::string(key)+" must be an aligned 32-bit RVA (0 = unknown)");
 #endif
         return rva;
     };
-    c.groupBossHiggsUnitRva=bossUnitRva("group_boss_higgs_unit_rva");
-    c.groupBossCliffUnitRva=bossUnitRva("group_boss_cliff_unit_rva");
+    // Higgs: DSHiggsGameActorUnit, measured live (Boss Battle replay 290); Cliff: DSCliffGameActorUnit, measured live (replays 292-294).
+    c.groupBossHiggsUnitRva=bossUnitRva("group_boss_higgs_unit_rva",0x3e2b878);
+    c.groupBossCliffUnitRva=bossUnitRva("group_boss_cliff_unit_rva",0x3e2a8b0);
     c.partnerGear=boolean("partner_gear",false);
     if(c.partnerGear&&c.provider!="game")throw std::runtime_error("partner_gear requires game provider");
     c.carryVisual=boolean("carry_visual",false);
