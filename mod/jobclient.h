@@ -1,0 +1,75 @@
+#pragma once
+// The mod's side of the server's jobs (world/README.md "Jobs (`/coop/job*`)", docs/jobs-design.md "Interfaces as built:
+// the server"): the server's job policy over the config, the list, a published job fetched by id, and one run's
+// reports (job-run-start at the go with the convoy id, its events at most EventsPerCall a call and one call a second,
+// the result once with its DJT1 track; the referee's verdict back). Pure but for the Worker, a thread that sends the
+// calls in order (the game thread never waits on the server). The job token goes in X-Coop-Job-Token.
+#include "jobaction.h"
+#include "jobs.h"
+#include <condition_variable>
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <thread>
+#include <vector>
+namespace mod::jobclient {
+constexpr size_t EventsPerCall=64;constexpr uint64_t EventEveryMs=1100;   // the server: 64 a call, one call a second
+constexpr unsigned CallMs=3000;                                           // to connect and for each read
+struct Request { std::string tag,method,path,body; };    // path below the server's API base, "/coop/..."
+struct Answer { int status=0;std::string body; };         // status 0: no answer
+// The server's job policy (GET jobs "policy").
+struct Policy { std::string jobs="everyone";jobs::Tier actions=jobs::Tier::Boss;bool saves=false,fallback=false,board=true; };
+std::optional<Policy> policyOf(const std::string& body);
+// The facts the gates use, with the server's policy over the config's when the server said it.
+void apply(const std::optional<Policy>&,jobaction::Facts&);
+struct Listed { std::string id,name,digest,tier;unsigned version=0;int64_t runs=0,likes=0;std::vector<std::string> modes,traps; };
+std::vector<Listed> listOf(const std::string& body);
+struct Got { std::string job,digest,paste; };             // job: the canonical document as JSON text
+std::optional<Got> jobOf(const std::string& body,std::string* why=nullptr);
+bool serverId(const std::string& id);                     // a published job's id (12 of the server's base32)
+const char* eventName(jobs::EventKind);
+struct Verdict { std::string verdict,reason;int64_t place=0,likes=0;std::vector<std::string> convoy; };
+std::optional<Verdict> verdictOf(int status,const std::string& body);
+std::string text(const Verdict&);                         // "verified, place 1" / "refused: ..."
+std::string errorOf(const std::string& body);             // the server's {"error": ...}, or ""
+std::string quote(const std::string&);                    // a JSON string
+
+// One run's reports. The caller sends what next() gives and hands its answer to answer().
+class Reporter {
+public:
+    Reporter(std::string id,unsigned version,std::string digest,std::string mode,uint32_t team);
+    void event(const jobs::TeamEvent&,uint64_t ms);       // the runner's own events, ms on the run's clock
+    void end(const std::string& outcome,uint64_t ms,const std::string& track);   // finished, failed, abandoned
+    std::optional<Request> next(uint64_t now);            // nothing while a call is out, or nothing to send yet
+    void answer(const Request&,const Answer&,uint64_t now);
+    bool done() const {return done_;}
+    const std::string& run() const {return run_;}
+    const std::optional<Verdict>& verdict() const {return verdict_;}
+    const std::string& refused() const {return refused_;}  // the start refused (403 ...): why
+    size_t queued() const {return events_.size();}
+    uint64_t sent() const {return sentEvents_;}
+private:
+    std::string id_,digest_,mode_;unsigned version_;uint32_t team_;
+    std::string run_,refused_,outcome_,track_;uint64_t ms_=0,lastEvents_=0,sentEvents_=0;
+    bool startSent_=false,busy_=false,ended_=false,resultSent_=false,done_=false;
+    struct E { jobs::TeamEvent e;uint64_t ms; };std::deque<E> events_;std::vector<E> out_;
+    std::optional<Verdict> verdict_;
+    std::string batch(size_t most);
+};
+// The calls on a thread of their own, in order. send(request) is the HTTP exchange in the mod, a test's function in a test.
+class Worker {
+public:
+    explicit Worker(std::function<Answer(const Request&)> send);
+    ~Worker();
+    void post(Request);
+    std::vector<std::pair<Request,Answer>> take();
+    size_t pending() const;
+private:
+    void run();
+    std::function<Answer(const Request&)> send_;mutable std::mutex lock_;std::condition_variable wake_;
+    std::deque<Request> in_;std::vector<std::pair<Request,Answer>> out_;bool stop_=false,sending_=false;std::thread thread_;
+};
+}

@@ -1,0 +1,131 @@
+#include "jobclient.h"
+#include "../world/json.h"
+#include <algorithm>
+namespace mod::jobclient {
+namespace {
+std::optional<json::Value> parsed(const std::string& body){try{return json::parse(body);}catch(const std::exception&){return std::nullopt;}}
+}
+std::string quote(const std::string& s){return json::Value(s).dump();}
+std::string errorOf(const std::string& body){auto v=parsed(body);if(!v||!v->isObject())return {};return v->get("message").isString()?v->get("message").string():v->get("error").string();}   // the server: {"status","code","message"}
+std::optional<Policy> policyOf(const std::string& body){
+    auto v=parsed(body);if(!v||!v->isObject()||!v->get("policy").isObject())return std::nullopt;
+    const auto& p=v->get("policy");Policy out;
+    if(p.get("jobs").isString())out.jobs=p.get("jobs").string();
+    if(auto t=jobs::tierOf(p.get("job_actions").string()))out.actions=*t;else return std::nullopt;
+    out.saves=p.get("job_saves").string()=="on";out.fallback=p.get("job_fallback").string()=="on";out.board=p.get("job_board").string()!="off";
+    return out;
+}
+void apply(const std::optional<Policy>& p,jobaction::Facts& f){
+#ifndef MUTANT_JOB_POLICY_LOCAL
+    if(!p)return;
+    f.limit=p->actions;f.saves=p->saves;f.fallback=p->fallback;
+#else
+    (void)p;(void)f;   // the mutant: the config's tier and switches stand whatever the server says
+#endif
+}
+std::vector<Listed> listOf(const std::string& body){
+    std::vector<Listed> out;auto v=parsed(body);if(!v)return out;
+    for(auto& j:v->get("jobs").items()){
+        Listed l;l.id=j.get("id").string();l.name=j.get("name").string();l.digest=j.get("digest").string();l.tier=j.get("tier").string();
+        l.version=unsigned(j.get("version").integer());l.runs=j.get("runs").integer();l.likes=j.get("likes").integer();
+        for(auto& m:j.get("modes").items())l.modes.push_back(m.string());
+        for(auto& t:j.get("traps").items())l.traps.push_back(t.string());
+        out.push_back(l);}
+    return out;
+}
+std::optional<Got> jobOf(const std::string& body,std::string* why){
+    auto v=parsed(body);
+    if(!v||!v->isObject()||!v->get("job").isObject()){if(why)*why="the server's answer has no job";return std::nullopt;}
+    Got g;g.job=v->get("job").dump();g.digest=v->get("digest").string();g.paste=v->get("paste").string();return g;
+}
+bool serverId(const std::string& id){return id.size()==12&&id.find_first_not_of("0123456789abcdefghjkmnpqrstvwxyz")==std::string::npos;}
+const char* eventName(jobs::EventKind k){
+    static const char* const n[]={"","started","checkpoint","stage","trigger","delivered","objective","breach","area_in","area_out","finished","failed"};
+    const unsigned i=unsigned(k);return i>=1&&i<=jobs::EventKindLast?n[i]:"";
+}
+std::optional<Verdict> verdictOf(int status,const std::string& body){
+    auto v=parsed(body);if(!v||!v->isObject())return std::nullopt;
+    Verdict d;
+    if(status==403){d.verdict="refused";d.reason=errorOf(body);if(d.reason.empty())d.reason=v->get("reason").string();return d;}
+    if(status!=200)return std::nullopt;
+    d.verdict=v->get("verdict").string();d.reason=v->get("reason").string();d.place=v->get("place").integer();d.likes=v->get("likes").integer();
+    for(auto& n:v->get("convoy").items())d.convoy.push_back(n.isString()?n.string():n.get("name").string());
+    if(d.verdict.empty())d.verdict=v->get("outcome").string();
+    return d;
+}
+std::string text(const Verdict& d){
+    if(d.verdict=="refused")return "refused by the server"+(d.reason.empty()?std::string():": "+d.reason);
+    std::string s=d.verdict.empty()?std::string("recorded"):d.verdict;
+    if(d.place)s+=", place "+std::to_string(d.place);
+    if(d.likes)s+=", "+std::to_string(d.likes)+(d.likes==1?" like":" likes");
+    return s;
+}
+
+// ---- One run's reports ------------------------------------------------------------------------------------------------
+Reporter::Reporter(std::string id,unsigned version,std::string digest,std::string mode,uint32_t team)
+    :id_(std::move(id)),digest_(std::move(digest)),mode_(std::move(mode)),version_(version),team_(team){}
+void Reporter::event(const jobs::TeamEvent& e,uint64_t ms){if(!ended_&&!done_)events_.push_back({e,ms});}
+void Reporter::end(const std::string& outcome,uint64_t ms,const std::string& track){if(ended_)return;ended_=true;outcome_=outcome;ms_=ms;track_=track;}
+std::string Reporter::batch(size_t most){
+#ifdef MUTANT_JOB_REPORT_UNBATCHED
+    most=events_.size();   // the mutant: every waiting event in one call
+#endif
+    out_.clear();std::string s="[";
+    while(!events_.empty()&&out_.size()<most){auto e=events_.front();events_.pop_front();out_.push_back(e);
+        if(out_.size()>1)s+=",";
+        s+="{\"seq\":"+std::to_string(e.e.seq)+",\"kind\":\""+eventName(e.e.kind)+"\",\"arg\":"+std::to_string(e.e.arg)+",\"ms\":"+std::to_string(e.ms)+"}";}
+    return s+"]";
+}
+std::optional<Request> Reporter::next(uint64_t now){
+    if(busy_||done_)return std::nullopt;
+    if(run_.empty()){
+        if(startSent_)return std::nullopt;
+        startSent_=true;busy_=true;
+#ifndef MUTANT_JOB_REPORT_TEAM_ZERO
+        const uint32_t team=team_;
+#else
+        const uint32_t team=0;   // the mutant: a convoy's runs each start alone on the server
+#endif
+        return Request{"run-start","POST","/coop/job-run-start","{\"id\":"+quote(id_)+",\"version\":"+std::to_string(version_)+",\"digest\":"+quote(digest_)
+                       +",\"mode\":"+quote(mode_)+",\"team\":"+std::to_string(team)+"}"};}
+    if(!events_.empty()&&(!ended_||events_.size()>EventsPerCall)&&(!lastEvents_||now>=lastEvents_+EventEveryMs)){
+        busy_=true;lastEvents_=now;return Request{"run-event","POST","/coop/job-run-event","{\"run\":"+quote(run_)+",\"events\":"+batch(EventsPerCall)+"}"};}
+    if(ended_&&!resultSent_&&events_.size()<=EventsPerCall){
+        busy_=true;resultSent_=true;
+        return Request{"run-result","POST","/coop/job-run-result","{\"run\":"+quote(run_)+",\"outcome\":"+quote(outcome_)+",\"ms\":"+std::to_string(ms_)
+                       +",\"events\":"+batch(EventsPerCall)+",\"track\":"+quote(track_)+"}"};}
+    return std::nullopt;
+}
+void Reporter::answer(const Request& r,const Answer& a,uint64_t now){
+    busy_=false;
+    if(r.tag=="run-start"){
+        if(a.status==200){auto v=parsed(a.body);run_=v?v->get("run").string():std::string();if(run_.empty()){done_=true;refused_="the server's answer has no run";}}
+        else{done_=true;refused_=a.status?std::to_string(a.status)+" "+errorOf(a.body):"no answer from the server";}
+        return;}
+    if(r.tag=="run-event"){
+        if(a.status==429||a.status==0){for(auto it=out_.rbegin();it!=out_.rend();++it)events_.push_front(*it);lastEvents_=now;}   // again later
+        else if(a.status==200)sentEvents_+=out_.size();
+        out_.clear();return;}
+    if(r.tag=="run-result"){
+        if(a.status==0||a.status==429){resultSent_=false;for(auto it=out_.rbegin();it!=out_.rend();++it)events_.push_front(*it);out_.clear();return;}
+        sentEvents_+=a.status==200?out_.size():0;out_.clear();
+        verdict_=verdictOf(a.status,a.body);
+        if(!verdict_){Verdict d;d.verdict="not recorded";d.reason=std::to_string(a.status)+" "+errorOf(a.body);verdict_=d;}
+        done_=true;}
+}
+
+// ---- The worker -------------------------------------------------------------------------------------------------------
+Worker::Worker(std::function<Answer(const Request&)> send):send_(std::move(send)){thread_=std::thread([this]{run();});}
+Worker::~Worker(){{std::lock_guard<std::mutex> g(lock_);stop_=true;}wake_.notify_all();if(thread_.joinable())thread_.join();}
+void Worker::post(Request r){{std::lock_guard<std::mutex> g(lock_);if(in_.size()<64)in_.push_back(std::move(r));}wake_.notify_all();}
+std::vector<std::pair<Request,Answer>> Worker::take(){std::lock_guard<std::mutex> g(lock_);auto v=std::move(out_);out_.clear();return v;}
+size_t Worker::pending() const {std::lock_guard<std::mutex> g(lock_);return in_.size()+(sending_?1:0);}
+void Worker::run(){
+    for(;;){
+        Request r;
+        {std::unique_lock<std::mutex> g(lock_);wake_.wait(g,[this]{return stop_||!in_.empty();});if(stop_)return;r=std::move(in_.front());in_.pop_front();sending_=true;}
+        Answer a=send_(r);
+        {std::lock_guard<std::mutex> g(lock_);sending_=false;if(out_.size()<128)out_.push_back({std::move(r),std::move(a)});}
+    }
+}
+}

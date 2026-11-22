@@ -203,7 +203,71 @@ def arena(library,world_):
             if before is None:os.environ.pop('XDG_STATE_HOME',None)
             else:os.environ['XDG_STATE_HOME']=before
 
-PROPERTIES=dict(convoy=convoy,all=allConvoy,arena=arena)
+def serverRound(library,world_):
+    """The server's jobs (jobclient.h) through the real coop-world: Ann publishes a job file with her job token (publish),
+    Ann and Bob fetch it by its id and run it as a convoy started together: each game reports the run (the convoy id as
+    its team), its events and its result with the track; the referee's verdict comes back to the caption and the log,
+    and the board lists the run. Then the owner sets job_actions=message: Cee's game, configured for boss, refuses a
+    rain job (the server's policy over the config)."""
+    global world;world=world_
+    import http.client
+    with tempfile.TemporaryDirectory() as folder:
+        root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM)
+        key=root/'owner.key';owner=subprocess.check_output([world,'keygen','--out',str(key)],text=True).strip()
+        srv=subprocess.Popen([world,'--port',str(port),'--prefix','group','--relay-port',str(relay),'--relay-key',KEY,'--data',str(root/'world.json'),'--owner',owner],
+                             stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=dict(os.environ,XDG_STATE_HOME=str(root/'state-world')))
+        oracle(any('listening' in srv.stdout.readline() for _ in range(2)),'coop-world did not start')
+        def call(method,path,body=None):
+            c_=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
+            try:
+                c_.request(method,'/group/coop/'+path,None if body is None else json.dumps(body),{'Content-Type':'application/json'})
+                r=c_.getresponse();return r.status,json.loads(r.read())
+            finally:c_.close()
+        def signed(method,path,body):
+            return json.loads(subprocess.check_output([world,'call','--key',str(key),'--port',str(port),'--prefix','group',method,path,json.dumps(body,separators=(',',':'))],text=True))
+        games=[];before=os.environ.get('XDG_STATE_HOME')
+        try:
+            tokens={}
+            for name,publish in (('ann',True),('bob',False),('cee',False)):
+                status,got=call('POST','job-token',{'player':name,'publish':publish});oracle(status==200,('job token',name,status,got));tokens[name]=got['token']
+            url='http://127.0.0.1:%d/group/auth/ds'%port
+            for name,at,player in [('Ann',(0,0,5),1),('Bob',(2,0,5),2)]:
+                os.environ['XDG_STATE_HOME']=str(root/('state-'+name))
+                games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'jobs':True,'job_actions':'boss','online_server':url,'job_token':tokens[name.lower()]}))
+            a,b=games
+            oracle(run(games,6,lambda:'JOBS server policy' in a.log()),('the policy never read',a.log()[-600:]))
+            put(a,'pass',job('Server run'));command(a,'publish pass')
+            oracle(run(games,6,lambda:'JOB published ' in a.log()),('not published',a.log()[-800:]))
+            ident=a.log().split('JOB published ')[1].split()[0]
+            for g in games:command(g,f'fetch {ident} coop')
+            oracle(run(games,6,lambda:all(jobs(g.status()).get('id')==ident and jobs(g.status())['state']=='ready' for g in games)),('not fetched',[jobs(g.status()) for g in games]))
+            run(games,2.5);command(a,'go')
+            oracle(run(games,10,lambda:all(jobs(g.status())['state']=='running' for g in games)),('never started together',[jobs(g.status()) for g in games]))
+            oracle(run(games,4,lambda:all('JOB report: run start, convoy %d'%jobs(g.status())['team'] in g.log() for g in games)),('no run reported',a.log()[-600:]))
+            walk([a,b],[[(0,0,5),(41,0,5),(61,0,5)],[(2,0,5),(20,0,5)]],8)
+            oracle(run(games,8,lambda:all(jobs(g.status())['verdict'] for g in games)),('no verdict',[jobs(g.status()) for g in games],a.log()[-1200:]))
+            sa,sb=jobs(a.status()),jobs(b.status())
+            oracle(sa['state']=='finished' and 'place 1' in sa['verdict'] and 'like' in sa['verdict'],('Ann\'s verdict',sa))
+            oracle('track-only' in sb['verdict'] or 'verified' in sb['verdict'],('Bob\'s verdict',sb))
+            telop=c.create_string_buffer(512);a.lib.mod_test_telop(telop,512)
+            oracle(b'place 1' in telop.value,('the verdict in the caption',telop.value))
+            command(a,'board');oracle(run(games,4,lambda:'JOB board 1: ' in a.log()),('no board',a.log()[-600:]))
+            status,board=call('GET','job-board?id=%s&digest=%s'%(ident,sa['digest']))
+            oracle(status==200 and board['board'] and board['board'][0]['mode']=='coop',('the server\'s board',board))
+            # The owner's policy over Cee's config.
+            signed('POST','owner/policy',{'set':['job_actions=message']})
+            os.environ['XDG_STATE_HOME']=str(root/'state-Cee')
+            cc=Game(folder,library,'Cee',(0,0,5),3,0,relay,{'virtual_pad':True,'jobs':True,'job_actions':'boss','online_server':url,'job_token':tokens['cee']});games.append(cc)
+            oracle(run(games,6,lambda:'JOBS server policy: publish everyone, actions up to message' in cc.log()),('Cee never read the policy',cc.log()[-600:]))
+            put(cc,'rain',job('Rain run'));command(cc,'load rain coop');run(games,1)
+            oracle(not jobs(cc.status())['on'] and 'JOB not loaded: not on this server' in cc.log(),('the server\'s tier ignored',jobs(cc.status())))
+        finally:
+            for g in games:g.close()
+            stop(srv)
+            if before is None:os.environ.pop('XDG_STATE_HOME',None)
+            else:os.environ['XDG_STATE_HOME']=before
+
+PROPERTIES=dict(convoy=convoy,all=allConvoy,arena=arena,server=serverRound)
 world=None
 if __name__=='__main__':
     w=str(Path(sys.argv[1]).resolve())

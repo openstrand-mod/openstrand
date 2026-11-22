@@ -4018,9 +4018,12 @@ actions are named kinds, never command lines. `jobs.h` is the format and the run
 folder's `jobs\`) or `puppet.job` (`load NAME [coop|race]`, `go`, `abandon`, `unload`). A convoy (co-op) starts
 together (RaceStart/RaceGo with the job's digest) and merges its members' events (JobJoin, JobEvent, JobLeave, relay
 signals 113..115); a race keeps each runner's own. The runner's lines go to the info log, its objective and clock to the
-common telop while no other caption is up, the next place to the HUD. Boss traps are meant for the open-world spawner
-and are refused until it exists. Tests: `make jobs-test` (seven mutants), `test_jobs_world.py` (the fake world through
-`coop-world`, a mutant build).
+common telop while no other caption is up, the next place to the HUD. Boss traps use the open-world spawner: a catcher boss trap is `catcherat` at its place and a MULE trap `mulereinforce`
+(spawners.h), cleaned up (`catcherat_end 101`, `mulerelease 0`) when their stage or the run ends. With `job_token` the
+server's job policy wins over the config, `puppet.job fetch ID`, `list`, `board`, `like`, `publish NAME` reach the
+server, and a run of a published job is reported (start with the convoy id, events, the result and its track); the
+verdict shows in the caption. Tests: `make jobs-test` (twelve mutants), `test_jobs_world.py` (the fake world through
+`coop-world`: convoy, member out, the arena fallback and the MULE trap, the server round trip; a mutant build).
 
 ## Route challenges (`route`, key K; built 2026-11-18, not run in a game)
 

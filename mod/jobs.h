@@ -252,6 +252,8 @@ std::optional<Track> decodeTrack(const std::string&,const Point& origin,std::str
 // The referee's first check (docs/jobs-design.md "Runs and the referee"): the track replayed through a Runner (quiet,
 // trusting what a track cannot show: a boss beaten, cases delivered, a convoy's other members). "" when it finishes and
 // the claimed time is within ClaimSlackMs of the replay's (longer allowed up to the track's span for a start together),
-// else why not. `together`: the run started at the countdown (the replay starts at the first point).
+// else why not. `together`: the run started at the countdown (the replay starts at the first point). A convoy (coop)
+// member's track: the rules over the whole track and the claimed time no longer than its span (the convoy's objectives
+// are the members' together, not in one track).
 std::string verify(const Job&,const Track&,Mode,bool together=false);
 }
