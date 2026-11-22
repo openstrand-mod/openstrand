@@ -59,6 +59,23 @@ int main(){
       w.frame(true,in,10016000);CHECK(!w.pending());                                        // the same step: once
       in.wheel=1;in.wheelSeq=6;w.frame(true,in,10032000);ev=drain(w);CHECK(ev.size()==1&&ev[0].wheel==120);
       Input none;w.frame(true,none,10048000);CHECK(!w.pending());w.frame(false,in,10064000);CHECK(!w.pending()); }
+    // A click at a point: the pointer at once, the press only after it rested PointSettleFrames frames, and the
+    // pointer still there PointLingerFrames frames after the step (so the release lands on the same widget).
+    { Feed p;Input at;at.point=true;at.pointX=2340;at.pointY=8000;at.buttons=1;uint64_t t=20000000;
+      unsigned frame=0,pressedAt=0;
+      for(;frame<PointSettleFrames+3;++frame,t+=16000){
+          p.frame(true,at,t);auto ev=drain(p);CHECK(p.pointer()==packPoint(at));
+          for(auto& x:ev)if(x.mouse&&(x.buttonFlags&0x1))pressedAt=frame+1;
+      }
+      CHECK(pressedAt==PointSettleFrames+1);CHECK(p.holding());
+      Input none;p.frame(true,none,t);auto ev=drain(p);t+=16000;                        // the step is over: released
+      CHECK(ev.size()==1&&ev[0].buttonFlags==0x2&&p.pointer()==packPoint(at));
+      for(unsigned i=1;i<PointLingerFrames;++i,t+=16000){p.frame(false,none,t);CHECK(p.pointer()==packPoint(at));}
+      p.frame(false,none,t);CHECK(p.pointer()==0);
+      // Moving the pointer starts the rest again; a button already held stays held; no point: presses at once.
+      Feed q;Input a=at;a.buttons=0;q.frame(true,a,1);q.frame(true,a,2);Input b=at;b.pointX=100;
+      q.frame(true,b,3);CHECK(!q.pending()&&!q.holding());
+      Input plain;plain.buttons=2;Feed r;r.frame(true,plain,1);auto e2=drain(r);CHECK(e2.size()==1&&e2[0].buttonFlags==0x4&&!r.pointer()); }
     if(!failures)std::puts("virtual keyboard and mouse checks passed");
     return failures?1:0;
 }

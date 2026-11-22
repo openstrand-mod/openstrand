@@ -325,8 +325,12 @@ from its selection wheels, its menus and its raw mouse handler, which takes a le
 the pointer is inside the client area. While the script holds something the wrapper answers the middle of the window,
 pushed a third of its height the way the scripted mouse moves. A `point X Y MS [KEYS]` step answers the place it names
 (fractions of the client area) whether or not anything is held: menus act on the widget under the pointer, so a cargo
-page's Confirm button (a left click, no key bound) takes `point 0.234 0.80 500`, `point 0.234 0.80 200 LMB`,
-`point 0.234 0.80 500` (hover, click, let go over it). With no point step and nothing held, Windows answers.
+page's Confirm button (a left click, no key bound) takes `point 0.234 0.80 1500 LMB`. A button of a point step is
+pressed only after the pointer has been answered there for 4 frames (the menu hovers first), and the pointer stays 4
+frames after the step (the release lands on the same widget): live, a press in the frame the pointer appeared,
+released after it had gone, highlighted Confirm but never confirmed. Menus get mouse buttons only from raw input (the
+handler below writes the button bytes; the window procedure's `WM_LBUTTONDOWN` case only re-activates an inactive
+window), so no window message is posted. With no point step and nothing held, Windows answers.
 
 `kbm_test.cpp` pins the logic with four mutants (any handle answered, foreground answered when nothing is held,
 foreground answered to any caller, keys not released when the script ends). The two extra imports are patched only in

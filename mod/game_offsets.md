@@ -6873,8 +6873,15 @@ differed, and replace `item=unknown` once step 3 found the index.
   A left click while the pointer is answered as the middle of the window lands on the porter's model, not on a widget,
   so nothing happens: `MOUSE_ACCEPT` acts on the widget under the pointer. The `point` pad step (`mod/pad.h`) puts the
   pointer on the button: in a 16:9 window the Confirm label is at about (0.234, 0.80) of the client area, its icon at
-  (0.117, 0.795). Unknown until a live run: whether the page wants the pointer to rest before the press, and whether it
-  accepts on the press or the release (the recipe holds it there through both).
+  (0.117, 0.795). Live 2026-11-22 (one-step candidates, each followed by a wait with no pointer): the pointer alone
+  highlights Confirm; `point ... LMB` (200 to 3500 ms), ENTER and SPACE with it did not confirm. In those the press
+  came in the frame the pointer first appeared and the release after it had gone, so the proxy now presses only after
+  4 frames at the place and keeps the pointer 4 frames after the step (`redirect/virtual_kbm.h`).
+- **Where the buttons come from.** Only the raw handler above writes the button bytes (`+0xd0..+0xd4` of buffer
+  `+0x104`); the flip `0x19ba520` toggles `+0x104` and carries the held buttons and the pointer into the new buffer.
+  The window procedure's `WM_LBUTTONDOWN/RBUTTONDOWN/MBUTTONDOWN/XBUTTONDOWN` case (`0x1a1a4b2`) only re-activates the
+  mouse of an inactive window (`+0x50`, `0x19b9140`) and calls `SetForegroundWindow`; button-up messages are not handled.
+  Deactivation (`+0x48`, `0x19b9580`) sets `+0xb9` and clears both buffers.
 
 ## Shout, scan and vitals for the partner (2026-11-14, static only, nothing called)
 
