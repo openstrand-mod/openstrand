@@ -2610,7 +2610,7 @@ struct Runtime final:ds::Transport {
     mod::parked::Api fakeParkedApi(){
         mod::parked::Api api;
         api.unitActors=[this](uint8_t kind){std::vector<mod::parked::UnitActor> out;
-            for(auto& c:fakeCopies)if(c.kind==kind)out.push_back({c.entity,c.entity,c.at.position,0x1000,c.id});
+            for(auto& c:fakeCopies)if(c.kind==kind)out.push_back({c.entity,c.entity,c.at.position,0x1000,2,c.id});
             return out;};
         api.spawn=[this](const mod::parked::Vehicle& v){for(auto& c:fakeCopies)if(c.id==v.id)return true;fakeCopies.push_back({v.id,fakeNextEntity+=0x1000,v.kind,v.at,false});return true;};
         api.copies=[this](){std::map<std::string,mod::parked::Copy> out;for(auto& c:fakeCopies)out[c.id]={c.entity,c.entity,c.used};return out;};
@@ -3295,6 +3295,7 @@ struct Runtime final:ds::Transport {
     mod::commands::DebugActions debugActions;
     std::optional<mod::parked::Api> debugVehicles;
     std::optional<mod::commands::DebugAction> debugHealthWaiting;uint64_t debugHealthSince=0;
+    static constexpr uint64_t DebugVehicleMs=20000;   // a body may come late: wait 20 s
     struct DebugVehicle {std::string id;uint64_t since=0;bool done=false;uint8_t kind=0;std::array<double,3> at{};std::set<uint64_t> before;};
     std::vector<DebugVehicle> debugVehicleRequests;uint64_t debugVehicleSerial=0,debugPorter=0,debugObserveAt=0;
     mod::testmode::Dropper debugDropper;
@@ -3437,7 +3438,14 @@ struct Runtime final:ds::Transport {
                     o<<"observed: actor and entity for "<<request.id<<" "<<std::sqrt(d)<<" m from the asked spot (actor 0x"<<std::hex<<found->actor<<", source bits 0x"<<found->flags<<std::dec
                      <<", id '"<<found->id<<"', "<<(byId?"named by id":"not named by id")<<"); check Use Vehicle and driving live";debugLog(o.str());}
                 else if(byId){request.done=true;debugLog("observed: actor and entity for "+request.id+" (by id only; not found new at the asked spot); check Use Vehicle and driving live");}
-                else if(now>=request.since+10000){request.done=true;debugLog("refused: vehicle request timed out without actor and entity: "+request.id);}}}
+                else if(now>=request.since+DebugVehicleMs){request.done=true;
+                    std::ostringstream o;o<<"refused: vehicle request timed out without actor and entity: "<<request.id;
+                    if(debugVehicles->unitActors){if(auto bare=mod::parked::arrival(debugVehicles->unitActors(request.kind),request.before,request.at,false)){
+                        double d=0;for(size_t k=0;k<3;++k)d+=(bare->at[k]-request.at[k])*(bare->at[k]-request.at[k]);o.setf(std::ios::fixed);o.precision(2);
+                        o<<"; a new actor stands "<<std::sqrt(d)<<" m from the asked spot without an entity (actor 0x"<<std::hex<<bare->actor<<", source bits 0x"<<bare->flags<<std::dec
+                         <<", LOD "<<bare->lod<<", id '"<<bare->id<<"', "<<(named!=copies.end()?"named by id":"not named by id")<<"): nothing drawn";}
+                        else o<<"; no new actor of that unit near the asked spot";}
+                    debugLog(o.str());}}}
         }catch(const std::exception& e){debugLog(std::string("refused: ")+e.what());}
     }
     void tickTestMode(uint64_t now){
