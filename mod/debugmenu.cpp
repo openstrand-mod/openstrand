@@ -102,7 +102,7 @@ std::vector<Category> catalogue(const Facts& f){
     const std::string cargo="puppet.cargo",ride="puppet.ride",twin="puppet.double";
     std::vector<Category> c;
     c.push_back({"Players and stand-ins",{
-        cmd("players.peer","Stand-in partner: the game's double",twin,"peer"),
+        cmd("players.peer","Stand-in: the partner, or the nearest player in group play",twin,"peer"),
         cmd("players.echo","Stand-in partner: echoes my moves",twin,"echo"),
         cmd("players.echoown","Stand-in partner: my own body echoes me",twin,"echoown"),
         cmd("players.lead","Stand-in partner: walks ahead of me",twin,"lead"),
