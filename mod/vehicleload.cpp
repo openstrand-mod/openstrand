@@ -60,7 +60,7 @@ std::optional<Carrier> own(Dest dest,const std::array<double,3>& place,const std
     std::optional<Carrier> best;double bestD=0;
     for(auto& c:all){
         const bool kind=dest==Dest::Cart?c.type==CartCarrier:(c.type==TruckCarrier||c.type==BikeCarrier);
-        if(!kind||!c.placed||!c.slot||shownIds.count(c.id)||(c.entity&&shownEntities.count(c.entity)))continue;
+        if(!kind||!c.placed||c.slot==NoSlot||shownIds.count(c.id)||(c.entity&&shownEntities.count(c.entity)))continue;
         const double d=distance(c.at,place);
         if(!(d<=OwnReachMetres))continue;
         if(!best||d<bestD){best=c;bestD=d;}}
@@ -79,7 +79,11 @@ std::vector<Carrier> readCarriers(const discovery::Sampler& s,uint64_t base){
         if(s.read(a+CarrierSlotCount,&n,4)&&n>0&&unsigned(n)<=MaxSlots&&s.read(a+CarrierSlots,&slots,8)&&slots){
             std::vector<uint64_t> ps(static_cast<size_t>(n));
             if(s.read(slots,ps.data(),ps.size()*8))for(auto p:ps){uint8_t t=0;if(p&&s.read(p+SlotType,&t,1))c.slots.push_back(t);}}
-        for(auto t:c.slots)if(t!=PassengerSeat){c.slot=t;break;}
+#ifndef MUTANT_LOAD_SLOT_ZERO
+        for(auto t:c.slots)if(t!=PassengerSeat&&t!=NoSlot){c.slot=t;break;}
+#else
+        for(auto t:c.slots)if(t!=PassengerSeat&&t){c.slot=t;break;}   // the mutant: a truck's bed (type 0) taken for none
+#endif
         if(s.read(a+CarrierEntity,&link,8)&&link>0x20){
             c.entity=link-0x20;
             if(s.read(c.entity+EntityPosition,c.at.data(),24)&&sane(c.at))c.placed=true;}
@@ -101,7 +105,7 @@ std::optional<Carrier> ridden(Dest dest,const std::vector<uint64_t>& addresses,c
 #else
         if(addresses.empty())continue;   // the mutant: any truck or bike of his while he rides one
 #endif
-        if((c.type==TruckCarrier||c.type==BikeCarrier)&&c.slot)return c;}
+        if((c.type==TruckCarrier||c.type==BikeCarrier)&&c.slot!=NoSlot)return c;}
     return std::nullopt;
 }
 std::string describe(const std::vector<Carrier>& all,const std::vector<uint64_t>& rode){
@@ -303,7 +307,7 @@ Step Desk::step(const std::vector<cargo::Record>& records,const std::array<doubl
             {   // His game takes it: onto his own vehicle of that kind near the offer, else made beside where the giver stood.
                 auto mine=find?find(i.dest,i.at):std::nullopt;
                 Say s;s.op=Op::Accept;s.id=i.id;s.me=me_;s.dest=destName(i.dest);s.area=area;s.at=mine?mine->at:here;s.onto=mine?mine->carrier:0;send(s);
-                i.carrier=s.onto;i.slot=mine?mine->slot:0;i.phase=Phase::Accepting;i.sentAt=now;
+                i.carrier=s.onto;i.slot=mine?mine->slot:NoSlot;i.phase=Phase::Accepting;i.sentAt=now;
                 std::ostringstream n;n<<"LOAD accept "<<i.id<<" from "<<i.from<<" onto "<<destName(i.dest)<<" carrier "<<i.carrier<<" slot "<<int(i.slot)<<(mine?"":" (none found: beside)");note(n.str());}
             break;
         case Phase::Making:
@@ -318,9 +322,9 @@ Step Desk::step(const std::vector<cargo::Record>& records,const std::array<doubl
             {const cargo::Record* made=nullptr;for(auto& r:records)if(r.hash==i.hash&&!i.before.count(r.index)){made=&r;break;}
              if(made){
                 Say s;s.op=Op::Received;s.id=i.id;s.dest=destName(i.dest);send(s);++counts_.received;i.index=made->index;
-                if(i.carrier&&!i.slot&&find)if(auto mine=find(i.dest,i.at))if(mine->carrier==i.carrier)i.slot=mine->slot;   // taken before a restart
+                if(i.carrier&&i.slot==NoSlot&&find)if(auto mine=find(i.dest,i.at))if(mine->carrier==i.carrier)i.slot=mine->slot;   // taken before a restart
                 note("LOAD "+i.id+": made as record "+std::to_string(i.index)+", received");
-                if(i.carrier&&i.slot){Act a;a.kind=Act::Load;a.hash=i.hash;a.index=i.index;a.carrier=i.carrier;a.slot=i.slot;a.id=i.id;pending_.act.push_back(a);i.phase=Phase::Loading;i.sentAt=now;
+                if(i.carrier&&i.slot!=NoSlot){Act a;a.kind=Act::Load;a.hash=i.hash;a.index=i.index;a.carrier=i.carrier;a.slot=i.slot;a.id=i.id;pending_.act.push_back(a);i.phase=Phase::Loading;i.sentAt=now;
                     std::ostringstream n;n<<"LOAD "<<i.id<<": loading record "<<i.index<<" onto carrier "<<i.carrier<<" slot "<<int(i.slot);note(n.str());}
                 else{++counts_.beside;i.phase=Phase::Done;line(whose(i.from)+u" cargo is beside your "+whatOf(i.dest)+u".");note("LOAD "+i.id+": no carrier of his found, left beside it");}}
              else if(now-i.sentAt>MakeWaitMs){i.phase=Phase::Stuck;line(u"Could not take "+whose(i.from)+u" load now: it waits for you on the server.");note("LOAD "+i.id+": nothing made, left on the server");}}

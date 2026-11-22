@@ -2417,7 +2417,7 @@ struct Runtime final:ds::Transport {
             std::set<uint64_t> drawn;if(fleet)for(auto& v:fleet->vehicles())drawn.insert(v.entity);
             if(auto c=mod::vehicleload::own(d,place,all,otherCartIds(),drawn)){said(*c,"");return mod::vehicleload::Own{c->at,c->id,c->slot};}
             note(("LOAD no carrier of his found: "+mod::vehicleload::describe(all,rode)+"\n").c_str());
-            if(d==mod::vehicleload::Dest::Vehicle&&riding)return mod::vehicleload::Own{localVehicle.position,0,0};   // under him, its carrier not found
+            if(d==mod::vehicleload::Dest::Vehicle&&riding)return mod::vehicleload::Own{localVehicle.position,0,mod::vehicleload::NoSlot};   // under him, its carrier not found
             return std::nullopt;};
         loadedOn=[this](uint32_t index)->std::optional<uint32_t>{uint64_t m=0;if(!sampler->read(cargoManagerSlot,&m,8)||!m)return std::nullopt;return mod::vehicleload::holder(*sampler,m,index);};
         loadAct=[this,native](const mod::vehicleload::Act& a){

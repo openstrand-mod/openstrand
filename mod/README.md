@@ -1308,8 +1308,8 @@ Timeouts, drop-outs and restarts are the hand-over's table above (a void after t
 giver's feet; a released load waits a week on the server and is made at the owner's next start, onto the carrier named
 at the accept). Not covered: loading onto a vehicle whose owner is not shown here (his presence carries the vehicle);
 taking cargo off another player's vehicle; the case's condition (a new case of the same item); which slot of a truck the
-mod picks (the first that is not a passenger seat: logged as `LOAD own carrier ID type T slots ... -> slot S` for a
-live check).
+mod picks (the first that is not a passenger seat: a truck's bed is slot type 0, `Default`; logged as `LOAD own
+carrier ID type T slots ... -> slot S`; slot 255 in a log line means none).
 
 Log lines: `LOAD on: ...`, `LOAD offer REF item HASH (record N) onto RELAYID's vehicle|cart kind K (NAME)`, `LOAD offer
 REF is ID`, `LOAD accept ID from NAME onto vehicle|cart carrier C slot S`, `LOAD own carrier ... [(the vehicle he rides | last
