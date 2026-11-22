@@ -1,4 +1,5 @@
 #include "groupmules.h"
+#include "enemy_poses.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -35,10 +36,22 @@ bc::SteerPose wire(const ds::EnemyPose& p){bc::SteerPose w;w.key=p.key;w.positio
 ds::EnemyPose pose(const bc::SteerPose& w){ds::EnemyPose p;p.key=w.key;p.position=w.position;p.heading=w.heading;p.flags=w.flags;return p;}
 void Authority::heard(const bc::SteerNews& n,uint64_t now){
     ++counters_.heard;
+    // Each MULE's velocity from the last place its holder said, TrackMinMs to TrackMaxMs before (two STEERs heard in one
+    // tick keep the longer baseline).
+    for(auto& g:n.groups)for(auto& p:g.poses){
+        auto& t=tracks_[{n.source,p.key}];
+        if(t.heard&&now<t.heard+TrackMinMs)continue;
+        t.moving=false;
+        if(t.heard&&now<=t.heard+TrackMaxMs){
+            const double dt=double(now-t.heard)/1000.;std::array<double,3> v{};double speed=0;
+            for(size_t k=0;k<3;++k){v[k]=(p.position[k]-t.at[k])/dt;speed+=v[k]*v[k];}
+            speed=std::sqrt(speed);
+            if(std::isfinite(speed)&&speed<=enemyposes::FastMps){t.velocity=v;t.moving=speed>=MovingMps;}}
+        t.at=p.position;t.heard=now;}
     for(auto it=claims_.begin();it!=claims_.end();){it->second.erase(n.source);it=it->second.empty()?claims_.erase(it):std::next(it);}
     for(auto& g:n.groups)claims_[{g.x,g.y}][n.source]=Claim{g.distance,now,g.poses};
 }
-void Authority::forget(){claims_.clear();held_.clear();}
+void Authority::forget(){claims_.clear();held_.clear();tracks_.clear();}
 Plan Authority::step(uint64_t self,const ds::EnemyPoses& sample,const std::array<double,3>& porter,uint64_t now){
     Plan plan;
     // A holder that has said nothing for ClaimStaleMs holds nothing.
@@ -47,6 +60,7 @@ Plan Authority::step(uint64_t self,const ds::EnemyPoses& sample,const std::array
         for(auto c=it->second.begin();c!=it->second.end();)c=now>c->second.at+ClaimStaleMs?it->second.erase(c):std::next(c);
         it=it->second.empty()?claims_.erase(it):std::next(it);}
 #endif
+    for(auto it=tracks_.begin();it!=tracks_.end();)it=now>it->second.heard+TrackMaxMs?tracks_.erase(it):std::next(it);
     std::map<Cell,std::vector<ds::EnemyPose>> mine;
     for(size_t i=0;i<sample.count&&i<sample.poses.size();++i)mine[cellOf(sample.poses[i].position)].push_back(sample.poses[i]);
     std::set<Cell> candidates=held_;for(auto& m:mine)candidates.insert(m.first);
@@ -82,7 +96,7 @@ Plan Authority::step(uint64_t self,const ds::EnemyPoses& sample,const std::array
     // The groups held elsewhere: the best holder of each, with poses fresh enough to move anything. Each MULE once:
     // the best claim that says it (the group's distance, then the lower id). `regular`: said by a holder in whose
     // group it stands there (not one it says for nobody, below).
-    struct Pick { bool regular=false; uint16_t d=0; uint64_t id=0; ds::EnemyPose pose; };
+    struct Pick { bool regular=false; uint16_t d=0; uint64_t id=0; uint64_t at=0; ds::EnemyPose pose; };
     std::map<uint64_t,Pick> keyed;std::set<uint64_t> regular;
     for(auto& [c,holders]:claims_){
 #ifndef MUTANT_GROUPMULES_OWN
@@ -97,7 +111,7 @@ Plan Authority::step(uint64_t self,const ds::EnemyPoses& sample,const std::array
         for(auto& w:chosen->poses){
             const bool reg=cellOf(w.position)==c;if(reg)regular.insert(w.key);
             auto it=keyed.find(w.key);
-            if(it==keyed.end()||betterSay(reg,bestD,best,it->second.regular,it->second.d,it->second.id))keyed[w.key]=Pick{reg,bestD,best,pose(w)};}}
+            if(it==keyed.end()||betterSay(reg,bestD,best,it->second.regular,it->second.d,it->second.id))keyed[w.key]=Pick{reg,bestD,best,chosen->at,pose(w)};}}
     // What this game says: the MULEs of the groups it holds, and (when it holds any) the MULEs near it that stand in a
     // group held elsewhere here and that no holder says from the group they stand in there: a MULE on the two sides of
     // a cell's edge in two games (live: a camp's edge at x 1408, each porter holding one side) has nobody else to say
@@ -124,8 +138,77 @@ Plan Authority::step(uint64_t self,const ds::EnemyPoses& sample,const std::array
     for(auto& [c,g]:groups){   // a std::map: cells in the wire's order, keys increasing in each
         std::sort(g.begin(),g.end(),[](const bc::SteerPose& a,const bc::SteerPose& b){return a.key<b.key;});
         bc::SteerGroup out;out.x=c.first;out.y=c.second;out.distance=decimetres(porter,c);out.poses=std::move(g);plan.say.push_back(std::move(out));}
-    for(auto& [k,p]:keyed)if(!own.count(k))plan.follow.push_back(p.pose);
+    for(auto& [k,p]:keyed){
+        if(own.count(k))continue;
+        ds::EnemyPose now_=p.pose;Lead lead;lead.at=now_.position;
+        auto t=tracks_.find({p.id,k});
+        if(t!=tracks_.end()&&t->second.moving&&now>=p.at){
+            const auto& v=t->second.velocity;double speed=std::sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);lead.speed=speed;
+#ifndef MUTANT_GROUPMULES_AGE
+            const double age=std::min(double(now-p.at)/1000.*speed,NowMaxM)/speed;   // seconds, the shift at most NowMaxM
+            for(size_t i=0;i<3;++i)now_.position[i]+=v[i]*age;
+#endif
+#ifndef MUTANT_GROUPMULES_LEAD
+            const double ahead=std::min(LeadS*speed,LeadMaxM)/speed;
+            for(size_t i=0;i<3;++i)lead.at[i]=now_.position[i]+v[i]*ahead;
+#else
+            lead.at=now_.position;
+#endif
+        }else lead.at=now_.position;
+        plan.follow.push_back(now_);plan.lead[k]=lead;}
     return plan;
+}
+bool Aims::due(uint64_t key,const std::array<double,3>& aim,uint64_t now) const {
+#ifndef MUTANT_GROUPMULES_RETARGET
+    auto it=last_.find(key);if(it==last_.end())return true;
+    const auto& [at,when]=it->second;
+    return std::hypot(aim[0]-at[0],aim[1]-at[1],aim[2]-at[2])>=RetargetM||now>=when+RetargetMs;
+#else
+    (void)key;(void)aim;(void)now;return true;
+#endif
+}
+float gait(const Lead& l,double error){
+#ifndef MUTANT_GROUPMULES_RUN
+    if(l.speed>=RunMps||(error>=CatchUpM&&l.speed>=MovingMps))return Run;
+#else
+    (void)l;(void)error;
+#endif
+    return Walk;
+}
+std::optional<View> view(const std::array<double,3>& camera,const std::array<float,9>& rows,const std::array<double,3>& porter){
+    for(double c:camera)if(!std::isfinite(c))return std::nullopt;
+    for(double c:porter)if(!std::isfinite(c))return std::nullopt;
+    std::array<double,3> to{porter[0]-camera[0],porter[1]-camera[1],porter[2]-camera[2]};
+    const double d=std::sqrt(to[0]*to[0]+to[1]*to[1]+to[2]*to[2]);
+    if(!(d>=0.3&&d<=50))return std::nullopt;
+    View v;v.at=camera;double best=-2;
+    for(size_t i=0;i<3;++i){
+        std::array<double,3> r{};double n=0;
+        for(size_t j=0;j<3;++j){r[j]=rows[3*i+j];if(!std::isfinite(r[j]))return std::nullopt;n+=r[j]*r[j];}
+        n=std::sqrt(n);if(n<0.9||n>1.1)return std::nullopt;
+        double dot=0;for(size_t j=0;j<3;++j)dot+=r[j]/n*to[j]/d;
+        for(int sign:{1,-1})if(sign*dot>best){best=sign*dot;for(size_t j=0;j<3;++j)v.forward[j]=sign*r[j]/n;}}
+    if(best<0.7)return std::nullopt;   // 45 degrees
+    return v;
+}
+bool seen(const View& v,const std::array<double,3>& p){
+    std::array<double,3> to{p[0]-v.at[0],p[1]-v.at[1],p[2]-v.at[2]};
+    const double d=std::sqrt(to[0]*to[0]+to[1]*to[1]+to[2]*to[2]);
+    if(!std::isfinite(d))return true;
+    if(d<ViewNearM)return true;
+    const double c=(to[0]*v.forward[0]+to[1]*v.forward[1]+to[2]*v.forward[2])/d;
+#ifndef MUTANT_GROUPMULES_VIEW
+    return c>=std::cos(ViewHalfDeg*3.14159265358979323846/180);
+#else
+    return c>=0.99;   // the mutant: only straight ahead counts as seen
+#endif
+}
+std::map<uint64_t,double> hidden(const Plan& plan,const std::vector<enemies::Mule>& mules,const std::optional<View>& v){
+    std::map<uint64_t,double> out;if(!v)return out;
+    for(auto& p:plan.follow)for(auto& m:mules)if(enemies::key(m.uuid)==p.key){
+        if(!seen(*v,m.position)&&!seen(*v,p.position))out[p.key]=HiddenSnapM;
+        break;}
+    return out;
 }
 void Herd::set(uint64_t key,const std::array<double,3>& at,bool standing){auto& m=mules_[key];m.at=at;m.standing=standing;m.to.reset();}
 std::vector<enemies::Mule> Herd::mules() const {
@@ -137,14 +220,16 @@ std::vector<enemies::Mule> Herd::mules() const {
     return out;
 }
 void Herd::waits(uint64_t key,bool w){auto it=mules_.find(key);if(it!=mules_.end()){it->second.waits=w;if(w)it->second.to.reset();}}
-bool Herd::steer(uint64_t key,const std::array<double,3>& to){auto it=mules_.find(key);if(it==mules_.end()||!it->second.standing||it->second.waits)return false;it->second.to=to;++steers;return true;}
+void Herd::pauses(uint64_t key,uint64_t ms){auto it=mules_.find(key);if(it!=mules_.end())it->second.pause=ms;}
+bool Herd::steer(uint64_t key,const std::array<double,3>& to,float gait){auto it=mules_.find(key);if(it==mules_.end()||!it->second.standing||it->second.waits||walked_<it->second.until)return false;auto& m=it->second;if(!m.to||std::hypot(to[0]-(*m.to)[0],to[1]-(*m.to)[1],to[2]-(*m.to)[2])>0.1)m.start=walked_+restartMs;
+    m.to=to;m.run=gait>=Run;++steers;runs+=m.run;return true;}
 bool Herd::teleport(uint64_t key,const std::array<double,3>& to){auto it=mules_.find(key);if(it==mules_.end())return false;it->second.at=to;it->second.to.reset();++teleports;return true;}
 void Herd::walk(uint64_t now){
     double dt=walked_&&now>walked_?double(now-walked_)/1000.:0;walked_=now;
     for(auto& [key,m]:mules_){
-        if(!m.to||!m.standing)continue;
-        double d=std::hypot((*m.to)[0]-m.at[0],(*m.to)[1]-m.at[1],(*m.to)[2]-m.at[2]),step=WalkMps*dt;
-        if(d<=step){m.at=*m.to;m.to.reset();continue;}
+        if(!m.to||!m.standing||now<m.start)continue;
+        double d=std::hypot((*m.to)[0]-m.at[0],(*m.to)[1]-m.at[1],(*m.to)[2]-m.at[2]),step=(m.run?RunMps:walkMps)*dt;
+        if(d<=step||(m.pause&&d<=ArriveM)){if(d<=step)m.at=*m.to;m.to.reset();if(m.pause)m.until=now+m.pause;continue;}
         for(int i=0;i<3;++i)m.at[size_t(i)]+=((*m.to)[size_t(i)]-m.at[size_t(i)])*step/d;}
 }
 std::optional<std::array<double,3>> Herd::at(uint64_t key) const {auto it=mules_.find(key);if(it==mules_.end())return std::nullopt;return it->second.at;}
