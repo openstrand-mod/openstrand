@@ -19,6 +19,10 @@
 #include <unistd.h>
 #endif
 namespace mod {
+#if defined(COOP_TEST_HOT_RELOAD) && !defined(COOP_RELEASE) && !defined(NDEBUG)
+// Set once by the trusted proxy, before init; never carried over from the old DLL.
+inline uint64_t reloadGeneration=0;
+#endif
 // "<pid>-<process start>": the stem of every exclusively created log. Process ids are reused (live 2026-11-02 a game
 // got the id of an earlier probe whose log was still there and the exclusive create refused startup), the start time
 // makes the stem unique per process. Windows: creation FILETIME in hex; Linux tests: /proc start time in ticks.
@@ -26,14 +30,18 @@ inline std::string runStamp() {
 #ifdef _WIN32
     FILETIME c{},e{},k{},u{};
     if(!GetProcessTimes(GetCurrentProcess(),&c,&e,&k,&u)) throw std::runtime_error("process creation time unavailable");
-    char b[40];snprintf(b,sizeof b,"%lu-%08lx%08lx",GetCurrentProcessId(),c.dwHighDateTime,c.dwLowDateTime);return b;
+    char b[40];snprintf(b,sizeof b,"%lu-%08lx%08lx",GetCurrentProcessId(),c.dwHighDateTime,c.dwLowDateTime);std::string stamp=b;
 #else
     std::ifstream f("/proc/self/stat");std::string stat((std::istreambuf_iterator<char>(f)),std::istreambuf_iterator<char>());
     auto close=stat.rfind(')');if(close==std::string::npos) throw std::runtime_error("process start time unavailable");
     std::istringstream rest(stat.substr(close+2));std::string field;
     for(int i=3;i<=22;++i) if(!(rest>>field)) throw std::runtime_error("process start time unavailable");
-    return std::to_string(getpid())+"-"+field;
+    std::string stamp=std::to_string(getpid())+"-"+field;
 #endif
+#if defined(COOP_TEST_HOT_RELOAD) && !defined(COOP_RELEASE) && !defined(NDEBUG)
+    stamp+="-r"+std::to_string(reloadGeneration);
+#endif
+    return stamp;
 }
 // QPC's boot-relative epoch is shared by processes; never subtract a per-DLL origin.
 inline uint64_t clockFrequency() {
