@@ -9236,3 +9236,13 @@ what `catcherkeep` / `catcherfar` / `catcherfar_drop` (spawners.h) do instead.
   in the mission's own graph (not read). `missioncheck` now names the list that holds the id. Menu code to replay id,
   from the room's own start in the lane logs (`REPLAYLOG room script asks a mission start`): 33 -> 20610 (titan),
   34 -> 20615 (Higgs), 36 -> 25320 (Cliff), 42 -> 25640 (whale).
+- **Live ms2 (2026-11-23): a replay mission started from open ground is taken and ended at once.** From 668,252 the
+  id was in no list 5 s after `missionstart`, and its record read `+0x28` 2, `+0x2a` 2, `+0x2c` 4, `+0x30` 0x14c (the
+  check then refuses on that `+0x2c`). The queue's taker `0x33b1750` (each mission update, `0x33c3aa0`) starts a queued
+  `{id, 1, flags}` entry whose record is at state 1 with `0x33a3e40(S, ..., rec)` and `0x33505b0(instance)` (`rec+0x30`
+  `|= 0x40`); other entries set a request on the instance with `0x3344fb0(instance, 1..4)` (`0x3344f70`, `f80`, `f90`,
+  `fa0`). So the mission did begin and its own graph (script data, not code) ended it within seconds: record state 4.
+  The room's replay node does what that graph presumably expects first (its states 0x32 .. 0xfd2: the menu, `0x33b82d0`,
+  the fade, `0x3409c30`, `0x3422e60`, `0x2dce8b0`), and `0x2dd38d0(id)` tells the room's facility graph which id
+  started. Conclusion for now: a Boss Battle replay mission needs the private room's context; `missionstart` from the
+  world starts and immediately ends it (no load, no fault).
