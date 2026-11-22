@@ -96,6 +96,38 @@ static void carriers(){
     bool zero=true;for(size_t i=0x11;i<0x40;++i)zero=zero&&r[i]==0;CHECK(zero);
     CHECK(recordAddress(0x1000,2)==0x1000+0x20+2*0x240);
 }
+// The vehicle he rides (live 2026-11-22: the truck he sat in had no carrier `own` could place): its entity's carrier
+// components name the carrier, matched with the manager's list; carriers and components read from fake memory.
+static void rides(){
+    const uint64_t base=0x100000,heap=0x9000000;std::vector<uint8_t> image(Manager+16),mem(0x480000);
+    auto put=[&](uint64_t a,const void* v,size_t n){if(a>=heap)std::memcpy(&mem[a-heap],v,n);else std::memcpy(&image[a-base],v,n);};
+    auto q=[&](uint64_t a,uint64_t v){put(a,&v,8);};auto d=[&](uint64_t a,uint32_t v){put(a,&v,4);};auto b=[&](uint64_t a,uint8_t v){put(a,&v,1);};
+    mod::discovery::Sampler s{[&](uint64_t a,void* o,size_t n){
+        if(a>=heap&&a+n<=heap+mem.size()){std::memcpy(o,&mem[a-heap],n);return true;}
+        if(a>=base&&a+n<=base+image.size()){std::memcpy(o,&image[a-base],n);return true;}return false;},base};
+    const uint64_t manager=heap+0x8000,list=heap+0x100,vehicle=heap+0x4000,components=heap+0x200;
+    q(base+Manager,manager);d(manager+CarrierCount,3);q(manager+CarrierArray,list);
+    // Three trucks' carriers, none placed (no entity link): 11 a parked truck, 12 the one he rides, 13 its twin whose
+    // only slot is a passenger seat. Each with slot types at +0x18.
+    auto carrier=[&](int i,uint32_t id,std::vector<uint8_t> types){
+        const uint64_t c=heap+0x1000+0x400*uint64_t(i),sl=c+0x100;q(list+8*uint64_t(i),c);d(c+CarrierType,TruckCarrier);d(c+CarrierId,id);
+        d(c+CarrierSlotCount,uint32_t(types.size()));q(c+CarrierSlots,sl);
+        for(size_t k=0;k<types.size();++k){q(sl+8*k,sl+0x80+0x20*k);b(sl+0x80+0x20*k+SlotType,types[k]);}
+        return c;};
+    carrier(0,11,{PassengerSeat,20});const uint64_t his=carrier(1,12,{PassengerSeat,21});const uint64_t seats=carrier(2,13,{PassengerSeat});
+    // The vehicle: another component, then its carrier component (+0x50 his carrier).
+    const uint64_t other=heap+0x3000,comp=heap+0x3100;q(other,base+0x1234);q(comp,base+CarrierComponentVtable);q(comp+ComponentCarrier,his);
+    d(vehicle+ComponentCount,2);q(vehicle+ComponentArray,components);q(components,other);q(components+8,comp);
+    auto all=readCarriers(s,base);CHECK(all.size()==3&&!all[0].placed&&all[1].slot==21);
+    CHECK(!own(Dest::Vehicle,{0,0,0},all));                                         // what gn113 met: none placed
+    auto rode=entityCarriers(s,vehicle);CHECK(rode.size()==1&&rode[0]==his);
+    auto c=ridden(Dest::Vehicle,rode,all);CHECK(c&&c->id==12&&c->slot==21);         // his, not the parked one listed first
+    CHECK(!ridden(Dest::Cart,rode,all));                                            // a floating carrier is not ridden
+    CHECK(!ridden(Dest::Vehicle,{heap+0x7000},all));                                // a carrier the manager does not list
+    CHECK(!ridden(Dest::Vehicle,{seats},all));                                      // seats only: nowhere for cargo
+    CHECK(entityCarriers(s,0).empty()&&entityCarriers(s,heap+0x6000).empty());    // no vehicle, or one with no components
+    CHECK(describe(all,rode).find("3 carriers listed (3 trucks")==0&&describe(all,{heap+0x7000}).find("(not listed)")!=std::string::npos);
+}
 struct Three { Server s;Game ann{"Ann",1,{10,20,30}},bob{"Bob",2,{14,20,30}},cee{"Cee",3,{12,22,30}};
     Three(){ann.records={record(1,Resins),record(2,Order,mod::cargo::OnPorter,77)};bob.vehicle=Own{{13,24,30},Truck,19};}
     std::vector<Game*> all(){return {&ann,&bob,&cee};}
@@ -166,7 +198,7 @@ static void notHis(){
     Game dee("Dee",4,{12,22,30});e.dest="";e.to=4;a.forme={e};dee.desk.read(a,s.ms);CHECK(dee.stepNow(s).say.empty());
 }
 int main(){
-    aiming();carriers();loaded();full();broken();gone();notHis();
+    aiming();carriers();rides();loaded();full();broken();gone();notHis();
     if(failures){std::fprintf(stderr,"%u vehicleload oracle failures\n",failures);return 1;}
     std::puts("vehicleload tests passed");return 0;
 }

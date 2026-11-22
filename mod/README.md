@@ -1286,8 +1286,13 @@ leaves his load and is made in the owner's game, on the owner's real vehicle, on
   again takes it back."; H again before it is taken withdraws it. The key is the hand-over key: an offer shown to him or
   his own open hand-over comes first, then his open load or a vehicle next to him, then the nearest player (a hand-over;
   another feature may route H to a downed player there).
-- The owner's game takes it without a key ("Ann loads cargo onto your vehicle."), naming his own carrier of that kind
-  nearest the offer's place within 15 m (never one his game draws for another player), else his own place.
+- The owner's game takes it without a key ("Ann loads cargo onto your vehicle."), naming his own carrier: for a truck or
+  bike first the carrier of the vehicle he rides, or of the one he last rode when it stands within 15 m of the offer's
+  place (the vehicle entity's own carrier component, listed by the game's cargo manager: live 2026-11-22 the truck he
+  sat in was not found by place), else his carrier of that kind nearest the offer's place within 15 m (never one his
+  game draws for another player), else his own place. When none is found the log says what was read:
+  `LOAD no carrier of his found: N carriers listed (...); the vehicle ridden has K carriers 0xADDR (id I type T slots
+  ...) | (not listed)`.
 - The server's steps are the hand-over's: the giver's game takes the case out of his load (DeleteBaggage) and says
   `released`; the owner's game makes it with CreateBaggage where the giver stood, beside the vehicle, says `received`
   once the record is there, then asks the game to load it (game_offsets.md, "Loading another player's vehicle": the
@@ -1307,7 +1312,8 @@ mod picks (the first that is not a passenger seat: logged as `LOAD own carrier I
 live check).
 
 Log lines: `LOAD on: ...`, `LOAD offer REF item HASH (record N) onto RELAYID's vehicle|cart kind K (NAME)`, `LOAD offer
-REF is ID`, `LOAD accept ID from NAME onto vehicle|cart carrier C slot S`, `LOAD own carrier ...`, `LOAD ID: removing
+REF is ID`, `LOAD accept ID from NAME onto vehicle|cart carrier C slot S`, `LOAD own carrier ... [(the vehicle he rides | last
+rode)]`, `LOAD no carrier of his found: ...`, `LOAD ID: removing
 record N`, `LOAD ID: removed, released`, `LOAD handed ID`, `LOAD ID: making item HASH beside the vehicle|cart`, `LOAD
 ID: made as record N, received`, `LOAD ID: loading record N onto carrier C slot S`, `LOAD record N carrier C slot S:
 load asked | does not fit (the game's own test), left beside it | the carrier or its slot is gone`, `LOAD ID: record N
