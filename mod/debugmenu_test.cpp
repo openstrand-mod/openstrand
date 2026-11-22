@@ -105,24 +105,27 @@ void panelChecks(){
         p.run("bosses.catcherhit",{25},100);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("catcher 125 run42\n"));
         p.run("bosses.replaycode",{33,1},110);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("replaycode 289 run42\n"));
         p.run("cargo.ordercomplete",{68},120);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("order 1000000068 run42\n"));
-        p.run("cargo.material",{0},130);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("create 305441741 run42\n"));
+        p.run("cargo.material",{0},130);CHECK(m.inbox.take("puppet.debug")==std::optional<std::string>("cargo.bytype 305441741 run42\n"));
         p.run("players.tagon",{},140);CHECK(m.inbox.take("puppet.ride")==std::optional<std::string>("tag on run42\n"));
         p.run("players.peer",{},150);CHECK(m.inbox.take("puppet.double")==std::optional<std::string>("peer run42\n"));
         p.run("enemies.muledead",{},160);auto mule=m.inbox.take("puppet.cargo");CHECK(mule&&puppet::parseCargoCommand(*mule,"run42","mule")==std::optional<uint32_t>(3));
         p.run("bosses.catcherhit",{500},170);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("catcher 200 run42\n"));   // clamped to 100 %
-        CHECK(p.runs()==13);}
+        CHECK(p.runs()==13);
+        for(auto id:{"porter.heal","porter.health","porter.stamina","porter.battery","porter.material","cargo.bytype","vehicles.truck","vehicles.bike","bosses.replay","bosses.replay_here"}){
+            p.run(id,{},180);auto text=m.inbox.take("puppet.debug");CHECK(text&&commands::parseDebug(*text,"run42"));}
+        auto replay=parseScripted("run bosses.replay_here 31 run42\n","run42");CHECK(replay.kind==Scripted::Kind::Run&&replay.id=="bosses.replay_here");}
     {   // Refusals: an action that is not there yet, and a command whose handler does not run here, post nothing.
         Mod m;m.off["puppet.cargo"]="puppet_probe is off";Panel p(cats,m.hooks(),m.screen(),m.log());p.open(0);
         auto line=p.run("enemies.spawnmule",{},10);CHECK(line.find("not yet")!=std::string::npos&&!m.inbox.size());
-        line=p.run("bosses.start",{},20);CHECK(line.find("not yet")!=std::string::npos&&!m.inbox.size());
+        line=p.run("bosses.human",{},20);CHECK(line.find("not yet")!=std::string::npos&&!m.inbox.size());
         line=p.run("world.rain",{30},30);CHECK(line.find("off here (puppet_probe is off)")!=std::string::npos&&!m.inbox.size());
         line=p.run("players.peer",{},40);CHECK(line=="-> puppet.double peer"&&m.inbox.size()==1);
         line=p.run("no.such",{},50);CHECK(line.find("no such action")!=std::string::npos);
         CHECK(p.refused()==4&&p.runs()==1);
         p.run("world.rain",{},60);p.tick(true,60);CHECK(has(m.drawn,u"(off here)")&&has(m.drawn,u"Off here: puppet_probe is off"));
-        p.run("enemies.spawnmule",{},70);p.tick(true,70);CHECK(has(m.drawn,u"(not yet)")&&has(m.drawn,u"Not yet: no MULE spawner"));
+        p.run("enemies.spawnmule",{},70);p.tick(true,70);CHECK(has(m.drawn,u"(not yet)")&&has(m.drawn,u"Not yet: pe_mule resource exists"));
         // Enter on a not-yet action with numbers does not open them.
-        p.run("vehicles.truck",{},80);p.key(Nav::Enter,90);CHECK(p.level()==1&&m.inbox.size()==1);}
+        p.run("vehicles.charge",{},80);p.key(Nav::Enter,90);CHECK(p.level()==1&&m.inbox.size()==1);}
     {   // Toggles switch the mod's own switch; Press closes the menu and hands the key to the mod.
         Mod m;Panel p(cats,m.hooks(),m.screen(),m.log());p.open(0);
         p.run("group.blood",{},10);CHECK(blood&&!m.inbox.size());p.tick(true,10);CHECK(has(m.drawn,u"Test mode: unlimited blood: ON"));
