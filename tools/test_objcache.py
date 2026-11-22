@@ -104,8 +104,8 @@ MUTANTS = {
 
 
 def tree():
-    """Real targets of this checkout, direct and launched, in a copy of the sources: identical bytes (PE files apart
-    from their link time stamp and checksum)."""
+    """Real targets of this checkout, direct and launched, in a copy of the sources: identical bytes (the Windows
+    binaries link without a time stamp)."""
     targets = [('mod', 'build/fake.so'), ('mod', 'build/fake-route-axes.so'), ('mod', 'build/fake-strand-once.so'),
                ('mod', 'build/fake-colours-lookup.so'), ('mod', 'build/fake-fight-gone-clears.so'), ('mod', 'build/mod.dll'),
                ('redirect', 'build/hooks-disabled.dll'), ('redirect', 'build/d3dcompiler_47.dll')]
@@ -119,28 +119,20 @@ def tree():
                 src = ROOT / f.decode(); out = dest / f.decode()
                 if src.is_file(): out.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(src, out)
         env = dict(os.environ, OBJCACHE_DIR=str(tmp / 'cache'))
-        procs = []
-        for d, target in targets:
-            for name, extra in (('direct', ['OBJCACHE=']), ('launched', [])):
-                procs.append(subprocess.Popen(['make', '-s', '-C', str(tmp / name / d), target, *extra], env=env,
-                                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
-        check(all(p.wait() == 0 for p in procs), 'every tree target builds both ways')
+        def make(name, d, targets, *extra):
+            return subprocess.run(['make', '-s', '-j3', '-C', str(tmp / name / d), *targets, *extra], env=env,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+        for d in dict.fromkeys(d for d, _ in targets):   # launched: one make per folder, 3 commands at a time
+            check(make('launched', d, [t for e, t in targets if e == d]), f'{d}: launched targets build')
+        from concurrent.futures import ThreadPoolExecutor   # direct: 3 at a time (a direct mod build peaks near 2 GB)
+        with ThreadPoolExecutor(3) as pool:
+            built = list(pool.map(lambda item: make('direct', item[0], [item[1]], 'OBJCACHE='), targets))
+        check(all(built), 'every tree target builds directly')
         for d, target in targets:
             a = (tmp / 'direct' / d / target).read_bytes(); b = (tmp / 'launched' / d / target).read_bytes()
-            if target.endswith('.dll'):
-                differ = [i for i in range(min(len(a), len(b))) if a[i] != b[i]]
-                ok = len(a) == len(b) and len(differ) <= 8 and pe_stamp_only(a, differ)
-            else:
-                ok = a == b
+            ok = a == b
             check(ok, f'{d}/{target}: launched build differs from the direct one')
             print(f'tree: {d}/{target} identical')
-
-
-def pe_stamp_only(data, offsets):
-    """Every differing byte is in the PE header's TimeDateStamp or CheckSum."""
-    pe = int.from_bytes(data[0x3c:0x40], 'little')
-    allowed = set(range(pe + 8, pe + 12)) | set(range(pe + 24 + 64, pe + 24 + 68))
-    return all(o in allowed for o in offsets)
 
 
 def main():
