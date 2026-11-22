@@ -1609,12 +1609,13 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="footpath_days")number(p.footpathDays,0,footpaths::MaxDays);
     else if(key=="board")pick(p.board,{"on","off"});
     else if(key=="contracts")pick(p.contracts,{"on","off"});
-    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, import, import_cost, chat, map, world, cargo, free_build, enemies, lockers, together, test_mode, footpaths, footpath_days, stats, dashboard, voice, travel, travel_cases, travel_cooldown, board, contracts, rankings)");
+    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, jobs, job_actions, job_saves, job_fallback, job_board, import, import_cost, chat, map, world, cargo, free_build, enemies, lockers, together, test_mode, footpaths, footpath_days, stats, dashboard, voice, travel, travel_cases, travel_cooldown, board, contracts, rankings)");
 }
 std::vector<std::pair<std::string,std::string>> policyItems(const Policy& p){
-    return {{"jobs",p.jobs},{"job_actions",p.jobActions},{"job_saves",p.jobSaves},{"job_board",p.jobBoard},{"job_fallback",p.jobFallback},{"join",p.join},{"build",p.build},{"accept_offers",p.acceptOffers},{"limit",std::to_string(p.limit)},{"withdrawal",p.withdrawal},
+    return {{"join",p.join},{"build",p.build},{"accept_offers",p.acceptOffers},{"limit",std::to_string(p.limit)},{"withdrawal",p.withdrawal},
             {"players",std::to_string(p.players)},{"offer_builds",p.offerBuilds},{"offer_old",p.offerOld},
             {"order",p.order},{"per_builder",std::to_string(p.perBuilder)},{"spread",std::to_string(p.spread)},{"identity",p.identity},{"near_cap",std::to_string(p.nearCap)},{"challenges",p.challenges},
+             {"jobs",p.jobs},{"job_actions",p.jobActions},{"job_saves",p.jobSaves},{"job_fallback",p.jobFallback},{"job_board",p.jobBoard},
             {"import",p.importWho},{"import_cost",p.importCost},{"chat",p.chat},{"map",p.map},{"world",p.world},{"cargo",p.cargo},{"free_build",p.freeBuild},{"enemies",p.enemies},{"lockers",p.lockers},{"together",p.together},{"test_mode",p.testMode},
             {"footpaths",p.footpaths},{"footpath_days",std::to_string(p.footpathDays)},{"stats",p.stats},{"dashboard",p.dashboard},{"voice",p.voice},{"travel",p.travel},{"travel_cases",std::to_string(p.travelCases)},{"travel_cooldown",std::to_string(p.travelCooldown)},{"board",p.board},{"contracts",p.contracts},{"rankings",p.rankings}};
 }

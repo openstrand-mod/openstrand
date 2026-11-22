@@ -43,11 +43,16 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
                             "An object closer than "+value+" m to one of its kind already handed is left out of that answer.";
     if(key=="near_cap")return value=="0"?"Every player near you is shown to you, however many there are.":
                               "At most "+value+" of the players near you are shown to you at once: your friends first, then the nearest.";
-    if(key=="jobs")return value=="everyone"?"Any player may publish jobs here.":value=="members"?"Only members publish jobs here.":value=="owner"?"Only the owner publishes jobs here.":"No jobs may be published here.";
-    if(key=="job_actions")return "Jobs may use actions up to the "+value+" tier.";
-    if(key=="job_saves")return value=="on"?"Job actions may write saves.":"Job actions that write saves are refused.";
-    if(key=="job_fallback")return value=="on"?"Jobs may use the temporary private-room replay fallback.":"The temporary private-room replay fallback is off.";
-    if(key=="job_board")return value=="on"?"Job boards and ranks are shown.":"Job boards and ranks are hidden.";
+    if(key=="jobs")return value=="everyone"?"Any player may publish jobs (convoys and races) here.":value=="members"?"Only members publish jobs here; everyone may run them.":
+                          value=="owner"?"Only the server's owner publishes jobs here; everyone may run them.":"No jobs are published here.";
+    if(key=="job_actions")return value=="message"?"Jobs here may show messages and markers only: no weather, no traps.":
+                                 value=="weather"?"Jobs here may show messages and bring timefall; no traps.":
+                                 value=="enemies"?"Jobs here may bring timefall and MULE traps (camps alarmed, MULEs sent); no boss traps.":
+                                 "Jobs here may use every action, boss traps included (a catcher or another boss brought into the open world).";
+    if(key=="job_saves")return value=="on"?"Job actions that change the save (a catcher's crater) are allowed.":"Job actions that would change a player's save are refused.";
+    if(key=="job_fallback")return value=="on"?"A job may stand in a Boss Battle replay in the private room for a boss trap (the temporary fallback).":
+                                  "The private-room Boss Battle fallback for boss traps is off.";
+    if(key=="job_board")return value=="on"?"Job boards and ranks are shown.":"Job boards and ranks are hidden; runs are kept for their players.";
     if(key=="challenges")return value=="members"?"Only members publish route challenges; everyone may run them.":
                                 value=="owner"?"Only the server's owner publishes route challenges; everyone may run them.":
                                 value=="nobody"?"No route challenges are published here.":"Any player may publish a route challenge for the others to run.";

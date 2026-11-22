@@ -1,5 +1,5 @@
 #include "jobs.h"
-#include <jobs.h> // shared job core
+#include "../mod/jobs.h"
 #include "front.h"
 #include "api.h"
 #include <algorithm>
@@ -32,7 +32,7 @@ struct Server {
     std::string token(const std::string& who,bool publish=true,const id::Keys* k=nullptr){auto r=call("POST","job-token",object({{"player",who},{"publish",publish}}),"",k);CHECK(r.status==200);return json::parse(r.body).get("token").string();}
     Value publish(const Value& doc,const std::string& tok){auto r=call("POST","job-publish",object({{"job",doc}}),tok);if(r.status!=200)std::fprintf(stderr,"jobs oracle: publish %d %s\n",r.status,r.body.c_str());CHECK(r.status==200);return json::parse(r.body);}
     Value fetch(const Value& pub){auto r=call("GET","job?id="+pub.get("id").string()+"&version="+std::to_string(pub.get("version").integer()));CHECK(r.status==200);return json::parse(r.body).get("job");}
-    Value start(const Value& pub,const std::string& tok,const char* mode="race",const char* team=""){
+    Value start(const Value& pub,const std::string& tok,const char* mode="race",int64_t team=0){
         auto v=pub;v.set("mode",mode);v.set("team",team);auto r=call("POST","job-run-start",v,tok);if(r.status!=200)std::fprintf(stderr,"jobs oracle: publish %d %s\n",r.status,r.body.c_str());CHECK(r.status==200);return json::parse(r.body);}
     Reply end(const Value& run,const std::string& tok,const std::string& track,int64_t ms,const char* outcome="finished",const Value& ev=events()){
         return call("POST","job-run-result",object({{"run",run.get("run")},{"outcome",outcome},{"ms",ms},{"events",ev},{"track",track}}),tok);
@@ -99,7 +99,7 @@ static void tokensAndPolicy(){
     auto boss=document();auto triggers=Value::array();auto actions=Value::array();actions.push(object({{"arena",object({{"replay",289}})}}));triggers.push(object({{"id","t1"},{"when",object({{"after",10}})},{"do",actions}}));boss.set("triggers",triggers);
     Server tiers;auto tt=tiers.token("ann");CHECK(tiers.call("POST","job-publish",object({{"job",boss}}),tt).status==403); // fallback off
     tiers.policy("job_fallback=on");tiers.policy("job_actions=enemies");CHECK(tiers.call("POST","job-publish",object({{"job",boss}}),tt).status==403);
-    tiers.policy("job_actions=boss");auto p=tiers.publish(boss,tt);tiers.policy("job_actions=message");auto start=p;start.set("mode","race");start.set("team","");CHECK(tiers.call("POST","job-run-start",start,tt).status==403);
+    tiers.policy("job_actions=boss");auto p=tiers.publish(boss,tt);tiers.policy("job_actions=message");auto start=p;start.set("mode","race");start.set("team",0);CHECK(tiers.call("POST","job-run-start",start,tt).status==403);
     auto save=document();actions=Value::array();actions.push(object({{"catcher",true}}));triggers=Value::array();triggers.push(object({{"id","t1"},{"when",object({{"after",10}})},{"do",actions}}));save.set("triggers",triggers);
     Server saves;auto st=saves.token("ann");CHECK(saves.call("POST","job-publish",object({{"job",save}}),st).status==403);saves.policy("job_saves=on");saves.publish(save,st);
     // Every policy setting survives the world's existing save path and rejects invalid values.
@@ -110,28 +110,36 @@ static void runsAndReferee(){
     Server s;const auto a=s.token("ann"),b=s.token("bob");const auto pub=s.publish(document(),a),doc=s.fetch(pub);auto trace=track(doc);CHECK(trace.ms>0);
     auto run=s.start(pub,a);CHECK(s.call("GET","job-runs?player=bob",Value(),a).status==403);
     CHECK(s.end(run,b,trace.text,trace.ms).status==403);
-    auto ev=Value::array();ev.push(object({{"seq",1},{"ms",0},{"kind","checkpoint"},{"id","c1"}}));
+    auto ev=Value::array();ev.push(object({{"seq",1},{"kind","checkpoint"},{"arg",0},{"ms",0}}));
     CHECK(s.call("POST","job-run-event",object({{"run",run.get("run")},{"events",ev}}),a).status==200);
-    ev=Value::array();ev.push(object({{"seq",2},{"ms",0},{"kind","stage"}}));CHECK(s.call("POST","job-run-event",object({{"run",run.get("run")},{"events",ev}}),a).status==429);
-    s.now+=1000;ev=Value::array();ev.push(object({{"seq",1},{"ms",0},{"kind","stage"}}));CHECK(s.call("POST","job-run-event",object({{"run",run.get("run")},{"events",ev}}),a).status==403);
-    ev=Value::array();ev.push(object({{"seq",2},{"ms",100000},{"kind","stage"}}));CHECK(s.call("POST","job-run-event",object({{"run",run.get("run")},{"events",ev}}),a).status==403);
-    CHECK(s.end(run,a,trace.text,trace.ms).status==403); // too soon for the trace, regardless of its valid shape
-    s.now+=trace.last;
-    auto r=s.end(run,a,track(doc,6,true).text,trace.ms);CHECK(r.status==403);
-    r=s.end(run,a,trace.text,trace.ms+50000);CHECK(r.status==403);
+    ev=Value::array();ev.push(object({{"seq",2},{"kind","stage"},{"arg",0},{"ms",0}}));CHECK(s.call("POST","job-run-event",object({{"run",run.get("run")},{"events",ev}}),a).status==429);
+    s.now+=1000;ev=Value::array();ev.push(object({{"seq",2},{"kind","end"},{"arg",0},{"ms",0}}));CHECK(s.call("POST","job-run-event",object({{"run",run.get("run")},{"events",ev}}),a).status==400);
+    ev=Value::array();ev.push(object({{"seq",1},{"kind","stage"},{"arg",0},{"ms",0}}));CHECK(s.call("POST","job-run-event",object({{"run",run.get("run")},{"events",ev}}),a).status==403);
+    ev=Value::array();ev.push(object({{"seq",2},{"kind","stage"},{"arg",0},{"ms",100000}}));CHECK(s.call("POST","job-run-event",object({{"run",run.get("run")},{"events",ev}}),a).status==403);
+    // Each refusal ends its run (kept with the reason, never on a board; the same run cannot be offered again).
+    auto refuse=[&](const Value& run,const std::string& text,int64_t ms){
+        auto r=s.end(run,a,text,ms);CHECK(r.status==403);CHECK(s.end(run,a,trace.text,trace.ms).status==409);
+        auto runs=json::parse(s.call("GET","job-runs",Value(),a).body).get("runs");bool kept=false;
+        for(const auto& x:runs.items())if(x.get("run").string()==run.get("run").string())kept=x.get("verdict").string()=="refused"&&!x.get("reason").string().empty();
+        CHECK(kept);};
+    refuse(run,trace.text,trace.ms); // too soon for the trace, regardless of its valid shape
+    run=s.start(pub,a);s.now+=trace.last;refuse(run,track(doc,6,true).text,trace.ms);   // a jump in the track
+    run=s.start(pub,a);s.now+=trace.last+50000;refuse(run,trace.text,trace.ms+50000);   // a claimed time the replay does not give
     auto job=j::parse(doc.dump());auto suspended=trace.points;suspended[5].suspended=true;
     const auto suspendedText=j::encodeTrack({j::digest32(*job),uint64_t(trace.ms),suspended},job->start.at);
-    CHECK(s.end(run,a,suspendedText,trace.ms).status==403);
-    r=s.end(run,a,trace.text,trace.ms);CHECK(r.status==200&&json::parse(r.body).get("verdict").string()=="track-only"&&json::parse(r.body).get("place").integer()==1);
+    run=s.start(pub,a);s.now+=trace.last;refuse(run,suspendedText,trace.ms);   // suspended without the fallback
+    CHECK(s.board(pub).items().empty());
+    run=s.start(pub,a);s.now+=trace.last;
+    auto r=s.end(run,a,trace.text,trace.ms);CHECK(r.status==200&&json::parse(r.body).get("verdict").string()=="track-only"&&json::parse(r.body).get("place").integer()==1);
     CHECK(s.end(run,a,trace.text,trace.ms).status==409);
     CHECK(s.board(pub).items().size()==1);
     s.policy("job_board=off");CHECK(s.board(pub).items().empty());s.policy("job_board=on");
     auto slower=track(doc,4);run=s.start(pub,a);s.now+=slower.last;CHECK(s.end(run,a,slower.text,slower.ms).status==200);CHECK(s.board(pub).items()[0].get("ms").integer()==trace.ms);
     // A caller must bind the exact retained version and digest.
-    auto wrong=pub;wrong.set("digest",std::string(32,'f'));wrong.set("mode","race");wrong.set("team","");CHECK(s.call("POST","job-run-start",wrong,b).status==403);
+    auto wrong=pub;wrong.set("digest",std::string(32,'f'));wrong.set("mode","race");wrong.set("team",0);CHECK(s.call("POST","job-run-start",wrong,b).status==403);
     // Convoy members share the start, are counted once, and each finisher gets a place and one saved like.
-    auto ra=s.start(pub,a,"coop","123"),rb=s.start(pub,b,"coop","123");CHECK(ra.get("server_ms").integer()==rb.get("server_ms").integer());s.now+=trace.last;
-    CHECK(s.end(ra,a,trace.text,trace.ms).status==200);r=s.end(rb,b,trace.text,trace.ms);CHECK(r.status==200&&json::parse(r.body).get("likes").integer()==1&&json::parse(r.body).get("place").integer()>0);
+    auto ra=s.start(pub,a,"coop",123),rb=s.start(pub,b,"coop",123);CHECK(ra.get("server_ms").integer()==rb.get("server_ms").integer());s.now+=trace.last;
+    CHECK(s.end(ra,a,trace.text,trace.ms).status==200);r=s.end(rb,b,trace.text,trace.ms);CHECK(r.status==200&&json::parse(r.body).get("likes").integer()==1&&json::parse(r.body).get("place").integer()>0&&json::parse(r.body).get("convoy").items().size()==2);
     World rw;rw.restore(s.w.snapshot());CHECK(!rw.jobAccount(a,false,s.now/1000).empty());
     auto data=s.jobs.snapshot();Jobs copy;copy.restore(data);CHECK(copy.listing(s.w.policy()).get("jobs").items()[0].get("runs").integer()==4);
     data.set("format",2);bool refused=false;try{copy.restore(data);}catch(...){refused=true;}CHECK(refused);
@@ -143,8 +151,17 @@ static void relayReferee(){
     auto run=s.start(pub,a);const auto start=s.now;s.now+=trace.last;auto r=s.end(run,a,trace.text,trace.ms);CHECK(r.status==200&&json::parse(r.body).get("place").integer()==0&&s.board(pub).items().empty());
     run=s.start(pub,b);const auto base=s.now;
     for(const auto& pt:trace.points){s.jobs.spot(id::relayId(kb.pub),{pt.at.x,pt.at.y,pt.at.z},base+int64_t(pt.ms));}
-    s.now+=trace.last;r=s.end(run,b,trace.text,trace.ms);CHECK(r.status==200&&json::parse(r.body).get("verdict").string()=="verified"&&json::parse(r.body).get("ms").integer()==trace.last);
-    CHECK(s.board(pub).items().size()==1);
+    // A free start keeps the replayed time (the server does not see him leave the start zone).
+    s.now+=trace.last;r=s.end(run,b,trace.text,trace.ms);CHECK(r.status==200&&json::parse(r.body).get("verdict").string()=="verified"&&json::parse(r.body).get("ms").integer()==trace.ms);
+    CHECK(s.board(pub).items().size()==1&&trace.ms!=trace.last);
+    // A race started together ranks by the server's finish stamp from the common start.
+    s.now+=60000;run=s.start(pub,b,"race",77);const auto go=s.now;
+    for(const auto& pt:trace.points)s.jobs.spot(id::relayId(kb.pub),{pt.at.x,pt.at.y,pt.at.z},go+int64_t(pt.ms));
+    s.now+=trace.last;r=s.end(run,b,trace.text,trace.ms);
+    CHECK(r.status==200&&json::parse(r.body).get("verdict").string()=="verified"&&json::parse(r.body).get("ms").integer()==trace.last);
+    {auto stamps=json::parse(s.call("GET","job-runs",Value(),b).body).get("runs");bool finish=false;
+     for(const auto& x:stamps.items())for(const auto& st:x.get("stamps").items())finish=finish||st.get("id").string()=="finish";
+     CHECK(finish);}
     // A fabricated trace made later is refused against the authenticated account's relay places.
     run=s.start(pub,a);const auto at=s.now;for(const auto& pt:trace.points)s.jobs.spot(id::relayId(ka.pub),{pt.at.x+500,pt.at.y,pt.at.z},at+int64_t(pt.ms));
     s.now+=trace.last;CHECK(s.end(run,a,trace.text,trace.ms).status==403);
@@ -163,7 +180,7 @@ static void delayedFinish(){
     auto run=s.start(pub,tok);const auto base=s.now;for(const auto& p:points)s.jobs.spot(id::relayId(k.pub),{p.at.x,p.at.y,p.at.z},base+int64_t(p.ms));s.now+=int64_t(finish);
     auto r=s.end(run,tok,j::encodeTrack({j::digest32(*job),runner.result(),points},job->start.at),int64_t(runner.result()));
     CHECK(r.status==200&&json::parse(r.body).get("ms").integer()>=59000);
-    Server minimum;auto t=minimum.token("ann");doc=document();doc.set("team",object({{"min",2},{"max",2}}));pub=minimum.publish(doc,t);doc=minimum.fetch(pub);tr=track(doc);run=minimum.start(pub,t,"coop","123");minimum.now+=tr.last;CHECK(minimum.end(run,t,tr.text,tr.ms).status==403);
+    Server minimum;auto t=minimum.token("ann");doc=document();doc.set("team",object({{"min",2},{"max",2}}));pub=minimum.publish(doc,t);doc=minimum.fetch(pub);tr=track(doc);run=minimum.start(pub,t,"coop",123);minimum.now+=tr.last;CHECK(minimum.end(run,t,tr.text,tr.ms).status==403);
 }
 static void limitsAndVersions(){
     Server s;auto t=s.token("ann");auto pub=s.publish(document(),t);auto doc=s.fetch(pub);
