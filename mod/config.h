@@ -164,6 +164,13 @@ struct Config {
     // read; empty: none), and the key that starts and stops recording a route (a virtual-key code; 0: off; K by default).
     std::string route;unsigned routeRecordKey=0x4b;
     bool routeTogether=false;    // route_together: K at the start of the challenge starts it with the players near who run it too (docs/ROUTES.md "Starting together")
+    // Jobs (jobs.h, jobrunner.h, docs/jobs-design.md): the runner, off unless asked for (test mode turns it on). `job`: a
+    // job to load at the start (a DSJ1- paste string, a DSR1- route challenge or a file name in the mod folder's jobs\);
+    // `job_mode` coop or race ("" the job's first). The actions a job may run here: `job_actions` (the highest tier:
+    // message, weather, enemies, boss; the launcher sets it from the server's policy), `job_saves` (actions that write the
+    // save), `job_arena_fallback` (the temporary private-room trip for a boss, off by default: boss traps are meant for
+    // the open-world spawner).
+    bool jobs=false;std::string job,jobMode,jobActions="enemies";bool jobSaves=false,jobArenaFallback=false;
     unsigned presenceLogMaxMiB=8;
     unsigned maxLogMb=200;
     std::string shareEnvironment="off"; // "host": the host's time and rain; "rain": its rain only (weather.h)

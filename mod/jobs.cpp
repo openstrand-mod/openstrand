@@ -694,7 +694,7 @@ void Runner::running(const Sample& s,Out& out){
             else{episode_[r]=0;broken_[r]=false;}
             continue;
         case Rule::NoDeath:now=s.vitals==Vitals::Dead;why="died";break;
-        case Rule::NoDown:now=s.vitals==Vitals::Down;why="went down";break;
+        case Rule::NoDown:now=s.vitals==Vitals::Down||s.vitals==Vitals::Dead;why="went down";break;   // the game's "dead" is dead or collapsed
         case Rule::NoCaught:now=s.vitals==Vitals::Caught;why="was caught by BTs";break;
         case Rule::NoFastTravel:{
             if(prev_&&s.ms>prev_->ms&&s.ms-prev_->ms<route::JumpMs&&route::ground(prev_->at,s.at)>route::JumpMetres)now=true;
@@ -824,7 +824,7 @@ void Runner::triggers(const Sample& s,Out& out){
         case WhenKind::StageStart:now=stage_==stageOf(w.ref);break;
         case WhenKind::StageEnd:now=stage_>stageOf(w.ref);break;
         case WhenKind::After:now=s.ms>=(w.sinceStage?stageMs_:startMs_)+uint64_t(w.seconds)*1000;break;
-        case WhenKind::Down:now=s.vitals==Vitals::Down;break;
+        case WhenKind::Down:now=s.vitals==Vitals::Down||s.vitals==Vitals::Dead;break;
         case WhenKind::Caught:now=s.vitals==Vitals::Caught;break;
         case WhenKind::CasesBelow:now=s.cases&&*s.cases<w.cases;break;
         }
