@@ -249,7 +249,8 @@ std::optional<Job> parse(const std::string& s,std::string* why){
                 Trigger t;t.id=ident(x.get("id"),"triggers.id");fresh(t.id,"triggers");const std::string w="trigger "+t.id;
                 t.when=when(x.get("when"),w+".when");
                 if(x.has("who"))t.who=Who(pick(x.get("who"),w+".who",WhoNames));
-                t.once=flag(x,"once",w,true);t.every=x.has("every")?whole(x.get("every"),w+".every",EveryMin,3600):0;
+                t.once=flag(x,"once",w,true);t.every=x.has("every")?whole(x.get("every"),w+".every",0,3600):0;
+                if(t.every&&t.every<EveryMin)bad(w+".every must be 0 or 10 to 3600");
                 if(t.once&&t.every)bad(w+": every is for once: false");
                 if(!t.once&&!t.every)bad(w+": once: false needs every (10 to 3600 s)");
                 const V& d=x.get("do");if(!d.isArray()||d.items().empty()||d.items().size()>ActionsMax)bad(w+".do: 1 to 8 actions");
@@ -649,7 +650,10 @@ void Runner::running(const Sample& s,Out& out){
             if(arena_.step==2&&fight)arena_.step=3;
             if(arena_.step>=2&&s.flagsKnown&&(s.flags&FlagAfterBeat)&&!arena_.beaten){arena_.beaten=true;beaten_.insert(arena_.trigger);out.notes.push_back({"Boss beaten.",false});}
             if(arena_.step>=2&&s.flagsKnown&&(s.flags&FlagGameOver)&&!arena_.beaten){end(State::Failed,"the boss won",s.ms,out);return;}
-            if(arena_.beaten&&s.inWorld&&s.flagsKnown&&!room&&!fight){
+            // Back: once the porter has left the arena (the private room or a loading screen after the boss) and is in
+            // the world again with no fight, no room and no boss result.
+            if(arena_.beaten&&(!s.inWorld||room))arena_.left=true;
+            if(arena_.beaten&&arena_.left&&s.inWorld&&s.flagsKnown&&!room&&!fight&&!(s.flags&FlagAfterBeat)){
                 out.notes.push_back({"Back from the fight: "+job_.name+" goes on.",false});
                 arena_={};state_=State::Running;
                 for(unsigned r=0;r<job_.restrictions.size();++r)if(job_.restrictions[r].rule==Rule::Corridor){episode_[r]=0;broken_[r]=false;}   // the grace again from here

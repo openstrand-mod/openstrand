@@ -204,7 +204,7 @@ public:
     uint32_t arenaCode() const {return arena_.code;}
     static uint32_t teamId(uint64_t starter,uint32_t digest32);   // a convoy's id from the start's signal (24 bits, not 0)
 private:
-    struct Arena { unsigned step=0,trigger=0;uint32_t code=0;uint64_t askedAt=0;bool beaten=false; };
+    struct Arena { unsigned step=0,trigger=0;uint32_t code=0;uint64_t askedAt=0;bool beaten=false,left=false; };
     void start(const Sample&,uint64_t at,Out&);
     void running(const Sample&,Out&);
     void triggers(const Sample&,Out&);
