@@ -1601,12 +1601,20 @@ spawns a boss into a bystander's game and never ends a scripted boss with a catc
   in build 13300582 yet (`game_offsets.md`, "Story bosses in group play"): the mod refuses safely, logs
   `STORYBOSS refused safely: ...` (plus a one-shot actor-unit summary), notifies the player once in the info log, and
   writes nothing.
+- **A fight still starting is not refused.** The game sets `BossBattle` through the fight's loading screen and opening
+  cutscene before the boss is spawned (seen live in a Boss Battle replay of the first catcher: `BossBattle` with
+  `Setup`, `SystemPause`, `WaitCloseLoadingScreen`, then with `Cutscene`, then in gameplay before the catcher was up).
+  A bare `BossBattle` (no catcher, no known human-boss flag) is waited out (`STORYBOSS BossBattle without a boss yet:
+  waiting for the fight to start`, status `start_waits`) and refused only if it is still unrecognised 30 s
+  (`BossStartGraceMs`) after the last look with loading, setup, pause or cutscene flags. The human bosses above are
+  refused at once, as before.
 
 Log lines: `STORYBOSS ready`, `STORYBOSS owning ...`, `STORYBOSS joining ...`, `STORYBOSS player X dealt ...`,
-`STORYBOSS handing off ...`, `STORYBOSS received hand-off ...`, `STORYBOSS refused safely: ...`. `mod_status` has
-`"group_bosses"` (and `"fake_boss"` in the fake build). Tests: `storyboss_test.cpp` (13 mutants: `UNKNOWN_ALLOW`,
+`STORYBOSS handing off ...`, `STORYBOSS received hand-off ...`, `STORYBOSS refused safely: ...`,
+`STORYBOSS BossBattle without a boss yet: ...`. `mod_status` has
+`"group_bosses"` (and `"fake_boss"` in the fake build). Tests: `storyboss_test.cpp` (14 mutants: `UNKNOWN_ALLOW`,
 `KIND_MIX`, `NO_BOSS_JOINS`, `REPLAY_HOSTS`, `HEAL`, `KILL_ZERO`, `ECHO`, `DOUBLE`, `MIRROR_RATE`, `MIRROR_THRESHOLD`,
-`NO_HANDOFF`, `HANDOFF_FLAP`, `NO_MERGE`), `test_storyboss_group.py` (seven real mod copies in the fake world against
+`NO_HANDOFF`, `HANDOFF_FLAP`, `NO_MERGE`, `START_REFUSES`), `test_storyboss_group.py` (seven real mod copies in the fake world against
 the real `coop-world`, with mutant builds `fake-storyboss-settings.so`, `fake-storyboss-unknown.so`,
 `fake-storyboss-echo.so`), `unit.cpp` (`CONFIG_GROUP_BOSSES`), and `world/fight_test.cpp` (`RELAY_STORYBOSS_MERGE`).
 Not run with a game.

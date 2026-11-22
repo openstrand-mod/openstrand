@@ -4824,13 +4824,17 @@ struct Runtime final:ds::Transport {
         auto u=mod::ui::read(*sampler,sampler->base,cache.available);
         bool isRep=replayRunning||(replayFact()==1);
         auto l=mod::storyboss::readLocal(*sampler,sampler->base,at,gameArea,available,vitalsSeen.dead,isRep,u.flags,u.flagsKnown,config.groupBossReplays);
-        if(l.inBoss&&!l.understood&&!storyBossUnitsDumped){
+#endif
+        const auto refusedBefore=storyBoss->counters().refusedUnknown;
+        storyBoss->tick(l,crowd->client(),now);
+#ifndef MOD_FAKE_NETWORK
+        // The actor units once per refused BossBattle, when it is refused (not while a fight is still starting).
+        if(storyBoss->counters().refusedUnknown!=refusedBefore&&!storyBossUnitsDumped){
             storyBossUnitsDumped=true;
             auto units=mod::storyboss::actorUnitsSummary(*sampler,sampler->base);
             if(!units.empty())note(("STORYBOSS actor units during refused BossBattle (vtable:actors):"+units+"\n").c_str());
         }else if(!l.inBoss)storyBossUnitsDumped=false;
 #endif
-        storyBoss->tick(l,crowd->client(),now);
         for(auto& line:storyBoss->takeNotices()){
             storyBossLines.push_back(wide(line));
             if(storyBossLines.size()>8)storyBossLines.erase(storyBossLines.begin());
@@ -7826,7 +7830,7 @@ unsigned mod_status(char* out,unsigned cap) {
           <<",\"states_taken\":"<<k.statesTaken<<",\"reports_taken\":"<<k.reportsTaken<<",\"damage_applied\":"<<k.damageApplied<<",\"stagger_applied\":"<<k.staggerApplied
           <<",\"writes\":"<<k.writes<<",\"mirror_writes\":"<<k.mirrorWrites<<",\"mirror_skipped_rate\":"<<k.mirrorSkippedRate<<",\"mirror_skipped_threshold\":"<<k.mirrorSkippedThreshold
           <<",\"hand_offs_sent\":"<<k.handOffsSent<<",\"hand_offs_taken\":"<<k.handOffsTaken<<",\"merges\":"<<k.merges
-          <<",\"refused_unknown\":"<<k.refusedUnknown<<",\"kind_mismatch\":"<<k.kindMismatch<<",\"malformed\":"<<k.malformed<<"}";}
+          <<",\"refused_unknown\":"<<k.refusedUnknown<<",\"start_waits\":"<<k.startWaits<<",\"kind_mismatch\":"<<k.kindMismatch<<",\"malformed\":"<<k.malformed<<"}";}
         o<<",\"route\":{\"on\":"<<(r.routeRun?"true":"false")<<",\"state\":\""<<(r.routeRun?mod::route::phaseName(r.routeRun->phase()):"none")<<"\",\"elapsed_ms\":"<<(r.routeRun?r.routeRun->elapsed():0)
          <<",\"progress_m\":"<<(r.routeRun?r.routeRun->progress():0)<<",\"outside_m\":"<<(r.routeRun?r.routeRun->outside():0)<<",\"reason\":\""<<(r.routeRun?r.routeRun->reason():std::string())
          <<"\",\"recording\":"<<(r.routeRecorder.on()?"true":"false")<<",\"recorded_samples\":"<<r.routeRecorder.samples()
