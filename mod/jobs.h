@@ -189,7 +189,10 @@ public:
     void trustUnseen(bool t){trust_=t;}                 // the server's replay: objectives a track cannot show are done
     // State.
     State state() const {return state_;}
-    const Job& job() const {return job_;}
+    // The document as it was given (what its digest, its id and its version name); the runner checks it with the rules a
+    // mode adds (a race: no_fast_travel; a line to follow: its corridor), which are not part of the document.
+    const Job& job() const {return doc_;}
+    const std::string& digest() const {return digest_;}   // digestHex of the document as given
     Mode mode() const {return mode_;}
     unsigned stage() const {return stage_;}             // the stage running (== stages.size() when all are done)
     uint64_t elapsed() const;                           // the clock (penalties not added)
@@ -227,7 +230,7 @@ private:
     bool inArea(unsigned a,const Point&) const;
     bool inZone(const Point& at,unsigned radius,const Point& p) const;
     std::optional<size_t> deliverPlace(const std::string& to,Point& at,unsigned& radius) const;
-    Job job_;uint64_t self_=0;Mode mode_;State state_=State::Loaded;Team convoy_;uint32_t team_=0;uint16_t seq_=0;
+    Job doc_,job_;std::string digest_;uint64_t self_=0;Mode mode_;State state_=State::Loaded;Team convoy_;uint32_t team_=0;uint16_t seq_=0;
     unsigned stage_=0;uint64_t startMs_=0,endMs_=0,goMs_=0,lastMs_=0,stageMs_=0,result_=0,penaltyMs_=0,triggerAt_=0,trackAt_=0,suspendedSince_=0;
     bool together_=false,quiet_=false,trust_=false,casesVerified_=true;std::string reason_;
     std::optional<Sample> prev_,speedFrom_,footFrom_,ready_;uint16_t failedRule_=0xffff;std::set<unsigned> beaten_;Team field_;std::vector<bool> everIn_;double progress_=0,total_=0;

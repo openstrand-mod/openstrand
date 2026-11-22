@@ -626,7 +626,9 @@ call a second (again after a 429), and `job-run-result` once (`finished` with th
 `abandoned`, also when another job is loaded). The verdict (`verified`/`track-only` with the place and likes, or
 `refused` and why) is said in the info log, shown in the caption after the time and logged as `JOB verdict ...`. A
 convoy member's track holds only his part: `verify` in `coop` checks the rules over it and that the claimed time is
-not longer than its span (the convoy's objectives are not in one track). Before this round the text below held:
+not longer than its span (the convoy's objectives are not in one track). The digest a run names is the document's as
+given (`Runner::digest`): the rules a mode adds to the runner's own copy (a race's `no_fast_travel`, a line's corridor)
+are not part of it (live jb4: a race's run start was refused, "job digest does not match version"). Before this round the text below held:
 
 **What the mod did not do in part A**: the run calls (`job-run-start`,
 `-event`, `-result`), the job token, likes, the board. Until then the tier limit comes from the config:

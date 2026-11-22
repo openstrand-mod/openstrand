@@ -3162,7 +3162,7 @@ struct Runtime final:ds::Transport {
         const auto* r=g.runner();
         if(w[0]=="board"||w[0]=="like"){
             if(!r||!mod::jobclient::serverId(r->job().id))return "no server job loaded";
-            if(w[0]=="board")jobWorker->post({"board","GET","/coop/job-board?id="+r->job().id+"&digest="+mod::jobs::digestHex(r->job()),""});
+            if(w[0]=="board")jobWorker->post({"board","GET","/coop/job-board?id="+r->job().id+"&digest="+r->digest(),""});
             else jobWorker->post({"like","POST","/coop/job-like","{\"id\":"+mod::jobclient::quote(r->job().id)+"}"});
             return {};}
         if(w[0]=="publish"){
@@ -3214,7 +3214,7 @@ struct Runtime final:ds::Transport {
         if(!jobWorker)return;
         auto& g=*jobGlue;const auto* r=g.runner();
         if(r&&(!jobReport||jobReport->done())&&jobReportFor!=r&&mod::jobclient::serverId(r->job().id)&&(r->state()==mod::jobs::State::Running||r->state()==mod::jobs::State::Suspended)){
-            jobReport=std::make_unique<mod::jobclient::Reporter>(r->job().id,r->job().version,mod::jobs::digestHex(r->job()),r->mode()==mod::jobs::Mode::Coop?"coop":"race",r->team());
+            jobReport=std::make_unique<mod::jobclient::Reporter>(r->job().id,r->job().version,r->digest(),r->mode()==mod::jobs::Mode::Coop?"coop":"race",r->team());
             jobReportFor=r;jobReportEnded=false;jobReportTold=false;note(("JOB report: run start, convoy "+std::to_string(r->team())+"\n").c_str());}
         // The run this report was for is gone (another job loaded, unloaded): abandoned for the server.
         if(jobReport&&!jobReportEnded&&jobReportFor!=r){jobReportEnded=true;jobReport->end("abandoned",0,std::string());}
