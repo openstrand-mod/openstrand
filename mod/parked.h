@@ -116,11 +116,14 @@ struct Where { uint8_t kind=0; Look look; Place at; };
 // Every live actor of a kind's vehicle unit, whatever its source bits or id: what the debug spawner watches for its
 // new vehicle (live gn192: the trucks and bikes it asked for stood at the asked spot, the unit's live count one higher,
 // and `copies` did not name them). flags and id are logged so the id route can be checked.
-struct UnitActor { uint64_t actor=0,entity=0; std::array<double,3> at{}; uint32_t flags=0; std::string id; };
+// lod: the actor's u32 +0x24 (2: it has an entity, the actor manager's readers).
+struct UnitActor { uint64_t actor=0,entity=0; std::array<double,3> at{}; uint32_t flags=0,lod=0; std::string id; };
 // The vehicle a request made: an actor not in the unit before the request, within ArrivalMetres of the asked spot
-// (the nearest of them), with an entity.
+// (the nearest of them), with an entity unless body is false. Live gn192/gn194: the request's actor stood at the asked
+// spot (the unit one actor more) but no entity came within 10 s and nothing was drawn there; with body false the
+// observer names that actor in its timeout line.
 constexpr double ArrivalMetres=3;
-std::optional<UnitActor> arrival(const std::vector<UnitActor>& now,const std::set<uint64_t>& before,const std::array<double,3>& asked);
+std::optional<UnitActor> arrival(const std::vector<UnitActor>& now,const std::set<uint64_t>& before,const std::array<double,3>& asked,bool body=true);
 struct Api {
     std::function<std::vector<UnitActor>(uint8_t kind)> unitActors;                 // 1 bike, 2 truck
     std::function<bool(const Vehicle&)> spawn;                                        // the game's online-vehicle request
