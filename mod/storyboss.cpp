@@ -585,7 +585,7 @@ void StoryBoss::tick(const Local& l,bc::Client& client,uint64_t now){
     // A bare BossBattle (no catcher, no known human-boss flag) is a fight still starting: the game sets BossBattle
     // through the loading screen and opening cutscene before the boss is spawned. Wait, refuse only after the grace.
 #ifndef MUTANT_STORYBOSS_START_REFUSES
-    if(l.starting&&!l.understood&&role_==Role::None&&now<bossSince_+BossStartGraceMs){
+    if(l.starting&&!l.understood&&role_==Role::None&&now<bossSince_+mod::activeTimers().storyBossStartGraceMs){
         if(!startNoted_){
             startNoted_=true;++counters_.startWaits;
             log_("STORYBOSS BossBattle without a boss yet: waiting for the fight to start\n");

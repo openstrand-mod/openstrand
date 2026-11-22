@@ -82,7 +82,8 @@ inline const Timers& fastTimers(){
         /*relayTimeoutMs*/ 3000,
         /*relayIntervalMs*/ 50,
         /*relayFlushMs*/ 5,
-        /*relayFightSilentMs*/ 1000,
+        /*relayFightSilentMs*/ 2500,   // the owner's keep-alive (core FightKeepMs) stays 1000 ms in fast mode
+
         /*relayTickMs*/ 50,
         /*relaySpottedMs*/ 200,
         /*relayFetchEveryMs*/ 50,
@@ -93,7 +94,8 @@ inline const Timers& fastTimers(){
         /*relayRaceEveryMs*/ 1000,
         /*linkHelloMs*/ 100,
         /*linkListsMs*/ 100,
-        /*linkSilentMs*/ 1000,
+        /*linkSilentMs*/ 2000,         // 4x a normal-mode linked server's HELLO (500 ms)
+
         /*linkReportMs*/ 1000,
         /*linkEverySeconds*/ 1,
         /*linkFullEverySeconds*/ 10,

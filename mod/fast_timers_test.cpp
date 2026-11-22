@@ -162,6 +162,8 @@ int main(){
     checkFaster(f.storyBossHandOffHoldMs,n.storyBossHandOffHoldMs);
     checkFaster(f.storyBossHandOffCooldownMs,n.storyBossHandOffCooldownMs);
     checkFaster(f.storyBossRejoinQuietMs,n.storyBossRejoinQuietMs);
+    checkFaster(f.storyBossStartGraceMs,n.storyBossStartGraceMs);
+    assert(n.storyBossStartGraceMs==mod::storyboss::BossStartGraceMs);
     checkFaster(f.groupReplayAfterFightMs,n.groupReplayAfterFightMs);
     checkFaster(f.groupReplaySayEveryMs,n.groupReplaySayEveryMs);
     checkFaster(f.groupReplayRepeatMs,n.groupReplayRepeatMs);
