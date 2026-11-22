@@ -5,10 +5,15 @@ and what happened. For contributors, and for anyone who wants to check a status 
 in the README files; this file keeps the run history out of them.
 
 - [How entries are written](#how-entries-are-written)
+- [By area](#by-area)
 - [Milestones by date](#milestones-by-date)
 - [Group play and the OpenStrand server](#group-play-and-the-openstrand-server)
 - [Two-player link and foundations](#two-player-link-and-foundations)
 - [Suites, research runs and open checks](#suites-research-runs-and-open-checks)
+
+## By area
+
+- [Installer, release, tools, rented server, routes, collections and debug menu](verification/tools.md)
 
 ## How entries are written
 

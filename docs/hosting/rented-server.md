@@ -1,0 +1,211 @@
+# Hosting on a rented Linux server
+
+How to deploy, configure and administer an OpenStrand server (`coop-world`) on a rented Linux VPS, and what data
+travels over the network. For server hosts. The server's API and policy reference are in
+[`world/README.md`](../../world/README.md).
+
+- [Requirements](#requirements)
+- [First deployment](#first-deployment)
+- [What install.sh configures](#what-installsh-configures)
+- [Server rules](#server-rules)
+- [Administration](#administration)
+- [Safety review](#safety-review)
+- [Checks](#checks)
+
+## Requirements
+
+- **Server:** Debian 12 or Ubuntu 22.04/24.04 on x86_64, at least 1 GB RAM, a public IPv4 address, and SSH key access
+  for `root` or a user with `sudo`.
+- **Control machine:** Linux or WSL with `g++` and the static C library (`libc6-dev` on Debian/Ubuntu), `make`, `ssh`,
+  `scp`, and `python3` (for checks).
+
+## First deployment
+
+```sh
+deploy/vps/deploy.sh root@203.0.113.7
+```
+
+Replace `203.0.113.7` with your server's IPv4 address. A host alias from `~/.ssh/config` also works; pass
+`--ip ADDRESS` when the alias does not resolve to the public IPv4 address.
+
+`deploy.sh`:
+
+1. Builds a static Linux x86_64 `coop-world` (`make -C world linux`, requiring no libraries on the server) and the
+   invite helper (`build/vps-invite`).
+2. Copies `coop-world`, `install.sh` and `coop-admin.sh` into a temporary directory on the server.
+3. Runs `install.sh` as root, then removes the temporary directory.
+4. Prints the **group invite** (`DSG-...`) containing the server's address, port 49100 and group key.
+
+Send the group invite to players privately: anyone with it can join. Re-running `deploy.sh` updates the server binary
+while preserving the world file, group key and owner key.
+
+Options passed through to `install.sh`: `--port 49100..49114`, `--name TEXT` (world display name, up to 12 letters,
+default `Alpha`), `--ssh-port N`, `--fail2ban yes`.
+
+## What install.sh configures
+
+`install.sh` is idempotent: re-running it preserves existing keys and state.
+
+| Component | Configuration |
+|---|---|
+| System user | `coopworld` (`useradd --system`), no shell, no home directory. |
+| Binaries | `/opt/coop-world/coop-world` (`root`, `0755`) and `/opt/coop-world/coop-admin` (`root` only), replaced atomically. |
+| Data directory | `/var/lib/coop-world/` (`0700`, owned by `coopworld`), holding `world.json`; the only writable path for the service. |
+| Owner key | `/etc/coop-world/owner.key` (`root` only, `0600`), generated once on the server by `coop-world keygen` and never copied off it. |
+| Config file | `/etc/coop-world/coop-world.conf` (`root` and service): port, random group key (`1..4294967295`, generated once), display name, owner public key. Every value is validated before reaching the command line. |
+| systemd unit | `Restart=always`, `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `ReadWritePaths=/var/lib/coop-world`, no capabilities, IPv4 and Unix sockets only, `@system-service` syscalls, `MemoryDenyWriteExecute`, `MemoryMax=512M`, `TasksMax=256`, `LimitNOFILE=1024`. Run `install.sh --print-unit` to inspect. |
+| Firewall (`ufw`) | Default deny incoming; allows SSH (on `sshd`'s port, enabled before turning the firewall on) and the server's port on TCP and UDP. |
+| OS updates | `unattended-upgrades` enabled with no automatic reboot. |
+| Logs (`journald`) | Capped at 200 MB, retained for 14 days (contains player IP addresses; see [Safety review](#safety-review)). |
+| `fail2ban` | With `--fail2ban yes`: monitors `sshd`, bans for 1 hour after 5 failures. |
+
+The systemd unit starts `coop-world` with:
+
+```sh
+coop-world --port 49100 --bind 0.0.0.0 --data /var/lib/coop-world/world.json --prefix wKEY --relay-port 49100 --relay-key wKEY \
+           --policy public --policy-set identity=keys --owner OWNERKEY --name Alpha \
+           --max-connections 64 --ip-connections 8 --ip-rate 20 --ip-burst 200 --ip-strikes 30 --ip-block 900
+```
+
+## Server rules
+
+The unit enforces the **Public** preset with **identity keys** (`--policy public --policy-set identity=keys`) at every
+start so `identity` cannot be switched off remotely. Under identity keys:
+
+- No player can sign in, build, withdraw or send `HELLO` on the relay under another player's identity; sign-in by path
+  name or Steam ticket is refused, and the group key alone is not accepted by the relay.
+- The server neither stores nor returns Steam IDs (each player is identified by their launcher's `player.key`).
+- Kick and ban operate on a player's key.
+
+The Public preset shares only members' builds after owner review, caps each player at 200 objects, keeps withdrawn
+builds as remnants, supports up to 65536 accounts and 1024 concurrent players, and shows each player at most 16 nearby
+players. To share builds from everyone without review:
+
+```sh
+deploy/vps/admin.sh root@203.0.113.7 policy-set build=everyone accept_offers=auto
+```
+
+Ports are restricted to `49100..49114` (TCP and UDP on the same number) because the launcher's `DSG-` group invite
+encodes only that range.
+
+## Administration
+
+`deploy/vps/admin.sh HOST COMMAND` runs `coop-admin` as root over SSH. Owner actions are signed calls to the server on
+loopback (`coop-world call` using `/etc/coop-world/owner.key`), so nothing extra listens on the network and the owner
+key never leaves the server. The launcher's **Server owner** window only manages a server running on the same PC.
+
+| Command | Action |
+|---|---|
+| `status` | Service state, firewall status, player count. |
+| `logs [N]`, `follow` | Show the last `N` log lines (default 200) or stream live logs. |
+| `restart` | Restart `coop-world` (connected games reconnect; sessions remain valid). |
+| `invite [--ip A.B.C.D]` | Print the current `DSG-...` group invite. |
+| `rotate-key [--ip A.B.C.D]` | Generate a new group key and print its invite; the old invite stops working immediately. Keys, builds and player choices are kept; everyone needs the new invite. |
+| `players` | List every player: id (`zygo_...`), short key, counts, member flag, ban flag. |
+| `kick ID` | End the player's game session, sign-in ticket, relay token and notice token immediately; removes them from the relay on the next tick. They may reconnect from the launcher. |
+| `ban ID`, `unban ID` | Kick and block sign-in, tickets, relay tokens and all launcher calls except reading rules (`403`). Stored in `world.json`. |
+| `remove ID` | Delete every structure the player built on this server (combine with `ban` to keep them out). |
+| `member ID yes\|no`, `review`, `accept OBJECT`, `reject OBJECT`, `accept-player ID` | Manage Public-preset membership and build review. |
+| `policy`, `policy-set KEY=VALUE...` | Show or change server rules (`identity` cannot be changed). |
+| `block-ip A.B.C.D`, `unblock-ip A.B.C.D` | Add or remove a firewall block for one IPv4 address (all TCP and UDP ports). |
+| `backup FILE` | Copy `world.json` to `FILE` on the local machine. Contains player keys and session passes: keep private. |
+
+Bans follow the player's key. If a banned player generates a new key while still holding the invite, run `rotate-key`
+and distribute the new invite only to allowed players.
+
+## Safety review
+
+This section states what data travels across the network and who can observe it when players are strangers to each
+other, as read from `world/`, `core/relay.h` and `launcher/core.cpp`.
+
+### Player data visibility
+
+| Data | Other players | Server owner | Network path observer |
+|---|---|---|---|
+| **Nickname** (launcher Settings, 1–32 chars, default `Porter`) | Over the body and in the relay roster, to nearby players | Yes, and in logs | Yes (plain UDP) |
+| **Builder name** on structures | Name sent at game sign-in (empty in observed runs, shown as `Porter`) | Yes | Yes |
+| **Player id** (`zygo_...`) and **relay id** (derived from key) | With structures and in relay datagrams | Yes | Yes |
+| **Public key** (`ed25519-...`) | In `lookup` answers for structures; short form exchanged manually for friends | Yes | Yes |
+| **Position, area, animation, gear, carried cargo** | Nearby players (up to 16 shown each) | Yes, in memory | Yes |
+| **Structures, likes** | All players on the server (Public: after review) | Yes, in `world.json` | Yes |
+| **IP address** | **Never.** The relay stamps the server's sender id and carries no address field; invites carry only the server's address. | Yes (connections and relay join logs, kept 14 days) | Yes |
+| **Steam id** | **Never** under identity keys (`reverseLookup` of Steam IDs finds no player). | **Received, not stored.** The game sends its Steam session ticket in the sign-in URL and Steam friends' IDs in friend lookups; the server does not write them (no `--trace`). | **Yes** (see [Unfixed gaps](#unfixed-gaps)) |
+| **Windows username, real name, email, location** | Never sent by mod or launcher | Never | Never |
+
+### Relayed, never direct
+
+In group play (**Join group** with a `DSG-` invite), `mod.json` contains no peer address and the launcher sets the
+proxy's network policy (`networkPeers`, `enforce`) to the server's address alone. The game cannot open a connection to
+another player even if instructed to do so. Nearby players exchange presence only through the relay, which stamps every
+datagram with the server's sender record.
+
+By contrast, a two-player lobby (**Host a game** / **Join a friend** with a `DS-` invite) connects the two PCs directly:
+each sees the other's IP address, and the invite contains the host's LAN and VPN addresses. Players who do not know
+each other must use only the server's `DSG-` group invite (see [Testing OpenStrand](../TESTERS.md)). The launcher also
+answers lobby probes on its local LAN (invite-only replies hide the host name); these do not leave the LAN.
+
+### What a stranger can and cannot do
+
+Without the group invite, an external host can reach only the server port:
+
+- Every HTTP path outside the `w<key>` prefix returns `404`; 30 `404` responses in 1 minute block the address for 15
+  minutes. Guessing one of 4294967295 keys from a single address takes years; distributed guessing is mitigated with
+  `rotate-key`.
+- Relay UDP datagrams without a valid relay token receive no response.
+
+With the group invite, a holder:
+
+- **Can** join under a key of their own (up to 65536 accounts), pick any nickname, approach and be seen by other
+  players, build (shared after owner review on Public), and like structures.
+- **Cannot** impersonate another player, read another player's IP address, reach players who are not nearby, send chat
+  while `chat=off` (default on Public; when `chat=on`, all players see messages and the server logs them), or stay
+  connected after their key is banned.
+
+The server owner (anyone with SSH access) can see every player's IP address and nickname in the server logs.
+
+### Limits per address
+
+In addition to server-wide limits (65536 accounts, 1024 concurrent relay players, 4000 objects per player, 4 MiB per
+HTTP request, relay rate limits), the VPS configuration enforces:
+
+- 8 concurrent connections per IPv4 address, 64 total connections;
+- 20 HTTP requests per second per address (burst 200);
+- 30 s deadline for a request to arrive (prevents slow-drip connection holding);
+- 15-minute block after 30 `404` responses in 1 minute.
+
+Loopback (`127.0.0.1`) is exempt so `coop-admin` calls are never blocked.
+
+### Unfixed gaps
+
+- **No TLS or relay encryption.** HTTP and UDP relay traffic travel in cleartext. An observer on the network path can
+  read nicknames, positions, keys, tokens and the **Steam session ticket** (which contains the Steam ID) sent at
+  sign-in, and can reuse a sign-in ticket or relay token while it remains valid. Current mitigations: all traffic is
+  relayed (no peer IP exposure), identity keys limit tokens to one player for a short lifetime, and Steam IDs are
+  neither stored nor served. Wrapping the game's plain HTTP traffic requires TLS support in the mod or proxy
+  ([Roadmap](../ROADMAP.md#before-a-public-release)).
+- **Account exhaustion.** Each new public key consumes one of the 65536 account slots on its first signed call;
+  `remove` and `ban` do not free slots. Mitigation: `ban` abusive keys, run `rotate-key`, and share the new invite only
+  with trusted players.
+- **Unfiltered nicknames.** Nicknames are free text; remove offensive ones by banning the key.
+- **Per-address rate limits.** A distributed flood using many IP addresses is bounded only by the server-wide caps.
+- **Unauthenticated UDP parsing.** Every unauthenticated UDP datagram still incurs a parse before being dropped; there
+  is no per-address UDP rate limit.
+- **14-day server logs.** `journald` retains player IP addresses and nicknames for 14 days.
+- **Never run keyless.** On a Friends or Solo server (`identity=none`), accounts are keyed by Steam ID and `lookup`
+  returns it in `boundAccount` (`world/world.cpp`), exposing Steam IDs to other players' games. Under `identity=keys`,
+  `boundAccount` carries the launcher's public key instead. The systemd unit enforces `identity=keys` on every start
+  and `coop-admin policy-set` refuses to change it.
+
+## Checks
+
+```sh
+make -C deploy/vps check
+```
+
+Builds static Linux `coop-world`, `coop-swarm` and `build/vps-invite`, syntax-checks the four shell scripts (running
+`shellcheck` when installed), and executes `deploy/vps/test_vps.py`: starts the Linux `coop-world` on loopback with the
+exact command line written by `install.sh` (only bind address, port and data path substituted) and exercises launcher,
+game and owner admin flows. Underlying rate-limit and kick/ban protections are tested with mutants in
+`make -C world test`.
+
+Deployment and verification records are in [Verification: tools and releases](../verification/tools.md#rented-linux-server).
