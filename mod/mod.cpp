@@ -1370,7 +1370,7 @@ struct Runtime final:ds::Transport {
 #ifndef MOD_MUTANT_PINGS_GROUP
         // B: a tap pings where this porter stands, a hold (0.5 s) where the player looks (grouppings.h PingPress, aim).
         const auto press=groupPingPress.tick(keys&&keyFree(mod::grouppings::PingKey)&&modKey(mod::grouppings::PingKey),now);
-        mod::hudmarkers::wantCamera(groupPingPress.holding());   // the HUD's job reads its camera while the key is held
+        mod::hudmarkers::wantCamera(groupPingPress.holding()||muleWantCamera);   // the HUD's job reads its camera while the key is held (or MULEs are followed)
         if(press!=mod::grouppings::PingPress::Kind::None){
             std::array<double,3> place=*here;std::string how;bool aimed=false;   // the core's State axes (y up)
             if(press==mod::grouppings::PingPress::Kind::Aimed){
@@ -5416,6 +5416,8 @@ struct Runtime final:ds::Transport {
     std::function<bool(uint64_t,const mod::enemyposes::Place&)> muleMove;bool muleMoveTried=false,muleNoted=false;
     uint64_t muleAt=0,muleSentAt=0,mulePorter=0,muleLogAt=0,muleSent=0,muleWrites=0,muleRefused=0,muleSnaps=0,muleSnapRefused=0;size_t muleFollowing=0;
     std::vector<double> muleErrors;   // since the last summary: each look, how far each followed MULE with a body is from the holder's
+    mod::groupmules::Aims muleAims;uint64_t muleKept=0;
+    bool muleWantCamera=false;uint64_t muleRuns=0,muleRanSeen=0,muleHiddenSnaps=0,muleViewLooks=0,muleLooks=0;std::map<uint64_t,uint64_t> muleRunAt;
 #ifdef MOD_FAKE_NETWORK
     mod::groupmules::Herd fakeHerd;   // the fake world's MULEs (mod_test_mule_*)
 #endif
@@ -5430,7 +5432,7 @@ struct Runtime final:ds::Transport {
         fakeHerd.walk(now);
 #endif
         auto anchor=anchorNow();
-        auto forget=[&]{if(muleAuthority.held())note("MULEPOS out of play: the groups held here are let go\n");muleAuthority.forget();muleCorrector.forget();muleSteered.clear();muleFollowing=0;};
+        auto forget=[&]{if(muleAuthority.held())note("MULEPOS out of play: the groups held here are let go\n");muleAuthority.forget();muleCorrector.forget();muleSteered.clear();muleAims.forget();muleRunAt.clear();muleFollowing=0;};
         if(!cache.available||cache.gated||inEvent||!anchor.entity||!anchor.pose.available){forget();return;}
         if(anchor.entity!=mulePorter){mulePorter=anchor.entity;forget();}   // another world (a load): nothing held, nothing heard
         const auto here=mod::puppet::transform(anchor.pose).position;   // the game's axes, as the MULEs'
@@ -5450,7 +5452,19 @@ struct Runtime final:ds::Transport {
             std::ostringstream o;o<<"MULEPOS follows "<<muleFollowing<<" group(s) held by others:";for(auto& [c,id]:plan.following)o<<" "<<cell(c)<<" by "<<id;o<<"\n";note(o.str().c_str());}
         std::vector<mod::enemyposes::Move> steer;
         for(auto at=muleSteered.begin();at!=muleSteered.end();)if(now>at->second+mod::enemyposes::SteerHoldMs)at=muleSteered.erase(at);else ++at;
-        auto moves=muleCorrector.decide(mules,plan.follow,here,now,false,&muleSteered,&steer,mod::groupmules::SnapM,mod::groupmules::SteerSnapM);
+        // Out of the porter's view a copy is teleported from nearer (groupmules::hidden): the camera the HUD draws with.
+        muleWantCamera=!plan.follow.empty();mod::hudmarkers::wantCamera(muleWantCamera||groupPingPress.holding());
+        std::optional<mod::groupmules::View> muleView;
+        {mod::hudmarkers::Camera cam;bool got=false;
+#ifndef MOD_FAKE_NETWORK
+            got=muleWantCamera&&mod::hudmarkers::camera(cam);
+#else
+            if(muleWantCamera&&fakeCamera){cam=*fakeCamera;got=true;}
+#endif
+            if(got)muleView=mod::groupmules::view(cam.at,cam.rot,here);}
+        if(!plan.follow.empty()){++muleLooks;muleViewLooks+=muleView.has_value();}
+        auto hiddenSnaps=mod::groupmules::hidden(plan,mules,muleView);
+        auto moves=muleCorrector.decide(mules,plan.follow,here,now,false,&muleSteered,&steer,mod::groupmules::SnapM,mod::groupmules::SteerSnapM,&hiddenSnaps);
         for(auto& p:plan.follow)if(!(p.flags&mod::enemyposes::Fast))for(auto& m:mules)if(mod::enemies::key(m.uuid)==p.key){   // riders are each game's own
             double d=std::hypot(m.position[0]-p.position[0],m.position[1]-p.position[1],m.position[2]-p.position[2]);
             if(m.lod==2&&!m.rides&&mod::enemies::condition(m.state,m.flags)==mod::enemies::Up&&d<mod::enemyposes::MaxErrorM&&std::hypot(m.position[0]-here[0],m.position[1]-here[1],m.position[2]-here[2])>=mod::enemyposes::ReachM)muleErrors.push_back(d);
@@ -5460,14 +5474,20 @@ struct Runtime final:ds::Transport {
         auto writable=mod::mulegoal::nativeWritable();auto poke=mod::mulegoal::nativePoke();
 #endif
         for(auto& g:steer){
+            // The walk goes to where the holder's MULE will be (groupmules.h LeadS), at a run when it runs or the copy is behind.
+            auto lead=plan.lead.count(g.key)?plan.lead[g.key]:mod::groupmules::Lead{g.position,0};
+            const float gait=mod::groupmules::gait(lead,g.error);g.position=lead.at;
+            if(muleSteered.count(g.key)&&!muleAims.due(g.key,lead.at,now)){muleSteered[g.key]=now;++muleKept;continue;}   // still walking to the last one
 #ifdef MOD_FAKE_NETWORK
-            std::string why=fakeHerd.steer(g.key,g.position)?std::string():std::string("the fake MULE does not walk");
+            std::string why=fakeHerd.steer(g.key,g.position,gait)?std::string():std::string("the fake MULE does not walk");
 #else
             auto chain=mod::mulegoal::read(*sampler,sampler->base,g.address);
-            auto why=mod::mulegoal::steer(*sampler,sampler->base,chain,g.from,here,g.position,!muleSteered.count(g.key),writable,poke);
+            if(auto r=muleRunAt.find(g.key);r!=muleRunAt.end()&&now<=r->second+1000&&chain.pace&&*chain.pace==mod::groupmules::Run)++muleRanSeen;   // the reader took it
+            auto why=mod::mulegoal::steer(*sampler,sampler->base,chain,g.from,here,g.position,!muleSteered.count(g.key),writable,poke,gait==mod::groupmules::Run?gait:-1.0f);   // a walk is the game's own choice
             if(why==mod::mulegoal::Pending)continue;   // not counted: the walk has not come round to the last one
 #endif
-            if(why.empty()){muleSteered[g.key]=now;
+            if(why.empty()&&gait==mod::groupmules::Run){++muleRuns;muleRunAt[g.key]=now;}
+            if(why.empty()){muleSteered[g.key]=now;muleAims.wrote(g.key,lead.at,now);
                 if(++muleWrites<=20||muleWrites%200==0){std::ostringstream o;o<<"MULEPOS MULE "<<std::hex<<g.key<<std::dec<<" sent walking, it was "<<g.error<<" m from the holder's, to "
                     <<g.position[0]<<","<<g.position[1]<<","<<g.position[2]<<" (writes "<<muleWrites<<", refused "<<muleRefused<<")\n";note(o.str().c_str());}}
             else{++muleRefused;++muleRefusals[why];}}
@@ -5481,12 +5501,13 @@ struct Runtime final:ds::Transport {
 #else
             bool ok=muleMove&&muleMove(mv.address,p);
 #endif
-            ok?++muleSnaps:++muleSnapRefused;
-            std::ostringstream o;o<<"MULEPOS MULE "<<std::hex<<mv.key<<std::dec<<" teleported, it was "<<mv.error<<" m from the holder's, to "<<mv.position[0]<<","<<mv.position[1]<<","<<mv.position[2]<<(ok?"":" REFUSED")<<"\n";note(o.str().c_str());}
+            ok?++muleSnaps:++muleSnapRefused;const bool unseen=hiddenSnaps.count(mv.key)!=0;if(ok&&unseen)++muleHiddenSnaps;
+            std::ostringstream o;o<<"MULEPOS MULE "<<std::hex<<mv.key<<std::dec<<" teleported, it was "<<mv.error<<" m from the holder's, to "<<mv.position[0]<<","<<mv.position[1]<<","<<mv.position[2]<<(unseen?" (out of view)":"")<<(ok?"":" REFUSED")<<"\n";note(o.str().c_str());}
         if(now>=muleLogAt&&(muleAuthority.held()||muleFollowing)){
             muleLogAt=now+10000;auto& k=muleAuthority.counters();auto& c=client.counters();
             std::ostringstream o;o<<"MULEPOS holds "<<muleAuthority.held()<<" follows "<<muleFollowing<<" sent "<<c.steers<<" ("<<c.steerBytes<<" bytes) heard "<<c.steered<<" ("<<c.steeredBytes<<" bytes) walks "<<muleWrites
-             <<" refused "<<muleRefused<<" teleports "<<muleSnaps<<" taken "<<k.taken<<" lost "<<k.lost<<" released "<<k.released;
+             <<" refused "<<muleRefused<<" teleports "<<muleSnaps<<" (out of view "<<muleHiddenSnaps<<") kept "<<muleKept<<" runs "<<muleRuns<<" (taken "<<muleRanSeen<<") camera "<<muleViewLooks<<"/"<<muleLooks
+             <<" taken "<<k.taken<<" lost "<<k.lost<<" released "<<k.released;
             if(!muleErrors.empty()){std::sort(muleErrors.begin(),muleErrors.end());
                 o<<" error median "<<muleErrors[muleErrors.size()/2]<<" m max "<<muleErrors.back()<<" m ("<<muleErrors.size()<<" samples)";muleErrors.clear();}
             for(auto& r:muleRefusals)o<<"; "<<r.first<<" "<<r.second;
