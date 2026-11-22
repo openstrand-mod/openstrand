@@ -28,6 +28,7 @@
 #include "virtual_pad.h"
 #include "virtual_kbm.h"
 #include "frame_cap.h"
+#include "hot_reload.h"
 #include "crash_record.h"
 #include "../common/diag_log.h"
 #include <set>
@@ -281,14 +282,21 @@ PeekMessageFn real_peek=nullptr;
 GetMessageFn real_get=nullptr;
 using GameTick=int(*)(const mod_game_thread_context*);
 std::atomic<GameTick> game_tick{nullptr},game_frame{nullptr};
+redirect::reload::Calls mod_calls;
+bool hot_reload_enabled=false;
+std::string hot_process;
+std::set<std::wstring> hot_images; // exact staged paths only; protected by drain_lock
+void poll_hot_reload();
 std::atomic_flag game_dispatching=ATOMIC_FLAG_INIT;
 DWORD game_thread_owner=0;
 uint64_t last_game_dispatch=0;
 void dispatch_game_thread(const redirect::trace::Call& call,BOOL result) {
-    auto tick=game_tick.load(std::memory_order_acquire);
-    if(!tick || result || call.depth!=1 || call.tid!=game_thread_owner)return;
+    if(result || call.depth!=1 || call.tid!=game_thread_owner)return;
     auto& host=thread_trace.buffer;
     if(call.caller<host.hostBase || call.caller-host.hostBase!=mod::dispatch::PeekReturn)return;
+    if(hot_reload_enabled){try{poll_hot_reload();}catch(...){fatal("redirect: hot reload exception; restart required\n");}}
+    redirect::reload::Lease lease(mod_calls);if(!lease)return;
+    auto tick=game_tick.load(std::memory_order_acquire);if(!tick)return;
     auto now=GetTickCount64();
     // Every frame: the mod's light reader (optional export; reads only, never waits).
     if(now<last_game_dispatch || now-last_game_dispatch<50) {
@@ -554,6 +562,7 @@ std::atomic<bool> pad_noted{false};
 redirect::pad::Overlay pad_overlay;
 SRWLOCK pad_lock=SRWLOCK_INIT;
 int kbm_sample(redirect::kbm::Input& in) {
+    redirect::reload::Lease lease(mod_calls);if(!lease)return 0;
     auto source=pad_source.load(std::memory_order_acquire);if(!source)return 0;
     mod_pad_state m{};m.size=sizeof m;if(source(&m)!=1)return 0;
     static_assert(sizeof m.keys==sizeof in.keys,"key slots");
@@ -564,6 +573,7 @@ int kbm_sample(redirect::kbm::Input& in) {
 DWORD WINAPI hook_XInputGetState(DWORD user,void* state) {
     auto real=real_xinput.load(std::memory_order_acquire);
     DWORD result=real?real(user,state):ERROR_DEVICE_NOT_CONNECTED;
+    redirect::reload::Lease lease(mod_calls);if(!lease)return result;
     auto source=pad_source.load(std::memory_order_acquire);
     if(!source||!state)return result;
     mod_pad_state m{};m.size=sizeof m;
@@ -647,7 +657,7 @@ void drain_modules() {
     while(drained<count && pending[drained%256].ready.load(std::memory_order_acquire)) {
         auto& e=pending[drained%256];std::wstring path=e.path;
         auto canonical_path=redirect::canonical(path);
-        bool trusted=canonical_path==modules.instance+L"\\d3dcompiler_47_original.dll" || canonical_path==policy.instance+L"\\mod\\mod.dll";
+        bool trusted=canonical_path==modules.instance+L"\\d3dcompiler_47_original.dll" || canonical_path==policy.instance+L"\\mod\\mod.dll" || hot_images.count(canonical_path)!=0;
         const bool tolerated=redirect::refusal(modules.mode,redirect::ModulePhase::noticed)==redirect::Refusal::tolerate;
         auto audit=[&](bool allowed){note(allowed?L"MODULE_ALLOW":tolerated?L"MODULE_FOREIGN":L"MODULE_REFUSE",path,
             std::wstring(L"notification; initializer already ran; correlate request by tid; native/transitive/delay unknown; tid=")+std::to_wstring(e.thread));};
@@ -1042,6 +1052,12 @@ HINTERNET WINAPI hook_WinHttpConnect(HINTERNET session,LPCWSTR server,INTERNET_P
 }
 void flush_redirect_log() {flush_counts();player_game_log.Close(true);player_log.Close(true);}
 void install_redirect(void* self,bool releaseSession) {
+    {char flag[8]{};auto n=::GetEnvironmentVariableA("COOP_MOD_HOT_RELOAD",flag,sizeof flag);
+     if(n>=sizeof flag||(n&&std::strcmp(flag,"0")&&std::strcmp(flag,"1")))fatal("redirect: invalid hot reload flag\n");
+     if(n&&!std::strcmp(flag,"1")) {
+         if(!redirect::reload::testBuild()||releaseSession)fatal("redirect: hot reload refused in release/ordinary builds\n");
+         hot_reload_enabled=true;
+     }}
     own=(HMODULE)self;game_thread_owner=GetCurrentThreadId();
     policy.allowNestedInstance=releaseSession;
     policy.instance=env(L"COOP_REDIRECT_INSTANCE");policy.steam=env(L"COOP_REDIRECT_STEAM");
@@ -1127,6 +1143,7 @@ void install_redirect(void* self,bool releaseSession) {
     FILETIME created{},exited{},kernel{},user{};
     if(!GetProcessTimes(GetCurrentProcess(),&created,&exited,&kernel,&user)) fatal("redirect: process creation time unavailable\n");
     wchar_t stamp[17];swprintf(stamp,17,L"%08lx%08lx",created.dwHighDateTime,created.dwLowDateTime);
+    {std::wstring s=std::to_wstring(GetCurrentProcessId())+L"-"+stamp;hot_process.assign(s.begin(),s.end());}
     auto log=policy.instance+L"\\redirect-"+std::to_wstring(GetCurrentProcessId())+L"-"+stamp+L".log";
     log_file=real_cf(log.c_str(),GENERIC_WRITE,FILE_SHARE_READ,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
     if(log_file==INVALID_HANDLE_VALUE) fatal("redirect: cannot exclusively create log\n");
@@ -1276,6 +1293,138 @@ namespace {
 INIT_ONCE mod_once=INIT_ONCE_STATIC_INIT;
 int mod_result=0;
 HMODULE mod_handle=nullptr;
+struct HotModule {
+    HMODULE handle=nullptr;std::wstring path;bool fileOwned=false;uint64_t number=0;
+    int(*init)(const char*)=nullptr;int(*probe)(const char*)=nullptr;
+    int(*generation)(uint64_t)=nullptr;int(*ready)()=nullptr;int(*stop)()=nullptr;
+    GameTick tick=nullptr,frame=nullptr;PadFn pad=nullptr;
+};
+HotModule hot_current,hot_candidate;
+redirect::reload::Machine hot_machine;
+std::string hot_config_bytes,hot_config_ascii;
+std::wstring hot_config_path;
+uint64_t hot_generation=0,hot_poll_at=0;
+bool read_hot_file(const std::wstring& path,std::string& out,size_t cap) {
+    if(!safe_tree(path,true))return false;
+    HANDLE h=real_cf(path.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+    if(h==INVALID_HANDLE_VALUE)return false;
+    std::vector<char> b(cap+1);DWORD n=0;bool ok=ReadFile(h,b.data(),DWORD(b.size()),&n,nullptr);CloseHandle(h);
+    if(!ok||n>cap)return false;
+    out.assign(b.data(),n);return true;
+}
+void hot_status(const char* result) {
+    auto path=policy.instance+L"\\mod\\hot-reload.status";
+    if(!safe_tree(path,true))fatal("redirect: unsafe hot reload status path\n");
+    HANDLE h=real_cf(path.c_str(),GENERIC_WRITE,FILE_SHARE_READ,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
+    if(h==INVALID_HANDLE_VALUE)fatal("redirect: hot reload status unavailable\n");
+    auto line=std::string("{\"process\":\"")+hot_process+"\",\"sequence\":"+std::to_string(hot_machine.last())+
+        ",\"generation\":"+std::to_string(hot_current.number)+",\"attempt\":"+std::to_string(hot_generation)+",\"result\":\""+result+"\"}\n";
+    DWORD n=0;bool ok=WriteFile(h,line.data(),DWORD(line.size()),&n,nullptr)&&n==line.size()&&FlushFileBuffers(h);CloseHandle(h);
+    if(!ok)fatal("redirect: hot reload status write failed\n");
+    note(L"HOT_RELOAD",std::wstring(result,result+std::strlen(result)),L"generation="+std::to_wstring(hot_current.number));
+}
+bool unload_hot(HotModule& m) {
+    if(m.handle&&!FreeLibrary(m.handle))return false;
+    // FreeLibrary consumes OUR reference; another owner can still pin the image.
+    // Do not initialize a second Runtime if the old image is still resident.
+    if(m.handle&&GetModuleHandleW(m.path.c_str()))return false;
+    {AcquireSRWLockExclusive(&drain_lock);hot_images.erase(redirect::canonical(m.path));ReleaseSRWLockExclusive(&drain_lock);}
+    if(m.fileOwned)DeleteFileW(m.path.c_str());
+    m=HotModule{};return true;
+}
+bool stage_hot() {
+    std::string config;
+    if(!read_hot_file(hot_config_path,config,mod::ConfigMax)||config!=hot_config_bytes)return false;
+    auto source=policy.instance+L"\\mod\\mod.dll";
+    auto version=std::wstring(hot_process.begin(),hot_process.end())+L"-"+std::to_wstring(++hot_generation);
+    hot_candidate.number=hot_generation;
+    hot_candidate.path=policy.instance+L"\\mod\\mod-hot-"+version+L".dll";
+    if(!safe_tree(source,true)||!safe_tree(hot_candidate.path,true))return false;
+    // Hold a read-only, deny-write/deny-delete handle for the WHOLE copy. A DLL
+    // still being deployed cannot be staged. Every version uses CREATE_NEW semantics.
+    HANDLE h=real_cf(source.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+    if(h==INVALID_HANDLE_VALUE)return false;
+    LARGE_INTEGER size{};bool ok=GetFileSizeEx(h,&size)&&size.QuadPart>0&&size.QuadPart<=128*1024*1024&&
+        CopyFileW(source.c_str(),hot_candidate.path.c_str(),TRUE);CloseHandle(h);
+    if(!ok)return false;
+    hot_candidate.fileOwned=true;
+    {AcquireSRWLockExclusive(&drain_lock);hot_images.insert(redirect::canonical(hot_candidate.path));ReleaseSRWLockExclusive(&drain_lock);}
+    hot_candidate.handle=::LoadLibraryExW(hot_candidate.path.c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_SYSTEM32);
+    drain_modules();auto& m=hot_candidate;
+    if(!m.handle)return false;
+    patch(m.handle);
+    m.init=reinterpret_cast<decltype(m.init)>(real_gpa(m.handle,"mod_init"));
+    m.probe=reinterpret_cast<decltype(m.probe)>(real_gpa(m.handle,"mod_reload_probe"));
+    m.generation=reinterpret_cast<decltype(m.generation)>(real_gpa(m.handle,"mod_reload_generation"));
+    m.ready=reinterpret_cast<decltype(m.ready)>(real_gpa(m.handle,"mod_reload_ready"));
+    m.stop=reinterpret_cast<decltype(m.stop)>(real_gpa(m.handle,"mod_reload_stop"));
+    m.tick=reinterpret_cast<GameTick>(real_gpa(m.handle,"mod_game_thread_tick"));
+    m.frame=reinterpret_cast<GameTick>(real_gpa(m.handle,"mod_game_thread_frame"));
+    m.pad=reinterpret_cast<PadFn>(real_gpa(m.handle,"mod_pad"));
+    if(!m.init||!m.probe||!m.generation||!m.ready||!m.stop||!m.tick||!m.frame||(pad_enabled&&!m.pad)||
+       !real_gpa(m.handle,"mod_shutdown")||!real_gpa(m.handle,"mod_tick"))return false;
+    if(m.probe(hot_config_ascii.c_str())!=1||!m.generation(hot_generation))return false;
+    auto bind=reinterpret_cast<void(*)(const diag::Host*)>(real_gpa(m.handle,diag::HostBind));if(bind)bind(&game_log_host);
+    return true;
+}
+void attach_hot() {
+    hot_current=hot_candidate;hot_candidate=HotModule{};mod_handle=hot_current.handle;
+    game_frame.store(hot_current.frame,std::memory_order_release);game_tick.store(hot_current.tick,std::memory_order_release);
+    pad_source.store(pad_enabled?hot_current.pad:nullptr,std::memory_order_release);
+    last_game_dispatch=0;mod_calls.open();
+}
+struct HotBackend {
+    bool ready(){
+        mod_pad_state pad{};pad.size=sizeof pad;
+        bool scripted=hot_current.pad&&hot_current.pad(&pad)==1;
+        return redirect::reload::inputIdle(kbm_holding.load(std::memory_order_acquire),kbm_feed.pending(),scripted)&&
+            hot_current.ready&&hot_current.ready()==1;
+    }
+    bool stage(){return stage_hot();}
+    void discard(){if(!unload_hot(hot_candidate))fatal("redirect: unused reload candidate could not unload\n");}
+    void detach(){
+        mod_calls.close();while(!mod_calls.drained())Sleep(0);
+        game_tick.store(nullptr,std::memory_order_release);game_frame.store(nullptr,std::memory_order_release);pad_source.store(nullptr,std::memory_order_release);
+        // ready() requires idle input and a drained raw-input release queue.
+        // No held keys are discarded; wheel-step and pointer state start fresh.
+        kbm_restore();
+        kbm_feed=redirect::kbm::Feed{};kbm_point=0;kbm_mouse_x=0;kbm_mouse_y=0;
+    }
+    bool shutdown(){return hot_current.stop&&hot_current.stop()==1;}
+    bool unload(){mod_handle=nullptr;return unload_hot(hot_current);}
+    bool init(){return hot_candidate.init&&hot_candidate.init(hot_config_ascii.c_str())!=0;}
+    void attach(){attach_hot();}
+};
+void poll_hot_reload() {
+    if(!mod_result)return;
+    auto now=GetTickCount64();if(now<hot_poll_at)return;hot_poll_at=now+500;
+    const auto request=policy.instance+L"\\mod\\hot-reload.request";
+    if(GetFileAttributesW(request.c_str())==INVALID_FILE_ATTRIBUTES)return;
+    // Reload only at the independently attested full frame stack, never in a
+    // nested menu/message callback. Keep the request pending otherwise.
+    void* raw[32]{};auto count=CaptureStackBackTrace(0,32,raw,nullptr);uint64_t frames[32]{};
+    for(unsigned i=0;i<count;++i)frames[i]=reinterpret_cast<uint64_t>(raw[i]);
+    auto& host=thread_trace.buffer;
+    if(!mod::dispatch::frameStack(frames,count,host.hostBase,host.hostSize))return;
+    std::string text;
+    if(!read_hot_file(request,text,128)){hot_status("request-unreadable");return;}
+    if(!DeleteFileW(request.c_str())){hot_status("request-consume-failed");return;}
+    auto sequence=redirect::reload::requestSequence(text,hot_process);
+    if(!sequence){hot_status("request-invalid");return;}
+    HotBackend backend;
+    auto result=hot_machine.request(redirect::reload::enabled(redirect::reload::testBuild(),false,"1",net.mode==redirect::NetMode::enforce),sequence,backend);
+    const char* label="refused";
+    switch(result){
+        case redirect::reload::Result::Reloaded:label="reloaded";break;
+        case redirect::reload::Result::Duplicate:label="duplicate";break;
+        case redirect::reload::Result::StageFailed:label="stage-failed-old-running";break;
+        case redirect::reload::Result::StopFailed:label="shutdown-failed-restart-required";break;
+        case redirect::reload::Result::UnloadFailed:label="unload-failed-restart-required";break;
+        case redirect::reload::Result::InitFailed:label="init-failed-restart-required";break;
+        default:break;
+    }
+    hot_status(label);
+}
 BOOL CALLBACK bootstrap_mod(PINIT_ONCE,PVOID,PVOID*) {
     // Keep socket/entropy/timer dependencies loader-initialized before install_redirect.
     // These references force static PE imports; never invoke networking in DllMain.
@@ -1299,6 +1448,13 @@ BOOL CALLBACK bootstrap_mod(PINIT_ONCE,PVOID,PVOID*) {
         // The players' own server named in the mod config must be an address this copy may reach (loopback or a listed
         // peer). The config never widens the list: a mismatch refuses the start instead of running without the server.
         if(c.serverAddress&&!redirect::net_reaches(net,c.serverAddress))fatal("redirect: the mod config's server is not in COOP_NETWORK_PEERS\n");
+        if(hot_reload_enabled){
+            if(!c.gameThread||net.mode!=redirect::NetMode::enforce)fatal("redirect: hot reload requires guarded game_thread and enforced networking\n");
+            hot_config_path=config;hot_config_bytes.assign(bytes,n);hot_config_ascii.clear();
+            for(auto ch:config){if(ch>127)fatal("redirect: hot reload config requires ASCII path\n");hot_config_ascii+=char(ch);}
+            if(!stage_hot()||!hot_candidate.init(hot_config_ascii.c_str()))fatal("redirect: test reload DLL/profile failed preflight or init\n");
+            attach_hot();mod_result=1;hot_status("ready");return TRUE;
+        }
         // This single reviewed library is the only explicit loader exception.
         // Its CRT entry point has no mod startup or IO. Resolve dependencies only
         // from the DLL folder and System32. Patch BEFORE calling any mod API.
@@ -1329,7 +1485,7 @@ BOOL CALLBACK bootstrap_mod(PINIT_ONCE,PVOID,PVOID*) {
             pad_source.store(pad,std::memory_order_release);
         }
         if(c.gameThread){game_frame.store(reinterpret_cast<GameTick>(real_gpa(mod_handle,"mod_game_thread_frame")),std::memory_order_release);game_tick.store(callback,std::memory_order_release);note(L"GAME_THREAD_ARMED",L"empty Peek; main thread, reviewed stack, depth 1; 20 Hz",dll);}
-        mod_result=1;note(L"MOD_STARTED",c.gameThread?L"guarded game-thread dispatch":L"network only; no game-thread hook",dll);return TRUE;
+        mod_calls.open();mod_result=1;note(L"MOD_STARTED",c.gameThread?L"guarded game-thread dispatch":L"network only; no game-thread hook",dll);return TRUE;
     } catch(...) {fatal("redirect: invalid mod config or mod bootstrap exception\n");}
 }
 }

@@ -3,17 +3,37 @@ FLAGS = -std=c++17 -O2 -Wall -Wextra -D_WIN32_WINNT=0x0602 -static-libgcc -stati
 # -static: MSYS2's toolchain otherwise links libwinpthread-1.dll dynamically and the binaries fail to start (0xC000007B).
 LIBS = -lshell32 -lole32 -luuid -lws2_32 -lwinhttp -lbcrypt -lwinmm
 PROXY_SRC = path_map.cpp module_policy.cpp audit_throttle.cpp objects.cpp network_policy.cpp crash_record.cpp redirect.cpp proxy.cpp ../mod/config.cpp
-PROXY_DEPS = ../common/diag_log.h ../common/crash_handler.h $(PROXY_SRC) ../mod/config.h redirect.h startup_policy.h release_startup_win.h hook_list.h module_policy.h audit_throttle.h objects.h network_policy.h thread_trace.h virtual_pad.h virtual_kbm.h frame_cap.h iat_patch.h module_hold.h crash_record.h ../mod/game_thread.h ../mod/mod.h
+PROXY_DEPS = ../common/diag_log.h ../common/crash_handler.h $(PROXY_SRC) ../mod/config.h redirect.h startup_policy.h release_startup_win.h hook_list.h module_policy.h audit_throttle.h objects.h network_policy.h thread_trace.h virtual_pad.h virtual_kbm.h frame_cap.h hot_reload.h iat_patch.h module_hold.h crash_record.h ../mod/game_thread.h ../mod/mod.h
 all: build/thread_trace_probe_module.dll build/thread_trace_probe.exe build/d3dcompiler_47.dll build/avrt.dll build/mutant-avrt-forward-broken.dll build/mutant-missing-config-closes.dll build/proxy_fixture.exe build/redirect_probe.exe build/redirect_probe_module.dll build/hooks-disabled.dll build/mutant-queries-unmapped.dll build/mutant-find-unmapped.dll build/mutant-attributes-unmapped.dll build/mutant-net-unhooked.dll build/net_probe.exe build/pad_probe.exe build/research-crash-fault.dll
 build:
 	mkdir -p build
 build/d3dcompiler_47.dll: $(PROXY_DEPS) d3dcompiler_47.def | build
-	$(CXX) $(FLAGS) -shared $(PROXY_SRC) d3dcompiler_47.def -o $@ $(LIBS)
+	$(CXX) $(FLAGS) -DCOOP_RELEASE -shared $(PROXY_SRC) d3dcompiler_47.def -o $@ $(LIBS)
 AVRT_DEPS = $(PROXY_DEPS) avrt.def avrt_stubs.inc
 # Proxy named after a system DLL the game imports but does not ship: installs without replacing a game file.
 # AVRT_VERSION_RES: the release's VERSIONINFO resource object (tools/release.sh), empty otherwise.
 build/avrt.dll: $(AVRT_DEPS) | build
-	$(CXX) $(FLAGS) -DCOOP_PROXY_AVRT -shared $(PROXY_SRC) avrt.def $(AVRT_VERSION_RES) -o $@ $(LIBS)
+	$(CXX) $(FLAGS) -DCOOP_RELEASE -DCOOP_PROXY_AVRT -shared $(PROXY_SRC) avrt.def $(AVRT_VERSION_RES) -o $@ $(LIBS)
+# Deliberately separate filenames; never part of all or release packaging.
+build/avrt-hot-reload.dll: $(AVRT_DEPS) | build
+	$(CXX) $(FLAGS) -DCOOP_TEST_HOT_RELOAD -DCOOP_PROXY_AVRT -shared $(PROXY_SRC) avrt.def -o $@ $(LIBS)
+build/d3dcompiler-hot-reload.dll: $(PROXY_DEPS) d3dcompiler_47.def | build
+	$(CXX) $(FLAGS) -DCOOP_TEST_HOT_RELOAD -shared $(PROXY_SRC) d3dcompiler_47.def -o $@ $(LIBS)
+build/hot-reload-test: hot_reload_test.cpp hot_reload.h | build
+	g++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread $< -o $@
+build/hot-reload-build-default: hot_reload_build_test.cpp hot_reload.h | build
+	g++ -std=c++17 $< -o $@
+build/hot-reload-build-test: hot_reload_build_test.cpp hot_reload.h | build
+	g++ -std=c++17 -DCOOP_TEST_HOT_RELOAD -DEXPECT_HOT_RELOAD $< -o $@
+build/hot-reload-build-release: hot_reload_build_test.cpp hot_reload.h | build
+	g++ -std=c++17 -DCOOP_TEST_HOT_RELOAD -DCOOP_RELEASE $< -o $@
+build/hot-reload-build-ndebug: hot_reload_build_test.cpp hot_reload.h | build
+	g++ -std=c++17 -DCOOP_TEST_HOT_RELOAD -DNDEBUG $< -o $@
+hot-reload-test: build/hot-reload-test build/hot-reload-build-default build/hot-reload-build-test build/hot-reload-build-release build/hot-reload-build-ndebug
+	./build/hot-reload-test
+	python3 -B ../mod/mutants.py --sources "hot_reload_test.cpp" --prefix build/mutant-reload- RELOAD_DEFAULT_ON RELOAD_NO_LEASE RELOAD_SKIP_SHUTDOWN RELOAD_BUSY_INPUT
+.PHONY: hot-reload-test
+test: hot-reload-test
 build/mutant-avrt-forward-broken.dll: $(AVRT_DEPS) | build
 	$(CXX) $(FLAGS) -DCOOP_PROXY_AVRT -DMUTANT_FORWARD_BROKEN -shared $(PROXY_SRC) avrt.def -o $@ $(LIBS)
 build/mutant-missing-config-closes.dll: $(AVRT_DEPS) | build
