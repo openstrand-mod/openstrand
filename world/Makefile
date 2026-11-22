@@ -11,7 +11,7 @@ override MINGW := $(strip $(OBJCACHE) $(MINGW))
 FLAGS := -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread
 # The collection fuzzer runs under AddressSanitizer and UndefinedBehaviorSanitizer when the compiler has them.
 SANITIZE ?= $(shell echo 'int main(){}' | $(CXX) -x c++ -fsanitize=address,undefined - -o /dev/null >/dev/null 2>&1 && echo -fsanitize=address,undefined)
-WINFLAGS := $(FLAGS) -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static
+WINFLAGS := $(FLAGS) -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
 build:
 	mkdir -p build
 build/world-test: world_test.cpp world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
