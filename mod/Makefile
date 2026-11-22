@@ -598,6 +598,7 @@ game-thread-test: build/groupmules-test build/quickchat-test build/carryplayer-t
 	./build/double-test
 	./build/pad-test
 	./build/ui-test
+	python3 -B mutants.py --sources "ui_test.cpp ui.cpp discovery.cpp" --prefix build/mutant-ui- UI_ROOM_EXIT && echo KILLED 1 ui mutant
 	./build/cargo-test
 	./build/carry-visual-test
 	./build/structures-test
