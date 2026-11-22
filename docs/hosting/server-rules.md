@@ -1,0 +1,306 @@
+# Server rules and policy
+
+How to configure an OpenStrand server's (`coop-world`) presets, policy settings, player choices, review queue,
+withdrawal behaviour, player keys, kick/ban controls and object selection. For server hosts.
+
+Exact HTTP calls, wire signatures and implementation invariants are in
+[Server API and relay reference](../reference/server-api.md).
+
+- [Core rule](#core-rule)
+- [Presets and settings](#presets-and-settings)
+- [Player choices](#player-choices)
+- [Reviewing uploads](#reviewing-uploads)
+- [Withdrawal and remnants](#withdrawal-and-remnants)
+- [Removing a player's objects](#removing-a-players-objects)
+- [Player keys](#player-keys)
+- [Kick and ban](#kick-and-ban)
+- [Which objects a game receives](#which-objects-a-game-receives)
+- [Limits and gaps](#limits-and-gaps)
+
+## Core rule
+
+A player's save is their own. The server cannot stop anyone from building in their own world; it only decides what it
+shares with other players. When a policy rule blocks sharing (`build` or `limit`), the server still answers the game's
+upload normally and holds the object for its builder instead of returning an error. Only the hard cap of 4000 stored
+objects per player refuses an upload (`403`).
+
+Every object on a server falls into one of three categories for a player:
+
+1. The player's own object built on this server.
+2. Another player's object built on this server.
+3. An imported object from a linked server (read-only here; this server can only drop it).
+
+Every object stores its builder's player ID and display name at build time.
+
+## Presets and settings
+
+Set a preset when creating a new world, override individual settings at startup, or edit a stopped world file:
+
+```sh
+coop-world --port 8089 --data world.json [--policy friends|solo|public] [--policy-set KEY=VALUE]...
+coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VALUE]...
+```
+
+- `--policy` sets the preset for a new world (default `friends`). An existing world file keeps its saved preset; if
+  `--policy` names another, the server logs that it kept the saved one.
+- `--policy-set` applies a single setting on every start and saves it to the world file.
+- `coop-world policy` prints all settings (showing preset defaults where a setting differs). With `--preset` it resets
+  all settings to that preset (creating the world file if missing); with `--set` it changes individual settings. Run
+  offline commands only while no server has `world.json` open.
+- A running server's policy can also be changed through the owner API (`POST .../coop/owner/policy`) or the launcher's
+  **Server owner** window. Setting changes apply to future uploads and reads; already stored objects keep their state
+  unless re-evaluated by `offer` or `review`.
+
+| Setting | Allowed values | `friends` | `solo` | `public` |
+|---|---|---|---|---|
+| `join` | `invite`, `open` | `invite` | `invite` | `open` |
+| `build` | `everyone`, `members`, `nobody` | `everyone` | `everyone` | `members` |
+| `accept_offers` | `auto`, `review`, `never` | `auto` | `auto` | `review` |
+| `limit` | `0..4000` (`0` = none) | `0` | `0` | `200` |
+| `withdrawal` | `stay`, `go` | `go` | `go` | `stay` |
+| `players` | `1..65536` | `65536` | `1` | `65536` |
+| `offer_builds` | `yes`, `no`, `ask` | `yes` | `yes` | `yes` |
+| `offer_old` | `yes`, `no` | `no` | `no` | `no` |
+| `order` | `newest`, `liked` | `newest` | `newest` | `liked` |
+| `per_builder` | `0..1000` (`0` = none) | `0` | `0` | `3` |
+| `spread` | `0..1000` m (`0` = off) | `20` | `20` | `20` |
+| `identity` | `none`, `keys` | `none` | `none` | `keys` |
+| `near_cap` | `0..1024` (`0` = no cap) | `32` | `32` | `16` |
+| `challenges` | `everyone`, `members`, `owner`, `nobody` | `everyone` | `everyone` | `members` |
+| `import` | `everyone`, `members`, `owner`, `nobody` | `everyone` | `everyone` | `members` |
+| `import_cost` | `free`, `materials` | `free` | `free` | `free` |
+| `chat` | `on`, `off` | `on` | `off` | `off` |
+| `map` | `on`, `off` | `on` | `off` | `off` |
+| `world` | `save`, `server` | `save` | `save` | `server` |
+| `cargo` | `on`, `off` | `on` | `off` | `on` |
+| `enemies` | `on`, `off` | `on` | `off` | `on` |
+| `lockers` | `on`, `off` | `on` | `off` | `on` |
+| `free_build` | `off`, `on` | `off` | `off` | `off` |
+| `together` | `on`, `off` | `on` | `off` | `on` |
+| `test_mode` | `off`, `on` | `off` | `off` | `off` |
+| `footpaths` | `everyone`, `members`, `nobody` | `everyone` | `nobody` | `members` |
+| `footpath_days` | `0..365` (`0` = never) | `30` | `30` | `14` |
+| `stats` | `everyone`, `own` | `everyone` | `own` | `own` |
+| `rankings` | `on`, `off` | `off` | `off` | `off` |
+| `dashboard` | `owner`, `players`, `off` | `owner` | `owner` | `owner` |
+| `voice` | `off`, `on` | `off` | `off` | `off` |
+| `travel` | `nobody`, `everyone`, `friends` | `nobody` | `nobody` | `nobody` |
+| `travel_cases` | `0..1000` | `0` | `0` | `0` |
+| `travel_cooldown` | `10..3600` s | `60` | `60` | `60` |
+| `board` | `on`, `off` | `on` | `off` | `on` |
+| `contracts` | `on`, `off` | `on` | `on` | `on` |
+
+### Setting descriptions
+
+- **`join`**: recorded and displayed only (invitations are not enforced separately from the group key).
+- **`build`**: whose uploads are shared. `members` restricts sharing to players marked with `member=yes`. Non-members'
+  uploads (and everyone's under `nobody`) are stored and **held** for their builder, never handed to others.
+- **`accept_offers`**: what happens to an upload its builder chooses to share: `auto` shares immediately, `review`
+  queues it for the owner, `never` keeps it for its builder.
+- **`limit`**: soft per-player cap on shared plus waiting objects. Kept objects, held objects and remnants do not count
+  toward `limit`. Uploads above `limit` are held. The hard cap of 4000 total stored objects per player returns `403`.
+- **`withdrawal`**: `stay` turns withdrawn shared objects into ownerless remnants; `go` deletes them for everyone.
+- **`players`**: total accounts the world ever accepts. Once reached, new accounts are refused at sign-in (`403`) while
+  existing accounts still sign in. `remove-player` does not free an account slot. Concurrent play is capped separately
+  by `--relay-players` (up to 1024). The `solo` preset sets `players=1` as a personal archive.
+- **`offer_builds`**, **`offer_old`**: defaults for players who have not set their own choices.
+- **`order`**, **`per_builder`**, **`spread`**: control which objects in an area a game receives when more exist than
+  the game requested ([Which objects a game receives](#which-objects-a-game-receives)).
+- **`identity`**: `none` trusts anyone holding the group key to act as any player; `keys` requires Ed25519 player keys
+  ([Player keys](#player-keys)).
+- **`near_cap`**: maximum nearby players shown to each broadcast player on the relay unless overridden by
+  `--broadcast-near`.
+- **`challenges`**: who may publish route challenges ([ROUTES.md](../ROUTES.md)).
+- **`import`**, **`import_cost`**: who may import a [collection](../COLLECTIONS.md) (`owner` requires a call signed by
+  the owner key), and whether imported structures record carried materials (`materials`; nothing is deducted yet).
+- **`chat`**: enables in-game text chat (`Y`). Off in `public` until moderation goes beyond kick and ban.
+- **`map`**: shows all players on the map and shares map markers (`pins`). Off in `public` so strangers cannot track
+  each other across the world.
+- **`world`**: `server` (the `public` preset) hides structures from the player's own save while playing on this server
+  (without altering the save) so everyone sees only the server's structures; `save` adds the server's structures to
+  those in the save.
+- **`cargo`**: shares cargo set down (`group_cargo`), vehicles left for others (`parked_vehicles`), orders taken
+  together (`group_orders`), hand-overs and vehicle loads (`group_handover`, `group_load`), lost cargo and wasted
+  cargo.
+- **`enemies`**: shares MULE downs, camp alarms, BT gazers, rain, boss replays, voidout craters and MULE positions.
+- **`lockers`**: shares facility and postbox shared-locker deposits through the game's mission calls.
+- **`free_build`**: instructs joining launchers to disable the game's structure-placement restrictions.
+- **`together`**: enables co-op delivery credits and likes for nearby helpers.
+- **`test_mode`**: instructs joining launchers to enable test mode (material crates on **U**, full stamina and blood)
+  for every player on the server. The policy text reads: *"Test mode: unlimited materials (U), stamina and blood for
+  everyone here. For testing: the game does not play as it should."* Set with `--policy-set test_mode=on`,
+  `coop-world policy --set test_mode=on`, or the **Server owner** window.
+- **`footpaths`**, **`footpath_days`**: whose walked footpaths are shared and how many days before a walk fades.
+- **`stats`**: `everyone` shows top-five server leaderboards; `own` returns only the asking player's own totals.
+- **`rankings`**: enables the game's Director's Cut ranking leaderboards (races, firing range, ranking orders). Off by
+  default in all presets due to an unresolved live game crash in the game's gateway JSON reader; enable explicitly with
+  `--policy-set rankings=on` only for testing.
+- **`dashboard`**: controls access to the live web dashboard (`owner`, `players` or `off`).
+- **`voice`**: enables proximity voice chat on the relay (off in every preset).
+- **`travel`**, **`travel_cases`**, **`travel_cooldown`**: controls fast travel to another player (`nobody`, `everyone`
+  or mutual `friends`), maximum carried cases and per-player cooldown. Requires `identity=keys`.
+- **`board`**: enables the read-only shared delivery board.
+- **`contracts`**: `on` prioritizes a player's strand contracts in structure curation, shared lockers and lost cargo;
+  `off` retains saved contracts but applies no priority.
+
+## Player choices
+
+Each player keeps two standing choices per server (`offer_builds` and `offer_old`). A player sets them through the
+launcher (`POST .../coop/choices`), or the host sets them offline:
+
+```sh
+coop-world player-set --data world.json --player ID [offer_builds=yes|no|ask|default] [offer_old=yes|no|default] [member=yes|no]
+coop-world offer      --data world.json --player ID (--object ID | --all) [--no]
+```
+
+- **`offer_builds`**: `yes` shares new builds (subject to `accept_offers`), `no` keeps them private to the builder,
+  `ask` holds each build until the player answers with `offer` (or `offer --no` to keep it private).
+- **`offer_old`**: standing `yes` or `no` (default `no`) telling the player's mod (`offer_strand`) whether it may
+  upload structures already in the save. The server reports the effective value in `GET .../coop/notices`; it cannot
+  distinguish old structures from new ones and enforces the normal policy on every upload.
+- **`default`**: clears the player's override so the server's default applies.
+
+Objects that are **kept**, **held**, or **waiting** are returned only to their builder (never listed to others, never
+fetchable by ID by others, never liked by others, never exported across an OpenStrand link).
+
+A **held** object was blocked by server policy (`build` or `limit`), not by player choice. It remains held until the
+policy permits it (the player becomes a member, `limit` rises, or a withdrawal frees room). Once permitted, the builder
+can share it with `offer` (subject to `accept_offers`) or the owner can accept it with `review --accept` (unless the
+builder set `ask` and has not answered). `offer --no` converts a held object into a private kept object.
+
+## Reviewing uploads
+
+```sh
+coop-world review --data world.json [--accept ID | --reject ID | --accept-player ID]
+```
+
+- With no action flag, prints all waiting and held objects and who must act (`builder` or `owner`).
+- `--accept ID` shares an object waiting for owner review.
+- `--reject ID` keeps the object private for its builder (it is not deleted).
+- `--accept-player ID` accepts all of that player's objects waiting for the owner, plus any held objects the policy now
+  permits.
+
+The owner cannot accept an object still waiting for its builder's `ask` answer. When both `offer_builds=ask` and
+`accept_offers=review` apply, the builder's `yes` moves the object into the owner's review queue.
+
+## Withdrawal and remnants
+
+```sh
+coop-world withdraw --data world.json --player ID (--object ID | --all)
+```
+
+A player can withdraw only their own objects built on this server (never imports):
+
+- Under **`withdrawal=stay`** (default in `public`), a withdrawn shared object becomes a **remnant**. It keeps its
+  builder's name from build time, stays visible to other players and linked servers, belongs to no account (`403` on
+  updates or deletes, including from its original builder), accumulates likes without adding to anyone's like history,
+  is not handed back to its original builder, and does not count toward their `limit`.
+- Under **`withdrawal=go`** (`friends` and `solo`), the object is deleted for everyone.
+- Under either setting, objects that were never shared (kept, held or waiting) are deleted.
+- Withdrawing everything (`--all`) also removes the player's auto-paver contributions (and highway likes), lost cargo
+  missions, wasted cargo and footpaths, under both `stay` and `go`.
+
+## Removing a player's objects
+
+```sh
+coop-world players       --data world.json
+coop-world remove-player --data world.json --player ID
+```
+
+- `players` lists every local player (ID, name, counts of shared/waiting/kept/remnant/imported objects, member flag,
+  choices) followed by builders known only from linked servers (`Name · Home`).
+- `remove-player` deletes everything belonging to that builder: local objects in any state, remnants, imports from that
+  builder (leaving other builders from the same linked server untouched), like history for those objects, auto-paver
+  contributions and highway likes, lost cargo missions (returning any cargo they were delivering to `Available`),
+  wasted cargo, shared-locker deposits and their likes (keeping what they took), footpaths, strand contracts (both
+  theirs and contracts naming them), and ranking records.
+
+`remove-player` keeps the account slot and does not stop the player from signing in or building again. Use `ban` to
+block access. An imported builder's objects reappear on the next link pull unless excluded by the link filter.
+
+## Player keys
+
+Under `identity=keys` (default in `public`), each player is identified by an Ed25519 key pair generated once by the
+launcher (`player.key` beside `launcher.ini`). The secret half never leaves the player's PC; the public half forms the
+account `ed25519-<64 hex digits>`. There are no passwords and no accounts to register.
+
+- **No Steam IDs.** The server ignores the game's Steam ticket and never stores or returns Steam IDs.
+- **Launcher display names.** The launcher sends the player's chosen name in `POST .../coop/ticket`; the server
+  ignores the Steam `display_name` sent by the game so strangers do not see each other's Steam names. Without a
+  launcher name, the player appears as `Porter`.
+- **Signed launcher calls.** Every `/coop/*` launcher call except `GET .../coop/policy` is signed with the player's
+  key (and acts only for that signer).
+- **Short-lived passes.** Before launching the game, the launcher fetches a sign-in ticket (`POST .../coop/ticket`), a
+  relay token (`POST .../coop/relay-token`) and a notice token (`POST .../coop/notice-token`). Sign-ins by `/k/NAME` or
+  Steam ticket are refused (`403`), and the relay rejects the group key.
+- **Owner key.** `--owner KEY` binds server administration (`/coop/owner/*`) to that key under every policy.
+
+Under `identity=none` (`friends` and `solo`), anyone holding the group prefix can sign in or call the launcher API as
+any player. Use `identity=none` only with trusted friends.
+
+**What `identity=keys` does not protect:**
+
+- HTTP and UDP traffic are unencrypted. An eavesdropper on the network path can read traffic and reuse a captured
+  sign-in ticket, game session token (sessions do not expire) or relay token within its lifetime.
+- Anyone who copies `player.key` from a player's PC controls that identity.
+- Rate limits apply per IPv4 address, not per key; many new keys from distributed addresses can fill the nonce table
+  and the 65536 account cap.
+- Linked servers are trusted for the objects and players they report.
+
+## Kick and ban
+
+The server owner can kick or ban a player on a running server (`POST .../coop/owner/kick`, `POST .../coop/owner/ban`)
+or ban offline:
+
+```sh
+coop-world player-set --data world.json --player ID banned=yes|no
+```
+
+- **Kick** immediately revokes the player's game session, sign-in ticket, relay token, notice token and browser
+  dashboard token, and removes them from the relay on the next tick (`LEAVE` to nearby players under `identity=keys`).
+  The player can reconnect by launching again.
+- **Ban** performs a kick and refuses all future sign-ins, tickets, relay tokens, notice tokens and launcher API calls
+  except `GET .../coop/policy` (`403`). Banned players' lost cargo, wasted cargo, footpaths, locker deposits, stats and
+  rankings are excluded from other players' results. Bans persist in `world.json`.
+
+A ban follows the account key (or account name/Steam ID under `identity=none`, where the relay cannot identify the
+player). Under `identity=keys`, a banned player who still has the group invite can generate a new `player.key` and
+rejoin as a new player; rotate the group key (`--prefix` and `--relay-key`) to lock them out.
+
+## Which objects a game receives
+
+When a game loads an area, it calls `findQpidObjects` with a requested count per structure kind (`o.ct`). The server
+never returns more than requested per kind, never returns unrequested kinds, never returns the asker's own objects
+(except collection imports, served under the collection builder ID), and never returns kept, held or waiting objects.
+
+Eligible objects (local shared objects, remnants and linked-server imports) are chosen in this order:
+
+0. **Strand contracts** (when `contracts=on`): objects by builders the player has a strand contract with (plus IDs the
+   game passes in `u`), previously handed ones first, then best first.
+1. **Previously handed objects** in this area that are still shared, in their previous order, so structures stay stable
+   between sessions. They count toward `per_builder` and skip the `spread` check.
+2. **Remaining objects, best first:**
+   - `order=newest` (`friends`, `solo`): most recently updated first.
+   - `order=liked` (`public`): builders on the player's friend list (`.../coop/friends`) first, then most likes, then
+     newest. Ties break by object ID.
+3. **Filters applied while filling:**
+   - Skip builders who already have `per_builder` objects of that kind in this answer (`0` = no cap).
+   - Skip objects within `spread` metres (straight line, at `l / 10^exp`) of an object of the same kind already chosen
+     (`0` = off). Objects without coordinates are never skipped. Skipped objects are not reconsidered even if fewer
+     than the requested count remain.
+
+The server remembers up to 1000 handed objects per area and up to 128 areas per player (evicting the least recently
+queried area) in `world.json` (`picks`). World files created before `spread` became 20 m retain `spread=8`; update them
+with `coop-world policy --data world.json --set spread=20`.
+
+## Limits and gaps
+
+- Under `identity=none`, policy rules guard against accidents, not deliberate impersonation.
+- `join` is recorded and displayed only.
+- `offer_old` is enforced by the mod (`offer_strand`), not the server.
+- `remove-player` does not prevent a player from signing in and building again; combine with `ban`.
+- Changing a policy setting affects future uploads and reads; already stored objects keep their state.
+- Choosing objects by distance from the player is not built because `findQpidObjects` does not carry the player's
+  position.
+- Unknown until verified live: whether a game removes a structure from its own world if an upload receives `403` (hard
+  cap), and how a game reacts when a previously handed object disappears from subsequent `findQpidObjects` answers.

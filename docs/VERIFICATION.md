@@ -35,6 +35,7 @@ of the two-player link and "group play" for players on one server.
 - [Game research](verification/offsets.md): the first static pass's commands and timings, and the sections of
   `mod/game_offsets.md` with live evidence.
 - [Core, launcher, voice and proxy](verification/launcher-proxy.md)
+- [OpenStrand server (`world/`)](verification/server.md)
 
 ## Milestones by date
 
