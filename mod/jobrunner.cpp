@@ -5,7 +5,19 @@ namespace mod::jobrunner {
 namespace bc=ds::broadcast;
 namespace {
 std::string clean(const std::string& s){std::string o;for(unsigned char c:s)o+=char(c>=0x20&&c<0x7f&&c!='"'&&c!='\\'?c:'?');return o;}
+std::string seconds(uint64_t ms){const uint64_t s=ms/1000;char b[32];if(s>=3600)std::snprintf(b,sizeof b,"%llu:%02llu:%02llu",(unsigned long long)(s/3600),(unsigned long long)(s/60%60),(unsigned long long)(s%60));else std::snprintf(b,sizeof b,"%llu:%02llu",(unsigned long long)(s/60),(unsigned long long)(s%60));return b;}
 uint8_t stateCode(jobs::State s){return uint8_t(std::min<unsigned>(unsigned(s),bc::JobStateLast));}
+}
+Caption::Step Caption::tick(const std::string& text,bool busy,uint64_t now){
+    Step s;
+    if(busy){up_=false;shown_.clear();return s;}
+    if(text.empty()){if(up_)s.hide=true;up_=false;shown_.clear();return s;}
+    if(up_&&text==shown_)return s;
+#ifndef MUTANT_JOB_CAPTION_PILE
+    if(up_&&now<at_+CaptionEveryMs)return s;
+    s.hide=up_;
+#endif
+    s.show=true;shown_=text;at_=now;up_=true;return s;
 }
 bool Glue::load(const std::string& text,const std::string& mode,const jobaction::Facts& f,std::string* why){
     std::optional<jobs::Job> j;std::string w;
@@ -150,9 +162,9 @@ std::string Glue::telop(const jobs::Point& here,uint64_t) const {
     std::string a=j.name;
     if(j.stages.size()>1&&(st==jobs::State::Running||st==jobs::State::Suspended))a+=" - stage "+std::to_string(std::min<size_t>(r.stage()+1,j.stages.size()))+"/"+std::to_string(j.stages.size());
     if(st==jobs::State::Running||st==jobs::State::Suspended||st==jobs::State::Finished||st==jobs::State::Failed){
-        a+=" - "+route::clock(st==jobs::State::Finished?r.result():r.elapsed());
-        for(auto& x:j.restrictions)if(x.rule==jobs::Rule::TimeLimit)a+=" (limit "+route::clock(uint64_t(x.seconds)*1000)+")";
-        if(r.penalty())a+=" +"+route::clock(r.penalty());}
+        a+=" - "+(st==jobs::State::Finished?route::clock(r.result()):seconds(r.elapsed()));   // running: whole seconds (Caption)
+        for(auto& x:j.restrictions)if(x.rule==jobs::Rule::TimeLimit)a+=" (limit "+seconds(uint64_t(x.seconds)*1000)+")";
+        if(r.penalty())a+=" +"+seconds(r.penalty());}
     std::string b;
     if(st==jobs::State::Finished)b="Finished"+(verdict_.empty()?std::string():": "+verdict_);
     else if(st==jobs::State::Failed)b="Failed: "+r.reason()+(verdict_.empty()?std::string():" ("+verdict_+")");

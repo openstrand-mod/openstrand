@@ -3116,7 +3116,7 @@ struct Runtime final:ds::Transport {
     // the common telop when no other caption wants it, the next place as a HUD marker. puppet.job also takes "go",
     // "abandon" and "unload".
     std::unique_ptr<mod::jobrunner::Glue> jobGlue;std::filesystem::path jobCommand;std::vector<std::u16string> jobLines;bool jobTold=false;
-    Background<mod::help::Api> jobHudJob;bool jobHudTried=false,jobTelopUp=false;std::optional<mod::help::Api> jobHud;std::u16string jobTelopText;uint64_t jobTelopAt=0;
+    Background<mod::help::Api> jobHudJob;bool jobHudTried=false;std::optional<mod::help::Api> jobHud;
     // The server's jobs (jobclient.h, with job_token and online_server): its policy over the config, jobs fetched by id,
     // the list, the board, likes, publishing, and the run's reports. Every call on the worker's thread.
     std::unique_ptr<mod::jobclient::Worker> jobWorker;std::optional<mod::jobclient::Policy> jobPolicy;std::unique_ptr<mod::jobclient::Reporter> jobReport;
@@ -3304,22 +3304,23 @@ struct Runtime final:ds::Transport {
     // player list): it comes back when they close.
     void jobTelop(uint64_t now,const std::u16string& text){
         const bool busy=(debugPanel&&debugPanel->isOpen())||(chatBox&&chatBox->typing())||(helpPage&&helpPage->shown())||(roster&&roster->shown());
-        if(text.empty()||busy){if(jobTelopUp&&jobHud&&!busy)jobHud->hide();jobTelopUp=false;jobTelopText.clear();return;}
-        if(!jobHud){
+        if(!jobHud&&!text.empty()&&!busy){
 #ifndef MOD_FAKE_NETWORK
             if(jobHudTried||!sampler)return;
             auto* sp=&*sampler;if(!jobHudJob.ready([sp]{return mod::help::nativeApi(*sp);}))return;
             jobHudTried=true;
             try{jobHud=jobHudJob.job.get();}catch(const std::exception& e){note((std::string("JOB caption unavailable: ")+e.what()+"\n").c_str());return;}
 #else
-            mod::help::Api a;a.show=[this](const std::u16string&,const std::u16string& b,const mod::help::Place&){fakeTelop=b;return true;};a.hide=[this]{fakeTelop.clear();};jobHud=a;
+            mod::help::Api a;a.show=[this](const std::u16string&,const std::u16string& b,const mod::help::Place&){fakeTelop=b;++fakeJobShows;return true;};a.hide=[this]{fakeTelop.clear();++fakeJobHides;};jobHud=a;
 #endif
         }
-        if(jobTelopUp&&text==jobTelopText&&now<jobTelopAt+5000)return;
-        if(now<jobTelopAt+250&&jobTelopUp)return;
-        mod::help::Place place;place.y=760;
-        if(jobHud->show(u"Job",text,place)){jobTelopUp=true;jobTelopText=text;jobTelopAt=now;}
+        std::string narrow;for(char16_t ch:text)narrow+=char(ch<0x80?ch:'?');
+        auto step=jobCaption.tick(narrow,busy,now);
+        if(!jobHud)return;
+        if(step.hide)jobHud->hide();   // the game drops its queue of telops at once (help.h), before ours is shown again
+        if(step.show){mod::help::Place place;place.y=760;if(!jobHud->show(u"Job",text,place))jobCaption.tick(std::string(),false,now);}
     }
+    mod::jobrunner::Caption jobCaption;uint64_t fakeJobShows=0,fakeJobHides=0;
     // --- Notices (notice.h): opt-in `notices`. The partner joined / left / nobody yet, in the game's own info log.
     // `puppet.ride` "notice" shows a test line whatever the session does. With `strand_notices` alone (group play has
     // no partner) the same queue tells the lines about this player's builds, and nothing about a partner.
@@ -8551,6 +8552,7 @@ unsigned mod_status(char* out,unsigned cap) {
          <<",\"together\":"<<(r.routeRun&&r.routeRun->together()?"true":"false")<<",\"held\":"<<(r.routeRun&&r.routeRun->held()?"true":"false")
          <<",\"together_from\":\""<<Runtime::routeJson(r.routeTogetherFrom)<<"\"}";
         o<<",\"job\":"<<(r.jobGlue?r.jobGlue->statusJson():std::string("{\"on\":false,\"state\":\"off\"}"));
+        o<<",\"job_caption\":{\"up\":"<<(r.jobCaption.up()?"true":"false")<<",\"shows\":"<<r.fakeJobShows<<",\"hides\":"<<r.fakeJobHides<<"}";
         o<<",\"test_mode\":{\"on\":"<<(r.config.testMode.on?"true":"false")<<",\"sets\":"<<r.testSets<<",\"crates\":"<<r.testCrates<<",\"refused\":"<<r.testRefused
          <<",\"on_ground\":"<<r.testDropper.onGround()<<",\"blood_writes\":"<<r.testBloodWrites<<",\"stamina_writes\":"<<r.testStaminaWrites<<",\"battery_writes\":"<<r.testBatteryWrites<<",\"gauges\":\""<<r.testGaugeWhy<<"\""
          <<",\"keep\":{\"stamina\":"<<(r.testStamina?"true":"false")<<",\"blood\":"<<(r.testBlood?"true":"false")<<",\"battery\":"<<(r.testBattery?"true":"false")<<"}"

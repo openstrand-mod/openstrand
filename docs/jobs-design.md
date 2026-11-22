@@ -612,7 +612,9 @@ catcher fight (spawners.h `readFight`) ran and stopped without a game over; that
 `stages`, `elapsed_ms`, `result_ms`, `penalty_ms`, `reason`, `team`, `together`, `members`, `active`, `events_out`,
 `events_in`, `queued`, `dropped`, `arena_step`, `breaches`, `cases_verified`, `fired`, `posted`, `refused`, `reached`.
 The mod log has `JOB ...` rows (`JOB result finished|failed|abandoned MS ms`). The caption: the common telop at
-y 760 while no other caption is up; the next place, the finish and `marker` actions on the HUD's pings set (ids tagged
+y 760 while no other caption is up, hidden before each show, at most one show a second and only when the text changed
+(the clock in whole seconds; live jb7: shown four times a second, the game's telop queue grew under its HUD task and the
+game crashed); the next place, the finish and `marker` actions on the HUD's pings set (ids tagged
 `0x4a42`).
 
 **The mod and the server** (`mod/jobclient.h/.cpp`, 2026-11-23): with `job_token` (the launcher's job token, sent as
