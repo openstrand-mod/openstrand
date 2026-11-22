@@ -40,7 +40,7 @@ Central definitions live in `world/fast_timers.h` (`world::Timers`) and `mod/fas
 | `world.relayTimeoutMs` | 10000 ms | 3000 ms | `world/relay.h:174` |
 | `world.relayIntervalMs` | 200 ms | 50 ms | `world/relay.h:175` |
 | `world.relayFlushMs` | 25 ms | 5 ms | `world/relay.h:176` |
-| `world.relayFightSilentMs` | 3000 ms | 1000 ms | `world/relay.h:177` |
+| `world.relayFightSilentMs` | 3000 ms | 2500 ms | `world/relay.h:177` |
 | `world.relayTickMs` | 250 ms | 50 ms | `world/main.cpp:416` |
 | `world.relaySpottedMs` | 1000 ms | 200 ms | `world/relay.cpp:387` |
 | `world.relayFetchEveryMs` | 250 ms | 50 ms | `world/relay.cpp:582` |
@@ -51,7 +51,7 @@ Central definitions live in `world/fast_timers.h` (`world::Timers`) and `mod/fas
 | `world.relayRaceEveryMs` | 10000 ms | 1000 ms | `world/relay.cpp:702` |
 | `world.linkHelloMs` | 500 ms | 100 ms | `world/relay.cpp:1195` |
 | `world.linkListsMs` | 500 ms | 100 ms | `world/relay.cpp:1214` |
-| `world.linkSilentMs` | 3000 ms | 1000 ms | `world/relay.cpp:1186` |
+| `world.linkSilentMs` | 3000 ms | 2000 ms | `world/relay.cpp:1186` |
 | `world.linkReportMs` | 5000 ms | 1000 ms | `world/relay.cpp:1224` |
 | `world.linkEverySeconds` | 5 s | 1 s | `world/main.cpp:587` |
 | `world.linkFullEverySeconds` | 600 s | 10 s | `world/link.cpp:38` |
@@ -156,6 +156,7 @@ Central definitions live in `world/fast_timers.h` (`world::Timers`) and `mod/fas
 | `mod.storyBossHandOffHoldMs` | 2000 ms | 400 ms | `mod/storyboss.cpp:443` |
 | `mod.storyBossHandOffCooldownMs` | 5000 ms | 1000 ms | `mod/storyboss.cpp:435` |
 | `mod.storyBossRejoinQuietMs` | 3000 ms | 500 ms | `mod/storyboss.cpp:420` |
+| `mod.storyBossStartGraceMs` | 30000 ms | 10000 ms | `mod/storyboss.cpp:588` (a bare BossBattle is refused this long after the last loading/cutscene look; the game's own start-up after those flags must fit in it) |
 | `mod.groupReplayAfterFightMs` | 10000 ms | 1000 ms | `mod/groupreplay.cpp:116` |
 | `mod.groupReplaySayEveryMs` | 1000 ms | 250 ms | `mod/groupreplay.cpp:96` |
 | `mod.groupReplayRepeatMs` | 4000 ms | 1000 ms | `mod/groupreplay.cpp:96` |

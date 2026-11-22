@@ -2,6 +2,7 @@
 // Verifies default mode leaves all timers unchanged, fast mode shrinks every server timer safely,
 // and COOP_RELEASE refuses/ignores fast mode.
 #include "fast_timers.h"
+#include "../core/broadcast_client.h"
 #include "identity.h"
 #include "link.h"
 #include "relay.h"
@@ -91,6 +92,10 @@ int main(){
     strictlyFaster(f.relayFlushMs,n.relayFlushMs);
     strictlyFaster(f.relayFightSilentMs,n.relayFightSilentMs);
     assert(f.relayFightSilentMs>=1000);
+    // Ratios: a silence or timeout is at least 2.5x the other side's keep-alive, which may be in normal mode (the
+    // owner's fight keep-alive, core FightKeepMs, is not a fast timer at all).
+    assert(f.relayFightSilentMs*2>=ds::broadcast::FightKeepMs*5);
+    assert(f.relayTimeoutMs>=4*ds::broadcast::ClientConfig{}.helloMs);
     strictlyFaster(int64_t(f.relayTickMs),int64_t(n.relayTickMs));
     strictlyFaster(int64_t(f.relaySpottedMs),int64_t(n.relaySpottedMs));
     strictlyFaster(f.relayFetchEveryMs,n.relayFetchEveryMs);
@@ -102,6 +107,7 @@ int main(){
     strictlyFaster(f.linkHelloMs,n.linkHelloMs);
     strictlyFaster(f.linkListsMs,n.linkListsMs);
     strictlyFaster(f.linkSilentMs,n.linkSilentMs);
+    assert(f.linkSilentMs>=4*n.linkHelloMs&&f.linkSilentMs>=4*f.linkHelloMs);
     strictlyFaster(f.linkReportMs,n.linkReportMs);
     strictlyFaster(f.linkEverySeconds,n.linkEverySeconds);
     strictlyFaster(f.linkFullEverySeconds,n.linkFullEverySeconds);

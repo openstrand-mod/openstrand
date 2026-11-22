@@ -110,6 +110,7 @@ struct Timers {
     uint64_t storyBossHandOffHoldMs=2000;
     uint64_t storyBossHandOffCooldownMs=5000;
     uint64_t storyBossRejoinQuietMs=3000;
+    uint64_t storyBossStartGraceMs=30000;   // storyboss::BossStartGraceMs
     uint64_t groupReplayAfterFightMs=10000;
     uint64_t groupReplaySayEveryMs=1000;
     uint64_t groupReplayRepeatMs=4000;
@@ -265,6 +266,7 @@ inline const Timers& fastTimers(){
         /*storyBossHandOffHoldMs*/ 400,
         /*storyBossHandOffCooldownMs*/ 1000,
         /*storyBossRejoinQuietMs*/ 500,
+        /*storyBossStartGraceMs*/ 10000,
         /*groupReplayAfterFightMs*/ 1000,
         /*groupReplaySayEveryMs*/ 250,
         /*groupReplayRepeatMs*/ 1000,
