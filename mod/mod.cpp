@@ -3238,6 +3238,11 @@ struct Runtime final:ds::Transport {
             else note(("JOB run not recorded by the server: "+routeJson(jobReport->refused())+"\n").c_str());}
     }
     bool jobReportTold=false;
+    // The runner's action lines to the command path.
+    void jobPostLines(uint64_t now){
+        for(auto& p:jobGlue->takePosts()){
+            auto line=mod::commands::line(p.text,mod::runStamp());
+            note((commandInbox.post(p.file,line,now)?"JOB posted "+p.file+" "+p.text+"\n":"JOB not posted (the inbox is full or the line bad): "+p.file+" "+p.text+"\n").c_str());}}
     void tickJobs(uint64_t now){
         if(!jobGlue)return;
         auto& g=*jobGlue;
@@ -3253,7 +3258,11 @@ struct Runtime final:ds::Transport {
                 auto no=jobServerCommand(w);note(no.empty()?("JOB server "+w[0]+" asked\n").c_str():("JOB server "+w[0]+" not asked: "+no+"\n").c_str());if(!no.empty())jobSay("Not asked: "+no+".");}
             else note("JOB unknown command\n");}
         jobServerAnswers(now);
-        if(!g.loaded()){jobMarksNow.clear();jobTelop(now,std::u16string());if(jobReport){if(auto q=jobReport->next(now))jobWorker->post(*q);}return;}
+        if(!g.loaded()){
+            jobPostLines(now);   // a job unloaded mid-run (puppet.job unload, a stopped dry run): its traps' cleanup lines
+            for(auto& l:g.takeLog())note(l.c_str());
+            for(auto& l:g.takeLines())jobSay(l);
+            jobMarksNow.clear();jobTelop(now,std::u16string());if(jobReport){if(auto q=jobReport->next(now))jobWorker->post(*q);}return;}
         // The convoy's signals (and the start together's answer).
         for(auto& n:takeGroupSignals(SignalQueue::Jobs)){mod::jobrunner::SignalIn in;in.source=n.source;in.name=n.name;in.kind=n.kind;in.serial=n.serial;in.target=n.target;g.signal(in,now);}
         // One sample: presence axes (y up), as route challenges.
@@ -3280,9 +3289,7 @@ struct Runtime final:ds::Transport {
 #endif
         }
         g.tick(s,facts,now);
-        for(auto& p:g.takePosts()){
-            auto line=mod::commands::line(p.text,mod::runStamp());
-            note((commandInbox.post(p.file,line,now)?"JOB posted "+p.file+" "+p.text+"\n":"JOB not posted (the inbox is full or the line bad): "+p.file+" "+p.text+"\n").c_str());}
+        jobPostLines(now);
         // Out to the relay, in order; what the client holds back (its rate) waits for the next tick.
         {size_t n=0;const auto& q=g.signals();
          if(!crowd)n=q.size();
@@ -3415,7 +3422,9 @@ struct Runtime final:ds::Transport {
             else if(!jobGlue->load(r.text,"",jobFacts(),&why)){}
             else{editorDry=true;editorDryEnd=0;for(auto& l:jobGlue->takeLog())note(l.c_str());for(auto& l:jobGlue->takeLines())jobSay(l);break;}
             editor->dryRunOver("not started: "+why);break;}
-        case E::Back:if(editorDry){jobGlue->abandon("dry run stopped",now);editorDry=false;editorDryEnd=0;}strandboxShow();break;
+        case E::Back:
+            if(editorDry){jobGlue->abandon("dry run stopped",now);jobGlue->unload();editorDry=false;editorDryEnd=0;note("STRANDBOX dry run stopped\n");}
+            strandboxShow();break;
         case E::Goto:{
             const auto at=editor->draft().start.at;
             if(!config.testMode.on||!commandReady("puppet.ride").empty()){strandboxSay("refused: going to the start is a test-mode command (test_mode, puppet_probe)");break;}
