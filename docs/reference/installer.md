@@ -28,12 +28,22 @@ registration (which invokes the launcher's `--register-protocol`).
 
 ## What goes where
 
-| File | Destination | Purpose |
-|---|---|---|
-| `avrt.dll` (player proxy) | Game folder, beside `ds.exe` | `ds.exe` imports `AVRT.dll` and does not ship one, so adding it replaces no game file. Steam's verify and updates leave it alone. Without a valid launcher ticket it forwards to Windows' `avrt.dll` (co-op off). |
-| `mod.dll` | `%LOCALAPPDATA%\DeathStrandingCoop\redirect-data\mod\` | Location from which the player proxy loads the mod. |
-| Launcher and package | `%LOCALAPPDATA%\DeathStrandingCoop\app\` | `deathstranding-coop.exe`, `coop-world.exe`, a copy of `avrt.dll` and `redirect-data\mod\mod.dll` (the reference package the installed launcher compares the game against), `coop-mod.json`, README and licences. Written by Setup only; the launcher's own install window leaves its folder where extracted. |
-| `<file>.coop-receipt.json` | Beside every installed file | `{"schema":1,"id","version","installed","pending"}`: SHA-256 installed by Setup and, during replacement, the target SHA-256. |
+- `avrt.dll` (player proxy)
+  - Destination: Game folder, beside `ds.exe`
+  - Purpose: `ds.exe` imports `AVRT.dll` and does not ship one, so adding it replaces no game file. Steam's verify and
+    updates leave it alone. Without a valid launcher ticket it forwards to Windows' `avrt.dll` (co-op off).
+- `mod.dll`
+  - Destination: `%LOCALAPPDATA%\DeathStrandingCoop\redirect-data\mod\`
+  - Purpose: Location from which the player proxy loads the mod.
+- Launcher and package
+  - Destination: `%LOCALAPPDATA%\DeathStrandingCoop\app\`
+  - Purpose: `deathstranding-coop.exe`, `coop-world.exe`, a copy of `avrt.dll` and `redirect-data\mod\mod.dll` (the
+    reference package the installed launcher compares the game against), `coop-mod.json`, README and licences. Written
+    by Setup only; the launcher's own install window leaves its folder where extracted.
+- `<file>.coop-receipt.json`
+  - Destination: Beside every installed file
+  - Purpose: `{"schema":1,"id","version","installed","pending"}`: SHA-256 installed by Setup and, during replacement,
+    the target SHA-256.
 
 `coop-mod.json` ([`tools/mod_manifest.py`](../../tools/mod_manifest.py), standard J5) lists every installed file with
 its root (`game` or `data`), relative path, SHA-256 and size. A `data` path starting with `app/` refers to the

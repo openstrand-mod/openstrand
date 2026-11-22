@@ -16,9 +16,12 @@ A sandbox for alpha testers: material crates on a key; blood, stamina and the po
 
 | Switch | Default (when `test_mode` is there) | What it does |
 |---|---|---|
-| `materials` | 85 (U) | the virtual-key code that drops a set of material crates; 0: none. Refused: the mod's own keys (F1, F2, Tab, B, L, `passenger_key`, `story_key`), the mouse buttons, Escape, Enter, Shift, Ctrl and Alt. Requires `puppet_probe` (the game's cargo calls) |
+| `materials` | 85 (U) | the virtual-key code that drops a set of material crates; 0: none. |
 | `stamina`, `blood` | true | the gauge kept at its maximum. These three are where the game starts: F3 changes them for the session |
 | `battery` | true | the porter's own battery kept at its maximum; a vehicle's is not (below) |
+
+- **`materials`**: Refused: the mod's own keys (F1, F2, Tab, B, L, `passenger_key`, `story_key`), the mouse buttons,
+  Escape, Enter, Shift, Ctrl and Alt. Requires `puppet_probe` (the game's cargo calls)
 
 `test_mode` absent: off. Present, even `{}`: on, with every switch at its default. Requires the game provider and
 `game_thread`. Unknown or repeated switches, strings and anything nested deeper are refused. The launcher writes

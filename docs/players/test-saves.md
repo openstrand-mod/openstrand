@@ -15,8 +15,9 @@ OpenStrand stores its own saves, settings and profile in `%LOCALAPPDATA%\DeathSt
 ordinary Steam saves are never written while playing through the launcher. Starting the game directly from Steam
 without the launcher runs with OpenStrand off and uses your ordinary saves.
 
-Uninstalling OpenStrand leaves `%LOCALAPPDATA%\DeathStrandingCoop\` intact. Delete that folder manually if you want to
-remove your co-op saves and settings.
+Uninstalling OpenStrand removes the installed files (the proxy in the game folder, the mod and the launcher's `app\`
+folder) and keeps your co-op saves, settings, player key and logs in `%LOCALAPPDATA%\DeathStrandingCoop\`. Delete
+that folder manually if you want to remove them.
 
 ## Copying your Steam saves into co-op
 
@@ -25,7 +26,7 @@ To continue from your existing story progress instead of starting a new co-op sa
 1. Close the game and any open lobby.
 2. In the launcher, open **Saves** and choose **Copy my Steam saves into co-op**.
 
-The launcher reads your ordinary checkpoints without modifying them and copies them into your co-op folder. Graphics
+The launcher reads your ordinary checkpoints without modifying them and copies them into your co-op folder. The game's
 settings and key bindings are copied too if your co-op folder does not already have them. Any previous co-op saves move
 to `backups\before-import-<time>` inside `%LOCALAPPDATA%\DeathStrandingCoop\`.
 

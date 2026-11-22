@@ -1,11 +1,12 @@
-"""A route challenge started together (docs/ROUTES.md, "Starting together"), in the fake world through the real server:
-four copies of the real mod (fake.so) in group play with route_together and the real coop-world. Ann and Bob stand at
-the start of the same challenge, Cee a few metres away with another challenge, Dee 300 m off with the same one. Ann's K:
-her game asks the relay for a start (RaceStart), the relay answers RaceGo to her and the players near at once; Ann's and
-Bob's games count down in the info log ("You start ... together in 5 s.", "Ann starts ... together in 5 s.", ..., "Go!")
-and start their runs at the same moment (their clocks within 300 ms of each other); Cee's game ignores it (another
-challenge), Dee's never hears of it. Bob waits 3 s at the start after the moment: his time is 3 s longer. Both walk to
-the finish; Ann's result, sent to the server's challenge board, is counted. Every log's chain holds.
+"""A route challenge started together (docs/reference/features/route-challenges.md, "Starting together"), in the fake
+world through the real server: four copies of the real mod (fake.so) in group play with route_together and the real
+coop-world. Ann and Bob stand at the start of the same challenge, Cee a few metres away with another challenge, Dee
+300 m off with the same one. Ann's K: her game asks the relay for a start (RaceStart), the relay answers RaceGo to
+her and the players near at once; Ann's and Bob's games count down in the info log ("You start ... together in 5 s.",
+"Ann starts ... together in 5 s.", ..., "Go!") and start their runs at the same moment (their clocks within 300 ms of
+each other); Cee's game ignores it (another challenge), Dee's never hears of it. Bob waits 3 s at the start after the
+moment: his time is 3 s longer. Both walk to the finish; Ann's result, sent to the server's challenge board, is
+counted. Every log's chain holds.
 
   python3 test_route_together.py WORLD                     the test, then its mutant build (fake-route-together.so)
   python3 test_route_together.py WORLD LIBRARY PROPERTY    one property (together) against another build

@@ -67,7 +67,7 @@ running.
 4. To host one: **Settings**, turn on **Group server**; then **Play**, **Host a game**, **Start group server and
    play**. Send the `DSG-...` invite shown there to your players.
 
-Testers of the closed alpha: follow [docs/TESTERS.md](docs/TESTERS.md).
+Testers of the closed alpha: follow [docs/players/testers.md](docs/players/testers.md).
 
 ## Keys in the game
 
@@ -188,7 +188,7 @@ compiler names can be set with `MINGW=...` and `WINDRES=...`.
 |---|---|
 | [STATUS.md](STATUS.md) | Every feature's status and last live check |
 | [CHANGELOG.md](CHANGELOG.md) | Changes per release; full notes in [docs/releases/](docs/releases/) |
-| [docs/TESTERS.md](docs/TESTERS.md) | Alpha testers: install, join, report, stay safe |
+| [docs/players/testers.md](docs/players/testers.md) | Alpha testers: install, join, report, stay safe |
 | [docs/players/](docs/players/) | Players: install, launcher, test saves, voice, route challenges, collections, troubleshooting |
 | [docs/hosting/](docs/hosting/) | Server hosts: group server, rented server, rules, OpenStrand link, administration |
 | [docs/contributing/](docs/contributing/) | Contributors: architecture and testing |

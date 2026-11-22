@@ -90,12 +90,12 @@ server) and every game connects to that server alone.
 - **Host:** **Settings** → **Group server** (`launcher.ini`) and **Rules of a new group world** (`group_policy`:
   `friends`, `solo` or `public`; see [server-rules.md](../hosting/server-rules.md)).
   1. Generates `group_secret` once (random nonzero 32-bit integer in `launcher.ini`; delete the line to rotate).
-  2. Starts `coop-world.exe` before writing `mod.json`:
-     `--port P --bind 0.0.0.0 --prefix wKEY --data world\world.json --idle-exit 21600 --policy RULES --relay-port P --relay-key wKEY --owner HOSTKEY`,
-     where `P = 49100 + slot` (`49100`–`49114`, TCP and UDP). `--policy` sets rules for a new world only; existing
-     worlds retain their saved policy. An already-running server stays running and the duplicate start exits. The
-     server exits after 6 hours idle. Windows Firewall must allow `coop-world.exe` on `P` TCP and UDP (the launcher
-     does not check or modify server firewall rules).
+  2. Starts `coop-world.exe` before writing `mod.json`: `--port P --bind 0.0.0.0 --prefix wKEY --data world\world.json
+     --idle-exit 21600 --policy RULES --relay-port P --relay-key wKEY --owner HOSTKEY`, where `P = 49100 + slot`
+     (`49100`–`49114`, TCP and UDP). `--policy` sets rules for a new world only; existing worlds retain their saved
+     policy (the owner changes it with `coop-world policy` while the server is stopped). An already-running server stays
+     running and the duplicate start exits. The server exits after 6 hours idle. Windows Firewall must allow
+     `coop-world.exe` on `P` TCP and UDP (the launcher does not check or modify server firewall rules).
   3. On a keyed server (`identity=keys`), waits up to 10 s for the server to answer and requests a sign-in ticket and
      relay token before writing `mod.json`.
   4. Writes `mod.json` and launches the game through Steam.
@@ -104,15 +104,17 @@ server) and every game connects to that server alone.
   1. Probes TCP connectivity to port `P` across all invite routes in parallel for up to 1.5 s and selects the first
      responding route in invite order (LAN before Tailscale). Refuses to start if none answers.
   2. Queries the server's launcher API ([server-api.md](server-api.md#launcher-api)), displays rules
-     and existing counts, and prompts for sharing choices (`offer_builds`, `offer_old`).
+     and existing counts, and prompts for sharing choices (`offer_builds`, `offer_old`). Cancel starts nothing.
   3. Writes `mod.json` with that server address (also placed in `COOP_NETWORK_PEERS`) and launches the game. A joiner
      on the host's own PC connects on loopback and signs in as `/k/p<id>` (never the host's account).
+
+  There is no Ready or Start, and the host's launcher need not be open, only the server.
 
 ### Group invite (`DSG-`), player ID and player keys
 
 - **`DSG-` invite:** reuses the CRC-checked Crockford base32 v1 payload of `DS-`, encoding `group_secret`, server port
   `P` (`49100`–`49114`) and LAN/Tailscale routes. Older launchers without `DSG` support treat it as a hostname and fail
-  without joining a lobby. Invites travel unencrypted.
+  without joining a lobby. Whoever has the invite can join: it is the only secret, and it travels unencrypted.
 - **`player_id` (`launcher.ini`):** generated once from 49 random bits of the OS RNG (`1` to `562949953421312`, fitting
   the 15-digit limit of `mod.json`). Never derived from the Steam ID. On keyed servers, `player_id` is replaced by the
   relay ID derived from the player's key.
@@ -129,16 +131,36 @@ server) and every game connects to that server alone.
 
 Every group start writes `mod.json` without `peer`:
 
-| Keys | Source and behaviour |
+| Keys | When written |
 |---|---|
-| `server`, `relay`, `relay_key`, `session`, `player_id`, `relay_mode` | `relay_mode: "broadcast"`; `127.0.0.1` for host, selected route for joiner; ticket/relay token/key-derived `player_id` on keyed servers. Refuses 0 drawn bodies before writing. |
-| `others`, `others_gear`, `others_carry`, `partner_tag`, `help_page`, `server_info`, `chat`, `player_map`, `game_thread`, `puppet_probe`, `required` | Always enabled in group configs (`others: 15`, `others_carry: 4`). |
-| `online_server` | `http://<addr>:P/wKEY/auth/ds`, or `/t/TICKET/auth/ds` under keys, or `/k/p<id>` for same-PC joiners without keys. |
-| `strand_token`, `strand_notices`, `offer_strand`, `player_stats`, `travel`, `player_colours` | Written when `POST .../coop/notice-token` succeeds (signed under keys). `strand_token` reads only that player's build notices and `offer_old` every 5 s; a newer join invalidates the previous token. Older servers without this endpoint omit these keys and still launch. |
-| `build_received`, `build_social` | Controlled by `build_received` in `launcher.ini` (on by default, per player). Off writes `"build_received": false` and omits `build_social`. Not written for two-player shared world. |
-| `group_signals`, `group_shout`, `group_rescue`, plus (with notice token) `group_handover`, `handover_key` (`72`), `lost_cargo_notices`, `group_materials`, `group_signs` | Controlled by `new_group_features` in `launcher.ini` (off by default, per player, `group_features.cpp`). Shared lockers need no mod key. |
-| `quick_chat` | Controlled by `quick_chat=1` in `launcher.ini` (off by default; no Settings checkbox yet). Written beside `chat` only when a notice token is present; never in solo or two-player. |
-| `test_mode` | In group play, written as `"test_mode":{}` solely from the server policy (`strand::usePolicy`); the local Settings checkbox is ignored. In solo and two-player play, controlled per player by `test_mode` in `launcher.ini` (off by default). |
+| Connection: `server`, `relay`, `relay_key`, `session`, `player_id`, `relay_mode`, `online_server` | Always |
+| `others`, `others_gear`, `others_carry`, `partner_tag`, `help_page`, `server_info`, `game_thread`, `puppet_probe`, `required` | Always |
+| `strand_token`, `strand_notices`, `offer_strand`, `chat`, `player_map`, `player_stats`, `travel`, `player_colours` | With a notice token |
+| `build_received`, `build_social` | Per the player's `build_received` setting |
+| `group_signals`, `group_shout`, `group_rescue`, `group_handover`, `handover_key`, `lost_cargo_notices`, `group_materials`, `group_signs` | Per the player's `new_group_features` setting |
+| `quick_chat` | Per the player's `quick_chat` setting, with a notice token |
+| `test_mode` | Per the server's rules |
+
+- **Connection:** `relay_mode` is `"broadcast"`. The address is `127.0.0.1` for the host and the selected route for a
+  joiner. `online_server` is `http://<addr>:P/wKEY/auth/ds`, `.../wKEY/t/TICKET/auth/ds` under keys, or ends in
+  `/k/p<id>` for a same-PC joiner without keys. On keyed servers `relay_key` is the relay token and `player_id` the
+  key-derived relay ID. The launcher refuses 0 drawn bodies before writing.
+- **Always:** `others: 15`, `others_carry: 4`.
+- **With a notice token:** the token comes from `POST .../coop/notice-token` (signed under keys). `strand_token` reads
+  only that player's own objects' states; a newer join invalidates the previous token. With `offer_strand` the game
+  reads the player's `offer_old` choice with the same token every 5 s and uploads the structures in his save one at a
+  time, only while that choice is yes. Older servers without this endpoint give no token: these keys are omitted and
+  the game still launches.
+- **`build_received`:** on by default, per player. Off writes `"build_received": false` and omits `build_social`. Not
+  written for the two-player shared world.
+- **`new_group_features`:** off by default, per player (`group_features.cpp`). `group_signals`, `group_shout` and
+  `group_rescue` are written whenever it is on; `group_handover`, `handover_key` (`72`), `lost_cargo_notices`,
+  `group_materials` and `group_signs` also need the notice token. Shared lockers need no mod key.
+- **`quick_chat`:** `quick_chat=1` in `launcher.ini` (off by default; no Settings checkbox yet). Written beside `chat`,
+  so only with a notice token; never in solo or two-player configs.
+- **`test_mode`:** in group play, written as `"test_mode":{}` solely from the server policy (`strand::usePolicy`); the
+  local Settings checkbox is ignored. In solo and two-player play, controlled per player by `test_mode` in
+  `launcher.ini` (off by default).
 
 ### Choices, My strand, Who I see, Collections and Your colour
 
@@ -147,11 +169,12 @@ Every group start writes `mod.json` without `peer`:
   server's policy defaults (`offer_builds`, `offer_old`). Account identity is the remote player's 64-bit Steam ID
   (Steam must run), `p<id>` for a same-PC joiner, or the Ed25519 key account under `identity=keys` (Steam need not run
   for the API call). Older servers without the launcher API show an explicit notice and still allow joining.
-- **My strand on this server (`strand.h`, `strand.cpp`):** operates on the server last hosted or joined in this
-  launcher session. Lists the player's own structures (excluding structures imported across an OpenStrand link) with
-  kind, area, state, likes and ID, and provides **Offer selected/all**, **Withdraw selected/all** (with server
-  withdrawal rule confirmation), **My choices for this server**, **Who I see** (`GET`/`POST .../coop/friends`, short
-  keys `a1b2 c3d4 e5f6 a7b8`, visibility choice `everyone`/`friends`/`nobody`/game default), and **Collections**:
+- **My strand on this server (`strand.h`, `strand.cpp`):** operates on the server last hosted or joined in this launcher
+  session. Lists the player's own structures (excluding structures imported across an OpenStrand link) with kind, area,
+  state, likes and ID, and provides **Offer selected/all**, **Withdraw selected/all** (with server withdrawal rule
+  confirmation), **My choices for this server**, **Who I see** (`GET`/`POST .../coop/friends`, short keys `a1b2 c3d4
+  e5f6 a7b8`, visibility choice `everyone`/`friends`/`nobody`/game default; on a server without player keys friends are
+  not recognised on the relay, and the window says so), and **Collections**:
   - `makeCollection`, `importCollection`, `readCollection`, `saveCollection`, `loadCollection` (`strand.h`).
   - **Make a collection of selected** and **Collect near me** (1–2000 m, default 100 m; requires the game running and
     having moved within the last 10 min) copy the `DSK1-...` string to the clipboard and save
@@ -198,24 +221,24 @@ Headless test flags (all require `--dev-direct`; exit `0` on success, `3` on ref
 ## Challenges tab
 
 `challenges.h` / `challenges.cpp` (paired with `mod/route.cpp`) implements the **Challenges** tab
-([route-challenges.md](features/route-challenges.md)): manages locally recorded routes (**K** in game) and rule edits (corridor width,
-start/finish zones, grace, time limit in minutes, minimum cases, no vehicles), **Copy string**, **Run it next game**,
-**Publish on the group server**, `DSR1-` paste inspection, the last-used group server's challenge list and best times,
-and submission of finished runs. Selected challenges persist as `challenge=` in `launcher.ini` and write `route` into
-every generated `mod.json`.
+([route-challenges.md](features/route-challenges.md)): manages locally recorded routes (**K** in game) and rule edits
+(corridor width, start/finish zones, grace, time limit in minutes, minimum cases, no vehicles), **Copy string**, **Run
+it next game**, **Publish on the group server**, `DSR1-` paste inspection, the last-used group server's challenge list
+and best times, and submission of finished runs. Selected challenges persist as `challenge=` in `launcher.ini` and write
+`route` into every generated `mod.json`.
 
 ## Diagnostics, session logs and firewall check
 
 - **Diagnostics zip (`--diagnostics-zip` / About → Send diagnostics):** runs embedded Windows PowerShell exporter
-  (`dist/diag.ps1`, `dist/diag-rules.json`; see [installer.md](installer.md#diagnostics-exporter)) hidden, collecting both log
-  layouts (capped at 60 MiB input), masked settings, text report, hardware/OS/WER/Defender/overlay info, network
-  checks, hashed mod-file listing and `manifest.json` onto the Desktop. Nothing is uploaded. Developers inspect zips
-  with [`tools/diag_report.py`](release.md#diagnostics-reader).
+  (`dist/diag.ps1`, `dist/diag-rules.json`; see [installer.md](installer.md#diagnostics-exporter)) hidden, collecting
+  both log layouts (capped at 60 MiB of input by default), masked settings, text report,
+  hardware/OS/WER/Defender/overlay info, network checks, hashed mod-file listing and `manifest.json` onto the Desktop.
+  Nothing is uploaded. Developers inspect zips with [`tools/diag_report.py`](release.md#diagnostics-reader).
 - **Text diagnostics (`--diagnostics`, headless):** writes `diagnostics-<time>.txt` (capped at 256 KiB) in the co-op
   data folder with launcher version, game folder/build status, installed files, mod config, data folder listing, and
   tails of recent mod/proxy/crash logs. Redacts session codes, invites, group keys (in invites, URLs and `relay_key`),
   sign-in tickets and `strand_token`; truncates non-loopback IPv4 addresses to two octets; replaces the Windows user
-  name with `<user>`. Never reads saves.
+  name with `<user>`. Reads nothing outside the co-op data folder (never a save).
 - **Session logs:** UTF-8 chained logs in `%LOCALAPPDATA%\DeathStrandingCoop\logs\` alongside game, proxy and Windows
   server logs ([common/README.md](../../common/README.md)). `[launcher] max_log_mb` in `launcher.ini` accepts `5`–`2000`
   (default `200`). Unhandled exceptions write a `.crash` marker and minidump.
@@ -250,9 +273,9 @@ package to `%LOCALAPPDATA%\DeathStrandingCoop\app\`. Release version comes from 
   `%LOCALAPPDATA%\DeathStrandingCoop\redirect-data\mod\mod.json` and asking Steam to start the app. Never alters Steam
   launch options or DRM checks. Refuses launch if any copy of `ds.exe` is already running.
 - **Single-use launcher ticket (`launch_win.h`, `redirect/release_startup_win.h`):** because a running Steam client
-  cannot reliably inherit environment variables, the launcher writes `%LOCALAPPDATA%\DeathStrandingCoop\launcher-session.ini`
-  (valid 120 s, bound to the exact `ds.exe` path). `avrt.dll` consumes and deletes it before installing hooks
-  ([proxy.md](proxy.md#player-proxy-startup-avrtdll)).
+  cannot reliably inherit environment variables, the launcher writes
+  `%LOCALAPPDATA%\DeathStrandingCoop\launcher-session.ini` (valid 120 s, bound to the exact `ds.exe` path). `avrt.dll`
+  consumes and deletes it before installing hooks ([proxy.md](proxy.md#player-proxy-startup-avrtdll)).
 - **Data folder and backup confinement:** co-op data lives in `%LOCALAPPDATA%\DeathStrandingCoop\` (`redirect-data\`,
   `backups\`, `collections\`, `logs\`, `world\`, `launcher.ini`, `player.key`, `recents.tsv`). **Back up** copies only
   `redirect-data\{local,roaming,documents,savedgames,profile}` to `backups\` while the game and lobby are closed,
@@ -265,13 +288,13 @@ package to `%LOCALAPPDATA%\DeathStrandingCoop\app\`. Release version comes from 
 
 ## Test saves pack format and CLI
 
-`launcher/testsaves.h` / `testsaves.cpp` reads either an extracted `test-saves\` directory (containing
-`test-saves.json`) or the newest `deathstranding-coop-test-saves-*.zip` beside the launcher without extracting.
+`launcher/testsaves.h` / `testsaves.cpp` reads an extracted `test-saves\` directory beside the launcher (containing
+`test-saves.json`), or else the newest `deathstranding-coop-test-saves-*.zip` beside it, without extracting.
 
 - **Schema 1 (`test-saves.json`):**
   `{"schema":1,"version":"...","sets":[{"id","title","description","episode","play_time","source","files":[{"path","sha256","size"}]}]}`
-  with one folder per set; the first file of a set is written last so **Continue** loads it. Pack creation is
-  documented in [release.md](release.md#test-saves-pack).
+  with one folder per set; the first file of a set is written last so **Continue** loads it. Pack creation is documented
+  in [release.md](release.md#test-saves-pack).
 - **Whole-pack refusal rules:** refused before modifying anything if the schema mismatches, any file fails size or
   SHA-256 verification, an unlisted file exists in the pack, a listed path does not match lowercase
   `<set id>/<autosaveN|manualsaveN|quicksaveN>/checkpoint.dat`, any file fails checkpoint parsing, or any zip entry is
@@ -291,7 +314,8 @@ Exit codes: `0` done, `1` failed (unknown ID, no Steam account, unwritable save 
 
 ## Game-free tests and mutants
 
-What each suite checks, and every mutant with what it breaks: [Launcher suites](../contributing/testing.md#launcher-launcher).
+What each suite checks, and every mutant with what it breaks: [Launcher
+suites](../contributing/testing.md#launcher-launcher).
 
 ```sh
 make -C launcher test   # all portable, socket, fuzz and mutant suites

@@ -34,7 +34,8 @@ measurements and open checks live in [Server verification](../verification/serve
   - [Near-cap selection and viewer choice](#near-cap-selection-and-viewer-choice)
   - [Fight channel](#fight-channel)
   - [Bug marks](#bug-marks)
-  - [Signals (pings, likes, quick chat, rescue, carry, scans, races, struggle assist)](#signals-pings-likes-quick-chat-rescue-carry-scans-races-struggle-assist)
+  - [Signals (pings, likes, quick chat, rescue, carry, scans, races, struggle
+    assist)](#signals-pings-likes-quick-chat-rescue-carry-scans-races-struggle-assist)
   - [MULE steering](#mule-steering)
   - [Proximity voice chat](#proximity-voice-chat)
 - [OpenStrand link protocol](#openstrand-link-protocol)
@@ -59,7 +60,11 @@ With `online_server` configured, the mod forces plain JSON bodies on the game's 
 | Imported objects held per linked server | `20000` | Enforced on file import and `/link/pull`. |
 | HTTP request body size | `4 MiB` | Larger bodies are rejected. |
 | Concurrent TCP connections | `32` default | Configurable via `--max-connections`. |
-| Per-address HTTP limits (`world/limits.h`) | 8 conns, 20 req/s (burst 200), 30 404s/min -> 900 s block, 30 s request deadline | IPv4 table capped at 4096 entries; blocked entries never evicted early; `127.0.0.0/8` exempt unless `--limit-loopback`; `--no-ip-limits` disables. |
+| Per-address HTTP limits (`world/limits.h`) | See below | `127.0.0.0/8` exempt unless `--limit-loopback`. |
+
+Per-address limits: 8 connections, 20 requests a second (burst 200), 30 `404` answers in a minute block the address for
+900 s, and a request must arrive within 30 s. The IPv4 table holds at most 4096 entries; blocked entries are never
+evicted early. `--no-ip-limits` turns the limits off.
 
 ## Game gateway HTTP API
 
@@ -67,22 +72,39 @@ All routes sit under the optional `--prefix SECRET` path segment (requests witho
 
 ### Core endpoints
 
-| Call | Behaviour and response |
-|---|---|
-| `GET .../auth/ds?provider=steam&display_name=&code=TICKET` | Signs in a player and returns stable player ID (`zygo_...`), fresh session token and gateway address. Under `identity=none`, `/k/NAME/auth/ds` uses `NAME` as the account key; otherwise the 64-bit Steam ID from `TICKET` is used. Under `identity=keys`, only `.../t/TICKET/auth/ds` with a launcher sign-in ticket is accepted (`403` for `/k/NAME` or Steam tickets). |
-| `.../gate/e/getVersion` | Returns major `0`, minor `12` (the game refuses any other version). |
-| `createObject`, `updateObject`, `deleteObject` | Creates, updates or deletes a structure. New IDs are `<type letter>` + 12 alphanumeric characters (last 4 characters are an `idtag.h` keyed hash of the prefix and `server_id`), or the upload's existing ID ([An object's own ID](#an-objects-own-id)). Only the builder may update or delete (imports and remnants return `403`). Policy-blocked uploads (`build`, `limit`) return `200` and are stored as `held` for the builder; exceeding 4000 stored objects returns `403`. |
-| `findQpidObjects` | Returns other players' shared objects in the requested area (`q`), up to requested counts per type (`o.ct`), selected by `curate` ([Object curation](#object-curation-and-server-world-tagging)). If `ro` is present, returns footpaths (`n.ro`); an `ro`-only request without `o` returns no structures. |
-| `getQpidObjects`, `reverseLookup` | Looks up stored objects by ID (kept/held/waiting objects returned only to their builder) and players. Under `identity=keys`, `reverseLookup` of Steam IDs finds no player. |
-| `lookup` | Returns builder display name (`displayName`): local players by name only; linked-server builders as `Name · Home`; collection imports as `Name · collection`. Under `identity=keys`, `boundAccount` carries the public key rather than a Steam ID. |
-| `sendLike`, `getLikeHistory` | Adds likes (`lp`, `lp2` each validated in `0..100000`) to an object and its builder's history (last 2000 likes kept; own likes ignored; remnant likes stay on the remnant and enter no history). Each history entry's timestamp `t` is strictly greater than the previous entry for that builder (persisted across restarts) so same-second likes are not missed by `since`. A player reads only their own history after `since`. |
-| `setStrand`, `getRelationships` | Strand contracts ([Strand contracts](#strand-contracts)). |
-| `createRoad`, `getRoadData`, `deleteRoads` | Footpaths ([Footpaths walked together](#footpaths-walked-together)). |
-| `devoteHighwayResources`, `getHighwayResources`, `sendHighwayLikes` | Auto-paver materials and highway likes ([Roads paved together](#roads-paved-together)). |
-| `addMissions`, `findMissions`, `setMissionProgress`, `getOrderedMissions`, `getMissionsInProgress`, `deleteMissions` | Shared lockers and lost cargo ([Lost cargo](#lost-cargo), [Shared lockers](#shared-lockers)). A call containing both mission types is split and reassembled in input order. |
-| `putWastedBaggages`, `getWastedBaggages`, `deleteWastedBaggages` | Wasted cargo ([Wasted cargo](#wasted-cargo)). |
-| `getRankingSchedules`, `putRankingRecords`, `updateRankingRecords`, `getPlayerRankingRecords`, `getLatestRank`, `deletePlayerRankingRecords` | Leaderboards ([Rankings](#rankings)). |
-| Any other gateway call | Returns `{}` and logs `unhandled NAME`. |
+- `GET .../auth/ds?provider=steam&display_name=&code=TICKET`: Signs in a player and returns stable player ID
+  (`zygo_...`), fresh session token and gateway address. Under `identity=none`, `/k/NAME/auth/ds` uses `NAME` as the
+  account key; otherwise the 64-bit Steam ID from `TICKET` is used. Under `identity=keys`, only `.../t/TICKET/auth/ds`
+  with a launcher sign-in ticket is accepted (`403` for `/k/NAME` or Steam tickets).
+- `.../gate/e/getVersion`: Returns major `0`, minor `12` (the game refuses any other version).
+- `createObject`, `updateObject`, `deleteObject`: Creates, updates or deletes a structure. New IDs are `<type letter>` +
+  12 alphanumeric characters (the last 4 characters are a hash of the rest of the ID, keyed with `server_id`;
+  `idtag.h`), or the upload's existing ID ([An object's own ID](#an-objects-own-id)). Only the builder may update or
+  delete (imports and remnants return `403`). Policy-blocked uploads (`build`, `limit`) return `200` and are stored as
+  `held` for the builder; exceeding 4000 stored objects returns `403`.
+- `findQpidObjects`: Returns other players' shared objects in the requested area (`q`), up to requested counts per type
+  (`o.ct`), selected by `curate` ([Object curation](#object-curation-and-server-world-tagging)). If `ro` is present,
+  returns footpaths (`n.ro`); an `ro`-only request without `o` returns no structures.
+- `getQpidObjects`, `reverseLookup`: Looks up stored objects by ID (kept/held/waiting objects returned only to their
+  builder) and players. Under `identity=keys`, `reverseLookup` of Steam IDs finds no player.
+- `lookup`: Returns builder display name (`displayName`): local players by name only; linked-server builders as `Name ·
+  Home`; collection imports as `Name · collection`. Under `identity=keys`, `boundAccount` carries the public key rather
+  than a Steam ID.
+- `sendLike`, `getLikeHistory`: Adds likes (`lp`, `lp2` each validated in `0..100000`) to an object and its builder's
+  history (last 2000 likes kept; own likes ignored; remnant likes stay on the remnant and enter no history). Each
+  history entry's timestamp `t` is strictly greater than the previous entry for that builder (persisted across restarts)
+  so same-second likes are not missed by `since`. A player reads only their own history after `since`.
+- `setStrand`, `getRelationships`: Strand contracts ([Strand contracts](#strand-contracts)).
+- `createRoad`, `getRoadData`, `deleteRoads`: Footpaths ([Footpaths walked together](#footpaths-walked-together)).
+- `devoteHighwayResources`, `getHighwayResources`, `sendHighwayLikes`: Auto-paver materials and highway likes ([Roads
+  paved together](#roads-paved-together)).
+- `addMissions`, `findMissions`, `setMissionProgress`, `getOrderedMissions`, `getMissionsInProgress`, `deleteMissions`:
+  Shared lockers and lost cargo ([Lost cargo](#lost-cargo), [Shared lockers](#shared-lockers)). A call containing both
+  mission types is split and reassembled in input order.
+- `putWastedBaggages`, `getWastedBaggages`, `deleteWastedBaggages`: Wasted cargo ([Wasted cargo](#wasted-cargo)).
+- `getRankingSchedules`, `putRankingRecords`, `updateRankingRecords`, `getPlayerRankingRecords`, `getLatestRank`,
+  `deletePlayerRankingRecords`: Leaderboards ([Rankings](#rankings)).
+- Any other gateway call: Returns `{}` and logs `unhandled NAME`.
 
 Positions stored in object payloads are decoded as `px, py, pz` (or `l`) divided by `10^exp` (`exp` defaults to `2`,
 centimetres) in the game's `x, y, z` coordinates.
@@ -108,19 +130,29 @@ field from the original service:
 `curate` (`world/world.cpp`) selects objects for `findQpidObjects` given `(player, area, counts, candidates, previous,
 policy, friends, contracts)`:
 
-| Invariant | Reason |
-|---|---|
-| At most the requested count per kind; zero for unrequested kinds (missing `ct` returns every kind uncapped). | The game fails structures of kinds it did not request. |
-| Never returns the asker's own local objects (except collection imports, served under `collectionBuilderId`, and under `world=server`, where own builds also return under `collectionBuilderId` so saves lacking them can build them as other players'). Never returns kept, held or waiting objects to others. | Prevents duplicate local builds and enforces privacy/policy. |
-| Priority order: (0) contracted builders (`contracts=on`, plus IDs in request `u`), previous first then best; (1) previously handed objects in this area still shared (counted toward `per_builder`, exempt from `spread`); (2) remaining objects (`newest`: latest updated; `liked`: friends first, then likes, then updated; ties by ID). | Keeps worlds stable across sessions while honoring contracts and likes. |
-| Skips any candidate whose builder already has `per_builder` objects of that kind in the answer, or whose position lies within `spread` metres (3D straight line at `l / 10^exp`) of an already chosen object of the same kind. | Prevents one builder dominating an area and prevents placement failures (`spread` default 20 m). |
-| Per-player selection memory (`picks`) stores up to 1000 objects per area and 128 areas per player (LRU area eviction), persisted in `world.json`. | Bounds memory and preserves answers across restarts. |
+- At most the requested count per kind; zero for unrequested kinds (missing `ct` returns every kind uncapped). Why: the
+  game fails structures of kinds it did not request.
+- Never returns the asker's own local objects (except collection imports, served under `collectionBuilderId`, and under
+  `world=server`, where own builds also return under `collectionBuilderId` so saves lacking them can build them as other
+  players'). Never returns kept, held or waiting objects to others. Why: prevents duplicate local builds and enforces
+  privacy/policy.
+- Priority order: (0) contracted builders (`contracts=on`, plus IDs in request `u`), previous first then best; (1)
+  previously handed objects in this area still shared (counted toward `per_builder`, exempt from `spread`); (2)
+  remaining objects (`newest`: latest updated; `liked`: friends first, then likes, then updated; ties by ID). Why: keeps
+  worlds stable across sessions while honoring contracts and likes.
+- Skips any candidate whose builder already has `per_builder` objects of that kind in the answer, or whose position lies
+  within `spread` metres (3D straight line at `l / 10^exp`) of an already chosen object of the same kind. Why: prevents
+  one builder dominating an area and prevents placement failures (`spread` default 20 m).
+- Per-player selection memory (`picks`) stores up to 1000 objects per area and 128 areas per player (LRU area eviction),
+  persisted in `world.json`. Why: bounds memory and preserves answers across restarts.
 
 **Server-world mode (`world=server`, `world/idtag.h`):**
 
-- Every newly minted object ID embeds a 4-character hash keyed with `server_id` in its last 4 characters so the mod
-  can distinguish this server's objects from a save's offline objects without querying.
-- Objects without the tag (re-created IDs, pre-tag objects, linked-server imports) are listed by `GET .../coop/world-ids`.
+- Every newly minted object ID embeds a 4-character hash keyed with `server_id` in its last 4 characters, so a game
+  tells this server's objects from any other server's without asking. It is a label, not a proof: the server's id is
+  public.
+- Objects without the tag (re-created IDs, pre-tag objects, linked-server imports) are listed by `GET
+  .../coop/world-ids`.
 - Under `world=server`, a player's own builds (including held/kept objects) are returned in `findQpidObjects` attributed
   to their collection builder ID (`Name · collection`) so a save lacking them builds them instead of marking them
   `Fail` (querying by ID still returns the player as creator). Under `world=save`, IDs are still tagged but self-builds
@@ -128,24 +160,33 @@ policy, friends, contracts)`:
 
 **Policy invariants (`world/world.cpp`):**
 
-| Invariant | Reason |
-|---|---|
-| Kept, held and waiting objects are returned to their builder only: never in lists, by ID, in likes or on links. | Policy and review cannot be bypassed through another endpoint. |
-| Policy refusals (`build`, `limit`) answer `200` and hold the object; only the 4000-object hard cap returns `403`. | Prevents the game deleting structures from the player's save. |
-| Releasing a held object (`offer` or `review`) re-checks `build` and `limit` at release time. | Neither builder nor owner can bypass active policy limits. |
-| New accounts past `players` return `403` at sign-in and on `choices`/`friends`. | Keeps `solo` worlds strictly single-player. |
-| `offer` acts on builder-waiting objects; `review` acts on owner-waiting objects; `offer`/`withdraw` accept only local objects owned by the caller. | Prevents acting on another player's objects or imports. |
-| Remnants have no owner (`403` on change/delete) and generate no like history. | Withdrawal under `stay` is final. |
-| `remove-player` removes only that builder's objects (including their imports). | Other builders from the same linked server remain unaffected. |
+- Kept, held and waiting objects are returned to their builder only: never in lists, by ID, in likes or on links. Why:
+  policy and review cannot be bypassed through another endpoint.
+- Policy refusals (`build`, `limit`) answer `200` and hold the object; only the 4000-object hard cap returns `403`. Why:
+  prevents the game deleting structures from the player's save.
+- Releasing a held object (`offer` or `review`) re-checks `build` and `limit` at release time. Why: neither builder nor
+  owner can bypass active policy limits.
+- New accounts past `players` return `403` at sign-in and on `choices`/`friends`. Why: keeps `solo` worlds strictly
+  single-player.
+- `offer` acts on builder-waiting objects; `review` acts on owner-waiting objects; `offer`/`withdraw` accept only local
+  objects owned by the caller. Why: prevents acting on another player's objects or imports.
+- Remnants have no owner (`403` on change/delete) and generate no like history. Why: withdrawal under `stay` is final.
+- `remove-player` removes only that builder's objects (including their imports). Why: other builders from the same
+  linked server remain unaffected.
 
 ### Strand contracts
 
 Implemented in `world/contracts.h`, governed by policy `contracts=on|off` (on in all presets):
 
-| Call | Request | Response and rules |
-|---|---|---|
-| `setStrand` | `{"add":[ids],"del":[ids]}` (`OTGCSetStrandBody`) | `{}`. Cancels `del` first, then adds `add` if the ID is a non-banned local player, not self, not duplicate and total `< 30` (others silently skipped and counted in log). `400` on malformed body or `> 64` IDs. |
-| `getRelationships` | `{"uid":ID}` (`OTGCGetRelationshipsQuery`) | `{"strand":[{"uid","t"}],"history":[{"uid","t"}]}` (`OTGCGetRelationshipsResponse`): contracts oldest first (`t` creation seconds) and up to 50 recent interaction partners newest first from like history. Querying another local player's `uid` returns two empty lists. |
+- `setStrand`
+  - Request: `{"add":[ids],"del":[ids]}` (`OTGCSetStrandBody`)
+  - Response and rules: `{}`. Cancels `del` first, then adds `add` if the ID is a non-banned local player, not self, not
+    duplicate and total `< 30` (others silently skipped and counted in log). `400` on malformed body or `> 64` IDs.
+- `getRelationships`
+  - Request: `{"uid":ID}` (`OTGCGetRelationshipsQuery`)
+  - Response and rules: `{"strand":[{"uid","t"}],"history":[{"uid","t"}]}` (`OTGCGetRelationshipsResponse`): contracts
+    oldest first (`t` creation seconds) and up to 50 recent interaction partners newest first from like history.
+    Querying another local player's `uid` returns two empty lists.
 
 When `contracts=on`, contracted builders rank first in `findQpidObjects` (alongside request field `u`) and in
 `findMissions` for shared lockers and lost cargo (ahead of `targetIds`). Contracts are one-sided, stored in
@@ -156,12 +197,22 @@ When `contracts=on`, contracted builders rank first in `findQpidObjects` (alongs
 Auto-paver aggregation for the game's 52 pavers (construction IDs `252` and `2031..2511`) and material indices `0..5`
 (roads use `0` chiral crystals, `2` metals, `3` ceramics):
 
-| Call | Request | Response |
-|---|---|---|
-| `devoteHighwayResources` | `{"ph":[{"ci":PAVER,"ri":RESOURCE,"n":AMOUNT}]}` | `{"e":0}`. Adds each delta to the player's running total for `(paver, resource)`. |
-| `getHighwayResources` | `{"cds":[{"cid":PAVER,"lgd":TIME}],"rids":[0,2,3]}` (up to 10 pavers) | `pr`: per requested paver/resource with nonzero data, `n` (sum of other players' shared totals, never own), `un` (own total), `id` (`"PAVER_RESOURCE"`); `cs`: contributing other players sorted descending by contribution (`u`, `l`); `ul`: own highway likes. `lgd` is unused. |
-| `sendHighwayLikes` | `{"hls":[{"u":PLAYER,"l":N}]}` | `{}`. Adds likes only to other players whose contributions are currently shared and nonzero; others dropped. |
+- `devoteHighwayResources`
+  - Request: `{"ph":[{"ci":PAVER,"ri":RESOURCE,"n":AMOUNT}]}`
+  - Response: `{"e":0}`. Adds each delta to the player's running total for `(paver, resource)`.
+- `getHighwayResources`
+  - Request: `{"cds":[{"cid":PAVER,"lgd":TIME}],"rids":[0,2,3]}` (up to 10 pavers)
+  - Response: `pr`: per requested paver/resource with nonzero data, `n` (sum of other players' shared totals, never
+    own), `un` (own total), `id` (`"PAVER_RESOURCE"`); `cs`: contributing other players sorted descending by
+    contribution (`u`, `l`); `ul`: own highway likes. `lgd` is unused.
+- `sendHighwayLikes`
+  - Request: `{"hls":[{"u":PLAYER,"l":N}]}`
+  - Response: `{}`. Adds likes only to other players whose contributions are currently shared and nonzero; others
+    dropped.
 
+- **Running total:** the game keeps the last `n` it saw per paver and resource and takes the difference; a smaller `n`
+  takes nothing back. The game takes at most a part of each requirement from others, and only for pavers in connected
+  areas.
 - **Sharing rule:** evaluated dynamically at read time; a player's contributions are included in `n` iff an upload by
   them would be shared immediately (`offer_builds=yes`, `accept_offers=auto`, and `build` allows them). Own `un` is
   always returned.
@@ -176,16 +227,33 @@ Auto-paver aggregation for the game's 52 pavers (construction IDs `252` and `203
 Implemented in `world/lostcargo.h`, sharing the game's mission endpoints with [Shared lockers](#shared-lockers)
 (mixed batches are split and answers rejoined in order):
 
-| Call | Request | Response |
-|---|---|---|
-| `addMissions` | `{"ms":[...]}`: `mt` (`LostObject`), `omt` (`Private`, `Dynamic`, `Static`, ...), `qid`, `aid`, `mid`, `sid`, `eid`, `dsi`, `dei`, `b` (cases: `nm`, `ui`, `x`, `y`, `z` in cm, `a`, `am`, `ret`) | `{"ms":[...]}` in input order with server ID (`m` + 12 chars), `cr` owner, `pr` `Available`, `rt` and `et` (ms). |
-| `findMissions` | `areaId`, `qids`, `limit`, `targetIds`, `targetRate`, `lpb`, `mlpp`, `plpp` | `{"missions":[...]}`: other players' `Available` lost cargo in requested pots (or area if `qids` empty); strand contracts first, then `targetIds` when `targetRate` set, then newest; capped by pot limits and `limit` (max 200). |
-| `setMissionProgress` | `cr`, `id`, `pr`, `bgs`, `did`, `ddi`, `qid` | Updated mission. Owner may set any state; others only on `LostObject`: take `Available` -> `Progress` or `Success`, return to `Available`; `409` if already held by another porter, `403` if unauthorized, `404` if missing. |
-| `getOrderedMissions` | — | `{"missions":[...]}`: caller's own missions, latest changed first (`pr: Success` carries `wkr` porter ID). |
-| `getMissionsInProgress` | — | `{"missions":[...]}`: lost cargo the caller is currently delivering. |
-| `deleteMissions` | `{"missions":[{"cr","id"}]}` | `{}`. Deletes only the caller's own missions. |
-| `GET .../coop/lost?since=V` (`X-Coop-Token`) | Mod read (`lost_cargo_notices`) | `on` (`cargo` rule), `version`, `full`, `delivered` (`id`, `by`, `cases`, `likes`, `at`). `403` on bad/expired token. |
+- `addMissions`
+  - Request: `{"ms":[...]}`: `mt` (`LostObject`), `omt` (`Private`, `Dynamic`, `Static`, ...), `qid`, `aid`, `mid`,
+    `sid`, `eid`, `dsi`, `dei`, `b` (cases: `nm`, `ui`, `x`, `y`, `z` in cm, `a`, `am`, `ret`)
+  - Response: `{"ms":[...]}` in input order with server ID (`m` + 12 chars), `cr` owner, `pr` `Available`, `rt` and `et`
+    (ms).
+- `findMissions`
+  - Request: `areaId`, `qids`, `limit`, `targetIds`, `targetRate`, `lpb`, `mlpp`, `plpp`
+  - Response: `{"missions":[...]}`: other players' `Available` lost cargo in requested pots (or area if `qids` empty);
+    strand contracts first, then `targetIds` when `targetRate` set, then newest; capped by pot limits and `limit` (max
+    200).
+- `setMissionProgress`
+  - Request: `cr`, `id`, `pr`, `bgs`, `did`, `ddi`, `qid`
+  - Response: Updated mission. Owner may set any state; others only on `LostObject`: take `Available` -> `Progress` or
+    `Success`, return to `Available`; `409` if already held by another porter, `403` if unauthorized, `404` if missing.
+- `getOrderedMissions`
+  - Response: `{"missions":[...]}`: caller's own missions, latest changed first (`pr: Success` carries `wkr` porter ID).
+- `getMissionsInProgress`
+  - Response: `{"missions":[...]}`: lost cargo the caller is currently delivering.
+- `deleteMissions`
+  - Request: `{"missions":[{"cr","id"}]}`
+  - Response: `{}`. Deletes only the caller's own missions.
+- `GET .../coop/lost?since=V` (`X-Coop-Token`)
+  - Request: Mod read (`lost_cargo_notices`)
+  - Response: `on` (`cargo` rule), `version`, `full`, `delivered` (`id`, `by`, `cases`, `likes`, `at`). `403` on
+    bad/expired token.
 
+- **Other missions:** missions of other kinds without a start place are stored and answered for their owner only.
 - **Delivery reward:** when another player sets `Success`, the owner receives `10` likes once (`getLikeHistory`: `oid`
   mission ID, `lt` `lost_cargo`), reflected in `getOrderedMissions` and `GET .../coop/lost`.
 - **Policy:** shared while `cargo=on`, `offer_builds != no`, `build` permits the owner, and owner is not banned (`ask`
@@ -206,6 +274,7 @@ Implemented in `world/lockers.h`, governed by policy `lockers=on|off` (on in `fr
   otherwise).
 - **`findMissions`:** returns other players' open locker deposits at requested `qids`, up to `limit` (max 200), `mlpp`
   per place and `plpp` for `Private` cargo (`< 1` = uncapped); ordered by strand contracts, `targetIds`, then newest.
+  Never the asker's own, never one taken, never one whose depositor's cargo is not shared now.
 - **`setMissionProgress`:** depositor may set any state; another player claims with any state other than `Available` or
   `Ready` (**first wins**, subsequent takers receive `409`), and may return it to `Available`/`Ready`. `403` if
   depositor's cargo is not shared, `400` on unknown state.
@@ -221,11 +290,16 @@ Implemented in `world/lockers.h`, governed by policy `lockers=on|off` (on in `fr
 
 Implemented in `world/wasted.h`, governed by `cargo` and owner standing (identical to lost cargo):
 
-| Call | Request | Response |
-|---|---|---|
-| `putWastedBaggages` | `{"qid":PLACE,"wbs":[{"h","b","x","y","z"}]}` | `{}`. Assigns server ID (`w` + 12 chars) per case. |
-| `getWastedBaggages` | `{"qpids":[{"id":PLACE,"lgd":DATE}]}` | `{"ws":[{"qid","uid","bid","wb":{"h","b","x","y","z"}}],"ud":NOW}`: others' cases at requested places with `put >= lgd` (`lgd > 10^11` treated as ms; `0` = all), newest first, max 200. |
-| `deleteWastedBaggages` | `{"reqs":[{"uid","bid"}]}` | `{}`. Deletes named case globally if `uid` matches owner and caller is owner or eligible receiver. |
+- `putWastedBaggages`
+  - Request: `{"qid":PLACE,"wbs":[{"h","b","x","y","z"}]}`
+  - Response: `{}`. Assigns server ID (`w` + 12 chars) per case.
+- `getWastedBaggages`
+  - Request: `{"qpids":[{"id":PLACE,"lgd":DATE}]}`
+  - Response: `{"ws":[{"qid","uid","bid","wb":{"h","b","x","y","z"}}],"ud":NOW}`: others' cases at requested places with
+    `put >= lgd` (`lgd > 10^11` treated as ms; `0` = all), newest first, max 200.
+- `deleteWastedBaggages`
+  - Request: `{"reqs":[{"uid","bid"}]}`
+  - Response: `{}`. Deletes named case globally if `uid` matches owner and caller is owner or eligible receiver.
 
 - **Bounds and expiry:** max 64 cases/put, 64 places/get, 64 entries/delete (`400` whole on malformed). Caps: 50 per
   player per place, 500 per player, 200 per place, 20000 per world (oldest evicted, own-at-place first). Expire after
@@ -236,13 +310,24 @@ Implemented in `world/wasted.h`, governed by `cargo` and owner standing (identic
 Implemented in `world/footpaths.h` and `world/footpaths_world.h`, governed by `footpaths=everyone|members|nobody` and
 `footpath_days` (`0..365`, `0` = never):
 
-| Call | Request | Response |
-|---|---|---|
-| `createRoad` | `{"sid","eid","aid","ver","len","hdif","sq","eq","vq":[...],"data":"<base64>"}` | Road record with ID (`o` + 22 chars), `sid`, `eid`, `aid`, `ver`, `uid`, `url: ""`, `cr`, `lp: 0`, `sq`, `eq`. |
-| `findQpidObjects` (`ro`) | `{"q":AREA,"aid":...,"ro":{"qe":[...],"rlid":LOC,"plid":LOC,"ver":4,"ct":N}}` | `n.ro`: others' walks matching `ver` that end at `rlid` or start/end in `q`/`qe` (`plid` first), ranked by distinct walkers on the unordered `(sid, eid)` route (each walker's newest walk weighted by age, halving every `footpath_days / 2`), then newest; max 2 walks per route, max `ct` (10). |
-| `getRoadData` | `{"id"}` | `{"data"}` as uploaded (`404` if not own and not shareable with caller). |
-| `deleteRoads` | Lists of IDs or entries with `id` | `{}`. Deletes only caller's own walks. |
-| `GET .../coop/footpaths?since=V` (`X-Coop-Token`) | Mod read (`group_footpaths`) | `format`, `on`, `version`, `full`, `wait_ms` (`10000`), `count`, `areas` (up to 64 end areas). |
+- `createRoad`
+  - Request: `{"sid","eid","aid","ver","len","hdif","sq","eq","vq":[...],"data":"<base64>"}`
+  - Response: Road record with ID (`o` + 22 chars), `sid`, `eid`, `aid`, `ver`, `uid`, `url: ""`, `cr`, `lp: 0`, `sq`,
+    `eq`.
+- `findQpidObjects` (`ro`)
+  - Request: `{"q":AREA,"aid":...,"ro":{"qe":[...],"rlid":LOC,"plid":LOC,"ver":4,"ct":N}}`
+  - Response: `n.ro`: others' walks matching `ver` that end at `rlid` or start/end in `q`/`qe` (`plid` first), ranked by
+    distinct walkers on the unordered `(sid, eid)` route (each walker's newest walk weighted by age, halving every
+    `footpath_days / 2`), then newest; max 2 walks per route, max `ct` (10).
+- `getRoadData`
+  - Request: `{"id"}`
+  - Response: `{"data"}` as uploaded (`404` if not own and not shareable with caller).
+- `deleteRoads`
+  - Request: Lists of IDs or entries with `id`
+  - Response: `{}`. Deletes only caller's own walks.
+- `GET .../coop/footpaths?since=V` (`X-Coop-Token`)
+  - Request: Mod read (`group_footpaths`)
+  - Response: `format`, `on`, `version`, `full`, `wait_ms` (`10000`), `count`, `areas` (up to 64 end areas).
 
 - **Bounds:** `data` 24–262144 base64 chars, max 64 areas in `vq`, positive int32 locations (`400` whole on malformed).
   Caps: 3 newest walks per route per player, 500/player, 20000/world (oldest evicted). Removed by `withdraw --all` and
@@ -252,14 +337,26 @@ Implemented in `world/footpaths.h` and `world/footpaths_world.h`, governed by `f
 
 Implemented in `world/rankings.h`, governed by `rankings=on|off` (off by default in all presets):
 
-| Call | Request | Response |
-|---|---|---|
-| `getRankingSchedules` | `{"rn":4,"ct":T}` | Four seasons `{"bi","s","e"}` (seconds); second is active season 1 (`2020-01-01` to `2100-01-01`). Empty when `rankings=off`. |
-| `putRankingRecords`, `updateRankingRecords` | `{"recs":[{"mid","d","c","s","tc","cc","f"}]}` | Keeps player's highest score per `(mid, d)` board (earlier timestamp wins ties); returns ranked records. |
-| `getPlayerRankingRecords` | — | Caller's ranked records across all boards. |
-| `getLatestRank` | `{"mid":N}` | Caller's ranked records for `mid` (`r` and `dr`). |
-| `deletePlayerRankingRecords` | `{"sid":N}` | Deletes caller's records for that season. |
-| `GET .../coop/rankings[?all=1]` (`X-Coop-Token`) | Mod read | `on` and boards (`mission`, `difficulty`, `category`, `players`, `lines`: `place`, `name`, `score`, `percent`, `own` — top 10 + own). `?all=1` and other players' lines require `stats=everyone`; `stats=own` returns only caller's own line. `403` on bad token. |
+- `getRankingSchedules`
+  - Request: `{"rn":4,"ct":T}`
+  - Response: Four seasons `{"bi","s","e"}` (seconds); second is active season 1 (`2020-01-01` to `2100-01-01`). Empty
+    when `rankings=off`.
+- `putRankingRecords`, `updateRankingRecords`
+  - Request: `{"recs":[{"mid","d","c","s","tc","cc","f"}]}`
+  - Response: Keeps player's highest score per `(mid, d)` board (earlier timestamp wins ties); returns ranked records.
+- `getPlayerRankingRecords`
+  - Response: Caller's ranked records across all boards.
+- `getLatestRank`
+  - Request: `{"mid":N}`
+  - Response: Caller's ranked records for `mid` (`r` and `dr`).
+- `deletePlayerRankingRecords`
+  - Request: `{"sid":N}`
+  - Response: Deletes caller's records for that season.
+- `GET .../coop/rankings[?all=1]` (`X-Coop-Token`)
+  - Request: Mod read
+  - Response: `on` and boards (`mission`, `difficulty`, `category`, `players`, `lines`: `place`, `name`, `score`,
+    `percent`, `own` — top 10 + own). `?all=1` and other players' lines require `stats=everyone`; `stats=own` returns
+    only caller's own line. `403` on bad token.
 
 - **Rank calculation:** banned players excluded. `dr = floor(better_players * 100 / total_players) + 1` (best is `1`,
   second of two is `51`). `r` maps `dr` to `DSRankingRankRewards` thresholds (`1, 10, 30, 50, 60, 70, 80, 90, 95, 100 %`
@@ -280,22 +377,36 @@ Under `identity=keys`, every call below except `GET .../coop/policy` must be sig
 only for that signer (`ed25519-<64 hex>`). Under `identity=none`, `KEY` is `NAME` (from `/k/NAME`) or the 64-bit Steam
 ID.
 
-| Call | Request / Response |
-|---|---|
-| `GET .../coop/policy` | `format: 1`, `server` ID, `name`, `preset`, `time` (server clock), `owner` (bool), `players` (`count`, `limit`), `online` (`count`, up to 64 `names`; local relay players only), `settings` (`key`, `value`, `preset`, `text`). |
-| `GET .../coop/me?player=KEY` | Player ID, `known`, `name`, `member`, `choices`, effective `applies`, local build counts (`shared`, `waiting_you`, `waiting_owner`, `held` by `build`/`member`/`limit`, `kept`, `remnants`), `likes`. |
-| `GET .../coop/mine?player=KEY` | Local builds only (no imports): `id`, `type`, `kind`, `area`, `state`, `waiting_for` (`you`/`owner`), `held`, `held_text`, `likes`, `updated`. |
-| `POST .../coop/choices` | `{"player":KEY,"offer_builds":"yes\|no\|ask\|default","offer_old":"yes\|no\|default"}`. Creates player if new (subject to `players` cap); returns `me`. |
-| `POST .../coop/offer` | `{"player":KEY,"object":ID}` or `{"player":KEY,"all":true}`, optional `"answer":"no"`. Returns `offered` (or `kept`) and `me`. |
-| `POST .../coop/withdraw` | `{"player":KEY,"object":ID}` or `{"player":KEY,"all":true}`. Returns `remnants`, `removed` and `me`. |
-| `GET .../coop/contracts?player=KEY` | Read-only: `on`, `most` (`30`), `contracts` (`id`, `name`, `since`). |
-| `GET .../coop/friends?player=KEY` | `show_others` (`""` = game default) and `friends` (`key`, `id`, `short`, `known`, `name`). |
-| `POST .../coop/friends` | `{"player":KEY,"add":[...],"remove":[...],"show_others":"everyone\|friends\|nobody\|default"}`. Accepts full keys or short key prefixes (`a1b2 c3d4 e5f6 a7b8`, `403` if unmatched); max 256 friends, never self. Creates player if new. |
-| `POST .../coop/ticket` (signed) | `{"player":KEY,"name":...}` (`identity=keys` only). Returns `ticket` and `expires`; saves launcher display name (printable, max 64 B). |
-| `POST .../coop/relay-token` (signed) | `{"player":KEY}` (`identity=keys` only). Returns `token`, `relay_id` and `expires`. |
-| `POST .../coop/notice-token` | `{"player":KEY,"colour":"auto\|blue\|orange\|purple\|green\|pink\|olive\|coral\|teal","relay_id":"..."}` (signed under keys). Returns `token` and `expires`. |
-| `POST .../coop/collection` | `{"player":KEY,"objects":[ID,...]}` or `{"player":KEY,"near":METRES}`. Returns `collection` (`DSK1-...`), `count`, `left_out`, `anchor`. |
-| `POST .../coop/import` | `{"player":KEY,"collection":TEXT,"place":"here\|original"}`. Returns `imported`, `ids`, state counts, `left_out`, `anchor`, `materials`. |
+- `GET .../coop/policy`: `format: 1`, `server` ID, `name`, `preset`, `time` (server clock), `owner` (bool), `players`
+  (`count`, `limit`), `online` (`count`, up to 64 `names`; local relay players only), `settings` (`key`, `value`,
+  `preset`, `text`).
+- `GET .../coop/me?player=KEY`: Player ID, `known`, `name`, `member`, `choices`, effective `applies`, local build counts
+  (`shared`, `waiting_you`, `waiting_owner`, `held` by `build`/`member`/`limit`, `kept`, `remnants`), `likes`.
+- `GET .../coop/mine?player=KEY`: Local builds only (no imports): `id`, `type`, `kind`, `area`, `state`, `waiting_for`
+  (`you`/`owner`), `held`, `held_text`, `likes`, `updated`.
+- `POST .../coop/choices`: `{"player":KEY,"offer_builds":"yes|no|ask|default","offer_old":"yes|no|default"}`. Creates
+  player if new (subject to `players` cap); returns `me`.
+- `POST .../coop/offer`: `{"player":KEY,"object":ID}` or `{"player":KEY,"all":true}`, optional `"answer":"no"`. Returns
+  `offered` (or `kept`) and `me`.
+- `POST .../coop/withdraw`: `{"player":KEY,"object":ID}` or `{"player":KEY,"all":true}`. Returns `remnants`, `removed`
+  and `me`.
+- `GET .../coop/contracts?player=KEY`: Read-only: `on`, `most` (`30`), `contracts` (`id`, `name`, `since`).
+- `GET .../coop/friends?player=KEY`: `show_others` (`""` = game default) and `friends` (`key`, `id`, `short`, `known`,
+  `name`).
+- `POST .../coop/friends`: `{"player":KEY,"add":[...],"remove":[...],"show_others":"everyone|friends|nobody|default"}`.
+  Accepts full keys or short key prefixes (`a1b2 c3d4 e5f6 a7b8`, `403` if unmatched); max 256 friends, never self.
+  Creates player if new.
+- `POST .../coop/ticket` (signed): `{"player":KEY,"name":...}` (`identity=keys` only). Returns `ticket` and `expires`;
+  saves launcher display name (printable, max 64 B).
+- `POST .../coop/relay-token` (signed): `{"player":KEY}` (`identity=keys` only). Returns `token`, `relay_id` and
+  `expires`.
+- `POST .../coop/notice-token`:
+  `{"player":KEY,"colour":"auto|blue|orange|purple|green|pink|olive|coral|teal","relay_id":"..."}` (signed under keys).
+  Returns `token` and `expires`.
+- `POST .../coop/collection`: `{"player":KEY,"objects":[ID,...]}` or `{"player":KEY,"near":METRES}`. Returns
+  `collection` (`DSK1-...`), `count`, `left_out`, `anchor`.
+- `POST .../coop/import`: `{"player":KEY,"collection":TEXT,"place":"here|original"}`. Returns `imported`, `ids`, state
+  counts, `left_out`, `anchor`, `materials`.
 
 Error codes: `400` malformed body / unknown field / missing or conflicting `object`+`all`; `403` refused by policy or
 ownership (other player's object, import, remnant, held object, full world); `404` unknown path/method.
@@ -305,16 +416,18 @@ ownership (other player's object, import, remnant, held object, full world); `40
 Requires `--owner KEY` and a valid signature from that key under every policy (`401` unsigned, `403` wrong key or no
 owner configured):
 
-| Call | Request / Response |
-|---|---|
-| `GET .../coop/owner/players` | All local players (`id`, `name`, short `key`, counts, `likes`, `member`, `banned`, choices) and import-only builders (`Name · Home`). |
-| `GET .../coop/owner/review` | Waiting and held objects with `waiting_for` (`builder` or `owner`). |
-| `POST .../coop/owner/review` | `{"accept":ID}`, `{"reject":ID}`, or `{"accept_player":PLAYER}`. |
-| `POST .../coop/owner/remove-player` | `{"player":PLAYER}`. Removes all objects and associated data of `PLAYER`. |
-| `POST .../coop/owner/member` | `{"player":PLAYER,"member":"yes\|no"}`. |
-| `POST .../coop/owner/policy` | `{"preset":NAME,"set":["KEY=VALUE",...]}` (one or both). Validates whole (`400` on invalid value); returns updated policy. |
-| `POST .../coop/owner/kick` | `{"player":PLAYER}`. Ends session, sign-in ticket, relay token, notice token and browser token (`ended` count); evicts from relay on next tick under `identity=keys`. |
-| `POST .../coop/owner/ban` | `{"player":PLAYER,"ban":"yes\|no"}`. `yes` kicks and blocks sign-in, tokens and launcher calls (`403`, except `GET .../coop/policy`); returns player list with `banned`. |
+- `GET .../coop/owner/players`: All local players (`id`, `name`, short `key`, counts, `likes`, `member`, `banned`,
+  choices) and import-only builders (`Name · Home`).
+- `GET .../coop/owner/review`: Waiting and held objects with `waiting_for` (`builder` or `owner`).
+- `POST .../coop/owner/review`: `{"accept":ID}`, `{"reject":ID}`, or `{"accept_player":PLAYER}`.
+- `POST .../coop/owner/remove-player`: `{"player":PLAYER}`. Removes all objects and associated data of `PLAYER`.
+- `POST .../coop/owner/member`: `{"player":PLAYER,"member":"yes|no"}`.
+- `POST .../coop/owner/policy`: `{"preset":NAME,"set":["KEY=VALUE",...]}` (one or both). Validates whole (`400` on
+  invalid value); returns updated policy.
+- `POST .../coop/owner/kick`: `{"player":PLAYER}`. Ends session, sign-in ticket, relay token, notice token and browser
+  token (`ended` count); evicts from relay on next tick under `identity=keys`.
+- `POST .../coop/owner/ban`: `{"player":PLAYER,"ban":"yes|no"}`. `yes` kicks and blocks sign-in, tokens and launcher
+  calls (`403`, except `GET .../coop/policy`); returns player list with `banned`.
 
 ### Notice token and mod endpoints
 
@@ -328,12 +441,19 @@ The mod carries no private key; the launcher fetches a notice token (`POST .../c
   previous-process `since` returns `full: true` with all eligible items; otherwise `full: false` with changes since
   `since`.
 
-| Endpoint | Response and behaviour |
-|---|---|
-| `GET .../coop/notices[?since=V]` | `format: 1`, `name`, `version`, `full`, `offer_old` (`yes`/`no`), `objects` (caller's local builds only, no imports): `id`, `kind`, `state` (`shared`/`held`/`kept`/`waiting`/`remnant`), `why` (`build`/`member`/`limit`; `choice`/`owner`/`server`; `you`/`owner`; or `""`). Kept reasons saved in `world.json` (`kept`). |
-| `GET .../coop/world-ids` | `format: 1`, `server`, `world`, `wait_ms` (`60000`), `untagged` (shareable untagged IDs for `world=server`). |
-| `GET .../coop/built[?since=V]` | `format: 1`, `version`, `full`, `wait_ms` (`3000`), `objects` (others' shared constructible structures, including imports; excludes own, roads, signs, cairns, bikes; each includes `builder_name` and `lp`), `removed` (last 4096 removals/unsharings remembered), `more` (full read capped at 2000). A `sendLike` (`> 0`) bumps version so clients see updated `lp`. |
-| `GET .../coop/signs[?since=V]` | `format: 1`, `version`, `full`, `wait_ms` (`3000`), `signs` (others' shared signs `t` with `st`, `cm`; likes exposed as `cm.lp` here and in `findQpidObjects`), `removed`, `more` (full read capped at 1000). A `sendLike` for a sign bumps version. |
+- `GET .../coop/notices[?since=V]`: `format: 1`, `name`, `version`, `full`, `offer_old` (`yes`/`no`), `objects`
+  (caller's local builds only, no imports): `id`, `kind`, `state` (`shared`/`held`/`kept`/`waiting`/`remnant`), `why`
+  (`build`/`member`/`limit`; `choice`/`owner`/`server`; `you`/`owner`; or `""`). Kept reasons saved in `world.json`
+  (`kept`).
+- `GET .../coop/world-ids`: `format: 1`, `server`, `world`, `wait_ms` (`60000`), `untagged` (shareable untagged IDs for
+  `world=server`).
+- `GET .../coop/built[?since=V]`: `format: 1`, `version`, `full`, `wait_ms` (`3000`), `objects` (others' shared
+  constructible structures, including imports; excludes own, roads, signs, cairns, bikes; each includes `builder_name`
+  and `lp`), `removed` (last 4096 removals/unsharings remembered), `more` (full read capped at 2000). A `sendLike` (`>
+  0`) bumps version so clients see updated `lp`.
+- `GET .../coop/signs[?since=V]`: `format: 1`, `version`, `full`, `wait_ms` (`3000`), `signs` (others' shared signs `t`
+  with `st`, `cm`; likes exposed as `cm.lp` here and in `findQpidObjects`), `removed`, `more` (full read capped at
+  1000). A `sendLike` for a sign bumps version.
 
 ### World events
 
@@ -342,16 +462,51 @@ The mod carries no private key; the launcher fetches a notice token (`POST .../c
 - **Response of `GET`:** `format: 1`, `on` (`enemies`), `orders` (`cargo`), `version`, `full`, `wait_ms` (`2000`),
   `events` (others' events only; never caller's own). Global cap: 20000 active events across all kinds (`429` above).
 
-| `kind` | Payload | Rule | Expiry / persistence | Special rules |
-|---|---|---|---|---|
-| `mule`, `camp`, `gazer` | `key: N`, `value: V` | `enemies` (`403` if off) | 1 hour (memory) | Newest wins per `(kind, key)`. |
-| `rain` | `key: N`, `value: V` | `enemies` | 1 minute (memory) | Newest wins per `(kind, key)`. |
-| `replay`, `bosslife` | `key` (mission+fight / +part), `value` (code / permille) | `enemies` | 5 minutes (memory) | Newest wins per `(kind, key)`. |
-| `level` | `key` (52-bit online-ID hash), `value` (level) | Always allowed (even with `enemies=off`) | 1 hour (memory) | Used by structures and ziplines (`z`). |
-| `order`, `unit` | `order`: `key=MISSION`, `value=1\|2\|3` (start/success/give-up), `party` (`1..2^53-1`), `place: [x,y,z]`; `unit`: `key=MISSION\|UNIT<<48`, `value=1`, `party`, `data: [packed,life,life]` | `cargo` (`403` if off) | 1 day (memory) | One entry per `(kind, key, party)`. Only the party starter may post start (`1`) or give-up (`3`) (`403` otherwise); any member may post success (`2`) or `unit`. Integer values preserved exactly. |
-| `supply` | `key` (online-ID hash), `value: 0`, `data: [m0..m5, r0..r5]` (integers `0..1000000`) | Paver rule (`offer_builds=yes`, `accept_offers=auto`, `build` allows) | 180 days (`world.json` `supply`) | One entry per `(key, player)` tagged with server `party`. Identical counts do not bump version. Cap: 2000 structures/player (`429`). |
-| `wear` | `key` (online-ID hash), `value: 0`, `data: [durability (0..10000000), built (0\|1)]` | Paver rule | 2 minutes (memory) | Cap: 256 structures/player (`429`). Authority chosen per structure among reports `< 60 s` old: builder (`built==1`, lowest `party` on tie), else lowest `party`. Only authority's entry is served, never back to authority. |
-| `voidout` | `key` (52-bit area+cm hash), `value: 1`, `place: [x,y,z]`, `data: [radius, yaw, areaFlags]` | `enemies` | Persistent (`world.json` `voidouts`, no TTL) | Finite coords `|coord| <= 100000 m`, `0 < radius < 1000 m`, `|yaw| <= pi`, `area != 65535` (`areaFlags = area \| (disabled << 16)`), `400` otherwise. Reads include `age` (s) and sender `name`; capped at 2000 events in change order with resumable `version`. |
+- `mule`, `camp`, `gazer`
+  - Payload: `key: N`, `value: V`
+  - Rule: `enemies` (`403` if off)
+  - Expiry / persistence: 1 hour (memory)
+  - Special rules: Newest wins per `(kind, key)`.
+- `rain`
+  - Payload: `key: N`, `value: V`
+  - Rule: `enemies`
+  - Expiry / persistence: 1 minute (memory)
+  - Special rules: Newest wins per `(kind, key)`.
+- `replay`, `bosslife`
+  - Payload: `key` (mission+fight / +part), `value` (code / permille)
+  - Rule: `enemies`
+  - Expiry / persistence: 5 minutes (memory)
+  - Special rules: Newest wins per `(kind, key)`.
+- `level`
+  - Payload: `key` (52-bit online-ID hash), `value` (level)
+  - Rule: Always allowed (even with `enemies=off`)
+  - Expiry / persistence: 1 hour (memory)
+  - Special rules: Used by structures and ziplines (`z`).
+- `order`, `unit`
+  - Payload: `order`: `key=MISSION`, `value=1|2|3` (start/success/give-up), `party` (`1..2^53-1`), `place: [x,y,z]`;
+    `unit`: `key=MISSION|UNIT<<48`, `value=1`, `party`, `data: [packed,life,life]`
+  - Rule: `cargo` (`403` if off)
+  - Expiry / persistence: 1 day (memory)
+  - Special rules: One entry per `(kind, key, party)`. Only the party starter may post start (`1`) or give-up (`3`)
+    (`403` otherwise); any member may post success (`2`) or `unit`. Integer values preserved exactly.
+- `supply`
+  - Payload: `key` (online-ID hash), `value: 0`, `data: [m0..m5, r0..r5]` (integers `0..1000000`)
+  - Rule: Paver rule (`offer_builds=yes`, `accept_offers=auto`, `build` allows)
+  - Expiry / persistence: 180 days (`world.json` `supply`)
+  - Special rules: One entry per `(key, player)` tagged with server `party`. Identical counts do not bump version. Cap:
+    2000 structures/player (`429`).
+- `wear`
+  - Payload: `key` (online-ID hash), `value: 0`, `data: [durability (0..10000000), built (0|1)]`
+  - Rule: Paver rule
+  - Expiry / persistence: 2 minutes (memory)
+  - Special rules: Cap: 256 structures/player (`429`). Authority chosen per structure among reports `< 60 s` old:
+    builder (`built==1`, lowest `party` on tie), else lowest `party`. Only authority's entry is served, never back to
+    authority.
+- `voidout`
+  - Payload: `key` (52-bit area+cm hash), `value: 1`, `place: [x,y,z]`, `data: [radius, yaw, areaFlags]`
+  - Rule: `enemies`
+  - Expiry / persistence: Persistent (`world.json` `voidouts`, no TTL)
+  - Special rules: Finite coords `
 
 Zipline networks (`group_ziplines`) use normal `z` object upload/built/removal plus `level` world events (no new wire
 type).
@@ -367,8 +522,9 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   - `GET .../coop/cargo[?since=V]` -> `format: 1`, `on`, `version`, `full`, `wait_ms` (`3000`), `crates` (others' only),
     `removed`, `more`. Cap: 4000/world (oldest evicted), 7 days TTL, saved in `world.json` (`cargo`).
 - **Vehicles left for others (`.../coop/vehicles`):**
-  - `POST` `{"op":"park","kind":1\|2,"variant":0..63,"paint":0..4095,"x":...,"y":...,"z":...,"rot":[9],"area":N,"pid":N}`
-    -> `format: 1`, `id` (`y`-prefixed). `403` when `cargo=off`.
+  - `POST`
+    `{"op":"park","kind":1\|2,"variant":0..63,"paint":0..4095,"x":...,"y":...,"z":...,"rot":[9],"area":N,"pid":N}` ->
+    `format: 1`, `id` (`y`-prefixed). `403` when `cargo=off`.
   - `POST` `{"op":"take","id":ID}` -> `format: 1`; `409` if already taken, gone or own. First take wins; taker recorded
     in memory and logged.
   - `POST` `{"op":"back","id":ID}` -> `format: 1` (owner reclaims); `403` if not owner, `409` if gone.
@@ -393,7 +549,9 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
     else `2000`), `mine`, `forme` (up to 32 open/taken offers; carries `dest` and `onto`).
   - State machine & timeouts: `open` -> `expired` (60 s); `accepted` -> `void` (2 min without release); `released` ->
     `lost` (7 days without receipt); ended entries pruned after 10 min. In-flight hand-overs finish even if `cargo` is
-    switched off. Relay ID is authoritative under `identity=keys`. Persisted in `world.json` (`handovers`).
+    switched off. The relay ID is the one the game says, except under `identity=keys`, where the server's own counts.
+    Places are the games' own word; the server does not check them against the relay's record. Persisted in
+    `world.json` (`handovers`).
 - **Deliveries made together (`.../coop/together`, `world/together.h`, rule `together`):**
   - `POST` `{"order":MISSION,"number":N,"cases":C,"premium":B,"x":X,"y":Y,"z":Z,"helpers":[RELAYID,...],"me":RELAYID}`
     -> `credited` (`id`, `name`, `likes`) and `refused` (`id`, `why`: `self`, `not near`, `already credited`). `400`
@@ -422,19 +580,23 @@ All require `X-Coop-Token`:
     caller and honors `show_others`/friends. Memory-only; excludes linked players.
 - **Map markers (`.../coop/pins`, `world/pins.h`, rule `map`):**
   - `POST {"pins":[{"x","y","z","area","group","point"},...]}` -> `format: 1`, `pins` count. Replaces caller's set. Max
-    50 pins, unique `(group 0..4, point 0..9)`, finite coords within `±100 km`, optional `area 0..65535`. `400` bad form,
-    `403` bad token or `map=off`, `429` past 30 sets/minute.
+    50 pins, unique `(group 0..4, point 0..9)`, finite coords within `±100 km`, optional `area 0..65535`. `400` bad
+    form, `403` bad token or `map=off`, `429` past 30 sets/minute.
   - `GET [?x=&y=&area=]` -> `format: 1`, `on`, `wait_ms` (`3000`), `players` (others' sets from last 60 s, nearest
     players first when `x,y` given, whole sets only, max 128 pins total). Memory-only; evicted on kick/ban; honors
     `show_others` under `identity=keys`.
-- **Travel to another player (`.../coop/travel`, rules `travel`, `travel_cases`, `travel_cooldown`; requires `identity=keys`):**
+- **Travel to another player (`.../coop/travel`, rules `travel`, `travel_cases`, `travel_cooldown`; requires
+  `identity=keys`):**
   - Without `identity=keys`, answers `on: false` (`wait_ms: 10000`) and refuses travel. Linked players cannot travel.
-  - `GET` lists up to 128 eligible players (`id`, `name`) and drains up to 4 private notices (`"Name is travelling to you"`).
+  - `GET` lists up to 128 eligible players (`id`, `name`) and drains up to 4 private notices (`"Name is travelling to
+    you"`).
   - `POST {"play":true,"vehicle":false,"cases":0}` reports state (1 Hz; `cases: -1` unreadable refuses travel). Adding
     `"target":"RELAYID"` requests travel: checks both players' states and relay positions are `<= 3 s` old, same known
     region, `travel` rule (`everyone` or mutual `friends`), mutual `show_others`, carried-case limit, and consumes
     cooldown before returning destination and limit (`400`/`403`/`429` on refusal). State/cooldowns are memory-only
-    (survive disconnect/token renewal, reset on server restart).
+    (survive disconnect/token renewal, reset on server restart). The target gets a private notice even when chat is
+    off. An approved travel is an attempt: the requesting mod can still reject the landing. State reports are
+    assertions by an authenticated mod; this is not an anti-cheat system.
 - **Delivery board (`.../coop/board`, `world/board.h`, rule `board`):**
   - `POST {"orders":[...]}` replaces caller's snapshot (max 64 orders; `id` hex, `number`, `destination`, `cargo`,
     `weight`, `premium`, `grade`; unresolved fields `"unknown"`, `-1` or `null`). Rate limit: 1 changed post per 10 s
@@ -449,10 +611,10 @@ All require `X-Coop-Token`:
     accounts placed by the relay in the last 5 s (no names or coordinates; works with `map=off`). Chat lines carry the
     sender's colour index at send time. Not linked.
 - **Player statistics (`GET .../coop/stats`, `world/stats.h`, rule `stats`):**
-  - Returns `format: 1`, `others`, `top: 5`, `boards` (`stat`, `label`, `leaders` top 5 with `name`/`value`/`rank`/`own`,
-    `me`). 16 counters capped at `10^12`, 256 FIFO replay markers per player, persisted in `world.json` (`stats`).
-    Presence travel (`walked_cm`, `driven_cm`, `played_ms`) counted under `identity=keys` only (step `<= 5 s`, same
-    area, not private room/teleport/mode-switch, `<= 15 m/s` foot, `<= 100 m/s` driving).
+  - Returns `format: 1`, `others`, `top: 5`, `boards` (`stat`, `label`, `leaders` top 5 with
+    `name`/`value`/`rank`/`own`, `me`). 16 counters capped at `10^12`, 256 FIFO replay markers per player, persisted in
+    `world.json` (`stats`). Presence travel (`walked_cm`, `driven_cm`, `played_ms`) counted under `identity=keys` only
+    (step `<= 5 s`, same area, not private room/teleport/mode-switch, `<= 15 m/s` foot, `<= 100 m/s` driving).
 
 ### Route challenges, collections and live web dashboard
 
@@ -517,15 +679,19 @@ The same UDP port serves pairs (v1), broadcast (v2), linked presence (v3) and vo
 
 Envelope v1 (`core/relay.h`): players run one presence-core session per nearby pair.
 
-| Invariant | Reason |
-|---|---|
-| Address learned only from `HELLO` carrying `--relay-key` (or matching relay token under `identity=keys`); invalid senders receive no reply. | Silent drop against port scanners and strangers. |
-| Active player ID from a different address receives `REFUSED` (ID in use). | Prevents session hijacking; restarted games send `BYE` or wait out `--relay-timeout` (10 s). |
-| `DATA` from unknown addresses is dropped; forwarded source ID is always the server's record. | Prevents source spoofing. |
-| `DATA` forwards only to nearby players (enter `<= 150 m`, leave `> 200 m`, same area, both positioned). | Bounds traffic to local proximity. |
-| Silence for `--relay-timeout` sends `LEAVE` to nearby players (`DATA` does not refresh liveness). | Roster reflects live `HELLO`s only. |
-| `ENTER` and `LEAVE` are numbered and retried until acknowledged. | Prevents missed proximity transitions. |
-| Caps: `--relay-players` (1024), 1268 B max datagram, `--relay-rate` (200/s per nearby peer, 1 s burst). | One datagram in produces at most one `DATA` out. |
+- Address learned only from `HELLO` carrying `--relay-key` (or matching relay token under `identity=keys`); invalid
+  senders receive no reply. Why: silent drop against port scanners and strangers.
+- Active player ID from a different address receives `REFUSED` (ID in use). Why: prevents session hijacking; restarted
+  games send `BYE` or wait out `--relay-timeout` (10 s).
+- `DATA` from unknown addresses is dropped; forwarded source ID is always the server's record. Why: prevents source
+  spoofing.
+- `DATA` forwards only to nearby players (enter `<= 150 m`, leave `> 200 m`, same area, both positioned). Why: bounds
+  traffic to local proximity.
+- Silence for `--relay-timeout` sends `LEAVE` to nearby players (`DATA` does not refresh liveness). Why: roster reflects
+  live `HELLO`s only.
+- `ENTER` and `LEAVE` are numbered and retried until acknowledged. Why: prevents missed proximity transitions.
+- Caps: `--relay-players` (1024), 1268 B max datagram, `--relay-rate` (200/s per nearby peer, 1 s burst). Why: one
+  datagram in produces at most one `DATA` out.
 
 ### Broadcast mode
 
@@ -533,24 +699,33 @@ Envelope v2 (`core/broadcast.h`): each game publishes once per tick (`PUBLISH`, 
 packs updates into `FRAME` datagrams stamped on the server clock and caches four display-state kinds (name, gear,
 carried cases, places — max `4 * 1100 B` per player in memory) distributed as `SHARE` (max 1144 B).
 
-| Invariant | Reason |
-|---|---|
-| Source of every `FRAME` entry and `SHARE` is the server's record of the sender address; `PUBLISH`/`STATE`/`FETCH` naming another ID are dropped (`spoofed`). | Prevents impersonation. |
-| Updates require strictly increasing sequence and timestamp within `[server_now - 2 s, server_now + 0.5 s]`. | Protects receiver interpolation on the server clock. |
-| Thinning: every update within `--broadcast-full` (30 m); beyond, at most one per `--broadcast-interval` (200 ms), teleports always sent; animation only within `--broadcast-animation` (50 m) with omitted one-frame pulses merged into the next sent sample. | Reduces crowd bandwidth without losing teleports or animation pulses. |
-| Packing: `FRAME`s stay within `--broadcast-budget` (256–1200 B; oversized single animation samples go alone `<= 1200 B`) and flush within `--broadcast-flush` (25 ms). | Fits MTU with bounded packing latency. |
-| State: strictly newer versions only; pushed on `ENTER` (both ways), on change to shown receivers, and on `FETCH` (from shown nearby peers only, max 1 reply per 250 ms per pair, including empty kinds). | Immediate gear/name display and bounded repair. |
-| Mode and build isolation: pairs and broadcast never see each other; different game/mod builds stay separate (or refused with reason 3 when `--broadcast-build` is set; `WELCOME` reports filtered count). | Receivers decode only matching wire builds. |
-| `HELLO` with `stream == 0` clears cached state for that player and re-pushes nearby players' state. | Clean state recovery on game restart. |
-| Shown-set enforcement: players receive `ENTER`/`LEAVE`, `FRAME`, `SHARE` and `FETCH` only for players in their selected shown set. | Crowds past `near_cap` cost receivers zero traffic. |
+- Source of every `FRAME` entry and `SHARE` is the server's record of the sender address; `PUBLISH`/`STATE`/`FETCH`
+  naming another ID are dropped (`spoofed`). Why: prevents impersonation.
+- Updates require strictly increasing sequence and timestamp within `[server_now - 2 s, server_now + 0.5 s]`. Why:
+  protects receiver interpolation on the server clock.
+- Thinning: every update within `--broadcast-full` (30 m); beyond, at most one per `--broadcast-interval` (200 ms),
+  teleports always sent; animation only within `--broadcast-animation` (50 m) with omitted one-frame pulses merged into
+  the next sent sample. Why: reduces crowd bandwidth without losing teleports or animation pulses.
+- Packing: `FRAME`s stay within `--broadcast-budget` (256–1200 B; oversized single animation samples go alone `<= 1200
+  B`) and flush within `--broadcast-flush` (25 ms). Why: fits MTU with bounded packing latency.
+- State: strictly newer versions only; pushed on `ENTER` (both ways), on change to shown receivers, and on `FETCH` (from
+  shown nearby peers only, max 1 reply per 250 ms per pair, including empty kinds). Why: immediate gear/name display and
+  bounded repair.
+- Mode and build isolation: pairs and broadcast never see each other; different game/mod builds stay separate (or
+  refused with reason 3 when `--broadcast-build` is set; `WELCOME` reports filtered count). Why: receivers decode only
+  matching wire builds.
+- `HELLO` with `stream == 0` clears cached state for that player and re-pushes nearby players' state. Why: clean state
+  recovery on game restart.
+- Shown-set enforcement: players receive `ENTER`/`LEAVE`, `FRAME`, `SHARE` and `FETCH` only for players in their
+  selected shown set. Why: crowds past `near_cap` cost receivers zero traffic.
 
 ### Near-cap selection and viewer choice
 
 Recomputed on every `HELLO` (2 Hz) and proximity change (`world/relay.cpp` `select`):
 
-1. **Viewer choice (`show_others`):** `everyone` (default), `friends` or `nobody`. Server record (`POST .../coop/friends`,
-   `identity=keys` only) overrides the game's `HELLO` byte 65. Controls only whom the player sees, not who sees them.
-   Under `identity=none`, no server friend list exists (`friends` shows nobody).
+1. **Viewer choice (`show_others`):** `everyone` (default), `friends` or `nobody`. Server record (`POST
+   .../coop/friends`, `identity=keys` only) overrides the game's `HELLO` byte 65. Controls only whom the player sees,
+   not who sees them. Under `identity=none`, no server friend list exists (`friends` shows nobody).
 2. **Priority:** friends first (including linked players matched by their home-server relay ID), then nearest by 3D
    distance, up to `--broadcast-near` (if set) or policy `near_cap` (`friends`/`solo`: 32, `public`: 16).
 3. **Hysteresis:** currently shown players count `--broadcast-near-margin` (10 m) closer to prevent flapping.
@@ -582,7 +757,8 @@ Envelope v2 types `17` (`MARK`) and `18` (`MARKED`):
 
 - Authenticated by sender address (`unknownSource`/`spoofed` dropped).
 - Logs `bugmark <N> from <16-hex relay_id> (<name>) at <utc_ms>`.
-- Forwards `MARKED` only to nearby local broadcast players who are shown the sender (never hidden, far, pairs or linked).
+- Forwards `MARKED` only to nearby local broadcast players who are shown the sender (never hidden, far, pairs or
+  linked).
 - Rate limit: 1 mark per 2 s and 30 per hour per player (resets on reconnect; `marksRefused` counts drops).
 - `RelayStats`: `marks`, `marksRefused`, `marksSent`.
 
@@ -592,16 +768,19 @@ Envelope v2 types `19` (`SIGNAL`) and `20` (`SIGNALLED`). Authenticated by sende
 Shared per-player rate limit (unless noted): **1 signal per 500 ms and 20 per minute** (`signalsRefused`). `RelayStats`:
 `signals`, `signalsRefused`, `signalsSent`, `races`.
 
-| Signal kind | Routing and server checks |
-|---|---|
-| Ping | Fans out to nearby broadcast players shown the sender; place must be `<= 300 m` from server's sender position. |
-| Like | Targeted to one nearby shown player within `50 m`; stamped with server's sender position. |
-| Quick chat (`kind 3`, `target 1..8`) | Fans out like a ping, stamped with server's sender position; shares signal rate limit. |
-| Rescue blood (`61 BloodGive`, `62 BloodGiven`) | Targeted like a like; offer requires `<= 8 m`, answer `<= 50 m`. |
-| Carrying player (`73..76`) | Targeted like a like; ask requires `<= 8 m`, answer/end/hold `<= 50 m`. |
-| Odradek scan (`kind 69`, `69..72` reserved) | Payload up to 32 marks (1072 B) forwarded unchanged under ping rules (`<= 300 m`, shown nearby, signal rate). Never routed as like; never sent across links. |
-| Race start (`111 RaceStart`, `112 RaceGo`) | `RaceStart` within `300 m` of sender, max 1 per 10 s; server replies `RaceGo` to sender and shown nearby players within `100 m`, never across links. Client-sent `RaceGo` refused. |
-| BT struggle assist (`125 PullFree`, `126 PullHelped`, `127 PullOrBlood`; `128..129` unused) | Targeted; `125` and `127` require `<= 8 m` (`RescueReachMetres`), `126` uses targeted answer reach (`50 m`); `127` allows blood fallback (`kind 62`). |
+- Ping: Fans out to nearby broadcast players shown the sender; place must be `<= 300 m` from server's sender position.
+- Like: Targeted to one nearby shown player within `50 m`; stamped with server's sender position.
+- Quick chat (`kind 3`, `target 1..8`): Fans out like a ping, stamped with server's sender position; shares signal rate
+  limit.
+- Rescue blood (`61 BloodGive`, `62 BloodGiven`): Targeted like a like; offer requires `<= 8 m`, answer `<= 50 m`.
+- Carrying player (`73..76`): Targeted like a like; ask requires `<= 8 m`, answer/end/hold `<= 50 m`.
+- Odradek scan (`kind 69`, `69..72` reserved): Payload up to 32 marks (1072 B) forwarded unchanged under ping rules (`<=
+  300 m`, shown nearby, signal rate). Never routed as like; never sent across links.
+- Race start (`111 RaceStart`, `112 RaceGo`): `RaceStart` within `300 m` of sender, max 1 per 10 s; server replies
+  `RaceGo` to sender and shown nearby players within `100 m`, never across links. Client-sent `RaceGo` refused.
+- BT struggle assist (`125 PullFree`, `126 PullHelped`, `127 PullOrBlood`; `128..129` unused): Targeted; `125` and `127`
+  require `<= 8 m` (`RescueReachMetres`), `126` uses targeted answer reach (`50 m`); `127` allows blood fallback (`kind
+  62`).
 
 ### MULE steering
 
@@ -647,15 +826,19 @@ Implemented in `world/link.h`, `world/link.cpp`, `world/link_events.h`, `world/l
 
 `POST /link/pull` with `Authorization: Link KEY`:
 
-| Invariant | Reason |
-|---|---|
-| Returns `404` if server has no links, key matches no link, or caller sends a game session token. | Separates link authority from players and strangers. |
-| Both `--link-export` and `--link-import` default to `none`. | Named links move nothing unless explicitly configured. |
-| Atomic whole-snapshot replacement: every page must be well-formed, from the same `server_id` and same world version, or the entire round aborts without changing state. | Prevents partial or torn imports. |
-| Strict validation (rejects unknown fields): max 4 KiB request, max 64 KiB object, max 500 objects / ~1 MiB per page, max 20000 objects per linked server. | Bounds CPU and memory. |
-| First round after restart pulls full set; idle rounds send one small check; full comparison runs every 10 minutes. | No persistent cursor needed; expires aged-out objects automatically. |
-| Pulls do not reset `--idle-exit`. | Prevents two idle linked servers keeping each other alive. |
-| Loop prevention: never import own `server_id`; never export back to `origin.server` or `origin.via`; transitive export requires `imported=yes` on both sides. | Eliminates loops across arbitrary topologies. |
+- Returns `404` if server has no links, key matches no link, or caller sends a game session token. Why: separates link
+  authority from players and strangers.
+- Both `--link-export` and `--link-import` default to `none`. Why: named links move nothing unless explicitly
+  configured.
+- Atomic whole-snapshot replacement: every page must be well-formed, from the same `server_id` and same world version,
+  or the entire round aborts without changing state. Why: prevents partial or torn imports.
+- Strict validation (rejects unknown fields): max 4 KiB request, max 64 KiB object, max 500 objects / ~1 MiB per page,
+  max 20000 objects per linked server. Why: bounds CPU and memory.
+- First round after restart pulls full set; idle rounds send one small check; full comparison runs every 10 minutes.
+  Why: no persistent cursor needed; expires aged-out objects automatically.
+- Pulls do not reset `--idle-exit`. Why: prevents two idle linked servers keeping each other alive.
+- Loop prevention: never import own `server_id`; never export back to `origin.server` or `origin.via`; transitive export
+  requires `imported=yes` on both sides. Why: eliminates loops across arbitrary topologies.
 
 ### HTTP world events pull (`/link/events`)
 
@@ -674,7 +857,8 @@ Implemented in `world/link.h`, `world/link.cpp`, `world/link_events.h`, `world/l
   (at least 15 s) clear all events from that link.
 - Authority: local events override linked events of the same `(kind, key)` except a linked `order` success (`2`)
   overrides a local start (`1`) and a higher `level` overrides a lower local one. An order party started on a linked
-  server stays owned there (local players may post `unit` and `success`, never `start` or `give-up` — `403 order-party`).
+  server stays owned there (local players may post `unit` and `success`, never `start` or `give-up` — `403
+  order-party`).
 
 ### UDP presence v3 (`--link-presence`)
 
@@ -724,14 +908,25 @@ zero). Uses broadcast kind `115` (`TRANSFER`) and presence kind `116` (`FIGHT`: 
 ## World file format and persistence
 
 `world.json` is written atomically (temp file + rename) after every persistent mutation. Current schema is **format 2**
-(pre-policy format-1 worlds load as `friends` with all objects shared; pre-policy `coop-world` binaries reject format 2).
+(pre-policy format-1 worlds load as `friends` with all objects shared; pre-policy `coop-world` binaries reject format
+2).
 
-| Persisted in `world.json` | Memory-only (reset on restart) |
-|---|---|
-| `server_id`, `name`, `owner`, `policy` (unknown settings cause older binaries to reject the file) | Active relay sessions, player positions/spots, broadcast display state (`SHARE`) |
-| `players` (ID, account, name, `member`, `banned`, choices, `friends`, `show_others`, `stats`, `colours`/relay ID, `picks`, active sign-in tickets, relay tokens, notice tokens) | World events (`mule`, `camp`, `gazer`, `rain`, `replay`, `bosslife`, `level`, `order`, `unit`, `wear`), linked-server events |
-| `objects` (payload, state, `kept` reason, `origin`/`home`, `collection`/`cost`, like counts & like history) | Text chat lines (last 200), map positions, map markers (`pins`), delivery board (`board`) |
-| `highway`, `highway_likes`, `missions` (lost cargo), `lockers`, `wasted`, `footpaths`, `cargo`, `vehicles`, `handovers` (with `dest`/`onto`), `supply`, `together`, `contracts`, `challenges`, `rankings`, `voidouts` | Travel state reports & cooldowns, browser dashboard tokens, HTTP rate-limit & nonce tables, active fights |
+Persisted in `world.json`:
+
+- `server_id`, `name`, `owner`, `policy` (unknown settings cause older binaries to reject the file).
+- `players`: ID, account, name, `member`, `banned`, choices, `friends`, `show_others`, `stats`, `colours`/relay ID,
+  `picks`, active sign-in tickets, relay tokens and notice tokens.
+- `objects`: payload, state, `kept` reason, `origin`/`home`, `collection`/`cost`, like counts and like history.
+- `highway`, `highway_likes`, `missions` (lost cargo), `lockers`, `wasted`, `footpaths`, `cargo`, `vehicles`,
+  `handovers` (with `dest`/`onto`), `supply`, `together`, `contracts`, `challenges`, `rankings`, `voidouts`.
+
+Memory-only (reset on restart):
+
+- Active relay sessions, player positions and spots, broadcast display state (`SHARE`).
+- World events (`mule`, `camp`, `gazer`, `rain`, `replay`, `bosslife`, `level`, `order`, `unit`, `wear`) and
+  linked-server events.
+- Text chat lines (last 200), map positions, map markers (`pins`), delivery board (`board`).
+- Travel state reports and cooldowns, browser dashboard tokens, HTTP rate-limit and nonce tables, active fights.
 
 **Compatibility notes:**
 

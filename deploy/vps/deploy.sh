@@ -73,6 +73,6 @@ Group invite for the testers (send it privately; whoever has it can join):
 
     $invite
 
-Testers: Join a friend, paste the invite, Join group (docs/TESTERS.md).
+Testers: Join a friend, paste the invite, Join group (docs/players/testers.md).
 Administration: deploy/vps/admin.sh $host status | players | kick ID | ban ID | rotate-key | ... (README.md here).
 EOF

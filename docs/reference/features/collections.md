@@ -70,10 +70,15 @@ objects list in state 4 `Fail` and did not build them; see [`mod/game_offsets.md
 To make imported structures build in the importer's own game as well as other players' games, each imported structure
 separates its server **owner** from the **told builder** reported to games (`world/world.cpp`):
 
-| Role | Identity | Used for |
-|---|---|---|
-| **Owner** | The importer (`creator` in `world.json`) | Per-player `limit`, 4000 hard cap, withdrawal, `mine`, offer, owner review, kick/ban/remove, like history, `per_builder` cap, friends-first ordering, OpenStrand link export. |
-| **Told builder** | Importer's **collection builder**: `collectionBuilderId = playerId(<player id> + "/collection")` (`zygo_` + 27 chars), deterministic per importer, never a real player ID | The `c` field in gateway answers (`findQpidObjects`, `getQpidObjects`, `createObject`, `updateObject`); `lookup` returns `"<Name> · collection"` with no account. |
+- **Owner**
+  - Identity: The importer (`creator` in `world.json`)
+  - Used for: Per-player `limit`, 4000 hard cap, withdrawal, `mine`, offer, owner review, kick/ban/remove, like history,
+    `per_builder` cap, friends-first ordering, OpenStrand link export.
+- **Told builder**
+  - Identity: Importer's **collection builder**: `collectionBuilderId = playerId(<player id> + "/collection")` (`zygo_`
+    + 27 chars), deterministic per importer, never a real player ID
+  - Used for: The `c` field in gateway answers (`findQpidObjects`, `getQpidObjects`, `createObject`, `updateObject`);
+    `lookup` returns `"<Name> · collection"` with no account.
 
 - Because the told builder is not the importer's own player ID, every game (including the importer's) receives imported
   structures in its other-players list and builds them via `build_received`.

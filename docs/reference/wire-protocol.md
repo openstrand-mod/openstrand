@@ -61,12 +61,12 @@ values (including health and stamina `255`). Receivers do not require ignored fi
 |---|---:|---|
 | 0 | 4 | Magic ASCII `DSP1` (`0x31505344`) |
 | 4 | 2 | Protocol version, exactly `1` |
-| 6 | 1 | Kind: `HELLO=1`, `HELLO_ACK=2`, `PRESENCE=3`, `PING=4`, `PONG=5`, `BYE=6`, `CARGO=7`, `CARGO_ACK=8`, `ENVIRONMENT=9` (optional), `ANIMATION=10` (optional, longer), `ENEMIES=11` (optional, longer) |
+| 6 | 1 | Kind, `1..11` (see [Packet kinds](#packet-kinds)) |
 | 7 | 1 | Sender role: `host=1`, `client=2`; peer must have the opposite role |
-| 8 | 2 | Datagram length: exactly `128` (`ANIMATION` and `ENEMIES`: `128` plus payload, at most `1252`); received length must match; checksum covers the whole datagram |
+| 8 | 2 | Datagram length (see [Packet kinds](#packet-kinds)); must match the received length |
 | 10 | 2 | Reserved zero |
 | 12 | 4 | Steam game build, exactly `13300582` |
-| 16 | 16 | Exact `ModBuild` source hash in `core/build_id.h` (adapters replace this on the wire with `WireBuild`) |
+| 16 | 16 | Exact `ModBuild` source hash in `core/build_id.h` (adapters send `WireBuild`) |
 | 32 | 8 | Nonzero shared session ID; must equal configured session |
 | 40 | 8 | Nonzero sender connection nonce |
 | 48 | 8 | Recipient nonce echo: `0` on `HELLO`, exact recipient nonce otherwise |
@@ -76,17 +76,35 @@ values (including health and stamina `255`). Receivers do not require ignored fi
 | 63 | 1 | Normalised animation phase, `0..255` mapping `0..1` inclusive |
 | 64 | 8 | Sender monotonic timestamp in milliseconds, `0..2^53` |
 | 72 | 12 | `x`, `y`, `z`: three signed `i32` centimetres, each `-10,000,000..10,000,000` |
-| 84 | 6 | `vx`, `vy`, `vz`: three signed `i16` centimetres/second, each `-10,000..10,000`; vector speed `<= 100.02 m/s` after quantisation |
+| 84 | 6 | `vx`, `vy`, `vz`: three signed `i16` cm/s, each `-10,000..10,000`; speed `<= 100.02 m/s` after quantisation |
 | 90 | 2 | Signed `i16` yaw, `-32767..32767` maps to `-pi..pi`; `-32768` rejected |
 | 92 | 1 | Normalised health, `0..255` |
 | 93 | 1 | Normalised stamina, `0..255` |
 | 94 | 1 | `BYE` reason: `0=normal`, `1=local shutdown`, `2=incompatible`, `3=adapter unavailable` |
 | 95 | 1 | Reserved zero |
-| 96 | 8 | `PING`/`PONG` `t0`: initiator send time, ms, `0..2^53` (overlaid on `HELLO`/`HELLO_ACK`, see below) |
+| 96 | 8 | `PING`/`PONG` `t0`: initiator send time, ms, `0..2^53` (`HELLO`/`HELLO_ACK`: see below) |
 | 104 | 8 | `PONG` `t1`: responder receive time, ms, `0..2^53` |
 | 112 | 8 | `PONG` `t2`: responder send time, ms, `0..2^53` |
 | 120 | 4 | FNV-1a 32-bit checksum over the whole datagram, treating bytes `120..123` as zero |
 | 124 | 4 | Reserved zero |
+
+### Packet kinds
+
+| Kind | Name | Length (bytes) |
+|---:|---|---|
+| 1 | `HELLO` | 128 |
+| 2 | `HELLO_ACK` | 128 |
+| 3 | `PRESENCE` | 128 |
+| 4 | `PING` | 128 |
+| 5 | `PONG` | 128 |
+| 6 | `BYE` | 128 |
+| 7 | `CARGO` | 128 |
+| 8 | `CARGO_ACK` | 128 |
+| 9 | `ENVIRONMENT` (optional) | 128 |
+| 10 | `ANIMATION` (optional) | 128 plus payload, at most 1,252 |
+| 11 | `ENEMIES` (optional) | 128 plus payload, at most 1,252 |
+
+The checksum covers the whole datagram, payload included.
 
 ### Value envelopes and flags
 
@@ -100,8 +118,8 @@ values (including health and stamina `255`). Receivers do not require ignored fi
   values outside the envelope are dropped, never silently clamped into a plausible remote pose.
 - **Health and stamina:** bounded bytes (`0..255`); mapping from game maxima is adapter work.
 - **State flags:** bit 0 sprinting, bit 1 crouching, bit 2 carrying cargo, bit 3 in vehicle, bit 4 in private room, bit
-  5 explicit teleport, bit 6 `ProgressMismatch` (see [Story-progress handshake extension](#story-progress-handshake-extension)).
-  Higher bits are invalid.
+  5 explicit teleport, bit 6 `ProgressMismatch` (see [Story-progress handshake
+  extension](#story-progress-handshake-extension)). Higher bits are invalid.
 - **Teleport and motion bounds:** the teleport flag authorises a position discontinuity. The first teleport is accepted,
   then at most one every 5 s by receiver time. An ordinary position delta cannot exceed
   `100 m/s * min(sender elapsed, 2 s) + 0.5 m`. The initial sample establishes a baseline. Teleport flags must mark
@@ -188,22 +206,27 @@ age, delay slew, `PONG`, environment and enemy rates) are ordered.
   detects accidental corruption only. **Protocol 1 is not authenticated:** an attacker who can spoof the accepted
   endpoint and learn or guess the session ID and nonces can forge checksums and build pins, impersonate a peer, move
   the visual body within the envelope (including one valid teleport per 5 s), consume CPU, send `BYE` or deny service.
-  Do not expose direct protocol 1 sockets to hostile networks without per-frame receive budgets and authenticated
-  transport.
+  Do not expose this transport on the internet. On hostile networks the adapter needs per-frame receive budgets and
+  authenticated transport.
 
 ## Cargo events
 
-Shared-world events in two-player play use `CARGO=7` and `CARGO_ACK=8` on the 128-byte layout after handshake, with the
+Shared-world events travel as `CARGO=7` and `CARGO_ACK=8` on the 128-byte layout after the handshake, with the
 standard session, nonce and build checks.
 
 | Field | `CARGO` (7) | `CARGO_ACK` (8) |
 |---|---|---|
 | `56` sequence | Event number `1, 2, 3...` per connection | Event number acknowledged |
-| `62` action | Event type (`1` cargo placed, `2` shared cargo taken, `3` structure built, `4` structure dismantled, `5` map ping at `position` with `t2` = ping id and `t0` = 0; adapters define additional types such as `6`, `7`, `10`, `16`, `24`) | Ignored |
+| `62` action | Event type (below) | Ignored |
 | `72` position, `90` yaw | World position and yaw in adapter axes | Ignored |
 | `96` `t0` | Cargo item hash, `0..2^32-1` | Ignored |
 | `104` `t1` | Nonzero sender event id, stable across reconnections, `< 2^53` | Ignored |
 | `112` `t2` | Shared object id (`< 2^53`; `0` = none) | Ignored |
+
+Event types: `1` cargo placed in the world; `2` shared cargo taken (the partner removes its copy); `3` structure
+built; `4` structure dismantled; `5` map ping, a marker at `position` with `t2` = the ping's id and `t0` = 0. Adapters
+define further types, such as `6`, `7`, `10`, `16` and `24`. The shared object id in `t2` is the same in both worlds,
+chosen by whoever placed the object.
 
 Delivery is reliable, ordered and at most once per connection. The sender retransmits the oldest unacknowledged event
 every 200 ms. The receiver accepts only the next expected sequence, acknowledges it, and re-acknowledges repeats of
@@ -250,8 +273,9 @@ dependency. Standard build, session, endpoint and handshake/nonce checks apply.
 - **Rates and expiry:** the host sends at most one sample per 30 s, including across reconnects (a lost sample waits
   for the next period). The client requires an established ping clock mapping, a timestamp within 2 s of mapped local
   time, a fresh sequence and a strictly advancing remote stamp. `latestEnvironment` expires after 2 s and resets on
-  disconnect. Environment samples never refresh liveness. No extrapolation is performed. A first sample sent before
-  clock anchoring may be rejected; allow the next period before diagnosing failure.
+  disconnect. Environment samples never refresh liveness. The adapter independently controls native-call eligibility
+  and keeps its own 30 s apply limit across reconnects. No extrapolation is performed. A first sample sent before clock
+  anchoring may be rejected; allow the next period before diagnosing failure.
 
 ## Optional animation samples
 
@@ -278,7 +302,7 @@ reserved zero), up to 1,252 bytes total (under a 1,280-byte path MTU):
   +/-100 m.
 - **Length:** datagram length must match the parsed structure exactly.
 
-Either side sends while connected and ungated, at most every 50 ms on change and every 500 ms unchanged
+Either side sends while connected and ungated, at most every 50 ms, and an unchanged sample at most every 500 ms
 (`sendAnimation` returns whether it sent so the caller knows when to reset `rose`). The stamp is the local pose sample
 time. Receivers require ping clock mapping, a stamp within 2 s of mapped local time, a fresh sequence and an advancing
 stamp, and buffer up to 64 samples. `takeAnimation` returns the sample due at the presence delay, OR-merging `rose`
@@ -341,29 +365,44 @@ Every datagram begins with an 8-byte little-endian header; reserved bytes must b
 | 6 | 1 | Type, `1..7` |
 | 7 | 1 | Reserved zero |
 
-| Type | Direction | Size (bytes) | Body after the 8-byte header |
+| Type | Direction | Size (bytes) | Purpose |
 |---|---|---:|---|
-| `HELLO` 1 | Player to server | 112 | `u64` player id (nonzero); `token[32]`; `u32` hello sequence; `u32` roster stream; `u32` roster ack; `u32` area; `u8` flags (`1` = position present); `reserved[3]`; `i32[3]` position (cm); `nickname[32]` |
-| `WELCOME` 2 | Server to player | 32 | `u64` player id; `u32` echoed `HELLO` sequence; `u32` roster stream; `u16` enter metres; `u16` leave metres; `u16` timeout seconds; `u16` nearby player count |
-| `REFUSED` 3 | Server to player | 24 | `u64` player id; `u32` echoed `HELLO` sequence; `u8` reason (`1` server full, `2` id in use at another address); `reserved[3]` |
-| `ROSTER` 4 | Server to player | 20 + events | `u32` roster stream; `u32` first event sequence; `u8` count (`1..24`); `reserved[3]`; `count` x (`u8` event `1=enter, 2=leave`, `u64` player id, `u8 n` `0..32`, `nickname[n]`) |
-| `DATA` 5 | Player to server | 16 + payload | `u64` destination player id; opaque payload `1..1252` bytes (one protocol 1 datagram) |
-| `RELAYED` 6 | Server to player | 16 + payload | `u64` source player id; opaque payload `1..1252` bytes |
-| `BYE` 7 | Player to server | 48 | `u64` player id; `token[32]` |
+| `HELLO` 1 | Player to server | 112 | Join, keep-alive, position, roster acknowledgement |
+| `WELCOME` 2 | Server to player | 32 | Answer to a `HELLO` |
+| `REFUSED` 3 | Server to player | 24 | Refusal of a `HELLO` |
+| `ROSTER` 4 | Server to player | 20 + events | Players entering and leaving |
+| `DATA` 5 | Player to server | 16 + payload | A protocol 1 datagram for another player |
+| `RELAYED` 6 | Server to player | 16 + payload | A protocol 1 datagram from another player |
+| `BYE` 7 | Player to server | 48 | Leaving |
+
+Bodies after the 8-byte header:
+
+- `HELLO`: `u64` player id (nonzero); `token[32]`; `u32` hello sequence; `u32` roster stream; `u32` roster ack; `u32`
+  area; `u8` flags (`1` = position present); `reserved[3]`; `i32[3]` position (cm); `nickname[32]`.
+- `WELCOME`: `u64` player id; `u32` echoed `HELLO` sequence; `u32` roster stream; `u16` enter metres; `u16` leave
+  metres; `u16` timeout seconds; `u16` nearby player count.
+- `REFUSED`: `u64` player id; `u32` echoed `HELLO` sequence; `u8` reason (`1` server full, `2` id in use at another
+  address); `reserved[3]`.
+- `ROSTER`: `u32` roster stream; `u32` first event sequence; `u8` count (`1..24`); `reserved[3]`; `count` x (`u8`
+  event `1=enter, 2=leave`, `u64` player id, `u8 n` `0..32`, `nickname[n]`).
+- `DATA`: `u64` destination player id; opaque payload `1..1252` bytes (one protocol 1 datagram).
+- `RELAYED`: `u64` source player id; opaque payload `1..1252` bytes.
+- `BYE`: `u64` player id; `token[32]`.
 
 ### Field rules and validation
 
-- **Token:** group secret (or relay token under player keys), 1..32 characters from `[A-Za-z0-9_-]`, zero-padded.
-  Travels unencrypted.
+- **Token:** group secret (or relay token under player keys), at most 32 characters from `[A-Za-z0-9_-]`,
+  zero-padded. Travels unencrypted: it keeps strangers who reach the address from joining, not someone who can read
+  the traffic.
 - **Position:** core `State` axes (metres, Y up), signed `i32` centimetres within +/-100 km. When flag bit 0 is clear,
   all three coordinates must be zero and the player is near nobody (loading or cutscene).
 - **Area:** `u32` map/area identifier defined by the adapter (`0` if none); players in different areas are never near.
 - **Nickname:** up to 32 bytes, no control bytes, zero-padded in `HELLO`; relayed verbatim in `ENTER`.
 - **Player ID:** nonzero 64-bit ID chosen by the adapter and stable for a session.
-- **Refusal rules:** `parse` rejects whole datagrams shorter than 8 or longer than 1,268 bytes, wrong magic/version/type,
-  nonzero reserved bytes, wrong fixed size, player ID `0`, position out of envelope or nonzero without flag, invalid
-  text bytes or nonzero trailing padding, empty/oversized payload, or `ROSTER` events not filling the exact length.
-  Encoders throw on the same violations.
+- **Refusal rules:** `parse` rejects whole datagrams shorter than 8 or longer than 1,268 bytes, wrong
+  magic/version/type, nonzero reserved bytes, wrong fixed size, player ID `0`, position out of envelope or nonzero
+  without flag, invalid text bytes or nonzero trailing padding, empty/oversized payload, or `ROSTER` events not filling
+  the exact length. Encoders throw on the same violations.
 - **MTU note:** the 16-byte relay wrapper brings a maximum 1,252-byte `ANIMATION` datagram to 1,268 bytes (1,296 bytes
   with IPv4/UDP headers), 16 bytes over a 1,280-byte path MTU.
 
@@ -400,28 +439,48 @@ changing visual state (name, gear, carried items, case placement) is cached by t
 `SHARE` messages. `ds::broadcast::Client` reuses protocol 1's encoder, decoder and sampler without instantiating `Core`.
 
 Envelope version 3 on the same UDP port is spoken only between relays of linked servers (`world/presence.h`;
-[server-api.md](server-api.md#udp-presence-v3---link-presence)); games never send or receive version 3 and see linked-server players as
-ordinary version 2 sources.
+[server-api.md](server-api.md#udp-presence-v3---link-presence)); games never send or receive version 3 and see
+linked-server players as ordinary version 2 sources.
 
 A player's `HELLO` selects version 1 or 2. The server isolates versions from each other and in broadcast mode groups
 only players with identical game build and mod wire identity (checked once in `HELLO`). All datagrams use the same
-8-byte header with version `2`, little-endian integers, zero reserved bytes, and a maximum length of 1,200 bytes (fitting
-within a 1,280-byte MTU with IPv4/UDP headers).
+8-byte header with version `2`, little-endian integers, zero reserved bytes, and a maximum length of 1,200 bytes
+(fitting within a 1,280-byte MTU with IPv4/UDP headers).
 
 ### Base message types (1..10)
 
-| Type | Direction | Size (bytes) | Body after the 8-byte header |
+| Type | Direction | Size (bytes) | Purpose |
 |---|---|---:|---|
-| `HELLO` 1 | Player to server | 140 | Bytes `8..111` as v1 `HELLO`, except byte `65` = visibility choice (`0` everyone, `1` friends, `2` nobody); `u32` game build; `u8[16]` mod build; `u64 t0` player clock (ms). Sent every 500 ms as keep-alive, position update and clock ping |
-| `WELCOME` 2 | Server to player | 76 | Bytes `8..31` as v1 `WELCOME`; `u64 t0` echoed; `u64` server time (ms); `u32[4]` versions of this player's state held by server (`0` = none); `u16` full-rate metres; `u16` animation metres; `u16` far interval ms; `u16` nearby players separated by another build or mode; `u16` `FRAME` budget; `reserved[2]` |
+| `HELLO` 1 | Player to server | 140 | Keep-alive, position and clock ping, every 500 ms |
+| `WELCOME` 2 | Server to player | 76 | Answer to a `HELLO`, with the server's time |
 | `REFUSED` 3 | Server to player | 24 | As v1; reason `1` server full, `2` id in use, `3` incompatible build |
 | `ROSTER` 4 | Server to player | 20 + events | As v1 |
-| `PUBLISH` 5 | Player to server | 32 + parts | `u64` player id; `u32` sequence; `u8` parts bitmask (`1` presence, `2` animation); `reserved`; `u16` animation bytes; `u64` stamp on server clock (ms); `presence[52]` (if bit 0); animation payload `1..1100` bytes (if bit 1) |
-| `FRAME` 6 | Server to player | 20 + entries | `u64` server time; `u8` count (`1..255`); `reserved[3]`; `count` entries of: `u64` source; `u32` sequence; `u64` stamp; `u8` parts; `reserved`; `u16` animation bytes; `u16` state generation; `reserved[2]`; `presence[52]` (if bit 0); animation payload (if bit 1) |
-| `STATE` 7 | Player to server | 24 + payload | `u64` player id; `u8` kind (`1` name, `2` gear, `3` carried, `4` places); `reserved`; `u16` bytes (`1..1100`); `u32` version (nonzero); payload |
-| `SHARE` 8 | Server to player | 44 + payload | `u64` source; `u8` kind; `reserved`; `u16` bytes; `u32` version; `u16` state generation; `reserved[2]`; `u32[4]` source's current versions for all four kinds; payload (`version 0` with 0 bytes = empty kind, in `FETCH` replies only) |
-| `FETCH` 9 | Player to server | 24 | `u64` player id; `u64` source (request all state kinds for `source`) |
+| `PUBLISH` 5 | Player to server | 32 + parts | The player's presence and animation |
+| `FRAME` 6 | Server to player | 20 + entries | Other players' presence and animation |
+| `STATE` 7 | Player to server | 24 + payload | One kind of the player's state |
+| `SHARE` 8 | Server to player | 44 + payload | One kind of another player's state |
+| `FETCH` 9 | Player to server | 24 | Request for another player's state |
 | `BYE` 10 | Player to server | 48 | As v1 |
+
+Bodies after the 8-byte header:
+
+- `HELLO`: bytes `8..111` as v1 `HELLO`, except byte `65` = visibility choice (`0` everyone, `1` friends, `2`
+  nobody); `u32` game build; `u8[16]` mod build; `u64 t0` player clock (ms).
+- `WELCOME`: bytes `8..31` as v1 `WELCOME`; `u64 t0` echoed; `u64` server time (ms); `u32[4]` versions of this
+  player's state held by server (`0` = none); `u16` full-rate metres; `u16` animation metres; `u16` far interval ms;
+  `u16` nearby players separated by another build or mode; `u16` `FRAME` budget; `reserved[2]`.
+- `PUBLISH`: `u64` player id; `u32` sequence; `u8` parts bitmask (`1` presence, `2` animation); `reserved`; `u16`
+  animation bytes; `u64` stamp on server clock (ms); `presence[52]` (if bit 0); animation payload `1..1100` bytes (if
+  bit 1).
+- `FRAME`: `u64` server time; `u8` count (`1..255`); `reserved[3]`; `count` entries of: `u64` source; `u32` sequence;
+  `u64` stamp; `u8` parts; `reserved`; `u16` animation bytes; `u16` state generation; `reserved[2]`; `presence[52]`
+  (if bit 0); animation payload (if bit 1).
+- `STATE`: `u64` player id; `u8` kind (`1` name, `2` gear, `3` carried, `4` places); `reserved`; `u16` bytes
+  (`1..1100`); `u32` version (nonzero); payload.
+- `SHARE`: `u64` source; `u8` kind; `reserved`; `u16` bytes; `u32` version; `u16` state generation; `reserved[2]`;
+  `u32[4]` source's current versions for all four kinds; payload. Version `0` with 0 bytes means the source holds
+  nothing of that kind (in `FETCH` replies only).
+- `FETCH`: `u64` player id; `u64` source (request all state kinds for `source`).
 
 - **`presence[52]`:** bytes `60..63` (flags, action, phase) and `72..119` (position, velocity, yaw, health, stamina,
   reason, reserved, vehicle block) of a protocol 1 `PRESENCE` frame. The receiver reconstructs the 128-byte frame and
@@ -429,8 +488,8 @@ within a 1,280-byte MTU with IPv4/UDP headers).
 - **Animation payload:** protocol 1's `encodeAnimationPayload`. The server validates shape (at most 32 bool bytes,
   `held` and `rose` present) and may widen bool bytes to merge pulses when downsampling distant players.
 - **State and generation:** each state kind carries a version incremented on change. The 16-bit `generation` counts all
-  accepted state changes across all four kinds for that source; `FRAME` entries and `SHARE` carry it so receivers
-  detect missed updates. Sequence (`u32`) and generation (`u16`) use serial-number comparison; timestamps stay `<= 2^53`.
+  accepted state changes across all four kinds for that source; `FRAME` entries and `SHARE` carry it so receivers detect
+  missed updates. Sequence (`u32`) and generation (`u16`) use serial-number comparison; timestamps stay `<= 2^53`.
 - **Visibility (`HELLO` byte 65):** `ClientConfig::show` (`show_others` in `mod.json`). The server's stored preference
   takes precedence; `0` matches older v2 clients, while older servers reject `1` or `2` as a nonzero reserved byte.
 - **Validation:** `parse` rejects whole datagrams outside `8..1200` bytes, bad magic/version/type, nonzero reserved
@@ -455,16 +514,16 @@ Socket-free, clock-free, single-threaded:
 - **Clock:** `HELLO` sends `t0`; matching `WELCOME` echoes `t0` and `serverTime`. Offset (`server - local`) is derived
   from the minimum RTT of the last 16 samples and slews at most 1% of elapsed time (`ClockSlew`). `serverNow(now)` is
   valid after the first `WELCOME`.
-- **Upstream:** `setLocal(state, available, gated, sampledAt, jumped)` and `offerAnimation(animation, now)` emit at
-  most one `PUBLISH` per tick (presence at 20 Hz on wire-visible change / 500 ms refresh; animation every 50 ms / 500 ms
+- **Upstream:** `setLocal(state, available, gated, sampledAt, jumped)` and `offerAnimation(animation, now)` emit at most
+  one `PUBLISH` per tick (presence at most 20 Hz on wire-visible change, 500 ms refresh; animation every 50 ms / 500 ms
   unchanged, merging pulses if superseded before sending; teleport flag once on the next presence `PUBLISH`). Nothing
   sends while offline or gated. Alone, the client publishes nothing unless `ClientConfig::soloPresence` is set (sends
   presence-only every 500 ms for server travel statistics, without animation). `setState(kind, bytes)` bumps version on
   change, sends immediately, and re-sends after any `WELCOME` whose stored version differs.
 - **Downstream:** roster behaves as in v1 (`takeEvents`, `nearby`). Entries from unrostered sources are dropped
   (`unknown`). Per source: enforces sequence/stamp order, stamp within 2 s of server clock, protocol 1 decoder, motion
-  bound (`100 m/s + 0.5 m`, rebasing after 1 s of continuous violation), and 5 s teleport cooldown. `render(source, now)`
-  interpolates on the server clock using a per-source adaptive delay: the 95th percentile arrival lateness plus
+  bound (`100 m/s + 0.5 m`, rebasing after 1 s of continuous violation), and 5 s teleport cooldown. `render(source,
+  now)` interpolates on the server clock using a per-source adaptive delay: the 95th percentile arrival lateness plus
   `DelayMarginMs`, or (when larger) the 95th percentile send interval (capped at 250 ms) plus 25 ms, clamped to
   `[delayMs, DelayMaxMs]`. `takeAnimation` returns the sample due at the same render time with merged pulses. `live`
   means a presence sample accepted within 3 s.
@@ -481,14 +540,28 @@ Types `11..16` carry fights with visitors ([fights.md](features/fights.md);
 of visitors join it. The server enforces owner-to-visitors state delivery and visitors-to-owner report delivery; the
 client re-checks both. Same 8-byte header, little endian, zero reserved bytes, max 1,200 bytes.
 
-| Type | Direction | Size (bytes) | Body after the 8-byte header |
+| Type | Direction | Size (bytes) | Purpose |
 |---|---|---:|---|
-| `FIGHT` 11 | Player to server | 44 | `u64` player id; `u32` fight id (nonzero); `u8` op (`1` open/keep, `2` close); `u8` kind (nonzero: `1` catcher fight, `110..114` story bosses); `u8` max visitors (`1..32`); `u8` handoff flag (`0` or `1`); `u16` radius metres (`1..1000`); `reserved[2]`; `i32[3]` place (cm, core axes, within 100 km); `u32` area |
-| `OFFER` 12 | Server to player | 44 | As `FIGHT`, with owner id first and current visitor count (`0..32`) in place of `op` |
-| `JOIN` 13 | Player to server | 32 | `u64` player id; `u64` owner; `u32` fight id; `u8` op (`1` join, `2` leave); `u8` takeover eligibility (`0` or `1`, byte 29); `reserved[2]` |
-| `STATUS` 14 | Server to player | 24 | `u64` owner; `u32` fight id; `u8` status (`1` Open, `2` Joined, `3` Full, `4` NoFight, `5` Far, `6` Busy, `7` Closed, `8` Gone, `9` Released, `10` Left, `11` Off); `u8` current visitor count; `reserved[2]` |
-| `POST` 15 | Player to server | 36 + payload | `u64` player id; `u64` owner; `u32` fight id; `u32` version (nonzero); `u16` bytes (`1..1100`); `reserved[2]`; payload |
-| `DELIVER` 16 | Server to player | 36 + payload | As `POST`, with server-verified `source` in place of player id |
+| `FIGHT` 11 | Player to server | 44 | Open, keep or close a fight |
+| `OFFER` 12 | Server to player | 44 | A fight the player may join |
+| `JOIN` 13 | Player to server | 32 | Join or leave a fight |
+| `STATUS` 14 | Server to player | 24 | The state of a fight or a visit |
+| `POST` 15 | Player to server | 36 + payload | The owner's state or a visitor's report |
+| `DELIVER` 16 | Server to player | 36 + payload | A `POST` passed on |
+
+Bodies after the 8-byte header:
+
+- `FIGHT`: `u64` player id; `u32` fight id (nonzero); `u8` op (`1` open/keep, `2` close); `u8` kind (nonzero: `1`
+  catcher fight, `110..114` story bosses); `u8` max visitors (`1..32`); `u8` handoff flag (`0` or `1`); `u16` radius
+  metres (`1..1000`); `reserved[2]`; `i32[3]` place (cm, core axes, within 100 km); `u32` area.
+- `OFFER`: as `FIGHT`, with owner id first and current visitor count (`0..32`) in place of `op`.
+- `JOIN`: `u64` player id; `u64` owner; `u32` fight id; `u8` op (`1` join, `2` leave); `u8` takeover eligibility (`0`
+  or `1`, byte 29); `reserved[2]`.
+- `STATUS`: `u64` owner; `u32` fight id; `u8` status (`1` Open, `2` Joined, `3` Full, `4` NoFight, `5` Far, `6` Busy,
+  `7` Closed, `8` Gone, `9` Released, `10` Left, `11` Off); `u8` current visitor count; `reserved[2]`.
+- `POST`: `u64` player id; `u64` owner (the owner himself for his state, the fight's owner for a visitor's report);
+  `u32` fight id; `u32` version (nonzero); `u16` bytes (`1..1100`); `reserved[2]`; payload.
+- `DELIVER`: as `POST`, with server-verified `source` in place of player id.
 
 Payloads belong to the mod (`mod/fights.h` for catcher fights, `mod/storyboss.h` for story bosses `110..114`) and are
 protected by the mod wire identity because the server offers fights only to matching builds.
@@ -550,10 +623,15 @@ Types `19` and `20` carry pings, likes, quick chat, blood rescue, player carryin
 ([pings.md](features/pings.md);
 [server-api.md](server-api.md#signals-pings-likes-quick-chat-rescue-carry-scans-races-struggle-assist)).
 
-| Type | Direction | Size (bytes) | Body after the 8-byte header |
-|---|---|---:|---|
-| `SIGNAL` 19 | Player to server | 44 (or 48 + 32*marks for kind 69) | `u64` player id; `u8` kind (see below); `reserved[3]`; `u32` serial (nonzero); `u64` target; `i32[3]` place (cm, core `State` axes, within 100 km) |
-| `SIGNALLED` 20 | Server to player | Same as `SIGNAL` | Same layout with server-verified `source` in place of player id (for likes and quick chat, `place` is the server's position for the sender) |
+| Type | Direction | Size (bytes) |
+|---|---|---|
+| `SIGNAL` 19 | Player to server | 44 (kind 69: 48 + 32 per mark) |
+| `SIGNALLED` 20 | Server to player | As `SIGNAL` |
+
+- `SIGNAL` body after the 8-byte header: `u64` player id; `u8` kind (see below); `reserved[3]`; `u32` serial
+  (nonzero); `u64` target; `i32[3]` place (cm, core `State` axes, within 100 km).
+- `SIGNALLED`: the same layout with server-verified `source` in place of player id. For likes and quick chat, `place`
+  is where the server has the sender.
 
 Supported `SIGNAL` kinds (unlisted numbers are refused by `signalKindKnown`):
 
@@ -563,12 +641,15 @@ Supported `SIGNAL` kinds (unlisted numbers are refused by `signalKindKnown`):
 | `2` | Like (targeted) | Liked player id (nonzero, not self) | `LikeReachMetres` (50 m) |
 | `3` | Quick chat (broadcast to nearby viewers) | Phrase `1..8` | Nearby viewers |
 | `61` | `BloodGive` (helper offer; `61..64` reserved) | Target player id (nonzero, not self) | `RescueReachMetres` (8 m) |
-| `62` | `BloodGiven` (answer; serial high byte = %, low 24 bits = offer serial) | Helper player id (nonzero, not self) | `LikeReachMetres` (50 m) |
+| `62` | `BloodGiven` (answer; see below) | Helper player id (nonzero, not self) | `LikeReachMetres` (50 m) |
 | `69` | Odradek scan (`69..72` reserved; carries tail below) | `0` | Nearby viewers |
 | `73` | `CarryAsk` (`73..76` reserved) | Target player id (nonzero, not self) | `CarryReachMetres` (8 m) |
 | `74` | `CarryAccept` | Carrier player id (nonzero, not self) | `LikeReachMetres` (50 m) |
-| `75` | `CarryEnd` (serial high byte = reason, low 24 bits = carry serial) | Other player id (nonzero, not self) | `LikeReachMetres` (50 m) |
+| `75` | `CarryEnd` (either side; see below) | Other player id (nonzero, not self) | `LikeReachMetres` (50 m) |
 | `76` | `CarryHold` (carrier heartbeat) | Carried player id (nonzero, not self) | `LikeReachMetres` (50 m) |
+
+In `BloodGiven` the serial's high byte is the share of blood given in percent and its low 24 bits are the offer's
+serial. In `CarryEnd` the serial's high byte is the reason and its low 24 bits are the carry's serial.
 
 Rate limit: at most one signal per `SignalEveryMs` (500 ms) and `SignalsPerMinute` (20) per minute across all signal
 kinds, enforced on both client (`signalsHeld`) and server. `takeSignals()` returns `SignalNews` (`source`, `name`,
@@ -586,21 +667,28 @@ signal rate limit; `takeScans()` delivers `ScanNews` (capped at `ScanNewsMax` = 
 
 ### MULEs in the same place
 
-Types `106` and `107` carry cell-based MULE positions in group play ([enemies.md](features/enemies.md#mules-in-the-same-place-in-group-play);
-[server-api.md](server-api.md#mule-steering)). Numbers `106..107`
-sit above the contiguous range (`typeKnown`; `TypeLast` stays on the contiguous range).
+Types `106` and `107` carry cell-based MULE positions in group play
+([enemies.md](features/enemies.md#mules-in-the-same-place-in-group-play); [server-api.md](server-api.md#mule-steering)).
+Numbers `106..107` sit above the contiguous range (`typeKnown`; `TypeLast` stays on the contiguous range).
 
-| Type | Direction | Size (bytes) | Body after the 8-byte header |
-|---|---|---:|---|
-| `STEER` 106 | Player to server | `24 + 12*g + 22*p` | `u64` player id; `u32` sequence; `u8 g` groups (`1..4`); `u8 p` poses (`0..12`); `reserved[2]`; `g` x (`i32` cell x, `i32` cell y, `u16` flat distance to cell centre in decimetres, `u8` poses in group, `reserved`); `p` x 22-byte poses as `ENEMIES` (`u56` key `1..2^52-1`, `i32[3]` cm game axes within 100 km, `i16` heading `pi / 32767`, `u8` flags `0..15`) |
-| `STEERED` 107 | Server to player | Same as `STEER` | Same layout with server-verified `source` in place of player id |
+| Type | Direction | Size (bytes) |
+|---|---|---|
+| `STEER` 106 | Player to server | `24 + 12*g + 22*p` |
+| `STEERED` 107 | Server to player | As `STEER` |
+
+- `STEER` body after the 8-byte header: `u64` player id; `u32` sequence; `u8 g` groups (`1..4`); `u8 p` poses
+  (`0..12`); `reserved[2]`; `g` x (`i32` cell x, `i32` cell y, `u16` the sender's flat distance to the cell centre in
+  decimetres, `u8` poses in group, `reserved`); then the poses group by group, `p` x 22 bytes as `ENEMIES` (`u56` key
+  `1..2^52-1`, `i32[3]` cm game axes within 100 km, `i16` heading `pi / 32767`, `u8` flags `0..15`).
+- `STEERED`: the same layout with server-verified `source` in place of player id.
 
 Cells must appear in strictly increasing `(x, y)` order within +/-100 km (`cell = floor(x / 128), floor(y / 128)` on
 game flat axes; core `State` axes are `(x, z, y)`). Keys must strictly increase within each group and appear at most
 once per datagram; group pose counts must sum to `p` (mutant `BCAST_WIRE_STEER`). Rate limit: at most one `STEER` per
 `SteerEveryMs` (400 ms) on client (`steersHeld`, mutant `BCAST_CLIENT_STEER_RATE`) and server. `takeSteers()` returns
-`SteerNews` (capped at `SteerNewsMax` = 32) from rostered sources only, never self (mutant `BCAST_CLIENT_STEER_STRANGER`).
-Datagram and byte counters are tracked in `steers`, `steerBytes`, `steered` and `steeredBytes`. Delivery is unreliable.
+`SteerNews` (capped at `SteerNewsMax` = 32) from rostered sources only, never self (mutant
+`BCAST_CLIENT_STEER_STRANGER`). Datagram and byte counters are tracked in `steers`, `steerBytes`, `steered` and
+`steeredBytes`. Delivery is unreliable.
 
 ## Tests, mutants and adapter requirements
 
@@ -610,20 +698,45 @@ Every protection in `core/` has a named mutant that must fail its test oracle (e
 never a crash or unrelated failure). Mutants are compiled only under `DS_TESTING` or explicit mutant macros; production
 headers expose no protection-disabling API.
 
-| Suite | Command | Coverage and mutants |
-|---|---|---|
-| Presence core | `make -C core test` (`tests/test.cpp`, `tests/run.py`) | Parser/clamp/boundary, lifecycle/clock/sampler, progress handshake, 500 seeded lossy sessions (20..150 ms delay, 10% loss, 5% dup, 3.5 s outage at t=6..9.5 s, 10,007..13,500 ms clock offset, compared against analytic trajectory at `now - 120 ms`: error `< 2 m`, p99 `< 0.8 m`, final `< sqrt(0.001) m`), 150,000 random + 150,000 checksum-valid mutated datagrams, reliable cargo fuzz. Named mutants cover version, range, teleport cooldown, duplicate rejection, interpolation delay, session, build, magic, checksum, reserved fields, nonce, timestamp, motion speed, floor snapping, extrapolation cap, staleness, provider gating, timeout, buffer bound, send rate, lengths, kinds, roles, handshake/PONG replay, local clamps/NaN, `clockOrder`, `cargoOnce`/`cargoOrder`/`cargoAck`, and progress readiness/refusal/policy/unknown/warning. |
-| Environment | `make -C core environment-test` | Roundtrip, reserved, range, authority, nonce, duplicate/reorder, age, disconnect, rate, 200 lossy sessions, 5 mutants. |
-| Animation | `make -C core animation-test` | Roundtrip, empty/full, length, oversize, checksum, reserved, range/NaN/order, delay, pulse-once, rates, joints, carts, 100 lossy sessions, 3 mutants (`animationRange`, `animationOrder`, `animationRose`). |
-| Enemies | `make -C core enemies-test` | Layout, role, ordering, freshness, staleness, rate, 200 lossy sessions, 6 mutants (`enemiesRange`, `enemiesRole`, `enemiesOrder`, `enemiesFresh`, `enemiesStale`, `enemiesRate`). |
-| Relay v1 | `make -C core relay-test` | Byte-for-byte layout, truncation/extension, bad fields, 40,000 damaged datagrams, `Client` state machine, 10 mutants (`RELAY_WIRE_VERSION`, `RELAY_WIRE_LENGTH`, `RELAY_WIRE_RANGE`, `RELAY_WIRE_TEXT`, `RELAY_WIRE_PAYLOAD`, `RELAY_CLIENT_SILENT`, `RELAY_CLIENT_STREAM`, `RELAY_CLIENT_ORDER`, `RELAY_CLIENT_STRANGER`, `RELAY_CLIENT_CLOCK`). |
-| Broadcast v2 | `make -C core broadcast-test` | Byte-for-byte layout, 40,000 damaged datagrams, `Client` clock/roster/state/interpolation/fights/marks/signals/scans/steers, 33 mutants (`BCAST_WIRE_*`, `BCAST_CLIENT_*`, `BCAST_STATS_ALONE`). |
-| Multi-peer | `mod/others_test.cpp` | Multi-player in-memory link with independent clocks, delay and loss, including an unchanged `Core` peer. |
+| Suite | Command | Mutants |
+|---|---|---:|
+| Presence core | `make -C core test` (`tests/test.cpp`, `tests/run.py`) | see below |
+| Environment | `make -C core environment-test` | 5 |
+| Animation | `make -C core animation-test` | 3 |
+| Enemies | `make -C core enemies-test` | 6 |
+| Relay v1 | `make -C core relay-test` | 10 |
+| Broadcast v2 | `make -C core broadcast-test` | 33 |
+| Multi-peer | `mod/others_test.cpp` | none |
+
+- **Presence core:** parser/clamp/boundary, lifecycle/clock/sampler, progress handshake, 500 seeded lossy sessions
+  (20..150 ms delay, 10% loss, 5% dup, 3.5 s outage at t=6..9.5 s, 10,007..13,500 ms clock offset, compared against
+  the analytic trajectory at `now - 120 ms`: error `< 2 m`, p99 `< 0.8 m`, final `< sqrt(0.001) m`), 150,000 random +
+  150,000 checksum-valid mutated datagrams, reliable cargo fuzz. Named mutants cover version, range, teleport
+  cooldown, duplicate rejection, interpolation delay, session, build, magic, checksum, reserved fields, nonce,
+  timestamp, motion speed, floor snapping, extrapolation cap, staleness, provider gating, timeout, buffer bound, send
+  rate, lengths, kinds, roles, handshake/PONG replay, local clamps/NaN, `clockOrder`,
+  `cargoOnce`/`cargoOrder`/`cargoAck`, and progress readiness/refusal/policy/unknown/warning.
+- **Environment:** roundtrip, reserved, range, authority, nonce, duplicate/reorder, age, disconnect, rate, 200 lossy
+  sessions.
+- **Animation:** roundtrip, empty/full, length, oversize, checksum, reserved, range/NaN/order, delay, pulse-once,
+  rates, joints, carts, 100 lossy sessions; mutants `animationRange`, `animationOrder`, `animationRose`.
+- **Enemies:** layout, role, ordering, freshness, staleness, rate, 200 lossy sessions; mutants `enemiesRange`,
+  `enemiesRole`, `enemiesOrder`, `enemiesFresh`, `enemiesStale`, `enemiesRate`.
+- **Relay v1:** byte-for-byte layout, truncation/extension, bad fields, 40,000 damaged datagrams, `Client` state
+  machine; mutants `RELAY_WIRE_VERSION`, `RELAY_WIRE_LENGTH`, `RELAY_WIRE_RANGE`, `RELAY_WIRE_TEXT`,
+  `RELAY_WIRE_PAYLOAD`, `RELAY_CLIENT_SILENT`, `RELAY_CLIENT_STREAM`, `RELAY_CLIENT_ORDER`, `RELAY_CLIENT_STRANGER`,
+  `RELAY_CLIENT_CLOCK`.
+- **Broadcast v2:** byte-for-byte layout, 40,000 damaged datagrams, `Client`
+  clock/roster/state/interpolation/fights/marks/signals/scans/steers; mutants `BCAST_WIRE_*`, `BCAST_CLIENT_*`,
+  `BCAST_STATS_ALONE`.
+- **Multi-peer:** multi-player in-memory link with independent clocks, delay and loss, including an unchanged `Core`
+  peer.
 
 ### Adapter integration checklist
 
 Any adapter integrating `core/` into a game process must satisfy these invariants (measured live results live in
-[docs/VERIFICATION.md](../VERIFICATION.md) and [docs/verification/launcher-proxy.md](../verification/launcher-proxy.md)):
+[docs/VERIFICATION.md](../VERIFICATION.md) and
+[docs/verification/launcher-proxy.md](../verification/launcher-proxy.md)):
 
 1. Verify the pinned executable build and isolation/save/network gates before enabling networking.
 2. Read only the real local player entity (not cameras or remote bodies), with generation/lifecycle checks, game-thread

@@ -53,7 +53,7 @@ try:
     a.communicate(timeout=30)
     # Stand-ins that replay a recording. The recording (the presence log of a game with record_animation): two seconds
     # walking along x at 2 m/s, two seconds standing, and an animation sample every 100 ms (one bool held, one float
-    # control; the payload layout is CORE.md's "Optional animation samples").
+    # control; the payload layout is docs/reference/wire-protocol.md, "Optional animation samples").
     def animation(k):return (bytes([1,1,0,1,40])+struct.pack('<f',.25+.01*k)+bytes([0,0,0])).hex()
     rows=[]
     for k in range(81):

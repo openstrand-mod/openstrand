@@ -26,15 +26,34 @@ a fight this game is offered (always, for now; a prompt later). The two-player s
 The two-player BT sharing (`share_enemies`, `bts.h`; [Shared MULEs, BTs, orders and roads](two-player-link.md#shared-mules-bts-orders-and-roads)) is symmetric: both
 games run their own fight and either one's news applies in the other's. With visitors only the owner's game decides.
 
-| Two players (`bts.h`) | Owner and visitors (`fights.h`) |
-|---|---|
-| A fight one is pulled into starts in the partner's game when he is within 300 m (`FightOn`, repeated while it runs) | The owner's fight is announced (kind, place, 300 m) and kept every second; the server offers it to the players of the same build within 300 m; a visitor who joins starts a fight in his own game with the catcher command (0) to show it: the shown copy |
-| One health bar: each game sends the percent its catcher lost; the other takes it off (`CatcherHurt`, never below the floor) | The owner sends each catcher's life (absolute, four times a second); a visitor takes his copy down to it, never up and never below the floor. A visitor sends the damage his own hits did, counted from the start of his visit; the owner takes off what is new, never below the floor. Nothing is counted twice: what the mod writes on a copy is never the visitor's damage, and a lost report is repaired by the next (every second) |
-| Either game's cleared area ends the other's fight with the cleared command (1) | Only the owner's cleared area ends the copies (command 1). A visitor whose hit killed his copy says so; the owner ends its fight with the area cleared only when its own catcher is at the floor too, else the claim is refused |
-| A gazer destroyed in either world is destroyed in the other (its record of dead gazers is saved) | A gazer a visitor destroys in his world is destroyed in the owner's. The owner's are never destroyed in a visitor's world: that record is saved and would change his world |
-| A fight lost here keeps the partner's fight news away for two minutes (`FightSync::resting`) | A visitor joins only from an offer, shows one copy a visit, and does not join a fight he left for 10 s; back in the same fight later, his counts go on from where they were, so the owner takes only what is new |
-| MULEs down, camp alarms, voidout craters, MULE positions (`enemies.h`, `voidout.h`, `enemy_poses.h`) | Not carried over: they are the world's, not the fight's |
-| Shared rain (`share_environment`, `weather.h`) makes the BT area active in both | Not carried over: the copy runs in the visitor's own weather (research below) |
+- Two players (`bts.h`): A fight one is pulled into starts in the partner's game when he is within 300 m (`FightOn`,
+  repeated while it runs)
+  - Owner and visitors (`fights.h`): The owner's fight is announced (kind, place, 300 m) and kept every second; the
+    server offers it to the players of the same build within 300 m; a visitor who joins starts a fight in his own game
+    with the catcher command (0) to show it: the shown copy
+- Two players (`bts.h`): One health bar: each game sends the percent its catcher lost; the other takes it off
+  (`CatcherHurt`, never below the floor)
+  - Owner and visitors (`fights.h`): The owner sends each catcher's life (absolute, four times a second); a visitor
+    takes his copy down to it, never up and never below the floor. A visitor sends the damage his own hits did, counted
+    from the start of his visit; the owner takes off what is new, never below the floor. Nothing is counted twice: what
+    the mod writes on a copy is never the visitor's damage, and a lost report is repaired by the next (every second)
+- Two players (`bts.h`): Either game's cleared area ends the other's fight with the cleared command (1)
+  - Owner and visitors (`fights.h`): Only the owner's cleared area ends the copies (command 1). A visitor whose hit
+    killed his copy says so; the owner ends its fight with the area cleared only when its own catcher is at the floor
+    too, else the claim is refused
+- Two players (`bts.h`): A gazer destroyed in either world is destroyed in the other (its record of dead gazers is
+  saved)
+  - Owner and visitors (`fights.h`): A gazer a visitor destroys in his world is destroyed in the owner's. The owner's
+    are never destroyed in a visitor's world: that record is saved and would change his world
+- Two players (`bts.h`): A fight lost here keeps the partner's fight news away for two minutes (`FightSync::resting`)
+  - Owner and visitors (`fights.h`): A visitor joins only from an offer, shows one copy a visit, and does not join a
+    fight he left for 10 s; back in the same fight later, his counts go on from where they were, so the owner takes only
+    what is new
+- Two players (`bts.h`): MULEs down, camp alarms, voidout craters, MULE positions (`enemies.h`, `voidout.h`,
+  `enemy_poses.h`)
+  - Owner and visitors (`fights.h`): Not carried over: they are the world's, not the fight's
+- Two players (`bts.h`): Shared rain (`share_environment`, `weather.h`) makes the BT area active in both
+  - Owner and visitors (`fights.h`): Not carried over: the copy runs in the visitor's own weather (research below)
 
 ### Who decides, what a visitor shows and sends
 

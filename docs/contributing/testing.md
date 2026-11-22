@@ -81,16 +81,37 @@ module until process exit. There is no automatic rollback or second initializati
 
 Lifetime audit and current limits:
 
-| State/owner | Treatment |
-|---|---|
-| Proxy IAT hooks, observer, network/save policies, crash recorder, forwarding stubs | Stay in the process-lifetime proxy. Their mod-facing tick/frame and both pad call sites use a drained API lease. The proxy itself is never unloaded. |
-| Runtime, Core, transport, receive/reliable queues, progress caches, addresses, dispatch gate | Destroyed and rebuilt; shutdown disconnects, joins worker/ticker and closes sockets. Config/player identity stays unchanged; connection nonces and protocol state start fresh. Native relay rejoin remains blocked because `others` requires the unsupported puppet profile. |
-| Discovery and background signature jobs, HTTP readers/couriers, futures | All joined/reset before the sampler, logs and Winsock are released. This includes server-world, live-build, cargo, hand-over, map, roster map, delivery board, enemy and delivery workers as well as the original shutdown list. Reads can delay shutdown until their existing timeouts expire. |
-| DLL globals/statics: pad player, controls, UI/chat/spectate flags, run stamp, TLS error strings, random generators, API caches | Recreated by the new image. Shutdown stops the pad and clears held UI flags. Per-generation log/command stamps (`<process>-r<N>`) avoid exclusive-log collisions and reject old scripted commands. Recreate scripts with the new stamp. Reload requires idle pad input and a drained raw-input release queue; only then does the proxy reset its pointer, movement and wheel-step counters. |
-| Map/HUD boards and hooks; server-world filter/save hooks; replay hooks; repguard/reptrace; online body detours and URL buffer; received/free-build/social patches | Process-lifetime state with no safe native uninstall/drain API. Entire native puppet/online profiles refused; no attempt to unload these hooks or free their boards/buffers. The legacy `mod_shutdown` alone does **not** make these profiles unloadable. |
-| Sam probe, resident double, own/group/crowd bodies, name labels, gear mirrors, carried meshes, vehicle/carrier displays, markers | Fake-world reload shutdown releases labels/meshes/gear before bodies, returns the resident double, removes own and group bodies, clears displays and markers, and cancels the probe. Native puppet profiles remain refused: queued engine removals, animation networks, rep callbacks and vehicle pool allocations still need a proven completion boundary. Fake cleanup does not establish that boundary. |
-| Real cargo/structures/signs/parked vehicles, construction requests, server-only save filtering, fights/replays, carried/riding holds, cameras and common dialogue | Native features that can own these require the refused puppet/online profiles. `test_mode`, automatic load/move and environment sharing are also refused. No adoption/reconstruction of their ownership is implemented. |
-| Saved game/server state, identity/config and source DLL | Kept outside the replaceable DLL. No reset of save or server state. This implementation does not change rules for writes to either. |
+- Proxy IAT hooks, observer, network/save policies, crash recorder, forwarding stubs: Stay in the process-lifetime
+  proxy. Their mod-facing tick/frame and both pad call sites use a drained API lease. The proxy itself is never
+  unloaded.
+- Runtime, Core, transport, receive/reliable queues, progress caches, addresses, dispatch gate: Destroyed and rebuilt;
+  shutdown disconnects, joins worker/ticker and closes sockets. Config/player identity stays unchanged; connection
+  nonces and protocol state start fresh. Native relay rejoin remains blocked because `others` requires the unsupported
+  puppet profile.
+- Discovery and background signature jobs, HTTP readers/couriers, futures: All joined/reset before the sampler, logs and
+  Winsock are released. This includes server-world, live-build, cargo, hand-over, map, roster map, delivery board, enemy
+  and delivery workers as well as the original shutdown list. Reads can delay shutdown until their existing timeouts
+  expire.
+- DLL globals/statics: pad player, controls, UI/chat/spectate flags, run stamp, TLS error strings, random generators,
+  API caches: Recreated by the new image. Shutdown stops the pad and clears held UI flags. Per-generation log/command
+  stamps (`<process>-r<N>`) avoid exclusive-log collisions and reject old scripted commands. Recreate scripts with the
+  new stamp. Reload requires idle pad input and a drained raw-input release queue; only then does the proxy reset its
+  pointer, movement and wheel-step counters.
+- Map/HUD boards and hooks; server-world filter/save hooks; replay hooks; repguard/reptrace; online body detours and URL
+  buffer; received/free-build/social patches: Process-lifetime state with no safe native uninstall/drain API. Entire
+  native puppet/online profiles refused; no attempt to unload these hooks or free their boards/buffers. The legacy
+  `mod_shutdown` alone does **not** make these profiles unloadable.
+- Sam probe, resident double, own/group/crowd bodies, name labels, gear mirrors, carried meshes, vehicle/carrier
+  displays, markers: Fake-world reload shutdown releases labels/meshes/gear before bodies, returns the resident double,
+  removes own and group bodies, clears displays and markers, and cancels the probe. Native puppet profiles remain
+  refused: queued engine removals, animation networks, rep callbacks and vehicle pool allocations still need a proven
+  completion boundary. Fake cleanup does not establish that boundary.
+- Real cargo/structures/signs/parked vehicles, construction requests, server-only save filtering, fights/replays,
+  carried/riding holds, cameras and common dialogue: Native features that can own these require the refused
+  puppet/online profiles. `test_mode`, automatic load/move and environment sharing are also refused. No
+  adoption/reconstruction of their ownership is implemented.
+- Saved game/server state, identity/config and source DLL: Kept outside the replaceable DLL. No reset of save or server
+  state. This implementation does not change rules for writes to either.
 
 Game-free checks use a fake loader for two successful reloads, exact shutdown/unload/init ordering, failed stage,
 shutdown, unload and init, duplicate requests, process stamps, default-off/release/network gates and concurrent API

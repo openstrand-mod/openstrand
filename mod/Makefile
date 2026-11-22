@@ -553,7 +553,7 @@ build/coop-partner: environment.cpp environment.h partner.cpp partner_logic.cpp 
 	$(CXX) $(FLAGS) partner.cpp partner_logic.cpp environment.cpp structures.cpp carry_visual.cpp signals.cpp discovery.cpp ../core/core.cpp -o $@
 build/coop-partner.exe: environment.cpp environment.h partner.cpp partner_logic.cpp partner.h identity.h structures.cpp structures.h carry_visual.cpp carry_visual.h signals.cpp signals.h discovery.cpp ../core/core.cpp ../core/core.h | build
 	$(MINGW) $(WINFLAGS) partner.cpp partner_logic.cpp environment.cpp structures.cpp carry_visual.cpp signals.cpp discovery.cpp ../core/core.cpp -o $@ -lws2_32 -lbcrypt
-# coop-swarm: many stand-in players for one relay (swarm.cpp; world/README.md, "The relay").
+# coop-swarm: many stand-in players for one relay (swarm.cpp; docs/reference/server-api.md, "Pairs mode").
 # Broadcast mode (--mode broadcast): the broadcast client, and the name posted as the mod posts it (crowd.h, nametag.cpp).
 SWARM_SRC = swarm.cpp partner_logic.cpp nametag.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp
 SWARM = $(SWARM_SRC) partner.h identity.h crowd.h nametag.h groupsignals.h signals.h notice.h ../core/core.h ../core/relay.h ../core/broadcast.h ../core/broadcast_client.h
@@ -569,7 +569,8 @@ build/wire-test: wire_test.cpp rewards.cpp rewards.h signals.cpp signals.h order
 	$(CXX) $(FLAGS) wire_test.cpp rewards.cpp signals.cpp orderload.cpp cargo.cpp discovery.cpp ../core/core.cpp -o $@
 build/rewards-test: rewards_test.cpp rewards.cpp rewards.h discovery.cpp ../core/core.cpp ../core/core.h | build
 	$(CXX) $(FLAGS) rewards_test.cpp rewards.cpp discovery.cpp ../core/core.cpp -o $@
-# Route challenges (route.h, docs/ROUTES.md): the core, the string's fuzzed parser, the track, and a mutant for every check.
+# Route challenges (route.h, docs/reference/features/route-challenges.md): the core, the string's fuzzed parser, the
+# track, and a mutant for every check.
 ROUTE_MUTANTS = ROUTE_CASES ROUTE_CORNER ROUTE_CRC ROUTE_DUPLICATE ROUTE_FLAT ROUTE_FOOT ROUTE_GRACE ROUTE_GRACE_RESET ROUTE_JUMP ROUTE_NAME ROUTE_PADDING ROUTE_POINTS ROUTE_PROGRESS ROUTE_RANGE ROUTE_REACH ROUTE_READY ROUTE_RECORD_STEP ROUTE_SIMPLIFY ROUTE_SPEED ROUTE_START_CASES ROUTE_TELEPORT_FLAG ROUTE_TIME ROUTE_TRACK_CLAIM ROUTE_TRACK_ROUTE ROUTE_TRAILING ROUTE_VARINT ROUTE_VEHICLE ROUTE_WINDOW ROUTE_ZONES ROUTE_HOLD ROUTE_TOGETHER_CLAIM
 build/route-test: route_test.cpp route.cpp route.h | build
 	$(CXX) $(FLAGS) route_test.cpp route.cpp -o $@
@@ -815,7 +816,8 @@ photo-mode-test: build/photo-mode-test
 test: photo-mode-test
 .PHONY: photo-mode-test
 
-# TEST-ONLY fast-timers mode (../docs/FAST-TIMERS.md): default off, shrinks mod timers when enabled, refused in COOP_RELEASE.
+# TEST-ONLY fast-timers mode (../docs/reference/fast-timers.md): default off, shrinks mod timers when enabled, refused
+# in COOP_RELEASE.
 FAST_TIMERS_SRC = fast_timers_test.cpp config.cpp strand_notices.cpp lostcargo.cpp serverworld.cpp chat.cpp serverinfo.cpp playerstats.cpp dialog.cpp mapicons.cpp colours.cpp board.cpp groupmarkers.cpp marker.cpp groupfootpaths.cpp groupevents.cpp groupcargo.cpp groupsigns.cpp livebuild.cpp parked.cpp handover.cpp vehicleload.cpp together.cpp online.cpp offer_strand.cpp own_strand.cpp received.cpp structures.cpp groupwear.cpp groupsupply.cpp groupweather.cpp weather.cpp environment.cpp groupmules.cpp enemy_poses.cpp enemies.cpp fights.cpp bts.cpp storyboss.cpp ui.cpp groupreplay.cpp grouporders.cpp orders.cpp groupscan.cpp groupsignals.cpp signals.cpp rescue.cpp carryplayer.cpp testmode.cpp roster.cpp notice.cpp nametag.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp
 build/fast-timers-test: $(FAST_TIMERS_SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) $(FAST_TIMERS_SRC) -o $@

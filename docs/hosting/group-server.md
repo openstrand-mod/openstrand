@@ -59,15 +59,29 @@ coop-world --port 8089 [--bind 127.0.0.1] [--data world.json] [--prefix SECRET]
 |---|---|---|
 | `--port N` | required | TCP port for the HTTP strand server and API. |
 | `--bind ADDRESS` | `127.0.0.1` | IPv4 address to listen on. Set to the address other PCs reach, or `0.0.0.0`. |
-| `--data FILE` | none | Path to the world file (`world.json`), written atomically (temp file and rename) after every change. Without it, nothing persists across restarts. |
-| `--prefix SECRET` | none | Secret first URL path segment. Requests without it receive 404 and change nothing. Always set one when binding beyond loopback: the server does not verify Steam tickets, so the prefix gates access. |
-| `--idle-exit SECONDS` | off | Exit after this many seconds with no game, dashboard or relay activity. Linked-server pulls do not reset the timer. |
+| `--data FILE` | none | The world file; without it nothing persists across restarts. |
+| `--prefix SECRET` | none | Secret first URL path segment; see below. |
+| `--idle-exit SECONDS` | off | Exit after this many seconds without activity; see below. |
 | `--log FILE` | none | Write event and relay lines to `FILE`. |
-| `--trace FILE` | none | Write every HTTP call and body for debugging. Bodies can contain Steam friend IDs; keep this file private. Sign-in tickets (`/t/`), Steam tickets, ticket/token responses and header tokens are never written. |
-| `--owner KEY` | none | Owner's Ed25519 public key (64 hex digits). Saved with the world; starting with another key replaces it. Signed calls from this key administer the running server. |
-| `--name TEXT` | none | Display name shown on linked servers (`Name · Home`): 1–12 characters, at most 16 bytes UTF-8, no control characters or leading/trailing spaces. Saved with the world; set on a stopped world with `coop-world policy --data world.json --name TEXT`. |
+| `--trace FILE` | none | Write every HTTP call and body, for debugging; see below. |
+| `--owner KEY` | none | Owner's Ed25519 public key (64 hex digits); see below. |
+| `--name TEXT` | none | Display name shown on linked servers (`Name · Home`); see below. |
 | `--max-log-mb N` | `200` | Startup pruning budget for session logs (5–2000 MB). |
-| `--test-fast-timers` | off | Test-only mode that shrinks polling hints, cooldowns, heartbeats and link intervals. Refused in `COOP_RELEASE` builds ([fast timers](../reference/fast-timers.md)). |
+| `--test-fast-timers` | off | Test only; refused in `COOP_RELEASE` builds; see below. |
+
+- **`--data`:** the world file (`world.json`) is written atomically (temporary file, then rename) after every change.
+- **`--prefix`:** requests without it receive 404 and change nothing. Always set one when binding beyond loopback:
+  the server does not verify Steam tickets, so the prefix gates access.
+- **`--idle-exit`:** games, dashboard requests and players on the relay count as activity. A linked server asking
+  does not.
+- **`--trace`:** bodies can contain Steam friend IDs; keep this file private. Sign-in tickets (`/t/`), Steam tickets,
+  ticket and token responses and header tokens are never written.
+- **`--owner`:** saved with the world; starting with another key replaces it. Signed calls from this key administer
+  the running server.
+- **`--name`:** 1–12 characters, at most 16 bytes of UTF-8, no control characters, no space at either end. Saved with
+  the world; set it on a stopped world with `coop-world policy --data world.json --name TEXT`.
+- **`--test-fast-timers`:** shrinks polling hints, rate windows, cooldowns, relay heartbeats and link intervals for
+  automated smokes ([fast timers](../reference/fast-timers.md)).
 
 Per-address limits (`--max-connections`, `--ip-*`, `--request-seconds`) are documented in
 [Hosting on a rented Linux server](rented-server.md#limits-per-address). Policy flags (`--policy`, `--policy-set`) are
@@ -91,21 +105,28 @@ coop-world --port 8089 --relay-port 8090 [--relay-key TEXT]
 | Option | Default | Effect |
 |---|---|---|
 | `--relay-port N` | off | UDP port for the relay (IPv4 only). |
-| `--relay-key TEXT` | `--prefix` | Group secret (at most 32 letters, digits, `-`, `_`). Under `identity=keys`, players send a per-player relay token in this field instead of the group key. |
+| `--relay-key TEXT` | `--prefix` | Group secret (at most 32 letters, digits, `-`, `_`); see below. |
 | `--relay-enter M` / `--relay-leave M` | `150` / `200` | Straight-line metres in the same area to become near and to stop being near. |
 | `--relay-timeout S` | `10` | Seconds without a `HELLO` before a player times out. |
 | `--relay-players N` | `1024` | Maximum concurrent players on the relay (up to 1024). |
 | `--relay-rate N` | `200` | Maximum datagrams per second per nearby peer in pairs mode (1 s burst). |
 | `--broadcast-full M` | `30` | Distance (0–65535 m) within which every broadcast update is forwarded. |
-| `--broadcast-interval MS` | `200` | Minimum interval (0–5000 ms) between forwarded updates beyond `--broadcast-full`. Teleports always forward; `0` forwards every update. |
+| `--broadcast-interval MS` | `200` | Minimum interval (0–5000 ms) between updates beyond `--broadcast-full`. |
 | `--broadcast-animation M` | `50` | Distance (0–65535 m) within which animation samples are forwarded. |
 | `--broadcast-budget B` | `1200` | Maximum bytes per packed `FRAME` (256–1200). |
 | `--broadcast-flush MS` | `25` | Maximum wait (0–200 ms) to pack updates into one `FRAME`. |
 | `--broadcast-rate N` | `100` | Maximum datagrams per second from a broadcast player (10–100000; 1 s burst). |
-| `--broadcast-build GAME:HEX` | none | Pin decimal game build and 32-hex-digit mod wire identity. Other builds are refused (`REFUSED` reason 3). |
-| `--broadcast-near N` | policy `near_cap` | Cap (0–1024) on nearby players shown to each broadcast player (`0` = no cap). Overrides policy `near_cap`. |
-| `--broadcast-near-margin M` | `10` | Hysteresis in metres (0–1000) before a closer unseen player replaces a shown one. |
+| `--broadcast-build GAME:HEX` | none | Pin the game build and mod wire identity; see below. |
+| `--broadcast-near N` | policy `near_cap` | Cap (0–1024) on nearby players shown to each player; `0` = no cap. |
+| `--broadcast-near-margin M` | `10` | Metres (0–1000) a closer unseen player must gain to replace a shown one. |
 | `--fight-visitors N` | `9` | Maximum visitors per shared catcher or boss fight (0–32; `0` disables fights). |
+
+- **`--relay-key`:** under `identity=keys` the group key is not accepted; players send a per-player relay token in
+  this field instead.
+- **`--broadcast-interval`:** teleports are always forwarded; `0` forwards every update.
+- **`--broadcast-build`:** the decimal game build and the 32 hex digits of the mod's wire identity. Broadcast players
+  of another build are refused (`REFUSED` reason 3). Without it, players of different builds are only kept apart.
+- **`--broadcast-near`:** overrides the policy's `near_cap`.
 
 Exact wire envelopes and server invariants are in [Server API and relay reference](../reference/server-api.md#relay-udp-protocol).
 
