@@ -363,6 +363,22 @@ int main(){
         w.put<uint64_t>(Fact,Image+0x1234);CHECK(!sceneFact(s,Image,cmd("scenefact "+m+" 1"),api,log())&&sets==2);   // not a BooleanFact
         w.put<uint64_t>(Fact,Image+BooleanFactVtable);w.put<uint64_t>(Mission,Image+0x4321);
         CHECK(!sceneFact(s,Image,cmd("scenefact "+m+" 1"),api,log())&&sets==2);}   // not a mission scene resource
+    {   // missioncheck: each condition of 0x33b0bc0 read apart, the game's own answer beside them, nothing started.
+        auto c=cmd("missioncheck 289");CHECK(c.verb==Verb::MissionCheck&&c.address==289&&c.mode==0);CHECK(cmd("missioncheck 298 1").mode==1);
+        for(const char* bad:{"missioncheck","missioncheck x","missioncheck 1 2","missioncheck 1 0 0","missioncheck 99999999"})CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));
+        World w;auto s=w.sampler();const uint64_t Sys=Heap+0x19000,Rec=Heap+0x19400,Res=Heap+0x19800,Ver=Heap+0x19c00,VerX=Heap+0x19e00;
+        w.put<uint64_t>(Image+MissionSystemSlot,Sys);w.put<uint64_t>(Rec,Res);w.put<uint64_t>(Rec+8,Ver);w.put<uint64_t>(Ver+0x10,VerX);w.put<uint16_t>(VerX+0x2c,1);
+        w.put<uint8_t>(Res+0x46,1);w.put<uint16_t>(Res+0x44,0);w.put<uint8_t>(Res+0x48,3);w.put<uint32_t>(Res+0x74,0);   // kind 1, no flag bit
+        bool busy=false,game=false;int starts=0;MissionApi api;api.lookup=[&](uint32_t id){return id==289?Rec:0;};
+        api.canStart=[&](uint32_t,bool){++starts;return game;};api.busy=[&](uint32_t){return busy;};
+        auto v=missionCheck(s,Image,cmd("missioncheck 289"),api,log());
+        CHECK(v.found&&v.kind==1&&v.kindGated&&!v.allowed&&v.version&&!v.busy&&!v.canStart&&starts==1);   // the flags rule refuses
+        w.put<uint32_t>(Res+0x74,1u<<12);v=missionCheck(s,Image,cmd("missioncheck 289"),api,log());CHECK(v.allowed);   // bit 12 allows
+        w.put<uint32_t>(Res+0x74,0);w.put<uint8_t>(Res+0x48,0);v=missionCheck(s,Image,cmd("missioncheck 289 1"),api,log());CHECK(v.allowed&&!v.kindGated);   // with the flag: bit 0
+        w.put<uint8_t>(Res+0x46,4);w.put<uint8_t>(Res+0x48,5);v=missionCheck(s,Image,cmd("missioncheck 289"),api,log());CHECK(v.allowed&&!v.kindGated);   // kind >= 2, +0x44 not 4
+        w.put<uint16_t>(Res+0x44,4);v=missionCheck(s,Image,cmd("missioncheck 289"),api,log());CHECK(!v.allowed);
+        w.put<uint16_t>(VerX+0x2c,2);busy=true;v=missionCheck(s,Image,cmd("missioncheck 289"),api,log());CHECK(!v.version&&v.busy&&v.versionValue==2);
+        v=missionCheck(s,Image,cmd("missioncheck 7"),api,log());CHECK(!v.found);}
     if(failures){std::fprintf(stderr,"%d spawners check(s) failed\n",failures);return 1;}
     std::puts("spawners tests passed");
     return 0;

@@ -72,6 +72,11 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         c.verb=Verb::CatcherKeep;if(w.size()>1)return std::nullopt;
         if(w.size()==1){auto t=whole(w[0],255);if(!t||!typeOk(*t))return std::nullopt;c.type=uint8_t(*t);}
         return c;}
+    if(verb==MissionCheck){
+        c.verb=Verb::MissionCheck;if(w.empty()||w.size()>2)return std::nullopt;
+        auto id=whole(w[0],0xffffff);if(!id)return std::nullopt;c.address=*id;
+        if(w.size()==2){auto f=whole(w[1],1);if(!f)return std::nullopt;c.mode=*f;}
+        return c;}
     if(verb==SceneFact){
         c.verb=Verb::SceneFact;if(w.size()!=2)return std::nullopt;
         const std::string& a=w[0];
@@ -526,6 +531,35 @@ bool sceneFact(const discovery::Sampler& s,uint64_t base,const Command& c,const 
     return true;
 }
 
+// ---- The mission start check ----
+MissionVerdict missionCheck(const discovery::Sampler& s,uint64_t base,const Command& c,const MissionApi& api,const Log& log){
+    MissionVerdict v;const uint32_t id=uint32_t(c.address);const bool flag=c.mode==1;
+    const std::string head="SPAWN missioncheck "+std::to_string(id)+" flag "+std::to_string(int(flag))+": ";
+    if(c.verb!=Verb::MissionCheck||!get<uint64_t>(s,base+MissionSystemSlot)){log(head+"refused: no mission system\n");return v;}
+    const uint64_t rec=api.lookup(id);v.found=rec!=0;
+    if(!rec){log(head+"no record (0x333b210)\n");v.canStart=api.canStart(id,flag);log(head+"the game's check says "+(v.canStart?"yes":"no")+"\n");return v;}
+    const uint64_t res=get<uint64_t>(s,rec);const uint64_t r38=get<uint64_t>(s,rec+0x38);
+    v.kind=res?get<uint8_t>(s,res+0x46):2;
+    v.kindGated=!flag&&(v.kind<=3||v.kind==5);
+    const uint16_t r44=res?get<uint16_t>(s,res+0x44):0;const uint8_t r48=res?get<uint8_t>(s,res+0x48):0;const uint32_t r74=res?get<uint32_t>(s,res+0x74):0;
+    const unsigned low=res?(r48<16?1u<<r48:0u):1u;
+    const bool bit7=res?((r74>>7)&1):((r38>>62)&1),bit12=res?((r74>>12)&1):((r38>>61)&1);
+#ifdef MUTANT_SPAWNERS_MISSION_RULE
+    v.allowed=true;
+#else
+    v.allowed=(res&&v.kind>=2&&r44!=4)||(flag?(low&1)!=0:(bit7||(low&3)!=0||bit12));
+#endif
+    const uint64_t r8=get<uint64_t>(s,rec+0x8);
+    if(r8){const uint64_t x=get<uint64_t>(s,r8+0x10);v.versionValue=x?get<uint16_t>(s,x+0x2c):0;v.version=v.versionValue==1;}else v.version=true;
+    v.busy=api.busy(id);v.canStart=api.canStart(id,flag);
+    std::ostringstream o;o<<head<<"record "<<hex(rec)<<", resource "<<hex(res)<<", kind "<<v.kind<<(v.kindGated?" (refused while a mission of this kind runs)":"")
+     <<", +0x44 "<<r44<<", +0x48 "<<int(r48)<<", +0x74 "<<hex(r74)<<", rec+0x38 "<<hex(r38)<<", rec+0x2a "<<int(get<uint8_t>(s,rec+0x2a))
+     <<"; flags rule "<<(v.allowed?"passes":"REFUSES")<<", version "<<v.versionValue<<(v.version?" (ok)":" (REFUSES: not 1)")<<", running or queued "<<(v.busy?"YES (refuses)":"no")
+     <<"; the game's check says "<<(v.canStart?"yes":"no")<<"\n";
+    log(o.str());
+    return v;
+}
+
 // ---- MULE reinforcements ----
 std::vector<uint32_t> request(ReinforceFn fn,FreeFn release,uint64_t path,uint32_t n){
     IdList list;
@@ -727,6 +761,21 @@ MuleApi nativeMules(discovery::Sampler& s){
     a.release=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+ActorManagerSlot);return M&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(B+ActorRelease)(M,&id);};
     a.erase=[B](uint64_t map,int32_t slot){reinterpret_cast<void(*)(uint64_t,int32_t)>(B+MapErase)(map,slot);};
     a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
+    return a;
+#endif
+}
+MissionApi nativeMissions(discovery::Sampler& s){
+#ifndef _WIN32
+    (void)s;throw std::runtime_error("the mission natives need the game (Windows)");
+#else
+    check(s,MissionCanStart,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57},"the mission start check 0x33b0bc0");
+    check(s,MissionLookup,{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x0f,0x5e,0xc2},"the mission lookup 0x333b210");
+    check(s,MissionBusy,{0x4c,0x63,0x81,0x00,0x15,0x08,0x00,0x45,0x85,0xc0,0x74,0x22,0x48,0x8b,0x81,0x08},"the running/queued check 0x33a1890");
+    const uint64_t B=s.base;MissionApi a;
+    auto S=[B]{return *reinterpret_cast<uint64_t*>(B+MissionSystemSlot);};
+    a.lookup=[B,S](uint32_t id){const uint64_t s_=S();return s_?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t,uint8_t)>(B+MissionLookup)(s_+MissionRecords,id,0xff):0;};
+    a.canStart=[B,S](uint32_t id,bool flag){const uint64_t s_=S();return s_&&reinterpret_cast<bool(*)(uint64_t,uint32_t,bool)>(B+MissionCanStart)(s_,id,flag);};
+    a.busy=[B,S](uint32_t id){const uint64_t s_=S();return s_&&reinterpret_cast<bool(*)(uint64_t,uint32_t)>(B+MissionBusy)(s_,id);};
     return a;
 #endif
 }

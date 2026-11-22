@@ -366,6 +366,12 @@ struct Runtime final:ds::Transport {
     void runSpawner(const mod::spawners::Command& c,const mod::puppet::Anchor& anchor,bool gameContext){
         auto log=[this](const std::string& row){note(row.c_str());};
         mod::spawners::Gate g;g.puppetProbe=config.puppetProbe&&!cargoCommand.empty();g.gameThread=gameContext;g.inWorld=inWorldNow();g.inEvent=inEvent;g.riding=cache.local.vehicle!=0;
+        if(c.verb==mod::spawners::Verb::MissionCheck){   // read only: also in the private room
+            mod::spawners::Gate r=g;r.inWorld=true;r.inEvent=false;r.riding=false;
+            if(auto why=mod::spawners::gate(r);!why.empty()){log("SPAWN refused: "+why+"\n");return;}
+            try{auto m=mod::spawners::nativeMissions(*sampler);mod::spawners::missionCheck(*sampler,sampler->base,c,m,log);}
+            catch(const std::exception& e){log(std::string("SPAWN unavailable: ")+e.what()+"\n");}
+            return;}
         if(c.verb==mod::spawners::Verb::CatcherKept){   // read only: also in the private room or a load
             mod::spawners::Gate r=g;r.inWorld=true;r.inEvent=false;r.riding=false;
             if(auto why=mod::spawners::gate(r);!why.empty()){log("SPAWN refused: "+why+"\n");return;}
