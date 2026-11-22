@@ -9091,3 +9091,41 @@ with a construction object picked by the nearest delivery base (`*(image+0x7bf49
 `+0x56a260`; object id `+0x30`, type `+0x34`, map `+0x38`, position `+0x40`, owner `+0xb2`): never run with a real
 facility, so `bosses.replay` outside the room is refused as research-only and no entry is made. No unlock facts are
 edited.
+
+## Open-world spawners: the calls the lab commands make (static, 2026-11-23; UNVERIFIED live)
+
+The lab commands `catcherat`, `catcherat_move`, `catcherat_end`, `mulereinforce` and `mulerelease` (`mod/spawners.h`,
+`docs/debug-menu.md` "Open-world spawners") are built on `research/open-world-spawners.md`. Nothing below has run in a
+game. Each native's first 16 bytes are checked against the pinned image before it is called.
+
+**Catcher fight at a point.** `0x29fafb0(C, &transform, u8 type, entity 0, u32 source 1)`, `C = *(image+0x7bee060)`;
+the transform is 3 f64 and 9 f32 (command 0 passes the identity from `0x4591d70`). It takes the lock at `C+0xe8` and
+returns the actor id, `0x1fffff` when `0x2a01b00` made no fight. Guards, in command 0's order: `0x2a15050(C)` (true
+while a record at `C+0x90`, stride 0x110, has `+0xf0 == 0`) and `0x2a158e0(C, &position)` (a pure read: the position as
+floats inside any sphere of `C+0xa8/+0xb0`, 4 floats each, radius in the fourth). After its request command 0
+(`0x2a92b85..0x2a92c0e`) looks the actor up (`0x22fa980(M, id & 0x1fffff)`), sets bit 47 of `actor+0xe0` when the actor's
+type (its `vt[0]`) is of the kind at `image+0x4c00660` (inline range check on the u16 pair there, else `0x19f4770`), sets
+`C+0x112 = 1`, and `C+0x111 = 1` while `C+0x110` is set. `catcherat` does the same after a valid id. `catcherat_move`
+writes the chosen territory's centre (`T+0x20`, 3 f64) to the point before the call and the saved centre back right
+after it (variant A); the game's pick is logged from `C+0x328`.
+
+**MULE reinforcement arguments, corrected.** In `0x2b2dce0` arguments 4 and 5 are a **lifetime**, not a speed: the value
+kept in the list at `image+0x7bf1050` (and in the spec's `+0x68`) is argument 5 when argument 4 is set, else -1.0
+(`0x3b8f308`), and the MULE update `0x2b2a0f0` (called from `0x2b21808` with the frame time) counts each positive value
+down and removes the reinforcement when it reaches 0. It counts while the actor's `+0x11c` is 3..5, or while bit 6 of
+`+0x120` is clear (meaning unknown). Arguments 11 and 12 are a different timer: `actor+0x39c` = random in [a, b].
+The removal, per index i, in this order: the camp map (`image+0x7bf1060`, 12-byte entries) is looked up and its camp
+told (message `0x3dba070` through `0x22fb870`); `0x22fbd10(M, &ids[i])`; the id->route map (`image+0x7bf1080`, 24-byte
+entries) erased with `0x1982ef0(&map, slot)`; then the id, identifier-hash and lifetime lists (`+0x7bf0fe0`,
+`+0x7bf0ff0`, `+0x7bf1050`; each `{i32 count, i32 capacity, data}`) each take their last entry into slot i and shrink,
+freed with `0x19d5870` when empty. Map: entries pointer `+0`, count `+8`, capacity `+0xc` (a power of two); key hash =
+`crc32` instruction (CRC-32C, no inversion) from 0 over the u32 id, `| 0x80000000`; a linear probe from
+`hash & (capacity - 1)` that skips entries homed further on and stops at an empty entry or one homed past its own.
+A camp-less request writes no camp-map entry (that path is skipped when argument 8 finds no camp).
+`mulerelease 0` does the same for the ids it made (never one with a camp entry); `mulerelease 1` writes 0.05 into their
+lifetimes and leaves the removal to `0x2b2a0f0`.
+
+**Loaded patrol paths.** As `0x2b2dce0` finds them: a query `{type image+0x4c1aa30, 0, 0, u32 1}` (built by
+`0x1a8bc70`), `0x1a8fab0(*(image+0x578c120), &query, &array, 1)` fills an `Array<ptr>` (`{i32 count, i32 capacity,
+data}`), freed with `0x19d5870`. The request matches its first argument's `+8/+0x10` (ObjectUUID) against them, so the
+path object itself is a valid first argument. A path's nodes: count `+0x80`, pointer array `+0x88`, node position `+0x20`.
