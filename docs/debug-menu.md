@@ -1,0 +1,158 @@
+# The debug menu (F7)
+
+An in-game menu to try the mod's features and their interactions quickly: stand-ins, teleports, cargo, vehicles,
+MULEs, BTs, bosses, structures, weather, the group-play keys and the diagnostics, each one key press away, with a
+status line and a log of what each action did. It is for testing, not for players: it is off unless the config asks
+for it.
+
+- **Turn it on**: `"debug_menu": true` in the mod's config (needs the game provider and `game_thread`), or test mode
+  (`test_mode`, a group server's rule or the player's Settings box) which opens it too. Most actions are the lab's
+  command files, which are read only with `puppet_probe` on; without it those actions say "off here" and refuse.
+- **Open and close**: **F7** (F7 is not in the game's recorded default bindings, F8 is; not one of the mod's keys, and
+  test mode's material key may not take it). Pad: press **both sticks** together.
+- **Keys while it is open**: Up/Down choose, Enter (or Right) opens a category, Enter runs an action, or first opens its
+  numbers: Up/Down choose a number, Left/Right change it by one step, PgUp/PgDn by ten, Enter runs it, Esc goes back.
+  Esc (or Left) on the action list goes back to the categories; Esc there, or F7, closes. Pad: D-pad, A runs, B goes
+  back, LB/RB page. The keyboard is the menu's while it is open (the game does not see the keys; the mod's own keys are
+  held back). The pad still reaches the game too: the proxy has no hold-back for the real pad.
+- **What it shows**, on the game's common telop (the caption F1's page uses): the category's actions (9 at a time,
+  "(not yet)" and "(off here)" marked), the selected action's numbers, one line about the selected action (what it
+  runs, or why it cannot), a status line (where the porter is, a game event, the players near, the commands taken of
+  those posted, test mode), and the last four log lines: what ran or why it was refused, and the mod's own log lines
+  for 5 s after an action (so `RIDE goto done` or `CARGO list ...` shows in the menu).
+- It closes by itself when a game event starts, another menu or dialogue of the game comes up, chat is typed, the quick
+  chat wheel or the server page is open, or a watch of another player runs; it opens only in the world.
+
+## One command path
+
+Every command action calls the same code a test driver reaches by writing a command file. A command is one line,
+`VERB [ARGS...] STAMP`, for one command file in the mod's folder (`puppet.cargo`, `puppet.ride`, ...). The menu posts
+that line to an in-memory inbox (`mod/commands.h`); each command handler takes its next command with
+`Runtime::takeCommand`, which looks at the inbox first and then at the file, so the handler parses and runs it the
+same way whichever way it came. The menu has no copy of any command. A line no handler takes within 10 s is dropped
+and the log says so ("not taken in 10 s: puppet.map ring": that feature is off here). At most 16 lines wait at once.
+
+The other two kinds of action are the same paths again: a **toggle** flips the switch the mod reads every tick (test
+mode's stamina, blood and battery, the same ones F3 switches), and a **press** closes the menu and holds one of the
+mod's own keys for the player (150 ms unless the action says longer: 2 s for the quick-chat wheel, 3 s for the player
+list, 5 s for F1), so the feature's own key handling runs, with its own checks.
+
+`puppet.menu` (a command file, read through the same path): `open`, `close`, `key up|down|left|right|enter|back|pgup|pgdn`,
+`run ID [V...]` (an action by its id with its numbers, as if chosen and run), each with the run's stamp. `mod_status`
+has `debug_menu` (`on`, `ready`, `open`, `level`, `category`, `action`, `runs`, `refused`, `draws`, `posted`, `taken`,
+`queued`). Log lines start with `DEBUGMENU` (`DEBUGMENU panel on: F7 (pad: both sticks)`, `DEBUGMENU -> puppet.cargo
+rain 60`, `DEBUGMENU refused enemies.spawnmule: not yet (...)`).
+
+## What the mod exposes (the inventory)
+
+### Command files (lab, `puppet_probe`)
+
+Each line is `VERB ARGS STAMP`. Numbers are packed where a verb takes one number.
+
+| File | Verbs | Menu |
+|---|---|---|
+| `puppet.double` | `peer`, `echo`, `echoown`, `lead`, `off`, `still`, `crowd N` (0..200), `own<hex mask>` (research) | Players: all but `still` and `own` |
+| `puppet.ride` | `on`, `off`, `park`, `rider`, `lead K` (1..3), `goto X Y Z`, `place X Y Z H`, `seat R F U`, `passenger on HELPER [parent]` / `off`, `tag on/off/all/near`, `stack N`, `stack auto/off`, `stack at ...`, `stack across ...`, `voice N`, `pulse`, `vitals`, `notice`, `continue` | Players, Movement, Vehicles, Server; not `seat`, `passenger`, `stack at/across`, `voice`, `pulse` (research) |
+| `puppet.cargo` | `create ID`, `give ID`, `delete`, `list M`, `hand 6/7`, `part N`, `stream 1/2/3`, `gear 1/2`, `upgrade 0/ID`, `supply 0/2000000+ID*10+M/3000000+ID`, `voidout 0/N/1000+N`, `paver 0/ID*10+K/1000000+ID`, `gazer 1/2`, `catcher 0/1/4/100+N`, `catcherend R`, `cart N`, `cartmove N`, `cartlink 0/1/2`, `cartdel ID`, `rain S`, `unitlose`, `unit`, `loadinfo`, `loadsave`, `loadmake`, `rewards 0/1`, `reward_add`, `order N/+1e9/+2e9`, `mule 0..3`, `muleat N`, `mulemove CM`, `mulegoal N`, `mulegoto CM`, `unbuild MASK`, `request CODE`, `construct TYPE`, `replay N`, `replaylog 0/1`, `privateroom 0/1`, `replaycode CODE(+256)`, `bosslife 0/1`, `reptrace 0/1`, `perfrate`, `perfshadow`, `perfhide`, `perffar`, `perfminlod`, `perfpbd`, `tocart` | Cargo, Vehicles, Enemies, Bosses, Structures, World, Diagnostics; not `give`, `delete`, `part`, `stream`, `gear`, `cartdel`, `loadsave`, `loadmake`, `tocart`, `perfshadow`, `perfminlod`, `perfpbd`, `voidout 1000+N` (research or two-step tests) |
+| `puppet.story` | `save 1`, `state 0`, `key 1`, `watch S`, `load TYPE*100+SLOT` | World |
+| `puppet.gear` | `on`, `off` | Players |
+| `puppet.marker` | `on`, `off`, `ping`, `key VK` | Group features: not `key` |
+| `puppet.help` | `at PIVOT X Y`, `show`, `hide` | Diagnostics has F1 as a press instead |
+| `puppet.chat` | `open`, `type WORD`, `enter`, `esc` | Group features: `open` |
+| `puppet.spectate` | `spectate ID`, `spectate stop`, `stop`, `orbit DX DY` | Players: stop only (a relay id needs a picker) |
+| `puppet.map` | `kind N`, `hudkind N`, `hudicon N/off`, `hudicons`, `hudnames N`, `clear`, `ring METRES COUNT` | Group features, Diagnostics |
+| `puppet.pins` | `kind N`, `place X Y Z GROUP POINT`, `remove GROUP` | not in the menu (map pins test) |
+| `puppet.roster` | `at PIVOT X Y` | not in the menu (layout) |
+| `puppet.ui` | `on`, `off`, `state`, `dump` | Diagnostics |
+| `puppet.vehicle` | `read`, `watch`, `off` | Vehicles |
+| `puppet.environment` | `read` | World |
+| `puppet.zipline` | `links` | Structures |
+| `puppet.body`, `puppet.spawn` | research bodies (one experiment each; `create` froze the mod live) | never; still read from their files only |
+| `pad.script` | the scripted pad, keys and mouse | never: the menu is driven by `puppet.menu` instead |
+
+### The mod's keys (the menu presses them)
+
+B ping, L like, H hand over / carry / load (or `handover_key`), N blood and pull free, hold X quick chat, Y chat, hold
+O player list, K route record, J ride along (`passenger_key`), NumPad 1..5 gestures, P server page, F1 co-op keys, F2
+bug mark, F3 test-mode switches, U test mode's material crates (`test_mode` materials), F9 story catch-up
+(`story_key`). F7 is the menu itself.
+
+### Config feature keys (read once at start)
+
+They cannot be switched from the menu (the features are built when the mod starts); the menu lists "Switch a group
+feature on or off" as not yet. Group play: `group_cargo`, `group_enemies`, `group_enemy_positions`, `group_voidouts`,
+`group_replays`, `group_bosses`, `group_boss_replays`, `group_pings`, `group_signals`, `group_shout`, `group_handover`,
+`group_load`, `group_pull_free`, `group_rescue`, `group_carry`, `group_footpaths`, `group_ziplines`, `group_scan`,
+`group_together`, `group_roster`, `group_board`, `group_orders`, `group_roads`, `group_wear`, `group_materials`,
+`group_signs`, `group_markers`, `host_fights`, `join_fights`, `fight_handoff`, `others`, `others_gear`, `others_carry`,
+`others_vehicles`, `others_carts`, `others_death_pose`, `parked_vehicles`, `rider_pose`, `vehicle_push`, `spectate`,
+`travel`, `gestures`, `player_colours`, `player_map`, `player_hud`, `player_stats`, `chat`, `quick_chat`, `server_info`,
+`help_page`, `notices`, `strand_notices`, `lost_cargo_notices`, `build_received`, `build_social`, `offer_strand`,
+`server_world`, `free_build`, `route`, `route_together`, `test_mode`, `debug_menu`. Two players: `partner`,
+`partner_gear`, `partner_marker`, `partner_vehicle`, `partner_likes`, `partner_tag`, `partner_shout`, `partner_scan`,
+`partner_vitals`, `partner_cart`, `partner_poses`, `carry_visual`, `share_*`, `story_resync`, `share_environment`,
+`enemy_position_*`.
+
+### What the live smokes drive (and where it is in the menu)
+
+| A smoke needs | Menu |
+|---|---|
+| stand-in partner (`double peer`, `lead`, `off`) | Players and stand-ins |
+| teleports (`ride goto`, `ride place`) | Movement and teleport: to X Y Z (starts where you stand), by metres, exact place |
+| partner vehicle drawn, lead vehicle (`ride on`, `lead K`, `park`) | Vehicles |
+| catcher bring and hits (`cargo catcher 0`, `catcher 100+N`) | Bosses |
+| Boss Battle replays (`privateroom 1`, `replaylog 1`, `replay 0`, `replaycode CODE`, `bosslife 1`) | Bosses |
+| MULE states and positions (`mule K`, `muleat N`, `mulemove`, `mulegoal`, `mulegoto`) | Enemies |
+| gazer kills, voidouts (`gazer`, `voidout`) | Enemies |
+| rain on demand (`rain S`) | World, time and weather |
+| checkpoints (`story save 1`, `story key 1`) | World; F9 in Diagnostics when `story_resync` is on |
+| orders, units, loads, rewards (`order`, `unit`, `loadinfo`, `rewards`, `reward_add`) | Cargo |
+| structures (`construct`, `request`, `upgrade`, `supply`, `paver`) | Structures |
+| floating carriers (`cart`, `cartlink`) | Vehicles |
+| hand-over, carry, load (H), pings (B), likes (L), rescue and pull-free (N), quick chat (X), roster (O), gestures | Group features (presses) |
+| chat (`chat open`) | Group features |
+| map test ring, HUD names and icons (`map ring`, `hudnames`, `hudicons`) | Group features, Diagnostics |
+| UI state (`ui state`) | Diagnostics |
+| lockers, delivery board, rankings, wear, signs, death pose, photo mode | the game's own menus and the features' own paths; nothing to start from the menu |
+
+## Not yet (listed, refused, and what each needs)
+
+| Entry | What it needs |
+|---|---|
+| Spawn a MULE | the game's actor spawn for a MULE (its spawn request or a camp's member creation) found and checked |
+| Spawn BTs here | the BT area's spawn call (BTs come from the game's BT areas, not from a create call the mod knows) |
+| Spawn a terrorist | as the MULE, for the terrorist actors |
+| Alarm the nearest camp | which camp is nearest (the `mule` test alarms every calm camp at once) |
+| Start a chosen BT boss here | the boss-on-demand research under way (a story boss outside its order; `group_boss_replays` uses the private room's replays meanwhile) |
+| Start a human boss fight (Higgs, Cliff) | the human-boss readers under way (their actor units are not verified) |
+| Spawn a truck, a reverse trike | a vehicle spawner (the garage's call is not known; `lead K` draws a vehicle the mod drives, not a real one) |
+| Charge my vehicle's battery | the riding vehicle's charge field (the resource's `+0x130` is the capacity setting) |
+| Make cargo of a chosen kind | a list of the game's item hashes by name; only resins is known (the material crate entry uses it) |
+| Give a weapon or equipment | a give-equipment call |
+| Teleport to another player, to the map marker | a player picker over the relay's positions; the map marker's position read |
+| Watch a chosen player | a player picker (watching works from the player list: hold O, then [ or ]) |
+| Spawn a stand-in player that walks on its own | a bot body: the stand-ins only copy this porter or a real partner |
+| Set the time of day; stop the day and night cycle | a command for the time setter `environment.h` already checks (`Game_SetTimeOfDay`); the cycle's switch is known, never called |
+| Set the weather | only a timed rain is known (`rain`) |
+| Place any structure kind from a list | names for the game's structure type numbers (`construct` takes the numbers) |
+| Switch a group feature on or off | features that can start and stop while the mod runs; today they are built at start from the config |
+| Send a chat line; kick, mute, set a rule | a text field in the menu; server administration is the server's |
+
+## Tests
+
+`mod/debugmenu_test.cpp` (in `make -C mod game-thread-test`): the gate (off by default, on with `debug_menu` or test mode,
+`debug_menu` refused without the game thread, F7 refused as test mode's key); the shared path (`commands.h`: the line,
+command file names, the inbox's order, peek, expiry and cap, the handlers' own parser taking a menu line); the
+catalogue (unique ids, every command naming a command file, every not-yet entry with its reason, the toggles refusing
+without test mode); navigation (closed until opened, categories and actions wrapping, back and close, reopened where
+it was, a game event closing it); numbers (a position starting where the porter stands, steps, ten steps, bounds,
+packed numbers such as `catcher 100+N` and `replaycode CODE+256`); refusals (not yet, off here, no such action: nothing
+posted); toggles and presses; the log (the mod's lines only for a while after an action), the status line at most once a
+second, a HUD that was not ready; the pad's edges and chord; `puppet.menu`. Mutants: `DEBUGMENU_DEFAULT_ON` (the
+config's default), `DEBUGMENU_NOT_YET_RUNS`, `DEBUGMENU_OFF_RUNS`, `DEBUGMENU_EVENT_OPEN`, `COMMANDS_KEEP`
+(`test_game_thread_mutants.py`). `mod/test_testmode.py` `panel` (the fake world, the real mod): F7 through the scripted
+pad opens it, `puppet.menu run diag.ui` reaches the `puppet.ui` handler (its `UI state:` line after the menu's), a
+not-yet entry posts nothing, and there is no menu without `debug_menu`.
+
+Not run in a game yet. Unknown until a live run: how much text the telop shows before it cuts (the menu keeps to about
+16 lines), whether the arrow keys and Enter reach the menu's keyboard hook as they reach chat's, and the pad chord.

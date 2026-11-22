@@ -1,5 +1,8 @@
 #include "debugmenu.h"
+#include "commands.h"
+#include "double.h"
 #include <cstdio>
+#include <map>
 using namespace mod;using namespace mod::debugmenu;
 unsigned failures=0;
 #define CHECK(x) do{if(!(x)){std::fprintf(stderr,"debug menu oracle: %s\n",#x);++failures;}}while(0)
@@ -10,6 +13,143 @@ struct Game {
         a.take=[this]{auto v=answer;answer=dialog::NoAnswer;if(v!=dialog::NoAnswer)up=false;return v;};return a;}
 };
 bool has(const std::u16string& t,const char16_t* p){return t.find(p)!=std::u16string::npos;}
+
+// ---- F7: the debug menu ----
+// A stand-in for the mod: the shared command path (the inbox the command handlers read before their files), a HUD that
+// records what is drawn, the keys pressed for the player.
+struct Mod {
+    commands::Inbox inbox;std::map<std::string,std::string> off;   // file -> why its handler does not run here
+    std::vector<std::pair<unsigned,uint64_t>> pressed;std::vector<std::string> logged;
+    std::u16string drawn,title;unsigned shows=0,hides=0;bool hud=true;Context here{true,{1200.4,-300.6,55.2}};std::string status="x 1200 y -300";
+    Hooks hooks(){Hooks h;h.stamp="run42";
+        h.ready=[this](const std::string& f){auto it=off.find(f);return it==off.end()?std::string():it->second;};
+        h.post=[this](const std::string& f,const std::string& t){return inbox.post(f,t,0);};
+        h.press=[this](unsigned vk,uint64_t ms){pressed.push_back({vk,ms});};
+        h.status=[this]{return status;};h.context=[this]{return here;};return h;}
+    Hud screen(){Hud d;d.show=[this](const std::u16string& t,const std::u16string& b){if(!hud)return false;title=t;drawn=b;++shows;return true;};d.hide=[this]{++hides;};return d;}
+    std::function<void(const std::string&)> log(){return [this](const std::string& l){logged.push_back(l);};}
+};
+size_t indexOf(const std::vector<Category>& c,const std::string& name){for(size_t i=0;i<c.size();++i)if(c[i].name==name)return i;return c.size();}
+void panelChecks(){
+    {   // The gate: off by default, on with debug_menu or with test mode; debug_menu needs the game thread.
+        const std::string pin="\"discovery_sha256\":\""+std::string(discovery::PinnedHash)+"\"";
+        const std::string base=R"({"role":"host","peer":"127.0.0.1","slot":0,"peer_slot":1,"nickname":"test","provider":"game","session":123,"game_thread":true,"puppet_probe":true,"required":true,)"+pin;
+        CHECK(!enabled(parseConfig(base+"}")));
+        CHECK(enabled(parseConfig(base+",\"debug_menu\":true}")));
+        CHECK(!enabled(parseConfig(base+",\"debug_menu\":false}")));
+        CHECK(enabled(parseConfig(base+",\"test_mode\":{}}")));
+        bool refused=false;try{auto nothread=base;nothread.replace(nothread.find("\"game_thread\":true"),18,"\"game_thread\":false");parseConfig(nothread+",\"debug_menu\":true}");}catch(...){refused=true;}
+        CHECK(refused);
+        CHECK(testKeyRefused(PanelKey));}
+    {   // The shared command path: the line is the one a test driver writes into a command file, and the handlers' parser takes it.
+        CHECK(commands::line(" rain 60 ","run42")=="rain 60 run42\n");
+        CHECK(commands::line("","run42").empty()&&commands::line("a\nb","run42").empty()&&commands::line("rain 60","").empty());
+        CHECK(commands::fileName("puppet.cargo")&&!commands::fileName("../x")&&!commands::fileName("puppet.Cargo")&&!commands::fileName("mod.cfg")&&!commands::fileName("puppet."));
+        auto v=puppet::parseCargoCommand(commands::line("rain 60","run42"),"run42","rain");CHECK(v&&*v==60);
+        commands::Inbox in;CHECK(in.post("puppet.cargo","rain 60 run42\n",0)&&in.post("puppet.ride","on run42\n",0)&&in.post("puppet.cargo","list 30 run42\n",0));
+        CHECK(!in.post("puppet.cargo","no line break",0)&&!in.post("bad","x run42\n",0));
+        CHECK(in.pending("puppet.ride")&&!in.pending("puppet.map")&&in.peek("puppet.cargo")==std::optional<std::string>("rain 60 run42\n"));
+        CHECK(in.take("puppet.cargo")==std::optional<std::string>("rain 60 run42\n"));
+        CHECK(in.take("puppet.cargo")==std::optional<std::string>("list 30 run42\n"));
+        CHECK(!in.take("puppet.cargo")&&in.size()==1);
+        auto gone=in.expire(commands::TakeWithinMs-1);CHECK(gone.empty());gone=in.expire(commands::TakeWithinMs);CHECK(gone.size()==1&&gone[0].file=="puppet.ride"&&!in.size());
+        for(size_t i=0;i<commands::MaxQueued;++i)CHECK(in.post("puppet.cargo","list 1 run42\n",0));
+        CHECK(!in.post("puppet.cargo","list 1 run42\n",0));}
+    bool stamina=true,blood=false,battery=false;
+    Facts facts;facts.stamina=&stamina;facts.blood=&blood;facts.battery=&battery;facts.materialsKey=0x55;facts.materials={0x1234abcd};
+    auto cats=catalogue(facts);
+    {   // The catalogue: every category has actions, ids are unique, every command names a command file, and every
+        // action that is not there yet says why.
+        std::map<std::string,int> ids;size_t later=0;
+        CHECK(cats.size()>=10);
+        for(auto& c:cats){CHECK(!c.actions.empty());
+            for(auto& a:c.actions){CHECK(!a.id.empty()&&!a.name.empty()&&++ids[a.id]==1);
+                if(!a.notYet.empty()){++later;continue;}
+                if(a.kind==Kind::Command)CHECK(commands::fileName(a.file)&&!a.verb.empty());
+                if(a.kind==Kind::Press)CHECK(a.vk&&a.vk!=PanelKey);
+                for(auto& p:a.params)CHECK(p.min<=p.value&&p.value<=p.max&&p.step>0);}}
+        CHECK(later>=10);
+        for(auto name:{"Players and stand-ins","Movement and teleport","Cargo","Vehicles","Enemies (MULEs, BTs, terrorists)","Bosses","Structures","World, time and weather","Group features","Server","Diagnostics"})
+            CHECK(indexOf(cats,name)<cats.size());
+        Facts none;auto plain=catalogue(none);   // without test mode the switches are listed but refuse
+        for(auto& c:plain)for(auto& a:c.actions)if(a.kind==Kind::Toggle)CHECK(!a.notYet.empty());}
+    {   // Navigation: closed until opened; categories, then actions, wrapping; Esc goes back and finally closes.
+        Mod m;Panel p(cats,m.hooks(),m.screen(),m.log());
+        p.key(Nav::Down,0);p.tick(true,0);CHECK(!p.isOpen()&&!m.shows&&p.category()==0);
+        p.open(10);p.tick(true,10);CHECK(p.isOpen()&&m.shows==1&&has(m.drawn,u"> Players and stand-ins")&&m.title==u"Debug menu");
+        p.key(Nav::Up,20);p.tick(true,20);CHECK(p.category()==cats.size()-1&&has(m.drawn,u"> Diagnostics"));
+        p.key(Nav::Down,30);p.key(Nav::Down,30);CHECK(p.category()==1);
+        p.key(Nav::Enter,40);p.tick(true,40);CHECK(p.level()==1&&p.action()==0&&m.title==u"Debug menu: Movement and teleport"&&has(m.drawn,u"> Teleport to X Y Z"));
+        p.key(Nav::Up,50);CHECK(p.action()==cats[1].actions.size()-1);
+        p.key(Nav::Down,60);CHECK(p.action()==0);
+        p.key(Nav::Back,70);CHECK(p.level()==0&&p.isOpen());
+        p.key(Nav::Back,80);CHECK(!p.isOpen()&&m.hides>=1);
+        const unsigned shows=m.shows;p.tick(true,90);CHECK(m.shows==shows);   // closed: nothing drawn
+        // Reopened where it was left; a game event closes it.
+        p.open(100);p.tick(true,100);CHECK(p.isOpen()&&p.category()==1);
+        p.tick(false,110);CHECK(!p.isOpen());}
+    {   // Numbers: Enter on an action with numbers edits them; a position starts where the porter stands; Left and
+        // Right step, PgUp and PgDn ten steps, within bounds; Enter runs the shared command path with them.
+        Mod m;Panel p(cats,m.hooks(),m.screen(),m.log());p.open(0);
+        p.run("world.rain",{},0);   // selects it (and runs it once with the default)
+        CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("rain 60 run42\n"));
+        p.key(Nav::Enter,10);CHECK(p.level()==2&&p.param()==0);
+        p.key(Nav::Right,20);p.key(Nav::PageDown,30);p.tick(true,30);CHECK(has(m.drawn,u"> seconds: < 170 >"));
+        for(int i=0;i<100;++i)p.key(Nav::PageDown,40);
+        p.key(Nav::Enter,50);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("rain 600 run42\n")&&p.level()==1);
+        p.run("move.goto",{},60);CHECK(m.inbox.take("puppet.ride")==std::optional<std::string>("goto 1200 -301 55 run42\n"));
+        p.key(Nav::Enter,70);CHECK(p.level()==2);p.key(Nav::Down,70);p.key(Nav::Down,70);p.key(Nav::Left,70);p.key(Nav::Enter,70);
+        CHECK(m.inbox.take("puppet.ride")==std::optional<std::string>("goto 1200 -301 54 run42\n"));
+        p.run("move.by",{10,-20,3},80);CHECK(m.inbox.take("puppet.ride")==std::optional<std::string>("goto 1210.4 -320.6 58.2 run42\n"));
+        m.here.hereKnown=false;CHECK(p.run("move.by",{10,0,0},90).rfind("refused",0)==0&&!m.inbox.size());
+        p.run("bosses.catcherhit",{25},100);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("catcher 125 run42\n"));
+        p.run("bosses.replaycode",{33,1},110);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("replaycode 289 run42\n"));
+        p.run("cargo.ordercomplete",{68},120);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("order 1000000068 run42\n"));
+        p.run("cargo.material",{0},130);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("create 305441741 run42\n"));
+        p.run("players.tagon",{},140);CHECK(m.inbox.take("puppet.ride")==std::optional<std::string>("tag on run42\n"));
+        p.run("players.peer",{},150);CHECK(m.inbox.take("puppet.double")==std::optional<std::string>("peer run42\n"));
+        p.run("enemies.muledead",{},160);auto mule=m.inbox.take("puppet.cargo");CHECK(mule&&puppet::parseCargoCommand(*mule,"run42","mule")==std::optional<uint32_t>(3));
+        p.run("bosses.catcherhit",{500},170);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("catcher 200 run42\n"));   // clamped to 100 %
+        CHECK(p.runs()==13);}
+    {   // Refusals: an action that is not there yet, and a command whose handler does not run here, post nothing.
+        Mod m;m.off["puppet.cargo"]="puppet_probe is off";Panel p(cats,m.hooks(),m.screen(),m.log());p.open(0);
+        auto line=p.run("enemies.spawnmule",{},10);CHECK(line.find("not yet")!=std::string::npos&&!m.inbox.size());
+        line=p.run("bosses.start",{},20);CHECK(line.find("not yet")!=std::string::npos&&!m.inbox.size());
+        line=p.run("world.rain",{30},30);CHECK(line.find("off here (puppet_probe is off)")!=std::string::npos&&!m.inbox.size());
+        line=p.run("players.peer",{},40);CHECK(line=="-> puppet.double peer"&&m.inbox.size()==1);
+        line=p.run("no.such",{},50);CHECK(line.find("no such action")!=std::string::npos);
+        CHECK(p.refused()==4&&p.runs()==1);
+        p.run("world.rain",{},60);p.tick(true,60);CHECK(has(m.drawn,u"(off here)")&&has(m.drawn,u"Off here: puppet_probe is off"));
+        p.run("enemies.spawnmule",{},70);p.tick(true,70);CHECK(has(m.drawn,u"(not yet)")&&has(m.drawn,u"Not yet: no MULE spawner"));
+        // Enter on a not-yet action with numbers does not open them.
+        p.run("vehicles.truck",{},80);p.key(Nav::Enter,90);CHECK(p.level()==1&&m.inbox.size()==1);}
+    {   // Toggles switch the mod's own switch; Press closes the menu and hands the key to the mod.
+        Mod m;Panel p(cats,m.hooks(),m.screen(),m.log());p.open(0);
+        p.run("group.blood",{},10);CHECK(blood&&!m.inbox.size());p.tick(true,10);CHECK(has(m.drawn,u"Test mode: unlimited blood: ON"));
+        p.run("group.blood",{},20);CHECK(!blood);
+        p.run("group.roster",{},30);CHECK(!p.isOpen()&&m.pressed.size()==1&&m.pressed[0].first==0x4f&&m.pressed[0].second==3000);}
+    {   // The log: what ran, and the mod's lines for a while after it; the status line is refreshed at most once a second.
+        Mod m;Panel p(cats,m.hooks(),m.screen(),m.log());p.open(0);p.tick(true,0);
+        p.heard("RIDE goto done\n",0);CHECK(p.history().empty());           // nothing ran yet
+        p.run("move.goto",{1,2,3},1000);p.heard("RIDE goto done\n",1500);p.heard("DEBUGMENU x\n",1500);p.heard("late\n",1000+EchoMs);
+        CHECK(p.history().size()==2&&p.history()[0]=="-> puppet.ride goto 1 2 3"&&p.history()[1]=="  RIDE goto done");
+        p.tick(true,1500);CHECK(has(m.drawn,u"RIDE goto done")&&has(m.drawn,u"x 1200 y -300"));
+        m.status="x 1 y 2";const unsigned shows=m.shows;p.tick(true,1500+StatusMs-1);CHECK(m.shows==shows);p.tick(true,1500+StatusMs);CHECK(m.shows==shows+1&&has(m.drawn,u"x 1 y 2"));
+        p.tick(true,1500+3*StatusMs);CHECK(m.shows==shows+1);   // nothing changed: not drawn again
+        m.hud=false;p.key(Nav::Down,9000);p.tick(true,9000);CHECK(m.shows==shows+1);m.hud=true;p.tick(true,9100);CHECK(m.shows==shows+2);   // the HUD was not ready: drawn on the next tick
+        for(int i=0;i<60;++i){p.note("n"+std::to_string(i));}CHECK(p.history().size()==LogKept);}
+    {   // The pad: edges only; the chord opens once; and the lab's scripted keys.
+        auto k=padKeys(0,PadDown|PadA);CHECK(k.size()==2&&k[0]==Nav::Down&&k[1]==Nav::Enter);
+        CHECK(padKeys(PadDown,PadDown).empty()&&padKeys(PadB,PadB|PadLB).size()==1);
+        CHECK(padChord(PadLeftStick,PadOpen)&&!padChord(PadOpen,PadOpen)&&!padChord(0,PadLeftStick));
+        auto s=parseScripted("run world.rain 120 run42\n","run42");CHECK(s.kind==Scripted::Kind::Run&&s.id=="world.rain"&&s.values==std::vector<int64_t>{120});
+        s=parseScripted("run move.by -5 0 2 run42\n","run42");CHECK(s.kind==Scripted::Kind::Run&&s.values==std::vector<int64_t>({-5,0,2}));
+        CHECK(parseScripted("key down run42\n","run42").kind==Scripted::Kind::Key&&parseScripted("key down run42\n","run42").key==Nav::Down);
+        CHECK(parseScripted("open run42\n","run42").kind==Scripted::Kind::Open&&parseScripted("close run42\n","run42").kind==Scripted::Kind::Close);
+        CHECK(parseScripted("open run41\n","run42").kind==Scripted::Kind::None&&parseScripted("key sideways run42\n","run42").kind==Scripted::Kind::None);
+        CHECK(parseScripted("run ../x run42\n","run42").kind==Scripted::Kind::None&&parseScripted("run a.b 1x run42\n","run42").kind==Scripted::Kind::None);
+        CHECK(wide("a\x01" "b\nc\xc3\xa9")==u"ab\ncé");}
+}
 int main(){
     CHECK(dialog::setting(1)==0&&dialog::setting(2)==3&&dialog::setting(3)==4&&dialog::setting(0)==0xff&&dialog::setting(4)==0xff);
     CHECK(dialog::rowOf(1,1)==0&&dialog::rowOf(1,4)==dialog::Dismissed&&dialog::rowOf(2,2)==0&&dialog::rowOf(2,3)==1&&dialog::rowOf(2,4)==dialog::Dismissed);
@@ -39,6 +179,7 @@ int main(){
     {   // The game takes the dialogue away without an answer: the menu is closed, and only after it was seen up.
         Game g;Menu m(g.api(),items,[](const std::string&){});m.tick(true,true,0);g.up=false;m.tick(false,true,10);CHECK(m.open());
         g.up=true;m.tick(false,true,20);g.up=false;m.tick(false,true,30);CHECK(!m.open());m.tick(true,true,40);CHECK(g.opens==2);}
+    panelChecks();
     if(!failures)std::puts("debug menu checks passed");
     return failures?1:0;
 }

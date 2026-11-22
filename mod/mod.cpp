@@ -64,6 +64,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "help.h"
 #include "dialog.h"
 #include "debugmenu.h"
+#include "commands.h"
 #include "serverinfo.h"
 #include "playerstats.h"
 #include "travel.h"
@@ -241,8 +242,12 @@ PadShared padShared;
 // unattended test presses it like any other scripted key.
 std::atomic<bool> chatTyping{false};   // text is being typed: letters are not the mod's keys (chat.h)
 std::atomic<bool> spectatingNow{false}; // spectating another player: mod hotkeys are held back (spectate.h)
+std::atomic<bool> menuOpenNow{false};   // the debug menu (F7) has the keyboard: the mod's own keys are held back
+// A debug-menu Press (debugmenu.h): one of the mod's keys held for the player from..until (ms), read like a held key.
+std::atomic<unsigned> menuKey{0};std::atomic<uint64_t> menuKeyFrom{0},menuKeyUntil{0};
 bool rawKeyDown(unsigned vk) {
     if(mod::marker::keyDown(vk))return true;
+    if(vk&&vk==menuKey.load(std::memory_order_acquire)){const uint64_t now=mod::nowMs();if(now>=menuKeyFrom.load()&&now<menuKeyUntil.load())return true;}
     if(!vk||!padShared.enabled.load(std::memory_order_acquire))return false;
     std::lock_guard<std::mutex> l(padShared.lock);mod::pad::Gamepad g;mod::pad::Keys k;
     if(!padShared.player.sample(mod::nowMs(),g,&k))return false;
@@ -256,6 +261,7 @@ bool modKey(unsigned vk) {
 #ifndef MOD_MUTANT_SPECTATE_KEYS
     if(spectatingNow.load(std::memory_order_relaxed))return false;
 #endif
+    if(menuOpenNow.load(std::memory_order_relaxed))return false;
     return rawKeyDown(vk);
 }
 struct Cache final:ds::StateProvider {
@@ -1094,9 +1100,8 @@ struct Runtime final:ds::Transport {
         watchPassenger(anchor);
         auto stamp=" "+mod::runStamp()+"\n";
         if(config.partnerVehicle&&!rideConfigDone){rideConfigDone=true;if(!ride)makeRide();rideOn=ride!=nullptr;if(rideOn)note("RIDE partner vehicle on (config)\n");}
-        if(!rideCommand.empty()&&std::filesystem::exists(rideCommand)) {
-            auto text=readConfig(rideCommand);
-            if(!std::filesystem::remove(rideCommand))throw std::runtime_error("cannot consume ride command");
+        if(commandWaiting(rideCommand)) {
+            auto text=takeCommand(rideCommand,"ride");
             if(text=="on"+stamp){if(!ride)makeRide();rideOn=ride!=nullptr;rideLead=0;}
             else if(text=="off"+stamp){rideOn=false;rideLead=0;}
             else if(text=="park"+stamp){rideLead=0xff;}   // test: the lead vehicle stops where it is
@@ -1817,8 +1822,8 @@ struct Runtime final:ds::Transport {
             rosterMapLink=std::make_unique<mod::mapicons::Link>([=]{
                 auto r=mod::strand::get(address,port,target,token,mod::strand::ConnectMs);
                 return mod::mapicons::Result{r.status,r.body};},rosterMap,std::to_string(config.playerId));}
-        if(!rosterCommand.empty()&&std::filesystem::exists(rosterCommand)){
-            auto text=readConfig(rosterCommand);std::filesystem::remove(rosterCommand);
+        if(commandWaiting(rosterCommand)){
+            auto text=takeCommand(rosterCommand);
             std::istringstream in(text);std::string verb,stamp;in>>verb;mod::help::Place p=rosterPlace;
             if(verb=="at")in>>p.pivot>>p.x>>p.y;
             in>>stamp;
@@ -2304,8 +2309,8 @@ struct Runtime final:ds::Transport {
             for(auto& l:step.say){out.push_back({"level",mod::groupevents::levelKey(l.online),int64_t(l.level)});note(("ZIPLINES "+l.online+" is level "+std::to_string(l.level)+" here -> server\n").c_str());}
             courier->send(std::move(out));}
         const auto command=modFolder/"puppet.zipline";
-        if(!modFolder.empty()&&std::filesystem::exists(command)){
-            auto words=readConfig(command);std::filesystem::remove(command);
+        if(!modFolder.empty()&&commandWaiting(command)){
+            auto words=takeCommand(command);
             if(words.find("links")==0&&words.find(mod::runStamp())!=std::string::npos)for(auto& row:mod::ziplines::dump(all))note(row.c_str());
             else note("ZIPLINES ignored command for another process\n");}
     }
@@ -3083,8 +3088,8 @@ struct Runtime final:ds::Transport {
             catch(const std::exception& e){note((std::string("HELP unavailable: ")+e.what()+"\n").c_str());}}
 #endif
         if(!helpPage)return;
-        if(!helpCommand.empty()&&std::filesystem::exists(helpCommand)){
-            auto text=readConfig(helpCommand);std::filesystem::remove(helpCommand);
+        if(commandWaiting(helpCommand)){
+            auto text=takeCommand(helpCommand);
             std::istringstream in(text);std::string verb,stamp;in>>verb;mod::help::Place p=helpPage->place;
             if(verb=="at")in>>p.pivot>>p.x>>p.y;
             in>>stamp;
@@ -3303,6 +3308,116 @@ struct Runtime final:ds::Transport {
         }
         debugMenu->tick(debugEdge.pressed(modKey(mod::debugmenu::Key),now),inWorldNow(),now);
     }
+    // F7: the debug menu (debugmenu.h, docs/debug-menu.md), with debug_menu or test mode. Its commands go to the shared
+    // command path (commandInbox); puppet.menu (lab): "open", "close", "key up|down|left|right|enter|back|pgup|pgdn",
+    // "run ID [V...]", each with the run's stamp.
+    std::unique_ptr<mod::debugmenu::Panel> debugPanel;Background<mod::help::Api> panelHudJob;bool panelHudTried=false;std::optional<mod::help::Api> panelHud;
+    mod::marker::KeyEdge panelEdge;uint16_t panelPad=0;bool panelKeysTaken=false;mod::chat::Keyboard panelKeys;
+    std::mutex menuEchoLock;std::deque<std::string> menuEchoLines;std::atomic<bool> menuListening{false};
+    void menuEcho(const char* s){
+        if(!menuListening.load(std::memory_order_relaxed)||!s)return;
+        std::lock_guard<std::mutex> l(menuEchoLock);if(menuEchoLines.size()<16)menuEchoLines.emplace_back(s);
+    }
+    std::string commandReady(const std::string& f){
+        auto has=[](const std::filesystem::path& p){return !p.empty();};
+        const std::string lab="needs puppet_probe (the lab's command files)";
+        if(f=="puppet.cargo")return has(cargoCommand)&&cargoCreate?"":lab;
+        if(f=="puppet.ride")return has(rideCommand)?"":lab;
+        if(f=="puppet.double")return has(twinCommand)&&twin?"":lab;
+        if(f=="puppet.gear")return has(gearCommand)&&gears?"":"needs puppet_probe and the gear copies";
+        if(f=="puppet.marker")return has(markerCommand)?"":lab;
+        if(f=="puppet.story")return config.puppetProbe&&has(storyCommand)?"":lab;
+        if(f=="puppet.ui")return has(uiCommand)?"":lab;
+        if(f=="puppet.vehicle")return vehicleMonitor&&has(vehicleCommand)?"":"no vehicle reader here";
+        if(f=="puppet.environment")return environmentReader&&has(environmentCommand)?"":"no environment reader here";
+        if(f=="puppet.help")return helpPage&&has(helpCommand)?"":"needs help_page";
+        if(f=="puppet.chat")return chatBox&&has(chatCommand)?"":"needs chat";
+        if(f=="puppet.spectate")return spectator&&has(spectateCommand)?"":"needs spectate";
+        if(f=="puppet.map")return mapLink&&has(mapCommand)?"":"needs player_map";
+        if(f=="puppet.zipline")return config.groupZiplines&&!modFolder.empty()?"":"needs group_ziplines";
+        return "not a command file of this mod";
+    }
+    std::string panelStatus(){
+        std::ostringstream o;o.setf(std::ios::fixed);o.precision(0);
+        if(cache.available)o<<"At "<<cache.local.position[0]<<" "<<cache.local.position[2]<<" "<<cache.local.position[1];else o<<"Not in the world";
+        o<<(inEvent?" | game event":"")<<" | players near "<<othersShown.size()<<" | commands "<<commandInbox.taken()<<"/"<<commandInbox.posted();
+        if(config.testMode.on)o<<" | test mode";
+        return o.str();
+    }
+    void tickDebugPanel(uint64_t now){
+        if(!mod::debugmenu::enabled(config)||!sampler)return;
+        if(!panelHud){
+#ifndef MOD_FAKE_NETWORK
+            if(panelHudTried)return;
+            auto* sp=&*sampler;if(!panelHudJob.ready([sp]{return mod::help::nativeApi(*sp);}))return;   // checked beside the game
+            panelHudTried=true;
+            try{panelHud=panelHudJob.job.get();}catch(const std::exception& e){note((std::string("DEBUGMENU panel unavailable: ")+e.what()+"\n").c_str());return;}
+#else
+            mod::help::Api a;a.show=[this](const std::u16string&,const std::u16string& text,const mod::help::Place&){fakeTelop=text;return true;};a.hide=[this]{fakeTelop.clear();};panelHud=a;
+#endif
+        }
+        if(!debugPanel){
+            mod::debugmenu::Facts f;
+            if(config.testMode.on){f.stamina=&testStamina;f.blood=&testBlood;f.battery=&testBattery;f.materialsKey=config.testMode.materialsKey;}
+            f.handoverKey=config.groupHandover?config.handoverKey:0x48;f.passengerKey=config.partnerVehicle||config.othersVehicles?config.passengerKey:0;
+            f.routeKey=config.routeRecordKey;f.storyKey=config.storyResync!="off"?config.storyKey:0;f.materials=mod::testmode::knownHashes();
+            mod::debugmenu::Hooks h;h.stamp=mod::runStamp();
+            h.ready=[this](const std::string& file){return commandReady(file);};
+            h.post=[this](const std::string& file,const std::string& text){return commandInbox.post(file,text,mod::nowMs());};
+            h.press=[](unsigned vk,uint64_t holdMs){const uint64_t from=mod::nowMs()+150;   // after the menu has given the keys back
+                menuKeyUntil.store(0);menuKey.store(vk,std::memory_order_release);menuKeyFrom.store(from);menuKeyUntil.store(from+holdMs);};
+            h.status=[this]{return panelStatus();};
+            h.context=[this]{mod::debugmenu::Context c;if(cache.available){c.hereKnown=true;c.here={cache.local.position[0],cache.local.position[2],cache.local.position[1]};}return c;};
+            mod::debugmenu::Hud hud;auto api=*panelHud;mod::help::Place place;place.x=140;place.y=120;
+            hud.show=[api,place](const std::u16string& title,const std::u16string& body){return api.show(title,body,place);};hud.hide=api.hide;
+            debugPanel=std::make_unique<mod::debugmenu::Panel>(mod::debugmenu::catalogue(f),std::move(h),std::move(hud),[this](const std::string& row){note(row.c_str());});
+#ifndef MOD_FAKE_NETWORK
+            panelKeys=mod::chat::nativeKeyboard();
+#else
+            panelKeys.take=[]{return true;};panelKeys.give=[]{};panelKeys.presses=[]{return std::vector<mod::chat::Press>{};};
+#endif
+            menuListening=true;
+            note("DEBUGMENU panel on: F7 (pad: both sticks)\n");
+        }
+        for(auto& d:commandInbox.expire(now)){
+            auto line="not taken in "+std::to_string(mod::commands::TakeWithinMs/1000)+" s: "+d.file+" "+d.text.substr(0,d.text.find(' '));
+            debugPanel->note(line);note(("DEBUGMENU "+line+"\n").c_str());}
+        std::vector<mod::debugmenu::Nav> keys;bool toggle=false;
+        const auto menuFile=modFolder.empty()?std::filesystem::path():modFolder/"puppet.menu";
+        if(commandWaiting(menuFile)){
+            auto cmd=mod::debugmenu::parseScripted(takeCommand(menuFile),mod::runStamp());
+            using K=mod::debugmenu::Scripted::Kind;
+            if(cmd.kind==K::Open)toggle=!debugPanel->isOpen();
+            else if(cmd.kind==K::Close){if(debugPanel->isOpen())toggle=true;}
+            else if(cmd.kind==K::Key)keys.push_back(cmd.key);
+            else if(cmd.kind==K::Run)debugPanel->run(cmd.id,cmd.values,now);
+            else note("DEBUGMENU ignored command for another process or malformed command\n");
+        }
+        const bool typing=chatBox&&chatBox->typing();
+        if(panelEdge.pressed(!typing&&!spectating()&&rawKeyDown(mod::debugmenu::PanelKey),now))toggle=true;
+        const uint16_t pad=mod::debugmenu::nativePad();
+        if(mod::debugmenu::padChord(panelPad,pad))toggle=true;
+        else if(debugPanel->isOpen())for(auto k:mod::debugmenu::padKeys(panelPad,pad))keys.push_back(k);
+        panelPad=pad;
+        const bool allowed=inWorldNow()&&!typing&&!spectating()&&!(quickWheel&&quickWheel->open())&&!(debugMenu&&debugMenu->open())&&!(infoScreen&&infoScreen->open())&&(!dialogApi||dialogApi->free());
+        if(toggle){
+            if(debugPanel->isOpen())debugPanel->close();
+            else if(allowed)debugPanel->open(now);
+            else note("DEBUGMENU panel not now: not in the world, a game event, or another menu is up\n");}
+        if(debugPanel->isOpen()&&!panelKeysTaken){panelKeysTaken=panelKeys.take();}
+        if(panelKeysTaken)for(auto& p:panelKeys.presses()){
+            using P=mod::chat::Press;
+            switch(p.kind){case P::Up:keys.push_back(mod::debugmenu::Nav::Up);break;case P::Down:keys.push_back(mod::debugmenu::Nav::Down);break;
+                case P::Left:keys.push_back(mod::debugmenu::Nav::Left);break;case P::Right:keys.push_back(mod::debugmenu::Nav::Right);break;
+                case P::PageUp:keys.push_back(mod::debugmenu::Nav::PageUp);break;case P::PageDown:keys.push_back(mod::debugmenu::Nav::PageDown);break;
+                case P::Enter:keys.push_back(mod::debugmenu::Nav::Enter);break;case P::Escape:case P::Back:keys.push_back(mod::debugmenu::Nav::Back);break;default:break;}}
+        for(auto k:keys)debugPanel->key(k,now);
+        {std::deque<std::string> lines;{std::lock_guard<std::mutex> l(menuEchoLock);lines.swap(menuEchoLines);}
+         for(auto& line:lines)debugPanel->heard(line,now);}
+        debugPanel->tick(allowed,now);
+        if(!debugPanel->isOpen()&&panelKeysTaken){panelKeysTaken=false;if(!typing)panelKeys.give();}
+        menuOpenNow.store(debugPanel->isOpen(),std::memory_order_relaxed);
+    }
     // The address the page reads: this game's server from online_server, whose form the config has checked.
     struct ServerAt {uint32_t address=0;uint16_t port=0;std::string base;};
     std::optional<ServerAt> serverAt() const {
@@ -3408,8 +3523,8 @@ struct Runtime final:ds::Transport {
         }
         for(auto& line:chatLink->takeColoured())chatLines.push_back(line);
         std::vector<mod::chat::Press> scripted;
-        if(!chatCommand.empty()&&std::filesystem::exists(chatCommand)){
-            auto text=readConfig(chatCommand);std::filesystem::remove(chatCommand);std::istringstream in(text);std::vector<std::string> words;std::string w;while(in>>w)words.push_back(w);
+        if(commandWaiting(chatCommand)){
+            auto text=takeCommand(chatCommand);std::istringstream in(text);std::vector<std::string> words;std::string w;while(in>>w)words.push_back(w);
             if(words.size()<2||words.back()!=mod::runStamp())note("CHAT ignored command for another process\n");
             else if(words[0]=="open")chatOpenCommand=true;
             else if(words[0]=="enter")scripted.push_back({mod::chat::Press::Enter,0});
@@ -3552,8 +3667,8 @@ struct Runtime final:ds::Transport {
             spectator=std::make_unique<mod::spectate::Controller>(*spectateCamApi,mod::spectate::nativeInput(),std::move(hud),config.playerId,[this](const std::string& row){note(row.c_str());},spectateStackApi);
             note("SPECTATE ready: use roster watch or puppet.spectate (`spectate <relay id> <stamp>`), Esc returns\n");
         }
-        if(!spectateCommand.empty()&&std::filesystem::exists(spectateCommand)){
-            auto text=readConfig(spectateCommand);std::filesystem::remove(spectateCommand);
+        if(commandWaiting(spectateCommand)){
+            auto text=takeCommand(spectateCommand);
             auto cmd=mod::spectate::parseCommand(text,mod::runStamp());
             if(cmd.kind==mod::spectate::Command::Kind::Watch)spectateWatch(cmd.id);
             else if(cmd.kind==mod::spectate::Command::Kind::Stop)spectateStop("command");
@@ -3632,8 +3747,8 @@ struct Runtime final:ds::Transport {
         const auto seen=mod::mapicons::stats();
         if(seen.updates!=mapNotedUpdates&&now>=mapNotedAt+5000){mapNotedUpdates=seen.updates;mapNotedAt=now;auto k=mapLink->counters();std::ostringstream o;
             o<<"MAP open: updates "<<seen.updates<<" taken "<<seen.taken<<" refused "<<seen.refused<<" map area "<<seen.shownArea<<" mode "<<seen.mode<<" porter area "<<gameArea<<" server on "<<k.on<<" players "<<k.shown<<"\n";note(o.str().c_str());}
-        if(!mapCommand.empty()&&std::filesystem::exists(mapCommand)){
-            auto text=readConfig(mapCommand);std::filesystem::remove(mapCommand);std::istringstream in(text);std::vector<std::string> w;std::string one;while(in>>one)w.push_back(one);
+        if(commandWaiting(mapCommand)){
+            auto text=takeCommand(mapCommand);std::istringstream in(text);std::vector<std::string> w;std::string one;while(in>>one)w.push_back(one);
             if(w.size()<2||w.back()!=mod::runStamp())note("MAP ignored command for another process\n");
             else if(w[0]=="kind"&&w.size()==3){mod::mapicons::setKind(uint8_t(std::strtoul(w[1].c_str(),nullptr,0)));note(("MAP kind "+w[1]+"\n").c_str());}
             else if(w[0]=="hudkind"&&w.size()==3){const auto k=uint8_t(std::strtoul(w[1].c_str(),nullptr,0));mod::hudmarkers::setKind(k);note(("HUD markers kind "+w[1]+(mod::hudmarkers::safeKind(k)?"":" refused")+"\n").c_str());}
@@ -3742,14 +3857,14 @@ struct Runtime final:ds::Transport {
         // Lab: "place X Y Z GROUP POINT" puts a pin of this player's own with the game's own set (the call the map menu makes,
         // game axes), "remove GROUP" removes his pins of that group with the game's own remove: a player's own pins, as if
         // placed on the map, for an unattended test. The game's routines are checked first (beside the game, once).
-        if(!pinsCommand.empty()&&std::filesystem::exists(pinsCommand)){
-            auto text=readConfig(pinsCommand);std::istringstream in(text);std::vector<std::string> w;std::string one;while(in>>one)w.push_back(one);
+        if(commandWaiting(pinsCommand)){
+            auto text=peekCommand(pinsCommand);std::istringstream in(text);std::vector<std::string> w;std::string one;while(in>>one)w.push_back(one);
             const bool native=!w.empty()&&(w[0]=="place"||w[0]=="remove")&&w.back()==mod::runStamp();
 #ifndef MOD_FAKE_NETWORK
             if(native&&!pinsApiTried){auto* sp=&*sampler;if(!pinsApiJob.ready([sp]{return mod::marker::nativeApi(*sp);}))return;   // the file waits for the check
                 pinsApiTried=true;try{pinsApi=pinsApiJob.job.get();}catch(const std::exception& e){note((std::string("PINS lab: the game's marker routines are not usable: ")+e.what()+"\n").c_str());}}
 #endif
-            std::filesystem::remove(pinsCommand);
+            takeCommand(pinsCommand);
             if(w.size()<2||w.back()!=mod::runStamp())note("PINS ignored command for another process\n");
             else if(w[0]=="kind"&&w.size()==3){mod::mapicons::setAttachedKind(uint8_t(std::strtoul(w[1].c_str(),nullptr,0)));note(("PINS kind "+w[1]+"\n").c_str());}
             else if(native&&!pinsApi)note("PINS lab: no marker routines\n");
@@ -3944,9 +4059,8 @@ struct Runtime final:ds::Transport {
 #endif
         }
         else if(config.partnerMarker&&!markerConfigDone){markerConfigDone=true;markers->enable(true);pingKey=0;note("MARKER on (config), no ping key\n");}
-        if(!markerCommand.empty()&&std::filesystem::exists(markerCommand)) {
-            auto text=readConfig(markerCommand);
-            if(!std::filesystem::remove(markerCommand))throw std::runtime_error("cannot consume marker command");
+        if(commandWaiting(markerCommand)) {
+            auto text=takeCommand(markerCommand,"marker");
             if(text=="on "+stamp+"\n"||text=="off "+stamp+"\n") {
                 bool on=text[1]=='n';
                 if(on&&!markers)makeMarkers();
@@ -4357,7 +4471,7 @@ struct Runtime final:ds::Transport {
         }
         // The lab commands below also run without the resync (group play has no partner to resync with) while
         // puppet_probe is on, as the other puppet command files do: only while a command waits or a watch runs.
-        if(!on&&!(config.puppetProbe&&(storyWatchUntil||std::filesystem::exists(storyCommand)))){storyIn.clear();return;}
+        if(!on&&!(config.puppetProbe&&(storyWatchUntil||commandWaiting(storyCommand)))){storyIn.clear();return;}
         bool host=config.role=="host";
         if(!storyTried){
             storyTried=true;
@@ -4374,9 +4488,8 @@ struct Runtime final:ds::Transport {
         bool connected=core->connected(),inWorld=cache.available&&!cache.gated&&!inEvent&&state.readable&&state.inGame;
         // Lab commands, each one call alone: "save 1", "load <type*100+slot>" (100: manualsave0), "state 0", "key 1",
         // "watch <seconds>" (the save state twice a second).
-        if(std::filesystem::exists(storyCommand)){
-            auto text=readConfig(storyCommand);
-            if(!std::filesystem::remove(storyCommand))throw std::runtime_error("cannot consume story command");
+        if(commandWaiting(storyCommand)){
+            auto text=takeCommand(storyCommand,"story");
             auto stamp=mod::runStamp();
             if(mod::puppet::parseCargoCommand(text,stamp,"state")){if(storyAccount)storyNewest=mod::story::newest(storyAccount->folder);note(("STORY test: state "+storyState(state)+"\n").c_str());}
             else if(auto w=mod::puppet::parseCargoCommand(text,stamp,"watch");w&&*w<=600){storyWatchUntil=now+uint64_t(*w)*1000;storyWatchNext=0;}
@@ -5634,9 +5747,8 @@ struct Runtime final:ds::Transport {
     std::filesystem::path uiCommand;mod::ui::Watch uiWatch;bool uiOn=false;
     void tickUi() {
         bool force=false,dump=false;auto now=mod::nowMs();
-        if(!uiCommand.empty()&&std::filesystem::exists(uiCommand)) {
-            auto text=readConfig(uiCommand);auto stamp=" "+mod::runStamp()+"\n";
-            if(!std::filesystem::remove(uiCommand))throw std::runtime_error("cannot consume ui command");
+        if(commandWaiting(uiCommand)) {
+            auto text=takeCommand(uiCommand,"ui");auto stamp=" "+mod::runStamp()+"\n";
             if(text=="on"+stamp)uiOn=true;else if(text=="off"+stamp)uiOn=false;
             else if(text=="state"+stamp)force=true;else if(text=="dump"+stamp)dump=true;
             else note("UI command refused (on, off, state, dump)\n");
@@ -5672,7 +5784,25 @@ struct Runtime final:ds::Transport {
     int log=-1,presenceLog=-1;
 #endif
     struct Pending {uint64_t receivedUs;uint64_t due;std::vector<uint8_t> b;size_t size;};std::vector<Pending> pending;mod::link::Profile linkProfile;uint64_t linkLost=0;uint32_t notedDelay=120;
+    // The shared command path (commands.h): a command for one of the mod's command files comes from the debug menu's
+    // inbox first, else from the file a test driver wrote; the handler parses both the same way. what: the
+    // handler's name, given where a file that cannot be removed must stop the mod (it would be read again every tick).
+    mod::commands::Inbox commandInbox;
+    bool commandWaiting(const std::filesystem::path& file){
+        return !file.empty()&&(commandInbox.pending(file.filename().string())||std::filesystem::exists(file));
+    }
+    std::string peekCommand(const std::filesystem::path& file){
+        if(auto text=commandInbox.peek(file.filename().string()))return *text;
+        return readConfig(file);
+    }
+    std::string takeCommand(const std::filesystem::path& file,const char* what=nullptr){
+        if(auto text=commandInbox.take(file.filename().string()))return *text;
+        auto text=readConfig(file);
+        if(!std::filesystem::remove(file)&&what)throw std::runtime_error(std::string("cannot consume ")+what+" command");
+        return text;
+    }
     void note(const char* s) {
+        menuEcho(s);
         diagnostic.Line(s);
         if(!std::strncmp(s,"LINK",4)||!std::strncmp(s,"STATE",5)||!std::strncmp(s,"POSE",4)||!std::strncmp(s,"HANDSHAKE",9))diagnostic.Flight(s);
         std::cerr<<"mod: "<<s<<'\n';
@@ -6205,9 +6335,8 @@ struct Runtime final:ds::Transport {
     // Own-body experiment: "create <stamp>" asks the engine for a second Sam from the double's resource, 3 m to the
     // porter's right; "remove <stamp>" removes what it produced. One command per file write; the probe logs the rest.
     void tickBody() {
-        if(std::filesystem::exists(bodyCommand)) {
-            auto command=readConfig(bodyCommand);auto stamp=" "+mod::runStamp()+"\n";
-            if(!std::filesystem::remove(bodyCommand))throw std::runtime_error("cannot consume body command");
+        if(commandWaiting(bodyCommand)) {
+            auto command=takeCommand(bodyCommand,"body");auto stamp=" "+mod::runStamp()+"\n";
             if(command=="create"+stamp) {
 #ifndef MOD_BODY_CREATE_EXPERIMENT
                 // Live 2026-11-07 the creator call never returned and froze the mod (game_offsets.md); refused by default.
@@ -6232,9 +6361,8 @@ struct Runtime final:ds::Transport {
     // <stamp>" in puppet.gear; off removes the copies. The copies are hidden whenever the body is.
     void tickGear(uint64_t bodyEntity,const mod::puppet::Anchor& anchor,uint64_t now) {
         if(!gears)return;
-        if(std::filesystem::exists(gearCommand)) {
-            auto command=readConfig(gearCommand);auto stamp=" "+mod::runStamp()+"\n";
-            if(!std::filesystem::remove(gearCommand))throw std::runtime_error("cannot consume gear command");
+        if(commandWaiting(gearCommand)) {
+            auto command=takeCommand(gearCommand,"gear");auto stamp=" "+mod::runStamp()+"\n";
             // As the single mirror did: off removes the partner body's copies and stops; on lets it make them again.
             if(command=="on"+stamp){gearOn=true;if(auto* one=gears->of(0))one->start();note("GEAR on\n");}
             else if(command=="off"+stamp){gearOn=false;if(auto* one=gears->of(0))one->stop();note("GEAR off\n");}
@@ -6299,9 +6427,8 @@ struct Runtime final:ds::Transport {
     }
     void tickTwin(uint64_t now) {
         signalBody=0;
-        if(std::filesystem::exists(twinCommand)) {
-            auto command=readConfig(twinCommand);auto stamp=" "+mod::runStamp()+"\n";
-            if(!std::filesystem::remove(twinCommand))throw std::runtime_error("cannot consume double command");
+        if(commandWaiting(twinCommand)) {
+            auto command=takeCommand(twinCommand,"double");auto stamp=" "+mod::runStamp()+"\n";
             if(command=="echo"+stamp){twinMode=TwinMode::Echo;echoOwn=false;}
             else if(command=="echoown"+stamp){twinMode=TwinMode::Echo;echoOwn=true;if(ownTwin)ownTwin->enable();}   // echo on the own body (controls test)
             else if(command=="peer"+stamp)twinMode=TwinMode::Peer;
@@ -6623,9 +6750,8 @@ struct Runtime final:ds::Transport {
             if(game){poseAvailable=cache.available;poseReason=game->reason();}
             // Read-only, explicit per-process command; also usable with the ordinary self-tick provider.
             if(vehicleMonitor) {
-                if(std::filesystem::exists(vehicleCommand)) {
-                    auto command=readConfig(vehicleCommand);
-                    if(!std::filesystem::remove(vehicleCommand))throw std::runtime_error("cannot consume vehicle command");
+                if(commandWaiting(vehicleCommand)) {
+                    auto command=takeCommand(vehicleCommand,"vehicle");
                     note(vehicleMonitor->command(command,mod::runStamp(),clock)?"VEHICLE command accepted\n":"VEHICLE ignored command for another process or malformed command\n");
                 }
                 auto row=vehicleMonitor->tick(clock);if(!row.empty())note(row.c_str());
@@ -6671,11 +6797,10 @@ struct Runtime final:ds::Transport {
             }
             // End join dispatch.
             // Environment dispatch: reads are optional; writes require the independently attested callback.
-            if(environmentReader&&(environmentSend||std::filesystem::exists(environmentCommand))) {
+            if(environmentReader&&(environmentSend||commandWaiting(environmentCommand))) {
                 bool requested=false;
-                if(std::filesystem::exists(environmentCommand)) {
-                    auto command=readConfig(environmentCommand);
-                    if(!std::filesystem::remove(environmentCommand))throw std::runtime_error("cannot consume environment command");
+                if(commandWaiting(environmentCommand)) {
+                    auto command=takeCommand(environmentCommand,"environment");
                     requested=mod::environment::readCommand(command,mod::runStamp());
                     if(!requested)note("ENVIRONMENT ignored command for another process or malformed command\n");
                 }
@@ -6764,7 +6889,7 @@ struct Runtime final:ds::Transport {
             stage="test mode";stages.enter("test mode",mod::nowUs());
             if(gameContext)tickTestMode(now);
             stage="debug menu";stages.enter("debug menu",mod::nowUs());
-            if(gameContext)tickDebugMenu(now);
+            if(gameContext){tickDebugMenu(now);tickDebugPanel(now);}
             stage="server page";stages.enter("server page",mod::nowUs());
             if(gameContext){tickServerInfo(now);tickTravel(now);}
             stage="map";stages.enter("map",mod::nowUs());
@@ -6779,9 +6904,8 @@ struct Runtime final:ds::Transport {
             stage="help";stages.enter("help",mod::nowUs());
             if(gameContext)tickHelp(now);
             stage="cargo command";stages.enter("cargo command",mod::nowUs());
-            if(cargoCreate&&gameContext&&std::filesystem::exists(cargoCommand)) {
-                auto text=readConfig(cargoCommand);
-                if(!std::filesystem::remove(cargoCommand))throw std::runtime_error("cannot consume cargo command");
+            if(cargoCreate&&gameContext&&commandWaiting(cargoCommand)) {
+                auto text=takeCommand(cargoCommand,"cargo");
                 auto id=mod::puppet::parseCargoCommand(text,mod::runStamp());auto anchor=anchorNow();
                 auto give=mod::puppet::parseCargoCommand(text,mod::runStamp(),"give");
                 auto erase=mod::puppet::parseCargoCommand(text,mod::runStamp(),"delete");
@@ -7406,6 +7530,7 @@ struct Runtime final:ds::Transport {
         relayStop();
         playerColours.reset();
         if(quickWheel){quickWheel->close();if(quickNative.setActive)quickNative.setActive(false);}
+        if(debugPanel){debugPanel->close();if(panelKeysTaken&&panelKeys.give)panelKeys.give();panelKeysTaken=false;}menuOpenNow=false;menuListening=false;
         if(chatBox)chatBox->close();chatTyping=false;chatLink.reset();   // its thread ends within a read's time-outs
         spectateStop("shutdown");spectator.reset();
         if(travelRead.valid())travelRead.wait(); // End travel HTTP work before socket teardown.
@@ -7836,6 +7961,10 @@ unsigned mod_status(char* out,unsigned cap) {
          <<",\"on_ground\":"<<r.testDropper.onGround()<<",\"blood_writes\":"<<r.testBloodWrites<<",\"stamina_writes\":"<<r.testStaminaWrites<<",\"battery_writes\":"<<r.testBatteryWrites<<",\"gauges\":\""<<r.testGaugeWhy<<"\""
          <<",\"keep\":{\"stamina\":"<<(r.testStamina?"true":"false")<<",\"blood\":"<<(r.testBlood?"true":"false")<<",\"battery\":"<<(r.testBattery?"true":"false")<<"}"
          <<",\"menu\":{\"ready\":"<<(r.debugMenu?"true":"false")<<",\"open\":"<<(r.debugMenu&&r.debugMenu->open()?"true":"false")<<",\"opens\":"<<(r.debugMenu?r.debugMenu->opens():0)<<",\"switches\":"<<(r.debugMenu?r.debugMenu->switches():0)<<",\"selected\":"<<(r.debugMenu?r.debugMenu->selected():0)<<"}}";
+        o<<",\"debug_menu\":{\"on\":"<<(mod::debugmenu::enabled(r.config)?"true":"false")<<",\"ready\":"<<(r.debugPanel?"true":"false")<<",\"open\":"<<(r.debugPanel&&r.debugPanel->isOpen()?"true":"false")
+         <<",\"level\":"<<(r.debugPanel?r.debugPanel->level():0)<<",\"category\":"<<(r.debugPanel?r.debugPanel->category():0)<<",\"action\":"<<(r.debugPanel?r.debugPanel->action():0)
+         <<",\"runs\":"<<(r.debugPanel?r.debugPanel->runs():0)<<",\"refused\":"<<(r.debugPanel?r.debugPanel->refused():0)<<",\"draws\":"<<(r.debugPanel?r.debugPanel->draws():0)
+         <<",\"posted\":"<<r.commandInbox.posted()<<",\"taken\":"<<r.commandInbox.taken()<<",\"queued\":"<<r.commandInbox.size()<<"}";
         {mod::chat::Link::Counters k;if(r.chatLink)k=r.chatLink->counters();
          o<<",\"chat\":{\"ready\":"<<(r.chatBox?"true":"false")<<",\"on\":"<<(k.on?"true":"false")<<",\"typing\":"<<(r.chatBox&&r.chatBox->typing()?"true":"false")<<",\"reads\":"<<k.reads<<",\"sent\":"<<k.sent<<",\"refused\":"<<k.refused<<",\"received\":"<<k.received<<"}";}
         o<<",\"quick_chat\":{\"on\":"<<(r.quickWheel?"true":"false")<<",\"open\":"<<(r.quickWheel&&r.quickWheel->open()?"true":"false")<<",\"selected\":"<<(r.quickWheel?r.quickWheel->selected():0)

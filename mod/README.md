@@ -845,6 +845,18 @@ the world, outside game events and when no other menu or dialogue is up. The cho
 world goes on running while it is open. `mod_status` `test_mode` has `keep` (what is kept now), `battery_writes` and
 `menu` (`ready`, `open`, `opens`, `switches`, `selected`). Live 2026-11-19: opened, every button and Esc.
 
+**F7: the debug menu** (`debugmenu.h` `Panel`, `commands.h`; the full description and the inventory are in
+[../docs/debug-menu.md](../docs/debug-menu.md)). With config `debug_menu` (off by default; needs the game provider and
+`game_thread`) or test mode, F7 (pad: both sticks) opens a list of categories (players and stand-ins, movement, cargo,
+vehicles, enemies, bosses, structures, world, group features, server, diagnostics) and their actions on the common
+telop, with a status line and a log. An action is a command for one of the mod's command files, posted to the shared
+command path that every command handler now reads before its file (`Runtime::takeCommand`), so it runs the same code a
+test driver's file does; a switch (test mode's gauges); or one of the mod's keys pressed after the menu closes. What the
+mod cannot do yet (spawning MULEs, BTs, vehicles, cargo by kind, a chosen boss, time and weather) is listed and refused
+with its reason. Most commands need `puppet_probe`; without it they say "off here". `puppet.menu` (lab) drives it;
+`mod_status` has `debug_menu`. Tests: `debugmenu_test.cpp` (five mutants, the gate's among them) and
+`test_testmode.py` `panel` in the fake world. Not run in a game yet.
+
 **The gate** (`testmode::refusal`) for every write and every set: the game thread (the feature ticks only from the
 game-thread callback), the porter readable, no game event (cutscene, private room, the cargo menu's hand-back), his
 state known, and neither down nor caught by BTs (`vitals.h`). The log says when it stops and starts again
