@@ -7019,7 +7019,15 @@ struct Runtime final:ds::Transport {
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"replaylog")){
                     replayLog=*v!=0;replayWatch=replayWatch||replayLog;
                     if(replayLog&&!mod::replayhooks::installed()){try{mod::replayhooks::install(*sampler);note("REPLAYLOG hooks on\n");}catch(const std::exception& e){note((std::string("REPLAYLOG unavailable: ")+e.what()+"\n").c_str());}}}
-                if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"privateroom")){replayWatch=true;requestPrivateRoom(*v!=0);}
+                if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"privateroom")){replayWatch=true;
+                    // Live bd4 and bd7: the exit (game-flow event 0x303767f9 sent directly) was followed by a fault in an
+                    // entity update reading *(*(image+0x7be7980)+0x207c8)+0x28 (null) at 0x27ea61c and a hung main thread,
+                    // also from a settled room. The game's own exit posts {0x52015c68, 0x303767f9} to the mission system
+                    // (0x33bac50(*(S+0x60), ...), 0x33e60bc / 0x33e662c) after its own player-state steps. So 0 is refused;
+                    // 2 asks the old direct exit anyway (lab, known to crash).
+                    if(*v==1)requestPrivateRoom(true);
+                    else if(*v==2)requestPrivateRoom(false);
+                    else note("REPLAY private room exit refused: the direct exit crashed the game (bd4, bd7); privateroom 2 forces it (lab)\n");}
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"replaycode")){
                     // CODE (0x1f + row; ranking 0x24..0x2b), plus 256 for the game's flag call first (writeReplayCode).
                     replayWatch=true;const int32_t code=int32_t(*v&0xff);

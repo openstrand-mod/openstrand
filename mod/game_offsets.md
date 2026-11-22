@@ -9217,3 +9217,11 @@ what `catcherkeep` / `catcherfar` / `catcherfar_drop` (spawners.h) do instead.
   0x7bf4960), &porter+0xc8, 1, 0xffff)`; when it has a graph at `+0x300`, a message object of type `0x4de6810` with the
   id is sent to it through `0x33a62a0(graph, msg, 0x60, 0, 0, 0)`). Lab `missionstart ID` does the record reset and the
   start only, from the world; which boss each id is comes from its live run.
+- **The private room's exit (live bd4, bd7; static).** The mod's direct exit (`0x3411950(GF, 0x303767f9, -1, 0)`) was
+  followed twice, also from a settled room (bd7), by a first-chance fault in a worker's entity update at `0x27ea61c`
+  (`0x27ea5c0(obj, index, ...)` reads `*(*(image+0x7be7980)+0x207c8)+0x28`, a per-player table that was null: the
+  porter's state the room's own exit sets up first) and a hung main thread. The game's own exit (`0x33e60a8` and
+  `0x33e6618`) posts the event pair `{0x52015c68, 0x303767f9}` with `0x100` to the mission system's queue
+  (`0x33bac50(*(S+0x60), &event, 1)`, S = `*(image+0x7c0aff8)`), after `0x341baf0(*(image+0x7c0d6c0), 1)` and before
+  `0x26b99c0(player+0x5890, ...)` or `0x33bbe50(*(S+0x8), 0)`. Lab `privateroom 0` is now refused; `privateroom 2` forces
+  the old direct exit.
