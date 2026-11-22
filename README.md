@@ -241,6 +241,14 @@ MSYS2 has, and link statically. `make test` in full needs Linux (the core's host
 Windows run the suites one directory at a time (`make -C redirect portable-test` needs `rg`, ripgrep, on `PATH`). A
 compiler or resource compiler with another name can be given as `MINGW=...` or `WINDRES=...`.
 
+The Makefiles compile through `tools/objcache.py`: each source becomes an object kept in a cache shared by every
+checkout (`~/.cache/death-stranding-coop/objcache`), so a rebuild compiles only the sources that changed, the
+sources of one command compile side by side, and a mutant build (`-DMUTANT_X`, `-DMOD_MUTANT_X`) compiles only the
+sources that mention its macro and links the rest from the normal build's objects. The binaries are byte for byte
+those of the direct command (`python3 -B tools/test_objcache.py --tree` checks real targets). `make OBJCACHE= ...`
+compiles directly; `OBJCACHE_SLOTS` caps how many compilers the launcher runs at once on the machine (default half
+the CPUs).
+
 ## 🖧 Two PCs (built, not yet tried live)
 
 Each player's `mod.json` names the other PC as `peer` (a numeric IPv4 address: a LAN address, or a VPN address

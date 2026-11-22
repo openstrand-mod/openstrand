@@ -1,4 +1,9 @@
 CXX = x86_64-w64-mingw32-g++
+# Compiler launcher (../tools/objcache.py): each source becomes a cached object, so a rebuild compiles only what changed
+# and a mutant build (-DMUTANT_X, -DMOD_MUTANT_X) only the files that mention its macro. OBJCACHE= compiles directly.
+OBJCACHE ?= python3 -B $(abspath ../tools/objcache.py)
+export OBJCACHE
+override CXX := $(strip $(OBJCACHE) $(CXX))
 FLAGS = -std=c++17 -O2 -Wall -Wextra -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static
 # -static: MSYS2's toolchain otherwise links libwinpthread-1.dll dynamically and the binaries fail to start (0xC000007B).
 LIBS = -lshell32 -lole32 -luuid -lws2_32 -lwinhttp -lbcrypt -lwinmm

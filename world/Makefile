@@ -2,6 +2,12 @@
 CXX ?= g++
 # Debian names the POSIX-thread cross-compiler with a -posix suffix; MSYS2 has the plain name only.
 MINGW ?= $(shell command -v x86_64-w64-mingw32-g++-posix >/dev/null 2>&1 && echo x86_64-w64-mingw32-g++-posix || echo x86_64-w64-mingw32-g++)
+# Compiler launcher (../tools/objcache.py): each source becomes a cached object, so a rebuild compiles only what changed
+# and a mutant build (-DMUTANT_X, -DMOD_MUTANT_X) only the files that mention its macro. OBJCACHE= compiles directly.
+OBJCACHE ?= python3 -B $(abspath ../tools/objcache.py)
+export OBJCACHE
+override CXX := $(strip $(OBJCACHE) $(CXX))
+override MINGW := $(strip $(OBJCACHE) $(MINGW))
 FLAGS := -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread
 # The collection fuzzer runs under AddressSanitizer and UndefinedBehaviorSanitizer when the compiler has them.
 SANITIZE ?= $(shell echo 'int main(){}' | $(CXX) -x c++ -fsanitize=address,undefined - -o /dev/null >/dev/null 2>&1 && echo -fsanitize=address,undefined)
