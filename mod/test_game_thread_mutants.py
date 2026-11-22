@@ -51,7 +51,7 @@ families=[('groupvoidouts',['PAYLOAD','RULE','AREA','TWICE','RETRY','ECHO','NEAR
           ('chat',['CONTROL','LONG','SURROGATE','BACKOFF','WAIT','REPEAT','NO_CURSOR','REDRAW','EVENT'],['chat_test.cpp','chat.cpp','serverinfo.cpp','playerstats.cpp','dialog.cpp','discovery.cpp']),
           ('quickchat',['EVENT','CANCEL','DIGIT','MOUSE','STICK','DEADZONE','COOLDOWN','REDRAW','RANGE','DEDUPE','EXPIRE','FORGET'],['quickchat_test.cpp','quickchat.cpp']),
           ('serverinfo',['CONTROL','NAMES','EVENT','WAIT','PAGE'],['serverinfo_test.cpp','serverinfo.cpp','playerstats.cpp','dialog.cpp','discovery.cpp']),
-          ('debugmenu',['STUCK','NO_SWITCH','NEXT','FOREVER','EVENT','DEFAULT_ON','NOT_YET_RUNS','OFF_RUNS','EVENT_OPEN','NORTH_ONLY'],['debugmenu_test.cpp','debugmenu.cpp','commands.cpp','config.cpp','dialog.cpp','double.cpp','puppet.cpp','pose.cpp','discovery.cpp']),
+          ('debugmenu',['STUCK','NO_SWITCH','NEXT','FOREVER','EVENT','DEFAULT_ON','NOT_YET_RUNS','OFF_RUNS','EVENT_OPEN','NORTH_ONLY'],['debugmenu_test.cpp','debugmenu.cpp','commands.cpp','config.cpp','dialog.cpp','double.cpp','puppet.cpp','pose.cpp','discovery.cpp','spawners.cpp']),
           ('debugactions',['STAMP','RANGE','GATE','THREAD','HEALTHY','BUSY','REMOTE','ROOM_BUSY','SETTLED','FIGURES','LEFT','IDENTITY','TIMEOUT','CATALOGUE','CATALOGUE_KEY','ARITY','COORDS','PENDING','VEHICLE_CAP'],['commands_test.cpp','commands.cpp']),
           ('commands',['KEEP'],['debugmenu_test.cpp','debugmenu.cpp','commands.cpp','config.cpp','dialog.cpp','double.cpp','puppet.cpp','pose.cpp','discovery.cpp']),
           ('join',['LIFT_ANY'],['debugmenu_test.cpp','debugmenu.cpp','commands.cpp','config.cpp','dialog.cpp','double.cpp','puppet.cpp','pose.cpp','discovery.cpp']),
