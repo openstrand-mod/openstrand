@@ -682,8 +682,39 @@ static void raceRelay(){
     auto raw=signalRaw(1,bc::SignalKind::RaceStart,1,0,{0,0,0});raw[16]=113;bc::Message m;CHECK(bc::parse(raw.data(),raw.size(),m)==bc::Error::Range);
 }
 
+// Jobs (../docs/jobs-design.md, "Interfaces as built"): Ann's JobEvent for convoy 77 reaches Bob (near, shown her) and Di
+// (3 km away, his last JobEvent named convoy 77 of the same job), not Cy (near, not shown her) nor Ed (far, another
+// convoy); her JobJoin reaches Bob only. After Di's JobLeave her events stop reaching him. Job signals have their own
+// rate: a second one within JobEveryMs is refused, a ping beside it is not.
+static void jobRelay(){
+    Sim s;
+    auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{10,0,0});auto& c=s.add(3,"Cy",{20,0,0},buildOf(1),ds::GameBuild,bc::Show::Nobody);
+    auto& d=s.add(4,"Di",{3000,0,0});auto& e=s.add(5,"Ed",{0,0,3000});
+    s.run(1000);CHECK(s.relay->shows(2,1)&&!s.relay->shows(3,1)&&!s.relay->areNear(4,1));
+    const uint32_t job=0xabcd1234u;
+    CHECK(d.client->signal(bc::SignalKind::JobEvent,job,bc::jobTarget(77,1,0,1),{3000,0,0},d.clock(s.now)));
+    CHECK(e.client->signal(bc::SignalKind::JobEvent,job,bc::jobTarget(78,1,0,1),{0,0,3000},e.clock(s.now)));s.step(10);
+    s.clear();for(auto* p:{&a,&b,&c,&d,&e})p->client->takeSignals();
+    auto got=[&](Sim::Peer& p){return p.count(bc::Type::Signalled);};
+    CHECK(a.client->signal(bc::SignalKind::JobEvent,job,bc::jobTarget(77,2,3,1),{1,0,0},a.clock(s.now)));s.step(10);
+    CHECK(got(b)==1&&got(d)==1&&got(c)==0&&got(e)==0&&got(a)==0&&s.relay->stats().jobSignals==3);
+    {auto n=d.client->takeSignals();CHECK(n.size()==1&&n[0].source==1&&n[0].kind==bc::SignalKind::JobEvent&&bc::jobTeam(n[0].target)==77&&bc::jobArg(n[0].target)==3);}
+    auto refused=s.relay->stats().signalsRefused;
+    s.raw(a.address,signalRaw(1,bc::SignalKind::JobEvent,job,bc::jobTarget(77,2,4,2),{1,0,0}));s.step(10);   // within JobEveryMs
+    CHECK(s.relay->stats().signalsRefused==refused+1&&got(b)==1);
+    CHECK(a.client->signal(bc::SignalKind::Ping,5,0,{1,0,0},a.clock(s.now)));s.step(10);CHECK(got(b)==2);       // a ping is not held by it
+    s.step(300);CHECK(a.client->signal(bc::SignalKind::JobJoin,job,bc::jobTarget(77,1,2,0),{1,0,0},a.clock(s.now)));s.step(10);
+    CHECK(got(b)==3&&got(d)==1);
+    s.step(300);CHECK(d.client->signal(bc::SignalKind::JobLeave,job,bc::jobTarget(77,1,0,0),{3000,0,0},d.clock(s.now)));s.step(10);
+    CHECK(got(a)==1);   // his leave reaches his convoy
+    s.step(300);CHECK(a.client->signal(bc::SignalKind::JobEvent,job,bc::jobTarget(77,2,5,3),{1,0,0},a.clock(s.now)));s.step(10);
+    CHECK(got(b)==4&&got(d)==1);
+    s.step(300);s.raw(a.address,signalRaw(1,bc::SignalKind::JobEvent,job,bc::jobTarget(77,2,6,4),{900,0,0}));s.step(10);   // far from where she is
+    CHECK(got(b)==4);
+}
+
 int main(){
-    marks();signalsRelay();rescueRelay();scansRelay();carryRelay();raceRelay();spots();steers();steerBudget();
+    marks();signalsRelay();rescueRelay();scansRelay();carryRelay();raceRelay();jobRelay();spots();steers();steerBudget();
     interest();teleport();shownState();senders();orderAndStamp();modesAndBuilds();batching();crowd();
     nearCap();nearHysteresis();showChoice();hundred();
     if(failures)return 1;

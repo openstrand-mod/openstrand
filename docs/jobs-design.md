@@ -590,7 +590,7 @@ race) / JobEvent's kind (1 started, 2 checkpoint, 3 stage done, 4 trigger, 5 del
 bits 32..47 the argument (JobJoin: the runner's state, `stateName` order), bits 48..63 JobEvent's sequence (from 1, per
 player and run; 0 for the others). The relay (`world/relay.cpp`, built here): JobJoin to the players near who are shown
 the sender; JobEvent and JobLeave to them and to every player whose last JobJoin or JobEvent named the same convoy and
-digest (anywhere on the server); a JobLeave ends that. Their own rate: one every 250 ms and 240 a minute per player,
+digest (anywhere on the server); a JobLeave ends that. Their own rate: one every 250 ms and 120 a minute per player,
 apart from the pings' rate. Never across a link.
 
 **What the mod does not do yet** (left for the integration with the server side): the run calls (`job-run-start`,

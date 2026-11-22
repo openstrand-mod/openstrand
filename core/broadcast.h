@@ -115,6 +115,16 @@
 // within RaceReachMetres of him: each game's countdown starts when it arrives and the run starts RaceCountdownMs later.
 // At most one start every RaceEveryMs from one player, on top of the signals' rate; never across a link. An older server
 // refuses both kinds as out of range.
+// Jobs run as a convoy or a race (../docs/jobs-design.md, "Sync between team members", "Interfaces as built"; kinds
+// 113..115, the next few left for hostile mode): JobJoin (113) while a player stands at a job's start, JobEvent (114) one
+// event of his run, JobLeave (115) his run is over for the convoy. Serial: the job's digest32 (never 0); place: where he
+// stands (within PingReachMetres of where the server has him); target: bits 0..23 the convoy id (JobJoin: 0 or the
+// convoy), 24..31 JobJoin's mode (1 coop, 2 race) / JobEvent's kind (1..JobEventKindLast) / JobLeave's reason
+// (1..JobLeaveLast), 32..47 the argument, 48..63 JobEvent's sequence (from 1; 0 for the other two). The server passes
+// JobJoin to the players near who are shown the sender (as a ping) and JobEvent and JobLeave also to every player whose
+// last JobJoin or JobEvent named the same convoy and digest, wherever he is; JobLeave ends that. Their own rate, apart
+// from the other signals: one every JobEveryMs and JobsPerMinute a minute. Never across a link. An older server refuses
+// the kinds as out of range.
 //
 // presence[52] is the core's PRESENCE frame (core.cpp) bytes 60..63 (flags, action, phase) and 72..119 (position,
 // velocity, yaw, health, stamina, the BYE reason and reserved byte, the vehicle block): the receiver rebuilds the
@@ -170,16 +180,32 @@ enum class Type : uint8_t { Hello=1, Welcome, Refused, Roster, Publish, Frame, S
                             Steer=106, Steered=107, Transfer=115 };
 constexpr uint8_t TypeLast=uint8_t(Type::Signalled);   // the contiguous types; typeKnown has every type
 inline bool typeKnown(uint8_t t){return (t>=1&&t<=TypeLast)||t==uint8_t(Type::Steer)||t==uint8_t(Type::Steered)||t==uint8_t(Type::Transfer);}
-enum class SignalKind : uint8_t { Ping=1, Like=2, QuickChat=3, BloodGive=61, BloodGiven=62, Scan=69, CarryAsk=73, CarryAccept=74, CarryEnd=75, CarryHold=76, RaceStart=111, RaceGo=112, PullFree=125, PullHelped=126, PullOrBlood=127 };
+enum class SignalKind : uint8_t { Ping=1, Like=2, QuickChat=3, BloodGive=61, BloodGiven=62, Scan=69, CarryAsk=73, CarryAccept=74, CarryEnd=75, CarryHold=76, RaceStart=111, RaceGo=112, JobJoin=113, JobEvent=114, JobLeave=115, PullFree=125, PullHelped=126, PullOrBlood=127 };
 constexpr uint8_t SignalKindLast=uint8_t(SignalKind::QuickChat);   // the contiguous kinds; signalKindKnown has every kind
 constexpr uint64_t QuickChatMax=8;
 inline bool signalKindKnown(uint8_t k){return (k>=1&&k<=SignalKindLast)||k==uint8_t(SignalKind::BloodGive)||k==uint8_t(SignalKind::BloodGiven)||k==uint8_t(SignalKind::Scan)
                                               ||(k>=uint8_t(SignalKind::CarryAsk)&&k<=uint8_t(SignalKind::CarryHold))
                                               ||k==uint8_t(SignalKind::RaceStart)||k==uint8_t(SignalKind::RaceGo)
+                                              ||(k>=uint8_t(SignalKind::JobJoin)&&k<=uint8_t(SignalKind::JobLeave))
                                               ||(k>=uint8_t(SignalKind::PullFree)&&k<=uint8_t(SignalKind::PullOrBlood));}
 // A signal for one named player (a like, a transfusion and its answer, a carry's messages), not for everyone near (a ping,
 // a scan, quick chat: its target is the line, 1..QuickChatMax).
-inline bool signalTargeted(SignalKind k){return k!=SignalKind::Ping&&k!=SignalKind::Scan&&k!=SignalKind::QuickChat&&k!=SignalKind::RaceStart&&k!=SignalKind::RaceGo;}
+inline bool jobKind(SignalKind k){return k==SignalKind::JobJoin||k==SignalKind::JobEvent||k==SignalKind::JobLeave;}
+constexpr uint8_t JobEventKindLast=11,JobLeaveLast=4,JobStateLast=8;
+constexpr uint64_t JobEveryMs=250;constexpr size_t JobsPerMinute=120;
+constexpr uint32_t JobTeamMask=0xffffff;
+// A job signal's target and its fields (bits above).
+inline uint64_t jobTarget(uint32_t team,uint8_t kind,uint16_t arg,uint16_t seq){return uint64_t(team&JobTeamMask)|uint64_t(kind)<<24|uint64_t(arg)<<32|uint64_t(seq)<<48;}
+inline uint32_t jobTeam(uint64_t t){return uint32_t(t&JobTeamMask);}
+inline uint8_t jobField(uint64_t t){return uint8_t(t>>24);}
+inline uint16_t jobArg(uint64_t t){return uint16_t(t>>32);}
+inline uint16_t jobSeq(uint64_t t){return uint16_t(t>>48);}
+inline bool jobSignalValid(SignalKind k,uint64_t t){
+    const uint8_t f=jobField(t);
+    if(k==SignalKind::JobJoin)return f>=1&&f<=2&&jobArg(t)<=JobStateLast&&jobSeq(t)==0;
+    if(k==SignalKind::JobEvent)return jobTeam(t)!=0&&f>=1&&f<=JobEventKindLast&&jobSeq(t)!=0;
+    return jobTeam(t)!=0&&f>=1&&f<=JobLeaveLast&&jobSeq(t)==0;}
+inline bool signalTargeted(SignalKind k){return k!=SignalKind::Ping&&k!=SignalKind::Scan&&k!=SignalKind::QuickChat&&k!=SignalKind::RaceStart&&k!=SignalKind::RaceGo&&!jobKind(k);}
 enum class ScanMarkKind : uint8_t { Bt=1, Cargo=2 };
 constexpr uint8_t ScanMarkKindLast=uint8_t(ScanMarkKind::Cargo);
 enum class FightOp : uint8_t { Open=1, Close=2 };
@@ -379,6 +405,11 @@ inline bool signalValid(const Signal& s){
     if(s.kind==SignalKind::Ping)return s.target==0;
     if(s.kind==SignalKind::QuickChat)return s.target>=1&&s.target<=QuickChatMax;
     if(s.kind==SignalKind::RaceStart||s.kind==SignalKind::RaceGo)return s.target==0;   // a start together names nobody
+#ifndef MUTANT_BCAST_WIRE_JOB
+    if(jobKind(s.kind))return jobSignalValid(s.kind,s.target);
+#else
+    if(jobKind(s.kind))return true;
+#endif
     return s.target!=0&&s.target!=s.player;}
 inline void putPlace(Buffer& b,const std::array<double,3>& p){for(double x:p){put(b,uint32_t(int32_t(std::llround(x*100))),4);}}
 inline Buffer signalBody(Type t,const Signal& s){

@@ -624,6 +624,32 @@ static void signalsTest(){
         signalled(SignalKind::CarryAsk,3,31);signalled(SignalKind::CarryEnd,3,32);signalled(SignalKind::CarryAsk,1,33);signalled(SignalKind::CarryHold,1,34);
         auto got=t.client.takeSignals();
         CHECK(got.size()==2&&got[0].kind==SignalKind::CarryAsk&&got[0].serial==33&&got[1].kind==SignalKind::CarryHold&&got[1].serial==34&&t.client.counters().signalRefused==2);}
+    {   // Jobs (kinds 113..115): the target's fields checked per kind; their own rate, apart from pings; a convoy's event
+        // from a player outside the roster is taken (the server routes them by convoy), a JobJoin from him is not.
+        Signal g;g.player=5;g.serial=0xdeadbeef;g.place={1,2,3};
+        g.kind=SignalKind::JobJoin;g.target=jobTarget(0,1,2,0);{auto b=encodeSignal(g);Message m;CHECK(b[16]==113&&parseBuffer(b,m)==WireError::None&&m.signal.target==g.target);}
+        g.kind=SignalKind::JobEvent;g.target=jobTarget(0x123456,4,7,9);{auto b=encodeSignal(g);Message m;CHECK(b[16]==114&&parseBuffer(b,m)==WireError::None&&jobTeam(m.signal.target)==0x123456&&jobField(m.signal.target)==4&&jobArg(m.signal.target)==7&&jobSeq(m.signal.target)==9);}
+        g.kind=SignalKind::JobLeave;g.target=jobTarget(0x123456,1,0,0);{auto b=encodeSignal(g);Message m;CHECK(b[16]==115&&parseBuffer(b,m)==WireError::None);}
+        for(auto bad:{std::pair<SignalKind,uint64_t>{SignalKind::JobJoin,jobTarget(0,0,0,0)},{SignalKind::JobJoin,jobTarget(0,3,0,0)},{SignalKind::JobJoin,jobTarget(0,1,9,0)},{SignalKind::JobJoin,jobTarget(0,1,0,4)},
+                      {SignalKind::JobEvent,jobTarget(0,4,0,1)},{SignalKind::JobEvent,jobTarget(7,0,0,1)},{SignalKind::JobEvent,jobTarget(7,12,0,1)},{SignalKind::JobEvent,jobTarget(7,4,0,0)},
+                      {SignalKind::JobLeave,jobTarget(0,1,0,0)},{SignalKind::JobLeave,jobTarget(7,5,0,0)},{SignalKind::JobLeave,jobTarget(7,1,0,3)}}){
+            Signal k=g;k.kind=bad.first;k.target=bad.second;CHECK(throws([&]{encodeSignal(k);}));
+            Signal ok=g;ok.kind=bad.first;ok.target=bad.first==SignalKind::JobJoin?jobTarget(0,1,0,0):bad.first==SignalKind::JobEvent?jobTarget(7,4,0,1):jobTarget(7,1,0,0);
+            auto b=encodeSignal(ok);for(int i=0;i<8;++i)b[24+size_t(i)]=uint8_t(bad.second>>(8*i));CHECK(parseBuffer(b)==WireError::Range);}
+        {auto b=encodeSignal(g);for(uint8_t k:{uint8_t(116),uint8_t(117)}){auto v=b;v[16]=k;CHECK(parseBuffer(v)==WireError::Range);}}
+        CHECK(!signalTargeted(SignalKind::JobEvent)&&!signalTargeted(SignalKind::JobJoin));
+        Bench t;t.online();
+        CHECK(t.client.signal(SignalKind::JobEvent,7,jobTarget(5,2,0,1),{0,0,0},t.now)&&!t.client.signal(SignalKind::JobEvent,7,jobTarget(5,2,0,2),{0,0,0},t.now+JobEveryMs-1));
+        CHECK(t.client.signal(SignalKind::Ping,1,0,{0,0,0},t.now+JobEveryMs-1));   // a ping is not held by a job's rate
+        CHECK(t.client.signal(SignalKind::JobEvent,7,jobTarget(5,2,0,3),{0,0,0},t.now+JobEveryMs));
+        unsigned sent=2;for(unsigned i=2;i<200;++i)sent+=t.client.signal(SignalKind::JobEvent,7,jobTarget(5,2,0,uint16_t(i+2)),{0,0,0},t.now+JobEveryMs*i);
+        CHECK(sent==JobsPerMinute);
+        Bench u;u.online();u.roster({{true,2,"Ann"}});
+        auto signalled=[&](uint64_t source,SignalKind kind,uint64_t target){Signal k;k.player=source;k.kind=kind;k.target=target;k.serial=7;k.place={5,6,7};
+            auto b=encodeSignalled(k);u.client.receive(b.data(),b.size(),u.now);};
+        signalled(9,SignalKind::JobEvent,jobTarget(5,2,0,1));signalled(9,SignalKind::JobJoin,jobTarget(0,1,0,0));signalled(2,SignalKind::JobJoin,jobTarget(0,1,0,0));signalled(9,SignalKind::JobLeave,jobTarget(5,1,0,0));
+        auto got=u.client.takeSignals();
+        CHECK(got.size()==3&&got[0].source==9&&got[0].name.empty()&&got[0].kind==SignalKind::JobEvent&&got[1].name=="Ann"&&got[2].kind==SignalKind::JobLeave);}
 }
 
 // Odradek scans: kind 69 with its marks after the ping's bytes, byte for byte, refused when bad; the player's side sends

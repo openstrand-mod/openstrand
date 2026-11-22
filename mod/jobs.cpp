@@ -1,0 +1,957 @@
+#include "jobs.h"
+#include "../world/json.h"
+#include "../vendor/monocypher/monocypher-ed25519.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <stdexcept>
+namespace mod::jobs {
+namespace {
+struct Bad : std::runtime_error { using std::runtime_error::runtime_error; };
+[[noreturn]] void bad(const std::string& why){throw Bad(why);}
+const char* const ModeNames[]={"","coop","race"};
+const char* const WhoNames[]={"first","each","all","team"};
+const char* const OnNames[]={"warn","fail","penalty"};
+const char* const WhereNames[]={"self","team","one"};
+const char* const BossNames[]={"catcher","whale","titan","higgs","cliff"};
+const char* const Phase2Rules[]={"vehicle","cargo_damage","max_weight","min_weight","no_structures","equipment","night","timefall"};
+const char* const Phase2Actions[]={"spawn_mules","bt_area","spawn_boss","spawn_vehicle","weather","time"};
+const char* const Items[]={"resins"};   // cargo a job may give: an item with a known hash (testmode's crate path)
+using V=json::Value;
+
+// ---- Reading --------------------------------------------------------------------------------------------------------
+void only(const V& o,const std::string& where,std::initializer_list<const char*> keys){
+    if(!o.isObject())bad(where+" must be an object");
+    for(auto& m:o.members()){
+        bool known=false;for(auto k:keys)if(m.first==k)known=true;
+        if(!known)bad(where+": unknown field \""+m.first+"\"");
+        for(auto& n:o.members())if(&n!=&m&&n.first==m.first)bad(where+": \""+m.first+"\" twice");}
+}
+bool number(const V& v){return v.kind()==V::Int||v.kind()==V::Real;}
+unsigned whole(const V& v,const std::string& what,unsigned lo,unsigned hi){
+    if(!number(v))bad(what+" must be a whole number");
+    double d=v.real();
+    if(v.kind()==V::Real&&(!std::isfinite(d)||d!=std::floor(d)))bad(what+" must be a whole number");
+    if(d<lo||d>hi)bad(what+" must be "+std::to_string(lo)+" to "+std::to_string(hi));
+    return unsigned(d);
+}
+unsigned whole(const V& o,const char* k,const std::string& where,unsigned lo,unsigned hi,unsigned d){
+    if(!o.has(k)){return d;}return whole(o.get(k),where+"."+k,lo,hi);}
+bool flag(const V& o,const char* k,const std::string& where,bool d){
+    if(!o.has(k)){return d;}const V& v=o.get(k);if(v.kind()!=V::Bool)bad(where+"."+k+" must be true or false");return v.boolean();}
+double coordinate(const V& v,const std::string& what){
+    if(!number(v))bad(what+" must be a number");
+    double d=v.real();if(!std::isfinite(d)||std::fabs(d)>WorldMax)bad(what+" is outside the world (200 km)");
+    double q=std::round(d/Quantum)*Quantum;return q==0?0:q;
+}
+Point point(const V& v,const std::string& what){
+    if(!v.isArray()||v.items().size()!=3)bad(what+" must be [x, y, z]");
+    return {coordinate(v.items()[0],what),coordinate(v.items()[1],what),coordinate(v.items()[2],what)};
+}
+std::string text(const V& v,const std::string& what,size_t most,bool empty){
+    if(!v.isString())bad(what+" must be text");
+    if(!route::nameText(v.string(),most,empty))bad(what+" must be "+(empty?"0":"1")+" to "+std::to_string(most)+" printable characters, no space at either end");
+    return v.string();
+}
+std::string text(const V& o,const char* k,const std::string& where,size_t most,bool empty,const std::string& d){
+    if(!o.has(k)){return d;}return text(o.get(k),where+"."+k,most,empty);}
+bool idText(const std::string& s){
+    if(s.empty()||s.size()>IdMax)return false;
+    for(char c:s)if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_'||c=='-'))return false;
+    return true;
+}
+std::string ident(const V& v,const std::string& what){
+    if(!v.isString()||!idText(v.string()))bad(what+" must be an id: 1 to 16 of a-z, 0-9, _ and -");
+    return v.string();
+}
+template<size_t N> int pick(const V& v,const std::string& what,const char* const (&names)[N],int from=0){
+    if(v.isString())for(size_t i=size_t(from);i<N;++i)if(v.string()==names[i])return int(i);
+    std::string list;for(size_t i=size_t(from);i<N;++i){if(!list.empty())list+=", ";list+=names[i];}
+    bad(what+" must be one of "+list);
+}
+bool jobId(const std::string& s){
+    if(s.size()==14&&s.compare(0,6,"local-")==0){for(size_t i=6;i<14;++i)if(!std::isxdigit(static_cast<unsigned char>(s[i]))||std::isupper(static_cast<unsigned char>(s[i])))return false;return true;}
+    if(s.size()!=12)return false;
+    for(char c:s)if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')))return false;
+    return true;
+}
+Author author(const V& v,const std::string& where){
+    only(v,where,{"key","name"});
+    if(!v.has("key")||!v.has("name"))bad(where+" needs key and name");
+    return {text(v.get("key"),where+".key",AuthorKeyMax,false),text(v.get("name"),where+".name",route::AuthorMax,false)};
+}
+Objective objective(const V& v,const std::string& w){
+    if(!v.isObject()||v.members().empty())bad(w+" must be an objective");
+    const std::string& k=v.members()[0].first;Objective o;
+    for(auto p:{"content","custom"})if(v.has(p))bad(w+": \""+p+"\" objectives are not in format 1");
+    if(v.has("reach")){
+        only(v,w,{"reach","order","by"});o.kind=ObjectiveKind::Reach;
+        const V& l=v.get("reach");if(!l.isArray()||l.items().empty()||l.items().size()>CheckpointsMax)bad(w+".reach must list 1 to 200 checkpoints");
+        for(auto& c:l.items())o.checkpoints.push_back(ident(c,w+".reach"));
+        o.order=flag(v,"order",w,true);
+        if(v.has("by")){const V& b=v.get("by");if(!b.isString()||(b.string()!="any"&&b.string()!="all"))bad(w+".by must be any or all");o.all=b.string()=="all";}
+    }else if(v.has("follow")){
+        only(v,w,{"follow"});o.kind=ObjectiveKind::Follow;if(!(v.get("follow").kind()==V::Bool&&v.get("follow").boolean()))bad(w+".follow must be true");
+    }else if(v.has("deliver")){
+        only(v,w,{"deliver"});o.kind=ObjectiveKind::Deliver;const V& d=v.get("deliver");only(d,w+".deliver",{"cases","to"});
+        if(!d.has("cases"))bad(w+".deliver needs cases");
+        o.cases=whole(d.get("cases"),w+".deliver.cases",1,CasesMax);
+        o.to=d.has("to")?(d.get("to").isString()&&d.get("to").string()=="finish"?std::string("finish"):ident(d.get("to"),w+".deliver.to")):"finish";
+    }else if(v.has("defeat")){
+        only(v,w,{"defeat"});o.kind=ObjectiveKind::Defeat;o.trigger=ident(v.get("defeat"),w+".defeat");
+    }else if(v.has("survive")){
+        only(v,w,{"survive"});o.kind=ObjectiveKind::Survive;const V& d=v.get("survive");only(d,w+".survive",{"seconds","in"});
+        if(!d.has("seconds"))bad(w+".survive needs seconds");
+        o.seconds=whole(d.get("seconds"),w+".survive.seconds",1,SecondsMax);
+        if(d.has("in")&&!d.get("in").isNull())o.area=ident(d.get("in"),w+".survive.in");
+    }else if(v.has("hold")){
+        only(v,w,{"hold"});o.kind=ObjectiveKind::Hold;const V& d=v.get("hold");only(d,w+".hold",{"area","players","seconds"});
+        if(!d.has("area")||!d.has("seconds"))bad(w+".hold needs area and seconds");
+        o.area=ident(d.get("area"),w+".hold.area");o.players=whole(d,"players",w+".hold",1,TeamMax,1);o.seconds=whole(d.get("seconds"),w+".hold.seconds",1,SecondsMax);
+    }else bad(w+": unknown objective \""+k+"\"");
+    return o;
+}
+When when(const V& v,const std::string& w){
+    if(!v.isObject()||v.members().empty())bad(w+" must be a condition");
+    When c;
+    if(v.has("enter")||v.has("leave")){only(v,w,{"enter","leave"});if(v.members().size()!=1)bad(w+": one condition");
+        c.kind=v.has("enter")?WhenKind::Enter:WhenKind::Leave;c.ref=ident(v.has("enter")?v.get("enter"):v.get("leave"),w);}
+    else if(v.has("checkpoint")){only(v,w,{"checkpoint"});c.kind=WhenKind::Checkpoint;c.ref=ident(v.get("checkpoint"),w+".checkpoint");}
+    else if(v.has("stage")){only(v,w,{"stage","at"});c.ref=ident(v.get("stage"),w+".stage");c.kind=WhenKind::StageStart;
+        if(v.has("at")){const V& a=v.get("at");if(!a.isString()||(a.string()!="start"&&a.string()!="end"))bad(w+".at must be start or end");if(a.string()=="end")c.kind=WhenKind::StageEnd;}}
+    else if(v.has("after")){only(v,w,{"after","since"});c.kind=WhenKind::After;c.seconds=whole(v.get("after"),w+".after",0,SecondsMax);
+        if(v.has("since")){const V& a=v.get("since");if(!a.isString()||(a.string()!="start"&&a.string()!="stage"))bad(w+".since must be start or stage");c.sinceStage=a.string()=="stage";}}
+    else if(v.has("down")||v.has("caught")){only(v,w,{"down","caught"});if(v.members().size()!=1)bad(w+": one condition");
+        const V& b=v.members()[0].second;if(!(b.kind()==V::Bool&&b.boolean()))bad(w+": must be true");c.kind=v.has("down")?WhenKind::Down:WhenKind::Caught;}
+    else if(v.has("cases_below")){only(v,w,{"cases_below"});c.kind=WhenKind::CasesBelow;c.cases=whole(v.get("cases_below"),w+".cases_below",1,CasesMax);}
+    else if(v.has("damage_above"))bad(w+": damage_above is not checkable in this build");
+    else bad(w+": unknown condition \""+v.members()[0].first+"\"");
+    return c;
+}
+Action action(const V& v,const std::string& w){
+    if(!v.isObject()||v.members().empty())bad(w+" must be an action");
+    Action a;std::string kind;
+    for(auto& m:v.members())if(m.first!="where"){if(!kind.empty())bad(w+": one action kind per entry");kind=m.first;}
+    if(kind.empty())bad(w+": no action kind");
+    for(auto p:Phase2Actions)if(kind==p)bad(w+": "+kind+" needs the open-world spawner");
+    if(v.has("where"))a.where=Where(pick(v.get("where"),w+".where",WhereNames));
+    const V& p=v.get(kind);const std::string at=w+"."+kind;
+    if(kind=="message"){a.kind=ActionKind::Message;a.text=text(p,at,MessageMax,false);}
+    else if(kind=="marker"){a.kind=ActionKind::Marker;only(p,at,{"at","seconds"});if(!p.has("at"))bad(at+" needs at");a.at=point(p.get("at"),at+".at");a.seconds=whole(p,"seconds",at,MarkerMin,MarkerMax,30);}
+    else if(kind=="rain"){a.kind=ActionKind::Rain;only(p,at,{"seconds"});if(!p.has("seconds"))bad(at+" needs seconds");a.seconds=whole(p.get("seconds"),at+".seconds",RainMin,RainMax);}
+    else if(kind=="alarm"){a.kind=ActionKind::Alarm;if(!(p.kind()==V::Bool&&p.boolean()))bad(at+" must be true");}
+    else if(kind=="catcher"){a.kind=ActionKind::Catcher;if(!(p.kind()==V::Bool&&p.boolean()))bad(at+" must be true");}
+    else if(kind=="mules_to"){a.kind=ActionKind::MulesTo;only(p,at,{"east"});if(!p.has("east"))bad(at+" needs east");a.east=whole(p.get("east"),at+".east",1,MulesEastMax);}
+    else if(kind=="boss_trap"){a.kind=ActionKind::BossTrap;only(p,at,{"boss","at"});if(!p.has("boss")||!p.has("at"))bad(at+" needs boss and at");
+        a.boss=BossNames[pick(p.get("boss"),at+".boss",BossNames)];a.at=point(p.get("at"),at+".at");}
+    else if(kind=="arena"){a.kind=ActionKind::Arena;only(p,at,{"replay"});if(!p.has("replay"))bad(at+" needs replay");a.replay=whole(p.get("replay"),at+".replay",ReplayFirst,ReplayLast);}
+    else if(kind=="succeed"||kind=="fail"){a.kind=kind=="succeed"?ActionKind::Succeed:ActionKind::Fail;a.text=text(p,at,MessageMax,false);}
+    else if(kind=="stage"){a.kind=ActionKind::Stage;a.stage=ident(p,at);}
+    else bad(w+": unknown action \""+kind+"\"");
+    return a;
+}
+}
+const char* tierName(Tier t){static const char* const n[]={"message","weather","enemies","boss"};return n[size_t(t)];}
+std::optional<Tier> tierOf(const std::string& s){for(unsigned i=0;i<4;++i)if(s==tierName(Tier(i)))return Tier(i);return std::nullopt;}
+const char* ruleName(Rule r){static const char* const n[]={"corridor","no_vehicles","time_limit","min_cases","no_death","no_down","no_caught","no_fast_travel"};return n[size_t(r)];}
+const char* actionName(ActionKind k){static const char* const n[]={"message","marker","rain","boss_trap","arena","catcher","alarm","mules_to","succeed","fail","stage"};return n[size_t(k)];}
+const char* stateName(State s){static const char* const n[]={"idle","loaded","ready","held","running","suspended","finished","failed","abandoned"};return n[size_t(s)];}
+
+// ---- The document -----------------------------------------------------------------------------------------------------
+std::optional<Job> parse(const std::string& s,std::string* why){
+    try{
+        if(s.size()>BytesMax)bad("a job is at most 64 KB");
+        V v;
+        try{v=json::Parser::parse(s,BytesMax);}catch(const Bad&){throw;}catch(const std::exception& e){bad(std::string("not JSON (")+e.what()+")");}
+        only(v,"the job",{"format","id","version","author","forked_from","name","text","kind","content","modes","team","start","route",
+                          "checkpoints","areas","stages","finish","restrictions","triggers","pvp"});
+        for(auto k:{"format","name","start","stages"})if(!v.has(k))bad(std::string("the job needs ")+k);
+        Job j;
+        if(whole(v.get("format"),"format",0,1000)!=Format)bad("format must be 1");
+        if(v.has("id")){const V& i=v.get("id");if(!i.isString()||!jobId(i.string()))bad("id must be 12 of a-z and 0-9, or local- and 8 hex digits");j.id=i.string();}
+        j.version=whole(v,"version","the job",1,VersionMax,1);
+        if(v.has("author")&&!v.get("author").isNull())j.author=author(v.get("author"),"author");
+        if(v.has("forked_from")&&!v.get("forked_from").isNull()){
+            const V& f=v.get("forked_from");only(f,"forked_from",{"id","version","author"});
+            if(!f.has("id")||!f.has("version")||!f.has("author"))bad("forked_from needs id, version and author");
+            Fork k;if(!f.get("id").isString()||!jobId(f.get("id").string()))bad("forked_from.id is not a job id");k.id=f.get("id").string();
+            k.version=whole(f.get("version"),"forked_from.version",1,VersionMax);k.author=author(f.get("author"),"forked_from.author");j.forkedFrom=k;}
+        j.name=text(v.get("name"),"name",NameMax,false);
+        j.text=text(v,"text","the job",TextMax,true,"");
+        if(v.has("kind")){const V& k=v.get("kind");if(!k.isString()||(k.string()!="player"&&k.string()!="content"))bad("kind must be player or content");
+            if(k.string()=="content")bad("content jobs are not in this build (the catalogue is phase 2)");}
+        if(v.has("content")&&!v.get("content").isNull())bad("content must be null for a player job");
+        if(v.has("pvp")&&!v.get("pvp").isNull())bad("pvp is reserved: it must be null in format 1");
+        if(v.has("modes")){
+            const V& m=v.get("modes");if(!m.isArray()||m.items().empty()||m.items().size()>2)bad("modes must list coop, race or both");
+            bool c=false,r=false;for(auto& x:m.items()){int i=pick(x,"modes",ModeNames,1);if((i==1&&c)||(i==2&&r))bad("modes: each once");(i==1?c:r)=true;}
+            j.modes.clear();if(c)j.modes.push_back(Mode::Coop);if(r)j.modes.push_back(Mode::Race);}
+        if(v.has("team")){const V& t=v.get("team");only(t,"team",{"min","max"});j.teamMin=whole(t,"min","team",1,TeamMax,1);j.teamMax=whole(t,"max","team",1,TeamMax,8);
+            if(j.teamMax<j.teamMin)bad("team.max must be at least team.min");}
+        {const V& t=v.get("start");only(t,"start",{"at","radius","cases","give","countdown"});if(!t.has("at"))bad("start needs at");
+            j.start.at=point(t.get("at"),"start.at");j.start.radius=whole(t,"radius","start",ZoneMin,ZoneMax,10);j.start.cases=whole(t,"cases","start",0,CasesMax,0);
+            j.start.countdown=flag(t,"countdown","start",true);
+            if(t.has("give")){const V& g=t.get("give");if(!g.isArray()||g.items().size()>GiveMax)bad("start.give lists at most 4 items");
+                for(auto& x:g.items()){only(x,"start.give",{"item","count"});if(!x.has("item"))bad("start.give needs item");
+                    Give gi;gi.item=Items[pick(x.get("item"),"start.give.item (an item with a known hash)",Items)];gi.count=whole(x,"count","start.give",1,20,1);j.start.give.push_back(gi);}}}
+        if(v.has("route")&&!v.get("route").isNull()){
+            const V& r=v.get("route");only(r,"route",{"points","width","must_follow","grace"});if(!r.has("points")||!r.get("points").isString())bad("route needs points (a DSR1 string)");
+            Line l;std::string w;auto d=route::decode(r.get("points").string(),&w);if(!d)bad("route.points: "+w);
+            l.decoded=d->points;l.width=whole(r,"width","route",route::WidthMin,route::WidthMax,10);l.mustFollow=flag(r,"must_follow","route",true);
+            l.grace=whole(r,"grace","route",0,route::GraceMax,5);
+            route::Route e;e.name="Job";e.points=l.decoded;l.points=route::encode(e);j.line=l;}
+        std::set<std::string> ids;
+        auto fresh=[&](const std::string& id,const std::string& w){if(id=="start"||id=="finish")bad(w+": \""+id+"\" is reserved");if(!ids.insert(id).second)bad(w+": the id \""+id+"\" is used twice");};
+        if(v.has("checkpoints")){const V& l=v.get("checkpoints");if(!l.isArray()||l.items().size()>CheckpointsMax)bad("checkpoints: at most 200");
+            for(auto& x:l.items()){only(x,"checkpoints",{"id","at","radius","name"});if(!x.has("id")||!x.has("at"))bad("a checkpoint needs id and at");
+                Checkpoint c;c.id=ident(x.get("id"),"checkpoints.id");fresh(c.id,"checkpoints");c.at=point(x.get("at"),"checkpoint "+c.id+".at");
+                c.radius=whole(x,"radius","checkpoint "+c.id,ZoneMin,ZoneMax,10);c.name=text(x,"name","checkpoint "+c.id,NameMax,true,"");j.checkpoints.push_back(c);}}
+        if(v.has("areas")){const V& l=v.get("areas");if(!l.isArray()||l.items().size()>AreasMax)bad("areas: at most 64");
+            for(auto& x:l.items()){only(x,"areas",{"id","circle","polygon","y"});if(!x.has("id"))bad("an area needs id");
+                Area a;a.id=ident(x.get("id"),"areas.id");fresh(a.id,"areas");const std::string w="area "+a.id;
+                if(x.has("circle")==x.has("polygon"))bad(w+" is a circle or a polygon");
+                if(x.has("circle")){if(x.has("y"))bad(w+": y is for polygons");const V& c=x.get("circle");only(c,w+".circle",{"at","radius"});
+                    if(!c.has("at")||!c.has("radius")){bad(w+".circle needs at and radius");}a.at=point(c.get("at"),w+".circle.at");a.radius=whole(c.get("radius"),w+".circle.radius",2,CircleMax);}
+                else{a.circle=false;const V& p=x.get("polygon");if(!p.isArray()||p.items().size()<CornersMin||p.items().size()>CornersMax)bad(w+".polygon has 3 to 32 corners");
+                    for(auto& k:p.items()){if(!k.isArray()||k.items().size()!=2)bad(w+".polygon: a corner is [x, z]");a.corners.push_back({coordinate(k.items()[0],w),coordinate(k.items()[1],w)});}
+                    if(x.has("y")&&!x.get("y").isNull()){const V& y=x.get("y");if(!y.isArray()||y.items().size()!=2)bad(w+".y is [low, high]");
+                        a.band=true;a.low=coordinate(y.items()[0],w+".y");a.high=coordinate(y.items()[1],w+".y");if(a.high<=a.low)bad(w+".y: high must be above low");}}
+                j.areas.push_back(a);}}
+        {const V& l=v.get("stages");if(!l.isArray()||l.items().empty()||l.items().size()>StagesMax)bad("stages: 1 to 32");
+            for(auto& x:l.items()){only(x,"stages",{"id","any","objectives"});if(!x.has("id")||!x.has("objectives"))bad("a stage needs id and objectives");
+                Stage st;st.id=ident(x.get("id"),"stages.id");fresh(st.id,"stages");st.any=flag(x,"any","stage "+st.id,false);
+                const V& o=x.get("objectives");if(!o.isArray()||o.items().empty()||o.items().size()>ObjectivesMax)bad("stage "+st.id+": 1 to 8 objectives");
+                for(auto& y:o.items())st.objectives.push_back(objective(y,"stage "+st.id));
+                j.stages.push_back(st);}}
+        if(v.has("finish")&&!v.get("finish").isNull()){const V& f=v.get("finish");only(f,"finish",{"at","radius"});if(!f.has("at"))bad("finish needs at");
+            Zone z;z.at=point(f.get("at"),"finish.at");z.radius=whole(f,"radius","finish",ZoneMin,ZoneMax,10);j.finish=z;}
+        if(v.has("restrictions")){const V& l=v.get("restrictions");if(!l.isArray()||l.items().size()>RestrictionsMax)bad("restrictions: at most 16");
+            for(auto& x:l.items()){
+                if(!x.isObject()||!x.has("rule")||!x.get("rule").isString())bad("a restriction needs a rule");
+                const std::string name=x.get("rule").string();
+                for(auto p:Phase2Rules)if(name==p)bad("rule "+name+" is not checkable in this build");
+                Restriction r;bool known=false;for(unsigned i=0;i<8;++i)if(name==ruleName(Rule(i))){r.rule=Rule(i);known=true;}
+                if(!known)bad("unknown rule \""+name+"\"");
+                const std::string w="rule "+name;
+                if(x.has("on"))r.on=On(pick(x.get("on"),w+".on",OnNames));
+                if(x.has("who")){const V& k=x.get("who");if(!k.isString()||(k.string()!="each"&&k.string()!="team"))bad(w+".who must be each or team");r.team=k.string()=="team";}
+                if(r.rule==Rule::TimeLimit){only(x,w,{"rule","on","who","seconds","penalty"});if(!x.has("seconds"))bad(w+" needs seconds");r.seconds=whole(x.get("seconds"),w+".seconds",1,SecondsMax);}
+                else if(r.rule==Rule::MinCases){only(x,w,{"rule","on","who","cases","penalty"});if(!x.has("cases"))bad(w+" needs cases");r.cases=whole(x.get("cases"),w+".cases",1,CasesMax);}
+                else only(x,w,{"rule","on","who","penalty"});
+                if(r.on==On::Penalty){if(!x.has("penalty"))bad(w+": a penalty needs penalty (seconds)");r.penalty=whole(x.get("penalty"),w+".penalty",1,PenaltyMax);}
+                else if(x.has("penalty"))bad(w+": penalty is only for on: penalty");
+                if(r.rule==Rule::Corridor&&!(j.line&&j.line->mustFollow))bad("rule corridor needs a route with must_follow");
+                for(auto& o:j.restrictions)if(o.rule==r.rule)bad(w+" is given twice");
+                j.restrictions.push_back(r);}}
+        if(v.has("triggers")){const V& l=v.get("triggers");if(!l.isArray()||l.items().size()>TriggersMax)bad("triggers: at most 64");
+            for(auto& x:l.items()){only(x,"triggers",{"id","when","who","once","every","do"});if(!x.has("id")||!x.has("when")||!x.has("do"))bad("a trigger needs id, when and do");
+                Trigger t;t.id=ident(x.get("id"),"triggers.id");fresh(t.id,"triggers");const std::string w="trigger "+t.id;
+                t.when=when(x.get("when"),w+".when");
+                if(x.has("who"))t.who=Who(pick(x.get("who"),w+".who",WhoNames));
+                t.once=flag(x,"once",w,true);t.every=x.has("every")?whole(x.get("every"),w+".every",EveryMin,3600):0;
+                if(t.once&&t.every)bad(w+": every is for once: false");
+                if(!t.once&&!t.every)bad(w+": once: false needs every (10 to 3600 s)");
+                const V& d=x.get("do");if(!d.isArray()||d.items().empty()||d.items().size()>ActionsMax)bad(w+".do: 1 to 8 actions");
+                for(auto& y:d.items())t.actions.push_back(action(y,w+".do"));
+                j.triggers.push_back(t);}}
+        // References.
+        auto cp=[&](const std::string& id,const std::string& w){for(auto& c:j.checkpoints)if(c.id==id)return;bad(w+": checkpoint "+id+" does not exist");};
+        auto area=[&](const std::string& id,const std::string& w){for(auto& a:j.areas)if(a.id==id)return;bad(w+": area "+id+" does not exist");};
+        auto stage=[&](const std::string& id,const std::string& w){for(auto& s:j.stages)if(s.id==id)return;bad(w+": stage "+id+" does not exist");};
+        for(auto& st:j.stages)for(auto& o:st.objectives){const std::string w="stage "+st.id;
+            for(auto& c:o.checkpoints)cp(c,w);
+            if(o.kind==ObjectiveKind::Follow&&!j.line)bad(w+": follow needs a route");
+            if(o.kind==ObjectiveKind::Deliver){if(o.to=="finish"){if(!j.finish)bad(w+": deliver to the finish needs a finish");}else cp(o.to,w);}
+            if(o.kind==ObjectiveKind::Survive&&!o.area.empty())area(o.area,w);
+            if(o.kind==ObjectiveKind::Hold){area(o.area,w);if(o.players>j.teamMax)bad(w+": hold needs more players than the team may have");}
+            if(o.kind==ObjectiveKind::Defeat){bool ok=false;
+                for(auto& t:j.triggers)if(t.id==o.trigger)for(auto& a:t.actions)if(a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena)ok=true;
+                if(!ok)bad(w+": defeat names "+o.trigger+", which is not a trigger with a boss trap or an arena");}}
+        for(auto& t:j.triggers){const std::string w="trigger "+t.id;
+            if(t.when.kind==WhenKind::Enter||t.when.kind==WhenKind::Leave)area(t.when.ref,w);
+            if(t.when.kind==WhenKind::Checkpoint)cp(t.when.ref,w);
+            if(t.when.kind==WhenKind::StageStart||t.when.kind==WhenKind::StageEnd)stage(t.when.ref,w);
+            for(auto& a:t.actions)if(a.kind==ActionKind::Stage)stage(a.stage,w);}
+        if(j.id.empty())j.id=localId(j);
+        return j;
+    }catch(const Bad& e){if(why)*why=e.what();return std::nullopt;}
+}
+
+// ---- The canonical form -----------------------------------------------------------------------------------------------
+namespace {
+std::string quote(const std::string& s){V v(s);return v.dump();}
+std::string num(double d){
+    char b[48];std::snprintf(b,sizeof b,"%.2f",std::round(d/Quantum)*Quantum);std::string s=b;
+    if(s.find('.')!=std::string::npos){while(s.back()=='0')s.pop_back();if(s.back()=='.')s.pop_back();}
+    if(s=="-0")s="0";
+    return s;
+}
+std::string pt(const Point& p){return "["+num(p.x)+","+num(p.y)+","+num(p.z)+"]";}
+std::string b(bool v){return v?"true":"false";}
+std::string u(unsigned v){return std::to_string(v);}
+std::string authorJson(const Author& a){return "{\"key\":"+quote(a.key)+",\"name\":"+quote(a.name)+"}";}
+std::string objectiveJson(const Objective& o){
+    switch(o.kind){
+    case ObjectiveKind::Reach:{std::string l;for(auto& c:o.checkpoints){if(!l.empty())l+=",";l+=quote(c);}
+        return "{\"reach\":["+l+"],\"order\":"+b(o.order)+",\"by\":\""+(o.all?"all":"any")+"\"}";}
+    case ObjectiveKind::Follow:return "{\"follow\":true}";
+    case ObjectiveKind::Deliver:return "{\"deliver\":{\"cases\":"+u(o.cases)+",\"to\":"+quote(o.to)+"}}";
+    case ObjectiveKind::Defeat:return "{\"defeat\":"+quote(o.trigger)+"}";
+    case ObjectiveKind::Survive:return "{\"survive\":{\"seconds\":"+u(o.seconds)+",\"in\":"+(o.area.empty()?std::string("null"):quote(o.area))+"}}";
+    case ObjectiveKind::Hold:return "{\"hold\":{\"area\":"+quote(o.area)+",\"players\":"+u(o.players)+",\"seconds\":"+u(o.seconds)+"}}";}
+    return "{}";
+}
+std::string whenJson(const When& w){
+    switch(w.kind){
+    case WhenKind::Enter:return "{\"enter\":"+quote(w.ref)+"}";
+    case WhenKind::Leave:return "{\"leave\":"+quote(w.ref)+"}";
+    case WhenKind::Checkpoint:return "{\"checkpoint\":"+quote(w.ref)+"}";
+    case WhenKind::StageStart:return "{\"stage\":"+quote(w.ref)+",\"at\":\"start\"}";
+    case WhenKind::StageEnd:return "{\"stage\":"+quote(w.ref)+",\"at\":\"end\"}";
+    case WhenKind::After:return "{\"after\":"+u(w.seconds)+",\"since\":\""+(w.sinceStage?"stage":"start")+"\"}";
+    case WhenKind::Down:return "{\"down\":true}";
+    case WhenKind::Caught:return "{\"caught\":true}";
+    case WhenKind::CasesBelow:return "{\"cases_below\":"+u(w.cases)+"}";}
+    return "{}";
+}
+std::string actionJson(const Action& a){
+    std::string k=std::string("\"")+actionName(a.kind)+"\":",p;
+    switch(a.kind){
+    case ActionKind::Message:case ActionKind::Succeed:case ActionKind::Fail:p=quote(a.text);break;
+    case ActionKind::Marker:p="{\"at\":"+pt(a.at)+",\"seconds\":"+u(a.seconds)+"}";break;
+    case ActionKind::Rain:p="{\"seconds\":"+u(a.seconds)+"}";break;
+    case ActionKind::BossTrap:p="{\"boss\":"+quote(a.boss)+",\"at\":"+pt(a.at)+"}";break;
+    case ActionKind::Arena:p="{\"replay\":"+u(a.replay)+"}";break;
+    case ActionKind::Catcher:case ActionKind::Alarm:p="true";break;
+    case ActionKind::MulesTo:p="{\"east\":"+u(a.east)+"}";break;
+    case ActionKind::Stage:p=quote(a.stage);break;}
+    return "{"+k+p+",\"where\":\""+WhereNames[size_t(a.where)]+"\"}";
+}
+// The whole form; `rules`: without name, text, author, forked_from, version; `id`: with the id.
+std::string write(const Job& j,bool rules,bool id){
+    std::string o="{\"format\":"+u(j.format);
+    if(id)o+=",\"id\":"+quote(j.id);
+    if(!rules){o+=",\"version\":"+u(j.version)+",\"author\":"+(j.author?authorJson(*j.author):"null");
+        o+=",\"forked_from\":"+(j.forkedFrom?"{\"id\":"+quote(j.forkedFrom->id)+",\"version\":"+u(j.forkedFrom->version)+",\"author\":"+authorJson(j.forkedFrom->author)+"}":std::string("null"));
+        o+=",\"name\":"+quote(j.name)+",\"text\":"+quote(j.text);}
+    o+=",\"kind\":\"player\",\"content\":null,\"modes\":[";
+    for(size_t i=0;i<j.modes.size();++i)o+=std::string(i?",":"")+"\""+ModeNames[size_t(j.modes[i])]+"\"";
+    o+="],\"team\":{\"min\":"+u(j.teamMin)+",\"max\":"+u(j.teamMax)+"}";
+    o+=",\"start\":{\"at\":"+pt(j.start.at)+",\"radius\":"+u(j.start.radius)+",\"cases\":"+u(j.start.cases)+",\"give\":[";
+    for(size_t i=0;i<j.start.give.size();++i)o+=std::string(i?",":"")+"{\"item\":"+quote(j.start.give[i].item)+",\"count\":"+u(j.start.give[i].count)+"}";
+    o+="],\"countdown\":"+b(j.start.countdown)+"}";
+    o+=",\"route\":"+(j.line?"{\"points\":"+quote(j.line->points)+",\"width\":"+u(j.line->width)+",\"must_follow\":"+b(j.line->mustFollow)+",\"grace\":"+u(j.line->grace)+"}":std::string("null"));
+    o+=",\"checkpoints\":[";
+    for(size_t i=0;i<j.checkpoints.size();++i){auto& c=j.checkpoints[i];o+=std::string(i?",":"")+"{\"id\":"+quote(c.id)+",\"at\":"+pt(c.at)+",\"radius\":"+u(c.radius)+",\"name\":"+quote(c.name)+"}";}
+    o+="],\"areas\":[";
+    for(size_t i=0;i<j.areas.size();++i){auto& a=j.areas[i];o+=std::string(i?",":"")+"{\"id\":"+quote(a.id);
+        if(a.circle)o+=",\"circle\":{\"at\":"+pt(a.at)+",\"radius\":"+u(a.radius)+"}}";
+        else{o+=",\"polygon\":[";for(size_t k=0;k<a.corners.size();++k)o+=std::string(k?",":"")+"["+num(a.corners[k][0])+","+num(a.corners[k][1])+"]";
+            o+="],\"y\":"+(a.band?"["+num(a.low)+","+num(a.high)+"]":std::string("null"))+"}";}}
+    o+="],\"stages\":[";
+    for(size_t i=0;i<j.stages.size();++i){auto& s=j.stages[i];o+=std::string(i?",":"")+"{\"id\":"+quote(s.id)+",\"any\":"+b(s.any)+",\"objectives\":[";
+        for(size_t k=0;k<s.objectives.size();++k){o+=std::string(k?",":"")+objectiveJson(s.objectives[k]);}o+="]}";}
+    o+="],\"finish\":"+(j.finish?"{\"at\":"+pt(j.finish->at)+",\"radius\":"+u(j.finish->radius)+"}":std::string("null"));
+    o+=",\"restrictions\":[";
+    for(size_t i=0;i<j.restrictions.size();++i){auto& r=j.restrictions[i];
+        o+=std::string(i?",":"")+"{\"rule\":\""+ruleName(r.rule)+"\",\"on\":\""+OnNames[size_t(r.on)]+"\",\"who\":\""+(r.team?"team":"each")+"\"";
+        if(r.rule==Rule::TimeLimit)o+=",\"seconds\":"+u(r.seconds);
+        if(r.rule==Rule::MinCases)o+=",\"cases\":"+u(r.cases);
+        if(r.on==On::Penalty)o+=",\"penalty\":"+u(r.penalty);
+        o+="}";}
+    o+="],\"triggers\":[";
+    for(size_t i=0;i<j.triggers.size();++i){auto& t=j.triggers[i];
+        o+=std::string(i?",":"")+"{\"id\":"+quote(t.id)+",\"when\":"+whenJson(t.when)+",\"who\":\""+WhoNames[size_t(t.who)]+"\",\"once\":"+b(t.once)+",\"every\":"+u(t.every)+",\"do\":[";
+        for(size_t k=0;k<t.actions.size();++k){o+=std::string(k?",":"")+actionJson(t.actions[k]);}o+="]}";}
+    o+="],\"pvp\":null}";
+    return o;
+}
+}
+std::string canonical(const Job& j){return write(j,false,true);}
+std::string rulesText(const Job& j){return write(j,true,true);}
+std::array<uint8_t,16> digest(const Job& j){
+    const std::string t=rulesText(j);uint8_t h[64];crypto_sha512(h,reinterpret_cast<const uint8_t*>(t.data()),t.size());
+    std::array<uint8_t,16> out{};std::memcpy(out.data(),h,16);return out;
+}
+std::string digestHex(const Job& j){auto d=digest(j);char b[40];for(int i=0;i<16;++i)std::snprintf(b+2*i,3,"%02x",d[size_t(i)]);return std::string(b,32);}
+uint32_t digest32(const std::string& hex){
+    if(hex.size()<8){return 1;}uint32_t v=uint32_t(std::stoul(hex.substr(0,8),nullptr,16));return v?v:1;}
+uint32_t digest32(const Job& j){return digest32(digestHex(j));}
+std::string localId(const Job& j){
+    const std::string t=write(j,true,false);char b[16];std::snprintf(b,sizeof b,"%08x",route::crc32(reinterpret_cast<const uint8_t*>(t.data()),t.size()));
+    return std::string("local-")+b;
+}
+Tier tier(const Job& j){
+    Tier t=Tier::Message;
+    for(auto& g:j.triggers)for(auto& a:g.actions){
+        Tier x=Tier::Message;
+        switch(a.kind){
+        case ActionKind::Rain:x=Tier::Weather;break;
+        case ActionKind::Alarm:case ActionKind::MulesTo:x=Tier::Enemies;break;
+        case ActionKind::BossTrap:case ActionKind::Arena:case ActionKind::Catcher:x=Tier::Boss;break;
+        default:break;}
+        if(x>t)t=x;}
+    return t;
+}
+bool writesSave(const Job& j){for(auto& g:j.triggers)for(auto& a:g.actions)if(a.kind==ActionKind::Catcher)return true;return false;}
+bool usesFallback(const Job& j){for(auto& g:j.triggers)for(auto& a:g.actions)if(a.kind==ActionKind::Arena)return true;return false;}
+
+std::optional<Job> importRoute(const std::string& dsr1,std::string* why){
+    auto r=route::decode(dsr1,why);if(!r)return std::nullopt;
+    Job j;j.name=r->name;j.text=r->author.empty()?std::string("Route challenge"):"Route challenge by "+r->author;
+    j.modes={Mode::Coop,Mode::Race};j.teamMin=1;j.teamMax=8;
+    j.start.at=r->points.front();j.start.radius=r->rules.startRadius;j.start.cases=r->rules.minCases;j.start.countdown=false;
+    Line l;l.decoded=r->points;l.width=r->rules.width;l.mustFollow=true;l.grace=r->rules.grace;
+    route::Route e;e.name="Job";e.points=l.decoded;l.points=route::encode(e);j.line=l;
+    Stage s;s.id="s1";Objective o;o.kind=ObjectiveKind::Follow;s.objectives.push_back(o);j.stages.push_back(s);
+    j.finish=Zone{r->points.back(),r->rules.finishRadius};
+    j.restrictions.push_back({Rule::Corridor,On::Fail,false,0,0,0});
+    if(r->rules.noVehicles)j.restrictions.push_back({Rule::NoVehicles,On::Fail,false,0,0,0});
+    if(r->rules.timeLimit)j.restrictions.push_back({Rule::TimeLimit,On::Fail,false,r->rules.timeLimit,0,0});
+    if(r->rules.minCases)j.restrictions.push_back({Rule::MinCases,On::Fail,false,0,r->rules.minCases,0});
+    j.restrictions.push_back({Rule::NoFastTravel,On::Fail,false,0,0,0});
+    // Positions to quarter metres as every job stores them (the route's start may be finer).
+    for(Point* p:{&j.start.at,&j.finish->at}){p->x=std::round(p->x/Quantum)*Quantum;p->y=std::round(p->y/Quantum)*Quantum;p->z=std::round(p->z/Quantum)*Quantum;}
+    j.id=localId(j);
+    // Through the parser once, so an imported job is exactly what its canonical form reads back as.
+    return parse(canonical(j),why);
+}
+
+// ---- The paste string -------------------------------------------------------------------------------------------------
+std::vector<uint8_t> compress(const std::string& in){
+    std::vector<uint8_t> out;std::vector<int> head(1<<14,-1),prev(in.size(),-1);
+    const size_t n=in.size();size_t lit=0,i=0;
+    auto flush=[&](size_t end){while(lit<end){size_t k=std::min<size_t>(128,end-lit);out.push_back(uint8_t(k-1));out.insert(out.end(),in.begin()+long(lit),in.begin()+long(lit+k));lit+=k;}};
+    auto hash=[&](size_t p){return ((uint8_t(in[p])<<6)^(uint8_t(in[p+1])<<3)^uint8_t(in[p+2]))&((1<<14)-1);};
+    auto insert=[&](size_t p){if(p+2<n){int h=int(hash(p));prev[p]=head[size_t(h)];head[size_t(h)]=int(p);}};
+    while(i<n){
+        size_t best=0,dist=0;
+        if(i+2<n){int c=head[hash(i)];int tries=64;
+            while(c>=0&&tries--&&i-size_t(c)<=65535){size_t l=0;while(l<130&&i+l<n&&in[size_t(c)+l]==in[i+l])++l;if(l>best){best=l;dist=i-size_t(c);}c=prev[size_t(c)];}}
+        if(best>=3){flush(i);out.push_back(uint8_t(128|(best-3)));out.push_back(uint8_t(dist&0xff));out.push_back(uint8_t(dist>>8));
+            for(size_t k=0;k<best;++k){insert(i+k);}i+=best;lit=i;}
+        else{insert(i);++i;}}
+    flush(n);
+    return out;
+}
+std::optional<std::string> decompress(const std::vector<uint8_t>& in,size_t most){
+    std::string out;size_t i=0;
+    while(i<in.size()){
+        uint8_t c=in[i++];
+        if(c<128){size_t k=size_t(c)+1;if(i+k>in.size()||out.size()+k>most)return std::nullopt;out.append(reinterpret_cast<const char*>(in.data()+i),k);i+=k;}
+        else{if(i+2>in.size())return std::nullopt;size_t l=size_t(c&127)+3,d=size_t(in[i])|size_t(in[i+1])<<8;i+=2;
+            if(!d||d>out.size()||out.size()+l>most)return std::nullopt;
+            for(size_t k=0;k<l;++k)out.push_back(out[out.size()-d]);}}
+    return out;
+}
+std::string encodePaste(const Job& j){
+    auto z=compress(canonical(j));uint32_t c=route::crc32(z.data(),z.size());
+    std::vector<uint8_t> b;for(int i=0;i<4;++i)b.push_back(uint8_t(c>>(8*i)));b.insert(b.end(),z.begin(),z.end());
+    return "DSJ1-"+route::base32(b);
+}
+std::optional<Job> decodePaste(const std::string& s,std::string* why){
+    const char* damaged="This job string is incomplete. Ask for the whole string again.";
+    std::string t;for(char c:s)if(c!=' '&&c!='\n'&&c!='\r'&&c!='\t')t+=c;
+    if(t.size()<5||(t.compare(0,5,"DSJ1-")!=0&&t.compare(0,5,"dsj1-")!=0)){if(why)*why="not a job string (DSJ1-...)";return std::nullopt;}
+    auto b=route::unbase32(t.substr(5));
+    if(!b||b->size()<5){if(why)*why=damaged;return std::nullopt;}
+    uint32_t c=0;for(int i=0;i<4;++i)c|=uint32_t((*b)[size_t(i)])<<(8*i);
+    std::vector<uint8_t> z(b->begin()+4,b->end());
+    if(route::crc32(z.data(),z.size())!=c){if(why)*why=damaged;return std::nullopt;}
+    auto json=decompress(z);if(!json){if(why)*why=damaged;return std::nullopt;}
+    return parse(*json,why);
+}
+
+// ---- A convoy's merged state ------------------------------------------------------------------------------------------
+bool Team::apply(const TeamEvent& e){
+#ifndef MUTANT_JOB_MERGE_DOUBLE
+    if(!seen_.insert({e.player,e.seq}).second)return false;
+#endif
+    switch(e.kind){
+    case EventKind::Started:members_.insert(e.player);break;
+    case EventKind::Checkpoint:reached_[e.arg].insert(e.player);break;
+    case EventKind::StageDone:stagesDone_=std::max<unsigned>(stagesDone_,unsigned(e.arg)+1);break;
+    case EventKind::Trigger:{
+        firedBy_.insert({e.arg,e.player});
+        auto it=fired_.find(e.arg);std::pair<uint16_t,uint64_t> mine{e.seq,e.player};
+        if(it==fired_.end()||mine<it->second){fired_[e.arg]=mine;}break;}
+    case EventKind::Delivered:{
+        const uint16_t key=uint16_t(e.arg&0xffc0);   // stage and objective
+        auto& m=delivered_[key][e.player];
+#ifndef MUTANT_JOB_MERGE_DOUBLE
+        m=std::max<unsigned>(m,e.arg&63);
+#else
+        m+=e.arg&63;
+#endif
+        break;}
+    case EventKind::ObjectiveDone:done_.insert(e.arg);break;
+    case EventKind::Breach:if(teamRules_.count(e.arg))teamFailed_=true;break;
+    case EventKind::AreaIn:inside_[e.arg][e.player]=true;break;
+    case EventKind::AreaOut:inside_[e.arg][e.player]=false;break;
+    case EventKind::Finished:finished_=true;out_.insert(e.player);break;
+    case EventKind::Failed:out_.insert(e.player);break;
+    }
+    return true;
+}
+std::set<uint64_t> Team::active() const {std::set<uint64_t> a;for(auto p:members_)if(!out_.count(p))a.insert(p);return a;}
+bool Team::reached(unsigned cp,uint64_t player) const {auto it=reached_.find(cp);return it!=reached_.end()&&it->second.count(player);}
+bool Team::reachedAny(unsigned cp) const {auto it=reached_.find(cp);return it!=reached_.end()&&!it->second.empty();}
+bool Team::reachedAll(unsigned cp) const {
+    auto a=active();if(a.empty())return false;auto it=reached_.find(cp);if(it==reached_.end())return false;
+    for(auto p:a){if(!it->second.count(p))return false;}return true;}
+unsigned Team::delivered(unsigned stage,unsigned objective) const {
+    auto it=delivered_.find(uint16_t(deliveredArg(stage,objective,0)));if(it==delivered_.end())return 0;
+    unsigned n=0;for(auto& m:it->second)n+=m.second;return n;}
+std::optional<std::pair<uint16_t,uint64_t>> Team::fired(unsigned t) const {auto it=fired_.find(t);if(it==fired_.end())return std::nullopt;return it->second;}
+bool Team::firedBy(unsigned t,uint64_t p) const {return firedBy_.count({t,p})!=0;}
+unsigned Team::inside(unsigned area) const {
+    auto it=inside_.find(area);if(it==inside_.end())return 0;auto a=active();unsigned n=0;
+    for(auto& m:it->second){if(m.second&&a.count(m.first))++n;}return n;}
+bool Team::insideAll(unsigned area) const {auto a=active();return !a.empty()&&inside(area)==a.size();}
+
+// ---- One runner ---------------------------------------------------------------------------------------------------------
+namespace {
+bool inPolygon(const Area& a,const Point& p){
+    bool in=false;const size_t n=a.corners.size();
+#ifndef MUTANT_JOB_POLYGON_OPEN
+    for(size_t i=0,k=n-1;i<n;k=i++){
+#else
+    for(size_t i=1,k=0;i<n;k=i++){   // the mutant: the edge from the last corner back to the first is never tested
+#endif
+        const double xi=a.corners[i][0],zi=a.corners[i][1],xk=a.corners[k][0],zk=a.corners[k][1];
+        if(((zi>p.z)!=(zk>p.z))&&(p.x<(xk-xi)*(p.z-zi)/(zk-zi)+xi))in=!in;}
+    return in;
+}
+std::string metres(double d){return std::to_string(long(std::lround(d)))+" m";}
+}
+uint32_t Runner::teamId(uint64_t starter,uint32_t d){
+    uint64_t x=starter*0x9E3779B97F4A7C15ull^(uint64_t(d)*0xC2B2AE3D27D4EB4Full);
+    x^=x>>31;x*=0xBF58476D1CE4E5B9ull;x^=x>>29;
+    uint32_t t=uint32_t(x&0xffffff);return t?t:1;
+}
+Runner::Runner(Job j,uint64_t self,Mode mode):job_(std::move(j)),self_(self),mode_(mode){
+    const uint32_t d32=digest32(job_);(void)d32;
+    // Race: no fast travel, always (the doc's rule); a line to follow: its corridor unless a rule says how.
+    bool fast=false,corridor=false;for(auto& r:job_.restrictions){fast|=r.rule==Rule::NoFastTravel;corridor|=r.rule==Rule::Corridor;}
+    if(mode_==Mode::Race&&!fast)job_.restrictions.push_back({Rule::NoFastTravel,On::Fail,false,0,0,0});
+    if(job_.line&&job_.line->mustFollow&&!corridor)job_.restrictions.push_back({Rule::Corridor,On::Fail,false,0,0,0});
+    for(unsigned i=0;i<job_.restrictions.size();++i)if(job_.restrictions[i].team&&job_.restrictions[i].on==On::Fail)convoy_.teamBreach(i);
+    if(job_.line)total_=route::length(job_.line->decoded);
+    episode_.assign(job_.restrictions.size(),0);broken_.assign(job_.restrictions.size(),false);
+    lastFired_.assign(job_.triggers.size(),0);condition_.assign(job_.triggers.size(),false);everIn_.assign(job_.triggers.size(),false);
+    areaIn_.assign(job_.areas.size(),false);holdSince_.assign(ObjectivesMax,0);surviveSince_.assign(ObjectivesMax,0);
+    for(unsigned a=0;a<job_.areas.size();++a){
+        const Area& r=job_.areas[a];double x0,x1,z0,z1;
+        if(r.circle){x0=r.at.x-r.radius;x1=r.at.x+r.radius;z0=r.at.z-r.radius;z1=r.at.z+r.radius;}
+        else{x0=z0=1e300;x1=z1=-1e300;for(auto& c:r.corners){x0=std::min(x0,c[0]);x1=std::max(x1,c[0]);z0=std::min(z0,c[1]);z1=std::max(z1,c[1]);}}
+        const int cx0=int(std::floor(x0/GridMetres)),cx1=int(std::floor(x1/GridMetres)),cz0=int(std::floor(z0/GridMetres)),cz1=int(std::floor(z1/GridMetres));
+        if(double(cx1-cx0+1)*double(cz1-cz0+1)>256){wide_.push_back(a);continue;}
+        for(int x=cx0;x<=cx1;++x)for(int z=cz0;z<=cz1;++z)grid_[{x,z}].push_back(a);}
+    if(mode_==Mode::Coop){
+        for(auto& t:job_.triggers)if(t.who==Who::All&&(t.when.kind==WhenKind::Enter||t.when.kind==WhenKind::Leave))
+            for(unsigned a=0;a<job_.areas.size();++a)if(job_.areas[a].id==t.when.ref)trapAreas_.insert(a);
+        for(auto& s:job_.stages)for(auto& o:s.objectives)if(o.kind==ObjectiveKind::Hold)
+            for(unsigned a=0;a<job_.areas.size();++a)if(job_.areas[a].id==o.area)trapAreas_.insert(a);}
+}
+bool Runner::inZone(const Point& at,unsigned radius,const Point& p) const {return route::ground(at,p)<=radius;}
+bool Runner::inArea(unsigned a,const Point& p) const {
+    const Area& r=job_.areas[a];
+    if(r.circle)return route::ground(r.at,p)<=r.radius;
+    if(r.band&&(p.y<r.low||p.y>r.high))return false;
+    return inPolygon(r,p);
+}
+uint64_t Runner::elapsed() const {
+    if(state_==State::Running||state_==State::Suspended)return lastMs_>startMs_?lastMs_-startMs_:0;
+    if(state_==State::Finished||state_==State::Failed||state_==State::Abandoned)return startMs_&&endMs_>startMs_?endMs_-startMs_:0;
+    return 0;
+}
+void Runner::send(EventKind k,uint16_t arg,Out& out){
+    TeamEvent e;e.player=self_;e.seq=++seq_;e.kind=k;e.arg=arg;convoy_.apply(e);out.send.push_back(e);
+}
+void Runner::keep(const Sample& s,bool force){
+    if(!force&&!track_.empty()&&s.ms<trackAt_+TrackEveryMs)return;
+    if(!track_.empty()&&track_.back().ms==s.ms)return;
+    trackAt_=s.ms;track_.push_back({s.ms,s.at,s.vehicle,state_==State::Suspended});
+}
+bool Runner::hold(uint64_t goMs,uint32_t team){
+    if(state_!=State::Loaded&&state_!=State::Ready)return false;
+    goMs_=goMs;team_=team;state_=State::Held;return true;
+}
+void Runner::abandon(const std::string& why,Out& out){
+    if(state_==State::Finished||state_==State::Failed||state_==State::Abandoned||state_==State::Idle)return;
+    end(State::Abandoned,why,lastMs_,out);
+}
+void Runner::end(State s,const std::string& why,uint64_t ms,Out& out){
+    const bool started=state_==State::Running||state_==State::Suspended;
+    state_=s;reason_=why;endMs_=ms;
+    if(started){if(prev_)keep(*prev_,true);}
+    if(s==State::Finished){result_=(endMs_>startMs_?endMs_-startMs_:0)+penaltyMs_;send(EventKind::Finished,0,out);
+        out.notes.push_back({job_.name+" finished in "+route::clock(result_)+(penaltyMs_?" ("+route::clock(penaltyMs_)+" of penalties)":"")+".",false});}
+    else if(s==State::Failed){result_=endMs_>startMs_?endMs_-startMs_:0;
+        if(started)send(EventKind::Failed,failedRule_,out);
+        out.notes.push_back({job_.name+" failed: "+why+".",true});}
+    else{result_=0;out.notes.push_back({job_.name+" abandoned"+(why.empty()?std::string():": "+why)+".",false});}
+}
+void Runner::start(const Sample& s,uint64_t at,Out& out){
+    state_=State::Running;startMs_=at;stageMs_=at;lastMs_=s.ms;
+    if(!team_)team_=teamId(self_,digest32(job_));
+    if(ready_)keep(*ready_,true);
+    keep(s,true);prev_=s;speedFrom_=s;footFrom_=s;
+    send(EventKind::Started,0,out);
+    out.notes.push_back({job_.name+(together_?" started together.":" started."),false});
+    if(job_.stages.size()>1)out.notes.push_back({"Stage 1/"+std::to_string(job_.stages.size())+".",false});
+}
+void Runner::feed(const Sample& s,Out& out){
+    if(state_==State::Idle||state_==State::Finished||state_==State::Failed||state_==State::Abandoned)return;
+    if(s.ms<lastMs_)return;
+    if(state_==State::Running||state_==State::Suspended){lastMs_=s.ms;running(s,out);return;}
+    lastMs_=s.ms;
+    const bool zone=s.inWorld&&inZone(job_.start.at,job_.start.radius,s.at);
+    const bool enough=!job_.start.cases||!s.cases||*s.cases>=job_.start.cases;
+    const bool ready=zone&&enough;
+    if(state_==State::Held){
+        if(s.ms>=goMs_){
+            goMs_=0;
+            if(ready){together_=true;ready_=s;start(s,s.ms,out);running(s,out);return;}
+            state_=State::Loaded;out.notes.push_back({"Not at the start of "+job_.name+" when it started: go back and start it again.",true});return;}
+        if(ready)ready_=s;
+        return;}
+    if(ready){
+        if(state_!=State::Ready)out.notes.push_back({"At the start of "+job_.name+". "+(job_.start.countdown?"Start it (the countdown) when the convoy is here.":"Go when ready."),false});
+        state_=State::Ready;ready_=s;return;}
+    if(state_==State::Ready&&!zone&&!job_.start.countdown&&s.inWorld){start(s,s.ms,out);running(s,out);return;}
+    if(state_==State::Ready&&!zone&&job_.start.countdown)out.notes.push_back({job_.name+" starts with the countdown: go back to the start.",false});
+    if(zone&&!enough&&state_!=State::Loaded)out.notes.push_back({"Carry at least "+std::to_string(job_.start.cases)+" cases to start "+job_.name+".",false});
+    state_=State::Loaded;
+    if(!quiet_&&s.inWorld&&(!awayTold_||s.ms>=awayTold_+60000)){awayTold_=s.ms;
+        out.notes.push_back({job_.name+": go to the start ("+metres(route::ground(s.at,job_.start.at))+").",false});}
+}
+void Runner::breach(unsigned r,const std::string& why,uint64_t ms,Out& out){
+    const Restriction& x=job_.restrictions[r];
+    breaches_.push_back({r,ms,why});send(EventKind::Breach,uint16_t(r),out);
+    switch(x.on){
+    case On::Warn:out.notes.push_back({"Rule broken ("+std::string(ruleName(x.rule))+"): "+why+".",true});break;
+    case On::Penalty:penaltyMs_+=uint64_t(x.penalty)*1000;out.notes.push_back({"Penalty "+std::to_string(x.penalty)+" s: "+why+".",true});break;
+    case On::Fail:failedRule_=uint16_t(r);end(State::Failed,why,ms,out);break;}
+}
+void Runner::running(const Sample& s,Out& out){
+    // The arena (the temporary fallback): the private room, the replay, the fight, back.
+    if(state_==State::Suspended){
+        const bool room=s.flagsKnown&&(s.flags&FlagPrivateRoom),fight=s.flagsKnown&&(s.flags&FlagBossBattle);
+        if(trust_){   // the server's replay: the track's suspended points are the trip; a boss beaten is taken as said
+            if(!s.suspended){arena_.beaten=true;beaten_.insert(arena_.trigger);arena_={};state_=State::Running;prev_=s;speedFrom_=s;footFrom_=s;keep(s,true);}
+            else{keep(s);return;}
+        }else{
+            if(arena_.step==1&&room){arena_.step=2;Dispatch d;d.trigger=arena_.trigger;d.action.kind=ActionKind::Arena;d.action.replay=arena_.code;d.step=1;out.actions.push_back(d);}
+            else if(arena_.step==1&&s.ms>arena_.askedAt+ArenaRoomMs){
+                out.notes.push_back({"The private room never opened: the trap did not start.",true});arena_={};state_=State::Running;prev_=s;speedFrom_=s;footFrom_=s;}
+            if(arena_.step==2&&fight)arena_.step=3;
+            if(arena_.step>=2&&s.flagsKnown&&(s.flags&FlagAfterBeat)&&!arena_.beaten){arena_.beaten=true;beaten_.insert(arena_.trigger);out.notes.push_back({"Boss beaten.",false});}
+            if(arena_.step>=2&&s.flagsKnown&&(s.flags&FlagGameOver)&&!arena_.beaten){end(State::Failed,"the boss won",s.ms,out);return;}
+            if(arena_.beaten&&s.inWorld&&s.flagsKnown&&!room&&!fight){
+                out.notes.push_back({"Back from the fight: "+job_.name+" goes on.",false});
+                arena_={};state_=State::Running;
+                for(unsigned r=0;r<job_.restrictions.size();++r)if(job_.restrictions[r].rule==Rule::Corridor){episode_[r]=0;broken_[r]=false;}   // the grace again from here
+                prev_=s;speedFrom_=s;footFrom_=s;keep(s,true);}
+            if(state_==State::Suspended){
+                keep(s);
+#ifndef MUTANT_JOB_SUSPEND_CHECKS
+                for(unsigned r=0;r<job_.restrictions.size();++r)   // the clock runs: only the time limit
+                    if(job_.restrictions[r].rule==Rule::TimeLimit&&!broken_[r]&&s.ms-startMs_>uint64_t(job_.restrictions[r].seconds)*1000){broken_[r]=true;breach(r,"out of time",s.ms,out);if(state_!=State::Suspended)return;}
+                return;
+#endif
+            }
+        }
+    }else if(s.suspended&&trust_){   // replay: a trip the replay did not see begin (a trap fired by another member)
+        state_=State::Suspended;arena_.step=1;keep(s,true);return;}
+    // Restrictions.
+    for(unsigned r=0;r<job_.restrictions.size()&&(state_==State::Running||state_==State::Suspended);++r){
+        const Restriction& x=job_.restrictions[r];bool now=false;std::string why;
+        switch(x.rule){
+        case Rule::Corridor:{
+            if(!job_.line||!s.inWorld)break;
+            const double off=route::nearest(job_.line->decoded,s.at).distance-job_.line->width/2.0;
+            const bool inside=off<=0||inZone(job_.start.at,job_.start.radius,s.at)||(job_.finish&&inZone(job_.finish->at,job_.finish->radius,s.at));
+            if(inside){if(episode_[r]){episode_[r]=0;broken_[r]=false;out.notes.push_back({"Back in the corridor.",false});}break;}
+            if(!episode_[r]){episode_[r]=s.ms;
+                if(job_.line->grace)out.notes.push_back({"Leaving the line's corridor: "+std::to_string(job_.line->grace)+" s. Corridor: "+metres(off)+" away.",true});}
+            if(!broken_[r]&&s.ms-episode_[r]>=uint64_t(job_.line->grace)*1000){broken_[r]=true;breach(r,"left the corridor",s.ms,out);}
+            continue;}
+        case Rule::NoVehicles:{
+            bool fast=false;
+            if(footFrom_&&s.ms-footFrom_->ms>=route::FootWindowMs){fast=route::ground(footFrom_->at,s.at)*1000.0/double(s.ms-footFrom_->ms)>route::FootSpeed;footFrom_=s;
+                if(fast)why="too fast on foot";}
+            now=s.vehicle||fast;if(s.vehicle)why="rode a vehicle";break;}
+        case Rule::TimeLimit:now=s.ms-startMs_>uint64_t(x.seconds)*1000;why="out of time";if(now&&!broken_[r]){broken_[r]=true;breach(r,why,s.ms,out);}continue;
+        case Rule::MinCases:
+            if(!s.cases){casesVerified_=false;break;}
+            if(*s.cases<x.cases){if(!episode_[r])episode_[r]=s.ms;if(!broken_[r]&&s.ms-episode_[r]>=CasesGraceMs){broken_[r]=true;breach(r,"put the cargo down",s.ms,out);}}
+            else{episode_[r]=0;broken_[r]=false;}
+            continue;
+        case Rule::NoDeath:now=s.vitals==Vitals::Dead;why="died";break;
+        case Rule::NoDown:now=s.vitals==Vitals::Down;why="went down";break;
+        case Rule::NoCaught:now=s.vitals==Vitals::Caught;why="was caught by BTs";break;
+        case Rule::NoFastTravel:{
+            if(prev_&&s.ms>prev_->ms&&s.ms-prev_->ms<route::JumpMs&&route::ground(prev_->at,s.at)>route::JumpMetres)now=true;
+            if(speedFrom_&&s.ms-speedFrom_->ms>=route::SpeedWindowMs){if(route::ground(speedFrom_->at,s.at)*1000.0/double(s.ms-speedFrom_->ms)>route::TeleportSpeed)now=true;speedFrom_=s;}
+            why="teleported";break;}
+        }
+        if(now){if(!broken_[r]){broken_[r]=true;breach(r,why,s.ms,out);}}
+        else if(x.rule!=Rule::NoVehicles||!s.vehicle)broken_[r]=false;
+    }
+    prev_=s;
+    if(state_!=State::Running)return;
+    // Progress along the line.
+    if(job_.line){auto a=route::nearest(job_.line->decoded,s.at,progress_,progress_+route::Lookahead);
+        if(a.distance<=job_.line->width/2.0&&a.along>progress_)progress_=a.along;}
+    if(s.ms>=triggerAt_+TriggerEveryMs){triggerAt_=s.ms;triggers(s,out);}
+    if(state_!=State::Running)return;
+    objectives(s,out);
+    if(state_==State::Running)keep(s);
+}
+std::optional<size_t> Runner::deliverPlace(const std::string& to,Point& at,unsigned& radius) const {
+    if(to=="finish"){if(!job_.finish)return std::nullopt;at=job_.finish->at;radius=job_.finish->radius;return size_t(0);}
+    for(size_t i=0;i<job_.checkpoints.size();++i)if(job_.checkpoints[i].id==to){at=job_.checkpoints[i].at;radius=job_.checkpoints[i].radius;return i;}
+    return std::nullopt;
+}
+bool Runner::objectiveDone(unsigned si,unsigned oi) const {
+    if(convoy_.objectiveDone(si,oi))return true;
+    const Objective& o=job_.stages[si].objectives[oi];
+    auto cpIndex=[&](const std::string& id){for(unsigned i=0;i<job_.checkpoints.size();++i)if(job_.checkpoints[i].id==id)return i;return 0u;};
+    switch(o.kind){
+    case ObjectiveKind::Reach:
+        for(auto& c:o.checkpoints){const unsigned i=cpIndex(c);
+            const bool ok=mode_==Mode::Race?convoy_.reached(i,self_):(o.all&&!trust_?convoy_.reachedAll(i):convoy_.reachedAny(i));
+            if(!ok)return false;}
+        return true;
+    case ObjectiveKind::Deliver:return trust_||convoy_.delivered(si,oi)>=o.cases;
+    case ObjectiveKind::Defeat:for(unsigned t=0;t<job_.triggers.size();++t)if(job_.triggers[t].id==o.trigger&&beaten_.count(t))return true;return trust_&&false;
+    case ObjectiveKind::Hold:return false;   // said by the member whose clock reached it (ObjectiveDone)
+    default:return false;
+    }
+}
+void Runner::objectives(const Sample& s,Out& out){
+    if(stage_>=job_.stages.size())return;
+    // Another member finished stages: this game follows.
+    while(mode_==Mode::Coop&&convoy_.stagesDone()>stage_&&stage_<job_.stages.size()){
+        ++stage_;stageMs_=s.ms;std::fill(holdSince_.begin(),holdSince_.end(),0);std::fill(surviveSince_.begin(),surviveSince_.end(),0);
+        if(stage_<job_.stages.size())out.notes.push_back({"Stage "+std::to_string(stage_+1)+"/"+std::to_string(job_.stages.size())+".",false});}
+    if(stage_>=job_.stages.size()){end(State::Finished,"",s.ms,out);return;}
+    const Stage& st=job_.stages[stage_];
+    for(unsigned oi=0;oi<st.objectives.size();++oi){
+        const Objective& o=st.objectives[oi];
+        if(objectiveDone(stage_,oi))continue;
+        bool done=false;
+        switch(o.kind){
+        case ObjectiveKind::Reach:{
+            for(size_t k=0;k<o.checkpoints.size();++k){
+                unsigned i=0;for(unsigned c=0;c<job_.checkpoints.size();++c)if(job_.checkpoints[c].id==o.checkpoints[k])i=c;
+                const bool mine=convoy_.reached(i,self_);
+                if(!mine&&s.inWorld&&inZone(job_.checkpoints[i].at,job_.checkpoints[i].radius,s.at)){
+                    send(EventKind::Checkpoint,uint16_t(i),out);keep(s,true);
+                    const std::string name=job_.checkpoints[i].name.empty()?job_.checkpoints[i].id:job_.checkpoints[i].name;
+                    out.notes.push_back({name+" reached.",false});}
+                // In order: the next one counts only once this one is done by the objective's rule.
+                const bool ok=mode_==Mode::Race?convoy_.reached(i,self_):(o.all?convoy_.reachedAll(i):convoy_.reachedAny(i));
+#ifndef MUTANT_JOB_ORDER_IGNORED
+                if(o.order&&!ok)break;
+#endif
+            }
+            done=objectiveDone(stage_,oi);break;}
+        case ObjectiveKind::Follow:{
+            Point end=job_.line->decoded.back();unsigned radius=job_.finish?job_.finish->radius:std::max(2u,job_.line->width/2);
+            if(job_.finish&&route::ground(job_.finish->at,end)<1)end=job_.finish->at;
+            done=s.inWorld&&route::ground(s.at,end)<=radius&&progress_>=total_-radius-route::FinishSlack;break;}
+        case ObjectiveKind::Deliver:{
+            Point at;unsigned radius=0;if(!deliverPlace(o.to,at,radius))break;
+            if(s.inWorld&&inZone(at,radius,s.at)){
+                unsigned n=o.cases;if(s.cases)n=std::min<unsigned>(*s.cases,63);else casesVerified_=false;
+                auto& said=deliveredSaid_[{stage_,oi}];
+                if(n>said){said=n;send(EventKind::Delivered,deliveredArg(stage_,oi,n),out);}}
+            done=objectiveDone(stage_,oi);break;}
+        case ObjectiveKind::Defeat:done=objectiveDone(stage_,oi);break;
+        case ObjectiveKind::Survive:{
+            bool inside=true;if(!o.area.empty())for(unsigned a=0;a<job_.areas.size();++a)if(job_.areas[a].id==o.area)inside=s.inWorld&&inArea(a,s.at);
+            if(!inside){surviveSince_[oi]=0;break;}
+            if(!surviveSince_[oi])surviveSince_[oi]=o.area.empty()?stageMs_+1:s.ms+1;
+            done=s.ms+1-surviveSince_[oi]>=uint64_t(o.seconds)*1000;break;}
+        case ObjectiveKind::Hold:{
+            unsigned a=0;for(unsigned k=0;k<job_.areas.size();++k)if(job_.areas[k].id==o.area)a=k;
+            const unsigned n=mode_==Mode::Coop?convoy_.inside(a):(s.inWorld&&inArea(a,s.at)?1u:0u);
+            if(trust_||n>=o.players){if(!holdSince_[oi])holdSince_[oi]=s.ms+1;done=trust_||s.ms+1-holdSince_[oi]>=uint64_t(o.seconds)*1000;}
+            else holdSince_[oi]=0;
+            break;}
+        }
+        if(trust_&&(o.kind==ObjectiveKind::Deliver||o.kind==ObjectiveKind::Defeat))done=true;
+        if(done&&!convoy_.objectiveDone(stage_,oi))send(EventKind::ObjectiveDone,objectiveArg(stage_,oi),out);
+    }
+    // The stage: all its objectives, or one with "any".
+    unsigned n=0;for(unsigned oi=0;oi<st.objectives.size();++oi)if(objectiveDone(stage_,oi))++n;
+    if(st.any?n>0:n==st.objectives.size()){
+        send(EventKind::StageDone,uint16_t(stage_),out);++stage_;stageMs_=s.ms;
+        std::fill(holdSince_.begin(),holdSince_.end(),0);std::fill(surviveSince_.begin(),surviveSince_.end(),0);
+        if(stage_>=job_.stages.size()){end(State::Finished,"",s.ms,out);return;}
+        out.notes.push_back({"Stage "+std::to_string(stage_+1)+"/"+std::to_string(job_.stages.size())+".",false});}
+}
+void Runner::triggers(const Sample& s,Out& out){
+    // Which areas the porter is in: the grid's cell, and the areas too big for it.
+    std::vector<bool> in(job_.areas.size(),false);
+    if(s.inWorld){
+        auto it=grid_.find({int(std::floor(s.at.x/GridMetres)),int(std::floor(s.at.z/GridMetres))});
+        if(it!=grid_.end())for(auto a:it->second)in[a]=inArea(a,s.at);
+        for(auto a:wide_)in[a]=inArea(a,s.at);}
+    for(unsigned a=0;a<job_.areas.size();++a)if(in[a]!=areaIn_[a]&&trapAreas_.count(a))send(in[a]?EventKind::AreaIn:EventKind::AreaOut,uint16_t(a),out);
+    const std::vector<bool> was=areaIn_;areaIn_=in;
+    for(unsigned t=0;t<job_.triggers.size()&&state_==State::Running;++t){
+        const Trigger& g=job_.triggers[t];const When& w=g.when;bool now=false;
+        const bool convoy=mode_==Mode::Coop&&g.who!=Who::Each;
+        auto areaOf=[&](const std::string& id){for(unsigned a=0;a<job_.areas.size();++a)if(job_.areas[a].id==id)return a;return 0u;};
+        auto cpOf=[&](const std::string& id){for(unsigned c=0;c<job_.checkpoints.size();++c)if(job_.checkpoints[c].id==id)return c;return 0u;};
+        auto stageOf=[&](const std::string& id){for(unsigned c=0;c<job_.stages.size();++c)if(job_.stages[c].id==id)return c;return 0u;};
+        switch(w.kind){
+        case WhenKind::Enter:{unsigned a=areaOf(w.ref);now=convoy&&g.who==Who::All?convoy_.insideAll(a):in[a];break;}
+        case WhenKind::Leave:{unsigned a=areaOf(w.ref);
+            if(convoy&&g.who==Who::All){const bool any=convoy_.inside(a)>0;if(any)everIn_[t]=true;now=!any&&everIn_[t];if(now)everIn_[t]=false;}   // everyone out again
+            else now=was[a]&&!in[a];
+            break;}
+        case WhenKind::Checkpoint:{unsigned c=cpOf(w.ref);
+            now=convoy&&g.who==Who::All?convoy_.reachedAll(c):convoy&&g.who==Who::Team?convoy_.reachedAny(c):(s.inWorld&&inZone(job_.checkpoints[c].at,job_.checkpoints[c].radius,s.at));break;}
+        case WhenKind::StageStart:now=stage_==stageOf(w.ref);break;
+        case WhenKind::StageEnd:now=stage_>stageOf(w.ref);break;
+        case WhenKind::After:now=s.ms>=(w.sinceStage?stageMs_:startMs_)+uint64_t(w.seconds)*1000;break;
+        case WhenKind::Down:now=s.vitals==Vitals::Down;break;
+        case WhenKind::Caught:now=s.vitals==Vitals::Caught;break;
+        case WhenKind::CasesBelow:now=s.cases&&*s.cases<w.cases;break;
+        }
+        const bool edge=now&&!condition_[t];condition_[t]=now;
+        if(!edge)continue;
+        if(g.once){
+#ifndef MUTANT_JOB_ONCE_TWICE
+            if(convoy?convoy_.fired(t).has_value():convoy_.firedBy(t,self_))continue;
+#endif
+        }else if(lastFired_[t]&&s.ms<lastFired_[t]+uint64_t(g.every)*1000)continue;
+        fire(t,out);
+        if(state_!=State::Running)return;
+    }
+}
+void Runner::fire(unsigned t,Out& out){
+    const Trigger& g=job_.triggers[t];lastFired_[t]=lastMs_;
+    send(EventKind::Trigger,uint16_t(t),out);
+    for(auto& a:g.actions){
+        switch(a.kind){
+        case ActionKind::Message:out.notes.push_back({a.text,false});break;
+        case ActionKind::Succeed:if(!a.text.empty())out.notes.push_back({a.text,false});stage_=unsigned(job_.stages.size());end(State::Finished,"",lastMs_,out);return;
+        case ActionKind::Fail:failedRule_=0xffff;end(State::Failed,a.text,lastMs_,out);return;
+        case ActionKind::Stage:{unsigned to=0;for(unsigned c=0;c<job_.stages.size();++c)if(job_.stages[c].id==a.stage)to=c;
+            if(to>0)send(EventKind::StageDone,uint16_t(to-1),out);
+            stage_=to;stageMs_=lastMs_;out.notes.push_back({"Stage "+std::to_string(stage_+1)+"/"+std::to_string(job_.stages.size())+".",false});break;}
+        case ActionKind::Arena:
+            if(arena_.step){out.notes.push_back({"A trap is already running.",true});break;}
+            arena_.step=1;arena_.trigger=t;arena_.code=a.replay;arena_.askedAt=lastMs_;arena_.beaten=false;state_=State::Suspended;
+            if(prev_)keep(*prev_,true);
+            out.actions.push_back({t,a,false,0});break;
+        default:out.actions.push_back({t,a,false,0});break;
+        }
+    }
+}
+void Runner::arenaRefused(unsigned t,Out& out){
+    if(state_!=State::Suspended||arena_.trigger!=t)return;
+    arena_={};state_=State::Running;out.notes.push_back({"The trap did not start: "+job_.name+" goes on.",true});
+}
+void Runner::remote(const TeamEvent& e,Out& out){
+    if(e.player==self_||state_==State::Idle)return;
+    if(mode_==Mode::Race){field_.apply(e);return;}   // a race: others' progress is only shown
+    if(!convoy_.apply(e))return;
+    if(state_!=State::Running&&state_!=State::Suspended)return;
+    if(e.kind==EventKind::Started)out.notes.push_back({"A player joined the convoy.",false});
+    if(e.kind==EventKind::Trigger&&e.arg<job_.triggers.size()&&!convoy_.firedBy(e.arg,self_)){
+        const Trigger& g=job_.triggers[e.arg];
+        if(g.who!=Who::Each){
+            if(g.once)condition_[e.arg]=true;   // honoured: it fired for the convoy
+            for(auto& a:g.actions)if(a.where==Where::Team){
+                if(a.kind==ActionKind::Message)out.notes.push_back({a.text,false});
+                else if(a.kind!=ActionKind::Succeed&&a.kind!=ActionKind::Fail&&a.kind!=ActionKind::Stage&&a.kind!=ActionKind::Arena)out.actions.push_back({unsigned(e.arg),a,true,0});}}}
+    if(convoy_.teamFailed()&&(state_==State::Running||state_==State::Suspended)){failedRule_=0xffff;end(State::Failed,"the convoy broke a rule",lastMs_,out);}
+}
+std::vector<std::string> Runner::firedIds() const {
+    std::vector<std::string> v;for(unsigned t=0;t<job_.triggers.size();++t)if(convoy_.firedBy(t,self_)||(mode_==Mode::Coop&&convoy_.fired(t)))v.push_back(job_.triggers[t].id);return v;}
+std::optional<std::pair<std::string,Point>> Runner::target() const {
+    if(state_==State::Loaded||state_==State::Ready||state_==State::Held)return std::make_pair(std::string("Start"),job_.start.at);
+    if(state_!=State::Running||stage_>=job_.stages.size())return std::nullopt;
+    const Stage& st=job_.stages[stage_];
+    for(unsigned oi=0;oi<st.objectives.size();++oi){
+        if(objectiveDone(stage_,oi)){continue;}const Objective& o=st.objectives[oi];
+        switch(o.kind){
+        case ObjectiveKind::Reach:for(auto& id:o.checkpoints)for(unsigned c=0;c<job_.checkpoints.size();++c)if(job_.checkpoints[c].id==id){
+                const bool ok=mode_==Mode::Race?convoy_.reached(c,self_):(o.all?convoy_.reached(c,self_):convoy_.reachedAny(c));
+                if(!ok)return std::make_pair(job_.checkpoints[c].name.empty()?id:job_.checkpoints[c].name,job_.checkpoints[c].at);}
+            break;
+        case ObjectiveKind::Follow:return std::make_pair(std::string("Finish"),job_.finish?job_.finish->at:job_.line->decoded.back());
+        case ObjectiveKind::Deliver:{Point at;unsigned r=0;if(deliverPlace(o.to,at,r))return std::make_pair(o.to=="finish"?std::string("Finish"):o.to,at);break;}
+        case ObjectiveKind::Hold:case ObjectiveKind::Survive:
+            for(auto& a:job_.areas)if(a.id==o.area){Point c=a.at;if(!a.circle){c={0,0,0};for(auto& k:a.corners){c.x+=k[0];c.z+=k[1];}c.x/=double(a.corners.size());c.z/=double(a.corners.size());}return std::make_pair(a.id,c);}
+            break;
+        default:break;}}
+    if(job_.finish)return std::make_pair(std::string("Finish"),job_.finish->at);
+    return std::nullopt;
+}
+std::string Runner::objectiveLine(const Point& here) const {
+    auto t=target();
+    if(state_==State::Suspended)return "Trap: beat the boss.";
+    if(!t)return state_==State::Running?std::string("Stage "+std::to_string(stage_+1)):std::string();
+    const double d=route::ground(here,t->second);
+    if(state_==State::Loaded)return "Go to the start: "+metres(d);
+    if(state_==State::Ready)return "At the start";
+    if(state_==State::Held)return "Starting together...";
+    if(stage_<job_.stages.size())for(auto& o:job_.stages[stage_].objectives){
+        if(o.kind==ObjectiveKind::Deliver)return "Deliver "+std::to_string(o.cases)+" cases to "+t->first+": "+metres(d);
+        if(o.kind==ObjectiveKind::Hold)return "Hold "+t->first+": "+metres(d);
+        if(o.kind==ObjectiveKind::Survive)return "Survive";
+        break;}
+    return "Reach "+t->first+": "+metres(d);
+}
+
+// ---- The track and its replay -----------------------------------------------------------------------------------------
+std::string encodeTrack(const Track& t,const Point& o){
+    std::vector<TrackPoint> p=t.points;
+    while(p.size()>TrackPointsMax){std::vector<TrackPoint> q;for(size_t i=0;i<p.size();++i)if(i<2||i+1==p.size()||i%2==0)q.push_back(p[i]);if(q.size()==p.size())break;p=q;}
+    std::vector<uint8_t> b;auto put=[&](uint64_t v,int n){for(int i=0;i<n;++i)b.push_back(uint8_t(v>>(8*i)));};
+    put(t.digest32,4);put(std::min<uint64_t>(t.claimedMs,0xffffffffu),4);put(p.size(),2);
+    const uint64_t base=p.empty()?0:p.front().ms;
+    for(auto& x:p){put((x.ms-base)/100,4);put(uint32_t(int32_t(std::llround((x.at.x-o.x)*2))),4);put(uint32_t(int32_t(std::llround((x.at.z-o.z)*2))),4);
+        put(uint16_t(int16_t(std::clamp<long long>(std::llround(x.at.y-o.y),-32768,32767))),2);put((x.vehicle?1:0)|(x.suspended?2:0),1);}
+    return "DJT1-"+route::base32(b);
+}
+std::optional<Track> decodeTrack(const std::string& s,const Point& o,std::string* why){
+    auto fail=[&](const char* w){if(why)*why=w;return std::optional<Track>();};
+    if(s.size()<5||s.compare(0,5,"DJT1-")!=0)return fail("not a job track (DJT1-...)");
+    auto b=route::unbase32(s.substr(5));if(!b||b->size()<10)return fail("the track is damaged");
+    size_t at=0;auto get=[&](int n){uint64_t v=0;for(int i=0;i<n;++i)v|=uint64_t((*b)[at++])<<(8*i);return v;};
+    Track t;t.digest32=uint32_t(get(4));t.claimedMs=get(4);const size_t n=size_t(get(2));
+    if(n>TrackPointsMax||b->size()!=10+15*n)return fail("the track is damaged");
+    uint64_t last=0;
+    for(size_t i=0;i<n;++i){TrackPoint p;p.ms=get(4)*100;if(i&&p.ms<last)return fail("the track goes back in time");last=p.ms;
+        p.at.x=o.x+double(int32_t(uint32_t(get(4))))/2;p.at.z=o.z+double(int32_t(uint32_t(get(4))))/2;p.at.y=o.y+double(int16_t(uint16_t(get(2))));
+        unsigned f=unsigned(get(1));if(f>3)return fail("the track is damaged");p.vehicle=f&1;p.suspended=f&2;t.points.push_back(p);}
+    return t;
+}
+std::string verify(const Job& j,const Track& t,Mode m,bool together){
+    if(t.digest32!=digest32(j))return "the track is for another job";
+    if(t.points.size()<2)return "the track is too short";
+    if(!j.has(m))return "the job has no such mode";
+    Runner r(j,0,m);r.quiet(true);r.trustUnseen(true);Out out;
+    const uint64_t base=1000;   // the replay's clock: never 0
+    if(together)r.hold(base+t.points.front().ms,Runner::teamId(0,t.digest32));
+    for(auto& p:t.points){
+        Sample s;s.ms=base+p.ms;s.at=p.at;s.vehicle=p.vehicle;s.suspended=p.suspended;s.inWorld=!p.suspended;
+        r.feed(s,out);
+        if(r.state()==State::Failed)return "the replay failed: "+r.reason();
+        if(r.state()==State::Finished)break;}
+    if(r.state()!=State::Finished)return "the replay does not finish";
+    const uint64_t replay=r.result();
+    if(t.claimedMs+ClaimSlackMs<replay||t.claimedMs>replay+ClaimSlackMs)
+        return "the claimed time "+route::clock(t.claimedMs)+" is not the track's "+route::clock(replay);
+    return {};
+}
+}
