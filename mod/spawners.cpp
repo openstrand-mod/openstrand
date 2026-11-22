@@ -559,6 +559,16 @@ MissionVerdict missionCheck(const discovery::Sampler& s,uint64_t base,const Comm
     const uint64_t r8=get<uint64_t>(s,rec+0x8);
     if(r8){const uint64_t x=get<uint64_t>(s,r8+0x10);v.versionValue=x?get<uint16_t>(s,x+0x2c):0;v.version=v.versionValue==1;}else v.version=true;
     v.busy=api.busy(id);v.canStart=api.canStart(id,flag);
+    // ms1: started from the world, the id stayed "running or queued" with fact 12 0: where it stands. The start (0x33b80a0)
+    // queues {id, u8 1, u8 flags} (16 bytes) at S+0x814f0 (count, +8 data), or at S+0x81530 while the porter is in a
+    // facility whose +0xa9 bit 0 is set (and *(image+0x7c0d6c0)+0x58 bit 0); running ones are at S+0x81500 (16 bytes).
+    const uint64_t S=get<uint64_t>(s,base+MissionSystemSlot);
+    auto where=[&](uint64_t list)->std::string{
+        const int32_t n=get<int32_t>(s,S+list);const uint64_t data=get<uint64_t>(s,S+list+8);
+        for(int32_t i=0;i<n&&i<512&&data;++i)if(get<uint64_t>(s,data+16*uint64_t(i))==id){
+            std::ostringstream o;o<<"at "<<i<<"/"<<n<<" (+8 "<<int(get<uint8_t>(s,data+16*uint64_t(i)+8))<<", +9 "<<hex(get<uint8_t>(s,data+16*uint64_t(i)+9))<<")";return o.str();}
+        return "no ("+std::to_string(n)+" listed)";};
+    log(head+"running list "+where(0x81500)+", queue "+where(0x814f0)+", deferred list "+where(0x81530)+"\n");
     std::ostringstream o;o<<head<<"record "<<hex(rec)<<", resource "<<hex(res)<<", kind "<<v.kind<<(v.kindGated?" (refused while a mission of this kind runs)":"")
      <<", +0x44 "<<r44<<", +0x48 "<<int(r48)<<", +0x74 "<<hex(r74)<<", rec+0x38 "<<hex(r38)<<", rec+0x28 "<<int(get<uint8_t>(s,rec+0x28))<<", +0x29 "<<int(get<uint8_t>(s,rec+0x29))
      <<", +0x2a "<<int(r2a)<<", +0x2c "<<get<uint16_t>(s,rec+0x2c)<<", +0x30 "<<hex(get<uint32_t>(s,rec+0x30))<<", replay id "<<(replay?"yes":"no")

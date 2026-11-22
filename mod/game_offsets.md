@@ -9225,3 +9225,14 @@ what `catcherkeep` / `catcherfar` / `catcherfar_drop` (spawners.h) do instead.
   (`0x33bac50(*(S+0x60), &event, 1)`, S = `*(image+0x7c0aff8)`), after `0x341baf0(*(image+0x7c0d6c0), 1)` and before
   `0x26b99c0(player+0x5890, ...)` or `0x33bbe50(*(S+0x8), 0)`. Lab `privateroom 0` is now refused; `privateroom 2` forces
   the old direct exit.
+- **Live ms1 and the start's queues (2026-11-23).** From the room save's facility, `missionstart` 20130 and 25640 were
+  accepted (record reset, check yes, "running or queued yes") but fact 12 stayed 0 and nothing loaded. The start
+  (`0x33b80a0`) appends `{id, u8 1, u8 flags}` (16 bytes) to the queue `S+0x814f0` (count, `+8` data), or, while
+  `*(image+0x7c0d6c0)+0x58` bit 0 is set and the current facility (`0x2c52fe0(*(image+0x7bf4960))`) has `+0xa9` bit 0,
+  to a deferred list `S+0x81530`; running missions are at `S+0x81500`. The mission update `0x33c3aa0` takes the queue
+  each update (`0x33b1750`, skipped while its flag `r15b` is set). The room's replay node runs states 0x32 .. 0xfd2
+  before its start (0xfdc): a menu step, `0x33b82d0` (state 0x3e8), a screen fade through `*(image+0x7be6318)+0x2a0`
+  (`0x3628f60` reset, `0x362b4a0` wait), `0x3409c30`, `0x3422e60`, `0x2dce8b0`; the arena's load is in those states or
+  in the mission's own graph (not read). `missioncheck` now names the list that holds the id. Menu code to replay id,
+  from the room's own start in the lane logs (`REPLAYLOG room script asks a mission start`): 33 -> 20610 (titan),
+  34 -> 20615 (Higgs), 36 -> 25320 (Cliff), 42 -> 25640 (whale).
