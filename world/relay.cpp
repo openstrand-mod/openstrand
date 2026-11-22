@@ -198,7 +198,7 @@ void Relay::hello(const RelayAddress& from,const Hello& h,uint64_t now,const bc:
             restartStream(p);   // the player knows nobody: tell him everyone again
             // A broadcast player that knows nobody is a game that started again: what it showed is gone too, and
             // everyone near is handed out to it again.
-            if(p.mode==bc::Version){p.states={};++p.generation;p.havePublish=false;p.haveAt=false;p.feeds.clear();
+            if(p.mode==bc::Version){p.states={};p.job={};++p.generation;p.havePublish=false;p.haveAt=false;p.feeds.clear();
                 if(p.fight.on)endFight(p,bc::FightStatus::Gone,"its game started again");
                 if(p.visits)leaveVisit(p,bc::FightStatus::Gone);
                 for(auto id:p.shown)entered_.push_back({p.id,id});}
@@ -655,6 +655,24 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
     if(s.link)return;
     auto refuse=[&]{++stats_.signalsRefused;};
     if(!s.have&&!s.haveAt)return refuse();
+    // Job signals have their own four-per-second lane. Team events also cross distance, but never builds or links.
+    // The shared core validates their packed payload before this path (core/broadcast.h).
+    if(job_signals::kind(uint8_t(k.kind))){
+        const auto here=where(s);double squared=0;
+        for(size_t i=0;i<3;++i)squared+=(k.place[i]-here[i])*(k.place[i]-here[i]);
+#ifndef MUTANT_JOB_SIGNAL_REACH
+        if(squared>bc::PingReachMetres*bc::PingReachMetres)return refuse();
+#endif
+        if(!s.job.take(uint8_t(k.kind),k.serial,k.target,now))return refuse();
+        bc::Signal out=k;out.player=s.id;out.place=here;
+        const uint32_t team=uint32_t(k.target&0xffffff);auto bytes=bc::encodeSignalled(out);++stats_.signals;
+        for(auto& item:players_){auto& r=item.second;if(r.id==s.id)continue;
+            if(!job_signals::receives(uint8_t(k.kind),k.serial,team,r.job,s.nearby.count(r.id)!=0,r.shown.count(s.id)!=0,
+                                     r.mode==bc::Version&&r.game==s.game&&r.build==s.build,r.link==0,now))continue;
+            send_(r.address,bytes.data(),bytes.size());++stats_.signalsSent;
+        }
+        return;
+    }
     while(!s.signals.empty()&&s.signals.front()+bc::SignalMinuteMs<=now)s.signals.pop_front();
 #ifndef MUTANT_RELAY_SIGNAL_RATE
     if((!s.signals.empty()&&now<s.signals.back()+timers_.relaySignalEveryMs)||s.signals.size()>=bc::SignalsPerMinute)return refuse();

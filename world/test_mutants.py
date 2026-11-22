@@ -82,6 +82,13 @@ families=[('link_events_test.cpp',['front.cpp','api.cpp','link.cpp','world.cpp',
                                            'LINK_PRESENCE_GONE','LINK_PRESENCE_REEXPORT','LINK_PRESENCE_CLOCK','RELAY_NEAR_LINKED']),
           ('link_signals_test.cpp',['relay.cpp','../core/broadcast_client.cpp','../core/core.cpp'],['LINK_SIGNAL_SEND_OFF','LINK_SIGNAL_TAKE_OFF','LINK_SIGNAL_SOURCE','LINK_SIGNAL_RATE',
                                            'LINK_SIGNAL_REACH','LINK_SIGNAL_HIDDEN','LINK_SIGNAL_LIKE_ANY','LINK_SCAN_ACROSS'])]
+# The shared jobs core is selected explicitly for focused integration checks; production uses ../mod.
+job_core=Path(os.environ.get('JOB_CORE_DIR',str(ROOT.parent/'mod'))).resolve()
+families.append(('jobs_test.cpp',['jobs.cpp','job_document.cpp',str(job_core/'jobs.cpp'),'../mod/route.cpp','front.cpp','dashboard.cpp','api.cpp','link.cpp','world.cpp','collections.cpp','collection.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],
+ ['JOB_FIELDS','JOB_SIGNER','JOB_TOKEN_EXPIRY','JOB_TOKEN_PUBLISH','JOB_SCOPE','JOB_POLICY','JOB_PUBLISH_RATE','JOB_AUTHOR','JOB_LIMITS','JOB_VERSIONS','JOB_TIER','JOB_SAVES','JOB_FALLBACK','JOB_LIKES','JOB_DIGEST','JOB_RUN_SCOPE','JOB_EVENT_RATE','JOB_EVENT_ORDER','JOB_RESULT_ONCE','JOB_VERIFY','JOB_CLOCK','JOB_RELAY','JOB_BEST','JOB_PUBLIC_BOARD','JOB_BOARD_OFF','JOB_RESTORE','JOB_SUSPEND','JOB_FINISH_STAMP','JOB_TEAM_MIN']))
+job_shared=Path(os.environ.get('JOB_SHARED_ROOT',str(ROOT.parent))).resolve()
+families.append(('job_relay_test.cpp',[str(job_shared/'world/relay.cpp'),str(job_shared/'core/broadcast_client.cpp'),str(job_shared/'core/core.cpp')],['JOB_SIGNAL_REACH']))
+families.append(('job_signals_test.cpp' ,[],['JOB_SIGNAL_RATE','JOB_SIGNAL_HIDDEN','JOB_SIGNAL_TEAM','JOB_SIGNAL_BUILD','JOB_SIGNAL_LEAVE']))
 with tempfile.TemporaryDirectory() as d:
     # Share unchanged objects between mutants, as the mod's runner does. MUTANT_JOBS bounds both compilation and
     # execution. Optional family filenames select a focused run; no arguments still checks every protection.
@@ -95,7 +102,7 @@ with tempfile.TemporaryDirectory() as d:
         if 'api.cpp' in sources and 'dashboard.cpp' not in sources:sources=[*sources,'dashboard.cpp']
         if 'api.cpp' in sources and 'travel.cpp' not in sources:sources=[*sources,'travel.cpp']
         jobs.extend((test,sources,name) for name in names)
-    builds=MacroBuilds(d,[ROOT,ROOT.parent/'core'])
+    builds=MacroBuilds(d,[ROOT,ROOT.parent/'core'],flags=['-I'+str(job_core),'-I'+str(job_shared/'world')])
     builds.prepare([ROOT/s for test,sources,name in jobs for s in [test,*sources]])
     def one(job):
         test,sources,name=job;exe=Path(d)/name

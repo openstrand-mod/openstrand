@@ -73,6 +73,7 @@
 // signal only from a player of that link it holds, with its own rate per player, and passes it on by its own rules
 // (near, shown, the ping's reach and the like's target and reach, measured where it has both players).
 #include "fast_timers.h"
+#include "job_signals.h"
 #include "presence.h"
 #include "voice.h"
 #include <deque>
@@ -255,6 +256,7 @@ private:
         bool takeover=false; size_t fightRoute=0; // local participant's coordinating link (0: this relay)
         std::set<uint32_t> retiredFights; ds::relay::Buffer election; uint64_t electionAt=0;
         std::deque<uint64_t> marks;   // when his bug marks were taken (the last hour)
+        job_signals::Membership job;
         std::deque<uint64_t> signals; // when his pings and likes were taken (the last minute)
         bool steered=false; uint64_t steerAt=0;   // when his last STEER was taken
         uint64_t raceAt=0;            // when his last start together was taken (RaceStart; at most one every RaceEveryMs)

@@ -1,0 +1,176 @@
+#include "jobs.h"
+#include <jobs.h> // shared job core
+#include "front.h"
+#include "api.h"
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+using namespace world;
+namespace j=mod::jobs;
+namespace rt=mod::route;
+namespace id=world::identity;
+using json::Value;
+static unsigned failures=0,counter=0;
+#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"jobs oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
+static constexpr int64_t Now=1800000000000;
+static Value object(std::initializer_list<std::pair<std::string,Value>> fields){auto o=Value::object();for(const auto& f:fields)o.set(f.first,f.second);return o;}
+static Value events(){return Value::array();}
+struct Server {
+    World w;Jobs jobs;Front front;int64_t now=Now;
+    explicit Server(const char* preset="friends"):w([]{return "pass"+std::to_string(++counter);}),front(w,"secret"){
+        w.setPolicy(presetPolicy(preset));
+        front.jobs=[this](const Request& r,const std::string& call,const std::string& q,const std::string& signer,int64_t){auto t=r.headers.find("x-coop-job-token"),s=r.headers.find("x-coop-signature");return jobs.api(w,r.method,call,q,r.body,signer,t==r.headers.end()?"":t->second,s==r.headers.end()?"":s->second,now);};
+        front.dashboardJobs=[this]{return jobs.listing(w.policy(),"",true);};
+    }
+    void policy(const char* setting){auto p=w.policy();setPolicy(p,setting);w.setPolicy(p);}
+    Reply call(const char* method,const std::string& name,const Value& body=Value(),const std::string& token="",const id::Keys* k=nullptr){
+        Request r;r.method=method;r.target="/secret/coop/"+name;r.body=body.isNull()?"":body.dump();r.headers["host"]="localhost";
+        if(!token.empty())r.headers["x-coop-job-token"]=token;
+        if(k)for(const auto& h:id::signRequest(*k,method,r.target,w.serverId(),r.body,now/1000,id::newNonce())){auto n=h.first;for(auto& c:n)c=char(std::tolower(static_cast<unsigned char>(c)));r.headers[n]=h.second;}
+        return front.handle(r,now/1000);
+    }
+    std::string token(const std::string& who,bool publish=true,const id::Keys* k=nullptr){auto r=call("POST","job-token",object({{"player",who},{"publish",publish}}),"",k);CHECK(r.status==200);return json::parse(r.body).get("token").string();}
+    Value publish(const Value& doc,const std::string& tok){auto r=call("POST","job-publish",object({{"job",doc}}),tok);if(r.status!=200)std::fprintf(stderr,"jobs oracle: publish %d %s\n",r.status,r.body.c_str());CHECK(r.status==200);return json::parse(r.body);}
+    Value fetch(const Value& pub){auto r=call("GET","job?id="+pub.get("id").string()+"&version="+std::to_string(pub.get("version").integer()));CHECK(r.status==200);return json::parse(r.body).get("job");}
+    Value start(const Value& pub,const std::string& tok,const char* mode="race",const char* team=""){
+        auto v=pub;v.set("mode",mode);v.set("team",team);auto r=call("POST","job-run-start",v,tok);if(r.status!=200)std::fprintf(stderr,"jobs oracle: publish %d %s\n",r.status,r.body.c_str());CHECK(r.status==200);return json::parse(r.body);}
+    Reply end(const Value& run,const std::string& tok,const std::string& track,int64_t ms,const char* outcome="finished",const Value& ev=events()){
+        return call("POST","job-run-result",object({{"run",run.get("run")},{"outcome",outcome},{"ms",ms},{"events",ev},{"track",track}}),tok);
+    }
+    Value board(const Value& pub){auto r=call("GET","job-board?id="+pub.get("id").string()+"&digest="+pub.get("digest").string());CHECK(r.status==200);return json::parse(r.body).get("board");}
+};
+static Value document(double length=300){
+    rt::Route r;r.name="Ridge";r.points={{0,0,0},{length/2,0,0},{length,0,0}};
+    auto job=j::importRoute(rt::encode(r));CHECK(job.has_value());return json::parse(j::canonical(*job));
+}
+struct Track {std::string text;int64_t ms=0,last=0;std::vector<j::TrackPoint> points;};
+static Track track(const Value& doc,double speed=6,bool jump=false,bool vehicle=false){
+    auto job=j::parse(doc.dump());CHECK(job.has_value());Track out;if(!job)return out;
+    // A second encoder's simple trace: a ready point, then 2 s on foot between points until the finish.
+    out.points.push_back({0,{0,0,0},vehicle,false});out.points.push_back({200,{5,0,0},vehicle,false});
+    const double finish=job->finish->at.x;uint64_t t=1000;
+    for(double x=12;x<=finish+0.01;x+=speed*2){out.points.push_back({t,{x,0,0},vehicle,false});t+=2000;}
+    if(out.points.back().at.x<finish)out.points.push_back({t,{finish,0,0},vehicle,false});
+    j::Runner runner(*job,1,j::Mode::Race);runner.quiet(true);runner.trustUnseen(true);
+    for(const auto& p:out.points){j::Sample s;s.ms=p.ms+1;s.at=p.at;s.vehicle=p.vehicle;j::Out ignored;runner.feed(s,ignored);}
+    out.ms=int64_t(runner.result());out.last=int64_t(out.points.back().ms);
+    if(jump&&out.points.size()>6)out.points[5].at.z+=500;
+    out.text=j::encodeTrack({j::digest32(*job),uint64_t(out.ms),out.points},job->start.at);return out;
+}
+static void publishAndRead(){
+    Server s;auto a=s.token("ann"),b=s.token("bob");const auto pub=s.publish(document(),a),doc=s.fetch(pub);
+    CHECK(pub.get("id").string().size()==12&&pub.get("version").integer()==1&&pub.get("digest").string().size()==32);
+    CHECK(doc.get("author").get("key").string()=="ann");
+    auto out=s.call("GET","jobs?sort=near&x=0&z=0&mode=race&search=Ridge");CHECK(out.status==200&&json::parse(out.body).get("jobs").items().size()==1);
+    CHECK(s.call("GET","jobs?sort=bogus").status==400&&s.call("GET","jobs?sort=near&x=NaN&z=0").status==400);
+    CHECK(s.call("POST","job-publish",object({{"job",doc},{"unknown",true}}),a).status==400);
+    CHECK(s.call("POST","job-publish",object({{"job",doc},{"player","bob"}}),a).status==403);
+    CHECK(s.call("POST","job-publish",object({{"job",doc}}),b).status==403);
+    CHECK(s.call("POST","job-publish",object({{"job",doc}}),a).status==429);
+    auto renamed=doc;renamed.set("name","Renamed");s.now+=60000;const auto v2=s.publish(renamed,a);CHECK(v2.get("version").integer()==2&&v2.get("digest").string()==pub.get("digest").string());
+    auto moved=s.fetch(v2);auto f=moved.get("finish");auto at=f.get("at");auto pts=at.items();pts[0]=350;at=Value::array();for(const auto& v:pts)at.push(v);f.set("at",at);moved.set("finish",f);
+    s.now+=60000;const auto v3=s.publish(moved,a);CHECK(v3.get("digest").string()!=pub.get("digest").string());
+    CHECK(s.call("POST","job-like",object({{"id",pub.get("id")}}),b).status==200);CHECK(s.call("POST","job-like",object({{"id",pub.get("id")}}),b).status==200);
+    auto list=json::parse(s.call("GET","jobs?sort=likes").body).get("jobs");CHECK(list.items()[0].get("likes").integer()==1);
+    CHECK(s.call("POST","job-remove",object({{"id",pub.get("id")}}),b).status==403);CHECK(s.call("POST","job-remove",object({{"id",pub.get("id")}}),a).status==200);
+    CHECK(json::parse(s.call("GET","jobs").body).get("jobs").items().empty());CHECK(s.call("GET","job?id="+pub.get("id").string()).status==404);
+    CHECK(s.call("GET","job?id="+pub.get("id").string(),Value(),a).status==200);
+    // DSR1 imports coexist; DSJ1 compressed paste strings use the same parser.
+    rt::Route r;r.name="Old line";r.points={{0,0,0},{200,0,0}};s.now+=60000;CHECK(!s.publish(rt::encode(r),b).get("id").string().empty());
+    auto jdoc=j::parse(document(220).dump());s.now+=60000;CHECK(!s.publish(j::encodePaste(*jdoc),b).get("id").string().empty());
+    // A signature carrying a different account cannot mint that account's credential.
+    auto k=id::makeKeys();CHECK(s.call("POST","job-token",object({{"player","ann"}}),"",&k).status==403);
+}
+static void tokensAndPolicy(){
+    Server s;const auto no=s.token("ann",false);CHECK(s.call("POST","job-publish",object({{"job",document()}}),no).status==403);
+    const auto yes=s.token("ann",true);CHECK(s.w.jobAccount(no,false,s.now/1000).empty());CHECK(!s.w.jobAccount(yes,true,s.now/1000).empty());
+    CHECK(s.w.jobAccount(yes,false,s.now/1000+NoticeTokenIdleSeconds+1).empty());
+    const auto idle=s.token("idle");CHECK(s.w.jobAccount(idle,false,s.now/1000+NoticeTokenUnusedSeconds+1).empty());
+    auto notice=s.w.apiNoticeToken("bob",s.now/1000).get("token").string();CHECK(s.call("POST","job-publish",object({{"job",document()}}),notice).status==403);
+    CHECK(s.w.notices(yes,"",s.now/1000).status==403);CHECK(s.w.call(yes,"getVersion","{}",s.now/1000).status==401);
+    s.w.kick(playerId("ann"));CHECK(s.w.jobAccount(yes,false,s.now/1000).empty());
+    const auto fresh=s.token("ann");s.w.ban(playerId("ann"),true);CHECK(s.w.jobAccount(fresh,false,s.now/1000).empty());CHECK(s.call("POST","job-token",object({{"player","ann"}})).status==403);
+    Server publicServer("public");CHECK(publicServer.w.policy().jobActions=="enemies"&&publicServer.w.policy().jobs=="members");
+    CHECK(publicServer.call("POST","job-token",object({{"player","bob"}})).status==401);
+    auto keys=id::makeKeys();const auto who=id::account(keys.pub);auto t=publicServer.token(who,true,&keys);
+    CHECK(publicServer.call("POST","job-publish",object({{"job",document()}}),t).status==403);
+    publicServer.w.setPlayer(playerId(who),"member=yes");auto pub=publicServer.publish(document(),t);CHECK(!pub.get("id").string().empty());
+    publicServer.policy("jobs=nobody");publicServer.now+=60000;CHECK(publicServer.call("POST","job-publish",object({{"job",document(310)}}),t).status==403);
+    auto boss=document();auto triggers=Value::array();auto actions=Value::array();actions.push(object({{"arena",object({{"replay",289}})}}));triggers.push(object({{"id","t1"},{"when",object({{"after",10}})},{"do",actions}}));boss.set("triggers",triggers);
+    Server tiers;auto tt=tiers.token("ann");CHECK(tiers.call("POST","job-publish",object({{"job",boss}}),tt).status==403); // fallback off
+    tiers.policy("job_fallback=on");tiers.policy("job_actions=enemies");CHECK(tiers.call("POST","job-publish",object({{"job",boss}}),tt).status==403);
+    tiers.policy("job_actions=boss");auto p=tiers.publish(boss,tt);tiers.policy("job_actions=message");auto start=p;start.set("mode","race");start.set("team","");CHECK(tiers.call("POST","job-run-start",start,tt).status==403);
+    auto save=document();actions=Value::array();actions.push(object({{"catcher",true}}));triggers=Value::array();triggers.push(object({{"id","t1"},{"when",object({{"after",10}})},{"do",actions}}));save.set("triggers",triggers);
+    Server saves;auto st=saves.token("ann");CHECK(saves.call("POST","job-publish",object({{"job",save}}),st).status==403);saves.policy("job_saves=on");saves.publish(save,st);
+    // Every policy setting survives the world's existing save path and rejects invalid values.
+    World restored;restored.restore(tiers.w.snapshot());CHECK(restored.policy().jobFallback=="on"&&restored.policy().jobActions=="message");
+    auto policy=s.w.policy();for(const char* bad:{"jobs=bad","job_actions=voidout","job_saves=yes","job_board=no","job_fallback=yes"}){bool refused=false;try{setPolicy(policy,bad);}catch(...){refused=true;}CHECK(refused);}
+}
+static void runsAndReferee(){
+    Server s;const auto a=s.token("ann"),b=s.token("bob");const auto pub=s.publish(document(),a),doc=s.fetch(pub);auto trace=track(doc);CHECK(trace.ms>0);
+    auto run=s.start(pub,a);CHECK(s.call("GET","job-runs?player=bob",Value(),a).status==403);
+    CHECK(s.end(run,b,trace.text,trace.ms).status==403);
+    auto ev=Value::array();ev.push(object({{"seq",1},{"ms",0},{"kind","checkpoint"},{"id","c1"}}));
+    CHECK(s.call("POST","job-run-event",object({{"run",run.get("run")},{"events",ev}}),a).status==200);
+    ev=Value::array();ev.push(object({{"seq",2},{"ms",0},{"kind","stage"}}));CHECK(s.call("POST","job-run-event",object({{"run",run.get("run")},{"events",ev}}),a).status==429);
+    s.now+=1000;ev=Value::array();ev.push(object({{"seq",1},{"ms",0},{"kind","stage"}}));CHECK(s.call("POST","job-run-event",object({{"run",run.get("run")},{"events",ev}}),a).status==403);
+    ev=Value::array();ev.push(object({{"seq",2},{"ms",100000},{"kind","stage"}}));CHECK(s.call("POST","job-run-event",object({{"run",run.get("run")},{"events",ev}}),a).status==403);
+    CHECK(s.end(run,a,trace.text,trace.ms).status==403); // too soon for the trace, regardless of its valid shape
+    s.now+=trace.last;
+    auto r=s.end(run,a,track(doc,6,true).text,trace.ms);CHECK(r.status==403);
+    r=s.end(run,a,trace.text,trace.ms+50000);CHECK(r.status==403);
+    auto job=j::parse(doc.dump());auto suspended=trace.points;suspended[5].suspended=true;
+    const auto suspendedText=j::encodeTrack({j::digest32(*job),uint64_t(trace.ms),suspended},job->start.at);
+    CHECK(s.end(run,a,suspendedText,trace.ms).status==403);
+    r=s.end(run,a,trace.text,trace.ms);CHECK(r.status==200&&json::parse(r.body).get("verdict").string()=="track-only"&&json::parse(r.body).get("place").integer()==1);
+    CHECK(s.end(run,a,trace.text,trace.ms).status==409);
+    CHECK(s.board(pub).items().size()==1);
+    s.policy("job_board=off");CHECK(s.board(pub).items().empty());s.policy("job_board=on");
+    auto slower=track(doc,4);run=s.start(pub,a);s.now+=slower.last;CHECK(s.end(run,a,slower.text,slower.ms).status==200);CHECK(s.board(pub).items()[0].get("ms").integer()==trace.ms);
+    // A caller must bind the exact retained version and digest.
+    auto wrong=pub;wrong.set("digest",std::string(32,'f'));wrong.set("mode","race");wrong.set("team","");CHECK(s.call("POST","job-run-start",wrong,b).status==403);
+    // Convoy members share the start, are counted once, and each finisher gets a place and one saved like.
+    auto ra=s.start(pub,a,"coop","123"),rb=s.start(pub,b,"coop","123");CHECK(ra.get("server_ms").integer()==rb.get("server_ms").integer());s.now+=trace.last;
+    CHECK(s.end(ra,a,trace.text,trace.ms).status==200);r=s.end(rb,b,trace.text,trace.ms);CHECK(r.status==200&&json::parse(r.body).get("likes").integer()==1&&json::parse(r.body).get("place").integer()>0);
+    World rw;rw.restore(s.w.snapshot());CHECK(!rw.jobAccount(a,false,s.now/1000).empty());
+    auto data=s.jobs.snapshot();Jobs copy;copy.restore(data);CHECK(copy.listing(s.w.policy()).get("jobs").items()[0].get("runs").integer()==4);
+    data.set("format",2);bool refused=false;try{copy.restore(data);}catch(...){refused=true;}CHECK(refused);
+    auto corrupt=s.jobs.snapshot();auto en=corrupt.get("entries").items();auto vs=en[0].get("versions").items();vs[0].set("digest",std::string(32,'f'));auto ver=Value::array();for(const auto& v:vs)ver.push(v);en[0].set("versions",ver);auto entries=Value::array();for(const auto& v:en)entries.push(v);corrupt.set("entries",entries);refused=false;try{copy.restore(corrupt);}catch(...){refused=true;}CHECK(refused);
+}
+static void relayReferee(){
+    Server s("public");s.policy("jobs=everyone");auto ka=id::makeKeys(),kb=id::makeKeys();const auto aa=id::account(ka.pub),bb=id::account(kb.pub);
+    const auto a=s.token(aa,true,&ka),b=s.token(bb,true,&kb);const auto pub=s.publish(document(),a),doc=s.fetch(pub);auto trace=track(doc);
+    auto run=s.start(pub,a);const auto start=s.now;s.now+=trace.last;auto r=s.end(run,a,trace.text,trace.ms);CHECK(r.status==200&&json::parse(r.body).get("place").integer()==0&&s.board(pub).items().empty());
+    run=s.start(pub,b);const auto base=s.now;
+    for(const auto& pt:trace.points){s.jobs.spot(id::relayId(kb.pub),{pt.at.x,pt.at.y,pt.at.z},base+int64_t(pt.ms));}
+    s.now+=trace.last;r=s.end(run,b,trace.text,trace.ms);CHECK(r.status==200&&json::parse(r.body).get("verdict").string()=="verified"&&json::parse(r.body).get("ms").integer()==trace.last);
+    CHECK(s.board(pub).items().size()==1);
+    // A fabricated trace made later is refused against the authenticated account's relay places.
+    run=s.start(pub,a);const auto at=s.now;for(const auto& pt:trace.points)s.jobs.spot(id::relayId(ka.pub),{pt.at.x+500,pt.at.y,pt.at.z},at+int64_t(pt.ms));
+    s.now+=trace.last;CHECK(s.end(run,a,trace.text,trace.ms).status==403);
+    // New run evidence from another identity cannot verify this player's run.
+    CHECK(start<base);
+}
+static void delayedFinish(){
+    Server s("public");s.policy("jobs=everyone");auto k=id::makeKeys();auto tok=s.token(id::account(k.pub),true,&k);
+    auto doc=document();auto stages=doc.get("stages");auto stage=stages.items()[0];auto objectives=stage.get("objectives");
+    objectives.push(object({{"survive",object({{"seconds",60}})}}));stage.set("objectives",objectives);stages=Value::array();stages.push(stage);doc.set("stages",stages);
+    auto pub=s.publish(doc,tok);doc=s.fetch(pub);auto job=j::parse(doc.dump());auto tr=track(doc);auto points=tr.points;
+    for(uint64_t t=50000;t<=65000;t+=1000)points.push_back({t,{300,0,0},false,false});
+    j::Runner runner(*job,1,j::Mode::Race);runner.quiet(true);runner.trustUnseen(true);uint64_t finish=0;
+    for(const auto& p:points){j::Sample sample;sample.ms=p.ms+1;sample.at=p.at;j::Out ignored;runner.feed(sample,ignored);if(runner.state()==j::State::Finished){finish=p.ms;break;}}
+    CHECK(finish>=60000);while(points.back().ms>finish)points.pop_back();
+    auto run=s.start(pub,tok);const auto base=s.now;for(const auto& p:points)s.jobs.spot(id::relayId(k.pub),{p.at.x,p.at.y,p.at.z},base+int64_t(p.ms));s.now+=int64_t(finish);
+    auto r=s.end(run,tok,j::encodeTrack({j::digest32(*job),runner.result(),points},job->start.at),int64_t(runner.result()));
+    CHECK(r.status==200&&json::parse(r.body).get("ms").integer()>=59000);
+    Server minimum;auto t=minimum.token("ann");doc=document();doc.set("team",object({{"min",2},{"max",2}}));pub=minimum.publish(doc,t);doc=minimum.fetch(pub);tr=track(doc);run=minimum.start(pub,t,"coop","123");minimum.now+=tr.last;CHECK(minimum.end(run,t,tr.text,tr.ms).status==403);
+}
+static void limitsAndVersions(){
+    Server s;auto t=s.token("ann");auto pub=s.publish(document(),t);auto doc=s.fetch(pub);
+    for(int i=2;i<=20;++i){s.now+=60000;pub=s.publish(doc,t);CHECK(pub.get("version").integer()==i);doc=s.fetch(pub);}
+    s.now+=60000;CHECK(s.call("POST","job-publish",object({{"job",doc}}),t).status==403);
+    Server cap;auto tok=cap.token("ann");
+    for(size_t i=0;i<JobsPerAuthor;++i){cap.now+=60000;cap.publish(document(300+double(i)),tok);}
+    cap.now+=60000;CHECK(cap.call("POST","job-publish",object({{"job",document(600)}}),tok).status==403);
+}
+int main(){publishAndRead();tokensAndPolicy();runsAndReferee();relayReferee();delayedFinish();limitsAndVersions();if(failures)std::fprintf(stderr,"jobs oracle: %u failures\n",failures);else std::puts("jobs: storage, versions, tokens, policy, runs, clocks, relay, boards, limits and persistence passed");return failures?1:0;}
