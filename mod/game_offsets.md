@@ -9043,3 +9043,52 @@ Read from the pinned executable and the mod's own code only (build 13300582); no
      freezes or keeps stepping while Photo Mode is active.
   4. Exit Photo Mode and verify zero `Yielded` transitions, zero body removals (`others.removes == 0`), zero relay
      timeouts / `LEAVE` churn, and that moving the other player immediately updates their body again.
+
+## Debug action adapters (2026-11-23; UNVERIFIED composite actions)
+
+The new `puppet.debug` actions in `commands.*` and `mod.cpp` combine existing
+reviewed mechanisms. **No game was run for this change.** Source evidence:
+`research/debug-spawners` at `779d360` (`research/debug-spawners.md`, sections
+2, 3, 6), `research/boss-on-demand` at `b1327c2`
+(`research/boss-on-demand.md`, sections 1, 2, 4). The earlier live evidence
+recorded there is not a live verification of these adapters.
+
+Named constants in `commands::debugoffsets` (all RVAs relative to the pinned
+build 13300582 image; member offsets relative to their checked object):
+
+| Constant | Value | Evidence and limits |
+|---|---|---|
+| `Definitions`, `Entries`, `Capacity` | `0x7c0dd98`, `0x158`, `0x164` | Existing `cargo_stack.cpp` guarded definition table; capacity bounded to 1..2^20. New traversal **UNVERIFIED live**. |
+| `EntryStride`, `EntryKey`, `EntryDefinition`, `DefinitionName` | `0x18`, `8`, `0x10`, `0x34` | Catalogue lookup notes: original key and definition pointer; `+0x30` is ID, `+0x34` NameCode. New scan requires entry key and NameCode agreement; **UNVERIFIED live**. This is a key, never a case-type enum or row number. |
+| `Construction`, `FacilityCount`, `Facilities` | `0x7bf4960`, `0x56a258`, `0x56a260` | Existing construction/locker readers, table read live previously. New selection **UNVERIFIED live**; at most 4096 entries. |
+| `FacilityId`, `FacilityType`, `FacilityMap`, `FacilityPosition`, `FacilityOwner` | `0x30`, `0x34`, `0x38`, `0x40`, `0xb2` | Construction object layout, boss research facility selection. New selection **UNVERIFIED**: nearest type 0, owner 0 delivery base on a freshly read current map, finite position and image vtable. No safe-house fallback until its eligibility is verified. |
+| `PrivateRoomRequest` | `0x3411950` | Existing checked 16-byte prologue, terminal caller `0x27919e9`. New call `(GF,0x3a1bb216,-1,facility)` is **UNVERIFIED** with a real facility. `id=-1` and remote-entry preparation remain unknown. Passing the selected construction object directly avoids the discredited `player+0xfeb4` lookup. |
+
+Porter heal/stamina/battery reuse the real gauges in `testmode.*`; positive blood
+adjustment reuses the signature-checked `rescue::Api::set`, never zero or over
+maximum. Their underlying routes were recorded live; these commands are
+**UNVERIFIED live** and verify gauge readback. Materials reuse all six catalogue
+keys in `testmode::Materials`; catalogue identification does not prove pickup
+credit for every crate. Cargo reuses `nativeCargoCreate` (`0x2cd6b20`), with the
+existing Dropper's 5 s / 20 ground-case limits. A new world record must have a new
+(index, slot) identity, matching key and position, within 10 s.
+
+Vehicles use the existing checked `parked::nativeApi` actor request
+`0x2f654e0`, not the display pool. Four requests per porter/world, no retry loop;
+`ydebug-` ids are excluded from the server parked planner. Actor and entity
+observation is bounded to 10 s. Use Vehicle, driving, battery defaults and save
+persistence remain **UNVERIFIED**. These vehicles can be saved. No debug removal
+is offered: native actor release alone does not establish that all riders have
+left. Use disposable save baselines for live checks.
+
+Replay actions allow only unranked codes 31..35, send the porter flag call before
+code/ready writes (equivalent to legacy `replaycode 287..291`), require known
+healthy porter/on-foot state, readable UI flags, PrivateRoom + StayPrivateRoom,
+no loading/cutscene/menu/boss and writable blackboard. The porter flag function's
+8-byte signature is checked before any mutation. Remote entry waits at most
+90 s, cancels on a changed/missing porter or gate loss, and logs each call/write.
+A timeout does not undo a game room-entry request. **UNVERIFIED**: remote room
+load, whether Examine Figures is required, code-to-boss mapping beyond prior
+recorded evidence, early-save unlock bypass, autosave and return behavior. The
+in-room route was live-proven previously with packed codes 287..291 after Examine
+Figures; it is not proof this new command ran. No unlock facts are edited.
