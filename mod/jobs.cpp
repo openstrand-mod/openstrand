@@ -539,14 +539,16 @@ uint32_t Runner::teamId(uint64_t starter,uint32_t d){
     x^=x>>31;x*=0xBF58476D1CE4E5B9ull;x^=x>>29;
     uint32_t t=uint32_t(x&0xffffff);return t?t:1;
 }
-Runner::Runner(Job j,uint64_t self,Mode mode):job_(std::move(j)),self_(self),mode_(mode){
-    const uint32_t d32=digest32(job_);(void)d32;
+Runner::Runner(Job j,uint64_t self,Mode mode):doc_(j),job_(std::move(j)),digest_(digestHex(doc_)),self_(self),mode_(mode){
     // Race: no fast travel, always (the doc's rule); a line to follow: its corridor unless a rule says how.
     bool fast=false,corridor=false;for(auto& r:job_.restrictions){fast|=r.rule==Rule::NoFastTravel;corridor|=r.rule==Rule::Corridor;}
     if(mode_==Mode::Race&&!fast)job_.restrictions.push_back({Rule::NoFastTravel,On::Fail,false,0,0,0});
     if(job_.line&&job_.line->mustFollow&&!corridor)job_.restrictions.push_back({Rule::Corridor,On::Fail,false,0,0,0});
     for(unsigned i=0;i<job_.restrictions.size();++i)if(job_.restrictions[i].team&&job_.restrictions[i].on==On::Fail)convoy_.teamBreach(i);
     if(job_.line)total_=route::length(job_.line->decoded);
+#ifdef MUTANT_JOB_DIGEST_RUNNER
+    digest_=digestHex(job_);   // the mutant: the digest of the runner's copy, with the rules the mode added (live jb4)
+#endif
     episode_.assign(job_.restrictions.size(),0);broken_.assign(job_.restrictions.size(),false);
     lastFired_.assign(job_.triggers.size(),0);condition_.assign(job_.triggers.size(),false);everIn_.assign(job_.triggers.size(),false);
     areaIn_.assign(job_.areas.size(),false);holdSince_.assign(ObjectivesMax,0);surviveSince_.assign(ObjectivesMax,0);
@@ -604,7 +606,7 @@ void Runner::end(State s,const std::string& why,uint64_t ms,Out& out){
 }
 void Runner::start(const Sample& s,uint64_t at,Out& out){
     state_=State::Running;startMs_=at;stageMs_=at;lastMs_=s.ms;
-    if(!team_)team_=teamId(self_,digest32(job_));
+    if(!team_)team_=teamId(self_,digest32(digest_));
     if(ready_)keep(*ready_,true);
     keep(s,true);prev_=s;speedFrom_=s;footFrom_=s;
     send(EventKind::Started,0,out);

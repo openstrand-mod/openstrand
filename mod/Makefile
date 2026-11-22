@@ -847,12 +847,12 @@ test: fast-timers-test
 # Jobs (jobs.h, jobaction.h, docs/jobs-design.md): the format, the runner, the convoy's merge, the track's replay and the
 # actions' gates, game-free; one mutant for every protection.
 JOBS_SRC = jobs_test.cpp jobs.cpp jobaction.cpp jobrunner.cpp jobclient.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
-JOBS_MUTANTS = JOB_ORDER_IGNORED JOB_ONCE_TWICE JOB_POLYGON_OPEN JOB_MERGE_DOUBLE JOB_TIER_IGNORED JOB_RAW_COMMAND JOB_SUSPEND_CHECKS JOB_TRAP_ANY_BOSS JOB_CLEANUP_SKIPPED JOB_POLICY_LOCAL JOB_REPORT_UNBATCHED JOB_REPORT_TEAM_ZERO
+JOBS_MUTANTS = JOB_ORDER_IGNORED JOB_ONCE_TWICE JOB_POLYGON_OPEN JOB_MERGE_DOUBLE JOB_TIER_IGNORED JOB_RAW_COMMAND JOB_SUSPEND_CHECKS JOB_TRAP_ANY_BOSS JOB_CLEANUP_SKIPPED JOB_POLICY_LOCAL JOB_REPORT_UNBATCHED JOB_REPORT_TEAM_ZERO JOB_DIGEST_RUNNER
 build/jobs-test: $(JOBS_SRC) jobs.h jobaction.h jobrunner.h jobclient.h route.h ../world/json.h | build
 	$(CXX) $(FLAGS) $(JOBS_SRC) -o $@
 jobs-test: build/jobs-test
 	./build/jobs-test
-	python3 -B mutants.py --sources "$(JOBS_SRC)" --prefix build/mutant-jobs- $(JOBS_MUTANTS) && echo KILLED 12 jobs mutants
+	python3 -B mutants.py --sources "$(JOBS_SRC)" --prefix build/mutant-jobs- $(JOBS_MUTANTS) && echo KILLED 13 jobs mutants
 .PHONY: jobs-test
 test: jobs-test
 # Strandbox, the job editor (jobeditor.h): pages, pickers, edits checked by the job parser, the dry run's document in the
