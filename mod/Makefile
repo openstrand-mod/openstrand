@@ -826,3 +826,15 @@ fast-timers-test: build/fast-timers-test
 	python3 -B mutants.py --sources "$(FAST_TIMERS_SRC)" --prefix build/mutant-fast-timers- FAST_TIMERS_DEFAULT_ON && echo KILLED 1 mod fast-timers mutant
 test: fast-timers-test
 .PHONY: fast-timers-test
+
+# Jobs (jobs.h, jobaction.h, docs/jobs-design.md): the format, the runner, the convoy's merge, the track's replay and the
+# actions' gates, game-free; one mutant for every protection.
+JOBS_SRC = jobs_test.cpp jobs.cpp jobaction.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
+JOBS_MUTANTS = JOB_ORDER_IGNORED JOB_ONCE_TWICE JOB_POLYGON_OPEN JOB_MERGE_DOUBLE JOB_TIER_IGNORED JOB_RAW_COMMAND JOB_SUSPEND_CHECKS
+build/jobs-test: $(JOBS_SRC) jobs.h jobaction.h route.h ../world/json.h | build
+	$(CXX) $(FLAGS) $(JOBS_SRC) -o $@
+jobs-test: build/jobs-test
+	./build/jobs-test
+	python3 -B mutants.py --sources "$(JOBS_SRC)" --prefix build/mutant-jobs- $(JOBS_MUTANTS) && echo KILLED 7 jobs mutants
+.PHONY: jobs-test
+test: jobs-test
