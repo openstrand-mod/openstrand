@@ -30,6 +30,8 @@ public:
     // set (coop-world sets it; without it they are not found).
     std::function<Reply(const std::string& method,const std::string& call,const std::string& body,const std::string& signer,int64_t now)> challenges;
     std::function<json::Value()> dashboardHealth;
+    std::function<Reply(const Request&,const std::string& call,const std::string& query,const std::string& signer,int64_t now)> jobs;
+    std::function<json::Value()> dashboardJobs;
 private:
     World& world_;std::string prefix_;std::vector<LinkConfig> links_;identity::Checker signatures_;
 };

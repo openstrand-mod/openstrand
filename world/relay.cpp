@@ -198,7 +198,7 @@ void Relay::hello(const RelayAddress& from,const Hello& h,uint64_t now,const bc:
             restartStream(p);   // the player knows nobody: tell him everyone again
             // A broadcast player that knows nobody is a game that started again: what it showed is gone too, and
             // everyone near is handed out to it again.
-            if(p.mode==bc::Version){p.states={};++p.generation;p.havePublish=false;p.haveAt=false;p.feeds.clear();
+            if(p.mode==bc::Version){p.states={};p.jobTeam=0;p.jobDigest=0;++p.generation;p.havePublish=false;p.haveAt=false;p.feeds.clear();
                 if(p.fight.on)endFight(p,bc::FightStatus::Gone,"its game started again");
                 if(p.visits)leaveVisit(p,bc::FightStatus::Gone);
                 for(auto id:p.shown)entered_.push_back({p.id,id});}
