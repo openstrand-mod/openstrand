@@ -350,6 +350,17 @@ struct Runtime final:ds::Transport {
     std::filesystem::path cargoCommand;std::function<void(uint32_t,const mod::puppet::Transform&)> cargoCreate;
     // Open-world spawner lab commands (spawners.h, puppet.cargo): the MULEs mulereinforce made and the last catcherat.
     std::vector<uint32_t> spawnedMules;std::optional<mod::spawners::CatcherResult> lastCatcherAt;std::optional<mod::spawners::Vec3> lastCatcherPoint;
+    // catcherat_end 101/104: the cleared spheres before the end; until keepClearUntil every new one is taken out again.
+    std::vector<mod::spawners::Sphere> keepClearBefore;uint64_t keepClearUntil=0;size_t keepClearTaken=0;
+    void tickSpawners(uint64_t now){
+        if(!keepClearUntil||!sampler)return;
+        if(now>=keepClearUntil){keepClearUntil=0;note(("SPAWN keep-clear over: "+std::to_string(keepClearTaken)+" cleared sphere(s) taken out\n").c_str());return;}
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+        auto poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
+        if(size_t n=mod::spawners::removeNewSpheres(*sampler,sampler->base,keepClearBefore,poke)){keepClearTaken+=n;
+            note(("SPAWN took out "+std::to_string(n)+" new cleared sphere(s)\n").c_str());}
+#endif
+    }
     void runSpawner(const mod::spawners::Command& c,const mod::puppet::Anchor& anchor,bool gameContext){
         auto log=[this](const std::string& row){note(row.c_str());};
         mod::spawners::Gate g;g.puppetProbe=config.puppetProbe&&!cargoCommand.empty();g.gameThread=gameContext;g.inWorld=inWorldNow();g.inEvent=inEvent;g.riding=cache.local.vehicle!=0;
@@ -362,6 +373,8 @@ struct Runtime final:ds::Transport {
                 if(r.refused.empty()){lastCatcherAt=r;lastCatcherPoint=c.at;}}
             else if(c.verb==V::CatcherAtEnd){
                 auto api=mod::spawners::nativeCatcher(*sampler);
+                if(c.mode>=mod::spawners::NoSphere){keepClearBefore=mod::spawners::clearedSpheres(*sampler,sampler->base);keepClearTaken=0;
+                    keepClearUntil=mod::nowMs()+mod::spawners::KeepClearMs;}
                 mod::spawners::catcherEnd(*sampler,sampler->base,c,api,lastCatcherAt?&*lastCatcherAt:nullptr,lastCatcherPoint?&*lastCatcherPoint:nullptr,log);}
             else if(c.verb==V::MuleReinforce){
                 auto api=mod::spawners::nativeMules(*sampler);
@@ -7148,6 +7161,7 @@ struct Runtime final:ds::Transport {
             if(gameContext)tickNotices(now);
             stage="help";stages.enter("help",mod::nowUs());
             if(gameContext)tickHelp(now);
+            if(gameContext)tickSpawners(now);
             stage="cargo command";stages.enter("cargo command",mod::nowUs());
             if(cargoCreate&&gameContext&&commandWaiting(cargoCommand)) {
                 auto text=takeCommand(cargoCommand,"cargo");

@@ -134,6 +134,8 @@ void panelChecks(){
         p.run("bosses.catcherat",{},30);c=take();CHECK(c&&c->verb==spawners::Verb::CatcherAt&&c->type==8);
         p.run("bosses.catcheratback",{},40);c=take();CHECK(c&&c->verb==spawners::Verb::CatcherAtEnd&&c->mode==1);
         p.run("bosses.catcheratoff",{},50);c=take();CHECK(c&&c->mode==4);
+        p.run("bosses.catcheratbackclean",{},52);c=take();CHECK(c&&c->verb==spawners::Verb::CatcherAtEnd&&c->mode==101);
+        p.run("bosses.catcheratoffclean",{},53);c=take();CHECK(c&&c->mode==104);
         p.run("bosses.catcheratread",{},55);c=take();CHECK(c&&c->verb==spawners::Verb::CatcherAtEnd&&c->mode==0);
         p.run("enemies.mulereinforce",{3},60);c=take();CHECK(c&&c->verb==spawners::Verb::MuleReinforce&&c->count==3&&!c->hasAt);
         p.run("enemies.mulereinforcehere",{2,40},70);c=take();CHECK(c&&c->count==2&&c->hasAt&&std::fabs(c->at[0]-1240.4)<1e-6);

@@ -57,7 +57,7 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
 #ifdef MUTANT_SPAWNERS_END_MODE
         if(!m||*m>4)return std::nullopt;
 #else
-        if(!m||(*m!=0&&*m!=1&&*m!=4))return std::nullopt;
+        if(!m||(*m!=0&&*m!=1&&*m!=4&&*m!=NoSphere+1&&*m!=NoSphere+4))return std::nullopt;
 #endif
         c.mode=*m;return c;}
     if(verb==MuleReinforce){
@@ -108,6 +108,8 @@ std::vector<Territory> readTerritories(const discovery::Sampler& s,uint64_t base
         Territory t;t.address=get<uint64_t>(s,array+8*uint64_t(i));if(!t.address)continue;
         s.read(t.address+TerritoryUuid,t.uuid.data(),16);s.read(t.address+TerritoryCentre,t.centre.data(),24);t.radius=get<float>(s,t.address+TerritoryRadius);
         t.resource=get<uint64_t>(s,t.address+TerritoryResource);
+        { uint64_t param=get<uint64_t>(s,t.address+TerritoryParam);if(!param&&t.resource)param=get<uint64_t>(s,t.resource+ResourceParam);
+          t.pointRange=param?get<float>(s,param+ParamRange):t.radius; }
         if(t.resource){
             t.type=get<uint8_t>(s,t.resource+ResourceCatcherType,0xff);
             std::array<uint8_t,16> want{};s.read(t.resource+ResourceUuid,want.data(),16);
@@ -189,7 +191,7 @@ CatcherResult catcherAt(const discovery::Sampler& s,uint64_t base,const Command&
     unsigned loaded=0;for(auto& t:all)if(t.unitLoaded)++loaded;
     log("SPAWN "+std::to_string(all.size())+" territories, "+std::to_string(loaded)+" with their catcher unit loaded\n");
     for(auto& t:all)log("SPAWN territory "+uuidText(t.uuid)+" "+typeName(t.type)+" centre "+text(t.centre)+" r "+std::to_string(int(t.radius))
-                        +" "+std::to_string(int(distance(t.centre,c.at)))+" m from the point"+(t.unitLoaded?" unit loaded, free "+std::to_string(t.unitFree):" unit not loaded")+"\n");
+                        +" points within "+std::to_string(int(t.pointRange))+" m, "+std::to_string(int(distance(t.centre,c.at)))+" m from the point"+(t.unitLoaded?" unit loaded, free "+std::to_string(t.unitFree):" unit not loaded")+"\n");
     const Territory* chosen=containing(all,c.at,c.type);
 #ifdef MUTANT_SPAWNERS_OUTSIDE
     if(!chosen&&!move&&!all.empty())chosen=&all.front();
@@ -198,7 +200,8 @@ CatcherResult catcherAt(const discovery::Sampler& s,uint64_t base,const Command&
     else if(!move)return refuse("outside every territory of type "+std::string(typeName(c.type))+" whose catcher unit is loaded (catcherat_move moves one)");
     else{
         chosen=movable(all,c.at,c.type);
-        if(!chosen)return refuse("no territory of type "+std::string(typeName(c.type))+" with its catcher unit loaded and free to move");
+        if(!chosen)return refuse(all.empty()?std::string("no territory is loaded here (they stream in only near a BT area; st1: none at Lake Knot)")
+                                            :"no territory of type "+std::string(typeName(c.type))+" with its catcher unit loaded and free to move");
         r.original=chosen->centre;r.moved=true;
         log("SPAWN moving territory "+uuidText(chosen->uuid)+" ("+typeName(chosen->type)+") from "+text(r.original)+" to "+text(c.at)+" for the call\n");
         api.poke(chosen->address+TerritoryCentre,c.at.data(),24);
@@ -209,6 +212,16 @@ CatcherResult catcherAt(const discovery::Sampler& s,uint64_t base,const Command&
         api.poke(chosen->address+TerritoryCentre,r.original.data(),24);
         Vec3 now{};r.restored=s.read(chosen->address+TerritoryCentre,now.data(),24)&&now==r.original;
         log(std::string("SPAWN territory centre put back to ")+text(r.original)+(r.restored?"":" (READ BACK DIFFERS)")+"\n");};
+    // The game's own check of a territory in its pick (0x2a15c00; live st2: a territory moved 350 m outside its BT area
+    // was picked by nobody): no crater on its shape, at least one catcher spawn point (spatial key 0x2e8bd95a) within its
+    // point range of the centre, and that place streamed. Spawn points are world data of the BT areas.
+    bool usable=true;
+#ifndef MUTANT_SPAWNERS_USABLE
+    try{usable=api.usable(chosen->address);}catch(...){restore();throw;}
+#endif
+    if(!usable){restore();
+        return refuse("the game's territory check (0x2a15c00) refuses it "+std::string(r.moved?"at the point":"there")+": no catcher spawn point within "
+                      +std::to_string(int(chosen->pointRange))+" m of it (they lie in the BT areas), a crater on it, or the place not streamed");}
     try{r.id=api.request(c.at,c.type);}
     catch(...){restore();throw;}
 #ifdef MUTANT_SPAWNERS_RESTORE
@@ -217,7 +230,9 @@ CatcherResult catcherAt(const discovery::Sampler& s,uint64_t base,const Command&
     restore();
     const Fight f=readFight(s,base);r.picked=f.picked;
     log(std::string("SPAWN the game's request picked territory ")+(f.picked==r.territory?"the chosen one":f.picked?hex(f.picked)+" (not the chosen one)":"none")+"\n");
-    if((r.id&NoActor)==NoActor){log("SPAWN no fight: the request made no catcher (id 0x1fffff)\n");return r;}
+    // A fight started only when the request picked a territory and a record is active (st2: a refused pick returned id 0).
+    if((r.id&NoActor)==NoActor||!f.picked||!f.active){
+        log("SPAWN no fight: the request made no catcher (id "+hex(r.id&NoActor)+", "+std::to_string(f.active)+" active record(s))\n");r.id=NoActor;return r;}
     api.mark(r.id&NoActor);
     std::ostringstream o;o<<"SPAWN catcher fight started: actor id "<<hex(r.id&NoActor)<<", "<<f.active<<" active record(s)";
     if(uint64_t actor=actorOf(s,base,r.id&NoActor)){Vec3 p{};if(s.read(actor+ActorPosition,p.data(),24))o<<", catcher at "<<text(p)<<", "<<int(distance(p,c.at))<<" m from the point";}
@@ -230,14 +245,43 @@ void catcherEnd(const discovery::Sampler& s,uint64_t base,const Command& c,const
         std::ostringstream o;o<<"SPAWN catcherat_end "<<when<<": "<<f.records<<" record(s), "<<f.active<<" active, "<<f.cleared.size()<<" cleared sphere(s)\n";log(o.str());};
     const Fight before=readFight(s,base);say("before",before);
     if(!before.manager){log("SPAWN catcherat_end refused: no catcher manager (not in the world)\n");return;}
-    if(c.mode==1||c.mode==4){api.command(uint8_t(c.mode));log("SPAWN catcher command "+std::to_string(c.mode)+(c.mode==1?" (send it back)":" (force off, untested)")+" sent\n");}
+    const uint32_t k=c.mode%NoSphere;
+    if(k==1||k==4){api.command(uint8_t(k));log("SPAWN catcher command "+std::to_string(k)+(k==1?" (send it back)":" (force off, untested)")+" sent"
+                                               +(c.mode>=NoSphere?"; new cleared spheres are taken out for "+std::to_string(KeepClearMs/1000)+" s":"")+"\n");}
     const Fight after=readFight(s,base);say("after",after);
     for(size_t i=before.cleared.size();i<after.cleared.size();++i){
-        const auto& k=after.cleared[i];const Vec3 centre{k[0],k[1],k[2]};std::ostringstream o;
-        o<<"SPAWN new cleared sphere at "<<text(centre)<<" r "<<k[3];
-        if(lastAt)o<<", "<<int(distance(centre,*lastAt))<<" m from the last catcherat point";
-        if(last&&last->moved)o<<", "<<int(distance(centre,last->original))<<" m from the moved territory's own centre";
+        // {x, y, radius, seconds left} (0x2a1c526: the record's territory centre, its encounter radius, 300 s; live st1).
+        const auto& k=after.cleared[i];std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);
+        auto flat=[&](const Vec3& p){return std::hypot(double(k[0])-p[0],double(k[1])-p[1]);};
+        o<<"SPAWN new cleared sphere at "<<k[0]<<","<<k[1]<<" r "<<k[2]<<", "<<k[3]<<" s left";
+        if(lastAt)o<<", "<<int(flat(*lastAt))<<" m from the last catcherat point";
+        if(last&&last->moved)o<<", "<<int(flat(last->original))<<" m from the moved territory's own centre";
         log(o.str()+"\n");}
+}
+
+std::vector<Sphere> clearedSpheres(const discovery::Sampler& s,uint64_t base){
+    std::vector<Sphere> out;const uint64_t C=get<uint64_t>(s,base+CatcherManagerSlot);if(!C)return out;
+    const int32_t n=get<int32_t>(s,C+ClearedCount);const uint64_t data=get<uint64_t>(s,C+ClearedArray);
+    for(int32_t i=0;i<n&&i<256&&data;++i){Sphere v{};if(s.read(data+16*uint64_t(i),v.data(),16))out.push_back(v);}
+    return out;
+}
+size_t removeNewSpheres(const discovery::Sampler& s,uint64_t base,const std::vector<Sphere>& before,const Poke& poke){
+    const uint64_t C=get<uint64_t>(s,base+CatcherManagerSlot);if(!C)return 0;
+    const uint64_t data=get<uint64_t>(s,C+ClearedArray);const auto now=clearedSpheres(s,base);
+    if(!data||now.size()!=size_t(std::max(get<int32_t>(s,C+ClearedCount),0)))return 0;   // unread entries: leave the list alone
+    std::vector<Sphere> keep;
+    for(auto& v:now){
+#ifdef MUTANT_SPAWNERS_SPHERES
+        keep.push_back(v);
+#else
+        // The same sphere has the same place and radius; its fourth float counts down.
+        if(std::any_of(before.begin(),before.end(),[&](const Sphere& b){return b[0]==v[0]&&b[1]==v[1]&&b[2]==v[2];}))keep.push_back(v);
+#endif
+    }
+    if(keep.size()==now.size())return 0;
+    for(size_t i=0;i<keep.size();++i)poke(data+16*i,keep[i].data(),16);
+    const int32_t n=int32_t(keep.size());poke(C+ClearedCount,&n,4);
+    return now.size()-keep.size();
 }
 
 // ---- MULE reinforcements ----
@@ -387,12 +431,14 @@ CatcherApi nativeCatcher(discovery::Sampler& s){
     check(s,FightRunning,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x99,0xe8,0x00,0x00},"the running-fight guard 0x2a15050");
     check(s,InClearedSphere,{0xc5,0xfb,0x10,0x52,0x10,0xc5,0xfb,0x10,0x4a,0x08,0xc5,0xfb,0x10,0x02,0x48,0x8b},"the cleared-sphere guard 0x2a158e0");
     check(s,CatcherCommand,{0x40,0x55,0x48,0x8d,0x6c,0x24,0xa9,0x48,0x81,0xec,0xd0,0x00,0x00,0x00,0x48,0x8b},"the catcher command 0x2a928c0");
+    check(s,TerritoryCheck,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56},"the territory check 0x2a15c00");
     check(s,ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83},"the actor lookup 0x22fa980");
     check(s,KindOf,{0x80,0x79,0x04,0x04,0x75,0x1e,0x80,0x7a,0x04,0x04,0x75,0x18,0x80,0x79,0x06,0x00},"the kind check 0x19f4770");
     const uint64_t B=s.base;CatcherApi a;
     auto manager=[B]{return *reinterpret_cast<uint64_t*>(B+CatcherManagerSlot);};
     a.running=[B,manager]{const uint64_t C=manager();return C&&reinterpret_cast<bool(*)(uint64_t)>(B+FightRunning)(C);};
     a.cleared=[B,manager](const Vec3& p){const uint64_t C=manager();return !C||reinterpret_cast<bool(*)(uint64_t,const double*)>(B+InClearedSphere)(C,p.data());};
+    a.usable=[B,manager](uint64_t territory){const uint64_t C=manager();return C&&territory&&reinterpret_cast<bool(*)(uint64_t,uint64_t)>(B+TerritoryCheck)(C,territory);};
     a.request=[B,manager](const Vec3& p,uint8_t type)->uint32_t{
         const uint64_t C=manager();if(!C)return NoActor;
         // puppet::Transform: 3 f64 and 9 f32; command 0 passes the identity rotation (image+0x4591d70).
