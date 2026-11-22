@@ -59,6 +59,15 @@ constexpr double OwnReachMetres=15;               // the server's LoadReachMetre
 std::optional<Carrier> own(Dest,const std::array<double,3>& place,const std::vector<Carrier>&,const std::set<uint32_t>& shownIds={},
                            const std::set<uint64_t>& shownEntities={});
 constexpr uint64_t Manager=0x7bf4968,CarrierCount=0x46d280,CarrierArray=0x46d288,Queue=0x46d9f0;
+// The carrier of a vehicle this porter rides (live 2026-11-22: `own` found none for the truck he sat in, its carrier
+// not placed where it looks): the vehicle entity's own DSBaggage2CarrierComponents (+0x90 count, +0x98 array, vtable
+// image+0x3dd9750) hold it at +0x50, the carrier the porter's cargo logic near a vehicle reads (ride.cpp). It counts
+// only when the manager lists it (the game's load finds a carrier there by id), as a truck or bike with a slot.
+constexpr uint64_t ComponentCount=0x90,ComponentArray=0x98,CarrierComponentVtable=0x3dd9750,ComponentCarrier=0x50;
+constexpr unsigned MaxComponents=256;
+std::vector<uint64_t> entityCarriers(const discovery::Sampler&,uint64_t entity);   // each carrier component's +0x50
+std::optional<Carrier> ridden(Dest,const std::vector<uint64_t>& addresses,const std::vector<Carrier>&);
+std::string describe(const std::vector<Carrier>&,const std::vector<uint64_t>& ridden);   // the log line when none is found
 constexpr uint64_t CarrierType=0,CarrierSlotCount=0x10,CarrierSlots=0x18,CarrierEntity=0x20,CarrierId=0x38,SlotType=1,SlotCarrier=0x28;
 constexpr uint64_t RecordBase=0x20,RecordStride=0x240,RecordHolderType=0x80,RecordHolderSlot=0x90,EntityPosition=0xc8;
 constexpr unsigned MaxCarriers=4096,MaxSlots=64,MaxRecords=0x1fff;

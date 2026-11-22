@@ -2372,7 +2372,7 @@ struct Runtime final:ds::Transport {
 #endif
     // Cargo loaded onto another player's vehicle (vehicleload.h): with group_load, beside the hand-over, through its courier.
     std::unique_ptr<mod::vehicleload::Desk> loadDesk;mod::vehicleload::Desk::Find loadFind;mod::vehicleload::Desk::LoadedOn loadedOn;
-    std::function<void(const mod::vehicleload::Act&)> loadAct;
+    std::function<void(const mod::vehicleload::Act&)> loadAct;uint64_t loadRidden=0;   // the vehicle he last rode (its carrier)
 #ifdef MOD_FAKE_NETWORK
     std::vector<mod::vehicleload::Carrier> fakeCarriers;std::set<uint32_t> fakeFull;std::map<uint32_t,uint32_t> fakeOnto;   // this fake porter's own carriers
     struct FakeRide { uint8_t kind=0; std::array<double,3> offset{}; } fakeRide;   // what he rides (mod_test_set_ride_offset)
@@ -2403,11 +2403,21 @@ struct Runtime final:ds::Transport {
 #endif
         loadFind=[this](mod::vehicleload::Dest d,const std::array<double,3>& place)->std::optional<mod::vehicleload::Own>{
             auto all=mod::vehicleload::readCarriers(*sampler,sampler->base);
+            auto said=[this](const mod::vehicleload::Carrier& c,const char* how){
+                std::ostringstream o;o<<"LOAD own carrier "<<c.id<<" type "<<c.type<<" slots";for(auto t:c.slots)o<<" "<<int(t);o<<" -> slot "<<int(c.slot)<<how<<"\n";note(o.str().c_str());};
+            // The vehicle he rides, else the one he last rode when it stands near the offer: its own carrier (vehicleload.h).
+            const bool riding=localVehicle.riding&&localVehicle.entity;
+            const uint64_t vehicle=riding?localVehicle.entity:loadRidden;std::vector<uint64_t> rode;
+            if(d==mod::vehicleload::Dest::Vehicle&&vehicle){
+                std::array<double,3> at=localVehicle.position;
+                const bool near=riding||(sampler->read(vehicle+mod::vehicleload::EntityPosition,at.data(),24)&&std::isfinite(at[0])&&std::isfinite(at[1])&&std::isfinite(at[2])
+                                          &&std::hypot(at[0]-place[0],at[1]-place[1],at[2]-place[2])<=mod::vehicleload::OwnReachMetres);
+                if(near)rode=mod::vehicleload::entityCarriers(*sampler,vehicle);
+                if(auto c=mod::vehicleload::ridden(d,rode,all)){said(*c,riding?" (the vehicle he rides)":" (the vehicle he last rode)");return mod::vehicleload::Own{c->placed?c->at:at,c->id,c->slot};}}
             std::set<uint64_t> drawn;if(fleet)for(auto& v:fleet->vehicles())drawn.insert(v.entity);
-            if(auto c=mod::vehicleload::own(d,place,all,otherCartIds(),drawn)){
-                std::ostringstream o;o<<"LOAD own carrier "<<c->id<<" type "<<c->type<<" slots";for(auto t:c->slots)o<<" "<<int(t);o<<" -> slot "<<int(c->slot)<<"\n";note(o.str().c_str());
-                return mod::vehicleload::Own{c->at,c->id,c->slot};}
-            if(d==mod::vehicleload::Dest::Vehicle&&localVehicle.riding&&localVehicle.entity)return mod::vehicleload::Own{localVehicle.position,0,0};   // under him, its carrier not found
+            if(auto c=mod::vehicleload::own(d,place,all,otherCartIds(),drawn)){said(*c,"");return mod::vehicleload::Own{c->at,c->id,c->slot};}
+            note(("LOAD no carrier of his found: "+mod::vehicleload::describe(all,rode)+"\n").c_str());
+            if(d==mod::vehicleload::Dest::Vehicle&&riding)return mod::vehicleload::Own{localVehicle.position,0,0};   // under him, its carrier not found
             return std::nullopt;};
         loadedOn=[this](uint32_t index)->std::optional<uint32_t>{uint64_t m=0;if(!sampler->read(cargoManagerSlot,&m,8)||!m)return std::nullopt;return mod::vehicleload::holder(*sampler,m,index);};
         loadAct=[this,native](const mod::vehicleload::Act& a){
@@ -2476,6 +2486,7 @@ struct Runtime final:ds::Transport {
             note(("HANDOVER on: "+keyName(config.handoverKey)+" hands the cargo held to the nearest player within 4 m, or takes what one offers\n").c_str());
         }
         if(config.groupLoad&&!loadDesk)setupLoad();
+        if(localVehicle.riding&&localVehicle.entity)loadRidden=localVehicle.entity;
         for(auto& r:handCourier->replies()){if(r.say.dest.empty())handDesk->answered(r,now);else if(loadDesk)loadDesk->answered(r,now);}
         for(auto& a:handCourier->reads()){handDesk->read(a,now);if(loadDesk)loadDesk->read(a,now);}
         handCourier->quick(handDesk->busy()||(loadDesk&&loadDesk->busy()));
