@@ -593,6 +593,21 @@ the sender; JobEvent and JobLeave to them and to every player whose last JobJoin
 digest (anywhere on the server); a JobLeave ends that. Their own rate: one every 250 ms and 120 a minute per player,
 apart from the pings' rate. Never across a link.
 
+**The mod's side** (`mod/jobrunner.h/.cpp`, the glue; `tickJobs` in `mod.cpp`). Config: `jobs` (off; on in test mode;
+needs the game provider and `game_thread`), `job` (a job to load at the start: a `DSJ1-` or `DSR1-` string, or a file
+name of the mod folder's `jobs\` without `.dsjob.json`), `job_mode` (`coop`, `race`), `job_actions`, `job_saves`,
+`job_arena_fallback` (off). The command file `puppet.job` (through `commands.h`, so the menu and the editor can post the
+same lines): `load NAME [coop|race]`, `go` (start together: the convoy's `team.min` counted from JobJoin, then RaceStart
+with serial `digest32`; alone and offline a countdown in this game only), `abandon`, `unload`, each with the run's
+stamp. Actions go to `puppet.cargo` as `rain N`, `mule 9`, `mulegoto CM`, `catcher 0`, `privateroom 1` then
+`replaycode CODE`, and (for the spawner, refused until it exists) `spawnboss KIND X Y Z` (kind 1 catcher .. 5 cliff,
+centimetres in the presence axes). `mod_status` has `job`: `on`, `state`, `id`, `version`, `digest`, `mode`, `stage`,
+`stages`, `elapsed_ms`, `result_ms`, `penalty_ms`, `reason`, `team`, `together`, `members`, `active`, `events_out`,
+`events_in`, `queued`, `dropped`, `arena_step`, `breaches`, `cases_verified`, `fired`, `posted`, `refused`, `reached`.
+The mod log has `JOB ...` rows (`JOB result finished|failed|abandoned MS ms`). The caption: the common telop at
+y 760 while no other caption is up; the next place, the finish and `marker` actions on the HUD's pings set (ids tagged
+`0x4a42`).
+
 **What the mod does not do yet** (left for the integration with the server side): the run calls (`job-run-start`,
 `-event`, `-result`), the job token, likes, the board. Until then the tier limit comes from the config:
 `job_actions` (`message`, `weather`, `enemies`, `boss`; default `enemies`, `boss` in test mode) and `job_saves`

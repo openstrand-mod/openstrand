@@ -72,10 +72,10 @@ inline uint64_t helpId(uint64_t player,bool caught){
     uint64_t h=1469598103934665603ull;for(unsigned i=0;i<8;++i){h^=uint8_t(player>>(8*i));h*=1099511628211ull;}
     return ((caught?HelpCaughtTag:HelpDownTag)<<48)|(h&0xffffffffffffull);
 }
-// A record of the mod's: a far player's mark (marks() ids, 0x4855...), a ping (grouppings::markId, 0x5047...) or a
-// player who needs help (helpId). All use the same kind; far players and pings share one look (the icon source), each
+// A record of the mod's: a far player's mark (marks() ids, 0x4855...), a ping (grouppings::markId, 0x5047...), a job's
+// place (0x4a42...) or a player who needs help (helpId). All use the same kind; far players and pings share one look (the icon source), each
 // help mark has its state's.
-inline bool ownId(uint64_t id){const uint64_t tag=id>>48;return tag==0x4855||tag==0x5047||tag==HelpDownTag||tag==HelpCaughtTag;}
+inline bool ownId(uint64_t id){const uint64_t tag=id>>48;return tag==0x4855||tag==0x5047||tag==0x4a42||tag==HelpDownTag||tag==HelpCaughtTag;}   // 0x4a42: a job's places (jobrunner.h)
 // The kind whose icon a slot of the mod's shows: a help mark its state's, the others the source (NoIcon: the mark's own).
 inline uint8_t lookOf(uint64_t id,uint8_t mark,uint8_t source){
 #ifndef MUTANT_HUDMARKERS_HELP_LOOK

@@ -462,6 +462,17 @@ int main() {
         assert(refused(withKeys(game,"\"story_key\":75")));                     // K is taken by the recording key
         assert(mod::parseConfig(withKeys(game,"\"story_key\":75,\"route_record_key\":0")).storyKey==75);
     }
+    {   // Jobs (jobrunner.h): off by default, on in test mode (and off again if asked); the game thread; job and job_mode
+        // only with it; job_actions one of the four tiers (boss by default in test mode, enemies otherwise).
+        auto probe=withKeys(threaded,"\"puppet_probe\":true,\"required\":true");
+        assert(!mod::parseConfig(probe).jobs&&mod::parseConfig(withKeys(probe,"\"jobs\":true")).jobs);
+        auto t=mod::parseConfig(withKeys(probe,"\"test_mode\":{}"));assert(t.jobs&&t.jobActions=="boss"&&!t.jobSaves&&!t.jobArenaFallback);
+        assert(!mod::parseConfig(withKeys(probe,"\"test_mode\":{},\"jobs\":false")).jobs);
+        assert(mod::parseConfig(withKeys(probe,"\"jobs\":true")).jobActions=="enemies");
+        assert(refused(withKeys(probe,"\"job\":\"run1\""))&&mod::parseConfig(withKeys(probe,"\"jobs\":true,\"job\":\"run1\",\"job_mode\":\"race\"")).job=="run1");
+        assert(refused(withKeys(probe,"\"jobs\":true,\"job\":\"../x\""))&&refused(withKeys(probe,"\"jobs\":true,\"job_mode\":\"pvp\""))&&refused(withKeys(probe,"\"jobs\":true,\"job_actions\":\"all\"")));
+        assert(refused(withKeys(game,"\"jobs\":true")));   // no game thread
+    }
     {   // Test mode (testmode.h): off without the object; the object (even empty) turns every switch on, U drops crates.
         auto probe=withKeys(threaded,"\"puppet_probe\":true,\"required\":true");
         auto off=mod::parseConfig(probe).testMode;assert(!off.on&&!off.materialsKey&&!off.stamina&&!off.blood&&!off.battery);
