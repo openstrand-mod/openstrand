@@ -28,6 +28,7 @@
 #include "discovery.h"
 #include "double.h"
 #include "puppet.h"
+#include "pad.h"
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -187,6 +188,19 @@ private:
     uint64_t player_=0,camera_=0,top_=0,pushes_=0,pops_=0,popSkipped_=0;unsigned depth_=0;
 };
 
+// The pad script's input (mod_pad: the proxy feeds it to the game as raw input, past the WH_GETMESSAGE hold-back) is
+// held back from the game the same way while a watch runs; the mod still reads it (rawKeyDown). A key or mouse button
+// down when the watch ends stays away from the game until released (live gn111: the rest of a scripted Esc tap reached
+// the game after the Esc stop and opened its pause menu, which then refused the next watch). Not thread-safe: the
+// caller holds the pad lock.
+class ScriptedHold {
+public:
+    void filter(bool spectating,pad::Gamepad& pad,pad::Keys& keys);
+    uint8_t latched() const {return latchedCount_;}
+private:
+    std::array<uint8_t,pad::MaxKeys> latched_{};uint8_t latchedCount_=0,latchedMouse_=0;
+};
+
 struct Target {
     uint64_t id=0;
     uint64_t body=0;
@@ -236,6 +250,7 @@ public:
     uint64_t starts() const {return starts_;}
     uint64_t stops() const {return stops_;}
     uint64_t refusals() const {return refusals_;}
+    uint64_t retargets() const {return retargets_;}   // the watched player's body remade and followed
     // True once spectating stopped because the game kept driving its camera (the roster falls back to a map marker).
     bool cameraOverridden() const {return cameraOverridden_;}
     std::optional<puppet::Transform> lastWritten() const {return lastWritten_;}
@@ -274,7 +289,7 @@ private:
     std::optional<uint64_t> pendingId_;
     std::string pendingName_;
     std::vector<std::u16string> notices_;
-    uint64_t writes_=0,starts_=0,stops_=0,refusals_=0;
+    uint64_t writes_=0,starts_=0,stops_=0,refusals_=0,retargets_=0;
     unsigned overrides_=0;
     bool cameraOverridden_=false;
 };
