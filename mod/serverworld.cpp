@@ -1,4 +1,5 @@
 #include "serverworld.h"
+#include "fast_timers.h"
 #include "../world/idtag.h"
 #include "../world/json.h"
 #include <algorithm>
@@ -124,9 +125,10 @@ State apply(uint64_t base,uint64_t gateHook,uint64_t loadHook,uint64_t saveHook,
     return State::On;
 }
 uint64_t delayAfter(const Answer& a,const std::string& key,unsigned& failures){
-    if(!a.read||a.server!=key){++failures;return failures<3?RetryMs:SlowRetryMs;}
+    const auto& t=mod::activeTimers();
+    if(!a.read||a.server!=key){++failures;return failures<3?t.serverWorldRetryMs:t.serverWorldSlowRetryMs;}
     failures=0;
-    return std::min(MaxWaitMs,std::max(MinWaitMs,a.waitMs));
+    return std::min(t.serverWorldMaxWaitMs,std::max(t.serverWorldMinWaitMs,a.waitMs));
 }
 Link::Link(Get get,Filter& f,std::string key,std::function<void(const std::string&)> log):get_(std::move(get)),filter_(f),key_(std::move(key)),log_(std::move(log)){thread_=std::thread([this]{run();});}
 Link::~Link(){{std::lock_guard<std::mutex> g(lock_);stop_=true;}wake_.notify_all();thread_.join();}

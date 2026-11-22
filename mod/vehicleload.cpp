@@ -1,4 +1,5 @@
 #include "vehicleload.h"
+#include "fast_timers.h"
 #include "nametag.h"
 #include "../core/core.h"
 #include <algorithm>
@@ -191,7 +192,7 @@ void Desk::answered(const handover::Reply& r,uint64_t now){
         if(r.say.op==Op::Offer){auto f=out_.find(r.say.ref);if(f!=out_.end())o=&f->second;}
         else o=outById(r.say.id);
         if(!o)return;
-        if(r.status==0){retry_.push_back({r.say,now+AskAgainMs});note(std::string("LOAD ")+opName(r.say.op)+" not reached: said again soon");return;}
+        if(r.status==0){retry_.push_back({r.say,now+mod::activeTimers().vehicleLoadAskAgainMs});note(std::string("LOAD ")+opName(r.say.op)+" not reached: said again soon");return;}
         switch(r.say.op){
         case Op::Offer:
             if(r.status==200){o->id=r.id;if(o->phase==Phase::Asking)o->phase=Phase::Open;note("LOAD offer "+o->ref+" is "+o->id);}
@@ -212,7 +213,7 @@ void Desk::answered(const handover::Reply& r,uint64_t now){
             line(u"The cargo is no longer on you: nothing was loaded.");}
         return;}
     auto f=in_.find(r.say.id);if(f==in_.end())return;In& i=f->second;
-    if(r.status==0){retry_.push_back({r.say,now+AskAgainMs});note(std::string("LOAD ")+opName(r.say.op)+" not reached: said again soon");return;}
+    if(r.status==0){retry_.push_back({r.say,now+mod::activeTimers().vehicleLoadAskAgainMs});note(std::string("LOAD ")+opName(r.say.op)+" not reached: said again soon");return;}
     if(r.say.op==Op::Accept){
         if(r.status==200){if(i.phase==Phase::Accepting){i.phase=Phase::Accepted;++counts_.accepted;}note("LOAD accepted "+i.id+" from "+i.from);
             line(who(i.from)+u" loads cargo onto your "+whatOf(i.dest)+u".");}
@@ -288,12 +289,12 @@ Step Desk::step(const std::vector<cargo::Record>& records,const std::array<doubl
 #endif
             {Say s;s.op=Op::Released;s.id=o.id;s.dest=dest;send(s);o.phase=Phase::Releasing;o.sentAt=now;note("LOAD "+o.id+": removed, released");}
 #ifndef MUTANT_LOAD_RELEASE_EARLY
-            else if(now-o.sentAt>RemoveWaitMs){Say s;s.op=Op::Cannot;s.id=o.id;s.dest=dest;send(s);o.removed=false;o.phase=Phase::Cannot;o.sentAt=now;
+            else if(now-o.sentAt>mod::activeTimers().vehicleLoadRemoveWaitMs){Say s;s.op=Op::Cannot;s.id=o.id;s.dest=dest;send(s);o.removed=false;o.phase=Phase::Cannot;o.sentAt=now;
                 note("LOAD "+o.id+": the game did not remove the item, nothing loaded");}
 #endif
             break;
         case Phase::Restore:
-            if(onPorter(recordAt(records,o.index),o.hash)){if(now-o.sentAt>RemoveWaitMs){o.phase=Phase::Done;note("LOAD "+o.id+": void, and the item never left the porter");}break;}
+            if(onPorter(recordAt(records,o.index),o.hash)){if(now-o.sentAt>mod::activeTimers().vehicleLoadRemoveWaitMs){o.phase=Phase::Done;note("LOAD "+o.id+": void, and the item never left the porter");}break;}
             {Act a;a.kind=Act::Drop;a.hash=o.hash;a.at=here;a.id=o.id;pending_.act.push_back(a);}
             ++counts_.restored;o.phase=Phase::Done;line(u"The load did not go through in time: the cargo is back at your feet.");
             note("LOAD "+o.id+": void after removal, item set down at his feet");break;
@@ -303,7 +304,7 @@ Step Desk::step(const std::vector<cargo::Record>& records,const std::array<doubl
         In& i=it->second;
         switch(i.phase){
         case Phase::Seen:
-            if(i.sentAt&&now-i.sentAt<FindAgainMs)break;
+            if(i.sentAt&&now-i.sentAt<mod::activeTimers().vehicleLoadFindAgainMs)break;
             {   // His game takes it: onto his own vehicle of that kind near the offer, else made beside where the giver stood.
                 auto mine=find?find(i.dest,i.at):std::nullopt;
                 Say s;s.op=Op::Accept;s.id=i.id;s.me=me_;s.dest=destName(i.dest);s.area=area;s.at=mine?mine->at:here;s.onto=mine?mine->carrier:0;send(s);
@@ -327,7 +328,7 @@ Step Desk::step(const std::vector<cargo::Record>& records,const std::array<doubl
                 if(i.carrier&&i.slot!=NoSlot){Act a;a.kind=Act::Load;a.hash=i.hash;a.index=i.index;a.carrier=i.carrier;a.slot=i.slot;a.id=i.id;pending_.act.push_back(a);i.phase=Phase::Loading;i.sentAt=now;
                     std::ostringstream n;n<<"LOAD "<<i.id<<": loading record "<<i.index<<" onto carrier "<<i.carrier<<" slot "<<int(i.slot);note(n.str());}
                 else{++counts_.beside;i.phase=Phase::Done;line(whose(i.from)+u" cargo is beside your "+whatOf(i.dest)+u".");note("LOAD "+i.id+": no carrier of his found, left beside it");}}
-             else if(now-i.sentAt>MakeWaitMs){i.phase=Phase::Stuck;line(u"Could not take "+whose(i.from)+u" load now: it waits for you on the server.");note("LOAD "+i.id+": nothing made, left on the server");}}
+             else if(now-i.sentAt>mod::activeTimers().vehicleLoadMakeWaitMs){i.phase=Phase::Stuck;line(u"Could not take "+whose(i.from)+u" load now: it waits for you on the server.");note("LOAD "+i.id+": nothing made, left on the server");}}
             break;
         case Phase::Loading:{
 #ifndef MUTANT_LOAD_BLIND
@@ -337,7 +338,7 @@ Step Desk::step(const std::vector<cargo::Record>& records,const std::array<doubl
             const bool loaded=true;
 #endif
             if(loaded){++counts_.loaded;i.phase=Phase::Done;line(whose(i.from)+u" cargo is on your "+whatOf(i.dest)+u".");note("LOAD "+i.id+": record "+std::to_string(i.index)+" is on carrier "+std::to_string(i.carrier));}
-            else if(now-i.sentAt>LoadWaitMs){++counts_.beside;i.phase=Phase::Done;line(whose(i.from)+u" cargo did not fit: it is beside your "+whatOf(i.dest)+u".");
+            else if(now-i.sentAt>mod::activeTimers().vehicleLoadLoadWaitMs){++counts_.beside;i.phase=Phase::Done;line(whose(i.from)+u" cargo did not fit: it is beside your "+whatOf(i.dest)+u".");
                 note("LOAD "+i.id+": record "+std::to_string(i.index)+" not on carrier "+std::to_string(i.carrier)+", left beside it");}
             break;}
         default:break;}

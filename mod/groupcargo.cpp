@@ -1,4 +1,5 @@
 #include "groupcargo.h"
+#include "fast_timers.h"
 #include "../world/json.h"
 #include <algorithm>
 #include <chrono>
@@ -11,7 +12,8 @@ Answer parse(const std::string& text){
         auto d=json::parse(text);
         if(d.get("format").integer()!=1||!d.get("version").isString())return a;
         a.version=d.get("version").string();a.full=d.get("full").boolean();a.on=d.get("on").boolean(true);a.more=d.get("more").boolean();
-        a.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(),int64_t(WaitMinMs),int64_t(WaitMaxMs)));
+        const auto& t=mod::activeTimers();
+        a.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(),int64_t(t.groupCargoWaitMinMs),int64_t(t.groupCargoWaitMaxMs)));
         for(auto& c:d.get("crates").items()){
             Crate k;k.id=c.get("id").string();k.hash=uint32_t(uint64_t(c.get("hash").integer()));
             k.at={c.get("x").real(),c.get("y").real(),c.get("z").real()};k.yaw=c.get("yaw").real();k.area=c.get("area").integer();
@@ -24,7 +26,8 @@ Answer parse(const std::string& text){
 }
 uint64_t delayAfter(const Answer& a,unsigned& failures){
     if(a.read){failures=0;return a.waitMs;}
-    failures=std::min(failures+1,6u);return std::min<uint64_t>(FailWaitMs<<(failures-1),WaitMaxMs);
+    const auto& t=mod::activeTimers();
+    failures=std::min(failures+1,6u);return std::min<uint64_t>(t.groupCargoFailWaitMs<<(failures-1),t.groupCargoWaitMaxMs);
 }
 std::string body(const Say& s){
     json::Value v=json::Value::object();

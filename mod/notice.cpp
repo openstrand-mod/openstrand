@@ -1,4 +1,5 @@
 #include "notice.h"
+#include "fast_timers.h"
 #include "nametag.h"
 #include <algorithm>
 #include <array>
@@ -174,7 +175,7 @@ void Notifier::tick(uint64_t now,bool inWorld,bool connected,const std::string& 
     if(now<e.nextTry)return;
 #ifndef MUTANT_NOTICE_GAP
     // A route challenge's lines take the chat's gap too: a start together counts down one line a second.
-    if(shown_&&now-lastShown_<((e.kind==Kind::Chat||e.kind==Kind::Ping||e.kind==Kind::Route)?ChatGapMs:GapMs))return;
+    if(shown_&&now-lastShown_<((e.kind==Kind::Chat||e.kind==Kind::Ping||e.kind==Kind::Route)?ChatGapMs:mod::activeTimers().noticeGapMs))return;
 #endif
     const auto line=(e.kind==Kind::Strand||e.kind==Kind::Route||e.kind==Kind::Test||e.kind==Kind::Chat||e.kind==Kind::Ping)?e.line:text(e.kind,e.name);
 #ifndef MUTANT_COLOURS_NOTICE
@@ -189,7 +190,7 @@ void Notifier::tick(uint64_t now,bool inWorld,bool connected,const std::string& 
         pending_.pop_front();return;
     }
     if(now-e.since>=GiveUpMs){if(e.kind==Kind::Joined)joining_=false;log_("NOTICE dropped: the game's info log did not take it\n");pending_.pop_front();return;}
-    e.nextTry=now+RetryMs;
+    e.nextTry=now+mod::activeTimers().noticeRetryMs;
 }
 Api nativeApi(discovery::Sampler& s){
 #ifndef _WIN32

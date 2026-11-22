@@ -72,6 +72,7 @@
 // a like for a linked server's player only there. The receiving server is the authority for its own players: it takes a
 // signal only from a player of that link it holds, with its own rate per player, and passes it on by its own rules
 // (near, shown, the ping's reach and the like's target and reach, measured where it has both players).
+#include "fast_timers.h"
 #include "presence.h"
 #include "voice.h"
 #include <deque>
@@ -160,7 +161,21 @@ struct RelayConfig {
     // Linked servers' presence.
     std::vector<RelayLink> links;            // at most LinksMax, each with a name and a key of its own
     std::string serverId;                    // this world's id (world.h), told to the linked servers; required with links
+    bool fastTimers=defaultFastTimers();     // TEST-ONLY (--test-fast-timers); refused/ignored in COOP_RELEASE
 };
+inline void applyFastTimers(RelayConfig& c,bool timeoutGiven=false,bool intervalGiven=false,bool flushGiven=false){
+#ifdef COOP_RELEASE
+    (void)timeoutGiven;(void)intervalGiven;(void)flushGiven;
+    c.fastTimers=false;
+#else
+    c.fastTimers=true;
+    const auto& t=fastTimers();
+    if(!timeoutGiven)c.timeoutMs=t.relayTimeoutMs;
+    if(!intervalGiven)c.intervalMs=t.relayIntervalMs;
+    if(!flushGiven)c.flushMs=t.relayFlushMs;
+    c.fightSilentMs=t.relayFightSilentMs;
+#endif
+}
 struct RelayStats {
     uint64_t received=0,malformed=0,badToken=0,unknownSource=0,rateDropped=0,notNear=0,forwarded=0,refused=0,timedOut=0;
     // Broadcast mode.
@@ -327,7 +342,7 @@ private:
     void place(Player&);
     void select(Player&);
     void note(const std::string& s) const {if(log)log(s);}
-    RelayConfig config_;Send send_;RelayStats stats_;uint32_t streams_=0;
+    RelayConfig config_;Timers timers_;Send send_;RelayStats stats_;uint32_t streams_=0;
     std::vector<std::pair<uint64_t,uint64_t>> entered_;   // (to, from) pairs that came near in this HELLO: states to hand out
     std::map<uint64_t,Player> players_;std::map<RelayAddress,uint64_t> byAddress_;ds::relay::Buffer out_;
     std::vector<std::string> onlineSaid_;bool onlineTold_=false;

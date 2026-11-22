@@ -1,4 +1,5 @@
 #include "groupfootpaths.h"
+#include "fast_timers.h"
 #include "../world/json.h"
 #include <algorithm>
 #include <chrono>
@@ -42,7 +43,8 @@ Answer parse(const std::string& text){
         auto d=json::parse(text);
         if(d.get("format").integer()!=1||!d.get("version").isString()||!d.get("count").isInt())return a;
         a.version=d.get("version").string();a.on=d.get("on").boolean(true);a.full=d.get("full").boolean();
-        a.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(),int64_t(WaitMinMs),int64_t(WaitMaxMs)));
+        const auto& t=mod::activeTimers();
+        a.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(),int64_t(t.groupFootpathsWaitMinMs),int64_t(t.groupFootpathsWaitMaxMs)));
         a.count=std::max<int64_t>(0,d.get("count").integer());
         for(auto& q:d.get("areas").items())if(q.isInt()&&a.areas.size()<64)a.areas.push_back(q.integer());
         a.read=true;
@@ -51,7 +53,8 @@ Answer parse(const std::string& text){
 }
 uint64_t delayAfter(const Answer& a,unsigned& failures){
     if(a.read){failures=0;return a.waitMs;}
-    failures=std::min(failures+1,6u);return std::min<uint64_t>(FailWaitMs<<(failures-1),WaitMaxMs);
+    const auto& t=mod::activeTimers();
+    failures=std::min(failures+1,6u);return std::min<uint64_t>(t.groupFootpathsFailWaitMs<<(failures-1),t.groupFootpathsWaitMaxMs);
 }
 void Refresh::heard(const Answer& a){
     if(!a.read||!a.on)return;
@@ -63,7 +66,7 @@ void Refresh::heard(const Answer& a){
 bool Refresh::due(uint64_t nowMs,bool idle) const {
     if(!pending_||!idle)return false;
 #ifndef MUTANT_GROUPFOOTPATHS_COOLDOWN
-    if(asked_&&nowMs<last_+CooldownMs)return false;
+    if(asked_&&nowMs<last_+mod::activeTimers().groupFootpathsCooldownMs)return false;
 #else
     (void)nowMs;
 #endif

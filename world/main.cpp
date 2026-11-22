@@ -413,6 +413,7 @@ int offline(int argc,char** argv){
 uint64_t nowMs(){return uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());}
 // The relay's socket: datagrams in and out, the clock, and nothing else. All of the relay's state lives on this thread.
 void serveRelay(sock_t s,world::RelayConfig config,std::function<bool()> voiceEnabled){
+    const uint64_t tickMs=world::timers(config.fastTimers).relayTickMs;
     world::Relay relay(std::move(config),[s](const world::RelayAddress& to,const uint8_t* data,size_t size){
         sockaddr_in a{};a.sin_family=AF_INET;a.sin_port=htons(to.port);a.sin_addr.s_addr=htonl(to.ip);
         sendto(s,reinterpret_cast<const char*>(data),int(size),0,reinterpret_cast<const sockaddr*>(&a),sizeof a);});
@@ -425,8 +426,8 @@ void serveRelay(sock_t s,world::RelayConfig config,std::function<bool()> voiceEn
     relay.log=[](const std::string& text){line(text);};relay.utc=[]{return diag::UtcMs();};   // bug mark lines carry the UTC time
     std::vector<uint8_t> buffer(ds::relay::MaxDatagram+1);uint64_t nextTick=0;   // one byte more: a longer datagram is seen as too long
     while(true){
-        // Wait for a datagram, at most until the next FRAME of the broadcast mode is due (and a quarter second).
-        auto now=nowMs();uint64_t due=relay.flushDue(),waitMs=std::min<uint64_t>(250,due>now?due-now:0);
+        // Wait for a datagram, at most until the next FRAME of the broadcast mode is due (and tickMs).
+        auto now=nowMs();uint64_t due=relay.flushDue(),waitMs=std::min<uint64_t>(tickMs,due>now?due-now:0);
         fd_set readable;FD_ZERO(&readable);FD_SET(s,&readable);timeval wait{0,long(waitMs*1000)};
         int ready=select(int(s)+1,&readable,nullptr,nullptr,&wait);
         if(ready>0){
@@ -441,7 +442,7 @@ void serveRelay(sock_t s,world::RelayConfig config,std::function<bool()> voiceEn
         }else if(ready<0)std::this_thread::sleep_for(std::chrono::milliseconds(1));
         now=nowMs();
         if(now>=relay.flushDue())relay.flush(now);
-        if(now>=nextTick){relay.tick(now);voice.tick(now);nextTick=now+250;if(relay.players())lastRequest=nowSeconds();
+        if(now>=nextTick){relay.tick(now);voice.tick(now);nextTick=now+tickMs;if(relay.players())lastRequest=nowSeconds();
             auto h=json::Value::object();const auto& stats=relay.stats();
             h.set("enabled",true);h.set("players",int64_t(relay.players()));h.set("linked_players",int64_t(relay.remotePlayers()));
             h.set("received",int64_t(stats.received));h.set("forwarded",int64_t(stats.forwarded));h.set("frames",int64_t(stats.frames));
@@ -478,7 +479,8 @@ int main(int argc,char** argv){
     std::atexit([]{diagnostic->Close(true);});
     if(argc>1&&argv[1][0]!='-')return offline(argc,argv);
     std::string bind="127.0.0.1",prefix,relayKey;int port=0,relayPort=0;long idleExit=0;bool haveRelayKey=false,nearGiven=false;world::RelayConfig relayConfig;
-    std::vector<world::LinkConfig> links;
+    bool fastTimers=world::defaultFastTimers(),timeoutGiven=false,intervalGiven=false,flushGiven=false;
+    std::vector<world::LinkConfig> links;std::vector<bool> linkEveryGiven;
     struct Presence {std::string on,relay,signals,fights;long budget=250000,players=64;};std::vector<Presence> presence;   // per link: --link-presence and its options
     std::string policyPreset,owner,name;bool naming=false;std::vector<std::string> policySets;
     world::GateConfig gateConfig;bool limits=true;
@@ -490,24 +492,31 @@ int main(int argc,char** argv){
         if(a=="--port")port=std::atoi(next().c_str());else if(a=="--bind")bind=next();else if(a=="--data")dataPath=next();
         else if(a=="--max-log-mb"){next();}
         else if(a=="--prefix")prefix=next();else if(a=="--log")logPath=next();else if(a=="--trace")tracePath=next();else if(a=="--idle-exit")idleExit=std::atol(next().c_str());
+        else if(a=="--test-fast-timers"){
+#ifdef COOP_RELEASE
+            std::cerr<<"--test-fast-timers is refused in release builds\n";return 2;
+#else
+            fastTimers=true;
+#endif
+        }
         else if(a=="--relay-port")relayPort=std::atoi(next().c_str());else if(a=="--relay-key"){relayKey=next();haveRelayKey=true;}
         else if(a=="--relay-enter")relayConfig.enterMetres=std::atof(next().c_str());else if(a=="--relay-leave")relayConfig.leaveMetres=std::atof(next().c_str());
-        else if(a=="--relay-timeout")relayConfig.timeoutMs=uint32_t(std::min(std::max(std::atol(next().c_str()),0L),100000L)*1000);
+        else if(a=="--relay-timeout"){relayConfig.timeoutMs=uint32_t(std::min(std::max(std::atol(next().c_str()),0L),100000L)*1000);timeoutGiven=true;}
         else if(a=="--relay-players")relayConfig.maxPlayers=size_t(std::max(std::atol(next().c_str()),0L));
         else if(a=="--relay-rate")relayConfig.ratePerPeer=uint32_t(std::min(std::max(std::atol(next().c_str()),0L),1000000L));
         else if(a=="--broadcast-full")relayConfig.fullMetres=std::atof(next().c_str());else if(a=="--broadcast-animation")relayConfig.animationMetres=std::atof(next().c_str());
-        else if(a=="--broadcast-interval")relayConfig.intervalMs=uint32_t(std::min(std::max(std::atol(next().c_str()),0L),1000000L));
+        else if(a=="--broadcast-interval"){relayConfig.intervalMs=uint32_t(std::min(std::max(std::atol(next().c_str()),0L),1000000L));intervalGiven=true;}
         else if(a=="--broadcast-budget")relayConfig.budget=size_t(std::min(std::max(std::atol(next().c_str()),0L),1000000L));
-        else if(a=="--broadcast-flush")relayConfig.flushMs=uint32_t(std::min(std::max(std::atol(next().c_str()),0L),1000000L));
+        else if(a=="--broadcast-flush"){relayConfig.flushMs=uint32_t(std::min(std::max(std::atol(next().c_str()),0L),1000000L));flushGiven=true;}
         else if(a=="--broadcast-rate")relayConfig.broadcastRate=uint32_t(std::min(std::max(std::atol(next().c_str()),0L),1000000L));
         else if(a=="--broadcast-near"){relayConfig.nearCap=size_t(std::min(std::max(std::atol(next().c_str()),0L),1000000L));nearGiven=true;}
         else if(a=="--broadcast-near-margin")relayConfig.nearMargin=std::atof(next().c_str());
         else if(a=="--fight-visitors")relayConfig.fightVisitors=size_t(std::min(std::max(std::atol(next().c_str()),0L),1000000L));
         else if(a=="--broadcast-build"){if(!parseBuild(next(),relayConfig)){std::cerr<<"--broadcast-build GAME:HEX (the game build and the 32 hex digits of the mod's wire identity)\n";return 2;}}
-        else if(a=="--link"){links.emplace_back();links.back().name=next();presence.emplace_back();}
+        else if(a=="--link"){links.emplace_back();links.back().name=next();linkEveryGiven.push_back(false);presence.emplace_back();}
         else if(a=="--link-key")link(a).key=next();else if(a=="--link-url")link(a).url=next();
         else if(a=="--link-export")link(a).exportFilter=filter(a,next());else if(a=="--link-import")link(a).importFilter=filter(a,next());
-        else if(a=="--link-every")link(a).everySeconds=std::atoi(next().c_str());
+        else if(a=="--link-every"){link(a).everySeconds=std::atoi(next().c_str());linkEveryGiven.back()=true;}
         else if(a=="--link-events-export"||a=="--link-events-import"){
             auto& l=link(a);const auto value=next();
             try{(a=="--link-events-export"?l.eventExport:l.eventImport)=world::parseEventFilter(value);}
@@ -571,7 +580,12 @@ int main(int argc,char** argv){
 #ifdef _WIN32
     WSADATA wsa;if(WSAStartup(MAKEWORD(2,2),&wsa)!=0){std::cerr<<"winsock unavailable\n";return 1;}
 #endif
-    world::World w;w.log=[](const std::string& s){line(s);};
+    if(fastTimers){
+        world::applyFastTimers(relayConfig,timeoutGiven,intervalGiven,flushGiven);
+        for(size_t i=0;i<links.size();++i){
+            links[i].fastTimers=true;
+            if(!linkEveryGiven[i])links[i].everySeconds=world::timers(true).linkEverySeconds;}}
+    world::World w;w.log=[](const std::string& s){line(s);};w.setFastTimers(fastTimers);
     const bool newWorld=dataPath.empty()||!std::ifstream(dataPath,std::ios::binary).good();
     if(!dataPath.empty()){
         bool existed=std::ifstream(dataPath,std::ios::binary).good();
@@ -615,10 +629,11 @@ int main(int argc,char** argv){
         catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 2;}
         sockaddr_in relayAddress=address;relayAddress.sin_port=htons(uint16_t(relayPort));
         sock_t relaySocket=socket(AF_INET,SOCK_DGRAM,IPPROTO_UDP);
+        const uint64_t rcvMs=world::timers(relayConfig.fastTimers).relayTickMs;
 #ifdef _WIN32
-        DWORD wait=250;setsockopt(relaySocket,SOL_SOCKET,SO_RCVTIMEO,reinterpret_cast<const char*>(&wait),sizeof wait);
+        DWORD wait=DWORD(rcvMs);setsockopt(relaySocket,SOL_SOCKET,SO_RCVTIMEO,reinterpret_cast<const char*>(&wait),sizeof wait);
 #else
-        timeval wait{0,250000};setsockopt(relaySocket,SOL_SOCKET,SO_RCVTIMEO,&wait,sizeof wait);
+        timeval wait{0,long(rcvMs*1000)};setsockopt(relaySocket,SOL_SOCKET,SO_RCVTIMEO,&wait,sizeof wait);
 #endif
         if(::bind(relaySocket,reinterpret_cast<sockaddr*>(&relayAddress),sizeof relayAddress)!=0){std::cerr<<"cannot listen on "<<bind<<":"<<relayPort<<" (UDP)\n";return 1;}
         std::thread([relaySocket,relayConfig,&w]{serveRelay(relaySocket,relayConfig,[&w]{return w.policy().voice=="on";});}).detach();
@@ -631,8 +646,10 @@ int main(int argc,char** argv){
     if(idleExit>0){
         // Started by a launcher for one session: leave when no game has asked anything for this long.
         lastRequest=nowSeconds();
-        std::thread([idleExit,&w]{while(true){std::this_thread::sleep_for(std::chrono::seconds(5));if(nowSeconds()-lastRequest.load()>=idleExit){save(w);line("idle: leaving");diagnostic->Close();std::_Exit(0);}}}).detach();}
+        const int idlePoll=world::timers(fastTimers).idleExitPollSeconds;
+        std::thread([idleExit,idlePoll,&w]{while(true){std::this_thread::sleep_for(std::chrono::seconds(idlePoll));if(nowSeconds()-lastRequest.load()>=idleExit){save(w);line("idle: leaving");diagnostic->Close();std::_Exit(0);}}}).detach();}
     line("coop-world listening on "+bind+":"+std::to_string(port)+(prefix.empty()?"":" (secret prefix set)"));
+    if(w.fastTimers())line("TEST-ONLY --test-fast-timers enabled");
     for(size_t i=0;i<links.size();++i){
         line("link "+links[i].name+": "+(links[i].exportFilter.none?"gives nothing":"gives objects")+", "+(links[i].importFilter.none?"takes nothing":"takes objects from "+links[i].url)+" (this server is "+w.serverId()+")");
         if(!links[i].url.empty()&&(!links[i].importFilter.none||!links[i].eventImport.empty()))std::thread([&w,l=links[i],e=linkEndpoints[i]]{serveLink(w,l,e);}).detach();}

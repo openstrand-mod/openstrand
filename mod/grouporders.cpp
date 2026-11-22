@@ -1,4 +1,5 @@
 #include "grouporders.h"
+#include "fast_timers.h"
 #include <cmath>
 #include <sstream>
 namespace mod::grouporders {
@@ -90,7 +91,7 @@ Step Together::step(uint64_t now,const std::vector<orders::Order>& orders,const 
     seenUnits_.swap(nextUnits);
     // A start asked for here that the game never showed: given up, the party not joined again.
     for(auto it=members_.begin();it!=members_.end();){
-        if(it->second.pending&&now>=it->second.since+JoinSettleMs){
+        if(it->second.pending&&now>=it->second.since+mod::activeTimers().groupOrdersJoinSettleMs){
             out.log.push_back("GROUPORDER order "+hex(it->first)+" did not start here: party "+std::to_string(it->second.party)+" not joined");
             left_.insert(it->second.party);applied_.erase(it->first);it=members_.erase(it);}
         else ++it;}

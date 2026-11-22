@@ -1,4 +1,5 @@
 #include "carryplayer.h"
+#include "fast_timers.h"
 #include "nametag.h"
 #include <algorithm>
 #include <cmath>
@@ -80,7 +81,7 @@ void Link::end(Step& s,Why why,uint64_t now,Line::Kind told){
     const uint32_t e=endSerial(why,serial_);
     queue(Msg::End,other_,e,now);
 #ifndef MUTANT_CARRY_END_ONCE
-    queue(Msg::End,other_,e,now+EndAgainMs);   // once more: a datagram can be lost
+    queue(Msg::End,other_,e,now+mod::activeTimers().carryEndAgainMs);   // once more: a datagram can be lost
 #endif
     s.lines.push_back({told,other_,why});
     s.log.push_back(std::string("ended (")+whyName(why)+") with "+std::to_string(other_)+" as "+roleName(role_));
@@ -92,7 +93,7 @@ Step Link::press(uint64_t now,std::optional<uint64_t> to,bool free,uint32_t seri
     if(role_==Role::Carrying){end(s,Why::SetDown,now,Line::SetDown);return s;}
     if(role_==Role::Carried){end(s,Why::GotDown,now,Line::GotDown);return s;}
     if(role_==Role::Asking){
-        if(now<since_+AnswerWaitMs){s.log.push_back("key: still asking "+std::to_string(other_));return s;}
+        if(now<since_+mod::activeTimers().carryAnswerWaitMs){s.log.push_back("key: still asking "+std::to_string(other_));return s;}
         role_=Role::None;}
     if(!free){++n_.refused;s.lines.push_back({Line::NotNow,0,Why::Busy});s.log.push_back("key: not now (not in play, a game event, riding or carried)");return s;}
     if(!to){s.lines.push_back({Line::Nobody,0,Why::NotDown});s.log.push_back("key: nobody down or caught within 3 m");return s;}
@@ -125,7 +126,7 @@ Step Link::receive(uint64_t now,Msg m,uint64_t from,uint32_t serial,bool down,bo
         return s;}
     case Msg::Accept:{
 #ifndef MUTANT_CARRY_ACCEPT_ANY
-        const bool mine=role_==Role::Asking&&other_==from&&c==serial_&&now<since_+AnswerWaitMs;
+        const bool mine=role_==Role::Asking&&other_==from&&c==serial_&&now<since_+mod::activeTimers().carryAnswerWaitMs;
 #else
         const bool mine=role_==Role::Asking;
 #endif
@@ -176,22 +177,23 @@ Step Link::tick(uint64_t now,bool shown,bool event){
 #ifdef MUTANT_CARRY_EVENT
     event=false;
 #endif
+    const auto& t=mod::activeTimers();
     switch(role_){
     case Role::Asking:
-        if(now>=since_+AnswerWaitMs||lost){role_=Role::None;gone_=false;s.lines.push_back({Line::NoAnswer,other_,Why::NoAnswer});s.log.push_back("ask of "+std::to_string(other_)+": no answer");}
+        if(now>=since_+t.carryAnswerWaitMs||lost){role_=Role::None;gone_=false;s.lines.push_back({Line::NoAnswer,other_,Why::NoAnswer});s.log.push_back("ask of "+std::to_string(other_)+": no answer");}
         break;
     case Role::Carrying:
         if(event){end(s,Why::Event,now,Line::SetDown);break;}
         if(lost){end(s,Why::Gone,now,Line::LostThem);break;}
 #ifndef MUTANT_CARRY_HEARTBEAT
-        if(now>=sentHold_+HoldEveryMs){sentHold_=now;queue(Msg::Hold,other_,serial_,now);}
+        if(now>=sentHold_+t.carryHoldEveryMs){sentHold_=now;queue(Msg::Hold,other_,serial_,now);}
 #endif
         break;
     case Role::Carried:
         if(event){end(s,Why::Event,now,Line::GotDown);break;}
         if(lost){end(s,Why::Gone,now,Line::LostCarrier);break;}
 #ifndef MUTANT_CARRY_HOLD_LOST
-        if(now>=heard_+HoldLostMs){end(s,Why::Lost,now,Line::LostCarrier);break;}
+        if(now>=heard_+t.carryHoldLostMs){end(s,Why::Lost,now,Line::LostCarrier);break;}
 #endif
         break;
     default:break;
