@@ -372,11 +372,12 @@ struct Runtime final:ds::Transport {
             try{auto m=mod::spawners::nativeMissions(*sampler);mod::spawners::missionCheck(*sampler,sampler->base,c,m,log);}
             catch(const std::exception& e){log(std::string("SPAWN unavailable: ")+e.what()+"\n");}
             return;}
-        if(c.verb==mod::spawners::Verb::ArenaDrop||c.verb==mod::spawners::Verb::CatcherFarDrop){   // releases only: also in the private room
+        if(c.verb==mod::spawners::Verb::ArenaDrop||c.verb==mod::spawners::Verb::CatcherFarDrop||c.verb==mod::spawners::Verb::ArenaRestore){   // also in the private room (ak1: the test is there)
             mod::spawners::Gate r=g;r.inWorld=true;r.inEvent=false;r.riding=false;
             if(auto why=mod::spawners::gate(r);!why.empty()){log("SPAWN refused: "+why+"\n");return;}
             try{auto farApi=mod::spawners::nativeFar(*sampler);
                 if(c.verb==mod::spawners::Verb::ArenaDrop)mod::spawners::arenaDrop(*sampler,sampler->base,farState,farApi,log);
+                else if(c.verb==mod::spawners::Verb::ArenaRestore)mod::spawners::arenaRestore(*sampler,sampler->base,farState,farApi,log);
                 else mod::spawners::catcherFarDrop(*sampler,sampler->base,c,farApi,farState,log);}
             catch(const std::exception& e){log(std::string("SPAWN unavailable: ")+e.what()+"\n");}
             return;}
@@ -397,6 +398,7 @@ struct Runtime final:ds::Transport {
                     keepClearUntil=mod::nowMs()+mod::spawners::KeepClearMs;}
                 mod::spawners::catcherEnd(*sampler,sampler->base,c,api,lastCatcherAt?&*lastCatcherAt:nullptr,lastCatcherPoint?&*lastCatcherPoint:nullptr,log);}
             else if(c.verb==V::CatcherKeepNear){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::catcherKeepNear(*sampler,sampler->base,c,porter,farState,farApi,log);}
+            else if(c.verb==V::ArenaRestore){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::arenaRestore(*sampler,sampler->base,farState,farApi,log);}
             else if(c.verb==V::ArenaKeep){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::arenaKeep(*sampler,sampler->base,farState,farApi,log);}
             else if(c.verb==V::ArenaDrop){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::arenaDrop(*sampler,sampler->base,farState,farApi,log);}
             else if(c.verb==V::CatcherKeep){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::catcherKeep(*sampler,sampler->base,c,porter,farState,farApi,log);}

@@ -86,9 +86,9 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         if(a.size()<3||a.size()>18||a.compare(0,2,"0x")||a.find_first_not_of("0123456789abcdefABCDEF",2)!=std::string::npos)return std::nullopt;
         c.address=std::stoull(a.substr(2),nullptr,16);if(!c.address)return std::nullopt;
         auto m=whole(w[1],2);if(!m)return std::nullopt;c.mode=*m;return c;}
-    if(verb==CatcherKeepNear||verb==ArenaKeep||verb==ArenaDrop){
+    if(verb==CatcherKeepNear||verb==ArenaKeep||verb==ArenaDrop||verb==ArenaRestore){
         if(!w.empty())return std::nullopt;
-        c.verb=verb==CatcherKeepNear?Verb::CatcherKeepNear:verb==ArenaKeep?Verb::ArenaKeep:Verb::ArenaDrop;return c;}
+        c.verb=verb==CatcherKeepNear?Verb::CatcherKeepNear:verb==ArenaKeep?Verb::ArenaKeep:verb==ArenaDrop?Verb::ArenaDrop:Verb::ArenaRestore;return c;}
     if(verb==CatcherKept){c.verb=Verb::CatcherKept;return w.empty()?std::optional<Command>(c):std::nullopt;}
     if(verb==CatcherFarDrop){
         c.verb=Verb::CatcherFarDrop;if(w.size()>1)return std::nullopt;
@@ -420,7 +420,33 @@ void arenaKeep(const discovery::Sampler& s,uint64_t base,FarState& state,const F
         if(scene)hold(get<uint64_t>(s,scene+SceneCollection),"its object collection");
         hold(bodyData(s,k.resource),"body data of resource "+hex(k.resource));}
 }
+void arenaRestore(const discovery::Sampler& s,uint64_t base,FarState& state,const FarApi& api,const Log& log){
+    if(state.kept.empty()||state.arena.empty()){log("SPAWN arenarestore refused: nothing kept and held (catcherkeep and arenakeep in the arena first)\n");return;}
+    for(auto& k:state.kept){
+        const std::string why=intact(s,base,k);
+        if(!why.empty()){log("SPAWN arenarestore: "+keptText(k)+" left alone: "+why+"\n");continue;}
+        bool held=false;for(auto& h:state.arena)if(h.object==k.scene&&rvaOf(s,base,h.object)==h.vtable)held=true;
+#ifndef MUTANT_SPAWNERS_RESTORE_HELD
+        if(!k.scene||!held){log("SPAWN arenarestore: "+keptText(k)+" has no held arena scene: left alone\n");continue;}
+#endif
+        if(listings(s,base,k.territory)){log("SPAWN arenarestore: "+keptText(k)+" is listed already\n");continue;}
+        Restored r;r.territory=k.territory;
+        if(!get<uint64_t>(s,k.territory+TerritoryScene)){const uint64_t scene=k.scene;api.poke(k.territory+TerritoryScene,&scene,8);r.sceneSet=true;}
+        api.list(k.territory);state.restored.push_back(r);
+        const int64_t free=unitFree(s,base,k);const uint64_t body=bodyData(s,k.resource);
+        log("SPAWN arenarestore: "+keptText(k)+" scene record "+hex(get<uint64_t>(s,k.territory+TerritoryScene))+(r.sceneSet?" (set to the held scene)":"")
+            +", listed "+std::to_string(listings(s,base,k.territory))+", unit "+(free<0?std::string("not loaded"):"loaded, free "+std::to_string(free))
+            +", body link "+(body?"loaded "+hex(body):std::string("not loaded yet"))+"\n");}
+}
 void arenaDrop(const discovery::Sampler& s,uint64_t base,FarState& state,const FarApi& api,const Log& log){
+    if(state.borrowed.active||readFight(s,base).active){log("SPAWN arenadrop refused: a far fight or a catcher fight runs (catcherat_end, then catcherfar_drop)\n");return;}
+    for(auto& r:state.restored){   // what arenarestore listed: unlisted first, the scene record back to null
+#ifndef MUTANT_SPAWNERS_RESTORE_UNLIST
+        if(listings(s,base,r.territory))api.unlist(r.territory);
+#endif
+        if(r.sceneSet){const uint64_t none=0;api.poke(r.territory+TerritoryScene,&none,8);}
+        log("SPAWN arenadrop: territory "+hex(r.territory)+" unlisted (listed now "+std::to_string(listings(s,base,r.territory))+")"+(r.sceneSet?", its scene record back to null":"")+"\n");}
+    state.restored.clear();
     if(state.arena.empty()){log("SPAWN arenadrop: nothing held\n");return;}
     for(auto& h:state.arena){
 #ifndef MUTANT_SPAWNERS_ARENA_DROP

@@ -64,6 +64,8 @@
 //   arenakeep / arenadrop        lab experiment: one reference on each kept territory's arena scene, the scene's object
 //                                collection and its unit's body data, logged with counts; arenadrop gives them back.
 //                                catcherkept reads them (still the same objects? the body link loaded?).
+//   arenarestore                 lab: a kept territory with its held arena scene listed again (scene record = the held
+//                                scene, no stand-in), its unit made; arenadrop unlists it and gives everything back.
 // Job actions (docs/jobs-design.md) route to these: boss_trap with boss catcher -> catcherat (catcherat_move when the
 // place is in no loaded territory), its cleanup -> catcherat_end 1; spawn_mules / a MULE trap -> mulereinforce N X Y Z,
 // cleanup -> mulerelease; boss_trap anywhere (any catcher type kept, whale and titan from their replay arenas) -> catcherfar X Y Z T,
@@ -91,6 +93,7 @@ constexpr const char* CatcherKept="catcherkept";        // its state (read only)
 constexpr const char* CatcherKeepNear="catcherkeep_near"; // jobs: keep the nearest loaded octopus/quad territory unless one is kept
 constexpr const char* ArenaKeep="arenakeep";            // experiment: hold a kept territory's arena scene, its objects and body data
 constexpr const char* ArenaDrop="arenadrop";            // gives those references back
+constexpr const char* ArenaRestore="arenarestore";      // lists a kept territory again with its held arena scene as its record
 constexpr const char* CatcherFar="catcherfar";          // boss trap anywhere, with a kept territory
 constexpr const char* CatcherFarDrop="catcherfar_drop"; // its cleanup
 constexpr const char* SceneFact="scenefact";            // a mission scene's activation fact: read or set (lab)
@@ -130,7 +133,7 @@ constexpr uint64_t KeepClearMs=60000;      // how long after such an end new cle
 const char* typeName(int type);    // 0 octopus, 1 quad, 2 whale, 3 titan, 4 ghost, 8 any
 
 // ---- Commands ----
-enum class Verb:uint8_t {CatcherAt,CatcherAtMove,CatcherAtEnd,MuleReinforce,MuleRelease,CatcherKeep,CatcherKept,CatcherFar,CatcherFarDrop,SceneFact,MissionCheck,MissionStart,CatcherKeepNear,ArenaKeep,ArenaDrop};
+enum class Verb:uint8_t {CatcherAt,CatcherAtMove,CatcherAtEnd,MuleReinforce,MuleRelease,CatcherKeep,CatcherKept,CatcherFar,CatcherFarDrop,SceneFact,MissionCheck,MissionStart,CatcherKeepNear,ArenaKeep,ArenaDrop,ArenaRestore};
 struct Command {
     Verb verb=Verb::CatcherAt;
     Vec3 at{};bool hasAt=false;   // catcherat*, mulereinforce with X Y Z
@@ -228,7 +231,8 @@ struct Far { bool active=false,listedHere=false,standIn=false; uint64_t territor
 // those references is the question (the body link unloaded after leaving: bd1, bd5).
 struct ArenaHold { uint64_t object=0,vtable=0; std::string what; };
 constexpr uint64_t SceneCollection=0x80;
-struct FarState { std::vector<Kept> kept; Far borrowed; std::vector<ArenaHold> arena; };
+struct Restored { uint64_t territory=0; bool sceneSet=false; };
+struct FarState { std::vector<Kept> kept; Far borrowed; std::vector<ArenaHold> arena; std::vector<Restored> restored; };
 // The body data a unit resource's R+0x38 names now (0 when not loaded).
 uint64_t bodyData(const discovery::Sampler&,uint64_t resource);
 struct FarApi {
@@ -242,6 +246,10 @@ struct FarApi {
 void catcherKeepNear(const discovery::Sampler&,uint64_t base,const Command&,const std::optional<Vec3>& porter,FarState&,const FarApi&,const Log&);
 void arenaKeep(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,const Log&);
 void arenaDrop(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,const Log&);
+// arenarestore: each kept territory whose arena scene is held and which nobody lists: its scene record (T+0x1e0) set to
+// the held scene when it is null, then listed the game's way (0x2a1cc50, which makes its catcher unit and with it asks
+// for the unit's body data again); logged: listed, unit free, body link. arenadrop unlists those first.
+void arenaRestore(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,const Log&);
 // Empty when the kept objects are still the ones kept (vtables, UUIDs, the resource at T+0x70, both referenced).
 std::string intact(const discovery::Sampler&,uint64_t base,const Kept&);
 // How many times the catcher manager lists the territory (C+0x308).
