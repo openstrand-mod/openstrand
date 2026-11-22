@@ -1,4 +1,5 @@
 #include "groupreplay.h"
+#include "fast_timers.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -91,7 +92,8 @@ Actions Group::tick(const Local& l,uint64_t now){
                     log_("REPLAY the boss's part "+std::to_string(i)+" taken from "+percent(mine)+" % to "+percent(to)+" % (the group's lowest)\n");continue;}}
             const int64_t permille=std::clamp<int64_t>(int64_t(std::ceil(double(mine)*10.0-1e-6)),1,1000);
             auto s=said_.find(uint8_t(i));
-            const bool due=s==said_.end()||(s->second.first!=permille&&now>=s->second.second+SayEveryMs)||now>=s->second.second+RepeatMs;
+            const auto& t=mod::activeTimers();
+            const bool due=s==said_.end()||(s->second.first!=permille&&now>=s->second.second+t.groupReplaySayEveryMs)||now>=s->second.second+t.groupReplayRepeatMs;
             if(due){a.say.push_back({"bosslife",key,permille});said_[uint8_t(i)]={permille,now};++counters_.lifeSaid;}}}
     // Join a heard start: opted in, in the private room, no fight here, not just after one, nothing pending.
     const Start* best=nullptr;
@@ -111,7 +113,7 @@ Actions Group::tick(const Local& l,uint64_t now){
     free=free&&l.inRoom;
 #endif
 #ifndef MUTANT_GROUPREPLAY_JOIN_IN_FIGHT
-    free=free&&!l.running&&!l.boss&&(!endedAt_||now>=endedAt_+AfterFightMs);
+    free=free&&!l.running&&!l.boss&&(!endedAt_||now>=endedAt_+mod::activeTimers().groupReplayAfterFightMs);
 #endif
     if(free){
         const int64_t key=startKey(best->mission,best->fight);starts_[key].used=true;pending_=key;pendingAt_=now;

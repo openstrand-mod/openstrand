@@ -1,6 +1,7 @@
 #pragma once
 // Opt-in travel on a single server. Pure decisions and menu, no native calls or network work here.
 #include "dialog.h"
+#include "fast_timers.h"
 #include "join.h"
 #include <cmath>
 #include <optional>
@@ -21,10 +22,11 @@ struct Player {std::string id,name;};
 struct Answer {bool read=false,on=false;std::vector<Player> players;std::vector<std::u16string> news;};
 // Once a second while travel is on (the server needs this porter's state fresh); every ten seconds while it is off.
 inline uint64_t pollMs(const Answer& a,bool asking){
+    const auto& t=mod::activeTimers();
 #ifndef MUTANT_TRAVEL_POLL
-    return asking||!a.read||a.on?1000:OffPollMs;
+    return asking||!a.read||a.on?t.travelPollOnMs:t.travelOffPollMs;
 #else
-    (void)a;(void)asking;return OffPollMs;
+    (void)a;(void)asking;return t.travelOffPollMs;
 #endif
 }
 struct Grant {std::string target;std::array<double,3> game{};unsigned cases=0;uint32_t area=0;};

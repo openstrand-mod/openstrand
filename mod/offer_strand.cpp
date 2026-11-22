@@ -1,4 +1,5 @@
 #include "offer_strand.h"
+#include "fast_timers.h"
 #include "received.h"
 #include <algorithm>
 #include <cctype>
@@ -201,7 +202,7 @@ int queued(const discovery::Sampler& s,uint64_t u,uint64_t object,bool recreate)
     return std::find(list.begin(),list.end(),object)!=list.end()?1:0;
 }
 std::string Offerer::finish(const Current& c,const char* how,uint64_t now){
-    current_.reset();next_=now+GapMs;
+    current_.reset();next_=now+mod::activeTimers().offerStrandGapMs;
     char b[240];std::snprintf(b,sizeof b,"OFFER %s %s%s%s record %u: %s\n",c.recreate?"re-create":"upload",received::name(c.type),c.online.empty()?"":" ",c.online.c_str(),c.id,how);
     return b;
 }
@@ -213,13 +214,14 @@ std::vector<std::string> Offerer::step(bool on,bool ready,uint64_t now,const Cal
         current_.reset();return out;
     }
     if(k_.broken)return out;
+    const auto& t=mod::activeTimers();
     if(!k_.on){k_.on=true;idle_=false;
 #ifndef MUTANT_OFFER_SETTLE
-        next_=now+SettleMs;                          // the game's own area requests and uploads first
+        next_=now+t.offerStrandSettleMs;             // the game's own area requests and uploads first
 #else
         next_=now;
 #endif
-        out.push_back("OFFER on: this player's older strand is offered to the server in "+std::to_string(SettleMs/1000)+" s, one structure at a time\n");}
+        out.push_back("OFFER on: this player's older strand is offered to the server in "+std::to_string(t.offerStrandSettleMs/1000)+" s, one structure at a time\n");}
     if(now<next_)return out;
 #ifndef MUTANT_OFFER_READY
     if(!ready)return out;                            // the records and the game's queues only in play
@@ -238,10 +240,10 @@ std::vector<std::string> Offerer::step(bool on,bool ready,uint64_t now,const Cal
             else{++k_.refused;out.push_back(finish(c,"answered without an id (the server refused it, or the game dropped it)",now));}
             return out;}
 #ifndef MUTANT_OFFER_TIMEOUT
-        if(now>=c.since+TimeoutMs){++k_.timedOut;out.push_back(finish(c,"no answer within a minute; going on",now));return out;}
+        if(now>=c.since+t.offerStrandTimeoutMs){++k_.timedOut;out.push_back(finish(c,"no answer within a minute; going on",now));return out;}
 #endif
 #ifndef MUTANT_OFFER_PACE
-        next_=now+PollMs;return out;                 // one at a time: the next only once this one is answered
+        next_=now+t.offerStrandPollMs;return out;    // one at a time: the next only once this one is answered
 #else
         current_.reset();
 #endif
@@ -262,7 +264,7 @@ std::vector<std::string> Offerer::step(bool on,bool ready,uint64_t now,const Cal
     if(!next){
         if(!idle_){idle_=true;char b[200];std::snprintf(b,sizeof b,"OFFER nothing more to offer: %u uploaded, %u sent again with their ids, %u not taken, %u without an answer; %u own structures left out\n",
             k_.uploaded,k_.recreated,k_.refused,k_.timedOut,left);out.push_back(b);}
-        next_=now+RescanMs;return out;
+        next_=now+t.offerStrandRescanMs;return out;
     }
     if(idle_||k_.asked==0){idle_=false;char b[160];std::snprintf(b,sizeof b,"OFFER %u own structures to upload, %u to send again with their ids, %u left out\n",upload,recreate,left);out.push_back(b);}
     done_.insert(next->record.id);
@@ -273,7 +275,7 @@ std::vector<std::string> Offerer::step(bool on,bool ready,uint64_t now,const Cal
     out.push_back(b);
     const int q=calls.queued?calls.queued(c.object,c.recreate):-1;
     if(q==0){++k_.unqueued;out.push_back(finish(c,"the game did not queue it",now));return out;}
-    current_=c;next_=now+PollMs;
+    current_=c;next_=now+t.offerStrandPollMs;
     return out;
 }
 #ifdef _WIN32

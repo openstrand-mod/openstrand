@@ -42,10 +42,10 @@ public:
     }
     // A GET is the liveness signal, so an unchanged order need never be reposted.
     void touch(const std::string& id,int64_t now){auto i=entries_.find(id);if(i!=entries_.end())i->second.seen=now;}
-    bool put(const std::string& id,const std::string& name,const json::Value& in,int64_t now){
+    bool put(const std::string& id,const std::string& name,const json::Value& in,int64_t now,int64_t putCooldownSeconds=WaitMs/1000){
         auto v=summary(in);prune(now);auto old=entries_.find(id);
         if(old!=entries_.end()&&old->second.orders.dump()==v.get("orders").dump()){old->second.seen=now;return true;}
-        if(old!=entries_.end()&&now<old->second.posted+WaitMs/1000)return false;
+        if(old!=entries_.end()&&now<old->second.posted+putCooldownSeconds)return false;
         if(old==entries_.end()&&entries_.size()>=PlayersMax)throw std::runtime_error("board player limit");
 #ifdef MUTANT_BOARD_OTHERS
         for(auto& e:entries_)e.second.orders=v.get("orders");

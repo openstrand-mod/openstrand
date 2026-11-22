@@ -244,7 +244,7 @@ Reply World::worldIds(const std::string& token,int64_t now){
 #ifndef MUTANT_WORLDIDS_TOKEN
     if(!me)return noticeTokenRefused();
 #endif
-    Value out=Value::object(),list=Value::array();out.set("format",1);out.set("server",serverId_);out.set("world",policy_.world);out.set("wait_ms",int64_t(WorldIdsWaitMs));
+    Value out=Value::object(),list=Value::array();out.set("format",1);out.set("server",serverId_);out.set("world",policy_.world);out.set("wait_ms",timers().worldIdsWaitMs);
     for(auto& o:objects_){
 #ifndef MUTANT_WORLDIDS_ALL
         if(idtag::carries(serverId_,o.first))continue;
@@ -295,7 +295,7 @@ Reply World::built(const std::string& token,const std::string& since,int64_t now
         list.push(row);}
     if(!full)for(auto& d:gone_)if(d.second>after)removed.push(d.first);
     Value out=Value::object();out.set("format",1);out.set("version",epoch_+"-"+std::to_string(stamps_));out.set("full",full);
-    out.set("wait_ms",BuiltWaitMs);out.set("objects",list);out.set("removed",removed);out.set("more",more);
+    out.set("wait_ms",timers().builtWaitMs);out.set("objects",list);out.set("removed",removed);out.set("more",more);
     return ok(out);
 }
 // Signs, at once (README "Signs, at once"): what built does, for the signs it leaves out. A sign is listed again when
@@ -332,7 +332,7 @@ Reply World::signs(const std::string& token,const std::string& since,int64_t now
     // Removed ids of every kind: a game takes down only the signs it holds under that id.
     if(!full)for(auto& d:gone_)if(d.second>after)removed.push(d.first);
     Value out=Value::object();out.set("format",1);out.set("version",epoch_+"-"+std::to_string(stamps_));out.set("full",full);
-    out.set("wait_ms",SignsWaitMs);out.set("signs",list);out.set("removed",removed);out.set("more",more);
+    out.set("wait_ms",timers().signsWaitMs);out.set("signs",list);out.set("removed",removed);out.set("more",more);
     return ok(out);
 }
 void World::cargoPrune(int64_t now){
@@ -569,7 +569,7 @@ Reply World::togetherRead(const std::string& token,const std::string& since,cons
         v.set("premium",c->premium);v.set("likes",c->likes);v.set("age",std::max<int64_t>(0,now-c->at));
         Value w=Value::array();for(auto& n:c->with)w.push(n);v.set("with",w);list.push(v);}
     Value out=Value::object();out.set("format",1);out.set("on",on);out.set("known",self!=0);out.set("version",epoch_+"-"+std::to_string(stamps_));out.set("full",full);
-    out.set("wait_ms",together::WaitMs);out.set("credits",list);return ok(out);
+    out.set("wait_ms",timers().togetherWaitMs);out.set("credits",list);return ok(out);
 }
 Reply World::eventRead(const std::string& token,const std::string& since,int64_t now){
     std::lock_guard<std::mutex> g(lock_);
@@ -645,7 +645,7 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
 #ifdef MUTANT_VOIDOUT_PAGE
     more=false;
 #endif
-    Value out=Value::object();out.set("format",1);out.set("on",on);out.set("orders",orders);out.set("version",epoch_+"-"+std::to_string(more?cursor:stamps_));out.set("full",full);out.set("wait_ms",EventWaitMs);out.set("events",list);
+    Value out=Value::object();out.set("format",1);out.set("on",on);out.set("orders",orders);out.set("version",epoch_+"-"+std::to_string(more?cursor:stamps_));out.set("full",full);out.set("wait_ms",timers().eventWaitMs);out.set("events",list);
     return ok(out);
 }
 Reply World::cargoRead(const std::string& token,const std::string& since,int64_t now){
@@ -674,7 +674,7 @@ Reply World::cargoRead(const std::string& token,const std::string& since,int64_t
         list.push(v);}
     if(!full)for(auto& d:cargoGone_)if(d.second>after)removed.push(d.first);
     Value out=Value::object();out.set("format",1);out.set("on",on);out.set("version",epoch_+"-"+std::to_string(stamps_));out.set("full",full);
-    out.set("wait_ms",CargoWaitMs);out.set("crates",list);out.set("removed",removed);out.set("more",more);
+    out.set("wait_ms",timers().cargoWaitMs);out.set("crates",list);out.set("removed",removed);out.set("more",more);
     return ok(out);
 }
 Reply World::mapRead(const std::string& token,int64_t now,const std::string& xText,const std::string& yText,const std::string& areaText){
@@ -719,7 +719,7 @@ Reply World::mapRead(const std::string& token,int64_t now,const std::string& xTe
             Value v=Value::object();v.set("id",std::to_string(e.first));v.set("name",s.name);v.set("x",s.x);v.set("y",s.y);v.set("z",s.z);if(s.haveYaw)v.set("yaw",s.yaw);if(s.area)v.set("area",int64_t(s.area));
             list.push(v);}
     }
-    out.set("players",list);out.set("wait_ms",std::min<int64_t>(MapWaitMaxMs,std::max<int64_t>(MapWaitMinMs,int64_t(seen)*20)));Reply r;r.body=out.dump();return r;
+    out.set("players",list);out.set("wait_ms",std::min<int64_t>(timers().mapWaitMaxMs,std::max<int64_t>(timers().mapWaitMinMs,int64_t(seen)*20)));Reply r;r.body=out.dump();return r;
 }
 // Map markers shared (pins.h): the whole set a game says replaces its player's last; the others read every set still
 // fresh, under the policy's `map` as the players' places on the map are.
@@ -757,7 +757,7 @@ Reply World::pinsRead(const std::string& token,int64_t now,const std::string& xT
         if(choice.show=="friends")return choice.friends.count(relayIdOf(p->key))>0;
         return true;};
     const bool on=policy_.map=="on";
-    Value out=Value::object();out.set("format",1);out.set("on",on);out.set("wait_ms",pins::WaitMs);
+    Value out=Value::object();out.set("format",1);out.set("on",on);out.set("wait_ms",timers().pinsWaitMs);
 #ifndef MUTANT_PINS_OFF
     out.set("players",on?pins_.read(ask,now):Value::array());
 #else
@@ -1092,7 +1092,7 @@ Reply World::vehicleRead(const std::string& token,const std::string& since,int64
         list.push(v);}
     if(!full)for(auto& d:parkedGone_)if(d.second>after)removed.push(d.first);
     Value out=Value::object();out.set("format",1);out.set("on",on);out.set("version",epoch_+"-"+std::to_string(stamps_));out.set("full",full);
-    out.set("wait_ms",VehicleWaitMs);out.set("vehicles",list);out.set("removed",removed);out.set("more",more);
+    out.set("wait_ms",timers().vehicleWaitMs);out.set("vehicles",list);out.set("removed",removed);out.set("more",more);
     return ok(out);
 }
 }
@@ -1137,7 +1137,7 @@ Reply World::handoverRead(const std::string& token,const std::string& relay,int6
 #endif
     handover::Who who;if(me)who=handoverWho(token,*me,relay);
     const uint64_t before=handovers_.changes();
-    Value out=handovers_.read(who,now,policy_.cargo=="on");
+    Value out=handovers_.read(who,now,policy_.cargo=="on",timers().handoverWaitLiveMs,timers().handoverWaitIdleMs);
     if(handovers_.changes()!=before)dirty_=true;
     return ok(out);
 }

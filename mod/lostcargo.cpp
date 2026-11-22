@@ -1,4 +1,5 @@
 #include "lostcargo.h"
+#include "fast_timers.h"
 #include "../world/json.h"
 #include <algorithm>
 #include <chrono>
@@ -62,8 +63,9 @@ std::vector<std::u16string> Tracker::take(const Answer& a){
 }
 uint64_t delayAfter(int status,bool good,unsigned& failures){
     if(status==401||status==403)return 0;
-    if(good){failures=0;return PollMs;}
-    ++failures;return std::min<uint64_t>(BackoffMs,PollMs*(uint64_t(1)<<std::min(failures,3u)));
+    const auto& t=mod::activeTimers();
+    if(good){failures=0;return t.lostCargoPollMs;}
+    ++failures;return std::min<uint64_t>(t.lostCargoBackoffMs,t.lostCargoPollMs*(uint64_t(1)<<std::min(failures,3u)));
 }
 Reader::Reader(std::string base,Fetch fetch,Schedule schedule):base_(std::move(base)),fetch_(std::move(fetch)),schedule_(schedule?std::move(schedule):Schedule(delayAfter)){thread_=std::thread([this]{run();});}
 Reader::~Reader(){{std::lock_guard<std::mutex> g(lock_);stop_=true;}wake_.notify_all();if(thread_.joinable())thread_.join();}

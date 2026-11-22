@@ -1294,6 +1294,11 @@ BOOL CALLBACK bootstrap_mod(PINIT_ONCE,PVOID,PVOID*) {
         static char bytes[mod::ConfigMax+1];DWORD n=0;bool ok=ReadFile(f,bytes,sizeof(bytes),&n,nullptr);CloseHandle(f);
         if(!ok||n>mod::ConfigMax) fatal("redirect: mod config read/size failure\n");
         auto c=mod::parseConfig(std::string(bytes,n));
+#if defined(COOP_PROXY_AVRT) || defined(COOP_RELEASE)
+        if(c.testFastTimers)fatal("redirect: test_fast_timers is refused in release/player builds\n");
+#else
+        if(c.testFastTimers&&policy.allowNestedInstance)fatal("redirect: test_fast_timers is refused in release sessions\n");
+#endif
         if(c.gameThread&&(!trace_enabled||net.mode!=redirect::NetMode::enforce))fatal("redirect: game_thread requires observer hooks and enforced networking\n");
         if(c.virtualPad!=pad_enabled)fatal("redirect: COOP_VIRTUAL_PAD and mod virtual_pad must agree\n");
         // The players' own server named in the mod config must be an address this copy may reach (loopback or a listed

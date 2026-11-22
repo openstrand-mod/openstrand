@@ -21,6 +21,7 @@ constexpr int INVALID_SOCKET=-1;
 #endif
 #include "mod.h"
 #include "config.h"
+#include "fast_timers.h"
 #include "board.h"
 #include "discovery.h"
 #include "providers.h"
@@ -385,6 +386,7 @@ struct Runtime final:ds::Transport {
         mod::others::Settings s;s.self=self;s.session=config.session;s.cap=config.others;s.build=mod::WireBuild;s.nickname=config.nickname;
         s.gear=config.othersGear;s.carry=config.othersCarry!=0;
         ds::broadcast::ClientConfig c;c.soloPresence=config.playerStats;c.token=config.relayKey;c.nickname=ds::relay::nicknameText(config.nickname)?config.nickname:std::string();
+        c.helloMs=mod::activeTimers().relayHelloMs;c.silentMs=mod::activeTimers().relaySilentMs;
         c.show=config.showOthers=="nobody"?ds::broadcast::Show::Nobody:config.showOthers=="friends"?ds::broadcast::Show::Friends:ds::broadcast::Show::Everyone;
         auto made=std::make_unique<mod::crowd::Crowd>(s,c,std::move(send),[this](const std::string& row){note(row.c_str());});
         crowd=made.get();others=std::move(made);
@@ -452,6 +454,7 @@ struct Runtime final:ds::Transport {
             crowdStart(config.playerId,[this](const uint8_t* d,size_t n){++relayOut;::send(relaySocket,reinterpret_cast<const char*>(d),int(n),0);});
             note(("RELAY "+config.relay+" as player "+std::to_string(config.playerId)+" (broadcast)\n").c_str());return;}
         ds::relay::ClientConfig rc;rc.id=config.playerId;rc.token=config.relayKey;rc.nickname=ds::relay::nicknameText(config.nickname)?config.nickname:std::string();
+        rc.helloMs=mod::activeTimers().relayHelloMs;rc.silentMs=mod::activeTimers().relaySilentMs;
         relayClient=std::make_unique<ds::relay::Client>(rc,[this](const uint8_t* d,size_t n){::send(relaySocket,reinterpret_cast<const char*>(d),int(n),0);});
         mod::others::Link link;link.send=[this](uint64_t to2,const uint8_t* d,size_t n){if(relayClient&&relayClient->sendTo(to2,d,n))++relayOut;};
         othersStart(config.playerId,std::move(link));
@@ -471,7 +474,7 @@ struct Runtime final:ds::Transport {
         if(client.online()!=relayOnline){relayOnline=client.online();
             note(relayOnline?"RELAY online (broadcast)\n":client.refusal()==ds::broadcast::Refusal::Build?"RELAY refused this player: the server wants another build\n"
                 :client.refusal()!=ds::broadcast::Refusal::None?"RELAY refused this player\n":"RELAY offline: everybody near has left\n");}
-        if(now-relayNotedAt>=10000){relayNotedAt=now;auto& k=client.counters();std::ostringstream o;
+        if(now-relayNotedAt>=mod::activeTimers().relayStatusLogMs){relayNotedAt=now;auto& k=client.counters();std::ostringstream o;
             o<<"RELAY broadcast "<<(relayOnline?"online":"offline")<<" near "<<client.nearby().size()<<" taken "<<crowd->size()<<" in "<<k.received<<" ("<<k.receivedBytes<<" bytes) out "<<k.sent<<" ("<<k.sentBytes
              <<" bytes) frames "<<k.frames<<" accepted "<<k.accepted<<" refused "<<k.refused<<" unknown "<<k.unknown<<" malformed "<<crowd->counters().malformed<<" fetches "<<k.fetches
              <<" clock offset "<<std::llround(client.offsetMs())<<" ms rtt "<<std::llround(client.rttMs())<<" ms";   // llround: a 32-bit long (Windows) overflowed to its minimum
@@ -494,7 +497,7 @@ struct Runtime final:ds::Transport {
         for(auto& e:relayClient->takeEvents()){if(e.enter)othersEntered(e.id,now);else othersLeft(e.id,now);}
         if(relayClient->online()!=relayOnline){relayOnline=relayClient->online();
             note(relayOnline?"RELAY online\n":relayClient->refusal()!=ds::relay::Refusal::None?"RELAY refused this player\n":"RELAY offline: everybody near has left\n");}
-        if(now-relayNotedAt>=10000){relayNotedAt=now;std::ostringstream o;o<<"RELAY "<<(relayOnline?"online":"offline")<<" near "<<relayClient->nearby().size()<<" in "<<relayIn<<" out "<<relayOut;
+        if(now-relayNotedAt>=mod::activeTimers().relayStatusLogMs){relayNotedAt=now;std::ostringstream o;o<<"RELAY "<<(relayOnline?"online":"offline")<<" near "<<relayClient->nearby().size()<<" in "<<relayIn<<" out "<<relayOut;
             if(others){auto& k=others->counters();o<<" accepted "<<k.accepted<<" refused "<<k.refused<<" unknown "<<k.unknown<<" malformed "<<k.malformed<<" other build "<<k.foreignBuild<<" other kind "<<k.kind
                 <<" last refusal \""<<ds::reason(othersLastError)<<"\"";}
             o<<"\n";note(o.str().c_str());}
@@ -809,7 +812,7 @@ struct Runtime final:ds::Transport {
         if(!coop||now-cargoReadAt<250)return;
         cargoReadAt=now;uint64_t manager=0;if(!sampler->read(cargoManagerSlot,&manager,8))return;
         auto anchor=anchorNow();if(!anchor.entity||!anchor.pose.available)return;
-        bool full=!cargoFullAt||now-cargoFullAt>=4000;auto scanStart=mod::nowUs();
+        bool full=!cargoFullAt||now-cargoFullAt>=mod::activeTimers().cargoFullScanMs;auto scanStart=mod::nowUs();
         auto records=mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,full?mod::cargo::MaxRecords:cargoLimit);if(records.empty())return;
         if(full){auto limit=mod::cargo::scanLimit(records);
             if(!cargoFullAt||limit!=cargoLimit){std::ostringstream o;o<<"CARGO full scan: "<<records.size()<<" records in use, quick scans to "<<limit
@@ -2188,7 +2191,7 @@ struct Runtime final:ds::Transport {
             livePlan.take(a);
             if(!a.pieces.empty()||!a.removed.empty()||a.skipped){std::ostringstream o;o<<"LIVEBUILD read "<<(a.full?"all":"changes")<<": "<<a.pieces.size()<<" structures, "<<a.removed.size()<<" removed"<<(a.skipped?", "+std::to_string(a.skipped)+" not understood":"")<<(a.more?" (more on the server)":"")<<"\n";note(o.str().c_str());}
         }
-        if(now<liveStepAt+1000||livePlan.idle())return;
+        if(now<liveStepAt+mod::activeTimers().liveBuildStepMs||livePlan.idle())return;
         liveStepAt=now;
         if(!cache.available||cache.gated||inEvent)return;
         if(!constructServed&&!liveTried){liveTried=true;
@@ -2245,7 +2248,7 @@ struct Runtime final:ds::Transport {
             signPlan.take(a);
             if(!a.signs.empty()||!a.removed.empty()||a.skipped){std::ostringstream o;o<<"SIGNS read "<<(a.full?"all":"changes")<<": "<<a.signs.size()<<" signs, "<<a.removed.size()<<" removed"<<(a.skipped?", "+std::to_string(a.skipped)+" not understood":"")<<(a.more?" (more on the server)":"")<<"\n";note(o.str().c_str());}
         }
-        if(now<signStepAt+1000||signPlan.idle())return;
+        if(now<signStepAt+mod::activeTimers().groupSignsStepMs||signPlan.idle())return;
         signStepAt=now;
         if(!cache.available||cache.gated||inEvent)return;
         if(!signGame&&!signTried){signTried=true;
@@ -2273,7 +2276,7 @@ struct Runtime final:ds::Transport {
     mod::ziplines::Sandbox fakeZips;
 #endif
     void tickGroupZiplines(uint64_t now){
-        if(!config.groupZiplines||!sampler||now<zipAt+mod::ziplines::StepMs)return;
+        if(!config.groupZiplines||!sampler||now<zipAt+mod::activeTimers().ziplinesStepMs)return;
         zipAt=now;
         auto* courier=groupCourier();if(!courier)return;
         zipLevels.hear(std::exchange(zipReads,{}));   // keep levels through loads and until their ziplines arrive
@@ -2344,7 +2347,7 @@ struct Runtime final:ds::Transport {
         if(now-groupReadAt<250)return;
         groupReadAt=now;uint64_t manager=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager)return;
         auto anchor=anchorNow();if(!anchor.entity||!anchor.pose.available)return;
-        bool full=!groupFullAt||now-groupFullAt>=4000;
+        bool full=!groupFullAt||now-groupFullAt>=mod::activeTimers().cargoFullScanMs;
         auto records=mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,full?mod::cargo::MaxRecords:groupLimit);if(records.empty())return;
         if(full){groupFullAt=now;groupLimit=mod::cargo::scanLimit(records);}
         if(!cache.gated&&!inEvent){
@@ -2548,7 +2551,7 @@ struct Runtime final:ds::Transport {
                 handleLoad(loadDesk->press(choice,aimed,here,int64_t(gameArea),now));
             else handle(handDesk->press(choice,mod::handover::nearest(here,nearby),here,int64_t(gameArea),now));}
         if(now-handReadAt<250)return;
-        handReadAt=now;const bool full=!handFullAt||now-handFullAt>=4000;if(full)handFullAt=now;
+        handReadAt=now;const bool full=!handFullAt||now-handFullAt>=mod::activeTimers().cargoFullScanMs;if(full)handFullAt=now;
         handSeen=handRecords(full);
         handle(handDesk->step(handSeen,here,int64_t(gameArea),now));
         if(loadDesk)handleLoad(loadDesk->step(handSeen,here,int64_t(gameArea),loadFind,loadedOn,now));
@@ -3259,7 +3262,7 @@ struct Runtime final:ds::Transport {
         // Materials: what of his crates still lies on the ground, twice a second while he has some out (quick scans up to
         // the mark of a full one, a full scan every 4 s, as the shared cargo reads the table); then the key.
         if(t.materialsKey&&testCreate){
-            if(testRecords&&testDropper.onGround()&&now>=testReadAt){testReadAt=now+500;const bool full=now>=testFullAt;if(full)testFullAt=now+4000;
+            if(testRecords&&testDropper.onGround()&&now>=testReadAt){testReadAt=now+500;const bool full=now>=testFullAt;if(full)testFullAt=now+mod::activeTimers().cargoFullScanMs;
                 auto records=testRecords(full?mod::cargo::MaxRecords:testLimit);if(full)testLimit=mod::cargo::scanLimit(records);
                 testDropper.observe(records,now);}
             if(testEdge.pressed(modKey(t.materialsKey),now)){
@@ -3892,7 +3895,7 @@ struct Runtime final:ds::Transport {
          if(m.updates!=pinsMapNoted&&now>=pinsMapNotedAt+5000){pinsMapNoted=m.updates;pinsMapNotedAt=now;std::ostringstream o;
              o<<"PINS map open: updates "<<m.updates<<" pins taken "<<m.attachedTaken<<" refused "<<m.attachedRefused<<" map area "<<m.shownArea<<" porter area "<<gameArea<<"\n";note(o.str().c_str());}}
         // His own pins: only in the world (a menu or a load says nothing), at most once per LookMs.
-        if(now<pinsLookAt+mod::groupmarkers::LookMs||!inWorldNow())return;
+        if(now<pinsLookAt+mod::activeTimers().groupMarkersLookMs||!inWorldNow())return;
         pinsLookAt=now;
         std::vector<mod::marker::Record> records;
 #ifndef MOD_FAKE_NETWORK
@@ -3922,7 +3925,7 @@ struct Runtime final:ds::Transport {
                 [a,target,token]{auto r=mod::strand::get(a.address,a.port,target,token,mod::strand::ConnectMs);return mod::board::Result{r.status,r.body};},
                 [a,target,token](const std::string& body){auto r=mod::strand::post(a.address,a.port,target,token,body,mod::strand::ConnectMs);return mod::board::Result{r.status,r.body};});
             note("BOARD on: deliveries on the server/player page (P)\n");}
-        if(now<boardAt+1000||!inWorldNow())return;
+        if(now<boardAt+mod::activeTimers().boardReadMs||!inWorldNow())return;
         boardAt=now;
         if(auto snapshot=mod::board::read(*sampler,sampler->base))deliveryBoard->publish(*snapshot);
     }
@@ -4531,7 +4534,7 @@ struct Runtime final:ds::Transport {
                 else if(n.what==mod::story::Loaded)note(("STORY the partner loaded generation "+std::to_string(n.generation)+" ("+std::to_string(storyChunks)+" chunks served so far)\n").c_str());
                 else if(n.what==mod::story::Failed)note(("STORY the partner could not load generation "+std::to_string(n.generation)+"\n").c_str());
             }
-            if(storyAccount&&connected&&now-storyLookAt>=(storyHost->waiting()?500u:5000u)){storyLookAt=now;storyNewest=mod::story::newest(storyAccount->folder);}
+            if(storyAccount&&connected&&now-storyLookAt>=(storyHost->waiting()?500u:mod::activeTimers().storyLookIdleMs)){storyLookAt=now;storyNewest=mod::story::newest(storyAccount->folder);}
             in.newest=storyNewest;
             auto out=storyHost->tick(in);
             for(auto& l:out.log)note((l+"\n").c_str());
@@ -4618,7 +4621,7 @@ struct Runtime final:ds::Transport {
         if(!linked&&orderLinked)orderSync.reset();   // the next partner is told what is under way
         orderLinked=linked;
         if(!orderRequest||!linked){orderIn.clear();return;}
-        if(orderIn.empty()&&now-orderReadAt<1000)return;
+        if(orderIn.empty()&&now-orderReadAt<mod::activeTimers().orderReadMs)return;
         orderReadAt=now;
         auto orders=mod::orders::readOrders(*sampler,sampler->base,orderDetails);if(orders.empty())return;
         static const char* names[]={"","start","success","fail"};
@@ -4691,7 +4694,7 @@ struct Runtime final:ds::Transport {
         }
         // Another world (a save loaded): every total jumps; learn them again once it has settled.
         auto anchor=anchorNow();
-        if(anchor.entity!=rewardPorter){rewardPorter=anchor.entity;rewardSync.forget();rewardPending.clear();rewardSettled=now+8000;}
+        if(anchor.entity!=rewardPorter){rewardPorter=anchor.entity;rewardSync.forget();rewardPending.clear();rewardSettled=now+mod::activeTimers().rewardSettleMs;}
         bool linked=core->connected()&&partnerMode();
         if(linked!=rewardLinked){rewardSync.unlinked();rewardPending.clear();}
         rewardLinked=linked;
@@ -4702,7 +4705,7 @@ struct Runtime final:ds::Transport {
             auto& p=rewardPending[n->hash];if(n->points>p.points)p=*n;     // the highest total heard counts
         }
         rewardIn.clear();
-        if(!rewardPorter||now<rewardSettled||now-rewardReadAt<1000)return;
+        if(!rewardPorter||now<rewardSettled||now-rewardReadAt<mod::activeTimers().rewardReadMs)return;
         rewardReadAt=now;
         auto facilities=mod::rewards::readFacilities(*sampler,sampler->base);if(facilities.empty())return;
         // First what rose here (so a delivery here is never mistaken for a top-up), then the partner's totals.
@@ -4737,10 +4740,10 @@ struct Runtime final:ds::Transport {
         if(!roadTried){roadTried=true;try{roadApi=mod::roads::nativeApi(*sampler);}catch(const std::exception& e){note((std::string("ROAD unavailable: ")+e.what()+"\n").c_str());}}
         // Another world (a save loaded): the pavers' numbers jump; learn them again once it has settled.
         auto anchor=anchorNow();
-        if(anchor.entity!=roadPorter){roadPorter=anchor.entity;roadSync.forget();roadSettled=now+8000;roadTell=true;}
+        if(anchor.entity!=roadPorter){roadPorter=anchor.entity;roadSync.forget();roadSettled=now+mod::activeTimers().roadSettleMs;roadTell=true;}
         bool linked=core->connected()&&partnerMode();if(linked&&!roadLinked)roadTell=true;
         roadLinked=linked;
-        if(!roadApi.give||!roadPorter||now<roadSettled||now-roadReadAt<1000)return;
+        if(!roadApi.give||!roadPorter||now<roadSettled||now-roadReadAt<mod::activeTimers().roadReadMs)return;
         roadReadAt=now;
         auto pavers=mod::roads::readPavers(*sampler,sampler->base);
         // On joining (and after a save was loaded) each side tells the other all its pavers hold: both worlds get
@@ -4781,7 +4784,7 @@ struct Runtime final:ds::Transport {
     void tickVoidouts(uint64_t now){
         if(!core||!sampler||!config.shareEnemies){voidIn.clear();return;}
         if(!voidTried){voidTried=true;try{voidAdd=mod::voidout::nativeAdd(*sampler,[this](const std::string& row){note(row.c_str());});}catch(const std::exception& e){note((std::string("VOIDOUT unavailable: ")+e.what()+"\n").c_str());}}
-        if(!voidAdd||(voidIn.empty()&&now-voidReadAt<1000))return;
+        if(!voidAdd||(voidIn.empty()&&now-voidReadAt<mod::activeTimers().voidReadMs))return;
         voidReadAt=now;
         auto anchor=anchorNow();if(anchor.entity!=voidPorter){voidPorter=anchor.entity;voidSync.forget();}
         auto table=mod::voidout::read(*sampler,sampler->base);
@@ -4841,7 +4844,7 @@ struct Runtime final:ds::Transport {
         }
         if(!btIn.empty()){btIn.clear();return;}                          // look again next time, after the game acted
         // On joining (and after a load, once it has settled): the gazers destroyed in this world go to the partner.
-        if(anchor.entity!=btPorter){btPorter=anchor.entity;btSettled=now+10000;btTell=true;}
+        if(anchor.entity!=btPorter){btPorter=anchor.entity;btSettled=now+mod::activeTimers().btSettleMs;btTell=true;}
         if(send&&!btLinked)btTell=true;
         btLinked=send;
         if(btTell&&send&&btPorter&&now>=btSettled){
@@ -4999,7 +5002,7 @@ struct Runtime final:ds::Transport {
         }
         // On joining (and after a load, once it has settled): the MULEs that are down here go to the partner.
         { auto anchor=anchorNow();bool linked=core->connected()&&partnerMode();
-          if(anchor.entity!=enemyPorter){enemyPorter=anchor.entity;enemySettled=now+10000;enemyTell=true;}
+          if(anchor.entity!=enemyPorter){enemyPorter=anchor.entity;enemySettled=now+mod::activeTimers().enemySettleMs;enemyTell=true;}
           if(linked&&!enemyLinked)enemyTell=true;
           enemyLinked=linked;
           if(enemyTell&&linked&&enemyPorter&&now>=enemySettled){
@@ -5025,7 +5028,7 @@ struct Runtime final:ds::Transport {
         uint64_t h=1469598103934665603ull;for(unsigned char c:config.onlineServer){h^=c;h*=1099511628211ull;}
         std::ostringstream n;n<<"roads-given-"<<std::hex<<h<<".txt";return modFolder.empty()?std::filesystem::path():modFolder/n.str();}
     void tickGroupRoads(uint64_t now){
-        if(!config.groupRoads||!sampler||now<groupRoadAt+10000)return;
+        if(!config.groupRoads||!sampler||now<groupRoadAt+mod::activeTimers().groupRoadsStepMs)return;
         groupRoadAt=now;
         if(!cache.available||cache.gated||inEvent)return;
         if(!roadTried){roadTried=true;try{roadApi=mod::roads::nativeApi(*sampler);}catch(const std::exception& e){note((std::string("ROAD unavailable: ")+e.what()+"\n").c_str());}}
@@ -5055,7 +5058,7 @@ struct Runtime final:ds::Transport {
         auto* courier=groupCourier();if(!courier)return;
         mod::groupsupply::take(supply,std::exchange(supplyReads,{}),supplyCount);
         if(now<supplyAt)return;
-        supplyAt=now+2000;
+        supplyAt=now+mod::activeTimers().groupMaterialsStepMs;
         if(!cache.available||cache.gated||inEvent)return;
 #ifdef MOD_FAKE_NETWORK
         if(!supplyApi){supplyApi=fakeSupply.api();note("SUPPLY on: materials and repairs put into structures are shared through the server\n");}
@@ -5065,7 +5068,7 @@ struct Runtime final:ds::Transport {
             catch(const std::exception& e){note((std::string("SUPPLY unavailable: ")+e.what()+"\n").c_str());}}
         if(!supplyApi)return;
         if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
-        auto all=mod::groupsupply::read(*sampler,sampler->base,imageSize);constexpr uint64_t settle=10000;
+        auto all=mod::groupsupply::read(*sampler,sampler->base,imageSize);const uint64_t settle=mod::activeTimers().groupMaterialsSettleMs;
 #endif
         // After a load the save's numbers arrive over the first looks: nothing is said until the porter has settled.
         auto anchor=anchorNow();if(anchor.entity!=supplyPorter){supplyPorter=anchor.entity;supplySettled=now+settle;}
@@ -5092,7 +5095,7 @@ struct Runtime final:ds::Transport {
         auto* courier=groupCourier();if(!courier)return;
         wear.take(std::exchange(wearReads,{}),now,wearCount);
         if(now<wearAt)return;
-        wearAt=now+2000;
+        wearAt=now+mod::activeTimers().groupWearStepMs;
         if(!cache.available||cache.gated||inEvent)return;
         auto anchor=anchorNow();
 #ifdef MOD_FAKE_NETWORK
@@ -5106,7 +5109,7 @@ struct Runtime final:ds::Transport {
             catch(const std::exception& e){note((std::string("WEAR unavailable: ")+e.what()+"\n").c_str());}}
         if(!wearApi)return;
         if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sec.address+sec.size-sampler->base);
-        auto all=mod::groupsupply::read(*sampler,sampler->base,imageSize);constexpr uint64_t settle=10000;
+        auto all=mod::groupsupply::read(*sampler,sampler->base,imageSize);const uint64_t settle=mod::activeTimers().groupWearSettleMs;
         const std::array<double,3> at=anchor.pose.position;const std::array<double,3>* porter=anchor.entity&&anchor.pose.available?&at:nullptr;
 #endif
         // After a load the save's numbers arrive over the first looks: nothing is said or set until the porter has settled.
@@ -5130,7 +5133,7 @@ struct Runtime final:ds::Transport {
                 [this](const std::string& s){note(s.c_str());});
             note("FOOTPATH on: other players' walked paths are asked for as soon as the server has new ones\n");}
         for(auto& a:footpathPoller->reads())footpathRefresh.heard(a);
-        if(now<footpathAt+1000)return;
+        if(now<footpathAt+mod::activeTimers().groupFootpathsStepMs)return;
         footpathAt=now;
         if(!cache.available||cache.gated||inEvent||!footpathRefresh.pending())return;
         const mod::groupfootpaths::Read read=[this](uint64_t a,uint8_t* o,size_t n){return sampler->read(a,o,n);};
@@ -5154,7 +5157,7 @@ struct Runtime final:ds::Transport {
     std::map<int64_t,uint32_t> levelSeen,levelApplied;bool levelPrimed=false;uint64_t levelAt=0;   // levelTried, levelApi: the partner's (shared)
     void levelsStep(const std::vector<mod::groupevents::Answer>& reads,uint64_t now,std::vector<mod::groupevents::Event>& out){
         bool any=false;for(auto& a:reads)for(auto& e:a.events)if(e.kind=="level")any=true;
-        if(!any&&now<levelAt+2000)return;
+        if(!any&&now<levelAt+mod::activeTimers().levelsStepMs)return;
         levelAt=now;
         if(!cache.available||cache.gated||inEvent)return;
         if(!levelTried){levelTried=true;try{levelApi=mod::roads::nativeLevels(*sampler);}catch(const std::exception& e){note((std::string("LEVEL unavailable: ")+e.what()+"\n").c_str());}}
@@ -5185,7 +5188,7 @@ struct Runtime final:ds::Transport {
     mod::groupweather::Rain groupRain;std::optional<mod::weather::Api> rainApi;bool rainTried=false;uint64_t rainCheckAt=0,rainNotedAt=0;unsigned rainSaid=0,rainPlaced=0;
     void rainStep(const std::vector<mod::groupevents::Answer>& reads,uint64_t now,std::vector<mod::groupevents::Event>& out){
         for(auto& a:reads)for(auto& e:a.events)if(e.kind=="rain")groupRain.heard(e.key,e.value,now);
-        if(now<rainCheckAt)return;rainCheckAt=now+2000;
+        if(now<rainCheckAt)return;rainCheckAt=now+mod::activeTimers().rainCheckStepMs;
         if(!cache.available||cache.gated||inEvent||!environmentReader)return;
         auto anchor=anchorNow();if(!anchor.entity||!anchor.pose.available)return;
         const auto here=mod::puppet::transform(anchor.pose).position;
@@ -5396,7 +5399,7 @@ struct Runtime final:ds::Transport {
             if(!a.orders&&!groupOrderOffTold){groupOrderOffTold=true;note("GROUPORDER the server keeps orders each player's own (its rule cargo is off): nothing is shared\n");}
             for(auto& e:a.events)if(e.kind=="order"||e.kind=="unit")heard.push_back(e);}
         if(!heard.empty())together->hear(heard,now);
-        if(now<groupOrderAt+1000)return;
+        if(now<groupOrderAt+mod::activeTimers().groupOrdersStepMs)return;
         groupOrderAt=now;
         if(!cache.available||cache.gated||inEvent)return;
         auto anchor=anchorNow();
@@ -5432,7 +5435,7 @@ struct Runtime final:ds::Transport {
         if(!config.groupVoidouts||!sampler)return;
         auto* courier=groupCourier();if(!courier)return;
         groupVoids.hear(std::exchange(voidReads,{}),now);
-        if(now<groupVoidAt+1000||!cache.available||cache.gated||inEvent)return;
+        if(now<groupVoidAt+mod::activeTimers().groupVoidoutsStepMs||!cache.available||cache.gated||inEvent)return;
         groupVoidAt=now;
         if(!groupVoidTried){groupVoidTried=true;try{
             voidAdd=mod::voidout::nativeAdd(*sampler,[this](const std::string& row){note(row.c_str());});
@@ -5479,7 +5482,7 @@ struct Runtime final:ds::Transport {
                 ++deliveryHeard;deliveryLines.push_back(mod::together::creditLine(c));
                 std::ostringstream o;o<<"TOGETHER credited: delivered with "<<c.from<<", order "<<std::hex<<c.order<<std::dec<<", "<<c.cases<<" cases, "<<c.likes<<" likes\n";note(o.str().c_str());}}
         if(deliveryLines.size()>8)deliveryLines.erase(deliveryLines.begin(),deliveryLines.end()-8);
-        if(now<deliveryAt+1000)return;
+        if(now<deliveryAt+mod::activeTimers().togetherStepMs)return;
         deliveryAt=now;
         if(!cache.available||cache.gated||inEvent)return;
         auto anchor=anchorNow();
@@ -5510,7 +5513,7 @@ struct Runtime final:ds::Transport {
         auto reads=std::exchange(enemyReads,{});
         if(!cache.available||cache.gated||inEvent)reads.clear();
         {std::vector<mod::groupevents::Event> lv;levelsStep(reads,now,lv);rainStep(reads,now,lv);enemyCourier->send(std::move(lv));}
-        if(reads.empty()&&now-groupEnemyAt<500)return;
+        if(reads.empty()&&now-groupEnemyAt<mod::activeTimers().groupEnemyStepMs)return;
         groupEnemyAt=now;
         if(!cache.available||cache.gated||inEvent)return;
         if(!btTried){btTried=true;try{btDestroy=mod::bts::nativeDestroy(*sampler);btHurt=mod::bts::nativeHurt(*sampler);btCatcher=mod::bts::nativeCatcher(*sampler);}catch(const std::exception& e){note((std::string("BT unavailable: ")+e.what()+"\n").c_str());}}
@@ -5534,7 +5537,7 @@ struct Runtime final:ds::Transport {
             it=enemyRetry.erase(it);}
         std::vector<mod::groupevents::Event> out;
         auto anchor=anchorNow();
-        if(anchor.entity!=groupEnemyPorter){groupEnemyPorter=anchor.entity;groupEnemySettled=now+10000;groupEnemyTell=true;}
+        if(anchor.entity!=groupEnemyPorter){groupEnemyPorter=anchor.entity;groupEnemySettled=now+mod::activeTimers().groupEnemySettleMs;groupEnemyTell=true;}
         if(groupEnemyTell&&groupEnemyPorter&&now>=groupEnemySettled){groupEnemyTell=false;
             for(auto& d:mod::enemies::Sync::everything(mules))out.push_back({"mule",int64_t(d.key),d.kind});
             for(auto k:mod::bts::GazerSync::everything(gazers))out.push_back({"gazer",int64_t(k),1});
@@ -5563,7 +5566,7 @@ struct Runtime final:ds::Transport {
         if(!config.groupEnemyPositions||!crowd||!sampler)return;
         auto& client=crowd->client();
         for(auto& n:client.takeSteers())muleAuthority.heard(n,now);   // taken at every call: the client keeps few
-        if(now<muleAt+mod::groupmules::LookMs)return;
+        if(now<muleAt+mod::activeTimers().groupMulesLookMs)return;
         muleAt=now;
         if(!muleNoted){muleNoted=true;note("MULEPOS on (group play): the porter nearest an enemy group says where its MULEs are; the others walk theirs there\n");}
 #ifdef MOD_FAKE_NETWORK
@@ -5585,7 +5588,7 @@ struct Runtime final:ds::Transport {
         for(auto& c:plan.taken)note(("MULEPOS holds group "+cell(c)+" (its porter is the nearest)\n").c_str());
         for(auto& c:plan.lost)note(("MULEPOS gives group "+cell(c)+" up to a nearer porter\n").c_str());
         for(auto& c:plan.released)note(("MULEPOS lets group "+cell(c)+" go (no MULE of it near)\n").c_str());
-        if(!plan.say.empty()&&!client.nearby().empty()&&now>=muleSentAt+mod::groupmules::SendMs&&client.steer(plan.say,now)){muleSentAt=now;++muleSent;}   // nobody near: said to nobody
+        if(!plan.say.empty()&&!client.nearby().empty()&&now>=muleSentAt+mod::activeTimers().groupMulesSendMs&&client.steer(plan.say,now)){muleSentAt=now;++muleSent;}   // nobody near: said to nobody
         if(plan.following.size()!=muleFollowing){muleFollowing=plan.following.size();
             std::ostringstream o;o<<"MULEPOS follows "<<muleFollowing<<" group(s) held by others:";for(auto& [c,id]:plan.following)o<<" "<<cell(c)<<" by "<<id;o<<"\n";note(o.str().c_str());}
         std::vector<mod::enemyposes::Move> steer;
@@ -5955,7 +5958,7 @@ struct Runtime final:ds::Transport {
     }
     void init(const std::filesystem::path& path) {
         modFolder=path.parent_path();
-        config=mod::parseConfig(readConfig(path));config.link=mod::link::chosen(config.link,std::getenv("COOP_LINK"));mod::link::profile(config.link,linkProfile);
+        config=mod::parseConfig(readConfig(path));mod::setFastTimers(config.testFastTimers);config.link=mod::link::chosen(config.link,std::getenv("COOP_LINK"));mod::link::profile(config.link,linkProfile);
         diagnostic.Bind(diagnosticHost);
         if(!diagnostic.Open(diag::DefaultLogsDir(),"game",config.maxLogMb))
             std::cerr<<"mod: player diagnostic log unavailable\n";
@@ -5969,6 +5972,7 @@ struct Runtime final:ds::Transport {
             auto filename=path.parent_path()/("mod-"+mod::runStamp()+".log");safePath(filename);log=open(filename.c_str(),O_CREAT|O_EXCL|O_WRONLY,0600);if(log==-1)throw std::runtime_error("cannot create mod log");
 #endif
         }
+        if(mod::fastTimersEnabled())note("TEST-ONLY test_fast_timers enabled\n");
         routeStart();   // a bad challenge string refuses the start with its reason
         if(config.discovery) {
             discovery=std::make_unique<mod::discovery::Worker>(path,config.discoveryOptions);
@@ -6399,9 +6403,9 @@ struct Runtime final:ds::Transport {
         // Nothing is read until a load (a game event) has been over for SettleMs: right after one the porter shows gear
         // and parts he hides seconds later (live: 7 pieces sent, then 2). The same read goes to the other players, each
         // session with a sender of its own.
-        constexpr uint64_t SettleMs=8000;
+        const uint64_t SettleMs=mod::activeTimers().gearSettleMs;
         bool settled=!inEvent&&now-eventOverAt>=SettleMs&&anchor.pose.available;
-        if((core||forOthers)&&settled&&now-wornReadAt>=1000){wornReadAt=now;stages.enter("gear worn",mod::nowUs());
+        if((core||forOthers)&&settled&&now-wornReadAt>=mod::activeTimers().wornReadMs){wornReadAt=now;stages.enter("gear worn",mod::nowUs());
             auto nodes=gearNodes(anchor.entity);
             ownBackpack=0;for(auto& n:nodes)if(n.parent<0&&n.vtable==sampler->base+mod::gear::BackpackVtable){ownBackpack=n.entity;break;}
             auto mine=mod::gear::worn(nodes,sampler->base);
@@ -6411,7 +6415,7 @@ struct Runtime final:ds::Transport {
         stages.enter("gear",mod::nowUs());
         uint64_t flags=0;bool shown=bodyEntity&&sampler->read(bodyEntity+mod::gear::Flags,&flags,8)&&(flags&mod::gear::FlagVisible);
         // The outfit: this porter's art parts go to the partner; the body takes the partner's, a few parts a second.
-        if(gearOn&&core&&now-outfitAt>=1000){outfitAt=now;stages.enter("gear outfit",mod::nowUs());
+        if(gearOn&&core&&now-outfitAt>=mod::activeTimers().outfitReadMs){outfitAt=now;stages.enter("gear outfit",mod::nowUs());
             if(settled)if(auto e=outfitTx.observe(mod::outfit::read(*sampler,anchor.entity),core->connected(),now)){note("OUTFIT sent\n");core->queueCargo(*e);}
             if(bodyEntity&&shown&&partnerParts&&partToggle)if(auto mine=mod::outfit::read(*sampler,bodyEntity)){
                 auto todo=mod::outfit::changes(*mine,*partnerParts,4);unsigned done=0;
@@ -6710,7 +6714,7 @@ struct Runtime final:ds::Transport {
 #ifdef MOD_FAKE_NETWORK
                 constexpr uint64_t progressWaitMs=0;      // the fake world carries no story data: nothing to wait for
 #else
-                constexpr uint64_t progressWaitMs=20000;
+                const uint64_t progressWaitMs=mod::activeTimers().progressWaitMs;
 #endif
                 cache.progressReady=progress.value.episode!=ds::UnknownProgress||now-firstProgressRead>=progressWaitMs;
                 if(progress.reason!=progressReason){progressReason=progress.reason;   // why an episode is (not) known, once per change
@@ -7923,7 +7927,7 @@ int mod_game_thread_tick(const mod_game_thread_context* context) {
     }
     return 1;
 }
-void mod_shutdown() {std::lock_guard<std::mutex> lock(lifecycle);auto* r=runtime;runtime=nullptr;delete r;}
+void mod_shutdown() {std::lock_guard<std::mutex> lock(lifecycle);auto* r=runtime;runtime=nullptr;delete r;mod::setFastTimers(false);}
 const char* mod_last_error() {
     thread_local std::string copy;
     std::lock_guard<std::mutex> lock(lifecycle);

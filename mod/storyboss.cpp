@@ -1,4 +1,5 @@
 #include "storyboss.h"
+#include "fast_timers.h"
 #include "ui.h"
 #include <algorithm>
 #include <cmath>
@@ -415,12 +416,13 @@ void StoryBoss::ownerTick(const Local& l,bc::Client& client,uint64_t now){
         return;
     }
     // Simultaneous-start merge: if another owner hosts the same story boss kind and beats us, yield and join them.
-    for(auto it=leftAt_.begin();it!=leftAt_.end();)if(now>=it->second+RejoinQuietMs)it=leftAt_.erase(it);else ++it;
+    const auto& t=mod::activeTimers();
+    for(auto it=leftAt_.begin();it!=leftAt_.end();)if(now>=it->second+t.storyBossRejoinQuietMs)it=leftAt_.erase(it);else ++it;
 #ifndef MUTANT_STORYBOSS_NO_MERGE
     for(auto& o:client.fightOffers(now)){
         if(o.owner==client.id()||o.info.kind!=kind_)continue;
         auto left=leftAt_.find({o.owner,o.info.fight});
-        if(left!=leftAt_.end()&&now<left->second+RejoinQuietMs)continue;
+        if(left!=leftAt_.end()&&now<left->second+t.storyBossRejoinQuietMs)continue;
         if(offerBeatsUs(o,l,client.id())){
             ++counters_.merges;
             log_("STORYBOSS yielding ownership of "+std::string(kindName(kind_))+" to player "+std::to_string(o.owner)+"\n");
@@ -431,7 +433,7 @@ void StoryBoss::ownerTick(const Local& l,bc::Client& client,uint64_t now){
 #endif
     // Active nearest-player hand-off with hysteresis (margin + hold time + cooldown).
 #ifndef MUTANT_STORYBOSS_NO_HANDOFF
-    if(l.bossDistance>=0&&now>=ownedSince_+HandOffCooldownMs){
+    if(l.bossDistance>=0&&now>=ownedSince_+t.storyBossHandOffCooldownMs){
         uint64_t bestId=0;double bestD=1e18;
         for(auto& [id,v]:visitors_){
             if(!v.alive||v.distance<0||now>v.lastHeardAt+VisitorFreshMs)continue;
@@ -439,7 +441,7 @@ void StoryBoss::ownerTick(const Local& l,bc::Client& client,uint64_t now){
         }
 #ifndef MUTANT_STORYBOSS_HANDOFF_FLAP
         const bool nearer=bestId!=0&&(bestD+HandOffMarginMetres<l.bossDistance);
-        const uint64_t hold=HandOffHoldMs;
+        const uint64_t hold=t.storyBossHandOffHoldMs;
 #else
         const bool nearer=bestId!=0&&(bestD<l.bossDistance);
         const uint64_t hold=0;
@@ -509,8 +511,9 @@ void StoryBoss::visitorTick(const Local& l,bc::Client& client,uint64_t now){
 
 void StoryBoss::idleTick(const Local& l,bc::Client& client,uint64_t now){
     if(l.dead||!client.online())return;
+    const uint64_t rejoinQuietMs=mod::activeTimers().storyBossRejoinQuietMs;
     // Prune expired quiet entries.
-    for(auto it=leftAt_.begin();it!=leftAt_.end();)if(now>=it->second+RejoinQuietMs)it=leftAt_.erase(it);else ++it;
+    for(auto it=leftAt_.begin();it!=leftAt_.end();)if(now>=it->second+rejoinQuietMs)it=leftAt_.erase(it);else ++it;
     if(handOffTarget_&&now>handOffTargetUntil_)handOffTarget_=0;
 
     if(becomeOwnerNow_){
@@ -528,7 +531,7 @@ void StoryBoss::idleTick(const Local& l,bc::Client& client,uint64_t now){
         if(!bc::storyBossFightKind(o.info.kind))continue;
 #endif
         auto left=leftAt_.find({o.owner,o.info.fight});
-        if(left!=leftAt_.end()&&now<left->second+RejoinQuietMs)continue;
+        if(left!=leftAt_.end()&&now<left->second+rejoinQuietMs)continue;
         if(handOffTarget_&&o.owner==handOffTarget_){best=&o;break;}
         if(!best||o.visitors>best->visitors||(o.visitors==best->visitors&&o.owner<best->owner))best=&o;
     }

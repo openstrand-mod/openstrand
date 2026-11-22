@@ -1,4 +1,5 @@
 #include "colours.h"
+#include "fast_timers.h"
 #include "../world/json.h"
 #include <chrono>
 namespace mod::colours {
@@ -39,7 +40,8 @@ void Link::run(){
     std::unique_lock<std::mutex> g(lock_);
     while(!stop_){g.unlock();Result r;try{r=fetch_();}catch(const std::exception&){}auto next=r.status==200?parse(r.body):std::nullopt;g.lock();
         if(next)roster_=std::move(*next);else if(r.status==401||r.status==403)roster_.clear();
-        wake_.wait_for(g,std::chrono::milliseconds(next?5000:15000),[this]{return stop_;});
+        const auto& t=mod::activeTimers();
+        wake_.wait_for(g,std::chrono::milliseconds(next?t.coloursPollMs:t.coloursBackoffMs),[this]{return stop_;});
     }
 }
 }

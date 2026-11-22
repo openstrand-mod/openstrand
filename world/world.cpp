@@ -288,7 +288,7 @@ Reply World::playerColours(const std::string& token,int64_t now){
 #else
     (void)token;
 #endif
-    return Reply{200,colours::roster(players_,spots_,now,MapFreshSeconds).dump()};
+    return Reply{200,colours::roster(players_,spots_,now,MapFreshSeconds,timers().coloursWaitMs).dump()};
 }
 Reply World::noticeTokenRefused(){return refuse(403,"notice-token","the notice token is unknown or expired: start the game from the launcher again");}
 const World::Player* World::chatPlayer(const std::string& token,int64_t now){
@@ -316,13 +316,13 @@ Reply World::boardCall(const std::string& token,const std::string& method,const 
 #endif
     if(method=="POST"){
         if(!on)return refuse(403,"board-off","the delivery board is off on this server");
-        try{if(!board_.put(p->id,p->name,json::parse(body),now))return refuse(429,"board-rate","wait ten seconds between board changes");}
+        try{if(!board_.put(p->id,p->name,json::parse(body),now,timers().boardPutCooldownSeconds))return refuse(429,"board-rate","wait ten seconds between board changes");}
         catch(const std::exception&){return refuse(400,"board-body","invalid delivery summary");}
         return ok(Value::object());
     }
     board_.prune(now);board_.touch(p->id,now);
     for(auto& pair:players_)if(pair.second.banned)board_.erase(pair.second.id);
-    Value out=Value::object();out.set("format",1);out.set("on",on);out.set("wait_ms",board::WaitMs);out.set("self",p->id);
+    Value out=Value::object();out.set("format",1);out.set("on",on);out.set("wait_ms",timers().boardWaitMs);out.set("self",p->id);
     out.set("players",on?board_.read(now):Value::array());return ok(out);
 }
 Reply World::chatRead(const std::string& token,const std::string& since,int64_t now){
@@ -340,9 +340,9 @@ Reply World::chatRead(const std::string& token,const std::string& since,int64_t 
             Value v=Value::object();v.set("n",int64_t(l.n));v.set("name",l.name);v.set("text",l.text);v.set("colour",int64_t(l.colour));lines.push(v);++given;}}
     out.set("next",int64_t(next));out.set("lines",lines);
 #ifndef MUTANT_CHAT_WAIT
-    out.set("wait_ms",std::min(ChatWaitMaxMs,std::max(ChatWaitMinMs,int64_t(online_.size())*10)));
+    out.set("wait_ms",std::min(timers().chatWaitMaxMs,std::max(timers().chatWaitMinMs,int64_t(online_.size())*10)));
 #else
-    out.set("wait_ms",ChatWaitMinMs);
+    out.set("wait_ms",timers().chatWaitMinMs);
 #endif
     Reply r;r.body=out.dump();return r;
 }
@@ -360,7 +360,7 @@ Reply World::chatSay(const std::string& token,const std::string& body,int64_t no
 #ifndef MUTANT_CHAT_TEXT
     if(text.empty()||text.size()>ChatMaxBytes||!utf8Text(text)||chars(text)>ChatMaxChars)return refuse(400,"chat-text","a line of 1 to 160 characters, without control characters");
 #endif
-    auto& times=chatTimes_[p->id];while(!times.empty()&&now-times.front()>=ChatWindowSeconds)times.pop_front();
+    auto& times=chatTimes_[p->id];while(!times.empty()&&now-times.front()>=timers().chatWindowSeconds)times.pop_front();
 #ifndef MUTANT_CHAT_RATE
     if(times.size()>=ChatPerWindow)return refuse(429,"chat-rate","too many lines: wait a moment");
 #endif

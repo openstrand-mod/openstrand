@@ -1,4 +1,5 @@
 #include "parked.h"
+#include "fast_timers.h"
 #include "../world/json.h"
 #include "discovery.h"
 #include "ride.h"
@@ -14,7 +15,8 @@ Answer parse(const std::string& text){
         auto d=json::parse(text);
         if(d.get("format").integer()!=1||!d.get("version").isString())return a;
         a.version=d.get("version").string();a.full=d.get("full").boolean();a.on=d.get("on").boolean(true);a.more=d.get("more").boolean();
-        a.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(),int64_t(WaitMinMs),int64_t(WaitMaxMs)));
+        const auto& t=mod::activeTimers();
+        a.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(),int64_t(t.parkedWaitMinMs),int64_t(t.parkedWaitMaxMs)));
         for(auto& v:d.get("vehicles").items()){
             Vehicle k;k.id=v.get("id").string();const int64_t kind=v.get("kind").integer();
             const int64_t variant=v.get("variant").integer(),paint=v.get("paint").integer();
@@ -34,7 +36,8 @@ Answer parse(const std::string& text){
 }
 uint64_t delayAfter(const Answer& a,unsigned& failures){
     if(a.read){failures=0;return a.waitMs;}
-    failures=std::min(failures+1,6u);return std::min<uint64_t>(FailWaitMs<<(failures-1),WaitMaxMs);
+    const auto& t=mod::activeTimers();
+    failures=std::min(failures+1,6u);return std::min<uint64_t>(t.parkedFailWaitMs<<(failures-1),t.parkedWaitMaxMs);
 }
 std::string body(const Say& s){
     json::Value v=json::Value::object();
@@ -97,7 +100,7 @@ Step Plan::step(const Seen& s,uint64_t now){
         auto& o=it->second;const auto at=s.own.find(it->first);
         if(at==s.own.end()&&it->first!=riding_){it=own_.erase(it);continue;}
 #ifndef MUTANT_PARKED_AT_ONCE
-        const bool long_enough=o.outSince&&now>=o.outSince+ParkAfterMs;
+        const bool long_enough=o.outSince&&now>=o.outSince+mod::activeTimers().parkedParkAfterMs;
 #else
         const bool long_enough=o.outSince!=0;
 #endif
@@ -116,7 +119,7 @@ Step Plan::step(const Seen& s,uint64_t now){
         if(c!=s.copies.end()&&c->second.actor){m.actor=c->second.actor;m.entity=c->second.entity;++it;continue;}
         if(m.actor){out.notes.push_back("PARKED the copy of "+it->first+" is gone from the game (destroyed or released by it): not made again");
             givenUp_.insert(it->first);it=made_.erase(it);continue;}
-        if(now<m.askedAt+AppearMs){++it;continue;}
+        if(now<m.askedAt+mod::activeTimers().parkedAppearMs){++it;continue;}
         auto l=listed_.find(it->first);
 #ifndef MUTANT_PARKED_RETRY_FOREVER
         const bool again=m.tries<TriesPerVehicle;

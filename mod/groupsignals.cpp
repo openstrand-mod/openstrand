@@ -1,4 +1,5 @@
 #include "groupsignals.h"
+#include "fast_timers.h"
 #include "testmode.h"
 #include <algorithm>
 #include <cmath>
@@ -108,8 +109,9 @@ Step Watch::tick(uint64_t now,uint64_t self,const std::vector<Seen>& seen){
             p.caught=caught;
         }
         if(calling&&!p.calling){
+            const auto& t=mod::activeTimers();
 #ifndef MUTANT_GROUPSIGNALS_CALL_GAP
-            const bool lineDue=!p.called||now-p.lastCall>=CallGapMs;
+            const bool lineDue=!p.called||now-p.lastCall>=t.groupSignalsCallGapMs;
 #else
             const bool lineDue=true;
 #endif
@@ -119,7 +121,7 @@ Step Watch::tick(uint64_t now,uint64_t self,const std::vector<Seen>& seen){
 #else
             const bool inReach=true;
 #endif
-            if(inReach&&(!p.voiced||now-p.lastVoice>=VoiceGapMs)&&room(voices_,VoicesPerMinute,now)){p.voiced=true;p.lastVoice=now;out.voices.push_back(s.id);}
+            if(inReach&&(!p.voiced||now-p.lastVoice>=t.groupSignalsVoiceGapMs)&&room(voices_,VoicesPerMinute,now)){p.voiced=true;p.lastVoice=now;out.voices.push_back(s.id);}
         }
         p.calling=calling;
     }

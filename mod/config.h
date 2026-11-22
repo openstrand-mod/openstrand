@@ -166,6 +166,7 @@ struct Config {
     unsigned maxLogMb=200;
     std::string shareEnvironment="off"; // "host": the host's time and rain; "rain": its rain only (weather.h)
     TestMode testMode;                  // off unless the config has a test_mode object (game provider and game_thread)
+    bool testFastTimers=false;          // TEST-ONLY (docs/FAST-TIMERS.md): off by default; refused in release/player builds
     discovery::Options discoveryOptions;
 };
 // Deliberately small strict flat JSON schema, at most ConfigMax bytes. No paths from JSON are used for writes.

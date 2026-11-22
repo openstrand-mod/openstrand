@@ -13,6 +13,7 @@
 #include <unistd.h>
 #endif
 #include "strand_notices.h"
+#include "fast_timers.h"
 #include "nametag.h"
 #include "../world/json.h"
 #include <algorithm>
@@ -125,12 +126,13 @@ uint64_t delayAfter(int status,bool good,unsigned& failures){
 #ifndef MUTANT_STRAND_STOP
     if(status==401||status==403)return 0;   // the token is refused: a new one comes only with a new start from the launcher
 #endif
-    if(status==200&&good){failures=0;return PollMs;}
+    const auto& t=mod::activeTimers();
+    if(status==200&&good){failures=0;return t.strandPollMs;}
     if(failures<16)++failures;
 #ifndef MUTANT_STRAND_BACKOFF
-    return std::min<uint64_t>(BackoffMs,PollMs<<std::min(failures,3u));
+    return std::min<uint64_t>(t.strandBackoffMs,t.strandPollMs<<std::min(failures,3u));
 #else
-    return PollMs;
+    return t.strandPollMs;
 #endif
 }
 #ifdef _WIN32

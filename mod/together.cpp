@@ -1,4 +1,5 @@
 #include "together.h"
+#include "fast_timers.h"
 #include "nametag.h"
 #include "../world/json.h"
 #include <algorithm>
@@ -78,7 +79,8 @@ Read parseRead(const std::string& text){
         auto d=json::parse(text);
         if(d.get("format").integer()!=1||!d.get("version").isString())return r;
         r.version=d.get("version").string();r.on=d.get("on").boolean(true);r.known=d.get("known").boolean(true);r.full=d.get("full").boolean();
-        r.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(),int64_t(WaitMinMs),int64_t(WaitMaxMs)));
+        const auto& t=mod::activeTimers();
+        r.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(),int64_t(t.togetherWaitMinMs),int64_t(t.togetherWaitMaxMs)));
         for(auto& c:d.get("credits").items()){
             Credit k;k.id=c.get("id").string();k.from=c.get("from").string();k.order=c.get("order").integer();k.number=c.get("number").integer();
             k.cases=c.get("cases").integer();k.likes=c.get("likes").integer();k.age=c.get("age").integer();k.premium=c.get("premium").boolean();
@@ -161,7 +163,8 @@ void Courier::run(){
             Result r;try{r=get_(since);}catch(const std::exception&){r=Result{};}
             Read a;if(r.status==200)a=parseRead(r.body);
             uint64_t wait=a.waitMs;
-            if(a.read)failures=0;else{failures=std::min(failures+1,6u);wait=std::min<uint64_t>(FailWaitMs<<(failures-1),WaitMaxMs);}
+            const auto& t=mod::activeTimers();
+            if(a.read)failures=0;else{failures=std::min(failures+1,6u);wait=std::min<uint64_t>(t.togetherFailWaitMs<<(failures-1),t.togetherWaitMaxMs);}
             g.lock();
             if(a.read){if(reads_.size()>=16){reads_.clear();since.clear();}else{since=a.version;reads_.push_back(std::move(a));}}
             next=std::chrono::steady_clock::now()+std::chrono::milliseconds(wait);}

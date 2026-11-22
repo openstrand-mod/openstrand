@@ -1,4 +1,5 @@
 #include "groupmarkers.h"
+#include "fast_timers.h"
 #include "serverinfo.h"
 #include "../world/json.h"
 #include <algorithm>
@@ -38,15 +39,16 @@ std::string body(const std::vector<Pin>& pins){
     json::Value d=json::Value::object();d.set("pins",list);return d.dump();
 }
 std::optional<std::string> Outbox::due(const std::vector<Pin>& pins,uint64_t now){
+    const auto& t=mod::activeTimers();
     if(said_&&pins==last_){
 #ifndef MUTANT_GROUPMARKERS_REFRESH
-        if(now<at_+RefreshMs)return std::nullopt;
+        if(now<at_+t.groupMarkersRefreshMs)return std::nullopt;
 #else
         return std::nullopt;
 #endif
     }else if(said_){
 #ifndef MUTANT_GROUPMARKERS_GAP
-        if(now<at_+GapMs)return std::nullopt;
+        if(now<at_+t.groupMarkersGapMs)return std::nullopt;
 #endif
     }
     said_=true;last_=pins;at_=now;return body(pins);
@@ -114,12 +116,15 @@ void Link::run(){
     std::unique_lock<std::mutex> g(lock_);
     while(!stop_){
         const auto now=Clock::now();
+        const auto& t=mod::activeTimers();
+        const uint64_t readMs=readMs_==ReadMs?t.groupMarkersReadMs:readMs_;
+        const uint64_t failMs=failMs_==FailMs?t.groupMarkersFailMs:failMs_;
         if(pending_&&now>=nextPost){
             std::string body=*pending_;g.unlock();
             Result r;try{r=post_(body);}catch(const std::exception&){r=Result{};}
             g.lock();++counters_.posts;counters_.lastStatus=r.status;
             if(r.status==200){if(pending_&&*pending_==body)pending_.reset();}
-            else{++counters_.refused;nextPost=Clock::now()+std::chrono::milliseconds(failMs_);}   // kept, unless a newer set replaces it
+            else{++counters_.refused;nextPost=Clock::now()+std::chrono::milliseconds(failMs);}   // kept, unless a newer set replaces it
             continue;}
         if(now>=nextRead){
             g.unlock();
@@ -134,7 +139,7 @@ void Link::run(){
             if(a.read&&a.on){
 #endif
                 counters_.on=a.read&&a.on;counters_.shown=unsigned(v.size());counters_.players=unsigned(a.on?a.players.size():0);board_.publish(v);}
-            const uint64_t wait=a.read?std::max(readMs_,std::min(a.waitMs,MaxWaitMs)):failMs_;
+            const uint64_t wait=a.read?std::max(readMs,std::min(a.waitMs,t.groupMarkersMaxWaitMs)):failMs;
             nextRead=Clock::now()+std::chrono::milliseconds(wait);
             continue;}
         auto until=nextRead;if(pending_&&nextPost<until)until=nextPost;

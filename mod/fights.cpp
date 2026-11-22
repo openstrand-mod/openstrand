@@ -1,4 +1,5 @@
 #include "fights.h"
+#include "fast_timers.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -151,7 +152,7 @@ void Fights::visit(const Local& l,bc::Client& client,uint64_t now){
     if(!settings_.join||copy_||!l.available||l.dead||l.boss)return;
     const bc::Offer* best=nullptr;double bestD=0;auto offers=client.fightOffers(now);
     for(auto& o:offers){
-        auto left=leftAt_.find({o.owner,o.info.fight});if(left!=leftAt_.end()&&now<left->second+RejoinQuietMs)continue;
+        auto left=leftAt_.find({o.owner,o.info.fight});if(left!=leftAt_.end()&&now<left->second+mod::activeTimers().fightsRejoinQuietMs)continue;
         if(o.info.kind!=Catcher)continue;
         double d=0;for(unsigned i=0;i<3;++i)d+=(o.info.place[i]-l.at[i])*(o.info.place[i]-l.at[i]);
         if(!best||d<bestD){best=&o;bestD=d;}}
@@ -289,14 +290,14 @@ void Fights::observeVisit(const Local& l,bc::Client& client,uint64_t now){
     if(l.caught&&!caught_&&mine_.caught<0xffff)++mine_.caught;
     caught_=l.caught;
     bool changed=!sentOnce_||!(mine_==sent_);
-    if((changed&&now>=reportAt_+ReportEveryMs)||now>=reportAt_+ReportAgainMs){
+    if((changed&&now>=reportAt_+ReportEveryMs)||now>=reportAt_+mod::activeTimers().fightsReportAgainMs){
         if(client.postFight(encode(mine_))){sent_=mine_;sentOnce_=true;reportAt_=now;++counters_.reports;}}
 }
 void Fights::release(bc::Client& client,uint64_t now,const char* why,bool tellServer){
     if(role_!=Role::Visitor)return;
     if(tellServer)client.leaveFight();
     leftAt_[{owner_,fight_}]=now;
-    for(auto it=leftAt_.begin();it!=leftAt_.end();)if(now>=it->second+RejoinQuietMs)it=leftAt_.erase(it);else ++it;
+    for(auto it=leftAt_.begin();it!=leftAt_.end();)if(now>=it->second+mod::activeTimers().fightsRejoinQuietMs)it=leftAt_.erase(it);else ++it;
 #ifdef MUTANT_FIGHT_GONE_CLEARS
     if(copy_&&!commanded_){api_.command(1);++counters_.commands;}
 #endif

@@ -1,4 +1,5 @@
 #include "environment.h"
+#include "fast_timers.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -108,7 +109,7 @@ std::string Sync::tick(const Input& in) {
 #endif
     if(!in.host)return {};
 #ifndef MUTANT_ENV_RATE
-    if(applied_&&(in.nowMs<last_||in.nowMs-last_<PeriodMs))return {};
+    if(applied_&&(in.nowMs<last_||in.nowMs-last_<mod::activeTimers().environmentPeriodMs))return {};
 #endif
     if(in.host->timeOfDayMs>=ds::EnvironmentDayMs)return "ENVIRONMENT refused: host time out of range\n";
     auto local=reader_.read(in.gamePosition);

@@ -1,4 +1,5 @@
 #include "groupscan.h"
+#include "fast_timers.h"
 #include "nametag.h"
 #include "signals.h"
 #include <algorithm>
@@ -74,7 +75,7 @@ std::optional<Pending> Sender::observe(uint64_t now,const std::optional<uint32_t
     if(!pending_)return std::nullopt;
 #endif
 #ifndef MUTANT_GROUPSCAN_GAP
-    if(sent_&&now<sentAt_+SendGapMs)return std::nullopt;   // waits until the gap is over
+    if(sent_&&now<sentAt_+mod::activeTimers().groupScanSendGapMs)return std::nullopt;   // waits until the gap is over
 #endif
     auto p=*pending_;pending_.reset();sent_=true;sentAt_=now;return p;
 }

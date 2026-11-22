@@ -72,7 +72,7 @@ Reply World::travelCall(const std::string& token,const std::string& method,const
 #ifndef MUTANT_TRAVEL_COOLDOWN
                 auto next=travelNext_.find(me);if(next!=travelNext_.end()&&now<next->second)return fail(429,"Travel is cooling down.");
 #endif
-                travelNext_[me]=now+policy_.travelCooldown;
+                travelNext_[me]=now+(fastTimers_?std::min(policy_.travelCooldown,timers().travelCooldownCapSeconds):policy_.travelCooldown);
                 auto& meSpot=spots_.at(me);
                 const std::string whoName=!who->name.empty()?who->name:!meSpot.name.empty()?meSpot.name:std::string("Porter");
                 auto& news=travelNews_[target];if(news.size()==4)news.pop_front();news.push_back(whoName+" is travelling to you.");
