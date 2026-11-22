@@ -266,8 +266,8 @@ int main(){
         CHECK(cmd("catcherkept").verb==Verb::CatcherKept);
         c=cmd("catcherfar 10 -20 30 2");CHECK(c.verb==Verb::CatcherFar&&c.hasAt&&c.at[1]==-20&&c.type==2);CHECK(cmd("catcherfar 1 2 3").type==AnyType);
         CHECK(cmd("catcherfar_drop").mode==0&&cmd("catcherfar_drop 1").mode==1&&cmd("catcherfar_drop").verb==Verb::CatcherFarDrop);
-        CHECK(cmd("catcherfar 1 2 3 8 1").mode==1&&cmd("catcherfar 1 2 3 1").mode==0);
-        for(const char* bad:{"catcherkeep 5","catcherkeep 1 2","catcherkept 1","catcherfar 1 2","catcherfar 1 2 3 6","catcherfar_drop 2","catcherfar nan 1 2","catcherfar 1 2 3 8 2","catcherfar 1 2 3 8 1 1"})
+        CHECK(cmd("catcherfar 1 2 3 8 1").mode==1&&cmd("catcherfar 1 2 3 1").mode==0&&cmd("catcherfar 1 2 3 3 2").mode==2);
+        for(const char* bad:{"catcherkeep 5","catcherkeep 1 2","catcherkept 1","catcherfar 1 2","catcherfar 1 2 3 6","catcherfar_drop 2","catcherfar nan 1 2","catcherfar 1 2 3 8 3","catcherfar 1 2 3 8 1 1"})
             CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));}
     {   // catcherkeep: the nearest loaded territory of the type, one reference on it and on its unit resource, once.
         World w;objects(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto api=f.api(w,o);FarState st;
@@ -329,6 +329,13 @@ int main(){
         CHECK(catcherFarDrop(s,Image,cmd("catcherfar_drop 1"),farApi,st,log())&&!f.released&&st.kept.empty());
         // Nothing kept, or none of the type: refused.
         FarState none;r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12"),k.api(w),farApi,none,log());CHECK(r.refused.find("catcherkeep")!=std::string::npos);}
+    {   // sf4: a whale or titan territory away from its arena is refused even with a stand-in (unlisted at once); 2 tries.
+        World w;objects(w);w.put<uint8_t>(R1+ResourceCatcherType,3);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto farApi=f.api(w,o);FarState st;
+        catcherKeep(s,Image,cmd("catcherkeep 3"),Vec3{1100,2000,50},st,farApi,log());unload(w);CHECK(st.kept.size()==1&&st.kept[0].type==3);
+        Calls k;auto r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12 3 1"),k.api(w),farApi,st,log());
+        CHECK(r.refused.find("titan")!=std::string::npos&&k.centreAtCall.empty()&&f.unlists==1&&!listings(s,Image,T1)&&!f.standIns&&!st.borrowed.active);
+        Calls t;r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12 3 2"),t.api(w),farApi,st,log());
+        CHECK(r.refused.empty()&&t.centreAtCall.size()==1&&f.standIns==1&&st.borrowed.active);}
     {   // Still listed (its BT area loaded): borrowed without listing, and the drop does not unlist what the game listed.
         World w;objects(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto farApi=f.api(w,o);FarState st;
         catcherKeep(s,Image,cmd("catcherkeep"),Vec3{1100,2000,50},st,farApi,log());

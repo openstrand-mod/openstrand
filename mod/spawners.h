@@ -37,6 +37,8 @@
 //                                scene record (T+0x1e0) is null (its BT area gone; the game's pick reads it: live sf1 crash)
 //                                is refused and unlisted at once, unless S is 1: then a mod-owned stand-in record (the
 //                                point, the territory's radius) is set there while it is listed, null again at the drop.
+//                                A whale or titan territory there is refused unless S is 2 (live sf4: the fight began,
+//                                then the game crashed in their own components, whose data went with the arena's file).
 //   catcherfar_drop [0|1]        after the fight (catcherat_end 1 or 101, then no active record): the territory back to its
 //                                own centre and, when catcherfar listed it, unlisted the game's way (0x2a270c0, which also
 //                                takes its catcher unit away); 1 also gives the kept references back.
@@ -106,7 +108,7 @@ struct Command {
     Vec3 at{};bool hasAt=false;   // catcherat*, mulereinforce with X Y Z
     uint8_t type=AnyType;          // catcherat*
     uint32_t count=0;              // mulereinforce N
-    uint32_t mode=0;               // catcherat_end 0|1|4|101|104, mulerelease 0|1, catcherfar_drop 0|1, catcherfar's S 0|1
+    uint32_t mode=0;               // catcherat_end 0|1|4|101|104, mulerelease 0|1, catcherfar_drop 0|1, catcherfar's S 0|1|2
 };
 // "VERB ARGS.. STAMP" as the lab command files carry it; nothing when the verb is not one of these or a value is out
 // of range (N 1..MaxMules, type 0..4 or 8, catcherat_end 0|1|4, mulerelease 0|1, catcherfar_drop 0|1, coordinates finite and within

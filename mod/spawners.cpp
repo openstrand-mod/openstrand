@@ -66,7 +66,7 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         if(w.size()<3||w.size()>5)return std::nullopt;
         if(!position(0))return std::nullopt;
         if(w.size()>=4){auto t=whole(w[3],255);if(!t||!typeOk(*t))return std::nullopt;c.type=uint8_t(*t);}
-        if(w.size()==5){auto m=whole(w[4],1);if(!m)return std::nullopt;c.mode=*m;}
+        if(w.size()==5){auto m=whole(w[4],2);if(!m)return std::nullopt;c.mode=*m;}
         return c;}
     if(verb==CatcherKeep){
         c.verb=Verb::CatcherKeep;if(w.size()>1)return std::nullopt;
@@ -417,7 +417,16 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
         log("SPAWN territory scene record back to null\n");}};
 #ifndef MUTANT_SPAWNERS_FAR_SCENE
     if(!scene){
-        if(c.mode!=1){unlist();return refuse("the territory's scene record (T+0x1e0) is null (its BT area is gone) and the game's pick 0x29fb820 would read it "
+        // sf4: a titan (3) or whale (2) territory away from its arena started a fight, then the game crashed in its own
+        // code: the titan's damage component (DSCatcherTitanDamageComponent, MsgDsNotify 0x2a301f0 -> 0x29be0f0 reading a
+        // null difficulty-parameter resource at +0x48) and the whale's strand-object controller (MsgEntityUpdate 0x2ac6880
+        // reading +0x2c of a null resource at *(component+0xd8)+0x28). Their entity data comes from the arena's file, gone
+        // here. Refused unless S is 2 (lab: try anyway).
+#ifndef MUTANT_SPAWNERS_FAR_BOSS
+        if((k->type==2||k->type==3)&&c.mode!=2){unlist();return refuse(std::string("a ")+typeName(k->type)+" away from its arena: its entity data went with the arena's file "
+                                             "(live sf4: the game crashed in the "+(k->type==3?"titan's damage component":"whale's strand-object controller")+" after the fight began); catcherfar X Y Z T 2 tries anyway");}
+#endif
+        if(c.mode==0){unlist();return refuse("the territory's scene record (T+0x1e0) is null (its BT area is gone) and the game's pick 0x29fb820 would read it "
                                              "(live sf1: crash at 0x29fb885); catcherfar X Y Z T 1 sets a stand-in record while it is listed");}
         const uint64_t record=farApi.standIn(c.at,k->radius);
         if(!record){unlist();return refuse("no stand-in scene record");}

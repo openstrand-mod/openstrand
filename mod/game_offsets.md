@@ -9158,3 +9158,15 @@ what `catcherkeep` / `catcherfar` / `catcherfar_drop` (spawners.h) do instead.
   writer was not found. `catcherfar` now refuses such a territory (and unlists it at once) unless asked for a stand-in
   record (`catcherfar X Y Z T 1`); `catcherkeep` and `catcherkept` log the record (address, vtable, place, radius) so the
   next run shows what it is.
+- **Live sf3/sf4 (2026-11-23, laptop):** sf3: a kept quad territory listed again 1 km from its BT area with the stand-in
+  record, picked by the game's request, the fight at the point, `catcherat_end 101` took its sphere out, the drop put
+  everything back, no fault. sf4 (titan and whale kept in their replay arenas, then far away with a stand-in): the
+  request picked the kept territory and returned actor `0xe001` (the titan's actor read at 0,0,0, the whale's not readable
+  yet), then the game crashed in its own code. Titan: `DSCatcherTitanDamageComponent`'s `MsgDsNotify` handler `0x2a301f0`
+  (message table `0x4c03a60`) calls `0x29be0f0(r)` with `r = *(message part+0x18)` null; `0x29be0f0` picks one of `r+0x40..
+  +0x58` by `0x2e1ef10` (a difficulty-like level): read of 0x48. Whale: `DSStrandObjectControllerComponent`'s
+  `MsgEntityUpdate` handler `0x2ac6880` (table `0x4c0bdc0`) reads `*(*(component+0xd8)+0x28)+0x2c`/`+0x20`/`+0x24` with
+  the `+0x28` reference null. Both are parameter resources of the boss entities that came with the arena's file; the
+  unit resource kept alive does not keep them (its `DefaultSpecificData` at `R+0x38` is a streaming reference, which does
+  not hold the file). `catcherfar` now refuses a whale or titan territory whose scene record is null (away from its
+  arena) unless `S` is 2.
