@@ -22,7 +22,7 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
     cleanupTraps("another job was loaded");spawns_.clear();
     digest32_=jobs::digest32(*j);digestHex_=jobs::digestHex(*j);
     runner_=std::make_unique<jobs::Runner>(*j,self_,m);gate_=jobaction::Gate();marks_.clear();joiners_.clear();countdown_=route::Countdown();
-    posted_.clear();refused_.clear();left_=false;askedAt_=0;lastState_=jobs::State::Loaded;
+    posted_.clear();refused_.clear();left_=false;askedAt_=0;lastState_=jobs::State::Loaded;own_.clear();verdict_.clear();
     say(j->name+" loaded ("+(m==jobs::Mode::Coop?"convoy":"race")+", "+std::to_string(j->stages.size())+(j->stages.size()==1?" stage":" stages")+"). Go to its start.");
     log_.push_back("JOB loaded "+clean(j->id)+" v"+std::to_string(j->version)+" digest "+digestHex_+" tier "+jobs::tierName(jobs::tier(*j))+"\n");
     return true;
@@ -30,7 +30,7 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
 void Glue::abandon(const std::string& why,uint64_t){
     if(!runner_){return;}jobs::Out o;runner_->abandon(why,o);cleanupTraps(why.empty()?std::string("abandoned"):why);
     for(auto& n:o.notes)say(n.text,n.warning);
-    for(auto& e:o.send)queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});
+    for(auto& e:o.send){queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});if(own_.size()<4096)own_.push_back({e,runner_->elapsed()});}
 }
 std::string Glue::go(uint64_t now,bool online){
     if(!runner_)return "no job loaded";
@@ -63,7 +63,7 @@ void Glue::signal(const SignalIn& n,uint64_t now){
 }
 void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now){
     for(auto& n:o.notes)say(n.text,n.warning);
-    for(auto& e:o.send){++eventsOut_;queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});}
+    for(auto& e:o.send){++eventsOut_;queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});if(own_.size()<4096)own_.push_back({e,runner_->elapsed()});}
     for(auto& d:o.actions){
         if(d.action.kind==jobs::ActionKind::Marker){marks_.push_back({d.action.at,now+uint64_t(d.action.seconds)*1000,runner_->job().triggers[d.trigger].id});continue;}
         const std::string what=std::string(jobs::actionName(d.action.kind))+(d.remote?" (from the convoy)":"");
@@ -129,6 +129,11 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
     if(st!=lastState_){log_.push_back(std::string("JOB state ")+jobs::stateName(lastState_)+" -> "+jobs::stateName(st)+"\n");lastState_=st;}
     marks_.erase(std::remove_if(marks_.begin(),marks_.end(),[&](const Mark& m){return now>=m.until;}),marks_.end());
 }
+std::string Glue::trackText() const {
+    if(!runner_||runner_->track().empty())return {};
+    jobs::Track k;k.digest32=digest32_;k.claimedMs=runner_->result();k.points=runner_->track();
+    try{return jobs::encodeTrack(k,runner_->job().start.at);}catch(const std::exception&){return {};}
+}
 std::vector<Mark> Glue::marks(uint64_t now) const {
     std::vector<Mark> v;if(!runner_)return v;
     const auto st=runner_->state();
@@ -149,8 +154,8 @@ std::string Glue::telop(const jobs::Point& here,uint64_t) const {
         for(auto& x:j.restrictions)if(x.rule==jobs::Rule::TimeLimit)a+=" (limit "+route::clock(uint64_t(x.seconds)*1000)+")";
         if(r.penalty())a+=" +"+route::clock(r.penalty());}
     std::string b;
-    if(st==jobs::State::Finished)b="Finished";
-    else if(st==jobs::State::Failed)b="Failed: "+r.reason();
+    if(st==jobs::State::Finished)b="Finished"+(verdict_.empty()?std::string():": "+verdict_);
+    else if(st==jobs::State::Failed)b="Failed: "+r.reason()+(verdict_.empty()?std::string():" ("+verdict_+")");
     else b=r.objectiveLine(here);
     std::string c=r.mode()==jobs::Mode::Coop?"Convoy":"Race";
     if(r.mode()==jobs::Mode::Coop&&r.team())c+=" of "+std::to_string(r.convoy().active().size());
@@ -171,7 +176,7 @@ std::string Glue::statusJson() const {
     auto list=[&](const std::vector<std::string>& v){std::string s="[";for(size_t i=0;i<v.size();++i)s+=std::string(i?",":"")+"\""+clean(v[i])+"\"";return s+"]";};
     o+=",\"fired\":"+list(r.firedIds())+",\"posted\":"+list(posted_)+",\"refused\":"+list(refused_);
     std::vector<std::string> cps;for(unsigned c=0;c<j.checkpoints.size();++c)if(r.convoy().reachedAny(c)||r.convoy().reached(c,self_))cps.push_back(j.checkpoints[c].id);
-    o+=",\"reached\":"+list(cps)+"}";
+    o+=",\"reached\":"+list(cps)+",\"verdict\":\""+clean(verdict_)+"\"}";
     return o;
 }
 }

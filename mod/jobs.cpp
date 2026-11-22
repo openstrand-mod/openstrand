@@ -752,6 +752,7 @@ bool Runner::objectiveDone(unsigned si,unsigned oi) const {
 }
 void Runner::objectives(const Sample& s,Out& out){
     if(stage_>=job_.stages.size())return;
+    if(trust_&&mode_==Mode::Coop)return;   // the server's replay of one convoy member: the others' part is not in his track
     // Another member finished stages: this game follows.
     while(mode_==Mode::Coop&&convoy_.stagesDone()>stage_&&stage_<job_.stages.size()){
         ++stage_;stageMs_=s.ms;std::fill(holdSince_.begin(),holdSince_.end(),0);std::fill(surviveSince_.begin(),surviveSince_.end(),0);
@@ -974,6 +975,13 @@ std::string verify(const Job& j,const Track& t,Mode m,bool together){
         r.feed(s,out);
         if(r.state()==State::Failed)return "the replay failed: "+r.reason();
         if(r.state()==State::Finished)break;}
+    // A convoy member's track: the convoy's objectives are not all in it (the others reached what he did not), so the
+    // replay checks the rules over the whole track and the claimed time against its span from the start.
+    if(m==Mode::Coop){
+        if(r.state()!=State::Running&&r.state()!=State::Suspended)return "the replay does not start";
+        const uint64_t span=t.points.back().ms-(together?t.points.front().ms:std::min<uint64_t>(t.points.back().ms,t.points[1].ms));
+        if(t.claimedMs>span+ClaimSlackMs)return "the claimed time "+route::clock(t.claimedMs)+" is longer than the track's "+route::clock(span);
+        return {};}
     if(r.state()!=State::Finished)return "the replay does not finish";
     const uint64_t replay=r.result();
     if(t.claimedMs+ClaimSlackMs<replay||t.claimedMs>replay+ClaimSlackMs)

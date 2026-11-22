@@ -5,6 +5,9 @@
 #include "jobs.h"
 #include "jobaction.h"
 #include "jobrunner.h"
+#include "jobclient.h"
+#include <chrono>
+#include <thread>
 #include "../world/json.h"
 #include <algorithm>
 #include <cstdio>
@@ -282,6 +285,12 @@ static void replay(){
      Track u{digest32(k),v.ms,v.r.track()};CHECK(verify(k,u,Mode::Race).find("does not finish")!=std::string::npos);}   // Ridge skipped
     CHECK(!mod::jobs::decodeTrack("DJT1-0000",j.start.at,&why));
     {auto u=*back;u.digest32^=1;CHECK(verify(j,u,Mode::Race).find("another job")!=std::string::npos);}
+    // A convoy member's track: only his part (to Ridge and back), the rules over it and its span; not a vehicle, not longer.
+    {Walk v(j,Mode::Coop);v.at(0,0);v.to(20,0);v.to(100,0);v.to(60,0);for(int i=0;i<20;++i)v.at(60,0);
+     Track u{digest32(j),v.ms-1000-2000,v.r.track()};u.points.push_back({v.ms,{60,10,0},false,false});
+     CHECK(verify(j,u,Mode::Coop).empty());
+     auto w=u;w.claimedMs+=10000;CHECK(verify(j,w,Mode::Coop).find("longer than the track")!=std::string::npos);
+     w=u;w.points[5].vehicle=true;CHECK(verify(j,w,Mode::Coop).find("vehicle")!=std::string::npos);}
 }
 static void actions(){
     using namespace mod::jobaction;
@@ -360,8 +369,48 @@ static void traps(){
      g.takePosts();g.abandon("stopped",ms);auto p=texts(g.takePosts());CHECK(has(p,"catcherat_end 101")&&has(p,"mulerelease 0"));}
     {mod::jobrunner::Glue g(1);std::string why;Facts e=f;e.limit=Tier::Weather;CHECK(!g.load(trapJob(),"race",e,&why)&&why.find("tier")!=std::string::npos);}
 }
+
+// The server's side (jobclient.h): its policy over the config; one run's reports (the start with the convoy id, events at
+// most 64 a call and one call a second, again after a 429, the result once with the track); the verdict; the worker.
+static void server(){
+    using namespace mod::jobclient;
+    const std::string listing=R"({"jobs":[{"id":"ab12cd34ef56","version":2,"digest":"00ff","name":"Socket line","tier":"weather","runs":3,"likes":1,"modes":["race"],"traps":[]}],
+        "policy":{"jobs":"everyone","job_actions":"message","job_saves":"off","job_fallback":"off","job_board":"on"}})";
+    auto p=policyOf(listing);CHECK(p&&p->actions==Tier::Message&&!p->saves&&p->board);
+    mod::jobaction::Facts f;f.limit=Tier::Boss;f.saves=true;f.fallback=true;
+    mod::jobclient::apply(p,f);CHECK(f.limit==Tier::Message&&!f.saves&&!f.fallback);
+    mod::jobaction::Facts g;g.limit=Tier::Boss;mod::jobclient::apply(std::nullopt,g);CHECK(g.limit==Tier::Boss);   // not said yet: the config stands
+    {mod::jobaction::Facts h;h.limit=Tier::Boss;mod::jobclient::apply(p,h);mod::jobrunner::Glue glue(1);std::string why;CHECK(!glue.load(example(),"race",h,&why)&&why.find("tier")!=std::string::npos);}
+    CHECK(!policyOf("{}")&&!policyOf("nope"));
+    auto l=listOf(listing);CHECK(l.size()==1&&l[0].id=="ab12cd34ef56"&&l[0].version==2&&l[0].tier=="weather");
+    CHECK(serverId("ab12cd34ef56")&&!serverId("local-12345678")&&!serverId("AB12CD34EF56")&&!serverId("ab12cd34ef5i"));
+    {std::string why;auto j=jobOf(R"({"job":{"format":1,"name":"x"},"digest":"d","paste":"DSJ1-0"})",&why);CHECK(j&&j->job=="{\"format\":1,\"name\":\"x\"}"&&j->digest=="d");CHECK(!jobOf("{}",&why));}
+    // A run: nothing but the start until the server named the run.
+    Reporter r("ab12cd34ef56",2,"00ff","coop",0x123456);
+    for(uint16_t i=1;i<=100;++i){TeamEvent e;e.player=1;e.seq=i;e.kind=i==1?EventKind::Started:EventKind::Checkpoint;e.arg=uint16_t(i%3);r.event(e,i*10);}
+    auto q=r.next(1000);CHECK(q&&q->tag=="run-start"&&q->body.find("\"team\":1193046")!=std::string::npos&&q->body.find("\"mode\":\"coop\"")!=std::string::npos);
+    CHECK(!r.next(1000));   // one call out at a time
+    r.answer(*q,{200,R"({"run":"run-1","server_ms":5})"},1000);CHECK(r.run()=="run-1");
+    q=r.next(1001);CHECK(q&&q->tag=="run-event");
+    auto events=[](const std::string& body){size_t n=0,at=0;while((at=body.find("\"seq\":",at))!=std::string::npos){++n;++at;}return n;};
+    CHECK(q&&events(q->body)==64&&q->body.find("{\"seq\":1,\"kind\":\"started\",\"arg\":1,\"ms\":10}")!=std::string::npos);
+    r.answer(*q,{429,"{\"error\":\"one event call a second\"}"},1001);CHECK(r.queued()==100);   // again later, nothing lost
+    CHECK(!r.next(1500));q=r.next(1001+EventEveryMs);CHECK(q&&events(q->body)==64);r.answer(*q,{200,"{\"ok\":true}"},2101);
+    r.end("finished",15000,"DJT1-ABC");
+    q=r.next(2200);CHECK(q&&q->tag=="run-result"&&events(q->body)==36&&q->body.find("\"track\":\"DJT1-ABC\"")!=std::string::npos&&q->body.find("\"ms\":15000")!=std::string::npos);
+    r.answer(*q,{200,R"({"verdict":"track-only","place":1,"likes":1,"convoy":["Ann","Bob"]})"},4000);
+    CHECK(r.done()&&r.verdict()&&r.verdict()->place==1&&r.verdict()->convoy.size()==2&&text(*r.verdict())=="track-only, place 1, 1 like"&&r.sent()==100);
+    {Reporter s("ab12cd34ef56",1,"00","race",0);auto a=s.next(0);s.answer(*a,{403,"{\"status\":\"403\",\"code\":403,\"message\":\"job above the server settings\"}"},0);CHECK(s.done()&&s.refused().find("403")!=std::string::npos);}
+    {Reporter s("ab12cd34ef56",1,"00","race",0);auto a=s.next(0);s.answer(*a,{200,"{\"run\":\"run-2\"}"},0);s.end("finished",9000,"DJT1-X");a=s.next(5000);
+     s.answer(*a,{403,"{\"status\":\"403\",\"code\":403,\"message\":\"the claimed time does not match the track\"}"},5000);CHECK(s.done()&&s.verdict()->verdict=="refused"&&text(*s.verdict()).find("claimed time")!=std::string::npos);}
+    // The worker: in order, off the caller's thread.
+    {std::vector<std::string> seen;Worker w([&](const Request& x){seen.push_back(x.tag);return Answer{200,"{}"};});
+     w.post({"a","GET","/coop/jobs",""});w.post({"b","GET","/coop/jobs",""});
+     std::vector<std::pair<Request,Answer>> got;for(int i=0;i<200&&got.size()<2;++i){for(auto& x:w.take())got.push_back(x);std::this_thread::sleep_for(std::chrono::milliseconds(5));}
+     CHECK(got.size()==2&&got[0].first.tag=="a"&&got[1].first.tag=="b"&&got[0].second.status==200);}
+}
 int main(){
-    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();
+    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();server();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
     std::puts("jobs tests passed");return 0;
 }

@@ -615,7 +615,20 @@ The mod log has `JOB ...` rows (`JOB result finished|failed|abandoned MS ms`). T
 y 760 while no other caption is up; the next place, the finish and `marker` actions on the HUD's pings set (ids tagged
 `0x4a42`).
 
-**What the mod does not do yet** (left for the integration with the server side): the run calls (`job-run-start`,
+**The mod and the server** (`mod/jobclient.h/.cpp`, 2026-11-23): with `job_token` (the launcher's job token, sent as
+`X-Coop-Job-Token`) and `online_server`, the mod reads `GET jobs` at the start and takes its `policy` over the config
+(`job_actions`, `job_saves`, `job_fallback`; a loaded job above it is unloaded); `puppet.job fetch ID [coop|race]`
+loads a published job (`GET job?id=`), `list` logs the list, `board` the loaded job's board, `like` likes it,
+`publish NAME` publishes `jobs\NAME.dsjob.json` as its `DSJ1-` string (the token must allow publishing; refused here
+when the policy says `nobody`). A run of a published job is reported: `job-run-start` when it starts running (after the
+countdown; `team` the convoy id), its own events `{seq,kind,arg,ms}` (ms on the run's clock) at most 64 a call and one
+call a second (again after a 429), and `job-run-result` once (`finished` with the `DJT1-` track, `failed`, or
+`abandoned`, also when another job is loaded). The verdict (`verified`/`track-only` with the place and likes, or
+`refused` and why) is said in the info log, shown in the caption after the time and logged as `JOB verdict ...`. A
+convoy member's track holds only his part: `verify` in `coop` checks the rules over it and that the claimed time is
+not longer than its span (the convoy's objectives are not in one track). Before this round the text below held:
+
+**What the mod did not do in part A**: the run calls (`job-run-start`,
 `-event`, `-result`), the job token, likes, the board. Until then the tier limit comes from the config:
 `job_actions` (`message`, `weather`, `enemies`, `boss`; default `enemies`, `boss` in test mode) and `job_saves`
 (default off); the launcher is expected to set both from the server's policy (proposed: `GET …/coop/jobs` answers
@@ -656,6 +669,6 @@ parser: the server builds `../mod/jobs.cpp` and `../mod/route.cpp`. The calls, t
   ranked), `likes` (1 for a convoy finisher) and `convoy` (the members' names).
 - **Sharing.** `GET …/coop/job?id=&version=` answers the canonical `job` (save it as `<name>.dsjob.json`) and its
   `paste` (`DSJ1-`). `job-publish` takes either, or a `DSR1-` line.
-- **Not done:** the mod's calls to all of this (left to the integration of parts A and B), linked servers (jobs are not
+- **Not done:** linked servers (jobs are not
   carried over an OpenStrand link), the in-game board page and the launcher's tab.
 

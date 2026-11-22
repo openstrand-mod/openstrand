@@ -472,6 +472,9 @@ int main() {
         assert(refused(withKeys(probe,"\"job\":\"run1\""))&&mod::parseConfig(withKeys(probe,"\"jobs\":true,\"job\":\"run1\",\"job_mode\":\"race\"")).job=="run1");
         assert(refused(withKeys(probe,"\"jobs\":true,\"job\":\"../x\""))&&refused(withKeys(probe,"\"jobs\":true,\"job_mode\":\"pvp\""))&&refused(withKeys(probe,"\"jobs\":true,\"job_actions\":\"all\"")));
         assert(refused(withKeys(game,"\"jobs\":true")));   // no game thread
+        assert(refused(withKeys(probe,"\"jobs\":true,\"job_token\":\"abc\"")));   // no online_server
+        {auto s=withKeys(probe,"\"jobs\":true,\"online_server\":\"http://127.0.0.1:8090/group/auth/ds\",\"job_token\":\"abc123\"");assert(mod::parseConfig(s).jobToken=="abc123");}
+        assert(refused(withKeys(probe,"\"jobs\":true,\"online_server\":\"http://127.0.0.1:8090/group/auth/ds\",\"job_token\":\"a b\"")));
     }
     {   // Test mode (testmode.h): off without the object; the object (even empty) turns every switch on, U drops crates.
         auto probe=withKeys(threaded,"\"puppet_probe\":true,\"required\":true");

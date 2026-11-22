@@ -136,6 +136,8 @@ constexpr int INVALID_SOCKET=-1;
 #include "storyboss.h"
 #include "route.h"
 #include "jobrunner.h"
+#include "jobclient.h"
+#include "../world/json.h"
 #include "testmode.h"
 #include "../core/relay.h"
 #ifdef MOD_FAKE_NETWORK
@@ -3093,13 +3095,19 @@ struct Runtime final:ds::Transport {
     // "abandon" and "unload".
     std::unique_ptr<mod::jobrunner::Glue> jobGlue;std::filesystem::path jobCommand;std::vector<std::u16string> jobLines;bool jobTold=false;
     Background<mod::help::Api> jobHudJob;bool jobHudTried=false,jobTelopUp=false;std::optional<mod::help::Api> jobHud;std::u16string jobTelopText;uint64_t jobTelopAt=0;
+    // The server's jobs (jobclient.h, with job_token and online_server): its policy over the config, jobs fetched by id,
+    // the list, the board, likes, publishing, and the run's reports. Every call on the worker's thread.
+    std::unique_ptr<mod::jobclient::Worker> jobWorker;std::optional<mod::jobclient::Policy> jobPolicy;std::unique_ptr<mod::jobclient::Reporter> jobReport;
+    const void* jobReportFor=nullptr;bool jobReportEnded=false;uint64_t jobPolicyAt=0;
     std::vector<mod::hudmarkers::Mark> jobMarksNow;std::atomic<uint64_t> fakeJobFlags{0};std::atomic<bool> fakeJobFlagsKnown{false};std::atomic<int> fakeJobFight{-1};std::optional<bool> jobFight;uint64_t jobFightAt=0;
     mod::jobaction::Facts jobFacts(){
         mod::jobaction::Facts f;f.limit=mod::jobs::tierOf(config.jobActions).value_or(mod::jobs::Tier::Message);f.saves=config.jobSaves;f.fallback=config.jobArenaFallback;
         f.spawner=true;    // the open-world spawner commands (spawners.h) are in this build
         f.cargoCommands=config.puppetProbe&&!cargoCommand.empty();f.enemyPositions=config.shareEnemyPositions;
         const bool pose=cache.available&&!cache.gated;const bool event=gameEvent?gameEvent():inEvent;
-        f.inWorld=pose&&!event;f.inEvent=event;f.down=(cache.local.flags&(ds::Down|ds::Caught))!=0;return f;}
+        f.inWorld=pose&&!event;f.inEvent=event;f.down=(cache.local.flags&(ds::Down|ds::Caught))!=0;
+        mod::jobclient::apply(jobPolicy,f);   // the server's job policy over the config, once it said it
+        return f;}
     bool jobLoad(const std::string& what,const std::string& mode){
         std::string text=what;
         if(what.rfind("DSJ1-",0)!=0&&what.rfind("DSR1-",0)!=0){
@@ -3117,7 +3125,94 @@ struct Runtime final:ds::Transport {
         if(!modFolder.empty())jobCommand=modFolder/"puppet.job";
         note(("JOBS on: actions up to "+config.jobActions+(config.jobSaves?", save-writing actions allowed":"")+(config.jobArenaFallback?", the private-room fallback on":"")+"\n").c_str());
         if(!config.job.empty()&&!jobLoad(config.job,config.jobMode))throw std::runtime_error("job: the job in the config was not loaded (the log says why)");
+        if(!config.jobToken.empty())if(auto at=serverAt()){
+            const uint32_t address=at->address;const uint16_t port=at->port;const std::string base=at->base,token=config.jobToken;
+            jobWorker=std::make_unique<mod::jobclient::Worker>([=](const mod::jobclient::Request& r){
+                auto f=mod::strand::job(r.method.c_str(),address,port,base+r.path,token,r.body,mod::jobclient::CallMs);return mod::jobclient::Answer{f.status,f.body};});
+            jobWorker->post({"policy","GET","/coop/jobs?sort=new",""});note("JOBS server: reading its job policy\n");}
     }
+    // A puppet.job command for the server: "" when posted, else why not.
+    std::string jobServerCommand(const std::vector<std::string>& w){
+        if(!jobWorker)return "no server (job_token and online_server)";
+        auto& g=*jobGlue;
+        if(w[0]=="fetch"){if(!mod::jobclient::serverId(w[1]))return "not a server job id";jobWorker->post({"fetch:"+(w.size()==4?w[2]:std::string()),"GET","/coop/job?id="+w[1],""});return {};}
+        if(w[0]=="list"){jobWorker->post({"list","GET","/coop/jobs?sort=new",""});return {};}
+        const auto* r=g.runner();
+        if(w[0]=="board"||w[0]=="like"){
+            if(!r||!mod::jobclient::serverId(r->job().id))return "no server job loaded";
+            if(w[0]=="board")jobWorker->post({"board","GET","/coop/job-board?id="+r->job().id+"&digest="+mod::jobs::digestHex(r->job()),""});
+            else jobWorker->post({"like","POST","/coop/job-like","{\"id\":"+mod::jobclient::quote(r->job().id)+"}"});
+            return {};}
+        if(w[0]=="publish"){
+            if(jobPolicy&&jobPolicy->jobs=="nobody")return "this server takes no jobs (its policy)";
+            const std::string& name=w[1];
+            if(name.empty()||name.size()>48||name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-")!=std::string::npos)return "a job's file name is a-z, 0-9, _ and -";
+            auto file=modFolder/"jobs"/(name+".dsjob.json");std::error_code ec;
+            if(!std::filesystem::is_regular_file(file,ec)||std::filesystem::file_size(file,ec)>mod::jobs::BytesMax)return "no file jobs/"+name+".dsjob.json";
+            std::string why;auto j=mod::jobs::parse(readConfig(file),&why);if(!j)return why;
+            jobWorker->post({"publish","POST","/coop/job-publish","{\"job\":"+mod::jobclient::quote(mod::jobs::encodePaste(*j))+"}"});return {};}
+        return "unknown command";
+    }
+    // The server's answers (taken on the game thread).
+    void jobServerAnswers(uint64_t now){
+        if(!jobWorker)return;
+        auto& g=*jobGlue;
+        for(auto& [req,ans]:jobWorker->take()){
+            const std::string& tag=req.tag;
+            if(tag.rfind("run-",0)==0){if(jobReport)jobReport->answer(req,ans,now);continue;}
+            if(ans.status!=200){note(("JOB server "+tag+": "+(ans.status?std::to_string(ans.status)+" "+mod::jobclient::errorOf(ans.body):std::string("no answer"))+"\n").c_str());
+                if(tag!="policy")jobSay("The server said no ("+tag+"): "+(ans.status?mod::jobclient::errorOf(ans.body):std::string("no answer"))+".");continue;}
+            if(tag=="policy"||tag=="list"){
+                if(auto p=mod::jobclient::policyOf(ans.body)){jobPolicy=p;jobPolicyAt=now;
+                    note(("JOBS server policy: publish "+p->jobs+", actions up to "+mod::jobs::tierName(p->actions)+", saves "+(p->saves?"on":"off")+", fallback "+(p->fallback?"on":"off")+"\n").c_str());
+                    // A job loaded before the server said it: refused now if it is above what the server allows.
+                    if(g.runner()){auto no=mod::jobaction::Gate::allowed(g.runner()->job(),jobFacts());
+                        if(!no.empty()){note(("JOB unloaded: not on this server: "+no+"\n").c_str());jobSay("Job unloaded: not on this server: "+no+".");g.abandon("not on this server",now);g.unload();}}}
+                if(tag=="list")for(auto& l:mod::jobclient::listOf(ans.body))
+                    note(("JOB server list: "+l.id+" v"+std::to_string(l.version)+" "+routeJson(l.name)+" tier "+l.tier+" runs "+std::to_string(l.runs)+" likes "+std::to_string(l.likes)+"\n").c_str());
+                continue;}
+            if(tag.rfind("fetch:",0)==0){std::string why;auto got=mod::jobclient::jobOf(ans.body,&why);
+                if(!got){note(("JOB not fetched: "+why+"\n").c_str());continue;}
+                note(("JOB fetched "+req.path.substr(req.path.find("id=")+3)+" digest "+got->digest+"\n").c_str());
+                if(!g.load(got->job,tag.substr(6),jobFacts(),&why)){note(("JOB not loaded: "+why+"\n").c_str());jobSay("Job not loaded: "+why+".");}
+                for(auto& l:g.takeLog())note(l.c_str());
+                for(auto& l:g.takeLines())jobSay(l);
+                continue;}
+            json::Value v;try{v=json::parse(ans.body);}catch(const std::exception&){note(("JOB server "+tag+": not JSON\n").c_str());continue;}
+            if(tag=="board"){size_t place=0;
+                for(auto& row:v.get("board").items())note(("JOB board "+std::to_string(++place)+": "+routeJson(row.get("name").string())+" "+std::to_string(row.get("ms").integer())+" ms "+row.get("verdict").string()+" "+row.get("mode").string()+"\n").c_str());
+                if(!place)note("JOB board: empty\n");continue;}
+            if(tag=="like"){note(("JOB liked: "+ans.body+"\n").c_str());jobSay("Liked.");continue;}
+            if(tag=="publish"){note(("JOB published "+v.get("id").string()+" v"+std::to_string(v.get("version").integer())+" digest "+v.get("digest").string()+"\n").c_str());
+                jobSay("Published: "+v.get("id").string()+".");continue;}
+        }
+    }
+    // The run's reports: run-start at the go (the convoy id as its team), the runner's own events, the result once.
+    void jobReports(uint64_t now){
+        if(!jobWorker)return;
+        auto& g=*jobGlue;const auto* r=g.runner();
+        if(r&&(!jobReport||jobReport->done())&&jobReportFor!=r&&mod::jobclient::serverId(r->job().id)&&(r->state()==mod::jobs::State::Running||r->state()==mod::jobs::State::Suspended)){
+            jobReport=std::make_unique<mod::jobclient::Reporter>(r->job().id,r->job().version,mod::jobs::digestHex(r->job()),r->mode()==mod::jobs::Mode::Coop?"coop":"race",r->team());
+            jobReportFor=r;jobReportEnded=false;jobReportTold=false;note(("JOB report: run start, convoy "+std::to_string(r->team())+"\n").c_str());}
+        // The run this report was for is gone (another job loaded, unloaded): abandoned for the server.
+        if(jobReport&&!jobReportEnded&&jobReportFor!=r){jobReportEnded=true;jobReport->end("abandoned",0,std::string());}
+        auto own=g.takeOwn();
+        if(jobReport&&r&&jobReportFor==r){
+            for(auto& e:own)jobReport->event(e.first,e.second);
+            const auto st=r->state();
+            if(!jobReportEnded&&(st==mod::jobs::State::Finished||st==mod::jobs::State::Failed||st==mod::jobs::State::Abandoned)){
+                jobReportEnded=true;const bool done=st==mod::jobs::State::Finished;
+                jobReport->end(done?"finished":st==mod::jobs::State::Failed?"failed":"abandoned",done?r->result():r->elapsed(),done?g.trackText():std::string());}}
+        if(!jobReport)return;
+        const bool wasDone=jobReport->done();
+        if(auto q=jobReport->next(now))jobWorker->post(*q);
+        if(!wasDone&&jobReport->done()){}   // (done is set in answer())
+        if(jobReport->done()&&!jobReportTold){jobReportTold=true;
+            if(auto v=jobReport->verdict()){const auto t=mod::jobclient::text(*v);note(("JOB verdict "+v->verdict+" place "+std::to_string(v->place)+" likes "+std::to_string(v->likes)+(v->reason.empty()?std::string():" ("+routeJson(v->reason)+")")+"\n").c_str());
+                if(jobReportFor==g.runner())g.verdict(t);}
+            else note(("JOB run not recorded by the server: "+routeJson(jobReport->refused())+"\n").c_str());}
+    }
+    bool jobReportTold=false;
     void tickJobs(uint64_t now){
         if(!jobGlue)return;
         auto& g=*jobGlue;
@@ -3128,8 +3223,11 @@ struct Runtime final:ds::Transport {
             else if(w[0]=="go"&&w.size()==2){auto no=g.go(now,crowd&&crowd->client().online());if(!no.empty()){note(("JOB not started together: "+no+"\n").c_str());jobSay("Not started: "+no+".");}}
             else if(w[0]=="abandon"&&w.size()==2)g.abandon("stopped by the player",now);
             else if(w[0]=="unload"&&w.size()==2){g.abandon("unloaded",now);g.unload();note("JOB unloaded\n");}
+            else if((w[0]=="fetch"&&(w.size()==3||w.size()==4))||((w[0]=="list"||w[0]=="board"||w[0]=="like")&&w.size()==2)||(w[0]=="publish"&&w.size()==3)){
+                auto no=jobServerCommand(w);note(no.empty()?("JOB server "+w[0]+" asked\n").c_str():("JOB server "+w[0]+" not asked: "+no+"\n").c_str());if(!no.empty())jobSay("Not asked: "+no+".");}
             else note("JOB unknown command\n");}
-        if(!g.loaded()){jobMarksNow.clear();jobTelop(now,std::u16string());return;}
+        jobServerAnswers(now);
+        if(!g.loaded()){jobMarksNow.clear();jobTelop(now,std::u16string());if(jobReport){if(auto q=jobReport->next(now))jobWorker->post(*q);}return;}
         // The convoy's signals (and the start together's answer).
         for(auto& n:takeGroupSignals(SignalQueue::Jobs)){mod::jobrunner::SignalIn in;in.source=n.source;in.name=n.name;in.kind=n.kind;in.serial=n.serial;in.target=n.target;g.signal(in,now);}
         // One sample: presence axes (y up), as route challenges.
@@ -3170,6 +3268,7 @@ struct Runtime final:ds::Transport {
              for(auto& x:q){if(!crowd->client().signal(x.kind,x.serial,x.target,here,now))break;++n;}}
 #endif
          g.sent(n);}
+        jobReports(now);
         for(auto& l:g.takeLog())note(l.c_str());
         for(auto& l:g.takeLines())jobSay(l);
         // The next place and the job's own markers, drawn with the pings' set (tickHudMarkers).

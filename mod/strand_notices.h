@@ -51,6 +51,8 @@ uint64_t delayAfter(int status,bool good,unsigned& failures);
 struct Fetched { int status=0;std::string body; };   // status 0: no answer in HTTP form
 Fetched get(uint32_t address,uint16_t port,const std::string& target,const std::string& token,unsigned ms);
 Fetched post(uint32_t address,uint16_t port,const std::string& target,const std::string& token,const std::string& body,unsigned ms);   // the same with a JSON body
+// A job call (GET or POST, body empty for none) with the job token in X-Coop-Job-Token (jobclient.h).
+Fetched job(const char* method,uint32_t address,uint16_t port,const std::string& target,const std::string& token,const std::string& body,unsigned ms);
 // The reads on a thread of their own (never the game's): `fetch(target)` is `get` to the server in the mod, a function
 // of the test's in a test. Lines and log rows wait until taken.
 class Poller {

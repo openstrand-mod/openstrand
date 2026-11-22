@@ -35,6 +35,12 @@ public:
     // refusal or "" when it ran). A refusal is the trap's message in the info log; the run goes on.
     void spawnResult(const std::string& verb,const std::string& refused);
     size_t trapsOpen() const {return traps_.size();}
+    // The server's side (jobclient.h): this runner's own events with the run's clock, taken by the reporter; the track
+    // of the run (DJT1-, from the start's place); the referee's verdict, shown in the caption and said in the info log.
+    std::vector<std::pair<jobs::TeamEvent,uint64_t>> takeOwn(){auto v=std::move(own_);own_.clear();return v;}
+    std::string trackText() const;
+    void verdict(const std::string& text){verdict_=text;say(runner_?runner_->job().name+": "+text+".":text);}
+    const std::string& verdictText() const {return verdict_;}
     void tick(const jobs::Sample&,const jobaction::Facts&,uint64_t now);
     // What the caller does with it, taken each tick.
     std::vector<Post> takePosts(){auto v=std::move(posts_);posts_.clear();return v;}
@@ -60,6 +66,7 @@ private:
     std::vector<Post> posts_;std::deque<SignalOut> out_;std::vector<std::string> lines_,log_,posted_,refused_;
     jobaction::Gate gate_;std::vector<Mark> marks_;std::map<uint64_t,uint64_t> joiners_;std::map<uint64_t,std::string> names_;
     route::Countdown countdown_;uint64_t joinAt_=0,askedAt_=0,eventsIn_=0,eventsOut_=0,dropped_=0;bool left_=false;
+    std::vector<std::pair<jobs::TeamEvent,uint64_t>> own_;std::string verdict_;
     jobs::State lastState_=jobs::State::Idle;std::vector<jobs::Out> pending_;   // a convoy's events' effects, handled at the next tick
 };
 }
