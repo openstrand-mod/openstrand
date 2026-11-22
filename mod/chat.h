@@ -19,7 +19,8 @@ constexpr unsigned Key=0x59;            // Y: free in the supported build's reco
 constexpr size_t MaxChars=160;          // the server's limit on a line
 constexpr uint64_t PollMs=2000,BackoffMs=15000,MaxWaitMs=10000;
 inline const char16_t* const Title=u"Say (Enter sends, Esc cancels)";
-struct Press {enum Kind:uint8_t {Char,Back,Enter,Escape} kind=Char;char16_t ch=0;};
+// Up..PageDown: the arrow and page keys, for the debug menu (debugmenu.h), which takes the keyboard the same way; chat skips them.
+struct Press {enum Kind:uint8_t {Char,Back,Enter,Escape,Up,Down,Left,Right,PageUp,PageDown} kind=Char;char16_t ch=0;};
 // What is being typed. UTF-16 units; a surrogate pair is removed whole.
 class Composer {
 public:

@@ -159,7 +159,33 @@ def menu(library):
             m=game.status()['test_mode']['menu'];oracle(not m['ready'] and not m['opens'],('a menu without test mode',m))
         finally:game.close()
 
-PROPERTIES=dict(gauges=gauges,materials=materials,menu=menu)
+def panel(library):
+    """F7, the debug menu (debugmenu.h), with debug_menu: the key opens it, and an action posted by the menu (puppet.menu run)
+    reaches the same command handler a test driver's file does (puppet.ui state writes the UI line); an action that is not
+    there yet posts nothing. Without debug_menu (and without test mode) there is no menu."""
+    with tempfile.TemporaryDirectory() as folder:
+        game=Game(folder,library,dict(debug_menu=True))
+        try:
+            dm=lambda:game.status()['debug_menu']
+            oracle(game.pump(3,lambda:dm()['ready']),('no debug menu',dm()))
+            game.script('key F7 200\nwait 300\n')
+            oracle(game.pump(3,lambda:dm()['open']),('F7 did not open it',dm()))
+            stamp=game.lib.mod_test_run_stamp().decode()
+            (game.root/'puppet.menu').write_text('run diag.ui %s\n'%stamp)
+            oracle(game.pump(3,lambda:dm()['taken']>=1 and 'UI state:' in game.log()),('the menu\'s command was not handled',dm(),game.log()[-800:]))
+            log=game.log();oracle('DEBUGMENU -> puppet.ui state' in log and log.index('DEBUGMENU -> puppet.ui state')<log.rindex('UI state:'),log[-800:])
+            (game.root/'puppet.menu').write_text('run enemies.spawnmule %s\n'%stamp)
+            oracle(game.pump(3,lambda:dm()['refused']>=1),('not refused',dm()))
+            oracle(dm()['posted']==1 and dm()['open'],dm())
+        finally:game.close()
+    with tempfile.TemporaryDirectory() as folder:   # off by default
+        game=Game(folder,library,{})
+        try:
+            game.script('key F7 200\nwait 300\n');game.pump(1.5)
+            m=game.status()['debug_menu'];oracle(not m['on'] and not m['ready'] and not m['open'],('a debug menu by default',m))
+        finally:game.close()
+
+PROPERTIES=dict(gauges=gauges,materials=materials,menu=menu,panel=panel)
 MUTANTS=[('fake-testmode-event.so','gauges'),('fake-testmode-rate.so','materials'),('fake-testmode-menu.so','menu')]
 if __name__=='__main__':
     if len(sys.argv)==3:
@@ -172,4 +198,4 @@ if __name__=='__main__':
             assert r.returncode==1 and 'test-mode oracle' in r.stderr,('SURVIVED '+build,r.returncode,r.stderr[-800:])
             return build
         for build in mutants.parallel(one,MUTANTS):print('KILLED '+build)
-        print('test mode (fake world): blood and stamina kept full on the game thread, not in an event, not down or caught, nothing without test_mode; told once; a set of crates behind the porter on U, one set every 5 s, told each time passed')
+        print('test mode (fake world): F7 debug menu: opens with debug_menu, its commands reach the command handlers, not-yet refused, none by default; blood and stamina kept full on the game thread, not in an event, not down or caught, nothing without test_mode; told once; a set of crates behind the porter on U, one set every 5 s, told each time passed')
