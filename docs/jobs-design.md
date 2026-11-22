@@ -9,7 +9,7 @@ can complete one together (co-op) or against each other (race, and later PvP).
 Working name: **jobs**, **the job editor**. "Contract" is the strand contract (`world/README.md`), "mission" and
 "order" are the game's own words. A **job** is one piece; a **run** is one attempt at it.
 
-State: **design only** (2026-11-23). Nothing here is built. It builds on what exists: route challenges
+State: **design** (2026-11-23); phase 1 part A (the format and the mod's runner) is being built, see [Interfaces as built](#interfaces-as-built). It builds on what exists: route challenges
 ([ROUTES.md](ROUTES.md): the corridor checker, the `DSR1`/`DST1` formats, starting together, the server's boards),
 the debug menu and the one command path ([debug-menu.md](debug-menu.md), `mod/commands.h`), story bosses and Boss
 Battle replays (`mod/README.md`, "Story bosses together", "Boss Battle replays together"), the relay's signals, the
@@ -21,7 +21,8 @@ world events, rankings, statistics, the delivery board and the dashboard (`world
 - [3. The mod: the job runner](#3-the-mod-the-job-runner)
 - [4. The editor in the game](#4-the-editor-in-the-game)
 - [5. Phases](#5-phases)
-- [Open questions for the owner](#open-questions-for-the-owner)
+- [Owner decisions (2026-11-23)](#owner-decisions-2026-11-23)
+- [Interfaces as built](#interfaces-as-built)
 
 ## What exists to build on
 
@@ -196,7 +197,8 @@ against the same bounds as the menu's. Each kind has a **tier** the server's pol
 | `message` | a line in the info log and on the HUD | none (the runner's own) | message | 1 |
 | `marker` | a HUD marker at a place for N s | `hudmarkers` | message | 1 |
 | `rain` | timefall for N s (10..600) | `puppet.cargo rain S` | weather | 1 |
-| `arena` | the porter goes to the private room and the Boss Battle replay `replay` starts; shared with the team by `group_boss_replays` | `puppet.cargo privateroom 1`, `replaycode CODE+256` | boss | 1 |
+| `boss_trap` | a boss (`boss`: `catcher`, `whale`, `titan`, `higgs`, `cliff`) at a place (`at`): a **boss trap** in the open world | the open-world spawner's command (`spawnboss`, when it exists); refused "needs the open-world spawner" until then | boss | 1 (format), 2 (runs) |
+| `arena` | **temporary fallback, off by default** (`job_arena_fallback`): the porter goes to the private room and the Boss Battle replay `replay` starts; shared with the team by `group_boss_replays` | `puppet.cargo privateroom 1`, `replaycode CODE+256` | boss | 1 |
 | `catcher` | bring a catcher to the porter (only inside a BT territory; refused elsewhere and logged) | `puppet.cargo catcher 0` | boss | 1 (writes the save: a cleared sphere or a crater; opt-in tier) |
 | `alarm` | the calm MULE camps are alarmed | `puppet.cargo mule …` | enemies | 1 |
 | `mules_to` | the MULEs near go to a place | `mulegoto`/`mulegoal` | enemies | 1 |
@@ -347,7 +349,12 @@ Gates, checked before posting (the refusal is logged and shown, and the run goes
 - the porter is in the world, not in a game event other than the job's own arena, not down;
 - at most one action of a kind every 5 s per game; `arena` once per trigger and runner.
 
-**The arena action**, in order: the runner marks the run `suspended` with where the porter stood; posts
+**Boss traps** (owner, 2026-11-23) use open-world spawning: `boss_trap` names a boss and a place and goes to the
+spawner's command when the research track adds it; until then a job may carry one, the editor and the parser accept
+it, and the runner refuses it when it fires ("needs the open-world spawner"). The private-room trip below stays only
+as the explicitly labelled fallback `arena`, off unless the game's config allows it.
+
+**The arena action (temporary fallback)**, in order: the runner marks the run `suspended` with where the porter stood; posts
 `privateroom 1`; when the private room is up, posts `replaycode CODE+256`; reads fact 12 and the boss through
 `storyboss.h` (with `group_boss_replays` the team in the same replay shares one life); `AfterBeatBoss` makes the
 `defeat` objective done, `GameOver` fails it (or the job's `retry` lets it start again); when the porter is back in
@@ -492,86 +499,124 @@ Owned by the PvP research track. The job format reserves `pvp` and the `custom` 
 server: races where runners may take cargo another dropped (the handover path), block the route with structures
 (free build), or ping-ambush; never damage between porters until the research says how a hit could be made fair.
 
-## Open questions for the owner
+## Owner decisions (2026-11-23)
 
-1. **Sharing a job outside a server**: a file (`.dsjob.json`) only, or also a pasted string like `DSR1-`? A job with
-   triggers and polygons is several KB; a string would be long (about 5000 characters for a 300-point route with ten
-   triggers).
-2. **Writing from the game**: is a second, scoped job token acceptable, or should publishing stay in the launcher
-   (the editor saves drafts; the launcher publishes)?
-3. **Default action tiers**: the friends preset allowing bosses and the public preset only enemies, with save-writing
-   actions (a catcher's crater) off everywhere until asked for. Agreed?
-4. **Arena actions mid-route**: is a trip to the private room and back acceptable as a "boss trap" until real spawners
-   exist, given that the porter may come back somewhere else (unknown until the first live run)?
-5. **Race fairness**: count only relay-verified runs on public boards (players alone, or under identity none, get
-   `track-only` results kept but not ranked)?
-6. **Route challenges**: retire the `DSR1` path into jobs once jobs run live (the launcher's Challenges tab becomes
-   Jobs), or keep both?
-7. **Co-op rewards**: likes for every member of a finished team (as deliveries made together do), or nothing in the
-   game beyond the board?
+The open questions of the first draft, answered:
 
-## Interfaces as built (server)
+1. Sharing: a file (`<name>.dsjob.json`) **and** a compressed paste string (`DSJ1-…`, below).
+2. Writing from the game: a write-scoped job token is fine (opt-in); drafts are also saved locally.
+3. Action tiers: as proposed (friends: boss, solo: boss, public: enemies; save-writing actions off everywhere).
+4. Boss traps: **open-world spawning**, not the private-room trip. `boss_trap` (a boss and a place) is the design's
+   kind and goes to the open-world spawner when it exists; the Boss Battle replay trip stays only as the temporary
+   fallback kind `arena`, off by default.
+5. Public race boards rank only relay-verified runs; friends servers show every run.
+6. Route challenges stay beside jobs for now; a `DSR1-` string imports as a one-stage job.
+7. Convoy finishers get the board place and likes.
 
-The server changes are in `world/jobs.h`, `jobs.cpp` and `job_document.cpp`. The shared core is
-`mod/jobs.h/.cpp`: `parse`, `canonical`, `digestHex`, `tier`, `writesSave`, `usesFallback`, `importRoute`,
-`decodePaste`, `decodeTrack` and `verify`. The server adapter calls that core directly; it has no second job parser
-or runner. `JOB_CORE_DIR` in `world/Makefile` can select a shared-core snapshot for focused development checks.
-Integrate the shared core before building the server.
+Names in text a player reads: a co-op run is a **convoy** (the players who run it together, too), the race mode is a
+**race**, PvP is **hostile mode** (reserved), a recorded route is a **line**, a trigger that spawns enemies is a **trap**
+(boss trap, BT trap, MULE trap), the editor is **Strandbox** and its test run a **dry run**. Identifiers in the format,
+the code and the config keep their names (`coop`, `route`, `arena`, ...).
 
-The wire identifiers stay `coop`, `race`, `route`, `triggers`. Display names are **convoy**, **race**, **line**,
-**traps**, **Strandbox**, **dry run**, **hostile mode** (reserved), and **OpenStrand link**. An abstract open-world
-boss trap remains a boss-tier action. The temporary private-room replay fallback requires the separate
-`job_fallback=on` policy (default off); the game also has to enable its fallback explicitly.
+## Interfaces as built
 
-- All paths are under the existing secret prefix, `/coop/`. Every signed request still passes the existing complete
-  signature/replay check in `Front`. Job token requests are `POST job-token {"player":ACCOUNT,"publish":false}`;
-  omit `publish` for false, opt in with true for publishing from Strandbox. Under keys these requests must be signed
-  by ACCOUNT; under identity none legacy account requests have the existing friends-server trust model.
-- Send the job credential in `X-Coop-Job-Token` (or `X-Coop-Token` for a client with one credential-header path).
-  A notice token is never a job credential. Job credentials are rejected by the gateway and all other token scopes.
-  Expiry/replacement, persistence, kick and ban follow the notice-token lifetimes (30 minutes unused, 15 idle).
-- `job-publish {"player":ACCOUNT,"job":DOCUMENT}` accepts a JSON object, a `DSR1-` line, or a compressed `DSJ1-`
-  paste string from the shared core. `player` may be omitted when the credential names it. The server assigns the
-  12-character id, version, author key and display name; to update, submit a fetched document with its server id;
-  to fork, use a local id. Replies are `{id,version,digest}`. Stored signature text is the launcher's verified
-  request signature; token publications have no author signature (the token proves their account).
-- `GET jobs?sort=new|runs|likes|near&x=&z=&mode=coop|race&search=TEXT` returns `{format,jobs,job_actions,job_saves,
-  job_board}`. `search` matches name, description or author. `GET job?id=&version=` returns `{job,digest}`; omit
-  version for latest. Export the returned job object as `.dsjob.json`; the shared core makes its DSJ1 paste string.
-- `job-run-start {id,version,digest,mode,team}` requires a job token or a signed call. `team` is a string (empty for
-  an independent start; otherwise the countdown's id converted to decimal). Reply includes `run` and `server_ms`
-  (UTC milliseconds). The first member establishes the common server start; another member may join the same
-  job/digest/mode for ten seconds, up to the job's team maximum. One active run per account.
-- `job-run-event {run,events:[...]}` is batched, at most once a second. An event is `{seq,ms,kind,id?,value?}`;
-  `seq` increases per run; `ms` is elapsed since its server start. Kinds: checkpoint, stage, trigger, objective,
-  breach, end. `id` is a document id and `value` a nonnegative integer. Up to 64 events/call, 4096/run. The server
-  adds `server_ms` to each event. Reply `{ok,stamps}` includes relay-observed checkpoint/finish stamps.
-- `job-run-result {run,outcome,ms,events,track}` ends only the caller's run, once. `outcome` is finished, failed or
-  abandoned; `events` contains only events not previously acknowledged, with the same increasing sequence.
-  Finished runs require a `DJT1-` string (`mod::jobs::encodeTrack`), with the same claimed `ms`. Shared `verify`
-  replays it in the selected mode. Reply includes `verdict` (verified or track-only), `verified`, `place`, `likes`.
-  Referee refusals return 403 with `message`. Failed/abandoned reports are retained without a board place.
-- Relay places come only from the authenticated local broadcast relay under `identity=keys`, sampled once a second,
-  in presence axes (x, up, z). Their UTC timestamps are compared to the track's relative timestamps from the run's
-  server start, with linear interpolation, 30 m tolerance and at least 90% matching. Race finish times use the
-  server's finish-zone stamp when available. An interrupted run is abandoned on restart; it cannot gain verification
-  after its in-memory relay evidence has been lost.
-- `job-remove {player?,id}` hides a job (author or signed owner); participants retain access to its history/boards.
-  `job-like {player?,id}` is one catalogue like per account/job. `GET job-board?id=&digest=` returns `{on,board}`,
-  ten rows by default, each with mode and team. Public race rows require verified relay evidence; friends show all.
-  `job_board=off` hides ranks, while results remain in the player's history. `GET job-runs?player=ACCOUNT` is private
-  to that signed/token account and includes events, stamps and submitted track. Successful convoy reports award
-  their finisher one server like through the game's like history, once per run.
+Phase 1, part A (the format and the mod's runner, branch `feat/jobs1`). The server side builds against these.
 
-The world file stores a versioned `jobs` object alongside the unchanged DSR1 `challenges`; job tokens live in the
-world's `job_tokens`. Jobs, versions, boards, runs and publish cooldowns survive restart. Nothing is exported through
-OpenStrand links. The authenticated dashboard adds the catalogue and boards with display fields and geometry;
-account credentials are excluded. Game-free coverage is in `world/jobs_test.cpp`, `world/test_jobs.py`, and the
-focused jobs mutant family in `world/test_mutants.py`.
+**Code.** `mod/jobs.h/.cpp` (namespace `mod::jobs`, pure): `parse`, `canonical`, `rulesText`, `digest`/`digestHex`/
+`digest32`, `localId`, `tier`, `writesSave`, `importRoute`, `encodePaste`/`decodePaste`, `Runner`, `Team`,
+`encodeTrack`/`decodeTrack`, `verify`. It needs `mod/route.cpp`, `world/json.h` and Monocypher's SHA-512
+(`vendor/monocypher/monocypher.c`, `monocypher-ed25519.c`): the server links `../mod/jobs.cpp ../mod/route.cpp $(MONO)`.
+`mod/jobaction.h/.cpp`: action kinds to command lines, tiers, gates (mod only).
 
-Integration check for the shared core: canonical documents must parse back with default `once:true` traps. An early
-parallel implementation emitted `every:0` but rejected that value on parse; fix that in the shared parser before
-integration. The server deliberately uses that parser rather than accepting a different subset on its own.
-`DJT1` currently carries position, time, vehicle and suspension; cargo/vitals/boss outcomes absent from that format
-remain unverified, as the shared runner's verifier reports them. A suspended trace with no permitted fallback is
-refused by the server even if a replay runner would otherwise trust it.
+**The document** (format 1). Required: `format`, `name`, `start`, `stages`; every other field has the default below,
+and `id` missing is the local id. Keys may come in any order; an unknown key anywhere is refused.
+
+| Field | Type, range, default |
+|---|---|
+| `id` | 12 characters `0-9 a-z`, or `local-` and 8 hex digits (`localId`: CRC-32 of the rules text without the id) |
+| `version` | 1..1000000, 1 |
+| `author` | null or `{"key": 1..128 printable, "name": 1..24 printable}` |
+| `forked_from` | null or `{"id","version","author"}` |
+| `name`, `text` | 1..48 and 0..280 printable ASCII characters, no space at either end |
+| `kind`, `content` | `"player"` (default) and `content: null`; `"content"` is refused in format 1 (phase 2) |
+| `modes` | non-empty, from `"coop"`, `"race"`, each once; canonical order coop, race; default both |
+| `team` | `{"min": 1..32, "max": min..32}`, 1 and 8 |
+| `start` | `{"at": [x,y,z], "radius": 2..50 (10), "cases": 0..40 (0), "give": [] (at most 4 `{"item":"resins","count":1..20}`), "countdown": true}` |
+| `route` | null, or `{"points": "DSR1-…" (2 or more points), "width": 2..100 (10), "must_follow": true, "grace": 0..60 (5)}` |
+| `checkpoints` | at most 200 `{"id", "at", "radius": 2..50 (10), "name": 0..48 ("")}` |
+| `areas` | at most 64 `{"id", "circle": {"at", "radius": 2..500}}` or `{"id", "polygon": [[x,z]…] 3..32 corners, "y": null or [low, high]}` |
+| `stages` | 1..32 `{"id", "any": false, "objectives": [1..8]}` |
+| `finish` | null or `{"at", "radius": 2..50 (10)}` |
+| `restrictions` | at most 16 `{"rule", "on": "fail", "who": "each", …}`: `corridor` (needs `route.must_follow`), `no_vehicles`, `time_limit` (`"seconds"` 1..43200), `min_cases` (`"cases"` 1..40), `no_death`, `no_down`, `no_caught`, `no_fast_travel`; `on: "penalty"` needs `"penalty"` 1..3600 s. Phase 2 rules are refused "not checkable in this build" |
+| `triggers` | at most 64 `{"id", "when", "who": "first", "once": true, "every": 0 or 10..3600, "do": [1..8 actions]}`; `once: false` needs `every` |
+| `pvp` | null only |
+
+Ids (`checkpoints`, `areas`, `stages`, `triggers`): 1..16 of `a-z 0-9 _ -`, unique across the whole job; `start` and
+`finish` are reserved. Positions: three numbers (polygon corners two), within 200 km, stored in quarter metres.
+
+Objectives (one kind key each): `{"reach": [ids], "order": true, "by": "any"|"all"}`, `{"follow": true}` (needs a
+route), `{"deliver": {"cases": 1..40, "to": "finish"|checkpoint id}}`, `{"defeat": trigger id}` (a trigger with a
+`boss_trap` or `arena` action), `{"survive": {"seconds": 1..43200, "in": area id or null}}`, `{"hold": {"area": id,
+"players": 1..32, "seconds": 1..43200}}`.
+
+`when` (one condition key): `{"enter": area}`, `{"leave": area}`, `{"checkpoint": id}`, `{"stage": id, "at":
+"start"|"end"}`, `{"after": seconds, "since": "start"|"stage"}`, `{"down": true}`, `{"caught": true}`,
+`{"cases_below": 1..40}`.
+
+Actions (one kind key and `"where": "self"|"team"|"one"`, default `self`): `{"message": text 1..120}`, `{"marker":
+{"at", "seconds": 5..600}}` (message tier), `{"rain": {"seconds": 10..600}}` (weather), `{"alarm": true}` (enemies: every
+calm camp, `mule 9`), `{"mules_to": {"east": 1..50}}` (enemies: the nearest walking MULE that many metres east,
+`mulegoto`; a place is not reachable by the existing handler), `{"boss_trap": {"boss": "catcher"|"whale"|"titan"|
+"higgs"|"cliff", "at"}}` (boss), `{"arena": {"replay": 287..298}}` (boss, fallback), `{"catcher": true}` (boss, writes the
+save), `{"succeed": text}`, `{"fail": text}`, `{"stage": id}` (message). Phase 2 kinds (`spawn_mules`, `bt_area`,
+`spawn_boss`, `spawn_vehicle`, `weather`, `time`) are refused "needs the open-world spawner".
+
+**Canonical form and digest.** `canonical`: every field in the order of the table above (and the order shown in the
+first example for nested objects), no whitespace, defaults written out; numbers: integers plain, positions as the
+shortest decimal of the quarter metre (`%.2f` with trailing zeros and point removed, `-0` as `0`); the route's points
+re-encoded as a DSR1 string named `Job` with no author and default rules. `rulesText`: the canonical form without
+`name`, `text`, `author`, `forked_from`, `version`. `digestHex`: the first 16 bytes of SHA-512 of `rulesText`, lower-case
+hex. `digest32`: its first 8 hex digits as a number (0 becomes 1); it is the signals' serial.
+
+**Paste string.** `DSJ1-` and Crockford base32 (as DSR1) of: CRC-32 (4 bytes LE) of the rest, then the canonical JSON
+compressed: a stream of tokens, a byte `0..127` = that many + 1 literal bytes follow; a byte `128..255` = a match of
+length `(byte & 127) + 3` at a distance given by the next two bytes (LE, 1..65535) back in the output.
+
+**Convoy signals** (`core/broadcast.h`, SIGNAL as pings, 44 bytes): serial = `digest32`; place = where the sender stands
+(within `PingReachMetres` of the server's place); target (u64): bits 0..23 the convoy id (`Runner::teamId`: 24 bits of
+a mix of the starter's relay id and `digest32`, never 0; JobJoin may carry 0), bits 24..31 JobJoin's mode (1 coop, 2
+race) / JobEvent's kind (1 started, 2 checkpoint, 3 stage done, 4 trigger, 5 delivered, 6 objective done, 7 breach,
+8 area in, 9 area out, 10 finished, 11 failed) / JobLeave's reason (1 abandoned, 2 failed out, 3 finished, 4 left),
+bits 32..47 the argument (JobJoin: the runner's state, `stateName` order), bits 48..63 JobEvent's sequence (from 1, per
+player and run; 0 for the others). The relay (`world/relay.cpp`, built here): JobJoin to the players near who are shown
+the sender; JobEvent and JobLeave to them and to every player whose last JobJoin or JobEvent named the same convoy and
+digest (anywhere on the server); a JobLeave ends that. Their own rate: one every 250 ms and 120 a minute per player,
+apart from the pings' rate. Never across a link.
+
+**The mod's side** (`mod/jobrunner.h/.cpp`, the glue; `tickJobs` in `mod.cpp`). Config: `jobs` (off; on in test mode;
+needs the game provider and `game_thread`), `job` (a job to load at the start: a `DSJ1-` or `DSR1-` string, or a file
+name of the mod folder's `jobs\` without `.dsjob.json`), `job_mode` (`coop`, `race`), `job_actions`, `job_saves`,
+`job_arena_fallback` (off). The command file `puppet.job` (through `commands.h`, so the menu and the editor can post the
+same lines): `load NAME [coop|race]`, `go` (start together: the convoy's `team.min` counted from JobJoin, then RaceStart
+with serial `digest32`; alone and offline a countdown in this game only), `abandon`, `unload`, each with the run's
+stamp. Actions go to `puppet.cargo` as `rain N`, `mule 9`, `mulegoto CM`, `catcher 0`, `privateroom 1` then
+`replaycode CODE`, and (for the spawner, refused until it exists) `spawnboss KIND X Y Z` (kind 1 catcher .. 5 cliff,
+centimetres in the presence axes). `mod_status` has `job`: `on`, `state`, `id`, `version`, `digest`, `mode`, `stage`,
+`stages`, `elapsed_ms`, `result_ms`, `penalty_ms`, `reason`, `team`, `together`, `members`, `active`, `events_out`,
+`events_in`, `queued`, `dropped`, `arena_step`, `breaches`, `cases_verified`, `fired`, `posted`, `refused`, `reached`.
+The mod log has `JOB ...` rows (`JOB result finished|failed|abandoned MS ms`). The caption: the common telop at
+y 760 while no other caption is up; the next place, the finish and `marker` actions on the HUD's pings set (ids tagged
+`0x4a42`).
+
+**What the mod does not do yet** (left for the integration with the server side): the run calls (`job-run-start`,
+`-event`, `-result`), the job token, likes, the board. Until then the tier limit comes from the config:
+`job_actions` (`message`, `weather`, `enemies`, `boss`; default `enemies`, `boss` in test mode) and `job_saves`
+(default off); the launcher is expected to set both from the server's policy (proposed: `GET …/coop/jobs` answers
+`"policy": {"jobs", "job_actions", "job_saves", "job_board"}`). The run's result for the server would be
+`{"run","outcome":"finished"|"failed"|"abandoned","ms","events":[{"seq","kind","arg","ms"}],"track":"DJT1-…"}` with the
+kinds named as above (`started`, `checkpoint`, `stage`, `trigger`, `delivered`, `objective`, `breach`, `area_in`,
+`area_out`, `finished`, `failed`). `team` in `job-run-start` is the convoy id (integer, 0 alone).
+
+**Track** (`DJT1-`): base32 of `u32 digest32 | u32 claimed ms | u16 points |` per point `u32 ms/100 | i32 x*2 | i32 z*2 |
+i16 y | u8 flags` (1 vehicle, 2 suspended), positions relative to `start.at`, at most 1024 points. `verify(job, track,
+mode, together)` replays it ("" when it holds).

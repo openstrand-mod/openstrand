@@ -119,8 +119,10 @@ build/presence-test: presence_test.cpp $(RELAY) $(PLAYER) | build
 # Pings and likes across a link (README "Pings and likes across a link"): on presence_test.cpp's network in memory.
 build/link-signals-test: link_signals_test.cpp presence_test.cpp $(RELAY) $(PLAYER) | build
 	$(CXX) $(FLAGS) link_signals_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp -o $@
-SERVER := voice.cpp voice.h ../launcher/voice_wire.h ../common/diag_log.h ../common/crash_handler.h main.cpp front.cpp front.h limits.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h $(RELAY) $(CHALLENGES)
-SERVER_SOURCES := main.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp relay.cpp voice.cpp identity.cpp signatures.cpp challenges.cpp ../mod/route.cpp $(MONO)
+JOB_SOURCES := jobs.cpp job_document.cpp ../mod/jobs.cpp ../mod/route.cpp
+JOBS := jobs.cpp jobs.h job_document.cpp ../mod/jobs.cpp ../mod/jobs.h ../mod/route.cpp ../mod/route.h
+SERVER := voice.cpp voice.h ../launcher/voice_wire.h ../common/diag_log.h ../common/crash_handler.h main.cpp front.cpp front.h limits.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h $(RELAY) $(CHALLENGES) $(JOBS)
+SERVER_SOURCES := main.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp relay.cpp voice.cpp identity.cpp signatures.cpp challenges.cpp jobs.cpp job_document.cpp ../mod/jobs.cpp ../mod/route.cpp $(MONO)
 ZIPLINES := ../mod/zipline_levels.cpp ../mod/ziplines.cpp ../mod/groupevents.cpp ../mod/own_strand.cpp ../mod/structures.cpp ../mod/discovery.cpp
 build/ziplines-test: ziplines_test.cpp $(ZIPLINES) ../mod/zipline_levels.h ../mod/ziplines.h ../mod/ziplines_fixture.h ../mod/groupevents.h ../mod/own_strand.h ../mod/structures.h ../mod/discovery.h front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) ziplines_test.cpp $(ZIPLINES) front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
@@ -154,7 +156,7 @@ FORCE:
 build/link-events-test: link_events_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) link_events_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 
-test: board-test build/swarm-test build/ziplines-test build/link-events-test build/link-signals-test build/dashboard-test build/structure-social-test build/chat-test build/map-test build/pins-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/lostcargo-test build/wasted-test build/lockers-test build/contracts-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/vehicles-test build/together-test build/built-test build/signs-test build/ban-test build/footpaths-test build/challenges-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/coop-world ../mod/build/coop-swarm build/collection-test build/collections-test build/handover-test
+test: board-test build/swarm-test build/ziplines-test build/link-events-test build/link-signals-test build/dashboard-test build/structure-social-test build/chat-test build/map-test build/pins-test build/serverworld-test build/identity-test build/world-test build/policy-test build/curate-test build/highway-test build/lostcargo-test build/wasted-test build/lockers-test build/contracts-test build/names-test build/link-test build/front-test build/api-test build/notices-test build/vehicles-test build/together-test build/built-test build/signs-test build/ban-test build/footpaths-test build/challenges-test build/jobs-test build/limits-test build/keys-test build/relay-test build/broadcast-test build/fight-test build/presence-test build/coop-world ../mod/build/coop-swarm build/collection-test build/collections-test build/handover-test
 	./build/swarm-test --players 10 --seconds 20
 	./build/ziplines-test
 	./build/dashboard-test
@@ -187,6 +189,7 @@ test: board-test build/swarm-test build/ziplines-test build/link-events-test bui
 	./build/ban-test
 	./build/footpaths-test
 	$(MAKE) challenges-test
+	./build/jobs-test
 	./build/limits-test
 	./build/keys-test
 	./build/relay-test
@@ -206,6 +209,7 @@ test: board-test build/swarm-test build/ziplines-test build/link-events-test bui
 	python3 -B test_link_events.py build/coop-world ../mod/build/coop-swarm
 	python3 -B test_limits.py build/coop-world
 	python3 -B test_challenges.py build/coop-world
+	python3 -B test_jobs.py build/coop-world
 	python3 -B test_collections.py build/coop-world
 	python3 -B test_travel.py build/coop-world
 	python3 -B test_contracts.py build/coop-world
@@ -309,40 +313,16 @@ fast-timers-test: build/fast-timers-test
 test: fast-timers-test
 .PHONY: fast-timers-test
 
-# Jobs share the mod's pure document parser/Runner. Override only for a focused shared-core snapshot check.
-JOB_CORE_DIR ?= ../mod
-JOB_CORE := $(JOB_CORE_DIR)/jobs.cpp
-JOB_SOURCES := jobs.cpp job_document.cpp $(JOB_CORE)
-JOB_HEADERS := jobs.h $(JOB_CORE_DIR)/jobs.h
-FLAGS += -I$(JOB_CORE_DIR)
-SERVER += $(JOB_SOURCES) $(JOB_HEADERS)
-SERVER_SOURCES += $(JOB_SOURCES)
-JOBS_TEST_SOURCES = jobs_test.cpp $(JOB_SOURCES) ../mod/route.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
-build/jobs-test: $(JOBS_TEST_SOURCES) $(JOB_HEADERS) world.h front.h json.h | build
+# Jobs (jobs.h, ../docs/jobs-design.md "The server"): the store, the API, the referee; the document, the digest and the
+# track's replay are the mod's own pure core (../mod/jobs.*), so the server never reads a job differently from a game.
+JOBS_TEST_SOURCES := jobs_test.cpp $(JOB_SOURCES) front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+build/jobs-test: $(JOBS_TEST_SOURCES) $(JOBS) front.h $(API) $(LINK) world.h stats.h json.h collection.h | build
 	$(CXX) $(FLAGS) $(JOBS_TEST_SOURCES) -o $@
 jobs-test: build/jobs-test
 	./build/jobs-test
+# The jobs mutants alone (test_mutants.py runs them with every other family in `make test`).
+jobs-mutants:
 	python3 -B test_mutants.py jobs_test.cpp
 jobs-socket-test: build/coop-world
 	python3 -B test_jobs.py build/coop-world
-test: jobs-test jobs-socket-test
-.PHONY: jobs-test jobs-socket-test
-build/coop-world build/coop-world-linux build/coop-world.exe: $(JOB_SOURCES) $(JOB_HEADERS)
-build/job-signals-test: job_signals_test.cpp job_signals.h | build
-	$(CXX) $(FLAGS) job_signals_test.cpp -o $@
-job-signals-test: build/job-signals-test
-	./build/job-signals-test
-	python3 -B test_mutants.py job_signals_test.cpp
-test: job-signals-test
-.PHONY: job-signals-test
-$(addprefix build/,coop-world coop-world-linux coop-world.exe relay-test broadcast-test fight-test presence-test link-signals-test keys-test fast-timers-test fight-link-test): job_signals.h
-# JOB_SHARED_ROOT selects an immutable snapshot when the core is being built in parallel.
-JOB_SHARED_ROOT ?= ..
-JOB_RELAY_SOURCES = job_relay_test.cpp $(JOB_SHARED_ROOT)/world/relay.cpp $(JOB_SHARED_ROOT)/core/broadcast_client.cpp $(JOB_SHARED_ROOT)/core/core.cpp
-build/job-relay-test: job_relay_test.cpp broadcast_test.cpp relay.cpp relay.h job_signals.h $(JOB_SHARED_ROOT)/core/broadcast.h | build
-	$(CXX) $(FLAGS) -I$(JOB_SHARED_ROOT)/world $(JOB_RELAY_SOURCES) -o $@
-job-relay-test: build/job-relay-test
-	./build/job-relay-test
-	python3 -B test_mutants.py job_relay_test.cpp
-test: job-relay-test
-.PHONY: job-relay-test
+.PHONY: jobs-test jobs-mutants jobs-socket-test

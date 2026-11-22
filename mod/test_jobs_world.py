@@ -1,0 +1,213 @@
+"""Jobs in the fake world through the real server (docs/jobs-design.md, phase 1): four copies of the real mod (fake.so)
+in group play with `jobs` and the real coop-world relay.
+
+- A convoy (co-op) job, by "any", team of at least 2: Ann and Bob load it (Ann through puppet.job from a file, Bob from a
+  DSJ1 paste string in his config, written by a Python encoder here: a second reading of the format), stand at its start;
+  Ann's `go` asks the relay (RaceStart), both games count down and start with one convoy id. Bob reaches the first
+  checkpoint, Ann the second: the stage is done in both games; both finish. A rain trigger with `where: team` fired by
+  Ann's porter is posted in both games (`rain 60` in each one's mod_status `posted`).
+- by "all" with Cee in the convoy: Cee rides a vehicle (no_vehicles, each) and fails out; Ann and Bob go on and finish.
+- Dee runs a race alone with the private-room fallback on: entering the trap's area posts `privateroom 1`, the room
+  (made-up flags) brings `replaycode 289`, the boss beaten and back, the job finishes; a boss trap (open-world) is refused
+  "needs the open-world spawner"; a job above `job_actions` is refused at load.
+- The mutant build fake-job-signals.so (nothing of the job reaches the relay) must fail: the convoy never starts together.
+
+  python3 test_jobs_world.py WORLD                     the test, then its mutant build
+  python3 test_jobs_world.py WORLD LIBRARY PROPERTY    one property against another build
+"""
+import ctypes as c
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import zlib
+
+from test_others_broadcast import Game, KEY, free_port, run
+
+ROOT=Path(__file__).resolve().parent
+
+def oracle(ok,what):
+    if not ok:raise AssertionError('jobs-world oracle: '+str(what))
+
+ALPHABET='0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+def base32(b):
+    bits,acc,out=0,0,[]
+    for x in b:
+        acc=(acc<<8)|x;bits+=8
+        while bits>=5:out.append(ALPHABET[(acc>>(bits-5))&31]);bits-=5
+        acc&=(1<<bits)-1
+    if bits:out.append(ALPHABET[(acc<<(5-bits))&31])
+    return '-'.join(''.join(out[i:i+5]) for i in range(0,len(out),5))
+def paste(text):
+    """DSJ1-: CRC-32 (LE) of the token stream, then the stream: literal runs only (a byte n, then n+1 bytes)."""
+    raw=text.encode();stream=bytearray()
+    for i in range(0,len(raw),128):chunk=raw[i:i+128];stream.append(len(chunk)-1);stream+=chunk
+    return 'DSJ1-'+base32(zlib.crc32(bytes(stream)).to_bytes(4,'little')+bytes(stream))
+
+# Presence axes (x, y up, z); the porters move in the game's (x, y, z up). A 60 m job along x at height 5.
+def job(name,by='any',extra_triggers=(),stages=None,modes=('coop',),team_min=2,restrictions=None):
+    doc={'format':1,'name':name,'modes':list(modes),'team':{'min':team_min,'max':8},
+         'start':{'at':[0,5,0],'radius':6,'countdown':True},
+         'checkpoints':[{'id':'c1','at':[20,5,0],'radius':4,'name':'Ridge'},{'id':'c2','at':[40,5,0],'radius':4,'name':'Pass'},{'id':'c3','at':[60,5,0],'radius':4,'name':'End'}],
+         'areas':[{'id':'a1','circle':{'at':[40,5,0],'radius':6}}],
+         'stages':stages or [{'id':'s1','objectives':[{'reach':['c1','c2'],'order':False,'by':by}]},{'id':'s2','objectives':[{'reach':['c3']}]}],
+         'restrictions':restrictions if restrictions is not None else [{'rule':'no_vehicles','on':'fail','who':'each'}],
+         'triggers':[{'id':'t1','when':{'enter':'a1'},'who':'first','do':[{'message':'Rain on the pass.'},{'rain':{'seconds':60},'where':'team'}]},*extra_triggers]}
+    return json.dumps(doc)
+def jobs(s):return s['job']
+def stamp(g):g.lib.mod_test_run_stamp.restype=c.c_char_p;return g.lib.mod_test_run_stamp().decode()
+def command(g,line):(g.root/'puppet.job').write_text(f'{line} {stamp(g)}\n')
+def put(g,name,text):(g.root/'jobs').mkdir(exist_ok=True);(g.root/'jobs'/(name+'.dsjob.json')).write_text(text)
+def walk(games,paths,speed):
+    """Moves each game's porter along its path (game axes) at `speed` m/s in real time, all at once."""
+    began=time.monotonic();longest=max(sum(((b[0]-a[0])**2+(b[1]-a[1])**2)**.5 for a,b in zip(p,p[1:])) for p in paths)
+    while True:
+        travelled=(time.monotonic()-began)*speed
+        for g,p in zip(games,paths):
+            left=travelled
+            for a,b in zip(p,p[1:]):
+                d=((b[0]-a[0])**2+(b[1]-a[1])**2)**.5
+                if left<=d:f=left/d if d else 1;g.place(tuple(a[i]+(b[i]-a[i])*f for i in range(3)));break
+                left-=d
+            else:g.place(p[-1])
+        run(games,0.02)
+        if travelled>=longest:return
+
+def server(root,port,relay):
+    s=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY,'--data',str(root/'world.json')],
+                       stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=dict(os.environ,XDG_STATE_HOME=str(root/'state-world')))
+    oracle('listening' in s.stdout.readline(),'coop-world did not start');return s
+def stop(s):
+    s.terminate()
+    try:s.wait(timeout=10)
+    except subprocess.TimeoutExpired:s.kill();s.wait()
+
+def convoy(library,world_):
+    global world;world=world_
+    with tempfile.TemporaryDirectory() as folder:
+        root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM);srv=server(root,port,relay)
+        games=[];before=os.environ.get('XDG_STATE_HOME')
+        try:
+            text=job('Pass run')
+            for name,at,player,extra in [('Ann',(0,0,5),1,{}),('Bob',(2,0,5),2,{'job':paste(text),'job_mode':'coop'}),('Cee',(1,2,5),3,{})]:
+                os.environ['XDG_STATE_HOME']=str(root/('state-'+name))
+                games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'notices':True,'jobs':True,'job_actions':'enemies',**extra}))
+            a,b,cc=games
+            oracle(jobs(b.status())['state'] in ('loaded','ready'),('Bob\'s job from the paste string',jobs(b.status())))
+            put(a,'pass',text);command(a,'load pass coop')
+            # Cee: the same rules but "by all", another job (another digest): not in this convoy.
+            put(cc,'all',job('Pass run all',by='all'));command(cc,'load all coop')
+            oracle(run(games,10,lambda:all(jobs(g.status())['state']=='ready' for g in games)),('not ready',[jobs(g.status()) for g in games]))
+            oracle(jobs(a.status())['digest']==jobs(b.status())['digest'],('one job, one digest',jobs(a.status()),jobs(b.status())))
+            run(games,2.5)   # JobJoin every 2 s: Ann's game counts Bob at the start
+            command(a,'go')
+            oracle(run(games,10,lambda:jobs(a.status())['state']=='running' and jobs(b.status())['state']=='running'),('never started together',[jobs(g.status()) for g in games]))
+            sa,sb=jobs(a.status()),jobs(b.status())
+            oracle(sa['team']==sb['team'] and sa['team']!=0 and sa['together'] and sb['together'],('one convoy',sa,sb))
+            oracle(jobs(cc.status())['state']=='ready',('Cee started with another job\'s convoy',jobs(cc.status())))
+            # Bob to Ridge (20 m) and waits; Ann straight to the Pass (40 m): the stage is the convoy's.
+            walk([a,b],[[(0,0,5),(41,0,5)],[(2,0,5),(20,0,5)]],8)
+            oracle(run(games,4,lambda:jobs(a.status())['stage']==1 and jobs(b.status())['stage']==1),('the stage not merged',jobs(a.status()),jobs(b.status())))
+            sa,sb=jobs(a.status()),jobs(b.status())
+            oracle(sa['members']==2 and sb['members']==2 and 'c1' in sa['reached'] and 'c2' in sb['reached'],('the checkpoints of both',sa,sb))
+            oracle(any('rain 60' in p for p in sa['posted']) and any('rain 60' in p for p in sb['posted']),('the team rain posted in both games',sa['posted'],sb['posted']))
+            walk([a,b],[[(41,0,5),(61,0,5)],[(20,0,5),(30,0,5)]],8)
+            oracle(run(games,4,lambda:jobs(a.status())['state']=='finished' and jobs(b.status())['state']=='finished'),('not finished together',jobs(a.status()),jobs(b.status())))
+            got={g.name:g.status() for g in games}
+            telop=c.create_string_buffer(512);a.lib.mod_test_telop(telop,512)
+        finally:
+            for g in games:g.close()
+            stop(srv)
+            if before is None:os.environ.pop('XDG_STATE_HOME',None)
+            else:os.environ['XDG_STATE_HOME']=before
+        shown=got['Ann']['notices_shown']
+        oracle('Ridge reached.' in shown or any('finished in' in n for n in shown),('the job\'s lines in the info log',shown))
+        oracle(b'Pass run' in telop.value,('the caption',telop.value))
+
+def allConvoy(library,world_):
+    global world;world=world_
+    with tempfile.TemporaryDirectory() as folder:
+        root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM);srv=server(root,port,relay)
+        games=[];before=os.environ.get('XDG_STATE_HOME')
+        try:
+            text=job('Every one',by='all',team_min=3)
+            for name,at,player in [('Ann',(0,0,5),1),('Bob',(2,0,5),2),('Cee',(1,2,5),3)]:
+                os.environ['XDG_STATE_HOME']=str(root/('state-'+name))
+                games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'jobs':True}))
+            a,b,cc=games
+            for g in games:put(g,'every',text);command(g,'load every coop')
+            oracle(run(games,10,lambda:all(jobs(g.status())['state']=='ready' for g in games)),('not ready',[jobs(g.status()) for g in games]))
+            run(games,2.5);command(b,'go')
+            oracle(run(games,10,lambda:all(jobs(g.status())['state']=='running' for g in games)),('never started together',[jobs(g.status()) for g in games]))
+            oracle(run(games,3,lambda:all(jobs(g.status())['members']==3 for g in games)),('three members',[jobs(g.status()) for g in games]))
+            # Cee rides (no_vehicles, each): he fails out alone.
+            walk([a,b],[[(0,0,5),(20,0,5)],[(2,0,5),(20,0,5)]],8)
+            oracle(jobs(a.status())['stage']==0,('by all: not done before Cee',jobs(a.status())))
+            # Cee's porter rides (the fake world's ride: his presence flags say Vehicle).
+            cc.lib.mod_test_set_ride_kind(1)
+            oracle(run(games,6,lambda:jobs(cc.status())['state']=='failed'),('Cee did not fail out',jobs(cc.status())))
+            oracle(run(games,4,lambda:jobs(a.status())['active']==2 and jobs(b.status())['active']==2),('Cee still counted',jobs(a.status()),jobs(b.status())))
+            walk([a,b],[[(20,0,5),(40,0,5),(61,0,5)],[(20,0,5),(40,0,5),(61,0,5)]],8)
+            oracle(run(games,4,lambda:jobs(a.status())['state']=='finished' and jobs(b.status())['state']=='finished'),('not finished without Cee',jobs(a.status()),jobs(b.status())))
+        finally:
+            for g in games:g.close()
+            stop(srv)
+            if before is None:os.environ.pop('XDG_STATE_HOME',None)
+            else:os.environ['XDG_STATE_HOME']=before
+
+def arena(library,world_):
+    global world;world=world_
+    with tempfile.TemporaryDirectory() as folder:
+        root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM);srv=server(root,port,relay)
+        games=[];before=os.environ.get('XDG_STATE_HOME')
+        try:
+            os.environ['XDG_STATE_HOME']=str(root/'state-Dee')
+            d=Game(folder,library,'Dee',(0,0,5),4,0,relay,{'virtual_pad':True,'jobs':True,'job_actions':'boss','job_arena_fallback':True});games.append(d)
+            d.lib.mod_test_set_job_flags.argtypes=[c.c_uint64,c.c_int]
+            trap=[{'id':'t2','when':{'enter':'a1'},'do':[{'arena':{'replay':289}}]},{'id':'t3','when':{'checkpoint':'c1'},'do':[{'boss_trap':{'boss':'titan','at':[20,5,0]}}]}]
+            text=job('Trap run',extra_triggers=trap,modes=('race',),team_min=1,
+                     stages=[{'id':'s1','objectives':[{'reach':['c1','c2']}]},{'id':'s2','objectives':[{'defeat':'t2'}]},{'id':'s3','objectives':[{'reach':['c3']}]}])
+            put(d,'trap',text);command(d,'load trap race')
+            oracle(run(games,5,lambda:jobs(d.status())['state']=='ready'),('not ready',jobs(d.status())))
+            command(d,'go')
+            oracle(run(games,9,lambda:jobs(d.status())['state']=='running'),('not started',jobs(d.status())))
+            walk([d],[[(0,0,5),(40,0,5)]],8)
+            oracle(run(games,2,lambda:jobs(d.status())['state']=='suspended'),('the trap did not suspend the run',jobs(d.status())))
+            s=jobs(d.status())
+            oracle(any(p.endswith('privateroom 1') for p in s['posted']) and not any('replaycode' in p for p in s['posted']),('the room first',s['posted']))
+            oracle(any('needs the open-world spawner' in r for r in s['refused']),('the boss trap refused',s['refused']))
+            d.lib.mod_test_set_job_flags(1<<3,1);d.place((900,900,5))
+            oracle(run(games,2,lambda:any('replaycode 289' in p for p in jobs(d.status())['posted'])),('no replay code in the room',jobs(d.status())))
+            d.lib.mod_test_set_job_flags(1<<15,1);run(games,0.5);d.lib.mod_test_set_job_flags(1<<16,1);run(games,0.5)
+            d.lib.mod_test_set_job_flags(1<<3,1);run(games,0.5);d.place((40,0,5));d.lib.mod_test_set_job_flags(0,1)
+            oracle(run(games,3,lambda:jobs(d.status())['state']=='running' and jobs(d.status())['stage']==2),('not back from the fight',jobs(d.status())))
+            walk([d],[[(40,0,5),(61,0,5)]],8)
+            oracle(run(games,3,lambda:jobs(d.status())['state']=='finished'),('not finished',jobs(d.status())))
+            oracle(jobs(d.status())['breaches']==0,('the trip counted as a teleport',jobs(d.status())))
+            # A job above this server's tier (job_actions message, a rain in it) is refused at load.
+            os.environ['XDG_STATE_HOME']=str(root/'state-Eve')
+            e=Game(folder,library,'Eve',(0,0,5),5,0,relay,{'virtual_pad':True,'jobs':True,'job_actions':'message'});games.append(e)
+            put(e,'pass',job('Pass run'));command(e,'load pass coop');run(games,1)
+            oracle(not jobs(e.status())['on'] and 'JOB not loaded: not on this server' in e.log(),('above the tier, loaded',jobs(e.status())))
+        finally:
+            for g in games:g.close()
+            stop(srv)
+            if before is None:os.environ.pop('XDG_STATE_HOME',None)
+            else:os.environ['XDG_STATE_HOME']=before
+
+PROPERTIES=dict(convoy=convoy,all=allConvoy,arena=arena)
+world=None
+if __name__=='__main__':
+    w=str(Path(sys.argv[1]).resolve())
+    if len(sys.argv)==4:
+        PROPERTIES[sys.argv[3]](Path(sys.argv[2]).resolve(),w)
+    else:
+        for name,check in PROPERTIES.items():check(ROOT/'build/fake.so',w);print('jobs world:',name,'ok')
+        r=subprocess.run([sys.executable,'-B',__file__,w,str(ROOT/'build/fake-job-signals.so'),'convoy'],capture_output=True,text=True,timeout=300)
+        assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-job-signals.so',r.returncode,r.stderr[-800:])
+        print('KILLED fake-job-signals.so')
+        print('Jobs in the fake world through coop-world: a convoy started together merges its checkpoints and finishes; a member out by a rule is not waited for; the trap fallback posts its two lines; a boss trap and a job above the tier are refused')

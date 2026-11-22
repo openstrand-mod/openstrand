@@ -1,0 +1,312 @@
+// Jobs (jobs.h, jobaction.h; docs/jobs-design.md): the document's parser fuzzed, its canonical form and rules digest,
+// the paste string, a route challenge wrapped as a job, one runner through each objective, restriction and trigger
+// shape, the arena's steps on made-up game flags, a convoy's merge in any order, and the server's replay of a track;
+// then the action kinds to command lines and their gates. Every protection has a mutant (Makefile JOBS_MUTANTS).
+#include "jobs.h"
+#include "jobaction.h"
+#include "../world/json.h"
+#include <algorithm>
+#include <cstdio>
+#include <random>
+using namespace mod::jobs;
+static unsigned failures=0;
+#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"jobs oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
+
+// A straight line east along x (presence axes: x, z on the ground, y up), 0 to 300 m.
+static std::string line300(){mod::route::Route r;r.name="Line";r.points={{0,10,0},{100,10,0},{200,10,0},{300,10,0}};return mod::route::encode(r);}
+static std::string example(){
+    return std::string(R"({"format":1,"name":"Mountain express","text":"Two cases over the pass.","version":4,
+      "author":{"key":"ed25519-abc","name":"Ann"},"modes":["coop","race"],"team":{"min":1,"max":8},
+      "start":{"at":[0,10,0],"radius":10,"cases":0,"countdown":false},
+      "route":{"points":")")+line300()+R"(","width":10,"must_follow":true,"grace":5},
+      "checkpoints":[{"id":"c1","at":[100,10,0],"radius":8,"name":"Ridge"},{"id":"c2","at":[200,10,0],"radius":8,"name":"Pass"}],
+      "areas":[{"id":"a1","circle":{"at":[150,10,0],"radius":20}},{"id":"a2","polygon":[[240,-10],[260,-10],[250,10]],"y":[0,50]}],
+      "stages":[{"id":"s1","objectives":[{"reach":["c1","c2"],"order":true}]},{"id":"s2","objectives":[{"follow":true}]}],
+      "finish":{"at":[300,10,0],"radius":10},
+      "restrictions":[{"rule":"no_vehicles","on":"fail"},{"rule":"time_limit","seconds":1200,"on":"fail"}],
+      "triggers":[{"id":"t1","when":{"enter":"a1"},"who":"first","once":true,"do":[{"message":"Something is coming."},{"rain":{"seconds":60},"where":"team"}]},
+                  {"id":"t2","when":{"enter":"a2"},"do":[{"marker":{"at":[300,10,0],"seconds":30}}]}],
+      "pvp":null})";
+}
+static Job must(const std::string& s){std::string why;auto j=parse(s,&why);if(!j){std::fprintf(stderr,"refused: %s\n",why.c_str());++failures;return Job{};}return *j;}
+static std::string refusal(const std::string& s){std::string why;auto j=parse(s,&why);return j?std::string():why;}
+static std::string replaceOnce(std::string s,const std::string& a,const std::string& b){auto i=s.find(a);if(i==std::string::npos){std::fprintf(stderr,"no %s\n",a.c_str());++failures;return s;}return s.replace(i,a.size(),b);}
+
+static void format(){
+    Job j=must(example());
+    CHECK(j.name=="Mountain express"&&j.version==4&&j.checkpoints.size()==2&&j.areas.size()==2&&j.stages.size()==2&&j.triggers.size()==2&&j.line&&j.line->decoded.size()==4);
+    CHECK(j.id.rfind("local-",0)==0&&j.id==localId(j));   // no id: the local one
+    const std::string c=canonical(j);
+    CHECK(canonical(must(c))==c);                          // idempotent, and parse gives it back
+    CHECK(c.find(' ')==std::string::npos||c.find("\"Mountain express\"")!=std::string::npos);
+    CHECK(c.find("\"at\":[150,10,0]")!=std::string::npos);
+    // Positions to quarter metres, printed shortest.
+    {Job k=must(replaceOnce(example(),"\"at\":[100,10,0]","\"at\":[100.13,-0.1,-880.25]"));auto t=canonical(k);CHECK(t.find("[100.25,0,-880.25]")!=std::string::npos);}
+    // The digest: stable across key order, the name, the text, the author and the version; not across a moved checkpoint.
+    const auto d=digestHex(j);CHECK(d.size()==32&&digest32(j)==digest32(d));
+    {json::Value v=json::parse(example());json::Value w=json::Value::object();auto m=v.members();std::reverse(m.begin(),m.end());for(auto& x:m)w.set(x.first,x.second);
+     CHECK(digestHex(must(w.dump()))==d);}
+    {std::string s=replaceOnce(example(),"\"Mountain express\"","\"Hill run\"");s=replaceOnce(s,"\"version\":4","\"version\":9");s=replaceOnce(s,"\"name\":\"Ann\"","\"name\":\"Bob\"");
+     s=replaceOnce(s,"Two cases over the pass.","Other words.");Job k=must(s);k.id=j.id;CHECK(digestHex(k)==d);}
+    {Job k=must(replaceOnce(example(),"\"at\":[200,10,0]","\"at\":[201,10,0]"));k.id=j.id;CHECK(digestHex(k)!=d);}
+    CHECK(tier(j)==Tier::Weather&&!writesSave(j)&&!usesFallback(j));
+    // Refusals, each naming why.
+    CHECK(refusal(replaceOnce(example(),"\"pvp\":null","\"pvp\":null,\"extra\":1")).find("unknown field \"extra\"")!=std::string::npos);
+    CHECK(refusal(replaceOnce(example(),"\"radius\":8,\"name\":\"Ridge\"","\"radius\":8,\"name\":\"Ridge\",\"x\":1")).find("unknown field")!=std::string::npos);
+    CHECK(refusal(replaceOnce(example(),"{\"follow\":true}","{\"content\":\"x\"}")).find("not in format 1")!=std::string::npos);
+    CHECK(refusal(replaceOnce(example(),"{\"follow\":true}","{\"jump\":true}")).find("unknown objective")!=std::string::npos);
+    CHECK(refusal(replaceOnce(example(),"{\"rule\":\"no_vehicles\",\"on\":\"fail\"}","{\"rule\":\"cargo_damage\",\"on\":\"fail\"}")).find("not checkable in this build")!=std::string::npos);
+    CHECK(refusal(replaceOnce(example(),"{\"rule\":\"no_vehicles\",\"on\":\"fail\"}","{\"rule\":\"fly\"}")).find("unknown rule")!=std::string::npos);
+    CHECK(refusal(replaceOnce(example(),"{\"rain\":{\"seconds\":60},\"where\":\"team\"}","{\"spawn_mules\":{}}")).find("needs the open-world spawner")!=std::string::npos);
+    CHECK(refusal(replaceOnce(example(),"{\"rain\":{\"seconds\":60},\"where\":\"team\"}","{\"loadsave\":\"1\"}")).find("unknown action")!=std::string::npos);
+    CHECK(refusal(replaceOnce(example(),"{\"rain\":{\"seconds\":60},\"where\":\"team\"}","{\"rain\":{\"seconds\":5}}")).find("10 to 600")!=std::string::npos);
+    CHECK(refusal(replaceOnce(example(),"{\"enter\":\"a1\"}","{\"enter\":\"a9\"}")).find("area a9 does not exist")!=std::string::npos);
+    CHECK(refusal(replaceOnce(example(),"[\"c1\",\"c2\"]","[\"c1\",\"c3\"]")).find("checkpoint c3 does not exist")!=std::string::npos);
+    CHECK(refusal(replaceOnce(example(),"\"id\":\"c2\"","\"id\":\"c1\"")).find("used twice")!=std::string::npos);
+    CHECK(refusal(replaceOnce(example(),"\"pvp\":null","\"pvp\":{}")).find("reserved")!=std::string::npos);
+    CHECK(refusal(replaceOnce(example(),"[[240,-10],[260,-10],[250,10]]","[[240,-10],[260,-10]]")).find("3 to 32 corners")!=std::string::npos);
+    CHECK(!refusal(replaceOnce(example(),"\"once\":true,\"do\":[{\"message\"","\"once\":false,\"do\":[{\"message\"")).empty());   // once false needs every
+    CHECK(refusal(replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"boss_trap\":{\"boss\":\"titan\",\"at\":[150,10,0]}}")).empty());   // a boss trap is a format 1 kind
+    {Job k=must(replaceOnce(replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"boss_trap\":{\"boss\":\"titan\",\"at\":[150,10,0]}}"),"{\"follow\":true}","{\"defeat\":\"t1\"}"));CHECK(tier(k)==Tier::Boss);}
+    CHECK(!refusal(replaceOnce(example(),"{\"follow\":true}","{\"defeat\":\"t2\"}")).empty());   // t2 has no boss trap
+    CHECK(!refusal(replaceOnce(example(),"\"format\":1","\"format\":2")).empty());
+    CHECK(!refusal("").empty()&&!refusal("[]").empty()&&!refusal("{\"format\":1}").empty());
+    CHECK(!refusal(std::string(BytesMax+1,' ')).empty());
+    // Every truncation of the canonical form is refused (and nothing crashes).
+    unsigned taken=0;for(size_t n=0;n<c.size();++n)taken+=parse(c.substr(0,n)).has_value();CHECK(taken==0);
+    // Random documents: every value of the example replaced by a wrong type or a random one, and random bytes changed;
+    // nothing crashes and whatever is taken reads back as its canonical form.
+    std::mt19937 rng(7);
+    const json::Value base=json::parse(c);
+    std::vector<json::Value> junk={json::Value(),json::Value(true),json::Value(int64_t(-5)),json::Value(1e9),json::Value("x"),json::Value::array(),json::Value::object(),json::Value(int64_t(100000))};
+    std::function<void(json::Value&,unsigned)> mutate=[&](json::Value& v,unsigned depth){
+        if(v.isObject()&&!v.members().empty()){auto m=v.members();auto& pick=m[rng()%m.size()];json::Value x=pick.second;
+            if(depth<6&&rng()%2)mutate(x,depth+1);else x=junk[rng()%junk.size()];v.set(pick.first,x);}
+        else if(v.isArray()&&!v.items().empty()){auto items=v.items();auto& pick=items[rng()%items.size()];if(depth<6&&rng()%2)mutate(pick,depth+1);else pick=junk[rng()%junk.size()];
+            json::Value a=json::Value::array();for(auto& i:items)a.push(i);v=a;}
+        else v=junk[rng()%junk.size()];};
+    unsigned ok=0;
+    for(int i=0;i<3000;++i){json::Value v=base;mutate(v,0);auto t=v.dump();auto k=parse(t);if(k){++ok;CHECK(canonical(must(canonical(*k)))==canonical(*k));}}
+    for(int i=0;i<3000;++i){std::string t=c;for(int k=0;k<3;++k)t[rng()%t.size()]=char(rng()%96+32);auto k=parse(t);if(k)CHECK(canonical(must(canonical(*k)))==canonical(*k));}
+    CHECK(ok>0&&ok<3000);
+}
+static void paste(){
+    Job j=must(example());auto s=encodePaste(j);
+    CHECK(s.rfind("DSJ1-",0)==0);auto k=decodePaste(s);CHECK(k&&canonical(*k)==canonical(j));
+    CHECK(compress(canonical(j)).size()<canonical(j).size());
+    std::string why;auto t=s;t[20]=t[20]=='0'?'1':'0';CHECK(!decodePaste(t,&why)&&why.find("incomplete")!=std::string::npos);
+    CHECK(!decodePaste(s.substr(0,s.size()-7),&why));
+    CHECK(!decodePaste("DSR1-AAAA",&why)&&why.find("DSJ1")!=std::string::npos);
+    std::mt19937 rng(3);for(int i=0;i<300;++i){std::vector<uint8_t> b(rng()%64);for(auto& x:b)x=uint8_t(rng());decompress(b);}   // never crashes
+    std::string rep(5000,'a');auto z=compress(rep);CHECK(z.size()<200&&decompress(z)==rep);
+    CHECK(!decompress(z,4000).has_value());
+}
+static void imported(){
+    mod::route::Route r;r.name="Ridge run";r.author="Ann";r.rules.width=12;r.rules.noVehicles=true;r.rules.timeLimit=600;r.rules.minCases=2;r.points={{0,10,0},{150,10,0},{300,10,0}};
+    std::string why;auto j=importRoute(mod::route::encode(r),&why);
+    CHECK(j&&j->name=="Ridge run"&&j->stages.size()==1&&j->stages[0].objectives[0].kind==ObjectiveKind::Follow&&j->line&&j->line->width==12);
+    CHECK(j&&j->start.cases==2&&!j->start.countdown&&j->finish&&j->finish->at.x==300&&j->restrictions.size()==5&&j->id==localId(*j));
+    CHECK(!importRoute("DSR1-ZZZZ",&why));
+}
+
+// ---- The runner -------------------------------------------------------------------------------------------------------
+struct Walk {
+    Runner r;Out out;uint64_t ms=1000;
+    Walk(const Job& j,Mode m=Mode::Race,uint64_t self=1):r(j,self,m){}
+    Out& at(double x,double z,double y=10,uint64_t step=100,bool vehicle=false){Sample s;s.ms=ms+=step;s.at={x,y,z};s.vehicle=vehicle;s.cases=3;s.vitals=Vitals::Ok;s.flagsKnown=true;r.feed(s,out);return out;}
+    // Walks in a straight line to (x, z) at `speed` m/s, a sample every 100 ms.
+    void to(double x,double z,double speed=6,double y=10){
+        double d=std::hypot(x-px,z-pz);int n=std::max(1,int(d/(speed*0.1)));
+        for(int i=1;i<=n;++i)at(px+(x-px)*i/n,pz+(z-pz)*i/n,y);
+        px=x;pz=z;}
+    double px=0,pz=0;
+    bool said(const std::string& part) const {for(auto& n:out.notes)if(n.text.find(part)!=std::string::npos)return true;return false;}
+    size_t posted(ActionKind k) const {size_t n=0;for(auto& a:out.actions)if(a.action.kind==k)++n;return n;}
+};
+static void solo(){
+    Job j=must(example());
+    {   Walk w(j);w.at(0,0);w.to(20,0);w.to(100,0);w.to(200,0);CHECK(w.r.stage()==1&&w.said("Ridge reached.")&&w.said("Pass reached."));
+        w.to(300,0);CHECK(w.r.state()==State::Finished&&w.said("finished in"));
+        CHECK(w.posted(ActionKind::Rain)==1&&w.said("Something is coming."));      // a1 at 150: once
+        CHECK(w.posted(ActionKind::Marker)==1);                                    // a2's polygon at 250 (its band 0..50 holds y 10)
+        auto ids=w.r.firedIds();CHECK(ids.size()==2);}
+    {   // Ordered: a job listing Pass first; reaching Ridge first does not count for Pass and the stage waits.
+        Job k=must(replaceOnce(example(),"[\"c1\",\"c2\"]","[\"c2\",\"c1\"]"));Walk w(k);w.at(0,0);w.to(20,0);w.to(100,0);
+        CHECK(!w.r.convoy().reached(0,1));        // Ridge: its zone was crossed, but not in its turn
+        w.to(200,0);w.to(100,0);CHECK(w.r.stage()==1);}
+    {   // The corridor: out 5 s is a fail, back within the grace is not.
+        Walk w(j);w.at(0,0);w.to(20,0);w.to(50,0);w.to(50,8);for(int i=0;i<30;++i)w.at(50,8);w.to(50,0);
+        CHECK(w.r.state()==State::Running&&w.said("Leaving the line's corridor")&&w.said("Back in the corridor."));
+        w.to(50,30);for(int i=0;i<60;++i)w.at(50,30);CHECK(w.r.state()==State::Failed&&w.r.reason()=="left the corridor");}
+    {   // No vehicles: riding fails; a penalty instead adds its seconds; a warning only says it.
+        Walk w(j);w.at(0,0);w.to(20,0);w.at(21,0,10,100,true);CHECK(w.r.state()==State::Failed&&w.r.reason()=="rode a vehicle");
+        Job k=must(replaceOnce(example(),"{\"rule\":\"no_vehicles\",\"on\":\"fail\"}","{\"rule\":\"no_vehicles\",\"on\":\"penalty\",\"penalty\":30}"));
+        Walk p(k);p.at(0,0);p.to(20,0);p.at(21,0,10,100,true);p.at(22,0,10,100,true);p.at(23,0);p.at(24,0,10,100,true);
+        CHECK(p.r.state()==State::Running&&p.r.penalty()==60000&&p.r.breaches().size()==2);
+        p.to(100,0);p.to(200,0);p.to(300,0);CHECK(p.r.state()==State::Finished&&p.r.result()==p.r.elapsed()+60000);
+        Job q=must(replaceOnce(example(),"{\"rule\":\"no_vehicles\",\"on\":\"fail\"}","{\"rule\":\"no_vehicles\",\"on\":\"warn\"}"));
+        Walk x(q);x.at(0,0);x.to(20,0);x.at(21,0,10,100,true);CHECK(x.r.state()==State::Running&&x.said("Rule broken"));}
+    {   // The time limit; a teleport in a race (no_fast_travel is always on there).
+        Job k=must(replaceOnce(example(),"\"seconds\":1200","\"seconds\":3"));Walk w(k);w.at(0,0);w.to(20,0);for(int i=0;i<40;++i)w.at(20,0);
+        CHECK(w.r.state()==State::Failed&&w.r.reason()=="out of time");
+        Walk t(j);t.at(0,0);t.to(20,0);t.at(90,0);CHECK(t.r.state()==State::Failed&&t.r.reason()=="teleported");}
+    {   // Death and down, when a rule asks; cases_below and down as trigger conditions.
+        Job k=must(replaceOnce(replaceOnce(example(),"{\"rule\":\"no_vehicles\",\"on\":\"fail\"}","{\"rule\":\"no_down\",\"on\":\"warn\"},{\"rule\":\"no_death\",\"on\":\"fail\"}"),
+            "\"when\":{\"enter\":\"a2\"}","\"when\":{\"down\":true}"));
+        Walk w(k);w.at(0,0);w.to(20,0);
+        Sample s;s.ms=w.ms+=100;s.at={21,10,0};s.vitals=Vitals::Down;s.flagsKnown=true;w.r.feed(s,w.out);
+        CHECK(w.r.state()==State::Running&&w.said("Rule broken (no_down)")&&w.posted(ActionKind::Marker)==1);
+        s.ms=w.ms+=100;s.vitals=Vitals::Dead;w.r.feed(s,w.out);CHECK(w.r.state()==State::Failed&&w.r.reason()=="died");}
+    {   // Countdown: leaving the zone starts nothing; a hold starts it at the moment for a porter at the start.
+        Job k=must(replaceOnce(example(),"\"countdown\":false","\"countdown\":true"));Walk w(k);w.at(0,0);w.to(20,0);CHECK(w.r.state()==State::Loaded);
+        w.to(0,0);CHECK(w.r.state()==State::Ready&&w.r.hold(w.ms+500,42));w.at(0,0);CHECK(w.r.state()==State::Held);
+        for(int i=0;i<6;++i)w.at(1,0);CHECK(w.r.state()==State::Running&&w.r.together()&&w.r.team()==42);}
+}
+static void triggerShapes(){
+    // once: leaving and coming back does not fire again; every: again after its cooldown only.
+    Job j=must(example());
+    {Walk w(j);w.at(0,0);w.to(20,0);w.to(150,0);w.to(120,0);w.to(150,0);CHECK(w.posted(ActionKind::Rain)==1);}
+    {Job k=must(replaceOnce(example(),"\"who\":\"first\",\"once\":true","\"who\":\"first\",\"once\":false,\"every\":10"));
+     Walk w(k);w.at(0,0);w.to(20,0);w.to(150,0);w.to(120,0);w.to(150,0);CHECK(w.posted(ActionKind::Rain)==1);
+     w.to(120,0);for(int i=0;i<100;++i)w.at(120,0);w.to(150,0);CHECK(w.posted(ActionKind::Rain)==2);}
+    // A polygon: its closing edge (last corner back to the first) and a corner; its height band.
+    auto fired=[&](const std::string& poly,const std::string& band,double x,double z,double y){
+        std::string s=replaceOnce(example(),"\"polygon\":[[240,-10],[260,-10],[250,10]],\"y\":[0,50]","\"polygon\":"+poly+",\"y\":"+band);
+        s=replaceOnce(s,"\"must_follow\":true","\"must_follow\":false");Job k=must(s);
+        // Placed by hand (a jump is fine: a convoy run of a job without no_fast_travel and with the line a guide only).
+        Runner r(k,1,Mode::Coop);Out o;uint64_t ms=1000;auto feed=[&](double fx,double fz,double fy){Sample q;q.ms=ms+=100;q.at={fx,fy,fz};q.flagsKnown=true;q.vitals=Vitals::Ok;r.feed(q,o);};
+        feed(0,0,10);feed(15,0,10);for(int i=0;i<3;++i)feed(x,z,y);
+        for(auto& a:o.actions)if(a.action.kind==ActionKind::Marker)return true;return false;};
+    const std::string square="[[200,-20],[240,-20],[240,20],[200,20]]";
+    CHECK(fired(square,"null",220,0,10));            // inside
+    CHECK(fired(square,"null",201,19,10));           // by the corner (the first one), inside
+    CHECK(fired(square,"null",201,0,10));            // just inside the closing edge (x = 200)
+    CHECK(!fired(square,"null",199,0,10));           // just outside it
+    CHECK(!fired(square,"null",220,21,10));
+    CHECK(!fired(square,"[0,5]",220,0,10));          // above the band
+    CHECK(fired(square,"[0,50]",220,0,10));
+    // stage: a trigger on a stage's start; after N seconds since the start.
+    {Job k=must(replaceOnce(example(),"\"when\":{\"enter\":\"a2\"}","\"when\":{\"stage\":\"s2\",\"at\":\"start\"}"));Walk w(k);w.at(0,0);w.to(20,0);w.to(100,0);
+     CHECK(w.posted(ActionKind::Marker)==0);w.to(200,0);w.at(200,0);w.at(200,0);CHECK(w.posted(ActionKind::Marker)==1);}
+    {Job k=must(replaceOnce(example(),"\"when\":{\"enter\":\"a2\"}","\"when\":{\"after\":2}"));Walk w(k);w.at(0,0);w.to(17,0);
+     CHECK(w.posted(ActionKind::Marker)==0);for(int i=0;i<10;++i)w.at(20,0);CHECK(w.posted(ActionKind::Marker)==1);}
+}
+static void arena(){
+    // The temporary fallback's steps on made-up flags: the room asked, the code once the room is up, the fight, the boss
+    // beaten, back in the world somewhere else (no teleport counted), the defeat objective done, the job finished.
+    std::string s=replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"arena\":{\"replay\":289}}");
+    s=replaceOnce(s,"{\"follow\":true}","{\"defeat\":\"t1\"}");
+    Job j=must(s);CHECK(usesFallback(j)&&tier(j)==Tier::Boss);
+    Walk w(j,Mode::Race);w.at(0,0);w.to(20,0);w.to(100,0);w.to(150,0);
+    CHECK(w.r.state()==State::Suspended&&w.posted(ActionKind::Arena)==1&&w.out.actions.back().step==0);
+    auto flags=[&](uint64_t f,double x,double z,bool world){Sample q;q.ms=w.ms+=100;q.at={x,10,z};q.flagsKnown=true;q.flags=f;q.inWorld=world;q.vitals=Vitals::Ok;q.cases=3;w.r.feed(q,w.out);};
+    for(int i=0;i<5;++i)flags(0,150,0,true);CHECK(w.posted(ActionKind::Arena)==1);
+    flags(FlagPrivateRoom,5000,5000,false);CHECK(w.posted(ActionKind::Arena)==2&&w.out.actions.back().step==1&&w.out.actions.back().action.replay==289);
+    flags(FlagPrivateRoom|FlagBossBattle,6000,6000,true);CHECK(w.r.arenaStep()==3);
+    for(int i=0;i<20;++i)flags(FlagBossBattle,6000+i,6000,true);
+    flags(FlagAfterBeat,6000,6000,true);CHECK(w.said("Boss beaten."));flags(0,6000,6000,true);CHECK(w.r.state()==State::Suspended);
+    flags(FlagPrivateRoom,5000,5000,false);flags(0,170,0,false);
+    flags(0,170,0,true);CHECK(w.r.state()==State::Running&&w.r.breaches().empty());
+    w.px=170;w.to(200,0);w.at(200,0);CHECK(w.r.state()==State::Finished);
+    // The boss won: the run fails. The room never opened: the run goes on.
+    Walk l(j,Mode::Race);l.at(0,0);l.to(20,0);l.to(100,0);l.to(150,0);
+    {Sample q;q.ms=l.ms+=100;q.at={5000,10,5000};q.flagsKnown=true;q.flags=FlagPrivateRoom;q.inWorld=false;l.r.feed(q,l.out);q.ms=l.ms+=100;q.flags=FlagGameOver;l.r.feed(q,l.out);}
+    CHECK(l.r.state()==State::Failed&&l.r.reason()=="the boss won");
+    Walk n(j,Mode::Race);n.at(0,0);n.to(20,0);n.to(100,0);n.to(150,0);for(int i=0;i<310;++i)n.at(150,0);CHECK(n.r.state()==State::Running&&n.said("never opened"));
+    // The glue could not post the first line (the fallback off): the run goes on at once.
+    Walk g(j,Mode::Race);g.at(0,0);g.to(20,0);g.to(100,0);g.to(150,0);CHECK(g.r.state()==State::Suspended);g.r.arenaRefused(g.out.actions.back().trigger,g.out);CHECK(g.r.state()==State::Running);
+}
+static void team(){
+    // Events from three members, shuffled, repeated and partly lost and sent again: the same state every time.
+    std::vector<TeamEvent> ev;
+    auto e=[&](uint64_t p,uint16_t q,EventKind k,uint16_t a){ev.push_back({p,q,k,a});};
+    e(1,1,EventKind::Started,0);e(2,1,EventKind::Started,0);e(3,1,EventKind::Started,0);
+    e(1,2,EventKind::Checkpoint,0);e(2,2,EventKind::Checkpoint,1);e(3,2,EventKind::Delivered,deliveredArg(0,1,2));e(1,3,EventKind::Delivered,deliveredArg(0,1,3));
+    e(3,3,EventKind::Delivered,deliveredArg(0,1,1));e(2,3,EventKind::Trigger,4);e(1,4,EventKind::Trigger,4);e(3,4,EventKind::StageDone,0);e(2,4,EventKind::Failed,0xffff);
+    Team ref;for(auto& x:ev)ref.apply(x);
+    CHECK(ref.active().size()==2&&ref.reachedAny(0)&&!ref.reachedAll(0)&&ref.delivered(0,1)==5&&ref.stagesDone()==1);
+    CHECK(ref.fired(4)&&ref.fired(4)->second==2&&ref.fired(4)->first==3);   // lowest sequence, then the lowest player: Bob's (seq 3) before Ann's (seq 4)
+    std::mt19937 rng(11);
+    for(int i=0;i<200;++i){auto v=ev;for(int k=0;k<10;++k)v.push_back(ev[rng()%ev.size()]);std::shuffle(v.begin(),v.end(),rng);
+        Team t;for(auto& x:v)t.apply(x);
+        CHECK(t.delivered(0,1)==5&&t.active()==ref.active()&&t.stagesDone()==1&&t.fired(4)==ref.fired(4)&&t.reachedAll(0)==ref.reachedAll(0)&&t.applied()==ev.size());}
+}
+// Two members of a convoy, their events passed by hand in both directions (as the relay would).
+struct Pair {
+    Walk a,b;
+    Pair(const Job& j):a(j,Mode::Coop,1),b(j,Mode::Coop,2){}
+    void pass(){for(int k=0;k<3;++k){auto x=std::move(a.out.send);a.out.send.clear();auto y=std::move(b.out.send);b.out.send.clear();
+        for(auto& e:x)b.r.remote(e,b.out);for(auto& e:y)a.r.remote(e,a.out);}}
+    void both(double ax,double az,double bx,double bz){a.at(ax,az);b.at(bx,bz);pass();}
+};
+static void convoy(){
+    // by "any": Bob reaches Ridge, Ann reaches the Pass: the stage is done for both; one finish, together.
+    Job j=must(replaceOnce(example(),"\"countdown\":false","\"countdown\":true"));
+    {Pair p(j);p.both(0,0,1,0);p.a.r.hold(p.a.ms+300,99);p.b.r.hold(p.b.ms+300,99);for(int i=0;i<5;++i)p.both(0,0,1,0);
+     CHECK(p.a.r.state()==State::Running&&p.b.r.state()==State::Running&&p.a.r.convoy().members().size()==2);
+     for(int i=1;i<=100;++i)p.both(i,0,i,0);              // both to 100: Ridge
+     for(int i=101;i<=200;++i)p.both(i,0,100,0);          // Ann on to the Pass; Bob waits at Ridge
+     CHECK(p.a.r.stage()==1&&p.b.r.stage()==1);
+     CHECK(p.b.posted(ActionKind::Rain)==1&&p.a.posted(ActionKind::Rain)==1);   // fired by Ann (where: team): Bob's game runs it too, once
+     for(int i=201;i<=300;++i)p.both(i,0,100,0);
+     CHECK(p.a.r.state()==State::Finished&&p.b.r.state()==State::Finished);}
+    // by "all": both must reach Ridge; a member failing out (each) is no longer waited for.
+    Job k=must(replaceOnce(replaceOnce(example(),"\"countdown\":false","\"countdown\":true"),"\"order\":true","\"order\":true,\"by\":\"all\""));
+    {Pair p(k);p.both(0,0,1,0);p.a.r.hold(p.a.ms+300,99);p.b.r.hold(p.b.ms+300,99);for(int i=0;i<5;++i)p.both(0,0,1,0);
+     for(int i=1;i<=200;++i)p.both(i,0,i<20?i:20,0);CHECK(p.a.r.stage()==0);
+     p.b.at(21,0,10,100,true);p.pass();CHECK(p.b.r.state()==State::Failed);   // Bob rides: no_vehicles fails him alone
+     for(int i=0;i<3;++i)p.both(100,0,21,0);for(int i=0;i<3;++i)p.both(200,0,21,0);
+     CHECK(p.a.r.stage()==1&&p.a.r.state()==State::Running);}
+    // A team rule fails everyone.
+    Job t=must(replaceOnce(replaceOnce(example(),"\"countdown\":false","\"countdown\":true"),"{\"rule\":\"no_vehicles\",\"on\":\"fail\"}","{\"rule\":\"no_vehicles\",\"on\":\"fail\",\"who\":\"team\"}"));
+    {Pair p(t);p.both(0,0,1,0);p.a.r.hold(p.a.ms+300,99);p.b.r.hold(p.b.ms+300,99);for(int i=0;i<5;++i)p.both(0,0,1,0);
+     p.b.at(2,0,10,100,true);p.pass();p.both(3,0,3,0);CHECK(p.a.r.state()==State::Failed&&p.b.r.state()==State::Failed);}
+    // A race: the other runner's events change nothing of this one's objectives.
+    {Walk a(j,Mode::Race,1),b(j,Mode::Race,2);a.at(0,0);b.at(0,0);a.r.hold(a.ms+300,5);b.r.hold(b.ms+300,5);for(int i=0;i<5;++i){a.at(0,0);b.at(0,0);}
+     for(int i=1;i<=100;++i){b.at(i,0);}for(auto& e:b.out.send)a.r.remote(e,a.out);
+     CHECK(!a.r.convoy().reachedAny(0)&&a.r.field().reachedAny(0));}
+}
+static void replay(){
+    Job j=must(example());
+    Walk w(j,Mode::Race);w.at(0,0);w.to(20,0);w.to(100,0);w.to(200,0);w.to(300,0);CHECK(w.r.state()==State::Finished);
+    Track t{digest32(j),w.r.result(),w.r.track()};
+    auto text=mod::jobs::encodeTrack(t,j.start.at);std::string why;auto back=mod::jobs::decodeTrack(text,j.start.at,&why);
+    CHECK(back&&back->points.size()==t.points.size()&&back->claimedMs==t.claimedMs);
+    CHECK(back&&verify(j,*back,Mode::Race).empty());
+    {auto u=*back;u.claimedMs-=10000;CHECK(verify(j,u,Mode::Race).find("claimed time")!=std::string::npos);}       // an edited time
+    {auto u=*back;u.points.erase(u.points.begin()+3,u.points.begin()+6);for(size_t i=3;i<u.points.size();++i)u.points[i].ms-=0;  // a jump: points dropped
+     u.points[3].ms=u.points[2].ms+400;CHECK(!verify(j,u,Mode::Race).empty());}
+    {auto u=*back;u.points[4].vehicle=true;CHECK(verify(j,u,Mode::Race).find("vehicle")!=std::string::npos);}
+    {Job k=must(replaceOnce(example(),"\"radius\":8,\"name\":\"Ridge\"","\"radius\":2,\"name\":\"Ridge\""));Walk v(k,Mode::Race);v.at(0,0);v.to(20,0);v.to(100,4);v.to(200,0);v.to(300,0);
+     Track u{digest32(k),v.ms,v.r.track()};CHECK(verify(k,u,Mode::Race).find("does not finish")!=std::string::npos);}   // Ridge skipped
+    CHECK(!mod::jobs::decodeTrack("DJT1-0000",j.start.at,&why));
+    {auto u=*back;u.digest32^=1;CHECK(verify(j,u,Mode::Race).find("another job")!=std::string::npos);}
+}
+static void actions(){
+    using namespace mod::jobaction;
+    Action a;a.kind=ActionKind::Rain;a.seconds=120;CHECK(line(a)&&line(a)->file=="puppet.cargo"&&line(a)->text=="rain 120");
+    a.seconds=5;CHECK(!line(a));
+    a.kind=ActionKind::Arena;a.replay=289;CHECK(line(a,0)->text=="privateroom 1"&&line(a,1)->text=="replaycode 289");a.replay=300;CHECK(!line(a));
+    a.kind=ActionKind::Alarm;CHECK(line(a)->text=="mule 9");a.kind=ActionKind::MulesTo;a.east=20;CHECK(line(a)->text=="mulegoto 2000");
+    a.kind=ActionKind::Catcher;CHECK(line(a)->text=="catcher 0");
+    a.kind=ActionKind::BossTrap;a.boss="titan";a.at={1.5,2,-3};CHECK(line(a)->text=="spawnboss 3 150 200 -300");
+    // A job's words never become a command line.
+    for(auto k:{ActionKind::Message,ActionKind::Succeed,ActionKind::Fail,ActionKind::Stage,ActionKind::Marker}){Action m;m.kind=k;m.text="voidout 1";m.stage="s1";CHECK(!line(m));}
+    Facts f;f.limit=Tier::Enemies;f.cargoCommands=true;f.enemyPositions=true;f.inWorld=true;
+    Gate g;Dispatch d;d.action.kind=ActionKind::Rain;d.action.seconds=60;
+    CHECK(g.check(d,f,1000).empty()&&!g.check(d,f,2000).empty()&&g.check(d,f,6001).empty());   // one of a kind every 5 s
+    d.action.kind=ActionKind::Catcher;CHECK(g.check(d,f,9000).find("tier")!=std::string::npos);
+    f.limit=Tier::Boss;CHECK(g.check(d,f,9000).find("save")!=std::string::npos);f.saves=true;CHECK(g.check(d,f,9000).empty());
+    d.action.kind=ActionKind::BossTrap;d.action.boss="titan";CHECK(g.check(d,f,9000).find("open-world spawner")!=std::string::npos);
+    d.action.kind=ActionKind::Arena;d.action.replay=287;CHECK(g.check(d,f,9000).find("fallback")!=std::string::npos);
+    f.fallback=true;d.trigger=3;CHECK(g.check(d,f,20000).empty());d.step=1;f.inWorld=false;CHECK(g.check(d,f,20001).empty());   // the code: in the room
+    d.step=0;f.inWorld=true;CHECK(g.check(d,f,40000).find("already ran")!=std::string::npos);
+    f.cargoCommands=false;d.action.kind=ActionKind::Alarm;CHECK(g.check(d,f,50000).find("puppet_probe")!=std::string::npos);
+    f.cargoCommands=true;f.down=true;CHECK(g.check(d,f,60000).find("down")!=std::string::npos);
+    Job j=must(example());f.limit=Tier::Message;CHECK(!Gate::allowed(j,f).empty());f.limit=Tier::Weather;CHECK(Gate::allowed(j,f).empty());
+}
+int main(){
+    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();
+    if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
+    std::puts("jobs tests passed");return 0;
+}

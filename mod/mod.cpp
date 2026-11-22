@@ -134,6 +134,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "fights.h"
 #include "storyboss.h"
 #include "route.h"
+#include "jobrunner.h"
 #include "testmode.h"
 #include "../core/relay.h"
 #ifdef MOD_FAKE_NETWORK
@@ -1497,8 +1498,8 @@ struct Runtime final:ds::Transport {
     // or caught player for tickGroupRescue, a carry's messages for tickGroupCarry, quick chat for tickQuickChat, a start
     // together of a route challenge (RaceGo) for tickRoute. Each tick takes its own kinds; a kind whose setting is off is
     // dropped. Each list is kept to the client's own bound, since a reader may return early and leave its list unread.
-    enum class SignalQueue{Pings,Rescue,Carry,QuickChat,Route};
-    std::vector<ds::broadcast::SignalNews> pingSignalsIn,rescueSignalsIn,carrySignalsIn,quickChatSignalsIn,routeSignalsIn;
+    enum class SignalQueue{Pings,Rescue,Carry,QuickChat,Route,Jobs};
+    std::vector<ds::broadcast::SignalNews> pingSignalsIn,rescueSignalsIn,carrySignalsIn,quickChatSignalsIn,routeSignalsIn,jobSignalsIn;
     std::vector<ds::broadcast::SignalNews> takeGroupSignals(SignalQueue which){
         if(crowd)for(auto& n:crowd->client().takeSignals()){
             using K=ds::broadcast::SignalKind;
@@ -1506,9 +1507,10 @@ struct Runtime final:ds::Transport {
             if(n.kind==K::BloodGive||n.kind==K::BloodGiven||n.kind==K::PullFree||n.kind==K::PullHelped||n.kind==K::PullOrBlood){if(config.groupRescue||config.groupPullFree)keep(rescueSignalsIn);}
             else if(mod::carryplayer::isCarryKind(uint8_t(n.kind))){if(config.groupCarry)keep(carrySignalsIn);}
             else if(n.kind==K::QuickChat){if(config.quickChat)keep(quickChatSignalsIn);}
-            else if(n.kind==K::RaceGo){if(config.routeTogether)keep(routeSignalsIn);}
+            else if(n.kind==K::RaceGo){if(config.jobs&&jobSignalsIn.size()<ds::broadcast::SignalNewsMax)jobSignalsIn.push_back(n);if(config.routeTogether)keep(routeSignalsIn);}   // a start together: a challenge's or a job's (by its serial)
+            else if(ds::broadcast::jobKind(n.kind)){if(config.jobs)keep(jobSignalsIn);}
             else if((n.kind==K::Ping||n.kind==K::Like)&&config.groupPings)keep(pingSignalsIn);}
-        auto& in=which==SignalQueue::Rescue?rescueSignalsIn:which==SignalQueue::Carry?carrySignalsIn:which==SignalQueue::QuickChat?quickChatSignalsIn:which==SignalQueue::Route?routeSignalsIn:pingSignalsIn;
+        auto& in=which==SignalQueue::Rescue?rescueSignalsIn:which==SignalQueue::Carry?carrySignalsIn:which==SignalQueue::QuickChat?quickChatSignalsIn:which==SignalQueue::Route?routeSignalsIn:which==SignalQueue::Jobs?jobSignalsIn:pingSignalsIn;
         auto out=std::move(in);in.clear();return out;}
     // --- Blood for a downed or caught player in group play (rescue.h): opt-in group_rescue, over the relay's broadcast
     // mode (SIGNAL kinds BloodGive and BloodGiven). N next to a player whose presence says down or caught offers him a
@@ -3041,6 +3043,111 @@ struct Runtime final:ds::Transport {
         const std::string file="result-"+routeStamp()+"-"+id+".json";
         note((routeWrite(file,json)?"ROUTE result file routes/"+file+"\n":"ROUTE result file not written (routes folder unavailable)\n").c_str());
     }
+    // --- Jobs (jobs.h, jobrunner.h, docs/jobs-design.md): config `jobs` (off; on in test mode). One job loaded (the
+    // config's `job`, or `puppet.job` "load NAME [coop|race] STAMP" from the mod folder's jobs\NAME.dsjob.json), its runner
+    // fed every tick with the porter's place, riding flags, cases, vitals and the game's state flags; its actions posted
+    // as command lines (jobaction.h) to the same inbox the debug menu uses; a convoy's events over the relay (JobJoin,
+    // JobEvent, JobLeave; the countdown on RaceStart and RaceGo); its lines in the info log, its objective and clock on
+    // the common telop when no other caption wants it, the next place as a HUD marker. puppet.job also takes "go",
+    // "abandon" and "unload".
+    std::unique_ptr<mod::jobrunner::Glue> jobGlue;std::filesystem::path jobCommand;std::vector<std::u16string> jobLines;bool jobTold=false;
+    Background<mod::help::Api> jobHudJob;bool jobHudTried=false,jobTelopUp=false;std::optional<mod::help::Api> jobHud;std::u16string jobTelopText;uint64_t jobTelopAt=0;
+    std::vector<mod::hudmarkers::Mark> jobMarksNow;std::atomic<uint64_t> fakeJobFlags{0};std::atomic<bool> fakeJobFlagsKnown{false};
+    mod::jobaction::Facts jobFacts(){
+        mod::jobaction::Facts f;f.limit=mod::jobs::tierOf(config.jobActions).value_or(mod::jobs::Tier::Message);f.saves=config.jobSaves;f.fallback=config.jobArenaFallback;
+        f.spawner=false;   // no open-world boss spawner in this build
+        f.cargoCommands=config.puppetProbe&&!cargoCommand.empty();f.enemyPositions=config.shareEnemyPositions;
+        const bool pose=cache.available&&!cache.gated;const bool event=gameEvent?gameEvent():inEvent;
+        f.inWorld=pose&&!event;f.inEvent=event;f.down=(cache.local.flags&(ds::Down|ds::Caught))!=0;return f;}
+    bool jobLoad(const std::string& what,const std::string& mode){
+        std::string text=what;
+        if(what.rfind("DSJ1-",0)!=0&&what.rfind("DSR1-",0)!=0){
+            if(what.empty()||what.size()>48||what.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-")!=std::string::npos){note("JOB not loaded: a job's file name is a-z, 0-9, _ and -\n");return false;}
+            auto file=modFolder/"jobs"/(what+".dsjob.json");std::error_code ec;
+            if(!std::filesystem::is_regular_file(file,ec)||std::filesystem::file_size(file,ec)>mod::jobs::BytesMax){note(("JOB not loaded: no file jobs/"+what+".dsjob.json\n").c_str());return false;}
+            text=readConfig(file);}
+        std::string why;
+        if(!jobGlue->load(text,mode,jobFacts(),&why)){note(("JOB not loaded: "+why+"\n").c_str());jobSay("Job not loaded: "+why+".");return false;}
+        return true;}
+    void jobSay(const std::string& line){jobTold=true;jobLines.push_back(routeWide(line));if(jobLines.size()>8)jobLines.erase(jobLines.begin());}
+    void jobStart(){
+        if(!config.jobs)return;
+        jobGlue=std::make_unique<mod::jobrunner::Glue>(config.playerId);
+        if(!modFolder.empty())jobCommand=modFolder/"puppet.job";
+        note(("JOBS on: actions up to "+config.jobActions+(config.jobSaves?", save-writing actions allowed":"")+(config.jobArenaFallback?", the private-room fallback on":"")+"\n").c_str());
+        if(!config.job.empty()&&!jobLoad(config.job,config.jobMode))throw std::runtime_error("job: the job in the config was not loaded (the log says why)");
+    }
+    void tickJobs(uint64_t now){
+        if(!jobGlue)return;
+        auto& g=*jobGlue;
+        if(commandWaiting(jobCommand)){
+            std::istringstream in(takeCommand(jobCommand,"job"));std::vector<std::string> w;for(std::string x;in>>x;)w.push_back(x);
+            if(w.size()<2||w.back()!=mod::runStamp())note("JOB ignored command for another process\n");
+            else if(w[0]=="load"&&(w.size()==3||w.size()==4))jobLoad(w[1],w.size()==4?w[2]:std::string());
+            else if(w[0]=="go"&&w.size()==2){auto no=g.go(now,crowd&&crowd->client().online());if(!no.empty()){note(("JOB not started together: "+no+"\n").c_str());jobSay("Not started: "+no+".");}}
+            else if(w[0]=="abandon"&&w.size()==2)g.abandon("stopped by the player",now);
+            else if(w[0]=="unload"&&w.size()==2){g.abandon("unloaded",now);g.unload();note("JOB unloaded\n");}
+            else note("JOB unknown command\n");}
+        if(!g.loaded()){jobMarksNow.clear();jobTelop(now,std::u16string());return;}
+        // The convoy's signals (and the start together's answer).
+        for(auto& n:takeGroupSignals(SignalQueue::Jobs)){mod::jobrunner::SignalIn in;in.source=n.source;in.name=n.name;in.kind=n.kind;in.serial=n.serial;in.target=n.target;g.signal(in,now);}
+        // One sample: presence axes (y up), as route challenges.
+        mod::jobs::Sample s;s.ms=now;s.at={cache.local.position[0],cache.local.position[1],cache.local.position[2]};
+        s.vehicle=(cache.local.flags&(ds::Vehicle|ds::Passenger))!=0;
+        const auto facts=jobFacts();s.inWorld=facts.inWorld;
+        if(g.runner()&&g.runner()->state()!=mod::jobs::State::Loaded)s.cases=routeCases(now);
+        s.vitals=!vitalsSeen.known?mod::jobs::Vitals::Unknown:vitalsSeen.caught?mod::jobs::Vitals::Caught:vitalsSeen.dead?mod::jobs::Vitals::Dead:mod::jobs::Vitals::Ok;
+#ifdef MOD_FAKE_NETWORK
+        if(fakeVitalsSet)s.vitals=fakeVitals.caught?mod::jobs::Vitals::Caught:fakeVitals.dead?mod::jobs::Vitals::Dead:mod::jobs::Vitals::Ok;
+        s.flagsKnown=fakeJobFlagsKnown.load();s.flags=fakeJobFlags.load();
+        if(s.flagsKnown&&(s.flags&mod::jobs::FlagPrivateRoom))s.inWorld=false;
+#else
+        if(sampler){auto u=mod::ui::read(*sampler,sampler->base,cache.available);s.flagsKnown=u.flagsKnown;s.flags=u.flags;}
+#endif
+        g.tick(s,facts,now);
+        for(auto& p:g.takePosts()){
+            auto line=mod::commands::line(p.text,mod::runStamp());
+            note((commandInbox.post(p.file,line,now)?"JOB posted "+p.file+" "+p.text+"\n":"JOB not posted (the inbox is full or the line bad): "+p.file+" "+p.text+"\n").c_str());}
+        // Out to the relay, in order; what the client holds back (its rate) waits for the next tick.
+        {size_t n=0;const auto& q=g.signals();
+         if(!crowd)n=q.size();
+#ifdef MOD_MUTANT_JOB_SIGNALS
+         else n=q.size();   // the mutant: nothing of the job reaches the relay
+#endif
+#ifndef MOD_MUTANT_JOB_SIGNALS
+         else{const std::array<double,3> here{s.at.x,s.at.y,s.at.z};
+             for(auto& x:q){if(!crowd->client().signal(x.kind,x.serial,x.target,here,now))break;++n;}}
+#endif
+         g.sent(n);}
+        for(auto& l:g.takeLog())note(l.c_str());
+        for(auto& l:g.takeLines())jobSay(l);
+        // The next place and the job's own markers, drawn with the pings' set (tickHudMarkers).
+        jobMarksNow.clear();
+        for(auto& m:g.marks(now)){mod::hudmarkers::Mark k;k.x=float(m.at.x);k.y=float(m.at.z);k.z=float(m.at.y);   // game axes: z up
+            uint64_t h=1469598103934665603ull;for(char c:m.what){h^=uint8_t(c);h*=1099511628211ull;}k.id=(uint64_t(0x4a42)<<48)|(h&0xffffffffffffull);jobMarksNow.push_back(k);}
+        std::string text=g.telop(s.at,now);std::u16string wide;for(unsigned char c:text)wide+=char16_t(c=='\n'?u'\n':(c>=0x20&&c<0x7f?c:'?'));
+        jobTelop(now,wide);
+    }
+    // The job's caption on the common telop, only while no other caption wants it (the debug menu's panel, chat, F1, the
+    // player list): it comes back when they close.
+    void jobTelop(uint64_t now,const std::u16string& text){
+        const bool busy=(debugPanel&&debugPanel->isOpen())||(chatBox&&chatBox->typing())||(helpPage&&helpPage->shown())||(roster&&roster->shown());
+        if(text.empty()||busy){if(jobTelopUp&&jobHud&&!busy)jobHud->hide();jobTelopUp=false;jobTelopText.clear();return;}
+        if(!jobHud){
+#ifndef MOD_FAKE_NETWORK
+            if(jobHudTried||!sampler)return;
+            auto* sp=&*sampler;if(!jobHudJob.ready([sp]{return mod::help::nativeApi(*sp);}))return;
+            jobHudTried=true;
+            try{jobHud=jobHudJob.job.get();}catch(const std::exception& e){note((std::string("JOB caption unavailable: ")+e.what()+"\n").c_str());return;}
+#else
+            mod::help::Api a;a.show=[this](const std::u16string&,const std::u16string& b,const mod::help::Place&){fakeTelop=b;return true;};a.hide=[this]{fakeTelop.clear();};jobHud=a;
+#endif
+        }
+        if(jobTelopUp&&text==jobTelopText&&now<jobTelopAt+5000)return;
+        if(now<jobTelopAt+250&&jobTelopUp)return;
+        mod::help::Place place;place.y=760;
+        if(jobHud->show(u"Job",text,place)){jobTelopUp=true;jobTelopText=text;jobTelopAt=now;}
+    }
     // --- Notices (notice.h): opt-in `notices`. The partner joined / left / nobody yet, in the game's own info log.
     // `puppet.ride` "notice" shows a test line whatever the session does. With `strand_notices` alone (group play has
     // no partner) the same queue tells the lines about this player's builds, and nothing about a partner.
@@ -3119,7 +3226,7 @@ struct Runtime final:ds::Transport {
         helpPage->tick(helpHeld||modKey(mod::help::Key),cache.available&&!cache.gated&&gameEvent&&!gameEvent(),f,now);
     }
     void tickNotices(uint64_t now) {
-        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan&&!config.groupTogether&&!config.groupCarry&&!config.groupBosses&&!config.groupPullFree&&!config.spectate)return;
+        if(!config.notices&&!noticeTest&&!config.strandNotices&&!routeTold&&!jobTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan&&!config.groupTogether&&!config.groupCarry&&!config.groupBosses&&!config.groupPullFree&&!config.spectate)return;
 #ifndef MOD_FAKE_NETWORK
         if(!noticeApi&&!noticeTried){
             auto* sp=&*sampler;if(!noticeJob.ready([sp]{return mod::notice::nativeApi(*sp);}))return;   // checked beside the game
@@ -3133,13 +3240,14 @@ struct Runtime final:ds::Transport {
         if(!noticeApi)return;
         if(noticeTest){noticeTest=false;note(noticeApi->show(u"Co-op mod: test notice.",mod::notice::PlainIcon)?"NOTICE test shown\n":"NOTICE test refused: no info log now\n");}
 #ifndef MOD_MUTANT_STRAND_PARTNER
-        if(!config.notices&&!config.strandNotices&&!routeTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan&&!config.groupTogether&&!config.groupCarry&&!config.groupBosses&&!config.groupPullFree&&!config.spectate)return;
+        if(!config.notices&&!config.strandNotices&&!routeTold&&!jobTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan&&!config.groupTogether&&!config.groupCarry&&!config.groupBosses&&!config.groupPullFree&&!config.spectate)return;
 #else
         if(!config.notices&&!config.testMode.on)return;   // the mutant: strand lines only beside the partner's notices
 #endif
         if(!notices){notices=std::make_unique<mod::notice::Notifier>(*noticeApi,[this](const std::string& row){note(row.c_str());});
             if(config.group||!config.notices)notices->partnerless();}   // nobody is expected: no "No partner yet"
         {for(auto& line:routeLines)notices->route(line,now);routeLines.clear();}   // the route challenge's lines (tickRoute)
+        {for(auto& line:jobLines)notices->route(line,now);jobLines.clear();}   // the job's lines (tickJobs)
         {for(auto& line:replayLines)notices->route(line,now);replayLines.clear();}   // boss replays together (replayStep), finished lines
         {for(auto& line:storyBossLines)notices->route(line,now);storyBossLines.clear();}   // story bosses together (tickStoryBoss)
         for(auto& line:testLines)notices->test(line,now);   // test mode's lines (tickTestMode), finished like the strand's
@@ -3783,13 +3891,14 @@ struct Runtime final:ds::Transport {
     // the HUD's own job, which adds them to its marker list each frame. The pings of group play (grouppings.h) are a
     // second set on the same hook.
     // hudNames (lab `puppet.map hudnames N`): the nearest far players that get a name label (tickTag), 0 by default.
-    bool rosterMarked=false;   // the watched player's marker was published (taken away once on the next tick without one)
+    bool rosterMarked=false,jobMarked=false;   // the watched player's marker was published (taken away once on the next tick without one)
     bool hudHooked=false,hudFailed=false;uint64_t hudNotedAt=0,hudNotedFrames=0;size_t hudNames=0;std::vector<mod::hudmarkers::FarName> farNamesNow;
     static mod::hudmarkers::Board& pingBoard(){static mod::hudmarkers::Board b;return b;}   // read by the HUD's job for as long as the game runs
     void tickHudMarkers(uint64_t now){
         const bool distant=config.playerHud&&mapBoard,pings=(config.groupPings||config.groupScan)&&crowd,watch=config.groupRoster&&crowd,help=config.groupSignals&&crowd;   // the others' scans on the pings' set
         if(!distant||!sampler||hudFailed)farNamesNow.clear();
-        if((!distant&&!pings&&!watch&&!help)||!sampler||hudFailed)return;
+        const bool jobsMarked=!jobMarksNow.empty()||jobMarked;   // a job's places (tickJobs), on the pings' set
+        if((!distant&&!pings&&!watch&&!help&&!jobsMarked)||!sampler||hudFailed)return;
         static mod::hudmarkers::Board board;   // the HUD's job reads it for as long as the game runs
         if(!hudHooked&&inWorldNow()){hudHooked=true;
 #ifndef MOD_FAKE_NETWORK
@@ -3800,7 +3909,8 @@ struct Runtime final:ds::Transport {
 #endif
         }
         const auto watchMark=rosterMark();   // group_roster: the watched player's marker, with the pings' set (roster.h)
-        if(pings||watchMark||rosterMarked){auto marks=pings?groupPings.marks(now):std::vector<mod::hudmarkers::Mark>{};
+        if(pings||watchMark||rosterMarked||jobsMarked){auto marks=pings?groupPings.marks(now):std::vector<mod::hudmarkers::Mark>{};
+            for(auto& m:jobMarksNow)if(marks.size()<mod::hudmarkers::MaxMarks)marks.push_back(m);jobMarked=!jobMarksNow.empty();
             rosterMarked=watchMark.has_value();if(watchMark)marks.push_back(*watchMark);
             if(marks.size()!=pingMarksNoted){pingMarksNoted=marks.size();note(("HUD pings: "+std::to_string(marks.size())+"\n").c_str());}
             if(config.groupScan&&groupScans){   // the others' scans: a BT where the same BT is in this game, if it is here
@@ -5979,6 +6089,7 @@ struct Runtime final:ds::Transport {
         }
         if(mod::fastTimersEnabled())note("TEST-ONLY test_fast_timers enabled\n");
         routeStart();   // a bad challenge string refuses the start with its reason
+        jobStart();     // so does a job in the config that cannot be loaded
         if(config.discovery) {
             discovery=std::make_unique<mod::discovery::Worker>(path,config.discoveryOptions);
             note("read-only discovery worker started; no provider, network or game calls\n");
@@ -6650,6 +6761,8 @@ struct Runtime final:ds::Transport {
                 if(resting!=localResting){localResting=resting;note(resting?"REST this porter sits down to rest\n":"REST this porter is up again\n");}}}
             stages.enter("route",mod::nowUs());
             tickRoute(now);
+            stages.enter("jobs",mod::nowUs());
+            tickJobs(now);
             // The porter's own animation controls (controls.h), every frame: a one-frame pulse is seen only so.
             stages.enter("controls",mod::nowUs());
             bool othersUp=others&&others->connected();   // other players (others.h) get the controls too, at their own rate
@@ -7697,6 +7810,8 @@ MOD_API void mod_test_set_order(uint64_t id,unsigned number,unsigned cases,unsig
     if(state==mod::orders::Progress)for(unsigned i=0;i<cases;++i){mod::orders::Unit u;u.mission=id;u.unit=uint8_t(i);u.state=mod::orders::NotDelivered;r.fakeUnits.push_back(u);}
     r.fakeFacts[id]=mod::together::Facts{premium?mod::together::PremiumFlag:0u,uint16_t(number)};}
 // The fake porter calls out (the shout key held) while on is set.
+// Jobs in the fake world: the game's state flags the job runner reads (ui.h bits: 3 PrivateRoom, 13 GameOver, 15 BossBattle, 16 AfterBeatBoss).
+MOD_API void mod_test_set_job_flags(uint64_t flags,int known) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;runtime->fakeJobFlags=flags;runtime->fakeJobFlagsKnown=known!=0;}
 MOD_API void mod_test_set_call(int on) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeCall=on!=0;}
 // The fake porter's Odradek scan (group_scan): his scan counter (pulse; -1 unreadable), the scanner's range (0: unknown) and
 // what the scan found, `count` rows of five numbers: kind (1 a BT, 2 cargo), x, y, z (the core's State axes, y up), and a
@@ -8092,6 +8207,7 @@ unsigned mod_status(char* out,unsigned cap) {
          <<"\",\"recording\":"<<(r.routeRecorder.on()?"true":"false")<<",\"recorded_samples\":"<<r.routeRecorder.samples()
          <<",\"together\":"<<(r.routeRun&&r.routeRun->together()?"true":"false")<<",\"held\":"<<(r.routeRun&&r.routeRun->held()?"true":"false")
          <<",\"together_from\":\""<<Runtime::routeJson(r.routeTogetherFrom)<<"\"}";
+        o<<",\"job\":"<<(r.jobGlue?r.jobGlue->statusJson():std::string("{\"on\":false,\"state\":\"off\"}"));
         o<<",\"test_mode\":{\"on\":"<<(r.config.testMode.on?"true":"false")<<",\"sets\":"<<r.testSets<<",\"crates\":"<<r.testCrates<<",\"refused\":"<<r.testRefused
          <<",\"on_ground\":"<<r.testDropper.onGround()<<",\"blood_writes\":"<<r.testBloodWrites<<",\"stamina_writes\":"<<r.testStaminaWrites<<",\"battery_writes\":"<<r.testBatteryWrites<<",\"gauges\":\""<<r.testGaugeWhy<<"\""
          <<",\"keep\":{\"stamina\":"<<(r.testStamina?"true":"false")<<",\"blood\":"<<(r.testBlood?"true":"false")<<",\"battery\":"<<(r.testBattery?"true":"false")<<"}"
