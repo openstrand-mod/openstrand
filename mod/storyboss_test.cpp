@@ -3,7 +3,7 @@
 // BT story bosses (Whale/Titan/Catcher), human bosses (Higgs/Cliff) with stagger, nearest-player owner election,
 // simultaneous-start merge, active nearest-player hand-off with hysteresis (no flapping), owner death/disconnect
 // takeover, rate and threshold limits on health mirroring, floor safety (never 0), no heal, no echo, no double-count
-// under packet loss, safe refusal of unknown boss types, kind isolation, bystander refusal, and replay isolation.
+// under packet loss, safe refusal of unknown boss types (not while a fight is still starting), kind isolation, bystander refusal, and replay isolation.
 // Every protection has a mutant (MUTANT_STORYBOSS_*; mod/Makefile) that this test must fail.
 #include "storyboss.h"
 #include "../world/relay.h"
@@ -308,6 +308,60 @@ static void unknownRefused(){
     auto notices=unk.boss->takeNotices();CHECK(notices.size()==1);
 }
 
+// A fight still starting (live: the Boss Battle replay of the first catcher sets BossBattle through its loading screen
+// and opening cutscene before the catcher is up) is not refused: no refusal and no notice while BossBattle has no boss
+// for the grace, counted from the last look with start-up flags; then the catcher fight is shared as usual. A bare
+// BossBattle that stays unrecognised past the grace is refused once (one notice), and a catcher fight after that still
+// hosts. Mutant START_REFUSES.
+static bool loggedRefusal(const Player& p){
+    for(auto& row:p.logs)if(row.find("STORYBOSS refused safely:")!=std::string::npos)return true;
+    return false;
+}
+static bool refusalNotice(Player& p){
+    bool found=false;
+    for(auto& n:p.boss->takeNotices())if(n.find("not supported for co-op")!=std::string::npos)found=true;
+    return found;
+}
+static void startGrace(){
+    Sim s;
+    auto& a=s.add(1,{2,0,0});
+    auto& b=s.add(2,{5,0,0});
+    s.run(1000);
+    // Loading screen and opening cutscene: start-up flags, longer than the grace, no catcher.
+    a.game.settling=b.game.settling=true;
+    a.game.startPending();b.game.startPending();
+    s.run(storyboss::BossStartGraceMs+10000,100);
+    // Gameplay, still no catcher for most of the grace.
+    a.game.settling=b.game.settling=false;
+    s.run(storyboss::BossStartGraceMs-5000,100);
+    for(Player* p:{&a,&b}){
+        CHECK(p->boss->role()==storyboss::Role::None&&p->boss->counters().refusedUnknown==0&&p->boss->counters().startWaits==1);
+        CHECK(p->boss->takeNotices().empty()&&!loggedRefusal(*p)&&p->game.writes==0);
+    }
+    // The catcher comes up: one owner (nearest), one visitor, no refusal and no notice at any point.
+    a.game.setBossPos({0,0,0});b.game.setBossPos({0,0,0});
+    a.game.start(bc::StoryBossCatcher,1);b.game.start(bc::StoryBossCatcher,1);
+    s.run(3000);
+    CHECK(a.boss->role()==storyboss::Role::Owner&&b.boss->joined()&&b.boss->owner()==1);
+    for(Player* p:{&a,&b})CHECK(p->boss->counters().refusedUnknown==0&&!refusalNotice(*p)&&!loggedRefusal(*p));
+
+    // A bare BossBattle that stays unrecognised past the grace is refused once.
+    Sim t;
+    auto& c=t.add(3,{2,0,0});
+    t.run(1000);
+    c.game.startPending();
+    t.run(storyboss::BossStartGraceMs-1000,100);
+    CHECK(c.boss->counters().refusedUnknown==0&&c.boss->takeNotices().empty());
+    t.run(2000,100);
+    CHECK(c.boss->role()==storyboss::Role::None&&c.boss->counters().refusedUnknown==1&&loggedRefusal(c)&&c.game.writes==0);
+    t.run(5000,100);
+    CHECK(c.boss->counters().refusedUnknown==1&&c.boss->takeNotices().size()==1);
+    // A supported catcher fight after the refusal still hosts.
+    c.game.setBossPos({0,0,0});c.game.start(bc::StoryBossCatcher,1);
+    t.run(1000);
+    CHECK(c.boss->role()==storyboss::Role::Owner&&c.boss->counters().refusedUnknown==1);
+}
+
 // Fake-memory test of native readLocal: BT whale readable with distance, unknown catcher type refused, Higgs/Cliff refused.
 static void nativeReader(){
     std::map<uint64_t,uint8_t> bytes;
@@ -355,6 +409,14 @@ static void nativeReader(){
     // No active catcher + MemoriesOfCliff bit -> refused safely with Cliff reason!
     auto cliff=storyboss::readLocal(s,base,{0,0,0},0,true,false,false,ui::bit(15)|ui::bit(51),true);
     CHECK(cliff.inBoss&&!cliff.understood&&cliff.kind==bc::StoryBossCliff&&cliff.refusalReason.find("Cliff")!=std::string::npos);
+    CHECK(!higgs.starting&&!cliff.starting&&!l.starting);
+    // No active catcher and no human-boss flag: a fight that may still be starting; start-up flags are reported.
+    auto bare=storyboss::readLocal(s,base,{0,0,0},0,true,false,false,ui::bit(15)|ui::bit(35),true);
+    CHECK(bare.inBoss&&!bare.understood&&bare.starting&&!bare.settling&&bare.kind==0);
+    auto loading=storyboss::readLocal(s,base,{0,0,0},0,true,false,false,ui::bit(15)|ui::bit(26)|ui::bit(28)|ui::bit(41),true);
+    CHECK(loading.inBoss&&loading.starting&&loading.settling);
+    auto cutscene=storyboss::readLocal(s,base,{0,0,0},0,true,false,false,ui::bit(15)|ui::bit(6),true);
+    CHECK(cutscene.starting&&cutscene.settling);
     // A Boss Battle replay (fact 12) with its whale up: not a story boss by default, even with BossBattle set; with
     // group_boss_replays it is one, also when BossBattle is not set.
     put(mgr+0x88,int32_t(1));put(recs+0x28,uint8_t(2));
@@ -369,7 +431,7 @@ static void nativeReader(){
 
 int main(){
     formats();whaleSharedFight();humanBossAndIsolation();replaysOptedIn();simultaneousMerge();
-    handOffAndTakeover();mirrorRateAndThreshold();unknownRefused();nativeReader();
+    handOffAndTakeover();mirrorRateAndThreshold();unknownRefused();startGrace();nativeReader();
     if(failures)return 1;
     std::puts("storyboss ok");return 0;
 }
