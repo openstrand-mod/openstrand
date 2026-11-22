@@ -4,6 +4,8 @@ CXX = x86_64-w64-mingw32-g++
 OBJCACHE ?= python3 -B $(abspath ../tools/objcache.py)
 export OBJCACHE
 override CXX := $(strip $(OBJCACHE) $(CXX))
+# The host (Linux) tests through the launcher too.
+HOSTCXX := $(strip $(OBJCACHE) g++)
 FLAGS = -std=c++17 -O2 -Wall -Wextra -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
 ifeq ($(COOP_RELEASE),1)
 FLAGS += -DCOOP_RELEASE
@@ -28,15 +30,15 @@ build/avrt-hot-reload.dll: $(AVRT_DEPS) | build
 build/d3dcompiler-hot-reload.dll: $(PROXY_DEPS) d3dcompiler_47.def | build
 	$(CXX) $(FLAGS) -DCOOP_TEST_HOT_RELOAD -shared $(PROXY_SRC) d3dcompiler_47.def -o $@ $(LIBS)
 build/hot-reload-test: hot_reload_test.cpp hot_reload.h | build
-	g++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread $< -o $@
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror -pthread $< -o $@
 build/hot-reload-build-default: hot_reload_build_test.cpp hot_reload.h | build
-	g++ -std=c++17 $< -o $@
+	$(HOSTCXX) -std=c++17 $< -o $@
 build/hot-reload-build-test: hot_reload_build_test.cpp hot_reload.h | build
-	g++ -std=c++17 -DCOOP_TEST_HOT_RELOAD -DEXPECT_HOT_RELOAD $< -o $@
+	$(HOSTCXX) -std=c++17 -DCOOP_TEST_HOT_RELOAD -DEXPECT_HOT_RELOAD $< -o $@
 build/hot-reload-build-release: hot_reload_build_test.cpp hot_reload.h | build
-	g++ -std=c++17 -DCOOP_TEST_HOT_RELOAD -DCOOP_RELEASE $< -o $@
+	$(HOSTCXX) -std=c++17 -DCOOP_TEST_HOT_RELOAD -DCOOP_RELEASE $< -o $@
 build/hot-reload-build-ndebug: hot_reload_build_test.cpp hot_reload.h | build
-	g++ -std=c++17 -DCOOP_TEST_HOT_RELOAD -DNDEBUG $< -o $@
+	$(HOSTCXX) -std=c++17 -DCOOP_TEST_HOT_RELOAD -DNDEBUG $< -o $@
 hot-reload-test: build/hot-reload-test build/hot-reload-build-default build/hot-reload-build-test build/hot-reload-build-release build/hot-reload-build-ndebug
 	./build/hot-reload-test
 	python3 -B ../mod/mutants.py --sources "hot_reload_test.cpp" --prefix build/mutant-reload- RELOAD_DEFAULT_ON RELOAD_NO_LEASE RELOAD_SKIP_SHUTDOWN RELOAD_BUSY_INPUT
@@ -68,11 +70,11 @@ build/redirect_probe.exe: redirect_probe.cpp | build
 build/redirect_probe_module.dll: redirect_probe.cpp | build
 	$(CXX) $(FLAGS) -DPROBE_LIBRARY -shared $< -o $@ $(LIBS)
 build/thread-trace-test: thread_trace_test.cpp thread_trace.h | build
-	g++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread $< -o $@
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror -pthread $< -o $@
 thread-trace-test: build/thread-trace-test
 	./build/thread-trace-test
 	@for mutant in TRACE_DEPTH TRACE_RATE TRACE_CAP TRACE_PUBLISH; do \
-	 g++ -std=c++17 -O2 -pthread -DMUTANT_$$mutant thread_trace_test.cpp -o build/mutant-$$mutant || exit 1; \
+	 $(HOSTCXX) -std=c++17 -O2 -pthread -DMUTANT_$$mutant thread_trace_test.cpp -o build/mutant-$$mutant || exit 1; \
 	 ./build/mutant-$$mutant >build/mutant-$$mutant.log 2>&1; code=$$?; \
 	 if test $$code -ne 1 || ! rg -q 'trace oracle' build/mutant-$$mutant.log; then echo "SURVIVED or crashed $$mutant ($$code)"; exit 1; fi; done
 	python3 -B -m unittest -q test_read_thread_trace
@@ -117,7 +119,7 @@ build/mutant-crash-%.exe: $(CRASH_PROBE_DEPS) | build
 	$(CXX) $(FLAGS) -DMUTANT_CRASH_$* -municode crash_record_probe.cpp crash_record.cpp -o $@
 CRASH_WINDOWS_MUTANTS = UNINSTALLED BEHIND NO_CHAIN HANG_SELF
 crash-record-test: crash_record_test.cpp test_crash_record_windows.py build/crash_record_probe.exe build/crash_record_probe_research.exe $(CRASH_WINDOWS_MUTANTS:%=build/mutant-crash-%.exe) | build
-	g++ -std=c++17 -Wall -Wextra -Werror crash_record_test.cpp -o build/crash-record-test
+	$(HOSTCXX) -std=c++17 -Wall -Wextra -Werror crash_record_test.cpp -o build/crash-record-test
 	./build/crash-record-test
 	@python3 -B ../mod/mutants.py --sources "crash_record_test.cpp" CRASH_NO_DEDUPE CRASH_NO_CAP CRASH_FIND_EDGE
 	@./build/crash_record_probe.exe --interop-check >/dev/null 2>&1; code=$$?; if test $$code -eq 126 -o $$code -eq 127; then echo "crash-record-test: no Windows interop, Windows part skipped"; exit 0; fi; \
@@ -129,31 +131,31 @@ crash-record-test: crash_record_test.cpp test_crash_record_windows.py build/cras
 .PHONY: crash-record-test
 test: thread-trace-test iat-race-test module-hold-test avrt-proxy-test crash-record-test portable-test
 portable-test: thread-trace-test | build
-	g++ -std=c++17 -Wall -Wextra -Werror network_policy.cpp network_test.cpp -o build/network-test
+	$(HOSTCXX) -std=c++17 -Wall -Wextra -Werror network_policy.cpp network_test.cpp -o build/network-test
 	./build/network-test
 	@python3 -B ../mod/mutants.py --sources "network_policy.cpp network_test.cpp" NET_ALLOW_ALL NET_EXACT_LOOPBACK NET_NO_PEERS NET_ANY_V6 NET_MAPPED_LOCAL NET_NAME_PREFIX NET_NEVER_REFUSE NET_REFUSE_LOG_ONLY NET_PEER_LOOPBACK_LISTED NET_SERVER_UNLISTED
-	g++ -std=c++17 -Wall -Wextra -Werror objects.cpp objects_test.cpp -o build/objects-test
+	$(HOSTCXX) -std=c++17 -Wall -Wextra -Werror objects.cpp objects_test.cpp -o build/objects-test
 	./build/objects-test
 	@python3 -B ../mod/mutants.py --sources "objects.cpp objects_test.cpp" OBJECT_NONE OBJECT_ALL OBJECT_CASE OBJECT_PREFIX
-	g++ -std=c++17 -Wall -Wextra -Werror path_map.cpp module_policy.cpp module_test.cpp -o build/module-test
+	$(HOSTCXX) -std=c++17 -Wall -Wextra -Werror path_map.cpp module_policy.cpp module_test.cpp -o build/module-test
 	./build/module-test module_fixture.txt
 	@python3 -B ../mod/mutants.py --sources "path_map.cpp module_policy.cpp module_test.cpp" --args "module_fixture.txt" MODULE_NOTICED_ENDS MODULE_CLOSED_OPEN MODULE_LOADED_GOES_ON MODULE_FOREIGN_UNPATCHED MODULE_DISCORD MODULE_ALL MODULE_ROOT MODULE_PATCH MODULE_DEFENDER MODULE_REQUEST MODULE_FLAGS MODULE_NO_PREFIX MODULE_ANY_PREFIX MODULE_RELEASE_ROOT MODULE_RELEASE_WIDE MODULE_REFUSED_STAYS MODULE_STRICT_GOES_ON MODULE_EXTRA_ANY MODULE_EXTRA_FOLDER MODULE_EXTRA_NOT_DLL
-	g++ -std=c++17 -Wall -Wextra -Werror path_map.cpp path_test.cpp -o build/path-test
+	$(HOSTCXX) -std=c++17 -Wall -Wextra -Werror path_map.cpp path_test.cpp -o build/path-test
 	./build/path-test
 	@python3 -B ../mod/mutants.py --sources "path_map.cpp path_test.cpp" GAMEFILE_OFF GAMEFILE_FOLDER GAMEFILE_QUERY DENY ROOT CASE TRAVERSAL PREFIX DEVICE NVROOT REPARSE QUERY_READS QUERY_ROOT0 FIND SUFFIX HEX XUSB_OFF XUSB_ANY_INTERFACE XUSB_ANY_HEAD XUSB_SUFFIX SETTINGS_ANY_KEY SETTINGS_KEPT
-	g++ -std=c++17 -Wall -Wextra -Werror hook_list_test.cpp -o build/hook-list-test
+	$(HOSTCXX) -std=c++17 -Wall -Wextra -Werror hook_list_test.cpp -o build/hook-list-test
 	./build/hook-list-test
 	@python3 -B ../mod/mutants.py --sources "hook_list_test.cpp" --prefix build/mutant-hooks- NO_FIND NO_ATTRIBUTES
-	g++ -std=c++17 -Wall -Wextra -Werror pad_test.cpp -o build/pad-test
+	$(HOSTCXX) -std=c++17 -Wall -Wextra -Werror pad_test.cpp -o build/pad-test
 	./build/pad-test
 	@python3 -B ../mod/mutants.py --sources "pad_test.cpp" PAD_ANY_NAME PAD_ANY_MODULE PAD_ALL_USERS PAD_STATIC_PACKET
-	g++ -std=c++17 -Wall -Wextra -Werror kbm_test.cpp -o build/kbm-test
+	$(HOSTCXX) -std=c++17 -Wall -Wextra -Werror kbm_test.cpp -o build/kbm-test
 	./build/kbm-test
 	@python3 -B ../mod/mutants.py --sources "kbm_test.cpp" KBM_ANY_HANDLE KBM_ALWAYS_FOREGROUND KBM_ANY_CALLER KBM_NO_RELEASE KBM_CURSOR_ALWAYS KBM_CURSOR_FLAT KBM_WHEEL_SIGN KBM_WHEEL_REPEAT KBM_POINT_IGNORED KBM_POINT_SCALE KBM_POINT_NO_SETTLE KBM_POINT_NO_LINGER
-	g++ -std=c++17 -Wall -Wextra -Werror frame_cap_test.cpp -o build/frame-cap-test
+	$(HOSTCXX) -std=c++17 -Wall -Wextra -Werror frame_cap_test.cpp -o build/frame-cap-test
 	./build/frame-cap-test
 	@python3 -B ../mod/mutants.py --sources "frame_cap_test.cpp" CAP_FOCUSED CAP_BURST
-	g++ -std=c++17 -Wall -Wextra -Werror audit_throttle.cpp audit_test.cpp -o build/audit-test
+	$(HOSTCXX) -std=c++17 -Wall -Wextra -Werror audit_throttle.cpp audit_test.cpp -o build/audit-test
 	./build/audit-test
 	@python3 -B ../mod/mutants.py --sources "audit_throttle.cpp audit_test.cpp" NO_DEDUP NO_RATE
 .PHONY: all test portable-test
