@@ -4929,14 +4929,11 @@ struct Runtime final:ds::Transport {
             api=fakeBoss.api([]{return mod::nowMs();});
 #else
             try{
-                auto hurtCatcher=mod::bts::nativeHurt(*sampler);
-                api.hurt=[hurtCatcher](const mod::storyboss::Part& p,float percent){
-                    mod::bts::Catcher c;c.life=p.address;c.percent=p.percent;c.type=p.catcherType;
-                    hurtCatcher(c,percent);
-                };
+                api.hurt=mod::storyboss::nativeHurt(*sampler);
             }catch(const std::exception& e){if(!storyBossTold){storyBossTold=true;note((std::string("STORYBOSS unavailable: ")+e.what()+"\n").c_str());}return;}
 #endif
             mod::storyboss::Settings settings;settings.replays=config.groupBossReplays;
+            settings.higgs=config.groupBossHiggs;settings.cliff=config.groupBossCliff;
             storyBoss=std::make_unique<mod::storyboss::StoryBoss>(settings,std::move(api),[this](const std::string& row){note(row.c_str());});
             note(settings.replays?"STORYBOSS ready (group_bosses on; kinds 110..114; Boss Battle replays shared as story bosses)\n":"STORYBOSS ready (group_bosses on; kinds 110..114)\n");
         }
@@ -4949,7 +4946,9 @@ struct Runtime final:ds::Transport {
 #else
         auto u=mod::ui::read(*sampler,sampler->base,cache.available);
         bool isRep=replayRunning||(replayFact()==1);
-        auto l=mod::storyboss::readLocal(*sampler,sampler->base,at,gameArea,available,vitalsSeen.dead,isRep,u.flags,u.flagsKnown,config.groupBossReplays);
+        mod::storyboss::Settings humans;humans.higgs=config.groupBossHiggs;humans.cliff=config.groupBossCliff;
+        humans.higgsUnitRva=config.groupBossHiggsUnitRva;humans.cliffUnitRva=config.groupBossCliffUnitRva;
+        auto l=mod::storyboss::readLocal(*sampler,sampler->base,at,gameArea,available,vitalsSeen.dead,isRep,u.flags,u.flagsKnown,config.groupBossReplays,humans);
 #endif
         const auto refusedBefore=storyBoss->counters().refusedUnknown;
         storyBoss->tick(l,crowd->client(),now);
@@ -6967,6 +6966,21 @@ struct Runtime final:ds::Transport {
                     replayWatch=true;const int32_t code=int32_t(*v&0xff);
                     note(writeReplayCode(code,(*v&0x100)!=0)?("REPLAY code "+std::to_string(code)+" written to the private room's blackboard\n").c_str():"REPLAY code not written: not in the private room, or the flag call's function differs\n");}
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"bosslife")){bossLifeSurvey=*v!=0;note(bossLifeSurvey?"BOSSLIFE survey on\n":"BOSSLIFE survey off\n");}
+                if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"storybosshit");v&&*v>100&&*v<=200){
+                    // "storybosshit 100+N": takes N percent off the story boss as group_bosses reads it (the titan, Higgs with
+                    // group_boss_higgs), through the writer the sharing uses: the lab hit the catcher command cannot give.
+                    mod::storyboss::Settings humans;humans.higgs=config.groupBossHiggs;humans.cliff=config.groupBossCliff;
+                    humans.higgsUnitRva=config.groupBossHiggsUnitRva;humans.cliffUnitRva=config.groupBossCliffUnitRva;
+                    auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+                    auto l=mod::storyboss::readLocal(*sampler,sampler->base,{0,0,0},0,true,false,replayFact()==1,u.flags,u.flagsKnown,true,humans);
+                    std::string row="STORYBOSS test: ";
+                    if(l.understood&&!l.parts.empty()){
+                        const float before=l.parts[0].percent,next=std::max(before-float(*v-100),mod::storyboss::Floor);
+                        try{mod::storyboss::nativeHurt(*sampler)(l.parts[0],next);row+=std::string(mod::storyboss::kindName(l.kind))+" at "+std::to_string(before)+" % hurt by "+std::to_string(*v-100);}
+                        catch(const std::exception& e){row+=std::string("no writer: ")+e.what();}
+                    }else row+="no understood story boss ("+l.refusalReason+")";
+                    note((row+"\n").c_str());
+                }
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"perfminlod"))perfMinLod=std::min<uint32_t>(*v,99);
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"perfpbd"))perfPbd=std::min<uint32_t>(*v,999);
                 if(give&&cargoGive){cargoGive(*give);note(("CARGO give id="+std::to_string(*give)+"\n").c_str());}
@@ -8062,7 +8076,10 @@ unsigned mod_status(char* out,unsigned cap) {
           <<",\"states_taken\":"<<k.statesTaken<<",\"reports_taken\":"<<k.reportsTaken<<",\"damage_applied\":"<<k.damageApplied<<",\"gazers_applied\":"<<k.gazersApplied
           <<",\"kills_taken\":"<<k.killsTaken<<",\"kills_refused\":"<<k.killsRefused<<",\"own_first\":"<<k.ownFirst<<",\"commands\":"<<k.commands<<",\"writes\":"<<k.writes<<"}";}
         {mod::storyboss::Counters k;if(r.storyBoss)k=r.storyBoss->counters();auto role=r.storyBoss?r.storyBoss->role():mod::storyboss::Role::None;
-         o<<",\"group_bosses\":{\"on\":"<<(r.storyBoss?"true":"false")<<",\"replays\":"<<(r.config.groupBossReplays?"true":"false")<<",\"role\":\""<<(role==mod::storyboss::Role::Owner?"owner":role==mod::storyboss::Role::Visitor?"visitor":"none")
+         o<<",\"group_bosses\":{\"on\":"<<(r.storyBoss?"true":"false")<<",\"replays\":"<<(r.config.groupBossReplays?"true":"false")
+          <<",\"higgs\":"<<(r.config.groupBossHiggs?"true":"false")<<",\"cliff\":"<<(r.config.groupBossCliff?"true":"false")
+          <<",\"higgs_unit_rva\":"<<r.config.groupBossHiggsUnitRva<<",\"cliff_unit_rva\":"<<r.config.groupBossCliffUnitRva
+          <<",\"role\":\""<<(role==mod::storyboss::Role::Owner?"owner":role==mod::storyboss::Role::Visitor?"visitor":"none")
           <<"\",\"owner\":"<<(r.storyBoss?r.storyBoss->owner():0)<<",\"fight\":"<<(r.storyBoss?r.storyBoss->fight():0)<<",\"kind\":"<<(r.storyBoss?unsigned(r.storyBoss->kind()):0u)
           <<",\"joined\":"<<(r.storyBoss&&r.storyBoss->joined()?"true":"false")<<",\"visitors\":"<<(r.crowd?unsigned(r.crowd->client().visitors()):0u)
           <<",\"hosted\":"<<k.hosted<<",\"visits\":"<<k.joined<<",\"released\":"<<k.released<<",\"states\":"<<k.states<<",\"reports\":"<<k.reports
