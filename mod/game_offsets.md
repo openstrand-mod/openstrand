@@ -9257,3 +9257,10 @@ what `catcherkeep` / `catcherfar` / `catcherfar_drop` (spawners.h) do instead.
   regardless. The unit's body data is a separate streamed object (`R+0x38`); its load is held by the flags byte of its
   handle, which the unit's teardown clears (`0x22f7420`), so a reference on the body object keeps at most the object, not
   its link (`catcherkept` reads both). Cost: the arena's objects stay allocated until `arenadrop`.
+- **Live ak1 (2026-11-23).** Titan: with `arenakeep` (scene 3 -> 4, collection 1 -> 2, body object 2 -> 3) the scene,
+  its object collection and the body object were the same objects in the private room after the replay's Game Over
+  (a reference keeps them; the file is not freed as a block), while the territory was unlisted, its unit gone, its scene
+  record null and the body link not loaded (the unit's teardown released the stream). `arenarestore` lists it again
+  with the held scene as its record (no stand-in), which makes its unit and with it asks for the body data again. The
+  whale's run pressed the Game Over option during the fight (the kit took the Annihilation flag for a Game Over):
+  inconclusive.

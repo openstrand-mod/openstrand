@@ -419,8 +419,17 @@ int main(){
         for(uint64_t x:{Scene,Coll,Body})CHECK(w.get<uint32_t>(x+RefCount)==2);
         arenaKeep(s,Image,st,api,log());CHECK(st.arena.size()==3&&w.get<uint32_t>(Body+RefCount)==2);   // held once
         w.put<uint64_t>(H+8,0);CHECK(!bodyData(s,R1));   // unloaded: no body
+        // arenarestore after the arena's unload: the held scene as the record, listed the game's way; arenadrop undoes it.
+        unload(w);CHECK(cmd("arenarestore").verb==Verb::ArenaRestore);
+        arenaRestore(s,Image,st,api,log());
+        CHECK(listings(s,Image,T1)==1&&f.lists==1&&w.get<uint64_t>(T1+TerritoryScene)==Scene&&st.restored.size()==1&&st.restored[0].sceneSet);
+        arenaRestore(s,Image,st,api,log());CHECK(f.lists==1);   // listed already: nothing
+        // Without a held scene: left alone.
+        {FarState bare=st;bare.restored.clear();bare.arena.erase(std::remove_if(bare.arena.begin(),bare.arena.end(),[&](const ArenaHold& h){return h.object==Scene;}),bare.arena.end());CHECK(!bare.arena.empty());World y;objects(y);auto t=y.sampler();std::vector<std::string> q;FarCalls g;auto a2=g.api(y,q);
+         unload(y);bare.kept[0].scene=Scene;arenaRestore(t,Image,bare,a2,log());CHECK(!g.lists&&bare.restored.empty());}
         w.put<uint64_t>(Coll,0x1234);   // the collection was freed and reused: not released
-        arenaDrop(s,Image,st,api,log());CHECK(st.arena.empty()&&w.get<uint32_t>(Scene+RefCount)==1&&w.get<uint32_t>(Body+RefCount)==1&&w.get<uint32_t>(Coll+RefCount)==2);}
+        arenaDrop(s,Image,st,api,log());CHECK(st.arena.empty()&&w.get<uint32_t>(Scene+RefCount)==1&&w.get<uint32_t>(Body+RefCount)==1&&w.get<uint32_t>(Coll+RefCount)==2);
+        CHECK(!listings(s,Image,T1)&&f.unlists==1&&!w.get<uint64_t>(T1+TerritoryScene)&&st.restored.empty());}   // unlisted, record null again
     if(failures){std::fprintf(stderr,"%d spawners check(s) failed\n",failures);return 1;}
     std::puts("spawners tests passed");
     return 0;
