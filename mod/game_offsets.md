@@ -9182,3 +9182,11 @@ what `catcherkeep` / `catcherfar` / `catcherfar_drop` (spawners.h) do instead.
   `SceneActivationFact` +0x30, `SceneUnloadingFact` +0x38): the code that reads the facts and the call that sets one were
   not found statically; the kit scan lists the instances and their fact objects live, the first step to a set/clear
   command.
+- **Live bd1 (2026-11-23, read only):** in the titan's and whale's arenas the unit resource's body-data link was loaded
+  (flags 0xf9, a `GameActorSpecificData` with 2 references: a `DSControlledEntityResource`, an `EntityResource`, and for
+  the titan ten `DSTacticalPoint`s of its arena); after leaving it was unloaded (flags 0, no body) while the kept unit
+  resource stayed. 65 of 67 mission scene records found by the scan have a `BooleanFact` activation fact (`+0x8` its
+  UUID, `+0x18` its reference count). **Fact calls (static):** the game reads a fact as `0x1afcc10(*(image+0x5794720),
+  image+0x48887b0, fact)` (the current context's UUID from `0x1b0a700`) and sets it as `0x1afd260(the same two, fact, u8)`;
+  `FactDatabase_sExportedGetBooleanFact` / `SetBooleanFact` (`0x1b09ba0` / `0x1b0a380`) do the same with a context
+  object's UUID (`+0x8`), and do nothing with the null one. `scenefact` uses the current context.

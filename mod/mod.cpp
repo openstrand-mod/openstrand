@@ -387,6 +387,7 @@ struct Runtime final:ds::Transport {
                 auto api=mod::spawners::nativeCatcher(*sampler);auto farApi=mod::spawners::nativeFar(*sampler);
                 auto r=mod::spawners::catcherFar(*sampler,sampler->base,c,api,farApi,farState,log);
                 if(r.refused.empty()){lastCatcherAt=r;lastCatcherPoint=c.at;}}
+            else if(c.verb==V::SceneFact){auto facts=mod::spawners::nativeFacts(*sampler);mod::spawners::sceneFact(*sampler,sampler->base,c,facts,log);}
             else if(c.verb==V::CatcherFarDrop){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::catcherFarDrop(*sampler,sampler->base,c,farApi,farState,log);}
             else if(c.verb==V::MuleReinforce){
                 auto api=mod::spawners::nativeMules(*sampler);

@@ -42,6 +42,10 @@
 //   catcherfar_drop [0|1]        after the fight (catcherat_end 1 or 101, then no active record): the territory back to its
 //                                own centre and, when catcherfar listed it, unlisted the game's way (0x2a270c0, which also
 //                                takes its catcher unit away); 1 also gives the kept references back.
+//   scenefact M 0|1|2            the activation fact (M+0x30, a BooleanFact) of the mission scene resource M (a
+//                                DSMissionSceneResource; kit bossdata_read.py --missions lists them): 2 reads it, 0/1 set it
+//                                with the game's FactDatabase SetBooleanFact in the current fact context, then read it back.
+//                                Whether setting it loads the scene in the open world is the question it answers.
 // Job actions (docs/jobs-design.md) route to these: boss_trap with boss catcher -> catcherat (catcherat_move when the
 // place is in no loaded territory), its cleanup -> catcherat_end 1; spawn_mules / a MULE trap -> mulereinforce N X Y Z,
 // cleanup -> mulerelease; boss_trap anywhere (any catcher type kept, whale and titan from their replay arenas) -> catcherfar X Y Z T,
@@ -68,6 +72,7 @@ constexpr const char* CatcherKeep="catcherkeep";        // boss trap preparation
 constexpr const char* CatcherKept="catcherkept";        // its state (read only)
 constexpr const char* CatcherFar="catcherfar";          // boss trap anywhere, with a kept territory
 constexpr const char* CatcherFarDrop="catcherfar_drop"; // its cleanup
+constexpr const char* SceneFact="scenefact";            // a mission scene's activation fact: read or set (lab)
 
 // Build 13300582 (RVAs).
 constexpr uint64_t CatcherManagerSlot=0x7bee060,ActorManagerSlot=0x7bbb8c0;
@@ -102,13 +107,14 @@ constexpr uint64_t KeepClearMs=60000;      // how long after such an end new cle
 const char* typeName(int type);    // 0 octopus, 1 quad, 2 whale, 3 titan, 4 ghost, 8 any
 
 // ---- Commands ----
-enum class Verb:uint8_t {CatcherAt,CatcherAtMove,CatcherAtEnd,MuleReinforce,MuleRelease,CatcherKeep,CatcherKept,CatcherFar,CatcherFarDrop};
+enum class Verb:uint8_t {CatcherAt,CatcherAtMove,CatcherAtEnd,MuleReinforce,MuleRelease,CatcherKeep,CatcherKept,CatcherFar,CatcherFarDrop,SceneFact};
 struct Command {
     Verb verb=Verb::CatcherAt;
     Vec3 at{};bool hasAt=false;   // catcherat*, mulereinforce with X Y Z
     uint8_t type=AnyType;          // catcherat*
     uint32_t count=0;              // mulereinforce N
-    uint32_t mode=0;               // catcherat_end 0|1|4|101|104, mulerelease 0|1, catcherfar_drop 0|1, catcherfar's S 0|1|2
+    uint32_t mode=0;               // catcherat_end 0|1|4|101|104, mulerelease 0|1, catcherfar_drop 0|1, catcherfar's S 0|1|2, scenefact 0|1|2
+    uint64_t address=0;            // scenefact: the DSMissionSceneResource
 };
 // "VERB ARGS.. STAMP" as the lab command files carry it; nothing when the verb is not one of these or a value is out
 // of range (N 1..MaxMules, type 0..4 or 8, catcherat_end 0|1|4, mulerelease 0|1, catcherfar_drop 0|1, coordinates finite and within
@@ -211,6 +217,17 @@ CatcherResult catcherFar(const discovery::Sampler&,uint64_t base,const Command&,
 // False when refused (a fight still runs on the borrowed territory).
 bool catcherFarDrop(const discovery::Sampler&,uint64_t base,const Command&,const FarApi&,FarState&,const Log&);
 
+// ---- Mission scene facts (scenefact) ----
+// Build 13300582. DSMissionSceneResource (vtable 0x3ebe9e8): Scene (LargeSceneUUIDRef) +0x20, SceneActivationFact +0x30,
+// SceneUnloadingFact +0x38 (BooleanFacts, vtable 0x3bbaf58; live bd1: 67 records in a replay, 65 with an activation fact).
+// The game reads a fact as 0x1afcc10(*(image+0x5794720), image+0x48887b0 (the current context's UUID, 0x1b0a700), fact) and
+// sets it as 0x1afd260(the same two, fact, u8 value) (FactDatabase_sExportedGet/SetBooleanFact 0x1b09ba0 / 0x1b0a380).
+constexpr uint64_t MissionSceneVtable=0x3ebe9e8,BooleanFactVtable=0x3bbaf58,MissionScene=0x20,ActivationFact=0x30,UnloadingFact=0x38;
+constexpr uint64_t FactDatabaseSlot=0x5794720,FactContext=0x48887b0,FactGet=0x1afcc10,FactSet=0x1afd260;
+struct FactApi { std::function<bool(uint64_t)> get; std::function<void(uint64_t,bool)> set; };
+// False when refused (not a mission scene resource, or its activation fact is not a BooleanFact).
+bool sceneFact(const discovery::Sampler&,uint64_t base,const Command&,const FactApi&,const Log&);
+
 // ---- MULE reinforcements ----
 // The game's id list (Array<u32>): the request appends to it without a check, so it is always a real one.
 struct IdList { int32_t count=0,capacity=0; uint32_t* data=nullptr; };
@@ -249,4 +266,5 @@ std::vector<uint32_t> muleRelease(const discovery::Sampler&,uint64_t base,const 
 CatcherApi nativeCatcher(discovery::Sampler&);
 MuleApi nativeMules(discovery::Sampler&);
 FarApi nativeFar(discovery::Sampler&);
+FactApi nativeFacts(discovery::Sampler&);
 }

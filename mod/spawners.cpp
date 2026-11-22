@@ -72,6 +72,12 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         c.verb=Verb::CatcherKeep;if(w.size()>1)return std::nullopt;
         if(w.size()==1){auto t=whole(w[0],255);if(!t||!typeOk(*t))return std::nullopt;c.type=uint8_t(*t);}
         return c;}
+    if(verb==SceneFact){
+        c.verb=Verb::SceneFact;if(w.size()!=2)return std::nullopt;
+        const std::string& a=w[0];
+        if(a.size()<3||a.size()>18||a.compare(0,2,"0x")||a.find_first_not_of("0123456789abcdefABCDEF",2)!=std::string::npos)return std::nullopt;
+        c.address=std::stoull(a.substr(2),nullptr,16);if(!c.address)return std::nullopt;
+        auto m=whole(w[1],2);if(!m)return std::nullopt;c.mode=*m;return c;}
     if(verb==CatcherKept){c.verb=Verb::CatcherKept;return w.empty()?std::optional<Command>(c):std::nullopt;}
     if(verb==CatcherFarDrop){
         c.verb=Verb::CatcherFarDrop;if(w.size()>1)return std::nullopt;
@@ -498,6 +504,28 @@ bool catcherFarDrop(const discovery::Sampler& s,uint64_t base,const Command& c,c
     return true;
 }
 
+// ---- Mission scene facts ----
+bool sceneFact(const discovery::Sampler& s,uint64_t base,const Command& c,const FactApi& api,const Log& log){
+    auto refuse=[&](const std::string& why){log("SPAWN scenefact refused: "+why+"\n");return false;};
+    if(c.verb!=Verb::SceneFact||!c.address)return refuse("not a scene fact command");
+#ifndef MUTANT_SPAWNERS_SCENE_VTABLE
+    if(rvaOf(s,base,c.address)!=MissionSceneVtable)return refuse(hex(c.address)+" is not a DSMissionSceneResource (vtable "+hex(rvaOf(s,base,c.address))+")");
+#endif
+    const uint64_t fact=get<uint64_t>(s,c.address+ActivationFact);
+#ifndef MUTANT_SPAWNERS_SCENE_FACT
+    if(!fact||rvaOf(s,base,fact)!=BooleanFactVtable)return refuse("its activation fact "+hex(fact)+" is not a BooleanFact");
+#endif
+    const std::array<uint8_t,16> scene=uuidAt(s,c.address+MissionScene),id=uuidAt(s,fact+TerritoryUuid);
+    std::ostringstream o;o<<std::hex<<std::setfill('0');for(auto b:scene)o<<std::setw(2)<<int(b);
+    std::ostringstream f;f<<std::hex<<std::setfill('0');for(auto b:id)f<<std::setw(2)<<int(b);
+    const bool before=api.get(fact);
+    log("SPAWN scenefact "+hex(c.address)+": scene "+o.str()+", activation fact "+hex(fact)+" uuid "+f.str()+" is "+(before?"1":"0")+"\n");
+    if(c.mode==2)return true;
+    api.set(fact,c.mode==1);
+    log("SPAWN scenefact "+hex(c.address)+": set to "+std::to_string(c.mode)+", reads "+(api.get(fact)?"1":"0")+" now\n");
+    return true;
+}
+
 // ---- MULE reinforcements ----
 std::vector<uint32_t> request(ReinforceFn fn,FreeFn release,uint64_t path,uint32_t n){
     IdList list;
@@ -699,6 +727,21 @@ MuleApi nativeMules(discovery::Sampler& s){
     a.release=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+ActorManagerSlot);return M&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(B+ActorRelease)(M,&id);};
     a.erase=[B](uint64_t map,int32_t slot){reinterpret_cast<void(*)(uint64_t,int32_t)>(B+MapErase)(map,slot);};
     a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
+    return a;
+#endif
+}
+FactApi nativeFacts(discovery::Sampler& s){
+#ifndef _WIN32
+    (void)s;throw std::runtime_error("the fact natives need the game (Windows)");
+#else
+    check(s,FactGet,{0x48,0x89,0x5c,0x24,0x20,0x55,0x56,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x59,0x18},"the fact read 0x1afcc10");
+    check(s,FactSet,{0x40,0x53,0x55,0x56,0x41,0x56,0x48,0x83,0xec,0x58,0x48,0x8b,0x05,0xbf,0x3d,0x46},"the fact write 0x1afd260");
+    check(s,0x1b0a700,{0x48,0x8d,0x05,0xa9,0xe0,0xd7,0x02,0xc3},"the current fact context 0x1b0a700");
+    const uint64_t B=s.base;FactApi a;
+    a.get=[B](uint64_t fact){const uint64_t db=*reinterpret_cast<uint64_t*>(B+FactDatabaseSlot);
+        return db&&reinterpret_cast<bool(*)(uint64_t,uint64_t,uint64_t)>(B+FactGet)(db,B+FactContext,fact);};
+    a.set=[B](uint64_t fact,bool v){const uint64_t db=*reinterpret_cast<uint64_t*>(B+FactDatabaseSlot);
+        if(db)reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,uint8_t)>(B+FactSet)(db,B+FactContext,fact,v?1:0);};
     return a;
 #endif
 }
