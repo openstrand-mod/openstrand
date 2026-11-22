@@ -9199,3 +9199,13 @@ what `catcherkeep` / `catcherfar` / `catcherfar_drop` (spawners.h) do instead.
   when bit `res+0x48` is bit 0, without flag when bit 7 of `res+0x74` (`rec+0x38` bit 62 without a resource), bit
   `res+0x48` < 2, or bit 12 of `res+0x74` (`rec+0x38` bit 61); then `*(*(rec+0x8)+0x10)+0x2c` must be 1 (`0x333e020`);
   then `0x33a1890(S, id)` (running or queued) must say no. Lab `missioncheck ID [F]` logs each and the game's answer.
+- **Live mc1 and a correction (2026-11-23).** mc1 asked the check for the 17 replay ids in the world and in the room
+  with flag 0: the game's answer was no for all, in both. Its "flags rule REFUSES" was the mod's misreading:
+  `0x33b0d8e` `jb` (kind < 2) and `je` (`res+0x44` == 4) are the allowed branch, so the replays' kind 0 passes that rule.
+  Kind 0 also skips the running-kind refusal for a replay id (`0x33cb020`; for 320/500/615/630, `0x33cfa10`, only when
+  `rec+0x2a` is 4). Every caller of the check passes flag 0 (`0x33b7a23`, `0x33b80bc`, `0x33b8ce2`), and the start
+  `0x33b80a0` cannot pass another, so flag 1 only tells which part refuses. The room's own start (`0x2dd28d4`, state
+  0xfdc of a replay node) first resets the record with `0x3348020(rec)` (`rec+0x28` 1 or 8, `+0x29` 0, `+0x2c` 1, bits of
+  `+0x30` cleared), calls `0x2dcdf80(node)` and `0x2dd38d0(id)`, then `0x33b80a0(S, id, 0, node+0x28)`. `missioncheck`
+  now logs `rec+0x28/+0x29/+0x2a/+0x2c/+0x30` and the replay-id answer, so the world/room difference and the reset's
+  effect show.

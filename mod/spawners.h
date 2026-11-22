@@ -236,12 +236,13 @@ bool sceneFact(const discovery::Sampler&,uint64_t base,const Command&,const Fact
 // ---- The mission start check (missioncheck) ----
 // Build 13300582, 0x33b0bc0(S, id, flag) read instruction by instruction: rec = 0x333b210(S+0xa8, id, 0xff) (none: no);
 // res = *rec; without flag, a mission kind (res+0x46, 2 without res) of 0..3 or 5 is refused while one of that kind runs
-// (0x3355ee0/0x3355cb0 gather them; kind 0 also asks 0x33cfa10/0x33cb020 and rec+0x2a == 4); then allowed when
-// res+0x46 >= 2 and res+0x44 != 4, else with flag when bit (res+0x48) is bit 0, without flag when bit 7 of res+0x74
+// (0x3355ee0/0x3355cb0 gather them; kind 0 skips it for a replay id (0x33cb020), and for 320/500/615/630 (0x33cfa10) when
+// rec+0x2a is 4); then allowed when res+0x46 < 2 or res+0x44 == 4, else with flag when bit (res+0x48) is bit 0, without flag when bit 7 of res+0x74
 // (rec+0x38 bit 62 without res), bit (res+0x48) < 2, or bit 12 of res+0x74 (rec+0x38 bit 61); then rec+0x8's version
 // *(*(rec+0x8)+0x10)+0x2c must be 1; then 0x33a1890(S, id) (running S+0x81500 or queued S+0x814f0) must say no.
 constexpr uint64_t MissionSystemSlot=0x7c0aff8,MissionLookup=0x333b210,MissionCanStart=0x33b0bc0,MissionBusy=0x33a1890,MissionRecords=0xa8;
-struct MissionApi { std::function<uint64_t(uint32_t)> lookup; std::function<bool(uint32_t,bool)> canStart; std::function<bool(uint32_t)> busy; };
+struct MissionApi { std::function<uint64_t(uint32_t)> lookup; std::function<bool(uint32_t,bool)> canStart; std::function<bool(uint32_t)> busy;
+    std::function<bool(uint32_t)> replayId; };   // 0x33cb020: one of the 17 replay ids
 struct MissionVerdict { bool found=false,kindGated=false,allowed=false,version=false,busy=false,canStart=false; int kind=-1; uint16_t versionValue=0; };
 // The pieces read and the game's own answer, all logged; nothing starts a mission.
 MissionVerdict missionCheck(const discovery::Sampler&,uint64_t base,const Command&,const MissionApi&,const Log&);
