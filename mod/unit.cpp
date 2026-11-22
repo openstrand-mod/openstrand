@@ -475,6 +475,11 @@ int main() {
         assert(refused(withKeys(probe,"\"jobs\":true,\"job_token\":\"abc\"")));   // no online_server
         {auto s=withKeys(probe,"\"jobs\":true,\"online_server\":\"http://127.0.0.1:8090/group/auth/ds\",\"job_token\":\"abc123\"");assert(mod::parseConfig(s).jobToken=="abc123");}
         assert(refused(withKeys(probe,"\"jobs\":true,\"online_server\":\"http://127.0.0.1:8090/group/auth/ds\",\"job_token\":\"a b\"")));
+        // Strandbox (jobeditor.h): off by default, on in test mode (off again if asked); it needs jobs; its key needs it.
+        assert(!mod::parseConfig(probe).strandbox&&!mod::parseConfig(withKeys(probe,"\"jobs\":true")).strandbox);
+        assert(t.strandbox&&!t.strandboxKey&&!mod::parseConfig(withKeys(probe,"\"test_mode\":{},\"strandbox\":false")).strandbox&&!mod::parseConfig(withKeys(probe,"\"test_mode\":{},\"jobs\":false")).strandbox);
+        assert(mod::parseConfig(withKeys(probe,"\"jobs\":true,\"strandbox\":true,\"strandbox_key\":117")).strandboxKey==117);
+        assert(refused(withKeys(probe,"\"strandbox\":true"))&&refused(withKeys(probe,"\"jobs\":true,\"strandbox_key\":117"))&&refused(withKeys(probe,"\"jobs\":true,\"strandbox\":true,\"strandbox_key\":300")));
     }
     {   // Test mode (testmode.h): off without the object; the object (even empty) turns every switch on, U drops crates.
         auto probe=withKeys(threaded,"\"puppet_probe\":true,\"required\":true");

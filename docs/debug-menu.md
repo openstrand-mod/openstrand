@@ -81,6 +81,7 @@ Each line is `VERB ARGS STAMP`. Numbers are packed where a verb takes one number
 | `puppet.vehicle` | `read`, `watch`, `off` | Vehicles |
 | `puppet.environment` | `read` | World |
 | `puppet.zipline` | `links` | Structures |
+| `puppet.job` | `load NAME [coop\|race]`, `go`, `abandon`, `unload`, `fetch ID`, `list`, `board`, `like`, `publish NAME`, `edit VERB ARGS` (Strandbox, docs/jobs-design.md "Strandbox as built") | Strandbox (job editor), with `strandbox`: `edit new`, `edit open last`, `edit open paste`; Strandbox's own rows post the other `edit` lines |
 | `puppet.body`, `puppet.spawn` | research bodies (one experiment each; `create` froze the mod live) | never; still read from their files only |
 | `pad.script` | the scripted pad, keys and mouse | never: the menu is driven by `puppet.menu` instead |
 

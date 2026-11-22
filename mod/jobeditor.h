@@ -1,0 +1,140 @@
+#pragma once
+// Strandbox, the job editor in the game (docs/jobs-design.md, "The editor in the game"; config `strandbox`). The draft
+// is one job document (jobs.h): every edit changes that document and checks it again with the format's own parser, so
+// what the editor saves, copies, dry-runs or publishes is exactly what the runner and the server read.
+//
+// Every edit is one command line, "edit VERB ARGS", for the job command file (puppet.job, through commands.h): the
+// telop's rows post those lines and a test driver writes the same ones, so there is one way to change a draft.
+// Pages: Job, Line, Points, Areas, Traps, Triggers, Rules, Dry run, Share. The keys are the debug menu's (arrows or the
+// D-pad choose, Enter runs or edits a row's numbers, Esc goes back); a text row takes typed characters.
+//
+// What Strandbox makes (a "managed" draft): one stage whose objectives are "reach every checkpoint in the order placed"
+// and "follow the line" (when one is recorded); the start and the finish are the line's ends (the start can be moved);
+// traps and messages are triggers. A job opened from a file, a string or the server with other stages keeps them as
+// they are (not managed): its places, triggers and rules can still be edited.
+//
+// Pure: no game, no files, no clock. Axes: the presence axes of route.h (x and z on the ground, y up, metres).
+#include "jobs.h"
+#include "route.h"
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <optional>
+#include <string>
+#include <vector>
+namespace mod::jobeditor {
+constexpr size_t UndoMax=32;            // edits that can be undone
+constexpr double UndoLineMetres=50;     // "rec undo": the last 50 m of the line
+constexpr size_t MarksMax=16;           // places drawn on the HUD while editing, the nearest first
+constexpr size_t RowsShown=8,LogShown=3,LogKept=24,ErrorsShown=2;
+constexpr unsigned DraftsMax=32;        // saved drafts offered on the Job page
+enum class Page : uint8_t { Job, Line, Points, Areas, Traps, Triggers, Rules, DryRun, Share };
+constexpr unsigned PageCount=9;
+const char* pageName(Page);
+// Conditions a trap or a message fires on (the rows' "when" picker): enter or leave an area, reach a checkpoint, after N
+// seconds from the start, the porter down, caught by BTs.
+enum class On : uint8_t { Enter=0, Leave=1, Checkpoint=2, After=3, Down=4, Caught=5 };
+constexpr unsigned OnLast=5;
+const char* onName(unsigned);
+// The boss kinds of a boss trap, in the kind picker's order (jobs.h BossNames); only a catcher starts outside its story
+// fight (spawners.h catcherat), the others are listed as not available.
+constexpr unsigned BossKinds=7;
+const char* bossName(unsigned);
+std::string bossUnavailable(unsigned);  // "" when a boss trap of this kind can run in this build
+// The rules the editor offers, in its rows' order (jobs.h Rule; corridor is the line's "must follow").
+constexpr unsigned RuleRows=7;
+jobs::Rule ruleOf(unsigned row);
+// The restrictions the format reserves but this build cannot check, shown greyed with why.
+struct Unchecked { const char* name;const char* why; };
+const std::vector<Unchecked>& unchecked();
+// A draft's name as a file name: a-z, 0-9 and '-', at most 40 ("job" when nothing is left).
+std::string slug(const std::string& name);
+// The draft's problems: "" none. The format's parser over the canonical document, and the editor's own ("nothing to
+// do yet").
+std::vector<std::string> problems(const jobs::Job&);
+
+enum class Key : uint8_t { Up, Down, Left, Right, Enter, Back, PageUp, PageDown, Erase };
+// What the caller (mod.cpp) does after an edit: open the telop, write a file, read the clipboard, ask the server, ...
+enum class Effect : uint8_t { None, Show, Hide, Close, Save, Publish, Copy, DryRun, Back, Goto, OpenFile, OpenServer, OpenPaste };
+struct Result {
+    bool ok=false;std::string line;     // line: what the editor's log says ("refused ..." when not ok)
+    Effect effect=Effect::None;
+    std::string file,text;              // Save, Copy: the file name (without folder) and its text; OpenFile: the name; OpenServer: the id
+};
+struct Here { bool known=false;jobs::Point at; };   // the porter's place (presence axes)
+struct Mark { jobs::Point at;std::string what; };
+// A row of a page: a verb with its numbers (number pickers) and, for a text row, the text typed.
+struct Param { std::string name;int64_t min=0,max=0,step=1,value=0; };
+struct Row {
+    std::string name,verb;std::vector<Param> params;bool text=false;size_t textMax=0;
+    std::string notYet;                 // listed, refused, with this reason
+};
+
+class Editor {
+public:
+    // post: the shared command path ("edit VERB ARGS" for puppet.job); false: refused (the inbox is full).
+    explicit Editor(std::function<bool(const std::string&)> post={});
+    // ---- The document -------------------------------------------------------------------------------------------
+    bool active() const {return active_;}               // a draft is open (shown or hidden)
+    bool shown() const {return shown_;}
+    const jobs::Job& draft() const {return draft_;}
+    bool managed() const {return managed_;}
+    std::string document() const;                       // the canonical JSON ("" when it cannot be written)
+    const std::vector<std::string>& errors() const {return errors_;}
+    bool valid() const {return errors_.empty();}
+    std::string dryRunDocument() const;                 // the draft for a dry run: alone (team 1), started on leaving the start
+    std::string status() const;                         // "Pass run | convoy 1-8 | 3 checkpoints, ... | tier enemies"
+    // ---- Edits: one command line, "VERB ARGS" without "edit" (the mod strips it) --------------------------------------
+    Result apply(const std::string& verbAndArgs,const Here&,uint64_t now=0);
+    bool load(const std::string& text,std::string* why);   // a document, a DSJ1- string or a DSR1- route: the new draft
+    void published(const std::string& id,unsigned version); // the server's id: publishing again makes a new version
+    void dryRunOver(const std::string& line);           // the dry run ended: shown again with its result
+    bool dryRun() const {return dry_;}
+    // ---- Recording the line (fed every tick while it records, shown or not) -----------------------------------------
+    bool recording() const {return recording_;}
+    void sample(const Here&,uint64_t ms);
+    size_t samples() const {return raw_.size();}
+    double recorded() const;                            // metres on the ground while recording
+    // ---- The telop --------------------------------------------------------------------------------------------------
+    void show(){if(active_)shown_=true;}
+    void hide(){shown_=false;level_=std::min(level_,1u);}
+    void key(Key,const Here&,uint64_t now);
+    void type(char);                                    // a typed character on a text row (printable ASCII)
+    unsigned level() const {return level_;}             // 0 pages, 1 rows, 2 a row's numbers, 3 typing
+    Page page() const {return Page(page_);}
+    size_t row() const {return row_;}
+    const std::vector<Row>& rows() const {return rows_[page_];}
+    std::string title() const;
+    std::string body(const Here&) const;
+    const std::deque<std::string>& log() const {return log_;}
+    void note(const std::string&);
+    // The saved drafts the Job page offers (file names without the folder and .dsjob.json).
+    void drafts(std::vector<std::string> names){drafts_=std::move(names);if(drafts_.size()>DraftsMax)drafts_.resize(DraftsMax);}
+    // The places to draw on the HUD: the start, the finish, the checkpoints, the areas' centres and the traps' places,
+    // the nearest MarksMax to `here` first.
+    std::vector<Mark> marks(const Here&) const;
+    unsigned edits() const {return edits_;}
+    unsigned refused() const {return refused_;}
+    // The row's line as the telop would post it ("" when its values make none): "edit VERB ARGS".
+    std::string rowLine(size_t page,size_t row) const;
+private:
+    void fresh(const Here&);
+    void changed();                                     // normalise the managed stage, check again
+    void remember();                                    // an undo point before an edit
+    std::string nextId(char prefix) const;
+    std::optional<size_t> nearestCheckpoint(const Here&) const;
+    std::optional<size_t> nearestArea(const Here&) const;
+    std::string stopRecording();
+    void setLine(const std::vector<jobs::Point>&);
+    Result trigger(jobs::Trigger,const std::vector<std::string>& w,size_t at,const Here&);
+    bool when(jobs::Trigger&,int64_t on,int64_t which,int64_t seconds,std::string& why) const;
+    void buildRows();
+    void post(size_t page,size_t row);
+    std::function<bool(const std::string&)> post_;
+    jobs::Job draft_;bool active_=false,shown_=false,managed_=true,dry_=false,recording_=false;
+    std::vector<std::string> errors_;std::deque<jobs::Job> undo_;
+    std::vector<jobs::Point> raw_;uint64_t rawAt_=0;unsigned finishRadius_=10;
+    std::vector<std::vector<Row>> rows_;unsigned level_=0;size_t page_=0,row_=0,param_=0;std::string typed_;
+    std::deque<std::string> log_;std::vector<std::string> drafts_;unsigned edits_=0,refused_=0;
+};
+}

@@ -305,6 +305,11 @@ std::vector<Category> catalogue(const Facts& f){
         later("server.say","Send a chat line","typing is chat's (Y): the menu has no text field"),
         later("server.admin","Kick, mute or set a rule","server administration is the server's (coop-world), not the game's"),
     }});
+    if(f.strandbox)c.push_back({"Strandbox (job editor)",{
+        cmd("strandbox.new","New job here (opens Strandbox)","puppet.job","edit",{},words("new")),
+        cmd("strandbox.open","Open the last draft","puppet.job","edit",{},words("open last")),
+        cmd("strandbox.paste","Open a DSJ1 string from the clipboard","puppet.job","edit",{},words("open paste")),
+    }});
     {Category k{"Diagnostics",{}};
      k.actions.push_back(press("diag.help","Co-op keys page (hold F1)",0x70,5000));
      k.actions.push_back(press("diag.bug","Mark a bug in the log (F2)",0x71));
