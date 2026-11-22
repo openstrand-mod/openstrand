@@ -100,6 +100,10 @@ std::string joined(const std::vector<int64_t>& v){std::string out;for(auto x:v){
 }
 std::vector<Category> catalogue(const Facts& f){
     const std::string cargo="puppet.cargo",ride="puppet.ride",twin="puppet.double",debug="puppet.debug";
+    // East, north, up metres from where I am, as game X Y Z (z up).
+    const Args offset=[](const std::vector<int64_t>& v,const Context& k)->std::string{
+        if(!k.hereKnown||v.size()<3)return {};
+        return metres(k.here[0]+double(v[0]))+" "+metres(k.here[1]+double(v[1]))+" "+metres(k.here[2]+double(v[2]));};
     std::vector<Category> c;
     c.push_back({"Players and stand-ins",{
         cmd("players.peer","Stand-in: the partner, or the nearest player in group play",twin,"peer"),
@@ -172,8 +176,8 @@ std::vector<Category> catalogue(const Facts& f){
         cmd("vehicles.cartride","Nearest floating carrier: tied to my vehicle",cargo,"cartlink",{},words("2")),
         cmd("vehicles.read","Log the vehicle I ride once","puppet.vehicle","read"),
         cmd("vehicles.watch","Log the vehicle I ride for a while","puppet.vehicle","watch"),
-        cmd("vehicles.truck","Truck at X Y Z (UNVERIFIED actor request; may save)",debug,"vehicles.truck",{at("x",0),at("y",1),at("z",2)}),
-        cmd("vehicles.bike","Reverse trike at X Y Z (UNVERIFIED; may save)",debug,"vehicles.bike",{at("x",0),at("y",1),at("z",2)}),
+        cmd("vehicles.truck","Truck N metres east, north, up of me (UNVERIFIED; may save)",debug,"vehicles.truck",{num("east",-100,100,0),num("north",-100,100,10),num("up",-20,20,1)},offset),
+        cmd("vehicles.bike","Reverse trike N metres east, north, up of me (UNVERIFIED; may save)",debug,"vehicles.bike",{num("east",-100,100,0),num("north",-100,100,10),num("up",-20,20,1)},offset),
         later("vehicles.charge","Charge my vehicle's battery","the riding vehicle's charge field is not known"),
     }});
     c.push_back({"Enemies (MULEs, BTs, terrorists)",{
@@ -205,13 +209,13 @@ std::vector<Category> catalogue(const Facts& f){
         cmd("bosses.replaycode","Boss Battle replay: menu code (private room)",cargo,"replaycode",{num("code",31,43,31),num("flag call first",0,1,1)},
             [](const std::vector<int64_t>& v,const Context&){return v.size()<2?std::string():std::to_string(v[0]+(v[1]?256:0));}),
         cmd("bosses.mission","Boss replay: old mission probe (0 watches)",cargo,"replay",{num("mission",0,9999,0)}),
-        cmd("bosses.replay","UNVERIFIED: enter facility room then replay (may autosave)",debug,"bosses.replay",{num("unranked code",31,35,31)}),
-        cmd("bosses.replay_here","Replay here: controllable room, Examine Figures first",debug,"bosses.replay_here",{num("unranked code",31,35,31)}),
+        cmd("bosses.replay","Boss Battle replay (in the private room only; elsewhere refused)",debug,"bosses.replay",{num("code (31 octopus .. 36 Cliff)",31,42,31)}),
+        cmd("bosses.replay_here","Boss Battle replay here: private room, then 4 Examine Figures",debug,"bosses.replay_here",{num("code (31 octopus .. 36 Cliff)",31,42,31)}),
         cmd("bosses.replaylog","Boss replay: hooks log on",cargo,"replaylog",{},words("1")),
         cmd("bosses.replaylogoff","Boss replay: hooks log off",cargo,"replaylog",{},words("0")),
         cmd("bosses.life","Boss life survey on",cargo,"bosslife",{},words("1")),
         cmd("bosses.lifeoff","Boss life survey off",cargo,"bosslife",{},words("0")),
-        cmd("bosses.start","UNVERIFIED: chosen replay via a delivery-base room",debug,"bosses.replay",{num("unranked code",31,35,31)}),
+        later("bosses.start","Start a chosen BT boss from anywhere","entering the private room from anywhere is not verified: enter it at a terminal, then Boss Battle replay here"),
         later("bosses.human","Start a human boss fight (Higgs, Cliff)","human-boss readers are being researched"),
     }});
     c.push_back({"Structures",{
