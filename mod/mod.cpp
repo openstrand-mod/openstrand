@@ -5305,6 +5305,9 @@ struct Runtime final:ds::Transport {
         static const uint8_t look[16]={0x40,0x53,0x48,0x83,0xec,0x20,0x81,0xfa,0xff,0xff,0x1f,0x00,0x74,0x3a,0x8b,0xc2};
         uint8_t a[16]{},b[16]{};const uint64_t g=gameFlow();const int room=inPrivateRoom();
         if(!g||room<0||(room==1)==enter){note(room<0?"REPLAY private room: the game flow is not read\n":enter?"REPLAY private room: already in it\n":"REPLAY private room: not in it\n");return false;}
+        if(!enter){   // live bd4: asked during the room's load, the game faulted and hung
+            const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+            if(!mod::ui::privateRoomSettled(u.flagsKnown,u.flags)){note(("REPLAY private room exit refused: the room is not settled ("+mod::ui::flagNames(u.flags)+")\n").c_str());return false;}}
         if(!sampler->read(sampler->base+0x3411950,a,16)||std::memcmp(a,req,16)||!sampler->read(sampler->base+0x2c57cf0,b,16)||std::memcmp(b,look,16)){note("REPLAY private room: the functions differ\n");return false;}
         uint64_t facility=0,player=0,table=0;uint32_t handle=0x1fffff;
         if(enter&&sampler->read(sampler->base+0x7be7980,&player,8)&&player&&sampler->read(player+0xfeb4,&handle,4)&&sampler->read(sampler->base+0x7bf4960,&table,8)&&table)
