@@ -8291,7 +8291,9 @@ game-free worker sandbox, so no new disassembly was run). The mod: `storyboss.h`
 
 ### Human story boss readers (game-free implementation, 2026-11-22)
 
-**UNVERIFIED for Higgs and Cliff.** No new disassembly or game run was performed. `storyboss.cpp` now implements a
+**UNVERIFIED for Higgs and Cliff.** No new disassembly or game run was performed. (Superseded by "Titan and Higgs
+health" and "Cliff health" below: both keep their life on their actors, the unit RVAs are known, and the
+destructibility candidate read 0 on every boss, so the mod no longer uses it.) `storyboss.cpp` now implements a
 single-part human reader and a guarded damage-field writer using the existing generic actor and destructibility
 notes above. `group_boss_higgs` and `group_boss_cliff` default to false; the original refusal remains while off.
 Both require `group_bosses`. An accepted human replay also requires `group_boss_replays` and a human arena flag
@@ -8346,6 +8348,96 @@ Game-free coverage: `storyboss_test.cpp` exercises these layouts using synthetic
 write preconditions, default-off config and per-kind isolation, replay gates, join, shared damage and mirroring;
 12 new `MUTANT_STORYBOSS_*` protections are registered with the existing parallel runner. This proves the candidate
 layout's implementation, not that the candidate offsets or unit identity fit the game's human bosses.
+
+### Titan and Higgs health (static, 2026-11-23; constants UNVERIFIED until a live read)
+
+Live facts this starts from (a read-only boss probe in Boss Battle replays, 2026-11-23): replay code 289 is the BT titan,
+a `DSCatcherGameActor` (actor vtable `0x3daf3e8`) in the ordinary `DSCatcherGameActorUnit` (`0x3daf530`), body a
+`DSControlledEntity` (`0x3def9b0`) with `DSCatcherTitanComponent`, `DSCatcherTitanDamageComponent`,
+`DSCatcherTitanMovementComponent` and `DSCatcherTitanTentacleComponent` but **no** `DSCatcherBaseComponent`
+(`0x3daf340`): the catcher reader found its active record and then "active catcher component not found". Code 290 is
+Higgs: `DSHiggsGameActor` (actor vtable `0x3e2b738`) alone in a `DSHiggsGameActorUnit` (unit vtable `0x3e2b878`, one
+actor), body a `DSControlledEntity` with `DSHiggsDamageComponent`, `DSHiggsAiActionComponent`,
+`DSHiggsWeaponComponent` and others. The game-state word in both replays was `BossBattle` + `AllowPathRecord` only
+(no `HiggsFistfight`, `M650Beach`, `WW1` or `MemoriesOfCliff`). The destructibility candidate `D = *(entity+0xc0)`
+read 0 on the titan, on Higgs and on the porter.
+
+How the components were found: each reflected class (`otgc.py`-style dump of the type records) gives its size and,
+for these, its message handlers (type record `+0x78`, pairs of message type and handler; count in the header byte at
+`+0x8`). `DSCatcherTitanDamageComponent` (type `0x4c03350`, size 0x8e8, vtable `0x3dac080`) handles `MsgDamage` at
+`0x2a26320`, `MsgEntityInit` at `0x2a3f600`, `MsgEntityUpdate` at `0x2a5ec50`. `DSHiggsDamageComponent` (type
+`0x4caccd0`, size 0x5e0, vtable `0x3e291f0`) handles `MsgDamage` at `0x2fc8ce0`, `MsgEntityUpdate` at `0x2fdb010`,
+`MsgDSHiggsTarryDamage` at `0x2fd8310`. A component is found on an entity by its type through `0x22b2a60(entity+0x90,
+type)` (the list the probe walks: count `entity+0x90`, pointers `entity+0x98`); every component here has its entity
+at `+0x48`, like the catcher base component.
+
+**Titan.** Its life is not in the component but in a state block `S = *(component+0x880)`:
+
+| Field | Meaning | Evidence |
+|---|---|---|
+| `S+0x50` | main life, current (float, the scale of the resource's `MainLife`) | init `0x2a3f6dd`; the update subtracts the frame's damage: `S+0x50 -= min(sum * comp+0x8e0, comp+0x8e4)` at `0x2a5fa1e` |
+| `S+0x54` | main life, full (`DSCatcherTitanDamageParameter.MainLife`, resource `+0x20` -> parameter `+0x20`) | init `0x2a3f6e2`; ratio `S+0x50 / S+0x54` at `0x2a5f951`, `0x2a5fa3c`, `0x2a609cf` |
+| `S+0x58 + 12 i` | 18 part lives (`+4` current, `+8` full: head, body, arms, legs, umbilical cord, ten tentacles, Higgs) | init loop `0x2a3f730` from the parameter's `HeadLife` .. `HiggsLife` |
+| record `+0xf4` | the catcher record's life percent: the update writes `100 * clamp(S+0x50 / S+0x54, 0, 1)` | `0x2a609ca`..`0x2a60a4d`, through `0x2a7cda0(catcher manager, entity+0x314 actor id, percent, ...)` |
+
+Phases are bands of that ratio (`DSCatcherTitanPhaseParameter.LifeRateMin/Max`, list at `comp+0x8a8`); while a phase
+change is held back (state flags `S+0x134`), a hit leaves life at `LifeRateMin * full + 100` at most (`0x2a5fbcc`).
+**Death is polled**: the update tests `0 >= S+0x50` (`0x2a5fccf`) and goes down its death path, unlike the catcher
+base component, whose death happens only inside a hit. So a write must never reach 0; at the mod's floor (0.05 %) a
+real hit still finishes the titan. The mod (`storyboss.cpp`): for an active record of type 3 without a base
+component, the `DSCatcherTitanDamageComponent` whose `+0x48` is the record's entity; percent `100 * S+0x50 / S+0x54`;
+the writer re-reads the same component and `S` and stores a lower, nonzero `S+0x50`.
+
+**Higgs.** `DSHiggsDamageComponent` keeps no life: `MsgDamage` queues a 0x70-byte damage record (damage amount at
+`+0x40`, kind at `+0x5c`) at `component+0xb0` (count) / `+0xb8`, and the update hands each to `0x2fea2e0`, which
+finds the Higgs actor (`entity+0x314` actor id through the actor manager, `0x22fa980`) and changes the actor:
+
+| Field (`DSHiggsGameActor`, vtable `0x3e2b738`, size 0x3b0) | Meaning | Evidence |
+|---|---|---|
+| `+0x154` (i8) | phase 0, 1, 2 | set with the life at `0x2fe3320` |
+| `+0x158` (float) | life in the current phase | `0x2fea2e0`: `life = max(0, life - damage)`; in phase 2 never below 1.0 (`+0x174` set) unless the damage kind `+0x68` is 6, which sets 0 |
+| `+0x160`, `+0x164`, `+0x168` | full life of phases 0, 1, 2 (`DSHiggsConfig.P1Life/P2Life/P3Life`, config at actor `+0x180` and locator `+0xb0`; 6000 each when the locator has none) | copied at `0x2fc2852`..`0x2fc2896`; the phase start sets life to it (`0x2fe33ad`..`0x2fe33d5`) |
+| `+0x15c` | an int set with phase 0 from `+0x16c` (a difficulty table value) | `0x2fe33db` |
+| global | `*(image+0x7be7980)+0x204b8` = `life / phase full` each update (a UI value) | `0x2fec445`..`0x2fec4e4` |
+
+Cryptobiote healing (`0x2fc6d80`) adds `DSHiggsConfig.CryptbiosisRecoverLife` (`+0x68`) up to the phase's full life.
+The mod: the actor of the exact Higgs unit, actor class checked, phase 0..2, percent `100 * life / phase full`; the
+writer refuses when the phase changed since the read and stores a lower, nonzero life at `+0x158`. A phase ends when
+the life reaches 0 (phases 0 and 1) or by the scripted finish (phase 2); sharing writes stop at the floor, so a real
+hit or the script still ends each phase.
+
+**Not known yet (the live run must show):** that `S+0x50/S+0x54` and the record's `+0xf4` follow the titan's bar and
+a hit; that Higgs's `+0x158` follows his bar and a hit, and what `+0x154` reads in each phase of the replay; whether
+a direct store is honoured by the bar (the titan's record percent is recomputed every update, so it should follow);
+whether a phase change of either boss replaces the actor, component or state block (the writers re-read and refuse
+then).
+
+### Cliff health (static, 2026-11-23; constants UNVERIFIED until a live read)
+
+Live (read-only boss probe, 2026-11-23): replay codes 292, 293 and 294 (rows 36-38 + 256) are Cliff's battlefields,
+full of MULE soldiers (`DSMuleGameActorUnit` `0x3db71b8`, `DSMuleCPGameActorUnit` `0x3dbe8d0`); 292's game state is
+`BossBattle` + `WW1`, 293's `BossBattle` alone, 294's `BossBattle` + `Night`. In each, one live `DSCliffGameActor`
+(`0x3e2c958`) is alone in a `DSCliffGameActorUnit` (`0x3e2a8b0`, one slot), its body a `DSControlledEntity` with
+`DSCliffComponent`, `DSCliffDamageComponent`, `DSCliffPatrolComponent`, `DSCliffUmbilicalCordComponent`,
+`DSCliffWeaponComponent`, `DSCliffVoiceControlComponent` and `DSCliffFacialRigManagerComponent`. His life fields
+were not read yet. From the type records: `DSCliffGameActorUnit` (type `0x4cae750`, vtable `0x3e2a8b0`), `DSCliffGameActor` (type
+`0x4cac250`, size 0x390, vtable `0x3e2c958`), `DSCliffDamageComponent` (type `0x4cadf30`, size 0x610, vtable
+`0x3e2c8e0`; `MsgDamage` `0x2fc8160`, `MsgEntityUpdate` `0x2fda110`), `DSCliffConfig` (`MaxLife` `+0x20`,
+`MaxStamina` `+0x24`, `MaxEndurance` `+0x2c`, `HeadshotDamageCoefficient` `+0x34`, `DuringReactionDamageCoefficient`
+`+0x38`, `LossLifeRateToEscape` `+0x3c`), reached from `DSCliffGameActorLocator.Config` (`+0xb0`).
+
+| Field (`DSCliffGameActor`) | Meaning | Evidence |
+|---|---|---|
+| `+0xb8` | his `DSCliffConfig` | locator init `0x2fc10f0`: `actor+0xb0 = locator`, `actor+0xb8 = locator+0xb0` |
+| `+0x160` (float) | life; starts at `MaxLife` | init `0x2fc1156`, reset `0x2ff25f7`; the hit `0x2fe9c10` (from the damage component's update `0x2fda110` -> `0x2fb6fb0`, component `+0x60` = the actor) writes `max(0, life - damage)` at `0x2fea057` |
+| `+0x164`, `+0x168` | stamina, endurance (from `MaxStamina`, `MaxEndurance`) | same init |
+| `+0x210` (i32) | escapes so far | the hit: the next escape threshold is `MaxLife - MaxLife * LossLifeRateToEscape * (escapes + 1)` |
+
+A hit that crosses the escape threshold (when an escape is allowed, `0x2fc5b40`) leaves life at the threshold and
+sets `actor+0x1f8 |= 0x200` (he escapes); a hit to 0 is floored at 1.0 unless the fight allows the end. So a lower
+life stored directly skips the escape the hit would have caused; the next real hit then finds itself past the
+threshold (whether that resets life up to it is not known: a live check). The mod: the exact Cliff unit and actor
+class, percent `100 * life / MaxLife`, a lower nonzero life written at `+0x160` after a fresh re-read.
 
 ## A story BT boss on demand (static, 2026-11-22)
 

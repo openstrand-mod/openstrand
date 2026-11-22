@@ -6956,6 +6956,21 @@ struct Runtime final:ds::Transport {
                     replayWatch=true;const int32_t code=int32_t(*v&0xff);
                     note(writeReplayCode(code,(*v&0x100)!=0)?("REPLAY code "+std::to_string(code)+" written to the private room's blackboard\n").c_str():"REPLAY code not written: not in the private room, or the flag call's function differs\n");}
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"bosslife")){bossLifeSurvey=*v!=0;note(bossLifeSurvey?"BOSSLIFE survey on\n":"BOSSLIFE survey off\n");}
+                if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"storybosshit");v&&*v>100&&*v<=200){
+                    // "storybosshit 100+N": takes N percent off the story boss as group_bosses reads it (the titan, Higgs with
+                    // group_boss_higgs), through the writer the sharing uses: the lab hit the catcher command cannot give.
+                    mod::storyboss::Settings humans;humans.higgs=config.groupBossHiggs;humans.cliff=config.groupBossCliff;
+                    humans.higgsUnitRva=config.groupBossHiggsUnitRva;humans.cliffUnitRva=config.groupBossCliffUnitRva;
+                    auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+                    auto l=mod::storyboss::readLocal(*sampler,sampler->base,{0,0,0},0,true,false,replayFact()==1,u.flags,u.flagsKnown,true,humans);
+                    std::string row="STORYBOSS test: ";
+                    if(l.understood&&!l.parts.empty()){
+                        const float before=l.parts[0].percent,next=std::max(before-float(*v-100),mod::storyboss::Floor);
+                        try{mod::storyboss::nativeHurt(*sampler)(l.parts[0],next);row+=std::string(mod::storyboss::kindName(l.kind))+" at "+std::to_string(before)+" % hurt by "+std::to_string(*v-100);}
+                        catch(const std::exception& e){row+=std::string("no writer: ")+e.what();}
+                    }else row+="no understood story boss ("+l.refusalReason+")";
+                    note((row+"\n").c_str());
+                }
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"perfminlod"))perfMinLod=std::min<uint32_t>(*v,99);
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"perfpbd"))perfPbd=std::min<uint32_t>(*v,999);
                 if(give&&cargoGive){cargoGive(*give);note(("CARGO give id="+std::to_string(*give)+"\n").c_str());}

@@ -83,13 +83,16 @@ std::vector<uint8_t> encode(const Report&);
 std::optional<Report> decodeReport(const std::vector<uint8_t>&);
 
 struct Part {
-    uint64_t address=0;                    // BT current life (component+0x13c), or human damage (D+0x68)
+    uint64_t address=0;                    // where the life is written: BT catcher life (component+0x13c), titan life
+                                           // (state+0x50), Higgs life (actor+0x158), Cliff life (actor+0x160)
     float percent=100.f;                   // current life in percent (0..100)
     bool hasStagger=false;
     float stagger=0.f;                     // stagger gauge in percent (0..100, higher = more staggered)
     uint8_t catcherType=0;                 // BT catcher type (0..4) when kind is 110..112
-    uint64_t humanActor=0,humanEntity=0,humanUnitRva=0; // nonzero only for destructibility-backed human parts
+    uint64_t titanDamage=0;                // titan: its damage component (the catcher base component is absent)
+    uint64_t humanActor=0,humanEntity=0,humanUnitRva=0; // nonzero only for human parts
     uint8_t humanKind=0;
+    uint8_t humanPhase=0;                  // Higgs: the phase whose full life the percent is of
 };
 
 // One look at this game.
@@ -123,22 +126,44 @@ struct Settings {
     // the same replay in his own game; the game spawns the boss). Off: replays are left to group_replays.
     bool replays=false;
     bool higgs=false,cliff=false;          // UNVERIFIED human readers: separate opt-ins, off by default
-    uint64_t higgsUnitRva=0,cliffUnitRva=0; // UNVERIFIED: unknown unit vtables; zero refuses, never scan arbitrary units
+    // Exact actor-unit vtables; zero refuses, never scan arbitrary units. Higgs: measured live (Boss Battle replay 290);
+    // Cliff: DSCliffGameActorUnit, measured live (Boss Battle replays 292-294).
+    uint64_t higgsUnitRva=0x3e2b878,cliffUnitRva=0x3e2a8b0;
 };
 
 // UNVERIFIED for human bosses; evidence and live checklist: game_offsets.md, "Human story boss readers".
 namespace human {
 constexpr uint64_t ActorManager=0x7bbb8c0,ManagerCount=0x440,ManagerUnits=0x448;
 constexpr uint64_t UnitCount=0x40,UnitActors=0x48,ActorLive=0x20,ActorLod=0x24,ActorEntity=0x68,WeakBias=0x20;
-constexpr uint64_t EntityDestructibility=0xc0,EntityPosition=0xc8;
-constexpr uint64_t Resource=0x30,FullHealth=0x24,Damage=0x68,Bonus=0x6c;
+constexpr uint64_t EntityPosition=0xc8;
+}
+// Higgs's own health (static 2026-11-23, UNVERIFIED until a live read; game_offsets.md "Titan and Higgs health"): on
+// his DSHiggsGameActor, phase index +0x154 (0..2), life +0x158, the full life of phase i at +0x160 + 4 i.
+namespace higgs {
+constexpr uint64_t UnitVtable=0x3e2b878,ActorVtable=0x3e2b738;   // DSHiggsGameActorUnit, DSHiggsGameActor (live, replay 290)
+constexpr uint64_t Phase=0x154,Life=0x158,PhaseFull=0x160;
+constexpr uint8_t Phases=3;
+}
+// Cliff's health (game_offsets.md "Cliff health", static 2026-11-23, UNVERIFIED until a live read): on his
+// DSCliffGameActor, life +0x160 out of his config's MaxLife (*(actor+0xb8)+0x20). Unit and actor class seen live
+// (replays 292-294: one actor in its own unit, body with DSCliffDamageComponent).
+namespace cliff {
+constexpr uint64_t UnitVtable=0x3e2a8b0,ActorVtable=0x3e2c958,Life=0x160,Config=0xb8,MaxLife=0x20;
+}
+// The titan's health (same section, UNVERIFIED): its DSCatcherTitanDamageComponent (vtable below, owner entity +0x48)
+// points at a state block (+0x880) with life +0x50 and full life +0x54 (the resource's MainLife).
+namespace titan {
+constexpr uint64_t DamageComponent=0x3dac080,Owner=0x48,State=0x880,Life=0x50,Full=0x54;
 }
 bool humanEnabled(const Settings&,uint8_t kind);
 // Exact unit match and exactly one live LOD-2 actor; no nearest-NPC guess. No stagger until its layout is known.
 Local readHumanBoss(const discovery::Sampler&,uint64_t base,uint8_t kind,uint64_t unitRva,
                     const std::array<double,3>& porterAt);
-// Re-read the selected actor/entity and health before computing a downward, nonzero damage-field write.
-std::optional<float> humanDamageFor(const discovery::Sampler&,const Part&,float percent);
+// Re-read the selected actor/entity and health before computing a downward, nonzero write: the value to store at
+// part.address (the human boss's life; Higgs: in the same phase).
+std::optional<float> humanWriteFor(const discovery::Sampler&,const Part&,float percent);
+// The titan's new life for PERCENT, re-read from the same component and state block; never zero, never healing.
+std::optional<float> titanLifeFor(const discovery::Sampler&,const Part&,float percent);
 std::function<void(const Part&,float)> nativeHurt(discovery::Sampler&);
 
 struct Counters {
@@ -235,6 +260,7 @@ private:
 // absent either, or on unreadable/ambiguous health, understood=false. Human offsets are UNVERIFIED for build 13300582.
 struct CatcherDetail {
     bts::Catcher catcher;
+    uint64_t titanDamage=0;                // titan: catcher.life is its damage component's state +0x50
     bool hasPos=false;
     std::array<double,3> pos{};            // core/relay axes (game x, game z, game y)
 };
