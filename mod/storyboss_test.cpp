@@ -39,14 +39,13 @@ struct Sim {
     static world::RelayConfig relayConfig(){world::RelayConfig c;c.token="k";c.seed=9;c.maxPlayers=64;return c;}
     world::Relay relay{relayConfig(),[this](const world::RelayAddress& to,const uint8_t* d,size_t n){queue.push_back({false,to,{d,d+n}});}};
     uint64_t clock(const Player& p) const {return now+p.offset;}
-    Player& add(uint64_t id,std::array<double,3> at){
+    Player& add(uint64_t id,std::array<double,3> at,storyboss::Settings settings={}){
         auto p=std::make_unique<Player>();p->id=id;p->at=at;p->offset=id*4093;p->address={0x7f000001,uint16_t(42000+players.size())};
         auto address=p->address;
         bc::ClientConfig c;c.token="k";c.nickname="Porter "+std::to_string(id);c.id=id;c.build=Build;
         p->client=std::make_unique<bc::Client>(c,[this,address](const uint8_t* d,size_t n){queue.push_back({true,address,{d,d+n}});});
         Player* raw=p.get();
-        storyboss::Settings s;
-        p->boss=std::make_unique<storyboss::StoryBoss>(s,p->game.api([this,raw]{return clock(*raw);}),[raw](const std::string& row){raw->logs.push_back(row);});
+        p->boss=std::make_unique<storyboss::StoryBoss>(settings,p->game.api([this,raw]{return clock(*raw);}),[raw](const std::string& row){raw->logs.push_back(row);});
         players.push_back(std::move(p));
         return *players.back();
     }
@@ -172,6 +171,24 @@ static void humanBossAndIsolation(){
     h2.game.hit(0,12.f);h2.game.addStagger(0,30.f);s.run(1500);
     CHECK(near(life(h1),88.f)&&near(life(h2),88.f)&&near(stagger(h1),30.f)&&near(stagger(h2),30.f));
     CHECK(near(life(titan),100.f)&&titan.game.writes==0);
+}
+
+// group_boss_replays: two players who each started the same Boss Battle replay (the whale) in their own game share it
+// as a story boss (owner and visitor, one life); a player with the option off still leaves his replay alone.
+static void replaysOptedIn(){
+    Sim s;storyboss::Settings on;on.replays=true;
+    auto& a=s.add(20,{3,0,0},on);
+    auto& b=s.add(21,{9,0,0},on);
+    auto& off=s.add(22,{6,0,0});
+    s.run(1000);
+    for(auto* p:{&a,&b,&off}){p->game.setBossPos({0,0,0});p->game.isReplay=true;p->game.start(bc::StoryBossWhale,1,true,false);}
+    s.run(3000);
+    CHECK(a.boss->role()==storyboss::Role::Owner&&a.boss->kind()==bc::StoryBossWhale);
+    CHECK(b.boss->joined()&&b.boss->owner()==20);
+    CHECK(off.boss->role()==storyboss::Role::None);
+    b.game.hit(0,20.f);s.run(1500);
+    CHECK(near(life(a),80.f)&&near(life(b),80.f));
+    CHECK(near(life(off),100.f)&&off.game.writes==0);
 }
 
 // Simultaneous owners of the same story boss (walk into range after starting apart): merge cleanly onto ONE owner!
@@ -338,10 +355,20 @@ static void nativeReader(){
     // No active catcher + MemoriesOfCliff bit -> refused safely with Cliff reason!
     auto cliff=storyboss::readLocal(s,base,{0,0,0},0,true,false,false,ui::bit(15)|ui::bit(51),true);
     CHECK(cliff.inBoss&&!cliff.understood&&cliff.kind==bc::StoryBossCliff&&cliff.refusalReason.find("Cliff")!=std::string::npos);
+    // A Boss Battle replay (fact 12) with its whale up: not a story boss by default, even with BossBattle set; with
+    // group_boss_replays it is one, also when BossBattle is not set.
+    put(mgr+0x88,int32_t(1));put(recs+0x28,uint8_t(2));
+    auto replayOff=storyboss::readLocal(s,base,{10.0,0.0,10.0},0,true,false,true,ui::bit(15),true);
+    CHECK(!replayOff.inBoss&&replayOff.parts.empty());
+    auto replayOn=storyboss::readLocal(s,base,{10.0,0.0,10.0},0,true,false,true,0,true,true);
+    CHECK(replayOn.inBoss&&replayOn.understood&&replayOn.kind==bc::StoryBossWhale&&replayOn.parts.size()==1);
+    // Neither BossBattle nor a replay: no boss, the option changes nothing.
+    auto plain=storyboss::readLocal(s,base,{10.0,0.0,10.0},0,true,false,false,0,true,true);
+    CHECK(!plain.inBoss);
 }
 
 int main(){
-    formats();whaleSharedFight();humanBossAndIsolation();simultaneousMerge();
+    formats();whaleSharedFight();humanBossAndIsolation();replaysOptedIn();simultaneousMerge();
     handOffAndTakeover();mirrorRateAndThreshold();unknownRefused();nativeReader();
     if(failures)return 1;
     std::puts("storyboss ok");return 0;

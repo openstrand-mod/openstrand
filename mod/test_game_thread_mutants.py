@@ -32,7 +32,7 @@ families=[('groupvoidouts',['PAYLOAD','RULE','AREA','TWICE','RETRY','ECHO','NEAR
           ('groupsupply',['LIST_ANY','SAY_AGAIN','TOP','ADDS','PAST_TOP','TWICE','CREDIT_ANY','CREDIT_FIRST','QUEUE_AGAIN','OWN_LIST'],['groupsupply_test.cpp','groupsupply.cpp','groupevents.cpp','own_strand.cpp','structures.cpp','discovery.cpp']),
           ('groupweather',['ECHO','ANY_DISTANCE'],['groupweather_test.cpp','groupweather.cpp']),
           ('hudmarkers',['DRAWN','FARTHEST','SOURCE','GAMESLOT','INDEX','LAPSE','BACK','RETRY','MARKUP','NAMES_LIMIT'],['hudmarkers_test.cpp','hudmarkers.cpp','mapicons.cpp','serverinfo.cpp','playerstats.cpp','dialog.cpp','discovery.cpp']),
-          ('groupreplay',['JOIN_ANYWHERE','JOIN_IN_FIGHT','REJOIN','STALE','UP','ZERO','OTHER_FIGHT','SAY_JOINED','WRONG_MISSION'],['groupreplay_test.cpp','groupreplay.cpp']),
+          ('groupreplay',['JOIN_ANYWHERE','JOIN_IN_FIGHT','REJOIN','STALE','UP','ZERO','OTHER_FIGHT','SAY_JOINED','WRONG_MISSION','LIVES_TWICE'],['groupreplay_test.cpp','groupreplay.cpp']),
           ('rescue',['STATE','RANGE','ANSWER_ANY','DEDUPE','SELF_STATE','STACK','CAP','FLOOR'],['rescue_test.cpp','rescue.cpp','vitals.cpp','nametag.cpp','discovery.cpp','../core/core.cpp']),
           ('grouppings',['IDS','LIFE','DEDUPE','RANGE','NEAREST','GATE'],['grouppings_test.cpp','grouppings.cpp','hudmarkers.cpp','likes.cpp','nametag.cpp','mapicons.cpp','serverinfo.cpp','playerstats.cpp','dialog.cpp','discovery.cpp','../core/core.cpp']),
           ('othervehicles',['UNCAPPED','NO_REUSE','KEEP_GONE','ANY_DISTANCE','PARKED_GHOST','FIRST_ONLY','NO_PUSH','SHALLOWEST','HIDE_DRIVEN'],['othervehicles_test.cpp','othervehicles.cpp','passenger.cpp','ride.cpp','providers.cpp','pose.cpp','discovery.cpp','../core/core.cpp']),

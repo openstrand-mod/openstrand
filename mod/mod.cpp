@@ -4810,8 +4810,9 @@ struct Runtime final:ds::Transport {
                 };
             }catch(const std::exception& e){if(!storyBossTold){storyBossTold=true;note((std::string("STORYBOSS unavailable: ")+e.what()+"\n").c_str());}return;}
 #endif
-            storyBoss=std::make_unique<mod::storyboss::StoryBoss>(mod::storyboss::Settings{},std::move(api),[this](const std::string& row){note(row.c_str());});
-            note("STORYBOSS ready (group_bosses on; kinds 110..114)\n");
+            mod::storyboss::Settings settings;settings.replays=config.groupBossReplays;
+            storyBoss=std::make_unique<mod::storyboss::StoryBoss>(settings,std::move(api),[this](const std::string& row){note(row.c_str());});
+            note(settings.replays?"STORYBOSS ready (group_bosses on; kinds 110..114; Boss Battle replays shared as story bosses)\n":"STORYBOSS ready (group_bosses on; kinds 110..114)\n");
         }
         if(now<storyBossReadAt+100)return;
         storyBossReadAt=now;
@@ -4822,7 +4823,7 @@ struct Runtime final:ds::Transport {
 #else
         auto u=mod::ui::read(*sampler,sampler->base,cache.available);
         bool isRep=replayRunning||(replayFact()==1);
-        auto l=mod::storyboss::readLocal(*sampler,sampler->base,at,gameArea,available,vitalsSeen.dead,isRep,u.flags,u.flagsKnown);
+        auto l=mod::storyboss::readLocal(*sampler,sampler->base,at,gameArea,available,vitalsSeen.dead,isRep,u.flags,u.flagsKnown,config.groupBossReplays);
         if(l.inBoss&&!l.understood&&!storyBossUnitsDumped){
             storyBossUnitsDumped=true;
             auto units=mod::storyboss::actorUnitsSummary(*sampler,sampler->base);
@@ -5198,9 +5199,10 @@ struct Runtime final:ds::Transport {
         if(!groupReplay){
             if(!replayHooksTried){replayHooksTried=true;try{mod::replayhooks::install(*sampler);note("REPLAY hooks on\n");}catch(const std::exception& e){note((std::string("REPLAY unavailable: ")+e.what()+"\n").c_str());}}
             if(!mod::replayhooks::installed())return;
-            groupReplay=std::make_unique<mod::groupreplay::Group>(mod::groupreplay::Settings{true},[]{static std::mt19937 r(std::random_device{}());return uint16_t(1+r()%65535);},
+            groupReplay=std::make_unique<mod::groupreplay::Group>(mod::groupreplay::Settings{true,!config.groupBossReplays},[]{static std::mt19937 r(std::random_device{}());return uint16_t(1+r()%65535);},
                 [this](const std::string& s){note(s.c_str());});
-            note("REPLAY group replays on: a boss replay started here is told to the group; one another player started is joined from the private room\n");}
+            note("REPLAY group replays on: a boss replay started here is told to the group; one another player started is joined from the private room\n");
+            if(config.groupBossReplays)note("REPLAY the boss's life is left to group_bosses (group_boss_replays)\n");}
         for(auto& a:reads)for(auto& e:a.events)if(e.kind=="replay"||e.kind=="bosslife")groupReplay->heard({e.kind,e.key,e.value},now);
         if(now<replayStepAt)return;replayStepAt=now+250;
         if(!btTried){btTried=true;try{btDestroy=mod::bts::nativeDestroy(*sampler);btHurt=mod::bts::nativeHurt(*sampler);btCatcher=mod::bts::nativeCatcher(*sampler);}catch(const std::exception& e){note((std::string("BT unavailable: ")+e.what()+"\n").c_str());}}
@@ -7817,7 +7819,7 @@ unsigned mod_status(char* out,unsigned cap) {
           <<",\"states_taken\":"<<k.statesTaken<<",\"reports_taken\":"<<k.reportsTaken<<",\"damage_applied\":"<<k.damageApplied<<",\"gazers_applied\":"<<k.gazersApplied
           <<",\"kills_taken\":"<<k.killsTaken<<",\"kills_refused\":"<<k.killsRefused<<",\"own_first\":"<<k.ownFirst<<",\"commands\":"<<k.commands<<",\"writes\":"<<k.writes<<"}";}
         {mod::storyboss::Counters k;if(r.storyBoss)k=r.storyBoss->counters();auto role=r.storyBoss?r.storyBoss->role():mod::storyboss::Role::None;
-         o<<",\"group_bosses\":{\"on\":"<<(r.storyBoss?"true":"false")<<",\"role\":\""<<(role==mod::storyboss::Role::Owner?"owner":role==mod::storyboss::Role::Visitor?"visitor":"none")
+         o<<",\"group_bosses\":{\"on\":"<<(r.storyBoss?"true":"false")<<",\"replays\":"<<(r.config.groupBossReplays?"true":"false")<<",\"role\":\""<<(role==mod::storyboss::Role::Owner?"owner":role==mod::storyboss::Role::Visitor?"visitor":"none")
           <<"\",\"owner\":"<<(r.storyBoss?r.storyBoss->owner():0)<<",\"fight\":"<<(r.storyBoss?r.storyBoss->fight():0)<<",\"kind\":"<<(r.storyBoss?unsigned(r.storyBoss->kind()):0u)
           <<",\"joined\":"<<(r.storyBoss&&r.storyBoss->joined()?"true":"false")<<",\"visitors\":"<<(r.crowd?unsigned(r.crowd->client().visitors()):0u)
           <<",\"hosted\":"<<k.hosted<<",\"visits\":"<<k.joined<<",\"released\":"<<k.released<<",\"states\":"<<k.states<<",\"reports\":"<<k.reports

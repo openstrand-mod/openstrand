@@ -8,7 +8,7 @@ unsigned failures=0;
 namespace {
 constexpr int64_t Whale=20130,Higgs=25130;
 struct Player {
-    explicit Player(bool join,uint16_t fight):g(Settings{join},[fight]{return fight;},nullptr){l.available=true;}
+    explicit Player(bool join,uint16_t fight,bool lives=true):g(Settings{join,lives},[fight]{return fight;},nullptr){l.available=true;}
     Group g;Local l;Actions last;std::vector<Event> said;
 };
 // One tick for each player, then what each said goes to the others (as the server's read hands it).
@@ -61,6 +61,11 @@ int main(){
     {Player p(false,9);p.l.available=true;p.g.tick(p.l,0);p.l.running=true;p.l.mission=Whale;p.l.code=0x20;p.l.lives={40.f};p.g.tick(p.l,10);
      p.g.heard({"bosslife",lifeKey(Whale,9,0),1},20);auto a=p.g.tick(p.l,30);
      CHECK(a.hurt.size()==1&&a.hurt[0].percent>=Floor&&a.hurt[0].percent>0.f);}
+    // With group_boss_replays the life is storyboss.h's: a lower life heard is not written, none is said.
+    {Player p(false,9,false);p.l.available=true;p.g.tick(p.l,0);p.l.running=true;p.l.mission=Whale;p.l.code=0x20;p.l.lives={90.f};
+     auto first=p.g.tick(p.l,10);CHECK(count(first.say,"bosslife")==0&&count(first.say,"replay")==1);
+     p.g.heard({"bosslife",lifeKey(Whale,9,0),100},20);auto a=p.g.tick(p.l,30);
+     CHECK(a.hurt.empty()&&count(a.say,"bosslife")==0&&p.g.counters().written==0);}
     // Another fight of the same boss (Cid's own replay, its own number): its life is not taken.
     {Player p(false,9);p.l.available=true;p.g.tick(p.l,0);p.l.running=true;p.l.mission=Whale;p.l.code=0x20;p.l.lives={90.f};p.g.tick(p.l,10);
      p.g.heard({"bosslife",lifeKey(Whale,10,0),100},20);CHECK(p.g.tick(p.l,30).hurt.empty());}

@@ -542,9 +542,13 @@ void StoryBoss::idleTick(const Local& l,bc::Client& client,uint64_t now){
 }
 
 void StoryBoss::tick(const Local& l,bc::Client& client,uint64_t now){
-    // Private-room Boss Battle replays belong to group_replays, never to story bosses.
+    // Private-room Boss Battle replays belong to group_replays, unless group_boss_replays shares them as story bosses.
 #ifndef MUTANT_STORYBOSS_REPLAY_HOSTS
+#ifndef MUTANT_STORYBOSS_REPLAY_OFF
+    if(l.isReplay&&!settings_.replays){
+#else
     if(l.isReplay){
+#endif
         if(role_!=Role::None)resetAll(client,"boss replay runs",true,now,false);
         return;
     }
@@ -644,7 +648,7 @@ std::string actorUnitsSummary(const discovery::Sampler& s,uint64_t base){
 }
 
 Local readLocal(const discovery::Sampler& s,uint64_t base,const std::array<double,3>& porterAt,uint32_t area,
-                bool available,bool dead,bool isReplay,uint64_t uiFlags,bool uiFlagsKnown){
+                bool available,bool dead,bool isReplay,uint64_t uiFlags,bool uiFlagsKnown,bool acceptReplays){
     Local l;l.available=available;l.dead=dead;l.isReplay=isReplay;l.at=porterAt;l.area=area;
     if(!uiFlagsKnown)return l;
     const bool bossBattle=(uiFlags&ui::bit(15))!=0;
@@ -654,9 +658,17 @@ Local readLocal(const discovery::Sampler& s,uint64_t base,const std::array<doubl
     const bool higgsFistfight=(uiFlags&ui::bit(34))!=0;
     const bool memoriesOfCliff=(uiFlags&ui::bit(51))!=0;
     l.defeated=afterBeat;
-    if(!bossBattle||isReplay)return l;
-    l.inBoss=true;
+#ifndef MUTANT_STORYBOSS_REPLAY_READ
+    if(isReplay&&!acceptReplays)return l;
+#else
+    if(isReplay&&acceptReplays)return l;
+#endif
+    // A replay taken as a story boss (group_boss_replays): BossBattle, or the replay's catchers up (whether a replay
+    // sets BossBattle is not verified live; its BT boss is a catcher fight of the catcher manager either way).
+    if(!bossBattle&&!isReplay)return l;
     auto catchers=readStoryCatchers(s,base);
+    if(!bossBattle&&catchers.empty())return l;
+    l.inBoss=true;
     if(!catchers.empty()){
         uint8_t chosen=0;
         double minDist=1e18;
