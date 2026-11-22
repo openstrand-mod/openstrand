@@ -9170,3 +9170,15 @@ what `catcherkeep` / `catcherfar` / `catcherfar_drop` (spawners.h) do instead.
   unit resource kept alive does not keep them (its `DefaultSpecificData` at `R+0x38` is a streaming reference, which does
   not hold the file). `catcherfar` now refuses a whale or titan territory whose scene record is null (away from its
   arena) unless `S` is 2.
+- **Holding a boss's body data, and mission scenes (static, after sf4).** A unit resource's `DefaultSpecificData`
+  (`R+0x38`) is a streaming reference: ref -> handle h; `h+0` an entry, `h+8 >> 52` a flags byte (bit 7: loaded); the
+  object is `*(entry+0x20)` (`0x1dde990` resolves it and adds a reference). The streaming manager
+  `*(image+0x7ae90e0)` (set by `0x1df5970`) loads with `vt[+0x28](mgr, ref, u8 mode (1 or 3), listener or 0, 0)` and
+  then `vt[+0x38](mgr, ref, 7)`; `vt[+0x38](mgr, ref, 0)` releases (the unit's teardown `0x22f7420`, when the flags byte
+  is set). A hold on `R+0x38` itself would be released by the unit's own teardown when the arena goes (the same
+  reference), and the sf4 nulls are parameters the boss components reach through the arena's other objects, so no
+  `catcherkeep ... hold` was built: the next read (kit `bossdata_read.py` in the arena and away) shows which link is
+  null first. `DSMissionSceneResource` (type getter `0x33642e0`, vtable `0x3ebe9e8`; `Scene` +0x20,
+  `SceneActivationFact` +0x30, `SceneUnloadingFact` +0x38): the code that reads the facts and the call that sets one were
+  not found statically; the kit scan lists the instances and their fact objects live, the first step to a set/clear
+  command.
