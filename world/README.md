@@ -422,7 +422,7 @@ a second shown 16, 140 datagrams and 157 kB a second shown 99. The relay stays o
 for the next FRAME due, and four times a second.
 
 The mod speaks it with `"relay_mode": "broadcast"` (`../mod/README.md`, "The broadcast mode") and `coop-swarm` with
-`--mode broadcast`; live once on 2026-11-16 with two real games and 12 stand-ins (`../STATUS.md`, "Many players").
+`--mode broadcast`; live once on 2026-11-16 with two real games and 12 stand-ins (`../docs/VERIFICATION.md`, "Many players").
 
 Not done (broadcast): fights with visitors have not run with a game (the fight channel, next section but one); the shown state is not saved; the server's cap and the players' choices are not run with a
 game yet (stand-ins and players written by the tests only).
@@ -809,7 +809,7 @@ stands near a player of the other sees him (body, animation, gear, carried cases
 he sees the players of his own server, and the other way round. It is off unless both servers ask for it on that link.
 Built and tested without a game (2026-11-17), then live once the same day: two real games, each on its own server's
 relay in broadcast mode, saw each other across a link on loopback, each name carrying the other's server, and the
-player of a stopped server left the other game within 9 s (`../STATUS.md`, "Linked servers").
+player of a stopped server left the other game within 9 s (`../docs/VERIFICATION.md`, "Linked servers").
 
 ```
 coop-world --port 8089 --relay-port 8090 ... --link NAME --link-key KEY --link-presence yes

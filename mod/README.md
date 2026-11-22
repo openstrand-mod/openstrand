@@ -1018,7 +1018,7 @@ another player's vehicle), **N** (give blood to a nearby player who is down or c
 **NumPad 1-5** (gestures) and **O** held with **[** and **]** (the player list and watching), each only with its feature
 enabled. H follows `handover_key` and is omitted when that key is unavailable, as N is for rescue. Signals, signs, lost cargo,
 shared lockers and structure materials use the game's own controls or run automatically, so have no extra co-op key
-([playing together](../README.md#playing-together-on-a-server)). The new hand-over and rescue wording is built and
+([playing together](../README.md#keys-in-the-game)). The new hand-over and rescue wording is built and
 tested without a game; not run live. `help_test.cpp` checks each group key independently, together and disabled, and
 the configured hand-over key, and the carry, load and player-list lines; the help mutant family checks missing lines
 and lines shown when disabled.
