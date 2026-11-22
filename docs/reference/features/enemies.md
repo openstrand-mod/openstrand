@@ -2,10 +2,10 @@
 
 MULEs, BTs, roads, footpaths and structure levels shared through the server, and MULEs kept in the same place.
 Engineering reference. Paths are relative to the repository root; a file name without a folder is in `mod/`. The
-server side: [What happens to the world's enemies](../../../world/README.md#what-happens-to-the-worlds-enemies),
-[MULEs in the same place](../../../world/README.md#mules-in-the-same-place), [Roads paved
-together](../../../world/README.md#roads-paved-together), [Footpaths walked
-together](../../../world/README.md#footpaths-walked-together) in `world/README.md`. Configuration keys:
+server side: [What happens to the world's enemies](../server-api.md#world-events),
+[MULEs in the same place](../server-api.md#mule-steering), [Roads paved
+together](../server-api.md#roads-paved-together), [Footpaths walked
+together](../server-api.md#footpaths-walked-together). Configuration keys:
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 
@@ -16,8 +16,8 @@ together](../../../world/README.md#footpaths-walked-together) in `world/README.m
 
 Configuration: `group_enemies`; the server's rule `enemies`.
 
-What two-player play shares about MULEs and BTs goes through the server in group play (`world/README.md`, "What
-happens to the world's enemies"): a MULE one player puts down (by its locator UUID, the same in every game) is put
+What two-player play shares about MULEs and BTs goes through the server in group play ([What
+happens to the world's enemies](../server-api.md#world-events)): a MULE one player puts down (by its locator UUID, the same in every game) is put
 down in the others' games with the game's own defeat; a camp he alarms is put on alert in theirs; a gazer he destroys
 is destroyed in theirs. After a load, once it has settled, what is down in this world is told once. `groupevents.h`
 (the server's answer, a courier thread); tests `groupevents_test.cpp`; config mutant CONFIG_GROUP_ENEMIES; launcher
@@ -34,7 +34,7 @@ one reached its road.
 
 **Footpaths walked together** (`group_footpaths`, opt-in; needs `online_server`, `strand_token` and `game_thread`, no
 peer): the game itself uploads the path its porter walked between two of its locations and asks the server for other
-porters' walks near him (`world/README.md`, "Footpaths walked together"), but only once after it signs in or loads and
+porters' walks near him ([Footpaths walked together](../server-api.md#footpaths-walked-together)), but only once after it signs in or loads and
 then as its porter moves between places, at most every five minutes. The mod reads the server's `…/coop/footpaths` (a
 thread of its own, every 10 s) and, when other players walked new paths since its last read, sets the road manager's
 own ask-again byte (`[[image+0x7bfa148]+0x628]+0x3611`, the byte the game's reset sets) while the manager is idle
@@ -73,7 +73,7 @@ one camp saw its MULEs in different places. With `group_enemy_positions` (needs 
   the mod samples its standing MULEs within 80 m of its porter (100 m for one already sampled; at most 12, the nearest;
   `enemy_poses.h` Sampler, so riders and fast MULEs are flagged as in two-player play).
 - **One authority per group: the nearest porter.** Only the game that holds a group says it: about twice a second a
-  STEER (`core/CORE.md`, "MULEs in the same place", types 106 and 107) with each group it holds, its porter's distance
+  STEER ([MULEs in the same place](../wire-protocol.md#mules-in-the-same-place), types 106 and 107) with each group it holds, its porter's distance
   to the cell's centre and its MULEs there (locator UUID key, position, heading, flags), which the server passes to the
   players near who are shown it. A game takes a group with MULEs near its porter when nobody holds it, or when its porter
   is 15 m nearer the centre than the holder's (the hand-off's hysteresis). Two holders settle it at the next STEER: the

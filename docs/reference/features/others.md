@@ -2,10 +2,10 @@
 
 The bodies of other players: presence, the broadcast relay mode, gear, carried cases and distance. Engineering
 reference. Paths are relative to the repository root; a file name without a folder is in `mod/`. The server side: [The
-relay (`--relay-port`)](../../../world/README.md#the-relay---relay-port), [Broadcast mode
-(`--broadcast-*`)](../../../world/README.md#broadcast-mode---broadcast-), [How many players one player
-sees](../../../world/README.md#how-many-players-one-player-sees), [Presence across linked servers
-(`--link-presence`)](../../../world/README.md#presence-across-linked-servers---link-presence) in `world/README.md`.
+relay (`--relay-port`)](../server-api.md#relay-udp-protocol), [Broadcast mode
+(`--broadcast-*`)](../server-api.md#broadcast-mode), [How many players one player
+sees](../server-api.md#near-cap-selection-and-viewer-choice), [Presence across linked servers
+(`--link-presence`)](../../hosting/openstrand-link.md#presence-across-linked-servers).
 Configuration keys: [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 
@@ -15,7 +15,7 @@ Configuration keys: [configuration.md](../configuration.md). Status: [STATUS.md]
 
 Configuration: `others` (off by default).
 
-The transport is the relay of the players' own server (`core/relay.h`, `world/README.md` "The relay"). Config:
+The transport is the relay of the players' own server (`core/relay.h`, [The relay](../server-api.md#relay-udp-protocol)). Config:
 `"relay": "ADDRESS:PORT"` (numeric IPv4, on loopback, at the partner's address or at the listed `server`; "Group
 play" above), `"relay_key"` (the group's key,
 letters, digits, `-` and `_`) and `"player_id"` (this player's number on the relay, not 0); they require `others`.
@@ -29,7 +29,7 @@ Besides the one partner the mod can hold up to `"others": N` more remote players
 `puppet_probe`), **presence only**. Each one has
 
 - a 64-bit id, given by whatever carries the datagrams;
-- a presence-core session of its own (`core/CORE.md`, "Several peers"): handshake, clock mapping, the interpolated
+- a presence-core session of its own ([Several peers](../wire-protocol.md#several-peers)): handshake, clock mapping, the interpolated
   pose with speed and flags, the adaptive presentation delay, and the animation samples (kind 10) when they arrive;
 - the name it sends (its `nickname`, as the core's name events), kept with the session and logged; with
   `partner_tag` it is drawn over that player's body (the section on the partner's name, above);
@@ -86,18 +86,18 @@ private room or cutscene, or while this game is in a game event or loading. What
   record of who sent it.
 
 The server shows a player at most a number of the players near him (its `near_cap`, 32 on a friends server and 16 on
-a public one; `world/README.md`, "How many players one player sees"): his friends first, then the nearest, kept while
+a public one; [How many players one player sees](../server-api.md#near-cap-selection-and-viewer-choice)): his friends first, then the nearest, kept while
 they stay about as near. Those are the players his roster has, and nothing of the others near reaches the game, so the
 mod's own `others` (at most 32) chooses among what the server sends. `"show_others": "friends"` or `"nobody"` asks the
 server for fewer (the launcher's choice on the server comes first). Built and tested without a game (2026-11-17).
 
-Players of a linked server (`world/README.md`, "Presence across linked servers") arrive as ordinary broadcast
+Players of a linked server ([Presence across linked servers](../../hosting/openstrand-link.md#presence-across-linked-servers)) arrive as ordinary broadcast
 players and need nothing here: the server gives each an id of its own, keeps his build, and puts his home server
 into his name state (`Bea · north`, at most 24 characters), so his label shows it. Built and tested without a game
 (2026-11-17), with `coop-swarm` stand-ins on two linked servers; no game has seen one. Their pings and likes (when
 both servers' link says `--link-signals yes`) and the world events of their server (`--link-events-*`) arrive the same
-way, through the relay and `…/coop/events`, and need no setting in `mod.json` either (`world/README.md`, "Pings and
-likes across a link" and "World events across a link"; built without a game, 2026-11-21).
+way, through the relay and `…/coop/events`, and need no setting in `mod.json` either ([Pings and
+likes across a link](../../hosting/openstrand-link.md#pings-likes-and-fights-across-linked-servers) and "World events across a link"; built without a game, 2026-11-21).
 
 The log says `OTHERS ready (broadcast)`, `RELAY online (broadcast)`, `RELAY refused this player: the server wants
 another build`, and every 10 s `RELAY broadcast online near N taken N in .. (.. bytes) out .. (.. bytes) frames ..
@@ -131,7 +131,7 @@ draws the carried cases of the N nearest other players, as `carry_visual` draws 
   7 (the worn set, `gear.h` WornSender: once it has held for 5 s, on every new connection), type 6 (the carry summary,
   `carry_visual.h`) and type 16 (where each case sits, `carry_place.h`). `Others` keeps them per player: a set from
   one player is only ever shown on that player's body. With the setting off they are not sent and, arriving, are
-  acknowledged and dropped like every other type (`core/CORE.md`, "Several peers"). Accepted from others, exactly:
+  acknowledged and dropped like every other type ([Several peers](../wire-protocol.md#several-peers)). Accepted from others, exactly:
   10 always; 7 with `others_gear`; 6 and 16 with `others_carry`. Never: cargo put down or picked up, structures,
   enemies, orders, vehicles, story, the cart's cases (18), the outfit, likes, or any other type. What a player
   carried is forgotten when that session drops (it is sent again on connecting); what a player wears stays until a

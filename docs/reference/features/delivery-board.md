@@ -2,7 +2,7 @@
 
 Orders in progress summarised for the server and player pages. Engineering reference. Paths are relative to the
 repository root; a file name without a folder is in `mod/`. The server side: [Delivery
-board](../../../world/README.md#delivery-board) in `world/README.md`. Configuration keys:
+board](../server-api.md#chat-map-pins-travel-board-colours-and-statistics). Configuration keys:
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 

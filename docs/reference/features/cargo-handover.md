@@ -2,7 +2,7 @@
 
 Cargo handed to another player or loaded onto his vehicle. Engineering reference. Paths are relative to the repository
 root; a file name without a folder is in `mod/`. The server side: [Cargo handed
-over](../../../world/README.md#cargo-handed-over) in `world/README.md`. Configuration keys:
+over](../server-api.md#cargo-vehicles-hand-overs-and-deliveries). Configuration keys:
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 
@@ -15,7 +15,7 @@ Configuration: `group_handover` (off by default).
 
 Two porters standing together pass cargo by hand: the item leaves one porter's load and enters the other's, with the
 game's own calls, exactly once. With `"group_handover": true` in a group config over the broadcast relay, with the
-server's notice token (`handover.h`; the server's side `world/README.md`, "Cargo handed over"):
+server's notice token (`handover.h`; the server's side [Cargo handed over](../server-api.md#cargo-vehicles-hand-overs-and-deliveries)):
 
 - **H** with nothing offered to him: this porter offers the cargo he holds (the case in a hand first, else the top
   case of his back, else any case on him) to the nearest other player shown here within 4 m. His info log says "You
@@ -89,8 +89,7 @@ Configuration: `group_load` (off by default).
 
 A porter standing next to another player's truck, bike or floating carrier puts one of his cases onto it. The case
 leaves his load and is made in the owner's game, on the owner's real vehicle, once. With `"group_load": true` beside
-`group_handover` and `others_vehicles` or `others_carts` (`vehicleload.h`; the server's side `world/README.md`,
-"Cargo handed over", loads):
+`group_handover` and `others_vehicles` or `others_carts` (`vehicleload.h`; the server's side [Cargo handed over](../server-api.md#cargo-vehicles-hand-overs-and-deliveries), loads):
 
 - **H** within 1.5 m of the outline of another player's vehicle as this game shows it (riding, parked where he got off,
   or a cart he tows; within 2.5 m of its height): the case he holds (the same choice as a hand-over: a hand, the top of

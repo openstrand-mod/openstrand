@@ -1,8 +1,7 @@
 # Signals of the players near
 
 Downed, caught and calling players near this one. Engineering reference. Paths are relative to the repository root; a
-file name without a folder is in `mod/`. The server side: [Pings and likes](../../../world/README.md#pings-and-likes)
-in `world/README.md`. Configuration keys: [configuration.md](../configuration.md). Status:
+file name without a folder is in `mod/`. The server side: [Pings and likes](../server-api.md#signals-pings-likes-quick-chat-rescue-carry-scans-races-struggle-assist). Configuration keys: [configuration.md](../configuration.md). Status:
 [STATUS.md](../../../STATUS.md); evidence: [docs/verification/mod.md](../../verification/mod.md).
 
 Configuration: `group_signals`, `group_shout` (off by default).
@@ -24,7 +23,7 @@ over the broadcast relay (the same rule as `group_pings`: `relay_mode` broadcast
   The lines go through the notices' queue (`notice.h`: one line every 2.5 s, at most four waiting, the oldest dropped).
 - **The tags** (with `partner_tag`): each player's blood and stamina after his name, "Ann  B90 S30 heavy unsteady", a
   new text at most every 2 s per player (`signals.h` label and LabelPacer). This porter's own are published in the
-  presence bytes the core has for health and stamina (92 and 93, 255 when not sent; `core/CORE.md`): a percent in
+  presence bytes the core has for health and stamina (92 and 93, 255 when not sent; [wire-protocol.md](../wire-protocol.md)): a percent in
   bits 0..6 (127 when not read) and "carrying too much" / "off balance" in bit 7 (the partner path's `Is_Loading_Over`
   and `Unbalance_Rate` reads). They are read twice a second from the porter's status component (`S = *(entity +
   0x54e0)`: blood `S+0xc0` of `S+0xc4`, stamina `S+0x110` of `S+0x104`; `game_offsets.md`, "Blood, stamina and battery:
@@ -60,7 +59,7 @@ config rule in `unit.cpp` (`CONFIG_GROUP_SIGNALS`); and `test_signals_group.py`:
 her tag in Bob's game; Ann down and up, Bob caught and free, Cee calling, each told once and in order at the two others
 near, never in the player's own game, nothing at the far player's; Cee's call voiced on her body at Ann's and Bob's;
 the mutant build `fake-signals-group.so` (the others' flags never looked at) fails it. A second property puts a `coop-swarm --signals`
-stand-in beside one game (`world/README.md`, "The relay"): its down, up, caught, free and call told by its name in
+stand-in beside one game ([The relay](../server-api.md#relay-udp-protocol)): its down, up, caught, free and call told by its name in
 order, its gauges on its tag ("Sam 1001  B80 S50"), its call voiced; the live smoke test uses the same stand-in.
 
 Not run in a game. A live run must check: the lines in the info log of the others near (a real down and a real call:

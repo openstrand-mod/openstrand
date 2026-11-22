@@ -103,13 +103,13 @@ server when playing with people you do not know.
 
 - **Challenges tab:** edit rules on routes you recorded in the game (**K**), copy or paste `DSR1-` strings, pick a
   challenge with **Run it next game** or **Run no challenge**, view the last group server's challenge boards, and send
-  finished runs with **Send to server**. Details: [docs/ROUTES.md](../ROUTES.md).
+  finished runs with **Send to server**. Details: [Route challenges](route-challenges.md).
 - **Collections (in My strand on this server):**
   - **Make a collection of selected** or **Collect near me** (radius 1–2000 m, default 100 m; requires the game running
     and having moved within 10 minutes) copies a `DSK1-...` string to the clipboard and saves a `.dsk` file in
     `%LOCALAPPDATA%\DeathStrandingCoop\collections\`.
   - **Import a collection...:** paste a `DSK1-` string or choose **Load .dsk file...**, pick **Here** or **Original
-    place**, and choose **Import**. Details: [docs/COLLECTIONS.md](../COLLECTIONS.md).
+    place**, and choose **Import**. Details: [Collections](collections.md).
 
 ## Settings
 

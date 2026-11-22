@@ -400,7 +400,7 @@ changing visual state (name, gear, carried items, case placement) is cached by t
 `SHARE` messages. `ds::broadcast::Client` reuses protocol 1's encoder, decoder and sampler without instantiating `Core`.
 
 Envelope version 3 on the same UDP port is spoken only between relays of linked servers (`world/presence.h`;
-[world/README.md](../../world/README.md)); games never send or receive version 3 and see linked-server players as
+[server-api.md](server-api.md#udp-presence-v3---link-presence)); games never send or receive version 3 and see linked-server players as
 ordinary version 2 sources.
 
 A player's `HELLO` selects version 1 or 2. The server isolates versions from each other and in broadcast mode groups
@@ -440,7 +440,7 @@ within a 1,280-byte MTU with IPv4/UDP headers).
 
 ### Server forwarding behaviour
 
-Full rules and server flags are in [world/README.md](../../world/README.md) ("Broadcast mode"). In summary: the server
+Full rules and server flags are in [server-api.md](server-api.md#broadcast-mode). In summary: the server
 identifies the sender by its registered socket address (never trusting the ID in `PUBLISH`, `STATE` or `FETCH`),
 requires strictly advancing sequence and stamp within `[server_now - 2 s, server_now + 0.5 s]`, forwards every update
 within full-rate distance and downsampled updates beyond it (always forwarding teleports, merging animation pulses,
@@ -476,8 +476,8 @@ Socket-free, clock-free, single-threaded:
 
 ### Fight channel
 
-Types `11..16` carry fights with visitors ([mod/README.md](../../mod/README.md), "Fights with visitors";
-[world/README.md](../../world/README.md), "The fight channel"). One game owns a fight and up to a server-capped number
+Types `11..16` carry fights with visitors ([fights.md](features/fights.md);
+[server-api.md](server-api.md#fight-channel)). One game owns a fight and up to a server-capped number
 of visitors join it. The server enforces owner-to-visitors state delivery and visitors-to-owner report delivery; the
 client re-checks both. Same 8-byte header, little endian, zero reserved bytes, max 1,200 bytes.
 
@@ -531,8 +531,8 @@ across linked servers. The relay retries `TRANSFER` until the successor keeps/po
 
 ### Bug marks
 
-Types `17` and `18` carry **F2** bug marks in group play ([mod/README.md](../../mod/README.md), "F2 bug marks";
-[world/README.md](../../world/README.md), "Bug marks").
+Types `17` and `18` carry **F2** bug marks in group play ([bug-marks.md](features/bug-marks.md);
+[server-api.md](server-api.md#bug-marks)).
 
 | Type | Direction | Size (bytes) | Body after the 8-byte header |
 |---|---|---:|---|
@@ -547,8 +547,8 @@ servers refuse types `17..18` as unknown and the mark remains in the local log.
 ### Pings and likes
 
 Types `19` and `20` carry pings, likes, quick chat, blood rescue, player carrying and Odradek scans in group play
-([mod/README.md](../../mod/README.md), "Pings and likes in group play"; [world/README.md](../../world/README.md),
-"Pings and likes").
+([pings.md](features/pings.md);
+[server-api.md](server-api.md#signals-pings-likes-quick-chat-rescue-carry-scans-races-struggle-assist)).
 
 | Type | Direction | Size (bytes) | Body after the 8-byte header |
 |---|---|---:|---|
@@ -586,8 +586,8 @@ signal rate limit; `takeScans()` delivers `ScanNews` (capped at `ScanNewsMax` = 
 
 ### MULEs in the same place
 
-Types `106` and `107` carry cell-based MULE positions in group play ([mod/README.md](../../mod/README.md), "MULEs in
-the same place in group play"; [world/README.md](../../world/README.md), "MULEs in the same place"). Numbers `106..107`
+Types `106` and `107` carry cell-based MULE positions in group play ([enemies.md](features/enemies.md#mules-in-the-same-place-in-group-play);
+[server-api.md](server-api.md#mule-steering)). Numbers `106..107`
 sit above the contiguous range (`typeKnown`; `TypeLast` stays on the contiguous range).
 
 | Type | Direction | Size (bytes) | Body after the 8-byte header |
@@ -603,6 +603,8 @@ once per datagram; group pose counts must sum to `p` (mutant `BCAST_WIRE_STEER`)
 Datagram and byte counters are tracked in `steers`, `steerBytes`, `steered` and `steeredBytes`. Delivery is unreliable.
 
 ## Tests, mutants and adapter requirements
+
+What each suite checks, in full: [Core suites](../contributing/testing.md#core-core).
 
 Every protection in `core/` has a named mutant that must fail its test oracle (exit code 1 and expected oracle message,
 never a crash or unrelated failure). Mutants are compiled only under `DS_TESTING` or explicit mutant macros; production

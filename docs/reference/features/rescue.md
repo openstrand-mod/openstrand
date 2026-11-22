@@ -2,7 +2,7 @@
 
 Blood for a downed or caught player, and help to struggle free. Engineering reference. Paths are relative to the
 repository root; a file name without a folder is in `mod/`. The server side: [BT struggle assistance
-signals](../../../world/README.md#bt-struggle-assistance-signals) in `world/README.md`. Configuration keys:
+signals](../server-api.md#signals-pings-likes-quick-chat-rescue-carry-scans-races-struggle-assist). Configuration keys:
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 
@@ -20,7 +20,7 @@ like the game's blood bags. With `"group_rescue": true` in a group config over t
   `vitals.h`), offers him a quarter of this porter's maximum blood. The helper needs at least half his blood, and one
   offer every 3 s leaves his game. The offer is a SIGNAL of kind BloodGive (61) naming that player; the server passes it
   only to him, while he is near the helper, shown him and within 8 m of him by the server's own record
-  (`world/README.md`, "Pings and likes").
+  ([Pings and likes](../server-api.md#signals-pings-likes-quick-chat-rescue-carry-scans-races-struggle-assist)).
 - The helped player's game decides by its own reading, not the helper's: it gives the blood only while its porter is
   down or caught (the lasting presence flags), at most one transfusion in 10 s from anyone (never stacking: a second
   helper is refused), each (sender, serial) once and at most 3 a minute from one helper. It sets his blood with the

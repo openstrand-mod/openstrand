@@ -9,7 +9,7 @@ Configuration: `group_scan` (off by default).
 With `"group_scan": true` in a group config (it needs the same as `group_pings`: `relay_mode` broadcast, `others`,
 `game_thread`, `puppet_probe`, no `peer`), this porter's Odradek scan goes to the players near him, and theirs come to
 him (`groupscan.h`; `game_offsets.md`, "Odradek scan"; the wire: `core/broadcast.h`, a SIGNAL of kind 69 with its
-marks; the server: `world/README.md`, "Pings and likes"). The launcher does not write the key yet.
+marks; the server: [Pings and likes](../server-api.md#signals-pings-likes-quick-chat-rescue-carry-scans-races-struggle-assist)). The launcher does not write the key yet.
 
 - **Sending.** The mod reads the porter's scan counter (read-only, ten times a second; the same counter as
   `partner_scan`). When it goes up (never the first value seen, nor after an unreadable or lower one), it waits 3 s for

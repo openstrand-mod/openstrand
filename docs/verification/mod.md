@@ -198,8 +198,8 @@ Live once (2026-11-19, two games on one server under public rules, Episode 3 sav
 and the game's 144 places stood; the server's bridge and rain shelter stood in both games; a save asked in each game left
 exactly those two out (`SERVERWORLD save: left out 2`), and the visitor's game opened later with the server out of reach held
 neither; a generator built there was saved with this server's id and stood once at the next load. What another player builds
-reaches a game only when it loads that area, and only for the kinds the game asks for there (`world/README.md`, "Which
-objects a game is handed"): a generator never does.
+reaches a game only when it loads that area, and only for the kinds the game asks for there ([Which
+objects a game is handed](../hosting/server-rules.md#which-objects-a-game-receives)): a generator never does.
 
 ## What others build, at once
 
@@ -402,7 +402,7 @@ Section: [The broadcast mode](../reference/features/others.md#the-broadcast-mode
 
 **Live** (2026-11-16/17): two real games and 12 stand-ins replaying a recorded walk, all near each other, each game
 showing the other 13 with names (the group regression in broadcast mode), and two real games on two linked
-servers ("Presence across linked servers" in `world/README.md`). The launcher's group configs use it since
+servers ("Presence across linked servers" in [server-api.md](../reference/server-api.md)). The launcher's group configs use it since
 2026-11-17. Gear and cases ran live in broadcast mode on 2026-11-18 (two real games, each showing the other's). Not
 yet looked at live: the poses of players beyond the server's full distance (one update in 200 ms by default: with loss the pose stops for a moment; the client measures
 that interval and waits for it: `adaptDelay` in `core/broadcast_client.cpp`).

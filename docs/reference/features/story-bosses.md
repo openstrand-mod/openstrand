@@ -2,7 +2,7 @@
 
 Story bosses and Boss Battle replays fought together. Engineering reference. Paths are relative to the repository
 root; a file name without a folder is in `mod/`. The server side: [The fight channel
-(`--fight-visitors`)](../../../world/README.md#the-fight-channel---fight-visitors) in `world/README.md`. Configuration
+(`--fight-visitors`)](../server-api.md#fight-channel). Configuration
 keys: [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 

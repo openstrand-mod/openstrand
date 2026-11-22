@@ -50,7 +50,7 @@ feature's design document.
 | `link` | string `none`, `internet`, `poor` | `none` | A stand-in link profile between two copies on one PC (`link.h`) | [doc](../contributing/testing.md) |
 | `fault` | string `none`, `build`, `version`, `session` | `none` | A synthetic probe fault (synthetic provider only) | [doc](../contributing/testing.md#reproduce-in-the-sandbox) |
 | `record_animation` | bool | false | Every animation sample sent also goes into the presence log (`coop-partner --replay-animation`) | [doc](../contributing/testing.md#a-stand-in-partner-for-one-game-copy-coop-partner) |
-| `test_fast_timers` | bool | false | Shrinks the mod's polling, settle, retry and cooldown intervals; refused in release builds | [doc](../FAST-TIMERS.md) |
+| `test_fast_timers` | bool | false | Shrinks the mod's polling, settle, retry and cooldown intervals; refused in release builds | [doc](fast-timers.md) |
 | `discovery` | bool | false | The read-only discovery worker (exclusive with `self_tick` and the presence log) | [doc](features/presence.md#read-only-live-discovery) |
 | `discovery_hz` | integer 1..20 | 10 | Discovery sampling rate | [doc](features/presence.md#read-only-live-discovery) |
 | `discovery_max_mib` | integer 1..64 | 32 | Discovery log size cap | [doc](features/presence.md#read-only-live-discovery) |
@@ -64,7 +64,7 @@ feature's design document.
 | `help_page` | bool | false | Hold F1: the co-op keys on the game's caption | [doc](features/help-page.md) |
 | `server_info` | bool | false | P: the server, its players and its rules | [doc](features/server-page.md) |
 | `player_stats` | bool | false | The server's leaderboards on the server page; presence to the relay while alone | [doc](features/server-page.md#players-on-the-server-page) |
-| `debug_menu` | bool | false | F7: the debug menu (test mode opens it too) | [doc](../debug-menu.md) |
+| `debug_menu` | bool | false | F7: the debug menu (test mode opens it too) | [doc](debug-menu.md) |
 | `notices` | bool | false | Session notices in the game's info log | [doc](features/notices.md) |
 | `test_mode` | object | absent (off) | Material crates and full gauges for testers; `{}` turns it on with every switch at its default | [doc](features/test-mode.md) |
 | `test_mode.materials` | integer 0..254 | 85 (U) | The key that drops a set of material crates; 0: none | [doc](features/test-mode.md) |
@@ -408,7 +408,7 @@ existing tools. See [shared diagnostics](../../common/README.md)
 for the chain format, pruning, crash recorder and platform limitations.
 For lab/smoke runs only, `"test_fast_timers": true` shrinks mod polling,
 settle, retry, and cooldown intervals (off by default; refused in release
-builds and by `avrt.dll`); see [docs/FAST-TIMERS.md](../FAST-TIMERS.md).
+builds and by `avrt.dll`); see [fast-timers.md](fast-timers.md).
 
 ## A group config (no partner)
 
@@ -428,7 +428,7 @@ config names the server instead:
 | `server` | required without `peer`: the server's numeric unicast IPv4 address (`127.0.0.1` for the player who runs it). Also allowed beside `peer`, for a partner and a server on a third PC |
 | `relay`, `online_server` | their address must be loopback, the partner's (`peer`) or exactly `server`; anything else is refused when the config is read |
 | `session` | the group's number: every player of a group has the same one (each pair's core session is derived from it and the two ids) |
-| `player_id` | this player's number on the relay, 1 to 999999999999999 (the parser takes integers of at most 15 digits). It must be stable and say nothing about the player: the launcher makes it once from 49 random bits and keeps it in its settings; it is never the Steam id. On a server that takes player keys it is the number made from the player's key (`world/README.md`, "Identity"). The relay refuses a second game with an id that is in use |
+| `player_id` | this player's number on the relay, 1 to 999999999999999 (the parser takes integers of at most 15 digits). It must be stable and say nothing about the player: the launcher makes it once from 49 random bits and keeps it in its settings; it is never the Steam id. On a server that takes player keys it is the number made from the player's key ([Identity](server-api.md#identity-keys-and-request-signing)). The relay refuses a second game with an id that is in use |
 | `relay_key` | the group's key, the one the server was started with; on a server that takes player keys, this player's relay token, which the launcher takes from the server just before the game starts (the same field, at most 32 letters and digits) |
 | `online_server` (group) | `http://SERVER:PORT/KEY/auth/ds`; on a server that takes player keys `http://SERVER:PORT/KEY/t/TICKET/auth/ds`, with the sign-in ticket the launcher took (good for 30 minutes until the game signs in). The mod passes the address on as it is |
 | `strand_notices`, `strand_token` | with `online_server`: lines in the game's info log about this player's builds on the server, read with the notice token the launcher took ([Strand notices](features/strand-notices.md)); the launcher writes both |
@@ -444,7 +444,7 @@ config names the server instead:
 | `server_world` | the server's id: only that server's structures stand in the world ([A world that is the server's](features/server-world.md)); requires `online_server`, `strand_token`, the game provider and `game_thread`. The launcher sets it from the server's rule `world` |
 | `test_mode` | the launcher writes `{}` when the server's rules say `test_mode` on ([Test mode](features/test-mode.md)): material crates on U; blood, stamina and battery kept full, switched with F3 |
 | `relay_mode` | `"pairs"` (default) or `"broadcast"`: how other players travel through the relay ([Other players](features/others.md)); requires `relay`. Every player of a group uses the same mode: the server never puts players of different modes near each other |
-| `show_others` | `"everyone"` (default), `"friends"` or `"nobody"`: who of the players near this player the server shows him (broadcast only, sent in every HELLO; `world/README.md`, "How many players one player sees"). The server's own record of his choice, set from the launcher, comes first; `friends` needs a server with player keys. Requires `relay_mode` `"broadcast"`. A server from before this refuses a HELLO with anything but everyone |
+| `show_others` | `"everyone"` (default), `"friends"` or `"nobody"`: who of the players near this player the server shows him (broadcast only, sent in every HELLO; [How many players one player sees](server-api.md#near-cap-selection-and-viewer-choice)). The server's own record of his choice, set from the launcher, comes first; `friends` needs a server with player keys. Requires `relay_mode` `"broadcast"`. A server from before this refuses a HELLO with anything but everyone |
 | `group_pings` | B pings where this porter stands, L likes the nearest other player within 25 m, through the broadcast relay ([Pings and likes in group play](features/pings.md)); requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`. Off by default; the launcher does not write it yet |
 | `group_signals`, `group_shout` | the players near who are down, caught by BTs or calling out, told in the info log by name, and their blood and stamina on their tags; with `group_shout` a call within 80 m voiced on the caller's body ([Signals of the players near in group play](features/signals.md)); `group_signals` has the rule of `group_pings`, `group_shout` needs it. Off by default; the launcher does not write them yet |
 | `group_handover`, `handover_key` | H hands the cargo this porter holds to the nearest other player within 4 m, and takes what one offers him, the server deciding each step ([Handing cargo over in group play](features/cargo-handover.md#handing-cargo-over-in-group-play)); requires `relay_mode` `"broadcast"`, `others`, `online_server`, `strand_token`, `game_thread` and `puppet_probe`. `handover_key`: another virtual-key code than H (not another co-op key). Off by default; the launcher does not write it yet |

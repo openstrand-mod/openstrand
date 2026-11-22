@@ -2,7 +2,7 @@
 
 Ziplines of different players linked into one network. Engineering reference. Paths are relative to the repository
 root; a file name without a folder is in `mod/`. The server side: [Zipline networks across
-players](../../../world/README.md#zipline-networks-across-players) in `world/README.md`. Configuration keys:
+players](../server-api.md#world-events). Configuration keys:
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 

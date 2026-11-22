@@ -2,7 +2,7 @@
 
 Material crates and full gauges for alpha testers. Engineering reference. Paths are relative to the repository root; a
 file name without a folder is in `mod/`. The server side: [Presets and
-settings](../../../world/README.md#presets-and-settings) in `world/README.md`. Configuration keys:
+settings](../../hosting/server-rules.md#presets-and-settings). Configuration keys:
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 
@@ -22,7 +22,7 @@ A sandbox for alpha testers: material crates on a key; blood, stamina and the po
 
 `test_mode` absent: off. Present, even `{}`: on, with every switch at its default. Requires the game provider and
 `game_thread`. Unknown or repeated switches, strings and anything nested deeper are refused. The launcher writes
-`"test_mode":{}` from the group server's rules (`world/README.md`, "Server policy", `test_mode`) or, for solo and
+`"test_mode":{}` from the group server's rules ([Server policy](../../hosting/server-rules.md), `test_mode`) or, for solo and
 two-player games, from the player's Settings box "Test mode (alpha)" (`launcher/README.md`).
 
 **Materials.** One press asks the game for one crate of each material it has a hash for, with
@@ -54,7 +54,7 @@ world goes on running while it is open. `mod_status` `test_mode` has `keep` (wha
 `menu` (`ready`, `open`, `opens`, `switches`, `selected`). Live 2026-11-19: opened, every button and Esc.
 
 **F7: the debug menu** (`debugmenu.h` `Panel`, `commands.h`; the full description and the inventory are in
-[docs/debug-menu.md](../../debug-menu.md)). With config `debug_menu` (off by default; needs the game provider and
+[debug-menu.md](../debug-menu.md)). With config `debug_menu` (off by default; needs the game provider and
 `game_thread`) or test mode, F7 (pad: both sticks) opens a list of categories (players and stand-ins, movement, cargo,
 vehicles, enemies, bosses, structures, world, group features, server, diagnostics) and their actions on the common
 telop, with a status line and a log. An action is a command for one of the mod's command files, posted to the shared

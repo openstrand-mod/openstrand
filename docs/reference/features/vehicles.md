@@ -2,7 +2,7 @@
 
 Other players' vehicles and floating carriers, and vehicles left for others. Engineering reference. Paths are relative
 to the repository root; a file name without a folder is in `mod/`. The server side: [Vehicles left for the
-others](../../../world/README.md#vehicles-left-for-the-others) in `world/README.md`. Configuration keys:
+others](../server-api.md#cargo-vehicles-hand-overs-and-deliveries). Configuration keys:
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 
@@ -61,7 +61,7 @@ Configuration: `parked_vehicles` (off by default; the server's rule `cargo`).
 
 As in the game's own online play, a truck or bike another player left behind stands in this world as a real vehicle of
 the game that anyone may drive away, and whoever gets in first has it (`parked.h`; the server's side:
-`world/README.md`, "Vehicles left for the others").
+[Vehicles left for the others](../server-api.md#cargo-vehicles-hand-overs-and-deliveries)).
 
 - **Leaving one.** When this porter gets out of a truck or bike and stays out 3 s, the mod tells `…/coop/vehicles`
   (op `park`: kind, variant, paint, where it stands now and its rotation, the area, his relay id) and keeps the

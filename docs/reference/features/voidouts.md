@@ -2,7 +2,7 @@
 
 Voidout craters shared through the server. Engineering reference. Paths are relative to the repository root; a file
 name without a folder is in `mod/`. The server side: [Voidout crater
-events](../../../world/README.md#voidout-crater-events) in `world/README.md`. Configuration keys:
+events](../server-api.md#world-events). Configuration keys:
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 

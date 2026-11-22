@@ -2,14 +2,14 @@
 
 Cargo set down for the other players through the server. Engineering reference. Paths are relative to the repository
 root; a file name without a folder is in `mod/`. The server side: [Cargo set down for the
-others](../../../world/README.md#cargo-set-down-for-the-others) in `world/README.md`. Configuration keys:
+others](../server-api.md#cargo-vehicles-hand-overs-and-deliveries). Configuration keys:
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 
 Configuration: `group_cargo`; the server's rule `cargo`.
 
-Two-player cargo goes over the partner link; in group play it goes through the server (`world/README.md`, "Cargo set
-down for the others"). The same detection (`cargo.h` Sync, on a Sync of its own): what this porter sets down is told
+Two-player cargo goes over the partner link; in group play it goes through the server ([Cargo set
+down for the others](../server-api.md#cargo-vehicles-hand-overs-and-deliveries)). The same detection (`cargo.h` Sync, on a Sync of its own): what this porter sets down is told
 (`op place`, the server's id back), what he picks up or sees vanish of a crate the server knows is told (`op take`; one
 picked up before the server answered is told when it does). The others' crates are read every 3 s and made within 1.5 km
 of the porter, eight at a time (CreateBaggage, registered with the Sync first so they are never told back); one the

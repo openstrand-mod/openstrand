@@ -1,8 +1,7 @@
 # The player list
 
 The players on the server, held on O. Engineering reference. Paths are relative to the repository root; a file name
-without a folder is in `mod/`. The server side: [Players on the map](../../../world/README.md#players-on-the-map) in
-`world/README.md`. Configuration keys: [configuration.md](../configuration.md). Status:
+without a folder is in `mod/`. The server side: [Players on the map](../server-api.md#chat-map-pins-travel-board-colours-and-statistics). Configuration keys: [configuration.md](../configuration.md). Status:
 [STATUS.md](../../../STATUS.md); evidence: [docs/verification/mod.md](../../verification/mod.md).
 
 Configuration: `group_roster` (off by default).

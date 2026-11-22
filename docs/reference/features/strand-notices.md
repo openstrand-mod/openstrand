@@ -2,7 +2,7 @@
 
 What the game is told about a player's builds on the server. Engineering reference. Paths are relative to the
 repository root; a file name without a folder is in `mod/`. The server side: [What the game is
-told](../../../world/README.md#what-the-game-is-told) in `world/README.md`. Configuration keys:
+told](../server-api.md#notice-token-and-mod-endpoints). Configuration keys:
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 
@@ -10,7 +10,7 @@ Configuration: `strand_notices` (off by default).
 
 The rule behind it: no surprises. A game builds in its own world whatever the server does, uploads the structure and
 is answered as always; whether the server shares it is the server's policy and the player's choices
-(`world/README.md`, "Server policy"). With `"strand_notices": true`, `"strand_token": "..."` and `online_server`,
+([Server policy](../../hosting/server-rules.md)). With `"strand_notices": true`, `"strand_token": "..."` and `online_server`,
 the game's info log says so, naming the server by its display name ("this server" without one):
 
 | What became of an upload | The line |
@@ -32,7 +32,7 @@ world, 2.5 s apart, at most four waiting (`notice.h`). They need no partner and 
 
 How the mod learns it: it cannot see the game's own upload, so a thread of its own (never the game's) asks the server
 every 5 s, `GET [/PREFIX]/coop/notices?since=VERSION` with the header `X-Coop-Token: TOKEN`, at the address and
-prefix of `online_server` (`world/README.md`, "What the game is told"). The first answer lists all of the player's
+prefix of `online_server` ([What the game is told](../server-api.md#notice-token-and-mod-endpoints)). The first answer lists all of the player's
 objects there and is taken as what was there before; after that the server lists only what changed since the version
 of the last answer, or everything again after it started again, and the mod compares with what it knows
 (`strand_notices.h`, `Tracker`). A read that fails is tried again after 10, 20, then every 30 s; a token the server

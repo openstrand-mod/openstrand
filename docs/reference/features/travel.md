@@ -2,7 +2,7 @@
 
 Travel to another player through the server page. Engineering reference. Paths are relative to the repository root; a
 file name without a folder is in `mod/`. The server side: [Travel to another
-player](../../../world/README.md#travel-to-another-player) in `world/README.md`. Configuration keys:
+player](../server-api.md#chat-map-pins-travel-board-colours-and-statistics). Configuration keys:
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 
@@ -13,7 +13,7 @@ config turns it on whenever it has a notice token (`launcher/README.md`); the se
 decides. While the server says travel is off (or it does not use player keys) the mod asks
 once every ten seconds instead of once a second. The server must use player keys and
 explicitly allow `travel=everyone` or `travel=friends` (mutual friends). Every preset
-starts at `travel=nobody`. See [the server rules](../../../world/README.md#travel-to-another-player).
+starts at `travel=nobody`. See [the server rules](../server-api.md#chat-map-pins-travel-board-colours-and-statistics).
 
 P → Go to player opens one player per page; **Next player**, **Go**, **Close** use the
 game's dialogue. Only eligible players in the same region appear. Go asks the server

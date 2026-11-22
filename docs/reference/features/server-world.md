@@ -2,8 +2,8 @@
 
 Only the server's structures stand in the world. Engineering reference. Paths are relative to the repository root; a
 file name without a folder is in `mod/`. The server side: [A world that is the
-server's](../../../world/README.md#a-world-that-is-the-servers), [Which objects a game is
-handed](../../../world/README.md#which-objects-a-game-is-handed) in `world/README.md`. Configuration keys:
+server's](../server-api.md#object-curation-and-server-world-tagging), [Which objects a game is
+handed](../../hosting/server-rules.md#which-objects-a-game-receives). Configuration keys:
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 
@@ -34,7 +34,7 @@ hold the server's world. The player's own records are saved whole, whatever thei
 runs and clears it after (`game_offsets.md`).
 
 What another player builds reaches a game only when it loads that area, and only for the kinds the game asks for
-there (`world/README.md`, "Which objects a game is handed"): a generator never does.
+there ([Which objects a game is handed](../../hosting/server-rules.md#which-objects-a-game-receives)): a generator never does.
 
 `serverworld.h`; `mod_status` has `server_world` (`on`, `listed`, `reads`, `asked`, `refused`, `loads`, `saves`,
 `left_out`: records left out of the last save); the log says `SERVERWORLD on`, after each save how many records were left out

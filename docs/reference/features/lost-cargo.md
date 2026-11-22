@@ -1,8 +1,8 @@
 # Lost cargo through the server
 
 Lost cargo delivered by other players. Engineering reference. Paths are relative to the repository root; a file name
-without a folder is in `mod/`. The server side: [Lost cargo](../../../world/README.md#lost-cargo), [Wasted
-cargo](../../../world/README.md#wasted-cargo) in `world/README.md`. Configuration keys:
+without a folder is in `mod/`. The server side: [Lost cargo](../server-api.md#lost-cargo), [Wasted
+cargo](../server-api.md#wasted-cargo). Configuration keys:
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 
@@ -10,7 +10,7 @@ Configuration: the game's own calls; `lost_cargo_notices` (off by default).
 
 The game shares lost cargo by itself while it is signed in to the players' own server (`online_server`): what its porter
 loses (left lying, swept away, dropped when he died) is sent as missions, other players' lost cargo is asked for per
-pot and delivered with the game's own mission calls, and `coop-world` answers them (`world/README.md`, "Lost cargo";
+pot and delivered with the game's own mission calls, and `coop-world` answers them ([Lost cargo](../server-api.md#lost-cargo);
 the game's side: `game_offsets.md`, "Lost cargo (missions)"). No mod code takes part in that: it needs no key here.
 
 **Not the same as cargo set down** (`group_cargo`, above): that is every crate a porter sets down, at once, through the

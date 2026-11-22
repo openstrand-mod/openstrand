@@ -89,41 +89,18 @@ signs, lockers, materials and repairs.
 
 ## Install, update and uninstall
 
-Setup lists every copy of the game in your Steam libraries and checks its build. One button shows what it will do:
-**Install**, **Update**, **Repair**, **Up to date** or **Needs attention**.
-
-- **What it changes.** One file is added to the game folder, `avrt.dll`. The game loads it but does not ship one, so
-  no game file is replaced. The launcher, the mod, co-op saves, settings and logs go to
-  `%LOCALAPPDATA%\DeathStrandingCoop`. Each installed file has a `.coop-receipt.json` beside it.
-- **Starting from Steam** without the launcher plays the game as before, with OpenStrand off.
-- **SmartScreen.** The alpha is not code-signed. If Windows says "Windows protected your PC", choose **More info**,
-  then **Run anyway**. Compare the file with `DeathStrandingCoop-Setup.exe.sha256` using `Get-FileHash`.
-- **Options.** A desktop shortcut and invite links (`deathstranding-coop://`) are on by default. The Windows Firewall
-  rule for hosting is off by default and asks for administrator permission once.
-- **Another mod's `avrt.dll`** in the game folder stops the install. Chain-loading is not supported yet.
-- **Update.** Run the new Setup; the button says **Update**. Everyone in a group needs the same version.
-- **Uninstall.** Run Setup and choose **Uninstall**. Co-op saves and settings stay in
-  `%LOCALAPPDATA%\DeathStrandingCoop`; delete that folder to remove them. Files changed after installing are left in
-  place and listed. The launcher's **About**, **Remove co-op from the game** removes only the mod from the game folder.
-- **Without Setup.** Extract `deathstranding-coop-<version>.zip` and start `deathstranding-coop.exe`; it offers the
-  same install.
-- **Scripted.** `DeathStrandingCoop-Setup.exe status [--json] [<game folder>] | install <game folder> --yes |
-  uninstall <game folder> --yes`. Exit codes: 0 done, 1 failed, 2 usage, 3 unsupported game build, 4 game running.
-
-Details: [install/README.md](install/README.md).
+Setup adds one file to the game folder, `avrt.dll`, which the game loads but does not ship, so no game file is
+replaced. The launcher, the mod, co-op saves, settings and logs go to `%LOCALAPPDATA%\DeathStrandingCoop`. Starting the
+game from Steam without the launcher plays it as before, with OpenStrand off. Run Setup again to update, repair or
+uninstall; everyone in a group needs the same version. Details, including SmartScreen, conflicts with other mods and
+scripted installs: [docs/players/install.md](docs/players/install.md).
 
 ## Test saves
 
 Test saves start you at a chosen point of the story. They are a separate download beside each release
-(`deathstranding-coop-test-saves-<version>.zip`) and are never in this repository.
-
-1. In the launcher, **Saves**, **Get test saves...** opens the release page. Put the zip beside
-   `deathstranding-coop.exe`; do not extract it.
-2. Close the game. Choose a test save and **Use this test save**.
-3. Start the game from the launcher. **Continue** loads the test save.
-
-Your previous co-op saves move to `backups\before-test-save-<time>` in the co-op data folder. Each test save is signed
-for your Steam account. Your ordinary saves are never touched. Details: [launcher/README.md](launcher/README.md).
+(`deathstranding-coop-test-saves-<version>.zip`) and are never in this repository. In the launcher: **Saves**, **Get
+test saves...**, then **Use this test save**. Your previous co-op saves move to a backup folder; your ordinary saves are
+never touched. Details: [docs/players/test-saves.md](docs/players/test-saves.md).
 
 ## Known issues
 
@@ -148,6 +125,8 @@ for your Steam account. Your ordinary saves are never touched. Details: [launche
 3. Open an issue with the [bug form](https://github.com/TommoDotCommo/death-stranding-coop/issues/new/choose) and
    attach the zip.
 
+What the zip contains and how to read it: [docs/players/troubleshooting.md](docs/players/troubleshooting.md).
+
 ## Privacy
 
 OpenStrand has no telemetry and sends nothing to its author. While it runs, the game talks only to the server you
@@ -161,9 +140,13 @@ shares structures, likes, roads and the other shared-world data, and the relay (
 presence of players who are near each other.
 
 - **From the launcher.** Turn on **Group server** in Settings and choose **Start group server and play**. Windows
-  Firewall must allow `coop-world.exe` to receive on the server's port, TCP and UDP.
-- **On a rented Linux server.** Follow [deploy/vps/README.md](deploy/vps/README.md).
-- **Rules, player keys, the OpenStrand link and administration.** See [world/README.md](world/README.md).
+  Firewall must allow `coop-world.exe` to receive on the server's port, TCP and UDP
+  ([docs/hosting/group-server.md](docs/hosting/group-server.md)).
+- **On a rented Linux server.** Follow [docs/hosting/rented-server.md](docs/hosting/rented-server.md).
+- **Rules, player keys, the OpenStrand link and administration.** See
+  [docs/hosting/server-rules.md](docs/hosting/server-rules.md),
+  [docs/hosting/openstrand-link.md](docs/hosting/openstrand-link.md) and
+  [docs/hosting/administration.md](docs/hosting/administration.md).
 - **By hand.** A `mod.json` without `peer`, with `server`, `relay`, `relay_key`, `player_id`, `others` and
   `online_server`, and the server's address in the proxy's `COOP_NETWORK_PEERS`
   ([A group config](docs/reference/configuration.md#a-group-config-no-partner)).
@@ -204,7 +187,12 @@ compiler names can be set with `MINGW=...` and `WINDRES=...`.
 | Document | For |
 |---|---|
 | [STATUS.md](STATUS.md) | Every feature's status and last live check |
+| [CHANGELOG.md](CHANGELOG.md) | Changes per release; full notes in [docs/releases/](docs/releases/) |
 | [docs/TESTERS.md](docs/TESTERS.md) | Alpha testers: install, join, report, stay safe |
+| [docs/players/](docs/players/) | Players: install, launcher, test saves, voice, route challenges, collections, troubleshooting |
+| [docs/hosting/](docs/hosting/) | Server hosts: group server, rented server, rules, OpenStrand link, administration |
+| [docs/contributing/](docs/contributing/) | Contributors: architecture and testing |
+| [docs/reference/](docs/reference/) | Engineering reference: configuration, protocols, server API, launcher, proxy, features |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | What is planned |
 | [docs/GLOSSARY.md](docs/GLOSSARY.md) | The terms used in this project |
 | [docs/VERIFICATION.md](docs/VERIFICATION.md) | Evidence for each status |
