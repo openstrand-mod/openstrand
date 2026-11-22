@@ -5,10 +5,17 @@ reported in the listed order."""
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import os
+import shlex
 import subprocess
+import sys
 
 JOBS = max(1, int(os.environ.get('MUTANT_JOBS', os.cpu_count() or 4)))
-FLAGS = ['g++', '-std=c++17', '-O1', '-pthread']
+# The compiler launcher the Makefiles use (tools/objcache.py: cached objects, only sources that mention the macro are
+# recompiled); OBJCACHE= (empty) compiles directly.
+_OBJCACHE = Path(__file__).resolve().parent.parent / 'tools' / 'objcache.py'
+LAUNCHER = shlex.split(os.environ['OBJCACHE']) if 'OBJCACHE' in os.environ else (
+    [sys.executable, '-B', str(_OBJCACHE)] if _OBJCACHE.is_file() and os.name == 'posix' else [])
+FLAGS = LAUNCHER + ['g++', '-std=c++17', '-O1', '-pthread']
 
 
 def parallel(function, items):
@@ -58,7 +65,7 @@ def main(argv=None):
 
     def one(name):
         exe = a.prefix + name
-        built = subprocess.run(['g++', '-std=c++17', '-DMUTANT_' + name, *a.sources.split(), '-o', exe], capture_output=True, text=True)
+        built = subprocess.run(LAUNCHER + ['g++', '-std=c++17', '-DMUTANT_' + name, *a.sources.split(), '-o', exe], capture_output=True, text=True)
         if built.returncode: return name, 'does not build:\n' + built.stderr[-2000:]
         ran = subprocess.run(['./' + exe if '/' not in exe else exe, *a.args.split()], capture_output=True, text=True, timeout=300)
         return name, 'SURVIVED' if ran.returncode == 0 else ''
