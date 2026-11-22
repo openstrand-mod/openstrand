@@ -25,9 +25,9 @@
 // scripted mouse moves: that is what the game's selection wheels read.
 //   point X Y MS [KEYS]        the pointer at X,Y (fractions of the window's client area, 0 0 top left, 1 1 bottom
 //                              right) for ms, optionally holding keys or mouse buttons. Menus act on the widget under
-//                              the pointer (a left click on a cargo page's Confirm button): put the pointer there for
-//                              a few frames, then click with it there, then let go with it still there:
-//                              point 0.234 0.80 500 / point 0.234 0.80 200 LMB / point 0.234 0.80 500
+//                              the pointer (a left click on a cargo page's Confirm button). The proxy presses a
+//                              button only after the pointer has rested there 4 frames and keeps the pointer there
+//                              4 frames after the step, so one step clicks: point 0.234 0.80 1500 LMB
 #include <cstdint>
 #include <string>
 #include <vector>

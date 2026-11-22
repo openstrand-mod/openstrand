@@ -333,7 +333,7 @@ GetForegroundWindowFn real_foreground=nullptr;
 using GetCursorPosFn=BOOL(WINAPI*)(LPPOINT);
 GetCursorPosFn real_cursor=nullptr;
 std::atomic<int32_t> kbm_mouse_x{0},kbm_mouse_y{0};
-std::atomic<uint32_t> kbm_point{0};   // redirect::kbm::packPoint of the running step: 0 when no point step runs
+std::atomic<uint32_t> kbm_point{0};   // Feed::pointer(): the point step's pointer (lingering a few frames after it), or 0
 redirect::kbm::Feed kbm_feed;
 redirect::kbm::Event kbm_current;
 HWND kbm_window=nullptr;
@@ -370,7 +370,7 @@ bool kbm_peek(const redirect::trace::Call& call,LPMSG msg,UINT lo,UINT hi,UINT r
     kbm_feed.frame(active,in,us);
     kbm_holding.store(kbm_feed.holding()||kbm_feed.pending(),std::memory_order_release);
     kbm_mouse_x.store(active?in.mouseX:0,std::memory_order_release);kbm_mouse_y.store(active?in.mouseY:0,std::memory_order_release);
-    kbm_point.store(active?redirect::kbm::packPoint(in):0u,std::memory_order_release);
+    kbm_point.store(kbm_feed.pointer(),std::memory_order_release);
     return false;
 }
 uint8_t* kbm_lifted=nullptr;uint8_t kbm_lifted_value=0;
