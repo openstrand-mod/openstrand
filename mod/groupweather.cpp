@@ -1,4 +1,5 @@
 #include "groupweather.h"
+#include "fast_timers.h"
 #include <algorithm>
 #include <cmath>
 namespace mod::groupweather {
@@ -24,7 +25,7 @@ std::optional<std::pair<int64_t,int64_t>> Rain::report(uint64_t now,const std::a
     if(holds(cell,now))return std::nullopt;   // the map includes the mod's own rain
 #endif
     auto it=said_.find(cell);
-    if(it!=said_.end()&&now-it->second<ResendMs)return std::nullopt;
+    if(it!=said_.end()&&now-it->second<mod::activeTimers().groupWeatherResendMs)return std::nullopt;
     said_[cell]=now;
     for(auto s=said_.begin();s!=said_.end();)if(now-s->second>WetForMs)s=said_.erase(s);else ++s;
     return std::make_pair(cell,w);
@@ -42,7 +43,7 @@ std::vector<Place> Rain::apply(uint64_t now,const std::array<double,3>& here){
     std::vector<Place> out;
     for(auto& n:near){
         size_t slot=Slots;for(size_t i=0;i<Slots;++i)if(held_[i].used&&held_[i].cell==n.second)slot=i;
-        if(slot<Slots&&now-held_[slot].placed<RenewMs)continue;   // renewed recently
+        if(slot<Slots&&now-held_[slot].placed<mod::activeTimers().groupWeatherRenewMs)continue;   // renewed recently
         if(slot==Slots){   // a free slot, or the oldest one whose rain has lapsed
             for(size_t i=0;i<Slots&&slot==Slots;++i)if(!held_[i].used||now-held_[i].placed>=HoldMs)slot=i;
             if(slot==Slots)continue;   // every slot holds a nearer cell

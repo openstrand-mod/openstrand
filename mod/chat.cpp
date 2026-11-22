@@ -1,4 +1,5 @@
 #include "chat.h"
+#include "fast_timers.h"
 #include "serverinfo.h"
 #include "../world/json.h"
 #include <algorithm>
@@ -57,18 +58,19 @@ std::u16string refusal(int status,const std::string& body){
 }
 uint64_t pollAfter(uint64_t own,uint64_t server){
 #ifndef MUTANT_CHAT_WAIT
-    return std::max(own,std::min(server,MaxWaitMs));
+    return std::max(own,std::min(server,mod::activeTimers().chatMaxWaitMs));
 #else
     return own;
 #endif
 }
 uint64_t delayAfter(bool good,unsigned& failures){
-    if(good){failures=0;return PollMs;}
+    const auto& t=mod::activeTimers();
+    if(good){failures=0;return t.chatPollMs;}
     ++failures;
 #ifndef MUTANT_CHAT_BACKOFF
-    return failures>=3?BackoffMs:PollMs;
+    return failures>=3?t.chatBackoffMs:t.chatPollMs;
 #else
-    return PollMs;
+    return t.chatPollMs;
 #endif
 }
 Link::Link(Get get,Post post,Schedule schedule):get_(std::move(get)),post_(std::move(post)),schedule_(std::move(schedule)){

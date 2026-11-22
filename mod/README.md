@@ -33,6 +33,9 @@ Player diagnostics are always recorded separately in
 (default 200). Legacy instance logs and presence JSONL remain available to
 existing tools. See [shared diagnostics](../common/README.md)
 for the chain format, pruning, crash recorder and platform limitations.
+For lab/smoke runs only, `"test_fast_timers": true` shrinks mod polling,
+settle, retry, and cooldown intervals (off by default; refused in release
+builds and by `avrt.dll`); see [docs/FAST-TIMERS.md](../docs/FAST-TIMERS.md).
 
 ### F2 bug marks
 

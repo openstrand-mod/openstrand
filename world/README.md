@@ -37,6 +37,9 @@ coop-world --port 8089 [--bind 127.0.0.1] [--data world.json] [--prefix SECRET] 
 - `--name TEXT`: this world's display name, the home its builders are shown with on linked servers ("Builder names"):
   1 to 12 characters, at most 16 bytes of UTF-8, no control characters, no space at either end. Saved with the world;
   `coop-world policy --data world.json --name TEXT` gives it to a stopped server.
+- `--test-fast-timers`: test-only mode for automated smokes; shrinks all server polling hints (`wait_ms`), rate windows,
+  cooldowns, relay heartbeats, and link intervals (off by default; refused in `COOP_RELEASE` builds). See
+  [docs/FAST-TIMERS.md](../docs/FAST-TIMERS.md).
 
 The launcher does all of this for a session when "Shared world" is on in its Settings (`launcher/README.md`). For a
 group of more than two it starts the server with the relay as well ("Group server" in Settings): one port number for

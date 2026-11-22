@@ -1,6 +1,7 @@
 #pragma once
 // Read-only delivery summaries and a worker that exchanges only the latest snapshot with the private server.
 #include "discovery.h"
+#include "fast_timers.h"
 #include <condition_variable>
 #include <functional>
 #include <mutex>
@@ -17,7 +18,7 @@ class Changes {
     std::string acknowledged_;uint64_t next_=0;bool attempted_=false;
 public:
     bool due(const std::string& snapshot,uint64_t now) const;
-    void attempted(uint64_t now){attempted_=true;next_=now+WaitMs;}
+    void attempted(uint64_t now){attempted_=true;next_=now+mod::activeTimers().boardWaitMs;}
     void forget(){acknowledged_.clear();}
     void accepted(const std::string& snapshot){acknowledged_=snapshot;}
 };

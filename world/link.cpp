@@ -35,7 +35,7 @@ bool parseLinkUrl(const std::string& url,LinkEndpoint& out){
 Puller::Result Puller::poll(int64_t now){
     // Now and then everything is taken again whether or not the other side says it changed: an object can grow too
     // old for a filter without anything happening to it.
-    bool full=version_.empty()||!haveFull_||now-lastFull_>=LinkFullEverySeconds;
+    bool full=version_.empty()||!haveFull_||now-lastFull_>=world::timers(config_.fastTimers).linkFullEverySeconds;
     const std::string mine=world_.serverId();
     std::vector<Shared> all;std::string after,version,peer;
     auto refused=[&](const std::string& why){why_=why;return Result::Refused;};

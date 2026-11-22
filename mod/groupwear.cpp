@@ -1,4 +1,5 @@
 #include "groupwear.h"
+#include "fast_timers.h"
 #include <algorithm>
 #include <cmath>
 #include <sstream>
@@ -15,13 +16,15 @@ void Wear::take(const std::vector<groupevents::Answer>& reads,uint64_t now,Count
 static std::string number(float v){std::ostringstream o;o<<v;return o.str();}
 Step Wear::step(const std::vector<groupsupply::Structure>& all,const std::array<double,3>* porter,bool ready,const Api& api,uint64_t now,Counters& n){
     Step out;
+    const auto& t=mod::activeTimers();
+    const uint64_t refresh=refresh_==RefreshMs?t.groupWearRefreshMs:refresh_;
     for(auto it=heard_.begin();it!=heard_.end();){if(now-it->second.at>HeardMs)it=heard_.erase(it);else ++it;}
     for(auto& s:all){
         if(!s.key||!s.built||!s.object||s.type==groupsupply::PaverType||!std::isfinite(s.durability))continue;
         // A rise here is a repair (timefall only lowers): a lower durability heard now is older than it.
         auto seen=seen_.find(s.key);
 #ifndef MUTANT_GROUPWEAR_GRACE
-        if(seen!=seen_.end()&&s.durability>seen->second+Least)grace_[s.key]=now+GraceMs;
+        if(seen!=seen_.end()&&s.durability>seen->second+Least)grace_[s.key]=now+t.groupWearGraceMs;
 #endif
         seen_[s.key]=s.durability;
         if(!porter)continue;
@@ -40,7 +43,7 @@ Step Wear::step(const std::vector<groupsupply::Structure>& all,const std::array<
         const float least=threshold(*most);
         // Say: when it changed by the threshold since last said, else every refresh_ (the server forgets a quiet game).
         auto said=said_.find(s.key);
-        if(out.say.size()<SayPerLook&&(said==said_.end()||std::fabs(said->second.durability-s.durability)>=least||now-said->second.at>=refresh_)){
+        if(out.say.size()<SayPerLook&&(said==said_.end()||std::fabs(said->second.durability-s.durability)>=least||now-said->second.at>=refresh)){
             groupevents::Event e;e.kind="wear";e.key=s.key;e.data={double(s.durability),s.owner==1?1.0:0.0};
             out.say.push_back(e);said_[s.key]=Said{s.durability,now};++n.said;}
         // Follow: the durability the server hands for it, once per hearing, on another player's structure.

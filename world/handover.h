@@ -99,7 +99,7 @@ public:
         return refused(409,"handover-state","it is "+std::string(name(o.state)),o);
     }
     // What one game reads: its own offers in every state (`mine`), and the offers it may take or has taken (`forme`).
-    json::Value read(const Who& me,int64_t now,bool on){
+    json::Value read(const Who& me,int64_t now,bool on,int64_t waitLiveMs=WaitLiveMs,int64_t waitIdleMs=WaitIdleMs){
         prune(now);
         json::Value mine=json::Value::array(),forme=json::Value::array();bool live=false;
         for(auto& k:offers_){
@@ -114,7 +114,7 @@ public:
             if(!taker&&!(on&&mayTake))continue;
             if(forme.items().size()>=ListMax)continue;
             forme.push(entry(o,now));live=live||(taker&&!ended(o.state))||(o.to&&o.to==me.relay);}
-        json::Value out=json::Value::object();out.set("format",1);out.set("on",on);out.set("wait_ms",live?WaitLiveMs:WaitIdleMs);
+        json::Value out=json::Value::object();out.set("format",1);out.set("on",on);out.set("wait_ms",live?waitLiveMs:waitIdleMs);
         out.set("mine",mine);out.set("forme",forme);return out;
     }
     // Timeouts (see the top); ended ones are forgotten after EndedSeconds.

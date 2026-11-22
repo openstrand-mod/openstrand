@@ -1,5 +1,6 @@
 #include "groupsigns.h"
 #include "discovery.h"
+#include "fast_timers.h"
 #include "livebuild.h"
 #include "../world/json.h"
 #include <algorithm>
@@ -34,7 +35,8 @@ Answer parse(const std::string& body){
         auto d=json::parse(body);
         if(d.get("format").integer()!=1||!d.get("version").isString())return a;
         a.version=d.get("version").string();a.full=d.get("full").boolean();a.more=d.get("more").boolean();
-        a.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(),int64_t(WaitMinMs),int64_t(WaitMaxMs)));
+        const auto& t=mod::activeTimers();
+        a.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(),int64_t(t.groupSignsWaitMinMs),int64_t(t.groupSignsWaitMaxMs)));
         for(auto& o:d.get("signs").items()){
             Sign s;bool good=o.get("t").string()=="t"&&text(o.get("id"),s.id,MaxText)&&s.id.size()>=2&&text(o.get("c"),s.creator,MaxText)&&!s.creator.empty()
                             &&text(o.get("st"),s.kind,MaxText)&&!s.kind.empty();
@@ -63,7 +65,8 @@ Answer parse(const std::string& body){
 }
 uint64_t delayAfter(const Answer& a,unsigned& failures){
     if(a.read){failures=0;return a.waitMs;}
-    failures=std::min(failures+1,6u);return std::min<uint64_t>(FailWaitMs<<(failures-1),WaitMaxMs);
+    const auto& t=mod::activeTimers();
+    failures=std::min(failures+1,6u);return std::min<uint64_t>(t.groupSignsFailWaitMs<<(failures-1),t.groupSignsWaitMaxMs);
 }
 std::vector<int32_t> likesOf(const Sign& s){
     std::vector<int32_t> out;for(auto& c:s.comments)out.push_back(c.deleted?-1-c.likes:c.likes);return out;}
@@ -107,7 +110,7 @@ Step Plan::step(const std::vector<Held>& held,const std::array<double,3>& porter
     // Taken down: only Net signs under a removed id (never the player's own, never the game's).
     for(auto it=drop_.begin();it!=drop_.end();){
         auto h=byId.find(*it);
-        if(h==byId.end())if(auto a=askedAt_.find(*it);a!=askedAt_.end()&&now<a->second+RetryMs){++it;continue;}   // put up a moment ago
+        if(h==byId.end())if(auto a=askedAt_.find(*it);a!=askedAt_.end()&&now<a->second+mod::activeTimers().groupSignsRetryMs){++it;continue;}   // put up a moment ago
         if(h!=byId.end()){
 #ifndef MUTANT_GROUPSIGNS_REMOVE_OWN
             if(h->second->owner==Net)
@@ -136,7 +139,7 @@ Step Plan::step(const std::vector<Held>& held,const std::array<double,3>& porter
         const std::string& id=o.second->id;
         if(givenUp_.count(id))continue;
 #ifndef MUTANT_GROUPSIGNS_RETRY_AT_ONCE
-        if(auto a=askedAt_.find(id);a!=askedAt_.end()&&now<a->second+RetryMs)continue;   // put up: give the game time
+        if(auto a=askedAt_.find(id);a!=askedAt_.end()&&now<a->second+mod::activeTimers().groupSignsRetryMs)continue;   // put up: give the game time
 #endif
         if(tries_[id]>=TriesPerSign){givenUp_.insert(id);s.givenUp.push_back(id);continue;}
         if(s.make.size()>=PerStep)break;

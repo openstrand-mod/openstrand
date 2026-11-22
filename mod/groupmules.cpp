@@ -1,5 +1,6 @@
 #include "groupmules.h"
 #include "enemy_poses.h"
+#include "fast_timers.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -56,8 +57,9 @@ Plan Authority::step(uint64_t self,const ds::EnemyPoses& sample,const std::array
     Plan plan;
     // A holder that has said nothing for ClaimStaleMs holds nothing.
 #ifndef MUTANT_GROUPMULES_STALE
+    const uint64_t staleMs=mod::activeTimers().groupMulesClaimStaleMs;
     for(auto it=claims_.begin();it!=claims_.end();){
-        for(auto c=it->second.begin();c!=it->second.end();)c=now>c->second.at+ClaimStaleMs?it->second.erase(c):std::next(c);
+        for(auto c=it->second.begin();c!=it->second.end();)c=now>c->second.at+staleMs?it->second.erase(c):std::next(c);
         it=it->second.empty()?claims_.erase(it):std::next(it);}
 #endif
     for(auto it=tracks_.begin();it!=tracks_.end();)it=now>it->second.heard+TrackMaxMs?tracks_.erase(it):std::next(it);
@@ -162,7 +164,7 @@ bool Aims::due(uint64_t key,const std::array<double,3>& aim,uint64_t now) const 
 #ifndef MUTANT_GROUPMULES_RETARGET
     auto it=last_.find(key);if(it==last_.end())return true;
     const auto& [at,when]=it->second;
-    return std::hypot(aim[0]-at[0],aim[1]-at[1],aim[2]-at[2])>=RetargetM||now>=when+RetargetMs;
+    return std::hypot(aim[0]-at[0],aim[1]-at[1],aim[2]-at[2])>=RetargetM||now>=when+mod::activeTimers().groupMulesRetargetMs;
 #else
     (void)key;(void)aim;(void)now;return true;
 #endif

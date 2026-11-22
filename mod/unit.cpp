@@ -486,6 +486,17 @@ int main() {
         assert(refused(withKeys(good,"\"test_mode\":{\"materials\":0}"))&&refused(withKeys(game,"\"test_mode\":{\"materials\":0}")));
         assert(refused(withKeys(threaded,"\"test_mode\":{}"))&&mod::parseConfig(withKeys(threaded,"\"test_mode\":{\"materials\":0}")).testMode.stamina);
     }
+    // TEST-ONLY fast-timers config key (docs/FAST-TIMERS.md): default false, boolean only, refused in COOP_RELEASE.
+    {
+        assert(!mod::parseConfig(good).testFastTimers);
+        assert(!mod::parseConfig(withKeys(good,"\"test_fast_timers\":false")).testFastTimers);
+        assert(refused(withKeys(good,"\"test_fast_timers\":\"true\""))&&refused(withKeys(good,"\"test_fast_timers\":1")));
+#ifdef COOP_RELEASE
+        assert(refused(withKeys(good,"\"test_fast_timers\":true")));
+#else
+        assert(mod::parseConfig(withKeys(good,"\"test_fast_timers\":true")).testFastTimers);
+#endif
+    }
     // Synthetic provider behaviour is unchanged, including its explicit stub-free trajectory.
     auto a=mod::trajectory(1000,0),b=mod::trajectory(1001,0);assert(ds::sanitise(a));assert(std::abs((b.position[0]-a.position[0])*1000-a.velocity[0])<.02);
     assert(ds::portForSlot(0)==49000&&ds::portForSlot(1)==49001);

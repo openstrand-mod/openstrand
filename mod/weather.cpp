@@ -1,4 +1,5 @@
 #include "weather.h"
+#include "fast_timers.h"
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
@@ -28,7 +29,8 @@ void Share::tick(uint64_t now,bool permitted,std::optional<float> host,const std
     if(!permitted||!host||!at){
         if(mode_!=Mode::None){log_(std::string("WEATHER ")+name(mode_)+" left to expire (no host sample)\n");mode_=Mode::None;}
         return;}
-    if(checked_&&now>=lastCheck_&&now-lastCheck_<CheckMs)return;
+    const auto& t=mod::activeTimers();
+    if(checked_&&now>=lastCheck_&&now-lastCheck_<t.weatherCheckMs)return;
     checked_=true;lastCheck_=now;
     std::optional<float> local;
     if(mode_==Mode::None)local=api_.conditionAt(*at);   // the base is only meaningful before ours is placed
@@ -42,7 +44,7 @@ void Share::tick(uint64_t now,bool permitted,std::optional<float> host,const std
     }
     if(mode_==Mode::None)return;
 #ifndef MUTANT_WEATHER_RENEW
-    if(lastPlaced_&&now>=lastPlaced_&&now-lastPlaced_<RenewMs)return;
+    if(lastPlaced_&&now>=lastPlaced_&&now-lastPlaced_<t.weatherRenewMs)return;
 #endif
     if(api_.influence(mode_,*at,Radius,Lifetime,0)){lastPlaced_=now?now:1;++placed_;}
     else{log_("WEATHER influence refused (no weather state)\n");mode_=Mode::None;}

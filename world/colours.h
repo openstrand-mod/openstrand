@@ -33,7 +33,7 @@ inline unsigned selected(unsigned current,const std::string& name){
 }
 
 // Only players currently placed by the relay; no names/locations and no dependence on map-sharing policy.
-template<class Players,class Spots> json::Value roster(const Players& players,const Spots& spots,int64_t now,int64_t fresh){
+template<class Players,class Spots> json::Value roster(const Players& players,const Spots& spots,int64_t now,int64_t fresh,int64_t waitMs=5000){
     json::Value out=json::Value::object(),list=json::Value::array();std::set<uint64_t> listed;
     for(const auto& entry:players){const auto& p=entry.second;if(!p.relayId)continue;
 #ifndef MUTANT_COLOURS_UNIQUE
@@ -45,6 +45,6 @@ template<class Players,class Spots> json::Value roster(const Players& players,co
         (void)spots;(void)now;(void)fresh;
 #endif
         json::Value v=json::Value::object();v.set("id",std::to_string(p.relayId));v.set("colour",int64_t(p.colour));list.push(v);}
-    out.set("format",1);out.set("palette",1);out.set("players",list);out.set("wait_ms",5000);return out;
+    out.set("format",1);out.set("palette",1);out.set("players",list);out.set("wait_ms",waitMs);return out;
 }
 }
