@@ -74,7 +74,7 @@ families=[('link_events_test.cpp',['front.cpp','api.cpp','link.cpp','world.cpp',
                                            'RELAY_NEAR_FRIENDS_FIRST','RELAY_SHOW_FRIENDS','RELAY_SHOW_NOBODY','RELAY_SHOW_HELLO_FIRST',
                                            'RELAY_MARK_FAR','RELAY_MARK_HIDDEN','RELAY_MARK_RATE','RELAY_MARK_ANY_SOURCE','RELAY_SPOT_YAW',
                                            'STATS_RELAY_HOOK','STATS_RELAY_LIKE','RELAY_SIGNAL_RATE','RELAY_SIGNAL_REACH','RELAY_SIGNAL_HIDDEN','RELAY_SIGNAL_LIKE_ANY','RELAY_RESCUE_REACH','RELAY_SCAN_LIKE','RELAY_CARRY_REACH',
-                                           'RELAY_STEER_RULE','RELAY_STEER_RATE','RELAY_STEER_REACH','RELAY_STEER_HIDDEN','RELAY_RACE_EVERY','RELAY_RACE_REACH','BCAST_CLIENT_RACE_OWN']),
+                                           'RELAY_STEER_RULE','RELAY_STEER_RATE','RELAY_STEER_REACH','RELAY_STEER_HIDDEN','RELAY_RACE_EVERY','RELAY_RACE_REACH','BCAST_CLIENT_RACE_OWN','RELAY_JOB_RATE','RELAY_JOB_TEAM']),
           ('fight_test.cpp',['relay.cpp','../core/broadcast_client.cpp','../core/core.cpp'],['RELAY_FIGHT_REACH','RELAY_FIGHT_OWNER_GONE','RELAY_FIGHT_ONE_ROLE','RELAY_FIGHT_CAP',
                                            'RELAY_FIGHT_STATE_ANY','RELAY_FIGHT_UNJOINED','RELAY_FIGHT_SOURCE','RELAY_FIGHT_VISITOR_STATE','RELAY_FIGHT_SILENT','RELAY_BCAST_SPOOF','RELAY_STORYBOSS_MERGE']),
           ('presence_test.cpp',['relay.cpp','../core/broadcast_client.cpp','../core/core.cpp'],['RELAY_ONLINE_LINKS','LINK_PRESENCE_MAC','LINK_PRESENCE_REPLAY','LINK_PRESENCE_REMAP','LINK_PRESENCE_LOCAL_FIRST',
@@ -82,13 +82,8 @@ families=[('link_events_test.cpp',['front.cpp','api.cpp','link.cpp','world.cpp',
                                            'LINK_PRESENCE_GONE','LINK_PRESENCE_REEXPORT','LINK_PRESENCE_CLOCK','RELAY_NEAR_LINKED']),
           ('link_signals_test.cpp',['relay.cpp','../core/broadcast_client.cpp','../core/core.cpp'],['LINK_SIGNAL_SEND_OFF','LINK_SIGNAL_TAKE_OFF','LINK_SIGNAL_SOURCE','LINK_SIGNAL_RATE',
                                            'LINK_SIGNAL_REACH','LINK_SIGNAL_HIDDEN','LINK_SIGNAL_LIKE_ANY','LINK_SCAN_ACROSS'])]
-# The shared jobs core is selected explicitly for focused integration checks; production uses ../mod.
-job_core=Path(os.environ.get('JOB_CORE_DIR',str(ROOT.parent/'mod'))).resolve()
-families.append(('jobs_test.cpp',['jobs.cpp','job_document.cpp',str(job_core/'jobs.cpp'),'../mod/route.cpp','front.cpp','dashboard.cpp','api.cpp','link.cpp','world.cpp','collections.cpp','collection.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],
+families.append(('jobs_test.cpp',['jobs.cpp','job_document.cpp','../mod/jobs.cpp','../mod/route.cpp','front.cpp','dashboard.cpp','api.cpp','link.cpp','world.cpp','collections.cpp','collection.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],
  ['JOB_FIELDS','JOB_SIGNER','JOB_TOKEN_EXPIRY','JOB_TOKEN_PUBLISH','JOB_SCOPE','JOB_POLICY','JOB_PUBLISH_RATE','JOB_AUTHOR','JOB_LIMITS','JOB_VERSIONS','JOB_TIER','JOB_SAVES','JOB_FALLBACK','JOB_LIKES','JOB_DIGEST','JOB_RUN_SCOPE','JOB_EVENT_RATE','JOB_EVENT_ORDER','JOB_RESULT_ONCE','JOB_VERIFY','JOB_CLOCK','JOB_RELAY','JOB_BEST','JOB_PUBLIC_BOARD','JOB_BOARD_OFF','JOB_RESTORE','JOB_SUSPEND','JOB_FINISH_STAMP','JOB_TEAM_MIN']))
-job_shared=Path(os.environ.get('JOB_SHARED_ROOT',str(ROOT.parent))).resolve()
-families.append(('job_relay_test.cpp',[str(job_shared/'world/relay.cpp'),str(job_shared/'core/broadcast_client.cpp'),str(job_shared/'core/core.cpp')],['JOB_SIGNAL_REACH']))
-families.append(('job_signals_test.cpp' ,[],['JOB_SIGNAL_RATE','JOB_SIGNAL_HIDDEN','JOB_SIGNAL_TEAM','JOB_SIGNAL_BUILD','JOB_SIGNAL_LEAVE']))
 with tempfile.TemporaryDirectory() as d:
     # Share unchanged objects between mutants, as the mod's runner does. MUTANT_JOBS bounds both compilation and
     # execution. Optional family filenames select a focused run; no arguments still checks every protection.
@@ -102,7 +97,7 @@ with tempfile.TemporaryDirectory() as d:
         if 'api.cpp' in sources and 'dashboard.cpp' not in sources:sources=[*sources,'dashboard.cpp']
         if 'api.cpp' in sources and 'travel.cpp' not in sources:sources=[*sources,'travel.cpp']
         jobs.extend((test,sources,name) for name in names)
-    builds=MacroBuilds(d,[ROOT,ROOT.parent/'core'],flags=['-I'+str(job_core),'-I'+str(job_shared/'world')])
+    builds=MacroBuilds(d,[ROOT,ROOT.parent/'core'])
     builds.prepare([ROOT/s for test,sources,name in jobs for s in [test,*sources]])
     def one(job):
         test,sources,name=job;exe=Path(d)/name

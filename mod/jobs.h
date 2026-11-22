@@ -1,0 +1,248 @@
+#pragma once
+// Jobs (docs/jobs-design.md): one piece of play anyone can start, as one JSON document; its parser, canonical form and
+// rules digest; the paste string; a route challenge (DSR1) wrapped as a job; one runner's state machine (Runner); the
+// merged state of a convoy (Team); the track a result carries and the server's replay of it (verify).
+// Pure: no game, no files, no clock. The mod, the server (world/) and the launcher use the same code, as route.h.
+//
+// Axes: the presence axes of route.h (x and z on the ground, y up, metres). Areas, checkpoints, zones: on the ground
+// (a polygon's height band is the only height test).
+#include "route.h"
+#include <array>
+#include <cstdint>
+#include <map>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+namespace mod::jobs {
+constexpr unsigned Format=1;
+constexpr size_t BytesMax=65536;                       // a document, UTF-8
+constexpr size_t CheckpointsMax=200,AreasMax=64,StagesMax=32,ObjectivesMax=8,RestrictionsMax=16,TriggersMax=64,ActionsMax=8;
+constexpr size_t GiveMax=4,CornersMin=3,CornersMax=32,NameMax=48,TextMax=280,MessageMax=120,IdMax=16,AuthorKeyMax=128;
+constexpr unsigned VersionMax=1000000,TeamMax=32,ZoneMin=2,ZoneMax=50,CircleMax=500,CasesMax=40;
+constexpr unsigned SecondsMax=43200,PenaltyMax=3600,EveryMin=10,RainMin=10,RainMax=600,MarkerMin=5,MarkerMax=600,MulesEastMax=50;
+constexpr unsigned ReplayFirst=287,ReplayLast=298;     // the Boss Battle replays started live (debugmenu.cpp: menu code + 256)
+constexpr double Quantum=0.25;                         // positions are stored in quarter metres
+constexpr double WorldMax=200000;                      // metres from the origin on any axis
+constexpr uint64_t TriggerEveryMs=100;                 // triggers are evaluated at 10 Hz
+constexpr double GridMetres=64;                        // the trigger grid's cell
+constexpr uint64_t CasesGraceMs=5000;                  // min_cases: fewer cases this long is a breach
+constexpr uint64_t ArenaRoomMs=30000;                  // arena: the private room must be up this soon after the ask
+constexpr uint64_t JoinEveryMs=2000,JoinFreshMs=5000;  // a convoy's members at the start: JobJoin every 2 s, counted for 5 s
+constexpr uint64_t ClaimSlackMs=3000;                  // verify: the claimed time against the replay's
+
+using Point=route::Point;
+
+// ---- The document -------------------------------------------------------------------------------------------------
+enum class Mode : uint8_t { Coop=1, Race=2 };          // "coop" (a convoy in the UI) and "race"
+enum class Who : uint8_t { First, Each, All, Team };
+enum class On : uint8_t { Warn, Fail, Penalty };
+enum class Tier : uint8_t { Message=0, Weather=1, Enemies=2, Boss=3 };
+const char* tierName(Tier);
+std::optional<Tier> tierOf(const std::string&);
+struct Author { std::string key,name; };
+struct Fork { std::string id;unsigned version=0;Author author; };
+struct Give { std::string item;unsigned count=1; };
+struct Start { Point at;unsigned radius=10,cases=0;std::vector<Give> give;bool countdown=true; };
+struct Line { std::string points;std::vector<Point> decoded;unsigned width=10;bool mustFollow=true;unsigned grace=5; };   // "route"
+struct Checkpoint { std::string id;Point at;unsigned radius=10;std::string name; };
+struct Area { std::string id;bool circle=true;Point at;unsigned radius=10;std::vector<std::array<double,2>> corners;   // corners: x, z
+              bool band=false;double low=0,high=0; };
+enum class ObjectiveKind : uint8_t { Reach, Follow, Deliver, Defeat, Survive, Hold };
+struct Objective {
+    ObjectiveKind kind=ObjectiveKind::Reach;
+    std::vector<std::string> checkpoints;bool order=true,all=false;   // reach; all: "by": "all"
+    unsigned cases=0;std::string to;                                  // deliver: "finish" or a checkpoint id
+    std::string trigger;                                              // defeat: the trigger whose boss trap or arena it is
+    unsigned seconds=0;std::string area;unsigned players=1;           // survive (area optional), hold
+};
+struct Stage { std::string id;bool any=false;std::vector<Objective> objectives; };
+struct Zone { Point at;unsigned radius=10; };
+enum class Rule : uint8_t { Corridor, NoVehicles, TimeLimit, MinCases, NoDeath, NoDown, NoCaught, NoFastTravel };
+const char* ruleName(Rule);
+struct Restriction { Rule rule=Rule::NoVehicles;On on=On::Fail;bool team=false;unsigned seconds=0,cases=0,penalty=0; };
+enum class WhenKind : uint8_t { Enter, Leave, Checkpoint, StageStart, StageEnd, After, Down, Caught, CasesBelow };
+struct When { WhenKind kind=WhenKind::Enter;std::string ref;unsigned seconds=0;bool sinceStage=false;unsigned cases=0; };
+// Action kinds (named, never command lines). BossTrap is the design's boss trap (an open-world spawner, not built yet:
+// accepted in a document, refused when it would run); Arena is the TEMPORARY fallback (a Boss Battle replay in the
+// private room, off unless the game's config allows it).
+enum class ActionKind : uint8_t { Message, Marker, Rain, BossTrap, Arena, Catcher, Alarm, MulesTo, Succeed, Fail, Stage };
+const char* actionName(ActionKind);
+enum class Where : uint8_t { Self, Team, One };
+struct Action { ActionKind kind=ActionKind::Message;Where where=Where::Self;std::string text,boss,stage;Point at;unsigned seconds=0,replay=0,east=0; };
+struct Trigger { std::string id;When when;Who who=Who::First;bool once=true;unsigned every=0;std::vector<Action> actions; };
+struct Content { std::string catalogue,entry; };
+struct Job {
+    unsigned format=Format;std::string id;unsigned version=1;std::optional<Author> author;std::optional<Fork> forkedFrom;
+    std::string name,text;bool content=false;Content contentRef;std::vector<Mode> modes{Mode::Coop,Mode::Race};
+    unsigned teamMin=1,teamMax=8;Start start;std::optional<Line> line;std::vector<Checkpoint> checkpoints;std::vector<Area> areas;
+    std::vector<Stage> stages;std::optional<Zone> finish;std::vector<Restriction> restrictions;std::vector<Trigger> triggers;
+    bool has(Mode m) const {for(auto x:modes)if(x==m)return true;return false;}
+};
+// The document's checks: nullopt with `why` (one sentence naming the field) for anything outside format 1: unknown fields
+// or kinds, wrong types, out of range, a reference to an id that does not exist, a rule or action this build cannot check
+// or run ("not checkable in this build", "needs the open-world spawner"), over the limits. A missing `id` is the local one.
+std::optional<Job> parse(const std::string& json,std::string* why=nullptr);
+// The canonical form: every field, keys in the documented order, no spaces; positions in quarter metres printed as the
+// shortest decimal ("1520", "210.5", "-880.25"); the line's points re-encoded as a DSR1 string named "Job".
+// parse(canonical(j)) gives j back and canonical is idempotent.
+std::string canonical(const Job&);
+// What the rules digest covers: canonical without name, text, author, forked_from and version.
+std::string rulesText(const Job&);
+std::array<uint8_t,16> digest(const Job&);             // SHA-512 of rulesText, its first 16 bytes
+std::string digestHex(const Job&);                     // 32 lower-case hex digits
+uint32_t digest32(const Job&);                         // the digest's first four bytes big-endian (never 0: 0 becomes 1)
+uint32_t digest32(const std::string& hex);
+std::string localId(const Job&);                       // "local-" and the CRC-32 of rulesText without the id, 8 hex digits
+Tier tier(const Job&);                                 // the highest action tier the job uses
+bool writesSave(const Job&);                           // an action that writes the save (catcher)
+bool usesFallback(const Job&);                         // an arena action (the private-room fallback)
+// A route challenge as a job: one stage "follow the line", start and finish from its zones, its rules as restrictions
+// (corridor, no_vehicles, time_limit, min_cases, no_fast_travel, all `fail`), modes race and coop.
+std::optional<Job> importRoute(const std::string& dsr1,std::string* why=nullptr);
+// The paste string: "DSJ1-" and base32 (route.h's alphabet) of [CRC-32 of the rest, 4 bytes LE][the canonical JSON
+// compressed with an LZ77 of our own (compress below)]. decodePaste checks the CRC and parses.
+std::string encodePaste(const Job&);
+std::optional<Job> decodePaste(const std::string&,std::string* why=nullptr);
+std::vector<uint8_t> compress(const std::string&);
+std::optional<std::string> decompress(const std::vector<uint8_t>&,size_t most=BytesMax);
+
+// ---- A convoy's events (relay signals JobJoin 113, JobEvent 114, JobLeave 115: core/broadcast.h) ------------------
+enum class EventKind : uint8_t { Started=1, Checkpoint=2, StageDone=3, Trigger=4, Delivered=5, ObjectiveDone=6, Breach=7,
+                                 AreaIn=8, AreaOut=9, Finished=10, Failed=11 };
+constexpr uint8_t EventKindLast=11;
+struct TeamEvent { uint64_t player=0;uint16_t seq=0;EventKind kind=EventKind::Started;uint16_t arg=0; };
+// Delivered: arg = stage << 10 | objective << 6 | cases; ObjectiveDone: stage << 4 | objective; Breach and Failed: the
+// restriction's index (Failed 0xffff: another reason); Trigger, Checkpoint, StageDone, AreaIn/Out: the index.
+inline uint16_t deliveredArg(unsigned stage,unsigned objective,unsigned cases){return uint16_t((stage&63)<<10|(objective&15)<<6|(cases&63));}
+inline uint16_t objectiveArg(unsigned stage,unsigned objective){return uint16_t((stage&0xfff)<<4|(objective&15));}
+// A convoy's merged state: every member computes the same from the same events, in any order; a repeated event
+// changes nothing (by player and sequence).
+class Team {
+public:
+    bool apply(const TeamEvent&);                       // false: seen before
+    const std::set<uint64_t>& members() const {return members_;}
+    std::set<uint64_t> active() const;                  // started and not out
+    bool reached(unsigned cp,uint64_t player) const;
+    bool reachedAny(unsigned cp) const;
+    bool reachedAll(unsigned cp) const;                 // by every active member (at least one)
+    unsigned stagesDone() const {return stagesDone_;}   // the highest StageDone + 1
+    unsigned delivered(unsigned stage,unsigned objective) const;   // summed over the members
+    bool objectiveDone(unsigned stage,unsigned objective) const {return done_.count(objectiveArg(stage,objective))!=0;}
+    std::optional<std::pair<uint16_t,uint64_t>> fired(unsigned trigger) const;   // once: the winner (lowest seq, then player)
+    bool firedBy(unsigned trigger,uint64_t player) const;
+    unsigned inside(unsigned area) const;               // active members whose last AreaIn/Out says inside
+    bool insideAll(unsigned area) const;
+    bool teamFailed() const {return teamFailed_;}
+    std::set<uint64_t> out() const {return out_;}
+    bool finished() const {return finished_;}
+    size_t applied() const {return seen_.size();}
+    void teamBreach(unsigned restriction){teamRules_.insert(restriction);}   // which breaches fail everyone
+private:
+    std::set<std::pair<uint64_t,uint16_t>> seen_;std::set<uint64_t> members_,out_;
+    std::map<unsigned,std::set<uint64_t>> reached_;unsigned stagesDone_=0;
+    std::map<uint16_t,std::map<uint64_t,unsigned>> delivered_;std::set<uint16_t> done_;
+    std::map<unsigned,std::pair<uint16_t,uint64_t>> fired_;std::set<std::pair<unsigned,uint64_t>> firedBy_;
+    std::map<unsigned,std::map<uint64_t,bool>> inside_;std::set<unsigned> teamRules_;bool teamFailed_=false,finished_=false;
+};
+
+// ---- One runner ---------------------------------------------------------------------------------------------------
+enum class State : uint8_t { Idle, Loaded, Ready, Held, Running, Suspended, Finished, Failed, Abandoned };
+const char* stateName(State);
+enum class Vitals : uint8_t { Ok, Down, Caught, Dead, Unknown };
+// The game's state flags (ui.h) the runner reads: bit 3 PrivateRoom, 13 GameOver, 15 BossBattle, 16 AfterBeatBoss.
+constexpr uint64_t FlagPrivateRoom=uint64_t(1)<<3,FlagGameOver=uint64_t(1)<<13,FlagBossBattle=uint64_t(1)<<15,FlagAfterBeat=uint64_t(1)<<16;
+struct Sample {
+    uint64_t ms=0;Point at;bool vehicle=false;bool inWorld=true;   // inWorld: a pose, no loading screen or other event
+    std::optional<unsigned> cases;Vitals vitals=Vitals::Unknown;
+    bool flagsKnown=false;uint64_t flags=0;
+    bool suspended=false;                                // replay only: the track says this point was suspended
+};
+// What one call asks of the caller: lines to tell, actions to run (the glue maps them through jobaction.h), events to
+// send to the convoy, the run's end.
+struct Note { std::string text;bool warning=false; };
+struct Dispatch { unsigned trigger=0;Action action;bool remote=false;unsigned step=0; };   // remote: fired by another member (team actions);
+                                                                                          // step: the arena's second line (the replay code)
+struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send; };
+struct Breach { unsigned restriction=0;uint64_t ms=0;std::string why; };
+struct TrackPoint { uint64_t ms=0;Point at;bool vehicle=false,suspended=false; };
+constexpr uint64_t TrackEveryMs=2000;constexpr size_t TrackPointsMax=1024;
+class Runner {
+public:
+    // self: this player's relay id (0 alone). mode: what this run is (must be one of the job's).
+    Runner(Job,uint64_t self,Mode mode);
+    void feed(const Sample&,Out&);
+    // A start together: the run starts at `goMs` for a porter in the start zone (ready), with this convoy id.
+    bool hold(uint64_t goMs,uint32_t team);
+    void remote(const TeamEvent&,Out&);                 // a convoy member's event (co-op merges it, race only shows it)
+    void abandon(const std::string& why,Out&);
+    void arenaRefused(unsigned trigger,Out&);           // the glue could not post the arena's first line: go on running
+    void quiet(bool q){quiet_=q;}                       // the server's replay: no away lines
+    void trustUnseen(bool t){trust_=t;}                 // the server's replay: objectives a track cannot show are done
+    // State.
+    State state() const {return state_;}
+    const Job& job() const {return job_;}
+    Mode mode() const {return mode_;}
+    unsigned stage() const {return stage_;}             // the stage running (== stages.size() when all are done)
+    uint64_t elapsed() const;                           // the clock (penalties not added)
+    uint64_t result() const {return result_;}           // finished: the time with penalties
+    uint64_t penalty() const {return penaltyMs_;}
+    const std::string& reason() const {return reason_;}
+    uint32_t team() const {return team_;}
+    const Team& convoy() const {return convoy_;}
+    const Team& field() const {return field_;}           // a race: the other runners' events, shown only
+    bool casesVerified() const {return casesVerified_;}
+    bool together() const {return together_;}
+    double progress() const {return progress_;}
+    const std::vector<Breach>& breaches() const {return breaches_;}
+    const std::vector<TrackPoint>& track() const {return track_;}
+    std::vector<std::string> firedIds() const;
+    // The next place to go: the start, the next checkpoint, a deliver's place or the finish; nullopt: none.
+    std::optional<std::pair<std::string,Point>> target() const;
+    std::string objectiveLine(const Point& here) const; // "Reach Ridge: 312 m ahead"
+    unsigned arenaStep() const {return arena_.step;}    // 0 none, 1 room asked, 2 replay asked, 3 fighting
+    uint32_t arenaCode() const {return arena_.code;}
+    static uint32_t teamId(uint64_t starter,uint32_t digest32);   // a convoy's id from the start's signal (24 bits, not 0)
+private:
+    struct Arena { unsigned step=0,trigger=0;uint32_t code=0;uint64_t askedAt=0;bool beaten=false,left=false; };
+    void start(const Sample&,uint64_t at,Out&);
+    void running(const Sample&,Out&);
+    void triggers(const Sample&,Out&);
+    void fire(unsigned t,Out&);
+    void objectives(const Sample&,Out&);
+    bool objectiveDone(unsigned s,unsigned o) const;
+    void advance(const Sample&,Out&);
+    void breach(unsigned r,const std::string& why,uint64_t ms,Out&);
+    void end(State,const std::string& why,uint64_t ms,Out&);
+    void send(EventKind,uint16_t arg,Out&);
+    void keep(const Sample&,bool force=false);
+    bool inArea(unsigned a,const Point&) const;
+    bool inZone(const Point& at,unsigned radius,const Point& p) const;
+    std::optional<size_t> deliverPlace(const std::string& to,Point& at,unsigned& radius) const;
+    Job job_;uint64_t self_=0;Mode mode_;State state_=State::Loaded;Team convoy_;uint32_t team_=0;uint16_t seq_=0;
+    unsigned stage_=0;uint64_t startMs_=0,endMs_=0,goMs_=0,lastMs_=0,stageMs_=0,result_=0,penaltyMs_=0,triggerAt_=0,trackAt_=0,suspendedSince_=0;
+    bool together_=false,quiet_=false,trust_=false,casesVerified_=true;std::string reason_;
+    std::optional<Sample> prev_,speedFrom_,footFrom_,ready_;uint16_t failedRule_=0xffff;std::set<unsigned> beaten_;Team field_;std::vector<bool> everIn_;double progress_=0,total_=0;
+    std::vector<uint64_t> episode_;                     // per restriction: when the breach began (0 none)
+    std::vector<bool> broken_;                          // per restriction: this episode already acted on
+    std::vector<uint64_t> lastFired_;std::vector<bool> condition_,areaIn_;std::vector<uint64_t> holdSince_,surviveSince_;
+    std::map<std::pair<unsigned,unsigned>,unsigned> deliveredSaid_;
+    std::map<std::pair<int,int>,std::vector<unsigned>> grid_;std::vector<unsigned> wide_;   // areas by grid cell, and those too big for it
+    std::set<unsigned> trapAreas_;                      // areas whose in and out the convoy is told (all triggers, hold)
+    std::vector<Breach> breaches_;std::vector<TrackPoint> track_;Arena arena_;uint64_t awayTold_=0;
+    std::optional<Vitals> lastVitals_;
+};
+
+// ---- The track a result carries, and the server's replay ----------------------------------------------------------
+// "DJT1-" and base32 of: u32 digest32 | u32 claimed ms | u16 points | per point: u32 ms/100 from the first point |
+// i32 x, i32 z (half metres from the start) | i16 y (metres from the start) | u8 flags (1 vehicle, 2 suspended). Above
+// TrackPointsMax every second point (but the first two and the last) is dropped until it fits.
+struct Track { uint32_t digest32=0;uint64_t claimedMs=0;std::vector<TrackPoint> points; };
+std::string encodeTrack(const Track&,const Point& origin);
+std::optional<Track> decodeTrack(const std::string&,const Point& origin,std::string* why=nullptr);
+// The referee's first check (docs/jobs-design.md "Runs and the referee"): the track replayed through a Runner (quiet,
+// trusting what a track cannot show: a boss beaten, cases delivered, a convoy's other members). "" when it finishes and
+// the claimed time is within ClaimSlackMs of the replay's (longer allowed up to the track's span for a start together),
+// else why not. `together`: the run started at the countdown (the replay starts at the first point).
+std::string verify(const Job&,const Track&,Mode,bool together=false);
+}

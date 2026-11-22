@@ -4005,6 +4005,23 @@ Game-free: `vitals_test.cpp` (five mutants), the notices in `notice_test.cpp` (t
 core's tests.
 
 
+## Jobs (`jobs`, off; on in test mode; built 2026-11-23, not run in a game)
+
+A job is a piece of play anyone can start: a JSON document (docs/jobs-design.md, "Interfaces as built") with a start,
+stages of objectives (reach checkpoints, follow a line, deliver cases, defeat a trap's boss, survive, hold an area),
+rules the mod can check (corridor, no vehicles, time limit, cases, death, down, caught, fast travel; warn, fail or
+penalty) and triggers (enter or leave an area, a checkpoint, a stage, after N s, down, caught, cases below N) whose
+actions are named kinds, never command lines. `jobs.h` is the format and the runner (pure, shared with the server);
+`jobaction.h` maps the kinds to `puppet.cargo` lines with the menu's bounds and gates them (the server's tier,
+`job_actions`; save-writing actions, `job_saves`; the private-room fallback for a boss, `job_arena_fallback`, off);
+`jobrunner.h` is the glue. A job is loaded from the config (`job`: a `DSJ1-` or `DSR1-` string, or a file of the mod
+folder's `jobs\`) or `puppet.job` (`load NAME [coop|race]`, `go`, `abandon`, `unload`). A convoy (co-op) starts
+together (RaceStart/RaceGo with the job's digest) and merges its members' events (JobJoin, JobEvent, JobLeave, relay
+signals 113..115); a race keeps each runner's own. The runner's lines go to the info log, its objective and clock to the
+common telop while no other caption is up, the next place to the HUD. Boss traps are meant for the open-world spawner
+and are refused until it exists. Tests: `make jobs-test` (seven mutants), `test_jobs_world.py` (the fake world through
+`coop-world`, a mutant build).
+
 ## Route challenges (`route`, key K; built 2026-11-18, not run in a game)
 
 A player records a delivery route, sets a corridor and rules in the launcher, and others run it; the mod checks they
