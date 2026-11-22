@@ -64,7 +64,8 @@ std::vector<Nav> padKeys(uint16_t before,uint16_t now);
 bool padChord(uint16_t before,uint16_t now);
 // A number an action takes. here 0..2: it starts at this porter's x, y or z (game axes, metres) each time it is edited.
 struct Param {std::string name;int64_t min=0,max=0,step=1,value=0;int here=-1;};
-struct Context {bool hereKnown=false;std::array<double,3> here{};};
+// here: game X Y Z (z up). forward: the porter's facing in the ground plane (east, north), unit length when known.
+struct Context {bool hereKnown=false;std::array<double,3> here{};bool facingKnown=false;std::array<double,2> forward{};};
 enum class Kind:uint8_t {Command,Toggle,Press};
 struct Action {
     std::string id;            // "cargo.rain": `puppet.menu run cargo.rain 60` runs it as the menu would

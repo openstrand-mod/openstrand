@@ -2,11 +2,17 @@
 CXX ?= g++
 # Debian names the POSIX-thread cross-compiler with a -posix suffix; MSYS2 has the plain name only.
 MINGW ?= $(shell command -v x86_64-w64-mingw32-g++-posix >/dev/null 2>&1 && echo x86_64-w64-mingw32-g++-posix || echo x86_64-w64-mingw32-g++)
+# Compiler launcher (../tools/objcache.py): each source becomes a cached object, so a rebuild compiles only what changed
+# and a mutant build (-DMUTANT_X, -DMOD_MUTANT_X) only the files that mention its macro. OBJCACHE= compiles directly.
+OBJCACHE ?= python3 -B $(abspath ../tools/objcache.py)
+export OBJCACHE
+override CXX := $(strip $(OBJCACHE) $(CXX))
+override MINGW := $(strip $(OBJCACHE) $(MINGW))
 FLAGS = -std=c++17 -O2 -Wall -Wextra -Wpedantic -pthread
 ifeq ($(COOP_RELEASE),1)
 FLAGS += -DCOOP_RELEASE
 endif
-WINFLAGS = $(FLAGS) -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static
+WINFLAGS = $(FLAGS) -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
 SRC = death_pose.cpp photo_mode.cpp groupmules.cpp quickchat.cpp colours.cpp carryplayer.cpp board.cpp roster.cpp together.cpp parked.cpp groupscan.cpp zipline_levels.cpp ziplines.cpp groupvoidouts.cpp travel.cpp spectate.cpp structure_social.cpp groupmarkers.cpp groupfootpaths.cpp groupsignals.cpp handover.cpp vehicleload.cpp lostcargo.cpp groupsupply.cpp groupwear.cpp groupsigns.cpp rescue.cpp bodylod.cpp groupreplay.cpp replayhooks.cpp grouporders.cpp grouppings.cpp roadshare.cpp groupevents.cpp othervehicles.cpp groupcargo.cpp livebuild.cpp serverworld.cpp mapicons.cpp hudmarkers.cpp reptrace.cpp repguard.cpp groupweather.cpp route.cpp jobs.cpp jobaction.cpp jobrunner.cpp jobclient.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c testmode.cpp offer_strand.cpp received.cpp own_strand.cpp strand_notices.cpp others.cpp crowd.cpp fights.cpp storyboss.cpp ../core/broadcast_client.cpp mule_goal.cpp spawners.cpp enemy_poses.cpp rewards.cpp signals.cpp ui.cpp orderload.cpp carts.cpp wheels.cpp controls.cpp voidout.cpp passenger.cpp carry_place.cpp roads.cpp bts.cpp enemies.cpp orders.cpp story.cpp ../launcher/saves.cpp vitals.cpp online.cpp notice.cpp help.cpp dialog.cpp debugmenu.cpp commands.cpp serverinfo.cpp playerstats.cpp chat.cpp nametag.cpp likes.cpp cargo_stack.cpp weather.cpp ride.cpp environment.cpp join.cpp game_thread.cpp puppet.cpp double.cpp body.cpp gear.cpp outfit.cpp pad.cpp cargo.cpp carry_visual.cpp marker.cpp structures.cpp vehicle.cpp discovery.cpp mod.cpp config.cpp providers.cpp pose.cpp ../core/core.cpp freebuild.cpp gestures.cpp
 HEADERS = reload.h fast_timers.h death_pose.h photo_mode.h groupmules.h quickchat.h colours.h ../world/colours.h carryplayer.h board.h ../world/board.h roster.h together.h parked.h groupscan.h zipline_levels.h ziplines_fixture.h ziplines.h groupvoidouts.h ../world/voidouts.h travel.h spectate.h structure_social.h livebuild.h groupmarkers.h groupfootpaths.h groupsignals.h handover.h vehicleload.h lostcargo.h groupsupply.h groupwear.h groupsigns.h rescue.h bodylod.h groupreplay.h replayhooks.h groupevents.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h jobs.h jobaction.h jobrunner.h jobclient.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h storyboss.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h spawners.h enemy_poses.h rewards.h signals.h ui.h orderload.h carts.h wheels.h controls.h link.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h commands.h serverinfo.h playerstats.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h outfit.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h identity.h ../core/core.h ../core/build_id.h freebuild.h gestures.h
 build:
@@ -587,7 +593,7 @@ route-test: build/route-test
 	./build/route-test
 	python3 -B mutants.py --sources "route_test.cpp route.cpp" --prefix build/mutant-route- $(ROUTE_MUTANTS) && echo KILLED 31 route mutants
 .PHONY: route-test
-game-thread-test: build/groupmules-test build/quickchat-test build/carryplayer-test build/roster-test build/together-test build/zipline-levels-test build/ziplines-test build/structure-social-test build/groupsignals-test build/handover-test build/vehicleload-test build/groupsupply-test build/rescue-test build/groupreplay-test build/grouppings-test build/groupmarkers-test build/groupweather-test build/hudmarkers-test build/roadshare-test build/groupevents-test build/othervehicles-test build/parked-test build/groupcargo-test build/lostcargo-test build/livebuild-test build/groupsigns-test build/serverworld-test build/mapicons-test build/wire-test build/rewards-test build/ui-test build/orderload-test build/guard-test build/carts-test build/wheels-test build/controls-test build/voidout-test build/mule-goal-test build/passenger-test build/place-test build/roads-test build/own-strand-test build/offer-strand-test build/received-test build/bts-test build/enemies-test build/orders-test build/game-thread-test build/puppet-test build/double-test build/pad-test build/cargo-test build/carry-visual-test build/structures-test build/sync-fuzz build/world-fuzz build/structures-fuzz build/partner-test build/coop-partner build/body-test build/auto-continue-test build/marker-test build/gear-test build/outfit-test build/ride-test build/weather-test build/stack-test build/online-test build/link-test build/vitals-test build/likes-test build/nametag-test build/notice-test build/help-test build/debugmenu-test build/serverinfo-test build/chat-test build/strand-notices-test build/signals-test build/story-test build/enemy-poses-test build/others-test build/crowd-test build/fights-test build/storyboss-test build/testmode-test build/freebuild-test build/grouporders-test build/bodylod-test build/gestures-test build/groupscan-test
+game-thread-test: build/commands-test build/groupmules-test build/quickchat-test build/carryplayer-test build/roster-test build/together-test build/zipline-levels-test build/ziplines-test build/structure-social-test build/groupsignals-test build/handover-test build/vehicleload-test build/groupsupply-test build/rescue-test build/groupreplay-test build/grouppings-test build/groupmarkers-test build/groupweather-test build/hudmarkers-test build/roadshare-test build/groupevents-test build/othervehicles-test build/parked-test build/groupcargo-test build/lostcargo-test build/livebuild-test build/groupsigns-test build/serverworld-test build/mapicons-test build/wire-test build/rewards-test build/ui-test build/orderload-test build/guard-test build/carts-test build/wheels-test build/controls-test build/voidout-test build/mule-goal-test build/passenger-test build/place-test build/roads-test build/own-strand-test build/offer-strand-test build/received-test build/bts-test build/enemies-test build/orders-test build/game-thread-test build/puppet-test build/double-test build/pad-test build/cargo-test build/carry-visual-test build/structures-test build/sync-fuzz build/world-fuzz build/structures-fuzz build/partner-test build/coop-partner build/body-test build/auto-continue-test build/marker-test build/gear-test build/outfit-test build/ride-test build/weather-test build/stack-test build/online-test build/link-test build/vitals-test build/likes-test build/nametag-test build/notice-test build/help-test build/debugmenu-test build/serverinfo-test build/chat-test build/strand-notices-test build/signals-test build/story-test build/enemy-poses-test build/others-test build/crowd-test build/fights-test build/storyboss-test build/testmode-test build/freebuild-test build/grouporders-test build/bodylod-test build/gestures-test build/groupscan-test
 	./build/story-test
 	./build/wire-test
 	./build/rewards-test
@@ -652,6 +658,7 @@ game-thread-test: build/groupmules-test build/quickchat-test build/carryplayer-t
 	./build/notice-test
 	./build/help-test
 	./build/debugmenu-test
+	./build/commands-test
 	./build/serverinfo-test
 	./build/chat-test
 	./build/quickchat-test
@@ -855,3 +862,11 @@ jobs-world-test: build/fake.so build/fake-job-signals.so ../world/build/coop-wor
 	python3 -B test_jobs_world.py ../world/build/coop-world
 .PHONY: jobs-world-test
 test: jobs-world-test
+# New debug actions use fake native callbacks and read-only fake catalogue/facility memory.
+build/commands-test: commands_test.cpp commands.cpp commands.h | build
+	$(CXX) $(FLAGS) commands_test.cpp commands.cpp -o $@
+.PHONY: debug-actions-test
+debug-actions-test: build/commands-test build/debugmenu-test
+	./build/commands-test
+	./build/debugmenu-test
+	MUTANT_JOBS=3 python3 -B test_game_thread_mutants.py debugactions

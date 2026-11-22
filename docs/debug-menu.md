@@ -23,7 +23,20 @@ for it.
 - It closes by itself when a game event starts, another menu or dialogue of the game comes up, chat is typed, the quick
   chat wheel or the server page is open, or a watch of another player runs; it opens only in the world.
 
+## Teleports and height
+
+`goto X Y Z` (Teleport to X Y Z, Teleport by metres) is the game's player teleport with its ground placement, which
+probes only 2 m above and below the asked spot. Live (gn173), 10 m north along a distribution centre's floor put the
+porter on its roof, 19.3 m up: something after the placement lifted him. So for 3 s after a `goto` the mod watches
+him: found more than 2.5 m above the asked height and within 3 m of the asked spot, he is put exactly at the asked
+spot once with the teleport without placement, and the log says `RIDE goto: lifted N m above the asked height; put at
+the asked height`. The mod has no longer ground probe, so the asked height is the reference: Teleport by metres asks
+for the porter's own height plus "up". Asked inside a hill, the game pushes him up again and he stays on the hill.
+`place X Y Z H` is always exact (no placement).
+
 ## One command path
+
+The new actions below use `puppet.debug`, gated at execution by `debug_menu` or test mode as well as the validated game-thread callback. Their gauge actions work without `puppet_probe`; cargo still needs its creator (`puppet_probe`). Direct files cannot bypass the debug gate.
 
 Every command action calls the same code a test driver reaches by writing a command file. A command is one line,
 `VERB [ARGS...] STAMP`, for one command file in the mod's folder (`puppet.cargo`, `puppet.ride`, ...). The menu posts
@@ -51,6 +64,7 @@ Each line is `VERB ARGS STAMP`. Numbers are packed where a verb takes one number
 
 | File | Verbs | Menu |
 |---|---|---|
+| `puppet.debug` | `porter.heal`, `porter.health BLOOD`, `porter.stamina`, `porter.battery`, `porter.material 0..5`, `cargo.bytype KEY`, `vehicles.truck X Y Z`, `vehicles.bike X Y Z`, `bosses.replay CODE`, `bosses.replay_here CODE` (CODE 31..42, or 287..298 as code+256) | Porter, Cargo, Vehicles, Bosses; all share the same parser and execution gate |
 | `puppet.double` | `peer` (the partner; in group play the nearest other player, 2 m to his right), `echo`, `echoown`, `lead`, `off`, `still`, `crowd N` (0..200), `own<hex mask>` (research) | Players: all but `still` and `own` |
 | `puppet.ride` | `on`, `off`, `park`, `rider`, `lead K` (1..3), `goto X Y Z`, `place X Y Z H`, `seat R F U`, `passenger on HELPER [parent]` / `off`, `tag on/off/all/near`, `stack N`, `stack auto/off`, `stack at ...`, `stack across ...`, `voice N`, `pulse`, `vitals`, `notice`, `continue` | Players, Movement, Vehicles, Server; not `seat`, `passenger`, `stack at/across`, `voice`, `pulse` (research) |
 | `puppet.cargo` | `create ID`, `give ID`, `delete`, `list M`, `hand 6/7`, `part N`, `stream 1/2/3`, `gear 1/2`, `upgrade 0/ID`, `supply 0/2000000+ID*10+M/3000000+ID`, `voidout 0/N/1000+N`, `paver 0/ID*10+K/1000000+ID`, `gazer 1/2`, `catcher 0/1/4/100+N`, `storybosshit 100+N`, `catcherend R`, `cart N`, `cartmove N`, `cartlink 0/1/2`, `cartdel ID`, `rain S`, `unitlose`, `unit`, `loadinfo`, `loadsave`, `loadmake`, `rewards 0/1`, `reward_add`, `order N/+1e9/+2e9`, `mule 0..3`, `muleat N`, `mulemove CM`, `mulegoal N`, `mulegoto CM`, `unbuild MASK`, `request CODE`, `construct TYPE`, `replay N`, `replaylog 0/1`, `privateroom 0/1`, `replaycode CODE(+256)`, `bosslife 0/1`, `reptrace 0/1`, `perfrate`, `perfshadow`, `perfhide`, `perffar`, `perfminlod`, `perfpbd`, `tocart`, `catcherat X Y Z [T]`, `catcherat_move X Y Z [T]`, `catcherat_end 0/1/4`, `mulereinforce N [X Y Z]`, `mulerelease 0/1` (open-world spawners, below) | Cargo, Vehicles, Enemies, Bosses, Structures, World, Diagnostics; not `give`, `delete`, `part`, `storybosshit`, `stream`, `gear`, `cartdel`, `loadsave`, `loadmake`, `tocart`, `perfshadow`, `perfminlod`, `perfpbd`, `voidout 1000+N` (research or two-step tests) |
@@ -140,20 +154,43 @@ spawner's end is `catcherat_end`.
 `spawners::CatcherAt`, `CatcherAtMove`, `CatcherAtEnd`, `MuleReinforce`, `MuleRelease`. Whale, titan, Higgs and Cliff
 have no open-world spawner: the game's own pick refuses a whale or titan fight outside their scenes.
 
+## New actions (game-free implementation, not run live)
+
+These actions use `puppet.debug` with the run stamp last. They recheck a healthy,
+readable porter and gameplay state at execution; a queued action is not a spawn
+claim. All native calls remain under the existing pinned-image and enforced-network
+game-thread callback. Exceptions become explicit refusals.
+
+| Action / menu id | Arguments | Evidence and behavior |
+|---|---|---|
+| `porter.heal`, `porter.stamina`, `porter.battery` | none | One-shot full blood, stamina, or porter battery through the previously live-recorded real-gauge wrappers; readback checked. Continuous F3 switches are independent. |
+| `porter.health` | positive blood value | Checked nonlethal rescue setter, at most current maximum. The setter is checked beside the game when the actions are on; asked before that check is done, the value is set when it is (at most 15 s; live gn192 refused it instead). Reports a differing readback rather than claiming the value stuck. |
+| `porter.material` | index 0..5 | Real crates: crystals, metals, ceramics, chemicals, special alloys, resins. Catalogue names verified previously; each crate's pickup credit still needs checking. |
+| `cargo.bytype` / `cargo.material` | catalogue key / material picker | Real cargo two metres behind the porter, 0.5 m up. The key may be decimal or `0x` hexadecimal in the direct command. It is the original catalogue lookup key, not a row or case-type enum. Requires a loaded definition with matching NameCode. Five seconds between requests, at most 20 tracked ground crates. Logs a matching new (index, slot) record or a 10 s timeout. |
+| `vehicles.truck`, `vehicles.bike` | X Y Z, game axes (z up); in the menu: metres ahead of the porter's facing, to his right, up (default 8 0 1; facing unreadable: ahead is north) | **UNVERIFIED** actor-backed online-vehicle request through `parked::nativeApi`; four requests per porter/world, no automatic retries. The vehicle faces the way the porter faces. Found as the vehicle unit's new actor (not there before the request) with an entity within 3 m of the asked spot; the line gives the distance, the actor's source bits and id and whether the id route names it (live gn192: both vehicles stood 0.04 m from the asked spot and the id route found neither, so the mod timed out); else a 20 s timeout, which names a new actor at the asked spot that has no entity (its LOD, source bits, id). Live gn194: the request's actor stood exactly at the asked spot, 8 m ahead, the unit one actor more, but no entity came, and the pictures show no vehicle there (the green truck in them stands beside the porter, not at the asked spot): so far the request makes an actor, not a vehicle. Use Vehicle prompt, driving, charge defaults and save/reload behavior remain unknown. Can be saved. Debug ids are excluded from the server's parked planner; no unsafe actor-only removal action. |
+| `bosses.replay_here` | code 31..42 (31 octopus, 32 quad, 33 titan, 34 Higgs, 35 whale, 36 Cliff WW1; 287..298 accepted as code+256) | The live-proven route only: inside the private room, once it has been controllable (PrivateRoom + StayPrivateRoom seen since entering), with the figures view of '4 Examine Figures' open (it reads PrivateRoom + Cutscene), the code+256 goes through the porter flag call and the room's blackboard, as `puppet.cargo replaycode` does. Asked in the controllable room before the figures view, the code waits up to 60 s for it and is dropped on leaving the room, a changed porter, gate loss or the time limit. The room's entry cutscene (also PrivateRoom + Cutscene, before the room was controllable), loading, pause, a menu or a running fight refuse. The F7 menu opens only in the world, so in the figures view a script uses `puppet.menu run bosses.replay_here N` or the file; from the menu, ask in the controllable room, then press 4. This adapter has not run live. |
+| `bosses.replay` | as `bosses.replay_here` | In the private room it is `bosses.replay_here`. Outside it is refused as research-only: entering the room from anywhere is not verified, and no room entry is made. `bosses.start` is listed as not yet for the same reason. |
+
+Material keys are `0x3325515b`, `0x485b9f46`, `0x09e6bb84`, `0x2b555a36`,
+`0x0f0cdc02`, `0x0ae5c9ac` respectively. The old live-created Resins (40) key
+`0x0782598d` is also a useful catalogue-key probe. The previous mission-number
+probe moved from menu id `bosses.replay` to `bosses.mission`; its legacy
+`puppet.cargo replay` command is unchanged. Codes 31..42 are the Boss Battle rows (live: 287..292 as listed above;
+36..38 Cliff's three fights). It does not change unlock facts or claim an arbitrary
+open-world boss spawner.
+
 ## Not yet (listed, refused, and what each needs)
 
 | Entry | What it needs |
 |---|---|
-| Spawn a MULE | a single MULE by itself; MULE reinforcements (`mulereinforce`, above) are the game's own call for new MULEs |
-| Spawn BTs here | the BT area's spawn call (BTs come from the game's BT areas, not from a create call the mod knows) |
-| Spawn a terrorist | as the MULE, for the terrorist actors |
+| Spawn a MULE | a single MULE by itself: `pe_mule` is a loaded resource, but creation, AI/camp registration, equipment and owned lifetime are unverified (existing MULE relocation is available); MULE reinforcements (`mulereinforce`, above) are the game's own call for new MULEs |
+| Spawn BTs here | rain activates existing registered BT areas; new area/locator and individual-gazer creation are not established (BTs come from the game's BT areas, not from a create call the mod knows) |
+| Spawn a terrorist | `pe_demens` resource alone does not establish actor/camp creation or cleanup |
 | Alarm the nearest camp | which camp is nearest (the `mule` test alarms every calm camp at once) |
-| Start a chosen BT boss here | a whale or titan outside their scenes (the octopus or quad catcher has `catcherat`, above; `group_boss_replays` uses the private room's replays for the rest) |
+| Start a chosen BT boss from anywhere | entering the private room from anywhere (the request `0x3411950` with a facility) is not verified; use the private room and `bosses.replay_here`. The octopus or quad catcher has `catcherat` (above); a whale or titan has no open-world spawner outside their scenes |
 | Start a human boss fight (Higgs, Cliff) | the human-boss readers under way (their actor units are not verified) |
-| Spawn a truck, a reverse trike | a vehicle spawner (the garage's call is not known; `lead K` draws a vehicle the mod drives, not a real one) |
 | Charge my vehicle's battery | the riding vehicle's charge field (the resource's `+0x130` is the capacity setting) |
-| Make cargo of a chosen kind | a list of the game's item hashes by name; only resins is known (the material crate entry uses it) |
-| Give a weapon or equipment | a give-equipment call |
+| Give a weapon or equipment | use a loaded catalogue key with `cargo.bytype`; usability and definition-default ammo/durability need a live check; refilling an existing item is not established |
 | Teleport to another player, to the map marker | a player picker over the relay's positions; the map marker's position read |
 | Watch a chosen player | a player picker (watching works from the player list: hold O, then [ or ]) |
 | Spawn a stand-in player that walks on its own | a bot body: the stand-ins only copy this porter or a real partner |
@@ -184,5 +221,15 @@ eleven categories, the status line and the log uncut; rain, the UI line, the cat
 the B key path all ran through the menu; spawning a MULE was refused and posted nothing. Two failures, fixed since and
 not run again: `move.by` posted its `goto` but nothing moved (the `goto` handler had no teleport unless `ride on` or the
 passenger key had made one; it now makes it itself), and `peer` had nothing to copy in group play (it now copies the
-nearest other player, 2 m to his right). The pad's D-pad and chord did not reach the menu from a pad script (the menu
+nearest other player, 2 m to his right). Live again (gn173): both pass; the teleport also lifted the porter onto a
+roof, handled since ("Teleports and height", not run again). The pad's D-pad and chord did not reach the menu from a pad script (the menu
 read only the real pad; it now reads a running pad script's buttons too). Not seen yet: the real pad.
+
+
+New action checks: `make -C mod -j3 debug-actions-test` runs the parser, fake native
+callbacks, the in-room replay gates (outside the room, entry cutscene, figures view, waiting code dropped on
+leaving, timeout or a changed porter) and fake catalogue memory, plus the menu tests and registered `debugactions` mutants. The
+normal game-thread suite includes the new command tests and mutant family. The
+real runtime's gauge writes and file/menu equivalence are exercised by
+`python3 mod/test_testmode.py mod/build/fake.so debug_actions`; the existing `panel`
+property checks the F7 path. All new actions still require live verification.
