@@ -24,6 +24,7 @@ world events, rankings, statistics, the delivery board and the dashboard (`world
 - [Owner decisions (2026-11-23)](#owner-decisions-2026-11-23)
 - [Interfaces as built](#interfaces-as-built)
 - [Interfaces as built: the server](#interfaces-as-built-the-server)
+- [Strandbox as built](#strandbox-as-built)
 
 ## What exists to build on
 
@@ -672,3 +673,71 @@ parser: the server builds `../mod/jobs.cpp` and `../mod/route.cpp`. The calls, t
 - **Not done:** linked servers (jobs are not
   carried over an OpenStrand link), the in-game board page and the launcher's tab.
 
+## Strandbox as built
+
+Phase 1 of section 4 (branch `feat/strandbox`): `mod/jobeditor.h/.cpp` (namespace `mod::jobeditor`, pure) and its glue
+in `mod.cpp`. Config `strandbox` (off; on in test mode when `jobs` is on; needs `jobs`), `strandbox_key` (0). Player
+guide: `mod/README.md`, "Strandbox".
+
+**One source of truth.** The draft is a `jobs::Job`. After every edit the editor writes the canonical document (a
+draft never published carries its local id) and parses it again with `jobs::parse`; the parser's sentence is the
+problem shown ("! trigger t1: area a1 does not exist"). Save, copy, publish and the dry run are refused while there
+is a problem. The editor's own check: a stage with no objective is "nothing to do yet".
+
+**A managed draft.** A job made in Strandbox has one stage whose objectives are derived after every edit: `reach`
+every checkpoint in the order placed (`order: true`, `by: any`), then `follow` the line when one is recorded. The
+start and the finish are the line's first and last points (the finish's radius is a picker; the start can be set
+elsewhere). A document opened with other stages or objectives keeps them (not managed): new checkpoints are not added
+to its stages.
+
+**The edit lines** (`puppet.job`, `edit VERB ARGS STAMP`; the telop posts the same lines; positions are where the
+porter stands):
+
+| Verb | Arguments |
+|---|---|
+| `new` | a new draft, the start here |
+| `open` | `NAME` (`jobs\NAME.dsjob.json`), `server ID`, `paste` (the clipboard), `last`, or a `DSJ1-`/`DSR1-` string |
+| `show`, `hide`, `close`, `undo` | the telop; the last 32 edits can be undone |
+| `name`, `text` | the rest of the line |
+| `mode M` | 0 convoy, 1 race, 2 both |
+| `team MIN MAX` | 1..32 |
+| `fork` | a published job made the player's own (`forked_from`, no id) |
+| `rec start\|stop\|undo`, `line clear` | record the line (continues an existing one); undo cuts the last 50 m |
+| `width W`, `follow 0\|1`, `grace S`, `finish R` | the line's corridor, must follow, grace, the finish's radius |
+| `start R`, `cp R` | the start, a checkpoint (`c1`, `c2`, ... named "CP n") here with this radius |
+| `cphere N`, `cpdel N` | checkpoint N (1-based; 0 the nearest) moved here, deleted |
+| `cpmove N`, `cplater N` | checkpoint N one earlier, one later |
+| `area R`, `areadel N` | a circle here (2..500 m); area N deleted (0 the nearest) |
+| `boss KIND WHEN WHICH S [AT]` | a boss trap: KIND 0 catcher (any), 1 octopus, 2 quad; 3..6 whale, titan, Higgs, Cliff are refused "needs the open-world spawner" |
+| `mule COUNT WHEN WHICH S [AT]` | a MULE trap of 1..8 |
+| `message WHEN WHICH S TEXT`, `rain SECONDS WHEN WHICH S` | a message (`where: team`), timefall |
+| `trigdel N` | trigger N (0 the last) |
+| `rule ROW ON VALUE PENALTY` | ROW 0 no_vehicles, 1 time_limit (VALUE s), 2 min_cases (VALUE), 3 no_death, 4 no_down, 5 no_caught, 6 no_fast_travel; ON 0 off, 1 warn, 2 fail, 3 penalty |
+| `dry`, `back`, `goto` | the dry run, its end, the test-mode teleport to the start (`puppet.ride goto`) |
+| `save`, `copy`, `publish` | `jobs\draft-SLUG.dsjob.json`; the `DSJ1-` string; `job-publish` with the job token |
+
+WHEN: 0 enter an area, 1 leave an area, 2 reach a checkpoint, 3 after S seconds from the start, 4 down, 5 caught;
+WHICH: the area's or checkpoint's number (0 the last placed). AT: 0 here, N at checkpoint N. Each trigger is `who:
+first`, `once: true`; ids `t1`, `t2`, ... never reused while their item exists.
+
+**The telop.** Title "Strandbox" and the page; level 0 the nine pages, level 1 a page's rows (eight shown), level 2 a
+row's number pickers (Left/Right step, PgUp/PgDn ten steps), level 3 typing a text row. Under the rows: what the page
+holds, the summary line, up to two problems and the last three edits. Drawn on the common telop at most four times a
+second; the job's caption and the debug menu yield to it. Hidden during a game event, chat typing, spectating and the
+dry run.
+
+**The dry run.** `dryRunDocument`: the draft with `team.min` 1 and `start.countdown` false, loaded into the runner in
+its first mode (refused while another job is under way). Its actions run as in a real run. When it ends, the result is
+logged (`STRANDBOX dry run finished in M:SS.s`), the job is unloaded and the editor shown again after 3 s.
+
+**Tests.** `mod/jobeditor_test.cpp` (pages and pickers post the edit lines; the line, points, areas, traps, messages,
+rules, undo; problems shown and fixed; the documents parsed back identical; the dry run's document finishes in the
+`Runner` with its MULE trap; the paste string has the same digest; HUD places), four mutants
+(`STRANDBOX_NO_CHECK`, `STRANDBOX_SAVE_INVALID`, `STRANDBOX_TRAP_ANY`, `STRANDBOX_UNDO_KEEPS`); `mod/test_strandbox_world.py`
+(the real mod in the fake world through the real `coop-world`: opened from the debug menu, keys, a line walked, two
+checkpoints, an area with a message, a MULE trap, save, copy, the dry run to the finish, publish, the server's document;
+off without `strandbox`, mutant build `MOD_MUTANT_STRANDBOX_UNGATED`); `unit.cpp` (the config; `CONFIG_STRANDBOX_DEFAULT_ON`).
+
+**Not done:** polygons and height bands, renaming checkpoints, a trigger's `who`, `every` and several actions per
+trigger, stages beyond the managed one, the arena fallback and the content catalogue in the editor; the in-game board
+page.

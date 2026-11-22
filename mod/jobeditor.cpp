@@ -1,0 +1,595 @@
+#include "jobeditor.h"
+#include <algorithm>
+#include <cmath>
+#include <sstream>
+namespace mod::jobeditor {
+namespace {
+const char* const PageNames[]={"Job","Line","Points","Areas","Traps","Triggers","Rules","Dry run","Share"};
+const char* const OnNames[]={"enter area","leave area","reach checkpoint","after seconds","porter down","caught by BTs"};
+const char* const Bosses[]={"catcher","octopus","quad","whale","titan","higgs","cliff"};
+const char* const RuleOn[]={"off","warn","fail","penalty"};
+const jobs::Rule Rules[]={jobs::Rule::NoVehicles,jobs::Rule::TimeLimit,jobs::Rule::MinCases,jobs::Rule::NoDeath,jobs::Rule::NoDown,jobs::Rule::NoCaught,jobs::Rule::NoFastTravel};
+const char* const RuleText[]={"No vehicles","Time limit (seconds)","At least N cases","No death","Never down","Not caught by BTs","No fast travel"};
+std::vector<std::string> words(const std::string& s){std::istringstream in(s);std::vector<std::string> w;for(std::string x;in>>x;)w.push_back(x);return w;}
+std::optional<int64_t> number(const std::string& s){
+    size_t at=!s.empty()&&s[0]=='-'?1:0;
+    if(s.size()<=at||s.size()>12||s.find_first_not_of("0123456789",at)!=std::string::npos)return std::nullopt;
+    return std::stoll(s);
+}
+// The words from `from` on, joined by one space (the text of a name or a message).
+std::string rest(const std::vector<std::string>& w,size_t from){std::string o;for(size_t i=from;i<w.size();++i){if(!o.empty())o+=' ';o+=w[i];}return o;}
+bool printable(const std::string& s,size_t most,bool empty){
+    if(s.size()>most||(!empty&&s.empty()))return false;
+    for(unsigned char c:s)if(c<0x20||c>=0x7f)return false;
+    return s.empty()||(s.front()!=' '&&s.back()!=' ');
+}
+std::string metres(double d){return std::to_string(long(std::lround(d)))+" m";}
+Result refuse(std::string why){Result r;r.ok=false;r.line="refused: "+std::move(why);return r;}
+Result done(std::string what,Effect e=Effect::None){Result r;r.ok=true;r.line=std::move(what);r.effect=e;return r;}
+Param num(std::string name,int64_t min,int64_t max,int64_t value,int64_t step=1){Param p;p.name=std::move(name);p.min=min;p.max=max;p.value=value;p.step=step;return p;}
+Row mkrow(std::string name,std::string verb,std::vector<Param> params={}){Row r;r.name=std::move(name);r.verb=std::move(verb);r.params=std::move(params);return r;}
+Row textRow(std::string name,std::string verb,size_t most,std::vector<Param> params={}){Row r=mkrow(std::move(name),std::move(verb),std::move(params));r.text=true;r.textMax=most;return r;}
+Row later(std::string name,std::string why){Row r;r.name=std::move(name);r.notYet=std::move(why);return r;}
+}
+const char* pageName(Page p){return PageNames[size_t(p)];}
+const char* onName(unsigned k){return k<=OnLast?OnNames[k]:"?";}
+const char* bossName(unsigned k){return k<BossKinds?Bosses[k]:"?";}
+std::string bossUnavailable(unsigned k){
+    if(k>=BossKinds)return "no such boss";
+#ifndef MUTANT_STRANDBOX_TRAP_ANY
+    if(!jobs::catcherType(Bosses[k]))return "needs the open-world spawner: only catchers start outside their story fights in this build";
+#endif
+    return {};
+}
+jobs::Rule ruleOf(unsigned r){return Rules[std::min(r,RuleRows-1)];}
+const std::vector<Unchecked>& unchecked(){
+    static const std::vector<Unchecked> u={{"vehicle kind","the riding vehicle's kind is not read"},{"cargo damage","a case's damage is not verified"},
+        {"weight","the porter's load is not read"},{"no structures","using the network's structures is not read"},{"equipment","the equipped items are not read"},
+        {"night or timefall only","the time of day is not read"}};
+    return u;
+}
+std::string slug(const std::string& name){
+    std::string o;bool dash=false;
+    for(unsigned char c:name){
+        if(c>='A'&&c<='Z')c=char(c-'A'+'a');
+        if((c>='a'&&c<='z')||(c>='0'&&c<='9')){if(dash&&!o.empty())o+='-';dash=false;o+=char(c);}
+        else dash=true;
+        if(o.size()>=40)break;}
+    return o.empty()?"job":o;
+}
+namespace {
+// A draft never published has no id of its own: its document carries the local id of its rules.
+jobs::Job identified(jobs::Job j){if(j.id.empty())j.id=jobs::localId(j);return j;}
+}
+std::vector<std::string> problems(const jobs::Job& draft){
+    const jobs::Job j=identified(draft);
+    std::vector<std::string> out;
+#ifndef MUTANT_STRANDBOX_NO_CHECK
+    for(auto& s:j.stages)if(s.objectives.empty()){out.push_back("nothing to do yet: record a line or drop a checkpoint");return out;}
+    std::string text;
+    try{text=jobs::canonical(j);}catch(const std::exception& e){out.push_back(e.what());return out;}
+    std::string why;
+    if(!jobs::parse(text,&why))out.push_back(why);
+#else
+    (void)j;
+#endif
+    return out;
+}
+
+// ---- The editor ---------------------------------------------------------------------------------------------------
+Editor::Editor(std::function<bool(const std::string&)> post):post_(std::move(post)){buildRows();}
+void Editor::buildRows(){
+    rows_.assign(PageCount,{});
+    auto when=[](){return std::vector<Param>{num("when",0,OnLast,0),num("which (0: the last placed)",0,200,0),num("after seconds",1,43200,30,10)};};
+    auto& job=rows_[size_t(Page::Job)];
+    job.push_back(textRow("Name","name",jobs::NameMax));
+    job.push_back(textRow("Description","text",jobs::TextMax));
+    job.push_back(mkrow("Modes","mode",{num("modes",0,2,0)}));
+    job.push_back(mkrow("Team size","team",{num("at least",1,jobs::TeamMax,1),num("at most",1,jobs::TeamMax,8)}));
+    job.push_back(mkrow("New job here","new"));
+    job.push_back(mkrow("Open a saved draft","open",{num("draft",1,DraftsMax,1)}));
+    job.push_back(textRow("Open a server job (type its id)","open server",12));
+    job.push_back(mkrow("Open a DSJ1 string from the clipboard","open paste"));
+    job.push_back(mkrow("Make it my own copy (fork)","fork"));
+    job.push_back(mkrow("Undo the last change","undo"));
+    job.push_back(mkrow("Close Strandbox","close"));
+    auto& line=rows_[size_t(Page::Line)];
+    line.push_back(mkrow("Start recording (walk or drive)","rec start"));
+    line.push_back(mkrow("Stop recording","rec stop"));
+    line.push_back(mkrow("Undo the last 50 m","rec undo"));
+    line.push_back(mkrow("Clear the line","line clear"));
+    line.push_back(mkrow("Corridor width (m)","width",{num("metres",route::WidthMin,route::WidthMax,10)}));
+    line.push_back(mkrow("Must follow the line","follow",{num("1 yes, 0 a guide",0,1,1)}));
+    line.push_back(mkrow("Grace outside the corridor (s)","grace",{num("seconds",0,route::GraceMax,5)}));
+    line.push_back(mkrow("Finish radius (m)","finish",{num("metres",jobs::ZoneMin,jobs::ZoneMax,10)}));
+    auto& points=rows_[size_t(Page::Points)];
+    points.push_back(mkrow("Set the start here","start",{num("radius",jobs::ZoneMin,jobs::ZoneMax,10)}));
+    points.push_back(mkrow("Drop a checkpoint here","cp",{num("radius",jobs::ZoneMin,jobs::ZoneMax,10)}));
+    points.push_back(mkrow("Move checkpoint N here","cphere",{num("checkpoint (0: nearest)",0,jobs::CheckpointsMax,0)}));
+    points.push_back(mkrow("Move checkpoint N earlier","cpmove",{num("checkpoint",1,jobs::CheckpointsMax,1)}));
+    points.push_back(mkrow("Move checkpoint N later","cplater",{num("checkpoint",1,jobs::CheckpointsMax,1)}));
+    points.push_back(mkrow("Delete checkpoint N","cpdel",{num("checkpoint (0: nearest)",0,jobs::CheckpointsMax,0)}));
+    auto& areas=rows_[size_t(Page::Areas)];
+    areas.push_back(mkrow("Circle here","area",{num("radius",2,jobs::CircleMax,20,5)}));
+    areas.push_back(mkrow("Delete area N","areadel",{num("area (0: nearest)",0,jobs::AreasMax,0)}));
+    auto& traps=rows_[size_t(Page::Traps)];
+    {auto p=when();p.insert(p.begin(),num("boss",0,BossKinds-1,0));traps.push_back(mkrow("Boss trap here","boss",p));
+     auto q=p;q.push_back(num("at checkpoint",1,jobs::CheckpointsMax,1));traps.push_back(mkrow("Boss trap at a checkpoint","boss",q));}
+    {auto p=when();p.insert(p.begin(),num("MULEs",1,jobs::MuleTrapMax,2));traps.push_back(mkrow("MULE trap here","mule",p));
+     auto q=p;q.push_back(num("at checkpoint",1,jobs::CheckpointsMax,1));traps.push_back(mkrow("MULE trap at a checkpoint","mule",q));}
+    traps.push_back(later("BT trap (a BT area)","needs the open-world spawner: no BT area can be made in this build"));
+    traps.push_back(later("Whale, titan, Higgs or Cliff boss trap","needs the open-world spawner: only catchers start outside their story fights"));
+    traps.push_back(mkrow("Delete trigger N (0: the last)","trigdel",{num("trigger",0,jobs::TriggersMax,0)}));
+    auto& trig=rows_[size_t(Page::Triggers)];
+    trig.push_back(textRow("Message","message",jobs::MessageMax,when()));
+    {auto p=when();p.insert(p.begin(),num("rain seconds",jobs::RainMin,jobs::RainMax,60,10));trig.push_back(mkrow("Timefall (rain)","rain",p));}
+    trig.push_back(mkrow("Delete trigger N (0: the last)","trigdel",{num("trigger",0,jobs::TriggersMax,0)}));
+    auto& rules=rows_[size_t(Page::Rules)];
+    for(unsigned i=0;i<RuleRows;++i){
+        std::vector<Param> p{num("on",0,3,2)};
+        if(Rules[i]==jobs::Rule::TimeLimit)p.push_back(num("seconds",1,jobs::SecondsMax,600,30));
+        else if(Rules[i]==jobs::Rule::MinCases)p.push_back(num("cases",1,jobs::CasesMax,1));
+        else p.push_back(num("-",0,0,0));
+        p.push_back(num("penalty seconds",1,jobs::PenaltyMax,30,5));
+        rules.push_back(mkrow(RuleText[i],"rule "+std::to_string(i),p));}
+    for(auto& u:unchecked())rules.push_back(later(std::string("Rule: ")+u.name,std::string("not checkable in this build: ")+u.why));
+    auto& dry=rows_[size_t(Page::DryRun)];
+    dry.push_back(mkrow("Dry run: run the draft alone now","dry"));
+    dry.push_back(mkrow("Go to the start (test mode)","goto"));
+    dry.push_back(mkrow("Stop the dry run","back"));
+    auto& share=rows_[size_t(Page::Share)];
+    share.push_back(mkrow("Save draft","save"));
+    share.push_back(mkrow("Publish to this server","publish"));
+    share.push_back(mkrow("Copy the DSJ1 string","copy"));
+}
+void Editor::note(const std::string& l){log_.push_back(l);while(log_.size()>LogKept)log_.pop_front();}
+std::string Editor::document() const {
+    try{return jobs::canonical(identified(draft_));}catch(const std::exception&){return {};}
+}
+std::string Editor::dryRunDocument() const {
+    jobs::Job j=draft_;j.id.clear();j.teamMin=1;j.teamMax=std::max(1u,j.teamMax);j.start.countdown=false;
+    try{return jobs::canonical(identified(j));}catch(const std::exception&){return {};}
+}
+void Editor::fresh(const Here& h){
+    draft_=jobs::Job();draft_.name="New job";draft_.modes={jobs::Mode::Coop};draft_.teamMin=1;draft_.teamMax=8;
+    draft_.start.at=h.at;draft_.start.radius=10;draft_.stages={jobs::Stage{"s1",false,{}}};
+    managed_=true;finishRadius_=10;recording_=false;raw_.clear();undo_.clear();dry_=false;
+}
+void Editor::remember(){undo_.push_back(draft_);while(undo_.size()>UndoMax)undo_.pop_front();}
+void Editor::changed(){
+    if(managed_){
+        jobs::Stage s;s.id=draft_.stages.empty()?"s1":draft_.stages[0].id;
+        if(!draft_.checkpoints.empty()){jobs::Objective o;o.kind=jobs::ObjectiveKind::Reach;o.order=true;o.all=false;
+            for(auto& c:draft_.checkpoints)o.checkpoints.push_back(c.id);s.objectives.push_back(o);}
+        if(draft_.line){jobs::Objective o;o.kind=jobs::ObjectiveKind::Follow;s.objectives.push_back(o);}
+        draft_.stages={s};
+        if(draft_.line&&!draft_.line->decoded.empty())draft_.finish=jobs::Zone{draft_.line->decoded.back(),finishRadius_};
+        else draft_.finish.reset();}
+    errors_=problems(draft_);
+    // A draft never published keeps no id: the local id follows the rules (localId), as the parser gives it.
+    ++edits_;
+}
+std::string Editor::nextId(char prefix) const {
+    for(unsigned n=1;;++n){const std::string id=std::string(1,prefix)+std::to_string(n);bool used=id=="start"||id=="finish";
+        for(auto& c:draft_.checkpoints)used|=c.id==id;
+        for(auto& a:draft_.areas)used|=a.id==id;
+        for(auto& s:draft_.stages)used|=s.id==id;
+        for(auto& t:draft_.triggers)used|=t.id==id;
+        if(!used)return id;}
+}
+std::optional<size_t> Editor::nearestCheckpoint(const Here& h) const {
+    if(!h.known||draft_.checkpoints.empty())return std::nullopt;
+    size_t best=0;for(size_t i=1;i<draft_.checkpoints.size();++i)if(route::ground(draft_.checkpoints[i].at,h.at)<route::ground(draft_.checkpoints[best].at,h.at))best=i;
+    return best;
+}
+std::optional<size_t> Editor::nearestArea(const Here& h) const {
+    if(!h.known||draft_.areas.empty())return std::nullopt;
+    auto centre=[&](const jobs::Area& a){if(a.circle)return a.at;jobs::Point p;for(auto& c:a.corners){p.x+=c[0];p.z+=c[1];}p.x/=double(a.corners.size());p.z/=double(a.corners.size());return p;};
+    size_t best=0;for(size_t i=1;i<draft_.areas.size();++i)if(route::ground(centre(draft_.areas[i]),h.at)<route::ground(centre(draft_.areas[best]),h.at))best=i;
+    return best;
+}
+void Editor::setLine(const std::vector<jobs::Point>& points){
+    jobs::Line l;if(draft_.line){l.width=draft_.line->width;l.mustFollow=draft_.line->mustFollow;l.grace=draft_.line->grace;}
+    route::Route r;r.name="Job";r.points=route::fit(points);
+    l.points=route::encode(r);   // throws with route::invalid's reason
+    auto d=route::decode(l.points);if(!d)throw std::invalid_argument("the line could not be read back");
+    l.decoded=d->points;draft_.line=l;
+    if(managed_)draft_.start.at=l.decoded.front();
+}
+double Editor::recorded() const {double m=0;for(size_t i=1;i<raw_.size();++i)m+=route::ground(raw_[i-1],raw_[i]);return m;}
+void Editor::sample(const Here& h,uint64_t ms){
+    if(!recording_||!h.known)return;
+    if(!raw_.empty()&&(ms<rawAt_+route::Recorder::MinGapMs||route::ground(raw_.back(),h.at)<route::Recorder::Step))return;
+    if(raw_.size()>=route::Recorder::Samples)return;
+    raw_.push_back(h.at);rawAt_=ms;
+}
+std::string Editor::stopRecording(){
+    recording_=false;
+    if(raw_.size()<2){raw_.clear();return "the line is too short: nothing recorded";}
+    remember();
+    try{setLine(raw_);}catch(const std::exception& e){undo_.pop_back();raw_.clear();return std::string("the line was not kept: ")+e.what();}
+    raw_.clear();changed();
+    return "line recorded: "+metres(route::length(draft_.line->decoded))+", "+std::to_string(draft_.line->decoded.size())+" points";
+}
+bool Editor::when(jobs::Trigger& t,int64_t on,int64_t which,int64_t seconds,std::string& why) const {
+    if(on<0||on>int64_t(OnLast)){why="the condition is 0 to 5";return false;}
+    switch(On(on)){
+    case On::Enter:case On::Leave:{
+        if(draft_.areas.empty()){why="place an area first (Areas)";return false;}
+        if(which<0||which>int64_t(draft_.areas.size())){why="there is no area "+std::to_string(which);return false;}
+        t.when.kind=On(on)==On::Enter?jobs::WhenKind::Enter:jobs::WhenKind::Leave;t.when.ref=draft_.areas[which?size_t(which-1):draft_.areas.size()-1].id;return true;}
+    case On::Checkpoint:{
+        if(draft_.checkpoints.empty()){why="drop a checkpoint first (Points)";return false;}
+        if(which<0||which>int64_t(draft_.checkpoints.size())){why="there is no checkpoint "+std::to_string(which);return false;}
+        t.when.kind=jobs::WhenKind::Checkpoint;t.when.ref=draft_.checkpoints[which?size_t(which-1):draft_.checkpoints.size()-1].id;return true;}
+    case On::After:
+        if(seconds<1||seconds>int64_t(jobs::SecondsMax)){why="after 1 to 43200 seconds";return false;}
+        t.when.kind=jobs::WhenKind::After;t.when.seconds=unsigned(seconds);return true;
+    case On::Down:t.when.kind=jobs::WhenKind::Down;return true;
+    case On::Caught:t.when.kind=jobs::WhenKind::Caught;return true;}
+    return false;
+}
+Result Editor::trigger(jobs::Trigger t,const std::vector<std::string>& w,size_t at,const Here&){
+    // w[at..at+2]: when, which, seconds
+    if(w.size()<at+3)return refuse("the condition needs when, which and seconds");
+    auto on=number(w[at]),which=number(w[at+1]),sec=number(w[at+2]);
+    if(!on||!which||!sec)return refuse("the condition's numbers");
+    std::string why;if(!when(t,*on,*which,*sec,why))return refuse(why);
+    if(draft_.triggers.size()>=jobs::TriggersMax)return refuse("at most 64 triggers");
+    remember();t.id=nextId('t');t.who=jobs::Who::First;t.once=true;draft_.triggers.push_back(t);changed();
+    std::string cond=t.when.kind==jobs::WhenKind::After?"after "+std::to_string(t.when.seconds)+" s":std::string(onName(unsigned(*on)))+(t.when.ref.empty()?"":" "+t.when.ref);
+    return done(t.id+": "+cond+" -> "+jobs::actionName(t.actions.front().kind));
+}
+Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
+    (void)now;
+    auto w=words(text);
+    auto result=[&](Result r){if(r.ok)note(r.line);else{++refused_;note(r.line);}return r;};
+    if(w.empty())return result(refuse("an empty edit"));
+    const std::string& v=w[0];
+    auto n=[&](size_t i)->std::optional<int64_t>{return i<w.size()?number(w[i]):std::nullopt;};
+    // Opening a draft works with none open.
+    if(v=="new"){
+        if(!h.known)return result(refuse("your place is not known"));
+        fresh(h);active_=true;shown_=true;level_=0;page_=0;row_=0;changed();edits_=0;
+        return result(done("new job: start here; record a line (Line) or drop checkpoints (Points)",Effect::Show));}
+    if(v=="open"){
+        if(w.size()<2)return result(refuse("open what: a draft's name, server ID, paste or a DSJ1 string"));
+        if(w[1]=="paste")return result(done("reading the clipboard",Effect::OpenPaste));
+        if(w[1]=="last"){if(draft_.name.empty())return result(refuse("no draft yet: start a new job"));active_=true;shown_=true;return result(done("back to "+draft_.name,Effect::Show));}
+        if(w[1]=="server"){if(w.size()!=3)return result(refuse("open server ID"));Result r=done("asking the server for "+w[2],Effect::OpenServer);r.text=w[2];return result(r);}
+        if(w[1].rfind("DSJ1-",0)==0||w[1].rfind("dsj1-",0)==0||w[1].rfind("DSR1-",0)==0){std::string why;
+            if(!load(rest(w,1),&why))return result(refuse(why));return result(done("opened "+draft_.name,Effect::Show));}
+        const std::string& name=w[1];
+        if(w.size()!=2||name.size()>48||name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-")!=std::string::npos)return result(refuse("a draft's name is a-z, 0-9, _ and -"));
+        Result r=done("opening jobs/"+name+".dsjob.json",Effect::OpenFile);r.file=name;return result(r);}
+    if(!active_)return result(refuse("no draft open: start a new job (edit new)"));
+    if(v=="show"){shown_=true;return result(done("shown",Effect::Show));}
+    if(v=="hide"){hide();return result(done("hidden (F7 shows it again)",Effect::Hide));}
+    if(v=="close"){if(recording_)stopRecording();active_=false;shown_=false;level_=0;return result(done("Strandbox closed; the draft stays until the game ends",Effect::Close));}
+    if(v=="undo"){
+        if(undo_.empty())return result(refuse("nothing to undo"));
+        draft_=undo_.back();undo_.pop_back();
+#ifndef MUTANT_STRANDBOX_UNDO_KEEPS
+        changed();
+#endif
+        return result(done("undone"));}
+    if(dry_&&v!="back")return result(refuse("a dry run is under way: stop it first (Dry run)"));
+    // ---- Job ----
+    if(v=="name"||v=="text"){
+        const std::string t=rest(w,1);const bool name=v=="name";
+        if(!printable(t,name?jobs::NameMax:jobs::TextMax,!name))return result(refuse(name?"a name is 1 to 48 printable characters":"a description is at most 280 printable characters"));
+        remember();(name?draft_.name:draft_.text)=t;changed();return result(done(std::string(name?"name: ":"description: ")+t));}
+    if(v=="mode"){auto m=n(1);if(!m||*m<0||*m>2)return result(refuse("mode 0 convoy, 1 race, 2 both"));
+        remember();draft_.modes=*m==0?std::vector<jobs::Mode>{jobs::Mode::Coop}:*m==1?std::vector<jobs::Mode>{jobs::Mode::Race}:std::vector<jobs::Mode>{jobs::Mode::Coop,jobs::Mode::Race};
+        changed();return result(done(*m==0?"convoy":*m==1?"race":"convoy and race"));}
+    if(v=="team"){auto a=n(1),b=n(2);if(!a||!b||*a<1||*b<*a||*b>int64_t(jobs::TeamMax))return result(refuse("team: at least 1, at most 32, at most not below at least"));
+        remember();draft_.teamMin=unsigned(*a);draft_.teamMax=unsigned(*b);changed();return result(done("team "+std::to_string(*a)+" to "+std::to_string(*b)));}
+    if(v=="fork"){
+        if(draft_.id.empty()||draft_.id.rfind("local-",0)==0)return result(refuse("this draft is already your own"));
+        remember();
+        if(draft_.author){jobs::Fork f;f.id=draft_.id;f.version=draft_.version;f.author=*draft_.author;draft_.forkedFrom=f;}
+        draft_.id.clear();draft_.version=1;draft_.author.reset();changed();return result(done("your own copy: publishing makes a new job"));}
+    // ---- Line ----
+    if(v=="rec"){
+        const std::string what=w.size()>1?w[1]:"";
+        if(what=="start"){if(recording_)return result(refuse("already recording"));
+            if(!h.known)return result(refuse("your place is not known"));
+            raw_.clear();if(draft_.line)raw_=draft_.line->decoded;
+            recording_=true;rawAt_=0;sample(h,now);
+            return result(done(draft_.line?"recording: the line goes on from its end":"recording: walk or drive the line, then stop"));}
+        if(what=="stop"){if(!recording_)return result(refuse("not recording"));sample(h,now+route::Recorder::MinGapMs);
+            auto l=stopRecording();return result(draft_.line&&l.rfind("line recorded",0)==0?done(l):refuse(l));}
+        if(what=="undo"){
+            std::vector<jobs::Point>* p=recording_?&raw_:(draft_.line?&draft_.line->decoded:nullptr);
+            if(!p||p->size()<2)return result(refuse("no line to undo"));
+            // The line cut UndoLineMetres short of its end (on the ground), the last point placed on the cut.
+            const double total=route::length(*p),keep=total-UndoLineMetres;std::vector<jobs::Point> pts;double cut=std::min(total,UndoLineMetres);
+            if(keep>0){pts.push_back(p->front());double along=0;
+                for(size_t i=1;i<p->size();++i){const double d=route::ground((*p)[i-1],(*p)[i]);
+                    if(along+d>=keep){const double f=d>0?(keep-along)/d:0;const auto& a=(*p)[i-1];const auto& b=(*p)[i];
+                        pts.push_back({a.x+(b.x-a.x)*f,a.y+(b.y-a.y)*f,a.z+(b.z-a.z)*f});break;}
+                    along+=d;pts.push_back((*p)[i]);}}
+            if(recording_){raw_=pts;return result(done("the last "+metres(cut)+" taken off; still recording"));}
+            remember();
+            if(pts.size()<2)draft_.line.reset();
+            else try{setLine(pts);}catch(const std::exception& e){undo_.pop_back();return result(refuse(e.what()));}
+            changed();return result(done("the last "+metres(cut)+" of the line taken off"));}
+        return result(refuse("rec start, stop or undo"));}
+    if(v=="line"){if(w.size()!=2||w[1]!="clear")return result(refuse("line clear"));
+        if(!draft_.line&&!recording_)return result(refuse("no line"));
+        recording_=false;raw_.clear();remember();draft_.line.reset();changed();return result(done("line cleared"));}
+    if(v=="width"||v=="grace"||v=="follow"){
+        if(!draft_.line)return result(refuse("record a line first"));
+        auto x=n(1);const int64_t lo=v=="width"?route::WidthMin:0,hi=v=="width"?route::WidthMax:v=="grace"?route::GraceMax:1;
+        if(!x||*x<lo||*x>hi)return result(refuse(v+" is "+std::to_string(lo)+" to "+std::to_string(hi)));
+        remember();
+        if(v=="width")draft_.line->width=unsigned(*x);else if(v=="grace")draft_.line->grace=unsigned(*x);else draft_.line->mustFollow=*x!=0;
+        // A corridor rule needs a line to follow.
+        if(!draft_.line->mustFollow)draft_.restrictions.erase(std::remove_if(draft_.restrictions.begin(),draft_.restrictions.end(),[](const jobs::Restriction& r){return r.rule==jobs::Rule::Corridor;}),draft_.restrictions.end());
+        changed();return result(done(v=="follow"?(*x?"the line must be followed":"the line is a guide"):v+" "+std::to_string(*x)));}
+    if(v=="finish"){auto x=n(1);if(!x||*x<int64_t(jobs::ZoneMin)||*x>int64_t(jobs::ZoneMax))return result(refuse("the finish radius is 2 to 50 m"));
+        remember();finishRadius_=unsigned(*x);if(draft_.finish)draft_.finish->radius=finishRadius_;changed();return result(done("finish radius "+std::to_string(*x)+" m"));}
+    // ---- Points ----
+    if(v=="start"||v=="cp"){
+        auto r=n(1);if(!r||*r<int64_t(jobs::ZoneMin)||*r>int64_t(jobs::ZoneMax))return result(refuse("a radius is 2 to 50 m"));
+        if(!h.known)return result(refuse("your place is not known"));
+        if(v=="start"){remember();draft_.start.at=h.at;draft_.start.radius=unsigned(*r);changed();return result(done("start here, "+std::to_string(*r)+" m"));}
+        if(draft_.checkpoints.size()>=jobs::CheckpointsMax)return result(refuse("at most 200 checkpoints"));
+        remember();jobs::Checkpoint c;c.id=nextId('c');c.at=h.at;c.radius=unsigned(*r);c.name="CP "+std::to_string(draft_.checkpoints.size()+1);
+        draft_.checkpoints.push_back(c);changed();
+        return result(done("checkpoint "+std::to_string(draft_.checkpoints.size())+" ("+c.id+") here, "+std::to_string(*r)+" m"+(managed_?"":"; not in the stages (this job's stages are its own)")));}
+    if(v=="cphere"||v=="cpdel"){
+        auto x=n(1);if(!x||*x<0)return result(refuse("which checkpoint"));
+        std::optional<size_t> i=*x?std::optional<size_t>(size_t(*x-1)):nearestCheckpoint(h);
+        if(!i||*i>=draft_.checkpoints.size())return result(refuse("there is no such checkpoint"));
+        if(v=="cphere"&&!h.known)return result(refuse("your place is not known"));
+        remember();const std::string id=draft_.checkpoints[*i].id;
+        if(v=="cphere"){draft_.checkpoints[*i].at=h.at;changed();return result(done("checkpoint "+std::to_string(*i+1)+" ("+id+") moved here"));}
+        draft_.checkpoints.erase(draft_.checkpoints.begin()+long(*i));changed();
+        return result(done("checkpoint "+std::to_string(*i+1)+" ("+id+") deleted"));}
+    if(v=="cpmove"||v=="cplater"){
+        auto x=n(1);if(!x||*x<1||size_t(*x)>draft_.checkpoints.size())return result(refuse("there is no such checkpoint"));
+        const size_t i=size_t(*x-1);const bool later=v=="cplater"||(n(2)&&*n(2)>0);
+        if(later?i+1>=draft_.checkpoints.size():i==0)return result(refuse(later?"it is already the last":"it is already the first"));
+        remember();std::swap(draft_.checkpoints[i],draft_.checkpoints[later?i+1:i-1]);changed();
+        return result(done("checkpoint "+std::to_string(*x)+" is now "+std::to_string(later?*x+1:*x-1)));}
+    // ---- Areas ----
+    if(v=="area"){auto r=n(1);if(!r||*r<2||*r>int64_t(jobs::CircleMax))return result(refuse("a circle's radius is 2 to 500 m"));
+        if(!h.known)return result(refuse("your place is not known"));
+        if(draft_.areas.size()>=jobs::AreasMax)return result(refuse("at most 64 areas"));
+        remember();jobs::Area a;a.id=nextId('a');a.circle=true;a.at=h.at;a.radius=unsigned(*r);draft_.areas.push_back(a);changed();
+        return result(done("area "+std::to_string(draft_.areas.size())+" ("+a.id+") here, "+std::to_string(*r)+" m"));}
+    if(v=="areadel"){auto x=n(1);if(!x||*x<0)return result(refuse("which area"));
+        std::optional<size_t> i=*x?std::optional<size_t>(size_t(*x-1)):nearestArea(h);
+        if(!i||*i>=draft_.areas.size())return result(refuse("there is no such area"));
+        remember();const std::string id=draft_.areas[*i].id;draft_.areas.erase(draft_.areas.begin()+long(*i));changed();
+        return result(done("area "+id+" deleted"));}
+    // ---- Traps and triggers ----
+    if(v=="boss"||v=="mule"){
+        // boss KIND WHEN WHICH SECONDS [AT]; mule COUNT WHEN WHICH SECONDS [AT]. AT: 0 here, N checkpoint N.
+        auto k=n(1);if(!k)return result(refuse(v=="boss"?"which boss":"how many MULEs"));
+        jobs::Action a;
+        if(v=="boss"){if(*k<0||*k>=int64_t(BossKinds))return result(refuse("the boss is 0 to 6"));
+            if(auto no=bossUnavailable(unsigned(*k));!no.empty())return result(refuse(std::string(bossName(unsigned(*k)))+" boss trap: "+no));
+            a.kind=jobs::ActionKind::BossTrap;a.boss=bossName(unsigned(*k));}
+        else{if(*k<1||*k>int64_t(jobs::MuleTrapMax))return result(refuse("a MULE trap has 1 to 8 MULEs"));a.kind=jobs::ActionKind::MuleTrap;a.count=unsigned(*k);}
+        const int64_t at=n(5).value_or(0);
+        if(at==0){if(!h.known)return result(refuse("your place is not known"));a.at=h.at;}
+        else if(at>0&&size_t(at)<=draft_.checkpoints.size())a.at=draft_.checkpoints[size_t(at-1)].at;
+        else return result(refuse("there is no checkpoint "+std::to_string(at)));
+        a.where=jobs::Where::Self;
+        jobs::Trigger t;t.actions.push_back(a);return result(trigger(t,w,2,h));}
+    if(v=="message"){
+        if(w.size()<5)return result(refuse("message WHEN WHICH SECONDS TEXT"));
+        const std::string t=rest(w,4);if(!printable(t,jobs::MessageMax,false))return result(refuse("a message is 1 to 120 printable characters"));
+        jobs::Action a;a.kind=jobs::ActionKind::Message;a.text=t;a.where=jobs::Where::Team;
+        jobs::Trigger g;g.actions.push_back(a);return result(trigger(g,w,1,h));}
+    if(v=="rain"){auto s=n(1);if(!s||*s<int64_t(jobs::RainMin)||*s>int64_t(jobs::RainMax))return result(refuse("timefall lasts 10 to 600 s"));
+        jobs::Action a;a.kind=jobs::ActionKind::Rain;a.seconds=unsigned(*s);a.where=jobs::Where::Team;
+        jobs::Trigger g;g.actions.push_back(a);return result(trigger(g,w,2,h));}
+    if(v=="trigdel"){auto x=n(1);if(!x||*x<0||size_t(*x)>draft_.triggers.size()||draft_.triggers.empty())return result(refuse("there is no such trigger"));
+        const size_t i=*x?size_t(*x-1):draft_.triggers.size()-1;remember();const std::string id=draft_.triggers[i].id;
+        draft_.triggers.erase(draft_.triggers.begin()+long(i));changed();return result(done("trigger "+id+" deleted"));}
+    // ---- Rules ----
+    if(v=="rule"){
+        // rule ROW ON VALUE PENALTY: ON 0 off, 1 warn, 2 fail, 3 penalty
+        auto r=n(1),on=n(2);if(!r||*r<0||*r>=int64_t(RuleRows)||!on||*on<0||*on>3)return result(refuse("rule ROW (0..6) ON (0 off, 1 warn, 2 fail, 3 penalty)"));
+        const jobs::Rule rule=Rules[*r];
+        jobs::Restriction x;x.rule=rule;
+        if(rule==jobs::Rule::TimeLimit){auto s=n(3);if(*on&&(!s||*s<1||*s>int64_t(jobs::SecondsMax)))return result(refuse("a time limit is 1 to 43200 s"));x.seconds=s?unsigned(*s):0;}
+        if(rule==jobs::Rule::MinCases){auto c=n(3);if(*on&&(!c||*c<1||*c>int64_t(jobs::CasesMax)))return result(refuse("at least 1 to 40 cases"));x.cases=c?unsigned(*c):0;}
+        if(*on==3){auto p=n(4);if(!p||*p<1||*p>int64_t(jobs::PenaltyMax))return result(refuse("a penalty is 1 to 3600 s"));x.penalty=unsigned(*p);}
+        remember();
+        draft_.restrictions.erase(std::remove_if(draft_.restrictions.begin(),draft_.restrictions.end(),[&](const jobs::Restriction& o){return o.rule==rule;}),draft_.restrictions.end());
+        if(*on){x.on=jobs::On(*on-1);draft_.restrictions.push_back(x);}
+        changed();return result(done(std::string(jobs::ruleName(rule))+": "+RuleOn[*on]));}
+    // ---- Dry run, share ----
+    if(v=="dry"){
+        if(recording_)return result(refuse("stop recording first"));
+        if(!valid())return result(refuse("the draft has problems: "+errors_.front()));
+        const std::string d=dryRunDocument();if(d.empty())return result(refuse("the draft could not be written"));
+        dry_=true;hide();Result r=done("dry run: leave the start zone to begin",Effect::DryRun);r.text=d;return result(r);}
+    if(v=="back"){if(!dry_)return result(refuse("no dry run"));dry_=false;shown_=true;return result(done("dry run stopped",Effect::Back));}
+    if(v=="goto"){Result r=done("to the start",Effect::Goto);return result(r);}
+    if(v=="save"||v=="publish"||v=="copy"){
+#ifndef MUTANT_STRANDBOX_SAVE_INVALID
+        if(!valid())return result(refuse("the draft has problems: "+errors_.front()));
+#endif
+        if(recording_)return result(refuse("stop recording first"));
+        Result r;r.ok=true;
+        if(v=="copy"){r.text=jobs::encodePaste(identified(draft_));r.effect=Effect::Copy;r.file="draft-"+slug(draft_.name)+".dsj1.txt";r.line="DSJ1 string copied ("+std::to_string(r.text.size())+" characters)";}
+        else{r.text=document();r.file="draft-"+slug(draft_.name);r.effect=v=="save"?Effect::Save:Effect::Publish;r.line=v=="save"?"saved: jobs/"+r.file+".dsjob.json":"publishing "+draft_.name;}
+        return result(r);}
+    return result(refuse("unknown edit \""+v+"\""));
+}
+bool Editor::load(const std::string& text,std::string* why){
+    std::string t;for(char c:text)if(c!='\n'&&c!='\r')t+=c;
+    std::optional<jobs::Job> j;std::string w;
+    if(t.rfind("DSJ1-",0)==0||t.rfind("dsj1-",0)==0)j=jobs::decodePaste(t,&w);
+    else if(t.rfind("DSR1-",0)==0||t.rfind("dsr1-",0)==0)j=jobs::importRoute(t,&w);
+    else j=jobs::parse(text,&w);
+    if(!j){if(why)*why=w;return false;}
+    if(recording_){recording_=false;raw_.clear();}
+    draft_=*j;undo_.clear();dry_=false;
+    if(draft_.id.rfind("local-",0)==0)draft_.id.clear();
+    // Managed: one stage of the editor's own shape (reach every checkpoint in order, follow the line).
+    managed_=draft_.stages.size()==1;
+    if(managed_)for(auto& o:draft_.stages[0].objectives)managed_&=(o.kind==jobs::ObjectiveKind::Reach&&o.order&&!o.all)||o.kind==jobs::ObjectiveKind::Follow;
+    if(managed_&&draft_.finish)finishRadius_=draft_.finish->radius;
+    active_=true;shown_=true;level_=0;page_=0;row_=0;changed();edits_=0;
+    return true;
+}
+void Editor::published(const std::string& id,unsigned version){
+    if(!active_)return;
+    draft_.id=id;draft_.version=version;note("published as "+id+" v"+std::to_string(version));
+}
+void Editor::dryRunOver(const std::string& line){dry_=false;if(active_)shown_=true;level_=std::min(level_,1u);note("dry run: "+line);}
+// ---- The telop ----------------------------------------------------------------------------------------------------
+std::string Editor::rowLine(size_t page,size_t r) const {
+    if(page>=rows_.size()||r>=rows_[page].size())return {};
+    const Row& x=rows_[page][r];if(!x.notYet.empty())return {};
+    std::string l="edit "+x.verb;
+    if(x.verb=="open"&&x.params.size()==1){const int64_t i=x.params[0].value;
+        if(i<1||size_t(i)>drafts_.size())return {};return l+" "+drafts_[size_t(i-1)];}
+    if(x.verb.rfind("rule ",0)==0){   // the value slot is unused for most rules
+        for(auto& p:x.params)l+=" "+std::to_string(p.value);return l;}
+    // A trap "here" puts AT 0 last; "at a checkpoint" has it as its last picker.
+    for(auto& p:x.params)l+=" "+std::to_string(std::clamp(p.value,p.min,p.max));
+    if((x.verb=="boss"||x.verb=="mule")&&x.params.size()==4)l+=" 0";
+    return l;
+}
+void Editor::post(size_t page,size_t r){
+    std::string l=rowLine(page,r);
+    if(l.empty()){++refused_;note("refused: "+(rows_[page][r].notYet.empty()?std::string("these values make no edit"):rows_[page][r].notYet));return;}
+    if(rows_[page][r].text){if(typed_.empty()){note("refused: type the text first");++refused_;return;}l+=" "+typed_;}
+    if(!post_||!post_(l)){++refused_;note("refused: the command queue is full");}
+}
+void Editor::key(Key k,const Here& h,uint64_t now){
+    (void)h;(void)now;
+    if(!shown_)return;
+    auto& rows=rows_[page_];
+    auto wrap=[](size_t& at,size_t n,long d){if(!n)return;at=size_t((long(at)+d%long(n)+long(n))%long(n));};
+    if(level_==0){
+        if(k==Key::Up)wrap(page_,PageCount,-1);
+        else if(k==Key::Down)wrap(page_,PageCount,1);
+        else if(k==Key::Right||k==Key::Enter){level_=1;row_=0;}
+        else if(k==Key::Back||k==Key::Left)hide();
+        return;}
+    if(level_==1){
+        if(k==Key::Up)wrap(row_,rows.size(),-1);
+        else if(k==Key::Down)wrap(row_,rows.size(),1);
+        else if(k==Key::PageUp)row_=row_>=RowsShown?row_-RowsShown:0;
+        else if(k==Key::PageDown)row_=rows.empty()?0:std::min(rows.size()-1,row_+RowsShown);
+        else if(k==Key::Back||k==Key::Left)level_=0;
+        else if((k==Key::Enter||k==Key::Right)&&row_<rows.size()){
+            const Row& x=rows[row_];
+            if(!x.notYet.empty()){++refused_;note("not available: "+x.notYet);return;}
+            if(!x.params.empty()){level_=2;param_=0;}
+            else if(x.text){level_=3;typed_.clear();}
+            else post(page_,row_);}
+        return;}
+    if(row_>=rows.size()){level_=1;return;}
+    Row& x=rows[row_];
+    if(level_==3){
+        if(k==Key::Enter){post(page_,row_);typed_.clear();level_=1;}
+        else if(k==Key::Back)level_=1;
+        else if(k==Key::Erase&&!typed_.empty())typed_.pop_back();
+        return;}
+    if(x.params.empty()){level_=1;return;}
+    if(param_>=x.params.size())param_=0;
+    Param& p=x.params[param_];
+    if(k==Key::Up)wrap(param_,x.params.size(),-1);
+    else if(k==Key::Down)wrap(param_,x.params.size(),1);
+    else if(k==Key::Left||k==Key::Right||k==Key::PageUp||k==Key::PageDown){
+        const int64_t step=(k==Key::PageUp||k==Key::PageDown?10:1)*p.step,sign=(k==Key::Left||k==Key::PageUp)?-1:1;
+        p.value=std::clamp<int64_t>(p.value+sign*step,p.min,p.max);}
+    else if(k==Key::Back)level_=1;
+    else if(k==Key::Enter){if(x.text){level_=3;typed_.clear();}else{post(page_,row_);level_=1;}}
+}
+void Editor::type(char c){
+    if(level_!=3||!shown_||page_>=rows_.size()||row_>=rows_[page_].size())return;
+    if(static_cast<unsigned char>(c)<0x20||static_cast<unsigned char>(c)>=0x7f)return;
+    if(typed_.size()<rows_[page_][row_].textMax)typed_+=c;
+}
+std::string Editor::title() const {
+    std::string t="Strandbox";
+    if(level_>0)t+=std::string(": ")+PageNames[page_];
+    return t;
+}
+std::string Editor::status() const {
+    const auto& j=draft_;std::string s=j.name+" | ";
+    s+=j.has(jobs::Mode::Coop)&&j.has(jobs::Mode::Race)?"convoy, race":j.has(jobs::Mode::Coop)?"convoy":"race";
+    s+=" "+std::to_string(j.teamMin)+"-"+std::to_string(j.teamMax);
+    s+=" | "+std::to_string(j.checkpoints.size())+" cp, "+std::to_string(j.areas.size())+" areas, "+std::to_string(j.triggers.size())+" triggers";
+    if(recording_)s+=" | recording "+metres(recorded());
+    else if(j.line)s+=" | line "+metres(route::length(j.line->decoded));
+    s+=std::string(" | tier ")+jobs::tierName(jobs::tier(j));
+    if(!managed_)s+=" | its own stages";
+    return s;
+}
+std::string Editor::body(const Here& h) const {
+    std::string b;
+    auto away=[&](const jobs::Point& p){return h.known?" "+metres(route::ground(p,h.at)):std::string();};
+    if(level_==0){
+        for(size_t i=0;i<PageCount;++i){b+=i==page_?"> ":"   ";b+=PageNames[i];b+="\n";}
+        b+="Enter: open   Esc: hide (F7 shows it again)\n";
+    }else{
+        const auto& rows=rows_[page_];
+        const size_t first=row_>=RowsShown?row_-row_%RowsShown:0;
+        for(size_t i=first;i<rows.size()&&i<first+RowsShown;++i){
+            const Row& x=rows[i];b+=i==row_?"> ":"   ";b+=x.name;
+            if(!x.notYet.empty())b+="  (not available)";
+            if(x.verb=="name")b+=": "+draft_.name;
+            b+="\n";
+            if(i==row_&&level_>=2)for(size_t k=0;k<x.params.size();++k){const Param& p=x.params[k];
+                if(p.max==p.min&&p.max==0)continue;
+                b+=k==param_&&level_==2?"      > ":"        ";b+=p.name+": < "+std::to_string(p.value)+" >";
+                if(p.name=="boss"){b+=std::string(" ")+bossName(unsigned(p.value));if(!bossUnavailable(unsigned(p.value)).empty())b+=" (not available)";}
+                else if(p.name=="when")b+=std::string(" ")+onName(unsigned(p.value));
+                else if(p.name=="on")b+=std::string(" ")+RuleOn[std::clamp<int64_t>(p.value,0,3)];
+                else if(p.name=="modes")b+=p.value==0?" convoy":p.value==1?" race":" both";
+                else if(p.name=="draft")b+=p.value>=1&&size_t(p.value)<=drafts_.size()?" "+drafts_[size_t(p.value-1)]:" (none saved)";
+                b+="\n";}
+            if(i==row_&&level_==3)b+="      text: "+typed_+"_\n";}
+        // What the page holds.
+        const auto& j=draft_;
+        switch(Page(page_)){
+        case Page::Job:b+="id "+(j.id.empty()?std::string("not published"):j.id+" v"+std::to_string(j.version))+(j.text.empty()?"":" | "+j.text.substr(0,60))+"\n";break;
+        case Page::Line:
+            if(recording_)b+="Recording: "+metres(recorded())+", "+std::to_string(raw_.size())+" samples\n";
+            else if(j.line)b+="Line "+metres(route::length(j.line->decoded))+", "+std::to_string(j.line->decoded.size())+" points, "+std::to_string(j.line->width)+" m wide, "+(j.line->mustFollow?"must follow":"a guide")+", grace "+std::to_string(j.line->grace)+" s\n";
+            else b+="No line yet\n";
+            break;
+        case Page::Points:{b+="Start r"+std::to_string(j.start.radius)+away(j.start.at);
+            for(size_t i=0;i<j.checkpoints.size()&&i<3;++i)b+=" | "+std::to_string(i+1)+" "+j.checkpoints[i].name+away(j.checkpoints[i].at);
+            if(j.checkpoints.size()>3)b+=" | ...";b+="\n";break;}
+        case Page::Areas:{b+=std::to_string(j.areas.size())+" areas";for(size_t i=0;i<j.areas.size()&&i<3;++i)b+=" | "+std::to_string(i+1)+" "+j.areas[i].id+" r"+std::to_string(j.areas[i].radius)+away(j.areas[i].at);b+="\n";break;}
+        case Page::Traps:case Page::Triggers:{
+            b+=std::to_string(j.triggers.size())+" triggers";
+            for(size_t i=j.triggers.size()>3?j.triggers.size()-3:0;i<j.triggers.size();++i){auto& t=j.triggers[i];b+=" | "+t.id+" "+(t.when.ref.empty()?"":t.when.ref+" ")+jobs::actionName(t.actions.front().kind);}
+            b+="\n";break;}
+        case Page::Rules:{std::string r;for(auto& x:j.restrictions){if(!r.empty())r+=", ";r+=std::string(jobs::ruleName(x.rule))+" "+RuleOn[size_t(x.on)+1];}
+            b+=(r.empty()?std::string("No rules"):r)+"\n";break;}
+        case Page::DryRun:b+=dry_?"A dry run is under way\n":"Runs the draft alone; leave the start zone to begin\n";break;
+        case Page::Share:b+=std::string(valid()?"Ready to save, copy and publish":"Fix the problems below first")+"\n";break;}
+    }
+    b+=status()+"\n";
+    for(size_t i=0;i<errors_.size()&&i<ErrorsShown;++i)b+="! "+errors_[i]+"\n";
+    const size_t n=std::min(LogShown,log_.size());
+    for(size_t i=log_.size()-n;i<log_.size();++i)b+=log_[i]+"\n";
+    while(!b.empty()&&b.back()=='\n')b.pop_back();
+    return b;
+}
+std::vector<Mark> Editor::marks(const Here& h) const {
+    std::vector<Mark> v;if(!active_)return v;
+    v.push_back({draft_.start.at,"Start"});
+    if(draft_.finish)v.push_back({draft_.finish->at,"Finish"});
+    for(auto& c:draft_.checkpoints)v.push_back({c.at,c.name.empty()?c.id:c.name});
+    for(auto& a:draft_.areas)if(a.circle)v.push_back({a.at,"Area "+a.id});
+    for(auto& t:draft_.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::BossTrap||a.kind==jobs::ActionKind::MuleTrap)v.push_back({a.at,"Trap "+t.id});
+    if(recording_&&!raw_.empty())v.push_back({raw_.back(),"Recording"});
+    if(h.known)std::stable_sort(v.begin(),v.end(),[&](const Mark& a,const Mark& b){return route::ground(a.at,h.at)<route::ground(b.at,h.at);});
+    if(v.size()>MarksMax)v.resize(MarksMax);
+    return v;
+}
+}

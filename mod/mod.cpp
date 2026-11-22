@@ -137,6 +137,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "route.h"
 #include "jobrunner.h"
 #include "jobclient.h"
+#include "jobeditor.h"
 #include "../world/json.h"
 #include "testmode.h"
 #include "../core/relay.h"
@@ -3066,7 +3067,8 @@ struct Runtime final:ds::Transport {
         const bool startKey=config.routeTogether&&routeRun&&crowd&&!routeRecorder.on();
         if(startKey&&config.routeRecordKey&&routeEdge.pressed(modKey(config.routeRecordKey),now))routeAskTogether(now,at,pose);
         else if(!startKey&&config.routeRecordKey&&routeEdge.pressed(modKey(config.routeRecordKey),now)){
-            if(!routeRecorder.on()){routeRecorder.start();if(pose)routeRecorder.sample(at,now);note("ROUTE recording started\n");routeSay("Recording a route. Press the key again to stop.");}
+            if(editor&&editor->active()&&!editorDry&&!routeRecorder.on())strandboxEdit(editor->recording()?"rec stop":"rec start",now);   // Strandbox's line
+            else if(!routeRecorder.on()){routeRecorder.start();if(pose)routeRecorder.sample(at,now);note("ROUTE recording started\n");routeSay("Recording a route. Press the key again to stop.");}
             else{
                 if(pose)routeRecorder.sample(at,now);
                 auto points=routeRecorder.stop();
@@ -3182,6 +3184,7 @@ struct Runtime final:ds::Transport {
         for(auto& [req,ans]:jobWorker->take()){
             const std::string& tag=req.tag;
             if(tag.rfind("run-",0)==0){if(jobReport)jobReport->answer(req,ans,now);continue;}
+            if(tag=="publish-sb"||tag=="edit-fetch"){strandboxAnswer(tag,ans);continue;}
             if(ans.status!=200){note(("JOB server "+tag+": "+(ans.status?std::to_string(ans.status)+" "+mod::jobclient::errorOf(ans.body):std::string("no answer"))+"\n").c_str());
                 if(tag!="policy")jobSay("The server said no ("+tag+"): "+(ans.status?mod::jobclient::errorOf(ans.body):std::string("no answer"))+".");continue;}
             if(tag=="policy"||tag=="list"){
@@ -3243,6 +3246,7 @@ struct Runtime final:ds::Transport {
             if(w.size()<2||w.back()!=mod::runStamp())note("JOB ignored command for another process\n");
             else if(w[0]=="load"&&(w.size()==3||w.size()==4))jobLoad(w[1],w.size()==4?w[2]:std::string());
             else if(w[0]=="go"&&w.size()==2){auto no=g.go(now,crowd&&crowd->client().online());if(!no.empty()){note(("JOB not started together: "+no+"\n").c_str());jobSay("Not started: "+no+".");}}
+            else if(w[0]=="edit"&&w.size()>=3){std::string e;for(size_t i=1;i+1<w.size();++i){if(!e.empty())e+=' ';e+=w[i];}strandboxEdit(e,now);}
             else if(w[0]=="abandon"&&w.size()==2)g.abandon("stopped by the player",now);
             else if(w[0]=="unload"&&w.size()==2){g.abandon("unloaded",now);g.unload();note("JOB unloaded\n");}
             else if((w[0]=="fetch"&&(w.size()==3||w.size()==4))||((w[0]=="list"||w[0]=="board"||w[0]=="like")&&w.size()==2)||(w[0]=="publish"&&w.size()==3)){
@@ -3300,26 +3304,219 @@ struct Runtime final:ds::Transport {
         std::string text=g.telop(s.at,now);std::u16string wide;for(unsigned char c:text)wide+=char16_t(c=='\n'?u'\n':(c>=0x20&&c<0x7f?c:'?'));
         jobTelop(now,wide);
     }
+    // The common telop's API for the job's caption and Strandbox, checked beside the game once.
+    bool jobHudReady(){
+        if(jobHud)return true;
+#ifndef MOD_FAKE_NETWORK
+        if(jobHudTried||!sampler)return false;
+        auto* sp=&*sampler;if(!jobHudJob.ready([sp]{return mod::help::nativeApi(*sp);}))return false;
+        jobHudTried=true;
+        try{jobHud=jobHudJob.job.get();}catch(const std::exception& e){note((std::string("JOB caption unavailable: ")+e.what()+"\n").c_str());return false;}
+#else
+        mod::help::Api a;a.show=[this](const std::u16string&,const std::u16string& b,const mod::help::Place&){fakeTelop=b;return true;};a.hide=[this]{fakeTelop.clear();};jobHud=a;
+#endif
+        return true;}
     // The job's caption on the common telop, only while no other caption wants it (the debug menu's panel, chat, F1, the
     // player list): it comes back when they close.
     void jobTelop(uint64_t now,const std::u16string& text){
-        const bool busy=(debugPanel&&debugPanel->isOpen())||(chatBox&&chatBox->typing())||(helpPage&&helpPage->shown())||(roster&&roster->shown());
+        const bool busy=(debugPanel&&debugPanel->isOpen())||(editor&&editor->shown())||(chatBox&&chatBox->typing())||(helpPage&&helpPage->shown())||(roster&&roster->shown());
         if(text.empty()||busy){if(jobTelopUp&&jobHud&&!busy)jobHud->hide();jobTelopUp=false;jobTelopText.clear();return;}
-        if(!jobHud){
-#ifndef MOD_FAKE_NETWORK
-            if(jobHudTried||!sampler)return;
-            auto* sp=&*sampler;if(!jobHudJob.ready([sp]{return mod::help::nativeApi(*sp);}))return;
-            jobHudTried=true;
-            try{jobHud=jobHudJob.job.get();}catch(const std::exception& e){note((std::string("JOB caption unavailable: ")+e.what()+"\n").c_str());return;}
-#else
-            mod::help::Api a;a.show=[this](const std::u16string&,const std::u16string& b,const mod::help::Place&){fakeTelop=b;return true;};a.hide=[this]{fakeTelop.clear();};jobHud=a;
-#endif
-        }
+        if(!jobHudReady())return;
         if(jobTelopUp&&text==jobTelopText&&now<jobTelopAt+5000)return;
         if(now<jobTelopAt+250&&jobTelopUp)return;
         mod::help::Place place;place.y=760;
         if(jobHud->show(u"Job",text,place)){jobTelopUp=true;jobTelopText=text;jobTelopAt=now;}
     }
+    // --- Strandbox, the job editor (jobeditor.h, docs/jobs-design.md "The editor in the game"): config `strandbox` (off; on
+    // in test mode; needs jobs). One draft, edited by `puppet.job` "edit VERB ARGS" lines: the telop's rows post them to
+    // the command path, a test driver writes them. Shown on the common telop (F7 -> Strandbox, F7 again hides it, or
+    // strandbox_key); while a draft is open its places are HUD markers and K records its line. Save writes the mod
+    // folder's jobs\draft-NAME.dsjob.json; copy puts the DSJ1 string on the clipboard, in jobs\ and in the mod log; the
+    // dry run loads the draft into the runner alone and comes back to the editor when it ends; publish needs the job
+    // token. mod_status has `strandbox`.
+    std::unique_ptr<mod::jobeditor::Editor> editor;bool editorDry=false,editorUp=false,editorKeysTaken=false;uint64_t editorDryEnd=0,editorDrawnAt=0;
+    std::u16string editorShownText;mod::marker::KeyEdge editorEdge;mod::chat::Keyboard editorKeys;uint16_t editorPad=0;std::string clipboardText;
+    mod::jobeditor::Here editorHere() const {
+        mod::jobeditor::Here h;h.known=cache.available&&!cache.gated;h.at={cache.local.position[0],cache.local.position[1],cache.local.position[2]};return h;}   // presence axes
+    void strandboxStart(){
+#ifndef MOD_MUTANT_STRANDBOX_UNGATED
+        if(!config.strandbox||!jobGlue)return;
+#else
+        if(!jobGlue)return;   // the mutant: the editor whatever the config says
+#endif
+        editor=std::make_unique<mod::jobeditor::Editor>([this](const std::string& l){return commandInbox.post("puppet.job",mod::commands::line(l,mod::runStamp()),mod::nowMs());});
+#ifndef MOD_FAKE_NETWORK
+        editorKeys=mod::chat::nativeKeyboard();
+#else
+        editorKeys.take=[]{return true;};editorKeys.give=[]{};editorKeys.presses=[]{return std::vector<mod::chat::Press>{};};
+#endif
+        note(("STRANDBOX on: F7 -> Strandbox"+std::string(config.strandboxKey?", or its key":"")+(config.jobToken.empty()?"; publishing needs the job token":"")+"\n").c_str());}
+    std::vector<std::string> strandboxDrafts(){
+        std::vector<std::string> v;if(modFolder.empty())return v;std::error_code ec;
+        for(auto& e:std::filesystem::directory_iterator(modFolder/"jobs",ec)){const auto n=e.path().filename().string();const std::string tail=".dsjob.json";
+            if(n.size()>tail.size()&&n.compare(n.size()-tail.size(),tail.size(),tail)==0)v.push_back(n.substr(0,n.size()-tail.size()));}
+        std::sort(v.begin(),v.end());return v;}
+    // A file of the mod folder's jobs\, written over.
+    bool jobsWrite(const std::string& name,const std::string& text){
+        if(modFolder.empty())return false;
+        auto dir=modFolder/"jobs";std::error_code ec;std::filesystem::create_directories(dir,ec);auto file=dir/name;
+#ifdef _WIN32
+        HANDLE h=CreateFileW(file.c_str(),GENERIC_WRITE,0,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);if(h==INVALID_HANDLE_VALUE)return false;
+        DWORD n=0;bool ok=WriteFile(h,text.data(),DWORD(text.size()),&n,nullptr)&&n==text.size();CloseHandle(h);return ok;
+#else
+        int fd=::open(file.c_str(),O_CREAT|O_TRUNC|O_WRONLY,0600);if(fd<0)return false;
+        bool ok=::write(fd,text.data(),text.size())==ssize_t(text.size());::close(fd);return ok;
+#endif
+    }
+    bool clipboardSet(const std::string& text){
+#ifdef _WIN32
+        if(!OpenClipboard(nullptr))return false;
+        EmptyClipboard();HGLOBAL g=GlobalAlloc(GMEM_MOVEABLE,text.size()+1);bool ok=false;
+        if(g){if(void* p=GlobalLock(g)){std::memcpy(p,text.c_str(),text.size()+1);GlobalUnlock(g);ok=SetClipboardData(CF_TEXT,g)!=nullptr;}if(!ok)GlobalFree(g);}
+        CloseClipboard();return ok;
+#else
+        clipboardText=text;return true;
+#endif
+    }
+    std::string clipboardGet(){
+#ifdef _WIN32
+        if(!OpenClipboard(nullptr))return {};
+        std::string out;if(HANDLE h=GetClipboardData(CF_TEXT))if(auto* p=static_cast<const char*>(GlobalLock(h))){out.assign(p,strnlen(p,mod::jobs::BytesMax*2));GlobalUnlock(h);}
+        CloseClipboard();return out;
+#else
+        return clipboardText;
+#endif
+    }
+    void strandboxSay(const std::string& line){if(editor)editor->note(line);note(("STRANDBOX "+line+"\n").c_str());}
+    void strandboxShow(){
+        if(!editor)return;editor->drafts(strandboxDrafts());editor->show();
+        if(debugPanel&&debugPanel->isOpen())debugPanel->close();}
+    // One edit line ("VERB ARGS"), from the telop's rows or a test driver; then what it asks of the mod.
+    void strandboxEdit(const std::string& line,uint64_t now){
+        if(!editor){note("STRANDBOX refused: strandbox is off\n");return;}
+        auto r=editor->apply(line,editorHere(),now);
+        note(("STRANDBOX "+routeJson(line.substr(0,60))+": "+routeJson(r.line)+"\n").c_str());
+        if(!r.ok)return;
+        using E=mod::jobeditor::Effect;
+        switch(r.effect){
+        case E::Show:strandboxShow();break;
+        case E::Save:editor->note(jobsWrite(r.file+".dsjob.json",r.text+"\n")?"written: jobs/"+r.file+".dsjob.json":"not written: the jobs folder is unavailable");editor->drafts(strandboxDrafts());break;
+        case E::Copy:{const bool clip=clipboardSet(r.text);const bool file=jobsWrite(r.file,r.text+"\n");
+            note(("STRANDBOX copied "+r.text+"\n").c_str());editor->note(std::string(clip?"on the clipboard":"not on the clipboard")+(file?", and in jobs/"+r.file:""));break;}
+        case E::Publish:{
+            jobsWrite(r.file+".dsjob.json",r.text+"\n");editor->drafts(strandboxDrafts());
+            if(!jobWorker){strandboxSay("not published: publishing needs the job token (job_token) and online_server");break;}
+            if(jobPolicy&&jobPolicy->jobs=="nobody"){strandboxSay("not published: this server takes no jobs (its policy)");break;}
+            auto j=mod::jobs::parse(r.text);if(!j){strandboxSay("not published: the draft could not be read back");break;}
+            jobWorker->post({"publish-sb","POST","/coop/job-publish","{\"job\":"+mod::jobclient::quote(mod::jobs::encodePaste(*j))+"}"});break;}
+        case E::DryRun:{
+            std::string why;
+            if(const auto* x=jobGlue->runner();x&&(x->state()==mod::jobs::State::Running||x->state()==mod::jobs::State::Suspended||x->state()==mod::jobs::State::Held))why="a job is under way";
+            else if(!jobGlue->load(r.text,"",jobFacts(),&why)){}
+            else{editorDry=true;editorDryEnd=0;for(auto& l:jobGlue->takeLog())note(l.c_str());for(auto& l:jobGlue->takeLines())jobSay(l);break;}
+            editor->dryRunOver("not started: "+why);break;}
+        case E::Back:if(editorDry){jobGlue->abandon("dry run stopped",now);editorDry=false;editorDryEnd=0;}strandboxShow();break;
+        case E::Goto:{
+            const auto at=editor->draft().start.at;
+            if(!config.testMode.on||!commandReady("puppet.ride").empty()){strandboxSay("refused: going to the start is a test-mode command (test_mode, puppet_probe)");break;}
+            char b[96];std::snprintf(b,sizeof b,"goto %.1f %.1f %.1f",at.x,at.z,at.y);   // the game's axes: z up
+            strandboxSay(commandInbox.post("puppet.ride",mod::commands::line(b,mod::runStamp()),now)?"to the start":"refused: the command queue is full");break;}
+        case E::OpenFile:{
+            auto file=modFolder/"jobs"/(r.file+".dsjob.json");std::error_code ec;std::string why;
+            if(modFolder.empty()||!std::filesystem::is_regular_file(file,ec)||std::filesystem::file_size(file,ec)>mod::jobs::BytesMax)strandboxSay("not opened: no file jobs/"+r.file+".dsjob.json");
+            else if(!editor->load(readConfig(file),&why))strandboxSay("not opened: "+why);
+            else{strandboxSay("opened jobs/"+r.file+".dsjob.json");strandboxShow();}
+            break;}
+        case E::OpenServer:
+            if(!jobWorker){strandboxSay("not opened: a server job needs the job token (job_token) and online_server");break;}
+            if(!mod::jobclient::serverId(r.text)){strandboxSay("not opened: "+r.text+" is not a server job id");break;}
+            jobWorker->post({"edit-fetch","GET","/coop/job?id="+r.text,""});break;
+        case E::OpenPaste:{
+            std::string t=clipboardGet(),why;while(!t.empty()&&(t.back()=='\n'||t.back()=='\r'||t.back()==' '))t.pop_back();
+            if(t.rfind("DSJ1-",0)!=0&&t.rfind("DSR1-",0)!=0)strandboxSay("not opened: the clipboard holds no DSJ1 string");
+            else if(!editor->load(t,&why))strandboxSay("not opened: "+why);
+            else{strandboxSay("opened "+editor->draft().name+" from the clipboard");strandboxShow();}
+            break;}
+        default:break;}
+    }
+    void strandboxAnswer(const std::string& tag,const mod::jobclient::Answer& ans){
+        if(!editor)return;
+        if(ans.status!=200){strandboxSay("the server said no: "+(ans.status?std::to_string(ans.status)+" "+mod::jobclient::errorOf(ans.body):std::string("no answer")));return;}
+        if(tag=="edit-fetch"){std::string why;auto got=mod::jobclient::jobOf(ans.body,&why);
+            if(!got||!editor->load(got->job,&why)){strandboxSay("not opened: "+why);return;}
+            strandboxSay("opened "+editor->draft().name+" from the server");strandboxShow();return;}
+        json::Value v;try{v=json::parse(ans.body);}catch(const std::exception&){strandboxSay("the server's answer is not JSON");return;}
+        const std::string id=v.get("id").string();const auto version=unsigned(v.get("version").integer());
+        editor->published(id,version);
+        note(("JOB published "+id+" v"+std::to_string(version)+" digest "+v.get("digest").string()+" (Strandbox)\n").c_str());jobSay("Published: "+id+".");
+    }
+    // F7 (or strandbox_key) with a draft open: shown <-> hidden. true when it did; else the caller does its own toggle.
+    bool strandboxToggle(){
+        if(!editor||!editor->active()||editorDry)return false;
+        if(editor->shown())editor->hide();else strandboxShow();
+        return true;}
+    void strandboxKey(mod::jobeditor::Key k,uint64_t now){if(editor&&editor->shown())editor->key(k,editorHere(),now);}
+    void tickStrandbox(uint64_t now){
+        if(!editor)return;
+        const auto here=editorHere();
+        // Its own key: shown <-> hidden, or the last draft (a new one when there is none).
+        if(config.strandboxKey&&editorEdge.pressed(modKey(config.strandboxKey),now)){
+            if(!strandboxToggle())strandboxEdit(editor->draft().name.empty()?"new":"open last",now);}
+        if(editor->shown()&&(!inWorldNow()||(chatBox&&chatBox->typing())||spectating()))editor->hide();   // a game event or another caption: hidden
+        if(editor->recording())editor->sample(here,now);
+        // The dry run: back to the editor a few seconds after it ends.
+        if(editorDry){const auto* r=jobGlue->runner();const auto st=r?r->state():mod::jobs::State::Idle;
+            if(!r||st==mod::jobs::State::Finished||st==mod::jobs::State::Failed||st==mod::jobs::State::Abandoned){
+                if(!editorDryEnd)editorDryEnd=now;
+                if(now>=editorDryEnd+3000){
+                    const std::string line=!r?"stopped":st==mod::jobs::State::Finished?"finished in "+mod::route::clock(r->result()):st==mod::jobs::State::Failed?"failed: "+r->reason():"abandoned";
+                    note(("STRANDBOX dry run "+routeJson(line)+"\n").c_str());jobGlue->unload();editorDry=false;editorDryEnd=0;editor->dryRunOver(line);strandboxShow();}}}
+        // Keys while shown: the keyboard (typing on a text row) and the pad's D-pad, A, B, LB, RB.
+        const bool shown=editor->shown();
+        if(shown&&!editorKeysTaken)editorKeysTaken=editorKeys.take();
+        using K=mod::jobeditor::Key;
+        if(editorKeysTaken)for(auto& p:editorKeys.presses()){
+            using P=mod::chat::Press;
+            switch(p.kind){case P::Char:if(p.ch>=0x20&&p.ch<0x7f)editor->type(char(p.ch));break;
+                case P::Up:strandboxKey(K::Up,now);break;case P::Down:strandboxKey(K::Down,now);break;case P::Left:strandboxKey(K::Left,now);break;case P::Right:strandboxKey(K::Right,now);break;
+                case P::PageUp:strandboxKey(K::PageUp,now);break;case P::PageDown:strandboxKey(K::PageDown,now);break;case P::Enter:strandboxKey(K::Enter,now);break;
+                case P::Escape:strandboxKey(K::Back,now);break;case P::Back:strandboxKey(editor->level()==3?K::Erase:K::Back,now);break;default:break;}}
+        {uint16_t pad=mod::debugmenu::nativePad();
+         if(padShared.enabled.load(std::memory_order_acquire)){std::lock_guard<std::mutex> l(padShared.lock);mod::pad::Gamepad g;if(padShared.player.sample(mod::nowMs(),g))pad|=g.buttons;}
+         if(shown&&!mod::debugmenu::padChord(editorPad,pad))for(auto k:mod::debugmenu::padKeys(editorPad,pad)){
+             using N=mod::debugmenu::Nav;
+             strandboxKey(k==N::Up?K::Up:k==N::Down?K::Down:k==N::Left?K::Left:k==N::Right?K::Right:k==N::Enter?K::Enter:k==N::Back?K::Back:k==N::PageUp?K::PageUp:K::PageDown,now);}
+         editorPad=pad;}
+        if(!editor->shown()&&editorKeysTaken){editorKeysTaken=false;if(!(chatBox&&chatBox->typing()))editorKeys.give();}
+        // The telop: drawn when it changed, at most four times a second.
+        if(editor->shown()&&jobHudReady()){
+            auto text=mod::debugmenu::wide(editor->body(here));
+            if((text!=editorShownText||!editorUp)&&now>=editorDrawnAt+250){
+                if(editorUp)jobHud->hide();
+                mod::help::Place place;place.x=140;place.y=120;
+                if(jobHud->show(mod::debugmenu::wide(editor->title()),text,place)){editorUp=true;editorShownText=text;editorDrawnAt=now;}}}
+        else if(editorUp){if(jobHud)jobHud->hide();editorUp=false;editorShownText.clear();}
+        // Its places on the HUD (tickJobs filled the job's own this tick), not during a dry run.
+        if(editor->active()&&!editorDry)for(auto& m:editor->marks(here)){
+            if(jobMarksNow.size()>=mod::hudmarkers::MaxMarks)break;
+            mod::hudmarkers::Mark k;k.x=float(m.at.x);k.y=float(m.at.z);k.z=float(m.at.y);   // game axes: z up
+            uint64_t h=1469598103934665603ull;for(char c:m.what){h^=uint8_t(c);h*=1099511628211ull;}k.id=(uint64_t(0x5342)<<48)|(h&0xffffffffffffull);jobMarksNow.push_back(k);}
+    }
+    std::string strandboxStatus() const {
+        if(!editor)return "{\"on\":false}";
+        const auto& e=*editor;const auto& j=e.draft();
+        auto list=[](const std::vector<std::string>& v,size_t most){std::string s="[";for(size_t i=0;i<v.size()&&i<most;++i)s+=std::string(i?",":"")+"\""+routeJson(v[i])+"\"";return s+"]";};
+        std::vector<std::string> log(e.log().size()>4?e.log().end()-4:e.log().begin(),e.log().end());
+        std::string digest;if(e.valid())if(auto p=mod::jobs::parse(e.document()))digest=mod::jobs::digestHex(*p);
+        std::ostringstream o;
+        o<<"{\"on\":true,\"active\":"<<(e.active()?"true":"false")<<",\"shown\":"<<(e.shown()?"true":"false")<<",\"drawn\":"<<(editorUp?"true":"false")
+         <<",\"level\":"<<e.level()<<",\"page\":\""<<mod::jobeditor::pageName(e.page())<<"\",\"row\":"<<e.row()
+         <<",\"name\":\""<<routeJson(j.name)<<"\",\"id\":\""<<routeJson(j.id)<<"\",\"recording\":"<<(e.recording()?"true":"false")<<",\"samples\":"<<e.samples()
+         <<",\"line_points\":"<<(j.line?j.line->decoded.size():0)<<",\"line_m\":"<<long(std::lround(j.line?mod::route::length(j.line->decoded):0.0))
+         <<",\"checkpoints\":"<<j.checkpoints.size()<<",\"areas\":"<<j.areas.size()<<",\"triggers\":"<<j.triggers.size()<<",\"rules\":"<<j.restrictions.size()
+         <<",\"valid\":"<<(e.valid()?"true":"false")<<",\"errors\":"<<list(e.errors(),4)<<",\"digest\":\""<<digest<<"\",\"tier\":\""<<mod::jobs::tierName(mod::jobs::tier(j))<<"\""
+         <<",\"dry_run\":"<<(editorDry?"true":"false")<<",\"edits\":"<<e.edits()<<",\"refused\":"<<e.refused()<<",\"marks\":"<<(e.active()?e.marks(editorHere()).size():0)<<",\"log\":"<<list(log,4)<<"}";
+        return o.str();}
     // --- Notices (notice.h): opt-in `notices`. The partner joined / left / nobody yet, in the game's own info log.
     // `puppet.ride` "notice" shows a test line whatever the session does. With `strand_notices` alone (group play has
     // no partner) the same queue tells the lines about this player's builds, and nothing about a partner.
@@ -3770,6 +3967,7 @@ struct Runtime final:ds::Transport {
         auto has=[](const std::filesystem::path& p){return !p.empty();};
         const std::string lab="needs puppet_probe (the lab's command files)";
         if(f=="puppet.debug")return mod::debugmenu::enabled(config)?"":"needs debug_menu or test mode";
+        if(f=="puppet.job")return jobGlue&&has(jobCommand)?"":"needs jobs";
         if(f=="puppet.cargo")return has(cargoCommand)&&cargoCreate?"":lab;
         if(f=="puppet.ride")return has(rideCommand)?"":lab;
         if(f=="puppet.double")return has(twinCommand)&&twin?"":lab;
@@ -3810,6 +4008,7 @@ struct Runtime final:ds::Transport {
             if(config.testMode.on){f.stamina=&testStamina;f.blood=&testBlood;f.battery=&testBattery;f.materialsKey=config.testMode.materialsKey;}
             f.handoverKey=config.groupHandover?config.handoverKey:0x48;f.passengerKey=config.partnerVehicle||config.othersVehicles?config.passengerKey:0;
             f.routeKey=config.routeRecordKey;f.storyKey=config.storyResync!="off"?config.storyKey:0;f.materials=mod::testmode::knownHashes();
+            f.strandbox=editor!=nullptr;
             mod::debugmenu::Hooks h;h.stamp=mod::runStamp();
             h.ready=[this](const std::string& file){return commandReady(file);};
             h.post=[this](const std::string& file,const std::string& text){return commandInbox.post(file,text,mod::nowMs());};
@@ -3842,6 +4041,9 @@ struct Runtime final:ds::Transport {
             using K=mod::debugmenu::Scripted::Kind;
             if(cmd.kind==K::Open)toggle=!debugPanel->isOpen();
             else if(cmd.kind==K::Close){if(debugPanel->isOpen())toggle=true;}
+            else if(cmd.kind==K::Key&&editor&&editor->shown()){   // Strandbox has the telop: the key is its
+                using N=mod::debugmenu::Nav;using E=mod::jobeditor::Key;const N k=cmd.key;
+                strandboxKey(k==N::Up?E::Up:k==N::Down?E::Down:k==N::Left?E::Left:k==N::Right?E::Right:k==N::Enter?E::Enter:k==N::Back?E::Back:k==N::PageUp?E::PageUp:E::PageDown,now);}
             else if(cmd.kind==K::Key)keys.push_back(cmd.key);
             else if(cmd.kind==K::Run)debugPanel->run(cmd.id,cmd.values,now);
             else note("DEBUGMENU ignored command for another process or malformed command\n");
@@ -3855,6 +4057,7 @@ struct Runtime final:ds::Transport {
         else if(debugPanel->isOpen())for(auto k:mod::debugmenu::padKeys(panelPad,pad))keys.push_back(k);
         panelPad=pad;
         const bool allowed=inWorldNow()&&!typing&&!spectating()&&!(quickWheel&&quickWheel->open())&&!(debugMenu&&debugMenu->open())&&!(infoScreen&&infoScreen->open())&&(!dialogApi||dialogApi->free());
+        if(toggle&&!debugPanel->isOpen()&&strandboxToggle())toggle=false;   // a Strandbox draft open: F7 shows or hides it
         if(toggle){
             if(debugPanel->isOpen())debugPanel->close();
             else if(allowed)debugPanel->open(now);
@@ -6429,6 +6632,7 @@ struct Runtime final:ds::Transport {
         if(mod::fastTimersEnabled())note("TEST-ONLY test_fast_timers enabled\n");
         routeStart();   // a bad challenge string refuses the start with its reason
         jobStart();     // so does a job in the config that cannot be loaded
+        strandboxStart();
         if(config.discovery) {
             discovery=std::make_unique<mod::discovery::Worker>(path,config.discoveryOptions);
             note("read-only discovery worker started; no provider, network or game calls\n");
@@ -7102,6 +7306,7 @@ struct Runtime final:ds::Transport {
             tickRoute(now);
             stages.enter("jobs",mod::nowUs());
             tickJobs(now);
+            tickStrandbox(now);
             // The porter's own animation controls (controls.h), every frame: a one-frame pulse is seen only so.
             stages.enter("controls",mod::nowUs());
             bool othersUp=others&&others->connected();   // other players (others.h) get the controls too, at their own rate
@@ -8551,6 +8756,7 @@ unsigned mod_status(char* out,unsigned cap) {
          <<",\"together\":"<<(r.routeRun&&r.routeRun->together()?"true":"false")<<",\"held\":"<<(r.routeRun&&r.routeRun->held()?"true":"false")
          <<",\"together_from\":\""<<Runtime::routeJson(r.routeTogetherFrom)<<"\"}";
         o<<",\"job\":"<<(r.jobGlue?r.jobGlue->statusJson():std::string("{\"on\":false,\"state\":\"off\"}"));
+        o<<",\"strandbox\":"<<r.strandboxStatus();
         o<<",\"test_mode\":{\"on\":"<<(r.config.testMode.on?"true":"false")<<",\"sets\":"<<r.testSets<<",\"crates\":"<<r.testCrates<<",\"refused\":"<<r.testRefused
          <<",\"on_ground\":"<<r.testDropper.onGround()<<",\"blood_writes\":"<<r.testBloodWrites<<",\"stamina_writes\":"<<r.testStaminaWrites<<",\"battery_writes\":"<<r.testBatteryWrites<<",\"gauges\":\""<<r.testGaugeWhy<<"\""
          <<",\"keep\":{\"stamina\":"<<(r.testStamina?"true":"false")<<",\"blood\":"<<(r.testBlood?"true":"false")<<",\"battery\":"<<(r.testBattery?"true":"false")<<"}"

@@ -171,6 +171,7 @@ struct Config {
     // save), `job_arena_fallback` (the temporary private-room trip for a boss, off by default: boss traps are meant for
     // the open-world spawner).
     bool jobs=false;std::string job,jobMode,jobActions="enemies";bool jobSaves=false,jobArenaFallback=false;
+    bool strandbox=false;unsigned strandboxKey=0;   // strandbox: the job editor (jobeditor.h; on in test mode); strandbox_key: its own key (0: F7 only)
     std::string jobToken;      // job_token: the server's job token (jobclient.h): the server's policy, jobs by id, run reports, likes, publishing
     unsigned presenceLogMaxMiB=8;
     unsigned maxLogMb=200;
