@@ -100,9 +100,12 @@ def main(executable):
             assert call('POST', 'job-like', {'id': pub['id']}, token)[0] == 200
             status, liked = call('POST', 'job-like', {'id': pub['id']}, token)
             assert status == 200 and liked['likes'] == 1, liked
-            status, run = call('POST', 'job-run-start', dict(pub, mode='race', team=''), token)
+            assert listing['policy'] == {'jobs': 'everyone', 'job_actions': 'boss', 'job_saves': 'off',
+                                         'job_fallback': 'off', 'job_board': 'on'}, listing
+            assert fetched['paste'].startswith('DSJ1-') and fetched['tier'] == 'message' and fetched['traps'] == []
+            status, run = call('POST', 'job-run-start', dict(pub, mode='race', team=0), token)
             assert status == 200, (status, run)
-            event = {'seq': 1, 'ms': 0, 'kind': 'stage', 'id': 's1'}
+            event = {'seq': 1, 'kind': 'started', 'arg': 0, 'ms': 0}
             assert call('POST', 'job-run-event', {'run': run['run'], 'events': [event]}, token)[0] == 200
             assert call('POST', 'job-run-event', {'run': run['run'], 'events': []}, token)[0] == 429
             # DJT1: no game's encoder involved. All offsets and dimensions are explicit.
@@ -112,13 +115,20 @@ def main(executable):
                 binary += struct.pack('<IiihB', ms//100, x*2, 0, 0, 0)
             track = 'DJT1-'+base32(binary)
             result = {'run': run['run'], 'outcome': 'finished', 'ms': 4000, 'events': [], 'track': track}
-            assert call('POST', 'job-run-result', result, token)[0] == 403  # premature arrival
+            # A result sooner than the server's clock allows is refused, and that ends the run.
+            assert call('POST', 'job-run-result', result, token)[0] == 403
+            assert call('POST', 'job-run-result', result, token)[0] == 409
+            status, runs = call('GET', 'job-runs', token=token)
+            assert runs['runs'][0]['verdict'] == 'refused' and runs['runs'][0]['reason'], runs
+            status, run = call('POST', 'job-run-start', dict(pub, mode='race', team=0), token)
+            assert status == 200, (status, run)
+            result['run'] = run['run']
             time.sleep(5.05)
             status, finished = call('POST', 'job-run-result', result, token)
             assert status == 200 and finished['verdict'] == 'track-only' and finished['place'] == 1, (status, finished)
             assert call('POST', 'job-run-result', result, token)[0] == 409
             assert call('GET', 'job-runs?player=bob', token=token)[0] == 403
-            assert call('GET', 'job-runs?player=ann', token=token)[1]['runs'][0]['outcome'] == 'finished'
+            assert [r['outcome'] for r in call('GET', 'job-runs?player=ann', token=token)[1]['runs']] == ['finished', 'finished']
             browser = signed('POST', 'dashboard-token')['token']
             status, dashboard = call('GET', 'dashboard', token=browser, header='X-Coop-Token')
             assert status == 200 and dashboard['jobs'][0]['name'] == 'Socket line', dashboard
@@ -130,6 +140,7 @@ def main(executable):
             stop()
             saved = json.loads(data.read_text())
             assert saved['jobs']['format'] == 1 and saved['jobs']['entries'][0]['runs'] == 1
+            assert token not in json.dumps(saved['jobs'])
             start()
             assert call('GET', 'job-runs?player=ann', token=token)[0] == 200
             assert call('GET', f"job?id={pub['id']}")[1]['digest'] == digest

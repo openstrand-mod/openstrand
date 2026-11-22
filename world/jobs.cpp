@@ -64,6 +64,21 @@ bool inside(const Value& zone,const std::array<double,3>& at){
     return std::hypot(centre[0]-at[0],centre[2]-at[2])<=zone.get("radius").real();
 }
 std::string key(const std::string& id,const std::string& digest){return id+":"+digest;}
+// What a runner and the launcher are told of this server's rules for jobs (the mod's config job_actions and job_saves,
+// and whether its arena fallback may run here).
+Value policyView(const Policy& p){auto v=Value::object();v.set("jobs",p.jobs);v.set("job_actions",p.jobActions);v.set("job_saves",p.jobSaves);v.set("job_fallback",p.jobFallback);v.set("job_board",p.jobBoard);return v;}
+// Owner decision: a public server's race boards rank only relay-verified runs; a friends server shows every run.
+bool ranked(const Policy& p,const Jobs::Run& r){
+#ifndef MUTANT_JOB_PUBLIC_BOARD
+    if(p.preset=="public"&&r.mode=="race"&&r.verdict!="verified")return false;
+#else
+    (void)p;(void)r;
+#endif
+    return true;}
+// Event kinds by name, in mod::jobs::EventKind's order (1..11).
+bool eventKind(const std::string& k){
+    for(const char* n:{"started","checkpoint","stage","trigger","delivered","objective","breach","area_in","area_out","finished","failed"})if(k==n)return true;
+    return false;}
 std::string newId(uint64_t n){const char* digits="0123456789abcdefghjkmnpqrstvwxyz";std::string out(12,'0');for(size_t i=12;i>0;){out[--i]=digits[n&31];n>>=5;}return out;}
 void eventBatch(Jobs::Run& r,const Value& events,int64_t now,bool finishing){
     if(!events.isArray()||events.items().size()>JobEventBatchMax||r.events.items().size()+events.items().size()>JobEventsMax)fail(400,"too many events");
@@ -71,12 +86,11 @@ void eventBatch(Jobs::Run& r,const Value& events,int64_t now,bool finishing){
     if(!finishing&&r.lastEvent&&now-r.lastEvent<JobEventEveryMs)fail(429,"one event call a second");
 #endif
     for(auto e:events.items()){
-        fields(e,{"seq","ms","kind","id","value"});
-        const auto seq=number(e,"seq",1,1000000000),ms=number(e,"ms",0,JobRunMaxMs);
-        const auto kind=str(e,"kind",24);
-        if(kind!="checkpoint"&&kind!="stage"&&kind!="trigger"&&kind!="objective"&&kind!="breach"&&kind!="end")fail(400,"unknown event kind");
-        if(e.has("id"))str(e,"id",64);
-        if(e.has("value"))number(e,"value",0,1000000000);
+        // The runner's events (mod/jobs.h EventKind, named): its sequence (per player and run, from 1), the kind, the
+        // argument as the convoy's JobEvent carries it, and the run's clock.
+        fields(e,{"seq","kind","arg","ms"});
+        const auto seq=number(e,"seq",1,65535),ms=number(e,"ms",0,JobRunMaxMs);number(e,"arg",0,65535);
+        if(!eventKind(str(e,"kind",16)))fail(400,"unknown event kind");
 #ifndef MUTANT_JOB_EVENT_ORDER
         if(seq<=r.lastSeq||ms<r.lastClient||now<r.start||ms>now-r.start+3000)fail(403,"events out of order or ahead of server clock");
 #endif
@@ -86,7 +100,8 @@ void eventBatch(Jobs::Run& r,const Value& events,int64_t now,bool finishing){
 }
 Value runSaved(const Jobs::Run& r){
     Value v=Value::object();v.set("id",r.id);v.set("job",r.job);v.set("account",r.account);v.set("name",r.name);v.set("version",r.version);v.set("digest",r.digest);v.set("mode",r.mode);v.set("team",r.team);v.set("start",r.start);
-    v.set("last_event",r.lastEvent);v.set("last_seq",r.lastSeq);v.set("last_client",r.lastClient);v.set("done",r.done);v.set("outcome",r.outcome);v.set("verdict",r.verdict);v.set("ms",r.ms);v.set("when",r.when);v.set("events",r.events);v.set("track",r.track);v.set("stamps",r.stamps);return v;
+    v.set("last_event",r.lastEvent);v.set("last_seq",r.lastSeq);v.set("last_client",r.lastClient);v.set("done",r.done);v.set("outcome",r.outcome);v.set("verdict",r.verdict);v.set("ms",r.ms);v.set("when",r.when);v.set("events",r.events);v.set("track",r.track);v.set("stamps",r.stamps);
+    v.set("reason",r.reason);v.set("convoy",r.convoy);return v;
 }
 }
 bool jobCall(const std::string& c){return c=="jobs"||c=="job"||c=="job-publish"||c=="job-remove"||c=="job-like"||c=="job-token"||c=="job-run-start"||c=="job-run-event"||c=="job-run-result"||c=="job-board"||c=="job-runs";}
@@ -99,6 +114,8 @@ const Jobs::Version& Jobs::version(const Entry& e,int64_t n) const {
 Value Jobs::runView(const Run& r,bool priv) const {
     auto v=Value::object();v.set("run",r.id);v.set("id",r.job);v.set("version",r.version);v.set("digest",r.digest);v.set("mode",r.mode);v.set("team",r.team);v.set("name",r.name);v.set("server_ms",r.start);
     v.set("outcome",r.outcome);v.set("ms",r.ms);v.set("verified",r.verdict=="verified");v.set("verdict",r.verdict);v.set("when",r.when);v.set("done",r.done);
+    if(r.mode=="coop")v.set("convoy",r.convoy);
+    if(!r.reason.empty())v.set("reason",r.reason);
     if(priv){v.set("events",r.events);v.set("track",r.track);v.set("stamps",r.stamps);}return v;
 }
 Value Jobs::board(const Policy& p,const std::string& id,const std::string& digest,size_t shown) const {
@@ -110,9 +127,7 @@ Value Jobs::board(const Policy& p,const std::string& id,const std::string& diges
     if(b!=boards_.end())
 #endif
     for(const auto& r:b->second){
-#ifndef MUTANT_JOB_PUBLIC_BOARD
-        if(p.preset=="public"&&r.mode=="race"&&r.verdict!="verified")continue;
-#endif
+        if(!ranked(p,r))continue;
         auto v=runView(r);v.set("place",int64_t(rows.items().size()+1));rows.push(v);if(rows.items().size()>=shown)break;
     }
     out.set("board",rows);return out;
@@ -134,9 +149,9 @@ Value Jobs::listingLocked(const Policy& p,const std::string& query,bool geometry
         if(sort=="near"){auto dist=[&](const Entry* e){auto at=point(e->versions.back().doc.value.get("start").get("at"));return std::hypot(at[0]-x,at[2]-z);};if(dist(a)!=dist(b))return dist(a)<dist(b);}
         if(a->versions.back().when!=b->versions.back().when)return a->versions.back().when>b->versions.back().when;
         return a->id<b->id;});
-    auto out=Value::object(),list=Value::array();out.set("format",1);out.set("job_actions",p.jobActions);out.set("job_saves",p.jobSaves);out.set("job_board",p.jobBoard);
+    auto out=Value::object(),list=Value::array();out.set("format",1);out.set("policy",policyView(p));
     for(const auto* e:sorted){const auto& v=e->versions.back();const auto& d=v.doc.value;auto row=Value::object();
-        row.set("id",e->id);row.set("version",d.get("version"));row.set("digest",v.doc.digest);row.set("name",d.get("name"));row.set("text",d.get("text"));row.set("author",e->name);row.set("modes",d.get("modes"));row.set("team",d.get("team"));row.set("tier",v.doc.tier);row.set("length_m",v.doc.length);row.set("runs",e->runs);row.set("likes",int64_t(e->likes.size()));row.set("published",v.when);
+        row.set("id",e->id);row.set("version",d.get("version"));row.set("digest",v.doc.digest);row.set("name",d.get("name"));row.set("text",d.get("text"));row.set("author",e->name);row.set("modes",d.get("modes"));row.set("team",d.get("team"));row.set("tier",v.doc.tier);row.set("traps",v.doc.traps);row.set("saves",v.doc.saves);row.set("length_m",v.doc.length);row.set("runs",e->runs);row.set("likes",int64_t(e->likes.size()));row.set("published",v.when);
         row.set("best",board(p,e->id,v.doc.digest,3).get("board"));
         if(geometry){row.set("start",d.get("start"));row.set("finish",d.get("finish"));row.set("route",d.get("route"));row.set("checkpoints",d.get("checkpoints"));row.set("areas",d.get("areas"));}
         list.push(row);}
@@ -193,7 +208,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
                 if(!own&&!owner)fail(404,"job is hidden");
             }
             if(call=="job-board"){const auto digest=q["digest"].empty()?e.versions.back().doc.digest:q["digest"];return ok(board(p,e.id,digest));}
-            const auto& v=version(e,q["version"].empty()?0:queryInt(q["version"]));auto out=Value::object();out.set("job",v.doc.value);out.set("digest",v.doc.digest);return ok(out);
+            const auto& v=version(e,q["version"].empty()?0:queryInt(q["version"]));auto out=Value::object();out.set("job",v.doc.value);out.set("digest",v.doc.digest);out.set("paste",jobdoc::paste(v.doc));out.set("tier",v.doc.tier);out.set("traps",v.doc.traps);return ok(out);
         }
         if(call=="job-publish"){
             fields(in,{"player","job"});
@@ -247,14 +262,14 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
         }
         if(call=="job-run-start"){
             fields(in,{"id","version","digest","mode","team"});auto& e=entry(str(in,"id"));if(e.removed)fail(404,"job is hidden");
-            const auto& v=version(e,number(in,"version",1,20));const auto digest=str(in,"digest",32),mode=str(in,"mode",8),team=str(in,"team",64,true);
+            const auto& v=version(e,number(in,"version",1,20));const auto digest=str(in,"digest",32),mode=str(in,"mode",8);const int64_t team=number(in,"team",0,0xffffff);
 #ifndef MUTANT_JOB_DIGEST
             if(digest!=v.doc.digest)fail(403,"job digest does not match version");
 #endif
             allowed(p,v.doc);bool supported=false;for(const auto& m:v.doc.value.get("modes").items())if(m.string()==mode)supported=true;if(!supported)fail(403,"job does not support this mode");
             size_t active=0,members=0;int64_t start=now;
             for(const auto& r:runs_)if(!r.second.done){++active;if(r.second.account==account)fail(409,"finish or abandon your active run first");
-                if(!team.empty()&&r.second.team==team){if(r.second.job!=e.id||r.second.digest!=digest||r.second.mode!=mode||now-r.second.start>10000)fail(403,"team belongs to another job or countdown");++members;start=std::min(start,r.second.start);}}
+                if(team&&r.second.team==team){if(r.second.job!=e.id||r.second.digest!=digest||r.second.mode!=mode||now-r.second.start>10000)fail(403,"team belongs to another job or countdown");++members;start=std::min(start,r.second.start);}}
             if(active>=JobActiveMax||members>=size_t(v.doc.value.get("team").get("max").integer()))fail(403,"run or team limit");
             Run r;r.id="run-"+std::to_string(nextRun_++);r.job=e.id;r.account=account;r.name=w.jobPlayerName(account);
             identity::PublicKey pub{};if(identity::keyOf(account,pub))r.relayId=identity::relayId(pub);
@@ -276,41 +291,61 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
             int64_t place=0;
             if(r.outcome=="finished"){
                 const auto& d=version(entry(r.job),r.version).doc;
+                if(!r.track.isString())fail(400,"a finished run carries its track (DJT1)");
+                // The referee. A refusal (403) ends the run: it is kept with the reason in the player's runs, never
+                // on a board, and the same run cannot be offered again with another time or track.
+                try{
 #ifndef MUTANT_JOB_TEAM_MIN
-                if(r.mode=="coop"){
-                    size_t members=0;
-                    for(const auto& other:runs_)if(other.second.job==r.job&&other.second.digest==r.digest&&other.second.mode==r.mode&&other.second.team==r.team&&other.second.start==r.start)++members;
-                    const auto minimum=size_t(d.value.get("team").get("min").integer());
-                    if(members<minimum||(minimum>1&&r.team.empty()))fail(403,"convoy did not have its minimum team at the start");
-                }
-#endif
-                auto replay=jobdoc::replay(d,r.track,r.ms,r.mode,!r.team.empty());
-#ifndef MUTANT_JOB_CLOCK
-                if(now<r.start||double(now-r.start)<d.length*1000.0/60.0||replay.samples.empty()||replay.samples.back().ms>now-r.start+3000)fail(403,"finish arrived earlier than server clock permits");
-#endif
-                r.verdict="track-only";
-                if(p.identity=="keys"&&!r.relay.empty()){
-                    size_t matched=0,observed=0;int64_t finishStamp=0;
-                    for(const auto& s:r.relay){const int64_t t=s.ms-r.start;
-                        if(t>replay.finishMs+1000)continue;
-                        ++observed;
-                        if(std::abs(t-replay.finishMs)<=1000&&inside(d.value.get("finish"),s.at)&&!finishStamp)finishStamp=s.ms;
-                        auto at=std::lower_bound(replay.samples.begin(),replay.samples.end(),t,[](const jobdoc::Sample& a,int64_t b){return a.ms<b;});
-                        if(at==replay.samples.end()){if(t<=replay.samples.back().ms+1000)at=std::prev(replay.samples.end());else continue;}
-                        auto pos=at->at;
-                        if(at!=replay.samples.begin()){const auto& a=*std::prev(at);if(at->ms>a.ms&&t>=a.ms){double f=double(t-a.ms)/double(at->ms-a.ms);for(size_t i=0;i<3;++i)pos[i]=a.at[i]+f*(at->at[i]-a.at[i]);}}
-                        if(distance(pos,s.at)<=30)++matched;
+                    if(r.mode=="coop"){
+                        size_t members=0;
+                        for(const auto& other:runs_)if(other.second.job==r.job&&other.second.digest==r.digest&&other.second.mode==r.mode&&other.second.team==r.team&&other.second.start==r.start)++members;
+                        const auto minimum=size_t(d.value.get("team").get("min").integer());
+                        if(members<minimum||(minimum>1&&!r.team))fail(403,"the convoy did not have its minimum team at the start");
                     }
+#endif
+                    // 1. The track replayed through the mod's Runner (the claimed time within its slack).
+                    auto replay=jobdoc::replay(d,r.track,r.ms,r.mode,r.team!=0);
+                    // 2. The server's clock: not sooner than the line at 60 m/s, nor a track longer than the time since the start.
+#ifndef MUTANT_JOB_CLOCK
+                    if(now<r.start||double(now-r.start)<d.length*1000.0/60.0||replay.samples.empty()||replay.samples.back().ms>now-r.start+3000)fail(403,"the finish arrived sooner than the server's clock allows");
+#endif
+                    // 3. The relay's places of the runner (identity keys only: a relay id is an account there).
+                    r.verdict="track-only";
+                    if(p.identity=="keys"&&!r.relay.empty()){
+                        size_t matched=0,observed=0;int64_t finishStamp=0;
+                        for(const auto& s:r.relay){const int64_t t=s.ms-r.start;
+                            if(t>replay.finishMs+1000)continue;
+                            ++observed;
+                            if(std::abs(t-replay.finishMs)<=1000&&inside(d.value.get("finish"),s.at)&&!finishStamp)finishStamp=s.ms;
+                            auto at=std::lower_bound(replay.samples.begin(),replay.samples.end(),t,[](const jobdoc::Sample& a,int64_t b){return a.ms<b;});
+                            if(at==replay.samples.end()){if(t<=replay.samples.back().ms+1000)at=std::prev(replay.samples.end());else continue;}
+                            auto pos=at->at;
+                            if(at!=replay.samples.begin()){const auto& a=*std::prev(at);if(at->ms>a.ms&&t>=a.ms){double f=double(t-a.ms)/double(at->ms-a.ms);for(size_t i=0;i<3;++i)pos[i]=a.at[i]+f*(at->at[i]-a.at[i]);}}
+                            if(distance(pos,s.at)<=JobRelayMetres)++matched;
+                        }
 #ifndef MUTANT_JOB_RELAY
-                    if(r.relayLost||!observed||matched*10<observed*9)fail(403,"track disagrees with relay positions");
+                        if(r.relayLost||!observed||matched*10<observed*9)fail(403,"the track disagrees with the relay's places of the runner");
 #endif
-                    r.verdict="verified";
+                        r.verdict="verified";
+                        // A race started together ranks by the server's own finish stamp (from the common start), with
+                        // the run's penalties added; a free start keeps the replayed time (its clock starts on leaving
+                        // the start zone, which the server does not see).
 #ifndef MUTANT_JOB_FINISH_STAMP
-                    if(r.mode=="race"&&finishStamp)r.ms=finishStamp-r.start;
+                        if(r.mode=="race"&&r.team&&finishStamp)r.ms=finishStamp-r.start+replay.penaltyMs;
 #else
-                    if(r.mode=="race"&&r.finish)r.ms=r.finish-r.start;
+                        if(r.mode=="race"&&r.finish)r.ms=r.finish-r.start;
 #endif
+                    }
+                }catch(const Refused& e){
+                    if(e.status!=403)throw;
+#ifndef MUTANT_JOB_REFUSED_OPEN
+                    r.verdict="refused";r.reason=e.what();found->second=r;dirty_=true;
+#endif
+                    throw;
                 }
+                // Convoy: the members who started together, by name, on every member's row.
+                if(r.mode=="coop"&&r.team)for(const auto& other:runs_)
+                    if(other.second.job==r.job&&other.second.digest==r.digest&&other.second.mode=="coop"&&other.second.team==r.team&&other.second.start==r.start)r.convoy.push(other.second.name);
                 auto& b=boards_[key(r.job,r.digest)];
                 auto mine=std::find_if(b.begin(),b.end(),[&](const Run& a){return a.account==r.account&&a.mode==r.mode;});
 #ifndef MUTANT_JOB_BEST
@@ -325,11 +360,12 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
                 if(p.jobBoard=="on"){
                     int64_t rank=0;
                     for(const auto& row:b){
-                        if(p.preset=="public"&&row.mode=="race"&&row.verdict!="verified")continue;
+                        if(!ranked(p,row))continue;
                         ++rank;if(row.account==r.account&&row.mode==r.mode){place=rank;break;}
                     }
                 }
                 ++entry(r.job).runs;
+                // Convoy finishers: the board place and one like each, saved in the game's like history.
                 if(r.mode=="coop")w.jobReward(r.account,r.id,now/1000);
             }
             found->second=r;dirty_=true;auto out=runView(r);out.set("place",place);out.set("likes",r.outcome=="finished"&&r.mode=="coop"?1:0);return ok(out);
@@ -344,9 +380,12 @@ void Jobs::spot(uint64_t relayId,const std::array<double,3>& at,int64_t now){
         if(!r.relay.empty()&&now-r.relay.back().ms<1000)continue;
         if(r.relay.size()>=43201){r.relayLost=true;continue;}
         r.relay.push_back({now,at});const auto& d=version(entry(r.job),r.version).doc.value;
+        // The server's own stamps: a checkpoint the first time his relay place is inside it (any order), the finish
+        // once every checkpoint is stamped.
         const auto& cps=d.get("checkpoints").items();
-        if(r.checkpoint<cps.size()&&inside(cps[r.checkpoint],at)){auto stamp=Value::object();stamp.set("id",cps[r.checkpoint].get("id"));stamp.set("server_ms",now);r.stamps.push(stamp);++r.checkpoint;}
-        if(!r.finish&&r.checkpoint==cps.size()&&inside(d.get("finish"),at)){r.finish=now;auto stamp=Value::object();stamp.set("id","finish");stamp.set("server_ms",now);r.stamps.push(stamp);}
+        for(const auto& c:cps)if(!r.stamped.count(c.get("id").string())&&inside(c,at)){
+            r.stamped.insert(c.get("id").string());auto stamp=Value::object();stamp.set("id",c.get("id"));stamp.set("server_ms",now);r.stamps.push(stamp);}
+        if(!r.finish&&r.stamped.size()==cps.size()&&inside(d.get("finish"),at)){r.finish=now;auto stamp=Value::object();stamp.set("id","finish");stamp.set("server_ms",now);r.stamps.push(stamp);}
     }
 }
 Value Jobs::snapshot() const {
@@ -385,14 +424,16 @@ void Jobs::restore(const Value& in){
         next.entries_.emplace(e.id,e);
     }
     auto readRun=[&](const Value& v){
-        fields(v,{"id","job","account","name","version","digest","mode","team","start","last_event","last_seq","last_client","done","outcome","verdict","ms","when","events","track","stamps"});
-        Run r;r.id=str(v,"id",64);r.job=str(v,"job",12);r.account=str(v,"account");r.name=str(v,"name",96);r.version=number(v,"version",1,20);r.digest=str(v,"digest",32);r.mode=str(v,"mode",8);r.team=str(v,"team",64,true);r.start=number(v,"start",0,INT64_MAX-JobRunMaxMs);
-        r.lastEvent=number(v,"last_event",0,INT64_MAX);r.lastSeq=number(v,"last_seq",0,1000000000);r.lastClient=number(v,"last_client",0,JobRunMaxMs);r.ms=number(v,"ms",0,JobRunMaxMs);r.when=number(v,"when",0,INT64_MAX);r.done=v.get("done").boolean();r.outcome=str(v,"outcome",16,true);r.verdict=str(v,"verdict",16,true);r.events=v.get("events");r.track=v.get("track");r.stamps=v.get("stamps");
+        fields(v,{"id","job","account","name","version","digest","mode","team","start","last_event","last_seq","last_client","done","outcome","verdict","ms","when","events","track","stamps","reason","convoy"});
+        Run r;r.id=str(v,"id",64);r.job=str(v,"job",12);r.account=str(v,"account");r.name=str(v,"name",96);r.version=number(v,"version",1,20);r.digest=str(v,"digest",32);r.mode=str(v,"mode",8);r.team=number(v,"team",0,0xffffff);r.start=number(v,"start",0,INT64_MAX-JobRunMaxMs);
+        r.lastEvent=number(v,"last_event",0,INT64_MAX);r.lastSeq=number(v,"last_seq",0,1000000000);r.lastClient=number(v,"last_client",0,JobRunMaxMs);r.ms=number(v,"ms",0,JobRunMaxMs);r.when=number(v,"when",0,INT64_MAX);r.done=v.get("done").boolean();r.outcome=str(v,"outcome",16,true);r.verdict=str(v,"verdict",16,true);r.events=v.get("events");r.track=v.get("track");r.stamps=v.get("stamps");r.reason=str(v,"reason",200,true);r.convoy=v.get("convoy");
+        if(!r.convoy.isArray()||r.convoy.items().size()>32)fail(400,"world file: malformed run");
+        for(const auto& n:r.convoy.items())if(!n.isString()||n.string().size()>96)fail(400,"world file: malformed run");
         if(!accountKeyText(r.account)||(r.mode!="race"&&r.mode!="coop")||!r.events.isArray()||r.events.items().size()>JobEventsMax||!r.stamps.isArray()||r.stamps.items().size()>201)fail(400,"world file: malformed run");
         if(r.id.compare(0,4,"run-")!=0||r.id.size()<=4||r.id.substr(4).find_first_not_of("0123456789")!=std::string::npos||r.id.size()>22)fail(400,"world file: bad run id");
         uint64_t serial=0;try{serial=std::stoull(r.id.substr(4));}catch(...){fail(400,"world file: bad run id");}
         if(!serial||serial>=next.nextRun_)fail(400,"world file: run counter reused");
-        if(v.get("done").kind()!=Value::Bool||(!r.verdict.empty()&&r.verdict!="verified"&&r.verdict!="track-only")||
+        if(v.get("done").kind()!=Value::Bool||(!r.verdict.empty()&&r.verdict!="verified"&&r.verdict!="track-only"&&r.verdict!="refused")||
            (r.done&&r.outcome!="finished"&&r.outcome!="failed"&&r.outcome!="abandoned")||
            (r.outcome=="finished"&&(!r.track.isString()||r.track.string().size()>64*1024)))fail(400,"world file: bad run result");
         const auto& d=next.version(next.entry(r.job),r.version).doc;if(d.digest!=r.digest)fail(400,"world file: run digest mismatch");
