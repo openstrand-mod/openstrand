@@ -409,8 +409,25 @@ static void server(){
      std::vector<std::pair<Request,Answer>> got;for(int i=0;i<200&&got.size()<2;++i){for(auto& x:w.take())got.push_back(x);std::this_thread::sleep_for(std::chrono::milliseconds(5));}
      CHECK(got.size()==2&&got[0].first.tag=="a"&&got[1].first.tag=="b"&&got[0].second.status==200);}
 }
+
+// Live jb4 (2026-11-23): the server stored this race job (its canonical document, as world.json kept it) with digest
+// f70e71b9...; the game fetched it with the same digest, but its run start sent the digest of the runner's copy, which
+// had the race's own no_fast_travel added, and the server answered 403 "job digest does not match version". The runner
+// keeps the document as given: one digest for the document, the signals, the reports and the server.
+static void liveDigest(){
+    const std::string stored=R"({"format": 1, "id": "000000000001", "version": 1, "author": {"key": "porter0", "name": "Porter"}, "forked_from": null, "name": "Smoke server line", "text": "The kit smoke: two checkpoints and a rain.", "kind": "player", "content": null, "modes": ["race"], "team": {"min": 1, "max": 8}, "start": {"at": [1053.5, 143.75, 408.75], "radius": 8, "cases": 0, "give": [], "countdown": true}, "route": null, "checkpoints": [{"id": "c1", "at": [1064, 143.75, 391.75], "radius": 6, "name": "Ridge"}, {"id": "c2", "at": [1074.5, 143.75, 374.75], "radius": 6, "name": "Pass"}, {"id": "c3", "at": [1085, 143.75, 357.5], "radius": 6, "name": "End"}], "areas": [{"id": "a1", "circle": {"at": [1069.25, 143.75, 383.25], "radius": 6}}], "stages": [{"id": "s1", "any": false, "objectives": [{"reach": ["c1", "c2", "c3"], "order": true, "by": "any"}]}], "finish": null, "restrictions": [], "triggers": [{"id": "t1", "when": {"enter": "a1"}, "who": "first", "once": true, "every": 0, "do": [{"message": "Rain on the line.", "where": "self"}, {"rain": {"seconds": 60}, "where": "self"}]}], "pvp": null})";
+    const std::string want="f70e71b9b70a09ed607e58756ad729b8";
+    Job j=must(stored);CHECK(digestHex(j)==want);
+    for(auto m:{Mode::Race}){Runner r(j,1,m);CHECK(r.digest()==want&&digestHex(r.job())==want&&r.job().restrictions.empty());}
+    // A job with a line to follow and no corridor rule: the same in a convoy.
+    {Job k=must(example());Runner r(k,1,Mode::Coop);CHECK(r.digest()==digestHex(k)&&r.job().restrictions.size()==k.restrictions.size());}
+    // The glue's run start for that job: the stored digest, its version and id.
+    mod::jobaction::Facts f;f.limit=Tier::Boss;mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(json::parse(stored).dump(),"race",f,&why));
+    mod::jobclient::Reporter rep(g.runner()->job().id,g.runner()->job().version,g.runner()->digest(),"race",0);
+    auto q=rep.next(0);CHECK(q&&q->body=="{\"id\":\"000000000001\",\"version\":1,\"digest\":\""+want+"\",\"mode\":\"race\",\"team\":0}");
+}
 int main(){
-    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();server();
+    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();server();liveDigest();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
     std::puts("jobs tests passed");return 0;
 }
