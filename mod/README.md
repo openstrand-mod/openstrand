@@ -121,6 +121,8 @@ config names the server instead:
 | `group_rescue` | N gives a downed or caught player within 3 m a quarter of this porter's maximum blood, through the broadcast relay ("Blood for a downed or caught player", below); requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`. Off by default; the launcher does not write it yet |
 | `group_bosses` | story bosses fought together in group play ("Story bosses together", below): players near each other in the same `BossBattle` share one authoritative boss health bar over the broadcast relay's fight channel (kinds 110–114), with nearest-player ownership, hand-off, and safe refusal for unrecognised boss types; requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`, and no `peer`. Off by default; the launcher does not write it yet |
 | `group_boss_replays` | with `group_bosses`: a private-room Boss Battle replay (fact 12) is shared as a story boss too, so a BT boss (whale, titan) can be fought together on demand, without a save at that point of the story ("Story bosses together", "Boss Battle replays as story bosses"). With `group_replays` on as well, that feature still shares the start but leaves the boss's life to `group_bosses`. Off by default; for tests and later for players |
+| `group_boss_higgs`, `group_boss_cliff` | experimental human story boss health, separately enabled per kind; require `group_bosses`. Both **false by default**, pending live verification. Higgs covers `HiggsFistfight` and `M650Beach`; Cliff covers `MemoriesOfCliff` and `WW1`. No stagger reader yet |
+| `group_boss_higgs_unit_rva`, `group_boss_cliff_unit_rva` | exact actor-unit vtable RVAs for the respective human boss, as unsigned decimal JSON numbers (aligned to 8 bytes, at most 32 bits). **0 by default = unknown, refuse**. No addresses for these units have been established; measure them before enabling the corresponding reader. Never use an arbitrary nearby NPC's unit |
 | `group_ziplines` | a zipline network across players: the links between this world's ziplines checked against the game's own rule and repaired, this player's zipline levels said to the server ("Zipline networks across players", below); requires `build_received`, `strand_token`, `game_thread` and `puppet_probe`, and no `peer`. Off by default; the launcher does not write it yet |
 | `gestures` | NumPad 1-5 play one of the game's in-game gestures on this porter, carried to the others by the mirrored animation controls ("Gestures", below); requires `game_thread`, `puppet_probe` and `partner_animation`. Off by default; the launcher does not write it yet |
 | `parked_vehicles` | the vehicles this player leaves are told to the server, the others' stand here as real vehicles of the game, the first to get in has one ("Vehicles left for the others", below); requires `online_server`, `strand_token`, `game_thread` and `puppet_probe`. Off by default; the launcher does not write it yet |
@@ -1595,18 +1597,32 @@ spawns a boss into a bystander's game and never ends a scripted boss with a catc
   every 250 ms on change or 1 s keep-alive); participants mirror it only downward (never healing), clamped to `Floor`,
   with a write rate limit (`MirrorEveryMs = 200 ms`) and threshold (`MirrorThreshold = 0.25 %`), updating their own
   baseline so mirrored drops are never echoed back.
-- **Safe refusal for unrecognised or unverified boss types.** BT story bosses (catcher types 0–4) use the verified
-  catcher reader and writer (`bts.h`). Human story bosses (`HiggsFistfight`, `MemoriesOfCliff`, `WW1`, `M650Beach`)
-  and any unrecognised `BossBattle` state or unknown catcher type (`> 4`) do not have a verified entity health reader
-  in build 13300582 yet (`game_offsets.md`, "Story bosses in group play"): the mod refuses safely, logs
-  `STORYBOSS refused safely: ...` (plus a one-shot actor-unit summary), notifies the player once in the info log, and
-  writes nothing.
+- **Human health (experimental, off by default).** `group_boss_higgs` and `group_boss_cliff` independently enable
+  the human readers. Each also needs its measured `group_boss_<kind>_unit_rva`; zero means unknown and refuses.
+  The reader uses the actor manager, an exact unit-vtable match, and exactly one live LOD-2 actor in that unit.
+  Missing, multiple or unreadable candidates refuse; it never picks a nearby NPC. The actor's weak entity reference
+  leads to destructibility `D = *(entity+0xc0)`, with health `full + D+0x6c - D+0x68` and
+  `full = *(*(D+0x30)+0x24)`. Health is normalized to percent for the existing owner/visitor protocol. The native
+  writer rechecks actor/entity identity, uniqueness and current health before increasing damage at `D+0x68`, never
+  healing or writing zero health. Position uses `entity+0xc8`; no human stagger/guard/poise writes are enabled.
+  These offsets are inferred from the generic entity setter and actor layout, **not verified on Higgs or Cliff**.
+  Damage storage alone may need the game's update routine to refresh bars or script state; this remains a live check.
+- **Safe refusal.** With either human flag off, its original unverified-reader refusal remains, even if another caller
+  supplies understood parts. Unknown `BossBattle` states and catcher types outside 0–4 also refuse. The mod logs
+  `STORYBOSS refused safely: ...` (plus a one-shot actor-unit summary), notifies once and writes nothing.
+  The experimental flags do not identify bosses by themselves: until their actor-unit RVAs are measured, they still
+  refuse. See `game_offsets.md`, "Human story boss readers", for exact constants and the live checklist.
 
 Log lines: `STORYBOSS ready`, `STORYBOSS owning ...`, `STORYBOSS joining ...`, `STORYBOSS player X dealt ...`,
 `STORYBOSS handing off ...`, `STORYBOSS received hand-off ...`, `STORYBOSS refused safely: ...`. `mod_status` has
-`"group_bosses"` (and `"fake_boss"` in the fake build). Tests: `storyboss_test.cpp` (13 mutants: `UNKNOWN_ALLOW`,
-`KIND_MIX`, `NO_BOSS_JOINS`, `REPLAY_HOSTS`, `HEAL`, `KILL_ZERO`, `ECHO`, `DOUBLE`, `MIRROR_RATE`, `MIRROR_THRESHOLD`,
-`NO_HANDOFF`, `HANDOFF_FLAP`, `NO_MERGE`), `test_storyboss_group.py` (seven real mod copies in the fake world against
+`"group_bosses"` (including `higgs`, `cliff` and both unit RVAs; `"fake_boss"` in the fake build). Tests:
+`storyboss_test.cpp` (27 mutants: `UNKNOWN_ALLOW`,
+`KIND_MIX`, `NO_BOSS_JOINS`, `REPLAY_HOSTS`, `REPLAY_OFF`, `REPLAY_READ`, `HEAL`, `KILL_ZERO`, `ECHO`, `DOUBLE`, `MIRROR_RATE`, `MIRROR_THRESHOLD`,
+`NO_HANDOFF`, `HANDOFF_FLAP`, `NO_MERGE`, `HIGGS_OFF`, `CLIFF_OFF`, `HUMAN_UNIT`, `HUMAN_BOUNDS`, `HUMAN_LIVE`,
+`HUMAN_AMBIGUOUS`, `HUMAN_HEALTH`, `HUMAN_FORMULA`, `HUMAN_STALE`, `HUMAN_WRITE_SAFE`, `HUMAN_CONFIG`, `HUMAN_RVA`).
+The human cases use native-layout fake memory through real relay clients: join, damage both ways, mirrored health,
+no echo, floor and disabled-kind refusal. Run just this family with `MUTANT_JOBS=3 make -j3 storyboss-test`.
+`test_storyboss_group.py` (seven real mod copies in the fake world against
 the real `coop-world`, with mutant builds `fake-storyboss-settings.so`, `fake-storyboss-unknown.so`,
 `fake-storyboss-echo.so`), `unit.cpp` (`CONFIG_GROUP_BOSSES`), and `world/fight_test.cpp` (`RELAY_STORYBOSS_MERGE`).
 Not run with a game.
@@ -1620,7 +1636,8 @@ spawns the boss itself), and the players near each other in it share one boss as
 110 the other catchers; owner, visitors, hand-off, one life). `game_offsets.md`, "A story BT boss on demand", has why
 this route and not spawning a whale in the open world.
 
-- A replay is read as a boss fight when `BossBattle` is set, or when its catchers are up (whether a replay sets
+- A replay is read as a boss fight when `BossBattle` is set, its catchers are up, or a known human arena flag is set
+  (human sharing still needs the per-kind opt-in and measured unit RVA; whether a replay sets
   `BossBattle` has not been seen live). Without the option nothing changes: replays stay `group_replays`' alone.
 - With `group_replays` on too, a replay one player starts still starts in the private rooms of the others (that
   feature's start), but `group_replays` neither says nor writes the boss's life: `group_bosses` owns it
