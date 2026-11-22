@@ -1307,6 +1307,33 @@ both games, 368 rows; then `mulegoto` in the host's game)**
   soon as it is 0.75 m off); the threads (the write is made from the game-thread callback; nothing went wrong in
   about 600 writes).
 
+### The walk's gait: the move speed request (2026-11-22, static; the write not yet run live)
+
+Asked after the group play runs: a copy walked to the holder's places but could not keep up with an alarmed MULE.
+
+- **The request.** The controller steps that write the per-tick request block (`DSAIHTNPrimitiveTaskController` `+0x30` =
+  `0x2f064b0`, the same function as `!ds_force_destination`) include `!ds_request_move_speed` (symbol kept at image
+  `+0x7bfba38`, its name at `0x3e16088`; registered at `0x2eb87aa`), `!ds_request_move_scale` (`+0x7bfba40`),
+  `!ds_request_camera_based_move_scale`, `!ds_request_cover_peep`, `!ds_request_reset_posture_flags`,
+  `!ds_request_add_posture_flag`. `!ds_request_move_speed (x)` (`0x2f06fd3`..`0x2f07026`) stores the float x at request
+  `+0xf8` and sets bit `0x80` of request `+0x238` (the forced destination's flag byte; its bit is `0x40`).
+- **The walk task writes it every tick by its gait.** The walk step's argument names a gait (symbols `walk`, `run`,
+  `sprint`, `parallel_walk`, `parallel_run` at `+0x7bfb720`..`+0x7bfb740`); the start (`0x2f0b8f6`..`0x2f0b953`) keeps it as
+  task `+0xb4` = 1..5. The tick (`0x2f0f460`..`0x2f0f56c`), when `0x2f0e230(task)` allows it (a gait set and a posture
+  check), writes request `+0xf8` = 0.0 (walk, parallel_walk), 1.0 (run, parallel_run) or 2.0 (sprint) and sets bit `0x80`;
+  a task with its own speed (task `+0x64` not `FLT_MIN`) writes that instead (`0x2f0f403`). So the request's value is a
+  gait: 0 walk, 1 run, 2 sprint.
+- **The reader.** The request block's reader (`0x2e5b1d0`.., the loop over requests of D) copies request `+0xf8` to D
+  `+0x6c` when bit `0x80` is set (`0x2e5b5b3`; bit `0x100`, `!ds_request_move_scale`, copies `+0xfc` to D `+0x68`). D
+  `+0x6c` is therefore the gait the MULE was last asked for; who reads it was not traced.
+- **Unknown:** the order of the walk task's tick and the reader. If the walk task writes its own gait into the same
+  request after an outside write and before the reader, an outside "run" is lost while the task walks (`0x2f0e230`
+  true); the mod's summary counts how often D `+0x6c` read 1 after it asked (`runs R (taken T)`), which answers it.
+
+What the mod does (`mule_goal.h` `steer` with a gait, `groupmules.h` `gait`): with a forced destination in group play
+it also writes the move speed request 1 (run) when the holder's MULE goes faster than 2.2 m/s or the copy is 2 m behind
+one that moves, in the same flag byte as the destination; otherwise it writes no gait (the game's own stays).
+
 ## Orders: the mission system (2026-11-12, static, the reads and the three requests confirmed live)
 
 `DSMissionSystem* S = *(image+0x7c0aff8)`. Static orders: `*(S+0x108)` -> {count (i32), records pointer at +8}, one

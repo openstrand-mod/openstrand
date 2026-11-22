@@ -5,9 +5,11 @@
 // holder's places, a MULE far off, one that does not take the walk and one left behind a running MULE are teleported.
 #include "groupmules.h"
 #include "enemy_poses.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <memory>
+#include <optional>
 #include <string>
 using namespace mod::groupmules;
 namespace ep=mod::enemyposes;
@@ -17,6 +19,8 @@ static double apart(const std::array<double,3>& a,const std::array<double,3>& b)
 // One game: its porter, its own MULEs (a Herd), its authority, and the loop the mod runs (mod.cpp tickGroupEnemyPositions).
 struct Game {
     uint64_t id=0;std::array<double,3> porter{};Herd herd;Authority authority;ep::Sampler sampler;ep::Corrector corrector;
+    std::optional<std::pair<std::array<double,3>,std::array<float,9>>> camera;   // the HUD's camera: place and rotation rows
+    Aims aims;
     std::map<uint64_t,uint64_t> steered;Plan plan;uint64_t sentAt=0,sends=0,bytes=0,moves=0;bool silent=false,sent=false,act=true;
 };
 struct World {
@@ -38,8 +42,12 @@ struct World {
             if(!g->act)continue;
             std::vector<ep::Move> steer;
             for(auto at=g->steered.begin();at!=g->steered.end();)if(now>at->second+ep::SteerHoldMs)at=g->steered.erase(at);else ++at;
-            auto moves=g->corrector.decide(mules,g->plan.follow,g->porter,now,false,&g->steered,&steer,SnapM,SteerSnapM);
-            for(auto& s:steer)if(g->herd.steer(s.key,s.position))g->steered[s.key]=now;
+            std::optional<View> v;if(g->camera)v=view(g->camera->first,g->camera->second,g->porter);
+            auto unseen=hidden(g->plan,mules,v);
+            auto moves=g->corrector.decide(mules,g->plan.follow,g->porter,now,false,&g->steered,&steer,SnapM,SteerSnapM,&unseen);
+            for(auto& s:steer){auto l=g->plan.lead.count(s.key)?g->plan.lead[s.key]:Lead{s.position,0};
+                if(g->steered.count(s.key)&&!g->aims.due(s.key,l.at,now)){g->steered[s.key]=now;continue;}   // still walking to the last one
+                if(g->herd.steer(s.key,l.at,gait(l,s.error))){g->steered[s.key]=now;g->aims.wrote(s.key,l.at,now);}}
             for(auto& m:moves){g->herd.teleport(m.key,m.position);++g->moves;}}
         for(auto& [to,n]:out)for(auto& g:games)if(g->id==to)g->authority.heard(n,now);
     }
@@ -177,15 +185,69 @@ static void standing(){
 }
 static void trailing(){
     // Live: once the camp was alarmed the holder's MULE went faster than the forced walk, and the follower's copy
-    // trailed it 5 to 9 m. Ann's MULE runs at 3 m/s, Bob's copy walks at 1.5 m/s: from SteerSnapM it is put there.
+    // trailed it 5 to 9 m. Ann's MULE sprints at 4.5 m/s, faster than Bob's copy runs (3 m/s): from SteerSnapM it is put
+    // there.
     World w;auto& a=w.add(1,{192,162,0});auto& b=w.add(2,{192,132,0});
     w.mule(11,{{150,190,0},{150,190,0}});
     w.run(1000);
     double worst=0;
-    for(int i=0;i<60;++i){a.herd.set(11,{150+0.6*double(i),190,0});w.look();
+    for(int i=0;i<60;++i){a.herd.set(11,{150+0.9*double(i),190,0});w.look();
         if(i>=10)worst=std::max(worst,apart(*b.herd.at(11),*a.herd.at(11)));}
     std::printf("group MULE positions: a copy walking behind a running MULE: at most %.1f m behind, %llu teleports\n",worst,(unsigned long long)b.herd.teleports);
     CHECK(b.herd.teleports>=1&&b.herd.steers>0&&worst<14);
+}
+// Ann's MULE 51 walks east at `mps` (set each look); Bob follows. The errors of Bob's copy over the last `measure` looks.
+static std::vector<double> walking(World& w,Game& a,Game& b,double mps,int looks,int measure){
+    std::vector<double> errors;
+    for(int i=0;i<looks;++i){a.herd.set(51,{150+mps*0.2*double(i),190,0});w.look();
+        if(i>=looks-measure)errors.push_back(apart(*b.herd.at(51),*a.herd.at(51)));}
+    std::sort(errors.begin(),errors.end());return errors;
+}
+static void ahead(){
+    // Live: a copy given the holder's newest place every STEER (each under a metre on) hardly moved while the holder's
+    // MULE walked 2 to 3 m. Bob's copy walks at Ann's pace and stands half a second after each new destination; it is
+    // sent to where Ann's MULE will be LeadS later, and given a new destination only RetargetM on (each new one, live,
+    // made it stand again).
+    World w;auto& a=w.add(1,{192,162,0});auto& b=w.add(2,{192,132,0});
+    w.mule(51,{{150,190,0},{150,190,0}});b.herd.restartMs=500;b.herd.walkMps=1;w.run(1000);   // just put there: the two in one place
+    auto e=walking(w,a,b,1,150,100);
+    std::printf("group MULE positions: a copy behind a MULE walking at its own pace (1 m/s): median %.2f m, max %.2f m, %llu teleports\n",e[e.size()/2],e.back(),(unsigned long long)b.herd.teleports);
+    CHECK(e[e.size()/2]<1.6&&e.back()<2.8&&b.herd.teleports==0);
+    // Aimed at where it is now, not ahead (the age of the pose): Ann's MULE as Bob has it is at most a few cm off.
+    World v;auto& c=v.add(1,{192,162,0});auto& d=v.add(2,{192,132,0});v.mule(52,{{150,190,0},{150,190,0}});v.run(1000);
+    double worst=0;
+    double ahead=0;
+    for(int i=0;i<40;++i){c.herd.set(52,{150+0.24*double(i),190,0});v.look();
+        for(auto& p:d.plan.follow)if(p.key==52&&i>10){worst=std::max(worst,apart(p.position,*c.herd.at(52)));ahead=d.plan.lead[52].at[0]-p.position[0];}}
+    CHECK(worst<0.3&&std::fabs(ahead-1.2*LeadS)<0.2&&std::fabs(d.plan.lead[52].speed-1.2)<0.05);   // the walk goes LeadS ahead
+    // A MULE that stands is aimed at where it stands; one that jumps (faster than FastMps) is not aimed ahead.
+    CHECK(d.plan.lead.count(52));
+    c.herd.set(52,{180,190,0});v.run(1000);CHECK(apart(d.plan.lead[52].at,{180,190,0})<0.01&&d.plan.lead[52].speed==0);
+    c.herd.set(52,{192,190,0});v.run(800);CHECK(apart(d.plan.lead[52].at,{192,190,0})<0.01);
+}
+static void running(){
+    // An alarmed MULE runs: Bob's copy is sent at a run (the game's move speed request 1) and keeps up.
+    World w;auto& a=w.add(1,{192,162,0});auto& b=w.add(2,{192,132,0});
+    w.mule(51,{{150,190,0},{150,190,0}});w.run(1000);
+    auto e=walking(w,a,b,2.8,80,50);
+    std::printf("group MULE positions: a copy behind a MULE running at 2.8 m/s: median %.2f m, max %.2f m, %llu runs, %llu teleports\n",e[e.size()/2],e.back(),(unsigned long long)b.herd.runs,(unsigned long long)b.herd.teleports);
+    CHECK(b.herd.runs>0&&e[e.size()/2]<2&&b.herd.teleports==0);
+    Lead l;l.speed=1;CHECK(gait(l,CatchUpM-0.5)==Walk&&gait(l,CatchUpM)==Run);l.speed=0;CHECK(gait(l,CatchUpM+5)==Walk);l.speed=RunMps;CHECK(gait(l,0)==Run);
+}
+static void unseen(){
+    // Bob's camera stands 4 m behind him and looks north (+y). Two copies stand in a wait step 3 m from Ann's places:
+    // one north of Bob (in view) is left alone (under SnapM); one south (behind the camera) is teleported.
+    World w;auto& a=w.add(1,{192,192,0});auto& b=w.add(2,{192,215,0});
+    b.camera=std::make_pair(std::array<double,3>{192,211,2},std::array<float,9>{1,0,0, 0,0,-1, 0,1,0});   // rows: right, -up, forward
+    w.mule(61,{{200,240,0},{203,240,0}});w.mule(62,{{180,150,0},{183,150,0}});
+    b.herd.waits(61,true);b.herd.waits(62,true);
+    w.run(1500);
+    CHECK(a.authority.holds(Camp)&&apart(*b.herd.at(61),{203,240,0})<0.01&&apart(*b.herd.at(62),{180,150,0})<0.01&&b.herd.teleports==1);
+    auto v=view({192,211,2},{1,0,0, 0,0,-1, 0,1,0},{192,215,0});
+    CHECK(v&&std::fabs(v->forward[1]-1)<1e-6&&seen(*v,{200,240,0})&&seen(*v,{230,240,0})&&!seen(*v,{180,150,0})&&!seen(*v,{260,211,0})&&seen(*v,{192,209,2}));
+    CHECK(!view({192,211,2},{1,0,0, 0,0,1, 0,1,0.5f},{192,215,0})&&!view({192,80,2},{1,0,0, 0,0,-1, 0,1,0},{192,215,0}));   // not a rotation; the porter 135 m off
+    // Without a camera everything counts as in view.
+    Plan p;ds::EnemyPose q;q.key=62;q.position={180,150,0};p.follow.push_back(q);CHECK(hidden(p,b.herd.mules(),std::nullopt).empty()&&hidden(p,b.herd.mules(),v).size()==1);
 }
 static void wireAndHerd(){
     ds::EnemyPose p;p.key=77;p.position={1,2,3};p.heading=0.5;p.flags=0x13;
@@ -200,7 +262,7 @@ static void wireAndHerd(){
     h.set(6,{1,1,1},false);CHECK(!h.steer(6,{0,0,0})&&mod::enemies::condition(h.mules()[1].state,h.mules()[1].flags)!=mod::enemies::Up);
 }
 int main(){
-    holding();ties();silence();cells();edge();late();budget();snaps();standing();trailing();wireAndHerd();
+    holding();ties();silence();cells();edge();late();budget();snaps();standing();trailing();ahead();running();unseen();wireAndHerd();
     if(failures)return 1;
-    std::puts("group MULE positions: holders, hand-off, ties, silence, cells, the edge, a late holder, budget, snaps, standing, trailing and the fake herd passed");return 0;
+    std::puts("group MULE positions: holders, hand-off, ties, silence, cells, the edge, a late holder, budget, snaps, standing, trailing, aiming ahead, running, out of view and the fake herd passed");return 0;
 }

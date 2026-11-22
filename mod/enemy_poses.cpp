@@ -69,11 +69,13 @@ std::vector<Move> Corrector::decide(const std::vector<enemies::Mule>& mules,cons
     return decide(mules,fresh?shown->enemies.poses.data():nullptr,fresh?shown->enemies.count:0,porter,now,pull,steered,steer,SnapM,SteerSnapM);
 }
 std::vector<Move> Corrector::decide(const std::vector<enemies::Mule>& mules,const std::vector<ds::EnemyPose>& poses,const std::array<double,3>& porter,uint64_t now,bool pull,
-                                  const std::map<uint64_t,uint64_t>* steered,std::vector<Move>* steer,double snapM,double steerSnapM){
-    return decide(mules,poses.data(),poses.size(),porter,now,pull,steered,steer,snapM,steerSnapM);
+                                  const std::map<uint64_t,uint64_t>* steered,std::vector<Move>* steer,double snapM,double steerSnapM,
+                                  const std::map<uint64_t,double>* snapFor){
+    return decide(mules,poses.data(),poses.size(),porter,now,pull,steered,steer,snapM,steerSnapM,snapFor);
 }
 std::vector<Move> Corrector::decide(const std::vector<enemies::Mule>& mules,const ds::EnemyPose* poses,size_t count,const std::array<double,3>& porter,uint64_t now,bool pull,
-                                  const std::map<uint64_t,uint64_t>* steered,std::vector<Move>* steer,double snapM,double steerSnapM){
+                                  const std::map<uint64_t,uint64_t>* steered,std::vector<Move>* steer,double snapM,double steerSnapM,
+                                  const std::map<uint64_t,double>* snapFor){
     std::vector<Move> out;if(steer)steer->clear();std::map<uint64_t,Seen> next;
     for(auto& m:mules){
         uint64_t k=enemies::key(m.uuid);if(!k||!finite(m.position))continue;
@@ -141,6 +143,7 @@ std::vector<Move> Corrector::decide(const std::vector<enemies::Mule>& mules,cons
 #ifdef MUTANT_ENEMYPOS_STEERSNAP
         if(steering)snapFrom=MaxErrorM*2;
 #endif
+        if(snapFor)if(auto it=snapFor->find(k);it!=snapFor->end())snapFrom=std::min(snapFrom,it->second);
         if(error>=snapFrom){
             if(!s.wasFar){s.wasFar=true;s.farSince=now;}
             keep(true);
