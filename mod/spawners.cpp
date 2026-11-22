@@ -72,6 +72,9 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         c.verb=Verb::CatcherKeep;if(w.size()>1)return std::nullopt;
         if(w.size()==1){auto t=whole(w[0],255);if(!t||!typeOk(*t))return std::nullopt;c.type=uint8_t(*t);}
         return c;}
+    if(verb==MissionStart){
+        c.verb=Verb::MissionStart;if(w.size()!=1)return std::nullopt;
+        auto id=whole(w[0],0xffffff);if(!id)return std::nullopt;c.address=*id;return c;}
     if(verb==MissionCheck){
         c.verb=Verb::MissionCheck;if(w.empty()||w.size()>2)return std::nullopt;
         auto id=whole(w[0],0xffffff);if(!id)return std::nullopt;c.address=*id;
@@ -565,6 +568,32 @@ MissionVerdict missionCheck(const discovery::Sampler& s,uint64_t base,const Comm
     return v;
 }
 
+namespace {
+std::string recordText(const discovery::Sampler& s,uint64_t rec){
+    std::ostringstream o;o<<"rec+0x28 "<<int(get<uint8_t>(s,rec+0x28))<<", +0x29 "<<int(get<uint8_t>(s,rec+0x29))<<", +0x2a "<<int(get<uint8_t>(s,rec+0x2a))
+     <<", +0x2c "<<get<uint16_t>(s,rec+0x2c)<<", +0x30 "<<hex(get<uint32_t>(s,rec+0x30));return o.str();}
+}
+bool missionStart(const discovery::Sampler& s,uint64_t base,const Command& c,const MissionApi& api,const Log& log){
+    const uint32_t id=uint32_t(c.address);const std::string head="SPAWN missionstart "+std::to_string(id)+": ";
+    auto refuse=[&](const std::string& why){log(head+"refused: "+why+"\n");return false;};
+    if(c.verb!=Verb::MissionStart)return refuse("not a mission start");
+    if(!get<uint64_t>(s,base+MissionSystemSlot))return refuse("no mission system");
+#ifndef MUTANT_SPAWNERS_MISSION_REPLAY
+    if(!api.replayId(id))return refuse("not one of the Boss Battle replay ids (0x33cb020)");
+#endif
+    if(api.replayRuns()==1)return refuse("a boss replay runs already (fact 12)");
+    const uint64_t rec=api.lookup(id);if(!rec)return refuse("no mission record for it in this save (0x333b210)");
+#ifndef MUTANT_SPAWNERS_MISSION_CHECK
+    if(!api.canStart(id,false))return refuse("the game's start check (0x33b0bc0) says no; missioncheck "+std::to_string(id)+" names the part");
+#endif
+    log(head+"record "+hex(rec)+" before the reset: "+recordText(s,rec)+"\n");
+    api.reset(rec);
+    log(head+"after the record reset (0x3348020): "+recordText(s,rec)+"; the check says "+(api.canStart(id,false)?"yes":"no")+"\n");
+    api.start(id);
+    log(head+"started (0x33b80a0(S, id, 0, 0)): "+recordText(s,rec)+", running or queued "+(api.busy(id)?"yes":"no")+", fact 12 "+std::to_string(api.replayRuns())+"\n");
+    return true;
+}
+
 // ---- MULE reinforcements ----
 std::vector<uint32_t> request(ReinforceFn fn,FreeFn release,uint64_t path,uint32_t n){
     IdList list;
@@ -783,6 +812,12 @@ MissionApi nativeMissions(discovery::Sampler& s){
     a.busy=[B,S](uint32_t id){const uint64_t s_=S();return s_&&reinterpret_cast<bool(*)(uint64_t,uint64_t)>(B+MissionBusy)(s_,uint64_t(id));};
     check(s,0x33cb020,{0x48,0x81,0xf9,0xa0,0x50,0x00,0x00},"the replay id table 0x33cb020");
     a.replayId=[B](uint32_t id){return reinterpret_cast<bool(*)(uint64_t)>(B+0x33cb020)(uint64_t(id));};
+    check(s,MissionReset,{0x40,0x53,0x48,0x83,0xec,0x20,0x66,0x83,0x79,0x2c,0x40,0x48,0x8b,0xd9,0x0f,0x84},"the mission record reset 0x3348020");
+    check(s,MissionStartCall,{0x40,0x53,0x56,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x48,0x45,0x0f,0xb6,0xf8,0x45},"the mission start 0x33b80a0");
+    check(s,MissionFact,{0x48,0x83,0xec,0x28,0x0f,0xb6,0xc2,0xff,0xc8,0x83,0xf8,0x0c,0x0f,0x87,0xd3,0x01},"the mission fact read 0x33acd40");
+    a.reset=[B](uint64_t rec){reinterpret_cast<void(*)(uint64_t)>(B+MissionReset)(rec);};
+    a.start=[B,S](uint32_t id){const uint64_t s_=S();if(s_)reinterpret_cast<void(*)(uint64_t,uint64_t,uint8_t,uint8_t)>(B+MissionStartCall)(s_,uint64_t(id),0,0);};
+    a.replayRuns=[B,S]{const uint64_t s_=S();return s_?(reinterpret_cast<bool(*)(uint64_t,uint8_t)>(B+MissionFact)(s_,12)?1:0):-1;};
     return a;
 #endif
 }

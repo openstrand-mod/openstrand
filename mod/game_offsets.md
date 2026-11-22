@@ -9209,3 +9209,11 @@ what `catcherkeep` / `catcherfar` / `catcherfar_drop` (spawners.h) do instead.
   `+0x30` cleared), calls `0x2dcdf80(node)` and `0x2dd38d0(id)`, then `0x33b80a0(S, id, 0, node+0x28)`. `missioncheck`
   now logs `rec+0x28/+0x29/+0x2a/+0x2c/+0x30` and the replay-id answer, so the world/room difference and the reset's
   effect show.
+- **Live mc2 and the open-world start (2026-11-23).** With the rule read right, the start check says yes for 16 of the
+  17 replay ids in the world and in the room, with flag 0 and 1; 25615 has no mission record in that save (`0x333b210`
+  found none). The room's start state (`0x2dd28d4`) also runs `0x2dcdf80(node)` (it clears its own replay node: `+0x8`,
+  `+0xc`, `+0x10`, `+0x14`, `+0x18`, `+0x20`, `+0x118`, `+0x120..+0x364`, ..., and calls `0x1da9af0(&hash, 0)` for
+  `0x69a5e738`, `0x543d819f`, `0x5cd17ee9`) and `0x2dd38d0(id)` (the facility nearest the porter, `0x2c5ba60(*(image+
+  0x7bf4960), &porter+0xc8, 1, 0xffff)`; when it has a graph at `+0x300`, a message object of type `0x4de6810` with the
+  id is sent to it through `0x33a62a0(graph, msg, 0x60, 0, 0, 0)`). Lab `missionstart ID` does the record reset and the
+  start only, from the world; which boss each id is comes from its live run.
