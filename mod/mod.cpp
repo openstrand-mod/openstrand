@@ -352,6 +352,8 @@ struct Runtime final:ds::Transport {
     std::vector<uint32_t> spawnedMules;std::optional<mod::spawners::CatcherResult> lastCatcherAt;std::optional<mod::spawners::Vec3> lastCatcherPoint;
     // catcherat_end 101/104: the cleared spheres before the end; until keepClearUntil every new one is taken out again.
     std::vector<mod::spawners::Sphere> keepClearBefore;uint64_t keepClearUntil=0;size_t keepClearTaken=0;
+    // catcherkeep / catcherfar: the territories kept alive (one engine reference each) and the one a far fight borrows.
+    mod::spawners::FarState farState;
     void tickSpawners(uint64_t now){
         if(!keepClearUntil||!sampler)return;
         if(now>=keepClearUntil){keepClearUntil=0;note(("SPAWN keep-clear over: "+std::to_string(keepClearTaken)+" cleared sphere(s) taken out\n").c_str());return;}
@@ -364,6 +366,10 @@ struct Runtime final:ds::Transport {
     void runSpawner(const mod::spawners::Command& c,const mod::puppet::Anchor& anchor,bool gameContext){
         auto log=[this](const std::string& row){note(row.c_str());};
         mod::spawners::Gate g;g.puppetProbe=config.puppetProbe&&!cargoCommand.empty();g.gameThread=gameContext;g.inWorld=inWorldNow();g.inEvent=inEvent;g.riding=cache.local.vehicle!=0;
+        if(c.verb==mod::spawners::Verb::CatcherKept){   // read only: also in the private room or a load
+            mod::spawners::Gate r=g;r.inWorld=true;r.inEvent=false;r.riding=false;
+            if(auto why=mod::spawners::gate(r);!why.empty()){log("SPAWN refused: "+why+"\n");return;}
+            mod::spawners::catcherKept(*sampler,sampler->base,farState,log);return;}
         if(auto why=mod::spawners::gate(g);!why.empty()){log("SPAWN refused: "+why+"\n");return;}
         std::optional<mod::spawners::Vec3> porter;if(anchor.pose.available)porter=mod::puppet::transform(anchor.pose).position;
         try{
@@ -376,6 +382,12 @@ struct Runtime final:ds::Transport {
                 if(c.mode>=mod::spawners::NoSphere){keepClearBefore=mod::spawners::clearedSpheres(*sampler,sampler->base);keepClearTaken=0;
                     keepClearUntil=mod::nowMs()+mod::spawners::KeepClearMs;}
                 mod::spawners::catcherEnd(*sampler,sampler->base,c,api,lastCatcherAt?&*lastCatcherAt:nullptr,lastCatcherPoint?&*lastCatcherPoint:nullptr,log);}
+            else if(c.verb==V::CatcherKeep){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::catcherKeep(*sampler,sampler->base,c,porter,farState,farApi,log);}
+            else if(c.verb==V::CatcherFar){
+                auto api=mod::spawners::nativeCatcher(*sampler);auto farApi=mod::spawners::nativeFar(*sampler);
+                auto r=mod::spawners::catcherFar(*sampler,sampler->base,c,api,farApi,farState,log);
+                if(r.refused.empty()){lastCatcherAt=r;lastCatcherPoint=c.at;}}
+            else if(c.verb==V::CatcherFarDrop){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::catcherFarDrop(*sampler,sampler->base,c,farApi,farState,log);}
             else if(c.verb==V::MuleReinforce){
                 auto api=mod::spawners::nativeMules(*sampler);
                 for(auto id:mod::spawners::muleReinforce(*sampler,sampler->base,c,api,porter,log))spawnedMules.push_back(id);}

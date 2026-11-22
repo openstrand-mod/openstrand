@@ -9102,3 +9102,49 @@ lifetimes and leaves the removal to `0x2b2a0f0`.
 `0x1a8bc70`), `0x1a8fab0(*(image+0x578c120), &query, &array, 1)` fills an `Array<ptr>` (`{i32 count, i32 capacity,
 data}`), freed with `0x19d5870`. The request matches its first argument's `+8/+0x10` (ObjectUUID) against them, so the
 path object itself is a valid first argument. A path's nodes: count `+0x80`, pointer array `+0x88`, node position `+0x20`.
+
+### Catcher fights anywhere: spawn points, keeping a territory, listing it again (static, 2026-11-23; UNVERIFIED live)
+
+Why `catcherat_move` failed away from a BT area (live st2/st3: refused at 20, 60 and 120 m outside the territory), and
+what `catcherkeep` / `catcherfar` / `catcherfar_drop` (spawners.h) do instead.
+
+- **The territory check `0x2a15c00(C, T)`** is true when (1) no crater of `C+0x280/+0x288` (stride 0x60: centre `+0x18`,
+  radius `+0x30`) touches the territory's annihilation shape (`T+0x110` with its transform from `T+0x20`/`T+0x90`,
+  `0x1ae4bd0`/`0x1b13ae0`), (2) the spawn-point query `0x2e69f10` (jumps to `0x2e69c10`) on `Q = *(image+0x7bfa138)`
+  (also reached as `**(image+0x4c83e10)`) with key `0x2e8bd95a` and range = the territory parameter's `+0x20`
+  (`*(T+0x88)` or `*(*(T+0x70)+0x60)`; else `T+0x80`) around `T+0x20` finds at least one point, and (3) the streaming
+  check `0x1ddd0f0(*(image+0x7ae90d8), &centre, the farthest such point's distance, 3)` returns 2.
+- **The spawn-point manager Q is a plain list, no spatial tree**: groups `Q+0x8` count / `Q+0x10` array; a group's name
+  String at `+0x80` (its hash cached 0xc bytes before the text by `0x190d040`: crc32c from 0 with bit 31 cleared; the
+  catcher key `0x2e8bd95a` is no name string in the executable), its points `+0x88` count / `+0x90` array; a point counts
+  when `|point+0x20 - centre| <= range + point+0x60` (radius). Groups come with loaded files: the loaded-objects
+  dispatcher calls `Q->vt[+0x10](collection)` (`0x366b219`) and `Q->vt[+0x18]` on removal (`0x366b622`).
+- **The request uses the same points** (`0x2a01b00`, query at `0x2a01df4`): the nearest to the asked place (for sources other than 2 a point
+  nearer than the parameter's `+0x24` is ranked by a changed distance: its root plus the range, through `0x3b24dbd`) gives the spec's transform from `+0x20` (3 f64) and
+  `+0x38` (9 f32); none: the territory centre. The catcher actor's init `0x2a0db30` (not for the ghost, type 4) queries
+  again around the spec place (`0x2a0dcd8`). Only `+0x20..+0x5c` and `+0x60` of a point are read on these paths, and
+  none keeps the point. So a mod-made group of one point at the trap, in Q for the check and the request only, makes the
+  check pass at any streamed, crater-free place and puts the catcher at the trap. `catcherfar` swaps Q's group array
+  for a copy with that group and back around the two calls (nothing of the game's allocated or freed).
+- **No territory exists away from a BT area** (st1), so one is kept: every territory and unit resource is an
+  `RTTIRefObject` counted in the low 22 bits of `+0x18` (`lock xadd`; `0x19f5e50` releases and destroys at 0). The
+  catcher manager's removed-objects handler `0x2a270c0(C, collection)` takes a territory out of `C+0x308` (swap with the
+  last), `C+0x330`, nulls `record+0x30` of a fight on it, and when its unit was made for it (resource not in `C+0x318`)
+  releases that unit with `0x22fb000(M, collection of resources)` (unit `vt[+0x50]`, `vt[+0x8](1)`, out of `M+0x440`). Its
+  loaded-objects handler `0x2a1cc50(C, collection)` lists each `DSCatcherTerritoryLocator` (type `0x4c003d0`) with a resource
+  (`0x1904030` append under the lock `C+0x300`, `C+0x340 = 0`) and makes a missing unit with `0x22facd0(M, collection of
+  resources)`. Both take any object collection: vtable `0x3b880f8` (`0x1906230`), `+0x8/+0x10` an index, `+0x18` count,
+  `+0x1c` capacity, `+0x20` data; `0x1c17b40` adds (one reference), `0x1907da0` builds the index, `0x19064f0` destroys.
+  A collection without a `DSCatcherManagerResource` skips that part of both handlers; `0x2a1cfa0` (the rest of the
+  loaded handler) only queries four other types. `catcherfar` hands them a collection holding the kept territory: the
+  game's own listing and unit creation, and the inverse at `catcherfar_drop`.
+- **Unknowns, each a live step**: whether a kept territory and resource survive their file's unload with the extra
+  reference (inferred yes; `catcherkept` checks vtable, UUID and count before any use and refuses a changed one), whether
+  the unit made from a kept resource can still stream its catcher's entity data (`R+0x38`, a streaming reference into
+  the gone file), what the fight needs from the rest of its file (paths of the titan and whale, the tar sea), and whether
+  a later fight update reads spawn points again (the queries at `0x2a6f862`, `0x2a882fe`, `0x2a9eaa1` were not read).
+- **Mission scenes** (for loading an arena without a replay): `DSMissionSceneResource` (descriptor near `0x4dd7d50`)
+  holds `Scene` (`LargeSceneUUIDRef`, `+0x20`), `SceneActivationFact` (`+0x30`) and `SceneUnloadingFact` (`+0x38`): a fact
+  loads or unloads a mission's scene, at the place the scene was authored; it cannot place it elsewhere. With
+  `catcherkeep` that is enough: activate the arena's scene, keep its territory, unload it, `catcherfar` anywhere. Which
+  mission resource holds the titan's and the whale's arenas, and how a fact is set, are not read.
