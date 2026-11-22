@@ -9061,6 +9061,16 @@ type (its `vt[0]`) is of the kind at `image+0x4c00660` (inline range check on th
 writes the chosen territory's centre (`T+0x20`, 3 f64) to the point before the call and the saved centre back right
 after it (variant A); the game's pick is logged from `C+0x328`.
 
+**Cleared spheres, corrected (live st1 and static).** An entry of `C+0xa8/+0xb0` is 4 floats {x, y, radius, seconds
+left}, not a centre and a radius: `0x2a1c526` appends the fight record's territory centre (`record+0x38/+0x40`), the
+territory's encounter radius (`*(record+0x30)+0x80`) and 300.0 (`0x3db2a1c`). Live st1 (2026-11-23, BT area by 668,252):
+717.3, 252.4, 230, then 286 -> 205 -> 141 -> 52 over the run: the fourth float counts down. `0x2a158e0` compares the query
+point against the first three floats as a point with the radius as both z and radius (a game quirk). Taking an entry out
+(`catcherat_end 101/104`) is a list write only: count `C+0xa8`, the others moved down.
+
+**Where territories exist (live st1).** `catcherat_move` from Lake Knot (1145,295) was refused: `0 territories`. Territories
+come and go with their BT area's scene, so a move reaches only places while some BT area's territory is streamed.
+
 **MULE reinforcement arguments, corrected.** In `0x2b2dce0` arguments 4 and 5 are a **lifetime**, not a speed: the value
 kept in the list at `image+0x7bf1050` (and in the spec's `+0x68`) is argument 5 when argument 4 is set, else -1.0
 (`0x3b8f308`), and the MULE update `0x2b2a0f0` (called from `0x2b21808` with the frame time) counts each positive value

@@ -162,7 +162,21 @@ int main(){
         api.command=[&](uint8_t m){k.commands.push_back(m);w.put<int32_t>(C+ClearedCount,2);w.put<float>(Spheres+16,7000);w.put<float>(Spheres+20,-400);w.put<float>(Spheres+28,280);};
         CatcherResult last;last.moved=true;last.original={1000,2000,50};const Vec3 at{7000,-400,12};logged.clear();
         catcherEnd(s,Image,cmd("catcherat_end 0"),api,&last,&at,log());CHECK(k.commands.empty());
-        catcherEnd(s,Image,cmd("catcherat_end 1"),api,&last,&at,log());CHECK((k.commands==std::vector<int>{1})&&logged.find("new cleared sphere at 7000.0,-400.0")!=std::string::npos&&logged.find("12 m from the last catcherat point")!=std::string::npos);}
+        catcherEnd(s,Image,cmd("catcherat_end 1"),api,&last,&at,log());CHECK((k.commands==std::vector<int>{1})&&logged.find("new cleared sphere at 7000.0,-400.0 r 0.0, 280.0 s left")!=std::string::npos&&logged.find(", 0 m from the last catcherat point")!=std::string::npos);}
+    {   // catcherat_end 101/104: the spheres an end adds are taken out; one that was there stays though its timer ran on.
+        for(const char* ok:{"catcherat_end 101","catcherat_end 104"})CHECK(cmd(ok).mode>100);
+        for(const char* bad:{"catcherat_end 100","catcherat_end 102","catcherat_end 5"})CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));
+        World w;auto s=w.sampler();
+        w.put<float>(Spheres,717.3f);w.put<float>(Spheres+4,252.4f);w.put<float>(Spheres+8,230.f);w.put<float>(Spheres+12,286.f);
+        const auto before=clearedSpheres(s,Image);CHECK(before.size()==1);
+        w.put<float>(Spheres+12,205.f);   // the old one counts down
+        w.put<int32_t>(C+ClearedCount,3);
+        w.put<float>(Spheres+16,800.f);w.put<float>(Spheres+20,100.f);w.put<float>(Spheres+24,230.f);w.put<float>(Spheres+28,300.f);
+        w.put<float>(Spheres+32,-50.f);w.put<float>(Spheres+36,9.f);w.put<float>(Spheres+40,200.f);w.put<float>(Spheres+44,299.f);
+        unsigned pokes=0;Poke poke=[&](uint64_t at,const void* from,size_t n){++pokes;w.write(at,from,n);};
+        CHECK(removeNewSpheres(s,Image,before,poke)==2);
+        auto now=clearedSpheres(s,Image);CHECK(now.size()==1&&now[0][0]==717.3f&&now[0][3]==205.f);
+        pokes=0;CHECK(removeNewSpheres(s,Image,before,poke)==0&&!pokes);}   // nothing new: nothing written
     {   // The reinforcement request always hands the game a real id list, no camp, a name; the list is freed by the game's free.
         seen=Seen{};auto ids=request(fakeReinforce,fakeFree,PathB,3);
         CHECK(seen.calls==1&&!seen.nullList&&!seen.camp&&seen.named&&ids.size()==3&&ids[0]==((1u<<13)|10)&&seen.freed==1);}
