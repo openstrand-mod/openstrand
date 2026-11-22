@@ -110,6 +110,15 @@ void writes(){
       // A repeated write goes on when the MULE has arrived (the first one would refuse a MULE that stands at its goal).
       Vec3 there{119.8,40,7};CHECK(refusal(s,Image,c,there,porter,w.writable())=="not walking");
       CHECK(force(s,Image,c,there,porter,target,false,w.writable(),w.poke()).empty()&&w.pokes==4); }
+    // With a gait: the move speed request too (the float at +0xf8, bit 0x80), in the same flag byte; nothing else.
+    { World w;auto s=w.sampler();auto c=read(s,Image,Heap+Actor);auto before=w.heap;auto target=east(*c.destination,300);
+      CHECK(steer(s,Image,c,mule,porter,target,true,w.writable(),w.poke(),1.0f).empty()&&w.pokes==3);
+      CHECK(w.get<float>(w.request()+RequestSpeed)==1.0f&&w.get<uint32_t>(w.request()+RequestFlags)==(0x00010203u|ForcedBit|SpeedBit));
+      std::memcpy(before.data()+w.request()+RequestForced,target.data(),24);float run=1;std::memcpy(before.data()+w.request()+RequestSpeed,&run,4);
+      before[w.request()+RequestFlags]|=uint8_t(ForcedBit|SpeedBit);CHECK(before==w.heap);
+      World v;auto t=v.sampler();auto d=read(t,Image,Heap+Actor);auto held=v.heap;
+      CHECK(force(t,Image,d,mule,porter,target,true,v.writable(),v.poke(),3.0f)=="gait not 0, 1 or 2"&&held==v.heap);
+      CHECK(d.pace&&*d.pace==0.0f); }
     // A MULE kept on a moving target: the next destination waits until the game has taken the last one.
     { World w;auto s=w.sampler();auto c=read(s,Image,Heap+Actor);
       CHECK(steer(s,Image,c,mule,porter,Vec3{123,40,7},true,w.writable(),w.poke()).empty()&&w.pokes==2);

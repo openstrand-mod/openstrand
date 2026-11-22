@@ -25,6 +25,11 @@ constexpr uint64_t AiVtable=0x3e11880,AiState=0x48,AiGoals=0x3720,AiRequests=0x3
 constexpr uint64_t WalkGoalKey=0x4c91610,GoalDestination=0x9e0,GoalDestinationCopy=0x850;
 constexpr uint64_t RequestIndex=0x4d20,RequestFixed=0x4d24,RequestFirst=0x520,RequestSize=0x240,RequestForced=0x78,RequestFlags=0x238;
 constexpr uint8_t ForcedBit=0x40;
+// The move speed request (static 2026-11-22, game_offsets.md "The walk's gait"): `!ds_request_move_speed (x)` (the
+// controller step at 0x2f06fdc) stores x at request +0xf8 and sets bit 0x80 of request +0x238; the walk task writes it
+// by its gait (walk 0, run 1, sprint 2; 0x2f0f460..0x2f0f56c); the request's reader copies it to D +0x6c (0x2e5b5b3).
+constexpr uint64_t RequestSpeed=0xf8,DPace=0x6c;
+constexpr uint8_t SpeedBit=0x80;
 constexpr uint8_t AiRunning=0;                              // AI +0x48 while it runs (live 2026-11-15; 2 = held still)
 constexpr uint32_t MaxComponents=256,MaxGoals=4096,RequestCount=32;
 constexpr uint32_t MaxOffsetCm=5000,RepeatBase=1000000;   // mulegoto <cm>, or <cm + RepeatBase> for the repeated write
@@ -41,6 +46,7 @@ struct Chain {
     std::optional<uint64_t> goal;                                  // 0 = the table was read and holds no walk goal
     std::optional<Vec3> destination,destinationCopy;
     std::optional<uint64_t> d,dVtable;
+    std::optional<float> pace;                                     // D +0x6c: the move speed the request reader took last (0 walk, 1 run, 2 sprint)
     std::optional<int32_t> index;
     std::optional<uint64_t> request;
     std::optional<Vec3> forced;
@@ -65,12 +71,13 @@ Vec3 east(const Vec3& destination,uint32_t cm);
 // Writes `destination` as the forced destination of the chain's request and sets its bit. The chain is read again
 // and has to be the same objects (`was`), and still pass `refusal`; the destination is at most MaxReachM from the
 // MULE. Returns the reason when nothing was written.
-std::string force(const discovery::Sampler&,uint64_t base,const Chain& was,const Vec3& mule,const Vec3& porter,const Vec3& destination,bool first,const Writable&,const Poke&);
+// gait (0, 1 or 2; negative: none) is written with it as the game's move speed request, in the same flag byte.
+std::string force(const discovery::Sampler&,uint64_t base,const Chain& was,const Vec3& mule,const Vec3& porter,const Vec3& destination,bool first,const Writable&,const Poke&,float gait=-1);
 // `force` for a MULE that is kept on a moving target (enemy_position_goal): nothing is written while the last forced
 // destination is still waiting to be read (its bit is set). The game clears the destination and the bit when the
 // walk takes it; a write that crossed that clearing could leave half a destination behind with the bit set.
 constexpr const char* Pending="the last forced destination is not taken yet";
-std::string steer(const discovery::Sampler&,uint64_t base,const Chain& was,const Vec3& mule,const Vec3& porter,const Vec3& destination,bool first,const Writable&,const Poke&);
+std::string steer(const discovery::Sampler&,uint64_t base,const Chain& was,const Vec3& mule,const Vec3& porter,const Vec3& destination,bool first,const Writable&,const Poke&,float gait=-1);
 // Windows: VirtualQuery for Writable and a copy for Poke; elsewhere they refuse and do nothing.
 Writable nativeWritable();
 Poke nativePoke();

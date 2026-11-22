@@ -1638,27 +1638,50 @@ one camp saw its MULEs in different places. With `group_enemy_positions` (needs 
   teleport. Below 0.75 m nothing is done; a MULE within 3 m of this porter, one down, one that rides or runs like a
   vehicle is left alone (enemy_poses.h Corrector, the same rules). A game never moves a MULE it says itself. A holder's
   poses older than a second move nothing.
+- **Aimed ahead** (after the live run of 2026-11-22: a copy given the holder's newest place every STEER, under a metre
+  on each time, hardly moved while the holder's MULE walked 2 to 3 m). Each holder's MULE has a velocity from the last
+  two places heard (0.25 to 2 s apart; none above 9 m/s, a jump). The place followed is moved on by it for the pose's
+  age (at most 3 m: where it is now, for the error and a teleport), and the walk goes to where it will be 2 s later (at
+  most 6 m beyond). A copy walking to its last destination gets a new one only when that is 2 m from the last or 2 s
+  old (each new destination makes the walk claim it again). A MULE slower than 0.3 m/s is aimed at where it stands.
+- **Running.** With the destination the copy is asked to run (the game's own move speed request, `mule_goal.h`;
+  `game_offsets.md`, "The walk's gait") when the holder's MULE goes faster than 2.2 m/s or the copy is 2 m behind one
+  that moves; otherwise no gait is written. Whether the game keeps a run asked from outside while its walk task writes
+  its own is not known: the summary counts it.
+- **Out of view.** While it follows, the mod reads the camera the HUD draws with (the aimed ping's read, `hudmarkers.h`;
+  only when the HUD markers are on); its view direction is the rotation row that points most nearly at the porter. A
+  copy whose place here and whose holder's place are both outside 70 degrees of it (and over 3 m from the camera) is
+  teleported from 1.5 m; in view the distances above stay. Without a camera read everything counts as in view.
 - **Bytes.** A STEER is 24 bytes, 12 a group and 22 a MULE: a camp of 12 MULEs costs its holder about 600 bytes a
   second up and each other player near the same down; nobody else sends anything for it (`groupmules_test.cpp` budget,
   `../world/broadcast_test.cpp` steerBudget; 10 players at one camp: one sender).
 
 Log lines `MULEPOS` (holds, gives up, lets go, follows, sent walking, teleported, a summary every 10 s with the bytes
-and, while it follows, `error median M m max X m (N samples)`: at each look, how far each followed MULE with a body is
+(`teleports T (out of view H) kept K runs R (taken N) camera C/L`: teleports, those out of view, new destinations
+not given because the last still stood, runs asked and how often the game's reader showed one taken, looks with a
+camera read of looks that followed) and, while it follows, `error median M m max X m (N samples)`: at each look, how far each followed MULE with a body is
 from the holder's newest pose, riders and the ones within 3 m left out; this is the number to judge a live run by, as
 it does not depend on reading two games at the same moment); status `group_mules`. Tests: `groupmules_test.cpp`
 (holders, hand-off, ties, silence, cells, the edge through a camp, a late holder, the budget, teleports, a standing copy, a copy
-behind a running MULE, the fake herd; mutants TIE, STALE, RELEASE, KEEP, HANDOFF, OWN, ORPHAN, REGULAR, STANDSNAP, STEERSNAP),
+behind a running MULE, aiming ahead, running, out of view, the fake herd; mutants TIE, STALE, RELEASE, KEEP, HANDOFF,
+OWN, ORPHAN, REGULAR, STANDSNAP, STEERSNAP, LEAD, AGE, RETARGET, RUN, VIEW; `mule_goal_test.cpp` the gait write, mutant
+MULEGOAL_SPEED),
 `test_mules_group.py` (three copies of the real mod in the
 fake world through the real `coop-world`: Bob's copies walk to Ann's places and the one 30 m off is teleported, Ann's
 and a far player's never move, the hand-off when Bob comes nearer, the bytes; mutant build `fake-groupmules-keep.so`);
 config mutant CONFIG_GROUP_ENEMY_POSITIONS. Not in the launcher's group config. Not done: truck patrols (riders are left
 to each game), a MULE that stands in a wait step cannot be made to walk (it is teleported from 4 m instead), what the
 MULEs do when they arrive, a MULE that runs at this porter in this game is put back every 2 s like a standing one,
-fights hand to hand (each game's own), and the walk's speed (an alarmed MULE runs; the forced walk does not).
+fights hand to hand (each game's own), whether the run request holds against the walk task's own, and whether a copy
+that walks to a far destination keeps its walk (the model the numbers come from assumes a new destination costs half
+a second of standing).
 
 Live 2026-11-22, two copies 8 m apart about 60 m from the camp at 1437,216 (the smoke's paired reads, eight rounds):
 the same MULEs in both games, one holder per group the whole run, the forced destinations taken (6 refusals in 40 s);
-the two followed MULEs 0.6 to 14 m apart, median about 5 m, before the edge and snap changes above.
+the two followed MULEs 0.6 to 14 m apart, median about 5 m, before the edge and snap changes above. With them (run
+gn91): paired reads median 4.65 m, max 10.75 m; the follower's own error median 3.3 to 5.5 m; 6 teleports and 29
+refusals as not walking; one copy given a new destination at every STEER hardly moved for 12 s. Then aiming ahead,
+running and the out-of-view teleport above (not run live yet).
 
 ## Boss Battle replays together (`group_replays`, with `group_enemies`; built without a game, 2026-11-20)
 
