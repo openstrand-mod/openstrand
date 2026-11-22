@@ -669,7 +669,7 @@ with `--dev-client` and a host stand-in to check opposite slots. This launcher
 setup shows the partner without any command; no `puppet.double`, `pad.script` or
 `puppet.body` command is armed. If a later test sends them independently, use
 only the PID/creation-time stamp from the current log as documented in
-[Live test commands](../mod/README.md#live-test-commands-per-process-stamp-guarded).
+[Live test commands](../docs/contributing/testing.md#live-test-commands-per-process-stamp-guarded).
 Expect seconds for launcher/proxy setup and about a minute for a cold game load;
 allow 90 seconds for presence. Failure is an error dialog, exit 125 on the explicit
 lab path, missing READY/MOD_STARTED, unavailable pose after loading, refused

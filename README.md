@@ -166,7 +166,7 @@ presence of players who are near each other.
 - **Rules, player keys, the OpenStrand link and administration.** See [world/README.md](world/README.md).
 - **By hand.** A `mod.json` without `peer`, with `server`, `relay`, `relay_key`, `player_id`, `others` and
   `online_server`, and the server's address in the proxy's `COOP_NETWORK_PEERS`
-  ([mod/README.md](mod/README.md), "Group play").
+  ([A group config](docs/reference/configuration.md#a-group-config-no-partner)).
 
 ## Building from source
 
