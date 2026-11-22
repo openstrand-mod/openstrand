@@ -9109,6 +9109,27 @@ type (its `vt[0]`) is of the kind at `image+0x4c00660` (inline range check on th
 writes the chosen territory's centre (`T+0x20`, 3 f64) to the point before the call and the saved centre back right
 after it (variant A); the game's pick is logged from `C+0x328`.
 
+**Cleared spheres, corrected (live st1 and static).** An entry of `C+0xa8/+0xb0` is 4 floats {x, y, radius, seconds
+left}, not a centre and a radius: `0x2a1c526` appends the fight record's territory centre (`record+0x38/+0x40`), the
+territory's encounter radius (`*(record+0x30)+0x80`) and 300.0 (`0x3db2a1c`). Live st1 (2026-11-23, BT area by 668,252):
+717.3, 252.4, 230, then 286 -> 205 -> 141 -> 52 over the run: the fourth float counts down. `0x2a158e0` compares the query
+point against the first three floats as a point with the radius as both z and radius (a game quirk). Taking an entry out
+(`catcherat_end 101/104`) is a list write only: count `C+0xa8`, the others moved down.
+
+**What the pick asks of a territory (static, after live st2).** `0x2a0b790(C, at, type, source)`, under `C+0x300`, takes
+for each territory of `C+0x308`: the type (`res+0x58`, 8 any); `0x29fb820(T, at)`: `at` inside the sphere (centre `T+0x20`,
+radius `T+0x80`; the second test on `T+0x1e0`, the BT area record, is only reached when that link is null);
+**`0x2a15c00(C, T)`**: no crater (`C+0x280/+0x288`, the current area from `0x262a8c0`) on the annihilation shape `T+0x110`
+placed by `0x1ae4bd0(T+0x20, out, T+0x90)`, then a spatial query `0x2e69f10(*(image+0x7bfa138), out, T+0x20, range, key
+0x2e8bd95a)` around the centre with the range `*(T+0x88 or *(T+0x70)+0x60)+0x20` (else `T+0x80`) that must return at
+least one catcher spawn point, and `0x1ddd0f0(*(image+0x7ae90d8), centre, farthest point, 3) == 2` (inferred: that place is
+streamed); for `source 0` the parameter's byte `+0xbb` must be clear; then the nearest centre wins. Live st2: the BT area
+territory by 668,252 moved 350 m east or west of its centre was refused there (the request returned id 0, `C+0x328` null,
+no record): the spawn points are BT-area world data, so a moved territory only works near them.
+
+**Where territories exist (live st1).** `catcherat_move` from Lake Knot (1145,295) was refused: `0 territories`. Territories
+come and go with their BT area's scene, so a move reaches only places while some BT area's territory is streamed.
+
 **MULE reinforcement arguments, corrected.** In `0x2b2dce0` arguments 4 and 5 are a **lifetime**, not a speed: the value
 kept in the list at `image+0x7bf1050` (and in the spec's `+0x68`) is argument 5 when argument 4 is set, else -1.0
 (`0x3b8f308`), and the MULE update `0x2b2a0f0` (called from `0x2b21808` with the frame time) counts each positive value

@@ -70,14 +70,17 @@ struct World {
     }
 };
 struct Calls {
-    std::vector<std::string> order;bool running=false,cleared=false,throws=false;uint32_t id=0x2005;std::vector<Vec3> centreAtCall;std::vector<int> commands;
+    std::vector<std::string> order;bool running=false,cleared=false,throws=false,usable=true,starts=true;std::vector<Vec3> centreAtCheck;uint32_t id=0x2005;std::vector<Vec3> centreAtCall;std::vector<int> commands;
     CatcherApi api(World& w){
         CatcherApi a;
         a.running=[this]{order.push_back("running");return running;};
         a.cleared=[this](const Vec3&){order.push_back("cleared");return cleared;};
+        a.usable=[this,&w](uint64_t t){order.push_back("usable");centreAtCheck.push_back(w.vec(t+TerritoryCentre));return usable;};
         a.request=[this,&w](const Vec3&,uint8_t){order.push_back("request");centreAtCall.push_back(w.vec(T1+TerritoryCentre));
             if(throws){throw std::runtime_error("fault");}
-            w.put<uint64_t>(C+PickedTerritory,T1);return id;};
+            if(starts){w.put<uint64_t>(C+PickedTerritory,T1);w.put<int32_t>(C+RecordCount,1);w.put<uint8_t>(Records+RecordInactive,0);}
+            else w.put<uint64_t>(C+PickedTerritory,0);
+            return id;};
         a.mark=[this](uint32_t){order.push_back("mark");};
         a.command=[this](uint8_t k){commands.push_back(k);};
         a.poke=[&w](uint64_t at,const void* from,size_t n){w.write(at,from,n);};
@@ -130,7 +133,7 @@ int main(){
     {   // catcherat inside a loaded territory: the guards in the game's order, then the request and command 0's tail.
         World w;auto s=w.sampler();Calls k;auto r=catcherAt(s,Image,cmd("catcherat 1100 2000 50"),k.api(w),log());
         CHECK(r.refused.empty()&&r.id==0x2005&&r.territory==T1&&r.picked==T1&&!r.moved);
-        CHECK((k.order==std::vector<std::string>{"running","cleared","request","mark"}));
+        CHECK((k.order==std::vector<std::string>{"running","cleared","usable","request","mark"}));
         // A fight already runs: refused before the second guard and the request.
         Calls a;a.running=true;a.cleared=true;r=catcherAt(s,Image,cmd("catcherat 1100 2000 50"),a.api(w),log());
         CHECK(r.refused.find("already runs")!=std::string::npos&&(a.order==std::vector<std::string>{"running"}));
@@ -144,7 +147,15 @@ int main(){
         CHECK(w.vec(T1+TerritoryCentre)==(Vec3{1000,2000,50}));
         // The game's request made nothing: no tail.
         Calls n;n.id=NoActor;r=catcherAt(s,Image,cmd("catcherat 1100 2000 50"),n.api(w),log());
-        CHECK(r.id==NoActor&&std::find(n.order.begin(),n.order.end(),"mark")==n.order.end());}
+        CHECK(r.id==NoActor&&std::find(n.order.begin(),n.order.end(),"mark")==n.order.end());
+        // st2: a pick that took no territory returned id 0 and no record: no fight, no tail.
+        Calls z;z.id=0;z.starts=false;r=catcherAt(s,Image,cmd("catcherat 1100 2000 50"),z.api(w),log());
+        CHECK(r.id==NoActor&&std::find(z.order.begin(),z.order.end(),"mark")==z.order.end());}
+    {   // catcherat_move where the game's territory check refuses the moved territory (no spawn points there): checked at
+        // the point, put back, refused before the request.
+        World w;auto s=w.sampler();Calls k;k.usable=false;auto r=catcherAt(s,Image,cmd("catcherat_move 7000 -400 12"),k.api(w),log());
+        CHECK(!r.refused.empty()&&r.refused.find("spawn point")!=std::string::npos&&k.centreAtCall.empty());
+        CHECK(k.centreAtCheck.size()==1&&k.centreAtCheck[0]==(Vec3{7000,-400,12})&&w.vec(T1+TerritoryCentre)==(Vec3{1000,2000,50}));}
     {   // catcherat_move: the nearest loaded territory is at the point for the call only, and put back whatever it returned.
         for(int how=0;how<3;++how){
             World w;auto s=w.sampler();Calls k;k.id=how==1?NoActor:0x2005;k.throws=how==2;CatcherResult r;bool threw=false;
@@ -162,7 +173,21 @@ int main(){
         api.command=[&](uint8_t m){k.commands.push_back(m);w.put<int32_t>(C+ClearedCount,2);w.put<float>(Spheres+16,7000);w.put<float>(Spheres+20,-400);w.put<float>(Spheres+28,280);};
         CatcherResult last;last.moved=true;last.original={1000,2000,50};const Vec3 at{7000,-400,12};logged.clear();
         catcherEnd(s,Image,cmd("catcherat_end 0"),api,&last,&at,log());CHECK(k.commands.empty());
-        catcherEnd(s,Image,cmd("catcherat_end 1"),api,&last,&at,log());CHECK((k.commands==std::vector<int>{1})&&logged.find("new cleared sphere at 7000.0,-400.0")!=std::string::npos&&logged.find("12 m from the last catcherat point")!=std::string::npos);}
+        catcherEnd(s,Image,cmd("catcherat_end 1"),api,&last,&at,log());CHECK((k.commands==std::vector<int>{1})&&logged.find("new cleared sphere at 7000.0,-400.0 r 0.0, 280.0 s left")!=std::string::npos&&logged.find(", 0 m from the last catcherat point")!=std::string::npos);}
+    {   // catcherat_end 101/104: the spheres an end adds are taken out; one that was there stays though its timer ran on.
+        for(const char* ok:{"catcherat_end 101","catcherat_end 104"})CHECK(cmd(ok).mode>100);
+        for(const char* bad:{"catcherat_end 100","catcherat_end 102","catcherat_end 5"})CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));
+        World w;auto s=w.sampler();
+        w.put<float>(Spheres,717.3f);w.put<float>(Spheres+4,252.4f);w.put<float>(Spheres+8,230.f);w.put<float>(Spheres+12,286.f);
+        const auto before=clearedSpheres(s,Image);CHECK(before.size()==1);
+        w.put<float>(Spheres+12,205.f);   // the old one counts down
+        w.put<int32_t>(C+ClearedCount,3);
+        w.put<float>(Spheres+16,800.f);w.put<float>(Spheres+20,100.f);w.put<float>(Spheres+24,230.f);w.put<float>(Spheres+28,300.f);
+        w.put<float>(Spheres+32,-50.f);w.put<float>(Spheres+36,9.f);w.put<float>(Spheres+40,200.f);w.put<float>(Spheres+44,299.f);
+        unsigned pokes=0;Poke poke=[&](uint64_t at,const void* from,size_t n){++pokes;w.write(at,from,n);};
+        CHECK(removeNewSpheres(s,Image,before,poke)==2);
+        auto now=clearedSpheres(s,Image);CHECK(now.size()==1&&now[0][0]==717.3f&&now[0][3]==205.f);
+        pokes=0;CHECK(removeNewSpheres(s,Image,before,poke)==0&&!pokes);}   // nothing new: nothing written
     {   // The reinforcement request always hands the game a real id list, no camp, a name; the list is freed by the game's free.
         seen=Seen{};auto ids=request(fakeReinforce,fakeFree,PathB,3);
         CHECK(seen.calls==1&&!seen.nullList&&!seen.camp&&seen.named&&ids.size()==3&&ids[0]==((1u<<13)|10)&&seen.freed==1);}
