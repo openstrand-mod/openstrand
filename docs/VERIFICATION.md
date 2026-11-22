@@ -34,6 +34,7 @@ of the two-player link and "group play" for players on one server.
 - [The mod's features](verification/mod.md): dated evidence and former status notes moved from `mod/README.md`.
 - [Game research](verification/offsets.md): the first static pass's commands and timings, and the sections of
   `mod/game_offsets.md` with live evidence.
+- [Core, launcher, voice and proxy](verification/launcher-proxy.md)
 
 ## Milestones by date
 
@@ -98,7 +99,7 @@ Built and tested without a game; not run live. `world/README.md` "Live web dashb
 <a id="proximity-voice-chat"></a>
 ### Proximity voice chat (group play, opt-in; 2026-11-21)
 
-Built and tested without a game; not run live. Opt-in server policy (`voice=on|off`, off in all presets, shown before joining), launcher `DSV1` voice relay attached to authenticated local broadcast players, 30 m linear distance gain, original MIT G.711 codec, anti-aliased capture/render resamplers, clock sync, PTT/activity gate, bounded jitter/mixing, launcher Settings UI (mode, PTT key, volume, mic/output devices), Play tab mute/deafen/stop controls, and thin Windows shared-mode WASAPI + UDP worker (`voice_wasapi_win.*`). Pure tests, real UDP loopback tests against `coop-world` (0 m / 15 m / 31 m RMS attenuation), and protection mutants pass on Linux; `deathstranding-coop.exe` cross-compiles with MinGW. Not run on Windows or with a game: WASAPI device compatibility, UI layout on screen, and audio quality under load are unknown; [design and live checks](../launcher/VOICE.md).
+Built and tested without a game; not run live. Opt-in server policy (`voice=on|off`, off in all presets, shown before joining), launcher `DSV1` voice relay attached to authenticated local broadcast players, 30 m linear distance gain, original MIT G.711 codec, anti-aliased capture/render resamplers, clock sync, PTT/activity gate, bounded jitter/mixing, launcher Settings UI (mode, PTT key, volume, mic/output devices), Play tab mute/deafen/stop controls, and thin Windows shared-mode WASAPI + UDP worker (`voice_wasapi_win.*`). Pure tests, real UDP loopback tests against `coop-world` (0 m / 15 m / 31 m RMS attenuation), and protection mutants pass on Linux; `deathstranding-coop.exe` cross-compiles with MinGW. Not run on Windows or with a game: WASAPI device compatibility, UI layout on screen, and audio quality under load are unknown; [design](reference/voice.md) and [live checks](verification/launcher-proxy.md#proximity-voice-chat).
 
 <a id="go-to-another-player-in-group-play"></a>
 ### Go to another player in group play
