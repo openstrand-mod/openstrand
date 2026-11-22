@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <map>
 #include <stdexcept>
+#include <sstream>
 using namespace mod::spawners;
 static int failures=0;
 #define CHECK(x) do{if(!(x)){std::fprintf(stderr,"spawners oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
@@ -347,6 +348,21 @@ int main(){
         CHECK(!r.refused.empty()&&(busy.order==std::vector<std::string>{"running"})&&w.vec(T1+TerritoryCentre)==(Vec3{1000,2000,50}));
         Calls inside;inside.cleared=true;r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12"),inside.api(w),farApi,st,log());
         CHECK(!r.refused.empty()&&inside.centreAtCall.empty());}
+    {   // scenefact: only a mission scene resource's BooleanFact; 2 reads, 0/1 set through the game's call and read back.
+        auto c=cmd("scenefact 0x1c32828f100 2");CHECK(c.verb==Verb::SceneFact&&c.address==0x1c32828f100ull&&c.mode==2);
+        for(const char* bad:{"scenefact 1c32828f100 1","scenefact 0x 1","scenefact 0x0 1","scenefact 0x12 3","scenefact 0x12","scenefact 0xzz 1","scenefact 0x12345678901234567 1"})
+            CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));
+        World w;auto s=w.sampler();const uint64_t Mission=Heap+0x18000,Fact=Heap+0x18800;
+        w.put<uint64_t>(Mission,Image+MissionSceneVtable);w.put<uint64_t>(Mission+ActivationFact,Fact);w.put<uint64_t>(Fact,Image+BooleanFactVtable);
+        bool value=false;int sets=0;FactApi api;api.get=[&](uint64_t f){CHECK(f==Fact);return value;};api.set=[&](uint64_t f,bool v){CHECK(f==Fact);value=v;++sets;};
+        logged.clear();
+        CHECK(sceneFact(s,Image,cmd("scenefact 0x"+[&]{std::ostringstream o;o<<std::hex<<Mission;return o.str();}()+" 2"),api,log())&&!sets);
+        const std::string m=[&]{std::ostringstream o;o<<"0x"<<std::hex<<Mission;return o.str();}();
+        CHECK(sceneFact(s,Image,cmd("scenefact "+m+" 1"),api,log())&&sets==1&&value&&logged.find("reads 1 now")!=std::string::npos);
+        CHECK(sceneFact(s,Image,cmd("scenefact "+m+" 0"),api,log())&&sets==2&&!value);
+        w.put<uint64_t>(Fact,Image+0x1234);CHECK(!sceneFact(s,Image,cmd("scenefact "+m+" 1"),api,log())&&sets==2);   // not a BooleanFact
+        w.put<uint64_t>(Fact,Image+BooleanFactVtable);w.put<uint64_t>(Mission,Image+0x4321);
+        CHECK(!sceneFact(s,Image,cmd("scenefact "+m+" 1"),api,log())&&sets==2);}   // not a mission scene resource
     if(failures){std::fprintf(stderr,"%d spawners check(s) failed\n",failures);return 1;}
     std::puts("spawners tests passed");
     return 0;
