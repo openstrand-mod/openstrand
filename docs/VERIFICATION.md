@@ -36,6 +36,7 @@ of the two-player link and "group play" for players on one server.
   `mod/game_offsets.md` with live evidence.
 - [Core, launcher, voice and proxy](verification/launcher-proxy.md)
 - [OpenStrand server (`world/`)](verification/server.md)
+- [Installer, release, tools, rented server, routes and collections, debug menu](verification/tools.md)
 
 ## Milestones by date
 
