@@ -15,6 +15,11 @@ constexpr uint64_t ForegroundReturn=0x19b9697;        // return address of the k
 // only for the dispatch of one scripted event and put back before the loop's next PeekMessage returns.
 constexpr uint64_t KeyboardSlot=0x5559208,MouseSlot=0x5559200;constexpr unsigned KeyboardDisabled=0x1dc,MouseDisabled=0xb9;
 constexpr unsigned MaxKeys=8,QueueSize=64;
+// A click with a point step: the game's menus act on the widget the pointer rests on, so a button is pressed only after
+// the pointer has been answered at that place for PointSettleFrames frames (the menu has seen it hover), and the
+// pointer stays answered PointLingerFrames frames after the step ends (the release lands on the same widget). Live
+// (2026-11-22): a press in the frame the pointer appeared, released after it had gone, never confirmed a cargo page.
+constexpr unsigned PointSettleFrames=4,PointLingerFrames=4;
 struct Input {uint8_t keys[MaxKeys]{};uint8_t keyCount=0,buttons=0;int16_t mouseX=0,mouseY=0;int8_t wheel=0;uint8_t wheelSeq=0;
     bool point=false;uint16_t pointX=0,pointY=0;};   // point: a point step's pointer, in 1/PointScale of the client area   // wheel: notches, turned once per new wheelSeq   // mouse: counts per second
 // A raw keyboard edge, or one raw mouse report (relative motion and button transitions, RI_MOUSE_* flags).
@@ -79,6 +84,7 @@ inline Point cursor(Point middle,int32_t height,int32_t mouseX,int32_t mouseY){
 }
 class Feed {
     bool down_[256]{};uint8_t buttons_=0,wheelSeq_=0;double carryX_=0,carryY_=0;uint64_t last_=0;
+    uint32_t point_=0;unsigned settled_=0,linger_=0;   // the pointer answered (packPoint), frames it has been there, frames left
     Event queue_[QueueSize];unsigned head_=0,count_=0;
     void push(const Event& e){if(count_<QueueSize)queue_[(head_+count_++)%QueueSize]=e;}
 public:
@@ -92,8 +98,22 @@ public:
         for(unsigned vk=1;vk<256;++vk)if(down_[vk]&&!wanted[vk]){down_[vk]=false;Event e;e.vk=uint8_t(vk);e.up=true;push(e);}
 #endif
         for(unsigned vk=1;vk<256;++vk)if(!down_[vk]&&wanted[vk]){down_[vk]=true;Event e;e.vk=uint8_t(vk);push(e);}
+        // The pointer first: the same place counts up, a new one starts again, none keeps the last for a few frames.
+        uint32_t want=active?packPoint(in):0u;
+        if(want){
+            settled_=want==point_?(settled_<255?settled_+1:settled_):1u;point_=want;linger_=PointLingerFrames;
+        } else if(point_){
+#ifndef MUTANT_KBM_POINT_NO_LINGER
+            if(linger_)--linger_;else{point_=0;settled_=0;}
+#else
+            point_=0;settled_=0;
+#endif
+        }
         Event m;m.mouse=true;
         uint8_t buttons=active?uint8_t(in.buttons&7):uint8_t(0);
+#ifndef MUTANT_KBM_POINT_NO_SETTLE
+        if(want&&settled_<=PointSettleFrames)buttons&=buttons_;   // a new press waits until the pointer has rested
+#endif
         for(unsigned b=0;b<3;++b){
             bool was=buttons_&(1u<<b),now=buttons&(1u<<b);
             if(now&&!was)m.buttonFlags|=uint16_t(1u<<(2*b));       // L 0x1, R 0x4, M 0x10 down
@@ -125,5 +145,7 @@ public:
     bool pop(Event& e){if(!count_)return false;e=queue_[head_];head_=(head_+1)%QueueSize;--count_;return true;}
     bool pending() const {return count_!=0;}
     bool holding() const {if(buttons_)return true;for(bool d:down_)if(d)return true;return false;}
+    // The pointer to answer (packPoint), or 0: the running point step's, or the last one for a few frames after it.
+    uint32_t pointer() const {return point_;}
 };
 }
