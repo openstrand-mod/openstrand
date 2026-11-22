@@ -67,7 +67,7 @@ coop-world --port 8089 [--bind 127.0.0.1] [--data world.json] [--prefix SECRET]
 | `--owner KEY` | none | Owner's Ed25519 public key (64 hex digits). Saved with the world; starting with another key replaces it. Signed calls from this key administer the running server. |
 | `--name TEXT` | none | Display name shown on linked servers (`Name · Home`): 1–12 characters, at most 16 bytes UTF-8, no control characters or leading/trailing spaces. Saved with the world; set on a stopped world with `coop-world policy --data world.json --name TEXT`. |
 | `--max-log-mb N` | `200` | Startup pruning budget for session logs (5–2000 MB). |
-| `--test-fast-timers` | off | Test-only mode that shrinks polling hints, cooldowns, heartbeats and link intervals. Refused in `COOP_RELEASE` builds ([fast timers](../FAST-TIMERS.md)). |
+| `--test-fast-timers` | off | Test-only mode that shrinks polling hints, cooldowns, heartbeats and link intervals. Refused in `COOP_RELEASE` builds ([fast timers](../reference/fast-timers.md)). |
 
 Per-address limits (`--max-connections`, `--ip-*`, `--request-seconds`) are documented in
 [Hosting on a rented Linux server](rented-server.md#limits-per-address). Policy flags (`--policy`, `--policy-set`) are

@@ -2,7 +2,7 @@
 
 Standard orders taken together at one terminal. Engineering reference. Paths are relative to the repository root; a
 file name without a folder is in `mod/`. The server side: [Orders taken
-together](../../../world/README.md#orders-taken-together) in `world/README.md`. Configuration keys:
+together](../server-api.md#world-events). Configuration keys:
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 
@@ -12,7 +12,7 @@ Two-player play shares every standard order with the partner (`share_orders`, `s
 no partner, so an order is shared by the players who were there when it was taken (`grouporders.h`):
 
 - A standard order (a repeatable delivery or collection; never a main or sub order) this porter takes at a terminal
-  starts a **party**: the start is said to the server (`world/README.md`, "Orders taken together") with a fresh
+  starts a **party**: the start is said to the server ([Orders taken together](../server-api.md#world-events)) with a fresh
   party number and where the porter stands. An order under way when the game loads starts none.
 - A game whose porter stands within 30 m of that place, within two minutes of the start, with the same order available
   in his own world, takes it on too with the game's own start request (the one `share_orders` uses) and is in that

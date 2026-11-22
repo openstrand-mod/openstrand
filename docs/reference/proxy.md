@@ -127,7 +127,7 @@ game process.
 | `COOP_NETWORK_POLICY` | `enforce` (default) or `log-only`. |
 | `COOP_NETWORK_PEERS` | `a.b.c.d\|...` allowed numeric IPv4 addresses (at most 16). A `mod.json` `server` outside loopback and this list refuses startup (`redirect: the mod config's server is not in COOP_NETWORK_PEERS`). |
 | `COOP_THREAD_TRACE` | Absent/`0` off; `1` enables the message-thread observer (requires `enforce` networking; other values refuse startup). |
-| `COOP_MOD_HOT_RELOAD` | Absent/`0` off; `1` only in separate test hot-reload builds with a supported read-only profile; ordinary/release builds refuse it ([mod/README.md](../../mod/README.md#hot-reload-test-only)). |
+| `COOP_MOD_HOT_RELOAD` | Absent/`0` off; `1` only in separate test hot-reload builds with a supported read-only profile; ordinary/release builds refuse it ([testing.md](../contributing/testing.md#hot-reload-test-only)). |
 | `COOP_VIRTUAL_PAD` | Absent/`0` off; `1` wraps by-name `XInputGetState` in `xinput1_4.dll` and (with `COOP_THREAD_TRACE=1`) feeds scripted keyboard/mouse raw input on the game thread (requires `enforce`, the mod, and `virtual_pad` in `mod.json`; mismatches refuse startup). |
 | `COOP_BACKGROUND_FPS` | Absent/`0` off; `1`–`240` holds an unfocused copy's game thread in empty `PeekMessage` until `1/n` s has elapsed since the previous frame (requires `COOP_THREAD_TRACE=1`). Focused copies and the mod's network worker are never held. |
 | `COOP_CRASH_RECORD` | Absent/`0` off; `1` enables crash and hang recording; `2` also writes a minidump on the first recorded fault. Other values refuse startup. |
@@ -201,9 +201,12 @@ other modules). The wrapper calls the real function first; for user 0, while the
 active script, it substitutes scripted gamepad state and increments the packet number on change. Other users and
 `XInputSetState` pass through untouched.
 
-In the real game, `ds.exe` resolves the wrapper but never polls it when a controller occupies pad slot 0 via
-Windows.Gaming.Input (slots 0..3 hold type at `device+0x28`, index at `device+0x6c`, XInput pointer at `+0x16818`, and
-XInput detection skips assigned slots). Live tests therefore use scripted keyboard and mouse input.
+The pure rules are pinned by `pad_test.cpp` and its four mutants. In the real game, `ds.exe` resolves the wrapper but
+never polls it. The game keeps four pad slots, each with its own backends (XInput, Windows.Gaming.Input, ...). A slot's
+current type is at device+28 and its index at device+6c; the XInput backend holds the `XInputGetState` pointer at
++16818. On the test PC, slot 0 is type 4 (Windows.Gaming.Input, the connected controller) and slots 1-3 are
+unassigned. XInput detection runs only for unassigned or type-4 slots, and the wrapper answers only user 0, so it is
+never asked. Live tests therefore use scripted keyboard and mouse input.
 
 ### Scripted keyboard and mouse (`virtual_kbm.h`)
 
@@ -226,8 +229,12 @@ With `COOP_VIRTUAL_PAD=1` and `COOP_THREAD_TRACE=1`, `pad.script` steps (`key`, 
   mouse direction. A `point X Y MS [KEYS]` step returns client-area fractions `(X, Y)` whether or not keys are held,
   waiting 4 frames before pressing a button (hover settle) and holding the pointer 4 frames after release (linger) so
   menu widgets register clicks; no `WM_LBUTTONDOWN` is posted because menus read buttons from raw input.
+- With no point step and nothing held, Windows answers `GetCursorPos`.
 - The extra IAT hooks are patched only in the main executable and only when `COOP_VIRTUAL_PAD=1`; missing imports
   refuse startup.
+
+`kbm_test.cpp` pins the logic with mutants (any handle answered, foreground answered when nothing is held, foreground
+answered to any caller, keys not released when the script ends, among others).
 
 ## Player diagnostics and logs
 

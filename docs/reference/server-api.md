@@ -458,14 +458,14 @@ All require `X-Coop-Token`:
 
 - **Route challenges (`/coop/challenge*`, `world/challenges.h`, rule `challenges`):** replays submitted `DST1-...`
   tracks through `mod/route.h` `verify` before recording on best-time boards, persisted in `world.json` (`challenges`).
-  Full protocol in [ROUTES.md](../ROUTES.md).
+  Full protocol in [route-challenges.md](features/route-challenges.md).
 - **Collections (`POST .../coop/collection`, `POST .../coop/import`, `world/collections.cpp`, `world/collection.h`,
   rules `import`, `import_cost`):** exports 1–200 local builds (selected IDs or within 1–2000 m of relay spot) as a
   `DSK1-...` string. Imports validate whole (`400`), enforce the 4000 hard cap (`403`), check `spread` (`too-close`),
   and resolve `"place":"here"` via relay spot/heading (within 10 min) and nearest known object within 1.5 km (`409` if
   unavailable). Owned by the importer for limits/withdrawal/review/likes/export, but served to every game (including
   the importer's) under `collectionBuilderId` (`lookup`: `Name · collection`). World file stores `collection` source
-  and `cost` (when `import_cost=materials`). Full format in [COLLECTIONS.md](../COLLECTIONS.md).
+  and `cost` (when `import_cost=materials`). Full format in [formats.md](formats.md#the-dsk-string-dsk1).
 - **Live web dashboard (`GET /dashboard`, `GET .../coop/dashboard`, `POST .../coop/dashboard-token`,
   `world/dashboard.cpp`, rule `dashboard`):**
   - Bundled HTML/JS at `/dashboard` (zero external fetches; text-only DOM; `Cache-Control: no-store`,
@@ -510,7 +510,7 @@ Implemented in `world/identity.h` and `world/signatures.cpp` using vendored Mono
 ## Relay UDP protocol
 
 Implemented in `world/relay.h` and `world/relay.cpp` (single-threaded loop waking on datagrams, next `FRAME` flush, and
-4 Hz timer). Wire envelopes are defined in `core/relay.h`, `core/broadcast.h` and [core/CORE.md](../../core/CORE.md).
+4 Hz timer). Wire envelopes are defined in `core/relay.h`, `core/broadcast.h` and [wire-protocol.md](wire-protocol.md).
 The same UDP port serves pairs (v1), broadcast (v2), linked presence (v3) and voice (`DSV1`).
 
 ### Pairs mode
@@ -621,7 +621,7 @@ Implemented in `world/voice.cpp` and `world/voice.h`, gated by policy `voice=on`
 - Forwards 20 ms G.711 audio frames only between opted-in local broadcast players within `30 m` (linear distance gain),
   using the relay's fresh positions and receiver visibility.
 - Never echoes the speaker, never forwards across links, never learns positions from voice packets. Full codec and
-  launcher design in [launcher/VOICE.md](../../launcher/VOICE.md).
+  launcher design in [voice.md](voice.md).
 
 ## OpenStrand link protocol
 

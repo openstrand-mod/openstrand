@@ -14,7 +14,7 @@ broadcast relay (the same rule as `group_pings`: `relay_mode` broadcast, `others
   says Down or Caught (`vitals.h`, the flags every game already sends), on foot, in play, not down himself, it asks to
   carry the nearest such player. Pressed again while carrying, it sets him down; pressed by the carried player, he gets
   down. With nobody down near: "Nobody near you is down or caught."
-- **Both games agree** through the relay's SIGNAL (kinds 73..76, `core/CORE.md` "Pings and likes"): Ask (73) from the
+- **Both games agree** through the relay's SIGNAL (kinds 73..76, [Pings and likes](../wire-protocol.md#pings-and-likes)): Ask (73) from the
   carrier, Accept (74) from the carried player's game, End (75) from either side (its serial's high byte says why: got
   down, set down, lost, not down, busy, game event, gone, no answer), Hold (76) from the carrier every 8 s. The carried
   game accepts only while its own porter is down or caught by its own reading, in play, on foot, not riding along and

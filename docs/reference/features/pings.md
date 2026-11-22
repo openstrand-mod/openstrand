@@ -1,8 +1,7 @@
 # Pings and likes in group play
 
 Pings and likes between players near each other. Engineering reference. Paths are relative to the repository root; a
-file name without a folder is in `mod/`. The server side: [Pings and likes](../../../world/README.md#pings-and-likes)
-in `world/README.md`. Configuration keys: [configuration.md](../configuration.md). Status:
+file name without a folder is in `mod/`. The server side: [Pings and likes](../server-api.md#signals-pings-likes-quick-chat-rescue-carry-scans-races-struggle-assist)). Configuration keys: [configuration.md](../configuration.md). Status:
 [STATUS.md](../../../STATUS.md); evidence: [docs/verification/mod.md](../../verification/mod.md).
 
 Configuration: `group_pings` (off by default).
@@ -10,8 +9,8 @@ Configuration: `group_pings` (off by default).
 The partner's pings (map pins, "The partner on the map, and pings") and likes ("Likes for the partner") for many
 players. With `"group_pings": true` in a group config over the broadcast relay (`grouppings.h`):
 
-- **B** pings where this porter stands. The ping goes to the server as a SIGNAL (`core/CORE.md`, "Pings and
-  likes"), which passes it to the players near who are shown him (`world/README.md`, "Pings and likes"). In each of
+- **B** pings where this porter stands. The ping goes to the server as a SIGNAL ([Pings and
+  likes](../wire-protocol.md#pings-and-likes)), which passes it to the players near who are shown him ([Pings and likes](../server-api.md#signals-pings-likes-quick-chat-rescue-carry-scans-races-struggle-assist). In each of
   their games it is a HUD marker at that place for 30 s, with the kind the far players' markers use (0x98: drawn at any
   distance and pinned to the screen's edge; `hudmarkers.h`, a second set on the same hook with ids of its own), and a
   line in the info log: "Ann pinged a place 120 m away." ("here" within 5 m). His own game shows his ping on his HUD

@@ -2,7 +2,7 @@
 
 Every placement rule for structures turned off by the server's rule. Engineering reference. Paths are relative to the
 repository root; a file name without a folder is in `mod/`. The server side: [Presets and
-settings](../../../world/README.md#presets-and-settings) in `world/README.md`. Configuration keys:
+settings](../../hosting/server-rules.md#presets-and-settings). Configuration keys:
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 

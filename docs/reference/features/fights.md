@@ -2,8 +2,8 @@
 
 BT fights shared with visiting players, and the hand-off between owners. Engineering reference. Paths are relative to
 the repository root; a file name without a folder is in `mod/`. The server side: [The fight channel
-(`--fight-visitors`)](../../../world/README.md#the-fight-channel---fight-visitors), [Fights across a direct link
-(`--link-fights`)](../../../world/README.md#fights-across-a-direct-link---link-fights) in `world/README.md`.
+(`--fight-visitors`)](../server-api.md#fight-channel), [Fights across a direct link
+(`--link-fights`)](../server-api.md#link-fights-and-hand-off---link-fights).
 Configuration keys: [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 
@@ -16,7 +16,7 @@ Configuration: `host_fights`, `join_fights`.
 
 The owner's decision: each player plays his own save and story, and in a boss fight **one game owns the fight** while
 other players join it as **visitors**. This is the first step, for the catcher fight of a BT area, over the relay's
-broadcast mode: the fight channel (`core/CORE.md`, "Fight channel"; `world/README.md`, "The fight channel") and
+broadcast mode: the fight channel ([Fight channel](../wire-protocol.md#fight-channel); [The fight channel](../server-api.md#fight-channel)) and
 `fights.h`. Config (both off by default; they need `relay_mode` "broadcast", the game provider and `game_thread`):
 `"host_fights": true` offers a catcher fight that starts in this game to the players near; `"join_fights": true` joins
 a fight this game is offered (always, for now; a prompt later). The two-player sharing below is not changed by either.

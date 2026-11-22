@@ -2,14 +2,14 @@
 
 Deliveries completed with players near, credited through the server. Engineering reference. Paths are relative to the
 repository root; a file name without a folder is in `mod/`. The server side: [Deliveries made
-together](../../../world/README.md#deliveries-made-together) in `world/README.md`. Configuration keys:
+together](../server-api.md#cargo-vehicles-hand-overs-and-deliveries). Configuration keys:
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 
 Configuration: `group_together` (off by default; the server's rule `together`).
 
 When a porter completes an order while other players are near him, they are credited (`together.h`;
-`world/README.md`, "Deliveries made together"):
+[Deliveries made together](../server-api.md#cargo-vehicles-hand-overs-and-deliveries)):
 
 - **What counts.** A standard order (a delivery or a collection, premium or not) this porter completes in his own game:
   seen under way at one look (once a second) and completed at the next (`game_offsets.md`, "Deliveries made together").

@@ -2,8 +2,7 @@
 
 Structures other players build appear at once, with builder names and likes. Engineering reference. Paths are relative
 to the repository root; a file name without a folder is in `mod/`. The server side: [What others build, at
-once](../../../world/README.md#what-others-build-at-once), [Builder names](../../../world/README.md#builder-names) in
-`world/README.md`. Configuration keys: [configuration.md](../configuration.md). Status:
+once](../server-api.md#notice-token-and-mod-endpoints), [Builder names](../../hosting/openstrand-link.md#builder-names-across-linked-servers). Configuration keys: [configuration.md](../configuration.md). Status:
 [STATUS.md](../../../STATUS.md); evidence: [docs/verification/mod.md](../../verification/mod.md).
 
 ## What others build, at once
@@ -12,8 +11,8 @@ Configuration: with `build_received`.
 
 The game asks the server for other players' structures only when it loads an area, and only for some kinds, so in group
 play what another player builds would appear at your next load of that area, or never (a generator). With
-`build_received`, with the notice token (whether or not the game's own sign-in holds), the mod reads `…/coop/built` (`world/README.md`, "What
-others build, at once") with the notice token on a thread of its own, at the server's pace (3 s), and once a second on
+`build_received`, with the notice token (whether or not the game's own sign-in holds), the mod reads `…/coop/built` ([What
+others build, at once](../server-api.md#notice-token-and-mod-endpoints)) with the notice token on a thread of its own, at the server's pace (3 s), and once a second on
 the game thread asks the game's construction queue for each structure it lacks within 2 km of the porter, nearest
 first, four at a time: the Net variant at the server's place and rotation, with the server's online id on the record and
 the area check counted as done, as received structures are made (`received.h`). A structure already there with that
@@ -41,7 +40,7 @@ builder (`c`, the game's own user lookup, the same as for a structure the game a
 server says (`builder_name`: the player's name, "Name · Home" for a linked server's, "Name · collection"), makes the
 game's like record for it, and sets its like total to the server's `lp`. Each copy is done once and again only when
 the server's name or likes change or the game rebuilt the record (a load), so a quiet world makes no calls.
-`world/README.md` "What others build, at once": a like changes the object's version, so the next read (3 s) brings
+[What others build, at once](../server-api.md#notice-token-and-mod-endpoints): a like changes the object's version, so the next read (3 s) brings
 the new count to every game.
 
 Likes given to a player's structures reach him through the game's own path: the server keeps each like in his like

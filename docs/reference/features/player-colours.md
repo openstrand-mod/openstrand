@@ -1,8 +1,8 @@
 # Player colours
 
 A colour per player on names, chat and pings. Engineering reference. Paths are relative to the repository root; a file
-name without a folder is in `mod/`. The server side: [Player colours (I5, game-free
-foundation)](../../../world/README.md#player-colours-i5-game-free-foundation) in `world/README.md`. Configuration
+name without a folder is in `mod/`. The server side: [Player
+colours](../server-api.md#chat-map-pins-travel-board-colours-and-statistics). Configuration
 keys: [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 
@@ -21,7 +21,7 @@ Tag `Api::tint`, notice `Api::showColoured`, and dialogue `Request::tints` carry
 colour separately from text, with no invented game markup. The native adapters
 currently leave these optional controls unimplemented: **tags, chat names,
 ping notices and player lists still draw in their native style in the game**.
-This is a foundation for I5, not a completed visible colour feature. The
+This is a foundation, not a completed visible colour feature. The
 launcher's selection is stored on the server, but needs the native drawing work
 to become visible. Map/HUD icon tint also remains unknown; their bytes and
 resources are unchanged (see `game_offsets.md`, "Player colour rendering limits").

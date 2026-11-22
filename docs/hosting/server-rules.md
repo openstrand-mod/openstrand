@@ -110,8 +110,8 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
   ([Player keys](#player-keys)).
 - **`near_cap`**: maximum nearby players shown to each broadcast player on the relay unless overridden by
   `--broadcast-near`.
-- **`challenges`**: who may publish route challenges ([ROUTES.md](../ROUTES.md)).
-- **`import`**, **`import_cost`**: who may import a [collection](../COLLECTIONS.md) (`owner` requires a call signed by
+- **`challenges`**: who may publish route challenges ([route challenges](../reference/features/route-challenges.md)).
+- **`import`**, **`import_cost`**: who may import a [collection](../reference/features/collections.md) (`owner` requires a call signed by
   the owner key), and whether imported structures record carried materials (`materials`; nothing is deducted yet).
 - **`chat`**: enables in-game text chat (`Y`). Off in `public` until moderation goes beyond kick and ban.
 - **`map`**: shows all players on the map and shares map markers (`pins`). Off in `public` so strangers cannot track

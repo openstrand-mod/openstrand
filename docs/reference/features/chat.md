@@ -1,8 +1,7 @@
 # Text chat
 
 Typed and quick chat through the OpenStrand server. Engineering reference. Paths are relative to the repository root;
-a file name without a folder is in `mod/`. The server side: [Text chat](../../../world/README.md#text-chat) in
-`world/README.md`. Configuration keys: [configuration.md](../configuration.md). Status:
+a file name without a folder is in `mod/`. The server side: [Text chat](../server-api.md#chat-map-pins-travel-board-colours-and-statistics)). Configuration keys: [configuration.md](../configuration.md). Status:
 [STATUS.md](../../../STATUS.md); evidence: [docs/verification/mod.md](../../verification/mod.md).
 
 ## Text chat
@@ -18,7 +17,7 @@ the game and turns it into text with the player's keyboard layout; dead keys are
 game, so a key held when typing began does not stay down. The mod's own keys do nothing while typing.
 
 The lines travel over HTTP on a thread of their own: `GET`/`POST .../coop/chat` with the `strand_token`
-(`world/README.md`, "Text chat"), read every 2 s, or up to every 10 s when the server asks in a crowd. A line refused is told in the info log (too many lines, chat off). On a
+([Text chat](../server-api.md#chat-map-pins-travel-board-colours-and-statistics), read every 2 s, or up to every 10 s when the server asks in a crowd. A line refused is told in the info log (too many lines, chat off). On a
 server whose rules say `chat` off, Y only says so. Requires `online_server` and `strand_token`. `chat.h`; `mod_status` has `chat`
 (`ready`, `on`, `typing`, `reads`, `sent`, `refused`, `received`). Each change of the line hides the caption and shows it
 again in one tick; shown over itself the game would fade the old one out first. The lab's `puppet.chat` takes `open`, `type WORD` (`_` for a
@@ -39,7 +38,7 @@ A quick-chat wheel of eight fixed lines for players without a keyboard in the mo
   tool wheel and Esc does not open the pause menu; pure mouse motion is also swallowed so the camera stays still).
 - **Release X** sends the highlighted line through the existing text chat path (`POST .../coop/chat`, so it appears in
   the info log as `"Name: line"`) and, in broadcast group play, sends a ping-like relay signal
-  (`SignalKind::QuickChat`, `core/CORE.md` "Pings and likes") to the players near who are shown this porter so it
+  (`SignalKind::QuickChat`, [Pings and likes](../wire-protocol.md#pings-and-likes)) to the players near who are shown this porter so it
   also shows over the sender's head on their name tag (`"Name: line"`) for 5 s (`BubbleMs`).
 - Releasing X with nothing picked, pressing **Esc**, or entering a game event, menu, dialogue or text chat cancels
   without sending. At most one quick-chat send per second locally; the server's chat and relay signal rate limits also

@@ -2,8 +2,7 @@
 
 The server, its players and its rules on the game's common dialogue (P). Engineering reference. Paths are relative to
 the repository root; a file name without a folder is in `mod/`. The server side: [Server
-policy](../../../world/README.md#server-policy), [Player statistics](../../../world/README.md#player-statistics) in
-`world/README.md`. Configuration keys: [configuration.md](../configuration.md). Status:
+policy](../../hosting/server-rules.md), [Player statistics](../../hosting/administration.md#player-statistics). Configuration keys: [configuration.md](../configuration.md). Status:
 [STATUS.md](../../../STATUS.md); evidence: [docs/verification/mod.md](../../verification/mod.md).
 
 ## The server page
@@ -31,7 +30,7 @@ A server from before statistics, or no answer from its route, leaves the server 
 
 The mod reads `GET …/coop/stats` with its notice token right after the policy, both within the page's three seconds
 (`serverinfo.h`, `WaitMs`), each time P is pressed. The totals are what this server accepted from the games since it
-had statistics, not a save's whole history (`world/README.md`, "Player statistics", has what is counted and what is
+had statistics, not a save's whole history ([Player statistics](../../hosting/administration.md#player-statistics), has what is counted and what is
 not). With `player_stats` the broadcast client also sends this porter's presence to the relay twice a second while
 nobody is near (`core/CORE.md`, `ClientConfig::soloPresence`; no animation), so distance and time count when he plays
 alone; without it nothing is sent alone.

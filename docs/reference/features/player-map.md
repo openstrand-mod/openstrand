@@ -2,7 +2,7 @@
 
 Other players on the game's map and, far away, on the HUD. Engineering reference. Paths are relative to the repository
 root; a file name without a folder is in `mod/`. The server side: [Players on the
-map](../../../world/README.md#players-on-the-map) in `world/README.md`. Configuration keys:
+map](../server-api.md#chat-map-pins-travel-board-colours-and-statistics). Configuration keys:
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 
@@ -12,7 +12,7 @@ Configuration: `player_map` (off by default; the launcher turns it on for group 
 
 On a server whose rules say `map` on, the game's own map shows the other players with its "Porter" icon, and the icon's
 label under the cursor is the player's name. The list comes from `GET .../coop/map` with the `strand_token`
-(`world/README.md`, "Players on the map"), on a thread of its own. The request gives this porter's place and map, so a
+([Players on the map](../server-api.md#chat-map-pins-travel-board-colours-and-statistics)), on a thread of its own. The request gives this porter's place and map, so a
 crowded server answers with the nearest 128 on that map. The game asks every 2 s, or after the longer wait the server gives
 (at most 30 s); after three failed reads in a row it waits 15 s. Under `map` off nobody is listed.
 

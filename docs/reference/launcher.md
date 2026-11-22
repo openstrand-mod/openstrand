@@ -70,7 +70,7 @@ Two-player lobbies are legacy; new development targets group play on an OpenStra
 ## Shared world (two-player lobby)
 
 When **Settings** → **Shared world** is enabled (off by default; `--shared-world` enables it for one launch), the host
-starts `coop-world.exe` beside the launcher for the two-player session ([world/README.md](../../world/README.md)):
+starts `coop-world.exe` beside the launcher for the two-player session ([group-server.md](../hosting/group-server.md)):
 
 - The host's setting travels in the lobby packets and overrides the guest's (both launchers must match version).
 - Listens on TCP `49100 + slot` (`49100` for UDP `49000`), bound to loopback if both games are on one PC and `0.0.0.0`
@@ -88,7 +88,7 @@ server) and every game connects to that server alone.
 ### Hosting and joining flow
 
 - **Host:** **Settings** → **Group server** (`launcher.ini`) and **Rules of a new group world** (`group_policy`:
-  `friends`, `solo` or `public`; see [world/README.md](../../world/README.md), "Server policy").
+  `friends`, `solo` or `public`; see [server-rules.md](../hosting/server-rules.md)).
   1. Generates `group_secret` once (random nonzero 32-bit integer in `launcher.ini`; delete the line to rotate).
   2. Starts `coop-world.exe` before writing `mod.json`:
      `--port P --bind 0.0.0.0 --prefix wKEY --data world\world.json --idle-exit 21600 --policy RULES --relay-port P --relay-key wKEY --owner HOSTKEY`,
@@ -103,7 +103,7 @@ server) and every game connects to that server alone.
   automatically):
   1. Probes TCP connectivity to port `P` across all invite routes in parallel for up to 1.5 s and selects the first
      responding route in invite order (LAN before Tailscale). Refuses to start if none answers.
-  2. Queries the server's launcher API ([world/README.md](../../world/README.md), "The launcher's API"), displays rules
+  2. Queries the server's launcher API ([server-api.md](server-api.md#launcher-api)), displays rules
      and existing counts, and prompts for sharing choices (`offer_builds`, `offer_old`).
   3. Writes `mod.json` with that server address (also placed in `COOP_NETWORK_PEERS`) and launches the game. A joiner
      on the host's own PC connects on loopback and signs in as `/k/p<id>` (never the host's account).
@@ -161,7 +161,7 @@ Every group start writes `mod.json` without `peer`:
     `player_id` for **Here** and **Collect near me**; under keys, the server uses the key's relay ID.
 - **Your colour (`your_colour` in `launcher.ini`):** automatic by default (server assigns on first join and preserves
   across restarts for the same player key); choosing a palette name sends it in the notice-token request. Native tint
-  rendering in the game is not yet implemented ([mod/README.md](../../mod/README.md), "Player colours").
+  rendering in the game is not yet implemented ([player-colours.md](features/player-colours.md)).
 
 ### Server owner window and headless CLI (`owner.h`, `owner.cpp`)
 
@@ -193,12 +193,12 @@ Headless test flags (all require `--dev-direct`; exit `0` on success, `3` on ref
 - Legacy two-player world sync does not run in group play.
 - Launcher does not show a live group roster, has no Leave button (close the game), does not check the host's firewall
   for `coop-world.exe`, does not auto-refresh **Server owner**, and exposes kick/ban only via the server API or SSH
-  ([deploy/vps/README.md](../../deploy/vps/README.md)).
+  ([rented-server.md](../hosting/rented-server.md)).
 
 ## Challenges tab
 
 `challenges.h` / `challenges.cpp` (paired with `mod/route.cpp`) implements the **Challenges** tab
-([docs/ROUTES.md](../ROUTES.md)): manages locally recorded routes (**K** in game) and rule edits (corridor width,
+([route-challenges.md](features/route-challenges.md)): manages locally recorded routes (**K** in game) and rule edits (corridor width,
 start/finish zones, grace, time limit in minutes, minimum cases, no vehicles), **Copy string**, **Run it next game**,
 **Publish on the group server**, `DSR1-` paste inspection, the last-used group server's challenge list and best times,
 and submission of finished runs. Selected challenges persist as `challenge=` in `launcher.ini` and write `route` into
@@ -207,10 +207,10 @@ every generated `mod.json`.
 ## Diagnostics, session logs and firewall check
 
 - **Diagnostics zip (`--diagnostics-zip` / About → Send diagnostics):** runs embedded Windows PowerShell exporter
-  (`dist/diag.ps1`, `dist/diag-rules.json`; see [dist/README.md](../../dist/README.md)) hidden, collecting both log
+  (`dist/diag.ps1`, `dist/diag-rules.json`; see [installer.md](installer.md#diagnostics-exporter)) hidden, collecting both log
   layouts (capped at 60 MiB input), masked settings, text report, hardware/OS/WER/Defender/overlay info, network
   checks, hashed mod-file listing and `manifest.json` onto the Desktop. Nothing is uploaded. Developers inspect zips
-  with [`tools/diag_report.py`](../../tools/README.md).
+  with [`tools/diag_report.py`](release.md#diagnostics-reader).
 - **Text diagnostics (`--diagnostics`, headless):** writes `diagnostics-<time>.txt` (capped at 256 KiB) in the co-op
   data folder with launcher version, game folder/build status, installed files, mod config, data folder listing, and
   tails of recent mod/proxy/crash logs. Redacts session codes, invites, group keys (in invites, URLs and `relay_key`),
@@ -226,7 +226,7 @@ every generated `mod.json`.
 
 ## Setup integration
 
-Setup and the launcher share `launcher/install.h` / `install.cpp` ([install/README.md](../../install/README.md)).
+Setup and the launcher share `launcher/install.h` / `install.cpp` ([installer.md](installer.md)).
 Started from an extracted package (`coop-mod.json`, `avrt.dll`, `redirect-data\mod\mod.dll` beside the executable), the
 launcher prompts once per start to install, update or repair, writing `.coop-receipt.json` beside each installed file
 and refusing to overwrite a foreign or modified `avrt.dll`.
@@ -271,7 +271,7 @@ package to `%LOCALAPPDATA%\DeathStrandingCoop\app\`. Release version comes from 
 - **Schema 1 (`test-saves.json`):**
   `{"schema":1,"version":"...","sets":[{"id","title","description","episode","play_time","source","files":[{"path","sha256","size"}]}]}`
   with one folder per set; the first file of a set is written last so **Continue** loads it. Pack creation is
-  documented in [tools/README.md](../../tools/README.md) ("Test saves").
+  documented in [release.md](release.md#test-saves-pack).
 - **Whole-pack refusal rules:** refused before modifying anything if the schema mismatches, any file fails size or
   SHA-256 verification, an unlisted file exists in the pack, a listed path does not match lowercase
   `<set id>/<autosaveN|manualsaveN|quicksaveN>/checkpoint.dat`, any file fails checkpoint parsing, or any zip entry is
@@ -290,6 +290,8 @@ Exit codes: `0` done, `1` failed (unknown ID, no Steam account, unwritable save 
 `4` game running.
 
 ## Game-free tests and mutants
+
+What each suite checks, and every mutant with what it breaks: [Launcher suites](../contributing/testing.md#launcher-launcher).
 
 ```sh
 make -C launcher test   # all portable, socket, fuzz and mutant suites
@@ -341,7 +343,7 @@ One-copy check against the stand-in partner:
   `--prepare-only` (writes/validates config and exits without starting the game).
 - **Expected signals:** proxy `READY` and `MOD_STARTED`, then mod `POSE available` after continuing a save, and
   `handshake:true` / `connected:true`. Cold game load takes ~60 s; allow 90 s for presence. No test command files are
-  armed automatically; see [mod/README.md](../../mod/README.md#live-test-commands-per-process-stamp-guarded) for
+  armed automatically; see [testing.md](../contributing/testing.md#live-test-commands-per-process-stamp-guarded) for
   stamp-guarded commands.
 - **Failure criteria:** error dialog, exit `125` on lab path, missing `READY`/`MOD_STARTED`, unavailable pose after
   loading, refused handshake, config mismatch, or any change to real save hashes.

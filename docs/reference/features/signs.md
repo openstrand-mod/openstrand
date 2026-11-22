@@ -1,8 +1,7 @@
 # Signs at once
 
 Signs other players put up appear at once. Engineering reference. Paths are relative to the repository root; a file
-name without a folder is in `mod/`. The server side: [Signs, at once](../../../world/README.md#signs-at-once) in
-`world/README.md`. Configuration keys: [configuration.md](../configuration.md). Status:
+name without a folder is in `mod/`. The server side: [Signs, at once](../server-api.md#notice-token-and-mod-endpoints)). Configuration keys: [configuration.md](../configuration.md). Status:
 [STATUS.md](../../../STATUS.md); evidence: [docs/verification/mod.md](../../verification/mod.md).
 
 Configuration: `group_signs` (off by default).
@@ -11,7 +10,7 @@ Signs (the game's signboards: warnings, directions, rest and speed signs and the
 uploads of kind `t` with the sign's kind in `st` and its comment in `c`; the game asks the server for other players'
 signs only when it loads an area, and `…/coop/built` leaves them out, so in group play a sign another player put up would
 stand at your next load of that area. With `group_signs` (needs `online_server`, `strand_token` and `game_thread`), the mod
-reads `…/coop/signs` (`world/README.md`, "Signs, at once") with the notice token on a thread of its own, at the
+reads `…/coop/signs` ([Signs, at once](../server-api.md#notice-token-and-mod-endpoints) with the notice token on a thread of its own, at the
 server's pace (3 s), and once a second on the game thread:
 
 - **Puts up** each sign it lacks within 2 km of the porter, nearest first, four at a time, through the game's own steps for

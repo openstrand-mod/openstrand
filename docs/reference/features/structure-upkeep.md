@@ -2,8 +2,8 @@
 
 Materials, repairs and timefall wear on shared structures kept in step. Engineering reference. Paths are relative to
 the repository root; a file name without a folder is in `mod/`. The server side: [Materials and repairs on shared
-structures](../../../world/README.md#materials-and-repairs-on-shared-structures), [Timefall wear kept in
-step](../../../world/README.md#timefall-wear-kept-in-step) in `world/README.md`. Configuration keys:
+structures](../server-api.md#world-events), [Timefall wear kept in
+step](../server-api.md#world-events). Configuration keys:
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 
@@ -13,8 +13,7 @@ Configuration: `group_materials` (off by default).
 
 Levels are shared with `group_enemies` (kind `level`, above). With `"group_materials": true` (needs `online_server`,
 `strand_token`, `game_thread`, no `peer`) what a porter puts into a structure short of a level, and what he repairs,
-reaches the same structure in the other players' games, through the server's world events (`world/README.md`,
-"Materials and repairs on shared structures", kind `supply`). `game_offsets.md`, "Materials and repairs of a
+reaches the same structure in the other players' games, through the server's world events ([Materials and repairs on shared structures](../server-api.md#world-events), kind `supply`). `game_offsets.md`, "Materials and repairs of a
 structure", has the fields and routines.
 
 - **What is said.** Every 2 s the mod reads each built structure with an online id: this porter's materials
@@ -60,7 +59,7 @@ Configuration: `group_wear` (off by default).
 Repairs are shared (`group_materials`), but each game's timefall wears its own copy of a structure, so the copies'
 durability drifts apart. With `"group_wear": true` (needs `online_server`, `strand_token`, `game_thread`, no `peer`;
 independent of `group_materials`, which it complements) one game's durability is the one the others follow, through
-the server's world events (`world/README.md`, "Timefall wear kept in step", kind `wear`).
+the server's world events ([Timefall wear kept in step](../server-api.md#world-events), kind `wear`).
 
 - **What is said.** Every 2 s, outside events, the mod reads each built structure with an online id (as
   `group_materials` does) and, for those within 300 m of the porter that wear (a full durability at their level,

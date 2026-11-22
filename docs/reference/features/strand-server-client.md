@@ -2,9 +2,9 @@
 
 How the game signs in to the players' own server, and the features built on it: shared lockers, received structures,
 the player's own strand and offering it. Engineering reference. Paths are relative to the repository root; a file name
-without a folder is in `mod/`. The server side: [What it speaks](../../../world/README.md#what-it-speaks), [An
-object's own id](../../../world/README.md#an-objects-own-id), [Shared
-lockers](../../../world/README.md#shared-lockers), [Identity](../../../world/README.md#identity) in `world/README.md`.
+without a folder is in `mod/`. The server side: [What it speaks](../server-api.md#game-gateway-http-api), [An
+object's own id](../server-api.md#an-objects-own-id), [Shared
+lockers](../server-api.md#shared-lockers), [Identity](../server-api.md#identity-keys-and-request-signing).
 Configuration keys: [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 
@@ -41,7 +41,7 @@ The game's own, through the server.
 What a player leaves in a facility's shared locker reaches the other players at that facility through the game's own
 mission calls, which a signed-in game makes by itself: `addMissions` when cargo is left, `findMissions` when the porter
 arrives at a place (not when it walks about inside one) and every ten minutes, `setMissionProgress` when it is taken (`game_offsets.md`, "Shared lockers
-through the server"). `coop-world` answers them (`world/README.md`, "Shared lockers"; its rule `lockers`), and the
+through the server"). `coop-world` answers them ([Shared lockers](../server-api.md#shared-lockers); its rule `lockers`), and the
 game itself puts a handed mission into that facility's shared locker. The mod adds no key and no code for it: group play
 already signs the game in (`online_server`). Cargo in a locker is in a carrier, not in the world, so `group_cargo` never
 shares it as cargo set down. If a live run shows that the game does not do one of these steps by itself, the mod would
@@ -93,7 +93,7 @@ is skipped too, so one may stand where the game keeps other players' structures 
 construction-offline area, such as around a facility); the save's received structures already may. The floor check is
 kept: a structure served where there is no floor is still taken down, or moved onto the floor. The server
 already spreads what it hands a game: two objects of one kind in one answer are at least `spread` metres apart (20
-by default; `world/README.md`, "Which objects a game is handed"). It cannot know what stands in your world.
+by default; [Which objects a game is handed](../../hosting/server-rules.md#which-objects-a-game-receives)). It cannot know what stands in your world.
 
 What the scan changes: only records owned by another player (Net), in state 0, with `+0xaa` 0x20 set and 0x10 clear, not
 marked for removal (`+0xaa` 0x40, `+0xab` bit 0) and with an online id. Left alone: the porter's own (Player) and the
@@ -148,7 +148,7 @@ Configuration: `offer_strand` (off by default).
 The structures a save already holds were built before this server: some never reached any server (no online id),
 some have an id from the original online service. The owner's decision (2026-11-17): offering them is an option.
 The player says whether his older strand may be offered to a server (`offer_old` in the launcher, kept by the server:
-`world/README.md`, "The players' choices"); this option lets his game act on it. The launcher turns it on in
+[The players' choices](../../hosting/server-rules.md#player-choices)); this option lets his game act on it. The launcher turns it on in
 every group config that has a notice token, so his choice on that server alone decides (`launcher/README.md`).
 
 What is live and what is not:
@@ -172,7 +172,7 @@ reads the server's word on the player's older strand with that token (`offer_old
 3. asks the game for one of them: no online id, `0x2c9ed40(object)`, the very call the game's own retry makes (it
    queues the game's `createObject` and sets the record's retry timer to 120 s); an id of the original service, the
    uploader's slot `0x68` (`0x3484f80`), the game's re-create (its body and `"id"`), which the server keeps under that
-   id (`world/README.md`, "An object's own id");
+   id ([An object's own id](../server-api.md#an-objects-own-id));
 4. waits for that one: done when the record has its online id (uploaded), when the game no longer has it in its queue
    or in flight (the uploader's lists at `+0x58`/`+0x68`, `+0x78`/`+0x88`: refused, or for a re-create sent), when the
    record is gone, or after a minute; then 1 s, and the next.
@@ -199,7 +199,7 @@ stopped}` and `"strand": {..., offer_old}`.
 
 The body is the game's own, so it carries what the record has from the original service: the like count (`lp`),
 `tags` (`ps4`) and in `mt` the accounts of the players who delivered materials. The server takes the accounts out
-(`world/README.md`, "An object's own id"). The game-free `body` below makes the same body from memory for a mod
+([An object's own id](../server-api.md#an-objects-own-id)). The game-free `body` below makes the same body from memory for a mod
 that would not call the game; it is not used.
 
 A live run must check first: the log's `OFFER the game's upload call and re-create queue are this build's`; after the

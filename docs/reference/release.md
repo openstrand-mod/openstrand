@@ -50,7 +50,7 @@ python3 -B tools/test_make_test_saves.py
   the player's own Steam account when selected.
 - **Determinism.** The zip stores entries uncompressed, in a fixed order with fixed timestamps, so identical inputs
   produce byte-identical archives. The pack format and launcher checks are in
-  [`launcher/testsaves.h`](../../launcher/testsaves.h) and [`launcher/README.md`](../../launcher/README.md).
+  [`launcher/testsaves.h`](../../launcher/testsaves.h) and [launcher.md](launcher.md#test-saves-pack-format-and-cli).
 - **`build_test_saves.sh`.** Reads the version from `VERSION` or `git describe` (stripping a leading `v`), writes the
   zip and its `.sha256` to `OUT_DIR` (default `build/release`), and is invoked by `tools/release.sh` when
   `TEST_SAVES_DIR` is set.

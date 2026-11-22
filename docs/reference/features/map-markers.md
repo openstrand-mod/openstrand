@@ -2,7 +2,7 @@
 
 Map pins shared between players in group play. Engineering reference. Paths are relative to the repository root; a
 file name without a folder is in `mod/`. The server side: [Map markers
-shared](../../../world/README.md#map-markers-shared) in `world/README.md`. Configuration keys:
+shared](../server-api.md#chat-map-pins-travel-board-colours-and-statistics). Configuration keys:
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 
@@ -15,7 +15,7 @@ go when he removes them. With `"group_markers": true`, `online_server` and `stra
 - **His own pins.** About once a second, in the world only, the mod reads the game's 50 user-marker records (the pool the
   map menu's "place marker" writes: five groups of ten points, a group one pin or a route; `marker.h`), read only. The
   pins in use, but for the partner path's own fingerprinted ones, are said whole to the server (`POST .../coop/pins` with
-  the notice token; `world/README.md`, "Map markers shared") when they change, at most once a second, and the same set
+  the notice token; [Map markers shared](../server-api.md#chat-map-pins-travel-board-colours-and-statistics)) when they change, at most once a second, and the same set
   again every 20 s so the server keeps it. A read that is not the whole block (a menu, a load) says nothing.
 - **The others' pins.** Read every 3 s (or the longer wait the server asks, at most 30 s) on a thread of its own, with
   this porter's place and map, so a crowded server answers with the nearest players' whole sets first (128 pins at most).

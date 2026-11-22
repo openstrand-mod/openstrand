@@ -27,6 +27,8 @@ carry the project's earlier name. Engineering details of the install logic are i
 
 - **Game folder:** adds one file, `avrt.dll` (and its `.coop-receipt.json`), beside `ds.exe`. The game loads
   `avrt.dll` but does not ship one, so no game file is replaced.
+- **Receipts:** every installed file has a `.coop-receipt.json` beside it, which Setup uses to recognise its own files
+  on update, repair and uninstall.
 - **Co-op data folder:** installs the launcher, OpenStrand server (`coop-world.exe`), mod (`mod.dll`) and package files
   under `%LOCALAPPDATA%\DeathStrandingCoop\`. Co-op saves, settings (`mod.json`, `launcher.ini`), player keys
   (`player.key`) and logs also live here; your ordinary Steam saves are never written.

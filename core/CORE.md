@@ -35,4 +35,4 @@ Verification measurements and historical notes are in
 | Bug marks | [Bug marks](../docs/reference/wire-protocol.md#bug-marks) |
 | Pings and likes | [Pings and likes](../docs/reference/wire-protocol.md#pings-and-likes) |
 | MULEs in the same place | [MULEs in the same place](../docs/reference/wire-protocol.md#mules-in-the-same-place) |
-| Tests, mutants and next live steps | [Tests, mutants and adapter requirements](../docs/reference/wire-protocol.md#tests-mutants-and-adapter-requirements) |
+| Tests, mutants and next live steps; Tests | [Core suites](../docs/contributing/testing.md#core-core), [Tests, mutants and adapter requirements](../docs/reference/wire-protocol.md#tests-mutants-and-adapter-requirements) |
