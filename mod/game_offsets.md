@@ -9043,3 +9043,62 @@ Read from the pinned executable and the mod's own code only (build 13300582); no
      freezes or keeps stepping while Photo Mode is active.
   4. Exit Photo Mode and verify zero `Yielded` transitions, zero body removals (`others.removes == 0`), zero relay
      timeouts / `LEAVE` churn, and that moving the other player immediately updates their body again.
+
+## Open-world spawners: the calls the lab commands make (static, 2026-11-23; UNVERIFIED live)
+
+The lab commands `catcherat`, `catcherat_move`, `catcherat_end`, `mulereinforce` and `mulerelease` (`mod/spawners.h`,
+`docs/debug-menu.md` "Open-world spawners") are built on `research/open-world-spawners.md`. Nothing below has run in a
+game. Each native's first 16 bytes are checked against the pinned image before it is called.
+
+**Catcher fight at a point.** `0x29fafb0(C, &transform, u8 type, entity 0, u32 source 1)`, `C = *(image+0x7bee060)`;
+the transform is 3 f64 and 9 f32 (command 0 passes the identity from `0x4591d70`). It takes the lock at `C+0xe8` and
+returns the actor id, `0x1fffff` when `0x2a01b00` made no fight. Guards, in command 0's order: `0x2a15050(C)` (true
+while a record at `C+0x90`, stride 0x110, has `+0xf0 == 0`) and `0x2a158e0(C, &position)` (a pure read: the position as
+floats inside any sphere of `C+0xa8/+0xb0`, 4 floats each, radius in the fourth). After its request command 0
+(`0x2a92b85..0x2a92c0e`) looks the actor up (`0x22fa980(M, id & 0x1fffff)`), sets bit 47 of `actor+0xe0` when the actor's
+type (its `vt[0]`) is of the kind at `image+0x4c00660` (inline range check on the u16 pair there, else `0x19f4770`), sets
+`C+0x112 = 1`, and `C+0x111 = 1` while `C+0x110` is set. `catcherat` does the same after a valid id. `catcherat_move`
+writes the chosen territory's centre (`T+0x20`, 3 f64) to the point before the call and the saved centre back right
+after it (variant A); the game's pick is logged from `C+0x328`.
+
+**Cleared spheres, corrected (live st1 and static).** An entry of `C+0xa8/+0xb0` is 4 floats {x, y, radius, seconds
+left}, not a centre and a radius: `0x2a1c526` appends the fight record's territory centre (`record+0x38/+0x40`), the
+territory's encounter radius (`*(record+0x30)+0x80`) and 300.0 (`0x3db2a1c`). Live st1 (2026-11-23, BT area by 668,252):
+717.3, 252.4, 230, then 286 -> 205 -> 141 -> 52 over the run: the fourth float counts down. `0x2a158e0` compares the query
+point against the first three floats as a point with the radius as both z and radius (a game quirk). Taking an entry out
+(`catcherat_end 101/104`) is a list write only: count `C+0xa8`, the others moved down.
+
+**What the pick asks of a territory (static, after live st2).** `0x2a0b790(C, at, type, source)`, under `C+0x300`, takes
+for each territory of `C+0x308`: the type (`res+0x58`, 8 any); `0x29fb820(T, at)`: `at` inside the sphere (centre `T+0x20`,
+radius `T+0x80`; the second test on `T+0x1e0`, the BT area record, is only reached when that link is null);
+**`0x2a15c00(C, T)`**: no crater (`C+0x280/+0x288`, the current area from `0x262a8c0`) on the annihilation shape `T+0x110`
+placed by `0x1ae4bd0(T+0x20, out, T+0x90)`, then a spatial query `0x2e69f10(*(image+0x7bfa138), out, T+0x20, range, key
+0x2e8bd95a)` around the centre with the range `*(T+0x88 or *(T+0x70)+0x60)+0x20` (else `T+0x80`) that must return at
+least one catcher spawn point, and `0x1ddd0f0(*(image+0x7ae90d8), centre, farthest point, 3) == 2` (inferred: that place is
+streamed); for `source 0` the parameter's byte `+0xbb` must be clear; then the nearest centre wins. Live st2: the BT area
+territory by 668,252 moved 350 m east or west of its centre was refused there (the request returned id 0, `C+0x328` null,
+no record): the spawn points are BT-area world data, so a moved territory only works near them.
+
+**Where territories exist (live st1).** `catcherat_move` from Lake Knot (1145,295) was refused: `0 territories`. Territories
+come and go with their BT area's scene, so a move reaches only places while some BT area's territory is streamed.
+
+**MULE reinforcement arguments, corrected.** In `0x2b2dce0` arguments 4 and 5 are a **lifetime**, not a speed: the value
+kept in the list at `image+0x7bf1050` (and in the spec's `+0x68`) is argument 5 when argument 4 is set, else -1.0
+(`0x3b8f308`), and the MULE update `0x2b2a0f0` (called from `0x2b21808` with the frame time) counts each positive value
+down and removes the reinforcement when it reaches 0. It counts while the actor's `+0x11c` is 3..5, or while bit 6 of
+`+0x120` is clear (meaning unknown). Arguments 11 and 12 are a different timer: `actor+0x39c` = random in [a, b].
+The removal, per index i, in this order: the camp map (`image+0x7bf1060`, 12-byte entries) is looked up and its camp
+told (message `0x3dba070` through `0x22fb870`); `0x22fbd10(M, &ids[i])`; the id->route map (`image+0x7bf1080`, 24-byte
+entries) erased with `0x1982ef0(&map, slot)`; then the id, identifier-hash and lifetime lists (`+0x7bf0fe0`,
+`+0x7bf0ff0`, `+0x7bf1050`; each `{i32 count, i32 capacity, data}`) each take their last entry into slot i and shrink,
+freed with `0x19d5870` when empty. Map: entries pointer `+0`, count `+8`, capacity `+0xc` (a power of two); key hash =
+`crc32` instruction (CRC-32C, no inversion) from 0 over the u32 id, `| 0x80000000`; a linear probe from
+`hash & (capacity - 1)` that skips entries homed further on and stops at an empty entry or one homed past its own.
+A camp-less request writes no camp-map entry (that path is skipped when argument 8 finds no camp).
+`mulerelease 0` does the same for the ids it made (never one with a camp entry); `mulerelease 1` writes 0.05 into their
+lifetimes and leaves the removal to `0x2b2a0f0`.
+
+**Loaded patrol paths.** As `0x2b2dce0` finds them: a query `{type image+0x4c1aa30, 0, 0, u32 1}` (built by
+`0x1a8bc70`), `0x1a8fab0(*(image+0x578c120), &query, &array, 1)` fills an `Array<ptr>` (`{i32 count, i32 capacity,
+data}`), freed with `0x19d5870`. The request matches its first argument's `+8/+0x10` (ObjectUUID) against them, so the
+path object itself is a valid first argument. A path's nodes: count `+0x80`, pointer array `+0x88`, node position `+0x20`.

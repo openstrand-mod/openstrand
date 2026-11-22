@@ -1,0 +1,238 @@
+// Open-world spawner lab commands (spawners.h) on fake memory: parsing, the gate, the catcher request's guards in the
+// game's order and its refusals, the territory moved for one call and always put back, the MULE request's id list, its
+// room, and the release that clears the reinforcement lists as the game's expiry does.
+#include "spawners.h"
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <algorithm>
+#include <map>
+#include <stdexcept>
+using namespace mod::spawners;
+static int failures=0;
+#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"spawners oracle: %s (line %d)\n",#x,__LINE__);++failures;}}while(0)
+namespace {
+constexpr uint64_t Image=0x140000000ULL,Heap=0x20000000ULL;
+// Heap objects.
+constexpr uint64_t C=Heap+0x1000,Terr=Heap+0x2000,T1=Heap+0x3000,T2=Heap+0x3400,T3=Heap+0x3800,R1=Heap+0x4000,R2=Heap+0x4400,R3=Heap+0x4800;
+constexpr uint64_t M=Heap+0x5000,UnitList=Heap+0x5800,U1=Heap+0x6000,U2=Heap+0x6800,RM=Heap+0x7000,Pool1=Heap+0x7800,Pool2=Heap+0x7c00;
+constexpr uint64_t Actors=Heap+0x8000,Spheres=Heap+0xa000,Records=Heap+0xb000,Lists=Heap+0x10000,Routes=Heap+0x12000,Camps=Heap+0x13000;
+constexpr uint64_t PathA=Heap+0x14000,PathB=Heap+0x14400,Nodes=Heap+0x14800,NodeA=Heap+0x14c00,NodeB=Heap+0x14e00;
+struct World {
+    std::map<uint64_t,std::vector<uint8_t>> pages;
+    std::vector<uint8_t>& page(uint64_t a){auto& p=pages[a&~0xfffull];if(p.empty())p.resize(0x1000);return p;}
+    void write(uint64_t a,const void* from,size_t n){for(size_t i=0;i<n;++i)page(a+i)[(a+i)&0xfff]=static_cast<const uint8_t*>(from)[i];}
+    template<class T> void put(uint64_t a,T v){write(a,&v,sizeof v);}
+    template<class T> T get(uint64_t a){T v{};for(size_t i=0;i<sizeof v;++i)reinterpret_cast<uint8_t*>(&v)[i]=page(a+i)[(a+i)&0xfff];return v;}
+    void vec(uint64_t a,double x,double y,double z){put(a,x);put(a+8,y);put(a+16,z);}
+    Vec3 vec(uint64_t a){return {get<double>(a),get<double>(a+8),get<double>(a+16)};}
+    mod::discovery::Sampler sampler(){
+        return mod::discovery::Sampler([this](uint64_t a,void* out,size_t n){
+            for(size_t i=0;i<n;++i){auto p=pages.find((a+i)&~0xfffull);if(p==pages.end())return false;static_cast<uint8_t*>(out)[i]=p->second[(a+i)&0xfff];}
+            return true;},Image);
+    }
+    void territory(uint64_t t,uint64_t r,uint8_t uuid,double x,double y,double z,float radius,uint8_t type){
+        put<uint8_t>(t+TerritoryUuid,uuid);vec(t+TerritoryCentre,x,y,z);put<float>(t+TerritoryRadius,radius);put<uint64_t>(t+TerritoryResource,r);
+        put<uint8_t>(r+ResourceUuid,uuid);put<uint8_t>(r+ResourceCatcherType,type);}
+    // An id list as the game keeps it (three lists in step) and an id->route map of capacity 8.
+    void lists(std::vector<uint32_t> ids){
+        const uint64_t heads[3]={ReinforceIds,ReinforceHashes,ReinforceLifetimes};
+        for(int k=0;k<3;++k){put<int32_t>(Image+heads[k],int32_t(ids.size()));put<int32_t>(Image+heads[k]+4,16);put<uint64_t>(Image+heads[k]+8,Lists+0x400*uint64_t(k));
+            for(size_t i=0;i<ids.size();++i){if(k==0)put<uint32_t>(Lists+4*i,ids[i]);if(k==1)put<uint32_t>(Lists+0x400+4*i,0x1000+uint32_t(i));if(k==2)put<float>(Lists+0x800+4*i,-1.f);}}
+    }
+    void map(uint64_t head,uint64_t entries,uint64_t size,const std::vector<uint32_t>& ids){
+        put<uint64_t>(Image+head,entries);put<int32_t>(Image+head+8,int32_t(ids.size()));put<int32_t>(Image+head+0xc,8);
+        // Inserted in the order of their home slots, so each run stays ordered as the game's insert keeps it.
+        std::vector<uint32_t> sorted=ids;std::sort(sorted.begin(),sorted.end(),[](uint32_t a,uint32_t b){return (mapHash(a)&7)<(mapHash(b)&7);});
+        for(auto id:sorted){const uint32_t h=mapHash(id);uint32_t i=h&7;while(get<uint32_t>(entries+size*i))i=(i+1)&7;put<uint32_t>(entries+size*i,h);put<uint32_t>(entries+size*i+4,id);}
+    }
+    World(){
+        put<uint64_t>(Image+CatcherManagerSlot,C);put<uint64_t>(Image+ActorManagerSlot,M);
+        put<int32_t>(C+TerritoryCount,3);put<uint64_t>(C+TerritoryArray,Terr);put<uint64_t>(Terr,T1);put<uint64_t>(Terr+8,T2);put<uint64_t>(Terr+16,T3);
+        territory(T1,R1,0xa1,1000,2000,50,300,0);    // octopus, unit loaded
+        territory(T2,R2,0xb2,5000,5000,10,400,1);    // quad, unit not loaded
+        territory(T3,R3,0xc3,-3000,0,0,500,2);       // whale, unit not loaded
+        put<int32_t>(C+RecordCount,0);put<uint64_t>(C+RecordArray,Records);
+        put<int32_t>(C+ClearedCount,1);put<uint64_t>(C+ClearedArray,Spheres);put<float>(Spheres,9000);put<float>(Spheres+4,9000);put<float>(Spheres+12,280);
+        // Units: 0 the catcher unit (pool 1, free), 1 the default MULE unit (first index 8, pool 4, two live).
+        put<int32_t>(M+Units,2);put<uint64_t>(M+UnitArray,UnitList);put<uint64_t>(UnitList,U1);put<uint64_t>(UnitList+8,U2);
+        put<uint64_t>(U1,Image+0x3daf530);put<uint32_t>(U1+UnitFirst,0);put<uint32_t>(U1+UnitPool,1);put<uint64_t>(U1+UnitActors,Pool1);put<uint64_t>(U1+UnitResource,R1);
+        put<uint64_t>(Pool1,Actors);
+        put<uint64_t>(U2,Image+MuleUnitVtable);put<uint32_t>(U2+UnitFirst,8);put<uint32_t>(U2+UnitPool,4);put<uint64_t>(U2+UnitActors,Pool2);put<uint64_t>(U2+UnitResource,RM);
+        put<int32_t>(U2+UnitReinforced,2);put<uint8_t>(RM+ResourceDefault,1);put<int32_t>(RM+ResourceReinforceMax,6);put<uint8_t>(RM+ResourceUuid,0xee);
+        for(uint64_t j=0;j<4;++j){put<uint64_t>(Pool2+8*j,Actors+0x100*(j+1));put<uint8_t>(Actors+0x100*(j+1)+ActorLive,j<2);vec(Actors+0x100*(j+1)+ActorPosition,1,2,3);}
+        // Two patrol paths; B's first node is nearer the MULE trap at 2000,2000.
+        put<uint32_t>(PathA+PathNodes,3);put<uint64_t>(PathA+PathNodeArray,Nodes);put<uint64_t>(Nodes,NodeA);vec(NodeA+NodePosition,0,0,0);
+        put<uint32_t>(PathB+PathNodes,2);put<uint64_t>(PathB+PathNodeArray,Nodes+0x100);put<uint64_t>(Nodes+0x100,NodeB);vec(NodeB+NodePosition,1900,2050,5);
+        lists({});
+        put<uint64_t>(Image+ReinforceRoutes,0);put<uint64_t>(Image+ReinforceCamps,0);
+    }
+};
+struct Calls {
+    std::vector<std::string> order;bool running=false,cleared=false,throws=false,usable=true,starts=true;std::vector<Vec3> centreAtCheck;uint32_t id=0x2005;std::vector<Vec3> centreAtCall;std::vector<int> commands;
+    CatcherApi api(World& w){
+        CatcherApi a;
+        a.running=[this]{order.push_back("running");return running;};
+        a.cleared=[this](const Vec3&){order.push_back("cleared");return cleared;};
+        a.usable=[this,&w](uint64_t t){order.push_back("usable");centreAtCheck.push_back(w.vec(t+TerritoryCentre));return usable;};
+        a.request=[this,&w](const Vec3&,uint8_t){order.push_back("request");centreAtCall.push_back(w.vec(T1+TerritoryCentre));
+            if(throws){throw std::runtime_error("fault");}
+            if(starts){w.put<uint64_t>(C+PickedTerritory,T1);w.put<int32_t>(C+RecordCount,1);w.put<uint8_t>(Records+RecordInactive,0);}
+            else w.put<uint64_t>(C+PickedTerritory,0);
+            return id;};
+        a.mark=[this](uint32_t){order.push_back("mark");};
+        a.command=[this](uint8_t k){commands.push_back(k);};
+        a.poke=[&w](uint64_t at,const void* from,size_t n){w.write(at,from,n);};
+        return a;}
+};
+const std::string Stamp="run42";
+Command cmd(const std::string& line){auto c=parse(line+" "+Stamp,Stamp);if(!c)throw std::runtime_error("no parse: "+line);return *c;}
+std::string logged;
+Log log(){return [](const std::string& s){logged+=s;};}
+// A fake reinforcement request with the game's signature: it appends without a check, as the game does.
+struct Seen {bool nullList=false,camp=false,named=true;int calls=0;void* data=nullptr;int freed=0;} seen;
+void fakeReinforce(uint64_t,uint32_t n,bool,bool lifetime,float,uint64_t,uint64_t,uint64_t camp,const char* identifier,uint64_t,float,float,IdList* out){
+    ++seen.calls;if(camp)seen.camp=true;if(!identifier||!*identifier)seen.named=false;if(lifetime)seen.camp=true;
+    if(!out){seen.nullList=true;return;}   // the game would write through it
+    out->data=static_cast<uint32_t*>(std::malloc(4*n));out->capacity=int32_t(n);
+    for(uint32_t i=0;i<n;++i)out->data[out->count++]=(1u<<13)|(10+i);
+    seen.data=out->data;
+}
+void fakeFree(void* p){if(p&&p==seen.data)++seen.freed;std::free(p);}
+#if defined(__x86_64__)
+__attribute__((target("sse4.2"))) uint32_t hardware(uint32_t id){return __builtin_ia32_crc32si(0,id)|0x80000000u;}
+#endif
+}
+int main(){
+    {   // Parsing: the verbs, their values and ranges, the stamp.
+        auto c=cmd("catcherat 668.5 252 -10");CHECK(c.verb==Verb::CatcherAt&&c.hasAt&&c.at[0]==668.5&&c.at[2]==-10&&c.type==AnyType);
+        c=cmd("catcherat_move 1 2 3 1");CHECK(c.verb==Verb::CatcherAtMove&&c.type==1);
+        c=cmd("catcherat_end 4");CHECK(c.verb==Verb::CatcherAtEnd&&c.mode==4);
+        c=cmd("mulereinforce 3");CHECK(c.verb==Verb::MuleReinforce&&c.count==3&&!c.hasAt);
+        c=cmd("mulereinforce 2 1437 216 30");CHECK(c.hasAt&&c.at[1]==216);
+        c=cmd("mulerelease");CHECK(c.verb==Verb::MuleRelease&&c.mode==0);CHECK(cmd("mulerelease 1").mode==1);
+        for(const char* bad:{"catcherat 1 2","catcherat 1 2 3 5","catcherat 1 2 3 7","catcherat nan 2 3","catcherat 1 2 3e9","catcherat 1 2 x",
+                             "catcherat_end 2","catcherat_end 3","catcherat_end","mulereinforce 0","mulereinforce 9","mulereinforce 2 1 2",
+                             "mulerelease 2","mulerelease 0 1","catcher 1 2 3","catcherat 1 2 3 8 9"})
+            CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));
+        CHECK(!parse("catcherat 1 2 3 other","run42")&&!parse("catcherat 1 2 3","run42"));}
+    {   // The gate: lab files, game thread, world; never in an event or on a vehicle.
+        Gate g{true,true,true,false,false};CHECK(gate(g).empty());
+        g.puppetProbe=false;CHECK(gate(g).find("puppet_probe")!=std::string::npos);g.puppetProbe=true;
+        g.gameThread=false;CHECK(!gate(g).empty());g.gameThread=true;
+        g.inWorld=false;CHECK(!gate(g).empty());g.inWorld=true;
+        g.inEvent=true;CHECK(gate(g).find("event")!=std::string::npos);g.inEvent=false;
+        g.riding=true;CHECK(gate(g).find("vehicle")!=std::string::npos);}
+    {   // Reads: the units, the territories with their loaded units by resource UUID, the fight.
+        World w;auto s=w.sampler();auto units=readUnits(s,Image);CHECK(units.size()==2&&units[1].vtable==MuleUnitVtable&&units[1].live==2&&units[1].isDefault);
+        auto all=readTerritories(s,Image,units);CHECK(all.size()==3&&all[0].unitLoaded&&all[0].unitFree==1&&!all[1].unitLoaded&&!all[2].unitLoaded&&all[2].type==2);
+        CHECK(containing(all,{1100,2000,50},AnyType)==&all[0]&&!containing(all,{5000,5000,10},AnyType)&&!containing(all,{1100,2000,50},1));
+        CHECK(movable(all,{0,0,0},AnyType)==&all[0]&&!movable(all,{0,0,0},2));
+        CHECK(actorOf(s,Image,(1u<<13)|8)==Actors+0x100&&!actorOf(s,Image,(1u<<13)|10)&&!actorOf(s,Image,(1u<<13)|12)&&!actorOf(s,Image,NoActor));}
+    {   // catcherat inside a loaded territory: the guards in the game's order, then the request and command 0's tail.
+        World w;auto s=w.sampler();Calls k;auto r=catcherAt(s,Image,cmd("catcherat 1100 2000 50"),k.api(w),log());
+        CHECK(r.refused.empty()&&r.id==0x2005&&r.territory==T1&&r.picked==T1&&!r.moved);
+        CHECK((k.order==std::vector<std::string>{"running","cleared","usable","request","mark"}));
+        // A fight already runs: refused before the second guard and the request.
+        Calls a;a.running=true;a.cleared=true;r=catcherAt(s,Image,cmd("catcherat 1100 2000 50"),a.api(w),log());
+        CHECK(r.refused.find("already runs")!=std::string::npos&&(a.order==std::vector<std::string>{"running"}));
+        // Inside a cleared sphere: refused, no request.
+        Calls b;b.cleared=true;r=catcherAt(s,Image,cmd("catcherat 1100 2000 50"),b.api(w),log());
+        CHECK(r.refused.find("cleared")!=std::string::npos&&(b.order==std::vector<std::string>{"running","cleared"}));
+        // Outside every territory, and inside one whose catcher unit is not loaded: refused, no request, nothing written.
+        for(const char* far:{"catcherat 0 0 0","catcherat 5000 5000 10","catcherat 1100 2000 50 1"}){
+            Calls o;r=catcherAt(s,Image,cmd(far),o.api(w),log());
+            CHECK(!r.refused.empty()&&std::find(o.order.begin(),o.order.end(),"request")==o.order.end());}
+        CHECK(w.vec(T1+TerritoryCentre)==(Vec3{1000,2000,50}));
+        // The game's request made nothing: no tail.
+        Calls n;n.id=NoActor;r=catcherAt(s,Image,cmd("catcherat 1100 2000 50"),n.api(w),log());
+        CHECK(r.id==NoActor&&std::find(n.order.begin(),n.order.end(),"mark")==n.order.end());
+        // st2: a pick that took no territory returned id 0 and no record: no fight, no tail.
+        Calls z;z.id=0;z.starts=false;r=catcherAt(s,Image,cmd("catcherat 1100 2000 50"),z.api(w),log());
+        CHECK(r.id==NoActor&&std::find(z.order.begin(),z.order.end(),"mark")==z.order.end());}
+    {   // catcherat_move where the game's territory check refuses the moved territory (no spawn points there): checked at
+        // the point, put back, refused before the request.
+        World w;auto s=w.sampler();Calls k;k.usable=false;auto r=catcherAt(s,Image,cmd("catcherat_move 7000 -400 12"),k.api(w),log());
+        CHECK(!r.refused.empty()&&r.refused.find("spawn point")!=std::string::npos&&k.centreAtCall.empty());
+        CHECK(k.centreAtCheck.size()==1&&k.centreAtCheck[0]==(Vec3{7000,-400,12})&&w.vec(T1+TerritoryCentre)==(Vec3{1000,2000,50}));}
+    {   // catcherat_move: the nearest loaded territory is at the point for the call only, and put back whatever it returned.
+        for(int how=0;how<3;++how){
+            World w;auto s=w.sampler();Calls k;k.id=how==1?NoActor:0x2005;k.throws=how==2;CatcherResult r;bool threw=false;
+            try{r=catcherAt(s,Image,cmd("catcherat_move 7000 -400 12"),k.api(w),log());}catch(const std::exception&){threw=true;}
+            CHECK(k.centreAtCall.size()==1&&k.centreAtCall[0]==(Vec3{7000,-400,12}));
+            CHECK(w.vec(T1+TerritoryCentre)==(Vec3{1000,2000,50}));
+            CHECK(how==2?threw:(r.moved&&r.restored&&r.original==(Vec3{1000,2000,50})));}
+        // Already inside a usable territory: nothing moved. No loaded territory of the type: refused.
+        World w;auto s=w.sampler();Calls k;auto r=catcherAt(s,Image,cmd("catcherat_move 1100 2000 50"),k.api(w),log());CHECK(r.refused.empty()&&!r.moved);
+        Calls whale;r=catcherAt(s,Image,cmd("catcherat_move 0 0 0 2"),whale.api(w),log());CHECK(!r.refused.empty()&&whale.centreAtCall.empty());
+        // The guards come before any move.
+        Calls busy;busy.running=true;r=catcherAt(s,Image,cmd("catcherat_move 7000 -400 12"),busy.api(w),log());CHECK(!r.refused.empty()&&w.vec(T1+TerritoryCentre)==(Vec3{1000,2000,50}));}
+    {   // catcherat_end: 1 and 4 are the catcher command; 0 reads; a new cleared sphere is measured to the last point.
+        World w;auto s=w.sampler();Calls k;auto api=k.api(w);
+        api.command=[&](uint8_t m){k.commands.push_back(m);w.put<int32_t>(C+ClearedCount,2);w.put<float>(Spheres+16,7000);w.put<float>(Spheres+20,-400);w.put<float>(Spheres+28,280);};
+        CatcherResult last;last.moved=true;last.original={1000,2000,50};const Vec3 at{7000,-400,12};logged.clear();
+        catcherEnd(s,Image,cmd("catcherat_end 0"),api,&last,&at,log());CHECK(k.commands.empty());
+        catcherEnd(s,Image,cmd("catcherat_end 1"),api,&last,&at,log());CHECK((k.commands==std::vector<int>{1})&&logged.find("new cleared sphere at 7000.0,-400.0 r 0.0, 280.0 s left")!=std::string::npos&&logged.find(", 0 m from the last catcherat point")!=std::string::npos);}
+    {   // catcherat_end 101/104: the spheres an end adds are taken out; one that was there stays though its timer ran on.
+        for(const char* ok:{"catcherat_end 101","catcherat_end 104"})CHECK(cmd(ok).mode>100);
+        for(const char* bad:{"catcherat_end 100","catcherat_end 102","catcherat_end 5"})CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));
+        World w;auto s=w.sampler();
+        w.put<float>(Spheres,717.3f);w.put<float>(Spheres+4,252.4f);w.put<float>(Spheres+8,230.f);w.put<float>(Spheres+12,286.f);
+        const auto before=clearedSpheres(s,Image);CHECK(before.size()==1);
+        w.put<float>(Spheres+12,205.f);   // the old one counts down
+        w.put<int32_t>(C+ClearedCount,3);
+        w.put<float>(Spheres+16,800.f);w.put<float>(Spheres+20,100.f);w.put<float>(Spheres+24,230.f);w.put<float>(Spheres+28,300.f);
+        w.put<float>(Spheres+32,-50.f);w.put<float>(Spheres+36,9.f);w.put<float>(Spheres+40,200.f);w.put<float>(Spheres+44,299.f);
+        unsigned pokes=0;Poke poke=[&](uint64_t at,const void* from,size_t n){++pokes;w.write(at,from,n);};
+        CHECK(removeNewSpheres(s,Image,before,poke)==2);
+        auto now=clearedSpheres(s,Image);CHECK(now.size()==1&&now[0][0]==717.3f&&now[0][3]==205.f);
+        pokes=0;CHECK(removeNewSpheres(s,Image,before,poke)==0&&!pokes);}   // nothing new: nothing written
+    {   // The reinforcement request always hands the game a real id list, no camp, a name; the list is freed by the game's free.
+        seen=Seen{};auto ids=request(fakeReinforce,fakeFree,PathB,3);
+        CHECK(seen.calls==1&&!seen.nullList&&!seen.camp&&seen.named&&ids.size()==3&&ids[0]==((1u<<13)|10)&&seen.freed==1);}
+    {   // Room: free actors and ReinforceMaxCount less those made.
+        World w;auto s=w.sampler();auto units=readUnits(s,Image);auto r=room(units);CHECK(r.unit&&r.free==2);
+        w.put<int32_t>(U2+UnitReinforced,5);units=readUnits(s,Image);r=room(units);CHECK(r.free==1);
+        w.put<int32_t>(U2+UnitReinforced,6);units=readUnits(s,Image);r=room(units);CHECK(!r.free&&!r.refused.empty());
+        w.put<int32_t>(RM+ResourceReinforceMax,-1);units=readUnits(s,Image);r=room(units);CHECK(r.free==2);}
+    {   // mulereinforce: the nearest path, at most the room, the new MULEs moved around the point.
+        World w;auto s=w.sampler();MuleApi api;uint64_t used=0;uint32_t asked=0;std::vector<Vec3> moved;
+        api.paths=[]{return std::vector<uint64_t>{PathA,PathB};};
+        api.reinforce=[&](uint64_t path,uint32_t n){used=path;asked=n;std::vector<uint32_t> ids;for(uint32_t i=0;i<n;++i){ids.push_back((1u<<13)|(10+i));w.put<uint8_t>(Actors+0x100*(3+i)+ActorLive,1);}return ids;};
+        api.move=[&](uint64_t actor,const Vec3& at){moved.push_back(at);w.vec(actor+ActorPosition,at[0],at[1],at[2]);return true;};
+        auto ids=muleReinforce(s,Image,cmd("mulereinforce 4 2000 2000 5"),api,std::nullopt,log());
+        CHECK(used==PathB&&asked==2&&ids.size()==2&&moved.size()==2&&std::fabs(moved[0][0]-2000-RingMetres)<1e-9&&std::fabs(moved[1][0]-2000+RingMetres)<1e-9);
+        // No room: refused before any call.
+        w.put<int32_t>(U2+UnitReinforced,6);used=0;CHECK(muleReinforce(s,Image,cmd("mulereinforce 1"),api,Vec3{0,0,0},log()).empty()&&!used);}
+    {   // The map hash is the crc32 instruction's and the probe finds what the game's insert placed.
+#if defined(__x86_64__)
+        if(__builtin_cpu_supports("sse4.2"))for(uint32_t id:{0u,1u,0x2005u,0x400au,0xffffffffu,0x1fffffu})CHECK(mapHash(id)==hardware(id));
+#endif
+        World w;auto s=w.sampler();std::vector<uint32_t> ids;for(uint32_t i=0;i<6;++i)ids.push_back((1u<<13)|(10+i));
+        w.map(ReinforceRoutes,Routes,RouteEntry,ids);
+        for(auto id:ids){int32_t slot=mapSlot(s,Image+ReinforceRoutes,RouteEntry,id);CHECK(slot>=0&&w.get<uint32_t>(Routes+RouteEntry*uint64_t(slot)+4)==id);}
+        CHECK(mapSlot(s,Image+ReinforceRoutes,RouteEntry,(1u<<13)|99)==-1);}
+    {   // mulerelease 0: released, the route entry erased, the three lists closed up; a camp's MULE and lists out of step are left.
+        World w;auto s=w.sampler();const uint32_t mine=(1u<<13)|10,other=(1u<<13)|3,last=(1u<<13)|4,camp=(1u<<13)|11;
+        w.lists({other,mine,last,camp});w.map(ReinforceRoutes,Routes,RouteEntry,{other,mine,last});w.map(ReinforceCamps,Camps,CampEntry,{camp});
+        MuleApi api;std::vector<uint32_t> released;std::vector<int32_t> erased;
+        api.release=[&](uint32_t id){released.push_back(id);return true;};
+        api.erase=[&](uint64_t map,int32_t slot){CHECK(map==Image+ReinforceRoutes);erased.push_back(slot);w.put<uint32_t>(Routes+RouteEntry*uint64_t(slot),0);};
+        api.poke=[&](uint64_t at,const void* from,size_t n){w.write(at,from,n);};
+        const int32_t mineSlot=mapSlot(s,Image+ReinforceRoutes,RouteEntry,mine);
+        auto kept=muleRelease(s,Image,cmd("mulerelease 0"),api,{mine,camp,(1u<<13)|77},log());
+        CHECK((released==std::vector<uint32_t>{mine})&&(erased==std::vector<int32_t>{mineSlot})&&(kept==std::vector<uint32_t>{camp}));
+        for(uint64_t head:{ReinforceIds,ReinforceHashes,ReinforceLifetimes})CHECK(w.get<int32_t>(Image+head)==3);
+        CHECK(w.get<uint32_t>(Lists+4)==camp&&w.get<uint32_t>(Lists+8)==last&&w.get<uint32_t>(Lists+0x404)==0x1003&&listed(s,Image,mine)==-1);
+        // Lists out of step: nothing touched.
+        w.put<int32_t>(Image+ReinforceHashes,2);released.clear();
+        kept=muleRelease(s,Image,cmd("mulerelease 0"),api,{last},log());CHECK(released.empty()&&(kept==std::vector<uint32_t>{last})&&w.get<int32_t>(Image+ReinforceIds)==3);
+        // mulerelease 1: the lifetime of a tick, the game's expiry does the rest.
+        World x;auto t=x.sampler();x.lists({other,mine});MuleApi b;b.poke=[&](uint64_t at,const void* from,size_t n){x.write(at,from,n);};
+        b.release=[&](uint32_t){CHECK(false);return false;};
+        kept=muleRelease(t,Image,cmd("mulerelease 1"),b,{mine},log());CHECK(x.get<float>(Lists+0x800+4)==ExpireSeconds&&x.get<float>(Lists+0x800)==-1.f&&kept.size()==1);}
+    if(failures){std::fprintf(stderr,"%d spawners check(s) failed\n",failures);return 1;}
+    std::puts("spawners tests passed");
+    return 0;
+}
