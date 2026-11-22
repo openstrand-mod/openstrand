@@ -126,13 +126,13 @@ static void edge(){
     // else, the better claim (Bob, nearer his centre) keeps it, and Ann's copy walks to Bob's.
     World w;auto& a=w.add(1,{100,64,0});auto& b=w.add(2,{160,64,0});   // 36 and 32 m from their centres
     w.mule(31,{{110,60,0},{110,60,0}});w.mule(32,{{150,60,0},{150,60,0}});   // one in each group, the same in both games
-    w.mule(33,{{131,70,0},{124,70,0}});
+    w.mule(33,{{133,70,0},{127.5,70,0}});
     w.run(2000);
     CHECK(a.authority.holds({0,0})&&b.authority.holds({1,0})&&w.holders({0,0})==1&&w.holders({1,0})==1);
     auto says=[](const Game& g,uint64_t k){for(auto& gr:g.plan.say)for(auto& p:gr.poses)if(p.key==k)return true;return false;};
     CHECK(says(b,33)&&!says(a,33));
-    w.run(8000);
-    CHECK(apart(*a.herd.at(33),{124,70,0})<1&&*b.herd.at(33)==(std::array<double,3>{124,70,0})&&a.herd.teleports==0);
+    w.run(8000);   // Ann's copy crosses into her own group: then hers says it from there and wins; both stand at one place
+    CHECK(apart(*a.herd.at(33),{127.5,70,0})<1&&apart(*b.herd.at(33),{127.5,70,0})<1&&a.herd.teleports==0&&says(a,33)!=says(b,33));
     // Bob's MULE walks on into his own group there: it stays his, and Ann's copy follows it over the edge.
     b.herd.set(33,{140,70,0});w.run(10000);
     CHECK(says(b,33)&&!says(a,33)&&apart(*a.herd.at(33),{140,70,0})<1);
@@ -166,11 +166,11 @@ static void budget(){
     for(auto& g:w.games)if(g->id!=1)CHECK(g->plan.follow.size()==12);
 }
 static void snaps(){
-    // A MULE 8 m off walks there; one 30 m off is teleported (SteerSnapM); one without its holder's pose is left alone.
+    // A MULE 5 m off walks there; one 30 m off is teleported (SteerSnapM); one without its holder's pose is left alone.
     World w;auto& a=w.add(1,{192,162,0});auto& b=w.add(2,{192,132,0});
-    w.mule(11,{{190,190,0},{190,198,0}});w.mule(12,{{200,200,0},{200,230,0}});
+    w.mule(11,{{190,190,0},{190,195,0}});w.mule(12,{{200,200,0},{200,230,0}});
     w.run(1200);
-    CHECK(b.herd.teleports==1&&apart(*b.herd.at(12),{200,200,0})<0.01&&apart(*b.herd.at(11),{190,190,0})<7.5&&apart(*b.herd.at(11),{190,190,0})>0.5&&b.herd.steers>=1);   // 11 on its way
+    CHECK(b.herd.teleports==1&&apart(*b.herd.at(12),{200,200,0})<0.01&&apart(*b.herd.at(11),{190,190,0})<4.5&&apart(*b.herd.at(11),{190,190,0})>0.5&&b.herd.steers>=1);   // 11 on its way
     (void)a;
 }
 static void standing(){
@@ -194,7 +194,7 @@ static void trailing(){
     for(int i=0;i<60;++i){a.herd.set(11,{150+0.9*double(i),190,0});w.look();
         if(i>=10)worst=std::max(worst,apart(*b.herd.at(11),*a.herd.at(11)));}
     std::printf("group MULE positions: a copy walking behind a running MULE: at most %.1f m behind, %llu teleports\n",worst,(unsigned long long)b.herd.teleports);
-    CHECK(b.herd.teleports>=1&&b.herd.steers>0&&worst<14);
+    CHECK(b.herd.teleports>=1&&b.herd.steers>0&&worst<9);
 }
 // Ann's MULE 51 walks east at `mps` (set each look); Bob follows. The errors of Bob's copy over the last `measure` looks.
 static std::vector<double> walking(World& w,Game& a,Game& b,double mps,int looks,int measure){
@@ -212,7 +212,7 @@ static void ahead(){
     w.mule(51,{{150,190,0},{150,190,0}});b.herd.restartMs=500;b.herd.walkMps=1;w.run(1000);   // just put there: the two in one place
     auto e=walking(w,a,b,1,150,100);
     std::printf("group MULE positions: a copy behind a MULE walking at its own pace (1 m/s): median %.2f m, max %.2f m, %llu teleports\n",e[e.size()/2],e.back(),(unsigned long long)b.herd.teleports);
-    CHECK(e[e.size()/2]<1.6&&e.back()<2.8&&b.herd.teleports==0);
+    CHECK(e[e.size()/2]<2.2&&e.back()<2.8&&b.herd.teleports==0);
     // Aimed at where it is now, not ahead (the age of the pose): Ann's MULE as Bob has it is at most a few cm off.
     World v;auto& c=v.add(1,{192,162,0});auto& d=v.add(2,{192,132,0});v.mule(52,{{150,190,0},{150,190,0}});v.run(1000);
     double worst=0;

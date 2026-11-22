@@ -52,10 +52,12 @@ constexpr double SnapM=4;
 #else
 constexpr double SnapM=10;
 #endif
+// In view a walking copy is teleported from 6 m (live gn126, 10 m: the followers 4 to 6.6 m off in median, up to 16 m;
+// the owner's call: the same place over fewer jumps).
 #ifndef MUTANT_GROUPMULES_STEERSNAP
-constexpr double SteerSnapM=10;
+constexpr double SteerSnapM=6;
 #else
-constexpr double SteerSnapM=15;
+constexpr double SteerSnapM=10;
 #endif
 // Aiming ahead (live 2026-11-22: a copy sent to the holder's newest place, under a metre ahead of it, arrived, its walk
 // ended and the next write was refused as "not walking"; it crept 0.1 to 0.7 m in four seconds while the holder's MULE
@@ -67,9 +69,10 @@ constexpr double LeadS=2,LeadMaxM=6,NowMaxM=3,MovingMps=0.3;
 constexpr uint64_t TrackMinMs=250,TrackMaxMs=2000;
 // A new destination makes the walk task claim it again (game_offsets.md, "What gives a MULE its goal": a move of over
 // 0.1 m calls 0x2f141e0); live the copy hardly moved while it was given one every STEER. A copy walking to its last
-// destination is given a new one only when that is RetargetM from the last, or RetargetMs after it.
-constexpr double RetargetM=2;
-constexpr uint64_t RetargetMs=2000;
+// destination is given a new one only when that is RetargetM from the last, or RetargetMs after it (live gn126 with 2 m
+// and 2 s: few new destinations while the holder's MULE turned).
+constexpr double RetargetM=1;
+constexpr uint64_t RetargetMs=1000;
 class Aims {
 public:
     bool due(uint64_t key,const std::array<double,3>& aim,uint64_t now) const;   // a new destination for this MULE?
