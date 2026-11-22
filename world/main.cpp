@@ -25,6 +25,7 @@
 #include "api.h"
 #include "front.h"
 #include "challenges.h"
+#include "jobs.h"
 #include "limits.h"
 #include "relay.h"
 #include <algorithm>
@@ -67,16 +68,18 @@ void line(const std::string& text){
     std::lock_guard<std::mutex> g(outLock);diagnostic->Line(text);std::cout<<text<<std::endl;
     if(!logPath.empty()){std::ofstream f(logPath,std::ios::app);f<<text<<'\n';}}
 int64_t nowSeconds(){return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();}
+world::Jobs jobs;
 world::Challenges challenges;   // route challenges (challenges.h), saved in the world file beside the world
 void save(world::World& w){
-    if(dataPath.empty()||(!w.dirty()&&!challenges.dirty()))return;
+    if(dataPath.empty()||(!w.dirty()&&!challenges.dirty()&&!jobs.dirty()))return;
     static std::mutex m;std::lock_guard<std::mutex> g(m);
     auto doc=w.snapshot();if(challenges.size()||challenges.dirty())doc.set("challenges",challenges.snapshot());
+    doc.set("jobs",jobs.snapshot());
     auto text=doc.dump();auto tmp=dataPath+".tmp";
     {std::ofstream f(tmp,std::ios::binary|std::ios::trunc);f<<text;if(!f){line("save failed: "+tmp);return;}}
     std::remove(dataPath.c_str());
     if(std::rename(tmp.c_str(),dataPath.c_str())!=0){line("save failed: "+dataPath);return;}
-    w.saved();challenges.saved();}
+    w.saved();challenges.saved();jobs.saved();}
 bool sendAll(sock_t s,const std::string& data){
     size_t at=0;while(at<data.size()){auto n=send(s,data.data()+at,int(data.size()-at),0);if(n<=0)return false;at+=size_t(n);}return true;}
 const char* reason(int status){return status==200?"OK":status==400?"Bad Request":status==401?"Unauthorized":status==403?"Forbidden":status==404?"Not Found":status==429?"Too Many Requests":"Error";}
@@ -130,7 +133,7 @@ void serve(sock_t s,uint32_t ip,world::Front& front,world::World& w){
             auto target=r.target;if(auto code=target.find("code=");code!=std::string::npos)target.resize(code+5);
             if(auto t=target.find("/t/");t!=std::string::npos){auto end=target.find('/',t+3);target.replace(t+3,(end==std::string::npos?target.size():end)-t-3,"<ticket>");}
             // The answers that hand out a ticket or a token (a mod's notice token travels in a header, which is not written).
-            bool pass=false;for(const char* call:{"/coop/ticket","/coop/relay-token","/coop/notice-token","/coop/dashboard-token"})pass=pass||target.find(call)!=std::string::npos;
+            bool pass=false;for(const char* call:{"/coop/ticket","/coop/relay-token","/coop/notice-token","/coop/dashboard-token","/coop/job-token"})pass=pass||target.find(call)!=std::string::npos;
             std::lock_guard<std::mutex> g(outLock);std::ofstream f(tracePath,std::ios::app);
             f<<nowSeconds()<<' '<<r.method<<' '<<target<<' '<<r.body.substr(0,4000)<<" -> "<<reply.status<<' '<<(pass?std::string("<pass>"):reply.body.substr(0,600))<<'\n';}
         std::string out="HTTP/1.1 "+std::to_string(reply.status)+" "+reason(reply.status)+"\r\nContent-Type: "+reply.contentType+"\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'none'\r\nContent-Length: "+std::to_string(reply.body.size())+"\r\n"+(close?"Connection: close\r\n":"")+"\r\n"+reply.body;
@@ -213,7 +216,7 @@ int loadWorld(world::World& w,bool mustExist){
         if(mustExist){std::cerr<<"cannot read "<<dataPath<<"\n";return 1;}
         w.setServerId(w.serverId());return 0;}   // a new world: its id is saved with the first write
     std::stringstream text;text<<f.rdbuf();
-    try{auto doc=json::parseFile(text.str(),world::MaxWorldFileBytes);w.restore(doc);challenges.restore(doc.get("challenges"));}
+    try{auto doc=json::parseFile(text.str(),world::MaxWorldFileBytes);w.restore(doc);challenges.restore(doc.get("challenges"));jobs.restore(doc.get("jobs"));}
     catch(const std::exception& e){std::cerr<<"cannot read "<<dataPath<<": "<<e.what()<<" (left untouched; move it away to start a new world)\n";return 1;}
     return 0;
 }
@@ -601,6 +604,13 @@ int main(int argc,char** argv){
     world::Front front(w,prefix,links);
     front.dashboardHealth=[] {std::lock_guard<std::mutex> g(dashboardLock);auto h=json::Value::object();
         h.set("connections",connections.load());h.set("relay",dashboardRelay);return h;};
+    front.jobs=[&w](const world::Request& r,const std::string& call,const std::string& q,const std::string& signer,int64_t){
+        auto header=[&](const char* name){auto i=r.headers.find(name);return i==r.headers.end()?std::string():i->second;};
+        auto token=header("x-coop-job-token");if(token.empty())token=header("x-coop-token");
+        auto out=jobs.api(w,r.method,call,q,r.body,signer,token,header("x-coop-signature"),int64_t(diag::UtcMs()));
+        if(jobs.dirty()||w.dirty())save(w);
+        return out;};
+    front.dashboardJobs=[&w]{return jobs.listing(w.policy(),"",true);};
     front.challenges=[&w](const std::string& m,const std::string& c,const std::string& b,const std::string& signer,int64_t now){
         auto r=world::challengesApi(w,challenges,m,c,b,signer,now);if(challenges.dirty())save(w);return r;};
     if(limits)gate=std::make_unique<world::Gate>(gateConfig);
@@ -622,7 +632,7 @@ int main(int argc,char** argv){
         // Where each player's game is, for collections made "near me" and imported "here" (../docs/COLLECTIONS.md).
         relayConfig.liked=[&w](uint64_t from,uint64_t to,uint32_t serial){w.noteLike(from,to,serial);};
         relayConfig.travelled=[&w](uint64_t id,uint32_t area,const std::array<double,3>& at,uint16_t flags,uint64_t ms){w.noteTravel(id,area,at,flags,ms);};
-        relayConfig.spotted=[&w](uint64_t id,uint32_t area,const std::array<double,3>& at,bool haveYaw,double yaw,const std::string& name){auto s=world::relaySpot(at,haveYaw,yaw,nowSeconds());s.name=name;s.area=area;w.noteSpot(id,s);};
+        relayConfig.spotted=[&w](uint64_t id,uint32_t area,const std::array<double,3>& at,bool haveYaw,double yaw,const std::string& name){auto s=world::relaySpot(at,haveYaw,yaw,nowSeconds());s.name=name;s.area=area;w.noteSpot(id,s);if(w.policy().identity=="keys")jobs.spot(id,at,int64_t(diag::UtcMs()));};
         relayConfig.online=[&w](std::vector<std::string> names){w.setOnline(std::move(names));};   // who is on, for the policy
         relayConfig.steer=[&w]{return w.policy().enemies=="on";};   // MULE positions in group play: the rule `enemies`
         try{world::Relay check(relayConfig,[](const world::RelayAddress&,const uint8_t*,size_t){});}

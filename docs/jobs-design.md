@@ -9,7 +9,7 @@ can complete one together (co-op) or against each other (race, and later PvP).
 Working name: **jobs**, **the job editor**. "Contract" is the strand contract (`world/README.md`), "mission" and
 "order" are the game's own words. A **job** is one piece; a **run** is one attempt at it.
 
-State: **design** (2026-11-23); phase 1 part A (the format and the mod's runner) is being built, see [Interfaces as built](#interfaces-as-built). It builds on what exists: route challenges
+State: **design** (2026-11-23); phase 1 part A (the format and the mod's runner) and part B (the server) are built without a game, see [Interfaces as built](#interfaces-as-built) and [the server as built](#interfaces-as-built-the-server). It builds on what exists: route challenges
 ([ROUTES.md](ROUTES.md): the corridor checker, the `DSR1`/`DST1` formats, starting together, the server's boards),
 the debug menu and the one command path ([debug-menu.md](debug-menu.md), `mod/commands.h`), story bosses and Boss
 Battle replays (`mod/README.md`, "Story bosses together", "Boss Battle replays together"), the relay's signals, the
@@ -23,6 +23,7 @@ world events, rankings, statistics, the delivery board and the dashboard (`world
 - [5. Phases](#5-phases)
 - [Owner decisions (2026-11-23)](#owner-decisions-2026-11-23)
 - [Interfaces as built](#interfaces-as-built)
+- [Interfaces as built: the server](#interfaces-as-built-the-server)
 
 ## What exists to build on
 
@@ -626,3 +627,35 @@ kinds named as above (`started`, `checkpoint`, `stage`, `trigger`, `delivered`, 
 **Track** (`DJT1-`): base32 of `u32 digest32 | u32 claimed ms | u16 points |` per point `u32 ms/100 | i32 x*2 | i32 z*2 |
 i16 y | u8 flags` (1 vehicle, 2 suspended), positions relative to `start.at`, at most 1024 points. `verify(job, track,
 mode, together)` replays it ("" when it holds).
+
+## Interfaces as built: the server
+
+Phase 1, part B (branch `feat/jobs1-server`): `world/jobs.h`, `jobs.cpp` (the store, the API, the referee) and
+`job_document.cpp` (the adapter to the shared core: `parse`, `canonical`, `digestHex`, `tier`, `writesSave`,
+`usesFallback`, `importRoute`, `encodePaste`/`decodePaste`, `decodeTrack`, `verify`, `Runner`). There is no second
+parser: the server builds `../mod/jobs.cpp` and `../mod/route.cpp`. The calls, the referee and the policy are in
+`world/README.md`, "Jobs (`/coop/job*`)"; what the mod needs from them:
+
+- **Policy.** `GET …/coop/jobs` answers `"policy": {"jobs", "job_actions", "job_saves", "job_fallback", "job_board"}`
+  (the launcher sets the mod's `job_actions`, `job_saves` and `job_arena_fallback` from it). Tiers: `message` (messages,
+  markers, the run's own `succeed`/`fail`/`stage`), `weather` (timefall), `enemies` (MULE traps: `alarm`, `mules_to`,
+  later `spawn_mules`), `boss` (boss traps: `boss_trap` by open-world spawning, the `catcher` action, and the `arena`
+  fallback). `arena` also needs `job_fallback=on` (off in every preset) and `catcher` needs `job_saves=on` (off in
+  every preset). The list and `GET job` name each job's `traps` (`boss_trap`, `mule_trap`, `arena`, `catcher`) and
+  `tier`. A job above the server's settings is refused at publish and at `job-run-start` (403).
+- **The job token.** `POST …/coop/job-token {"player", "publish": true|false}`, signed under keys (the launcher, before
+  the game starts); the game sends it as the header `X-Coop-Job-Token`. Without `publish` it may start runs, send
+  events and results and like; with it, it may also publish (Strandbox). Lifetimes as the notice token's.
+- **A run.** `job-run-start {"id","version","digest","mode","team"}`: `team` is `Runner::teamId` of the start together
+  (integer, 0 alone); call it when the run starts (at the go of a countdown: the server's start is the common one for
+  ranking). Answers `run` and `server_ms`. Events `{"seq","kind","arg","ms"}` with the kinds named as in "Interfaces as
+  built", at most 64 a call and one call a second; the answer carries the server's `stamps` (`{"id","server_ms"}` for
+  each checkpoint and the finish its relay place entered). `job-run-result {"run","outcome","ms","events","track"}`
+  once; `track` a `DJT1-` string of `encodeTrack` (required for `finished`), `ms` its claimed time. A 403 ends the run
+  (`verdict: "refused"`, `reason`); the answer otherwise has `verdict` (`verified` or `track-only`), `place` (0: not
+  ranked), `likes` (1 for a convoy finisher) and `convoy` (the members' names).
+- **Sharing.** `GET …/coop/job?id=&version=` answers the canonical `job` (save it as `<name>.dsjob.json`) and its
+  `paste` (`DSJ1-`). `job-publish` takes either, or a `DSR1-` line.
+- **Not done:** the mod's calls to all of this (left to the integration of parts A and B), linked servers (jobs are not
+  carried over an OpenStrand link), the in-game board page and the launcher's tab.
+

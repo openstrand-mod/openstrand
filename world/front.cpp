@@ -169,7 +169,11 @@ Reply Front::handle(const Request& r,int64_t now){
         if(call=="dashboard-token"&&r.method=="POST")return world_.dashboardToken(signer,now);
         if(call=="dashboard"&&r.method=="GET"){
             auto t=r.headers.find("x-coop-token");
-            return world_.dashboardRead(t==r.headers.end()?std::string():t->second,signer,now,dashboardHealth?dashboardHealth():json::Value::object());}
+            auto reply=world_.dashboardRead(t==r.headers.end()?std::string():t->second,signer,now,dashboardHealth?dashboardHealth():json::Value::object());
+            if(reply.status==200&&dashboardJobs){auto out=json::parse(reply.body);out.set("jobs",dashboardJobs().get("jobs"));reply.body=out.dump();}
+            return reply;}
+
+        if(jobs&&(call=="jobs"||call=="job"||call.compare(0,4,"job-")==0))return jobs(r,call,q,signer,now);
 
         if(challenges&&(call=="challenges"||call.compare(0,10,"challenge-")==0))return challenges(r.method,call,r.body,signer,now);
         return launcherApi(world_,r.method,call,query(q,"player"),r.body,signer,now);}
