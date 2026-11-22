@@ -116,6 +116,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "groupweather.h"
 #include "groupreplay.h"
 #include "replayhooks.h"
+#include "reload.h"
 #include "environment.h"
 #include "auto_continue.h"
 #include "pad.h"
@@ -162,6 +163,7 @@ constexpr int INVALID_SOCKET=-1;
 // run beside the game; the feature starts on the tick after its check is done.
 template<class T> struct Background {
     std::future<T> job;bool started=false;
+    void wait(){if(job.valid())job.wait();}
     bool ready(std::function<T()> make){
         if(!started){started=true;job=std::async(std::launch::async,std::move(make));}
         return job.valid()&&job.wait_for(std::chrono::seconds(0))==std::future_status::ready;}
@@ -5959,6 +5961,10 @@ struct Runtime final:ds::Transport {
     void init(const std::filesystem::path& path) {
         modFolder=path.parent_path();
         config=mod::parseConfig(readConfig(path));mod::setFastTimers(config.testFastTimers);config.link=mod::link::chosen(config.link,std::getenv("COOP_LINK"));mod::link::profile(config.link,linkProfile);
+#if defined(COOP_TEST_HOT_RELOAD) && !defined(COOP_RELEASE) && !defined(NDEBUG)
+        if(auto* flag=std::getenv("COOP_MOD_HOT_RELOAD");flag&&std::string(flag)=="1")
+            if(auto* why=mod::reload::unsupported(config))throw std::runtime_error(why);
+#endif
         diagnostic.Bind(diagnosticHost);
         if(!diagnostic.Open(diag::DefaultLogsDir(),"game",config.maxLogMb))
             std::cerr<<"mod: player diagnostic log unavailable\n";
@@ -7552,8 +7558,40 @@ struct Runtime final:ds::Transport {
             std::this_thread::sleep_for(std::chrono::microseconds(std::min<uint64_t>(std::max<uint64_t>(wait,500),5000)));
         }
     }
+    // Only used at the guarded game-thread seam in the test reload ABI. Native
+    // puppet profiles are refused: queued engine jobs still need a drain contract.
+    void releaseReloadWorld() {
+        if(!sampler)return;
+        spectateStop("reload");
+        if(roster)roster->close();
+        if(helpPage)helpPage->close();
+        if(nameTags)nameTags->tick(false,{});
+        if(markers)markers->clear();
+        if(stacks)stacks->clear();
+        if(gears)gears->clear(); // child entities must leave before their parents
+        if(ride)ride->tick(mod::nowMs(),false,0,nullptr);
+        if(fleet)fleet->tick(mod::nowMs(),false,{});
+        if(cartApi){cartDisplay.clear(*cartApi);for(auto& c:otherCarts)c.second.clear(*cartApi);}
+        if(twin){twin->mirror(nullptr,false);twin->tick(true,nullptr);}
+        if(ownTwin){ownTwin->mirror(nullptr,false);ownTwin->tick(true,nullptr);}
+        if(own)own->remove();
+        ownEntity=0;
+        auto anchor=anchorNow();
+        if(otherBodies)otherBodies->drive({},anchor,mod::nowMs());
+        if(crowdBodies)crowdBodies->drive({},anchor,mod::nowMs());
+        if(body)body->remove();
+        if(puppet)puppet->stop();
+    }
     ~Runtime() {
         running=false;if(ticker.joinable())ticker.join();if(worker.joinable())worker.join();
+        // All async readers must finish while their sampler, logs and Winsock
+        // still exist (member destruction used to happen after Close/WSACleanup).
+        stackJob.wait();likesJob.wait();rescueJob.wait();pullJob.wait();gestureJob.wait();rosterJob.wait();
+        voiceJob.wait();pulseJob.wait();onlineJob.wait();noticeJob.wait();dialogJob.wait();chatHudJob.wait();
+        spectateCamJob.wait();spectateStackJob.wait();spectateHudJob.wait();travelNativeJob.wait();helpJob.wait();
+        pinsApiJob.wait();tagJob.wait();markerJob.wait();
+        discovery.reset();serverWorldLink.reset();liveReader.reset();courier.reset();handCourier.reset();
+        mapLink.reset();rosterMapLink.reset();deliveryBoard.reset();enemyCourier.reset();deliveryCourier.reset();
         if(core && socket!=INVALID_SOCKET) {try{core->disconnect(mod::nowMs());}catch(...){}}
         if(others){try{others->clear(mod::nowMs());}catch(...){}}
         relayStop();
@@ -7571,6 +7609,8 @@ struct Runtime final:ds::Transport {
         footpathPoller.reset(); // its thread ends within a read's time-outs, before logs and sockets go
         pinsLink.reset();   // the same for the map pins' link
         if(socket!=INVALID_SOCKET)closesocket(socket);
+        padShared.enabled=false;{std::lock_guard<std::mutex> l(padShared.lock);padShared.player.stop();}
+        chatTyping=false;spectatingNow=false;
         diagnostic.Close();
 #ifdef _WIN32
         if(wsa)WSACleanup();
@@ -7928,6 +7968,55 @@ int mod_game_thread_tick(const mod_game_thread_context* context) {
     return 1;
 }
 void mod_shutdown() {std::lock_guard<std::mutex> lock(lifecycle);auto* r=runtime;runtime=nullptr;delete r;mod::setFastTimers(false);}
+#if defined(COOP_TEST_HOT_RELOAD) && !defined(COOP_RELEASE) && !defined(NDEBUG)
+int mod_reload_probe(const char* path) {
+    try {
+        auto* flag=std::getenv("COOP_MOD_HOT_RELOAD");
+        if(!flag||std::string(flag)!="1"||!path)return 0;
+        return mod::reload::unsupported(mod::parseConfig(readConfig(std::filesystem::path(path))))?0:1;
+    }catch(...){return 0;}
+}
+int mod_reload_generation(uint64_t generation) {
+    std::lock_guard<std::mutex> lock(lifecycle);
+    if(runtime||!generation||mod::reloadGeneration)return 0;
+    mod::reloadGeneration=generation;return 1;
+}
+int mod_reload_ready() {
+    std::lock_guard<std::mutex> lock(lifecycle);
+    auto* flag=std::getenv("COOP_MOD_HOT_RELOAD");
+    if(!flag||std::string(flag)!="1"||!runtime)return 0;
+    std::lock_guard<std::timed_mutex> guard(runtime->mutex);
+    return !runtime->failed&&!mod::reload::unsupported(runtime->config)&&runtime->gameGate.thread()==currentThread();
+}
+#ifdef MOD_FAKE_NETWORK
+static unsigned reloadRemaining=~0u;
+MOD_API unsigned mod_test_reload_remaining(){return reloadRemaining;}
+MOD_API unsigned mod_test_reload_world_count(){
+    std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return 0;auto& r=*runtime;
+    return unsigned(r.fakePieces.size()+r.fakeCases.size()+(r.own&&r.own->body()?1:0)+
+        (r.otherBodies?r.otherBodies->size():0)+(r.crowdBodies?r.crowdBodies->size():0));
+}
+#endif
+int mod_reload_stop() {
+    std::lock_guard<std::mutex> lock(lifecycle);
+    auto* flag=std::getenv("COOP_MOD_HOT_RELOAD");
+    if(!flag||std::string(flag)!="1"||!runtime||mod::reload::unsupported(runtime->config)||runtime->gameGate.thread()!=currentThread())return 0;
+    auto& r=*runtime;
+    try {
+        r.running=false;if(r.ticker.joinable())r.ticker.join();if(r.worker.joinable())r.worker.join();
+        r.releaseReloadWorld();
+#ifdef MOD_FAKE_NETWORK
+        reloadRemaining=unsigned(r.fakePieces.size()+r.fakeCases.size()+r.fakeOrphaned+
+            (r.otherBodies?r.otherBodies->size():0)+(r.crowdBodies?r.crowdBodies->size():0));
+        if(r.own&&r.own->body())++reloadRemaining;
+        if(r.ticker.joinable()||r.worker.joinable())++reloadRemaining;
+        if(reloadRemaining){error="reload fake world still owns objects";return 0;}
+#endif
+        // Explicit shutdown owns thread/socket/overlay cleanup, outside loader lock.
+        auto* old=runtime;runtime=nullptr;delete old;return 1;
+    }catch(const std::exception& e){error=e.what();return 0;}
+}
+#endif
 const char* mod_last_error() {
     thread_local std::string copy;
     std::lock_guard<std::mutex> lock(lifecycle);

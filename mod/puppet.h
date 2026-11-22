@@ -66,6 +66,7 @@ public:
         armed_=true;stage_=1;
     }
     void tick(uint64_t now,bool permitted);
+    void stop(){if(actor_&&(stage_==2||stage_==3))api_.remove(actor_);actor_=0;armed_=false;stage_=0;}
     bool armed() const {return armed_;}
     const char* stage() const;
     uint64_t actor() const {return actor_;}

@@ -40,6 +40,11 @@ int main(){
     p.tick(100,true);CHECK(scene.places==0);p.tick(1010,true);CHECK(scene.places==1&&scene.actor.position[0]==11);p.tick(2010,true);CHECK(scene.removes==1);
     p.tick(10000,true);p.arm();p.tick(20000,true);CHECK(scene.creates==1&&scene.places==1&&scene.removes==1);
     auto t=transform(scene.anchor.pose);CHECK(invokeCreate(creator,0x2000,t)==0x3000);invokeRemove(remover,0x3000);auto r=padded(t);CHECK(r.rows[0][0]==1&&r.rows[1][1]==1&&r.rows[2][2]==1&&r.rows[0][3]==0&&r.rows[2][3]==0);
+    for(bool moved:{false,true}){Scene s;auto probe=s.probe();probe.arm();probe.tick(0,true);if(moved)probe.tick(1000,true);
+        probe.stop();probe.stop();CHECK(s.removes==1&&!probe.armed()&&probe.actor()==0);}
+    {Scene s;auto probe=s.probe();probe.arm();probe.stop();CHECK(!s.creates&&!s.removes);}
+    {Scene s;auto probe=s.probe();probe.arm();probe.tick(0,true);probe.tick(1000,true);probe.tick(2000,true);
+        probe.stop();CHECK(s.removes==1);}
     {Scene s;auto probe=s.probe();probe.arm();s.anchor.entity=0;s.anchor.pose.available=false;bool threw=refused([&]{probe.tick(0,true);});CHECK(!threw&&s.resources==0&&s.creates==0);}
     {Scene s;s.resource=0;auto probe=s.probe();probe.arm();CHECK(refused([&]{probe.tick(0,true);}));CHECK(s.creates==0);}
     {Scene s;s.created=s.anchor.entity;auto probe=s.probe();probe.arm();CHECK(refused([&]{probe.tick(0,true);}));CHECK(s.places==0&&s.removes==0);}
