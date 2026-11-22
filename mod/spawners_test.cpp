@@ -383,6 +383,19 @@ int main(){
         replayTable=true;v=missionCheck(s,Image,cmd("missioncheck 289"),api,log());CHECK(!v.kindGated);
         w.put<uint16_t>(VerX+0x2c,2);busy=true;v=missionCheck(s,Image,cmd("missioncheck 289"),api,log());CHECK(!v.version&&v.busy&&v.versionValue==2);
         v=missionCheck(s,Image,cmd("missioncheck 7"),api,log());CHECK(!v.found);}
+    {   // missionstart: only a replay id, none running, a record, the game's check yes; then the reset and the start, in order.
+        CHECK(cmd("missionstart 20130").verb==Verb::MissionStart&&cmd("missionstart 20130").address==20130);
+        for(const char* bad:{"missionstart","missionstart x","missionstart 1 2"})CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));
+        World w;auto s=w.sampler();const uint64_t Sys=Heap+0x1a000,Rec=Heap+0x1a400;w.put<uint64_t>(Image+MissionSystemSlot,Sys);
+        std::vector<std::string> order;bool yes=true,runs=false;MissionApi api;
+        api.lookup=[&](uint32_t id){return id==25615?0:Rec;};api.canStart=[&](uint32_t,bool){order.push_back("check");return yes;};api.busy=[&](uint32_t){return false;};
+        api.replayId=[&](uint32_t id){return id!=9;};api.reset=[&](uint64_t r){CHECK(r==Rec);order.push_back("reset");w.put<uint16_t>(Rec+0x2c,1);};
+        api.start=[&](uint32_t){order.push_back("start");runs=true;};api.replayRuns=[&]{return runs?1:0;};
+        CHECK(missionStart(s,Image,cmd("missionstart 20130"),api,log())&&(order==std::vector<std::string>{"check","reset","check","start"}));
+        order.clear();CHECK(!missionStart(s,Image,cmd("missionstart 20130"),api,log())&&order.empty());   // one runs already
+        runs=false;CHECK(!missionStart(s,Image,cmd("missionstart 9"),api,log())&&order.empty());          // not a replay id
+        CHECK(!missionStart(s,Image,cmd("missionstart 25615"),api,log())&&order.empty());                  // no record (mc2)
+        yes=false;CHECK(!missionStart(s,Image,cmd("missionstart 20130"),api,log())&&(order==std::vector<std::string>{"check"}));}
     if(failures){std::fprintf(stderr,"%d spawners check(s) failed\n",failures);return 1;}
     std::puts("spawners tests passed");
     return 0;

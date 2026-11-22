@@ -50,6 +50,14 @@
 //                                mod's `replay N` start 0x33b80a0 asks it with F 0 and does nothing when it says no), and
 //                                each of its conditions logged apart, to name the one that refuses a Boss Battle replay in
 //                                the open world (the start was refused there on 2026-11-20).
+//   missionstart ID              one of the 17 Boss Battle replay ids (0x33cb020), started where the porter is, as the
+//                                private room's replay node does in its state 0xfdc (0x2dd28d4): the record reset
+//                                0x3348020(rec), then the start 0x33b80a0(S, ID, 0, 0). Refused unless the game's own
+//                                check (0x33b0bc0) says yes; every field before and after logged. Not done: the node's
+//                                own reset 0x2dcdf80 (it clears the room's replay node and stops three sound/event hashes
+//                                with 0x1da9af0) and 0x2dd38d0(ID) (it tells the facility nearest the porter, through its
+//                                graph at facility+0x300, that ID started); the game's end of it is the replay's own
+//                                (Game Over, Return to Private Room): no missionstop yet.
 // Job actions (docs/jobs-design.md) route to these: boss_trap with boss catcher -> catcherat (catcherat_move when the
 // place is in no loaded territory), its cleanup -> catcherat_end 1; spawn_mules / a MULE trap -> mulereinforce N X Y Z,
 // cleanup -> mulerelease; boss_trap anywhere (any catcher type kept, whale and titan from their replay arenas) -> catcherfar X Y Z T,
@@ -78,6 +86,7 @@ constexpr const char* CatcherFar="catcherfar";          // boss trap anywhere, w
 constexpr const char* CatcherFarDrop="catcherfar_drop"; // its cleanup
 constexpr const char* SceneFact="scenefact";            // a mission scene's activation fact: read or set (lab)
 constexpr const char* MissionCheck="missioncheck";      // why the game would refuse to start a mission (read only)
+constexpr const char* MissionStart="missionstart";      // start a Boss Battle replay mission where the porter is (lab)
 
 // Build 13300582 (RVAs).
 constexpr uint64_t CatcherManagerSlot=0x7bee060,ActorManagerSlot=0x7bbb8c0;
@@ -112,7 +121,7 @@ constexpr uint64_t KeepClearMs=60000;      // how long after such an end new cle
 const char* typeName(int type);    // 0 octopus, 1 quad, 2 whale, 3 titan, 4 ghost, 8 any
 
 // ---- Commands ----
-enum class Verb:uint8_t {CatcherAt,CatcherAtMove,CatcherAtEnd,MuleReinforce,MuleRelease,CatcherKeep,CatcherKept,CatcherFar,CatcherFarDrop,SceneFact,MissionCheck};
+enum class Verb:uint8_t {CatcherAt,CatcherAtMove,CatcherAtEnd,MuleReinforce,MuleRelease,CatcherKeep,CatcherKept,CatcherFar,CatcherFarDrop,SceneFact,MissionCheck,MissionStart};
 struct Command {
     Verb verb=Verb::CatcherAt;
     Vec3 at{};bool hasAt=false;   // catcherat*, mulereinforce with X Y Z
@@ -242,7 +251,13 @@ bool sceneFact(const discovery::Sampler&,uint64_t base,const Command&,const Fact
 // *(*(rec+0x8)+0x10)+0x2c must be 1; then 0x33a1890(S, id) (running S+0x81500 or queued S+0x814f0) must say no.
 constexpr uint64_t MissionSystemSlot=0x7c0aff8,MissionLookup=0x333b210,MissionCanStart=0x33b0bc0,MissionBusy=0x33a1890,MissionRecords=0xa8;
 struct MissionApi { std::function<uint64_t(uint32_t)> lookup; std::function<bool(uint32_t,bool)> canStart; std::function<bool(uint32_t)> busy;
-    std::function<bool(uint32_t)> replayId; };   // 0x33cb020: one of the 17 replay ids
+    std::function<bool(uint32_t)> replayId;      // 0x33cb020: one of the 17 replay ids
+    std::function<void(uint64_t)> reset;         // 0x3348020(rec)
+    std::function<void(uint32_t)> start;         // 0x33b80a0(S, id, 0, 0)
+    std::function<int()> replayRuns; };          // 0x33acd40(S, 12): 1 while a boss replay runs, -1 unread
+constexpr uint64_t MissionReset=0x3348020,MissionStartCall=0x33b80a0,MissionFact=0x33acd40;
+// missionstart: true when the start was asked (the game's check said yes and the record was reset).
+bool missionStart(const discovery::Sampler&,uint64_t base,const Command&,const MissionApi&,const Log&);
 struct MissionVerdict { bool found=false,kindGated=false,allowed=false,version=false,busy=false,canStart=false; int kind=-1; uint16_t versionValue=0; };
 // The pieces read and the game's own answer, all logged; nothing starts a mission.
 MissionVerdict missionCheck(const discovery::Sampler&,uint64_t base,const Command&,const MissionApi&,const Log&);
