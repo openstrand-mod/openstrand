@@ -51,6 +51,16 @@ void keys(const std::string& word,Keys& k,size_t n){
     }
     if(!k.count&&!k.mouseButtons)fail(n,"no key");
 }
+// A point step's coordinate: a decimal fraction of the client area in [0,1], kept in 1/PointScale.
+uint16_t fraction(const std::string& word,size_t n){
+    size_t used=0;double v=-1;
+    if(word.empty()||word.size()>8||word.find_first_not_of(".0123456789")!=std::string::npos)fail(n,"point must be a decimal fraction");
+    try{v=std::stod(word,&used);}catch(const std::exception&){fail(n,"point must be a number");}
+#ifndef MUTANT_PADSCRIPT_POINT_BOUNDS
+    if(used!=word.size()||!std::isfinite(v)||v<0||v>1)fail(n,"point must be in [0,1]");
+#endif
+    return uint16_t(std::lround(v*PointScale));
+}
 int16_t speed(const std::string& word,size_t n){
     if(word.empty()||word.size()>6||word.find_first_not_of("0123456789",word[0]=='-'?1:0)!=std::string::npos||word=="-")fail(n,"mouse speed must be whole counts per second");
     auto v=std::stol(word);if(v<-MaxMouseSpeed||v>MaxMouseSpeed)fail(n,"mouse speed out of range");
@@ -101,6 +111,11 @@ std::vector<Step> parse(const std::string& text,const std::string& stamp){
         } else if(w[0]=="mouse"){
             if(w.size()!=4&&w.size()!=5)fail(n,"mouse DX DY MS [KEYS]");
             s.keys.mouseX=speed(w[1],n);s.keys.mouseY=speed(w[2],n);s.ms=duration(w[3],n);
+            if(w.size()==5)keys(w[4],s.keys,n);
+            steps.push_back(s);
+        } else if(w[0]=="point"){
+            if(w.size()!=4&&w.size()!=5)fail(n,"point X Y MS [KEYS]");
+            s.keys.point=true;s.keys.pointX=fraction(w[1],n);s.keys.pointY=fraction(w[2],n);s.ms=duration(w[3],n);
             if(w.size()==5)keys(w[4],s.keys,n);
             steps.push_back(s);
         } else if(w[0]=="waitui"){
