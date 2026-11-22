@@ -25,4 +25,5 @@ Rules:
    files, and read state from the process or the mod log. Never send input through the desktop (`SendInput`, focus
    changes): it fails when someone uses the PC and cannot drive two copies at once.
 8. `make test` runs the mutants side by side (`mod/mutants.py`); a new mutant family goes into an existing runner
-   or uses that helper, not a serial loop.
+   or uses that helper, not a serial loop. Name mutant macros `MUTANT_*` or `MOD_MUTANT_*`: the compiler launcher
+   (`tools/objcache.py`) then recompiles only the sources that mention them.
