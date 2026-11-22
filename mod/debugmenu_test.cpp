@@ -1,6 +1,7 @@
 #include "debugmenu.h"
 #include "commands.h"
 #include "double.h"
+#include "join.h"
 #include <cstdio>
 #include <map>
 using namespace mod;using namespace mod::debugmenu;
@@ -157,6 +158,11 @@ void panelChecks(){
         CHECK(parseScripted("open run41\n","run42").kind==Scripted::Kind::None&&parseScripted("key sideways run42\n","run42").kind==Scripted::Kind::None);
         CHECK(parseScripted("run ../x run42\n","run42").kind==Scripted::Kind::None&&parseScripted("run a.b 1x run42\n","run42").kind==Scripted::Kind::None);
         CHECK(wide("a\x01" "b\nc\xc3\xa9")==u"ab\ncé");}
+    {   // Teleport by metres keeps the asked height: lifted more than 2.5 m above it, near it, he is put back at it (the
+        // ground placement itself only moves him 2 m); lower, a little higher, or far off (he walked on) is left alone.
+        const std::array<double,3> asked{100,200,50};
+        CHECK(join::liftedOff(asked,{100,200,69.3})&&join::liftedOff(asked,{101,201,53}));
+        CHECK(!join::liftedOff(asked,{100,200,52})&&!join::liftedOff(asked,{100,200,40})&&!join::liftedOff(asked,{104,200,60}));}
 }
 int main(){
     CHECK(dialog::setting(1)==0&&dialog::setting(2)==3&&dialog::setting(3)==4&&dialog::setting(0)==0xff&&dialog::setting(4)==0xff);

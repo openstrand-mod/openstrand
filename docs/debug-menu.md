@@ -23,6 +23,17 @@ for it.
 - It closes by itself when a game event starts, another menu or dialogue of the game comes up, chat is typed, the quick
   chat wheel or the server page is open, or a watch of another player runs; it opens only in the world.
 
+## Teleports and height
+
+`goto X Y Z` (Teleport to X Y Z, Teleport by metres) is the game's player teleport with its ground placement, which
+probes only 2 m above and below the asked spot. Live (gn173), 10 m north along a distribution centre's floor put the
+porter on its roof, 19.3 m up: something after the placement lifted him. So for 3 s after a `goto` the mod watches
+him: found more than 2.5 m above the asked height and within 3 m of the asked spot, he is put exactly at the asked
+spot once with the teleport without placement, and the log says `RIDE goto: lifted N m above the asked height; put at
+the asked height`. The mod has no longer ground probe, so the asked height is the reference: Teleport by metres asks
+for the porter's own height plus "up". Asked inside a hill, the game pushes him up again and he stays on the hill.
+`place X Y Z H` is always exact (no placement).
+
 ## One command path
 
 The new actions below use `puppet.debug`, gated at execution by `debug_menu` or test mode as well as the validated game-thread callback. Their gauge actions work without `puppet_probe`; cargo still needs its creator (`puppet_probe`). Direct files cannot bypass the debug gate.
@@ -185,7 +196,8 @@ eleven categories, the status line and the log uncut; rain, the UI line, the cat
 the B key path all ran through the menu; spawning a MULE was refused and posted nothing. Two failures, fixed since and
 not run again: `move.by` posted its `goto` but nothing moved (the `goto` handler had no teleport unless `ride on` or the
 passenger key had made one; it now makes it itself), and `peer` had nothing to copy in group play (it now copies the
-nearest other player, 2 m to his right). The pad's D-pad and chord did not reach the menu from a pad script (the menu
+nearest other player, 2 m to his right). Live again (gn173): both pass; the teleport also lifted the porter onto a
+roof, handled since ("Teleports and height", not run again). The pad's D-pad and chord did not reach the menu from a pad script (the menu
 read only the real pad; it now reads a running pad script's buttons too). Not seen yet: the real pad.
 
 
