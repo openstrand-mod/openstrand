@@ -12,7 +12,7 @@ constexpr unsigned BodyMetresMax=10000;   // bodylod.h MetresMax
 // switch at its default. materials: the virtual-key code of the key that drops a set of material crates (0: none).
 constexpr unsigned TestMaterialsKey=0x55;   // U: free in the game's default bindings and not one of the mod's keys
 struct TestMode { bool on=false;unsigned materialsKey=0;bool stamina=false,blood=false,battery=false; };
-// Keys test mode may not take: the mod's own (F1 guide, F2 bug mark, F3 switches, P server page, X quick chat, Y chat, Tab, B ping, L like, N blood) and the mouse buttons,
+// Keys test mode may not take: the mod's own (F1 guide, F2 bug mark, F3 switches, F7 debug menu, P server page, X quick chat, Y chat, Tab, B ping, L like, N blood) and the mouse buttons,
 // Escape, Enter and modifiers; the partner's passenger and catch-up keys are checked against the config's own values.
 bool testKeyRefused(unsigned vk);
 struct Config {
@@ -59,6 +59,7 @@ struct Config {
     bool partnerVehicle=false; // the partner's vehicle drawn under him while he rides (ride.h)
     bool partnerTag=false;     // the partner's name (their nickname) over the partner body (nametag.h)
     bool helpPage=false;       // hold F1: the co-op keys on the game's common telop (help.h)
+    bool debugMenu=false;      // debug_menu: F7 opens the debug menu (debugmenu.h, docs/debug-menu.md); test mode opens it too
     std::string serverWorld;   // this server's id: only its structures stand in the world (serverworld.h); "": the save's stay
     bool freeBuild=false;      // every rule on where a structure may stand is off (freebuild.h); the server's rule
     bool playerHud=false;      // other players beyond the bodies drawn here as HUD markers (hudmarkers.h); needs player_map

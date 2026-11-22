@@ -17,7 +17,10 @@
 // participants with a rate (MirrorEveryMs) and a threshold (MirrorThreshold), updating each participant's baseline so
 // mirrored drops are never echoed back as local damage. When a story boss type is not understood (for example, a human
 // boss whose entity health reader is not yet verified for this build, or an unknown catcher type), the mod refuses
-// safely, logs why, writes nothing and leaves the player to fight alone.
+// safely, logs why, writes nothing and leaves the player to fight alone. A bare BossBattle (no catcher, no known human
+// boss flag) is first taken as a fight still starting (the game sets BossBattle through the loading screen and opening
+// cutscene before the boss is spawned): it is refused only when still unrecognised BossStartGraceMs after the last
+// look with loading, setup, pause or cutscene flags.
 #include "bts.h"
 #include "../core/broadcast_client.h"
 #include <array>
@@ -41,6 +44,7 @@ constexpr uint64_t ElectionBaseMs=200,ElectionMaxMs=1500;
 constexpr double HandOffMarginMetres=15.0;
 constexpr uint64_t HandOffHoldMs=2000,HandOffCooldownMs=5000,HandOffLingerMs=250,VisitorFreshMs=2500;
 constexpr uint64_t RejoinQuietMs=3000;
+constexpr uint64_t BossStartGraceMs=30000;
 constexpr double UnknownDistance=-1.0;
 
 const char* kindName(uint8_t kind);
@@ -95,6 +99,8 @@ struct Local {
     bool understood=false;                 // recognised health layout; human layouts require explicit experimental opt-in
     uint8_t kind=0;                        // 110..114 when recognised, 0 otherwise
     std::string refusalReason;             // non-empty when inBoss && !understood
+    bool starting=false;                   // bare BossBattle: no catcher and no known human-boss flag (yet)
+    bool settling=false;                   // loading, setup, pause or cutscene flags set during BossBattle
     std::vector<Part> parts;               // boss parts in deterministic order
     bool available=false;                  // porter readable, not loading/cutscene
     bool dead=false;
@@ -140,6 +146,7 @@ struct Counters {
     uint64_t statesTaken=0,reportsTaken=0,damageApplied=0,staggerApplied=0,writes=0,mirrorWrites=0;
     uint64_t mirrorSkippedRate=0,mirrorSkippedThreshold=0;
     uint64_t handOffsSent=0,handOffsTaken=0,merges=0,refusedUnknown=0,kindMismatch=0,malformed=0;
+    uint64_t startWaits=0;                 // bare BossBattle fights waited out as still starting (once per fight)
 };
 
 enum class Role : uint8_t { None, Owner, Visitor };
@@ -182,6 +189,8 @@ private:
     uint8_t kind_=0;
     std::vector<Part> parts_;
     bool refusedNoted_=false;
+    uint64_t bossSince_=0;                 // first look in this BossBattle, or the last one with start-up flags
+    bool startNoted_=false;
     std::string lastRefusal_;
     bool offTold_=false;
     uint8_t visitorsTold_=0;
@@ -241,12 +250,15 @@ class Sandbox {
 public:
     void start(uint8_t kind,size_t parts=1,bool understood=true,bool hasStagger=false,const std::string& reason="");
     void startUnknown(const std::string& reason="unrecognised BossBattle state");
+    // A bare BossBattle with no boss entity yet (as readLocal reads a fight still loading).
+    void startPending();
     void hit(size_t part,float percent);
     void addStagger(size_t part,float percent);
     void end(bool defeated=true);
     void setBossPos(const std::array<double,3>& pos);
     void clearBossPos();
     bool dead=false,isReplay=false;
+    bool settling=false;                   // start-up flags (loading, setup, pause, cutscene) during BossBattle
     uint32_t area=0;
     Local local(const std::array<double,3>& porterAt,bool available=true) const;
     Api api(std::function<uint64_t()> nowFn=nullptr);
@@ -259,7 +271,7 @@ public:
     uint64_t writes=0,staggerWrites=0,unkillable=0,heals=0;
     std::vector<uint64_t> writeTimes;
 private:
-    bool active_=false,understood_=false,defeated_=false,hasStagger_=false,hasBossPos_=false;
+    bool active_=false,understood_=false,defeated_=false,hasStagger_=false,hasBossPos_=false,starting_=false;
     uint8_t kind_=0;
     std::string reason_;
     std::array<double,3> bossPos_{};

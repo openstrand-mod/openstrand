@@ -553,6 +553,9 @@ void StoryBoss::tick(const Local& l,bc::Client& client,uint64_t now){
         return;
     }
 #endif
+    // The start of this BossBattle, moved on while the game still loads or plays the opening cutscene.
+    if(!l.inBoss){bossSince_=0;startNoted_=false;}
+    else if(!bossSince_||l.settling)bossSince_=now;
     // Not in a story boss fight.
     if(!l.inBoss){
         refusedNoted_=false;lastRefusal_.clear();becomeOwnerNow_=false;handOffTarget_=0;
@@ -581,6 +584,17 @@ void StoryBoss::tick(const Local& l,bc::Client& client,uint64_t now){
         if(refused.refusalReason.empty())refused.refusalReason=std::string(kindName(l.kind))+": human boss reader disabled (unverified)";
         refuseUnknown(refused,client,now);return;
     }
+    // A bare BossBattle (no catcher, no known human-boss flag) is a fight still starting: the game sets BossBattle
+    // through the loading screen and opening cutscene before the boss is spawned. Wait, refuse only after the grace.
+#ifndef MUTANT_STORYBOSS_START_REFUSES
+    if(l.starting&&!l.understood&&role_==Role::None&&now<bossSince_+BossStartGraceMs){
+        if(!startNoted_){
+            startNoted_=true;++counters_.startWaits;
+            log_("STORYBOSS BossBattle without a boss yet: waiting for the fight to start\n");
+        }
+        return;
+    }
+#endif
     // Refuse safely when the boss type is not understood or has no verified health parts.
 #ifndef MUTANT_STORYBOSS_UNKNOWN_ALLOW
     if(!l.understood||!bc::storyBossFightKind(l.kind)||l.parts.empty()){
@@ -796,6 +810,7 @@ Local readLocal(const discovery::Sampler& s,uint64_t base,const std::array<doubl
     const bool m650Beach=(uiFlags&ui::bit(33))!=0;
     const bool higgsFistfight=(uiFlags&ui::bit(34))!=0;
     const bool memoriesOfCliff=(uiFlags&ui::bit(51))!=0;
+    const bool settling=(uiFlags&(ui::LoadingMask|ui::PausedMask|ui::CutsceneMask|ui::bit(26)))!=0;   // + Setup
     l.defeated=afterBeat;
 #ifndef MUTANT_STORYBOSS_REPLAY_READ
     if(isReplay&&!acceptReplays)return l;
@@ -807,7 +822,7 @@ Local readLocal(const discovery::Sampler& s,uint64_t base,const std::array<doubl
     if(!bossBattle&&!isReplay)return l;
     auto catchers=readStoryCatchers(s,base);
     if(!bossBattle&&catchers.empty()&&!(isReplay&&(higgsFistfight||memoriesOfCliff||ww1||m650Beach)))return l;
-    l.inBoss=true;
+    l.inBoss=true;l.settling=settling;
     if(!catchers.empty()){
         uint8_t chosen=0;
         double minDist=1e18;
@@ -844,7 +859,9 @@ Local readLocal(const discovery::Sampler& s,uint64_t base,const std::array<doubl
         l.kind=bc::StoryBossHiggs;l.understood=false;
         l.refusalReason="Beach story boss (M650Beach): entity health reader is not verified for build 13300582";
     }else{
-        l.kind=0;l.understood=false;
+        // Also how a fight looks while it still loads (live: a Boss Battle replay of the first catcher, through its
+        // loading screen and opening cutscene): StoryBoss waits BossStartGraceMs before refusing it.
+        l.kind=0;l.understood=false;l.starting=true;
         l.refusalReason="unrecognised BossBattle state (no active BT catcher entity)";
     }
     if(humanEnabled(humans,l.kind)){
@@ -858,13 +875,17 @@ Local readLocal(const discovery::Sampler& s,uint64_t base,const std::array<doubl
 
 // ---- Sandbox ---------------------------------------------------------------------------------------------------------
 void Sandbox::start(uint8_t kind,size_t parts,bool understood,bool hasStagger,const std::string& reason){
-    active_=true;defeated_=false;kind_=kind;understood_=understood;hasStagger_=hasStagger;reason_=reason;
+    active_=true;defeated_=false;kind_=kind;understood_=understood;hasStagger_=hasStagger;reason_=reason;starting_=false;
     lives_.assign(parts,100.f);
     staggers_.assign(hasStagger?parts:0,0.f);
 }
 void Sandbox::startUnknown(const std::string& reason){
-    active_=true;defeated_=false;kind_=0;understood_=false;hasStagger_=false;reason_=reason;
+    active_=true;defeated_=false;kind_=0;understood_=false;hasStagger_=false;reason_=reason;starting_=false;
     lives_.clear();staggers_.clear();
+}
+void Sandbox::startPending(){
+    startUnknown("unrecognised BossBattle state (no active BT catcher entity)");
+    starting_=true;
 }
 void Sandbox::hit(size_t part,float percent){
     if(!active_||part>=lives_.size())return;
@@ -875,12 +896,13 @@ void Sandbox::addStagger(size_t part,float percent){
     if(!active_||!hasStagger_||part>=staggers_.size())return;
     staggers_[part]=std::clamp(staggers_[part]+percent,0.f,100.f);
 }
-void Sandbox::end(bool defeated){active_=false;defeated_=defeated;lives_.clear();staggers_.clear();}
+void Sandbox::end(bool defeated){active_=false;defeated_=defeated;starting_=false;lives_.clear();staggers_.clear();}
 void Sandbox::setBossPos(const std::array<double,3>& pos){hasBossPos_=true;bossPos_=pos;}
 void Sandbox::clearBossPos(){hasBossPos_=false;}
 
 Local Sandbox::local(const std::array<double,3>& porterAt,bool available) const {
     Local l;l.inBoss=active_;l.isReplay=isReplay;l.understood=understood_;l.kind=kind_;l.refusalReason=reason_;
+    l.starting=active_&&starting_;l.settling=active_&&settling;
     l.available=available;l.dead=dead;l.defeated=defeated_;l.at=porterAt;l.area=area;
     if(hasBossPos_){l.hasBossPos=true;l.bossPos=bossPos_;l.bossDistance=dist3(porterAt,bossPos_);}
     for(size_t i=0;i<lives_.size();++i){
