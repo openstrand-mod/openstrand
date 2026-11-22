@@ -28,12 +28,15 @@
 //                                an octopus/quad, in a replay arena for the titan (3) or whale (2).
 //   catcherkept                  reads the kept ones: still the same objects (vtable, UUID, reference count), listed by the
 //                                catcher manager, their unit loaded. Read only.
-//   catcherfar X Y Z [type]      a catcher fight at any point with a kept territory (of the type; 8: any kept): listed again
+//   catcherfar X Y Z [type [S]]  a catcher fight at any point with a kept territory (of the type; 8: any kept): listed again
 //                                the game's way when its file is gone (the catcher manager's own loaded-objects handler
 //                                0x2a1cc50 on a collection holding it, which also makes its catcher unit with 0x22facd0),
 //                                moved to the point, and for the territory check and the request a catcher spawn point at
 //                                the point (a group with the key 0x2e8bd95a added to the spawn-point lists for the call
-//                                only). It stays moved and listed for the fight, until catcherfar_drop.
+//                                only). It stays moved and listed for the fight, until catcherfar_drop. A territory whose
+//                                scene record (T+0x1e0) is null (its BT area gone; the game's pick reads it: live sf1 crash)
+//                                is refused and unlisted at once, unless S is 1: then a mod-owned stand-in record (the
+//                                point, the territory's radius) is set there while it is listed, null again at the drop.
 //   catcherfar_drop [0|1]        after the fight (catcherat_end 1 or 101, then no active record): the territory back to its
 //                                own centre and, when catcherfar listed it, unlisted the game's way (0x2a270c0, which also
 //                                takes its catcher unit away); 1 also gives the kept references back.
@@ -103,7 +106,7 @@ struct Command {
     Vec3 at{};bool hasAt=false;   // catcherat*, mulereinforce with X Y Z
     uint8_t type=AnyType;          // catcherat*
     uint32_t count=0;              // mulereinforce N
-    uint32_t mode=0;               // catcherat_end 0|1|4|101|104, mulerelease 0|1, catcherfar_drop 0|1
+    uint32_t mode=0;               // catcherat_end 0|1|4|101|104, mulerelease 0|1, catcherfar_drop 0|1, catcherfar's S 0|1
 };
 // "VERB ARGS.. STAMP" as the lab command files carry it; nothing when the verb is not one of these or a value is out
 // of range (N 1..MaxMules, type 0..4 or 8, catcherat_end 0|1|4, mulerelease 0|1, catcherfar_drop 0|1, coordinates finite and within
@@ -178,17 +181,23 @@ constexpr uint32_t SpawnPointKey=0x2e8bd95a;
 // 0x19064f0 destroy), the engine's release (0x19f5e50: a reference count in the low 22 bits of +0x18).
 constexpr uint64_t ListTerritories=0x2a1cc50,UnlistTerritories=0x2a270c0,CollectionVtable=0x3b880f8,CollectionAdd=0x1c17b40,CollectionIndex=0x1907da0,CollectionDestroy=0x19064f0,ObjectRelease=0x19f5e50;
 constexpr uint64_t RefCount=0x18;constexpr uint32_t RefMask=0x3fffff;
+// A territory's scene record (T+0x1e0, not reflected: after TarCubemapZoneList, before ActiveNavAreaUUID): the game's pick
+// tests each listed territory with 0x29fb820(T, at), which returns true at once when it is set and otherwise reads the
+// null record's +0x20/+0x28/+0x30 and +0x22c (live sf1: access violation at 0x29fb885 reading 0x30, a kept territory
+// listed again after its BT area had gone). A record keeps an area's position at +0x20 and radius at +0x22c.
+constexpr uint64_t TerritoryScene=0x1e0,SceneRecordPosition=0x20,SceneRecordRadius=0x22c,StandInSize=0x400;
 constexpr size_t MaxKept=4;
-struct Kept { uint64_t territory=0,resource=0,vtable=0,resourceVtable=0;   // vtables: RVAs
+struct Kept { uint64_t territory=0,resource=0,vtable=0,resourceVtable=0,scene=0;   // vtables: RVAs; scene: T+0x1e0 when kept
     std::array<uint8_t,16> uuid{},resourceUuid{}; int type=-1; Vec3 centre{}; float radius=0; };
-struct Far { bool active=false,listedHere=false; uint64_t territory=0; Vec3 original{},at{}; };
+struct Far { bool active=false,listedHere=false,standIn=false; uint64_t territory=0; Vec3 original{},at{}; };
 struct FarState { std::vector<Kept> kept; Far borrowed; };
 struct FarApi {
     std::function<void(uint64_t)> addRef,release;      // lock xadd [object+0x18], 1 / 0x19f5e50(object)
     std::function<void(uint64_t)> list,unlist;         // 0x2a1cc50 / 0x2a270c0 (C, collection holding the territory)
     std::function<void(const Vec3&)> addPoint;         // a spawn-point group with one point at the place, in Q for one call
     std::function<void()> removePoint;
-    Poke poke;                                         // the territory centre
+    std::function<uint64_t(const Vec3&,float)> standIn; // a mod-owned scene record at the place with the radius (one at a time)
+    Poke poke;                                         // the territory centre and scene record
 };
 // Empty when the kept objects are still the ones kept (vtables, UUIDs, the resource at T+0x70, both referenced).
 std::string intact(const discovery::Sampler&,uint64_t base,const Kept&);

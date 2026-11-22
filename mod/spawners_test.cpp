@@ -89,9 +89,9 @@ struct Calls {
 // The far-fight natives on fake memory: references in +0x18, the catcher manager's handlers list the territory (and make
 // its catcher unit U3 from the resource) or unlist it (and take U3 away), the spawn point recorded with the centre the
 // territory had then.
-constexpr uint64_t U3=Heap+0x15000,Pool3=Heap+0x15400,Actor3=Heap+0x15800,TerrVtable=Image+0x3dabc00,ResVtable=Image+0x3dabd00;
+constexpr uint64_t U3=Heap+0x15000,Pool3=Heap+0x15400,Actor3=Heap+0x15800,TerrVtable=Image+0x3dabc00,ResVtable=Image+0x3dabd00,Scene=Heap+0x16000,StandIn=Heap+0x17000;
 struct FarCalls {
-    std::vector<std::string>* order=nullptr;int lists=0,unlists=0,points=0,released=0;std::vector<Vec3> centreAtPoint;
+    std::vector<std::string>* order=nullptr;int lists=0,unlists=0,points=0,released=0,standIns=0;std::vector<Vec3> centreAtPoint;
     FarApi api(World& w,std::vector<std::string>& o){
         order=&o;FarApi a;
         a.addRef=[&w](uint64_t x){w.put<uint32_t>(x+RefCount,w.get<uint32_t>(x+RefCount)+1);};
@@ -106,13 +106,14 @@ struct FarCalls {
             w.put<int32_t>(M+Units,2);};
         a.addPoint=[this,&w](const Vec3&){++points;order->push_back("point");centreAtPoint.push_back(w.vec(T1+TerritoryCentre));};
         a.removePoint=[this](){--points;order->push_back("unpoint");};
+        a.standIn=[this,&w](const Vec3& at,float radius){++standIns;w.vec(StandIn+SceneRecordPosition,at[0],at[1],at[2]);w.put<float>(StandIn+SceneRecordRadius,radius);return StandIn;};
         a.poke=[&w](uint64_t at,const void* from,size_t n){w.write(at,from,n);};
         return a;}
 };
 // T1 and its resource as real objects (vtables, one reference each from their file).
-void objects(World& w){w.put<uint64_t>(T1,TerrVtable);w.put<uint64_t>(R1,ResVtable);w.put<uint32_t>(T1+RefCount,1);w.put<uint32_t>(R1+RefCount,1);}
-// T1's file gone: no longer listed, its catcher unit U1 gone.
-void unload(World& w){w.put<uint64_t>(Terr,T3);w.put<int32_t>(C+TerritoryCount,2);w.put<uint64_t>(UnitList,U2);w.put<int32_t>(M+Units,1);}
+void objects(World& w){w.put<uint64_t>(T1,TerrVtable);w.put<uint64_t>(R1,ResVtable);w.put<uint32_t>(T1+RefCount,1);w.put<uint32_t>(R1+RefCount,1);w.put<uint64_t>(T1+TerritoryScene,Scene);}
+// T1's file gone: no longer listed, its catcher unit U1 gone, its scene record null (live sf1).
+void unload(World& w){w.put<uint64_t>(Terr,T3);w.put<int32_t>(C+TerritoryCount,2);w.put<uint64_t>(UnitList,U2);w.put<int32_t>(M+Units,1);w.put<uint64_t>(T1+TerritoryScene,0);}
 const std::string Stamp="run42";
 Command cmd(const std::string& line){auto c=parse(line+" "+Stamp,Stamp);if(!c)throw std::runtime_error("no parse: "+line);return *c;}
 std::string logged;
@@ -265,7 +266,8 @@ int main(){
         CHECK(cmd("catcherkept").verb==Verb::CatcherKept);
         c=cmd("catcherfar 10 -20 30 2");CHECK(c.verb==Verb::CatcherFar&&c.hasAt&&c.at[1]==-20&&c.type==2);CHECK(cmd("catcherfar 1 2 3").type==AnyType);
         CHECK(cmd("catcherfar_drop").mode==0&&cmd("catcherfar_drop 1").mode==1&&cmd("catcherfar_drop").verb==Verb::CatcherFarDrop);
-        for(const char* bad:{"catcherkeep 5","catcherkeep 1 2","catcherkept 1","catcherfar 1 2","catcherfar 1 2 3 6","catcherfar_drop 2","catcherfar nan 1 2"})
+        CHECK(cmd("catcherfar 1 2 3 8 1").mode==1&&cmd("catcherfar 1 2 3 1").mode==0);
+        for(const char* bad:{"catcherkeep 5","catcherkeep 1 2","catcherkept 1","catcherfar 1 2","catcherfar 1 2 3 6","catcherfar_drop 2","catcherfar nan 1 2","catcherfar 1 2 3 8 2","catcherfar 1 2 3 8 1 1"})
             CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));}
     {   // catcherkeep: the nearest loaded territory of the type, one reference on it and on its unit resource, once.
         World w;objects(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto api=f.api(w,o);FarState st;
@@ -282,9 +284,16 @@ int main(){
         // point there for the check and the request only, then the territory stays borrowed until catcherfar_drop.
         World w;objects(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto farApi=f.api(w,o);FarState st;
         catcherKeep(s,Image,cmd("catcherkeep"),Vec3{1100,2000,50},st,farApi,log());unload(w);CHECK(!listings(s,Image,T1));
-        Calls k;auto api=k.api(w);
-        auto r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12"),api,farApi,st,log());
+        // sf1: without a stand-in the null scene record is refused before the request, and the listing undone.
+        Calls none;auto r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12"),none.api(w),farApi,st,log());
+        CHECK(r.refused.find("scene record")!=std::string::npos&&none.centreAtCall.empty()&&f.lists==1&&f.unlists==1&&!listings(s,Image,T1)&&!f.points);
+        CHECK(!w.get<uint64_t>(T1+TerritoryScene)&&w.vec(T1+TerritoryCentre)==(Vec3{1000,2000,50})&&!st.borrowed.active);
+        o.clear();f.lists=f.unlists=0;
+        Calls k;auto api=k.api(w);uint64_t sceneAtCall=0;
+        auto request=api.request;api.request=[&](const Vec3& p,uint8_t t){sceneAtCall=w.get<uint64_t>(T1+TerritoryScene);return request(p,t);};
+        r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12 8 1"),api,farApi,st,log());
         CHECK(r.refused.empty()&&r.id==0x2005&&f.lists==1&&listings(s,Image,T1)==1&&!f.points);
+        CHECK(sceneAtCall==StandIn&&f.standIns==1&&w.vec(StandIn+SceneRecordPosition)==(Vec3{7000,-400,12})&&w.get<float>(StandIn+SceneRecordRadius)==300.f);
         CHECK(k.centreAtCheck.size()==1&&k.centreAtCheck[0]==(Vec3{7000,-400,12})&&k.centreAtCall[0]==(Vec3{7000,-400,12}));
         CHECK(f.centreAtPoint.size()==1&&f.centreAtPoint[0]==(Vec3{7000,-400,12}));
         // The game's order: the guards first, the listing, the point around the check and the request, then command 0's tail.
@@ -298,18 +307,19 @@ int main(){
         CHECK(!catcherFarDrop(s,Image,cmd("catcherfar_drop"),farApi,st,log())&&st.borrowed.active&&!f.unlists);
         w.put<uint8_t>(Records+RecordInactive,1);
         CHECK(catcherFarDrop(s,Image,cmd("catcherfar_drop 1"),farApi,st,log())&&!st.borrowed.active&&f.unlists==1&&!listings(s,Image,T1));
-        CHECK(w.vec(T1+TerritoryCentre)==(Vec3{1000,2000,50})&&w.get<uint32_t>(T1+RefCount)==1&&w.get<uint32_t>(R1+RefCount)==1&&st.kept.empty());}
+        CHECK(w.vec(T1+TerritoryCentre)==(Vec3{1000,2000,50})&&w.get<uint32_t>(T1+RefCount)==1&&w.get<uint32_t>(R1+RefCount)==1&&st.kept.empty());
+        CHECK(!w.get<uint64_t>(T1+TerritoryScene));}   // the stand-in is gone with the listing
     {   // The territory check refuses even with the point: everything put back (centre, point, listing), no request.
         World w;objects(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto farApi=f.api(w,o);FarState st;
         catcherKeep(s,Image,cmd("catcherkeep"),Vec3{1100,2000,50},st,farApi,log());unload(w);
-        Calls k;k.usable=false;auto r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12"),k.api(w),farApi,st,log());
-        CHECK(!r.refused.empty()&&k.centreAtCall.empty()&&!f.points&&f.unlists==1&&!listings(s,Image,T1)&&!st.borrowed.active);
+        Calls k;k.usable=false;auto r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12 8 1"),k.api(w),farApi,st,log());
+        CHECK(!r.refused.empty()&&k.centreAtCall.empty()&&!f.points&&f.unlists==1&&!listings(s,Image,T1)&&!st.borrowed.active&&!w.get<uint64_t>(T1+TerritoryScene));
         CHECK(w.vec(T1+TerritoryCentre)==(Vec3{1000,2000,50}));
         // The request makes no fight: put back too.
-        Calls n;n.starts=false;r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12"),n.api(w),farApi,st,log());
-        CHECK(r.id==NoActor&&!f.points&&f.unlists==2&&w.vec(T1+TerritoryCentre)==(Vec3{1000,2000,50})&&!st.borrowed.active);
+        Calls n;n.starts=false;r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12 8 1"),n.api(w),farApi,st,log());
+        CHECK(r.id==NoActor&&!f.points&&f.unlists==2&&w.vec(T1+TerritoryCentre)==(Vec3{1000,2000,50})&&!st.borrowed.active&&!w.get<uint64_t>(T1+TerritoryScene));
         // A throwing request: put back, then the fault goes on.
-        Calls t;t.throws=true;bool threw=false;try{catcherFar(s,Image,cmd("catcherfar 7000 -400 12"),t.api(w),farApi,st,log());}catch(const std::exception&){threw=true;}
+        Calls t;t.throws=true;bool threw=false;try{catcherFar(s,Image,cmd("catcherfar 7000 -400 12 8 1"),t.api(w),farApi,st,log());}catch(const std::exception&){threw=true;}
         CHECK(threw&&!f.points&&f.unlists==3&&w.vec(T1+TerritoryCentre)==(Vec3{1000,2000,50}));}
     {   // A kept territory that is no longer the object kept (its file freed it): refused, nothing listed, never released.
         World w;objects(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto farApi=f.api(w,o);FarState st;
