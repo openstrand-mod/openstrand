@@ -82,7 +82,7 @@ static void aiming(){
 static void carriers(){
     auto c=[](uint32_t id,uint32_t type,std::array<double,3> at,uint64_t entity=0,uint8_t slot=19,bool placed=true){Carrier x;x.id=id;x.type=type;x.at=at;x.entity=entity;x.slot=slot;x.placed=placed;return x;};
     std::vector<Carrier> all={c(1,TruckCarrier,{10,0,0}),c(2,BikeCarrier,{5,0,0}),c(3,CartCarrier,{2,0,0}),c(4,TruckCarrier,{1,0,0},77),c(5,TruckCarrier,{0.5,0,0},0,19,false),
-                              c(6,TruckCarrier,{0.2,0,0},0,0),c(7,TruckCarrier,{30,0,0})};
+                              c(6,TruckCarrier,{0.2,0,0},0,NoSlot),c(7,TruckCarrier,{30,0,0})};
     auto v=own(Dest::Vehicle,{0,0,0},all);CHECK(v&&v->id==4);                       // the nearest truck or bike, placed, with a slot
     v=own(Dest::Vehicle,{0,0,0},all,{},{77});CHECK(v&&v->id==2);                    // not the one drawn for another player
     v=own(Dest::Vehicle,{0,0,0},all,{4,2},{});CHECK(v&&v->id==1);
@@ -108,20 +108,20 @@ static void rides(){
     const uint64_t manager=heap+0x8000,list=heap+0x100,vehicle=heap+0x4000,components=heap+0x200;
     q(base+Manager,manager);d(manager+CarrierCount,3);q(manager+CarrierArray,list);
     // Three trucks' carriers, none placed (no entity link): 11 a parked truck, 12 the one he rides, 13 its twin whose
-    // only slot is a passenger seat. Each with slot types at +0x18.
+    // only slot is a passenger seat. Each with slot types at +0x18: a truck's bed is type 0 (Default), as read live.
     auto carrier=[&](int i,uint32_t id,std::vector<uint8_t> types){
         const uint64_t c=heap+0x1000+0x400*uint64_t(i),sl=c+0x100;q(list+8*uint64_t(i),c);d(c+CarrierType,TruckCarrier);d(c+CarrierId,id);
         d(c+CarrierSlotCount,uint32_t(types.size()));q(c+CarrierSlots,sl);
         for(size_t k=0;k<types.size();++k){q(sl+8*k,sl+0x80+0x20*k);b(sl+0x80+0x20*k+SlotType,types[k]);}
         return c;};
-    carrier(0,11,{PassengerSeat,20});const uint64_t his=carrier(1,12,{PassengerSeat,21});const uint64_t seats=carrier(2,13,{PassengerSeat});
+    carrier(0,11,{0,PassengerSeat});const uint64_t his=carrier(1,12,{0,PassengerSeat});const uint64_t seats=carrier(2,13,{PassengerSeat});
     // The vehicle: another component, then its carrier component (+0x50 his carrier).
     const uint64_t other=heap+0x3000,comp=heap+0x3100;q(other,base+0x1234);q(comp,base+CarrierComponentVtable);q(comp+ComponentCarrier,his);
     d(vehicle+ComponentCount,2);q(vehicle+ComponentArray,components);q(components,other);q(components+8,comp);
-    auto all=readCarriers(s,base);CHECK(all.size()==3&&!all[0].placed&&all[1].slot==21);
+    auto all=readCarriers(s,base);CHECK(all.size()==3&&!all[0].placed&&all[1].slot==0&&all[2].slot==NoSlot);
     CHECK(!own(Dest::Vehicle,{0,0,0},all));                                         // what gn113 met: none placed
     auto rode=entityCarriers(s,vehicle);CHECK(rode.size()==1&&rode[0]==his);
-    auto c=ridden(Dest::Vehicle,rode,all);CHECK(c&&c->id==12&&c->slot==21);         // his, not the parked one listed first
+    auto c=ridden(Dest::Vehicle,rode,all);CHECK(c&&c->id==12&&c->slot==0);          // his bed, not the parked one listed first
     CHECK(!ridden(Dest::Cart,rode,all));                                            // a floating carrier is not ridden
     CHECK(!ridden(Dest::Vehicle,{heap+0x7000},all));                                // a carrier the manager does not list
     CHECK(!ridden(Dest::Vehicle,{seats},all));                                      // seats only: nowhere for cargo
@@ -140,6 +140,9 @@ static void loaded(){
     CHECK(t.ann.count(Resins)==0&&t.bob.count(Resins)==1&&t.bob.loaded(Resins,Truck)==1&&t.cee.count(Resins)==0&&t.one());
     CHECK(t.ann.desk.counts().handed==1&&t.bob.desk.counts().accepted==1&&t.bob.desk.counts().received==1&&t.bob.desk.counts().loaded==1&&t.bob.desk.counts().beside==0);
     CHECK(t.bob.actsOf(Act::Make)==1&&t.bob.actsOf(Act::Load)==1&&t.cee.acts.empty()&&t.cee.said.empty());
+    // A truck's bed is slot type 0: loaded onto it like any other slot (live 2026-11-22: left beside it).
+    Three z;z.bob.vehicle->slot=0;z.ann.press(z.s,z.targets());run(z.s,z.all(),20);
+    CHECK(z.bob.loaded(Resins,Truck)==1&&z.bob.desk.counts().loaded==1&&z.bob.desk.counts().beside==0&&z.one());
     CHECK(t.bob.said_(u"Ann loads cargo onto your vehicle.")&&t.bob.said_(u"Ann's cargo is on your vehicle.")&&t.ann.said_(u"Your cargo went to Bob's truck."));
     // Made where Ann stood, beside the truck; the order's case stays: nothing more to load.
     for(auto& r:t.bob.records)CHECK(r.position==t.ann.at);
