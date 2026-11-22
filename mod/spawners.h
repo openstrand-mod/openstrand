@@ -46,6 +46,10 @@
 //                                DSMissionSceneResource; kit bossdata_read.py --missions lists them): 2 reads it, 0/1 set it
 //                                with the game's FactDatabase SetBooleanFact in the current fact context, then read it back.
 //                                Whether setting it loads the scene in the open world is the question it answers.
+//   missioncheck ID [F]          read only: the game's own start check 0x33b0bc0(S, ID, F) (S = *(image+0x7c0aff8); the
+//                                mod's `replay N` start 0x33b80a0 asks it with F 0 and does nothing when it says no), and
+//                                each of its conditions logged apart, to name the one that refuses a Boss Battle replay in
+//                                the open world (the start was refused there on 2026-11-20).
 // Job actions (docs/jobs-design.md) route to these: boss_trap with boss catcher -> catcherat (catcherat_move when the
 // place is in no loaded territory), its cleanup -> catcherat_end 1; spawn_mules / a MULE trap -> mulereinforce N X Y Z,
 // cleanup -> mulerelease; boss_trap anywhere (any catcher type kept, whale and titan from their replay arenas) -> catcherfar X Y Z T,
@@ -73,6 +77,7 @@ constexpr const char* CatcherKept="catcherkept";        // its state (read only)
 constexpr const char* CatcherFar="catcherfar";          // boss trap anywhere, with a kept territory
 constexpr const char* CatcherFarDrop="catcherfar_drop"; // its cleanup
 constexpr const char* SceneFact="scenefact";            // a mission scene's activation fact: read or set (lab)
+constexpr const char* MissionCheck="missioncheck";      // why the game would refuse to start a mission (read only)
 
 // Build 13300582 (RVAs).
 constexpr uint64_t CatcherManagerSlot=0x7bee060,ActorManagerSlot=0x7bbb8c0;
@@ -107,14 +112,14 @@ constexpr uint64_t KeepClearMs=60000;      // how long after such an end new cle
 const char* typeName(int type);    // 0 octopus, 1 quad, 2 whale, 3 titan, 4 ghost, 8 any
 
 // ---- Commands ----
-enum class Verb:uint8_t {CatcherAt,CatcherAtMove,CatcherAtEnd,MuleReinforce,MuleRelease,CatcherKeep,CatcherKept,CatcherFar,CatcherFarDrop,SceneFact};
+enum class Verb:uint8_t {CatcherAt,CatcherAtMove,CatcherAtEnd,MuleReinforce,MuleRelease,CatcherKeep,CatcherKept,CatcherFar,CatcherFarDrop,SceneFact,MissionCheck};
 struct Command {
     Verb verb=Verb::CatcherAt;
     Vec3 at{};bool hasAt=false;   // catcherat*, mulereinforce with X Y Z
     uint8_t type=AnyType;          // catcherat*
     uint32_t count=0;              // mulereinforce N
     uint32_t mode=0;               // catcherat_end 0|1|4|101|104, mulerelease 0|1, catcherfar_drop 0|1, catcherfar's S 0|1|2, scenefact 0|1|2
-    uint64_t address=0;            // scenefact: the DSMissionSceneResource
+    uint64_t address=0;            // scenefact: the DSMissionSceneResource; missioncheck: the mission id
 };
 // "VERB ARGS.. STAMP" as the lab command files carry it; nothing when the verb is not one of these or a value is out
 // of range (N 1..MaxMules, type 0..4 or 8, catcherat_end 0|1|4, mulerelease 0|1, catcherfar_drop 0|1, coordinates finite and within
@@ -228,6 +233,19 @@ struct FactApi { std::function<bool(uint64_t)> get; std::function<void(uint64_t,
 // False when refused (not a mission scene resource, or its activation fact is not a BooleanFact).
 bool sceneFact(const discovery::Sampler&,uint64_t base,const Command&,const FactApi&,const Log&);
 
+// ---- The mission start check (missioncheck) ----
+// Build 13300582, 0x33b0bc0(S, id, flag) read instruction by instruction: rec = 0x333b210(S+0xa8, id, 0xff) (none: no);
+// res = *rec; without flag, a mission kind (res+0x46, 2 without res) of 0..3 or 5 is refused while one of that kind runs
+// (0x3355ee0/0x3355cb0 gather them; kind 0 also asks 0x33cfa10/0x33cb020 and rec+0x2a == 4); then allowed when
+// res+0x46 >= 2 and res+0x44 != 4, else with flag when bit (res+0x48) is bit 0, without flag when bit 7 of res+0x74
+// (rec+0x38 bit 62 without res), bit (res+0x48) < 2, or bit 12 of res+0x74 (rec+0x38 bit 61); then rec+0x8's version
+// *(*(rec+0x8)+0x10)+0x2c must be 1; then 0x33a1890(S, id) (running S+0x81500 or queued S+0x814f0) must say no.
+constexpr uint64_t MissionSystemSlot=0x7c0aff8,MissionLookup=0x333b210,MissionCanStart=0x33b0bc0,MissionBusy=0x33a1890,MissionRecords=0xa8;
+struct MissionApi { std::function<uint64_t(uint32_t)> lookup; std::function<bool(uint32_t,bool)> canStart; std::function<bool(uint32_t)> busy; };
+struct MissionVerdict { bool found=false,kindGated=false,allowed=false,version=false,busy=false,canStart=false; int kind=-1; uint16_t versionValue=0; };
+// The pieces read and the game's own answer, all logged; nothing starts a mission.
+MissionVerdict missionCheck(const discovery::Sampler&,uint64_t base,const Command&,const MissionApi&,const Log&);
+
 // ---- MULE reinforcements ----
 // The game's id list (Array<u32>): the request appends to it without a check, so it is always a real one.
 struct IdList { int32_t count=0,capacity=0; uint32_t* data=nullptr; };
@@ -267,4 +285,5 @@ CatcherApi nativeCatcher(discovery::Sampler&);
 MuleApi nativeMules(discovery::Sampler&);
 FarApi nativeFar(discovery::Sampler&);
 FactApi nativeFacts(discovery::Sampler&);
+MissionApi nativeMissions(discovery::Sampler&);
 }

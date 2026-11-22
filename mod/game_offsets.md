@@ -9190,3 +9190,12 @@ what `catcherkeep` / `catcherfar` / `catcherfar_drop` (spawners.h) do instead.
   image+0x48887b0, fact)` (the current context's UUID from `0x1b0a700`) and sets it as `0x1afd260(the same two, fact, u8)`;
   `FactDatabase_sExportedGetBooleanFact` / `SetBooleanFact` (`0x1b09ba0` / `0x1b0a380`) do the same with a context
   object's UUID (`+0x8`), and do nothing with the null one. `scenefact` uses the current context.
+- **Live bd5 and the start check (2026-11-23).** bd5: neither arena's `Scene` object (UUIDs 417f324c... titan,
+  20c856a9... whale, at `+0x8` and `+0x98`) holds the scene UUID of any of the 55 distinct mission scene records, also
+  not one pointer away; the arenas are not reached through `DSMissionSceneResource`. The start check `0x33b0bc0(S, id,
+  flag)` read in full: rec = `0x333b210(S+0xa8, id, 0xff)` (none: no); without flag a kind (`res+0x46`, 2 without a
+  resource) of 0..3 or 5 is refused while one of that kind runs (`0x3355ee0` / `0x3355cb0` gather them; kind 0 also asks
+  `0x33cfa10` / `0x33cb020` and `rec+0x2a` == 4); then allowed when `res+0x46` >= 2 and `res+0x44` != 4, else with flag
+  when bit `res+0x48` is bit 0, without flag when bit 7 of `res+0x74` (`rec+0x38` bit 62 without a resource), bit
+  `res+0x48` < 2, or bit 12 of `res+0x74` (`rec+0x38` bit 61); then `*(*(rec+0x8)+0x10)+0x2c` must be 1 (`0x333e020`);
+  then `0x33a1890(S, id)` (running or queued) must say no. Lab `missioncheck ID [F]` logs each and the game's answer.
