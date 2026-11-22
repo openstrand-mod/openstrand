@@ -262,11 +262,15 @@ int main(){
         ctl.tick(local,{});
         CHECK(!ctl.active()&&!env.inputHeld&&dist(env.camPose.position,initialCam.position)<1e-9);
 
-        // Body entity pointer changes -> immediate stop & restore (kills MUTANT_SPECTATE_BODY_CHANGED).
+        // The same player's body remade (a new live, visible entity): the watch follows the new body instead of ending
+        // (kills MUTANT_SPECTATE_BODY_CHANGED).
         CHECK(ctl.watch(2,"Bob"));ctl.tick(local,{bob});
         CHECK(ctl.active());
-        Target bobReplaced=bob;bobReplaced.body=0xd800;
+        Target bobReplaced=bob;bobReplaced.body=0xd800;bobReplaced.pose=poseAt(41,41,10,0);env.bodies[0xd800]=bobReplaced.pose;
         ctl.tick(local,{bobReplaced});
+        CHECK(ctl.active()&&ctl.targetBody()==0xd800&&ctl.retargets()==1);
+        CHECK(ctl.frame()&&std::abs(dist(env.camPose.position,{41,41,10+LookHeight})-FollowDistance)<1e-5);
+        ctl.stop("esc");
         CHECK(!ctl.active()&&!env.inputHeld&&dist(env.camPose.position,initialCam.position)<1e-9);
 
         // Target becomes invisible (private room / cutscene) -> immediate stop & restore (kills MUTANT_SPECTATE_TARGET_VISIBLE).
@@ -518,6 +522,24 @@ int main(){
             CHECK(pc.push(fs.porter,poseAt(1,2,3,0),why));
             CHECK(pc.pop("esc")&&fs.pops.size()==2&&fs.pops[0].second!=fs.pops[1].second&&fs.stack==gameStack);
         }
+    }
+
+    // 9. The pad script's input during and right after a watch (live gn111): held back while spectating; a key still
+    //    down when the watch ends stays away from the game until released, other keys pass (kills
+    //    MUTANT_SPECTATE_SCRIPT_LATCH).
+    {
+        ScriptedHold h;
+        auto keys=[](std::initializer_list<uint8_t> vks,uint8_t mouse=0){mod::pad::Keys k;for(auto v:vks)k.vk[k.count++]=v;k.mouseButtons=mouse;k.mouseX=40;return k;};
+        mod::pad::Gamepad g;g.buttons=1;auto k=keys({0x1b},1);
+        h.filter(true,g,k);
+        CHECK(k.count==0&&k.mouseButtons==0&&k.mouseX==0&&g.buttons==0&&h.latched()==1);
+        g=mod::pad::Gamepad{};k=keys({0x1b,'W'},1);
+        h.filter(false,g,k);                                   // the watch ended, Esc and the left button still down
+        CHECK(k.count==1&&k.vk[0]=='W'&&k.mouseButtons==0);
+        k=keys({'W'});h.filter(false,g,k);                     // Esc released
+        CHECK(h.latched()==0&&k.count==1);
+        k=keys({0x1b},1);h.filter(false,g,k);                  // pressed again later: the game's
+        CHECK(k.count==1&&k.vk[0]==0x1b&&k.mouseButtons==1);
     }
 
     std::printf("spectate tests passed\n");
