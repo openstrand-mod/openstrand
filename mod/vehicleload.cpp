@@ -86,6 +86,33 @@ std::vector<Carrier> readCarriers(const discovery::Sampler& s,uint64_t base){
         out.push_back(c);}
     return out;
 }
+std::vector<uint64_t> entityCarriers(const discovery::Sampler& s,uint64_t entity){
+    std::vector<uint64_t> out;uint32_t n=0;uint64_t array=0;
+    if(!entity||!s.read(entity+ComponentCount,&n,4)||!s.read(entity+ComponentArray,&array,8)||!array)return out;
+    for(uint32_t i=0;i<n&&i<MaxComponents;++i){uint64_t c=0,v=0,carrier=0;
+        if(s.read(array+8ull*i,&c,8)&&c&&s.read(c,&v,8)&&v==s.base+CarrierComponentVtable&&s.read(c+ComponentCarrier,&carrier,8)&&carrier)out.push_back(carrier);}
+    return out;
+}
+std::optional<Carrier> ridden(Dest dest,const std::vector<uint64_t>& addresses,const std::vector<Carrier>& all){
+    if(dest!=Dest::Vehicle)return std::nullopt;
+    for(auto& c:all){
+#ifndef MUTANT_LOAD_RIDDEN_ANY
+        if(std::find(addresses.begin(),addresses.end(),c.address)==addresses.end())continue;
+#else
+        if(addresses.empty())continue;   // the mutant: any truck or bike of his while he rides one
+#endif
+        if((c.type==TruckCarrier||c.type==BikeCarrier)&&c.slot)return c;}
+    return std::nullopt;
+}
+std::string describe(const std::vector<Carrier>& all,const std::vector<uint64_t>& rode){
+    std::ostringstream o;unsigned trucks=0,bikes=0,carts=0,placed=0;
+    for(auto& c:all){(c.type==TruckCarrier?trucks:c.type==BikeCarrier?bikes:carts)++;if(c.placed&&c.type!=CartCarrier)++placed;}
+    o<<all.size()<<" carriers listed ("<<trucks<<" trucks, "<<bikes<<" bikes, "<<carts<<" carts; "<<placed<<" trucks and bikes placed); the vehicle ridden has "<<rode.size()<<" carriers";
+    for(auto a:rode){o<<" 0x"<<std::hex<<a<<std::dec;bool listed=false;
+        for(auto& c:all)if(c.address==a){listed=true;o<<" (id "<<c.id<<" type "<<c.type<<" slots";for(auto t:c.slots)o<<" "<<int(t);o<<")";}
+        if(!listed)o<<" (not listed)";}
+    return o.str();
+}
 uint64_t recordAddress(uint64_t manager,uint32_t index){return manager+RecordBase+uint64_t(index&MaxRecords)*RecordStride;}
 uint64_t slotOf(const discovery::Sampler& s,const Carrier& c,uint8_t type){
     int32_t n=0;uint64_t slots=0;
