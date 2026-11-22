@@ -455,9 +455,9 @@ bodylod-test: build/bodylod-test
 GROUPMULES_SRC = groupmules_test.cpp groupmules.cpp enemy_poses.cpp enemies.cpp discovery.cpp ../core/core.cpp
 build/groupmules-test: $(GROUPMULES_SRC) groupmules.h enemy_poses.h enemies.h ../core/broadcast.h ../core/broadcast_client.h ../core/core.h | build
 	$(CXX) $(FLAGS) $(GROUPMULES_SRC) -o $@
-# Open-world spawner lab commands (spawners.h): catcherat, catcherat_move, catcherat_end, mulereinforce, mulerelease.
+# Open-world spawner lab commands (spawners.h): catcherat, catcherat_move, catcherat_end, mulereinforce, mulerelease, catcherkeep, catcherkept, catcherfar, catcherfar_drop.
 SPAWNERS_SRC = spawners_test.cpp spawners.cpp discovery.cpp ../core/core.cpp
-SPAWNERS_MUTANTS = SPAWNERS_GATE SPAWNERS_ORDER SPAWNERS_RUNNING SPAWNERS_CLEARED SPAWNERS_OUTSIDE SPAWNERS_UNLOADED SPAWNERS_RESTORE SPAWNERS_TYPE SPAWNERS_END_MODE SPAWNERS_NULL_IDS SPAWNERS_FREE SPAWNERS_ROOM SPAWNERS_LISTS SPAWNERS_ROUTE SPAWNERS_HASH SPAWNERS_CAMP SPAWNERS_SPHERES SPAWNERS_USABLE
+SPAWNERS_MUTANTS = SPAWNERS_GATE SPAWNERS_ORDER SPAWNERS_RUNNING SPAWNERS_CLEARED SPAWNERS_OUTSIDE SPAWNERS_UNLOADED SPAWNERS_RESTORE SPAWNERS_TYPE SPAWNERS_END_MODE SPAWNERS_NULL_IDS SPAWNERS_FREE SPAWNERS_ROOM SPAWNERS_LISTS SPAWNERS_ROUTE SPAWNERS_HASH SPAWNERS_CAMP SPAWNERS_SPHERES SPAWNERS_USABLE SPAWNERS_FAR_BUSY SPAWNERS_FAR_INTACT SPAWNERS_FAR_RESTORE SPAWNERS_FAR_POINT SPAWNERS_FAR_UNLIST SPAWNERS_FAR_FIGHT SPAWNERS_KEEP_REF
 build/spawners-test: $(SPAWNERS_SRC) spawners.h discovery.h | build
 	$(CXX) $(FLAGS) $(SPAWNERS_SRC) -o $@
 .PHONY: spawners-test

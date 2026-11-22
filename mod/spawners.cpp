@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstring>
 #include <iomanip>
+#include <memory>
 #include <sstream>
 #include <stdexcept>
 #ifdef _WIN32
@@ -60,6 +61,21 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         if(!m||(*m!=0&&*m!=1&&*m!=4&&*m!=NoSphere+1&&*m!=NoSphere+4))return std::nullopt;
 #endif
         c.mode=*m;return c;}
+    if(verb==CatcherFar){
+        c.verb=Verb::CatcherFar;
+        if(w.size()!=3&&w.size()!=4)return std::nullopt;
+        if(!position(0))return std::nullopt;
+        if(w.size()==4){auto t=whole(w[3],255);if(!t||!typeOk(*t))return std::nullopt;c.type=uint8_t(*t);}
+        return c;}
+    if(verb==CatcherKeep){
+        c.verb=Verb::CatcherKeep;if(w.size()>1)return std::nullopt;
+        if(w.size()==1){auto t=whole(w[0],255);if(!t||!typeOk(*t))return std::nullopt;c.type=uint8_t(*t);}
+        return c;}
+    if(verb==CatcherKept){c.verb=Verb::CatcherKept;return w.empty()?std::optional<Command>(c):std::nullopt;}
+    if(verb==CatcherFarDrop){
+        c.verb=Verb::CatcherFarDrop;if(w.size()>1)return std::nullopt;
+        if(w.size()==1){auto m=whole(w[0],1);if(!m)return std::nullopt;c.mode=*m;}
+        return c;}
     if(verb==MuleReinforce){
         c.verb=Verb::MuleReinforce;if(w.size()!=1&&w.size()!=4)return std::nullopt;
         auto n=whole(w[0],MaxMules);if(!n||!*n)return std::nullopt;c.count=*n;
@@ -284,6 +300,170 @@ size_t removeNewSpheres(const discovery::Sampler& s,uint64_t base,const std::vec
     return now.size()-keep.size();
 }
 
+// ---- Far fights ----
+namespace {
+std::array<uint8_t,16> uuidAt(const discovery::Sampler& s,uint64_t at){std::array<uint8_t,16> u{};s.read(at,u.data(),16);return u;}
+uint64_t rvaOf(const discovery::Sampler& s,uint64_t base,uint64_t object){const uint64_t v=get<uint64_t>(s,object);return v?v-base:0;}
+uint32_t refs(const discovery::Sampler& s,uint64_t object){return get<uint32_t>(s,object+RefCount)&RefMask;}
+std::string keptText(const Kept& k){
+    return uuidText(k.uuid)+" ("+typeName(k.type)+", "+hex(k.territory)+", resource "+hex(k.resource)+")";}
+// The catcher unit made from the territory's resource (matched by its OriginalUUID, as 0x22fac00): its free actors, or -1.
+int64_t unitFree(const discovery::Sampler& s,uint64_t base,const Kept& k){
+    for(auto& u:readUnits(s,base))if(u.resource&&u.uuid==k.resourceUuid)return int64_t(u.pool>u.live?u.pool-u.live:0);
+    return -1;}
+}
+std::string intact(const discovery::Sampler& s,uint64_t base,const Kept& k){
+#ifdef MUTANT_SPAWNERS_FAR_INTACT
+    (void)s;(void)base;(void)k;return {};
+#else
+    if(!k.territory||!k.resource)return "nothing kept";
+    if(rvaOf(s,base,k.territory)!=k.vtable)return "the territory's vtable changed (freed or reused)";
+    if(uuidAt(s,k.territory+TerritoryUuid)!=k.uuid)return "the territory's UUID changed";
+    if(get<uint64_t>(s,k.territory+TerritoryResource)!=k.resource)return "the territory names another unit resource";
+    if(rvaOf(s,base,k.resource)!=k.resourceVtable)return "the unit resource's vtable changed";
+    if(uuidAt(s,k.resource+ResourceUuid)!=k.resourceUuid)return "the unit resource's UUID changed";
+    if(!refs(s,k.territory)||!refs(s,k.resource))return "a reference count is 0";
+    return {};
+#endif
+}
+uint32_t listings(const discovery::Sampler& s,uint64_t base,uint64_t territory){
+    const uint64_t C=get<uint64_t>(s,base+CatcherManagerSlot);if(!C)return 0;
+    const int32_t n=get<int32_t>(s,C+TerritoryCount);const uint64_t array=get<uint64_t>(s,C+TerritoryArray);uint32_t found=0;
+    for(int32_t i=0;i<n&&i<int32_t(MaxTerritories)&&array;++i)if(get<uint64_t>(s,array+8*uint64_t(i))==territory)++found;
+    return found;
+}
+void catcherKeep(const discovery::Sampler& s,uint64_t base,const Command& c,const std::optional<Vec3>& porter,FarState& state,const FarApi& api,const Log& log){
+    auto refuse=[&](const std::string& why){log("SPAWN catcherkeep refused: "+why+"\n");};
+    if(c.verb!=Verb::CatcherKeep)return refuse("not a keep");
+    if(!porter)return refuse("the porter's place is not readable");
+    if(!get<uint64_t>(s,base+CatcherManagerSlot))return refuse("no catcher manager (not in the world)");
+    const auto units=readUnits(s,base);const auto all=readTerritories(s,base,units);
+    const Territory* best=nullptr;double bestD=1e300;
+    for(auto& t:all){
+        if(!t.unitLoaded||!t.resource||(c.type!=AnyType&&t.type!=int(c.type)))continue;
+        const double d=distance(t.centre,*porter);if(d<bestD){bestD=d;best=&t;}}
+    if(!best)return refuse(std::to_string(all.size())+" territories loaded, none of type "+typeName(c.type)+" with its catcher unit loaded");
+    for(auto& k:state.kept)if(k.territory==best->address){log("SPAWN catcherkeep: "+keptText(k)+" is kept already\n");return;}
+    if(state.kept.size()>=MaxKept)return refuse(std::to_string(MaxKept)+" kept already (catcherfar_drop 1 gives them back)");
+    Kept k;k.territory=best->address;k.resource=best->resource;k.vtable=rvaOf(s,base,k.territory);k.resourceVtable=rvaOf(s,base,k.resource);
+    k.uuid=best->uuid;k.resourceUuid=uuidAt(s,k.resource+ResourceUuid);k.type=best->type;k.centre=best->centre;k.radius=best->radius;
+    const uint32_t before=refs(s,k.territory),beforeR=refs(s,k.resource);
+#ifndef MUTANT_SPAWNERS_KEEP_REF
+    api.addRef(k.territory);api.addRef(k.resource);
+#endif
+    state.kept.push_back(k);
+    log("SPAWN catcherkeep: kept territory "+keptText(k)+" centre "+text(k.centre)+" r "+std::to_string(int(k.radius))+", "+std::to_string(int(bestD))
+        +" m from the porter; references "+std::to_string(before)+" -> "+std::to_string(refs(s,k.territory))+", resource "+std::to_string(beforeR)+" -> "+std::to_string(refs(s,k.resource))+"\n");
+}
+void catcherKept(const discovery::Sampler& s,uint64_t base,const FarState& state,const Log& log){
+    log("SPAWN catcherkept: "+std::to_string(state.kept.size())+" kept"+(state.borrowed.active?", a far fight's territory "+hex(state.borrowed.territory)+" is at "+text(state.borrowed.at)+(state.borrowed.listedHere?" (listed by catcherfar)":""):"")+"\n");
+    for(auto& k:state.kept){
+        const std::string why=intact(s,base,k);
+        std::ostringstream o;o<<"SPAWN kept "<<keptText(k)<<": "<<(why.empty()?"intact":why);
+        if(why.empty()){const int64_t free=unitFree(s,base,k);
+            o<<", references "<<refs(s,k.territory)<<"/"<<refs(s,k.resource)<<", listed "<<listings(s,base,k.territory)<<", unit "<<(free<0?std::string("not loaded"):"loaded, free "+std::to_string(free));}
+        log(o.str()+"\n");}
+}
+CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command& c,const CatcherApi& api,const FarApi& farApi,FarState& state,const Log& log){
+    CatcherResult r;auto refuse=[&](const std::string& why){r.refused=why;log("SPAWN catcherfar refused: "+why+"\n");return r;};
+    if(c.verb!=Verb::CatcherFar)return refuse("not a far request");
+    if(!c.hasAt||!finite(c.at))return refuse("no point");
+    if(!get<uint64_t>(s,base+CatcherManagerSlot))return refuse("no catcher manager (not in the world)");
+#ifndef MUTANT_SPAWNERS_FAR_BUSY
+    if(state.borrowed.active)return refuse("a far fight's territory is still borrowed (catcherfar_drop first)");
+#endif
+    log("SPAWN catcherfar at "+text(c.at)+" type "+typeName(c.type)+": guards\n");
+#ifndef MUTANT_SPAWNERS_RUNNING
+    if(api.running())return refuse("a catcher fight already runs (0x2a15050)");
+#endif
+#ifndef MUTANT_SPAWNERS_CLEARED
+    if(api.cleared(c.at))return refuse("the point is inside a cleared sphere (0x2a158e0)");
+#endif
+    const Kept* k=nullptr;std::string reasons;
+    for(auto& x:state.kept){
+        if(c.type!=AnyType&&x.type!=int(c.type))continue;
+        const std::string why=intact(s,base,x);
+        if(why.empty()){k=&x;break;}
+        reasons+="; "+keptText(x)+": "+why;}
+    if(!k)return refuse("no intact kept territory of type "+std::string(typeName(c.type))+(state.kept.empty()?" (catcherkeep one in a BT area or a replay arena first)":reasons));
+    r.territory=k->territory;
+    Far f;f.territory=k->territory;f.at=c.at;
+    // Listed again the game's way when its file is gone (the handler also makes the catcher unit from the resource).
+    if(!listings(s,base,k->territory)){
+        log("SPAWN territory "+keptText(*k)+" is not listed: listing it as its file's load would (0x2a1cc50)\n");
+        farApi.list(k->territory);f.listedHere=true;}
+    auto unlist=[&]{
+        if(!f.listedHere)return;
+#ifndef MUTANT_SPAWNERS_FAR_UNLIST
+        farApi.unlist(k->territory);
+#endif
+        log("SPAWN territory unlisted (0x2a270c0): listed "+std::to_string(listings(s,base,k->territory))+"\n");};
+    const uint32_t listed=listings(s,base,k->territory);const int64_t free=unitFree(s,base,*k);
+    log("SPAWN territory listed "+std::to_string(listed)+", its catcher unit "+(free<0?std::string("not loaded"):"loaded, free "+std::to_string(free))+"\n");
+    if(!listed||free<=0){unlist();return refuse(!listed?"the catcher manager did not list it":free<0?"no catcher unit from its resource (0x22facd0 made none)":"its catcher unit has no free actor");}
+    s.read(k->territory+TerritoryCentre,f.original.data(),24);r.original=f.original;r.moved=true;
+    auto restore=[&]{
+#ifndef MUTANT_SPAWNERS_FAR_RESTORE
+        farApi.poke(k->territory+TerritoryCentre,f.original.data(),24);
+#endif
+        Vec3 now{};r.restored=s.read(k->territory+TerritoryCentre,now.data(),24)&&now==f.original;
+        log(std::string("SPAWN territory centre put back to ")+text(f.original)+(r.restored?"":" (READ BACK DIFFERS)")+"\n");};
+    log("SPAWN moving territory "+keptText(*k)+" from "+text(f.original)+" to "+text(c.at)+" for the fight\n");
+    farApi.poke(k->territory+TerritoryCentre,c.at.data(),24);
+    // A catcher spawn point at the point while the game checks and makes the catcher, then taken out again.
+    bool pointIn=false;
+    auto dropPoint=[&]{
+#ifndef MUTANT_SPAWNERS_FAR_POINT
+        if(pointIn){farApi.removePoint();pointIn=false;}
+#endif
+    };
+    auto undo=[&]{dropPoint();restore();unlist();};
+    bool usable=false;
+    try{farApi.addPoint(c.at);pointIn=true;usable=api.usable(k->territory);}catch(...){undo();throw;}
+    if(!usable){undo();return refuse("the game's territory check (0x2a15c00) refuses it at the point even with a spawn point there: a crater on it, or the place not streamed");}
+    const uint8_t type=uint8_t(k->type>=0&&k->type<=4?k->type:AnyType);
+    try{r.id=api.request(c.at,type);}catch(...){undo();throw;}
+    dropPoint();
+    const Fight fight=readFight(s,base);r.picked=fight.picked;
+    log(std::string("SPAWN the game's request picked territory ")+(fight.picked==k->territory?"the kept one":fight.picked?hex(fight.picked)+" (not the kept one)":"none")+"\n");
+    if((r.id&NoActor)==NoActor||fight.picked!=k->territory||!fight.active){
+        log("SPAWN no fight: the request made no catcher (id "+hex(r.id&NoActor)+", "+std::to_string(fight.active)+" active record(s))\n");
+        r.id=NoActor;restore();unlist();return r;}
+    api.mark(r.id&NoActor);
+    f.active=true;state.borrowed=f;
+    std::ostringstream o;o<<"SPAWN far catcher fight started: actor id "<<hex(r.id&NoActor)<<", "<<fight.active<<" active record(s), the territory stays at the point until catcherfar_drop";
+    if(uint64_t actor=actorOf(s,base,r.id&NoActor)){Vec3 p{};if(s.read(actor+ActorPosition,p.data(),24))o<<", catcher at "<<text(p)<<", "<<int(distance(p,c.at))<<" m from the point";}
+    else o<<", the actor is not readable yet";
+    log(o.str()+"\n");
+    return r;
+}
+bool catcherFarDrop(const discovery::Sampler& s,uint64_t base,const Command& c,const FarApi& farApi,FarState& state,const Log& log){
+    if(state.borrowed.active){
+        Far& f=state.borrowed;
+#ifndef MUTANT_SPAWNERS_FAR_FIGHT
+        if(readFight(s,base).active){log("SPAWN catcherfar_drop refused: a catcher fight still runs (catcherat_end 1 or 101, then wait for it to end)\n");return false;}
+#endif
+        // The centre back, then unlisted the game's way when catcherfar listed it.
+        Vec3 now{};farApi.poke(f.territory+TerritoryCentre,f.original.data(),24);
+        const bool back=s.read(f.territory+TerritoryCentre,now.data(),24)&&now==f.original;
+        log("SPAWN catcherfar_drop: territory "+hex(f.territory)+" centre put back to "+text(f.original)+(back?"":" (READ BACK DIFFERS)")+"\n");
+        if(f.listedHere){
+#ifndef MUTANT_SPAWNERS_FAR_UNLIST
+            farApi.unlist(f.territory);
+#endif
+            log("SPAWN catcherfar_drop: unlisted (0x2a270c0), listed now "+std::to_string(listings(s,base,f.territory))+"\n");}
+        state.borrowed=Far{};}
+    else log("SPAWN catcherfar_drop: no far fight's territory borrowed\n");
+    if(c.mode==1){
+        for(auto& k:state.kept){
+            const std::string why=intact(s,base,k);
+            if(!why.empty()){log("SPAWN catcherfar_drop: "+keptText(k)+" left alone: "+why+"\n");continue;}
+            farApi.release(k.territory);farApi.release(k.resource);
+            log("SPAWN catcherfar_drop: references on "+keptText(k)+" given back\n");}
+        state.kept.clear();}
+    return true;
+}
+
 // ---- MULE reinforcements ----
 std::vector<uint32_t> request(ReinforceFn fn,FreeFn release,uint64_t path,uint32_t n){
     IdList list;
@@ -484,6 +664,60 @@ MuleApi nativeMules(discovery::Sampler& s){
     a.move=[teleport](uint64_t actor,const Vec3& at){mod::enemyposes::Place p;p.position=at;p.rotation={1,0,0,0,1,0,0,0,1};return teleport(actor,p);};
     a.release=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+ActorManagerSlot);return M&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(B+ActorRelease)(M,&id);};
     a.erase=[B](uint64_t map,int32_t slot){reinterpret_cast<void(*)(uint64_t,int32_t)>(B+MapErase)(map,slot);};
+    a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
+    return a;
+#endif
+}
+FarApi nativeFar(discovery::Sampler& s){
+#ifndef _WIN32
+    (void)s;throw std::runtime_error("the far-fight natives need the game (Windows)");
+#else
+    check(s,ListTerritories,{0x4c,0x8b,0xdc,0x53,0x48,0x81,0xec,0xb0,0x00,0x00,0x00,0x48,0x8b,0x05,0xce,0x43},"the catcher manager's loaded-objects handler 0x2a1cc50");
+    check(s,UnlistTerritories,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57},"the catcher manager's removed-objects handler 0x2a270c0");
+    check(s,CollectionAdd,{0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x48,0x89,0x74,0x24,0x38,0x48},"the collection add 0x1c17b40");
+    check(s,CollectionIndex,{0x40,0x55,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x70,0x48,0x8d},"the collection index 0x1907da0");
+    check(s,CollectionDestroy,{0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48},"the collection destructor 0x19064f0");
+    check(s,ObjectRelease,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xb8,0xff,0xff,0xff,0xff,0xf0,0x0f},"the engine release 0x19f5e50");
+    // The spawn-point query the territory check and the request make (0x2e69f10 jumps to 0x2e69c10).
+    check(s,0x2e69c10,{0x40,0x53,0x55,0x56,0x57,0x41,0x57,0x48,0x83,0xec,0x60,0x4c,0x89,0x44,0x24,0x30},"the spawn-point query 0x2e69c10");
+    if(*reinterpret_cast<uint64_t*>(s.base+0x3b880f8)!=s.base+0x1906230)throw std::runtime_error("the object collection's vtable differs from the pinned image");
+    const uint64_t B=s.base;FarApi a;
+    a.addRef=[](uint64_t object){__atomic_fetch_add(reinterpret_cast<uint32_t*>(object+RefCount),1u,__ATOMIC_SEQ_CST);};
+    a.release=[B](uint64_t object){reinterpret_cast<void(*)(uint64_t)>(B+ObjectRelease)(object);};
+    // A collection holding the territory, handed to the catcher manager's handler as its file's load (or unload) does.
+    auto handle=[B](uint64_t handler,uint64_t territory){
+        const uint64_t C=*reinterpret_cast<uint64_t*>(B+CatcherManagerSlot);if(!C)return;
+        struct Collection{uint64_t vtable,index0,index1;int32_t count,capacity;uint64_t data;} c{B+CollectionVtable,0,0,0,0,0};
+        reinterpret_cast<void(*)(Collection*,uint64_t)>(B+CollectionAdd)(&c,territory);
+        reinterpret_cast<void(*)(Collection*)>(B+CollectionIndex)(&c);
+        try{reinterpret_cast<void(*)(uint64_t,Collection*)>(B+handler)(C,&c);}
+        catch(...){reinterpret_cast<void(*)(Collection*)>(B+CollectionDestroy)(&c);throw;}
+        reinterpret_cast<void(*)(Collection*)>(B+CollectionDestroy)(&c);};
+    a.list=[handle](uint64_t t){handle(ListTerritories,t);};
+    a.unlist=[handle](uint64_t t){handle(UnlistTerritories,t);};
+    // One spawn-point group of one point, the manager's group array swapped for a copy with it for the call. Nothing of
+    // the game's is allocated or freed here; the game reads a group's name hash, count and points, and a point's transform
+    // and radius only (0x2e69c10, 0x2a01b00, 0x2a0db30).
+    struct Added{uint64_t manager=0,oldArray=0;int32_t oldCount=0;std::vector<uint64_t> array;alignas(16) uint8_t group[GroupSize]{},point[PointSize]{},name[32]{};uint64_t points[1]{};};
+    auto added=std::make_shared<std::optional<Added>>();
+    a.addPoint=[B,added](const Vec3& at){
+        const uint64_t Q=*reinterpret_cast<uint64_t*>(B+SpawnPointManagerSlot);if(!Q||*added)return;
+        added->emplace();Added& x=**added;x.manager=Q;
+        // The name String: text at +0x10, its hash cached 0xc before it, length 0.
+        const uint32_t hash=SpawnPointKey;std::memcpy(x.name+4,&hash,4);
+        const uint64_t text=uint64_t(x.name+0x10);std::memcpy(x.group+GroupName,&text,8);
+        std::memcpy(x.point+PointPosition,at.data(),24);const float identity[9]={1,0,0,0,1,0,0,0,1};std::memcpy(x.point+PointRotation,identity,36);
+        x.points[0]=uint64_t(x.point);const int32_t one=1;std::memcpy(x.group+GroupPoints,&one,4);std::memcpy(x.group+GroupPoints+4,&one,4);
+        const uint64_t pts=uint64_t(x.points);std::memcpy(x.group+GroupPointArray,&pts,8);
+        x.oldCount=*reinterpret_cast<int32_t*>(Q+GroupCount);x.oldArray=*reinterpret_cast<uint64_t*>(Q+GroupArray);
+        x.array.assign(reinterpret_cast<uint64_t*>(x.oldArray),reinterpret_cast<uint64_t*>(x.oldArray)+std::max(x.oldCount,0));
+        x.array.push_back(uint64_t(x.group));
+        *reinterpret_cast<uint64_t*>(Q+GroupArray)=uint64_t(x.array.data());*reinterpret_cast<int32_t*>(Q+GroupCount)=int32_t(x.array.size());};
+    a.removePoint=[added]{
+        if(!*added)return;
+        Added& x=**added;
+        *reinterpret_cast<uint64_t*>(x.manager+GroupArray)=x.oldArray;*reinterpret_cast<int32_t*>(x.manager+GroupCount)=x.oldCount;
+        added->reset();};
     a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
     return a;
 #endif

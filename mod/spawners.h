@@ -22,9 +22,25 @@
 //   mulerelease [0|1]            the MULEs made here: 0 releases each (0x22fbd10) and removes it from the reinforcement
 //                                lists and the id->route map as the game's expiry does; 1 lets the game's expiry do it
 //                                (their lifetime set to a tick).
+//   catcherkeep [type]           keeps the nearest loaded territory of the type (8: any) to the porter and its catcher unit
+//                                resource alive: one engine reference on each (+0x18, as 0x19f5e50 counts), so they outlive
+//                                their file (a BT area left behind, a replay arena ended). At most MaxKept. In a BT area for
+//                                an octopus/quad, in a replay arena for the titan (3) or whale (2).
+//   catcherkept                  reads the kept ones: still the same objects (vtable, UUID, reference count), listed by the
+//                                catcher manager, their unit loaded. Read only.
+//   catcherfar X Y Z [type]      a catcher fight at any point with a kept territory (of the type; 8: any kept): listed again
+//                                the game's way when its file is gone (the catcher manager's own loaded-objects handler
+//                                0x2a1cc50 on a collection holding it, which also makes its catcher unit with 0x22facd0),
+//                                moved to the point, and for the territory check and the request a catcher spawn point at
+//                                the point (a group with the key 0x2e8bd95a added to the spawn-point lists for the call
+//                                only). It stays moved and listed for the fight, until catcherfar_drop.
+//   catcherfar_drop [0|1]        after the fight (catcherat_end 1 or 101, then no active record): the territory back to its
+//                                own centre and, when catcherfar listed it, unlisted the game's way (0x2a270c0, which also
+//                                takes its catcher unit away); 1 also gives the kept references back.
 // Job actions (docs/jobs-design.md) route to these: boss_trap with boss catcher -> catcherat (catcherat_move when the
 // place is in no loaded territory), its cleanup -> catcherat_end 1; spawn_mules / a MULE trap -> mulereinforce N X Y Z,
-// cleanup -> mulerelease. Whale, titan, Higgs and Cliff have no open-world spawner (refused by the game's own pick).
+// cleanup -> mulerelease; boss_trap anywhere (any catcher type kept, whale and titan from their replay arenas) -> catcherfar X Y Z T,
+// cleanup -> catcherat_end 101 then catcherfar_drop. Higgs and Cliff have no open-world spawner.
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -43,6 +59,10 @@ constexpr const char* CatcherAtMove="catcherat_move";   // boss trap (catcher), 
 constexpr const char* CatcherAtEnd="catcherat_end";     // boss trap cleanup
 constexpr const char* MuleReinforce="mulereinforce";    // MULE trap
 constexpr const char* MuleRelease="mulerelease";        // MULE trap cleanup
+constexpr const char* CatcherKeep="catcherkeep";        // boss trap preparation: keep a territory (BT area / replay arena)
+constexpr const char* CatcherKept="catcherkept";        // its state (read only)
+constexpr const char* CatcherFar="catcherfar";          // boss trap anywhere, with a kept territory
+constexpr const char* CatcherFarDrop="catcherfar_drop"; // its cleanup
 
 // Build 13300582 (RVAs).
 constexpr uint64_t CatcherManagerSlot=0x7bee060,ActorManagerSlot=0x7bbb8c0;
@@ -77,16 +97,16 @@ constexpr uint64_t KeepClearMs=60000;      // how long after such an end new cle
 const char* typeName(int type);    // 0 octopus, 1 quad, 2 whale, 3 titan, 4 ghost, 8 any
 
 // ---- Commands ----
-enum class Verb:uint8_t {CatcherAt,CatcherAtMove,CatcherAtEnd,MuleReinforce,MuleRelease};
+enum class Verb:uint8_t {CatcherAt,CatcherAtMove,CatcherAtEnd,MuleReinforce,MuleRelease,CatcherKeep,CatcherKept,CatcherFar,CatcherFarDrop};
 struct Command {
     Verb verb=Verb::CatcherAt;
     Vec3 at{};bool hasAt=false;   // catcherat*, mulereinforce with X Y Z
     uint8_t type=AnyType;          // catcherat*
     uint32_t count=0;              // mulereinforce N
-    uint32_t mode=0;               // catcherat_end 0|1|4|101|104, mulerelease 0|1
+    uint32_t mode=0;               // catcherat_end 0|1|4|101|104, mulerelease 0|1, catcherfar_drop 0|1
 };
 // "VERB ARGS.. STAMP" as the lab command files carry it; nothing when the verb is not one of these or a value is out
-// of range (N 1..MaxMules, type 0..4 or 8, catcherat_end 0|1|4, mulerelease 0|1, coordinates finite and within
+// of range (N 1..MaxMules, type 0..4 or 8, catcherat_end 0|1|4, mulerelease 0|1, catcherfar_drop 0|1, coordinates finite and within
 // MaxCoordinate). The values are refused here, before anything reads the game.
 std::optional<Command> parse(const std::string& text,const std::string& stamp);
 
@@ -144,6 +164,42 @@ using Sphere=std::array<float,4>;
 std::vector<Sphere> clearedSpheres(const discovery::Sampler&,uint64_t base);
 size_t removeNewSpheres(const discovery::Sampler&,uint64_t base,const std::vector<Sphere>& before,const Poke&);
 
+// ---- Far fights: a kept territory anywhere (catcherkeep, catcherkept, catcherfar, catcherfar_drop) ----
+// Build 13300582 (RVAs). The territory check 0x2a15c00 and the request's spawn step (0x2a01b00, and the catcher actor's
+// init 0x2a0db30) read catcher spawn points from the spawn-point manager Q = *(image+0x7bfa138): groups (Q+0x8 count, Q+0x10
+// array); a group's name String at +0x80 (its hash cached 0xc bytes before the text, the key 0x2e8bd95a), its points at
+// +0x88 count / +0x90 array; a point's transform at +0x20 (3 f64, rotation 9 f32 at +0x38) and radius at +0x60. A point
+// counts when |point - territory centre| <= range + radius. Nothing else of a point or a group is read on those paths.
+constexpr uint64_t SpawnPointManagerSlot=0x7bfa138,GroupCount=0x8,GroupArray=0x10,GroupName=0x80,GroupPoints=0x88,GroupPointArray=0x90;
+constexpr uint64_t PointPosition=0x20,PointRotation=0x38,PointRadius=0x60,GroupSize=0x98,PointSize=0x68;
+constexpr uint32_t SpawnPointKey=0x2e8bd95a;
+// The catcher manager's loaded / removed objects handlers (its vtable 0x3daf2e8 / 0x3daf2f0), an object collection
+// (vtable 0x3b880f8: +0x18 count, +0x1c capacity, +0x20 data; 0x1c17b40 add (adds a reference), 0x1907da0 index,
+// 0x19064f0 destroy), the engine's release (0x19f5e50: a reference count in the low 22 bits of +0x18).
+constexpr uint64_t ListTerritories=0x2a1cc50,UnlistTerritories=0x2a270c0,CollectionVtable=0x3b880f8,CollectionAdd=0x1c17b40,CollectionIndex=0x1907da0,CollectionDestroy=0x19064f0,ObjectRelease=0x19f5e50;
+constexpr uint64_t RefCount=0x18;constexpr uint32_t RefMask=0x3fffff;
+constexpr size_t MaxKept=4;
+struct Kept { uint64_t territory=0,resource=0,vtable=0,resourceVtable=0;   // vtables: RVAs
+    std::array<uint8_t,16> uuid{},resourceUuid{}; int type=-1; Vec3 centre{}; float radius=0; };
+struct Far { bool active=false,listedHere=false; uint64_t territory=0; Vec3 original{},at{}; };
+struct FarState { std::vector<Kept> kept; Far borrowed; };
+struct FarApi {
+    std::function<void(uint64_t)> addRef,release;      // lock xadd [object+0x18], 1 / 0x19f5e50(object)
+    std::function<void(uint64_t)> list,unlist;         // 0x2a1cc50 / 0x2a270c0 (C, collection holding the territory)
+    std::function<void(const Vec3&)> addPoint;         // a spawn-point group with one point at the place, in Q for one call
+    std::function<void()> removePoint;
+    Poke poke;                                         // the territory centre
+};
+// Empty when the kept objects are still the ones kept (vtables, UUIDs, the resource at T+0x70, both referenced).
+std::string intact(const discovery::Sampler&,uint64_t base,const Kept&);
+// How many times the catcher manager lists the territory (C+0x308).
+uint32_t listings(const discovery::Sampler&,uint64_t base,uint64_t territory);
+void catcherKeep(const discovery::Sampler&,uint64_t base,const Command&,const std::optional<Vec3>& porter,FarState&,const FarApi&,const Log&);
+void catcherKept(const discovery::Sampler&,uint64_t base,const FarState&,const Log&);
+CatcherResult catcherFar(const discovery::Sampler&,uint64_t base,const Command&,const CatcherApi&,const FarApi&,FarState&,const Log&);
+// False when refused (a fight still runs on the borrowed territory).
+bool catcherFarDrop(const discovery::Sampler&,uint64_t base,const Command&,const FarApi&,FarState&,const Log&);
+
 // ---- MULE reinforcements ----
 // The game's id list (Array<u32>): the request appends to it without a check, so it is always a real one.
 struct IdList { int32_t count=0,capacity=0; uint32_t* data=nullptr; };
@@ -181,4 +237,5 @@ std::vector<uint32_t> muleRelease(const discovery::Sampler&,uint64_t base,const 
 // ---- Natives (Windows; they throw when the game's code differs from the pinned image, and elsewhere) ----
 CatcherApi nativeCatcher(discovery::Sampler&);
 MuleApi nativeMules(discovery::Sampler&);
+FarApi nativeFar(discovery::Sampler&);
 }
