@@ -1,10 +1,16 @@
 # For agents
 
-You are working on a co-op mod for DEATH STRANDING DIRECTOR'S CUT (PC). Read [README.md](README.md),
-[STATUS.md](STATUS.md) and the README of the folder you touch. Follow the
+You are working on OpenStrand, a co-op and shared-world mod for DEATH STRANDING DIRECTOR'S CUT (PC). Read
+[README.md](README.md), [STATUS.md](STATUS.md) and the README of the folder you touch. Follow the
 [coop-anything](https://github.com/cranebeaker/coop-anything) playbook (`AGENTS.md` there) for how co-op mods are
 built and tested.
 Use the terms in [docs/GLOSSARY.md](docs/GLOSSARY.md) (partner, body, stand-in, relay, strand server, ...).
+
+Documentation: every Markdown file follows [docs/STYLE.md](docs/STYLE.md). In short: say what the document is and
+who it is for; facts and instructions only, no filler; status terms Supported, Experimental, In development,
+Planned, Legacy with ISO dates; evidence of live runs goes to [docs/VERIFICATION.md](docs/VERIFICATION.md) and the
+feature's row in [STATUS.md](STATUS.md), not into feature descriptions; no run labels or private details; run the
+link check in STYLE.md before committing.
 
 Rules:
 
