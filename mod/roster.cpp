@@ -1,4 +1,5 @@
 #include "roster.h"
+#include "fast_timers.h"
 #include "../core/core.h"
 #include <algorithm>
 #include <cmath>
@@ -250,7 +251,8 @@ void List::tick(const Keys& k,bool allowed,const std::vector<Row>& rs,size_t lef
 #ifndef MUTANT_ROSTER_REFRESH
     // A key's change shows within RefreshMs; distances and the ping alone at most every SettleMs (each draw is the
     // caption shown anew).
-    if(shown_&&now<drawnAt_+(keyed_?RefreshMs:SettleMs))return;
+    const auto& tm=mod::activeTimers();
+    if(shown_&&now<drawnAt_+(keyed_?tm.rosterRefreshMs:tm.rosterSettleMs))return;
 #endif
     if(!shown_&&now<retryAt_)return;
     // Drawn again: the common telop is shown anew (its earlier text hidden first, so two never stand together).

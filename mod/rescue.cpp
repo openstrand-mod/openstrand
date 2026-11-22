@@ -1,4 +1,5 @@
 #include "rescue.h"
+#include "fast_timers.h"
 #include "nametag.h"
 #include <algorithm>
 #include <cmath>
@@ -47,7 +48,7 @@ std::optional<Answer> parseAnswer(uint32_t serial){
 Asker::Press Asker::press(uint64_t now,std::optional<uint64_t> to,std::optional<double> blood,uint32_t serial){
     Press p;
     if(!to){p.refused="nobody down or caught within 3 m";return p;}
-    if(asked_&&now<last_+AskEveryMs){p.refused="at most one every 3 s";return p;}
+    if(asked_&&now<last_+mod::activeTimers().rescueAskEveryMs){p.refused="at most one every 3 s";return p;}
     if(!blood){p.refused="this porter's blood is not known";return p;}
     if(*blood<DonorMinRate){p.refused="this porter has less than half his blood";return p;}
     if(!serial){p.refused="no serial";return p;}
@@ -83,7 +84,7 @@ std::string Gate::accept(uint64_t sender,uint32_t serial,uint64_t now,bool down)
     (void)down;
 #endif
 #ifndef MUTANT_RESCUE_STACK
-    if(any_&&now<last_+ReceiveEveryMs)return "one transfusion every 10 s";
+    if(any_&&now<last_+mod::activeTimers().rescueReceiveEveryMs)return "one transfusion every 10 s";
 #endif
     auto& times=by_[sender];
     while(!times.empty()&&(now<times.front()||now-times.front()>=MinuteMs))times.pop_front();

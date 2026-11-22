@@ -1,4 +1,5 @@
 #include "handover.h"
+#include "fast_timers.h"
 #include "nametag.h"
 #include "../world/json.h"
 #include <algorithm>
@@ -95,7 +96,8 @@ Answer parse(const std::string& text){
     try{
         auto d=json::parse(text);
         if(d.get("format").integer()!=1)return a;
-        a.on=d.get("on").boolean(true);a.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(2000),300,60000));
+        const auto& t=mod::activeTimers();
+        a.on=d.get("on").boolean(true);a.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(int64_t(t.handoverWaitDefaultMs)),int64_t(t.handoverWaitMinMs),int64_t(t.handoverWaitMaxMs)));
         auto list=[](const json::Value& items,std::vector<Entry>& out){
             for(auto& v:items.items()){
                 Entry e;e.id=v.get("id").string();e.state=v.get("state").string();e.from=v.get("from").string();e.taker=v.get("taker").string();e.ref=v.get("ref").string();
@@ -159,7 +161,7 @@ void Desk::answered(const Reply& r,uint64_t now){
         if(r.say.op==Op::Offer){auto f=out_.find(r.say.ref);if(f!=out_.end())o=&f->second;}
         else o=outById(r.say.id);
         if(!o)return;
-        if(r.status==0){retry_.push_back({r.say,now+AskAgainMs});note(std::string("HANDOVER ")+opName(r.say.op)+" not reached: said again soon");return;}
+        if(r.status==0){retry_.push_back({r.say,now+mod::activeTimers().handoverAskAgainMs});note(std::string("HANDOVER ")+opName(r.say.op)+" not reached: said again soon");return;}
         switch(r.say.op){
         case Op::Offer:
             if(r.status==200){o->id=r.id;if(o->phase==Phase::Asking)o->phase=Phase::Open;note("HANDOVER offer "+o->ref+" is "+o->id);}
@@ -185,7 +187,7 @@ void Desk::answered(const Reply& r,uint64_t now){
         }
         return;}
     auto f=in_.find(r.say.id);if(f==in_.end())return;In& i=f->second;
-    if(r.status==0){retry_.push_back({r.say,now+AskAgainMs});note(std::string("HANDOVER ")+opName(r.say.op)+" not reached: said again soon");return;}
+    if(r.status==0){retry_.push_back({r.say,now+mod::activeTimers().handoverAskAgainMs});note(std::string("HANDOVER ")+opName(r.say.op)+" not reached: said again soon");return;}
     if(r.say.op==Op::Accept){
         if(r.status==200){if(i.phase==Phase::Accepting)i.phase=Phase::Accepted;note("HANDOVER accepted "+i.id);}
         else{i.phase=Phase::Done;note("HANDOVER accept of "+i.id+" refused: status "+code);
@@ -293,14 +295,14 @@ Step Desk::step(const std::vector<cargo::Record>& records,const std::array<doubl
 #endif
             {Say s;s.op=Op::Released;s.id=o.id;send(s);o.phase=Phase::Releasing;o.sentAt=now;note("HANDOVER "+o.id+": removed, released");}
 #ifndef MUTANT_HANDOVER_RELEASE_EARLY
-            else if(now-o.sentAt>RemoveWaitMs){Say s;s.op=Op::Cannot;s.id=o.id;send(s);o.removed=false;o.phase=Phase::Cannot;o.sentAt=now;
+            else if(now-o.sentAt>mod::activeTimers().handoverRemoveWaitMs){Say s;s.op=Op::Cannot;s.id=o.id;send(s);o.removed=false;o.phase=Phase::Cannot;o.sentAt=now;
                 note("HANDOVER "+o.id+": the game did not remove the item, nothing handed over");}
 #endif
             break;
         case Phase::Restore:{
             // The original still on him (its removal not done yet, or never): wait for it, and give nothing if it stays.
             if(onPorter(recordAt(records,o.index),o.hash)){
-                if(now-o.sentAt>RemoveWaitMs){o.phase=Phase::Done;note("HANDOVER "+o.id+": void, and the item never left the porter");}
+                if(now-o.sentAt>mod::activeTimers().handoverRemoveWaitMs){o.phase=Phase::Done;note("HANDOVER "+o.id+": void, and the item never left the porter");}
                 break;}
             Act a;a.kind=Act::Drop;a.hash=o.hash;a.id=o.id;pending_.act.push_back(a);++counts_.restored;o.phase=Phase::Done;
             line(who(o.taker)+u" did not take it in time: the cargo is back at your feet.");note("HANDOVER "+o.id+": void after removal, item set down at his feet");break;}
@@ -327,7 +329,7 @@ Step Desk::step(const std::vector<cargo::Record>& records,const std::array<doubl
             made=true;
 #endif
             if(made){Say s;s.op=Op::Received;s.id=i.id;send(s);i.phase=Phase::Receiving;i.sentAt=now;note("HANDOVER "+i.id+": the item is here, received");}
-            else if(now-i.sentAt>GiveWaitMs){
+            else if(now-i.sentAt>mod::activeTimers().handoverGiveWaitMs){
                 if(i.phase==Phase::Giving){Act a;a.kind=Act::Drop;a.hash=i.hash;a.id=i.id;pending_.act.push_back(a);i.phase=Phase::Dropping;i.sentAt=now;++counts_.dropped;
                     note("HANDOVER "+i.id+": nothing made on the porter, set down at his feet");}
                 else{i.phase=Phase::Stuck;line(u"Could not take "+who(i.from)+u"'s cargo now: it waits for you on the server.");note("HANDOVER "+i.id+": nothing made, left on the server");}}
@@ -356,7 +358,7 @@ void Courier::send(std::vector<Say> says){
 std::vector<Reply> Courier::replies(){std::lock_guard<std::mutex> g(lock_);std::vector<Reply> out;out.swap(replies_);return out;}
 std::vector<Answer> Courier::reads(){std::lock_guard<std::mutex> g(lock_);std::vector<Answer> out;out.swap(reads_);return out;}
 void Courier::run(){
-    auto next=std::chrono::steady_clock::now();uint64_t wait=2000;
+    auto next=std::chrono::steady_clock::now();uint64_t wait=mod::activeTimers().handoverWaitDefaultMs;
     std::unique_lock<std::mutex> g(lock_);
     while(!stop_){
         bool said=false;
@@ -370,10 +372,11 @@ void Courier::run(){
             g.unlock();
             Result r;try{r=get_();}catch(const std::exception&){r=Result{};}
             Answer a;if(r.status==200)a=parse(r.body);
-            if(a.read)wait=a.waitMs;else wait=std::min<uint64_t>(wait*2,30000);
+            const auto& t=mod::activeTimers();
+            if(a.read)wait=a.waitMs;else wait=std::min<uint64_t>(wait*2,std::min<uint64_t>(30000,t.handoverWaitMaxMs));
             g.lock();
             if(a.read){if(reads_.size()>=8)reads_.erase(reads_.begin());reads_.push_back(std::move(a));}
-            const uint64_t pace=quick_.load(std::memory_order_relaxed)?std::min<uint64_t>(wait,500):wait;
+            const uint64_t pace=quick_.load(std::memory_order_relaxed)?std::min<uint64_t>(wait,t.handoverQuickCapMs):wait;
             next=std::chrono::steady_clock::now()+std::chrono::milliseconds(pace);}
         wake_.wait_until(g,next,[&]{return stop_||!out_.empty();});
     }

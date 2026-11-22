@@ -4,6 +4,7 @@
 // window focus. The game itself refuses the request whenever a continue is not allowed (a load already requested, or a
 // state that cannot change to "continue": 0x26376e0), so asking every couple of seconds is safe. It stops for good once
 // the porter is in the world: the mod never loads a save during play.
+#include "fast_timers.h"
 #include <cstdint>
 namespace mod {
 class AutoContinue {
@@ -18,12 +19,13 @@ public:
 #endif
         if(sinceStart<origin_)return false;
         sinceStart-=origin_;
-        if(sinceStart<FirstAfter||sinceStart>GiveUpAfter)return false;
-        if(asked_&&sinceStart-last_<Every)return false;
+        const auto& t=mod::activeTimers();
+        if(sinceStart<t.autoContinueFirstAfterMs||sinceStart>GiveUpAfter)return false;
+        if(asked_&&sinceStart-last_<t.autoContinueEveryMs)return false;
         asked_=true;last_=sinceStart;++calls_;return true;
     }
     // A test asks for one more load (after it sent the game back to the title screen): the same rules from now on.
-    void again(uint64_t sinceStart){if(!enabled_)return;done_=false;asked_=false;origin_=sinceStart>FirstAfter?sinceStart-FirstAfter:0;}
+    void again(uint64_t sinceStart){if(!enabled_)return;const uint64_t first=mod::activeTimers().autoContinueFirstAfterMs;done_=false;asked_=false;origin_=sinceStart>first?sinceStart-first:0;}
     bool done() const {return done_;}
     unsigned calls() const {return calls_;}
 private:

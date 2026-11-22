@@ -54,7 +54,7 @@ Reply World::dashboardRead(const std::string& token,const std::string& signer,in
 #endif
     const std::string mine=me==players_.end()?std::string():me->second.id;
     Value out=Value::object(),players=Value::array(),structures=Value::array(),events=Value::array(),chat=Value::array();
-    out.set("format",1);out.set("name",name_);out.set("time",now);out.set("wait_ms",3000);out.set("health",health);
+    out.set("format",1);out.set("name",name_);out.set("time",now);out.set("wait_ms",timers().dashboardWaitMs);out.set("health",health);
     // Names are the public labels, never account keys, relay ids, session tokens or raw uploaded JSON.
     for(const auto& name:online_) {Value p=Value::object();p.set("name",name);players.push(p);}
     Value positions=Value::array();

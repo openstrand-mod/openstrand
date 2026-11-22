@@ -1,4 +1,5 @@
 #include "livebuild.h"
+#include "fast_timers.h"
 #include "../world/json.h"
 #include <algorithm>
 #include <cmath>
@@ -40,7 +41,8 @@ Answer parse(const std::string& body){
         auto d=json::parse(body);
         if(d.get("format").integer()!=1||!d.get("version").isString())return a;
         a.version=d.get("version").string();a.full=d.get("full").boolean();a.more=d.get("more").boolean();
-        a.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(),int64_t(WaitMinMs),int64_t(WaitMaxMs)));
+        const auto& t=mod::activeTimers();
+        a.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(),int64_t(t.liveBuildWaitMinMs),int64_t(t.liveBuildWaitMaxMs)));
         for(auto& o:d.get("objects").items()){
             Piece p;p.id=o.get("id").string();
 #ifndef MUTANT_SOCIAL_PARSE
@@ -65,7 +67,8 @@ Answer parse(const std::string& body){
 }
 uint64_t delayAfter(const Answer& a,unsigned& failures){
     if(a.read){failures=0;return a.waitMs;}
-    failures=std::min(failures+1,6u);return std::min<uint64_t>(FailWaitMs<<(failures-1),WaitMaxMs);
+    const auto& t=mod::activeTimers();
+    failures=std::min(failures+1,6u);return std::min<uint64_t>(t.liveBuildFailWaitMs<<(failures-1),t.liveBuildWaitMaxMs);
 }
 Reader::Reader(Get get,std::function<void(const std::string&)> log):get_(std::move(get)),log_(std::move(log)){thread_=std::thread([this]{run();});}
 Reader::~Reader(){{std::lock_guard<std::mutex> g(lock_);stop_=true;}wake_.notify_all();thread_.join();}
@@ -112,7 +115,7 @@ Step Plan::step(const std::vector<Seen>& records,const std::array<double,3>& por
     for(auto it=drop_.begin();it!=drop_.end();){
         auto h=held.find(*it);
         // Asked of the game a moment ago and not there yet: it is taken down when it appears.
-        if(h==held.end())if(auto a=askedAt_.find(*it);a!=askedAt_.end()&&now<a->second+RetryMs){++it;continue;}
+        if(h==held.end())if(auto a=askedAt_.find(*it);a!=askedAt_.end()&&now<a->second+mod::activeTimers().liveBuildRetryMs){++it;continue;}
         if(h!=held.end())for(auto* r:h->second)
 #ifndef MUTANT_LIVEBUILD_REMOVE_OWN
             if(r->owner==2)
@@ -135,7 +138,7 @@ Step Plan::step(const std::vector<Seen>& records,const std::array<double,3>& por
         const std::string& id=o.second->id;
         if(givenUp_.count(id))continue;
 #ifndef MUTANT_LIVEBUILD_RETRY_AT_ONCE
-        if(auto a=askedAt_.find(id);a!=askedAt_.end()&&now<a->second+RetryMs)continue;   // asked: give the game time
+        if(auto a=askedAt_.find(id);a!=askedAt_.end()&&now<a->second+mod::activeTimers().liveBuildRetryMs)continue;   // asked: give the game time
 #endif
         if(tries_[id]>=TriesPerPiece){givenUp_.insert(id);s.givenUp.push_back(id);continue;}
         if(s.build.size()>=BuildsPerStep)break;

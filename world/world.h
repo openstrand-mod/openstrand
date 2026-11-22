@@ -3,6 +3,7 @@
 // Game-free core: sign-in and one gateway call at a time on JSON values; `http.cpp` puts it on a socket. The
 // message shapes are the game's own (mod/game_offsets.md, "Online protocol"); nothing here talks to the publisher's
 // service or knows its keys. One World is one co-op group's shared world and is saved as one JSON document.
+#include "fast_timers.h"
 #include "handover.h"
 #include "footpaths.h"
 #include "identity.h"
@@ -229,6 +230,16 @@ public:
     // The game's leaderboards with names (README "Rankings"; rankings.h), gated by a notice token: the boards this
     // player has a score on (`all`: every board), the first ten of each and his own line; names only under stats=everyone.
     Reply rankingsRead(const std::string& token,bool all,int64_t now);
+    // TEST-ONLY fast-timers mode (--test-fast-timers, default off; refused/ignored in COOP_RELEASE).
+    void setFastTimers(bool on){
+#ifdef COOP_RELEASE
+        (void)on;fastTimers_=false;
+#else
+        fastTimers_=on;
+#endif
+    }
+    bool fastTimers() const {return fastTimers_;}
+    const Timers& timers() const {return world::timers(fastTimers_);}
     void noteLike(uint64_t from,uint64_t to,uint32_t serial);
     void noteTravel(uint64_t relayId,uint32_t area,const std::array<double,3>& position,uint16_t flags,uint64_t ms);
     Reply notices(const std::string& token,const std::string& since,int64_t now);
@@ -577,6 +588,7 @@ private:
     Rankings rankings_;
     bool rankingCall(const Player&,const std::string& name,const json::Value& in,int64_t now,Reply& out);
     bool ranked(const std::string& player) const;   // counts on the boards: a player here, not banned
+    bool fastTimers_=defaultFastTimers();
     void note(const std::string& line) const {if(log)log(line);}
 };
 // The player id for an account key: "zygo_" and 27 characters, the form the game's own ids have.

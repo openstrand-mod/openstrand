@@ -1,4 +1,5 @@
 #include "online.h"
+#include "fast_timers.h"
 #include <algorithm>
 #include <cstring>
 #include <memory>
@@ -17,7 +18,7 @@ bool Requester::tick(uint64_t now,const State& s){
     if(asks_>=MaxAsks)return false;
 #endif
 #ifndef MUTANT_ONLINE_ASK_GAP
-    if(asks_&&now>=last_&&now-last_<Every)return false;
+    if(asks_&&now>=last_&&now-last_<mod::activeTimers().onlineRequestEveryMs)return false;
 #endif
     last_=now;++asks_;return true;
 }

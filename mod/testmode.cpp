@@ -1,4 +1,5 @@
 #include "testmode.h"
+#include "fast_timers.h"
 #include <algorithm>
 #include <cmath>
 namespace mod::testmode {
@@ -53,7 +54,7 @@ Dropper::Result Dropper::press(uint64_t now,const std::array<double,3>& porter,d
     Result r;
     if(hashes.empty()){r.refused="no material crate is known for this build";return r;}
 #ifndef MUTANT_TESTMODE_RATE
-    if(pressed_&&now-last_<GapMs){r.refused="one set every "+std::to_string(GapMs/1000)+" s";return r;}
+    if(pressed_&&now-last_<mod::activeTimers().testModeGapMs){r.refused="one set every "+std::to_string(GapMs/1000)+" s";return r;}
 #endif
 #ifndef MUTANT_TESTMODE_CAP
     size_t room=tracked_.size()>=MaxOnGround?0:MaxOnGround-tracked_.size();

@@ -107,7 +107,7 @@ Reply World::footpathRead(const std::string& token,const std::string& since,int6
         for(auto q:{r.sq,r.eq})if(q>=0&&areas.size()<footpaths::MaxVia)areas.insert(q);}
     Value list=Value::array();for(auto q:areas)list.push(q);
     Value out=Value::object();out.set("format",1);out.set("on",on);out.set("version",epoch_+"-"+std::to_string(stamps_));out.set("full",full);
-    out.set("wait_ms",FootpathWaitMs);out.set("count",count);out.set("areas",list);
+    out.set("wait_ms",timers().footpathWaitMs);out.set("count",count);out.set("areas",list);
     return ok(out);
 }
 void World::footpathsSave(json::Value& out) const {

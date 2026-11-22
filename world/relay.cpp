@@ -16,7 +16,7 @@ bool nameText(const std::string& s,size_t least,size_t most){
     for(char c:s)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='-'||c=='_'))return false;
     return true;}
 }
-Relay::Relay(RelayConfig c,Send send):config_(std::move(c)),send_(std::move(send)){
+Relay::Relay(RelayConfig c,Send send):config_(std::move(c)),timers_(world::timers(config_.fastTimers)),send_(std::move(send)){
     if(!tokenText(config_.token))throw std::invalid_argument("relay token: at most 32 letters, digits, - and _");
     if(!(config_.enterMetres>=1&&config_.leaveMetres>=config_.enterMetres&&config_.leaveMetres<=65535))throw std::invalid_argument("relay distances: 1 <= enter <= leave <= 65535 metres");
     if(config_.maxPlayers<1||config_.maxPlayers>RelayPlayersMax)throw std::invalid_argument("relay players: 1..1024");
@@ -384,7 +384,7 @@ void Relay::tick(uint64_t now){
     // Where each player of this server is, for the server's collections: about once a second, only with a position.
     if(config_.spotted)for(auto& entry:players_){
         Player& p=entry.second;
-        if(p.link||now<p.spottedAt+1000)continue;
+        if(p.link||now<p.spottedAt+timers_.relaySpottedMs)continue;
 #ifndef MUTANT_RELAY_SPOT_NO_POSITION
         if(!p.have)continue;
 #endif
@@ -578,8 +578,8 @@ void Relay::fetch(Player& r,uint64_t source,uint64_t now){
     if(it==players_.end()||it->first==r.id){++stats_.notNear;return;}
 #endif
     auto& f=r.feeds[source];
-    if(f.fetchAt&&now<f.fetchAt)return;   // one answer in BroadcastFetchEveryMs: a FETCH costs four datagrams out
-    f.fetchAt=now+BroadcastFetchEveryMs;++stats_.fetches;
+    if(f.fetchAt&&now<f.fetchAt)return;   // one answer in relayFetchEveryMs: a FETCH costs four datagrams out
+    f.fetchAt=now+timers_.relayFetchEveryMs;++stats_.fetches;
     // Every kind, the empty ones too (version 0): the asker learns what is not there any more.
     for(size_t k=0;k<bc::StateKinds;++k)share(r,it->second,k);
 }
@@ -597,7 +597,7 @@ void Relay::mark(Player& s,const bc::Mark& k,uint64_t now){
     if(s.link)return;   // a linked server's player sends nothing here
     while(!s.marks.empty()&&s.marks.front()+bc::MarkHourMs<=now)s.marks.pop_front();
 #ifndef MUTANT_RELAY_MARK_RATE
-    if((!s.marks.empty()&&now<s.marks.back()+bc::MarkEveryMs)||s.marks.size()>=bc::MarksPerHour){++stats_.marksRefused;return;}
+    if((!s.marks.empty()&&now<s.marks.back()+timers_.relayMarkEveryMs)||s.marks.size()>=bc::MarksPerHour){++stats_.marksRefused;return;}
 #endif
     s.marks.push_back(now);++stats_.marks;
     note("bugmark "+std::to_string(k.mark)+" from "+hex(s.id)+" ("+(s.nickname.empty()?std::string("no name"):s.nickname)+") at "+std::to_string(utc?utc():now));
@@ -624,7 +624,7 @@ void Relay::steer(Player& s,const bc::Steer& k,size_t bytes,uint64_t now){
     if(config_.steer&&!config_.steer())return refuse();
 #endif
 #ifndef MUTANT_RELAY_STEER_RATE
-    if(s.steered&&now<s.steerAt+bc::SteerEveryMs)return refuse();
+    if(s.steered&&now<s.steerAt+timers_.relaySteerEveryMs)return refuse();
 #endif
     if(!s.have&&!s.haveAt)return refuse();
     // Where the relay has him, in the game's flat axes (the core's State is x, up, then the game's y).
@@ -657,7 +657,7 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
     if(!s.have&&!s.haveAt)return refuse();
     while(!s.signals.empty()&&s.signals.front()+bc::SignalMinuteMs<=now)s.signals.pop_front();
 #ifndef MUTANT_RELAY_SIGNAL_RATE
-    if((!s.signals.empty()&&now<s.signals.back()+bc::SignalEveryMs)||s.signals.size()>=bc::SignalsPerMinute)return refuse();
+    if((!s.signals.empty()&&now<s.signals.back()+timers_.relaySignalEveryMs)||s.signals.size()>=bc::SignalsPerMinute)return refuse();
 #endif
     const auto here=where(s);
     auto apart=[](const std::array<double,3>& a,const std::array<double,3>& b){double d=0;for(int i=0;i<3;++i)d+=(a[i]-b[i])*(a[i]-b[i]);return std::sqrt(d);};
@@ -699,7 +699,7 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
     if(k.kind==bc::SignalKind::RaceStart){
         if(apart(k.place,here)>bc::PingReachMetres)return refuse();
 #ifndef MUTANT_RELAY_RACE_EVERY
-        if(s.raceAt&&now<s.raceAt+bc::RaceEveryMs)return refuse();
+        if(s.raceAt&&now<s.raceAt+timers_.relayRaceEveryMs)return refuse();
 #endif
         s.signals.push_back(now);s.raceAt=now;++stats_.signals;++stats_.races;
         out.kind=bc::SignalKind::RaceGo;out.place=here;Buffer b=bc::encodeSignalled(out);
@@ -810,7 +810,7 @@ void Relay::offer(Player& o,uint64_t now){
             false;
 #endif
         if(id==o.id||(q.link&&!links_[q.link-1].config.fights)||q.mode!=bc::Version||!fightCompatible(o,q)||(q.fight.on&&!sameStoryBoss)||q.visits==o.id||!sees(q,o)||!inReach(o,q,0))continue;
-        auto& at=o.fight.offeredAt[id];if(at&&now<at+FightOfferEveryMs)continue;
+        auto& at=o.fight.offeredAt[id];if(at&&now<at+timers_.relayFightOfferEveryMs)continue;
         at=now;if(b.empty())b=bc::encode(x);
         fightSend(q,b);++stats_.offers;}
 }
@@ -1140,7 +1140,7 @@ void Relay::linkHello(Link& l,size_t,const RelayAddress& from,const presence::He
             l.candidate=h.sender;if(!l.configured)l.address=from;}
         else if(now>=l.probeAt){
             // The other side started again while this side still holds its old session: one HELLO naming the new one.
-            l.probeAt=now+LinkHelloMs;
+            l.probeAt=now+timers_.linkHelloMs;
             presence::Hello mine;mine.fights=l.config.fights;mine.server=config_.serverId;mine.t0=std::min<uint64_t>(now,1ull<<53);
             mine.enter=uint16_t(config_.enterMetres);mine.leave=uint16_t(config_.leaveMetres);mine.full=uint16_t(config_.fullMetres);
             mine.animation=uint16_t(config_.animationMetres);mine.interval=uint16_t(config_.intervalMs);
@@ -1183,7 +1183,7 @@ void Relay::linkTick(Link& l,size_t,uint64_t now){
     if(now>l.bucketAt)l.tokens=std::min<double>(l.config.budget,l.tokens+double(now-l.bucketAt)*l.config.budget/1000.);
     l.bucketAt=std::max(l.bucketAt,now);
 #ifndef MUTANT_LINK_PRESENCE_TIMEOUT
-    if(l.up&&now>l.lastHeard&&now-l.lastHeard>LinkSilentMs)linkDown(l,"silent");
+    if(l.up&&now>l.lastHeard&&now-l.lastHeard>timers_.linkSilentMs)linkDown(l,"silent");
 #endif
     if(now>=l.nextHello){
         presence::Hello h;h.fights=l.config.fights;h.server=config_.serverId;h.t0=std::min<uint64_t>(now,1ull<<53);
@@ -1192,10 +1192,10 @@ void Relay::linkTick(Link& l,size_t,uint64_t now){
         h.animation=uint16_t(config_.animationMetres);h.interval=uint16_t(config_.intervalMs);
         auto b=presence::encode(h);linkSend(l,presence::Type::Hello,b.data(),b.size());
         l.sentT0.push_back(h.t0);if(l.sentT0.size()>16)l.sentT0.pop_front();
-        l.nextHello=now+LinkHelloMs;}
+        l.nextHello=now+timers_.linkHelloMs;}
     if(!l.up)return;
     // Which of this server's players it is sent, and what it is told: the list when it changed (before the state of a
-    // player who starts to be sent) and every LinkListsMs, with where this server's players are.
+    // player who starts to be sent) and every linkListsMs, with where this server's players are.
     std::vector<uint64_t> fresh;linkExports(l,now);
     for(auto& [id,e]:l.exported)if(!e.listed){fresh.push_back(id);e.listed=true;}
     bool lists=now>=l.nextLists;
@@ -1211,17 +1211,17 @@ void Relay::linkTick(Link& l,size_t,uint64_t now){
         std::set<presence::Cell> cells;
         for(auto& [id,p]:players_)if(!p.link&&p.mode==bc::Version&&p.have)cells.insert(presence::cellOf(p.area,where(p)));
         for(auto& b:presence::encodeCells(++l.lists,{cells.begin(),cells.end()}))linkSend(l,presence::Type::Interest,b.data(),b.size());
-        l.nextLists=now+LinkListsMs;}
+        l.nextLists=now+timers_.linkListsMs;}
     if(now>=l.reportAt){
         if(l.reportAt){
-            auto& a=l.stats;auto& b=l.reported;double seconds=LinkReportMs/1000.;
+            auto& a=l.stats;auto& b=l.reported;double seconds=timers_.linkReportMs/1000.;
             note("link "+l.config.name+": presence, "+std::to_string(int(seconds))+" s: sent "+std::to_string(a.sent-b.sent)+" datagrams, "+std::to_string(a.sentBytes-b.sentBytes)+" bytes ("
                  +std::to_string(uint64_t(double(a.sentBytes-b.sentBytes)/seconds))+" a second, budget "+std::to_string(l.config.budget)+"), "+std::to_string(a.entries-b.entries)+" updates, "
                  +std::to_string(a.budgetDropped-b.budgetDropped)+" left out and "+std::to_string(a.stripped-b.stripped)+" without animation for the budget; "
                  +std::to_string(l.exported.size())+" players sent, "+std::to_string(l.remote.size())+" held from it"
                  +(l.config.signals?"; pings and likes: "+std::to_string(a.signalsOut-b.signalsOut)+" sent, "+std::to_string(a.signalsIn-b.signalsIn)+" taken, "
                    +std::to_string(a.signalsRefused-b.signalsRefused)+" refused":std::string()));}
-        l.reported=l.stats;l.reportAt=now+LinkReportMs;}
+        l.reported=l.stats;l.reportAt=now+timers_.linkReportMs;}
 }
 // This server's players sent to the link: those near one of its players' cells (from the leave distance it gave and a
 // margin; kept until a margin more), nearest first, at most its number of players.
@@ -1293,15 +1293,15 @@ void Relay::linkSendShare(Link& l,const Player& p,size_t k){
 }
 void Relay::linkFetchFrom(Link& l,Player& r,uint64_t now){
     if(now<r.fetchAt)return;
-    r.fetchAt=now+2*BroadcastFetchEveryMs;
+    r.fetchAt=now+2*timers_.relayFetchEveryMs;
     bc::Fetch f;f.player=r.id;f.source=r.theirs;auto b=bc::encode(f);linkSend(l,presence::Type::Fetch,b.data(),b.size());++l.stats.fetches;
 }
-// FETCH from the linked server: every kind of a player of this server it is sent (at most once in 250 ms).
+// FETCH from the linked server: every kind of a player of this server it is sent (at most once in relayFetchEveryMs).
 void Relay::linkFetch(Link& l,const uint8_t* body,size_t n,uint64_t now){
     bc::Message m;if(bc::parse(body,n,m)!=Error::None||m.type!=bc::Type::Fetch){++l.stats.malformed;return;}
     auto e=l.exported.find(m.fetch.source);if(e==l.exported.end()){++l.stats.unknown;return;}
     if(e->second.fetchAt&&now<e->second.fetchAt)return;
-    e->second.fetchAt=now+BroadcastFetchEveryMs;
+    e->second.fetchAt=now+timers_.relayFetchEveryMs;
     auto& p=players_.at(e->first);for(size_t k=0;k<bc::StateKinds;++k)linkSendShare(l,p,k);
 }
 // The linked server's list of the players it sends: new ones are players here from now on (under an id of this
@@ -1401,7 +1401,7 @@ void Relay::linkSignal(Link& l,const uint8_t* body,size_t n,uint64_t now){
     if(!s.have&&!s.haveAt)return refuse();
     while(!s.signals.empty()&&s.signals.front()+bc::SignalMinuteMs<=now)s.signals.pop_front();
 #ifndef MUTANT_LINK_SIGNAL_RATE
-    if((!s.signals.empty()&&now<s.signals.back()+bc::SignalEveryMs)||s.signals.size()>=bc::SignalsPerMinute)return refuse();
+    if((!s.signals.empty()&&now<s.signals.back()+timers_.relaySignalEveryMs)||s.signals.size()>=bc::SignalsPerMinute)return refuse();
 #endif
     const auto here=where(s);
     auto apart=[](const std::array<double,3>& a,const std::array<double,3>& b){double d=0;for(int i=0;i<3;++i)d+=(a[i]-b[i])*(a[i]-b[i]);return std::sqrt(d);};

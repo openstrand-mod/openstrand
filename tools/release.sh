@@ -51,7 +51,7 @@ if [ -z "${RELEASE_PREBUILT:-}" ]; then
     mod_res=$(res mod.dll 'Death Stranding Co-op mod')
     world_res=$(res coop-world.exe 'Death Stranding Co-op server')
     rm -f "$here/redirect/build/avrt.dll" "$here/mod/build/mod.dll" "$here/world/build/coop-world.exe" "$here/launcher/build/deathstranding-coop.exe"
-    make -C "$here" all VERSION="$ver" AVRT_VERSION_RES="$avrt_res" MOD_VERSION_RES="$mod_res" WORLD_VERSION_RES="$world_res"
+    make -C "$here" all COOP_RELEASE=1 VERSION="$ver" AVRT_VERSION_RES="$avrt_res" MOD_VERSION_RES="$mod_res" WORLD_VERSION_RES="$world_res"
     bin=("$here/launcher/build/deathstranding-coop.exe" "$here/world/build/coop-world.exe" "$here/redirect/build/avrt.dll" "$here/mod/build/mod.dll")
 else    # tools/test_release.py only: stand-in binaries from this folder instead of `make all`
     bin=("$RELEASE_PREBUILT/deathstranding-coop.exe" "$RELEASE_PREBUILT/coop-world.exe" "$RELEASE_PREBUILT/avrt.dll" "$RELEASE_PREBUILT/mod.dll")

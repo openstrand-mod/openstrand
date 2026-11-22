@@ -1,4 +1,5 @@
 #include "enemy_poses.h"
+#include "fast_timers.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -89,7 +90,8 @@ std::vector<Move> Corrector::decide(const std::vector<enemies::Mule>& mules,cons
 #endif
             s.judged=false;s.position=m.position;s.at=now;
         }
-        uint64_t stuckMs=s.stuck?std::min<uint64_t>(StuckMaxMs,SnapCooldownMs<<s.stuck):0;
+        const auto& t=mod::activeTimers();
+        uint64_t stuckMs=s.stuck?std::min<uint64_t>(t.enemyPosesStuckMaxMs,t.enemyPosesSnapCooldownMs<<s.stuck):0;
         bool fast=fastNow(s,m.position,now);
         auto keep=[&](bool away){if(!away){s.wasFar=false;s.farSince=0;}next[k]=s;};
         const ds::EnemyPose* h=nullptr;
@@ -124,7 +126,7 @@ std::vector<Move> Corrector::decide(const std::vector<enemies::Mule>& mules,cons
             // No body in this game: nobody sees the move, the actor's transform is simply set.
             keep(false);
 #ifndef MUTANT_ENEMYPOS_COOLDOWN
-            if(s.movedAt&&now<s.movedAt+std::max(UnseenCooldownMs,stuckMs))continue;
+            if(s.movedAt&&now<s.movedAt+std::max(t.enemyPosesUnseenCooldownMs,stuckMs))continue;
 #endif
             mv.snap=true;mv.position=h->position;mv.heading=h->heading;out.push_back(mv);continue;
         }
@@ -148,10 +150,10 @@ std::vector<Move> Corrector::decide(const std::vector<enemies::Mule>& mules,cons
             if(!s.wasFar){s.wasFar=true;s.farSince=now;}
             keep(true);
 #ifndef MUTANT_ENEMYPOS_HOLD
-            if(now<s.farSince+SnapHoldMs)continue;
+            if(now<s.farSince+t.enemyPosesSnapHoldMs)continue;
 #endif
 #ifndef MUTANT_ENEMYPOS_COOLDOWN
-            if(s.movedAt&&now<s.movedAt+std::max(SnapCooldownMs,stuckMs))continue;
+            if(s.movedAt&&now<s.movedAt+std::max(t.enemyPosesSnapCooldownMs,stuckMs))continue;
 #endif
             mv.snap=true;mv.position=h->position;mv.heading=h->heading;out.push_back(mv);continue;
         }
@@ -159,7 +161,7 @@ std::vector<Move> Corrector::decide(const std::vector<enemies::Mule>& mules,cons
 #ifndef MUTANT_ENEMYPOS_STEERPULL
         if(steering)continue;
 #endif
-        if(!pull||(s.movedAt&&now<s.movedAt+PullIntervalMs))continue;
+        if(!pull||(s.movedAt&&now<s.movedAt+t.enemyPosesPullIntervalMs))continue;
         double step=std::min(error,PullStepM);
         for(int i=0;i<3;++i)mv.position[size_t(i)]=m.position[size_t(i)]+(h->position[size_t(i)]-m.position[size_t(i)])*step/error;
         // The step itself may not end in the porter's reach either.

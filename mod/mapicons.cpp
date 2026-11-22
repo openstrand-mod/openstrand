@@ -1,4 +1,5 @@
 #include "mapicons.h"
+#include "fast_timers.h"
 #include "serverinfo.h"
 #include "../world/json.h"
 #include <algorithm>
@@ -70,12 +71,12 @@ void fillItem(uint8_t (&item)[ItemSize],const Icon& n,uint8_t kind){
 }
 uint64_t pollAfter(uint64_t own,uint64_t server){
 #ifndef MUTANT_MAPICONS_WAIT
-    return std::max(own,std::min(server,MaxWaitMs));
+    return std::max(own,std::min(server,mod::activeTimers().mapIconsMaxWaitMs));
 #else
     return own;
 #endif
 }
-uint64_t delayAfter(bool good,unsigned& failures){if(good){failures=0;return PollMs;}return ++failures<3?PollMs:BackoffMs;}
+uint64_t delayAfter(bool good,unsigned& failures){const auto& t=mod::activeTimers();if(good){failures=0;return t.mapIconsPollMs;}return ++failures<3?t.mapIconsPollMs:t.mapIconsBackoffMs;}
 Link::Link(Get get,Board& board,std::string self,Schedule schedule):get_(std::move(get)),board_(board),self_(std::move(self)),schedule_(std::move(schedule)){
     if(!schedule_)schedule_=delayAfter;
     thread_=std::thread([this]{run();});}

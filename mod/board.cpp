@@ -115,7 +115,7 @@ void Link::run(){
         if(on&&pending&&changes.due(*pending,now)){changes.attempted(now);Result sent;
             try{sent=post_(*pending);}catch(const std::exception&){}
             if(sent.status==200)changes.accepted(*pending);}
-        g.lock();lines_=std::move(picture);next=std::chrono::steady_clock::now()+std::chrono::milliseconds(WaitMs);
+        g.lock();lines_=std::move(picture);next=std::chrono::steady_clock::now()+std::chrono::milliseconds(mod::activeTimers().boardWaitMs);
         wake_.wait_until(g,next,[this]{return stop_;});
     }
 }

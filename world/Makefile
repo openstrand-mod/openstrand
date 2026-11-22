@@ -3,6 +3,9 @@ CXX ?= g++
 # Debian names the POSIX-thread cross-compiler with a -posix suffix; MSYS2 has the plain name only.
 MINGW ?= $(shell command -v x86_64-w64-mingw32-g++-posix >/dev/null 2>&1 && echo x86_64-w64-mingw32-g++-posix || echo x86_64-w64-mingw32-g++)
 FLAGS := -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread
+ifeq ($(COOP_RELEASE),1)
+FLAGS += -DCOOP_RELEASE
+endif
 # The collection fuzzer runs under AddressSanitizer and UndefinedBehaviorSanitizer when the compiler has them.
 SANITIZE ?= $(shell echo 'int main(){}' | $(CXX) -x c++ -fsanitize=address,undefined - -o /dev/null >/dev/null 2>&1 && echo -fsanitize=address,undefined)
 WINFLAGS := $(FLAGS) -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static
@@ -34,7 +37,7 @@ build/contracts-test: contracts_test.cpp contracts.h front.cpp front.h $(API) $(
 	$(CXX) $(FLAGS) contracts_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 # Everything built from world.h or world.cpp is built again when a store it includes changes (world.cpp includes the
 # footpaths' logic, footpaths.h, and its part of the World, footpaths_world.h; world.h the together store, together.h).
-build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/coop-world build/coop-world-linux build/coop-world.exe build/lostcargo-test build/lockers-test build/signs-test build/handover-test build/footpaths-test build/structure-social-test build/pins-test build/dashboard-test build/stats-test build/together-test build/vehicles-test: lockers.h contracts.h lostcargo.h wasted.h handover.h footpaths.h footpaths_world.h rankings.h together.h
+build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/coop-world build/coop-world-linux build/coop-world.exe build/lostcargo-test build/lockers-test build/signs-test build/handover-test build/footpaths-test build/structure-social-test build/pins-test build/dashboard-test build/stats-test build/together-test build/vehicles-test build/fast-timers-test: fast_timers.h lockers.h contracts.h lostcargo.h wasted.h handover.h footpaths.h footpaths_world.h rankings.h together.h
 # Builder names (README "Builder names"): display names, the label lookup gives, the home in exports.
 build/names-test: names_test.cpp world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) names_test.cpp world.cpp stats.cpp collections.cpp collection.cpp -o $@
@@ -100,7 +103,7 @@ build/collections-test: collections_test.cpp front.cpp front.h $(API) $(LINK) wo
 	$(CXX) $(FLAGS) collections_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 build/keys-test: keys_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h $(RELAY) | build
 	$(CXX) $(FLAGS) keys_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp relay.cpp $(MONO) -o $@
-RELAY := relay.cpp relay.h voice.h ../launcher/voice_wire.h presence.h ../core/relay.h ../core/broadcast.h
+RELAY := relay.cpp relay.h fast_timers.h voice.h ../launcher/voice_wire.h presence.h ../core/relay.h ../core/broadcast.h
 build/relay-test: relay_test.cpp $(RELAY) | build
 	$(CXX) $(FLAGS) relay_test.cpp relay.cpp -o $@
 # The broadcast mode against the real player's side (core/broadcast_client.*), which needs the presence core.
@@ -294,3 +297,14 @@ rankings-socket-test: build/coop-world
 	python3 -B test_rankings.py build/coop-world
 test: rankings-test rankings-socket-test
 .PHONY: rankings-test rankings-socket-test
+
+# TEST-ONLY fast-timers mode (../docs/FAST-TIMERS.md): off by default, shrinks server timers when enabled, refused in COOP_RELEASE.
+FAST_TIMERS_SOURCES := fast_timers_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp relay.cpp $(MONO)
+build/fast-timers-test: $(FAST_TIMERS_SOURCES) fast_timers.h $(API) $(LINK) $(RELAY) world.h front.h json.h | build
+	$(CXX) $(FLAGS) $(FAST_TIMERS_SOURCES) -o $@
+fast-timers-test: build/fast-timers-test
+	./build/fast-timers-test
+	$(CXX) $(FLAGS) -DCOOP_RELEASE $(FAST_TIMERS_SOURCES) -o build/fast-timers-release-test && ./build/fast-timers-release-test
+	python3 -B ../mod/mutants.py --sources "$(FAST_TIMERS_SOURCES)" --prefix build/mutant-fast-timers- WORLD_FAST_TIMERS_DEFAULT_ON && echo KILLED 1 world fast-timers mutant
+test: fast-timers-test
+.PHONY: fast-timers-test
