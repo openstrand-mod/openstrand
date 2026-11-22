@@ -52,7 +52,10 @@ std::u16string whatOf(Dest);                      // the owner's side: "vehicle"
 // entity's +0xc8 is a sane world position.
 constexpr uint32_t CartCarrier=2,TruckCarrier=3,BikeCarrier=4;
 constexpr uint8_t PassengerSeat=69;
-struct Carrier { uint64_t address=0,entity=0; uint32_t id=0,type=0; uint8_t slot=0; bool placed=false; std::array<double,3> at{}; std::vector<uint8_t> slots; };
+// A truck's or bike's cargo bed is slot type 0 (Default; live 2026-11-22 a truck's carrier had slots 0 and 69), so
+// "no cargo slot" is NoSlot, never 0.
+constexpr uint8_t NoSlot=0xff;
+struct Carrier { uint64_t address=0,entity=0; uint32_t id=0,type=0; uint8_t slot=NoSlot; bool placed=false; std::array<double,3> at{}; std::vector<uint8_t> slots; };
 constexpr double OwnReachMetres=15;               // the server's LoadReachMetres
 // The owner's carrier a load goes onto: one of the destination's types, placed, nearest the offer's place within
 // OwnReachMetres, never one this game draws for another player (`shownIds` carrier ids, `shownEntities` entities).
@@ -94,7 +97,7 @@ struct Act { enum Kind:uint8_t{Remove,Drop,Make,Load} kind=Remove; uint32_t hash
 // Remove: DeleteBaggage(index), the giver's case. Drop: CreateBaggage(hash) at the giver's feet (his release came too
 // late after the removal). Make: CreateBaggage(hash) at `at`, in the owner's game. Load: the request above, when fits.
 struct Step { std::vector<handover::Say> say; std::vector<Act> act; std::vector<std::u16string> lines; std::vector<std::string> log; };
-struct Own { std::array<double,3> at{}; uint32_t carrier=0; uint8_t slot=0; };   // the owner's vehicle: where, its carrier (0: none known)
+struct Own { std::array<double,3> at{}; uint32_t carrier=0; uint8_t slot=NoSlot; };   // the owner's vehicle: where, its carrier (0: none known)
 constexpr uint64_t RemoveWaitMs=5000,MakeWaitMs=8000,LoadWaitMs=4000,FindAgainMs=1000,AskAgainMs=3000;
 class Desk {
 public:
@@ -117,7 +120,7 @@ private:
     enum class Phase:uint8_t{Asking,Open,Withdrawing,Removing,Removed,Releasing,Cannot,Restore,Done,
                              Seen,Accepting,Accepted,Making,Loading,Stuck};
     struct Out { std::string ref,id,owner; Dest dest=Dest::Vehicle; uint8_t kind=0; uint32_t hash=0,index=0; uint64_t to=0,sentAt=0; Phase phase=Phase::Asking; bool removed=false,adopted=false; };
-    struct In { std::string id,from; Dest dest=Dest::Vehicle; uint32_t hash=0,index=0,carrier=0; uint8_t slot=0; std::array<double,3> at{}; int64_t area=0;
+    struct In { std::string id,from; Dest dest=Dest::Vehicle; uint32_t hash=0,index=0,carrier=0; uint8_t slot=NoSlot; std::array<double,3> at{}; int64_t area=0;
                 uint64_t sentAt=0; Phase phase=Phase::Seen; std::set<uint32_t> before; };
     Step pending_;std::vector<std::pair<handover::Say,uint64_t>> retry_;
     Step take(){Step s;std::swap(s,pending_);return s;}
