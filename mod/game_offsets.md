@@ -9148,3 +9148,13 @@ what `catcherkeep` / `catcherfar` / `catcherfar_drop` (spawners.h) do instead.
   loads or unloads a mission's scene, at the place the scene was authored; it cannot place it elsewhere. With
   `catcherkeep` that is enough: activate the arena's scene, keep its territory, unload it, `catcherfar` anywhere. Which
   mission resource holds the titan's and the whale's arenas, and how a fact is set, are not read.
+- **Live sf1 (2026-11-23, laptop):** the kept quad territory outlived its BT area (references 4 -> 1, intact), and
+  `0x2a1cc50` listed it again and made its catcher unit (free 4). The territory check passed with the mod's spawn point;
+  then the request's pick crashed: `0x29fb820(T, at)` (called for each listed territory of the type at `0x2a0b834`, and
+  for `C+0x330` at `0x2a15bad`) returns true when `at` is within `T+0x80` and `T+0x1e0` is set, and otherwise reads a
+  record at that null pointer (`+0x20/+0x28/+0x30` place, `+0x22c` radius: an area's scene record): access violation
+  reading 0x30 at `0x29fb885`. `T+0x1e0` is a runtime field of `DSCatcherTerritoryLocator` (size 0x200; reflected
+  members end with `TarCubemapZoneList` 0x1d0 and `ActiveNavAreaUUID` 0x1e8), null once the BT area's scene is gone; its
+  writer was not found. `catcherfar` now refuses such a territory (and unlists it at once) unless asked for a stand-in
+  record (`catcherfar X Y Z T 1`); `catcherkeep` and `catcherkept` log the record (address, vtable, place, radius) so the
+  next run shows what it is.

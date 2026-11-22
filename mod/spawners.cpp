@@ -63,9 +63,10 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         c.mode=*m;return c;}
     if(verb==CatcherFar){
         c.verb=Verb::CatcherFar;
-        if(w.size()!=3&&w.size()!=4)return std::nullopt;
+        if(w.size()<3||w.size()>5)return std::nullopt;
         if(!position(0))return std::nullopt;
-        if(w.size()==4){auto t=whole(w[3],255);if(!t||!typeOk(*t))return std::nullopt;c.type=uint8_t(*t);}
+        if(w.size()>=4){auto t=whole(w[3],255);if(!t||!typeOk(*t))return std::nullopt;c.type=uint8_t(*t);}
+        if(w.size()==5){auto m=whole(w[4],1);if(!m)return std::nullopt;c.mode=*m;}
         return c;}
     if(verb==CatcherKeep){
         c.verb=Verb::CatcherKeep;if(w.size()>1)return std::nullopt;
@@ -305,6 +306,11 @@ namespace {
 std::array<uint8_t,16> uuidAt(const discovery::Sampler& s,uint64_t at){std::array<uint8_t,16> u{};s.read(at,u.data(),16);return u;}
 uint64_t rvaOf(const discovery::Sampler& s,uint64_t base,uint64_t object){const uint64_t v=get<uint64_t>(s,object);return v?v-base:0;}
 uint32_t refs(const discovery::Sampler& s,uint64_t object){return get<uint32_t>(s,object+RefCount)&RefMask;}
+// A scene record as the log shows it: address, vtable RVA, place (+0x20) and radius (+0x22c); "null" when 0.
+std::string sceneText(const discovery::Sampler& s,uint64_t base,uint64_t record){
+    if(!record)return "null";
+    Vec3 p{};s.read(record+SceneRecordPosition,p.data(),24);
+    return hex(record)+" vtable "+hex(rvaOf(s,base,record))+" at "+text(p)+" r "+std::to_string(int(get<float>(s,record+SceneRecordRadius)));}
 std::string keptText(const Kept& k){
     return uuidText(k.uuid)+" ("+typeName(k.type)+", "+hex(k.territory)+", resource "+hex(k.resource)+")";}
 // The catcher unit made from the territory's resource (matched by its OriginalUUID, as 0x22fac00): its free actors, or -1.
@@ -347,6 +353,7 @@ void catcherKeep(const discovery::Sampler& s,uint64_t base,const Command& c,cons
     if(state.kept.size()>=MaxKept)return refuse(std::to_string(MaxKept)+" kept already (catcherfar_drop 1 gives them back)");
     Kept k;k.territory=best->address;k.resource=best->resource;k.vtable=rvaOf(s,base,k.territory);k.resourceVtable=rvaOf(s,base,k.resource);
     k.uuid=best->uuid;k.resourceUuid=uuidAt(s,k.resource+ResourceUuid);k.type=best->type;k.centre=best->centre;k.radius=best->radius;
+    k.scene=get<uint64_t>(s,k.territory+TerritoryScene);
     const uint32_t before=refs(s,k.territory),beforeR=refs(s,k.resource);
 #ifndef MUTANT_SPAWNERS_KEEP_REF
     api.addRef(k.territory);api.addRef(k.resource);
@@ -354,6 +361,7 @@ void catcherKeep(const discovery::Sampler& s,uint64_t base,const Command& c,cons
     state.kept.push_back(k);
     log("SPAWN catcherkeep: kept territory "+keptText(k)+" centre "+text(k.centre)+" r "+std::to_string(int(k.radius))+", "+std::to_string(int(bestD))
         +" m from the porter; references "+std::to_string(before)+" -> "+std::to_string(refs(s,k.territory))+", resource "+std::to_string(beforeR)+" -> "+std::to_string(refs(s,k.resource))+"\n");
+    log("SPAWN catcherkeep: scene record (T+0x1e0) "+sceneText(s,base,k.scene)+"\n");
 }
 void catcherKept(const discovery::Sampler& s,uint64_t base,const FarState& state,const Log& log){
     log("SPAWN catcherkept: "+std::to_string(state.kept.size())+" kept"+(state.borrowed.active?", a far fight's territory "+hex(state.borrowed.territory)+" is at "+text(state.borrowed.at)+(state.borrowed.listedHere?" (listed by catcherfar)":""):"")+"\n");
@@ -361,7 +369,8 @@ void catcherKept(const discovery::Sampler& s,uint64_t base,const FarState& state
         const std::string why=intact(s,base,k);
         std::ostringstream o;o<<"SPAWN kept "<<keptText(k)<<": "<<(why.empty()?"intact":why);
         if(why.empty()){const int64_t free=unitFree(s,base,k);
-            o<<", references "<<refs(s,k.territory)<<"/"<<refs(s,k.resource)<<", listed "<<listings(s,base,k.territory)<<", unit "<<(free<0?std::string("not loaded"):"loaded, free "+std::to_string(free));}
+            o<<", references "<<refs(s,k.territory)<<"/"<<refs(s,k.resource)<<", listed "<<listings(s,base,k.territory)<<", unit "<<(free<0?std::string("not loaded"):"loaded, free "+std::to_string(free))
+             <<", scene record "<<sceneText(s,base,get<uint64_t>(s,k.territory+TerritoryScene))<<" (kept with "<<hex(k.scene)<<")";}
         log(o.str()+"\n");}
 }
 CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command& c,const CatcherApi& api,const FarApi& farApi,FarState& state,const Log& log){
@@ -401,6 +410,20 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
     const uint32_t listed=listings(s,base,k->territory);const int64_t free=unitFree(s,base,*k);
     log("SPAWN territory listed "+std::to_string(listed)+", its catcher unit "+(free<0?std::string("not loaded"):"loaded, free "+std::to_string(free))+"\n");
     if(!listed||free<=0){unlist();return refuse(!listed?"the catcher manager did not list it":free<0?"no catcher unit from its resource (0x22facd0 made none)":"its catcher unit has no free actor");}
+    // The game's pick (0x29fb820) reads the scene record of every listed territory around the point when T+0x1e0 is null.
+    const uint64_t scene=get<uint64_t>(s,k->territory+TerritoryScene);
+    log("SPAWN territory scene record (T+0x1e0) "+sceneText(s,base,scene)+"\n");
+    auto clearStandIn=[&]{if(f.standIn){const uint64_t none=0;farApi.poke(k->territory+TerritoryScene,&none,8);f.standIn=false;
+        log("SPAWN territory scene record back to null\n");}};
+#ifndef MUTANT_SPAWNERS_FAR_SCENE
+    if(!scene){
+        if(c.mode!=1){unlist();return refuse("the territory's scene record (T+0x1e0) is null (its BT area is gone) and the game's pick 0x29fb820 would read it "
+                                             "(live sf1: crash at 0x29fb885); catcherfar X Y Z T 1 sets a stand-in record while it is listed");}
+        const uint64_t record=farApi.standIn(c.at,k->radius);
+        if(!record){unlist();return refuse("no stand-in scene record");}
+        farApi.poke(k->territory+TerritoryScene,&record,8);f.standIn=true;
+        log("SPAWN territory scene record set to a stand-in "+sceneText(s,base,record)+" while it is listed\n");}
+#endif
     s.read(k->territory+TerritoryCentre,f.original.data(),24);r.original=f.original;r.moved=true;
     auto restore=[&]{
 #ifndef MUTANT_SPAWNERS_FAR_RESTORE
@@ -417,7 +440,8 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
         if(pointIn){farApi.removePoint();pointIn=false;}
 #endif
     };
-    auto undo=[&]{dropPoint();restore();unlist();};
+    // Unlisted before its stand-in goes: while listed its record is never null.
+    auto undo=[&]{dropPoint();restore();unlist();clearStandIn();};
     bool usable=false;
     try{farApi.addPoint(c.at);pointIn=true;usable=api.usable(k->territory);}catch(...){undo();throw;}
     if(!usable){undo();return refuse("the game's territory check (0x2a15c00) refuses it at the point even with a spawn point there: a crater on it, or the place not streamed");}
@@ -428,7 +452,7 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
     log(std::string("SPAWN the game's request picked territory ")+(fight.picked==k->territory?"the kept one":fight.picked?hex(fight.picked)+" (not the kept one)":"none")+"\n");
     if((r.id&NoActor)==NoActor||fight.picked!=k->territory||!fight.active){
         log("SPAWN no fight: the request made no catcher (id "+hex(r.id&NoActor)+", "+std::to_string(fight.active)+" active record(s))\n");
-        r.id=NoActor;restore();unlist();return r;}
+        r.id=NoActor;restore();unlist();clearStandIn();return r;}
     api.mark(r.id&NoActor);
     f.active=true;state.borrowed=f;
     std::ostringstream o;o<<"SPAWN far catcher fight started: actor id "<<hex(r.id&NoActor)<<", "<<fight.active<<" active record(s), the territory stays at the point until catcherfar_drop";
@@ -452,6 +476,7 @@ bool catcherFarDrop(const discovery::Sampler& s,uint64_t base,const Command& c,c
             farApi.unlist(f.territory);
 #endif
             log("SPAWN catcherfar_drop: unlisted (0x2a270c0), listed now "+std::to_string(listings(s,base,f.territory))+"\n");}
+        if(f.standIn){const uint64_t none=0;farApi.poke(f.territory+TerritoryScene,&none,8);log("SPAWN catcherfar_drop: scene record back to null\n");}
         state.borrowed=Far{};}
     else log("SPAWN catcherfar_drop: no far fight's territory borrowed\n");
     if(c.mode==1){
@@ -718,6 +743,12 @@ FarApi nativeFar(discovery::Sampler& s){
         Added& x=**added;
         *reinterpret_cast<uint64_t*>(x.manager+GroupArray)=x.oldArray;*reinterpret_cast<int32_t*>(x.manager+GroupCount)=x.oldCount;
         added->reset();};
+    // One stand-in scene record at a time (a far fight's territory holds it until catcherfar_drop): zeroed, the place and
+    // the radius where 0x29fb820's null path would read them.
+    a.standIn=[](const Vec3& at,float radius)->uint64_t{
+        alignas(16) static uint8_t record[StandInSize];
+        std::memset(record,0,sizeof record);std::memcpy(record+SceneRecordPosition,at.data(),24);std::memcpy(record+SceneRecordRadius,&radius,4);
+        return uint64_t(record);};
     a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
     return a;
 #endif
