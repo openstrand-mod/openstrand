@@ -657,6 +657,70 @@ static void humanSharedNativeHealth(){
     }
 }
 
+// A human boss's arena flag is up before his actor spawns (live: Boss Battle replay 292, Cliff under WW1, refused at
+// the start of a fight that then was shared): with his group_boss_<name> flag on, an actor not found yet is a fight
+// still starting, no refusal and no notice for the grace; then owner and visitor as usual. Still not found after the
+// grace: one refusal. With the flag off the refusal stays immediate, and an invalid unit RVA is never waited for.
+// Mutants HUMAN_START_REFUSES (the reader) and START_REFUSES (the wait).
+static void humanStartGrace(){
+    // The reader: flag on and no actor yet is starting; flag off, or a bad unit RVA, is not.
+    for(auto kind:{bc::StoryBossHiggs,bc::StoryBossCliff}){
+        HumanWorld w(kind);w.flags=ui::bit(15)|ui::bit(kind==bc::StoryBossHiggs?34:32);
+        w.put(HumanWorld::Unit+0x40,uint32_t(0));
+        auto l=w.local();CHECK(l.inBoss&&!l.understood&&l.kind==kind&&l.starting&&l.parts.empty());
+        w.settings.higgs=w.settings.cliff=false;l=w.local();CHECK(!l.understood&&l.kind==kind&&!l.starting);
+        w.settings.higgs=w.settings.cliff=true;(kind==bc::StoryBossHiggs?w.settings.higgsUnitRva:w.settings.cliffUnitRva)=0;
+        l=w.local();CHECK(!l.understood&&!l.starting);
+        w.settings.higgsUnitRva=HumanWorld::HiggsUnit;w.settings.cliffUnitRva=HumanWorld::CliffUnit;
+        w.put(HumanWorld::Unit+0x40,uint32_t(1));l=w.local();CHECK(l.understood&&l.kind==kind&&!l.starting);
+    }
+    // Two Cliff players through the replay's loading and cutscene, then gameplay with Cliff not spawned for most of the
+    // grace; a third player with group_boss_cliff off is refused at once.
+    Sim s;HumanWorld owner(bc::StoryBossCliff),visitor(bc::StoryBossCliff),off(bc::StoryBossCliff);
+    off.settings.cliff=false;
+    auto& a=s.add(1,{10,3,21},owner.settings);
+    auto& b=s.add(2,{10,3,30},visitor.settings);
+    auto& c=s.add(3,{10,3,22});
+    for(auto* p:{&a,&b,&c})p->game.area=7;
+    for(auto* w:{&owner,&visitor,&off}){w->flags=ui::bit(15)|ui::bit(32)|ui::bit(26);w->put(HumanWorld::Unit+0x40,uint32_t(0));}
+    a.read=[&]{return owner.local(a.at);};b.read=[&]{return visitor.local(b.at);};c.read=[&]{return off.local(c.at);};
+    a.boss=std::make_unique<storyboss::StoryBoss>(owner.settings,owner.api(),[&](const std::string& row){a.logs.push_back(row);});
+    b.boss=std::make_unique<storyboss::StoryBoss>(visitor.settings,visitor.api(),[&](const std::string& row){b.logs.push_back(row);});
+    c.boss=std::make_unique<storyboss::StoryBoss>(storyboss::Settings{},off.api(),[&](const std::string& row){c.logs.push_back(row);});
+    s.run(500,100);
+    CHECK(c.boss->counters().refusedUnknown==1&&refusalNotice(c)&&loggedRefusal(c)&&c.boss->counters().startWaits==0);
+    s.run(storyboss::BossStartGraceMs+10000,100);
+    for(auto* w:{&owner,&visitor,&off})w->flags=ui::bit(15)|ui::bit(32);
+    s.run(storyboss::BossStartGraceMs-5000,100);
+    for(Player* p:{&a,&b}){
+        CHECK(p->boss->role()==storyboss::Role::None&&p->boss->counters().refusedUnknown==0&&p->boss->counters().startWaits==1);
+        CHECK(p->boss->takeNotices().empty()&&!loggedRefusal(*p));
+        bool waited=false;for(auto& row:p->logs)if(row.find("STORYBOSS Cliff not spawned yet: waiting for the fight to start")!=std::string::npos)waited=true;
+        CHECK(waited);
+    }
+    CHECK(owner.writes==0&&visitor.writes==0);
+    // Cliff spawns: one owner (nearest), one visitor, hits shared, never a refusal.
+    owner.put(HumanWorld::Unit+0x40,uint32_t(1));visitor.put(HumanWorld::Unit+0x40,uint32_t(1));
+    s.run(3500);
+    CHECK(a.boss->role()==storyboss::Role::Owner&&b.boss->joined()&&b.boss->owner()==1);
+    visitor.hit(25.f);s.run(1800);
+    CHECK(near(owner.life(),75.f)&&near(visitor.life(),75.f));
+    for(Player* p:{&a,&b})CHECK(p->boss->counters().refusedUnknown==0&&!refusalNotice(*p)&&!loggedRefusal(*p));
+    CHECK(c.boss->counters().refusedUnknown==1&&off.writes==0);
+
+    // Cliff never appears: refused once, after the grace.
+    Sim t;storyboss::Settings cliffOn;cliffOn.cliff=true;
+    auto& d=t.add(4,{2,0,0},cliffOn);
+    t.run(1000);
+    d.game.startHumanPending(bc::StoryBossCliff);
+    t.run(storyboss::BossStartGraceMs-1000,100);
+    CHECK(d.boss->counters().refusedUnknown==0&&d.boss->counters().startWaits==1&&d.boss->takeNotices().empty());
+    t.run(2000,100);
+    CHECK(d.boss->role()==storyboss::Role::None&&d.boss->counters().refusedUnknown==1&&loggedRefusal(d)&&d.game.writes==0);
+    t.run(5000,100);
+    CHECK(d.boss->counters().refusedUnknown==1&&d.boss->takeNotices().size()==1);
+}
+
 static void humanConfig(){
     std::string base=R"({"server":"10.1.2.3","slot":0,"nickname":"test","provider":"game","session":123,"game_thread":true,"puppet_probe":true,"required":true,"others":4,"relay":"127.0.0.1:8090","relay_key":"k","player_id":7,"relay_mode":"broadcast","discovery_sha256":")";
     base+=discovery::PinnedHash; // close the hash string, append options below
@@ -680,7 +744,7 @@ static void humanConfig(){
 int main(){
     formats();whaleSharedFight();humanBossAndIsolation();replaysOptedIn();simultaneousMerge();
     handOffAndTakeover();mirrorRateAndThreshold();unknownRefused();startGrace();nativeReader();
-    humanNativeReaders();higgsActorHealth();titanNativeHealth();humanSharedNativeHealth();humanConfig();
+    humanNativeReaders();higgsActorHealth();titanNativeHealth();humanSharedNativeHealth();humanStartGrace();humanConfig();
     if(failures)return 1;
     std::puts("storyboss ok");return 0;
 }

@@ -587,13 +587,16 @@ void StoryBoss::tick(const Local& l,bc::Client& client,uint64_t now){
         if(refused.refusalReason.empty())refused.refusalReason=std::string(kindName(l.kind))+": human boss reader disabled (unverified)";
         refuseUnknown(refused,client,now);return;
     }
-    // A bare BossBattle (no catcher, no known human-boss flag) is a fight still starting: the game sets BossBattle
-    // through the loading screen and opening cutscene before the boss is spawned. Wait, refuse only after the grace.
+    // A bare BossBattle (no catcher, no known human-boss flag), or an enabled human boss whose actor is not found yet,
+    // is a fight still starting: the game sets BossBattle (and the arena flag) through the loading screen and opening
+    // cutscene before the boss is spawned. Wait, refuse only after the grace.
 #ifndef MUTANT_STORYBOSS_START_REFUSES
     if(l.starting&&!l.understood&&role_==Role::None&&now<bossSince_+mod::activeTimers().storyBossStartGraceMs){
         if(!startNoted_){
             startNoted_=true;++counters_.startWaits;
-            log_("STORYBOSS BossBattle without a boss yet: waiting for the fight to start\n");
+            if(l.kind==bc::StoryBossHiggs||l.kind==bc::StoryBossCliff)
+                log_(std::string("STORYBOSS ")+kindName(l.kind)+" not spawned yet: waiting for the fight to start\n");
+            else log_("STORYBOSS BossBattle without a boss yet: waiting for the fight to start\n");
         }
         return;
     }
@@ -681,12 +684,14 @@ bool humanPart(const discovery::Sampler& s,uint64_t base,uint8_t kind,uint64_t a
 }
 }
 
+namespace {bool validUnitRva(uint64_t rva){return rva&&rva<=0xffffffffull&&!(rva&7);}}
+
 Local readHumanBoss(const discovery::Sampler& s,uint64_t base,uint8_t kind,uint64_t unitRva,
                     const std::array<double,3>& porterAt){
     Local l;l.inBoss=true;l.kind=kind;
     l.refusalReason=std::string(kindName(kind))+": human actor/health unavailable or ambiguous (unverified)";
     // The unit identity is unknown until measured; zero is deliberately not a wildcard.
-    if((kind!=bc::StoryBossHiggs&&kind!=bc::StoryBossCliff)||!unitRva||unitRva>0xffffffffull||(unitRva&7)){
+    if((kind!=bc::StoryBossHiggs&&kind!=bc::StoryBossCliff)||!validUnitRva(unitRva)){
         l.refusalReason=std::string(kindName(kind))+": human actor-unit vtable RVA unknown or invalid (unverified)";return l;
     }
     uint64_t manager=0,units=0;int32_t count=0;
@@ -949,6 +954,12 @@ Local readLocal(const discovery::Sampler& s,uint64_t base,const std::array<doubl
         l.understood=h.understood;l.parts=std::move(h.parts);l.refusalReason=h.refusalReason;
         l.hasBossPos=h.hasBossPos;l.bossPos=h.bossPos;l.bossDistance=h.bossDistance;
         if(!l.understood)l.parts.clear();
+        // The arena flag is up before the boss spawns (live: Boss Battle replay 292, Cliff under WW1, through its
+        // loading and opening cutscene): an actor not found yet is a fight still starting, refused only after the
+        // grace. A unit RVA that is unknown or invalid is refused at once (no actor can ever be found).
+#ifndef MUTANT_STORYBOSS_HUMAN_START_REFUSES
+        if(!l.understood&&validUnitRva(l.kind==bc::StoryBossHiggs?humans.higgsUnitRva:humans.cliffUnitRva))l.starting=true;
+#endif
     }
     return l;
 }
@@ -966,6 +977,10 @@ void Sandbox::startUnknown(const std::string& reason){
 void Sandbox::startPending(){
     startUnknown("unrecognised BossBattle state (no active BT catcher entity)");
     starting_=true;
+}
+void Sandbox::startHumanPending(uint8_t kind){
+    startUnknown(std::string(kindName(kind))+": human actor/health unavailable or ambiguous (unverified)");
+    kind_=kind;starting_=true;
 }
 void Sandbox::hit(size_t part,float percent){
     if(!active_||part>=lives_.size())return;

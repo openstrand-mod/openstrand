@@ -156,7 +156,7 @@ Central definitions live in `world/fast_timers.h` (`world::Timers`) and `mod/fas
 | `mod.storyBossHandOffHoldMs` | 2000 ms | 400 ms | `mod/storyboss.cpp:443` |
 | `mod.storyBossHandOffCooldownMs` | 5000 ms | 1000 ms | `mod/storyboss.cpp:435` |
 | `mod.storyBossRejoinQuietMs` | 3000 ms | 500 ms | `mod/storyboss.cpp:420` |
-| `mod.storyBossStartGraceMs` | 30000 ms | 10000 ms | `mod/storyboss.cpp:588` (a bare BossBattle is refused this long after the last loading/cutscene look; the game's own start-up after those flags must fit in it) |
+| `mod.storyBossStartGraceMs` | 30000 ms | 10000 ms | `mod/storyboss.cpp:594` (a bare BossBattle, or an enabled human boss not spawned yet, is refused this long after the last loading/cutscene look; the game's own start-up after those flags must fit in it) |
 | `mod.groupReplayAfterFightMs` | 10000 ms | 1000 ms | `mod/groupreplay.cpp:116` |
 | `mod.groupReplaySayEveryMs` | 1000 ms | 250 ms | `mod/groupreplay.cpp:96` |
 | `mod.groupReplayRepeatMs` | 4000 ms | 1000 ms | `mod/groupreplay.cpp:96` |

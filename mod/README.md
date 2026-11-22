@@ -1736,12 +1736,15 @@ spawns a boss into a bystander's game and never ends a scripted boss with a catc
   `Setup`, `SystemPause`, `WaitCloseLoadingScreen`, then with `Cutscene`, then in gameplay before the catcher was up).
   A bare `BossBattle` (no catcher, no known human-boss flag) is waited out (`STORYBOSS BossBattle without a boss yet:
   waiting for the fight to start`, status `start_waits`) and refused only if it is still unrecognised 30 s
-  (`BossStartGraceMs`) after the last look with loading, setup, pause or cutscene flags. The human bosses above are
-  refused at once, as before.
+  (`BossStartGraceMs`) after the last look with loading, setup, pause or cutscene flags. A human boss whose
+  `group_boss_<name>` flag is on but whose actor is not found yet (live: the Boss Battle replay 292 sets `WW1` before
+  Cliff spawns) is waited out the same way (`STORYBOSS Cliff not spawned yet: waiting for the fight to start`,
+  `start_waits`) and refused only if still not found after the grace. With the flag off, or an invalid unit RVA, a
+  human boss is refused at once, as before (test `humanStartGrace`, mutant `HUMAN_START_REFUSES`).
 
 Log lines: `STORYBOSS ready`, `STORYBOSS owning ...`, `STORYBOSS joining ...`, `STORYBOSS player X dealt ...`,
 `STORYBOSS handing off ...`, `STORYBOSS received hand-off ...`, `STORYBOSS refused safely: ...`,
-`STORYBOSS BossBattle without a boss yet: ...`, `STORYBOSS test: ...` (lab command `puppet.cargo storybosshit 100+N`:
+`STORYBOSS BossBattle without a boss yet: ...`, `STORYBOSS <boss> not spawned yet: ...`, `STORYBOSS test: ...` (lab command `puppet.cargo storybosshit 100+N`:
 N percent off the story boss as this reader sees it, through the same writer; the titan and Higgs have no other
 lab hit). `mod_status` has
 `"group_bosses"` (including `higgs`, `cliff` and both unit RVAs; `"fake_boss"` in the fake build). Tests:
