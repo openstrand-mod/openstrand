@@ -161,7 +161,8 @@ struct Sample {
 // What one call asks of the caller: lines to tell, actions to run (the glue maps them through jobaction.h), events to
 // send to the convoy, the run's end.
 struct Note { std::string text;bool warning=false; };
-struct Dispatch { unsigned trigger=0;Action action;bool remote=false; };   // remote: fired by another member (team actions)
+struct Dispatch { unsigned trigger=0;Action action;bool remote=false;unsigned step=0; };   // remote: fired by another member (team actions);
+                                                                                          // step: the arena's second line (the replay code)
 struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send; };
 struct Breach { unsigned restriction=0;uint64_t ms=0;std::string why; };
 struct TrackPoint { uint64_t ms=0;Point at;bool vehicle=false,suspended=false; };
@@ -189,6 +190,7 @@ public:
     const std::string& reason() const {return reason_;}
     uint32_t team() const {return team_;}
     const Team& convoy() const {return convoy_;}
+    const Team& field() const {return field_;}           // a race: the other runners' events, shown only
     bool casesVerified() const {return casesVerified_;}
     bool together() const {return together_;}
     double progress() const {return progress_;}
@@ -218,9 +220,9 @@ private:
     bool inZone(const Point& at,unsigned radius,const Point& p) const;
     std::optional<size_t> deliverPlace(const std::string& to,Point& at,unsigned& radius) const;
     Job job_;uint64_t self_=0;Mode mode_;State state_=State::Loaded;Team convoy_;uint32_t team_=0;uint16_t seq_=0;
-    uint64_t startMs_=0,goMs_=0,lastMs_=0,stageMs_=0,result_=0,penaltyMs_=0,triggerAt_=0,trackAt_=0,suspendedSince_=0;
+    unsigned stage_=0;uint64_t startMs_=0,endMs_=0,goMs_=0,lastMs_=0,stageMs_=0,result_=0,penaltyMs_=0,triggerAt_=0,trackAt_=0,suspendedSince_=0;
     bool together_=false,quiet_=false,trust_=false,casesVerified_=true;std::string reason_;
-    std::optional<Sample> prev_,speedFrom_,footFrom_;double progress_=0,total_=0;
+    std::optional<Sample> prev_,speedFrom_,footFrom_,ready_;uint16_t failedRule_=0xffff;std::set<unsigned> beaten_;Team field_;std::vector<bool> everIn_;double progress_=0,total_=0;
     std::vector<uint64_t> episode_;                     // per restriction: when the breach began (0 none)
     std::vector<bool> broken_;                          // per restriction: this episode already acted on
     std::vector<uint64_t> lastFired_;std::vector<bool> condition_,areaIn_;std::vector<uint64_t> holdSince_,surviveSince_;

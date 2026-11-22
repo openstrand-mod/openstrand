@@ -655,6 +655,35 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
     if(s.link)return;
     auto refuse=[&]{++stats_.signalsRefused;};
     if(!s.have&&!s.haveAt)return refuse();
+    {   // Jobs first: their rate is their own.
+        const auto here=where(s);
+        auto apart=[](const std::array<double,3>& a,const std::array<double,3>& b){double d=0;for(int i=0;i<3;++i)d+=(a[i]-b[i])*(a[i]-b[i]);return std::sqrt(d);};
+        bc::Signal out=k;out.player=s.id;
+    // Jobs (../docs/jobs-design.md, "Interfaces as built"): their own rate; JobJoin to the players near who are shown the
+    // sender; JobEvent and JobLeave to them and to every member of the same convoy and job wherever he is. Never across
+    // a link.
+    if(bc::jobKind(k.kind)){
+        while(!s.jobs.empty()&&s.jobs.front()+bc::SignalMinuteMs<=now)s.jobs.pop_front();
+#ifndef MUTANT_RELAY_JOB_RATE
+        if((!s.jobs.empty()&&now<s.jobs.back()+bc::JobEveryMs)||s.jobs.size()>=bc::JobsPerMinute)return refuse();
+#endif
+        if(apart(k.place,here)>bc::PingReachMetres)return refuse();
+        s.jobs.push_back(now);++stats_.signals;++stats_.jobSignals;
+        const uint32_t team=bc::jobTeam(k.target);
+        if(k.kind==bc::SignalKind::JobLeave){s.jobTeam=0;s.jobDigest=0;}else if(team){s.jobTeam=team;s.jobDigest=k.serial;}
+        Buffer b=bc::encodeSignalled(out);std::set<uint64_t> told;
+        for(auto id:s.nearby){
+            auto it=players_.find(id);if(it==players_.end())continue;
+            Player& r=it->second;if(r.mode!=bc::Version||r.link||!r.shown.count(s.id))continue;
+            send_(r.address,b.data(),b.size());++stats_.signalsSent;told.insert(id);}
+#ifndef MUTANT_RELAY_JOB_TEAM
+        if(k.kind!=bc::SignalKind::JobJoin&&team)
+            for(auto& [id,r]:players_){
+                if(id==s.id||told.count(id)||r.mode!=bc::Version||r.link||r.jobTeam!=team||r.jobDigest!=k.serial)continue;
+                send_(r.address,b.data(),b.size());++stats_.signalsSent;}
+#endif
+        return;}
+    }
     while(!s.signals.empty()&&s.signals.front()+bc::SignalMinuteMs<=now)s.signals.pop_front();
 #ifndef MUTANT_RELAY_SIGNAL_RATE
     if((!s.signals.empty()&&now<s.signals.back()+timers_.relaySignalEveryMs)||s.signals.size()>=bc::SignalsPerMinute)return refuse();

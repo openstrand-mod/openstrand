@@ -425,6 +425,12 @@ bool Client::scan(uint32_t serial,const std::array<double,3>& place,uint16_t ran
     return sendSignal(k,now);}
 bool Client::sendSignal(const Signal& k,uint64_t now){
     if(!online_||!detail::signalValid(k)){++counters_.signalsHeld;return false;}
+    if(jobKind(k.kind)){   // a job's signals: their own rate (JobEveryMs, JobsPerMinute), apart from pings and likes
+        while(!jobTimes_.empty()&&jobTimes_.front()+SignalMinuteMs<=now)jobTimes_.pop_front();
+#ifndef MUTANT_BCAST_CLIENT_JOB_RATE
+        if((!jobTimes_.empty()&&now<jobTimes_.back()+JobEveryMs)||jobTimes_.size()>=JobsPerMinute){++counters_.signalsHeld;return false;}
+#endif
+        jobTimes_.push_back(now);sendDatagram(encodeSignal(k));++counters_.signals;return true;}
     while(!signalTimes_.empty()&&signalTimes_.front()+SignalMinuteMs<=now)signalTimes_.pop_front();
 #ifndef MUTANT_BCAST_CLIENT_SIGNAL_RATE
     if(!signalTimes_.empty()&&now<signalTimes_.back()+SignalEveryMs){++counters_.signalsHeld;return false;}
@@ -439,6 +445,10 @@ void Client::signalled(const Signal& k){
     if(k.player==config_.id&&k.kind==SignalKind::RaceGo&&signals_.size()<SignalNewsMax){++counters_.signalled;signals_.push_back({k.player,std::string(),k.kind,k.serial,k.target,k.place});return;}
 #endif
     auto it=near_.find(k.player);
+    // A convoy's event or leave comes from a member anywhere on the server (it routes them by convoy): no name then.
+    if(it==near_.end()&&k.player!=config_.id&&(k.kind==SignalKind::JobEvent||k.kind==SignalKind::JobLeave)){
+        if(signals_.size()>=SignalNewsMax){++counters_.signalRefused;return;}
+        ++counters_.signalled;signals_.push_back({k.player,std::string(),k.kind,k.serial,k.target,k.place});return;}
     if(it==near_.end()||k.player==config_.id){++counters_.signalRefused;return;}
 #ifndef MUTANT_BCAST_CLIENT_SIGNAL_TARGET
     if(signalTargeted(k.kind)&&k.target!=config_.id){++counters_.signalRefused;return;}

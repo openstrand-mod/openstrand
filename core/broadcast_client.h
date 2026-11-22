@@ -27,7 +27,8 @@
 // Pings and likes: signal() sends one, at most one every SignalEveryMs and SignalsPerMinute in a minute; takeSignals()
 // gives the ones the server passed on from players in the roster, a like only when it names this player. scan() sends an
 // Odradek scan (a signal of kind Scan with its marks, under the same rate); takeScans() gives the others' scans apart from
-// the pings and likes.
+// the pings and likes. A job's signals (JobJoin, JobEvent, JobLeave) have their own rate (JobEveryMs, JobsPerMinute), and
+// a JobEvent or JobLeave is taken from a player outside the roster too (a convoy's member anywhere; no name).
 //
 // MULE positions (group_enemy_positions): steer() sends this game's groups, at most one every SteerEveryMs;
 // takeSteers() gives the groups the server passed on from players in the roster (anyone else's, and his own, dropped).
@@ -215,7 +216,7 @@ private:
     void marked(const Mark&);
     std::deque<uint64_t> markTimes_;std::vector<MarkNews> marks_;
     void signalled(const Signal&);
-    std::deque<uint64_t> signalTimes_;std::vector<SignalNews> signals_;std::vector<ScanNews> scans_;
+    std::deque<uint64_t> signalTimes_,jobTimes_;std::vector<SignalNews> signals_;std::vector<ScanNews> scans_;
     bool sendSignal(const Signal&,uint64_t now);
     void steered(const Steer&,size_t bytes);
     bool steerSent_=false;uint64_t steerAt_=0;uint32_t steerSequence_=0;std::vector<SteerNews> steers_;
