@@ -51,7 +51,7 @@ Each line is `VERB ARGS STAMP`. Numbers are packed where a verb takes one number
 
 | File | Verbs | Menu |
 |---|---|---|
-| `puppet.double` | `peer`, `echo`, `echoown`, `lead`, `off`, `still`, `crowd N` (0..200), `own<hex mask>` (research) | Players: all but `still` and `own` |
+| `puppet.double` | `peer` (the partner; in group play the nearest other player, 2 m to his right), `echo`, `echoown`, `lead`, `off`, `still`, `crowd N` (0..200), `own<hex mask>` (research) | Players: all but `still` and `own` |
 | `puppet.ride` | `on`, `off`, `park`, `rider`, `lead K` (1..3), `goto X Y Z`, `place X Y Z H`, `seat R F U`, `passenger on HELPER [parent]` / `off`, `tag on/off/all/near`, `stack N`, `stack auto/off`, `stack at ...`, `stack across ...`, `voice N`, `pulse`, `vitals`, `notice`, `continue` | Players, Movement, Vehicles, Server; not `seat`, `passenger`, `stack at/across`, `voice`, `pulse` (research) |
 | `puppet.cargo` | `create ID`, `give ID`, `delete`, `list M`, `hand 6/7`, `part N`, `stream 1/2/3`, `gear 1/2`, `upgrade 0/ID`, `supply 0/2000000+ID*10+M/3000000+ID`, `voidout 0/N/1000+N`, `paver 0/ID*10+K/1000000+ID`, `gazer 1/2`, `catcher 0/1/4/100+N`, `catcherend R`, `cart N`, `cartmove N`, `cartlink 0/1/2`, `cartdel ID`, `rain S`, `unitlose`, `unit`, `loadinfo`, `loadsave`, `loadmake`, `rewards 0/1`, `reward_add`, `order N/+1e9/+2e9`, `mule 0..3`, `muleat N`, `mulemove CM`, `mulegoal N`, `mulegoto CM`, `unbuild MASK`, `request CODE`, `construct TYPE`, `replay N`, `replaylog 0/1`, `privateroom 0/1`, `replaycode CODE(+256)`, `bosslife 0/1`, `reptrace 0/1`, `perfrate`, `perfshadow`, `perfhide`, `perffar`, `perfminlod`, `perfpbd`, `tocart` | Cargo, Vehicles, Enemies, Bosses, Structures, World, Diagnostics; not `give`, `delete`, `part`, `stream`, `gear`, `cartdel`, `loadsave`, `loadmake`, `tocart`, `perfshadow`, `perfminlod`, `perfpbd`, `voidout 1000+N` (research or two-step tests) |
 | `puppet.story` | `save 1`, `state 0`, `key 1`, `watch S`, `load TYPE*100+SLOT` | World |
@@ -154,5 +154,10 @@ config's default), `DEBUGMENU_NOT_YET_RUNS`, `DEBUGMENU_OFF_RUNS`, `DEBUGMENU_EV
 pad opens it, `puppet.menu run diag.ui` reaches the `puppet.ui` handler (its `UI state:` line after the menu's), a
 not-yet entry posts nothing, and there is no menu without `debug_menu`.
 
-Not run in a game yet. Unknown until a live run: how much text the telop shows before it cuts (the menu keeps to about
-16 lines), whether the arrow keys and Enter reach the menu's keyboard hook as they reach chat's, and the pad chord.
+Live once (2026-11-22, two copies in group play): F7 and the real arrow keys, Enter and Esc work; the telop shows all
+eleven categories, the status line and the log uncut; rain, the UI line, the catcher, a MULE knocked out, a ping by
+the B key path all ran through the menu; spawning a MULE was refused and posted nothing. Two failures, fixed since and
+not run again: `move.by` posted its `goto` but nothing moved (the `goto` handler had no teleport unless `ride on` or the
+passenger key had made one; it now makes it itself), and `peer` had nothing to copy in group play (it now copies the
+nearest other player, 2 m to his right). The pad's D-pad and chord did not reach the menu from a pad script (the menu
+read only the real pad; it now reads a running pad script's buttons too). Not seen yet: the real pad.

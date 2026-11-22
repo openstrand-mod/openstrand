@@ -339,6 +339,7 @@ struct Runtime final:ds::Transport {
     // The game's resident Sam double, borrowed as the partner's body (double.h). Armed only by a command for this process.
     enum class TwinMode {None,Echo,Lead,Peer,Own};
     std::filesystem::path twinCommand;std::unique_ptr<mod::puppet::Double> twin;TwinMode twinMode=TwinMode::None;
+    uint64_t peerCopied=~0ull;   // group play's `peer`: the other player the double copies (0: none shown; ~0: not copying)
     // Own-body mode: the partner is drawn with a Sam the mod made (OwnBody), driven by a second Double backend.
     std::unique_ptr<mod::puppet::OwnBody> own;std::unique_ptr<mod::puppet::Double> ownTwin;uint64_t ownEntity=0;unsigned dressMask=mod::puppet::DressArtPartsInPlace;
     bool partnerMode() const {return twinMode==TwinMode::Peer||twinMode==TwinMode::Own;}
@@ -1143,7 +1144,12 @@ struct Runtime final:ds::Transport {
 #endif
                 return;}
             else if(text.rfind("goto ",0)==0&&text.size()>stamp.size()&&text.compare(text.size()-stamp.size(),stamp.size(),stamp)==0){
-                // Lab test: move this porter with the game's own player teleport (join.h), once, in normal gameplay.
+                // Lab test: move this porter with the game's own player teleport (join.h), once, in normal gameplay. The
+                // teleport is checked here when nothing made it yet (it came only with `on` or the passenger key before;
+                // live gn164: the debug menu's goto without `on` did nothing).
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+                if(!rideTeleport){try{rideTeleport=mod::join::nativeTeleport(*sampler);}catch(const std::exception& e){note((std::string("RIDE goto unavailable: ")+e.what()+"\n").c_str());}}
+#endif
                 double x=0,y=0,z=0;auto porter=mod::join::readPorter(*sampler);
                 if(rideTeleport&&std::sscanf(text.c_str()+5,"%lf %lf %lf",&x,&y,&z)==3&&std::isfinite(x)&&std::isfinite(y)&&std::isfinite(z)
                    &&porter.readable&&!inEvent){mod::puppet::Transform t;t.position={x,y,z};t.rotation=porter.rotation;rideTeleport(porter.player,t);
@@ -3395,7 +3401,9 @@ struct Runtime final:ds::Transport {
         }
         const bool typing=chatBox&&chatBox->typing();
         if(panelEdge.pressed(!typing&&!spectating()&&rawKeyDown(mod::debugmenu::PanelKey),now))toggle=true;
-        const uint16_t pad=mod::debugmenu::nativePad();
+        uint16_t pad=mod::debugmenu::nativePad();
+        if(padShared.enabled.load(std::memory_order_acquire)){   // a pad script's buttons too (the proxy gives them to the game; live gn164)
+            std::lock_guard<std::mutex> l(padShared.lock);mod::pad::Gamepad g;if(padShared.player.sample(mod::nowMs(),g))pad|=g.buttons;}
         if(mod::debugmenu::padChord(panelPad,pad))toggle=true;
         else if(debugPanel->isOpen())for(auto k:mod::debugmenu::padKeys(panelPad,pad))keys.push_back(k);
         panelPad=pad;
@@ -6454,6 +6462,19 @@ struct Runtime final:ds::Transport {
         if(partnerMode()&&cache.remote.visible){target=mod::puppet::fromState(cache.remote.state.position,cache.remote.state.yaw);speed=horizontal(cache.remote.state);actions=packed(cache.remote.state);
             // Riding: the body sits on the seat with the vehicle's pitch and roll, in the game's riding pose.
             if(auto kind=cache.remote.state.vehicle){target->rotation=mod::rotationFromAngles(cache.remote.state.vehicleAngles);actions|=uint32_t(kind)<<mod::puppet::VehicleShift;}}
+        // Group play has no partner: `peer` copies the nearest other player the relay shows instead, 2 m to his right (his
+        // own body stands where he is). Live gn164: `peer` in group play had nothing to copy and the double stayed away.
+        if(twinMode==TwinMode::Peer&&noPartner()){
+            const mod::others::Shown* best=nullptr;double bestD=0;
+            for(auto& o:othersShown){if(!o.connected||!o.visible||o.render.stale)continue;
+                const double d=std::hypot(o.render.state.position[0]-cache.local.position[0],o.render.state.position[2]-cache.local.position[2]);
+                if(!best||d<bestD){best=&o;bestD=d;}}
+            if(best){auto st=best->render.state;const double y=st.yaw;st.position[0]+=2*std::cos(y);st.position[2]-=2*std::sin(y);
+                target=mod::puppet::fromState(st.position,y);speed=horizontal(best->render.state);actions=packed(best->render.state);}
+            const uint64_t copied=best?best->id:0;
+            if(copied!=peerCopied){peerCopied=copied;
+                note(best?("DOUBLE peer in group play: copying the nearest other player, "+best->name+", 2 m to his right\n").c_str():"DOUBLE peer in group play: no other player shown to copy\n");}
+        }else peerCopied=~0ull;
         // A partner riding along on this porter's truck (passenger.h): held at the rider's place on this game's own
         // truck, where it is now (his samples come a link delay late: at speed his body would trail behind).
         {bool aboard=target&&partnerMode()&&cache.remote.visible&&(cache.remote.state.flags&ds::Passenger)&&localVehicle.riding&&(localVehicle.kind==ds::Truck||localVehicle.kind==ds::Motorbike)&&localVehicle.at+1500>now;   // (read during this tick: at may be past now)

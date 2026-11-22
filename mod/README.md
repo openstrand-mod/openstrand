@@ -855,7 +855,7 @@ test driver's file does; a switch (test mode's gauges); or one of the mod's keys
 mod cannot do yet (spawning MULEs, BTs, vehicles, cargo by kind, a chosen boss, time and weather) is listed and refused
 with its reason. Most commands need `puppet_probe`; without it they say "off here". `puppet.menu` (lab) drives it;
 `mod_status` has `debug_menu`. Tests: `debugmenu_test.cpp` (five mutants, the gate's among them) and
-`test_testmode.py` `panel` in the fake world. Not run in a game yet.
+`test_testmode.py` `panel` in the fake world. Live once (2026-11-22); what failed there and is fixed is in the doc.
 
 **The gate** (`testmode::refusal`) for every write and every set: the game thread (the feature ticks only from the
 game-thread callback), the porter readable, no game event (cutscene, private room, the cargo menu's hand-back), his
