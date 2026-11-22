@@ -18,9 +18,10 @@
 // mirrored drops are never echoed back as local damage. When a story boss type is not understood (for example, a human
 // boss whose entity health reader is not yet verified for this build, or an unknown catcher type), the mod refuses
 // safely, logs why, writes nothing and leaves the player to fight alone. A bare BossBattle (no catcher, no known human
-// boss flag) is first taken as a fight still starting (the game sets BossBattle through the loading screen and opening
-// cutscene before the boss is spawned): it is refused only when still unrecognised BossStartGraceMs after the last
-// look with loading, setup, pause or cutscene flags.
+// boss flag), or a human boss with its group_boss_<name> flag on whose actor is not found yet, is first taken as a fight
+// still starting (the game sets BossBattle and the arena flag through the loading screen and opening cutscene before
+// the boss is spawned): it is refused only when still unrecognised BossStartGraceMs after the last look with loading,
+// setup, pause or cutscene flags. A human boss with its flag off is refused at once.
 #include "bts.h"
 #include "../core/broadcast_client.h"
 #include <array>
@@ -102,7 +103,8 @@ struct Local {
     bool understood=false;                 // recognised health layout; human layouts require explicit experimental opt-in
     uint8_t kind=0;                        // 110..114 when recognised, 0 otherwise
     std::string refusalReason;             // non-empty when inBoss && !understood
-    bool starting=false;                   // bare BossBattle: no catcher and no known human-boss flag (yet)
+    bool starting=false;                   // bare BossBattle (no catcher, no known human-boss flag yet), or an enabled
+                                           // human boss whose actor is not found yet
     bool settling=false;                   // loading, setup, pause or cutscene flags set during BossBattle
     std::vector<Part> parts;               // boss parts in deterministic order
     bool available=false;                  // porter readable, not loading/cutscene
@@ -171,7 +173,7 @@ struct Counters {
     uint64_t statesTaken=0,reportsTaken=0,damageApplied=0,staggerApplied=0,writes=0,mirrorWrites=0;
     uint64_t mirrorSkippedRate=0,mirrorSkippedThreshold=0;
     uint64_t handOffsSent=0,handOffsTaken=0,merges=0,refusedUnknown=0,kindMismatch=0,malformed=0;
-    uint64_t startWaits=0;                 // bare BossBattle fights waited out as still starting (once per fight)
+    uint64_t startWaits=0;                 // fights waited out as still starting (bare or human boss not spawned; once per fight)
 };
 
 enum class Role : uint8_t { None, Owner, Visitor };
@@ -278,6 +280,8 @@ public:
     void startUnknown(const std::string& reason="unrecognised BossBattle state");
     // A bare BossBattle with no boss entity yet (as readLocal reads a fight still loading).
     void startPending();
+    // An enabled human boss's arena flag with his actor not spawned yet (as readLocal reads it while the fight loads).
+    void startHumanPending(uint8_t kind);
     void hit(size_t part,float percent);
     void addStagger(size_t part,float percent);
     void end(bool defeated=true);
