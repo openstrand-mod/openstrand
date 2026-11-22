@@ -63,13 +63,18 @@ const char* ruleName(Rule);
 struct Restriction { Rule rule=Rule::NoVehicles;On on=On::Fail;bool team=false;unsigned seconds=0,cases=0,penalty=0; };
 enum class WhenKind : uint8_t { Enter, Leave, Checkpoint, StageStart, StageEnd, After, Down, Caught, CasesBelow };
 struct When { WhenKind kind=WhenKind::Enter;std::string ref;unsigned seconds=0;bool sinceStage=false;unsigned cases=0; };
-// Action kinds (named, never command lines). BossTrap is the design's boss trap (an open-world spawner, not built yet:
-// accepted in a document, refused when it would run); Arena is the TEMPORARY fallback (a Boss Battle replay in the
-// private room, off unless the game's config allows it).
-enum class ActionKind : uint8_t { Message, Marker, Rain, BossTrap, Arena, Catcher, Alarm, MulesTo, Succeed, Fail, Stage };
+// Action kinds (named, never command lines). BossTrap is the design's boss trap at a place, by the open-world spawner:
+// a catcher ("catcher" any kind, "octopus", "quad") runs (spawners.h catcherat, inside a loaded BT area); whale, titan,
+// Higgs and Cliff are accepted in a document and refused when they would run. MuleTrap: N MULEs moved to a place
+// (mulereinforce). Arena is the TEMPORARY fallback (a Boss Battle replay in the private room, off unless the config
+// allows it).
+enum class ActionKind : uint8_t { Message, Marker, Rain, BossTrap, Arena, Catcher, Alarm, MulesTo, Succeed, Fail, Stage, MuleTrap };
 const char* actionName(ActionKind);
 enum class Where : uint8_t { Self, Team, One };
-struct Action { ActionKind kind=ActionKind::Message;Where where=Where::Self;std::string text,boss,stage;Point at;unsigned seconds=0,replay=0,east=0; };
+struct Action { ActionKind kind=ActionKind::Message;Where where=Where::Self;std::string text,boss,stage;Point at;unsigned seconds=0,replay=0,east=0,count=0; };
+// A boss trap's catcher type for the spawner (0 octopus, 1 quad, 8 any); nullopt: no open-world spawner for that boss.
+std::optional<unsigned> catcherType(const std::string& boss);
+constexpr unsigned MuleTrapMax=8;constexpr uint64_t TrapFightMs=30000;   // a trap's catcher must be fighting this soon
 struct Trigger { std::string id;When when;Who who=Who::First;bool once=true;unsigned every=0;std::vector<Action> actions; };
 struct Content { std::string catalogue,entry; };
 struct Job {
@@ -157,6 +162,7 @@ struct Sample {
     std::optional<unsigned> cases;Vitals vitals=Vitals::Unknown;
     bool flagsKnown=false;uint64_t flags=0;
     bool suspended=false;                                // replay only: the track says this point was suspended
+    std::optional<bool> fight;                           // a catcher fight runs (spawners.h readFight); nullopt: not read
 };
 // What one call asks of the caller: lines to tell, actions to run (the glue maps them through jobaction.h), events to
 // send to the convoy, the run's end.
@@ -177,6 +183,8 @@ public:
     void remote(const TeamEvent&,Out&);                 // a convoy member's event (co-op merges it, race only shows it)
     void abandon(const std::string& why,Out&);
     void arenaRefused(unsigned trigger,Out&);           // the glue could not post the arena's first line: go on running
+    void trapRefused(unsigned trigger,const std::string& why,Out&);   // a boss trap's catcher did not come: the run goes on
+    bool trapWatched() const {return trap_.on;}         // a boss trap's fight is awaited or runs (read the fight)
     void quiet(bool q){quiet_=q;}                       // the server's replay: no away lines
     void trustUnseen(bool t){trust_=t;}                 // the server's replay: objectives a track cannot show are done
     // State.
@@ -231,6 +239,7 @@ private:
     std::set<unsigned> trapAreas_;                      // areas whose in and out the convoy is told (all triggers, hold)
     std::vector<Breach> breaches_;std::vector<TrackPoint> track_;Arena arena_;uint64_t awayTold_=0;
     std::optional<Vitals> lastVitals_;
+    struct Trap { bool on=false,fighting=false;unsigned trigger=0;uint64_t askedAt=0; };Trap trap_;
 };
 
 // ---- The track a result carries, and the server's replay ----------------------------------------------------------

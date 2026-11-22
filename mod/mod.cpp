@@ -365,12 +365,15 @@ struct Runtime final:ds::Transport {
     void runSpawner(const mod::spawners::Command& c,const mod::puppet::Anchor& anchor,bool gameContext){
         auto log=[this](const std::string& row){note(row.c_str());};
         mod::spawners::Gate g;g.puppetProbe=config.puppetProbe&&!cargoCommand.empty();g.gameThread=gameContext;g.inWorld=inWorldNow();g.inEvent=inEvent;g.riding=cache.local.vehicle!=0;
-        if(auto why=mod::spawners::gate(g);!why.empty()){log("SPAWN refused: "+why+"\n");return;}
+        using V=mod::spawners::Verb;
+        const char* verb=c.verb==V::CatcherAt||c.verb==V::CatcherAtMove?"catcherat":c.verb==V::MuleReinforce?"mulereinforce":nullptr;
+        auto news=[&](const std::string& refused){if(verb&&spawnNews.size()<16)spawnNews.push_back({verb,refused});};   // for a job's trap (tickJobs)
+        if(auto why=mod::spawners::gate(g);!why.empty()){log("SPAWN refused: "+why+"\n");news(why);return;}
         std::optional<mod::spawners::Vec3> porter;if(anchor.pose.available)porter=mod::puppet::transform(anchor.pose).position;
         try{
-            using V=mod::spawners::Verb;
             if(c.verb==V::CatcherAt||c.verb==V::CatcherAtMove){
                 auto api=mod::spawners::nativeCatcher(*sampler);auto r=mod::spawners::catcherAt(*sampler,sampler->base,c,api,log);
+                news(r.refused);
                 if(r.refused.empty()){lastCatcherAt=r;lastCatcherPoint=c.at;}}
             else if(c.verb==V::CatcherAtEnd){
                 auto api=mod::spawners::nativeCatcher(*sampler);
@@ -379,10 +382,13 @@ struct Runtime final:ds::Transport {
                 mod::spawners::catcherEnd(*sampler,sampler->base,c,api,lastCatcherAt?&*lastCatcherAt:nullptr,lastCatcherPoint?&*lastCatcherPoint:nullptr,log);}
             else if(c.verb==V::MuleReinforce){
                 auto api=mod::spawners::nativeMules(*sampler);
-                for(auto id:mod::spawners::muleReinforce(*sampler,sampler->base,c,api,porter,log))spawnedMules.push_back(id);}
+                auto made=mod::spawners::muleReinforce(*sampler,sampler->base,c,api,porter,log);
+                news(made.empty()?std::string("no MULEs made (the mod log says why)"):std::string());
+                for(auto id:made)spawnedMules.push_back(id);}
             else{auto api=mod::spawners::nativeMules(*sampler);spawnedMules=mod::spawners::muleRelease(*sampler,sampler->base,c,api,spawnedMules,log);}
-        }catch(const std::exception& e){log(std::string("SPAWN unavailable: ")+e.what()+"\n");}
+        }catch(const std::exception& e){log(std::string("SPAWN unavailable: ")+e.what()+"\n");news(std::string("unavailable: ")+e.what());}
     }
+    std::vector<std::pair<std::string,std::string>> spawnNews;   // what the spawner commands did (verb, refusal or ""), for tickJobs
     std::filesystem::path bodyCommand;std::unique_ptr<mod::body::Probe> body;   // own-body experiment (body.h)
     // More Sams (others.h): bodies made and driven exactly like the partner's own body. bodyParts gives the game's calls
     // for one more (native builds only). crowdBodies is the lab command "crowd N" in puppet.double: N bodies standing in
@@ -3087,10 +3093,10 @@ struct Runtime final:ds::Transport {
     // "abandon" and "unload".
     std::unique_ptr<mod::jobrunner::Glue> jobGlue;std::filesystem::path jobCommand;std::vector<std::u16string> jobLines;bool jobTold=false;
     Background<mod::help::Api> jobHudJob;bool jobHudTried=false,jobTelopUp=false;std::optional<mod::help::Api> jobHud;std::u16string jobTelopText;uint64_t jobTelopAt=0;
-    std::vector<mod::hudmarkers::Mark> jobMarksNow;std::atomic<uint64_t> fakeJobFlags{0};std::atomic<bool> fakeJobFlagsKnown{false};
+    std::vector<mod::hudmarkers::Mark> jobMarksNow;std::atomic<uint64_t> fakeJobFlags{0};std::atomic<bool> fakeJobFlagsKnown{false};std::atomic<int> fakeJobFight{-1};std::optional<bool> jobFight;uint64_t jobFightAt=0;
     mod::jobaction::Facts jobFacts(){
         mod::jobaction::Facts f;f.limit=mod::jobs::tierOf(config.jobActions).value_or(mod::jobs::Tier::Message);f.saves=config.jobSaves;f.fallback=config.jobArenaFallback;
-        f.spawner=false;   // no open-world boss spawner in this build
+        f.spawner=true;    // the open-world spawner commands (spawners.h) are in this build
         f.cargoCommands=config.puppetProbe&&!cargoCommand.empty();f.enemyPositions=config.shareEnemyPositions;
         const bool pose=cache.available&&!cache.gated;const bool event=gameEvent?gameEvent():inEvent;
         f.inWorld=pose&&!event;f.inEvent=event;f.down=(cache.local.flags&(ds::Down|ds::Caught))!=0;return f;}
@@ -3139,6 +3145,16 @@ struct Runtime final:ds::Transport {
 #else
         if(sampler){auto u=mod::ui::read(*sampler,sampler->base,cache.available);s.flagsKnown=u.flagsKnown;s.flags=u.flags;}
 #endif
+        for(auto& n:spawnNews)g.spawnResult(n.first,n.second);spawnNews.clear();
+        // A boss trap's catcher fight (spawners.h readFight), twice a second while one is awaited or runs.
+        if(g.runner()&&g.runner()->trapWatched()){
+#ifdef MOD_FAKE_NETWORK
+            if(fakeJobFight>=0)s.fight=fakeJobFight!=0;
+#else
+            if(sampler&&now>=jobFightAt+500){jobFightAt=now;try{jobFight=mod::spawners::readFight(*sampler,sampler->base).active>0;}catch(const std::exception&){jobFight.reset();}}
+            s.fight=jobFight;
+#endif
+        }
         g.tick(s,facts,now);
         for(auto& p:g.takePosts()){
             auto line=mod::commands::line(p.text,mod::runStamp());
@@ -7849,6 +7865,8 @@ MOD_API void mod_test_set_order(uint64_t id,unsigned number,unsigned cases,unsig
 // The fake porter calls out (the shout key held) while on is set.
 // Jobs in the fake world: the game's state flags the job runner reads (ui.h bits: 3 PrivateRoom, 13 GameOver, 15 BossBattle, 16 AfterBeatBoss).
 MOD_API void mod_test_set_job_flags(uint64_t flags,int known) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;runtime->fakeJobFlags=flags;runtime->fakeJobFlagsKnown=known!=0;}
+// A catcher fight for the job runner's boss trap in the fake world: 1 runs, 0 none, -1 not read.
+MOD_API void mod_test_set_job_fight(int on) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;runtime->fakeJobFight=on;}
 MOD_API void mod_test_set_call(int on) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeCall=on!=0;}
 // The fake porter's Odradek scan (group_scan): his scan counter (pulse; -1 unreadable), the scanner's range (0: unknown) and
 // what the scan found, `count` rows of five numbers: kind (1 a BT, 2 cargo), x, y, z (the core's State axes, y up), and a

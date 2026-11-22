@@ -566,8 +566,10 @@ route), `{"deliver": {"cases": 1..40, "to": "finish"|checkpoint id}}`, `{"defeat
 Actions (one kind key and `"where": "self"|"team"|"one"`, default `self`): `{"message": text 1..120}`, `{"marker":
 {"at", "seconds": 5..600}}` (message tier), `{"rain": {"seconds": 10..600}}` (weather), `{"alarm": true}` (enemies: every
 calm camp, `mule 9`), `{"mules_to": {"east": 1..50}}` (enemies: the nearest walking MULE that many metres east,
-`mulegoto`; a place is not reachable by the existing handler), `{"boss_trap": {"boss": "catcher"|"whale"|"titan"|
-"higgs"|"cliff", "at"}}` (boss), `{"arena": {"replay": 287..298}}` (boss, fallback), `{"catcher": true}` (boss, writes the
+`mulegoto`; a place is not reachable by the existing handler), `{"mule_trap": {"count": 1..8, "at"}}` (enemies: a MULE
+trap, `mulereinforce N X Y Z`), `{"boss_trap": {"boss": "catcher"|"octopus"|"quad"|"whale"|"titan"|"higgs"|"cliff",
+"at"}}` (boss: a catcher kind is `catcherat X Y Z TYPE`, type 8 any, 0 octopus, 1 quad, which the game starts only inside
+a loaded BT area; whale, titan, Higgs and Cliff are refused "needs the open-world spawner" until one exists), `{"arena": {"replay": 287..298}}` (boss, fallback), `{"catcher": true}` (boss, writes the
 save), `{"succeed": text}`, `{"fail": text}`, `{"stage": id}` (message). Phase 2 kinds (`spawn_mules`, `bt_area`,
 `spawn_boss`, `spawn_vehicle`, `weather`, `time`) are refused "needs the open-world spawner".
 
@@ -600,8 +602,12 @@ name of the mod folder's `jobs\` without `.dsjob.json`), `job_mode` (`coop`, `ra
 same lines): `load NAME [coop|race]`, `go` (start together: the convoy's `team.min` counted from JobJoin, then RaceStart
 with serial `digest32`; alone and offline a countdown in this game only), `abandon`, `unload`, each with the run's
 stamp. Actions go to `puppet.cargo` as `rain N`, `mule 9`, `mulegoto CM`, `catcher 0`, `privateroom 1` then
-`replaycode CODE`, and (for the spawner, refused until it exists) `spawnboss KIND X Y Z` (kind 1 catcher .. 5 cliff,
-centimetres in the presence axes). `mod_status` has `job`: `on`, `state`, `id`, `version`, `digest`, `mode`, `stage`,
+`replaycode CODE`, `catcherat X Y Z TYPE` and `mulereinforce N X Y Z` (spawners.h; metres in the game's axes, x and y on
+the ground, z up, from the job's presence axes). A trap is cleaned up when the stage it fired in ends or the run ends
+(finished, failed, abandoned, unloaded): `catcherat_end 101` (the fight ended, the cleared spheres it adds taken out, so
+the save keeps none) and `mulerelease 0`. The spawner handler's refusal (outside a loaded BT area, no patrol path, ...)
+is the trap's message in the info log and `refused`; the run goes on. A catcher boss trap is beaten when the game's
+catcher fight (spawners.h `readFight`) ran and stopped without a game over; that completes a `defeat`. `mod_status` has `job`: `on`, `state`, `id`, `version`, `digest`, `mode`, `stage`,
 `stages`, `elapsed_ms`, `result_ms`, `penalty_ms`, `reason`, `team`, `together`, `members`, `active`, `events_out`,
 `events_in`, `queued`, `dropped`, `arena_step`, `breaches`, `cases_verified`, `fired`, `posted`, `refused`, `reached`.
 The mod log has `JOB ...` rows (`JOB result finished|failed|abandoned MS ms`). The caption: the common telop at

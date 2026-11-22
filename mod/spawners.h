@@ -24,7 +24,8 @@
 //                                (their lifetime set to a tick).
 // Job actions (docs/jobs-design.md) route to these: boss_trap with boss catcher -> catcherat (catcherat_move when the
 // place is in no loaded territory), its cleanup -> catcherat_end 1; spawn_mules / a MULE trap -> mulereinforce N X Y Z,
-// cleanup -> mulerelease. Whale, titan, Higgs and Cliff have no open-world spawner (refused by the game's own pick).
+// cleanup -> mulerelease. As built (jobaction.h): a catcher boss trap -> catcherat only (the refusal is the trap's
+// message), cleanup catcherat_end 101; mule_trap -> mulereinforce N X Y Z, cleanup mulerelease 0. Whale, titan, Higgs and Cliff have no open-world spawner (refused by the game's own pick).
 #include "discovery.h"
 #include <array>
 #include <cstdint>
