@@ -463,10 +463,14 @@ build/enemy-poses-test: $(ENEMYPOS_SRC) enemy_poses.h enemies.h ../core/core.h |
 FIGHTS_SRC = fights_test.cpp fights.cpp bts.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp ../world/relay.cpp
 build/fights-test: $(FIGHTS_SRC) fights.h bts.h ../core/broadcast.h ../core/broadcast_client.h ../world/relay.h | build
 	$(CXX) $(FLAGS) $(FIGHTS_SRC) -o $@
-STORYBOSS_SRC = storyboss_test.cpp storyboss.cpp bts.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp ../world/relay.cpp
-STORYBOSS_MUTANTS = STORYBOSS_UNKNOWN_ALLOW STORYBOSS_KIND_MIX STORYBOSS_NO_BOSS_JOINS STORYBOSS_REPLAY_HOSTS STORYBOSS_REPLAY_OFF STORYBOSS_REPLAY_READ STORYBOSS_HEAL STORYBOSS_KILL_ZERO STORYBOSS_ECHO STORYBOSS_DOUBLE STORYBOSS_MIRROR_RATE STORYBOSS_MIRROR_THRESHOLD STORYBOSS_NO_HANDOFF STORYBOSS_HANDOFF_FLAP STORYBOSS_NO_MERGE STORYBOSS_START_REFUSES
-build/storyboss-test: $(STORYBOSS_SRC) storyboss.h bts.h ui.h fake_memory.h ../core/broadcast.h ../core/broadcast_client.h ../world/relay.h | build
+STORYBOSS_SRC = storyboss_test.cpp storyboss.cpp config.cpp bts.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp ../world/relay.cpp
+STORYBOSS_MUTANTS = STORYBOSS_UNKNOWN_ALLOW STORYBOSS_KIND_MIX STORYBOSS_NO_BOSS_JOINS STORYBOSS_REPLAY_HOSTS STORYBOSS_REPLAY_OFF STORYBOSS_REPLAY_READ STORYBOSS_HEAL STORYBOSS_KILL_ZERO STORYBOSS_ECHO STORYBOSS_DOUBLE STORYBOSS_MIRROR_RATE STORYBOSS_MIRROR_THRESHOLD STORYBOSS_NO_HANDOFF STORYBOSS_HANDOFF_FLAP STORYBOSS_NO_MERGE STORYBOSS_HIGGS_OFF STORYBOSS_CLIFF_OFF STORYBOSS_HUMAN_UNIT STORYBOSS_HUMAN_BOUNDS STORYBOSS_HUMAN_LIVE STORYBOSS_HUMAN_AMBIGUOUS STORYBOSS_HUMAN_HEALTH STORYBOSS_HUMAN_STALE STORYBOSS_HUMAN_WRITE_SAFE STORYBOSS_HUMAN_CONFIG STORYBOSS_HUMAN_RVA STORYBOSS_START_REFUSES STORYBOSS_HUMAN_ACTOR STORYBOSS_HIGGS_PHASE STORYBOSS_HIGGS_PHASE_CHANGE STORYBOSS_TITAN_VTABLE STORYBOSS_TITAN_OWNER STORYBOSS_TITAN_STALE STORYBOSS_TITAN_WRITE_SAFE
+build/storyboss-test: $(STORYBOSS_SRC) storyboss.h config.h bts.h ui.h fake_memory.h ../core/broadcast.h ../core/broadcast_client.h ../world/relay.h | build
 	$(CXX) $(FLAGS) $(STORYBOSS_SRC) -o $@
+.PHONY: storyboss-test
+storyboss-test: build/storyboss-test
+	./build/storyboss-test
+	python3 -B mutants.py --sources "$(STORYBOSS_SRC)" --prefix build/mutant-storyboss- $(STORYBOSS_MUTANTS) && echo KILLED $(words $(STORYBOSS_MUTANTS)) storyboss mutants
 CROWD_SRC = crowd_test.cpp crowd.cpp others.cpp double.cpp puppet.cpp pose.cpp providers.cpp controls.cpp nametag.cpp gear.cpp carry_visual.cpp carry_place.cpp cargo_stack.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp ../world/relay.cpp
 build/crowd-test: $(CROWD_SRC) crowd.h others.h double.h puppet.h nametag.h gear.h carry_visual.h carry_place.h cargo_stack.h controls.h providers.h ../core/core.h ../core/broadcast.h ../core/broadcast_client.h ../world/relay.h | build
 	$(CXX) $(FLAGS) $(CROWD_SRC) -o $@
@@ -630,8 +634,7 @@ game-thread-test: build/groupmules-test build/quickchat-test build/carryplayer-t
 	./build/others-test
 	python3 -B mutants.py --sources "$(OTHERS_SRC)" --prefix build/mutant-others- OTHERS_CAP OTHERS_UNKNOWN OTHERS_BUILD OTHERS_SELF OTHERS_LEFT OTHERS_ROLE OTHERS_PAIR BODIES_ONE_NEW OTHERS_STICKY OTHERS_KINDS OTHERS_STALE BODIES_HIDE BODIES_REMOVE BODIES_ONCE BODIES_RATE BODIES_MIX OTHERS_LABEL_BODY OTHERS_LABEL_NAME OTHERS_EVENTS_OFF OTHERS_EVENTS_MIX OTHERS_WEAR_BODY OTHERS_WEAR_MIX OTHERS_CARRY_LOST OTHERS_CARRY_LIMIT OTHERS_CARRY_NEAREST OTHERS_CARRY_FLAP OTHERS_CARRY_HIDDEN OTHERS_CARRY_PACK OTHERS_CARRY_MIX OTHERS_UNDRESS OTHERS_PLACE_FRESH && echo KILLED 31 others mutants
 	./build/crowd-test
-	./build/storyboss-test
-	python3 -B mutants.py --sources "$(STORYBOSS_SRC)" --prefix build/mutant-storyboss- $(STORYBOSS_MUTANTS) && echo KILLED 16 storyboss mutants
+	$(MAKE) storyboss-test
 	python3 -B mutants.py --sources "$(CROWD_SRC)" --prefix build/mutant-crowd- CROWD_NO_CARTS CROWD_BLOB_LENGTH CROWD_BLOB_TYPE CROWD_BLOB_RANGE CROWD_WHOLE CROWD_EVENTS_OFF CROWD_SEND_OFF CROWD_MIX CROWD_CAP CROWD_LEFT CROWD_CARRY_LOST CROWD_CARRY_BACK CROWD_ROSE CROWD_GATED && echo KILLED 13 crowd mutants
 	./build/guard-test
 	./build/orders-test
