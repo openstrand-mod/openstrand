@@ -120,6 +120,7 @@ config names the server instead:
 | `group_load` | The hand-over key next to another player's truck, bike or floating carrier loads the cargo held onto it, in its owner's game ("Loading cargo onto another player's vehicle", below); requires `group_handover` and `others_vehicles` or `others_carts`. Off by default; the launcher does not write it |
 | `group_rescue` | N gives a downed or caught player within 3 m a quarter of this porter's maximum blood, through the broadcast relay ("Blood for a downed or caught player", below); requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`. Off by default; the launcher does not write it yet |
 | `group_bosses` | story bosses fought together in group play ("Story bosses together", below): players near each other in the same `BossBattle` share one authoritative boss health bar over the broadcast relay's fight channel (kinds 110–114), with nearest-player ownership, hand-off, and safe refusal for unrecognised boss types; requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`, and no `peer`. Off by default; the launcher does not write it yet |
+| `group_boss_replays` | with `group_bosses`: a private-room Boss Battle replay (fact 12) is shared as a story boss too, so a BT boss (whale, titan) can be fought together on demand, without a save at that point of the story ("Story bosses together", "Boss Battle replays as story bosses"). With `group_replays` on as well, that feature still shares the start but leaves the boss's life to `group_bosses`. Off by default; for tests and later for players |
 | `group_ziplines` | a zipline network across players: the links between this world's ziplines checked against the game's own rule and repaired, this player's zipline levels said to the server ("Zipline networks across players", below); requires `build_received`, `strand_token`, `game_thread` and `puppet_probe`, and no `peer`. Off by default; the launcher does not write it yet |
 | `gestures` | NumPad 1-5 play one of the game's in-game gestures on this porter, carried to the others by the mirrored animation controls ("Gestures", below); requires `game_thread`, `puppet_probe` and `partner_animation`. Off by default; the launcher does not write it yet |
 | `parked_vehicles` | the vehicles this player leaves are told to the server, the others' stand here as real vehicles of the game, the first to get in has one ("Vehicles left for the others", below); requires `online_server`, `strand_token`, `game_thread` and `puppet_probe`. Off by default; the launcher does not write it yet |
@@ -1609,6 +1610,29 @@ Log lines: `STORYBOSS ready`, `STORYBOSS owning ...`, `STORYBOSS joining ...`, `
 the real `coop-world`, with mutant builds `fake-storyboss-settings.so`, `fake-storyboss-unknown.so`,
 `fake-storyboss-echo.so`), `unit.cpp` (`CONFIG_GROUP_BOSSES`), and `world/fight_test.cpp` (`RELAY_STORYBOSS_MERGE`).
 Not run with a game.
+
+### Boss Battle replays as story bosses (`group_boss_replays`; built without a game, 2026-11-22)
+
+A campaign BT boss is reached only from a save at that point of the story. To fight one on demand (for tests, and later
+for players), `"group_boss_replays": true` (needs `group_bosses`; off by default) lets the replay of the private room's
+Boss Battle menu count as a story boss: each player starts the same replay in his own game (the game loads the arena and
+spawns the boss itself), and the players near each other in it share one boss as above (kinds 111 whale, 112 titan,
+110 the other catchers; owner, visitors, hand-off, one life). `game_offsets.md`, "A story BT boss on demand", has why
+this route and not spawning a whale in the open world.
+
+- A replay is read as a boss fight when `BossBattle` is set, or when its catchers are up (whether a replay sets
+  `BossBattle` has not been seen live). Without the option nothing changes: replays stay `group_replays`' alone.
+- With `group_replays` on too, a replay one player starts still starts in the private rooms of the others (that
+  feature's start), but `group_replays` neither says nor writes the boss's life: `group_bosses` owns it
+  (`REPLAY the boss's life is left to group_bosses`), so one game never has two writers.
+- Each player's replay is his own game's: a menu row can mean another boss in another player's game, and the fight
+  is only shared when the kinds match. A player in a replay near a player in the campaign fight of the same kind (same
+  arena) would share it too; nothing marks the two apart.
+
+Status `group_bosses.replays`; log `STORYBOSS ready (...; Boss Battle replays shared as story bosses)`. Tests:
+`storyboss_test.cpp` (two replays share a whale, a third player without the option is left alone; the reader with and
+without the option; mutants `REPLAY_OFF`, `REPLAY_READ`, and `REPLAY_HOSTS` still holds the default), `groupreplay_test.cpp`
+(`LIVES_TWICE`), `unit.cpp` (`CONFIG_GROUP_BOSS_REPLAYS`). Not run with a game.
 
 ## MULEs in the same place in group play (`group_enemy_positions`, off by default; built 2026-11-21, run live 2026-11-22)
 

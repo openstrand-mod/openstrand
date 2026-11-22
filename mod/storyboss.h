@@ -3,7 +3,7 @@
 //
 // Each player fights the story boss in his own save and story; the mod never spawns a story boss into a bystander's
 // game and never ends a scripted boss with a catcher command. When players near each other on the broadcast relay are
-// in the same understood story boss fight (BossBattle set, not a private-room replay), they elect one authoritative
+// in the same understood story boss fight (BossBattle set, not a private-room replay unless Settings::replays), they elect one authoritative
 // owner (nearest to the boss, with hysteresis hand-off and automatic takeover if the owner dies or leaves) over the
 // relay's fight channel using FightInfo::kind 110..114 only:
 //   110  StoryBossCatcher (BT story catcher: octopus / quad / ghost under BossBattle)
@@ -111,6 +111,9 @@ struct Api {
 
 struct Settings {
     uint8_t most=9;                        // max participants (1..32, default 9: ten Sams)
+    // group_boss_replays: a private-room Boss Battle replay (fact 12) is shared like a story boss (each player starts
+    // the same replay in his own game; the game spawns the boss). Off: replays are left to group_replays.
+    bool replays=false;
 };
 
 struct Counters {
@@ -209,8 +212,9 @@ struct CatcherDetail {
 };
 std::vector<CatcherDetail> readStoryCatchers(const discovery::Sampler&,uint64_t base);
 std::string actorUnitsSummary(const discovery::Sampler&,uint64_t base);
+// acceptReplays (group_boss_replays): a replay is read as a boss fight when BossBattle is set or its catchers are up.
 Local readLocal(const discovery::Sampler&,uint64_t base,const std::array<double,3>& porterAt,uint32_t area,
-                bool available,bool dead,bool isReplay,uint64_t uiFlags,bool uiFlagsKnown);
+                bool available,bool dead,bool isReplay,uint64_t uiFlags,bool uiFlagsKnown,bool acceptReplays=false);
 
 // Game-free test sandbox representing one game's story boss fight (BT, human, or unknown).
 class Sandbox {

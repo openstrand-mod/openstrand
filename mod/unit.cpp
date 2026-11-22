@@ -208,6 +208,10 @@ int main() {
      assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"group_bosses\":true")));   // pairs
      assert(refused(withKeys(o,"\"group_bosses\":true"))&&refused(withKeys(relayed,"\"group_bosses\":1")));                   // no relay; not a bool
      assert(refused(withKeys(porter,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"group_bosses\":true")));   // no others
+     // Boss Battle replays shared as story bosses (group_boss_replays): off by default, only with group_bosses.
+     assert(!mod::parseConfig(withKeys(relayed,"\"group_bosses\":true")).groupBossReplays);
+     assert(mod::parseConfig(withKeys(relayed,"\"group_bosses\":true,\"group_boss_replays\":true")).groupBossReplays);
+     assert(refused(withKeys(relayed,"\"group_boss_replays\":true"))&&refused(withKeys(relayed,"\"group_bosses\":true,\"group_boss_replays\":1")));
      // A route challenge started together (docs/ROUTES.md "Starting together"): off by default; group play with K.
      assert(!mod::parseConfig(relayed).routeTogether&&mod::parseConfig(withKeys(relayed,"\"route_together\":true")).routeTogether);
      assert(refused(withKeys(o,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"route_together\":true")));   // pairs

@@ -8288,6 +8288,69 @@ game-free worker sandbox, so no new disassembly was run). The mod: `storyboss.h`
   - **Diagnostic hook for the next live run:** when `group_bosses` refuses an unrecognised or human `BossBattle` state,
     it logs `STORYBOSS refused safely: ...` together with a one-shot dump of active GameActor manager units
     (`vtable-base:count`), complementing `bosslife 1`.
+## A story BT boss on demand (static, 2026-11-22)
+
+Question: how to bring a story BT boss (whale, titan) into a game for a test, without a save at that point of the story.
+RVAs of build 13300582, read from the executable; nothing here was run live. **Established** means read in the
+disassembly or the reflection data; **inferred** is marked.
+
+**The catcher's enums (established, reflection).** `EDSCatcherControlCommand` (the catcher command `0x2a928c0(u8)`):
+0 `BringCatcher`, 1 `ForceOrderToReturn`, 2 `PrepareBringCatcher`, 3 `AllowCreateCrater` (sets manager `+0x2ad`),
+4 `ForceDeactivate` (the `0x3d4cf4a9` message). `EDSCatcherType`: 0 `Octpus`, 1 `Quad`, 2 `Whale`, 3 `Titan`, 4 `Ghost`,
+5..7 `Reserve`, 8 `Max`. The manager record's type byte (`+0x28`) uses the same numbers.
+
+**How a catcher fight starts (established).** `0x29fafb0(C, request, u8 type, 0, u32 source)` takes the manager's lock
+(`C+0xe8`) and calls `0x2a01b00`. The request is a position (3 f64) and 36 bytes of rotation (the defaults at
+`0x4591d70`/`0x4591d90`). Its callers:
+
+| Caller | type | source | position |
+|---|---|---|---|
+| the gazer's catch `0x29b1cd0` | 8 (`Max`: any) | 0 | the caught porter's (`+0x110`, then `+0x40`) |
+| command 0 `BringCatcher` (`0x2a92b80`) | 8 | 1 | the porter's `+0xc8`, unless a fight runs (`0x2a15050`) or he is in a cleared sphere (`0x2a158e0`) |
+| command 2 `PrepareBringCatcher` (`0x2a92a05`) | 8 | 1 | a transform the actor manager hands (vtable `+0x48`, then `+0x18`) |
+| `0x2a287e0` (call at `0x2a29a42`) | a record's byte `+0x58` | 2 | an entity's `+0xc8` |
+| `0x2a6aeb0` (calls `0x2a01b00` itself at `0x2a6afc1`) | its own argument | 3 | an entity's `+0xc8`, the entity passed on |
+
+`0x2a01b00` first picks a territory: `0x2a0b790(C, request, type, source)` locks `C+0x300` and walks the territories
+(`C+0x308` count, `C+0x310` pointers). It keeps the nearest one whose sphere (centre `+0x20`, 3 f64; radius float
+`+0x80`; or a shape at `+0x1e0`) holds the position (`0x29fb820`), whose resource byte `*(t+0x70)+0x58` equals the type
+(type 8 takes any), that no active crater of the current area covers (`0x2a15c00`), and, for a catch (source 0), whose
+resource (`t+0x88`, else `*(t+0x70)+0x60`) has byte `+0xbb` clear. The choice goes to `C+0x328`; with none, no fight
+starts. The territories are collected once, when the manager is set up (its vtable `0x3daf258`, slot 18 = `0x2a1cc50`),
+from the world's objects of one reflected type (descriptor `0x4c003d0`; inferred: `DSCatcherTerritoryLocator`).
+
+**Three routes.**
+
+1. **Spawn a whale or titan in the open world** (the lab's `catcher 0` with a type). The type argument can ask for one,
+   but only at a position inside a territory of that type. Inferred: those territories, and what the boss needs around
+   it (the whale's tar sea and `DSWhaleMovePath`/`DSWhaleAttackPath` nodes, the titan's `DSCatcherTitanPath`), are the
+   story places' data; whether they are in the manager's list outside their story mission is **unknown** (a read-only
+   dump of `C+0x308` in a live game would tell). The game state would not have `BossBattle` (inferred: the mission
+   script sets it; the executable names `DSMissionMiscCommand_sNotifyBossBattle`), and the fight writes the save: a fight
+   ended as the game does leaves a cleared sphere (`C+0xa8`, saved), a porter taken leaves a voidout crater (saved).
+   Not chosen.
+2. **Share the Director's Cut Boss Battle replay** ("Boss replays"). The game loads the arena and spawns the boss
+   itself, by the menu code (`0x1f + row`) the room's script reads. Each game runs its own replay; two players who
+   start the same one stand in the same arena, so the story-boss sharing (`storyboss.h`: kinds 111 whale, 112 titan,
+   owner and visitors, one life) applies unchanged once fact 12 no longer excludes it. The menu's facts 7..11
+   (`0x33ad060`, calls `0x30f8788`..`0x30f87d5` in `0x30f8660`) only count the rows unlocked; a save past all five
+   unlocks all five. **Chosen**: the mod writes nothing to start it but the blackboard code (`group_replays`, lab
+   `replaycode`), or the player picks it in the menu.
+3. **Start the boss mission directly.** `0x33b80a0(S, id, 0, 0)` with a replay id from the open world started nothing
+   (its check `0x33b0bc0` refused it, live 2026-11-20); the campaign's boss missions are script data. Not chosen.
+
+**What fact 12 changes for the mod (established in the mod's code).** It is the only thing that keeps a replay out of
+`storyboss.h` (the reader and the tick), makes `fights.h` leave the fight alone (as `BossBattle` does), and is
+`groupreplay.h`'s "a replay runs". With `group_boss_replays` a replay is read as a story boss when `BossBattle` is set or
+its catchers are up, and `group_replays`, if on, leaves the life to `group_bosses` (one writer).
+
+**Risks and unknowns of route 2.** Whether a replay sets `BossBattle` (the earlier synthesis says so; not seen live, so
+the reader also takes the replay's catchers); which menu row is the whale and which the titan (the rows are the data's;
+the mod logs the catcher type of the fight it reads); whether presence and the relay's "near" work in a replay arena (the
+two porters must be shown to each other there); whether a replay writes anything to the story save (inferred not: it
+is a separate mission that returns to the room); a replay player next to a campaign player in the same arena would share
+the fight too.
+
 ## Strand contracts (static, 2026-11-21; nothing called)
 
 Question: which gateway calls make, cancel and read a strand contract, and in what shape? Read from the pinned

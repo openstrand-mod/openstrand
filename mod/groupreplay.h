@@ -50,7 +50,10 @@ struct Local {
     int32_t code=-1;           // the Boss Battle code accepted last (-1: none seen)
     std::vector<float> lives;  // while running: the boss's life in percent per part (empty: unknown)
 };
-struct Settings { bool join=false; };      // start a heard replay when in the private room
+struct Settings {
+    bool join=false;       // start a heard replay when in the private room
+    bool lives=true;       // say and take the boss's life; off when group_boss_replays gives it to storyboss.h
+};
 struct Hurt { size_t part=0; float percent=0; };
 struct Actions {
     std::vector<Event> say;                 // to the server

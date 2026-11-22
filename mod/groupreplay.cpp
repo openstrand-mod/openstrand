@@ -62,7 +62,11 @@ Actions Group::tick(const Local& l,uint64_t now){
         pending_.reset();++counters_.givenUp;log_("REPLAY the group's replay did not start here: given up\n");
         a.notices.push_back("The other player's Boss Battle could not be started here.");}
     // The life of the shared fight: said, and taken down to the lowest heard.
+#ifndef MUTANT_GROUPREPLAY_LIVES_TWICE
+    if(l.running&&fight_&&settings_.lives){
+#else
     if(l.running&&fight_){
+#endif
         for(size_t i=0;i<l.lives.size()&&i<MaxParts;++i){
             const float mine=l.lives[i];if(!std::isfinite(mine))continue;
             const int64_t key=lifeKey(mission_,fight_,uint8_t(i));
