@@ -235,7 +235,7 @@ uint32_t currentThread() {
 #endif
 }
 // Process-lifetime pad state shared with the proxy's input-thread wrapper; never destroyed with a Runtime.
-struct PadShared {std::mutex lock;mod::pad::Player player;std::atomic<bool> enabled{false};std::atomic<uint64_t> calls{0},active{0};};
+struct PadShared {std::mutex lock;mod::pad::Player player;std::atomic<bool> enabled{false};std::atomic<uint64_t> calls{0},active{0};mod::spectate::ScriptedHold spectateHold;};
 PadShared padShared;
 // One of the mod's own keys (like, ping): held by the player (focused window only), or by a running pad script, so an
 // unattended test presses it like any other scripted key.
@@ -7674,6 +7674,8 @@ int mod_pad(mod_pad_state* s) {
     // The game's input thread must never wait: skip this poll when a script is being swapped in.
     std::unique_lock<std::mutex> l(padShared.lock,std::try_to_lock);if(!l)return 0;
     mod::pad::Gamepad g;mod::pad::Keys k;if(!padShared.player.sample(mod::nowMs(),g,&k))return 0;
+    // While a watch runs the script's input is the mod's, not the game's (spectate.h ScriptedHold).
+    padShared.spectateHold.filter(spectatingNow.load(std::memory_order_relaxed),g,k);
     s->buttons=g.buttons;s->left_trigger=g.leftTrigger;s->right_trigger=g.rightTrigger;s->lx=g.lx;s->ly=g.ly;s->rx=g.rx;s->ry=g.ry;
     static_assert(sizeof s->keys==mod::pad::MaxKeys,"key slots");
     memcpy(s->keys,k.vk,sizeof s->keys);s->key_count=k.count;s->mouse_buttons=k.mouseButtons;s->mouse_x=k.mouseX;s->mouse_y=k.mouseY;
@@ -7830,6 +7832,7 @@ unsigned mod_status(char* out,unsigned cap) {
           <<",\"pushes\":"<<(r.spectator?r.spectator->pushed().pushes():0)
           <<",\"pops\":"<<(r.spectator?r.spectator->pushed().pops():0)
           <<",\"pop_skipped\":"<<(r.spectator?r.spectator->pushed().popSkipped():0)
+          <<",\"retargets\":"<<(r.spectator?r.spectator->retargets():0)
           <<",\"push_refusal\":\""<<(r.spectator?safe(r.spectator->pushRefusal()):std::string())<<"\"}";}
         o<<",\"free_build\":\""<<mod::freebuild::label(r.freeBuild)<<"\"";
         o<<",\"received_structures\":{\"on\":"<<(r.receivedOn?"true":"false")<<",\"answers\":\""<<mod::received::label(r.receivedEarly)<<"\",\"built\":"<<r.receivedBuilder.changed()<<",\"skipped\":"<<r.receivedBuilder.skipped()<<"}";

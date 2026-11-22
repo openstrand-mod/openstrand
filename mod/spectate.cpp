@@ -375,6 +375,34 @@ void Controller::beforeRemove(const std::vector<uint64_t>& liveKeys){
 #endif
 }
 
+void ScriptedHold::filter(bool spectating,pad::Gamepad& pad,pad::Keys& keys){
+    auto held=[&](uint8_t vk){for(size_t i=0;i<keys.count;++i)if(keys.vk[i]==vk)return true;return false;};
+    if(spectating){
+        // Everything the script holds is the mod's while a watch runs; remember the keys and buttons still down.
+        latchedCount_=0;
+        for(size_t i=0;i<keys.count&&i<latched_.size();++i)latched_[latchedCount_++]=keys.vk[i];
+        latchedMouse_=keys.mouseButtons;
+        pad=pad::Gamepad{};keys=pad::Keys{};
+        return;
+    }
+#ifndef MUTANT_SPECTATE_SCRIPT_LATCH
+    // After the watch: a key or mouse button that was down when it ended stays away from the game until released.
+    uint8_t keep=0;
+    for(uint8_t i=0;i<latchedCount_;++i)if(held(latched_[i]))latched_[keep++]=latched_[i];
+    latchedCount_=keep;
+    latchedMouse_&=keys.mouseButtons;
+    if(latchedCount_||latchedMouse_){
+        pad::Keys out=keys;out.count=0;
+        for(size_t i=0;i<keys.count;++i){
+            bool latched=false;for(uint8_t j=0;j<latchedCount_;++j)latched|=latched_[j]==keys.vk[i];
+            if(!latched)out.vk[out.count++]=keys.vk[i];
+        }
+        out.mouseButtons=uint8_t(keys.mouseButtons&~latchedMouse_);
+        keys=out;
+    }
+#endif
+}
+
 std::vector<std::u16string> Controller::takeNotices(){
     auto out=std::move(notices_);
     notices_.clear();
@@ -638,9 +666,11 @@ void Controller::tick(const LocalContext& local,const std::vector<Target>& targe
         }
 #endif
 #ifndef MUTANT_SPECTATE_BODY_CHANGED
+        // The same player's body made again (the others code remakes a body on a new world or after the game took it
+        // back): it is live and visible (checked above), so the watch follows the new body instead of ending.
         if(cur&&cur->body!=targetBody_){
-            release("target body changed",true,u"Spectate ended: player body changed.");
-            return;
+            if(log_){std::ostringstream o;o<<"SPECTATE body of "<<targetId_<<" remade: 0x"<<std::hex<<targetBody_<<" -> 0x"<<cur->body<<std::dec<<", following it\n";log_(o.str());}
+            targetBody_=cur->body;++retargets_;
         }
 #endif
         // 7. The game's camera component moved the camera since the mod's last write: the free camera does not hold.
