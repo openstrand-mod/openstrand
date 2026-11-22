@@ -25,6 +25,8 @@ for it.
 
 ## One command path
 
+The new actions below use `puppet.debug`, gated at execution by `debug_menu` or test mode as well as the validated game-thread callback. Their gauge actions work without `puppet_probe`; cargo still needs its creator (`puppet_probe`). Direct files cannot bypass the debug gate.
+
 Every command action calls the same code a test driver reaches by writing a command file. A command is one line,
 `VERB [ARGS...] STAMP`, for one command file in the mod's folder (`puppet.cargo`, `puppet.ride`, ...). The menu posts
 that line to an in-memory inbox (`mod/commands.h`); each command handler takes its next command with
@@ -51,6 +53,7 @@ Each line is `VERB ARGS STAMP`. Numbers are packed where a verb takes one number
 
 | File | Verbs | Menu |
 |---|---|---|
+| `puppet.debug` | `porter.heal`, `porter.health BLOOD`, `porter.stamina`, `porter.battery`, `porter.material 0..5`, `cargo.bytype KEY`, `vehicles.truck X Y Z`, `vehicles.bike X Y Z`, `bosses.replay 31..35`, `bosses.replay_here 31..35` | Porter, Cargo, Vehicles, Bosses; all share the same parser and execution gate |
 | `puppet.double` | `peer` (the partner; in group play the nearest other player, 2 m to his right), `echo`, `echoown`, `lead`, `off`, `still`, `crowd N` (0..200), `own<hex mask>` (research) | Players: all but `still` and `own` |
 | `puppet.ride` | `on`, `off`, `park`, `rider`, `lead K` (1..3), `goto X Y Z`, `place X Y Z H`, `seat R F U`, `passenger on HELPER [parent]` / `off`, `tag on/off/all/near`, `stack N`, `stack auto/off`, `stack at ...`, `stack across ...`, `voice N`, `pulse`, `vitals`, `notice`, `continue` | Players, Movement, Vehicles, Server; not `seat`, `passenger`, `stack at/across`, `voice`, `pulse` (research) |
 | `puppet.cargo` | `create ID`, `give ID`, `delete`, `list M`, `hand 6/7`, `part N`, `stream 1/2/3`, `gear 1/2`, `upgrade 0/ID`, `supply 0/2000000+ID*10+M/3000000+ID`, `voidout 0/N/1000+N`, `paver 0/ID*10+K/1000000+ID`, `gazer 1/2`, `catcher 0/1/4/100+N`, `catcherend R`, `cart N`, `cartmove N`, `cartlink 0/1/2`, `cartdel ID`, `rain S`, `unitlose`, `unit`, `loadinfo`, `loadsave`, `loadmake`, `rewards 0/1`, `reward_add`, `order N/+1e9/+2e9`, `mule 0..3`, `muleat N`, `mulemove CM`, `mulegoal N`, `mulegoto CM`, `unbuild MASK`, `request CODE`, `construct TYPE`, `replay N`, `replaylog 0/1`, `privateroom 0/1`, `replaycode CODE(+256)`, `bosslife 0/1`, `reptrace 0/1`, `perfrate`, `perfshadow`, `perfhide`, `perffar`, `perfminlod`, `perfpbd`, `tocart` | Cargo, Vehicles, Enemies, Bosses, Structures, World, Diagnostics; not `give`, `delete`, `part`, `stream`, `gear`, `cartdel`, `loadsave`, `loadmake`, `tocart`, `perfshadow`, `perfminlod`, `perfpbd`, `voidout 1000+N` (research or two-step tests) |
@@ -115,20 +118,42 @@ feature on or off" as not yet. Group play: `group_cargo`, `group_enemies`, `grou
 | UI state (`ui state`) | Diagnostics |
 | lockers, delivery board, rankings, wear, signs, death pose, photo mode | the game's own menus and the features' own paths; nothing to start from the menu |
 
+## New actions (game-free implementation, not run live)
+
+These actions use `puppet.debug` with the run stamp last. They recheck a healthy,
+readable porter and gameplay state at execution; a queued action is not a spawn
+claim. All native calls remain under the existing pinned-image and enforced-network
+game-thread callback. Exceptions become explicit refusals.
+
+| Action / menu id | Arguments | Evidence and behavior |
+|---|---|---|
+| `porter.heal`, `porter.stamina`, `porter.battery` | none | One-shot full blood, stamina, or porter battery through the previously live-recorded real-gauge wrappers; readback checked. Continuous F3 switches are independent. |
+| `porter.health` | positive blood value | Checked nonlethal rescue setter, at most current maximum. Reports a differing readback rather than claiming the value stuck. |
+| `porter.material` | index 0..5 | Real crates: crystals, metals, ceramics, chemicals, special alloys, resins. Catalogue names verified previously; each crate's pickup credit still needs checking. |
+| `cargo.bytype` / `cargo.material` | catalogue key / material picker | Real cargo two metres behind the porter, 0.5 m up. The key may be decimal or `0x` hexadecimal in the direct command. It is the original catalogue lookup key, not a row or case-type enum. Requires a loaded definition with matching NameCode. Five seconds between requests, at most 20 tracked ground crates. Logs a matching new (index, slot) record or a 10 s timeout. |
+| `vehicles.truck`, `vehicles.bike` | X Y Z, game axes (z up) | **UNVERIFIED** actor-backed online-vehicle request through `parked::nativeApi`; four requests per porter/world, no automatic retries. Logs actor plus entity, or a 10 s timeout. Use Vehicle prompt, driving, charge defaults and save/reload behavior remain unknown. Can be saved. Debug ids are excluded from the server's parked planner; no unsafe actor-only removal action. |
+| `bosses.replay` / `bosses.start` | unranked code 31..35 | **UNVERIFIED** remote facility-room entry: chooses the nearest current-map delivery base, checks request bytes, calls the native room loader with a real facility, waits at most 90 s for PrivateRoom + StayPrivateRoom with no cutscene/loading/menu, then sends code+256 through the flag-call route. Logs each call and write. Gate loss or changed/missing porter cancels the pending trigger. A timeout cannot undo an already queued room entry. May autosave and change the return location. |
+| `bosses.replay_here` | unranked code 31..35 | Only the replay trigger; requires a controllable private room, on foot. Enter normally and Examine Figures first. The underlying packed codes 287..291 worked previously in that state; this adapter has not run live. Whether Figures is always required, early-save unlock bypass and each code's boss mapping remain unknown. |
+
+Material keys are `0x3325515b`, `0x485b9f46`, `0x09e6bb84`, `0x2b555a36`,
+`0x0f0cdc02`, `0x0ae5c9ac` respectively. The old live-created Resins (40) key
+`0x0782598d` is also a useful catalogue-key probe. The previous mission-number
+probe moved from menu id `bosses.replay` to `bosses.mission`; its legacy
+`puppet.cargo replay` command is unchanged. The new code range deliberately
+excludes ranked codes. It does not change unlock facts or claim an arbitrary
+open-world boss spawner.
+
 ## Not yet (listed, refused, and what each needs)
 
 | Entry | What it needs |
 |---|---|
-| Spawn a MULE | the game's actor spawn for a MULE (its spawn request or a camp's member creation) found and checked |
-| Spawn BTs here | the BT area's spawn call (BTs come from the game's BT areas, not from a create call the mod knows) |
-| Spawn a terrorist | as the MULE, for the terrorist actors |
+| Spawn a MULE | `pe_mule` is a loaded resource, but creation, AI/camp registration, equipment and owned lifetime are unverified; existing MULE relocation is available |
+| Spawn BTs here | rain activates existing registered BT areas; new area/locator and individual-gazer creation are not established |
+| Spawn a terrorist | `pe_demens` resource alone does not establish actor/camp creation or cleanup |
 | Alarm the nearest camp | which camp is nearest (the `mule` test alarms every calm camp at once) |
-| Start a chosen BT boss here | the boss-on-demand research under way (a story boss outside its order; `group_boss_replays` uses the private room's replays meanwhile) |
 | Start a human boss fight (Higgs, Cliff) | the human-boss readers under way (their actor units are not verified) |
-| Spawn a truck, a reverse trike | a vehicle spawner (the garage's call is not known; `lead K` draws a vehicle the mod drives, not a real one) |
 | Charge my vehicle's battery | the riding vehicle's charge field (the resource's `+0x130` is the capacity setting) |
-| Make cargo of a chosen kind | a list of the game's item hashes by name; only resins is known (the material crate entry uses it) |
-| Give a weapon or equipment | a give-equipment call |
+| Give a weapon or equipment | use a loaded catalogue key with `cargo.bytype`; usability and definition-default ammo/durability need a live check; refilling an existing item is not established |
 | Teleport to another player, to the map marker | a player picker over the relay's positions; the map marker's position read |
 | Watch a chosen player | a player picker (watching works from the player list: hold O, then [ or ]) |
 | Spawn a stand-in player that walks on its own | a bot body: the stand-ins only copy this porter or a real partner |
@@ -161,3 +186,12 @@ not run again: `move.by` posted its `goto` but nothing moved (the `goto` handler
 passenger key had made one; it now makes it itself), and `peer` had nothing to copy in group play (it now copies the
 nearest other player, 2 m to his right). The pad's D-pad and chord did not reach the menu from a pad script (the menu
 read only the real pad; it now reads a running pad script's buttons too). Not seen yet: the real pad.
+
+
+New action checks: `make -C mod -j3 debug-actions-test` runs the parser, fake native
+callbacks, asynchronous replay gate/timeout/identity checks and fake catalogue /
+facility memory, plus the menu tests and registered `debugactions` mutants. The
+normal game-thread suite includes the new command tests and mutant family. The
+real runtime's gauge writes and file/menu equivalence are exercised by
+`python3 mod/test_testmode.py mod/build/fake.so debug_actions`; the existing `panel`
+property checks the F7 path. All new actions still require live verification.

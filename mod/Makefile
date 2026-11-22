@@ -557,7 +557,7 @@ route-test: build/route-test
 	./build/route-test
 	python3 -B mutants.py --sources "route_test.cpp route.cpp" --prefix build/mutant-route- $(ROUTE_MUTANTS) && echo KILLED 31 route mutants
 .PHONY: route-test
-game-thread-test: build/groupmules-test build/quickchat-test build/carryplayer-test build/roster-test build/together-test build/zipline-levels-test build/ziplines-test build/structure-social-test build/groupsignals-test build/handover-test build/vehicleload-test build/groupsupply-test build/rescue-test build/groupreplay-test build/grouppings-test build/groupmarkers-test build/groupweather-test build/hudmarkers-test build/roadshare-test build/groupevents-test build/othervehicles-test build/parked-test build/groupcargo-test build/lostcargo-test build/livebuild-test build/groupsigns-test build/serverworld-test build/mapicons-test build/wire-test build/rewards-test build/ui-test build/orderload-test build/guard-test build/carts-test build/wheels-test build/controls-test build/voidout-test build/mule-goal-test build/passenger-test build/place-test build/roads-test build/own-strand-test build/offer-strand-test build/received-test build/bts-test build/enemies-test build/orders-test build/game-thread-test build/puppet-test build/double-test build/pad-test build/cargo-test build/carry-visual-test build/structures-test build/sync-fuzz build/world-fuzz build/structures-fuzz build/partner-test build/coop-partner build/body-test build/auto-continue-test build/marker-test build/gear-test build/outfit-test build/ride-test build/weather-test build/stack-test build/online-test build/link-test build/vitals-test build/likes-test build/nametag-test build/notice-test build/help-test build/debugmenu-test build/serverinfo-test build/chat-test build/strand-notices-test build/signals-test build/story-test build/enemy-poses-test build/others-test build/crowd-test build/fights-test build/storyboss-test build/testmode-test build/freebuild-test build/grouporders-test build/bodylod-test build/gestures-test build/groupscan-test
+game-thread-test: build/commands-test build/groupmules-test build/quickchat-test build/carryplayer-test build/roster-test build/together-test build/zipline-levels-test build/ziplines-test build/structure-social-test build/groupsignals-test build/handover-test build/vehicleload-test build/groupsupply-test build/rescue-test build/groupreplay-test build/grouppings-test build/groupmarkers-test build/groupweather-test build/hudmarkers-test build/roadshare-test build/groupevents-test build/othervehicles-test build/parked-test build/groupcargo-test build/lostcargo-test build/livebuild-test build/groupsigns-test build/serverworld-test build/mapicons-test build/wire-test build/rewards-test build/ui-test build/orderload-test build/guard-test build/carts-test build/wheels-test build/controls-test build/voidout-test build/mule-goal-test build/passenger-test build/place-test build/roads-test build/own-strand-test build/offer-strand-test build/received-test build/bts-test build/enemies-test build/orders-test build/game-thread-test build/puppet-test build/double-test build/pad-test build/cargo-test build/carry-visual-test build/structures-test build/sync-fuzz build/world-fuzz build/structures-fuzz build/partner-test build/coop-partner build/body-test build/auto-continue-test build/marker-test build/gear-test build/outfit-test build/ride-test build/weather-test build/stack-test build/online-test build/link-test build/vitals-test build/likes-test build/nametag-test build/notice-test build/help-test build/debugmenu-test build/serverinfo-test build/chat-test build/strand-notices-test build/signals-test build/story-test build/enemy-poses-test build/others-test build/crowd-test build/fights-test build/storyboss-test build/testmode-test build/freebuild-test build/grouporders-test build/bodylod-test build/gestures-test build/groupscan-test
 	./build/story-test
 	./build/wire-test
 	./build/rewards-test
@@ -623,6 +623,7 @@ game-thread-test: build/groupmules-test build/quickchat-test build/carryplayer-t
 	./build/notice-test
 	./build/help-test
 	./build/debugmenu-test
+	./build/commands-test
 	./build/serverinfo-test
 	./build/chat-test
 	./build/quickchat-test
@@ -795,3 +796,12 @@ photo-mode-test: build/photo-mode-test
 	python3 -B mutants.py --sources "$(PHOTOMODE_SRC)" --prefix build/mutant-photomode- $(PHOTOMODE_MUTANTS) && echo KILLED 9 photo mode mutants
 test: photo-mode-test
 .PHONY: photo-mode-test
+
+# New debug actions use fake native callbacks and read-only fake catalogue/facility memory.
+build/commands-test: commands_test.cpp commands.cpp commands.h | build
+	$(CXX) $(FLAGS) commands_test.cpp commands.cpp -o $@
+.PHONY: debug-actions-test
+debug-actions-test: build/commands-test build/debugmenu-test
+	./build/commands-test
+	./build/debugmenu-test
+	MUTANT_JOBS=3 python3 -B test_game_thread_mutants.py debugactions
