@@ -14,7 +14,7 @@ const char* const ModeNames[]={"","coop","race"};
 const char* const WhoNames[]={"first","each","all","team"};
 const char* const OnNames[]={"warn","fail","penalty"};
 const char* const WhereNames[]={"self","team","one"};
-const char* const BossNames[]={"catcher","whale","titan","higgs","cliff"};
+const char* const BossNames[]={"catcher","octopus","quad","whale","titan","higgs","cliff"};
 const char* const Phase2Rules[]={"vehicle","cargo_damage","max_weight","min_weight","no_structures","equipment","night","timefall"};
 const char* const Phase2Actions[]={"spawn_mules","bt_area","spawn_boss","spawn_vehicle","weather","time"};
 const char* const Items[]={"resins"};   // cargo a job may give: an item with a known hash (testmode's crate path)
@@ -145,6 +145,8 @@ Action action(const V& v,const std::string& w){
     else if(kind=="mules_to"){a.kind=ActionKind::MulesTo;only(p,at,{"east"});if(!p.has("east"))bad(at+" needs east");a.east=whole(p.get("east"),at+".east",1,MulesEastMax);}
     else if(kind=="boss_trap"){a.kind=ActionKind::BossTrap;only(p,at,{"boss","at"});if(!p.has("boss")||!p.has("at"))bad(at+" needs boss and at");
         a.boss=BossNames[pick(p.get("boss"),at+".boss",BossNames)];a.at=point(p.get("at"),at+".at");}
+    else if(kind=="mule_trap"){a.kind=ActionKind::MuleTrap;only(p,at,{"count","at"});if(!p.has("count")||!p.has("at"))bad(at+" needs count and at");
+        a.count=whole(p.get("count"),at+".count",1,MuleTrapMax);a.at=point(p.get("at"),at+".at");}
     else if(kind=="arena"){a.kind=ActionKind::Arena;only(p,at,{"replay"});if(!p.has("replay"))bad(at+" needs replay");a.replay=whole(p.get("replay"),at+".replay",ReplayFirst,ReplayLast);}
     else if(kind=="succeed"||kind=="fail"){a.kind=kind=="succeed"?ActionKind::Succeed:ActionKind::Fail;a.text=text(p,at,MessageMax,false);}
     else if(kind=="stage"){a.kind=ActionKind::Stage;a.stage=ident(p,at);}
@@ -152,10 +154,15 @@ Action action(const V& v,const std::string& w){
     return a;
 }
 }
+std::optional<unsigned> catcherType(const std::string& b){
+#ifdef MUTANT_JOB_TRAP_ANY_BOSS
+    if(b=="whale"){return 2u;}if(b=="titan"){return 3u;}   // the mutant: a boss with no open-world spawner sent to the catcher's
+#endif
+    if(b=="catcher"){return 8u;}if(b=="octopus"){return 0u;}if(b=="quad"){return 1u;}return std::nullopt;}
 const char* tierName(Tier t){static const char* const n[]={"message","weather","enemies","boss"};return n[size_t(t)];}
 std::optional<Tier> tierOf(const std::string& s){for(unsigned i=0;i<4;++i)if(s==tierName(Tier(i)))return Tier(i);return std::nullopt;}
 const char* ruleName(Rule r){static const char* const n[]={"corridor","no_vehicles","time_limit","min_cases","no_death","no_down","no_caught","no_fast_travel"};return n[size_t(r)];}
-const char* actionName(ActionKind k){static const char* const n[]={"message","marker","rain","boss_trap","arena","catcher","alarm","mules_to","succeed","fail","stage"};return n[size_t(k)];}
+const char* actionName(ActionKind k){static const char* const n[]={"message","marker","rain","boss_trap","arena","catcher","alarm","mules_to","succeed","fail","stage","mule_trap"};return n[size_t(k)];}
 const char* stateName(State s){static const char* const n[]={"idle","loaded","ready","held","running","suspended","finished","failed","abandoned"};return n[size_t(s)];}
 
 // ---- The document -----------------------------------------------------------------------------------------------------
@@ -323,6 +330,7 @@ std::string actionJson(const Action& a){
     case ActionKind::Marker:p="{\"at\":"+pt(a.at)+",\"seconds\":"+u(a.seconds)+"}";break;
     case ActionKind::Rain:p="{\"seconds\":"+u(a.seconds)+"}";break;
     case ActionKind::BossTrap:p="{\"boss\":"+quote(a.boss)+",\"at\":"+pt(a.at)+"}";break;
+    case ActionKind::MuleTrap:p="{\"count\":"+u(a.count)+",\"at\":"+pt(a.at)+"}";break;
     case ActionKind::Arena:p="{\"replay\":"+u(a.replay)+"}";break;
     case ActionKind::Catcher:case ActionKind::Alarm:p="true";break;
     case ActionKind::MulesTo:p="{\"east\":"+u(a.east)+"}";break;
@@ -389,7 +397,7 @@ Tier tier(const Job& j){
         Tier x=Tier::Message;
         switch(a.kind){
         case ActionKind::Rain:x=Tier::Weather;break;
-        case ActionKind::Alarm:case ActionKind::MulesTo:x=Tier::Enemies;break;
+        case ActionKind::Alarm:case ActionKind::MulesTo:case ActionKind::MuleTrap:x=Tier::Enemies;break;
         case ActionKind::BossTrap:case ActionKind::Arena:case ActionKind::Catcher:x=Tier::Boss;break;
         default:break;}
         if(x>t)t=x;}
@@ -669,6 +677,13 @@ void Runner::running(const Sample& s,Out& out){
         }
     }else if(s.suspended&&trust_){   // replay: a trip the replay did not see begin (a trap fired by another member)
         state_=State::Suspended;arena_.step=1;keep(s,true);return;}
+    // A boss trap's catcher (the open-world spawner): awaited, fighting, then gone with no game over: beaten.
+    if(trap_.on&&state_==State::Running){
+        if(trust_){beaten_.insert(trap_.trigger);trap_={};}
+        else if(s.flagsKnown&&(s.flags&FlagGameOver)){end(State::Failed,"the catcher won",s.ms,out);return;}
+        else if(s.fight&&*s.fight)trap_.fighting=true;
+        else if(trap_.fighting&&s.fight&&!*s.fight){beaten_.insert(trap_.trigger);trap_={};out.notes.push_back({"Catcher beaten.",false});}
+        else if(!trap_.fighting&&s.ms>trap_.askedAt+TrapFightMs){trap_={};out.notes.push_back({"The trap's catcher never came. "+job_.name+" goes on.",true});}}
     // Restrictions.
     for(unsigned r=0;r<job_.restrictions.size()&&(state_==State::Running||state_==State::Suspended);++r){
         const Restriction& x=job_.restrictions[r];bool now=false;std::string why;
@@ -855,9 +870,16 @@ void Runner::fire(unsigned t,Out& out){
             arena_.step=1;arena_.trigger=t;arena_.code=a.replay;arena_.askedAt=lastMs_;arena_.beaten=false;state_=State::Suspended;
             if(prev_)keep(*prev_,true);
             out.actions.push_back({t,a,false,0});break;
+        case ActionKind::BossTrap:
+            if(catcherType(a.boss)&&!trap_.on){trap_.on=true;trap_.fighting=false;trap_.trigger=t;trap_.askedAt=lastMs_;}
+            out.actions.push_back({t,a,false,0});break;
         default:out.actions.push_back({t,a,false,0});break;
         }
     }
+}
+void Runner::trapRefused(unsigned t,const std::string& why,Out& out){
+    if(!trap_.on||trap_.trigger!=t)return;
+    trap_={};out.notes.push_back({"The trap did not start"+(why.empty()?std::string():": "+why)+". "+job_.name+" goes on.",true});
 }
 void Runner::arenaRefused(unsigned t,Out& out){
     if(state_!=State::Suspended||arena_.trigger!=t)return;

@@ -19,6 +19,7 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
     if(!j->has(m)){if(why)*why=std::string("this job has no ")+(m==jobs::Mode::Coop?"convoy":"race")+" mode";return false;}
     if(auto no=jobaction::Gate::allowed(*j,f);!no.empty()){if(why)*why="not on this server: "+no;return false;}
     if(runner_&&(runner_->state()==jobs::State::Running||runner_->state()==jobs::State::Suspended))abandon("another job was loaded",0);
+    cleanupTraps("another job was loaded");spawns_.clear();
     digest32_=jobs::digest32(*j);digestHex_=jobs::digestHex(*j);
     runner_=std::make_unique<jobs::Runner>(*j,self_,m);gate_=jobaction::Gate();marks_.clear();joiners_.clear();countdown_=route::Countdown();
     posted_.clear();refused_.clear();left_=false;askedAt_=0;lastState_=jobs::State::Loaded;
@@ -27,7 +28,7 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
     return true;
 }
 void Glue::abandon(const std::string& why,uint64_t){
-    if(!runner_){return;}jobs::Out o;runner_->abandon(why,o);
+    if(!runner_){return;}jobs::Out o;runner_->abandon(why,o);cleanupTraps(why.empty()?std::string("abandoned"):why);
     for(auto& n:o.notes)say(n.text,n.warning);
     for(auto& e:o.send)queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});
 }
@@ -71,11 +72,32 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now){
             refused_.push_back(what+": "+no);if(refused_.size()>PostsKept)refused_.erase(refused_.begin());
             say("A trap did not run ("+what+"): "+no+".",true);
             if(d.action.kind==jobs::ActionKind::Arena&&d.step==0){jobs::Out r;runner_->arenaRefused(d.trigger,r);for(auto& n:r.notes)say(n.text,n.warning);}
+            if(d.action.kind==jobs::ActionKind::BossTrap){jobs::Out r;runner_->trapRefused(d.trigger,no,r);}
             continue;}
         auto l=jobaction::line(d.action,d.step);if(!l)continue;
-        posts_.push_back({l->file,l->text});
-        posted_.push_back(l->file+" "+l->text);if(posted_.size()>PostsKept)posted_.erase(posted_.begin());
-        log_.push_back("JOB action "+what+" -> "+l->file+" "+l->text+"\n");}
+        post(*l,what);
+        if(jobaction::cleanup(d.action.kind)){Trap k{d.action.kind,d.trigger,runner_->stage()};traps_.push_back(k);
+            spawns_.push_back({d.action.kind==jobs::ActionKind::BossTrap?"catcherat":"mulereinforce",k});if(spawns_.size()>8)spawns_.pop_front();}}
+}
+void Glue::post(const jobaction::Line& l,const std::string& what){
+    posts_.push_back({l.file,l.text});
+    posted_.push_back(l.file+" "+l.text);if(posted_.size()>PostsKept)posted_.erase(posted_.begin());
+    log_.push_back("JOB action "+what+" -> "+l.file+" "+l.text+"\n");
+}
+void Glue::cleanupTraps(const std::string& why){
+    for(auto& k:traps_)if(auto l=jobaction::cleanup(k.kind))post(*l,std::string("cleanup of ")+jobs::actionName(k.kind)+" ("+why+")");
+    traps_.clear();
+}
+void Glue::spawnResult(const std::string& verb,const std::string& refused){
+    for(auto it=spawns_.begin();it!=spawns_.end();++it){
+        if(it->first!=verb)continue;
+        const Trap k=it->second;spawns_.erase(it);
+        if(refused.empty()){log_.push_back("JOB trap "+verb+" ran\n");return;}
+        say("The trap did not start ("+std::string(jobs::actionName(k.kind))+"): "+refused+".",true);
+        refused_.push_back(std::string(jobs::actionName(k.kind))+": "+refused);if(refused_.size()>PostsKept)refused_.erase(refused_.begin());
+        for(auto t=traps_.begin();t!=traps_.end();++t)if(t->kind==k.kind&&t->trigger==k.trigger){traps_.erase(t);break;}   // nothing to clean up
+        if(runner_&&k.kind==jobs::ActionKind::BossTrap){jobs::Out o;runner_->trapRefused(k.trigger,refused,o);for(auto& n:o.notes)log_.push_back("JOB "+n.text+"\n");}
+        return;}
 }
 void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
     if(!runner_)return;
@@ -84,6 +106,16 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
     if(askedAt_&&now>askedAt_+3000){askedAt_=0;say("No answer: this server cannot start jobs together.",true);}
     jobs::Out o;runner_->feed(s,o);handle(o,f,now);
     const auto st=runner_->state();
+    // Traps: cleaned up when the stage they fired in is over, or the run is.
+    {const bool over=st==jobs::State::Finished||st==jobs::State::Failed||st==jobs::State::Abandoned;
+#ifdef MUTANT_JOB_CLEANUP_SKIPPED
+     const bool end=st==jobs::State::Finished;   // the mutant: a failed or abandoned run leaves its traps behind
+#else
+     const bool end=over;
+#endif
+     std::vector<Trap> keep;
+     for(auto& k:traps_){if(end||runner_->stage()>k.stage){if(auto l=jobaction::cleanup(k.kind))post(*l,std::string("cleanup of ")+jobs::actionName(k.kind));}else keep.push_back(k);}
+     traps_=keep;}
     // At the start: JobJoin every 2 s (the others count who is there).
     if((st==jobs::State::Ready||st==jobs::State::Held)&&now>=joinAt_+jobs::JoinEveryMs){joinAt_=now;
         queue({bc::SignalKind::JobJoin,digest32_,bc::jobTarget(st==jobs::State::Held?runner_->team():0,uint8_t(runner_->mode()),stateCode(st),0)});}

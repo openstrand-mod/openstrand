@@ -8,8 +8,8 @@ in group play with `jobs` and the real coop-world relay.
   Ann's porter is posted in both games (`rain 60` in each one's mod_status `posted`).
 - by "all" with Cee in the convoy: Cee rides a vehicle (no_vehicles, each) and fails out; Ann and Bob go on and finish.
 - Dee runs a race alone with the private-room fallback on: entering the trap's area posts `privateroom 1`, the room
-  (made-up flags) brings `replaycode 289`, the boss beaten and back, the job finishes; a boss trap (open-world) is refused
-  "needs the open-world spawner"; a job above `job_actions` is refused at load.
+  (made-up flags) brings `replaycode 289`, the boss beaten and back, the job finishes; a titan boss trap is refused
+  "needs the open-world spawner"; a MULE trap is posted as `mulereinforce` and cleaned up (`mulerelease 0`) when its stage ends; a job above `job_actions` is refused at load.
 - The mutant build fake-job-signals.so (nothing of the job reaches the relay) must fail: the convoy never starts together.
 
   python3 test_jobs_world.py WORLD                     the test, then its mutant build
@@ -168,7 +168,7 @@ def arena(library,world_):
             os.environ['XDG_STATE_HOME']=str(root/'state-Dee')
             d=Game(folder,library,'Dee',(0,0,5),4,0,relay,{'virtual_pad':True,'jobs':True,'job_actions':'boss','job_arena_fallback':True});games.append(d)
             d.lib.mod_test_set_job_flags.argtypes=[c.c_uint64,c.c_int]
-            trap=[{'id':'t2','when':{'enter':'a1'},'do':[{'arena':{'replay':289}}]},{'id':'t3','when':{'checkpoint':'c1'},'do':[{'boss_trap':{'boss':'titan','at':[20,5,0]}}]}]
+            trap=[{'id':'t2','when':{'enter':'a1'},'do':[{'arena':{'replay':289}}]},{'id':'t3','when':{'checkpoint':'c1'},'do':[{'boss_trap':{'boss':'titan','at':[20,5,0]}},{'mule_trap':{'count':2,'at':[25,5,3]}}]}]
             text=job('Trap run',extra_triggers=trap,modes=('race',),team_min=1,
                      stages=[{'id':'s1','objectives':[{'reach':['c1','c2']}]},{'id':'s2','objectives':[{'defeat':'t2'}]},{'id':'s3','objectives':[{'reach':['c3']}]}])
             put(d,'trap',text);command(d,'load trap race')
@@ -180,11 +180,15 @@ def arena(library,world_):
             s=jobs(d.status())
             oracle(any(p.endswith('privateroom 1') for p in s['posted']) and not any('replaycode' in p for p in s['posted']),('the room first',s['posted']))
             oracle(any('needs the open-world spawner' in r for r in s['refused']),('the boss trap refused',s['refused']))
+            oracle(any(p.endswith('mulereinforce 2 25 3 5') for p in s['posted']),('the MULE trap posted in the game\'s axes',s['posted']))
+            # Its handler either ran (then its cleanup comes when stage 1 ends) or refused (said as the trap's message).
+            mule_refused=any(r.startswith('mule_trap:') for r in s['refused'])
             d.lib.mod_test_set_job_flags(1<<3,1);d.place((900,900,5))
             oracle(run(games,2,lambda:any('replaycode 289' in p for p in jobs(d.status())['posted'])),('no replay code in the room',jobs(d.status())))
             d.lib.mod_test_set_job_flags(1<<15,1);run(games,0.5);d.lib.mod_test_set_job_flags(1<<16,1);run(games,0.5)
             d.lib.mod_test_set_job_flags(1<<3,1);run(games,0.5);d.place((40,0,5));d.lib.mod_test_set_job_flags(0,1)
             oracle(run(games,3,lambda:jobs(d.status())['state']=='running' and jobs(d.status())['stage']==2),('not back from the fight',jobs(d.status())))
+            oracle(mule_refused or any(p.endswith('mulerelease 0') for p in jobs(d.status())['posted']),('the MULE trap not cleaned up at its stage\'s end',jobs(d.status())))
             walk([d],[[(40,0,5),(61,0,5)]],8)
             oracle(run(games,3,lambda:jobs(d.status())['state']=='finished'),('not finished',jobs(d.status())))
             oracle(jobs(d.status())['breaches']==0,('the trip counted as a teleport',jobs(d.status())))

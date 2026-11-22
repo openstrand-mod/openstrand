@@ -16,12 +16,18 @@ struct Line { std::string file,text; };   // the command file and "VERB ARGS" (t
 // The line for an action; nullopt for the kinds the runner shows itself (message, marker, succeed, fail, stage) and
 // for numbers out of bounds. step: the arena's second line (the replay code) when 1.
 std::optional<Line> line(const jobs::Action&,unsigned step=0);
+// A trap's cleanup, posted when the stage it fired in ends or the run ends (finished, failed, abandoned): a boss trap's
+// catcher fight ended with its new cleared spheres taken out (catcherat_end 101: the save keeps none), a MULE trap's
+// MULEs released (mulerelease 0). nullopt for every other kind.
+std::optional<Line> cleanup(jobs::ActionKind);
+// Positions in a spawner's line: the game's axes (x, y on the ground, z up), metres, from the job's presence axes.
+std::string gamePlace(const jobs::Point&);
 jobs::Tier tierOf(jobs::ActionKind);
 struct Facts {
     jobs::Tier limit=jobs::Tier::Enemies;   // the server's job_actions (the config's, until the server says)
     bool saves=false;                       // job_saves
     bool fallback=false;                    // job_arena_fallback: the private-room trip may run
-    bool spawner=false;                     // an open-world boss spawner exists (none in this build)
+    bool spawner=false;                     // the open-world spawner commands are in this build (spawners.h: catcherat, mulereinforce)
     bool cargoCommands=false;               // puppet_probe: the cargo command file's handlers run here
     bool enemyPositions=false;              // share_enemy_positions: mulegoto runs here
     bool inWorld=false,inEvent=false,down=false;

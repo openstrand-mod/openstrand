@@ -27,10 +27,14 @@ public:
     bool load(const std::string& text,const std::string& mode,const jobaction::Facts&,std::string* why);
     bool loaded() const {return runner_!=nullptr;}
     void abandon(const std::string& why,uint64_t now);
-    void unload(){runner_.reset();}
+    void unload(){cleanupTraps("unloaded");runner_.reset();}
     // Start together: "" when asked (a RaceStart to send, or alone and offline a countdown here), else why not.
     std::string go(uint64_t now,bool online);
     void signal(const SignalIn&,uint64_t now);
+    // What a spawner command this job posted did (mod.cpp from the handler: verb "catcherat" or "mulereinforce", the
+    // refusal or "" when it ran). A refusal is the trap's message in the info log; the run goes on.
+    void spawnResult(const std::string& verb,const std::string& refused);
+    size_t trapsOpen() const {return traps_.size();}
     void tick(const jobs::Sample&,const jobaction::Facts&,uint64_t now);
     // What the caller does with it, taken each tick.
     std::vector<Post> takePosts(){auto v=std::move(posts_);posts_.clear();return v;}
@@ -46,6 +50,10 @@ public:
     const std::vector<std::string>& refused() const {return refused_;}
 private:
     void handle(jobs::Out&,const jobaction::Facts&,uint64_t now);
+    void post(const jobaction::Line&,const std::string& what);
+    void cleanupTraps(const std::string& why);   // every trap still open: its cleanup line
+    struct Trap { jobs::ActionKind kind;unsigned trigger=0,stage=0; };
+    std::vector<Trap> traps_;std::deque<std::pair<std::string,Trap>> spawns_;   // traps posted and not cleaned up; spawner lines awaiting their result
     void queue(SignalOut s){if(out_.size()<SendQueueMax)out_.push_back(s);else ++dropped_;}
     void say(const std::string& line,bool warning=false){lines_.push_back(line);log_.push_back(std::string("JOB ")+(warning?"warning: ":"")+line+"\n");}
     uint64_t self_=0;std::unique_ptr<jobs::Runner> runner_;uint32_t digest32_=0;std::string digestHex_;

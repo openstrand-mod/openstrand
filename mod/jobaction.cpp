@@ -1,15 +1,21 @@
 #include "jobaction.h"
 #include <cmath>
+#include <cstdio>
 namespace mod::jobaction {
 namespace {
 const std::string Cargo="puppet.cargo";
-long cm(double metres){return long(std::lround(metres*100));}
+std::string decimal(double v){char b[32];std::snprintf(b,sizeof b,"%.2f",v);std::string s=b;while(s.back()=='0')s.pop_back();if(s.back()=='.')s.pop_back();return s=="-0"?"0":s;}
 }
+std::string gamePlace(const jobs::Point& p){return decimal(p.x)+" "+decimal(p.z)+" "+decimal(p.y);}
+std::optional<Line> cleanup(jobs::ActionKind k){
+    if(k==jobs::ActionKind::BossTrap)return Line{Cargo,"catcherat_end 101"};
+    if(k==jobs::ActionKind::MuleTrap)return Line{Cargo,"mulerelease 0"};
+    return std::nullopt;}
 jobs::Tier tierOf(jobs::ActionKind k){
     using K=jobs::ActionKind;using T=jobs::Tier;
     switch(k){
     case K::Rain:return T::Weather;
-    case K::Alarm:case K::MulesTo:return T::Enemies;
+    case K::Alarm:case K::MulesTo:case K::MuleTrap:return T::Enemies;
     case K::BossTrap:case K::Arena:case K::Catcher:return T::Boss;
     default:return T::Message;}
 }
@@ -23,11 +29,10 @@ std::optional<Line> line(const jobs::Action& a,unsigned step){
     case K::Arena:
         if(a.replay<jobs::ReplayFirst||a.replay>jobs::ReplayLast)return std::nullopt;
         return step?Line{Cargo,"replaycode "+std::to_string(a.replay)}:Line{Cargo,"privateroom 1"};
-    case K::BossTrap:{   // the open-world spawner's line, for when its handler exists: kind and place in centimetres
-        unsigned kind=0;const char* const bosses[]={"catcher","whale","titan","higgs","cliff"};
-        for(unsigned i=0;i<5;++i)if(a.boss==bosses[i])kind=i+1;
-        if(!kind)return std::nullopt;
-        return Line{Cargo,"spawnboss "+std::to_string(kind)+" "+std::to_string(cm(a.at.x))+" "+std::to_string(cm(a.at.y))+" "+std::to_string(cm(a.at.z))};}
+    case K::BossTrap:{   // a catcher at the place (spawners.h catcherat X Y Z TYPE); no spawner for the other bosses
+        auto type=jobs::catcherType(a.boss);if(!type)return std::nullopt;
+        return Line{Cargo,"catcherat "+gamePlace(a.at)+" "+std::to_string(*type)};}
+    case K::MuleTrap:if(a.count<1||a.count>jobs::MuleTrapMax)return std::nullopt;return Line{Cargo,"mulereinforce "+std::to_string(a.count)+" "+gamePlace(a.at)};
 #ifdef MUTANT_JOB_RAW_COMMAND
     case K::Message:return Line{Cargo,a.text};   // the mutant: a job's text reaches the command path as it is
 #endif
@@ -46,7 +51,8 @@ std::string Gate::check(const jobs::Dispatch& d,const Facts& f,uint64_t now){
     if(tierOf(k)>f.limit)return std::string("above this server's tier (")+jobs::tierName(f.limit)+")";
 #endif
     if(k==K::Catcher&&!f.saves)return "it writes the save (job_saves is off)";
-    if(k==K::BossTrap&&!f.spawner)return "needs the open-world spawner (not in this build)";
+    if(k==K::BossTrap&&!jobs::catcherType(d.action.boss))return "needs the open-world spawner (none yet for "+d.action.boss+")";
+    if((k==K::BossTrap||k==K::MuleTrap)&&!f.spawner)return "needs the open-world spawner (not in this build)";
     if(k==K::Arena&&!f.fallback)return "the private-room fallback is off (job_arena_fallback)";
     if(!line(d.action,d.step))return "out of bounds";
     if(!f.cargoCommands)return "off here (the cargo commands need puppet_probe)";

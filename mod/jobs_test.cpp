@@ -4,6 +4,7 @@
 // then the action kinds to command lines and their gates. Every protection has a mutant (Makefile JOBS_MUTANTS).
 #include "jobs.h"
 #include "jobaction.h"
+#include "jobrunner.h"
 #include "../world/json.h"
 #include <algorithm>
 #include <cstdio>
@@ -289,7 +290,7 @@ static void actions(){
     a.kind=ActionKind::Arena;a.replay=289;CHECK(line(a,0)->text=="privateroom 1"&&line(a,1)->text=="replaycode 289");a.replay=300;CHECK(!line(a));
     a.kind=ActionKind::Alarm;CHECK(line(a)->text=="mule 9");a.kind=ActionKind::MulesTo;a.east=20;CHECK(line(a)->text=="mulegoto 2000");
     a.kind=ActionKind::Catcher;CHECK(line(a)->text=="catcher 0");
-    a.kind=ActionKind::BossTrap;a.boss="titan";a.at={1.5,2,-3};CHECK(line(a)->text=="spawnboss 3 150 200 -300");
+    a.kind=ActionKind::BossTrap;a.boss="titan";a.at={1.5,2,-3};CHECK(!line(a));a.boss="quad";CHECK(line(a)->text=="catcherat 1.5 -3 2 1");
     // A job's words never become a command line.
     for(auto k:{ActionKind::Message,ActionKind::Succeed,ActionKind::Fail,ActionKind::Stage,ActionKind::Marker}){Action m;m.kind=k;m.text="voidout 1";m.stage="s1";CHECK(!line(m));}
     Facts f;f.limit=Tier::Enemies;f.cargoCommands=true;f.enemyPositions=true;f.inWorld=true;
@@ -305,8 +306,62 @@ static void actions(){
     f.cargoCommands=true;f.down=true;CHECK(g.check(d,f,60000).find("down")!=std::string::npos);
     Job j=must(example());f.limit=Tier::Message;CHECK(!Gate::allowed(j,f).empty());f.limit=Tier::Weather;CHECK(Gate::allowed(j,f).empty());
 }
+
+// Traps by the open-world spawner (spawners.h): a catcher boss trap is `catcherat X Y Z TYPE` in the game's axes, a MULE
+// trap `mulereinforce N X Y Z`; whale, titan, Higgs and Cliff have no spawner. Their cleanup when the stage they fired in
+// ends, or the run (finished, failed, abandoned): `catcherat_end 101`, `mulerelease 0`. A refusal from the handler is the
+// trap's message and the run goes on; the catcher's fight read from the game decides a `defeat`.
+static std::string trapJob(const std::string& boss="octopus",const std::string& defeat=""){
+    std::string s=replaceOnce(example(),"{\"message\":\"Something is coming.\"}",
+        "{\"boss_trap\":{\"boss\":\""+boss+"\",\"at\":[728,159.8,252.5]}},{\"mule_trap\":{\"count\":3,\"at\":[1330,200,216]}}");
+    if(!defeat.empty())s=replaceOnce(s,"{\"follow\":true}","{\"defeat\":\"t1\"}");
+    return s;
+}
+static void traps(){
+    using namespace mod::jobaction;
+    Job j=must(trapJob());CHECK(tier(j)==Tier::Boss);
+    CHECK(canonical(must(canonical(j)))==canonical(j)&&canonical(j).find("\"mule_trap\":{\"count\":3,\"at\":[1330,200,216]}")!=std::string::npos);
+    CHECK(!refusal(replaceOnce(trapJob(),"\"count\":3","\"count\":9")).empty());
+    Action a;a.kind=ActionKind::BossTrap;a.at={728,159.75,252.5};
+    for(auto [boss,type]:{std::pair<const char*,const char*>{"octopus","0"},{"quad","1"},{"catcher","8"}}){a.boss=boss;CHECK(line(a)&&line(a)->text==std::string("catcherat 728 252.5 159.75 ")+type);}
+    a.kind=ActionKind::MuleTrap;a.count=3;a.at={1330,200,216};CHECK(line(a)&&line(a)->text=="mulereinforce 3 1330 216 200");
+    CHECK(cleanup(ActionKind::BossTrap)->text=="catcherat_end 101"&&cleanup(ActionKind::MuleTrap)->text=="mulerelease 0"&&!cleanup(ActionKind::Rain));
+    Facts f;f.limit=Tier::Boss;f.cargoCommands=true;f.inWorld=true;f.spawner=true;
+    for(const char* boss:{"whale","titan","higgs","cliff"}){Gate g;Dispatch d;d.action.kind=ActionKind::BossTrap;d.action.boss=boss;
+        CHECK(!line(d.action)&&g.check(d,f,1000).find("needs the open-world spawner")!=std::string::npos);}
+    {Gate g;Dispatch d;d.action=a;Facts e=f;e.limit=Tier::Weather;CHECK(g.check(d,e,1000).find("tier")!=std::string::npos);CHECK(g.check(d,f,1000).empty());}
+    // The runner's watch of the catcher: fighting, then gone with no game over: beaten, the defeat done.
+    {Job k=must(trapJob("octopus","t1"));Walk w(k);w.at(0,0);w.to(20,0);w.to(100,0);w.to(150,0);
+     CHECK(w.posted(ActionKind::BossTrap)==1&&w.posted(ActionKind::MuleTrap)==1&&w.r.trapWatched());
+     auto fight=[&](std::optional<bool> on){Sample q;q.ms=w.ms+=100;q.at={150,10,0};q.flagsKnown=true;q.vitals=Vitals::Ok;q.cases=3;q.fight=on;w.r.feed(q,w.out);};
+     fight(false);fight(true);for(int i=0;i<10;++i)fight(true);CHECK(w.r.trapWatched());fight(false);CHECK(!w.r.trapWatched()&&w.said("Catcher beaten."));
+     w.px=150;w.to(200,0);w.at(200,0);CHECK(w.r.state()==State::Finished);}
+    {Job k=must(trapJob("octopus","t1"));Walk w(k);w.at(0,0);w.to(20,0);w.to(100,0);w.to(150,0);for(int i=0;i<310;++i)w.at(150,0);
+     CHECK(!w.r.trapWatched()&&w.said("never came")&&w.r.state()==State::Running);}
+    // The glue: the lines posted, a refusal said and the run on, the cleanup when the stage ends; on a fail; on abandon.
+    auto sample=[](uint64_t ms,double x){Sample s;s.ms=ms;s.at={x,10,0};s.flagsKnown=true;s.vitals=Vitals::Ok;s.cases=3;return s;};
+    auto texts=[](std::vector<mod::jobrunner::Post> v){std::vector<std::string> o;for(auto& p:v)o.push_back(p.text);return o;};
+    auto has=[](const std::vector<std::string>& v,const std::string& x){for(auto& s:v)if(s.rfind(x,0)==0)return true;return false;};
+    {mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(trapJob(),"race",f,&why));uint64_t ms=1000;std::vector<std::string> posts,lines;
+     auto go=[&](double from,double to){for(double x=from;x<=to;x+=0.6){g.tick(sample(ms+=100,x),f,ms);for(auto& p:texts(g.takePosts()))posts.push_back(p);for(auto& l:g.takeLines())lines.push_back(l);}};
+     g.tick(sample(ms,0),f,ms);go(0,150);
+     CHECK(has(posts,"catcherat 728 252.5 159.75 0")&&has(posts,"mulereinforce 3 1330 216 200")&&g.trapsOpen()==2);
+     g.spawnResult("mulereinforce","");g.spawnResult("catcherat","no loaded BT territory holds the point");
+     go(150.6,151);bool said=false;for(auto& l:lines)said|=l.find("The trap did not start")!=std::string::npos&&l.find("no loaded BT territory")!=std::string::npos;
+     CHECK(said&&g.runner()->state()==State::Running&&g.trapsOpen()==1&&!g.runner()->trapWatched());
+     go(151,200);CHECK(g.runner()->stage()==1&&has(posts,"mulerelease 0")&&!has(posts,"catcherat_end")&&g.trapsOpen()==0);}
+    {mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(trapJob(),"race",f,&why));uint64_t ms=1000;std::vector<std::string> posts;
+     for(double x=0;x<=150;x+=0.6){g.tick(sample(ms+=100,x),f,ms);for(auto& p:texts(g.takePosts()))posts.push_back(p);}
+     g.spawnResult("catcherat","");g.spawnResult("mulereinforce","");
+     Sample r=sample(ms+=100,151);r.vehicle=true;g.tick(r,f,ms);for(auto& p:texts(g.takePosts()))posts.push_back(p);   // no vehicles: failed
+     CHECK(g.runner()->state()==State::Failed&&has(posts,"catcherat_end 101")&&has(posts,"mulerelease 0")&&g.trapsOpen()==0);}
+    {mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(trapJob(),"race",f,&why));uint64_t ms=1000;
+     for(double x=0;x<=150;x+=0.6)g.tick(sample(ms+=100,x),f,ms);
+     g.takePosts();g.abandon("stopped",ms);auto p=texts(g.takePosts());CHECK(has(p,"catcherat_end 101")&&has(p,"mulerelease 0"));}
+    {mod::jobrunner::Glue g(1);std::string why;Facts e=f;e.limit=Tier::Weather;CHECK(!g.load(trapJob(),"race",e,&why)&&why.find("tier")!=std::string::npos);}
+}
 int main(){
-    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();
+    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
     std::puts("jobs tests passed");return 0;
 }
