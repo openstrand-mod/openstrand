@@ -2587,6 +2587,9 @@ struct Runtime final:ds::Transport {
     std::vector<FakeCopy> fakeCopies;uint64_t fakeNextEntity=0x7a0000,fakeRiding=0;std::map<uint64_t,mod::parked::Where> fakeOwn;
     mod::parked::Api fakeParkedApi(){
         mod::parked::Api api;
+        api.unitActors=[this](uint8_t kind){std::vector<mod::parked::UnitActor> out;
+            for(auto& c:fakeCopies)if(c.kind==kind)out.push_back({c.entity,c.entity,c.at.position,0x1000,c.id});
+            return out;};
         api.spawn=[this](const mod::parked::Vehicle& v){for(auto& c:fakeCopies)if(c.id==v.id)return true;fakeCopies.push_back({v.id,fakeNextEntity+=0x1000,v.kind,v.at,false});return true;};
         api.copies=[this](){std::map<std::string,mod::parked::Copy> out;for(auto& c:fakeCopies)out[c.id]={c.entity,c.entity,c.used};return out;};
         api.remove=[this](const std::string& id){for(auto it=fakeCopies.begin();it!=fakeCopies.end();++it)if(it->id==id){fakeCopies.erase(it);return true;}return false;};
@@ -3269,7 +3272,8 @@ struct Runtime final:ds::Transport {
     // New debug actions share one parser/dispatcher for the menu and puppet.debug.
     mod::commands::DebugActions debugActions;
     std::optional<mod::parked::Api> debugVehicles;
-    struct DebugVehicle {std::string id;uint64_t since=0;bool done=false;};
+    std::optional<mod::commands::DebugAction> debugHealthWaiting;uint64_t debugHealthSince=0;
+    struct DebugVehicle {std::string id;uint64_t since=0;bool done=false;uint8_t kind=0;std::array<double,3> at{};std::set<uint64_t> before;};
     std::vector<DebugVehicle> debugVehicleRequests;uint64_t debugVehicleSerial=0,debugPorter=0,debugObserveAt=0;
     mod::testmode::Dropper debugDropper;
     struct DebugCargo {uint32_t key=0;std::array<double,3> at{};uint64_t since=0;std::set<std::pair<uint32_t,uint64_t>> before;};
@@ -3306,7 +3310,10 @@ struct Runtime final:ds::Transport {
             return "observed: porter battery full (vehicle charge unchanged)";
         }
         if(action.kind==K::Health){
-            if(!rescueReady())return rescueTried?"refused: the game's blood setter is unavailable (log: RESCUE)":"refused: the blood setter is still being checked beside the game; ask again in a second";
+            if(!rescueReady()){
+                if(rescueTried)return "refused: the game's blood setter is unavailable (log: RESCUE)";
+                debugHealthWaiting=action;debugHealthSince=now;   // set once the check beside the game is done (live gn192)
+                return "queued: blood "+std::to_string(action.value)+" is set once the game's blood setter is checked (at most 15 s)";}
             if(!rescueApi->set(status,float(action.value)))return "refused: blood must be positive and at most the porter's maximum";
             float v=0,m=0;if(!rescueApi->read(status,v,m)||std::fabs(v-float(action.value))>.01f)return "refused: blood readback differs (continuous keep-full or game floor?)";
             return "observed: blood "+std::to_string(v);
@@ -3334,8 +3341,12 @@ struct Runtime final:ds::Transport {
             }
             mod::parked::Vehicle v;v.id="ydebug-"+std::to_string(std::hash<std::string>{}(mod::runStamp()))+"-"+std::to_string(++debugVehicleSerial);
             v.kind=action.kind==K::Truck?2:1;v.at.position=action.at;v.area=gameArea;
+            {auto t=mod::puppet::transform(anchor.pose);bool sane=true;for(float r:t.rotation)sane=sane&&std::isfinite(r)&&std::fabs(r)<=1.01f;
+                if(sane)v.at.rotation=t.rotation;}   // facing the way the porter faces, so it lies along his line of sight
+            DebugVehicle request{v.id,now,false,v.kind,action.at,{}};
+            if(debugVehicles->unitActors)for(auto& a:debugVehicles->unitActors(v.kind))request.before.insert(a.actor);   // what the unit had
             if(!debugVehicles->spawn(v))return "refused: vehicle unit/resource unavailable";
-            debugVehicleRequests.push_back({v.id,now,false});
+            debugVehicleRequests.push_back(std::move(request));
             return "queued: UNVERIFIED actor-backed vehicle "+v.id+"; may be saved; prompt/driving not established";
         }
         return "refused: unknown action";
@@ -3348,16 +3359,18 @@ struct Runtime final:ds::Transport {
         const auto file=modFolder/"puppet.debug";
         const bool wanted=commandWaiting(file);
         const bool on=mod::debugmenu::enabled(config);
+        if(on)rescueReady();   // the blood setter's check starts beside the game as soon as the actions are on
         if(on&&!wanted&&!debugActions.waiting()){   // follow the room while idle, cheaply
             const int room=inPrivateRoom();
             if(room!=1)debugRoomSettled=false;
             else if(!debugRoomSettled){auto ui=mod::ui::read(*sampler,sampler->base,true);
                 if(ui.flagsKnown&&(ui.flags&mod::ui::bit(3))&&(ui.flags&mod::ui::bit(39)))debugRoomSettled=true;}
         }
-        if(!wanted&&!debugActions.waiting()&&debugCargoRequests.empty()&&debugVehicleRequests.empty())return;
+        if(!wanted&&!debugActions.waiting()&&debugCargoRequests.empty()&&debugVehicleRequests.empty()&&!debugHealthWaiting)return;
         auto anchor=anchorNow();
         if(debugPorter!=anchor.entity){
             debugDropper=mod::testmode::Dropper{};debugCargoRequests.clear();debugVehicleRequests.clear();debugPorter=anchor.entity;
+            if(debugHealthWaiting){debugHealthWaiting.reset();debugLog("refused: blood not set: the porter changed while the setter was checked");}
         }
         mod::commands::DebugState state;state.enabled=on;state.thread=true;state.identity=anchor.entity;
         if(porterVitals){auto vitals=porterVitals(anchor.entity);state.healthy=anchor.pose.available&&vitals.known&&!vitals.dead&&!vitals.caught;}
@@ -3382,15 +3395,26 @@ struct Runtime final:ds::Transport {
             debugLog(debugActions.poll(state,api,now));
             if(wanted){const auto text=takeCommand(file,"debug");auto action=mod::commands::parseDebug(text,mod::runStamp());
                 debugLog(action?debugActions.run(*action,state,api,now):"refused: malformed debug command or wrong stamp");}
+            if(debugHealthWaiting&&(!state.enabled||(rescueTried&&!rescueApi)||now>=debugHealthSince+15000)){debugHealthWaiting.reset();
+                debugLog(state.enabled&&!rescueApi&&rescueTried?"refused: the game's blood setter is unavailable (log: RESCUE)":"refused: blood not set within 15 s (setter check, a game event or the gate)");}
             if(!state.enabled||!state.healthy||state.busy||now<debugObserveAt)return;
+            if(debugHealthWaiting&&rescueApi&&state.world&&!state.room){auto a=*debugHealthWaiting;debugHealthWaiting.reset();debugLog(debugApply(a,now));}
             debugObserveAt=now+500;
             if(!debugCargoRequests.empty()&&testRecords){auto records=testRecords(mod::cargo::MaxRecords);debugDropper.observe(records,now);
                 for(auto it=debugCargoRequests.begin();it!=debugCargoRequests.end();){bool found=false;
                     for(auto& r:records){double d=0;for(size_t k=0;k<3;++k)d+=(r.position[k]-it->at[k])*(r.position[k]-it->at[k]);
                         if(r.hash==it->key&&mod::cargo::location(r)==mod::cargo::InWorld&&!it->before.count(debugCargoIdentity(r))&&d<=4){found=true;debugLog("observed: cargo key "+std::to_string(r.hash)+" record "+std::to_string(r.index));break;}}
                     if(found||now>=it->since+10000){if(!found)debugLog("refused: cargo request timed out without a new matching record");it=debugCargoRequests.erase(it);}else ++it;}}
-            if(debugVehicles){auto copies=debugVehicles->copies();for(auto& request:debugVehicleRequests)if(!request.done){auto it=copies.find(request.id);
-                if(it!=copies.end()&&it->second.actor&&it->second.entity){request.done=true;debugLog("observed: actor and entity for "+request.id+"; check Use Vehicle and driving live");}
+            // The new vehicle is the unit's new actor at the asked spot (parked::arrival); whether the id route (`copies`)
+            // names it too is logged, as are the actor's source bits and id (live gn192: `copies` did not).
+            if(debugVehicles){auto copies=debugVehicles->copies();for(auto& request:debugVehicleRequests)if(!request.done){
+                auto named=copies.find(request.id);const bool byId=named!=copies.end()&&named->second.actor&&named->second.entity;
+                std::optional<mod::parked::UnitActor> found;if(debugVehicles->unitActors)found=mod::parked::arrival(debugVehicles->unitActors(request.kind),request.before,request.at);
+                if(found){request.done=true;double d=0;for(size_t k=0;k<3;++k)d+=(found->at[k]-request.at[k])*(found->at[k]-request.at[k]);
+                    std::ostringstream o;o.setf(std::ios::fixed);o.precision(2);
+                    o<<"observed: actor and entity for "<<request.id<<" "<<std::sqrt(d)<<" m from the asked spot (actor 0x"<<std::hex<<found->actor<<", source bits 0x"<<found->flags<<std::dec
+                     <<", id '"<<found->id<<"', "<<(byId?"named by id":"not named by id")<<"); check Use Vehicle and driving live";debugLog(o.str());}
+                else if(byId){request.done=true;debugLog("observed: actor and entity for "+request.id+" (by id only; not found new at the asked spot); check Use Vehicle and driving live");}
                 else if(now>=request.since+10000){request.done=true;debugLog("refused: vehicle request timed out without actor and entity: "+request.id);}}}
         }catch(const std::exception& e){debugLog(std::string("refused: ")+e.what());}
     }
@@ -3526,7 +3550,11 @@ struct Runtime final:ds::Transport {
             h.press=[](unsigned vk,uint64_t holdMs){const uint64_t from=mod::nowMs()+150;   // after the menu has given the keys back
                 menuKeyUntil.store(0);menuKey.store(vk,std::memory_order_release);menuKeyFrom.store(from);menuKeyUntil.store(from+holdMs);};
             h.status=[this]{return panelStatus();};
-            h.context=[this]{mod::debugmenu::Context c;if(cache.available){c.hereKnown=true;c.here={cache.local.position[0],cache.local.position[2],cache.local.position[1]};}return c;};
+            h.context=[this]{mod::debugmenu::Context c;if(cache.available){c.hereKnown=true;c.here={cache.local.position[0],cache.local.position[2],cache.local.position[1]};}
+                auto anchor=anchorNow();   // his facing: rotation row 1 in the ground plane, as test mode's crates use it
+                if(anchor.entity&&anchor.pose.available){auto t=mod::puppet::transform(anchor.pose);const double fx=t.rotation[3],fy=t.rotation[4],l=std::hypot(fx,fy);
+                    if(std::isfinite(l)&&l>0.5){c.facingKnown=true;c.forward={fx/l,fy/l};}}
+                return c;};
             mod::debugmenu::Hud hud;auto api=*panelHud;mod::help::Place place;place.x=140;place.y=120;
             hud.show=[api,place](const std::u16string& title,const std::u16string& body){return api.show(title,body,place);};hud.hide=api.hide;
             debugPanel=std::make_unique<mod::debugmenu::Panel>(mod::debugmenu::catalogue(f),std::move(h),std::move(hud),[this](const std::string& row){note(row.c_str());});

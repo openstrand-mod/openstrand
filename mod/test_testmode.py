@@ -12,6 +12,7 @@ the fake world over a minute and a half to fill.
   python3 test_testmode.py                     the test, then its mutant builds side by side
   python3 test_testmode.py LIBRARY PROPERTY    one property against another build
 """
+import re
 import ctypes as c
 import json
 from pathlib import Path
@@ -206,6 +207,11 @@ def debug_actions(library):
             game.lib.mod_test_set_vitals(0,0);game.lib.mod_test_set_event(0)
             command('cargo.bytype 123')
             oracle(not game.status()['fake_drops'],('unloaded catalogue accepted',game.status()['fake_drops']))
+            command('porter.health 50');game.pump(.5)
+            oracle(re.search(r'^DEBUGACTION observed: blood 50', game.log(), re.M),game.log()[-1500:])
+            # the vehicle observer finds the unit's new actor at the asked spot (live gn192: the id route missed it)
+            command('vehicles.truck 10 20 5');game.pump(1.5)
+            oracle(re.search(r'^DEBUGACTION observed: actor and entity for ydebug-\S+ 0\.00 m from the asked spot', game.log(), re.M),game.log()[-1500:])
             command('bosses.replay_here 31')
             oracle('refused: enter the private room and press 4 Examine Figures' in game.log(),game.log()[-1500:])
             command('bosses.replay 36')

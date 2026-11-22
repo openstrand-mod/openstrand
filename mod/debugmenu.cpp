@@ -100,10 +100,15 @@ std::string joined(const std::vector<int64_t>& v){std::string out;for(auto x:v){
 }
 std::vector<Category> catalogue(const Facts& f){
     const std::string cargo="puppet.cargo",ride="puppet.ride",twin="puppet.double",debug="puppet.debug";
-    // East, north, up metres from where I am, as game X Y Z (z up).
-    const Args offset=[](const std::vector<int64_t>& v,const Context& k)->std::string{
+    // Metres ahead of my facing, to my right and up, as game X Y Z (z up); facing unknown: ahead is north, right east.
+    const Args ahead=[](const std::vector<int64_t>& v,const Context& k)->std::string{
         if(!k.hereKnown||v.size()<3)return {};
-        return metres(k.here[0]+double(v[0]))+" "+metres(k.here[1]+double(v[1]))+" "+metres(k.here[2]+double(v[2]));};
+        double fx=0,fy=1;
+#ifndef MUTANT_DEBUGMENU_NORTH_ONLY
+        if(k.facingKnown){fx=k.forward[0];fy=k.forward[1];}
+#endif
+        const double rx=fy,ry=-fx;   // his right in the ground plane (testmode::places)
+        return metres(k.here[0]+double(v[0])*fx+double(v[1])*rx)+" "+metres(k.here[1]+double(v[0])*fy+double(v[1])*ry)+" "+metres(k.here[2]+double(v[2]));};
     std::vector<Category> c;
     c.push_back({"Players and stand-ins",{
         cmd("players.peer","Stand-in: the partner, or the nearest player in group play",twin,"peer"),
@@ -176,8 +181,8 @@ std::vector<Category> catalogue(const Facts& f){
         cmd("vehicles.cartride","Nearest floating carrier: tied to my vehicle",cargo,"cartlink",{},words("2")),
         cmd("vehicles.read","Log the vehicle I ride once","puppet.vehicle","read"),
         cmd("vehicles.watch","Log the vehicle I ride for a while","puppet.vehicle","watch"),
-        cmd("vehicles.truck","Truck N metres east, north, up of me (UNVERIFIED; may save)",debug,"vehicles.truck",{num("east",-100,100,0),num("north",-100,100,10),num("up",-20,20,1)},offset),
-        cmd("vehicles.bike","Reverse trike N metres east, north, up of me (UNVERIFIED; may save)",debug,"vehicles.bike",{num("east",-100,100,0),num("north",-100,100,10),num("up",-20,20,1)},offset),
+        cmd("vehicles.truck","Truck N metres ahead of me, right, up (UNVERIFIED; may save)",debug,"vehicles.truck",{num("ahead",-100,100,8),num("right",-100,100,0),num("up",-20,20,1)},ahead),
+        cmd("vehicles.bike","Reverse trike N metres ahead of me, right, up (UNVERIFIED; may save)",debug,"vehicles.bike",{num("ahead",-100,100,8),num("right",-100,100,0),num("up",-20,20,1)},ahead),
         later("vehicles.charge","Charge my vehicle's battery","the riding vehicle's charge field is not known"),
     }});
     c.push_back({"Enemies (MULEs, BTs, terrorists)",{

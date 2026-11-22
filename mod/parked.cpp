@@ -238,6 +238,22 @@ void Courier::run(){
 }
 // --- The game's side (game_offsets.md, "Vehicles left by other players"). Pinned build 13300582; every routine and
 // table is compared with the pinned bytes before the first call.
+std::optional<UnitActor> arrival(const std::vector<UnitActor>& now,const std::set<uint64_t>& before,const std::array<double,3>& asked){
+    std::optional<UnitActor> best;double nearest=ArrivalMetres;
+    for(auto& a:now){
+#ifndef MUTANT_PARKED_ARRIVAL_OLD
+        if(before.count(a.actor))continue;
+#endif
+#ifndef MUTANT_PARKED_ARRIVAL_BODY
+        if(!a.entity)continue;
+#endif
+        double d=0;for(size_t k=0;k<3;++k)d+=(a.at[k]-asked[k])*(a.at[k]-asked[k]);d=std::sqrt(d);
+#ifndef MUTANT_PARKED_ARRIVAL_FAR
+        if(!std::isfinite(d)||d>nearest)continue;
+#endif
+        nearest=d;best=a;}
+    return best;
+}
 #ifndef _WIN32
 Api nativeApi(discovery::Sampler&){throw std::runtime_error("the game's vehicle requests need Windows");}
 #else
@@ -291,6 +307,17 @@ Api nativeApi(discovery::Sampler& s){
             auto t=text(*sp,id);if(!t.empty()&&t[0]=='y')out[t]={a,flags};}
         return out;};
     Api api;
+    // The actor's place +0x28 (3 f64), as the actor manager's readers read it (kit actor reader, live gn192).
+    api.unitActors=[sp,unit,entityOf](uint8_t kind){
+        std::vector<UnitActor> out;const uint64_t u=unit(kind);uint32_t count=0;uint64_t array=0;
+        if(!u||!sp->read(u+UnitCount,&count,4)||count>MaxActors||!q(*sp,u+UnitActors,array)||!array)return out;
+        std::vector<uint64_t> list(count);if(count&&!sp->read(array,list.data(),8ull*count))return out;
+        for(auto a:list){uint8_t live=0;UnitActor r;r.actor=a;uint64_t ref=0,id=0;
+            if(!a||!sp->read(a+ActorLive,&live,1)||!live||!sp->read(a+0x28,r.at.data(),24))continue;
+            if(q(*sp,a+ActorEntityRef,ref))r.entity=entityOf(ref).first;
+            sp->read(a+ActorFlags,&r.flags,4);if(q(*sp,a+ActorId,id))r.id=text(*sp,id);
+            out.push_back(r);}
+        return out;};
     api.spawn=[sp,b,unit](const Vehicle& v)->bool{
         const uint64_t u=unit(v.kind);uint64_t res=0;if(!u||!q(*sp,u+0x80,res)||!res||v.id.empty()||v.id.size()>64)return false;
         const auto look=ride::paint(v.kind,{v.look.variant,v.look.paint});
