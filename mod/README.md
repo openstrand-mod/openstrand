@@ -4026,8 +4026,9 @@ verdict shows in the caption. Tests: `make jobs-test` (twelve mutants), `test_jo
 `coop-world`: convoy, member out, the arena fallback and the MULE trap, the server round trip; a mutant build). Jobs are
 made in the game with Strandbox (below).
 
-## Strandbox, the job editor (`strandbox`, off; on in test mode; built 2026-11-23, not run in a game)
+## Strandbox, the job editor (`strandbox`)
 
+Status: in development (built and tested without the game). Config `strandbox`: off; on in test mode when `jobs` is on.
 Strandbox makes and edits a job in the game. The draft is one job document: every edit changes it and checks it again
 with the job parser, so what is saved, copied, dry-run or published is what the runner and the server read
 (`jobeditor.h`, pure). Every edit is one line for `puppet.job`, `edit VERB ARGS` (docs/jobs-design.md, "Strandbox as
