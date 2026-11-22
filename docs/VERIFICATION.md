@@ -5,6 +5,7 @@ and what happened. For contributors, and for anyone who wants to check a status 
 in the README files; this file keeps the run history out of them.
 
 - [How entries are written](#how-entries-are-written)
+- [By area](#by-area)
 - [Milestones by date](#milestones-by-date)
 - [Group play and the OpenStrand server](#group-play-and-the-openstrand-server)
 - [Two-player link and foundations](#two-player-link-and-foundations)
@@ -27,6 +28,10 @@ corrections: internal run labels were removed, and a paragraph about MULE positi
 into three unrelated rows (the launcher setting, builder names and likes, player statistics) now appears only under
 [MULEs in the same place](#mules-in-the-same-place-in-group-play). Older records use "partner" for the other player
 of the two-player link and "group play" for players on one server.
+
+## By area
+
+- [Core, launcher, voice and proxy](verification/launcher-proxy.md)
 
 ## Milestones by date
 
@@ -91,7 +96,7 @@ Built and tested without a game; not run live. `world/README.md` "Live web dashb
 <a id="proximity-voice-chat"></a>
 ### Proximity voice chat (group play, opt-in; 2026-11-21)
 
-Built and tested without a game; not run live. Opt-in server policy (`voice=on|off`, off in all presets, shown before joining), launcher `DSV1` voice relay attached to authenticated local broadcast players, 30 m linear distance gain, original MIT G.711 codec, anti-aliased capture/render resamplers, clock sync, PTT/activity gate, bounded jitter/mixing, launcher Settings UI (mode, PTT key, volume, mic/output devices), Play tab mute/deafen/stop controls, and thin Windows shared-mode WASAPI + UDP worker (`voice_wasapi_win.*`). Pure tests, real UDP loopback tests against `coop-world` (0 m / 15 m / 31 m RMS attenuation), and protection mutants pass on Linux; `deathstranding-coop.exe` cross-compiles with MinGW. Not run on Windows or with a game: WASAPI device compatibility, UI layout on screen, and audio quality under load are unknown; [design and live checks](../launcher/VOICE.md).
+Built and tested without a game; not run live. Opt-in server policy (`voice=on|off`, off in all presets, shown before joining), launcher `DSV1` voice relay attached to authenticated local broadcast players, 30 m linear distance gain, original MIT G.711 codec, anti-aliased capture/render resamplers, clock sync, PTT/activity gate, bounded jitter/mixing, launcher Settings UI (mode, PTT key, volume, mic/output devices), Play tab mute/deafen/stop controls, and thin Windows shared-mode WASAPI + UDP worker (`voice_wasapi_win.*`). Pure tests, real UDP loopback tests against `coop-world` (0 m / 15 m / 31 m RMS attenuation), and protection mutants pass on Linux; `deathstranding-coop.exe` cross-compiles with MinGW. Not run on Windows or with a game: WASAPI device compatibility, UI layout on screen, and audio quality under load are unknown; [design](reference/voice.md) and [live checks](verification/launcher-proxy.md#proximity-voice-chat).
 
 <a id="go-to-another-player-in-group-play"></a>
 ### Go to another player in group play
