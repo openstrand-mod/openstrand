@@ -18,7 +18,8 @@ MOD_API int mod_tick(double dt);
 /* Trusted proxy callback, versioned and checked again by the mod. Caller is the
    reviewed application return RVA, not an address supplied by a network peer.
    Returns 1=ticked, 0=skipped (busy/gated), -1=failure. Never unload the DLL while
-   the proxy retains this callback; the proxy keeps its load for process lifetime. */
+   the proxy retains this callback or an API caller is active. Ordinary builds
+   keep their load for process lifetime; the separate test reload ABI is below. */
 typedef struct mod_game_thread_context {
     uint32_t size, version, thread_id, depth;
     uint64_t caller_rva;
@@ -29,6 +30,15 @@ MOD_API int mod_game_thread_tick(const mod_game_thread_context* context);
    it did nothing. Lets the mod see one-frame values (the porter's animation pulses) the tick would miss. */
 MOD_API int mod_game_thread_frame(const mod_game_thread_context* context);
 MOD_API void mod_shutdown(void);
+#if defined(COOP_TEST_HOT_RELOAD) && !defined(COOP_RELEASE) && !defined(NDEBUG)
+/* Test proxy only: probe validates the config BEFORE init; generation gives logs
+   and command stamps a fresh namespace. ready/stop must run on the game thread,
+   outside ALL callbacks, after the proxy drains its API leases. */
+MOD_API int mod_reload_probe(const char* config_path);
+MOD_API int mod_reload_generation(uint64_t generation);
+MOD_API int mod_reload_ready(void);
+MOD_API int mod_reload_stop(void);
+#endif
 /* Scripted virtual gamepad for player 1 (XInput gamepad layout), polled by the proxy's XInputGetState wrapper
    from the game's input thread and by its raw-input feed from the game thread. Never blocks. Returns 1 while a pad script is active, 0 otherwise, -1 on a
    wrong size. Only when the config enables virtual_pad. */

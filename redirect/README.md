@@ -89,6 +89,7 @@ Windows/game behavior is inferred from a cross-build.
 | `COOP_ISOLATE_OBJECTS` | `name|name` kernel object names to make per-copy |
 | `COOP_NETWORK_POLICY` | `enforce` (default) or `log-only` |
 | `COOP_THREAD_TRACE` | absent/`0`: off; `1`: observe main-executable message calls (requires enforced networking) |
+| `COOP_MOD_HOT_RELOAD` | absent/`0`: off; `1`: only with the separately built test proxy/mod and a supported read-only profile; ordinary/release builds refuse it. Watched request/status files and limitations: [Hot reload (test only)](../mod/README.md#hot-reload-test-only). |
 | `COOP_VIRTUAL_PAD` | absent/`0`: off; `1`: wrap the game's by-name `XInputGetState` lookup in `xinput1_4.dll` so a mod pad script drives player 1 (requires enforced networking, the mod, and the mod's `virtual_pad`; a mismatch refuses startup). With `COOP_THREAD_TRACE=1` the script's keyboard and mouse steps are fed to the game as raw input on its game thread, with or without the window focus (see "Scripted keyboard and mouse") |
 | `COOP_BACKGROUND_FPS` | absent/`0`: off; `1`–`240`: for two copies on one PC, the copy whose window is not in the foreground holds its game thread in the frame's empty `PeekMessage` until 1/n s has passed since its last frame (requires `COOP_THREAD_TRACE=1`). The copy in front is never delayed and the mod's network worker is never held. Two copies on one GPU halve each other's frame rate or worse even with the GPU half idle; the copy you look at gets its full rate back only when the other one nearly stops (measured: about 2× when the background copy is held to under 1 frame per second, about 1.2× at a quarter of its speed) |
 | `COOP_NETWORK_PEERS` | `a.b.c.d|...` co-op partners and the players' own server (numeric IPv4, at most 16). A mod config that names a `server` which is neither loopback nor in this list refuses the start (`redirect: the mod config's server is not in COOP_NETWORK_PEERS`): the config never widens the list |
@@ -229,7 +230,8 @@ When `mod.json` explicitly selects `game_thread:true`, the observer hooks also
 provide the reviewed dispatch seam described in `../mod/README.md`. This requires
 enforced networking and a matching `mod_game_thread_tick` export. `GAME_THREAD_ARMED`
 records the binding; defaults remain observation-only. A failed callback disarms
-the pointer and fails closed. The proxy retains its mod module for process lifetime.
+the pointer and fails closed. Ordinary builds retain their mod module for process lifetime. The separate
+[test reload path](../mod/README.md#hot-reload-test-only) drains these callbacks before unloading a supported profile.
 
 ## Crash and hang recorder (opt-in)
 
