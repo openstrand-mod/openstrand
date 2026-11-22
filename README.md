@@ -24,7 +24,7 @@ the game, and it never will. You need your own copy of the game.
 | 👥 | **Many players at once** through the server's relay (one game showed 16 others) | ✅ |
 | 🎥 | **Watching another player's delivery** (`spectate`, opt-in): a camera of the game's own kind pushed on the camera stack when a safe one can be made, otherwise the map marker ([mod/README.md](mod/README.md)) | 🧪 |
 | ⚔️ | **Boss fights with visitors**: one game owns a BT catcher fight, the others join it, everyone's hits count, and it ends cleared for all | ✅ |
-| 🎭 | **Story bosses** (scripted fights) with visitors (option `group_bosses`: BT story bosses verified; human bosses safely refused until verified) | 🧪 |
+| 🎭 | **Story bosses** (scripted fights) with visitors (option `group_bosses`: BT story bosses verified; experimental Higgs/Cliff health readers off by default, pending live verification) | 🧪 |
 | 🎬 | **Cutscenes** together | ❌ |
 
 ## 🌐 Your strand on a private server

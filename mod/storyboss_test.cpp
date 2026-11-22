@@ -8,10 +8,12 @@
 #include "storyboss.h"
 #include "../world/relay.h"
 #include "ui.h"
+#include "config.h"
 #include <cmath>
 #include <cstdio>
 #include <deque>
 #include <memory>
+#include <limits>
 using namespace mod;
 namespace bc=ds::broadcast;
 unsigned failures=0;
@@ -19,6 +21,42 @@ unsigned failures=0;
 
 namespace {
 const std::array<uint8_t,16> Build{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16};
+// Synthetic unit RVAs, deliberately not claims about the executable. Production defaults are unknown (zero).
+struct HumanWorld {
+    static constexpr uint64_t Base=0x100000000ull,Manager=0x200000000ull,Units=Manager+0x1000,
+        Unit=Manager+0x2000,Actors=Manager+0x3000,Actor=Manager+0x4000,Entity=Manager+0x5000,
+        D=Manager+0x6000,Resource=Manager+0x7000,HiggsUnit=0x101000,CliffUnit=0x102000;
+    std::map<uint64_t,uint8_t> bytes;
+    storyboss::Settings settings;
+    uint8_t kind;uint64_t flags;
+    bool replay=false;uint64_t writes=0;
+    discovery::Sampler sampler{[this](uint64_t a,void* out,size_t n){
+        auto* p=static_cast<uint8_t*>(out);
+        for(size_t i=0;i<n;++i){auto it=bytes.find(a+i);if(it==bytes.end())return false;p[i]=it->second;}
+        return true;
+    },Base};
+    template<class T> void put(uint64_t a,T v){
+        const auto* p=reinterpret_cast<const uint8_t*>(&v);for(size_t i=0;i<sizeof v;++i)bytes[a+i]=p[i];
+    }
+    explicit HumanWorld(uint8_t k):kind(k),flags(ui::bit(15)|ui::bit(k==bc::StoryBossHiggs?34:51)){
+        settings.higgs=k==bc::StoryBossHiggs;settings.cliff=k==bc::StoryBossCliff;
+        settings.higgsUnitRva=HiggsUnit;settings.cliffUnitRva=CliffUnit;
+        put(Base+storyboss::human::ActorManager,Manager);put(Manager+0x440,int32_t(1));put(Manager+0x448,Units);
+        put(Units,Unit);put(Unit,Base+(k==bc::StoryBossHiggs?HiggsUnit:CliffUnit));
+        put(Unit+0x40,uint32_t(1));put(Unit+0x48,Actors);put(Actors,Actor);
+        put(Actor+0x20,uint8_t(1));put(Actor+0x24,uint32_t(2));put(Actor+0x68,Entity+0x20);
+        put(Entity+0xc0,D);put(D+0x30,Resource);put(Resource+0x24,200.f);put(D+0x68,25.f);put(D+0x6c,25.f);
+        put(Entity+0xc8,10.0);put(Entity+0xd0,20.0);put(Entity+0xd8,3.0);
+    }
+    storyboss::Local local(const std::array<double,3>& at={}){
+        return storyboss::readLocal(sampler,Base,at,7,true,false,replay,flags,true,settings.replays,settings);
+    }
+    float life(){auto l=local();return l.parts.empty()?-1.f:l.parts[0].percent;}
+    void hit(float percent){float damage=0;sampler.read(D+0x68,&damage,4);put(D+0x68,damage+2.f*percent);}
+    storyboss::Api api(){storyboss::Api a;a.hurt=[this](const storyboss::Part& p,float percent){
+        if(auto damage=storyboss::humanDamageFor(sampler,p,percent)){put(p.address,*damage);++writes;}
+    };return a;}
+};
 struct Player {
     uint64_t id=0;
     world::RelayAddress address;
@@ -30,6 +68,7 @@ struct Player {
     std::unique_ptr<storyboss::StoryBoss> boss;
     std::vector<std::string> logs;
     bool rose=false;
+    std::function<storyboss::Local()> read;
 };
 struct Sim {
     struct Datagram {bool up=false;world::RelayAddress address;std::vector<uint8_t> bytes;};
@@ -57,7 +96,7 @@ struct Sim {
             p->client->setPosition(p->at,p->game.area);
             p->client->tick(t);p->client->takeEvents();
             auto before=p->game.lives();bool was=p->game.active();
-            p->boss->tick(p->game.local(p->at),*p->client,t);
+            p->boss->tick(p->read?p->read():p->game.local(p->at),*p->client,t);
             if(p->game.active()&&was&&before.size()==p->game.lives().size())
                 for(size_t i=0;i<before.size();++i)if(p->game.lives()[i]>before[i]+0.001f)p->rose=true;
         }
@@ -149,9 +188,9 @@ static void whaleSharedFight(){
 
 // Human boss (Higgs) with stagger gauge sync + kind isolation (Titan does not join Higgs, replay does not join).
 static void humanBossAndIsolation(){
-    Sim s;
-    auto& h1=s.add(10,{3,0,0});
-    auto& h2=s.add(11,{12,0,0});
+    Sim s;storyboss::Settings humans;humans.higgs=true;
+    auto& h1=s.add(10,{3,0,0},humans);
+    auto& h2=s.add(11,{12,0,0},humans);
     auto& titan=s.add(12,{4,0,0});
     auto& replay=s.add(13,{5,0,0});
     s.run(1000);
@@ -367,9 +406,138 @@ static void nativeReader(){
     CHECK(!plain.inBoss);
 }
 
+static void humanNativeReaders(){
+    for(auto kind:{bc::StoryBossHiggs,bc::StoryBossCliff}){
+        HumanWorld w(kind);
+        auto l=w.local({10,3,10});
+        CHECK(l.inBoss&&l.understood&&l.kind==kind&&l.parts.size()==1);
+        if(l.parts.empty())continue;
+        CHECK(near(l.parts[0].percent,100.f,0.01f)&&l.parts[0].address==HumanWorld::D+0x68&&!l.parts[0].hasStagger);
+        CHECK(l.hasBossPos&&std::fabs(l.bossDistance-10)<0.01&&l.bossPos[1]==3&&l.bossPos[2]==20);
+        w.hit(25.f);CHECK(near(w.life(),75.f,0.01f)); // (200 + 25 - 75) / 200
+        auto p=w.local().parts[0];
+        auto damage=storyboss::humanDamageFor(w.sampler,p,50.f);
+        CHECK(damage&&near(*damage,125.f,0.001f));
+        CHECK(!storyboss::humanDamageFor(w.sampler,p,80.f)); // never heal, using fresh health
+        CHECK(!storyboss::humanDamageFor(w.sampler,p,0.f));
+        CHECK(!storyboss::humanDamageFor(w.sampler,p,-10.f));
+        CHECK(!storyboss::humanDamageFor(w.sampler,p,std::numeric_limits<float>::quiet_NaN()));
+        auto floor=storyboss::humanDamageFor(w.sampler,p,storyboss::Floor);
+        CHECK(floor&&200.f+25.f-*floor>0.f);
+        w.put(HumanWorld::Resource+0x24,std::numeric_limits<float>::max());
+        w.put(HumanWorld::D+0x6c,std::numeric_limits<float>::max());
+        CHECK(!w.local().understood); // overflow must not look like healthy life
+    }
+    // All human flags and replay isolation, including a replay without BossBattle.
+    for(uint64_t flag:{ui::bit(34),ui::bit(33),ui::bit(51),ui::bit(32)}){
+        auto kind=(flag==ui::bit(34)||flag==ui::bit(33))?bc::StoryBossHiggs:bc::StoryBossCliff;
+        HumanWorld w(kind);w.flags=ui::bit(15)|flag;
+        auto enabled=w.settings;
+        w.settings.higgs=false;w.settings.cliff=false;
+        auto off=w.local();CHECK(off.inBoss&&!off.understood&&off.parts.empty());
+        // Enabling only the other human kind must leave this boss refused too.
+        w.settings.higgs=kind==bc::StoryBossCliff;w.settings.cliff=kind==bc::StoryBossHiggs;
+        CHECK(!w.local().understood&&w.local().parts.empty());
+        w.settings=enabled;CHECK(w.local().understood);
+        w.replay=true;CHECK(!w.local().inBoss);
+        w.settings.replays=true;w.flags=flag;CHECK(w.local().understood);
+        w.replay=false;CHECK(!w.local().inBoss); // arena flags alone never start a campaign fight
+    }
+    // Refuse unknown unit identities and unrelated units, never pick a nearest NPC.
+    {HumanWorld w(bc::StoryBossHiggs);w.settings.higgsUnitRva=0;CHECK(!w.local().understood&&w.local().parts.empty());}
+    {HumanWorld w(bc::StoryBossHiggs);w.put(HumanWorld::Unit,HumanWorld::Base+HumanWorld::CliffUnit);
+     CHECK(!w.local().understood&&w.local().parts.empty());}
+    for(auto lod:{0u,1u,3u}){HumanWorld w(bc::StoryBossCliff);w.put(HumanWorld::Actor+0x24,lod);CHECK(!w.local().understood);}
+    {HumanWorld w(bc::StoryBossHiggs);w.put(HumanWorld::Actor+0x20,uint8_t(0));CHECK(!w.local().understood);}
+    {HumanWorld w(bc::StoryBossHiggs);w.put(HumanWorld::Unit+0x40,uint32_t(1025));
+     uint64_t large=HumanWorld::Manager+0x10000;w.put(HumanWorld::Unit+0x48,large);w.put(large,HumanWorld::Actor);
+     for(uint64_t j=1;j<1025;++j)w.put(large+j*8,uint64_t(0));
+     CHECK(!w.local().understood&&w.local().parts.empty());}
+    {HumanWorld w(bc::StoryBossHiggs);w.put(HumanWorld::Manager+0x440,int32_t(257));
+     uint64_t other=HumanWorld::Manager+0x9000;w.put(other,HumanWorld::Base+0x106000);
+     for(uint64_t j=1;j<257;++j)w.put(HumanWorld::Units+j*8,other);
+     CHECK(!w.local().understood);}
+    {HumanWorld w(bc::StoryBossCliff);w.put(HumanWorld::Unit+0x40,uint32_t(2));
+     w.put(HumanWorld::Actors+8,HumanWorld::Actor);CHECK(!w.local().understood&&w.local().parts.empty());}
+    for(auto field:{HumanWorld::Actor+0x68,HumanWorld::Entity+0xc0,HumanWorld::D+0x30}){
+        HumanWorld w(bc::StoryBossHiggs);w.put(field,uint64_t(0));CHECK(!w.local().understood);
+    }
+    for(auto field:{HumanWorld::Resource+0x24,HumanWorld::D+0x68,HumanWorld::D+0x6c}){
+        HumanWorld w(bc::StoryBossCliff);w.bytes.erase(field);CHECK(!w.local().understood);
+        w.put(field,std::numeric_limits<float>::quiet_NaN());CHECK(!w.local().understood);
+        w.put(field,std::numeric_limits<float>::infinity());CHECK(!w.local().understood);
+    }
+    for(float taken:{-1.f,226.f,225.f}){
+        HumanWorld w(bc::StoryBossHiggs);w.put(HumanWorld::D+0x68,taken);CHECK(!w.local().understood);
+    }
+    {HumanWorld w(bc::StoryBossCliff);w.put(HumanWorld::Resource+0x24,0.f);CHECK(!w.local().understood);}
+    // A healthy replacement at the same actor slot must not receive a write intended for the old entity.
+    {HumanWorld w(bc::StoryBossHiggs);auto p=w.local().parts[0];uint64_t replacement=HumanWorld::Entity+0x100;
+     w.put(HumanWorld::Actor+0x68,replacement+0x20);w.put(replacement+0xc0,HumanWorld::D);
+     CHECK(!storyboss::humanDamageFor(w.sampler,p,50.f));}
+    {HumanWorld w(bc::StoryBossCliff);auto p=w.local().parts[0];w.put(HumanWorld::Actor+0x20,uint8_t(0));
+     CHECK(!storyboss::humanDamageFor(w.sampler,p,50.f));}
+    {HumanWorld w(bc::StoryBossCliff);auto p=w.local().parts[0];uint64_t actor=HumanWorld::Actor+0x100;
+     w.put(HumanWorld::Actors,actor);w.put(actor+0x20,uint8_t(1));w.put(actor+0x24,uint32_t(2));
+     w.put(actor+0x68,HumanWorld::Entity+0x20);CHECK(!storyboss::humanDamageFor(w.sampler,p,50.f));}
+    {HumanWorld w(bc::StoryBossHiggs);auto p=w.local().parts[0];uint64_t d=HumanWorld::D+0x100;
+     w.put(HumanWorld::Entity+0xc0,d);w.put(d+0x30,HumanWorld::Resource);w.put(d+0x68,25.f);w.put(d+0x6c,25.f);
+     CHECK(!storyboss::humanDamageFor(w.sampler,p,50.f));}
+}
+
+static void humanSharedNativeHealth(){
+    for(auto kind:{bc::StoryBossHiggs,bc::StoryBossCliff}){
+        Sim s;HumanWorld owner(kind),visitor(kind),off(kind);
+        auto& a=s.add(1,{10,3,21},owner.settings);
+        auto& b=s.add(2,{10,3,30},visitor.settings);
+        auto& c=s.add(3,{10,3,22}); // default-off tick guard even if a caller supplied understood parts
+        for(auto* p:{&a,&b,&c})p->game.area=7;
+        a.read=[&]{return owner.local(a.at);};b.read=[&]{return visitor.local(b.at);};c.read=[&]{return off.local(c.at);};
+        a.boss=std::make_unique<storyboss::StoryBoss>(owner.settings,owner.api(),[&](const std::string& row){a.logs.push_back(row);});
+        b.boss=std::make_unique<storyboss::StoryBoss>(visitor.settings,visitor.api(),[&](const std::string& row){b.logs.push_back(row);});
+        // The off player's writer is observable too, so the test proves there were no writes.
+        c.boss=std::make_unique<storyboss::StoryBoss>(storyboss::Settings{},off.api(),[&](const std::string& row){c.logs.push_back(row);});
+        s.run(3500);
+        CHECK(a.boss->role()==storyboss::Role::Owner&&b.boss->joined()&&b.boss->owner()==1);
+        CHECK(c.boss->role()==storyboss::Role::None&&c.boss->counters().refusedUnknown==1&&off.writes==0);
+        visitor.hit(20.f);s.run(1800);
+        CHECK(near(owner.life(),80.f)&&near(visitor.life(),80.f)&&owner.writes>0);
+        owner.hit(15.f);s.run(1800);
+        CHECK(near(owner.life(),65.f)&&near(visitor.life(),65.f)&&visitor.writes>0);
+        s.run(2500);CHECK(near(owner.life(),65.f)&&near(visitor.life(),65.f)); // mirror not echoed
+        visitor.hit(64.99f);s.run(1800);
+        CHECK(near(owner.life(),storyboss::Floor,0.02f)&&owner.life()>0);
+        CHECK(near(off.life(),100.f)&&off.writes==0);
+        // Turning the kind off while owning must release the fight before processing another report.
+        owner.settings.higgs=false;owner.settings.cliff=false;s.run(1500);
+        CHECK(a.boss->role()==storyboss::Role::None);
+    }
+}
+
+static void humanConfig(){
+    std::string base=R"({"server":"10.1.2.3","slot":0,"nickname":"test","provider":"game","session":123,"game_thread":true,"puppet_probe":true,"required":true,"others":4,"relay":"127.0.0.1:8090","relay_key":"k","player_id":7,"relay_mode":"broadcast","discovery_sha256":")";
+    base+=discovery::PinnedHash; // close the hash string, append options below
+    auto config=[&](const std::string& options){return mod::parseConfig(base+"\","+options+"}");};
+    auto refused=[&](const std::string& options){try{config(options);return false;}catch(const std::exception&){return true;}};
+    auto defaults=config("\"group_bosses\":true");
+    CHECK(!defaults.groupBossHiggs&&!defaults.groupBossCliff&&defaults.groupBossHiggsUnitRva==0&&defaults.groupBossCliffUnitRva==0);
+    for(auto kind:{"higgs","cliff"}){
+        auto key=std::string("\"group_boss_")+kind+"\":";
+        CHECK(refused(key+"true"));
+        CHECK(refused("\"group_bosses\":true,"+key+"1"));
+        auto c=config("\"group_bosses\":true,"+key+"true");
+        CHECK((std::string(kind)=="higgs"?c.groupBossHiggs:c.groupBossCliff));
+        auto rva=std::string("\"group_boss_")+kind+"_unit_rva\":";
+        c=config("\"group_bosses\":true,"+key+"true,"+rva+"1052672");
+        CHECK((std::string(kind)=="higgs"?c.groupBossHiggsUnitRva:c.groupBossCliffUnitRva)==1052672);
+        CHECK(refused(rva+"7")&&refused(rva+"4294967296")&&refused(rva+"\"1052672\""));
+    }
+}
+
 int main(){
     formats();whaleSharedFight();humanBossAndIsolation();replaysOptedIn();simultaneousMerge();
     handOffAndTakeover();mirrorRateAndThreshold();unknownRefused();nativeReader();
+    humanNativeReaders();humanSharedNativeHealth();humanConfig();
     if(failures)return 1;
     std::puts("storyboss ok");return 0;
 }

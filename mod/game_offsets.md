@@ -8278,7 +8278,7 @@ game-free worker sandbox, so no new disassembly was run). The mod: `storyboss.h`
     which accesses the destructibility component `D = *(entity+0xc0)` and writes damage `D+0x68 = full + D+0x6c - health`
     where `full = *(*(D+0x30)+0x24)`, then calls `0x23ec970`. Also noted elsewhere in this file: HUD marker
     `BossCliffIcon` (`+0x5c0`), MULE AI domain symbols `..._by_cliff_order`, and animation bool `Is_HiggsPhase`.
-  - **Unknown (not guessed; safely refused in `storyboss.cpp`):**
+  - **Unknown (not guessed; refused by default in `storyboss.cpp`; experimental readers below):**
     1. Where Higgs's and Cliff's live entities are enumerated (their GameActor unit vtable(s) under `*(image+0x7bbb8c0)`
        or a dedicated boss manager global — only MULE `0x3db71b8`, camp `0x3dbe8d0`, Gazer `0x3da58a8`, Catcher
        `0x3daf530`, and Jellyfish `0x3da81d8` are mapped so far).
@@ -8288,6 +8288,65 @@ game-free worker sandbox, so no new disassembly was run). The mod: `storyboss.h`
   - **Diagnostic hook for the next live run:** when `group_bosses` refuses an unrecognised or human `BossBattle` state,
     it logs `STORYBOSS refused safely: ...` together with a one-shot dump of active GameActor manager units
     (`vtable-base:count`), complementing `bosslife 1`.
+
+### Human story boss readers (game-free implementation, 2026-11-22)
+
+**UNVERIFIED for Higgs and Cliff.** No new disassembly or game run was performed. `storyboss.cpp` now implements a
+single-part human reader and a guarded damage-field writer using the existing generic actor and destructibility
+notes above. `group_boss_higgs` and `group_boss_cliff` default to false; the original refusal remains while off.
+Both require `group_bosses`. An accepted human replay also requires `group_boss_replays` and a human arena flag
+(`HiggsFistfight`/`M650Beach` for Higgs, `MemoriesOfCliff`/`WW1` for Cliff), even if `BossBattle` is absent.
+
+Named constants in `storyboss.h::human` (all numeric values below require confirmation **on the human bosses**):
+
+| Constant | Candidate value / interpretation | Evidence already in this file |
+|---|---|---|
+| `ActorManager`, `ManagerCount`, `ManagerUnits` | image `+0x7bbb8c0` -> manager; `+0x440` i32 count, `+0x448` unit pointers | "Enemies: the game actor manager", used by `enemies.cpp` |
+| `UnitCount`, `UnitActors` | unit `+0x40` u32 count, `+0x48` actor-pointer array | same generic GameActor unit layout |
+| `ActorLive`, `ActorLod` | actor `+0x20` u8 live, `+0x24` u32 LOD (2 has an entity) | same; not a verified human boss role discriminator |
+| `ActorEntity`, `WeakBias` | actor `+0x68` weak entity reference, subtract `0x20` | generic actor notes and "Vehicles left by other players" (`0x2f69aa9`) |
+| `EntityDestructibility` | entity `+0xc0` -> D | generic `Entity_ExportedSetHealth` (`0x2361d10` -> `0x23ec3f0`), "Boss replays" |
+| `Resource`, `FullHealth` | D `+0x30` -> resource; resource `+0x24` float full health | same generic setter |
+| `Damage`, `Bonus` | D `+0x68` float damage, `+0x6c` float bonus; current = full + bonus - damage | same generic setter; bonus meaning on these bosses unknown |
+| `EntityPosition` | entity `+0xc8`, 3 f64 in game axes; core axes `(x,z,y)` | generic entity/catcher position notes |
+| `Settings::higgsUnitRva`, `Settings::cliffUnitRva` | **unknown**, default `0` (refuse); config `group_boss_higgs_unit_rva` / `group_boss_cliff_unit_rva` | no human unit vtable is documented; fixture RVAs in the test are synthetic, not evidence |
+
+The exact-unit selector accepts **exactly one** live LOD-2 actor, and refuses an active actor with no body, malformed
+counts (manager >256 / unit >1024), missing reads, invalid or nonfinite health, or multiple candidates. It never
+assumes the MULE unit is Cliff or uses a nearest-human heuristic. If the boss shares a unit with soldiers or other
+NPCs, the selector will refuse; a verified boss-role discriminator is then required before sharing that fight.
+The percent is `(full + bonus - damage) / full * 100`, restricted to `(0,100]`. Stagger remains absent.
+Before writing, `humanDamageFor` enumerates again and checks actor, entity and damage address against the selected
+part, then computes `damage = full + bonus - full * wantedPercent / 100`, only if damage rises and resulting health
+stays positive. The native adapter stores that damage value directly; it does **not** guess the calling convention
+of the exported setter or invoke `0x23ec970`. Whether a direct store updates HUD, phase scripts and defeat is unknown.
+
+**Live verification required before changing defaults:**
+
+1. Start Boss Battle replays with codes 288–291 (`32–35 + 256`, expected to include Higgs/Cliff; exact mapping
+   **unknown**). Read fact 12 and the game-state word (`BossBattle`, bits 32/33/34/51); establish which code/phase is
+   which boss. Record the actor-manager chain and all unit vtable RVAs, active actor counts, live/LOD bytes and weak
+   entity references. Identify the boss independently of ordinary soldiers, Sam and other NPCs; do not guess from
+   proximity. Enter only a measured, boss-specific unit RVA in the corresponding decimal config key. If no unique
+   unit exists, first research a role discriminator; do not disable the ambiguity check.
+2. Read entity `+0xc0`, D `+0x30/+0x68/+0x6c`, resource `+0x24`, and entity position `+0xc8` before and after a real
+   hit. Compare the formula and scale to the visible boss bar and, when safely observable, the entity's GetHealth
+   and GetMaxHealth virtuals (`+0x78/+0x80`). Check Higgs fistfight/beach and Cliff encounter phases separately;
+   establish whether bonus is bounded as assumed, and whether entities/units change between phases.
+3. With the respective human flag on only for the experiment, verify a modest downward damage-field write changes
+   the actual boss health and bar without healing, crashing, changing a soldier, or skipping a phase. If the store
+   alone is insufficient, research and verify the native health setter/update contract before enabling it for players.
+   Finish with an ordinary hit at the floor and read phase/defeat flags and the resulting cutscene. No zero-health
+   writes. Confirm all flags off still yields the original refusal with no writes.
+4. In two copies, record the owner and visitor's raw health fields before and after hits by each player; confirm one
+   cumulative damage increment and equal normalized health, no echo, and safe refusal on missing/ambiguous entities.
+   Check hand-off and phase replacement. Stagger/guard/poise offsets are still unknown and must stay unwritten.
+
+Game-free coverage: `storyboss_test.cpp` exercises these layouts using synthetic memory, the damage conversion and
+write preconditions, default-off config and per-kind isolation, replay gates, join, shared damage and mirroring;
+12 new `MUTANT_STORYBOSS_*` protections are registered with the existing parallel runner. This proves the candidate
+layout's implementation, not that the candidate offsets or unit identity fit the game's human bosses.
+
 ## A story BT boss on demand (static, 2026-11-22)
 
 Question: how to bring a story BT boss (whale, titan) into a game for a test, without a save at that point of the story.

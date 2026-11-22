@@ -51,6 +51,8 @@ struct Config {
     // Test and spawn on demand (group_boss_replays, with group_bosses): a private-room Boss Battle replay (fact 12) is
     // shared as a story boss too, so a BT boss can be fought together without a save at that point of the story.
     bool groupBossReplays=false;
+    bool groupBossHiggs=false,groupBossCliff=false; // UNVERIFIED human health readers; off until checked live
+    uint64_t groupBossHiggsUnitRva=0,groupBossCliffUnitRva=0; // exact actor-unit vtable RVAs, unknown by default
     // What other players are shown with besides body, pose and name (others.h). Shown only: nothing of the world.
     bool othersGear=false;     // the gear each other player wears, copied onto that player's body (gear.h, Mirrors); not run live
     unsigned othersCarry=0;    // with others_gear: the carried cases of the nearest N other players (cargo_stack.h, Stacks); 0: off; not run live

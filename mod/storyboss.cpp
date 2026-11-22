@@ -576,6 +576,11 @@ void StoryBoss::tick(const Local& l,bc::Client& client,uint64_t now){
         return;
     }
     if(!l.available)return;
+    if((l.kind==bc::StoryBossHiggs||l.kind==bc::StoryBossCliff)&&!humanEnabled(settings_,l.kind)){
+        Local refused=l;refused.understood=false;refused.parts.clear();
+        if(refused.refusalReason.empty())refused.refusalReason=std::string(kindName(l.kind))+": human boss reader disabled (unverified)";
+        refuseUnknown(refused,client,now);return;
+    }
     // Refuse safely when the boss type is not understood or has no verified health parts.
 #ifndef MUTANT_STORYBOSS_UNKNOWN_ALLOW
     if(!l.understood||!bc::storyBossFightKind(l.kind)||l.parts.empty()){
@@ -605,6 +610,140 @@ void StoryBoss::tick(const Local& l,bc::Client& client,uint64_t now){
 }
 
 // ---- Native game reader ----------------------------------------------------------------------------------------------
+bool humanEnabled(const Settings& settings,uint8_t kind){
+    if(kind==bc::StoryBossHiggs){
+#ifndef MUTANT_STORYBOSS_HIGGS_OFF
+        return settings.higgs;
+#else
+        return true;
+#endif
+    }
+    if(kind==bc::StoryBossCliff){
+#ifndef MUTANT_STORYBOSS_CLIFF_OFF
+        return settings.cliff;
+#else
+        return true;
+#endif
+    }
+    return false;
+}
+
+namespace {
+struct HumanHealth {uint64_t damage=0;float full=0,bonus=0,taken=0,life=0;};
+bool humanHealth(const discovery::Sampler& s,uint64_t entity,HumanHealth& h){
+    uint64_t d=0,resource=0;
+    if(!s.read(entity+human::EntityDestructibility,&d,8)||!d||!s.read(d+human::Resource,&resource,8)||!resource
+        ||!s.read(resource+human::FullHealth,&h.full,4)||!s.read(d+human::Damage,&h.taken,4)
+        ||!s.read(d+human::Bonus,&h.bonus,4))return false;
+    h.damage=d+human::Damage;
+#ifndef MUTANT_STORYBOSS_HUMAN_FORMULA
+    h.life=h.full+h.bonus-h.taken;
+#else
+    h.life=h.full-h.taken;
+#endif
+#ifndef MUTANT_STORYBOSS_HUMAN_HEALTH
+    if(!std::isfinite(h.full)||!std::isfinite(h.bonus)||!std::isfinite(h.taken)||!std::isfinite(h.life)
+        ||h.full<=0||h.taken<0||h.life<=0||h.life>h.full)return false;
+#endif
+    return true;
+}
+}
+
+Local readHumanBoss(const discovery::Sampler& s,uint64_t base,uint8_t kind,uint64_t unitRva,
+                    const std::array<double,3>& porterAt){
+    Local l;l.inBoss=true;l.kind=kind;
+    l.refusalReason=std::string(kindName(kind))+": human actor/health unavailable or ambiguous (unverified)";
+    // The unit identity is unknown until measured; zero is deliberately not a wildcard.
+    if((kind!=bc::StoryBossHiggs&&kind!=bc::StoryBossCliff)||!unitRva||unitRva>0xffffffffull||(unitRva&7)){
+        l.refusalReason=std::string(kindName(kind))+": human actor-unit vtable RVA unknown or invalid (unverified)";return l;
+    }
+    uint64_t manager=0,units=0;int32_t count=0;
+    if(!s.read(base+human::ActorManager,&manager,8)||!manager||!s.read(manager+human::ManagerCount,&count,4)
+        ||!s.read(manager+human::ManagerUnits,&units,8)||!units)return l;
+#ifndef MUTANT_STORYBOSS_HUMAN_BOUNDS
+    if(count<=0||count>256)return l;
+#endif
+    unsigned candidates=0;std::vector<Part> parts;
+    for(int32_t i=0;i<count;++i){
+        uint64_t unit=0,vt=0,actors=0;uint32_t n=0;
+        if(!s.read(units+8*uint64_t(i),&unit,8)||!unit||!s.read(unit,&vt,8))return l;
+#ifndef MUTANT_STORYBOSS_HUMAN_UNIT
+        if(vt!=base+unitRva)continue;
+#endif
+        if(!s.read(unit+human::UnitCount,&n,4)||!s.read(unit+human::UnitActors,&actors,8))return l;
+#ifndef MUTANT_STORYBOSS_HUMAN_BOUNDS
+        if(n>1024)return l;
+#endif
+        if(n&&!actors)return l;
+        for(uint32_t j=0;j<n;++j){
+            uint64_t actor=0,weak=0;uint8_t live=0;uint32_t lod=0;
+            if(!s.read(actors+8*uint64_t(j),&actor,8))return l;
+            if(!actor)continue;
+            if(!s.read(actor+human::ActorLive,&live,1)||!s.read(actor+human::ActorLod,&lod,4))return l;
+#ifndef MUTANT_STORYBOSS_HUMAN_LIVE
+            if(!live)continue;
+            // An active actor without a body may be a boss in transition: do not select another actor instead.
+            if(lod!=2)return l;
+#endif
+            if(!s.read(actor+human::ActorEntity,&weak,8)||weak<0x10000||(weak&7))return l;
+            uint64_t entity=weak-human::WeakBias;HumanHealth h;
+            if(!humanHealth(s,entity,h))return l;
+            Part p;p.address=h.damage;p.percent=h.life/h.full*100.f;
+            p.humanActor=actor;p.humanEntity=entity;p.humanUnitRva=unitRva;p.humanKind=kind;
+            parts.push_back(p);++candidates;
+            double pos[3]{};
+            if(s.read(entity+human::EntityPosition,pos,sizeof pos)&&std::isfinite(pos[0])&&std::isfinite(pos[1])&&std::isfinite(pos[2])){
+                l.hasBossPos=true;l.bossPos={pos[0],pos[2],pos[1]};l.bossDistance=dist3(porterAt,l.bossPos);
+            }
+        }
+    }
+#ifndef MUTANT_STORYBOSS_HUMAN_AMBIGUOUS
+    if(candidates!=1)return l;
+#else
+    if(!candidates)return l;
+    parts.resize(1);
+#endif
+    l.parts=std::move(parts);l.understood=true;l.refusalReason.clear();return l;
+}
+
+std::optional<float> humanDamageFor(const discovery::Sampler& s,const Part& part,float percent){
+    auto fresh=readHumanBoss(s,s.base,part.humanKind,part.humanUnitRva,{});
+    if(!fresh.understood||fresh.parts.size()!=1)return {};
+    const auto& p=fresh.parts[0];
+#ifndef MUTANT_STORYBOSS_HUMAN_STALE
+    if(p.humanActor!=part.humanActor||p.humanEntity!=part.humanEntity||p.address!=part.address)return {};
+#endif
+    HumanHealth h;if(!humanHealth(s,p.humanEntity,h))return {};
+#ifndef MUTANT_STORYBOSS_HUMAN_STALE
+    if(h.damage!=p.address)return {};
+#endif
+#ifndef MUTANT_STORYBOSS_HUMAN_WRITE_SAFE
+    if(!std::isfinite(percent)||percent<Floor||percent>=p.percent)return {};
+#endif
+    float damage=h.full+h.bonus-h.full*percent/100.f;
+#ifndef MUTANT_STORYBOSS_HUMAN_WRITE_SAFE
+    // Float rounding must leave positive life too, even with a large full/bonus value.
+    if(!std::isfinite(damage)||damage<=h.taken||!(h.full+h.bonus-damage>0))return {};
+#endif
+    return damage;
+}
+
+std::function<void(const Part&,float)> nativeHurt(discovery::Sampler& s){
+    auto catcher=bts::nativeHurt(s);
+    return [&s,catcher](const Part& p,float percent){
+        if(p.humanKind){
+            auto damage=humanDamageFor(s,p,percent);
+#ifdef _WIN32
+            if(damage)*reinterpret_cast<volatile float*>(p.address)=*damage;
+#else
+            (void)damage;
+#endif
+        }else{
+            bts::Catcher c;c.life=p.address;c.percent=p.percent;c.type=p.catcherType;catcher(c,percent);
+        }
+    };
+}
+
 std::vector<CatcherDetail> readStoryCatchers(const discovery::Sampler& s,uint64_t base){
     std::vector<CatcherDetail> out;
     uint64_t manager=0,records=0;int32_t n=0;
@@ -648,7 +787,7 @@ std::string actorUnitsSummary(const discovery::Sampler& s,uint64_t base){
 }
 
 Local readLocal(const discovery::Sampler& s,uint64_t base,const std::array<double,3>& porterAt,uint32_t area,
-                bool available,bool dead,bool isReplay,uint64_t uiFlags,bool uiFlagsKnown,bool acceptReplays){
+                bool available,bool dead,bool isReplay,uint64_t uiFlags,bool uiFlagsKnown,bool acceptReplays,const Settings& humans){
     Local l;l.available=available;l.dead=dead;l.isReplay=isReplay;l.at=porterAt;l.area=area;
     if(!uiFlagsKnown)return l;
     const bool bossBattle=(uiFlags&ui::bit(15))!=0;
@@ -667,7 +806,7 @@ Local readLocal(const discovery::Sampler& s,uint64_t base,const std::array<doubl
     // sets BossBattle is not verified live; its BT boss is a catcher fight of the catcher manager either way).
     if(!bossBattle&&!isReplay)return l;
     auto catchers=readStoryCatchers(s,base);
-    if(!bossBattle&&catchers.empty())return l;
+    if(!bossBattle&&catchers.empty()&&!(isReplay&&(higgsFistfight||memoriesOfCliff||ww1||m650Beach)))return l;
     l.inBoss=true;
     if(!catchers.empty()){
         uint8_t chosen=0;
@@ -694,7 +833,7 @@ Local readLocal(const discovery::Sampler& s,uint64_t base,const std::array<doubl
         if(gotPos){l.bossDistance=minDist;l.hasBossPos=true;l.bossPos=closestPos;}
         return l;
     }
-    // No active BT catcher in BossBattle: identify known human boss flags and refuse safely until their entity reader is verified.
+    // No active BT catcher: identify human arenas; retain the original refusal unless explicitly enabled.
     if(higgsFistfight){
         l.kind=bc::StoryBossHiggs;l.understood=false;
         l.refusalReason="Higgs story boss (HiggsFistfight): human boss entity health reader is not verified for build 13300582";
@@ -707,6 +846,12 @@ Local readLocal(const discovery::Sampler& s,uint64_t base,const std::array<doubl
     }else{
         l.kind=0;l.understood=false;
         l.refusalReason="unrecognised BossBattle state (no active BT catcher entity)";
+    }
+    if(humanEnabled(humans,l.kind)){
+        auto h=readHumanBoss(s,base,l.kind,l.kind==bc::StoryBossHiggs?humans.higgsUnitRva:humans.cliffUnitRva,porterAt);
+        l.understood=h.understood;l.parts=std::move(h.parts);l.refusalReason=h.refusalReason;
+        l.hasBossPos=h.hasBossPos;l.bossPos=h.bossPos;l.bossDistance=h.bossDistance;
+        if(!l.understood)l.parts.clear();
     }
     return l;
 }

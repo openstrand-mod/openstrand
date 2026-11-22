@@ -4803,14 +4803,11 @@ struct Runtime final:ds::Transport {
             api=fakeBoss.api([]{return mod::nowMs();});
 #else
             try{
-                auto hurtCatcher=mod::bts::nativeHurt(*sampler);
-                api.hurt=[hurtCatcher](const mod::storyboss::Part& p,float percent){
-                    mod::bts::Catcher c;c.life=p.address;c.percent=p.percent;c.type=p.catcherType;
-                    hurtCatcher(c,percent);
-                };
+                api.hurt=mod::storyboss::nativeHurt(*sampler);
             }catch(const std::exception& e){if(!storyBossTold){storyBossTold=true;note((std::string("STORYBOSS unavailable: ")+e.what()+"\n").c_str());}return;}
 #endif
             mod::storyboss::Settings settings;settings.replays=config.groupBossReplays;
+            settings.higgs=config.groupBossHiggs;settings.cliff=config.groupBossCliff;
             storyBoss=std::make_unique<mod::storyboss::StoryBoss>(settings,std::move(api),[this](const std::string& row){note(row.c_str());});
             note(settings.replays?"STORYBOSS ready (group_bosses on; kinds 110..114; Boss Battle replays shared as story bosses)\n":"STORYBOSS ready (group_bosses on; kinds 110..114)\n");
         }
@@ -4823,7 +4820,9 @@ struct Runtime final:ds::Transport {
 #else
         auto u=mod::ui::read(*sampler,sampler->base,cache.available);
         bool isRep=replayRunning||(replayFact()==1);
-        auto l=mod::storyboss::readLocal(*sampler,sampler->base,at,gameArea,available,vitalsSeen.dead,isRep,u.flags,u.flagsKnown,config.groupBossReplays);
+        mod::storyboss::Settings humans;humans.higgs=config.groupBossHiggs;humans.cliff=config.groupBossCliff;
+        humans.higgsUnitRva=config.groupBossHiggsUnitRva;humans.cliffUnitRva=config.groupBossCliffUnitRva;
+        auto l=mod::storyboss::readLocal(*sampler,sampler->base,at,gameArea,available,vitalsSeen.dead,isRep,u.flags,u.flagsKnown,config.groupBossReplays,humans);
         if(l.inBoss&&!l.understood&&!storyBossUnitsDumped){
             storyBossUnitsDumped=true;
             auto units=mod::storyboss::actorUnitsSummary(*sampler,sampler->base);
@@ -7819,7 +7818,10 @@ unsigned mod_status(char* out,unsigned cap) {
           <<",\"states_taken\":"<<k.statesTaken<<",\"reports_taken\":"<<k.reportsTaken<<",\"damage_applied\":"<<k.damageApplied<<",\"gazers_applied\":"<<k.gazersApplied
           <<",\"kills_taken\":"<<k.killsTaken<<",\"kills_refused\":"<<k.killsRefused<<",\"own_first\":"<<k.ownFirst<<",\"commands\":"<<k.commands<<",\"writes\":"<<k.writes<<"}";}
         {mod::storyboss::Counters k;if(r.storyBoss)k=r.storyBoss->counters();auto role=r.storyBoss?r.storyBoss->role():mod::storyboss::Role::None;
-         o<<",\"group_bosses\":{\"on\":"<<(r.storyBoss?"true":"false")<<",\"replays\":"<<(r.config.groupBossReplays?"true":"false")<<",\"role\":\""<<(role==mod::storyboss::Role::Owner?"owner":role==mod::storyboss::Role::Visitor?"visitor":"none")
+         o<<",\"group_bosses\":{\"on\":"<<(r.storyBoss?"true":"false")<<",\"replays\":"<<(r.config.groupBossReplays?"true":"false")
+          <<",\"higgs\":"<<(r.config.groupBossHiggs?"true":"false")<<",\"cliff\":"<<(r.config.groupBossCliff?"true":"false")
+          <<",\"higgs_unit_rva\":"<<r.config.groupBossHiggsUnitRva<<",\"cliff_unit_rva\":"<<r.config.groupBossCliffUnitRva
+          <<",\"role\":\""<<(role==mod::storyboss::Role::Owner?"owner":role==mod::storyboss::Role::Visitor?"visitor":"none")
           <<"\",\"owner\":"<<(r.storyBoss?r.storyBoss->owner():0)<<",\"fight\":"<<(r.storyBoss?r.storyBoss->fight():0)<<",\"kind\":"<<(r.storyBoss?unsigned(r.storyBoss->kind()):0u)
           <<",\"joined\":"<<(r.storyBoss&&r.storyBoss->joined()?"true":"false")<<",\"visitors\":"<<(r.crowd?unsigned(r.crowd->client().visitors()):0u)
           <<",\"hosted\":"<<k.hosted<<",\"visits\":"<<k.joined<<",\"released\":"<<k.released<<",\"states\":"<<k.states<<",\"reports\":"<<k.reports

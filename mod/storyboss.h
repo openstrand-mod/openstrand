@@ -79,18 +79,20 @@ std::vector<uint8_t> encode(const Report&);
 std::optional<Report> decodeReport(const std::vector<uint8_t>&);
 
 struct Part {
-    uint64_t address=0;                    // health address (for BT catchers: component+0x13c)
+    uint64_t address=0;                    // BT current life (component+0x13c), or human damage (D+0x68)
     float percent=100.f;                   // current life in percent (0..100)
     bool hasStagger=false;
     float stagger=0.f;                     // stagger gauge in percent (0..100, higher = more staggered)
     uint8_t catcherType=0;                 // BT catcher type (0..4) when kind is 110..112
+    uint64_t humanActor=0,humanEntity=0,humanUnitRva=0; // nonzero only for destructibility-backed human parts
+    uint8_t humanKind=0;
 };
 
 // One look at this game.
 struct Local {
     bool inBoss=false;                     // BossBattle game-state flag is set
     bool isReplay=false;                   // fact 12: private-room Boss Battle replay (left to group_replays)
-    bool understood=false;                 // boss kind and health entity are recognised and verified
+    bool understood=false;                 // recognised health layout; human layouts require explicit experimental opt-in
     uint8_t kind=0;                        // 110..114 when recognised, 0 otherwise
     std::string refusalReason;             // non-empty when inBoss && !understood
     std::vector<Part> parts;               // boss parts in deterministic order
@@ -114,7 +116,24 @@ struct Settings {
     // group_boss_replays: a private-room Boss Battle replay (fact 12) is shared like a story boss (each player starts
     // the same replay in his own game; the game spawns the boss). Off: replays are left to group_replays.
     bool replays=false;
+    bool higgs=false,cliff=false;          // UNVERIFIED human readers: separate opt-ins, off by default
+    uint64_t higgsUnitRva=0,cliffUnitRva=0; // UNVERIFIED: unknown unit vtables; zero refuses, never scan arbitrary units
 };
+
+// UNVERIFIED for human bosses; evidence and live checklist: game_offsets.md, "Human story boss readers".
+namespace human {
+constexpr uint64_t ActorManager=0x7bbb8c0,ManagerCount=0x440,ManagerUnits=0x448;
+constexpr uint64_t UnitCount=0x40,UnitActors=0x48,ActorLive=0x20,ActorLod=0x24,ActorEntity=0x68,WeakBias=0x20;
+constexpr uint64_t EntityDestructibility=0xc0,EntityPosition=0xc8;
+constexpr uint64_t Resource=0x30,FullHealth=0x24,Damage=0x68,Bonus=0x6c;
+}
+bool humanEnabled(const Settings&,uint8_t kind);
+// Exact unit match and exactly one live LOD-2 actor; no nearest-NPC guess. No stagger until its layout is known.
+Local readHumanBoss(const discovery::Sampler&,uint64_t base,uint8_t kind,uint64_t unitRva,
+                    const std::array<double,3>& porterAt);
+// Re-read the selected actor/entity and health before computing a downward, nonzero damage-field write.
+std::optional<float> humanDamageFor(const discovery::Sampler&,const Part&,float percent);
+std::function<void(const Part&,float)> nativeHurt(discovery::Sampler&);
 
 struct Counters {
     uint64_t hosted=0,joined=0,released=0,states=0,reports=0;
@@ -203,8 +222,8 @@ private:
 
 // Native game reader for story bosses (game_offsets.md, "Story bosses in group play").
 // Reads BT story bosses from the catcher manager (0x7bee060) + entity world pose (+0xc8) when BossBattle (bit 15) is
-// set and not a private-room replay. Safely reports understood=false for human bosses (Higgs/Cliff) or unrecognised
-// BossBattle states whose entity health reader is not yet verified for build 13300582.
+// set and not a private-room replay. Human bosses need their per-kind flag and an exact measured unit RVA;
+// absent either, or on unreadable/ambiguous health, understood=false. Human offsets are UNVERIFIED for build 13300582.
 struct CatcherDetail {
     bts::Catcher catcher;
     bool hasPos=false;
@@ -212,9 +231,10 @@ struct CatcherDetail {
 };
 std::vector<CatcherDetail> readStoryCatchers(const discovery::Sampler&,uint64_t base);
 std::string actorUnitsSummary(const discovery::Sampler&,uint64_t base);
-// acceptReplays (group_boss_replays): a replay is read as a boss fight when BossBattle is set or its catchers are up.
+// acceptReplays (group_boss_replays): a replay is a fight with BossBattle, catchers, or a recognised human arena flag.
 Local readLocal(const discovery::Sampler&,uint64_t base,const std::array<double,3>& porterAt,uint32_t area,
-                bool available,bool dead,bool isReplay,uint64_t uiFlags,bool uiFlagsKnown,bool acceptReplays=false);
+                bool available,bool dead,bool isReplay,uint64_t uiFlags,bool uiFlagsKnown,bool acceptReplays=false,
+                const Settings& humans={});
 
 // Game-free test sandbox representing one game's story boss fight (BT, human, or unknown).
 class Sandbox {
