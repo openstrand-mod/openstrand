@@ -58,6 +58,12 @@
 //                                with 0x1da9af0) and 0x2dd38d0(ID) (it tells the facility nearest the porter, through its
 //                                graph at facility+0x300, that ID started); the game's end of it is the replay's own
 //                                (Game Over, Return to Private Room): no missionstop yet.
+//   catcherkeep_near             for the jobs runner: keeps the nearest loaded octopus or quad territory (its unit loaded)
+//                                unless an intact octopus/quad one is kept already (then nothing): call it whenever the
+//                                porter passes a BT area so a far boss trap (catcherfar) can be armed later.
+//   arenakeep / arenadrop        lab experiment: one reference on each kept territory's arena scene, the scene's object
+//                                collection and its unit's body data, logged with counts; arenadrop gives them back.
+//                                catcherkept reads them (still the same objects? the body link loaded?).
 // Job actions (docs/jobs-design.md) route to these: boss_trap with boss catcher -> catcherat (catcherat_move when the
 // place is in no loaded territory), its cleanup -> catcherat_end 1; spawn_mules / a MULE trap -> mulereinforce N X Y Z,
 // cleanup -> mulerelease; boss_trap anywhere (any catcher type kept, whale and titan from their replay arenas) -> catcherfar X Y Z T,
@@ -82,6 +88,9 @@ constexpr const char* MuleReinforce="mulereinforce";    // MULE trap
 constexpr const char* MuleRelease="mulerelease";        // MULE trap cleanup
 constexpr const char* CatcherKeep="catcherkeep";        // boss trap preparation: keep a territory (BT area / replay arena)
 constexpr const char* CatcherKept="catcherkept";        // its state (read only)
+constexpr const char* CatcherKeepNear="catcherkeep_near"; // jobs: keep the nearest loaded octopus/quad territory unless one is kept
+constexpr const char* ArenaKeep="arenakeep";            // experiment: hold a kept territory's arena scene, its objects and body data
+constexpr const char* ArenaDrop="arenadrop";            // gives those references back
 constexpr const char* CatcherFar="catcherfar";          // boss trap anywhere, with a kept territory
 constexpr const char* CatcherFarDrop="catcherfar_drop"; // its cleanup
 constexpr const char* SceneFact="scenefact";            // a mission scene's activation fact: read or set (lab)
@@ -121,7 +130,7 @@ constexpr uint64_t KeepClearMs=60000;      // how long after such an end new cle
 const char* typeName(int type);    // 0 octopus, 1 quad, 2 whale, 3 titan, 4 ghost, 8 any
 
 // ---- Commands ----
-enum class Verb:uint8_t {CatcherAt,CatcherAtMove,CatcherAtEnd,MuleReinforce,MuleRelease,CatcherKeep,CatcherKept,CatcherFar,CatcherFarDrop,SceneFact,MissionCheck,MissionStart};
+enum class Verb:uint8_t {CatcherAt,CatcherAtMove,CatcherAtEnd,MuleReinforce,MuleRelease,CatcherKeep,CatcherKept,CatcherFar,CatcherFarDrop,SceneFact,MissionCheck,MissionStart,CatcherKeepNear,ArenaKeep,ArenaDrop};
 struct Command {
     Verb verb=Verb::CatcherAt;
     Vec3 at{};bool hasAt=false;   // catcherat*, mulereinforce with X Y Z
@@ -212,7 +221,16 @@ constexpr size_t MaxKept=4;
 struct Kept { uint64_t territory=0,resource=0,vtable=0,resourceVtable=0,scene=0;   // vtables: RVAs; scene: T+0x1e0 when kept
     std::array<uint8_t,16> uuid{},resourceUuid{}; int type=-1; Vec3 centre{}; float radius=0; };
 struct Far { bool active=false,listedHere=false,standIn=false; uint64_t territory=0; Vec3 original{},at{}; };
-struct FarState { std::vector<Kept> kept; Far borrowed; };
+// arenakeep: one engine reference on each of a kept territory's scene record (T+0x1e0, a Scene), the scene's object
+// collection (Scene+0x80, an ObjectCollection: it holds a reference on every object of the arena's scene) and the unit
+// resource's body data (R+0x38 resolved as 0x1dde990 does: handle h = *(R+0x38), entry *h, loaded while bit 7 of the byte
+// *(h+8) >> 52 is set, the object *(entry+0x20)). Whether the arena's objects and the body data outlive the replay with
+// those references is the question (the body link unloaded after leaving: bd1, bd5).
+struct ArenaHold { uint64_t object=0,vtable=0; std::string what; };
+constexpr uint64_t SceneCollection=0x80;
+struct FarState { std::vector<Kept> kept; Far borrowed; std::vector<ArenaHold> arena; };
+// The body data a unit resource's R+0x38 names now (0 when not loaded).
+uint64_t bodyData(const discovery::Sampler&,uint64_t resource);
 struct FarApi {
     std::function<void(uint64_t)> addRef,release;      // lock xadd [object+0x18], 1 / 0x19f5e50(object)
     std::function<void(uint64_t)> list,unlist;         // 0x2a1cc50 / 0x2a270c0 (C, collection holding the territory)
@@ -221,6 +239,9 @@ struct FarApi {
     std::function<uint64_t(const Vec3&,float)> standIn; // a mod-owned scene record at the place with the radius (one at a time)
     Poke poke;                                         // the territory centre and scene record
 };
+void catcherKeepNear(const discovery::Sampler&,uint64_t base,const Command&,const std::optional<Vec3>& porter,FarState&,const FarApi&,const Log&);
+void arenaKeep(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,const Log&);
+void arenaDrop(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,const Log&);
 // Empty when the kept objects are still the ones kept (vtables, UUIDs, the resource at T+0x70, both referenced).
 std::string intact(const discovery::Sampler&,uint64_t base,const Kept&);
 // How many times the catcher manager lists the territory (C+0x308).

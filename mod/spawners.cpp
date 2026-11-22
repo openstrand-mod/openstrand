@@ -86,6 +86,9 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         if(a.size()<3||a.size()>18||a.compare(0,2,"0x")||a.find_first_not_of("0123456789abcdefABCDEF",2)!=std::string::npos)return std::nullopt;
         c.address=std::stoull(a.substr(2),nullptr,16);if(!c.address)return std::nullopt;
         auto m=whole(w[1],2);if(!m)return std::nullopt;c.mode=*m;return c;}
+    if(verb==CatcherKeepNear||verb==ArenaKeep||verb==ArenaDrop){
+        if(!w.empty())return std::nullopt;
+        c.verb=verb==CatcherKeepNear?Verb::CatcherKeepNear:verb==ArenaKeep?Verb::ArenaKeep:Verb::ArenaDrop;return c;}
     if(verb==CatcherKept){c.verb=Verb::CatcherKept;return w.empty()?std::optional<Command>(c):std::nullopt;}
     if(verb==CatcherFarDrop){
         c.verb=Verb::CatcherFarDrop;if(w.size()>1)return std::nullopt;
@@ -377,6 +380,55 @@ void catcherKeep(const discovery::Sampler& s,uint64_t base,const Command& c,cons
         +" m from the porter; references "+std::to_string(before)+" -> "+std::to_string(refs(s,k.territory))+", resource "+std::to_string(beforeR)+" -> "+std::to_string(refs(s,k.resource))+"\n");
     log("SPAWN catcherkeep: scene record (T+0x1e0) "+sceneText(s,base,k.scene)+"\n");
 }
+uint64_t bodyData(const discovery::Sampler& s,uint64_t resource){
+    const uint64_t h=get<uint64_t>(s,resource+0x38);if(!h)return 0;
+    const uint64_t entry=get<uint64_t>(s,h);const uint8_t flags=uint8_t(get<uint64_t>(s,h+8)>>52);
+    return entry&&(flags&0x80)?get<uint64_t>(s,entry+0x20):0;
+}
+void catcherKeepNear(const discovery::Sampler& s,uint64_t base,const Command& c,const std::optional<Vec3>& porter,FarState& state,const FarApi& api,const Log& log){
+    if(c.verb!=Verb::CatcherKeepNear){log("SPAWN catcherkeep_near refused: not a keep\n");return;}
+    for(auto& k:state.kept)if((k.type==0||k.type==1)&&intact(s,base,k).empty()){
+#ifndef MUTANT_SPAWNERS_KEEP_NEAR
+        log("SPAWN catcherkeep_near: "+keptText(k)+" is kept already: nothing to do\n");return;
+#endif
+    }
+    if(!porter){log("SPAWN catcherkeep_near refused: the porter's place is not readable\n");return;}
+    const auto units=readUnits(s,base);const auto all=readTerritories(s,base,units);
+    const Territory* best=nullptr;double bestD=1e300;
+    for(auto& t:all){if(!t.unitLoaded||!t.resource||(t.type!=0&&t.type!=1))continue;const double d=distance(t.centre,*porter);if(d<bestD){bestD=d;best=&t;}}
+    if(!best){log("SPAWN catcherkeep_near: no octopus or quad territory with its catcher unit loaded here ("+std::to_string(all.size())+" loaded)\n");return;}
+    Command k=c;k.verb=Verb::CatcherKeep;k.type=uint8_t(best->type);
+    catcherKeep(s,base,k,porter,state,api,log);
+}
+void arenaKeep(const discovery::Sampler& s,uint64_t base,FarState& state,const FarApi& api,const Log& log){
+    if(state.kept.empty()){log("SPAWN arenakeep refused: nothing kept (catcherkeep in the arena first)\n");return;}
+    auto hold=[&](uint64_t object,const std::string& what){
+        if(!object){log("SPAWN arenakeep: "+what+" is null: not held\n");return;}
+        for(auto& h:state.arena)if(h.object==object){log("SPAWN arenakeep: "+what+" "+hex(object)+" is held already\n");return;}
+        const uint64_t vt=rvaOf(s,base,object);
+        if(!vt||vt>0x10000000){log("SPAWN arenakeep: "+what+" "+hex(object)+" has no image vtable: not held\n");return;}
+        const uint32_t before=refs(s,object);
+#ifndef MUTANT_SPAWNERS_ARENA_REF
+        api.addRef(object);
+#endif
+        state.arena.push_back({object,vt,what});
+        log("SPAWN arenakeep: "+what+" "+hex(object)+" vtable "+hex(vt)+", references "+std::to_string(before)+" -> "+std::to_string(refs(s,object))+"\n");};
+    for(auto& k:state.kept){
+        if(!intact(s,base,k).empty())continue;
+        const uint64_t scene=get<uint64_t>(s,k.territory+TerritoryScene);
+        hold(scene,"scene of "+keptText(k));
+        if(scene)hold(get<uint64_t>(s,scene+SceneCollection),"its object collection");
+        hold(bodyData(s,k.resource),"body data of resource "+hex(k.resource));}
+}
+void arenaDrop(const discovery::Sampler& s,uint64_t base,FarState& state,const FarApi& api,const Log& log){
+    if(state.arena.empty()){log("SPAWN arenadrop: nothing held\n");return;}
+    for(auto& h:state.arena){
+#ifndef MUTANT_SPAWNERS_ARENA_DROP
+        if(rvaOf(s,base,h.object)!=h.vtable||!refs(s,h.object)){log("SPAWN arenadrop: "+h.what+" "+hex(h.object)+" changed: left alone\n");continue;}
+#endif
+        api.release(h.object);log("SPAWN arenadrop: "+h.what+" "+hex(h.object)+" given back\n");}
+    state.arena.clear();
+}
 void catcherKept(const discovery::Sampler& s,uint64_t base,const FarState& state,const Log& log){
     log("SPAWN catcherkept: "+std::to_string(state.kept.size())+" kept"+(state.borrowed.active?", a far fight's territory "+hex(state.borrowed.territory)+" is at "+text(state.borrowed.at)+(state.borrowed.listedHere?" (listed by catcherfar)":""):"")+"\n");
     for(auto& k:state.kept){
@@ -385,7 +437,12 @@ void catcherKept(const discovery::Sampler& s,uint64_t base,const FarState& state
         if(why.empty()){const int64_t free=unitFree(s,base,k);
             o<<", references "<<refs(s,k.territory)<<"/"<<refs(s,k.resource)<<", listed "<<listings(s,base,k.territory)<<", unit "<<(free<0?std::string("not loaded"):"loaded, free "+std::to_string(free))
              <<", scene record "<<sceneText(s,base,get<uint64_t>(s,k.territory+TerritoryScene))<<" (kept with "<<hex(k.scene)<<")";}
-        log(o.str()+"\n");}
+        log(o.str()+"\n");
+        const uint64_t body=bodyData(s,k.resource);
+        log("SPAWN kept body link of "+uuidText(k.uuid)+": "+(body?"loaded, "+hex(body)+" vtable "+hex(rvaOf(s,base,body))+", references "+std::to_string(refs(s,body)):std::string("not loaded"))+"\n");}
+    for(auto& h:state.arena){
+        const bool same=rvaOf(s,base,h.object)==h.vtable;
+        log("SPAWN arena held "+h.what+" "+hex(h.object)+": "+(same?"same object, references "+std::to_string(refs(s,h.object)):std::string("vtable changed (freed or reused)"))+"\n");}
 }
 CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command& c,const CatcherApi& api,const FarApi& farApi,FarState& state,const Log& log){
     CatcherResult r;auto refuse=[&](const std::string& why){r.refused=why;log("SPAWN catcherfar refused: "+why+"\n");return r;};

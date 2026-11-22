@@ -9246,3 +9246,14 @@ what `catcherkeep` / `catcherfar` / `catcherfar_drop` (spawners.h) do instead.
   the fade, `0x3409c30`, `0x3422e60`, `0x2dce8b0`), and `0x2dd38d0(id)` tells the room's facility graph which id
   started. Conclusion for now: a Boss Battle replay mission needs the private room's context; `missionstart` from the
   world starts and immediately ends it (no load, no fault).
+- **Keeping a replay arena's data (static, 2026-11-23; measured by the kit's BOSSES_ARENAKEEP).** A kept territory's
+  scene record (`T+0x1e0`) is the arena's `Scene` object (vtable `0x3d161d0`): its own UUID at `+0x8`/`+0x98` and an
+  `ObjectCollection` at `+0x80`, which (like every object collection: `0x1c17b40` adds a reference) holds a reference on
+  each object of the scene. At the arena's unload the loaded-objects dispatcher's removed handlers unregister those
+  objects from every manager (the catcher manager's `0x2a270c0`, the actor manager's `0x22fb000`, ...); an object is
+  destroyed only when its count reaches 0 (`0x19f5e50`). So one reference on the Scene and on its collection should keep
+  the arena's objects in memory, unregistered and dormant (nothing to deactivate; their destructors run when the
+  references are given back, as at an ordinary unload); unknown: whether the streamed file's memory is freed as a block
+  regardless. The unit's body data is a separate streamed object (`R+0x38`); its load is held by the flags byte of its
+  handle, which the unit's teardown clears (`0x22f7420`), so a reference on the body object keeps at most the object, not
+  its link (`catcherkept` reads both). Cost: the arena's objects stay allocated until `arenadrop`.
