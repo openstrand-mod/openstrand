@@ -1146,8 +1146,25 @@ struct Runtime final:ds::Transport {
             if(passengerSeen!=0xff||state)note(("PASSENGER mover state "+std::to_string(state)+"\n").c_str());
             passengerSeen=state;}
     }
+    // `goto`: where it asked to be, watched for a while after (join.h liftedOff).
+    mod::puppet::Transform gotoAsked{};uint64_t gotoUntil=0;std::function<void(uint64_t,const mod::puppet::Transform&)> gotoExact;
+    void watchGoto(uint64_t now){
+        if(!gotoUntil)return;
+        if(now>=gotoUntil||inEvent){gotoUntil=0;return;}
+        auto porter=mod::join::readPorter(*sampler);if(!porter.readable)return;
+        if(!mod::join::liftedOff(gotoAsked.position,porter.position))return;
+        gotoUntil=0;
+        std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);o<<"RIDE goto: lifted "<<porter.position[2]-gotoAsked.position[2]<<" m above the asked height";
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+        try{if(!gotoExact)gotoExact=mod::join::nativeTeleportExact(*sampler);gotoExact(porter.player,gotoAsked);o<<"; put at the asked height\n";}
+        catch(const std::exception& e){o<<"; left there ("<<e.what()<<")\n";}
+#else
+        o<<"; left there (no game)\n";
+#endif
+        note(o.str().c_str());
+    }
     void tickRide(const mod::puppet::Anchor& anchor,uint64_t now) {
-        watchPassenger(anchor);
+        watchPassenger(anchor);watchGoto(now);
         auto stamp=" "+mod::runStamp()+"\n";
         if(config.partnerVehicle&&!rideConfigDone){rideConfigDone=true;if(!ride)makeRide();rideOn=ride!=nullptr;if(rideOn)note("RIDE partner vehicle on (config)\n");}
         if(commandWaiting(rideCommand)) {
@@ -1202,7 +1219,7 @@ struct Runtime final:ds::Transport {
                 double x=0,y=0,z=0;auto porter=mod::join::readPorter(*sampler);
                 if(rideTeleport&&std::sscanf(text.c_str()+5,"%lf %lf %lf",&x,&y,&z)==3&&std::isfinite(x)&&std::isfinite(y)&&std::isfinite(z)
                    &&porter.readable&&!inEvent){mod::puppet::Transform t;t.position={x,y,z};t.rotation=porter.rotation;rideTeleport(porter.player,t);
-                    note("RIDE goto done\n");}
+                    gotoAsked=t;gotoUntil=now+mod::join::GotoWatchMs;note("RIDE goto done\n");}
                 else note("RIDE goto refused\n");
                 return;}
             else if(text.rfind("passenger ",0)==0&&text.size()>stamp.size()&&text.compare(text.size()-stamp.size(),stamp.size(),stamp)==0){
@@ -2615,6 +2632,9 @@ struct Runtime final:ds::Transport {
     std::vector<FakeCopy> fakeCopies;uint64_t fakeNextEntity=0x7a0000,fakeRiding=0;std::map<uint64_t,mod::parked::Where> fakeOwn;
     mod::parked::Api fakeParkedApi(){
         mod::parked::Api api;
+        api.unitActors=[this](uint8_t kind){std::vector<mod::parked::UnitActor> out;
+            for(auto& c:fakeCopies)if(c.kind==kind)out.push_back({c.entity,c.entity,c.at.position,0x1000,2,c.id});
+            return out;};
         api.spawn=[this](const mod::parked::Vehicle& v){for(auto& c:fakeCopies)if(c.id==v.id)return true;fakeCopies.push_back({v.id,fakeNextEntity+=0x1000,v.kind,v.at,false});return true;};
         api.copies=[this](){std::map<std::string,mod::parked::Copy> out;for(auto& c:fakeCopies)out[c.id]={c.entity,c.entity,c.used};return out;};
         api.remove=[this](const std::string& id){for(auto it=fakeCopies.begin();it!=fakeCopies.end();++it)if(it->id==id){fakeCopies.erase(it);return true;}return false;};
@@ -2662,6 +2682,8 @@ struct Runtime final:ds::Transport {
         if(seen.riding)if(auto w=parkedApi->where(seen.riding)){seen.kind=w->kind;seen.look=w->look;}
         for(auto e:parkedPlan->wanted())if(auto w=parkedApi->where(e))seen.own[e]=w->at;
         seen.copies=parkedApi->copies();
+        // Debug requests have their own lifetime, outside the server planner.
+        for(auto it=seen.copies.begin();it!=seen.copies.end();)if(it->first.compare(0,7,"ydebug-")==0)it=seen.copies.erase(it);else ++it;
         auto step=parkedPlan->step(seen,now);
         for(auto& n:step.notes)note((n+"\n").c_str());
         for(auto& say:step.say){if(say.op==mod::parked::Op::Park)++parkedParks;else if(say.op==mod::parked::Op::Take)++parkedTakes;else ++parkedBacks;}
@@ -3505,6 +3527,163 @@ struct Runtime final:ds::Transport {
         if(vk>=0x70&&vk<=0x87)return "F"+std::to_string(vk-0x6f);
         std::ostringstream o;o<<"key 0x"<<std::hex<<vk;return o.str();}
     static std::u16string wide(const std::string& t){return std::u16string(t.begin(),t.end());}
+    // New debug actions share one parser/dispatcher for the menu and puppet.debug.
+    mod::commands::DebugActions debugActions;
+    std::optional<mod::parked::Api> debugVehicles;
+    std::optional<mod::commands::DebugAction> debugHealthWaiting;uint64_t debugHealthSince=0;
+    static constexpr uint64_t DebugVehicleMs=20000;   // a body may come late: wait 20 s
+    struct DebugVehicle {std::string id;uint64_t since=0;bool done=false;uint8_t kind=0;std::array<double,3> at{};std::set<uint64_t> before;};
+    std::vector<DebugVehicle> debugVehicleRequests;uint64_t debugVehicleSerial=0,debugPorter=0,debugObserveAt=0;
+    mod::testmode::Dropper debugDropper;
+    struct DebugCargo {uint32_t key=0;std::array<double,3> at{};uint64_t since=0;std::set<std::pair<uint32_t,uint64_t>> before;};
+    std::vector<DebugCargo> debugCargoRequests;
+    static std::pair<uint32_t,uint64_t> debugCargoIdentity(const mod::cargo::Record& r){return {r.index,r.slot};}
+    void debugLog(const std::string& s){if(!s.empty())note(("DEBUGACTION "+s+"\n").c_str());}
+    bool debugReplayCode(int packed){
+        if(packed<mod::commands::ReplayFirst+mod::commands::ReplayPacked||packed>mod::commands::ReplayLast+mod::commands::ReplayPacked)return false;
+        const auto flow=gameFlow();
+        if(!flow||!testWritable||!testWritable(flow+0x80,4)||!testWritable(flow+0x8c,1))return false;
+        debugLog("replay trigger: checking porter flag signature; then flag call (0x1a,1,0), GF+0x80 code, GF+0x8c ready");
+        const bool sent=writeReplayCode(packed-256,true,true);
+        debugLog(sent?"replay trigger: flag call and blackboard writes returned":"refused: replay trigger failed its checks");return sent;
+    }
+    std::string debugApply(const mod::commands::DebugAction& action,uint64_t now){
+        using K=mod::commands::DebugKind;auto anchor=anchorNow();
+        mod::testmode::Gate gate;gate.gameThread=true;gate.porterReadable=anchor.entity&&anchor.pose.available;gate.inEvent=inEvent;
+        if(porterVitals)gate.vitals=porterVitals(anchor.entity);
+        const char* why=mod::testmode::refusal(gate);if(*why)return std::string("refused: ")+why;
+        const auto status=testBlock?testBlock(anchor.entity):0;
+        if(action.kind==K::Heal||action.kind==K::Stamina){
+            if(!testWritable||!testPoke)return "refused: gauge writer unavailable";
+            const auto r=mod::testmode::keepFull(gate,*sampler,status,action.kind==K::Heal,action.kind==K::Stamina,testWritable,testPoke);
+            if(*r.refused)return std::string("refused: ")+r.refused;
+            float value=0,maximum=0;const bool blood=action.kind==K::Heal;
+            if(!status||!sampler->read(status+(blood?mod::testmode::BloodValue:mod::testmode::StaminaValue),&value,4)||!sampler->read(status+(blood?mod::testmode::BloodMax:mod::testmode::StaminaMax),&maximum,4)||!std::isfinite(value)||!std::isfinite(maximum)||maximum<=0||value!=maximum)return "refused: gauge readback is not full";
+            return "observed: gauge full "+std::to_string(value);
+        }
+        if(action.kind==K::Battery){
+            if(!testWritable||!testPoke)return "refused: battery writer unavailable";
+            mod::testmode::keepBattery(gate,*sampler,status,anchor.entity,testWritable,testPoke);
+            uint64_t battery=0;float v=0,m=0;
+            if(!status||!sampler->read(anchor.entity+mod::testmode::EntityBattery,&battery,8)||!battery||!sampler->read(battery+mod::testmode::BatteryValue,&v,4)||!sampler->read(battery+mod::testmode::BatteryMax,&m,4)||!std::isfinite(v)||!std::isfinite(m)||m<=0||m>mod::testmode::GaugeCeiling||v!=m)return "refused: battery readback is not full";
+            return "observed: porter battery full (vehicle charge unchanged)";
+        }
+        if(action.kind==K::Health){
+            if(!rescueReady()){
+                if(rescueTried)return "refused: the game's blood setter is unavailable (log: RESCUE)";
+                debugHealthWaiting=action;debugHealthSince=now;   // set once the check beside the game is done (live gn192)
+                return "queued: blood "+std::to_string(action.value)+" is set once the game's blood setter is checked (at most 15 s)";}
+            if(!rescueApi->set(status,float(action.value)))return "refused: blood must be positive and at most the porter's maximum";
+            float v=0,m=0;if(!rescueApi->read(status,v,m)||std::fabs(v-float(action.value))>.01f)return "refused: blood readback differs (continuous keep-full or game floor?)";
+            return "observed: blood "+std::to_string(v);
+        }
+        if(action.kind==K::Cargo||action.kind==K::Material){
+            const uint32_t key=action.kind==K::Cargo?uint32_t(action.value):mod::testmode::Materials[size_t(action.value)].hash;
+            if(!cargoCreate||!testRecords)return "refused: cargo creator requires puppet_probe";
+            if(!mod::commands::debugCatalogueKey([this](uint64_t p,void* v,size_t n){return sampler->read(p,v,n);},sampler->base,key))return "refused: key not found in the loaded catalogue";
+            auto records=testRecords(mod::cargo::MaxRecords);debugDropper.observe(records,now);
+            auto t=mod::puppet::transform(anchor.pose);auto drop=debugDropper.press(now,t.position,t.rotation[3],t.rotation[4],{key});
+            if(drop.drops.empty())return "refused: "+drop.refused;
+            DebugCargo pending;pending.key=key;pending.at=drop.drops[0].at;pending.since=now;
+            for(auto& r:records)pending.before.insert(debugCargoIdentity(r));
+            t.position=pending.at;cargoCreate(key,t);debugCargoRequests.push_back(std::move(pending));
+            return "queued: real cargo key "+std::to_string(key)+" behind porter; awaiting a new world record";
+        }
+        if(action.kind==K::Truck||action.kind==K::Bike){
+            if(!mod::commands::debugVehicleRoom(debugVehicleRequests.size()))return "refused: four debug vehicle requests per world; reload to reset";
+            if(!debugVehicles){
+#ifdef MOD_FAKE_NETWORK
+                debugVehicles=fakeParkedApi();
+#else
+                debugVehicles=mod::parked::nativeApi(*sampler);
+#endif
+            }
+            mod::parked::Vehicle v;v.id="ydebug-"+std::to_string(std::hash<std::string>{}(mod::runStamp()))+"-"+std::to_string(++debugVehicleSerial);
+            v.kind=action.kind==K::Truck?2:1;v.at.position=action.at;v.area=gameArea;
+            {auto t=mod::puppet::transform(anchor.pose);bool sane=true;for(float r:t.rotation)sane=sane&&std::isfinite(r)&&std::fabs(r)<=1.01f;
+                if(sane)v.at.rotation=t.rotation;}   // facing the way the porter faces, so it lies along his line of sight
+            DebugVehicle request{v.id,now,false,v.kind,action.at,{}};
+            if(debugVehicles->unitActors)for(auto& a:debugVehicles->unitActors(v.kind))request.before.insert(a.actor);   // what the unit had
+            if(!debugVehicles->spawn(v))return "refused: vehicle unit/resource unavailable";
+            debugVehicleRequests.push_back(std::move(request));
+            return "queued: UNVERIFIED actor-backed vehicle "+v.id+"; may be saved; prompt/driving not established";
+        }
+        return "refused: unknown action";
+    }
+    // The private room has been controllable (StayPrivateRoom) since it was entered: a later PrivateRoom + Cutscene is
+    // the figures view, not the room's entry cutscene (commands.h, "Boss Battle replays").
+    bool debugRoomSettled=false;
+    void tickDebugActions(uint64_t now){
+        if(!sampler||modFolder.empty())return;
+        const auto file=modFolder/"puppet.debug";
+        const bool wanted=commandWaiting(file);
+        const bool on=mod::debugmenu::enabled(config);
+        if(on)rescueReady();   // the blood setter's check starts beside the game as soon as the actions are on
+        if(on&&!wanted&&!debugActions.waiting()){   // follow the room while idle, cheaply
+            const int room=inPrivateRoom();
+            if(room!=1)debugRoomSettled=false;
+            else if(!debugRoomSettled){auto ui=mod::ui::read(*sampler,sampler->base,true);
+                if(ui.flagsKnown&&(ui.flags&mod::ui::bit(3))&&(ui.flags&mod::ui::bit(39)))debugRoomSettled=true;}
+        }
+        if(!wanted&&!debugActions.waiting()&&debugCargoRequests.empty()&&debugVehicleRequests.empty()&&!debugHealthWaiting)return;
+        auto anchor=anchorNow();
+        if(debugPorter!=anchor.entity){
+            debugDropper=mod::testmode::Dropper{};debugCargoRequests.clear();debugVehicleRequests.clear();debugPorter=anchor.entity;
+            if(debugHealthWaiting){debugHealthWaiting.reset();debugLog("refused: blood not set: the porter changed while the setter was checked");}
+        }
+        mod::commands::DebugState state;state.enabled=on;state.thread=true;state.identity=anchor.entity;
+        if(porterVitals){auto vitals=porterVitals(anchor.entity);state.healthy=anchor.pose.available&&vitals.known&&!vitals.dead&&!vitals.caught;}
+        state.world=inWorldNow();
+        auto ui=mod::ui::read(*sampler,sampler->base,anchor.pose.available);
+        const uint64_t flags=ui.flags|ui.next;
+        state.room=inPrivateRoom()==1&&ui.flagsKnown&&(ui.flags&mod::ui::bit(3));
+        if(!state.room)debugRoomSettled=false;else if(ui.flags&mod::ui::bit(39))debugRoomSettled=true;
+        state.settled=state.room&&debugRoomSettled;
+        state.figures=state.settled&&(ui.flags&mod::ui::bit(6));   // live: the figures view reads PrivateRoom + Cutscene
+        // In the room the figures view is a cutscene, so the room's own gate leaves cutscenes out.
+        const auto stop=mod::ui::LoadingMask|mod::ui::PausedMask|mod::ui::MenuMask|mod::ui::bit(13)|mod::ui::bit(15)|mod::ui::bit(42)|mod::ui::bit(43);
+        const auto forbidden=stop|mod::ui::CutsceneMask;
+        state.busy=!ui.flagsKnown||(flags&(state.room?stop:forbidden))||(!state.room&&!state.world);
+#ifdef MOD_FAKE_NETWORK
+        state.busy=inEvent;
+#endif
+        mod::commands::DebugApi api;
+        api.apply=[this,now](const mod::commands::DebugAction& a){return debugApply(a,now);};
+        api.replayCode=[this](int code){return debugReplayCode(code);};
+        try{
+            debugLog(debugActions.poll(state,api,now));
+            if(wanted){const auto text=takeCommand(file,"debug");auto action=mod::commands::parseDebug(text,mod::runStamp());
+                debugLog(action?debugActions.run(*action,state,api,now):"refused: malformed debug command or wrong stamp");}
+            if(debugHealthWaiting&&(!state.enabled||(rescueTried&&!rescueApi)||now>=debugHealthSince+15000)){debugHealthWaiting.reset();
+                debugLog(state.enabled&&!rescueApi&&rescueTried?"refused: the game's blood setter is unavailable (log: RESCUE)":"refused: blood not set within 15 s (setter check, a game event or the gate)");}
+            if(!state.enabled||!state.healthy||state.busy||now<debugObserveAt)return;
+            if(debugHealthWaiting&&rescueApi&&state.world&&!state.room){auto a=*debugHealthWaiting;debugHealthWaiting.reset();debugLog(debugApply(a,now));}
+            debugObserveAt=now+500;
+            if(!debugCargoRequests.empty()&&testRecords){auto records=testRecords(mod::cargo::MaxRecords);debugDropper.observe(records,now);
+                for(auto it=debugCargoRequests.begin();it!=debugCargoRequests.end();){bool found=false;
+                    for(auto& r:records){double d=0;for(size_t k=0;k<3;++k)d+=(r.position[k]-it->at[k])*(r.position[k]-it->at[k]);
+                        if(r.hash==it->key&&mod::cargo::location(r)==mod::cargo::InWorld&&!it->before.count(debugCargoIdentity(r))&&d<=4){found=true;debugLog("observed: cargo key "+std::to_string(r.hash)+" record "+std::to_string(r.index));break;}}
+                    if(found||now>=it->since+10000){if(!found)debugLog("refused: cargo request timed out without a new matching record");it=debugCargoRequests.erase(it);}else ++it;}}
+            // The new vehicle is the unit's new actor at the asked spot (parked::arrival); whether the id route (`copies`)
+            // names it too is logged, as are the actor's source bits and id (live gn192: `copies` did not).
+            if(debugVehicles){auto copies=debugVehicles->copies();for(auto& request:debugVehicleRequests)if(!request.done){
+                auto named=copies.find(request.id);const bool byId=named!=copies.end()&&named->second.actor&&named->second.entity;
+                std::optional<mod::parked::UnitActor> found;if(debugVehicles->unitActors)found=mod::parked::arrival(debugVehicles->unitActors(request.kind),request.before,request.at);
+                if(found){request.done=true;double d=0;for(size_t k=0;k<3;++k)d+=(found->at[k]-request.at[k])*(found->at[k]-request.at[k]);
+                    std::ostringstream o;o.setf(std::ios::fixed);o.precision(2);
+                    o<<"observed: actor and entity for "<<request.id<<" "<<std::sqrt(d)<<" m from the asked spot (actor 0x"<<std::hex<<found->actor<<", source bits 0x"<<found->flags<<std::dec
+                     <<", id '"<<found->id<<"', "<<(byId?"named by id":"not named by id")<<"); check Use Vehicle and driving live";debugLog(o.str());}
+                else if(byId){request.done=true;debugLog("observed: actor and entity for "+request.id+" (by id only; not found new at the asked spot); check Use Vehicle and driving live");}
+                else if(now>=request.since+DebugVehicleMs){request.done=true;
+                    std::ostringstream o;o<<"refused: vehicle request timed out without actor and entity: "<<request.id;
+                    if(debugVehicles->unitActors){if(auto bare=mod::parked::arrival(debugVehicles->unitActors(request.kind),request.before,request.at,false)){
+                        double d=0;for(size_t k=0;k<3;++k)d+=(bare->at[k]-request.at[k])*(bare->at[k]-request.at[k]);o.setf(std::ios::fixed);o.precision(2);
+                        o<<"; a new actor stands "<<std::sqrt(d)<<" m from the asked spot without an entity (actor 0x"<<std::hex<<bare->actor<<", source bits 0x"<<bare->flags<<std::dec
+                         <<", LOD "<<bare->lod<<", id '"<<bare->id<<"', "<<(named!=copies.end()?"named by id":"not named by id")<<"): nothing drawn";}
+                        else o<<"; no new actor of that unit near the asked spot";}
+                    debugLog(o.str());}}}
+        }catch(const std::exception& e){debugLog(std::string("refused: ")+e.what());}
+    }
     void tickTestMode(uint64_t now){
         const auto& t=config.testMode;if(!t.on||!sampler)return;
         auto anchor=anchorNow();const bool readable=anchor.entity&&anchor.pose.available;
@@ -3590,6 +3769,7 @@ struct Runtime final:ds::Transport {
     std::string commandReady(const std::string& f){
         auto has=[](const std::filesystem::path& p){return !p.empty();};
         const std::string lab="needs puppet_probe (the lab's command files)";
+        if(f=="puppet.debug")return mod::debugmenu::enabled(config)?"":"needs debug_menu or test mode";
         if(f=="puppet.cargo")return has(cargoCommand)&&cargoCreate?"":lab;
         if(f=="puppet.ride")return has(rideCommand)?"":lab;
         if(f=="puppet.double")return has(twinCommand)&&twin?"":lab;
@@ -3636,7 +3816,11 @@ struct Runtime final:ds::Transport {
             h.press=[](unsigned vk,uint64_t holdMs){const uint64_t from=mod::nowMs()+150;   // after the menu has given the keys back
                 menuKeyUntil.store(0);menuKey.store(vk,std::memory_order_release);menuKeyFrom.store(from);menuKeyUntil.store(from+holdMs);};
             h.status=[this]{return panelStatus();};
-            h.context=[this]{mod::debugmenu::Context c;if(cache.available){c.hereKnown=true;c.here={cache.local.position[0],cache.local.position[2],cache.local.position[1]};}return c;};
+            h.context=[this]{mod::debugmenu::Context c;if(cache.available){c.hereKnown=true;c.here={cache.local.position[0],cache.local.position[2],cache.local.position[1]};}
+                auto anchor=anchorNow();   // his facing: rotation row 1 in the ground plane, as test mode's crates use it
+                if(anchor.entity&&anchor.pose.available){auto t=mod::puppet::transform(anchor.pose);const double fx=t.rotation[3],fy=t.rotation[4],l=std::hypot(fx,fy);
+                    if(std::isfinite(l)&&l>0.5){c.facingKnown=true;c.forward={fx/l,fy/l};}}
+                return c;};
             mod::debugmenu::Hud hud;auto api=*panelHud;mod::help::Place place;place.x=140;place.y=120;
             hud.show=[api,place](const std::u16string& title,const std::u16string& body){return api.show(title,body,place);};hud.hide=api.hide;
             debugPanel=std::make_unique<mod::debugmenu::Panel>(mod::debugmenu::catalogue(f),std::move(h),std::move(hud),[this](const std::string& row){note(row.c_str());});
@@ -5496,16 +5680,21 @@ struct Runtime final:ds::Transport {
     // The code to the blackboard, only in the private room. With `flag`, first the call the game makes there:
     // 0x273fe10(object, 0x1a, 1, 0); the object is taken to be the porter's entity (inferred: the game passes the
     // logic's +0x30; the replay log's Blackboard record names it).
-    bool writeReplayCode(int32_t code,bool flag){
+    bool writeReplayCode(int32_t code,bool flag,bool trace=false){
 #ifdef _WIN32
         const uint64_t g=gameFlow();if(!g||inPrivateRoom()!=1)return false;
         if(flag){static const uint8_t head[8]={0x40,0x53,0x56,0x57,0x48,0x83,0xec,0x20};uint8_t got[8]{};auto anchor=anchorNow();
             if(!anchor.entity||!sampler->read(sampler->base+0x273fe10,got,8)||std::memcmp(got,head,8))return false;
-            reinterpret_cast<void(*)(uint64_t,int32_t,bool,bool)>(sampler->base+0x273fe10)(anchor.entity,0x1a,true,false);}
-        *reinterpret_cast<volatile int32_t*>(g+0x80)=code;*reinterpret_cast<volatile uint8_t*>(g+0x8c)=1;
+            if(trace)debugLog("replay trigger: porter identity and flag signature matched");
+            reinterpret_cast<void(*)(uint64_t,int32_t,bool,bool)>(sampler->base+0x273fe10)(anchor.entity,0x1a,true,false);
+            if(trace)debugLog("replay trigger: porter flag call returned");}
+        *reinterpret_cast<volatile int32_t*>(g+0x80)=code;
+        if(trace)debugLog("replay trigger: blackboard code stored "+std::to_string(code));
+        *reinterpret_cast<volatile uint8_t*>(g+0x8c)=1;
+        if(trace)debugLog("replay trigger: blackboard ready stored");
         return true;
 #else
-        (void)code;(void)flag;return false;
+        (void)code;(void)flag;(void)trace;return false;
 #endif
     }
     // Lab: into the private room (enter) or out, with the game's own request 0x3411950(GF, hash, -1, facility): hash
@@ -6499,7 +6688,7 @@ struct Runtime final:ds::Transport {
         if(sampler)animatorVtable=sampler->base+0x3d09910;   // MorphemeAnimationManager (pinned build)
 #ifndef MOD_FAKE_NETWORK
         if(sampler){cargoManagerSlot=sampler->base+0x7bf4968;cargoManagerVtable=sampler->base+0x3dd9338;}   // DSBaggage2Manager global, vtable
-        if(sampler&&config.testMode.on){   // test mode (tickTestMode): the game's calls and memory
+        if(sampler&&(config.testMode.on||config.debugMenu)){   // test mode (tickTestMode): the game's calls and memory
             testCreate=cargoCreate;
             testRecords=[this](unsigned limit){uint64_t manager=0;if(!cargoManagerSlot||!sampler->read(cargoManagerSlot,&manager,8))return std::vector<mod::cargo::Record>{};
                 return mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,limit);};
@@ -6507,7 +6696,7 @@ struct Runtime final:ds::Transport {
             porterVitals=[this](uint64_t entity){return mod::vitals::read(*sampler,entity);};
             testWritable=mod::mulegoal::nativeWritable();testPoke=mod::mulegoal::nativePoke();}
 #else
-        if(sampler&&config.testMode.on){   // the fake world: crates recorded, the status block at 0xf800, the state the test sets
+        if(sampler&&(config.testMode.on||config.debugMenu)){   // the fake world: crates recorded, the status block at 0xf800, the state the test sets
             testCreate=[this](uint32_t hash,const mod::puppet::Transform& t){fakeDrops.push_back({hash,t.position});};
             testRecords=[this](unsigned){std::vector<mod::cargo::Record> out;uint32_t i=0;
                 for(auto& d:fakeDrops){mod::cargo::Record r;r.hash=d.hash;r.position=d.at;r.state=uint32_t(mod::cargo::InWorld)<<8|mod::cargo::SharedKind;r.index=i++;out.push_back(r);}
@@ -7186,7 +7375,7 @@ struct Runtime final:ds::Transport {
             stage="test mode";stages.enter("test mode",mod::nowUs());
             if(gameContext)tickTestMode(now);
             stage="debug menu";stages.enter("debug menu",mod::nowUs());
-            if(gameContext){tickDebugMenu(now);tickDebugPanel(now);}
+            if(gameContext){tickDebugMenu(now);tickDebugPanel(now);tickDebugActions(now);}
             stage="server page";stages.enter("server page",mod::nowUs());
             if(gameContext){tickServerInfo(now);tickTravel(now);}
             stage="map";stages.enter("map",mod::nowUs());

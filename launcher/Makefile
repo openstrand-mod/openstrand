@@ -1,7 +1,14 @@
 CXX = x86_64-w64-mingw32-g++
+# Compiler launcher (../tools/objcache.py): each source becomes a cached object, so a rebuild compiles only what changed
+# and a mutant build (-DMUTANT_X, -DMOD_MUTANT_X) only the files that mention its macro. OBJCACHE= compiles directly.
+OBJCACHE ?= python3 -B $(abspath ../tools/objcache.py)
+export OBJCACHE
+override CXX := $(strip $(OBJCACHE) $(CXX))
+# The host (Linux) tests through the launcher too.
+HOSTCXX := $(strip $(OBJCACHE) g++)
 # MSYS2 ships the resource compiler as plain windres.
 WINDRES ?= $(shell command -v x86_64-w64-mingw32-windres >/dev/null 2>&1 && echo x86_64-w64-mingw32-windres || echo windres)
-FLAGS = -std=c++17 -O2 -Wall -Wextra -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static
+FLAGS = -std=c++17 -O2 -Wall -Wextra -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
 # -static: MSYS2's toolchain otherwise links libwinpthread-1.dll dynamically and the binaries fail to start (0xC000007B).
 # Players' keys: ../world/identity.* on the vendored Monocypher (../vendor/monocypher).
 SRC = core.cpp group_features.cpp install.cpp strand.cpp owner.cpp saves.cpp testsaves.cpp ../mod/config.cpp ../redirect/path_map.cpp ../world/identity.cpp ../world/collection.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
@@ -19,22 +26,22 @@ build/deathstranding-coop.exe: main.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) voi
 	$(WINDRES) launcher.rc -o build/launcher-res.o
 	$(CXX) $(FLAGS) -DCOOP_VERSION='"$(VERSION)"' -municode -mwindows main.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) voice_wasapi_win.cpp build/launcher-res.o -o $@ -lcomctl32 -lcomdlg32 -lshell32 -lole32 -loleaut32 -luuid -lws2_32 -liphlpapi -lbcrypt
 build/core-test: core_test.cpp $(SRC) $(HEADERS) ../world/signatures.cpp ../world/signatures.h | build
-	g++ -std=c++17 -O2 -Wall -Wextra -Werror core_test.cpp $(SRC) ../world/signatures.cpp -o $@
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror core_test.cpp $(SRC) ../world/signatures.cpp -o $@
 # The install core shared with Setup (install.h), in fake folders.
 build/install-test: install_test.cpp install.cpp install.h ../dist/sha256.h ../world/json.h | build
-	g++ -std=c++17 -O2 -Wall -Wextra -Werror install_test.cpp install.cpp -o $@
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror install_test.cpp install.cpp -o $@
 build/invite-test: vendor/tests/coop_invite_test.c vendor/coop_invite.h | build
 	cc -std=c99 -O1 -g -Wall -Wextra -Ivendor $< -o $@
 build/discover-test: vendor/tests/coop_discover_test.c vendor/coop_discover.h | build
 	cc -std=c99 -O1 -g -Wall -Wextra -Ivendor $< -o $@
 build/saves-test: saves_test.cpp saves_vectors.h $(SRC) $(HEADERS) | build
-	g++ -std=c++17 -O2 -Wall -Wextra -Werror saves_test.cpp $(SRC) -o $@
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror saves_test.cpp $(SRC) -o $@
 build/testsaves-test: testsaves_test.cpp saves_vectors.h $(SRC) $(HEADERS) | build
-	g++ -std=c++17 -O2 -Wall -Wextra -Werror testsaves_test.cpp $(SRC) -o $@
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror testsaves_test.cpp $(SRC) -o $@
 # The Challenges tab without its window (challenges.h, ../docs/ROUTES.md "The launcher"), with the mod's route core.
 CHALLENGE_SRC = challenges.cpp ../mod/route.cpp
 build/challenges-test: challenges_test.cpp challenges.h $(CHALLENGE_SRC) ../mod/route.h $(SRC) $(HEADERS) | build
-	g++ -std=c++17 -O2 -Wall -Wextra -Werror challenges_test.cpp $(CHALLENGE_SRC) $(SRC) ../world/signatures.cpp -o $@
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror challenges_test.cpp $(CHALLENGE_SRC) $(SRC) ../world/signatures.cpp -o $@
 challenges-test: build/challenges-test
 	./build/challenges-test
 	python3 -B ../mod/mutants.py --sources "challenges_test.cpp $(CHALLENGE_SRC) $(SRC) ../world/signatures.cpp" --prefix build/mutant-challenges- CHALLENGES_EDIT_POINTS CHALLENGES_SEND_FAILED CONFIG_ROUTE_DROPPED && echo KILLED 3 launcher challenge mutants
@@ -67,9 +74,9 @@ build/discover-win-test.exe: vendor/tests/coop_discover_win_test.c $(HEADERS) | 
 # Proximity voice: pure codec, PTT/VAD, anti-aliased resampler, clock sync, bounded jitter/mixing,
 # MinGW cross-compilation of the WASAPI adapter, mutants and real-socket loopback test against coop-world.
 build/voice-test: voice_test.cpp voice.cpp voice.h voice_wire.h ../vendor/g711/g711.h | build
-	g++ -std=c++17 -O2 -Wall -Wextra -Werror voice_test.cpp voice.cpp -o $@
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror voice_test.cpp voice.cpp -o $@
 build/voice-client-test: voice_client_test.cpp $(VOICE_SRC) voice.h voice_wire.h voice_client.h ../vendor/g711/g711.h | build
-	g++ -std=c++17 -O2 -Wall -Wextra -Werror voice_client_test.cpp $(VOICE_SRC) -o $@
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror voice_client_test.cpp $(VOICE_SRC) -o $@
 build/voice.o: voice.cpp voice.h voice_wire.h ../vendor/g711/g711.h | build
 	$(CXX) $(FLAGS) -Werror -c voice.cpp -o $@
 build/voice_client.o: voice_client.cpp voice_client.h voice.h voice_wire.h ../vendor/g711/g711.h | build

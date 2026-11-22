@@ -1,6 +1,7 @@
 #include "debugmenu.h"
 #include "commands.h"
 #include "double.h"
+#include "join.h"
 #include "spawners.h"
 #include <cmath>
 #include <cstdio>
@@ -107,12 +108,23 @@ void panelChecks(){
         p.run("bosses.catcherhit",{25},100);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("catcher 125 run42\n"));
         p.run("bosses.replaycode",{33,1},110);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("replaycode 289 run42\n"));
         p.run("cargo.ordercomplete",{68},120);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("order 1000000068 run42\n"));
-        p.run("cargo.material",{0},130);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("create 305441741 run42\n"));
+        p.run("cargo.material",{0},130);CHECK(m.inbox.take("puppet.debug")==std::optional<std::string>("cargo.bytype 305441741 run42\n"));
         p.run("players.tagon",{},140);CHECK(m.inbox.take("puppet.ride")==std::optional<std::string>("tag on run42\n"));
         p.run("players.peer",{},150);CHECK(m.inbox.take("puppet.double")==std::optional<std::string>("peer run42\n"));
         p.run("enemies.muledead",{},160);auto mule=m.inbox.take("puppet.cargo");CHECK(mule&&puppet::parseCargoCommand(*mule,"run42","mule")==std::optional<uint32_t>(3));
         p.run("bosses.catcherhit",{500},170);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("catcher 200 run42\n"));   // clamped to 100 %
-        CHECK(p.runs()==13);}
+        CHECK(p.runs()==13);
+        m.here.hereKnown=true;
+        for(auto id:{"porter.heal","porter.health","porter.stamina","porter.battery","porter.material","cargo.bytype","vehicles.truck","vehicles.bike","bosses.replay","bosses.replay_here"}){
+            p.run(id,{},180);auto text=m.inbox.take("puppet.debug");CHECK(text&&commands::parseDebug(*text,"run42"));}
+        m.here.hereKnown=false;p.run("vehicles.truck",{0,10,1},190);CHECK(!m.inbox.size());   // where I am is not known: nothing posted
+        m.here.hereKnown=true;p.run("vehicles.truck",{10,0,1},200);CHECK(m.inbox.take("puppet.debug")==std::optional<std::string>("vehicles.truck 1200.4 -290.6 56.2 run42\n"));   // no facing: ahead is north
+        m.here.facingKnown=true;m.here.forward={1,0};   // facing east: 8 ahead is east, 2 to his right is south
+        p.run("vehicles.bike",{8,2,1},205);CHECK(m.inbox.take("puppet.debug")==std::optional<std::string>("vehicles.bike 1208.4 -302.6 56.2 run42\n"));
+        m.here.facingKnown=false;
+        p.run("bosses.replay_here",{36},210);CHECK(m.inbox.take("puppet.debug")==std::optional<std::string>("bosses.replay_here 36 run42\n"));
+        p.run("bosses.replay_here",{43},220);CHECK(m.inbox.take("puppet.debug")==std::optional<std::string>("bosses.replay_here 42 run42\n"));   // clamped
+        auto replay=parseScripted("run bosses.replay_here 31 run42\n","run42");CHECK(replay.kind==Scripted::Kind::Run&&replay.id=="bosses.replay_here");}
     {   // The open-world spawners (spawners.h): each action posts a command line the spawner parser takes, with the porter's
         // place for the relative ones; refused without a known place.
         Mod m;Panel p(cats,m.hooks(),m.screen(),m.log());p.open(0);
@@ -139,9 +151,9 @@ void panelChecks(){
         line=p.run("no.such",{},50);CHECK(line.find("no such action")!=std::string::npos);
         CHECK(p.refused()==4&&p.runs()==1);
         p.run("world.rain",{},60);p.tick(true,60);CHECK(has(m.drawn,u"(off here)")&&has(m.drawn,u"Off here: puppet_probe is off"));
-        p.run("enemies.spawnmule",{},70);p.tick(true,70);CHECK(has(m.drawn,u"(not yet)")&&has(m.drawn,u"Not yet: no MULE spawner"));
+        p.run("enemies.spawnmule",{},70);p.tick(true,70);CHECK(has(m.drawn,u"(not yet)")&&has(m.drawn,u"Not yet: pe_mule resource exists"));
         // Enter on a not-yet action with numbers does not open them.
-        p.run("vehicles.truck",{},80);p.key(Nav::Enter,90);CHECK(p.level()==1&&m.inbox.size()==1);}
+        p.run("vehicles.charge",{},80);p.key(Nav::Enter,90);CHECK(p.level()==1&&m.inbox.size()==1);}
     {   // Toggles switch the mod's own switch; Press closes the menu and hands the key to the mod.
         Mod m;Panel p(cats,m.hooks(),m.screen(),m.log());p.open(0);
         p.run("group.blood",{},10);CHECK(blood&&!m.inbox.size());p.tick(true,10);CHECK(has(m.drawn,u"Test mode: unlimited blood: ON"));
@@ -168,6 +180,11 @@ void panelChecks(){
         CHECK(parseScripted("open run41\n","run42").kind==Scripted::Kind::None&&parseScripted("key sideways run42\n","run42").kind==Scripted::Kind::None);
         CHECK(parseScripted("run ../x run42\n","run42").kind==Scripted::Kind::None&&parseScripted("run a.b 1x run42\n","run42").kind==Scripted::Kind::None);
         CHECK(wide("a\x01" "b\nc\xc3\xa9")==u"ab\ncé");}
+    {   // Teleport by metres keeps the asked height: lifted more than 2.5 m above it, near it, he is put back at it (the
+        // ground placement itself only moves him 2 m); lower, a little higher, or far off (he walked on) is left alone.
+        const std::array<double,3> asked{100,200,50};
+        CHECK(join::liftedOff(asked,{100,200,69.3})&&join::liftedOff(asked,{101,201,53}));
+        CHECK(!join::liftedOff(asked,{100,200,52})&&!join::liftedOff(asked,{100,200,40})&&!join::liftedOff(asked,{104,200,60}));}
 }
 int main(){
     CHECK(dialog::setting(1)==0&&dialog::setting(2)==3&&dialog::setting(3)==4&&dialog::setting(0)==0xff&&dialog::setting(4)==0xff);

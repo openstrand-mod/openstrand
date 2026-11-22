@@ -12,6 +12,7 @@ the fake world over a minute and a half to fill.
   python3 test_testmode.py                     the test, then its mutant builds side by side
   python3 test_testmode.py LIBRARY PROPERTY    one property against another build
 """
+import re
 import ctypes as c
 import json
 from pathlib import Path
@@ -185,7 +186,47 @@ def panel(library):
             m=game.status()['debug_menu'];oracle(not m['on'] and not m['ready'] and not m['open'],('a debug menu by default',m))
         finally:game.close()
 
-PROPERTIES=dict(gauges=gauges,materials=materials,menu=menu,panel=panel)
+def debug_actions(library):
+    """The real runtime, fake porter memory: file and menu actions share the gate and mutate only the requested gauge."""
+    with tempfile.TemporaryDirectory() as folder:
+        game=Game(folder,library,dict(debug_menu=True))
+        try:
+            game.pump(.5);stamp=game.lib.mod_test_run_stamp().decode()
+            def command(text,menu=False):
+                (game.root/('puppet.menu' if menu else 'puppet.debug')).write_text(text+' '+stamp+'\n')
+                game.pump(.3)
+            game.low();command('porter.heal')
+            oracle(game.gauges()==(100.0,100.0,30.0,90.0),('one-shot heal',game.gauges()))
+            game.low();command('run porter.stamina',menu=True)
+            oracle(game.gauges()==(40.0,100.0,90.0,90.0),('menu stamina',game.gauges()))
+            game.low();(game.root/'puppet.debug').write_text('porter.heal wrong-stamp\n');game.pump(.3)
+            oracle(game.gauges()==(40.0,100.0,30.0,90.0),('wrong stamp wrote',game.gauges()))
+            for dead,caught,event in ((1,0,0),(0,1,0),(0,0,1)):
+                game.lib.mod_test_set_vitals(dead,caught);game.lib.mod_test_set_event(event);game.low();command('porter.heal')
+                oracle(game.gauges()==(40.0,100.0,30.0,90.0),('unsafe gauge write',dead,caught,event,game.gauges()))
+            game.lib.mod_test_set_vitals(0,0);game.lib.mod_test_set_event(0)
+            command('cargo.bytype 123')
+            oracle(not game.status()['fake_drops'],('unloaded catalogue accepted',game.status()['fake_drops']))
+            command('porter.health 50');game.pump(.5)
+            oracle(re.search(r'^DEBUGACTION observed: blood 50', game.log(), re.M),game.log()[-1500:])
+            # the vehicle observer finds the unit's new actor at the asked spot (live gn192: the id route missed it)
+            command('vehicles.truck 10 20 5');game.pump(1.5)
+            oracle(re.search(r'^DEBUGACTION observed: actor and entity for ydebug-\S+ 0\.00 m from the asked spot', game.log(), re.M),game.log()[-1500:])
+            command('bosses.replay_here 31')
+            oracle('refused: enter the private room and press 4 Examine Figures' in game.log(),game.log()[-1500:])
+            command('bosses.replay 36')
+            oracle('research-only' in game.log(),game.log()[-1500:])
+        finally:game.close()
+    with tempfile.TemporaryDirectory() as folder:
+        game=Game(folder,library,{})
+        try:
+            game.low();stamp=game.lib.mod_test_run_stamp().decode()
+            (game.root/'puppet.debug').write_text('porter.heal '+stamp+'\n');game.pump(.5)
+            oracle(game.gauges()==(40.0,100.0,30.0,90.0),'direct file bypassed disabled debug gate')
+            oracle('debug_menu and test mode are off' in game.log(),game.log()[-1000:])
+        finally:game.close()
+
+PROPERTIES=dict(gauges=gauges,materials=materials,menu=menu,panel=panel,debug_actions=debug_actions)
 MUTANTS=[('fake-testmode-event.so','gauges'),('fake-testmode-rate.so','materials'),('fake-testmode-menu.so','menu')]
 if __name__=='__main__':
     if len(sys.argv)==3:

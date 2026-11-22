@@ -99,7 +99,16 @@ std::string metres(double v){std::ostringstream o;o.setf(std::ios::fixed);o.prec
 std::string joined(const std::vector<int64_t>& v){std::string out;for(auto x:v){if(!out.empty())out+=' ';out+=std::to_string(x);}return out;}
 }
 std::vector<Category> catalogue(const Facts& f){
-    const std::string cargo="puppet.cargo",ride="puppet.ride",twin="puppet.double";
+    const std::string cargo="puppet.cargo",ride="puppet.ride",twin="puppet.double",debug="puppet.debug";
+    // Metres ahead of my facing, to my right and up, as game X Y Z (z up); facing unknown: ahead is north, right east.
+    const Args ahead=[](const std::vector<int64_t>& v,const Context& k)->std::string{
+        if(!k.hereKnown||v.size()<3)return {};
+        double fx=0,fy=1;
+#ifndef MUTANT_DEBUGMENU_NORTH_ONLY
+        if(k.facingKnown){fx=k.forward[0];fy=k.forward[1];}
+#endif
+        const double rx=fy,ry=-fx;   // his right in the ground plane (testmode::places)
+        return metres(k.here[0]+double(v[0])*fx+double(v[1])*rx)+" "+metres(k.here[1]+double(v[0])*fy+double(v[1])*ry)+" "+metres(k.here[2]+double(v[2]));};
     std::vector<Category> c;
     c.push_back({"Players and stand-ins",{
         cmd("players.peer","Stand-in: the partner, or the nearest player in group play",twin,"peer"),
@@ -136,7 +145,7 @@ std::vector<Category> catalogue(const Facts& f){
     {Category k{"Cargo",{}};
      k.actions.push_back(cmd("cargo.list","List cargo within N metres (0: all)",cargo,"list",{num("metres",0,1000,30,10)}));
      if(!f.materials.empty()){auto hashes=f.materials;
-         k.actions.push_back(cmd("cargo.material","Make a material crate behind me",cargo,"create",{num("material",0,int64_t(hashes.size())-1,0)},
+         k.actions.push_back(cmd("cargo.material","Make a material crate behind me",debug,"cargo.bytype",{num("material",0,int64_t(hashes.size())-1,0)},
              [hashes](const std::vector<int64_t>& v,const Context&)->std::string{
                  if(v.empty()||v[0]<0||size_t(v[0])>=hashes.size())return {};
                  return std::to_string(hashes[size_t(v[0])]);}));}
@@ -156,8 +165,8 @@ std::vector<Category> catalogue(const Facts& f){
      k.actions.push_back(cmd("cargo.likes","Log my likes and grades",cargo,"rewards",{},words("1")));
      k.actions.push_back(cmd("cargo.rewardadd","Add connection points to facility row",cargo,"reward_add",{num("row",0,99,0),num("points",1,9999,100,100)},
          [](const std::vector<int64_t>& v,const Context&){return v.size()<2?std::string():std::to_string(v[0]*10000+v[1]);}));
-     k.actions.push_back(later("cargo.bytype","Make cargo of a chosen kind","needs a list of the game's item hashes by name (only resins is known)"));
-     k.actions.push_back(later("cargo.weapons","Give a weapon or equipment","no give-equipment call is known"));
+     k.actions.push_back(cmd("cargo.bytype","Make cargo by catalogue key (not row or case type)",debug,"cargo.bytype",{num("catalogue key",1,4294967295LL,0x0782598d)}));
+     k.actions.push_back(later("cargo.weapons","Give a weapon or equipment","use cargo.bytype with a loaded equipment key; default ammo and usability remain unverified"));
      c.push_back(std::move(k));}
     c.push_back({"Vehicles",{
         cmd("vehicles.lead","A vehicle of kind K drives ahead of me (as a partner's)",ride,"lead",{num("kind",1,3,1)}),
@@ -172,8 +181,8 @@ std::vector<Category> catalogue(const Facts& f){
         cmd("vehicles.cartride","Nearest floating carrier: tied to my vehicle",cargo,"cartlink",{},words("2")),
         cmd("vehicles.read","Log the vehicle I ride once","puppet.vehicle","read"),
         cmd("vehicles.watch","Log the vehicle I ride for a while","puppet.vehicle","watch"),
-        later("vehicles.truck","Spawn a truck","no vehicle spawner yet (the game's garage call is not known)"),
-        later("vehicles.bike","Spawn a reverse trike","no vehicle spawner yet"),
+        cmd("vehicles.truck","Truck N metres ahead of me, right, up (UNVERIFIED; may save)",debug,"vehicles.truck",{num("ahead",-100,100,8),num("right",-100,100,0),num("up",-20,20,1)},ahead),
+        cmd("vehicles.bike","Reverse trike N metres ahead of me, right, up (UNVERIFIED; may save)",debug,"vehicles.bike",{num("ahead",-100,100,8),num("right",-100,100,0),num("up",-20,20,1)},ahead),
         later("vehicles.charge","Charge my vehicle's battery","the riding vehicle's charge field is not known"),
     }});
     c.push_back({"Enemies (MULEs, BTs, terrorists)",{
@@ -196,9 +205,9 @@ std::vector<Category> catalogue(const Facts& f){
                 return std::to_string(v[0])+" "+metres(k.here[0]+double(v[1]))+" "+metres(k.here[1])+" "+metres(k.here[2]);}),
         cmd("enemies.mulerelease","MULE reinforcements made here: remove",cargo,"mulerelease",{},words("0")),
         cmd("enemies.muleexpire","MULE reinforcements made here: let the game expire them",cargo,"mulerelease",{},words("1")),
-        later("enemies.spawnmule","Spawn a MULE","no MULE spawner yet (the game's actor spawn for a MULE is not known)"),
-        later("enemies.spawnbt","Spawn BTs here","no BT spawner yet (needs the BT area's spawn call)"),
-        later("enemies.terrorist","Spawn a terrorist","no spawner yet"),
+        later("enemies.spawnmule","Spawn a MULE","pe_mule resource exists; creator AI/camp registration and owned lifetime are unverified; relocation only"),
+        later("enemies.spawnbt","Spawn BTs here","rain activates existing registered areas only; no new area/locator or individual-gazer creation established"),
+        later("enemies.terrorist","Spawn a terrorist","pe_demens resource exists; actor/camp registration, equipment and cleanup are unverified"),
         later("enemies.alarm","Alarm the nearest camp","only every calm camp at once (the `mule` test does it); the nearest camp is not known"),
     }});
     c.push_back({"Bosses",{
@@ -225,12 +234,14 @@ std::vector<Category> catalogue(const Facts& f){
         cmd("bosses.roomleave","Private room: leave",cargo,"privateroom",{},words("0")),
         cmd("bosses.replaycode","Boss Battle replay: menu code (private room)",cargo,"replaycode",{num("code",31,43,31),num("flag call first",0,1,1)},
             [](const std::vector<int64_t>& v,const Context&){return v.size()<2?std::string():std::to_string(v[0]+(v[1]?256:0));}),
-        cmd("bosses.replay","Boss replay: watch (0) or start mission N",cargo,"replay",{num("mission",0,9999,0)}),
+        cmd("bosses.mission","Boss replay: old mission probe (0 watches)",cargo,"replay",{num("mission",0,9999,0)}),
+        cmd("bosses.replay","Boss Battle replay (in the private room only; elsewhere refused)",debug,"bosses.replay",{num("code (31 octopus .. 36 Cliff)",31,42,31)}),
+        cmd("bosses.replay_here","Boss Battle replay here: private room, then 4 Examine Figures",debug,"bosses.replay_here",{num("code (31 octopus .. 36 Cliff)",31,42,31)}),
         cmd("bosses.replaylog","Boss replay: hooks log on",cargo,"replaylog",{},words("1")),
         cmd("bosses.replaylogoff","Boss replay: hooks log off",cargo,"replaylog",{},words("0")),
         cmd("bosses.life","Boss life survey on",cargo,"bosslife",{},words("1")),
         cmd("bosses.lifeoff","Boss life survey off",cargo,"bosslife",{},words("0")),
-        later("bosses.start","Start a chosen BT boss here","boss-on-demand research is running (a story boss outside its order)"),
+        later("bosses.start","Start a chosen BT boss from anywhere","entering the private room from anywhere is not verified: enter it at a terminal, then Boss Battle replay here"),
         later("bosses.human","Start a human boss fight (Higgs, Cliff)","human-boss readers are being researched"),
     }});
     c.push_back({"Structures",{
@@ -281,6 +292,13 @@ std::vector<Category> catalogue(const Facts& f){
      k.actions.push_back(toggle("group.battery","Test mode: unlimited battery (not vehicles)",f.battery));
      k.actions.push_back(later("group.switch","Switch a group feature on or off","the group_* settings are read once at start; change the config and restart"));
      c.push_back(std::move(k));}
+    c.push_back({"Porter",{
+        cmd("porter.heal","Heal blood once (verified gauge route)",debug,"porter.heal"),
+        cmd("porter.health","Set blood (positive, at most maximum)",debug,"porter.health",{num("blood",1,10000,500,50)}),
+        cmd("porter.stamina","Refill stamina once",debug,"porter.stamina"),
+        cmd("porter.battery","Refill porter battery once",debug,"porter.battery"),
+        cmd("porter.material","Material crate: crystals/metals/ceramics/chemicals/alloys/resins",debug,"porter.material",{num("material (0..5)",0,5,0)}),
+    }});
     c.push_back({"Server",{
         press("server.page","Server page: who is on, the rules (P)",0x50),
         cmd("server.notice","A test line in the info log",ride,"notice"),
@@ -483,7 +501,7 @@ Scripted parseScripted(const std::string& text,const std::string& stamp){
             {"enter",Nav::Enter},{"back",Nav::Back},{"esc",Nav::Back},{"pgup",Nav::PageUp},{"pgdn",Nav::PageDown}};
         for(auto& n:names)if(w[1]==n.first){s.kind=Scripted::Kind::Key;s.key=n.second;}
     }else if(w.size()>=2&&w.size()<=8&&w[0]=="run"){
-        for(char c:w[1])if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='.'))return s;
+        for(char c:w[1])if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='.'||c=='_'))return s;
         s.id=w[1];
         for(size_t i=2;i<w.size();++i){auto& v=w[i];size_t at=v[0]=='-'?1:0;
             if(v.size()<=at||v.size()>12||v.find_first_not_of("0123456789",at)!=std::string::npos)return Scripted{};

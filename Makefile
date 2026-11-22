@@ -2,6 +2,7 @@
 # Game-free: the presence core (simulator, fuzzer, mutants), the mod adapter and every proxy protection with its mutant.
 test:
 	python3 -B tools/test_diag.py
+	python3 -B tools/test_objcache.py
 	$(MAKE) -C common test
 	python3 -B tools/test_make_test_saves.py
 	cd mod && python3 -B -m unittest -q test_find_message_calls

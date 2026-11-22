@@ -9044,6 +9044,54 @@ Read from the pinned executable and the mod's own code only (build 13300582); no
   4. Exit Photo Mode and verify zero `Yielded` transitions, zero body removals (`others.removes == 0`), zero relay
      timeouts / `LEAVE` churn, and that moving the other player immediately updates their body again.
 
+## Debug action adapters (2026-11-23; UNVERIFIED composite actions)
+
+The new `puppet.debug` actions in `commands.*` and `mod.cpp` combine existing
+reviewed mechanisms. **No game was run for this change.** Source evidence:
+`research/debug-spawners` at `779d360` (`research/debug-spawners.md`, sections
+2, 3, 6), `research/boss-on-demand` at `b1327c2`
+(`research/boss-on-demand.md`, sections 1, 2, 4). The earlier live evidence
+recorded there is not a live verification of these adapters.
+
+Named constants in `commands::debugoffsets` (all RVAs relative to the pinned
+build 13300582 image; member offsets relative to their checked object):
+
+| Constant | Value | Evidence and limits |
+|---|---|---|
+| `Definitions`, `Entries`, `Capacity` | `0x7c0dd98`, `0x158`, `0x164` | Existing `cargo_stack.cpp` guarded definition table; capacity bounded to 1..2^20. New traversal **UNVERIFIED live**. |
+| `EntryStride`, `EntryKey`, `EntryDefinition`, `DefinitionName` | `0x18`, `8`, `0x10`, `0x34` | Catalogue lookup notes: original key and definition pointer; `+0x30` is ID, `+0x34` NameCode. New scan requires entry key and NameCode agreement; **UNVERIFIED live**. This is a key, never a case-type enum or row number. |
+
+Porter heal/stamina/battery reuse the real gauges in `testmode.*`; positive blood
+adjustment reuses the signature-checked `rescue::Api::set`, never zero or over
+maximum. Their underlying routes were recorded live; these commands are
+**UNVERIFIED live** and verify gauge readback. Materials reuse all six catalogue
+keys in `testmode::Materials`; catalogue identification does not prove pickup
+credit for every crate. Cargo reuses `nativeCargoCreate` (`0x2cd6b20`), with the
+existing Dropper's 5 s / 20 ground-case limits. A new world record must have a new
+(index, slot) identity, matching key and position, within 10 s.
+
+Vehicles use the existing checked `parked::nativeApi` actor request
+`0x2f654e0`, not the display pool. Four requests per porter/world, no retry loop;
+`ydebug-` ids are excluded from the server parked planner. Actor and entity
+observation is bounded to 10 s. Use Vehicle, driving, battery defaults and save
+persistence remain **UNVERIFIED**. These vehicles can be saved. No debug removal
+is offered: native actor release alone does not establish that all riders have
+left. Use disposable save baselines for live checks.
+
+Replay actions take codes 31..42 (or the packed 287..298) and use only the live-proven state: the private room
+(GF `+0x58` bit 25 and UI bit 3 PrivateRoom), controllable once since it was entered (UI bit 39 StayPrivateRoom),
+then the figures view of '4 Examine Figures', which reads PrivateRoom + Cutscene (bit 6) live (kit bosses smoke,
+b171/b177: a lost figures press left the room at PrivateRoom + StayPrivateRoom and the code did nothing). The room's
+entry cutscene reads the same PrivateRoom + Cutscene, so "controllable since entering" tells them apart. Loading,
+pause, menus, GameOver, BossBattle, PlayerDied and PlayerFainted refuse. The porter flag call (8-byte signature
+checked) comes before the code and ready writes, as legacy `replaycode 287..` does; a code asked before the figures
+view waits at most 60 s. Live mapping (2026-11-22/23): 287 octopus, 288 quad, 289 titan, 290 Higgs, 291 whale, 292
+Cliff WW1 (292..294 Cliff). **Not used:** remote room entry through the request `0x3411950(GF,0x3a1bb216,-1,facility)`
+with a construction object picked by the nearest delivery base (`*(image+0x7bf4960)`, count `+0x56a258`, table
+`+0x56a260`; object id `+0x30`, type `+0x34`, map `+0x38`, position `+0x40`, owner `+0xb2`): never run with a real
+facility, so `bosses.replay` outside the room is refused as research-only and no entry is made. No unlock facts are
+edited.
+
 ## Open-world spawners: the calls the lab commands make (static, 2026-11-23; UNVERIFIED live)
 
 The lab commands `catcherat`, `catcherat_move`, `catcherat_end`, `mulereinforce` and `mulerelease` (`mod/spawners.h`,

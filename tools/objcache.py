@@ -1,0 +1,372 @@
+#!/usr/bin/env python3
+"""objcache: a compiler launcher that compiles each source of a command on its own, keeps the objects in a cache
+and links them, so a build only compiles what changed.
+
+    objcache.py COMPILER ARG..      (the Makefiles put it in front of $(CXX) and $(MINGW); OBJCACHE= turns it off)
+
+A command such as `g++ FLAGS a.cpp b.cpp -o x.so -lfoo` becomes one `g++ FLAGS -c` per source (side by side, the
+biggest first) and one link of the objects in the same order. An object is reused when the compiler, the flags, the
+source and every header it read (by content) are the same. Macros named MOD_*, MUTANT_* or DS_* given with -D only
+count when the source or one of its own headers mentions them: a mutant build (`-DMOD_MUTANT_X`) recompiles only the
+files that test that macro and links the rest from the objects of the normal build. The binaries are the ones the
+single command makes (the compiler driver compiles each source on its own anyway); warnings are replayed on reuse.
+
+Every compile on the machine takes one of OBJCACHE_SLOTS slots (default half the CPUs) and a source over 256 KB one of
+OBJCACHE_BIG_SLOTS (default 3) as well, so parallel builds cannot pile up compilers. A second build that needs the
+same object waits for the first and reuses it. Cache: OBJCACHE_DIR, default ~/.cache/death-stranding-coop/objcache,
+trimmed to OBJCACHE_MAX_GB (default 5). OBJCACHE_LOG=FILE appends one line per object (hit/miss, seconds).
+Anything it does not understand (-E, -M.., -x, no -o, no source) runs the compiler unchanged."""
+import hashlib
+import json
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+SOURCE_EXT = ('.cpp', '.cc', '.cxx', '.c', '.C')
+LINK_ONLY = {'-shared', '-static', '-static-libgcc', '-static-libstdc++', '-rdynamic', '-mwindows', '-mconsole', '-s'}
+LINK_PREFIX = ('-l', '-L', '-Wl,')
+WITH_VALUE = {'-I', '-isystem', '-iquote', '-U'}
+UNHANDLED = ('-E', '-S', '-M', '-x', '-include', '-imacros', '-fsyntax-only', '-save-temps', '-flto', '-print', '-dump',
+             '-v', '--', '-###', '-Xlinker', '-fprofile', '-specs', '-B', '-wrapper')
+DROPPABLE = re.compile(r'(?:MOD_|MUTANT_|DS_)[A-Za-z0-9_]*\Z')
+MENTION = re.compile(rb'\b(?:MOD_|MUTANT_|DS_)[A-Za-z0-9_]*')
+BIG_SOURCE = 256 * 1024
+
+
+def run_unchanged(argv):
+    if os.name == 'posix':
+        os.execvp(argv[0], argv)
+    sys.exit(subprocess.call(argv))
+
+
+def cache_dir():
+    if os.environ.get('OBJCACHE_DIR'):
+        return os.environ['OBJCACHE_DIR']
+    base = os.environ.get('XDG_CACHE_HOME') or os.path.join(os.path.expanduser('~'), '.cache')
+    return os.path.join(base, 'death-stranding-coop', 'objcache')
+
+
+def digest(*parts):
+    h = hashlib.sha256()
+    for part in parts:
+        h.update(part if isinstance(part, bytes) else str(part).encode())
+        h.update(b'\0')
+    return h.hexdigest()
+
+
+class Files:
+    """Content hashes and macro mentions of the files a build reads, each file read once per run."""
+
+    def __init__(self):
+        self.lock, self.known = threading.Lock(), {}
+
+    def read(self, path, fresh=False):
+        with self.lock:
+            if path in self.known and not fresh: return self.known[path]
+        try:
+            with open(path, 'rb') as f: data = f.read()
+            value = (hashlib.sha1(data).hexdigest(), sorted({m.decode() for m in MENTION.findall(data)}))
+        except OSError:
+            value = (None, [])
+        with self.lock: self.known[path] = value
+        return value
+
+
+def parse(args):
+    """(sources, compile-only args, compile_c) or None when the command is not one this launcher splits."""
+    sources, keep, droppable, output, compile_c, i = [], [], {}, None, False, 0
+    while i < len(args):
+        a = args[i]
+        if a.startswith(UNHANDLED) or a.startswith('@'):
+            return None
+        if a == '-o':
+            if i + 1 >= len(args): return None
+            output, i = args[i + 1], i + 2; continue
+        if a.startswith('-o') and len(a) > 2:
+            output = a[2:]
+        elif a == '-c':
+            compile_c = True
+        elif a.startswith('-D'):
+            if a == '-D':
+                if i + 1 >= len(args): return None
+                i += 1; a = '-D' + args[i]
+            name = a[2:].split('=', 1)[0]
+            if DROPPABLE.match(name): droppable[name] = a
+            else: keep.append(a)
+        elif a in WITH_VALUE:
+            if i + 1 >= len(args): return None
+            keep += [a, args[i + 1]]; i += 1
+        elif a in LINK_ONLY or a.startswith(LINK_PREFIX):
+            pass
+        elif a.startswith('-'):
+            keep.append(a)
+        elif a.endswith(SOURCE_EXT):
+            sources.append(a)
+        i += 1
+    if not sources or output is None or (compile_c and len(sources) != 1):
+        return None
+    return sources, keep, droppable, output, compile_c
+
+
+class Slots:
+    """Machine-wide compile slots: lock files in the cache, taken without waiting in a loop."""
+
+    def __init__(self, root, name, count):
+        self.paths = [os.path.join(root, 'slots', f'{name}{i}.lock') for i in range(max(1, count))]
+        os.makedirs(os.path.dirname(self.paths[0]), exist_ok=True)
+
+    def take(self):
+        import fcntl
+        while True:
+            for path in random.sample(self.paths, len(self.paths)):
+                f = open(path, 'a')
+                try:
+                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB); return f
+                except OSError:
+                    f.close()
+            time.sleep(0.05 + random.random() * 0.1)
+
+
+def locked(path):
+    import fcntl
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    f = open(path, 'a'); fcntl.flock(f, fcntl.LOCK_EX); return f
+
+
+def write_atomic(path, data):
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix='.tmp-')
+    with os.fdopen(fd, 'wb') as f: f.write(data)
+    os.replace(tmp, path)
+
+
+def dep_list(text):
+    """The prerequisites of the one rule in a dependency file written by -MMD."""
+    line = text.replace('\\\n', ' ').split('\n', 1)[0]
+    m = re.match(r'(?:\\.|[^:])*:', line)
+    body, out, cur, i = line[m.end():] if m else '', [], '', 0
+    while i < len(body):
+        c = body[i]
+        if c == '\\' and i + 1 < len(body) and body[i + 1] in ' #':
+            cur += body[i + 1]; i += 2; continue
+        if c in ' \t':
+            if cur: out.append(cur); cur = ''
+        else:
+            cur += c
+        i += 1
+    if cur: out.append(cur)
+    return out
+
+
+class Builder:
+    def __init__(self, compiler, args):
+        self.compiler, self.args = compiler, args
+        self.root = cache_dir()
+        self.files = Files()
+        cpus = os.cpu_count() or 4
+        self.slots = Slots(self.root, 'cc', int(os.environ.get('OBJCACHE_SLOTS') or max(2, cpus // 2)))
+        self.big = Slots(self.root, 'big', int(os.environ.get('OBJCACHE_BIG_SLOTS') or 3))
+        self.jobs = int(os.environ.get('OBJCACHE_JOBS') or len(self.slots.paths))
+        self.log = os.environ.get('OBJCACHE_LOG')
+        self.out_lock = threading.Lock()
+        self.temporary = []   # build folders of objects not kept: removed after the link
+        exe = shutil.which(compiler)
+        if not exe: raise FileNotFoundError(compiler)
+        real = os.path.realpath(exe); st = os.stat(real)
+        env = [f'{k}={os.environ[k]}' for k in ('CPATH', 'CPLUS_INCLUDE_PATH', 'C_INCLUDE_PATH', 'GCC_EXEC_PREFIX',
+                                               'COMPILER_PATH', 'SOURCE_DATE_EPOCH') if k in os.environ]
+        self.compiler_id = [real, st.st_size, st.st_mtime_ns, env]
+
+    def note(self, source, what, seconds):
+        if not self.log: return
+        with self.out_lock, open(self.log, 'a') as f:
+            f.write(f'{time.strftime("%H:%M:%S")} {what} {seconds:.1f}s {os.getcwd()} {source}\n')
+
+    def lookup(self, folder, droppable):
+        try:
+            names = [n for n in os.listdir(folder) if n.endswith('.json')]
+        except OSError:
+            return None
+        metas = []
+        for name in names:
+            try:
+                with open(os.path.join(folder, name)) as f: metas.append((name, json.load(f)))
+            except (OSError, ValueError):
+                continue
+        metas.sort(key=lambda m: -m[1].get('time', 0))
+        for name, meta in metas:
+            if any(self.files.read(p)[0] != h for p, h in meta['deps']):
+                continue
+            relevant = {n: a for n, a in droppable.items() if n in meta['mentioned']}
+            if relevant != meta['macros']:
+                continue
+            obj = os.path.join(folder, name[:-5] + '.o')
+            if not os.path.exists(obj):
+                continue
+            try: os.utime(os.path.join(folder, name))
+            except OSError: pass
+            return obj, meta
+        return None
+
+    def estimate(self, folder, source, droppable):
+        """The -D macros that probably matter, from the headers an earlier compile of this source read (only to let
+        builds that need different objects compile side by side; correctness comes from lookup)."""
+        paths = {source}
+        try:
+            for name in os.listdir(folder):
+                if name.endswith('.json'):
+                    with open(os.path.join(folder, name)) as f: paths.update(p for p, _ in json.load(f)['deps'])
+                    break
+        except (OSError, ValueError, KeyError):
+            d = os.path.dirname(source) or '.'
+            paths.update(os.path.join(d, n) for n in os.listdir(d) if n.endswith('.h'))
+        mentioned = set()
+        for p in paths: mentioned.update(self.files.read(p)[1])
+        return sorted(a for n, a in droppable.items() if n in mentioned)
+
+    def compile(self, source, keep, droppable):
+        base = digest(json.dumps([self.compiler_id, keep, source] + ([os.getcwd()] if any(a.startswith('-g') for a in keep) else [])))
+        folder = os.path.join(self.root, 'o', base[:2], base)
+        guard = locked(os.path.join(self.root, 'locks', digest(base, *self.estimate(folder, source, droppable))[:32] + '.lock'))
+        try:
+            hit = self.lookup(folder, droppable)
+            if hit:
+                obj, meta = hit
+                if meta.get('stderr'):
+                    with self.out_lock: sys.stderr.write(meta['stderr']); sys.stderr.flush()
+                self.note(source, 'hit', 0)
+                return obj, 0
+            os.makedirs(folder, exist_ok=True)
+            work = tempfile.mkdtemp(dir=folder, prefix='.build-')
+            obj, dep = os.path.join(work, 'out.o'), os.path.join(work, 'out.d')
+            cmd = [self.compiler] + keep + list(droppable.values()) + ['-c', source, '-o', obj, '-MMD', '-MF', dep]
+            slot = self.slots.take()
+            big = self.big.take() if os.path.getsize(source) >= BIG_SOURCE else None
+            started = time.time()
+            try:
+                done = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            finally:
+                if big: big.close()
+                slot.close()
+            took = time.time() - started
+            out = done.stdout.decode(errors='replace') + done.stderr.decode(errors='replace')
+            if out:
+                with self.out_lock: sys.stderr.write(out); sys.stderr.flush()
+            if done.returncode:
+                shutil.rmtree(work, ignore_errors=True)
+                return None, done.returncode
+            with open(dep) as f: deps = dep_list(f.read())
+            if source not in deps: deps.insert(0, source)
+            changed = False
+            for p in deps:
+                try: changed |= os.stat(p).st_mtime > started - 0.05
+                except OSError: changed = True
+            read = [(p, self.files.read(p, fresh=True)) for p in deps]
+            mentioned = sorted({m for _, (_, ms) in read for m in ms})
+            macros = {n: a for n, a in droppable.items() if n in mentioned}
+            meta = {'deps': [(p, h) for p, (h, _) in read], 'mentioned': mentioned, 'macros': macros,
+                    'stderr': out, 'time': time.time(), 'seconds': round(took, 2)}
+            entry = digest(base, json.dumps(meta['deps']), json.dumps(sorted(macros.items())))[:40]
+            final = os.path.join(folder, entry + '.o')
+            if changed or any(h is None for _, (h, _) in read):
+                # A file changed while it compiled: use the object for this link only, do not keep it.
+                self.temporary.append(work)
+                self.note(source, 'miss-nostore', took)
+                return obj, 0
+            os.replace(obj, final)
+            write_atomic(os.path.join(folder, entry + '.json'), json.dumps(meta).encode())
+            shutil.rmtree(work, ignore_errors=True)
+            self.note(source, 'miss', took)
+            if random.random() < 0.02: self.trim()
+            return final, 0
+        finally:
+            guard.close()
+
+    def trim(self):
+        import fcntl
+        try:
+            f = open(os.path.join(self.root, 'trim.lock'), 'a'); fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return
+        limit = float(os.environ.get('OBJCACHE_MAX_GB') or 5) * 1e9
+        entries, total = [], 0
+        for top, _, names in os.walk(os.path.join(self.root, 'o')):
+            for n in names:
+                p = os.path.join(top, n)
+                try: st = os.stat(p)
+                except OSError: continue
+                total += st.st_size
+                if n.endswith('.json'): entries.append((st.st_mtime, p))
+            if top != os.path.join(self.root, 'o') and os.path.basename(top).startswith('.build-'):
+                try:
+                    if time.time() - os.stat(top).st_mtime > 86400: shutil.rmtree(top, ignore_errors=True)
+                except OSError: pass
+        locks = os.path.join(self.root, 'locks')
+        for n in os.listdir(locks) if os.path.isdir(locks) else []:
+            try:
+                if time.time() - os.stat(os.path.join(locks, n)).st_mtime > 7 * 86400: os.remove(os.path.join(locks, n))
+            except OSError: pass
+        if total <= limit: f.close(); return
+        for mtime, p in sorted(entries):
+            if total <= 0.8 * limit or time.time() - mtime < 3600: break
+            for q in (p, p[:-5] + '.o'):
+                try: total -= os.stat(q).st_size; os.remove(q)
+                except OSError: pass
+        f.close()
+
+    def run(self):
+        parsed = parse(self.args)
+        if parsed is None:
+            run_unchanged([self.compiler] + self.args)
+        sources, keep, droppable, output, compile_c = parsed
+        order = sorted(dict.fromkeys(sources), key=lambda s: -os.path.getsize(s) if os.path.exists(s) else 0)
+        missing = [s for s in order if not os.path.exists(s)]
+        if missing:
+            run_unchanged([self.compiler] + self.args)
+        try:
+            return self.build(sources, keep, droppable, output, compile_c, order)
+        finally:
+            for work in self.temporary: shutil.rmtree(work, ignore_errors=True)
+
+    def build(self, sources, keep, droppable, output, compile_c, order):
+        objects = {}
+        with ThreadPoolExecutor(max_workers=max(1, min(self.jobs, len(order)))) as pool:
+            for source, (obj, code) in zip(order, pool.map(lambda s: self.compile(s, keep, droppable), order)):
+                if code: return code
+                objects[source] = obj
+        if compile_c:
+            tmp = output + '.objcache-tmp'
+            shutil.copyfile(objects[sources[0]], tmp); os.replace(tmp, output)
+            return 0
+        link = [self.compiler]
+        for a in self.args:
+            if a == '-c': continue
+            link.append(objects[a] if a in objects else a)
+        return subprocess.run(link).returncode
+
+
+def main():
+    argv = sys.argv[1:]
+    while argv and os.path.basename(argv[0]) in ('objcache.py', 'objcache'):
+        argv = argv[1:]   # wrapped twice (a sub-make that wraps again)
+    if argv and argv[0] in ('python3', 'python') and len(argv) > 1 and argv[1] == '-B' and argv[2:3] and argv[2].endswith('objcache.py'):
+        argv = argv[3:]
+    if not argv:
+        sys.exit(__doc__)
+    if os.name != 'posix' or os.environ.get('OBJCACHE_OFF'):
+        run_unchanged(argv)
+    try:
+        builder = Builder(argv[0], argv[1:])
+    except (FileNotFoundError, OSError):
+        run_unchanged(argv)
+    sys.exit(builder.run())
+
+
+if __name__ == '__main__':
+    main()
