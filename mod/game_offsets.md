@@ -1330,6 +1330,21 @@ Asked after the group play runs: a copy walked to the holder's places but could 
   request after an outside write and before the reader, an outside "run" is lost while the task walks (`0x2f0e230`
   true); the mod's summary counts how often D `+0x6c` read 1 after it asked (`runs R (taken T)`), which answers it.
 
+- **Live (run gn122): the outside run is never kept** (`runs 12 (taken 0)`, `runs 16 (taken 0)`). The static reason:
+  `0x2f0e230(task)` is true for the gaits walk, run and sprint (task `+0xb4` 1..3) unless the object behind D's virtual
+  `+0xa0` says otherwise (its virtual `+0x110`), so the walk task writes its own gait into the request every tick it
+  walks, after the mod's write and before the reader. D `+0x6c` is the reader's copy of that request, made every tick
+  the bit is set, so writing it directly is overwritten the same way.
+- **Not a safe fix yet.** The gait lives in the walk task (`+0xb4`, chosen once from the plan step's argument), which the
+  mod cannot reach: the established chain (actor, entity, AI, body goal, D, request) has no link to the running task.
+  Another route exists but is not understood: `0x2dae790(obj, x)` stores a speed scale at `obj +0x298` of the object
+  behind D's virtual `+0xa8` (less `0x58`); the walk task calls it when its own scale (task `+0x68`, 1.0 by default) is
+  not 1, and five actor updates call it each tick with a field of their own when it is over 1 (for example
+  `0x2b08c90`: actor `+0x244` to `*(actor+0x680)`, and `actor +0x244` reset to 1 otherwise; `0x2b251bb`, `0x2b498b0`,
+  `0x2be41d0`, `0x2a5b83a`). Which actor class those are, whether a MULE's is one of them, and what a scale over 1 looks
+  like (a faster walk animation or a gait change) are unknown. Needed first: a read-only probe of `obj +0x298` and of
+  those actor fields for walking and running MULEs.
+
 What the mod does (`mule_goal.h` `steer` with a gait, `groupmules.h` `gait`): with a forced destination in group play
 it also writes the move speed request 1 (run) when the holder's MULE goes faster than 2.2 m/s or the copy is 2 m behind
 one that moves, in the same flag byte as the destination; otherwise it writes no gait (the game's own stays).

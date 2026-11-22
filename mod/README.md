@@ -1630,11 +1630,12 @@ one camp saw its MULEs in different places. With `group_enemy_positions` (needs 
   first, then the distance of the group it is said in, then the lower id): the other game follows it like any other.
 - **The others follow.** For each group held elsewhere, the MULEs with the same key walk to the holder's places with the
   game's own forced destination (`mule_goal.h` steer, the write `enemy_position_goal` makes), and are teleported with the
-  MULE actor's own teleport from 10 m off while they take the walk (`groupmules::SteerSnapM`) and from 4 m off when
+  MULE actor's own teleport from 6 m off while they take the walk (`groupmules::SteerSnapM`; 10 m in run gn126 left the
+  followers 4 to 6.6 m off in median, so accuracy was put before fewer jumps) and from 4 m off when
   they do not (`groupmules::SnapM`: a MULE that stands in a wait step refuses the forced destination; live, one stood
   4.5 to 13 m from the holder's for half a minute with 77 refusals under the earlier 15 m for both), after 0.3 s and at
   most every 2 s; a MULE without a body here is simply put there. Live, a walking copy trailed the holder's 5 to 9 m
-  once the camp was alarmed (the forced walk is slower than an alarmed MULE), so a lag of 10 m is put right by a
+  once the camp was alarmed (the forced walk is slower than an alarmed MULE), so a lag of 6 m is put right by a
   teleport. Below 0.75 m nothing is done; a MULE within 3 m of this porter, one down, one that rides or runs like a
   vehicle is left alone (enemy_poses.h Corrector, the same rules). A game never moves a MULE it says itself. A holder's
   poses older than a second move nothing.
@@ -1642,8 +1643,9 @@ one camp saw its MULEs in different places. With `group_enemy_positions` (needs 
   on each time, hardly moved while the holder's MULE walked 2 to 3 m). Each holder's MULE has a velocity from the last
   two places heard (0.25 to 2 s apart; none above 9 m/s, a jump). The place followed is moved on by it for the pose's
   age (at most 3 m: where it is now, for the error and a teleport), and the walk goes to where it will be 2 s later (at
-  most 6 m beyond). A copy walking to its last destination gets a new one only when that is 2 m from the last or 2 s
-  old (each new destination makes the walk claim it again). A MULE slower than 0.3 m/s is aimed at where it stands.
+  most 6 m beyond). A copy walking to its last destination gets a new one only when that is 1 m from the last or 1 s
+  old (each new destination makes the walk claim it again; 2 m and 2 s in run gn126 gave too few while the holder's
+  MULE turned). A MULE slower than 0.3 m/s is aimed at where it stands.
 - **Running.** With the destination the copy is asked to run (the game's own move speed request, `mule_goal.h`;
   `game_offsets.md`, "The walk's gait") when the holder's MULE goes faster than 2.2 m/s or the copy is 2 m behind one
   that moves; otherwise no gait is written. Whether the game keeps a run asked from outside while its walk task writes
