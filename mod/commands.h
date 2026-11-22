@@ -46,14 +46,20 @@ namespace mod::commands {
 enum class DebugKind { Heal,Health,Stamina,Battery,Material,Cargo,Truck,Bike,Replay,ReplayHere };
 struct DebugAction {DebugKind kind=DebugKind::Heal;double value=0;std::array<double,3> at{};};
 std::optional<DebugAction> parseDebug(const std::string&,const std::string& stamp);
+// Boss Battle replays: the live-proven route only (game_offsets.md, "Debug action adapters"): from inside the
+// private room once it has been controllable (StayPrivateRoom seen since entering it: `settled`), with the figures
+// view of '4 Examine Figures' open (PrivateRoom + Cutscene after settling: `figures`), the code+256 goes through the
+// porter flag call and the room's blackboard. Asked in the settled room before the figures view, the code waits for it
+// (at most ArmMs). Nothing enters a room: outside one every replay is refused.
+constexpr int ReplayFirst=31,ReplayLast=42,ReplayPacked=256;
+constexpr uint64_t ArmMs=60000;
 struct DebugState {
-    bool enabled=false,thread=false,healthy=false,world=false,room=false,controllable=false,busy=true,riding=true;
+    bool enabled=false,thread=false,healthy=false,world=false,room=false,settled=false,figures=false,busy=true;
     uint64_t identity=0;
 };
 struct DebugApi {
     // Returns an explicit observed/queued/refused result; never infer success from a void request.
     std::function<std::string(const DebugAction&)> apply;
-    std::function<bool()> enterRoom;
     std::function<bool(int)> replayCode; // receives code+256, including the porter flag call
 };
 class DebugActions {
@@ -64,16 +70,12 @@ public:
 private:
     int code_=0;uint64_t identity_=0,until_=0;
 };
-// Read-only guards used before new native requests. These offsets are evidence,
-// not proof of the new composite actions; see game_offsets.md (UNVERIFIED).
+// Read-only guard used before a cargo request: the definition table of the game's own lookup (0x3439df0;
+// game_offsets.md, "Resolve the transmitted identifier without creating cargo"); the walk itself is UNVERIFIED live.
 namespace debugoffsets {
 constexpr uint64_t Definitions=0x7c0dd98,Entries=0x158,Capacity=0x164,EntryStride=0x18,EntryKey=8,EntryDefinition=0x10,DefinitionName=0x34;
-constexpr uint64_t Construction=0x7bf4960,FacilityCount=0x56a258,Facilities=0x56a260;
-constexpr uint64_t FacilityId=0x30,FacilityType=0x34,FacilityMap=0x38,FacilityPosition=0x40,FacilityOwner=0xb2;
-constexpr uint64_t PrivateRoomRequest=0x3411950;
 }
 using DebugRead=std::function<bool(uint64_t,void*,size_t)>;
 bool debugCatalogueKey(const DebugRead&,uint64_t base,uint32_t key);
 bool debugVehicleRoom(size_t requests);
-uint64_t debugFacility(const DebugRead&,uint64_t base,int32_t map,const std::array<double,3>& here);
 }

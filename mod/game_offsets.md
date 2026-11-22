@@ -9060,9 +9060,6 @@ build 13300582 image; member offsets relative to their checked object):
 |---|---|---|
 | `Definitions`, `Entries`, `Capacity` | `0x7c0dd98`, `0x158`, `0x164` | Existing `cargo_stack.cpp` guarded definition table; capacity bounded to 1..2^20. New traversal **UNVERIFIED live**. |
 | `EntryStride`, `EntryKey`, `EntryDefinition`, `DefinitionName` | `0x18`, `8`, `0x10`, `0x34` | Catalogue lookup notes: original key and definition pointer; `+0x30` is ID, `+0x34` NameCode. New scan requires entry key and NameCode agreement; **UNVERIFIED live**. This is a key, never a case-type enum or row number. |
-| `Construction`, `FacilityCount`, `Facilities` | `0x7bf4960`, `0x56a258`, `0x56a260` | Existing construction/locker readers, table read live previously. New selection **UNVERIFIED live**; at most 4096 entries. |
-| `FacilityId`, `FacilityType`, `FacilityMap`, `FacilityPosition`, `FacilityOwner` | `0x30`, `0x34`, `0x38`, `0x40`, `0xb2` | Construction object layout, boss research facility selection. New selection **UNVERIFIED**: nearest type 0, owner 0 delivery base on a freshly read current map, finite position and image vtable. No safe-house fallback until its eligibility is verified. |
-| `PrivateRoomRequest` | `0x3411950` | Existing checked 16-byte prologue, terminal caller `0x27919e9`. New call `(GF,0x3a1bb216,-1,facility)` is **UNVERIFIED** with a real facility. `id=-1` and remote-entry preparation remain unknown. Passing the selected construction object directly avoids the discredited `player+0xfeb4` lookup. |
 
 Porter heal/stamina/battery reuse the real gauges in `testmode.*`; positive blood
 adjustment reuses the signature-checked `rescue::Api::set`, never zero or over
@@ -9081,14 +9078,16 @@ persistence remain **UNVERIFIED**. These vehicles can be saved. No debug removal
 is offered: native actor release alone does not establish that all riders have
 left. Use disposable save baselines for live checks.
 
-Replay actions allow only unranked codes 31..35, send the porter flag call before
-code/ready writes (equivalent to legacy `replaycode 287..291`), require known
-healthy porter/on-foot state, readable UI flags, PrivateRoom + StayPrivateRoom,
-no loading/cutscene/menu/boss and writable blackboard. The porter flag function's
-8-byte signature is checked before any mutation. Remote entry waits at most
-90 s, cancels on a changed/missing porter or gate loss, and logs each call/write.
-A timeout does not undo a game room-entry request. **UNVERIFIED**: remote room
-load, whether Examine Figures is required, code-to-boss mapping beyond prior
-recorded evidence, early-save unlock bypass, autosave and return behavior. The
-in-room route was live-proven previously with packed codes 287..291 after Examine
-Figures; it is not proof this new command ran. No unlock facts are edited.
+Replay actions take codes 31..42 (or the packed 287..298) and use only the live-proven state: the private room
+(GF `+0x58` bit 25 and UI bit 3 PrivateRoom), controllable once since it was entered (UI bit 39 StayPrivateRoom),
+then the figures view of '4 Examine Figures', which reads PrivateRoom + Cutscene (bit 6) live (kit bosses smoke,
+b171/b177: a lost figures press left the room at PrivateRoom + StayPrivateRoom and the code did nothing). The room's
+entry cutscene reads the same PrivateRoom + Cutscene, so "controllable since entering" tells them apart. Loading,
+pause, menus, GameOver, BossBattle, PlayerDied and PlayerFainted refuse. The porter flag call (8-byte signature
+checked) comes before the code and ready writes, as legacy `replaycode 287..` does; a code asked before the figures
+view waits at most 60 s. Live mapping (2026-11-22/23): 287 octopus, 288 quad, 289 titan, 290 Higgs, 291 whale, 292
+Cliff WW1 (292..294 Cliff). **Not used:** remote room entry through the request `0x3411950(GF,0x3a1bb216,-1,facility)`
+with a construction object picked by the nearest delivery base (`*(image+0x7bf4960)`, count `+0x56a258`, table
+`+0x56a260`; object id `+0x30`, type `+0x34`, map `+0x38`, position `+0x40`, owner `+0xb2`): never run with a real
+facility, so `bosses.replay` outside the room is refused as research-only and no entry is made. No unlock facts are
+edited.

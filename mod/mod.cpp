@@ -3259,26 +3259,8 @@ struct Runtime final:ds::Transport {
     std::vector<DebugCargo> debugCargoRequests;
     static std::pair<uint32_t,uint64_t> debugCargoIdentity(const mod::cargo::Record& r){return {r.index,r.slot};}
     void debugLog(const std::string& s){if(!s.empty())note(("DEBUGACTION "+s+"\n").c_str());}
-    bool debugRoomEntry(){
-#ifdef _WIN32
-        using namespace mod::commands::debugoffsets;
-        static const uint8_t head[16]={0x40,0x53,0x48,0x83,0xec,0x40,0x48,0x8b,0xd9,0x81,0xfa,0xf9,0x67,0x37,0x30,0x74};
-        uint8_t got[16]{};auto anchor=anchorNow();const auto flow=gameFlow();
-        tickArea();const uint32_t map=areaOf?areaOf():0; // fresh map, never a stale fallback
-        debugLog("UNVERIFIED room entry: checking flow, map and request signature");
-        if(!flow||!map||!anchor.entity||!anchor.pose.available||!sampler->read(sampler->base+PrivateRoomRequest,got,16)||std::memcmp(head,got,16))return false;
-        const auto facility=mod::commands::debugFacility([this](uint64_t p,void* v,size_t n){return sampler->read(p,v,n);},sampler->base,int32_t(map),mod::puppet::transform(anchor.pose).position);
-        if(!facility){debugLog("refused: no current-map delivery base facility");return false;}
-        uint32_t cid=0;if(!sampler->read(facility+FacilityId,&cid,4))return false;
-        debugLog("UNVERIFIED room entry: facility "+std::to_string(cid)+"; calling 0x3411950(flow, entry hash, -1, facility); may autosave and change return location");
-        reinterpret_cast<void(*)(uint64_t,uint32_t,int32_t,uint64_t)>(sampler->base+PrivateRoomRequest)(flow,0x3a1bb216u,-1,facility);
-        debugLog("UNVERIFIED room entry: request returned; no room load established yet");return true;
-#else
-        debugLog("refused: native room entry requires Windows");return false;
-#endif
-    }
     bool debugReplayCode(int packed){
-        if(packed<287||packed>291)return false;
+        if(packed<mod::commands::ReplayFirst+mod::commands::ReplayPacked||packed>mod::commands::ReplayLast+mod::commands::ReplayPacked)return false;
         const auto flow=gameFlow();
         if(!flow||!testWritable||!testWritable(flow+0x80,4)||!testWritable(flow+0x8c,1))return false;
         debugLog("replay trigger: checking porter flag signature; then flag call (0x1a,1,0), GF+0x80 code, GF+0x8c ready");
@@ -3307,7 +3289,7 @@ struct Runtime final:ds::Transport {
             return "observed: porter battery full (vehicle charge unchanged)";
         }
         if(action.kind==K::Health){
-            if(!rescueApi)rescueApi=mod::rescue::nativeApi(*sampler);
+            if(!rescueReady())return rescueTried?"refused: the game's blood setter is unavailable (log: RESCUE)":"refused: the blood setter is still being checked beside the game; ask again in a second";
             if(!rescueApi->set(status,float(action.value)))return "refused: blood must be positive and at most the porter's maximum";
             float v=0,m=0;if(!rescueApi->read(status,v,m)||std::fabs(v-float(action.value))>.01f)return "refused: blood readback differs (continuous keep-full or game floor?)";
             return "observed: blood "+std::to_string(v);
@@ -3341,30 +3323,44 @@ struct Runtime final:ds::Transport {
         }
         return "refused: unknown action";
     }
+    // The private room has been controllable (StayPrivateRoom) since it was entered: a later PrivateRoom + Cutscene is
+    // the figures view, not the room's entry cutscene (commands.h, "Boss Battle replays").
+    bool debugRoomSettled=false;
     void tickDebugActions(uint64_t now){
         if(!sampler||modFolder.empty())return;
         const auto file=modFolder/"puppet.debug";
         const bool wanted=commandWaiting(file);
+        const bool on=mod::debugmenu::enabled(config);
+        if(on&&!wanted&&!debugActions.waiting()){   // follow the room while idle, cheaply
+            const int room=inPrivateRoom();
+            if(room!=1)debugRoomSettled=false;
+            else if(!debugRoomSettled){auto ui=mod::ui::read(*sampler,sampler->base,true);
+                if(ui.flagsKnown&&(ui.flags&mod::ui::bit(3))&&(ui.flags&mod::ui::bit(39)))debugRoomSettled=true;}
+        }
         if(!wanted&&!debugActions.waiting()&&debugCargoRequests.empty()&&debugVehicleRequests.empty())return;
         auto anchor=anchorNow();
         if(debugPorter!=anchor.entity){
             debugDropper=mod::testmode::Dropper{};debugCargoRequests.clear();debugVehicleRequests.clear();debugPorter=anchor.entity;
         }
-        mod::commands::DebugState state;state.enabled=mod::debugmenu::enabled(config);state.thread=true;state.identity=anchor.entity;
+        mod::commands::DebugState state;state.enabled=on;state.thread=true;state.identity=anchor.entity;
         if(porterVitals){auto vitals=porterVitals(anchor.entity);state.healthy=anchor.pose.available&&vitals.known&&!vitals.dead&&!vitals.caught;}
         state.world=inWorldNow();
         auto ui=mod::ui::read(*sampler,sampler->base,anchor.pose.available);
         const uint64_t flags=ui.flags|ui.next;
-        state.room=inPrivateRoom()==1&&(ui.flags&mod::ui::bit(3));state.controllable=state.room&&(ui.flags&mod::ui::bit(39));
-        const auto forbidden=mod::ui::LoadingMask|mod::ui::PausedMask|mod::ui::MenuMask|mod::ui::CutsceneMask|mod::ui::bit(13)|mod::ui::bit(15)|mod::ui::bit(42)|mod::ui::bit(43);
-        state.busy=!ui.flagsKnown||(flags&forbidden)||(!state.room&&!state.world);
-        mod::vehicle::Reader vehicle(*sampler);auto ride=vehicle.read(mod::nowUs());state.riding=!ride.available||!ride.coherent||ride.riding;
+        state.room=inPrivateRoom()==1&&ui.flagsKnown&&(ui.flags&mod::ui::bit(3));
+        if(!state.room)debugRoomSettled=false;else if(ui.flags&mod::ui::bit(39))debugRoomSettled=true;
+        state.settled=state.room&&debugRoomSettled;
+        state.figures=state.settled&&(ui.flags&mod::ui::bit(6));   // live: the figures view reads PrivateRoom + Cutscene
+        // In the room the figures view is a cutscene, so the room's own gate leaves cutscenes out.
+        const auto stop=mod::ui::LoadingMask|mod::ui::PausedMask|mod::ui::MenuMask|mod::ui::bit(13)|mod::ui::bit(15)|mod::ui::bit(42)|mod::ui::bit(43);
+        const auto forbidden=stop|mod::ui::CutsceneMask;
+        state.busy=!ui.flagsKnown||(flags&(state.room?stop:forbidden))||(!state.room&&!state.world);
 #ifdef MOD_FAKE_NETWORK
-        state.busy=inEvent;state.riding=fakeRiding!=0;
+        state.busy=inEvent;
 #endif
         mod::commands::DebugApi api;
         api.apply=[this,now](const mod::commands::DebugAction& a){return debugApply(a,now);};
-        api.enterRoom=[this]{return debugRoomEntry();};api.replayCode=[this](int code){return debugReplayCode(code);};
+        api.replayCode=[this](int code){return debugReplayCode(code);};
         try{
             debugLog(debugActions.poll(state,api,now));
             if(wanted){const auto text=takeCommand(file,"debug");auto action=mod::commands::parseDebug(text,mod::runStamp());

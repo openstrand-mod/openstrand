@@ -111,13 +111,18 @@ void panelChecks(){
         p.run("enemies.muledead",{},160);auto mule=m.inbox.take("puppet.cargo");CHECK(mule&&puppet::parseCargoCommand(*mule,"run42","mule")==std::optional<uint32_t>(3));
         p.run("bosses.catcherhit",{500},170);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("catcher 200 run42\n"));   // clamped to 100 %
         CHECK(p.runs()==13);
+        m.here.hereKnown=true;
         for(auto id:{"porter.heal","porter.health","porter.stamina","porter.battery","porter.material","cargo.bytype","vehicles.truck","vehicles.bike","bosses.replay","bosses.replay_here"}){
             p.run(id,{},180);auto text=m.inbox.take("puppet.debug");CHECK(text&&commands::parseDebug(*text,"run42"));}
+        m.here.hereKnown=false;p.run("vehicles.truck",{0,10,1},190);CHECK(!m.inbox.size());   // where I am is not known: nothing posted
+        m.here.hereKnown=true;p.run("vehicles.truck",{0,10,1},200);CHECK(m.inbox.take("puppet.debug")==std::optional<std::string>("vehicles.truck 1200.4 -290.6 56.2 run42\n"));
+        p.run("bosses.replay_here",{36},210);CHECK(m.inbox.take("puppet.debug")==std::optional<std::string>("bosses.replay_here 36 run42\n"));
+        p.run("bosses.replay_here",{43},220);CHECK(m.inbox.take("puppet.debug")==std::optional<std::string>("bosses.replay_here 42 run42\n"));   // clamped
         auto replay=parseScripted("run bosses.replay_here 31 run42\n","run42");CHECK(replay.kind==Scripted::Kind::Run&&replay.id=="bosses.replay_here");}
     {   // Refusals: an action that is not there yet, and a command whose handler does not run here, post nothing.
         Mod m;m.off["puppet.cargo"]="puppet_probe is off";Panel p(cats,m.hooks(),m.screen(),m.log());p.open(0);
         auto line=p.run("enemies.spawnmule",{},10);CHECK(line.find("not yet")!=std::string::npos&&!m.inbox.size());
-        line=p.run("bosses.human",{},20);CHECK(line.find("not yet")!=std::string::npos&&!m.inbox.size());
+        line=p.run("bosses.start",{},20);CHECK(line.find("not yet")!=std::string::npos&&!m.inbox.size());
         line=p.run("world.rain",{30},30);CHECK(line.find("off here (puppet_probe is off)")!=std::string::npos&&!m.inbox.size());
         line=p.run("players.peer",{},40);CHECK(line=="-> puppet.double peer"&&m.inbox.size()==1);
         line=p.run("no.such",{},50);CHECK(line.find("no such action")!=std::string::npos);

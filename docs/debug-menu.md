@@ -53,7 +53,7 @@ Each line is `VERB ARGS STAMP`. Numbers are packed where a verb takes one number
 
 | File | Verbs | Menu |
 |---|---|---|
-| `puppet.debug` | `porter.heal`, `porter.health BLOOD`, `porter.stamina`, `porter.battery`, `porter.material 0..5`, `cargo.bytype KEY`, `vehicles.truck X Y Z`, `vehicles.bike X Y Z`, `bosses.replay 31..35`, `bosses.replay_here 31..35` | Porter, Cargo, Vehicles, Bosses; all share the same parser and execution gate |
+| `puppet.debug` | `porter.heal`, `porter.health BLOOD`, `porter.stamina`, `porter.battery`, `porter.material 0..5`, `cargo.bytype KEY`, `vehicles.truck X Y Z`, `vehicles.bike X Y Z`, `bosses.replay CODE`, `bosses.replay_here CODE` (CODE 31..42, or 287..298 as code+256) | Porter, Cargo, Vehicles, Bosses; all share the same parser and execution gate |
 | `puppet.double` | `peer` (the partner; in group play the nearest other player, 2 m to his right), `echo`, `echoown`, `lead`, `off`, `still`, `crowd N` (0..200), `own<hex mask>` (research) | Players: all but `still` and `own` |
 | `puppet.ride` | `on`, `off`, `park`, `rider`, `lead K` (1..3), `goto X Y Z`, `place X Y Z H`, `seat R F U`, `passenger on HELPER [parent]` / `off`, `tag on/off/all/near`, `stack N`, `stack auto/off`, `stack at ...`, `stack across ...`, `voice N`, `pulse`, `vitals`, `notice`, `continue` | Players, Movement, Vehicles, Server; not `seat`, `passenger`, `stack at/across`, `voice`, `pulse` (research) |
 | `puppet.cargo` | `create ID`, `give ID`, `delete`, `list M`, `hand 6/7`, `part N`, `stream 1/2/3`, `gear 1/2`, `upgrade 0/ID`, `supply 0/2000000+ID*10+M/3000000+ID`, `voidout 0/N/1000+N`, `paver 0/ID*10+K/1000000+ID`, `gazer 1/2`, `catcher 0/1/4/100+N`, `storybosshit 100+N`, `catcherend R`, `cart N`, `cartmove N`, `cartlink 0/1/2`, `cartdel ID`, `rain S`, `unitlose`, `unit`, `loadinfo`, `loadsave`, `loadmake`, `rewards 0/1`, `reward_add`, `order N/+1e9/+2e9`, `mule 0..3`, `muleat N`, `mulemove CM`, `mulegoal N`, `mulegoto CM`, `unbuild MASK`, `request CODE`, `construct TYPE`, `replay N`, `replaylog 0/1`, `privateroom 0/1`, `replaycode CODE(+256)`, `bosslife 0/1`, `reptrace 0/1`, `perfrate`, `perfshadow`, `perfhide`, `perffar`, `perfminlod`, `perfpbd`, `tocart` | Cargo, Vehicles, Enemies, Bosses, Structures, World, Diagnostics; not `give`, `delete`, `part`, `storybosshit`, `stream`, `gear`, `cartdel`, `loadsave`, `loadmake`, `tocart`, `perfshadow`, `perfminlod`, `perfpbd`, `voidout 1000+N` (research or two-step tests) |
@@ -131,16 +131,16 @@ game-thread callback. Exceptions become explicit refusals.
 | `porter.health` | positive blood value | Checked nonlethal rescue setter, at most current maximum. Reports a differing readback rather than claiming the value stuck. |
 | `porter.material` | index 0..5 | Real crates: crystals, metals, ceramics, chemicals, special alloys, resins. Catalogue names verified previously; each crate's pickup credit still needs checking. |
 | `cargo.bytype` / `cargo.material` | catalogue key / material picker | Real cargo two metres behind the porter, 0.5 m up. The key may be decimal or `0x` hexadecimal in the direct command. It is the original catalogue lookup key, not a row or case-type enum. Requires a loaded definition with matching NameCode. Five seconds between requests, at most 20 tracked ground crates. Logs a matching new (index, slot) record or a 10 s timeout. |
-| `vehicles.truck`, `vehicles.bike` | X Y Z, game axes (z up) | **UNVERIFIED** actor-backed online-vehicle request through `parked::nativeApi`; four requests per porter/world, no automatic retries. Logs actor plus entity, or a 10 s timeout. Use Vehicle prompt, driving, charge defaults and save/reload behavior remain unknown. Can be saved. Debug ids are excluded from the server's parked planner; no unsafe actor-only removal action. |
-| `bosses.replay` / `bosses.start` | unranked code 31..35 | **UNVERIFIED** remote facility-room entry: chooses the nearest current-map delivery base, checks request bytes, calls the native room loader with a real facility, waits at most 90 s for PrivateRoom + StayPrivateRoom with no cutscene/loading/menu, then sends code+256 through the flag-call route. Logs each call and write. Gate loss or changed/missing porter cancels the pending trigger. A timeout cannot undo an already queued room entry. May autosave and change the return location. |
-| `bosses.replay_here` | unranked code 31..35 | Only the replay trigger; requires a controllable private room, on foot. Enter normally and Examine Figures first. The underlying packed codes 287..291 worked previously in that state; this adapter has not run live. Whether Figures is always required, early-save unlock bypass and each code's boss mapping remain unknown. |
+| `vehicles.truck`, `vehicles.bike` | X Y Z, game axes (z up); in the menu: metres east, north, up of the porter (default 0 10 1) | **UNVERIFIED** actor-backed online-vehicle request through `parked::nativeApi`; four requests per porter/world, no automatic retries. Logs actor plus entity, or a 10 s timeout. Use Vehicle prompt, driving, charge defaults and save/reload behavior remain unknown. Can be saved. Debug ids are excluded from the server's parked planner; no unsafe actor-only removal action. |
+| `bosses.replay_here` | code 31..42 (31 octopus, 32 quad, 33 titan, 34 Higgs, 35 whale, 36 Cliff WW1; 287..298 accepted as code+256) | The live-proven route only: inside the private room, once it has been controllable (PrivateRoom + StayPrivateRoom seen since entering), with the figures view of '4 Examine Figures' open (it reads PrivateRoom + Cutscene), the code+256 goes through the porter flag call and the room's blackboard, as `puppet.cargo replaycode` does. Asked in the controllable room before the figures view, the code waits up to 60 s for it and is dropped on leaving the room, a changed porter, gate loss or the time limit. The room's entry cutscene (also PrivateRoom + Cutscene, before the room was controllable), loading, pause, a menu or a running fight refuse. The F7 menu opens only in the world, so in the figures view a script uses `puppet.menu run bosses.replay_here N` or the file; from the menu, ask in the controllable room, then press 4. This adapter has not run live. |
+| `bosses.replay` | as `bosses.replay_here` | In the private room it is `bosses.replay_here`. Outside it is refused as research-only: entering the room from anywhere is not verified, and no room entry is made. `bosses.start` is listed as not yet for the same reason. |
 
 Material keys are `0x3325515b`, `0x485b9f46`, `0x09e6bb84`, `0x2b555a36`,
 `0x0f0cdc02`, `0x0ae5c9ac` respectively. The old live-created Resins (40) key
 `0x0782598d` is also a useful catalogue-key probe. The previous mission-number
 probe moved from menu id `bosses.replay` to `bosses.mission`; its legacy
-`puppet.cargo replay` command is unchanged. The new code range deliberately
-excludes ranked codes. It does not change unlock facts or claim an arbitrary
+`puppet.cargo replay` command is unchanged. Codes 31..42 are the Boss Battle rows (live: 287..292 as listed above;
+36..38 Cliff's three fights). It does not change unlock facts or claim an arbitrary
 open-world boss spawner.
 
 ## Not yet (listed, refused, and what each needs)
@@ -151,6 +151,7 @@ open-world boss spawner.
 | Spawn BTs here | rain activates existing registered BT areas; new area/locator and individual-gazer creation are not established |
 | Spawn a terrorist | `pe_demens` resource alone does not establish actor/camp creation or cleanup |
 | Alarm the nearest camp | which camp is nearest (the `mule` test alarms every calm camp at once) |
+| Start a chosen BT boss from anywhere | entering the private room from anywhere (the request `0x3411950` with a facility) is not verified; use the private room and `bosses.replay_here` |
 | Start a human boss fight (Higgs, Cliff) | the human-boss readers under way (their actor units are not verified) |
 | Charge my vehicle's battery | the riding vehicle's charge field (the resource's `+0x130` is the capacity setting) |
 | Give a weapon or equipment | use a loaded catalogue key with `cargo.bytype`; usability and definition-default ammo/durability need a live check; refilling an existing item is not established |
@@ -189,8 +190,8 @@ read only the real pad; it now reads a running pad script's buttons too). Not se
 
 
 New action checks: `make -C mod -j3 debug-actions-test` runs the parser, fake native
-callbacks, asynchronous replay gate/timeout/identity checks and fake catalogue /
-facility memory, plus the menu tests and registered `debugactions` mutants. The
+callbacks, the in-room replay gates (outside the room, entry cutscene, figures view, waiting code dropped on
+leaving, timeout or a changed porter) and fake catalogue memory, plus the menu tests and registered `debugactions` mutants. The
 normal game-thread suite includes the new command tests and mutant family. The
 real runtime's gauge writes and file/menu equivalence are exercised by
 `python3 mod/test_testmode.py mod/build/fake.so debug_actions`; the existing `panel`

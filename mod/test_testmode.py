@@ -207,7 +207,9 @@ def debug_actions(library):
             command('cargo.bytype 123')
             oracle(not game.status()['fake_drops'],('unloaded catalogue accepted',game.status()['fake_drops']))
             command('bosses.replay_here 31')
-            oracle('refused: enter a private room' in game.log(),game.log()[-1500:])
+            oracle('refused: enter the private room and press 4 Examine Figures' in game.log(),game.log()[-1500:])
+            command('bosses.replay 36')
+            oracle('research-only' in game.log(),game.log()[-1500:])
         finally:game.close()
     with tempfile.TemporaryDirectory() as folder:
         game=Game(folder,library,{})

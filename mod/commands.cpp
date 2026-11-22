@@ -97,7 +97,11 @@ std::optional<DebugAction> parseDebug(const std::string& text,const std::string&
     case DebugKind::Health:if(a.value<=0||a.value>1e6)return {};break;
     case DebugKind::Material:if(a.value<0||a.value>5||std::floor(a.value)!=a.value)return {};break;
     case DebugKind::Cargo:if(a.value<1||a.value>double(UINT32_MAX))return {};break;
-    case DebugKind::Replay:case DebugKind::ReplayHere:if(a.value<31||a.value>35||std::floor(a.value)!=a.value)return {};break;
+    case DebugKind::Replay:case DebugKind::ReplayHere:   // the unranked code 31..42, or the packed 287..298
+        if(std::floor(a.value)!=a.value)return {};
+        if(a.value>=ReplayFirst+ReplayPacked&&a.value<=ReplayLast+ReplayPacked)a.value-=ReplayPacked;
+        if(a.value<ReplayFirst||a.value>ReplayLast)return {};
+        break;
     default:break;
     }
 #endif
@@ -120,42 +124,49 @@ std::string debugGate(const DebugState& s){
 std::string DebugActions::run(const DebugAction& a,const DebugState& s,const DebugApi& api,uint64_t now){
     if(auto why=debugGate(s);!why.empty())return "refused: "+why;
 #ifndef MUTANT_DEBUGACTIONS_PENDING
-    if(code_)return "refused: a room entry is pending";
+    if(code_)return "refused: a replay code is waiting for the figures view";
 #endif
     const bool boss=a.kind==DebugKind::Replay||a.kind==DebugKind::ReplayHere;
+    if(!boss){
 #ifndef MUTANT_DEBUGACTIONS_BUSY
-    if(s.busy||(!s.world&&!(boss&&s.room&&s.controllable)))return "refused: game event, menu or world unavailable";
+        if(s.busy||!s.world||s.room)return "refused: game event, menu, private room or world unavailable";
 #endif
-    if(boss){
-#ifndef MUTANT_DEBUGACTIONS_RIDING
-        if(s.riding)return "refused: dismount before starting a replay";
-#endif
-        if(s.room){
-#ifndef MUTANT_DEBUGACTIONS_ROOM
-            if(!s.controllable)return "refused: private room is not controllable";
-#endif
-            return api.replayCode&&api.replayCode(int(a.value)+256)?"queued: replay code+256 sent; observe loading/fact 12":"refused: replay signature, porter or blackboard unavailable";
-        }
-        if(a.kind==DebugKind::ReplayHere)return "refused: enter a private room and Examine Figures first";
-        if(!api.enterRoom||!api.enterRoom())return "refused: UNVERIFIED room entry; facility, map, flow or signature unavailable";
-        code_=int(a.value)+256;identity_=s.identity;until_=now+90000;
-        return "queued: UNVERIFIED facility room entry; waiting up to 90 s for PrivateRoom+StayPrivateRoom";
+        return api.apply?api.apply(a):"refused: native action unavailable";
     }
-    return api.apply?api.apply(a):"refused: native action unavailable";
+    const int packed=int(a.value)+ReplayPacked;
+#ifndef MUTANT_DEBUGACTIONS_REMOTE
+    if(!s.room)return a.kind==DebugKind::Replay
+        ?"refused: research-only: a replay from outside the private room is not verified and no room entry is made; enter the private room, press 4 Examine Figures, then bosses.replay_here"
+        :"refused: enter the private room and press 4 Examine Figures first";
+#endif
+#ifndef MUTANT_DEBUGACTIONS_ROOM_BUSY
+    if(s.busy)return "refused: loading, pause, menu or a fight in the private room";
+#endif
+#ifndef MUTANT_DEBUGACTIONS_SETTLED
+    if(!s.settled)return "refused: the private room is not controllable yet (its entry cutscene)";
+#endif
+#ifndef MUTANT_DEBUGACTIONS_FIGURES
+    if(!s.figures){code_=packed;identity_=s.identity;until_=now+ArmMs;
+        return "queued: replay code "+std::to_string(packed)+" waits up to "+std::to_string(ArmMs/1000)+" s for the figures view (press 4 Examine Figures)";}
+#endif
+    return api.replayCode&&api.replayCode(packed)?"queued: replay code "+std::to_string(packed)+" sent in the figures view; observe loading and fact 12":"refused: replay signature, porter or blackboard unavailable";
 }
 std::string DebugActions::poll(const DebugState& s,const DebugApi& api,uint64_t now){
     if(!code_)return {};
     std::string why=debugGate(s);
 #ifndef MUTANT_DEBUGACTIONS_IDENTITY
-    if(s.identity!=identity_)why="porter/world identity changed";
+    if(why.empty()&&s.identity!=identity_)why="porter or world changed";
+#endif
+#ifndef MUTANT_DEBUGACTIONS_LEFT
+    if(why.empty()&&!s.room)why="left the private room";
 #endif
 #ifndef MUTANT_DEBUGACTIONS_TIMEOUT
-    if(now>=until_)why="room entry timed out; enter a room, Examine Figures, use bosses.replay_here";
+    if(why.empty()&&now>=until_)why="no figures view within "+std::to_string(ArmMs/1000)+" s; press 4 Examine Figures, then bosses.replay_here";
 #endif
     if(!why.empty()){code_=0;return "refused: "+why;}
-    if(!s.room||!s.controllable||s.busy)return {};
+    if(s.busy||!s.figures)return {};
     const int code=code_;code_=0;
-    return api.replayCode&&api.replayCode(code)?"queued: room controllable; replay code+256 sent; observe loading/fact 12":"refused: replay trigger failed after room entry";
+    return api.replayCode&&api.replayCode(code)?"queued: figures view open; replay code "+std::to_string(code)+" sent; observe loading and fact 12":"refused: replay trigger failed in the figures view";
 }
 bool debugCatalogueKey(const DebugRead& read,uint64_t base,uint32_t key){
     using namespace debugoffsets;uint64_t manager=0,entries=0;uint32_t cap=0;
@@ -180,25 +191,5 @@ bool debugVehicleRoom(size_t requests){
 #else
     (void)requests;return true;
 #endif
-}
-uint64_t debugFacility(const DebugRead& read,uint64_t base,int32_t map,const std::array<double,3>& here){
-    using namespace debugoffsets;uint64_t manager=0,table=0,best=0;uint32_t count=0;double distance=std::numeric_limits<double>::max();
-    if(map<0||!read(base+Construction,&manager,8)||!manager||!read(manager+FacilityCount,&count,4))return 0;
-#ifndef MUTANT_DEBUGACTIONS_FACILITY_LIMIT
-    if(!count||count>4096)return 0;
-#endif
-    if(!read(manager+Facilities,&table,8)||!table)return 0;
-    for(uint32_t i=0;i<count;++i){uint64_t obj=0,vt=0;int32_t area=-1;uint8_t type=255,owner=255;std::array<double,3> at{};uint32_t id=0;
-        if(!read(table+uint64_t(i)*8,&obj,8)||!obj||!read(obj,&vt,8)
-#ifndef MUTANT_DEBUGACTIONS_FACILITY_CLASS
-            ||vt<base||vt>=base+0x8000000
-#endif
-            ||!read(obj+FacilityId,&id,4)||!id||!read(obj+FacilityType,&type,1)||!read(obj+FacilityOwner,&owner,1)||!read(obj+FacilityMap,&area,4)||!read(obj+FacilityPosition,at.data(),24))continue;
-#ifndef MUTANT_DEBUGACTIONS_FACILITY
-        if(type!=0||owner!=0||area!=map)continue; // conservative: delivery bases only
-#endif
-        double d=0;for(size_t k=0;k<3;++k)d+=(at[k]-here[k])*(at[k]-here[k]);
-        if(std::isfinite(d)&&d<distance){distance=d;best=obj;}}
-    return best;
 }
 }
