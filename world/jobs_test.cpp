@@ -15,6 +15,7 @@ static unsigned failures=0,counter=0;
 static constexpr int64_t Now=1800000000000;
 static Value object(std::initializer_list<std::pair<std::string,Value>> fields){auto o=Value::object();for(const auto& f:fields)o.set(f.first,f.second);return o;}
 static Value events(){return Value::array();}
+static Value first(const Value& list){return list.items().empty()?Value():list.items()[0];}   // a failed check, not a crash
 struct Server {
     World w;Jobs jobs;Front front;int64_t now=Now;
     explicit Server(const char* preset="friends"):w([]{return "pass"+std::to_string(++counter);}),front(w,"secret"){
@@ -71,7 +72,7 @@ static void publishAndRead(){
     auto moved=s.fetch(v2);auto f=moved.get("finish");auto at=f.get("at");auto pts=at.items();pts[0]=350;at=Value::array();for(const auto& v:pts)at.push(v);f.set("at",at);moved.set("finish",f);
     s.now+=60000;const auto v3=s.publish(moved,a);CHECK(v3.get("digest").string()!=pub.get("digest").string());
     CHECK(s.call("POST","job-like",object({{"id",pub.get("id")}}),b).status==200);CHECK(s.call("POST","job-like",object({{"id",pub.get("id")}}),b).status==200);
-    auto list=json::parse(s.call("GET","jobs?sort=likes").body).get("jobs");CHECK(list.items()[0].get("likes").integer()==1);
+    auto list=json::parse(s.call("GET","jobs?sort=likes").body).get("jobs");CHECK(first(list).get("likes").integer()==1);
     CHECK(s.call("POST","job-remove",object({{"id",pub.get("id")}}),b).status==403);CHECK(s.call("POST","job-remove",object({{"id",pub.get("id")}}),a).status==200);
     CHECK(json::parse(s.call("GET","jobs").body).get("jobs").items().empty());CHECK(s.call("GET","job?id="+pub.get("id").string()).status==404);
     CHECK(s.call("GET","job?id="+pub.get("id").string(),Value(),a).status==200);
@@ -134,14 +135,14 @@ static void runsAndReferee(){
     CHECK(s.end(run,a,trace.text,trace.ms).status==409);
     CHECK(s.board(pub).items().size()==1);
     s.policy("job_board=off");CHECK(s.board(pub).items().empty());s.policy("job_board=on");
-    auto slower=track(doc,4);run=s.start(pub,a);s.now+=slower.last;CHECK(s.end(run,a,slower.text,slower.ms).status==200);CHECK(s.board(pub).items()[0].get("ms").integer()==trace.ms);
+    auto slower=track(doc,4);run=s.start(pub,a);s.now+=slower.last;CHECK(s.end(run,a,slower.text,slower.ms).status==200);CHECK(first(s.board(pub)).get("ms").integer()==trace.ms);
     // A caller must bind the exact retained version and digest.
     auto wrong=pub;wrong.set("digest",std::string(32,'f'));wrong.set("mode","race");wrong.set("team",0);CHECK(s.call("POST","job-run-start",wrong,b).status==403);
     // Convoy members share the start, are counted once, and each finisher gets a place and one saved like.
     auto ra=s.start(pub,a,"coop",123),rb=s.start(pub,b,"coop",123);CHECK(ra.get("server_ms").integer()==rb.get("server_ms").integer());s.now+=trace.last;
     CHECK(s.end(ra,a,trace.text,trace.ms).status==200);r=s.end(rb,b,trace.text,trace.ms);CHECK(r.status==200&&json::parse(r.body).get("likes").integer()==1&&json::parse(r.body).get("place").integer()>0&&json::parse(r.body).get("convoy").items().size()==2);
     World rw;rw.restore(s.w.snapshot());CHECK(!rw.jobAccount(a,false,s.now/1000).empty());
-    auto data=s.jobs.snapshot();Jobs copy;copy.restore(data);CHECK(copy.listing(s.w.policy()).get("jobs").items()[0].get("runs").integer()==4);
+    auto data=s.jobs.snapshot();Jobs copy;copy.restore(data);CHECK(first(copy.listing(s.w.policy()).get("jobs")).get("runs").integer()==4);
     data.set("format",2);bool refused=false;try{copy.restore(data);}catch(...){refused=true;}CHECK(refused);
     auto corrupt=s.jobs.snapshot();auto en=corrupt.get("entries").items();auto vs=en[0].get("versions").items();vs[0].set("digest",std::string(32,'f'));auto ver=Value::array();for(const auto& v:vs)ver.push(v);en[0].set("versions",ver);auto entries=Value::array();for(const auto& v:en)entries.push(v);corrupt.set("entries",entries);refused=false;try{copy.restore(corrupt);}catch(...){refused=true;}CHECK(refused);
 }
@@ -190,4 +191,7 @@ static void limitsAndVersions(){
     for(size_t i=0;i<JobsPerAuthor;++i){cap.now+=60000;cap.publish(document(300+double(i)),tok);}
     cap.now+=60000;CHECK(cap.call("POST","job-publish",object({{"job",document(600)}}),tok).status==403);
 }
-int main(){publishAndRead();tokensAndPolicy();runsAndReferee();relayReferee();delayedFinish();limitsAndVersions();if(failures)std::fprintf(stderr,"jobs oracle: %u failures\n",failures);else std::puts("jobs: storage, versions, tokens, policy, runs, clocks, relay, boards, limits and persistence passed");return failures?1:0;}
+int main(){
+    for(auto part:{publishAndRead,tokensAndPolicy,runsAndReferee,relayReferee,delayedFinish,limitsAndVersions})
+        try{part();}catch(const std::exception& e){std::fprintf(stderr,"jobs oracle: exception %s\n",e.what());++failures;}
+    if(failures)std::fprintf(stderr,"jobs oracle: %u failures\n",failures);else std::puts("jobs: storage, versions, tokens, policy, runs, clocks, relay, boards, limits and persistence passed");return failures?1:0;}
