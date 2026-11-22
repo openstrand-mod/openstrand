@@ -847,6 +847,18 @@ the world, outside game events and when no other menu or dialogue is up. The cho
 world goes on running while it is open. `mod_status` `test_mode` has `keep` (what is kept now), `battery_writes` and
 `menu` (`ready`, `open`, `opens`, `switches`, `selected`). Live 2026-11-19: opened, every button and Esc.
 
+**F7: the debug menu** (`debugmenu.h` `Panel`, `commands.h`; the full description and the inventory are in
+[../docs/debug-menu.md](../docs/debug-menu.md)). With config `debug_menu` (off by default; needs the game provider and
+`game_thread`) or test mode, F7 (pad: both sticks) opens a list of categories (players and stand-ins, movement, cargo,
+vehicles, enemies, bosses, structures, world, group features, server, diagnostics) and their actions on the common
+telop, with a status line and a log. An action is a command for one of the mod's command files, posted to the shared
+command path that every command handler now reads before its file (`Runtime::takeCommand`), so it runs the same code a
+test driver's file does; a switch (test mode's gauges); or one of the mod's keys pressed after the menu closes. What the
+mod cannot do yet (spawning MULEs, BTs, vehicles, cargo by kind, a chosen boss, time and weather) is listed and refused
+with its reason. Most commands need `puppet_probe`; without it they say "off here". `puppet.menu` (lab) drives it;
+`mod_status` has `debug_menu`. Tests: `debugmenu_test.cpp` (five mutants, the gate's among them) and
+`test_testmode.py` `panel` in the fake world. Live once (2026-11-22); what failed there and is fixed is in the doc.
+
 **The gate** (`testmode::refusal`) for every write and every set: the game thread (the feature ticks only from the
 game-thread callback), the porter readable, no game event (cutscene, private room, the cargo menu's hand-back), his
 state known, and neither down nor caught by BTs (`vitals.h`). The log says when it stops and starts again
@@ -1613,13 +1625,22 @@ spawns a boss into a bystander's game and never ends a scripted boss with a catc
   The experimental flags do not identify bosses by themselves: until their actor-unit RVAs are measured, they still
   refuse. See `game_offsets.md`, "Human story boss readers", for exact constants and the live checklist.
 
+- **A fight still starting is not refused.** The game sets `BossBattle` through the fight's loading screen and opening
+  cutscene before the boss is spawned (seen live in a Boss Battle replay of the first catcher: `BossBattle` with
+  `Setup`, `SystemPause`, `WaitCloseLoadingScreen`, then with `Cutscene`, then in gameplay before the catcher was up).
+  A bare `BossBattle` (no catcher, no known human-boss flag) is waited out (`STORYBOSS BossBattle without a boss yet:
+  waiting for the fight to start`, status `start_waits`) and refused only if it is still unrecognised 30 s
+  (`BossStartGraceMs`) after the last look with loading, setup, pause or cutscene flags. The human bosses above are
+  refused at once, as before.
+
 Log lines: `STORYBOSS ready`, `STORYBOSS owning ...`, `STORYBOSS joining ...`, `STORYBOSS player X dealt ...`,
-`STORYBOSS handing off ...`, `STORYBOSS received hand-off ...`, `STORYBOSS refused safely: ...`. `mod_status` has
+`STORYBOSS handing off ...`, `STORYBOSS received hand-off ...`, `STORYBOSS refused safely: ...`,
+`STORYBOSS BossBattle without a boss yet: ...`. `mod_status` has
 `"group_bosses"` (including `higgs`, `cliff` and both unit RVAs; `"fake_boss"` in the fake build). Tests:
-`storyboss_test.cpp` (27 mutants: `UNKNOWN_ALLOW`,
+`storyboss_test.cpp` (28 mutants: `UNKNOWN_ALLOW`,
 `KIND_MIX`, `NO_BOSS_JOINS`, `REPLAY_HOSTS`, `REPLAY_OFF`, `REPLAY_READ`, `HEAL`, `KILL_ZERO`, `ECHO`, `DOUBLE`, `MIRROR_RATE`, `MIRROR_THRESHOLD`,
 `NO_HANDOFF`, `HANDOFF_FLAP`, `NO_MERGE`, `HIGGS_OFF`, `CLIFF_OFF`, `HUMAN_UNIT`, `HUMAN_BOUNDS`, `HUMAN_LIVE`,
-`HUMAN_AMBIGUOUS`, `HUMAN_HEALTH`, `HUMAN_FORMULA`, `HUMAN_STALE`, `HUMAN_WRITE_SAFE`, `HUMAN_CONFIG`, `HUMAN_RVA`).
+`HUMAN_AMBIGUOUS`, `HUMAN_HEALTH`, `HUMAN_FORMULA`, `HUMAN_STALE`, `HUMAN_WRITE_SAFE`, `HUMAN_CONFIG`, `HUMAN_RVA`, `START_REFUSES`).
 The human cases use native-layout fake memory through real relay clients: join, damage both ways, mirrored health,
 no echo, floor and disabled-kind refusal. Run just this family with `MUTANT_JOBS=3 make -j3 storyboss-test`.
 `test_storyboss_group.py` (seven real mod copies in the fake world against
