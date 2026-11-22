@@ -137,7 +137,7 @@ void Box::tick(bool pressed,bool held,bool allowed,const std::vector<Press>& ext
         if(p.kind==Press::Escape){close();return;}
         if(p.kind==Press::Enter){auto line=text_.utf8();if(!line.empty()){send_(line);log_("CHAT sent a line\n");}close();return;}
         if(p.kind==Press::Back){text_.back();changed=true;}
-        else changed=text_.type(p.ch)||changed;
+        else if(p.kind==Press::Char)changed=text_.type(p.ch)||changed;
     }
     if(changed){
         // Showing over a caption makes the game fade the old one out and only then fade the new one in; every key would
@@ -157,6 +157,12 @@ void translate(const RAWKEYBOARD& k){
     if(vk==VK_RETURN){push({Press::Enter,0});return;}
     if(vk==VK_ESCAPE){push({Press::Escape,0});return;}
     if(vk==VK_BACK){push({Press::Back,0});return;}
+    if(vk==VK_UP){push({Press::Up,0});return;}
+    if(vk==VK_DOWN){push({Press::Down,0});return;}
+    if(vk==VK_LEFT){push({Press::Left,0});return;}
+    if(vk==VK_RIGHT){push({Press::Right,0});return;}
+    if(vk==VK_PRIOR){push({Press::PageUp,0});return;}
+    if(vk==VK_NEXT){push({Press::PageDown,0});return;}
     BYTE state[256]{};
     for(int v:{VK_SHIFT,VK_LSHIFT,VK_RSHIFT,VK_CONTROL,VK_LCONTROL,VK_RCONTROL,VK_MENU,VK_LMENU,VK_RMENU})if(GetAsyncKeyState(v)&0x8000)state[v]=0x80;
     if(GetKeyState(VK_CAPITAL)&1)state[VK_CAPITAL]=1;
