@@ -6,8 +6,11 @@
 //                                type, 0, source 1), the call catcher command 0 makes at the porter. Guards first, in
 //                                the game's order: a fight already runs (0x2a15050), the point is in a cleared sphere
 //                                (0x2a158e0). Refused outside every territory whose catcher unit is loaded.
-//   catcherat_move X Y Z [type]  the same anywhere: a loaded territory's centre is moved to the point for the call and
-//                                put back right after it (variant A of the research), whatever the call returned.
+//   catcherat_move X Y Z [type]  the same outside a territory: a loaded territory's centre is moved to the point for the
+//                                call and put back right after it (variant A of the research), whatever the call returned.
+//                                The game's own territory check (0x2a15c00) must pass at the point: catcher spawn points
+//                                (BT-area world data) within the territory's point range. Refused otherwise (live st2:
+//                                350 m outside the BT area by 668,252 the game picked nothing).
 //   catcherat_end 1|4|0|101|104  the catcher command 1 (send it back: cleared sphere) or 4 (force off, untested); 0
 //                                reads only. Logs the fight records and cleared spheres before and after. 101 / 104: the
 //                                same, then for KeepClearMs every cleared sphere that was not there before is taken out
@@ -54,6 +57,8 @@ constexpr uint64_t CampEntry=12,RouteEntry=24;
 // The catcher manager C: territories (count +0x308, array +0x310), fight records (+0x88/+0x90, stride 0x110, active
 // while +0xf0 is 0), cleared spheres (+0xa8/+0xb0: x, y, radius, seconds left), the territory the last request picked (+0x328).
 constexpr uint64_t TerritoryCount=0x308,TerritoryArray=0x310,TerritoryUuid=0x8,TerritoryCentre=0x20,TerritoryRadius=0x80,TerritoryResource=0x70;
+// A territory's parameters: its own (T+0x88) or its resource's (+0x60); the range for catcher spawn points at +0x20.
+constexpr uint64_t TerritoryParam=0x88,ResourceParam=0x60,ParamRange=0x20,TerritoryCheck=0x2a15c00;
 constexpr uint64_t RecordCount=0x88,RecordArray=0x90,RecordSize=0x110,RecordInactive=0xf0,ClearedCount=0xa8,ClearedArray=0xb0,PickedTerritory=0x328;
 // The actor manager M: units (+0x440/+0x448); a unit: first index +0x30, pool +0x40, actors +0x48, resource +0x80,
 // reinforcements made +0x250; its resource: default unit byte +0x30, OriginalUUID +0x40, catcher type +0x58,
@@ -94,7 +99,7 @@ std::string gate(const Gate&);
 struct Unit { uint64_t address=0,vtable=0,resource=0;   // vtable: its RVA
     uint32_t index=0,first=0,pool=0,live=0; std::array<uint8_t,16> uuid{}; bool isDefault=false; int32_t reinforceMax=-1,reinforced=0; };
 std::vector<Unit> readUnits(const discovery::Sampler&,uint64_t base);
-struct Territory { uint64_t address=0,resource=0; std::array<uint8_t,16> uuid{}; Vec3 centre{}; float radius=0; int type=-1; bool unitLoaded=false; uint32_t unitFree=0; };
+struct Territory { uint64_t address=0,resource=0; std::array<uint8_t,16> uuid{}; Vec3 centre{}; float radius=0,pointRange=0; int type=-1; bool unitLoaded=false; uint32_t unitFree=0; };
 std::vector<Territory> readTerritories(const discovery::Sampler&,uint64_t base,const std::vector<Unit>&);
 struct Fight { uint64_t manager=0,picked=0; uint32_t records=0,active=0; std::vector<std::array<float,4>> cleared; };
 Fight readFight(const discovery::Sampler&,uint64_t base);
@@ -112,6 +117,7 @@ const Territory* movable(const std::vector<Territory>&,const Vec3& at,uint8_t ty
 struct CatcherApi {
     std::function<bool()> running;                          // 0x2a15050(C)
     std::function<bool(const Vec3&)> cleared;               // 0x2a158e0(C, &position)
+    std::function<bool(uint64_t)> usable;                   // 0x2a15c00(C, territory): the pick's own check (spawn points, craters, streamed)
     std::function<uint32_t(const Vec3&,uint8_t)> request;   // 0x29fafb0(C, &transform (identity rotation), type, 0, 1)
     std::function<void(uint32_t)> mark;                     // what catcher command 0 does after its request
     std::function<void(uint8_t)> command;                   // 0x2a928c0(command)
