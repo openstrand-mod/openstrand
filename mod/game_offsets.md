@@ -245,22 +245,129 @@ call or dereference is authorized by this table. Live work must first establish
 the isolated runtime, safe game-thread hook, type/lifetime checks and read-only
 observation.
 
-| ID | Static observation and semantic hypothesis | Confidence | Exact live observation that confirms or refutes it |
-|---|---|---|---|
-| H1 | Both local-player implementations use manager global `0x7bc7568`; `DSPlayerEntity` performs a type lookup. **Hypothesis:** this is the local-player manager path. | High for the shared path; medium for lifetime/local semantics. | On the proven game thread, resolve both signatures independently and compare the manager in menu, gameplay, death and reload. Confirm only if both agree, gameplay yields a valid typed local object, and stale objects are rejected after transitions. Refute if they diverge, gameplay returns null/stale data, or the selected object follows a remote/NPC. |
-| H2 | `Player_ExportedGetEntity` at `0x2361b80` returns pointer `Player+0x70`, or null for null Player; the DS wrapper also returns object `+0x70`. **Hypothesis:** this is the entity used for presence. | High for offset; medium for entity meaning. | Follow the validated local Player and compare `+0x70` with the DS getter result. While using only local input, evaluate the position lead on that entity. Confirm if both pointers agree and only the controlled character moves; refute on disagreement, unrelated motion or stale reuse after reload. |
-| H3 | `Player_ExportedIsLocalHuman` requires byte `Player+0x78 != 0` and `+0x79 == 0`; the manager filter reads the same bytes. **Hypothesis:** these are local/human selection flags. | High for predicate; medium for flag meanings. | Record both bytes for the controlled human, another human/NPC and a remote player when available, including vehicle mounting. Confirm if the predicate selects exactly the local human in every case; refute if local becomes false or any non-local passes. Do not infer bit meanings beyond the observed predicate. |
-| H4 | `Entity_ExportedGetPosition` at `0x2362af0` locks through entity `+0x288`, then copies 16 bytes from `+0xc8` and 8 from `+0xd8` (24 total). **Hypothesis:** position storage; scalar layout, units and axes are unknown. | High for widths/offsets; low for numeric interpretation. | With a validated entity, sample all 24 bytes while stationary and after a measured 10 m walk, a jump and a teleport. Confirm a position interpretation only if values stay finite, are stable while stationary, change with the controlled entity, and one consistent scalar decoding gives the measured displacement/scale. Test float64 and packed alternatives rather than assuming three doubles. Refute on NaN/Inf during valid play, unrelated motion or inconsistent scale. |
-| H5 | `Entity_ExportedGetWorldTransform` wrapper `0x2362c30` reaches helper `0x234c210`, which returns 60 bytes from `+0xc8..+0xdf`, `+0xe0..+0xff`, and dword `+0x100`. **Hypothesis:** position plus orientation and a final region/flags word. | High for returned layout; low for final-word meaning. | Compare all 60 bytes with H4 and H6 during walking, rotation, teleport and a region boundary. Confirm transform semantics if position agrees, the middle values form a consistent orientation, and the final word changes only with a reproducible state/region transition. Otherwise reject the region/flags interpretation. |
-| H6 | WorldNode position getter `0x1e0d260` copies 24 bytes at `+0x20`; transform getter `0x1e0d2c0` copies `+0x20..+0x5b`. Orientation helper `0x1e04e30` reads nine float32 values at `+0x38,+0x3c,+0x40,+0x44,+0x48,+0x4c,+0x50,+0x54,+0x58` and expands them into a 64-byte 4x4 matrix. **Hypothesis:** 3x3 orientation plus position. | High for widths/offsets; medium for matrix orientation. | On a validated WorldNode, yaw exactly 90 degrees, then pitch/roll and translate without rotating. Confirm if the nine values remain finite and orthonormal within measured tolerance, rotation changes only the 3x3 portion, and translation agrees with H4/H5. Determine row/column order and axes from the 90-degree cases; refute orthonormal rotation if those invariants fail. |
-| H7 | Entity velocity implementation `0x234c180` returns 16 bytes through object `+0xb0`, virtual slot `+0xc8`; fallback uses `+0xb8` and virtual slot `+0x130`. Angular wrapper `0x23628b0` uses `+0xb0`, slot `+0xd8`, also returning 16 bytes. **Hypothesis:** linear/angular velocity vectors, possibly with padding. | High for call paths; medium for vector semantics. | After H4 establishes units and axes, sample position and both 16-byte results at a fixed game-thread cadence while stationary, walking and driving. Confirm linear velocity only if it is near zero at rest and matches finite differences of position within measured timing error; confirm angular velocity by a controlled 90-degree turn. Identify any padding by invariance. Refute on inconsistent scale, axes or unrelated changes. |
-| H8 | `HumanoidController_ExportedGetMove` at `0x350fd60` reads float32 `+0x14c` and `+0x150`. **Hypothesis:** two local move/input components, not world velocity. | High for float loads; low-medium for normalization/meaning. | Record both values with neutral input, full deflection in four directions, walking and sprinting. Confirm a normalized move vector if neutral is zero, full deflection stays within [-1,1], directions are repeatable and magnitude responds to input rather than world speed. Any sustained out-of-range or speed-proportional result refutes normalization; H7, not this field, must establish world velocity. |
-| H9 | `AnimationManager_ExportedGetFloatAnimationVariable` at `0x2396fe0` uses manager pointer `+0x58`, record stride 24, and float32 record `+0x20`. No bounds check is visible for caller index EDX. **Hypothesis:** animation-variable records. | High for addressing; low for safe indices/lifetime. | First recover the valid manager and index through the export's own caller/metadata. Then read a known variable through the normal path during idle, walk and ragdoll. Confirm only if the value stays finite and follows that named variable; refute if it is unrelated or index lifetime changes. Never probe arbitrary indices: a crash or out-of-bounds read is not validation. |
-| H10 | `VehicleEntity_sExportedIsDriving` implementation `0x2fa7450` uses dword `+0x4cc`, dword `+0x63c`, pointer `+0x528`, type checks and a mode argument. **Hypothesis:** driving is a composite state, not one boolean. | High for composite predicate; medium for field meanings. | Capture all three fields and both mode results on foot, entering, seated stationary, moving and exiting. Confirm the export if its output matches actual driving in every state and mode; use the export rather than guessing a flag. Any mismatch refutes the field interpretation. A single field changing is insufficient confirmation. |
-| H11 | Baggage body `0x26e8652` reads global `0x7be79b0`, gates on global-object dword `+0x14 <= 2`, then follows player(?) `+0x54d0`, pointer `+0x50`; later records compare dword `+0xc8` with a requested ID. **Hypothesis:** cargo/baggage lookup state. | High for accessed offsets; low-medium for owner and ID semantics. | With validated objects, observe adding, removing and rearranging one known cargo item. Confirm only if the relevant record appears/disappears with that item and `+0xc8` consistently equals its independently observed ID; refute on unrelated records or unstable IDs. Establish all pointer lifetimes before dereferencing. |
-| H12 | BB affection path reaches `0x27a2f10`: return dword `+0x7844`, except byte `+0x7851 != 0` forces zero. **Hypothesis:** BB affection value plus suppression/reset state. | High for returned predicate; medium for affection semantics. | During validated BB gameplay, record both fields through soothing, crying and any affection gain/loss. Confirm if the dword tracks the independently displayed affection and the byte explains forced-zero intervals; refute if displayed affection moves without this value or suppression disagrees. Range and maximum remain unknown until measured. |
-| H13 | Save-dialog getter `0x3634fe0` reads manager `+0x328` count and `+0x330` pointer array; an entry with dword `+0xc` in 6..15 yields true. **Hypothesis:** save-data loading/request state only. | High for predicate and narrow scope. | Trigger menu save, save completion, load and an unrelated level/streaming transition. Confirm the narrow predicate if it becomes true only for matching save-dialog operations and entry states match 6..15. If ordinary world loading never changes it, reject it as a general loading gate rather than treating that as failure of the narrow predicate. |
-| H14 | Cutscene-sound getter `0x2dd37e0` reads global `0x7ae8700` and calls another function when non-null. **Hypothesis:** cutscene audio state, not visual cutscene state. | High for audio-specific call path; low for visual gating. | Compare it during gameplay, an audible cutscene, a muted cutscene and cutscene exit. Confirm only that it tracks the observed audio condition. If muted/visual states diverge, refute visual-cutscene use. Presence suppression needs a separate visual/loading observation. |
+- H1
+  - Observation: Both local-player implementations use manager global `0x7bc7568`;
+    `DSPlayerEntity` performs a type lookup. **Hypothesis:** this is the local-player manager path.
+  - Confidence: High for the shared path; medium for lifetime/local semantics.
+  - Live test: On the proven game thread, resolve both signatures independently
+    and compare the manager in menu, gameplay, death and reload. Confirm only if both agree, gameplay yields a valid
+    typed local object, and stale objects are rejected after transitions. Refute if they diverge, gameplay returns
+    null/stale data, or the selected object follows a remote/NPC.
+- H2
+  - Observation: `Player_ExportedGetEntity` at `0x2361b80` returns pointer `Player+0x70`,
+    or null for null Player; the DS wrapper also returns object `+0x70`. **Hypothesis:** this is the entity used for
+    presence.
+  - Confidence: High for offset; medium for entity meaning.
+  - Live test: Follow the validated local Player and compare `+0x70` with the
+    DS getter result. While using only local input, evaluate the position lead on that entity. Confirm if both pointers
+    agree and only the controlled character moves; refute on disagreement, unrelated motion or stale reuse after reload.
+- H3
+  - Observation: `Player_ExportedIsLocalHuman` requires byte `Player+0x78 != 0` and
+    `+0x79 == 0`; the manager filter reads the same bytes. **Hypothesis:** these are local/human selection flags.
+  - Confidence: High for predicate; medium for flag meanings.
+  - Live test: Record both bytes for the controlled human, another human/NPC
+    and a remote player when available, including vehicle mounting. Confirm if the predicate selects exactly the local
+    human in every case; refute if local becomes false or any non-local passes. Do not infer bit meanings beyond the
+    observed predicate.
+- H4
+  - Observation: `Entity_ExportedGetPosition` at `0x2362af0` locks through entity
+    `+0x288`, then copies 16 bytes from `+0xc8` and 8 from `+0xd8` (24 total). **Hypothesis:** position storage; scalar
+    layout, units and axes are unknown.
+  - Confidence: High for widths/offsets; low for numeric interpretation.
+  - Live test: With a validated entity, sample all 24 bytes while stationary
+    and after a measured 10 m walk, a jump and a teleport. Confirm a position interpretation only if values stay finite,
+    are stable while stationary, change with the controlled entity, and one consistent scalar decoding gives the
+    measured displacement/scale. Test float64 and packed alternatives rather than assuming three doubles. Refute on
+    NaN/Inf during valid play, unrelated motion or inconsistent scale.
+- H5
+  - Observation: `Entity_ExportedGetWorldTransform` wrapper `0x2362c30` reaches helper
+    `0x234c210`, which returns 60 bytes from `+0xc8..+0xdf`, `+0xe0..+0xff`, and dword `+0x100`. **Hypothesis:**
+    position plus orientation and a final region/flags word.
+  - Confidence: High for returned layout; low for final-word meaning.
+  - Live test: Compare all 60 bytes with H4 and H6 during walking, rotation,
+    teleport and a region boundary. Confirm transform semantics if position agrees, the middle values form a consistent
+    orientation, and the final word changes only with a reproducible state/region transition. Otherwise reject the
+    region/flags interpretation.
+- H6
+  - Observation: WorldNode position getter `0x1e0d260` copies 24 bytes at `+0x20`;
+    transform getter `0x1e0d2c0` copies `+0x20..+0x5b`. Orientation helper `0x1e04e30` reads nine float32 values at
+    `+0x38,+0x3c,+0x40,+0x44,+0x48,+0x4c,+0x50,+0x54,+0x58` and expands them into a 64-byte 4x4 matrix. **Hypothesis:**
+    3x3 orientation plus position.
+  - Confidence: High for widths/offsets; medium for matrix orientation.
+  - Live test: On a validated WorldNode, yaw exactly 90 degrees, then
+    pitch/roll and translate without rotating. Confirm if the nine values remain finite and orthonormal within measured
+    tolerance, rotation changes only the 3x3 portion, and translation agrees with H4/H5. Determine row/column order and
+    axes from the 90-degree cases; refute orthonormal rotation if those invariants fail.
+- H7
+  - Observation: Entity velocity implementation `0x234c180` returns 16 bytes through
+    object `+0xb0`, virtual slot `+0xc8`; fallback uses `+0xb8` and virtual slot `+0x130`. Angular wrapper `0x23628b0`
+    uses `+0xb0`, slot `+0xd8`, also returning 16 bytes. **Hypothesis:** linear/angular velocity vectors, possibly with
+    padding.
+  - Confidence: High for call paths; medium for vector semantics.
+  - Live test: After H4 establishes units and axes, sample position and both
+    16-byte results at a fixed game-thread cadence while stationary, walking and driving. Confirm linear velocity only
+    if it is near zero at rest and matches finite differences of position within measured timing error; confirm angular
+    velocity by a controlled 90-degree turn. Identify any padding by invariance. Refute on inconsistent scale, axes or
+    unrelated changes.
+- H8
+  - Observation: `HumanoidController_ExportedGetMove` at `0x350fd60` reads float32
+    `+0x14c` and `+0x150`. **Hypothesis:** two local move/input components, not world velocity.
+  - Confidence: High for float loads; low-medium for normalization/meaning.
+  - Live test: Record both values with neutral input, full deflection in four
+    directions, walking and sprinting. Confirm a normalized move vector if neutral is zero, full deflection stays within
+    [-1,1], directions are repeatable and magnitude responds to input rather than world speed. Any sustained
+    out-of-range or speed-proportional result refutes normalization; H7, not this field, must establish world velocity.
+- H9
+  - Observation: `AnimationManager_ExportedGetFloatAnimationVariable` at `0x2396fe0` uses
+    manager pointer `+0x58`, record stride 24, and float32 record `+0x20`. No bounds check is visible for caller index
+    EDX. **Hypothesis:** animation-variable records.
+  - Confidence: High for addressing; low for safe indices/lifetime.
+  - Live test: First recover the valid manager and index through the export's
+    own caller/metadata. Then read a known variable through the normal path during idle, walk and ragdoll. Confirm only
+    if the value stays finite and follows that named variable; refute if it is unrelated or index lifetime changes.
+    Never probe arbitrary indices: a crash or out-of-bounds read is not validation.
+- H10
+  - Observation: `VehicleEntity_sExportedIsDriving` implementation `0x2fa7450` uses dword
+    `+0x4cc`, dword `+0x63c`, pointer `+0x528`, type checks and a mode argument. **Hypothesis:** driving is a composite
+    state, not one boolean.
+  - Confidence: High for composite predicate; medium for field meanings.
+  - Live test: Capture all three fields and both mode results on foot,
+    entering, seated stationary, moving and exiting. Confirm the export if its output matches actual driving in every
+    state and mode; use the export rather than guessing a flag. Any mismatch refutes the field interpretation. A single
+    field changing is insufficient confirmation.
+- H11
+  - Observation: Baggage body `0x26e8652` reads global `0x7be79b0`, gates on
+    global-object dword `+0x14 <= 2`, then follows player(?) `+0x54d0`, pointer `+0x50`; later records compare dword
+    `+0xc8` with a requested ID. **Hypothesis:** cargo/baggage lookup state.
+  - Confidence: High for accessed offsets; low-medium for owner and ID semantics.
+  - Live test: With validated objects, observe adding, removing and rearranging
+    one known cargo item. Confirm only if the relevant record appears/disappears with that item and `+0xc8` consistently
+    equals its independently observed ID; refute on unrelated records or unstable IDs. Establish all pointer lifetimes
+    before dereferencing.
+- H12
+  - Observation: BB affection path reaches `0x27a2f10`: return dword `+0x7844`, except
+    byte `+0x7851 != 0` forces zero. **Hypothesis:** BB affection value plus suppression/reset state.
+  - Confidence: High for returned predicate; medium for affection semantics.
+  - Live test: During validated BB gameplay, record both fields through
+    soothing, crying and any affection gain/loss. Confirm if the dword tracks the independently displayed affection and
+    the byte explains forced-zero intervals; refute if displayed affection moves without this value or suppression
+    disagrees. Range and maximum remain unknown until measured.
+- H13
+  - Observation: Save-dialog getter `0x3634fe0` reads manager `+0x328` count and `+0x330`
+    pointer array; an entry with dword `+0xc` in 6..15 yields true. **Hypothesis:** save-data loading/request state
+    only.
+  - Confidence: High for predicate and narrow scope.
+  - Live test: Trigger menu save, save completion, load and an unrelated
+    level/streaming transition. Confirm the narrow predicate if it becomes true only for matching save-dialog operations
+    and entry states match 6..15. If ordinary world loading never changes it, reject it as a general loading gate rather
+    than treating that as failure of the narrow predicate.
+- H14
+  - Observation: Cutscene-sound getter `0x2dd37e0` reads global `0x7ae8700` and calls
+    another function when non-null. **Hypothesis:** cutscene audio state, not visual cutscene state.
+  - Confidence: High for audio-specific call path; low for visual gating.
+  - Live test: Compare it during gameplay, an audible cutscene, a muted
+    cutscene and cutscene exit. Confirm only that it tracks the observed audio condition. If muted/visual states
+    diverge, refute visual-cutscene use. Presence suppression needs a separate visual/loading observation.
 
 Rejected or insufficient leads:
 
@@ -279,12 +386,22 @@ The derived H1 fast path (`player = *(manager + 0x48 + 8*index)`, selection reco
 selection target minus 4: index, mode 1, kind 2, null pointer) yielded a coherent player for 657 samples after the owner
 pressed Continue; the manager global is null at the main menu. With the entity at `player + 0x70`:
 
-| Field | Decoding | Evidence |
-|---|---|---|
-| H4 position, `entity + 0xc8` | 3 x float64 (x, y, z), z up | stationary to the millimetre for 30 s; a straight walk of about 38 units at about 4 units/s; stationary again. The float32 alternative is nonsense. Units: consistent with metres (Decima convention, walking pace); not yet measured against a known distance. |
-| H5 rotation, `entity + 0xe0 .. + 0x103` | 3 x 3 float32, row-major; the 60-byte transform's final word is m22 (1.0 on flat ground) | unchanged while walking straight (about 172 degrees), a smooth rotation of about 81 degrees during the owner's quarter turn with the position unchanged; rows stay unit length and orthogonal to 0.001. |
-| Forward vector | row 2: (m10, m11, m12) | walking heading from the position track is -97.3 degrees; row 2 points at -97.5 degrees. Row 1 is the right vector. |
-| H3 local-human flags, `player + 0x78/+0x79` | `01 00` for the whole run | matches the game's own predicate for the local human. |
+- H4 position, `entity + 0xc8`
+  - Decoding: 3 x float64 (x, y, z), z up
+  - Evidence: stationary to the millimetre for 30 s; a straight walk of about 38 units at about 4 units/s; stationary
+    again. The float32 alternative is nonsense. Units: consistent with metres (Decima convention, walking pace); not yet
+    measured against a known distance.
+- H5 rotation, `entity + 0xe0 .. + 0x103`
+  - Decoding: 3 x 3 float32, row-major; the 60-byte transform's final word is m22 (1.0 on flat ground)
+  - Evidence: unchanged while walking straight (about 172 degrees), a smooth rotation of about 81 degrees during the
+    owner's quarter turn with the position unchanged; rows stay unit length and orthogonal to 0.001.
+- Forward vector
+  - Decoding: row 2: (m10, m11, m12)
+  - Evidence: walking heading from the position track is -97.3 degrees; row 2 points at -97.5 degrees. Row 1 is the
+    right vector.
+- H3 local-human flags, `player + 0x78/+0x79`
+  - Decoding: `01 00` for the whole run
+  - Evidence: matches the game's own predicate for the local human.
 
 Still UNVERIFIED: lifetime across reload and death, behaviour in vehicles, the slow selection path, and a world/region id
 (the transform has no extra word for it). H6 (WorldNode) is not needed for presence while H4/H5 hold.
@@ -353,7 +470,6 @@ GetResource -> CreateEntity(resource, pose) -> SetWorldTransform per received po
 Risks: Sam's resource may carry player-only components (camera, input, BB, cargo); an NPC porter resource avoids that
 but must be found. `PlayerGame_ExportedSwitchPlayerCharacter` (0x2642cf0) suggests character resources are swappable.
 
-
 ### Message pump and creator arguments
 
 **Evidence:** Static, 2026-11-02.
@@ -394,11 +510,19 @@ remain unknown. Do not drive an entity creator from either message API yet.
 
 The creator's arguments 6 and 7 now have stronger static names:
 
-| Argument | Evidence | Interpretation |
-|---|---|---|
-| 6 | Creator passes it to 0x235df30. Registered `Entity_ExportedSetInstigator` resolves to 0x2361d30 and tail-jumps to the same routine after checking existing fields. | Instigator, not an arbitrary attachment pointer. Exact pointee layout/lifetime unknown. |
-| 7 | Creator passes it to 0x235d5f0. Registered `Entity_ExportedSetAttackEvent` resolves to 0x2361c70 and tail-jumps there. | Attack event, not a parent pointer. Exact pointee layout/lifetime unknown. |
-| 8 | Export copies 16 bytes; helper 0x23c8130 reads signed tag byte +0, switches on tags 1/2/3, and loads a pointer at +8 in tags 1/2. Other tags return without those actions. | A tagged value; **the earlier UUID hypothesis is rejected**. Zero tag performs no branch action in this helper, but a safe complete spawn contract is not proven. |
+- 6
+  - Evidence: Creator passes it to 0x235df30. Registered `Entity_ExportedSetInstigator` resolves to 0x2361d30 and
+    tail-jumps to the same routine after checking existing fields.
+  - Interpretation: Instigator, not an arbitrary attachment pointer. Exact pointee layout/lifetime unknown.
+- 7
+  - Evidence: Creator passes it to 0x235d5f0. Registered `Entity_ExportedSetAttackEvent` resolves to 0x2361c70 and
+    tail-jumps there.
+  - Interpretation: Attack event, not a parent pointer. Exact pointee layout/lifetime unknown.
+- 8
+  - Evidence: Export copies 16 bytes; helper 0x23c8130 reads signed tag byte +0, switches on tags 1/2/3, and loads a
+    pointer at +8 in tags 1/2. Other tags return without those actions.
+  - Interpretation: A tagged value; **the earlier UUID hypothesis is rejected**. Zero tag performs no branch action in
+    this helper, but a safe complete spawn contract is not proven.
 
 The helper unconditionally reads the tag through argument 8: null is not an
 acceptable default pointer. Its type name and tags' complete semantics remain
@@ -411,7 +535,6 @@ Verification for this pass: pinned-file scanner and focused disassembly ran;
 10 synthetic scanner tests and the full repository `make test` passed (including
 28 core and 33 pose mutants plus the proxy protection oracles). No game launched,
 no live thread identity observed, and no actor created.
-
 
 ### Message-thread observation: menu, loading, movement and pause
 
@@ -466,7 +589,6 @@ Additional static caution: the resource helper at 0x1dde990 (used by
 operations (`lock xadd` at 0x1dde9cf) on one branch. Treat it as an engine call
 with side effects, not as a substitute for a guarded read from a worker thread.
 
-
 The run was stopped by recorded process identity. Both copies passed post-run
 source/copy verification; original saves were unchanged immediately and after a
 30-second settle check. Both copies received matching source-built proxy and mod
@@ -474,7 +596,6 @@ DLLs and fresh isolation/module/network probes before the run. The observer is
 opt-in and changes no mod wire identity. Windows scope and enforced-network gate
 mutants were also rejected by the fixture probe. These checks do not turn the
 candidate into a verified entity-mutation API.
-
 
 ### First guarded creator experiment: missing player controller
 
@@ -521,19 +642,22 @@ unchanged immediately and after a 30-second settle check; both copies passed
 post-run source verification (archive contents were not rehashed). These checks
 do not make the failed creator call safe.
 
-
 ### Player context supplies the missing controller before activation
 
 Static follow-up on the same pinned executable (no new engine calls):
 
-| RVA | Observed behavior |
-|---|---|
-| 2638880 | Player-specific entity assignment. When player+78 is true and +79 false, constructs DSPlayerController then attaches it to the target entity. |
-| 26388e2 / 26388e9 | Loads DSPlayerController metadata 4bb2770, calls generic component construction 22b4fc0 with R8=0 and a generated 16-byte identifier in R9. RDX comes from global 4e14178; its exact type is unknown. |
-| 26388ee–26388f4 | Passes the returned controller as RDX, target entity as RCX, to attachment thunk 2348210 -> 2348220. |
-| 26388ff | Calls base player assignment 23c7e50, which replaces player+70 at 23c7f21. Calling this with the local player would change its controlled entity. |
-| 37447e0 | Player/context creation helper: calls 2380920 to allocate/initialize a 0x1f0-byte creation context, writes player pointer at context+f8, related entity pointer at +98, and creation mode at +94. Calls 237dc10, then 2375ba0 to obtain the result. |
-| 2373720 | Context-driven creation: resource virtual+80 call at 23737aa, owner callback virtual+80 at 2373877 using context+f8, then component activation 234f3e0 at 23738b8, then world-manager virtual+18 at 2373905. |
+- 2638880: Player-specific entity assignment. When player+78 is true and +79 false, constructs DSPlayerController then
+  attaches it to the target entity.
+- 26388e2 / 26388e9: Loads DSPlayerController metadata 4bb2770, calls generic component construction 22b4fc0 with R8=0
+  and a generated 16-byte identifier in R9. RDX comes from global 4e14178; its exact type is unknown.
+- 26388ee–26388f4: Passes the returned controller as RDX, target entity as RCX, to attachment thunk 2348210 -> 2348220.
+- 26388ff: Calls base player assignment 23c7e50, which replaces player+70 at 23c7f21. Calling this with the local player
+  would change its controlled entity.
+- 37447e0: Player/context creation helper: calls 2380920 to allocate/initialize a 0x1f0-byte creation context, writes
+  player pointer at context+f8, related entity pointer at +98, and creation mode at +94. Calls 237dc10, then 2375ba0 to
+  obtain the result.
+- 2373720: Context-driven creation: resource virtual+80 call at 23737aa, owner callback virtual+80 at 2373877 using
+  context+f8, then component activation 234f3e0 at 23738b8, then world-manager virtual+18 at 2373905.
 
 This independently explains the ordering absent from generic export 2374400:
 the owner callback can attach the required controller **before** activation.
@@ -783,11 +907,11 @@ Script exports of `DSBaggage2Manager`, resolved with the `lea r8,[name]` / `lea 
 | Export | Thunk | Implementation | Reading |
 |---|---:|---:|---|
 | `CreateBaggage` | 2cd1450 | 2cd6b20 | ecx = cargo type id, rdx = 60-byte world transform; fills a request (mask 0x1fffff, kind 4) and queues it with 2c2a9c0 on the manager (global at 7bf4968) + 46d9f0. Creation is asynchronous and returns nothing. |
-| `CreateAndAddBaggageToPlayer` | 2cd1440 | | |
-| `DeleteBaggage` | 2cd1460 | | |
-| `ExtractBaggageInfo` | 2cd14d0 | (inline) | |
+| `CreateAndAddBaggageToPlayer` | 2cd1440 |  |  |
+| `DeleteBaggage` | 2cd1460 |  |  |
+| `ExtractBaggageInfo` | 2cd14d0 | (inline) |  |
 | `GetAllBaggages` | 2cd15a0 | 2cd74f0 | filter arguments (ecx id/mask 0x1fe000, r8b, r9b); builds a large list on the stack |
-| `GetBaggagesInRange` | 2cd15d0 | 2cd7ae0 | |
+| `GetBaggagesInRange` | 2cd15d0 | 2cd7ae0 |  |
 
 Live and read-only, early Episode 1: there are 264 `DSBaggage2Entity` objects, and 263 of them are a hidden,
 sleeping pool (flags 0x30040540). The one active entity is the cargo the porter carries. A cargo entity has the
@@ -934,13 +1058,30 @@ chain, the stack order, and the slot types seen for a back carry and a hand carr
 `mod/handover.h` (`group_handover`) takes a case out of the giver's load and makes it in the taker's. What it relies on,
 and how sure each piece is:
 
-| Step | Call | Evidence | Confidence |
-|---|---|---|---|
-| which case the giver holds | `carry::readCarried` (the carrier chain above: slot `+1` type 6/7 a hand, 1 the back; stack and level order) | the chain read live 2026-11-09 for the partner's cases; hand slots seen only through the lab `hand` command | medium (the stack order bottom-first is assumed) |
-| that it may go | record `+20` kind 7, `+b0` mission 0, `+21` location 2 | live 2026-11-07 (kind, location), 2026-11-14 (mission) | high |
-| out of the giver's load | `DeleteBaggage` (2cd6d40) with the record's index | live 2026-11-07 on a crate in the world (location 1); the queue loop (2c95540) takes location 1, 2 or 8, so a carried record (2) is accepted statically | medium: never run on a carried record; whether the carrier's slot and stack are emptied with it is unknown |
-| into the taker's load | `CreateAndAddBaggageToPlayer` (2cd6a60) with the item hash, `false` | live 2026-11-03: a record was added | low to medium: where the case lands (back, hand), the weight check and what a full load does are unknown; the mod waits 8 s for a new record of the item |
-| else at his feet | `CreateBaggage` (2cd6b20) with the hash and a transform | live since 2026-11-03 (shared cargo, test mode) | high |
+- which case the giver holds
+  - Call: `carry::readCarried` (the carrier chain above: slot `+1` type 6/7 a hand, 1 the back; stack and level order)
+  - Evidence: the chain read live 2026-11-09 for the partner's cases; hand slots seen only through the lab `hand`
+    command
+  - Confidence: medium (the stack order bottom-first is assumed)
+- that it may go
+  - Call: record `+20` kind 7, `+b0` mission 0, `+21` location 2
+  - Evidence: live 2026-11-07 (kind, location), 2026-11-14 (mission)
+  - Confidence: high
+- out of the giver's load
+  - Call: `DeleteBaggage` (2cd6d40) with the record's index
+  - Evidence: live 2026-11-07 on a crate in the world (location 1); the queue loop (2c95540) takes location 1, 2 or 8,
+    so a carried record (2) is accepted statically
+  - Confidence: medium: never run on a carried record; whether the carrier's slot and stack are emptied with it is
+    unknown
+- into the taker's load
+  - Call: `CreateAndAddBaggageToPlayer` (2cd6a60) with the item hash, `false`
+  - Evidence: live 2026-11-03: a record was added
+  - Confidence: low to medium: where the case lands (back, hand), the weight check and what a full load does are
+    unknown; the mod waits 8 s for a new record of the item
+- else at his feet
+  - Call: `CreateBaggage` (2cd6b20) with the hash and a transform
+  - Evidence: live since 2026-11-03 (shared cargo, test mode)
+  - Confidence: high
 
 Each is called on the game thread and checked by its signature first (`double.cpp`: `nativeCargoDelete`,
 `nativeCargoGive`, `nativeCargoCreate`). An order's case is never handed over (`mod/README.md`: its order is in the
@@ -1088,8 +1229,8 @@ at descriptor+0x40 after an `ffffffff 04` head.
 | `Spawnpoint` : `SpawnpointBase` : `ParentWorldNode` : `WorldNode` | `0x4b1dbc0` | 0x1b0 | `0x23cd210` / `0x23cd230` | `ObjectUUID` +8 (GGUUID), `Orientation` (WorldTransform, accessor: getter `0x1dfe580`, setter `0x1dfe5c0`), `SpawnSetup` +88, `EntityResource` +90, `FactsArePersistent` +b0, `AutoSpawn` +b1 |
 | `Entity` | `0x4afcdb0` | 0x330 | `0x2330720` / `0x2330780` | `Resource` +58 (the entity's EntityResource), `Model` +b8 |
 | `DSPlayerAKukanEntity` : `Entity` | `0x4bca020` | 0x7a0 | `0x26eeb20` / `0x26eeb40` | none of its own |
-| `EntityResource` | `0x4b02810` | | | |
-| `SpawnSetup` | `0x4ed4830` | | | |
+| `EntityResource` | `0x4b02810` |  |  |  |
+| `SpawnSetup` | `0x4ed4830` |  |  |  |
 
 The spawner's recipe, read-only reference (Nukem9/hzdr-gameplay-tweaks, `EntitySpawnerWindow.cpp`): build a
 `Spawnpoint` through its RTTI constructor, set `ObjectUUID` (fresh), `Orientation`, `SpawnSetup`, `FactsLifetime` 0
@@ -1135,7 +1276,6 @@ snapshot found no thread inside the creator, and the mod's loop thread was waiti
 faulted and the game's own structured exception handling resumed the main loop above the mod's frames. As with the
 local Sam's resource (2026-11-02), calling the creator directly does not give a second Sam. The remaining engine
 route is a registered `Spawnpoint`; until then the partner stays on the resident double.
-
 
 ## Structures
 
@@ -2195,7 +2335,6 @@ is set at load. A made body has the same graph component but is not dressed.
 look up a `PlayerOutfitComponent` (type 4e07de0) on the given entity and do nothing without one; the double and a
 made body have none, so these cannot dress them. Remaining candidate: the double's `NodeGraphComponent` script.
 
-
 ## Story progress and join-at-host research
 
 **Evidence:** Static only (2026-11-07).
@@ -2273,17 +2412,38 @@ script-export registrations, `.pdata` bounds and direct call/RIP references, as 
 
 Routes looked at, and why they were not chosen:
 
-| Route | Where | Reading |
-|---|---|---|
-| Fast travel (script) | `DSMissionLogicCommand_sFastTravel` -> 0x33c9a10 -> 0x341f760 | Takes one integer. Queues a request (type 8, the integer at +4) in a 32-entry queue of the game-flow manager at global 0x7c0d6c0. A destination id, not a position; ids for a host's arbitrary spot do not exist. Loading screen and facts (`Fact_FastTravelDisabled`, `IsUsingFastTravelFact`) belong to this path. |
-| Area change | `DSMissionLogicCommand_sChangeArea` -> 0x33cb320 | Same family; an area, not a position. |
-| Player PlaceOn (script) | `Player_ExportedPlaceOn` -> 0x18e9b10 | `ret`: a stub in retail. |
-| Spawn locator (debug) | `DSMissionLogicCommand_sDebugSetPlayerSpawnLocatorUUID` -> 0x18e9b10 | Stub. |
-| Sequence restore | `DSPlayerSystem_sExportedPop/PushWorldTransform` -> 0x26e9940 / 0x26e9a60 | Push saves the porter's transform into the player system (global 0x7be7980, +0x202c0, flag +0x206d0 bit 0); Pop needs a pushed transform and porter byte +0x678 == 0, then writes it raw (0x22dff80) and sends `MsgEntityTeleported` itself. Only returns to a saved spot. |
-| Movie and teleport | `GameMovie_ExportedPlayMovieAndTeleport` -> 0x362b550 | Queues a 60-byte transform behind a movie; needs a movie resource. |
-| FloatAndMovePlayer | `DSPlayerSystem_sExportedFloatAndMovePlayer` -> 0x26e8cd0 | Posts a message (vtable 0x3d6f5c8) with a 16-byte float vector and four floats to the dispatcher at 0x7bbb8c0; meaning unknown. |
-| Voidout return | `DSPlayerSystem_sExportedSetHighPrioReturnTransformAfterAnnihilationAttack` -> 0x26e7360 | Sets where a voidout returns the porter; needs a voidout. |
-| Raw transform | `Entity_ExportedSetWorldTransform` (0x2361ea0 -> 0x22dff80) | Writes the transform only; no teleport message, so no physics or mover reset. |
+- Fast travel (script)
+  - Where: `DSMissionLogicCommand_sFastTravel` -> 0x33c9a10 -> 0x341f760
+  - Reading: Takes one integer. Queues a request (type 8, the integer at +4) in a 32-entry queue of the game-flow
+    manager at global 0x7c0d6c0. A destination id, not a position; ids for a host's arbitrary spot do not exist. Loading
+    screen and facts (`Fact_FastTravelDisabled`, `IsUsingFastTravelFact`) belong to this path.
+- Area change
+  - Where: `DSMissionLogicCommand_sChangeArea` -> 0x33cb320
+  - Reading: Same family; an area, not a position.
+- Player PlaceOn (script)
+  - Where: `Player_ExportedPlaceOn` -> 0x18e9b10
+  - Reading: `ret`: a stub in retail.
+- Spawn locator (debug)
+  - Where: `DSMissionLogicCommand_sDebugSetPlayerSpawnLocatorUUID` -> 0x18e9b10
+  - Reading: Stub.
+- Sequence restore
+  - Where: `DSPlayerSystem_sExportedPop/PushWorldTransform` -> 0x26e9940 / 0x26e9a60
+  - Reading: Push saves the porter's transform into the player system (global 0x7be7980, +0x202c0, flag +0x206d0 bit 0);
+    Pop needs a pushed transform and porter byte +0x678 == 0, then writes it raw (0x22dff80) and sends
+    `MsgEntityTeleported` itself. Only returns to a saved spot.
+- Movie and teleport
+  - Where: `GameMovie_ExportedPlayMovieAndTeleport` -> 0x362b550
+  - Reading: Queues a 60-byte transform behind a movie; needs a movie resource.
+- FloatAndMovePlayer
+  - Where: `DSPlayerSystem_sExportedFloatAndMovePlayer` -> 0x26e8cd0
+  - Reading: Posts a message (vtable 0x3d6f5c8) with a 16-byte float vector and four floats to the dispatcher at
+    0x7bbb8c0; meaning unknown.
+- Voidout return
+  - Where: `DSPlayerSystem_sExportedSetHighPrioReturnTransformAfterAnnihilationAttack` -> 0x26e7360
+  - Reading: Sets where a voidout returns the porter; needs a voidout.
+- Raw transform
+  - Where: `Entity_ExportedSetWorldTransform` (0x2361ea0 -> 0x22dff80)
+  - Reading: Writes the transform only; no teleport message, so no physics or mover reset.
 
 **Chosen: PlayerGame's teleport virtual.** The world map's developer callbacks are a table at 0x4e7f0e0 (name,
 signature, function): `FastTravelToCrosshair` -> 0x3663ea0 -> 0x3668a10, `FastTravelToMarker` -> 0x3668b20.
@@ -2605,14 +2765,23 @@ the bounded pointer array and checks the exact table/getter pair.
 The following are observed machine operations; riding semantics still require
 the live action sequence below:
 
-| Location | Observation and inference |
-|---|---|
-| Component `+0x48` | Owner entity; `0x2dbbedc` uses it to read the porter's transform. Require it to equal the local porter. |
-| Component byte `+0x60`, bit 0 | Active predicate `0x29aa8c0`; `0x2dbbe90` compares that predicate with requested activation. `0x2dae6b0` checks/changes the owner's active mover at entity `+0xb0`, then updates the bit. Require active bit and `entity+0xb0 == component` to agree. |
-| Component `+0x318` | Pointer to seat/ride state. Activation `0x2dc2696` reads it and `state+0xa68`. Exact state class and how this pointer is assigned remain unknown. |
-| State `+0xa68` | Vehicle reference, stored as vehicle primary address **plus `0x20`**. `0x2dc26a3..0x2dc26e4` converts it to/from the primary address and stores the reference in component `+0xe0`. The provider requires both references to agree and subtracts `0x20` once. |
-| State dword `+0` | Helper/seat selector: `0x2dc2706`, dispatch `0x2dc2761..0x2dc279b`; also `0x2dc27b7` and `0x2dc27da`. Selector 0 chooses `HLP_Driver`; 1..4 choose `HLP_Enemy_3`, `HLP_Enemy`, `HLP_Enemy_4`, `HLP_Enemy_2` respectively (`0x2dc8520` and its string initialization). Reading: driver vs numbered passenger helpers; physical seat positions and local passenger support unknown. Other values stay unknown. |
-| Vehicle `+0xc8` / `+0xe0` | Inherited Entity world position (3 f64) / rotation (9 f32). The common entity factory itself copies the 60-byte world transform to these offsets at `0x23739b6..0x23739eb`. This is the vehicle transform, not the seated porter's transform or a bone. |
+- Component `+0x48`: Owner entity; `0x2dbbedc` uses it to read the porter's transform. Require it to equal the local
+  porter.
+- Component byte `+0x60`, bit 0: Active predicate `0x29aa8c0`; `0x2dbbe90` compares that predicate with requested
+  activation. `0x2dae6b0` checks/changes the owner's active mover at entity `+0xb0`, then updates the bit. Require
+  active bit and `entity+0xb0 == component` to agree.
+- Component `+0x318`: Pointer to seat/ride state. Activation `0x2dc2696` reads it and `state+0xa68`. Exact state class
+  and how this pointer is assigned remain unknown.
+- State `+0xa68`: Vehicle reference, stored as vehicle primary address **plus `0x20`**. `0x2dc26a3..0x2dc26e4` converts
+  it to/from the primary address and stores the reference in component `+0xe0`. The provider requires both references to
+  agree and subtracts `0x20` once.
+- State dword `+0`: Helper/seat selector: `0x2dc2706`, dispatch `0x2dc2761..0x2dc279b`; also `0x2dc27b7` and
+  `0x2dc27da`. Selector 0 chooses `HLP_Driver`; 1..4 choose `HLP_Enemy_3`, `HLP_Enemy`, `HLP_Enemy_4`, `HLP_Enemy_2`
+  respectively (`0x2dc8520` and its string initialization). Reading: driver vs numbered passenger helpers; physical seat
+  positions and local passenger support unknown. Other values stay unknown.
+- Vehicle `+0xc8` / `+0xe0`: Inherited Entity world position (3 f64) / rotation (9 f32). The common entity factory
+  itself copies the 60-byte world transform to these offsets at `0x23739b6..0x23739eb`. This is the vehicle transform,
+  not the seated porter's transform or a bone.
 
 The generic `Entity_ExportedIsMounted` is a different predicate: registration
 at `0x2332e31..0x2332e59` points at `0x2362cf0`, which calls `0x2381780`.
@@ -2661,12 +2830,15 @@ Vehicles have a `VehicleMover : PhysicsMover`, not the double's
 world. The mover constructor `0x2f5da60..0x2f5da99` starts this mode at 0.
 A further static trace identifies its transform-playback path:
 
-| Mover operation | Evidence |
-|---|---|
-| Set a target transform | `0x2f801b0..0x2f801f5`: takes mover in RCX and a 60-byte world transform in RDX, sets dword `+0x128 = 1`, copies position to `+0x130..+0x147` and rotation to `+0x148..+0x16b`. |
-| Update transform | Primary mover table slot `+0x130` points at `0x2f899d0`. Mode 0 tail-calls normal PhysicsMover path `0x23b7060`; mode 1 tail-calls `0x22e97f0(mover, mover+0x130)`; other modes, including 2, return without this update. |
-| Apply target to owner | `0x22e97f0..0x22e98ef`: compares the full pose with owner `*(mover+0x48)`, locks owner `+0x288`, writes position at `+0xc8` and rotation at `+0xe0`, marks owner flag bit 0, and unlocks. |
-| Existing native caller | `0x2fa5a1f..0x2fa5a2d` loads `vehicle+0xb0`, passes `vehicle+0x8f8` as the transform, and calls `0x2f801b0`. This independently connects the setter to the vehicle's active mover, not an assumed component offset. |
+- Set a target transform: `0x2f801b0..0x2f801f5`: takes mover in RCX and a 60-byte world transform in RDX, sets dword
+  `+0x128 = 1`, copies position to `+0x130..+0x147` and rotation to `+0x148..+0x16b`.
+- Update transform: Primary mover table slot `+0x130` points at `0x2f899d0`. Mode 0 tail-calls normal PhysicsMover path
+  `0x23b7060`; mode 1 tail-calls `0x22e97f0(mover, mover+0x130)`; other modes, including 2, return without this update.
+- Apply target to owner: `0x22e97f0..0x22e98ef`: compares the full pose with owner `*(mover+0x48)`, locks owner
+  `+0x288`, writes position at `+0xc8` and rotation at `+0xe0`, marks owner flag bit 0, and unlocks.
+- Existing native caller: `0x2fa5a1f..0x2fa5a2d` loads `vehicle+0xb0`, passes `vehicle+0x8f8` as the transform, and
+  calls `0x2f801b0`. This independently connects the setter to the vehicle's active mover, not an assumed component
+  offset.
 
 **Inference:** mode 1 supplies a candidate for parking at a fixed world pose
 or playing back successive partner transforms, analogous to the own body's
@@ -2715,7 +2887,6 @@ briefly be unavailable; sustained refusal or a mismatch with the observed
 vehicle refutes the candidate. Repeat for a truck and passenger seat; resource
 variants, reload/death, despawn/address reuse and scene changes need separate
 validation. No such live experiment ran for this provider.
-
 
 ## Map markers
 
@@ -3045,10 +3216,13 @@ The pooled creator’s `0x08004000` mask has concrete effects:
 
 | Flag | Observed effect |
 |---|---|
-| `0x08000000` | `0x2f731c1–0x2f731ce` skips vehicle setup ending at `0x2f7359d`. That setup includes body/model access and vehicle construction calls. **Inference:** suppresses vehicle physics setup. |
+| `0x08000000` | `0x2f731c1–0x2f731ce` skips vehicle setup ending at `0x2f7359d`. |
 | `0x08000000` | `0x2fa4b90–0x2fa4bab` skips code that automatically selects mover modes 0/1 and overwrites the target transform. |
 | `0x4000` | `0x2f750dd–0x2f750e7` skips automatic construction/attachment of `QueryTriggersComponent`, descriptor `0x4af99d0`, at `0x2f75121–0x2f7512c`. |
 | `0x4000` | `0x2f68a9a–0x2f68aa7` skips another creation path using resource `+0x1e0`, reflected as WheelHologram. |
+
+- **`0x08000000`**: That setup includes body/model access and vehicle construction calls. **Inference:** suppresses
+  vehicle physics setup.
 
 **Inference:** preserving these flags, avoiding ordinary GameActor/list registration, and using paired pooled removal is the strongest identified candidate for a display-only partner vehicle.
 
@@ -6945,7 +7119,6 @@ no game run. Confidence as above: **high** for loads, stores, branches and table
    leaving it lying: try those too.)
 6. Find a `findQpidObjects` with `ro` in a trace, and the reserve-upload address (`otgc://gateway_reserve_upload/...`)
    if a path is uploaded.
-
 
 ### Wasted cargo
 

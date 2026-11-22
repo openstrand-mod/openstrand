@@ -55,7 +55,11 @@ feature's design document.
 | `discovery_hz` | integer 1..20 | 10 | Discovery sampling rate | [doc](features/presence.md#read-only-live-discovery) |
 | `discovery_max_mib` | integer 1..64 | 32 | Discovery log size cap | [doc](features/presence.md#read-only-live-discovery) |
 | `discovery_animation_slots` | integer 0..32 | 0 | Animation slots the discovery log records | [doc](features/presence.md#read-only-live-discovery) |
-| `discovery_player_rva`, `discovery_worldnode_rva`, `discovery_controller_rva`, `discovery_animation_rva`, `discovery_vehicle_rva`, `discovery_bb_rva`, `discovery_velocity_rva`, `discovery_angular_velocity_rva` | integer | absent | Root RVAs for the discovery worker | [doc](features/presence.md#read-only-live-discovery) |
+| `discovery_*_rva` (eight keys, below) | integer | absent | Root RVAs for the discovery worker | [doc](features/presence.md#read-only-live-discovery) |
+
+The eight discovery RVA keys: `discovery_player_rva`, `discovery_worldnode_rva`, `discovery_controller_rva`,
+`discovery_animation_rva`, `discovery_vehicle_rva`, `discovery_bb_rva`, `discovery_velocity_rva`,
+`discovery_angular_velocity_rva`.
 
 ### In-game pages, keys and tools
 
@@ -422,47 +426,138 @@ config names the server instead:
  "online_server":"http://100.90.1.2:49100/w305419896/auth/ds","discovery_sha256":"<the pinned hash>"}
 ```
 
-| Key | Rule |
-|---|---|
-| `peer` | absent: this is what makes it a group config. With `peer` everything is as before |
-| `server` | required without `peer`: the server's numeric unicast IPv4 address (`127.0.0.1` for the player who runs it). Also allowed beside `peer`, for a partner and a server on a third PC |
-| `relay`, `online_server` | their address must be loopback, the partner's (`peer`) or exactly `server`; anything else is refused when the config is read |
-| `session` | the group's number: every player of a group has the same one (each pair's core session is derived from it and the two ids) |
-| `player_id` | this player's number on the relay, 1 to 999999999999999 (the parser takes integers of at most 15 digits). It must be stable and say nothing about the player: the launcher makes it once from 49 random bits and keeps it in its settings; it is never the Steam id. On a server that takes player keys it is the number made from the player's key ([Identity](server-api.md#identity-keys-and-request-signing)). The relay refuses a second game with an id that is in use |
-| `relay_key` | the group's key, the one the server was started with; on a server that takes player keys, this player's relay token, which the launcher takes from the server just before the game starts (the same field, at most 32 letters and digits) |
-| `online_server` (group) | `http://SERVER:PORT/KEY/auth/ds`; on a server that takes player keys `http://SERVER:PORT/KEY/t/TICKET/auth/ds`, with the sign-in ticket the launcher took (good for 30 minutes until the game signs in). The mod passes the address on as it is |
-| `strand_notices`, `strand_token` | with `online_server`: lines in the game's info log about this player's builds on the server, read with the notice token the launcher took ([Strand notices](features/strand-notices.md)); the launcher writes both |
-| `build_received` | with `online_server`: other players' structures that server hands the game are built at once, without the game's range, placement and area checks ([Received structures built](features/strand-server-client.md#received-structures-built)); off by default; the launcher writes it in group play from its setting (on unless the player turns it off); live: served bridges are built straight from the answer; received rain shelters were still removed before the area check was skipped (2026-11-17, not run since) |
-| `build_social` | with `build_received` and `game_thread`: the structures built at once carry their builder's name and the server's like count, and the game reads its like history every 3 s, so likes others give reach the builder at once ([Builder names and likes on received structures](features/live-build.md#builder-names-and-likes-on-received-structures)); off by default; the launcher writes it whenever it writes `build_received` on; not run in a game |
-| `offer_strand` | with `online_server` and `strand_token`: the structures this player's save already holds are offered to that server through the game's own upload, one at a time, while the server says his older strand may be ([Offering your existing strand](features/strand-server-client.md#offering-your-existing-strand)); off by default; the launcher writes it on in group play with `strand_token`, so the player's `offer_old` on that server decides; live: all 26 own structures of an Episode 3 save offered in about 3 minutes |
-| `help_page` | hold F1: the co-op keys on the game's common telop ([The F1 page](features/help-page.md)). The launcher turns it on |
-| `chat` | Y: text chat through the server ([Text chat](features/chat.md#text-chat)); requires `online_server` and `strand_token`. The launcher turns it on with the notice token |
-| `quick_chat` | hold X: quick-chat wheel of eight fixed lines ([Quick chat in group play](features/chat.md#quick-chat-in-group-play); Y is taken by text chat); requires `chat`. Off by default; the launcher writes it beside `chat` when the player set `quick_chat=1` in `launcher.ini` |
-| `server_info` | P: the server, who is online and its rules on the game's common dialogue ([The server page](features/server-page.md#the-server-page)). The launcher turns it on |
-| `player_map` | the other players on the game's map ([Players on the map](features/player-map.md#players-on-the-map)); requires `online_server`, `strand_token`, the game provider and `game_thread`. The launcher turns it on with the notice token |
-| `group_markers` | the pins each player puts on his map shown on the others' maps ([Map markers shared](features/map-markers.md)); requires `online_server`, `strand_token`, the game provider, `game_thread` and no `peer`. Off by default; the launcher does not write it yet |
-| `server_world` | the server's id: only that server's structures stand in the world ([A world that is the server's](features/server-world.md)); requires `online_server`, `strand_token`, the game provider and `game_thread`. The launcher sets it from the server's rule `world` |
-| `test_mode` | the launcher writes `{}` when the server's rules say `test_mode` on ([Test mode](features/test-mode.md)): material crates on U; blood, stamina and battery kept full, switched with F3 |
-| `relay_mode` | `"pairs"` (default) or `"broadcast"`: how other players travel through the relay ([Other players](features/others.md)); requires `relay`. Every player of a group uses the same mode: the server never puts players of different modes near each other |
-| `show_others` | `"everyone"` (default), `"friends"` or `"nobody"`: who of the players near this player the server shows him (broadcast only, sent in every HELLO; [How many players one player sees](server-api.md#near-cap-selection-and-viewer-choice)). The server's own record of his choice, set from the launcher, comes first; `friends` needs a server with player keys. Requires `relay_mode` `"broadcast"`. A server from before this refuses a HELLO with anything but everyone |
-| `group_pings` | B pings where this porter stands, L likes the nearest other player within 25 m, through the broadcast relay ([Pings and likes in group play](features/pings.md)); requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`. Off by default; the launcher does not write it yet |
-| `group_signals`, `group_shout` | the players near who are down, caught by BTs or calling out, told in the info log by name, and their blood and stamina on their tags; with `group_shout` a call within 80 m voiced on the caller's body ([Signals of the players near in group play](features/signals.md)); `group_signals` has the rule of `group_pings`, `group_shout` needs it. Off by default; the launcher does not write them yet |
-| `group_handover`, `handover_key` | H hands the cargo this porter holds to the nearest other player within 4 m, and takes what one offers him, the server deciding each step ([Handing cargo over in group play](features/cargo-handover.md#handing-cargo-over-in-group-play)); requires `relay_mode` `"broadcast"`, `others`, `online_server`, `strand_token`, `game_thread` and `puppet_probe`. `handover_key`: another virtual-key code than H (not another co-op key). Off by default; the launcher does not write it yet |
-| `group_load` | The hand-over key next to another player's truck, bike or floating carrier loads the cargo held onto it, in its owner's game ([Loading cargo onto another player's vehicle](features/cargo-handover.md#loading-cargo-onto-another-players-vehicle)); requires `group_handover` and `others_vehicles` or `others_carts`. Off by default; the launcher does not write it |
-| `group_rescue` | N gives a downed or caught player within 3 m a quarter of this porter's maximum blood, through the broadcast relay ([Blood for a downed or caught player](features/rescue.md#blood-for-a-downed-or-caught-player)); requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`. Off by default; the launcher does not write it yet |
-| `group_bosses` | story bosses fought together in group play ([Story bosses together](features/story-bosses.md#story-bosses-together)): players near each other in the same `BossBattle` share one authoritative boss health bar over the broadcast relay's fight channel (kinds 110–114), with nearest-player ownership, hand-off, and safe refusal for unrecognised boss types; requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`, and no `peer`. Off by default; the launcher does not write it yet |
-| `group_boss_replays` | with `group_bosses`: a private-room Boss Battle replay (fact 12) is shared as a story boss too, so a BT boss (whale, titan) can be fought together on demand, without a save at that point of the story ("Story bosses together", "Boss Battle replays as story bosses"). With `group_replays` on as well, that feature still shares the start but leaves the boss's life to `group_bosses`. Off by default; for tests and later for players |
-| `group_boss_higgs`, `group_boss_cliff` | experimental human story boss health, separately enabled per kind; require `group_bosses`. Both **false by default**, pending live verification. Higgs covers `HiggsFistfight`, `M650Beach` and a bare `BossBattle` with Higgs's own actor up (the Boss Battle replay 290 sets no arena flag); Cliff covers `MemoriesOfCliff`, `WW1` and a bare `BossBattle` with Cliff's own actor up (replays 293 and 294 set no arena flag; 292 sets `WW1`). No stagger reader yet |
-| `group_boss_higgs_unit_rva`, `group_boss_cliff_unit_rva` | exact actor-unit vtable RVAs for the respective human boss, as unsigned decimal JSON numbers (aligned to 8 bytes, at most 32 bits); 0 = unknown, refuse. Higgs defaults to `65190008` (`0x3e2b878`, `DSHiggsGameActorUnit`, measured live in the Boss Battle replay 290); Cliff defaults to `65185968` (`0x3e2a8b0`, `DSCliffGameActorUnit`, measured live in the Boss Battle replays 292-294). Never use an arbitrary nearby NPC's unit |
-| `group_ziplines` | a zipline network across players: the links between this world's ziplines checked against the game's own rule and repaired, this player's zipline levels said to the server ([Zipline networks across players](features/ziplines.md)); requires `build_received`, `strand_token`, `game_thread` and `puppet_probe`, and no `peer`. Off by default; the launcher does not write it yet |
-| `gestures` | NumPad 1-5 play one of the game's in-game gestures on this porter, carried to the others by the mirrored animation controls ([Gestures](features/gestures.md)); requires `game_thread`, `puppet_probe` and `partner_animation`. Off by default; the launcher does not write it yet |
-| `parked_vehicles` | the vehicles this player leaves are told to the server, the others' stand here as real vehicles of the game, the first to get in has one ([Vehicles left for the others](features/vehicles.md#vehicles-left-for-the-others)); requires `online_server`, `strand_token`, `game_thread` and `puppet_probe`. Off by default; the launcher does not write it yet |
-| `group_together` | a standard order this porter completes with other players near is said to the server, which credits them with likes; each game tells its own credits in the info log ([Deliveries made together in group play](features/deliveries-together.md)); requires `relay_mode` `"broadcast"`, `others`, `game_thread`, `puppet_probe`, `online_server` and `strand_token`, no `peer`. Off by default; the launcher writes it in group play with the notice token |
-| `group_roster` | hold O for the players on this server (near and far, distance, direction, state) and, while it is held, ] and [ to watch one ([The player list in group play](features/roster.md)); the rule of `group_pings`. Off by default; the launcher does not write it yet |
-| `spectate` | watch another nearby player's delivery through a camera the mod pushes on the game's camera stack (free-follow write on the porter's camera as fallback), local keyboard/mouse held back, Esc to return ([Watching another player](features/spectate.md)); requires `others`, `relay`, `game_thread` and `puppet_probe`, and no `peer`. Off by default; the launcher does not write it yet |
-| `others_death_pose` | smooth collapse-and-respawn transition for downed other players in group play ([Death animation for other players](features/death-animation.md)); requires `puppet_probe`, `others`, and no `peer`. Off by default; the launcher does not write it yet |
-| `slot` | still required (0..15), but no port is bound from it |
-| refused without `peer` | `role` other than `none`, `peer_slot`, `bind`, `partner` other than `off`, `join_at_host` and every `share_*` setting that is on: they need the partner and would silently do nothing |
+- `peer`: absent: this is what makes it a group config. With `peer` everything is as before
+- `server`: required without `peer`: the server's numeric unicast IPv4 address (`127.0.0.1` for the player who runs it).
+  Also allowed beside `peer`, for a partner and a server on a third PC
+- `relay`, `online_server`: their address must be loopback, the partner's (`peer`) or exactly `server`; anything else is
+  refused when the config is read
+- `session`: the group's number: every player of a group has the same one (each pair's core session is derived from it
+  and the two ids)
+- `player_id`: this player's number on the relay, 1 to 999999999999999 (the parser takes integers of at most 15 digits).
+  It must be stable and say nothing about the player: the launcher makes it once from 49 random bits and keeps it in its
+  settings; it is never the Steam id. On a server that takes player keys it is the number made from the player's key
+  ([Identity](server-api.md#identity-keys-and-request-signing)). The relay refuses a second game with an id that is in
+  use
+- `relay_key`: the group's key, the one the server was started with; on a server that takes player keys, this player's
+  relay token, which the launcher takes from the server just before the game starts (the same field, at most 32 letters
+  and digits)
+- `online_server` (group): `http://SERVER:PORT/KEY/auth/ds`; on a server that takes player keys
+  `http://SERVER:PORT/KEY/t/TICKET/auth/ds`, with the sign-in ticket the launcher took (good for 30 minutes until the
+  game signs in). The mod passes the address on as it is
+- `strand_notices`, `strand_token`: with `online_server`: lines in the game's info log about this player's builds on the
+  server, read with the notice token the launcher took ([Strand notices](features/strand-notices.md)); the launcher
+  writes both
+- `build_received`: with `online_server`: other players' structures that server hands the game are built at once,
+  without the game's range, placement and area checks ([Received structures
+  built](features/strand-server-client.md#received-structures-built)); off by default; the launcher writes it in group
+  play from its setting (on unless the player turns it off); live: served bridges are built straight from the answer;
+  received rain shelters were still removed before the area check was skipped (2026-11-17, not run since)
+- `build_social`: with `build_received` and `game_thread`: the structures built at once carry their builder's name and
+  the server's like count, and the game reads its like history every 3 s, so likes others give reach the builder at once
+  ([Builder names and likes on received
+  structures](features/live-build.md#builder-names-and-likes-on-received-structures)); off by default; the launcher
+  writes it whenever it writes `build_received` on; not run in a game
+- `offer_strand`: with `online_server` and `strand_token`: the structures this player's save already holds are offered
+  to that server through the game's own upload, one at a time, while the server says his older strand may be ([Offering
+  your existing strand](features/strand-server-client.md#offering-your-existing-strand)); off by default; the launcher
+  writes it on in group play with `strand_token`, so the player's `offer_old` on that server decides; live: all 26 own
+  structures of an Episode 3 save offered in about 3 minutes
+- `help_page`: hold F1: the co-op keys on the game's common telop ([The F1 page](features/help-page.md)). The launcher
+  turns it on
+- `chat`: Y: text chat through the server ([Text chat](features/chat.md#text-chat)); requires `online_server` and
+  `strand_token`. The launcher turns it on with the notice token
+- `quick_chat`: hold X: quick-chat wheel of eight fixed lines ([Quick chat in group
+  play](features/chat.md#quick-chat-in-group-play); Y is taken by text chat); requires `chat`. Off by default; the
+  launcher writes it beside `chat` when the player set `quick_chat=1` in `launcher.ini`
+- `server_info`: P: the server, who is online and its rules on the game's common dialogue ([The server
+  page](features/server-page.md#the-server-page)). The launcher turns it on
+- `player_map`: the other players on the game's map ([Players on the map](features/player-map.md#players-on-the-map));
+  requires `online_server`, `strand_token`, the game provider and `game_thread`. The launcher turns it on with the
+  notice token
+- `group_markers`: the pins each player puts on his map shown on the others' maps ([Map markers
+  shared](features/map-markers.md)); requires `online_server`, `strand_token`, the game provider, `game_thread` and no
+  `peer`. Off by default; the launcher does not write it yet
+- `server_world`: the server's id: only that server's structures stand in the world ([A world that is the
+  server's](features/server-world.md)); requires `online_server`, `strand_token`, the game provider and `game_thread`.
+  The launcher sets it from the server's rule `world`
+- `test_mode`: the launcher writes `{}` when the server's rules say `test_mode` on ([Test mode](features/test-mode.md)):
+  material crates on U; blood, stamina and battery kept full, switched with F3
+- `relay_mode`: `"pairs"` (default) or `"broadcast"`: how other players travel through the relay ([Other
+  players](features/others.md)); requires `relay`. Every player of a group uses the same mode: the server never puts
+  players of different modes near each other
+- `show_others`: `"everyone"` (default), `"friends"` or `"nobody"`: who of the players near this player the server shows
+  him (broadcast only, sent in every HELLO; [How many players one player
+  sees](server-api.md#near-cap-selection-and-viewer-choice)). The server's own record of his choice, set from the
+  launcher, comes first; `friends` needs a server with player keys. Requires `relay_mode` `"broadcast"`. A server from
+  before this refuses a HELLO with anything but everyone
+- `group_pings`: B pings where this porter stands, L likes the nearest other player within 25 m, through the broadcast
+  relay ([Pings and likes in group play](features/pings.md)); requires `relay_mode` `"broadcast"`, `others`,
+  `game_thread` and `puppet_probe`. Off by default; the launcher does not write it yet
+- `group_signals`, `group_shout`: the players near who are down, caught by BTs or calling out, told in the info log by
+  name, and their blood and stamina on their tags; with `group_shout` a call within 80 m voiced on the caller's body
+  ([Signals of the players near in group play](features/signals.md)); `group_signals` has the rule of `group_pings`,
+  `group_shout` needs it. Off by default; the launcher does not write them yet
+- `group_handover`, `handover_key`: H hands the cargo this porter holds to the nearest other player within 4 m, and
+  takes what one offers him, the server deciding each step ([Handing cargo over in group
+  play](features/cargo-handover.md#handing-cargo-over-in-group-play)); requires `relay_mode` `"broadcast"`, `others`,
+  `online_server`, `strand_token`, `game_thread` and `puppet_probe`. `handover_key`: another virtual-key code than H
+  (not another co-op key). Off by default; the launcher does not write it yet
+- `group_load`: The hand-over key next to another player's truck, bike or floating carrier loads the cargo held onto it,
+  in its owner's game ([Loading cargo onto another player's
+  vehicle](features/cargo-handover.md#loading-cargo-onto-another-players-vehicle)); requires `group_handover` and
+  `others_vehicles` or `others_carts`. Off by default; the launcher does not write it
+- `group_rescue`: N gives a downed or caught player within 3 m a quarter of this porter's maximum blood, through the
+  broadcast relay ([Blood for a downed or caught player](features/rescue.md#blood-for-a-downed-or-caught-player));
+  requires `relay_mode` `"broadcast"`, `others`, `game_thread` and `puppet_probe`. Off by default; the launcher does not
+  write it yet
+- `group_bosses`: story bosses fought together in group play ([Story bosses
+  together](features/story-bosses.md#story-bosses-together)): players near each other in the same `BossBattle` share one
+  authoritative boss health bar over the broadcast relay's fight channel (kinds 110–114), with nearest-player ownership,
+  hand-off, and safe refusal for unrecognised boss types; requires `relay_mode` `"broadcast"`, `others`, `game_thread`
+  and `puppet_probe`, and no `peer`. Off by default; the launcher does not write it yet
+- `group_boss_replays`: with `group_bosses`: a private-room Boss Battle replay (fact 12) is shared as a story boss too,
+  so a BT boss (whale, titan) can be fought together on demand, without a save at that point of the story ("Story bosses
+  together", "Boss Battle replays as story bosses"). With `group_replays` on as well, that feature still shares the
+  start but leaves the boss's life to `group_bosses`. Off by default; for tests and later for players
+- `group_boss_higgs`, `group_boss_cliff`: experimental human story boss health, separately enabled per kind; require
+  `group_bosses`. Both **false by default**, pending live verification. Higgs covers `HiggsFistfight`, `M650Beach` and a
+  bare `BossBattle` with Higgs's own actor up (the Boss Battle replay 290 sets no arena flag); Cliff covers
+  `MemoriesOfCliff`, `WW1` and a bare `BossBattle` with Cliff's own actor up (replays 293 and 294 set no arena flag; 292
+  sets `WW1`). No stagger reader yet
+- `group_boss_higgs_unit_rva`, `group_boss_cliff_unit_rva`: exact actor-unit vtable RVAs for the respective human boss,
+  as unsigned decimal JSON numbers (aligned to 8 bytes, at most 32 bits); 0 = unknown, refuse. Higgs defaults to
+  `65190008` (`0x3e2b878`, `DSHiggsGameActorUnit`, measured live in the Boss Battle replay 290); Cliff defaults to
+  `65185968` (`0x3e2a8b0`, `DSCliffGameActorUnit`, measured live in the Boss Battle replays 292-294). Never use an
+  arbitrary nearby NPC's unit
+- `group_ziplines`: a zipline network across players: the links between this world's ziplines checked against the game's
+  own rule and repaired, this player's zipline levels said to the server ([Zipline networks across
+  players](features/ziplines.md)); requires `build_received`, `strand_token`, `game_thread` and `puppet_probe`, and no
+  `peer`. Off by default; the launcher does not write it yet
+- `gestures`: NumPad 1-5 play one of the game's in-game gestures on this porter, carried to the others by the mirrored
+  animation controls ([Gestures](features/gestures.md)); requires `game_thread`, `puppet_probe` and `partner_animation`.
+  Off by default; the launcher does not write it yet
+- `parked_vehicles`: the vehicles this player leaves are told to the server, the others' stand here as real vehicles of
+  the game, the first to get in has one ([Vehicles left for the
+  others](features/vehicles.md#vehicles-left-for-the-others)); requires `online_server`, `strand_token`, `game_thread`
+  and `puppet_probe`. Off by default; the launcher does not write it yet
+- `group_together`: a standard order this porter completes with other players near is said to the server, which credits
+  them with likes; each game tells its own credits in the info log ([Deliveries made together in group
+  play](features/deliveries-together.md)); requires `relay_mode` `"broadcast"`, `others`, `game_thread`, `puppet_probe`,
+  `online_server` and `strand_token`, no `peer`. Off by default; the launcher writes it in group play with the notice
+  token
+- `group_roster`: hold O for the players on this server (near and far, distance, direction, state) and, while it is
+  held, ] and [ to watch one ([The player list in group play](features/roster.md)); the rule of `group_pings`. Off by
+  default; the launcher does not write it yet
+- `spectate`: watch another nearby player's delivery through a camera the mod pushes on the game's camera stack
+  (free-follow write on the porter's camera as fallback), local keyboard/mouse held back, Esc to return ([Watching
+  another player](features/spectate.md)); requires `others`, `relay`, `game_thread` and `puppet_probe`, and no `peer`.
+  Off by default; the launcher does not write it yet
+- `others_death_pose`: smooth collapse-and-respawn transition for downed other players in group play ([Death animation
+  for other players](features/death-animation.md)); requires `puppet_probe`, `others`, and no `peer`. Off by default;
+  the launcher does not write it yet
+- `slot`: still required (0..15), but no port is bound from it
+- refused without `peer`: `role` other than `none`, `peer_slot`, `bind`, `partner` other than `off`, `join_at_host` and
+  every `share_*` setting that is on: they need the partner and would silently do nothing
 
 What the mod does differently: the direct socket is never opened (the log says `NET no partner (group play): the
 direct socket is not opened`), and nothing the two-player core asks to send leaves the process. Other players come

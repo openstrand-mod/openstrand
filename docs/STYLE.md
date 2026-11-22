@@ -2,8 +2,8 @@
 
 The standard every document in this repository follows, and the plan for reorganising the existing documents. For
 contributors and for anyone writing or reviewing documentation. [README.md](../README.md),
-[STATUS.md](../STATUS.md), [ROADMAP.md](ROADMAP.md), [GLOSSARY.md](GLOSSARY.md) and [TESTERS.md](TESTERS.md) are
-written to it and serve as examples.
+[STATUS.md](../STATUS.md), [ROADMAP.md](ROADMAP.md), [GLOSSARY.md](GLOSSARY.md) and
+[players/testers.md](players/testers.md) are written to it and serve as examples.
 
 - [Core rule: no filler](#core-rule-no-filler)
 - [Audiences](#audiences)
@@ -36,7 +36,7 @@ Every document is written for one of four audiences, and says which in its first
 
 | Audience | Needs | Examples |
 |---|---|---|
-| Players | What it does, how to install and use it, what to do when it fails | README, TESTERS, players guides |
+| Players | What it does, how to install and use it, what to do when it fails | README, players guides |
 | Server hosts | How to run, configure and administer a server | hosting guides, deploy/vps |
 | Contributors | How to build, test and change the code; project rules | AGENTS.md, building and testing guides |
 | Engineering reference | Exact formats, protocols, configuration keys, game research | core/CORE.md, mod/game_offsets.md, reference docs |
@@ -187,7 +187,7 @@ docs/
     jobs.md              When jobs are built: the job board, convoys, races
     troubleshooting.md   Known issues, bug reports, diagnostics, other programs in the game
     privacy.md
-    testers.md           The closed alpha (today docs/TESTERS.md)
+    testers.md           The closed alpha
   hosting/               Server hosts
     group-server.md      Hosting from the launcher
     rented-server.md     A Linux server
@@ -218,43 +218,67 @@ mod/game_offsets.md      Game research (stays in place; see below)
 
 ### Per-file mapping
 
-| Existing document | Goes to |
-|---|---|
-| README.md "Keys in the game", "Install, update and uninstall", "Test saves", "Known issues", "Reporting a bug", "Privacy" | `docs/players/*` (README keeps a short quick start and links) |
-| README.md "Hosting a server", "Building from source" | `docs/hosting/group-server.md`, `docs/contributing/building.md` |
-| docs/TESTERS.md | `docs/players/testers.md` |
-| docs/RELEASE-NOTES-v*.md | `docs/releases/v*.md`; a summary line per release in CHANGELOG.md |
-| docs/ROUTES.md | player part to `docs/players/route-challenges.md`; DSR1/DST1 to `docs/reference/formats.md`; server part to `docs/reference/features/route-challenges.md` |
-| docs/COLLECTIONS.md | player part to `docs/players/collections.md`; DSK1 to `docs/reference/formats.md`; "Live" section to VERIFICATION.md |
-| docs/debug-menu.md | `docs/reference/debug-menu.md`; its "Tests" results to VERIFICATION.md |
-| docs/FAST-TIMERS.md | `docs/reference/fast-timers.md` |
-| Jobs design (on the jobs branch) | `docs/reference/features/jobs.md`; player part to `docs/players/jobs.md` |
-| mod/README.md: opening (Design A skeleton), "Config, paths and identity" | `docs/contributing/architecture.md`; `docs/reference/configuration.md` |
-| mod/README.md: "Hot reload", "Reproduce in the sandbox", "Ordered Windows verifier commands", "Live test commands", `coop-swarm`, `coop-partner`, "Many bodies" | `docs/contributing/testing.md` |
-| mod/README.md: "Pose exchange", "Timing design", "Read-only live discovery", "Puppet call-point research", "Experimental game-thread dispatch", "Read-only actor resource discovery", "Still unknown" | `docs/reference/features/presence.md`; dated results to VERIFICATION.md |
-| mod/README.md: each group-play feature section ("Test mode" to "Photo mode with others") | one file each in `docs/reference/features/`, merged with the matching world/README.md section; player use to `docs/players/playing-together.md`; status words in headings dropped, live results to VERIFICATION.md |
-| mod/README.md: two-player sections ("Shared MULEs, BTs, orders and roads", "Delivery rewards", "Story within a session", `partner_*` sections, "Session progress and join-at-host", "Shared time, rain and environment") | `docs/reference/features/two-player-link.md` (legacy) |
-| mod/README.md: "A private online server" | `docs/reference/features/strand-server-client.md` |
-| world/README.md: "Run" | `docs/hosting/group-server.md` and `docs/hosting/rented-server.md` |
-| world/README.md: "What it speaks", "The relay" | `docs/reference/server-api.md` |
-| world/README.md: "Server policy", "Identity", "Which objects a game is handed" | `docs/hosting/server-rules.md` (what a host sets); exact behaviour to `docs/reference/server-api.md` |
-| world/README.md: "Linked servers" | `docs/hosting/openstrand-link.md`; protocol to `docs/reference/server-api.md` |
-| world/README.md: "Session diagnostics", "Player statistics", "Rankings", "Live web dashboard" | `docs/hosting/administration.md` |
-| world/README.md: feature sections (roads, lost and wasted cargo, footpaths, contracts, ziplines, voice, travel, colours) | the matching `docs/reference/features/*.md` |
-| world/README.md: "Tests", "Not done" | `docs/contributing/testing.md`; open items to ROADMAP.md or VERIFICATION.md "Open checks" |
-| mod/game_offsets.md | stays in place (about 240 source comments cite it and its section titles). Add a contents list and a one-line summary per section; move dated live-run narratives to VERIFICATION.md; keep addresses, layouts and method |
-| core/CORE.md | `docs/reference/wire-protocol.md`; "Tests, mutants and next live steps" to `docs/contributing/testing.md` |
-| launcher/README.md: "Play", "A group on one server", "Challenges", "Diagnostics for a bug report", "Setup", "Steam and data" | player steps to `docs/players/*`; implementation to `docs/reference/launcher.md` |
-| launcher/README.md: "Shared world", "Game-free checks", "LIVE CHECK", "Remaining standard work", "Session diagnostics" | `docs/reference/launcher.md`; live results to VERIFICATION.md; open work to ROADMAP.md |
-| launcher/VOICE.md | `docs/reference/voice.md`; "Verification and live acceptance" to VERIFICATION.md |
-| redirect/README.md | `docs/reference/proxy.md`; "Live evidence (Steam build 13300582)" to VERIFICATION.md; "Known gaps" to STATUS.md known gaps |
-| install/README.md | `docs/reference/installer.md`; "Release" to `docs/reference/release.md`; player steps to `docs/players/install.md` |
-| dist/README.md | `docs/reference/installer.md` (diagnostics exporter section) |
-| tools/README.md | `docs/reference/release.md` and `docs/players/troubleshooting.md` (reading diagnostics) |
-| common/README.md | `docs/reference/proxy.md` ("Logs") |
-| deploy/vps/README.md | `docs/hosting/rented-server.md`; "Safety review" stays with it; "Not verified" to VERIFICATION.md |
-| vendor/*/README.md, launcher/vendor/README.md | stay (third-party notices) |
-| AGENTS.md | stays; contributor rules in `docs/contributing/` link to it |
+Each item: the existing document, then where it goes.
+
+- README.md "Keys in the game", "Install, update and uninstall", "Test saves", "Known issues", "Reporting a bug",
+  "Privacy" -> `docs/players/*` (README keeps a short quick start and links)
+- README.md "Hosting a server", "Building from source" -> `docs/hosting/group-server.md`,
+  `docs/contributing/building.md`
+- docs/TESTERS.md -> `docs/players/testers.md`
+- docs/RELEASE-NOTES-v*.md -> `docs/releases/v*.md`; a summary line per release in CHANGELOG.md
+- docs/ROUTES.md -> player part to `docs/players/route-challenges.md`; DSR1/DST1 to `docs/reference/formats.md`; server
+  part to `docs/reference/features/route-challenges.md`
+- docs/COLLECTIONS.md -> player part to `docs/players/collections.md`; DSK1 to `docs/reference/formats.md`; "Live"
+  section to VERIFICATION.md
+- docs/debug-menu.md -> `docs/reference/debug-menu.md`; its "Tests" results to VERIFICATION.md
+- docs/FAST-TIMERS.md -> `docs/reference/fast-timers.md`
+- Jobs design (on the jobs branch) -> `docs/reference/features/jobs.md`; player part to `docs/players/jobs.md`
+- mod/README.md: opening (Design A skeleton), "Config, paths and identity" -> `docs/contributing/architecture.md`;
+  `docs/reference/configuration.md`
+- mod/README.md: "Hot reload", "Reproduce in the sandbox", "Ordered Windows verifier commands", "Live test commands",
+  `coop-swarm`, `coop-partner`, "Many bodies" -> `docs/contributing/testing.md`
+- mod/README.md: "Pose exchange", "Timing design", "Read-only live discovery", "Puppet call-point research",
+  "Experimental game-thread dispatch", "Read-only actor resource discovery", "Still unknown" ->
+  `docs/reference/features/presence.md`; dated results to VERIFICATION.md
+- mod/README.md: each group-play feature section ("Test mode" to "Photo mode with others") -> one file each in
+  `docs/reference/features/`, merged with the matching world/README.md section; player use to
+  `docs/players/playing-together.md`; status words in headings dropped, live results to VERIFICATION.md
+- mod/README.md: two-player sections ("Shared MULEs, BTs, orders and roads", "Delivery rewards", "Story within a
+  session", `partner_*` sections, "Session progress and join-at-host", "Shared time, rain and environment") ->
+  `docs/reference/features/two-player-link.md` (legacy)
+- mod/README.md: "A private online server" -> `docs/reference/features/strand-server-client.md`
+- world/README.md: "Run" -> `docs/hosting/group-server.md` and `docs/hosting/rented-server.md`
+- world/README.md: "What it speaks", "The relay" -> `docs/reference/server-api.md`
+- world/README.md: "Server policy", "Identity", "Which objects a game is handed" -> `docs/hosting/server-rules.md` (what
+  a host sets); exact behaviour to `docs/reference/server-api.md`
+- world/README.md: "Linked servers" -> `docs/hosting/openstrand-link.md`; protocol to `docs/reference/server-api.md`
+- world/README.md: "Session diagnostics", "Player statistics", "Rankings", "Live web dashboard" ->
+  `docs/hosting/administration.md`
+- world/README.md: feature sections (roads, lost and wasted cargo, footpaths, contracts, ziplines, voice, travel,
+  colours) -> the matching `docs/reference/features/*.md`
+- world/README.md: "Tests", "Not done" -> `docs/contributing/testing.md`; open items to ROADMAP.md or VERIFICATION.md
+  "Open checks"
+- mod/game_offsets.md -> stays in place (about 240 source comments cite it and its section titles). Add a contents list
+  and a one-line summary per section; move dated live-run narratives to VERIFICATION.md; keep addresses, layouts and
+  method
+- core/CORE.md -> `docs/reference/wire-protocol.md`; "Tests, mutants and next live steps" to
+  `docs/contributing/testing.md`
+- launcher/README.md: "Play", "A group on one server", "Challenges", "Diagnostics for a bug report", "Setup", "Steam and
+  data" -> player steps to `docs/players/*`; implementation to `docs/reference/launcher.md`
+- launcher/README.md: "Shared world", "Game-free checks", "LIVE CHECK", "Remaining standard work", "Session diagnostics"
+  -> `docs/reference/launcher.md`; live results to VERIFICATION.md; open work to ROADMAP.md
+- launcher/VOICE.md -> `docs/reference/voice.md`; "Verification and live acceptance" to VERIFICATION.md
+- redirect/README.md -> `docs/reference/proxy.md`; "Live evidence (Steam build 13300582)" to VERIFICATION.md; "Known
+  gaps" to STATUS.md known gaps
+- install/README.md -> `docs/reference/installer.md`; "Release" to `docs/reference/release.md`; player steps to
+  `docs/players/install.md`
+- dist/README.md -> `docs/reference/installer.md` (diagnostics exporter section)
+- tools/README.md -> `docs/reference/release.md` and `docs/players/troubleshooting.md` (reading diagnostics)
+- common/README.md -> `docs/reference/proxy.md` ("Logs")
+- deploy/vps/README.md -> `docs/hosting/rented-server.md`; "Safety review" stays with it; "Not verified" to
+  VERIFICATION.md
+- vendor/*/README.md, launcher/vendor/README.md -> stay (third-party notices)
+- AGENTS.md -> stays; contributor rules in `docs/contributing/` link to it
 
 ### Rules for stage 2
 

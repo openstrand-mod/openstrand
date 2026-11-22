@@ -2,7 +2,7 @@
 
 How to mark a bug in the game, export a diagnostics bundle and inspect its contents. For players and testers. Known
 issues for the current alpha are listed in [README.md](../../README.md#known-issues) and
-[Testing OpenStrand](../TESTERS.md); engineering details of the exporter and reader are in
+[Testing OpenStrand](testers.md); engineering details of the exporter and reader are in
 [Installer and diagnostics exporter](../reference/installer.md#diagnostics-exporter) and
 [Release packaging and tools](../reference/release.md#diagnostics-reader).
 
@@ -51,6 +51,6 @@ Full reader options and limits are in [Release packaging and tools](../reference
 
 ## Other programs in the game
 
-Overlays, capture tools (such as Discord's) and antivirus software that inject DLLs into `ds.exe` are recorded in the
-proxy's audit log and held to OpenStrand's file and network limits. They no longer close the game, though an overlay
+Overlays, capture tools and antivirus software that inject DLLs into `ds.exe` are recorded in the proxy's audit log
+and held to OpenStrand's file and network limits. They no longer close the game, though an overlay
 may not work fully. If the game misbehaves with one running, test without it and mention it in your bug report.

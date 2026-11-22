@@ -224,15 +224,63 @@ Central definitions live in [`world/fast_timers.h`](../../world/fast_timers.h) (
 Fast-timers mode does not touch timers inside `ds.exe`. Live checks that rely on the game's own online managers still
 wait on these intervals (offsets for supported build 13300582 from [`mod/game_offsets.md`](../../mod/game_offsets.md)):
 
-| Feature / gateway call | Game timer | Reference | Early trigger (not active in fast-timers) |
-|---|---|---|---|
-| Shared lockers and lost cargo (`findMissions` / `getOrderedMissions`) | `600 s` (`0x927c0` ms at `M+0x448`, or `DSNetworkParam::MissionsUpdateIntervalMsec +0x74` × 1000) | `mod/game_offsets.md:6627,6729,6766` | Game function `0x347d110(holder, 1, 0)` (called on facility arrival at `0x3350577`; requires a valid current place from `0x2f496f0([0x7bfdff0])`, signed-in byte `M+0x46c`, and no pending find at `M+0x298`). Without a hook or command, leaving and re-entering the facility or loading a save triggers it. |
-| Auto-pavers / roads (`getHighwayResources` / `devoteHighwayResources`) | `300 s` (`0x493e0` ms, or `[0x34ba180()+0xc4]` s) | `mod/game_offsets.md:6428` | Connecting a new area asks immediately for that area's pavers; in code, resetting the highway manager's timer or invoking its request sender on the game thread (not wrapped). `group_roads` (`mod/roadshare.h`) applies server-known paver contributions directly without waiting for `getHighwayResources`. |
-| Footpaths (`findQpidObjects` for `ro`) | `300 s` (`R+0x3620` against clock `0x2f30fd0` in idle tick `0x349f5d0`), plus moving to a new nearest construction (`R+0x3618`) | `mod/game_offsets.md:7677-7690` | Triggered early by `group_footpaths` (`mod/groupfootpaths.h`): setting `R+0x3611` (`AskAgainAt`) to `1` while `R+0x3038 == 0` makes the next idle tick ask immediately. Fast-timers shrinks the mod cooldown from `60 s` to `2 s` and the server/mod poll from `10 s` to `200 ms`. |
-| Footpaths removal (`deleteRoads`) | `30 s` after the first road id is queued (`R+0x35b8`, state 9, sender `0x34a3ca3`) | `mod/game_offsets.md:7712` | No early trigger wrapped; would require zeroing/expiring `R+0x35b8` on the game thread. |
-| Like history and pending likes (`getLikeHistory` / `sendLike`) | `DSNetworkParam +0xd8` × 1000 at `0x2e1b839` (~60 s after sign-in) | `mod/game_offsets.md:7755` | Already shortened to `3000 ms` when `build_social` (`mod/structure_social.cpp`) is enabled; fast-timers does not alter this game patch. |
-| Strand contracts (`setStrand` / `getRelationships`) | `DSNetworkParam +0x50` (`StrandUpdateIntervalSec` × 1000 at `0x34a9b75`) and `+0x54` (`StrandSendIntervalSec`) in manager update `0x34a9a50` | `mod/game_offsets.md:8378-8381` | Expiring the strand manager's next-update timer or invoking its request sender on the game thread when idle (not wrapped). Opening or modifying a contract in the Bridge Links menu sends `setStrand` immediately. |
-| Rankings (`getRankingSchedules`, `putRankingRecords`, `updateRankingRecords`, `getPlayerRankingRecords`, `getLatestRank`) | `300 s` (`0x493e0` ms) in online ranking manager update `0x349db10` (manager size `0x470`, ctor `0x349cc40`) | `mod/game_offsets.md:8398-8399` | Calling the ranking manager's senders (`0x349d620` schedules, `0x349de20` put, `0x349d410` player records, `0x349d220` latest rank) or expiring its timer on the game thread (unverified, not wrapped). |
-| Area structures and signs (`findQpidObjects`) | Sent only on area load / area change (no periodic timer) | `mod/game_offsets.md:5637` | Bypassed by `build_received` (`mod/livebuild.h` polling `/coop/built`) and `group_signs` (`mod/groupsigns.h` polling `/coop/signs`), which fast-timers shrinks from `3 s` + `1 s` step to `200 ms` + `200 ms`. |
-| Wasted cargo (`getWastedBaggages`) | Sent on save load / area entry; periodic interval unknown | `mod/game_offsets.md:6696` | Reloading or entering the area triggers a fresh request; no periodic trigger wrapped. |
-| Unuploaded structure `createObject` retry | ~40 s while porter is within 15 m | [VERIFICATION.md](../VERIFICATION.md#offering-the-existing-strand-to-our-server) | Bypassed by `offer_strand` (`0x2c9ed40` / `0x3484f80`), whose settle/rescan timers fast-timers shrinks from `20 s`/`60 s` to `1 s`/`2 s`. |
+- Shared lockers and lost cargo (`findMissions` / `getOrderedMissions`)
+  - Game timer: `600 s` (`0x927c0` ms at `M+0x448`, or `DSNetworkParam::MissionsUpdateIntervalMsec +0x74` × 1000)
+  - Reference: `mod/game_offsets.md:6627,6729,6766`
+  - Early trigger (not active in fast-timers): Game function `0x347d110(holder, 1, 0)` (called on facility arrival at
+    `0x3350577`; requires a valid current place from `0x2f496f0([0x7bfdff0])`, signed-in byte `M+0x46c`, and no pending
+    find at `M+0x298`). Without a hook or command, leaving and re-entering the facility or loading a save triggers it.
+- Auto-pavers / roads (`getHighwayResources` / `devoteHighwayResources`)
+  - Game timer: `300 s` (`0x493e0` ms, or `[0x34ba180()+0xc4]` s)
+  - Reference: `mod/game_offsets.md:6428`
+  - Early trigger (not active in fast-timers): Connecting a new area asks immediately for that area's pavers; in code,
+    resetting the highway manager's timer or invoking its request sender on the game thread (not wrapped). `group_roads`
+    (`mod/roadshare.h`) applies server-known paver contributions directly without waiting for `getHighwayResources`.
+- Footpaths (`findQpidObjects` for `ro`)
+  - Game timer: `300 s` (`R+0x3620` against clock `0x2f30fd0` in idle tick `0x349f5d0`), plus moving to a new nearest
+    construction (`R+0x3618`)
+  - Reference: `mod/game_offsets.md:7677-7690`
+  - Early trigger (not active in fast-timers): Triggered early by `group_footpaths` (`mod/groupfootpaths.h`): setting
+    `R+0x3611` (`AskAgainAt`) to `1` while `R+0x3038 == 0` makes the next idle tick ask immediately. Fast-timers shrinks
+    the mod cooldown from `60 s` to `2 s` and the server/mod poll from `10 s` to `200 ms`.
+- Footpaths removal (`deleteRoads`)
+  - Game timer: `30 s` after the first road id is queued (`R+0x35b8`, state 9, sender `0x34a3ca3`)
+  - Reference: `mod/game_offsets.md:7712`
+  - Early trigger (not active in fast-timers): No early trigger wrapped; would require zeroing/expiring `R+0x35b8` on
+    the game thread.
+- Like history and pending likes (`getLikeHistory` / `sendLike`)
+  - Game timer: `DSNetworkParam +0xd8` × 1000 at `0x2e1b839` (~60 s after sign-in)
+  - Reference: `mod/game_offsets.md:7755`
+  - Early trigger (not active in fast-timers): Already shortened to `3000 ms` when `build_social`
+    (`mod/structure_social.cpp`) is enabled; fast-timers does not alter this game patch.
+- Strand contracts (`setStrand` / `getRelationships`)
+  - Game timer: `DSNetworkParam +0x50` (`StrandUpdateIntervalSec` × 1000 at `0x34a9b75`) and `+0x54`
+    (`StrandSendIntervalSec`) in manager update `0x34a9a50`
+  - Reference: `mod/game_offsets.md:8378-8381`
+  - Early trigger (not active in fast-timers): Expiring the strand manager's next-update timer or invoking its request
+    sender on the game thread when idle (not wrapped). Opening or modifying a contract in the Bridge Links menu sends
+    `setStrand` immediately.
+- Rankings (`getRankingSchedules`, `putRankingRecords`, `updateRankingRecords`, `getPlayerRankingRecords`,
+  `getLatestRank`)
+  - Game timer: `300 s` (`0x493e0` ms) in online ranking manager update `0x349db10` (manager size `0x470`, ctor
+    `0x349cc40`)
+  - Reference: `mod/game_offsets.md:8398-8399`
+  - Early trigger (not active in fast-timers): Calling the ranking manager's senders (`0x349d620` schedules, `0x349de20`
+    put, `0x349d410` player records, `0x349d220` latest rank) or expiring its timer on the game thread (unverified, not
+    wrapped).
+- Area structures and signs (`findQpidObjects`)
+  - Game timer: Sent only on area load / area change (no periodic timer)
+  - Reference: `mod/game_offsets.md:5637`
+  - Early trigger (not active in fast-timers): Bypassed by `build_received` (`mod/livebuild.h` polling `/coop/built`)
+    and `group_signs` (`mod/groupsigns.h` polling `/coop/signs`), which fast-timers shrinks from `3 s` + `1 s` step to
+    `200 ms` + `200 ms`.
+- Wasted cargo (`getWastedBaggages`)
+  - Game timer: Sent on save load / area entry; periodic interval unknown
+  - Reference: `mod/game_offsets.md:6696`
+  - Early trigger (not active in fast-timers): Reloading or entering the area triggers a fresh request; no periodic
+    trigger wrapped.
+- Unuploaded structure `createObject` retry
+  - Game timer: ~40 s while porter is within 15 m
+  - Reference: [VERIFICATION.md](../VERIFICATION.md#offering-the-existing-strand-to-our-server)
+  - Early trigger (not active in fast-timers): Bypassed by `offer_strand` (`0x2c9ed40` / `0x3484f80`), whose
+    settle/rescan timers fast-timers shrinks from `20 s`/`60 s` to `1 s`/`2 s`.

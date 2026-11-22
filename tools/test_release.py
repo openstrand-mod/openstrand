@@ -73,6 +73,7 @@ def main():
             assert (good / f).is_file(), 'release output ' + f
         publish = (good / ('PUBLISH-%s.txt' % VERSION)).read_text()
         assert 'gh release create %s' % VERSION in publish and '--prerelease' in publish, 'the publish note holds the gh command'
+        assert '--notes-file docs/releases/%s.md' % VERSION in publish, 'the publish note names the release notes in docs/releases'
         assert not (good / ('work-' + VERSION)).exists(), 'no work folder left'
 
         def variant(label):

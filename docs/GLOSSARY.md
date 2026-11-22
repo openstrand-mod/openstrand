@@ -406,7 +406,7 @@ default. **U** drops a set of material crates behind the porter (one set every 5
 ground), and blood and stamina stay full. An [OpenStrand server](#openstrand-server)'s policy setting `test_mode` puts every game
 on that server in test mode (the rules before joining say so); for solo and two-player games it is the player's own
 Settings choice. Not the same as the test saves ([saves](#saves)) or a test [copy](#copy). *Where:* `mod/testmode.h`,
-[Server policy](hosting/server-rules.md). See `docs/TESTERS.md`.
+[Server policy](hosting/server-rules.md). See `docs/players/testers.md`.
 
 <a id="tick"></a>**Tick**: one round of the mod's work, on the [game thread](#game-thread) (at most 20 a second) or on
 the network worker. In [broadcast mode](#broadcast) a game sends one update per tick.

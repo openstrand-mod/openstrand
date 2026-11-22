@@ -50,14 +50,15 @@ until the game signs in, so always start the game from the launcher.
 After hosting or joining a group server, **Play** shows **My strand on this server** for the server you last used in
 this launcher session:
 
-- **Offer selected** / **Offer all:** releases structures waiting for your answer (or held structures once rules allow
-  them).
-- **Withdraw selected** / **Withdraw all:** removes structures from sharing according to the server's withdrawal rule
-  (remnant or removed for everyone). Your local save is never changed.
+- **Offer selected** / **Offer all:** sends what waits for your answer on (shared, or to the owner's review). What the
+  rules hold is shared only once they allow it; otherwise the server says why and nothing changes.
+- **Withdraw selected** / **Withdraw all:** asks first, then removes structures from sharing according to the server's
+  withdrawal rule (a remnant nobody owns, or removed for everyone). The server never touches your save.
 - **My choices for this server:** changes your sharing choices for that server.
-- **Who I see:** chooses which nearby players the relay shows you (everyone up to the server cap, friends only, nobody,
-  or the game's setting) and manages your friend list on that server using each friend's 16-character short key (shown
-  in the same window). Friends require a server with player keys.
+- **Who I see:** chooses which nearby players the relay shows you (everyone up to the server cap, friends first, then
+  the nearest; friends only; nobody, while the others still see you; or the game's setting) and manages your friend list
+  on that server using each friend's 16-character short key (shown in the same window). Friends require a server with
+  player keys.
 - **Refresh:** reloads your list from the server.
 
 Structures brought in across an OpenStrand link from another server are not listed here.
@@ -117,10 +118,12 @@ Settings save immediately when changed:
 
 - **Group server / Rules of a new group world:** switch hosting to an OpenStrand server and choose the preset for a new
   world.
-- **Build other players' structures when they arrive (group servers):** on by default (`build_received`). Builds
-  received bridges and shelters immediately instead of waiting for game distance/area checks; structures can overlap
-  existing world objects (the server keeps objects of one kind at least 20 m apart). Turn off to use the game's normal
-  placement rules.
+- **Build other players' structures when they arrive (group servers):** on by default (`build_received`). Bridges and
+  rain shelters the server hands your game are built at once; otherwise the game holds another player's bridge back
+  until you are 1 km away and takes received rain shelters down. They skip the game's spacing and area checks, so one
+  may overlap something in your world or stand where the game keeps other players' structures out; the server only
+  keeps the objects of one kind in one answer 20 m apart. With it on, those structures also show their builder's name
+  and likes. Turn it off to keep the game's own rules.
 - **New group-play features (not yet tested in a real game):** off by default (`new_group_features`). Enables in-game
   signals, shouts, blood rescue (**N**), cargo handover (**H**), lost-cargo notices, structure materials and signs for
   your own game in group play.
@@ -137,7 +140,8 @@ Settings save immediately when changed:
 
 When started from an extracted release zip (`coop-mod.json`, `avrt.dll` and `redirect-data\mod\mod.dll` beside
 `deathstranding-coop.exe`), the launcher offers to install, update or repair OpenStrand into your Steam game folder
-and `%LOCALAPPDATA%\DeathStrandingCoop\`. It never overwrites another mod's `avrt.dll`.
+and `%LOCALAPPDATA%\DeathStrandingCoop\`. It never replaces another mod's `avrt.dll`, or one changed since it was
+installed.
 
 To remove OpenStrand from the game folder while keeping your co-op saves and settings, open **About** and choose
 **Remove co-op from the game**, or run `DeathStrandingCoop-Setup.exe` and choose **Uninstall**.

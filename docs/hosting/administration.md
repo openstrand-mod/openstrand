@@ -16,9 +16,15 @@ Choose the method that matches how the server runs:
 
 | Situation | Method |
 |---|---|
-| Running on the host PC via the launcher | Launcher **Server owner** window (sends signed `/coop/owner/*` calls using the host's `player.key`). |
-| Running on a remote Linux server | `coop-world call --key owner.key --port PORT [--prefix SECRET] GET\|POST CALL [BODY]` over SSH (or `deploy/vps/admin.sh`). |
-| Stopped server (local or remote) | Direct CLI commands on `world.json`: `policy`, `player-set`, `offer`, `review`, `withdraw`, `players`, `remove-player`, `export`, `import`, `origins`, `forget`. |
+| Running on the host PC via the launcher | Launcher **Server owner** window |
+| Running on a remote Linux server | `coop-world call` over SSH, or `deploy/vps/admin.sh` |
+| Stopped server (local or remote) | `coop-world` commands on `world.json` |
+
+- **Server owner window:** sends signed `/coop/owner/*` calls with the host's `player.key`.
+- **`coop-world call`:** `coop-world call --key owner.key --port PORT [--prefix SECRET] GET|POST CALL [BODY]`, run on
+  the server itself; it calls the server on 127.0.0.1 only.
+- **Commands on a stopped world:** `policy`, `player-set`, `offer`, `review`, `withdraw`, `players`, `remove-player`,
+  `export`, `import`, `origins`, `forget`.
 
 Never run offline CLI commands on `world.json` while a `coop-world` process has the file open: the running server
 rewrites `world.json` after every change and will overwrite offline edits.

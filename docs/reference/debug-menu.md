@@ -65,26 +65,72 @@ The other two action types also reuse existing paths:
 
 Each command line has the form `VERB ARGS STAMP` (packed integers where a verb accepts one number).
 
-| File | Verbs | In menu |
-|---|---|---|
-| `puppet.double` | `peer` (partner; in group play, nearest other player 2 m to their right), `echo`, `echoown`, `lead`, `off`, `still`, `crowd N` (`0..200`), `own<hex mask>` (research) | Players: all except `still` and `own`. |
-| `puppet.ride` | `on`, `off`, `park`, `rider`, `lead K` (`1..3`), `goto X Y Z`, `place X Y Z H`, `seat R F U`, `passenger on HELPER [parent]` / `off`, `tag on/off/all/near`, `stack N`, `stack auto/off`, `stack at ...`, `stack across ...`, `voice N`, `pulse`, `vitals`, `notice`, `continue` | Players, Movement, Vehicles, Server; excludes `seat`, `passenger`, `stack at/across`, `voice`, `pulse` (research). |
-| `puppet.cargo` | `create ID`, `give ID`, `delete`, `list M`, `hand 6/7`, `part N`, `stream 1/2/3`, `gear 1/2`, `upgrade 0/ID`, `supply 0/2000000+ID*10+M/3000000+ID`, `voidout 0/N/1000+N`, `paver 0/ID*10+K/1000000+ID`, `gazer 1/2`, `catcher 0/1/4/100+N`, `storybosshit 100+N`, `catcherend R`, `cart N`, `cartmove N`, `cartlink 0/1/2`, `cartdel ID`, `rain S`, `unitlose`, `unit`, `loadinfo`, `loadsave`, `loadmake`, `rewards 0/1`, `reward_add`, `order N/+1e9/+2e9`, `mule 0..3`, `muleat N`, `mulemove CM`, `mulegoal N`, `mulegoto CM`, `unbuild MASK`, `request CODE`, `construct TYPE`, `replay N`, `replaylog 0/1`, `privateroom 0/1`, `replaycode CODE(+256)`, `bosslife 0/1`, `reptrace 0/1`, `perfrate`, `perfshadow`, `perfhide`, `perffar`, `perfminlod`, `perfpbd`, `tocart` | Cargo, Vehicles, Enemies, Bosses, Structures, World, Diagnostics; excludes `give`, `delete`, `part`, `storybosshit`, `stream`, `gear`, `cartdel`, `loadsave`, `loadmake`, `tocart`, `perfshadow`, `perfminlod`, `perfpbd`, `voidout 1000+N` (research or two-step tests). |
-| `puppet.story` | `save 1`, `state 0`, `key 1`, `watch S`, `load TYPE*100+SLOT` | World. |
-| `puppet.gear` | `on`, `off` | Players. |
-| `puppet.marker` | `on`, `off`, `ping`, `key VK` | Group features: all except `key`. |
-| `puppet.help` | `at PIVOT X Y`, `show`, `hide` | Diagnostics uses **F1** press instead. |
-| `puppet.chat` | `open`, `type WORD`, `enter`, `esc` | Group features: `open`. |
-| `puppet.spectate` | `spectate ID`, `spectate stop`, `stop`, `orbit DX DY` | Players: `stop` only (selecting a relay ID needs a picker). |
-| `puppet.map` | `kind N`, `hudkind N`, `hudicon N/off`, `hudicons`, `hudnames N`, `clear`, `ring METRES COUNT` | Group features, Diagnostics. |
-| `puppet.pins` | `kind N`, `place X Y Z GROUP POINT`, `remove GROUP` | Not in menu (map pins test). |
-| `puppet.roster` | `at PIVOT X Y` | Not in menu (layout). |
-| `puppet.ui` | `on`, `off`, `state`, `dump` | Diagnostics. |
-| `puppet.vehicle` | `read`, `watch`, `off` | Vehicles. |
-| `puppet.environment` | `read` | World. |
-| `puppet.zipline` | `links` | Structures. |
-| `puppet.body`, `puppet.spawn` | Research bodies (one experiment each; `create` froze the mod live) | Never in menu; file-only. |
-| `pad.script` | Scripted pad, keyboard and mouse | Never in menu; drive the menu via `puppet.menu`. |
+- `puppet.double`
+  - Verbs: `peer` (partner; in group play, nearest other player 2 m to their right), `echo`, `echoown`, `lead`, `off`,
+    `still`, `crowd N` (`0..200`), `own<hex mask>` (research)
+  - In menu: Players: all except `still` and `own`.
+- `puppet.ride`
+  - Verbs: `on`, `off`, `park`, `rider`, `lead K` (`1..3`), `goto X Y Z`, `place X Y Z H`, `seat R F U`, `passenger on
+    HELPER [parent]` / `off`, `tag on/off/all/near`, `stack N`, `stack auto/off`, `stack at ...`, `stack across ...`,
+    `voice N`, `pulse`, `vitals`, `notice`, `continue`
+  - In menu: Players, Movement, Vehicles, Server; excludes `seat`, `passenger`, `stack at/across`, `voice`, `pulse`
+    (research).
+- `puppet.cargo`
+  - Verbs: `create ID`, `give ID`, `delete`, `list M`, `hand 6/7`, `part N`, `stream 1/2/3`, `gear 1/2`, `upgrade 0/ID`,
+    `supply 0/2000000+ID*10+M/3000000+ID`, `voidout 0/N/1000+N`, `paver 0/ID*10+K/1000000+ID`, `gazer 1/2`, `catcher
+    0/1/4/100+N`, `storybosshit 100+N`, `catcherend R`, `cart N`, `cartmove N`, `cartlink 0/1/2`, `cartdel ID`, `rain
+    S`, `unitlose`, `unit`, `loadinfo`, `loadsave`, `loadmake`, `rewards 0/1`, `reward_add`, `order N/+1e9/+2e9`, `mule
+    0..3`, `muleat N`, `mulemove CM`, `mulegoal N`, `mulegoto CM`, `unbuild MASK`, `request CODE`, `construct TYPE`,
+    `replay N`, `replaylog 0/1`, `privateroom 0/1`, `replaycode CODE(+256)`, `bosslife 0/1`, `reptrace 0/1`, `perfrate`,
+    `perfshadow`, `perfhide`, `perffar`, `perfminlod`, `perfpbd`, `tocart`
+  - In menu: Cargo, Vehicles, Enemies, Bosses, Structures, World, Diagnostics; excludes `give`, `delete`, `part`,
+    `storybosshit`, `stream`, `gear`, `cartdel`, `loadsave`, `loadmake`, `tocart`, `perfshadow`, `perfminlod`,
+    `perfpbd`, `voidout 1000+N` (research or two-step tests).
+- `puppet.story`
+  - Verbs: `save 1`, `state 0`, `key 1`, `watch S`, `load TYPE*100+SLOT`
+  - In menu: World.
+- `puppet.gear`
+  - Verbs: `on`, `off`
+  - In menu: Players.
+- `puppet.marker`
+  - Verbs: `on`, `off`, `ping`, `key VK`
+  - In menu: Group features: all except `key`.
+- `puppet.help`
+  - Verbs: `at PIVOT X Y`, `show`, `hide`
+  - In menu: Diagnostics uses **F1** press instead.
+- `puppet.chat`
+  - Verbs: `open`, `type WORD`, `enter`, `esc`
+  - In menu: Group features: `open`.
+- `puppet.spectate`
+  - Verbs: `spectate ID`, `spectate stop`, `stop`, `orbit DX DY`
+  - In menu: Players: `stop` only (selecting a relay ID needs a picker).
+- `puppet.map`
+  - Verbs: `kind N`, `hudkind N`, `hudicon N/off`, `hudicons`, `hudnames N`, `clear`, `ring METRES COUNT`
+  - In menu: Group features, Diagnostics.
+- `puppet.pins`
+  - Verbs: `kind N`, `place X Y Z GROUP POINT`, `remove GROUP`
+  - In menu: Not in menu (map pins test).
+- `puppet.roster`
+  - Verbs: `at PIVOT X Y`
+  - In menu: Not in menu (layout).
+- `puppet.ui`
+  - Verbs: `on`, `off`, `state`, `dump`
+  - In menu: Diagnostics.
+- `puppet.vehicle`
+  - Verbs: `read`, `watch`, `off`
+  - In menu: Vehicles.
+- `puppet.environment`
+  - Verbs: `read`
+  - In menu: World.
+- `puppet.zipline`
+  - Verbs: `links`
+  - In menu: Structures.
+- `puppet.body`, `puppet.spawn`
+  - Verbs: Research bodies (one experiment each; `create` froze the mod live)
+  - In menu: Never in menu; file-only.
+- `pad.script`
+  - Verbs: Scripted pad, keyboard and mouse
+  - In menu: Never in menu; drive the menu via `puppet.menu`.
 
 ### Mod keys pressed by the menu
 

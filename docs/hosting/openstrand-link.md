@@ -45,12 +45,17 @@ A structure filter is `all`, `none`, or semicolon-separated terms. Any omitted t
 
 | Term | Matches |
 |---|---|
-| `types=l,rope,e` | Kind letters or names: `post` (`p`), `charger` (`c`), `safehouse` (`s`), `watchtower` (`w`), `bridge` (`b`), `shelter` (`n`), `rope` (`r`), `ladder` (`l`), `bike` (`v`), `cairn` (`e`), `road` (`o`), `mushroom` (`x`), `chiralbridge` (`g`), `jumpstand` (`j`), `sign` (`t`), `zipline` (`z`), `catapult` (`a`). |
+| `types=l,rope,e` | Kinds, by letter or name (below). |
 | `owners=Ann,zygo_...` | Builders by display name or player ID (use the player ID if a name contains `,` or `;`). |
 | `areas=226,227` | Objects in the listed game area numbers (`q`). |
-| `max-age=30d` | Objects updated within this age (`s`, `m`, `h`, `d`), measured by the taking server's clock against the origin server's timestamp. |
+| `max-age=30d` | Objects updated within this age (`s`, `m`, `h`, `d`); see below. |
 | `likes=no` | Strip origin like counts on import/export (default `yes`). |
 | `imported=yes` | Include objects that are themselves imports from a third server (default `no`). |
+
+- **Kind names:** `post` (`p`), `charger` (`c`), `safehouse` (`s`), `watchtower` (`w`), `bridge` (`b`), `shelter`
+  (`n`), `rope` (`r`), `ladder` (`l`), `bike` (`v`), `cairn` (`e`), `road` (`o`), `mushroom` (`x`), `chiralbridge`
+  (`g`), `jumpstand` (`j`), `sign` (`t`), `zipline` (`z`), `catapult` (`a`).
+- **`max-age`:** measured by the taking server's clock against the origin server's timestamp.
 
 Imported objects are read-only on the taking server (`updateObject` and `deleteObject` return `403`, even for the same
 account) and change only when re-imported from their source. Likes given on the taking server add to the origin count
@@ -136,10 +141,16 @@ coop-world --port 8089 --relay-port 8090 ...
 
 | Option | Default | Effect |
 |---|---|---|
-| `--link-presence yes\|no` | `no` | Exchange broadcast-mode players over UDP on the relay port. Independent of structure filters. |
-| `--link-relay ADDRESS:PORT` | none | Peer relay's numeric IPv4 address and UDP port. Only one side needs it; the other side learns the address from the first authenticated `HELLO` (allowing one side behind NAT). |
-| `--link-presence-budget BYTES` | `250000` | Outbound bandwidth cap per second (2000–100000000 B/s; 1 s burst). Nearest players keep priority. |
+| `--link-presence yes\|no` | `no` | Exchange broadcast-mode players over UDP on the relay port. |
+| `--link-relay ADDRESS:PORT` | none | Peer relay's numeric IPv4 address and UDP port; see below. |
+| `--link-presence-budget BYTES` | `250000` | Bytes per second sent to this peer (2000–100000000; 1 s burst). |
 | `--link-presence-players N` | `64` | Maximum players sent to and accepted from this peer (1–1024). |
+
+- **`--link-presence`:** needs `--relay-port` here and `--link-presence yes` on the peer's link to this server, with
+  the same key. Independent of the structure filters.
+- **`--link-relay`:** only one side needs it. The other side learns the address from the first `HELLO` that carries
+  the link's tag, so that side may be behind NAT. With it, nothing from another address is taken.
+- **`--link-presence-budget`:** the nearest players keep their rate.
 
 Example (only North needs South's relay address):
 
@@ -201,7 +212,8 @@ coop-world ... --relay-port 8090 --link other --link-key KEY --link-presence yes
   modify local objects or local player state.
 - **Account correlation.** Player IDs travel with exported structures; under `identity=none` (`/k/NAME`), two players
   sharing the same `/k/NAME` on linked servers are treated as the same builder and do not see each other's builds.
-  Under Steam accounts, a player ID is a plain hash of the account key.
+  A player ID is a plain hash of the account key, so someone who has an ID can test guesses of the Steam ID behind
+  it. Whoever has the link key can read everything the export filter passes.
 - **NAT and pull limits.** Structure and event sync are pull-only, so a server behind NAT can import but not serve
   pulls unless reachable. Both servers behind NAT cannot link presence. Presence and links are IPv4-only.
 - **Filter limits.** There are no exclusion terms, no coordinate filters inside an area and no per-builder import caps.

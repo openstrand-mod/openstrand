@@ -45,6 +45,7 @@ so your own game builds them like other players' structures (`build_received`).
 
 - At most 200 structures and 16384 characters per collection; every structure must lie within 2 km of the anchor.
 - Who may import is controlled by the server's `import` rule (`everyone`, `members`, `owner` or `nobody`).
+- An import that would take you over 4000 objects on the server is refused whole.
 - Structures closer than the server's `spread` distance to an existing structure of the same kind in the same area, or
   outside map bounds, are omitted.
 - When you are alone on a server, the game does not send your facing, so a collection made near you has no heading and

@@ -80,7 +80,7 @@ def notes(out, version):
     assets = [SETUP, SETUP + '.sha256', name + '.zip', name + '.zip.sha256']
     for pack in sorted(out.glob('deathstranding-coop-test-saves-*.zip')):   # tools/build_test_saves.sh, when built
         assets += [pack.name, pack.name + '.sha256']
-    notes_file = 'docs/RELEASE-NOTES-%s.md' % version
+    notes_file = 'docs/releases/%s.md' % version
     command = ('gh release create %s --repo TommoDotCommo/death-stranding-coop --prerelease --verify-tag \\\n'
                '    --title "Death Stranding Co-op %s (alpha)" --notes-file %s \\\n    %s\n'
                % (version, version, notes_file, ' \\\n    '.join('local/release/' + a for a in assets)))

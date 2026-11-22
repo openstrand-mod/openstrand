@@ -61,7 +61,8 @@ In group play on a server, nearby players running the same challenge can start o
 
 1. Gather inside the start zone with the same challenge loaded.
 2. One player presses **K**. (When a challenge is loaded in group play, **K** starts together instead of recording.)
-3. The server triggers a 5 s countdown in the info log for every nearby player within 100 m running that challenge.
+3. The server answers the starter and every player within 100 m of the starter who is shown the starter; each of
+   their games that runs that challenge counts down 5 s in the info log. At most one start every 10 s per player.
 4. At `"Go!"`, the clock starts for everyone inside the start zone. Staying in the start zone after `"Go!"` costs time.
    Leaving the start zone during the countdown does not start the run; return before `"Go!"` or start alone afterwards.
 

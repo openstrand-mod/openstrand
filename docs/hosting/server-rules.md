@@ -48,8 +48,7 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
   all settings to that preset (creating the world file if missing); with `--set` it changes individual settings. Run
   offline commands only while no server has `world.json` open.
 - A running server's policy can also be changed through the owner API (`POST .../coop/owner/policy`) or the launcher's
-  **Server owner** window. Setting changes apply to future uploads and reads; already stored objects keep their state
-  unless re-evaluated by `offer` or `review`.
+  **Server owner** window. A changed setting applies to uploads from then on; nothing stored changes its state.
 
 | Setting | Allowed values | `friends` | `solo` | `public` |
 |---|---|---|---|---|
@@ -244,7 +243,7 @@ any player. Use `identity=none` only with trusted friends.
   sign-in ticket, game session token (sessions do not expire) or relay token within its lifetime.
 - Anyone who copies `player.key` from a player's PC controls that identity.
 - Rate limits apply per IPv4 address, not per key; many new keys from distributed addresses can fill the nonce table
-  and the 65536 account cap.
+  and the world's `players` limit.
 - Linked servers are trusted for the objects and players they report.
 
 ## Kick and ban
@@ -270,8 +269,10 @@ rejoin as a new player; rotate the group key (`--prefix` and `--relay-key`) to l
 ## Which objects a game receives
 
 When a game loads an area, it calls `findQpidObjects` with a requested count per structure kind (`o.ct`). The server
-never returns more than requested per kind, never returns unrequested kinds, never returns the asker's own objects
-(except collection imports, served under the collection builder ID), and never returns kept, held or waiting objects.
+never returns more than requested per kind and never returns unrequested kinds. It never returns the asker's own
+objects or kept, held or waiting objects, with two exceptions for their owner, both told as built by his collection
+builder: what he imported from a collection, in any state, and, under `world=server`, his own builds, including those
+kept or held for him.
 
 Eligible objects (local shared objects, remnants and linked-server imports) are chosen in this order:
 
@@ -299,7 +300,6 @@ with `coop-world policy --data world.json --set spread=20`.
 - `join` is recorded and displayed only.
 - `offer_old` is enforced by the mod (`offer_strand`), not the server.
 - `remove-player` does not prevent a player from signing in and building again; combine with `ban`.
-- Changing a policy setting affects future uploads and reads; already stored objects keep their state.
 - Choosing objects by distance from the player is not built because `findQpidObjects` does not carry the player's
   position.
 - Unknown until verified live: whether a game removes a structure from its own world if an upload receives `403` (hard

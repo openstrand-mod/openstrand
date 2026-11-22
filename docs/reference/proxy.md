@@ -49,10 +49,11 @@ When active, the proxy patches the import address tables (IATs) of every loaded 
     add appears in the `MODULE_REFUSE` log record. Listed modules run inside the game with the game's privileges while
     remaining subject to the network policy.
 - **Graphics settings isolation (`repair_settings` in `redirect.h`):** `ds.exe` writes `settings.cfg` beside the
-  executable (which the proxy keeps read-only). The proxy redirects that file to `redirect-data\settings.cfg`, seeding
-  it from the game folder's copy on first run if present. At startup, negative upscaler values (`amd_fsr*`, `nvidia_*`,
-  `intel_xess*`) are rewritten to `0` because the game writes `"nvidia_dlss_quality" "-1"` when DLSS was never set and
-  then rejects the entire file on the next launch.
+  executable, where nothing may be changed, so the settings were lost at every exit. The proxy redirects that file to
+  `redirect-data\settings.cfg`, seeding it from the game folder's copy on first run if present. At startup, negative
+  upscaler values (`amd_fsr*`, `nvidia_*`, `intel_xess*`) are rewritten to `0` because the game writes
+  `"nvidia_dlss_quality" "-1"` when DLSS was never set, then rejects the entire file on the next launch and uses its
+  defaults.
 - **Per-copy kernel objects (`objects.h`):** listed named kernel objects (such as the game's single-instance mutex)
   receive a per-copy suffix so two copies can run side by side.
 - **Network policy (`network_policy.h`):** defaults to `enforce`. Only loopback and explicitly listed IPv4 addresses
@@ -74,9 +75,10 @@ and acts as a pure System32 `avrt.dll` pass-through: co-op off, no save redirect
 written, and one debugger/stderr line (`co-op: off ... system DLL pass-through`). Expired, malformed and wrong-copy
 tickets also pass through cleanly.
 
-Before launching the game through Steam, the [launcher](launcher.md) writes `%LOCALAPPDATA%\DeathStrandingCoop\launcher-session.ini`,
-binding all isolation roots and enforced policies to one executable path for 120 seconds. `avrt.dll` reads and deletes
-(consumes) the ticket before installing any hook (`release_startup_win.h`, `startup_policy.h`):
+Before launching the game through Steam, the [launcher](launcher.md) writes
+`%LOCALAPPDATA%\DeathStrandingCoop\launcher-session.ini`, binding all isolation roots and enforced policies to one
+executable path for 120 seconds. `avrt.dll` reads and deletes (consumes) the ticket before installing any hook
+(`release_startup_win.h`, `startup_policy.h`):
 
 - Only this validated ticket path permits the co-op data tree to live inside `LocalAppData`; save opens, attribute
   queries and directory enumeration exclude that tree first to prevent recursive remapping.
@@ -97,10 +99,20 @@ Evaluation of static import candidates against `ds.exe` build 13300582 and Windo
 
 | Candidate | Finding |
 |---|---|
-| `GDI32`, `KERNEL32`, `OLEAUT32`, `SETUPAPI`, `SHELL32`, `USER32`, `WS2_32` | KnownDLLs: always resolved from System32; cannot be proxied from the game folder. |
-| `WINHTTP`, `bcrypt` | Not shipped, but imported by the proxy itself (network hooks and entropy), causing self-import; `WINHTTP` is also hooked (15 imports). |
-| `USP10` | Not shipped; 44 exports with GDI32 forwarders; used late by UI text shaping and imported by system DLLs. |
-| `AVRT` | Not shipped; 20 named exports, no forwarders, no data exports; `ds.exe` imports 2 (`AvSetMmThreadCharacteristicsA`, `AvRevertMmThreadCharacteristics`) from an audio-render-like function; no self-import; untouched by network policy; unused by common mod loaders (not exhaustively checked). |
+| `GDI32`, `KERNEL32`, `OLEAUT32`, `SETUPAPI`, `SHELL32`, `USER32`, `WS2_32` | KnownDLLs: always from System32. |
+
+- **KnownDLLs** are always resolved from System32 and cannot be proxied from the game folder.
+- **`WINHTTP`, `bcrypt`:** the proxy imports both (network hooks and entropy), so a proxy of that name would import
+  itself; `WINHTTP` is also what the network policy hooks (15 imports).
+- **`USP10`:** 44 exports, several forwarded to GDI32; used by the UI text shaper, which runs late, and also imported
+  by system DLLs.
+- **`AVRT`:** 20 named exports, no forwarders, no data exports. `ds.exe` imports 2 of them
+  (`AvSetMmThreadCharacteristicsA`, `AvRevertMmThreadCharacteristics`) from one function that looks like an audio
+  render thread (no direct callers found, so when it first runs is unknown). Not touched by the network policy; no
+  common mod loader uses this name (not exhaustively searched).
+| `WINHTTP`, `bcrypt` | Not shipped, but the proxy imports both itself (self-import). |
+| `USP10` | Not shipped; forwards to GDI32; loaded late; imported by system DLLs. |
+| `AVRT` | Not shipped; no self-import; chosen (below). |
 
 **Load order and jump stubs:** `DllMain` installs redirection during static import initialisation before game code
 runs. The mod starts after loader return on the first call to any forwarded export (`D3DCreateBlob` or `D3DReflect` for
@@ -125,13 +137,28 @@ game process.
 | `COOP_MODULE_POLICY` | `strict` (default), `allowlist`, `allowlist-closed`, or `log-only`. |
 | `COOP_ISOLATE_OBJECTS` | `name\|name` list of named kernel objects to suffix per copy. |
 | `COOP_NETWORK_POLICY` | `enforce` (default) or `log-only`. |
-| `COOP_NETWORK_PEERS` | `a.b.c.d\|...` allowed numeric IPv4 addresses (at most 16). A `mod.json` `server` outside loopback and this list refuses startup (`redirect: the mod config's server is not in COOP_NETWORK_PEERS`). |
-| `COOP_THREAD_TRACE` | Absent/`0` off; `1` enables the message-thread observer (requires `enforce` networking; other values refuse startup). |
-| `COOP_MOD_HOT_RELOAD` | Absent/`0` off; `1` only in separate test hot-reload builds with a supported read-only profile; ordinary/release builds refuse it ([testing.md](../contributing/testing.md#hot-reload-test-only)). |
-| `COOP_VIRTUAL_PAD` | Absent/`0` off; `1` wraps by-name `XInputGetState` in `xinput1_4.dll` and (with `COOP_THREAD_TRACE=1`) feeds scripted keyboard/mouse raw input on the game thread (requires `enforce`, the mod, and `virtual_pad` in `mod.json`; mismatches refuse startup). |
-| `COOP_BACKGROUND_FPS` | Absent/`0` off; `1`–`240` holds an unfocused copy's game thread in empty `PeekMessage` until `1/n` s has elapsed since the previous frame (requires `COOP_THREAD_TRACE=1`). Focused copies and the mod's network worker are never held. |
-| `COOP_CRASH_RECORD` | Absent/`0` off; `1` enables crash and hang recording; `2` also writes a minidump on the first recorded fault. Other values refuse startup. |
-| `COOP_CRASH_HANG_SECONDS` | Default `15`; `0` disables hang notes; `1`–`600` seconds without main-thread message pumping before writing a hang note (requires `COOP_THREAD_TRACE=1`). |
+| `COOP_NETWORK_PEERS` | `a.b.c.d\|...` allowed numeric IPv4 addresses (at most 16); see below. |
+| `COOP_THREAD_TRACE` | Absent/`0` off; `1` the message-thread observer (needs `enforce`). |
+| `COOP_MOD_HOT_RELOAD` | Absent/`0` off; `1` test hot-reload builds only; see below. |
+| `COOP_VIRTUAL_PAD` | Absent/`0` off; `1` scripted pad, keyboard and mouse; see below. |
+| `COOP_BACKGROUND_FPS` | Absent/`0` off; `1`–`240` frame cap for an unfocused copy; see below. |
+| `COOP_CRASH_RECORD` | Absent/`0` off; `1` crash and hang recorder; `2` also a minidump at the first fault. |
+| `COOP_CRASH_HANG_SECONDS` | Default `15`; `0` no hang notes; `1`–`600` seconds; see below. |
+
+- **`COOP_NETWORK_PEERS`:** a `mod.json` `server` that is neither loopback nor in this list refuses startup
+  (`redirect: the mod config's server is not in COOP_NETWORK_PEERS`): the config never widens the list.
+- **`COOP_THREAD_TRACE`:** requires `enforce` networking; values other than absent, `0` and `1` refuse startup.
+- **`COOP_MOD_HOT_RELOAD`:** `1` only in separate test hot-reload builds with a supported read-only profile;
+  ordinary and release builds refuse it ([testing.md](../contributing/testing.md#hot-reload-test-only)).
+- **`COOP_VIRTUAL_PAD`:** `1` wraps by-name `XInputGetState` in `xinput1_4.dll` and, with `COOP_THREAD_TRACE=1`,
+  feeds scripted keyboard and mouse raw input on the game thread. Requires `enforce`, the mod, and `virtual_pad` in
+  `mod.json`; a mismatch refuses startup.
+- **`COOP_BACKGROUND_FPS`:** for two copies on one PC, holds the game thread of the copy whose window is not in the
+  foreground in the frame's empty `PeekMessage` until `1/n` s has elapsed since its previous frame (requires
+  `COOP_THREAD_TRACE=1`). The copy in front and the mod's network worker are never held.
+- **`COOP_CRASH_RECORD`:** other values refuse startup.
+- **`COOP_CRASH_HANG_SECONDS`:** seconds without the main thread's message pump before a hang note (requires
+  `COOP_THREAD_TRACE=1`, which provides the heartbeat).
 
 ## Message-thread observer and game-thread dispatch
 
@@ -157,10 +184,11 @@ python redirect/read_thread_trace.py --log "<instance>/redirect-data/redirect-<p
   for comparison with `mod/game_offsets.md`, and never injects threads, suspends or writes to the process. An entry
   without a return can indicate a blocking `GetMessageA` call, not a dead thread. A recorded stack alone does not prove
   a safe mutation phase (nested dispatch, running jobs and reused thread IDs must be accounted for separately).
-- **Game-thread dispatch seam:** when `mod.json` enables `game_thread: true`, the observer hooks invoke the mod's
-  `mod_game_thread_tick` export at safe points between frames (requires `enforce` networking; audited as
-  `GAME_THREAD_ARMED`). A failed callback disarms the pointer and fails closed. Separate hot-reload test builds drain
-  these callbacks before unloading.
+- **Game-thread dispatch seam:** only when `mod.json` selects `game_thread: true`, the observer hooks also call the
+  mod's `mod_game_thread_tick` export, the reviewed dispatch seam described in
+  [presence.md](features/presence.md#game-thread-dispatch-and-the-one-shot-actor-probe) (requires `enforce` networking;
+  audited as `GAME_THREAD_ARMED`). Otherwise the observer only observes. A failed callback disarms the pointer and fails
+  closed. Separate hot-reload test builds drain these callbacks before unloading.
 
 ## Crash and hang recorder
 
@@ -171,8 +199,9 @@ addresses, every fault and stack frame is recorded as `module+0xoffset`:
 - `CRASH\tfirst chance ... at <module>+0x<offset>\ttid=...` and `CRASH_STACK` (up to 32 frames unwound from exception
   context via `.pdata`). Recorded codes: access violation, in-page error, illegal/privileged instruction, stack
   overflow, integer divide by zero, heap corruption (`0xc0000374`) and fail-fast (`0xc0000409`, though Windows usually
-  terminates before handlers run). Each distinct fault address is recorded once with repeat counts, capped at 32
-  addresses and 1 MiB file size.
+  terminates before handlers run). "First chance" means the fault was seen before anything handled it: the process
+  may well continue. Each distinct fault address is recorded once with repeat counts, capped at 32 addresses and
+  1 MiB file size.
 - `CRASH\tunhandled ...` and stack from the unhandled-exception filter.
 - `CRASH_MODULE\t<name>\tbase=... size=...`: module map written at startup and again on first fault.
 - `CRASH_DUMP`: `crash-<pid>-<process start>.dmp` small minidump (stacks, threads, module list) written on unhandled
@@ -180,7 +209,7 @@ addresses, every fault and stack frame is recorded as `module+0xoffset`:
   through the module policy (`allowlist` and `log-only` admit it; `strict` refuses it and logs `CRASH_DUMP_READY\toff`).
 - `HANG` / `HANG_STACK` / `HANG_END`: if the main-thread message pump stops for `COOP_CRASH_HANG_SECONDS` (default
   15 s, excluding blocking `GetMessage` waits; requires `COOP_THREAD_TRACE=1`), suspends the main thread briefly to
-  record its stack once per process.
+  record its stack once per process; `HANG_END` is written when it pumps again.
 
 The recorder never alters exception outcomes: its vectored handler always returns continue-search, and the game's own
 unhandled filter still runs afterwards. Because the game registers its own first-position vectored handler and
@@ -273,11 +302,12 @@ make -C redirect build/avrt.dll
   - `make -C redirect avrt-proxy-test`: verifies `test_gen_proxy_stubs`, proxy-first binding, stack-arg forwarding,
     redirection, mod bootstrap, and failure on missing proxy or `mutant-avrt-forward-broken.dll`.
   - `make -C redirect crash-record-test`: 3 host mutants plus `crash_record_probe.exe` (off, handled dedupe, 40-fault
-    cap at 32, level-2 dump, unhandled filter chaining, hang stack, research fault) and 4 Windows mutants (`UNINSTALLED`,
-    `BEHIND`, `NO_CHAIN`, `HANG_SELF`).
+    cap at 32, level-2 dump, unhandled filter chaining, hang stack, research fault) and 4 Windows mutants
+    (`UNINSTALLED`, `BEHIND`, `NO_CHAIN`, `HANG_SELF`).
   - `make -C redirect iat-race-test` and `make -C redirect module-hold-test`: concurrency stress tests and mutants.
   - `python redirect/test_thread_trace_windows.py` and `test_thread_trace_windows_mutants.py`: observer Windows probe
     and scope/network mutants.
   - `python redirect/test_pad_windows.py`: virtual pad fixture (player 1 scripted, player 2 untouched, real pad
     restored, invalid options refused).
-  - `python redirect/test_passthrough_windows.py`: release `avrt.dll` pass-through vs `mutant-missing-config-closes.dll`.
+  - `python redirect/test_passthrough_windows.py`: release `avrt.dll` pass-through vs
+    `mutant-missing-config-closes.dll`.

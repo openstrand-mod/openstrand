@@ -54,13 +54,21 @@ default `Alpha`), `--ssh-port N`, `--fail2ban yes`.
 | System user | `coopworld` (`useradd --system`), no shell, no home directory. |
 | Binaries | `/opt/coop-world/coop-world` (`root`, `0755`) and `/opt/coop-world/coop-admin` (`root` only), replaced atomically. |
 | Data directory | `/var/lib/coop-world/` (`0700`, owned by `coopworld`), holding `world.json`; the only writable path for the service. |
-| Owner key | `/etc/coop-world/owner.key` (`root` only, `0600`), generated once on the server by `coop-world keygen` and never copied off it. |
-| Config file | `/etc/coop-world/coop-world.conf` (`root` and service): port, random group key (`1..4294967295`, generated once), display name, owner public key. Every value is validated before reaching the command line. |
-| systemd unit | `Restart=always`, `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `ReadWritePaths=/var/lib/coop-world`, no capabilities, IPv4 and Unix sockets only, `@system-service` syscalls, `MemoryDenyWriteExecute`, `MemoryMax=512M`, `TasksMax=256`, `LimitNOFILE=1024`. Run `install.sh --print-unit` to inspect. |
-| Firewall (`ufw`) | Default deny incoming; allows SSH (on `sshd`'s port, enabled before turning the firewall on) and the server's port on TCP and UDP. |
+| Owner key | `/etc/coop-world/owner.key` (`root` only, `0600`); see below. |
+| Config file | `/etc/coop-world/coop-world.conf` (`root` and service); see below. |
+| systemd unit | Hardened; see below. `install.sh --print-unit` prints it. |
+| Firewall (`ufw`) | Incoming denied except SSH and the server's port, TCP and UDP; see below. |
 | OS updates | `unattended-upgrades` enabled with no automatic reboot. |
-| Logs (`journald`) | Capped at 200 MB, retained for 14 days (contains player IP addresses; see [Safety review](#safety-review)). |
+| Logs (`journald`) | Capped at 200 MB, kept 14 days; they hold player IP addresses ([Safety review](#safety-review)). |
 | `fail2ban` | With `--fail2ban yes`: monitors `sshd`, bans for 1 hour after 5 failures. |
+
+- **Owner key:** generated once on the server by `coop-world keygen` and never copied off it.
+- **Config file:** port, random group key (`1..4294967295`, generated once), display name, owner public key. Every
+  value is validated before it reaches the command line.
+- **systemd unit:** `Restart=always`, `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`,
+  `PrivateDevices`, `ReadWritePaths=/var/lib/coop-world`, no capabilities, IPv4 and Unix sockets only,
+  `@system-service` syscalls, `MemoryDenyWriteExecute`, `MemoryMax=512M`, `TasksMax=256`, `LimitNOFILE=1024`.
+- **Firewall:** SSH is allowed on the port `sshd` listens on, before the firewall is turned on.
 
 The systemd unit starts `coop-world` with:
 
@@ -118,11 +126,14 @@ coop-world --port 49100 --bind 0.0.0.0 ...
 |---|---|---|
 | `--max-connections N` | `32` | Concurrent TCP connections across all addresses. |
 | `--ip-connections N` | `8` | Concurrent TCP connections per address; more close unanswered (`0`: no cap). |
-| `--ip-rate N`, `--ip-burst N` | `20`, `200` | Requests per second per address, and burst; more get `429` and close (`--ip-rate 0`: no cap). |
-| `--ip-strikes N`, `--ip-block S` | `30`, `900` | `404` answers within one minute that block the address for `S` seconds (`0`: never block). |
+| `--ip-rate N`, `--ip-burst N` | `20`, `200` | Requests per second per address, and burst; see below. |
+| `--ip-strikes N`, `--ip-block S` | `30`, `900` | `404` answers in a minute that block the address for `S` s. |
 | `--request-seconds N` | `30` | Seconds from the first byte to a complete request, on any connection. |
 | `--limit-loopback` | off | Apply the limits to `127.0.0.0/8` too. |
 | `--no-ip-limits` | off | Turn all per-address limits off. |
+
+- **`--ip-rate`:** a request over the rate is answered `429` and its connection closed; `--ip-rate 0` sets no cap.
+- **`--ip-strikes`:** `0` never blocks.
 
 A blocked address's connections close unanswered; the block is logged once. Loopback (`127.0.0.0/8`) is exempt by
 default, so local games, the launcher and `coop-world call` over SSH are never limited. The address table holds at
@@ -150,17 +161,26 @@ key never leaves the server. The launcher's **Server owner** window only manages
 |---|---|
 | `status` | Service state, firewall status, player count. |
 | `logs [N]`, `follow` | Show the last `N` log lines (default 200) or stream live logs. |
-| `restart` | Restart `coop-world` (connected games reconnect; sessions remain valid). |
+| `restart` | Restart `coop-world`; players' games reconnect and their passes are kept. |
 | `invite [--ip A.B.C.D]` | Print the current `DSG-...` group invite. |
-| `rotate-key [--ip A.B.C.D]` | Generate a new group key and print its invite; the old invite stops working immediately. Keys, builds and player choices are kept; everyone needs the new invite. |
+| `rotate-key [--ip A.B.C.D]` | New group key and its invite; see below. |
 | `players` | List every player: id (`zygo_...`), short key, counts, member flag, ban flag. |
-| `kick ID` | End the player's game session, sign-in ticket, relay token and notice token immediately; removes them from the relay on the next tick. They may reconnect from the launcher. |
-| `ban ID`, `unban ID` | Kick and block sign-in, tickets, relay tokens and all launcher calls except reading rules (`403`). Stored in `world.json`. |
-| `remove ID` | Delete every structure the player built on this server (combine with `ban` to keep them out). |
-| `member ID yes\|no`, `review`, `accept OBJECT`, `reject OBJECT`, `accept-player ID` | Manage Public-preset membership and build review. |
+| `kick ID` | End the player's session and passes; see below. |
+| `ban ID`, `unban ID` | Kick and keep the player out; see below. Stored in `world.json`. |
+| `remove ID` | Delete everything the player built on this server (not a ban). |
+| `member ID yes\|no` | Public-preset membership. |
+| `review`, `accept OBJECT`, `reject OBJECT`, `accept-player ID` | Build review. |
 | `policy`, `policy-set KEY=VALUE...` | Show or change server rules (`identity` cannot be changed). |
-| `block-ip A.B.C.D`, `unblock-ip A.B.C.D` | Add or remove a firewall block for one IPv4 address (all TCP and UDP ports). |
-| `backup FILE` | Copy `world.json` to `FILE` on the local machine. Contains player keys and session passes: keep private. |
+| `block-ip A.B.C.D`, `unblock-ip A.B.C.D` | Firewall block for one IPv4 address, all TCP and UDP ports. |
+| `backup FILE` | Copy `world.json` to `FILE` on the local machine; see below. |
+
+- **`rotate-key`:** the old invite stops working at once. Players keep their keys, builds and choices; everyone needs
+  the new invite.
+- **`kick`:** ends the player's game session, sign-in ticket, relay token and notice token at once; he is off the
+  relay at the next tick. He can come back by starting again from his launcher.
+- **`ban`:** a kick, and while it holds no sign-in, no ticket, no relay token and no launcher call but reading the
+  rules (`403`).
+- **`backup`:** the file holds the players' keys and passes: keep it private.
 
 Bans follow the player's key. If a banned player generates a new key while still holding the invite, run `rotate-key`
 and distribute the new invite only to allowed players.
@@ -191,15 +211,31 @@ other, as read from `world/`, `core/relay.h` and `launcher/core.cpp`.
 
 | Data | Other players | Server owner | Network path observer |
 |---|---|---|---|
-| **Nickname** (launcher Settings, 1–32 chars, default `Porter`) | Over the body and in the relay roster, to nearby players | Yes, and in logs | Yes (plain UDP) |
-| **Builder name** on structures | Name sent at game sign-in (empty in observed runs, shown as `Porter`) | Yes | Yes |
-| **Player id** (`zygo_...`) and **relay id** (derived from key) | With structures and in relay datagrams | Yes | Yes |
-| **Public key** (`ed25519-...`) | In `lookup` answers for structures; short form exchanged manually for friends | Yes | Yes |
-| **Position, area, animation, gear, carried cargo** | Nearby players (up to 16 shown each) | Yes, in memory | Yes |
-| **Structures, likes** | All players on the server (Public: after review) | Yes, in `world.json` | Yes |
-| **IP address** | **Never.** The relay stamps the server's sender id and carries no address field; invites carry only the server's address. | Yes (connections and relay join logs, kept 14 days) | Yes |
-| **Steam id** | **Never** under identity keys (`reverseLookup` of Steam IDs finds no player). | **Received, not stored.** The game sends its Steam session ticket in the sign-in URL and Steam friends' IDs in friend lookups; the server does not write them (no `--trace`). | **Yes** (see [Unfixed gaps](#unfixed-gaps)) |
-| **Windows username, real name, email, location** | Never sent by mod or launcher | Never | Never |
+| Nickname | Nearby players | Yes, and in logs | Yes (plain UDP) |
+| Builder name on structures | All players | Yes | Yes |
+| Player id and relay id | Yes | Yes | Yes |
+| Public key | Yes | Yes | Yes |
+| Position, area, animation, gear, carried cargo | Nearby players (up to 16 shown each) | Yes, in memory | Yes |
+| Structures, likes | All players (Public: after review) | Yes, in `world.json` | Yes |
+| IP address | Never | Yes, kept 14 days | Yes |
+| Steam id | Never under identity keys | Received, not stored | Yes |
+| Windows username, real name, email, location | Never | Never | Never |
+
+- **Nickname:** chosen in the launcher's Settings, 1–32 characters, default `Porter`; shown over the body and in the
+  relay roster.
+- **Builder name:** the name the game sends at sign-in; it sends an empty one (observed), so `Porter`.
+- **Player id** (`zygo_...`) and **relay id:** both derived from the key; they travel with structures and in relay
+  datagrams.
+- **Public key** (`ed25519-...`): the game's `lookup` answer carries it with the player's structures; friends exchange
+  its short form by hand.
+- **IP address:** the relay passes on the server's own record of the sender (its id), and its datagrams have no
+  address field; invites carry only the server's address. The server sees addresses on connections and logs each
+  relay join.
+- **Steam id:** nothing is stored or answered by Steam id (`reverseLookup` of Steam IDs finds no player). The game's
+  sign-in still sends its Steam session ticket (which holds the Steam id) in the address, and its friend lookups name
+  the Steam ids of the player's Steam friends; the server does not write them (no `--trace`). On the network path they
+  can be read ([Unfixed gaps](#unfixed-gaps)).
+- **Windows username, real name, email, location:** never sent by the mod or the launcher.
 
 ### Relayed, never direct
 
@@ -209,9 +245,9 @@ another player even if instructed to do so. Nearby players exchange presence onl
 datagram with the server's sender record.
 
 By contrast, a two-player lobby (**Host a game** / **Join a friend** with a `DS-` invite) connects the two PCs directly:
-each sees the other's IP address, and the invite contains the host's LAN and VPN addresses. Players who do not know
-each other must use only the server's `DSG-` group invite (see [Testing OpenStrand](../TESTERS.md)). The launcher also
-answers lobby probes on its local LAN (invite-only replies hide the host name); these do not leave the LAN.
+each sees the other's IP address, and the invite contains the host's LAN and VPN addresses. Players who do not know each
+other must use only the server's `DSG-` group invite (see [Testing OpenStrand](../players/testers.md)). The launcher
+also answers lobby probes on its local LAN (invite-only replies hide the host name); these do not leave the LAN.
 
 ### What a stranger can and cannot do
 
@@ -277,4 +313,5 @@ exact command line written by `install.sh` (only bind address, port and data pat
 game and owner admin flows. Underlying rate-limit and kick/ban protections are tested with mutants in
 `make -C world test`.
 
-Deployment and verification records are in [Verification: tools and releases](../verification/tools.md#rented-linux-server).
+Deployment and verification records are in [Verification: tools and
+releases](../verification/tools.md#rented-linux-server).

@@ -23,9 +23,8 @@ nothing:
    payload's SHA-256 before unpacking it).
 5. If `TEST_SAVES_DIR` is set, runs `tools/build_test_saves.sh` to build the test saves asset.
 6. Writes `.sha256` checksum files, `NEXUS-<version>.txt` and `PUBLISH-<version>.txt` (containing the
-   `gh release create --prerelease` command; never executed automatically). Note: `tools/package.py` currently passes
-   `--notes-file docs/RELEASE-NOTES-<version>.md` in the generated publish command; release notes in this repository
-   live under `docs/releases/`.
+   `gh release create --prerelease` command with `--notes-file docs/releases/<version>.md`; never executed
+   automatically).
 7. Verifies the output with `tools/check_release_package.py`.
 
 ## Test saves pack

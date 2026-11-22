@@ -83,7 +83,8 @@ build/vehicles-test: vehicles_test.cpp front.cpp front.h $(API) $(LINK) world.cp
 # Kick and ban (README "Kick and ban"): the owner's calls end a player's sessions and passes; a ban refuses new ones.
 build/ban-test: ban_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) ban_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
-# Route challenges (challenges.h, ../docs/ROUTES.md "On the server"): the store, the API through the Front's hook, and
+# Route challenges (challenges.h, ../docs/reference/features/route-challenges.md "Server API"): the store, the API
+# through the Front's hook, and
 # the mod's own route core (../mod/route.*) that replays a run before it counts; a mutant for every check.
 CHALLENGES := challenges.cpp challenges.h ../mod/route.cpp ../mod/route.h
 CHALLENGE_SOURCES := challenges_test.cpp challenges.cpp ../mod/route.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
@@ -96,7 +97,8 @@ challenges-test: build/challenges-test
 # Limits per address (README "Limits per address"): connections, request rate, blocks after wrong guesses.
 build/limits-test: limits_test.cpp limits.h | build
 	$(CXX) $(FLAGS) limits_test.cpp -o $@
-# Collections (../docs/COLLECTIONS.md): the DSK string and its fuzzer (with the sanitizers), and the server's calls.
+# Collections (../docs/reference/features/collections.md): the DSK string and its fuzzer (with the sanitizers), and
+# the server's calls.
 build/collection-test: collection_test.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) $(SANITIZE) -g collection_test.cpp collection.cpp -o $@
 build/collections-test: collections_test.cpp front.cpp front.h $(API) $(LINK) world.cpp stats.cpp stats.h world.h json.h collections.cpp collection.cpp collection.h | build
@@ -298,7 +300,8 @@ rankings-socket-test: build/coop-world
 test: rankings-test rankings-socket-test
 .PHONY: rankings-test rankings-socket-test
 
-# TEST-ONLY fast-timers mode (../docs/FAST-TIMERS.md): off by default, shrinks server timers when enabled, refused in COOP_RELEASE.
+# TEST-ONLY fast-timers mode (../docs/reference/fast-timers.md): off by default, shrinks server timers when enabled,
+# refused in COOP_RELEASE.
 FAST_TIMERS_SOURCES := fast_timers_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp relay.cpp $(MONO)
 build/fast-timers-test: $(FAST_TIMERS_SOURCES) fast_timers.h $(API) $(LINK) $(RELAY) world.h front.h json.h | build
 	$(CXX) $(FLAGS) $(FAST_TIMERS_SOURCES) -o $@
