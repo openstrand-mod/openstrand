@@ -5,6 +5,7 @@ and what happened. For contributors, and for anyone who wants to check a status 
 in the README files; this file keeps the run history out of them.
 
 - [How entries are written](#how-entries-are-written)
+- [By area](#by-area)
 - [Milestones by date](#milestones-by-date)
 - [Group play and the OpenStrand server](#group-play-and-the-openstrand-server)
 - [Two-player link and foundations](#two-player-link-and-foundations)
@@ -27,6 +28,10 @@ corrections: internal run labels were removed, and a paragraph about MULE positi
 into three unrelated rows (the launcher setting, builder names and likes, player statistics) now appears only under
 [MULEs in the same place](#mules-in-the-same-place-in-group-play). Older records use "partner" for the other player
 of the two-player link and "group play" for players on one server.
+
+## By area
+
+- [OpenStrand server (`world/`)](verification/server.md)
 
 ## Milestones by date
 
