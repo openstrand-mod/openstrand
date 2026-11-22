@@ -67,7 +67,7 @@ Each line is `VERB ARGS STAMP`. Numbers are packed where a verb takes one number
 | `puppet.debug` | `porter.heal`, `porter.health BLOOD`, `porter.stamina`, `porter.battery`, `porter.material 0..5`, `cargo.bytype KEY`, `vehicles.truck X Y Z`, `vehicles.bike X Y Z`, `bosses.replay CODE`, `bosses.replay_here CODE` (CODE 31..42, or 287..298 as code+256) | Porter, Cargo, Vehicles, Bosses; all share the same parser and execution gate |
 | `puppet.double` | `peer` (the partner; in group play the nearest other player, 2 m to his right), `echo`, `echoown`, `lead`, `off`, `still`, `crowd N` (0..200), `own<hex mask>` (research) | Players: all but `still` and `own` |
 | `puppet.ride` | `on`, `off`, `park`, `rider`, `lead K` (1..3), `goto X Y Z`, `place X Y Z H`, `seat R F U`, `passenger on HELPER [parent]` / `off`, `tag on/off/all/near`, `stack N`, `stack auto/off`, `stack at ...`, `stack across ...`, `voice N`, `pulse`, `vitals`, `notice`, `continue` | Players, Movement, Vehicles, Server; not `seat`, `passenger`, `stack at/across`, `voice`, `pulse` (research) |
-| `puppet.cargo` | `create ID`, `give ID`, `delete`, `list M`, `hand 6/7`, `part N`, `stream 1/2/3`, `gear 1/2`, `upgrade 0/ID`, `supply 0/2000000+ID*10+M/3000000+ID`, `voidout 0/N/1000+N`, `paver 0/ID*10+K/1000000+ID`, `gazer 1/2`, `catcher 0/1/4/100+N`, `storybosshit 100+N`, `catcherend R`, `cart N`, `cartmove N`, `cartlink 0/1/2`, `cartdel ID`, `rain S`, `unitlose`, `unit`, `loadinfo`, `loadsave`, `loadmake`, `rewards 0/1`, `reward_add`, `order N/+1e9/+2e9`, `mule 0..3`, `muleat N`, `mulemove CM`, `mulegoal N`, `mulegoto CM`, `unbuild MASK`, `request CODE`, `construct TYPE`, `replay N`, `replaylog 0/1`, `privateroom 0/1`, `replaycode CODE(+256)`, `bosslife 0/1`, `reptrace 0/1`, `perfrate`, `perfshadow`, `perfhide`, `perffar`, `perfminlod`, `perfpbd`, `tocart` | Cargo, Vehicles, Enemies, Bosses, Structures, World, Diagnostics; not `give`, `delete`, `part`, `storybosshit`, `stream`, `gear`, `cartdel`, `loadsave`, `loadmake`, `tocart`, `perfshadow`, `perfminlod`, `perfpbd`, `voidout 1000+N` (research or two-step tests) |
+| `puppet.cargo` | `create ID`, `give ID`, `delete`, `list M`, `hand 6/7`, `part N`, `stream 1/2/3`, `gear 1/2`, `upgrade 0/ID`, `supply 0/2000000+ID*10+M/3000000+ID`, `voidout 0/N/1000+N`, `paver 0/ID*10+K/1000000+ID`, `gazer 1/2`, `catcher 0/1/4/100+N`, `storybosshit 100+N`, `catcherend R`, `cart N`, `cartmove N`, `cartlink 0/1/2`, `cartdel ID`, `rain S`, `unitlose`, `unit`, `loadinfo`, `loadsave`, `loadmake`, `rewards 0/1`, `reward_add`, `order N/+1e9/+2e9`, `mule 0..3`, `muleat N`, `mulemove CM`, `mulegoal N`, `mulegoto CM`, `unbuild MASK`, `request CODE`, `construct TYPE`, `replay N`, `replaylog 0/1`, `privateroom 0/1`, `replaycode CODE(+256)`, `bosslife 0/1`, `reptrace 0/1`, `perfrate`, `perfshadow`, `perfhide`, `perffar`, `perfminlod`, `perfpbd`, `tocart`, `catcherat X Y Z [T]`, `catcherat_move X Y Z [T]`, `catcherat_end 0/1/4`, `mulereinforce N [X Y Z]`, `mulerelease 0/1` (open-world spawners, below) | Cargo, Vehicles, Enemies, Bosses, Structures, World, Diagnostics; not `give`, `delete`, `part`, `storybosshit`, `stream`, `gear`, `cartdel`, `loadsave`, `loadmake`, `tocart`, `perfshadow`, `perfminlod`, `perfpbd`, `voidout 1000+N` (research or two-step tests) |
 | `puppet.story` | `save 1`, `state 0`, `key 1`, `watch S`, `load TYPE*100+SLOT` | World |
 | `puppet.gear` | `on`, `off` | Players |
 | `puppet.marker` | `on`, `off`, `ping`, `key VK` | Group features: not `key` |
@@ -118,6 +118,7 @@ feature on or off" as not yet. Group play: `group_cargo`, `group_enemies`, `grou
 | Boss Battle replays (`privateroom 1`, `replaylog 1`, `replay 0`, `replaycode CODE`, `bosslife 1`) | Bosses |
 | MULE states and positions (`mule K`, `muleat N`, `mulemove`, `mulegoal`, `mulegoto`) | Enemies |
 | gazer kills, voidouts (`gazer`, `voidout`) | Enemies |
+| open-world spawners (`catcherat`, `catcherat_move`, `catcherat_end`, `mulereinforce`, `mulerelease`) | Bosses, Enemies |
 | rain on demand (`rain S`) | World, time and weather |
 | checkpoints (`story save 1`, `story key 1`) | World; F9 in Diagnostics when `story_resync` is on |
 | orders, units, loads, rewards (`order`, `unit`, `loadinfo`, `rewards`, `reward_add`) | Cargo |
@@ -128,6 +129,30 @@ feature on or off" as not yet. Group play: `group_cargo`, `group_enemies`, `grou
 | map test ring, HUD names and icons (`map ring`, `hudnames`, `hudicons`) | Group features, Diagnostics |
 | UI state (`ui state`) | Diagnostics |
 | lockers, delivery board, rankings, wear, signs, death pose, photo mode | the game's own menus and the features' own paths; nothing to start from the menu |
+
+### Open-world spawners (lab, UNVERIFIED live)
+
+Lab commands of `puppet.cargo` (`mod/spawners.h`; the research is `research/open-world-spawners.md`, the offsets
+`mod/game_offsets.md` "Open-world spawners"). They run only with `puppet_probe` on the game thread, in the world, not in
+a game event and not riding a vehicle (`SPAWN refused: ...` otherwise). Every step is logged with `SPAWN`. None has run
+in a game yet: treat each as an experiment in a disposable copy.
+
+| Command | What it does | Menu |
+|---|---|---|
+| `catcherat X Y Z [T]` | a BT catcher fight at the point: the guards (a fight runs, a cleared sphere), then the game's fight request at the point (type T: 0 octopus, 1 quad, 2 whale, 3 titan, 4 ghost, 8 any, the default), then what catcher command 0 does after it. Refused outside every territory whose catcher unit is loaded | Bosses: at X Y Z; N m east of me |
+| `catcherat_move X Y Z [T]` | the same anywhere: the nearest territory with its catcher unit loaded (T 8: an octopus or quad one) is moved to the point for the call and put back right after it; the territory and both centres are logged | Bosses: N m east of me, anywhere |
+| `catcherat_end 1/4/0` | catcher command 1 (send it back, the area cleared) or 4 (force off, untested), with the fight records and cleared spheres logged before and after (a new sphere's distance to the last point and to the moved territory's own centre); 0 only reads | Bosses: send it back, force it off, log |
+| `mulereinforce N [X Y Z]` | N (1..8) new MULEs from the game's reinforcement request on the nearest loaded patrol path, no camp, at most what the default MULE unit still takes; with X Y Z each is moved there (a ring of 2.5 m) with the MULE actor's own teleport. The ids are logged and kept | Enemies: N new MULEs; N new MULEs M m east of me |
+| `mulerelease 0/1` | the MULEs made here: 0 releases each and removes it from the reinforcement lists and the id->route map as the game's own expiry does (one that belongs to a camp is left); 1 sets their lifetime to a tick so the game's expiry removes them | Enemies: remove; let the game expire them |
+
+`catcherend R` (an end message with reason hash R to every catcher) is an older, different research command; the
+spawner's end is `catcherat_end`.
+
+**Jobs.** The job runner's actions (`docs/jobs-design.md`) route to these commands: `boss_trap` with boss `catcher` ->
+`catcherat X Y Z` when the place lies in a loaded BT territory, `catcherat_move X Y Z` otherwise; its cleanup ->
+`catcherat_end 1`; `spawn_mules` / a MULE trap -> `mulereinforce N X Y Z`; its cleanup -> `mulerelease 0`. The names are
+`spawners::CatcherAt`, `CatcherAtMove`, `CatcherAtEnd`, `MuleReinforce`, `MuleRelease`. Whale, titan, Higgs and Cliff
+have no open-world spawner: the game's own pick refuses a whale or titan fight outside their scenes.
 
 ## New actions (game-free implementation, not run live)
 
@@ -158,11 +183,11 @@ open-world boss spawner.
 
 | Entry | What it needs |
 |---|---|
-| Spawn a MULE | `pe_mule` is a loaded resource, but creation, AI/camp registration, equipment and owned lifetime are unverified; existing MULE relocation is available |
-| Spawn BTs here | rain activates existing registered BT areas; new area/locator and individual-gazer creation are not established |
+| Spawn a MULE | a single MULE by itself: `pe_mule` is a loaded resource, but creation, AI/camp registration, equipment and owned lifetime are unverified (existing MULE relocation is available); MULE reinforcements (`mulereinforce`, above) are the game's own call for new MULEs |
+| Spawn BTs here | rain activates existing registered BT areas; new area/locator and individual-gazer creation are not established (BTs come from the game's BT areas, not from a create call the mod knows) |
 | Spawn a terrorist | `pe_demens` resource alone does not establish actor/camp creation or cleanup |
 | Alarm the nearest camp | which camp is nearest (the `mule` test alarms every calm camp at once) |
-| Start a chosen BT boss from anywhere | entering the private room from anywhere (the request `0x3411950` with a facility) is not verified; use the private room and `bosses.replay_here` |
+| Start a chosen BT boss from anywhere | entering the private room from anywhere (the request `0x3411950` with a facility) is not verified; use the private room and `bosses.replay_here`. The octopus or quad catcher has `catcherat` (above); a whale or titan has no open-world spawner outside their scenes |
 | Start a human boss fight (Higgs, Cliff) | the human-boss readers under way (their actor units are not verified) |
 | Charge my vehicle's battery | the riding vehicle's charge field (the resource's `+0x130` is the capacity setting) |
 | Give a weapon or equipment | use a loaded catalogue key with `cargo.bytype`; usability and definition-default ammo/durability need a live check; refilling an existing item is not established |

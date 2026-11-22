@@ -2,6 +2,8 @@
 #include "commands.h"
 #include "double.h"
 #include "join.h"
+#include "spawners.h"
+#include <cmath>
 #include <cstdio>
 #include <map>
 using namespace mod;using namespace mod::debugmenu;
@@ -123,6 +125,21 @@ void panelChecks(){
         p.run("bosses.replay_here",{36},210);CHECK(m.inbox.take("puppet.debug")==std::optional<std::string>("bosses.replay_here 36 run42\n"));
         p.run("bosses.replay_here",{43},220);CHECK(m.inbox.take("puppet.debug")==std::optional<std::string>("bosses.replay_here 42 run42\n"));   // clamped
         auto replay=parseScripted("run bosses.replay_here 31 run42\n","run42");CHECK(replay.kind==Scripted::Kind::Run&&replay.id=="bosses.replay_here");}
+    {   // The open-world spawners (spawners.h): each action posts a command line the spawner parser takes, with the porter's
+        // place for the relative ones; refused without a known place.
+        Mod m;Panel p(cats,m.hooks(),m.screen(),m.log());p.open(0);
+        auto take=[&]{auto line=m.inbox.take("puppet.cargo");return line?spawners::parse(*line,"run42"):std::nullopt;};
+        p.run("bosses.catcherahead",{60,8},10);auto c=take();CHECK(c&&c->verb==spawners::Verb::CatcherAt&&c->hasAt&&std::fabs(c->at[0]-1260.4)<1e-6&&std::fabs(c->at[1]+300.6)<1e-6&&c->type==8);
+        p.run("bosses.catchermove",{100,1},20);c=take();CHECK(c&&c->verb==spawners::Verb::CatcherAtMove&&std::fabs(c->at[0]-1300.4)<1e-6&&c->type==1);
+        p.run("bosses.catcherat",{},30);c=take();CHECK(c&&c->verb==spawners::Verb::CatcherAt&&c->type==8);
+        p.run("bosses.catcheratback",{},40);c=take();CHECK(c&&c->verb==spawners::Verb::CatcherAtEnd&&c->mode==1);
+        p.run("bosses.catcheratoff",{},50);c=take();CHECK(c&&c->mode==4);
+        p.run("bosses.catcheratread",{},55);c=take();CHECK(c&&c->verb==spawners::Verb::CatcherAtEnd&&c->mode==0);
+        p.run("enemies.mulereinforce",{3},60);c=take();CHECK(c&&c->verb==spawners::Verb::MuleReinforce&&c->count==3&&!c->hasAt);
+        p.run("enemies.mulereinforcehere",{2,40},70);c=take();CHECK(c&&c->count==2&&c->hasAt&&std::fabs(c->at[0]-1240.4)<1e-6);
+        p.run("enemies.mulerelease",{},80);c=take();CHECK(c&&c->verb==spawners::Verb::MuleRelease&&c->mode==0);
+        p.run("enemies.muleexpire",{},90);c=take();CHECK(c&&c->mode==1);
+        m.here.hereKnown=false;CHECK(p.run("bosses.catchermove",{60,8},100).rfind("refused",0)==0&&!m.inbox.size());}
     {   // Refusals: an action that is not there yet, and a command whose handler does not run here, post nothing.
         Mod m;m.off["puppet.cargo"]="puppet_probe is off";Panel p(cats,m.hooks(),m.screen(),m.log());p.open(0);
         auto line=p.run("enemies.spawnmule",{},10);CHECK(line.find("not yet")!=std::string::npos&&!m.inbox.size());
