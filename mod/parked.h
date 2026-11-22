@@ -113,7 +113,16 @@ private:
 };
 // The game's side (Windows, pinned build; signature-checked, throws when the image differs).
 struct Where { uint8_t kind=0; Look look; Place at; };
+// Every live actor of a kind's vehicle unit, whatever its source bits or id: what the debug spawner watches for its
+// new vehicle (live gn192: the trucks and bikes it asked for stood at the asked spot, the unit's live count one higher,
+// and `copies` did not name them). flags and id are logged so the id route can be checked.
+struct UnitActor { uint64_t actor=0,entity=0; std::array<double,3> at{}; uint32_t flags=0; std::string id; };
+// The vehicle a request made: an actor not in the unit before the request, within ArrivalMetres of the asked spot
+// (the nearest of them), with an entity.
+constexpr double ArrivalMetres=3;
+std::optional<UnitActor> arrival(const std::vector<UnitActor>& now,const std::set<uint64_t>& before,const std::array<double,3>& asked);
 struct Api {
+    std::function<std::vector<UnitActor>(uint8_t kind)> unitActors;                 // 1 bike, 2 truck
     std::function<bool(const Vehicle&)> spawn;                                        // the game's online-vehicle request
     std::function<std::map<std::string,Copy>()> copies;                              // the copies the game holds, by id
     std::function<bool(const std::string& id)> remove;                                // release the copy's actor

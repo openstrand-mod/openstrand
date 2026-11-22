@@ -165,8 +165,15 @@ static void courier(){
     auto r=c.reads();CHECK(!r.empty()&&r[0].vehicles.size()==1);
     std::lock_guard<std::mutex> g(m);CHECK(posted.size()==2&&json::parse(posted[0]).get("op").string()=="park"&&json::parse(posted[1]).get("op").string()=="take");
 }
+void arrivals(){   // the debug spawner's new vehicle: new in the unit, with a body, the nearest within 3 m of the asked spot
+    const std::array<double,3> asked{100,200,10};
+    std::vector<UnitActor> now{{1,11,{100,200,10},0,""},{2,12,{101,200,10},0,""},{3,0,{100,200.5,10},0,""},{4,14,{100,204,10},0,""},{5,15,{100.5,200,10},0x1000,"ydebug-1"}};
+    auto a=arrival(now,{1},asked);CHECK(a&&a->actor==5);                    // 1 was there before; 3 has no body; 4 is 4 m off
+    CHECK(!arrival(now,{1,2,5},asked));                                    // nothing new near
+    CHECK(!arrival({{6,16,{110,200,10},0,""}},{},asked));                   // new, but 10 m off
+}
 int main(){
-    parsing();own();others();kept();courier();
+    parsing();own();others();kept();courier();arrivals();
     if(failures){std::fprintf(stderr,"%u parked oracle failures\n",failures);return 1;}
     std::puts("parked oracles passed");return 0;
 }

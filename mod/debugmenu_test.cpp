@@ -116,7 +116,10 @@ void panelChecks(){
         for(auto id:{"porter.heal","porter.health","porter.stamina","porter.battery","porter.material","cargo.bytype","vehicles.truck","vehicles.bike","bosses.replay","bosses.replay_here"}){
             p.run(id,{},180);auto text=m.inbox.take("puppet.debug");CHECK(text&&commands::parseDebug(*text,"run42"));}
         m.here.hereKnown=false;p.run("vehicles.truck",{0,10,1},190);CHECK(!m.inbox.size());   // where I am is not known: nothing posted
-        m.here.hereKnown=true;p.run("vehicles.truck",{0,10,1},200);CHECK(m.inbox.take("puppet.debug")==std::optional<std::string>("vehicles.truck 1200.4 -290.6 56.2 run42\n"));
+        m.here.hereKnown=true;p.run("vehicles.truck",{10,0,1},200);CHECK(m.inbox.take("puppet.debug")==std::optional<std::string>("vehicles.truck 1200.4 -290.6 56.2 run42\n"));   // no facing: ahead is north
+        m.here.facingKnown=true;m.here.forward={1,0};   // facing east: 8 ahead is east, 2 to his right is south
+        p.run("vehicles.bike",{8,2,1},205);CHECK(m.inbox.take("puppet.debug")==std::optional<std::string>("vehicles.bike 1208.4 -302.6 56.2 run42\n"));
+        m.here.facingKnown=false;
         p.run("bosses.replay_here",{36},210);CHECK(m.inbox.take("puppet.debug")==std::optional<std::string>("bosses.replay_here 36 run42\n"));
         p.run("bosses.replay_here",{43},220);CHECK(m.inbox.take("puppet.debug")==std::optional<std::string>("bosses.replay_here 42 run42\n"));   // clamped
         auto replay=parseScripted("run bosses.replay_here 31 run42\n","run42");CHECK(replay.kind==Scripted::Kind::Run&&replay.id=="bosses.replay_here");}
