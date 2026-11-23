@@ -1,11 +1,11 @@
-"""Route challenges in the fake world (docs/ROUTES.md): the real mod (fake.so, fake game memory), one game at a time,
-each with a data folder of its own. Ann presses K (the recording key, through the pad script), walks 60 m over a small
-hill and presses K again: the route string is in her log and in routes/recorded-*.txt. Then the same string runs as a
-challenge (config "route") in three more games: Bob walks it inside the corridor (300 m above the recorded heights,
-and 2 m to the side: the corridor is flat) and finishes; Cee steps 15 m aside and waits out the grace: failed, left
-the corridor; Dee jumps 35 m in one tick: failed, teleported. Each run writes its result file. Checked from the mod's
-status (the route state), its log (ROUTE lines) and the fake info log (notices_shown). A string that is not a
-challenge refuses the start.
+"""Route challenges in the fake world (docs/reference/features/route-challenges.md): the real mod (fake.so, fake game
+memory), one game at a time, each with a data folder of its own. Ann presses K (the recording key, through the pad
+script), walks 60 m over a small hill and presses K again: the route string is in her log and in
+routes/recorded-*.txt. Then the same string runs as a challenge (config "route") in three more games: Bob walks it
+inside the corridor (300 m above the recorded heights, and 2 m to the side: the corridor is flat) and finishes; Cee
+steps 15 m aside and waits out the grace: failed, left the corridor; Dee jumps 35 m in one tick: failed, teleported.
+Each run writes its result file. Checked from the mod's status (the route state), its log (ROUTE lines) and the fake
+info log (notices_shown). A string that is not a challenge refuses the start.
 
   python3 test_route_world.py                      the test, then its mutant build (fake-route-axes.so must fail)
   python3 test_route_world.py LIBRARY PROPERTY     one property (route) against another build

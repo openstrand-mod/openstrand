@@ -1,5 +1,5 @@
 #pragma once
-// The mod's side of the server's jobs (world/README.md "Jobs (`/coop/job*`)", docs/jobs-design.md "Interfaces as built:
+// The mod's side of the server's jobs (world/README.md "Jobs (`/coop/job*`)", docs/reference/features/jobs.md "Interfaces as built:
 // the server"): the server's job policy over the config, the list, a published job fetched by id, and one run's
 // reports (job-run-start at the go with the convoy id, its events at most EventsPerCall a call and one call a second,
 // the result once with its DJT1 track; the referee's verdict back). Pure but for the Worker, a thread that sends the

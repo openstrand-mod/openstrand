@@ -1,5 +1,5 @@
 #pragma once
-// Jobs (docs/jobs-design.md): one piece of play anyone can start, as one JSON document; its parser, canonical form and
+// Jobs (docs/reference/features/jobs.md): one piece of play anyone can start, as one JSON document; its parser, canonical form and
 // rules digest; the paste string; a route challenge (DSR1) wrapped as a job; one runner's state machine (Runner); the
 // merged state of a convoy (Team); the track a result carries and the server's replay of it (verify).
 // Pure: no game, no files, no clock. The mod, the server (world/) and the launcher use the same code, as route.h.
@@ -252,7 +252,7 @@ private:
 struct Track { uint32_t digest32=0;uint64_t claimedMs=0;std::vector<TrackPoint> points; };
 std::string encodeTrack(const Track&,const Point& origin);
 std::optional<Track> decodeTrack(const std::string&,const Point& origin,std::string* why=nullptr);
-// The referee's first check (docs/jobs-design.md "Runs and the referee"): the track replayed through a Runner (quiet,
+// The referee's first check (docs/reference/features/jobs.md "Runs and the referee"): the track replayed through a Runner (quiet,
 // trusting what a track cannot show: a boss beaten, cases delivered, a convoy's other members). "" when it finishes and
 // the claimed time is within ClaimSlackMs of the replay's (longer allowed up to the track's span for a start together),
 // else why not. `together`: the run started at the countdown (the replay starts at the first point). A convoy (coop)

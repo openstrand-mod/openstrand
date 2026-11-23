@@ -1,93 +1,139 @@
-# Roadmap and to-dos
+# Roadmap
 
-What is left between the closed alpha and a public, worldwide service, and the features planned on the way. Items
-marked **(owner)** need a decision or an action from the project's owner; everything else is development work.
-Status of what exists: [STATUS.md](../STATUS.md). Words: [GLOSSARY.md](GLOSSARY.md).
+Where OpenStrand is going and what is left before a public release. For players, server hosts and contributors.
+What exists today is in [STATUS.md](../STATUS.md); terms are in [GLOSSARY.md](GLOSSARY.md). Items marked
+**(owner)** need a decision or an action from the project's owner.
 
-## Closed alpha (now)
+- [Direction](#direction)
+- [Closed alpha](#closed-alpha)
+- [Jobs and Strandbox](#jobs-and-strandbox)
+- [The OpenStrand link](#the-openstrand-link)
+- [Before a public release](#before-a-public-release)
+- [Later](#later)
+- [Not developed further](#not-developed-further)
 
-- [x] **(owner)** Rent the test server (a small Linux VPS near the testers: Ubuntu 24.04, 1 GB, public IPv4) and
-      give the deploy SSH access; then `deploy/vps/deploy.sh` and send testers the `DSG-` invite privately.
-- [x] **(owner)** Publish `v0.1.0-alpha.1` for testers: a GitHub pre-release (2026-11-18).
-- [x] Group play shows other players' gear and carried cargo (next release; off in `v0.1.0-alpha.1`).
-- [x] No Odradek arm left floating by a hidden player's body (next release).
-- [x] First run of `deploy/vps` on a real server (2026-11-18): two PCs on one home network joined over the internet,
-      met through the relay (24 ms round trip), F2 marks reached the server's log.
-- [ ] Players joining from other homes, behind ordinary routers.
-- [ ] A real game crash caught by the crash recorder (dump and marker) and read with `tools/diag_report.py`.
-- [ ] Setup on a PC that downloaded it from GitHub: SmartScreen's wording, the firewall option's administrator prompt.
-- [ ] `tools/diag_report.py --align` with marks shared by more than two logs (group play).
+## Direction
 
-## Before going public
+Set on 2026-11-16, extended on 2026-11-23:
+
+- **Your own save, your own story.** Each player plays their own game and completes their own orders. Story and order
+  progress are not shared. In a boss fight one game owns the fight and the others join it as visitors.
+- **An OpenStrand server run by the players.** It replaces the publisher's online service for the people connected
+  to it and shares everything the game's Social Strand System shares (structures, signs, lost cargo, likes, roads),
+  all of it rather than a selection.
+- **Co-op when you meet.** When players are near each other they see each other and interact, for many players at
+  once.
+- **The OpenStrand link.** Servers can be linked: structures travel between them with filters for each direction,
+  and players of linked servers see each other.
+- **Jobs.** The story and the side orders taken apart into pieces that can be started at will, and new pieces made by
+  players in Strandbox, played as a convoy or as a race.
+
+## Closed alpha
+
+Done:
+
+- **(owner)** Rent the test server and deploy `coop-world` with `deploy/vps`. First run 2026-11-18: two PCs on one
+  home network joined over the internet and met through the relay (24 ms round trip); F2 marks reached the
+  server's log.
+- **(owner)** Publish `v0.1.0-alpha.1` as a GitHub pre-release (2026-11-18).
+- Other players' gear and carried cargo in group play; no Odradek arm left floating near a hidden player. Both ship
+  in the next release.
+
+Open:
+
+- Players joining from other homes, behind ordinary routers.
+- A real game crash caught by the crash recorder and read with `tools/diag_report.py`.
+- Setup on a PC that downloaded it from GitHub: SmartScreen's wording, the firewall option's administrator prompt.
+- `tools/diag_report.py --align` with marks from more than two logs.
+- Live checks of the group-play features that are In development ([STATUS.md](../STATUS.md)).
+
+## Jobs and Strandbox
+
+A **job** is one piece of play that anyone can start at will: a delivery along a line, a boss to beat, a place to
+hold. **Story jobs** are pieces of the game itself (the twelve Boss Battle replays first, then standard orders, then
+story missions). **Community jobs** are made by players in **Strandbox**, the in-game job editor, tested with a
+**dry run**, and published to the server's **job board**. A job is played alone, as a **convoy** (players completing
+it together) or as a **race** (against each other, timed and checked by the server). Route challenges become jobs
+with one stage; existing `DSR1-` strings keep working.
+
+- **Phase 1, Experimental (live 2026-11-23).** The job format and the mod's job runner; the server's job store,
+  referee and boards; Strandbox pages in the debug menu's panel; convoy and race runs; messages, markers, rain, camp
+  alarms and MULE moves as actions; a Boss Battle replay as a temporary boss arena. Not done: the job board page in the
+  game and the launcher's tab; jobs over an OpenStrand link.
+- **Phase 2: open-world traps.** Catcher boss traps (octopus, quad) and MULE traps in the open world are built and
+  were verified live on 2026-11-23 ([debug-menu.md](reference/debug-menu.md#open-world-spawners)). Planned: catcher
+  traps far from a BT area in the runner (`catcherfar`, verified as a lab command), whale and titan traps (they crash
+  away from their arena), BT traps, Higgs and Cliff; story jobs from a content catalogue, more restrictions, the job's
+  own cargo handed in at a terminal, and a web editor on the dashboard's map.
+- **Phase 3, Planned: hostile mode** (PvP), opt-in per job and per server. First candidates: taking cargo another
+  runner dropped, blocking the line with structures, ambushes. No damage between players until a fair way to apply a
+  hit is researched.
+
+Decided (2026-11-23):
+
+- Jobs are shared as a file (`<name>.dsjob.json`) and as a paste string (`DSJ1-...`).
+- Strandbox may publish from the game with an opt-in, write-only job token; drafts are also saved locally.
+- Actions are limited by server preset; actions that write the player's save are off everywhere.
+- Boss traps use open-world spawning. The Boss Battle replay trip is only a fallback, off by default.
+- Public race boards rank only runs the relay has verified; friends servers show every run.
+- Convoy finishers share the board place and likes.
+
+The full design document is added to this repository with phase 1.
+
+## The OpenStrand link
+
+Built: export and import between servers with filters by kind, builder, area and age, and players of linked servers
+shown to each other with their home server's name (Experimental, [STATUS.md](../STATUS.md#hosting-and-administration)).
+World events across a link (MULEs and camps, gazers, rain, boss replays and life, structure levels, orders taken
+together) are built and tested without a game (In development).
+
+Planned:
+
+- Official servers in three regions (Asia-Pacific, Americas, Europe), linked so structures travel worldwide while
+  real-time presence stays regional.
+- Several servers per region when one fills (a relay takes up to 1024 players): the directory sends new players to
+  the least full one; linked presence between a region's servers.
+
+## Before a public release
 
 Security and safety:
 
-- [ ] **Encryption.** HTTP to `coop-world` is plain, and so is the UDP relay: a sign-in ticket, session or relay
-      token seen on the path (public Wi-Fi) can be used within its lifetime. TLS for the HTTP side (a certificate per
-      server, or a TLS front), and an encrypted relay (keys from the player's signed session).
-- [ ] Keyless (friends) servers hand the game's Steam ids to other players through `lookup`: answer without
-      `boundAccount` if the game accepts it, or require player keys everywhere public.
-- [ ] Rate limits per player key (today per address), and a cap on new accounts per address and day.
-- [ ] Moderation: nickname filter, a report button (in the launcher and an F-key in the game), bans shared across
-      the project's servers, an owner's view of reports.
-- [ ] Hosting that withstands attacks on a public UDP port (providers with DDoS mitigation); server addresses served
-      by the directory API, not printed on the website.
-- [ ] **(owner)** A privacy policy (server logs keep addresses 14 days; Australian privacy law and the GDPR once
-      players come from the EU) and a data-removal path.
-- [ ] Code signing for Setup and the binaries (the release script has `SIGN_CMD`; a certificate is needed).
-- [ ] **(owner)** Think about how the game's publisher may see a public service for its game: free, no game
-      files or assets, never on the publisher's servers.
+- **Encryption.** HTTP to the OpenStrand server and the UDP relay are plain: a sign-in ticket, session or relay token
+  seen on the path can be reused within its lifetime. Planned: TLS for HTTP (a certificate per server, or a TLS
+  front) and an encrypted relay keyed from the player's signed session.
+- Friends servers without player keys hand the game's Steam ids to other players through `lookup`. Either answer
+  without `boundAccount`, if the game accepts it, or require player keys on every public server.
+- Rate limits per player key (today per address), and a cap on new accounts per address and day.
+- Moderation: a nickname filter, a report button in the launcher and the game, bans shared across the project's
+  servers, an owner's view of reports.
+- Hosting that withstands attacks on a public UDP port; server addresses served by the directory, not printed on a
+  website.
+- **(owner)** A privacy policy (server logs keep addresses for 14 days; Australian privacy law, and the GDPR once
+  players come from the EU) and a way to have data removed.
+- Code signing for Setup and the binaries (`tools/release.sh` has `SIGN_CMD`; a certificate is needed).
+- **(owner)** Consider how the game's publisher may view a public service: free, no game files or assets, never on
+  the publisher's servers.
 
 Service:
 
-- [ ] **Server directory website**: static site plus a small API (Cloudflare Pages, Workers and D1 planned); servers
-      register with heartbeats signed by their owner key; the directory checks a listed server answers; region,
-      rules preset, version, players.
-- [ ] Launcher: a "Public servers" list from the directory, with its own ping to each server.
-- [ ] Official servers in three regions (Asia-Pacific, Americas, Europe), linked with `--link` so structures travel
-      worldwide while real-time presence stays regional.
-- [ ] Several servers per region when one fills (a relay takes up to 1024 players at once): the directory points new players
-      at the least full one; linked presence between a region's servers.
-- [ ] Automatic updates (the launcher checks the release page; MDK2 and Witness have the pattern).
-- [ ] Router port mapping (UPnP / NAT-PMP) for players who host their own server; Steam friends discovery.
-- [ ] Controller navigation in the launcher; Steam Deck (co-op mod standard section K).
-- [ ] Chain-loading another mod's `avrt.dll` instead of refusing to install next to it.
+- A server directory: a static site and a small API. Servers register with heartbeats signed by their owner key; the
+  directory checks that a listed server answers; region, rules preset, version, players.
+- A "Public servers" list in the launcher, with its own ping to each server.
+- Automatic updates: the launcher checks the release page.
+- Router port mapping (UPnP, NAT-PMP) for players who host; Steam friends discovery.
+- Controller navigation in the launcher; Steam Deck.
+- Chain-loading another mod's `avrt.dll` instead of refusing to install beside it.
+- The new names in the programs: `openstrand-server` for `coop-world`, and the installer and launcher names.
 
-## Features in progress
+## Later
 
-- [ ] **Shareable collections ("kits")**: choose structures you built, export them as a `DSK1-...` string, import
-      one into a world (here or at the original place), within the server's rules (`docs/COLLECTIONS.md`).
-- [ ] **Route challenges**: record a route, set a corridor width (for example 5 m over a mountain), a time limit and
-      rules, share it as a `DSR1-...` string or on a server; the mod checks the runner stays inside the corridor and
-      the server keeps the best times (`docs/ROUTES.md`).
+- Native custom orders: an order that appears at a terminal with its cargo and is handed in at another (needs
+  research: creating order cargo, the order's state, the terminal's list).
+- Collections without a server, and collections of cargo and equipment loadouts.
+- Route challenge results from a game in test mode are marked and kept apart on boards.
+- Received structures that respect the player's own structures (today the game's spacing check is skipped for them).
 
-- [ ] Route challenge results from a game in test mode (unlimited stamina) are marked, and boards keep them apart.
+## Not developed further
 
-## Requested next
-
-In the game's own UI wherever it can carry them, rather than a display of our own.
-
-- [x] **Server info in the game**: P, in the game's own dialogue: which server this is, who is online and who is near, and
-      its rules.
-- [x] **Text chat in the game** between the players on a server: Y, typed on the game's caption, lines in its info log. Off
-      by default on public servers until there is more moderation than kick and ban.
-- [x] **Debug menu in the game**: F3, in the game's own dialogue: stamina, blood and the porter's battery, where test mode is
-      on. A vehicle's battery is still to come.
-- [x] **Hold F1 for a help page**: the co-op keys of this session, in the game's own caption.
-- [x] **Other players on the game's map**, with their names, where the server's rules allow it. Off by default on public
-      servers, where strangers could follow each other across the world.
-
-## Later features
-
-- [ ] Native custom orders: an order that appears at a terminal with its cargo and is handed in at another, with a
-      route challenge's rules (needs research: creating order cargo, the order's state, the terminal's list).
-- [ ] Collections without a server (solo), and collections of cargo and equipment loadouts.
-- [ ] Roads through the server: the game asks and is answered but takes nothing yet (STATUS, "Roads, signs and lost
-      cargo").
-- [ ] Received structures can overlap the player's own (the game's spacing check is skipped for them).
-- [ ] Story, order and reward sharing stay opt-in settings and are not developed further.
-
-## Development
-
-- [ ] Developers who test the player build on the same PC as the lab copies must remove it before lab deploys (the
-      lab checks that the Steam install it links from is unchanged).
+- The two-player link and its story, order and reward sharing stay as opt-in settings.
+- Developers who test the player build on the same PC as the lab copies must remove it before lab deploys.

@@ -1,7 +1,7 @@
-"""Route challenges through the real coop-world over HTTP (challenges.h, ../docs/ROUTES.md "On the server"), with a
-challenge string and a track made here by an encoder of this test's own (a second reading of the DSR1 and DST1 formats):
-a challenge is published, listed, a run is counted on the board and a teleporting run refused, and all of it is still
-there after the server is started again on the same world file.
+"""Route challenges through the real coop-world over HTTP (challenges.h, ../docs/reference/features/route-challenges.md
+"Server API"), with a challenge string and a track made here by an encoder of this test's own (a second reading of
+the DSR1 and DST1 formats): a challenge is published, listed, a run is counted on the board and a teleporting run
+refused, and all of it is still there after the server is started again on the same world file.
 
   python3 test_challenges.py WORLD
 """

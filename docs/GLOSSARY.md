@@ -1,15 +1,16 @@
 # Glossary
 
-The shared words for the owner, testers and developers of Death Stranding Co-op: what each part of the mod is
-called, what the game's own terms mean when the mod uses them, and what the testing words mean. When two words
-seem to fit, the table below says which one to use.
+The terms used in OpenStrand's documentation, launcher and code, for players, server hosts and contributors. Every
+document uses these words with these meanings. When two words seem to fit, the first table says which one to use.
 
-Entries are alphabetical within each section. *Where* names the file or folder a term is defined in when it is
-code. Terms marked **(lab only)** belong to the developers' test setup and never reach a player. Terms marked
-**(planned)** are agreed for the first alpha but not in this checkout yet.
+Entries are alphabetical within each section. *Where* names the file or folder that defines a term in code. Terms
+marked **(lab only)** belong to the developers' test setup and never reach a player. Terms marked **(planned)** name
+something agreed but not built yet.
 
 - [Which word do I use?](#which-word-do-i-use)
+- [Product names](#product-names)
 - [Parts of the mod](#parts-of-the-mod)
+- [Jobs](#jobs)
 - [Game terms](#game-terms)
 - [Testing words](#testing-words)
 
@@ -17,6 +18,18 @@ code. Terms marked **(lab only)** belong to the developers' test setup and never
 
 | If you mean... | Say | Not |
 |---|---|---|
+| The mod and everything in this repository | [OpenStrand](#openstrand) | Death Stranding Co-op, the co-op mod |
+| The program `coop-world.exe` as a whole | [OpenStrand server](#openstrand-server) | world server, relay, strand server |
+| The server's part that carries built objects, likes and roads (HTTP) | [strand server](#strand-server) | relay |
+| The server's part that carries where players are, in real time (UDP) | [relay](#relay) | strand server |
+| Two servers connected to share objects and players | [OpenStrand link](#openstrand-link) | linked servers, federation |
+| Players playing together; a job's co-op mode | [convoy](#convoy) | party, squad, team |
+| A piece of play that can be started at will | [job](#job) ([story job](#story-job) or [community job](#community-job)) | mission, order, contract, quest |
+| The in-game job editor | [Strandbox](#strandbox) | job editor, sandbox |
+| A recorded route | [line](#line) | track, path |
+| Enemies a job spawns when a player arrives | [trap](#trap) (boss trap, BT trap, MULE trap) | trigger, spawn |
+| Players competing on one job | [race](#race) | PvP |
+| Players able to act against each other | [hostile mode](#hostile-mode) | PvP mode |
 | The one other player in a two-player session | [partner](#partner) | double, stand-in |
 | The Sam the mod draws for the partner or another player | [body](#body) (the partner's body) | double, puppet |
 | The game's spare Sam that the mod can borrow | [resident double](#resident-double) | partner |
@@ -24,9 +37,6 @@ code. Terms marked **(lab only)** belong to the developers' test setup and never
 | Other players in group play | [other players](#other-players) (in a boss fight: [visitors](#visitor)) | partners |
 | The DLL in a player's real game folder | [player proxy](#player-proxy) (`avrt.dll`) | redirect, lab proxy |
 | The DLL in a developer's disposable test copy | [lab proxy](#lab-proxy) (`d3dcompiler_47.dll`) | player proxy |
-| The program `coop-world.exe` as a whole | [world server](#world-server) | relay, strand server |
-| Its part that carries built objects, likes and roads (HTTP) | [strand server](#strand-server) | relay |
-| Its part that carries where players are, in real time (UDP) | [relay](#relay) | strand server |
 | A group of structures one player shares with others as text | [collection](#collection) (its text: a [DSK string](#dsk-string)) | kit, blueprint |
 | The game company's own online servers | [the publisher's service](#publishers-service) | server, strand server |
 | The two players in a lobby | [host](#host) and [guest](#guest) | host and client |
@@ -38,6 +48,28 @@ code. Terms marked **(lab only)** belong to the developers' test setup and never
 | The mod's source fingerprint two games compare | [wire identity](#wire-identity) | version |
 | The release name a player sees | [version](#version) | build id |
 | The pinned Steam build of the game | [supported build](#supported-build) (13300582) | version |
+
+## Product names
+
+Decided 2026-11-23. Program, file and configuration names in the code keep their current form until they are
+renamed; documents use the product names and give the current file name where a reader needs it.
+
+<a id="openstrand"></a>**OpenStrand**: the project: the mod, its launcher, its installer and its server. It targets
+DEATH STRANDING DIRECTOR'S CUT on PC and is not affiliated with the game's developer or publisher. The installer
+(`DeathStrandingCoop-Setup.exe`), the launcher (`deathstranding-coop.exe`, "Death Stranding Co-op") and the data
+folder (`%LOCALAPPDATA%\DeathStrandingCoop`) still carry the earlier name.
+
+<a id="openstrand-server"></a><a id="world-server"></a>**OpenStrand server** (aka world server; today's program:
+`coop-world.exe`, to be renamed `openstrand-server`): the players' own server, one program with two parts: the
+[strand server](#strand-server) (TCP/HTTP) and the [relay](#relay) (UDP), on one port number (49100 by default). The
+group's host runs it through the launcher, which stops it six hours after the last player leaves; it never talks to
+the publisher's service. *Where:* `world/`.
+
+<a id="openstrand-link"></a><a id="linked-servers"></a>**OpenStrand link** (aka linked servers): two
+[OpenStrand servers](#openstrand-server) connected with a shared key. They hand each other built objects (each
+direction with filters by kind, builder, area and age) and, with `--link-presence yes`, show each other's players,
+named with their home server ("Bea · north"). Objects never travel back to where they came from. *Where:*
+`world/link.h`; [Linked servers](hosting/openstrand-link.md).
 
 ## Parts of the mod
 
@@ -78,27 +110,30 @@ that number. The reader already understands them: `tools/diag_report.py --align`
 player turns it off, that makes the game build other players' structures as soon as the [strand server](#strand-server)
 hands them over, skipping the game's own range, placement and area checks. *Where:* `mod/received.h`.
 
-<a id="challenge"></a>**Challenge** (aka route challenge; string `DSR1-...`): a recorded delivery route with a
+<a id="challenge"></a>**Challenge** (aka route challenge; string `DSR1-...`): a recorded [line](#line) with a
 [corridor](#corridor), a start and a finish zone and rules (a time limit, no vehicles, at least N cases), which other
 players run in their own game while the mod checks them. Not one of the game's own orders. A finished *run* sends its
 *track* (`DST1-...`) to the group's server, which replays it before it counts on the challenge's board. *Where:*
-`mod/route.h`, `world/challenges.h`, `launcher/challenges.h`; described in `docs/ROUTES.md`.
+`mod/route.h`, `world/challenges.h`, `launcher/challenges.h`; described in [route-challenges.md](reference/features/route-challenges.md). A challenge imports as a
+[job](#job) with one stage.
+
 <a id="collection"></a>**Collection** (aka kit): a group of structures one player built, written as one line of text,
 a [DSK string](#dsk-string), so another player can import it on a [strand server](#strand-server): here where his game
 is, or at the original place. The server makes the structures as his own uploads, under its rules, and tells every
 game, his own too, that his "collection builder" ("Name · collection") built them, so his game builds them like other
 players' ([build received](#build-received)). Made and imported in the launcher's "My strand
-on this server". *Where:* `world/collection.h`, `world/collections.cpp`; `docs/COLLECTIONS.md`.
+on this server". *Where:* `world/collection.h`, `world/collections.cpp`; [collections.md](reference/features/collections.md).
 
 <a id="co-op-data-folder"></a>**Co-op data folder** (aka data folder): `%LOCALAPPDATA%\DeathStrandingCoop\` on a
 player's PC. It holds the [co-op saves](#saves) under `redirect-data\`, the mod under `redirect-data\mod\`,
 `launcher.ini`, [`player.key`](#player-key), the [launcher ticket](#launcher-ticket), [backups](#backups), the
-recorded routes and runs of [challenges](#challenge) (`redirect-data\mod\routes\`) and the group's world file. Uninstalling the mod keeps it. See also [redirect](#redirect).
-[collections](#collection) a player made (`collections\*.dsk`) and the group's world file. Uninstalling the mod keeps it. See also [redirect](#redirect).
+recorded routes and runs of [challenges](#challenge) (`redirect-data\mod\routes\`), the
+[collections](#collection) a player made (`collections\*.dsk`), the logs (`logs\`) and the group's world file.
+Uninstalling the mod keeps it. See also [redirect](#redirect).
 
 <a id="core"></a>**Core** (aka presence core, protocol 1): the game-free networking heart of the real-time layer:
 handshake, player snapshots, clock and [round-trip](#round-trip) estimates, smoothing and a reliable channel for
-events such as cargo. One core runs per pair of players. *Where:* `core/`, described in `core/CORE.md`.
+events such as cargo. One core runs per pair of players. *Where:* `core/`, described in [wire-protocol.md](reference/wire-protocol.md).
 
 <a id="corridor"></a>**Corridor**: the part of the ground a [challenge](#challenge)'s runner must stay in: everything
 within half its width (2 to 100 m) of the recorded route's line, measured flat, so a corridor over a mountain is as
@@ -108,8 +143,8 @@ fails. *Where:* `mod/route.h`.
 <a id="crash-record"></a>**Crash record** (aka crash recorder, hang note): an opt-in part of the proxy
 (`COOP_CRASH_RECORD=1` or `2`) that writes every fault address as module plus offset, the stack, a hang note when the
 game's message loop stops, and a minidump. Today it writes `crash-<pid>-<start>.log/.dmp` in `redirect-data` and only
-the lab can turn it on; the alpha will write `<stem>.crash` and `<stem>.dmp` into the new [logs](#logs) folder
-**(planned)**. *Where:* `redirect/crash_record.h`.
+the lab can turn it on. A player session's crash recording writes into the [logs](#logs) folder
+([Player diagnostics and logs](reference/proxy.md#player-diagnostics-and-logs)). *Where:* `redirect/crash_record.h`.
 
 <a id="crowd"></a>**Crowd**: the mod's side of [broadcast mode](#broadcast): one connection to the relay that sends
 this player's pose and receives everyone near. Also the lab command `crowd N` that makes N test [bodies](#body).
@@ -118,12 +153,12 @@ this player's pose and receives everyone near. Also the lab command `crowd N` th
 <a id="delay"></a>**Delay** (aka presentation delay, interpolation delay): how far in the past the mod shows the
 other player, about 120 ms by default, so their movement can be smoothed between snapshots; on a poor
 [link](#link) it grows. Also the one-way delay a link profile adds. *Where:* `core/`, `mod/timing.h`;
-`mod/README.md`, "Why 120 ms delay".
+[Why 120 ms delay](reference/features/presence.md#why-a-120-ms-delay-and-the-unchanged-bounds).
 
 <a id="dsk-string"></a>**DSK string** (aka collection string; a `.dsk` file holds one): the text form of a
 [collection](#collection): `DSK1-` and Crockford base32 in groups of five, like an invite, with a CRC-32. At most 200
 structures and 16384 characters; anything cut, changed or malformed is refused whole. *Where:* `world/collection.h`;
-`docs/COLLECTIONS.md`, "The DSK string".
+[The DSK string](reference/formats.md#the-dsk-string-dsk1).
 
 <a id="diagnostics"></a>**Diagnostics** (aka diagnostics zip, bug report): About → **Send diagnostics** in the
 launcher (or `deathstranding-coop.exe --diagnostics-zip`) saves a redacted zip on the Desktop with the text report,
@@ -147,39 +182,38 @@ refusing and is for research only.
 <a id="fight-channel"></a>**Fight channel** (aka fights with visitors): opt-in group play for a BT
 [catcher](#catcher) fight: one game owns the fight and (by default) up to nine others join it as [visitors](#visitor) through
 the [relay](#relay); everyone's hits count and the fight ends cleared for all. Config `host_fights`,
-`join_fights`. *Where:* `mod/fights.h`, `world/relay.h`; `mod/README.md`, "Fights with visitors".
+`join_fights`. *Where:* `mod/fights.h`, `world/relay.h`; [Fights with visitors](reference/features/fights.md#fights-with-visitors).
 
 <a id="game-thread"></a>**Game-thread dispatch** (aka game-thread hook, `game_thread`): the way the mod gets to run
 its work on the game's own main thread, between frames, at most 20 times a second, which is required before it may
 call any game function. The [proxy](#player-proxy)'s [observer](#observer) watches the game's message loop and calls
-the mod at a safe moment. *Where:* `mod/game_thread.h`, `redirect/README.md`.
+the mod at a safe moment. *Where:* `mod/game_thread.h`, [proxy.md](reference/proxy.md).
 
 <a id="gear"></a>**Gear**: what a porter visibly wears (backpack, cuff, boots, outfit parts). The mod copies the
 other player's gear onto the [body](#body) it shows. Config `partner_gear`, `others_gear`. *Where:* `mod/gear.h`,
 `mod/outfit.h`.
 
-<a id="group"></a>**Group** (aka group play, group server): play for any number of players on one [world
-server](#world-server): no partner and no lobby; each player plays their own save, and players who are near each
+<a id="group"></a>**Group** (aka group play, group server): play for any number of players on one [OpenStrand server](#openstrand-server): no partner and no lobby; each player plays their own save, and players who are near each
 other see each other. A `mod.json` without `peer` is a group config. Compare [lobby](#lobby). *Where:*
-`mod/README.md`, "Group play"; `launcher/README.md`, "A group on one server".
+[Group play](reference/configuration.md#a-group-config-no-partner); [A group on one server](reference/launcher.md#group-play-on-an-openstrand-server).
 
 <a id="group-invite"></a>**Group invite** (aka group key, `DSG-...`): the code the group's host sends to everyone
 else. It holds the group's key (a random number, `group_secret` in `launcher.ini`), the server's port and the host's
 addresses. Whoever has it can join; it travels unencrypted, so share it only with people you play with. Compare the
-lobby [invite](#invite) (`DS-...`). *Where:* `launcher/README.md`.
+lobby [invite](#invite) (`DS-...`). *Where:* [launcher.md](reference/launcher.md).
 
 <a id="guest"></a>**Guest**: in a two-player [lobby](#lobby), the player who joins. With "Start from the host's
 save" the guest's game starts from the host's newest [checkpoint](#checkpoint). In `mod.json` the guest's
 [role](#role) is `client`.
 
 <a id="host"></a>**Host**: in a two-player [lobby](#lobby), the player who opens it; in [group](#group) play, the
-player whose launcher runs the [world server](#world-server). In two-player play some things follow the host only,
+player whose launcher runs the [OpenStrand server](#openstrand-server). In two-player play some things follow the host only,
 such as rain and story catch-up.
 
 <a id="identity-keys"></a>**Identity keys** (aka player keys, `identity keys`): a server rule (the Public preset)
 under which each player is known by their [player key](#player-key) instead of a name: the launcher's calls are
 signed, and the game signs in with a short-lived ticket the launcher took for it. Under `identity none` (Friends,
-Solo) anyone with the group's key can act as any player. *Where:* `world/identity.h`; `world/README.md`, "Identity".
+Solo) anyone with the group's key can act as any player. *Where:* `world/identity.h`; [Identity](reference/server-api.md#identity-keys-and-request-signing).
 
 <a id="invite"></a>**Invite** (aka lobby invite, `DS-...`): the code a two-player host copies to their friend; also
 as a `deathstranding-coop://` link or a join page link. It carries the lobby's secret and the host's addresses.
@@ -209,21 +243,15 @@ link profile (`link`: `none`, `internet`, `poor`, or `COOP_LINK`) makes the mod 
 two copies on one PC behave like two PCs far apart. *Where:* `mod/link.h`. See [delay](#delay),
 [round trip](#round-trip).
 
-<a id="linked-servers"></a>**Linked servers**: two [world servers](#world-server) connected with a shared key: they
-hand each other built objects (each direction with filters by kind, builder, area and age) and, with
-`--link-presence yes`, show each other's players, named with their home server ("Bea · north"). Objects never
-travel back to where they came from. *Where:* `world/link.h`; `world/README.md`, "Linked servers".
-
 <a id="lobby"></a>**Lobby**: the two-player meeting place in Play: the host opens it, the guest joins with the
 [invite](#invite), both choose Ready, and Start starts both games. Group play has no lobby.
 
 <a id="logs"></a>**Logs**: what the mod, proxy, launcher and server write while they run. Today they are in
 `redirect-data\` of the [co-op data folder](#co-op-data-folder): `mod\mod-<pid>-<start>.log`, the
-[audit log](#audit-log), the [presence log](#presence-log) and [crash records](#crash-record). For the alpha
-**(planned)**, every run writes one UTF-8 file to `%LOCALAPPDATA%\DeathStrandingCoop\logs\` named
-`<UTC time>_<component>_p<pid>.log` (component `game`, `proxy`, `launcher` or `world`), each line numbered and
-chained so damage can be seen, ending with `session end: clean exit`; the oldest are pruned above 200 MB, crashed runs
-kept. [Diagnostics](#diagnostics) collect both layouts.
+[audit log](#audit-log), the [presence log](#presence-log) and [crash records](#crash-record). A player session
+started by the launcher also writes UTF-8 logs, each line numbered and chained so damage can be seen, to
+`%LOCALAPPDATA%\DeathStrandingCoop\logs\` ([proxy.md](reference/proxy.md)). [Diagnostics](#diagnostics) collect both
+layouts.
 
 <a id="mod"></a>**Mod** (`mod.dll`): the part that runs inside the game: it reads the player's pose and state, talks
 to the partner, the relay and the server, and draws the other players. The proxy loads it from
@@ -232,7 +260,7 @@ to the partner, the relay and the server, and draws the other players. The proxy
 <a id="mod-json"></a>**mod.json** (aka the mod config): the mod's settings, beside `mod.dll`. The launcher writes it
 for every start; a developer may write it by hand. Unknown keys, duplicates or anything malformed refuse the start.
 With `"required": true` the game does not start at all when the mod cannot. *Where:* `mod/config.h`;
-`mod/README.md`, "Config, paths and identity". Not to be confused with `coop-mod.json`, the package manifest in the
+[Config, paths and identity](reference/configuration.md#logs-and-diagnostics). Not to be confused with `coop-mod.json`, the package manifest in the
 game folder (`install/README.md`).
 
 <a id="module-policy"></a>**Module policy**: the proxy's rule for which DLLs may load into the game: `strict`,
@@ -258,8 +286,9 @@ a player's save already holds to a [strand server](#strand-server), one at a tim
 when both the player and the server say so. *Where:* `mod/offer_strand.h`.
 
 <a id="other-players"></a>**Other players** (aka others, `others`): in group play, the players near you that the
-relay shows you, each with a [body](#body) and a name. They are shown only: no cargo, structures made in the session,
-vehicles or orders are shared with them. *Where:* `mod/others.h`, `mod/crowd.h`.
+relay shows you, each with a [body](#body) and a name. What else is shared with them (gear, cargo, vehicles,
+enemies, structures) depends on the group-play settings and the server's rules (`STATUS.md`). *Where:*
+`mod/others.h`, `mod/crowd.h`.
 
 <a id="pad-script"></a>**Pad script** (`pad.script`, aka virtual pad): a file of keys, mouse moves, clicks and
 gamepad steps the mod feeds to the game itself, so tests can drive a game copy without using the desktop or the
@@ -307,7 +336,7 @@ everything else: every save, settings and profile path the game uses is moved in
 [co-op data folder](#co-op-data-folder) (or of a lab [copy](#copy)), so the player's ordinary saves are never read
 or written. Also the name of the folder holding the proxy source. *Where:* `redirect/path_map.cpp`.
 
-<a id="relay"></a>**Relay**: the UDP part of the [world server](#world-server) that carries the real-time layer for
+<a id="relay"></a>**Relay**: the UDP part of the [OpenStrand server](#openstrand-server) that carries the real-time layer for
 group play: every game says where its player is, the relay works out who is near whom (by default 150 m to become
 near, 200 m to stop) and passes on their updates, to nobody else. It runs in [pairs](#pairs) or [broadcast](#broadcast) mode.
 *Where:* `world/relay.h`, `core/relay.h`.
@@ -329,27 +358,27 @@ the [core](#core) with its own pings and used to line up the two games' clocks. 
 [link](#link) costs, alongside the [delay](#delay).
 
 <a id="server-owner"></a>**Server owner**: the player whose [player key](#player-key) started the
-[world server](#world-server), normally the group's host. Through the launcher window Server owner they
+[OpenStrand server](#openstrand-server), normally the group's host. Through the launcher window Server owner they
 [review](#review) builds, accept or reject a player, remove a player's objects and change the rules on the running
 server. *Where:* `launcher/owner.h`, `world/api.h`.
 
-<a id="server-policy"></a>**Server policy** (aka rules, presets Friends, Solo, Public): a world server's rules: whose
+<a id="server-policy"></a>**Server policy** (aka rules, presets Friends, Solo, Public): an OpenStrand server's rules: whose
 builds are shared, whether they wait for the owner's [review](#review), limits per player, whether a withdrawn object
 stays as a remnant, and [identity](#identity-keys). The host picks a preset for a new world; each player's own
-choices are kept per server. *Where:* `world/world.h`; `world/README.md`, "Server policy".
+choices are kept per server. *Where:* `world/world.h`; [Server policy](hosting/server-rules.md).
 
 <a id="session-id"></a>**Session** (`session` in `mod.json`): the shared number that ties two games (or a group)
 together; in a lobby it is the invite's secret, in a group the group's key. A run of one game process is a "run",
 not a session.
 
-<a id="setup"></a>**Setup**: putting the co-op files into the game. Today the launcher does it when started from the
-extracted package: `avrt.dll` into the Steam game folder, `mod.dll` into the [co-op data folder](#co-op-data-folder);
-About → Remove co-op from the game takes it out, keeping saves. `install/coop_install.py` does the same from a
-script. A separate `DeathStrandingCoop-Setup.exe` with `status`, `install`, `uninstall` is **(planned)**. *Where:*
-`launcher/core.h` (`setupInstall`), `install/`.
+<a id="setup"></a>**Setup** (`DeathStrandingCoop-Setup.exe`): the installer. It puts `avrt.dll` into the Steam game
+folder and the launcher and mod into the [co-op data folder](#co-op-data-folder), and offers Update, Repair and
+Uninstall; for scripts it has the verbs `status`, `install` and `uninstall`. The launcher, started from the extracted
+package, runs the same install logic; About → Remove co-op from the game takes it out, keeping saves. *Where:*
+`dist/`, `install/`, `launcher/install.*`.
 
 <a id="shared-world"></a>**Shared world** (setting): the two-player launcher setting that starts a
-[world server](#world-server) for a lobby session, so both games sign in to the players' own
+[OpenStrand server](#openstrand-server) for a lobby session, so both games sign in to the players' own
 [strand server](#strand-server). For more players the setting is "Group server" ([group](#group)).
 
 <a id="solo"></a>**Solo** (Play solo): starting the game through the launcher from the co-op saves with nobody else.
@@ -365,7 +394,7 @@ what a [strand server](#strand-server) did with something they built ("Your ladd
 The mod reads them with a notice token the launcher took. *Where:* `mod/strand_notices.h`.
 
 <a id="strand-server"></a>**Strand server** (aka private server, shared world, `online_server`): the HTTP part of the
-[world server](#world-server). The game signs in to it instead of [the publisher's service](#publishers-service) and
+[OpenStrand server](#openstrand-server). The game signs in to it instead of [the publisher's service](#publishers-service) and
 gets other players' structures, names, likes and road materials from it, under the [server
 policy](#server-policy). Compare [relay](#relay). *Where:* `world/api.h`, `world/world.h`, `mod/online.h`.
 
@@ -374,23 +403,23 @@ and walk in circles, to test crowds without many games. *Where:* `mod/swarm.cpp`
 
 <a id="test-mode"></a>**Test mode** (`test_mode`; launcher: "Test mode (alpha)"): a sandbox for alpha testers, off by
 default. **U** drops a set of material crates behind the porter (one set every 5 s, at most 20 of his crates on the
-ground), and blood and stamina stay full. A [world server](#world-server)'s policy setting `test_mode` puts every game
+ground), and blood and stamina stay full. An [OpenStrand server](#openstrand-server)'s policy setting `test_mode` puts every game
 on that server in test mode (the rules before joining say so); for solo and two-player games it is the player's own
 Settings choice. Not the same as the test saves ([saves](#saves)) or a test [copy](#copy). *Where:* `mod/testmode.h`,
-`world/README.md` ("Server policy"). See `docs/TESTERS.md`.
+[Server policy](hosting/server-rules.md). See `docs/players/testers.md`.
 
 <a id="tick"></a>**Tick**: one round of the mod's work, on the [game thread](#game-thread) (at most 20 a second) or on
 the network worker. In [broadcast mode](#broadcast) a game sends one update per tick.
 
 <a id="tickets-and-tokens"></a>**Tickets and tokens**: short-lived secrets the launcher takes from a
-[world server](#world-server) for one game start: the *sign-in ticket* in `online_server` (`/t/TICKET/`), with which
+[OpenStrand server](#openstrand-server) for one game start: the *sign-in ticket* in `online_server` (`/t/TICKET/`), with which
 the game signs in under [identity keys](#identity-keys); the *relay token* in `relay_key`; and the *notice token*
 (`strand_token`) for [strand notices](#strand-notices). Diagnostics mask them. Not the
 [launcher ticket](#launcher-ticket), which is between the launcher and the proxy on one PC.
 
-<a id="version"></a>**Version**: the release name a player sees, such as `0.1.0-alpha.1`. For the alpha it is taken
-from the Git [tag](#tag) and written into the launcher and `coop-mod.json` **(planned)**; this checkout still says
-`0.1.0-dev`. Not the [wire identity](#wire-identity) and not the game's [build](#supported-build).
+<a id="version"></a>**Version**: the release name a player sees, such as `0.1.0-alpha.1`. `tools/release.sh` takes it
+from the Git [tag](#tag) and writes it into every binary, the launcher's About page and `coop-mod.json`; a build
+without the release script says `0.1.0-dev`. Not the [wire identity](#wire-identity) and not the game's [build](#supported-build).
 
 <a id="visitor"></a>**Visitor**: in the [fight channel](#fight-channel), a player whose game joins a catcher fight
 that another game owns. The visitor's game shows its own copy of the fight; their hits and destroyed gazers go to the
@@ -403,14 +432,50 @@ build; the server's broadcast mode keeps different builds apart too. It changes 
 changes and is updated deliberately with `python3 mod/build_id.py --write`. *Where:* `mod/identity.h`,
 `mod/build_id.py`, `core/build_id.h`.
 
-<a id="world-file"></a>**World file** (`world.json`): where a [world server](#world-server) keeps everything:
+<a id="world-file"></a>**World file** (`world.json`): where an [OpenStrand server](#openstrand-server) keeps everything:
 objects, players and their choices, likes, road materials, the policy. The launcher keeps it in `world\` in the
 [co-op data folder](#co-op-data-folder) between sessions; diagnostics never collect it.
 
-<a id="world-server"></a>**World server** (`coop-world.exe`): the players' own server, one program with two parts:
-the [strand server](#strand-server) (TCP/HTTP) and the [relay](#relay) (UDP), on one port number (49100 by
-default). The group's host runs it through the launcher, which starts it to stop by itself six hours after the last
-player; it never talks to the publisher's service. *Where:* `world/`.
+
+## Jobs
+
+Agreed 2026-11-23 for the jobs work ([STATUS.md](../STATUS.md#orders-races-and-jobs) has what is built). Identifiers in the job format, the code
+and the configuration keep their own names (`coop`, `route`, `arena`).
+
+<a id="community-job"></a>**Community job**: a [job](#job) a player made in [Strandbox](#strandbox) and published
+to a server's [job board](#job-board). Code: kind `player`.
+
+<a id="convoy"></a>**Convoy**: players playing together; in particular the players who run one [job](#job) together,
+and that co-op mode of a job (code: `coop`). Convoy finishers share the board place and likes.
+
+<a id="dry-run"></a>**Dry run**: a test run of a job in [Strandbox](#strandbox) by its author, before publishing.
+
+<a id="hostile-mode"></a>**Hostile mode**: a job mode in which players may act against each other (PvP). Reserved;
+opt-in per job and per server when built. Not the same as a [race](#race).
+
+<a id="job"></a>**Job**: one piece of play anyone can start at will, one JSON document: a start, stages of objectives
+(reach, follow, deliver, defeat, survive, hold), restrictions and triggers. A *run* is one attempt at it. Shared as a
+file (`<name>.dsjob.json`) or a paste string (`DSJ1-...`). Not one of the game's own [orders](#order) and not a
+strand contract. Kinds: [story job](#story-job) and [community job](#community-job).
+
+<a id="job-board"></a>**Job board**: the list of jobs a server offers, with each job's results; the server serves it
+and the dashboard lists the jobs; the page in the game (P) and in the launcher are not built yet.
+
+<a id="line"></a>**Line**: a recorded route, the path a [challenge](#challenge) or a job follows; in code and
+strings a route (`DSR1-...`). Recorded with K.
+
+<a id="race"></a>**Race**: a job mode in which players run the same job against each other, started together, timed
+and checked by the server.
+
+<a id="story-job"></a>**Story job**: a [job](#job) made from a piece of the game itself (a Boss Battle replay, a
+standard order, later a story mission), taken from a catalogue for the [supported build](#supported-build). Code:
+kind `content`.
+
+<a id="strandbox"></a>**Strandbox**: the in-game job editor: record a [line](#line), place checkpoints, areas and
+[traps](#trap), set the rules, try it in a [dry run](#dry-run) and publish.
+
+<a id="trap"></a>**Trap**: a job trigger that spawns enemies when a player arrives: a boss trap, a BT trap or a MULE
+trap. Catcher boss traps (octopus, quad) and MULE traps use the open-world spawner; the others are not built yet.
 
 ## Game terms
 
@@ -541,8 +606,9 @@ run with the [lab proxy](#lab-proxy); two copies run at once on one PC as host a
 also chooses the mod's UDP port, `49000 + slot`, which is the `slot` field of `mod.json` for players too.
 
 <a id="evidence"></a>**Evidence**: what a check produced that someone else can look at: values read from the game
-process, the mod's log lines, the server's records, saves compared by hash. `STATUS.md` records each feature with its
-date and evidence. What has not been shown is written as unknown, not guessed.
+process, the mod's log lines, the server's records, saves compared by hash. `docs/VERIFICATION.md` records it for
+each feature; `STATUS.md` gives the date of the latest live check. What has not been shown is written as unknown,
+not guessed.
 
 <a id="fake-memory"></a>**Fake memory, fake world**: game-free tests in which the mod runs against a pretend game:
 fake memory lays out game objects as the real game does (`mod/fake_memory.h`), and the fake world runs the real mod
@@ -553,7 +619,7 @@ fuzzers, [mutants](#mutant). `make test` runs them all.
 
 <a id="live-run"></a>**Live run** (aka live test): a test in the real game. Most live runs so far used two lab
 [copies](#copy) on one PC; a real two-PC run and runs with the [player proxy](#player-proxy) in a real install are
-newer. "Live once" in `STATUS.md` means one such run.
+newer. The **Verified live** column in `STATUS.md` gives the date of the latest one.
 
 <a id="mutant"></a>**Mutant**: a deliberately broken build of one protection (a compile flag such as
 `MUTANT_LINK_NO_LOSS`) that its test must catch. A test that passes on its mutant proves nothing. Every protection has

@@ -1,5 +1,5 @@
 #pragma once
-// The job runner's glue (docs/jobs-design.md, "The mod: the job runner"): one loaded job, its Runner fed with the
+// The job runner's glue (docs/reference/features/jobs.md, "The mod: the job runner"): one loaded job, its Runner fed with the
 // porter's samples, the convoy's relay signals (JobJoin, JobEvent, JobLeave; RaceStart and RaceGo for the countdown),
 // the actions turned into command lines through jobaction.h's gates, the info log's lines, the HUD caption and markers,
 // and mod_status's `job`. Pure: no game, no sockets; mod.cpp gives it samples and facts and sends what it asks for.

@@ -1,4 +1,4 @@
-"""Strandbox, the job editor (jobeditor.h, docs/jobs-design.md "The editor in the game"), in the fake world through the
+"""Strandbox, the job editor (jobeditor.h, docs/reference/features/jobs.md "The editor in the game"), in the fake world through the
 real coop-world: the real mod (fake.so) with `strandbox`.
 
 - editor: Ann opens Strandbox from the debug menu (puppet.menu run strandbox.new), moves through its pages with the

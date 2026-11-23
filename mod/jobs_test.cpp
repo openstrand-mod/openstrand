@@ -1,4 +1,4 @@
-// Jobs (jobs.h, jobaction.h; docs/jobs-design.md): the document's parser fuzzed, its canonical form and rules digest,
+// Jobs (jobs.h, jobaction.h; docs/reference/features/jobs.md): the document's parser fuzzed, its canonical form and rules digest,
 // the paste string, a route challenge wrapped as a job, one runner through each objective, restriction and trigger
 // shape, the arena's steps on made-up game flags, a convoy's merge in any order, and the server's replay of a track;
 // then the action kinds to command lines and their gates. Every protection has a mutant (Makefile JOBS_MUTANTS).
