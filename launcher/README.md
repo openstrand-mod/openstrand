@@ -1,6 +1,6 @@
 # launcher: Windows launcher (`deathstranding-coop.exe`)
 
-Native Win32/C++17 launcher for OpenStrand: Play, Saves, Challenges, Settings and About tabs, group server hosting and
+Native Win32/C++17 launcher for OpenStrand: Play, Saves, Challenges, Jobs, Settings and About tabs, group server hosting and
 joining, player keys, Server owner controls, test saves, proximity voice chat, diagnostics export and Setup install
 logic. For contributors.
 
@@ -11,7 +11,24 @@ make -C launcher all
 make -C launcher test
 make -C launcher voice-test
 make -C launcher challenges-test
+make -C launcher jobboard-test
 ```
+
+## Jobs tab
+
+`jobs.h` and `jobs.cpp` hold the server calls, shared `mod/jobs.*` DSJ1 validation, policy gates and next-launch queue.
+`main.cpp` binds them to the Jobs controls. The server supplies rule summaries and accepts idempotent like/unlike
+requests. Browsing does not request publishing permission; a queued job requests a run-only token unless publishing
+is separately enabled. The launcher reuses the running game's token when browsing a server without player keys.
+
+The queue is kept in `launcher.ini`, tied to the server id, and checked against freshly read rules before launch.
+The existing mod config `jobs` (off by default), `job` and `job_mode` load the selected paste string once at startup.
+A successful group launch clears the launcher queue; a failed launch keeps it. Solo and two-player launches leave it
+queued. Queuing loads a job; it does not start a run. See [Jobs](../docs/players/jobs.md#launcher-jobs-tab).
+
+`jobboard-test` covers the core, real server sockets and one mutant for each new protection. Live acceptance must
+show tab navigation, clipboard import/copy, sorting and filtering, persistent likes and unlike after refresh, hidden
+forbidden modes with a reason, and one queued job loaded on the next group launch but absent from the following one.
 
 ## Documentation
 

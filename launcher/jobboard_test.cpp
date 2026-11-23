@@ -1,0 +1,123 @@
+// Jobs tab oracle: real shared format/config readers, fake HTTP, signed requests; no game clients.
+#include "jobs.h"
+#include "../world/json.h"
+#include "../world/signatures.h"
+#include <cstdio>
+#include <cstdlib>
+#include <ctime>
+namespace jb=launcher::jobs;
+namespace j=mod::jobs;
+namespace st=launcher::strand;
+namespace id=world::identity;
+using V=json::Value;
+static void check(bool ok,const char* why){if(!ok){std::fprintf(stderr,"launcher job board oracle: %s\n",why);std::exit(1);}}
+template<class F> static bool refuses(F f){try{f();return false;}catch(const std::exception&){return true;}}
+static j::Job sample(){mod::route::Route r;r.name="Ridge";r.points={{0,0,0},{100,0,0},{200,0,0}};auto x=*j::importRoute(mod::route::encode(r));x.id="000000000001";x.author=j::Author{"ann","Ann"};return x;}
+static st::Policy policy(){st::Policy p;p.server="server123";for(auto kv:{std::pair<const char*,const char*>{"job_actions","boss"},{"job_saves","off"},{"job_fallback","off"},{"job_board","on"},{"hostile","off"},{"jobs","nobody"}})p.settings.push_back({kv.first,kv.second,"",""});return p;}
+struct Server {
+    j::Job job=sample();bool liked=false,tokenPublish=false,readToken=false,keyed=false;int status=200;unsigned calls=0;
+    std::string credential="abc123def456",raw;id::Keys keys=id::makeKeys();id::Checker checker;
+    st::Target target(){st::Target t;t.address="127.0.0.1";t.port=49100;t.prefix="group";t.account=keyed?id::account(keys.pub):"ann";t.keys=&keys;t.sign=keyed;t.server="server123";return t;}
+    st::Transport transport(){return [this](const std::string& method,const std::string& path,const st::Headers& headers,const std::string& body,st::Http& h){
+        ++calls;
+        if(status==0)return false;
+        if(status!=200){h={status,"{\"message\":\""+credential+"\"}"};return true;}
+        if(!raw.empty()){h={200,raw};return true;}
+        if(keyed){std::map<std::string,std::string> hs;for(auto x:headers){for(auto& c:x.first)c=char(std::tolower(static_cast<unsigned char>(c)));hs.insert(x);}std::string who,why;
+            check(checker.check(hs,method,path,body,"server123",std::time(nullptr),who,why)==id::Checker::Result::Ok&&who==id::account(keys.pub),"job calls retain signed identity");}
+        check(body.find(id::hex(keys.seed))==std::string::npos,"no secret key in job requests");
+        V v=V::object();
+        if(path=="/group/coop/job-token"){
+            check(method=="POST","POST token");auto b=json::parse(body);tokenPublish=b.get("publish").boolean();readToken=!tokenPublish;
+            v.set("token",credential);v.set("publish",tokenPublish);
+        }else if(path.find("/group/coop/jobs?")==0){
+            check(method=="GET","GET job list");v.set("format",1);auto rows=V::array(),r=V::object();r.set("id",job.id);r.set("version",job.version);r.set("name",job.name);r.set("author","Ann");r.set("likes",liked?1:0);r.set("tier","message");r.set("saves",false);r.set("rules_text","corridor 10 m, no vehicles");auto modes=V::array();modes.push("coop");modes.push("race");r.set("modes",modes);r.set("traps",V::array());rows.push(r);v.set("jobs",rows);
+        }else if(path=="/group/coop/job?id="+job.id+"&version=1"){
+            v.set("paste",j::encodePaste(job));v.set("digest",j::digestHex(job));v.set("liked",liked);v.set("likes",liked?1:0);
+        }else if(path=="/group/coop/job-like"){
+            check(method=="POST","POST like");auto b=json::parse(body);check(b.get("id").string()==job.id&&b.get("liked").kind()==V::Bool&&b.get("player").string()==target().account,"idempotent like state for this account");
+            if(!keyed){bool token=false;for(auto& h:headers)if(h.first=="X-Coop-Job-Token"&&h.second==credential)token=true;check(token,"job token header preserved");}
+            liked=b.get("liked").boolean();v.set("ok",true);v.set("likes",liked?1:0);
+        }else{check(false,"unexpected request path");}
+        h={200,v.dump()};return true;
+    };}
+};
+static int sockets(unsigned port){
+    st::Target t;t.address="127.0.0.1";t.port=port;t.prefix="group";t.account="ann";t.name="Ann";t.publishJobs=true;
+    auto io=st::transport(t);std::string token,why;
+    check(st::takeJobToken(t,io,token,why),"socket publishing credential");
+    V body=V::object();body.set("job",j::encodePaste(sample()));body.set("player",t.account);
+    auto publish=[&](const std::string& method,const std::string& path,const st::Headers& headers,const std::string& b,st::Http& h){auto hs=headers;hs.emplace_back("X-Coop-Job-Token",token);return io(method,path,hs,b,h);};
+    st::Http h;check(st::call(t,publish,"POST","/group/coop/job-publish",body.dump(),h)&&h.status==200,"socket publish test fixture");
+    t.publishJobs=false;t.playJobs=true;check(st::takeJobToken(t,io,token,why),"socket run-only credential");
+    std::vector<jb::Listed> rows;check(jb::list(t,io,"likes","race",rows,why)&&rows.size()==1,"socket list/filter");
+    check(rows[0].summary.find("corridor")!=std::string::npos,"socket rules summary");
+    jb::Detail d;check(jb::detail(t,publish,rows[0],d,why)&&!d.liked,"socket details");
+    check(jb::like(t,io,token,d,true,why)&&d.likes==1,"socket like");
+    check(jb::detail(t,publish,rows[0],d,why)&&d.liked,"socket own like");
+    check(jb::like(t,io,token,d,false,why)&&d.likes==0&&!d.liked,"socket unlike");
+    st::Policy p;check(st::fetchPolicy(t,io,p)==st::Fetch::Ok,"socket policy");
+    auto q=jb::queue(d,jb::rules(p),j::Mode::Coop);launcher::Session s;s.group=launcher::Group::Host;s.playerId=77;
+    st::usePolicy(s,p);jb::use(s,q);st::Passes passes;passes.jobToken=token;st::useJobToken(s,passes);
+    check(mod::parseConfig(launcher::config(s)).job==d.paste,"socket selected job reaches real mod config reader");
+    std::puts("launcher job board sockets: list, details, likes, unlike and queued config passed");return 0;
+}
+int main(int argc,char** argv){
+    if(argc==2)return sockets(unsigned(std::stoul(argv[1])));
+
+    auto job=sample();auto text=j::encodePaste(job);auto d=jb::imported(" \r\n"+text+"\n");
+    check(d.paste==text&&j::canonical(d.job)==j::canonical(job),"shared DSJ1 reader and canonical round trip");
+    check(d.text().find("convoy")!=std::string::npos&&d.text().find("corridor")!=std::string::npos&&d.text().find("no traps")!=std::string::npos,"details explain modes, restrictions and traps");
+    for(auto bad:{std::string("DSJ1-invalid"),std::string("{}"),text.substr(0,text.size()-8)})check(refuses([&]{jb::imported(bad);}),"damaged DSJ1 is refused");
+    auto p=policy();auto rules=jb::rules(p);
+    check(jb::refused(job,rules,j::Mode::Coop).empty(),"jobs=nobody forbids publishing only");
+    auto q=jb::queue(d,rules,j::Mode::Race);
+    auto ini=jb::remember("[other]\nkeep=yes\n",q);auto restored=jb::remembered(ini);
+    check(restored.paste==text&&restored.server==p.server&&restored.mode=="race"&&ini.find("keep=yes")!=std::string::npos,"queue persists without replacing other settings");
+    check(jb::remembered(jb::remember(ini,{})).paste.empty(),"queue clears after successful launch");
+    launcher::Session s;s.group=launcher::Group::Host;s.playerId=77;st::usePolicy(s,p);jb::use(s,q);
+    check(jb::launched(ini,s,false)==ini,"preparing or failing a launch keeps the queue");
+    check(jb::remembered(jb::launched(ini,s,true)).paste.empty(),"successful group launch consumes the queue");
+    auto solo=s;solo.group=launcher::Group::None;check(jb::launched(ini,solo,true)==ini,"solo and two-player launches keep the queue");
+    auto c=mod::parseConfig(launcher::config(s));
+    check(c.jobs&&c.job==text&&c.jobMode=="race"&&!c.strandbox&&!c.hostile&&c.jobActions=="boss"&&!c.jobSaves&&!c.jobArenaFallback,"queue reaches the mod's existing load-on-start path without publishing");
+    s.playJobs=false;check(!mod::parseConfig(launcher::config(s)).jobs,"queue gate defaults off");s.playJobs=true;
+    s.jobRulesServer="other123";check(refuses([&]{launcher::config(s);}),"queue cannot cross server identity");s.jobRulesServer=p.server;
+    s.queuedJobMode="hostile";check(refuses([&]{launcher::config(s);}),"launch rechecks the selected mode");s.queuedJobMode="race";
+    s.jobActions="";check(refuses([&]{launcher::config(s);}),"unknown policy fails closed");s.jobActions="boss";
+    auto hostile=job;hostile.modes.push_back(j::Mode::Hostile);
+    check(!jb::refused(hostile,rules,j::Mode::Hostile).empty(),"server hostile opt-in");
+    auto onlyRace=job;onlyRace.modes={j::Mode::Race};check(!jb::refused(onlyRace,rules,j::Mode::Coop).empty(),"job must offer selected mode");
+    auto trap=job;j::Trigger t;t.id="trap";j::Action a;a.kind=j::ActionKind::BossTrap;a.boss="octopus";t.actions={a};trap.triggers={t};
+    auto low=rules;low.actions=j::Tier::Message;check(!jb::refused(trap,low,j::Mode::Coop).empty(),"action tier protection");
+    auto save=job;a.kind=j::ActionKind::Catcher;t.actions={a};save.triggers={t};check(j::writesSave(save)&&!jb::refused(save,rules,j::Mode::Coop).empty(),"save-writing protection");
+    auto fallback=job;a.kind=j::ActionKind::Arena;t.actions={a};fallback.triggers={t};check(j::usesFallback(fallback)&&!jb::refused(fallback,rules,j::Mode::Coop).empty(),"fallback protection");
+    for(bool keyed:{false,true}){
+        Server server;server.keyed=keyed;auto target=server.target();auto io=server.transport();std::vector<jb::Listed> rows;std::string why;
+        check(jb::list(target,io,"new","",rows,why)&&rows.size()==1,"fetch list");
+        check(rows[0].text().find("Ridge by Ann")!=std::string::npos&&rows[0].text().find("convoy, race")!=std::string::npos&&rows[0].text().find("corridor")!=std::string::npos,"rows include author, modes, likes, rules and traps");
+        check(jb::list(target,io,"likes","race",rows,why),"most liked and mode filter");
+        auto n=server.calls;check(!jb::list(target,io,"new&bad=1","",rows,why)&&server.calls==n,"invalid filters never leave the launcher");
+        check(jb::list(target,io,"new","coop",rows,why),"convoy filter");
+        jb::Detail got;check(jb::detail(target,io,rows[0],got,why)&&got.paste==text,"fetch and validate selected version");
+        if(!keyed){auto n=server.calls;check(!jb::like(target,io,"",got,true,why)&&server.calls==n,"likes require an authenticated caller");}
+        std::string token=server.credential;
+        auto read=target;read.playJobs=true;
+        check(st::takeJobToken(read,io,token,why)&&server.readToken&&!server.tokenPublish,"run-only token never requests publishing");
+        check(jb::like(target,io,token,got,true,why)&&got.liked&&got.likes==1,"like confirmed by server");
+        check(jb::like(target,io,token,got,true,why)&&got.likes==1,"like idempotent");
+        check(jb::like(target,io,token,got,false,why)&&!got.liked&&got.likes==0,"unlike confirmed");
+        for(int status:{0,403}){server.status=status;auto before=got;
+            check(!jb::like(target,io,token,got,true,why)&&got.liked==before.liked&&got.likes==before.likes&&why.find(token)==std::string::npos,"failed request preserves state and hides credential");}
+        server.status=200;server.raw="{\"ok\":false,\"likes\":999}";
+        check(!jb::like(target,io,token,got,true,why)&&!got.liked,"unconfirmed like never changes state");
+        server.raw="{\"paste\":\""+text+"\",\"digest\":\"wrong\"}";
+        check(!jb::detail(target,io,rows[0],got,why),"wrong digest refused");
+        auto wrong=rows[0];wrong.id="000000000002";check(!jb::detail(target,io,wrong,got,why),"wrong selected job refused");
+        server.raw="{\"format\":1,\"jobs\":[{\"id\":\"../bad\",\"name\":\"Bad\",\"author\":\"Ann\",\"likes\":0,\"version\":1,\"modes\":[\"coop\"],\"traps\":[],\"tier\":\"message\"}]}";
+        check(!jb::list(target,io,"new","",rows,why)&&rows.empty(),"malformed list clears stale rows");
+        st::Passes passes;passes.jobToken=token;st::useJobToken(s,passes);check(s.jobToken==token,"run-only token reaches queued session");
+        check(launcher::redact(launcher::config(s)).find(token)==std::string::npos,"run-only token redacted");
+    }
+    std::puts("launcher job board: format, listing, details, signed/token likes, policy and queue passed");
+}

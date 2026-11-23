@@ -58,6 +58,9 @@ struct Session {
     // Opt-in to publishing jobs from Strandbox on group servers. The token is fetched afresh before each game.
     bool publishJobs=false;
     std::string jobToken;
+    bool playJobs=false; // queue opt-in; read/run token, never publishing permission
+    std::string queuedJob,queuedJobServer,queuedJobMode,jobRulesServer,jobActions;
+    bool jobSaves=false,jobFallback=false,jobBoard=false,jobHostile=false;
     // Group play: other players' structures the server hands this game are built at once (`build_received`), skipping
     // the game's spacing and area checks for them. The player's setting, on unless he turns it off.
     bool buildReceived=true;

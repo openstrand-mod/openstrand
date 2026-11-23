@@ -1,7 +1,7 @@
 # Using the launcher
 
 How to use the OpenStrand launcher (`deathstranding-coop.exe`, shown as "Death Stranding Co-op") to join or host a
-group server, manage your structures and settings, run route challenges and send bug reports. For players and testers.
+group server, manage your structures and settings, run route challenges and jobs, and send bug reports. For players and testers.
 For saves and test saves, see [test-saves.md](test-saves.md). For proximity voice chat, see [voice.md](voice.md).
 
 - [First launch and keyboard controls](#first-launch-and-keyboard-controls)
@@ -10,6 +10,7 @@ For saves and test saves, see [test-saves.md](test-saves.md). For proximity voic
 - [Hosting a group server](#hosting-a-group-server)
 - [Two-player lobby and solo play](#two-player-lobby-and-solo-play)
 - [Challenges and collections](#challenges-and-collections)
+- [Jobs](#jobs)
 - [Settings](#settings)
 - [Installing, updating and removing the mod](#installing-updating-and-removing-the-mod)
 - [Bug reports, firewall and other programs](#bug-reports-firewall-and-other-programs)
@@ -111,6 +112,12 @@ server when playing with people you do not know.
     `%LOCALAPPDATA%\DeathStrandingCoop\collections\`.
   - **Import a collection...:** paste a `DSK1-` string or choose **Load .dsk file...**, pick **Here** or **Original
     place**, and choose **Import**. Details: [Collections](collections.md).
+
+## Jobs
+
+The **Jobs** tab lists the group server's community jobs, with mode filters, rules and traps. Select one to copy its
+`DSJ1-` string, like or unlike it, or queue it for the next group launch. You can also import a pasted string.
+See [Jobs](jobs.md#launcher-jobs-tab) for the queue and server policy rules.
 
 ## Settings
 

@@ -265,8 +265,10 @@ board keeps 100 players, ten shown.
 - The **in-game board**: a page on P (after the delivery board): the jobs here, newest, most run, most liked, near me
   (by start distance), with author, length, mode, team size, tier and the three best times; Enter picks one, which
   loads it into the runner and marks its start.
-- The **launcher**: the Challenges tab becomes Challenges and jobs: list, details, **Run this job**, copy as a file
-  (`<name>.dsjob.json`), import a file or a `DSR1-` string, publish, remove.
+- The **launcher Jobs tab**: newest or most liked, mode filter, details, DSJ1 copy and import, like/unlike, and a
+  server-scoped queue for the next group launch. The existing `jobs`, `job` and `job_mode` config path loads it once.
+  It rechecks `job_actions`, `job_saves`, `job_fallback` and `hostile`; `jobs` restricts publishing only, and
+  `job_board` hides results and ranks. Import does not publish.
 - The **dashboard**: a Jobs panel; on its coordinate map a job's route, checkpoints and areas, the runs under way as
   moving points (from the relay places it already shows), the boards. Read only.
 - **Linked servers**: not carried in phase 1 (as challenges); a job file can be imported anywhere.
@@ -298,11 +300,11 @@ is not stopped; nothing more is claimed.
 
 | Call | Who | What |
 |---|---|---|
-| `GET …/coop/jobs?sort=new\|runs\|likes\|near&x=&z=&mode=` | launcher, mod (token), dashboard | the list: id, version, name, author, mode, team, tier, length, runs, likes, best three |
-| `GET …/coop/job?id=&version=` | all | one version's JSON and digest |
+| `GET …/coop/jobs?sort=new\|runs\|likes\|near&x=&z=&mode=` | launcher, mod (token), dashboard | the list: id, version, name, author, mode, team, tier, rules summary, traps, length, runs, likes, best three |
+| `GET …/coop/job?id=&version=` | all | one version's JSON, digest and paste string; likes and the caller's `liked` state |
 | `POST …/coop/job-publish` `{"player","job"}` | signed (launcher) or the job token (mod) | a new job or a new version of his own; checked whole, tier against `job_actions`; answers `id`, `version`, `digest` |
 | `POST …/coop/job-remove` `{"player","id"}` | author, or the owner's signed call | hides it (runs and boards stay readable to their players) |
-| `POST …/coop/job-like` `{"player","id"}` | token | one like a player and job |
+| `POST …/coop/job-like` `{"player","id","liked"?}` | signed or token | idempotent like (`liked` omitted or true) or unlike (false) |
 | `POST …/coop/job-run-start` `{"id","version","digest","mode","team"}` | token | `run`, `server_ms` |
 | `POST …/coop/job-run-event` `{"run","events":[…]}` | token | `ok`; the server's stamps for checkpoints it saw |
 | `POST …/coop/job-run-result` `{"run","outcome","ms","events","track"}` | token | the verdict and the place on the board, or 403 with the reason |

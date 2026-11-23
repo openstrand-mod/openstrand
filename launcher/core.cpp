@@ -1,6 +1,7 @@
 #include "core.h"
 #include "strand.h"
 #include "group_features.h"
+#include "jobs.h"
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
@@ -214,7 +215,7 @@ std::string config(const Session& s) {
 #endif
                 +",\"strand_token\":\""+s.noticeToken+"\"")
 #endif
-            +groupFeaturesConfig(s)+routeKey(s)
+            +groupFeaturesConfig(s)+routeKey(s)+jobs::configKeys(s)
 #ifndef MUTANT_JOB_TOKEN_OPTIN
             +(s.publishJobs&&!s.jobToken.empty()?",\"jobs\":true,\"strandbox\":true"+strandboxKey()+",\"job_token\":\""+s.jobToken+"\"":std::string())
 #else
