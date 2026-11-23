@@ -480,6 +480,27 @@ int main(){
         for(uint64_t x:{Scene,Coll,Body})CHECK(w.get<uint32_t>(x+RefCount)==2);
         arenaKeep(s,Image,cmd("arenakeep"),st,api,log());CHECK(st.arena.size()==3&&w.get<uint32_t>(Body+RefCount)==2);   // held once
         w.put<uint64_t>(H+8,0);CHECK(!bodyData(s,R1));   // unloaded: no body
+        // Restoring in the new world needs its current managers, idle fight state, intact held data and no foreign scene.
+        for(int fault=0;fault<7;++fault){World y=w;unload(y);FarState held=st;
+            if(fault==0)y.put<uint64_t>(Image+CatcherManagerSlot,0);
+            if(fault==1)held.borrowed.active=true;
+            if(fault==2){y.put<int32_t>(C+RecordCount,1);y.put<uint8_t>(Records+RecordInactive,0);}
+            if(fault==3)y.put<uint32_t>(Coll+RefCount,0);
+            if(fault==4)y.put<uint64_t>(T1+TerritoryScene,Scene+0x100);
+            if(fault==5)y.put<int32_t>(C+RecordCount,-1);
+            if(fault==6)y.put<uint64_t>(Image+ActorManagerSlot,0);
+            auto t=y.sampler();std::vector<std::string> q;FarCalls g;auto a2=g.api(y,q);
+            arenaRestore(t,Image,held,a2,log());CHECK(!g.lists&&held.restored.empty());}
+        {World y=w;unload(y);FarState held=st;auto t=y.sampler();std::vector<std::string> q;FarCalls g;auto a2=g.api(y,q);
+            auto unread=mod::discovery::Sampler([&](uint64_t a,void* out,size_t n){return a!=T1+TerritoryScene&&t.read(a,out,n);},Image);
+            arenaRestore(unread,Image,held,a2,log());CHECK(!g.lists&&held.restored.empty());}
+        {World y=w;unload(y);FarState held=st;auto t=y.sampler();std::vector<std::string> q;FarCalls g;auto a2=g.api(y,q);
+            auto unread=mod::discovery::Sampler([&](uint64_t a,void* out,size_t n){return a!=C+RecordCount&&t.read(a,out,n);},Image);
+            arenaRestore(unread,Image,held,a2,log());CHECK(!g.lists&&held.restored.empty());}
+        {World y=w;unload(y);FarState held=st;auto t=y.sampler();std::vector<std::string> q;FarCalls g;auto a2=g.api(y,q);
+            a2.list=[](uint64_t){throw std::runtime_error("listing failed");};bool threw=false;
+            try{arenaRestore(t,Image,held,a2,log());}catch(const std::runtime_error&){threw=true;}
+            CHECK(threw&&held.restored.size()==1&&held.restored[0].sceneSet&&y.get<uint64_t>(T1+TerritoryScene)==Scene);}
         // arenarestore after the arena's unload: the held scene as the record, listed the game's way; arenadrop undoes it.
         unload(w);CHECK(cmd("arenarestore").verb==Verb::ArenaRestore);
         arenaRestore(s,Image,st,api,log());
@@ -492,7 +513,7 @@ int main(){
          y.put<uint64_t>(T1+TerritoryScene,Scene);y.put<uint64_t>(T1,0xdeadbeef);gone.arena.clear();
          arenaDrop(t,Image,gone,a2,log());CHECK(!g.unlists&&y.get<uint64_t>(T1+TerritoryScene)==Scene&&gone.restored.empty());}
         // Without a held scene: left alone.
-        {FarState bare=st;bare.restored.clear();bare.arena.erase(std::remove_if(bare.arena.begin(),bare.arena.end(),[&](const ArenaHold& h){return h.object==Scene;}),bare.arena.end());CHECK(!bare.arena.empty());World y;objects(y);auto t=y.sampler();std::vector<std::string> q;FarCalls g;auto a2=g.api(y,q);
+        {FarState bare=st;bare.restored.clear();bare.arena.erase(std::remove_if(bare.arena.begin(),bare.arena.end(),[&](const ArenaHold& h){return h.object==Scene;}),bare.arena.end());CHECK(!bare.arena.empty());World y=w;auto t=y.sampler();std::vector<std::string> q;FarCalls g;auto a2=g.api(y,q);
          unload(y);bare.kept[0].scene=Scene;arenaRestore(t,Image,bare,a2,log());CHECK(!g.lists&&bare.restored.empty());}
         w.put<uint64_t>(Coll,0x1234);   // the collection was freed and reused: not released
         // ar3: an active fight record while a restored territory is listed refuses the drop.
