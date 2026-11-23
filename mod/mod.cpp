@@ -136,6 +136,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "crowd.h"
 #include "fights.h"
 #include "storyboss.h"
+#include "bossstate.h"
 #include "route.h"
 #include "jobrunner.h"
 #include "jobclient.h"
@@ -6323,6 +6324,42 @@ struct Runtime final:ds::Transport {
             case mod::replayhooks::Kind::Start:o<<"mission start "<<r.a<<(r.b?" passed the check":" refused by the check")<<(mod::groupreplay::replayMission(int64_t(r.a))?" (a boss replay)":"");break;}
             o<<"\n";note(o.str().c_str());}
     }
+    uint64_t bossStateAt=0,bossStateSampled=0;
+    std::string bossStateJson="null";
+    mod::bossstate::Gate bossStateGate(bool gameContext){
+        mod::bossstate::Gate g;g.lab=config.puppetProbe&&!cargoCommand.empty();g.thread=gameContext;
+        auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+        g.loaded=cache.available&&!cache.gated&&u.flagsKnown&&!(u.flags&(mod::ui::LoadingMask|mod::ui::bit(13)));
+        g.inWorld=inWorldNow();g.event=inEvent;g.riding=cache.local.vehicle!=0;return g;
+    }
+    void sampleBossState(uint64_t now,bool gameContext){
+        if(!sampler||!config.puppetProbe||!gameContext)return;
+        auto g=bossStateGate(gameContext);bossStateSampled=now;
+        bossStateJson=mod::bossstate::refusal(g,false).empty()?mod::bossstate::json(mod::bossstate::read(*sampler,anchorNow().entity)):"null";
+    }
+    void tickBossState(uint64_t now,bool gameContext){
+        if(now<bossStateAt)return;
+        bossStateAt=now+1000;sampleBossState(now,gameContext);
+    }
+    void runBossState(const mod::bossstate::Command& command,bool gameContext){
+        auto g=bossStateGate(gameContext);
+        if(auto why=mod::bossstate::refusal(g,command.hit);!why.empty()){note(("BOSSSTATE refused: "+why+"\n").c_str());return;}
+        try{
+            if(command.hit){
+                mod::bossstate::Owned owned;
+                if(spawnMade.fight){owned.id=spawnMade.fight->id;owned.territory=spawnMade.fight->picked;}
+                owned.farFight=farState.borrowed.active&&farState.borrowed.territory==owned.territory;
+                owned.porter=spawnMade.porter;owned.manager=farState.manager;
+                auto h=mod::bossstate::hit(*sampler,anchorNow().entity,g,owned,command.damage,[this](const mod::bossstate::Actor& a,float percent){
+                    mod::storyboss::Part p;p.address=a.lifeAddress;p.percent=a.life->current/a.life->full*100.f;p.catcherType=uint8_t(a.kind);
+                    if(a.kind==3){p.titanDamage=a.component;p.titanEntity=a.entity;}
+                    mod::storyboss::nativeHurt(*sampler)(p,percent);
+                });
+                note(("BOSSHIT "+h.detail+"\n").c_str());
+            }
+            sampleBossState(mod::nowMs(),gameContext);note(("BOSSSTATE "+bossStateJson+"\n").c_str());
+        }catch(const std::exception& e){note((std::string("BOSSSTATE unavailable: ")+e.what()+"\n").c_str());}
+    }
     // Lab (`bosslife 1`): read-only, every 2 s while a boss replay runs: the porter's destructibility (entity+0xc0: the
     // floats +0x5c, +0x68 (damage, as Entity_ExportedSetHealth 0x2361d10 -> 0x23ec3f0 writes it), +0x6c, and the
     // resource's +0x24 (full life)), the catchers' lives, and the actor manager's units (their vtables and actor counts)
@@ -6331,10 +6368,14 @@ struct Runtime final:ds::Transport {
     void tickBossLifeSurvey(uint64_t now){
         if(!bossLifeSurvey||!sampler||now<bossLifeAt)return;bossLifeAt=now+2000;
         auto anchor=anchorNow();std::ostringstream o;o<<"BOSSLIFE replay "<<replayFact()<<", BossBattle "<<(replayRunning?1:0);
-        uint64_t d=0,res=0;float f5c=0,f68=0,f6c=0,full=0;
-        if(anchor.entity&&sampler->read(anchor.entity+0xc0,&d,8)&&d&&sampler->read(d+0x5c,&f5c,4)&&sampler->read(d+0x68,&f68,4)&&sampler->read(d+0x6c,&f6c,4)&&sampler->read(d+0x30,&res,8)&&res&&sampler->read(res+0x24,&full,4))
-            o<<"; porter +5c "<<f5c<<" +68 "<<f68<<" +6c "<<f6c<<" full "<<full;
-        else o<<"; porter's destructibility unread";
+        const auto p=mod::bossstate::read(*sampler,anchor.entity).porter;
+        if(p.destructibility){
+            o<<"; porter destructibility "<<(*p.destructibility?"present":"absent");
+            if(p.damage)o<<" damage "<<*p.damage;
+            if(p.extraLife)o<<" extra "<<*p.extraLife;
+            if(p.destructibilityFull)o<<" full "<<*p.destructibilityFull;
+        }else o<<"; porter destructibility unreadable";
+        if(p.blood)o<<"; porter blood "<<p.blood->current<<"/"<<p.blood->full;else o<<"; porter blood unreadable";
         auto fightsNow=mod::bts::readFights(*sampler,sampler->base);
         if(fightsNow.active>0){o<<"; catchers";for(auto& c:mod::bts::readCatchers(*sampler,sampler->base))o<<" "<<c.percent<<"% (type "<<int(c.type)<<")";}
         o<<"\n";note(o.str().c_str());
@@ -7984,7 +8025,7 @@ struct Runtime final:ds::Transport {
             if(gameContext)tickNotices(now);
             stage="help";stages.enter("help",mod::nowUs());
             if(gameContext)tickHelp(now);
-            if(gameContext){tickSpawners(now);tickRoomExit(now);}
+            if(gameContext){tickSpawners(now);tickRoomExit(now);tickBossState(now,gameContext);}
             stage="cargo command";stages.enter("cargo command",mod::nowUs());
 #ifdef MOD_FAKE_NETWORK
             // The fake world has no cargo calls, so nothing there takes puppet.cargo. It takes the one line whose effect is
@@ -8030,6 +8071,7 @@ struct Runtime final:ds::Transport {
                     // CODE (0x1f + row; ranking 0x24..0x2b), plus 256 for the game's flag call first (writeReplayCode).
                     replayWatch=true;const int32_t code=int32_t(*v&0xff);
                     note(writeReplayCode(code,(*v&0x100)!=0)?("REPLAY code "+std::to_string(code)+" written to the private room's blackboard\n").c_str():"REPLAY code not written: not in the private room, or the flag call's function differs\n");}
+                if(auto c=mod::bossstate::parse(text,mod::runStamp()))runBossState(*c,gameContext);
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"bosslife")){bossLifeSurvey=*v!=0;note(bossLifeSurvey?"BOSSLIFE survey on\n":"BOSSLIFE survey off\n");}
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"storybosshit");v&&*v>100&&*v<=200){
                     // "storybosshit 100+N": takes N percent off the story boss as group_bosses reads it (the titan, Higgs with
@@ -9177,6 +9219,7 @@ unsigned mod_status(char* out,unsigned cap) {
          <<"\",\"recording\":"<<(r.routeRecorder.on()?"true":"false")<<",\"recorded_samples\":"<<r.routeRecorder.samples()
          <<",\"together\":"<<(r.routeRun&&r.routeRun->together()?"true":"false")<<",\"held\":"<<(r.routeRun&&r.routeRun->held()?"true":"false")
          <<",\"together_from\":\""<<Runtime::routeJson(r.routeTogetherFrom)<<"\"}";
+        o<<",\"bossstate_sample_ms\":"<<r.bossStateSampled<<",\"bossstate\":"<<r.bossStateJson;
         o<<",\"job\":"<<(r.jobGlue?r.jobGlue->statusJson():std::string("{\"on\":false,\"state\":\"off\"}"));
         o<<",\"job_caption\":{\"up\":"<<(r.jobCaption.up()?"true":"false")<<",\"shows\":"<<r.fakeJobShows<<",\"hides\":"<<r.fakeJobHides<<"}";
         o<<",\"strandbox\":"<<r.strandboxStatus();

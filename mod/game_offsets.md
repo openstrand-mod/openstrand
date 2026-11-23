@@ -10687,3 +10687,63 @@ object).
 - A restored unit across a load, a Game Over or a private-room entry: nothing unloads a unit the mod listed, and a
   live warrior's entity would go with the world while its actor stays. Release and drop before any of them.
 - Whether a second Cliff replay reuses the kept resource object or loads a second one with the same UUID.
+
+
+## Boss state outside a replay
+
+Engineering reference for contributors diagnosing catcher fights with `bossstate` and `bosshit` (`bossstate.h`).
+**In development — 2026-11-24.** Layouts have static evidence in build 13300582; these commands have no live validation.
+
+`bossstate <stamp>` in `puppet.cargo` reads every active actor of `DSCatcherGameActorUnit`, independently of replay,
+`BossBattle`, territory proximity and the presence of a fight record. It logs `BOSSSTATE` followed by JSON. With
+`puppet_probe`, the game thread samples the same object once per second into status JSON `bossstate`, with monotonic
+`bossstate_sample_ms`. The value is null outside a readable, settled world; the last sample time must advance before
+comparing observations. Actor and record lists have independent `actors_known` and `records_known` flags. A partially
+unreadable list cannot establish that a boss disappeared. Reads make no game calls or memory writes.
+
+| Data | Source on build 13300582 | Evidence and limits |
+|---|---|---|
+| Actor identity and kind | Unit vtable `0x3daf530`; actor vtable `0x3daf3e8`, id `+8`, live `+0x20`; unit resource `+0x58` type | Exact class checks; pool id `(7 << 13) \| (unit.first + slot)` must agree. Includes catcher, quad, whale, titan and ghost. |
+| Position | Actor `+0x28`, three doubles, native x/y/z-up | Actor transform setter `0x22f8aa0` copies to `+0x28/+0x38`. Never the territory centre or spawn point. |
+| Realization | Actor `+0x24` LOD, raw `+0xe0` flags; weak body `+0x68 - 0x20` | A live actor with no body remains in the list with null life. LOD 2 is required for a hit. Raw flags are not decoded into AI state. |
+| Catcher, quad and whale life | Owned `DSCatcherBaseComponent`, vtable `0x3daf340`, full `+0x138`, current `+0x13c` | Same life layout as the story-boss reader. Component owner `+0x48` and actor id `+0x58` must agree. |
+| Titan life | Owned `DSCatcherTitanDamageComponent`, vtable `0x3dac080`; `S = *(comp+0x880)`; current `S+0x50`, full `S+0x54` | Init `0x2a3f6dd`, ratio `0x2a609ca`. Same state block as the replay writer. |
+| Titan part lives | 18 entries, current `S+0x5c+12*i`, full `S+0x60+12*i` | Init `0x2a3f730`..`0x2a3f75a`. `part_lives` keeps the native index, with null for an unreadable or invalid pair. These are part lives; active weak-point exposure is unknown. |
+| Titan phase flags | Raw u32 `S+0x134` | Read at `0x2a5ecca`; damage handler tests bit 16 at `0x2a26a3a`, among other conditions. No complete invulnerability predicate has been established. |
+| Base catcher actions | Two slots at base component `+0x160`, `+0x178`: u32 action hash, result pointer `+8`, float wait timer `+0x10` | `0x2a6d110` stores `MsgDsAiAction+0x10` and its result pointer; `0x2a287e0` cancels matching ids. The timer has a -1 sentinel and is not established as an attack cooldown. |
+| Porter blood | `S = *(porter+0x54e0)`, current `S+0xc0`, maximum `S+0xc4` | Blood setter `0x27400f0`, reads `0x2740144/0x2740150`, write `0x274019b`. Read independently of generic destructibility. |
+| Porter destructibility | Optional pointer `*(porter+0xc0)`, damage `D+0x68`, extra life `D+0x6c`, full `*(D+0x30)+0x24` | Generic setter `0x23ec3f0`. Null pointer is reported as **absent**, separately from an unreadable pointer; blood remains available. |
+| Fight lifecycle | Catcher manager `+0x88/+0x90`, records stride `0x110`, id `+0x20`, type `+0x28`, active while `+0xf0 == 0`, percent `+0xf4` | Active and inactive records are listed separately from actors. |
+
+**Unknown:** the titan's current behavior-node/state id, the target identity for every kind, whether the target is the
+porter, attack cooldown/last-attack time, exposed weak points, complete whale/titan damage-acceptance conditions.
+Those fields are explicitly null, with a reason for the missing AI layout. Component vtable RVAs are included to
+support further tracing. A changing action hash, life field, or visible body alone does not prove functional combat.
+`bossstate_static.py /path/to/ds.exe` checks the executable hash and 15 instruction assertions for the fields above
+and the hit's prologue pins. Fake memory establishes reader/writer behavior, not live functionality.
+
+### The owned far-boss health probe
+
+`bosshit N <stamp>` takes **N percentage points** (integer 1..100) off the boss made by the most recent `catcherfar`.
+It requires the lab command gate, game thread, settled open-world play, the same porter and catcher manager as the
+ownership receipt, a unique realized actor and an active record with matching id, body, type and borrowed territory.
+The actor-init (`0x2a0db30`), titan-update (`0x2a5ec50`) and base-damage (`0x2a68da0`) prologues are pinned before any
+write. Actor, body, health component, state pointer, life address/value and active record are rechecked before use.
+Every refusal writes nothing. No replay flag is required. It logs life before/after and whether a decrease was read.
+
+The command uses the existing `storybosshit`/sharing writer (`storyboss::nativeHurt`): a lower nonzero titan main-life
+store, or the base component's lower nonzero current-life store. It keeps the sharing floor of 0.05 percent and never
+heals or writes zero. **This is a health-writer probe, not a `MsgDamage` combat injection.** The existing replay command
+also uses field stores. Consequently a successful `bosshit` cannot establish that invulnerability permits a weapon
+hit, that a weak point is exposed, or that an attack's damage message is accepted. Death/clear must be tested through
+ordinary combat or the game's script; `bosshit` deliberately cannot force death.
+
+For a live acceptance probe, sample `bossstate` through the replay, hold/release, arena restore and far spawn. Outside
+the replay, require stable actor identity, advancing sample times, finite actor positions that move over time and
+native life/full life. Run `bosshit 10`, then sample again: current life must decrease by ten percent of full life,
+with the nonzero floor, and remain decreased on later updates. Then deliver a normal weapon hit and verify its own
+life decrease. Separately prove that the boss targets the porter and that direct attacks lower the porter's blood,
+with other damage sources excluded. The target layout is still unknown here, so this readout alone cannot pass that
+assertion. Follow a real kill or scripted clear until the same record becomes inactive and its live actor leaves.
+Use `catcherat_end 107` for a stalled owned boss, then `catcherfar_drop`, `arenadrop` and reference cleanup as required;
+cleanup is not evidence of combat death. No claim of a functional open-world boss follows until all those checks pass.
