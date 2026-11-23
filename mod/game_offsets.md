@@ -10504,8 +10504,10 @@ Engineering reference for the `puppet.cargo` lab commands `warriorkeep`, `warrio
 [Higgs and Cliff in the open world](../research/human-bosses-open-world.md). **In development, 2026-11-23.** Target:
 Steam build 13300582. "Binary" below means read instruction by instruction in the pinned executable; "inferred"
 means deduced and not read or run.
-`warriorkeep`, `warriorkept` and `warriordrop` ran in a game once (2026-11-23); `warriorrestore` was refused in that
-run (see "What the replay's unload leaves"), and its repair, `warriorbody` and a warrior made in the world have not run.
+`warriorkeep`, `warriorkept`, `warriorrestore` and `warriorat` in the world ran in a game (2026-11-23): the unit was
+made from the kept resource, its body data streamed again as a new object, the request returned an id, and the game
+faulted when it realized that actor (see "The weapon ids a body needs"). The guard and the repair for that fault,
+`warriorbody` and `warriordrop`'s undo of a restore have not run.
 
 ### What a warrior needs (binary)
 
@@ -10626,6 +10628,72 @@ realizes a reinforcement warrior by itself while its stream is loaded. `warriorb
 calls `0x22f6e90` only for an owned, live actor at LOD 0 with no body whose stream is loaded and which the LOD pass
 does not exclude, and logs before and after.
 
+### The weapon ids a body needs (crash, 2026-11-23)
+
+**Evidence:** one crash record and minidump of a run in a disposable copy (registers and the faulting thread's stack;
+the dump holds no heap), and the pinned executable. "Dump" marks what the dump shows, "binary" what the code shows,
+"inferred" what neither shows.
+
+The run: `warriorkeep` in the Cliff replay (50 objects held), replay ended, save loaded, `warriorrestore` (eight null
+references set, unit made, pool 8), body stream loaded with a **new** body data object whose entity resource is a new
+object too, `warriorat 1` near a MULE camp returned one id at LOD 0. About 3 s later a worker thread read address
+`0x20` at `0x293a5c1`; the main thread then waited for that job forever (`0x22fc247` -> `0x22f9c44`).
+
+| Frame (return address) | Function | What it does (binary) |
+|---|---|---|
+| `0x22fc4a3`, `0x2ade048`, `0x22f925c` | actor manager update job, MULE unit update, LOD mover | Promote the actor |
+| `0x2add7c3`, `0x22f6842` | `0x2add790` -> base `0x22f8f50`; `call [actor vt+0x108]` at `0x22f683c` | Runs after the body entity exists (the entity pointer is tested at `0x22f67d0`). So the body **was made** from the new entity resource |
+| `0x2ac08f9` | MULE actor `vt[+0x108]` = `0x2ac07c0` | Finds the body's `DSMuleWeaponComponent` (descriptor `0x4c12540`) with `0x22b2a60` and calls its `vt[+0x60](component, &actor+0x378, u8 actor+0x388)` |
+| `0x2afcb2e` | `0x2afcb20` | Calls `0x2bafaa0` |
+| `0x2bafb9e` | `0x2bafaa0(component, ids, ...)` | For each weapon slot `i` of the component (`vt[+0x58]` slots, objects at `+0x68`): when `i < ids.count` and the slot's id byte (`+0x12`) is not `ids[i]`, `0x293adb0(*(image+0x7beb0f8), slot, ids[i])`; past the list it asks for id 0 (`0x2bafb21`) |
+| (tail call) | `0x293adb0(system, slot, u8 id)` | Walks the system's table (`i32` count `+0x10`, pointers `+0x18`) for the entry whose byte `+0x20` is the id and jumps to `0x293a580(slot, entry)` with **null when none matches** |
+| fault `0x293a5c1` | `0x293a580(slot, parameter)` | Resets the slot (`0x29156e0`, id `0x5d`), stores the parameter at `slot+0x18` and reads `parameter+0x20` with no test |
+
+- Dump: `rbx` (the parameter) is 0; the saved loop index is 0 (first slot); `r14` is the actor `+0x378`; the actor on
+  the stack is the one `warriorat` made. So the lookup of the **first** id of that actor's list found no entry.
+- Binary: `*(image+0x7beb0f8)` is the `DSWeaponSystem` (descriptor `0x4bdfca0`, made by `0x29198c0`, torn down by
+  `0x291bbd0`). Its init `0x2925410` fills the table at `+0x10` with every `DSWeaponParameter` (descriptor `0x4bde4f0`,
+  0x178 bytes, id byte `+0x20`) of the collection at `*(*(image+0x7c309a8)+0x270)` (`0x29094d0`, its only callers are
+  the init and itself). `image+0x7c309a8` is set once at start (`0x2630a0b`). No other writer of the table was looked for.
+- Binary: `actor+0x378` is an `Array<u8>` (`i32` count, `i32` capacity, data at `+8`). The actor setup copies the
+  config's `InitWeaponIds` into it (`0x2aae58e..0x2aae5fc`: count `config+0x20`, data `config+0x28`, appended with
+  `0x26b53e0`); a type-2 unit gets the single id `0x4f` instead. The config is the kept `DSMuleConfig`.
+- Binary: the config's destructor `0x2af0c80` frees `config+0x28` with the array free `0x19d5870`, so the id storage is
+  the config's own allocation.
+- **Inferred:** the same table served the replay, where the same config gave a warrior a body; so the kept config's
+  ids did not read in the world as they did in the replay (a count of at least 1 and a first byte that is no weapon
+  id). How the unload does that to a held config was not found; a destructor run on an object that is still
+  referenced would leave exactly this (count kept, storage freed) and would also explain the nulled references. **Not
+  excluded:** a table that differs between the replay and the world. `warriorkept` now prints both sides (the config's
+  ids now and at the keep, the table's size), which settles it at the next run.
+- Not the cause (live): the body was not made from a held, hollow object; the stream supplied new body data and a new
+  entity resource, and the entity was created from them.
+
+The rest of `0x2ac07c0` (binary, `0x2ac08f9..0x2ac1080`) reads untested: the unit config at `actor+0xc0` (plain
+numbers `+0x20..+0x5c`), the unit resource's byte `+0x88`, and the pending record at `actor+0xe58` (`0x2ac0d52`). The
+locator `actor+0x18` is tested. The components it looks up with `0x22b2a60` belong to the new body entity, which is
+made from the re-streamed entity resource as in the replay; most results are tested for null, the one at `0x2ac0dae`
+(descriptor `0x4c116f0`) is used at `0x2ac0de4` whenever the component `0x4c15b60` exists. `warriorat` already
+required the unit config and the pending record; of the inputs that come from kept objects the weapon ids were the
+one that was not checked.
+
+What the mod does about it (`spawners.h`, fake-world tests, not run in a game):
+
+- `warriorkeep` records the config's weapon ids while the replay is loaded.
+- `warriorat` reads the config's ids and the weapon system's table (each entry an exact `DSWeaponParameter`) before
+  the request and refuses when an id has no parameter. For a kept config whose ids read differently from the record:
+  when the recorded ids all have a parameter and the list has the same length, each new actor's own list is set to
+  the recorded ids in place (the actor owns that storage; the config's storage is never written); otherwise refusal.
+- After the request, in the same game-thread call and before the actor is moved, every id of each new actor's list
+  must have a parameter. An actor that fails is released at once; when the release fails, the byte `actor+0x1086` is
+  set, which the LOD pass `0x2ad13b0` honours, so the unit's update makes no body for it.
+- `warriorbody` prints the same reads and never promotes an actor whose list fails; it holds it the same way.
+- `warriorkept` ends with `SPAWN warrior realization needs: ...`, the weapon ids line and
+  `SPAWN warrior realization ready` or `NOT ready: ...` with every missing item.
+
+The check runs on the main thread from the mod's game-thread hook; the dump shows the main thread blocked inside the
+actor manager's update while the worker realizes actors, so the two do not overlap (inferred from that one stack).
+
 ### Commands
 
 | Command | Does | Refuses |
@@ -10633,8 +10701,8 @@ does not exclude, and logs before and after.
 | `warriorkeep [0xR]` | Inside the replay: after the same strict read as `warriorat` (exact classes, type 4, config, unit config, loaded body data, readable pool), one reference each on the resource, config, unit config, low-LOD data and variation when set, the body data and its two resources. Every object is checked before the first reference; each increment is read back; a failure gives the new ones back | No loaded Warriors_Battle unit, a missing or unreferenced object, something kept already |
 | `warriorkept` | Reads: resource `intact`, `restorable: ...` (references null after the unload, their objects held; those of the held objects counted) or what changed; each held object the same object with its count; each recorded reference of the resource and of the held objects (as kept, null with its object held, another object, set by `warriorrestore`); the unit (pool, live), units carrying the UUID, the body stream (loaded with the held or a new object, linked, no link); the loaded body data's entity resource and whether it is the held object | none (read only) |
 | `warriorrestore` | Settled open world (the gate of `arenarestore`): each cleared reference, of the resource and of the held objects, set to its held object with a reference (write and count read back); a stream without a link linked again from the held body data; then the kept resource in a collection of its own to `0x22facd0`; verifies a MULE unit now names it; logs the stream | Nothing kept, a changed object, a reference naming another object, a cleared reference whose object is no longer held, a null stream handle, an unreadable unit list, another unit with the UUID. With the resource's unit loaded it only sets references and the link |
-| `warriorat N X Y Z [0xR]` | Unchanged request. A resource needs config, unit config and low-LOD data; a kept resource must be intact, which includes every recorded reference of the held objects (a restorable one is refused: `warriorrestore` first); each new actor must carry the unit, `&resource+0x38`, the resource's config and unit config and a pending record, else it is released at once | As before, plus those |
-| `warriorbody` | Realization check and promotion as above | Stream not loaded, an actor the game keeps without a LOD, a changed identity |
+| `warriorat N X Y Z [0xR]` | Unchanged request. A resource needs config, unit config and low-LOD data; a kept resource must be intact, which includes every recorded reference of the held objects (a restorable one is refused: `warriorrestore` first); each new actor must carry the unit, `&resource+0x38`, the resource's config and unit config, a pending record and a weapon id list whose every id has a weapon parameter, else it is released at once (held without a LOD when the release fails) | As before, plus those, and a config weapon id without a weapon parameter |
+| `warriorbody` | Realization check and promotion as above; prints the weapon ids of the config, of the keep and of the actor | Stream not loaded, an actor the game keeps without a LOD, a changed identity, an actor weapon id without a weapon parameter |
 | `warriordrop` | A unit `warriorrestore` made is taken away with `0x22fb000` (only as the kept object, with no live actor); each reference `warriorrestore` set that still names its object is nulled and its reference given back; then each held object that is still the same object is released | Owned warriors, a live actor in the restored unit, an unreadable unit list |
 
 `roomexit` refuses while a restored warrior unit is listed. A load does not release the references. When the actor
@@ -10664,8 +10732,12 @@ the held body data` only if there was no link, then `unit ... made from the kept
 `intact` and `(set by warriorrestore)`) every few seconds until `body stream loaded ... (a new object)` and
 `warrior loaded body data 0x...: entity resource (+0x38) 0x... (a new object)` (`the held object` means the body would
 be made from the held, partly hollow entity resource; `NULL` means no body can be made);
+the last `warriorkept` lines must be `SPAWN warrior realization: weapon ids of config 0x... [...], at the keep [...]
+(the same) or (CHANGED), weapon parameters N; ...` and `SPAWN warrior realization ready`;
 `warriorat 1 X Y Z` within
-680 m of the porter (expect an id of kind 1 and no `bad state` line); after 3 s `warriorbody` (expect `realized by
+680 m of the porter (expect `SPAWN warriorat realization: ... nothing missing`, an id of kind 1 with
+`weapon ids [...]` (`(set to the kept ids)` when the config's changed) and no `bad state` line; a refusal names the
+weapon id that has no parameter and makes no request); after 3 s `warriorbody` (expect `realized by
 the game`, or `before`/`after ...; promoted`); `humaninv`; watch for 60 s; `warriorrelease`; `warriordrop` (expect
 `restored unit ... taken away`, one `null again, its reference on 0x... given back` per slot and one `given back` per
 object).
@@ -10673,8 +10745,14 @@ object).
 ### Not established
 
 - The code that clears a kept object's references at its file's unload.
-- Whether an effect or a body made from a held object whose own references the unload cleared works or faults: only
-  one level is held. Whether the re-streamed body data names a new entity resource or the held one.
+- Whether an effect made from a held object whose own references the unload cleared works or faults: only one level
+  is held. (The re-streamed body data named a new entity resource, live 2026-11-23, so the body is not made from one.)
+- What the unload does to a held config's weapon id array, and whether the weapon system's table is the same in the
+  replay and in the world (see "The weapon ids a body needs").
+- Whether the weapons of Cliff's soldiers can be made in the world once their ids resolve: `0x293a580` goes on to
+  build the weapon from the parameter (its array at `+0x148`), and what that needs loaded was not read.
+- Whether `actor+0x1086` keeps an actor without a body in every case: read in `0x2ad13b0` only, never set by the mod
+  in a game.
 - Whether the unload empties the entity resource's component array or nulls its elements, and what the two
   `cptr<EntityAction>` members hold afterwards.
 - Whether a link made from the held body data loads: it needs the body data's Location to name a stream that is
