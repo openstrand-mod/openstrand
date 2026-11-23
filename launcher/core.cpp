@@ -103,7 +103,7 @@ static std::string routeKey(const Session& s){
 }
 // Strandbox's own key (F6) beside the publishing opt-in: the player opens the editor without test mode or the debug
 // menu (docs/players/strandbox.md).
-static std::string strandboxKey(){
+[[maybe_unused]] static std::string strandboxKey(){   // unused in the mutants that write no group config
 #ifndef MUTANT_JOB_STRANDBOX_KEY_UNWRITTEN
     return ",\"strandbox_key\":"+std::to_string(mod::StrandboxKey);
 #else

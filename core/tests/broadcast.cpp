@@ -630,13 +630,17 @@ static void signalsTest(){
         g.kind=SignalKind::JobJoin;g.target=jobTarget(0,1,2,0);{auto b=encodeSignal(g);Message m;CHECK(b[16]==113&&parseBuffer(b,m)==WireError::None&&m.signal.target==g.target);}
         g.kind=SignalKind::JobEvent;g.target=jobTarget(0x123456,4,7,9);{auto b=encodeSignal(g);Message m;CHECK(b[16]==114&&parseBuffer(b,m)==WireError::None&&jobTeam(m.signal.target)==0x123456&&jobField(m.signal.target)==4&&jobArg(m.signal.target)==7&&jobSeq(m.signal.target)==9);}
         g.kind=SignalKind::JobLeave;g.target=jobTarget(0x123456,1,0,0);{auto b=encodeSignal(g);Message m;CHECK(b[16]==115&&parseBuffer(b,m)==WireError::None);}
-        for(auto bad:{std::pair<SignalKind,uint64_t>{SignalKind::JobJoin,jobTarget(0,0,0,0)},{SignalKind::JobJoin,jobTarget(0,3,0,0)},{SignalKind::JobJoin,jobTarget(0,1,9,0)},{SignalKind::JobJoin,jobTarget(0,1,0,4)},
+        for(auto bad:{std::pair<SignalKind,uint64_t>{SignalKind::JobJoin,jobTarget(0,0,0,0)},{SignalKind::JobJoin,jobTarget(0,JobModeLast+1,0,0)},{SignalKind::JobJoin,jobTarget(0,1,9,0)},{SignalKind::JobJoin,jobTarget(0,1,0,4)},
                       {SignalKind::JobEvent,jobTarget(0,4,0,1)},{SignalKind::JobEvent,jobTarget(7,0,0,1)},{SignalKind::JobEvent,jobTarget(7,12,0,1)},{SignalKind::JobEvent,jobTarget(7,4,0,0)},
                       {SignalKind::JobLeave,jobTarget(0,1,0,0)},{SignalKind::JobLeave,jobTarget(7,5,0,0)},{SignalKind::JobLeave,jobTarget(7,1,0,3)}}){
             Signal k=g;k.kind=bad.first;k.target=bad.second;CHECK(throws([&]{encodeSignal(k);}));
             Signal ok=g;ok.kind=bad.first;ok.target=bad.first==SignalKind::JobJoin?jobTarget(0,1,0,0):bad.first==SignalKind::JobEvent?jobTarget(7,4,0,1):jobTarget(7,1,0,0);
             auto b=encodeSignal(ok);for(int i=0;i<8;++i)b[24+size_t(i)]=uint8_t(bad.second>>(8*i));CHECK(parseBuffer(b)==WireError::Range);}
-        {auto b=encodeSignal(g);for(uint8_t k:{uint8_t(116),uint8_t(117)}){auto v=b;v[16]=k;CHECK(parseBuffer(v)==WireError::Range);}}
+        // Hostile mode's kinds (116, 117): a serial of a convoy id and a sequence, neither zero; the kinds after them unknown.
+        for(auto kind:{SignalKind::HostileHit,SignalKind::HostileAck}){Signal h=g;h.kind=kind;h.target=2;h.serial=hostileSerial(0x123456,7);
+            auto b=encodeSignal(h);Message m;CHECK(b[16]==uint8_t(kind)&&parseBuffer(b,m)==WireError::None&&hostileTeam(m.signal.serial)==0x123456&&hostileSeq(m.signal.serial)==7);
+            h.serial=hostileSerial(0,7);CHECK(throws([&]{encodeSignal(h);}));h.serial=hostileSerial(0x123456,0);CHECK(throws([&]{encodeSignal(h);}));}
+        {auto b=encodeSignal(g);for(uint8_t k:{uint8_t(118),uint8_t(119)}){auto v=b;v[16]=k;CHECK(parseBuffer(v)==WireError::Range);}}
         CHECK(!signalTargeted(SignalKind::JobEvent)&&!signalTargeted(SignalKind::JobJoin));
         Bench t;t.online();
         CHECK(t.client.signal(SignalKind::JobEvent,7,jobTarget(5,2,0,1),{0,0,0},t.now)&&!t.client.signal(SignalKind::JobEvent,7,jobTarget(5,2,0,2),{0,0,0},t.now+JobEveryMs-1));
