@@ -10890,11 +10890,11 @@ What the mod does about it (fake-world tests, not run in a game):
   unit as before and reports `waiting for the weapon entity resource stream(s)`.
 - `warriorkept` shows per parameter `stream requested, not loaded` or `stream loaded 0x... (a new object)`. A second
   `warriorrestore` then writes the loaded object into the parameter's `+0x80` with a reference (a held object the
-  unload left there is taken out first) when it is a counted object with a model (`+0x58`), and registers the
-  parameter.
+  unload left there is taken out first) when it is a counted object of the held entity resource's class with its
+  ObjectUUID and sound component resources (`+0x90`: no element null or uncounted), and registers the parameter.
 - `warriorat` and `warriorbody` refuse a weapon id (other than 0) whose parameter has no entity resource, one that is
-  not a counted object, one without a model, or, for a parameter the restore registered, one that is not the object
-  its stream has loaded. `warriorkept` prints the same verdict per parameter (`weapon entity can be made` or
+  not a counted object, one with an unsound component array, or, for a parameter the restore registered, one that is
+  not the object its stream has loaded. `warriorkept` prints the same verdict per parameter (`weapon entity can be made` or
   `NO weapon entity: ...`) and lists only such ids as usable for `weapon=0xNN`.
 - When a kept unit's own weapon ids fail these checks and no `weapon=0xNN` was given here or at the keep, `warriorat`
   arms the warrior with the first of `0x3b`, `0x4f`, `0x3f` (EnemyAssaultRifle, DemensAssaultRifle,
@@ -10903,6 +10903,15 @@ What the mod does about it (fake-world tests, not run in a game):
 - `warriordrop` takes the streamed objects out of the parameters, gives their references back and closes the streams
   (`0x1dda190`) after the unregistration.
 - Higgs is unchanged: his entity resources stay null (`higgsrestore entity` sets the held objects back).
+
+Live (2026-11-24, second run): the stream opened by `warriorrestore` loaded an object at a new address within the
+polls that followed, and the close at `warriordrop` ran without a fault. The mod then refused that object and every
+world weapon, because it required a model reference (`+0x58`) that weapon entity resources do not have: the soldiers'
+rifle read `+0x48`, `+0x58` and `+0x68` null **inside the replay**, with six component resources (`+0x90`) and a
+cartridge (`+0x110`). That check is replaced as described above; the class of the streamed object was not printed in
+that run, so whether it is the entity resource is still to be seen (`warriorkept` now prints its vtable, references,
+components and the verdict). `warriorkept` also prints one `weapon entry` line per table entry with the same data
+and `usable` or the reason. The world's table held `0x3b`, `0x3f` and `0x4f` in that run.
 
 Where the ids come from:
 
@@ -10953,7 +10962,10 @@ statically: `warriorkept` and `higgskept` print the table.
 - Whether the unload clears a held parameter's references (inferred from the unit resource's: it clears those).
 - Whether a weapon entity resource streams again outside the replay through a reference linked to the held object
   (a unit's body data did), and whether the object it loads has everything the weapon entity needs (parts, effects,
-  animations): only its model reference is checked.
+  animations): only its class, ObjectUUID and component resources are checked.
+- Whether a world weapon's entity resource, reached through a parameter the game registered, always resolves for a
+  new entity: the mod takes a registered parameter as proof that its file is loaded and does not ask the streaming
+  manager.
 - Whether an entity made from the streamed resource resolves its own resource stream at once (`0x291b0b0`): the
   entity's link and request were not read.
 - What else the MULE weapon component reads of a weapon entity after `0x2af28f2` (the rest of `0x2af2640`, the
