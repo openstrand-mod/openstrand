@@ -52,7 +52,7 @@ std::string account(const Session& s,uint32_t steamAccount){
 }
 Target target(const Session& s,uint32_t steamAccount){
     Target t;t.address=s.group==Group::Host?"127.0.0.1":s.group==Group::Join?s.server:s.host?"127.0.0.1":s.peer;
-    t.port=worldPort(s);t.prefix=worldPrefix(s);t.account=account(s,steamAccount);t.name=s.name;t.colour=s.colour;t.relayId=s.playerId;return t;
+    t.port=worldPort(s);t.prefix=worldPrefix(s);t.account=account(s,steamAccount);t.name=s.name;t.colour=s.colour;t.relayId=s.playerId;t.publishJobs=s.publishJobs;return t;
 }
 std::string Policy::value(const std::string& key) const {for(auto& s:settings)if(s.key==key)return s.value;return {};}
 std::string Policy::text() const {
@@ -186,7 +186,7 @@ bool takePasses(const Target& t,const Transport& send,Passes& out,std::string& w
     if(b.status!=200){why=message(b)+".";return false;}
     try{
         auto ta=json::parseFile(a.body,MaxAnswer),tb=json::parseFile(b.body,MaxAnswer);
-        Passes p{ta.get("ticket").string(),tb.get("token").string(),uint64_t(tb.get("relay_id").integer()),{}};
+        Passes p{ta.get("ticket").string(),tb.get("token").string(),uint64_t(tb.get("relay_id").integer()),{}, {}};
         // The relay id is made from the key: a server that names another one is not the server this key talks to.
         if(!passText(p.ticket)||!passText(p.relayToken)||p.relayId!=world::identity::relayId(t.keys->pub))throw std::runtime_error("bad passes");
         out=p;
@@ -195,6 +195,7 @@ bool takePasses(const Target& t,const Transport& send,Passes& out,std::string& w
 }
 void usePasses(Session& s,const Passes& p){s.signInTicket=p.ticket;s.relayToken=p.relayToken;s.playerId=p.relayId;}
 void useNoticeToken(Session& s,const Passes& p){s.noticeToken=p.noticeToken;}
+void useJobToken(Session& s,const Passes& p){s.jobToken=s.publishJobs?p.jobToken:std::string();}
 void usePolicy(Session& s,const Policy& p){
 #ifndef MUTANT_STRAND_TEST_MODE
     s.serverTestMode=p.value("test_mode")=="on";
@@ -230,7 +231,29 @@ bool takeNoticeToken(const Target& t,const Transport& send,std::string& token,st
     catch(const std::exception&){why="its answer cannot be read.";return false;}
     return true;
 }
+bool takeJobToken(const Target& t,const Transport& send,std::string& token,std::string& why){
+    token.clear();
+#ifndef MUTANT_JOB_TOKEN_FETCH_OPTIN
+    if(!t.publishJobs)return true;
+#endif
+    if(t.account.empty()){why="Your account on the server is not known.";return false;}
+    json::Value body=json::Value::object();body.set("player",t.account);body.set("publish",true);
+    Http h;
+    if(!call(t,send,"POST",base(t)+"/coop/job-token",body.dump(),h)){
+        why="The server did not answer the job publishing request.";return false;}
+    // Never include the response body in an error: it can contain the credential.
+    if(h.status!=200){why="The server refused job publishing (HTTP "+std::to_string(h.status)+").";return false;}
+    try{auto v=json::parseFile(h.body,MaxAnswer);
+        if(!passText(v.get("token").string()))throw std::runtime_error("bad job token");
+#ifndef MUTANT_JOB_TOKEN_SCOPE
+        if(v.get("publish").kind()!=json::Value::Bool||!v.get("publish").boolean())throw std::runtime_error("read-only job token");
+#endif
+        token=v.get("token").string();
+    }catch(const std::exception&){why="The server's job publishing credential cannot be read.";return false;}
+    return true;
+}
 bool hostPasses(Target& t,const Transport& send,unsigned tries,Passes& out,bool& keyed,std::string& why,Policy* read){
+    out=Passes{};
     Policy p;Fetch f=Fetch::Unreachable;
     for(unsigned i=0;i<std::max(1u,tries);++i){
         if(i){
@@ -243,12 +266,13 @@ bool hostPasses(Target& t,const Transport& send,unsigned tries,Passes& out,bool&
         f=fetchPolicy(t,send,p);if(f!=Fetch::Unreachable)break;}
     keyed=false;
     if(f==Fetch::Ok&&read)*read=p;
-    if(f==Fetch::Old)return true;
+    if(f==Fetch::Old){if(t.publishJobs){why="This server does not support job publishing.";return false;}return true;}
     if(f!=Fetch::Ok){why=fetchText(f);return false;}
     if(!identify(t,p,int64_t(std::time(nullptr)),why))return false;
     keyed=p.keys();
     if(keyed&&!takePasses(t,send,out,why)){why="The group server gave your game no sign-in ticket: "+why;return false;}
     std::string none;takeNoticeToken(t,send,out.noticeToken,none);   // none: the game starts without strand notices
+    if(!takeJobToken(t,send,out.jobToken,why))return false;
     return true;
 }
 bool validChoices(const Choices& c){return oneOf(c.offerBuilds,{"yes","no","ask"})&&oneOf(c.offerOld,{"yes","no"});}
@@ -309,6 +333,7 @@ bool sendChoices(const Target& t,const Transport& send,const Choices& c,std::str
 Join join(const Target& given0,const Transport& send,const std::string& ini,const Choices& given,bool game){
     Join j;j.ini=ini;j.target=given0;Target& t=j.target;j.fetched=fetchPolicy(t,send,j.policy,&j.raw);
     if(j.fetched==Fetch::Old){
+        if(t.publishJobs&&game){j.message="This server does not support job publishing. Your game was not started.";return j;}
 #ifndef MUTANT_STRAND_OLD_SERVER
         j.start=true;
 #endif
@@ -340,6 +365,7 @@ Join join(const Target& given0,const Transport& send,const std::string& ini,cons
         j.message="The server gave your game no notice token: "+why;return j;
 #endif
     }
+    if(game&&!takeJobToken(t,send,j.passes.jobToken,why)){j.message=why+" Your game was not started.";return j;}
     j.start=true;j.message="Your choices for this server: "+choicesText(j.choices)+".";
     return j;
 }

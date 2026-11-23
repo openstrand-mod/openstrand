@@ -55,6 +55,9 @@ struct Session {
     // group's server, under every identity; with it the game's config turns strand_notices on. Empty: none (the server
     // is older, or did not give one), and the game starts without them.
     std::string noticeToken;
+    // Opt-in to publishing jobs from Strandbox on group servers. The token is fetched afresh before each game.
+    bool publishJobs=false;
+    std::string jobToken;
     // Group play: other players' structures the server hands this game are built at once (`build_received`), skipping
     // the game's spacing and area checks for them. The player's setting, on unless he turns it off.
     bool buildReceived=true;

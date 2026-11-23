@@ -3255,7 +3255,7 @@ struct Runtime final:ds::Transport {
         if(!jobWorker)return;
         auto& g=*jobGlue;const auto* r=g.runner();
         if(r&&(!jobReport||jobReport->done())&&jobReportFor!=r&&mod::jobclient::serverId(r->job().id)&&(r->state()==mod::jobs::State::Running||r->state()==mod::jobs::State::Suspended)){
-            jobReport=std::make_unique<mod::jobclient::Reporter>(r->job().id,r->job().version,r->digest(),r->mode()==mod::jobs::Mode::Coop?"coop":"race",r->team());
+            jobReport=std::make_unique<mod::jobclient::Reporter>(*r);
             jobReportFor=r;jobReportEnded=false;jobReportTold=false;note(("JOB report: run start, convoy "+std::to_string(r->team())+"\n").c_str());}
         // The run this report was for is gone (another job loaded, unloaded): abandoned for the server.
         if(jobReport&&!jobReportEnded&&jobReportFor!=r){jobReportEnded=true;jobReport->end("abandoned",0,std::string());}
