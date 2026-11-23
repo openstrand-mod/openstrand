@@ -46,6 +46,14 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
     auto position=[&](size_t from)->bool{
         for(size_t i=0;i<3;++i){auto v=number(w[from+i]);if(!v)return false;c.at[i]=*v;}
         c.hasAt=finite(c.at);return c.hasAt;};
+    if(verb==HiggsAt){
+        if((w.size()!=3&&w.size()!=4)||!position(0))return std::nullopt;
+        c.verb=Verb::HiggsAt;
+        if(w.size()==4){auto phase=whole(w[3],2);if(!phase)return std::nullopt;c.mode=*phase;}
+        return c;}
+    for(auto entry:{std::pair<const char*,Verb>{HiggsInv,Verb::HiggsInv},{HiggsKeep,Verb::HiggsKeep},
+        {HiggsKept,Verb::HiggsKept},{HiggsRestore,Verb::HiggsRestore},{HiggsDrop,Verb::HiggsDrop},{HiggsRelease,Verb::HiggsRelease}})
+        if(verb==entry.first){if(!w.empty())return std::nullopt;c.verb=entry.second;return c;}
     if(verb==HumanInv||verb==WarriorRelease){
         if(!w.empty())return std::nullopt;
         c.verb=verb==HumanInv?Verb::HumanInv:Verb::WarriorRelease;return c;}
@@ -146,6 +154,12 @@ std::string gate(const Gate& g){
 }
 bool cleanup(const Command& c){return c.verb==Verb::CatcherAtEnd||c.verb==Verb::MuleRelease||c.verb==Verb::WarriorRelease;}
 std::string gate(const Gate& g,const Command& c){
+    if(higgsCommand(c.verb)){
+        if(!g.puppetProbe)return "needs puppet_probe (the lab command files)";
+        if(!g.gameThread)return "not on the game thread";
+        if(!g.loaded)return "Higgs experiment needs a loaded world";
+        if(c.verb==Verb::HiggsInv||c.verb==Verb::HiggsKept||c.verb==Verb::HiggsRelease||c.verb==Verb::HiggsDrop)return {};
+        return gate(g);}
     const bool keeping=c.verb==Verb::WarriorKeep||c.verb==Verb::WarriorKept||c.verb==Verb::WarriorDrop||c.verb==Verb::WarriorRestore||c.verb==Verb::WarriorBody;
     if(c.verb==Verb::WarriorAt||c.verb==Verb::HumanInv||c.verb==Verb::WarriorRelease||keeping){
 #ifdef MUTANT_WARRIOR_LAB
@@ -1990,6 +2004,326 @@ void warriorBody(const discovery::Sampler& s,uint64_t base,const MuleApi& api,co
         }catch(const std::exception& e){log("WARRIORBODY refused id "+hex(o.id)+": "+e.what()+"\n");}
     }
 }
+// ---- Higgs retention and single-phase creation ----
+bool higgsCommand(Verb v){return v>=Verb::HiggsInv&&v<=Verb::HiggsRelease;}
+std::string higgsGate(const HiggsContext& c,Verb v){
+    Command command;command.verb=v;
+#ifndef MUTANT_HIGGS_GATE
+    if(auto why=gate(c.gate,command);!why.empty())return why;
+#else
+    (void)command;
+#endif
+#ifndef MUTANT_HIGGS_REPLAY
+    if(v!=Verb::HiggsKept&&v!=Verb::HiggsRelease&&v!=Verb::HiggsDrop&&!c.missionKnown)return "mission 20615 state unknown";
+    if(v==Verb::HiggsKeep&&(c.replay!=1||!c.mission20615))return "higgskeep needs replay 34, mission 20615 running";
+    if((v==Verb::HiggsRestore||v==Verb::HiggsAt)&&(!c.settledWorld||c.replay!=0||c.replayPending||c.mission20615))
+        return "needs settled open world, no replay running/armed, mission 20615 idle";
+#endif
+    return {};
+}
+bool HiggsState::world(uint64_t p,uint64_t m,bool loaded){
+    bool changed=false;
+#ifndef MUTANT_HIGGS_WORLD
+    if(!loaded||!p||!m||p!=porter||m!=manager){changed=owned.has_value();owned.reset();}
+#endif
+    porter=loaded?p:0;manager=loaded?m:0;return changed;
+}
+namespace {
+void higgsRequire(bool yes,const std::string& why){if(!yes)throw std::runtime_error(why);}
+struct HiggsPool { WarriorUnits units;uint64_t actor=0;uint32_t id=NoActor;uint8_t live=0; };
+HiggsPool higgsPool(const discovery::Sampler& s,uint64_t b,const KeptWarrior& k){
+    HiggsPool p;uint64_t actors=0,r=0,unit=0;uint32_t first=0;
+    higgsRequire(warriorUnits(s,b,k.resource,k.uuid,p.units)&&p.units.unit&&p.units.sameUuid==1,"missing/ambiguous Higgs unit or UUID");
+    unit=p.units.unit;
+#ifndef MUTANT_HIGGS_POOL
+    higgsRequire(rvaOf(s,b,unit)==HiggsUnitVtable&&p.units.pool==1&&s.read(unit+UnitResource,&r,8)&&r==k.resource
+        &&s.read(unit+UnitFirst,&first,4)&&first<8192&&s.read(unit+UnitActors,&actors,8)&&actors
+        &&s.read(actors,&p.actor,8)&&rvaOf(s,b,p.actor)==HiggsActorVtable
+        &&s.read(p.actor+8,&p.id,4)&&(p.id&NoActor)==((20u<<13)|first)
+        &&s.read(p.actor+ActorLive,&p.live,1)&&p.live<=1&&get<uint64_t>(s,p.actor+ActorUnit)==unit,
+        "Higgs unit/pool/class/id/live contract differs");
+#else
+    (void)r;(void)first;actors=get<uint64_t>(s,unit+UnitActors);p.actor=get<uint64_t>(s,actors);p.id=get<uint32_t>(s,p.actor+8);p.live=get<uint8_t>(s,p.actor+ActorLive);
+#endif
+    return p;
+}
+void higgsSame(const discovery::Sampler& s,uint64_t b,const KeptHiggs& h,bool slots){
+    const auto& k=h.refs;
+#ifndef MUTANT_HIGGS_SAME
+    higgsRequire(reflectedType(s,b,k.resource)==HiggsResourceType&&rvaOf(s,b,k.resource)==k.resourceVtable
+        &&uuidAt(s,k.resource+ResourceUuid)==k.uuid&&refs(s,k.resource),"held Higgs resource identity changed");
+    for(const auto& hold:k.held)higgsRequire(rvaOf(s,b,hold.object)==hold.vtable&&refs(s,hold.object),hold.what+" changed or lost references");
+    higgsRequire(reflectedType(s,b,h.config)==HiggsConfigType,"held config class changed");
+#endif
+    for(const auto& l:k.slots){uint64_t now=0;auto state=slotNow(s,b,k,l,now);
+        higgsRequire(state==SlotNow::Kept||(!slots&&state==SlotNow::Restorable),slotText(s,b,k,l));}
+    for(const auto& a:h.arrays){uint32_t n=0;uint64_t data=0;
+        higgsRequire(s.read(a.owner+a.offset,&n,4)&&s.read(a.owner+a.offset+8,&data,8),"held array unreadable");
+        if(!slots&&!n&&!data)continue; // destructor cleared/freed it: restore allocates new engine storage
+#ifndef MUTANT_HIGGS_ARRAY
+        higgsRequire(n==a.count&&data==a.data,"held array storage changed/ambiguous");
+#endif
+        std::vector<uint8_t> now(a.bytes.size());
+        higgsRequire(now.empty()||s.read(data,now.data(),now.size()),"held array contents unreadable");
+        if(a.pointers){for(uint32_t i=0;i<n;++i){uint64_t got=0,want=0;std::memcpy(&got,now.data()+8*i,8);std::memcpy(&want,a.bytes.data()+8*i,8);
+            higgsRequire(got==want||(!slots&&!got&&heldWarrior(s,b,k,want)),"array reference changed or no longer held");}}
+        else higgsRequire(now==a.bytes,"config scalar array changed");
+    }
+    std::array<float,3> lives{};
+    higgsRequire(s.read(h.config+0x40,lives.data(),12)&&lives==h.lives,"held phase lives changed");
+}
+void higgsHold(const discovery::Sampler& s,uint64_t b,KeptHiggs& h,const HiggsApi& api,uint64_t object,const std::string& what,uint64_t owner=0,uint64_t at=0){
+    if(!object)return;
+    auto& k=h.refs;
+#ifndef MUTANT_HIGGS_HOLD_OBJECT
+    higgsRequire(imageObject(s,b,object)&&refs(s,object)&&refs(s,object)<0xfffffffe,what+" is not a counted image object");
+#endif
+    if(!heldWarrior(s,b,k,object)){
+        const auto before=refs(s,object);
+#ifndef MUTANT_HIGGS_HOLD_REF
+        api.resources.addRef(object);
+#endif
+        if(refs(s,object)==before+1)k.held.push_back({object,rvaOf(s,b,object),what});
+        higgsRequire(refs(s,object)==before+1,what+" reference increment not verified");
+    }
+    if(owner)k.slots.push_back({owner,at,object,what,false,0,0,0});
+}
+void higgsArray(const discovery::Sampler& s,uint64_t b,KeptHiggs& h,const HiggsApi& api,uint64_t owner,uint64_t offset,bool pointers){
+    HiggsArray a;a.owner=owner;a.offset=offset;a.pointers=pointers;a.stride=pointers?8:4;
+    int32_t cap=0;
+    higgsRequire(s.read(owner+offset,&a.count,4)&&a.count<=MaxComponents&&s.read(owner+offset+4,&cap,4)&&cap>=int32_t(a.count)
+        &&s.read(owner+offset+8,&a.data,8)&&(!a.count||a.data),"array count/capacity/data invalid");
+    a.bytes.resize(a.count*a.stride);higgsRequire(a.bytes.empty()||s.read(a.data,a.bytes.data(),a.bytes.size()),"array contents unreadable");
+    if(pointers)for(uint32_t i=0;i<a.count;++i){uint64_t object=0;std::memcpy(&object,a.bytes.data()+8*i,8);
+        higgsRequire(object!=0,"required array reference is null");higgsHold(s,b,h,api,object,"array object "+hex(offset)+"["+std::to_string(i)+"]");}
+    h.arrays.push_back(std::move(a));
+}
+// One restored reference owns one increment. On a rejected write the increment is given back; callers
+// record a receipt only after both the write and the count are verified.
+void higgsSetSlot(const discovery::Sampler& s,const WarriorApi& api,uint64_t at,uint64_t object){
+    const auto before=refs(s,object);
+#ifndef MUTANT_HIGGS_RESTORE_REF
+    api.addRef(object);
+#endif
+    higgsRequire(refs(s,object)==before+1,"slot reference increment not verified");
+#ifndef MUTANT_HIGGS_RESTORE_SLOT
+    api.poke(at,&object,8);
+#endif
+    if(get<uint64_t>(s,at)!=object){api.release(object);throw std::runtime_error("slot write not verified (reference returned)");}
+}
+void higgsBody(const discovery::Sampler& s,uint64_t b,uint64_t resource){
+    const auto body=bodyData(s,resource);const auto entity=get<uint64_t>(s,body+BodyEntityResource);
+#ifndef MUTANT_HIGGS_BODY
+    higgsRequire(body&&rvaOf(s,b,body)==BodyDataVtable&&refs(s,body)&&entity&&rvaOf(s,b,entity)==ControlledEntityVtable&&refs(s,entity),
+        "body stream/entity resource not loaded as exact counted objects");
+    for(auto off:{0x48u,0x58u,0x68u,0x138u,0x148u}){
+        auto o=get<uint64_t>(s,entity+off);higgsRequire(o&&imageObject(s,b,o)&&refs(s,o),"body entity dependency missing at "+hex(off));}
+    uint32_t count=0;uint64_t data=0;
+    higgsRequire(s.read(entity+EntityComponents,&count,4)&&count&&count<=MaxComponents&&s.read(entity+EntityComponents+8,&data,8)&&data,"body component array invalid");
+    for(uint32_t i=0;i<count;++i){const auto component=get<uint64_t>(s,data+8*i);
+        higgsRequire(component&&imageObject(s,b,component)&&refs(s,component),"body component resource missing");}
+#else
+    (void)b;(void)entity;
+#endif
+}
+void higgsReleaseOwned(const discovery::Sampler& s,uint64_t b,HiggsState& state,const HiggsApi& api){
+    if(!state.owned)return;
+    const auto o=*state.owned;
+    higgsRequire(api.find&&api.release,"release/lookup callbacks missing");
+#ifndef MUTANT_HIGGS_OWNED
+    KeptWarrior k;k.resource=o.resource;k.uuid=o.uuid;auto p=higgsPool(s,b,k);
+    higgsRequire(p.units.unit==o.unit&&p.actor==o.actor&&p.id==o.id&&p.live==1&&api.find(o.id)==o.actor,"owned identity changed; nothing released");
+#endif
+    const bool released=api.release(o.id);
+#ifndef MUTANT_HIGGS_RELEASE
+    higgsRequire(released&&!api.find(o.id)&&get<uint8_t>(s,o.actor+ActorLive,1)==0&&!get<uint64_t>(s,o.actor+ActorBody),"native release not verified; ownership retained");
+#else
+    (void)released;
+#endif
+    state.owned.reset();
+}
+}
+void higgsInventory(const discovery::Sampler& s,uint64_t b,const MuleApi& api,const MissionApi& missions,const Log& log){
+    humanInventory(s,b,api,missions,log);
+    for(const auto& u:readUnits(s,b))if(u.vtable==HiggsUnitVtable){
+        const auto actors=get<uint64_t>(s,u.address+UnitActors);
+        for(uint32_t i=0;i<u.pool;++i){const auto actor=get<uint64_t>(s,actors+8*i),config=get<uint64_t>(s,actor+0x180),locator=get<uint64_t>(s,actor+0x18);
+            log("HIGGSINV actor "+hex(actor)+" locator "+hex(locator)+" locatorConfig "+pointerField(s,locator+0xb0)+" config "+hex(config)+" type "+hex(reflectedType(s,b,config))
+                +" P1/P2/P3 "+field<float>(s,config+0x40)+","+field<float>(s,config+0x44)+","+field<float>(s,config+0x48)+"\n");
+            for(auto offset:{0x20u,0x30u,0x50u,0x78u,0x88u})log("HIGGSINV config array "+hex(offset)+" count "+field<int32_t>(s,config+offset)+" data "+pointerField(s,config+offset+8)+"\n");
+            const auto n=get<uint32_t>(s,actor+0x130);const auto data=get<uint64_t>(s,actor+0x138);
+            for(uint32_t j=0;j<std::min(n,uint32_t(MaxComponents));++j){Vec3 v{};log("HIGGSINV candidate "+std::to_string(j)+" "+(s.read(data+24*j,v.data(),24)?text(v):"unknown")+"\n");}
+        }}
+}
+void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const HiggsContext& context,HiggsState& state,const HiggsApi& api,const Log& log){
+    const char* name=c.verb==Verb::HiggsKeep?HiggsKeep:c.verb==Verb::HiggsKept?HiggsKept:c.verb==Verb::HiggsRestore?HiggsRestore:c.verb==Verb::HiggsDrop?HiggsDrop:c.verb==Verb::HiggsAt?HiggsAt:HiggsRelease;
+    auto say=[&](const std::string& row){log("SPAWN "+std::string(name)+": "+row+"\n");};
+    auto& rapi=api.resources;
+    try{
+        higgsRequire(higgsCommand(c.verb)&&c.verb!=Verb::HiggsInv,"unsupported operation");
+        higgsRequire(higgsGate(context,c.verb).empty(),higgsGate(context,c.verb));
+        if(c.verb==Verb::HiggsKept){
+            if(!state.kept){say("nothing kept");return;}
+            const auto& h=*state.kept;const auto& k=h.refs;
+            try{higgsSame(s,b,h,true);say("intact");}catch(const std::exception& e){say(e.what());}
+            say("resource "+hex(k.resource)+" config "+hex(h.config)+" body stream "+streamText(bodyStream(s,k.resource))+" body "+hex(bodyData(s,k.resource))+" owned "+std::to_string(state.owned.has_value()));
+            for(const auto& hold:k.held)say("held "+hold.what+" "+hex(hold.object)+" references "+std::to_string(refs(s,hold.object)));
+            for(const auto& l:k.slots)say("reference "+l.what+" "+pointerField(s,l.at)+(l.set?" (set by higgsrestore)":""));
+            return;}
+        if(c.verb==Verb::HiggsRelease){higgsReleaseOwned(s,b,state,api);say("native lookup gone, live 0, body null (or no owned actor)");return;}
+        higgsRequire(rapi.addRef&&rapi.release&&rapi.poke&&api.allocate&&api.free,"reference/memory callbacks missing");
+        if(c.verb==Verb::HiggsKeep){
+            higgsRequire(!state.kept&&!state.owned,"something kept/owned already; release and drop first");
+            KeptHiggs h;auto& k=h.refs;
+            for(const auto& u:readUnits(s,b))if(u.vtable==HiggsUnitVtable){higgsRequire(!k.resource,"multiple Higgs resources");k.resource=u.resource;k.uuid=u.uuid;}
+            higgsRequire(k.resource&&reflectedType(s,b,k.resource)==HiggsResourceType,"no exact loaded Higgs resource");
+            k.resourceVtable=rvaOf(s,b,k.resource);const auto p=higgsPool(s,b,k);
+            higgsRequire(p.live==1&&api.find&&api.find(p.id)==p.actor,"keep needs the replay's live native Higgs actor");
+            h.config=get<uint64_t>(s,p.actor+0x180);h.locator=get<uint64_t>(s,p.actor+0x18);
+            higgsRequire(reflectedType(s,b,h.config)==HiggsConfigType&&rvaOf(s,b,h.config)==HiggsConfigVtable,"no exact arena config");
+            higgsRequire(s.read(h.config+0x40,h.lives.data(),12)&&s.read(p.actor+0x16c,&h.stamina,4)&&h.stamina>0&&h.stamina<100000000,"phase life/stamina unreadable");
+            for(auto life:h.lives)higgsRequire(std::isfinite(life)&&life>0&&life<1e8,"invalid phase life");
+            higgsBody(s,b,k.resource);k.body=bodyData(s,k.resource);
+            try{
+                higgsHold(s,b,h,api,k.resource,"unit resource");higgsHold(s,b,h,api,h.config,"config");higgsHold(s,b,h,api,k.body,"body data");
+                for(auto off:{BodyEntityResource,BodySecondResource})higgsHold(s,b,h,api,get<uint64_t>(s,k.body+off),"body resource "+hex(off),k.body,k.body+off);
+                const auto entity=get<uint64_t>(s,k.body+BodyEntityResource);
+                for(auto off:{0x48u,0x58u,0x68u,0x138u,0x140u,0x148u})higgsHold(s,b,h,api,get<uint64_t>(s,entity+off),"entity dependency "+hex(off),entity,entity+off);
+                higgsArray(s,b,h,api,entity,EntityComponents,true);
+                for(auto off:{0x20u,0x30u,0x50u})higgsArray(s,b,h,api,h.config,off,true);
+                for(auto off:{0x78u,0x88u})higgsArray(s,b,h,api,h.config,off,false);
+                higgsSame(s,b,h,true);
+            }catch(...){for(auto it=k.held.rbegin();it!=k.held.rend();++it)rapi.release(it->object);throw;}
+            state.kept=std::move(h);say("ready: "+std::to_string(state.kept->refs.held.size())+" objects held, "+std::to_string(state.kept->refs.slots.size())+" reference slots, "+std::to_string(state.kept->arrays.size())+" arrays; mission actor untouched");return;}
+        higgsRequire(state.kept.has_value(),"nothing kept; higgskeep in replay 34 first");
+        auto& h=*state.kept;auto& k=h.refs;
+        if(c.verb==Verb::HiggsDrop){
+#ifndef MUTANT_HIGGS_DROP_LIVE
+            higgsRequire(!state.owned,"owned actor remains; higgsrelease first");
+#endif
+            higgsSame(s,b,h,false);
+            WarriorUnits units;higgsRequire(warriorUnits(s,b,k.resource,k.uuid,units),"unreadable unit list");
+            // Restored references are shared with the unit: even a foreign live actor prevents clearing them.
+#ifndef MUTANT_HIGGS_DROP_LIVE
+            higgsRequire(!units.live,"a live Higgs still uses this resource");
+#endif
+            if(k.listed&&units.unit){
+                higgsRequire(rapi.unlist&&get<uint64_t>(s,b+ActorManagerSlot)==k.manager,"restored unit manager changed");higgsSame(s,b,h,true);
+                rapi.unlist(k.resource);WarriorUnits after;
+#ifndef MUTANT_HIGGS_UNLIST
+                higgsRequire(warriorUnits(s,b,k.resource,k.uuid,after)&&!after.unit,"unit removal not verified; holds retained");
+#endif
+            }
+            for(auto& a:h.arrays)if(a.set){
+                higgsRequire(get<uint64_t>(s,a.owner+a.offset+8)==a.data&&get<uint32_t>(s,a.owner+a.offset)==a.count,"restored array changed; holds retained");
+                uint8_t empty[16]{};rapi.poke(a.owner+a.offset,empty,16);
+                higgsRequire(!get<uint64_t>(s,a.owner+a.offset+8)&&!get<uint32_t>(s,a.owner+a.offset),"array clear not verified");
+                if(a.pointers)for(uint32_t i=0;i<a.count;++i){uint64_t o=0;std::memcpy(&o,a.bytes.data()+8*i,8);rapi.release(o);}
+                api.free(a.data);a.set=false;a.data=0;a.count=0;a.bytes.clear();}
+            for(auto& l:k.slots)if(l.set){uint64_t now=0;const auto status=slotNow(s,b,k,l,now);
+                if(status==SlotNow::Restorable){l.set=false;continue;}
+                higgsRequire(status==SlotNow::Kept,"restored slot changed; holds retained");
+                const uint64_t none=0;rapi.poke(l.at,&none,8);higgsRequire(!get<uint64_t>(s,l.at),"slot clear not verified");rapi.release(l.object);l.set=false;}
+            for(auto it=k.held.rbegin();it!=k.held.rend();++it){
+                higgsRequire(rvaOf(s,b,it->object)==it->vtable&&refs(s,it->object),"held object changed; left alone");rapi.release(it->object);it->object=0;}
+            state.kept.reset();say("unit removed, restored references/arrays undone, holds returned");return;}
+        higgsSame(s,b,h,c.verb==Verb::HiggsAt);
+        if(c.verb==Verb::HiggsRestore){
+            higgsRequire(!state.owned&&rapi.list&&rapi.link,"owned actor or missing listing/link callback");
+            WarriorUnits units;higgsRequire(warriorUnits(s,b,k.resource,k.uuid,units),"unreadable unit list");
+#ifndef MUTANT_HIGGS_UUID
+            higgsRequire(units.sameUuid==(units.unit?1u:0u),"another resource has the held UUID");
+#endif
+            higgsRequire(get<uint64_t>(s,k.resource+BodyStream),"null body stream handle");
+            // Arrays first: mandatory inputs use new engine storage after the replay frees the old storage.
+            for(auto& a:h.arrays){const auto n=get<uint32_t>(s,a.owner+a.offset);const auto data=get<uint64_t>(s,a.owner+a.offset+8);
+                if(!n&&!data&&a.count){
+                    const auto buffer=api.allocate(a.bytes.size());higgsRequire(buffer,"array allocation failed");
+                    std::vector<uint64_t> added;bool installed=false;
+                    try{
+                        rapi.poke(buffer,a.bytes.data(),a.bytes.size());std::vector<uint8_t> read(a.bytes.size());
+                        higgsRequire(s.read(buffer,read.data(),read.size())&&read==a.bytes,"array buffer write not verified");
+                        if(a.pointers)for(uint32_t i=0;i<a.count;++i){uint64_t o=0;std::memcpy(&o,a.bytes.data()+8*i,8);
+                            const auto before=refs(s,o);rapi.addRef(o);higgsRequire(refs(s,o)==before+1,"array element reference not verified");added.push_back(o);}
+                        struct {uint32_t count,capacity;uint64_t data;} header{a.count,a.count,buffer};
+                        rapi.poke(a.owner+a.offset,&header,16);
+                        installed=get<uint64_t>(s,a.owner+a.offset+8)==buffer&&get<uint32_t>(s,a.owner+a.offset)==a.count;
+                        higgsRequire(installed,"array header write not verified");a.data=buffer;a.set=true;
+                    }catch(...){if(!installed){for(auto it=added.rbegin();it!=added.rend();++it)rapi.release(*it);api.free(buffer);}throw;}
+                    say("array "+hex(a.offset)+" rebuilt in engine storage, count "+std::to_string(a.count));
+                }else if(a.pointers)for(uint32_t i=0;i<a.count;++i){uint64_t o=0;std::memcpy(&o,a.bytes.data()+8*i,8);
+                    if(get<uint64_t>(s,data+8*i)==o)continue;
+                    higgsSetSlot(s,rapi,data+8*i,o);k.slots.push_back({a.owner,data+8*i,o,"restored array element",true,a.offset,a.data,a.count});}}
+            for(auto& l:k.slots){uint64_t now=0;if(slotNow(s,b,k,l,now)!=SlotNow::Restorable)continue;
+                higgsSetSlot(s,rapi,l.at,l.object);l.set=true;say(l.what+" restored");}
+            higgsSame(s,b,h,true);
+            if(!bodyStream(s,k.resource))rapi.link(k.resource+BodyStream,k.body);
+            higgsRequire(bodyStream(s,k.resource)!=0,"body relink not verified; no unit listed");
+            if(!units.unit){k.listed=true;k.manager=get<uint64_t>(s,b+ActorManagerSlot);rapi.list(k.resource);}
+            const auto p=higgsPool(s,b,k);say("unit "+hex(p.units.unit)+" pool 1 live "+std::to_string(p.live)+" body stream "+streamText(bodyStream(s,k.resource))+"; higgskept until loaded");return;}
+        higgsRequire(c.verb==Verb::HiggsAt&&c.hasAt&&finite(c.at)&&!state.owned,"finite X Y Z required, or owned actor remains");
+#ifndef MUTANT_HIGGS_PHASE
+        higgsRequire(c.mode<=1,"phase 2/final finish and scripted transitions are gated; select 0 or 1");
+#endif
+        higgsBody(s,b,k.resource);
+#ifndef MUTANT_HIGGS_FRESH
+        // A counted old body can survive unload with deeper streamed references cleared. Hold it only to relink
+        // the stream: creating from it would mistake an object reference for a streaming lease.
+        const auto currentBody=bodyData(s,k.resource),currentEntity=get<uint64_t>(s,currentBody+BodyEntityResource);
+        const auto oldEntity=std::find_if(k.slots.begin(),k.slots.end(),[&](const WarriorSlot& l){return l.owner==k.body&&l.at==k.body+BodyEntityResource;});
+        higgsRequire(currentBody!=k.body&&oldEntity!=k.slots.end()&&currentEntity!=oldEntity->object,
+            "body/entity still the retained objects; wait for a fresh stream load, do not use cleared deep dependencies");
+#endif
+        const auto p=higgsPool(s,b,k);
+#ifndef MUTANT_HIGGS_ROOM
+        higgsRequire(!p.live,"Higgs pool occupied; mission actors are never released here");
+#endif
+        higgsRequire(api.find&&api.release&&api.insert,"native callbacks missing");
+#ifndef MUTANT_HIGGS_ROOM
+        higgsRequire(!api.find(p.id),"free ID still resolves");
+#endif
+        // Reserve ownership before insertion: a native exception may already have set live. Cleanup uses the known
+        // free pool identity, never a returned ID that could name a mission actor.
+        WarriorOwned o{p.id,p.actor,p.units.unit,k.resource,k.uuid};state.owned=o;
+        try{
+            uint32_t id=NoActor;const bool inserted=api.insert(p.units.unit,c.at,id);
+            higgsRequire(inserted&&id==o.id&&api.find(id)==o.actor&&get<uint8_t>(s,o.actor+ActorLive)==1,"insert/out-ID/native lookup mismatch");
+            const auto fallback=get<uint64_t>(s,o.actor+0x180);
+#ifndef MUTANT_HIGGS_POINTERS
+            higgsRequire(get<uint64_t>(s,o.actor+ActorUnit)==o.unit&&!get<uint64_t>(s,o.actor+0x18)
+                &&fallback&&reflectedType(s,b,fallback)==HiggsConfigType,"initializer left invalid unit/locator/config");
+#endif
+            higgsSetSlot(s,rapi,o.actor+0x180,h.config);rapi.release(fallback);
+            rapi.poke(o.actor+0x160,h.lives.data(),12);rapi.poke(o.actor+0x16c,&h.stamina,4);
+            // Real engine arrays: actor destructor/reinitialization owns their storage. Generate both arrays at the
+            // caller's Z, replacing authored arena positions. No stack/vector address escapes this call.
+            for(auto offset:{0x130u,0x140u}){
+                std::array<Vec3,8> ring{};for(size_t i=0;i<ring.size();++i){double angle=6.283185307179586*double(i)/ring.size();ring[i]={c.at[0]+12*std::cos(angle),c.at[1]+12*std::sin(angle),c.at[2]};higgsRequire(finite(ring[i]),"ring exceeds coordinate bounds");}
+                const auto buffer=api.allocate(sizeof ring);higgsRequire(buffer,"ring allocation failed");rapi.poke(buffer,ring.data(),sizeof ring);
+                const auto old=get<uint64_t>(s,o.actor+offset+8);struct {uint32_t count,capacity;uint64_t data;} header{8,8,buffer};
+#ifndef MUTANT_HIGGS_RING
+                rapi.poke(o.actor+offset,&header,16);
+#endif
+                const bool installed=get<uint32_t>(s,o.actor+offset)==8&&get<uint64_t>(s,o.actor+offset+8)==buffer;
+                if(!installed)api.free(buffer);
+                higgsRequire(installed,"ring write not verified");
+                if(old)api.free(old);}
+            const uint8_t phase=uint8_t(c.mode),pending=3,zero=0;
+            rapi.poke(o.actor+0x154,&phase,1);rapi.poke(o.actor+0x188,&pending,1);rapi.poke(o.actor+0x172,&zero,1);
+            rapi.poke(o.actor+0x158,&h.lives.at(c.mode),4);rapi.poke(o.actor+0x15c,&h.stamina,4);
+            higgsRequire(get<uint64_t>(s,o.actor+0x180)==h.config&&get<uint8_t>(s,o.actor+0x154)==phase
+                &&get<float>(s,o.actor+0x158)==h.lives.at(c.mode),"config/phase/life write not verified");
+            say("created id "+hex(o.id)+" actor "+hex(o.actor)+" phase "+std::to_string(phase)+" life "+field<float>(s,o.actor+0x158)+" ring 8 radius 12 Z "+std::to_string(c.at[2])+"; LOD/body/AI/damage unverified");
+        }catch(...){
+            if(!get<uint8_t>(s,o.actor+ActorLive)){state.owned.reset();throw;}
+            // Repair the mandatory config root before cleanup too: a native allocation failure must not leave a
+            // live actor with null +0x180 even if its release is subsequently refused.
+            if(!get<uint64_t>(s,o.actor+0x180))higgsSetSlot(s,rapi,o.actor+0x180,h.config);
+            // A malformed output or half-initializer must never return a live actor to the update loop unchecked.
+            higgsReleaseOwned(s,b,state,api);say("creation failed: actor released before update");throw;}
+    }catch(const std::exception& e){log("SPAWN "+std::string(name)+" refused: "+e.what()+"\n");}
+}
+
 void humanInventory(const discovery::Sampler& s,uint64_t base,const MuleApi& api,const MissionApi& missions,const Log& log,const std::vector<WarriorOwned>* owned){
     // Deliberately independent of storyboss::readLocal: no BossBattle/replay early-return, no sharing or writes.
     const auto units=readUnits(s,base);size_t found=0;
@@ -2154,6 +2488,73 @@ WarriorApi nativeWarriors(discovery::Sampler& s){
     return a;
 #endif
 }
+bool higgsPins(const discovery::Sampler& s,uint64_t b){
+#ifndef MUTANT_HIGGS_PINS
+    struct Pin {uint64_t rva;std::array<uint8_t,16> bytes;};
+    static const Pin pins[]={
+        {0x2fc58e0,{{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf9,0xe8,0xc2,0x23,0x33,0xff,0x48,0x8b}}},
+        {0x22f8aa0,{{0xc5,0xf8,0x10,0x2,0xc5,0xf8,0x11,0x41,0x28,0xc5,0xfb,0x10,0x4a,0x10,0xc5,0xfb}}},
+        {0x2fdd890,{{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x50,0x48,0x8b,0x5,0x8f,0x37,0xf8}}},
+        {0x2dcffb0,{{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x41,0x48,0x48,0x8b}}},
+        {0x2dc9ed0,{{0x48,0x63,0x81,0x20,0x2,0x0,0x0,0x4c,0x8b,0xd1,0x85,0xc0,0x74,0x58,0x4c,0x8b}}},
+        {0x18e9b10,{{0xc2,0x0,0x0,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc}}},
+        {0x2dcff20,{{0x48,0x89,0x5c,0x24,0x8,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48}}},
+        {0x2fc2610,{{0x40,0x53,0x55,0x56,0x57,0x41,0x56,0x48,0x83,0xec,0x50,0x4c,0x89,0x6c,0x24,0x48}}},
+        {0x2dc9210,{{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xe8,0x82,0xe9,0x52,0xff,0x48,0x8b}}},
+        {0x22f7ba0,{{0x48,0x89,0x5c,0x24,0x8,0x57,0x48,0x83,0xec,0x20,0x8b,0x2,0x48,0x8b,0xda,0x89}}},
+        {0x2dc9f40,{{0x40,0x53,0x48,0x83,0xec,0x20,0x83,0xb9,0x20,0x2,0x0,0x0,0x0,0x48,0x8b,0xda}}},
+        {0x2fc90d0,{{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xe8,0x32,0xa,0x92,0xfe,0x48,0x8b}}},
+        {0x2ff0010,{{0x40,0x56,0x48,0x83,0xec,0x30,0x80,0xb9,0x54,0x1,0x0,0x0,0x3,0x48,0x8b,0xf1}}},
+        {0x2fe3320,{{0x48,0x83,0xec,0x28,0x88,0x91,0x54,0x1,0x0,0x0,0xc6,0x81,0x72,0x1,0x0,0x0}}},
+        {0x19d5770,{{0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x65,0x48,0x8b,0x4,0x25,0x58}}},
+        {0x19d5870,{{0x48,0x83,0xec,0x28,0x4c,0x8b,0xc1,0x48,0x85,0xc9,0xf,0x84,0xbb,0x0,0x0,0x0}}},
+        {0x22fbd10,{{0x48,0x89,0x5c,0x24,0x8,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48}}},
+        {0x22fa980,{{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83}}},
+        {0x19f12f0,{{0x40,0x53,0x48,0x83,0xec,0x20,0xf,0xb6,0x51,0x4,0x33,0xdb,0x83,0xfa,0x6,0x77}}},
+        {0x2e3e130,{{0x48,0x89,0x5c,0x24,0x8,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48}}},
+        {0x2b914b0,{{0x48,0x8b,0xc4,0x48,0x83,0xec,0x78,0x48,0x89,0x58,0xf8,0x41,0x8b,0xd8,0x48,0x89}}},
+        {0x2afa9c0,{{0x48,0x8d,0x41,0x50,0xb9,0x4,0x0,0x0,0x0,0xf,0x1f,0x80,0x0,0x0,0x0,0x0}}},
+    };
+    for(const auto& p:pins){std::array<uint8_t,16> got{};if(!s.read(b+p.rva,got.data(),got.size())||got!=p.bytes)return false;}
+    for(auto slot:{std::pair<uint64_t,uint64_t>{HiggsUnitVtable+0x28,HiggsInsert},{HiggsUnitVtable+0x130,0x2dc9f40},
+        {HiggsActorVtable+0xb8,HiggsInit},{HiggsActorVtable+0xb0,0x2fc90d0},{HiggsActorVtable+0xe0,0x2ff0010},{HiggsActorVtable+0x10,0x22f8aa0},
+        {HiggsActorVtable+0x48,0x2fc58e0},{HiggsActorVtable+0x50,0x2fdd890},{HiggsUnitVtable+0x100,0x18e9b10},
+        {HiggsUnitVtable+0x30,0x2dcffb0},{HiggsUnitVtable+0x138,0x2dc9ed0}})
+        if(get<uint64_t>(s,b+slot.first)!=b+slot.second)return false;
+#else
+    (void)s;(void)b;
+#endif
+    return true;
+}
+HiggsApi nativeHiggs(discovery::Sampler& s){
+#ifndef _WIN32
+    (void)s;throw std::runtime_error("Higgs natives need Windows");
+#else
+    if(!higgsPins(s,s.base))throw std::runtime_error("Higgs native prologue/vtable pins differ");
+    const auto b=s.base;HiggsApi a;a.resources=nativeWarriors(s);
+    a.find=[&s,b](uint32_t id){if(!higgsPins(s,b))throw std::runtime_error("Higgs lookup pins changed");
+        const auto m=get<uint64_t>(s,b+ActorManagerSlot);return m?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(b+ActorById)(m,id):0;};
+    a.release=[&s,b](uint32_t id){if(!higgsPins(s,b))throw std::runtime_error("Higgs release pins changed");
+        const auto m=get<uint64_t>(s,b+ActorManagerSlot);return m&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(b+ActorRelease)(m,&id);};
+    a.allocate=[&s,b](size_t n){if(!higgsPins(s,b))throw std::runtime_error("Higgs allocation pins changed");
+        return reinterpret_cast<uint64_t(*)(uint64_t,size_t)>(b+GameRealloc)(0,n);};
+    a.free=[&s,b](uint64_t p){if(!higgsPins(s,b))throw std::runtime_error("Higgs free pins changed");reinterpret_cast<void(*)(uint64_t)>(b+GameFree)(p);};
+    a.insert=[&s,b](uint64_t unit,const Vec3& at,uint32_t& id){
+        if(!higgsPins(s,b))throw std::runtime_error("Higgs insertion pins changed");
+        for(auto rva:{0x7bf29b8u,0x7bf9a48u,0x7bf09d8u,0x7bf6e88u})
+            if(!get<uint64_t>(s,b+rva)||!imageObject(s,b,get<uint64_t>(s,b+rva)))throw std::runtime_error("Higgs initializer/update singleton missing");
+        KeptWarrior k;k.resource=get<uint64_t>(s,unit+UnitResource);k.uuid=uuidAt(s,k.resource+ResourceUuid);
+        const auto p=higgsPool(s,b,k);higgsBody(s,b,k.resource);
+        if(p.units.unit!=unit||p.live||!finite(at))throw std::runtime_error("Higgs pool changed at native boundary");
+        alignas(16) std::array<uint8_t,0x58> setup{};
+        const uint32_t name=0x68696767;std::memcpy(setup.data(),&name,4);std::memcpy(setup.data()+8,at.data(),24);
+        const float rotation[9]={1,0,0,0,1,0,0,0,1};std::memcpy(setup.data()+0x20,rotation,36);
+        // +0x48 locator = null; +0x50 = 0. No transient locator escapes into actor+0x18.
+        return reinterpret_cast<bool(*)(uint64_t,const void*,uint32_t*)>(b+HiggsInsert)(unit,setup.data(),&id);};
+    return a;
+#endif
+}
+
 MissionApi nativeMissions(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("the mission natives need the game (Windows)");

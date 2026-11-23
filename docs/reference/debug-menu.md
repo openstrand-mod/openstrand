@@ -111,7 +111,8 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
     `catcherkeep [T]`, `catcherkept`, `catcherfar X Y Z [T [S]]`, `catcherfar_drop 0/1`, `scenefact M 0/1/2`,
     `missioncheck ID [F]`, `missionstart ID`, `catcherkeep_near`, `arenakeep`, `arenadrop`, `arenarestore`,
     `roomexit [X Y Z]`, `roomexit_state`, `humaninv`, `warriorat N X Y Z [0xRESOURCE]`, `warriorrelease`, `warriorbody`,
-    `warriorkeep [0xRESOURCE]`, `warriorkept`, `warriorrestore`, `warriordrop`
+    `warriorkeep [0xRESOURCE]`, `warriorkept`, `warriorrestore`, `warriordrop`,
+    `higgsinv`, `higgskeep`, `higgskept`, `higgsrestore`, `higgsat X Y Z [phase]`, `higgsrelease`, `higgsdrop`
   - In menu: Cargo, Vehicles, Enemies, Bosses, Structures, World, Diagnostics; excludes `give`, `delete`, `part`,
     `storybosshit`, `stream`, `gear`, `cartdel`, `loadsave`, `loadmake`, `tocart`, `perfshadow`, `perfminlod`,
     `perfpbd`, `voidout 1000+N` (research or two-step tests).
@@ -348,6 +349,10 @@ the private room. Every step is logged with `SPAWN`. Treat each as an experiment
 | `missionstart ID` | Starts a Boss Battle replay mission where the porter is | none |
 | `mulereinforce N [X Y Z]` | N (1..8) new MULEs from the game's reinforcement request | Enemies: N new MULEs; N new MULEs M m east of me |
 | `mulerelease 0/1 [K]` | Removes the MULEs made here (under trap key K; none: the menu's own) | Enemies: remove; let the game expire them |
+| `higgsinv`, `higgskept` | Read-only Higgs inventory and retained-state diagnostics | Enemies: log Higgs / retained references |
+| `higgskeep`, `higgsrestore` | Hold in replay 34, restore in settled terrain; [contract and probe sequence](../../mod/game_offsets.md#higgs-lab-creation-in-the-open-world) | Enemies: keep / restore Higgs |
+| `higgsat X Y Z [phase]` | Lab creation with an eight-point local ring; phase 0/1 only (In development) | Enemies: Higgs at X Y Z |
+| `higgsrelease`, `higgsdrop` | Release the actor made here, then remove the restored unit and return holds | Enemies: release / return Higgs references |
 | `humaninv` | Logs the loaded Higgs, Cliff and warrior unit resources, their actors and the mission gates (read only; [notes](../../mod/game_offsets.md#human-inventory-and-warrior-reinforcement-commands)) | Enemies: log loaded human bosses, warriors and mission gates |
 | `warriorat N X Y Z [0xRESOURCE]` | N (1..8) of Cliff's battle warriors from the reinforcement request with the loaded warrior unit resource; refuses when none is loaded (Experimental, not run live) | Enemies: battle warriors at X Y Z |
 | `warriorrelease` | Removes the warriors `warriorat` made (its own ledger, apart from `mulerelease`) | Enemies: remove warriors made here |
