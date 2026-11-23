@@ -428,24 +428,39 @@ def hostileRace(library,world_):
     """Hostile mode (hostile.h) through the real coop-world with `hostile=on`: Ann and Bob (both `hostile`) load a hostile
     race and start it together; side by side 2 m apart out of the start zone Ann's shove lands on Bob once: his stamina
     drops from 100 to 60 (never below 20) and Ann is told; a second shove within the immunity changes nothing. Both
-    captions show the places. Cee (no `hostile`) cannot load the job as a hostile race."""
+    captions show the places. Cee (no `hostile`) cannot load the job as a hostile race. The job is published with both
+    actions (`pvp`): a battery drain inside the shove's immunity changes nothing; after it, Bob's battery drops from 1000
+    to 600 and his stamina stays; both finish, and the server's board has each one's score (hits landed and taken)."""
+    import http.client
     global world;world=world_
     with tempfile.TemporaryDirectory() as folder:
         root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM)
-        srv=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY,'--data',str(root/'world.json'),'--policy-set','hostile=on'],
+        srv=subprocess.Popen([world,'--port',str(port),'--prefix','group','--relay-port',str(relay),'--relay-key',KEY,'--data',str(root/'world.json'),'--policy-set','hostile=on'],
                              stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=dict(os.environ,XDG_STATE_HOME=str(root/'state-world')))
         oracle(any('listening' in srv.stdout.readline() for _ in range(2)),'coop-world did not start')
         games=[];before=os.environ.get('XDG_STATE_HOME')
         try:
-            text=job('Shove run',modes=('race','hostile'),team_min=1,restrictions=[])
+            def call(method,path,body=None,token=''):
+                connection=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
+                try:
+                    connection.request(method,'/group/coop/'+path,json.dumps(body) if body is not None else None,{'Content-Type':'application/json','X-Coop-Job-Token':token})
+                    reply=connection.getresponse();status=reply.status;value=json.loads(reply.read());oracle(status==200,(path,status,value));return value
+                finally:connection.close()
+            tokens={name:call('POST','job-token',{'player':name.lower(),'publish':True})['token'] for name in ('Ann','Bob')}
+            doc=json.loads(job('Contact run',modes=('race','hostile'),team_min=1,restrictions=[]))
+            doc['pvp']={'actions':['shove','battery'],'friendly_fire':False}
+            pub=call('POST','job-publish',{'job':doc},tokens['Ann'])
+            text=json.dumps(call('GET','job?id='+pub['id'])['job'])
             for name,at,player,extra in [('Ann',(0,0,5),1,{'hostile':True}),('Bob',(2,0,5),2,{'hostile':True}),('Cee',(1,2,5),3,{})]:
                 os.environ['XDG_STATE_HOME']=str(root/('state-'+name))
-                games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'notices':True,'jobs':True,'job_actions':'enemies',**extra}))
+                games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'notices':True,'jobs':True,'job_actions':'enemies',**({'online_server':'http://127.0.0.1:%d/group/auth/ds'%port,'job_token':tokens[name]} if name in tokens else {}),**extra}))
             a,b,cc=games
             b.lib.mod_test_set_gauges.argtypes=[c.c_float]*4;b.lib.mod_test_gauges.argtypes=[c.POINTER(c.c_float)]
             def stamina():
                 four=(c.c_float*4)();b.lib.mod_test_gauges(four);return round(four[2],2)
             b.lib.mod_test_set_gauges(100,100,100,100)
+            b.lib.mod_test_set_battery.argtypes=[c.c_float,c.c_float];b.lib.mod_test_battery.restype=c.c_float
+            b.lib.mod_test_set_battery(1000,1000)
             for g in games:put(g,'shove',text)
             command(cc,'load shove hostile');command(a,'load shove hostile');command(b,'load shove hostile')
             oracle(run(games,10,lambda:all(jobs(g.status())['state']=='ready' for g in (a,b))),('not ready',[jobs(g.status()) for g in games]))
@@ -466,6 +481,21 @@ def hostileRace(library,world_):
             oracle(jobs(a.status())['field']==2 and jobs(b.status())['field']==2,('the field',jobs(a.status()),jobs(b.status())))
             telop=c.create_string_buffer(512);b.lib.mod_test_telop(telop,512)
             oracle(b'Hostile race - place' in telop.value,('the caption',telop.value))
+            # The battery action shares the shove's immunity; after expiry it changes only battery.
+            command(a,'battery');run(games,1)
+            oracle(b.lib.mod_test_battery()==1000,('battery bypassed shove immunity',b.lib.mod_test_battery()))
+            run(games,10);command(a,'battery')
+            oracle(run(games,5,lambda:jobs(a.status())['score']['hits_landed']==2),('battery not acknowledged',a.log()[-800:],b.log()[-800:]))
+            oracle(b.lib.mod_test_battery()==600 and stamina()==60,('wrong battery effect',b.lib.mod_test_battery(),stamina()))
+            oracle(jobs(b.status())['score']['hits_taken']==2,('taken score',jobs(b.status())))
+            walk([a,b],[[(20,0,5),(60,0,5)],[(22,0,5),(60,0,5)]],8)
+            oracle(run(games,8,lambda:all(jobs(g.status())['state']=='finished' and 'JOB verdict' in g.log() for g in (a,b))),('result missing',a.log()[-1000:],b.log()[-1000:]))
+            rows=call('GET','job-board?id='+pub['id']+'&digest='+pub['digest'])['board']
+            oracle(len(rows)==2,('board',rows))
+            scores=sorted((row['score']['hits_landed'],row['score']['hits_taken']) for row in rows)   # the token's name is the same for both
+            oracle(scores==[(0,2),(2,0)],('board scores',rows))
+            oracle(all(row['score']['ms']==row['ms']>0 and row['score']['boss_share_bp'] is None for row in rows),('score clock and unknown boss',rows))
+            oracle('JOB hostile score ' in a.log() and 'JOB hostile battery from Ann landed: battery 1000 -> 600' in b.log(),('score logs',a.log()[-700:],b.log()[-700:]))
         finally:
             for g in games:g.close()
             stop(srv)
@@ -476,7 +506,12 @@ PROPERTIES=dict(convoy=convoy,all=allConvoy,arena=arena,traps=convoyTraps,server
 world=None
 if __name__=='__main__':
     w=str(Path(sys.argv[1]).resolve())
-    if len(sys.argv)==4:
+    def hostileMutant(library):
+        r=subprocess.run([sys.executable,'-B',__file__,w,str(library),'hostile'],capture_output=True,text=True,timeout=300)
+        assert r.returncode==1 and 'wrong battery effect' in r.stderr,('SURVIVED',library,r.returncode,r.stderr[-800:])
+        print('KILLED',Path(library).name)
+    if len(sys.argv)==4 and sys.argv[3]=='hostile-mutant':hostileMutant(Path(sys.argv[2]).resolve())
+    elif len(sys.argv)==4:
         PROPERTIES[sys.argv[3]](Path(sys.argv[2]).resolve(),w)
     else:
         for name,check in PROPERTIES.items():check(ROOT/'build/fake.so',w);print('jobs world:',name,'ok')
@@ -489,4 +524,5 @@ if __name__=='__main__':
         r=subprocess.run([sys.executable,'-B',__file__,w,str(ROOT/'build/fake-job-visit-end-refused.so'),'traps'],capture_output=True,text=True,timeout=300)
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-job-visit-end-refused.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-job-visit-end-refused.so')
+        hostileMutant(ROOT/'build/fake-hostile-battery-stamina.so')
         print('Jobs in the fake world through coop-world: a convoy started together merges its checkpoints and finishes; a member out by a rule is not waited for; the trap fallback posts its two lines; a convoy\'s traps reach every member and are cleaned up in each game; a boss trap and a job above the tier are refused; the job board loads a community job and story jobs (a Boss Battle replay, a standard order) run to their end')

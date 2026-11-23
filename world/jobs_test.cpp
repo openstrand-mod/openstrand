@@ -390,6 +390,24 @@ static void storyRuns(){
 }
 // Hostile mode: a run in mode hostile only while the policy `hostile` is on (off in every preset) and only started
 // together; the policy view tells the mod; its result is refereed as a race's.
+static void hostileScores(){
+    Server s;s.policy("hostile=on");auto tok=s.token("ann");auto doc=document();auto modes=Value::array();modes.push("hostile");doc.set("modes",modes);
+    doc.set("pvp",object({{"actions",json::parse("[\"shove\",\"battery\"]")},{"friendly_fire",false}}));
+    auto pub=s.publish(doc,tok);
+    const auto crc=j::digest32(pub.get("digest").string());
+    CHECK(s.jobs.hostileAllowed(crc,true,false)&&s.jobs.hostileAllowed(crc,false,false));
+    CHECK(!s.jobs.hostileAllowed(crc,true,true)&&!s.jobs.hostileAllowed(crc,false,true));
+    CHECK(!s.jobs.hostileAllowed(crc^1,true,false)&&s.jobs.hostileAllowed(crc^1,false,true)&&s.jobs.hostileAllowed(crc^1,false,false));   // a job not held here: the shove only, friends left to the policy
+    auto trace=track(s.fetch(pub));auto score=object({{"hits_landed",2},{"hits_taken",1},{"boss_damage_milli",25000},{"boss_total_milli",100000},{"boss_share_bp",9999},{"ms",trace.ms}});
+    auto finish=[&](const Value& run,const Value& value){return s.call("POST","job-run-result",object({{"run",run.get("run")},{"outcome","finished"},{"ms",trace.ms},{"track",trace.text},{"events",events()},{"score",value}}),tok);};
+    auto run=s.start(pub,tok,"hostile",55);s.now+=trace.last;auto reply=finish(run,score);CHECK(reply.status==200);
+    auto got=json::parse(reply.body).get("score");CHECK(got.get("hits_landed").integer()==2&&got.get("boss_share_bp").integer()==2500);
+    CHECK(first(s.board(pub)).get("score").dump()==got.dump());
+    Jobs restored;CHECK(restored.restore(s.jobs.snapshot())==0);CHECK(restored.snapshot().dump()==s.jobs.snapshot().dump());
+    for(auto field:{"hits_landed","hits_taken","boss_damage_milli","ms"}){
+        s.now+=6000;auto next=s.start(pub,tok,"hostile",56);s.now+=trace.last;
+        auto bad=score;bad.set(field,field==std::string("ms")?trace.ms+1:99999999);auto status=finish(next,bad).status;CHECK(status==403||status==400);}
+}
 static void hostileRuns(){
     Server s;const auto a=s.token("ann"),b=s.token("bob");auto doc=document();auto modes=Value::array();modes.push(Value("race"));modes.push(Value("hostile"));doc.set("modes",modes);
     const auto pub=s.publish(doc,a);auto start=[&](const std::string& tok,int64_t team,const char* mode="hostile"){auto v=pub;v.set("mode",mode);v.set("team",team);return s.call("POST","job-run-start",v,tok);};
@@ -404,6 +422,6 @@ static void hostileRuns(){
 }
 int main(){
     for(auto part:{publishAndRead,tokensAndPolicy,runsAndReferee,relayReferee,delayedFinish,freeRoundedStart,limitsAndVersions,
-                   storageBounds,namesAndConvoys,convoyClaims,convoyRelay,activeRuns,removalAndRoom,documentBytes,storyRuns,hostileRuns})
+                   storageBounds,namesAndConvoys,convoyClaims,convoyRelay,activeRuns,removalAndRoom,documentBytes,storyRuns,hostileRuns,hostileScores})
         try{part();}catch(const std::exception& e){std::fprintf(stderr,"jobs oracle: exception %s\n",e.what());++failures;}
     if(failures)std::fprintf(stderr,"jobs oracle: %u failures\n",failures);else std::puts("jobs: storage, versions, tokens, policy, runs, clocks, relay, boards, limits and persistence passed");return failures?1:0;}

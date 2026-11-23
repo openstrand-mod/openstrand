@@ -728,7 +728,7 @@ static void jobRelay(){
 // the policy `hostile` is on, at most one every HostileEveryMs; never Ed (the same convoy, 20 m away), Fay (1 m away, a
 // race of another convoy) or Cy (her friend, 2 m away) unless `friendly_fire` is on. Bob's answer reaches her.
 static void hostileRelay(){
-    bool hostile=false,friendly=false;RelayConfig cfg;cfg.hostile=[&]{return hostile;};cfg.friendlyFire=[&]{return friendly;};
+    bool hostile=false,friendly=false,action=true;RelayConfig cfg;cfg.hostileAction=[&](uint32_t,bool,bool){return action;};cfg.hostile=[&]{return hostile;};cfg.friendlyFire=[&]{return friendly;};
     cfg.viewer=[](uint64_t id){RelayViewer v;if(id==1)v.friends={3};return v;};
     Sim s(cfg);
     auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{2,0,0});auto& c=s.add(3,"Cy",{-2,0,0});auto& e=s.add(5,"Ed",{20,0,0});auto& f=s.add(6,"Fay",{0,0,1});
@@ -748,6 +748,8 @@ static void hostileRelay(){
     friendly=true;shove(3,7);CHECK(got(c)==1);
     s.step(1100);CHECK(b.client->signal(bc::SignalKind::HostileAck,bc::hostileSerial(77,2),1,{2,0,0},b.clock(s.now)));s.step(10);CHECK(got(a)==1);
     CHECK(s.relay->stats().hostileHits==2&&s.relay->stats().hostileAcks==1);
+    action=false;s.step(1100);CHECK(a.client->signal(bc::SignalKind::HostileBattery,bc::hostileSerial(77,9),2,{0,0,0},a.clock(s.now)));s.step(10);CHECK(got(b)==0);
+    action=true;s.step(1100);CHECK(a.client->signal(bc::SignalKind::HostileBattery,bc::hostileSerial(77,10),2,{0,0,0},a.clock(s.now)));s.step(10);CHECK(got(b)==1);
     bc::Signal k;k.player=1;k.kind=bc::SignalKind::HostileHit;k.serial=0x100;k.target=2;CHECK(!bc::detail::signalValid(k));   // sequence 0
 }
 // A race's rivals first (relay.cpp select): with a cap of 2, Ray is shown his two nearest; once he and the farthest of

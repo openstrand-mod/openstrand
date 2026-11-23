@@ -95,6 +95,10 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
 #endif
     runner_=std::make_unique<jobs::Runner>(*j,self_,m);gate_=jobaction::Gate();marks_.clear();joiners_.clear();joined_.clear();countdown_=route::Countdown();
     posted_.clear();refused_.clear();left_=false;askedAt_=0;lastState_=jobs::State::Loaded;own_.clear();verdict_.clear();
+    bossOwn_=bossTotal_=0;bossKnown_=bossPrimed_=false;
+#ifndef MUTANT_HOSTILE_SCORE_RESET
+    shoves_=landedOut_=hitsIn_=hitsLanded_=hitsRefused_=0;shoveAt_=0;shoveSeq_=0;
+#endif
     hostileGate_=hostile::Gate();hits_.clear();shovesOut_.clear();standings_.clear();standSeen_.clear();mine_={};last_.reset();hostileOk_=f.hostile;
     order_=OrderWatch();orderTold_="-";
     if(auto e=runner_->story();e&&e->kind==jobs::StoryKind::StandardOrder)order_=OrderWatch(e->order);
@@ -246,7 +250,8 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
         left_=true;queue({bc::SignalKind::JobLeave,digest32_,bc::jobTarget(runner_->team(),st==jobs::State::Abandoned?1:st==jobs::State::Failed?2:3,0,0)});
         char b[160];std::snprintf(b,sizeof b,"JOB result %s %llu ms%s%s\n",jobs::stateName(st),(unsigned long long)runner_->result(),runner_->casesVerified()?"":", cases unverified",
                                     runner_->reason().empty()?"":(" ("+clean(runner_->reason())+")").c_str());
-        log_.push_back(b);}
+        log_.push_back(b);
+        if(runner_->mode()==jobs::Mode::Hostile){log_.push_back("JOB hostile score "+scoreJson()+"\n");say("Hostile result: "+std::to_string(landedOut_)+" hits landed, "+std::to_string(hitsLanded_)+" taken.");}}
     if(st!=lastState_&&st==jobs::State::Finished&&!mine_.finished){mine_.finished=true;mine_.finishedAt=now;}
     if(st!=lastState_&&(st==jobs::State::Failed||st==jobs::State::Abandoned))mine_.out=true;
     if(st!=lastState_){log_.push_back(std::string("JOB state ")+jobs::stateName(lastState_)+" -> "+jobs::stateName(st)+"\n");lastState_=st;}
@@ -284,6 +289,8 @@ std::string Glue::telop(const jobs::Point& here,uint64_t) const {
     if(r.mode()==jobs::Mode::Coop&&r.team())c+=" of "+std::to_string(r.convoy().active().size());
     if(auto [p,n]=place();n>1)c+=" - place "+std::to_string(p)+" of "+std::to_string(n);
     for(auto& x:j.restrictions)if(x.rule==jobs::Rule::NoVehicles)c+=" - no vehicles";
+    if(r.mode()==jobs::Mode::Hostile&&(st==jobs::State::Finished||st==jobs::State::Failed))
+        c+=" | hits "+std::to_string(landedOut_)+" landed / "+std::to_string(hitsLanded_)+" taken | boss "+(bossKnown_&&bossTotal_>0?std::to_string(int(100*bossOwn_/bossTotal_))+"%":std::string("unknown"));
     return a+"\n"+b+"\n"+c;
 }
 std::string Glue::statusJson() const {
@@ -306,10 +313,23 @@ std::string Glue::statusJson() const {
         if(order_.id())o+=",\"order\":"+std::to_string(order_.id())+",\"order_state\":\""+(order_.seen()&&order_.last().found?orderStateName(order_.last().state):std::string("unread"))+"\",\"order_ready\":\""+clean(order_.ready())+"\",\"asked\":"+(order_.asked()?"true":"false")+",\"started\":"+(order_.started()?"true":"false");
         o+="}";}
     {auto [p,n]=place();o+=",\"place\":"+std::to_string(p)+",\"field\":"+std::to_string(n);}
+    o+=",\"score\":"+scoreJson();
     o+=",\"hostile\":{\"on\":"+std::string(r.mode()==jobs::Mode::Hostile&&hostileOk_?"true":"false")+",\"shoves\":"+std::to_string(shoves_)+",\"landed_out\":"+std::to_string(landedOut_)
       +",\"hits_in\":"+std::to_string(hitsIn_)+",\"hits_landed\":"+std::to_string(hitsLanded_)+",\"hits_refused\":"+std::to_string(hitsRefused_)
       +",\"immune_until\":"+std::to_string(hostileGate_.immuneUntil())+",\"why\":\""+clean(hostileWhy_)+"\"}}";
     return o;
+}
+void Glue::bossTotals(double own,double total,bool known){
+    if(!std::isfinite(own)||!std::isfinite(total)||own<0||total<own)return;
+    if(bossPrimed_&&runner_&&runner_->mode()==jobs::Mode::Hostile&&(runner_->state()==jobs::State::Running||runner_->state()==jobs::State::Suspended)){
+        bossOwn_+=std::max(0.0,own-bossPrevOwn_);bossTotal_+=std::max(0.0,total-bossPrevTotal_);bossKnown_|=known;}
+    bossPrevOwn_=own;bossPrevTotal_=total;bossPrimed_=true;
+}
+std::string Glue::scoreJson() const {
+    if(!runner_||runner_->mode()!=jobs::Mode::Hostile)return "null";
+    const auto ms=runner_->state()==jobs::State::Finished?runner_->result():runner_->elapsed();
+    const auto own=uint64_t(std::llround(bossOwn_*1000)),total=std::max(own,uint64_t(std::llround(bossTotal_*1000)));
+    return "{\"hits_landed\":"+std::to_string(landedOut_)+",\"hits_taken\":"+std::to_string(hitsLanded_)+",\"boss_damage_milli\":"+std::to_string(own)+",\"boss_total_milli\":"+std::to_string(total)+",\"boss_share_bp\":"+(bossKnown_&&total?std::to_string(own*10000/total):std::string("null"))+",\"ms\":"+std::to_string(ms)+"}";
 }
 // ---- Hostile mode and a race's places (hostile.h) -----------------------------------------------------------------
 void Glue::mine(const jobs::TeamEvent& e){
@@ -333,11 +353,14 @@ hostile::Facts Glue::hostileFacts() const {
         auto inside=[&](const jobs::Point& c,unsigned radius){const double dx=last_->at.x-c.x,dz=last_->at.z-c.z;return dx*dx+dz*dz<=double(radius)*radius;};
         const auto& j=r.job();f.safeZone=inside(j.start.at,j.start.radius)||(j.finish&&inside(j.finish->at,j.finish->radius));}
     return f;}
-std::string Glue::shove(const jobs::Point& here,const std::vector<hostile::Rival>& rivals,uint64_t now){
+std::string Glue::shove(const jobs::Point& here,const std::vector<hostile::Rival>& rivals,uint64_t now,bool battery){
     if(!runner_)return "no job loaded";
     const auto& r=*runner_;
     if(r.mode()!=jobs::Mode::Hostile)return "not a hostile race";
     if(!hostileOk_)return "hostile mode is off here";
+#ifndef MUTANT_HOSTILE_ACTION_RULE
+    if(battery?(!r.job().pvp||!r.job().pvp->battery):(r.job().pvp&&!r.job().pvp->shove))return "action disabled by this job";
+#endif
     if(r.state()!=jobs::State::Running)return "the run is not under way";
     if(shoveAt_&&now<shoveAt_+hostile::ShoveEveryMs)return "one shove every 1.5 s";
     std::set<uint64_t> runners;for(auto& [id,st]:standings_)if(!st.out&&!st.finished)runners.insert(id);
@@ -345,26 +368,33 @@ std::string Glue::shove(const jobs::Point& here,const std::vector<hostile::Rival
     if(!t)return "no rival within 3 m";
     if(++shoveSeq_==0)shoveSeq_=1;
     const uint32_t serial=bc::hostileSerial(r.team(),shoveSeq_);
-    queue({bc::SignalKind::HostileHit,serial,*t});shoveAt_=now;++shoves_;shovesOut_[serial]=*t;
+    queue({battery?bc::SignalKind::HostileBattery:bc::SignalKind::HostileHit,serial,*t});shoveAt_=now;++shoves_;shovesOut_[serial]={*t,battery};
     if(shovesOut_.size()>64)shovesOut_.erase(shovesOut_.begin());
     const auto nm=names_.find(*t);
-    log_.push_back("JOB hostile shove "+std::to_string(serial)+" at "+(nm!=names_.end()?clean(nm->second):std::to_string(*t))+"\n");
+    log_.push_back(std::string("JOB hostile ")+(battery?"battery ":"shove ")+std::to_string(serial)+" at "+(nm!=names_.end()?clean(nm->second):std::to_string(*t))+"\n");
     return {};}
 void Glue::hostileSignal(const SignalIn& n,uint64_t now){
     if(!n.name.empty())names_[n.source]=n.name;
     const std::string who=n.name.empty()?(names_.count(n.source)?names_[n.source]:"player "+std::to_string(n.source)):n.name;
     if(n.kind==bc::SignalKind::HostileAck){
+        if(!hostileOk_||runner_->state()!=jobs::State::Running)return;
         auto it=shovesOut_.find(n.serial);
-        if(it==shovesOut_.end()||it->second!=n.source){log_.push_back("JOB hostile answer from "+clean(who)+" ignored: no such shove\n");return;}
-        shovesOut_.erase(it);++landedOut_;say("Your shove landed on "+who+".");return;}
+        if(it==shovesOut_.end()||it->second.first!=n.source){log_.push_back("JOB hostile answer from "+clean(who)+" ignored: no such shove\n");return;}
+        const bool battery=it->second.second;
+        shovesOut_.erase(it);++landedOut_;say(std::string("Your ")+(battery?"battery drain":"shove")+" landed on "+who+".");return;}
     ++hitsIn_;
+    const bool battery=n.kind==bc::SignalKind::HostileBattery;
+#ifndef MUTANT_HOSTILE_ACTION_RULE
+    if(battery?(!runner_->job().pvp||!runner_->job().pvp->battery):(runner_->job().pvp&&!runner_->job().pvp->shove)){
+        ++hitsRefused_;hostileWhy_="action disabled by this job";log_.push_back(std::string("JOB hostile ")+(battery?"battery":"shove")+" from "+clean(who)+" refused: "+hostileWhy_+"\n");return;}
+#endif
     auto why=hostileGate_.accept(n.source,n.serial,hostileFacts(),now);
-    if(!why.empty()){++hitsRefused_;hostileWhy_=why;log_.push_back("JOB hostile shove from "+clean(who)+" refused: "+why+"\n");return;}
-    hits_.push_back({n.source,n.serial,who});}
+    if(!why.empty()){++hitsRefused_;hostileWhy_=why;log_.push_back(std::string("JOB hostile ")+(battery?"battery":"shove")+" from "+clean(who)+" refused: "+why+"\n");return;}
+    hits_.push_back({n.source,n.serial,who,battery});}
 void Glue::landed(const Hit& h,float before,float after){
     ++hitsLanded_;queue({bc::SignalKind::HostileAck,h.serial,h.source});
-    char b[160];std::snprintf(b,sizeof b,"JOB hostile shove from %s landed: stamina %.0f -> %.0f\n",clean(h.name).c_str(),double(before),double(after));log_.push_back(b);
-    say(h.name+" shoved you.",true);}
+    char b[160];std::snprintf(b,sizeof b,"JOB hostile %s from %s landed: %s %.0f -> %.0f\n",h.battery?"battery":"shove",clean(h.name).c_str(),h.battery?"battery":"stamina",double(before),double(after));log_.push_back(b);
+    say(h.name+(h.battery?" drained your battery.":" shoved you."),true);}
 void Glue::missed(const Hit& h,const std::string& why){
-    ++hitsRefused_;hostileWhy_=why;log_.push_back("JOB hostile shove from "+clean(h.name)+" not applied: "+clean(why)+"\n");}
+    ++hitsRefused_;hostileWhy_=why;log_.push_back(std::string("JOB hostile ")+(h.battery?"battery":"shove")+" from "+clean(h.name)+" not applied: "+clean(why)+"\n");}
 }

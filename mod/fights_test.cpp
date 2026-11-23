@@ -96,6 +96,8 @@ static void ten(){
     Player* first=nullptr;for(auto* p:v)if(p->fights->joined()){first=p;break;}
     s.hit(*first,10);s.run(1500);
     CHECK(near(life(o),90));for(auto* p:v)if(p->fights->joined())CHECK(near(life(*p),90));
+    CHECK(near(float(first->fights->damage().own),10)&&near(float(o.fights->damage().own),0));
+    CHECK(near(float(first->fights->damage().total),10)&&near(float(o.fights->damage().total),10));
     s.hit(o,20);s.run(1500);
     CHECK(near(life(o),70));for(auto* p:v)if(p->fights->joined())CHECK(near(life(*p),70));
     // Three visitors hit at once.

@@ -74,7 +74,7 @@ Reporter::Reporter(const jobs::Runner& r)
               r.team()){}
 #endif
 void Reporter::event(const jobs::TeamEvent& e,uint64_t ms){if(!ended_&&!done_)events_.push_back({e,ms});}
-void Reporter::end(const std::string& outcome,uint64_t ms,const std::string& track){if(ended_)return;ended_=true;outcome_=outcome;ms_=ms;track_=track;}
+void Reporter::end(const std::string& outcome,uint64_t ms,const std::string& track,const std::string& score){if(ended_)return;score_=score;ended_=true;outcome_=outcome;ms_=ms;track_=track;}
 std::string Reporter::batch(size_t most){
 #ifdef MUTANT_JOB_REPORT_UNBATCHED
     most=events_.size();   // the mutant: every waiting event in one call
@@ -102,7 +102,7 @@ std::optional<Request> Reporter::next(uint64_t now){
     if(ended_&&!resultSent_&&events_.size()<=EventsPerCall){
         busy_=true;resultSent_=true;
         return Request{"run-result","POST","/coop/job-run-result","{\"run\":"+quote(run_)+",\"outcome\":"+quote(outcome_)+",\"ms\":"+std::to_string(ms_)
-                       +",\"events\":"+batch(EventsPerCall)+",\"track\":"+quote(track_)+"}"};}
+                       +",\"events\":"+batch(EventsPerCall)+",\"track\":"+quote(track_)+",\"score\":"+score_+"}"};}
     return std::nullopt;
 }
 void Reporter::answer(const Request& r,const Answer& a,uint64_t now){
@@ -131,7 +131,7 @@ bool Reports::same(const jobs::Runner* r,uint64_t serial) const {
     (void)serial;return r&&r==for_;   // the mutant: the runner's address names the run
 #endif
 }
-Reports::Tick Reports::tick(const jobs::Runner* r,uint64_t serial,const std::vector<std::pair<jobs::TeamEvent,uint64_t>>& own,const std::function<std::string()>& track,uint64_t now){
+Reports::Tick Reports::tick(const jobs::Runner* r,uint64_t serial,const std::vector<std::pair<jobs::TeamEvent,uint64_t>>& own,const std::function<std::string()>& track,uint64_t now,const std::string& score){
     Tick t;
     const auto under=[](jobs::State s){return s==jobs::State::Running||s==jobs::State::Suspended;};
     if(r&&(!report_||report_->done())&&!same(r,serial)&&serverId(r->job().id)&&under(r->state())){
@@ -144,7 +144,7 @@ Reports::Tick Reports::tick(const jobs::Runner* r,uint64_t serial,const std::vec
         const auto st=r->state();
         if(!ended_&&(st==jobs::State::Finished||st==jobs::State::Failed||st==jobs::State::Abandoned)){
             ended_=true;const bool done=st==jobs::State::Finished;
-            report_->end(done?"finished":st==jobs::State::Failed?"failed":"abandoned",done?r->result():r->elapsed(),done&&track?track():std::string());}}
+            report_->end(done?"finished":st==jobs::State::Failed?"failed":"abandoned",done?r->result():r->elapsed(),done&&track?track():std::string(),score);}}
     if(!report_)return t;
     t.post=report_->next(now);
     if(report_->done()&&!told_){told_=true;

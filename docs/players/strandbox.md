@@ -84,7 +84,9 @@ its places (start, finish, checkpoints, areas, traps; the nearest 16) are HUD ma
 | Share | Save draft, publish to this server, copy the `DSJ1-` string |
 
 - **Name:** 1 to 48 characters. **Description:** up to 280.
-- **Modes:** 0 convoy, 1 race, 2 both. A new draft is a convoy.
+- **Modes:** 0 convoy, 1 race, 2 both, 3 race and hostile, 4 all three. A new draft is a convoy.
+- **Hostile actions (Rules page):** choose shove and battery drain, each on or off. Team friendly fire stays off.
+  Battery drain needs the job published on the server; changing actions changes its rules digest and board.
 - **Team size:** at least 1 to 32, at most 1 to 32 (a new draft: 1 to 8).
 - **Undo** takes back the last change; Strandbox keeps the last 32.
 

@@ -34,7 +34,7 @@ struct SignalIn { uint64_t source=0;std::string name;ds::broadcast::SignalKind k
 struct Post { std::string file,text;bool visit=false; };  // "VERB ARGS": the poster adds the stamp (commands::line);
                                                            // visit: only while this game shows a fight as a visitor
 struct Mark { jobs::Point at;uint64_t until=0;std::string what; };
-struct Hit { uint64_t source=0;uint32_t serial=0;std::string name; };   // hostile mode: a shove that passed the gate, for the caller to apply
+struct Hit { uint64_t source=0;uint32_t serial=0;std::string name;bool battery=false; };   // hostile mode: a shove that passed the gate, for the caller to apply
 // The job's caption on the common telop (help.h). Every show queues one more telop in the game, which the HUD's own
 // task (not the game thread) walks while the old ones fade out; showing a few times a second let that queue grow and the
 // game read a freed record (live jb7: an access violation in the telop's HUD update, 0x30507bf <- 0x303db78). So: hidden
@@ -131,7 +131,9 @@ public:
     std::string statusJson() const;
     // Hostile mode (hostile.h): a shove at the nearest rival of this hostile race within reach, among `rivals` (the other
     // players this game shows): "" when it is queued (HostileHit), else why not.
-    std::string shove(const jobs::Point& here,const std::vector<hostile::Rival>& rivals,uint64_t now);
+    std::string shove(const jobs::Point& here,const std::vector<hostile::Rival>& rivals,uint64_t now,bool battery=false);
+    std::string scoreJson() const;
+    void bossTotals(double own,double total,bool known);
     // Shoves that landed here (the gate passed): the caller drains the stamina and says how it went.
     std::vector<Hit> takeHits(){auto v=std::move(hits_);hits_.clear();return v;}
     void landed(const Hit&,float before,float after);   // drained: the shover is answered (HostileAck)
@@ -167,8 +169,9 @@ private:
     void standing(uint64_t source,jobs::EventKind,uint16_t seq,uint64_t now);
     void mine(const jobs::TeamEvent&);
     hostile::Facts hostileFacts() const;
-    hostile::Gate hostileGate_;std::vector<Hit> hits_;std::map<uint32_t,uint64_t> shovesOut_;   // serial -> the runner shoved
+    hostile::Gate hostileGate_;std::vector<Hit> hits_;std::map<uint32_t,std::pair<uint64_t,bool>> shovesOut_;   // serial -> the runner shoved
     uint8_t shoveSeq_=0;uint64_t shoveAt_=0,shoves_=0,landedOut_=0,hitsIn_=0,hitsLanded_=0,hitsRefused_=0;std::string hostileWhy_;
+    double bossOwn_=0,bossTotal_=0,bossPrevOwn_=0,bossPrevTotal_=0;bool bossKnown_=false,bossPrimed_=false;
     bool hostileOk_=false,down_=false;std::optional<jobs::Sample> last_;
     std::map<uint64_t,hostile::Standing> standings_;std::set<std::pair<uint64_t,uint16_t>> standSeen_;hostile::Standing mine_;
 };
