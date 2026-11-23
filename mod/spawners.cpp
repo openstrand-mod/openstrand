@@ -187,7 +187,7 @@ std::vector<Territory> readTerritories(const discovery::Sampler& s,uint64_t base
         s.read(t.address+TerritoryUuid,t.uuid.data(),16);s.read(t.address+TerritoryCentre,t.centre.data(),24);t.radius=get<float>(s,t.address+TerritoryRadius);
         t.resource=get<uint64_t>(s,t.address+TerritoryResource);
         { uint64_t param=get<uint64_t>(s,t.address+TerritoryParam);if(!param&&t.resource)param=get<uint64_t>(s,t.resource+ResourceParam);
-          t.pointRange=param?get<float>(s,param+ParamRange):t.radius; }
+          t.parameter=param;t.pointRange=param?get<float>(s,param+ParamRange):t.radius; }
         if(t.resource){
             t.type=get<uint8_t>(s,t.resource+ResourceCatcherType,0xff);
             std::array<uint8_t,16> want{};s.read(t.resource+ResourceUuid,want.data(),16);
@@ -224,6 +224,25 @@ uint64_t actorOf(const discovery::Sampler& s,uint64_t base,uint32_t id){
     if(index<first||index-first>=pool||pool>MaxPool)return 0;
     const uint64_t actor=get<uint64_t>(s,get<uint64_t>(s,unit+UnitActors)+8*uint64_t(index-first));
     return actor&&get<uint8_t>(s,actor+ActorLive)?actor:0;
+}
+uint64_t territoryParameter(const discovery::Sampler& s,uint64_t territory,uint64_t resource){
+    uint64_t p=0;
+    if(!territory||!s.read(territory+TerritoryParam,&p,8))return 0;
+    if(!p&&(!resource||!s.read(resource+ResourceParam,&p,8)))return 0;
+    return p;
+}
+std::string parameterGap(const discovery::Sampler& s,uint64_t territory,uint64_t resource,int type){
+    if(type!=2&&type!=3)return {};
+    uint64_t own=0,units=0;
+    if(!territory||!s.read(territory+TerritoryParam,&own,8))return "its parameter reference (T+0x88) is not readable";
+    if(!own&&(!resource||!s.read(resource+ResourceParam,&units,8)))return "its unit resource's parameter reference (R+0x60) is not readable";
+    const uint64_t p=own?own:units;
+    if(!p)return std::string("the ")+typeName(type)+" territory names no parameter resource (T+0x88 and R+0x60 are null): the game would make its actor with "
+                 "a null actor+0xf0 (0x2a0db30), which its own components read unchecked (live re3: crash at 0x29be135)";
+    if(type==2){uint64_t strand=0;
+        if(!s.read(p+ParamStrandObject,&strand,8)||!strand)return "the whale's parameter resource "+hex(p)+" has no strand-object parameter (P+0x28), which its "
+                                                                  "strand-object controller reads unchecked (0x2ac6a17; live sf4)";}
+    return {};
 }
 
 // ---- Catcher fights ----
@@ -291,6 +310,10 @@ CatcherResult catcherAt(const discovery::Sampler& s,uint64_t base,const Command&
         api.poke(chosen->address+TerritoryCentre,r.original.data(),24);
         Vec3 now{};r.restored=s.read(chosen->address+TerritoryCentre,now.data(),24)&&now==r.original;
         log(std::string("SPAWN territory centre put back to ")+text(r.original)+(r.restored?"":" (READ BACK DIFFERS)")+"\n");};
+    // A titan or whale is made only on a territory that names its parameter resource (the game's init stores a null one).
+#ifndef MUTANT_SPAWNERS_AT_PARAMETER
+    if(const std::string gap=parameterGap(s,chosen->address,chosen->resource,chosen->type);!gap.empty()){restore();return refuse(gap);}
+#endif
     // The game's own check of a territory in its pick (0x2a15c00; live st2: a territory moved 350 m outside its BT area
     // was picked by nobody): no crater on its shape, at least one catcher spawn point (spatial key 0x2e8bd95a) within its
     // point range of the centre, and that place streamed. Spawn points are world data of the BT areas.
@@ -316,6 +339,20 @@ CatcherResult catcherAt(const discovery::Sampler& s,uint64_t base,const Command&
         r.refused="the game's request made no catcher fight";
 #endif
         return r;}
+    if(chosen->type==2||chosen->type==3){
+        // Before the game updates the new actor: its parameter resource must be there (0x2a54210 hands it on unchecked).
+        const uint32_t id=r.id&NoActor;const uint64_t actor=api.find?api.find(id):0;uint64_t parameter=0;
+        const bool known=actor&&s.read(actor+ActorParameter,&parameter,8);
+        log(std::string("SPAWN ")+verb+": "+typeName(chosen->type)+" actor "+hex(actor)+" parameter resource (actor+0xf0) "+(known?hex(parameter):std::string("not readable"))+"\n");
+#ifndef MUTANT_SPAWNERS_AT_ACTOR
+        if(api.find&&(!known||!parameter)){
+            const bool released=actor&&api.release&&api.release(id);
+            log(std::string("SPAWN ")+verb+": the new actor has no parameter resource: released at once (0x22fbd10) returned "+std::to_string(released)
+                +", id resolves now to "+hex(api.find(id))+"\n");
+            return refuse(std::string("the game made the ")+typeName(chosen->type)+" without its parameter resource (actor+0xf0 null); the actor was "
+                          +(released?"released":"NOT released (no release call, or it failed)")+", its fight record is the game's to end");}
+#endif
+    }
     api.mark(r.id&NoActor);
     std::ostringstream o;o<<"SPAWN catcher fight started: actor id "<<hex(r.id&NoActor)<<", "<<f.active<<" active record(s)";
     if(uint64_t actor=actorOf(s,base,r.id&NoActor)){Vec3 p{};if(s.read(actor+ActorPosition,p.data(),24))o<<", catcher at "<<text(p)<<", "<<int(distance(p,c.at))<<" m from the point";}
@@ -537,6 +574,38 @@ bool arenaDataOnly(const discovery::Sampler& s,uint64_t base,const Kept& k,const
     for(auto x:{scene,collection,body})if(!refs(s,x)||!rvaOf(s,base,x)||rvaOf(s,base,x)>0x10000000)return false;
     return true;
 }
+// The arena hold of an object, while it is still that object with a reference.
+bool heldNow(const discovery::Sampler& s,uint64_t base,const FarState& state,uint64_t object){
+    if(!object)return false;
+    for(auto& h:state.arena)if(h.object==object&&rvaOf(s,base,object)==h.vtable&&refs(s,object))return true;
+    return false;
+}
+const char* slotName(const Kept& k,const ParamLink& l){
+    static const char* own[]={"strand-object parameter (P+0x28)","hunter parameter (P+0x30)","very easy parameter (P+0x38)","easy parameter (P+0x40)",
+                              "normal parameter (P+0x48)","hard parameter (P+0x50)","very hard parameter (P+0x58)"};
+    if(l.owner==ParamLink::InTerritory)return "territory's parameter reference (T+0x88)";
+    if(l.owner==ParamLink::InResource)return "unit resource's parameter reference (R+0x60)";
+    const uint64_t at=l.slot-k.parameter;return at>=ParamStrandObject&&at<=0x58&&at%8==0?own[(at-ParamStrandObject)/8]:"parameter reference";
+}
+// Whether the object that holds the slot is still the one it was (the kept territory and resource, or the held P).
+bool slotOwned(const discovery::Sampler& s,uint64_t base,const FarState& state,const Kept& k,const ParamLink& l){
+    return l.owner==ParamLink::InParameter?heldNow(s,base,state,k.parameter):intact(s,base,k).empty();
+}
+// arenarestore: each reference the boss's parameter had in its arena that is null again gets its held object back, with
+// a reference of its own (the slot is an engine Ref: whoever clears it later gives one back).
+void restoreLinks(const discovery::Sampler& s,uint64_t base,FarState& state,Kept& k,const FarApi& api,const Log& log){
+    if(k.type!=2&&k.type!=3)return;
+    if(!heldNow(s,base,state,k.parameter)){log("SPAWN arenarestore: "+keptText(k)+" has no held parameter resource: its references are left as they are\n");return;}
+    for(auto& l:k.links){
+        uint64_t now=0;const std::string name=slotName(k,l);
+        if(!slotOwned(s,base,state,k,l)||!s.read(l.slot,&now,8)){log("SPAWN arenarestore: "+name+" is not readable: left alone\n");continue;}
+        if(now==l.object){log("SPAWN arenarestore: "+name+" still names "+hex(l.object)+"\n");continue;}
+        if(now){log("SPAWN arenarestore: "+name+" names another object "+hex(now)+" (was "+hex(l.object)+"): left alone\n");continue;}
+        if(!heldNow(s,base,state,l.object)){log("SPAWN arenarestore: "+name+" is null and its object "+hex(l.object)+" is no longer held: left null\n");continue;}
+        const uint32_t before=refs(s,l.object);
+        api.poke(l.slot,&l.object,8);api.addRef(l.object);l.set=true;
+        log("SPAWN arenarestore: "+name+" was null after the arena's unload: set to the held "+hex(l.object)+", references "+std::to_string(before)+" -> "+std::to_string(refs(s,l.object))+"\n");}
+}
 bool noCatcherLinks(const discovery::Sampler& s,const BossPool& pool){
     int32_t n=0;uint64_t slots=0;
     if(!s.read(pool.unit+CatcherSlots,&n,4)||n<0||n>int32_t(MaxPool)||!s.read(pool.unit+CatcherSlotArray,&slots,8)||(n&&!slots))return false;
@@ -575,6 +644,13 @@ void arenaKeep(const discovery::Sampler& s,uint64_t base,const Command& c,FarSta
     }
     for(auto& k:state.kept)if(k.type==2||k.type==3){
         auto pool=bossPool(s,base,k);if(!pool)return refuse("boss pool changed before release");
+        // The parameter resource the game stored on the boss actor (actor+0xf0), read before the release; else the one
+        // the territory names. A repeated command with no live actor keeps what the first one read.
+        for(auto id:pool->live){uint64_t parameter=0;
+            if(s.read(pool->actors[(id&0x1fff)-pool->first]+ActorParameter,&parameter,8)&&parameter&&parameter!=k.parameter){k.parameter=parameter;k.links.clear();}}
+        if(!k.parameter){k.parameter=territoryParameter(s,k.territory,k.resource);k.links.clear();}
+        log("SPAWN arenakeep: "+std::string(typeName(k.type))+" parameter resource "+hex(k.parameter)+" (actor+0xf0; the territory's T+0x88 "+hex(get<uint64_t>(s,k.territory+TerritoryParam))
+            +", the unit resource's R+0x60 "+hex(get<uint64_t>(s,k.resource+ResourceParam))+")\n");
         // Invalidate the receipt before each attempt; failed verification never authorizes an arena hold.
         k.arenaReleased=false;
 #ifdef MUTANT_SPAWNERS_ARENA_ORDER
@@ -604,31 +680,51 @@ void arenaKeep(const discovery::Sampler& s,uint64_t base,const Command& c,FarSta
     }
     const auto start=state.arena.size();bool failed=false;
     auto hold=[&](uint64_t object,const std::string& what){
-        if(!object){log("SPAWN arenakeep: "+what+" is null: not held\n");failed=true;return;}
+        if(!object){log("SPAWN arenakeep: "+what+" is null: not held\n");failed=true;return false;}
         for(auto& h:state.arena)if(h.object==object){
-            if(rvaOf(s,base,object)!=h.vtable||!refs(s,object))failed=true;
-            log("SPAWN arenakeep: "+what+" "+hex(object)+" is held already\n");return;}
+            const bool same=rvaOf(s,base,object)==h.vtable&&refs(s,object);if(!same)failed=true;
+            log("SPAWN arenakeep: "+what+" "+hex(object)+" is held already\n");return same;}
         const uint64_t vt=rvaOf(s,base,object);
-        if(!vt||vt>0x10000000){log("SPAWN arenakeep: "+what+" "+hex(object)+" has no image vtable: not held\n");failed=true;return;}
+        if(!vt||vt>0x10000000){log("SPAWN arenakeep: "+what+" "+hex(object)+" has no image vtable: not held\n");failed=true;return false;}
         const uint32_t before=refs(s,object);
 #ifndef MUTANT_SPAWNERS_ARENA_REF
         api.addRef(object);
 #endif
         const uint32_t after=refs(s,object);
-        if(!before||after!=before+1){log("SPAWN arenakeep: "+what+" reference increment not verified\n");failed=true;return;}
+        if(!before||after!=before+1){log("SPAWN arenakeep: "+what+" reference increment not verified\n");failed=true;return false;}
         state.arena.push_back({object,vt,what});
-        log("SPAWN arenakeep: "+what+" "+hex(object)+" vtable "+hex(vt)+", references "+std::to_string(before)+" -> "+std::to_string(after)+"\n");};
+        log("SPAWN arenakeep: "+what+" "+hex(object)+" vtable "+hex(vt)+", references "+std::to_string(before)+" -> "+std::to_string(after)+"\n");return true;};
+    // A boss's parameter resource and what it names: held like the scene, with the slots that named them (ParamLink).
+    auto holdParameter=[&](Kept& k){
+        if(k.type==3&&!k.parameter){log("SPAWN arenakeep: the titan has no parameter resource to hold\n");failed=true;return;}
+        if(!k.parameter){log("SPAWN arenakeep: the "+std::string(typeName(k.type))+" names no parameter resource: none held\n");return;}
+        const uint64_t P=k.parameter;
+        if(!hold(P,"parameter resource of "+keptText(k))||!k.links.empty())return;
+        uint64_t v=0;
+        if(s.read(k.territory+TerritoryParam,&v,8)&&v==P)k.links.push_back({k.territory+TerritoryParam,P,ParamLink::InTerritory,false});
+        else if(s.read(k.resource+ResourceParam,&v,8)&&v==P)k.links.push_back({k.resource+ResourceParam,P,ParamLink::InResource,false});
+        else log("SPAWN arenakeep: neither T+0x88 nor R+0x60 names the actor's parameter resource: no reference to restore after an unload\n");
+        for(uint64_t at=ParamStrandObject;at<ParamDifficulty+8*uint64_t(ParamDifficulties);at+=8){
+            v=0;if(!s.read(P+at,&v,8)||!v)continue;
+            ParamLink l{P+at,v,ParamLink::InParameter,false};
+            if(hold(v,std::string("its ")+slotName(k,l)))k.links.push_back(l);}
+    };
     for(auto& k:state.kept){
         if(!intact(s,base,k).empty())continue;
         if((k.type==2||k.type==3)&&!k.arenaReleased)return refuse("boss actor release was not verified");
         const uint64_t scene=get<uint64_t>(s,k.territory+TerritoryScene);
         hold(scene,"scene of "+keptText(k));
         if(scene)hold(get<uint64_t>(s,scene+SceneCollection),"its object collection");
-        hold(bodyData(s,k.resource),"body data of resource "+hex(k.resource));}
+        hold(bodyData(s,k.resource),"body data of resource "+hex(k.resource));
+#ifndef MUTANT_SPAWNERS_ARENA_PARAM_HOLD
+        if(k.type==2||k.type==3)holdParameter(k);
+#endif
+    }
     if(failed){
         // Only newly verified references belong to this attempt. Never roll back somebody else's hold.
         while(state.arena.size()>start){const auto h=state.arena.back();state.arena.pop_back();
             if(rvaOf(s,base,h.object)==h.vtable&&refs(s,h.object))api.release(h.object);}
+        for(auto& k:state.kept)if(!heldNow(s,base,state,k.parameter))k.links.clear();
         return refuse("arena hold incomplete (new verified references rolled back; released actors stay released)");}
     log("SPAWN arenakeep ready: actor release verified where required, arena data held; replay may end\n");
 }
@@ -671,6 +767,9 @@ void arenaRestore(const discovery::Sampler& s,uint64_t base,FarState& state,cons
 #endif
         Restored r;r.territory=k.territory;
         if(!record){const uint64_t scene=k.scene;api.poke(k.territory+TerritoryScene,&scene,8);r.sceneSet=true;}
+#ifndef MUTANT_SPAWNERS_RESTORE_PARAMETER
+        restoreLinks(s,base,state,k,api,log);
+#endif
 #ifndef MUTANT_SPAWNERS_RESTORE_RECEIPT
         state.restored.push_back(r); // retain cleanup ownership even if the native listing throws
 #endif
@@ -704,6 +803,15 @@ void arenaDrop(const discovery::Sampler& s,uint64_t base,FarState& state,const F
         if(r.sceneSet){const uint64_t none=0;api.poke(r.territory+TerritoryScene,&none,8);}
         log("SPAWN arenadrop: territory "+hex(r.territory)+" unlisted (listed now "+std::to_string(listings(s,base,r.territory))+")"+(r.sceneSet?", its scene record back to null":"")+"\n");}
     state.restored.clear();
+    // The parameter references arenarestore set: null again and their reference given back, while the slot's owner is
+    // still the object it was and the slot still names what was set (a freed owner released it itself).
+    for(auto& k:state.kept)for(auto& l:k.links)if(l.set){
+        uint64_t now=0;const bool ours=slotOwned(s,base,state,k,l)&&s.read(l.slot,&now,8)&&now==l.object&&refs(s,l.object);
+#ifndef MUTANT_SPAWNERS_DROP_PARAMETER
+        if(ours){const uint64_t none=0;api.poke(l.slot,&none,8);api.release(l.object);}
+#endif
+        log(std::string("SPAWN arenadrop: ")+slotName(k,l)+(ours?" null again, its reference on "+hex(l.object)+" given back":std::string(" changed: left alone"))+"\n");
+        l.set=false;}
     if(state.arena.empty()){log("SPAWN arenadrop: nothing held\n");return;}
     for(auto& h:state.arena){
 #ifndef MUTANT_SPAWNERS_ARENA_DROP
@@ -711,6 +819,7 @@ void arenaDrop(const discovery::Sampler& s,uint64_t base,FarState& state,const F
 #endif
         api.release(h.object);log("SPAWN arenadrop: "+h.what+" "+hex(h.object)+" given back\n");}
     state.arena.clear();
+    for(auto& k:state.kept){k.parameter=0;k.links.clear();}
 }
 void catcherKept(const discovery::Sampler& s,uint64_t base,const FarState& state,const Log& log){
     log("SPAWN catcherkept: "+std::to_string(state.kept.size())+" kept"+(state.borrowed.active?", a far fight's territory "+hex(state.borrowed.territory)+" is at "+text(state.borrowed.at)+(state.borrowed.listedHere?" (listed by catcherfar)":""):"")+"\n");
@@ -723,7 +832,14 @@ void catcherKept(const discovery::Sampler& s,uint64_t base,const FarState& state
         if(k.type==2||k.type==3)o<<", arena release verified "<<k.arenaReleased;
         log(o.str()+"\n");
         const uint64_t body=bodyData(s,k.resource);
-        log("SPAWN kept body link of "+uuidText(k.uuid)+": "+(body?"loaded, "+hex(body)+" vtable "+hex(rvaOf(s,base,body))+", references "+std::to_string(refs(s,body)):std::string("not loaded"))+"\n");}
+        log("SPAWN kept body link of "+uuidText(k.uuid)+": "+(body?"loaded, "+hex(body)+" vtable "+hex(rvaOf(s,base,body))+", references "+std::to_string(refs(s,body)):std::string("not loaded"))+"\n");
+        if(k.type==2||k.type==3){
+            size_t set=0,lost=0;
+            for(auto& l:k.links){uint64_t now=0;if(l.set)++set;if(!slotOwned(s,base,state,k,l)||!s.read(l.slot,&now,8)||now!=l.object)++lost;}
+            const std::string gap=why.empty()?parameterGap(s,k.territory,k.resource,k.type):std::string("territory not intact");
+            log("SPAWN kept parameter of "+uuidText(k.uuid)+": "+(k.parameter?hex(k.parameter)+(heldNow(s,base,state,k.parameter)?" held, references "+std::to_string(refs(s,k.parameter)):std::string(" NOT held")):std::string("none recorded"))
+                +", T+0x88 "+hex(get<uint64_t>(s,k.territory+TerritoryParam))+", R+0x60 "+hex(get<uint64_t>(s,k.resource+ResourceParam))+", "+std::to_string(k.links.size())+" reference(s) recorded, "
+                +std::to_string(lost)+" not as in the arena, "+std::to_string(set)+" set by arenarestore; a fight "+(gap.empty()?"can be made":"would be refused: "+gap)+"\n");}}
     for(auto& h:state.arena){
         const bool same=rvaOf(s,base,h.object)==h.vtable;
         log("SPAWN arena held "+h.what+" "+hex(h.object)+": "+(same?"same object, references "+std::to_string(refs(s,h.object)):std::string("vtable changed (freed or reused)"))+"\n");}
@@ -796,6 +912,24 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
     if((k->type==2||k->type==3)&&c.mode!=2&&!bodyData(s,k->resource)){unlist();clearStandIn();
         return refuse(std::string("the ")+typeName(k->type)+"'s body data is not loaded (its unit resource's link R+0x38): arenarestore and wait for it, or S 2 (lab)");}
 #endif
+    // re3: a titan made on a territory that names no parameter resource gets a null actor+0xf0 and the game crashes on
+    // its first update; the whale's controller reads the territory's own. Nothing is requested without it (also S 2).
+    const bool boss=k->type==2||k->type==3;
+    const uint64_t heldParameter=boss&&heldNow(s,base,state,k->parameter)?k->parameter:0;
+    if(boss){
+        const uint64_t named=territoryParameter(s,k->territory,k->resource);const std::string gap=parameterGap(s,k->territory,k->resource,k->type);
+        log("SPAWN catcherfar: "+std::string(typeName(k->type))+" parameter resource: the territory names "+hex(named)+" (T+0x88 "+hex(get<uint64_t>(s,k->territory+TerritoryParam))
+            +", R+0x60 "+hex(get<uint64_t>(s,k->resource+ResourceParam))+"), arenakeep holds "+hex(heldParameter)+"\n");
+#ifndef MUTANT_SPAWNERS_FAR_PARAMETER
+        if(!gap.empty()&&!(k->type==3&&heldParameter&&!named)){unlist();clearStandIn();return refuse(gap+(k->parameter?"; arenarestore sets the held one again":"; arenakeep 1 in its arena holds it"));}
+#endif
+#ifndef MUTANT_SPAWNERS_FAR_LINKS
+        if(heldParameter)for(auto& l:k->links){uint64_t now=0;
+            if(l.owner!=ParamLink::InParameter||(s.read(l.slot,&now,8)&&now==l.object&&heldNow(s,base,state,l.object)))continue;
+            unlist();clearStandIn();
+            return refuse(std::string("the held parameter resource lost its ")+slotName(*k,l)+" (now "+hex(now)+", "+hex(l.object)+" in the arena): the game reads it; arenarestore sets it again");}
+#endif
+    }
     // The held-arena route must create a new live actor from a restored, idle pool. A stale fight/pool is never reused.
     if(k->arenaReleased){
         const auto pool=bossPool(s,base,*k);
@@ -849,6 +983,30 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
             return refuse("boss request returned without a verified new live actor; territory retained for catcherat_end/catcherfar_drop");}
 #endif
         log("SPAWN catcherfar recreated boss: actor id "+hex(id)+", actor "+hex(actor)+", unit live "+std::to_string(pool?pool->live.size():0)+"\n");
+    }
+    if(boss&&farApi.findActor){
+        // Still inside the command, so before the game's next update of the new actor (its activation 0x22f6e90 hands
+        // actor+0xf0 on unchecked): the parameter resource must be there.
+        const uint32_t id=r.id&NoActor;const uint64_t actor=farApi.findActor(id);uint64_t parameter=0;
+        bool known=actor&&s.read(actor+ActorParameter,&parameter,8);
+        log("SPAWN catcherfar: new "+std::string(typeName(k->type))+" actor "+hex(actor)+" parameter resource (actor+0xf0) "+(known?hex(parameter):std::string("not readable"))+"\n");
+        // Null, and the territory names none: what the game stored on this boss's actor in its arena is the held P.
+        if(known&&!parameter&&k->type==3&&heldParameter&&!territoryParameter(s,k->territory,k->resource)){
+#ifndef MUTANT_SPAWNERS_FAR_SET
+            farApi.poke(actor+ActorParameter,&heldParameter,8);
+#endif
+            known=s.read(actor+ActorParameter,&parameter,8);
+            log("SPAWN catcherfar: the game left actor+0xf0 null: set to the held parameter resource "+hex(heldParameter)+", reads "+(known?hex(parameter):std::string("not readable"))+"\n");}
+#ifndef MUTANT_SPAWNERS_FAR_ACTOR
+        if(!known||!parameter){
+            const bool released=actor&&farApi.releaseActor&&farApi.releaseActor(id);
+            const uint64_t still=farApi.findActor(id);
+            log("SPAWN catcherfar: the new actor has no valid parameter resource: released at once (0x22fbd10) returned "+std::to_string(released)+", id resolves now to "+hex(still)+"\n");
+            // The request's fight record and listing are the game's: the territory stays borrowed for the ordinary cleanup.
+            f.active=true;state.borrowed=f;r.id=NoActor;
+            return refuse(std::string("the new ")+typeName(k->type)+" actor has no parameter resource (actor+0xf0) and none could be set; the actor was "
+                          +(released&&!still?"released":"NOT verified released")+"; territory retained for catcherfar_drop");}
+#endif
     }
     api.mark(r.id&NoActor);
     f.active=true;state.borrowed=f;
@@ -1408,6 +1566,9 @@ CatcherApi nativeCatcher(discovery::Sampler& s){
         const uint64_t C=manager();
         if(C){*reinterpret_cast<uint8_t*>(C+0x112)=1;if(*reinterpret_cast<uint8_t*>(C+0x110))*reinterpret_cast<uint8_t*>(C+0x111)=1;}};
     a.command=[B](uint8_t k){reinterpret_cast<void(*)(uint8_t)>(B+CatcherCommand)(k);};
+    check(s,ActorRelease,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48},"the actor release 0x22fbd10");
+    a.find=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+ActorManagerSlot);return M?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(B+ActorById)(M,id&NoActor):0;};
+    a.release=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+ActorManagerSlot);return M&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(B+ActorRelease)(M,&id);};
     a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
     return a;
 #endif
