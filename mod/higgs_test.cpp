@@ -1,0 +1,154 @@
+// Higgs lab lifecycle against fake memory; native code never executes in this test.
+#include "spawners.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <map>
+#include <stdexcept>
+using namespace mod::spawners;
+namespace {
+int failures=0;
+#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"Higgs oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
+constexpr uint64_t B=0x140000000,M=0x20000000,U=M+0x1000,R=M+0x2000,A=M+0x3000,Config=M+0x4000,
+    H=M+0x5000,E=M+0x6000,Body=M+0x7000,Entity=M+0x8000,Dep=M+0x9000,Node=M+0xa000,Fallback=M+0xb000,
+    Units=M+0xc000,Actors=M+0xd000,Array=M+0xe000,Getter=B+0x1100000;
+struct Fake {
+    std::map<uint64_t,uint8_t> mem;uint64_t next=M+0x100000;
+    template<class T> void put(uint64_t at,T value){write(at,&value,sizeof value);}
+    void write(uint64_t at,const void* value,size_t n){for(size_t i=0;i<n;++i)mem[at+i]=static_cast<const uint8_t*>(value)[i];}
+    void zero(uint64_t at,size_t n){for(size_t i=0;i<n;++i)mem[at+i]=0;}
+    template<class T> T get(uint64_t at){T v{};for(size_t i=0;i<sizeof v;++i)reinterpret_cast<uint8_t*>(&v)[i]=mem[at+i];return v;}
+    mod::discovery::Sampler sampler(){return mod::discovery::Sampler([this](uint64_t at,void* out,size_t n){for(size_t i=0;i<n;++i){auto it=mem.find(at+i);if(it==mem.end())return false;static_cast<uint8_t*>(out)[i]=it->second;}return true;},B);}
+    void type(uint64_t vt,uint64_t descriptor){uint64_t fn=Getter+(vt&0xffff);put<uint64_t>(B+vt,fn);
+        uint8_t bytes[8]={0x48,0x8d,0x05,0,0,0,0,0xc3};int32_t d=int32_t(B+descriptor-(fn+7));std::memcpy(bytes+3,&d,4);write(fn,bytes,8);}
+    void object(uint64_t at,uint64_t vt){zero(at,0x200);put<uint64_t>(at,B+vt);put<uint32_t>(at+RefCount,3);}
+    void array(uint64_t owner,uint64_t off,uint64_t data,const std::vector<uint64_t>& objects){
+        put<uint32_t>(owner+off,uint32_t(objects.size()));put<uint32_t>(owner+off+4,uint32_t(objects.size()));put<uint64_t>(owner+off+8,data);
+        for(size_t i=0;i<objects.size();++i)put<uint64_t>(data+8*i,objects[i]);}
+};
+HiggsContext replay(){HiggsContext c;c.gate={true,true,true,false,false,true};c.replay=1;c.replayPending=false;c.missionKnown=true;c.mission20615=true;return c;}
+HiggsContext world(){auto c=replay();c.replay=0;c.mission20615=false;c.settledWorld=true;return c;}
+struct Test {
+    Fake f;HiggsState state;HiggsContext context=replay();int inserts=0,lists=0,unlists=0,releases=0,links=0,frees=0;
+    bool refWorks=true,releaseWorks=true,badSetup=false,badId=false,throws=false,unlistWorks=true,slotWorks=true;
+    std::string rows;uint32_t id=(20u<<13)|7;
+    Test(){
+        f.zero(M,0x500);f.put<uint64_t>(B+ActorManagerSlot,M);f.put<uint32_t>(M+mod::spawners::Units,1);f.put<uint64_t>(M+UnitArray,Units);f.put<uint64_t>(Units,U);
+        f.zero(U,0x240);f.put<uint64_t>(U,B+HiggsUnitVtable);f.put<uint32_t>(U+UnitFirst,7);f.put<uint32_t>(U+UnitPool,1);f.put<uint64_t>(U+UnitActors,Actors);f.put<uint64_t>(U+UnitResource,R);f.put<uint64_t>(Actors,A);
+        f.object(R,0x3e2b9d8);f.type(0x3e2b9d8,HiggsResourceType);f.put<uint8_t>(R+ResourceUuid,0x42);f.put<uint64_t>(R+BodyStream,H);
+        f.zero(A,0x3b0);f.put<uint64_t>(A,B+HiggsActorVtable);f.put<uint32_t>(A+8,id);f.put<uint64_t>(A+ActorUnit,U);f.put<uint8_t>(A+ActorLive,1);f.put<uint64_t>(A+0x180,Config);f.put<uint32_t>(A+0x16c,100);
+        f.object(Config,HiggsConfigVtable);f.type(HiggsConfigVtable,HiggsConfigType);f.put<float>(Config+0x40,1234);f.put<float>(Config+0x44,2345);f.put<float>(Config+0x48,3456);
+        f.zero(H,16);f.put<uint64_t>(H,E);f.put<uint64_t>(H+8,uint64_t(0x80)<<52);f.zero(E,0x30);f.put<uint64_t>(E+0x10,42);f.put<uint64_t>(E+0x20,Body);
+        f.object(Body,0x3cfbc38);f.put<uint64_t>(Body+BodyEntityResource,Entity);
+        f.object(Entity,ControlledEntityVtable);f.object(Dep,0x3f00000);f.object(Node,0x3f00100);
+        for(auto off:{0x48u,0x58u,0x68u,0x138u,0x140u,0x148u})f.put<uint64_t>(Entity+off,Dep);
+        f.array(Entity,EntityComponents,Array,{Dep});f.array(Config,0x20,Array+0x100,{Node,Node});f.array(Config,0x30,Array+0x200,{Dep});f.array(Config,0x50,Array+0x300,{Node});
+        f.object(Fallback,HiggsConfigVtable);state.world(0xabc,M,true);
+    }
+    HiggsApi api(){HiggsApi a;
+        a.resources.addRef=[this](uint64_t p){if(refWorks)f.put<uint32_t>(p+RefCount,f.get<uint32_t>(p+RefCount)+1);};
+        a.resources.release=[this](uint64_t p){auto n=f.get<uint32_t>(p+RefCount);CHECK(n>0);f.put<uint32_t>(p+RefCount,n-1);};
+        a.resources.poke=[this](uint64_t at,const void* data,size_t n){if(slotWorks)f.write(at,data,n);};
+        a.resources.list=[this](uint64_t r){CHECK(r==R);++lists;f.put<uint32_t>(M+mod::spawners::Units,1);};
+        a.resources.unlist=[this](uint64_t){++unlists;if(unlistWorks)f.put<uint32_t>(M+mod::spawners::Units,0);};
+        a.resources.link=[this](uint64_t ref,uint64_t object){CHECK(ref==R+BodyStream&&object==Body);++links;f.put<uint64_t>(E+0x10,42);f.put<uint64_t>(H,E);};
+        a.find=[this](uint32_t want)->uint64_t{return want==id&&f.get<uint8_t>(A+ActorLive)?A:0;};
+        a.release=[this](uint32_t want){CHECK(want==id);++releases;if(!releaseWorks)return false;
+            const auto cfg=f.get<uint64_t>(A+0x180);if(cfg){auto n=f.get<uint32_t>(cfg+RefCount);CHECK(n>0);f.put<uint32_t>(cfg+RefCount,n-1);}
+            f.put<uint64_t>(A+0x180,0);f.put<uint8_t>(A+ActorLive,0);f.put<uint64_t>(A+ActorBody,0);return true;};
+        a.insert=[this](uint64_t u,const Vec3& at,uint32_t& out){CHECK(u==U&&at[2]==30);++inserts;f.put<uint8_t>(A+ActorLive,1);f.put<uint64_t>(A+0x180,badSetup?0:Fallback);f.put<uint32_t>(Fallback+RefCount,4);if(throws)throw std::runtime_error("insert failed after activation");out=badId?id+1:id;return true;};
+        a.allocate=[this](size_t n){const auto p=f.next;f.next+=0x1000;f.zero(p,n);return p;};
+        a.free=[this](uint64_t p){++frees;CHECK(p!=0);};return a;}
+    void run(Verb v,uint32_t phase=0){Command c;c.verb=v;c.hasAt=true;c.at={10,20,30};c.mode=phase;auto s=f.sampler();higgsRun(s,B,c,context,state,api(),[this](const std::string& row){rows+=row;});}
+    void keep(){run(Verb::HiggsKeep);}
+    void unload(bool arrays=false){context=world();state.world(0,0,false);state.world(0xdef,M,true);f.put<uint8_t>(A+ActorLive,0);f.put<uint64_t>(A+0x180,0);f.put<uint32_t>(M+mod::spawners::Units,0);
+        if(state.kept){for(const auto& l:state.kept->refs.slots)f.put<uint64_t>(l.at,0);
+            if(arrays)for(const auto& a:state.kept->arrays)f.zero(a.owner+a.offset,16);}
+        f.put<uint64_t>(H,0);f.put<uint64_t>(H+8,0);}
+    void fresh(){
+        const auto NewBody=M+0x20000,NewEntity=M+0x21000;
+        for(uint64_t i=0;i<0x200;++i){f.put<uint8_t>(NewBody+i,f.get<uint8_t>(Body+i));f.put<uint8_t>(NewEntity+i,f.get<uint8_t>(Entity+i));}
+        f.put<uint64_t>(NewBody+BodyEntityResource,NewEntity);f.put<uint64_t>(E+0x20,NewBody);f.put<uint64_t>(H+8,uint64_t(0x80)<<52);
+    }
+    void restored(){keep();CHECK(state.kept.has_value());unload();run(Verb::HiggsRestore);CHECK(lists==1&&state.kept->refs.listed);fresh();}
+};
+void checks(){
+    {Fake f;struct Pin {uint64_t rva;std::array<uint8_t,16> bytes;};const Pin pins[]={
+        {0x2fc58e0,{{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf9,0xe8,0xc2,0x23,0x33,0xff,0x48,0x8b}}},
+        {0x22f8aa0,{{0xc5,0xf8,0x10,0x2,0xc5,0xf8,0x11,0x41,0x28,0xc5,0xfb,0x10,0x4a,0x10,0xc5,0xfb}}},
+        {0x2fdd890,{{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x50,0x48,0x8b,0x5,0x8f,0x37,0xf8}}},
+        {0x2dcffb0,{{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x41,0x48,0x48,0x8b}}},
+        {0x2dc9ed0,{{0x48,0x63,0x81,0x20,0x2,0x0,0x0,0x4c,0x8b,0xd1,0x85,0xc0,0x74,0x58,0x4c,0x8b}}},
+        {0x18e9b10,{{0xc2,0x0,0x0,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc}}},
+        {0x2dcff20,{{0x48,0x89,0x5c,0x24,0x8,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48}}},
+        {0x2fc2610,{{0x40,0x53,0x55,0x56,0x57,0x41,0x56,0x48,0x83,0xec,0x50,0x4c,0x89,0x6c,0x24,0x48}}},
+        {0x2dc9210,{{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xe8,0x82,0xe9,0x52,0xff,0x48,0x8b}}},
+        {0x22f7ba0,{{0x48,0x89,0x5c,0x24,0x8,0x57,0x48,0x83,0xec,0x20,0x8b,0x2,0x48,0x8b,0xda,0x89}}},
+        {0x2dc9f40,{{0x40,0x53,0x48,0x83,0xec,0x20,0x83,0xb9,0x20,0x2,0x0,0x0,0x0,0x48,0x8b,0xda}}},
+        {0x2fc90d0,{{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xe8,0x32,0xa,0x92,0xfe,0x48,0x8b}}},
+        {0x2ff0010,{{0x40,0x56,0x48,0x83,0xec,0x30,0x80,0xb9,0x54,0x1,0x0,0x0,0x3,0x48,0x8b,0xf1}}},
+        {0x2fe3320,{{0x48,0x83,0xec,0x28,0x88,0x91,0x54,0x1,0x0,0x0,0xc6,0x81,0x72,0x1,0x0,0x0}}},
+        {0x19d5770,{{0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x65,0x48,0x8b,0x4,0x25,0x58}}},
+        {0x19d5870,{{0x48,0x83,0xec,0x28,0x4c,0x8b,0xc1,0x48,0x85,0xc9,0xf,0x84,0xbb,0x0,0x0,0x0}}},
+        {0x22fbd10,{{0x48,0x89,0x5c,0x24,0x8,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48}}},
+        {0x22fa980,{{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83}}},
+        {0x19f12f0,{{0x40,0x53,0x48,0x83,0xec,0x20,0xf,0xb6,0x51,0x4,0x33,0xdb,0x83,0xfa,0x6,0x77}}},
+        {0x2e3e130,{{0x48,0x89,0x5c,0x24,0x8,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48}}},
+        {0x2b914b0,{{0x48,0x8b,0xc4,0x48,0x83,0xec,0x78,0x48,0x89,0x58,0xf8,0x41,0x8b,0xd8,0x48,0x89}}},
+        {0x2afa9c0,{{0x48,0x8d,0x41,0x50,0xb9,0x4,0x0,0x0,0x0,0xf,0x1f,0x80,0x0,0x0,0x0,0x0}}},
+    };
+        const std::pair<uint64_t,uint64_t> slots[]={{HiggsUnitVtable+0x28,HiggsInsert},{HiggsUnitVtable+0x130,0x2dc9f40},
+            {HiggsActorVtable+0xb8,HiggsInit},{HiggsActorVtable+0xb0,0x2fc90d0},{HiggsActorVtable+0xe0,0x2ff0010},{HiggsActorVtable+0x10,0x22f8aa0},
+            {HiggsActorVtable+0x48,0x2fc58e0},{HiggsActorVtable+0x50,0x2fdd890},{HiggsUnitVtable+0x100,0x18e9b10},
+            {HiggsUnitVtable+0x30,0x2dcffb0},{HiggsUnitVtable+0x138,0x2dc9ed0}};
+        for(const auto& p:pins)f.write(B+p.rva,p.bytes.data(),16);
+        for(const auto& p:slots)f.put<uint64_t>(B+p.first,B+p.second);
+        auto sampler=f.sampler();CHECK(higgsPins(sampler,B));
+        for(const auto& p:pins){f.put<uint8_t>(B+p.rva,0xcc);CHECK(!higgsPins(sampler,B));f.write(B+p.rva,p.bytes.data(),16);}
+        for(const auto& p:slots){f.put<uint64_t>(B+p.first,0);CHECK(!higgsPins(sampler,B));f.put<uint64_t>(B+p.first,B+p.second);}
+    }
+
+    for(auto v:{"higgsinv","higgskeep","higgskept","higgsrestore","higgsdrop","higgsrelease"}){CHECK(parse(std::string(v)+" s","s"));CHECK(!parse(std::string(v)+" 1 s","s"));}
+    CHECK(parse("higgsat 1 2 3 s","s")->mode==0);CHECK(parse("higgsat 1 2 3 1 s","s")->mode==1);
+    for(auto line:{"higgsat 1 2 3 3 s","higgsat 1 2 3 -1 s","higgsat nan 2 3 s","higgsat 1 2 3 s extra"})CHECK(!parse(line,"s"));
+    {auto c=world();CHECK(higgsGate(c,Verb::HiggsRestore).empty());for(int i=0;i<8;++i){auto x=c;
+        if(i==0)x.gate.puppetProbe=false;
+        if(i==1)x.gate.gameThread=false;
+        if(i==2)x.gate.loaded=false;
+        if(i==3)x.gate.inWorld=false;
+        if(i==4)x.gate.inEvent=true;
+        if(i==5)x.gate.riding=true;
+        if(i==6)x.missionKnown=false;
+        if(i==7)x.replayPending=true;
+        CHECK(!higgsGate(x,Verb::HiggsAt).empty());}CHECK(!higgsGate(c,Verb::HiggsKeep).empty());c=replay();CHECK(!higgsGate(c,Verb::HiggsRestore).empty());}
+    {Test t;t.keep();CHECK(t.state.kept&&t.f.get<uint32_t>(R+RefCount)==4&&t.f.get<uint32_t>(Node+RefCount)==4);t.run(Verb::HiggsKept);CHECK(t.rows.find("intact")!=std::string::npos);t.run(Verb::HiggsDrop);CHECK(t.state.kept);}
+    {Test t;t.restored();CHECK(t.links==1&&t.f.get<uint64_t>(Body+BodyEntityResource)==Entity);t.run(Verb::HiggsAt,1);CHECK(t.inserts==1&&t.state.owned&&t.f.get<float>(A+0x158)==2345&&t.f.get<uint8_t>(A+0x154)==1&&t.f.get<uint8_t>(A+0x188)==3&&t.f.get<uint64_t>(A+0x180)==Config);
+        for(auto off:{0x130u,0x140u}){CHECK(t.f.get<uint32_t>(A+off)==8);auto data=t.f.get<uint64_t>(A+off+8);for(int i=0;i<8;++i){auto x=t.f.get<double>(data+24*i),y=t.f.get<double>(data+24*i+8),z=t.f.get<double>(data+24*i+16);CHECK(std::abs(std::hypot(x-10,y-20)-12)<1e-8&&z==30);}}
+        t.run(Verb::HiggsDrop);CHECK(t.unlists==0);t.run(Verb::HiggsRelease);CHECK(!t.state.owned&&t.releases==1);t.run(Verb::HiggsDrop);CHECK(!t.state.kept&&t.unlists==1&&t.f.get<uint32_t>(R+RefCount)==3&&t.f.get<uint32_t>(Config+RefCount)==3);}
+    {Test t;t.keep();t.unload(true);t.run(Verb::HiggsRestore);CHECK(t.lists==1);CHECK(t.f.get<uint32_t>(Config+0x20)==2);t.run(Verb::HiggsDrop);CHECK(!t.state.kept&&t.frees==4&&t.f.get<uint32_t>(Node+RefCount)==3);}
+    {Test t;t.refWorks=false;t.keep();CHECK(!t.state.kept&&t.f.get<uint32_t>(R+RefCount)==3);}
+    {Test t;t.f.put<uint32_t>(Node+RefCount,0);t.keep();CHECK(!t.state.kept);}
+    {Test t;t.keep();t.unload();t.f.put<uint8_t>(R+ResourceUuid,0x99);t.run(Verb::HiggsRestore);CHECK(!t.lists);}
+    {Test t;t.keep();t.unload();t.f.put<uint64_t>(Body+BodyEntityResource,Dep);t.run(Verb::HiggsRestore);CHECK(!t.lists&&t.f.get<uint64_t>(Body+BodyEntityResource)==Dep);}
+    {Test t;t.keep();t.unload();t.f.put<uint64_t>(Config+0x28,Array+0x888);t.f.put<uint64_t>(Array+0x888,Node);t.f.put<uint64_t>(Array+0x890,Node);t.run(Verb::HiggsRestore);CHECK(!t.lists);}
+    {Test t;t.keep();t.unload();t.slotWorks=false;t.run(Verb::HiggsRestore);CHECK(!t.lists);}
+    {Test t;t.keep();t.unload();t.refWorks=false;t.run(Verb::HiggsRestore);CHECK(!t.lists);}
+    {Test t;t.keep();t.unload();t.f.put<uint64_t>(R+BodyStream,0);t.run(Verb::HiggsRestore);CHECK(!t.lists);}
+    {Test t;t.keep();t.unload();t.f.put<uint32_t>(M+mod::spawners::Units,1);t.f.put<uint64_t>(U+UnitResource,Dep);t.f.put<uint8_t>(Dep+ResourceUuid,0x42);t.run(Verb::HiggsRestore);CHECK(!t.lists);}
+    {Test t;t.restored();t.f.put<uint8_t>(A+ActorLive,1);t.run(Verb::HiggsAt);CHECK(!t.inserts);}
+    {Test t;t.restored();t.f.put<uint64_t>(A,B+WarriorActorVtable);t.run(Verb::HiggsAt);CHECK(!t.inserts);}
+    {Test t;t.restored();t.f.put<uint64_t>(Entity+0x58,0);t.run(Verb::HiggsAt);CHECK(!t.inserts);}
+    {Test t;t.restored();t.f.put<uint64_t>(H+8,0);t.run(Verb::HiggsAt);CHECK(!t.inserts);}
+    {Test t;t.restored();t.run(Verb::HiggsAt,2);CHECK(!t.inserts);}
+    {Test t;t.restored();t.f.put<uint64_t>(E+0x20,Body);t.run(Verb::HiggsAt);CHECK(!t.inserts);}
+    {Test t;t.restored();t.badSetup=true;t.run(Verb::HiggsAt);CHECK(t.releases==1&&!t.state.owned&&!t.f.get<uint8_t>(A+ActorLive));}
+    {Test t;t.restored();t.badId=true;t.run(Verb::HiggsAt);CHECK(t.releases==1&&!t.state.owned);}
+    {Test t;t.restored();t.throws=true;t.run(Verb::HiggsAt);CHECK(t.releases==1&&!t.state.owned);}
+    {Test t;t.restored();t.run(Verb::HiggsAt);t.releaseWorks=false;t.run(Verb::HiggsRelease);CHECK(t.state.owned);t.run(Verb::HiggsDrop);CHECK(!t.unlists);}
+    {Test t;t.restored();t.run(Verb::HiggsAt);t.state.owned->id++;t.run(Verb::HiggsRelease);CHECK(t.releases==0&&t.state.owned);}
+    {Test t;t.restored();t.unlistWorks=false;t.run(Verb::HiggsDrop);CHECK(t.state.kept&&t.f.get<uint32_t>(R+RefCount)==4);}
+    {Test t;t.restored();t.run(Verb::HiggsAt);CHECK(t.state.world(0,0,false));CHECK(!t.state.owned&&t.state.kept);}
+}
+}
+int main(){checks();if(failures)return 1;std::puts("Higgs lifecycle tests passed");}
