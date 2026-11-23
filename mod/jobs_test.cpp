@@ -7,6 +7,8 @@
 #include "jobrunner.h"
 #include "jobclient.h"
 #include <chrono>
+#include <condition_variable>
+#include <mutex>
 #include <thread>
 #include "../world/json.h"
 #include <algorithm>
@@ -403,6 +405,20 @@ static void traps(){
      in(4,ds::broadcast::SignalKind::JobEvent,ds::broadcast::jobTarget(team,uint8_t(EventKind::Started),0,1));
      g.tick(sample(ms+=100,0),f,ms);
      const auto& m=g.runner()->convoy().members();CHECK(m.size()==2&&m.count(1)&&m.count(2)&&!m.count(3)&&!m.count(4));}
+    // A MULE trap's lines carry its key: its cleanup releases its own MULEs only.
+    {a.kind=ActionKind::MuleTrap;CHECK(line(a,0,7)->text=="mulereinforce 3 1330 216 200 7"&&cleanup(ActionKind::MuleTrap,7)->text=="mulerelease 0 7");
+     mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(trapJob(),"race",f,&why));uint64_t ms=1000;
+     for(double x=0;x<=150;x+=0.6){ms+=100;g.tick(sample(ms,x),f,ms);}
+     auto p=texts(g.takePosts());std::string key;for(auto& t:p)if(t.rfind("mulereinforce 3 1330 216 200 ",0)==0)key=t.substr(29);
+     CHECK(!key.empty()&&key!="0");g.abandon("stopped",ms);p=texts(g.takePosts());CHECK(has(p,"mulerelease 0 "+key));}
+    // A trap fired by the checkpoint that ends its stage: it fired in that stage, so that stage's end (this very sample)
+    // cleans it up, not the next stage's.
+    {std::string doc=replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"mule_trap\":{\"count\":3,\"at\":[1330,200,216]}}");
+     doc=replaceOnce(doc,"\"when\":{\"enter\":\"a1\"}","\"when\":{\"checkpoint\":\"c2\"}");
+     mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(doc,"race",f,&why));uint64_t ms=1000;bool same=false,fired=false;
+     for(double x=0;x<=230&&!fired;x+=0.6){ms+=mod::jobs::TriggerEveryMs;g.tick(sample(ms,x),f,ms);auto p=texts(g.takePosts());
+         if(has(p,"mulereinforce 3")){fired=true;same=has(p,"mulerelease 0")&&g.runner()->stage()==1&&g.trapsOpen()==0;}}
+     CHECK(fired&&same);}
 }
 
 // The server's side (jobclient.h): its policy over the config; one run's reports (the start with the convoy id, events at
@@ -438,6 +454,30 @@ static void server(){
     {Reporter s("ab12cd34ef56",1,"00","race",0);auto a=s.next(0);s.answer(*a,{403,"{\"status\":\"403\",\"code\":403,\"message\":\"job above the server settings\"}"},0);CHECK(s.done()&&s.refused().find("403")!=std::string::npos);}
     {Reporter s("ab12cd34ef56",1,"00","race",0);auto a=s.next(0);s.answer(*a,{200,"{\"run\":\"run-2\"}"},0);s.end("finished",9000,"DJT1-X");a=s.next(5000);
      s.answer(*a,{403,"{\"status\":\"403\",\"code\":403,\"message\":\"the claimed time does not match the track\"}"},5000);CHECK(s.done()&&s.verdict()->verdict=="refused"&&text(*s.verdict()).find("claimed time")!=std::string::npos);}
+    // The loaded run's reports, by the glue's serial: a new run at the same runner address is not the old one's report.
+    {Job k=must(example());k.id="ab12cd34ef56";Runner run(k,1,Mode::Race);Out o;Sample q;q.ms=1000;q.at={0,10,0};run.feed(q,o);q.ms=2000;q.at={20,10,0};run.feed(q,o);
+     CHECK(run.state()==State::Running);
+     Reports reps;auto none=[]{return std::string();};
+     auto t=reps.tick(&run,1,{},none,0);CHECK(t.post&&t.post->tag=="run-start");reps.answer(*t.post,{200,"{\"run\":\"run-7\"}"},0);
+     t=reps.tick(&run,2,{},none,100);   // another job loaded at the same address: the old report ends as abandoned
+     CHECK(t.post&&t.post->tag=="run-result"&&t.post->body.find("\"outcome\":\"abandoned\"")!=std::string::npos);
+     reps.answer(*t.post,{200,"{\"verdict\":\"refused\"}"},100);t=reps.tick(&run,2,{},none,200);
+     CHECK(t.post&&t.post->tag=="run-start"&&!t.verdict);   // and the new run has its own
+     // Unloaded (no runner): the report ends as abandoned too, and its result goes out.
+     reps.answer(*t.post,{200,"{\"run\":\"run-8\"}"},200);t=reps.tick(nullptr,2,{},none,300);
+     CHECK(t.post&&t.post->tag=="run-result"&&t.post->body.find("\"run\":\"run-8\"")!=std::string::npos&&t.post->body.find("abandoned")!=std::string::npos);}
+    // The glue's serial changes at every load.
+    {mod::jobaction::Facts h;h.limit=Tier::Boss;mod::jobrunner::Glue glue(1);std::string why;CHECK(!glue.serial());
+     CHECK(glue.load(example(),"race",h,&why));const auto one=glue.serial();glue.unload();CHECK(glue.load(example(),"race",h,&why)&&glue.serial()!=one&&one);}
+    // A full worker answers at once with status 0, so a reporter waiting for its answer is never left busy.
+    {std::mutex m;std::condition_variable cv;bool open=false;
+     Worker w([&](const Request&){std::unique_lock<std::mutex> l(m);cv.wait(l,[&]{return open;});return Answer{200,"{}"};});
+     for(int i=0;i<int(QueueMax)+10;++i)w.post({"x"+std::to_string(i),"GET","/coop/jobs",""});
+     std::this_thread::sleep_for(std::chrono::milliseconds(20));
+     auto early=w.take();size_t zero=0;for(auto& x:early)zero+=x.second.status==0;CHECK(zero>=9&&zero<=10);
+     {std::lock_guard<std::mutex> l(m);open=true;}cv.notify_all();
+     size_t total=early.size();for(int i=0;i<400&&total<QueueMax+10;++i){total+=w.take().size();std::this_thread::sleep_for(std::chrono::milliseconds(5));}
+     CHECK(total==QueueMax+10);}
     // The worker: in order, off the caller's thread.
     {std::vector<std::string> seen;Worker w([&](const Request& x){seen.push_back(x.tag);return Answer{200,"{}"};});
      w.post({"a","GET","/coop/jobs",""});w.post({"b","GET","/coop/jobs",""});
@@ -518,6 +558,11 @@ static void caption(){
     auto s=c.tick("other",false,60100);CHECK(s.show&&!s.hide);       // ours was gone: no hide of theirs
     auto e=c.tick("",false,60200);CHECK(e.hide&&!e.show&&!c.up());
     CHECK(!c.tick("",false,60300).hide);
+    // The job's caption and Strandbox's share the telop: the editor's show hides the job's first; the job's caption,
+    // taken over, does not hide the editor's; the job's show after the editor hid needs no second hide.
+    using W=mod::jobrunner::Telop::Who;mod::jobrunner::Telop t;
+    CHECK(!t.show(W::Job)&&t.show(W::Editor)&&!t.hide(W::Job)&&t.owner()==W::Editor);
+    CHECK(t.hide(W::Editor)&&!t.show(W::Job)&&t.hide(W::Job)&&t.owner()==W::None);
 }
 int main(){
     format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();server();liveDigest();caption();liveReplay();freeReplay();

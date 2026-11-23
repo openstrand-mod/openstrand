@@ -35,11 +35,18 @@ spawns a boss into a bystander's game and never ends a scripted boss with a catc
   below `Floor = 0.05 %` so BT catchers stay killable). The owner broadcasts authoritative health (`StateFormat` 110,
   every 250 ms on change or 1 s keep-alive); participants mirror it only downward (never healing), clamped to `Floor`,
   with a write rate limit (`MirrorEveryMs = 200 ms`) and threshold (`MirrorThreshold = 0.25 %`), updating their own
-  baseline so mirrored drops are never echoed back.
+  baseline so mirrored drops are never echoed back. States and reports carry the boss phase their percents are of
+  (state byte 5, report byte 6: Higgs's phase + 1, 0 for every other boss): a state or report of another phase than
+  this game's is not applied (status `phase_mismatch`; the report's damage still raises the watermark).
+- **A misread does not drop a fight.** In a fight (owner or visitor), a look that does not see it (`BossBattle` off
+  without `AfterBeatBoss`, or a boss that could be read and was not) is waited out for `MisreadGraceMs` (1.5 s, status
+  `misreads`) before the fight is left; nothing is sent or written meanwhile. A refusal, death and a real defeat act at
+  once.
 - **The titan (catcher type 3).** It has no catcher base component (live: "active catcher component not found" in the
   Boss Battle replay 289), so the reader looks for its `DSCatcherTitanDamageComponent` (vtable `0x3dac080`, owner
   entity at `+0x48`) and reads the life from that component's state block: `S = *(component+0x880)`, life `S+0x50`,
-  full life `S+0x54`. The writer re-reads the same component and state block and writes a lower, nonzero life at
+  full life `S+0x54`. The writer re-reads the same component and state block, owned by the same entity as at the read
+  (the record's), and writes a lower, nonzero life at
   `S+0x50` (the titan dies when its update sees life <= 0, so the floor matters). **Static, not verified live**
   (`game_offsets.md`, "Titan and Higgs health").
 - **Human health (experimental, off by default).** `group_boss_higgs` and `group_boss_cliff` independently enable
@@ -73,14 +80,14 @@ spawns a boss into a bystander's game and never ends a scripted boss with a catc
 Log lines: `STORYBOSS ready`, `STORYBOSS owning ...`, `STORYBOSS joining ...`, `STORYBOSS player X dealt ...`,
 `STORYBOSS handing off ...`, `STORYBOSS received hand-off ...`, `STORYBOSS refused safely: ...`,
 `STORYBOSS BossBattle without a boss yet: ...`, `STORYBOSS <boss> not spawned yet: ...`, `STORYBOSS test: ...` (lab command `puppet.cargo storybosshit 100+N`:
-N percent off the story boss as this reader sees it, through the same writer; the titan and Higgs have no other
-lab hit). `mod_status` has
+N percent off the story boss as this reader sees it, through the same writer; refused during a load, a Game Over or a
+cutscene, and the row says whether the life changed; the titan and Higgs have no other lab hit). `mod_status` has
 `"group_bosses"` (including `higgs`, `cliff` and both unit RVAs; `"fake_boss"` in the fake build). Tests:
-`storyboss_test.cpp` (34 mutants: `UNKNOWN_ALLOW`,
+`storyboss_test.cpp` (38 mutants: `UNKNOWN_ALLOW`,
 `KIND_MIX`, `NO_BOSS_JOINS`, `REPLAY_HOSTS`, `REPLAY_OFF`, `REPLAY_READ`, `HEAL`, `KILL_ZERO`, `ECHO`, `DOUBLE`, `MIRROR_RATE`, `MIRROR_THRESHOLD`,
 `NO_HANDOFF`, `HANDOFF_FLAP`, `NO_MERGE`, `HIGGS_OFF`, `CLIFF_OFF`, `HUMAN_UNIT`, `HUMAN_BOUNDS`, `HUMAN_LIVE`,
-`HUMAN_AMBIGUOUS`, `HUMAN_HEALTH`, `HUMAN_STALE`, `HUMAN_WRITE_SAFE`, `HUMAN_CONFIG`, `HUMAN_RVA`, `START_REFUSES`, `HUMAN_ACTOR`, `HIGGS_PHASE`, `HIGGS_PHASE_CHANGE`,
-`TITAN_VTABLE`, `TITAN_OWNER`, `TITAN_STALE`, `TITAN_WRITE_SAFE`).
+`HUMAN_AMBIGUOUS`, `HUMAN_HEALTH`, `HUMAN_STALE`, `HUMAN_WRITE_SAFE`, `HUMAN_CONFIG`, `HUMAN_RVA`, `START_REFUSES`, `HUMAN_START_REFUSES`, `HUMAN_ACTOR`, `HIGGS_PHASE`, `HIGGS_PHASE_CHANGE`,
+`TITAN_VTABLE`, `TITAN_OWNER`, `TITAN_STALE`, `TITAN_WRITE_SAFE`, `PHASE_MIX`, `MISREAD_DROPS`, `TITAN_ENTITY`).
 The human cases use native-layout fake memory through real relay clients: join, damage both ways, mirrored health,
 no echo, floor and disabled-kind refusal. Run just this family with `MUTANT_JOBS=3 make -j3 storyboss-test`.
 `test_storyboss_group.py` (seven real mod copies in the fake world against

@@ -175,8 +175,9 @@ struct Sample {
 // What one call asks of the caller: lines to tell, actions to run (the glue maps them through jobaction.h), events to
 // send to the convoy, the run's end.
 struct Note { std::string text;bool warning=false; };
-struct Dispatch { unsigned trigger=0;Action action;bool remote=false;unsigned step=0; };   // remote: fired by another member (team actions);
-                                                                                          // step: the arena's second line (the replay code)
+struct Dispatch { unsigned trigger=0;Action action;bool remote=false;unsigned step=0;unsigned stage=0; };   // remote: fired by another member (team actions);
+                                                                                          // step: the arena's second line (the replay code);
+                                                                                          // stage: the stage running when it fired
 struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send; };
 struct Breach { unsigned restriction=0;uint64_t ms=0;std::string why; };
 struct TrackPoint { uint64_t ms=0;Point at;bool vehicle=false,suspended=false; };

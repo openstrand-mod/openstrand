@@ -35,6 +35,22 @@ public:
 private:
     std::string shown_;uint64_t at_=0;bool up_=false;
 };
+// The common telop's one owner among the mod's two captions (the job's and Strandbox's): the game keeps one queue of
+// telops, so a show while the other caption is up hides that first (live jb7), and a caption hides only while it is the
+// one up (the other may have taken the telop since).
+class Telop {
+public:
+    enum class Who : uint8_t { None, Job, Editor };
+    bool show(Who w){bool other=owner_!=Who::None&&owner_!=w;
+#ifdef MUTANT_JOB_TELOP_OWNER
+        other=false;
+#endif
+        owner_=w;return other;}                                   // true: hide the other caption first
+    bool hide(Who w){if(owner_!=w)return false;owner_=Who::None;return true;}   // true: hide it
+    Who owner() const {return owner_;}
+private:
+    Who owner_=Who::None;
+};
 class Glue {
 public:
     explicit Glue(uint64_t self):self_(self){}
@@ -42,6 +58,8 @@ public:
     // job's first). false with `why`: unreadable, no such mode, or above what this server allows.
     bool load(const std::string& text,const std::string& mode,const jobaction::Facts&,std::string* why);
     bool loaded() const {return runner_!=nullptr;}
+    // Which run this is: a new number at every load (a runner's address may be reused by the next one).
+    uint64_t serial() const {return serial_;}
     void abandon(const std::string& why,uint64_t now);
     void unload(){cleanupTraps("unloaded");runner_.reset();}
     // Start together: "" when asked (a RaceStart to send, or alone and offline a countdown here), else why not.
@@ -72,13 +90,14 @@ public:
     const std::vector<std::string>& refused() const {return refused_;}
 private:
     void handle(jobs::Out&,const jobaction::Facts&,uint64_t now);
+    uint32_t nextTrapKey(){if(++trapKey_>0xffffff)trapKey_=1;return trapKey_;}
     void post(const jobaction::Line&,const std::string& what);
     void cleanupTraps(const std::string& why);   // every trap still open: its cleanup line
-    struct Trap { jobs::ActionKind kind;unsigned trigger=0,stage=0; };
+    struct Trap { jobs::ActionKind kind;unsigned trigger=0,stage=0;uint32_t key=0; };   // stage: the one it fired in; key: a MULE trap's
     std::vector<Trap> traps_;std::deque<std::pair<std::string,Trap>> spawns_;   // traps posted and not cleaned up; spawner lines awaiting their result
     void queue(SignalOut s){if(out_.size()<SendQueueMax)out_.push_back(s);else ++dropped_;}
     void say(const std::string& line,bool warning=false){lines_.push_back(line);log_.push_back(std::string("JOB ")+(warning?"warning: ":"")+line+"\n");}
-    uint64_t self_=0;std::unique_ptr<jobs::Runner> runner_;uint32_t digest32_=0;std::string digestHex_;
+    uint64_t self_=0,serial_=0;uint32_t trapKey_=0;std::unique_ptr<jobs::Runner> runner_;uint32_t digest32_=0;std::string digestHex_;
     std::vector<Post> posts_;std::deque<SignalOut> out_;std::vector<std::string> lines_,log_,posted_,refused_;
     jobaction::Gate gate_;std::vector<Mark> marks_;std::map<uint64_t,uint64_t> joiners_;std::map<uint64_t,std::string> names_;
     std::map<uint64_t,uint32_t> joined_;   // the convoy each player's last JobJoin at the countdown named: only its members' events count

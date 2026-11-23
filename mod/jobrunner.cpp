@@ -33,6 +33,9 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
     if(runner_&&(runner_->state()==jobs::State::Running||runner_->state()==jobs::State::Suspended))abandon("another job was loaded",0);
     cleanupTraps("another job was loaded");spawns_.clear();
     digest32_=jobs::digest32(*j);digestHex_=jobs::digestHex(*j);
+#ifndef MUTANT_JOB_RUN_SERIAL
+    ++serial_;
+#endif
     runner_=std::make_unique<jobs::Runner>(*j,self_,m);gate_=jobaction::Gate();marks_.clear();joiners_.clear();joined_.clear();countdown_=route::Countdown();
     posted_.clear();refused_.clear();left_=false;askedAt_=0;lastState_=jobs::State::Loaded;own_.clear();verdict_.clear();
     say(j->name+" loaded ("+(m==jobs::Mode::Coop?"convoy":"race")+", "+std::to_string(j->stages.size())+(j->stages.size()==1?" stage":" stages")+"). Go to its start.");
@@ -90,9 +93,15 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now){
             if(d.action.kind==jobs::ActionKind::Arena&&d.step==0){jobs::Out r;runner_->arenaRefused(d.trigger,r);for(auto& n:r.notes)say(n.text,n.warning);}
             if(d.action.kind==jobs::ActionKind::BossTrap){jobs::Out r;runner_->trapRefused(d.trigger,no,r);}
             continue;}
-        auto l=jobaction::line(d.action,d.step);if(!l)continue;
+        const uint32_t key=d.action.kind==jobs::ActionKind::MuleTrap?nextTrapKey():0;
+        auto l=jobaction::line(d.action,d.step,key);if(!l)continue;
         post(*l,what);
-        if(jobaction::cleanup(d.action.kind)){Trap k{d.action.kind,d.trigger,runner_->stage()};traps_.push_back(k);
+#ifndef MUTANT_JOB_TRAP_STAGE_AFTER
+        const unsigned stage=d.stage;      // the stage it fired in (a checkpoint can fire it and end that stage in one sample)
+#else
+        const unsigned stage=runner_->stage();
+#endif
+        if(jobaction::cleanup(d.action.kind)){Trap k{d.action.kind,d.trigger,stage,key};traps_.push_back(k);
             spawns_.push_back({d.action.kind==jobs::ActionKind::BossTrap?"catcherat":"mulereinforce",k});if(spawns_.size()>8)spawns_.pop_front();}}
 }
 void Glue::post(const jobaction::Line& l,const std::string& what){
@@ -101,7 +110,7 @@ void Glue::post(const jobaction::Line& l,const std::string& what){
     log_.push_back("JOB action "+what+" -> "+l.file+" "+l.text+"\n");
 }
 void Glue::cleanupTraps(const std::string& why){
-    for(auto& k:traps_)if(auto l=jobaction::cleanup(k.kind))post(*l,std::string("cleanup of ")+jobs::actionName(k.kind)+" ("+why+")");
+    for(auto& k:traps_)if(auto l=jobaction::cleanup(k.kind,k.key))post(*l,std::string("cleanup of ")+jobs::actionName(k.kind)+" ("+why+")");
     traps_.clear();
 }
 void Glue::spawnResult(const std::string& verb,const std::string& refused){
@@ -130,7 +139,7 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
      const bool end=over;
 #endif
      std::vector<Trap> keep;
-     for(auto& k:traps_){if(end||runner_->stage()>k.stage){if(auto l=jobaction::cleanup(k.kind))post(*l,std::string("cleanup of ")+jobs::actionName(k.kind));}else keep.push_back(k);}
+     for(auto& k:traps_){if(end||runner_->stage()>k.stage){if(auto l=jobaction::cleanup(k.kind,k.key))post(*l,std::string("cleanup of ")+jobs::actionName(k.kind));}else keep.push_back(k);}
      traps_=keep;}
     // At the start: JobJoin every 2 s (the others count who is there).
     if((st==jobs::State::Ready||st==jobs::State::Held)&&now>=joinAt_+jobs::JoinEveryMs){joinAt_=now;

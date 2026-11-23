@@ -153,7 +153,7 @@ std::string Editor::dryRunDocument() const {
 void Editor::fresh(const Here& h){
     draft_=jobs::Job();draft_.name="New job";draft_.modes={jobs::Mode::Coop};draft_.teamMin=1;draft_.teamMax=8;
     draft_.start.at=h.at;draft_.start.radius=10;draft_.stages={jobs::Stage{"s1",false,{}}};
-    managed_=true;finishRadius_=10;recording_=false;raw_.clear();undo_.clear();dry_=false;
+    managed_=true;finishRadius_=10;recording_=false;raw_.clear();undo_.clear();dry_=false;++draftSerial_;
 }
 void Editor::remember(){undo_.push_back(draft_);while(undo_.size()>UndoMax)undo_.pop_front();}
 void Editor::changed(){
@@ -289,7 +289,7 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
         if(draft_.id.empty()||draft_.id.rfind("local-",0)==0)return result(refuse("this draft is already your own"));
         remember();
         if(draft_.author){jobs::Fork f;f.id=draft_.id;f.version=draft_.version;f.author=*draft_.author;draft_.forkedFrom=f;}
-        draft_.id.clear();draft_.version=1;draft_.author.reset();changed();return result(done("your own copy: publishing makes a new job"));}
+        draft_.id.clear();draft_.version=1;draft_.author.reset();++draftSerial_;changed();return result(done("your own copy: publishing makes a new job"));}
     // ---- Line ----
     if(v=="rec"){
         const std::string what=w.size()>1?w[1]:"";
@@ -419,7 +419,7 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
         if(recording_)return result(refuse("stop recording first"));
         Result r;r.ok=true;
         if(v=="copy"){r.text=jobs::encodePaste(identified(draft_));r.effect=Effect::Copy;r.file="draft-"+slug(draft_.name)+".dsj1.txt";r.line="DSJ1 string copied ("+std::to_string(r.text.size())+" characters)";}
-        else{r.text=document();r.file="draft-"+slug(draft_.name);r.effect=v=="save"?Effect::Save:Effect::Publish;r.line=v=="save"?"saved: jobs/"+r.file+".dsjob.json":"publishing "+draft_.name;}
+        else{r.text=document();r.file="draft-"+slug(draft_.name);r.effect=v=="save"?Effect::Save:Effect::Publish;r.line=v=="save"?"saved: jobs/"+r.file+".dsjob.json":"publishing "+draft_.name;r.draft=draftSerial_;}
         return result(r);}
     return result(refuse("unknown edit \""+v+"\""));
 }
@@ -431,7 +431,7 @@ bool Editor::load(const std::string& text,std::string* why){
     else j=jobs::parse(text,&w);
     if(!j){if(why)*why=w;return false;}
     if(recording_){recording_=false;raw_.clear();}
-    draft_=*j;undo_.clear();dry_=false;
+    draft_=*j;undo_.clear();dry_=false;++draftSerial_;
     if(draft_.id.rfind("local-",0)==0)draft_.id.clear();
     // Managed: one stage of the editor's own shape (reach every checkpoint in order, follow the line).
     managed_=draft_.stages.size()==1;
@@ -440,8 +440,13 @@ bool Editor::load(const std::string& text,std::string* why){
     active_=true;shown_=true;level_=0;page_=0;row_=0;changed();edits_=0;
     return true;
 }
-void Editor::published(const std::string& id,unsigned version){
+void Editor::published(const std::string& id,unsigned version,uint64_t draft){
     if(!active_)return;
+#ifndef MUTANT_STRANDBOX_PUBLISH_ANY
+    if(draft!=draftSerial_){note("published as "+id+" v"+std::to_string(version)+" (an earlier draft: this one keeps its id)");return;}
+#else
+    (void)draft;
+#endif
     draft_.id=id;draft_.version=version;note("published as "+id+" v"+std::to_string(version));
 }
 void Editor::dryRunOver(const std::string& line){dry_=false;if(active_)shown_=true;level_=std::min(level_,1u);note("dry run: "+line);}
