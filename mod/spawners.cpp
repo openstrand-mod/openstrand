@@ -1615,10 +1615,24 @@ bool heldWarrior(const discovery::Sampler& s,uint64_t base,const KeptWarrior& k,
 }
 // One reference of the kept resource against the keep: as kept, null with its object still held (the unload cleared
 // it: restorable), null with the object gone, another object, or unreadable.
-enum class SlotNow:uint8_t {Kept,Restorable,Unheld,Other,Unreadable};
+// Gone: an array element whose array no longer has the storage it had (nothing to write to; never a refusal).
+enum class SlotNow:uint8_t {Kept,Restorable,Unheld,Other,Unreadable,Gone};
+// The object that holds a slot is still the object it was: the kept resource, or a held object.
+bool slotOwner(const discovery::Sampler& s,uint64_t base,const KeptWarrior& k,const WarriorSlot& l){
+    return l.owner==k.resource?rvaOf(s,base,k.resource)==k.resourceVtable&&refs(s,k.resource)!=0:heldWarrior(s,base,k,l.owner);
+}
 SlotNow slotNow(const discovery::Sampler& s,uint64_t base,const KeptWarrior& k,const WarriorSlot& l,uint64_t& now){
     now=0;
-    if(!s.read(k.resource+l.offset,&now,8))return SlotNow::Unreadable;
+    if(!slotOwner(s,base,k,l))return SlotNow::Unreadable;
+#ifndef MUTANT_WARRIOR_SLOT_ARRAY
+    if(l.array)
+#else
+    if(false)
+#endif
+    {uint32_t count=0;uint64_t data=0;
+        if(!s.read(l.owner+l.array,&count,4)||!s.read(l.owner+l.array+8,&data,8))return SlotNow::Unreadable;
+        if(count!=l.arrayCount||data!=l.arrayData)return SlotNow::Gone;}
+    if(!s.read(l.at,&now,8))return SlotNow::Unreadable;
     if(now==l.object)return SlotNow::Kept;
     if(now)return SlotNow::Other;
     return heldWarrior(s,base,k,l.object)?SlotNow::Restorable:SlotNow::Unheld;
@@ -1630,6 +1644,7 @@ std::string slotText(const discovery::Sampler& s,uint64_t base,const KeptWarrior
         case SlotNow::Restorable:return l.what+" is null and its object "+hex(l.object)+" is held";
         case SlotNow::Unheld:return l.what+" is null and its object "+hex(l.object)+" is no longer held";
         case SlotNow::Other:return l.what+" names another object "+hex(now)+" ("+hex(l.object)+" at the keep)";
+        case SlotNow::Gone:return l.what+" is in an array that changed (its storage is not the kept one): left alone";
         default:return l.what+" is unreadable";}
 }
 }
@@ -1649,12 +1664,14 @@ std::string warriorIntact(const discovery::Sampler& s,uint64_t base,const KeptWa
     if(auto why=warriorSame(s,base,k);!why.empty())return why;
     // A reference that names another object, or a cleared one whose object is gone, is a change; cleared ones whose
     // objects are all held are what the replay's unload leaves: warriorrestore sets them again.
-    std::string cleared;
+    std::string cleared;size_t nested=0;
     for(const auto& l:k.slots){uint64_t now=0;const auto state=slotNow(s,base,k,l,now);
-        if(state==SlotNow::Kept)continue;
-        if(state!=SlotNow::Restorable)return "the unit resource's "+slotText(s,base,k,l);
-        cleared+=(cleared.empty()?"":", ")+l.what;}
-    if(!cleared.empty())return "restorable: "+cleared+" null after the unload, the object(s) still held (warriorrestore sets them again)";
+        if(state==SlotNow::Kept||state==SlotNow::Gone)continue;
+        if(state!=SlotNow::Restorable)return (l.owner==k.resource?"the unit resource's ":"")+slotText(s,base,k,l);
+        if(l.owner==k.resource)cleared+=(cleared.empty()?"":", ")+l.what;else ++nested;}
+    if(!cleared.empty()||nested)return "restorable: "+(cleared.empty()?std::to_string(nested)+" reference(s) of the held objects":cleared)
+        +" null after the unload, the object(s) still held (warriorrestore sets them again)"
+        +(!cleared.empty()&&nested?"; "+std::to_string(nested)+" reference(s) of the held objects null as well":"");
     return {};
 #endif
 }
@@ -1681,38 +1698,56 @@ void warriorKeep(const discovery::Sampler& s,uint64_t base,const Command& c,Warr
         if(!s.read(resource+MuleUnitConfig,&unitConfig,8)||!unitConfig||!s.read(resource+MuleLowLod,&lowLod,8)
            ||!body||!s.read(body+BodyEntityResource,&entity,8)||!entity||!s.read(body+BodySecondResource,&second,8))
             throw std::runtime_error("unit config, low-LOD data or body data unreadable");
-        struct Want{uint64_t object;const char* what;bool required;};
-        const Want wants[]={{resource,"unit resource",true},{pool.config,"config (+0x60)",true},{unitConfig,"unit config (+0x68)",true},
-            {lowLod,"low-LOD data (+0x70)",true},{pool.variation,"variation (+0x80)",false},{body,"body data",true},
-            {entity,"body entity resource (+0x38)",true},{second,"body second resource (+0x40)",false}};
+        // What is held, and the slot that names it (owner 0: no slot). Nested: one level down in a held object; such
+        // an object that is not a counted engine object is left out, never a refusal.
+        struct Want{uint64_t object;std::string what;bool required;uint64_t owner,at;bool nested;uint64_t array,arrayData;uint32_t arrayCount;};
+        std::vector<Want> wants={{resource,"unit resource",true,0,0,false,0,0,0},
+            {pool.config,"config (+0x60)",true,resource,resource+MuleConfig,false,0,0,0},{unitConfig,"unit config (+0x68)",true,resource,resource+MuleUnitConfig,false,0,0,0},
+            {lowLod,"low-LOD data (+0x70)",true,resource,resource+MuleLowLod,false,0,0,0},{pool.variation,"variation (+0x80)",false,resource,resource+MuleVariation,false,0,0,0},
+            {body,"body data",true,0,0,false,0,0,0},
+            {entity,"body entity resource (+0x38)",true,body,body+BodyEntityResource,false,0,0,0},{second,"body second resource (+0x40)",false,body,body+BodySecondResource,false,0,0,0}};
+        auto nest=[&](uint64_t owner,uint64_t offset,const std::string& what){wants.push_back({get<uint64_t>(s,owner+offset),what,false,owner,owner+offset,true,0,0,0});};
+        nest(lowLod,0x20,"low-LOD data's annihilation effect (+0x20)");nest(lowLod,0x28,"low-LOD data's necrosis effect (+0x28)");
+        nest(entity,0x48,"entity resource's activation policy (+0x48)");nest(entity,0x58,"entity resource's model (+0x58)");nest(entity,0x68,"entity resource's default faction (+0x68)");
+        if(rvaOf(s,base,entity)==ControlledEntityVtable){
+            nest(entity,0x138,"entity resource's aim resource (+0x138)");nest(entity,0x140,"entity resource's impact effect (+0x140)");nest(entity,0x148,"entity resource's updater (+0x148)");}
+        else log("SPAWN warriorkeep: the body entity resource is not a DSControlledEntityResource (vtable "+hex(rvaOf(s,base,entity))+"): its +0x138..+0x148 are not held\n");
+        {uint32_t count=0;uint64_t data=0;
+            if(s.read(entity+EntityComponents,&count,4)&&s.read(entity+EntityComponents+8,&data,8)&&count&&count<=MaxComponents&&data)
+                for(uint32_t c=0;c<count;++c)wants.push_back({get<uint64_t>(s,data+8*uint64_t(c)),"entity resource's component "+std::to_string(c),false,entity,data+8*uint64_t(c),true,EntityComponents,data,count});
+            else if(count)log("SPAWN warriorkeep: the entity resource's "+std::to_string(count)+" component resource(s) are not held (over "+std::to_string(MaxComponents)+", or unreadable)\n");}
         // Everything is checked before the first reference is taken.
+        auto counted=[&](uint64_t o){return imageObject(s,base,o)&&refs(s,o);};
 #ifndef MUTANT_WARRIOR_KEEP_MISSING
         for(const auto& w:wants){
-            if(!w.object){if(w.required)throw std::runtime_error(std::string(w.what)+" is null");continue;}
-            if(!imageObject(s,base,w.object)||!refs(s,w.object))throw std::runtime_error(std::string(w.what)+" "+hex(w.object)+" has no image vtable or no references");}
+            if(w.nested)continue;
+            if(!w.object){if(w.required)throw std::runtime_error(w.what+" is null");continue;}
+            if(!counted(w.object))throw std::runtime_error(w.what+" "+hex(w.object)+" has no image vtable or no references");}
 #endif
         bool failed=false;
         for(const auto& w:wants){
-            if(!w.object){log("SPAWN warriorkeep: "+std::string(w.what)+" is null: not held (the game allows it)\n");continue;}
-            if(std::any_of(k.held.begin(),k.held.end(),[&](const ArenaHold& h){return h.object==w.object;})){log("SPAWN warriorkeep: "+std::string(w.what)+" "+hex(w.object)+" is held already (shared)\n");continue;}
-            const uint32_t before=refs(s,w.object);
-#ifndef MUTANT_WARRIOR_KEEP_REF
-            api.addRef(w.object);
+            if(!w.object){log("SPAWN warriorkeep: "+w.what+" is null: not held (the game allows it)\n");continue;}
+#ifndef MUTANT_WARRIOR_KEEP_NESTED
+            if(w.nested&&!counted(w.object)){log("SPAWN warriorkeep: "+w.what+" "+hex(w.object)+" has no image vtable or no references: not held\n");continue;}
 #endif
-            const uint32_t after=refs(s,w.object);
-            if(after!=before+1){log("SPAWN warriorkeep: "+std::string(w.what)+" reference increment not verified ("+std::to_string(before)+" -> "+std::to_string(after)+")\n");failed=true;break;}
-            k.held.push_back({w.object,rvaOf(s,base,w.object),w.what});
-            log("SPAWN warriorkeep: "+std::string(w.what)+" "+hex(w.object)+" vtable "+hex(k.held.back().vtable)+", references "+std::to_string(before)+" -> "+std::to_string(after)+"\n");}
+            if(std::any_of(k.held.begin(),k.held.end(),[&](const ArenaHold& h){return h.object==w.object;}))log("SPAWN warriorkeep: "+w.what+" "+hex(w.object)+" is held already (shared)\n");
+            else{
+                const uint32_t before=refs(s,w.object);
+#ifndef MUTANT_WARRIOR_KEEP_REF
+                api.addRef(w.object);
+#endif
+                const uint32_t after=refs(s,w.object);
+                if(after!=before+1){log("SPAWN warriorkeep: "+w.what+" reference increment not verified ("+std::to_string(before)+" -> "+std::to_string(after)+")\n");failed=true;break;}
+                k.held.push_back({w.object,rvaOf(s,base,w.object),w.what});
+                log("SPAWN warriorkeep: "+w.what+" "+hex(w.object)+" vtable "+hex(k.held.back().vtable)+", references "+std::to_string(before)+" -> "+std::to_string(after)+"\n");}
+            // The slot that names it, as it is now: an unload clears it, warriorrestore sets it again.
+            if(w.owner){WarriorSlot l;l.owner=w.owner;l.at=w.at;l.object=w.object;l.what=w.what;l.array=w.array;l.arrayData=w.arrayData;l.arrayCount=w.arrayCount;k.slots.push_back(l);}}
         if(failed){
             for(auto it=k.held.rbegin();it!=k.held.rend();++it)if(rvaOf(s,base,it->object)==it->vtable&&refs(s,it->object))api.release(it->object);
             return refuse("hold incomplete (the new references were given back)");}
-        // The resource's own references as they are now: an unload clears them, warriorrestore sets them again.
         k.body=body;
-        const std::pair<uint64_t,uint64_t> named[]={{MuleConfig,pool.config},{MuleUnitConfig,unitConfig},{MuleLowLod,lowLod},{MuleVariation,pool.variation}};
-        const char* names[]={"config (+0x60)","unit config (+0x68)","low-LOD data (+0x70)","variation (+0x80)"};
-        for(size_t i=0;i<4;++i)if(named[i].second)k.slots.push_back({named[i].first,named[i].second,names[i],false});
         state.kept=k;
-        log("SPAWN warriorkeep ready: resource "+hex(resource)+" UUID "+fullUuid(s,resource+ResourceUuid)+", "+std::to_string(k.held.size())+" objects held; the replay may end (warriorrelease first)\n");
+        log("SPAWN warriorkeep ready: resource "+hex(resource)+" UUID "+fullUuid(s,resource+ResourceUuid)+", "+std::to_string(k.held.size())+" objects held, "+std::to_string(k.slots.size())+" references recorded; the replay may end (warriorrelease first)\n");
     }catch(const std::exception& e){refuse(e.what());}
 }
 void warriorKeptRead(const discovery::Sampler& s,uint64_t base,const WarriorState& state,const Log& log){
@@ -1736,11 +1771,11 @@ void warriorKeptRead(const discovery::Sampler& s,uint64_t base,const WarriorStat
     for(const auto& l:k.slots){
         const auto text=slotText(s,base,k,l);
         log("SPAWN warrior reference "+(text.empty()?l.what+" names "+hex(l.object)+" as kept":text)+(l.set?" (set by warriorrestore)":"")+"\n");}
-    // What an unload left of the held objects' own references (read only; nothing sets these again).
-    for(const auto& l:k.slots)if(l.offset==MuleLowLod&&heldWarrior(s,base,k,l.object))
-        log("SPAWN warrior held low-LOD data's effects: +0x20 "+pointerField(s,l.object+0x20)+", +0x28 "+pointerField(s,l.object+0x28)+"\n");
-    if(heldWarrior(s,base,k,k.body))
-        log("SPAWN warrior held body data's resources: +0x38 "+pointerField(s,k.body+BodyEntityResource)+", +0x40 "+pointerField(s,k.body+BodySecondResource)+"\n");
+    // The body the game would use: the stream's loaded data and the entity resource it names (a held one had its own
+    // references cleared by the unload; only one level of them is held and set again).
+    if(body){const uint64_t entity=get<uint64_t>(s,body+BodyEntityResource);
+        log("SPAWN warrior loaded body data "+hex(body)+": entity resource (+0x38) "+hex(entity)+(entity&&heldWarrior(s,base,k,entity)?" (the held object: deeper references than those listed are not held)":entity?" (a new object)":" (NULL: no body can be made)")
+            +", second resource (+0x40) "+pointerField(s,body+BodySecondResource)+"\n");}
 }
 void warriorRestore(const discovery::Sampler& s,uint64_t base,WarriorState& state,const WarriorApi& api,const Log& log){
     auto refuse=[&](const std::string& why){log("SPAWN warriorrestore refused: "+why+"\n");};
@@ -1753,14 +1788,14 @@ void warriorRestore(const discovery::Sampler& s,uint64_t base,WarriorState& stat
     // Every refusal comes before the first write. A reference the unload cleared is set again below; one that names
     // another object, or whose object is no longer held, is never written.
     for(const auto& l:k.slots){uint64_t now=0;const auto slot=slotNow(s,base,k,l,now);
-        if(slot==SlotNow::Kept||slot==SlotNow::Restorable)continue;
+        if(slot==SlotNow::Kept||slot==SlotNow::Restorable||slot==SlotNow::Gone)continue;
 #ifdef MUTANT_WARRIOR_RESTORE_OTHER
         if(slot==SlotNow::Other)continue;
 #endif
 #ifdef MUTANT_WARRIOR_RESTORE_UNHELD
         if(slot==SlotNow::Unheld)continue;
 #endif
-        return refuse("the unit resource's "+slotText(s,base,k,l)+": nothing written");}
+        return refuse((l.owner==k.resource?"the unit resource's ":"")+slotText(s,base,k,l)+": nothing written");}
 #ifndef MUTANT_WARRIOR_RESTORE_HANDLE
     // The unit's start (0x22f70c0) reads the body stream's handle with no test.
     if(!get<uint64_t>(s,k.resource+BodyStream))return refuse("the body stream's handle (resource+0x38) is null or unreadable: the unit's start reads it untested");
@@ -1773,21 +1808,32 @@ void warriorRestore(const discovery::Sampler& s,uint64_t base,WarriorState& stat
 #endif
     // The references first: the actor setup reads config and unit config, and the necrosis effect the low-LOD data,
     // with no test. Each slot is an engine reference: it gets a reference of its own, which warriordrop gives back.
-    for(auto& l:k.slots){uint64_t now=0;
-        if(slotNow(s,base,k,l,now)==SlotNow::Kept)continue;
+    for(auto& l:k.slots){uint64_t now=0;const auto slot=slotNow(s,base,k,l,now);
+        if(slot==SlotNow::Gone){log("SPAWN warriorrestore: "+slotText(s,base,k,l)+"\n");continue;}
+        bool write=slot==SlotNow::Restorable;
+#ifdef MUTANT_WARRIOR_RESTORE_OTHER
+        write=write||slot==SlotNow::Other;
+#endif
+#ifdef MUTANT_WARRIOR_RESTORE_UNHELD
+        write=write||slot==SlotNow::Unheld;
+#endif
+#ifdef MUTANT_WARRIOR_RESTORE_NESTED
+        write=write&&l.owner==k.resource;
+#endif
+        if(!write)continue;
         const uint32_t before=refs(s,l.object);
 #ifndef MUTANT_WARRIOR_RESTORE_SLOTS
-        api.poke(k.resource+l.offset,&l.object,8);
+        api.poke(l.at,&l.object,8);
 #endif
 #ifndef MUTANT_WARRIOR_RESTORE_SLOT_REF
         api.addRef(l.object);
 #endif
-        const bool written=get<uint64_t>(s,k.resource+l.offset)==l.object,counted=refs(s,l.object)==before+1;
+        const bool written=get<uint64_t>(s,l.at)==l.object,counted=refs(s,l.object)==before+1;
         if(!written||!counted){
             // Never leave a slot naming an object without its reference, or a reference without its slot.
-            if(written&&!counted){const uint64_t none=0;api.poke(k.resource+l.offset,&none,8);}
+            if(written&&!counted){const uint64_t none=0;api.poke(l.at,&none,8);}
             if(!written&&counted&&api.release)api.release(l.object);
-            return refuse("the unit resource's "+l.what+" could not be set to the held "+hex(l.object)+" (write or reference not verified): no unit made");}
+            return refuse(l.what+" could not be set to the held "+hex(l.object)+" (write or reference not verified): no unit made");}
         l.set=true;
         log("SPAWN warriorrestore: "+l.what+" was null after the replay's unload: set to the held "+hex(l.object)+", references "+std::to_string(before)+" -> "+std::to_string(refs(s,l.object))+"\n");}
     // The body link: a stream without a link never loads (the request is a no-op) and the unit would make no body.
@@ -1844,13 +1890,12 @@ void warriorDrop(const discovery::Sampler& s,uint64_t base,WarriorState& state,c
             if(!warriorUnits(s,base,k.resource,k.uuid,after)||after.unit)return refuse("the unit is still listed after 0x22fb000: the references stay");
             k.listed=false;log("SPAWN warriordrop: restored unit "+hex(u.unit)+" taken away (0x22fb000)\n");}
     }
-    // The references warriorrestore set: null again and their reference given back, while the resource is still the
-    // kept object and the slot still names what was set (a freed resource released them itself).
-    const bool owner=rvaOf(s,base,k.resource)==k.resourceVtable&&refs(s,k.resource);
+    // The references warriorrestore set: null again and their reference given back, while the slot's owner is still
+    // the object it was and the slot still names what was set (a freed owner released them itself).
     for(auto& l:k.slots)if(l.set){
-        uint64_t now=0;const bool ours=owner&&api.poke&&s.read(k.resource+l.offset,&now,8)&&now==l.object&&refs(s,l.object);
+        uint64_t now=0;const bool ours=api.poke&&slotNow(s,base,k,l,now)==SlotNow::Kept&&refs(s,l.object);
 #ifndef MUTANT_WARRIOR_DROP_SLOTS
-        if(ours){const uint64_t none=0;api.poke(k.resource+l.offset,&none,8);api.release(l.object);}
+        if(ours){const uint64_t none=0;api.poke(l.at,&none,8);api.release(l.object);}
 #endif
         log("SPAWN warriordrop: "+l.what+(ours?" null again, its reference on "+hex(l.object)+" given back":std::string(" changed: left alone"))+"\n");
         l.set=false;}
