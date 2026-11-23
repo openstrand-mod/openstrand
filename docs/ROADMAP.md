@@ -58,13 +58,15 @@ with one stage; existing `DSR1-` strings keep working.
 
 - **Phase 1, Experimental (live 2026-11-23).** The job format and the mod's job runner; the server's job store,
   referee and boards; Strandbox pages in the debug menu's panel; convoy and race runs; messages, markers, rain, camp
-  alarms and MULE moves as actions; a Boss Battle replay as a temporary boss arena. Not done: the job board page in the
-  game and the launcher's tab; jobs over an OpenStrand link.
+  alarms and MULE moves as actions; a Boss Battle replay as a temporary boss arena. Not done: the launcher's tab; jobs
+  over an OpenStrand link.
 - **Phase 2: open-world traps.** Catcher boss traps (octopus, quad) and MULE traps in the open world are built and
   were verified live on 2026-11-23 ([debug-menu.md](reference/debug-menu.md#open-world-spawners)). Planned: catcher
   traps far from a BT area in the runner (`catcherfar`, verified as a lab command), whale and titan traps (they crash
-  away from their arena), BT traps, Higgs and Cliff; story jobs from a content catalogue, more restrictions, the job's
-  own cargo handed in at a terminal, and a web editor on the dashboard's map.
+  away from their arena), BT traps, Higgs and Cliff; more restrictions, the job's own cargo handed in at a terminal,
+  and a web editor on the dashboard's map. Built, not yet verified in the game: story jobs from the built-in catalogue
+  (six Boss Battle replays, standard orders the save has available) and the job board page in the game. Planned:
+  story missions, premium orders, races and drills as story jobs; the launcher's tab.
 - **Phase 3, Planned: hostile mode** (PvP), opt-in per job and per server. First candidates: taking cargo another
   runner dropped, blocking the line with structures, ambushes. No damage between players until a fair way to apply a
   hit is researched.

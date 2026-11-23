@@ -36,13 +36,13 @@ Replay replay(const Document& doc,const json::Value& in,int64_t claimed,const st
     if(!why.empty())throw Refused(403,"run refused: "+why);
 #endif
 #ifndef MUTANT_JOB_SUSPEND
-    if(!j::usesFallback(*job))for(const auto& p:track->points)if(p.suspended)
-        throw Refused(403,"suspended track without a permitted temporary replay fallback");
+    if(!j::suspends(*job))for(const auto& p:track->points)if(p.suspended)   // an arena, or a story job's Boss Battle replay
+        throw Refused(403,"suspended track without a permitted temporary replay fallback or story replay");
 #endif
     Replay out;out.ms=claimed;
     j::Runner runner(*job,0,mode=="race"?j::Mode::Race:j::Mode::Coop);runner.quiet(true);runner.trustUnseen(true);
     if(together)runner.hold(1000+track->points.front().ms,j::Runner::teamId(0,track->digest32));
-    for(const auto& p:track->points){j::Sample s;s.ms=1000+p.ms;s.at=p.at;s.vehicle=p.vehicle;s.suspended=p.suspended;s.inWorld=!p.suspended;
+    for(const auto& p:track->points){j::Sample s;s.ms=1000+p.ms;s.at=p.at;s.vehicle=p.vehicle;s.suspended=p.suspended;s.story=p.story;s.inWorld=!p.suspended;
         j::Out ignored;runner.feed(s,ignored);if(runner.state()==j::State::Finished){out.finishMs=int64_t(p.ms);out.penaltyMs=int64_t(runner.penalty());break;}}
 
     for(const auto& p:track->points)out.samples.push_back({int64_t(p.ms),{p.at.x,p.at.y,p.at.z}});

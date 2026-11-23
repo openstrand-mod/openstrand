@@ -205,7 +205,30 @@ static void limitsAndVersions(){
     for(size_t i=0;i<JobsPerAuthor;++i){cap.now+=60000;cap.publish(document(300+double(i)),tok);}
     cap.now+=60000;CHECK(cap.call("POST","job-publish",object({{"job",document(600)}}),tok).status==403);
 }
+// Story jobs (../mod/jobs.h, the built-in catalogue): a Boss Battle replay is a boss-tier job (refused where the policy
+// allows less), its run is suspended while the porter is in the private room without the arena fallback, and the
+// replay finishes where the track marks the story's end; a track with no such mark does not finish.
+static void storyRuns(){
+    Server s;auto t=s.token("ann");
+    auto doc=json::parse(R"({"format":1,"name":"Titan again","kind":"story","content":{"catalogue":"ds-dc-13300582","entry":"boss-titan"},
+        "modes":["race"],"stages":[{"id":"s1","objectives":[{"story":true}]}]})");
+    {Server low;auto lt=low.token("ann");low.policy("job_actions=enemies");CHECK(low.call("POST","job-publish",object({{"job",doc}}),lt).status==403);}   // the public preset's tier
+    auto unverified=doc;auto c=unverified.get("content");c.set("entry","boss-cliff2");unverified.set("content",c);
+    CHECK(s.call("POST","job-publish",object({{"job",unverified}}),t).status==400);
+    s.now+=60000;auto pub=s.publish(doc,t);
+    auto job=j::parse(s.fetch(pub).dump());CHECK(job&&job->story&&job->start.anywhere);if(!job)return;
+    // Ready where he stood, the room, the fight, the boss beaten (the story mark), back in the world elsewhere.
+    std::vector<j::TrackPoint> points={{0,{500,0,500}},{100,{500,0,500}},{2000,{9000,0,9000},false,true},{60000,{9000,0,9000},false,true},
+                                       {61000,{9000,0,9000},false,true,true},{70000,{640,0,640},false,false,true}};
+    const uint64_t ms=70000-100;
+    auto marked=j::encodeTrack({j::digest32(*job),ms,points},job->start.at);
+    auto run=s.start(pub,t,"race",123);s.now+=70000;
+    auto r=s.end(run,t,marked,int64_t(ms));CHECK(r.status==200&&json::parse(r.body).get("place").integer()==1);
+    for(auto& p:points)p.story=false;
+    auto unmarked=j::encodeTrack({j::digest32(*job),ms,points},job->start.at);
+    run=s.start(pub,t,"race",123);s.now+=70000;CHECK(s.end(run,t,unmarked,int64_t(ms)).status==403);
+}
 int main(){
-    for(auto part:{publishAndRead,tokensAndPolicy,runsAndReferee,relayReferee,delayedFinish,freeRoundedStart,limitsAndVersions})
+    for(auto part:{publishAndRead,tokensAndPolicy,runsAndReferee,relayReferee,delayedFinish,freeRoundedStart,limitsAndVersions,storyRuns})
         try{part();}catch(const std::exception& e){std::fprintf(stderr,"jobs oracle: exception %s\n",e.what());++failures;}
     if(failures)std::fprintf(stderr,"jobs oracle: %u failures\n",failures);else std::puts("jobs: storage, versions, tokens, policy, runs, clocks, relay, boards, limits and persistence passed");return failures?1:0;}

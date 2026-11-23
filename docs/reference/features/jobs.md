@@ -31,6 +31,8 @@ world events, rankings, statistics, the delivery board and the dashboard ([serve
 - [Interfaces as built](#interfaces-as-built)
 - [Interfaces as built: the server](#interfaces-as-built-the-server)
 - [Strandbox as built](#strandbox-as-built)
+- [Story jobs as built](#story-jobs-as-built)
+- [The job board as built](#the-job-board-as-built)
 
 ## What exists to build on
 
@@ -119,12 +121,11 @@ server and the launcher (`mod/jobs.h`, pure, like `route.h`).
 
 - `player`: made in the editor (or wrapped from a `DSR1-` string: a route challenge **is** a job with one stage
   "reach the finish", its route, its rules; the importer makes one, so every existing challenge string still runs).
-- `content`: a piece of the game itself, `"content": {"catalogue": "ds-dc-13300582", "entry": "bossbattle-289"}`.
-  The catalogue (a separate research track, its file versioned with the build) says what the entry is, how it
-  starts (a Boss Battle code, a standard order's start request at its terminal, later a story mission), what it
-  needs (a save past a point, a place), and how its end is read. A content job may add restrictions and triggers on
-  top ("the titan replay with nobody below 50 % blood", "order 414 without vehicles in 20 minutes"). Phase 1 has the
-  twelve Boss Battle codes that started live as the whole catalogue.
+- `story`: a piece of the game itself, `"content": {"catalogue": "ds-dc-13300582", "entry": "boss-titan"}`. The
+  catalogue (versioned with the build) says what the entry is, how it starts (a Boss Battle code, a standard order's
+  start request, later a story mission), what it needs, and how its end is read. A story job may add restrictions and
+  triggers on top ("the titan replay with nobody below 50 % blood", "order 414 without vehicles in 20 minutes"). As
+  built: [Story jobs as built](#story-jobs-as-built).
 
 ### Start
 
@@ -148,7 +149,7 @@ Kinds:
 | `defeat` | the boss of an `arena` or `spawn_boss` action is beaten | `storyboss.h` life, `AfterBeatBoss` | 1 (arena) |
 | `survive` | `seconds` pass with no fail; optionally inside an area | the clock, vitals | 1 |
 | `hold` | at least `players` of the team stay inside an area for `seconds` | positions | 1 (co-op) |
-| `content` | the catalogue entry's own end (an order completed, a replay beaten) | the catalogue's reader | 2 |
+| `story` | the catalogue entry's own end (an order completed, a replay's boss beaten) | the entry's reader ([Story jobs as built](#story-jobs-as-built)) | 2 |
 | `custom` | reserved for PvP and later kinds; the parser refuses it in format 1 | | 3 |
 
 ### The route
@@ -420,7 +421,7 @@ actions needs it. Text (names, messages) is typed with the chat's line input. Pa
 | **Actions** | per trigger: message (typed), HUD marker here, rain N s, arena (a list of the Boss Battle replays by name: "Catcher 1", "Titan", "Higgs", "Cliff WW1", …, codes underneath), catcher here, alarm camps, MULEs to here; greyed with the reason when not available (spawn MULEs, BT area, a chosen boss here, a vehicle: "needs the open-world spawner") |
 | **Rules** | each restriction with its picker and on warn/fail/penalty; the unverifiable ones listed, greyed, with why |
 | **Test** | run alone from here (the draft, nothing published, results kept locally); in test mode "go to the start" (the `ride goto` teleport); show what fires (every trigger firing logged in the panel); dry run (actions logged, not posted) |
-| **Catalogue** | (phase 2) the content entries: pick one as a content job, then add rules and triggers on top |
+| **Catalogue** | (phase 2) the story entries: pick one as a story job, then add rules and triggers on top |
 
 While the editor is open the job's points near the porter are drawn as HUD markers (the nearest 16: start, finish,
 checkpoints, area centres, polygon corners), so a player sees what he placed. The status line shows the draft: points,
@@ -483,7 +484,7 @@ Components: action kinds `spawn_mules` (a group of N at a place, patrol to a poi
 (radius, density, timefall), `spawn_boss` (a catcher type at a place, when a territory can be made or borrowed),
 `spawn_vehicle`; `weather` and `time`; the restrictions that need new reads (vehicle kind, cargo damage, weight,
 equipment, structure use, time of day); `deliver` with the job's own cases tracked by record and handed in at a
-terminal or a finish; the catalogue page and `content` jobs (Boss Battle replays first, then standard orders through
+terminal or a finish; the catalogue page and story jobs (Boss Battle replays first, then standard orders through
 the start request `group_orders` uses, then story pieces as the catalogue finds how each starts at will); a web editor
 on the dashboard's coordinate map for polygons and checkpoints (the same JSON).
 
@@ -551,9 +552,15 @@ is the glue.
 - **The server:** with `job_token` the server's job policy wins over the config, `puppet.job fetch ID`, `list`,
   `board`, `like`, `publish NAME` reach the server, and a run of a published job is reported (start with the convoy
   id, events, the result and its track); the verdict shows in the caption.
-- **Tests:** `make -C mod jobs-test` (the runner and the gates with their mutants), `mod/test_jobs_world.py` (the fake
-  world through `coop-world`: convoy, member out, the arena fallback and the MULE trap, the server round trip; a mutant
-  build).
+- **Story jobs:** the game's own content from the built-in catalogue (`mod/storyjobs.inc`): the six Boss Battle
+  replays that started live and standard orders the save has available ([Story jobs as built](#story-jobs-as-built));
+  `puppet.job story ENTRY [coop|race]` loads one.
+- **The job board:** a telop page (F7 **Job board**, `job_board_key`, or `puppet.job page open`) of the server's
+  community jobs and the story catalogue, filtered by mode; a row loads, starts, shows its board or likes the job
+  ([The job board as built](#the-job-board-as-built)).
+- **Tests:** `make -C mod jobs-test` (the runner, the gates, story jobs and the board with their mutants),
+  `mod/test_jobs_world.py` (the fake world through `coop-world`: convoy, member out, the arena fallback and the MULE
+  trap, the server round trip, the board and story jobs; a mutant build).
 
 Jobs are made in the game with [Strandbox](strandbox.md).
 
@@ -577,10 +584,10 @@ and `id` missing is the local id. Keys may come in any order; an unknown key any
 | `author` | null or `{"key": 1..128 printable, "name": 1..24 printable}` |
 | `forked_from` | null or `{"id","version","author"}` |
 | `name`, `text` | 1..48 and 0..280 printable ASCII characters, no space at either end |
-| `kind`, `content` | `"player"` (default) and `content: null`; `"content"` is refused in format 1 (phase 2) |
+| `kind`, `content` | `"player"` (default) with `content: null`, or `"story"` with `content: {"catalogue", "entry"}` ([Story jobs as built](#story-jobs-as-built)) |
 | `modes` | non-empty, from `"coop"`, `"race"`, each once; canonical order coop, race; default both |
 | `team` | `{"min": 1..32, "max": min..32}`, 1 and 8 |
-| `start` | `{"at": [x,y,z], "radius": 2..50 (10), "cases": 0..40 (0), "give": [] (at most 4 `{"item":"resins","count":1..20}`), "countdown": true}` |
+| `start` | `{"at": [x,y,z], "radius": 2..50 (10), "cases": 0..40 (0), "give": [] (at most 4 `{"item":"resins","count":1..20}`), "countdown": true}`; a story job may give `null` (or leave it out): started where the porter is, by the countdown |
 | `route` | null, or `{"points": "DSR1-…" (2 or more points), "width": 2..100 (10), "must_follow": true, "grace": 0..60 (5)}` |
 | `checkpoints` | at most 200 `{"id", "at", "radius": 2..50 (10), "name": 0..48 ("")}` |
 | `areas` | at most 64 `{"id", "circle": {"at", "radius": 2..500}}` or `{"id", "polygon": [[x,z]…] 3..32 corners, "y": null or [low, high]}` |
@@ -596,7 +603,7 @@ Ids (`checkpoints`, `areas`, `stages`, `triggers`): 1..16 of `a-z 0-9 _ -`, uniq
 Objectives (one kind key each): `{"reach": [ids], "order": true, "by": "any"|"all"}`, `{"follow": true}` (needs a
 route), `{"deliver": {"cases": 1..40, "to": "finish"|checkpoint id}}`, `{"defeat": trigger id}` (a trigger with a
 `boss_trap` or `arena` action), `{"survive": {"seconds": 1..43200, "in": area id or null}}`, `{"hold": {"area": id,
-"players": 1..32, "seconds": 1..43200}}`.
+"players": 1..32, "seconds": 1..43200}}`, `{"story": true}` (a story job only: exactly one, in its first stage).
 
 `when` (one condition key): `{"enter": area}`, `{"leave": area}`, `{"checkpoint": id}`, `{"stage": id, "at":
 "start"|"end"}`, `{"after": seconds, "since": "start"|"stage"}`, `{"down": true}`, `{"caught": true}`,
@@ -681,7 +688,8 @@ kinds named as above (`started`, `checkpoint`, `stage`, `trigger`, `delivered`, 
 `area_out`, `finished`, `failed`). `team` in `job-run-start` is the convoy id (integer, 0 alone).
 
 **Track** (`DJT1-`): base32 of `u32 digest32 | u32 claimed ms | u16 points |` per point `u32 ms/100 | i32 x*2 | i32 z*2 |
-i16 y | u8 flags` (1 vehicle, 2 suspended), positions relative to `start.at`, at most 1024 points. `verify(job, track,
+i16 y | u8 flags` (1 vehicle, 2 suspended, 4 the story entry's end reached), positions relative to `start.at`, at most
+1024 points. `verify(job, track,
 mode, together)` replays it ("" when it holds).
 
 ## Interfaces as built: the server
@@ -716,7 +724,7 @@ the mod needs from them:
 - **Sharing.** `GET …/coop/job?id=&version=` answers the canonical `job` (save it as `<name>.dsjob.json`) and its
   `paste` (`DSJ1-`). `job-publish` takes either, or a `DSR1-` line.
 - **Not done:** linked servers (jobs are not
-  carried over an OpenStrand link), the in-game board page and the launcher's tab.
+  carried over an OpenStrand link) and the launcher's tab.
 
 ## Strandbox as built
 
@@ -788,5 +796,90 @@ checkpoints, an area with a message, a MULE trap, save, copy, the dry run to the
 off without `strandbox`, mutant build `MOD_MUTANT_STRANDBOX_UNGATED`); `unit.cpp` (the config; `CONFIG_STRANDBOX_DEFAULT_ON`).
 
 **Not done:** polygons and height bands, renaming checkpoints, a trigger's `who`, `every` and several actions per
-trigger, stages beyond the managed one, the arena fallback and the content catalogue in the editor; the in-game board
-page.
+trigger, stages beyond the managed one, the arena fallback and the story catalogue in the editor.
+
+## Story jobs as built
+
+Phase 2, part 1 (branch `feat/storyjobs`): story jobs in the format (`mod/jobs.h`, shared with the server), their start
+and end in the runner, the order watch and the start lines in the glue (`mod/jobrunner.h`, `mod/jobaction.h`), the
+catalogue as a data file (`mod/storyjobs.inc`).
+
+**The document.** `"kind": "story"`, `"content": {"catalogue": "ds-dc-13300582", "entry": ID}`; `start` may be `null`
+(or left out): the run starts where the porter is, by the countdown (`puppet.job go`; a convoy's start together); one
+`{"story": true}` objective in the first stage, other stages, restrictions and triggers as for any job. The canonical
+form writes `"start": null` for such a start. A player job with a `story` objective, a story job without exactly one,
+an unknown catalogue or entry, and an entry that is not verified are refused with the reason (the entry's own
+`why`). `jobs::storyJob(entry)` is the job a board row loads (the entry's name, both modes, team 1 to 8, started
+anywhere). The tier: a Boss Battle replay is `boss`, a standard order `message`; the server's `job_actions` applies
+as to any job (the public preset's `enemies` refuses Boss Battle jobs).
+
+**The catalogue** (`mod/storyjobs.inc`, one JSON document; `jobs::storyCatalogue()`). Each entry has `id`, `kind`,
+`name`, `verified` and either `evidence` (verified) or `why` (not). No game text: names are the mod's own.
+
+| Entry | Kind | Start | State |
+|---|---|---|---|
+| `boss-octopus`, `boss-quad`, `boss-titan`, `boss-higgs`, `boss-whale`, `boss-cliff1` | `boss_replay` | replay 287, 288, 289, 290, 291, 292 (code + 256) | verified |
+| `boss-cliff2`, `boss-cliff3` | `boss_replay` | 293, 294 | not verified: the fight and its end were not checked as a job |
+| `boss-ranked` | `boss_replay` | 295..298 | not verified: which boss and difficulty each code starts is unknown |
+| `order-36330` | `standard_order` | native id 0x36330 (display no. 414) | verified |
+| `order-HEX` (the family entry `order-*`) | `standard_order` | any native id of 1 to 8 hex digits, at most 999999999 | verified as a mechanism; each order is checked in the save before it starts |
+| `story-orders`, `premium-orders`, `races-drills` | | | not verified: no start on any save, no premium flag in the start request, no start from a job |
+
+**A Boss Battle replay.** At the run's start the runner suspends the run and asks for the private room (`privateroom
+1`); in the room, `replaycode CODE` (the arena's steps, without `job_arena_fallback`: this is the job, not a trap).
+The story objective is done when the game says the boss was beaten (`AfterBeatBoss`), not when the fight starts; a
+game over fails the run ("the boss won"); a room that does not open in 30 s fails it. The run goes on (and finishes)
+when the porter is back in the world outside the room. A track marks the point where the boss was beaten (flag 4);
+the server accepts the suspended stretch of a story replay (`jobs::suspends`) and its replay finishes only at that
+mark.
+
+**A standard order** (`jobrunner::OrderWatch`). While the job is loaded and its run needs it, the mod reads the order
+record and its cargo units once a second (`orders.h`). `go` is refused until the order is read, is a standard
+delivery or collection (category 2 or 3) and is available (state 1) in this save; the reason is said once and in
+`job.story.order_ready`. At the start the glue posts `order ID` (the game's start request, `puppet.cargo`). The order
+must be under way (state 4) within 15 s, or the run fails. After that: completed (state 16, or result 4 while not
+failed) finishes the story objective, with "N of M cases delivered" from the units; failed (8), cancelled (32), given
+up (back to 1) or gone fails the run. A completed state seen without the order ever having been under way is not
+taken. The hand-in is the game's own, so its evaluation is the game's; the mod does not grade it.
+
+**Gates.** `jobs` (config); the server's `job_actions` tier (with `job_token` its policy); the start lines need the
+cargo commands (`puppet_probe`) and, for the first line, the porter in the world, no game event, not down. A refused
+start fails the run with why ("the story start was refused: ...").
+
+**Status.** `mod_status` `job.story`: `entry`, `kind`, `done`; for an order `order`, `order_state`, `order_ready`,
+`asked`, `started`. Log rows `JOB story ENTRY (...)`, `JOB story order under way|completed: ...|failed: ...`.
+
+**Tests.** `mod/jobs_test.cpp` (`storyFormat`, `storyBoss`, `storyOrder`) with the mutants `STORY_UNVERIFIED` (an
+unverified entry accepted), `STORY_BOSS_NO_BEAT` (the fight begun counts as beaten), `STORY_ORDER_NO_PROGRESS` (completed
+without having been under way) and `STORY_ANY_DETAIL` (a main or sub order started); `world/jobs_test.cpp`
+`storyRuns` (the tier, an unverified entry refused at publish, a story replay's track verified with its mark and
+refused without it); `mod/test_jobs_world.py` `story`.
+
+**Not done.** Main and sub orders, premium orders, races and drills; a story job's start from a place (the order's
+terminal); the catalogue in Strandbox; the launcher's tab. Unknown: where the game puts the porter after a replay, and
+whether the private room opens from every place in the world.
+
+## The job board as built
+
+`mod/jobboard.h/.cpp` (namespace `mod::jobboard`, pure) and its glue in `mod.cpp`. With `jobs` the board exists;
+it is opened by F7's **Job board** category, by `job_board_key` (0 by default) or by `puppet.job page open`. It is a
+telop page, drawn as Strandbox's (the common telop, paced by `jobrunner::Caption`), and closes in a game event, while
+typing chat, while spectating, and when Strandbox or the debug menu takes the telop.
+
+- **Lists.** Community (the server's `GET jobs` answer: name, modes, tier, runs, likes; asked again each time the
+  board opens, with `job_token` and `online_server`; without them the list says so) and Story (the catalogue's
+  entries but the `order-*` family; an entry that is not verified is shown "not available" and its row says why).
+- **Keys** (keyboard or pad, as the debug menu): Up/Down choose; Left/Right switch the list; PgUp/PgDn (LB/RB) the
+  mode filter (all, convoy, race); Enter opens a row's actions or runs one; Esc goes back, then closes.
+- **A row's actions**, each one `puppet.job` line through the command path: load as a convoy or as a race (`fetch ID
+  coop|race`, `story ENTRY coop|race`), start the loaded job (`go`), show its board (`board ID DIGEST`, shown under
+  the row: place, name, time, verdict) and like it (`like ID`). A row that cannot be loaded offers nothing.
+- **`puppet.job`** gains `story ENTRY [coop|race]`, `page open|close`, `page key up|down|left|right|enter|back|pgup|pgdn`,
+  `board ID DIGEST` and `like ID` (without them, `board` and `like` act on the loaded job as before).
+- **Status.** `mod_status` `job_board`: `on`, `shown`, `drawn`, `source`, `filter`, `level`, `row`, `selected`,
+  `visible`, `community`, `story`, `server`, `posts`, `refused`, `log`.
+- **Tests.** `mod/jobs_test.cpp` `board` (the list, the filter, the lines posted, a row that cannot be loaded posts
+  nothing: mutant `JOBBOARD_UNUSABLE_LOADS`); `mod/test_jobs_world.py` `story` (opened by `page open`, the server's
+  list, a community job loaded and its board asked, a story job loaded and started from the board; no board without
+  `jobs`); `mod/unit.cpp` (`job_board_key`).
+

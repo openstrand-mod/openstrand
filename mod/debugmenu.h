@@ -98,6 +98,7 @@ struct Facts {
     unsigned materialsKey=0,handoverKey=0x48,passengerKey=0x4a,routeKey=0x4b,storyKey=0;
     std::vector<uint32_t> materials;    // testmode::knownHashes()
     bool strandbox=false;               // config strandbox: the job editor's category (jobeditor.h)
+    bool jobBoard=false;                // config jobs: the job board's category (jobboard.h)
 };
 std::vector<Category> catalogue(const Facts&);
 class Panel {
