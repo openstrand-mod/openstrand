@@ -10,9 +10,11 @@ namespace plan=mod::arenaplan;
 // the mission record of arenaplan's fake; a catcher manager; the area. force() writes the forced state as the game does.
 struct World {
     static constexpr uint64_t B=0x140000000,MG=0x100000,RA=0x110000,AA=0x118000,ROOT=0x200000,LARGE=0x201000,ARENA=0x202000,OTHER=0x203000,EXT=0x204000;
+    static constexpr uint64_t SMO=0x500000,REF=0x510000,HANDLE=0x511000,LOC=0x512000,LTXT=0x513000,REC=0x514000,SE=0x520000,COLL=0x530000,OA=0x531000,X1=0x540000,X2=0x541000,BH=0x550000,BE=0x551000;
     static constexpr uint64_t S=0x300000,R=0x310000,M=0x320000,C=0x330000,F=0x340000,U=0x341000,CM=0x400000,TA=0x410000,T=0x420000,RES=0x430000,H=0x440000,E=0x450000,TXT=0x460000,BODY=0x470000,AR=0x480000;
     std::map<uint64_t,uint8_t> memory;
     struct Call {char what;uint64_t scene;unsigned value;Uuid key;bool freeMission;};
+    std::optional<Uuid> linkGives;   // a link that lands on another entry
     std::vector<Call> calls;unsigned lookups=0;std::string logged;std::function<void(uint64_t)> hook;
     State state;Boss boss;
     const Uuid resourceKey{{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16}},largeKey{{16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1}};
@@ -45,13 +47,42 @@ struct World {
         pin(ActivateFree,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x48,0x83,0xec,0x50,0x48,0x8b,0x05,0xcd});
         put(B+CatcherSlot,CM);put(CM+TerritoryCount,int32_t(0));put(CM+TerritoryArray,TA);put(TA,T);
         put(B+AreaSlot,AR);put(AR+AreaValid,uint8_t(1));put(AR+AreaId,uint16_t(200));
+        // The streaming manager and the mod's own storage (a clean handle, the Location, a zeroed record).
+        put(B+StreamSlot,SMO);for(uint64_t i=0;i<0x100;++i)memory[SMO+i]=0;put(SMO,B+StreamClass);
+        put(B+StreamClass+0x10,B+StreamLinkFn);put(B+StreamClass+0x20,B+StreamUnlinkFn);put(B+StreamClass+0x38,B+StreamAskFn);
+        pin(StreamLinkFn,{0x48,0x89,0x5c,0x24,0x20,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57});
+        pin(StreamAskFn,{0x48,0x8b,0x02,0x4c,0x8b,0x08,0x4d,0x85,0xc9,0x74,0x20,0x49,0x83,0x79,0x10,0x00});
+        pin(StreamRequestFn,{0x40,0x55,0x56,0x57,0x41,0x56,0x48,0x83,0xec,0x58,0x48,0x8b,0x05,0x9f,0x1e,0x18});
+        pin(StreamReleaseFn,{0x40,0x56,0x41,0x54,0x48,0x81,0xec,0x88,0x00,0x00,0x00,0x80,0xb9,0x99,0x00,0x00});
+        pin(StreamUnlinkFn,{0x40,0x56,0x57,0x48,0x83,0xec,0x28,0x80,0xb9,0x99,0x00,0x00,0x00,0x00,0x48,0x8b});
+        put(REF,HANDLE);put(HANDLE,uint64_t(0));put(HANDLE+8,uint64_t(0));put(LOC,LTXT);put(LOC+8,uint64_t(0xffffffff));
+        const char* path=objectsLocation(b);for(size_t i=0;i<=strlen(path);++i)memory[LTXT+i]=uint8_t(path[i]);
+        for(uint64_t i=0;i<RecordSize;++i)memory[REC+i]=0;
     }
+    // The open world: the arena's scene is not part of its tree.
+    static World open(Boss b=Boss::Titan){World w(b);w.list({ROOT,LARGE});return w;}
+    // The game's side of the stream: the collection arrives with the territory in it; later the body data.
+    void arrive(){
+        put(HANDLE+8,(uint64_t(0xf8)<<52)|SMO);put(SE+EntryObject,COLL);
+        for(uint64_t i=0;i<0x60;++i){memory[COLL+i]=0;}
+        put(COLL,B+CollectionClass);put(COLL+CollectionCount,int32_t(3));put(COLL+CollectionArray,OA);
+        put(OA,X1);put(OA+8,T);put(OA+16,X2);
+        for(uint64_t x:{X1,X2}){put(x,B+0x3d00000+x%0x1000);put(x+8,Uuid{{0x42,uint8_t(x>>12)}});}
+        for(uint64_t i=0;i<0x200;++i)memory[T+i]=0;
+        put(T+8,territoryUuid(boss));put(T+TerritoryResource,RES);put(T+TerritoryCentre,std::array<double,3>{-560.0,300.0,125.0});put(T+TerritoryRadius,280.0f);
+        put(RES+ResourceBody,BH);put(BH,BE);put(BH+8,uint64_t(0));put(BE,LTXT);put(BE+EntryUuid,Uuid{{0x62}});put(BE+EntryObject,uint64_t(0));put(BE+EntryLinks,uint32_t(1));
+    }
+    void bodyIn(){put(BH+8,uint64_t(0xf9)<<52);put(BE+EntryObject,BODY);}
+    std::string order()const{std::string o;for(const auto& c:calls)o+=c.what;return o;}
     // The game's side of a finished load: the scenes loaded, the territory listed with its record, the body streamed.
     void streamed(){
         put(LARGE+SceneStream,uint8_t(2));put(LARGE+SceneActive,uint8_t(1));put(ARENA+SceneStream,uint8_t(2));put(ARENA+SceneActive,uint8_t(1));
         put(CM+TerritoryCount,int32_t(1));put(T+8,territoryUuid(boss));put(T+TerritoryScene,ARENA);put(T+TerritoryResource,RES);
         put(RES+ResourceBody,H+0x100);put(H+0x100,E+0x100);put(H+0x108,uint64_t(0xf9)<<52);
         put(E+0x100,TXT);put(E+0x100+EntryUuid,Uuid{{0x62}});put(E+0x100+EntryObject,BODY);put(E+0x100+EntryLinks,uint32_t(1));
+        for(uint64_t i=0;i<0x60;++i){memory[COLL+i]=0;}
+        put(COLL,B+CollectionClass);put(COLL+CollectionCount,int32_t(2));put(COLL+CollectionArray,OA);put(OA,X1);put(OA+8,T);
+        put(ARENA+0x80,COLL);sceneAt(OTHER,Uuid{{0x77}},ARENA,2);put(ARENA+SceneChildCount,int32_t(1));put(ARENA+SceneChildCount+8,OA+0x100);put(OA+0x100,OTHER);
     }
     bool read(uint64_t a,void* p,size_t n){if(hook)hook(a);for(size_t i=0;i<n;++i){auto it=memory.find(a+i);if(it==memory.end())return false;static_cast<uint8_t*>(p)[i]=it->second;}return true;}
     mod::discovery::Sampler sampler(){return {[this](uint64_t a,void* p,size_t n){return read(a,p,n);},B};}
@@ -59,13 +90,24 @@ struct World {
         Api a;a.lookup=[this](uint64_t records,uint64_t id,uint8_t kinds){++lookups;CHECK(records==S+plan::Records&&kinds==0xff);CHECK(id==(boss==Boss::Titan?20610u:25640u));return R;};
         a.force=[this](uint64_t scene,uint8_t value){calls.push_back({'f',scene,value,{},false});put(scene+SceneForced,value);};
         a.activate=[this](const Uuid& key,bool enable,bool freeMission){calls.push_back({'a',0,enable,key,freeMission});};
+        a.storage=[](Boss){return Storage{REF,LOC,REC};};
+        a.link=[this](uint64_t ref,uint64_t location,const Uuid& target){calls.push_back({'l',ref,0,target,false});CHECK(ref==REF&&location==LOC);
+            put(HANDLE,SE);put(HANDLE+8,SMO);put(SE,LTXT);put(SE+8,uint64_t(0));put(SE+EntryUuid,linkGives?*linkGives:target);put(SE+EntryObject,uint64_t(0));put(SE+EntryLinks,uint64_t(1));};
+        a.request=[this](uint64_t ref,uint8_t level){calls.push_back({'r',ref,level,{},false});if(!level){put(HANDLE+8,SMO);put(SE+EntryObject,uint64_t(0));}};
+        a.unlink=[this](uint64_t ref){calls.push_back({'u',ref,0,{},false});put(HANDLE,uint64_t(0));};
+        a.place=[this](uint64_t record,const std::array<double,3>& at,float radius){calls.push_back({'p',record,0,{},false});put(record+RecordPosition,at);put(record+RecordRadius,radius);};
+        a.poke=[this](uint64_t at,uint64_t value){calls.push_back({'k',at,unsigned(value!=0),{},false});put(at,value);};
+        a.list=[this](uint64_t territory){calls.push_back({'L',territory,0,{},false});put(CM+TerritoryCount,int32_t(1));put(TA,territory);};
+        a.unlist=[this](uint64_t territory){calls.push_back({'U',territory,0,{},false});put(CM+TerritoryCount,int32_t(0));};
         return a;
     }
     Command command(const std::string& words){auto c=parse(words+" run","run");CHECK(c);return *c;}
     bool probe(Gate g={true,true,true}){auto s=sampler();return scene(s,command(std::string("arenascene ")+(boss==Boss::Titan?"titan":"whale")),g,api(),state,[this](const std::string& r){logged+=r;});}
     bool ask(uint32_t mode=0,Gate g={true,true,true}){auto s=sampler();
-        return load(s,command(std::string("arenaload ")+(boss==Boss::Titan?"titan ":"whale ")+std::to_string(mode)),g,api(),state,[this](const std::string& r){logged+=r;});}
-    Progress poll(Gate g={true,true,true}){auto s=sampler();return loaded(s,g,state,[this](const std::string& r){logged+=r;});}
+        return load(s,command(std::string("arenaload ")+(boss==Boss::Titan?"titan scene ":"whale scene ")+std::to_string(mode)),g,api(),state,[this](const std::string& r){logged+=r;});}
+    bool stream(Gate g={true,true,true}){auto s=sampler();
+        return load(s,command(std::string("arenaload ")+(boss==Boss::Titan?"titan":"whale")),g,api(),state,[this](const std::string& r){logged+=r;});}
+    Progress poll(Gate g={true,true,true}){auto s=sampler();return loaded(s,g,api(),state,[this](const std::string& r){logged+=r;});}
     bool giveBack(Gate g={true,true,true}){auto s=sampler();return unload(s,g,api(),state,[this](const std::string& r){logged+=r;});}
     bool has(const std::string& part)const{return logged.find(part)!=std::string::npos;}
 };
@@ -77,9 +119,10 @@ template<class Change> void refused(Change change,uint32_t mode=0,Boss boss=Boss
 int main(){try{
     CHECK(parse("arenascene titan run","run")->verb==Verb::Scene);CHECK(parse("arenascene whale run","run")->boss==Boss::Whale);
     {auto c=parse("arenascene 0102030405060708090a0b0c0d0e0f10 run","run");CHECK(c&&!c->boss&&c->uuid[0]==1&&c->uuid[15]==0x10);}
-    {auto c=parse("arenaload whale 2 run\n","run");CHECK(c&&c->verb==Verb::Load&&c->boss==Boss::Whale&&c->mode==2);}
-    CHECK(parse("arenaload titan run","run")->mode==0);CHECK(parse("arenaloaded run","run")->verb==Verb::Loaded);CHECK(parse("arenaunload run","run")->verb==Verb::Unload);
-    for(auto t:{"arenaload titan old","arenaload titan","arenaload catcher run","arenaload titan 3 run","arenaload titan 0 1 run","arenaloaded 1 run","arenaunload titan run",
+    {auto c=parse("arenaload whale scene 2 run\n","run");CHECK(c&&c->verb==Verb::Load&&c->boss==Boss::Whale&&c->mode==2&&c->sceneRoute);}
+    {auto c=parse("arenaload titan run","run");CHECK(c&&c->verb==Verb::Load&&!c->sceneRoute&&c->boss==Boss::Titan);}
+    CHECK(parse("arenaload titan scene run","run")->sceneRoute);CHECK(parse("arenaloaded run","run")->verb==Verb::Loaded);CHECK(parse("arenaunload run","run")->verb==Verb::Unload);
+    for(auto t:{"arenaload titan old","arenaload titan","arenaload catcher run","arenaload titan 3 run","arenaload titan 0 run","arenaload titan scene 3 run","arenaload titan scene 0 1 run","arenaload titan stream run","arenaloaded 1 run","arenaunload titan run",
                 "arenascene run","arenascene 0102 run","arenascene 0102030405060708090A0B0C0D0E0F10 run","arenascene 00000000000000000000000000000000 run","arenaplan titan run"})CHECK(!parse(t,"run"));
     CHECK(!parse("arenaload titan run",""));
     CHECK(mod::arenaplan::hexUuid(sceneUuid(Boss::Titan))=="417f324c37f141738f46ec77921743d7"&&mod::arenaplan::hexUuid(territoryUuid(Boss::Whale))=="7506205c5d4933c09ab82d917f223e75");
@@ -92,11 +135,13 @@ int main(){try{
         CHECK(w.has("Location \"ds/levels/arena_file\" UUID 61000000000000000000000000000000"));CHECK(w.has("not loaded"));
         CHECK(w.has("large scene 100f0e0d0c0b0a090807060504030201"));CHECK(w.has("it is the arena's scene or one of its ancestors"));
         CHECK(w.has("territory "+mod::arenaplan::hexUuid(territoryUuid(boss))+" listed 0 time(s)"));
-        CHECK(w.has("arenaload would ask for scene 0x201000"));CHECK(w.has("the mission's activation fact, then the forced state"));
+        CHECK(w.has("arenaload scene would ask for scene 0x201000"));CHECK(w.has("the mission's activation fact, then the forced state"));
         World loaded(boss);loaded.streamed();const auto then=loaded.memory;CHECK(loaded.probe());CHECK(loaded.calls.empty()&&loaded.memory==then);
         CHECK(loaded.has("listed 1 time(s): 0x420000 scene record 0x202000 resource 0x430000"));CHECK(loaded.has("flags 0xf9 loaded object 0x470000"));
-        CHECK(loaded.has("arenaload would refuse"));}
-    {World w;w.list({World::ROOT,World::LARGE});CHECK(w.probe());CHECK(w.has("0 registered scene(s)"));CHECK(w.has("not part of this world's scene tree"));CHECK(w.has("NOT the arena's scene"));CHECK(w.has("arenaload would refuse"));}
+        CHECK(loaded.has("arenaload scene would refuse"));
+        CHECK(loaded.has("the territory is in the scene's collection (+0x80 0x530000, index 1)"));CHECK(loaded.has("its unit resource is in none of the scene's collections"));
+        CHECK(loaded.has("child[0] scene 0x203000"));CHECK(loaded.has("child[0] objects: no handle"));}
+    {World w;w.list({World::ROOT,World::LARGE});CHECK(w.probe());CHECK(w.has("0 registered scene(s)"));CHECK(w.has("not part of this world's scene tree"));CHECK(w.has("NOT the arena's scene"));CHECK(w.has("arenaload scene would refuse"));}
     for(unsigned i=0;i<3;++i){World w;Gate g{true,true,true};if(i==0)g.lab=false;if(i==1)g.thread=false;if(i==2)g.loaded=false;const auto before=w.memory;
         CHECK(!w.probe(g));CHECK(!w.ask(0,g));CHECK(w.poll(g)==Progress::Refused);CHECK(!w.giveBack(g));CHECK(w.calls.empty()&&!w.lookups&&w.memory==before);}
     // The load: the fact first, then the forced state; only what was checked.
@@ -176,5 +221,63 @@ int main(){try{
      CHECK(w.poll()==Progress::Refused);CHECK(w.has("no longer registered"));CHECK(w.giveBack());CHECK(w.calls.size()==1&&w.calls[0].what=='a');CHECK(!w.state.active);}
     {World w;CHECK(w.ask());w.calls.clear();w.put(World::B+ForceFn,uint8_t(0x90));const auto before=w.memory;CHECK(!w.giveBack());CHECK(w.calls.empty()&&w.state.active&&w.memory==before);}
     {World w;CHECK(w.ask());w.calls.clear();w.put(World::B+ActivateLarge,uint8_t(0x90));CHECK(!w.giveBack());CHECK(w.calls.empty()&&w.state.active);}
-    std::cout<<"arena load: fake-world scene tree probe, load, progress and give-back passed\n";return 0;
+    // ---- By Location ----
+    for(auto boss:{Boss::Titan,Boss::Whale}){
+        World w=World::open(boss);CHECK(w.stream());CHECK(w.order()=="lr");CHECK(w.calls[0].key==objectsUuid(boss)&&w.calls[1].value==StreamLevel);
+        CHECK(w.state.active&&w.state.stream&&w.state.entry==World::SE&&w.state.ref==World::REF&&w.state.manager==World::SMO&&w.state.record==World::REC);
+        CHECK(w.has(std::string("Location \"")+objectsLocation(boss)+"\""));
+        // progress: streaming, then the record and the listing, then the body data
+        w.calls.clear();CHECK(w.poll()==Progress::Waiting);CHECK(w.calls.empty()&&w.has("the collection is streaming"));
+        w.arrive();CHECK(w.poll()==Progress::Waiting);CHECK(w.order()=="pkL");CHECK(w.calls[1].scene==World::T+TerritoryScene&&w.calls[2].scene==World::T);
+        CHECK(w.state.listed&&w.state.recordSet&&w.state.territory==World::T);CHECK(w.get<uint64_t>(World::T+TerritoryScene)==World::REC);
+        CHECK(w.get<double>(World::REC+RecordPosition)==-560.0&&w.get<float>(World::REC+RecordRadius)==280.0f&&w.get<uint8_t>(World::REC+SceneActive)==0);
+        CHECK(w.has("body data is not loaded yet"));
+        w.calls.clear();CHECK(w.poll()==Progress::Waiting);CHECK(w.calls.empty());
+        w.bodyIn();CHECK(w.poll()==Progress::Complete);CHECK(w.calls.empty());CHECK(w.has("loaded: collection 0x530000, territory 0x420000 listed"));
+        CHECK(w.probe());CHECK(w.has("the mod's own reference: handle 0x511000 entry 0x520000 flags 0xf8 loaded"));CHECK(w.calls.empty());
+        // giving back: unlisted, the record nulled, the request released, the reference unlinked
+        CHECK(w.giveBack());CHECK(w.order()=="Ukru");CHECK(w.calls[0].scene==World::T&&w.calls[1].value==0&&w.calls[2].value==0);
+        CHECK(!w.state.active&&w.get<uint64_t>(World::T+TerritoryScene)==0&&w.get<uint64_t>(World::HANDLE)==0);CHECK(w.poll()==Progress::Refused);}
+    auto streamRefused=[](std::function<void(World&)> change){
+        World w=World::open();change(w);const auto before=w.memory;CHECK(!w.stream());CHECK(w.calls.empty());CHECK(w.memory==before);CHECK(!w.state.active);CHECK(w.has("nothing written"));};
+    for(unsigned i=0;i<3;++i){World w=World::open();Gate g{true,true,true};if(i==0)g.lab=false;if(i==1)g.thread=false;if(i==2)g.loaded=false;const auto before=w.memory;CHECK(!w.stream(g));CHECK(w.calls.empty()&&w.memory==before);}
+    for(auto fn:{StreamLinkFn,StreamAskFn,StreamRequestFn,StreamReleaseFn,StreamUnlinkFn})streamRefused([fn](World& w){w.put(World::B+fn+3,uint8_t(0xcc));});
+    streamRefused([](World& w){w.put(World::SMO,uint64_t(World::B+0x123456));});                          // another class
+    streamRefused([](World& w){w.put(World::B+StreamClass+0x38,uint64_t(World::B+0x123456));});           // another request slot
+    streamRefused([](World& w){w.put(World::SMO+StreamDown,uint8_t(1));});                                // shutting down
+    streamRefused([](World& w){w.put(World::B+StreamSlot,uint64_t(0));});
+    streamRefused([](World& w){w.list({World::ROOT,World::LARGE,World::ARENA});});                        // the scene is registered here
+    streamRefused([](World& w){w.arrive();w.put(World::HANDLE+8,uint64_t(0));w.put(World::CM+TerritoryCount,int32_t(1));});   // the territory is listed already
+    streamRefused([](World& w){w.put(World::B+CatcherSlot,uint64_t(0));});
+    streamRefused([](World& w){w.put(World::HANDLE,uint64_t(World::SE));w.put(World::SE+EntryUuid,Uuid{{1}});w.put(World::SE+EntryObject,uint64_t(0));});   // linked already
+    streamRefused([](World& w){w.put(World::HANDLE+8,uint64_t(0xf8)<<52);});
+    streamRefused([](World& w){w.memory[World::LTXT]='x';});                                             // not the arena's Location
+    streamRefused([](World& w){w.put(World::REC+SceneActive,uint8_t(1));});                               // a record that would read as an active scene
+    streamRefused([](World& w){w.memory.erase(World::HANDLE+8);});
+    {World w=World::open();CHECK(w.stream());w.calls.clear();const auto before=w.memory;CHECK(!w.stream());CHECK(w.calls.empty()&&w.memory==before&&w.state.active);}   // once
+    {World w;CHECK(w.ask(2));w.calls.clear();w.list({World::ROOT,World::LARGE});const auto before=w.memory;CHECK(!w.stream());CHECK(w.calls.empty()&&w.memory==before);}   // once, whatever the route
+    {World w=World::open();w.linkGives=Uuid{{9}};CHECK(!w.stream());CHECK(w.order()=="lu");CHECK(!w.state.active&&w.get<uint64_t>(World::HANDLE)==0);}             // the link is verified before the request
+    // progress refusals: nothing is set up from an object that is not the expected collection
+    {World w=World::open();CHECK(w.stream());w.arrive();w.calls.clear();w.put(World::COLL,uint64_t(World::B+0x123456));CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty()&&!w.state.listed);}
+    {World w=World::open();CHECK(w.stream());w.arrive();w.calls.clear();w.put(World::T+8,Uuid{{5}});CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty());CHECK(w.has("does not hold territory")&&w.has("classes: 0x3d00000"));}
+    {World w=World::open();CHECK(w.stream());w.arrive();w.calls.clear();w.put(World::T+TerritoryResource,uint64_t(0));CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty());}
+    {World w=World::open();CHECK(w.stream());w.arrive();w.calls.clear();                                                       // a twin listed by the world
+     w.put(World::X2+8,territoryUuid(Boss::Titan));w.put(World::X2+TerritoryScene,uint64_t(0));w.put(World::X2+TerritoryResource,uint64_t(0));w.put(World::TA,World::X2);w.put(World::CM+TerritoryCount,int32_t(1));
+     w.put(World::OA+16,World::X1);CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty()&&w.has("never two of one"));}
+    {World w=World::open();CHECK(w.stream());w.arrive();w.calls.clear();w.put(World::T+TerritoryScene,uint64_t(0x999000));                // a record of the game's own is left
+     CHECK(w.poll()==Progress::Waiting);CHECK(w.order()=="L"&&!w.state.recordSet&&w.state.listed);CHECK(w.get<uint64_t>(World::T+TerritoryScene)==0x999000);
+     w.bodyIn();CHECK(w.poll()==Progress::Complete);w.calls.clear();CHECK(w.giveBack());CHECK(w.order()=="Uru");CHECK(w.get<uint64_t>(World::T+TerritoryScene)==0x999000);}
+    {World w=World::open();CHECK(w.stream());w.arrive();w.calls.clear();w.put(World::HANDLE,uint64_t(World::SE+0x800));                   // the link changed under the mod
+     CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty()&&w.has("calls nothing"));CHECK(w.giveBack());CHECK(w.calls.empty()&&!w.state.active);}
+    {World w=World::open();CHECK(w.stream());w.arrive();w.calls.clear();w.put(World::B+CatcherSlot,uint64_t(0));CHECK(w.poll()==Progress::Waiting);CHECK(w.calls.empty()&&!w.state.listed);}
+    // give-back refusals and leftovers
+    auto ready=[]{World w=World::open();CHECK(w.stream());w.arrive();CHECK(w.poll()==Progress::Waiting);w.bodyIn();CHECK(w.poll()==Progress::Complete);w.calls.clear();return w;};
+    {World w=ready();Gate g{true,true,true};g.farFight=true;const auto before=w.memory;CHECK(!w.giveBack(g));CHECK(w.calls.empty()&&w.state.active&&w.memory==before);}
+    {World w=ready();Gate g{true,true,true};g.kept=[](uint64_t t){return t==World::T;};const auto before=w.memory;CHECK(!w.giveBack(g));CHECK(w.calls.empty()&&w.state.active&&w.memory==before);CHECK(w.has("catcherfar_drop 1 first"));
+     g.kept=[](uint64_t){return false;};CHECK(w.giveBack(g));CHECK(w.order()=="Ukru");}
+    {World w=ready();w.put(World::T+TerritoryScene,uint64_t(0x999000));CHECK(w.giveBack());CHECK(w.order()=="Uru");CHECK(w.get<uint64_t>(World::T+TerritoryScene)==0x999000);}   // another's record is left
+    {World w=ready();w.put(World::CM+TerritoryCount,int32_t(0));CHECK(w.giveBack());CHECK(w.order()=="kru");}                                                         // another world's manager
+    {World w=ready();w.put(World::B+StreamUnlinkFn,uint8_t(0x90));const auto before=w.memory;CHECK(!w.giveBack());CHECK(w.calls.empty()&&w.state.active&&w.memory==before);}
+    {World w=ready();Gate g{true,true,true};g.thread=false;CHECK(!w.giveBack(g));CHECK(w.calls.empty()&&w.state.active);}
+    std::cout<<"arena load: fake-world scene tree probe, both loads, progress and give-back passed\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

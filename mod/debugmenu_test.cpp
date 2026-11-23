@@ -141,8 +141,10 @@ void panelChecks(){
         p.run("bosses.arenaplanwhale",{},57);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("arenaplan whale run42\n"));
         p.run("bosses.arenascenetitan",{},58);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("arenascene titan run42\n"));
         p.run("bosses.arenascenewhale",{},59);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("arenascene whale run42\n"));
-        p.run("bosses.arenaloadtitan",{0},60);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("arenaload titan 0 run42\n"));
-        p.run("bosses.arenaloadwhale",{2},61);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("arenaload whale 2 run42\n"));
+        p.run("bosses.arenaloadtitan",{},60);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("arenaload titan run42\n"));
+        p.run("bosses.arenaloadwhale",{},61);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("arenaload whale run42\n"));
+        p.run("bosses.arenaloadtitanscene",{0},64);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("arenaload titan scene 0 run42\n"));
+        p.run("bosses.arenaloadwhalescene",{2},65);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("arenaload whale scene 2 run42\n"));
         p.run("bosses.arenaloaded",{},62);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("arenaloaded run42\n"));
         p.run("bosses.arenaunload",{},63);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("arenaunload run42\n"));
 
