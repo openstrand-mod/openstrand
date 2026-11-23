@@ -198,6 +198,9 @@ std::vector<Category> catalogue(const Facts& f){
         cmd("enemies.gazerbody","Kill the nearest gazer with a body",cargo,"gazer",{},words("2")),
         cmd("enemies.voidouts","Log the voidout craters",cargo,"voidout",{},words("0")),
         cmd("enemies.voidout","A voidout crater 70 m ahead (N metres)",cargo,"voidout",{num("metres",10,300,60,10)}),
+        cmd("enemies.humaninv","Log loaded human bosses, warriors and mission gates",cargo,"humaninv"),
+        cmd("enemies.warriorat","Battle warriors at X Y Z (loaded resource required; UNVERIFIED)",cargo,"warriorat",{num("warriors",1,8,1),at("x",0),at("y",1),at("z",2)}),
+        cmd("enemies.warriorrelease","Remove warriors made here",cargo,"warriorrelease"),
         cmd("enemies.mulereinforce","MULE reinforcements: N new MULEs (the game's call)",cargo,"mulereinforce",{num("MULEs",1,8,2)}),
         cmd("enemies.mulereinforcehere","MULE reinforcements: N new MULEs, M m east of me",cargo,"mulereinforce",{num("MULEs",1,8,2),num("east",0,500,40,10)},
             [](const std::vector<int64_t>& v,const Context& k)->std::string{
