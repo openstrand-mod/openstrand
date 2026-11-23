@@ -660,15 +660,25 @@ void Runner::breach(unsigned r,const std::string& why,uint64_t ms,Out& out){
     case On::Fail:failedRule_=uint16_t(r);end(State::Failed,why,ms,out);break;}
 }
 void Runner::running(const Sample& s,Out& out){
-    // The arena (the temporary fallback): the private room, the replay, the fight, back.
+    // The arena (the temporary fallback): the private room, the replay, the fight, back, within ArenaMaxMs of the trap and
+    // ArenaBackMetres of where it fired.
+    auto away=[&]{
+#ifndef MUTANT_JOB_ARENA_BOUND
+        if(route::ground(arena_.from,s.at)>ArenaBackMetres){end(State::Failed,"back from the arena far from where it began",s.ms,out);return true;}
+#endif
+        return false;};
     if(state_==State::Suspended){
         const bool room=s.flagsKnown&&(s.flags&FlagPrivateRoom),fight=s.flagsKnown&&(s.flags&FlagBossBattle);
+#ifndef MUTANT_JOB_ARENA_BOUND
+        if(s.ms>arena_.since+ArenaMaxMs){end(State::Failed,"the arena took too long",s.ms,out);return;}
+#endif
         if(trust_){   // the server's replay: the track's suspended points are the trip; a boss beaten is taken as said
-            if(!s.suspended){arena_.beaten=true;beaten_.insert(arena_.trigger);arena_={};state_=State::Running;prev_=s;speedFrom_=s;footFrom_=s;keep(s,true);}
+            if(!s.suspended){if(away())return;arena_.beaten=true;beaten_.insert(arena_.trigger);arena_={};state_=State::Running;prev_=s;speedFrom_=s;footFrom_=s;keep(s,true);}
             else{keep(s);return;}
         }else{
             if(arena_.step==1&&room){arena_.step=2;Dispatch d;d.trigger=arena_.trigger;d.action.kind=ActionKind::Arena;d.action.replay=arena_.code;d.step=1;out.actions.push_back(d);}
             else if(arena_.step==1&&s.ms>arena_.askedAt+ArenaRoomMs){
+                if(away())return;
                 out.notes.push_back({"The private room never opened: the trap did not start.",true});arena_={};state_=State::Running;prev_=s;speedFrom_=s;footFrom_=s;}
             if(arena_.step==2&&fight)arena_.step=3;
             if(arena_.step>=2&&s.flagsKnown&&(s.flags&FlagAfterBeat)&&!arena_.beaten){arena_.beaten=true;beaten_.insert(arena_.trigger);out.notes.push_back({"Boss beaten.",false});}
@@ -677,6 +687,7 @@ void Runner::running(const Sample& s,Out& out){
             // the world again with no fight, no room and no boss result.
             if(arena_.beaten&&(!s.inWorld||room))arena_.left=true;
             if(arena_.beaten&&arena_.left&&s.inWorld&&s.flagsKnown&&!room&&!fight&&!(s.flags&FlagAfterBeat)){
+                if(away())return;
                 out.notes.push_back({"Back from the fight: "+job_.name+" goes on.",false});
                 arena_={};state_=State::Running;
                 for(unsigned r=0;r<job_.restrictions.size();++r)if(job_.restrictions[r].rule==Rule::Corridor){episode_[r]=0;broken_[r]=false;}   // the grace again from here
@@ -690,8 +701,18 @@ void Runner::running(const Sample& s,Out& out){
 #endif
             }
         }
-    }else if(s.suspended&&trust_){   // replay: a trip the replay did not see begin (a trap fired by another member)
-        state_=State::Suspended;arena_.step=1;keep(s,true);return;}
+    }else if(s.suspended&&trust_){
+        // The replay: a trip begins only where this run's own arena trap fired, armed by the replay already or firing on
+        // this very point (the game keeps the trigger's sample as the trip's first point; the replay's triggers run at
+        // 10 Hz and may not have looked at it). Anything else is a track that skipped part of the course.
+#ifndef MUTANT_JOB_ARENA_TRUST
+        if(!arena_.step){Sample here=s;here.suspended=false;here.inWorld=true;triggerAt_=0;running(here,out);if(state_!=State::Running)return;}
+        if(!arena_.step){end(State::Failed,"suspended where no arena trap fired",s.ms,out);return;}
+#endif
+        state_=State::Suspended;arena_.from=s.at;arena_.since=s.ms;keep(s,true);return;}
+    // The replay: an armed trap the track never left the world for (the room never opened, or the replay fired it
+    // where the game did not) is dropped after ArenaRoomMs.
+    if(trust_&&arena_.step&&s.ms>arena_.askedAt+ArenaRoomMs)arena_={};
     // A boss trap's catcher (the open-world spawner): awaited, fighting, then gone with no game over: beaten.
     if(trap_.on&&state_==State::Running){
         if(trust_){beaten_.insert(trap_.trigger);trap_={};}
@@ -740,7 +761,7 @@ void Runner::running(const Sample& s,Out& out){
     if(job_.line){auto a=route::nearest(job_.line->decoded,s.at,progress_,progress_+route::Lookahead);
         if(a.distance<=job_.line->width/2.0&&a.along>progress_)progress_=a.along;}
     if(s.ms>=triggerAt_+TriggerEveryMs){triggerAt_=s.ms;triggers(s,out);}
-    if(state_!=State::Running)return;
+    if(state_!=State::Running||armedNow())return;
     objectives(s,out);
     if(state_==State::Running)keep(s);
 }
@@ -867,7 +888,7 @@ void Runner::triggers(const Sample& s,Out& out){
 #endif
         }else if(lastFired_[t]&&s.ms<lastFired_[t]+uint64_t(g.every)*1000)continue;
         fire(t,out);
-        if(state_!=State::Running)return;
+        if(state_!=State::Running||armedNow())return;
     }
 }
 void Runner::fire(unsigned t,Out& out){
@@ -883,9 +904,12 @@ void Runner::fire(unsigned t,Out& out){
             stage_=to;stageMs_=lastMs_;out.notes.push_back({"Stage "+std::to_string(stage_+1)+"/"+std::to_string(job_.stages.size())+".",false});break;}
         case ActionKind::Arena:
             if(arena_.step){out.notes.push_back({"A trap is already running.",true});break;}
-            arena_.step=1;arena_.trigger=t;arena_.code=a.replay;arena_.askedAt=lastMs_;arena_.beaten=false;state_=State::Suspended;
+            arena_.step=1;arena_.trigger=t;arena_.code=a.replay;arena_.askedAt=lastMs_;arena_.since=lastMs_;arena_.from=prev_?prev_->at:Point{};arena_.beaten=false;
+            out.actions.push_back({t,a,false,0});
+            if(trust_)break;   // the replay: armed; the track's suspended points are the trip (running())
+            state_=State::Suspended;
             if(prev_)keep(*prev_,true);
-            out.actions.push_back({t,a,false,0});break;
+            break;
         case ActionKind::BossTrap:
             if(catcherType(a.boss)&&!trap_.on){trap_.on=true;trap_.fighting=false;trap_.trigger=t;trap_.askedAt=lastMs_;}
             out.actions.push_back({t,a,false,0});break;
@@ -957,7 +981,9 @@ std::string Runner::objectiveLine(const Point& here) const {
 // ---- The track and its replay -----------------------------------------------------------------------------------------
 std::string encodeTrack(const Track& t,const Point& o){
     std::vector<TrackPoint> p=t.points;
-    while(p.size()>TrackPointsMax){std::vector<TrackPoint> q;for(size_t i=0;i<p.size();++i)if(i<2||i+1==p.size()||i%2==0)q.push_back(p[i]);if(q.size()==p.size())break;p=q;}
+    // Thinning keeps the first two points, the last, and both ends of an arena trip (the replay bounds a trip by them).
+    auto edge=[&](size_t i){return (i&&p[i].suspended!=p[i-1].suspended)||(i+1<p.size()&&p[i].suspended!=p[i+1].suspended);};
+    while(p.size()>TrackPointsMax){std::vector<TrackPoint> q;for(size_t i=0;i<p.size();++i)if(i<2||i+1==p.size()||i%2==0||edge(i))q.push_back(p[i]);if(q.size()==p.size())break;p=q;}
     std::vector<uint8_t> b;auto put=[&](uint64_t v,int n){for(int i=0;i<n;++i)b.push_back(uint8_t(v>>(8*i)));};
     put(t.digest32,4);put(std::min<uint64_t>(t.claimedMs,0xffffffffu),4);put(p.size(),2);
     const uint64_t base=p.empty()?0:p.front().ms;
@@ -995,7 +1021,11 @@ std::string verify(const Job& j,const Track& t,Mode m,bool together){
     if(m==Mode::Coop){
         if(r.state()!=State::Running&&r.state()!=State::Suspended)return "the replay does not start";
         const uint64_t span=t.points.back().ms-(together?t.points.front().ms:std::min<uint64_t>(t.points.back().ms,t.points[1].ms));
-        if(t.claimedMs>span+ClaimSlackMs)return "the claimed time "+route::clock(t.claimedMs)+" is longer than the track's "+route::clock(span);
+        if(t.claimedMs>span+r.penalty()+ClaimSlackMs)return "the claimed time "+route::clock(t.claimedMs)+" is longer than the track's "+route::clock(span);
+#ifndef MUTANT_JOB_COOP_SPAN
+        // Nor shorter: a member's time is the run's, from its start to his last point (the convoy's finish).
+        if(t.claimedMs+ClaimSlackMs<span)return "the claimed time "+route::clock(t.claimedMs)+" is shorter than the track's "+route::clock(span);
+#endif
         return {};}
     if(r.state()!=State::Finished)return "the replay does not finish";
     const uint64_t replay=r.result();

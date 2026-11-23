@@ -217,6 +217,26 @@ static void arena(){
     {Sample q;q.ms=l.ms+=100;q.at={5000,10,5000};q.flagsKnown=true;q.flags=FlagPrivateRoom;q.inWorld=false;l.r.feed(q,l.out);q.ms=l.ms+=100;q.flags=FlagGameOver;l.r.feed(q,l.out);}
     CHECK(l.r.state()==State::Failed&&l.r.reason()=="the boss won");
     Walk n(j,Mode::Race);n.at(0,0);n.to(20,0);n.to(100,0);n.to(150,0);for(int i=0;i<310;++i)n.at(150,0);CHECK(n.r.state()==State::Running&&n.said("never opened"));
+    // Back far from where the trap fired: the run fails (the server's replay holds a track to the same bound).
+    {Walk f(j,Mode::Race);f.at(0,0);f.to(20,0);f.to(100,0);f.to(150,0);CHECK(f.r.state()==State::Suspended);
+     auto step=[&](uint64_t fl,double x,bool world){Sample q;q.ms=f.ms+=100;q.at={x,10,0};q.flagsKnown=true;q.flags=fl;q.inWorld=world;q.vitals=Vitals::Ok;q.cases=3;f.r.feed(q,f.out);};
+     step(FlagPrivateRoom,5000,false);step(FlagPrivateRoom|FlagBossBattle,6000,true);step(FlagAfterBeat,6000,true);step(FlagPrivateRoom,5000,false);step(0,600,true);
+     CHECK(f.r.state()==State::Failed&&f.r.reason().find("far from where")!=std::string::npos);}
+    // The server's replay of the arena's track: the trip's points are taken where the trap fired and back near it; a
+    // track whose trip comes back far, or lasts past ArenaMaxMs, is refused.
+    {Track t{digest32(j),w.r.result(),w.r.track()};CHECK(verify(j,t,Mode::Race).empty());
+     size_t back=0;for(size_t i=1;i<t.points.size();++i)if(t.points[i-1].suspended&&!t.points[i].suspended){back=i;break;}
+     CHECK(back>0);
+     auto far=t;if(back)far.points[back].at.x+=400;CHECK(verify(j,far,Mode::Race).find("far from where")!=std::string::npos);
+     auto slow=t;if(back)for(size_t i=back;i<slow.points.size();++i)slow.points[i].ms+=ArenaMaxMs;slow.claimedMs+=ArenaMaxMs;
+     CHECK(verify(j,slow,Mode::Race).find("took too long")!=std::string::npos);}
+    // A track suspended where no arena trap fires (a job without one): the teleport it hid is not taken.
+    {Job k=must(example());std::vector<TrackPoint> pts;pts.push_back({0,{0,10,0}});uint64_t ms=1000;
+     for(double x=12;x<=120;x+=6){pts.push_back({ms,{x,10,0}});ms+=1000;}
+     pts.push_back({ms,{120,10,0},false,true});ms+=100;pts.push_back({ms,{120,10,0},false,true});ms+=100;
+     for(double x=170;x<=300;x+=6){pts.push_back({ms,{x,10,0}});ms+=1000;}
+     pts.push_back({ms,{300,10,0}});
+     Track t{digest32(k),ms-1000,pts};CHECK(verify(k,t,Mode::Race).find("no arena trap")!=std::string::npos);}
     // The glue could not post the first line (the fallback off): the run goes on at once.
     Walk g(j,Mode::Race);g.at(0,0);g.to(20,0);g.to(100,0);g.to(150,0);CHECK(g.r.state()==State::Suspended);g.r.arenaRefused(g.out.actions.back().trigger,g.out);CHECK(g.r.state()==State::Running);
 }
@@ -290,7 +310,8 @@ static void replay(){
      Track u{digest32(j),v.ms-1000-2000,v.r.track()};u.points.push_back({v.ms,{60,10,0},false,false});
      CHECK(verify(j,u,Mode::Coop).empty());
      auto w=u;w.claimedMs+=10000;CHECK(verify(j,w,Mode::Coop).find("longer than the track")!=std::string::npos);
-     w=u;w.points[5].vehicle=true;CHECK(verify(j,w,Mode::Coop).find("vehicle")!=std::string::npos);}
+     w=u;w.points[5].vehicle=true;CHECK(verify(j,w,Mode::Coop).find("vehicle")!=std::string::npos);
+     w=u;w.claimedMs=0;CHECK(verify(j,w,Mode::Coop).find("shorter than the track")!=std::string::npos);}   // two points and ms 0: refused
 }
 static void actions(){
     using namespace mod::jobaction;
@@ -368,6 +389,20 @@ static void traps(){
      for(double x=0;x<=150;x+=0.6)g.tick(sample(ms+=100,x),f,ms);
      g.takePosts();g.abandon("stopped",ms);auto p=texts(g.takePosts());CHECK(has(p,"catcherat_end 101")&&has(p,"mulerelease 0"));}
     {mod::jobrunner::Glue g(1);std::string why;Facts e=f;e.limit=Tier::Weather;CHECK(!g.load(trapJob(),"race",e,&why)&&why.find("tier")!=std::string::npos);}
+    // A convoy takes events only from its members: Bob's JobJoin at the countdown named it, Cy (the same convoy id in his
+    // events, no JobJoin) is not one, nor is Di whose JobJoin named another convoy.
+    {mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(example(),"coop",f,&why));uint64_t ms=1000;const uint32_t d=digest32(must(example()));
+     g.tick(sample(ms,0),f,ms);
+     mod::jobrunner::SignalIn go;go.source=2;go.kind=ds::broadcast::SignalKind::RaceGo;go.serial=d;g.signal(go,ms);
+     const uint32_t team=g.runner()->team();CHECK(team!=0&&g.runner()->state()==State::Held);
+     auto in=[&](uint64_t who,ds::broadcast::SignalKind k,uint64_t target){mod::jobrunner::SignalIn n;n.source=who;n.kind=k;n.serial=d;n.target=target;g.signal(n,ms);};
+     in(2,ds::broadcast::SignalKind::JobJoin,ds::broadcast::jobTarget(team,1,3,0));in(4,ds::broadcast::SignalKind::JobJoin,ds::broadcast::jobTarget(team^1,1,3,0));
+     for(int i=0;i<60;++i)g.tick(sample(ms+=100,0),f,ms);CHECK(g.runner()->state()==State::Running);
+     in(2,ds::broadcast::SignalKind::JobEvent,ds::broadcast::jobTarget(team,uint8_t(EventKind::Started),0,1));
+     in(3,ds::broadcast::SignalKind::JobEvent,ds::broadcast::jobTarget(team,uint8_t(EventKind::Started),0,1));
+     in(4,ds::broadcast::SignalKind::JobEvent,ds::broadcast::jobTarget(team,uint8_t(EventKind::Started),0,1));
+     g.tick(sample(ms+=100,0),f,ms);
+     const auto& m=g.runner()->convoy().members();CHECK(m.size()==2&&m.count(1)&&m.count(2)&&!m.count(3)&&!m.count(4));}
 }
 
 // The server's side (jobclient.h): its policy over the config; one run's reports (the start with the convoy id, events at

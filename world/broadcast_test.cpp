@@ -682,23 +682,35 @@ static void raceRelay(){
     auto raw=signalRaw(1,bc::SignalKind::RaceStart,1,0,{0,0,0});raw[16]=113;bc::Message m;CHECK(bc::parse(raw.data(),raw.size(),m)==bc::Error::Range);
 }
 
-// Jobs (../docs/reference/features/jobs.md, "Interfaces as built"): Ann's JobEvent for convoy 77 reaches Bob (near, shown her) and Di
-// (3 km away, his last JobEvent named convoy 77 of the same job), not Cy (near, not shown her) nor Ed (far, another
-// convoy); her JobJoin reaches Bob only. After Di's JobLeave her events stop reaching him. Job signals have their own
-// rate: a second one within JobEveryMs is refused, a ping beside it is not.
+// Jobs (../docs/reference/features/jobs.md, "Interfaces as built"): a convoy is joined only by a JobJoin naming it (at the
+// countdown), in the group of a member near. Ann, Bob and Di join convoy 77 at the start; Di then goes 3 km away. Ann's
+// JobEvent reaches Bob (near, shown her) and Di (a member, far), not Cy (near, not shown her), nor Ed (who joined convoy
+// 77 of the same job from 3 km: his own group), nor Gus (far, who only named 77 in a JobEvent); neither Ed's nor Gus's
+// events reach the convoy. Her JobJoin reaches Bob only. After Di's JobLeave her events stop reaching him. Job signals
+// have their own rate: a second one within JobEveryMs is refused, a ping beside it is not.
 static void jobRelay(){
     Sim s;
     auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{10,0,0});auto& c=s.add(3,"Cy",{20,0,0},buildOf(1),ds::GameBuild,bc::Show::Nobody);
-    auto& d=s.add(4,"Di",{3000,0,0});auto& e=s.add(5,"Ed",{0,0,3000});
-    s.run(1000);CHECK(s.relay->shows(2,1)&&!s.relay->shows(3,1)&&!s.relay->areNear(4,1));
+    auto& d=s.add(4,"Di",{30,0,0});auto& e=s.add(5,"Ed",{0,0,3000});auto& g=s.add(6,"Gus",{3000,0,3000});
+    d.pose=circle({30,0,0});
+    s.run(1000);CHECK(s.relay->shows(2,1)&&!s.relay->shows(3,1)&&s.relay->areNear(4,1)&&!s.relay->areNear(5,1));
     const uint32_t job=0xabcd1234u;
-    CHECK(d.client->signal(bc::SignalKind::JobEvent,job,bc::jobTarget(77,1,0,1),{3000,0,0},d.clock(s.now)));
-    CHECK(e.client->signal(bc::SignalKind::JobEvent,job,bc::jobTarget(78,1,0,1),{0,0,3000},e.clock(s.now)));s.step(10);
-    s.clear();for(auto* p:{&a,&b,&c,&d,&e})p->client->takeSignals();
+    CHECK(a.client->signal(bc::SignalKind::JobJoin,job,bc::jobTarget(77,1,3,0),{1,0,0},a.clock(s.now)));
+    CHECK(b.client->signal(bc::SignalKind::JobJoin,job,bc::jobTarget(77,1,3,0),{10,0,0},b.clock(s.now)));
+    CHECK(d.client->signal(bc::SignalKind::JobJoin,job,bc::jobTarget(77,1,3,0),{30,0,0},d.clock(s.now)));
+    CHECK(e.client->signal(bc::SignalKind::JobJoin,job,bc::jobTarget(77,1,3,0),{0,0,3000},e.clock(s.now)));
+    CHECK(g.client->signal(bc::SignalKind::JobEvent,job,bc::jobTarget(77,1,0,1),{3000,0,3000},g.clock(s.now)));s.step(10);
+    d.pose=circle({3000,0,0});s.run(1500);CHECK(!s.relay->areNear(4,1));
+    s.clear();for(auto* p:{&a,&b,&c,&d,&e,&g})p->client->takeSignals();
     auto got=[&](Sim::Peer& p){return p.count(bc::Type::Signalled);};
+    const auto before=s.relay->stats().jobSignals;
     CHECK(a.client->signal(bc::SignalKind::JobEvent,job,bc::jobTarget(77,2,3,1),{1,0,0},a.clock(s.now)));s.step(10);
-    CHECK(got(b)==1&&got(d)==1&&got(c)==0&&got(e)==0&&got(a)==0&&s.relay->stats().jobSignals==3);
+    CHECK(got(b)==1&&got(d)==1&&got(c)==0&&got(e)==0&&got(g)==0&&got(a)==0&&s.relay->stats().jobSignals==before+1);
     {auto n=d.client->takeSignals();CHECK(n.size()==1&&n[0].source==1&&n[0].kind==bc::SignalKind::JobEvent&&bc::jobTeam(n[0].target)==77&&bc::jobArg(n[0].target)==3);}
+    // Naming the convoy is not joining it: Ed's (another group) and Gus's (no JobJoin) events reach nobody of it.
+    CHECK(e.client->signal(bc::SignalKind::JobEvent,job,bc::jobTarget(77,2,9,1),{0,0,3000},e.clock(s.now)));
+    CHECK(g.client->signal(bc::SignalKind::JobEvent,job,bc::jobTarget(77,2,9,2),{3000,0,3000},g.clock(s.now)));s.step(10);
+    CHECK(got(a)==0&&got(b)==1&&got(d)==1);
     auto refused=s.relay->stats().signalsRefused;
     s.raw(a.address,signalRaw(1,bc::SignalKind::JobEvent,job,bc::jobTarget(77,2,4,2),{1,0,0}));s.step(10);   // within JobEveryMs
     CHECK(s.relay->stats().signalsRefused==refused+1&&got(b)==1);
@@ -706,11 +718,11 @@ static void jobRelay(){
     s.step(300);CHECK(a.client->signal(bc::SignalKind::JobJoin,job,bc::jobTarget(77,1,2,0),{1,0,0},a.clock(s.now)));s.step(10);
     CHECK(got(b)==3&&got(d)==1);
     s.step(300);CHECK(d.client->signal(bc::SignalKind::JobLeave,job,bc::jobTarget(77,1,0,0),{3000,0,0},d.clock(s.now)));s.step(10);
-    CHECK(got(a)==1);   // his leave reaches his convoy
+    CHECK(got(a)==1&&got(b)==4);   // his leave reaches his convoy
     s.step(300);CHECK(a.client->signal(bc::SignalKind::JobEvent,job,bc::jobTarget(77,2,5,3),{1,0,0},a.clock(s.now)));s.step(10);
-    CHECK(got(b)==4&&got(d)==1);
+    CHECK(got(b)==5&&got(d)==1);
     s.step(300);s.raw(a.address,signalRaw(1,bc::SignalKind::JobEvent,job,bc::jobTarget(77,2,6,4),{900,0,0}));s.step(10);   // far from where she is
-    CHECK(got(b)==4);
+    CHECK(got(b)==5);
 }
 
 int main(){

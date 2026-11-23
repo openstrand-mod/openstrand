@@ -260,7 +260,9 @@ private:
         bool steered=false; uint64_t steerAt=0;   // when his last STEER was taken
         uint64_t raceAt=0;            // when his last start together was taken (RaceStart; at most one every RaceEveryMs)
         std::deque<uint64_t> jobs;   // when his job signals were taken (the last minute; their own rate)
-        uint32_t jobTeam=0,jobDigest=0;   // the convoy and job his last JobJoin or JobEvent named (0: none; JobLeave ends it)
+        // The convoy he is a member of: the convoy and job his last JobJoin naming one (at the countdown) named, and the
+        // group (the id of its first member near him) whose events reach him and his reach them; 0 none, JobLeave ends it.
+        uint32_t jobTeam=0,jobDigest=0;uint64_t jobGroup=0;
     };
     // How much of a source a receiver at some distance is sent (squared metres).
     struct Reach {double full2=0,animation2=0;uint32_t intervalMs=0;};

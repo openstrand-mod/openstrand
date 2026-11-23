@@ -317,12 +317,12 @@ std::string World::jobAccount(const std::string& token,bool publishing,int64_t n
 std::string World::jobPlayerName(const std::string& account){
     std::lock_guard<std::mutex> g(lock_);return playerFor(account,"jobs").name;
 }
-void World::jobReward(const std::string& account,const std::string& run,int64_t now){
-    std::lock_guard<std::mutex> g(lock_);auto p=players_.find(account);if(p==players_.end()||p->second.banned)return;
-    if(!p->second.stats.once("job:"+run,1))return;
+bool World::jobReward(const std::string& account,const std::string& once,const std::string& run,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);auto p=players_.find(account);if(p==players_.end()||p->second.banned)return false;
+    if(!p->second.stats.once(once,1))return false;
     Like l;l.to=p->second.id;l.from=p->second.id;l.object=run;l.type="job";l.time=now;l.autoPoints=1;
     if(likes_.size()>=MaxLikes)likes_.erase(likes_.begin());
-    likes_.push_back(l);p->second.stats.add(stats::LikesReceived,1);dirty_=true;
+    likes_.push_back(l);p->second.stats.add(stats::LikesReceived,1);dirty_=true;return true;
 }
 Reply World::noticeTokenRefused(){return refuse(403,"notice-token","the notice token is unknown or expired: start the game from the launcher again");}
 const World::Player* World::chatPlayer(const std::string& token,int64_t now){

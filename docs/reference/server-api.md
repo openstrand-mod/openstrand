@@ -645,9 +645,9 @@ All require `X-Coop-Token`:
 
 Jobs ([jobs.md](features/jobs.md)): pieces of play anyone can start, run alone, as a convoy (a team, `coop` in the
 format) or as a race. The server (`world/jobs.h`, `world/jobs.cpp`, saved in the world file as `"jobs"`) keeps every
-published version (at most 20 a job, 500 jobs a world, 50 a player), boards by **rules digest** (renaming a job keeps
-its board, moving a checkpoint starts a new one), likes, the runs (the last 1000 that ended) and their events and
-tracks. It reads a job only through the mod's own core (`mod/jobs.h`: the parser, the canonical form, the digest, the
+published version (at most 20 a job; 500 jobs a world, removed ones included; 50 live jobs a player), boards by **rules
+digest** (renaming a job keeps its board, moving a checkpoint starts a new one), likes, the runs (the last 1000 that
+ended) and their events and tracks. It reads a job only through the mod's own core (`mod/jobs.h`: the parser, the canonical form, the digest, the
 `DSJ1-` paste string, the `DJT1-` track and the `Runner` that replays it), so a game and the server never disagree on
 what a job says. A route challenge's `DSR1-` line publishes as a one-stage job; the challenges stay as they are. Policy:
 `jobs`, `job_actions`, `job_saves`, `job_fallback`, `job_board` ([server rules](../hosting/server-rules.md)).
@@ -660,8 +660,8 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
 | `GET job?id=&version=` | anyone (a removed job: its author, its runners, the owner) | `job`, `digest`, `paste`, `tier`, `traps` |
 | `POST job-token {"player","publish"}` | signed under keys | a **job token** ([below](#job-call-fields)) |
 | `POST job-publish {"player"?,"job"}` | job token with `publish`, or a signed call | a new job or version ([below](#job-call-fields)) |
-| `POST job-remove {"player"?,"id"}` | its author, or the owner signed | hidden from the list; boards and runs stay readable to their players |
-| `POST job-like {"player"?,"id"}` | token or signed | one like a player and job |
+| `POST job-remove {"player"?,"id"}` | its author, or the owner (signed or with his job token) | hidden from the list; boards and runs stay readable to their players |
+| `POST job-like {"player"?,"id"}` | token or signed | one like a player and job, at most 500 a job |
 | `POST job-run-start {"id","version","digest","mode","team"}` | token or signed | `run`, `server_ms` ([below](#job-call-fields)) |
 | `POST job-run-event {"run","events"}` | the run's player | the run's events; answers the server's `stamps` |
 | `POST job-run-result {"run","outcome","ms","events","track"}` | the run's player, once | `verdict`, `place`, `likes`, a convoy's members |
@@ -676,27 +676,44 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
 - **`job-token`:** runs and likes for that player, publishing too when `publish` is true (opt-in); the notice token's
   lifetimes; never accepted for anything else. The game sends it as the header `X-Coop-Job-Token`.
   The launcher requests publishing scope only with its [job publishing opt-in](launcher.md#job-publishing-opt-in).
-- **`job-publish`:** a JSON document, a `DSR1-` line or a `DSJ1-` string; the server sets `id`, `version` and `author`;
-  a job with the id of one of the player's own is its next version; one a minute; refused above `job_actions`, with a
-  save-changing action while `job_saves` is off, with `arena` while `job_fallback` is off.
+- **`job-publish`:** a JSON document, a `DSR1-` line or a `DSJ1-` string; the server sets `id`, `version` and `author`
+  (the player's name with only printable ASCII kept, no space at either end, at most 24 characters; `Porter` when
+  nothing is left); a job with the id of one of the player's own is its next version; one a minute; refused above
+  `job_actions`, with a save-changing action while `job_saves` is off, with `arena` while `job_fallback` is off.
+- **`job-remove`:** a job the owner removed stays removed: its author's next version is refused (403). A job its
+  author removed is shown again by his next version. Removed jobs do not count against the 500 and 50 limits; when
+  the world holds 500 jobs, a new one purges the oldest removed job with its runs and boards.
 - **`job-run-start`:** `team` is the convoy id of a start together (`Runner::teamId`, 0 alone); members of one convoy
-  join within 10 s and share the first one's server start; one open run a player.
+  join within 10 s and share the first one's server start; one start every 5 s a player (429); a new start ends the
+  player's open run as `abandoned`.
 - **`job-run-event`:** events `{"seq","kind","arg","ms"}` (kinds `started`, `checkpoint`, `stage`, `trigger`,
   `delivered`, `objective`, `breach`, `area_in`, `area_out`, `finished`, `failed`; `arg` as the convoy's JobEvent
   carries it); one call a second, the sequence rising, no `ms` ahead of the server's clock.
 - **`job-run-result`:** `finished`, `failed` or `abandoned`; a finished run carries its `DJT1-` track and is refereed.
+  A refusal of the result's events (403) ends the run as a referee's refusal does. Only a finished run the referee
+  took keeps its track (in the encoder's spelling); a failed, abandoned or refused one keeps none.
 
 **The referee** (a finished run): (1) the track is replayed through the mod's `Runner` (`mod::jobs::verify`: the
 checkpoints, the corridor with its grace, the speeds, the stages, the time limit and the rules a track shows) and the
-claimed time must match it within 3 s; a suspended stretch is refused unless the job uses the allowed fallback;
-(2) the server's clock: the result may not arrive sooner than the line's length at 60 m/s after the start, nor carry a
-track longer than the time since; a convoy needs `team.min` members started together; (3) under identity `keys` the
-relay's place of the runner (once a second, by the relay id of his key) must lie within 30 m of the track's place at
-the same server time for 90 % of the samples. All three: `verified`; no relay places (identity `none`, or not on the
+claimed time must match it within 3 s (a convoy member's track does not finish alone: his claimed time must be its
+span from the start within 3 s, penalties added); a suspended stretch is refused unless the job uses the allowed
+fallback, and taken only where one of the job's `arena` triggers fires, ending within 30 min and 250 m (on the ground)
+of where it began; (2) the server's clock: the result may not arrive sooner than the line's length at 60 m/s after
+the start, nor carry a track longer than the time since, nor claim a time shorter than the line's length at 60 m/s; a
+convoy needs `team.min` players started together; (3) under identity `keys` the relay's place of the runner (once a
+second, by the relay id of his key) must lie within 30 m of the track's place at the same server time for 90 % of the
+samples, over the whole track (to the finish for a race, to the last point for a convoy member). All three: `verified`; no relay places (identity `none`, or not on the
 relay): `track-only`. A race started together then ranks by the server's own finish stamp from the common start (its
 penalties added); a free start keeps the replayed time. A refusal is 403 with the reason and **ends the run** (kept in
 the player's runs, never on a board). A public server's race boards rank only `verified` runs; a friends server shows
-every run. Convoy finishers each get the board place and one like (saved in the game's like history, once a run).
+every run. Convoy finishers each get the board place and one like (saved in the game's like history), at most one every
+10 min a player and once a player and job version; the convoy's names list each player once, at most 32.
+
+What the world file keeps of jobs is bounded so that it stays far below the 512 MB the server reads: a run's first
+128 events (the rest are checked, not kept), board rows without events, track or stamps and at most 5000 of them on all
+boards together (the oldest row goes first), and the documents' text and signatures at most 32 MB a server and 2 MB an
+author (403 above). A damaged entry, run, board row or publish time in the world file is skipped, and the server logs
+how many, instead of refusing to start; names, convoys, events and likes past these limits are trimmed.
 
 The replay allows 0.5 m for half-metre track rounding when entering zones. A free start uses the opposite
 tolerance when leaving the start zone so the first running sample still counts if it rounds onto the boundary.
@@ -704,7 +721,7 @@ Free starts report `team: 0`; a relay convoy id alone does not indicate a countd
 
 Not stopped: a modified game that tells the relay plausible places while doing something else. Jobs are not carried
 over an OpenStrand link. The dashboard lists the jobs with their geometry (read only). Tests: `world/jobs_test.cpp`
-(the store, tokens, policy, runs, clocks, relay, boards, limits, persistence; 30 mutants in `test_mutants.py`) and
+(the store, tokens, policy, runs, clocks, relay, boards, limits, persistence; 48 mutants in `test_mutants.py`) and
 `world/test_jobs.py` (the real server over HTTP, with the digest and the track encoded in Python).
 
 ## Identity keys and request signing
