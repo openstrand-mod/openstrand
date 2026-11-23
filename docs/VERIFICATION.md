@@ -984,14 +984,19 @@ exports.
 
 ### Arena scene load
 
-2026-11-24, game-free: `arenascene` reads the scene manager, the arena's scene with its ancestors and streaming links,
-the mission's large scene and the catcher territory from fake memory and writes nothing. `arenaload` asks the fake
-game for the scene (the mission's activation fact, then the forced state) only after every check, `arenaloaded`
-names each missing piece and reports complete only with all of them, and `arenaunload` gives back exactly what was
-set. All 22 protection mutants fail their oracle; the debug-menu suite passes with the six new entries; the mod DLL
-and both proxy DLLs cross-build. No game was run: whether a boss arena's scene is registered in the open world's
-scene tree is unknown. The [research reference](../mod/game_offsets.md#arena-scenes-the-scene-tree-and-loading-one-where-the-player-is)
-has what was read in the executable and the live sequence that decides it.
+2026-11-24, game-free: `arenascene` reads the scene manager, the arena's scene with its ancestors, children and
+streaming links, the mission's large scene and the catcher territory from fake memory and writes nothing.
+`arenaload` by Location links and requests the mod's own streaming reference only after every check and unlinks a
+link that is not the arena's; `arenaloaded` sets the record and lists the territory once the fake collection holds
+it and reports complete only with the body data; `arenaunload` gives back exactly what was set, in order. The scene
+route (`arenaload .. scene`) keeps its checks. All 37 protection mutants fail their oracle; the debug-menu suite
+passes with the eight entries; the mod DLL and both proxy DLLs cross-build.
+
+2026-11-24, live, read only: `arenascene` in the open world and inside the titan and whale replays. The open world
+registers neither arena scene nor the missions' large scenes; each replay runs in an area of its own and links the
+arena's objects by a level-data Location. No load command has run in a game. The
+[research reference](../mod/game_offsets.md#arena-scenes-the-scene-tree-and-loading-one-where-the-player-is) has the
+readings, what was read in the executable and the live sequence.
 
 <a id="open-checks"></a>
 ### Open checks (moved from STATUS.md "Not done", 2026-11-23)

@@ -16,6 +16,11 @@ const Pin ForcePin{ForceFn,{0x48,0x85,0xc9,0x74,0x0b,0x88,0x91,0x30,0x03,0x00,0x
 const Pin ReevaluatePin{Reevaluate,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x50,0x48}};
 const Pin LargePin{ActivateLarge,{0x40,0x53,0x57,0x41,0x56,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x10,0xa0,0xb9,0x01}};
 const Pin FreePin{ActivateFree,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x48,0x83,0xec,0x50,0x48,0x8b,0x05,0xcd}};
+const Pin LinkPin{StreamLinkFn,{0x48,0x89,0x5c,0x24,0x20,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57}};
+const Pin AskPin{StreamAskFn,{0x48,0x8b,0x02,0x4c,0x8b,0x08,0x4d,0x85,0xc9,0x74,0x20,0x49,0x83,0x79,0x10,0x00}};
+const Pin RequestPin{StreamRequestFn,{0x40,0x55,0x56,0x57,0x41,0x56,0x48,0x83,0xec,0x58,0x48,0x8b,0x05,0x9f,0x1e,0x18}};
+const Pin ReleasePin{StreamReleaseFn,{0x40,0x56,0x41,0x54,0x48,0x81,0xec,0x88,0x00,0x00,0x00,0x80,0xb9,0x99,0x00,0x00}};
+const Pin UnlinkPin{StreamUnlinkFn,{0x40,0x56,0x57,0x48,0x83,0xec,0x28,0x80,0xb9,0x99,0x00,0x00,0x00,0x00,0x48,0x8b}};
 bool pinned(const discovery::Sampler& s,const Pin& p){
 #ifdef MUTANT_ARENALOAD_PIN
     (void)s;(void)p;return true;
@@ -216,7 +221,57 @@ bool present(const discovery::Sampler& s,const State& state,Row& L){
 #endif
     return row(s,state.large,L);
 }
+// The streaming manager, only when it is the pinned class with the three slots and prologues the mod calls and is not
+// shutting down. 0 with the reason otherwise.
+uint64_t streamManager(const discovery::Sampler& s,std::string& why){
+    uint64_t M=0,vt=0,link=0,unlink=0,ask=0;uint8_t down=1;
+    if(!rd(s,s.base+StreamSlot,M)||!M){why="no streaming manager";return 0;}
+#ifndef MUTANT_ARENALOAD_STREAMCLASS
+    if(!rd(s,M,vt)||vt!=s.base+StreamClass||!rd(s,vt+0x10,link)||link!=s.base+StreamLinkFn||!rd(s,vt+0x20,unlink)||unlink!=s.base+StreamUnlinkFn||
+       !rd(s,vt+0x38,ask)||ask!=s.base+StreamAskFn){why="the streaming manager is not the pinned class with its link, unlink and request slots";return 0;}
+#else
+    (void)vt;(void)link;(void)unlink;(void)ask;
+#endif
+    if(!pinned(s,LinkPin)||!pinned(s,AskPin)||!pinned(s,RequestPin)||!pinned(s,ReleasePin)||!pinned(s,UnlinkPin)){
+        why="the streaming manager's 0x1de3f30 / 0x1ddf0f0 / 0x1ddf180 / 0x1de6240 / 0x1de6930 differ from the pinned image";return 0;}
+#ifndef MUTANT_ARENALOAD_STREAMDOWN
+    if(!rd(s,M+StreamDown,down)||down){why="the streaming manager is shutting down (+0x99)";return 0;}
+#else
+    (void)down;
+#endif
+    return M;
 }
+bool streamApi(const Api& a){return a.storage&&a.link&&a.request&&a.unlink&&a.place&&a.poke&&a.list&&a.unlist;}
+// The mod's reference as it reads now.
+struct Mine {bool readable=false;uint64_t handle=0,entry=0,word=0,object=0;uint8_t flags=0;Uuid target{};};
+Mine mine(const discovery::Sampler& s,uint64_t ref){
+    Mine m;if(!ref||!rd(s,ref,m.handle)||!m.handle||!rd(s,m.handle,m.entry)||!rd(s,m.handle+8,m.word))return m;
+    m.flags=uint8_t(m.word>>52);m.readable=true;
+    if(m.entry&&(!rd(s,m.entry+EntryUuid,m.target)||!rd(s,m.entry+EntryObject,m.object)))m.readable=false;
+    return m;
+}
+bool objects(const discovery::Sampler& s,uint64_t collection,std::vector<uint64_t>& out){
+    int32_t n=0;uint64_t array=0;out.clear();
+    if(!rd(s,collection+CollectionCount,n)||n<0||n>8192||!rd(s,collection+CollectionArray,array)||(n&&!array))return false;
+    out.resize(size_t(n));return !n||s.readStrict(array,out.data(),8*size_t(n));
+}
+int index(const discovery::Sampler& s,uint64_t collection,uint64_t object){
+    std::vector<uint64_t> all;if(!collection||!objects(s,collection,all))return -1;
+    for(size_t i=0;i<all.size();++i)if(all[i]==object)return int(i);
+    return -1;
+}
+// Where one of the arena's objects lives: which of a scene's collections lists it.
+std::string where(const discovery::Sampler& s,uint64_t scene,uint64_t object){
+    uint64_t own=0,fixed=0;rd(s,scene+0x80,own);rd(s,scene+0x140,fixed);const Link l=link(s,scene+SceneObjects);
+    if(int i=index(s,own,object);i>=0)return "in the scene's collection (+0x80 "+hex(own)+", index "+std::to_string(i)+")";
+    if(int i=index(s,fixed,object);i>=0)return "in the scene's non-streaming collection (+0x140 "+hex(fixed)+", index "+std::to_string(i)+")";
+    if(int i=l.readable?index(s,l.object,object):-1;i>=0)return "in the linked objects collection ("+hex(l.object)+", index "+std::to_string(i)+")";
+    return "in none of the scene's collections (+0x80 "+hex(own)+", +0x140 "+hex(fixed)+")";
+}
+}
+const char* objectsLocation(Boss b){return b==Boss::Titan?"levels/worlds/_l400_area04/leveldata/gl_ld/gl_ld_mission/00610/enemy/scenes/scn_00610_titan_resource"
+                                                         :"levels/worlds/_l100_area01/leveldata/gl_ld/gl_ld_mission/00640/enemy/scenes/scn_00640_bt_catcher_objects";}
+Uuid objectsUuid(Boss b){return uuid(b==Boss::Titan?"7d6fe06cd3b14947a8323d3cd9601fd5":"6569475c572d451f8d696a35d4f178b3");}
 Uuid sceneUuid(Boss b){return uuid(b==Boss::Titan?"417f324c37f141738f46ec77921743d7":"20c856a9f6eb4f9686f2030869ef3a28");}
 Uuid territoryUuid(Boss b){return uuid(b==Boss::Titan?"25077d01fc7d3cc5a0e6b02e0e77d380":"7506205c5d4933c09ab82d917f223e75");}
 uint8_t catcherType(Boss b){return b==Boss::Titan?3:2;}
@@ -238,9 +293,10 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         if(w[1].size()!=32||w[1].find_first_not_of("0123456789abcdef")!=std::string::npos)return std::nullopt;
         c.uuid=uuid(w[1].c_str());if(zero(c.uuid))return std::nullopt;
         return c;}
-    if(w[0]=="arenaload"&&(w.size()==2||w.size()==3)){
+    if(w[0]=="arenaload"&&w.size()>=2&&w.size()<=4){
         c.verb=Verb::Load;c.boss=boss(w[1]);if(!c.boss)return std::nullopt;
-        if(w.size()==3){if(w[2]!="0"&&w[2]!="1"&&w[2]!="2")return std::nullopt;c.mode=uint32_t(w[2][0]-'0');}
+        if(w.size()>=3){if(w[2]!="scene")return std::nullopt;c.sceneRoute=true;}
+        if(w.size()==4){if(w[3]!="0"&&w[3]!="1"&&w[3]!="2")return std::nullopt;c.mode=uint32_t(w[3][0]-'0');}
         c.uuid=sceneUuid(*c.boss);return c;}
     return std::nullopt;
 }
@@ -262,7 +318,14 @@ bool scene(const discovery::Sampler& s,const Command& c,const Gate& g,const Api&
             onChain.push_back(rows[i].at);
             out<<head<<"chain["<<i<<"] "<<line(rows[i])<<"\n";
             out<<head<<"chain["<<i<<"] objects: "<<describe(s,link(s,rows[i].at+SceneObjects))<<"\n";
-            out<<head<<"chain["<<i<<"] graph: "<<describe(s,link(s,rows[i].at+SceneGraph))<<"; override graph: "<<describe(s,link(s,rows[i].at+SceneOverrideGraph))<<"\n";}}
+            out<<head<<"chain["<<i<<"] graph: "<<describe(s,link(s,rows[i].at+SceneGraph))<<"; override graph: "<<describe(s,link(s,rows[i].at+SceneOverrideGraph))<<"\n";}
+        // The scene's own children: each a scene with objects of its own.
+        uint64_t kids=0;std::vector<uint64_t> list;
+        if(!rows.empty()&&rows[0].children>0&&rows[0].children<=32&&rd(s,at+SceneChildCount+8,kids)&&kids){
+            list.resize(size_t(rows[0].children));
+            if(s.readStrict(kids,list.data(),8*list.size()))for(size_t i=0;i<list.size();++i){Row kid;
+                if(!row(s,list[i],kid)){out<<head<<"child["<<i<<"] "<<hex(list[i])<<" unreadable or not a Scene\n";continue;}
+                out<<head<<"child["<<i<<"] "<<line(kid)<<"\n"<<head<<"child["<<i<<"] objects: "<<describe(s,link(s,kid.at+SceneObjects))<<"\n";}}}
     if(c.boss){
         std::string planWhy;const auto plan=arenaplan::read(s,*c.boss,{g.lab,g.thread,g.loaded},api.lookup,planWhy);
         if(!plan)out<<head<<"mission plan refused: "<<planWhy<<"\n";
@@ -280,13 +343,18 @@ bool scene(const discovery::Sampler& s,const Command& c,const Gate& g,const Api&
         out<<head<<"territory "<<text(territoryUuid(*c.boss))<<" listed "<<T.listed<<" time(s)";
         if(T.listed)out<<": "<<hex(T.at)<<" scene record "<<hex(T.scene)<<" resource "<<hex(T.resource)<<" body data: "<<describe(s,T.body);
         out<<"\n";
+        for(uint64_t at:matches)if(T.listed){
+            out<<head<<"the territory is "<<where(s,at,T.at)<<"\n";
+            if(T.resource)out<<head<<"its unit resource is "<<where(s,at,T.resource)<<"\n";}
+        {const Mine m=state.stream?mine(s,state.ref):Mine{};
+         if(state.stream)out<<head<<"the mod's own reference: "<<describe(s,link(s,state.ref))<<(m.readable?"":" (unreadable)")<<"\n";}
         std::string verdict;const auto d=decide(s,*c.boss,0,g,api,state,verdict);
-        if(d)out<<head<<"arenaload would ask for scene "<<hex(d->rows[d->large].at)<<" original "<<text(d->rows[d->large].original)<<" ("<<(d->large?"an ancestor of the arena's scene":"the arena's scene itself")
+        if(d)out<<head<<"arenaload scene would ask for scene "<<hex(d->rows[d->large].at)<<" original "<<text(d->rows[d->large].original)<<" ("<<(d->large?"an ancestor of the arena's scene":"the arena's scene itself")
                 <<"): "<<(d->useFact?"the mission's activation fact, then ":"")<<"the forced state; nothing written by this command\n";
-        else out<<head<<"arenaload would refuse: "<<verdict<<"\n";}
+        else out<<head<<"arenaload scene would refuse: "<<verdict<<"\n";}
     log(out.str());return true;
 }
-bool load(const discovery::Sampler& s,const Command& c,const Gate& g,const Api& api,State& state,const Log& log){
+static bool loadScene(const discovery::Sampler& s,const Command& c,const Gate& g,const Api& api,State& state,const Log& log){
     if(c.verb!=Verb::Load||!c.boss)return false;
     const Boss boss=*c.boss;const std::string head=std::string("ARENALOAD ")+name(boss)+": ";
     auto refuse=[&](const std::string& why){log(head+"refused: "+why+"; nothing written\n");return false;};
@@ -316,7 +384,7 @@ bool load(const discovery::Sampler& s,const Command& c,const Gate& g,const Api& 
     out<<head<<"asked; the game streams it by its own update. Poll arenaloaded; arenaunload gives it back\n";
     state=next;log(out.str());return true;
 }
-Progress loaded(const discovery::Sampler& s,const Gate& g,const State& state,const Log& log){
+static Progress loadedScene(const discovery::Sampler& s,const Gate& g,const State& state,const Log& log){
     const std::string head=std::string("ARENALOAD ")+(state.active?name(state.boss):"none")+": ";
     auto refuse=[&](const std::string& why){log(head+"arenaloaded refused: "+why+"\n");return Progress::Refused;};
     if(auto why=gateWhy(g);!why.empty())return refuse(why);
@@ -347,7 +415,7 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const State& state,con
     out<<head<<"loaded: scene, territory "<<hex(T.at)<<", scene record, unit resource and body data present"<<(state.held?" (holds were asked before)":"")<<"\n";
     log(out.str());return Progress::Complete;
 }
-bool unload(const discovery::Sampler& s,const Gate& g,const Api& api,State& state,const Log& log){
+static bool unloadScene(const discovery::Sampler& s,const Gate& g,const Api& api,State& state,const Log& log){
     const std::string head=std::string("ARENALOAD ")+(state.active?name(state.boss):"none")+": ";
     auto refuse=[&](const std::string& why){log(head+"arenaunload refused: "+why+"; nothing written\n");return false;};
     if(auto why=gateWhy(g);!why.empty())return refuse(why);
@@ -373,6 +441,148 @@ bool unload(const discovery::Sampler& s,const Gate& g,const Api& api,State& stat
     out<<head<<"given back; the game unloads the scene by its own update (catcherkept reads what the holds kept)\n";
     state=State{};log(out.str());return true;
 }
+// ---- By Location: the mod's own streaming reference ----
+static bool loadStream(const discovery::Sampler& s,Boss boss,const Gate& g,const Api& api,State& state,const Log& log){
+    const std::string head=std::string("ARENALOAD ")+name(boss)+": ";
+    auto refuse=[&](const std::string& why){log(head+"refused: "+why+"; nothing written\n");return false;};
+    if(auto why=gateWhy(g);!why.empty())return refuse(why);
+#ifndef MUTANT_ARENALOAD_STREAMONCE
+    if(state.active)return refuse("arenaload already asked for an arena: arenaunload first");
+#endif
+    std::string why;const uint64_t M=streamManager(s,why);
+    if(!M)return refuse(why);
+    Tree t;if(!tree(s,t,why))return refuse(why);
+#ifndef MUTANT_ARENALOAD_REGISTERED
+    if(!find(s,t,sceneUuid(boss)).empty())return refuse(std::string("this world registers the arena's scene: its own load is `arenaload ")+name(boss)+" scene`");
+#endif
+    uint64_t C=0;
+    if(!rd(s,s.base+CatcherSlot,C)||!C)return refuse("no catcher manager (not in the world)");
+#ifndef MUTANT_ARENALOAD_STREAMLISTED
+    if(territory(s,territoryUuid(boss)).listed)return refuse("the arena's territory is already listed here: catcherkeep takes it as it is");
+#endif
+    if(!streamApi(api))return refuse("no streaming adapter");
+    const Storage st=api.storage(boss);const Mine m=mine(s,st.ref);uint64_t words=0;uint8_t active=1;
+    if(!st.ref||!st.location||!st.record||!m.readable||!rd(s,st.location,words)||cstr(s,words)!=objectsLocation(boss)||!rd(s,st.record+SceneActive,active)||active)
+        return refuse("the mod's reference, Location or scene record is not prepared");
+#ifndef MUTANT_ARENALOAD_CLEAN
+    if(m.entry||m.flags)return refuse("the mod's reference is linked already (entry "+hex(m.entry)+", flags "+hex(m.flags)+"): arenaunload first");
+#endif
+    api.link(st.ref,st.location,objectsUuid(boss));
+    const Mine linked=mine(s,st.ref);
+#ifndef MUTANT_ARENALOAD_LINKED
+    if(!linked.readable||!linked.entry||linked.target!=objectsUuid(boss)||(linked.word&0xfffffffffffffull)!=M){
+        if(linked.readable&&linked.entry)api.unlink(st.ref);
+        log(head+"refused: the link did not give an entry for the Location and UUID (entry "+hex(linked.entry)+"); unlinked again, nothing requested\n");return false;}
+#endif
+    api.request(st.ref,StreamLevel);
+    State next;next.active=true;next.stream=true;next.boss=boss;next.manager=M;next.ref=st.ref;next.entry=linked.entry;next.record=st.record;
+    state=next;
+    log(head+"linked the mod's reference to Location \""+objectsLocation(boss)+"\" UUID "+text(objectsUuid(boss))+" (0x1de3f30): "+describe(s,link(s,st.ref))+"\n"+
+        head+"requested it (0x1ddf0f0, level "+std::to_string(StreamLevel)+"); the game streams it. Poll arenaloaded; arenaunload gives it back\n");
+    return true;
+}
+static Progress loadedStream(const discovery::Sampler& s,const Gate&,const Api& api,State& state,const Log& log){
+    const Boss boss=state.boss;const std::string head=std::string("ARENALOAD ")+name(boss)+": ";
+    auto refuse=[&](const std::string& why){log(head+"arenaloaded refused: "+why+"\n");return Progress::Refused;};
+    auto wait=[&](const std::string& why){log(head+"waiting: "+why+"\n");return Progress::Waiting;};
+    std::string why;const uint64_t M=streamManager(s,why);const Mine m=mine(s,state.ref);
+    if(!M)return refuse(why);
+#ifndef MUTANT_ARENALOAD_STALE
+    if(M!=state.manager||!m.readable||m.entry!=state.entry||(m.word&0xfffffffffffffull)!=M)
+        return refuse("the streaming manager or the mod's link changed since arenaload: arenaunload clears the receipt and calls nothing");
+#endif
+    if(!(m.flags&0x80)||!m.object)return wait("the collection is streaming (reference flags "+hex(m.flags)+", no object yet)");
+    uint64_t vt=0;std::vector<uint64_t> all;
+#ifndef MUTANT_ARENALOAD_COLLECTION
+    if(!rd(s,m.object,vt)||vt!=s.base+CollectionClass)return refuse("the loaded object "+hex(m.object)+" is not an ObjectCollection (class "+hex(vt-s.base)+")");
+#else
+    (void)vt;
+#endif
+    if(!objects(s,m.object,all))return refuse("the collection's object list is unreadable");
+    uint64_t T=0;
+    for(uint64_t o:all){Uuid u{};if(o&&rd(s,o+8,u)&&u==territoryUuid(boss)){T=o;break;}}
+    if(!T){
+        std::ostringstream classes;size_t shown=0;
+        for(uint64_t o:all){uint64_t c=0;if(shown++<48&&o&&rd(s,o,c))classes<<" "<<hex(c-s.base);}
+        return refuse("the collection "+hex(m.object)+" ("+std::to_string(all.size())+" objects) does not hold territory "+text(territoryUuid(boss))+"; classes:"+classes.str()+"; arenaunload gives the request back");}
+    uint64_t R=0,record=0;
+    if(!rd(s,T+TerritoryResource,R)||!R||!rd(s,T+TerritoryScene,record))return refuse("territory "+hex(T)+" names no unit resource, or is unreadable");
+    Territory now=territory(s,territoryUuid(boss));
+#ifndef MUTANT_ARENALOAD_TWIN
+    if(now.listed&&now.at!=T)return refuse("this world lists another territory "+hex(now.at)+" with that UUID: never two of one");
+#endif
+    if(!now.listed&&!state.listed){
+        uint64_t C=0;std::array<double,3> centre{};float radius=0;
+        if(!rd(s,s.base+CatcherSlot,C)||!C)return wait("no catcher manager now (a load): the territory is listed when the world is back");
+        if(!streamApi(api)||!rd(s,T+TerritoryCentre,centre)||!rd(s,T+TerritoryRadius,radius))return refuse("no adapter, or the territory's place is unreadable");
+        std::ostringstream out;
+        out<<head<<"collection "<<hex(m.object)<<" loaded with "<<all.size()<<" objects; territory "<<hex(T)<<" at "<<num(centre[0])<<" "<<num(centre[1])<<" "<<num(centre[2])
+           <<" radius "<<num(radius)<<", unit resource "<<hex(R)<<", scene record "<<hex(record)<<"\n";
+#ifndef MUTANT_ARENALOAD_RECORD
+        if(!record)
+#endif
+        {api.place(state.record,centre,radius);api.poke(T+TerritoryScene,state.record);state.recordSet=true;
+         out<<head<<"scene record (T+0x1e0) set to the mod's record "<<hex(state.record)<<" (its +0x2e8 is 0: the catcher manager's scene message 0x2415bf0 returns at once)\n";}
+        state.territory=T;state.listed=true;
+        api.list(T);
+        out<<head<<"listed the game's way (0x2a1cc50): listed "<<territory(s,territoryUuid(boss)).listed<<"\n";
+        log(out.str());now=territory(s,territoryUuid(boss));}
+    state.territory=T;
+    if(!now.listed)return wait("the territory is not listed by the catcher manager (a world change since it was listed: arenaunload, then arenaload again)");
+    if(!now.scene)return wait("the territory has no scene record");
+    if(!now.body.readable||!now.body.entry||!(now.body.flags&0x80)||!now.body.object)
+        return wait("the unit resource's body data is not loaded yet: "+describe(s,now.body));
+    log(head+"loaded: collection "+hex(m.object)+", territory "+hex(T)+" listed, scene record "+hex(now.scene)+", unit resource "+hex(now.resource)+", body data "+hex(now.body.object)+(state.held?" (catcherkeep was asked before)":"")+"\n");
+    return Progress::Complete;
+}
+static bool unloadStream(const discovery::Sampler& s,const Gate& g,const Api& api,State& state,const Log& log){
+    const Boss boss=state.boss;const std::string head=std::string("ARENALOAD ")+name(boss)+": ";
+    auto refuse=[&](const std::string& why){log(head+"arenaunload refused: "+why+"; nothing written\n");return false;};
+#ifndef MUTANT_ARENALOAD_STREAMBUSY
+    if(g.farFight)return refuse("a far fight borrows a territory: catcherat_end and catcherfar_drop first");
+#endif
+#ifndef MUTANT_ARENALOAD_KEPT
+    if(state.territory&&g.kept&&g.kept(state.territory))return refuse("catcherkeep still holds the territory: catcherfar_drop 1 first");
+#endif
+    uint64_t now=0;rd(s,s.base+StreamSlot,now);const Mine m=mine(s,state.ref);
+#ifndef MUTANT_ARENALOAD_STALEUNLOAD
+    if(now!=state.manager||!m.readable||m.entry!=state.entry){
+        log(head+"the streaming manager or the mod's link changed since arenaload (manager "+hex(now)+", entry "+hex(m.entry)+"): receipt cleared, nothing called\n");
+        state=State{};return true;}
+#endif
+    std::string why;
+    if(!streamManager(s,why))return refuse(why);
+    if(!streamApi(api))return refuse("no streaming adapter");
+    std::ostringstream out;
+    if(state.listed){
+        const Territory T=territory(s,territoryUuid(boss));
+        if(T.listed&&T.at==state.territory){api.unlist(state.territory);out<<head<<"territory "<<hex(state.territory)<<" unlisted (0x2a270c0): listed "<<territory(s,territoryUuid(boss)).listed<<"\n";}
+        else out<<head<<"the territory is no longer listed by this world's catcher manager: not unlisted\n";}
+    if(state.recordSet){uint64_t record=0;
+#ifndef MUTANT_ARENALOAD_STREAMFOREIGN
+        if(!rd(s,state.territory+TerritoryScene,record)||record!=state.record)out<<head<<"the territory's scene record reads "<<hex(record)<<", not the mod's: left alone\n";
+        else
+#endif
+        {api.poke(state.territory+TerritoryScene,0);out<<head<<"scene record (T+0x1e0) back to null\n";}}
+    api.request(state.ref,0);api.unlink(state.ref);
+    const Mine after=mine(s,state.ref);
+    out<<head<<"request released (0x1ddf0f0, level 0) and reference unlinked (0x1de6930): entry "<<hex(after.entry)<<" flags "<<hex(after.flags)<<"\n";
+    state=State{};log(out.str());return true;
+}
+bool load(const discovery::Sampler& s,const Command& c,const Gate& g,const Api& api,State& state,const Log& log){
+    if(c.verb!=Verb::Load||!c.boss)return false;
+    return c.sceneRoute?loadScene(s,c,g,api,state,log):loadStream(s,*c.boss,g,api,state,log);
+}
+Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& state,const Log& log){
+    if(!state.active||!state.stream)return loadedScene(s,g,state,log);
+    if(auto why=gateWhy(g);!why.empty()){log(std::string("ARENALOAD ")+name(state.boss)+": arenaloaded refused: "+why+"\n");return Progress::Refused;}
+    return loadedStream(s,g,api,state,log);
+}
+bool unload(const discovery::Sampler& s,const Gate& g,const Api& api,State& state,const Log& log){
+    if(!state.active||!state.stream)return unloadScene(s,g,api,state,log);
+    if(auto why=gateWhy(g);!why.empty()){log(std::string("ARENALOAD ")+name(state.boss)+": arenaunload refused: "+why+"; nothing written\n");return false;}
+    return unloadStream(s,g,api,state,log);
+}
 Api native(uint64_t base){
     Api api;api.lookup=arenaplan::native(base);
 #ifdef _WIN32
@@ -381,6 +591,33 @@ Api native(uint64_t base){
         alignas(16) uint8_t key[16];std::copy(resource.begin(),resource.end(),key);
         if(freeMission)reinterpret_cast<void(*)(const uint8_t*,uint8_t,uint8_t)>(base+ActivateFree)(key,enable?1:0,0);
         else reinterpret_cast<void(*)(const uint8_t*,uint8_t)>(base+ActivateLarge)(key,enable?1:0);};
+    // Mod-owned, for the process's life: a streaming handle, the Location as an engine String (header 0x10 before the
+    // text: reference count, cached hash 0xffffffff = not computed, length; a count the engine's releases never bring
+    // to its last one) with its {String, hash} pair, and a zeroed scene record.
+    struct Slot {uint64_t handlePointer;uint64_t handle[2];struct {const char* text;uint32_t hash,pad;} location;
+        struct {uint32_t count,hash,length,capacity;char text[168];} string;alignas(16) uint8_t record[RecordSize];bool ready;};
+    static Slot slots[2];
+    api.storage=[](Boss b){
+        Slot& x=slots[b==Boss::Titan?0:1];
+        if(!x.ready){
+            const std::string path=objectsLocation(b);
+            x.string.count=0x10000000;x.string.hash=0xffffffff;x.string.length=uint32_t(path.size());x.string.capacity=uint32_t(sizeof x.string.text);
+            std::copy(path.begin(),path.end(),x.string.text);x.string.text[path.size()]=0;
+            x.location.text=x.string.text;x.location.hash=0xffffffff;x.location.pad=0;
+            x.handle[0]=x.handle[1]=0;x.handlePointer=reinterpret_cast<uint64_t>(&x.handle[0]);x.ready=true;}
+        return Storage{reinterpret_cast<uint64_t>(&x.handlePointer),reinterpret_cast<uint64_t>(&x.location),reinterpret_cast<uint64_t>(&x.record[0])};};
+    auto manager=[base]{return *reinterpret_cast<uint64_t*>(base+StreamSlot);};
+    api.link=[base,manager](uint64_t ref,uint64_t location,const Uuid& target){
+        alignas(16) uint8_t key[16];std::copy(target.begin(),target.end(),key);
+        reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,const uint8_t*)>(base+StreamLinkFn)(manager(),ref,location,key);};
+    api.request=[base,manager](uint64_t ref,uint8_t level){reinterpret_cast<void(*)(uint64_t,uint64_t,uint8_t)>(base+StreamAskFn)(manager(),ref,level);};
+    api.unlink=[base,manager](uint64_t ref){reinterpret_cast<void(*)(uint64_t,uint64_t)>(base+StreamUnlinkFn)(manager(),ref);};
+    api.place=[](uint64_t record,const std::array<double,3>& at,float radius){
+        auto p=reinterpret_cast<uint8_t*>(record);std::fill(p,p+RecordSize,uint8_t(0));
+        std::copy(reinterpret_cast<const uint8_t*>(at.data()),reinterpret_cast<const uint8_t*>(at.data())+24,p+RecordPosition);
+        std::copy(reinterpret_cast<const uint8_t*>(&radius),reinterpret_cast<const uint8_t*>(&radius)+4,p+RecordRadius);};
+    api.poke=[](uint64_t at,uint64_t value){*reinterpret_cast<uint64_t*>(at)=value;};
+    // list / unlist: the caller binds the spawners' adapters (0x2a1cc50 / 0x2a270c0 on a collection of its own).
 #else
     (void)base;
 #endif
