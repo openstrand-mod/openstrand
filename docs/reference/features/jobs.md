@@ -11,7 +11,7 @@ The request (2026-11-23): take the main story and the side missions apart into *
 one piece at a time**, and build an editor for them: for example a delivery restricted to a route that spawns a boss
 when a runner enters an area, recorded in the game by players who draw the route, set the restrictions and place boss
 traps, BTs and MULEs for the runners to meet. Any number of players can complete one together (a convoy) or against
-each other (a race, and later hostile mode).
+each other (a race or hostile mode).
 
 Terms: a **job** is one piece; a **run** is one attempt at it. "Contract" is the strand contract
 ([server-api.md](../server-api.md#strand-contracts)); "mission" and "order" are the game's own words. Jobs build on
@@ -19,6 +19,9 @@ route challenges ([route-challenges.md](route-challenges.md): the corridor check
 starting together, the server's boards), the debug menu and the one command path ([debug-menu.md](../debug-menu.md),
 `mod/commands.h`), story bosses and Boss Battle replays ([story-bosses.md](story-bosses.md)), the relay's signals, the
 world events, rankings, statistics, the delivery board and the dashboard ([server-api.md](../server-api.md)).
+
+Sections 1–5 preserve the initial design. The current format and behavior are under
+[Interfaces as built](#interfaces-as-built) and the sections that follow it.
 
 - [In the mod](#in-the-mod)
 - [What exists to build on](#what-exists-to-build-on)
@@ -45,17 +48,18 @@ world events, rankings, statistics, the delivery board and the dashboard ([serve
 | `coop-world` challenges (`challenges.h`) | publish, list, results replayed through `verify`, a board of best times per challenge, policy `challenges` | game-free, socket test |
 | Debug menu (F7) and `commands::Inbox` | a telop panel with categories, number pickers, a log; every action is one command line through the path test drivers use | live once (2026-11-22) |
 | Boss Battle replays (`privateroom 1`, `replaycode CODE`) | a story boss on demand: codes 287..298 started live (287 first catcher, 289 titan, 290 Higgs, 292..294 Cliff) | live probes 2026-11-22/23 |
-| `group_bosses`, `group_boss_replays` | one boss life for every player near in the same fight (owner, visitors, hand-off) | live once for a catcher in replay 287 |
+| `group_bosses`, `group_boss_replays` | one boss life for every player near in the same fight (owner, visitors, hand-off) | [live evidence and limits](../../VERIFICATION.md#story-bosses-in-group-play) |
 | Lab commands that already act | `catcher 0` (bring a catcher, inside a BT territory only), `rain S`, `mule K` (alarm camps), `mulegoal`/`mulegoto` (move MULEs), `ride goto` (teleport) | live through the menu |
-| `testmode` crates (`CreateBaggage(hash, transform)`) | cargo made in the world; resins is the one material hash known, the debug menu branch adds cargo by type | live for resins |
+| `testmode` crates (`CreateBaggage(hash, transform)`) | cargo made in the world; six material keys and loaded-catalogue cargo through the debug actions | [live evidence and limits](../../verification/tools.md#debug-menu) |
 | `vitals.h`, presence flags, `carry_visual.h` `readCarried` | down, caught, dead; vehicle and passenger; the carried cases | live |
 | `hudmarkers.h` (a second marker set, kind 0x98) | a HUD marker at a place, not saved with the game | live for pings |
 | `notice.h` info log, common telop | messages, a caption the F1 page, chat and the menu draw | live |
 | `rankings.h`, `stats.h`, `board`, the dashboard | boards per server, counted totals, a P page, a web page with a coordinate map | game-free |
 
-Not available yet, and researched in separate tracks: **open-world spawners** (a MULE group, a BT area, a terrorist,
-a vehicle, a chosen boss outside its arena) and the **content catalogue** (the story's and the side orders' pieces,
-what starts each, what it needs). Jobs are designed so both plug in without changing the job format.
+Open-world spawners provide catcher and MULE job traps; the debug menu also requests trucks and trikes. The story
+catalogue provides standard orders and six Boss Battle replays. New BT areas, terrorists, vehicles and a chosen boss
+outside its arena other than a catcher remain unavailable as job actions; jobs are designed so they plug in without
+changing the job format. See [In the mod](#in-the-mod) and [Story jobs as built](#story-jobs-as-built).
 
 ## 1. The job model
 
@@ -512,8 +516,8 @@ per-area actor limits; the catalogue's entries differing between saves (a menu r
 
 ### Phase 3: hostile mode
 
-Built (in development): the mode `hostile`, the places in a race, the shove, the battery drain, a job's own rules for
-them and the result's score ([Hostile mode](#hostile-mode)). Planned:
+The mode `hostile`, the places in a race, the shove, the battery drain, a job's own rules for them and the result's
+score are built ([Hostile mode](#hostile-mode)). Planned:
 taking cargo another runner dropped (the handover path), blocking the line with structures (free build), a shove from
 the game's own tackle, knock-downs. The `custom` objective remains reserved. The `pvp` rules choose the contact actions already implemented.
 
@@ -532,7 +536,7 @@ The open questions of the first draft, answered:
 7. Convoy finishers get the board place and likes.
 
 Names in text a player reads: a co-op run is a **convoy** (the players who run it together, too), the race mode is a
-**race**, PvP is **hostile mode** (reserved), a recorded route is a **line**, a trigger that spawns enemies is a **trap**
+**race**, PvP is **hostile mode**, a recorded route is a **line**, a trigger that spawns enemies is a **trap**
 (boss trap, BT trap, MULE trap), the editor is **Strandbox** and its test run a **dry run**. Identifiers in the format,
 the code and the config keep their names (`coop`, `route`, `arena`, ...).
 
@@ -548,7 +552,7 @@ save-writing actions, `job_saves`; the private-room fallback for a boss, `job_ar
 is the glue.
 
 - **Loading:** from the config (`job`: a `DSJ1-` or `DSR1-` string, or a file of the mod folder's `jobs\`) or
-  `puppet.job` (`load NAME [coop|race|hostile]`, `go`, `abandon`, `unload`, `shove`).
+  `puppet.job` (`load NAME [coop|race|hostile]`, `go`, `abandon`, `unload`, `shove`, `battery`).
 - **Convoy and race:** a convoy starts together (RaceStart/RaceGo with the job's digest) and merges its members'
   events (JobJoin, JobEvent, JobLeave, relay signals 113..115); a race keeps each runner's own.
 - **What the player sees:** the runner's lines go to the info log, its objective and clock to the common telop while
@@ -598,8 +602,9 @@ and trigger). `jobrunner.h` (`Glue::handle`) makes this game's part only when it
   yet when the trigger arrives; the cleanup comes when that stage ends here.
 - **The visitor's cleanup** (`Post::visit`): `mod.cpp` posts it only while `fights` says this game visits a fight or
   still shows the copy it started for one (`fightVisiting`), so a fight of the player's own is never ended by another
-  member's trap. It ends the copy left running when the owner's fight ended without a clear (the copy is then the
-  visitor's own fight) and takes out the cleared area it leaves for 60 s.
+  member's trap. It ends the copy the visit started, including one still running after the owner's fight ended
+  without a clear, and takes out the cleared area it leaves for 60 s. Ending the visit also schedules this cleanup
+  without a trap command; it waits until the porter is in play and never ends a fight of the player's own.
 - **Needs:** `host_fights` on the game that sets the trap off, `join_fights` on the others, and a server with
   `--fight-visitors`; without them the catcher fight is only in the game of the member who set it off. The launcher
   writes neither yet. A member farther than 300 m when the trap fires gets nothing of it, also later.
@@ -807,7 +812,8 @@ porter stands):
 | `open` | `NAME` (`jobs\NAME.dsjob.json`), `server ID`, `paste` (the clipboard), `last`, or a `DSJ1-`/`DSR1-` string |
 | `show`, `hide`, `close`, `undo` | the telop; the last 32 edits can be undone |
 | `name`, `text` | the rest of the line |
-| `mode M` | 0 convoy, 1 race, 2 both |
+| `mode M` | 0 convoy, 1 race, 2 both, 3 race and hostile, 4 all three |
+| `hostile SHOVE BATTERY` | each 0 or 1; chooses the allowed hostile actions, with team friendly fire off |
 | `team MIN MAX` | 1..32 |
 | `fork` | a published job made the player's own (`forked_from`, no id) |
 | `rec start\|stop\|undo`, `line clear` | record the line (continues an existing one); undo cuts the last 50 m |
@@ -913,8 +919,9 @@ without having been under way) and `STORY_ANY_DETAIL` (a main or sub order start
 refused without it); `mod/test_jobs_world.py` `story`.
 
 **Not done.** Main and sub orders, premium orders, races and drills; a story job's start from a place (the order's
-terminal); the catalogue in Strandbox; the launcher's tab. Unknown: whether `privateroom 1` from the open world puts
-the porter where the replay's code is taken (a replay was started live only from the room's figures view).
+terminal); the catalogue in Strandbox; story jobs in the
+[launcher's Jobs tab](../../players/jobs.md#launcher-jobs-tab) (it lists community jobs only; story jobs use the
+in-game board). Unknown: whether `privateroom 1` from the open world puts the porter where the replay's code is taken (a replay was started live only from the room's figures view).
 
 ## The job board as built
 
@@ -1065,4 +1072,5 @@ score and the board's rows; a mutant build that drains stamina for a battery dra
 - A shove is a key or command, not the game's tackle: other players' bodies have no collision or damage component.
 - Unknown: what the game shows when the battery drops this way, and how fast it recharges.
 - The battery drain has no key: `puppet.job battery` only.
-- Not done: a default key, cargo knocked off, blocking, the launcher's switch for `hostile`, hostile runs over a link.
+- The launcher's Jobs tab sets `hostile` for a queued hostile job; there is no separate launcher switch.
+- Not done: a default key, cargo knocked off, blocking, hostile runs over a link.

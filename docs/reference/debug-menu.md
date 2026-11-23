@@ -110,8 +110,8 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
     `catcherat_move X Y Z [T]`, `catcherat_end 0/1/4/7/101/104/107`, `mulereinforce N [X Y Z [K]]`, `mulerelease 0/1 [K]`,
     `catcherkeep [T]`, `catcherkept`, `catcherfar X Y Z [T [S]]`, `catcherfar_drop 0/1`, `scenefact M 0/1/2`,
     `missioncheck ID [F]`, `missionstart ID`, `catcherkeep_near`, `arenakeep`, `arenadrop`, `arenarestore`,
-    `roomexit [X Y Z]`, `roomexit_state`, `humaninv`, `warriorat N X Y Z [0xRESOURCE]`, `warriorrelease`, `warriorbody`,
-    `warriorkeep [0xRESOURCE]`, `warriorkept`, `warriorrestore`, `warriordrop`,
+    `roomexit [X Y Z]`, `roomexit_state`, `roomload N`, `humaninv`, `warriorat N X Y Z [0xRESOURCE]`,
+    `warriorrelease`, `warriorbody`, `warriorkeep [0xRESOURCE]`, `warriorkept`, `warriorrestore`, `warriordrop`,
     `higgsinv`, `higgskeep`, `higgskept`, `higgsrestore`, `higgsat X Y Z [phase]`, `higgsrelease`, `higgsdrop`
   - In menu: Cargo, Vehicles, Enemies, Bosses, Structures, World, Diagnostics; excludes `give`, `delete`, `part`,
     `storybosshit`, `stream`, `gear`, `cartdel`, `loadsave`, `loadmake`, `tocart`, `perfshadow`, `perfminlod`,
@@ -156,7 +156,8 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
   - Verbs: `links`
   - In menu: Structures.
 - `puppet.job`
-  - Verbs: `load NAME [coop|race]`, `story ENTRY [coop|race]`, `go`, `abandon`, `unload`, `fetch ID`, `list`,
+  - Verbs: `load NAME [coop|race|hostile]`, `story ENTRY [coop|race]`, `go`, `abandon`, `unload`, `shove`, `battery`,
+    `fetch ID`, `list`,
     `board [ID DIGEST]`, `like [ID]`, `publish NAME`, `page open|close|key NAME` (the job board,
     [as built](features/jobs.md#the-job-board-as-built)), `edit VERB ARGS` (Strandbox,
     [the edit lines](features/jobs.md#strandbox-as-built))
@@ -337,6 +338,7 @@ the private room. Every step is logged with `SPAWN`. Treat each as an experiment
 | `catcherat_move X Y Z [T]` | The same outside the territories, with the nearest loaded territory moved for the call | Bosses: N m east of me, outside the BT area |
 | `catcherat_end 1/4/0/101/104` | Ends a catcher fight, with the cleared spheres logged; 101/104 take new ones out | Bosses: send it back, force it off, log |
 | `catcherat_end 7/107` | Lab: ends the fight made here by releasing its catcher actor (a boss that does not answer command 1) | none (lab files) |
+| `roomload N` | Lab: asks the game to load save N from the settled private room; see [save-load research](../../mod/game_offsets.md#a-held-arena-across-a-save-load-2026-11-23-static--fake-unverified-live) | none (command files) |
 | `roomexit [X Y Z]`, `roomexit_state` | Lab: leaves the private room by the game's exit event and puts the porter at the point (or the room's facility); reads the room/field state | none (lab files) |
 | `catcherkeep [T]` | Keeps the nearest loaded territory of type T and its catcher unit alive | none (lab files) |
 | `catcherkept` | Reads the kept territories (read only) | none |
@@ -354,12 +356,12 @@ the private room. Every step is logged with `SPAWN`. Treat each as an experiment
 | `higgsat X Y Z [phase]` | Lab creation with an eight-point local ring; phase 0/1 only (In development) | Enemies: Higgs at X Y Z |
 | `higgsrelease`, `higgsdrop` | Release the actor made here, then remove the restored unit and return holds | Enemies: release / return Higgs references |
 | `humaninv` | Logs the loaded Higgs, Cliff and warrior unit resources, their actors and the mission gates (read only; [notes](../../mod/game_offsets.md#human-inventory-and-warrior-reinforcement-commands)) | Enemies: log loaded human bosses, warriors and mission gates |
-| `warriorat N X Y Z [0xRESOURCE]` | N (1..8) of Cliff's battle warriors from the reinforcement request with the loaded warrior unit resource; refuses when none is loaded (Experimental, not run live) | Enemies: battle warriors at X Y Z |
+| `warriorat N X Y Z [0xRESOURCE]` | N (1..8) of Cliff's battle warriors from the reinforcement request with the loaded warrior unit resource; refuses when none is loaded (research; [live limits](../verification/offsets.md#cliffs-soldiers)) | Enemies: battle warriors at X Y Z |
 | `warriorrelease` | Removes the warriors `warriorat` made (its own ledger, apart from `mulerelease`) | Enemies: remove warriors made here |
-| `warriorbody` | Logs LOD, body and body stream of each warrior made here; one the game left at LOD 0 with no body while the stream is loaded gets the unit update's own promotion (Experimental, not run live) | Enemies: warriors made here: body check |
+| `warriorbody` | Logs LOD, body and body stream of each warrior made here; one the game left at LOD 0 with no body while the stream is loaded gets the unit update's own promotion (research; [live limits](../verification/offsets.md#cliffs-soldiers)) | Enemies: warriors made here: body check |
 | `warriorkeep [0xRESOURCE]` | Lab, inside the Cliff replay: references on the battle warrior unit resource, its config objects and body data so they outlive the replay ([notes](../../mod/game_offsets.md#warriors-in-the-open-world)) | Enemies: keep the battle warrior resource |
 | `warriorkept` | Logs the kept resource, every held object, its unit and body stream (read only) | Enemies: log the kept warrior resource |
-| `warriorrestore` | Lab, settled open world: sets the kept resource's references that the replay's unload cleared to their held objects again, then makes its unit again, which asks for its body stream; `warriorat` then works once `warriorkept` shows the body loaded (Experimental, not run live) | Enemies: make the kept warrior unit again |
+| `warriorrestore` | Lab, settled open world: sets the kept resource's references that the replay's unload cleared to their held objects again, then makes its unit again, which asks for its body stream; `warriorat` is meant to work once `warriorkept` shows the body loaded, and that spawn is not verified live (research; [live limits](../verification/offsets.md#cliffs-soldiers)) | Enemies: make the kept warrior unit again |
 | `warriordrop` | Takes away a unit `warriorrestore` made, clears the references it set and gives the references back; refused while warriors made here are live | Enemies: give the kept warrior resource back |
 
 Catcher types T: 0 octopus, 1 quad, 2 whale, 3 titan, 4 ghost, 8 any (the default).
