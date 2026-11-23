@@ -168,19 +168,20 @@ __attribute__((target("sse4.2"))) uint32_t hardware(uint32_t id){return __builti
 }
 namespace {
 constexpr uint64_t WU=Heap+0x20000,WR=Heap+0x21000,WP=Heap+0x22000,WA=Heap+0x23000,WC=Heap+0x25000,WB=Heap+0x26000,WH=Heap+0x27000,WE=Heap+0x28000;
-constexpr uint64_t WUC=Heap+0x29000,WEnt=Heap+0x2a000,WB2=Heap+0x2b000,WBody=Heap+0x2c000,WPending=Heap+0x2d000;
+constexpr uint64_t WUC=Heap+0x29000,WEnt=Heap+0x2a000,WB2=Heap+0x2b000,WBody=Heap+0x2c000,WPending=Heap+0x2d000,WL=Heap+0x2e000;
 void typeObject(World& w,uint64_t object,uint64_t table,uint64_t type){
     const auto vt=Image+table,fn=vt+0x10000;w.put(object,vt);w.put(vt,fn);
     uint8_t code[8]={0x48,0x8d,0x05,0,0,0,0,0xc3};const int32_t rel=int32_t(int64_t(Image+type)-int64_t(fn)-7);std::memcpy(code+3,&rel,4);w.write(fn,code,8);
 }
 struct WarriorWorld {
-    World w;WarriorState state;int requests=0,moves=0,releases=0,lists=0,unlists=0,refReleases=0,promotes=0;bool badLookup=false,releaseFails=false,moveThrows=false,badSetup=false,listThrows=false;std::vector<std::string> order;
+    World w;WarriorState state;int requests=0,moves=0,releases=0,lists=0,unlists=0,refReleases=0,promotes=0,links=0;bool badLookup=false,releaseFails=false,moveThrows=false,badSetup=false,listThrows=false;std::vector<std::string> order;
     WarriorWorld(){
         w.put<int32_t>(M+Units,3);w.put(UnitList+16,WU);w.put(WU,Image+MuleUnitVtable);w.put(WU+UnitResource,WR);
         w.put<uint32_t>(WU+UnitFirst,64);w.put<uint32_t>(WU+UnitPool,4);w.put(WU+UnitActors,WP);w.put<int32_t>(WU+UnitReinforced,0);
         typeObject(w,WR,0x5000000,MuleResourceType);w.put<uint8_t>(WR+ResourceUuid,0xab);w.put<uint8_t>(WR+0x58,4);w.put<int32_t>(WR+ResourceReinforceMax,4);
         w.put(WR+0x60,WC);w.put(WR+0x68,WUC);w.put(WR+0x80,WC);typeObject(w,WC,0x5000020,0x4c01234);typeObject(w,WUC,0x5000060,0x4c01235);typeObject(w,WEnt,0x5000080,0x4c01236);
-        for(auto o:{WR,WC,WUC,WEnt})w.put<uint32_t>(o+RefCount,3);
+        w.put(WR+0x70,WL);typeObject(w,WL,0x50000a0,0x4c01237);
+        for(auto o:{WR,WC,WUC,WEnt,WL})w.put<uint32_t>(o+RefCount,3);
         w.put<uint32_t>(WB+RefCount,2);w.put<uint64_t>(WE+0x10,0x1234);
         w.put(WR+0x38,WH);w.put(WH,WE);w.put<uint64_t>(WH+8,0x80ull<<52);w.put(WE+0x20,WB);w.put(WB,Image+0x3cfbc38);w.put(WB+0x38,WEnt);
         typeObject(w,PathB,0x5000040,PatrolPathType);w.put<uint32_t>(PathB+PathNodes,1);
@@ -210,9 +211,17 @@ struct WarriorWorld {
         a.list=[this](uint64_t r){++lists;order.push_back("list");CHECK(r==WR);if(listThrows)throw std::runtime_error("list failed");
             w.put<int32_t>(M+Units,3);w.put(UnitList+16,WU);w.put<uint64_t>(WH+8,0x80ull<<52);w.put(WE+0x20,WB2);w.put(WB2,Image+0x3cfbc38);w.put(WB2+0x38,WEnt);};
         a.unlist=[this](uint64_t r){++unlists;order.push_back("unlist");CHECK(r==WR);w.put<int32_t>(M+Units,2);};
-        a.promote=[this](uint64_t actor){++promotes;w.put<uint32_t>(actor+ActorLod,2);w.put<uint64_t>(actor+ActorBody,WBody+0x20);};return a;}
-    // The replay ends: the game takes the unit away and releases its body stream (the link stays).
-    void replayEnds(){w.put<int32_t>(M+Units,2);w.put<uint64_t>(WH+8,0);}
+        a.promote=[this](uint64_t actor){++promotes;w.put<uint32_t>(actor+ActorLod,2);w.put<uint64_t>(actor+ActorBody,WBody+0x20);};
+        a.poke=[this](uint64_t at,const void* p,size_t n){order.push_back("poke");w.write(at,p,n);};
+        // The streaming manager links the reference to the object's entry (found or made from its Location and UUID).
+        a.link=[this](uint64_t ref,uint64_t object){++links;order.push_back("link");CHECK(ref==WR+BodyStream&&object==WB);w.put(WH,WE);};return a;}
+    // The replay ends: the game takes the unit away and releases its body stream (the link stays). cleared: the unload
+    // also clears the resource's own references, each giving its reference back (live 2026-11-23); unlinked: and the
+    // stream's link.
+    void replayEnds(bool cleared=false,bool unlinked=false){w.put<int32_t>(M+Units,2);w.put<uint64_t>(WH+8,0);
+        if(cleared)for(uint64_t at:{0x60,0x68,0x70,0x80}){const auto o=w.get<uint64_t>(WR+at);if(!o)continue;w.put<uint64_t>(WR+at,0);w.put<uint32_t>(o+RefCount,w.get<uint32_t>(o+RefCount)-1);}
+        if(unlinked)w.put<uint64_t>(WH,0);}
+    uint64_t slot(uint64_t at){return w.get<uint64_t>(WR+at);}
     void keep(){auto s=w.sampler();warriorKeep(s,Image,cmd("warriorkeep"),state,wapi(),log());}
     void restore(){auto s=w.sampler();warriorRestore(s,Image,state,wapi(),log());}
     void drop(){auto s=w.sampler();warriorDrop(s,Image,state,wapi(),log());}
@@ -270,8 +279,8 @@ void warriorsKept(){
     g.inEvent=true;CHECK(!gate(g,cmd("warriorkeep")).empty()&&!gate(g,cmd("warriorrestore")).empty()&&!gate(g,cmd("warriorbody")).empty());
     CHECK(gate(g,cmd("warriorkept")).empty()&&gate(g,cmd("warriordrop")).empty());
     {   // Keep in the replay: one reference on each object (the variation is the config object: once), the null low-LOD data left.
-        WarriorWorld x;x.keep();CHECK(x.state.kept&&x.state.kept->resource==WR&&x.state.kept->held.size()==5&&!x.state.kept->listed);
-        CHECK(x.refs(WR)==4&&x.refs(WC)==4&&x.refs(WUC)==4&&x.refs(WEnt)==4&&x.refs(WB)==3);
+        WarriorWorld x;x.keep();CHECK(x.state.kept&&x.state.kept->resource==WR&&x.state.kept->held.size()==6&&x.state.kept->slots.size()==4&&x.state.kept->body==WB&&!x.state.kept->listed);
+        CHECK(x.refs(WR)==4&&x.refs(WC)==4&&x.refs(WUC)==4&&x.refs(WEnt)==4&&x.refs(WB)==3&&x.refs(WL)==4);
         auto s=x.w.sampler();CHECK(warriorIntact(s,Image,*x.state.kept).empty());
         x.keep();CHECK(x.refs(WR)==4);   // kept already: no second reference
         logged.clear();warriorKeptRead(s,Image,x.state,log());CHECK(logged.find("intact")!=std::string::npos&&logged.find("(the held object)")!=std::string::npos&&logged.find("pool 4 live 0")!=std::string::npos);
@@ -283,6 +292,7 @@ void warriorsKept(){
         logged.clear();warriorKeptRead(s,Image,x.state,log());CHECK(logged.find("unit not loaded")!=std::string::npos&&logged.find("linked, not loaded")!=std::string::npos);
         // Restore in the world: listed once, the unit back, a new body object streamed; then warriorat works.
         x.restore();CHECK(x.lists==1&&x.state.kept->listed&&x.state.kept->manager==M&&bodyStream(s,WR)==2);
+        CHECK(!x.links&&x.refs(WC)==4&&x.refs(WUC)==4&&x.refs(WL)==4);   // a linked stream and references as kept: nothing written
         x.restore();CHECK(x.lists==1);
         logged.clear();warriorKeptRead(s,Image,x.state,log());CHECK(logged.find("(a new object)")!=std::string::npos&&logged.find("listed by warriorrestore")!=std::string::npos);
         for(uint32_t i=0;i<4;++i)x.w.put<uint8_t>(WA+0x400*i+ActorLive,0);
@@ -296,7 +306,7 @@ void warriorsKept(){
         warriorRelease(s,Image,x.api(),x.state,log());CHECK(x.state.owned.empty());
         x.w.put<uint8_t>(WA+0x400*2+ActorLive,1);x.drop();CHECK(x.state.kept&&!x.unlists&&!x.refReleases);   // a live actor of the restored unit
         x.w.put<uint8_t>(WA+0x400*2+ActorLive,0);x.order.clear();x.drop();
-        CHECK(!x.state.kept&&x.unlists==1&&x.refReleases==5&&x.refs(WR)==3&&x.refs(WC)==3&&x.refs(WUC)==3&&x.refs(WEnt)==3&&x.refs(WB)==2);
+        CHECK(!x.state.kept&&x.unlists==1&&x.refReleases==6&&x.refs(WR)==3&&x.refs(WC)==3&&x.refs(WUC)==3&&x.refs(WEnt)==3&&x.refs(WB)==2&&x.refs(WL)==3);
         CHECK(!x.order.empty()&&x.order.front()=="unlist");}
     // Refusals of the keep: nothing referenced.
     {WarriorWorld x;x.w.put<uint32_t>(WEnt+RefCount,0);x.keep();CHECK(!x.state.kept&&x.refs(WR)==3&&x.refs(WC)==3&&x.refs(WEnt)==0);}
@@ -307,13 +317,49 @@ void warriorsKept(){
     // Same-object checks.
     {WarriorWorld x;x.keep();auto s=x.w.sampler();x.w.put(WUC,Image+0x7777);CHECK(!warriorIntact(s,Image,*x.state.kept).empty());
         x.replayEnds();x.restore();CHECK(!x.lists&&!x.state.kept->listed);                                   // a changed held object: not listed
-        x.drop();CHECK(!x.state.kept&&x.refReleases==4&&x.refs(WUC)==4);}                                   // and not released
+        x.drop();CHECK(!x.state.kept&&x.refReleases==5&&x.refs(WUC)==4);}                                   // and not released
     {WarriorWorld x;x.keep();x.w.put<uint32_t>(WB+RefCount,0);x.spawn();CHECK(!x.requests);}               // warriorat on a kept resource that changed
     {WarriorWorld x;x.keep();x.replayEnds();x.w.put<uint8_t>(RM+ResourceUuid,0xab);x.restore();CHECK(!x.lists);}   // another unit carries the UUID
     {WarriorWorld x;x.keep();x.replayEnds();x.listThrows=true;bool threw=false;try{x.restore();}catch(...){threw=true;}CHECK(threw&&x.state.kept->listed);}
     {WarriorWorld x;x.restore();x.drop();CHECK(!x.lists&&!x.unlists&&!x.refReleases);}                     // nothing kept
-    {WarriorWorld x;x.keep();x.restore();CHECK(!x.lists&&!x.state.kept->listed);x.drop();CHECK(!x.unlists&&x.refReleases==5);}   // the replay's own unit is never unlisted
+    {WarriorWorld x;x.keep();x.restore();CHECK(!x.lists&&!x.state.kept->listed);x.drop();CHECK(!x.unlists&&x.refReleases==6);}   // the replay's own unit is never unlisted
     {WarriorWorld x;x.keep();x.spawn();x.drop();CHECK(x.state.kept&&!x.refReleases&&x.refs(WR)==4);}        // in the replay too: an owned warrior holds the keep
+    {   // Live 2026-11-23: the replay's unload cleared the resource's own references; every held object stayed the same
+        // object. warriorkept calls that restorable, warriorrestore sets each one again with a reference, warriordrop
+        // nulls them again and gives the references back.
+        WarriorWorld x;x.keep();auto s=x.w.sampler();x.replayEnds(true);
+        CHECK(!x.slot(0x60)&&!x.slot(0x68)&&!x.slot(0x70)&&!x.slot(0x80)&&x.refs(WC)==2&&x.refs(WUC)==3&&x.refs(WL)==3);
+        CHECK(warriorSame(s,Image,*x.state.kept).empty()&&warriorIntact(s,Image,*x.state.kept).rfind("restorable",0)==0);
+        logged.clear();warriorKeptRead(s,Image,x.state,log());
+        CHECK(logged.find("restorable: config (+0x60), unit config (+0x68), low-LOD data (+0x70), variation (+0x80) null after the unload")!=std::string::npos
+              &&logged.find("names another")==std::string::npos&&logged.find("linked, not loaded")!=std::string::npos
+              &&logged.find("unit config (+0x68) is null and its object 0x20029000 is held")!=std::string::npos);
+        logged.clear();x.restore();
+        CHECK(x.lists==1&&!x.links&&x.slot(0x60)==WC&&x.slot(0x68)==WUC&&x.slot(0x70)==WL&&x.slot(0x80)==WC&&x.refs(WC)==4&&x.refs(WUC)==4&&x.refs(WL)==4);
+        CHECK(logged.find("unit config (+0x68) was null after the replay's unload: set to the held 0x20029000, references 3 -> 4")!=std::string::npos
+              &&logged.find("made from the kept resource")!=std::string::npos&&warriorIntact(s,Image,*x.state.kept).empty());
+        logged.clear();warriorKeptRead(s,Image,x.state,log());CHECK(logged.find(" intact")!=std::string::npos&&logged.find("(set by warriorrestore)")!=std::string::npos);
+        x.restore();CHECK(x.lists==1&&x.refs(WC)==4);                                                        // again: nothing more is written
+        x.spawn();CHECK(x.requests==1&&x.state.owned.size()==1);warriorRelease(s,Image,x.api(),x.state,log());CHECK(x.state.owned.empty());
+        x.order.clear();logged.clear();x.drop();
+        CHECK(!x.state.kept&&x.unlists==1&&x.order.front()=="unlist"&&!x.slot(0x60)&&!x.slot(0x68)&&!x.slot(0x70)&&!x.slot(0x80));
+        CHECK(x.refReleases==10&&x.refs(WC)==1&&x.refs(WUC)==2&&x.refs(WL)==2&&x.refs(WR)==3&&logged.find("unit config (+0x68) null again, its reference on 0x20029000 given back")!=std::string::npos);}
+    {   // A reference that names another object is never overwritten, and nothing else is written either.
+        WarriorWorld x;x.keep();auto s=x.w.sampler();x.replayEnds(true);x.w.put(WR+0x68,WEnt);
+        CHECK(warriorIntact(s,Image,*x.state.kept).find("names another object")!=std::string::npos);
+        logged.clear();x.restore();CHECK(!x.lists&&!x.slot(0x60)&&x.slot(0x68)==WEnt&&!x.slot(0x70)&&x.refs(WC)==2&&x.refs(WUC)==3&&logged.find("names another object")!=std::string::npos);
+        x.drop();CHECK(!x.state.kept&&x.refReleases==6&&x.slot(0x68)==WEnt&&x.refs(WEnt)==3);}
+    {   // A cleared reference whose object is no longer held stays null: no unit.
+        WarriorWorld x;x.keep();x.replayEnds(true);auto& held=x.state.kept->held;
+        held.erase(std::remove_if(held.begin(),held.end(),[](const ArenaHold& h){return h.object==WL;}),held.end());
+        x.restore();CHECK(!x.lists&&!x.slot(0x60)&&!x.slot(0x70)&&x.refs(WL)==3);}
+    {   // A stream that lost its link is linked again from the held body data before the unit is made.
+        WarriorWorld x;x.keep();auto s=x.w.sampler();x.replayEnds(true,true);CHECK(bodyStream(s,WR)==0);
+        logged.clear();warriorKeptRead(s,Image,x.state,log());CHECK(logged.find("no link (warriorrestore links it again from the held body data)")!=std::string::npos);
+        x.order.clear();logged.clear();x.restore();CHECK(x.links==1&&x.lists==1&&bodyStream(s,WR)==2&&logged.find("linked again from the held body data 0x20026000, now linked, not loaded")!=std::string::npos);
+        CHECK(std::find(x.order.begin(),x.order.end(),"link")<std::find(x.order.begin(),x.order.end(),"list"));}
+    {WarriorWorld x;x.keep();x.replayEnds(true);x.w.put<uint64_t>(WR+BodyStream,0);x.restore();CHECK(!x.lists&&!x.slot(0x60));}   // no stream handle: the unit's start would read it
+    {WarriorWorld x;x.w.put<uint64_t>(WR+0x70,0);x.spawn();CHECK(!x.requests);x.keep();CHECK(!x.state.kept&&x.refs(WR)==3);}      // no low-LOD data: the necrosis effect would read it
     // A new actor whose setup pointers are not the resource's is released at once.
     {WarriorWorld x;x.badSetup=true;x.spawn();CHECK(x.requests==1&&x.releases==1&&!x.moves&&x.state.owned.empty());auto s=x.w.sampler();CHECK(listed(s,Image,(1u<<13)|64)<0);}
     // Realization guards.

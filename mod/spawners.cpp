@@ -1381,6 +1381,11 @@ WarriorPool warriorPool(const discovery::Sampler& s,uint64_t base,uint64_t resou
     const uint64_t body=bodyData(s,resource);uint64_t entity=0;
     if(!body||rvaOf(s,base,body)!=BodyDataVtable||!s.read(body+0x38,&entity,8)||!entity||!reflectedType(s,base,entity))fail("body stream or entity resource is not loaded/readable");
 #endif
+#ifndef MUTANT_WARRIOR_LOWLOD
+    // 0x2aa42e0 (the actor's necrosis effect) reads *(resource+0x70)+0x28 with no test; an unload clears the slot.
+    uint64_t lowLod=0;
+    if(!s.read(resource+MuleLowLod,&lowLod,8)||!lowLod||!rvaOf(s,base,lowLod)||rvaOf(s,base,lowLod)>=0x10000000)fail("low-LOD data (resource+0x70) is null or unreadable");
+#endif
     uint64_t actors=0;
     if(!s.read(p.unit.address+UnitFirst,&p.unit.first,4)||!s.read(p.unit.address+UnitPool,&p.unit.pool,4)
        ||!p.unit.pool||p.unit.pool>MaxPool||p.unit.first>=MaxPool||p.unit.pool>MaxPool-p.unit.first
@@ -1507,7 +1512,7 @@ void warriorAt(const discovery::Sampler& s,uint64_t base,const Command& c,const 
             resource=u.resource;}}
 #ifndef MUTANT_WARRIOR_AT_KEPT
         // A kept resource must still be the kept object: its unit may be one warriorrestore made from it.
-        if(state.kept&&resource==state.kept->resource)if(auto why=warriorIntact(s,base,*state.kept);!why.empty())throw std::runtime_error("kept warrior resource changed: "+why);
+        if(state.kept&&resource==state.kept->resource)if(auto why=warriorIntact(s,base,*state.kept);!why.empty())throw std::runtime_error("the kept warrior resource cannot be used: "+why);
 #endif
         const auto pool=warriorPool(s,base,resource);
         log("SPAWN warriorat resource "+hex(resource)+" UUID "+fullUuid(s,resource+ResourceUuid)+" unit "+hex(pool.unit.address)+" pool "+std::to_string(pool.unit.pool)+" live "+std::to_string(pool.unit.live)+" free "+std::to_string(warriorFree(pool))+" config "+hex(pool.config)+" variation "+hex(pool.variation)+" body loaded\n");
@@ -1602,20 +1607,59 @@ bool warriorUnits(const discovery::Sampler& s,uint64_t base,uint64_t resource,co
     return true;
 }
 bool imageObject(const discovery::Sampler& s,uint64_t base,uint64_t object){const uint64_t vt=rvaOf(s,base,object);return vt&&vt<0x10000000;}
+// A held object that is still that object with a reference.
+bool heldWarrior(const discovery::Sampler& s,uint64_t base,const KeptWarrior& k,uint64_t object){
+    if(!object)return false;
+    for(const auto& h:k.held)if(h.object==object&&rvaOf(s,base,object)==h.vtable&&refs(s,object))return true;
+    return false;
 }
-std::string warriorIntact(const discovery::Sampler& s,uint64_t base,const KeptWarrior& k){
-#ifdef MUTANT_WARRIOR_KEPT_INTACT
-    (void)s;(void)base;(void)k;return {};
-#else
+// One reference of the kept resource against the keep: as kept, null with its object still held (the unload cleared
+// it: restorable), null with the object gone, another object, or unreadable.
+enum class SlotNow:uint8_t {Kept,Restorable,Unheld,Other,Unreadable};
+SlotNow slotNow(const discovery::Sampler& s,uint64_t base,const KeptWarrior& k,const WarriorSlot& l,uint64_t& now){
+    now=0;
+    if(!s.read(k.resource+l.offset,&now,8))return SlotNow::Unreadable;
+    if(now==l.object)return SlotNow::Kept;
+    if(now)return SlotNow::Other;
+    return heldWarrior(s,base,k,l.object)?SlotNow::Restorable:SlotNow::Unheld;
+}
+std::string slotText(const discovery::Sampler& s,uint64_t base,const KeptWarrior& k,const WarriorSlot& l){
+    uint64_t now=0;
+    switch(slotNow(s,base,k,l,now)){
+        case SlotNow::Kept:return {};
+        case SlotNow::Restorable:return l.what+" is null and its object "+hex(l.object)+" is held";
+        case SlotNow::Unheld:return l.what+" is null and its object "+hex(l.object)+" is no longer held";
+        case SlotNow::Other:return l.what+" names another object "+hex(now)+" ("+hex(l.object)+" at the keep)";
+        default:return l.what+" is unreadable";}
+}
+}
+std::string warriorSame(const discovery::Sampler& s,uint64_t base,const KeptWarrior& k){
     if(!k.resource)return "nothing kept";
     if(rvaOf(s,base,k.resource)!=k.resourceVtable||reflectedType(s,base,k.resource)!=MuleResourceType)return "the unit resource's vtable changed (freed or reused)";
     if(uuidAt(s,k.resource+ResourceUuid)!=k.uuid)return "the unit resource's UUID changed";
     if(get<uint8_t>(s,k.resource+0x58,0xff)!=4)return "the unit resource is no longer Warriors_Battle";
     if(!refs(s,k.resource))return "the unit resource's reference count is 0";
-    if(!k.config||get<uint64_t>(s,k.resource+MuleConfig)!=k.config||!k.unitConfig||get<uint64_t>(s,k.resource+MuleUnitConfig)!=k.unitConfig)return "the unit resource names another config or unit config";
     for(const auto& h:k.held)if(rvaOf(s,base,h.object)!=h.vtable||!refs(s,h.object))return h.what+" changed or lost its references";
     return {};
+}
+std::string warriorIntact(const discovery::Sampler& s,uint64_t base,const KeptWarrior& k){
+#ifdef MUTANT_WARRIOR_KEPT_INTACT
+    (void)s;(void)base;(void)k;return {};
+#else
+    if(auto why=warriorSame(s,base,k);!why.empty())return why;
+    // A reference that names another object, or a cleared one whose object is gone, is a change; cleared ones whose
+    // objects are all held are what the replay's unload leaves: warriorrestore sets them again.
+    std::string cleared;
+    for(const auto& l:k.slots){uint64_t now=0;const auto state=slotNow(s,base,k,l,now);
+        if(state==SlotNow::Kept)continue;
+        if(state!=SlotNow::Restorable)return "the unit resource's "+slotText(s,base,k,l);
+        cleared+=(cleared.empty()?"":", ")+l.what;}
+    if(!cleared.empty())return "restorable: "+cleared+" null after the unload, the object(s) still held (warriorrestore sets them again)";
+    return {};
 #endif
+}
+namespace {
+const char* streamText(int stream){return stream==2?"loaded":stream==1?"linked, not loaded":"no link";}
 }
 void warriorKeep(const discovery::Sampler& s,uint64_t base,const Command& c,WarriorState& state,const WarriorApi& api,const Log& log){
     auto refuse=[&](const std::string& why){log("SPAWN warriorkeep refused: "+why+"; nothing is held, do not rely on it after the replay\n");};
@@ -1632,14 +1676,14 @@ void warriorKeep(const discovery::Sampler& s,uint64_t base,const Command& c,Warr
         // The same strict read warriorat makes: exact classes, type 4, config, unit config, variation, loaded body
         // data with its entity resource, a readable pool.
         const auto pool=warriorPool(s,base,resource);
-        KeptWarrior k;k.resource=resource;k.resourceVtable=rvaOf(s,base,resource);k.uuid=pool.unit.uuid;k.config=pool.config;
-        uint64_t lowLod=0,body=bodyData(s,resource),entity=0,second=0;
-        if(!s.read(resource+MuleUnitConfig,&k.unitConfig,8)||!k.unitConfig||!s.read(resource+MuleLowLod,&lowLod,8)
+        KeptWarrior k;k.resource=resource;k.resourceVtable=rvaOf(s,base,resource);k.uuid=pool.unit.uuid;
+        uint64_t unitConfig=0,lowLod=0,body=bodyData(s,resource),entity=0,second=0;
+        if(!s.read(resource+MuleUnitConfig,&unitConfig,8)||!unitConfig||!s.read(resource+MuleLowLod,&lowLod,8)
            ||!body||!s.read(body+BodyEntityResource,&entity,8)||!entity||!s.read(body+BodySecondResource,&second,8))
             throw std::runtime_error("unit config, low-LOD data or body data unreadable");
         struct Want{uint64_t object;const char* what;bool required;};
-        const Want wants[]={{resource,"unit resource",true},{k.config,"config (+0x60)",true},{k.unitConfig,"unit config (+0x68)",true},
-            {lowLod,"low-LOD data (+0x70)",false},{pool.variation,"variation (+0x80)",false},{body,"body data",true},
+        const Want wants[]={{resource,"unit resource",true},{pool.config,"config (+0x60)",true},{unitConfig,"unit config (+0x68)",true},
+            {lowLod,"low-LOD data (+0x70)",true},{pool.variation,"variation (+0x80)",false},{body,"body data",true},
             {entity,"body entity resource (+0x38)",true},{second,"body second resource (+0x40)",false}};
         // Everything is checked before the first reference is taken.
 #ifndef MUTANT_WARRIOR_KEEP_MISSING
@@ -1662,6 +1706,11 @@ void warriorKeep(const discovery::Sampler& s,uint64_t base,const Command& c,Warr
         if(failed){
             for(auto it=k.held.rbegin();it!=k.held.rend();++it)if(rvaOf(s,base,it->object)==it->vtable&&refs(s,it->object))api.release(it->object);
             return refuse("hold incomplete (the new references were given back)");}
+        // The resource's own references as they are now: an unload clears them, warriorrestore sets them again.
+        k.body=body;
+        const std::pair<uint64_t,uint64_t> named[]={{MuleConfig,pool.config},{MuleUnitConfig,unitConfig},{MuleLowLod,lowLod},{MuleVariation,pool.variation}};
+        const char* names[]={"config (+0x60)","unit config (+0x68)","low-LOD data (+0x70)","variation (+0x80)"};
+        for(size_t i=0;i<4;++i)if(named[i].second)k.slots.push_back({named[i].first,named[i].second,names[i],false});
         state.kept=k;
         log("SPAWN warriorkeep ready: resource "+hex(resource)+" UUID "+fullUuid(s,resource+ResourceUuid)+", "+std::to_string(k.held.size())+" objects held; the replay may end (warriorrelease first)\n");
     }catch(const std::exception& e){refuse(e.what());}
@@ -1670,32 +1719,93 @@ void warriorKeptRead(const discovery::Sampler& s,uint64_t base,const WarriorStat
     if(!state.kept){log("SPAWN warriorkept: nothing kept\n");return;}
     const auto& k=*state.kept;const auto why=warriorIntact(s,base,k);
     WarriorUnits u;const bool read=warriorUnits(s,base,k.resource,k.uuid,u);
-    const int stream=why.empty()?bodyStream(s,k.resource):0;const uint64_t body=why.empty()?bodyData(s,k.resource):0;
+    // The stream is read whenever the resource is still the kept object (its references may be cleared).
+    const bool same=warriorSame(s,base,k).empty();
+    const int stream=same?bodyStream(s,k.resource):0;const uint64_t body=same?bodyData(s,k.resource):0;
     const bool heldBody=std::any_of(k.held.begin(),k.held.end(),[&](const ArenaHold& h){return h.object==body;});
+    const bool relink=same&&!stream&&heldWarrior(s,base,k,k.body);
     log("SPAWN warriorkept: resource "+hex(k.resource)+" "+(why.empty()?std::string("intact"):why)+", references "+std::to_string(refs(s,k.resource))
         +", unit "+(!read?std::string("unreadable"):u.unit?hex(u.unit)+" pool "+std::to_string(u.pool)+" live "+std::to_string(u.live):std::string("not loaded"))
         +", units with its UUID "+(read?std::to_string(u.sameUuid):std::string("unknown"))+(k.listed?", listed by warriorrestore":"")
-        +", body stream "+(stream==2?"loaded "+hex(body)+(heldBody?" (the held object)":" (a new object)"):stream==1?std::string("linked, not loaded"):std::string("no link"))
+        +", body stream "+(stream==2?"loaded "+hex(body)+(heldBody?" (the held object)":" (a new object)"):stream==1?std::string("linked, not loaded"):!same?std::string("not read"):relink?std::string("no link (warriorrestore links it again from the held body data)"):std::string("no link"))
         +", owned warriors "+std::to_string(state.owned.size())+"\n");
     for(const auto& h:k.held){
-        const bool same=rvaOf(s,base,h.object)==h.vtable;
-        log("SPAWN warrior held "+h.what+" "+hex(h.object)+": "+(same?"same object, references "+std::to_string(refs(s,h.object)):std::string("vtable changed (freed or reused)"))+"\n");}
+        const bool object=rvaOf(s,base,h.object)==h.vtable;
+        log("SPAWN warrior held "+h.what+" "+hex(h.object)+": "+(object?"same object, references "+std::to_string(refs(s,h.object)):std::string("vtable changed (freed or reused)"))+"\n");}
+    if(!same)return;
+    for(const auto& l:k.slots){
+        const auto text=slotText(s,base,k,l);
+        log("SPAWN warrior reference "+(text.empty()?l.what+" names "+hex(l.object)+" as kept":text)+(l.set?" (set by warriorrestore)":"")+"\n");}
+    // What an unload left of the held objects' own references (read only; nothing sets these again).
+    for(const auto& l:k.slots)if(l.offset==MuleLowLod&&heldWarrior(s,base,k,l.object))
+        log("SPAWN warrior held low-LOD data's effects: +0x20 "+pointerField(s,l.object+0x20)+", +0x28 "+pointerField(s,l.object+0x28)+"\n");
+    if(heldWarrior(s,base,k,k.body))
+        log("SPAWN warrior held body data's resources: +0x38 "+pointerField(s,k.body+BodyEntityResource)+", +0x40 "+pointerField(s,k.body+BodySecondResource)+"\n");
 }
 void warriorRestore(const discovery::Sampler& s,uint64_t base,WarriorState& state,const WarriorApi& api,const Log& log){
     auto refuse=[&](const std::string& why){log("SPAWN warriorrestore refused: "+why+"\n");};
     if(!state.kept)return refuse("nothing kept (warriorkeep inside the Cliff replay first)");
-    if(!api.list)return refuse("the listing native is missing");
+    if(!api.list||!api.poke||!api.addRef)return refuse("the listing or reference natives are missing");
     auto& k=*state.kept;
 #ifndef MUTANT_WARRIOR_RESTORE_INTACT
-    if(const auto why=warriorIntact(s,base,k);!why.empty())return refuse(why);
+    if(const auto why=warriorSame(s,base,k);!why.empty())return refuse(why);
+#endif
+    // Every refusal comes before the first write. A reference the unload cleared is set again below; one that names
+    // another object, or whose object is no longer held, is never written.
+    for(const auto& l:k.slots){uint64_t now=0;const auto slot=slotNow(s,base,k,l,now);
+        if(slot==SlotNow::Kept||slot==SlotNow::Restorable)continue;
+#ifdef MUTANT_WARRIOR_RESTORE_OTHER
+        if(slot==SlotNow::Other)continue;
+#endif
+#ifdef MUTANT_WARRIOR_RESTORE_UNHELD
+        if(slot==SlotNow::Unheld)continue;
+#endif
+        return refuse("the unit resource's "+slotText(s,base,k,l)+": nothing written");}
+#ifndef MUTANT_WARRIOR_RESTORE_HANDLE
+    // The unit's start (0x22f70c0) reads the body stream's handle with no test.
+    if(!get<uint64_t>(s,k.resource+BodyStream))return refuse("the body stream's handle (resource+0x38) is null or unreadable: the unit's start reads it untested");
 #endif
     uint64_t manager=0;WarriorUnits u;
     if(!s.read(base+ActorManagerSlot,&manager,8)||!manager||!warriorUnits(s,base,k.resource,k.uuid,u))return refuse("the current world's actor manager or unit list is unreadable");
-    if(u.unit){log("SPAWN warriorrestore: the unit "+hex(u.unit)+" of the kept resource is loaded already (the replay's, or restored before): nothing to do\n");return;}
 #ifndef MUTANT_WARRIOR_RESTORE_UUID
     // The request finds its unit by UUID: a second unit with it (the replay loaded again) would be ambiguous.
-    if(u.sameUuid)return refuse("another loaded unit resource carries the kept UUID (the replay runs?); warriordrop, then keep that one");
+    if(!u.unit&&u.sameUuid)return refuse("another loaded unit resource carries the kept UUID (the replay runs?); warriordrop, then keep that one");
 #endif
+    // The references first: the actor setup reads config and unit config, and the necrosis effect the low-LOD data,
+    // with no test. Each slot is an engine reference: it gets a reference of its own, which warriordrop gives back.
+    for(auto& l:k.slots){uint64_t now=0;
+        if(slotNow(s,base,k,l,now)==SlotNow::Kept)continue;
+        const uint32_t before=refs(s,l.object);
+#ifndef MUTANT_WARRIOR_RESTORE_SLOTS
+        api.poke(k.resource+l.offset,&l.object,8);
+#endif
+#ifndef MUTANT_WARRIOR_RESTORE_SLOT_REF
+        api.addRef(l.object);
+#endif
+        const bool written=get<uint64_t>(s,k.resource+l.offset)==l.object,counted=refs(s,l.object)==before+1;
+        if(!written||!counted){
+            // Never leave a slot naming an object without its reference, or a reference without its slot.
+            if(written&&!counted){const uint64_t none=0;api.poke(k.resource+l.offset,&none,8);}
+            if(!written&&counted&&api.release)api.release(l.object);
+            return refuse("the unit resource's "+l.what+" could not be set to the held "+hex(l.object)+" (write or reference not verified): no unit made");}
+        l.set=true;
+        log("SPAWN warriorrestore: "+l.what+" was null after the replay's unload: set to the held "+hex(l.object)+", references "+std::to_string(before)+" -> "+std::to_string(refs(s,l.object))+"\n");}
+    // The body link: a stream without a link never loads (the request is a no-op) and the unit would make no body.
+    // The streaming manager links a reference to a target object from that object's Location and UUID.
+    int stream=bodyStream(s,k.resource);
+#ifndef MUTANT_WARRIOR_RESTORE_LINK_ANY
+    if(!stream)
+#endif
+    {
+        const bool held=heldWarrior(s,base,k,k.body);
+#ifndef MUTANT_WARRIOR_RESTORE_LINK
+        if(held&&api.link){api.link(k.resource+BodyStream,k.body);stream=bodyStream(s,k.resource);
+            log("SPAWN warriorrestore: the body stream had no link after the replay's unload: linked again from the held body data "+hex(k.body)+", now "+(stream?streamText(stream):"STILL NO LINK")+"\n");}
+        else
+#endif
+            log(std::string("SPAWN warriorrestore: the body stream has no link and ")+(held?"the link native is missing":"the body data is no longer held")+": a unit made now gets no body\n");
+    }
+    if(u.unit){log("SPAWN warriorrestore: the unit "+hex(u.unit)+" of the kept resource is loaded already (the replay's, or restored before): nothing to do\n");return;}
 #ifndef MUTANT_WARRIOR_RESTORE_RECEIPT
     k.listed=true;k.manager=manager;   // cleanup ownership before the native runs
 #endif
@@ -1705,7 +1815,7 @@ void warriorRestore(const discovery::Sampler& s,uint64_t base,WarriorState& stat
     if(!warriorUnits(s,base,k.resource,k.uuid,after)||!after.unit||rvaOf(s,base,after.unit)!=MuleUnitVtable){
         if(warriorUnits(s,base,k.resource,k.uuid,after)&&!after.unit)k.listed=false;
         return refuse("the handler made no MULE unit for the kept resource (MaxInstanceCount over the id range, or the list is unreadable)");}
-    const int stream=bodyStream(s,k.resource);
+    stream=bodyStream(s,k.resource);
     log("SPAWN warriorrestore: unit "+hex(after.unit)+" made from the kept resource "+hex(k.resource)+", pool "+std::to_string(after.pool)+" live "+std::to_string(after.live)
         +", body stream "+(stream==2?"loaded "+hex(bodyData(s,k.resource)):stream==1?std::string("linked, not loaded yet (it streams: warriorkept until loaded)"):std::string("NO LINK: the body cannot stream here"))+"\n");
 }
@@ -1718,7 +1828,7 @@ void warriorDrop(const discovery::Sampler& s,uint64_t base,WarriorState& state,c
     if(!state.owned.empty())return refuse(std::to_string(state.owned.size())+" owned warrior(s) still live on this resource: warriorrelease first");
 #endif
     if(k.listed){
-        uint64_t manager=0;WarriorUnits u;const auto why=warriorIntact(s,base,k);
+        uint64_t manager=0;WarriorUnits u;const auto why=warriorSame(s,base,k);
         if(!s.read(base+ActorManagerSlot,&manager,8)||!warriorUnits(s,base,k.resource,k.uuid,u))return refuse("the actor manager or unit list is unreadable: the restored unit stays, nothing given back");
         if(manager!=k.manager||!u.unit){log("SPAWN warriordrop: the unit warriorrestore made is gone (another actor manager or unit list): nothing to unlist\n");k.listed=false;}
         else{
@@ -1734,6 +1844,16 @@ void warriorDrop(const discovery::Sampler& s,uint64_t base,WarriorState& state,c
             if(!warriorUnits(s,base,k.resource,k.uuid,after)||after.unit)return refuse("the unit is still listed after 0x22fb000: the references stay");
             k.listed=false;log("SPAWN warriordrop: restored unit "+hex(u.unit)+" taken away (0x22fb000)\n");}
     }
+    // The references warriorrestore set: null again and their reference given back, while the resource is still the
+    // kept object and the slot still names what was set (a freed resource released them itself).
+    const bool owner=rvaOf(s,base,k.resource)==k.resourceVtable&&refs(s,k.resource);
+    for(auto& l:k.slots)if(l.set){
+        uint64_t now=0;const bool ours=owner&&api.poke&&s.read(k.resource+l.offset,&now,8)&&now==l.object&&refs(s,l.object);
+#ifndef MUTANT_WARRIOR_DROP_SLOTS
+        if(ours){const uint64_t none=0;api.poke(k.resource+l.offset,&none,8);api.release(l.object);}
+#endif
+        log("SPAWN warriordrop: "+l.what+(ours?" null again, its reference on "+hex(l.object)+" given back":std::string(" changed: left alone"))+"\n");
+        l.set=false;}
     for(auto it=k.held.rbegin();it!=k.held.rend();++it){
 #ifndef MUTANT_WARRIOR_DROP_CHANGED
         if(rvaOf(s,base,it->object)!=it->vtable||!refs(s,it->object)){log("SPAWN warriordrop: "+it->what+" "+hex(it->object)+" changed: left alone\n");continue;}
@@ -1910,8 +2030,10 @@ WarriorApi nativeWarriors(discovery::Sampler& s){
     check(s,CollectionIndex,{0x40,0x55,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x70,0x48,0x8d},"the collection index 0x1907da0");
     check(s,CollectionDestroy,{0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48},"the collection destructor 0x19064f0");
     check(s,ObjectRelease,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xb8,0xff,0xff,0xff,0xff,0xf0,0x0f},"the engine release 0x19f5e50");
+    check(s,StreamLink,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48},"the streaming manager's link 0x1ddb370");
     if(*reinterpret_cast<uint64_t*>(s.base+CollectionVtable)!=s.base+0x1906230)throw std::runtime_error("the object collection's vtable differs from the pinned image");
     if(get<uint64_t>(s,s.base+WarriorActorVtable+0x100)!=s.base+MuleBodyCreate)throw std::runtime_error("the MULE actor's body creation slot changed");
+    if(get<uint64_t>(s,s.base+StreamManagerVtable+0x18)!=s.base+StreamLink)throw std::runtime_error("the streaming manager's link slot changed");
     const uint64_t B=s.base;WarriorApi a;
     a.addRef=[](uint64_t object){__atomic_fetch_add(reinterpret_cast<uint32_t*>(object+RefCount),1u,__ATOMIC_SEQ_CST);};
     a.release=[B](uint64_t object){reinterpret_cast<void(*)(uint64_t)>(B+ObjectRelease)(object);};
@@ -1928,6 +2050,12 @@ WarriorApi nativeWarriors(discovery::Sampler& s){
     a.list=[handle](uint64_t r){handle(ListUnits,r);};
     a.unlist=[handle](uint64_t r){handle(UnlistUnits,r);};
     a.promote=[B](uint64_t actor){reinterpret_cast<void(*)(uint64_t)>(B+LodFinish)(actor);};
+    a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
+    // vt[+0x18](manager, ref, object, mode): links the reference to the object's stream entry; mode 0 requests nothing.
+    a.link=[B](uint64_t ref,uint64_t object){
+        const uint64_t manager=*reinterpret_cast<uint64_t*>(B+StreamManagerSlot);
+        if(!manager||*reinterpret_cast<uint64_t*>(manager)!=B+StreamManagerVtable)return;
+        reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,uint8_t)>(B+StreamLink)(manager,ref,object,0);};
     return a;
 #endif
 }

@@ -10442,7 +10442,8 @@ Engineering reference for the `puppet.cargo` lab commands `warriorkeep`, `warrio
 [Higgs and Cliff in the open world](../research/human-bosses-open-world.md). **In development, 2026-11-23.** Target:
 Steam build 13300582. "Binary" below means read instruction by instruction in the pinned executable; "inferred"
 means deduced and not read or run.
-None of these five commands has run in a game.
+`warriorkeep`, `warriorkept` and `warriordrop` ran in a game once (2026-11-23); `warriorrestore` was refused in that
+run (see "What the replay's unload leaves"), and its repair, `warriorbody` and a warrior made in the world have not run.
 
 ### What a warrior needs (binary)
 
@@ -10452,8 +10453,8 @@ None of these five commands has run in a game.
 | Config `+0x60` | `actor+0xb8` | Setup `0x2aae2d0` takes it from the setup's `+0x58` or the resource and reads its `+0x20/+0x28` at once for every type but 2; no null test |
 | Unit config `+0x68` | `actor+0xc0` | Setup reads its `+0x20`, `+0x24`, `+0x50` unconditionally (`0x2aae50c..0x2aae525`); a locator's `+0x108` would replace it, a reinforcement has no locator |
 | Variation `+0x80` | `actor+0xc8` | May be null (it was null for the battle warriors seen live; the first 400 instructions of the setup store it untested and do not read it, the rest was not read) |
-| Low-LOD data `+0x70` | not read by the setup | Held when set |
-| Body stream `+0x38` | `actor+0xb0 = &resource+0x38` | `0x1dde990` resolves it: handle `h = *ref`, entry `*h`, loaded while bit 7 of byte `*(h+8) >> 52`, data `*(entry+0x20)`. `0x1de1350` says "no link" while the entry is null or both its `+0x10` and `+0x18` are null |
+| Low-LOD data `+0x70` (`DSMuleGameActorLowLODResource`: two particle system references `+0x20`, `+0x28`) | not read by the setup | `0x2aa42e0(actor)` (called from the actor function `0x2aa2230`; a necrosis effect kept at `actor+0x3a8`) reads `*(*(unit+0x80)+0x70)+0x28` with no test of the low-LOD data (`0x2aa47fe..0x2aa480e`); a null `+0x28` is tolerated (`0x1bc7fe0` returns null). `0x2b385fa` tests it. So a warrior needs it non-null: `warriorat` refuses a resource without it |
+| Body stream `+0x38` (`DefaultSpecificData`, a `StreamingRef`) | `actor+0xb0 = &resource+0x38` | `0x1dde990` resolves it: handle `h = *ref`, entry `*h`, loaded while bit 7 of byte `*(h+8) >> 52`, data `*(entry+0x20)`. `0x1de1350` says "no link" while the entry is null or both its `+0x10` and `+0x18` are null. The handle is a 16-byte block the reference owns (made by the type's constructor `0x1dd55f0`, freed by `0x1dda190`); the code reads it with no test, so it is never null in a live object |
 | Body data `GameActorSpecificData` (`0x3cfbc38`) | resolved from the stream | Its `+0x38` EntityResource is what the body is made from; `+0x40` a second resource |
 | Pending spawn record | `actor+0xe58` | Allocated by the setup (`0x2cd4c80(8)`), as for vehicles |
 | Patrol path | argument 1 of `0x2b2dce0` | Used three ways only: matched by ObjectUUID against the loaded `DSPatrolPath`s of the world registry, node 0 (and 1) for the spawn transform, and its UUID copied into the id->route map (`0x2b2e642..0x2b2e653`). The other reader of that map, `0x2b2c8f0`, compares UUIDs to remove a path's reinforcements. So a warrior needs **no path of its own unit**: any loaded patrol path with a node serves the request. Whether the warrior's AI later wants patrol data of its own is not established |
@@ -10461,6 +10462,52 @@ None of these five commands has run in a game.
 
 The actor's per-frame update `0x2acc610` reads none of these pointers (the MULE manager `*(image+0x7bf09d8)+0x7a8`
 and actor flags only). The body's components read them once the body exists; that code was not read.
+
+### What the replay's unload leaves (one live run, and binary)
+
+Live (2026-11-23): `warriorkeep` inside the Cliff replay held six objects (unit resource, config, unit config, low-LOD
+data, body data, body entity resource; variation and the body's second resource were null). After the replay was quit
+and the save loaded, every one was still the same object with one reference, the mod's. The unit was gone, no unit
+carried the UUID, and the resource's `+0x60` and `+0x68` read null: `warriorrestore` refused. The stream's state was
+not read in that run (the old `warriorkept` printed "no link" whenever its first check failed).
+
+- The cleared slots are the resource's reflected references: `MuleConfig` `+0x60`, `MuleUnitConfig` `+0x68`,
+  `LowLODResources` `+0x70` (all `Ref`, flags 0x20), `VariationSetting` `+0x80` (`Ref`), and in the base class
+  `DefaultSpecificData` `+0x38` (`StreamingRef<GameActorSpecificData>`). The count of 1 on each held object says each
+  slot gave its reference back, as the destructor `0x2a9a920` would. The code that clears them at an unload was not
+  found (the same happened to the titan's parameter references). **Inferred, not read:** `+0x70` and `+0x80` are cleared
+  like `+0x60`/`+0x68`, and the held objects' own references (the low-LOD data's two particle systems, the held body
+  data's `+0x38`/`+0x40`) may be cleared the same way. `warriorkept` prints all of them.
+- What reads them untested: the actor setup `0x2aae2d0` reads the config and the unit config (plain values:
+  unit config `+0x20`, `+0x24`, `+0x50` are 32-bit numbers, config `+0x20/+0x28` an array of weapon ids), and
+  `0x2aa42e0` the low-LOD data. A null variation is allowed.
+- The stream. The streaming manager is `*(image+0x7ae90e0)` (vtable `0x3c1dec8`; made by `0x1dd9310`). An entry is
+  `{+0x0 Location string, +0x8 its hash, +0x10 the target's ObjectUUID (16 bytes), +0x20 the object while loaded,
+  +0x28 number of references linked}`; "no link" is a null entry or a zero UUID. `h+8` holds the manager in its low 52
+  bits and the flags byte above them.
+  - `vt[+0x10]` `0x1de3f30(mgr, ref, location, uuid)` links: finds the entry of that Location and UUID or makes one
+    (0x30 bytes), counts it and stores it in the handle.
+  - `vt[+0x18]` `0x1ddb370(mgr, ref, object, u8 mode)` links a reference **to a given object**: it takes the object's
+    `StreamingRefTarget` part (descriptor `0x4a77460`, `Location` string at its `+0x8`) and the object's ObjectUUID
+    (`object+0x8`), unlinks a different entry first, calls `vt[+0x10]`, and only for a mode of 3 or more asks for the
+    load (`vt[+0x40]`). `GameActorSpecificData` derives from `StreamingRefTarget`.
+  - `vt[+0x20]` `0x1de6930(mgr, ref)` unlinks: clears `*h`, and at the entry's last reference removes it from the
+    manager's table, releases its object and frees it. `0x1de4320(ref)` (used by the reference's destructor and by its
+    reflected setter `0x1dd56c0`) releases the load when the flags byte is set, then calls it.
+  - `vt[+0x38]` `0x1ddf0f0(mgr, ref, level)`, the request the unit's start makes, returns at once for a reference
+    without a link. So a unit made from a resource whose stream lost its link never gets a body, and nothing faults.
+  - The unit's start `0x22f70c0` reads `*(resource+0x38)` and its `+0x8` with no test and makes the request while the
+    flags byte is 0.
+  **Not established:** whether the unload unlinks the stream. The titan's kept unit resource kept its link (live:
+  re-streamed after `arenarestore`), and the reflected setter leaves a linked, unloaded reference alone when it is set
+  to null, so a link that survives is the expected case.
+
+`warriorrestore` therefore sets each reference recorded at the keep that reads null again to its held object, with one
+more reference for the slot; refuses, before any write, when a slot names another object, when a cleared slot's object
+is no longer held, or when the stream's handle is null; links a stream without a link again from the held body data
+with `vt[+0x18]` (mode 0); and only then hands the resource to `0x22facd0`. `warriordrop` takes the unit away, nulls
+the slots it set and gives their references back, then gives back the holds. A link made by `warriorrestore` is not
+undone: the resource's destructor unlinks it.
 
 ### Unit lifetime (binary)
 
@@ -10504,11 +10551,11 @@ does not exclude, and logs before and after.
 | Command | Does | Refuses |
 |---|---|---|
 | `warriorkeep [0xR]` | Inside the replay: after the same strict read as `warriorat` (exact classes, type 4, config, unit config, loaded body data, readable pool), one reference each on the resource, config, unit config, low-LOD data and variation when set, the body data and its two resources. Every object is checked before the first reference; each increment is read back; a failure gives the new ones back | No loaded Warriors_Battle unit, a missing or unreferenced object, something kept already |
-| `warriorkept` | Reads: resource intact, each held object the same object with its count, the unit (pool, live), units carrying the UUID, the body stream (loaded with the held or a new object, linked, no link) | none (read only) |
-| `warriorrestore` | Settled open world (the gate of `arenarestore`): the kept resource in a collection of its own to `0x22facd0`; verifies a MULE unit now names it; logs the stream | Nothing kept, a changed object, an unreadable unit list, another unit with the UUID; nothing to do when the resource's unit exists |
-| `warriorat N X Y Z [0xR]` | Unchanged request. New: a kept resource must be intact; each new actor must carry the unit, `&resource+0x38`, the resource's config and unit config and a pending record, else it is released at once | As before, plus those |
+| `warriorkept` | Reads: resource `intact`, `restorable: ...` (references null after the unload, their objects held) or what changed; each held object the same object with its count; each recorded reference (as kept, null with its object held, another object, set by `warriorrestore`); the unit (pool, live), units carrying the UUID, the body stream (loaded with the held or a new object, linked, no link); the low-LOD data's and the held body data's own references | none (read only) |
+| `warriorrestore` | Settled open world (the gate of `arenarestore`): each cleared reference set to its held object with a reference (write and count read back); a stream without a link linked again from the held body data; then the kept resource in a collection of its own to `0x22facd0`; verifies a MULE unit now names it; logs the stream | Nothing kept, a changed object, a reference naming another object, a cleared reference whose object is no longer held, a null stream handle, an unreadable unit list, another unit with the UUID. With the resource's unit loaded it only sets references and the link |
+| `warriorat N X Y Z [0xR]` | Unchanged request. A resource needs config, unit config and low-LOD data; a kept resource must be intact (a restorable one is refused: `warriorrestore` first); each new actor must carry the unit, `&resource+0x38`, the resource's config and unit config and a pending record, else it is released at once | As before, plus those |
 | `warriorbody` | Realization check and promotion as above | Stream not loaded, an actor the game keeps without a LOD, a changed identity |
-| `warriordrop` | A unit `warriorrestore` made is taken away with `0x22fb000` (only as the kept object, with no live actor), then each held object that is still the same object is released | Owned warriors, a live actor in the restored unit, an unreadable unit list |
+| `warriordrop` | A unit `warriorrestore` made is taken away with `0x22fb000` (only as the kept object, with no live actor); each reference `warriorrestore` set that still names its object is nulled and its reference given back; then each held object that is still the same object is released | Owned warriors, a live actor in the restored unit, an unreadable unit list |
 
 `roomexit` refuses while a restored warrior unit is listed. A load does not release the references. When the actor
 manager's address changes the mod forgets that it listed the unit and says so.
@@ -10526,14 +10573,25 @@ Optionally `warriorat 1 X Y Z`, `warriorbody`, `warriorrelease` as a control. No
 replay through the game.
 
 In the settled open world, near a MULE camp (the request needs one loaded patrol path): `warriorkept` (expect
-`intact`, `unit not loaded`, stream `linked, not loaded`); `warriorrestore` (expect `unit ... made from the kept
-resource`); `warriorkept` every few seconds until `body stream loaded ... (a new object)`; `warriorat 1 X Y Z` within
+`restorable: config (+0x60), unit config (+0x68), low-LOD data (+0x70) null after the unload`, `unit not loaded`,
+stream `linked, not loaded` or `no link (warriorrestore links it again from the held body data)`, one
+`warrior reference ... is null and its object 0x... is held` line per slot); `warriorrestore` (expect one
+`... was null after the replay's unload: set to the held 0x..., references 1 -> 2` line per slot, `linked again from
+the held body data` only if there was no link, then `unit ... made from the kept resource`); `warriorkept` (expect
+`intact` and `(set by warriorrestore)`) every few seconds until `body stream loaded ... (a new object)`;
+`warriorat 1 X Y Z` within
 680 m of the porter (expect an id of kind 1 and no `bad state` line); after 3 s `warriorbody` (expect `realized by
 the game`, or `before`/`after ...; promoted`); `humaninv`; watch for 60 s; `warriorrelease`; `warriordrop` (expect
-`restored unit ... taken away` and one `given back` per object).
+`restored unit ... taken away`, one `null again, its reference on 0x... given back` per slot and one `given back` per
+object).
 
 ### Not established
 
+- The code that clears a kept object's references at its file's unload, and with it whether the held config, unit
+  config, low-LOD data and body data keep their own references (a restored low-LOD data with null effects is tolerated
+  by `0x2aa42e0`; the unit config's members beyond `+0x20`, `+0x24`, `+0x50` were not read).
+- Whether a link made from the held body data loads: it needs the body data's Location to name a stream that is
+  still mounted outside the replay.
 - Whether the body data streams again outside the replay (the titan's did in the private room; a warrior's needs
   whatever file its stream links to), and whether its entity resource's own dependencies (model, weapon, AI
   resources) come with it.
