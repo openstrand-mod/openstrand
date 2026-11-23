@@ -1,0 +1,180 @@
+#include "arenaload.h"
+#include <cstring>
+#include <iostream>
+#include <map>
+#include <stdexcept>
+using namespace mod::arenaload;
+namespace plan=mod::arenaplan;
+#define CHECK(x) do{if(!(x))throw std::runtime_error("arena load oracle: " #x);}while(0)
+// A fake game: a scene manager with a global root, the mission's large scene under it and the arena's scene under that;
+// the mission record of arenaplan's fake; a catcher manager; the area. force() writes the forced state as the game does.
+struct World {
+    static constexpr uint64_t B=0x140000000,MG=0x100000,RA=0x110000,AA=0x118000,ROOT=0x200000,LARGE=0x201000,ARENA=0x202000,OTHER=0x203000,EXT=0x204000;
+    static constexpr uint64_t S=0x300000,R=0x310000,M=0x320000,C=0x330000,F=0x340000,U=0x341000,CM=0x400000,TA=0x410000,T=0x420000,RES=0x430000,H=0x440000,E=0x450000,TXT=0x460000,BODY=0x470000,AR=0x480000;
+    std::map<uint64_t,uint8_t> memory;
+    struct Call {char what;uint64_t scene;unsigned value;Uuid key;bool freeMission;};
+    std::vector<Call> calls;unsigned lookups=0;std::string logged;std::function<void(uint64_t)> hook;
+    State state;Boss boss;
+    const Uuid resourceKey{{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16}},largeKey{{16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1}};
+    template<class V> void put(uint64_t at,const V& v){auto p=reinterpret_cast<const uint8_t*>(&v);for(size_t i=0;i<sizeof v;++i)memory[at+i]=p[i];}
+    template<class V> V get(uint64_t at){V v{};auto p=reinterpret_cast<uint8_t*>(&v);for(size_t i=0;i<sizeof v;++i)p[i]=memory.at(at+i);return v;}
+    void pin(uint64_t rva,std::initializer_list<uint8_t> bytes){uint64_t at=B+rva;for(uint8_t b:bytes)memory[at++]=b;}
+    void sceneAt(uint64_t at,const Uuid& original,uint64_t parent,int32_t type){
+        for(uint64_t i=0;i<0x3a0;++i)memory[at+i]=0;
+        put(at,B+SceneClass);Uuid own=original;own[15]^=0x55;put(at+SceneUuid,own);put(at+SceneOriginal,original);put(at+SceneParent,parent);
+        put(at+SceneType,type);put(at+SceneActive,uint8_t(3));put(at+SceneEnabled,uint8_t(1));
+    }
+    void list(std::initializer_list<uint64_t> scenes){put(MG+AllCount,int32_t(scenes.size()));uint64_t at=AA;for(uint64_t p:scenes){put(at,p);at+=8;}}
+    explicit World(Boss b=Boss::Titan,uint64_t klass=plan::MainClass):boss(b){
+        put(B+ManagerSlot,MG);put(MG+ManagerState,uint32_t(1));put(MG+RootCount,int32_t(1));put(MG+RootArray,RA);put(RA,ROOT);put(MG+AllArray,AA);
+        for(uint64_t i=0;i<64;++i)memory[AA+i]=0;
+        sceneAt(ROOT,Uuid{{0x70}},0,3);put(ROOT+SceneOpen,uint8_t(1));put(ROOT+SceneStream,uint8_t(2));put(ROOT+SceneExtension,EXT);for(uint64_t i=0;i<0x30;++i)memory[EXT+i]=0;put(EXT+0x28,uint8_t(1));
+        sceneAt(LARGE,largeKey,ROOT,1);put(LARGE+SceneCondition,uint64_t(0x999000));
+        sceneAt(ARENA,sceneUuid(b),LARGE,2);put(ARENA+SceneObjects,H);
+        put(H,E);put(H+8,uint64_t(0));put(E,TXT);put(E+EntryUuid,Uuid{{0x61}});put(E+EntryObject,uint64_t(0));put(E+EntryLinks,uint32_t(1));
+        const char* location="ds/levels/arena_file";for(size_t i=0;i<=strlen(location);++i)memory[TXT+i]=uint8_t(location[i]);
+        list({ROOT,LARGE,ARENA});
+        // arenaplan's mission record: resource M, scene resource C naming the large scene, activation fact F.
+        put(B+plan::MissionSlot,S);put(R,M);put(M,B+klass);put(M+8,resourceKey);put(M+0x38,uint64_t(b==Boss::Titan?20610:25640));put(M+0x88,uint16_t(200));
+        put(M+(klass==plan::FreeClass?0xb8:0x128),C);put(C,B+plan::SceneClass);put(C+0x20,largeKey);put(C+0x30,F);put(C+0x38,uint64_t(0));
+        put(F,B+plan::FactClass);put(F+8,Uuid{{0xaa}});put(U,B+plan::FactClass);put(U+8,Uuid{{0xbb}});
+        pin(plan::Lookup,{0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x0f,0x5e,0xc2});
+        pin(ForceFn,{0x48,0x85,0xc9,0x74,0x0b,0x88,0x91,0x30,0x03,0x00,0x00,0xe9,0xc0,0xe8,0xff,0xff});
+        pin(Reevaluate,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x50,0x48});
+        pin(ActivateLarge,{0x40,0x53,0x57,0x41,0x56,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x10,0xa0,0xb9,0x01});
+        pin(ActivateFree,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x48,0x83,0xec,0x50,0x48,0x8b,0x05,0xcd});
+        put(B+CatcherSlot,CM);put(CM+TerritoryCount,int32_t(0));put(CM+TerritoryArray,TA);put(TA,T);
+        put(B+AreaSlot,AR);put(AR+AreaValid,uint8_t(1));put(AR+AreaId,uint16_t(200));
+    }
+    // The game's side of a finished load: the scenes loaded, the territory listed with its record, the body streamed.
+    void streamed(){
+        put(LARGE+SceneStream,uint8_t(2));put(LARGE+SceneActive,uint8_t(1));put(ARENA+SceneStream,uint8_t(2));put(ARENA+SceneActive,uint8_t(1));
+        put(CM+TerritoryCount,int32_t(1));put(T+8,territoryUuid(boss));put(T+TerritoryScene,ARENA);put(T+TerritoryResource,RES);
+        put(RES+ResourceBody,H+0x100);put(H+0x100,E+0x100);put(H+0x108,uint64_t(0xf9)<<52);
+        put(E+0x100,TXT);put(E+0x100+EntryUuid,Uuid{{0x62}});put(E+0x100+EntryObject,BODY);put(E+0x100+EntryLinks,uint32_t(1));
+    }
+    bool read(uint64_t a,void* p,size_t n){if(hook)hook(a);for(size_t i=0;i<n;++i){auto it=memory.find(a+i);if(it==memory.end())return false;static_cast<uint8_t*>(p)[i]=it->second;}return true;}
+    mod::discovery::Sampler sampler(){return {[this](uint64_t a,void* p,size_t n){return read(a,p,n);},B};}
+    Api api(){
+        Api a;a.lookup=[this](uint64_t records,uint64_t id,uint8_t kinds){++lookups;CHECK(records==S+plan::Records&&kinds==0xff);CHECK(id==(boss==Boss::Titan?20610u:25640u));return R;};
+        a.force=[this](uint64_t scene,uint8_t value){calls.push_back({'f',scene,value,{},false});put(scene+SceneForced,value);};
+        a.activate=[this](const Uuid& key,bool enable,bool freeMission){calls.push_back({'a',0,enable,key,freeMission});};
+        return a;
+    }
+    Command command(const std::string& words){auto c=parse(words+" run","run");CHECK(c);return *c;}
+    bool probe(Gate g={true,true,true}){auto s=sampler();return scene(s,command(std::string("arenascene ")+(boss==Boss::Titan?"titan":"whale")),g,api(),state,[this](const std::string& r){logged+=r;});}
+    bool ask(uint32_t mode=0,Gate g={true,true,true}){auto s=sampler();
+        return load(s,command(std::string("arenaload ")+(boss==Boss::Titan?"titan ":"whale ")+std::to_string(mode)),g,api(),state,[this](const std::string& r){logged+=r;});}
+    Progress poll(Gate g={true,true,true}){auto s=sampler();return loaded(s,g,state,[this](const std::string& r){logged+=r;});}
+    bool giveBack(Gate g={true,true,true}){auto s=sampler();return unload(s,g,api(),state,[this](const std::string& r){logged+=r;});}
+    bool has(const std::string& part)const{return logged.find(part)!=std::string::npos;}
+};
+// A refused load wrote nothing, called nothing and kept no receipt.
+template<class Change> void refused(Change change,uint32_t mode=0,Boss boss=Boss::Titan,uint64_t klass=plan::MainClass){
+    World w(boss,klass);change(w);const auto before=w.memory;
+    CHECK(!w.ask(mode));CHECK(w.calls.empty());CHECK(w.memory==before);CHECK(!w.state.active);CHECK(w.has("nothing written"));
+}
+int main(){try{
+    CHECK(parse("arenascene titan run","run")->verb==Verb::Scene);CHECK(parse("arenascene whale run","run")->boss==Boss::Whale);
+    {auto c=parse("arenascene 0102030405060708090a0b0c0d0e0f10 run","run");CHECK(c&&!c->boss&&c->uuid[0]==1&&c->uuid[15]==0x10);}
+    {auto c=parse("arenaload whale 2 run\n","run");CHECK(c&&c->verb==Verb::Load&&c->boss==Boss::Whale&&c->mode==2);}
+    CHECK(parse("arenaload titan run","run")->mode==0);CHECK(parse("arenaloaded run","run")->verb==Verb::Loaded);CHECK(parse("arenaunload run","run")->verb==Verb::Unload);
+    for(auto t:{"arenaload titan old","arenaload titan","arenaload catcher run","arenaload titan 3 run","arenaload titan 0 1 run","arenaloaded 1 run","arenaunload titan run",
+                "arenascene run","arenascene 0102 run","arenascene 0102030405060708090A0B0C0D0E0F10 run","arenascene 00000000000000000000000000000000 run","arenaplan titan run"})CHECK(!parse(t,"run"));
+    CHECK(!parse("arenaload titan run",""));
+    CHECK(mod::arenaplan::hexUuid(sceneUuid(Boss::Titan))=="417f324c37f141738f46ec77921743d7"&&mod::arenaplan::hexUuid(territoryUuid(Boss::Whale))=="7506205c5d4933c09ab82d917f223e75");
+    CHECK(catcherType(Boss::Titan)==3&&catcherType(Boss::Whale)==2);
+    // The probe: everything read, nothing written or asked, in the world (unloaded) and with the arena streamed.
+    for(auto boss:{Boss::Titan,Boss::Whale}){
+        World w(boss);const auto before=w.memory;CHECK(w.probe());CHECK(w.calls.empty()&&w.memory==before);
+        CHECK(w.has("1 top-level scenes, 3 registered scenes; current area 200"));CHECK(w.has("global scene 0x200000"));CHECK(w.has("ds GlobalForMission"));
+        CHECK(w.has("chain[0] scene 0x202000"));CHECK(w.has("type 2 OwnedByParent"));CHECK(w.has("chain[1] scene 0x201000"));CHECK(w.has("chain[2] scene 0x200000"));
+        CHECK(w.has("Location \"ds/levels/arena_file\" UUID 61000000000000000000000000000000"));CHECK(w.has("not loaded"));
+        CHECK(w.has("large scene 100f0e0d0c0b0a090807060504030201"));CHECK(w.has("it is the arena's scene or one of its ancestors"));
+        CHECK(w.has("territory "+mod::arenaplan::hexUuid(territoryUuid(boss))+" listed 0 time(s)"));
+        CHECK(w.has("arenaload would ask for scene 0x201000"));CHECK(w.has("the mission's activation fact, then the forced state"));
+        World loaded(boss);loaded.streamed();const auto then=loaded.memory;CHECK(loaded.probe());CHECK(loaded.calls.empty()&&loaded.memory==then);
+        CHECK(loaded.has("listed 1 time(s): 0x420000 scene record 0x202000 resource 0x430000"));CHECK(loaded.has("flags 0xf9 loaded object 0x470000"));
+        CHECK(loaded.has("arenaload would refuse"));}
+    {World w;w.list({World::ROOT,World::LARGE});CHECK(w.probe());CHECK(w.has("0 registered scene(s)"));CHECK(w.has("not part of this world's scene tree"));CHECK(w.has("NOT the arena's scene"));CHECK(w.has("arenaload would refuse"));}
+    for(unsigned i=0;i<3;++i){World w;Gate g{true,true,true};if(i==0)g.lab=false;if(i==1)g.thread=false;if(i==2)g.loaded=false;const auto before=w.memory;
+        CHECK(!w.probe(g));CHECK(!w.ask(0,g));CHECK(w.poll(g)==Progress::Refused);CHECK(!w.giveBack(g));CHECK(w.calls.empty()&&!w.lookups&&w.memory==before);}
+    // The load: the fact first, then the forced state; only what was checked.
+    for(auto boss:{Boss::Titan,Boss::Whale}){
+        World w(boss);CHECK(w.ask());CHECK(w.calls.size()==2);
+        CHECK(w.calls[0].what=='a'&&w.calls[0].value==1&&w.calls[0].key==w.resourceKey&&!w.calls[0].freeMission);
+        CHECK(w.calls[1].what=='f'&&w.calls[1].scene==World::LARGE&&w.calls[1].value==1);
+        CHECK(w.state.active&&w.state.forced&&w.state.factSet&&w.state.large==World::LARGE&&w.state.largeUuid==w.largeKey&&w.state.boss==boss);
+        CHECK(w.get<uint8_t>(World::LARGE+SceneForced)==1&&w.get<uint8_t>(World::ARENA+SceneForced)==0&&w.get<uint8_t>(World::ROOT+SceneForced)==0);
+        CHECK(w.has("ActivateMissionLargeScene 0x33c7010(resource UUID 0102030405060708090a0b0c0d0e0f10, 1)"));CHECK(w.has("forced state reads 1"));}
+    {World w;CHECK(w.ask(1));CHECK(w.calls.size()==1&&w.calls[0].what=='a');CHECK(w.state.factSet&&!w.state.forced);}
+    {World w;CHECK(w.ask(2));CHECK(w.calls.size()==1&&w.calls[0].what=='f');CHECK(!w.state.factSet&&w.state.forced);}
+    {World w(Boss::Titan,plan::FreeClass);CHECK(w.ask());CHECK(w.calls.size()==2&&w.calls[0].freeMission&&w.state.freeMission);CHECK(w.has("ActivateFreeMissionScene 0x33c6e50"));}
+    // Not the mission's scene, no condition: the forced state alone. A resting unloading fact the export clears is no refusal.
+    {World w;w.put(World::C+0x20,Uuid{{0x33}});w.put(World::LARGE+SceneCondition,uint64_t(0));CHECK(w.ask());CHECK(w.calls.size()==1&&w.calls[0].what=='f'&&!w.state.factSet);}
+    {World w;w.put(World::C+0x38,World::U);w.put(World::LARGE+SceneForceUnloadFact,World::U);w.put(World::LARGE+SceneForceUnload,uint8_t(1));CHECK(w.ask());CHECK(w.calls.size()==2);}
+    // A scene with no global root above it is asked for itself.
+    {World w;w.put(World::LARGE+SceneParent,uint64_t(0));CHECK(w.ask(2));CHECK(w.calls.size()==1&&w.calls[0].scene==World::LARGE);}
+    // Refusals, one per protection.
+    refused([](World& w){w.put(World::B+ForceFn+5,uint8_t(0x90));});
+    refused([](World& w){w.put(World::B+Reevaluate,uint8_t(0x90));});
+    refused([](World& w){w.put(World::B+ActivateLarge,uint8_t(0x90));});
+    refused([](World& w){w.put(World::B+ActivateFree,uint8_t(0x90));},0,Boss::Titan,plan::FreeClass);
+    refused([](World& w){w.put(World::LARGE,uint64_t(World::B+0x123456));});                       // class
+    {World w;CHECK(w.ask());w.calls.clear();const auto before=w.memory;CHECK(!w.ask());CHECK(w.calls.empty()&&w.memory==before&&w.state.active);CHECK(w.has("arenaunload first"));}   // once
+    refused([](World& w){w.put(World::MG+ManagerState,uint32_t(3));});                             // manager
+    refused([](World& w){w.list({World::ROOT,World::LARGE});});                                    // not registered
+    refused([](World& w){w.sceneAt(World::OTHER,sceneUuid(Boss::Titan),World::LARGE,2);w.list({World::ROOT,World::LARGE,World::ARENA,World::OTHER});});   // unique
+    refused([](World& w){w.put(World::LARGE+SceneStream,uint8_t(1));});                            // unloaded
+    refused([](World& w){w.put(World::ARENA+SceneStream,uint8_t(2));});
+    refused([](World& w){w.put(World::LARGE+SceneActive,uint8_t(1));});
+    refused([](World& w){w.put(World::ROOT+SceneOpen,uint8_t(0));});                               // the parent does not update its children
+    {World w;w.put(World::LARGE,uint64_t(World::B+SceneResourceClass));CHECK(w.ask());CHECK(w.calls.size()==2);}   // the other Scene class
+    refused([](World& w){w.put(World::LARGE+SceneForced,uint8_t(2));});                            // forced by another
+    refused([](World& w){w.put(World::LARGE+SceneForced,uint8_t(1));});
+    refused([](World& w){w.put(World::ROOT+SceneForceUnload,uint8_t(1));});                        // force unload above
+    refused([](World& w){w.put(World::LARGE+SceneForceUnload,uint8_t(1));w.put(World::LARGE+SceneForceUnloadFact,World::U);});   // not the mission's unloading fact
+    refused([](World& w){w.streamed();w.put(World::LARGE+SceneStream,uint8_t(0));w.put(World::LARGE+SceneActive,uint8_t(3));w.put(World::ARENA+SceneStream,uint8_t(0));w.put(World::ARENA+SceneActive,uint8_t(3));});   // listed
+    refused([](World& w){w.put(World::C+0x20,Uuid{{0x33}});});                                     // another mission scene, condition false
+    refused([](World& w){w.put(World::C+0x20,Uuid{{0x33}});},1);
+    refused([](World& w){w.put(World::C+0x30,uint64_t(0));},1);
+    refused([](World& w){w.put(World::M+0x88,uint16_t(400));},0,Boss::Titan,plan::FreeClass);      // the game's own area gate
+    refused([](World& w){w.memory.erase(World::AR+AreaValid);},0,Boss::Titan,plan::FreeClass);
+    refused([](World& w){w.put(World::ROOT+SceneParent,World::ARENA);});                           // a loop
+    refused([](World& w){w.put(World::RA,uint64_t(0x777000));});                                   // global ancestor not a root
+    refused([](World& w){w.put(World::MG+AllCount,int32_t(70000));});
+    {World w;const auto before=w.memory;bool armed=true;   // snapshot: the scene changes after the checks, before the calls
+     w.hook=[&](uint64_t at){if(armed&&at==World::B+ActivateLarge){armed=false;w.put(World::LARGE+SceneStream,uint8_t(1));}};
+     CHECK(!w.ask());CHECK(w.calls.empty()&&!w.state.active);w.hook=nullptr;w.put(World::LARGE+SceneStream,uint8_t(0));CHECK(w.memory==before);CHECK(w.has("changed during the checks"));}
+    for(auto at:{World::B+ManagerSlot,World::MG+ManagerState,World::MG+AllCount,World::AA+16,World::ARENA+SceneParent,World::LARGE+SceneForced,World::LARGE+SceneStream,
+                 World::LARGE+SceneForceUnload,World::ROOT+SceneType,World::ROOT+SceneOpen,World::LARGE+SceneBoost,World::B+ForceFn+15,World::B+Reevaluate+15,World::B+ActivateLarge+15})
+        refused([at](World& w){w.memory.erase(at);});
+    // Progress: refused without a load, waiting with each missing piece named, complete only with all of them.
+    {World w;CHECK(w.poll()==Progress::Refused);CHECK(w.has("asked for nothing"));CHECK(!w.giveBack());CHECK(w.calls.empty());}
+    {World w;CHECK(w.ask());w.calls.clear();const auto before=w.memory;
+     CHECK(w.poll()==Progress::Waiting);CHECK(w.has("the scene is not loaded (stream 0: unloaded, its streaming condition reads false)"));CHECK(w.has("the territory is not listed"));
+     w.streamed();CHECK(w.poll()==Progress::Complete);CHECK(w.has("loaded: scene, territory 0x420000"));CHECK(w.calls.empty());
+     w.put(World::LARGE+SceneStream,uint8_t(1));CHECK(w.poll()==Progress::Waiting);w.put(World::LARGE+SceneStream,uint8_t(2));
+     w.put(World::ARENA+SceneStream,uint8_t(1));CHECK(w.poll()==Progress::Waiting);w.put(World::ARENA+SceneStream,uint8_t(2));
+     w.put(World::T+TerritoryScene,uint64_t(0));CHECK(w.poll()==Progress::Waiting);w.put(World::T+TerritoryScene,World::ARENA);
+     w.put(World::T+TerritoryResource,uint64_t(0));CHECK(w.poll()==Progress::Waiting);w.put(World::T+TerritoryResource,World::RES);
+     w.put(World::H+0x108,uint64_t(0));CHECK(w.poll()==Progress::Waiting);w.put(World::H+0x108,uint64_t(0xf9)<<52);
+     w.put(World::E+0x100+EntryObject,uint64_t(0));CHECK(w.poll()==Progress::Waiting);w.put(World::E+0x100+EntryObject,World::BODY);
+     w.put(World::CM+TerritoryCount,int32_t(0));CHECK(w.poll()==Progress::Waiting);w.put(World::CM+TerritoryCount,int32_t(1));
+     CHECK(w.poll()==Progress::Complete);CHECK(w.calls.empty());(void)before;}
+    // Giving back: exactly what the load set, the forced state first.
+    {World w;CHECK(w.ask());w.calls.clear();CHECK(w.giveBack());CHECK(w.calls.size()==2);
+     CHECK(w.calls[0].what=='f'&&w.calls[0].scene==World::LARGE&&w.calls[0].value==0);CHECK(w.calls[1].what=='a'&&w.calls[1].value==0&&w.calls[1].key==w.resourceKey);
+     CHECK(!w.state.active&&w.get<uint8_t>(World::LARGE+SceneForced)==0);CHECK(w.poll()==Progress::Refused);CHECK(!w.giveBack());CHECK(w.calls.size()==2);}
+    {World w;CHECK(w.ask(2));w.calls.clear();CHECK(w.giveBack());CHECK(w.calls.size()==1&&w.calls[0].what=='f');}                 // no fact was set: none cleared
+    {World w;CHECK(w.ask(1));w.calls.clear();CHECK(w.giveBack());CHECK(w.calls.size()==1&&w.calls[0].what=='a'&&w.calls[0].value==0);}
+    {World w;CHECK(w.ask());w.calls.clear();Gate g{true,true,true};g.farFight=true;const auto before=w.memory;                     // a far fight borrows the territory
+     CHECK(!w.giveBack(g));CHECK(w.calls.empty()&&w.state.active&&w.memory==before);}
+    {World w;CHECK(w.ask());w.calls.clear();w.put(World::LARGE+SceneForced,uint8_t(2));CHECK(w.giveBack());                         // the game's own forced state is left
+     CHECK(w.calls.size()==1&&w.calls[0].what=='a');CHECK(w.get<uint8_t>(World::LARGE+SceneForced)==2);CHECK(w.has("left alone"));}
+    {World w;CHECK(w.ask());w.calls.clear();w.list({World::ROOT,World::ARENA});                                                    // the scene went with its world
+     CHECK(w.poll()==Progress::Refused);CHECK(w.has("no longer registered"));CHECK(w.giveBack());CHECK(w.calls.size()==1&&w.calls[0].what=='a');CHECK(!w.state.active);}
+    {World w;CHECK(w.ask());w.calls.clear();w.put(World::B+ForceFn,uint8_t(0x90));const auto before=w.memory;CHECK(!w.giveBack());CHECK(w.calls.empty()&&w.state.active&&w.memory==before);}
+    {World w;CHECK(w.ask());w.calls.clear();w.put(World::B+ActivateLarge,uint8_t(0x90));CHECK(!w.giveBack());CHECK(w.calls.empty()&&w.state.active);}
+    std::cout<<"arena load: fake-world scene tree probe, load, progress and give-back passed\n";return 0;
+}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
