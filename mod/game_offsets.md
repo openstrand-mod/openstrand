@@ -10219,6 +10219,68 @@ different from the room's, modes without bit 25 and bit 0. A picture then shows 
 the field outfit is the open question this run answers. If he hangs, or the flag or the index stay at their room
 values, the field state is not restored by the event route and the terminal-mode exit has to be read next.
 
+### A held arena across a save load (2026-11-23, static + fake; UNVERIFIED live)
+
+The room exit lands the porter in the room's outfit without equipment, so the other way to the world from the settled
+room is a save load: the save's own place and state. What the mod's code does with a held arena at a load, what was
+added, and what only a live run can tell.
+
+**What a load does to the held set, by the code.** Nothing. `FarState` (the kept territories and unit resources of
+`catcherkeep`, the arena objects of `arenakeep`, the parameter references, the listings `arenarestore` made, a far
+fight's borrowed territory) is the mod's own, and a load forgets none of it: the "another world" handling only forgets
+the MULE ids and the last catcher fight (`Made`) and the warrior ids. No territory is looked up by a key after a load:
+every entry is the address of an object the mod holds an engine reference on (`+0x18`), and each use first checks that
+it is still that object (`intact`: the vtable, the UUID at `T+0x8`, the resource at `T+0x70`, its vtable and UUID, both
+counts above 0; an arena object: its vtable and a count above 0). The arena's territory is part of the replay's arena
+file, not of the open world, so a world load makes no new one to find; if the held one is gone there is nothing to
+list, and `arenarestore` leaves it alone with the reason. What a load does change is around the held objects: the
+catcher manager's list (`C+0x308`) and the actor manager's units belong to the new world, so a listing made before a
+load and a far fight are the old world's.
+
+**Added.**
+
+- `farWorld`: while something is kept or held, the mod follows the world (the load and Game Over flags, the porter
+  entity, the catcher manager) and at each new world logs `SPAWN held set after world change N (a load)` with
+  `catcherkept`'s census: every kept territory intact or why not, every held object the same or not, listings that
+  went with the old world. A load that reuses the old addresses is still seen (the flags). It writes nothing.
+- `arenarestore` after a load: the same held territory is listed in the new world's manager. A listing receipt from
+  before a load is used again, not doubled (one cleanup at `arenadrop`). A territory of the new world's own list with
+  the kept UUID (another object: that arena is loaded here) refuses the listing: never two of one.
+- `catcherfar` on a whale or titan takes the body data only as an object: the link loaded and what it names a
+  `GameActorSpecificData` (vtable `0x3cfbc38`) with a count above 0 (live re6: the re-streamed body read so, 2
+  references). A handle that only reads as loaded is refused.
+- `roomload N` (lab, `roomexit.h`): the game's own load of a save while a game runs (`0x3668f00` after `0x26376e0`,
+  "Saving and loading on request"), asked from the settled room. `puppet.story load N` refuses there (it needs the
+  porter in the world). Guards: the room exit's (lab, game thread, no replay running or armed, settled UI with
+  PrivateRoom and StayPrivateRoom now and next frame, no menu page), nothing of a held arena listed or borrowed, the
+  save system readable and idle, a named type (1, 2, 4) and a numbered slot (0..22). No landing: the save's own place.
+
+**Established live elsewhere.** Objects held with one extra reference each were the same objects, references 1, after a
+replay was left through the pause menu, Return to Title and the title's load of a world save (live ww1, ww2: a warrior
+unit resource, its config objects and body data). The titan's held arena was the same after the replay's Game Over and
+the room (ak1), was listed again and re-streamed its body (ak2), and fought in the open world after the room exit (re6).
+In re6 the titan's replay was itself left through Return to Title and the title's first row, a save load (it loaded the
+replay's own checkpoint, then Game Over and the room): the kept territory, its unit resource and the held arena objects
+were the same objects after it. So the held set crossing a title load is measured for the titan too; a load that ends
+in the open world, and the restore there, are not.
+
+**Assumed, each for the live run.** (1) The kept territory and its unit resource survive a load asked while a game
+runs (`roomload`, `puppet.story load`) as they survive the title's; `catcherkept` after the load says so before anything
+is used. (2) The restore
+request made in the room is taken: `0x362d750` refuses silently unless the module is in a running state, and the
+private room has no load menu of its own; when no loading screen follows, the way is `roomexit` and then `puppet.story
+load N` from the world. (3) The body-data link of the kept unit resource (`R+0x38`, a handle of the streaming manager
+`*(image+0x7ae90e0)`) is still a valid handle after a load and streams again when the territory is listed. (4) Nothing
+the held scene's objects point at without a reference went with the old world (the same risk the room exit carried and
+passed in re6). (5) The new world's catcher manager takes the old territory (`0x2a1cc50` lists any
+`DSCatcherTerritoryLocator` with a resource; nothing of the manager is kept by the territory).
+
+**Required live evidence.** Titan replay, `catcherkeep 3`, `arenakeep 1`, the replay's end, the settled room,
+`roomload N` of a world save (`ROOMLOAD asked`, a loading screen), world gameplay with the porter standing at the save's
+place in his field outfit; `SPAWN held set after world change`, `catcherkept` intact with the same addresses,
+`arenarestore` (listed 1, unit free 1, the parameter references set), the body link loaded, `catcherfar`, the fight
+observed, `catcherat_end 107`, `catcherfar_drop 0`, `arenadrop`, `catcherfar_drop 1`, no fault record.
+
 ## A catcher fight left running when its area unloads
 
 **Evidence:** one crash dump of a live two-player run (2026-11-23; registers and stacks only, no heap) and static reading

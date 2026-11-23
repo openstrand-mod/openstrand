@@ -682,6 +682,10 @@ int main(){
         CHECK(r.refused.find("body data")!=std::string::npos&&k.centreAtCall.empty()&&w.vec(T1+TerritoryCentre)==(Vec3{1000,2000,50}));
         const uint64_t H=Heap+0x1c000,Entry=Heap+0x1c400,Body=Heap+0x1c800;
         w.put<uint64_t>(R1+0x38,H);w.put<uint64_t>(H,Entry);w.put<uint64_t>(H+8,uint64_t(0xf9)<<52);w.put<uint64_t>(Entry+0x20,Body);
+        // A loaded link that names no body object (a handle read after a load): still refused.
+        Calls k1;k1.id=7u<<13;k1.spawn=Actors;r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12 3"),k1.api(w),farApi,st,log());
+        CHECK(r.refused.find("body data")!=std::string::npos&&k1.centreAtCall.empty()&&!st.borrowed.active);
+        w.put<uint64_t>(Body,Image+0x3cfbc38);w.put<uint32_t>(Body+RefCount,1);
         Calls k2;k2.id=7u<<13;k2.spawn=Actors;r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12 3"),k2.api(w),farApi,st,log());CHECK(r.refused.empty()&&k2.centreAtCall.size()==1);}
     {   // The game unlisted the borrowed territory itself: the drop does not unlist it a second time.
         World w;objects(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto farApi=f.api(w,o);FarState st;
@@ -947,6 +951,38 @@ int main(){
             arenaRestore(s,Image,x.st,api,log());x.c.sets=false;x.f.beforeHold=false;   // this release is catcherfar's, with the arena held
             auto r=catcherFar(s,Image,cmd(far),x.c.api(w),api,x.st,log());
             CHECK(!r.refused.empty()&&r.id==NoActor&&x.f.actorReleases==2&&!w.get<uint8_t>(Actor3+ActorLive)&&!w.get<uint64_t>(Actor3+ActorParameter)&&x.st.borrowed.active);}
+        {   // A save load with the arena held (kept, the boss released, the data held, the arena unloaded: the settled
+            // room). The load is seen once, also when the new world has the old addresses; nothing is forgotten; the
+            // same held territory is listed in the new world and fights; a later load while it is listed leaves one
+            // receipt, and the drops give everything back.
+            Route x;route(x);auto s=x.w.sampler();auto api=x.f.api(x.w,x.o);World& w=x.w;const uint64_t Porter=Heap+0x30000;
+            CHECK(!farWorld(s,Image,x.st,true,Porter,C,log())&&!farWorld(s,Image,x.st,true,Porter,C,log())&&x.st.worlds==0);   // the world it was kept in
+            CHECK(!farWorld(s,Image,x.st,false,0,0,log())&&!farWorld(s,Image,x.st,false,Porter,C,log()));                      // the loading screen
+            logged.clear();CHECK(farWorld(s,Image,x.st,true,Porter,C,log())&&x.st.worlds==1);                                  // the old addresses, another world
+            CHECK(logged.find("held set after world change 1 (a load): 1 kept, "+std::to_string(BossHolds)+" of "+std::to_string(BossHolds)+" held")!=std::string::npos);
+            CHECK(logged.find("intact")!=std::string::npos&&logged.find("1 world change(s)")!=std::string::npos&&!farWorld(s,Image,x.st,true,Porter,C,log()));
+            CHECK(farWorld(s,Image,x.st,true,Porter+0x100,C,log())&&x.st.worlds==2);                                           // another porter entity
+            CHECK(x.st.kept.size()==1&&x.st.arena.size()==BossHolds&&x.st.kept[0].arenaReleased&&x.st.kept[0].links.size()==ParamLinks&&x.st.kept[0].territory==T1);
+            arenaRestore(s,Image,x.st,api,log());
+            CHECK(x.f.lists==1&&x.st.restored.size()==1&&listings(s,Image,T1)==1&&w.get<uint64_t>(T1+TerritoryScene)==Scene&&w.get<uint64_t>(T1+TerritoryParam)==Param);
+            auto r=catcherFar(s,Image,cmd(far),x.c.api(w),api,x.st,log());CHECK(r.refused.empty()&&x.st.borrowed.active);
+            w.put<uint8_t>(Records+RecordInactive,1);CHECK(catcherFarDrop(s,Image,cmd("catcherfar_drop 0"),api,x.st,log()));
+            // Loaded again while arenarestore's listing stands: the new world's list has no T1, its unit is gone.
+            w.put<int32_t>(C+TerritoryCount,2);w.put<int32_t>(M+Units,1);w.put<uint8_t>(Actor3+ActorLive,0);
+            CHECK(!farWorld(s,Image,x.st,false,0,0,log()));logged.clear();CHECK(farWorld(s,Image,x.st,true,Porter+0x200,C,log())&&x.st.worlds==3);
+            CHECK(logged.find("1 of 1 arenarestore listing(s) gone")!=std::string::npos&&x.st.restored.size()==1);
+            logged.clear();arenaRestore(s,Image,x.st,api,log());
+            CHECK(x.f.lists==2&&listings(s,Image,T1)==1&&x.st.restored.size()==1&&x.st.restored[0].sceneSet&&logged.find("listed again")!=std::string::npos);
+            arenaDrop(s,Image,x.st,api,log());
+            CHECK(x.st.restored.empty()&&x.st.arena.empty()&&!listings(s,Image,T1)&&x.f.unlists==1&&!w.get<uint64_t>(T1+TerritoryScene)&&!w.get<uint64_t>(T1+TerritoryParam));
+            CHECK(catcherFarDrop(s,Image,cmd("catcherfar_drop 1"),api,x.st,log())&&x.st.kept.empty()&&w.get<uint32_t>(T1+RefCount)==1);
+            CHECK(!farWorld(s,Image,x.st,true,Porter+0x300,C,log())&&x.st.worlds==0);}                                         // nothing kept: nothing followed
+        {   // The new world lists a territory of its own with the kept UUID (that arena is loaded here): never two of one.
+            Route x;route(x);auto s=x.w.sampler();auto api=x.f.api(x.w,x.o);World& w=x.w;const uint64_t Twin=Heap+0x31000;
+            w.put<uint8_t>(Twin+TerritoryUuid,0xa1);w.put<uint64_t>(Terr+16,Twin);w.put<int32_t>(C+TerritoryCount,3);
+            logged.clear();arenaRestore(s,Image,x.st,api,log());
+            CHECK(!x.f.lists&&x.st.restored.empty()&&!listings(s,Image,T1)&&!w.get<uint64_t>(T1+TerritoryScene)&&logged.find("its own territory")!=std::string::npos);
+            w.put<int32_t>(C+TerritoryCount,2);arenaRestore(s,Image,x.st,api,log());CHECK(x.f.lists==1&&x.st.restored.size()==1);}
         {   // catcherat on a loaded boss territory: the same two guards.
             World w;w.put<uint8_t>(R1+ResourceCatcherType,type);auto s=w.sampler();const std::string at="catcherat 1010 2000 50 "+std::to_string(type);
             Calls none;none.id=7u<<13;none.spawn=Actors;auto r=catcherAt(s,Image,cmd(at),none.api(w),log());
