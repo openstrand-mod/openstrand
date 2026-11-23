@@ -146,10 +146,28 @@ Every group start writes `mod.json` without `peer`:
 | `build_received`, `build_social` | Per the player's `build_received` setting |
 | `group_signals`, `group_shout`, `group_rescue`, `group_handover`, `handover_key`, `lost_cargo_notices`, `group_materials`, `group_signs` | Per the player's `new_group_features` setting |
 | `quick_chat` | Per the player's `quick_chat` setting, with a notice token |
+| `jobs`, `strandbox`, `job_token` | With **Publish jobs from Strandbox on group servers (opt-in)** and a job token |
 | `route` | When a challenge is chosen on the Challenges tab |
 | `free_build`, `test_mode` | Per the server's rules |
 
-No jobs key (`jobs`, `job_token`, `job_actions`, `strandbox`) is written yet: the launcher's jobs tab is not built.
+### Job publishing opt-in
+
+**Settings** → **Publish jobs from Strandbox on group servers (opt-in)** is off by default
+(`launcher.ini`, `[launcher] publish_jobs=0`). `--publish-jobs` enables it for one launch. It applies to group
+hosting and joining, including the headless group flow; it is independent of **New group-play features**.
+
+Before writing the game's config, the launcher requests `POST …/coop/job-token` with the identified `player` and
+`publish: true`, signed under `identity=keys`. It keeps the credential in memory and writes `job_token` with
+`jobs: true` and `strandbox: true` to `mod.json`. The mod reads the server's job policy; publishing remains subject
+to that policy. A refused, unavailable, malformed or read-only credential stops an opted-in launch with a message.
+Older servers can still be joined with the setting off.
+
+The launcher never prints the credential or saves it in `launcher.ini`; diagnostics hide it. Turning the setting
+off omits `job_token` on the next config write, including a previously fetched token. It does not revoke a token
+already held by a running game. Local job drafts remain available without publishing. The launcher's jobs tab is
+not built.
+
+### Group configuration details
 
 - **Connection:** `relay_mode` is `"broadcast"`. The address is `127.0.0.1` for the host and the selected route for a
   joiner. `online_server` is `http://<addr>:P/wKEY/auth/ds`, `.../wKEY/t/TICKET/auth/ds` under keys, or ends in

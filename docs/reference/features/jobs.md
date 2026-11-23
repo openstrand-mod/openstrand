@@ -661,7 +661,8 @@ game crashed); the next place, the finish and `marker` actions on the HUD's ping
 loads a published job (`GET job?id=`), `list` logs the list, `board` the loaded job's board, `like` likes it,
 `publish NAME` publishes `jobs\NAME.dsjob.json` as its `DSJ1-` string (the token must allow publishing; refused here
 when the policy says `nobody`). A run of a published job is reported: `job-run-start` when it starts running (after the
-countdown; `team` the convoy id), its own events `{seq,kind,arg,ms}` (ms on the run's clock) at most 64 a call and one
+countdown, or on leaving a free start; `team` the convoy id for a start together, 0 for a free start), its own
+events `{seq,kind,arg,ms}` (ms on the run's clock) at most 64 a call and one
 call a second (again after a 429), and `job-run-result` once (`finished` with the `DJT1-` track, `failed`, or
 `abandoned`, also when another job is loaded). The verdict (`verified`/`track-only` with the place and likes, or
 `refused` and why) is said in the info log, shown in the caption after the time and logged as `JOB verdict ...`. A
@@ -702,6 +703,8 @@ the mod needs from them:
 - **The job token.** `POST …/coop/job-token {"player", "publish": true|false}`, signed under keys (the launcher, before
   the game starts); the game sends it as the header `X-Coop-Job-Token`. Without `publish` it may start runs, send
   events and results and like; with it, it may also publish (Strandbox). Lifetimes as the notice token's.
+  The launcher's [publishing setting](../launcher.md#job-publishing-opt-in) fetches this credential and enables
+  `jobs` and `strandbox` for the group game; it is off by default.
 - **A run.** `job-run-start {"id","version","digest","mode","team"}`: `team` is `Runner::teamId` of the start together
   (integer, 0 alone); call it when the run starts (at the go of a countdown: the server's start is the common one for
   ranking). Answers `run` and `server_ms`. Events `{"seq","kind","arg","ms"}` with the kinds named as in "Interfaces as
