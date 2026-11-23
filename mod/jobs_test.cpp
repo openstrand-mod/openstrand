@@ -1,11 +1,13 @@
 // Jobs (jobs.h, jobaction.h; docs/reference/features/jobs.md): the document's parser fuzzed, its canonical form and rules digest,
 // the paste string, a route challenge wrapped as a job, one runner through each objective, restriction and trigger
 // shape, the arena's steps on made-up game flags, a convoy's merge in any order, and the server's replay of a track;
-// then the action kinds to command lines and their gates. Every protection has a mutant (Makefile JOBS_MUTANTS).
+// then the action kinds to command lines and their gates; story jobs (the catalogue, a boss replay, a standard order) and
+// the job board. Every protection has a mutant (Makefile JOBS_MUTANTS).
 #include "jobs.h"
 #include "jobaction.h"
 #include "jobrunner.h"
 #include "jobclient.h"
+#include "jobboard.h"
 #include <chrono>
 #include <thread>
 #include "../world/json.h"
@@ -484,8 +486,169 @@ static void caption(){
     auto e=c.tick("",false,60200);CHECK(e.hide&&!e.show&&!c.up());
     CHECK(!c.tick("",false,60300).hide);
 }
+
+// ---- Story jobs (docs/reference/features/jobs.md "Story jobs") --------------------------------------------------------
+// The built-in catalogue: verified entries run, the others are refused with their reason; a story job is started where
+// the porter is by the countdown; a Boss Battle replay goes the arena's way and is done only when the boss is beaten; a
+// standard order starts only when this save has it available, and is done only after it was under way and then completed.
+static std::string storyDoc(const std::string& entry,const std::string& stages="[{\"id\":\"s1\",\"objectives\":[{\"story\":true}]}]",const std::string& kind="story"){
+    return R"({"format":1,"name":"Story again","kind":")"+kind+R"(","content":{"catalogue":"ds-dc-13300582","entry":")"+entry+R"("},"modes":["coop","race"],"stages":)"+stages+"}";
+}
+static void storyFormat(){
+    const auto& c=storyCatalogue();CHECK(c.size()>=10);
+    unsigned bosses=0;for(auto& e:c)if(e.kind==StoryKind::BossReplay&&e.verified){++bosses;CHECK(e.replay>=287&&e.replay<=292&&!e.evidence.empty());}
+    CHECK(bosses==6);
+    for(auto& e:c)if(!e.verified)CHECK(!e.why.empty());
+    Job j=must(storyDoc("boss-titan"));
+    CHECK(j.story&&j.start.anywhere&&j.start.countdown&&tier(j)==Tier::Boss&&suspends(j)&&!usesFallback(j));
+    CHECK(storyOf(j)&&storyOf(j)->replay==289);
+    const std::string t=canonical(j);CHECK(canonical(must(t))==t&&t.find("\"kind\":\"story\",\"content\":{\"catalogue\":\"ds-dc-13300582\",\"entry\":\"boss-titan\"}")!=std::string::npos&&t.find("\"start\":null")!=std::string::npos);
+    CHECK(decodePaste(encodePaste(j))&&canonical(*decodePaste(encodePaste(j)))==t);
+    CHECK(digestHex(must(storyDoc("boss-titan")))!=digestHex(must(storyDoc("boss-higgs"))));
+    // Refused, each with why.
+    CHECK(refusal(storyDoc("boss-cliff2")).find("not verified")!=std::string::npos);
+    CHECK(refusal(storyDoc("boss-ranked")).find("not verified")!=std::string::npos);
+    CHECK(refusal(storyDoc("story-orders")).find("not verified")!=std::string::npos);
+    CHECK(refusal(storyDoc("boss-nobody")).find("no story entry")!=std::string::npos);
+    CHECK(refusal(replaceOnce(storyDoc("boss-titan"),"ds-dc-13300582","ds-dc-1")).find("not this build")!=std::string::npos);
+    CHECK(refusal(storyDoc("boss-titan","[{\"id\":\"s1\",\"objectives\":[{\"story\":true}]}]","content")).find("player or story")!=std::string::npos);
+    CHECK(refusal(storyDoc("boss-titan","[{\"id\":\"s1\",\"objectives\":[{\"survive\":{\"seconds\":5}}]}]")).find("one story objective")!=std::string::npos);
+    CHECK(refusal(storyDoc("boss-titan","[{\"id\":\"s1\",\"objectives\":[{\"survive\":{\"seconds\":5}}]},{\"id\":\"s2\",\"objectives\":[{\"story\":true}]}]")).find("first stage")!=std::string::npos);
+    CHECK(refusal(replaceOnce(example(),"{\"follow\":true}","{\"story\":true}")).find("for a story job")!=std::string::npos);
+    CHECK(refusal(R"({"format":1,"name":"x","kind":"story","stages":[{"id":"s1","objectives":[{"story":true}]}]})").find("needs content")!=std::string::npos);
+    CHECK(refusal(R"({"format":1,"name":"x","stages":[{"id":"s1","objectives":[{"survive":{"seconds":5}}]}]})").find("needs start")!=std::string::npos);
+    // A story job with a start place: the ordinary zone.
+    {Job k=must(replaceOnce(storyDoc("boss-octopus"),"\"modes\"","\"start\":{\"at\":[5,0,5],\"radius\":4},\"modes\""));CHECK(!k.start.anywhere&&k.start.radius==4);}
+    // Standard orders: the listed one, and any standard order by its native id.
+    {Job k=must(storyDoc("order-36330"));auto e=storyOf(k);CHECK(e&&e->order==0x36330&&e->display==414&&e->kind==StoryKind::StandardOrder&&tier(k)==Tier::Message&&!suspends(k));}
+    {auto e=storyEntry(CatalogueId,"order-1f2e");CHECK(e&&e->order==0x1f2e&&e->verified&&!e->family);}
+    {auto e=storyEntry(CatalogueId,"order-36330");CHECK(e&&e->display==414);}   // listed: its own entry
+    std::string why;
+    for(auto bad:{"order-","order-0","order-zz","order-ffffffff","order-123456789","order-*"})CHECK(!storyEntry(CatalogueId,bad,&why));
+    // The job a board row loads.
+    for(auto& e:c)if(e.verified&&!e.family){Job k=storyJob(e);std::string w;auto p=parse(canonical(k),&w);CHECK(p&&canonical(*p)==canonical(k)&&p->id==localId(*p));}
+    // The catalogue's own checks.
+    CHECK(!parseCatalogue(R"({"catalogue":"ds-dc-13300582","entries":[{"id":"a","name":"A","kind":"boss_replay","replay":287,"verified":true,"why":"x"}]})",&why));
+    CHECK(!parseCatalogue(R"({"catalogue":"ds-dc-13300582","entries":[{"id":"a","name":"A","kind":"fly","verified":false,"why":"x"}]})",&why)&&why.find("unknown kind")!=std::string::npos);
+    CHECK(!parseCatalogue(R"({"catalogue":"ds-dc-13300582","entries":[{"id":"a","name":"A","kind":"activity","verified":false,"why":"x"},{"id":"a","name":"B","kind":"activity","verified":false,"why":"y"}]})",&why)&&why.find("twice")!=std::string::npos);
+    CHECK(!parseCatalogue(R"({"catalogue":"other","entries":[]})",&why));
+}
+static void storyBoss(){
+    Job j=must(storyDoc("boss-titan"));
+    auto flags=[](Walk& w,uint64_t f,double x,double z,bool world){Sample q;q.ms=w.ms+=100;q.at={x,10,z};q.flagsKnown=true;q.flags=f;q.inWorld=world;q.vitals=Vitals::Ok;q.cases=0;w.r.feed(q,w.out);};
+    auto go=[&](Walk& w){w.at(500,500);CHECK(w.r.state()==State::Ready);CHECK(w.r.hold(w.ms+500,7));for(int i=0;i<6;++i)w.at(500,500);};
+    Walk w(j,Mode::Race);go(w);
+    CHECK(w.r.state()==State::Suspended&&w.out.actions.size()==1&&w.out.actions[0].story&&w.out.actions[0].step==0&&w.out.actions[0].action.replay==289);
+    flags(w,0,500,500,true);CHECK(w.out.actions.size()==1);
+    flags(w,FlagPrivateRoom,9000,9000,false);CHECK(w.out.actions.size()==2&&w.out.actions[1].story&&w.out.actions[1].step==1);
+    flags(w,FlagPrivateRoom|FlagBossBattle,9000,9000,true);CHECK(w.r.arenaStep()==3);
+    for(int i=0;i<30;++i)flags(w,FlagBossBattle,9000+i,9000,true);
+    CHECK(!w.r.storyDone());
+    flags(w,FlagAfterBeat,9000,9000,true);CHECK(w.r.storyDone()&&w.said("Boss beaten."));
+    flags(w,FlagPrivateRoom,9000,9000,false);flags(w,0,640,640,false);flags(w,0,640,640,true);
+    CHECK(w.r.state()==State::Finished&&w.r.breaches().empty());
+    // Its track: the replay finishes where the boss was beaten and the porter came back, at the claimed time.
+    {Track k{digest32(j),w.r.result(),w.r.track()};bool flagged=false;for(auto& p:k.points)flagged|=p.story;CHECK(flagged);
+     auto t=mod::jobs::decodeTrack(mod::jobs::encodeTrack(k,j.start.at),j.start.at);CHECK(t&&verify(j,*t,Mode::Race,true).empty());
+     if(t){auto u=*t;for(auto& p:u.points)p.story=false;CHECK(!verify(j,u,Mode::Race,true).empty());}}   // no end in the track: no finish
+    // The boss won.
+    Walk l(j,Mode::Race);go(l);flags(l,FlagPrivateRoom,9000,9000,false);flags(l,FlagPrivateRoom|FlagBossBattle,9000,9000,true);
+    for(int i=0;i<5;++i)flags(l,FlagBossBattle,9000,9000,true);
+    flags(l,FlagGameOver,9000,9000,true);CHECK(l.r.state()==State::Failed&&l.r.reason()=="the boss won"&&!l.r.storyDone());
+    // The room never opened: the run fails (it was the whole job).
+    Walk n(j,Mode::Race);go(n);for(int i=0;i<320;++i)n.at(500,500);CHECK(n.r.state()==State::Failed&&n.r.reason()=="the private room never opened");
+    // The glue could not post it: the run fails with why.
+    Walk g(j,Mode::Race);go(g);g.r.storyRefused("off here",g.out);CHECK(g.r.state()==State::Failed&&g.r.reason().find("off here")!=std::string::npos);
+}
+static void storyOrder(){
+    using mod::jobrunner::OrderSeen;using mod::jobrunner::OrderWatch;
+    const std::string text=canonical(must(storyDoc("order-36330")));
+    mod::jobaction::Facts f;f.limit=Tier::Message;f.cargoCommands=true;f.inWorld=true;
+    // A boss replay above the server's tier is refused at load; an order is the message tier.
+    {mod::jobrunner::Glue g(1);std::string why;CHECK(!g.load(canonical(must(storyDoc("boss-octopus"))),"race",f,&why)&&why.find("boss")!=std::string::npos);}
+    mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(text,"race",f,&why));
+    CHECK(g.storyOrder()==0x36330);
+    uint64_t now=1000;auto sample=[&](){Sample s;s.ms=now+=100;s.at={10,0,10};s.flagsKnown=true;s.vitals=Vitals::Ok;g.tick(s,f,now);};
+    sample();CHECK(g.runner()->state()==State::Ready);
+    CHECK(g.go(now,false).find("not read")!=std::string::npos);
+    OrderSeen o;o.found=true;o.detail=2;o.state=4;g.orderSeen(o,now);CHECK(g.go(now,false).find("not available")!=std::string::npos);
+    o.detail=0;o.state=1;g.orderSeen(o,now);CHECK(g.go(now,false).find("not a standard")!=std::string::npos);   // a main order
+    o.found=false;g.orderSeen(o,now);CHECK(g.go(now,false).find("no order")!=std::string::npos);
+    o={};o.found=true;o.detail=2;o.state=1;o.units=2;g.orderSeen(o,now);
+    CHECK(g.go(now,false).empty());
+    for(int i=0;i<60&&g.runner()->state()!=State::Running;++i)sample();
+    CHECK(g.runner()->state()==State::Running);
+    auto posts=g.takePosts();CHECK(posts.size()==1&&posts[0].file=="puppet.cargo"&&posts[0].text=="order 222000");
+    // Completed without ever being under way (a stale read): not done.
+    o.state=1;o.result=4;g.orderSeen(o,now);sample();CHECK(g.runner()->state()==State::Running&&!g.runner()->storyDone());
+    o.state=4;o.result=2;g.orderSeen(o,now);sample();CHECK(g.order().started());
+    o.delivered=1;g.orderSeen(o,now);o.delivered=2;g.orderSeen(o,now);sample();CHECK(g.runner()->state()==State::Running);
+    o.state=16;o.result=4;g.orderSeen(o,now);sample();sample();
+    CHECK(g.runner()->state()==State::Finished&&g.statusJson().find("\"done\":true")!=std::string::npos);
+    bool told=false;for(auto& l:g.takeLog())told|=l.find("2 of 2 cases delivered")!=std::string::npos;CHECK(told);
+    // Given up, failed, never started.
+    auto run=[&](uint16_t endState,uint64_t waitMs,const std::string& reason){
+        mod::jobrunner::Glue h(1);std::string w;CHECK(h.load(text,"coop",f,&w));uint64_t t=1000;
+        auto s=[&](){Sample q;q.ms=t+=100;q.at={0,0,0};q.flagsKnown=true;q.vitals=Vitals::Ok;h.tick(q,f,t);};
+        OrderSeen x;x.found=true;x.detail=3;x.state=1;s();h.orderSeen(x,t);CHECK(h.go(t,false).empty());
+        for(int i=0;i<60&&h.runner()->state()!=State::Running;++i)s();
+        if(endState){x.state=4;h.orderSeen(x,t);s();x.state=endState;h.orderSeen(x,t);s();s();}
+        else{for(uint64_t e=0;e<=waitMs;e+=500){t+=500;h.orderSeen(x,t);s();}}
+        CHECK(h.runner()->state()==State::Failed&&h.runner()->reason().find(reason)!=std::string::npos);};
+    run(1,0,"given up");run(8,0,"failed");run(32,0,"cancelled");run(0,mod::jobrunner::OrderStartMs+1000,"did not start");
+    // The watch alone.
+    OrderWatch w(5);OrderSeen x;x.found=true;x.detail=2;x.state=1;w.see(x,0,nullptr);CHECK(w.ready().empty());w.ask(0);
+    x.state=16;x.result=4;std::string said;CHECK(w.see(x,100,&said)==OrderWatch::Step::None);   // never under way
+    // The start refused by the glue's gates (no cargo commands here): the run fails with why.
+    {mod::jobaction::Facts h=f;h.cargoCommands=false;mod::jobrunner::Glue k(1);std::string w2;CHECK(k.load(text,"race",h,&w2));uint64_t t=1000;
+     OrderSeen y;y.found=true;y.detail=2;y.state=1;Sample q;q.ms=t;q.at={0,0,0};q.flagsKnown=true;k.tick(q,h,t);k.orderSeen(y,t);CHECK(k.go(t,false).empty());
+     for(int i=0;i<60&&k.runner()->state()==State::Held;++i){q.ms=t+=100;k.tick(q,h,t);}
+     q.ms=t+=100;k.tick(q,h,t);
+     CHECK(k.runner()->state()==State::Failed&&k.runner()->reason().find("puppet_probe")!=std::string::npos&&k.takePosts().empty());}
+    // The lines: the arena's two, and the order request; nothing for an entry that is not verified.
+    {using mod::jobaction::storyLine;auto e=storyEntry(CatalogueId,"boss-whale");CHECK(e&&storyLine(*e,0)->text=="privateroom 1"&&storyLine(*e,1)->text=="replaycode 291");
+     StoryEntry u=*e;u.verified=false;CHECK(!storyLine(u,0));}
+}
+static void board(){
+    using namespace mod::jobboard;
+    std::vector<std::string> lines;Board b([&](const std::string& l){lines.push_back(l);return true;});
+    b.story(storyCatalogue());
+    b.open(true);CHECK(b.shown()&&lines.size()==1&&lines[0]=="list");
+    CHECK(b.body().find("Asking the server")!=std::string::npos);
+    const std::string listing=R"({"jobs":[{"id":"ab12cd34ef56","version":2,"digest":"00ff","name":"Socket line","tier":"weather","runs":3,"likes":1,"modes":["race"],"traps":[]},
+        {"id":"cd34ef56ab12","version":1,"digest":"11aa","name":"Hill convoy","tier":"message","runs":0,"likes":0,"modes":["coop"],"traps":[]}]})";
+    b.community(mod::jobclient::listOf(listing));CHECK(b.communityRows()==2&&b.visible().size()==2);
+    CHECK(b.body().find("Socket line (race) - weather, 3 runs, 1 like")!=std::string::npos);
+    // A community row's actions.
+    b.key(Key::Enter);CHECK(b.level()==1);
+    auto c=choices(*b.selected());CHECK(c.size()==4&&c[0].line=="fetch ab12cd34ef56 race"&&c[1].line=="go"&&c[2].line=="board ab12cd34ef56 00ff"&&c[3].line=="like ab12cd34ef56");
+    b.key(Key::Enter);CHECK(lines.back()=="fetch ab12cd34ef56 race");
+    b.key(Key::Down);b.key(Key::Down);b.key(Key::Enter);CHECK(lines.back()=="board ab12cd34ef56 00ff");
+    b.scores("ab12cd34ef56",{"1. Ann 0:42.0 verified"});CHECK(b.body().find("1. Ann 0:42.0")!=std::string::npos);
+    b.key(Key::Back);CHECK(b.level()==0);
+    // The mode filter.
+    b.key(Key::PageDown);CHECK(b.filter()==Filter::Convoy&&b.visible().size()==1&&b.visible()[0].name=="Hill convoy");
+    b.key(Key::PageDown);CHECK(b.filter()==Filter::Race&&b.visible().size()==1&&b.visible()[0].name=="Socket line");
+    b.key(Key::PageDown);CHECK(b.filter()==Filter::All);
+    // The story list: verified rows load, the others say why and post nothing.
+    b.key(Key::Right);CHECK(b.source()==Source::Story&&b.visible().size()+1==storyCatalogue().size());
+    size_t titan=99,cliff2=99;auto v=b.visible();for(size_t i=0;i<v.size();++i){if(v[i].id=="boss-titan")titan=i;if(v[i].id=="boss-cliff2")cliff2=i;}
+    CHECK(titan!=99&&cliff2!=99&&v[titan].why.empty()&&v[cliff2].why.find("not verified")==0);
+    for(size_t i=0;i<titan;++i)b.key(Key::Down);
+    b.key(Key::Enter);b.key(Key::Enter);CHECK(lines.back()=="story boss-titan coop");
+    b.key(Key::Down);b.key(Key::Enter);CHECK(lines.back()=="story boss-titan race");
+    b.key(Key::Down);b.key(Key::Enter);CHECK(lines.back()=="go");
+    b.key(Key::Back);while(b.row())b.key(Key::Up);for(size_t i=0;i<cliff2;++i)b.key(Key::Down);
+    const size_t before=lines.size();b.key(Key::Enter);b.key(Key::Enter);b.key(Key::Down);b.key(Key::Enter);
+    CHECK(lines.size()==before&&b.refused()>=1&&b.body().find("Not available")!=std::string::npos);
+    // Every line the board posts is one of puppet.job's own verbs.
+    for(auto& l:lines){const auto verb=l.substr(0,l.find(' '));CHECK(verb=="list"||verb=="fetch"||verb=="story"||verb=="go"||verb=="board"||verb=="like");}
+    b.key(Key::Back);b.key(Key::Back);CHECK(!b.shown());
+    // Without the server: the community list says what it needs.
+    Board n;n.open(false);CHECK(n.body().find("need the server")!=std::string::npos&&n.posts()==0);
+}
 int main(){
-    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();server();liveDigest();caption();liveReplay();freeReplay();
+    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
     std::puts("jobs tests passed");return 0;
 }
