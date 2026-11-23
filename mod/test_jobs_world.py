@@ -302,8 +302,9 @@ def serverRound(library,world_):
             sa,sb=jobs(a.status()),jobs(b.status())
             oracle(sa['state']=='finished' and 'place 1' in sa['verdict'] and 'like' in sa['verdict'],('Ann\'s verdict',sa))
             oracle('track-only' in sb['verdict'] or 'verified' in sb['verdict'],('Bob\'s verdict',sb))
-            telop=c.create_string_buffer(512);a.lib.mod_test_telop(telop,512)
-            oracle(b'place 1' in telop.value,('the verdict in the caption',telop.value))
+            telop=c.create_string_buffer(512)
+            def caption():a.lib.mod_test_telop(telop,512);return b'place 1' in telop.value
+            oracle(run(games,3,caption),('the verdict in the caption',telop.value))   # the caption shows at most once a second
             command(a,'board');oracle(run(games,4,lambda:'JOB board 1: ' in a.log()),('no board',a.log()[-600:]))
             status,board=call('GET','job-board?id=%s&digest=%s'%(ident,sa['digest']))
             oracle(status==200 and board['board'] and board['board'][0]['mode']=='coop',('the server\'s board',board))
