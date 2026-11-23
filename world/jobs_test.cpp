@@ -73,6 +73,15 @@ static void publishAndRead(){
     s.now+=60000;const auto v3=s.publish(moved,a);CHECK(v3.get("digest").string()!=pub.get("digest").string());
     CHECK(s.call("POST","job-like",object({{"id",pub.get("id")}}),b).status==200);CHECK(s.call("POST","job-like",object({{"id",pub.get("id")}}),b).status==200);
     auto list=json::parse(s.call("GET","jobs?sort=likes").body).get("jobs");CHECK(first(list).get("likes").integer()==1);
+    CHECK(!first(list).get("rules_text").string().empty());
+    const auto jobPath="job?id="+pub.get("id").string();
+    CHECK(json::parse(s.call("GET",jobPath,Value(),b).body).get("liked").boolean());
+    CHECK(!json::parse(s.call("GET",jobPath,Value(),a).body).get("liked").boolean());
+    CHECK(s.call("POST","job-like",object({{"id",pub.get("id")},{"liked","no"}}),b).status==400);
+    CHECK(s.call("POST","job-like",object({{"id",pub.get("id")},{"liked",false},{"player","ann"}}),b).status==403);
+    for(unsigned i=0;i<2;++i){auto unlike=s.call("POST","job-like",object({{"id",pub.get("id")},{"liked",false}}),b);
+        CHECK(unlike.status==200&&json::parse(unlike.body).get("likes").integer()==0);}
+    CHECK(!json::parse(s.call("GET",jobPath,Value(),b).body).get("liked").boolean());
     CHECK(s.call("POST","job-remove",object({{"id",pub.get("id")}}),b).status==403);CHECK(s.call("POST","job-remove",object({{"id",pub.get("id")}}),a).status==200);
     CHECK(json::parse(s.call("GET","jobs").body).get("jobs").items().empty());CHECK(s.call("GET","job?id="+pub.get("id").string()).status==404);
     CHECK(s.call("GET","job?id="+pub.get("id").string(),Value(),a).status==200);

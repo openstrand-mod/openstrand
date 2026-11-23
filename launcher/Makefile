@@ -11,8 +11,8 @@ WINDRES ?= $(shell command -v x86_64-w64-mingw32-windres >/dev/null 2>&1 && echo
 FLAGS = -std=c++17 -O2 -Wall -Wextra -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
 # -static: MSYS2's toolchain otherwise links libwinpthread-1.dll dynamically and the binaries fail to start (0xC000007B).
 # Players' keys: ../world/identity.* on the vendored Monocypher (../vendor/monocypher).
-SRC = core.cpp group_features.cpp install.cpp strand.cpp owner.cpp saves.cpp testsaves.cpp ../mod/config.cpp ../redirect/path_map.cpp ../world/identity.cpp ../world/collection.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
-HEADERS = group_features.h ../world/colours.h ../world/collection.h ../common/diag_log.h ../common/crash_handler.h core.h install.h ../dist/sha256.h strand.h owner.h testsaves.h ../world/json.h ../world/identity.h ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h saves.h net_win.h launch_win.h firewall_win.h ../mod/config.h ../mod/identity.h ../redirect/startup_policy.h vendor/coop_invite.h vendor/coop_discover.h vendor/coop_discover_win.h
+SRC = jobs.cpp ../mod/jobs.cpp ../mod/route.cpp core.cpp group_features.cpp install.cpp strand.cpp owner.cpp saves.cpp testsaves.cpp ../mod/config.cpp ../redirect/path_map.cpp ../world/identity.cpp ../world/collection.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
+HEADERS = jobs.h ../mod/jobs.h ../mod/storyjobs.inc ../mod/route.h group_features.h ../world/colours.h ../world/collection.h ../common/diag_log.h ../common/crash_handler.h core.h install.h ../dist/sha256.h strand.h owner.h testsaves.h ../world/json.h ../world/identity.h ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h saves.h net_win.h launch_win.h firewall_win.h ../mod/config.h ../mod/identity.h ../redirect/startup_policy.h vendor/coop_invite.h vendor/coop_discover.h vendor/coop_discover_win.h
 # The release version (tools/release.sh passes the tag): the About page and the VERSIONINFO resource.
 VERSION ?= 0.1.0-dev
 all: build/deathstranding-coop.exe build/net-fixture.exe build/discover-win-test.exe
@@ -40,7 +40,7 @@ build/testsaves-test: testsaves_test.cpp saves_vectors.h $(SRC) $(HEADERS) | bui
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror testsaves_test.cpp $(SRC) -o $@
 # The Challenges tab without its window (challenges.h, ../docs/reference/features/route-challenges.md "Launcher
 # integration"), with the mod's route core.
-CHALLENGE_SRC = challenges.cpp ../mod/route.cpp
+CHALLENGE_SRC = challenges.cpp
 build/challenges-test: challenges_test.cpp challenges.h $(CHALLENGE_SRC) ../mod/route.h $(SRC) $(HEADERS) | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror challenges_test.cpp $(CHALLENGE_SRC) $(SRC) ../world/signatures.cpp -o $@
 challenges-test: build/challenges-test
@@ -101,3 +101,16 @@ voice-test: build/voice-test build/voice-client-test build/voice.o build/voice_c
 	python3 -B ../mod/mutants.py --sources "voice_client_test.cpp voice_client.cpp voice.cpp" --prefix build/mutant-voice-client- VOICE_OPTIN VOICE_SERVER_OFF VOICE_SETTINGS_DEFAULT VOICE_ANTIALIAS VOICE_RESET_BACKLOG VOICE_CLIENT_SOURCE VOICE_CLIENT_TIMEOUT VOICE_VOLUME VOICE_RENDER_UNDERRUN && echo KILLED 9 voice client mutants
 test: voice-test
 .PHONY: voice-test
+
+# Jobs tab: shared DSJ1 reader, signed/token server calls, policy and queue protections.
+JOBBOARD_TEST_SRC = jobboard_test.cpp $(SRC) ../world/signatures.cpp
+build/jobboard-test: $(JOBBOARD_TEST_SRC) $(HEADERS) | build
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(JOBBOARD_TEST_SRC) -o $@
+jobboard-unit-test: build/jobboard-test
+	./build/jobboard-test
+	python3 -B ../mod/mutants.py --sources "$(JOBBOARD_TEST_SRC)" --prefix build/mutant-jobboard- JOBS_POLICY_TIER JOBS_POLICY_SAVES JOBS_POLICY_FALLBACK JOBS_POLICY_HOSTILE JOBS_MODE JOBS_PASTE_CHECK JOBS_LIST_CHECK JOBS_DETAIL_CHECK JOBS_LIKE_REPLY JOBS_QUEUE_SERVER JOBS_QUEUE_DROPPED JOBS_QUEUE_OPTIN JOBS_FILTER JOBS_LIKE_AUTH JOBS_QUEUE_CONSUME && echo KILLED 15 launcher job board mutants
+jobboard-socket-test: build/jobboard-test ../world/build/coop-world
+	python3 -B test_jobboard.py build/jobboard-test ../world/build/coop-world
+jobboard-test: jobboard-unit-test jobboard-socket-test
+test: jobboard-test
+.PHONY: jobboard-test jobboard-unit-test jobboard-socket-test

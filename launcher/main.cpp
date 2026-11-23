@@ -13,6 +13,7 @@
 #include "testsaves.h"
 #include "install.h"
 #include "challenges.h"
+#include "jobs.h"
 #include "voice_wasapi_win.h"
 #include "../world/json.h"
 #include "../common/crash_handler.h"
@@ -44,7 +45,7 @@ std::string groupPolicy="friends";                      // the rules the host's 
 Session strandSession;bool haveStrand=false;            // the group server this launcher last hosted or joined: "My strand on this server"
 world::identity::Keys keys;                             // this install's key pair (player.key beside launcher.ini; core.h playerKeys)
 // The tabs (STANDARD.md A1: Play, Saves, the game's own tab, Settings, About).
-enum Page {PagePlay=0,PageSaves,PageChallenges,PageSettings,PageAbout,Pages};
+enum Page {PagePlay=0,PageSaves,PageChallenges,PageJobs,PageSettings,PageAbout,Pages};
 std::vector<HWND> controls[Pages];
 std::string challenge;   // the route challenge the next game runs (../docs/ROUTES.md; launcher.ini challenge=, Session::route)
 ds::voice::Settings voiceSettings;
@@ -53,7 +54,7 @@ bool voiceMuted=false,voiceDeafened=false,voiceSawGame=false,voiceDevicesLoaded=
 std::vector<ds::voice::AudioDevice> voiceInputs,voiceOutputs;
 enum {Name=101,Host,Join,Solo,Primary,Paste,Rows,Status,Invite,Copy,Leave,Ready,BackUp,OpenSaves,GamePath,Port,Lan,Tailscale,Privacy,Protocol,Guide,Home,Diagnose,World,HostSave,Import,Remove,GroupHost,GroupPolicy,Strand,Owner,BuildReceived,TestList,UseTest,GetTest,TestModeBox,OthersDrawn,
       ChRecorded,ChName,ChWidth,ChStart,ChFinish,ChGrace,ChTime,ChCases,ChVehicles,ChCopy,ChPublish,ChUse,ChPaste,ChServer,ChRefresh,ChRun,ChClear,ChResults,ChSend,
-      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,YourColour,NewGroupFeatures,CoopRules,PublishJobs};
+      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,YourColour,NewGroupFeatures,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo};
 const char* PolicyNames[]={"friends","solo","public"};
 HWND child(int id){return GetDlgItem(window,id);}
 std::wstring text(HWND h){int n=GetWindowTextLengthW(h);std::wstring s(n+1,0);GetWindowTextW(h,s.data(),n+1);s.resize(n);return s;}
@@ -206,6 +207,10 @@ int setupVerb(int argc,wchar_t** argv){
 }
 // launcher.ini: the [launcher] settings, and a [server-ID] section per group server with the player's choices there.
 std::string readIni(){std::ifstream f(settingsFile,std::ios::binary);return std::string((std::istreambuf_iterator<char>(f)),{});}
+void jobLaunched(const Session& s){
+    auto before=readIni(),after=jobs::launched(before,s,!options.prepareOnly);
+    if(after!=before)atomicWrite(settingsFile,after);
+}
 void writeSettings(){
     std::string name=utf8(player),game=utf8(gameFolder);
     if(name.find_first_of("\r\n")!=std::string::npos||game.find_first_of("\r\n")!=std::string::npos)return;
@@ -244,7 +249,7 @@ uint32_t groupKey(){if(!groupSecret){groupSecret=random32();writeSettings();}ret
 // Windows Firewall's verdict for the game's two UDP ports, read when the launcher starts and when a lobby opens.
 Firewall firewall=Firewall::Unknown;
 void readFirewallNow(){if(!gameFolder.empty())firewall=readFirewall(fs::path(gameFolder)/"ds.exe",{port,port+1});}
-Session chosenSession(){Session s;s.colour=yourColour;s.name=utf8(player);s.port=port;s.sharedWorld=sharedWorld;s.playerId=playerNumber;s.policy=groupPolicy;s.buildReceived=buildReceived;s.quickChat=quickChat;s.othersDrawn=othersDrawn;s.route=challenge;s.testMode=testMode;s.newGroupFeatures=newGroupFeatures;s.publishJobs=publishJobs;return s;}   // a guest's choice is replaced by the host's (net_win.h)
+Session chosenSession(){Session s;s.colour=yourColour;s.name=utf8(player);s.port=port;s.sharedWorld=sharedWorld;s.playerId=playerNumber;s.policy=groupPolicy;s.buildReceived=buildReceived;s.quickChat=quickChat;s.othersDrawn=othersDrawn;s.route=challenge;s.testMode=testMode;s.newGroupFeatures=newGroupFeatures;s.publishJobs=publishJobs;jobs::use(s,jobs::remembered(readIni()));return s;}   // a guest's choice is replaced by the host's (net_win.h)
 void render();
 // ---- A group server's rules (strand.h): the join screen and "My strand on this server", each a window of its own
 // over the launcher, which is disabled while one is open. Built without being seen on a screen (README).
@@ -643,14 +648,18 @@ void populateVoiceDevices(){
 }
 void startGroup(){
     Session s=chosenSession();s.group=Group::Host;s.secret=groupKey();s.ownerKey=world::identity::hex(keys.pub);options.game=gameFolder;
-    launchGame(options,s,false,hostIdentity);strandSession=s;haveStrand=true;startVoiceForGroup(strandSession);
+    launchGame(options,s,false,[&](Session& prepared){hostIdentity(prepared);s=prepared;});
+    jobLaunched(s);
+    strandSession=s;haveStrand=true;startVoiceForGroup(strandSession);
     net->status=options.prepareOnly?"Configuration prepared; no game started.":"Group server started on this PC; Steam launch requested using separate co-op saves. Friends can join with the invite at any time.";
 }
 void joinGroup(const ci_invite& invite){
     auto s=groupJoin(invite,groupRoute(invite,probeServers(invite)),chosenSession());
     saveNote.clear();if(!agreeToServer(s)){net->status="Not joined: you cancelled before the game started.";return;}
     strandSession=s;haveStrand=true;
-    options.game=gameFolder;launchGame(options,s);startVoiceForGroup(strandSession);
+    options.game=gameFolder;launchGame(options,s);
+    jobLaunched(s);
+    startVoiceForGroup(strandSession);
     net->status=(options.prepareOnly?"Configuration prepared; no game started.":"Joining the group's server at "+s.server+". Steam launch requested using separate co-op saves.")+(saveNote.empty()?"":" "+saveNote);
 }
 const wchar_t* primaryLabel(){return net->lobby?L"Start game":choice==0?(groupHost?L"Start group server and play":L"Open lobby"):choice==1?(pasteGroup?L"Join group":L"Join selected host"):L"Play solo";}
@@ -779,7 +788,108 @@ void sendResult(){
     auto id=challenges::challengeOf(serverList,r);if(id.empty())throw std::runtime_error("That challenge is not on the group server: publish it there first, then run it again.");
     int64_t place=0;if(!challenges::submit(t,send,id,r,place,why))throw std::runtime_error("Not counted: "+why);
     refreshServer();MessageBoxW(window,wtext("Counted: place "+std::to_string(place)+" on "+id+".").c_str(),L"Run sent",MB_OK);}
-void switchTab(int next){selectedTab=next;TabCtrl_SetCurSel(tab,next);if(next==PageSaves)loadTestSaves();if(next==PageChallenges)loadChallenges();if(next==PageSettings)populateVoiceDevices();render();}
+// Jobs: the portable core owns the format, server calls, policy and queue. This tab only binds controls.
+std::vector<jobs::Listed> jobRows;
+std::optional<jobs::Detail> jobDetail;
+std::vector<mod::jobs::Mode> jobModes;
+jobs::Rules jobRules;
+strand::Target jobTarget;
+strand::Transport jobIO;
+std::string jobReadToken;
+bool jobConnected=false,jobFromServer=false;
+void showJobRows(){
+    std::vector<std::string> rows;for(auto& j:jobRows)rows.push_back(j.text());listInto(JList,rows);
+    auto dc=GetDC(child(JList));if(!dc)return;
+    auto previous=SelectObject(dc,font);LONG width=0;
+    for(auto& row:rows){auto text=wtext(row);SIZE size{};if(GetTextExtentPoint32W(dc,text.c_str(),int(text.size()),&size))width=std::max(width,size.cx);}
+    SelectObject(dc,previous);ReleaseDC(child(JList),dc);
+    SendMessageW(child(JList),LB_SETHORIZONTALEXTENT,WPARAM(width+20),0);
+}
+void showJobQueue(){
+    auto q=jobs::remembered(readIni());
+    set(JQueued,wtext(q.paste.empty()?"No job queued.":"Queued for next group launch ("+(q.mode=="coop"?"convoy":q.mode)+"). Clear it to choose another server."));
+}
+void showJobActions(){
+    for(int id:{JMode,JQueue})show(id,selectedTab==PageJobs&&jobConnected&&!jobModes.empty());
+    show(JCopy,selectedTab==PageJobs&&bool(jobDetail));
+    show(JLike,selectedTab==PageJobs&&jobDetail&&jobFromServer&&jobConnected&&!jobDetail->liked);
+    show(JUnlike,selectedTab==PageJobs&&jobDetail&&jobFromServer&&jobConnected&&jobDetail->liked);
+}
+void showJobDetail(){
+    set(JDetails,wtext(jobDetail?jobDetail->text():"Choose a job to see its details, or import a DSJ1- string."));
+    SendMessageW(child(JMode),CB_RESETCONTENT,0,0);jobModes.clear();
+    std::string why=jobConnected?"":"Read the group server's rules before queuing a job.";
+    if(jobDetail&&jobConnected)for(auto m:jobDetail->job.modes){
+        auto reason=jobs::refused(jobDetail->job,jobRules,m);
+        if(!reason.empty()){why=reason;continue;}
+        jobModes.push_back(m);auto name=wtext(m==mod::jobs::Mode::Coop?"Convoy":mod::jobs::modeName(m));
+        SendMessageW(child(JMode),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name.c_str()));
+    }
+    SendMessageW(child(JMode),CB_SETCURSEL,0,0);
+    showJobActions();
+    set(JNote,wtext(why+(!jobRules.board&&jobConnected?" Results and ranks are hidden by job_board.":"")));
+    showJobQueue();
+}
+void connectJobs(){
+    jobConnected=false;
+    if(!haveStrand)throw std::runtime_error("Host or join a group server first. Jobs uses that server for browsing and the next launch.");
+    auto t=targetOf(strandSession);auto send=strand::transport(t);strand::Policy p;std::string why;
+    auto f=strand::fetchPolicy(t,send,p);if(f!=strand::Fetch::Ok)throw std::runtime_error(strand::fetchText(f));
+    if(!strand::identify(t,p,int64_t(std::time(nullptr)),why))throw std::runtime_error(why);
+    // Reuse the running game's credential. Taking a new one would end that game's job reports.
+    if(jobRules.server!=p.server||jobTarget.account!=t.account)jobReadToken.clear();
+    if(t.sign)jobReadToken.clear();
+    else if(!strandSession.jobToken.empty())jobReadToken=strandSession.jobToken;
+    if(!t.sign&&jobReadToken.empty()&&!t.account.empty()){
+        auto read=t;read.publishJobs=false;read.playJobs=true;
+        if(!strand::takeJobToken(read,send,jobReadToken,why))throw std::runtime_error(why);
+    }
+    jobTarget=t;jobRules=jobs::rules(p);jobIO=send;jobConnected=true;
+}
+void refreshJobs(){
+    jobRows.clear();jobDetail.reset();jobFromServer=false;listInto(JList,{});
+    try{connectJobs();
+        const auto sort=SendMessageW(child(JSort),CB_GETCURSEL,0,0)==1?"likes":"new";
+        const char* filters[]={"","coop","race","hostile"};auto filter=SendMessageW(child(JFilter),CB_GETCURSEL,0,0);
+        std::string why;if(!jobs::list(jobTarget,jobIO,sort,filters[filter>=0&&filter<4?filter:0],jobRows,why))throw std::runtime_error(why);
+        showJobRows();
+        showJobDetail();if(jobRows.empty())set(JNote,L"No jobs match this filter.");
+    }catch(const std::exception& e){showJobDetail();set(JNote,wtext(e.what()));}
+}
+void selectJob(){
+    int i=selectedRow(JList);if(i<0||size_t(i)>=jobRows.size())return;
+    jobDetail.reset();jobFromServer=false;std::string why;jobs::Detail d;
+    // Signed details identify the player's existing like. Unsigned servers use the cached run-only token.
+    auto send=[&](const std::string& method,const std::string& path,const strand::Headers& headers,const std::string& body,strand::Http& h){auto hs=headers;if(!jobReadToken.empty())hs.emplace_back("X-Coop-Job-Token",jobReadToken);return jobIO(method,path,hs,body,h);};
+    if(!jobs::detail(jobTarget,send,jobRows[size_t(i)],d,why)){showJobDetail();set(JNote,wtext(why));return;}
+    jobDetail=std::move(d);jobFromServer=true;showJobDetail();
+}
+void jobAction(int id){
+    if(id==JRefresh){refreshJobs();return;}
+    if(id==JClear){atomicWrite(settingsFile,jobs::remember(readIni(),{}));showJobQueue();return;}
+    if(id==JImport){jobDetail=jobs::imported(utf8(text(child(JPaste))));jobFromServer=false;showJobDetail();return;}
+    if(!jobDetail)throw std::runtime_error("Choose or import a job first.");
+    if(id==JCopy){copyText(window,jobDetail->paste);set(JNote,L"DSJ1- string copied.");}
+    if(id==JQueue){
+        // Refresh policy immediately; config generation checks it again at the next launch.
+        connectJobs();auto index=SendMessageW(child(JMode),CB_GETCURSEL,0,0);
+        if(index<0||size_t(index)>=jobModes.size())throw std::runtime_error("Choose an allowed mode first.");
+        auto q=jobs::queue(*jobDetail,jobRules,jobModes[size_t(index)]);
+        atomicWrite(settingsFile,jobs::remember(readIni(),q));showJobQueue();set(JNote,L"Queued. Close the game, then join or host this group again. The job loads once; it does not start a run.");
+    }
+    if(id==JLike||id==JUnlike){
+        connectJobs();std::string why;
+        if(!jobTarget.sign&&jobReadToken.empty()){
+            auto read=jobTarget;read.publishJobs=false;read.playJobs=true;
+            if(!strand::takeJobToken(read,jobIO,jobReadToken,why))throw std::runtime_error(why);
+        }
+        if(!jobs::like(jobTarget,jobIO,jobReadToken,*jobDetail,id==JLike,why))throw std::runtime_error(why);
+        for(auto& row:jobRows)if(row.id==jobDetail->job.id)row.likes=jobDetail->likes;
+        showJobRows();
+        showJobDetail();set(JNote,wtext("Saved: "+std::to_string(jobDetail->likes)+" likes."));
+    }
+}
+void switchTab(int next){selectedTab=next;TabCtrl_SetCurSel(tab,next);if(next==PageSaves)loadTestSaves();if(next==PageChallenges)loadChallenges();if(next==PageSettings)populateVoiceDevices();render();if(next==PageJobs)refreshJobs();}
 void scan(bool force=false){
     if(choice!=1||net->lobby||selectedTab!=0||joinAfterScan)return;
     auto now=GetTickCount();if(!net->scanning&&(force||now-lastScan>=5000)){lastScan=now;net->scan(lan,tailscale,port,utf8(text(child(Paste))));}
@@ -861,6 +971,15 @@ void render(){
         place(ChServer,30,452,w-60,70);place(ChRefresh,30,528,half,32);place(ChRun,45+half,528,half,32);
         place(244,30,568,w-60-half-15,36);place(ChClear,45+half,568,half,32);
         place(251,30,610,w-60,22);place(ChResults,30,634,w-60-140,h-650>40?h-650:40);place(ChSend,w-160,634,130,32);}
+    if(selectedTab==PageJobs){
+        place(JInfo,30,110,w-60,38);place(JSort,30,154,200,120);place(JFilter,245,154,200,160);place(JRefresh,460,152,w-490,32);
+        place(JList,30,194,w-60,150);place(JDetails,30,354,w-60,150);
+        place(JPaste,30,514,w-200,28);place(JImport,w-160,512,130,32);
+        place(JCopy,30,552,150,32);place(JLike,190,552,110,32);place(JUnlike,190,552,110,32);
+        place(JMode,310,554,130,130);place(JQueue,450,552,w-480,32);
+        place(JQueued,30,594,w-220,42);place(JClear,w-180,594,150,32);place(JNote,30,646,w-60,70);
+        showJobActions();
+    }
     if(selectedTab==PageAbout){place(230,30,120,w-60,240);place(Guide,30,390,w-60,40);place(Home,30,445,w-60,40);place(Diagnose,30,500,w-60,40);place(Remove,30,555,w-60,40);}
 }
 void copyInvite(){
@@ -937,6 +1056,8 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
         if(msg==WM_TIMER){timer();return 0;}
         if(msg==WM_NOTIFY&&reinterpret_cast<NMHDR*>(lp)->hwndFrom==tab&&reinterpret_cast<NMHDR*>(lp)->code==TCN_SELCHANGE){switchTab(TabCtrl_GetCurSel(tab));scan(true);return 0;}
         if(msg==WM_COMMAND){int id=LOWORD(wp),event=HIWORD(wp);
+            if(id==JList&&event==LBN_SELCHANGE)selectJob();
+            if((id==JSort||id==JFilter)&&event==CBN_SELCHANGE)refreshJobs();
             if(id==TestList&&event==LBN_SELCHANGE)showTestSave();
             if(id==ChRecorded&&event==LBN_SELCHANGE)showRecorded();
             if(id==ChServer&&event==LBN_SELCHANGE){int i=selectedRow(ChServer);if(i>=0&&i<int(serverList.size()))set(243,wtext(serverList[size_t(i)].text()));}
@@ -963,6 +1084,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 set(202,pasteGroup?wtext("Group invite: "+std::to_string(r.invite.n)+(r.invite.n==1?" route":" routes")+" to the group's server. Join starts your game there; there is no lobby."):wtext(cr_describe(&r,desc,sizeof(desc))));
                 if(!net->lobby)set(Primary,primaryLabel());}
             if(event==BN_CLICKED){
+                if(id>=JRefresh&&id<=JClear)jobAction(id);
                 if(id>=Host&&id<=Solo){choice=id-Host;saveSettings();render();scan(true);}
                 if(id==Primary)primary();
                 if(id==Strand)strandView();
@@ -1006,7 +1128,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
 }
 void buildControls(){
     tab=CreateWindowExW(0,WC_TABCONTROLW,L"",WS_CHILD|WS_VISIBLE|WS_TABSTOP,0,0,0,0,window,nullptr,nullptr,nullptr);SendMessageW(tab,WM_SETFONT,reinterpret_cast<WPARAM>(font),TRUE);
-    for(auto name:{L"Play",L"Saves",L"Challenges",L"Settings",L"About"}){TCITEMW t{};t.mask=TCIF_TEXT;t.pszText=const_cast<wchar_t*>(name);TabCtrl_InsertItem(tab,TabCtrl_GetItemCount(tab),&t);}
+    for(auto name:{L"Play",L"Saves",L"Challenges",L"Jobs",L"Settings",L"About"}){TCITEMW t{};t.mask=TCIF_TEXT;t.pszText=const_cast<wchar_t*>(name);TabCtrl_InsertItem(tab,TabCtrl_GetItemCount(tab),&t);}
     auto title=CreateWindowExW(0,L"STATIC",L"DEATH STRANDING  /  CO-OP",WS_CHILD|WS_VISIBLE,25,18,710,32,window,nullptr,nullptr,nullptr);SendMessageW(title,WM_SETFONT,reinterpret_cast<WPARAM>(titleFont),TRUE);
     label(0,200,L"Your name");control(0,Name,L"EDIT",player.c_str(),ES_AUTOHSCROLL);SendMessageW(child(Name),EM_SETLIMITTEXT,32,0);
     control(0,Host,L"BUTTON",L"Host a game",BS_AUTORADIOBUTTON|WS_GROUP);control(0,Join,L"BUTTON",L"Join a friend",BS_AUTORADIOBUTTON);control(0,Solo,L"BUTTON",L"Play solo",BS_AUTORADIOBUTTON);
@@ -1033,6 +1155,20 @@ void buildControls(){
     label(PageChallenges,244,L"");control(PageChallenges,ChClear,L"BUTTON",L"Run no challenge");
     label(PageChallenges,251,L"Your runs (a finished run of a server's challenge can go on its board)");control(PageChallenges,ChResults,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_BORDER);
     control(PageChallenges,ChSend,L"BUTTON",L"Send to server");
+    label(PageJobs,JInfo,L"Community jobs on your group server. Newest or most liked; choose a job for rules and traps.");
+    control(PageJobs,JSort,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
+    for(auto name:{L"New",L"Most liked"})SendMessageW(child(JSort),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
+    SendMessageW(child(JSort),CB_SETCURSEL,0,0);
+    control(PageJobs,JFilter,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
+    for(auto name:{L"All modes",L"Convoy",L"Race",L"Hostile"})SendMessageW(child(JFilter),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
+    SendMessageW(child(JFilter),CB_SETCURSEL,0,0);
+    control(PageJobs,JRefresh,L"BUTTON",L"Refresh jobs");control(PageJobs,JList,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_HSCROLL|WS_BORDER);
+    control(PageJobs,JDetails,L"EDIT",L"",ES_READONLY|ES_MULTILINE|WS_VSCROLL);
+    control(PageJobs,JPaste,L"EDIT",L"",ES_AUTOHSCROLL);SendMessageW(child(JPaste),EM_SETLIMITTEXT,220000,0);
+    control(PageJobs,JImport,L"BUTTON",L"Import DSJ1-");control(PageJobs,JCopy,L"BUTTON",L"Copy DSJ1-");
+    control(PageJobs,JLike,L"BUTTON",L"Like");control(PageJobs,JUnlike,L"BUTTON",L"Unlike");
+    control(PageJobs,JMode,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);control(PageJobs,JQueue,L"BUTTON",L"Queue for next launch");
+    control(PageJobs,JClear,L"BUTTON",L"Clear queue");label(PageJobs,JQueued,L"");label(PageJobs,JNote,L"");
     label(PageSettings,220,L"Launcher / game folder (applies next start)\nSteam mode must use the folder registered with Steam.");control(PageSettings,GamePath,L"EDIT",gameFolder.c_str(),ES_AUTOHSCROLL);
     label(PageSettings,232,L"Your colour");control(PageSettings,YourColour,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     SendMessageW(child(YourColour),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"Automatic"));
@@ -1203,7 +1339,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         }
         if(devStart&&groupMode) {   // group play without the window: host the server, or join one by invite or by address
             Session s=chosenSession();
-            if(groupMode==1){s.group=Group::Host;s.secret=devSessionGiven?devSession:groupKey();s.ownerKey=world::identity::hex(keys.pub);launchGame(options,s,false,hostIdentity);return 0;}
+            if(groupMode==1){s.group=Group::Host;s.secret=devSessionGiven?devSession:groupKey();s.ownerKey=world::identity::hex(keys.pub);launchGame(options,s,false,hostIdentity);jobLaunched(s);return 0;}
             else {
                 cr_result r{};bool group=false;int kind=recognise(groupTarget,r,group);
                 if(group&&(kind==CR_INVITE||kind==CR_LINK))s=groupJoin(r.invite,groupRoute(r.invite,probeServers(r.invite)),s);
@@ -1227,7 +1363,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
                 strand::useNoticeToken(s,j.passes);
                 strand::useJobToken(s,j.passes);
             }
-            launchGame(options,s);return 0;
+            launchGame(options,s);jobLaunched(s);return 0;
         }
         if(devStart){Session s=chosenSession();s.host=choice!=1;s.peer=devPeer;s.secret=devSession;launchGame(options,s);return 0;}
         INITCOMMONCONTROLSEX cc{sizeof(cc),ICC_TAB_CLASSES};InitCommonControlsEx(&cc);
