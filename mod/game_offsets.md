@@ -10968,9 +10968,10 @@ family, including pin tampering, load identity, fresh streams, array storage, re
 ## Direct arena loading inventory
 
 Engineering reference for contributors tracing titan/whale arena loading without a private-room replay or save load.
-**In development, 2026-11-24.** Static inspection of the pinned build and fake-memory checks only. The implemented
-fallback is `arenaplan titan|whale STAMP` in `puppet.cargo` (`arenaplan.*`); it does not load an arena. The spawner
-implementation and the earlier sections of this file supply the existing arena evidence.
+**In development, 2026-11-24.** Static inspection of the pinned build and fake-memory checks only. `arenaplan
+titan|whale STAMP` in `puppet.cargo` (`arenaplan.*`) reads what a replay's mission references and loads nothing. What
+reads the activation facts, and the load built on it, are in
+[Arena scenes](#arena-scenes-the-scene-tree-and-loading-one-where-the-player-is).
 
 ### Binary-proven entry points and keys
 
@@ -11036,54 +11037,179 @@ already linked body reference at unit resource `+0x38`. Neither supplies the mis
 territory from a numeric mission id. Existing `arenarestore` rejects a second listed territory with the same UUID;
 a future direct loader must also avoid registering a second actor unit with the same OriginalUUID.
 
-### Inference and unresolved load ownership
-
-The scene-fact exports are candidates for activating an already configured mission scene while staying in the
-world. **Unknown:** whether either replay uses that scene, which graph node requests the actual arena, its scene
-UUID/file Location/file hashes/streaming groups, an independently owned asynchronous request and cancellation
-handle, and the exact replay-end caller that removes that request. Earlier arena inventories found no matching
-`DSMissionSceneResource` UUID for the titan/whale Scene objects. A mission scene reference is consequently logged
-as a reference, never described as the boss arena or as resident data.
-
-No minimal native load/unload pair is established. `arenaload`, `arenaloaded` and `arenaunload`, automatic holds,
-and changes to job boss traps are therefore not implemented. A BooleanFact toggle without the matching scene
-request, pending-state contract and cleanup ownership is insufficient. Existing traps and the replay fallback
-retain their behavior.
-
-### Implemented inventory and open-world probe
+### The inventory command
 
 `arenaplan` accepts only `titan` (20610) or `whale` (25640) and the current process stamp. It requires
 `puppet_probe`, the game thread and a readable world/room outside loading/Game Over. The sole native call is the
 read-only mission lookup; its first 16 bytes must be
 `48 89 5c 24 18 57 48 83 ec 40 48 8b 05 0f 5e c2`. It validates the resource id/class, scene/fact classes and every
 required guarded read, then rechecks the manager/resource/scene roots. Refusals produce no partial success
-inventory. A null reference is `absent`; an unreadable reference refuses. It never calls an activation export,
+inventory. A null reference is `absent`; an unreadable reference refuses. It logs the record, the resource (class,
+full UUID, area: the u16 at `+0x88`), the mission scene's UUID and both facts. It never calls an activation export,
 changes a fact, creates a stream, adds a reference or registers objects. F7's Bosses category has both inventories.
 
-Live acceptance sequence (not run here), with enforced network policy and a disposable copy:
+## Arena scenes: the scene tree, and loading one where the player is
 
-1. Start directly in settled ordinary terrain, without entering the private room, a replay or loading another save.
-   Record the process stamp, porter transform, UI flags, catcher territory list and actor units from process state.
-2. Send `arenaplan titan STAMP`, then `arenaplan whale STAMP` through `puppet.cargo`. Each must log
-   `ARENAPLAN <boss> mission <id>: read-only inventory; record ...`, `resource UUID <32 hex digits>`,
-   `resource+0x128 mission scene ...` (or `+0xb8`), `activation ... unloading ...`, both candidate signatures,
-   and `direct request handle/unload unknown; no load or holds taken`. A missing record or unsupported class is a
-   clean `refused:` result, not permission to force the lookup or guess an offset. Scene `absent` is valid evidence.
-3. Repeat after 5 s. Compare the game-state fields, porter transform, territory/unit lists and reference counts with
-   the first process snapshot. There must be no new request, unit, reference or relocation caused by these commands.
-   This tests the inventory only; there is no boss spawn acceptance criterion for this change.
+Engineering reference for contributors: how the engine streams a `Scene`, what a mission's scene activation does, and
+the lab commands `arenascene`, `arenaload`, `arenaloaded` and `arenaunload` (`mod/arenaload.*`, `puppet.cargo`).
+**In development, 2026-11-24.** Read in the pinned executable (RVAs of build 13300582) and tested on fake memory;
+nothing here ran in a game. Whether a boss arena's scene is part of the open world's scene tree is **unknown** and is
+the first thing the live sequence below decides.
 
-The next probe that settles the missing route is **observation of an ordinary replay load**, not a forced call in
-terrain: capture arguments/caller at `0x33c6e50` and `0x33c7010`, and the mission graph's scene-load request if neither
-fires, from before the room asks mission 20610/25640 until the arena territory appears. Correlate the captured full
-UUIDs with this inventory, Scene `+0x98`, territory UUID and resource OriginalUUID. At body link creation observe
-`0x1de3f30`'s Location/UUID pair and `0x1ddf0f0`'s reference/level. Follow the corresponding request owner through
-replay end and identify its cancel/release call and pending state. These tracing hooks are **not** supplied by
-`arenaplan`; adding them with prologue pins is the next implementation step. Only after matching ownership and the
-complete dependency set can an open-world request/wait/hold/unload probe be implemented safely.
+### Established from the pinned executable
 
-Crash risks: a native lookup still relies on the game's mission manager being valid; gates and its entry pin do not
-prove all internal pointers. Guarded inventory reads refuse missing memory. Calling the candidate activators can
-change persistent mission facts or unload a scene and has no established rollback; it is deliberately unavailable.
-Holding only a territory or registering it before body/parameter dependencies are complete retains the known
-whale/titan null-dereference risks documented above. No game was launched for this change.
+**The classes.** The held arena object (vtable `0x3d161d0`) is the engine's `Scene` (descriptor `0x4b297f0`, 0x3a0
+bytes, bases `PrefabBaseInstance` and `SceneEventListener`); `SceneResource` (vtable `0x3d15558`) derives from it and
+shares its update. Reflected members the streaming uses: `ActivateCondition` `+0x118`, `SubScenes` `+0x120`,
+`SubScenesNonPrefab` `+0x130`, `NonStreamingObjectCollection` `+0x140`, `ObjectCollection` `+0x158` (a
+`StreamingRef<ObjectCollection>`), `GraphProgramResource` `+0x160`, `AutoStart` `+0x208`, `NeedsCollision` `+0x221`,
+`NeedsLoadingScreen` `+0x222`, `IgnoreHeight` `+0x223`, `BoostStreamingPriority` `+0x224`, `EncounterRadius` `+0x228`,
+`ActivationRadius` `+0x22c`, `ActivationType` `+0x240` (`ESceneActivationType`: 0 Normal, 1 Large, 2 OwnedByParent, 3
+Global), `StreamingCondition` `+0x258`, `IsEnabled` `+0x298`, `ExtensionParameter` `+0x2e0`, `ForceUnloadFact` `+0x370`,
+`ForceDeactivateFact` `+0x378`, `ForceHintFact` `+0x380`, `ForceFactContext` `+0x388`, `OverrideHintRadius` `+0x390`;
+from `PrefabBaseInstance`: `OriginalUUID` `+0x98`. A `DSSceneExtensionParameter` has `DSSceneType` at `+0x28`
+(`EDSSceneType`: 0 Default, 1 GlobalForMission, 2 GlobalForFreeMission, 3 GlobalForNormalScene, 4 MissionScene, 5
+FreeMissionScene, 6 NormalSceneForMissionSceneEvent; read by `0x3458730`).
+
+**Runtime fields** (not reflected): parent `+0x1e0`, children `+0x1e8` count / `+0x1f0` array, streaming state
+`+0x220` (0 unloaded, 1 load asked, 2 loaded), the cached result of the streaming condition `+0x260` (of the activate
+conditions `+0x270`, `+0x271`), "updates its children" `+0x299`, started `+0x29a`, activation state `+0x2e8` (3 at
+construction and when everything is down, 1 while it runs: `0x33cfce0` and `0x2414450` test exactly these), the
+forced state `+0x330` (`ESceneForcedActiveState`: 0 NoForcedState, 1 ForcedActive, 2 ForcedInactive), a load step
+`+0x331`, the three force facts as last read `+0x39c` (unload), `+0x39d` (deactivate), `+0x39e` (hint) and their
+dirty flag `+0x39f`.
+
+**The scene manager** is `M = *(image+0x7bc9218)` (`SceneManagerGame`, vtable `0x3d5d318`, made at `0x262d60c`):
+`+0x8` a state (3: no scene may load), `+0x10` count / `+0x18` array of the top-level scenes it updates itself
+(`0x24161b0` adds a scene that has no owner; the global ones are among them), `+0x20` / `+0x28` every registered
+scene (`0x2414de0` adds, `0x2416100` removes), `+0x40` the set of scenes updated every frame, `+0x50` a spatial
+structure of the others (a box of the hint radius around each scene's place). Its update `0x241bf60` takes the set
+and the scenes whose box holds the streaming focus, calls each one's `vt[+0x128]` (`0x2405610`) and goes down into
+the children of a scene whose `+0x299` or `+0x2e9` is set. `+0x299` is set when a scene's own load is asked
+(`0x241284e`) and cleared at its unload (`0x241b589`). So a child scene is updated every frame while its parent is
+loaded, wherever the player is; a top-level scene only while the player is inside its box.
+
+**A scene's load is a generic streaming request owned by the scene.** The update's load step `0x24124e0` calls the
+streaming manager `*(image+0x7ae90e0)` `vt[+0x38](ref, level)` on the scene's own references (`+0x158` and the
+entries of `+0x1c0`), and its unload `0x241b520` calls the same with level 0. When the objects arrive, `0x241a040`
+swaps them into the scene's collection (`+0x80`) and hands them to the loaded-objects dispatcher
+(`0x1ddab10(*(image+0x7ae90f0), scene+0xc8, ..)`), which is what lists a catcher territory and makes its unit. No
+other owner exists: a scene that stays registered and wanted keeps its objects, and its own update gives them back.
+
+**The update's decision**, state 0 (`0x2405d9d`): nothing while the scene or an ancestor reads its
+`ForceUnloadFact` as set (`+0x39c`, `0x24144c0`). With forced state 0: `IsEnabled`, and an `ActivationRadius` of 0 or
+less or the focus inside the hint radius or `ForceHintFact` set; with forced state 1 no distance and no `IsEnabled`
+test; with 2 nothing. Then `0x240f8c0`: the manager's state is not 3, and either `+0x2e8` is 1, or (unless
+`BoostStreamingPriority`) the parent updates its children, and the streaming condition's cached result is true (no
+condition: `0x240f870`). `0x2414200` always passes in this build (its first test is a constant false). While loaded,
+`0x2413cb0` / `0x2413e10` keep a scene with forced state 1 whatever the distance, unless `ForceDeactivateFact` or an
+ancestor's `ForceUnloadFact` is set. An `OwnedByParent` scene takes radius, forced state and `IsEnabled` from its
+first ancestor of another type (`0x2411ac0`, `0x2411b00`).
+
+**What reads the facts.** The force facts are read by `0x241c6f0` with `0x1afcc10(*(image+0x5794720), context,
+fact)`, the context being `ForceFactContext`'s UUID (`+0x388`, object `+0x8`) or the current one. The conditions are
+listened to: the scene registers as listener (`scene+0xb8`) at `0x2404fa0`, and the handler `0x24062e0` stores a
+changed condition's value (`+0x260` for `StreamingCondition`) and re-evaluates the scene (`0x241c790`). The mission
+scene exports `0x33c6e50` / `0x33c7010` and the deferred-mission pass `0x339a680` are the only code that sets a
+mission scene's facts, all in the context `image+0x4dd95f0`; the mission system creates that context persistent
+(`0x33ab4c5`). No code "loads a mission scene": the facts change, and the scene's own update does the rest.
+
+**How the game finds a mission's large scene.** `0x33a84b0(*(S+0x8), kind, UUID*)` (S = `*(image+0x7c0aff8)`): among
+the manager's top-level scenes of `ActivationType` 3 whose `DSSceneType` is 1 (kind 1) or 2 (kind 2) (`0x33a6f30`),
+a direct child whose `OriginalUUID` is the mission scene resource's `LargeSceneUUIDRef`, whose `DSSceneType` is 4 or
+5 and whose `ActivationType` is 1. So a mission's large scene is a registered child of a global scene whether or not
+it is loaded.
+
+**The script's own switch.** `Scene_ExportedSetForcedActivation` is `0x241dec0(scene, u8 state)`: it writes `+0x330`
+and jumps to `0x241c790` (registered at `0x24046be` as `SetForcedActivation`; the prefab-instance form `0x241ddb0`
+does the same on the instantiated scene).
+
+**Areas.** A mission resource has an area at `+0x88` (u16; `EDSArea`: 100 Area01, 200 Area02, 400 Area04, 500..520
+Warrior01..03, 600 Beach01, 0xffff none). The current area is `0x262a860(*(image+0x7be6318))`: `*(image+0x7ae90e8)`
+`+0x48` when its byte `+0xa8` is set. `ActivateFreeMissionScene` refuses another area ("FreeMissionResource area !=
+current_area"); `ActivateMissionLargeScene` has no area test. `EDSAreaChangeReason` has `M620`, `M640` and
+`Area02ToArea04`, and the script command `DSMissionLogicCommand_sChangeArea` exists: a mission can change the area.
+
+**The replay node's calls before its start** are screen and flow requests, not loads: `0x3422e60` and `0x2dce8b0`
+queue game-flow requests (`0x3411590` / `0x3411580` with hashes `0x15ae641c` and `0x11e5a456`), `0x3409c30` waits for
+the fade. The arena's load therefore comes from the mission's own graph (data): a scene activation, a forced state,
+an area change, or several.
+
+### Inferred, each for a live read
+
+- The arena's `Scene` (UUIDs `417f324c37f141738f46ec77921743d7` titan, `20c856a9f6eb4f9686f2030869ef3a28` whale, at
+  `+0x8` and `+0x98`; territories `25077d01fc7d3cc5a0e6b02e0e77d380` and `7506205c5d4933c09ab82d917f223e75`) is, or
+  hangs under, a large scene that the open world's tree registers. The earlier read that found no mission scene UUID
+  on it did not follow its parents (`+0x1e0`).
+- That large scene is mission 20610's / 25640's own (`arenaplan`), so its activation fact is what the replay sets.
+- The replay changes the area (the titan and the whale are story fights of Area04). If the arena's scene is
+  registered only in another area's tree, nothing in this section loads it from here: the load is then a streaming
+  request by Location and UUID (the links `arenascene` prints in the replay) plus what the scene's activation does
+  with the objects, which is not built.
+- A large scene activated far from the player loads its objects at its authored place in the current map. What of
+  the current map it overlaps there, and what its graph program starts by itself (`AutoStart`), is unknown.
+
+### Commands
+
+`arenascene titan|whale|UUID32 STAMP` reads and writes nothing: the manager (state, counts, each global scene), every
+registered scene carrying the UUID as `OriginalUUID` or own UUID with each ancestor (all fields above, and for its
+objects, graph and override graph references the handle, entry, flags byte, loaded object, link count, Location
+string and target UUID), the mission's resource, area, large scene and facts (the `arenaplan` reads), whether that
+large scene is registered and is the arena's scene or an ancestor, the catcher territory and its body link, and what
+`arenaload` would do or why it would refuse.
+
+`arenaload titan|whale [MODE] STAMP` asks for the scene to load: the arena scene's highest ancestor below a global
+scene (the scene itself when it has none). Checked before anything is written: lab, game thread, no load or Game
+Over; no earlier `arenaload` outstanding; the manager's state is not 3; exactly one registered scene carries the
+arena's UUID; every scene on the way up is a `Scene`; a global ancestor is one of the manager's top-level scenes;
+the scene to load and the arena's are unloaded (`+0x220` 0, `+0x2e8` 3); the parent updates its children; the forced
+state is 0; no `ForceUnloadFact` on the way reads set, except the mission's own unloading fact on the scene to load
+when the fact is used (the export clears it); the territory is not listed yet; the prologues of every function to be
+called; then the scene's fields once more. MODE 0 (default) sets the mission's activation fact when the mission's
+large scene is the scene to load (`ActivateMissionLargeScene`, or `ActivateFreeMissionScene` without the
+other-area flag for a free mission, refused beforehand when the areas differ), then `SetForcedActivation(scene, 1)`;
+it refuses when the scene's streaming condition reads false and no such fact is known. MODE 1 sets the fact only,
+MODE 2 the forced state only.
+
+`arenaloaded STAMP` reads the progress: the scene's states, the arena's scene, the territory's listing, scene record,
+unit resource and body-data link, and names what is missing. When all are present the mod asks `catcherkeep` of the
+boss's type and `arenakeep 1` once (their own checks and lines apply), so `arenarestore` and `catcherfar` work as
+after a replay.
+
+`arenaunload STAMP` gives back what `arenaload` set and nothing else: `SetForcedActivation(scene, 0)` when the scene is
+still registered at the same address and still reads 1, the export with 0 when the fact was set. Refused while a far
+fight borrows a territory. The game's update then unloads the scene (the forced state gone, the condition false) and
+its removed-objects handlers unlist the territory, as at a replay's end; the keeps hold what they held.
+
+Pinned prologues: `0x241dec0` `48 85 c9 74 0b 88 91 30 03 00 00 e9 c0 e8 ff ff`, `0x241c790` `48 89 5c 24 10 48 89 74
+24 18 57 48 83 ec 50 48`, `0x33c7010` `40 53 57 41 56 48 83 ec 40 48 8b 05 10 a0 b9 01`, `0x33c6e50` `48 89 5c 24 18 55
+56 57 48 83 ec 50 48 8b 05 cd`.
+
+### Live sequence to run
+
+1. Open world, settled, Area02 save: `arenaplan titan`, `arenascene titan`, then the same for `whale`. Deciding
+   lines: `ARENASCENE titan: N registered scene(s) with UUID 417f...`. N = 1 with `chain[..]` lines: the arena is in
+   this tree; note `stream`, `active`, `forced`, `condition .. result`, `radius`, the `mission scene` line and `it is
+   (NOT) the arena's scene or one of its ancestors`. N = 0: go to step 4 first.
+2. N = 1: `arenaload titan`. Expect `ARENALOAD titan: scene to load ..`, `asked ActivateMissionLargeScene ..` (when
+   the mission's scene), `asked Scene.SetForcedActivation .. forced state reads 1`. Then `arenaloaded` every few
+   seconds: `waiting: ..` names the piece; `loaded: scene, territory ..` is followed by `ARENALOAD holds: asking
+   catcherkeep 3 and arenakeep 1` and their `SPAWN` lines. Watch for a cutscene, a HUD change or a moved porter: the
+   scene's graph may start by itself.
+3. `arenaunload`, `catcherkept` until the territory is unlisted and intact, then the known route: `arenarestore`,
+   `catcherfar X Y Z 3`, the fight, `catcherat_end 107`, `catcherfar_drop 0`, `arenadrop`, `catcherfar_drop 1`.
+4. In the private room before a replay, and inside the titan's and the whale's replay: `arenascene titan` (`whale`).
+   Inside the replay the `chain[..]` lines give the arena's ancestors with their UUIDs and types, the `objects:` lines
+   the Location and UUID of each streamed collection, the first line the current area. Chain and area answer whether
+   the replay's tree is the open world's; the Locations are the keys of a streaming request if it is not.
+
+### Crash risks
+
+`SetForcedActivation` and the exports are the game's own script calls, made here outside a script: the mod calls
+them on the game thread between updates, as its other natives. A scene activated far from the player puts its
+collision, navigation and effects at its authored place in the current map. Its graph program may start a mission
+sequence. The activation fact lives in a persistent context: a save made between `arenaload` and `arenaunload`
+carries it. The scene is the game's object, not held: `arenaloaded` and `arenaunload` find it again in the manager's
+list before every use, and a scene that went with its world is never written. The keeps carry their own recorded
+risks (the parameter resource of a boss actor that never existed in this load is not held: `catcherfar`'s checks
+decide).

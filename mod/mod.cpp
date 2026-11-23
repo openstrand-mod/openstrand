@@ -137,6 +137,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "fights.h"
 #include "storyboss.h"
 #include "bossstate.h"
+#include "arenaload.h"
 #include "arenaplan.h"
 #include "route.h"
 #include "jobrunner.h"
@@ -365,6 +366,8 @@ struct Runtime final:ds::Transport {
     std::vector<std::pair<mod::spawners::Command,uint64_t>> spawnRetry;
     // catcherkeep / catcherfar: the territories kept alive (one engine reference each) and the one a far fight borrows.
     mod::spawners::FarState farState;
+    // arenaload: what it asked the game for (the forced state of a scene, a mission's activation fact), given back by arenaunload.
+    mod::arenaload::State arenaLoadState;
     mod::spawners::WarriorState warriorMade;
     mod::spawners::HiggsState higgsMade;
     // For the keep-clear window: `loaded` is false in a load or a Game Over (the game's flags; unread: any gate), written
@@ -420,6 +423,25 @@ struct Runtime final:ds::Transport {
 #endif
     }
     // retryUntil: a cleanup line tried again (0: from the command path).
+    // arenascene / arenaload / arenaloaded / arenaunload (arenaload.h). A load that reads complete asks the two keeps once:
+    // catcherkeep of the boss's type (the nearest listed territory: the arena's) and arenakeep 1, as after a replay.
+    void runArenaLoad(const mod::arenaload::Command& c,bool gameContext){
+        namespace al=mod::arenaload;
+        const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+        const al::Gate g{config.puppetProbe&&!cargoCommand.empty(),gameContext,
+            cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13))),farState.borrowed.active};
+        const auto log=[this](const std::string& row){note(row.c_str());};
+        const al::Api api=al::native(sampler->base);
+        if(c.verb==al::Verb::Scene)al::scene(*sampler,c,g,api,arenaLoadState,log);
+        else if(c.verb==al::Verb::Load)al::load(*sampler,c,g,api,arenaLoadState,log);
+        else if(c.verb==al::Verb::Unload)al::unload(*sampler,g,api,arenaLoadState,log);
+        else if(al::loaded(*sampler,g,arenaLoadState,log)==al::Progress::Complete&&!arenaLoadState.held){
+            arenaLoadState.held=true;
+            mod::spawners::Command keep;keep.verb=mod::spawners::Verb::CatcherKeep;keep.type=al::catcherType(arenaLoadState.boss);
+            mod::spawners::Command hold;hold.verb=mod::spawners::Verb::ArenaKeep;hold.mode=1;
+            note(("ARENALOAD holds: asking catcherkeep "+std::to_string(keep.type)+" and arenakeep 1 (their SPAWN lines follow; catcherkept reads the result)\n").c_str());
+            runSpawner(keep,anchorNow(),gameContext);runSpawner(hold,anchorNow(),gameContext);}
+    }
     void runSpawner(const mod::spawners::Command& c,const mod::puppet::Anchor& anchor,bool gameContext,uint64_t retryUntil=0){
         auto log=[this](const std::string& row){note(row.c_str());};
         mod::spawners::Gate g;g.puppetProbe=config.puppetProbe&&!cargoCommand.empty();g.gameThread=gameContext;g.inWorld=inWorldNow();g.inEvent=inEvent;g.riding=cache.local.vehicle!=0;
@@ -8108,6 +8130,7 @@ struct Runtime final:ds::Transport {
                         cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)))};
                     mod::arenaplan::inspect(*sampler,*boss,g,mod::arenaplan::native(sampler->base),
                         [this](const std::string& row){note(row.c_str());});}
+                if(auto c=mod::arenaload::parse(text,mod::runStamp()))runArenaLoad(*c,gameContext);
                 if(auto c=mod::bossstate::parse(text,mod::runStamp()))runBossState(*c,gameContext);
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"bosslife")){bossLifeSurvey=*v!=0;note(bossLifeSurvey?"BOSSLIFE survey on\n":"BOSSLIFE survey off\n");}
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"storybosshit");v&&*v>100&&*v<=200){

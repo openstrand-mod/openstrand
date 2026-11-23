@@ -978,9 +978,20 @@ and an open-world soldier spawn after restore remain unverified live.
 2026-11-24, game-free: `arenaplan` reads titan/whale mission resources and their scene/fact references from fake
 memory, rejects missing reads and changed roots, and leaves the fake world unchanged on successful inspection.
 All 11 protection mutants fail their oracle; the debug-menu suite passes with both command entries. The mod DLL
-and both proxy DLLs cross-build. No game was run. Direct arena load requests and unload ownership remain unknown;
-the [research reference](../mod/game_offsets.md#direct-arena-loading-inventory) records the binary-proven activation
-exports and the required live probes.
+and both proxy DLLs cross-build. No game was run. The
+[research reference](../mod/game_offsets.md#direct-arena-loading-inventory) records the binary-proven activation
+exports.
+
+### Arena scene load
+
+2026-11-24, game-free: `arenascene` reads the scene manager, the arena's scene with its ancestors and streaming links,
+the mission's large scene and the catcher territory from fake memory and writes nothing. `arenaload` asks the fake
+game for the scene (the mission's activation fact, then the forced state) only after every check, `arenaloaded`
+names each missing piece and reports complete only with all of them, and `arenaunload` gives back exactly what was
+set. All 22 protection mutants fail their oracle; the debug-menu suite passes with the six new entries; the mod DLL
+and both proxy DLLs cross-build. No game was run: whether a boss arena's scene is registered in the open world's
+scene tree is unknown. The [research reference](../mod/game_offsets.md#arena-scenes-the-scene-tree-and-loading-one-where-the-player-is)
+has what was read in the executable and the live sequence that decides it.
 
 <a id="open-checks"></a>
 ### Open checks (moved from STATUS.md "Not done", 2026-11-23)

@@ -251,7 +251,8 @@ These checks concern research commands, not player features. The research regist
 | Research | Status | Verified live | Record |
 |---|---|---|---|
 | Private-room exit event and landing (`roomexit`) | Experimental | 2026-11-23 | [record](docs/verification/offsets.md#private-room-exit-and-landing) |
-| Read-only titan/whale mission scene inventory (`arenaplan`); direct arena loading unknown | In development | — | [record](docs/VERIFICATION.md#arena-plan-inventory) |
+| Read-only titan/whale mission scene inventory (`arenaplan`) | In development | — | [record](docs/VERIFICATION.md#arena-plan-inventory) |
+| Boss arena loaded where the player is: scene tree probe `arenascene`, `arenaload`, `arenaloaded`, `arenaunload` (lab) | In development | — | [record](docs/VERIFICATION.md#arena-scene-load) |
 | Titan recreated outside its replay with its arena held, also after a save load; fight functionality unknown | Experimental | Partly, 2026-11-23 | [record](docs/verification/offsets.md#held-titan-arena) |
 | Cliff's soldiers: replay spawn/release; keep, save load and restore up to unit and body stream | Experimental | Partly, 2026-11-23 | [record](docs/verification/offsets.md#cliffs-soldiers) |
 
