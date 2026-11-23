@@ -69,9 +69,11 @@
 //   catcherkeep_near             for the jobs runner: keeps the nearest loaded octopus or quad territory (its unit loaded)
 //                                unless an intact octopus/quad one is kept already (then nothing): call it whenever the
 //                                porter passes a BT area so a far boss trap (catcherfar) can be armed later.
-//   arenakeep [1] / arenadrop    lab experiment (a whale or titan arena only with 1: ak4 crashed at its unload): one reference on each kept territory's arena scene, the scene's object
-//                                collection and its unit's body data, logged with counts; arenadrop gives them back.
-//                                catcherkept reads them (still the same objects? the body link loaded?).
+//   arenakeep [1] / arenadrop    lab experiment: whale/titan require 1, which FIRST releases their live catcher actors
+//                                via 0x22fbd10 while the arena is intact. Only after unit live 0, native ids gone and
+//                                no catcher-slot/retained-data actor links are verified are scene/collection/body-data
+//                                references taken. A refusal never authorizes ending the replay with a hold.
+//                                arenadrop gives the arena references back; catcherkept reads the state.
 //   arenarestore                 lab: a kept territory with its held arena scene listed again (scene record = the held
 //                                scene, no stand-in), its unit made; arenadrop unlists it and gives everything back (a
 //                                territory that is no longer the kept object is left alone: nothing written to it).
@@ -274,13 +276,14 @@ constexpr uint64_t RefCount=0x18;constexpr uint32_t RefMask=0x3fffff;
 constexpr uint64_t TerritoryScene=0x1e0,SceneRecordPosition=0x20,SceneRecordRadius=0x22c,StandInSize=0x400;
 constexpr size_t MaxKept=4;
 struct Kept { uint64_t territory=0,resource=0,vtable=0,resourceVtable=0,scene=0;   // vtables: RVAs; scene: T+0x1e0 when kept
+    bool arenaReleased=false;    // successful release receipt; no actor/entity pointer or engine reference retained
     std::array<uint8_t,16> uuid{},resourceUuid{}; int type=-1; Vec3 centre{}; float radius=0; };
 struct Far { bool active=false,listedHere=false,standIn=false; uint64_t territory=0; Vec3 original{},at{}; };
 // arenakeep: one engine reference on each of a kept territory's scene record (T+0x1e0, a Scene), the scene's object
 // collection (Scene+0x80, an ObjectCollection: it holds a reference on every object of the arena's scene) and the unit
 // resource's body data (R+0x38 resolved as 0x1dde990 does: handle h = *(R+0x38), entry *h, loaded while bit 7 of the byte
 // *(h+8) >> 52 is set, the object *(entry+0x20)). Whether the arena's objects and the body data outlive the replay with
-// those references is the question (the body link unloaded after leaving: bd1, bd5).
+// those references was measured in ak2; release before holding is game-free tested only, still lab-gated with 1.
 struct ArenaHold { uint64_t object=0,vtable=0; std::string what; };
 constexpr uint64_t SceneCollection=0x80;
 struct Restored { uint64_t territory=0; bool sceneSet=false; };
@@ -288,6 +291,8 @@ struct FarState { std::vector<Kept> kept; Far borrowed; std::vector<ArenaHold> a
 // The body data a unit resource's R+0x38 names now (0 when not loaded).
 uint64_t bodyData(const discovery::Sampler&,uint64_t resource);
 struct FarApi {
+    std::function<uint64_t(uint32_t)> findActor;       // 0x22fa980(M, id), not the unit's position in M+0x448
+    std::function<bool(uint32_t)> releaseActor;        // 0x22fbd10(M, &id): unit cleanup, then actor cleanup
     std::function<void(uint64_t)> addRef,release;      // lock xadd [object+0x18], 1 / 0x19f5e50(object)
     std::function<void(uint64_t)> list,unlist;         // 0x2a1cc50 / 0x2a270c0 (C, collection holding the territory)
     std::function<void(const Vec3&)> addPoint;         // a spawn-point group with one point at the place, in Q for one call
