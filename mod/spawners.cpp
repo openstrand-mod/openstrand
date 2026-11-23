@@ -530,6 +530,11 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
         farApi.poke(k->territory+TerritoryScene,&record,8);f.standIn=true;
         log("SPAWN territory scene record set to a stand-in "+sceneText(s,base,record)+" while it is listed\n");}
 #endif
+    // ak2: a whale or titan fights only with its body data loaded (arenarestore re-streams it; sf4 crashed without it).
+#ifndef MUTANT_SPAWNERS_FAR_BODY
+    if((k->type==2||k->type==3)&&c.mode!=2&&!bodyData(s,k->resource)){unlist();clearStandIn();
+        return refuse(std::string("the ")+typeName(k->type)+"'s body data is not loaded (its unit resource's link R+0x38): arenarestore and wait for it, or S 2 (lab)");}
+#endif
     s.read(k->territory+TerritoryCentre,f.original.data(),24);r.original=f.original;r.moved=true;
     auto restore=[&]{
 #ifndef MUTANT_SPAWNERS_FAR_RESTORE

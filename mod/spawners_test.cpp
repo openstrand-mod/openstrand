@@ -334,9 +334,17 @@ int main(){
         World w;objects(w);w.put<uint8_t>(R1+ResourceCatcherType,3);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto farApi=f.api(w,o);FarState st;
         catcherKeep(s,Image,cmd("catcherkeep 3"),Vec3{1100,2000,50},st,farApi,log());unload(w);CHECK(st.kept.size()==1&&st.kept[0].type==3);
         Calls k;auto r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12 3 1"),k.api(w),farApi,st,log());
-        CHECK(r.refused.find("titan")!=std::string::npos&&k.centreAtCall.empty()&&f.unlists==1&&!listings(s,Image,T1)&&!f.standIns&&!st.borrowed.active);
+        CHECK(r.refused.find("away from its arena")!=std::string::npos&&k.centreAtCall.empty()&&f.unlists==1&&!listings(s,Image,T1)&&!f.standIns&&!st.borrowed.active);
         Calls t;r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12 3 2"),t.api(w),farApi,st,log());
         CHECK(r.refused.empty()&&t.centreAtCall.size()==1&&f.standIns==1&&st.borrowed.active);}
+    {   // ak2: a titan with its arena scene as its record (arenarestore) still needs its body data loaded.
+        World w;objects(w);w.put<uint8_t>(R1+ResourceCatcherType,3);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto farApi=f.api(w,o);FarState st;
+        catcherKeep(s,Image,cmd("catcherkeep 3"),Vec3{1100,2000,50},st,farApi,log());   // still listed, scene record set
+        Calls k;auto r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12 3"),k.api(w),farApi,st,log());
+        CHECK(r.refused.find("body data")!=std::string::npos&&k.centreAtCall.empty()&&w.vec(T1+TerritoryCentre)==(Vec3{1000,2000,50}));
+        const uint64_t H=Heap+0x1c000,Entry=Heap+0x1c400,Body=Heap+0x1c800;
+        w.put<uint64_t>(R1+0x38,H);w.put<uint64_t>(H,Entry);w.put<uint64_t>(H+8,uint64_t(0xf9)<<52);w.put<uint64_t>(Entry+0x20,Body);
+        Calls k2;r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12 3"),k2.api(w),farApi,st,log());CHECK(r.refused.empty()&&k2.centreAtCall.size()==1);}
     {   // Still listed (its BT area loaded): borrowed without listing, and the drop does not unlist what the game listed.
         World w;objects(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto farApi=f.api(w,o);FarState st;
         catcherKeep(s,Image,cmd("catcherkeep"),Vec3{1100,2000,50},st,farApi,log());
