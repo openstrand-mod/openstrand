@@ -206,6 +206,11 @@ std::string config(const Session& s) {
                 +",\"strand_token\":\""+s.noticeToken+"\"")
 #endif
             +groupFeaturesConfig(s)+routeKey(s)
+#ifndef MUTANT_JOB_TOKEN_OPTIN
+            +(s.publishJobs&&!s.jobToken.empty()?",\"jobs\":true,\"strandbox\":true,\"job_token\":\""+s.jobToken+"\"":std::string())
+#else
+            +(s.jobToken.empty()?std::string():",\"jobs\":true,\"strandbox\":true,\"job_token\":\""+s.jobToken+"\"")
+#endif
 #ifndef MUTANT_GROUP_TEST_OWN
             +(s.serverFreeBuild?",\"free_build\":true":"")
             +(s.serverTestMode?TestModeConfig:"")   // the server's rules, shown before the game started
@@ -471,6 +476,13 @@ std::string redact(const std::string& in) {
             size_t p=i+2;while(p<in.size()&&digit(in[p]))++p;
             if(p-i<=12&&(p==in.size()||in[p]=='/'||in[p]=='"'||in[p]==' '||in[p]=='\n'||in[p]=='\r')){out+="/w<hidden>";i=p;continue;}
         }
+#ifndef MUTANT_DIAG_JOB_TOKEN
+        if(startsNoCase(in,i,"job_token")&&(i==0||!std::isalnum(static_cast<unsigned char>(in[i-1])))){
+            size_t p=i+9;while(p<in.size()&&(in[p]=='"'||in[p]==':'||in[p]=='='||in[p]==' '))++p;
+            size_t d=p;while(d<in.size()&&std::isalnum(static_cast<unsigned char>(in[d])))++d;
+            if(d>p&&p>i+9){out.append(in,i,p-i);out+="<hidden>";i=d;continue;}
+        }
+#endif
 #ifndef MUTANT_DIAG_NOTICE_TOKEN
         // A game's notice token ("strand_token":"...", ../mod/README.md "Strand notices"): it reads his builds' states.
         if(startsNoCase(in,i,"strand_token")&&(i==0||!((in[i-1]>='a'&&in[i-1]<='z')||(in[i-1]>='A'&&in[i-1]<='Z')))) {

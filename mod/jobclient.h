@@ -41,6 +41,7 @@ std::string quote(const std::string&);                    // a JSON string
 class Reporter {
 public:
     Reporter(std::string id,unsigned version,std::string digest,std::string mode,uint32_t team);
+    explicit Reporter(const jobs::Runner&);   // free starts report team 0; relay convoy ids also exist for free starts
     void event(const jobs::TeamEvent&,uint64_t ms);       // the runner's own events, ms on the run's clock
     void end(const std::string& outcome,uint64_t ms,const std::string& track);   // finished, failed, abandoned
     std::optional<Request> next(uint64_t now);            // nothing while a call is out, or nothing to send yet

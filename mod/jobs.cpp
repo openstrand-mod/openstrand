@@ -635,10 +635,16 @@ void Runner::feed(const Sample& s,Out& out){
             state_=State::Loaded;out.notes.push_back({"Not at the start of "+job_.name+" when it started: go back and start it again.",true});return;}
         if(ready)ready_=s;
         return;}
+    // Leaving a zone needs the opposite tolerance to entering one. The first running sample can round back onto
+    // the start boundary (even onto the last ready sample), but it must still start the replay and count objectives.
+    bool leftStart=!zone;
+#ifndef MUTANT_JOB_REPLAY_START_EXACT
+    if(trust_&&s.inWorld)leftStart=route::ground(job_.start.at,s.at)>job_.start.radius-slack();
+#endif
+    if(state_==State::Ready&&leftStart&&!job_.start.countdown&&s.inWorld){start(s,s.ms,out);running(s,out);return;}
     if(ready){
         if(state_!=State::Ready)out.notes.push_back({"At the start of "+job_.name+". "+(job_.start.countdown?"Start it (the countdown) when the convoy is here.":"Go when ready."),false});
         state_=State::Ready;ready_=s;return;}
-    if(state_==State::Ready&&!zone&&!job_.start.countdown&&s.inWorld){start(s,s.ms,out);running(s,out);return;}
     if(state_==State::Ready&&!zone&&job_.start.countdown)out.notes.push_back({job_.name+" starts with the countdown: go back to the start.",false});
     if(zone&&!enough&&state_!=State::Loaded)out.notes.push_back({"Carry at least "+std::to_string(job_.start.cases)+" cases to start "+job_.name+".",false});
     state_=State::Loaded;
