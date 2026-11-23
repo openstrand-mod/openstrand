@@ -200,9 +200,8 @@ collection, debug menu and release-notes documentation. For contributors and mai
   `vehiclebody-test` target passes its fake-memory sequence and kills all 20 `VBODY_*` mutants. `parked-test`,
   `commands-test`, `debugmenu-test` and `unit` pass. The `parked`, `debugactions`, `debugmenu` and `commands` families
   in `test_game_thread_mutants.py` kill all 44 mutants. The Markdown link check finds no broken links.
-- **2026-11-23, live (reported check), two copies.** The debug menu, including driving spawned vehicles, passed.
-  Result: passed. This supersedes the driving limitation in the earlier body probe; persistence and save
-  independence remain unverified.
+- **2026-11-23, live (reported check), two copies.** The debug menu, with a spawned vehicle driven. Result: passed.
+  This replaces the driving limit of the earlier body probe; persistence and save independence remain unverified.
 - **Not verified live:** real physical gamepad navigation and both-sticks chord; `porter.material` pickup credit;
   `cargo.bytype` with other keys; `bosses.replay_here` through the menu adapter; vehicle persistence and save
   independence.

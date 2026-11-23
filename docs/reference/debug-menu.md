@@ -337,7 +337,7 @@ the private room. Every step is logged with `SPAWN`. Treat each as an experiment
 | `catcherat_move X Y Z [T]` | The same outside the territories, with the nearest loaded territory moved for the call | Bosses: N m east of me, outside the BT area |
 | `catcherat_end 1/4/0/101/104` | Ends a catcher fight, with the cleared spheres logged; 101/104 take new ones out | Bosses: send it back, force it off, log |
 | `catcherat_end 7/107` | Lab: ends the fight made here by releasing its catcher actor (a boss that does not answer command 1) | none (lab files) |
-| `roomload N` | Research: asks a save load from the settled private room; see [save-load research](../../mod/game_offsets.md#a-held-arena-across-a-save-load-2026-11-23-static--fake-unverified-live) | none (command files) |
+| `roomload N` | Lab: asks the game to load save N from the settled private room; see [save-load research](../../mod/game_offsets.md#a-held-arena-across-a-save-load-2026-11-23-static--fake-unverified-live) | none (command files) |
 | `roomexit [X Y Z]`, `roomexit_state` | Lab: leaves the private room by the game's exit event and puts the porter at the point (or the room's facility); reads the room/field state | none (lab files) |
 | `catcherkeep [T]` | Keeps the nearest loaded territory of type T and its catcher unit alive | none (lab files) |
 | `catcherkept` | Reads the kept territories (read only) | none |
@@ -356,7 +356,7 @@ the private room. Every step is logged with `SPAWN`. Treat each as an experiment
 | `warriorbody` | Logs LOD, body and body stream of each warrior made here; one the game left at LOD 0 with no body while the stream is loaded gets the unit update's own promotion (research; [live limits](../verification/offsets.md#cliffs-soldiers)) | Enemies: warriors made here: body check |
 | `warriorkeep [0xRESOURCE]` | Lab, inside the Cliff replay: references on the battle warrior unit resource, its config objects and body data so they outlive the replay ([notes](../../mod/game_offsets.md#warriors-in-the-open-world)) | Enemies: keep the battle warrior resource |
 | `warriorkept` | Logs the kept resource, every held object, its unit and body stream (read only) | Enemies: log the kept warrior resource |
-| `warriorrestore` | Research: restores the held references, recreates the unit and requests its body stream in the settled open world; a subsequent soldier spawn remains unverified ([live limits](../verification/offsets.md#cliffs-soldiers)) | Enemies: make the kept warrior unit again |
+| `warriorrestore` | Lab, settled open world: sets the kept resource's references that the replay's unload cleared to their held objects again, then makes its unit again, which asks for its body stream; `warriorat` is meant to work once `warriorkept` shows the body loaded, and that spawn is not verified live (research; [live limits](../verification/offsets.md#cliffs-soldiers)) | Enemies: make the kept warrior unit again |
 | `warriordrop` | Takes away a unit `warriorrestore` made, clears the references it set and gives the references back; refused while warriors made here are live | Enemies: give the kept warrior resource back |
 
 Catcher types T: 0 octopus, 1 quad, 2 whale, 3 titan, 4 ghost, 8 any (the default).

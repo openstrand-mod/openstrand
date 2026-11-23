@@ -215,7 +215,8 @@ run and answers with a verdict, shown in the info log and the caption:
 
 Hostile mode is Experimental. Queuing a job in **hostile** mode in the launcher's **Jobs** tab enables `hostile`
 (off by default) for that group launch. The server must also enable its `hostile` rule, and the job must list that
-mode. Start the job together. For a job loaded by command instead, enable `hostile` in the mod config.
+mode. Start the job together. For a job loaded by command instead, enable `hostile` in the mod config, only when
+you want contact with rivals, and load the job in hostile mode.
 
 A shove reaches a shown rival within 3 m and takes 40 % of maximum stamina, leaving at least 20 %. A job can also
 allow battery drain: the same reach, drain and floor, applied to battery charge. Neither action touches blood or

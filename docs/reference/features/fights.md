@@ -149,7 +149,7 @@ observations:
 - the place: the owner's fight is placed where its porter stood when it started, and offered within 300 m of that
   (in the relay's axes); whether a fight's tar area moves away from that point is unknown;
 - whether a cleared sphere left by the cleared command in a visitor's world (saved, a countdown from 300) matters to
-  his own story; an uncleared copy is now sent back when the visit ends, but save persistence still needs a check;
+  his own story, and whether anything of a copy sent back when the visit ends without a clear is saved;
 - a visitor's own boss fight starting while he visits, at the same moment as the copy (the two cannot be told apart
   today: a fight that rises after the copy's command is taken for the copy);
 - story bosses (scripted fights, not BT-area catchers): not recognised; the kind field has only the catcher;
