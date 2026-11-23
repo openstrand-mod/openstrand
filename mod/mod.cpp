@@ -29,6 +29,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "identity.h"
 #include "pose.h"
 #include "game_thread.h"
+#include "vehiclebody.h"
 #include "join.h"
 #include "puppet.h"
 #include "double.h"
@@ -2723,7 +2724,11 @@ struct Runtime final:ds::Transport {
         for(auto& say:step.say){if(say.op==mod::parked::Op::Park)++parkedParks;else if(say.op==mod::parked::Op::Take)++parkedTakes;else ++parkedBacks;}
         parkedCourier->send(std::move(step.say));
         for(auto& v:step.make){
+            std::set<uint64_t> before;if(config.puppetProbe&&parkedApi->unitActors)for(auto& a:parkedApi->unitActors(v.kind))before.insert(a.actor);
             const bool asked=parkedApi->spawn(v);if(asked)++parkedMade;
+            if(asked&&config.puppetProbe){
+                if(vehicleBodyPorter!=anchor.entity)vehicleBodyRequests.clear();
+                vehicleBodyPorter=anchor.entity;vehicleBodyRequests.push_back({mod::vehiclebody::Probe(v,std::move(before),now),false});}
             std::ostringstream o;o<<"PARKED "<<(asked?"asked the game for":"could not ask for")<<" another player's "<<(v.kind==1?"bike ":"truck ")<<v.id<<" at "<<v.at.position[0]<<","<<v.at.position[1]<<","<<v.at.position[2]<<"\n";note(o.str().c_str());}
         for(auto& id:step.remove)if(parkedApi->remove(id))++parkedRemoved;
         if(fleet)for(auto id:step.hide)fleet->hide(id,now);
@@ -3773,6 +3778,25 @@ struct Runtime final:ds::Transport {
     static std::u16string wide(const std::string& t){return std::u16string(t.begin(),t.end());}
     // New debug actions share one parser/dispatcher for the menu and puppet.debug.
     mod::commands::DebugActions debugActions;
+    struct VehicleBodyRequest {mod::vehiclebody::Probe probe;bool debug=false;};
+    std::vector<VehicleBodyRequest> vehicleBodyRequests;uint64_t vehicleBodyPorter=0;
+    void tickVehicleBodies(uint64_t now,bool gameContext){
+        if(vehicleBodyRequests.empty()||!sampler)return;
+        auto anchor=anchorNow();
+        // Never let an old-world request acquire an actor after a load/porter change.
+        if(vehicleBodyPorter!=anchor.entity){vehicleBodyRequests.clear();vehicleBodyPorter=anchor.entity;note("VEHICLEBODY cancelled: porter/world changed\n");return;}
+        auto ui=mod::ui::read(*sampler,sampler->base,anchor.pose.available);
+        const auto busy=mod::ui::LoadingMask|mod::ui::PausedMask|mod::ui::MenuMask|mod::ui::CutsceneMask;
+        bool healthy=false;if(porterVitals){auto v=porterVitals(anchor.entity);healthy=v.known&&!v.dead&&!v.caught;}
+        const bool safe=healthy&&anchor.pose.available&&!cache.gated&&!inEvent&&!cache.local.vehicle&&ui.flagsKnown&&!((ui.flags|ui.next)&busy);
+        mod::vehiclebody::Gate g{mod::debugmenu::enabled(config)||config.parkedVehicles,config.puppetProbe,bool(gameContext),inWorldNow(),safe};
+        // Both native APIs use the same actor reader and promotion adapter. Observations do not submit new requests.
+        const auto* api=debugVehicles?&*debugVehicles:parkedApi?&*parkedApi:nullptr;
+        if(!api)return;
+        for(auto& p:vehicleBodyRequests){g.enabled=p.debug?mod::debugmenu::enabled(config):config.parkedVehicles;
+            p.probe.step(now,g,*api,[this](const std::string& s){note((s+"\n").c_str());});}
+        vehicleBodyRequests.erase(std::remove_if(vehicleBodyRequests.begin(),vehicleBodyRequests.end(),[](const auto& p){return p.probe.done();}),vehicleBodyRequests.end());
+    }
     std::optional<mod::parked::Api> debugVehicles;
     std::optional<mod::commands::DebugAction> debugHealthWaiting;uint64_t debugHealthSince=0;
     static constexpr uint64_t DebugVehicleMs=20000;   // a body may come late: wait 20 s
@@ -3834,6 +3858,7 @@ struct Runtime final:ds::Transport {
             return "queued: real cargo key "+std::to_string(key)+" behind porter; awaiting a new world record";
         }
         if(action.kind==K::Truck||action.kind==K::Bike){
+            if(!config.puppetProbe)return "refused: experimental vehicle body promotion requires puppet_probe";
             if(!mod::commands::debugVehicleRoom(debugVehicleRequests.size()))return "refused: four debug vehicle requests per world; reload to reset";
             if(!debugVehicles){
 #ifdef MOD_FAKE_NETWORK
@@ -3849,6 +3874,8 @@ struct Runtime final:ds::Transport {
             DebugVehicle request{v.id,now,false,v.kind,action.at,{}};
             if(debugVehicles->unitActors)for(auto& a:debugVehicles->unitActors(v.kind))request.before.insert(a.actor);   // what the unit had
             if(!debugVehicles->spawn(v))return "refused: vehicle unit/resource unavailable";
+            if(vehicleBodyPorter!=anchor.entity)vehicleBodyRequests.clear();
+            vehicleBodyPorter=anchor.entity;vehicleBodyRequests.push_back({mod::vehiclebody::Probe(v,request.before,now),true});
             debugVehicleRequests.push_back(std::move(request));
             return "queued: UNVERIFIED actor-backed vehicle "+v.id+"; may be saved; prompt/driving not established";
         }
@@ -7630,7 +7657,7 @@ struct Runtime final:ds::Transport {
             stage="test mode";stages.enter("test mode",mod::nowUs());
             if(gameContext)tickTestMode(now);
             stage="debug menu";stages.enter("debug menu",mod::nowUs());
-            if(gameContext){tickDebugMenu(now);tickDebugPanel(now);tickDebugActions(now);}
+            if(gameContext){tickDebugMenu(now);tickDebugPanel(now);tickDebugActions(now);tickVehicleBodies(now,gameContext);}
             stage="server page";stages.enter("server page",mod::nowUs());
             if(gameContext){tickServerInfo(now);tickTravel(now);}
             stage="map";stages.enter("map",mod::nowUs());

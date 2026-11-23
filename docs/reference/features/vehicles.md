@@ -110,3 +110,16 @@ cart while he pulls it holds this porter standing on it (a place seat 0.85 m up,
 carries him. Lab: `cartlink 0|1|2|3` (the game's link routine 0x265a260 on the nearest cart: let go, to this porter,
 to the vehicle he rides; 3 lists the carts with mode and puller), the start of towing a cart behind a vehicle. Not
 run live yet.
+
+## Vehicle body promotion
+
+`vehiclebody.*` follows debug truck and trike requests, and new parked-vehicle requests with `puppet_probe`, through
+a guarded native actor/body transition. It validates the new actor's exact id, place, ownership, pending record,
+loaded resources and scene before one creation attempt and one LOD finish. Observations continue for 20 s; porter
+changes discard requests and gate loss permanently cancels promotion. It writes no persistence records directly.
+Gates, diagnostics and the check procedure: [Vehicle body probe](../debug-menu.md#vehicle-body-probe). Native call
+contracts and pending record layout: [game research](../../../mod/game_offsets.md#vehicle-body-promotion).
+
+Game-free checks: `make -C mod vehiclebody-test` runs the fake-memory sequence and 20 protection mutants through
+`mutants.py`. Request parsing and menu checks are `mod/build/commands-test` and `mod/build/debugmenu-test`; parked
+planning checks are `mod/build/parked-test`. Live evidence: [debug menu](../../verification/tools.md#debug-menu).

@@ -1,4 +1,5 @@
 #include "parked.h"
+#include "vehiclebody.h"
 #include "fast_timers.h"
 #include "../world/json.h"
 #include "discovery.h"
@@ -307,6 +308,8 @@ Api nativeApi(discovery::Sampler& s){
             auto t=text(*sp,id);if(!t.empty()&&t[0]=='y')out[t]={a,flags};}
         return out;};
     Api api;
+    api.promote=[sp,b](const Vehicle& v,const UnitActor& a,const std::function<void(const std::string&)>& log){
+        return vehiclebody::promote(*sp,v,a,vehiclebody::nativeCalls(b),log);};
     // The actor's place +0x28 (3 f64), as the actor manager's readers read it (kit actor reader, live gn192).
     api.unitActors=[sp,unit,entityOf](uint8_t kind){
         std::vector<UnitActor> out;const uint64_t u=unit(kind);uint32_t count=0;uint64_t array=0;
@@ -314,9 +317,10 @@ Api nativeApi(discovery::Sampler& s){
         std::vector<uint64_t> list(count);if(count&&!sp->read(array,list.data(),8ull*count))return out;
         for(auto a:list){uint8_t live=0;UnitActor r;r.actor=a;uint64_t ref=0,id=0;
             if(!a||!sp->read(a+ActorLive,&live,1)||!live||!sp->read(a+0x28,r.at.data(),24))continue;
-            sp->read(a+0x24,&r.lod,4);
-            if(q(*sp,a+ActorEntityRef,ref))r.entity=entityOf(ref).first;
-            sp->read(a+ActorFlags,&r.flags,4);if(q(*sp,a+ActorId,id))r.id=text(*sp,id);
+            r.readable=sp->read(a+0x24,&r.lod,4);
+            if(q(*sp,a+ActorEntityRef,ref)){r.reference=ref;r.entity=entityOf(ref).first;}else r.readable=false;
+            if(!sp->read(a+ActorFlags,&r.flags,4))r.readable=false;
+            if(q(*sp,a+ActorId,id))r.id=text(*sp,id);else r.readable=false;
             out.push_back(r);}
         return out;};
     api.spawn=[sp,b,unit](const Vehicle& v)->bool{

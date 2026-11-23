@@ -188,6 +188,18 @@ collection, debug menu and release-notes documentation. For contributors and mai
   timed out (now found as the unit's new actor at the asked spot). In the second run the request's actor stood exactly
   at the asked spot, 8 m ahead, the unit one actor more, but no entity came and the pictures show no vehicle there:
   the request makes an actor, not a vehicle. Result: vehicle spawning does not work.
+- **2026-11-23, initial body probe (reported check).** Both vehicles refused before creation with LOD 0, null
+  entity/reference and source `0x20001000`. The combined refusal did not identify the individual blocking fields;
+  their exact values remain unknown. Static inspection identified the normal pending spawn record at `actor+0x140`;
+  the guard now accepts only the matching unbound record and reports each context field and offset.
+- **2026-11-23, live (reported check).** After the vehicle body integration, the debug truck and bike spawn with
+  bodies. The body creator `0x2f68b70` and LOD promotion `0x22f6e90` return with LOD 2 and the entity linked. The truck
+  is drawn about 8 m ahead with the game's **Open Cargo Menu** and **Dispose of Vehicle** prompts. Result: partly
+  verified; driving has not been checked. This supersedes the actor-only spawning failure above.
+- **2026-11-23, game-free (vehicle body integration).** `make -j3 all` builds the Windows binaries. The
+  `vehiclebody-test` target passes its fake-memory sequence and kills all 20 `VBODY_*` mutants. `parked-test`,
+  `commands-test`, `debugmenu-test` and `unit` pass. The `parked`, `debugactions`, `debugmenu` and `commands` families
+  in `test_game_thread_mutants.py` kill all 44 mutants. The Markdown link check finds no broken links.
 - **Not verified live:** real physical gamepad navigation and both-sticks chord; `porter.material` pickup credit;
   `cargo.bytype` with other keys; `bosses.replay_here` through the menu adapter; vehicle driving, persistence and save
   independence.

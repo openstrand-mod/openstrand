@@ -171,8 +171,8 @@ What the OpenStrand server shares between players' own saves.
 | A refused module no longer ends the game; `extra-modules.txt` | Supported | 2026-11-15 | [record](docs/VERIFICATION.md#a-refused-module-no-longer-ends-the-game-and-a) |
 | Copying ordinary saves into co-op | In development | — | [record](docs/VERIFICATION.md#the-ordinary-saves-copied-into-co-op) |
 | Test mode: unlimited materials (U), stamina and blood; F3 switches (`test_mode`) | Experimental | 2026-11-19 | [record](docs/VERIFICATION.md#test-mode-for-alpha-testers) |
-| Debug menu, F7 (`debug_menu`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#debug-menu) |
-| Spawning a truck or trike from the debug menu (`vehicles.truck`, `vehicles.bike`): makes an actor without a body | In development | Failed, 2026-11-23 | [record](docs/verification/tools.md#debug-menu) |
+| Debug menu, F7 (`debug_menu`); truck and bike bodies and prompts, driving unchecked | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#debug-menu) |
+| Spawning a truck or trike from the debug menu (`vehicles.truck`, `vehicles.bike`); driving unchecked | Experimental | Partly, 2026-11-23 | [record](docs/verification/tools.md#debug-menu) |
 | Crash and hang recorder | Experimental | 2026-11-08 | [record](docs/VERIFICATION.md#crash-and-hang-recorder) |
 | The F1 page explains the new group-play keys | In development | — | [record](docs/VERIFICATION.md#finding-the-group-play-features) |
 | Launcher setting "New group-play features" | In development | — | [record](docs/VERIFICATION.md#launcher-opt-in-for-new-group-play-features) |

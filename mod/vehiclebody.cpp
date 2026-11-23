@@ -1,0 +1,251 @@
+#include "vehiclebody.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <sstream>
+#include <stdexcept>
+namespace mod::vehiclebody {
+const std::vector<Fingerprint>& fingerprints(){
+    static const std::vector<Fingerprint> values={
+        {0x22f6e90,{0x40,0x53,0x48,0x83,0xec,0x20,0x80,0x79,0x20,0x00,0x48,0x8b,0xd9,0x74,0x14,0x48,0x8b,0x01,0xff,0x90,0x00,0x01,0x00,0x00,0x84,0xc0,0x74,0x07,0xc7,0x43,0x24,0x02,0x00,0x00,0x00,0x48,0x83,0xc4,0x20,0x5b,0xc3}},
+        {0x2f72cc0,{0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x41,0x68,0x33,0xff,0x48,0x8b,0xd9,0x48,0x85,0xc0,0x48,0x8d,0x48,0xe0,0x48,0x0f,0x44,0xcf,0x48,0x85,0xc9,0x75,0x33,0x48,0x8b,0xcb,0xe8,0x85,0x5e,0xff,0xff}},
+        {0x2f68b70,{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x41,0x54,0x41,0x56,0x48,0x81,0xec,0xa0,0x01,0x00,0x00,0x48,0x8b,0x05,0xa3,0x84,0xff,0x01,0x48,0x33,0xc4,0x48,0x89,0x84,0x24,0x40,0x01,0x00,0x00,0x48,0x8b,0x41,0x10,0x45,0x33,0xe4,0x48,0x8b,0x79,0x18,0x48,0x8b,0xd9,0x41,0x8b,0xf4,0x4c,0x8b,0xb0,0x80,0x00,0x00,0x00}},
+        {0x2f69051,{0xff,0x90,0xc0,0x00,0x00,0x00,0x48,0x8b,0xf8,0x48,0x89,0x98,0xa8,0x08,0x00,0x00}},
+        // Spawn publishes the pending record; body creation clears its pending bit through the native helper.
+        {0x2f6cce3,{0xb1,0x04,0xe8,0x96,0x7f,0xd6,0xff,0x8b,0x53,0x08,0x48,0x89,0x83,0x40,0x01,0x00,0x00,0x89,0x50,0x38}},
+        {0x2f6d753,{0xb1,0x03,0xe8,0x26,0x75,0xd6,0xff,0x8b,0x4b,0x08,0x48,0x89,0x83,0x40,0x01,0x00,0x00,0x89,0x48,0x38}},
+        {0x2f690ba,{0x41,0xb8,0x02,0x00,0x00,0x00,0xb2,0x01,0xe8,0xd9,0x96,0xd4,0xff}},
+        {0x262a860,{0x48,0x83,0xec,0x28,0x48,0x8b,0x05,0x7d,0xe8,0x4b,0x05,0x48,0x85,0xc0,0x74,0x12,0x80,0xb8,0xa8,0x00,0x00,0x00,0x00,0x74,0x09,0x0f,0xb7,0x40,0x48,0x48,0x83,0xc4,0x28,0xc3,0x48,0x8b,0x89,0x20,0x04,0x00,0x00,0x48,0x85,0xc9,0x74,0x11,0xe8,0xbd,0x31,0x7b,0xff,0x0f,0xb7,0xc8,0x48,0x83,0xc4,0x28,0xe9,0xd1,0xfd,0xc9,0x00,0xb8,0xff,0xff,0x00,0x00,0x0f,0xb7,0xc8,0x48,0x83,0xc4,0x28,0xe9,0xc0,0xfd,0xc9,0x00}},
+        {0x1dde990,{0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x01,0x33,0xc9,0x89,0x4c,0x24,0x30,0x48,0x89,0x74,0x24,0x40,0x48,0x8b,0x38,0x48,0x85,0xff,0x74,0x33,0x48,0x8b,0x40,0x08,0x48,0xc1,0xe8,0x34,0x84,0xc0,0x79,0x27,0x48,0x8b,0x7f,0x20}},
+    };return values;
+}
+std::string gate(const Gate& g){
+#ifndef MUTANT_VBODY_GATE
+    if(!g.enabled||!g.probe||!g.thread||!g.world||!g.safe)return "vehicle body needs the opt-in, puppet_probe, game thread, and a safe world on foot";
+#else
+    (void)g;
+#endif
+    return {};
+}
+namespace {
+void need(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+template<class T>T read(const discovery::Sampler& s,uint64_t at){T v{};
+    const bool ok=s.read(at,&v,sizeof v);
+#ifndef MUTANT_VBODY_READ
+    need(ok,"vehicle body memory unreadable");
+#else
+    (void)ok;
+#endif
+    return v;
+}
+uint64_t ptr(const discovery::Sampler& s,uint64_t at){auto p=read<uint64_t>(s,at);
+#ifndef MUTANT_VBODY_BOUNDS
+    need(p>=0x10000&&p<0x0000800000000000ull&&!(p&7),"vehicle body pointer missing or invalid");
+#endif
+    return p;}
+std::string actorId(const discovery::Sampler& s,uint64_t a){auto p=ptr(s,a+0x1b8);auto n=read<uint32_t>(s,p-8);
+#ifndef MUTANT_VBODY_BOUNDS
+    need(n>0&&n<=64,"vehicle body id length invalid");
+#endif
+    std::string id(n,'\0');need(s.read(p,id.data(),n),"vehicle body id unreadable");return id;}
+std::string state(const parked::UnitActor* a){
+    if(!a)return "actor unknown, LOD unknown, entity unknown, source bits unknown";
+    std::ostringstream o;o<<"actor 0x"<<std::hex<<a->actor;
+    if(!a->readable)return o.str()+", LOD unknown, entity unknown, source bits unknown (unreadable)";
+    o<<", LOD "<<std::dec<<a->lod<<", entity 0x"<<std::hex<<a->entity<<", reference 0x"<<a->reference<<", source bits 0x"<<a->flags<<", id '"<<a->id<<"'";return o.str();
+}
+std::string field(const char* name,const char* offset,uint64_t value){
+    std::ostringstream o;o<<name<<" "<<offset<<"=0x"<<std::hex<<value;return o.str();
+}
+// Spawn allocates this record before the body: bike type 4, truck type 3. The creator binds its +0x20
+// entity reference and clears +0x8c bit 2. This is not evidence of a restored/saved vehicle on its own.
+std::string pendingState(const discovery::Sampler& s,uint64_t a,uint64_t p,uint8_t kind,uint32_t flags){
+#ifndef MUTANT_VBODY_STATE
+    if(p<0x10000||p>=0x0000800000000000ull||(p&7))return "missing or invalid pending record";
+    std::array<uint8_t,0xc8> storage{};
+    if(!s.read(p,storage.data(),storage.size()))return "pending record unreadable";
+    const auto type=read<uint8_t>(s,p);const auto count=read<uint32_t>(s,p+8),used=read<uint32_t>(s,p+0xc);
+    const auto entity=read<uint64_t>(s,p+0x20);const auto owner=read<uint32_t>(s,p+0x38);
+    const auto bits=read<uint8_t>(s,p+0x88);const auto pending=read<uint32_t>(s,p+0x8c);
+    const auto variant=(flags>>22)&63;
+    bool transform=true;for(size_t i=0;i<0x3c;++i)if(read<uint8_t>(s,p+0x40+i)!=read<uint8_t>(s,a+0x28+i))transform=false;
+    if(type==(kind==1?4:3)&&count==(kind==1?(variant==8?44u:12u):266u)&&!used&&!entity
+       &&owner==read<uint32_t>(s,a+8)&&bits==(kind==1?(variant==8?0x28:0x20):0)&&pending==4&&transform)return {};
+    std::ostringstream o;o<<field("type","state+0x0",type)<<", "<<field("count","state+0x8",count)
+        <<", "<<field("used","state+0xc",used)<<", "<<field("entity reference","state+0x20",entity)
+        <<", "<<field("actor id","state+0x38",owner)<<", "<<field("flags","state+0x88",bits)
+        <<", "<<field("pending mask","state+0x8c",pending)<<", transform state+0x40 vs actor+0x28 "<<(transform?"matches":"differs");
+    return o.str();
+#else
+    (void)s;(void)a;(void)p;(void)kind;(void)flags;return {};
+#endif
+}
+}
+std::string promote(const discovery::Sampler& s,const parked::Vehicle& v,const parked::UnitActor& observed,const Calls& f,const Log& log){
+    try{
+#ifndef MUTANT_VBODY_CALLS
+        need(bool(f.resolve)&&bool(f.scene)&&bool(f.create)&&bool(f.promote),"vehicle body native calls missing");
+#endif
+#ifndef MUTANT_VBODY_SIGNATURE
+        for(auto& fp:fingerprints()){std::vector<uint8_t> got(fp.bytes.size());need(s.read(s.base+fp.rva,got.data(),got.size())&&got==fp.bytes,"vehicle body instruction fingerprint differs");}
+#endif
+#ifndef MUTANT_VBODY_IDENTITY
+        need(v.kind==1||v.kind==2,"vehicle body kind unsupported");
+#endif
+        const uint64_t b=s.base,a=observed.actor;
+        const auto manager=ptr(s,b+0x7bfecc0),u=ptr(s,manager+(v.kind==1?0x40:0x38));
+        const uint64_t unitTable=b+(v.kind==1?0x3e261c0:0x3e26b98),actorTable=b+(v.kind==1?0x3e26070:0x3e26a48);
+#ifndef MUTANT_VBODY_CLASS
+        need(read<uint64_t>(s,u)==unitTable&&read<uint64_t>(s,a)==actorTable&&read<uint64_t>(s,a+0x10)==u,"vehicle body unit/actor class or owner differs");
+        need(read<uint64_t>(s,actorTable+0x100)==b+0x2f72cc0&&read<uint64_t>(s,actorTable+0x148)==b+(v.kind==1?0x2f6c740:0x2f6c780)
+             &&read<uint64_t>(s,unitTable+0xc0)==b+0x22f71e0&&read<uint64_t>(s,unitTable+0x118)==b+0x22f72d0,"vehicle body virtual call chain differs");
+#else
+        (void)unitTable;(void)actorTable;
+#endif
+        const auto count=read<uint32_t>(s,u+0x40);
+#ifndef MUTANT_VBODY_BOUNDS
+        need(count>0&&count<=512,"vehicle body pool count invalid");
+#endif
+        const auto array=ptr(s,u+0x48);bool member=false;
+        for(uint32_t i=0;i<count;++i)if(read<uint64_t>(s,array+8ull*i)==a)member=true;
+#ifndef MUTANT_VBODY_MEMBER
+        need(member,"vehicle body actor no longer in the unit pool");
+#else
+        (void)member;
+#endif
+        const auto flags=read<uint32_t>(s,a+0x198),lod=read<uint32_t>(s,a+0x24);
+#ifndef MUTANT_VBODY_IDENTITY
+        need(!v.id.empty()&&actorId(s,a)==v.id&&read<uint8_t>(s,a+0x20)&&!read<uint64_t>(s,a+0x68)&&lod<2
+             &&(flags&0x80001800u)==0x1000&&((flags>>22)&63)!=7,"vehicle body id, live state, source, LOD or variant changed");
+#else
+        (void)lod;
+#endif
+        const auto locator=read<uint64_t>(s,a+0x18),record=read<uint64_t>(s,a+0x140),parking=read<uint64_t>(s,a+0x148);
+        const auto attachments=read<uint32_t>(s,a+0x160),attachmentId=read<uint32_t>(s,a+0x158);
+        const auto release=read<uint8_t>(s,a+0x19e);
+        const auto context=field("locator","actor+0x18",locator)+", "+field("state","actor+0x140",record)+", "
+            +field("parking","actor+0x148",parking)+", "+field("attachments count","actor+0x160",attachments)+", "
+            +field("attachment id","actor+0x158",attachmentId)+", "+field("release pending (mask 0x8)","actor+0x19e",release);
+#ifndef MUTANT_VBODY_DIAGNOSTICS
+        log("preconditions: "+context);
+#endif
+        const auto recordWhy=pendingState(s,a,record,v.kind,flags);
+        std::string unsafe;
+        auto reject=[&](bool bad,const std::string& detail){if(bad){if(!unsafe.empty())unsafe+="; ";unsafe+=detail;}};
+        reject(locator,field("locator","actor+0x18",locator));
+        reject(!recordWhy.empty(),field("state","actor+0x140",record)+" ("+recordWhy+")");
+        reject(parking,field("parking","actor+0x148",parking));
+        reject(attachments,field("attachments count","actor+0x160",attachments));
+        reject(attachmentId!=0x1fffff,field("attachment id","actor+0x158",attachmentId));
+        reject(release&8,field("release pending (mask 0x8)","actor+0x19e",release));
+#ifndef MUTANT_VBODY_CONTEXT
+        if(!unsafe.empty())throw std::runtime_error("vehicle body unsafe preconditions: "+unsafe);
+#endif
+        log("state actor+0x140 accepted: matching unbound pending body record (state+0x8c=0x4)");
+        double distance=0;for(size_t k=0;k<3;++k){auto p=read<double>(s,a+0x28+8*k);distance+=(p-v.at.position[k])*(p-v.at.position[k]);}
+#ifndef MUTANT_VBODY_PLACE
+        need(std::isfinite(distance)&&distance<=parked::ArrivalMetres*parked::ArrivalMetres,"vehicle body moved away from the request");
+#endif
+        const auto res=ptr(s,u+0x80),ref=ptr(s,res+0x38);
+        // ResolveReference dereferences this header, then the loaded object's +0x20. Never call it on an absent header.
+        const auto owner=ptr(s,ref);const auto tagged=read<uint64_t>(s,ref+8);
+#ifndef MUTANT_VBODY_RESOURCE
+        need((tagged&(1ull<<59))&&read<uint64_t>(s,owner+0x20),"vehicle body DefaultSpecificData not loaded");
+#else
+        (void)tagged;
+#endif
+        const auto loaded=ptr(s,owner+0x20);
+        // The resolver temporarily touches the resource's reference count. Establish readable storage before entering it.
+        std::array<uint8_t,0x40> storage{};need(s.read(loaded,storage.data(),storage.size()),"vehicle body loaded resource unreadable");
+        const auto data=f.resolve(res+0x38);need(data>=0x10000&&!(data&7),"vehicle body DefaultSpecificData unresolved");
+#ifndef MUTANT_VBODY_RESOURCE
+        need(data==read<uint64_t>(s,owner+0x20),"vehicle body DefaultSpecificData changed while resolving");
+#endif
+        const auto entityResource=ptr(s,data+0x38);
+#ifndef MUTANT_VBODY_RESOURCE
+        need(read<uint64_t>(s,entityResource)==b+(v.kind==1?0x3e246b8:0x3e266b8),"vehicle body EntityResource class differs");
+#endif
+        const auto sceneManager=ptr(s,b+0x7be6318);const auto current=f.scene(sceneManager),actorScene=read<uint16_t>(s,a+0x1a4);
+#ifndef MUTANT_VBODY_SCENE
+        need(current!=0xffff&&current==actorScene,"vehicle body scene differs or unavailable");
+#endif
+        std::ostringstream o;o<<"resources ready: unit 0x"<<std::hex<<u<<", DefaultSpecificData 0x"<<data<<", EntityResource 0x"<<entityResource<<", source bits 0x"<<flags<<std::dec<<", scene "<<current<<"/"<<actorScene;
+        log(o.str());log("calling UNVERIFIED actor body creator RVA 0x2f68b70 once");
+        f.create(a);
+        const auto createdRef=read<uint64_t>(s,a+0x68);bool created=false;
+        if(createdRef>=0x10020&&!(createdRef&7)){const auto e=createdRef-0x20;
+            created=read<uint64_t>(s,e)==b+(v.kind==1?0x3e25db8:0x3e26790)&&read<uint64_t>(s,e+0x8a8)==a&&read<uint64_t>(s,e+0x898)==a+0xb0;}
+        std::ostringstream made;made<<"creator returned: LOD "<<read<uint32_t>(s,a+0x24)<<", reference 0x"<<std::hex<<createdRef
+            <<", entity 0x"<<(createdRef>=0x10020?createdRef-0x20:0)<<", source bits 0x"<<read<uint32_t>(s,a+0x198)<<", typed body/back-links "<<(created?"yes":"no");log(made.str());
+        // The native +0x100 returns true even on failed creation; invoking its wrapper then would publish LOD 2 with
+        // a null body. Enter the wrapper only AFTER the creator published a typed, linked entity.
+#ifndef MUTANT_VBODY_CREATE
+        need(created,"vehicle body creator returned without a typed, linked body; LOD promotion refused; no retry");
+#endif
+        log("calling UNVERIFIED native LOD promotion RVA 0x22f6e90 once; body already linked");
+        f.promote(a);
+        // Do not treat the wrapper's LOD write as success: the vehicle's +0x100 returns true even if creation failed.
+        const auto afterLod=read<uint32_t>(s,a+0x24),afterFlags=read<uint32_t>(s,a+0x198);const auto refAfter=read<uint64_t>(s,a+0x68);
+        bool linked=false;uint64_t entity=0;
+        if(refAfter>=0x10020&&!(refAfter&7)){entity=refAfter-0x20;
+            linked=read<uint64_t>(s,entity)==b+(v.kind==1?0x3e25db8:0x3e26790)&&read<uint64_t>(s,entity+0x8a8)==a&&read<uint64_t>(s,entity+0x898)==a+0xb0;}
+        std::ostringstream after;after<<"returned: LOD "<<afterLod<<", entity 0x"<<std::hex<<entity<<", reference 0x"<<refAfter<<", source bits 0x"<<afterFlags<<", typed body/back-links "<<(linked?"yes":"no");log(after.str());
+#ifndef MUTANT_VBODY_READBACK
+        need(linked&&afterLod==2,"vehicle body promotion returned without LOD 2 and a typed, linked body; no retry");
+#endif
+        return {};
+    }catch(const std::exception& e){return e.what();}
+}
+Calls nativeCalls(uint64_t b){
+#ifdef _WIN32
+    return {reinterpret_cast<uint64_t(*)(uint64_t)>(b+Resolve),reinterpret_cast<uint16_t(*)(uint64_t)>(b+Scene),
+            reinterpret_cast<void(*)(uint64_t)>(b+Create),reinterpret_cast<void(*)(uint64_t)>(b+Promote)};
+#else
+    (void)b;return {};
+#endif
+}
+void Probe::step(uint64_t now,const Gate& g,const parked::Api& api,const Log& log){
+    if(done_)return;
+    const uint64_t elapsed=now>=since_?now-since_:DurationMs;
+#ifndef MUTANT_VBODY_PERIOD
+    if(now<next_&&elapsed<DurationMs)return;
+#endif
+    next_=now+PeriodMs;
+    auto say=[&](const std::string& t){log("VEHICLEBODY "+vehicle_.id+" t="+std::to_string(elapsed/1000)+"s "+t);};
+    std::string why=gate(g);
+    if(!why.empty()&&!attempted_){attempted_=true;say("refused: "+why+"; promotion cancelled");}
+    auto actors=api.unitActors?api.unitActors(vehicle_.kind):std::vector<parked::UnitActor>{};
+    const parked::UnitActor* found=nullptr;unsigned matches=0;
+    for(auto& a:actors){
+#ifndef MUTANT_VBODY_OWNED
+        if(before_.count(a.actor)||a.id!=vehicle_.id)continue;
+#endif
+        if(actor_&&a.actor!=actor_)continue;
+        double d=0;for(size_t k=0;k<3;++k)d+=(a.at[k]-vehicle_.at.position[k])*(a.at[k]-vehicle_.at.position[k]);
+        if(!actor_&&(!std::isfinite(d)||d>parked::ArrivalMetres*parked::ArrivalMetres))continue;
+        found=&a;++matches;
+    }
+    if(matches!=1)found=nullptr;
+    if(found)actor_=found->actor;
+    say("sample: "+state(found));
+    if(found&&!attempted_&&elapsed<DurationMs){
+        if(!found->readable){say("refused: actor fields unreadable");attempted_=true;}
+        else if(found->entity){attempted_=true;say("body already present; no promotion");}
+        else {
+#ifndef MUTANT_VBODY_ONCE
+            attempted_=true;
+#endif
+            if(found->lod>=2||(found->flags&0x80001800u)!=0x1000)say("refused: actor LOD/source not eligible");
+            else if(!api.promote)say("refused: native promotion unavailable");
+            else {why=api.promote(vehicle_,*found,say);say(why.empty()?"promotion sequence returned; rendering/driving unknown":"refused: "+why);
+                // Re-read immediately after the call, as well as on the following one-second samples.
+                auto after=api.unitActors(vehicle_.kind);const parked::UnitActor* same=nullptr;
+                for(auto& a:after)if(a.actor==found->actor&&a.id==vehicle_.id)same=&a;
+                say("readback: "+state(same));}
+        }
+    }
+#ifndef MUTANT_VBODY_DEADLINE
+    if(elapsed>=DurationMs){done_=true;say("observation complete (20 s); no further promotion");}
+#endif
+}
+}
