@@ -1,4 +1,5 @@
 #pragma once
+#include "hostile.h"
 // Fights with visitors (README.md, "Fights with visitors"; config host_fights, join_fights; off by default). One game
 // owns a fight and other players join it as visitors, over the broadcast relay's fight channel (core/broadcast.h types
 // 11..16, CORE.md "Fight channel"). The subset of the two-player BT sharing (bts.h) that carries over: the catcher fight.
@@ -86,7 +87,9 @@ public:
     bool shown() const {return copy_;}              // the fight running here is a shown copy the mod started
     bool joined() const {return role_==Role::Visitor&&joined_;}
     const Counters& counters() const {return counters_;}
+    const hostile::DamageLedger& damage() const {return damage_;}
 private:
+    hostile::DamageLedger damage_;
     void host(const Local&,ds::broadcast::Client&,uint64_t now);
     void visit(const Local&,ds::broadcast::Client&,uint64_t now);
     void news(const Local&,ds::broadcast::Client&,uint64_t now);
