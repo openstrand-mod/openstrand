@@ -169,14 +169,22 @@ __attribute__((target("sse4.2"))) uint32_t hardware(uint32_t id){return __builti
 namespace {
 constexpr uint64_t WU=Heap+0x20000,WR=Heap+0x21000,WP=Heap+0x22000,WA=Heap+0x23000,WC=Heap+0x25000,WB=Heap+0x26000,WH=Heap+0x27000,WE=Heap+0x28000;
 constexpr uint64_t WUC=Heap+0x29000,WEnt=Heap+0x2a000,WB2=Heap+0x2b000,WBody=Heap+0x2c000,WPending=Heap+0x2d000,WL=Heap+0x2e000;
+constexpr uint64_t WSys=Heap+0xa0000,WTable=Heap+0xa0100,WPar=Heap+0xa0400,WCIds=Heap+0xa1000,WAIds=Heap+0xa2000;   // the weapon system, its parameters, the config's and each actor's id bytes
 constexpr uint64_t WFx1=Heap+0x90000,WFx2=Heap+0x91000,WModel=Heap+0x92000,WK1=Heap+0x93000,WK2=Heap+0x94000,WComps=Heap+0x95000;
 void typeObject(World& w,uint64_t object,uint64_t table,uint64_t type){
     const auto vt=Image+table,fn=vt+0x10000;w.put(object,vt);w.put(vt,fn);
     uint8_t code[8]={0x48,0x8d,0x05,0,0,0,0,0xc3};const int32_t rel=int32_t(int64_t(Image+type)-int64_t(fn)-7);std::memcpy(code+3,&rel,4);w.write(fn,code,8);
 }
 struct WarriorWorld {
-    World w;WarriorState state;int requests=0,moves=0,releases=0,lists=0,unlists=0,refReleases=0,promotes=0,links=0;bool badLookup=false,releaseFails=false,moveThrows=false,badSetup=false,listThrows=false;std::vector<std::string> order;
+    World w;WarriorState state;int requests=0,moves=0,releases=0,lists=0,unlists=0,refReleases=0,promotes=0,links=0;bool badLookup=false,releaseFails=false,moveThrows=false,badSetup=false,listThrows=false,badWeapons=false;std::vector<std::string> order;
+    // The config's weapon ids (config+0x20: count, data) as the setup reads them.
+    void configIds(std::vector<uint8_t> ids){w.put<int32_t>(WC+ConfigWeaponIds,int32_t(ids.size()));w.put<int32_t>(WC+ConfigWeaponIds+4,16);w.put(WC+ConfigWeaponIds+8,WCIds);if(!ids.empty())w.write(WCIds,ids.data(),ids.size());}
+    std::vector<uint8_t> actorIds(uint32_t i=0){const auto a=WA+0x400*i;std::vector<uint8_t> v(size_t(w.get<int32_t>(a+ActorWeaponIds)));for(size_t k=0;k<v.size();++k)v[k]=w.get<uint8_t>(w.get<uint64_t>(a+ActorWeaponIds+8)+k);return v;}
     WarriorWorld(){
+        // The weapon system: three parameters with the ids 0, 7 and 9; the config asks for 7 and 9.
+        w.put(Image+WeaponSystemSlot,WSys);w.put<int32_t>(WSys+WeaponTableCount,3);w.put(WSys+WeaponTableData,WTable);
+        {const uint8_t ids[3]={0,7,9};for(uint32_t i=0;i<3;++i){const auto par=WPar+0x200*i;w.put(WTable+8*i,par);typeObject(w,par,0x5000400+0x20*i,WeaponParameterType);w.put<uint8_t>(par+WeaponParameterId,ids[i]);}}
+        configIds({7,9});
         w.put<int32_t>(M+Units,3);w.put(UnitList+16,WU);w.put(WU,Image+MuleUnitVtable);w.put(WU+UnitResource,WR);
         w.put<uint32_t>(WU+UnitFirst,64);w.put<uint32_t>(WU+UnitPool,4);w.put(WU+UnitActors,WP);w.put<int32_t>(WU+UnitReinforced,0);
         typeObject(w,WR,0x5000000,MuleResourceType);w.put<uint8_t>(WR+ResourceUuid,0xab);w.put<uint8_t>(WR+0x58,4);w.put<int32_t>(WR+ResourceReinforceMax,4);
@@ -198,7 +206,10 @@ struct WarriorWorld {
             std::vector<uint32_t> ids;for(uint32_t i=0;i<count&&i<4;++i){auto actor=WA+0x400*i;w.put<uint8_t>(actor+ActorLive,1);ids.push_back(w.get<uint32_t>(actor+8));
                 // What the MULE actor's setup leaves (0x2aae2d0).
                 w.put(actor+ActorUnit,WU);w.put(actor+ActorStream,WR+BodyStream);w.put(actor+ActorConfig,WC);w.put<uint64_t>(actor+ActorUnitConfig,badSetup?0:WUC);w.put(actor+ActorPending,WPending);
-                w.put<uint32_t>(actor+ActorLod,0);w.put<uint64_t>(actor+ActorBody,0);w.put<uint8_t>(actor+ActorNoLod,0);w.put<uint32_t>(actor+ActorFlags,0x50);}
+                w.put<uint32_t>(actor+ActorLod,0);w.put<uint64_t>(actor+ActorBody,0);w.put<uint8_t>(actor+ActorNoLod,0);w.put<uint32_t>(actor+ActorFlags,0x50);
+                // The setup copies the config's weapon ids into the actor's own list (0x2aae58e).
+                const int32_t n=w.get<int32_t>(WC+ConfigWeaponIds);w.put<int32_t>(actor+ActorWeaponIds,n);w.put<int32_t>(actor+ActorWeaponIds+4,n);w.put(actor+ActorWeaponIds+8,WAIds+0x20*i);
+                for(int32_t k=0;k<n;++k)w.put<uint8_t>(WAIds+0x20*i+uint64_t(k),badWeapons?uint8_t(0x5c):w.get<uint8_t>(WCIds+uint64_t(k)));}
             w.lists(ids);w.map(ReinforceRoutes,Routes,RouteEntry,ids);return ids;};
         a.move=[this](uint64_t,const Vec3&){++moves;order.push_back("move");if(moveThrows)throw std::runtime_error("move failed");return true;};
         a.release=[this](uint32_t id){++releases;order.push_back("release");if(releaseFails)return false;for(uint32_t i=0;i<4;++i)if(w.get<uint32_t>(WA+0x400*i+8)==id)w.put<uint8_t>(WA+0x400*i+ActorLive,0);return true;};
@@ -259,6 +270,7 @@ void warriors(){
     {WarriorWorld x;x.w.put(WU,Image+0x1234);x.spawn(cmd("warriorat 1 1 2 3 0x20021000"));CHECK(!x.requests);}
     {WarriorWorld x;typeObject(x.w,WR,0x5000000,0x4c09999);x.spawn(cmd("warriorat 1 1 2 3 0x20021000"));CHECK(!x.requests);}
     {WarriorWorld x;x.w.put<uint64_t>(WR+0x60,0);x.spawn();CHECK(!x.requests);}
+    {WarriorWorld x;x.w.put<uint64_t>(WR+0x68,0);x.spawn();CHECK(!x.requests);}   // no unit config: the setup reads it untested
     {WarriorWorld x;x.w.put<uint64_t>(WH+8,0);x.spawn();CHECK(!x.requests);}
     {WarriorWorld x;x.w.put(WA,Image+0x1234);x.spawn();CHECK(!x.requests);}
     {WarriorWorld x;x.w.put<uint8_t>(RM+ResourceUuid,0xab);x.spawn();CHECK(!x.requests);}
@@ -405,6 +417,35 @@ void warriorsKept(){
     {WarriorWorld x;x.spawn();x.w.put<uint32_t>(WA+ActorFlags,0x1000);x.body();CHECK(!x.promotes);}        // the game keeps it without a LOD
     {WarriorWorld x;x.spawn();x.w.put<uint32_t>(WA+ActorLod,2);x.w.put<uint64_t>(WA+ActorBody,WBody+0x20);x.body();CHECK(!x.promotes);}
     {WarriorWorld x;x.spawn();x.state.owned[0].id=(1u<<13)|65;x.body();CHECK(!x.promotes);}                              // not the actor this ledger made
+    // The weapon ids a body needs (the crash of 2026-11-23: an id without a weapon parameter faults in the body's
+    // weapon component when the unit's update realizes the actor).
+    {WarriorWorld x;logged.clear();x.spawn();CHECK(x.requests==1&&x.moves==1&&x.actorIds()==std::vector<uint8_t>({7,9})&&logged.find("weapon ids of config 0x20025000 [0x7 0x9], weapon parameters 3; nothing missing")!=std::string::npos);}
+    {WarriorWorld x;x.configIds({7,0x5c});logged.clear();x.spawn();CHECK(!x.requests&&logged.find("weapon id 0x5c (slot 1) names no weapon parameter")!=std::string::npos);}   // no request for an id without a parameter
+    {WarriorWorld x;x.configIds({});x.spawn();CHECK(x.requests==1&&x.moves==1);x.w.put<uint8_t>(WPar+WeaponParameterId,3);x.spawn();CHECK(x.requests==1);}   // an empty list asks for id 0
+    {WarriorWorld x;x.w.put<int32_t>(WC+ConfigWeaponIds,17);x.spawn();CHECK(!x.requests);}                    // not a plausible list
+    {WarriorWorld x;x.w.put<uint64_t>(Image+WeaponSystemSlot,0);x.spawn();CHECK(!x.requests);}               // no weapon system
+    {WarriorWorld x;typeObject(x.w,WPar+0x200,0x5000420,0x4c09999);logged.clear();x.spawn();CHECK(!x.requests&&logged.find("not of weapon parameters")!=std::string::npos);}   // the table is not of weapon parameters
+    // A new actor whose own list has such an id is released at once; when the release fails it is held without a LOD.
+    {WarriorWorld x;x.badWeapons=true;logged.clear();x.spawn();CHECK(x.requests==1&&x.releases==1&&!x.moves&&x.state.owned.empty()&&logged.find("actor+0x378 [0x5c 0x5c]")!=std::string::npos);}
+    {WarriorWorld x;x.badWeapons=true;x.releaseFails=true;logged.clear();x.spawn();CHECK(x.requests==1&&!x.moves&&x.state.owned.size()==1&&x.w.get<uint8_t>(WA+ActorNoLod)==1&&logged.find("held without a LOD")!=std::string::npos);}
+    {   // A kept config whose ids read differently after the unload: each new actor's list is set to the kept ids.
+        WarriorWorld x;x.keep();CHECK(x.state.kept->weaponIdsRead&&x.state.kept->weaponIds==std::vector<uint8_t>({7,9})&&x.state.kept->config==WC);
+        auto s=x.w.sampler();logged.clear();warriorKeptRead(s,Image,x.state,log());
+        CHECK(logged.find("at the keep [0x7 0x9] (the same)")!=std::string::npos&&logged.find("SPAWN warrior realization ready")!=std::string::npos);
+        x.replayEnds(true);x.configIds({0x5c,0x41});
+        logged.clear();warriorKeptRead(s,Image,x.state,log());
+        CHECK(logged.find("[0x5c 0x41], at the keep [0x7 0x9] (CHANGED)")!=std::string::npos&&logged.find("SPAWN warrior realization NOT ready")!=std::string::npos&&logged.find("no unit (warriorrestore makes it)")!=std::string::npos);
+        x.restore();logged.clear();warriorKeptRead(s,Image,x.state,log());
+        CHECK(logged.find("each new actor's list (actor+0x378) is set to the kept ids")!=std::string::npos&&logged.find("SPAWN warrior realization ready")!=std::string::npos);
+        logged.clear();x.spawn();CHECK(x.requests==1&&x.moves==1&&x.state.owned.size()==1&&x.actorIds()==std::vector<uint8_t>({7,9})&&logged.find("(set to the kept ids)")!=std::string::npos);
+        CHECK(x.w.get<uint8_t>(WCIds)==0x5c);                                                                 // the config's own storage is not written
+        logged.clear();x.body();CHECK(x.promotes==1&&logged.find("actor's own [0x7 0x9]")!=std::string::npos);}
+    {   // Kept ids that have no parameter here, or a config list of another length: refused before the request.
+        WarriorWorld x;x.keep();x.replayEnds(true);x.configIds({0x5c,0x41});x.restore();x.w.put<uint8_t>(WPar+0x400+WeaponParameterId,3);
+        logged.clear();x.spawn();CHECK(!x.requests&&logged.find("the weapon ids recorded at the keep [0x7 0x9]: weapon id 0x9 (slot 1) names no weapon parameter here")!=std::string::npos);}
+    {WarriorWorld x;x.keep();x.replayEnds(true);x.configIds({7});x.restore();logged.clear();x.spawn();CHECK(!x.requests&&logged.find("another length")!=std::string::npos);}
+    // warriorbody never promotes an actor whose list has an id without a parameter: it is held without a LOD.
+    {WarriorWorld x;x.spawn();x.w.put<uint8_t>(WAIds+1,0x5c);logged.clear();x.body();CHECK(!x.promotes&&x.w.get<uint8_t>(WA+ActorNoLod)==1&&logged.find("warriorrelease now")!=std::string::npos);}
     {WarriorWorld x;x.spawn();auto s=x.w.sampler();logged.clear();humanInventory(s,Image,x.api(),{},log(),&x.state.owned);CHECK(logged.find("owned yes")!=std::string::npos&&logged.find("unitConfig 0x20029000")!=std::string::npos);}
 }
 }

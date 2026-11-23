@@ -41,7 +41,11 @@
 //   warriorat N X Y Z [0xR]      N of Cliff's battle warriors: the reinforcement request with the loaded Warriors_Battle
 //                                unit resource R (none given: the only one loaded) as its argument 6, its config and
 //                                variation with it; refused before the call when the resource, its unit, body data,
-//                                pool room or a patrol path is missing. Then each moved to X Y Z. Not run live.
+//                                pool room or a patrol path is missing, or when one of the config's weapon ids has
+//                                no weapon parameter (the body's weapon component would fault on it). Each new
+//                                actor's own weapon id list is checked the same way before it is moved (set to the
+//                                ids recorded at the keep when a kept config's read differently now); an actor that
+//                                fails is released at once, or held without a LOD when the release fails.
 //   warriorrelease               the warriors warriorat made (a ledger of its own, not mulerelease's): each released
 //                                and taken off the reinforcement lists and the route map; a load forgets them.
 //   warriorkeep [0xR]            lab, inside the Cliff replay: one engine reference on the Warriors_Battle unit resource,
@@ -53,7 +57,8 @@
 //   warriorkept                  read only: the kept resource still the same object, every held object the same with
 //                                its reference count, each reference of the resource recorded at the keep (as kept,
 //                                null with its object held = restorable, or another object), the unit (pool, live)
-//                                and the body stream now.
+//                                and the body stream now; then what a body's realization needs (the config's
+//                                weapon ids now and at the keep, the weapon parameters) and what of it is missing.
 //   warriorrestore               settled open world only (after the replay ended): each recorded reference of the
 //                                resource that the replay's unload cleared (+0x60, +0x68, +0x70, +0x80) is set to its
 //                                held object again with a reference; a body stream without a link is linked again
@@ -67,7 +72,9 @@
 //                                then the references warriorrestore set are nulled again and given back.
 //   warriorbody                  the owned warriors' realization: LOD, body and stream of each; one still at LOD 0
 //                                with no body while the stream is loaded gets the unit update's own promotion
-//                                (0x22f6e90, as 0x2ae2218 calls it), logged before and after.
+//                                (0x22f6e90, as 0x2ae2218 calls it), logged before and after. It prints what the
+//                                realization needs and never promotes an actor whose weapon ids have no parameter:
+//                                that one is held without a LOD (+0x1086) for warriorrelease.
 //   catcherkeep [type]           keeps the nearest loaded territory of the type (8: any) to the porter and its catcher unit
 //                                resource alive: one engine reference on each (+0x18, as 0x19f5e50 counts), so they outlive
 //                                their file (a BT area left behind, a replay arena ended). At most MaxKept. In a BT area for
@@ -117,7 +124,7 @@
 //   arenarestore                 lab, settled open world only (after roomexit, or after a save load: roomload): a kept territory with its held arena scene listed again (scene record = the held
 //                                scene, no stand-in), its unit made; arenadrop unlists it and gives everything back (a
 //                                territory that is no longer the kept object is left alone: nothing written to it).
-// warriorkeep and warriorkept ran live once (2026-11-23); warriorrestore, warriordrop's undo and warriorbody: read in the executable and tested on fake memory.
+// warriorkeep, warriorkept, warriorrestore and warriorat in the world ran live (2026-11-23; the game faulted realizing that warrior, see the weapon ids below); the weapon id checks, warriordrop's undo and warriorbody: read in the executable and tested on fake memory.
 // Job actions (docs/reference/features/jobs.md) route to these: boss_trap with boss catcher -> catcherat (catcherat_move when the
 // place is in no loaded territory), its cleanup -> catcherat_end 1; spawn_mules / a MULE trap -> mulereinforce N X Y Z,
 // cleanup -> mulerelease. As built (jobaction.h): a catcher boss trap -> catcherat only (the refusal is the trap's
@@ -525,8 +532,27 @@ constexpr uint64_t ControlledEntityVtable=0x3def7a8,EntityComponents=0x90,MaxCom
 // An element of the owner's Array at owner+array is only valid while that array still has the count and data it had.
 struct WarriorSlot { uint64_t owner=0,at=0,object=0; std::string what; bool set=false;   // set: warriorrestore wrote it
     uint64_t array=0,arrayData=0; uint32_t arrayCount=0; };
+// The weapons of a new body (crash of 2026-11-23, game_offsets.md "The weapon ids a body needs"). Once the body
+// entity exists, the MULE actor's 0x2ac07c0 hands the actor's own weapon id list (actor+0x378, an Array<u8>: i32
+// count, i32 capacity, data at +8; the setup 0x2aae58e copies the config's InitWeaponIds, config+0x20, into it) to the
+// body's DSMuleWeaponComponent, and 0x293adb0 looks each id up among the DSWeaponSystem's parameters
+// (*(image+0x7beb0f8): i32 count at +0x10, DSWeaponParameter* array at +0x18, the id byte at parameter+0x20). An id
+// without a parameter gives a null to 0x293a580, which reads it untested. So every id of a new actor's list is
+// checked against that table before the actor can be realized; a kept config whose ids no longer read as they did at
+// the keep has them written into the actor's list in place.
+constexpr uint64_t WeaponSystemSlot=0x7beb0f8,WeaponTableCount=0x10,WeaponTableData=0x18,WeaponParameterType=0x4bde4f0,WeaponParameterId=0x20;
+constexpr uint64_t ConfigWeaponIds=0x20,ActorWeaponIds=0x378;
+constexpr uint32_t MaxWeaponIds=16,MaxWeaponTable=1024;
 struct KeptWarrior { uint64_t resource=0,resourceVtable=0,body=0,manager=0;   // body: the held body data; manager: where warriorrestore listed it
-    std::array<uint8_t,16> uuid{}; std::vector<ArenaHold> held; std::vector<WarriorSlot> slots; bool listed=false; };
+    std::array<uint8_t,16> uuid{}; std::vector<ArenaHold> held; std::vector<WarriorSlot> slots; bool listed=false;
+    uint64_t config=0; std::vector<uint8_t> weaponIds; bool weaponIdsRead=false; };   // the config's weapon ids as they read at the keep
+// What the realization of a body needs beyond warriorat's strict read, and what of it is missing. set: the config's
+// ids are not the kept ones any more, the kept ones all have a parameter and the lists have one length, so each new
+// actor's own list is set to the kept ids (nothing is missing then).
+struct WarriorNeeds { std::vector<uint8_t> config,table,want; bool configRead=false,tableRead=false,set=false; std::vector<std::string> missing; };
+WarriorNeeds warriorNeeds(const discovery::Sampler&,uint64_t base,uint64_t config,const KeptWarrior* kept);
+// One line: the ids of the config now and at the keep, the table's size, and what is missing.
+std::string warriorNeedsText(uint64_t config,const KeptWarrior* kept,const WarriorNeeds&);
 struct WarriorState {
     uint64_t porter=0,manager=0;std::vector<WarriorOwned> owned;
     std::optional<KeptWarrior> kept;     // outlives a load: the references are the mod's until warriordrop
