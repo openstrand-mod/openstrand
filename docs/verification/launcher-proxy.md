@@ -95,6 +95,13 @@ Two issues found and fixed:
   `--owner-list`, `--owner-set limit=7` (JSON report written to file), `--owner-member` for a nonexistent player
   (refused in the server's words, exit `3`), and two invalid flag combinations (exit `3`, no dialog).
 
+### Jobs tab
+
+**2026-11-23, live (reported check), two copies.** The launcher listed jobs, liked a job, copied and imported
+`DSJ1-` paste strings, and gated choices by server policy. A queued job loaded once in the mod after launch.
+Result: passed. Sorting, filtering, unlike after refresh and queue persistence across a launcher restart are
+not established by this record. Player steps: [Launcher Jobs tab](../players/jobs.md#launcher-jobs-tab).
+
 ### Built game-free, not yet verified on a Windows screen
 
 - **Group play UI windows (2026-11-16/17):** join rules/choices screen, **My strand on this server** (including

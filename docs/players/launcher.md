@@ -117,6 +117,7 @@ server when playing with people you do not know.
 
 The **Jobs** tab lists the group server's community jobs, with mode filters, rules and traps. Select one to copy its
 `DSJ1-` string, like or unlike it, or queue it for the next group launch. You can also import a pasted string.
+Queuing loads the job after launch; start the run in the game. It needs no publishing opt-in.
 See [Jobs](jobs.md#launcher-jobs-tab) for the queue and server policy rules.
 
 ## Settings

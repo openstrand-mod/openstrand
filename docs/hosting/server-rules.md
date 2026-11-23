@@ -158,9 +158,11 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
 - **`job_fallback`**: whether a job may use the private-room Boss Battle replay as a stand-in for a boss trap (`arena`,
   temporary).
 - **`job_board`**: whether job boards and ranks are shown.
-- **`hostile`**: whether a job may be run as a hostile race, in which runners who opted in may shove each other (a
-  shove costs stamina, never blood or cargo; [hostile mode](../reference/features/jobs.md#hostile-mode)).
-- **`friendly_fire`**: in a hostile race, whether friends may shove each other.
+- **`hostile`**: whether a job may run as a hostile race with stamina shoves and, if the job allows it, battery
+  drain. Both need each player's opt-in and never change blood or cargo
+  ([hostile mode](../reference/features/jobs.md#hostile-mode)).
+- **`friendly_fire`**: whether friends may use hostile actions on each other. A job with explicit `pvp` rules
+  keeps friends protected even when this server rule is on.
 
 ## Player choices
 
@@ -319,11 +321,12 @@ with `coop-world policy --data world.json --set spread=20`.
 [Jobs](../players/jobs.md) are Experimental. A server stores the jobs players publish (in the world file, under
 `"jobs"`), referees their runs and keeps the boards. The settings are in [Presets and settings](#presets-and-settings).
 
-**What players need.** A player's game runs jobs in test mode (the `test_mode` rule turns it on for everyone on the
-server, with Strandbox and the debug menu) or when the player turns on the launcher setting **Publish jobs from
-Strandbox on group servers (opt-in)**. With that setting, the launcher takes a job token from the server before the
-game starts; the token lets the game publish, open jobs by id, like and report runs. Without a token, a game's runs
-are not reported to the server.
+**What players need.** Players can queue a community job in the launcher's **Jobs** tab for the next group launch;
+this enables jobs with a run-only job token and needs no publishing permission. Test mode also turns on jobs,
+Strandbox and the debug menu. The launcher setting **Publish jobs from Strandbox on group servers (opt-in)**
+requests a token that also allows publishing. Without a token, a game's runs are not reported to the server.
+The launcher checks the queued job against the server's current rules before launch. Details:
+[Launcher Jobs tab](../players/jobs.md#launcher-jobs-tab).
 
 **Action tiers.** `job_actions` sets the highest tier a job may use here. Each tier also allows the actions of the
 tiers above it in the table.

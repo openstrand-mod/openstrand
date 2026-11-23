@@ -7,6 +7,7 @@ from it on 2026-11-23 without changing the moved text, except that internal run 
 
 - [Commands and timings of the first static pass](#commands-and-timings-of-the-first-static-pass)
 - [Sections with live evidence](#sections-with-live-evidence)
+- [Boss and room research](#boss-and-room-research)
 
 ## Commands and timings of the first static pass
 
@@ -94,3 +95,37 @@ that line as written there. Sections whose evidence is static only are not liste
 | [Cliff health](../../mod/game_offsets.md#cliff-health) | Static, 2026-11-23; constants UNVERIFIED until a live read |
 | [Assisting the BT struggle](../../mod/game_offsets.md#assisting-the-bt-struggle) | Static, 2026-11-21; chain corrected live, 2026-11-22 |
 | [Unknowns](../../mod/game_offsets.md#unknowns) | Each requires further static inspection of `ds.exe` or live verification |
+
+## Boss and room research
+
+These are research commands, not player features. The following entries record supplied live results; raw process
+readbacks are not included here. Addresses, layouts and command prerequisites remain in
+[mod/game_offsets.md](../../mod/game_offsets.md).
+
+### Private-room exit and landing
+
+**2026-11-23, live (reported check), one copy.** The `roomexit` command left the private room through the game's
+exit event, and the landing completed. Result: passed. This is separate from the refused direct exit
+`privateroom 0`. See [Private-room exit event](../../mod/game_offsets.md#private-room-exit-event) and
+[the landing](../../mod/game_offsets.md#after-the-exit-event-where-the-porter-is-and-the-landing).
+
+### Held titan arena
+
+**2026-11-23, live (reported check), one copy.** A titan was recreated outside its replay with its arena held; it
+was alive and visible. Result: partly. Unknown: whether the fight is functional. This does not establish a titan
+job trap or the held-arena route for an open-world whale. See
+[the held arena across a save load](../../mod/game_offsets.md#a-held-arena-across-a-save-load-2026-11-23-static--fake-unverified-live).
+
+### Cliff's soldiers
+
+**2026-11-23, live (reported check), one copy.** Cliff's soldiers spawned and were released inside the replay.
+Keeping the warrior resource, loading a save and restoring it in the open world passed up to the unit and body
+stream. Result: partly. An actual soldier spawn after that open-world restore has not been verified live.
+See [Warriors in the open world](../../mod/game_offsets.md#warriors-in-the-open-world).
+
+### Open checks
+
+- An open-world whale has not been verified live.
+- Higgs and Cliff outside their replays have not been verified live. The soldier work above does not establish
+  Cliff himself outside a replay.
+- The titan's fight functionality and the soldier spawn after open-world restore remain unknown.

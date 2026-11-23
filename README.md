@@ -51,7 +51,7 @@ Status terms are defined in [STATUS.md](STATUS.md); each feature's row there lin
 | Server rules, player keys, the OpenStrand link between servers | Experimental (keys: Supported) |
 | Signs, lost cargo, lockers, quick chat, voice chat, gestures, rescue, races | In development |
 | [Jobs](docs/players/jobs.md) as convoys and races, [Strandbox](docs/players/strandbox.md) (the job editor), catcher and MULE traps | Experimental |
-| Story jobs, hostile mode | Planned |
+| Story jobs, in-game and launcher job boards, hostile mode | Experimental |
 
 The first version, a two-player link that shares one playthrough, remains available as opt-in settings and is no
 longer developed ([STATUS.md](STATUS.md#two-player-link-legacy)).

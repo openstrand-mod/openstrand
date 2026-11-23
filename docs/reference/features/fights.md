@@ -63,15 +63,16 @@ games run their own fight and either one's news applies in the other's. With vis
   When its fight ends it posts the end for a second and closes the fight.
 - **A visitor's game** shows the owner's fight with its own catcher fight (the shown copy): started by the catcher
   command when the owner's state says the fight runs, its catchers' life taken down to the owner's, ended with the
-  cleared command only when the owner's state says cleared. Positions are not shared: where the visitor's catchers
-  and gazers are, and what his BTs do, is his game's (as in the two-player sharing).
+  cleared command when the owner's state says cleared, or sent back without a cleared area when the visit ends
+  without a clear. Positions are not shared: where the visitor's catchers and gazers are, and what his BTs do, is
+  his game's (as in the two-player sharing).
 - **A visitor sends** (format 1, all counted since he joined): the life his own hits took off each catcher of his copy,
   whether his hit killed it, how often he was caught (`vitals.h`; logged by the owner, nothing else yet), and the
   gazers destroyed in his world (at most 16).
 - **A visitor never** announces a fight (not the one he shows, and not that copy after his visit), never applies
   another visitor's report (the server sends him none, his client takes none), never destroys a gazer, and writes
   nothing in his world but the shown copy's start, its catchers' life (down only, never below the floor) and the
-  cleared end of a fight the owner cleared.
+  cleared end of a fight the owner cleared or the return of its shown copy when the visit ends without a clear.
 - While this game visits a fight or still runs the copy it showed, its catcher news are not sent to its two-player
   partner and the partner's catcher news are not applied (gazers still are): the copy is not this world's fight.
 
@@ -133,7 +134,8 @@ nothing more written) and its mutant builds `fake-fight-visitor-hosts.so`, `fake
 
 ### What a live run must check
 
-Nothing of this has run with the game. What could not be determined without it:
+Live results are in [Verification](../../VERIFICATION.md#fights-with-visitors). Remaining checks and earlier
+observations:
 
 - whether the catcher command (0) starts a fight in a visitor's game where his own world has no active BT area (no
   rain there, a cleared sphere, another episode's map state); live it started one "with no fight running and outside
@@ -147,7 +149,7 @@ Nothing of this has run with the game. What could not be determined without it:
 - the place: the owner's fight is placed where its porter stood when it started, and offered within 300 m of that
   (in the relay's axes); whether a fight's tar area moves away from that point is unknown;
 - whether a cleared sphere left by the cleared command in a visitor's world (saved, a countdown from 300) matters to
-  his own story, and whether a catcher record started by command 0 and left running when the owner goes is saved;
+  his own story; an uncleared copy is now sent back when the visit ends, but save persistence still needs a check;
 - a visitor's own boss fight starting while he visits, at the same moment as the copy (the two cannot be told apart
   today: a fight that rises after the copy's command is taken for the copy);
 - story bosses (scripted fights, not BT-area catchers): not recognised; the kind field has only the catcher;
