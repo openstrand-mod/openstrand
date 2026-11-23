@@ -10708,7 +10708,7 @@ actor manager's update while the worker realizes actors, so the two do not overl
 | `warriorbody` | Realization check and promotion as above; prints the weapon ids of the config, of the keep and of the actor | Stream not loaded, an actor the game keeps without a LOD, a changed identity, an actor weapon id without a weapon parameter |
 | `warriordrop` | A unit `warriorrestore` made is taken away with `0x22fb000` (only as the kept object, with no live actor); each reference `warriorrestore` set that still names its object is nulled and its reference given back; then each held object that is still the same object is released | Owned warriors, a live actor in the restored unit, an unreadable unit list |
 
-Weapons: `warriorkeep [0xR] [weapon=0xNN]`, `warriorrestore [entity]` and `warriorat ... [weapon=0xNN]` also hold, register
+Weapons: `warriorkeep [0xR] [weapon=0xNN]`, `warriorrestore` (twice: stream, then register) and `warriorat ... [weapon=0xNN]` also hold, register
 and check the weapon parameters, and `warriordrop` unregisters them: see
 [Weapon parameters in the open world](#weapon-parameters-in-the-open-world).
 
@@ -10778,8 +10778,10 @@ object).
 Engineering reference for the weapon handling shared by the warrior and Higgs lab commands (`mod/spawners.h`:
 `weaponsKeep`, `weaponsRestore`, `weaponsDrop`, `weaponsReport`, `weaponIncomplete`). **In development, 2026-11-24.**
 Target: Steam build 13300582. **Evidence:** the pinned executable ("binary": read instruction by instruction), two
-live observations (2026-11-24) and one crash record; the mod code is tested on fake memory only and has not run in a
-game. "Inferred" marks what was neither read nor observed.
+live observations (2026-11-24) and two crash records. Live (2026-11-24): the keep, the registration through
+`0x29281f0`, `higgsat` and the drop's unregistration ran for Higgs without a fault; the soldiers' registration ran
+and their realization faulted for want of a weapon entity. The streamed entity resource and the default world weapon
+are tested on fake memory only. "Inferred" marks what was neither read nor observed.
 
 Live (2026-11-24): the config of Cliff's soldiers read the same weapon id list `[0x40]` in the replay and in the open
 world; the weapon system held 89 weapon parameters in the replay and 69 in the world, and none of the 69 has the id
@@ -10845,6 +10847,63 @@ reads the result at `+0x160` with no test (`0x291b0b0`). The resolve returns nul
 read: what the entity creation does with a resource whose own references an unload cleared, and every other reader
 of a slot without a weapon entity (`0x29477fe` tests it).
 
+### The weapon entity a MULE weapon component needs (crash, 2026-11-24)
+
+**Evidence:** one crash record and minidump of a run in a disposable copy, and the pinned executable.
+
+The run: the soldiers' parameter `0x40` and its projectile registered by `warriorrestore` (weapon parameters 69 -> 70),
+its entity resource reference left null, `warriorat 1` returned an id with the list `[0x40]`. About 3 s later a worker
+thread read address `0xa8` at `0x22b2a6f`, on the realization path of
+[The weapon ids a body needs](#the-weapon-ids-a-body-needs-crash-2026-11-23) (`0x2ac08f9`, `0x2afcb2e`), then
+`0x2bc0a80`, `0x2bac990`, `0x2af2915`.
+
+- Binary: `0x2bc09e0(component, index)` (the tail of `0x2bafaa0`) equips the slot `index` through `vt[+0x1b0]`
+  `0x2bac8d0(component, slot)`. That returns at once for a slot whose id is 0 or whose flag bit 1 (`slot+0x450`) is set
+  (`0x2bac8e7..0x2bac8f3`); otherwise it calls `0x291af40(slot, 0)` (the weapon entity, weak pointer at `slot+0x308`),
+  `0x29395d0`, `0x2911300`, and then `vt[+0x200]` (`0x2bac98a`).
+- Binary: `vt[+0x200]` of `DSMuleWeaponComponent` is `0x2af2640(component, slot)`. At `0x2af28f2` it loads
+  `slot+0x308` and computes the weapon entity's component list as `entity+0x70`, or the constant `0x90` when the
+  pointer is null, and calls the component lookup `0x22b2a60(list, DSLaserBeamComponent 0x4db1a10)`, whose first
+  instruction reads `list+0x18`.
+- Dump: `rcx` is `0x90`, the fault address is `0x90+0x18`, `rsi` is the slot. So the slot had **no weapon entity**:
+  the null entity resource made `0x291af40` return without one, and the MULE weapon component has no state for a slot
+  with a weapon id and no entity. Proven by the dump and the code together.
+- Live (2026-11-24): Higgs, whose weapon parameters were registered the same way with null entity resources, got a
+  body and lived 45 s. His component class does not take this path (the stack of his earlier fault enters `0x2bafaa0`
+  from `0x2fcfa06`); which of its virtuals differ was not read.
+- Binary: with an entity resource, `0x291af40` creates the entity (`vt[+0x88]` `0x22b74b0` -> `vt[+0x80]`) and reads
+  the resolved resource stream of the new entity (`entity+0x58`) at `+0x160` untested (`0x291b0b0`). A load request
+  (`vt[+0x40]` `0x1de5070`) looks the target up by ObjectUUID among the loaded objects (`0x1a8f650` on
+  `manager+0x90`) and stores what it finds, possibly null, in the entry's `+0x20` (`0x1de5740`). **Inferred:** a held
+  entity resource whose file was unloaded is not found there, so an entity made from it would fault at `0x291b0b0`;
+  how an entity links and requests its own reference was not read.
+- Binary: a streaming reference is an 8-byte cell naming a 16-byte handle (`0x1dd55f0`: allocated with `0x1a0d9d0`,
+  zeroed). Linking stores the entry and the manager in the handle (`0x1de3f30`); `vt[+0x38]` `0x1ddf0f0(manager, ref,
+  level)` requests the load for a level other than 0 (a unit's start asks for its body with 7); `0x1dda190(ref)`
+  releases the load, unlinks and frees the handle.
+
+What the mod does about it (fake-world tests, not run in a game):
+
+- `warriorrestore` does not register a weapon parameter without a loaded entity resource. For each one the table
+  lacks it opens a streaming reference of its own, linked to the held entity resource (mode 0) and requested at level
+  7, the way a restored unit's body data streamed again as a new object. It registers the projectiles and makes the
+  unit as before and reports `waiting for the weapon entity resource stream(s)`.
+- `warriorkept` shows per parameter `stream requested, not loaded` or `stream loaded 0x... (a new object)`. A second
+  `warriorrestore` then writes the loaded object into the parameter's `+0x80` with a reference (a held object the
+  unload left there is taken out first) when it is a counted object with a model (`+0x58`), and registers the
+  parameter.
+- `warriorat` and `warriorbody` refuse a weapon id (other than 0) whose parameter has no entity resource, one that is
+  not a counted object, one without a model, or, for a parameter the restore registered, one that is not the object
+  its stream has loaded. `warriorkept` prints the same verdict per parameter (`weapon entity can be made` or
+  `NO weapon entity: ...`) and lists only such ids as usable for `weapon=0xNN`.
+- When a kept unit's own weapon ids fail these checks and no `weapon=0xNN` was given here or at the keep, `warriorat`
+  arms the warrior with the first of `0x3b`, `0x4f`, `0x3f` (EnemyAssaultRifle, DemensAssaultRifle,
+  EnemyRubberAssaultRifle) that the world's table holds complete with such an entity resource, and says so.
+  `weapon=0x0` gives a warrior no weapon: the equip does nothing for id 0.
+- `warriordrop` takes the streamed objects out of the parameters, gives their references back and closes the streams
+  (`0x1dda190`) after the unregistration.
+- Higgs is unchanged: his entity resources stay null (`higgsrestore entity` sets the held objects back).
+
 Where the ids come from:
 
 - MULE-family actors (Cliff's soldiers): the actor's own list at `actor+0x378`, copied from the config's
@@ -10872,8 +10931,9 @@ statically: `warriorkept` and `higgskept` print the table.
   complete (with the projectiles registered beside it); the table is read back and a parameter that is not in it
   exactly once is reported as not registered. A parameter whose id the table already has is left to the game. For a
   parameter registered here the two entity resource references stay null, or are taken out with the reference kept
-  by the mod, so that `0x291af40` makes no weapon entity; `warriorrestore entity` / `higgsrestore entity` sets and
-  leaves them instead.
+  by the mod, so that `0x291af40` makes no weapon entity from an unloaded resource; `higgsrestore entity` sets and
+  leaves them instead. For soldiers see
+  [The weapon entity a MULE weapon component needs](#the-weapon-entity-a-mule-weapon-component-needs-crash-2026-11-24).
 - **Guard** (`warriorat`, `warriorbody`, `higgsat`): a weapon id counts only with a complete parameter. `warriorat`
   also requires a parameter for id 0 when the keep saw one. `higgsat` checks his three ids before the insertion and
   again after it, where a failure releases the new actor at once.
@@ -10891,10 +10951,14 @@ statically: `warriorkept` and `higgskept` print the table.
 ### Not established
 
 - Whether the unload clears a held parameter's references (inferred from the unit resource's: it clears those).
-- Whether a soldier or Higgs whose weapon slot has a parameter and no weapon entity works: the AI and animation code
-  that uses the weapon entity was not read.
-- Whether a weapon entity can be made from a held `DSWeaponEntityResource` outside the replay (`entity` mode): its
-  resource stream must resolve, and its model and parts must be loaded.
+- Whether a weapon entity resource streams again outside the replay through a reference linked to the held object
+  (a unit's body data did), and whether the object it loads has everything the weapon entity needs (parts, effects,
+  animations): only its model reference is checked.
+- Whether an entity made from the streamed resource resolves its own resource stream at once (`0x291b0b0`): the
+  entity's link and request were not read.
+- What else the MULE weapon component reads of a weapon entity after `0x2af28f2` (the rest of `0x2af2640`, the
+  callers of `0x2911300`).
+- Whether a world weapon's parameter stays registered while a warrior armed with it lives: its file can unload.
 - Whether a soldier's body animates and fires a weapon of another family set with `weapon=0xNN`.
 - Whether the weapon system or its tables are rebuilt at a load; the drop only unregisters what it still finds.
 - Thread safety of a registration from the mod's game-thread hook: the game's own handler takes no lock, and its

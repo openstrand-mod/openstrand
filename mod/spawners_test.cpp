@@ -171,6 +171,8 @@ constexpr uint64_t WU=Heap+0x20000,WR=Heap+0x21000,WP=Heap+0x22000,WA=Heap+0x230
 constexpr uint64_t WUC=Heap+0x29000,WEnt=Heap+0x2a000,WB2=Heap+0x2b000,WBody=Heap+0x2c000,WPending=Heap+0x2d000,WL=Heap+0x2e000;
 constexpr uint64_t WSys=Heap+0xa0000,WTable=Heap+0xa0100,WPar=Heap+0xa0400,WCIds=Heap+0xa1000,WAIds=Heap+0xa2000;   // the weapon system, its parameters, the config's and each actor's id bytes
 // Weapon data for weapons(): a world weapon 3, magazine 5 -> projectile 9 -> attack 0x77 for weapon 7, its entity resource and a sound.
+// WEntDef: the loaded entity resource of the default parameters; WStream: the mod's stream cells, WFresh: the objects they load.
+constexpr uint64_t WEntDef=Heap+0xaa000,WStream=Heap+0xab000,WFresh=Heap+0xb0000,WEnemy=WPar+0x800;
 constexpr uint64_t WWorld=WPar+0x600,WTabs=Heap+0xa3000,WMag=Heap+0xa4000,WProj=Heap+0xa5000,WAtk=Heap+0xa6000,WWEnt=Heap+0xa7000,WSnd=Heap+0xa8000,WBytes=Heap+0xa9000;
 constexpr uint64_t WFx1=Heap+0x90000,WFx2=Heap+0x91000,WModel=Heap+0x92000,WK1=Heap+0x93000,WK2=Heap+0x94000,WComps=Heap+0x95000;
 void typeObject(World& w,uint64_t object,uint64_t table,uint64_t type){
@@ -182,7 +184,13 @@ struct WarriorWorld {
     // The config's weapon ids (config+0x20: count, data) as the setup reads them.
     void configIds(std::vector<uint8_t> ids){w.put<int32_t>(WC+ConfigWeaponIds,int32_t(ids.size()));w.put<int32_t>(WC+ConfigWeaponIds+4,16);w.put(WC+ConfigWeaponIds+8,WCIds);if(!ids.empty())w.write(WCIds,ids.data(),ids.size());}
     std::vector<uint8_t> actorIds(uint32_t i=0){const auto a=WA+0x400*i;std::vector<uint8_t> v(size_t(w.get<int32_t>(a+ActorWeaponIds)));for(size_t k=0;k<v.size();++k)v[k]=w.get<uint8_t>(w.get<uint64_t>(a+ActorWeaponIds+8)+k);return v;}
-    int registers=0,unregisters=0;bool registerWorks=true;
+    int registers=0,unregisters=0,opens=0,closes=0;bool registerWorks=true;std::vector<uint64_t> streamed;
+    // Stream i of the mod: cell WStream+0x100*i -> handle (+0x10: entry, flags) -> entry (+0x20: +0x20 the object). It
+    // loads a new, complete entity resource (same: the held object again).
+    void streamLoad(bool same=false,bool model=true){for(size_t i=0;i<streamed.size();++i){const auto cell=WStream+0x100*i,fresh=same?streamed[i]:WFresh+0x1000*i;
+        if(!same){typeObject(w,fresh,0x5000600+0x20*i,WeaponEntityType);w.put<uint32_t>(fresh+RefCount,1);}
+        w.put<uint64_t>(fresh+EntityModel,model?WSnd:0);w.put<uint64_t>(cell+0x18,0x80ull<<52);w.put(cell+0x20+0x20,fresh);}}
+    uint64_t fresh(size_t i=0){return WFresh+0x1000*i;}
     // The weapon system's five tables: the weapons at WTable, the others at WTabs.
     uint64_t rowsAt(uint64_t off){return off==WeaponTableCount?WTable:WTabs+off*0x10;}
     void table(uint64_t off,const std::vector<uint64_t>& objects){w.put<int32_t>(WSys+off,int32_t(objects.size()));w.put<int32_t>(WSys+off+4,16);w.put(WSys+off+8,rowsAt(off));
@@ -194,7 +202,7 @@ struct WarriorWorld {
     // entity resource and a sound; weapon 3 is one the open world always has.
     void weapons(){
         for(auto o:{WPar,WPar+0x200,WPar+0x400})w.put<uint32_t>(o+RefCount,3);
-        typeObject(w,WWorld,0x5000500,WeaponParameterType);w.put<uint8_t>(WWorld+WeaponParameterId,3);w.put<uint32_t>(WWorld+RefCount,3);
+        typeObject(w,WWorld,0x5000500,WeaponParameterType);w.put<uint8_t>(WWorld+WeaponParameterId,3);w.put<uint32_t>(WWorld+RefCount,3);w.put(WWorld+ParameterEntity,WEntDef);
         typeObject(w,WMag,0x5000520,MagazineParameterType);w.put<uint8_t>(WMag+WeaponParameterId,5);w.put<uint8_t>(WMag+MagazineProjectile,9);
         typeObject(w,WProj,0x5000540,ProjectileParameterType);w.put<uint8_t>(WProj+WeaponParameterId,9);w.put<uint16_t>(WProj+ProjectileAttack,0x77);w.put<uint32_t>(WProj+RefCount,3);
         typeObject(w,WAtk,0x5000560,AttackParameterType);w.put<uint16_t>(WAtk+WeaponParameterId,0x77);
@@ -208,7 +216,9 @@ struct WarriorWorld {
     WarriorWorld(){
         // The weapon system: three parameters with the ids 0, 7 and 9; the config asks for 7 and 9.
         w.put(Image+WeaponSystemSlot,WSys);w.put<int32_t>(WSys+WeaponTableCount,3);w.put(WSys+WeaponTableData,WTable);
-        {const uint8_t ids[3]={0,7,9};for(uint32_t i=0;i<3;++i){const auto par=WPar+0x200*i;w.put(WTable+8*i,par);typeObject(w,par,0x5000400+0x20*i,WeaponParameterType);w.put<uint8_t>(par+WeaponParameterId,ids[i]);}}
+        {const uint8_t ids[3]={0,7,9};for(uint32_t i=0;i<3;++i){const auto par=WPar+0x200*i;w.put(WTable+8*i,par);typeObject(w,par,0x5000400+0x20*i,WeaponParameterType);w.put<uint8_t>(par+WeaponParameterId,ids[i]);
+            if(ids[i])w.put(par+ParameterEntity,WEntDef);}}   // a weapon entity resource the game has loaded, with a model
+        typeObject(w,WEntDef,0x50005c0,WeaponEntityType);w.put<uint32_t>(WEntDef+RefCount,3);w.put<uint64_t>(WEntDef+EntityModel,WEntDef+0x800);
         configIds({7,9});
         w.put<int32_t>(M+Units,3);w.put(UnitList+16,WU);w.put(WU,Image+MuleUnitVtable);w.put(WU+UnitResource,WR);
         w.put<uint32_t>(WU+UnitFirst,64);w.put<uint32_t>(WU+UnitPool,4);w.put(WU+UnitActors,WP);w.put<int32_t>(WU+UnitReinforced,0);
@@ -251,6 +261,9 @@ struct WarriorWorld {
         a.registerWeapons=[this](const std::vector<uint64_t>& objects){++registers;order.push_back("register");if(!registerWorks)return;
             for(auto o:objects){const auto off=o==WProj?WeaponProjectileTable:WeaponTableCount;auto v=entries(off);v.push_back(o);table(off,v);}};
         a.unregisterWeapons=[this](const std::vector<uint64_t>& objects){++unregisters;order.push_back("unregister");for(auto o:objects)take(o==WProj?WeaponProjectileTable:WeaponTableCount,o);};
+        a.streamOpen=[this](uint64_t object){++opens;order.push_back("stream");const auto cell=WStream+0x100*streamed.size();streamed.push_back(object);
+            w.put(cell,cell+0x10);w.put(cell+0x10,cell+0x20);w.put<uint64_t>(cell+0x18,0);w.put<uint64_t>(cell+0x20+0x10,0x1234);w.put<uint64_t>(cell+0x20+0x20,0);return cell;};
+        a.streamClose=[this](uint64_t){++closes;order.push_back("close");};
         a.promote=[this](uint64_t actor){++promotes;w.put<uint32_t>(actor+ActorLod,2);w.put<uint64_t>(actor+ActorBody,WBody+0x20);};
         a.poke=[this](uint64_t at,const void* p,size_t n){order.push_back("poke");w.write(at,p,n);};
         // The streaming manager links the reference to the object's entry (found or made from its Location and UUID).
@@ -476,8 +489,8 @@ void warriorsKept(){
     {WarriorWorld x;x.spawn();x.w.put<uint8_t>(WAIds+1,0x5c);logged.clear();x.body();CHECK(!x.promotes&&x.w.get<uint8_t>(WA+ActorNoLod)==1&&logged.find("warriorrelease now")!=std::string::npos);}
     // ---- Weapon parameters in the open world ----
     CHECK(cmd("warriorat 1 1 2 3 weapon=0x3b").weapon==0x3b&&cmd("warriorat 1 1 2 3 0x20021000 weapon=0x4f").weapon==0x4f&&cmd("warriorat 1 1 2 3").weapon==-1
-          &&cmd("warriorkeep weapon=0x3b").weapon==0x3b&&cmd("warriorkeep 0x20021000 weapon=0x3").address==WR&&cmd("warriorrestore entity").mode==1&&cmd("warriorrestore").mode==0);
-    for(const auto* bad:{"warriorat 1 1 2 3 weapon=3b","warriorat 1 1 2 3 weapon=0x100","warriorat 1 1 2 3 weapon=0x","warriorat weapon=0x3b 1 1 2 3","warriorkept weapon=0x3b","warriorrestore entity 1","warriordrop entity"})CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));
+          &&cmd("warriorkeep weapon=0x3b").weapon==0x3b&&cmd("warriorkeep 0x20021000 weapon=0x3").address==WR&&cmd("warriorrestore").mode==0);
+    for(const auto* bad:{"warriorat 1 1 2 3 weapon=3b","warriorat 1 1 2 3 weapon=0x100","warriorat 1 1 2 3 weapon=0x","warriorat weapon=0x3b 1 1 2 3","warriorkept weapon=0x3b","warriorrestore entity","warriordrop entity"})CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));
     // A weapon id whose parameter is incomplete (its magazine's projectile has no parameter) is refused like a missing one.
     {WarriorWorld x;x.weapons();x.spawn();CHECK(x.requests==1);}
     {WarriorWorld x;x.weapons();x.take(WeaponProjectileTable,WProj);logged.clear();x.spawn();CHECK(!x.requests&&logged.find("weapon id 0x7 (slot 0) has an incomplete weapon parameter: projectile id 0x9 of magazine 0x5 has no projectile parameter")!=std::string::npos);}
@@ -486,43 +499,76 @@ void warriorsKept(){
     {WarriorWorld x;x.weapons();x.w.put<int32_t>(WPar+0x200+ParameterParts,1);x.w.put(WPar+0x200+ParameterParts+8,WBytes);x.spawn();CHECK(!x.requests);}   // a part id without a parts parameter
     {   // Keep in the replay: the parameters of the config's ids and of id 0, the projectile, and what they name.
         WarriorWorld x;x.weapons();logged.clear();x.keep();auto& k=*x.state.kept;
-        CHECK(k.weapons.size()==4&&k.zeroAtKeep&&x.refs(WPar+0x200)==4&&x.refs(WPar+0x400)==4&&x.refs(WPar)==4&&x.refs(WProj)==4&&x.refs(WWEnt)==4&&x.refs(WSnd)==4&&k.weaponSlots.size()==3
+        CHECK(k.weapons.size()==4&&k.zeroAtKeep&&x.refs(WPar+0x200)==4&&x.refs(WPar+0x400)==4&&x.refs(WPar)==4&&x.refs(WProj)==4&&x.refs(WWEnt)==4&&x.refs(WSnd)==4&&x.refs(WEntDef)==4&&k.weaponSlots.size()==4
               &&logged.find("weapon parameter 0x7 (BloodGrenadeLv1Extend) 0x200a0600 held, references 3 -> 4")!=std::string::npos);
         auto s=x.w.sampler();logged.clear();warriorKeptRead(s,Image,x.state,log());
         CHECK(logged.find("registered by the game")!=std::string::npos&&logged.find("usable as weapon=0xNN): [0x7 0x9 0x3]")!=std::string::npos&&logged.find("SPAWN warrior realization ready")!=std::string::npos);
         // In the replay the game has them registered: nothing registered, nothing unregistered.
         x.restore();CHECK(!x.registers&&x.w.get<uint64_t>(WPar+0x200+ParameterEntity)==WWEnt);x.drop();CHECK(!x.state.kept&&!x.unregisters&&x.has(WeaponTableCount,WPar+0x200)&&x.refs(WPar+0x200)==3&&x.refs(WSnd)==3);}
-    {   // The world: the table lacks them, warriorat refuses; warriorrestore registers the held ones the game's way
-        // (the entity resource stays null), warriorat works, warriordrop unregisters exactly those.
+    {   // The world: the table lacks them and warriorat refuses. warriorrestore asks for each weapon's entity resource
+        // again through a stream of its own and registers nothing that needs one; once the streams have loaded, a
+        // second warriorrestore sets the loaded objects and registers the parameters the game's way; warriorat works;
+        // warriordrop unregisters exactly those, takes the streamed objects out and closes the streams.
         WarriorWorld x;x.weapons();x.keep();x.replayEnds(true);x.weaponsUnload();auto s=x.w.sampler();
         logged.clear();warriorKeptRead(s,Image,x.state,log());
         CHECK(logged.find("weapon parameter 0x7 (BloodGrenadeLv1Extend) 0x200a0600: same object, references 4; in the table: MISSING (the restore registers the held one)")!=std::string::npos
-              &&logged.find("weapon id 0x7 (slot 0) names no weapon parameter")!=std::string::npos&&logged.find("usable as weapon=0xNN): [0x3]")!=std::string::npos);
+              &&logged.find("entity resource (+0x80) 0x0 (held: 0x200a7000), no stream")!=std::string::npos
+              &&logged.find("weapon id 0x7 (slot 0) names no weapon parameter")!=std::string::npos&&logged.find("(usable as weapon=0xNN): [0x3]")!=std::string::npos);
         x.order.clear();logged.clear();x.restore();
-        CHECK(x.registers==1&&x.lists==1&&x.has(WeaponTableCount,WPar+0x200)&&x.has(WeaponTableCount,WPar+0x400)&&x.has(WeaponProjectileTable,WProj)&&x.entries(WeaponTableCount).size()==4
-              &&std::find(x.order.begin(),x.order.end(),"register")<std::find(x.order.begin(),x.order.end(),"list")
-              &&!x.w.get<uint64_t>(WPar+0x200+ParameterEntity)&&x.w.get<uint64_t>(WPar+0x200+0xb8)==WSnd&&x.refs(WSnd)==4&&x.refs(WWEnt)==3
-              &&logged.find("registered with the game's loaded-objects handler (0x29281f0)")!=std::string::npos&&logged.find("weapon parameters 2 -> 4, projectile parameters 0 -> 1")!=std::string::npos);
-        x.restore();CHECK(x.registers==1);                                         // once
-        logged.clear();warriorKeptRead(s,Image,x.state,log());CHECK(logged.find("in the table: registered by the restore; complete")!=std::string::npos&&logged.find("SPAWN warrior realization ready")!=std::string::npos);
-        x.spawn();CHECK(x.requests==1&&x.moves==1);warriorRelease(s,Image,x.api(),x.state,log());
-        x.order.clear();x.drop();CHECK(!x.state.kept&&x.unregisters==1&&!x.has(WeaponTableCount,WPar+0x200)&&!x.has(WeaponTableCount,WPar+0x400)&&!x.has(WeaponProjectileTable,WProj)&&x.has(WeaponTableCount,WPar)&&x.has(WeaponTableCount,WWorld)
-              &&std::find(x.order.begin(),x.order.end(),"unregister")<std::find(x.order.begin(),x.order.end(),"unref")&&x.refs(WPar+0x200)==3&&x.refs(WSnd)==1&&x.refs(WWEnt)==2&&!x.w.get<uint64_t>(WPar+0x200+0xb8));}
-    {   // An entity resource the unload left set is taken out for a parameter registered here and put back at the drop;
-        // warriorrestore entity leaves it (and sets a cleared one).
+        CHECK(x.opens==2&&x.streamed==std::vector<uint64_t>({WWEnt,WEntDef})&&x.lists==1&&!x.has(WeaponTableCount,WPar+0x200)&&!x.has(WeaponTableCount,WPar+0x400)
+              &&logged.find("is NOT registered yet: its entity resource has not streamed yet")!=std::string::npos&&logged.find("waiting for the weapon entity resource stream(s)")!=std::string::npos);
+        x.restore();CHECK(x.opens==2&&!x.has(WeaponTableCount,WPar+0x200));       // still waiting: no second stream, nothing registered
+        logged.clear();warriorKeptRead(s,Image,x.state,log());CHECK(logged.find("stream requested, not loaded")!=std::string::npos);
+        x.spawn();CHECK(!x.requests);
+        x.streamLoad();logged.clear();warriorKeptRead(s,Image,x.state,log());CHECK(logged.find("stream loaded 0x200b0000 (a new object)")!=std::string::npos);
+        x.order.clear();logged.clear();x.restore();
+        CHECK(x.has(WeaponTableCount,WPar+0x200)&&x.has(WeaponTableCount,WPar+0x400)&&x.has(WeaponProjectileTable,WProj)&&x.entries(WeaponTableCount).size()==4
+              &&x.w.get<uint64_t>(WPar+0x200+ParameterEntity)==x.fresh(0)&&x.w.get<uint64_t>(WPar+0x400+ParameterEntity)==x.fresh(1)&&x.refs(x.fresh(0))==2
+              &&x.w.get<uint64_t>(WPar+0x200+0xb8)==WSnd&&x.refs(WWEnt)==3
+              &&logged.find("entity resource (+0x80) set to the streamed 0x200b0000 (a new object)")!=std::string::npos
+              &&logged.find("registered with the game's loaded-objects handler (0x29281f0)")!=std::string::npos);
+        const int registers=x.registers;x.restore();CHECK(x.registers==registers);   // once
+        logged.clear();warriorKeptRead(s,Image,x.state,log());
+        CHECK(logged.find("in the table: registered by the restore; complete; entity resource (+0x80) 0x200b0000 (the streamed object)")!=std::string::npos
+              &&logged.find("weapon entity can be made")!=std::string::npos&&logged.find("(usable as weapon=0xNN): [0x3 0x7 0x9]")!=std::string::npos&&logged.find("SPAWN warrior realization ready")!=std::string::npos);
+        x.spawn();CHECK(x.requests==1&&x.moves==1&&x.actorIds()==std::vector<uint8_t>({7,9}));warriorRelease(s,Image,x.api(),x.state,log());
+        x.order.clear();x.drop();CHECK(!x.state.kept&&x.unregisters==1&&x.closes==2&&!x.has(WeaponTableCount,WPar+0x200)&&!x.has(WeaponTableCount,WPar+0x400)&&!x.has(WeaponProjectileTable,WProj)&&x.has(WeaponTableCount,WPar)&&x.has(WeaponTableCount,WWorld)
+              &&std::find(x.order.begin(),x.order.end(),"unregister")<std::find(x.order.begin(),x.order.end(),"close")&&x.refs(x.fresh(0))==1&&!x.w.get<uint64_t>(WPar+0x200+ParameterEntity)
+              &&x.refs(WPar+0x200)==3&&x.refs(WSnd)==1&&x.refs(WWEnt)==2&&!x.w.get<uint64_t>(WPar+0x200+0xb8));}
+    {   // An entity resource the unload left set is taken out, the streamed object set in its place, and the held one
+        // put back at the drop.
         WarriorWorld x;x.weapons();x.keep();x.replayEnds(true);x.weaponsUnload(false);x.restore();
-        CHECK(x.registers==1&&!x.w.get<uint64_t>(WPar+0x200+ParameterEntity)&&x.refs(WWEnt)==4);x.drop();CHECK(x.w.get<uint64_t>(WPar+0x200+ParameterEntity)==WWEnt&&x.refs(WWEnt)==3);}
-    {WarriorWorld x;x.weapons();x.keep();x.replayEnds(true);x.weaponsUnload();auto s=x.w.sampler();warriorRestore(s,Image,x.state,x.wapi(),log(),true);
-        CHECK(x.registers==1&&x.w.get<uint64_t>(WPar+0x200+ParameterEntity)==WWEnt&&x.refs(WWEnt)==4);x.drop();CHECK(!x.w.get<uint64_t>(WPar+0x200+ParameterEntity)&&x.refs(WWEnt)==2);}
+        CHECK(!x.w.get<uint64_t>(WPar+0x200+ParameterEntity)&&x.refs(WWEnt)==4);x.streamLoad();x.restore();CHECK(x.w.get<uint64_t>(WPar+0x200+ParameterEntity)==x.fresh(0)&&x.has(WeaponTableCount,WPar+0x200));
+        x.drop();CHECK(x.w.get<uint64_t>(WPar+0x200+ParameterEntity)==WWEnt&&x.refs(WWEnt)==3&&x.refs(x.fresh(0))==1&&x.closes==2);}
+    {   // A stream that loads the held object itself, or an object without a model: the first is used, the second is not.
+        WarriorWorld x;x.weapons();x.keep();x.replayEnds(true);x.weaponsUnload();x.restore();x.streamLoad(true);x.restore();
+        CHECK(x.has(WeaponTableCount,WPar+0x200)&&x.w.get<uint64_t>(WPar+0x200+ParameterEntity)==WWEnt);x.spawn();CHECK(x.requests==1);}
+    {WarriorWorld x;x.weapons();x.keep();x.replayEnds(true);x.weaponsUnload();x.restore();x.streamLoad(false,false);logged.clear();x.restore();
+        CHECK(!x.has(WeaponTableCount,WPar+0x200)&&logged.find("is not a counted object with a model")!=std::string::npos);x.spawn();CHECK(!x.requests);}
+    {   // The weapon entity (crash of 2026-11-24): a weapon id whose parameter has no entity resource, a hollow one, or
+        // one the restore registered without the streamed object, is refused before the request.
+        WarriorWorld x;x.w.put<uint64_t>(WPar+0x200+ParameterEntity,0);logged.clear();x.spawn();CHECK(!x.requests&&logged.find("its entity resource (+0x80) is null")!=std::string::npos);}
+    {WarriorWorld x;x.w.put<uint64_t>(WEntDef+EntityModel,0);logged.clear();x.spawn();CHECK(!x.requests&&logged.find("has no model (+0x58)")!=std::string::npos);}
+    {WarriorWorld x;x.w.put<uint32_t>(WEntDef+RefCount,0);x.spawn();CHECK(!x.requests);}
+    {WarriorWorld x;x.configIds({});x.w.put<uint64_t>(WPar+ParameterEntity,0);x.spawn();CHECK(x.requests==1);}   // id 0 is never equipped: no entity needed
+    {WarriorWorld x;x.weapons();x.keep();x.replayEnds(true);x.weaponsUnload();x.restore();x.streamLoad();x.restore();x.w.put(WPar+0x200+ParameterEntity,WWEnt);logged.clear();x.spawn();
+        CHECK(!x.requests&&logged.find("is not the object a stream of the restore has loaded")!=std::string::npos);}
     {   // A registration that does not show in the table is not believed; no request then.
-        WarriorWorld x;x.weapons();x.keep();x.replayEnds(true);x.weaponsUnload();x.registerWorks=false;logged.clear();x.restore();
-        CHECK(x.registers==1&&logged.find("registration not verified")!=std::string::npos&&std::none_of(x.state.kept->weapons.begin(),x.state.kept->weapons.end(),[](const KeptWeapon& k){return k.registered;}));
-        x.spawn();CHECK(!x.requests);x.drop();CHECK(!x.state.kept&&!x.unregisters);}
+        WarriorWorld x;x.weapons();x.keep();x.replayEnds(true);x.weaponsUnload();x.registerWorks=false;x.restore();x.streamLoad();logged.clear();x.restore();
+        CHECK(logged.find("registration not verified")!=std::string::npos&&std::none_of(x.state.kept->weapons.begin(),x.state.kept->weapons.end(),[](const KeptWeapon& k){return k.registered;}));
+        x.spawn();CHECK(!x.requests);x.drop();CHECK(!x.state.kept&&!x.unregisters&&x.closes==2);}
+    {   // The unit's own weapon cannot be made and no weapon was named: the first default world weapon the table holds
+        // complete with a loaded entity resource arms the warrior.
+        WarriorWorld x;x.weapons();typeObject(x.w,WEnemy,0x50005e0,WeaponParameterType);x.w.put<uint8_t>(WEnemy+WeaponParameterId,0x4f);x.w.put(WEnemy+ParameterEntity,WEntDef);
+        x.table(WeaponTableCount,{WPar,WPar+0x200,WPar+0x400,WWorld,WEnemy});x.keep();x.spawn();CHECK(x.requests==1&&x.actorIds()==std::vector<uint8_t>({7,9}));auto s=x.w.sampler();warriorRelease(s,Image,x.api(),x.state,log());
+        x.replayEnds(true);x.weaponsUnload();x.restore();logged.clear();x.spawn();
+        CHECK(x.requests==2&&x.actorIds()==std::vector<uint8_t>({0x4f,0x4f})&&logged.find("a world weapon chosen because the unit's own cannot be made here")!=std::string::npos&&logged.find("(set to a world weapon)")!=std::string::npos);
+        warriorRelease(s,Image,x.api(),x.state,log());x.w.put<uint64_t>(WEnemy+ParameterEntity,0);x.spawn();CHECK(x.requests==2);}   // not one without an entity resource
     {   // A parameter that would be incomplete in the world (its magazine has no parameter there) is not registered.
-        WarriorWorld x;x.weapons();x.keep();x.replayEnds(true);x.weaponsUnload();x.take(WeaponMagazineTable,WMag);logged.clear();x.restore();
+        WarriorWorld x;x.weapons();x.keep();x.replayEnds(true);x.weaponsUnload();x.take(WeaponMagazineTable,WMag);x.restore();x.streamLoad();logged.clear();x.restore();
         CHECK(!x.has(WeaponTableCount,WPar+0x200)&&x.has(WeaponTableCount,WPar+0x400)&&logged.find("is NOT registered: it would be incomplete here: magazine id 0x5 has no magazine parameter")!=std::string::npos);x.spawn();CHECK(!x.requests);}
     {   // Id 0 had a parameter at the keep: the slots past the list ask for it, so it must have one in the world.
-        WarriorWorld x;x.weapons();x.keep();x.replayEnds(true);x.weaponsUnload();x.restore();x.take(WeaponTableCount,WPar);logged.clear();x.spawn();
+        WarriorWorld x;x.weapons();x.keep();x.replayEnds(true);x.weaponsUnload();x.restore();x.streamLoad();x.restore();x.take(WeaponTableCount,WPar);logged.clear();x.spawn();
         CHECK(!x.requests&&logged.find("weapon id 0x0 (asked for in every weapon slot past the list")!=std::string::npos);}
     // weapon=0xNN: every slot of each new actor's list set to a weapon the world table holds, with the same check.
     {WarriorWorld x;x.weapons();logged.clear();x.spawn(cmd("warriorat 1 10 20 30 weapon=0x3"));CHECK(x.requests==1&&x.moves==1&&x.actorIds()==std::vector<uint8_t>({3,3})&&logged.find("(set to the given weapon)")!=std::string::npos);}
