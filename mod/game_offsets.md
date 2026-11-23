@@ -9268,3 +9268,14 @@ what `catcherkeep` / `catcherfar` / `catcherfar_drop` (spawners.h) do instead.
   the territory (1), made its unit (free 1) and the body link came back loaded (a new body object, re-streamed), stable
   20 s later; the drop was clean. `catcherfar` now refuses a whale or titan whose body link is not loaded (unless S 2).
   Whale: its Game Over menu's first option restarted the battle (`Renovation+CancelMission`, then `BossBattle` again).
+- **Live ak4 (2026-11-23): a held titan arena crashed the game at the Game Over / load transition**, at the same place
+  as sf4 (`0x29be135`, a read of 0x48). The stack is a live actor's per-frame update, not the unload itself: the actor
+  manager's update (`0x22fc0ff`/`0x22fc10f`, unit `vt[+0x88]`/`[+0x90]`) -> the catcher unit's (`0x2a8634c`) ->
+  `0x22f6e90(actor)` (`actor->vt[+0x100]` while `actor+0x20` is set) -> the actor's message to its entity (`0x2a253d1`,
+  message type `0x3cfbcd0`) -> the catcher component's handler `0x2a54210`, which takes the actor by id
+  (`0x22fa980`), stores `actor+0xf0` at `component+0xdc0` and sends `MsgDsNotify` 0x503d5593 with it at `+0x18`
+  (`0x2a542c2`) -> the titan damage component's `0x2a301f0` -> `0x29be0f0(actor+0xf0)`, null. So the titan actor
+  still updates while its parameter resource (`actor+0xf0`, set from the spawn data and the unit resource) is gone; the
+  hold keeps the scene's objects, not that resource, and may delay the actor's release past its data's unload. What
+  would make it safe (not built): the boss actor released (as the catcher unit's teardown does) before the arena's data
+  goes, or `actor+0xf0`'s resource held as well. `arenakeep` refuses a whale or titan arena unless `arenakeep 1`.
