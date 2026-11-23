@@ -659,7 +659,7 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
         const auto here=where(s);
         auto apart=[](const std::array<double,3>& a,const std::array<double,3>& b){double d=0;for(int i=0;i<3;++i)d+=(a[i]-b[i])*(a[i]-b[i]);return std::sqrt(d);};
         bc::Signal out=k;out.player=s.id;
-    // Jobs (../docs/jobs-design.md, "Interfaces as built"): their own rate; JobJoin to the players near who are shown the
+    // Jobs (../docs/reference/features/jobs.md, "Interfaces as built"): their own rate; JobJoin to the players near who are shown the
     // sender; JobEvent and JobLeave to them and to every member of the same convoy and job wherever he is. Never across
     // a link.
     if(bc::jobKind(k.kind)){

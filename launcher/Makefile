@@ -38,7 +38,8 @@ build/saves-test: saves_test.cpp saves_vectors.h $(SRC) $(HEADERS) | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror saves_test.cpp $(SRC) -o $@
 build/testsaves-test: testsaves_test.cpp saves_vectors.h $(SRC) $(HEADERS) | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror testsaves_test.cpp $(SRC) -o $@
-# The Challenges tab without its window (challenges.h, ../docs/ROUTES.md "The launcher"), with the mod's route core.
+# The Challenges tab without its window (challenges.h, ../docs/reference/features/route-challenges.md "Launcher
+# integration"), with the mod's route core.
 CHALLENGE_SRC = challenges.cpp ../mod/route.cpp
 build/challenges-test: challenges_test.cpp challenges.h $(CHALLENGE_SRC) ../mod/route.h $(SRC) $(HEADERS) | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror challenges_test.cpp $(CHALLENGE_SRC) $(SRC) ../world/signatures.cpp -o $@

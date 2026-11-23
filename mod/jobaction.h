@@ -1,5 +1,5 @@
 #pragma once
-// Job actions to command lines (docs/jobs-design.md, "Actions through the one command path"): a job names action kinds,
+// Job actions to command lines (docs/reference/features/jobs.md, "Actions through the one command path"): a job names action kinds,
 // never command lines, so a job from a stranger cannot run `loadsave` or `voidout`. Each kind maps to one line of the
 // mod's own handlers (the lines the debug menu posts, commands.h) with its numbers checked against the menu's bounds, and
 // is posted only when its gates pass: the tier the server allows, save-writing actions, the fallback switch, the handler

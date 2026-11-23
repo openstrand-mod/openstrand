@@ -1,0 +1,49 @@
+# Strandbox
+
+Strandbox, the in-game job editor: how it is opened, its pages and keys, and what it saves, copies, dry-runs and
+publishes. For contributors and testers (engineering reference). The job format and the editor's interfaces are in
+[jobs.md](jobs.md#strandbox-as-built); the config keys `strandbox` and `strandbox_key` in
+[configuration.md](../configuration.md#jobs-and-strandbox).
+
+Strandbox makes and edits a job in the game (config `strandbox`: off by default; on in test mode when `jobs` is on).
+The draft is one job document: every edit changes it and checks it again with the job parser, so what is saved,
+copied, dry-run or published is what the runner and the server read (`mod/jobeditor.h`, pure). Every edit is one line
+for `puppet.job`, `edit VERB ARGS` ([the edit lines](jobs.md#strandbox-as-built)); the telop's rows post those lines
+through the command path and a test driver writes the same ones.
+
+## Using it
+
+- **Open:** **F7**, category **Strandbox (job editor)**: a new job where the porter stands, the last draft, or a
+  `DSJ1-` string from the clipboard; also `strandbox_key` (a virtual-key code, 0 by default). With a draft open, **F7**
+  (or the key) shows and hides the editor instead of the debug menu. **Close Strandbox** on the Job page gives **F7**
+  back.
+- **Pages:** Job (name, description, modes, team size, open a saved draft or a server job, fork, undo, close), Line
+  (record, stop, undo the last 50 m, clear; corridor width, must follow, grace, finish radius), Points (start,
+  checkpoints, move, reorder, delete), Areas (circles), Traps (a catcher boss trap or a MULE trap here or at a
+  checkpoint, fired on entering or leaving an area, a checkpoint, after N s, down or caught; BT traps and whale, titan,
+  Higgs and Cliff listed as not available), Triggers (a message, timefall), Rules (no vehicles, time limit, cases, no
+  death, never down, not caught, no fast travel: off, warn, fail or penalty; the unreadable ones listed with why), Dry
+  run, Share (save, publish, copy).
+- **Keys:** as the debug menu: arrows or the D-pad, **Enter** (A), **Esc** (B); text rows take typed characters. While
+  a draft is open, **K** records its line instead of a route challenge, and its places (start, finish, checkpoints,
+  areas, traps, the nearest 16) are HUD markers.
+- **What it shows:** the page, the draft's summary (modes, team, counts, line length, action tier), its problems
+  ("! trigger t1: area a1 does not exist") and the last edits.
+
+## Saving, sharing and the dry run
+
+- **Files:** save writes `jobs\draft-NAME.dsjob.json` beside the config (so `puppet.job load draft-NAME` runs it);
+  copy puts the `DSJ1-` string on the clipboard, in `jobs\draft-NAME.dsj1.txt` and in the log (`STRANDBOX copied`).
+- **Dry run:** the draft alone (team 1) in the runner, traps included, started with a 5 s countdown once the porter is
+  at its start; the editor comes back 3 s after it ends with the result. The draft can be saved, copied and published
+  while its dry run runs. In test mode **Go to the start** teleports there.
+- **Publish:** needs `job_token` (with publishing) and `online_server`; the server's id is kept, so publishing again
+  makes a new version. A job opened from someone else's id is published after **fork**.
+
+## Status and tests
+
+`mod_status` has `strandbox` (shown, page, level, counts, valid, errors, digest, dry run, the last edits). Tests:
+`make -C mod jobeditor-test` (four mutants), `mod/test_strandbox_world.py` (the fake world through `coop-world`:
+opened from the debug menu, a line walked, checkpoints, an area with a message, a MULE trap, save, copy, dry run to the
+finish, publish; off without `strandbox`, with a mutant build), the config's default in `mod/unit.cpp` (mutant
+`CONFIG_STRANDBOX_DEFAULT_ON`).

@@ -66,7 +66,7 @@
 //                                catcherkept reads them (still the same objects? the body link loaded?).
 //   arenarestore                 lab: a kept territory with its held arena scene listed again (scene record = the held
 //                                scene, no stand-in), its unit made; arenadrop unlists it and gives everything back.
-// Job actions (docs/jobs-design.md) route to these: boss_trap with boss catcher -> catcherat (catcherat_move when the
+// Job actions (docs/reference/features/jobs.md) route to these: boss_trap with boss catcher -> catcherat (catcherat_move when the
 // place is in no loaded territory), its cleanup -> catcherat_end 1; spawn_mules / a MULE trap -> mulereinforce N X Y Z,
 // cleanup -> mulerelease. As built (jobaction.h): a catcher boss trap -> catcherat only (the refusal is the trap's
 // message), cleanup catcherat_end 101; mule_trap -> mulereinforce N X Y Z, cleanup mulerelease 0. Not wired into the jobs

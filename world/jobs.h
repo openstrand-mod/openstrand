@@ -1,5 +1,5 @@
 #pragma once
-// Jobs on this server (../docs/jobs-design.md "The server", "Interfaces as built"): every published version kept as its
+// Jobs on this server (../docs/reference/features/jobs.md "The server", "Interfaces as built"): every published version kept as its
 // canonical document, boards by rules digest, the job token, runs with their events and track, and the referee (the
 // track replayed by the mod's own Runner, the server's clock, the relay's places of the runner under identity keys).
 // The document, its digest, the paste string and the track are the shared pure core ../mod/jobs.* (job_document.cpp

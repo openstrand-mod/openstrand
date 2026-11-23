@@ -1,0 +1,56 @@
+# Troubleshooting and bug reports
+
+How to mark a bug in the game, export a diagnostics bundle and inspect its contents. For players and testers. Known
+issues for the current alpha are listed in [README.md](../../README.md#known-issues) and
+[Testing OpenStrand](testers.md); engineering details of the exporter and reader are in
+[Installer and diagnostics exporter](../reference/installer.md#diagnostics-exporter) and
+[Release packaging and tools](../reference/release.md#diagnostics-reader).
+
+## Mark a problem and export diagnostics
+
+1. Press **F2** in the game when a problem happens. This writes a numbered `BUGMARK` line into your log, saves the
+   previous 60 s in a flight file, and (in group play) sends the same mark number to nearby players and the server log.
+   One press every 2 s counts, up to 30 per hour.
+2. In the launcher, open **About**, **Send diagnostics** (or run `deathstranding-coop.exe --diagnostics-zip`).
+3. Wait for the zip to finish (if it takes longer than 2 minutes, the launcher reports that it is still working; check
+   your Desktop once it completes). The launcher saves `Desktop\DeathStrandingCoop-diagnostics-<UTC>.zip` and selects
+   it in Explorer. Nothing is uploaded automatically.
+4. Review the zip if you wish, then attach it to a report using the
+   [bug form](https://github.com/TommoDotCommo/death-stranding-coop/issues/new/choose), stating what you did, what you
+   expected and what happened.
+
+### What the diagnostics zip contains
+
+- The plain-text diagnostics report, masked `launcher.ini` and `mod.json`, recent mod/proxy/presence/crash logs (up to
+  60 MB of input logs and dumps, newest first), `system.txt`, `network.txt`, a hashed listing of mod files in the game
+  folder, and `manifest.json` (hashes and pre-redaction log integrity checks).
+- **Never included:** game files, saves, your `player.key` or `world.json`.
+- **Redacted before zipping:** Windows user and computer names, profile paths, IPv4 addresses (replaced with stable
+  `ip-N` tokens), MAC addresses, Steam IDs, email addresses, invite codes and secrets. Crash minidumps have matching
+  strings masked in place, but may still contain other process memory; share crash dumps only with people you trust.
+
+## Inspecting diagnostics zips
+
+Contributors and server hosts can inspect one or more diagnostics zips without extracting them using
+`tools/diag_report.py` (Python 3):
+
+```sh
+python3 tools/diag_report.py host.zip guest.zip --timeline merged.txt --align
+python3 tools/diag_report.py player.zip --map matching.map --dll matching.dll --module avrt.dll
+python3 tools/diag_report.py logs --raw --json
+```
+
+- Verifies every `manifest.json` hash and reports pre-redaction log chain integrity.
+- Merges timestamped logs from multiple players into one timeline; `--align` aligns timelines using unique shared
+  **F2** `BUGMARK` numbers.
+- Summarises crash exception codes, module offsets, flight files and minidump stacks (with optional matching linker map
+  and DLL symbols).
+- Exit codes: `0` clean, `1` manifest, chain or collection problem, `2` unreadable or malformed input.
+
+Full reader options and limits are in [Release packaging and tools](../reference/release.md#diagnostics-reader).
+
+## Other programs in the game
+
+Overlays, capture tools and antivirus software that inject DLLs into `ds.exe` are recorded in the proxy's audit log
+and held to OpenStrand's file and network limits. They no longer close the game, though an overlay
+may not work fully. If the game misbehaves with one running, test without it and mention it in your bug report.

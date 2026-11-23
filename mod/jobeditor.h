@@ -1,5 +1,5 @@
 #pragma once
-// Strandbox, the job editor in the game (docs/jobs-design.md, "The editor in the game"; config `strandbox`). The draft
+// Strandbox, the job editor in the game (docs/reference/features/jobs.md, "The editor in the game"; config `strandbox`). The draft
 // is one job document (jobs.h): every edit changes that document and checks it again with the format's own parser, so
 // what the editor saves, copies, dry-runs or publishes is exactly what the runner and the server read.
 //

@@ -1,4 +1,4 @@
-"""Jobs in the fake world through the real server (docs/jobs-design.md, phase 1): four copies of the real mod (fake.so)
+"""Jobs in the fake world through the real server (docs/reference/features/jobs.md, phase 1): four copies of the real mod (fake.so)
 in group play with `jobs` and the real coop-world relay.
 
 - A convoy (co-op) job, by "any", team of at least 2: Ann and Bob load it (Ann through puppet.job from a file, Bob from a

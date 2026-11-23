@@ -682,7 +682,7 @@ static void raceRelay(){
     auto raw=signalRaw(1,bc::SignalKind::RaceStart,1,0,{0,0,0});raw[16]=113;bc::Message m;CHECK(bc::parse(raw.data(),raw.size(),m)==bc::Error::Range);
 }
 
-// Jobs (../docs/jobs-design.md, "Interfaces as built"): Ann's JobEvent for convoy 77 reaches Bob (near, shown her) and Di
+// Jobs (../docs/reference/features/jobs.md, "Interfaces as built"): Ann's JobEvent for convoy 77 reaches Bob (near, shown her) and Di
 // (3 km away, his last JobEvent named convoy 77 of the same job), not Cy (near, not shown her) nor Ed (far, another
 // convoy); her JobJoin reaches Bob only. After Di's JobLeave her events stop reaching him. Job signals have their own
 // rate: a second one within JobEveryMs is refused, a ping beside it is not.

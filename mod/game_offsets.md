@@ -1,17 +1,149 @@
-# Game structure discovery: static evidence for build 13300582
+# Game structure discovery: build 13300582
 
-Only the private copy of the Director's Cut executable was inspected, read-only.
-Its size is 86,479,872 bytes and its SHA-256 is
-`9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`.
-No game or install program was run, no live memory was read, and no game file was
-modified. Everything below is static evidence, not live compatibility. All object
-semantics remain **hypotheses** until the stated live observation passes.
+The research record for DEATH STRANDING DIRECTOR'S CUT (PC, Steam build 13300582): the addresses, object layouts and
+game functions the mod uses, with the evidence for each. For contributors and as engineering reference. About 240
+source comments cite this file by section title, so a title changes only together with the comments that cite it.
+The repository contains no game files.
+
+- [How to read this record](#how-to-read-this-record)
+- [Contents](#contents)
+
+## How to read this record
+
+The pinned executable's size is 86,479,872 bytes and its SHA-256 is
+`9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`. The first pass (the sections under "Method and
+the first pass" in [Contents](#contents), except [The local player's pose, decoded live](#the-local-players-pose-decoded-live))
+inspected only the private copy of the Director's Cut executable, read-only: no game or install program was run, no
+live memory was read, and no game file was modified. That pass is static evidence, not live compatibility; its object
+semantics are **hypotheses** until the stated live observation passes. Later sections add live evidence from
+disposable copies of the game, as each section's evidence line says.
 
 RVA means relative virtual address from image base `0x140000000`. RVAs identify
 this pinned build's evidence; they are not a patch-independent runtime API. A
 future adapter must resolve reviewed signatures, validate every pointer and object
 lifetime on a proven game thread, and fail closed on a changed hash, absent or
 ambiguous signature, invalid target or implausible value.
+
+Markers:
+
+| Marker | Meaning |
+|---|---|
+| **Evidence:** (under a heading) | How and when the section's facts were obtained: static (read from the executable), live (read or called in a running game), or both |
+| static, read-only, nothing called | Read from the executable or from memory without calling any game function |
+| confirmed live, verified live, Live (date) | That fact was observed in a running game; it overrides the section's static evidence |
+| **UNVERIFIED** | An inference not yet confirmed; do not build on it without the check the text names |
+| Unknown | Not determined; nothing is assumed |
+
+A fact without its own marker carries the evidence of its section. The dated record of runs and checks behind this
+file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
+
+## Contents
+
+- Method and the first pass
+  - [PE and name-reference method](#pe-and-name-reference-method)
+  - [Patch-oriented signature tool](#patch-oriented-signature-tool)
+  - [Object-layout hypotheses and exact live validation](#object-layout-hypotheses-and-exact-live-validation)
+  - [The local player's pose, decoded live](#the-local-players-pose-decoded-live)
+  - [Unknowns and required next evidence](#unknowns-and-required-next-evidence)
+- Bodies, animation and the partner
+  - [Puppet leads: script-binding exports](#puppet-leads-script-binding-exports)
+  - [The resident Sam double: DSPlayerAKukanEntity](#the-resident-sam-double-dsplayerakukanentity)
+  - [Outfit](#outfit)
+  - [Gear on the partner body](#gear-on-the-partner-body)
+  - [The partner's own body: the engine's spawn path, read from RTTI](#the-partners-own-body-the-engines-spawn-path-read-from-rtti)
+  - [The game's death and drag poses on the body](#the-games-death-and-drag-poses-on-the-body)
+  - [Mirroring the porter's animation controls](#mirroring-the-porters-animation-controls)
+  - [Culling job and a drawable that left the tree](#culling-job-and-a-drawable-that-left-the-tree)
+  - [Deferred rep calls: what "the creation callback with no function" is](#deferred-rep-calls-what-the-creation-callback-with-no-function-is)
+  - [Creation callback with no function](#creation-callback-with-no-function)
+  - [The partner's own body, live](#the-partners-own-body-live)
+  - [Dressing the own body: the engine's model swap](#dressing-the-own-body-the-engines-model-swap)
+  - [Who dresses the resident double: the porter's streaming control](#who-dresses-the-resident-double-the-porters-streaming-control)
+  - [Likes for the partner](#likes-for-the-partner)
+  - [A name label over the partner](#a-name-label-over-the-partner)
+  - [Death, BTs and voidouts for the partner](#death-bts-and-voidouts-for-the-partner)
+  - [Shout, scan and vitals for the partner](#shout-scan-and-vitals-for-the-partner)
+  - [Many bodies of the player's kind in one game](#many-bodies-of-the-players-kind-in-one-game)
+  - [Other players' death animation and Photo Mode](#other-players-death-animation-and-photo-mode)
+- Cargo
+  - [Cargo](#cargo)
+  - [Carried cargo: where the game puts each case](#carried-cargo-where-the-game-puts-each-case)
+  - [Carried cargo mesh realization and native slot insertion](#carried-cargo-mesh-realization-and-native-slot-insertion)
+  - [Visual-only cargo stack on the partner body](#visual-only-cargo-stack-on-the-partner-body)
+  - [Per-item case models for the partner's cargo](#per-item-case-models-for-the-partners-cargo)
+  - [Handing equipment over](#handing-equipment-over)
+- Structures, roads and paths
+  - [Structures](#structures)
+  - [Structure levels](#structure-levels)
+  - [Roads: auto-pavers](#roads-auto-pavers)
+  - [Free build: the rules on where a structure may stand](#free-build-the-rules-on-where-a-structure-may-stand)
+  - [Keeping structures out of the world](#keeping-structures-out-of-the-world)
+  - [Materials and repairs of a structure](#materials-and-repairs-of-a-structure)
+  - [Footpaths: the roads porters walk](#footpaths-the-roads-porters-walk)
+  - [Builder names and likes on live-built copies](#builder-names-and-likes-on-live-built-copies)
+  - [Ziplines: how the game links them](#ziplines-how-the-game-links-them)
+- Vehicles and riding
+  - [Floating carriers](#floating-carriers)
+  - [Wheels: how the game poses them, and the partner's display vehicle](#wheels-how-the-game-poses-them-and-the-partners-display-vehicle)
+  - [Riding along](#riding-along)
+  - [Carrying another player](#carrying-another-player)
+  - [A seated rider and solid vehicles](#a-seated-rider-and-solid-vehicles)
+  - [Vehicles](#vehicles)
+  - [Vehicles: creation, resources and transform playback](#vehicles-creation-resources-and-transform-playback)
+  - [Vehicle attachment and riding animation](#vehicle-attachment-and-riding-animation)
+  - [Vehicle animation entry: native pulses, tags and Morpheme APIs](#vehicle-animation-entry-native-pulses-tags-and-morpheme-apis)
+  - [Partner vehicle appearance, collision and wheels](#partner-vehicle-appearance-collision-and-wheels)
+  - [Display vehicle wheels: spin and steering](#display-vehicle-wheels-spin-and-steering)
+  - [Vehicles left by other players: the game's online-vehicle request](#vehicles-left-by-other-players-the-games-online-vehicle-request)
+- Enemies, BTs and bosses
+  - [Enemies: the game actor manager](#enemies-the-game-actor-manager)
+  - [BTs: what destroys a gazer, and the catcher command](#bts-what-destroys-a-gazer-and-the-catcher-command)
+  - [Real captures and the end-of-fight message](#real-captures-and-the-end-of-fight-message)
+  - [Voidout craters](#voidout-craters)
+  - [Catcher life](#catcher-life)
+  - [BTs: the gazer and catcher managers](#bts-the-gazer-and-catcher-managers)
+  - [Boss replays](#boss-replays)
+  - [Blood for a downed or caught player](#blood-for-a-downed-or-caught-player)
+  - [Story bosses in group play](#story-bosses-in-group-play)
+  - [A story BT boss on demand](#a-story-bt-boss-on-demand)
+  - [Open-world spawners: the calls the lab commands make](#open-world-spawners-the-calls-the-lab-commands-make-static-2026-11-23-unverified-live)
+    - [Catcher fights anywhere](#catcher-fights-anywhere-spawn-points-keeping-a-territory-listing-it-again-static-2026-11-23-unverified-live)
+  - [Assisting the BT struggle](#assisting-the-bt-struggle)
+- Orders, saves, story and weather
+  - [Orders: the mission system](#orders-the-mission-system)
+  - [Save sections: the game's own serialization over a memory buffer](#save-sections-the-games-own-serialization-over-a-memory-buffer)
+  - [Story progress and join-at-host research](#story-progress-and-join-at-host-research)
+  - [Time of day and weather](#time-of-day-and-weather)
+  - [Weather replication follow-up](#weather-replication-follow-up)
+  - [Saving and loading on request](#saving-and-loading-on-request)
+  - [Story orders: what a mission request does for a main order](#story-orders-what-a-mission-request-does-for-a-main-order)
+  - [Delivery rewards: likes, porter grade and facility connection levels](#delivery-rewards-likes-porter-grade-and-facility-connection-levels)
+  - [Deliveries made together](#deliveries-made-together)
+  - [Delivery board metadata](#delivery-board-metadata)
+- Screens, HUD, map and input
+  - [Map markers](#map-markers)
+  - [Finding the marker HUD and a custom label](#finding-the-marker-hud-and-a-custom-label)
+  - [Info log: the message feed, and a custom line in it](#info-log-the-message-feed-and-a-custom-line-in-it)
+  - [Which screen is up: state flags and the open menu page](#which-screen-is-up-state-flags-and-the-open-menu-page)
+  - [Test mode: material crates and the vehicle battery](#test-mode-material-crates-and-the-vehicle-battery)
+  - [Debug action adapters](#debug-action-adapters-2026-11-23-unverified-composite-actions)
+  - [Icons on the device map](#icons-on-the-device-map)
+  - [Map markers shared: another player's pin on this map](#map-markers-shared-another-players-pin-on-this-map)
+  - [HUD markers: the icon a slot shows, and names over far players](#hud-markers-the-icon-a-slot-shows-and-names-over-far-players)
+  - [Common telop: a caption of any text](#common-telop-a-caption-of-any-text)
+  - [Common dialogue: text and up to three buttons](#common-dialogue-text-and-up-to-three-buttons)
+  - [Gestures](#gestures)
+  - [Odradek scan](#odradek-scan)
+  - [Watching another player](#watching-another-player)
+  - [Player colour rendering limits](#player-colour-rendering-limits)
+  - [Markers on a player who is down or caught](#markers-on-a-player-who-is-down-or-caught)
+  - [Where the player looks](#where-the-player-looks)
+  - [Spectating another player: camera target and transform write](#spectating-another-player-camera-target-and-transform-write)
+- The online layer and the players' own server
+  - [Other projects checked against this build, and a private-server trial](#other-projects-checked-against-this-build-and-a-private-server-trial)
+  - [Sign-in and the online protocol](#sign-in-and-the-online-protocol)
+  - [Strand contracts](#strand-contracts)
+  - [Rankings: the Director's Cut leaderboards](#rankings-the-directors-cut-leaderboards)
 
 ## PE and name-reference method
 
@@ -116,22 +248,129 @@ call or dereference is authorized by this table. Live work must first establish
 the isolated runtime, safe game-thread hook, type/lifetime checks and read-only
 observation.
 
-| ID | Static observation and semantic hypothesis | Confidence | Exact live observation that confirms or refutes it |
-|---|---|---|---|
-| H1 | Both local-player implementations use manager global `0x7bc7568`; `DSPlayerEntity` performs a type lookup. **Hypothesis:** this is the local-player manager path. | High for the shared path; medium for lifetime/local semantics. | On the proven game thread, resolve both signatures independently and compare the manager in menu, gameplay, death and reload. Confirm only if both agree, gameplay yields a valid typed local object, and stale objects are rejected after transitions. Refute if they diverge, gameplay returns null/stale data, or the selected object follows a remote/NPC. |
-| H2 | `Player_ExportedGetEntity` at `0x2361b80` returns pointer `Player+0x70`, or null for null Player; the DS wrapper also returns object `+0x70`. **Hypothesis:** this is the entity used for presence. | High for offset; medium for entity meaning. | Follow the validated local Player and compare `+0x70` with the DS getter result. While using only local input, evaluate the position lead on that entity. Confirm if both pointers agree and only the controlled character moves; refute on disagreement, unrelated motion or stale reuse after reload. |
-| H3 | `Player_ExportedIsLocalHuman` requires byte `Player+0x78 != 0` and `+0x79 == 0`; the manager filter reads the same bytes. **Hypothesis:** these are local/human selection flags. | High for predicate; medium for flag meanings. | Record both bytes for the controlled human, another human/NPC and a remote player when available, including vehicle mounting. Confirm if the predicate selects exactly the local human in every case; refute if local becomes false or any non-local passes. Do not infer bit meanings beyond the observed predicate. |
-| H4 | `Entity_ExportedGetPosition` at `0x2362af0` locks through entity `+0x288`, then copies 16 bytes from `+0xc8` and 8 from `+0xd8` (24 total). **Hypothesis:** position storage; scalar layout, units and axes are unknown. | High for widths/offsets; low for numeric interpretation. | With a validated entity, sample all 24 bytes while stationary and after a measured 10 m walk, a jump and a teleport. Confirm a position interpretation only if values stay finite, are stable while stationary, change with the controlled entity, and one consistent scalar decoding gives the measured displacement/scale. Test float64 and packed alternatives rather than assuming three doubles. Refute on NaN/Inf during valid play, unrelated motion or inconsistent scale. |
-| H5 | `Entity_ExportedGetWorldTransform` wrapper `0x2362c30` reaches helper `0x234c210`, which returns 60 bytes from `+0xc8..+0xdf`, `+0xe0..+0xff`, and dword `+0x100`. **Hypothesis:** position plus orientation and a final region/flags word. | High for returned layout; low for final-word meaning. | Compare all 60 bytes with H4 and H6 during walking, rotation, teleport and a region boundary. Confirm transform semantics if position agrees, the middle values form a consistent orientation, and the final word changes only with a reproducible state/region transition. Otherwise reject the region/flags interpretation. |
-| H6 | WorldNode position getter `0x1e0d260` copies 24 bytes at `+0x20`; transform getter `0x1e0d2c0` copies `+0x20..+0x5b`. Orientation helper `0x1e04e30` reads nine float32 values at `+0x38,+0x3c,+0x40,+0x44,+0x48,+0x4c,+0x50,+0x54,+0x58` and expands them into a 64-byte 4x4 matrix. **Hypothesis:** 3x3 orientation plus position. | High for widths/offsets; medium for matrix orientation. | On a validated WorldNode, yaw exactly 90 degrees, then pitch/roll and translate without rotating. Confirm if the nine values remain finite and orthonormal within measured tolerance, rotation changes only the 3x3 portion, and translation agrees with H4/H5. Determine row/column order and axes from the 90-degree cases; refute orthonormal rotation if those invariants fail. |
-| H7 | Entity velocity implementation `0x234c180` returns 16 bytes through object `+0xb0`, virtual slot `+0xc8`; fallback uses `+0xb8` and virtual slot `+0x130`. Angular wrapper `0x23628b0` uses `+0xb0`, slot `+0xd8`, also returning 16 bytes. **Hypothesis:** linear/angular velocity vectors, possibly with padding. | High for call paths; medium for vector semantics. | After H4 establishes units and axes, sample position and both 16-byte results at a fixed game-thread cadence while stationary, walking and driving. Confirm linear velocity only if it is near zero at rest and matches finite differences of position within measured timing error; confirm angular velocity by a controlled 90-degree turn. Identify any padding by invariance. Refute on inconsistent scale, axes or unrelated changes. |
-| H8 | `HumanoidController_ExportedGetMove` at `0x350fd60` reads float32 `+0x14c` and `+0x150`. **Hypothesis:** two local move/input components, not world velocity. | High for float loads; low-medium for normalization/meaning. | Record both values with neutral input, full deflection in four directions, walking and sprinting. Confirm a normalized move vector if neutral is zero, full deflection stays within [-1,1], directions are repeatable and magnitude responds to input rather than world speed. Any sustained out-of-range or speed-proportional result refutes normalization; H7, not this field, must establish world velocity. |
-| H9 | `AnimationManager_ExportedGetFloatAnimationVariable` at `0x2396fe0` uses manager pointer `+0x58`, record stride 24, and float32 record `+0x20`. No bounds check is visible for caller index EDX. **Hypothesis:** animation-variable records. | High for addressing; low for safe indices/lifetime. | First recover the valid manager and index through the export's own caller/metadata. Then read a known variable through the normal path during idle, walk and ragdoll. Confirm only if the value stays finite and follows that named variable; refute if it is unrelated or index lifetime changes. Never probe arbitrary indices: a crash or out-of-bounds read is not validation. |
-| H10 | `VehicleEntity_sExportedIsDriving` implementation `0x2fa7450` uses dword `+0x4cc`, dword `+0x63c`, pointer `+0x528`, type checks and a mode argument. **Hypothesis:** driving is a composite state, not one boolean. | High for composite predicate; medium for field meanings. | Capture all three fields and both mode results on foot, entering, seated stationary, moving and exiting. Confirm the export if its output matches actual driving in every state and mode; use the export rather than guessing a flag. Any mismatch refutes the field interpretation. A single field changing is insufficient confirmation. |
-| H11 | Baggage body `0x26e8652` reads global `0x7be79b0`, gates on global-object dword `+0x14 <= 2`, then follows player(?) `+0x54d0`, pointer `+0x50`; later records compare dword `+0xc8` with a requested ID. **Hypothesis:** cargo/baggage lookup state. | High for accessed offsets; low-medium for owner and ID semantics. | With validated objects, observe adding, removing and rearranging one known cargo item. Confirm only if the relevant record appears/disappears with that item and `+0xc8` consistently equals its independently observed ID; refute on unrelated records or unstable IDs. Establish all pointer lifetimes before dereferencing. |
-| H12 | BB affection path reaches `0x27a2f10`: return dword `+0x7844`, except byte `+0x7851 != 0` forces zero. **Hypothesis:** BB affection value plus suppression/reset state. | High for returned predicate; medium for affection semantics. | During validated BB gameplay, record both fields through soothing, crying and any affection gain/loss. Confirm if the dword tracks the independently displayed affection and the byte explains forced-zero intervals; refute if displayed affection moves without this value or suppression disagrees. Range and maximum remain unknown until measured. |
-| H13 | Save-dialog getter `0x3634fe0` reads manager `+0x328` count and `+0x330` pointer array; an entry with dword `+0xc` in 6..15 yields true. **Hypothesis:** save-data loading/request state only. | High for predicate and narrow scope. | Trigger menu save, save completion, load and an unrelated level/streaming transition. Confirm the narrow predicate if it becomes true only for matching save-dialog operations and entry states match 6..15. If ordinary world loading never changes it, reject it as a general loading gate rather than treating that as failure of the narrow predicate. |
-| H14 | Cutscene-sound getter `0x2dd37e0` reads global `0x7ae8700` and calls another function when non-null. **Hypothesis:** cutscene audio state, not visual cutscene state. | High for audio-specific call path; low for visual gating. | Compare it during gameplay, an audible cutscene, a muted cutscene and cutscene exit. Confirm only that it tracks the observed audio condition. If muted/visual states diverge, refute visual-cutscene use. Presence suppression needs a separate visual/loading observation. |
+- H1
+  - Observation: Both local-player implementations use manager global `0x7bc7568`;
+    `DSPlayerEntity` performs a type lookup. **Hypothesis:** this is the local-player manager path.
+  - Confidence: High for the shared path; medium for lifetime/local semantics.
+  - Live test: On the proven game thread, resolve both signatures independently
+    and compare the manager in menu, gameplay, death and reload. Confirm only if both agree, gameplay yields a valid
+    typed local object, and stale objects are rejected after transitions. Refute if they diverge, gameplay returns
+    null/stale data, or the selected object follows a remote/NPC.
+- H2
+  - Observation: `Player_ExportedGetEntity` at `0x2361b80` returns pointer `Player+0x70`,
+    or null for null Player; the DS wrapper also returns object `+0x70`. **Hypothesis:** this is the entity used for
+    presence.
+  - Confidence: High for offset; medium for entity meaning.
+  - Live test: Follow the validated local Player and compare `+0x70` with the
+    DS getter result. While using only local input, evaluate the position lead on that entity. Confirm if both pointers
+    agree and only the controlled character moves; refute on disagreement, unrelated motion or stale reuse after reload.
+- H3
+  - Observation: `Player_ExportedIsLocalHuman` requires byte `Player+0x78 != 0` and
+    `+0x79 == 0`; the manager filter reads the same bytes. **Hypothesis:** these are local/human selection flags.
+  - Confidence: High for predicate; medium for flag meanings.
+  - Live test: Record both bytes for the controlled human, another human/NPC
+    and a remote player when available, including vehicle mounting. Confirm if the predicate selects exactly the local
+    human in every case; refute if local becomes false or any non-local passes. Do not infer bit meanings beyond the
+    observed predicate.
+- H4
+  - Observation: `Entity_ExportedGetPosition` at `0x2362af0` locks through entity
+    `+0x288`, then copies 16 bytes from `+0xc8` and 8 from `+0xd8` (24 total). **Hypothesis:** position storage; scalar
+    layout, units and axes are unknown.
+  - Confidence: High for widths/offsets; low for numeric interpretation.
+  - Live test: With a validated entity, sample all 24 bytes while stationary
+    and after a measured 10 m walk, a jump and a teleport. Confirm a position interpretation only if values stay finite,
+    are stable while stationary, change with the controlled entity, and one consistent scalar decoding gives the
+    measured displacement/scale. Test float64 and packed alternatives rather than assuming three doubles. Refute on
+    NaN/Inf during valid play, unrelated motion or inconsistent scale.
+- H5
+  - Observation: `Entity_ExportedGetWorldTransform` wrapper `0x2362c30` reaches helper
+    `0x234c210`, which returns 60 bytes from `+0xc8..+0xdf`, `+0xe0..+0xff`, and dword `+0x100`. **Hypothesis:**
+    position plus orientation and a final region/flags word.
+  - Confidence: High for returned layout; low for final-word meaning.
+  - Live test: Compare all 60 bytes with H4 and H6 during walking, rotation,
+    teleport and a region boundary. Confirm transform semantics if position agrees, the middle values form a consistent
+    orientation, and the final word changes only with a reproducible state/region transition. Otherwise reject the
+    region/flags interpretation.
+- H6
+  - Observation: WorldNode position getter `0x1e0d260` copies 24 bytes at `+0x20`;
+    transform getter `0x1e0d2c0` copies `+0x20..+0x5b`. Orientation helper `0x1e04e30` reads nine float32 values at
+    `+0x38,+0x3c,+0x40,+0x44,+0x48,+0x4c,+0x50,+0x54,+0x58` and expands them into a 64-byte 4x4 matrix. **Hypothesis:**
+    3x3 orientation plus position.
+  - Confidence: High for widths/offsets; medium for matrix orientation.
+  - Live test: On a validated WorldNode, yaw exactly 90 degrees, then
+    pitch/roll and translate without rotating. Confirm if the nine values remain finite and orthonormal within measured
+    tolerance, rotation changes only the 3x3 portion, and translation agrees with H4/H5. Determine row/column order and
+    axes from the 90-degree cases; refute orthonormal rotation if those invariants fail.
+- H7
+  - Observation: Entity velocity implementation `0x234c180` returns 16 bytes through
+    object `+0xb0`, virtual slot `+0xc8`; fallback uses `+0xb8` and virtual slot `+0x130`. Angular wrapper `0x23628b0`
+    uses `+0xb0`, slot `+0xd8`, also returning 16 bytes. **Hypothesis:** linear/angular velocity vectors, possibly with
+    padding.
+  - Confidence: High for call paths; medium for vector semantics.
+  - Live test: After H4 establishes units and axes, sample position and both
+    16-byte results at a fixed game-thread cadence while stationary, walking and driving. Confirm linear velocity only
+    if it is near zero at rest and matches finite differences of position within measured timing error; confirm angular
+    velocity by a controlled 90-degree turn. Identify any padding by invariance. Refute on inconsistent scale, axes or
+    unrelated changes.
+- H8
+  - Observation: `HumanoidController_ExportedGetMove` at `0x350fd60` reads float32
+    `+0x14c` and `+0x150`. **Hypothesis:** two local move/input components, not world velocity.
+  - Confidence: High for float loads; low-medium for normalization/meaning.
+  - Live test: Record both values with neutral input, full deflection in four
+    directions, walking and sprinting. Confirm a normalized move vector if neutral is zero, full deflection stays within
+    [-1,1], directions are repeatable and magnitude responds to input rather than world speed. Any sustained
+    out-of-range or speed-proportional result refutes normalization; H7, not this field, must establish world velocity.
+- H9
+  - Observation: `AnimationManager_ExportedGetFloatAnimationVariable` at `0x2396fe0` uses
+    manager pointer `+0x58`, record stride 24, and float32 record `+0x20`. No bounds check is visible for caller index
+    EDX. **Hypothesis:** animation-variable records.
+  - Confidence: High for addressing; low for safe indices/lifetime.
+  - Live test: First recover the valid manager and index through the export's
+    own caller/metadata. Then read a known variable through the normal path during idle, walk and ragdoll. Confirm only
+    if the value stays finite and follows that named variable; refute if it is unrelated or index lifetime changes.
+    Never probe arbitrary indices: a crash or out-of-bounds read is not validation.
+- H10
+  - Observation: `VehicleEntity_sExportedIsDriving` implementation `0x2fa7450` uses dword
+    `+0x4cc`, dword `+0x63c`, pointer `+0x528`, type checks and a mode argument. **Hypothesis:** driving is a composite
+    state, not one boolean.
+  - Confidence: High for composite predicate; medium for field meanings.
+  - Live test: Capture all three fields and both mode results on foot,
+    entering, seated stationary, moving and exiting. Confirm the export if its output matches actual driving in every
+    state and mode; use the export rather than guessing a flag. Any mismatch refutes the field interpretation. A single
+    field changing is insufficient confirmation.
+- H11
+  - Observation: Baggage body `0x26e8652` reads global `0x7be79b0`, gates on
+    global-object dword `+0x14 <= 2`, then follows player(?) `+0x54d0`, pointer `+0x50`; later records compare dword
+    `+0xc8` with a requested ID. **Hypothesis:** cargo/baggage lookup state.
+  - Confidence: High for accessed offsets; low-medium for owner and ID semantics.
+  - Live test: With validated objects, observe adding, removing and rearranging
+    one known cargo item. Confirm only if the relevant record appears/disappears with that item and `+0xc8` consistently
+    equals its independently observed ID; refute on unrelated records or unstable IDs. Establish all pointer lifetimes
+    before dereferencing.
+- H12
+  - Observation: BB affection path reaches `0x27a2f10`: return dword `+0x7844`, except
+    byte `+0x7851 != 0` forces zero. **Hypothesis:** BB affection value plus suppression/reset state.
+  - Confidence: High for returned predicate; medium for affection semantics.
+  - Live test: During validated BB gameplay, record both fields through
+    soothing, crying and any affection gain/loss. Confirm if the dword tracks the independently displayed affection and
+    the byte explains forced-zero intervals; refute if displayed affection moves without this value or suppression
+    disagrees. Range and maximum remain unknown until measured.
+- H13
+  - Observation: Save-dialog getter `0x3634fe0` reads manager `+0x328` count and `+0x330`
+    pointer array; an entry with dword `+0xc` in 6..15 yields true. **Hypothesis:** save-data loading/request state
+    only.
+  - Confidence: High for predicate and narrow scope.
+  - Live test: Trigger menu save, save completion, load and an unrelated
+    level/streaming transition. Confirm the narrow predicate if it becomes true only for matching save-dialog operations
+    and entry states match 6..15. If ordinary world loading never changes it, reject it as a general loading gate rather
+    than treating that as failure of the narrow predicate.
+- H14
+  - Observation: Cutscene-sound getter `0x2dd37e0` reads global `0x7ae8700` and calls
+    another function when non-null. **Hypothesis:** cutscene audio state, not visual cutscene state.
+  - Confidence: High for audio-specific call path; low for visual gating.
+  - Live test: Compare it during gameplay, an audible cutscene, a muted
+    cutscene and cutscene exit. Confirm only that it tracks the observed audio condition. If muted/visual states
+    diverge, refute visual-cutscene use. Presence suppression needs a separate visual/loading observation.
 
 Rejected or insufficient leads:
 
@@ -142,20 +381,32 @@ Rejected or insufficient leads:
 - Entity position and vehicle driving need new, distinctive signatures before
   runtime use. Their layout observations above are not accepted scanner results.
 
-## Live evidence (2026-11-01, launch 9, read-only discovery, one walk and one quarter turn)
+## The local player's pose, decoded live
+
+**Evidence:** Live, 2026-11-01; read-only discovery, one walk and one quarter turn.
 
 The derived H1 fast path (`player = *(manager + 0x48 + 8*index)`, selection record at the `Player_sExportedGetLocalPlayer_impl`
 selection target minus 4: index, mode 1, kind 2, null pointer) yielded a coherent player for 657 samples after the owner
 pressed Continue; the manager global is null at the main menu. With the entity at `player + 0x70`:
 
-| Field | Decoding | Evidence |
-|---|---|---|
-| H4 position, `entity + 0xc8` | 3 x float64 (x, y, z), z up | stationary to the millimetre for 30 s; a straight walk of about 38 units at about 4 units/s; stationary again. The float32 alternative is nonsense. Units: consistent with metres (Decima convention, walking pace); not yet measured against a known distance. |
-| H5 rotation, `entity + 0xe0 .. + 0x103` | 3 x 3 float32, row-major; the 60-byte transform's final word is m22 (1.0 on flat ground) | unchanged while walking straight (about 172 degrees), a smooth rotation of about 81 degrees during the owner's quarter turn with the position unchanged; rows stay unit length and orthogonal to 0.001. |
-| Forward vector | row 2: (m10, m11, m12) | walking heading from the position track is -97.3 degrees; row 2 points at -97.5 degrees. Row 1 is the right vector. |
-| H3 local-human flags, `player + 0x78/+0x79` | `01 00` for the whole run | matches the game's own predicate for the local human. |
+- H4 position, `entity + 0xc8`
+  - Decoding: 3 x float64 (x, y, z), z up
+  - Evidence: stationary to the millimetre for 30 s; a straight walk of about 38 units at about 4 units/s; stationary
+    again. The float32 alternative is nonsense. Units: consistent with metres (Decima convention, walking pace); not yet
+    measured against a known distance.
+- H5 rotation, `entity + 0xe0 .. + 0x103`
+  - Decoding: 3 x 3 float32, row-major; the 60-byte transform's final word is m22 (1.0 on flat ground)
+  - Evidence: unchanged while walking straight (about 172 degrees), a smooth rotation of about 81 degrees during the
+    owner's quarter turn with the position unchanged; rows stay unit length and orthogonal to 0.001.
+- Forward vector
+  - Decoding: row 2: (m10, m11, m12)
+  - Evidence: walking heading from the position track is -97.3 degrees; row 2 points at -97.5 degrees. Row 1 is the
+    right vector.
+- H3 local-human flags, `player + 0x78/+0x79`
+  - Decoding: `01 00` for the whole run
+  - Evidence: matches the game's own predicate for the local human.
 
-Still unconfirmed: lifetime across reload and death, behaviour in vehicles, the slow selection path, and a world/region id
+Still UNVERIFIED: lifetime across reload and death, behaviour in vehicles, the slow selection path, and a world/region id
 (the transform has no extra word for it). H6 (WorldNode) is not needed for presence while H4/H5 hold.
 
 ## Unknowns and required next evidence
@@ -175,32 +426,9 @@ Still unconfirmed: lifetime across reload and death, behaviour in vehicles, the 
   only for the pinned bytes; no other build may be scanned as if compatible.
 - All live behavior. `GameProvider` must remain unavailable until these gates pass.
 
-## Commands and timings
+## Puppet leads: script-binding exports
 
-Commands were run from the repository root unless noted. Working disassembly and
-JSON dumps are confined to ignored `mod/build/`; they are not repository evidence
-files. Focused disassembly used `objdump -d -M intel --start-address=<VA>
---stop-address=<VA> "<game dir>/ds.exe"` over the functions
-above (0.72-0.95 s per small range).
-
-| Command | Result | Wall time |
-|---|---|---:|
-| `sha256sum "<game dir>/ds.exe"` | matched profile hash | not measured |
-| `objdump -h "<game dir>/ds.exe"` | section table above | 0.07 s |
-| `python3 mod/build/analyze_rtti.py "<game dir>/ds.exe" mod/build/rtti` | 191 Microsoft RTTI descriptors | 11.17 s |
-| `python3 mod/build/analyze_decima.py "<game dir>/ds.exe" mod/build/rtti` | keyword/name-pointer leads; later exact pass superseded noisy counts | 9.30 s |
-| `python3 mod/build/exact_name_refs.py "<game dir>/ds.exe" mod/build/rtti/exact_name_refs.json` | exact standalone-name/direct-RIP inventory | 14.34 s |
-| `python3 -B mod/find_signatures.py "<game dir>/ds.exe"` | six unique candidates | 13.62 s first pass; 13.34 s final pass |
-| `python3 -B -m unittest ./tests/test_find_signatures.py -v` | 9 synthetic host tests passed | 0.06 s |
-| `python3 -B -m unittest discover -s ./tests -v` | 71 game-free tests passed | 104.80 s |
-| `make -C ./mod test all` | adapter tests, safety mutants and Windows cross-build passed | 30.90 s |
-| `make -C ./core test` | core fuzz and all 28 mutants passed; includes mod tests | 23.80 s |
-
-The scanner's rejected runs failed loudly as intended: 31 and then 12 entity-position
-matches, 3 transform-default matches and 37 vehicle type-check matches. They were
-analysis evidence, not successful verifier runs.
-
-## Puppet leads: script-binding exports resolved statically (2026-11-02, nothing called)
+**Evidence:** Static, 2026-11-02; nothing called.
 
 Method: each exported name has one RIP-relative `lea r8,[name]` in a registration function; 0x17 bytes earlier
 `lea rax,[impl]` loads the implementation, and `lea rdx,[desc]` 0xa bytes later loads the short name. Calibrated on two
@@ -215,7 +443,7 @@ both match. Tool: a 40-line scanner over the pinned exe (kept in session scratch
 | `EntityResource_ExportedCreateEntity` | 0x23806a0 | 4 register args + byte + 2 pointers + pointer to a 16-byte tagged value, forwards to 0x2374400 | **real**. Puppet candidate: create an entity from a character resource. Argument meanings UNKNOWN. |
 | `EntityResource_ExportedCreateEntityWithParent` | 0x2380630 | real body | candidate. |
 | `EntityResource_ExportedCreateDamageEntity` | 0x23805b0 | real body | not for puppets. |
-| `Entity_ExportedSetWorldTransform` | 0x2361ea0 | null check on rcx; calls 0x22dff80 (rcx=entity, rdx passed through) then 0x235bf60(entity, 0) | drive the puppet from the received pose. Transform layout presumably the 60-byte H5 block; UNCONFIRMED. |
+| `Entity_ExportedSetWorldTransform` | 0x2361ea0 | null check on rcx; calls 0x22dff80 (rcx=entity, rdx passed through) then 0x235bf60(entity, 0) | drive the puppet from the received pose. Transform layout presumably the 60-byte H5 block; UNVERIFIED. |
 | `Entity_ExportedPlaceOnWorldTransform` | 0x2361c00 | real | alternative placement. |
 | `Entity_ExportedSetVisible` | 0x2361e90 | null check, tail jump 0x235f640 | hide while stale. |
 | `Entity_ExportedRemove` | 0x2361c20 | `jmp 0x234caa0` | despawn on disconnect. |
@@ -227,14 +455,16 @@ Open before any call: which EntityResource to use (the local player's entity pro
 cloning Sam may bring player-controller components; an NPC porter resource would be safer), the eight CreateEntity
 arguments (read the game's own callers of 0x2374400), entity lifetime/ownership, and a game-thread hook to call from.
 
-### The creator behind `EntityResource_ExportedCreateEntity` (0x2374400), read statically
+### The creator behind `EntityResource_ExportedCreateEntity` (0x2374400)
+
+**Evidence:** Static.
 
 Hypothesis from the body: `CreateEntity(EntityResource* res /*rcx; null -> null*/, const double pos[3] /*rdx*/,
 const float rot[3][4] /*r8: 3 rows, 16-byte stride, xyz used*/, name_or_id /*r9: converted, stored at entity+0x50*/,
 bool place /*if set: 0x235a010(entity,&transform,1,0)*/, instigator /*optional: 0x235df30(entity,a)*/,
 attack_event /*optional: 0x235d5f0(entity,b)*/, tagged_value /*16 bytes by pointer; 0x23c8130(value,entity)*/)`.
 It builds a 60-byte transform (3 x f64 position + 3x3 f32 rotation, the live H5 layout), calls `0x2378cf0` on it,
-creates through `res->vtable[0x80/8](res,&transform)`, then adds the entity to the world through the global at
+creates through `res->vtable[0x80/8](res, &transform)`, then adds the entity to the world through the global at
 0x7bc4e70 (`vtable[3](mgr, entity, 0, 0, 0)`). The game's own code does not call 0x2374400 except through the export.
 
 `Entity_ExportedGetResource` (0x2362ba0): null check, then `0x1dde990(entity+0x58)`: the entity's resource reference
@@ -243,8 +473,9 @@ GetResource -> CreateEntity(resource, pose) -> SetWorldTransform per received po
 Risks: Sam's resource may carry player-only components (camera, input, BB, cargo); an NPC porter resource avoids that
 but must be found. `PlayerGame_ExportedSwitchPlayerCharacter` (0x2642cf0) suggests character resources are swappable.
 
+### Message pump and creator arguments
 
-### Message pump and creator arguments: next static pass (2026-11-02)
+**Evidence:** Static, 2026-11-02.
 
 `python3 -B mod/find_message_calls.py "<game dir>/ds.exe"` is a reproducible,
 read-only inventory for the same pinned SHA-256. It parses the ordinary USER32
@@ -282,11 +513,19 @@ remain unknown. Do not drive an entity creator from either message API yet.
 
 The creator's arguments 6 and 7 now have stronger static names:
 
-| Argument | Evidence | Interpretation |
-|---|---|---|
-| 6 | Creator passes it to 0x235df30. Registered `Entity_ExportedSetInstigator` resolves to 0x2361d30 and tail-jumps to the same routine after checking existing fields. | Instigator, not an arbitrary attachment pointer. Exact pointee layout/lifetime unknown. |
-| 7 | Creator passes it to 0x235d5f0. Registered `Entity_ExportedSetAttackEvent` resolves to 0x2361c70 and tail-jumps there. | Attack event, not a parent pointer. Exact pointee layout/lifetime unknown. |
-| 8 | Export copies 16 bytes; helper 0x23c8130 reads signed tag byte +0, switches on tags 1/2/3, and loads a pointer at +8 in tags 1/2. Other tags return without those actions. | A tagged value; **the earlier UUID hypothesis is rejected**. Zero tag performs no branch action in this helper, but a safe complete spawn contract is not proven. |
+- 6
+  - Evidence: Creator passes it to 0x235df30. Registered `Entity_ExportedSetInstigator` resolves to 0x2361d30 and
+    tail-jumps to the same routine after checking existing fields.
+  - Interpretation: Instigator, not an arbitrary attachment pointer. Exact pointee layout/lifetime unknown.
+- 7
+  - Evidence: Creator passes it to 0x235d5f0. Registered `Entity_ExportedSetAttackEvent` resolves to 0x2361c70 and
+    tail-jumps there.
+  - Interpretation: Attack event, not a parent pointer. Exact pointee layout/lifetime unknown.
+- 8
+  - Evidence: Export copies 16 bytes; helper 0x23c8130 reads signed tag byte +0, switches on tags 1/2/3, and loads a
+    pointer at +8 in tags 1/2. Other tags return without those actions.
+  - Interpretation: A tagged value; **the earlier UUID hypothesis is rejected**. Zero tag performs no branch action in
+    this helper, but a safe complete spawn contract is not proven.
 
 The helper unconditionally reads the tag through argument 8: null is not an
 acceptable default pointer. Its type name and tags' complete semantics remain
@@ -300,8 +539,9 @@ Verification for this pass: pinned-file scanner and focused disassembly ran;
 28 core and 33 pose mutants plus the proxy protection oracles). No game launched,
 no live thread identity observed, and no actor created.
 
+### Message-thread observation: menu, loading, movement and pause
 
-### Message-thread observation: menu, loading, movement and pause (2026-11-02)
+**Evidence:** 2026-11-02.
 
 The opt-in proxy observer (`redirect/thread_trace.h`, `COOP_THREAD_TRACE=1`)
 was first exercised by a Windows fixture probe: two threads, nested dispatch,
@@ -352,7 +592,6 @@ Additional static caution: the resource helper at 0x1dde990 (used by
 operations (`lock xadd` at 0x1dde9cf) on one branch. Treat it as an engine call
 with side effects, not as a substitute for a guarded read from a worker thread.
 
-
 The run was stopped by recorded process identity. Both copies passed post-run
 source/copy verification; original saves were unchanged immediately and after a
 30-second settle check. Both copies received matching source-built proxy and mod
@@ -361,8 +600,9 @@ opt-in and changes no mod wire identity. Windows scope and enforced-network gate
 mutants were also rejected by the fixture probe. These checks do not turn the
 candidate into a verified entity-mutation API.
 
+### First guarded creator experiment: missing player controller
 
-### First guarded creator experiment: missing player controller (2026-11-02)
+**Evidence:** 2026-11-02.
 
 An opt-in dispatcher successfully entered the mod on the observed startup/main
 thread, after an empty PeekMessage return, with the independently checked return
@@ -405,19 +645,22 @@ unchanged immediately and after a 30-second settle check; both copies passed
 post-run source verification (archive contents were not rehashed). These checks
 do not make the failed creator call safe.
 
-
 ### Player context supplies the missing controller before activation
 
 Static follow-up on the same pinned executable (no new engine calls):
 
-| RVA | Observed behavior |
-|---|---|
-| 2638880 | Player-specific entity assignment. When player+78 is true and +79 false, constructs DSPlayerController then attaches it to the target entity. |
-| 26388e2 / 26388e9 | Loads DSPlayerController metadata 4bb2770, calls generic component construction 22b4fc0 with R8=0 and a generated 16-byte identifier in R9. RDX comes from global 4e14178; its exact type is unknown. |
-| 26388ee–26388f4 | Passes the returned controller as RDX, target entity as RCX, to attachment thunk 2348210 -> 2348220. |
-| 26388ff | Calls base player assignment 23c7e50, which replaces player+70 at 23c7f21. Calling this with the local player would change its controlled entity. |
-| 37447e0 | Player/context creation helper: calls 2380920 to allocate/initialize a 0x1f0-byte creation context, writes player pointer at context+f8, related entity pointer at +98, and creation mode at +94. Calls 237dc10, then 2375ba0 to obtain the result. |
-| 2373720 | Context-driven creation: resource virtual+80 call at 23737aa, owner callback virtual+80 at 2373877 using context+f8, then component activation 234f3e0 at 23738b8, then world-manager virtual+18 at 2373905. |
+- 2638880: Player-specific entity assignment. When player+78 is true and +79 false, constructs DSPlayerController then
+  attaches it to the target entity.
+- 26388e2 / 26388e9: Loads DSPlayerController metadata 4bb2770, calls generic component construction 22b4fc0 with R8=0
+  and a generated 16-byte identifier in R9. RDX comes from global 4e14178; its exact type is unknown.
+- 26388ee–26388f4: Passes the returned controller as RDX, target entity as RCX, to attachment thunk 2348210 -> 2348220.
+- 26388ff: Calls base player assignment 23c7e50, which replaces player+70 at 23c7f21. Calling this with the local player
+  would change its controlled entity.
+- 37447e0: Player/context creation helper: calls 2380920 to allocate/initialize a 0x1f0-byte creation context, writes
+  player pointer at context+f8, related entity pointer at +98, and creation mode at +94. Calls 237dc10, then 2375ba0 to
+  obtain the result.
+- 2373720: Context-driven creation: resource virtual+80 call at 23737aa, owner callback virtual+80 at 2373877 using
+  context+f8, then component activation 234f3e0 at 23738b8, then world-manager virtual+18 at 2373905.
 
 This independently explains the ordering absent from generic export 2374400:
 the owner callback can attach the required controller **before** activation.
@@ -450,7 +693,9 @@ yet been identified by the new collector. Its bounded read-only heap inventory
 is available as `read_actor_resources.py`; no production DLL or build identity
 changed in this follow-up.
 
-### Live resource inventory: NPCs are not HumanoidResources (2026-11-02, read-only)
+### Live resource inventory: NPCs are not HumanoidResources
+
+**Evidence:** Read-only (2026-11-02).
 
 One supervised run of one copy, early Episode 1, with only query/VM_READ handles:
 no injection, no engine call, no creation. The whole private address space
@@ -483,7 +728,9 @@ dependency, but it carries hostile AI. Whether its activation needs other
 context, and how to keep its AI inert, are unknown. The creation quarantine is
 unchanged and nothing here approves a spawn.
 
-### MULE resource creation path, read statically (2026-11-02, nothing called)
+### MULE resource creation path
+
+**Evidence:** Static, 2026-11-02; nothing called.
 
 All five ControlledEntityResource classes share factory slot +80 (2366570 ->
 2373940). They differ in the entity-type slot +68, which reads a static class
@@ -534,7 +781,9 @@ after activation is safe, whether sleeping stops animation as well as AI, what
 the NPC looks like as a stand-in for the partner, and the entity lifetime under
 world streaming.
 
-## The resident Sam double: DSPlayerAKukanEntity (2026-11-02, read-only)
+## The resident Sam double: DSPlayerAKukanEntity
+
+**Evidence:** Read-only (2026-11-02).
 
 The pinned build ships two Sam doubles that are plain `Entity` subclasses (not
 `DSControlledEntity` or `HumanoidEntity`), built by the shared entity factory
@@ -546,7 +795,7 @@ The pinned build ships two Sam doubles that are plain `Entity` subclasses (not
 | `DSPlayerMotionEntity` | 3d7d490 | 3d7d5e8 (ctor 26f4f00) | used by one mission scene only; not loaded in the runs below |
 
 "AKukan" is read here as 亜空間 (subspace), so the double is probably Sam's
-private-room body. That is a guess and unverified. Game code at 2922cc0 treats `DSPlayerEntity` and
+private-room body. That is a guess and UNVERIFIED. Game code at 2922cc0 treats `DSPlayerEntity` and
 `DSPlayerAKukanEntity` alike when fetching `DSBaggage2CarrierComponent`.
 
 Live, read-only, with the porter in open world in Episode 1 (two runs):
@@ -652,18 +901,20 @@ nothing to show. It never creates or removes anything; its only direct write is
 the mover transform above. Unknowns: how to drive its locomotion animation, and whether the private room
 still works normally after the double has been borrowed and released.
 
-## Cargo (research for shared-world cargo, 2026-11-03, static)
+## Cargo
+
+**Evidence:** Research for shared-world cargo, 2026-11-03, static.
 
 Script exports of `DSBaggage2Manager`, resolved with the `lea r8,[name]` / `lea rax,[impl]` method:
 
 | Export | Thunk | Implementation | Reading |
 |---|---:|---:|---|
 | `CreateBaggage` | 2cd1450 | 2cd6b20 | ecx = cargo type id, rdx = 60-byte world transform; fills a request (mask 0x1fffff, kind 4) and queues it with 2c2a9c0 on the manager (global at 7bf4968) + 46d9f0. Creation is asynchronous and returns nothing. |
-| `CreateAndAddBaggageToPlayer` | 2cd1440 | | |
-| `DeleteBaggage` | 2cd1460 | | |
-| `ExtractBaggageInfo` | 2cd14d0 | (inline) | |
+| `CreateAndAddBaggageToPlayer` | 2cd1440 |  |  |
+| `DeleteBaggage` | 2cd1460 |  |  |
+| `ExtractBaggageInfo` | 2cd14d0 | (inline) |  |
 | `GetAllBaggages` | 2cd15a0 | 2cd74f0 | filter arguments (ecx id/mask 0x1fe000, r8b, r9b); builds a large list on the stack |
-| `GetBaggagesInRange` | 2cd15d0 | 2cd7ae0 | |
+| `GetBaggagesInRange` | 2cd15d0 | 2cd7ae0 |  |
 
 Live and read-only, early Episode 1: there are 264 `DSBaggage2Entity` objects, and 263 of them are a hidden,
 sleeping pool (flags 0x30040540). The one active entity is the cargo the porter carries. A cargo entity has the
@@ -679,7 +930,7 @@ owner, state) is in the single `DSBaggage2Manager`'s `DSBaggage2` records:
 - A cargo entity points to its record at entity+330.
 - Record +38 is the world position as 3 x f64; it is zero for equipped items, and distant world cargo is listed too.
 - Record +30 holds two floats, probably durability current and max (900/900, 1500/0).
-- Record +1c reads 0xfffffe00 for loose or equipped items and 0 for the carried cargo, so it may be the holder. Unconfirmed.
+- Record +1c reads 0xfffffe00 for loose or equipped items and 0 for the carried cargo, so it may be the holder. UNVERIFIED.
 
 `CreateBaggage` and `CreateAndAddBaggageToPlayer` work live (2026-11-03). Their id is the cargo **item hash**
 (`DSGameBaggageListItem`+30, also record +c8; for example resins = 0x0782598d). Called on the game thread,
@@ -700,7 +951,9 @@ Shared cargo, first version (`mod/cargo.{h,cpp}`, core CARGO events):
 - **Not yet (then):** picking cargo up and ownership, a real put-down by the porter, and cargo far from the partner.
   The first two are done and were driven live on 2026-11-07 (below).
 
-### Cargo, live 2026-11-07: where an item is, and deleting one
+### Cargo: where an item is, and deleting one
+
+**Evidence:** Live, 2026-11-07.
 
 - Record byte `+21` (bits 8..15 of the `+20` word) is where the item is: **1 in the world, 2 carried by the porter**.
   The carried corpse read `0x205`; when Sam sat down to rest and put it down, the same record read `0x105` and its
@@ -713,7 +966,9 @@ Shared cargo, first version (`mod/cargo.{h,cpp}`, core CARGO events):
   is 1, 2 or 8. Live: `delete 7` removed the crate in record index 7 (36 -> 35 records); its `+20` value (263),
   its `+18` slot (65) and a `+84` id (8238) did nothing.
 
-### Cargo, live 2026-11-07 with keyboard input: the porter's own pick-ups and put-downs
+### Cargo: the porter's own pick-ups and put-downs
+
+**Evidence:** Live, 2026-11-07, with keyboard input.
 
 - **Carry frame.** While an item is on the porter's back, its record `+38` position is not a world position: it holds
   values near (100, 100, 20) that jitter with his walk. Put down from the cargo menu (Offload, then Confirm), the record
@@ -737,7 +992,9 @@ Shared cargo, first version (`mod/cargo.{h,cpp}`, core CARGO events):
   opens the cuff links (map); F performs actions and opens terminals; C crouches; Q scans. Taps under about 300 ms
   are sometimes lost at 20 fps.
 
-### Carried cargo: what a porter carries and how the game draws it (static, 2026-11-08, nothing called)
+### Carried cargo: what a porter carries and how the game draws it
+
+**Evidence:** Static, 2026-11-08, nothing called.
 
 Enumerations from RTTI (enum descriptor: `-1`, kind 3, size byte, u16 value count, values at `+18`, 0x28 bytes each:
 u32 value, name pointer at `+8`):
@@ -747,7 +1004,7 @@ u32 value, name pointer at `+8`):
 - `EDSBaggage2CarrierType`: 0 None, 1 Player, 2 Cart, 3 Truck, 4 Bike, 6 Post, 7 Terminal, 8 Mule, 12 Ground,
   13 AutoDeliveryCarrier, 14 TerminalShelf, 17 PrivateRoomStorage, 20 PlayerBackup, ...
 - Also `EDSBaggage2Type`, `EDSBaggage2Size`, `EDSBaggage2Category` (7 = DynamicOffline, 5 = FriendlyMule, 0 = Private)
-  and `EDSBaggage2Model`. Whether record `+20` (the "kind" 7/5/0 above) is the category is unconfirmed.
+  and `EDSBaggage2Model`. Whether record `+20` (the "kind" 7/5/0 above) is the category is UNVERIFIED.
 
 The porter's carried cargo, as the game reads it in `DSPlayerSystem_sExportedDoesHaveBaggage` (thunk 26e67a0 ->
 26e8610, then 2c532f0 -> 2c53340 -> 2c53640):
@@ -794,27 +1051,48 @@ literals (likely from 2c54810 or the backpack resource).
 `mod/carry_visual.{h,cpp}` (config `carry_visual`, off by default) reads the chain above read-only, checks the
 component's vtable, the counts, that each record is one of the manager's and names this carrier as its holder, and
 sends a capped summary (item, slot, stack, level, count) as CARGO events of type 6. The partner's mod keeps the latest
-summary and only logs it (`CARRY partner shows ...`); it never makes or moves a record. Unconfirmed live: the whole
+summary and only logs it (`CARRY partner shows ...`); it never makes or moves a record. UNVERIFIED live: the whole
 chain, the stack order, and the slot types seen for a back carry and a hand carry.
 
-### Handing cargo over: the calls it relies on (2026-11-20, from the records above; nothing new read or called)
+### Handing cargo over: the calls it relies on
+
+**Evidence:** From the records above; nothing new read or called (2026-11-20).
 
 `mod/handover.h` (`group_handover`) takes a case out of the giver's load and makes it in the taker's. What it relies on,
 and how sure each piece is:
 
-| Step | Call | Evidence | Confidence |
-|---|---|---|---|
-| which case the giver holds | `carry::readCarried` (the carrier chain above: slot `+1` type 6/7 a hand, 1 the back; stack and level order) | the chain read live 2026-11-09 for the partner's cases; hand slots seen only through the lab `hand` command | medium (the stack order bottom-first is assumed) |
-| that it may go | record `+20` kind 7, `+b0` mission 0, `+21` location 2 | live 2026-11-07 (kind, location), 2026-11-14 (mission) | high |
-| out of the giver's load | `DeleteBaggage` (2cd6d40) with the record's index | live 2026-11-07 on a crate in the world (location 1); the queue loop (2c95540) takes location 1, 2 or 8, so a carried record (2) is accepted statically | medium: never run on a carried record; whether the carrier's slot and stack are emptied with it is unknown |
-| into the taker's load | `CreateAndAddBaggageToPlayer` (2cd6a60) with the item hash, `false` | live 2026-11-03: a record was added | low to medium: where the case lands (back, hand), the weight check and what a full load does are unknown; the mod waits 8 s for a new record of the item |
-| else at his feet | `CreateBaggage` (2cd6b20) with the hash and a transform | live since 2026-11-03 (shared cargo, test mode) | high |
+- which case the giver holds
+  - Call: `carry::readCarried` (the carrier chain above: slot `+1` type 6/7 a hand, 1 the back; stack and level order)
+  - Evidence: the chain read live 2026-11-09 for the partner's cases; hand slots seen only through the lab `hand`
+    command
+  - Confidence: medium (the stack order bottom-first is assumed)
+- that it may go
+  - Call: record `+20` kind 7, `+b0` mission 0, `+21` location 2
+  - Evidence: live 2026-11-07 (kind, location), 2026-11-14 (mission)
+  - Confidence: high
+- out of the giver's load
+  - Call: `DeleteBaggage` (2cd6d40) with the record's index
+  - Evidence: live 2026-11-07 on a crate in the world (location 1); the queue loop (2c95540) takes location 1, 2 or 8,
+    so a carried record (2) is accepted statically
+  - Confidence: medium: never run on a carried record; whether the carrier's slot and stack are emptied with it is
+    unknown
+- into the taker's load
+  - Call: `CreateAndAddBaggageToPlayer` (2cd6a60) with the item hash, `false`
+  - Evidence: live 2026-11-03: a record was added
+  - Confidence: low to medium: where the case lands (back, hand), the weight check and what a full load does are
+    unknown; the mod waits 8 s for a new record of the item
+- else at his feet
+  - Call: `CreateBaggage` (2cd6b20) with the hash and a transform
+  - Evidence: live since 2026-11-03 (shared cargo, test mode)
+  - Confidence: high
 
 Each is called on the game thread and checked by its signature first (`double.cpp`: `nativeCargoDelete`,
 `nativeCargoGive`, `nativeCargoCreate`). An order's case is never handed over (`mod/README.md`: its order is in the
 giver's save), so the order fields of a record are not written by this feature.
 
-### Loading another player's vehicle (2026-11-21, static only, nothing called)
+### Loading another player's vehicle
+
+**Evidence:** Static only, nothing called (2026-11-21).
 
 `mod/vehicleload.h` (`group_load`) puts a case onto the truck, bike or floating carrier of the player who owns it, in
 the owner's game. Read from the pinned `ds.exe` (read-only disassembly):
@@ -859,7 +1137,7 @@ the owner's game. Read from the pinned `ds.exe` (read-only disassembly):
   hold for the truck (or its carrier is not listed). The mod now reads the ridden vehicle's own carrier first: the
   vehicle entity's `DSBaggage2CarrierComponent` (components `+0x90` count, `+0x98` array, vtable `0x3dd9750`) `+0x50`,
   the carrier the porter's cargo logic near a vehicle reads (`0x2796646` -> `0x2f66d80` -> `0x2c52010`; a display
-  copy's is null and faulted live 2026-11-09, `ride.cpp`), counted only when the manager lists it. Live 2026-11-22 (gn130) that read
+  copy's is null and faulted live 2026-11-09, `ride.cpp`), counted only when the manager lists it. Live 2026-11-22 that read
   found the truck's carrier, listed (type 3, id 131083 there), with two slots: type 0 (`Default`, the bed) and 69
   (`PassengerSeat`). Type 0 was taken for "no slot" and the case left beside the truck; the mod now uses the bed's type
   0 (no slot is `0xff`) in the fit test and the kind-1 request. The load itself: not yet run live.
@@ -875,7 +1153,9 @@ the queue agree); the kind-1 path with another carrier medium (read, never run);
 0xf590 bytes) on the game thread, the truck's carrier link and slot types, and whether the case's entity is attached to
 the vehicle once its record is held: unknown until a live run.
 
-## Outfit (2026-11-03, read-only)
+## Outfit
+
+**Evidence:** Read-only (2026-11-03).
 
 The double has no backpack or hood (the backpack is now copied onto the own body: "Gear on the partner body"). The
 porter's backpack, pouches and other gear are about 30 attached child entities (plain `Entity` and groups of `DSAttachOrPhysicsEntity`), not body art parts, so outfit parity means
@@ -892,7 +1172,9 @@ hood, but not the backpack. Live, though, the porter has no variation component:
 `ArtPartsShaderVariableComponent` and `BoostMeshStreamingForArtPartsDataComponent`. His look is the art-part states
 plus attached gear, so this route does not reproduce it.
 
-## Gear on the partner body (2026-11-08, live)
+## Gear on the partner body
+
+**Evidence:** Live (2026-11-08).
 
 The porter's gear, read live (`ds.exe` build 13300582, Episode 1 test save; Decima type names from each vtable's slot-0
 type getter and the descriptor name at +40): about 60 child entities. Direct children of the porter are plain `Entity`
@@ -932,7 +1214,9 @@ owns (one slot for each of 32 slot types, no stacks or items), the next fault wa
 initialised, a copied backpack follows the body while it walks and runs, and a two-minute soak, parking, hiding and
 removal ran without a fault (`mod/gear.h`).
 
-## The partner's own body: the engine's spawn path, read from RTTI (static, 2026-11-03, nothing called)
+## The partner's own body: the engine's spawn path, read from RTTI
+
+**Evidence:** Static, 2026-11-03, nothing called.
 
 The double is the game's own private-room Sam, so the game takes it back for the private room and cutscenes. Co-op mods
 elsewhere (Skyrim Together's proxy actors, the Horizon Zero Dawn Remastered entity spawner) give each remote player a
@@ -948,8 +1232,8 @@ at descriptor+0x40 after an `ffffffff 04` head.
 | `Spawnpoint` : `SpawnpointBase` : `ParentWorldNode` : `WorldNode` | `0x4b1dbc0` | 0x1b0 | `0x23cd210` / `0x23cd230` | `ObjectUUID` +8 (GGUUID), `Orientation` (WorldTransform, accessor: getter `0x1dfe580`, setter `0x1dfe5c0`), `SpawnSetup` +88, `EntityResource` +90, `FactsArePersistent` +b0, `AutoSpawn` +b1 |
 | `Entity` | `0x4afcdb0` | 0x330 | `0x2330720` / `0x2330780` | `Resource` +58 (the entity's EntityResource), `Model` +b8 |
 | `DSPlayerAKukanEntity` : `Entity` | `0x4bca020` | 0x7a0 | `0x26eeb20` / `0x26eeb40` | none of its own |
-| `EntityResource` | `0x4b02810` | | | |
-| `SpawnSetup` | `0x4ed4830` | | | |
+| `EntityResource` | `0x4b02810` |  |  |  |
+| `SpawnSetup` | `0x4ed4830` |  |  |  |
 
 The spawner's recipe, read-only reference (Nukem9/hzdr-gameplay-tweaks, `EntitySpawnerWindow.cpp`): build a
 `Spawnpoint` through its RTTI constructor, set `ObjectUUID` (fresh), `Orientation`, `SpawnSetup`, `FactsLifetime` 0
@@ -963,7 +1247,9 @@ puppeted (no player controller). A spawnpoint with `EntityResource` set to it (o
 the spawnpoint must be registered in a world-node tree, the memory owner for a refcounted `RTTIRefObject` built
 outside the engine allocator, and whether the spawned Sam has a FixedPositionMover like the double.
 
-### The engine's common entity creator (static, 2026-11-03, nothing called)
+### The engine's common entity creator
+
+**Evidence:** Static, 2026-11-03, nothing called.
 
 `Spawnpoint_ExportedSpawn` (`0x23da6c0`) only proceeds when spawnpoint `+188` and `+189` are 0 and `+138` is non-zero
 (probably "active in a loaded world", set by the world-node tree), then calls vtable slot 28 (`0x23d8580` ->
@@ -982,7 +1268,9 @@ object+60, unknown = object+80, id derived from object+8. First live step (one c
 game thread with the double's resource, a transform 3 m beside the porter and a fresh id; log the request's fields
 for a few frames; look for a new DSPlayerAKukanEntity in the world. Remove it with `Entity_ExportedRemove`.
 
-### The common entity creator with the double's resource, live (2026-11-07)
+### The common entity creator with the double's resource
+
+**Evidence:** Live, 2026-11-07.
 
 One call of `0x2380920` on the game thread with the double's own resource (`double+58`), a transform 3 m beside the
 porter and a fresh id never returned to the mod: no log line after the call. The game kept running, but the mod's
@@ -992,8 +1280,9 @@ faulted and the game's own structured exception handling resumed the main loop a
 local Sam's resource (2026-11-02), calling the creator directly does not give a second Sam. The remaining engine
 route is a registered `Spawnpoint`; until then the partner stays on the resident double.
 
+## Structures
 
-## Structures (2026-11-07, static and live)
+**Evidence:** Static and live (2026-11-07).
 
 `DSConstructionPointManager_sExportedCreateConstruction` (thunk 2cd1870 -> 2cd6c00) takes `(u8 type, const
 WorldTransform*, bool)`. It returns at once when the manager global (image+7bf4960) is null, otherwise it fills a
@@ -1029,7 +1318,9 @@ removed a Net ladder and the first removed a ladder built by this porter, so **o
 2 = Net, 0 = the game's own**. A ladder saved from an earlier session came back after loading (its record
 reached state 2 only after the mod's first look), so a receiver checks for an existing built copy before building.
 
-### What completes a structure (2026-11-12, live with a write watch on the state byte, and static)
+### What completes a structure
+
+**Evidence:** Live with a write watch on the state byte, and static (2026-11-12).
 
 The record is the construction point object from its `+0x18` on (object = record - 0x18; the flag bytes at object
 `+0xa8..+0xb1` are record `+0x90..`). States (record `+0x1e`): 0 a request the game has not built, 1 built and out of
@@ -1057,7 +1348,9 @@ are in the table about 2.5 s before the save's (73, already in state 1 or 2).
 The tool wheel reads the pointer (`GetCursorPos` through the window's method at `0x1a17f70`), not raw mouse motion;
 releasing the wheel key equips the highlighted item.
 
-## Enemies: the game actor manager (2026-11-12, static, the reads and the defeat call confirmed live)
+## Enemies: the game actor manager
+
+**Evidence:** Static, the reads and the defeat call confirmed live (2026-11-12).
 
 Enemies are game actors, like vehicles. Manager `M = *(image+0x7bbb8c0)`: `M+0x440` (i32) units, `M+0x448` the array
 of unit pointers. A unit: `+0x30` first index, `+0x40` count, `+0x48` array of actor pointers; its vtable tells the
@@ -1083,7 +1376,9 @@ to phase 5 in both copies by itself. `0x2aa8000(actor, 1)` on a MULE with an ent
 on the ground; called in the partner's game for the same UUID it did the same there. No Gazer or Catcher actor was
 live at that place (units of 256 and 1, none live): BTs are not mapped beyond the unit kinds.
 
-### Moving a MULE, and whom its AI notices (2026-11-15, static only, nothing called)
+### Moving a MULE, and whom its AI notices
+
+**Evidence:** Static only, nothing called (2026-11-15).
 
 Read from the pinned image for `share_enemy_positions` (`enemy_poses.h`). Nothing here has run in a game yet.
 
@@ -1141,7 +1436,9 @@ Whom a MULE notices (research for "the partner's body as a target"; nothing impl
   player behind it does (its attacks, the cargo theft and the camp's phase logic all read the player). The first
   experiment would be read-only: the two factions and `IsHostileTowards` both ways.
 
-### What gives a MULE its goal, and how the goal could follow the host (2026-11-15, static; the chain and the forced destination confirmed live the same day, at the end)
+### What gives a MULE its goal, and how the goal could follow the host
+
+**Evidence:** Static; the chain and the forced destination confirmed live the same day, at the end (2026-11-15).
 
 Asked after the first live run of `share_enemy_positions`: the guest's game sends its MULE somewhere else, so it walks
 off after each teleport and is put back about every 2 s. Everything below is read from the pinned image; no address
@@ -1315,7 +1612,9 @@ both games, 368 rows; then `mulegoto` in the host's game)**
   soon as it is 0.75 m off); the threads (the write is made from the game-thread callback; nothing went wrong in
   about 600 writes).
 
-### The walk's gait: the move speed request (2026-11-22, static; the write not yet run live)
+### The walk's gait: the move speed request
+
+**Evidence:** Static; the write not yet run live (2026-11-22).
 
 Asked after the group play runs: a copy walked to the holder's places but could not keep up with an alarmed MULE.
 
@@ -1338,7 +1637,7 @@ Asked after the group play runs: a copy walked to the holder's places but could 
   request after an outside write and before the reader, an outside "run" is lost while the task walks (`0x2f0e230`
   true); the mod's summary counts how often D `+0x6c` read 1 after it asked (`runs R (taken T)`), which answers it.
 
-- **Live (run gn122): the outside run is never kept** (`runs 12 (taken 0)`, `runs 16 (taken 0)`). The static reason:
+- **Live: the outside run is never kept** (`runs 12 (taken 0)`, `runs 16 (taken 0)`). The static reason:
   `0x2f0e230(task)` is true for the gaits walk, run and sprint (task `+0xb4` 1..3) unless the object behind D's virtual
   `+0xa0` says otherwise (its virtual `+0x110`), so the walk task writes its own gait into the request every tick it
   walks, after the mod's write and before the reader. D `+0x6c` is the reader's copy of that request, made every tick
@@ -1357,7 +1656,9 @@ What the mod does (`mule_goal.h` `steer` with a gait, `groupmules.h` `gait`): wi
 it also writes the move speed request 1 (run) when the holder's MULE goes faster than 2.2 m/s or the copy is 2 m behind
 one that moves, in the same flag byte as the destination; otherwise it writes no gait (the game's own stays).
 
-## Orders: the mission system (2026-11-12, static, the reads and the three requests confirmed live)
+## Orders: the mission system
+
+**Evidence:** Static, the reads and the three requests confirmed live (2026-11-12).
 
 `DSMissionSystem* S = *(image+0x7c0aff8)`. Static orders: `*(S+0x108)` -> {count (i32), records pointer at +8}, one
 0xa0-byte record per order: `+0x00` its resource, `+0x08` a runtime instance while it is under way, `+0x2a` result
@@ -1381,7 +1682,9 @@ completed, none under way. Start of order 0x36330 (no. 414): state 4, an instanc
 cargo records with `+0xb0` = the id. Success: state 16, result 4, no instance. Fail of another: state 8, result 2.
 The same three requests in the partner's game gave the same states there.
 
-### Order cargo: how a cargo record becomes an order's (2026-11-14, static; the creator run live 2026-11-15 and 16)
+### Order cargo: how a cargo record becomes an order's
+
+**Evidence:** Static; the creator run live 2026-11-15 and 16 (2026-11-14).
 
 - A cargo record's `+0x18` is a 64-bit handle, unique among the records in use: the allocator `0x2c4dde0(manager,
   wanted)` scans all `0x1e98` records (in use = byte `+0x21` not 0) and the pending creations for it. With 0 it
@@ -1428,7 +1731,9 @@ The same three requests in the partner's game gave the same states there.
   `+0x204` = `0x280381` and `+0x208` bit 0 set, and it leaves the porter as a put-down does: the unit's row (state
   2) is what tells the two apart.
 
-## Save sections: the game's own serialization over a memory buffer (2026-11-12, static; one section run live)
+## Save sections: the game's own serialization over a memory buffer
+
+**Evidence:** Static; one section run live (2026-11-12).
 
 The save is about 45 sections written and read in a fixed order by two straight-line functions (master save
 `0x2e1e190`, master load `0x2e11820`), each section by its subsystem's own pair of functions over an abstract byte
@@ -1455,7 +1760,9 @@ games ran on, and the receiver's section written out again differed from the sou
 5323..6635 and one bit) where it had differed in 4938 before. What the game shows after that (sky, rain) was not
 looked at.
 
-### BTs: what destroys a gazer, and the catcher command live (2026-11-12)
+## BTs: what destroys a gazer, and the catcher command
+
+**Evidence:** Live, 2026-11-12.
 
 - The gazer's state block is at actor `+0xe8` (the game copies it to `+0x218` at the end of each update: the fields
   noted below as `+0x2e4` / `+0x2b0` are that copy). Live life is the float at `+0x180`, live flags `+0x1b4` (bit 3
@@ -1470,7 +1777,9 @@ looked at.
   (`+0xa8`, at the territory, radius about 280, shrinking with time; saved). Inside a cleared sphere 0 does nothing
   and the weather map there reads clear, so rain placed there brings no BTs.
 
-### Floating carriers (2026-11-14, live)
+## Floating carriers
+
+**Evidence:** Live (2026-11-14).
 
 - Fabricate Equipment (terminal, Vehicles & Bots tab) makes a Floating Carrier item; Offload in the locker puts it in
   the field, where it deploys. The deployed cart is a `DSHoveringCartEntity` (vtable `0x3d5fed0`; its `DSCartMover`,
@@ -1497,7 +1806,9 @@ looked at.
   that autosave: no cart carrier (live). Another caller (`0x26cd664`, in `0x26cae00` of the player system) sets `+0x54` = 1.
 - Lab commands: `cart N` (make one N m east of the porter), `cartmove N`, `cartdel ID`. `carts.h` is the feature.
 
-### Real captures and the end-of-fight message (2026-11-14, live)
+## Real captures and the end-of-fight message
+
+**Evidence:** Live (2026-11-14).
 
 - A real capture is scriptable: two copies, the shared rain at the BT area by 668,252, and one porter walked with
   scripted input to the gazers there is caught within about five minutes. The game then starts its own catcher fight,
@@ -1519,7 +1830,9 @@ looked at.
   `0x3d4cf4a9` message) did nothing visible. The mod therefore does not end a partner's fight for him: he leaves it
   as in the game, by getting out of the tar.
 
-### The game's death and drag poses on the body (2026-11-13, static, then live)
+## The game's death and drag poses on the body
+
+**Evidence:** Static, then live (2026-11-13).
 
 - The body is a `DSPlayerAKukanEntity` (vtable `0x3d7de48`, 0x7a0 bytes), not a `DSPlayerEntity`: it has no player
   state machine and no control table at `+0x4dc8` (an earlier experiment that wrote there wrote past its end).
@@ -1545,7 +1858,9 @@ looked at.
   and the `Action_Rewind`/`Action_Rewind_Long` pulses sit it down in the game's rest pose; `Is_TakeABreak_LoopEnd`
   stands it up.
 
-### Wheels: how the game poses them, and the partner's display vehicle (2026-11-14, static, then live)
+## Wheels: how the game poses them, and the partner's display vehicle
+
+**Evidence:** Static, then live (2026-11-14).
 
 - No Morpheme: the vehicle update `0x2f78dc0` (MsgEntityUpdate of VehicleEntity) calls entity virtual `+0x168` (bike
   `0x2f9d170` -> `0x2fa3370`, truck `0x2f9e750`), which writes the wheel joints (and their suspension arms, the bike's
@@ -1568,7 +1883,9 @@ looked at.
   resource `+0x2e8..` into entity `+0xc60..`); its handle joint is `+0x308` (truck: the cab's steering wheel, joint 31
   of 47) and `+0x2f4` (bike handlebar). With it all 47 truck joints matched live.
 
-### Mirroring the porter's animation controls (2026-11-13, live)
+## Mirroring the porter's animation controls
+
+**Evidence:** Live (2026-11-13).
 
 - The porter's MorphemeAnimationManager (component vtable `0x3d09910`) holds 434 records (+0x50 count, +0x58 array,
   48 bytes each: name +0, network id +8 (-1: the network does not use it), value +0x20, a byte for a bool, a float).
@@ -1587,7 +1904,9 @@ looked at.
   `TriggerBool`) reproduces his animation: the body sat, dozed and walked like the porter, and both games' records
   matched value for value.
 
-### Voidout craters (2026-11-13, static, then live)
+## Voidout craters
+
+**Evidence:** Static, then live (2026-11-13).
 
 - Boss BT manager `C = *(image+0x7bee060)`: active craters `+0x280` (count) / `+0x288` (records of 0x60), pending
   `+0x290` / `+0x298`, id counter `+0x2a8`, "rebuild" byte `+0x2ac`, crater resource `+0x2a0`. Record: `+0x18`
@@ -1602,7 +1921,9 @@ looked at.
 - Area: `0x262a8c0(*(image+0x7be6318))` (the current area, 22123 near Lake Knot); records are processed only in their
   area.
 
-### Riding along (2026-11-13, static, then live)
+## Riding along
+
+**Evidence:** Static, then live (2026-11-13).
 
 - No seat objects: every rider is parented or attached to a helper. For the player the "follow a helper" part is a
   mode of `DSPlayerMover` (vtable `0x3d6f018`, the porter's `+0xb0`): `0x26bcfa0(mover, u32 joint = *(porter+0x934),
@@ -1628,7 +1949,9 @@ looked at.
   held from a roof stayed 9.5 m above the place, so something after this (most likely his collision) stops him going
   down: unknown. The mod moves such a porter to the vehicle with the teleport first (passenger.h `board`).
 
-### Carrying another player (2026-11-21, static only, nothing called)
+## Carrying another player
+
+**Evidence:** Static only, nothing called (2026-11-21).
 
 How the game carries a body, read in build 13300582 (`ds.exe` sha256 `9d5306d7...edd2b`, opened read-only):
 
@@ -1676,7 +1999,9 @@ The live experiment for the carrier's side (one copy first; the body guard and u
    calls" below).
 4. Also read, with a real body bag on the porter (an episode 1 save carries the President's), the bag entity's
    `*(component+0xd8)+0x190` and the state at `+0x2e8` while carried and while set down, to name the posture numbers.
-### A seated rider and solid vehicles (2026-11-21, static only, nothing called)
+## A seated rider and solid vehicles
+
+**Evidence:** Static only, nothing called (2026-11-21).
 
 Pinned build 13300582 (SHA-256 checked), objdump, `.pdata` bounds and rel32/pointer scans. No game ran.
 
@@ -1737,7 +2062,9 @@ Pinned build 13300582 (SHA-256 checked), objdump, `.pdata` bounds and rel32/poin
   that teleports a vehicle through its mover was seen (`0x2fee525..0x2fee65f` writes mover `+0xa68` and calls
   `0x235a010`), but the mover type it checks (`0x4cacb20`) was not identified, so it is not used.
 
-### Carried cargo: where the game puts each case (2026-11-13, static, the reads confirmed live)
+## Carried cargo: where the game puts each case
+
+**Evidence:** Static, the reads confirmed live (2026-11-13).
 
 - The porter's carrier is also at `*(image+0x7be7980)+0x20220`. Per stack of a slot: `+0x3c` the helper it hangs on
   (a name hash; `0xffffffff` = the entity itself), `+0x40` its place on that helper, `+0x80` its world transform
@@ -1750,7 +2077,9 @@ Pinned build 13300582 (SHA-256 checked), objdump, `.pdata` bounds and rel32/poin
   porter's own carrier). So the mod sends each case's transform relative to the porter's backpack entity and places
   its own case meshes at the same places on the body's backpack copy (carry_place.h).
 
-### Structure levels (2026-11-13, live)
+## Structure levels
+
+**Evidence:** Live (2026-11-13).
 
 - The construction object starts 0x18 before the table record described under "Structures" (record `+0x18` id is
   object `+0x30`). Level: object `+0x84` (record `+0x6c`): 0 for ladders and ropes, 1 for a structure as built
@@ -1761,7 +2090,9 @@ Pinned build 13300582 (SHA-256 checked), objdump, `.pdata` bounds and rel32/poin
   (`0x2c69170(manager, object)`, what the structure's own menu calls after a delivery): the level changes when the
   game's build has run, about 50 s later (live: a generator, in range of the player).
 
-### Roads: auto-pavers (2026-11-13, static; reads, delivery and completion confirmed live)
+## Roads: auto-pavers
+
+**Evidence:** Static; reads, delivery and completion confirmed live (2026-11-13).
 
 - An auto-paver is a construction (type byte `+0x34` = 36) in the construction manager `*(image+0x7bf4960)`: object
   list `+0x56a258` (count) / `+0x56a260` (pointers). Per paver: `+0x30` construction id (the same in every game: 52
@@ -1780,7 +2111,9 @@ Pinned build 13300582 (SHA-256 checked), objdump, `.pdata` bounds and rel32/poin
 - All pavers exist as objects whatever area is loaded (live: the Episode 1 map lists the same 52), and while a save
   loads they read as empty: a reader must not take the jump after a load for deliveries.
 
-### Catcher life (2026-11-13, static; read and write confirmed live)
+## Catcher life
+
+**Evidence:** Static; read and write confirmed live (2026-11-13).
 
 - Each catcher of a fight has a record (manager `+0x88` count / `+0x90`, stride 0x110: `+0x0` weak entity (entity =
   value - 0x20), `+0x20` actor id, `+0x28` type (0 octopus, 1 quad, 2 whale, 3 titan, 4 ghost), `+0xf0` 0 = active,
@@ -1794,7 +2127,9 @@ Pinned build 13300582 (SHA-256 checked), objdump, `.pdata` bounds and rel32/poin
   be written (the catcher would be unkillable); the mod leaves 0.05.
 - A cleared sphere is {x, y, encounter radius, countdown from 300}; it goes when the countdown ends.
 
-### BTs: the gazer and catcher managers (2026-11-12, static; the reads confirmed live)
+## BTs: the gazer and catcher managers
+
+**Evidence:** Static; the reads confirmed live (2026-11-12).
 
 Gazer manager `G = *(image+0x7bebec0)`: `+0x238` byte "timefall here" (the weather map at the sampled position
 `+0x118`: on below -0.5, off above -0.3); registered BT areas `+0x320` (count) / `+0x328` (pointers), active ones
@@ -1814,7 +2149,9 @@ rain made the map wet there, `G+0x238` went to 1, the area was in the active lis
 entity (20 to 45 m away, life 300 to 1500) had flags 0x90a01 or 0xa0a01; the others 0x90200 and 0x10200 without an
 entity, and 35 with bit 2 (0x10004, 0x1010004) not decoded. No catcher record, no cleared sphere, no hunter crowd.
 
-### Culling job and a drawable that left the tree (2026-11-13: crash record, then static)
+## Culling job and a drawable that left the tree
+
+**Evidence:** 2026-11-13: crash record, then static.
 
 - The crash that looked like a hang near delivery points: an access violation reading address 0 at `ds.exe+0x1d5cb8a`
   (`mov rcx,[rax]`, `rax = [r14+8]`) on a worker thread; the game then sits in its own crash handler, so the window
@@ -1850,7 +2187,9 @@ entity, and 35 with bit 2 (0x10004, 0x1010004) not decoded. No catcher record, n
   + (slot & 15) * 8`, must be `r14 + 8`), and when all agree it writes the index (`r14+0x10`) and the leaf
   (`r14+0x8`). The mod's tick also waits (at most 4 ms) for a running cull pass to end before it moves anything.
 
-### Deferred rep calls (2026-11-13, static after a live record): what "the creation callback with no function" is
+## Deferred rep calls: what "the creation callback with no function" is
+
+**Evidence:** Static, 2026-11-13, after a live record.
 
 - The call site `0x22bdf18` (in `0x22bdee0`) is not an entity-creation callback. It is the dispatcher of the engine's
   "call this member function on a component's rep at the entity's next rep update": `component->CallOnRep`
@@ -1893,7 +2232,9 @@ entity, and 35 with bit 2 (0x10004, 0x1010004) not decoded. No catcher record, n
   the walk is left; a watchdog on the mod's thread sends a thread that stays in the walk to its end after 2 s
   without a tick of the game thread. Neither the unwinding nor the watchdog has been seen to act live.
 
-### Creation callback with no function (2026-11-12, from two crash dumps)
+## Creation callback with no function
+
+**Evidence:** From two crash dumps (2026-11-12).
 
 `0x22bdee0(delegate)`: if `delegate+0x10` (a weak target, object = value - 8) is set it calls the function pointer at
 `delegate+0x28` (this-adjust at `+0x30`) with the target, unchecked: `call rax` at `0x22bdf18`. It is reached through
@@ -1902,7 +2243,9 @@ thread while the main thread waits (`0x1a0413b` <- `0x2400eb4` <- `0x23f5f98` <-
 `0x358b1f5`). Twice, with a partner connected and the porter arriving at a prepper's shelter with an order's cargo,
 the function pointer was null. Which creation and whose callback is unknown.
 
-### The partner's own body, live (2026-11-07)
+## The partner's own body, live
+
+**Evidence:** Live, 2026-11-07.
 
 `EntityResource_ExportedCreateEntity` (0x23806a0; the existing puppet probe's signature-checked call) **does** create
 a second Sam when given the resident double's own resource (`double+58`, read with 0x2362ba0) instead of the
@@ -1961,7 +2304,7 @@ path; clean frames score about 500 to 1000, frames with the line 4000 to 16000) 
 after switching parts 0-25 off and 0-19 back on with the toggle worker, the body drew as huge flat polygons across
 the view. Switching parts back on this way corrupts the drawing, so part toggling cannot locate the line, and the
 earlier one-part conclusions are void. The research command stays for reading states, not for fixes.
-The artifact also appears while the body stands still (2026-11-07, n52: a large dark flat polygon from the hand
+The artifact also appears while the body stands still (2026-11-07: a large dark flat polygon from the hand
 of the standing body). `Application_sExportedContinueLastSave` called during gameplay does nothing (it works from
 the title screen), so a world-change test of the own body needs the pause menu. With `own`, the one-copy regression
 passes (the body driven is the made one, 0.032 m from the partner, cargo and structures both ways).
@@ -1995,8 +2338,9 @@ is set at load. A made body has the same graph component but is not dressed.
 look up a `PlayerOutfitComponent` (type 4e07de0) on the given entity and do nothing without one; the double and a
 made body have none, so these cannot dress them. Remaining candidate: the double's `NodeGraphComponent` script.
 
+## Story progress and join-at-host research
 
-## Story progress and join-at-host research (2026-11-07, static only)
+**Evidence:** Static only (2026-11-07).
 
 Pinned build 13300582, hash as above; opened `<game dir>/ds.exe` read-only. This
 pass searched `.rdata` for Episode, GameProgress, StoryProgress, ChapterManager,
@@ -2062,24 +2406,47 @@ established.** Join-at-host therefore produces a game-thread decision and a
 
 (Superseded for the move itself by "Moving the porter" below.)
 
-### Moving the porter: the game's own player teleport (static, 2026-11-08, nothing called)
+### Moving the porter: the game's own player teleport
+
+**Evidence:** Static, 2026-11-08, nothing called.
 
 Pinned build 13300582, `<game dir>/ds.exe` read-only; `.rdata` names, data pointers to them, `lea r8,[name]`
 script-export registrations, `.pdata` bounds and direct call/RIP references, as above. No game ran.
 
 Routes looked at, and why they were not chosen:
 
-| Route | Where | Reading |
-|---|---|---|
-| Fast travel (script) | `DSMissionLogicCommand_sFastTravel` -> 0x33c9a10 -> 0x341f760 | Takes one integer. Queues a request (type 8, the integer at +4) in a 32-entry queue of the game-flow manager at global 0x7c0d6c0. A destination id, not a position; ids for a host's arbitrary spot do not exist. Loading screen and facts (`Fact_FastTravelDisabled`, `IsUsingFastTravelFact`) belong to this path. |
-| Area change | `DSMissionLogicCommand_sChangeArea` -> 0x33cb320 | Same family; an area, not a position. |
-| Player PlaceOn (script) | `Player_ExportedPlaceOn` -> 0x18e9b10 | `ret`: a stub in retail. |
-| Spawn locator (debug) | `DSMissionLogicCommand_sDebugSetPlayerSpawnLocatorUUID` -> 0x18e9b10 | Stub. |
-| Sequence restore | `DSPlayerSystem_sExportedPop/PushWorldTransform` -> 0x26e9940 / 0x26e9a60 | Push saves the porter's transform into the player system (global 0x7be7980, +0x202c0, flag +0x206d0 bit 0); Pop needs a pushed transform and porter byte +0x678 == 0, then writes it raw (0x22dff80) and sends `MsgEntityTeleported` itself. Only returns to a saved spot. |
-| Movie and teleport | `GameMovie_ExportedPlayMovieAndTeleport` -> 0x362b550 | Queues a 60-byte transform behind a movie; needs a movie resource. |
-| FloatAndMovePlayer | `DSPlayerSystem_sExportedFloatAndMovePlayer` -> 0x26e8cd0 | Posts a message (vtable 0x3d6f5c8) with a 16-byte float vector and four floats to the dispatcher at 0x7bbb8c0; meaning unknown. |
-| Voidout return | `DSPlayerSystem_sExportedSetHighPrioReturnTransformAfterAnnihilationAttack` -> 0x26e7360 | Sets where a voidout returns the porter; needs a voidout. |
-| Raw transform | `Entity_ExportedSetWorldTransform` (0x2361ea0 -> 0x22dff80) | Writes the transform only; no teleport message, so no physics or mover reset. |
+- Fast travel (script)
+  - Where: `DSMissionLogicCommand_sFastTravel` -> 0x33c9a10 -> 0x341f760
+  - Reading: Takes one integer. Queues a request (type 8, the integer at +4) in a 32-entry queue of the game-flow
+    manager at global 0x7c0d6c0. A destination id, not a position; ids for a host's arbitrary spot do not exist. Loading
+    screen and facts (`Fact_FastTravelDisabled`, `IsUsingFastTravelFact`) belong to this path.
+- Area change
+  - Where: `DSMissionLogicCommand_sChangeArea` -> 0x33cb320
+  - Reading: Same family; an area, not a position.
+- Player PlaceOn (script)
+  - Where: `Player_ExportedPlaceOn` -> 0x18e9b10
+  - Reading: `ret`: a stub in retail.
+- Spawn locator (debug)
+  - Where: `DSMissionLogicCommand_sDebugSetPlayerSpawnLocatorUUID` -> 0x18e9b10
+  - Reading: Stub.
+- Sequence restore
+  - Where: `DSPlayerSystem_sExportedPop/PushWorldTransform` -> 0x26e9940 / 0x26e9a60
+  - Reading: Push saves the porter's transform into the player system (global 0x7be7980, +0x202c0, flag +0x206d0 bit 0);
+    Pop needs a pushed transform and porter byte +0x678 == 0, then writes it raw (0x22dff80) and sends
+    `MsgEntityTeleported` itself. Only returns to a saved spot.
+- Movie and teleport
+  - Where: `GameMovie_ExportedPlayMovieAndTeleport` -> 0x362b550
+  - Reading: Queues a 60-byte transform behind a movie; needs a movie resource.
+- FloatAndMovePlayer
+  - Where: `DSPlayerSystem_sExportedFloatAndMovePlayer` -> 0x26e8cd0
+  - Reading: Posts a message (vtable 0x3d6f5c8) with a 16-byte float vector and four floats to the dispatcher at
+    0x7bbb8c0; meaning unknown.
+- Voidout return
+  - Where: `DSPlayerSystem_sExportedSetHighPrioReturnTransformAfterAnnihilationAttack` -> 0x26e7360
+  - Reading: Sets where a voidout returns the porter; needs a voidout.
+- Raw transform
+  - Where: `Entity_ExportedSetWorldTransform` (0x2361ea0 -> 0x22dff80)
+  - Reading: Writes the transform only; no teleport message, so no physics or mover reset.
 
 **Chosen: PlayerGame's teleport virtual.** The world map's developer callbacks are a table at 0x4e7f0e0 (name,
 signature, function): `FastTravelToCrosshair` -> 0x3663ea0 -> 0x3668a10, `FastTravelToMarker` -> 0x3668b20.
@@ -2122,7 +2489,9 @@ after checking the three code prefixes (40 bytes each, unique in the code), the 
 both vtables' type getters and slots, and the live objects' vtables. It reads the porter back (same player and
 entity, within 5 m of the target) and checks again 3 s later that he has not dropped more than 5 m. It never retries.
 
-### Dressing the own body: the engine's model swap (static, 2026-11-07, nothing called)
+## Dressing the own body: the engine's model swap
+
+**Evidence:** Static, 2026-11-07, nothing called.
 
 Read from `<game dir>/ds.exe` with the PE and name-reference method (objdump, `.pdata` bounds, rel32 call and
 RIP-relative scans, Decima type descriptors). Answers to the four questions about the own body's drawing, in order.
@@ -2157,7 +2526,7 @@ lists with the removed component still cached at +180. The hang site 1a0873b is 
 wait: it spins (pause, then a yield 1a04200 after 50 rounds) running other jobs (1a07fa0) until a job counter reaches
 zero. The other addresses on the hung main thread fit that: 363ef34 is the return from 1cd4890 (global 578c148) in the
 large per-frame function 363eb40, and 3649124 follows a release of a job handle (refcount +28, then 1a08060) in
-3649060. Reading, unverified: a frame job still uses the removed component (or the stale +180) and never finishes, so
+3649060. Reading, UNVERIFIED: a frame job still uses the removed component (or the stale +180) and never finishes, so
 the main thread waits forever. The engine's own removal of a primary `ArtPartsData` is SetModel.
 `AddComponentFromResource` (234ae90) in replace mode also uses the plain 235b930. That removal is used only for
 same-resource variation components, which are not at +180.
@@ -2200,7 +2569,9 @@ Host-tested in `double_test.cpp` (`modelSwap`, `bodyReport`, `ownCommand`). Muta
   image offset, owner, resource), the primary `ArtPartsData`, each `ArtPartsData`'s part count and part 20's state
   byte and name hash. Combine it with the other bits (`50`, `60`, `48`).
 
-### Who dresses the resident double: the porter's streaming control (static, 2026-11-08, not called yet)
+## Who dresses the resident double: the porter's streaming control
+
+**Evidence:** Static, 2026-11-08, not called yet.
 
 Live facts this starts from (2026-11-08): the resident double has exactly one `ArtPartsData` (vtable 3cf2b18), whose
 resource has 52 parts (part 20 state 0xf, name hash 0x5acbbf14), but its own model's `ModelResource` (component vtable
@@ -2227,7 +2598,7 @@ It does not deactivate the entity, unregister or replace the model, or mark the 
 6 and 7). 22b4310 is the step a plain `EntityComponent_ExportedRemove` lacks: for the entity's model (owner+b8) it opens
 an update (2391620(model, 1)), takes every part of the old `ArtPartsData` off the model (each part's mesh from part+20
 +38 +48, or the resource's +20 +48 for an empty slot: 23948f0(model, mesh), or 23948a0 when there is none; parts whose
-virtual +60 is non-zero are skipped) and closes the update (23966a0). Reading, unverified: the hang after removing the
+virtual +60 is non-zero are skipped) and closes the update (23966a0). Reading, UNVERIFIED: the hang after removing the
 one-part `ArtPartsData` came from the model still holding parts of a component that no longer exists.
 
 **The caller.** 235d320 has exactly three call sites, all in 27caae0 (chunk 27cae90), the update of
@@ -2282,7 +2653,9 @@ above.
 
 ## Vehicles
 
-### Riding, live (2026-11-08, Episode 3 save, a truck in the Lake Knot garage)
+### Riding
+
+**Evidence:** Live, 2026-11-08; Episode 3 save, a truck in the Lake Knot garage.
 
 The static ride-component path below is **refuted** for driving a truck: the seated porter has no
 `DSRideVehicleMovementComponent` at all. What changes instead (read from the process, on foot vs seated):
@@ -2301,7 +2674,9 @@ now reads riding as: the porter's parent is a type-checked bike, truck or speed 
 child list contains the porter. Presence carries the vehicle block (kind, offset from the rider, yaw/pitch/roll);
 two copies live: the receiver logged kind 2, a 2.1 m offset and the truck's 15 degree pitch on the exit ramp.
 
-### The partner's vehicle, live (2026-11-08)
+### The partner's vehicle
+
+**Evidence:** Live, 2026-11-08.
 
 `ride.cpp` makes a display vehicle with the pooled creator wrapper `0x2f532c0(pool, &word, &WorldTransform, float)`
 (word: unit type 2 truck / 3 motorbike in the low four bits, variant 0; float 0), from a mod-owned pool laid out like
@@ -2326,7 +2701,9 @@ manager resource's `+0xd8` points at the definition of the instance the body run
 once), and on getting on `Action_Rewind`, `Action_Rewind_NoInter` and `Is_Force_Upper_Reset` are pulsed once for 0.1 s
 with `AnimationManager_ExportedTriggerBoolAnimationVariable` (`0x2397310`), with `Vehicle_Seat` 0.
 
-### Static ride-component path (2026-11-07; refuted live for the truck, kept for reference)
+### Static ride-component path
+
+**Evidence:** Static, 2026-11-07; refuted live for the truck, kept for reference.
 
 Scope: the pinned build/hash at the top of this file, opened read-only. The old
 37-match vehicle type-check window remains rejected: it is common Decima ancestry
@@ -2391,14 +2768,23 @@ the bounded pointer array and checks the exact table/getter pair.
 The following are observed machine operations; riding semantics still require
 the live action sequence below:
 
-| Location | Observation and inference |
-|---|---|
-| Component `+0x48` | Owner entity; `0x2dbbedc` uses it to read the porter's transform. Require it to equal the local porter. |
-| Component byte `+0x60`, bit 0 | Active predicate `0x29aa8c0`; `0x2dbbe90` compares that predicate with requested activation. `0x2dae6b0` checks/changes the owner's active mover at entity `+0xb0`, then updates the bit. Require active bit and `entity+0xb0 == component` to agree. |
-| Component `+0x318` | Pointer to seat/ride state. Activation `0x2dc2696` reads it and `state+0xa68`. Exact state class and how this pointer is assigned remain unknown. |
-| State `+0xa68` | Vehicle reference, stored as vehicle primary address **plus `0x20`**. `0x2dc26a3..0x2dc26e4` converts it to/from the primary address and stores the reference in component `+0xe0`. The provider requires both references to agree and subtracts `0x20` once. |
-| State dword `+0` | Helper/seat selector: `0x2dc2706`, dispatch `0x2dc2761..0x2dc279b`; also `0x2dc27b7` and `0x2dc27da`. Selector 0 chooses `HLP_Driver`; 1..4 choose `HLP_Enemy_3`, `HLP_Enemy`, `HLP_Enemy_4`, `HLP_Enemy_2` respectively (`0x2dc8520` and its string initialization). Reading: driver vs numbered passenger helpers; physical seat positions and local passenger support unknown. Other values stay unknown. |
-| Vehicle `+0xc8` / `+0xe0` | Inherited Entity world position (3 f64) / rotation (9 f32). The common entity factory itself copies the 60-byte world transform to these offsets at `0x23739b6..0x23739eb`. This is the vehicle transform, not the seated porter's transform or a bone. |
+- Component `+0x48`: Owner entity; `0x2dbbedc` uses it to read the porter's transform. Require it to equal the local
+  porter.
+- Component byte `+0x60`, bit 0: Active predicate `0x29aa8c0`; `0x2dbbe90` compares that predicate with requested
+  activation. `0x2dae6b0` checks/changes the owner's active mover at entity `+0xb0`, then updates the bit. Require
+  active bit and `entity+0xb0 == component` to agree.
+- Component `+0x318`: Pointer to seat/ride state. Activation `0x2dc2696` reads it and `state+0xa68`. Exact state class
+  and how this pointer is assigned remain unknown.
+- State `+0xa68`: Vehicle reference, stored as vehicle primary address **plus `0x20`**. `0x2dc26a3..0x2dc26e4` converts
+  it to/from the primary address and stores the reference in component `+0xe0`. The provider requires both references to
+  agree and subtracts `0x20` once.
+- State dword `+0`: Helper/seat selector: `0x2dc2706`, dispatch `0x2dc2761..0x2dc279b`; also `0x2dc27b7` and
+  `0x2dc27da`. Selector 0 chooses `HLP_Driver`; 1..4 choose `HLP_Enemy_3`, `HLP_Enemy`, `HLP_Enemy_4`, `HLP_Enemy_2`
+  respectively (`0x2dc8520` and its string initialization). Reading: driver vs numbered passenger helpers; physical seat
+  positions and local passenger support unknown. Other values stay unknown.
+- Vehicle `+0xc8` / `+0xe0`: Inherited Entity world position (3 f64) / rotation (9 f32). The common entity factory
+  itself copies the 60-byte world transform to these offsets at `0x23739b6..0x23739eb`. This is the vehicle transform,
+  not the seated porter's transform or a bone.
 
 The generic `Entity_ExportedIsMounted` is a different predicate: registration
 at `0x2332e31..0x2332e59` points at `0x2362cf0`, which calls `0x2381780`.
@@ -2447,12 +2833,15 @@ Vehicles have a `VehicleMover : PhysicsMover`, not the double's
 world. The mover constructor `0x2f5da60..0x2f5da99` starts this mode at 0.
 A further static trace identifies its transform-playback path:
 
-| Mover operation | Evidence |
-|---|---|
-| Set a target transform | `0x2f801b0..0x2f801f5`: takes mover in RCX and a 60-byte world transform in RDX, sets dword `+0x128 = 1`, copies position to `+0x130..+0x147` and rotation to `+0x148..+0x16b`. |
-| Update transform | Primary mover table slot `+0x130` points at `0x2f899d0`. Mode 0 tail-calls normal PhysicsMover path `0x23b7060`; mode 1 tail-calls `0x22e97f0(mover, mover+0x130)`; other modes, including 2, return without this update. |
-| Apply target to owner | `0x22e97f0..0x22e98ef`: compares the full pose with owner `*(mover+0x48)`, locks owner `+0x288`, writes position at `+0xc8` and rotation at `+0xe0`, marks owner flag bit 0, and unlocks. |
-| Existing native caller | `0x2fa5a1f..0x2fa5a2d` loads `vehicle+0xb0`, passes `vehicle+0x8f8` as the transform, and calls `0x2f801b0`. This independently connects the setter to the vehicle's active mover, not an assumed component offset. |
+- Set a target transform: `0x2f801b0..0x2f801f5`: takes mover in RCX and a 60-byte world transform in RDX, sets dword
+  `+0x128 = 1`, copies position to `+0x130..+0x147` and rotation to `+0x148..+0x16b`.
+- Update transform: Primary mover table slot `+0x130` points at `0x2f899d0`. Mode 0 tail-calls normal PhysicsMover path
+  `0x23b7060`; mode 1 tail-calls `0x22e97f0(mover, mover+0x130)`; other modes, including 2, return without this update.
+- Apply target to owner: `0x22e97f0..0x22e98ef`: compares the full pose with owner `*(mover+0x48)`, locks owner
+  `+0x288`, writes position at `+0xc8` and rotation at `+0xe0`, marks owner flag bit 0, and unlocks.
+- Existing native caller: `0x2fa5a1f..0x2fa5a2d` loads `vehicle+0xb0`, passes `vehicle+0x8f8` as the transform, and
+  calls `0x2f801b0`. This independently connects the setter to the vehicle's active mover, not an assumed component
+  offset.
 
 **Inference:** mode 1 supplies a candidate for parking at a fixed world pose
 or playing back successive partner transforms, analogous to the own body's
@@ -2502,8 +2891,9 @@ vehicle refutes the candidate. Repeat for a truck and passenger seat; resource
 variants, reload/death, despawn/address reuse and scene changes need separate
 validation. No such live experiment ran for this provider.
 
+## Map markers
 
-## Map markers (static, 2026-11-08, nothing called)
+**Evidence:** Static, 2026-11-08, nothing called.
 
 Method as above: name strings in `.rdata`, their absolute pointers in reflection tables, RIP-relative references, `.pdata`
 bounds, direct `call` cross-references. Throwaway scripts only.
@@ -2546,7 +2936,9 @@ bounds, direct `call` cross-references. Throwaway scripts only.
 - Not script exports: the mod calls these internal functions by RVA after checking unique code signatures
   (0x2f22c90: 28 bytes, 0x2f378b0: 16 bytes), on the game thread only.
 
-### Keys (static, 2026-11-08)
+### Keys
+
+**Evidence:** Static, 2026-11-08.
 
 The co-op standard uses V / middle mouse for a ping, hold Tab for the player list and F1 for the guide. What the
 executable shows: the game's actions are the `EDSFunction` enum (table 0x3df10f0), including `kDSFunctionCommon_Marker`,
@@ -2561,7 +2953,9 @@ only while the game window has the focus. Of the others the mod uses J (ride alo
 challenge, `route_record_key`; `docs/ROUTES.md`). Middle mouse has a menu meaning (`EMenuInputFunction_FUNCTION_MOUSE_MIDDLE`,
 map menu `OnMouseMiddle...` handlers).
 
-## Time of day and weather (static only, build 13300582)
+## Time of day and weather
+
+**Evidence:** Static only, build 13300582.
 
 Observed by hashing the pinned executable and following Decima registration
 strings, RIP-relative references and focused disassembly. No game was launched,
@@ -2660,7 +3054,9 @@ state observations and 90 s responsiveness. For weather, observe region/map and
 forecast state through a rain transition, then trace its producer/reset/seed and
 regional override lifetime before considering any weather-setting implementation.
 
-## Vehicles: creation, resources and transform playback (2026-11-08, static only)
+## Vehicles: creation, resources and transform playback
+
+**Evidence:** Static only (2026-11-08).
 
 Inspected build 13300582, SHA-256
 `9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`.
@@ -2823,10 +3219,13 @@ The pooled creator’s `0x08004000` mask has concrete effects:
 
 | Flag | Observed effect |
 |---|---|
-| `0x08000000` | `0x2f731c1–0x2f731ce` skips vehicle setup ending at `0x2f7359d`. That setup includes body/model access and vehicle construction calls. **Inference:** suppresses vehicle physics setup. |
+| `0x08000000` | `0x2f731c1–0x2f731ce` skips vehicle setup ending at `0x2f7359d`. |
 | `0x08000000` | `0x2fa4b90–0x2fa4bab` skips code that automatically selects mover modes 0/1 and overwrites the target transform. |
 | `0x4000` | `0x2f750dd–0x2f750e7` skips automatic construction/attachment of `QueryTriggersComponent`, descriptor `0x4af99d0`, at `0x2f75121–0x2f7512c`. |
 | `0x4000` | `0x2f68a9a–0x2f68aa7` skips another creation path using resource `+0x1e0`, reflected as WheelHologram. |
+
+- **`0x08000000`**: That setup includes body/model access and vehicle construction calls. **Inference:** suppresses
+  vehicle physics setup.
 
 **Inference:** preserving these flags, avoiding ordinary GameActor/list registration, and using paired pooled removal is the strongest identified candidate for a display-only partner vehicle.
 
@@ -2860,7 +3259,9 @@ The generic exported alternative is `Entity_ExportedSetWorldTransform`, `0x2361e
 
 Validation: standard-library PE parsing and **32 descriptor/instruction assertions passed**; focused MinGW objdump disassembly corroborated the sites above. The executable hash was unchanged afterward.
 
-## Vehicle attachment and riding animation — static follow-up (2026-11-08)
+## Vehicle attachment and riding animation
+
+**Evidence:** Static follow-up, 2026-11-08.
 
 Inspected build 13300582 read-only. SHA-256 matched `9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`; image base is `0x140000000`. All addresses below are RVAs. No game ran and no live observation was reproduced.
 
@@ -3295,7 +3696,9 @@ Static evidence establishes the entry pulses and native APIs. Whether
 those pulses seat the partner, which subset is sufficient, and reliable
 entry/exit behavior remain untested.
 
-## Weather replication follow-up — build 13300582, static only
+## Weather replication follow-up
+
+**Evidence:** Static only, build 13300582.
 
 Executable SHA-256 verified:
 `9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`.
@@ -3511,7 +3914,9 @@ For matching only the existing read-only scalar query at one position, four `.z`
 
 The next static/runtime work should establish the weather-job completion boundary and observe S, map channels, local influences and forecast records through an actual rain transition. No weather-writing implementation is justified by this analysis alone.
 
-### Shared rain, live (2026-11-09)
+### Shared rain
+
+**Evidence:** Live, 2026-11-09.
 
 Implemented with the third approach the static pass named only as a candidate: the game's own local weather
 influence. The host sends its map condition where it stands (`ds::Environment::rain`); a guest whose own map
@@ -3523,7 +3928,9 @@ Sam pulled his hood up and the ground turned wet. With the host gone the influen
 (about 100 s later). No fault record; real saves unchanged. Whether the forced rain can bring BTs is unknown (none
 appeared in that run).
 
-## Partner vehicle appearance, collision and wheels — static follow-up
+## Partner vehicle appearance, collision and wheels
+
+**Evidence:** Static, follow-up.
 
 Inspected build 13300582, SHA-256
 `9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`.
@@ -3699,9 +4106,11 @@ The reviewed native wheel-pose paths consume vehicle-physics state:
 - Bike resource fields `FrontWheelLeftIndex`, `FrontWheelRightIndex`, `BackWheelIndex`, and `HandleIndex` occupy `+0x2e8..+0x2f4`; they identify bones, not current wheel angles.
 - Entity `+0x58c` feeds the seated porter’s `Turn_Heading` animation calculation. That does not establish it as a sufficient wheel-visual setter.
 
-**Conclusion:** the reviewed wheel visuals depend on physics-derived pose data. A supported scalar wheel-spin/steer field or physics-free setter for pooled display vehicles is **unknown**. Direct bone-pose playback is a possible separate approach, but its update phase and overwrite behavior are unverified.
+**Conclusion:** the reviewed wheel visuals depend on physics-derived pose data. A supported scalar wheel-spin/steer field or physics-free setter for pooled display vehicles is **unknown**. Direct bone-pose playback is a possible separate approach, but its update phase and overwrite behavior are UNVERIFIED.
 
-### The partner's vehicle paint, live (2026-11-09)
+### The partner's vehicle paint
+
+**Evidence:** Live, 2026-11-09.
 
 The reader takes the riding vehicle's variant (`+0x4c8`) and paint word (`+0x664`); the vehicle block carries them
 (byte 97, bytes 112-113) and the partner's world passes them to the creator as `type | variant << 6` and the data
@@ -3710,7 +4119,9 @@ the bike, both colour channels below 30): anything else is drawn in the default 
 green truck had paint word `0x04d3` (both channels 19); the partner's truck in the other world got the same word and
 drove up the ramp green instead of unpainted grey.
 
-## Carried cargo mesh realization and native slot insertion — static follow-up
+## Carried cargo mesh realization and native slot insertion
+
+**Evidence:** Static, follow-up.
 
 Pinned executable SHA-256:
 `9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`.
@@ -3947,7 +4358,9 @@ The most promising visual-only follow-up is the
 explicit transform/lifetime management. It remains an untested candidate,
 not a ready-to-call implementation.
 
-## Visual-only cargo stack on the partner body — static recipe
+## Visual-only cargo stack on the partner body
+
+**Evidence:** Static, recipe.
 
 Pinned executable SHA-256: `9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`. All addresses below are **RVAs**, image base `0x140000000`.
 
@@ -4212,7 +4625,7 @@ center[k+1] = center[k] - localAxisY * (height[k] + height[k+1]) / 2
 
 For identical ordinary medium cases, the separation is `0.132` model-space units. Compose this local axis through the helper/body transform; do not apply it directly to world Y.
 
-This supplies a simple visual stack without reproducing native packed layouts. Exact model pivot alignment and the desired anchor offset remain visually unverified. Special cases, body bags and volume-8 objects need separate treatment.
+This supplies a simple visual stack without reproducing native packed layouts. Exact model pivot alignment and the desired anchor offset remain visually UNVERIFIED. Special cases, body bags and volume-8 objects need separate treatment.
 
 ### Model selection and retention
 
@@ -4270,14 +4683,16 @@ It then releases renderer/animation allocations. The base destructor balances re
 | Factory | **High:** allocation failure is not safely handled internally: after a null-allocation branch it still writes through `rbx` at `0x2cd468a`. |
 | `MsgInit` | **High:** requires valid renderer/resource infrastructure and phase. Compound models may create children with their own behavior. |
 | Collision suppression | **Established for the root; unknown for arbitrary children.** Restrict the first implementation to an inspected child-free case resource. |
-| Helper lookup | **Medium:** helper presence and bone-buffer readiness on the partner body remain unverified. Refuse placement when lookup fails. |
+| Helper lookup | **Medium:** helper presence and bone-buffer readiness on the partner body remain UNVERIFIED. Refuse placement when lookup fails. |
 | Placement | **Low visual risk:** anchor, pivot and axis errors can cause clipping or misplaced cases; malformed pointers or transforms can still fault renderer code. |
 | Update | **Medium:** the exact supported update phase and behavior of unusual model resources remain unknown. |
 | Release | **High during teardown:** release once while scene/streaming infrastructure remains valid; double release or delayed release can fault. |
 
 **Inferred conclusion:** the smallest justified implementation owns mesh pointers and transforms only, uses the factory plus `MsgInit`, suppresses root collision, updates through virtual `+70` and `MsgUpdate`, and releases through virtual `+80`. It needs no cargo-record allocation or mutation, carrier/slot insertion, or cargo-manager table writes. It remains an untested native-call recipe.
 
-## Display vehicle wheels: spin and steering — static recipe
+## Display vehicle wheels: spin and steering
+
+**Evidence:** Static, recipe.
 
 **Established — scope:** Static inspection of build 13300582, executable SHA-256 `9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`. Addresses below are RVAs from image base `0x140000000`. No game ran and no native game function was called.
 
@@ -4478,7 +4893,9 @@ joint[j].translation = B + 0x30*j + 0x10
 
 **Established — validation:** The executable hash matched; focused MinGW objdump windows corroborated the cited instructions; **29 read-only PE, metadata and disassembly assertions passed**. Runtime safety and visual results were not tested.
 
-## Per-item case models for the partner's cargo — static recipe
+## Per-item case models for the partner's cargo
+
+**Evidence:** Static, recipe.
 
 **Established — scope:** pinned executable SHA-256 `9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`, image base `0x140000000`. All addresses below are **RVAs**. Assembly was inspected with `x86_64-w64-mingw32-objdump -d -M intel`; nothing was called in the game.
 
@@ -4776,7 +5193,9 @@ mesh = meshFactory(&parameters);    // RVA 0x2cd4660
 
 **Live (2026-11-09):** on the Episode 3 save the carried records' `+0x204` read `0x321` (bit 5 set) on every item; with the variant the selector returned the same model objects as without it (config entries 1/4 and 2/5 point to the same loaded objects). One item had an appearance override. The porter's own cases looked darker than the drawn ones; the cause (per-record shader data such as the `+60` identifiers or wear) is not established.
 
-## Likes for the partner — static recipe
+## Likes for the partner
+
+**Evidence:** Static, recipe.
 
 **Established:** All addresses below are RVAs for the pinned executable, image base `0x140000000`.
 
@@ -4865,7 +5284,9 @@ RVA 2e077ae: call 3092810
 
 **Inferred — risks:** Use small awards initially. Totals, reason statistics, evaluation and achievements can persist; counter saturation can make the actual increment smaller than N; a full HUD queue can discard the notification after state changes. The minimal recipe gives the stock counter popup, but does not establish a custom named partner popup.
 
-## A name label over the partner — static recipe
+## A name label over the partner
+
+**Evidence:** Static, recipe.
 
 **Established — relevant HUD:** The stock owner-name presentation is implemented in `DSUIMarkerHUDLogic`, reflection descriptor `0x4cf0810`, runtime vtable `0x3e53b50`. Its constructor at `0x307f430` creates 256 marker slots and 16 detail slots:
 
@@ -4935,13 +5356,15 @@ Project(screen_out, menu_context, world_float4); // RVA 0x329dd60
 
 **Inferred:** Decode validated UTF-8 to UTF-16 in the mod first. Bound the displayed name and handle UI markup/control characters deliberately.
 
-**Inferred — icon and removal limits:** The cloned Bridges ID subtree provides the stock name/badge presentation. Selecting the exact bike/truck glyph, and presenting a meaningful partner rank, remain unverified. Hiding the subtree is sufficient for temporary suppression; permanent removal should use the native removal routine.
+**Inferred — icon and removal limits:** The cloned Bridges ID subtree provides the stock name/badge presentation. Selecting the exact bike/truck glyph, and presenting a meaningful partner rank, remain UNVERIFIED. Hiding the subtree is sufficient for temporary suppression; permanent removal should use the native removal routine.
 
 **Inferred — risks:** Menu lifetime, clone visibility defaults, inherited anchors, glyph availability and mutation timing relative to UI jobs need validation. Resource-based cloning also participates in menu resource lookup, so interference with stock lookups must be checked. Clear stale handles across menu destruction/reload; never free native UI objects with the mod’s allocator. No single native “attach custom nameplate to arbitrary entity” API was established—the proposed recipe supplies world anchoring explicitly.
 
 **Live (2026-11-09):** `0x2e4eeb0(1, nullptr, 17)` on the game thread raised `+18`/`+28` by one and the reason-17 counters by one, with the stock like counter popup ("+1").
 
-## Finding the marker HUD and a custom label — static follow-up
+## Finding the marker HUD and a custom label
+
+**Evidence:** Static, follow-up.
 
 **Established — scope:** Static inspection of build 13300582, executable SHA-256 `9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`. Addresses below are RVAs; add the loaded image base. Disassembly used `x86_64-w64-mingw32-objdump -d -M intel`. Runtime population, display and mutation safety were not tested.
 
@@ -5200,7 +5623,9 @@ record array = *(Q+0x38)
 
 **Live (2026-11-09):** the hologram-record route works: a 0x30-byte, 16-aligned record the mod allocates, zeroed, then `0x307e170(record)`, its string set from UTF-16 with `0x191ca20`/`0x191caf0`/`0x191cad0` at `+0x10`, mode byte `+0x18` left 0, and its float4 point (game axes) at `+0x00` 2.1 m above the body: the game drew the name with its hologram-name label over the partner body. `0x3081db0(record)` removed it.
 
-## Death, BTs and voidouts for the partner — static recipe
+## Death, BTs and voidouts for the partner
+
+**Evidence:** Static, recipe.
 
 **Established — scope:** Inspected the pinned executable read-only with narrow `x86_64-w64-mingw32-objdump -d -M intel` windows. SHA-256 matched `9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b` before and after inspection. All addresses below are RVAs relative to `0x140000000`. “Established” means static machine-code or metadata evidence; none of these new state interpretations was tested live.
 
@@ -5413,7 +5838,9 @@ A way to cause a death in a test, tried and dropped (2026-11-12): `Entity_Export
 
 Tried and dropped the same day, each checked on screen with the body in view: (1) the bool controls `Is_Dead` and `Is_Drag` set on the partner body's animation manager by name, like `Crouch_Rate`; (2) the entity's own control request table, written the way the game's setter `0x273f7f0(entity, control, value)` does (bit 2 = set, bit 4 = the value; `0x2741c80` forces a control true with bit 1; 0x8c controls of 12 bytes). The body stayed standing with both. (A first read-back of the body's table after (1) proved nothing: that table is the request side, which the named setter does not write.) The mod now lays the body's transform on its back instead (`puppet.h`). Earlier status (2026-11-09): nothing of this is wired. Crouching already reaches the partner body (`Crouch_Rate` from the presence crouch flag); the struggle and death poses, alert levels and voidouts stay parked (a gameplay crater must not be driven by partner events).
 
-## Info log: the message feed, and a custom line in it (2026-11-10)
+## Info log: the message feed, and a custom line in it
+
+**Evidence:** 2026-11-10.
 
 Static, pinned executable, RVAs relative to `0x140000000`; table and queue contents read live (read-only).
 
@@ -5448,7 +5875,9 @@ item, no record. The UI clock is the double at `*(base + 0x7be6318) + 0xd0`. The
 states `0x8201`, flags 0, time = the UI clock, under the lock; the HUD object is re-read and checked by its vtable on
 every call. Live result: see STATUS.md.
 
-## Other projects checked against this build, and a private-server trial (2026-11-11)
+## Other projects checked against this build, and a private-server trial
+
+**Evidence:** 2026-11-11.
 
 Pinned build 13300582 (`ds.exe` SHA-256 as above). Three public projects were read and tested against the
 executable. Their code is not used here: two carry no license and one is GPL-3.0, so anything taken from them
@@ -5545,7 +5974,7 @@ functions by byte pattern. Each pattern matches exactly once in this build's fil
 | `PlayUISound` | `0x303e8e0` | |
 
 Two of them land on functions this file had found independently, which supports the rest. None was called or
-hooked here; argument meanings beyond the table are that project's and unverified.
+hooked here; argument meanings beyond the table are that project's and UNVERIFIED.
 
 ### A 2022 type dump: names carry over, offsets often do not
 
@@ -5566,7 +5995,9 @@ at a different offset, 695 found no run. Of 90 online, cargo and road classes: 3
 Derived: use the dump for names and structure, and read every offset from this build's own descriptors. The
 run matching is a heuristic (adjacent small classes can share a run), so the counts are approximate.
 
-## Sign-in and the online protocol (2026-11-11)
+## Sign-in and the online protocol
+
+**Evidence:** 2026-11-11.
 
 Pinned build 13300582; all addresses are RVAs. This replaces the open questions of the trial above: the game signs in
 to a server of our own, with no code from other projects.
@@ -5690,14 +6121,18 @@ Observed (live): with an Episode 3 save at Lake Knot the game asked `findQpidObj
 with the counts `t` 33, `x` 3, `b` 2, `v` 4, `n` 1, `h` 5, `e` 5: an area asks only for some kinds. A ladder made by
 calling `CreateConstruction` (the mod's test command) was not uploaded within four minutes.
 
-### What the game shows of a structure's builder (2026-11-17, live, one test copy, Episode 3 save)
+### What the game shows of a structure's builder
+
+**Evidence:** Live, one test copy, Episode 3 save (2026-11-17).
 
 A ladder the porter built while signed in to `coop-world` (on a server holding it for him alone) carried the game's
 own hologram above it: the ladder's icon, a like count (0) and the builder's name, which was the display name the
 server's `lookup` answer gave for his account ("Porter"). So the name the game shows over a structure is whatever the
 server answers for that account id; the server decides it (world/README "Builder names").
 
-### What the game does with a served object (2026-11-11, live, one test copy, Episode 3 save)
+### What the game does with a served object
+
+**Evidence:** Live, one test copy, Episode 3 save (2026-11-11).
 
 Method: a logging server on loopback answered `findQpidObjects` for area 226 with hand-made `OTGCObjectResponse`
 objects of type `n`; state was read from the process (the construction table, and the lists below).
@@ -5813,7 +6248,9 @@ the `lookup` answer; and whether a build through the game's own menu sets the sa
 (2026-11-17, static: the second list, the remaining letters, the shelter's removal and the bridge's waiting are read
 from the executable in the three sections below; each still needs its live probe.)
 
-### The player's own strand: what in memory is his (2026-11-17, static)
+### The player's own strand: what in memory is his
+
+**Evidence:** Static (2026-11-17).
 
 Read from the pinned executable only; nothing here was read from a running game. Confidence: **high** for the loads,
 stores and branches named (they were read instruction by instruction), **medium** where a meaning is put on them, as
@@ -5932,7 +6369,9 @@ sign-in answer; then serve the player one of his own objects with `c` set to tha
 makes a Player variant (owner 1, creator 1) and puts the element in the second list. (3) After a like for his ladder:
 which bytes of its object change.
 
-### Why a served rain shelter is taken down and a served bridge is not drawn (2026-11-17, static)
+### Why a served rain shelter is taken down and a served bridge is not drawn
+
+**Evidence:** Static (2026-11-17).
 
 Read from the executable only. Confidence as above; the conclusions marked "inferred" wait for the probes.
 
@@ -5999,7 +6438,9 @@ and clearing 0x20.
   it (expected under 1000); teleport him more than 1 km away: expected state 1 within a second or two, then 2 when
   he comes back. Separately, set `[obj+0xaa] |= 0x10` near it: expected built at once if the placement check passes.
 
-### Received structures built (2026-11-17, live)
+### Received structures built
+
+**Evidence:** Live (2026-11-17).
 
 One test copy, an Episode 3 save, signed in to `coop-world` on loopback, which served a 30 m bridge and rain shelters
 of another player near the porter. A reader outside the game read the construction records (object = record
@@ -6036,7 +6477,9 @@ built at once (state 2), unloaded at 1.3 km and built again on the way back. A s
 other shelter, was never seen by the tick nor by a reader outside the game polling every 50 ms: it was made and
 removed before either looked. The next section is why, and what the mod does about it.
 
-### Received structures kept from their first frame (2026-11-17, static)
+### Received structures kept from their first frame
+
+**Evidence:** Static (2026-11-17).
 
 Read from the executable only (instruction by instruction; confidence high for the loads, stores and branches named).
 
@@ -6117,7 +6560,9 @@ nothing to do), and the bytes at `0x2c601d4`/`0x2c601e4` read `00`/`b9`. Then ou
 (Live later that day: the bridge as expected, the shelter still removed. The first of the two bytes changed since; the
 next section.)
 
-### Why received rain shelters are removed (2026-11-17, static)
+### Why received rain shelters are removed
+
+**Evidence:** Static (2026-11-17).
 
 Live (2026-11-17, after this section was written): with the change below, a served 30 m bridge's record had `+0xaf`
 0x24 like the save's received structures, and a served rain shelter placed on the ground (height read from the
@@ -6209,7 +6654,9 @@ reading `ce`/`b9`, the shelter's record in state 1 or 2 within a second with `+0
 removed: watch `+0xaf` (0x24 to 0x20 is the floor recheck) and the record's height against the ground there, which
 would make it the floor check.
 
-### How an area's per-kind counts (`ct`) are made (2026-11-17, static)
+### How an area's per-kind counts (`ct`) are made
+
+**Evidence:** Static (2026-11-17).
 
 The count the game asks for, per kind and area, is `0x3497c50(manager 0x7c1abf0, area, kind, flag)` (the find
 builder and the answer check both use it; the check loops over the 23 `EDSNetSyncObjectType` values). It is:
@@ -6233,7 +6680,9 @@ asking for no ladders in area 226, and the same counts in both runs of one save.
 level (the area's connection level or the player's), and the table itself (a live read of `0x3497c50`'s inputs, or of
 the resources, would give it).
 
-### Offering the player's existing strand (2026-11-17, static)
+### Offering the player's existing strand
+
+**Evidence:** Static (2026-11-17).
 
 Read from the pinned executable only, nothing called. Question: can the structures already in a save (owner 1, see
 "The player's own strand") be put on our server, so other players get them? Confidence as before: **high** for loads,
@@ -6386,7 +6835,9 @@ ladder, a shelter and a 30 m bridge (angles may differ by a unit from the game's
 for a record with an old id: expected a `createObject` with `"id"`. (6) Read `[0x7bf83b0]`'s like table for an own
 record with likes, and whether a loaded ladder has `obj+0x5f6`.
 
-### Roads, signs and lost cargo through the server (2026-11-17, static)
+### Roads, signs and lost cargo through the server
+
+**Evidence:** Static (2026-11-17).
 
 Read from the pinned executable only (build 13300582), nothing called and no game run. Confidence: **high** for the
 message shapes (the reflection data and its JSON key blocks) and for loads, stores and branches read instruction by
@@ -6503,7 +6954,9 @@ an upload's `c` as `cm` and keeps `st`. The game asks for signs per area like an
 the letter map gives `t` sync type 12. The request builder for constructions makes nothing for `t` (previous sections),
 so another consumer makes the sign; which, and whether a served sign is placed, is **unknown** (live check 3 below).
 
-#### Signs at once (2026-11-20, static)
+#### Signs at once
+
+**Evidence:** Static (2026-11-20).
 
 Read from the pinned executable only, nothing called and no game run; confidence as above (**high** for loads, stores,
 branches and call arguments read instruction by instruction, **medium** for meanings). Used by `groupsigns.h`.
@@ -6576,7 +7029,9 @@ LostObject), found with `findMissions` per area (`areaId`, `qids`), taken and de
 (`wkr` the porter, `pr` Progress then Success, `did` the location, `b[].ret`), and its owner learns it with
 `getOrderedMissions`. Which of these the game sends in which order was not read.
 
-#### Lost cargo: the mission calls read further (2026-11-20, static)
+#### Lost cargo: the mission calls read further
+
+**Evidence:** Static (2026-11-20).
 
 Read from the pinned executable only (build 13300582, a copy whose SHA-256 matches the pinned one), nothing called and
 no game run. Confidence as above: **high** for loads, stores, branches and tables read instruction by instruction,
@@ -6668,8 +7123,9 @@ no game run. Confidence as above: **high** for loads, stores, branches and table
 6. Find a `findQpidObjects` with `ro` in a trace, and the reserve-upload address (`otgc://gateway_reserve_upload/...`)
    if a path is uploaded.
 
+### Wasted cargo
 
-### Wasted cargo (static, 2026-11-21)
+**Evidence:** Static, 2026-11-21.
 
 Read from the pinned executable only (build 13300582), nothing called and no game run. The reflected classes, dumped
 with the method of "Message layouts from the reflection data" (offsets in the object; JSON key in brackets):
@@ -6704,7 +7160,9 @@ Unknown: which actions send `putWastedBaggages` (thrown away, left behind, sunk 
 is a nearby name), the unit of `x`, `y`, `z`, whether `lgd` echoes the last `ud`, how many answered cases the game makes
 (`WastesRealizeNumMaxPerRequest`), and whether it deletes a case when its porter picks one up.
 
-### Shared lockers through the server (2026-11-20, static)
+### Shared lockers through the server
+
+**Evidence:** Static (2026-11-20).
 
 Read from the pinned executable only (build 13300582), nothing called and no game run. Confidence: **high** for loads,
 stores, enum values and message shapes read instruction by instruction; **medium** for which game action reaches which
@@ -6785,7 +7243,9 @@ whether the case shows in its shared locker (`M+0x50` entries, and the locker's 
 `setMissionProgress` state, and the first copy's next `getOrderedMissions` and what its locker shows; (4) any
 `sendLike` with the mission id; (5) give counted items to the shared locker: the Supply mission's `si`.
 
-## Which screen is up: state flags and the open menu page (2026-11-14, static only)
+## Which screen is up: state flags and the open menu page
+
+**Evidence:** Static only (2026-11-14).
 
 Read from the pinned executable only; nothing here has been read from a running game yet. The mod's reader is
 `mod/ui.h` (`puppet.ui`, pad `waitui`). The live checklist at the end settles what is marked inferred or unknown.
@@ -6879,7 +7339,9 @@ entries of the layer lists.
 lists (the top dialog or panel) and what they point to; `puppet.ui dump` writes the menu, both managers and the first
 four entries of each list (0x200 bytes each, from 0x40 before the entry) to the mod log.
 
-### Live checklist (one run, one copy, Episode 3 save; `virtual_pad` on so the mod logs every change)
+### Live checklist
+
+**Evidence:** For one run, one copy, Episode 3 save; `virtual_pad` on so the mod logs every change.
 
 Each step: do it with a pad script, then read the newest `UI state:` line (`puppet.ui` with `state <stamp>` forces one).
 
@@ -6901,7 +7363,9 @@ Each step: do it with a pad script, then read the newest `UI state:` line (`pupp
 Then correct the masks in `mod/ui.h` (`LoadingMask`, `PausedMask`, `MenuMask`, `CutsceneMask`) for anything that
 differed, and replace `item=unknown` once step 3 found the index.
 
-### Menus and the mouse: the pointer decides (2026-11-22, static; the cargo pages' Confirm, not yet seen live)
+### Menus and the mouse: the pointer decides
+
+**Evidence:** Static; the cargo pages' Confirm, not yet seen live (2026-11-22).
 
 - **Where the pointer comes from.** The game has two `GetCursorPos` calls. One is in the window procedure
   (`0x1a19be0`, the `WM_SETCURSOR`/`WM_NCHITTEST` path). The other is the window's method `+0x88` (`0x1a17f70`):
@@ -6933,7 +7397,9 @@ differed, and replace `item=unknown` once step 3 found the index.
   mouse of an inactive window (`+0x50`, `0x19b9140`) and calls `SetForegroundWindow`; button-up messages are not handled.
   Deactivation (`+0x48`, `0x19b9580`) sets `+0xb9` and clears both buffers.
 
-## Shout, scan and vitals for the partner (2026-11-14, static only, nothing called)
+## Shout, scan and vitals for the partner
+
+**Evidence:** Static only, nothing called (2026-11-14).
 
 Build 13300582. Everything here was read from the executable; no address in this section has been read or called in a
 running game yet. The mod's use of it is `mod/signals.h`.
@@ -6980,7 +7446,7 @@ on the porter's animation manager; both are mirrored controls, so the body's upp
 `0x26e64c0`, sets as a request). `S+0x60` is the owning entity, `S+0x4850` the scan state (u32; the function writes 0, 2, 3 and 4 and compares
 with 5; 4 is written when the pulse is fired), `S+0x486c` / `+0x4870` its timers. When the pulse fires (`0x282c528`)
 it does `inc dword [S+0x4874]`, sets `S+0x4868 = 0.8f` and state 4. **Inferred:** `S+0x4874` is a count of pulses
-fired; the mod reads it to see a scan (unverified live).
+fired; the mod reads it to see a scan (UNVERIFIED live).
 
 **Established - what the pulse is drawn from:** right after counting, the function writes named global render
 variables with `0x22af4f0(name, float)`, `0x22af220(name, int)` and `0x22af7b0(name, bool)`: for slot `n = count & 1`,
@@ -6991,7 +7457,9 @@ object's `+0x2ac`), then `OdradekSensorLastIndex = n` and `OdradekSensorLastInde
 drives the wave's sweep over time (no time value is among these variables), so whether writing a slot draws a new wave
 at that place or only moves a running one. The mod's `partner_scan: "pulse"` is that experiment.
 
-### Blood, stamina and battery: the real values (live, 2026-11-19)
+### Blood, stamina and battery: the real values
+
+**Evidence:** Live, 2026-11-19.
 
 With `E` the porter's entity (`player + 0x70`):
 
@@ -7031,7 +7499,9 @@ from 0.979 to 0.906, and both stayed there. So the hypothesis stands: the first 
 `Unbalance_Rate` (float 3), read by name from his animation manager like the other controls; the threshold for "off
 balance" (0.5) is a guess until it is watched live.
 
-## Test mode: material crates and the vehicle battery (2026-11-18, static only, nothing called)
+## Test mode: material crates and the vehicle battery
+
+**Evidence:** Static only, nothing called (2026-11-18).
 
 For `mod/testmode.h` ("Test mode" in `README.md`): the item hashes of the six materials' crates, and where a vehicle's
 battery charge is.
@@ -7068,7 +7538,9 @@ field name for a vehicle's charge (the strings `VehicleBatteryGaugeCoefficient` 
 settings). Not known: where the riding vehicle keeps its charge. Next step: with a truck, read the vehicle entity's
 floats before and after a drive (the charge falls) and after a charger.
 
-## Free build: the rules on where a structure may stand (static 2026-11-19; to be confirmed live)
+## Free build: the rules on where a structure may stand
+
+**Evidence:** Static 2026-11-19; to be confirmed live.
 
 Aiming the construction device: tick `0x28d8a30`, preview `0x28b1c60`, master check `0x2c38200` by category (general
 `0x2c38740`, bridge `0x2c36590`, jump stand `0x2c3a560`, ladder `0x2c3c070`, rope `0x2c3f120`); passing sets player `+0xc08`
@@ -7080,7 +7552,9 @@ settle changes must be on whenever such a structure exists. `freebuild.h` has ev
 without its far end is taken down at `0x2d1fab0`), the per-kind `LimitOfPlayerCreation` (config `+0x90`: past it the game
 deletes an older structure), and `RestoreLastStrandingConstructions` (`0x2c8a710`), which still deletes overlaps.
 
-## Icons on the device map (live, 2026-11-19)
+## Icons on the device map
+
+**Evidence:** Live, 2026-11-19.
 
 The map menu's update `0x31baa60(map = widget+0xaf0, ...)` empties its icon list and calls `0x31bda70(map, xmm1)` from the only
 call site `0x31bac63`; that function gathers the markers, adds each with `bool 0x31a8780(map, item*)`, then sorts and gives
@@ -7094,7 +7568,9 @@ The label under the cursor comes from the call at `0x319c5e6` to `0x31c5fd0(item
 to set the title of its own icons (id top byte `0x4d`). `mapicons.cpp` retargets both calls through stubs in the padding at
 `0x31ba24b` and `0x31b9cfb`. No marker is made, so none of this is saved.
 
-## Map markers shared: another player's pin on this map (static, 2026-11-20, nothing called)
+## Map markers shared: another player's pin on this map
+
+**Evidence:** Static, 2026-11-20, nothing called.
 
 For `mod/groupmarkers.h`: a player's pins are read from the user-marker block ("Map markers" above) and the others' are
 drawn as map icons ("Icons on the device map"), never as user markers. What the code says:
@@ -7121,7 +7597,9 @@ drawn as map icons ("Icons on the device map"), never as user markers. What the 
   has the user marker's layout there), and the game's own routine that marks a MULE. A live read of the pool before and
   after a tag is the next step.
 
-## HUD markers: the icon a slot shows, and names over far players (static, 2026-11-20)
+## HUD markers: the icon a slot shows, and names over far players
+
+**Evidence:** Static, 2026-11-20.
 
 The marker HUD logic `L` (vtable `0x3e53b50`) rebuilds its record list `P = L+0x1a3c0` every frame in `0x30941b0` (called
 from the update `0x3096960`), adds records with `0x308ea00(P, kind, pos, marker, id, flag)` and sorts with `0x30934b0`
@@ -7164,7 +7642,9 @@ id `+0x28` (the marker's own id when there is one).
   subtree instead (the recipe above) mutates the menu graph from a HUD task that runs beside another (`0x37016a0` submits two
   payloads), which nothing here shows to be safe; not done.
 
-## Keeping structures out of the world (static 2026-11-19; live the same day)
+## Keeping structures out of the world
+
+**Evidence:** Static 2026-11-19; live the same day.
 
 Manager `M = [image+0x7bf4960]`; objects: count `M+0x56a258`, pointers `M+0x56a260`. In an object: id `+0x30`, type `+0x34`, state
 `+0x36` (0 Inactive, 1 Unrealized, 2 Realized, 3 Removing, 4 being realized), body `+0x88`, owner `+0xb2`, online id `+0xb8`,
@@ -7188,7 +7668,9 @@ The load wrapper `0x2c9bc70(rcx, rdx, r8)`, called at `0x2e11b75`, is followed t
 records are numbered `10000 + ++[M+0x572d34]`, and the count is saved, so its value after the load separates the save's records
 from what is built later.
 
-## Common telop: a caption of any text (live, 2026-11-19)
+## Common telop: a caption of any text
+
+**Evidence:** Live, 2026-11-19.
 
 `DSUINodeGraphBindings_sShowCommonTelop` `0x3055f40(int pivot, float x, float y, const char16_t* title, const char16_t* text,
 float seconds)`, game thread. Both strings must be non-null. `0x3054b10(0, 1)` hides it at once. It needs the UI owner
@@ -7202,7 +7684,9 @@ last one ending and queues the new one, so the old caption fades out and only th
 second with nothing readable). The hide call marks the first one ending at once and drops the rest. Hide and then show, in
 one tick, replaces the text with no visible gap. Writing a new string into a telop already up changes nothing on screen.
 
-## Common dialogue: text and up to three buttons (live, 2026-11-19)
+## Common dialogue: text and up to three buttons
+
+**Evidence:** Live, 2026-11-19.
 
 Menu page 6. `dlg = *(owner+0x2c0)`, `owner = *(image+0x7c00128)`. The game's simple call is `0x30f3760(dlg, setting, const
 Text* body, callback*)`; the mod builds the same record so it can set the labels. Record of 0x48 bytes:
@@ -7224,7 +7708,9 @@ keeps the types, so the three rows answer 2, 3 and 4; Esc answers 4. `dlg+0x20` 
 counts those waiting. `*(image+0x57965f8)` (the menu layers) is null in the world; when set, its `+0xb0` then `+0x10` is the
 open page. The world is not paused. After an answer the next dialogue takes input about two seconds later.
 
-## Saving and loading on request (2026-11-14, static only, nothing called)
+## Saving and loading on request
+
+**Evidence:** Static only, nothing called (2026-11-14).
 
 Build 13300582, read with objdump from the pinned executable; no game ran. The mod's calls built on this are behind
 `story_resync` and its lab commands (`mod/story.h`); nothing below has been confirmed live.
@@ -7305,7 +7791,9 @@ request sets to 3 when it was 0.
   delaying it;
 - whether a save made with flag `0x40` really loads without a wake-up scene, and where the porter stands after it.
 
-## Story orders: what a mission request does for a main order (2026-11-14, static only)
+## Story orders: what a mission request does for a main order
+
+**Evidence:** Static only (2026-11-14).
 
 - The three requests the mod uses for standard orders (start `0x33b80a0`, success `0x33b82d0`, fail `0x33b75e0`)
   are the ones the game's mission scripts call: the script commands `DSMissionLogicCommand_sRequestMissionStart`
@@ -7329,7 +7817,9 @@ request sets to 3 when it was 0.
 - The mod sends a story order's "fail" only for state 8; any other way out of "in progress" (states 32 cancel, 64
   not available, 128, 256, 512, 1024, 2048 exist in `EDSMissionState`) is logged (`ORDER story ...`) and not sent.
 
-## Delivery rewards: likes, porter grade and facility connection levels (2026-11-15, static only, nothing called)
+## Delivery rewards: likes, porter grade and facility connection levels
+
+**Evidence:** Static only, nothing called (2026-11-15).
 
 Where the game keeps them:
 
@@ -7399,7 +7889,9 @@ The mod (`rewards.h`, `share_rewards`): reads the records once a second, sends a
 rises, and tops the partner's record up to that total with `0x2f29f00(R, resource, short, null)`. Called live on
 2026-11-15 (next section).
 
-### Why points at the cap left the level at 2: the facility's level cap (2026-11-15, static)
+### Why points at the cap left the level at 2: the facility's level cap
+
+**Evidence:** Static (2026-11-15).
 
 Seen live (2026-11-15, an Episode 3 save): `0x2f29f00` from the mod's tick took facility `3cbb068` from 215 to 216
 points and then to 9450, the most its record takes, without a fault, and the record's level stayed 2. The same
@@ -7474,7 +7966,9 @@ Live checklist (one copy, the Episode 3 save, `share_rewards` on; read-only exce
    path of the add routine, not run live yet (the 2026-11-15 run never crossed a threshold below the cap).
 4. Compare one row's `level cap` with the stars the map shows as reachable for that facility, if it shows them.
 
-## Many bodies of the player's kind in one game (live, 2026-11-16)
+## Many bodies of the player's kind in one game
+
+**Evidence:** Live, 2026-11-16.
 
 The entity creator used for the partner's own body (`EntityResource_ExportedCreateEntity` on the resident double's
 resource) was called 80 more times in one session, 300 ms apart. Every call returned a `DSPlayerAKukanEntity`; every
@@ -7484,7 +7978,9 @@ double.cpp), `SetVisible`/`SetSleeping`, the fixed-position mover and the join t
 Removal through the game's queued removal worked for all of them while the game ran on. Cost on the mod's side:
 about 170 microseconds per body per game-thread tick (what takes the time inside a tick was not measured).
 
-## Boss replays (Director's Cut Boss Battle; static, 2026-11-20)
+## Boss replays
+
+**Evidence:** Director's Cut Boss Battle; static, 2026-11-20.
 
 RVAs of build 13300582. **Established** means read in the disassembly; **inferred** is marked; nothing here was run
 live when it was written.
@@ -7516,7 +8012,7 @@ live when it was written.
   0xfeb4), 0)` (the facility table, 0x710 bytes per row, `+0x80`; handle `0x1fffff` is none). The terminal's own path
   (`0x27919e9`) passes the facility of `+0xfeb0` through `0x2c57350`. What `+0xfeb4` holds outside that path, and
   whether the room opens from anywhere, is **unknown**.
-- **A human boss's life (inferred, unverified).** `Entity_ExportedGetHealth` is `entity->vtable[0x78]`, GetMaxHealth
+- **A human boss's life (inferred, UNVERIFIED).** `Entity_ExportedGetHealth` is `entity->vtable[0x78]`, GetMaxHealth
   `[0x80]`; `Entity_ExportedSetHealth` (`0x2361d10`) goes to the destructibility D = `entity+0xc0` (`0x23ec3f0`): it
   writes the damage `D+0x68 = full + D+0x6c - health`, full being `*(D+0x30)+0x24`, then `0x23ec970`. Where Higgs's or
   Cliff's entity is found is unknown (lab `bosslife 1` logs the porter's D and the actor manager's units).
@@ -7524,7 +8020,9 @@ live when it was written.
 The mod: `replayhooks.h` (the four call sites, through padding at `0x30ee89f`, `0x27679fe`, `0x33c9c6e`,
 `0x33b8710`), lab commands in `puppet.cargo` (README "Boss Battle replays together"), `groupreplay.h`.
 
-## Materials and repairs of a structure (static, 2026-11-20)
+## Materials and repairs of a structure
+
+**Evidence:** Static, 2026-11-20.
 
 RVAs of build 13300582, read from the executable only (nothing here was run live when it was written). **Established**
 means read instruction by instruction; **inferred** is marked. The mod: `groupsupply.h` (`group_materials`).
@@ -7573,7 +8071,9 @@ amount by the job's `+0x20` and repairs its road through `0x2e79650` instead.
 `+0x210` staying 0) or the builder's own entry lands elsewhere; whether the repair values are in the material order of
 `+0x210`; which menu path a "Repair" in the structure's menu takes besides `0x2d32aa0`. The lab command `supply 0`
 (mod/README.md, "Materials and repairs on shared structures") lists each structure's counts and durability to check them.
-## Blood for a downed or caught player (static, 2026-11-20; nothing called yet)
+## Blood for a downed or caught player
+
+**Evidence:** Static, 2026-11-20; nothing called yet.
 
 For `mod/rescue.h` (README "Blood for a downed or caught player"). Build 13300582, read from the executable only.
 
@@ -7604,7 +8104,9 @@ For `mod/rescue.h` (README "Blood for a downed or caught player"). Build 1330058
 - **Unknown, for the live check:** whether a porter who is down (death state 9, or a MULE knock-out) keeps blood given
   while down and gets up sooner, or the game sets it again; whether the setter's config bits are set in some state.
 
-## Footpaths: the roads porters walk (2026-11-20, static)
+## Footpaths: the roads porters walk
+
+**Evidence:** Static (2026-11-20).
 
 Read from the pinned executable only (build 13300582), nothing called and no game run. Confidence: **high** for loads,
 stores, branches and message shapes read instruction by instruction or from the reflection data; **medium** where a
@@ -7722,7 +8224,9 @@ read `system+0x148` before and after, and look along the walked line in the seco
 
 The mod: `groupfootpaths.h` (the ask-again byte), the server: `world/footpaths.h` (README "Footpaths walked together").
 
-## Builder names and likes on live-built copies (static, 2026-11-20/21; not run in a game)
+## Builder names and likes on live-built copies
+
+**Evidence:** Static, 2026-11-20/21; not run in a game.
 
 Pinned build 13300582, the hash in "Static reverse-engineering inventory"; focused `objdump` disassembly only, nothing
 called. **High** where the stores and calls are named (read instruction by instruction), **medium** where a meaning
@@ -7768,7 +8272,9 @@ Unknown until a live run: that the hologram then shows the name and the count, t
 with the copy's online id (`sendLike` `oid`), and that the 3 s history read causes nothing else (the same tick also
 sends this game's pending likes).
 
-## Ziplines: how the game links them (static, 2026-11-20)
+## Ziplines: how the game links them
+
+**Evidence:** Static, 2026-11-20.
 
 Question: can a received zipline (another player's, made as the Net variant 23) be linked to and ridden across, and
 does a link one player makes between his and another's zipline reach the others? Read from the pinned executable only.
@@ -7826,7 +8332,9 @@ of play in state 0 (`server_world`, "Keeping structures out of the world"), whic
 `ziplines.h` checks the lists against the rule and repairs with the four routines above (high confidence in the
 layout and the routines: read from the zipline's own code; the repair calls not yet run in a game).
 
-## Gestures (2026-11-20, static only, nothing called)
+## Gestures
+
+**Evidence:** Static only, nothing called (2026-11-20).
 
 Build 13300582. Read from the executable only; no address here has been read or called in a running game. The mod's
 use of it is `mod/gestures.h` (README "Gestures").
@@ -7882,7 +8390,9 @@ pinned call has no effect beyond the porter's action (the handler's other cases 
 **Confidence:** high for the addresses, the enums and the message-to-request mapping (straight-line code); medium for
 the meaning of the variants and the ends (read from the update phases, not run); none for the look of any gesture.
 
-## Odradek scan (static, 2026-11-21, nothing called; for `group_scan`)
+## Odradek scan
+
+**Evidence:** Static, 2026-11-21, nothing called; for `group_scan`.
 
 Build 13300582, read from the pinned executable only. It extends "Shout, scan and vitals for the partner" above (the
 scan state machine `0x282b530` on the porter's state object `S = *(entity+0x54c8)`, the pulse counter `S+0x4874`, live
@@ -7953,7 +8463,9 @@ give the ids), then, for one gazer id not in the list, call `0x22fb870(actor man
 0x32c2a99d, +0x18 = 1})` alone and watch whether that BT is drawn; then `0x278aeb0` alone with the arguments above;
 compare the entry written with one the game wrote.
 
-## Vehicles left by other players: the game's online-vehicle request (2026-11-20, static only, nothing called)
+## Vehicles left by other players: the game's online-vehicle request
+
+**Evidence:** Static only, nothing called (2026-11-20).
 
 Build 13300582 (hash above), read-only, RVAs. Used by `parked.h` (`parked_vehicles`). Confidence: the call sites,
 layouts and flag writes below are read from the instructions; what a flag *means* is marked as inference.
@@ -8028,7 +8540,9 @@ layer does not know (the queue's story-state refusal, a lost vehicle); what `0x3
 vehicles (the mod does not call it: the `DSNetVehicleInfo` stays unused); whether a save keeps the copy's id; how many
 free actors a unit has.
 
-## Deliveries made together (static, 2026-11-21, read-only executable; nothing called)
+## Deliveries made together
+
+**Evidence:** Static, 2026-11-21, read-only executable; nothing called.
 
 What the mod needs to see that this porter completed an order, and what the delivery carried (`together.h`). Method: the
 script bindings' names (`DSMissionInfo_*`) are registered by `0x3327...` with a `lea rax,[function]` just before the
@@ -8071,7 +8585,9 @@ success by request), the bit 9 of a premium order while it is under way, the num
 counts or shows a like-history entry whose object id is not an object of the world (the server names the credit
 there).
 
-## Watching another player (static, 2026-11-21, nothing called)
+## Watching another player
+
+**Evidence:** Static, 2026-11-21, nothing called.
 
 Build 13300582, read from the executable only; no address here has been read or called in a running game. The question:
 can the camera follow another player's body (the mod's own Sam, `others.h`) instead of the porter, the way a spectator
@@ -8115,7 +8631,9 @@ and on the next three frames, and take a screenshot each time. Note whether the 
 `f` means), whether it springs back when the mouse moves, and whether `C+0x29d` bit `0x40` clears after one frame (a
 one-shot request) or stays. Then the same with `SetCameraRotationPitch`. Only if all of that is clean would the watch
 turn the camera towards the watched player while the list is held.
-## Delivery board metadata (2026-11-21, static only)
+## Delivery board metadata
+
+**Evidence:** Static only (2026-11-21).
 
 Read-only evidence in build 13300582; nothing in this section was run in a game. The board uses the same static mission
 array and 0xa0-byte records as `orders.cpp` (section "Orders"). State 4 means active. Resource `+40` is DisplayNo;
@@ -8139,7 +8657,9 @@ The reader bounds counts, preserves 64-bit mission IDs as hex strings, returns n
 and returns an empty snapshot only when the table was read and there are no active orders. Fake-memory fixtures exercise
 these offsets; the mapping from category 2/3 to these reflected resources and terminal IDs/classes must still be compared
 with the live order menu on the supported build.
-## Player colour rendering limits (I5, source/static-record review)
+## Player colour rendering limits
+
+**Evidence:** Source and static-record review.
 
 Reviewed the established hologram-name, info-log, device-map and HUD-marker
 contracts above against their current adapters. This review did not examine a
@@ -8163,7 +8683,9 @@ outlines/shadows for light scenes, colour changes while a label stays selected,
 and colour propagation across linked servers. No speculative markup or memory
 writes were added. The palette's black/white contrast is tested numerically;
 actual scene readability still needs live checks after native rendering exists.
-## Markers on a player who is down or caught (static, 2026-11-21, nothing called)
+## Markers on a player who is down or caught
+
+**Evidence:** Static, 2026-11-21, nothing called.
 
 The HUD icon resource `DSUIMarkerHUDIconResource` (reflected members read from the pinned executable, offsets from the
 object): kind `k` has its item at `+0x20+8*k` (as "HUD markers: the icon a slot shows" above). Among them, `+0x4b8`
@@ -8181,7 +8703,9 @@ with the new state's icon; the record is gone the tick the flag is. Unknown unti
 MuleRestrainedIcon look like and whether their textures are loaded outside a MULE camp (the restyle leaves the slot with
 `0x98`'s icon when the item or its textures are missing).
 
-## Where the player looks (static, 2026-11-21, nothing called)
+## Where the player looks
+
+**Evidence:** Static, 2026-11-21, nothing called.
 
 The marker HUD's update `0x3096960` (`r12` = the logic `L`, `mov r12,rcx` at `0x3096989`) projects each record with
 `0x329dd60(out, *(L+0x18), point)` (`0x3096dcf` loads the menu from `L+0x18`). The projector's first call is
@@ -8204,7 +8728,9 @@ ray points level or up, or lands beyond 290 m (the server takes a ping's place w
 the place is 290 m along the ray's heading at his height. The log names the row used (`camera row N`): a live run shows
 which row the game uses.
 
-## Handing equipment over (static, 2026-11-21, nothing called)
+## Handing equipment over
+
+**Evidence:** Static, 2026-11-21, nothing called.
 
 Reflected enums (descriptor `-1`, kind 3, u16 count at `+8`, values at `+0x18`, 0x28 bytes each):
 - `EDSBaggage2Category` (`0x4c31608`): 0 Private, 1 SamMission, 2 SimpleMission, 3 OnlineMission, 4 Mule,
@@ -8244,7 +8770,9 @@ ammunition): the giver's wear and remaining ammunition do not travel. Unknown un
 by `CreateBaggage` is usable when picked up, whether the game counts a Private record taken out by `DeleteBaggage` as
 lost equipment anywhere, and the category the made record gets.
 
-## Story bosses in group play (static synthesis, 2026-11-21)
+## Story bosses in group play
+
+**Evidence:** Static synthesis, 2026-11-21.
 
 RVAs of build 13300582, synthesized from the verified records in this file (no `ds.exe` binary was mounted in the
 game-free worker sandbox, so no new disassembly was run). The mod: `storyboss.h` / `storyboss.cpp` (`group_bosses`).
@@ -8289,7 +8817,9 @@ game-free worker sandbox, so no new disassembly was run). The mod: `storyboss.h`
     it logs `STORYBOSS refused safely: ...` together with a one-shot dump of active GameActor manager units
     (`vtable-base:count`), complementing `bosslife 1`.
 
-### Human story boss readers (game-free implementation, 2026-11-22)
+### Human story boss readers
+
+**Evidence:** Game-free implementation, 2026-11-22.
 
 **UNVERIFIED for Higgs and Cliff.** No new disassembly or game run was performed. (Superseded by "Titan and Higgs
 health" and "Cliff health" below: both keep their life on their actors, the unit RVAs are known, and the
@@ -8349,7 +8879,9 @@ write preconditions, default-off config and per-kind isolation, replay gates, jo
 12 new `MUTANT_STORYBOSS_*` protections are registered with the existing parallel runner. This proves the candidate
 layout's implementation, not that the candidate offsets or unit identity fit the game's human bosses.
 
-### Titan and Higgs health (static, 2026-11-23; constants UNVERIFIED until a live read)
+### Titan and Higgs health
+
+**Evidence:** Static, 2026-11-23; constants UNVERIFIED until a live read.
 
 Live facts this starts from (a read-only boss probe in Boss Battle replays, 2026-11-23): replay code 289 is the BT titan,
 a `DSCatcherGameActor` (actor vtable `0x3daf3e8`) in the ordinary `DSCatcherGameActorUnit` (`0x3daf530`), body a
@@ -8412,7 +8944,9 @@ a direct store is honoured by the bar (the titan's record percent is recomputed 
 whether a phase change of either boss replaces the actor, component or state block (the writers re-read and refuse
 then).
 
-### Cliff health (static, 2026-11-23; constants UNVERIFIED until a live read)
+### Cliff health
+
+**Evidence:** Static, 2026-11-23; constants UNVERIFIED until a live read.
 
 Live (read-only boss probe, 2026-11-23): replay codes 292, 293 and 294 (rows 36-38 + 256) are Cliff's battlefields,
 full of MULE soldiers (`DSMuleGameActorUnit` `0x3db71b8`, `DSMuleCPGameActorUnit` `0x3dbe8d0`); 292's game state is
@@ -8439,7 +8973,9 @@ life stored directly skips the escape the hit would have caused; the next real h
 threshold (whether that resets life up to it is not known: a live check). The mod: the exact Cliff unit and actor
 class, percent `100 * life / MaxLife`, a lower nonzero life written at `+0x160` after a fresh re-read.
 
-## A story BT boss on demand (static, 2026-11-22)
+## A story BT boss on demand
+
+**Evidence:** Static, 2026-11-22.
 
 Question: how to bring a story BT boss (whale, titan) into a game for a test, without a save at that point of the story.
 RVAs of build 13300582, read from the executable; nothing here was run live. **Established** means read in the
@@ -8502,7 +9038,9 @@ two porters must be shown to each other there); whether a replay writes anything
 is a separate mission that returns to the room); a replay player next to a campaign player in the same arena would share
 the fight too.
 
-## Strand contracts (static, 2026-11-21; nothing called)
+## Strand contracts
+
+**Evidence:** Static, 2026-11-21; nothing called.
 
 Question: which gateway calls make, cancel and read a strand contract, and in what shape? Read from the pinned
 executable (build 13300582) only; no game was launched.
@@ -8539,7 +9077,9 @@ player ids, which the game knows from the objects' `c`, are expected), what `uid
 `history`, the unit of `t`, and what fills `u` and `targetIds`. The server side is in `../world/README.md`, "Strand
 contracts". A live check: sign in to `coop-world` with `--trace`, make a contract from the game's menu, and read the
 `setStrand` and `getRelationships` bodies in the trace.
-## Rankings: the Director's Cut leaderboards (static, 2026-11-21)
+## Rankings: the Director's Cut leaderboards
+
+**Evidence:** Static, 2026-11-21.
 
 RVAs of build 13300582, read in the disassembly and the reflection data (`otgc.py`); nothing here was run live.
 
@@ -8584,12 +9124,14 @@ RVAs of build 13300582, read in the disassembly and the reflection data (`otgc.p
   bosses, races and firings: `DSRankingResources`); when the game sends updateRankingRecords and
   deletePlayerRankingRecords; the JSON key of getPlayerRankingRecords' season.
 
-## Assisting the BT struggle (static, 2026-11-21; chain corrected live, 2026-11-22)
+## Assisting the BT struggle
+
+**Evidence:** Static, 2026-11-21; chain corrected live, 2026-11-22.
 
 Build 13300582, executable SHA-256 `9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`.
 Read-only PE inspection and focused MinGW objdump disassembly; no game launched or native function called.
 This refines the earlier "Blood for a downed or caught player": an external **terminal escape call** is still
-unverified, but the drag has a native accumulator that can be assisted without requesting a state transition.
+UNVERIFIED, but the drag has a native accumulator that can be assisted without requesting a state transition.
 All addresses below are RVAs.
 
 **Corrected 2026-11-22 (static re-derivation, then read live): the chain to T.** The first pass took
@@ -8698,14 +9240,16 @@ non-finite or implausible gauges/scales. Add at most one native increment, furth
 threshold, and clamp to the threshold. Re-read all guards and require the identical snapshot before writing only
 the four-byte progress float. The game decides when to enter phase 12 and performs all cleanup. Each helper request
 is handled once with rescue's 10-second receive gap across all helpers. Receipt confirms a progress write, **not
-an escape**. Live timing, phase availability, the native release and its safety after assistance remain unverified.
+an escape**. Live timing, phase availability, the native release and its safety after assistance remain UNVERIFIED.
 
 Validation: the executable hash matched; both runtime signature byte sequences matched at their stated RVAs and
 occurred exactly once in `.text`; focused disassembly corroborated the sites above. Game-free fake-memory tests
 exercise the guard, bounded increment, stale snapshot refusal and exact four-byte write on the live layout (with the
 inventory at `E+0x54c8` and its null `+0x8a0`); mutant `PULL_FREE_OLD_CHAIN` (the first pass's chain) must fail them.
 The chain and the sub-states were read live (above); an assist itself has not run live.
-## Spectating another player: camera target and transform write (2026-11-21; static pass on ds.exe 2026-11-22)
+## Spectating another player: camera target and transform write
+
+**Evidence:** 2026-11-21; static pass on ds.exe 2026-11-22.
 
 Goal: watch another player's delivery (`spectate` in `mod/spectate.h`), either by retargeting the third-person camera
 onto another player's shown body (`DSPlayerAKukanEntity`, `mod/body.h`) or by driving the camera's world transform as a
@@ -8738,7 +9282,9 @@ nothing was called and no game ran. Anything not read from code is marked **unkn
   `mod/spectate.cpp` extends the same hook to swallow `RIM_TYPEMOUSE` moves and button-downs (always passing every
   `RI_MOUSE_*_BUTTON_UP` through) while collecting relative mouse deltas for camera orbit and `VK_ESCAPE` to return.
 
-### How the game picks the camera it shows (static, 2026-11-22)
+### How the game picks the camera it shows
+
+**Evidence:** Static, 2026-11-22.
 
 All addresses are RVAs. `Player` is the object the manager `0x7bc7568` hands out (`Player_sExportedGetLocalPlayer`,
 `0x23ca2e0`); its constructor is `0x23c2220` (vtable `0x3d0f1c0`, second vtable at `+0x40`).
@@ -8786,7 +9332,9 @@ All addresses are RVAs. `Player` is the object the manager `0x7bc7568` hands out
   a reference to an object at `-0x20`, which does not match the raw `Player` pointer stored by `0x24310f0`; they may be
   other camera entity types. Retargeting the orbit onto a borrowed body therefore stays unattempted.
 
-### Unknown (requires further static inspection of `ds.exe` or live verification)
+### Unknowns
+
+**Evidence:** Each requires further static inspection of `ds.exe` or live verification.
 
 1. **Third-person follow/orbit target retargeting:** where `ThirdPersonPlayerCameraComponent` stores its follow/orbit
    target (the camera stack and how cutscene cameras take over are now read, above), and whether pointing the orbit target at a
@@ -8833,7 +9381,9 @@ available or refuses, `spectate` uses the free-follow camera fallback:
 - Live result (2026-11-22): the free camera does not hold. The watch started (input held, 34 writes) but the view never
   moved and the override detection stopped it with "camera driven by the game"; Esc restored everything.
 
-### Pushing a camera for the watched player (static, 2026-11-22)
+### Pushing a camera for the watched player
+
+**Evidence:** Static, 2026-11-22.
 
 Read from `<game dir>/ds.exe` (build 13300582) with objdump, the `.pdata` bounds and a rel32/RIP-reference index; nothing
 was called and no game ran. This is the route `mod/spectate.h` now takes (`StackApi`, `PushedCamera`).
@@ -8895,9 +9445,9 @@ was called and no game ran. This is the route `mod/spectate.h` now takes (`Stack
   parent** (`+0x70 == 0`), besides the class and component checks; with only the porter's camera on the stack the route
   refuses before any game call ("no plain camera to copy") and the free fallback runs (and stops on the override).
   Whether the third-person component is in the camera's type table at all is **unknown** (the id table read may be
-  wrong, or the component may be found elsewhere); the live kit should dump the porter camera's components
+  wrong, or the component may be found elsewhere); a live probe should dump the porter camera's components
   (`+0x90` count, `+0x98` pointers, each one's vtable) and `Player + 0x180`.
-- **Live probe (2026-11-22, gn68, read only, before any watch and again with the pause menu open: identical):** the stack
+- **Live probe (2026-11-22, read only, before any watch and again with the pause menu open: identical):** the stack
   held one camera, the porter's (`CameraEntity`, mode 2, parent = the porter); `Player + 0x180` was 0 (no game camera
   of the player's own). The porter camera's 9 components: `DSThirdPersonPlayerCameraComponent` (vtable `0x3d6edd0`),
   `VegetationCollisionComponent`, `AttachedLightsComponent`, `SceneComponent`, `SoundComponent`,
@@ -8911,7 +9461,7 @@ was called and no game ran. This is the route `mod/spectate.h` now takes (`Stack
   and adds its component count (`add ebx, [resource + 0x90]` at `0x234f500`) without a null check; it rebuilds the
   entity's component list from the resource and sets flag `0x40000`. A bare `CameraEntity` (constructor `0x242b2f0`)
   would fault there, and skipping the step leaves an entity the world add and update were not written for. Not built.
-- **The camera resources reachable from the porter (live probe gn72):** the porter camera's own `CameraEntityResource`
+- **The camera resources reachable from the porter (live probe):** the porter camera's own `CameraEntityResource`
   (vtable `0x3d19670`; resolved like `0x1dde990`: block `[entity + 0x58]`, object `[block]`, loaded when bit 59 of
   `[block + 8]`, resource `[object + 0x20]`) lists five component resources (`+0x90` count, `+0x98` pointers):
   `DSThirdPersonPlayerCameraComponentResource` (vtable `0x3d5e460`), `VegetationCollisionComponentResource`,
@@ -8919,7 +9469,7 @@ was called and no game ran. This is the route `mod/spectate.h` now takes (`Stack
   parameter block `[porter + 0x510]` (whose `+0x320` camera resource `0x269f540` uses for a child camera of the porter's
   camera) was null in play.
 - **Where this leaves the watch (2026-11-22): no safe camera source in play.** Ruled out: copying the porter camera's
-  resource (its DS third-person component needs the porter as parent: crash gn63); a camera without a resource
+  resource (its DS third-person component needs the porter as parent: the first crash); a camera without a resource
   (`0x234f3e0`); the player's own game camera (`Player + 0x180` null); the DS parameter block's camera resource (null);
   suspending the third-person update (no gate the game toggles, below); cutscene, flyover and death cameras (their
   resources exist only during those events). Not attempted because they change or forge game data: a copy of the
@@ -8930,19 +9480,19 @@ was called and no game ran. This is the route `mod/spectate.h` now takes (`Stack
   needs a parent entity, or a reviewed way to make a resource object of the game's own (a static pass on the RTTI
   factory `0x1a8eee0` and the streaming manager's `+0x18` for an object not loaded from a file). The mod therefore
   refuses the watch before any game call; the roster's watch then shows the map marker.
-- **A camera resource the game keeps loaded (static, 2026-11-22, after gn72):** `GameLibSystemAssets` (type record
+- **A camera resource the game keeps loaded (static, 2026-11-22, after that probe):** `GameLibSystemAssets` (type record
   `0x4ef1760`, vtable `0x3f50638`, slot 0 getter `0x37cc350`) is looked up by type (`0x1a980e0`) during PlayerGame setup
   (`0x2630a06`) and kept in `*(image + 0x7c309a8)` (cleared at `0x262864a`). Its `+0xc8` is a `CameraEntityResource` from
   which the game itself makes a camera with **no parent**: `0x3643114` and `0x3644320` (a menu/UI system, object field
   `+0x158`) call `0x242c990(resource, 1)`, `0x234f3e0(camera, 0)` and the world add with `(0, 0, 0)`, and never
-  `0x235e990`. Its component resources are **unknown** statically (the kit probe reads them). The mod now tries it after
+  `0x235e990`. Its component resources are **unknown** statically (a live probe reads them). The mod now tries it after
   the stack's plain cameras: it is accepted only with the `CameraEntityResource` class and a component-resource list
   (`+0x90` i32 count, at most 64, `+0x98` pointers) holding neither third-person resource (`ThirdPersonPlayerCameraComponentResource`
   vtable `0x3f2d478`, getter `0x36abab0`; `DSThirdPersonPlayerCameraComponentResource` `0x3d5e460`, getter `0x26471f0`);
   the camera made from it must have the `CameraEntity` class, mode 0, neither third-person type id and **no parent**.
   Photo Mode pushes no camera of its own: its enable (`0x362a7a0`) drives the porter camera's third-person component
-  (live gn105: page 16 open, stack depth 1).
-- **That resource is the flyover camera's (live gn105, static after):** class `FlyoverCameraEntityResource` (vtable
+  (live: page 16 open, stack depth 1).
+- **That resource is the flyover camera's (live, then static):** class `FlyoverCameraEntityResource` (vtable
   `0x3ee94f8`, getter `0x34f6dc0`; type getter `+0x68` → `0x34f68a0`, creator `+0x80` = the generic `0x2366570`), **no
   component resources** (`+0x90` = 0), the same pointer before and after Photo Mode (resident). It makes a
   `FlyoverCameraEntity` (vtable `0x3ee95b8`, getter `0x34f6da0`; constructor `0x34f4ca0` calls the `CameraEntity`
@@ -8973,10 +9523,12 @@ was called and no game ran. This is the route `mod/spectate.h` now takes (`Stack
     `HasMasterSequenceCounter` `0x1e9`) is not read by the camera code (`0x3680000..0x3700000`, `0x2420000..0x2440000`,
     `0x23c0000..0x23d0000` have no `+0x1ee` access); its owner and reader were not found.
   - So the game's own way to take the view from the porter's camera is still another camera on top of the stack.
-- **Unknown until a live run:** whether any plain camera is ever on the stack in play (not in gn63), that the copied resource brings no component that moves the
+- **Unknown until a live run:** whether any plain camera is ever on the stack in play (not in the first run), that the copied resource brings no component that moves the
   camera, how the view, audio listener and streaming follow a camera away from the porter, and whether the game pushes
   its own cameras over the mod's (then the watch ends with "game camera took the view").
-## Other players' death animation and Photo Mode (2026-11-21, static)
+## Other players' death animation and Photo Mode
+
+**Evidence:** Static (2026-11-21).
 
 Read from the pinned executable and the mod's own code only (build 13300582); nothing here has been run in a game yet.
 
@@ -9095,7 +9647,7 @@ edited.
 ## Open-world spawners: the calls the lab commands make (static, 2026-11-23; UNVERIFIED live)
 
 The lab commands `catcherat`, `catcherat_move`, `catcherat_end`, `mulereinforce` and `mulerelease` (`mod/spawners.h`,
-`docs/debug-menu.md` "Open-world spawners") are built on `research/open-world-spawners.md`. Nothing below has run in a
+`docs/reference/debug-menu.md` "Open-world spawners") are built on `research/open-world-spawners.md`. Nothing below has run in a
 game. Each native's first 16 bytes are checked against the pinned image before it is called.
 
 **Catcher fight at a point.** `0x29fafb0(C, &transform, u8 type, entity 0, u32 source 1)`, `C = *(image+0x7bee060)`;
@@ -9166,7 +9718,7 @@ what `catcherkeep` / `catcherfar` / `catcherfar_drop` (spawners.h) do instead.
   String at `+0x80` (its hash cached 0xc bytes before the text by `0x190d040`: crc32c from 0 with bit 31 cleared; the
   catcher key `0x2e8bd95a` is no name string in the executable), its points `+0x88` count / `+0x90` array; a point counts
   when `|point+0x20 - centre| <= range + point+0x60` (radius). Groups come with loaded files: the loaded-objects
-  dispatcher calls `Q->vt[+0x10](collection)` (`0x366b219`) and `Q->vt[+0x18]` on removal (`0x366b622`).
+  dispatcher calls `Q->vt[+0x10] (collection)` (`0x366b219`) and `Q->vt[+0x18]` on removal (`0x366b622`).
 - **The request uses the same points** (`0x2a01b00`, query at `0x2a01df4`): the nearest to the asked place (for sources other than 2 a point
   nearer than the parameter's `+0x24` is ranked by a changed distance: its root plus the range, through `0x3b24dbd`) gives the spec's transform from `+0x20` (3 f64) and
   `+0x38` (9 f32); none: the territory centre. The catcher actor's init `0x2a0db30` (not for the ghost, type 4) queries
@@ -9178,7 +9730,7 @@ what `catcherkeep` / `catcherfar` / `catcherfar_drop` (spawners.h) do instead.
   `RTTIRefObject` counted in the low 22 bits of `+0x18` (`lock xadd`; `0x19f5e50` releases and destroys at 0). The
   catcher manager's removed-objects handler `0x2a270c0(C, collection)` takes a territory out of `C+0x308` (swap with the
   last), `C+0x330`, nulls `record+0x30` of a fight on it, and when its unit was made for it (resource not in `C+0x318`)
-  releases that unit with `0x22fb000(M, collection of resources)` (unit `vt[+0x50]`, `vt[+0x8](1)`, out of `M+0x440`). Its
+  releases that unit with `0x22fb000(M, collection of resources)` (unit `vt[+0x50]`, `vt[+0x8] (1)`, out of `M+0x440`). Its
   loaded-objects handler `0x2a1cc50(C, collection)` lists each `DSCatcherTerritoryLocator` (type `0x4c003d0`) with a resource
   (`0x1904030` append under the lock `C+0x300`, `C+0x340 = 0`) and makes a missing unit with `0x22facd0(M, collection of
   resources)`. Both take any object collection: vtable `0x3b880f8` (`0x1906230`), `+0x8/+0x10` an index, `+0x18` count,

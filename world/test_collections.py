@@ -1,12 +1,12 @@
-"""Collections (../docs/COLLECTIONS.md) on the built server over real sockets: two stand-in games sign in as the game
-does (Ann and Bob, /k/NAME), Ann's game uploads a ladder, a cairn and a bridge, her launcher makes a collection of them,
-and Bob's launcher imports it at the original place on a second server and here on the first: his game says where it is
-with a HELLO to the relay (written byte by byte, core/relay.h), and the server takes his place from it. Each time his
-game's findQpidObjects (what build_received builds from) is handed the imported structures, at the right places, told
-as built by another player (his collection builder, which lookup names "bob · collection"), never by his own id: his
-game sets objects of its own player that its save lacks to Fail. On the first server Ann's game is handed his too.
-Then the same run against a server built with MUTANT_COLLECTION_CREATOR_SELF (the games told that he built them)
-must fail.
+"""Collections (../docs/reference/features/collections.md) on the built server over real sockets: two stand-in games
+sign in as the game does (Ann and Bob, /k/NAME), Ann's game uploads a ladder, a cairn and a bridge, her launcher
+makes a collection of them, and Bob's launcher imports it at the original place on a second server and here on the
+first: his game says where it is with a HELLO to the relay (written byte by byte, core/relay.h), and the server takes
+his place from it. Each time his game's findQpidObjects (what build_received builds from) is handed the imported
+structures, at the right places, told as built by another player (his collection builder, which lookup names "bob ·
+collection"), never by his own id: his game sets objects of its own player that its save lacks to Fail. On the first
+server Ann's game is handed his too. Then the same run against a server built with MUTANT_COLLECTION_CREATOR_SELF
+(the games told that he built them) must fail.
 
   python3 test_collections.py COOP-WORLD"""
 import http.client,json,os,socket,struct,subprocess,sys,tempfile,time

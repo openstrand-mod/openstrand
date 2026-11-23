@@ -3143,7 +3143,7 @@ struct Runtime final:ds::Transport {
         const std::string file="result-"+routeStamp()+"-"+id+".json";
         note((routeWrite(file,json)?"ROUTE result file routes/"+file+"\n":"ROUTE result file not written (routes folder unavailable)\n").c_str());
     }
-    // --- Jobs (jobs.h, jobrunner.h, docs/jobs-design.md): config `jobs` (off; on in test mode). One job loaded (the
+    // --- Jobs (jobs.h, jobrunner.h, docs/reference/features/jobs.md): config `jobs` (off; on in test mode). One job loaded (the
     // config's `job`, or `puppet.job` "load NAME [coop|race] STAMP" from the mod folder's jobs\NAME.dsjob.json), its runner
     // fed every tick with the porter's place, riding flags, cases, vitals and the game's state flags; its actions posted
     // as command lines (jobaction.h) to the same inbox the debug menu uses; a convoy's events over the relay (JobJoin,
@@ -3368,7 +3368,7 @@ struct Runtime final:ds::Transport {
         if(step.show){mod::help::Place place;place.y=760;if(!jobHud->show(u"Job",text,place))jobCaption.tick(std::string(),false,now);}
     }
     mod::jobrunner::Caption jobCaption;uint64_t fakeJobShows=0,fakeJobHides=0;
-    // --- Strandbox, the job editor (jobeditor.h, docs/jobs-design.md "The editor in the game"): config `strandbox` (off; on
+    // --- Strandbox, the job editor (jobeditor.h, docs/reference/features/jobs.md "The editor in the game"): config `strandbox` (off; on
     // in test mode; needs jobs). One draft, edited by `puppet.job` "edit VERB ARGS" lines: the telop's rows post them to
     // the command path, a test driver writes them. Shown on the common telop (F7 -> Strandbox, F7 again hides it, or
     // strandbox_key); while a draft is open its places are HUD markers and K records its line. Save writes the mod

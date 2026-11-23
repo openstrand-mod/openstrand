@@ -1,0 +1,403 @@
+# Debug menu (F7)
+
+Engineering reference for OpenStrand's in-game testing menu (`mod/debugmenu.h`, `mod/commands.h`), its unified command
+path and its full inventory of command files, mod keys and config flags. For contributors and testers using test mode.
+The menu is off by default and is not intended for ordinary play.
+
+- [Enabling and controls](#enabling-and-controls)
+- [One command path](#one-command-path)
+- [Teleports and height](#teleports-and-height)
+- [Inventory](#inventory)
+- [Debug actions (`puppet.debug`)](#debug-actions-puppetdebug)
+- [Open-world spawners](#open-world-spawners)
+- [Not yet implemented](#not-yet-implemented)
+
+## Enabling and controls
+
+- **Enable:** set `"debug_menu": true` in `mod.json` (off by default; requires the game provider and `game_thread`),
+  or enable test mode (`test_mode` via a server rule or launcher Settings), which also opens the menu. Most actions
+  dispatch through command files and require `puppet_probe`; without it, those entries display `(off here)` and refuse.
+- **Open and close:** press **F7** (unused in the game's recorded default bindings — **F8** is bound — and forbidden as
+  test mode's material key), or press **both controller sticks** together.
+- **Navigation:**
+  - Keyboard: **Up** / **Down** select; **Enter** (or **Right**) opens a category or runs an action; when an action has
+    numeric parameters, **Up** / **Down** select a parameter, **Left** / **Right** change by 1 step, **PgUp** / **PgDn**
+    change by 10 steps, **Enter** runs and **Esc** goes back. **Esc** (or **Left**) returns from actions to categories;
+    **Esc** on categories or **F7** closes the menu.
+  - Gamepad: **D-pad** navigates, **A** runs, **B** goes back, **LB** / **RB** page.
+  - Input isolation: keyboard input is held back from the game and from the mod's own keys while the menu is open. Real
+    gamepad input still reaches the game because the proxy has no real-pad hold-back.
+- **Display:** rendered on the game's common telop (the same caption surface as **F1**): up to 9 actions at a time
+  marking `(not yet)` and `(off here)`, selected parameter values, one description line (what it runs or why it
+  refuses), a status line (porter coordinates, active game event, nearby players, commands taken vs posted, test mode),
+  and the last 4 log lines (menu actions/refusals plus mod log lines for 5 s after an action, such as `RIDE goto done`
+  or `CARGO list ...`).
+- **Auto-close:** opens only in active gameplay; closes automatically when a game event starts, another game menu or
+  dialogue opens, chat input opens, the quick-chat wheel or server page opens, or watching another player starts.
+
+## One command path
+
+Every command action uses the exact same code path as test command files (`VERB [ARGS...] STAMP` for a command file
+such as `puppet.cargo` or `puppet.ride`):
+
+- The menu posts a command line to an in-memory inbox ([`mod/commands.h`](../../mod/commands.h)).
+- Each handler calls `Runtime::takeCommand`, which checks the inbox before reading the file on disk, so parsing and
+  execution are identical. The menu duplicates no command implementation.
+- Unclaimed lines expire after 10 s with a log line (`"not taken in 10 s: puppet.map ring"`, indicating the feature is
+  off). At most 16 lines may be queued at once.
+- The debug actions (`puppet.debug`, [below](#debug-actions-puppetdebug)) are gated at execution by `debug_menu` or
+  test mode as well as the validated game-thread callback, so a direct file cannot bypass the gate. Their gauge actions
+  work without `puppet_probe`; cargo still needs its creator (`puppet_probe`).
+
+The other two action types also reuse existing paths:
+
+- **Toggle:** flips the runtime switch read every tick (test mode's stamina, blood and battery — the same switches
+  **F3** controls).
+- **Press:** closes the menu and holds one of the mod's keys for the player (150 ms default; 2 s for the quick-chat
+  wheel, 3 s for the player list, 5 s for **F1**), running the feature's normal key handler and guards.
+
+### Automation, status and logs
+
+- `puppet.menu` command file (with run stamp): `open`, `close`, `key up|down|left|right|enter|back|pgup|pgdn`, and
+  `run ID [V...]` (runs an action by ID with numeric arguments).
+- `mod_status` exposes `debug_menu`: `on`, `ready`, `open`, `level`, `category`, `action`, `runs`, `refused`, `draws`,
+  `posted`, `taken`, `queued`.
+- Log prefix: `DEBUGMENU` (for example `DEBUGMENU panel on: F7 (pad: both sticks)`,
+  `DEBUGMENU -> puppet.cargo rain 60`, `DEBUGMENU refused enemies.spawnmule: not yet (...)`).
+
+## Teleports and height
+
+`goto X Y Z` (Teleport to X Y Z, Teleport by metres) is the game's player teleport with its ground placement, which
+probes only 2 m above and below the asked spot. In a live run, 10 m north along a distribution centre's floor put the
+porter on its roof, 19.3 m up: something after the placement lifted him. So for 3 s after a `goto` the mod watches
+him: found more than 2.5 m above the asked height and within 3 m of the asked spot, he is put exactly at the asked spot
+once with the teleport without placement, and the log says `RIDE goto: lifted N m above the asked height; put at the
+asked height`. The mod has no longer ground probe, so the asked height is the reference: Teleport by metres asks for the
+porter's own height plus "up". Asked inside a hill, the game pushes him up again and he stays on the hill. `place X Y Z
+H` is always exact (no placement).
+
+## Inventory
+
+### Command files (`puppet_probe`)
+
+Each command line has the form `VERB ARGS STAMP` (packed integers where a verb accepts one number).
+
+- `puppet.debug`
+  - Verbs: `porter.heal`, `porter.health BLOOD`, `porter.stamina`, `porter.battery`, `porter.material 0..5`,
+    `cargo.bytype KEY`, `vehicles.truck X Y Z`, `vehicles.bike X Y Z`, `bosses.replay CODE`, `bosses.replay_here CODE`
+    (CODE 31..42, or 287..298 as code+256) ([Debug actions](#debug-actions-puppetdebug))
+  - In menu: Porter, Cargo, Vehicles, Bosses; all share the same parser and execution gate.
+- `puppet.double`
+  - Verbs: `peer` (partner; in group play, nearest other player 2 m to their right), `echo`, `echoown`, `lead`, `off`,
+    `still`, `crowd N` (`0..200`), `own<hex mask>` (research)
+  - In menu: Players: all except `still` and `own`.
+- `puppet.ride`
+  - Verbs: `on`, `off`, `park`, `rider`, `lead K` (`1..3`), `goto X Y Z`, `place X Y Z H`, `seat R F U`, `passenger on
+    HELPER [parent]` / `off`, `tag on/off/all/near`, `stack N`, `stack auto/off`, `stack at ...`, `stack across ...`,
+    `voice N`, `pulse`, `vitals`, `notice`, `continue`
+  - In menu: Players, Movement, Vehicles, Server; excludes `seat`, `passenger`, `stack at/across`, `voice`, `pulse`
+    (research).
+- `puppet.cargo`
+  - Verbs: `create ID`, `give ID`, `delete`, `list M`, `hand 6/7`, `part N`, `stream 1/2/3`, `gear 1/2`, `upgrade 0/ID`,
+    `supply 0/2000000+ID*10+M/3000000+ID`, `voidout 0/N/1000+N`, `paver 0/ID*10+K/1000000+ID`, `gazer 1/2`, `catcher
+    0/1/4/100+N`, `storybosshit 100+N`, `catcherend R`, `cart N`, `cartmove N`, `cartlink 0/1/2`, `cartdel ID`, `rain
+    S`, `unitlose`, `unit`, `loadinfo`, `loadsave`, `loadmake`, `rewards 0/1`, `reward_add`, `order N/+1e9/+2e9`, `mule
+    0..3`, `muleat N`, `mulemove CM`, `mulegoal N`, `mulegoto CM`, `unbuild MASK`, `request CODE`, `construct TYPE`,
+    `replay N`, `replaylog 0/1`, `privateroom 1/2` (0, the direct exit, is refused: it crashed the game twice),
+    `replaycode CODE(+256)`, `bosslife 0/1`, `reptrace 0/1`, `perfrate`, `perfshadow`, `perfhide`, `perffar`,
+    `perfminlod`, `perfpbd`, `tocart`; the open-world spawners ([below](#open-world-spawners)): `catcherat X Y Z [T]`,
+    `catcherat_move X Y Z [T]`, `catcherat_end 0/1/4/101/104`, `mulereinforce N [X Y Z]`, `mulerelease 0/1`,
+    `catcherkeep [T]`, `catcherkept`, `catcherfar X Y Z [T [S]]`, `catcherfar_drop 0/1`, `scenefact M 0/1/2`,
+    `missioncheck ID [F]`, `missionstart ID`, `catcherkeep_near`, `arenakeep`, `arenadrop`, `arenarestore`
+  - In menu: Cargo, Vehicles, Enemies, Bosses, Structures, World, Diagnostics; excludes `give`, `delete`, `part`,
+    `storybosshit`, `stream`, `gear`, `cartdel`, `loadsave`, `loadmake`, `tocart`, `perfshadow`, `perfminlod`,
+    `perfpbd`, `voidout 1000+N` (research or two-step tests).
+- `puppet.story`
+  - Verbs: `save 1`, `state 0`, `key 1`, `watch S`, `load TYPE*100+SLOT`
+  - In menu: World.
+- `puppet.gear`
+  - Verbs: `on`, `off`
+  - In menu: Players.
+- `puppet.marker`
+  - Verbs: `on`, `off`, `ping`, `key VK`
+  - In menu: Group features: all except `key`.
+- `puppet.help`
+  - Verbs: `at PIVOT X Y`, `show`, `hide`
+  - In menu: Diagnostics uses **F1** press instead.
+- `puppet.chat`
+  - Verbs: `open`, `type WORD`, `enter`, `esc`
+  - In menu: Group features: `open`.
+- `puppet.spectate`
+  - Verbs: `spectate ID`, `spectate stop`, `stop`, `orbit DX DY`
+  - In menu: Players: `stop` only (selecting a relay ID needs a picker).
+- `puppet.map`
+  - Verbs: `kind N`, `hudkind N`, `hudicon N/off`, `hudicons`, `hudnames N`, `clear`, `ring METRES COUNT`
+  - In menu: Group features, Diagnostics.
+- `puppet.pins`
+  - Verbs: `kind N`, `place X Y Z GROUP POINT`, `remove GROUP`
+  - In menu: Not in menu (map pins test).
+- `puppet.roster`
+  - Verbs: `at PIVOT X Y`
+  - In menu: Not in menu (layout).
+- `puppet.ui`
+  - Verbs: `on`, `off`, `state`, `dump`
+  - In menu: Diagnostics.
+- `puppet.vehicle`
+  - Verbs: `read`, `watch`, `off`
+  - In menu: Vehicles.
+- `puppet.environment`
+  - Verbs: `read`
+  - In menu: World.
+- `puppet.zipline`
+  - Verbs: `links`
+  - In menu: Structures.
+- `puppet.job`
+  - Verbs: `load NAME [coop|race]`, `go`, `abandon`, `unload`, `fetch ID`, `list`, `board`, `like`, `publish NAME`,
+    `edit VERB ARGS` (Strandbox, [the edit lines](features/jobs.md#strandbox-as-built))
+  - In menu: Strandbox (job editor), with `strandbox`: `edit new`, `edit open last`, `edit open paste`; Strandbox's own
+    rows post the other `edit` lines.
+- `puppet.body`, `puppet.spawn`
+  - Verbs: Research bodies (one experiment each; `create` froze the mod live)
+  - In menu: Never in menu; file-only.
+- `pad.script`
+  - Verbs: Scripted pad, keyboard and mouse
+  - In menu: Never in menu; drive the menu via `puppet.menu`.
+
+### Mod keys pressed by the menu
+
+**B** ping, **L** like, **H** hand over / carry / load (`handover_key`), **N** blood and pull free, hold **X** quick
+chat, **Y** chat, hold **O** player list, **K** route record, **J** ride along (`passenger_key`), **NumPad 1–5**
+gestures, **P** server page, **F1** co-op keys, **F2** bug mark, **F3** test-mode switches, **U** test-mode material
+crates, **F9** story catch-up (`story_key`). **F7** opens/closes the debug menu.
+
+### Config feature keys (startup-only)
+
+Features constructed at mod startup cannot be toggled live (listed in the menu as `(not yet)`):
+
+- **Group play:** `group_cargo`, `group_enemies`, `group_enemy_positions`, `group_voidouts`, `group_replays`,
+  `group_bosses`, `group_boss_replays`, `group_pings`, `group_signals`, `group_shout`, `group_handover`, `group_load`,
+  `group_pull_free`, `group_rescue`, `group_carry`, `group_footpaths`, `group_ziplines`, `group_scan`, `group_together`,
+  `group_roster`, `group_board`, `group_orders`, `group_roads`, `group_wear`, `group_materials`, `group_signs`,
+  `group_markers`, `host_fights`, `join_fights`, `fight_handoff`, `others`, `others_gear`, `others_carry`,
+  `others_vehicles`, `others_carts`, `others_death_pose`, `parked_vehicles`, `rider_pose`, `vehicle_push`, `spectate`,
+  `travel`, `gestures`, `player_colours`, `player_map`, `player_hud`, `player_stats`, `chat`, `quick_chat`,
+  `server_info`, `help_page`, `notices`, `strand_notices`, `lost_cargo_notices`, `build_received`, `build_social`,
+  `offer_strand`, `server_world`, `free_build`, `route`, `route_together`, `test_mode`, `debug_menu`.
+- **Jobs:** `jobs`, `strandbox`.
+- **Two-player link (legacy):** `partner`, `partner_gear`, `partner_marker`, `partner_vehicle`, `partner_likes`,
+  `partner_tag`, `partner_shout`, `partner_scan`, `partner_vitals`, `partner_cart`, `partner_poses`, `carry_visual`,
+  `share_*`, `story_resync`, `share_environment`, `enemy_position_*`.
+
+### Mapping from smoke actions to menu categories
+
+| Smoke action | Menu category |
+|---|---|
+| Stand-in partner (`double peer`, `lead`, `off`) | Players and stand-ins |
+| Teleports (`ride goto`, `ride place`) | Movement and teleport (to X Y Z starting at porter, by metres, exact place) |
+| Partner vehicle drawn, lead vehicle (`ride on`, `lead K`, `park`) | Vehicles |
+| Catcher summon and hits (`cargo catcher 0`, `catcher 100+N`) | Bosses |
+| Boss Battle replays (`privateroom 1`, `replaylog 1`, `replay 0`, `replaycode CODE`, `bosslife 1`) | Bosses |
+| MULE states and positions (`mule K`, `muleat N`, `mulemove`, `mulegoal`, `mulegoto`) | Enemies |
+| Gazer kills, voidouts (`gazer`, `voidout`) | Enemies |
+| Open-world spawners (`catcherat`, `catcherat_move`, `catcherat_end`, `mulereinforce`, `mulerelease`) | Bosses, Enemies |
+| Timed rain (`rain S`) | World, time and weather |
+| Checkpoints (`story save 1`, `story key 1`) | World (**F9** in Diagnostics when `story_resync` is on) |
+| Orders, units, loads, rewards (`order`, `unit`, `loadinfo`, `rewards`, `reward_add`) | Cargo |
+| Structures (`construct`, `request`, `upgrade`, `supply`, `paver`) | Structures |
+| Floating carriers (`cart`, `cartlink`) | Vehicles |
+| Hand-over/carry/load (**H**), pings (**B**), likes (**L**), rescue/pull-free (**N**), quick chat (**X**), roster (**O**), gestures | Group features (key presses) |
+| Chat (`chat open`) | Group features |
+| Map test ring, HUD names and icons (`map ring`, `hudnames`, `hudicons`) | Group features, Diagnostics |
+| UI state (`ui state`) | Diagnostics |
+| Lockers, delivery board, rankings, wear, signs, death pose, Photo Mode | Driven through the game's own menus and feature paths; no menu entry |
+
+## Debug actions (`puppet.debug`)
+
+These actions take the run stamp last. They recheck a healthy, readable porter and gameplay state at execution; a
+queued action is not a spawn claim. All native calls stay under the pinned-image and enforced-network game-thread
+callback. Exceptions become explicit refusals.
+
+| Action | Arguments | Behaviour |
+|---|---|---|
+| `porter.heal`, `porter.stamina`, `porter.battery` | none | [Gauges](#gauges) |
+| `porter.health` | positive blood value | [Gauges](#gauges) |
+| `porter.material` | index 0..5 | [Material crates and cargo by type](#material-crates-and-cargo-by-type) |
+| `cargo.bytype`, `cargo.material` | catalogue key, material picker | [Material crates and cargo by type](#material-crates-and-cargo-by-type) |
+| `vehicles.truck`, `vehicles.bike` | X Y Z | [Vehicles](#vehicles) |
+| `bosses.replay_here`, `bosses.replay` | code 31..42 | [Boss Battle replays](#boss-battle-replays) |
+
+### Gauges
+
+`porter.heal`, `porter.stamina` and `porter.battery` set full blood, stamina or porter battery once, through the
+real-gauge wrappers recorded live earlier; the readback is checked. The continuous **F3** switches are independent.
+`porter.health` is a checked, non-lethal rescue setter, at most the current maximum. The setter is checked beside the
+game when the actions are on; a value asked before that check is done is set when it is (at most 15 s). A differing
+readback is reported rather than claimed.
+
+### Material crates and cargo by type
+
+`porter.material` makes real crates: crystals, metals, ceramics, chemicals, special alloys, resins (keys `0x3325515b`,
+`0x485b9f46`, `0x09e6bb84`, `0x2b555a36`, `0x0f0cdc02`, `0x0ae5c9ac`). Unknown: each crate's pickup credit.
+`cargo.bytype` makes real cargo 2 m behind the porter, 0.5 m up. The key may be decimal or `0x` hexadecimal in the
+direct command; it is the catalogue lookup key, not a row or case-type enum, and needs a loaded definition with a
+matching NameCode. Five seconds between requests, at most 20 tracked ground crates. The log names a matching new
+(index, slot) record or a 10 s timeout. The Resins (40) key `0x0782598d` is also a useful catalogue-key probe.
+
+### Vehicles
+
+`vehicles.truck` and `vehicles.bike` take X Y Z in game axes (z up); in the menu: metres ahead of the porter's facing,
+to his right, up (default 8 0 1; facing unreadable: ahead is north). They make an actor-backed online-vehicle request
+through `parked::nativeApi`: four requests per porter and world, no automatic retries; the vehicle faces the way the
+porter faces. The vehicle is looked for as the vehicle unit's new actor with an entity within 3 m of the asked spot;
+the line gives the distance, the actor's source bits and id and whether the id route names it. Otherwise a 20 s
+timeout names a new actor at the asked spot that has no entity (its LOD, source bits, id). Live, the request makes an
+actor at the asked spot but no entity, so no vehicle is drawn ([record](../verification/tools.md#debug-menu)). Unknown:
+the Use Vehicle prompt, driving, charge defaults and save and reload. Debug ids are excluded from the server's parked
+planner; there is no actor-only removal action.
+
+### Boss Battle replays
+
+`bosses.replay_here` takes code 31..42 (31 octopus, 32 quad, 33 titan, 34 Higgs, 35 whale, 36 Cliff WW1, 36..38 Cliff's
+three fights; 287..298 accepted as code+256). It uses the live-proven route only: inside the private room, once the
+room has been controllable (PrivateRoom + StayPrivateRoom seen since entering), with the figures view of **4 Examine
+Figures** open (it reads PrivateRoom + Cutscene), the code+256 goes through the porter flag call and the room's
+blackboard, as `puppet.cargo replaycode` does. Asked in the controllable room before the figures view, the code waits
+up to 60 s for it and is dropped on leaving the room, a changed porter, gate loss or the time limit. The room's entry
+cutscene (also PrivateRoom + Cutscene, before the room was controllable), loading, pause, a menu or a running fight
+refuse. The **F7** menu opens only in the world, so in the figures view a script uses `puppet.menu run
+bosses.replay_here N` or the file; from the menu, ask in the controllable room, then press **4**.
+
+`bosses.replay` is `bosses.replay_here` in the private room. Outside it is refused as research only: entering the room
+from anywhere is not verified, and no room entry is made. `bosses.start` is listed as not yet for the same reason. The
+earlier mission-number probe moved from menu id `bosses.replay` to `bosses.mission`; its `puppet.cargo replay` command
+is unchanged. None of these changes unlock facts.
+
+## Open-world spawners
+
+Lab commands of `puppet.cargo` (`mod/spawners.h`; the offsets in `mod/game_offsets.md`, "Open-world spawners"). They
+run only with `puppet_probe` on the game thread, in the world, not in a game event and not riding a vehicle (`SPAWN
+refused: ...` otherwise); `missioncheck`, `catcherkept`, `arenadrop`, `arenarestore` and `catcherfar_drop` also run in
+the private room. Every step is logged with `SPAWN`. Treat each as an experiment in a disposable copy.
+
+| Command | What it does | Menu |
+|---|---|---|
+| `catcherat X Y Z [T]` | A BT catcher fight at the point ([details](#catcherat)) | Bosses: at X Y Z; N m east of me |
+| `catcherat_move X Y Z [T]` | The same outside the territories, with the nearest loaded territory moved for the call | Bosses: N m east of me, outside the BT area |
+| `catcherat_end 1/4/0/101/104` | Ends a catcher fight, with the cleared spheres logged; 101/104 take new ones out | Bosses: send it back, force it off, log |
+| `catcherkeep [T]` | Keeps the nearest loaded territory of type T and its catcher unit alive | none (lab files) |
+| `catcherkept` | Reads the kept territories (read only) | none |
+| `catcherfar X Y Z [T [S]]` | A catcher fight anywhere with a kept territory ([details](#catcherfar)) | none |
+| `catcherfar_drop 0/1` | After the fight: the borrowed territory put back and unlisted | none |
+| `catcherkeep_near` | For the jobs runner: keeps the nearest loaded octopus or quad territory | none |
+| `arenakeep`, `arenadrop`, `arenarestore` | Lab: references on a kept territory's arena; the arena listed again | none |
+| `scenefact M 0/1/2` | Reads or sets a mission scene resource's activation fact | none |
+| `missioncheck ID [F]` | The game's mission start check for ID, each condition apart (read only) | none |
+| `missionstart ID` | Starts a Boss Battle replay mission where the porter is | none |
+| `mulereinforce N [X Y Z]` | N (1..8) new MULEs from the game's reinforcement request | Enemies: N new MULEs; N new MULEs M m east of me |
+| `mulerelease 0/1` | Removes the MULEs made here | Enemies: remove; let the game expire them |
+
+Catcher types T: 0 octopus, 1 quad, 2 whale, 3 titan, 4 ghost, 8 any (the default).
+
+### catcherat
+
+`catcherat` runs the guards (a fight runs, a cleared sphere), then the game's fight request at the point, then what
+catcher command 0 does after it. It is refused outside every territory whose catcher unit is loaded. `catcherat_move`
+moves the nearest territory with its catcher unit loaded (T 8: an octopus or quad one) to the point for the call and
+puts it back right after it; the territory and both centres are logged. A territory is loaded only near a BT area, and
+the game's own territory check (`0x2a15c00`) must pass at the point: catcher spawn points (BT-area world data) within
+the territory's point range, no crater, the place streamed. So `catcherat_move` reaches points near a BT area's spawn
+points; a point the check refuses is refused before the request, with the range logged per territory.
+
+`catcherat_end` runs catcher command 1 (send it back, the area cleared) or 4 (force off, untested), with the fight
+records and cleared spheres logged before and after (a new sphere's distance to the last point and to the moved
+territory's own centre); 0 only reads. 101 and 104 do the same, then for 60 s take every cleared sphere that was not
+there before out of the catcher manager's list again, so a trap leaves none to be saved. A cleared sphere is {x, y,
+radius, seconds left}: the territory's centre, its encounter radius and a 300 s countdown. `catcherend R` (an end
+message with reason hash R to every catcher) is an older, different research command.
+
+### catcherfar
+
+`catcherkeep` keeps the nearest loaded territory of type T to the porter and its catcher unit resource alive with one
+engine reference each, so they outlive their file: at a BT area for an octopus or quad, in a Boss Battle replay arena
+for the titan (3) or whale (2). At most 4 are kept; the references before and after are logged. `catcherkept` reads
+each kept territory: still the object kept (vtables, UUIDs, references), how often the catcher manager lists it,
+whether its catcher unit is loaded. `catcherkeep_near` keeps the nearest loaded octopus or quad territory (its unit
+loaded) unless an intact octopus or quad one is kept already; the runner can call it whenever the porter passes a BT
+area so a far boss trap (`catcherfar X Y Z T 1`) can be armed later.
+
+`catcherfar` runs the guards, then, when the territory's file is gone, lists it again as its file's load would (the
+catcher manager's own handler, which also makes its catcher unit), moves it to the point, adds a catcher spawn point at
+the point for the territory check and the request only, then makes the request. The territory stays at the point and
+listed for the fight. It is refused when a kept object is no longer the one kept (freed with its file). A territory
+whose BT area is gone has no scene record (`T+0x1e0` null), which the game's pick reads (a live run crashed at
+`0x29fb885`): it is refused and unlisted at once unless S is 1, which sets a mod-owned stand-in record (the point, the
+territory's radius) while it is listed. With S 1 a quad fight ran 1 km from its BT area and was put back cleanly. A
+whale or titan territory away from its arena is refused even then: in a live run the fight began, then the game crashed
+in the titan's damage component and the whale's strand-object controller, whose data went with the arena's file. A
+whale or titan also needs its body data loaded (`arenarestore` re-streams it) unless S is 2; S 2 tries anyway (lab).
+`catcherfar_drop`, after the fight (`catcherat_end 1` or `101`, then no active record; refused while one runs), puts
+the borrowed territory back at its own centre and, when `catcherfar` listed it, unlists it the game's way (which takes
+its catcher unit away too); 1 also gives the kept references back.
+
+`arenakeep` takes one reference on each kept territory's arena scene (`T+0x1e0`), the scene's object collection
+(`+0x80`) and its unit's body data (`R+0x38`), logged with counts; `catcherkept` reads them; `arenadrop` gives them
+back. `arenarestore` lists each kept territory whose arena scene `arenakeep` holds and which nobody lists, with its
+scene record set to the held scene (no stand-in), the game's way (its catcher unit made, which asks for the unit's body
+data again); listed, unit and body link logged. `arenadrop` unlists it first. In a live run the held scene, collection
+and body object outlived the titan's replay; its body link did not, and `arenarestore` re-streamed it in the room.
+
+### Missions and scene facts
+
+`scenefact M` reads (2) or sets (0/1, with the game's SetBooleanFact in the current fact context, then read back) the
+activation fact of the mission scene resource M (a `DSMissionSceneResource`, address in hex). It is refused unless M is
+a mission scene resource and its fact a BooleanFact. Unknown: whether setting it loads the scene in the open world.
+`missioncheck ID [F]` runs the game's own mission start check (`0x33b0bc0`, which the start `0x33b80a0` asks first) for
+mission ID and logs each of its conditions apart (record, kind, the flags rule, version, running or queued).
+`missionstart ID` starts one of the 17 Boss Battle replay ids where the porter is, as the private room's replay node
+does: the record reset (`0x3348020`), then the start (`0x33b80a0(S, ID, 0, 0)`); it is refused unless the id is a
+replay id, none runs (fact 12), the save has its record and the game's own start check says yes. The room node's own
+reset and the note to the nearest facility are not done; the end is the replay's own (Game Over, its first option).
+
+### MULE reinforcements
+
+`mulereinforce` asks the game's reinforcement request on the nearest loaded patrol path, no camp, for at most what the
+default MULE unit still takes; with X Y Z each MULE is moved there (a ring of 2.5 m) with the MULE actor's own
+teleport. The ids are logged and kept. `mulerelease 0` releases each and removes it from the reinforcement lists and
+the id-to-route map as the game's own expiry does (one that belongs to a camp is left); 1 sets their lifetime to a tick
+so the game's expiry removes them, which it counts only while the MULE's actor `+0x11c` is 3..5 or bit 6 of `+0x120` is
+clear (a live run: held, still listed 15 s later with the porter knocked out beside it). A job's cleanup uses 0.
+
+### Jobs
+
+The job runner's actions ([jobs.md](features/jobs.md#in-the-mod)) route to these commands: a boss trap with boss
+`catcher` -> `catcherat X Y Z TYPE`, cleanup `catcherat_end 101`; a MULE trap -> `mulereinforce N X Y Z`, cleanup
+`mulerelease 0` (`spawners::CatcherAt`, `CatcherAtEnd`, `MuleReinforce`, `MuleRelease`). Not wired into the runner yet:
+a boss trap anywhere through a territory kept beforehand, `catcherfar X Y Z T`, cleanup `catcherat_end 101` and, once
+the fight is over, `catcherfar_drop` (`spawners::CatcherKeep`, `CatcherFar`, `CatcherFarDrop`). Higgs and Cliff have no
+open-world spawner.
+
+## Not yet implemented
+
+Entries listed in the menu as `(not yet)`, refused on selection, and what each requires:
+
+| Entry | Prerequisite |
+|---|---|
+| Spawn a MULE | A single MULE by itself: `pe_mule` is a loaded resource, but creation, AI and camp registration, equipment and owned lifetime are unverified (MULE relocation exists; `mulereinforce` makes new MULEs by the game's own call). |
+| Spawn BTs here | Rain activates existing BT areas; creating a new area, locator or single gazer is not established. |
+| Spawn a terrorist | The `pe_demens` resource alone does not establish actor or camp creation or cleanup. |
+| Alarm the nearest camp | Identify the nearest camp (existing `mule` test alarms every calm camp at once). |
+| Start a chosen BT boss from anywhere | Entering the private room from anywhere (the request `0x3411950` with a facility) is not verified; use the private room and `bosses.replay_here`. An octopus or quad catcher has `catcherat` near a BT area and `catcherkeep` + `catcherfar` anywhere; a whale or titan away from its arena crashed the game and is refused. |
+| Start a human boss fight (Higgs, Cliff) | Verified human-boss actor units and readers. |
+| Charge my vehicle's battery | Riding vehicle's runtime charge field (resource `+0x130` is capacity setting only). |
+| Give a weapon or equipment | Use a loaded catalogue key with `cargo.bytype`; usability and the definition's default ammunition and durability need a live check; refilling an existing item is not established. |
+| Teleport to another player, to the map marker | Player picker over relay positions; map marker position read. |
+| Watch a chosen player | Player picker (watching currently works from the player list: hold **O**, then **[** or **]**). |
+| Spawn a stand-in player that walks on its own | Autonomous bot body (current stand-ins mirror the porter or a partner). |
+| Set time of day; stop day/night cycle | Command wrapper around `Game_SetTimeOfDay` (`environment.h`); cycle switch is known but uncalled. |
+| Set the weather | Only timed rain (`rain`) is currently known. |
+| Place any structure kind from a list | Names mapped to the game's structure type numbers (`construct` takes raw numbers). |
+| Switch a group feature on or off | Runtime start/stop lifecycle for features currently constructed at mod startup. |
+| Send a chat line; kick, mute, set a rule | Text input field in menu; moderation belongs on the server. |
+
+Unit tests, mutants and live test results are recorded in
+[Verification: tools and releases](../verification/tools.md#debug-menu).

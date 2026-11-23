@@ -115,7 +115,7 @@
 // within RaceReachMetres of him: each game's countdown starts when it arrives and the run starts RaceCountdownMs later.
 // At most one start every RaceEveryMs from one player, on top of the signals' rate; never across a link. An older server
 // refuses both kinds as out of range.
-// Jobs run as a convoy or a race (../docs/jobs-design.md, "Sync between team members", "Interfaces as built"; kinds
+// Jobs run as a convoy or a race (../docs/reference/features/jobs.md, "Sync between team members", "Interfaces as built"; kinds
 // 113..115, the next few left for hostile mode): JobJoin (113) while a player stands at a job's start, JobEvent (114) one
 // event of his run, JobLeave (115) his run is over for the convoy. Serial: the job's digest32 (never 0); place: where he
 // stands (within PingReachMetres of where the server has him); target: bits 0..23 the convoy id (JobJoin: 0 or the
