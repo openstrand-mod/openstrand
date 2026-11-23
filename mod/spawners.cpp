@@ -2253,7 +2253,8 @@ void higgsBody(const discovery::Sampler& s,uint64_t b,uint64_t resource){
     higgsRequire(body&&rvaOf(s,b,body)==BodyDataVtable&&refs(s,body)&&entity&&rvaOf(s,b,entity)==ControlledEntityVtable&&refs(s,entity),
         "body stream/entity resource not loaded as exact counted objects");
     for(auto off:{0x48u,0x58u,0x68u,0x138u,0x148u}){
-        auto o=get<uint64_t>(s,entity+off);higgsRequire(o&&imageObject(s,b,o)&&refs(s,o),"body entity dependency missing at "+hex(off));}
+        // A null reference is the game's own (live: Higgs's entity resource has none at +0x48); one that is set must be a counted image object.
+        auto o=get<uint64_t>(s,entity+off);higgsRequire(!o||(imageObject(s,b,o)&&refs(s,o)),"body entity dependency at "+hex(off)+" is not a counted image object");}
     uint32_t count=0;uint64_t data=0;
     higgsRequire(s.read(entity+EntityComponents,&count,4)&&count&&count<=MaxComponents&&s.read(entity+EntityComponents+8,&data,8)&&data,"body component array invalid");
     for(uint32_t i=0;i<count;++i){const auto component=get<uint64_t>(s,data+8*i);
