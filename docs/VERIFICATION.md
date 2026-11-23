@@ -989,12 +989,15 @@ streaming links, the mission's large scene and the catcher territory from fake m
 `arenaload` by Location links and requests the mod's own streaming reference only after every check and unlinks a
 link that is not the arena's; `arenaloaded` sets the record and lists the territory once the fake collection holds
 it and reports complete only with the body data; `arenaunload` gives back exactly what was set, in order. The scene
-route (`arenaload .. scene`) keeps its checks. All 37 protection mutants fail their oracle; the debug-menu suite
-passes with the eight entries; the mod DLL and both proxy DLLs cross-build.
+route (`arenaload .. scene`) keeps its checks. `arenaload .. template` takes the file's own territory object, only
+when asked and only a single one. All 39 protection mutants fail their oracle; the debug-menu suite passes with the
+ten entries; the mod DLL and both proxy DLLs cross-build.
 
 2026-11-24, live, read only: `arenascene` in the open world and inside the titan and whale replays. The open world
 registers neither arena scene nor the missions' large scenes; each replay runs in an area of its own and links the
-arena's objects by a level-data Location. No load command has run in a game. The
+arena's objects by a level-data Location. `arenaload titan` by Location in the open world: the link and the request
+were accepted, the file loaded with 33 objects, none of them the territory a replay shows (the file holds its
+template), and `arenaunload` gave everything back without a fault. No territory has been listed from a file. The
 [research reference](../mod/game_offsets.md#arena-scenes-the-scene-tree-and-loading-one-where-the-player-is) has the
 readings, what was read in the executable and the live sequence.
 

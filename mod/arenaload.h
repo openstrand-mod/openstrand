@@ -15,6 +15,11 @@
 //                                         streaming reference of the mod's linked to the arena scene's object
 //                                         collection by Location and UUID (the streaming manager's vt[+0x10]) and
 //                                         requested as the scene's own load step does (vt[+0x38], level 8).
+//   arenaload titan|whale template STAMP  the same request; arenaloaded then takes the file's own territory object (live
+//                                         2026-11-24: the file holds one DSCatcherTerritoryLocator, the template a Scene
+//                                         copies when it instantiates its objects; the copy's UUID is derived from the
+//                                         scene's, so the file has no object with the territory UUID a replay shows).
+//                                         Without `template` such a file is refused with the template named.
 //   arenaload titan|whale scene [MODE] STAMP   the other route, for a world that registers the arena's scene unloaded
 //                                         under a global root. MODE 0 (default): the mission's activation fact when the
 //                                         scene to load is the mission's large scene (ActivateMissionLargeScene /
@@ -65,13 +70,16 @@ constexpr uint64_t TerritoryCentre=0x20,TerritoryRadius=0x80;
 // count / +0x40 array (0x241a33d walks them).
 constexpr uint64_t StreamSlot=0x7ae90e0,StreamClass=0x3c1dec8,StreamLinkFn=0x1de3f30,StreamAskFn=0x1ddf0f0,StreamRequestFn=0x1ddf180,
     StreamReleaseFn=0x1de6240,StreamUnlinkFn=0x1de6930,StreamDown=0x99,CollectionClass=0x3ba7b40,CollectionCount=0x38,CollectionArray=0x40;
+// The Location map at SM+0xa0: buckets (0x28 bytes: +0x0 a hash, 0 when empty, +0x18 count / +0x20 array of entries)
+// and their number at SM+0xac (0x1de0440). The file's territory is the class the catcher manager lists (0x2a1cc50).
+constexpr uint64_t StreamMap=0xa0,StreamMapSize=0xac,BucketSize=0x28,BucketCount=0x18,BucketEntries=0x20,TerritoryClass=0x3daf128;
 constexpr uint8_t StreamLevel=8;constexpr uint64_t RecordSize=0x400,RecordPosition=0x20,RecordRadius=0x22c;
 constexpr uint64_t AreaSlot=0x7ae90e8,AreaId=0x48,AreaValid=0xa8;
 // Natives: Scene_ExportedSetForcedActivation(scene, ESceneForcedActiveState) and the re-evaluation it jumps to; the two
 // mission scene activation exports (arenaplan.h).
 constexpr uint64_t ForceFn=0x241dec0,Reevaluate=0x241c790,ActivateLarge=0x33c7010,ActivateFree=0x33c6e50;
 enum class Verb:uint8_t {Scene,Load,Loaded,Unload};
-struct Command {Verb verb=Verb::Scene;std::optional<Boss> boss;Uuid uuid{};uint32_t mode=0;bool sceneRoute=false;};
+struct Command {Verb verb=Verb::Scene;std::optional<Boss> boss;Uuid uuid{};uint32_t mode=0;bool sceneRoute=false,templateRoute=false;};
 std::optional<Command> parse(const std::string&,const std::string& stamp);
 // The known objects of each arena (live, 2026-11-23): the Scene a kept territory names (T+0x1e0) and the territory.
 Uuid sceneUuid(Boss);Uuid territoryUuid(Boss);uint8_t catcherType(Boss);
@@ -99,7 +107,8 @@ struct Api {
 struct State {bool active=false,forced=false,factSet=false,freeMission=false,held=false;Boss boss=Boss::Titan;
     uint64_t large=0;Uuid largeUuid{},resourceUuid{};
     // By Location: the mod's reference and what arenaloaded set up from the loaded collection.
-    bool stream=false,listed=false,recordSet=false;uint64_t manager=0,ref=0,entry=0,record=0,territory=0;};
+    bool stream=false,listed=false,recordSet=false,templated=false;uint64_t manager=0,ref=0,entry=0,record=0,territory=0;
+    Uuid territoryKey{};};   // the UUID of the territory arenaloaded took: the instance's, or the template's own
 enum class Progress:uint8_t {Refused,Waiting,Complete};
 bool scene(const discovery::Sampler&,const Command&,const Gate&,const Api&,const State&,const Log&);
 bool load(const discovery::Sampler&,const Command&,const Gate&,const Api&,State&,const Log&);
