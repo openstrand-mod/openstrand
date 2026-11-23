@@ -414,6 +414,20 @@ static void server(){
 // f70e71b9...; the game fetched it with the same digest, but its run start sent the digest of the runner's copy, which
 // had the race's own no_fast_travel added, and the server answered 403 "job digest does not match version". The runner
 // keeps the document as given: one digest for the document, the signals, the reports and the server.
+
+// Live i8jb (2026-11-23): this race job and the track the game sent with its finish (the server's world.json). The game
+// reached End 9.9 m from its centre; the track's last point, quantised to half metres, lies 10.03 m from it, so the
+// server's replay never finished and refused the run. The replay's zones allow ReplaySlackMetres.
+static void liveReplay(){
+    const std::string job=R"({"format":1,"id":"000000000001","version":1,"author":{"key":"porter0","name":"Porter"},"forked_from":null,"name":"Smoke server line","text":"The kit smoke: two checkpoints and a rain.","kind":"player","content":null,"modes":["race"],"team":{"min":1,"max":8},"start":{"at":[1157,148.25,294.5],"radius":8,"cases":0,"give":[],"countdown":true},"route":null,"checkpoints":[{"id":"c1","at":[1177,148.25,293],"radius":10,"name":"Ridge"},{"id":"c2","at":[1197,148.25,291.75],"radius":10,"name":"Pass"},{"id":"c3","at":[1217,148.25,290.25],"radius":10,"name":"End"}],"areas":[{"id":"a1","circle":{"at":[1187,148.25,292.5],"radius":8}}],"stages":[{"id":"s1","any":false,"objectives":[{"reach":["c1","c2","c3"],"order":true,"by":"any"}]}],"finish":null,"restrictions":[],"triggers":[{"id":"t1","when":{"enter":"a1"},"who":"first","once":true,"every":0,"do":[{"message":"Rain on the line.","where":"self"},{"rain":{"seconds":60},"where":"self"}]}],"pvp":null})";
+    const std::string track="DJT1-CY3DH-VM788-0002R-00000-00000-00000-00000-00000-2G000-00B00-001ZZ-ZZZZG-00004-80000-0M000-01ZQZ-ZZZG2-0006W-00000-Z0000-1ZQZZ-ZZG20-009C0-00019-00001-ZFZZZ-ZG200-0BW00-001R0-0001Z-7ZZZZ-G2000-CR000-01W00-001Z7-ZZZZG-2000F-80000-28000-01YZZ-ZZZG2-000HR-00002-F0000-1YQZZ-ZZG20-00M80-0002Y-00001-YFZZZ-ZG200-0N800-00340-0001Y-FZZZZ-G2000";
+    Job j=must(job);std::string why;auto k=mod::jobs::decodeTrack(track,j.start.at,&why);CHECK(k&&k->points.size()==11&&k->claimedMs==17031);
+    if(!k)return;
+    CHECK(mod::route::ground(k->points.back().at,j.checkpoints[2].at)>j.checkpoints[2].radius);   // outside End as the track has it
+    CHECK(verify(j,*k,Mode::Race,true).empty());   // started together (the server: its team is not 0)
+    // Still refused when the porter stopped clearly short of End (2 m short of the zone).
+    auto u=*k;u.points.back().at.x-=2;CHECK(verify(j,u,Mode::Race,true).find("does not finish")!=std::string::npos);
+}
 static void liveDigest(){
     const std::string stored=R"({"format": 1, "id": "000000000001", "version": 1, "author": {"key": "porter0", "name": "Porter"}, "forked_from": null, "name": "Smoke server line", "text": "The kit smoke: two checkpoints and a rain.", "kind": "player", "content": null, "modes": ["race"], "team": {"min": 1, "max": 8}, "start": {"at": [1053.5, 143.75, 408.75], "radius": 8, "cases": 0, "give": [], "countdown": true}, "route": null, "checkpoints": [{"id": "c1", "at": [1064, 143.75, 391.75], "radius": 6, "name": "Ridge"}, {"id": "c2", "at": [1074.5, 143.75, 374.75], "radius": 6, "name": "Pass"}, {"id": "c3", "at": [1085, 143.75, 357.5], "radius": 6, "name": "End"}], "areas": [{"id": "a1", "circle": {"at": [1069.25, 143.75, 383.25], "radius": 6}}], "stages": [{"id": "s1", "any": false, "objectives": [{"reach": ["c1", "c2", "c3"], "order": true, "by": "any"}]}], "finish": null, "restrictions": [], "triggers": [{"id": "t1", "when": {"enter": "a1"}, "who": "first", "once": true, "every": 0, "do": [{"message": "Rain on the line.", "where": "self"}, {"rain": {"seconds": 60}, "where": "self"}]}], "pvp": null})";
     const std::string want="f70e71b9b70a09ed607e58756ad729b8";
@@ -445,7 +459,7 @@ static void caption(){
     CHECK(!c.tick("",false,60300).hide);
 }
 int main(){
-    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();server();liveDigest();caption();
+    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();server();liveDigest();caption();liveReplay();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
     std::puts("jobs tests passed");return 0;
 }
