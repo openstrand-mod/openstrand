@@ -19,6 +19,7 @@ struct Target {
     bool sign=false;std::string server;int64_t clockOffset=0;   // signing: the world's id, the server's clock minus ours
     std::string colour="auto";uint64_t relayId=0;
     std::string name;   // the player's name in the launcher: the server shows it, never the Steam name
+    bool publishJobs=false;   // explicitly allow the game to publish jobs for this player
 };
 std::string account(const Session&,uint32_t steamAccount);
 Target target(const Session&,uint32_t steamAccount);
@@ -60,11 +61,13 @@ bool identify(Target&,const Policy&,int64_t localNow,std::string& why);
 // `noticeToken`: what the game is told (../mod/README.md "Strand notices"), under every identity: the token its mod reads
 // this player's builds' states with. Taken after the passes; a server that gives none (an older one) only means no
 // such notices, never a game that does not start.
-struct Passes { std::string ticket,relayToken;uint64_t relayId=0;std::string noticeToken; };
+struct Passes { std::string ticket,relayToken;uint64_t relayId=0;std::string noticeToken,jobToken; };
 bool takePasses(const Target&,const Transport&,Passes&,std::string& why);
 bool takeNoticeToken(const Target&,const Transport&,std::string& token,std::string& why);
+bool takeJobToken(const Target&,const Transport&,std::string& token,std::string& why);
 void usePasses(Session&,const Passes&);   // the game's config then signs in with the ticket and says HELLO with the token
 void useNoticeToken(Session&,const Passes&);   // the game's config then reads its builds' states (any identity)
+void useJobToken(Session&,const Passes&);     // only an opted-in game receives a publishing credential
 // What the server's rules ask of every game there: test_mode on starts the game's mod in test mode (Session::
 // serverTestMode). A server without the setting (older) or without rules: off.
 void usePolicy(Session&,const Policy&);

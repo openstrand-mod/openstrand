@@ -428,6 +428,32 @@ static void liveReplay(){
     // Still refused when the porter stopped clearly short of End (2 m short of the zone).
     auto u=*k;u.points.back().at.x-=2;CHECK(verify(j,u,Mode::Race,true).find("does not finish")!=std::string::npos);
 }
+static void freeReplay(){
+    // The last ready sample and the first running sample can round to the same place on the start boundary.
+    // The first running sample reaches an early checkpoint; waiting for a later sample to leave loses it.
+    Job j=must(R"({"format":1,"name":"Free start","modes":["race"],
+        "start":{"at":[0,0,0],"radius":10,"countdown":false},
+        "checkpoints":[{"id":"c1","at":[12,0,0],"radius":2},{"id":"c2","at":[30,0,0],"radius":2}],
+        "stages":[{"id":"s1","objectives":[{"reach":["c1","c2"]}]}],
+        "finish":{"at":[30,0,0],"radius":2}})");
+    Runner r(j,1,Mode::Race);Out out;
+    for(auto p:std::vector<TrackPoint>{{1000,{9.9,0,0}},{1100,{10.1,0,0}},{3100,{18,0,0}},{6100,{28.1,0,0}}}){
+        Sample s;s.ms=p.ms;s.at=p.at;r.feed(s,out);}
+    CHECK(r.state()==State::Finished&&r.result()==5000);
+    CHECK(r.team()!=0&&!r.together());   // relay identity is not a start-together stamp
+    mod::jobclient::Reporter reporter(r);auto request=reporter.next(0);
+    CHECK(request&&json::parse(request->body).get("team").integer()==0);
+    {Runner together(j,1,Mode::Race);together.hold(1000,123);Sample s;s.ms=1000;s.at={0,0,0};Out o;together.feed(s,o);
+     mod::jobclient::Reporter rep(together);auto q=rep.next(0);CHECK(q&&json::parse(q->body).get("team").integer()==123);}
+    auto t=mod::jobs::decodeTrack(mod::jobs::encodeTrack({digest32(j),r.result(),r.track()},j.start.at),j.start.at);
+    CHECK(t&&t->points[0].at.x==10&&t->points[1].at.x==10);
+    if(!t)return;
+    CHECK(verify(j,*t,Mode::Race,false).empty());
+    auto shortRun=*t;shortRun.points.back().at.x=27;CHECK(!verify(j,shortRun,Mode::Race,false).empty());
+    auto wrongTime=*t;wrongTime.claimedMs+=10000;CHECK(!verify(j,wrongTime,Mode::Race,false).empty());
+    // A countdown job still needs a start together; replay tolerance must not grant a free start to it.
+    j.start.countdown=true;t->digest32=digest32(j);CHECK(!verify(j,*t,Mode::Race,false).empty());
+}
 static void liveDigest(){
     const std::string stored=R"({"format": 1, "id": "000000000001", "version": 1, "author": {"key": "porter0", "name": "Porter"}, "forked_from": null, "name": "Smoke server line", "text": "The kit smoke: two checkpoints and a rain.", "kind": "player", "content": null, "modes": ["race"], "team": {"min": 1, "max": 8}, "start": {"at": [1053.5, 143.75, 408.75], "radius": 8, "cases": 0, "give": [], "countdown": true}, "route": null, "checkpoints": [{"id": "c1", "at": [1064, 143.75, 391.75], "radius": 6, "name": "Ridge"}, {"id": "c2", "at": [1074.5, 143.75, 374.75], "radius": 6, "name": "Pass"}, {"id": "c3", "at": [1085, 143.75, 357.5], "radius": 6, "name": "End"}], "areas": [{"id": "a1", "circle": {"at": [1069.25, 143.75, 383.25], "radius": 6}}], "stages": [{"id": "s1", "any": false, "objectives": [{"reach": ["c1", "c2", "c3"], "order": true, "by": "any"}]}], "finish": null, "restrictions": [], "triggers": [{"id": "t1", "when": {"enter": "a1"}, "who": "first", "once": true, "every": 0, "do": [{"message": "Rain on the line.", "where": "self"}, {"rain": {"seconds": 60}, "where": "self"}]}], "pvp": null})";
     const std::string want="f70e71b9b70a09ed607e58756ad729b8";
@@ -459,7 +485,7 @@ static void caption(){
     CHECK(!c.tick("",false,60300).hide);
 }
 int main(){
-    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();server();liveDigest();caption();liveReplay();
+    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();server();liveDigest();caption();liveReplay();freeReplay();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
     std::puts("jobs tests passed");return 0;
 }

@@ -64,6 +64,13 @@ std::string text(const Verdict& d){
 // ---- One run's reports ------------------------------------------------------------------------------------------------
 Reporter::Reporter(std::string id,unsigned version,std::string digest,std::string mode,uint32_t team)
     :id_(std::move(id)),digest_(std::move(digest)),mode_(std::move(mode)),version_(version),team_(team){}
+Reporter::Reporter(const jobs::Runner& r)
+    :Reporter(r.job().id,r.job().version,r.digest(),r.mode()==jobs::Mode::Coop?"coop":"race",
+#ifndef MUTANT_JOB_REPORT_FREE_TOGETHER
+              r.together()?r.team():0){}
+#else
+              r.team()){}
+#endif
 void Reporter::event(const jobs::TeamEvent& e,uint64_t ms){if(!ended_&&!done_)events_.push_back({e,ms});}
 void Reporter::end(const std::string& outcome,uint64_t ms,const std::string& track){if(ended_)return;ended_=true;outcome_=outcome;ms_=ms;track_=track;}
 std::string Reporter::batch(size_t most){

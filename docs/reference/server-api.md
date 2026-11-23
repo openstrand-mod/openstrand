@@ -675,6 +675,7 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
 - **`job`:** `job` is the canonical document, `paste` its `DSJ1-` string.
 - **`job-token`:** runs and likes for that player, publishing too when `publish` is true (opt-in); the notice token's
   lifetimes; never accepted for anything else. The game sends it as the header `X-Coop-Job-Token`.
+  The launcher requests publishing scope only with its [job publishing opt-in](launcher.md#job-publishing-opt-in).
 - **`job-publish`:** a JSON document, a `DSR1-` line or a `DSJ1-` string; the server sets `id`, `version` and `author`;
   a job with the id of one of the player's own is its next version; one a minute; refused above `job_actions`, with a
   save-changing action while `job_saves` is off, with `arena` while `job_fallback` is off.
@@ -696,6 +697,10 @@ relay): `track-only`. A race started together then ranks by the server's own fin
 penalties added); a free start keeps the replayed time. A refusal is 403 with the reason and **ends the run** (kept in
 the player's runs, never on a board). A public server's race boards rank only `verified` runs; a friends server shows
 every run. Convoy finishers each get the board place and one like (saved in the game's like history, once a run).
+
+The replay allows 0.5 m for half-metre track rounding when entering zones. A free start uses the opposite
+tolerance when leaving the start zone so the first running sample still counts if it rounds onto the boundary.
+Free starts report `team: 0`; a relay convoy id alone does not indicate a countdown. The game uses exact zones.
 
 Not stopped: a modified game that tells the relay plausible places while doing something else. Jobs are not carried
 over an OpenStrand link. The dashboard lists the jobs with their geometry (read only). Tests: `world/jobs_test.cpp`

@@ -183,6 +183,20 @@ static void delayedFinish(){
     CHECK(r.status==200&&json::parse(r.body).get("ms").integer()>=59000);
     Server minimum;auto t=minimum.token("ann");doc=document();doc.set("team",object({{"min",2},{"max",2}}));pub=minimum.publish(doc,t);doc=minimum.fetch(pub);tr=track(doc);run=minimum.start(pub,t,"coop",123);minimum.now+=tr.last;CHECK(minimum.end(run,t,tr.text,tr.ms).status==403);
 }
+static void freeRoundedStart(){
+    Server s;auto token=s.token("ann");
+    auto doc=json::parse(R"({"format":1,"name":"Rounded free start","modes":["race"],
+        "start":{"at":[0,0,0],"radius":10,"countdown":false},
+        "checkpoints":[{"id":"c1","at":[12,0,0],"radius":2},{"id":"c2","at":[30,0,0],"radius":2}],
+        "stages":[{"id":"s1","objectives":[{"reach":["c1","c2"]}]}]})");
+    auto pub=s.publish(doc,token);auto job=j::parse(s.fetch(pub).dump());CHECK(job.has_value());if(!job)return;
+    // Independently supplied exact places: the early checkpoint is reached by the first running sample only.
+    std::vector<j::TrackPoint> points={{1000,{9.9,0,0}},{1100,{10.1,0,0}},{3100,{18,0,0}},{6100,{28.1,0,0}}};
+    const auto trace=j::encodeTrack({j::digest32(*job),5000,points},job->start.at);
+    auto run=s.start(pub,token,"race",0);s.now+=5100;
+    auto reply=s.end(run,token,trace,5000);
+    CHECK(reply.status==200&&json::parse(reply.body).get("ms").integer()==5000&&s.board(pub).items().size()==1);
+}
 static void limitsAndVersions(){
     Server s;auto t=s.token("ann");auto pub=s.publish(document(),t);auto doc=s.fetch(pub);
     for(int i=2;i<=20;++i){s.now+=60000;pub=s.publish(doc,t);CHECK(pub.get("version").integer()==i);doc=s.fetch(pub);}
@@ -192,6 +206,6 @@ static void limitsAndVersions(){
     cap.now+=60000;CHECK(cap.call("POST","job-publish",object({{"job",document(600)}}),tok).status==403);
 }
 int main(){
-    for(auto part:{publishAndRead,tokensAndPolicy,runsAndReferee,relayReferee,delayedFinish,limitsAndVersions})
+    for(auto part:{publishAndRead,tokensAndPolicy,runsAndReferee,relayReferee,delayedFinish,freeRoundedStart,limitsAndVersions})
         try{part();}catch(const std::exception& e){std::fprintf(stderr,"jobs oracle: exception %s\n",e.what());++failures;}
     if(failures)std::fprintf(stderr,"jobs oracle: %u failures\n",failures);else std::puts("jobs: storage, versions, tokens, policy, runs, clocks, relay, boards, limits and persistence passed");return failures?1:0;}
