@@ -28,7 +28,8 @@ std::string common(const Context& c){
 #endif
 #ifndef MUTANT_ROOMEXIT_UI
     if(!c.ui.flagsKnown||((c.ui.flags|c.ui.next)&Stop))return "room/world UI is busy or unknown (close figures and menus)";
-    if(!c.ui.menuKnown||c.ui.page)return "menu page is open or unknown";
+    // In the room the menu reader finds no menu object (live: "page=unknown"): only a page read as open refuses.
+    if(c.ui.menuKnown&&c.ui.page)return "a menu page is open";
 #endif
 #ifndef MUTANT_ROOMEXIT_RIDING
     if(c.riding)return "riding a vehicle";
