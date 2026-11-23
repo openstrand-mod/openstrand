@@ -112,8 +112,10 @@ exit event, and the landing completed. Result: passed. This is separate from the
 ### Held titan arena
 
 **2026-11-23, live (reported check), one copy.** A titan was recreated outside its replay with its arena held; it
-was alive and visible. Result: partly. Unknown: whether the fight is functional. This does not establish a titan
-job trap or the held-arena route for an open-world whale. See
+was alive and visible. It was then recreated on open ground after a world-save load, with the porter in normal gear:
+alive and visible for 60 s, then ended and dropped without a fault. Result: partly. Unknown: whether the fight is
+functional (the titan's behaviour, damage). This does not establish a titan job trap or the held-arena route for an
+open-world whale. The linked research section's heading predates these runs. See
 [the held arena across a save load](../../mod/game_offsets.md#a-held-arena-across-a-save-load-2026-11-23-static--fake-unverified-live).
 
 ### Cliff's soldiers

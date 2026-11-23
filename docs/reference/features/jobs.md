@@ -57,8 +57,9 @@ Sections 1–5 preserve the initial design. The current format and behavior are 
 | `rankings.h`, `stats.h`, `board`, the dashboard | boards per server, counted totals, a P page, a web page with a coordinate map | game-free |
 
 Open-world spawners provide catcher and MULE job traps; the debug menu also requests trucks and trikes. The story
-catalogue provides standard orders and six Boss Battle replays. New BT areas, terrorists and the other boss trap
-kinds remain unavailable as job actions. See [In the mod](#in-the-mod) and [Story jobs as built](#story-jobs-as-built).
+catalogue provides standard orders and six Boss Battle replays. New BT areas, terrorists, vehicles and a chosen boss
+outside its arena other than a catcher remain unavailable as job actions; jobs are designed so they plug in without
+changing the job format. See [In the mod](#in-the-mod) and [Story jobs as built](#story-jobs-as-built).
 
 ## 1. The job model
 
@@ -918,9 +919,9 @@ without having been under way) and `STORY_ANY_DETAIL` (a main or sub order start
 refused without it); `mod/test_jobs_world.py` `story`.
 
 **Not done.** Main and sub orders, premium orders, races and drills; a story job's start from a place (the order's
-terminal); the catalogue in Strandbox. The [launcher's Jobs tab](../../players/jobs.md#launcher-jobs-tab) lists
-community jobs; story jobs use the in-game board. Unknown: whether `privateroom 1` from the open world puts
-the porter where the replay's code is taken (a replay was started live only from the room's figures view).
+terminal); the catalogue in Strandbox; story jobs in the
+[launcher's Jobs tab](../../players/jobs.md#launcher-jobs-tab) (it lists community jobs only; story jobs use the
+in-game board). Unknown: whether `privateroom 1` from the open world puts the porter where the replay's code is taken (a replay was started live only from the room's figures view).
 
 ## The job board as built
 
@@ -1069,7 +1070,7 @@ score and the board's rows; a mutant build that drains stamina for a battery dra
 - Unknown: whether the game shows anything when the stamina drops this way (no stagger: the porter's reaction is not
   driven); whether the porter's own recovery hides a 40 % drop quickly.
 - A shove is a key or command, not the game's tackle: other players' bodies have no collision or damage component.
-- Unknown: the porter's battery recharge rate after a drain.
+- Unknown: what the game shows when the battery drops this way, and how fast it recharges.
 - The battery drain has no key: `puppet.job battery` only.
 - The launcher's Jobs tab sets `hostile` for a queued hostile job; there is no separate launcher switch.
 - Not done: a default key, cargo knocked off, blocking, hostile runs over a link.

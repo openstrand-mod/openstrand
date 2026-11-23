@@ -321,12 +321,17 @@ with `coop-world policy --data world.json --set spread=20`.
 [Jobs](../players/jobs.md) are Experimental. A server stores the jobs players publish (in the world file, under
 `"jobs"`), referees their runs and keeps the boards. The settings are in [Presets and settings](#presets-and-settings).
 
-**What players need.** Players can queue a community job in the launcher's **Jobs** tab for the next group launch;
-this enables jobs with a run-only job token and needs no publishing permission. Test mode also turns on jobs,
-Strandbox and the debug menu. The launcher setting **Publish jobs from Strandbox on group servers (opt-in)**
-requests a token that also allows publishing. Without a token, a game's runs are not reported to the server.
-The launcher checks the queued job against the server's current rules before launch. Details:
-[Launcher Jobs tab](../players/jobs.md#launcher-jobs-tab).
+**What players need.** A player's game runs jobs in one of three cases:
+
+- The player queues a community job in the launcher's **Jobs** tab for the next group launch. The launcher checks
+  the job against the server's current rules before launch and takes a run-only job token: the game reports its
+  runs but cannot publish ([Launcher Jobs tab](../players/jobs.md#launcher-jobs-tab)).
+- Test mode is on (the `test_mode` rule turns it on for everyone on the server, with Strandbox and the debug menu).
+- The player turns on the launcher setting **Publish jobs from Strandbox on group servers (opt-in)**. The launcher
+  then takes a job token from the server before the game starts; the token lets the game publish, open jobs by id,
+  like and report runs.
+
+Without a token, a game's runs are not reported to the server.
 
 **Action tiers.** `job_actions` sets the highest tier a job may use here. Each tier also allows the actions of the
 tiers above it in the table.

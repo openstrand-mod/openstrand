@@ -24,8 +24,8 @@ Each feature has one section, linked from its STATUS row. A new check adds a par
 - State what was read and where it came from. Write "unknown" for what was not checked.
 - Then update the feature's row in STATUS.md: its status and its **Verified live** date.
 
-Entries marked **reported check** record supplied live results. Raw process readbacks and exact save details are
-unknown unless stated in the entry.
+Entries marked **reported check** are written from a run's reported result. What was read back, and the save used,
+are unknown unless the entry states them.
 
 The records below were moved from STATUS.md on 2026-11-23 without changing their content, except for two
 corrections: internal run labels were removed, and a paragraph about MULE positions that had been copied by mistake
@@ -78,17 +78,17 @@ Live 2026-11-22 for a BT catcher (two copies in the Boss Battle replay of the fi
 > **2026-11-22 and 2026-11-23, live.** All six story bosses of the Boss Battle replays fought together:
 > the two BT catchers, the whale, the titan, Higgs and Cliff. Result: passed.
 
-> **2026-11-23, live (reported check), two copies.** Co-op Boss Battle replay regression passed. Result: passed.
-> Unknown: which replay opt-in flags this regression used; it does not establish automatic replay starts for other
-> players (`group_replays`), the separate `group_boss_replays` path, or fight hand-off.
+> **2026-11-23, live (reported check), two copies.** A Boss Battle replay fought together, run again as a
+> regression. Result: passed. Unknown: which opt-in settings the run used; it does not establish replays started in
+> the other players' rooms (`group_replays`), a story BT boss on demand (`group_boss_replays`) or fight hand-off.
 
 <a id="debug-menu"></a>
 ### Debug menu (F7, config `debug_menu` or test mode; 2026-11-22)
 
 Live once in group play: F7, the keys, the telop (uncut), rain, the UI line, catcher, MULE, ping and a refused not-yet entry worked; teleport by metres and `peer` failed and were fixed (live again 2026-11-23: both pass; [record](verification/tools.md#debug-menu)). Categories of actions on the common telop with numbers, a status line and a log ([debug-menu.md](reference/debug-menu.md), which also holds the inventory of every command file, key and config feature, and what each not-yet entry needs). Every command action goes through the one command path the command files use (`mod/commands.h`; each handler reads the menu's inbox before its file), so nothing is run twice over. Not yet, listed and refused: MULE, BT, terrorist and vehicle spawns, cargo by kind, a chosen BT or human boss, time and weather. 2026-11-23 game-free extension: one-shot porter blood/stamina/battery, a bounded blood setter, six material keys, loaded-catalogue cargo, actor-backed truck/trike requests and Boss Battle replays 31..42 in the private room's figures view share `puppet.debug` (`mod/commands.*`), gated for direct files too. Live 2026-11-23: blood, stamina, battery, the six material crates and the teleport height work; a truck or trike request makes an actor at the asked spot but no entity, so nothing is drawn (the mod says so); the replay adapter has not run live. MULE and terrorist creation and new BT areas remain refused with resource, actor or locator reasons ([record](verification/tools.md#debug-menu)). Tests: `mod/debugmenu_test.cpp` (mutants `DEBUGMENU_DEFAULT_ON`, `NOT_YET_RUNS`, `OFF_RUNS`, `EVENT_OPEN`, `COMMANDS_KEEP`), fake-world `mod/test_testmode.py` `panel`. Unknown until live: the real pad.
 
-> **2026-11-23, live (reported check), two copies.** The debug menu, including vehicle driving, passed. Result:
-> passed. [Detailed record](verification/tools.md#debug-menu). This supersedes the earlier driving limitation.
+> **2026-11-23, live (reported check), two copies.** The debug menu, with a spawned vehicle driven. Result: passed
+> ([record](verification/tools.md#debug-menu)). This replaces the earlier limit that driving was not checked.
 
 <a id="story-bt-boss-on-demand"></a>
 ### Story BT boss on demand (opt-in `group_boss_replays`, with `group_bosses`; 2026-11-22)
@@ -120,9 +120,9 @@ Design and interfaces: [jobs.md](reference/features/jobs.md); calls: [server-api
 > (unit test, mutant, the fake world's count). After both fixes jobs passed live on 2026-11-23: a race, traps (catcher
 > boss traps and MULE traps in the open world) and the server's side.
 
-> **2026-11-23, live (reported check), two copies.** A race, catcher and MULE traps, and the server verdict passed.
-> The in-game job board passed; a standard order ran as a story job, and a Boss Battle story entry loaded from the
-> board. Result: passed.
+> **2026-11-23, live (reported check), two copies.** A race, catcher and MULE traps, the server's verdict and the
+> in-game job board; a standard order ran as a story job, and a Boss Battle story entry was loaded from the board.
+> Result: passed. Unknown: a Boss Battle story job run to its end.
 
 > **2026-11-23, live (reported check), two copies.** A convoy MULE trap was copied to members within 300 m. Result:
 > passed. The boss trap and visit-ending checks are recorded under [Fights with visitors](#fights-with-visitors).
@@ -151,12 +151,13 @@ Design: [jobs.md](reference/features/jobs.md#hostile-mode).
 > the shove's immunity changed nothing; after it, battery 1000 to 600 with stamina unchanged; both results on the
 > server's board with hits 2 landed and 2 taken, boss share unknown; the mutant that drains stamina killed),
 > `make -C world hostile-test` (`JOB_SCORE_BOUNDS`, `JOB_HOSTILE_RULES`, `RELAY_HOSTILE_ACTION` and the 6 earlier
-> mutants killed): passed. This was game-free; the later live check is recorded below.
+> mutants killed): passed. Not run in the game. A live run must show the battery drain on the other copy's battery
+> gauge (`*(E+0x54c8)+0x4810`), `JOB hostile score` in both logs at the result and the same score on the job board.
 
-> **2026-11-23, live (reported check), two copies.** A shove landed once and cost stamina; another action within
-> the cooldown was refused. Battery drain took 40 % of the maximum charge, kept the 20 % floor, and was refused
-> during immunity. The job's own `pvp` action rules passed. Per-run scores appeared in the result and on the job
-> board. Result: passed. Cargo knock-off is not built.
+> **2026-11-23, live (reported check), two copies.** A shove landed once and cost at least 30 % of maximum stamina,
+> never leaving less than 20 %; a second shove within the cooldown was refused. Battery drain took 40 % of the
+> maximum charge, kept the 20 % floor, and was refused during the 10 s immunity. A job's own `pvp` rules were
+> applied. Per-run scores appeared in the result and on the job board. Result: passed.
 
 <a id="strandbox"></a>
 ### Strandbox, the job editor (`strandbox`)
@@ -178,8 +179,8 @@ How it works: [strandbox.md](reference/features/strandbox.md).
 > be saved, copied and published meanwhile); the editor's telop is paced as the job's caption. Strandbox then passed
 > live on 2026-11-23.
 
-> **2026-11-23, live (reported check), two copies.** The Strandbox editor loop passed. Result: passed. This does not
-> establish the separate **F6** path without the debug menu.
+> **2026-11-23, live (reported check), two copies.** The Strandbox editor loop. Result: passed. Unknown: Strandbox's
+> own key (**F6**) without the debug menu.
 
 <a id="open-world-spawners"></a>
 ### Open-world spawners and traps (`puppet.cargo` `catcherat`, `catcherfar`, `mulereinforce`; job traps)
@@ -212,8 +213,8 @@ spawners".
 > begun, then ended by its own graph at once. The private room's direct exit (`privateroom 0`) was followed twice by a
 > fault and a hung main thread, also from a settled room: it is refused.
 
-> **2026-11-23, live (reported check), two copies.** Far catcher fights passed as a regression. Result: passed.
-> The one-copy titan experiment and the unverified whale path are separate
+> **2026-11-23, live (reported check), two copies.** Far catcher fights, run again as a regression. Result: passed.
+> The one-copy titan research and the whale, not verified, are
 > [research records](verification/offsets.md#boss-and-room-research), not player features.
 
 <a id="bt-struggle-assistance"></a>
@@ -324,11 +325,12 @@ Built without game clients (2026-11-21): independent cumulative reports, hits ca
 <a id="fights-with-visitors"></a>
 ### Fights with visitors
 
-Live once (2026-11-17): two real games in group play over the broadcast relay at a BT area on the Episode 3 save, each with rain of its own; the owner summoned the catcher, the other game was offered it, joined and started a copy to show it, the owner's hit (25 %) and the visitor's (40 %) reached both games (both at 35 %), and the owner's cleared fight ended the visitor's copy the same way; no fault, saves unchanged. Again the same day with rain at the owner's game only: the visitor, with no active area of his own, was offered the fight, joined, started his copy, and hits both ways and the cleared end reached both games the same way (his cleared spheres stayed 0, the owner's went to 1); no fault, saves unchanged. Not run live yet: more than one visitor, story bosses, what a visit leaves in the visitor's save. Built (2026-11-17; [Fights with visitors](reference/features/fights.md#fights-with-visitors), [The fight channel](reference/server-api.md#fight-channel), [Fight channel](reference/wire-protocol.md#fight-channel)). One game owns a fight and others join it as visitors over the relay's broadcast mode, for the catcher fight of a BT area (config `host_fights`, `join_fights`, off by default). The server offers an owner's fight to the players of its build within 300 m, takes joins up to a cap (`--fight-visitors`, 9 by default: ten Sams), sends the owner's state to its joined visitors only and a joined visitor's reports to the owner only, and releases the visitors when the owner closes, leaves, restarts or goes silent and a visitor who goes out of reach. A visitor's game shows the fight with a catcher fight of its own (the game's catcher command), its catchers' life taken down to the owner's; his hits, gazers destroyed in his world and his kill go to the owner, who takes them on its own terms (never below the floor; a kill only when its catcher is at the floor too). A visitor never announces a fight or destroys a gazer. When a visit ends without a clear, the mod now sends its shown fight back and removes the new cleared area. A game with a fight of its own joins none (what a visitor's own story does with the same boss is undecided; both choices stay open). Tested in memory (server, client, `mod/fights_test.cpp` with ten Sams) and in the fake world through the real `coop-world` (`mod/test_fights.py`), 25 mutants. Two-player sharing unchanged. A live run must check: whether the catcher command starts a fight in a visitor's world without his own active BT area (rain, cleared spheres, another episode), which catcher type it brings, whether the tar area stays near the place offered, whether a cleared sphere or a copy left running is saved and matters to his story, a visitor's own fight starting with the copy, story bosses (not recognised), hits on different difficulties, the delay with ten players, being caught during a visit, and the cost of five looks a second ([What a live run must check](reference/features/fights.md#what-a-live-run-must-check)).
+Live once (2026-11-17): two real games in group play over the broadcast relay at a BT area on the Episode 3 save, each with rain of its own; the owner summoned the catcher, the other game was offered it, joined and started a copy to show it, the owner's hit (25 %) and the visitor's (40 %) reached both games (both at 35 %), and the owner's cleared fight ended the visitor's copy the same way; no fault, saves unchanged. Again the same day with rain at the owner's game only: the visitor, with no active area of his own, was offered the fight, joined, started his copy, and hits both ways and the cleared end reached both games the same way (his cleared spheres stayed 0, the owner's went to 1); no fault, saves unchanged. Not run live yet: more than one visitor, story bosses, what a visit leaves in the visitor's save. Built (2026-11-17; [Fights with visitors](reference/features/fights.md#fights-with-visitors), [The fight channel](reference/server-api.md#fight-channel), [Fight channel](reference/wire-protocol.md#fight-channel)). One game owns a fight and others join it as visitors over the relay's broadcast mode, for the catcher fight of a BT area (config `host_fights`, `join_fights`, off by default). The server offers an owner's fight to the players of its build within 300 m, takes joins up to a cap (`--fight-visitors`, 9 by default: ten Sams), sends the owner's state to its joined visitors only and a joined visitor's reports to the owner only, and releases the visitors when the owner closes, leaves, restarts or goes silent and a visitor who goes out of reach. A visitor's game shows the fight with a catcher fight of its own (the game's catcher command), its catchers' life taken down to the owner's; his hits, gazers destroyed in his world and his kill go to the owner, who takes them on its own terms (never below the floor; a kill only when its catcher is at the floor too). A visitor never announces a fight, never destroys a gazer, and when the owner goes nothing more is written in his world. A game with a fight of its own joins none (what a visitor's own story does with the same boss is undecided; both choices stay open). Tested in memory (server, client, `mod/fights_test.cpp` with ten Sams) and in the fake world through the real `coop-world` (`mod/test_fights.py`), 25 mutants. Two-player sharing unchanged. A live run must check: whether the catcher command starts a fight in a visitor's world without his own active BT area (rain, cleared spheres, another episode), which catcher type it brings, whether the tar area stays near the place offered, whether a cleared sphere or a copy left running is saved and matters to his story, a visitor's own fight starting with the copy, story bosses (not recognised), hits on different difficulties, the delay with ten players, being caught during a visit, and the cost of five looks a second ([What a live run must check](reference/features/fights.md#what-a-live-run-must-check)).
 
 > **2026-11-23, live (reported check), two copies.** A convoy boss trap was fought by its owner and joined by the
-> other member as a visitor. The shown fight was sent back when the visit ended; three runs passed after the crash
-> fix. Result: passed. Multi-visitor behavior and effects on a saved game remain unverified.
+> other member as a visitor. When the visit ended without a clear, the mod sent the shown fight back and took out
+> the new cleared area (this replaces "when the owner goes nothing more is written in his world" above); three runs
+> passed after a crash fix. Result: passed. Unknown: more than one visitor, what a visit leaves in a saved game.
 
 <a id="group-play-config-and-launcher-for-many-players"></a>
 ### Group play: config and launcher for many players on one server

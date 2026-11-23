@@ -33,8 +33,8 @@ in the real game.
   back and removes its new cleared area.
 - **Story bosses together (Experimental):** the six Boss Battle bosses (two BT catchers, the whale, the titan, Higgs,
   Cliff) fought by players in the same fight with one shared life (`group_bosses`, `group_boss_higgs`,
-  `group_boss_cliff`, off by default). Automatic replay starts for other players (`group_replays`) and a story BT
-  boss on demand (`group_boss_replays`) remain In development.
+  `group_boss_cliff`, off by default). Boss Battle replays together (`group_replays`) and a story BT boss on demand
+  (`group_boss_replays`): In development.
 - **Debug menu, F7 (Experimental):** in test mode or with `debug_menu`: teleports, rain, catchers, MULEs, blood,
   stamina, battery, material crates, and drivable trucks and trikes.
 - **Group play, Experimental:** handing cargo to another player (**H**), watching another player, Photo Mode with
