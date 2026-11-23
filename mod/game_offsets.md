@@ -10259,9 +10259,14 @@ load and a far fight are the old world's.
 replay was left through the pause menu, Return to Title and the title's load of a world save (live ww1, ww2: a warrior
 unit resource, its config objects and body data). The titan's held arena was the same after the replay's Game Over and
 the room (ak1), was listed again and re-streamed its body (ak2), and fought in the open world after the room exit (re6).
+In re6 the titan's replay was itself left through Return to Title and the title's first row, a save load (it loaded the
+replay's own checkpoint, then Game Over and the room): the kept territory, its unit resource and the held arena objects
+were the same objects after it. So the held set crossing a title load is measured for the titan too; a load that ends
+in the open world, and the restore there, are not.
 
-**Assumed, each for the live run.** (1) The kept territory and its unit resource (`RTTIRefObject`s like the ones
-above) survive a save load the same way; `catcherkept` after the load says so before anything is used. (2) The restore
+**Assumed, each for the live run.** (1) The kept territory and its unit resource survive a load asked while a game
+runs (`roomload`, `puppet.story load`) as they survive the title's; `catcherkept` after the load says so before anything
+is used. (2) The restore
 request made in the room is taken: `0x362d750` refuses silently unless the module is in a running state, and the
 private room has no load menu of its own; when no loading screen follows, the way is `roomexit` and then `puppet.story
 load N` from the world. (3) The body-data link of the kept unit resource (`R+0x38`, a handle of the streaming manager
