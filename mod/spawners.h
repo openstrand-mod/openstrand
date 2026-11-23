@@ -61,7 +61,7 @@
 //   catcherkeep_near             for the jobs runner: keeps the nearest loaded octopus or quad territory (its unit loaded)
 //                                unless an intact octopus/quad one is kept already (then nothing): call it whenever the
 //                                porter passes a BT area so a far boss trap (catcherfar) can be armed later.
-//   arenakeep / arenadrop        lab experiment: one reference on each kept territory's arena scene, the scene's object
+//   arenakeep [1] / arenadrop    lab experiment (a whale or titan arena only with 1: ak4 crashed at its unload): one reference on each kept territory's arena scene, the scene's object
 //                                collection and its unit's body data, logged with counts; arenadrop gives them back.
 //                                catcherkept reads them (still the same objects? the body link loaded?).
 //   arenarestore                 lab: a kept territory with its held arena scene listed again (scene record = the held
@@ -246,7 +246,7 @@ struct FarApi {
     Poke poke;                                         // the territory centre and scene record
 };
 void catcherKeepNear(const discovery::Sampler&,uint64_t base,const Command&,const std::optional<Vec3>& porter,FarState&,const FarApi&,const Log&);
-void arenaKeep(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,const Log&);
+void arenaKeep(const discovery::Sampler&,uint64_t base,const Command&,FarState&,const FarApi&,const Log&);
 void arenaDrop(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,const Log&);
 // arenarestore: each kept territory whose arena scene is held and which nobody lists: its scene record (T+0x1e0) set to
 // the held scene when it is null, then listed the game's way (0x2a1cc50, which makes its catcher unit and with it asks
