@@ -202,6 +202,25 @@ run and answers with a verdict, shown in the info log and the caption:
 - **Convoys:** every member who finishes gets the board place and one like, saved in the game's like history.
 - The server's `job_board` rule can hide boards and ranks.
 
+## Hostile races
+
+Hostile mode is In development. Enable `hostile` (off by default) only when you want contact with rivals. The server
+must also enable its `hostile` rule, and the job must list the `hostile` mode. Load it in that mode and start together.
+
+A shove reaches a shown rival within 3 m and takes 40 % of maximum stamina, leaving at least 20 %. A job can also
+allow battery drain: the same reach, drain and floor, applied to battery charge. Neither action touches blood or
+cargo. Use the configured shove key (`hostile_key`, off by default), or the stamped `puppet.job shove` and
+`puppet.job battery` commands. Battery drain requires a job published on this server.
+
+Both actions share one cooldown and ten seconds of victim immunity. Contact is refused at the job's start and finish,
+while loading or in a game event, when down or caught, and outside the running hostile race. A job that sets its own
+hostile rules chooses which of the two actions it allows and never allows them between friends, even if the server
+allows friendly fire.
+
+The result and job board show hits landed/taken, time and observed boss damage share. The attacker counts a hit only
+when the victim confirms it. Boss share is "unknown" when no readable boss damage was observed. These scores describe
+this run; each new job starts them at zero.
+
 ## Limits
 
 - The launcher lists community jobs. Story jobs use the [in-game job board](../reference/features/jobs.md#the-job-board-as-built).

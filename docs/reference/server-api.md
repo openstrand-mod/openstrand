@@ -664,8 +664,8 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
 | `POST job-like {"player"?,"id"}` | token or signed | one like a player and job, at most 500 a job |
 | `POST job-run-start {"id","version","digest","mode","team"}` | token or signed | `run`, `server_ms` ([below](#job-call-fields)) |
 | `POST job-run-event {"run","events"}` | the run's player | the run's events; answers the server's `stamps` |
-| `POST job-run-result {"run","outcome","ms","events","track"}` | the run's player, once | `verdict`, `place`, `likes`, a convoy's members |
-| `GET job-board?id=&digest=` | anyone | ten rows: name, ms, verdict, when, mode, the convoy's names |
+| `POST job-run-result {"run","outcome","ms","events","track","score"}` | the run's player, once | `verdict`, `place`, `likes`, a convoy's members; a hostile run's `score` |
+| `GET job-board?id=&digest=` | anyone | ten rows: name, ms, verdict, when, mode, the convoy's names, a hostile run's `score` |
 | `GET job-runs` | the player (token or signed) | his runs with their events, stamps, track and a refusal's reason |
 
 <a id="job-call-fields"></a>Details of the calls:
@@ -692,6 +692,9 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
   `delivered`, `objective`, `breach`, `area_in`, `area_out`, `finished`, `failed`; `arg` as the convoy's JobEvent
   carries it); one call a second, the sequence rising, no `ms` ahead of the server's clock.
 - **`job-run-result`:** `finished`, `failed` or `abandoned`; a finished run carries its `DJT1-` track and is refereed.
+  `score` is optional (null or missing: none) and only for a run in mode `hostile`: `hits_landed`, `hits_taken`,
+  `boss_damage_milli`, `boss_total_milli`, `boss_share_bp` (null: no boss damage observed) and `ms`
+  ([bounds](features/jobs.md#result-scores)). A score outside its bounds refuses the result (403).
   A refusal of the result's events (403) ends the run as a referee's refusal does. Only a finished run the referee
   took keeps its track (in the encoder's spelling); a failed, abandoned or refused one keeps none.
 
@@ -865,10 +868,11 @@ Shared per-player rate limit (unless noted): **1 signal per 500 ms and 20 per mi
   300 m`, shown nearby, signal rate). Never routed as like; never sent across links.
 - Race start (`111 RaceStart`, `112 RaceGo`): `RaceStart` within `300 m` of sender, max 1 per 10 s; server replies
   `RaceGo` to sender and shown nearby players within `100 m`, never across links. Client-sent `RaceGo` refused.
-- Hostile mode (`116 HostileHit`, `117 HostileAck`; [jobs.md](features/jobs.md#hostile-mode)): targeted; refused
+- Hostile mode (`116 HostileHit`, `117 HostileAck`, `118 HostileBattery`; [jobs.md](features/jobs.md#hostile-mode)): targeted; refused
   while the policy `hostile` is off; both players' last job signals name one convoy and job whose JobJoin said mode 3;
   a hit requires `<= 6 m` and, unless `friendly_fire` is on, that neither has the other among his friends; the answer
-  `<= 50 m`. Own rate: one a second, 30 a minute. Never across links.
+  `<= 50 m`. Own rate: one a second, 30 a minute. Never across links. `118` follows the rules of `116`, and both are
+  refused when the rules (`pvp`) of the job the sender runs do not list the action; `118` needs a job this server holds.
 - BT struggle assist (`125 PullFree`, `126 PullHelped`, `127 PullOrBlood`; `128..129` unused): Targeted; `125` and `127`
   require `<= 8 m` (`RescueReachMetres`), `126` uses targeted answer reach (`50 m`); `127` allows blood fallback (`kind
   62`).
