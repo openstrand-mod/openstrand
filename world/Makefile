@@ -341,3 +341,11 @@ jobs-likes-test: build/jobs-test
 	./build/jobs-test
 	python3 -B ../mod/mutants.py --sources "$(JOBS_TEST_SOURCES)" --prefix build/mutant-job-likes- JOB_UNLIKE JOB_LIKE_TYPE && echo KILLED 2 job like mutants
 .PHONY: jobs-likes-test
+
+# Focused hostile job protections, without the unrelated server mutant families.
+hostile-test: build/jobs-test build/broadcast-test
+	./build/jobs-test
+	./build/broadcast-test
+	python3 -B ../mod/mutants.py --sources "$(JOBS_TEST_SOURCES)" --prefix build/mutant-hostile-jobs- JOB_HOSTILE_POLICY JOB_HOSTILE_ALONE JOB_SCORE_BOUNDS JOB_HOSTILE_RULES
+	python3 -B ../mod/mutants.py --sources "broadcast_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp" --prefix build/mutant-hostile-relay- RELAY_HOSTILE_POLICY RELAY_HOSTILE_RATE RELAY_HOSTILE_CONVOY RELAY_HOSTILE_REACH RELAY_HOSTILE_FRIENDS RELAY_HOSTILE_ACTION
+.PHONY: hostile-test

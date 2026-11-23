@@ -1,6 +1,7 @@
 #include "jobs.h"
 #include "api.h"
 #include "../mod/route.h"   // the document's name rule and the track's base32
+#include "../mod/jobs.h"    // digest32: the relay names a job by its digest's first four bytes
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -117,18 +118,56 @@ void eventBatch(Jobs::Run& r,const Value& events,int64_t now,bool finishing){
     }
     if(!finishing)r.lastEvent=now;
 }
+Value checkedScore(const Value& v,const Jobs::Run& r,int64_t elapsed){
+    if(v.isNull())return v;   // old clients and old worlds
+    if(r.mode!="hostile")fail(400,"a hostile score belongs to a hostile run");
+    fields(v,{"hits_landed","hits_taken","boss_damage_milli","boss_total_milli","boss_share_bp","ms"});
+    const auto ms=number(v,"ms",0,JobRunMaxMs),landed=number(v,"hits_landed",0,30000),taken=number(v,"hits_taken",0,5000);
+    const auto own=number(v,"boss_damage_milli",0,100000000),total=number(v,"boss_total_milli",0,100000000);
+#ifndef MUTANT_JOB_SCORE_BOUNDS
+    if(ms!=r.ms||ms>elapsed+3000||landed>1+ms/1500||taken>1+ms/10000||own>total)fail(403,"hostile score outside run bounds");
+#else
+    (void)elapsed;
+#endif
+    auto score=v;
+    if(!v.get("boss_share_bp").isNull()){
+        number(v,"boss_share_bp",0,10000);if(!total)fail(400,"boss share needs observed damage");
+        score.set("boss_share_bp",own*10000/total);
+    }else if(own||total)fail(400,"observed boss damage needs its share");
+    return score;
+}
 Value runSaved(const Jobs::Run& r){
     Value v=Value::object();v.set("id",r.id);v.set("job",r.job);v.set("account",r.account);v.set("name",r.name);v.set("version",r.version);v.set("digest",r.digest);v.set("mode",r.mode);v.set("team",r.team);v.set("start",r.start);
     v.set("last_event",r.lastEvent);v.set("last_seq",r.lastSeq);v.set("last_client",r.lastClient);v.set("done",r.done);v.set("outcome",r.outcome);v.set("verdict",r.verdict);v.set("ms",r.ms);v.set("when",r.when);v.set("events",r.events);v.set("track",r.track);v.set("stamps",r.stamps);
-    v.set("reason",r.reason);v.set("convoy",r.convoy);return v;
+    v.set("reason",r.reason);v.set("convoy",r.convoy);v.set("score",r.score);return v;
 }
 // The worst case of what the world file keeps of jobs, every limit full, in bytes of JSON (generous per field): it must
 // leave the rest of the world room under MaxWorldFileBytes, which loadWorld refuses to read past.
-constexpr size_t RunBytes=1536+JobEventsKept*112+201*64+JobConvoyMax*(mod::route::AuthorMax+8);   // fields, events, stamps, convoy
+constexpr size_t RunBytes=1792+JobEventsKept*112+201*64+JobConvoyMax*(mod::route::AuthorMax+8);   // fields, events, stamps, convoy
 constexpr size_t JobsBytesWorst=JobDocumentBytesMax+JobsMax*(512+JobLikesMax*80)+JobsMax*JobVersionsMax*256   // documents, entries, likes
-    +JobRunsMax*(RunBytes+JobTrackBytes)+JobActiveMax*RunBytes+JobBoardRowsMax*(1536+JobConvoyMax*(mod::route::AuthorMax+8))
+    +JobRunsMax*(RunBytes+JobTrackBytes)+JobActiveMax*RunBytes+JobBoardRowsMax*(1792+JobConvoyMax*(mod::route::AuthorMax+8))
     +MaxAccounts*96;                                                                                            // publish times
 static_assert(JobsBytesWorst<=MaxWorldFileBytes/3,"jobs could fill the world file past what loadWorld reads");
+}
+// The relay's question for a hostile action (relay.h, hostileAction): does the job the sender runs, known by its digest's
+// first four bytes, allow it. A published job with `pvp` rules allows the actions it lists and never one between friends;
+// one without rules (`pvp` null) and a job this server does not hold allow the shove only, and leave friends to the
+// policy `friendly_fire`. Two documents with the same four bytes: every one of them must allow it.
+bool Jobs::hostileAllowed(uint32_t digest,bool battery,bool friends) const {
+    std::lock_guard<std::mutex> g(lock_);
+#ifndef MUTANT_JOB_HOSTILE_RULES
+    bool found=false;
+    for(const auto& [id,e]:entries_)if(!e.removed)for(const auto& v:e.versions){
+        if(mod::jobs::digest32(v.doc.digest)!=digest)continue;
+        const auto& p=v.doc.value.get("pvp");
+        if(p.isNull()){if(battery)return false;continue;}
+        bool listed=false;for(const auto& a:p.get("actions").items())if(a.isString()&&a.string()==(battery?"battery":"shove"))listed=true;
+        if(!listed||friends)return false;
+        found=true;}
+    return found||!battery;
+#else
+    (void)digest;(void)battery;(void)friends;return true;   // the mutant: any action, whatever the job says
+#endif
 }
 bool jobCall(const std::string& c){return c=="jobs"||c=="job"||c=="job-publish"||c=="job-remove"||c=="job-like"||c=="job-token"||c=="job-run-start"||c=="job-run-event"||c=="job-run-result"||c=="job-board"||c=="job-runs";}
 Jobs::Entry& Jobs::entry(const std::string& id){auto i=entries_.find(id);if(i==entries_.end())fail(404,"unknown job");return i->second;}
@@ -140,6 +179,7 @@ const Jobs::Version& Jobs::version(const Entry& e,int64_t n) const {
 Value Jobs::runView(const Run& r,bool priv) const {
     auto v=Value::object();v.set("run",r.id);v.set("id",r.job);v.set("version",r.version);v.set("digest",r.digest);v.set("mode",r.mode);v.set("team",r.team);v.set("name",r.name);v.set("server_ms",r.start);
     v.set("outcome",r.outcome);v.set("ms",r.ms);v.set("verified",r.verdict=="verified");v.set("verdict",r.verdict);v.set("when",r.when);v.set("done",r.done);
+    if(r.mode=="hostile")v.set("score",r.score);
     if(r.mode=="coop")v.set("convoy",r.convoy);
     if(!r.reason.empty())v.set("reason",r.reason);
     if(priv){v.set("events",r.events);v.set("track",r.track);v.set("stamps",r.stamps);}return v;
@@ -370,7 +410,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
             r.version=in.get("version").integer();r.digest=digest;r.mode=mode;r.team=team;r.start=start;runs_[r.id]=r;started_[account]=now;dirty_=true;return ok(runView(r));
         }
         if(call=="job-run-event"||call=="job-run-result"){
-            if(call=="job-run-event")fields(in,{"run","events"});else fields(in,{"run","outcome","ms","events","track"});
+            if(call=="job-run-event")fields(in,{"run","events"});else fields(in,{"run","outcome","ms","events","track","score"});
             const auto id=str(in,"run",64);auto found=runs_.find(id);if(found==runs_.end())fail(404,"unknown run");Run r=found->second;
 #ifndef MUTANT_JOB_RUN_SCOPE
             if(r.account!=account)fail(403,"only your own run");
@@ -400,6 +440,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
 #ifndef MUTANT_JOB_EVENTS_REFUSED
                 eventBatch(r,in.get("events"),now,true);
 #endif
+                r.score=checkedScore(in.get("score"),r,now-r.start);
                 if(r.outcome=="finished"){
                     const auto& d=version(entry(r.job),r.version).doc;
 #ifndef MUTANT_JOB_TEAM_MIN
@@ -461,6 +502,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
 #endif
                 throw;
             }
+            if(!r.score.isNull())r.score.set("ms",r.ms);
             if(r.outcome=="finished"){
                 // The track kept in its canonical spelling (the decoder skips separators: at most JobTrackBytes).
 #ifndef MUTANT_JOB_TRACK_CANONICAL
@@ -582,7 +624,7 @@ size_t Jobs::restore(const Value& in){
         next.entries_.emplace(e.id,e);
     }catch(const std::exception& e){skip(e);}
     auto readRun=[&](const Value& v,bool row){
-        fields(v,{"id","job","account","name","version","digest","mode","team","start","last_event","last_seq","last_client","done","outcome","verdict","ms","when","events","track","stamps","reason","convoy"});
+        fields(v,{"id","job","account","name","version","digest","mode","team","start","last_event","last_seq","last_client","done","outcome","verdict","ms","when","events","track","stamps","reason","convoy","score"});
         Run r;r.id=str(v,"id",64);r.job=str(v,"job",12);r.account=str(v,"account");r.name=jobName(v.get("name").isString()?v.get("name").string():std::string());r.version=number(v,"version",1,20);r.digest=str(v,"digest",32);r.mode=str(v,"mode",8);r.team=number(v,"team",0,0xffffff);r.start=number(v,"start",0,INT64_MAX-JobRunMaxMs);
         r.lastEvent=number(v,"last_event",0,INT64_MAX);r.lastSeq=number(v,"last_seq",0,1000000000);r.lastClient=number(v,"last_client",0,JobRunMaxMs);r.ms=number(v,"ms",0,JobRunMaxMs);r.when=number(v,"when",0,INT64_MAX);r.done=v.get("done").boolean();r.outcome=str(v,"outcome",16,true);r.verdict=str(v,"verdict",16,true);
         r.reason=v.get("reason").isString()?v.get("reason").string().substr(0,200):std::string();
@@ -603,6 +645,7 @@ size_t Jobs::restore(const Value& in){
             if(!bytes)fail(400,"world file: bad run track");
             r.track=Value("DJT1-"+mod::route::base32(*bytes));if(r.track.string().size()>JobTrackBytes)fail(400,"world file: bad run track");}
         const auto& d=next.version(next.entry(r.job),r.version).doc;if(d.digest!=r.digest)fail(400,"world file: run digest mismatch");
+        r.score=checkedScore(v.get("score"),r,JobRunMaxMs);
         // Interrupted runs cannot become verified after losing their relay evidence on restart.
         if(!r.done){r.done=true;r.outcome="abandoned";r.verdict="";}return r;};
     for(const auto& v:in.get("runs").items())try{

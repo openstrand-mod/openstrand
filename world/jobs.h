@@ -45,6 +45,7 @@ public:
     struct Run {
         std::string id,job,account,name,digest,mode,outcome,verdict,reason;int64_t team=0,version=0,start=0,lastEvent=0,lastSeq=0,lastClient=0,ms=0,when=0;
         uint64_t relayId=0;
+        json::Value score;
         bool done=false;json::Value events=json::Value::array(),track,stamps=json::Value::array(),convoy=json::Value::array();
         // In memory only: the relay's places of the runner (about one a second), the checkpoints the server saw him
         // enter, the finish he entered. A restart abandons a run that has not ended (its evidence is gone).
@@ -52,6 +53,8 @@ public:
     };
     Reply api(World&,const std::string& method,const std::string& call,const std::string& query,const std::string& body,
               const std::string& signer,const std::string& token,const std::string& signature,int64_t serverMs);
+    // The relay's question for a shove or a battery drain: do the rules (`pvp`) of the job with this digest32 allow it.
+    bool hostileAllowed(uint32_t digest,bool battery,bool friends) const;
     // Only the authenticated local relay's samples, keyed by account-derived relay id. Never a name or client id.
     void spot(uint64_t relayId,const std::array<double,3>& presenceAt,int64_t serverMs);
     json::Value listing(const Policy&,const std::string& query="",bool geometry=false) const;

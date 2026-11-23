@@ -134,6 +134,8 @@
 // friends. HostileAck (117), the shoved runner's game's answer when the shove landed (the same serial), names the
 // sender and goes to him under the like's rule while both are in that convoy. Their own rate: one every HostileEveryMs
 // and HostilePerMinute a minute from one player. Never across a link. An older server refuses both kinds as out of range.
+// HostileBattery (118) is a second action under every rule of HostileHit and with the same answer: the named runner's
+// game drains its battery, not its stamina. The server passes it only for a job it holds whose rules list the action.
 //
 // presence[52] is the core's PRESENCE frame (core.cpp) bytes 60..63 (flags, action, phase) and 72..119 (position,
 // velocity, yaw, health, stamina, the BYE reason and reserved byte, the vehicle block): the receiver rebuilds the
@@ -191,13 +193,13 @@ enum class Type : uint8_t { Hello=1, Welcome, Refused, Roster, Publish, Frame, S
                             Steer=106, Steered=107, Transfer=115 };
 constexpr uint8_t TypeLast=uint8_t(Type::Signalled);   // the contiguous types; typeKnown has every type
 inline bool typeKnown(uint8_t t){return (t>=1&&t<=TypeLast)||t==uint8_t(Type::Steer)||t==uint8_t(Type::Steered)||t==uint8_t(Type::Transfer);}
-enum class SignalKind : uint8_t { Ping=1, Like=2, QuickChat=3, BloodGive=61, BloodGiven=62, Scan=69, CarryAsk=73, CarryAccept=74, CarryEnd=75, CarryHold=76, RaceStart=111, RaceGo=112, JobJoin=113, JobEvent=114, JobLeave=115, HostileHit=116, HostileAck=117, PullFree=125, PullHelped=126, PullOrBlood=127 };
+enum class SignalKind : uint8_t { Ping=1, Like=2, QuickChat=3, BloodGive=61, BloodGiven=62, Scan=69, CarryAsk=73, CarryAccept=74, CarryEnd=75, CarryHold=76, RaceStart=111, RaceGo=112, JobJoin=113, JobEvent=114, JobLeave=115, HostileHit=116, HostileAck=117, HostileBattery=118, PullFree=125, PullHelped=126, PullOrBlood=127 };
 constexpr uint8_t SignalKindLast=uint8_t(SignalKind::QuickChat);   // the contiguous kinds; signalKindKnown has every kind
 constexpr uint64_t QuickChatMax=8;
 inline bool signalKindKnown(uint8_t k){return (k>=1&&k<=SignalKindLast)||k==uint8_t(SignalKind::BloodGive)||k==uint8_t(SignalKind::BloodGiven)||k==uint8_t(SignalKind::Scan)
                                               ||(k>=uint8_t(SignalKind::CarryAsk)&&k<=uint8_t(SignalKind::CarryHold))
                                               ||k==uint8_t(SignalKind::RaceStart)||k==uint8_t(SignalKind::RaceGo)
-                                              ||(k>=uint8_t(SignalKind::JobJoin)&&k<=uint8_t(SignalKind::HostileAck))
+                                              ||(k>=uint8_t(SignalKind::JobJoin)&&k<=uint8_t(SignalKind::HostileBattery))
                                               ||(k>=uint8_t(SignalKind::PullFree)&&k<=uint8_t(SignalKind::PullOrBlood));}
 // A signal for one named player (a like, a transfusion and its answer, a carry's messages), not for everyone near (a ping,
 // a scan, quick chat: its target is the line, 1..QuickChatMax).
@@ -216,8 +218,8 @@ inline bool jobSignalValid(SignalKind k,uint64_t t){
     if(k==SignalKind::JobJoin)return f>=1&&f<=JobModeLast&&jobArg(t)<=JobStateLast&&jobSeq(t)==0;
     if(k==SignalKind::JobEvent)return jobTeam(t)!=0&&f>=1&&f<=JobEventKindLast&&jobSeq(t)!=0;
     return jobTeam(t)!=0&&f>=1&&f<=JobLeaveLast&&jobSeq(t)==0;}
-// Hostile mode's two kinds (above): the serial is the convoy id (24 bits, not 0) and a sequence (8 bits, not 0).
-inline bool hostileKind(SignalKind k){return k==SignalKind::HostileHit||k==SignalKind::HostileAck;}
+// Hostile mode's kinds (above): the serial is the convoy id (24 bits, not 0) and a sequence (8 bits, not 0).
+inline bool hostileKind(SignalKind k){return k==SignalKind::HostileHit||k==SignalKind::HostileAck||k==SignalKind::HostileBattery;}
 inline uint32_t hostileSerial(uint32_t team,uint8_t seq){return (team&JobTeamMask)<<8|seq;}
 inline uint32_t hostileTeam(uint32_t serial){return serial>>8;}
 inline uint8_t hostileSeq(uint32_t serial){return uint8_t(serial&0xff);}
