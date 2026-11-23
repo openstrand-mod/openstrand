@@ -68,7 +68,7 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
 #ifdef MUTANT_SPAWNERS_END_MODE
         if(!m||*m>4)return std::nullopt;
 #else
-        if(!m||(*m!=0&&*m!=1&&*m!=4&&*m!=NoSphere+1&&*m!=NoSphere+4))return std::nullopt;
+        if(!m||(*m!=0&&*m!=1&&*m!=4&&*m!=EndRelease&&*m!=NoSphere+1&&*m!=NoSphere+4&&*m!=NoSphere+EndRelease))return std::nullopt;
 #endif
         c.mode=*m;return c;}
     if(verb==CatcherFar){
@@ -379,6 +379,35 @@ bool catcherEnd(const discovery::Sampler& s,uint64_t base,const Command& c,const
                       +"; the game's fights are left alone\n");return false;}
         api.command(uint8_t(k));sent=true;log("SPAWN catcher command "+std::to_string(k)+(k==1?" (send it back)":" (force off, untested)")+" sent to catcher "+hex(mine)
                                                +(c.mode>=NoSphere?"; new cleared spheres are taken out for "+std::to_string(KeepClearMs/1000)+" s":"")+"\n");}
+    if(k==EndRelease){
+        // The game's own end of a fight whose catcher goes away: 0x22fbd10(M, &id) -> 0x22f8df0 -> the catcher unit's
+        // slot cleanup (0x2a02650) -> the actor's cleanup 0x29ff390, which marks the fight record of that actor ended
+        // (0x2a6ad30(C, actor id): record +0xf0 = 1). For a boss whose AI does not answer command 1 (live re4, re5:
+        // a recreated titan stayed at life 100 and its record active).
+        auto refuse=[&](const std::string& why){log("SPAWN catcherat_end release refused: "+why+"\n");return false;};
+        const uint32_t mine=last?last->id&NoActor:NoActor;
+        if(mine==NoActor)return refuse("no catcher fight made here; the game's fights are left alone");
+#ifndef MUTANT_SPAWNERS_END_KIND
+        if(((mine>>13)&0xff)!=CatcherUnitKind)return refuse("id "+hex(mine)+" is not a catcher unit's actor");
+#endif
+#ifndef MUTANT_SPAWNERS_END_OURS
+        if(std::find(before.ids.begin(),before.ids.end(),mine)==before.ids.end())return refuse("the fight made here (catcher "+hex(mine)+") has no active record");
+#endif
+        if(!api.find||!api.release)return refuse("the actor lookup or release is unavailable");
+        const uint64_t actor=api.find(mine);
+#ifndef MUTANT_SPAWNERS_END_RESOLVE
+        if(!actor)return refuse("catcher "+hex(mine)+" names no actor; nothing released (its record is left to the game)");
+#endif
+        const bool released=api.release(mine);
+        log("SPAWN catcherat_end release: catcher "+hex(mine)+" actor "+hex(actor)+" through 0x22fbd10 returned "+std::to_string(released)+"\n");
+        const Fight ended=readFight(s,base);say("after",ended);
+        bool verified=released&&ended.manager==before.manager;
+#ifndef MUTANT_SPAWNERS_END_VERIFY
+        verified=verified&&!api.find(mine)&&std::find(ended.ids.begin(),ended.ids.end(),mine)==ended.ids.end();
+#endif
+        if(!verified){log("SPAWN catcherat_end release NOT verified: catcher "+hex(mine)+" still resolves or its record is still active; the fight is kept for another end\n");return false;}
+        log("SPAWN catcherat_end release verified: catcher "+hex(mine)+" gone, its fight record inactive, "+std::to_string(ended.active)+" active record(s) left; no cleared sphere is made by this end\n");
+        return true;}
     const Fight after=readFight(s,base);say("after",after);
     for(size_t i=before.cleared.size();i<after.cleared.size();++i){
         // {x, y, radius, seconds left} (0x2a1c526: the record's territory centre, its encounter radius, 300 s; live st1).
@@ -404,7 +433,7 @@ bool Made::world(uint64_t p){
     const bool had=porter!=0;porter=p;
     if(!had)return false;
 #ifndef MUTANT_SPAWNERS_MULES_LOAD
-    mules.clear();fight.reset();point.reset();keep.stop();
+    mules.clear();fight.reset();sent.reset();point.reset();keep.stop();
 #endif
     return true;
 }
@@ -1024,7 +1053,7 @@ bool catcherFarDrop(const discovery::Sampler& s,uint64_t base,const Command& c,c
     if(state.borrowed.active){
         Far& f=state.borrowed;
 #ifndef MUTANT_SPAWNERS_FAR_FIGHT
-        if(readFight(s,base).active){log("SPAWN catcherfar_drop refused: a catcher fight still runs (catcherat_end 1 or 101, then wait for it to end)\n");return false;}
+        if(readFight(s,base).active){log("SPAWN catcherfar_drop refused: a catcher fight still runs (catcherat_end 1 or 101, then wait for it to end; a boss that does not leave: catcherat_end 7)\n");return false;}
 #endif
         // The centre back, then unlisted the game's way when catcherfar listed it.
         Vec3 now{};farApi.poke(f.territory+TerritoryCentre,f.original.data(),24);

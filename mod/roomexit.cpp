@@ -1,6 +1,9 @@
 #include "roomexit.h"
 #include <array>
+#include <cmath>
 #include <cstring>
+#include <iomanip>
+#include <vector>
 #include <sstream>
 #include <stdexcept>
 namespace mod::roomexit {
@@ -50,9 +53,32 @@ bool signatures(const discovery::Sampler& s,uint64_t base){
     return true;
 }
 }
-bool parse(const std::string& text,const std::string& stamp){
-    std::istringstream in(text);std::string verb,tag,extra;
-    return !stamp.empty()&&(in>>verb>>tag)&&verb=="roomexit"&&tag==stamp&&!(in>>extra);
+bool inBounds(const Vec3& p){
+    for(double v:p)if(!std::isfinite(v))return false;
+#ifdef MUTANT_ROOMEXIT_BOUNDS
+    return true;
+#else
+    return std::fabs(p[0])<=MaxHorizontal&&std::fabs(p[1])<=MaxHorizontal&&p[2]>=MinHeight&&p[2]<=MaxHeight;
+#endif
+}
+std::optional<Request> parse(const std::string& text,const std::string& stamp){
+    std::istringstream in(text);std::string verb;std::vector<std::string> words;
+    if(stamp.empty()||!(in>>verb))return std::nullopt;
+    for(std::string w;in>>w;)words.push_back(w);
+    if(words.empty()||words.back()!=stamp)return std::nullopt;
+    words.pop_back();
+    Request r;
+    if(verb=="roomexit_state"){if(!words.empty())return std::nullopt;r.state=true;return r;}
+    if(verb!="roomexit")return std::nullopt;
+    if(words.empty())return r;
+    if(words.size()!=3)return std::nullopt;
+    for(size_t i=0;i<3;++i){
+        size_t used=0;
+        try{r.at[i]=std::stod(words[i],&used);}catch(const std::exception&){return std::nullopt;}
+        if(used!=words[i].size())return std::nullopt;
+    }
+    if(!inBounds(r.at))return std::nullopt;
+    r.hasAt=true;return r;
 }
 std::string restoreGate(const Context& c){
     if(auto why=common(c);!why.empty())return why;
@@ -73,6 +99,11 @@ bool request(const discovery::Sampler& s,uint64_t base,const Context& c,const Ap
 #ifndef MUTANT_ROOMEXIT_ARENA
     if(c.arenaListed)return refuse("a restored or borrowed territory is still listed; keep the arena dormant until the world");
 #endif
+#ifndef MUTANT_ROOMEXIT_DESTINATION
+    // The event alone leaves the porter at the room's physical place, under the map (live re4, re5: he died there twice).
+    if(!c.hasDestination)return refuse("no destination: the room's facility is not recorded or not found; give roomexit X Y Z");
+#endif
+    if(c.hasDestination&&!inBounds(c.destination))return refuse("the destination is not finite or outside the map's bounds");
     if(!api.prepare||!api.dispatch||!api.clearStay||!api.poke||!api.replayId)return refuse("missing native adapter");
 #ifndef MUTANT_ROOMEXIT_SIGNATURE
     if(!signatures(s,base))return refuse("native functions differ from the pinned image");
@@ -162,6 +193,145 @@ bool request(const discovery::Sampler& s,uint64_t base,const Context& c,const Ap
 #endif
     log("ROOMEXIT accepted: native listener scheduled state 2; StayPrivateRoom clear requested; world arrival unknown\n");
     return true;
+}
+Facility roomFacility(const discovery::Sampler& s,uint64_t base){
+    Facility f;uint64_t player=0,manager=0,list=0;int32_t count=0;
+    if(!read(s,base+PlayerSlot,player)||!player||!read(s,player+RoomFacilityId,f.id)||!read(s,player+RoomFacilityHandle,f.handle))return f;
+    f.recorded=f.id!=0xffffffff;
+    if(!f.recorded)return f;
+    if(!read(s,base+FacilityManagerSlot,manager)||!manager||!read(s,manager+FacilityCount,count)||count<=0||count>MaxFacilities||
+       !read(s,manager+FacilityArray,list)||!list)return f;
+    for(int32_t i=0;i<count;++i){
+        uint64_t object=0;uint32_t id=0;
+        if(!read(s,list+uint64_t(i)*8,object)||!object||!read(s,object+FacilityId,id))return f;
+#ifndef MUTANT_ROOMEXIT_FACILITY
+        if(id!=f.id)continue;
+#endif
+        Vec3 at{};
+        if(!read(s,object+FacilityPosition,at)||!read(s,object+FacilityType,f.type)||!read(s,object+FacilityArea,f.area)||!inBounds(at))return f;
+        f.object=object;f.at=at;f.found=true;return f;
+    }
+    return f;
+}
+namespace {
+// 0x2414450: the node and every child at state 3. -1 unreadable, 0 not yet, 1 loaded.
+int treeLoaded(const discovery::Sampler& s,uint64_t node,unsigned depth,unsigned& budget){
+    if(!node||depth>MaxTreeDepth||!budget)return -1;
+    --budget;
+    uint8_t stateByte=0;int32_t count=0;uint64_t children=0;
+    if(!read(s,node+TreeState,stateByte))return -1;
+    if(stateByte!=3)return 0;
+    if(!read(s,node+TreeChildren,count)||count<0||count>int32_t(MaxTreeNodes))return -1;
+    if(!count)return 1;
+    if(!read(s,node+TreeChildArray,children)||!children)return -1;
+    for(int32_t i=0;i<count;++i){
+        uint64_t child=0;if(!read(s,children+uint64_t(i)*8,child))return -1;
+        if(const int r=treeLoaded(s,child,depth+1,budget);r!=1)return r;
+    }
+    return 1;
+}
+uint64_t sceneRoot(const discovery::Sampler& s,uint64_t base){
+    uint64_t scene=0,holder=0,data=0,root=0;int32_t count=0;
+    if(!read(s,base+SceneSlot,scene)||!scene||!read(s,scene+0x28,holder)||!holder||!read(s,holder+0x30,count)||count<1||
+       !read(s,holder+0x38,data)||!data||!read(s,data,root))return 0;
+    return root;
+}
+}
+LandLook landLook(const discovery::Sampler& s,uint64_t base){
+    LandLook l;uint64_t flow=0,flags=0,player=0;uint8_t busy=0;
+    if(!read(s,base+FlowSlot,flow)||!flow||!read(s,flow+0x58,flags)||!read(s,base+PlayerSlot,player)||!player||
+       !read(s,player+PlayerBusy,busy))return l;
+    const uint64_t root=sceneRoot(s,base);unsigned budget=MaxTreeNodes;
+    const int tree=treeLoaded(s,root,0,budget);
+    if(tree<0)return l;
+    l.readable=true;l.room=(flags&ui::bit(25))!=0;l.busy=(busy&4)!=0;l.loaded=tree==1;
+    return l;
+}
+Landing::Step Landing::step(const LandLook& l,const ui::State& u,uint64_t now){
+    if(fired_){
+        if(!reportAt_)return Step::Off;
+        if(now<reportAt_||!u.flagsKnown||((u.flags|u.next)&ui::LoadingMask))return Step::Wait;
+        reportAt_=0;fired_=false;return Step::Report;
+    }
+    if(!until_)return Step::Off;
+#ifndef MUTANT_ROOMEXIT_LAND_EXPIRE
+    if(now>=until_){until_=0;return Step::Expired;}
+#endif
+    // The game's own wait (0x33e64be .. 0x33e6520), and nothing while the UI still shows the room, a load, a death or
+    // a Game Over: a dead porter is not moved.
+    bool ready=l.readable;
+#ifndef MUTANT_ROOMEXIT_LAND_ROOM
+    ready=ready&&!l.room;
+#endif
+#ifndef MUTANT_ROOMEXIT_LAND_BUSY
+    ready=ready&&!l.busy;
+#endif
+#ifndef MUTANT_ROOMEXIT_LAND_LOADED
+    ready=ready&&l.loaded;
+#endif
+#ifndef MUTANT_ROOMEXIT_LAND_UI
+    ready=ready&&u.flagsKnown&&!((u.flags|u.next)&(ui::bit(3)|ui::bit(39)|ui::LoadingMask|ui::bit(13)|ui::bit(42)|ui::bit(43)));
+#endif
+    if(!ready)return Step::Wait;
+#ifndef MUTANT_ROOMEXIT_LAND_ONCE
+    until_=0;fired_=true;
+#endif
+    reportAt_=now+LandReportMs;
+    return Step::Fire;
+}
+Arrival arrival(const Vec3& asked,const Vec3& porter){
+    Arrival a;a.flat=std::hypot(porter[0]-asked[0],porter[1]-asked[1]);a.up=porter[2]-asked[2];
+    a.near=a.flat<=LandNearMetres;
+#ifndef MUTANT_ROOMEXIT_LAND_LIFT
+    a.lifted=a.up>LandLiftMetres;
+#endif
+    return a;
+}
+std::string describe(const Arrival& a,const Vec3& p){
+    std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);
+    o<<"ROOMEXIT landed: porter at "<<p[0]<<","<<p[1]<<","<<p[2]<<", "<<a.flat<<" m from the destination, "<<(a.up>=0?"+":"")<<a.up<<" m in height: "
+     <<(!a.near?"NOT at the destination":a.lifted?"NOT on the ground (lifted or hanging)":std::fabs(a.up)>LandLiftMetres?"below the asked height (ground placement or a fall)":"at the destination")<<"\n";
+    return o.str();
+}
+void state(const discovery::Sampler& s,uint64_t base,const ui::State& u,const Log& log){
+    auto value=[&](uint64_t at,unsigned size)->std::string{
+        if(!at)return "?";
+        uint64_t v=0;if(!s.read(at,&v,size))return "?";
+        return hex(v);};
+    auto pointer=[&](uint64_t at)->uint64_t{uint64_t v=0;return at&&s.read(at,&v,8)?v:0;};
+    log("ROOMEXIT state: "+ui::describe(u)+"\n");
+    const uint64_t flow=pointer(base+FlowSlot),nodes=flow?pointer(flow+0x10):0,room=nodes?pointer(nodes+8):0;
+    log("ROOMEXIT state flow "+hex(flow)+": modes (GF+0x58) "+value(flow?flow+0x58:0,8)+" (bit 25 room, bit 0 terminal), latches "+value(flow?flow+0x4e:0,1)+"/"+value(flow?flow+0x4f:0,1)
+        +", blackboard "+value(flow?flow+0x8c:0,1)+"; room listener "+hex(room)+" active "+value(room?room+0x14:0,4)+", state "+value(room?room+0xac:0,4)
+        +", pending "+value(room?room+0xb4:0,4)+", step "+value(room?room+0x8c:0,4)+", exit flags "+value(room?room+0x90:0,4)+"\n");
+    const uint64_t global=pointer(base+PlayerSlot);
+    const Facility f=roomFacility(s,base);
+    {std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);
+        o<<"ROOMEXIT state room facility: id (P+0xfeb0) "<<value(global?global+RoomFacilityId:0,4)<<", actor handle (P+0xfeb4) "<<value(global?global+RoomFacilityHandle:0,4);
+        if(f.found)o<<", object "<<hex(f.object)<<" type "<<unsigned(f.type)<<" area "<<f.area<<" at "<<f.at[0]<<","<<f.at[1]<<","<<f.at[2]<<" (roomexit's destination without X Y Z)";
+        else o<<(f.recorded?", NOT in the construction list":", none recorded")<<" (roomexit needs X Y Z)";
+        log(o.str()+"\n");}
+    log("ROOMEXIT state player data "+hex(global)+": busy (P+0x206d3) "+value(global?global+PlayerBusy:0,1)+" (bit 2 holds the game's own landing), +0x560e "
+        +value(global?global+0x560e:0,1)+", +0x560f "+value(global?global+0x560f:0,2)+", +0x10380 "+value(global?global+0x10380:0,1)+", model table (P+0x207c8) "+value(global?global+0x207c8:0,8)+"\n");
+    // The local player record (index 0), its entity (+0x70) and the object that holds its control states.
+    uint64_t players=pointer(base+0x7bc7568),list=players?pointer(players+0x40):0,player=0,entity=0,holder=0;int32_t count=0;
+    if(players&&list&&s.read(players+0x38,&count,4)&&count>0&&count<=16)
+        for(int32_t i=0;i<count;++i){const uint64_t p=pointer(list+uint64_t(i)*8);int32_t index=-1;
+            if(p&&s.read(p+0x88,&index,4)&&index==0){player=p;break;}}
+    entity=player?pointer(player+0x70):0;holder=entity?pointer(entity+0x330):0;if(holder>=0x20)holder-=0x20;else holder=0;
+    const uint64_t controls=holder?pointer(holder+0x5370):0,control5=controls?pointer(controls+5*8):0;
+    {std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);
+        o<<"ROOMEXIT state porter: player "<<hex(player)<<" entity "<<hex(entity)<<", room/terminal flag (entity+0x322) "<<value(entity?entity+0x322:0,1)
+         <<", teleport mode (player+0x16c) "<<value(player?player+0x16c:0,4)<<", control state index (+0x54b8) "<<value(holder?holder+0x54b8:0,4)
+         <<", room control (controls[5]) "<<hex(control5)<<" +8 "<<value(control5?control5+8:0,1)<<" +0x164 "<<value(control5?control5+0x164:0,1);
+        Vec3 at{};
+        if(entity&&s.read(entity+0xc8,at.data(),24))o<<", at "<<at[0]<<","<<at[1]<<","<<at[2];else o<<", position ?";
+        log(o.str()+"\n");}
+    const uint64_t streaming=pointer(base+0x7ae90e8),root=sceneRoot(s,base);
+    const LandLook l=landLook(s,base);
+    log("ROOMEXIT state world: streaming "+hex(streaming)+" area (+0x48) "+value(streaming?streaming+0x48:0,2)+", +0x98 "+value(streaming?streaming+0x98:0,1)
+        +", +0xa0 "+value(streaming?streaming+0xa0:0,4)+"; scene tree root "+hex(root)+" state (+0x2e8) "+value(root?root+TreeState:0,1)+", children "+value(root?root+TreeChildren:0,4)
+        +"; the landing would "+(!l.readable?"wait: state unreadable":l.room?"wait: room mode still on":l.busy?"wait: player busy bit":!l.loaded?"wait: scene tree not loaded":"fire")+"\n");
 }
 Api native(uint64_t base){
     Api a;

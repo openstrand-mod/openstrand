@@ -107,10 +107,10 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
     `replay N`, `replaylog 0/1`, `privateroom 1/2` (0, the direct exit, is refused: it crashed the game twice),
     `replaycode CODE(+256)`, `bosslife 0/1`, `reptrace 0/1`, `perfrate`, `perfshadow`, `perfhide`, `perffar`,
     `perfminlod`, `perfpbd`, `tocart`; the open-world spawners ([below](#open-world-spawners)): `catcherat X Y Z [T]`,
-    `catcherat_move X Y Z [T]`, `catcherat_end 0/1/4/101/104`, `mulereinforce N [X Y Z [K]]`, `mulerelease 0/1 [K]`,
+    `catcherat_move X Y Z [T]`, `catcherat_end 0/1/4/7/101/104/107`, `mulereinforce N [X Y Z [K]]`, `mulerelease 0/1 [K]`,
     `catcherkeep [T]`, `catcherkept`, `catcherfar X Y Z [T [S]]`, `catcherfar_drop 0/1`, `scenefact M 0/1/2`,
     `missioncheck ID [F]`, `missionstart ID`, `catcherkeep_near`, `arenakeep`, `arenadrop`, `arenarestore`,
-    `humaninv`, `warriorat N X Y Z [0xRESOURCE]`, `warriorrelease`
+    `roomexit [X Y Z]`, `roomexit_state`, `humaninv`, `warriorat N X Y Z [0xRESOURCE]`, `warriorrelease`
   - In menu: Cargo, Vehicles, Enemies, Bosses, Structures, World, Diagnostics; excludes `give`, `delete`, `part`,
     `storybosshit`, `stream`, `gear`, `cartdel`, `loadsave`, `loadmake`, `tocart`, `perfshadow`, `perfminlod`,
     `perfpbd`, `voidout 1000+N` (research or two-step tests).
@@ -334,6 +334,8 @@ the private room. Every step is logged with `SPAWN`. Treat each as an experiment
 | `catcherat X Y Z [T]` | A BT catcher fight at the point ([details](#catcherat)) | Bosses: at X Y Z; N m east of me |
 | `catcherat_move X Y Z [T]` | The same outside the territories, with the nearest loaded territory moved for the call | Bosses: N m east of me, outside the BT area |
 | `catcherat_end 1/4/0/101/104` | Ends a catcher fight, with the cleared spheres logged; 101/104 take new ones out | Bosses: send it back, force it off, log |
+| `catcherat_end 7/107` | Lab: ends the fight made here by releasing its catcher actor (a boss that does not answer command 1) | none (lab files) |
+| `roomexit [X Y Z]`, `roomexit_state` | Lab: leaves the private room by the game's exit event and puts the porter at the point (or the room's facility); reads the room/field state | none (lab files) |
 | `catcherkeep [T]` | Keeps the nearest loaded territory of type T and its catcher unit alive | none (lab files) |
 | `catcherkept` | Reads the kept territories (read only) | none |
 | `catcherfar X Y Z [T [S]]` | A catcher fight anywhere with a kept territory ([details](#catcherfar)) | none |
@@ -366,7 +368,10 @@ records (each active one's catcher id) and cleared spheres logged before and aft
 point and to the moved territory's own centre); 0 only reads. The command goes only to the fight the last `catcherat`
 or `catcherfar` started: an active fight record must carry its catcher (record `+0x20`, inferred to be the catcher's
 actor id; not yet read live), else it is refused and the game's own fights are left alone. A `catcherat` whose request
-made no fight is refused, so a job's trap has nothing to end. 101 and 104 do the same, then for 60 s take every cleared
+made no fight is refused, so a job's trap has nothing to end. 7 (and 107) sends no command: it releases that fight's
+catcher actor, which ends its record by the game's own cleanup, for a boss that does not leave on command 1; it is
+verified (the id gone, the record inactive) and leaves no cleared sphere ([game_offsets.md](../../mod/game_offsets.md),
+"Ending a boss fight that does not answer the catcher command"). 101 and 104 do the same as 1 and 4, then for 60 s take every cleared
 sphere that was not there before out of the catcher manager's list again while the porter stays in the world, so a trap
 leaves none to be saved; nothing is written during a game event or a cutscene, and a load, a Game Over or another
 world (porter or catcher manager) ends it, so a save's own spheres are never taken. A cleared sphere is {x, y,

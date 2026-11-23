@@ -325,6 +325,36 @@ int main(){
         CHECK(!catcherEnd(s,Image,cmd("catcherat_end 1"),api,nullptr,&at,log())&&k.commands.empty());
         w.put<uint32_t>(Records+RecordCatcher,0x2005);
         CHECK(catcherEnd(s,Image,cmd("catcherat_end 1"),api,&last,&at,log()));CHECK((k.commands==std::vector<int>{1})&&logged.find("new cleared sphere at 7000.0,-400.0 r 0.0, 280.0 s left")!=std::string::npos&&logged.find(", 0 m from the last catcherat point")!=std::string::npos);}
+    {   // catcherat_end 7 / 107: the fight's catcher actor released, the record ended by the game's own cleanup; verified.
+        CHECK(cmd("catcherat_end 7").mode==EndRelease&&cmd("catcherat_end 107").mode==NoSphere+EndRelease&&cleanup(cmd("catcherat_end 107")));
+        for(const char* bad:{"catcherat_end 6","catcherat_end 8","catcherat_end 106","catcherat_end 207"})CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));
+        const uint64_t Boss=0x7700000;const Vec3 at{7000,-400,12};
+        struct Run {World w;Calls k;CatcherApi api;CatcherResult last;
+            Run(){k.id=0xe001;k.spawn=Boss;w.put<uint8_t>(Boss+ActorLive,1);w.put<int32_t>(C+RecordCount,1);w.put<uint8_t>(Records+RecordInactive,0);
+                w.put<uint32_t>(Records+RecordCatcher,0xe001);last.id=0xe001;api=k.api(w);
+                // The game's cleanup of a released catcher marks its record ended (0x29ff390 -> 0x2a6ad30).
+                api.release=[this](uint32_t i){++k.releases;if((i&NoActor)!=0xe001)return false;w.put<uint8_t>(Boss+ActorLive,0);w.put<uint8_t>(Records+RecordInactive,1);return true;};}};
+        {Run r;auto s=r.w.sampler();logged.clear();CHECK(catcherEnd(s,Image,cmd("catcherat_end 7"),r.api,&r.last,&at,log()));
+            CHECK(r.k.releases==1&&r.k.commands.empty()&&logged.find("release verified: catcher 0xe001 gone")!=std::string::npos);
+            CHECK(readFight(s,Image).active==0);
+            // Again: no active record of ours, nothing released twice.
+            CHECK(!catcherEnd(s,Image,cmd("catcherat_end 7"),r.api,&r.last,&at,log())&&r.k.releases==1);}
+        {Run r;auto s=r.w.sampler();CHECK(!catcherEnd(s,Image,cmd("catcherat_end 7"),r.api,nullptr,&at,log())&&r.k.releases==0);}          // no fight made here
+        {Run r;auto s=r.w.sampler();r.w.put<uint32_t>(Records+RecordCatcher,0xe002);                                                        // the game's own fight
+            CHECK(!catcherEnd(s,Image,cmd("catcherat_end 107"),r.api,&r.last,&at,log())&&r.k.releases==0);}
+        {Run r;auto s=r.w.sampler();r.k.id=0x2005;r.last.id=0x2005;r.w.put<uint32_t>(Records+RecordCatcher,0x2005);                         // not a catcher unit's id
+            r.api.release=[&](uint32_t){++r.k.releases;r.w.put<uint8_t>(Boss+ActorLive,0);r.w.put<uint8_t>(Records+RecordInactive,1);return true;};
+            logged.clear();CHECK(!catcherEnd(s,Image,cmd("catcherat_end 7"),r.api,&r.last,&at,log())&&r.k.releases==0&&logged.find("not a catcher unit")!=std::string::npos);}
+        {Run r;auto s=r.w.sampler();r.w.put<uint8_t>(Boss+ActorLive,0);                                                                     // the id names no actor
+            CHECK(!catcherEnd(s,Image,cmd("catcherat_end 7"),r.api,&r.last,&at,log())&&r.k.releases==0);}
+        {Run r;auto s=r.w.sampler();r.api.release=[&](uint32_t){++r.k.releases;return true;};logged.clear();                                // released, yet still there
+            CHECK(!catcherEnd(s,Image,cmd("catcherat_end 7"),r.api,&r.last,&at,log())&&r.k.releases==1&&logged.find("NOT verified")!=std::string::npos);}
+        {Run r;auto s=r.w.sampler();r.api.release=[&](uint32_t){++r.k.releases;return false;};
+            CHECK(!catcherEnd(s,Image,cmd("catcherat_end 7"),r.api,&r.last,&at,log())&&r.k.releases==1);}
+        {Run r;auto s=r.w.sampler();r.api.release=nullptr;CHECK(!catcherEnd(s,Image,cmd("catcherat_end 7"),r.api,&r.last,&at,log()));}
+        // A load forgets the fight a command was sent to as well.
+        {Made m;m.world(1);m.sent=CatcherResult{};m.world(2);CHECK(!m.sent);}
+    }
     {   // catcherat_end 101/104: the spheres an end adds are taken out; one that was there stays though its timer ran on.
         for(const char* ok:{"catcherat_end 101","catcherat_end 104"})CHECK(cmd(ok).mode>100);
         for(const char* bad:{"catcherat_end 100","catcherat_end 102","catcherat_end 5"})CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));

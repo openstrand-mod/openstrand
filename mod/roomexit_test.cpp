@@ -21,6 +21,7 @@ struct World {
     void sig(uint64_t a,std::initializer_list<uint8_t> b){write(Base+a,b.begin(),b.size());}
     World(){
         c.enabled=c.thread=true;c.replay=0;c.ui.flagsKnown=c.ui.menuKnown=true;
+        c.hasDestination=true;c.destination={1145,295,165};
         c.ui.flags=c.ui.next=mod::ui::bit(3)|mod::ui::bit(39);
         sig(Prepare,{0x80,0x79,0x4f,0,0x74,8,0x84,0xd2,0x74,4,0xc6,0x41,0x4f,0,0x88,0x51,0x4e,0x84,0xd2,0x75,4,0xc6,0x41,0x4f,1,0xc3});
         sig(Dispatch,{0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xfa,0x48,0x8b,0xf1});
@@ -61,10 +62,38 @@ struct World {
     bool run(){auto s=sampler();return request(s,Base,c,api(),[this](const std::string& s){logs+=s;});}
     void refused(){CHECK(!run());CHECK(calls.empty());CHECK(logs.find("ROOMEXIT refused:")!=std::string::npos);}
 };
+// What the landing and roomexit_state read besides the request's chain: the room's facility among the constructions, the
+// player's busy byte and the loaded-scene tree. Kept out of World: the request must not depend on any of it.
+constexpr uint64_t Manager=0x1000000,Objects=0x1100000,Scene=0x1200000,Holder=0x1210000,SceneData=0x1220000,Root=0x1230000,Kids=0x1240000;
+constexpr uint64_t ObjectA=0x1300000,ObjectB=0x1310000,ObjectC=0x1320000,KidA=0x1400000,KidB=0x1410000;
+void outside(World& w){
+    w.put<uint32_t>(Player+RoomFacilityId,77);w.put<uint32_t>(Player+RoomFacilityHandle,0x12345);
+    w.put<uint64_t>(Base+FacilityManagerSlot,Manager);w.put<int32_t>(Manager+FacilityCount,3);w.put<uint64_t>(Manager+FacilityArray,Objects);
+    const uint64_t objects[3]={ObjectA,ObjectB,ObjectC};const uint32_t ids[3]={5,77,9};
+    for(int i=0;i<3;++i){w.put<uint64_t>(Objects+8*i,objects[i]);w.put<uint32_t>(objects[i]+FacilityId,ids[i]);
+        w.put<uint8_t>(objects[i]+FacilityType,uint8_t(i+1));w.put<uint16_t>(objects[i]+FacilityArea,uint16_t(100+i));
+        const Vec3 at{1000.0+i,200.0+i,50.0+i};w.write(objects[i]+FacilityPosition,at.data(),24);}
+    w.put<uint8_t>(Player+PlayerBusy,0);w.put<uint64_t>(Flow+0x58,0);
+    w.put<uint64_t>(Base+SceneSlot,Scene);w.put<uint64_t>(Scene+0x28,Holder);w.put<int32_t>(Holder+0x30,1);w.put<uint64_t>(Holder+0x38,SceneData);
+    w.put<uint64_t>(SceneData,Root);w.put<uint8_t>(Root+TreeState,3);w.put<int32_t>(Root+TreeChildren,2);w.put<uint64_t>(Root+TreeChildArray,Kids);
+    w.put<uint64_t>(Kids,KidA);w.put<uint64_t>(Kids+8,KidB);
+    for(auto k:{KidA,KidB}){w.put<uint8_t>(k+TreeState,3);w.put<int32_t>(k+TreeChildren,0);}
+}
 }
 int main(){
     CHECK(parse("roomexit stamp\n","stamp"));CHECK(!parse("roomexit 1 stamp","stamp"));
     CHECK(!parse("roomexit other","stamp"));CHECK(!parse("roomexit stamp extra","stamp"));CHECK(!parse("roomexit",""));
+    {auto r=parse("roomexit stamp","stamp");CHECK(r&&!r->state&&!r->hasAt);}
+    {auto r=parse("roomexit 1145 295.5 -15 stamp","stamp");CHECK(r&&!r->state&&r->hasAt&&r->at==(Vec3{1145,295.5,-15}));}
+    {auto r=parse("roomexit_state stamp","stamp");CHECK(r&&r->state);}
+    CHECK(!parse("roomexit_state 1 stamp","stamp"));CHECK(!parse("roomexit 1 2 stamp","stamp"));CHECK(!parse("roomexit 1 2 3 4 stamp","stamp"));
+    CHECK(!parse("roomexit 1 2 x stamp","stamp"));CHECK(!parse("roomexit 1 2 3x stamp","stamp"));CHECK(!parse("roomexit 1 2 nan stamp","stamp"));
+    CHECK(!parse("roomexit 1 2 3","stamp"));CHECK(!parse("roomexits stamp","stamp"));
+    // A destination outside the map's box is refused at the parse and at the request.
+    CHECK(!parse("roomexit 20000 0 0 stamp","stamp"));CHECK(!parse("roomexit 0 0 5000 stamp","stamp"));
+    {World w;w.c.destination={0,-20000,0};w.refused();}
+    // No destination: the event alone would leave the porter at the room's place, under the map.
+    {World w;w.c.hasDestination=false;w.refused();CHECK(w.logs.find("no destination")!=std::string::npos);}
     {World w;CHECK(w.run());CHECK(w.calls==(std::vector<std::string>{"control","prepare","dispatch","clearStay"}));
         CHECK(w.logs.find("world arrival unknown")!=std::string::npos);
         const auto calls=w.calls;CHECK(!w.run());CHECK(w.calls==calls); // native acknowledgement refuses duplicates
@@ -102,6 +131,61 @@ int main(){
     {World w;CHECK(!restoreGate(w.c).empty());w.c.ui.flags=w.c.ui.next=0;CHECK(!restoreGate(w.c).empty());
         w.c.world=true;CHECK(restoreGate(w.c).empty());
         w.c.ui.next=mod::ui::bit(22);CHECK(!restoreGate(w.c).empty());}
+    // The room's facility: the one whose id the game recorded, never another construction.
+    {World w;outside(w);auto s=w.sampler();auto f=roomFacility(s,Base);
+        CHECK(f.recorded&&f.found&&f.id==77&&f.handle==0x12345&&f.object==ObjectB&&f.type==2&&f.area==101&&f.at==(Vec3{1001,201,51}));}
+    {World w;outside(w);w.put<uint32_t>(Player+RoomFacilityId,0xffffffff);auto s=w.sampler();auto f=roomFacility(s,Base);CHECK(!f.recorded&&!f.found);}
+    {World w;outside(w);w.put<uint32_t>(Player+RoomFacilityId,78);auto s=w.sampler();auto f=roomFacility(s,Base);CHECK(f.recorded&&!f.found);}
+    {World w;outside(w);const Vec3 far{1e7,0,0};w.write(ObjectB+FacilityPosition,far.data(),24);auto s=w.sampler();CHECK(!roomFacility(s,Base).found);}
+    for(int count:{0,-1,MaxFacilities+1}){World w;outside(w);w.put<int32_t>(Manager+FacilityCount,count);auto s=w.sampler();CHECK(!roomFacility(s,Base).found);}
+    for(auto a:{Base+FacilityManagerSlot,Manager+FacilityArray,Objects+8,ObjectB+FacilityPosition+16,Player+RoomFacilityId}){
+        World w;outside(w);w.deny=a;auto s=w.sampler();CHECK(!roomFacility(s,Base).found);}
+    // The look the landing waits on: the game's own three conditions.
+    {World w;outside(w);auto s=w.sampler();auto l=landLook(s,Base);CHECK(l.readable&&!l.room&&!l.busy&&l.loaded);}
+    {World w;outside(w);w.put<uint64_t>(Flow+0x58,mod::ui::bit(25));auto s=w.sampler();auto l=landLook(s,Base);CHECK(l.readable&&l.room);}
+    {World w;outside(w);w.put<uint8_t>(Player+PlayerBusy,4);auto s=w.sampler();auto l=landLook(s,Base);CHECK(l.readable&&l.busy);}
+    {World w;outside(w);w.put<uint8_t>(Player+PlayerBusy,0xfb);auto s=w.sampler();CHECK(!landLook(s,Base).busy);}
+    {World w;outside(w);w.put<uint8_t>(KidB+TreeState,2);auto s=w.sampler();auto l=landLook(s,Base);CHECK(l.readable&&!l.loaded);}
+    {World w;outside(w);w.put<uint8_t>(Root+TreeState,1);auto s=w.sampler();auto l=landLook(s,Base);CHECK(l.readable&&!l.loaded);}
+    for(auto a:{Base+SceneSlot,Scene+0x28,Holder+0x38,SceneData,Root+TreeState,Kids+8,KidB+TreeChildren,Player+PlayerBusy,Flow+0x58}){
+        World w;outside(w);w.deny=a;auto s=w.sampler();CHECK(!landLook(s,Base).readable);}
+    {World w;outside(w);w.put<int32_t>(Root+TreeChildren,-1);auto s=w.sampler();CHECK(!landLook(s,Base).readable);}
+    {World w;outside(w);w.put<uint64_t>(Kids+8,Root);auto s=w.sampler();CHECK(!landLook(s,Base).readable);}   // a cycle ends at the depth bound
+    // The landing: waits on each condition, fires once, reports once, expires.
+    {using S=Landing::Step;LandLook ok;ok.readable=true;ok.room=ok.busy=false;ok.loaded=true;
+        mod::ui::State world;world.flagsKnown=true;world.flags=world.next=mod::ui::bit(35);
+        Landing none;CHECK(!none.on()&&none.step(ok,world,5)==S::Off);
+        auto armed=[&]{Landing l;l.arm({1,2,3},1000);return l;};
+        {auto l=armed();auto look=ok;look.room=true;CHECK(l.step(look,world,1100)==S::Wait);CHECK(l.step(ok,world,1200)==S::Fire);}
+        {auto l=armed();auto look=ok;look.busy=true;CHECK(l.step(look,world,1100)==S::Wait);}
+        {auto l=armed();auto look=ok;look.loaded=false;CHECK(l.step(look,world,1100)==S::Wait);}
+        {auto l=armed();auto look=ok;look.readable=false;CHECK(l.step(look,world,1100)==S::Wait);}
+        for(auto b:{3,39,22,29,12,41,13,42,43})for(bool next:{false,true}){auto l=armed();auto u=world;(next?u.next:u.flags)|=mod::ui::bit(b);
+            CHECK(l.step(ok,u,1100)==S::Wait);}
+        {auto l=armed();auto u=world;u.flagsKnown=false;CHECK(l.step(ok,u,1100)==S::Wait);}
+        {auto l=armed();CHECK(l.on()&&l.at()==(Vec3{1,2,3}));CHECK(l.step(ok,world,1100)==S::Fire);
+            CHECK(l.on());CHECK(l.step(ok,world,1200)==S::Wait);                       // never a second teleport
+            auto loading=world;loading.flags|=mod::ui::bit(22);
+            CHECK(l.step(ok,loading,1100+LandReportMs)==S::Wait);                      // the report waits for a load to end
+            CHECK(l.step(ok,world,1100+LandReportMs+50)==S::Report);CHECK(!l.on());CHECK(l.step(ok,world,1100+LandReportMs+60)==S::Off);}
+        {auto l=armed();auto look=ok;look.room=true;CHECK(l.step(look,world,1000+LandWaitMs-1)==S::Wait);
+            CHECK(l.step(look,world,1000+LandWaitMs)==S::Expired);CHECK(!l.on());CHECK(l.step(ok,world,1000+LandWaitMs+1)==S::Off);}
+        {auto l=armed();l.stop();CHECK(!l.on()&&l.step(ok,world,1100)==S::Off);}
+    }
+    // The report: at the place and on the ground, away from it, or hanging above it (live re5: 382 m above the asked height).
+    {auto a=arrival({1145,295,165},{1145.5,295,165.4});CHECK(a.near&&!a.lifted);CHECK(describe(a,{1145.5,295,165.4}).find(": at the destination")!=std::string::npos);}
+    {auto a=arrival({1145,295,165},{1145,295,547});CHECK(a.near&&a.lifted);CHECK(describe(a,{1145,295,547}).find("NOT on the ground")!=std::string::npos);}
+    {auto a=arrival({1145,295,165},{-475,261,-15});CHECK(!a.near);CHECK(describe(a,{-475,261,-15}).find("NOT at the destination")!=std::string::npos);}
+    // roomexit_state: reads only, names the destination, survives unreadable memory.
+    {World w;outside(w);const Vec3 at{-475,261,-15};w.write(WeakOwner+0xc8,at.data(),24);w.put<uint8_t>(WeakOwner+0x322,1);w.put<int32_t>(Porter+0x54b8,5);
+        auto s=w.sampler();std::string out;const auto before=w.bytes;
+        state(s,Base,w.c.ui,[&](const std::string& row){out+=row;});
+        CHECK(w.bytes==before&&w.calls.empty());
+        CHECK(out.find("id (P+0xfeb0) 0x4d")!=std::string::npos&&out.find("at 1001.0,201.0,51.0")!=std::string::npos);
+        CHECK(out.find("at -475.0,261.0,-15.0")!=std::string::npos&&out.find("control state index (+0x54b8) 0x5")!=std::string::npos);
+        CHECK(out.find("room/terminal flag (entity+0x322) 0x1")!=std::string::npos&&out.find("the landing would fire")!=std::string::npos);}
+    {World w;w.bytes.clear();auto s=w.sampler();std::string out;state(s,Base,w.c.ui,[&](const std::string& row){out+=row;});
+        CHECK(out.find("?")!=std::string::npos&&out.find("none recorded")!=std::string::npos&&out.find("state unreadable")!=std::string::npos);}
     if(failures)return 1;
-    std::puts("roomexit: native event layout, preparation/dispatch/ack ordering, refusal gates and world restore gate passed");
+    std::puts("roomexit: native event layout, preparation/dispatch/ack ordering, refusal gates, destination, facility, landing, state and world restore gate passed");
 }

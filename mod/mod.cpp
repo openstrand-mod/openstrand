@@ -463,8 +463,13 @@ struct Runtime final:ds::Transport {
             else if(c.verb==V::CatcherAtEnd){
                 auto api=mod::spawners::nativeCatcher(*sampler);
                 auto before=mod::spawners::clearedSpheres(*sampler,sampler->base);
-                const bool sent=mod::spawners::catcherEnd(*sampler,sampler->base,c,api,spawnMade.fight?&*spawnMade.fight:nullptr,spawnMade.point?&*spawnMade.point:nullptr,log);
-                if(sent){spawnMade.fight.reset();spawnMade.point.reset();   // ended: a second end finds no fight of ours
+                // A release (7 / 107) may follow a command 1 or 4 the boss did not answer: that fight is remembered as sent.
+                const bool release=c.mode%mod::spawners::NoSphere==mod::spawners::EndRelease;
+                const auto* last=spawnMade.fight?&*spawnMade.fight:release&&spawnMade.sent?&*spawnMade.sent:nullptr;
+                const bool sent=mod::spawners::catcherEnd(*sampler,sampler->base,c,api,last,spawnMade.point?&*spawnMade.point:nullptr,log);
+                if(sent){   // ended: a second command finds no fight of ours
+                    if(release)spawnMade.sent.reset();else if(spawnMade.fight)spawnMade.sent=spawnMade.fight;
+                    spawnMade.fight.reset();spawnMade.point.reset();
                     if(c.mode>=mod::spawners::NoSphere)spawnMade.keep.arm(std::move(before),spawnLook(),mod::nowMs());}}
             else if(c.verb==V::CatcherKeepNear){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::catcherKeepNear(*sampler,sampler->base,c,porter,farState,farApi,log);}
             else if(c.verb==V::ArenaRestore){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::arenaRestore(*sampler,sampler->base,farState,farApi,log);}
@@ -6192,12 +6197,54 @@ struct Runtime final:ds::Transport {
         c.replay=gameContext?replayFact():-1;
         return c;
     }
-    void requestRoomExit(bool gameContext){
+    // roomexit's landing (roomexit.h): armed by an accepted exit, it puts the porter at the destination once the game's
+    // own conditions hold, as the game's callers of the exit event do, and reports where he ended.
+    mod::roomexit::Landing roomLanding;
+    void requestRoomExit(bool gameContext,const mod::roomexit::Request& r){
         if(!sampler)return;
         auto log=[this](const std::string& row){note(row.c_str());};
-        try{auto c=roomExitContext(gameContext);auto api=mod::roomexit::native(sampler->base);
-            if(mod::roomexit::request(*sampler,sampler->base,c,api,log))replayWatch=true;}
+        if(r.state){   // read only: in the room, in the world, during a load
+            if(!config.puppetProbe||cargoCommand.empty()){log("ROOMEXIT state refused: needs puppet_probe\n");return;}
+            mod::roomexit::state(*sampler,sampler->base,mod::ui::read(*sampler,sampler->base,cache.available),log);return;}
+        try{auto c=roomExitContext(gameContext);
+            std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);
+            if(r.hasAt){c.hasDestination=true;c.destination=r.at;o<<"ROOMEXIT destination "<<r.at[0]<<","<<r.at[1]<<","<<r.at[2]<<" (given)\n";}
+            else{const auto f=mod::roomexit::roomFacility(*sampler,sampler->base);
+                if(f.found){c.hasDestination=true;c.destination=f.at;
+                    o<<"ROOMEXIT destination "<<f.at[0]<<","<<f.at[1]<<","<<f.at[2]<<": the room's facility, id "<<f.id<<" type "<<unsigned(f.type)<<" area "<<f.area<<" (its own place; ground there is not established)\n";}
+                else o<<"ROOMEXIT destination: none ("<<(f.recorded?"the room's facility id "+std::to_string(f.id)+" is not among the constructions":std::string("no room facility recorded"))<<")\n";}
+            log(o.str());
+            auto api=mod::roomexit::native(sampler->base);
+            if(mod::roomexit::request(*sampler,sampler->base,c,api,log)){replayWatch=true;roomLanding.arm(c.destination,mod::nowMs());
+                log("ROOMEXIT landing armed: waits for the room mode off, the player's busy bit clear and the scene tree loaded ("+std::to_string(mod::roomexit::LandWaitMs/1000)+" s at most)\n");}}
         catch(const std::exception& e){log(std::string("ROOMEXIT unavailable: ")+e.what()+"\n");}
+    }
+    void tickRoomExit(uint64_t now){
+        if(!sampler||!roomLanding.on())return;
+        using S=mod::roomexit::Landing::Step;
+        auto log=[this](const std::string& row){note(row.c_str());};
+        const auto ui=mod::ui::read(*sampler,sampler->base,cache.available);
+        const auto step=roomLanding.step(mod::roomexit::landLook(*sampler,sampler->base),ui,now);
+        if(step==S::Off||step==S::Wait)return;
+        if(step==S::Expired){log("ROOMEXIT landing expired: the porter was not moved\n");mod::roomexit::state(*sampler,sampler->base,ui,log);return;}
+        const auto porter=mod::join::readPorter(*sampler);
+        if(step==S::Report){
+            if(porter.readable)log(mod::roomexit::describe(mod::roomexit::arrival(roomLanding.at(),porter.position),porter.position));
+            else log("ROOMEXIT landed: porter unreadable\n");
+            mod::roomexit::state(*sampler,sampler->base,ui,log);return;}
+        // Fire: once.
+        if(!porter.readable||cache.local.vehicle){log("ROOMEXIT landing failed: the porter is unreadable or in a vehicle; not moved\n");roomLanding.stop();return;}
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+        if(!rideTeleport){try{rideTeleport=mod::join::nativeTeleport(*sampler);}catch(const std::exception& e){log(std::string("ROOMEXIT landing: ")+e.what()+"\n");}}
+#endif
+        if(!rideTeleport){log("ROOMEXIT landing failed: the game's player teleport is unavailable; not moved\n");roomLanding.stop();return;}
+        mod::puppet::Transform t;t.position=roomLanding.at();t.rotation=porter.rotation;
+        std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);
+        o<<"ROOMEXIT landing: room mode off, the porter at "<<porter.position[0]<<","<<porter.position[1]<<","<<porter.position[2]<<" goes to "
+         <<t.position[0]<<","<<t.position[1]<<","<<t.position[2]<<" with the game's player teleport (ground placement)\n";
+        log(o.str());
+        try{rideTeleport(porter.player,t);}
+        catch(const std::exception& e){log(std::string("ROOMEXIT landing failed: ")+e.what()+"\n");roomLanding.stop();}
     }
     // Lab: into the private room (enter) or out, with the game's own request 0x3411950(GF, hash, -1, facility): hash
     // 0x3a1bb216 enters (the room mode is not active), at the facility 0x2c57cf0(*(image+0x7bf4960), handle, 0) with the
@@ -7898,7 +7945,7 @@ struct Runtime final:ds::Transport {
             if(gameContext)tickNotices(now);
             stage="help";stages.enter("help",mod::nowUs());
             if(gameContext)tickHelp(now);
-            if(gameContext)tickSpawners(now);
+            if(gameContext){tickSpawners(now);tickRoomExit(now);}
             stage="cargo command";stages.enter("cargo command",mod::nowUs());
 #ifdef MOD_FAKE_NETWORK
             // The fake world has no cargo calls, so nothing there takes puppet.cargo. It takes the one line whose effect is
@@ -7930,7 +7977,7 @@ struct Runtime final:ds::Transport {
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"replaylog")){
                     replayLog=*v!=0;replayWatch=replayWatch||replayLog;
                     if(replayLog&&!mod::replayhooks::installed()){try{mod::replayhooks::install(*sampler);note("REPLAYLOG hooks on\n");}catch(const std::exception& e){note((std::string("REPLAYLOG unavailable: ")+e.what()+"\n").c_str());}}}
-                if(mod::roomexit::parse(text,mod::runStamp()))requestRoomExit(gameContext);
+                if(auto exit=mod::roomexit::parse(text,mod::runStamp()))requestRoomExit(gameContext,*exit);
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"privateroom")){replayWatch=true;
                     // Live bd4 and bd7: the exit (game-flow event 0x303767f9 sent directly) was followed by a fault in an
                     // entity update reading *(*(image+0x7be7980)+0x207c8)+0x28 (null) at 0x27ea61c and a hung main thread,
