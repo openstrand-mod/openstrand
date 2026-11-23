@@ -6,8 +6,12 @@ real coop-world: the real mod (fake.so) with `strandbox`.
   trap; the draft is valid and its places are HUD markers. She saves it (jobs/draft-NAME.dsjob.json), copies its DSJ1
   string, dry-runs it to the finish (the runner posts the MULE trap; the editor comes back with the result), stops a
   second dry run half way (the job unloaded, its trap cleaned up) and publishes it with her job token: the server accepts the document and keeps its checkpoints and triggers.
-- gate: Bob has jobs but not strandbox: there is no Strandbox in his debug menu and an edit line is refused.
-- The mutant build fake-strandbox-ungated.so (the editor whatever the config says) must fail the gate.
+- key: Fay has jobs and strandbox but neither test mode nor the debug menu: F6 (strandbox_key's default) opens a new
+  draft on the telop, F6 again hides it, a third press shows it again.
+- gate: Bob has jobs but not strandbox: there is no Strandbox in his debug menu, F6 does nothing and an edit line is
+  refused.
+- The mutant builds fake-strandbox-ungated.so (the editor whatever the config says) must fail the gate and
+  fake-strandbox-key-menu.so (the key only beside the debug menu) the key.
 
   python3 test_strandbox_world.py WORLD                     the test, then its mutant build
   python3 test_strandbox_world.py WORLD LIBRARY PROPERTY    one property against another build
@@ -40,6 +44,11 @@ def menu(games,g,line):
     (g.root/'puppet.menu').write_text(f'{line} {stamp(g)}\n')
     oracle(run(games,3,lambda:not (g.root/'puppet.menu').exists()),('menu line not taken',line))
     run(games,0.2)
+
+def press(games,g,key='F6'):
+    """One press of a key through the pad script (virtual_pad), then a moment for the mod to see it."""
+    (g.root/'pad.script').write_text(f'pad {stamp(g)}\nkey {key} 250\nwait 250\n')
+    run(games,1.2)
 
 def server(root):
     port,relay=free_port(),free_port(socket.SOCK_DGRAM)
@@ -135,6 +144,29 @@ def editor(library,world_):
             if before is None:os.environ.pop('XDG_STATE_HOME',None)
             else:os.environ['XDG_STATE_HOME']=before
 
+def key(library,world_):
+    global world;world=world_
+    with tempfile.TemporaryDirectory() as folder:
+        root=Path(folder);srv,port,relay,call=server(root)
+        games=[];before=os.environ.get('XDG_STATE_HOME')
+        try:
+            os.environ['XDG_STATE_HOME']=str(root/'state-Fay')
+            f=Game(folder,library,'Fay',(0,0,5),3,0,relay,{'virtual_pad':True,'jobs':True,'strandbox':True});games.append(f)
+            oracle(run(games,4,lambda:'STRANDBOX on: no debug menu, its key 117' in f.log()),('Strandbox not on with its key',f.log()[-600:]))
+            oracle(sb(f)['on'] and not sb(f)['active'] and not f.status()['debug_menu']['ready'],('no debug menu, Strandbox idle',sb(f),f.status()['debug_menu']))
+            press(games,f)
+            oracle(run(games,3,lambda:sb(f)['shown'] and sb(f)['active']),('F6 did not open Strandbox',sb(f),f.log()[-600:]))
+            oracle(run(games,2,lambda:sb(f)['drawn']),('not drawn on the telop',sb(f)))
+            press(games,f)
+            oracle(run(games,3,lambda:not sb(f)['shown'] and sb(f)['active']),('F6 did not hide it',sb(f)))
+            press(games,f)
+            oracle(run(games,3,lambda:sb(f)['shown']),('F6 did not show it again',sb(f)))
+        finally:
+            for g in games:g.close()
+            stop(srv)
+            if before is None:os.environ.pop('XDG_STATE_HOME',None)
+            else:os.environ['XDG_STATE_HOME']=before
+
 def gate(library,world_):
     global world;world=world_
     with tempfile.TemporaryDirectory() as folder:
@@ -147,6 +179,7 @@ def gate(library,world_):
             oracle(not sb(b)['on'],('Strandbox on by default',sb(b)))
             menu(games,b,'run strandbox.new')
             oracle('refused strandbox.new: no such action' in b.log(),('a Strandbox category without strandbox',b.log()[-400:]))
+            press(games,b);oracle(not sb(b)['on'] and 'STRANDBOX' not in b.log(),('F6 without strandbox',sb(b),b.log()[-400:]))
             (b.root/'puppet.job').write_text(f'edit new {stamp(b)}\n')
             oracle(run(games,3,lambda:'STRANDBOX refused: strandbox is off' in b.log()),('an edit without strandbox',b.log()[-400:]))
             oracle(not sb(b)['on'],sb(b))
@@ -156,7 +189,7 @@ def gate(library,world_):
             if before is None:os.environ.pop('XDG_STATE_HOME',None)
             else:os.environ['XDG_STATE_HOME']=before
 
-PROPERTIES=dict(editor=editor,gate=gate)
+PROPERTIES=dict(editor=editor,key=key,gate=gate)
 world=None
 if __name__=='__main__':
     w=str(Path(sys.argv[1]).resolve())
@@ -167,4 +200,7 @@ if __name__=='__main__':
         r=subprocess.run([sys.executable,'-B',__file__,w,str(ROOT/'build/fake-strandbox-ungated.so'),'gate'],capture_output=True,text=True,timeout=300)
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-strandbox-ungated.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-strandbox-ungated.so')
-        print('Strandbox in the fake world through coop-world: opened from the debug menu, a line recorded, checkpoints, an area with a message and a MULE trap placed, saved, copied, dry-run to the finish and published; off without strandbox')
+        r=subprocess.run([sys.executable,'-B',__file__,w,str(ROOT/'build/fake-strandbox-key-menu.so'),'key'],capture_output=True,text=True,timeout=300)
+        assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-strandbox-key-menu.so',r.returncode,r.stderr[-800:])
+        print('KILLED fake-strandbox-key-menu.so')
+        print('Strandbox in the fake world through coop-world: opened from the debug menu and with F6 alone, a line recorded, checkpoints, an area with a message and a MULE trap placed, saved, copied, dry-run to the finish and published; off without strandbox')

@@ -50,7 +50,8 @@ Status terms are defined in [STATUS.md](STATUS.md); each feature's row there lin
 | Route challenges; collections of structures (`DSK1-` strings) | Experimental |
 | Server rules, player keys, the OpenStrand link between servers | Experimental (keys: Supported) |
 | Signs, lost cargo, lockers, quick chat, voice chat, gestures, rescue, races | In development |
-| Jobs, Strandbox (the job editor), traps, hostile mode | Planned |
+| [Jobs](docs/players/jobs.md) as convoys and races, [Strandbox](docs/players/strandbox.md) (the job editor), catcher and MULE traps | Experimental |
+| Story jobs, hostile mode | Planned |
 
 The first version, a two-player link that shares one playthrough, remains available as opt-in settings and is no
 longer developed ([STATUS.md](STATUS.md#two-player-link-legacy)).
@@ -196,7 +197,7 @@ directly; `OBJCACHE_SLOTS` caps how many compilers run at once on the machine (d
 | [STATUS.md](STATUS.md) | Every feature's status and last live check |
 | [CHANGELOG.md](CHANGELOG.md) | Changes per release; full notes in [docs/releases/](docs/releases/) |
 | [docs/players/testers.md](docs/players/testers.md) | Alpha testers: install, join, report, stay safe |
-| [docs/players/](docs/players/) | Players: install, launcher, test saves, voice, route challenges, collections, troubleshooting |
+| [docs/players/](docs/players/) | Players: install, launcher, test saves, voice, route challenges, collections, jobs, Strandbox, troubleshooting |
 | [docs/hosting/](docs/hosting/) | Server hosts: group server, rented server, rules, OpenStrand link, administration |
 | [docs/contributing/](docs/contributing/) | Contributors: architecture and testing |
 | [docs/reference/](docs/reference/) | Engineering reference: configuration, protocols, server API, launcher, proxy, features |

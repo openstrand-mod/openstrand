@@ -136,7 +136,9 @@ What the OpenStrand server shares between players' own saves.
 | Player statistics and server leaderboards (`player_stats`) | In development | — | [record](docs/VERIFICATION.md#player-statistics-and-leaderboards) |
 | Jobs: community jobs run alone, as a convoy or as a race; the server's job store, referee and boards (`jobs`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#jobs) |
 | Story jobs from a content catalogue; the job board page in the game and the launcher | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
+| Traps in a convoy: MULEs made in each member's game, the catcher fight shared through fights with visitors | In development | — | [record](docs/VERIFICATION.md#jobs) |
 | Strandbox: the in-game job editor, with dry runs (`strandbox`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#strandbox) |
+| Strandbox's own key, **F6**, without the debug menu (`strandbox_key`; the launcher's publishing setting) | In development | — | [record](docs/VERIFICATION.md#strandbox) |
 | Hostile mode (PvP) | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
 
 ## Hosting and administration

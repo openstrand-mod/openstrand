@@ -3,6 +3,56 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
+## Unreleased
+
+Changes since `v0.1.1-alpha.1`: jobs and Strandbox, story bosses fought together, the debug menu, open-world traps and
+many new group-play features. Status terms as in [STATUS.md](STATUS.md); features In development are not yet verified
+in the real game.
+
+- **Jobs (Experimental):** pieces of play started at will, run alone, as a convoy or as a race, from a `DSJ1-` string,
+  a `.dsjob.json` file or the server's store; the server referees finished runs (verified or track-only) and keeps
+  boards; convoy finishers share the board place and a like. New server rules `jobs`, `job_actions`, `job_saves` and
+  `job_fallback` (both off in every preset) and `job_board` ([players](docs/players/jobs.md),
+  [hosts](docs/hosting/server-rules.md#jobs)). The job board page in the game and the launcher's jobs tab are not
+  built.
+- **Strandbox (Experimental):** the in-game job editor (**F6**; **F7** in test mode): record a line, place the start,
+  checkpoints and areas, add traps, messages and timefall, set rules, dry run, save, copy and publish
+  ([Strandbox](docs/players/strandbox.md)). New launcher setting **Publish jobs from Strandbox on group servers
+  (opt-in)**, off by default.
+- **Traps in the open world (Experimental):** a job's catcher boss traps (any catcher, octopus, quad; inside a loaded
+  BT area) and MULE traps (1 to 8 MULEs), cleaned up when their stage or run ends. Whale, titan, BT, Higgs and Cliff
+  traps are Planned. In a convoy a trap reaches every member within 300 m: MULEs in each member's game, the catcher
+  fight shared through fights with visitors (In development).
+- **Story bosses together (Experimental):** the six Boss Battle bosses (two BT catchers, the whale, the titan, Higgs,
+  Cliff) fought by players in the same fight with one shared life (`group_bosses`, `group_boss_higgs`,
+  `group_boss_cliff`, off by default). Boss Battle replays together and a story BT boss on demand: In development.
+- **Debug menu, F7 (Experimental):** in test mode or with `debug_menu`: teleports, rain, catchers, MULEs, blood,
+  stamina, battery, material crates. Spawning a truck or trike: drawn with the game's prompts; driving not checked.
+- **Group play, Experimental:** handing cargo to another player (**H**), watching another player, Photo Mode with
+  other players shown, MULEs in the same place in every game.
+- **Group play, In development:** loading cargo onto another player's vehicle, quick chat (hold **X**), proximity voice
+  chat (rule `voice`), signals and shouts, gestures (**NumPad 1-5**), shared Odradek scans, the player list (hold
+  **O**), carrying a downed player, giving blood (**N**), helping a caught player struggle free, travelling to another
+  player (rules `travel`, `travel_cases`, `travel_cooldown`), other players' death animation, a seated rider and solid
+  vehicles, one colour per player, several visitors and hand-off in fights, voidout craters.
+- **Shared world, In development:** builder names and likes on received structures, signs, lost and wasted cargo,
+  shared lockers (rule `lockers`), vehicles left for others, materials and repairs, timefall wear, zipline networks,
+  footpaths (rules `footpaths`, `footpath_days`), strand contracts (rule `contracts`), shared map markers.
+- **Orders and boards, In development:** deliveries made together (rule `together`), a shared delivery board (rule
+  `board`), player statistics and server leaderboards (rule `stats`), route challenges started together, and the
+  game's ranking leaderboards (rule `rankings`, off in every preset).
+- **Hosting, In development:** the live web dashboard (rule `dashboard`), world events across an OpenStrand link.
+- **Launcher:** the setting **New group-play features** (off by default) turns on the group-play features not yet
+  verified in the real game.
+- **Documentation:** the project is named OpenStrand; a style standard ([docs/STYLE.md](docs/STYLE.md)) and a
+  glossary; STATUS.md has one row per feature with its evidence in [docs/VERIFICATION.md](docs/VERIFICATION.md);
+  guides moved into `docs/players/`, `docs/hosting/`, `docs/contributing/` and `docs/reference/`.
+- **For contributors:** a compiler launcher with an object cache (`tools/objcache.py`) in the mod, proxy, server and
+  launcher Makefiles: sources compile side by side, objects are reused across rebuilds and checkouts, and a mutant
+  build recompiles only the sources that mention its macro. Test-only fast timers (`test_fast_timers`,
+  `--test-fast-timers`, refused in release builds), test-only hot reload of the mod, and a swarm test of many players
+  using the group features (`make -C world swarm-test`).
+
 ## v0.1.1-alpha.1 (closed alpha; prepared, not yet published)
 
 Live shared world in group play, plus graphics and overlay fixes. Full notes:

@@ -129,6 +129,9 @@ Settings save immediately when changed:
   your own game in group play.
 - **Test mode (alpha):** off by default (`test_mode`). Applies to your solo and two-player games only; in group play,
   the server's rules decide whether test mode is on.
+- **Publish jobs from Strandbox on group servers (opt-in):** off by default (`publish_jobs`). Takes a job token from
+  the group server before the game starts, so your game can publish jobs, open them by id and report runs
+  ([Strandbox](strandbox.md#requirements)). A server that refuses or does not support it stops the start.
 - **Your colour:** choose a palette colour or leave on Automatic for group servers (`your_colour`; join again after
   changing; in-game tinting is not drawn yet).
 - **Shared world:** off by default; starts an OpenStrand server for a legacy two-player lobby.
