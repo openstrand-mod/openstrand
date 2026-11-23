@@ -80,8 +80,8 @@ games run their own fight and either one's news applies in the other's. With vis
 | End | The visitor's game |
 |---|---|
 | The owner's fight is cleared (state "cleared") | The copy ends with the cleared command, as in the two-player sharing (a cleared sphere is left in his world: research below); the visit ends |
-| The owner's fight is lost (state "lost": he got away, died or voided out) | Nothing is written: the copy is his game's fight now, which he leaves as in the game (out of the tar). The visit ends |
-| With hand-off off: the owner closes the fight, leaves the server, goes silent for 3 s or his game restarts (STATUS Closed or Gone) | The same: nothing more is written; his game's own state is what it has |
+| The owner's fight is lost (state "lost": he got away, died or voided out) | The copy is sent back with no cleared area left (the catcher command 1, then the new cleared sphere is taken out for 60 s), at the first look with the porter in play; a copy that ended by itself is left alone. The visit ends |
+| With hand-off off: the owner closes the fight, leaves the server, goes silent for 3 s or his game restarts (STATUS Closed or Gone) | The same: the copy is sent back; his game's own state is what it has |
 | The visitor goes more than 50 m beyond the fight's radius (Released), asks to leave, or his relay goes offline | The same |
 | His copy ends by his own hit (killed) or he gets away from it | He stays a visitor until the owner's fight ends; no second copy is started in that visit |
 
@@ -111,11 +111,11 @@ server and both clients take each source's versions only forward.
 Log lines: `FIGHT ready`, `FIGHT a catcher fight runs here: offered ...`, `FIGHT N visitors`, `FIGHT visitor X took
 N % off catcher ...`, `FIGHT visitor X landed the last hit ...` (or `... not taken`), `FIGHT joining the fight of
 player X`, `FIGHT visiting ...`, `FIGHT the owner's fight runs: a catcher fight is started here to show it`, `FIGHT the
-visit ends (why): nothing more is written here`, `FIGHT a fight is offered, but this game runs one of its own: not
-joined`, `FIGHT the server takes no fights`. `mod_status` has `"fights"` (`role`, `owner`, `fight`, `joined`,
+visit ends (why): ...`, `FIGHT the fight shown here is sent back (why): no cleared area is left`, `FIGHT a fight is
+offered, but this game runs one of its own: not joined`, `FIGHT the server takes no fights`. `mod_status` has `"fights"` (`role`, `owner`, `fight`, `joined`,
 `shown`, `visitors`, and counts: `hosted`, `visits`, `released`, `states`, `reports`, `states_taken`,
 `reports_taken`, `damage_applied`, `gazers_applied`, `kills_taken`, `kills_refused`, `own_first`, `commands`,
-`writes`); the fake build also `"fake_bts"` (its catcher manager, gazers, and every command and write the mod made).
+`writes`, `sent_back`); the fake build also `"fake_bts"` (its catcher manager, gazers, and every command and write the mod made).
 
 Tests: `fights_test.cpp` (game-free: every player a `Fights` over a real broadcast client and a `Sandbox`, a game
 without the game, through the real server in memory: one owner and nine visitors with a tenth refused for the cap, a

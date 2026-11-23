@@ -20,6 +20,7 @@ struct Player {
     std::unique_ptr<bc::Client> client;fights::Sandbox game;std::unique_ptr<fights::Fights> fights;
     std::vector<std::vector<float>> livesSeen;   // this game's catchers at every look while a fight runs
     bool rose=false;                              // a catcher's life here ever went up during one fight
+    bool unavailable=false;                       // this game is in a load: the porter is not in play
 };
 struct Sim {
     struct Datagram {bool up=false;world::RelayAddress address;std::vector<uint8_t> bytes;};
@@ -42,7 +43,7 @@ struct Sim {
             if(p->gone)continue;
             auto t=clock(*p);p->client->setPosition(p->at,p->area);p->client->tick(t);p->client->takeEvents();
             auto before=p->game.lives();bool was=p->game.active();
-            auto local=p->game.local(p->at);local.area=p->area;
+            auto local=p->game.local(p->at,!p->unavailable);local.area=p->area;
             p->fights->tick(local,*p->client,t);
             if(p->game.active()){
                 if(was&&before.size()==p->game.lives().size())for(size_t i=0;i<before.size();++i)if(p->game.lives()[i]>before[i]+0.001f)p->rose=true;
@@ -142,8 +143,8 @@ static void ten(){
     CHECK(off.game.writes==0&&off.game.cleared()==0&&far.game.writes==0&&far.game.cleared()==0);
 }
 
-// The owner leaves in the middle of a fight: every visitor is released and nothing more is written in his world; his
-// copy is his game's fight now, which he leaves as in the game; his own world keeps everything it had.
+// The owner leaves in the middle of a fight: every visitor is released and his copy is sent back with no cleared area
+// (nothing the visit made stays in his game); his own world keeps everything else it had.
 static void ownerLeaves(){
     Sim s;auto& o=s.add(1,{0,0,0},true,false);auto& a=s.add(2,{5,0,0},false,true);auto& b=s.add(3,{8,0,0},true,true);
     for(auto& p:s.players)p->game.gazer(0x700,300);
@@ -158,17 +159,16 @@ static void ownerLeaves(){
     o.client->bye();o.gone=true;s.run(1500);
     for(auto* p:{&a,&b}){
         CHECK(p->fights->role()==fights::Role::None&&!p->fights->joined()&&s.relay.visiting(p->id)==0);
-        CHECK(p->game.commands==std::vector<uint8_t>{0}&&p->game.active());   // no command to end it: the copy is his game's fight now
+        // The copy is sent back once (not the cleared command: no cleared area), and is over.
+        CHECK(p->game.commands==std::vector<uint8_t>{0}&&p->game.sentBack==1&&!p->game.active()&&p->fights->counters().sentBack==1&&!p->fights->shown());
         CHECK(p->game.unkillable==0&&p->game.destroyed.empty());}
-    CHECK(a.game.writes==writes&&a.game.cleared()==cleared&&b.game.life(0x700)==300);
-    // His own hits now are his own: not reported, nothing written by the mod.
-    s.hit(a,10);s.run(1000);CHECK(near(life(a),60)&&a.game.writes==writes);
-    // The copy is never announced, even after the visit, by the visitor that hosts.
-    s.run(1000);CHECK(s.relay.fightOf(3)==0&&b.fights->counters().hosted==0);
-    // He gets away (the fight ends without a clear); the next fight of his own is his and is announced.
-    b.game.end(false);s.run(500);b.game.start(1);s.run(1500);CHECK(s.relay.fightOf(3)!=0&&b.fights->role()==fights::Role::Owner);
+    CHECK(a.game.writes==writes&&a.game.cleared()==cleared&&b.game.cleared()==0&&b.game.life(0x700)==300);
+    // The copy is never announced, even after the visit, by the visitor that hosts; nothing is sent back twice.
+    s.run(1000);CHECK(s.relay.fightOf(3)==0&&b.fights->counters().hosted==0&&a.game.sentBack==1&&b.game.sentBack==1);
+    // The next fight of his own is his and is announced, and is never sent back.
+    b.game.start(1);s.run(1500);CHECK(s.relay.fightOf(3)!=0&&b.fights->role()==fights::Role::Owner);
     // And a visitor released is free to join another fight: a's game joins b's.
-    a.game.end(false);s.run(3000);CHECK(a.fights->joined()&&s.relay.visiting(2)==3);
+    s.run(3000);CHECK(a.fights->joined()&&s.relay.visiting(2)==3&&b.game.sentBack==1&&b.game.active());
 }
 
 // A game that runs a fight of its own takes no offer: its own comes first, and nothing is written to it.
@@ -221,10 +221,35 @@ static void rejoin(){
     Sim s;auto& o=s.add(1,{0,0,0},true,false);auto& a=s.add(2,{5,0,0},false,true);
     s.run(1500);o.game.start(1);s.run(1500);CHECK(a.fights->joined());
     s.hit(a,10);s.run(1500);CHECK(near(life(o),90));
-    a.at={400,0,0};s.run(1500);CHECK(a.fights->role()==fights::Role::None&&s.relay.visiting(2)==0&&a.game.active());
-    a.game.end(false);a.at={5,0,0};s.run(3000);CHECK(!a.fights->joined());   // not at once
+    a.at={400,0,0};s.run(1500);CHECK(a.fights->role()==fights::Role::None&&s.relay.visiting(2)==0&&!a.game.active()&&a.game.sentBack==1&&a.game.cleared()==0);
+    a.at={5,0,0};s.run(3000);CHECK(!a.fights->joined());   // not at once
     s.run(9000);CHECK(a.fights->joined()&&a.game.commands==(std::vector<uint8_t>{0,0})&&near(life(a),90));
     s.hit(a,5);s.run(1500);CHECK(near(life(o),85)&&near(life(a),85));
+}
+
+// The owner's fight is lost while the visitor's game is in a load: the copy is not sent back there (the catcher manager
+// may be another world's); it is sent back at the first look with the porter in play. A copy that ended by itself in
+// the meantime is left alone, and so is a fight of the game's own that the visit never made. A copy the mod already
+// ended for a trap's cleanup (endCopy) is not ended twice and is not reported as the visitor's kill.
+static void lostVisit(){
+    {Sim s;auto& o=s.add(1,{0,0,0},true,false);auto& a=s.add(2,{5,0,0},false,true);
+     s.run(1500);o.game.start(1);s.run(1500);CHECK(a.fights->joined()&&a.game.active());
+     a.unavailable=true;o.game.end(false);s.run(2500);
+     CHECK(a.fights->role()==fights::Role::None&&a.game.active()&&a.game.sentBack==0);   // waits: nothing in a load
+     a.unavailable=false;s.run(500);
+     CHECK(!a.game.active()&&a.game.sentBack==1&&a.game.cleared()==0&&a.game.commands==std::vector<uint8_t>{0});}
+    {Sim s;auto& o=s.add(1,{0,0,0},true,false);auto& a=s.add(2,{5,0,0},false,true);
+     s.run(1500);o.game.start(1);s.run(1500);CHECK(a.fights->joined()&&a.game.active());
+     a.unavailable=true;o.game.end(false);s.run(2500);a.game.end(false);s.run(500);   // his copy ended by itself (the load)
+     a.unavailable=false;a.game.start(1);s.run(1500);                                 // a fight of his game's own
+     CHECK(a.game.active()&&a.game.sentBack==0&&a.fights->counters().sentBack==0);}
+    {Sim s;auto& o=s.add(1,{0,0,0},true,false);auto& a=s.add(2,{5,0,0},false,true);
+     s.run(1500);CHECK(!a.fights->endCopy("no copy"));a.game.start(1);s.run(500);CHECK(!a.fights->endCopy("its own fight")&&a.game.active());
+     a.game.end(false);s.run(500);o.game.start(1);s.run(1500);CHECK(a.fights->joined()&&a.game.active());
+     CHECK(a.fights->endCopy("a trap's cleanup")&&!a.game.active()&&a.game.sentBack==1&&!a.fights->endCopy("again"));
+     s.run(1500);CHECK(o.game.active()&&o.fights->counters().killsTaken==0&&o.fights->counters().killsRefused==0);   // not his kill
+     CHECK(a.game.commands==std::vector<uint8_t>{0}&&!a.game.active());                                              // and no second copy
+     o.game.end(false);s.run(2500);CHECK(a.fights->role()==fights::Role::None&&a.game.sentBack==1&&a.game.cleared()==0);}
 }
 
 // Two through eight visitors: independent cumulative reports, late join, one nearest successor, then the next.
@@ -289,7 +314,7 @@ static void areas(){
     CHECK(other.fights->role()==fights::Role::None&&!other.game.active());
 }
 int main(){
-    areas();manyHandoffs();successorIdReuse();pendingHitBeforeState();formats();ten();ownerLeaves();ownFirst();floor();rejoin();boss();
+    areas();lostVisit();manyHandoffs();successorIdReuse();pendingHitBeforeState();formats();ten();ownerLeaves();ownFirst();floor();rejoin();boss();
     if(failures)return 1;
     std::puts("fights ok");return 0;
 }

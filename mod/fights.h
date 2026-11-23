@@ -15,7 +15,11 @@
 // command when the owner's state says the fight runs, its catchers' life taken down to the owner's (never up, never
 // below the floor), ended with the cleared command only when the owner's state says the area was cleared. Every other
 // end (the owner closed it without clearing, left, went silent, the visitor went out of reach) releases the visitor and
-// writes nothing: the shown copy is then his game's fight, which he leaves as in the game. A visitor reports, all
+// sends the shown copy back without a cleared area (Api::sendBack), so nothing the visit made stays in his game: a
+// catcher fight left running there outlives the visit, and the game reads freed data when its porter is then moved out
+// of the area with it (game_offsets.md, "A catcher fight left running when its area unloads"). The copy is sent back at
+// the first look with the porter in play (not in a load); a copy that ended by itself meanwhile is left alone. The mod
+// ends the copy the same way for a convoy trap's cleanup (endCopy). A visitor reports, all
 // counted from the start of his visit: the life his own hits took off his shown copy (never what the mod wrote), the
 // gazers destroyed in his world, how often he was caught, and whether his hit killed his copy. A visitor never
 // announces a fight, never destroys a gazer, never writes his world for anything but the shown copy, and a fight the mod
@@ -61,9 +65,11 @@ struct Local {
     uint32_t area=0;                 // the game's map this porter is in (MAP area): the relay offers a fight only within it
 };
 // What the fights do to this game: the catcher command (0 starts a fight here, 1 ends it with the area cleared), a
-// catcher's life in percent, a gazer destroyed (bts.h natives).
+// catcher's life in percent, a gazer destroyed (bts.h natives), and the shown copy sent back with no cleared area left
+// (the catcher command 1 with the cleared sphere it adds taken out again; unset: a copy is never sent back).
 struct Api {
     std::function<void(uint8_t)> command;
+    std::function<void()> sendBack;
     std::function<void(const bts::Catcher&,float)> hurt;
     std::function<void(uint64_t actor)> destroy;
 };
@@ -72,6 +78,7 @@ struct Counters {
     uint64_t hosted=0,joined=0,released=0,states=0,reports=0;          // fights owned, visits, visits ended, posts
     uint64_t statesTaken=0,reportsTaken=0,damageApplied=0,gazersApplied=0,killsTaken=0,killsRefused=0,malformed=0;
     uint64_t commands=0,writes=0;                                      // what this side did to its game
+    uint64_t sentBack=0;                                               // shown copies sent back (a visit over without a clear, a trap's cleanup)
     uint64_t ownFirst=0;                                               // offers not taken (a fight of its own runs here), visits left for one
 };
 enum class Role : uint8_t { None, Owner, Visitor };
@@ -85,6 +92,9 @@ public:
     uint32_t fight() const {return fight_;}
     bool shown() const {return copy_;}              // the fight running here is a shown copy the mod started
     bool joined() const {return role_==Role::Visitor&&joined_;}
+    // The shown copy sent back now, for the mod (a convoy trap's cleanup; the caller's gate says the porter is in play).
+    // False when no copy the mod started runs here or it was ended already: the game's own fights are never ended.
+    bool endCopy(const char* why);
     const Counters& counters() const {return counters_;}
 private:
     void host(const Local&,ds::broadcast::Client&,uint64_t now);
@@ -95,6 +105,7 @@ private:
     void applyState(const State&,const Local&,ds::broadcast::Client&,uint64_t now);
     void release(ds::broadcast::Client&,uint64_t now,const char* why,bool tellServer);
     void observeVisit(const Local&,ds::broadcast::Client&,uint64_t now);
+    bool sendCopyBack(const char* why,bool active);
     Settings settings_;Api api_;std::function<void(const std::string&)> log_;Counters counters_;
     Role role_=Role::None;uint64_t owner_=0;uint32_t fight_=0,nextFight_=0;
     // This game's fight as last seen, and what changed at this look: it started, it stopped, a sphere was cleared.
@@ -108,6 +119,8 @@ private:
     std::map<uint64_t,Visitor> visitors_;bool claimed_=false;
     // Visitor.
     bool joined_=false,copy_=false,shownOnce_=false,commanded_=false;uint64_t copyAt_=0;std::optional<State> state_;
+    bool made_=false;                       // the fight running here was started by the mod as a copy (copy_ alone is also set for a fight this game owned)
+    bool endCopy_=false,endWaits_=false;   // the copy is to be sent back (a visit over without a clear); it waits for the porter in play
     std::vector<float> last_;Report mine_;Report sent_;bool sentOnce_=false;uint64_t reportAt_=0;
     std::map<uint64_t,bool> alive_;bool caught_=false;
     std::map<std::pair<uint64_t,uint32_t>,uint64_t> leftAt_;   // fights left, not joined again for RejoinQuietMs
@@ -116,7 +129,7 @@ private:
 // A game without the game: one catcher manager (a fight with its catchers, the cleared spheres), gazers and the porter,
 // and a record of everything the mod did to it. The catcher command starts a fight of one catcher at full life (0) or
 // ends the running one with a cleared sphere (1), as live; a hit that takes a catcher to zero kills it and the fight
-// ends cleared, as a real hit does.
+// ends cleared, as a real hit does. Sent back (Api::sendBack), the running fight ends with no cleared sphere.
 class Sandbox {
 public:
     void start(size_t catchers=1);                 // a fight starts here by itself (the porter was caught)
@@ -128,7 +141,7 @@ public:
     Local local(const std::array<double,3>& at,bool available=true) const;
     Api api();
     // What the mod did: commands in order, catcher life writes, gazers destroyed.
-    std::vector<uint8_t> commands;uint64_t writes=0,unkillable=0;std::vector<uint64_t> destroyed;
+    std::vector<uint8_t> commands;uint64_t writes=0,unkillable=0,sentBack=0;std::vector<uint64_t> destroyed;
     bool active() const {return active_;}
     int32_t cleared() const {return cleared_;}
     const std::vector<float>& lives() const {return lives_;}
