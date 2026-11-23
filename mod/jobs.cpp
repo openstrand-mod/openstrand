@@ -911,7 +911,15 @@ void Runner::remote(const TeamEvent& e,Out& out){
         const Trigger& g=job_.triggers[e.arg];
         if(g.who!=Who::Each){
             if(g.once)condition_[e.arg]=true;   // honoured: it fired for the convoy
-            for(auto& a:g.actions)if(a.where==Where::Team){
+            // A trap is the convoy's whatever its `where`: the glue makes the member's copy (jobrunner.h, "Traps in a
+            // convoy"). Once per trigger here: never when this game fired it itself (firedBy above).
+            for(auto& a:g.actions){
+#ifndef MUTANT_JOB_TRAP_SELF_ONLY
+                const bool trap=a.kind==ActionKind::BossTrap||a.kind==ActionKind::MuleTrap;
+#else
+                const bool trap=false;   // the mutant: a trap only in the game of the member who set it off
+#endif
+                if(a.where!=Where::Team&&!trap)continue;
                 if(a.kind==ActionKind::Message)out.notes.push_back({a.text,false});
                 else if(a.kind!=ActionKind::Succeed&&a.kind!=ActionKind::Fail&&a.kind!=ActionKind::Stage&&a.kind!=ActionKind::Arena)out.actions.push_back({unsigned(e.arg),a,true,0});}}}
     if(convoy_.teamFailed()&&(state_==State::Running||state_==State::Suspended)){failedRule_=0xffff;end(State::Failed,"the convoy broke a rule",lastMs_,out);}

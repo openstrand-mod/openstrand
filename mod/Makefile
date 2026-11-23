@@ -214,7 +214,7 @@ test: board-test build/fake-board-base.so footpaths-test route-test environment-
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_OTHERS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-others && if ./build/unit-config-others >/dev/null 2>&1; then echo SURVIVED CONFIG_OTHERS; exit 1; else echo KILLED MUTANT_CONFIG_OTHERS; fi
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_RELAY_ADDRESS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-relay-address && if ./build/unit-config-relay-address >/dev/null 2>&1; then echo SURVIVED CONFIG_RELAY_ADDRESS; exit 1; else echo KILLED MUTANT_CONFIG_RELAY_ADDRESS; fi
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_RELAY_NEEDS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-relay-needs && if ./build/unit-config-relay-needs >/dev/null 2>&1; then echo SURVIVED CONFIG_RELAY_NEEDS; exit 1; else echo KILLED MUTANT_CONFIG_RELAY_NEEDS; fi
-	python3 -B mutants.py --sources "unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-unit- CONFIG_OTHERS_DEATH_POSE CONFIG_QUICK_CHAT CONFIG_GROUP_BOARD CONFIG_GROUP_CARRY CONFIG_PLAYER_COLOURS CONFIG_GROUP_VOIDOUTS CONFIG_TRAVEL CONFIG_SPECTATE CONFIG_GROUP_REPLAYS CONFIG_GROUP CONFIG_SERVER_ANY CONFIG_OTHERS_SHOW CONFIG_RELAY_MODE CONFIG_SHOW_OTHERS CONFIG_STRAND CONFIG_FIGHTS CONFIG_FIGHT_HANDOFF CONFIG_GROUP_BOSSES CONFIG_GROUP_BOSS_REPLAYS CONFIG_RECEIVED CONFIG_OFFER CONFIG_ROUTE CONFIG_TEST_KEYS CONFIG_TEST_DEFAULTS CONFIG_TEST_NEEDS CONFIG_GROUP_CARGO CONFIG_OTHERS_VEHICLES CONFIG_RIDER_POSE CONFIG_VEHICLE_PUSH CONFIG_OTHERS_CARTS CONFIG_GROUP_ENEMIES CONFIG_GROUP_ENEMY_POSITIONS CONFIG_GROUP_ROADS CONFIG_GROUP_PINGS CONFIG_GESTURES CONFIG_GROUP_ZIPLINES CONFIG_PLAYER_STATS CONFIG_BUILD_SOCIAL CONFIG_GROUP_MARKERS CONFIG_GROUP_FOOTPATHS CONFIG_GROUP_SIGNALS CONFIG_GROUP_HANDOVER CONFIG_LOST_CARGO CONFIG_GROUP_MATERIALS CONFIG_GROUP_WEAR CONFIG_GROUP_ORDERS CONFIG_SIGNS CONFIG_GROUP_RESCUE CONFIG_GROUP_PULL_FREE CONFIG_HANDOVER_KEY_SHARED CONFIG_ROUTE_TOGETHER CONFIG_GROUP_LOAD CONFIG_GROUP_SCAN CONFIG_PARKED_VEHICLES CONFIG_GROUP_TOGETHER CONFIG_GROUP_ROSTER CONFIG_FAST_TIMERS CONFIG_JOBS_DEFAULT_ON CONFIG_STRANDBOX_DEFAULT_ON && echo KILLED MUTANT_CONFIG_GROUP_ZIPLINES the config mutants
+	python3 -B mutants.py --sources "unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-unit- CONFIG_OTHERS_DEATH_POSE CONFIG_QUICK_CHAT CONFIG_GROUP_BOARD CONFIG_GROUP_CARRY CONFIG_PLAYER_COLOURS CONFIG_GROUP_VOIDOUTS CONFIG_TRAVEL CONFIG_SPECTATE CONFIG_GROUP_REPLAYS CONFIG_GROUP CONFIG_SERVER_ANY CONFIG_OTHERS_SHOW CONFIG_RELAY_MODE CONFIG_SHOW_OTHERS CONFIG_STRAND CONFIG_FIGHTS CONFIG_FIGHT_HANDOFF CONFIG_GROUP_BOSSES CONFIG_GROUP_BOSS_REPLAYS CONFIG_RECEIVED CONFIG_OFFER CONFIG_ROUTE CONFIG_TEST_KEYS CONFIG_TEST_DEFAULTS CONFIG_TEST_NEEDS CONFIG_GROUP_CARGO CONFIG_OTHERS_VEHICLES CONFIG_RIDER_POSE CONFIG_VEHICLE_PUSH CONFIG_OTHERS_CARTS CONFIG_GROUP_ENEMIES CONFIG_GROUP_ENEMY_POSITIONS CONFIG_GROUP_ROADS CONFIG_GROUP_PINGS CONFIG_GESTURES CONFIG_GROUP_ZIPLINES CONFIG_PLAYER_STATS CONFIG_BUILD_SOCIAL CONFIG_GROUP_MARKERS CONFIG_GROUP_FOOTPATHS CONFIG_GROUP_SIGNALS CONFIG_GROUP_HANDOVER CONFIG_LOST_CARGO CONFIG_GROUP_MATERIALS CONFIG_GROUP_WEAR CONFIG_GROUP_ORDERS CONFIG_SIGNS CONFIG_GROUP_RESCUE CONFIG_GROUP_PULL_FREE CONFIG_HANDOVER_KEY_SHARED CONFIG_ROUTE_TOGETHER CONFIG_GROUP_LOAD CONFIG_GROUP_SCAN CONFIG_PARKED_VEHICLES CONFIG_GROUP_TOGETHER CONFIG_GROUP_ROSTER CONFIG_FAST_TIMERS CONFIG_JOBS_DEFAULT_ON CONFIG_STRANDBOX_DEFAULT_ON CONFIG_STRANDBOX_KEY_DEFAULT && echo KILLED MUTANT_CONFIG_GROUP_ZIPLINES the config mutants
 	python3 -B test_probe.py
 	python3 -B test_diag.py
 	python3 -B -m unittest -q test_game_thread_api test_probe_puppet test_actor_resources test_actor_reader_windows
@@ -850,12 +850,12 @@ test: fast-timers-test
 # Jobs (jobs.h, jobaction.h, docs/reference/features/jobs.md): the format, the runner, the convoy's merge, the track's replay and the
 # actions' gates, game-free; one mutant for every protection.
 JOBS_SRC = jobs_test.cpp jobs.cpp jobaction.cpp jobrunner.cpp jobclient.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
-JOBS_MUTANTS = JOB_ORDER_IGNORED JOB_ONCE_TWICE JOB_POLYGON_OPEN JOB_MERGE_DOUBLE JOB_TIER_IGNORED JOB_RAW_COMMAND JOB_SUSPEND_CHECKS JOB_TRAP_ANY_BOSS JOB_CLEANUP_SKIPPED JOB_POLICY_LOCAL JOB_REPORT_UNBATCHED JOB_REPORT_TEAM_ZERO JOB_DIGEST_RUNNER JOB_CAPTION_PILE JOB_REPLAY_EXACT JOB_REPLAY_START_EXACT JOB_REPORT_FREE_TOGETHER
+JOBS_MUTANTS = JOB_ORDER_IGNORED JOB_ONCE_TWICE JOB_POLYGON_OPEN JOB_MERGE_DOUBLE JOB_TIER_IGNORED JOB_RAW_COMMAND JOB_SUSPEND_CHECKS JOB_TRAP_ANY_BOSS JOB_CLEANUP_SKIPPED JOB_POLICY_LOCAL JOB_REPORT_UNBATCHED JOB_REPORT_TEAM_ZERO JOB_DIGEST_RUNNER JOB_CAPTION_PILE JOB_REPLAY_EXACT JOB_REPLAY_START_EXACT JOB_REPORT_FREE_TOGETHER JOB_TRAP_SELF_ONLY JOB_TRAP_COPY_ANYWHERE JOB_BOSS_TRAP_TWICE JOB_TRAP_COPY_KEPT
 build/jobs-test: $(JOBS_SRC) jobs.h jobaction.h jobrunner.h jobclient.h route.h ../world/json.h | build
 	$(CXX) $(FLAGS) $(JOBS_SRC) -o $@
 jobs-test: build/jobs-test
 	./build/jobs-test
-	python3 -B mutants.py --sources "$(JOBS_SRC)" --prefix build/mutant-jobs- $(JOBS_MUTANTS) && echo KILLED 17 jobs mutants
+	python3 -B mutants.py --sources "$(JOBS_SRC)" --prefix build/mutant-jobs- $(JOBS_MUTANTS) && echo KILLED 21 jobs mutants
 .PHONY: jobs-test
 test: jobs-test
 # Strandbox, the job editor (jobeditor.h): pages, pickers, edits checked by the job parser, the dry run's document in the
@@ -869,18 +869,23 @@ jobeditor-test: build/jobeditor-test
 	python3 -B mutants.py --sources "$(JOBEDITOR_SRC)" --prefix build/mutant-jobeditor- $(JOBEDITOR_MUTANTS) && echo KILLED 4 Strandbox mutants
 .PHONY: jobeditor-test
 test: jobeditor-test
-# Jobs in the fake world through the real server (test_jobs_world.py), and its mutant: nothing of a job reaches the relay.
+# Jobs in the fake world through the real server (test_jobs_world.py), and its mutants: nothing of a job reaches the relay;
+# a convoy member's boss trap cleanup without a shown fight.
 build/fake-job-signals.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_JOB_SIGNALS -fPIC -shared $(SRC) -o $@
-jobs-world-test: build/fake.so build/fake-job-signals.so ../world/build/coop-world
+build/fake-job-visit-ungated.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_JOB_VISIT_UNGATED -fPIC -shared $(SRC) -o $@
+jobs-world-test: build/fake.so build/fake-job-signals.so build/fake-job-visit-ungated.so ../world/build/coop-world
 	python3 -B test_jobs_world.py ../world/build/coop-world
 .PHONY: jobs-world-test
 test: jobs-world-test
-# Strandbox in the fake world through the real server (test_strandbox_world.py), and its mutant: the editor whatever the
-# config says.
+# Strandbox in the fake world through the real server (test_strandbox_world.py), and its mutants: the editor whatever the
+# config says; its key only beside the debug menu.
 build/fake-strandbox-ungated.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_STRANDBOX_UNGATED -fPIC -shared $(SRC) -o $@
-strandbox-world-test: build/fake.so build/fake-strandbox-ungated.so ../world/build/coop-world
+build/fake-strandbox-key-menu.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_STRANDBOX_KEY_MENU -fPIC -shared $(SRC) -o $@
+strandbox-world-test: build/fake.so build/fake-strandbox-ungated.so build/fake-strandbox-key-menu.so ../world/build/coop-world
 	python3 -B test_strandbox_world.py ../world/build/coop-world
 .PHONY: strandbox-world-test
 test: strandbox-world-test

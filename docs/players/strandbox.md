@@ -19,9 +19,11 @@ Engineering details: [Strandbox (reference)](../reference/features/strandbox.md)
 
 ## Requirements
 
-- **Strandbox:** test mode, which turns on the job runner, Strandbox and the debug menu (**F7**). In group play the
-  server's rules decide whether test mode is on; in solo and two-player games it is **Settings**, **Test mode
-  (alpha)**.
+- **Strandbox:** either of these:
+  - the launcher setting **Publish jobs from Strandbox on group servers (opt-in)** (below), which turns on jobs and
+    Strandbox with its own key, **F6**;
+  - test mode, which turns on the job runner, Strandbox and the debug menu (**F7**). In group play the server's rules
+    decide whether test mode is on; in solo and two-player games it is **Settings**, **Test mode (alpha)**.
 - **Publishing and opening a server's jobs:** the launcher setting **Publish jobs from Strandbox on group servers
   (opt-in)**, off by default (**Settings**). With it on, the launcher asks the group server for a job token before the
   game starts; the token lets your game publish jobs, open published jobs by id and report runs. The launcher never
@@ -31,6 +33,13 @@ Engineering details: [Strandbox (reference)](../reference/features/strandbox.md)
   ([server rules](../hosting/server-rules.md#jobs)).
 
 ## Opening Strandbox
+
+**With F6** (whenever Strandbox is on; the debug menu is not needed):
+
+1. In the world, press **F6**. Strandbox opens the last draft, or a new draft with its start where your porter stands.
+2. **F6** shows and hides Strandbox. The Job page opens other drafts, `DSJ1-` strings and server jobs.
+
+**From the debug menu** (test mode):
 
 1. In the world, press **F7** (or both controller sticks) to open the debug menu.
 2. Choose **Strandbox (job editor)**, then one of:
@@ -54,6 +63,7 @@ run.
 | **PgUp** / **PgDn** | Change the selected number by ten steps |
 | Typing | Enter the text of a text row (name, description, message, a job's id) |
 | **K** | Start or stop recording the draft's line |
+| **F6** | Show or hide Strandbox |
 
 Strandbox shows the page, eight rows at a time, then what the page holds, a summary of the draft (modes, team,
 counts, line length, the action tier it needs), up to two problems and the last three edits. While a draft is open,

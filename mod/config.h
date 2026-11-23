@@ -11,6 +11,7 @@ constexpr unsigned BodyMetresMax=10000;   // bodylod.h MetresMax
 // "test_mode":{"materials":85,"stamina":true,"blood":true,"battery":true}. Absent: off. Present (even {}): on, every
 // switch at its default. materials: the virtual-key code of the key that drops a set of material crates (0: none).
 constexpr unsigned TestMaterialsKey=0x55;   // U: free in the game's default bindings and not one of the mod's keys
+constexpr unsigned StrandboxKey=0x75;       // F6: Strandbox's own key; not in the recorded default bindings (F8 is), not one of the mod's keys
 struct TestMode { bool on=false;unsigned materialsKey=0;bool stamina=false,blood=false,battery=false; };
 // Keys test mode may not take: the mod's own (F1 guide, F2 bug mark, F3 switches, F7 debug menu, P server page, X quick chat, Y chat, Tab, B ping, L like, N blood) and the mouse buttons,
 // Escape, Enter and modifiers; the partner's passenger and catch-up keys are checked against the config's own values.
@@ -171,7 +172,7 @@ struct Config {
     // save), `job_arena_fallback` (the temporary private-room trip for a boss, off by default: boss traps are meant for
     // the open-world spawner).
     bool jobs=false;std::string job,jobMode,jobActions="enemies";bool jobSaves=false,jobArenaFallback=false;
-    bool strandbox=false;unsigned strandboxKey=0;   // strandbox: the job editor (jobeditor.h; on in test mode); strandbox_key: its own key (0: F7 only)
+    bool strandbox=false;unsigned strandboxKey=0;   // strandbox: the job editor (jobeditor.h; on in test mode); strandbox_key: its own key (F6 with strandbox; 0: F7 only)
     std::string jobToken;      // job_token: the server's job token (jobclient.h): the server's policy, jobs by id, run reports, likes, publishing
     unsigned presenceLogMaxMiB=8;
     unsigned maxLogMb=200;

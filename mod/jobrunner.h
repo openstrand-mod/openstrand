@@ -15,9 +15,22 @@
 namespace mod::jobrunner {
 constexpr uint64_t CountdownMs=5000;    // as route challenges (RaceGo: ds::broadcast::RaceCountdownMs)
 constexpr size_t SendQueueMax=64,PostsKept=16;
+// Traps in a convoy (docs/reference/features/jobs.md, "Traps in a convoy"). A trap fires once for the convoy, in the game
+// of the member who set it off; the others hear of it through the convoy's JobEvent (a trigger fired) and each makes its
+// part of it when its porter is within ConvoyTrapMetres (flat) of the trap's place, the reach of a fight's offer
+// (bts::FightRange):
+// - a MULE trap: the same `mulereinforce N X Y Z` in this game (its own MULEs at the same place: reinforcements have no
+//   locator UUID that group_enemies or group_enemy_positions could match across games), cleaned up as its own trap is
+//   (`mulerelease 0` when the stage it fired in or the run ends);
+// - a catcher boss trap: no second fight. The member who set it off owns the fight and offers it (host_fights); this
+//   game joins it as a visitor (join_fights, fights.h) and shows its copy. When the trap's stage or the run ends, the
+//   copy is ended with the trap's own cleanup (`catcherat_end 101`), posted with `visit`: mod.cpp posts it only while
+//   this game shows a fight as a visitor, so a fight of its own is never ended.
+constexpr double ConvoyTrapMetres=300;
 struct SignalOut { ds::broadcast::SignalKind kind=ds::broadcast::SignalKind::JobJoin;uint32_t serial=0;uint64_t target=0; };
 struct SignalIn { uint64_t source=0;std::string name;ds::broadcast::SignalKind kind=ds::broadcast::SignalKind::JobJoin;uint32_t serial=0;uint64_t target=0; };
-struct Post { std::string file,text; };  // "VERB ARGS": the poster adds the stamp (commands::line)
+struct Post { std::string file,text;bool visit=false; };  // "VERB ARGS": the poster adds the stamp (commands::line);
+                                                           // visit: only while this game shows a fight as a visitor
 struct Mark { jobs::Point at;uint64_t until=0;std::string what; };
 // The job's caption on the common telop (help.h). Every show queues one more telop in the game, which the HUD's own
 // task (not the game thread) walks while the old ones fade out; showing a few times a second let that queue grow and the
@@ -71,10 +84,12 @@ public:
     const std::vector<std::string>& posted() const {return posted_;}
     const std::vector<std::string>& refused() const {return refused_;}
 private:
-    void handle(jobs::Out&,const jobaction::Facts&,uint64_t now);
-    void post(const jobaction::Line&,const std::string& what);
+    void handle(jobs::Out&,const jobaction::Facts&,uint64_t now,const jobs::Point& here);
+    void post(const jobaction::Line&,const std::string& what,bool visit=false);
     void cleanupTraps(const std::string& why);   // every trap still open: its cleanup line
-    struct Trap { jobs::ActionKind kind;unsigned trigger=0,stage=0; };
+    struct Trap { jobs::ActionKind kind;unsigned trigger=0,stage=0;bool visit=false; };   // visit: a convoy member's boss trap shown here
+    void cleanup(const Trap&,const std::string& what);
+    unsigned remoteStage() const;
     std::vector<Trap> traps_;std::deque<std::pair<std::string,Trap>> spawns_;   // traps posted and not cleaned up; spawner lines awaiting their result
     void queue(SignalOut s){if(out_.size()<SendQueueMax)out_.push_back(s);else ++dropped_;}
     void say(const std::string& line,bool warning=false){lines_.push_back(line);log_.push_back(std::string("JOB ")+(warning?"warning: ":"")+line+"\n");}
