@@ -245,6 +245,8 @@ std::vector<Category> catalogue(const Facts& f){
         cmd("bosses.catcheratbackclean","Catcher fight (catcherat): send it back, no cleared sphere left",cargo,"catcherat_end",{},words("101")),
         cmd("bosses.catcheratoffclean","Catcher fight (catcherat): force it off, no cleared sphere left",cargo,"catcherat_end",{},words("104")),
         cmd("bosses.catcheratread","Catcher fight (catcherat): log records and cleared spheres",cargo,"catcherat_end",{},words("0")),
+        cmd("bosses.arenaplantitan","Titan arena: log mission scene references (read only; lab)",cargo,"arenaplan",{},words("titan")),
+        cmd("bosses.arenaplanwhale","Whale arena: log mission scene references (read only; lab)",cargo,"arenaplan",{},words("whale")),
         cmd("bosses.room","Private room: go in",cargo,"privateroom",{},words("1")),
         cmd("bosses.roomleave","Private room: leave",cargo,"privateroom",{},words("0")),
         cmd("bosses.replaycode","Boss Battle replay: menu code (private room)",cargo,"replaycode",{num("code",31,43,31),num("flag call first",0,1,1)},

@@ -137,6 +137,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "fights.h"
 #include "storyboss.h"
 #include "bossstate.h"
+#include "arenaplan.h"
 #include "route.h"
 #include "jobrunner.h"
 #include "jobclient.h"
@@ -8101,6 +8102,12 @@ struct Runtime final:ds::Transport {
                     // CODE (0x1f + row; ranking 0x24..0x2b), plus 256 for the game's flag call first (writeReplayCode).
                     replayWatch=true;const int32_t code=int32_t(*v&0xff);
                     note(writeReplayCode(code,(*v&0x100)!=0)?("REPLAY code "+std::to_string(code)+" written to the private room's blackboard\n").c_str():"REPLAY code not written: not in the private room, or the flag call's function differs\n");}
+                if(auto boss=mod::arenaplan::parse(text,mod::runStamp())){
+                    const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+                    const mod::arenaplan::Gate g{config.puppetProbe&&!cargoCommand.empty(),gameContext,
+                        cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)))};
+                    mod::arenaplan::inspect(*sampler,*boss,g,mod::arenaplan::native(sampler->base),
+                        [this](const std::string& row){note(row.c_str());});}
                 if(auto c=mod::bossstate::parse(text,mod::runStamp()))runBossState(*c,gameContext);
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"bosslife")){bossLifeSurvey=*v!=0;note(bossLifeSurvey?"BOSSLIFE survey on\n":"BOSSLIFE survey off\n");}
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"storybosshit");v&&*v>100&&*v<=200){
