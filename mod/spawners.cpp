@@ -2015,7 +2015,8 @@ std::string higgsGate(const HiggsContext& c,Verb v){
 #endif
 #ifndef MUTANT_HIGGS_REPLAY
     if(v!=Verb::HiggsKept&&v!=Verb::HiggsRelease&&v!=Verb::HiggsDrop&&!c.missionKnown)return "mission 20615 state unknown";
-    if(v==Verb::HiggsKeep&&(c.replay!=1||!c.mission20615))return "higgskeep needs replay 34, mission 20615 running";
+    // Live (replay 34): the mission lists do not show 20615 as running during its replay; the replay fact is the gate, and the keep itself needs the live Higgs actor.
+    if(v==Verb::HiggsKeep&&c.replay!=1)return "higgskeep needs the Higgs replay (34) running";
     if((v==Verb::HiggsRestore||v==Verb::HiggsAt)&&(!c.settledWorld||c.replay!=0||c.replayPending||c.mission20615))
         return "needs settled open world, no replay running/armed, mission 20615 idle";
 #endif
