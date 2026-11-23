@@ -80,8 +80,12 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
     else j=jobs::parse(text,&w);
     if(!j){if(why)*why=w;return false;}
     jobs::Mode m=j->modes.front();
-    if(mode=="coop")m=jobs::Mode::Coop;else if(mode=="race")m=jobs::Mode::Race;else if(!mode.empty()){if(why)*why="the mode is coop or race";return false;}
-    if(!j->has(m)){if(why)*why=std::string("this job has no ")+(m==jobs::Mode::Coop?"convoy":"race")+" mode";return false;}
+    if(mode=="coop")m=jobs::Mode::Coop;else if(mode=="race")m=jobs::Mode::Race;else if(mode=="hostile")m=jobs::Mode::Hostile;
+    else if(!mode.empty()){if(why)*why="the mode is coop, race or hostile";return false;}
+    if(!j->has(m)){if(why)*why=std::string("this job has no ")+(m==jobs::Mode::Coop?"convoy":m==jobs::Mode::Race?"race":"hostile race")+" mode";return false;}
+#ifndef MUTANT_HOSTILE_DEFAULT_ON
+    if(m==jobs::Mode::Hostile&&!f.hostile){if(why)*why="hostile mode is off here (the config's hostile, the server's policy)";return false;}
+#endif
     if(auto no=jobaction::Gate::allowed(*j,f);!no.empty()){if(why)*why="not on this server: "+no;return false;}
     if(runner_&&(runner_->state()==jobs::State::Running||runner_->state()==jobs::State::Suspended))abandon("another job was loaded",0);
     cleanupTraps("another job was loaded");spawns_.clear();
@@ -91,9 +95,10 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
 #endif
     runner_=std::make_unique<jobs::Runner>(*j,self_,m);gate_=jobaction::Gate();marks_.clear();joiners_.clear();joined_.clear();countdown_=route::Countdown();
     posted_.clear();refused_.clear();left_=false;askedAt_=0;lastState_=jobs::State::Loaded;own_.clear();verdict_.clear();
+    hostileGate_=hostile::Gate();hits_.clear();shovesOut_.clear();standings_.clear();standSeen_.clear();mine_={};last_.reset();hostileOk_=f.hostile;
     order_=OrderWatch();orderTold_="-";
     if(auto e=runner_->story();e&&e->kind==jobs::StoryKind::StandardOrder)order_=OrderWatch(e->order);
-    say(j->name+" loaded ("+(m==jobs::Mode::Coop?"convoy":"race")+", "+std::to_string(j->stages.size())+(j->stages.size()==1?" stage":" stages")+")."+(j->start.anywhere?" Start it when ready.":" Go to its start."));
+    say(j->name+" loaded ("+(m==jobs::Mode::Coop?"convoy":m==jobs::Mode::Race?"race":"hostile race")+", "+std::to_string(j->stages.size())+(j->stages.size()==1?" stage":" stages")+")."+(j->start.anywhere?" Start it when ready.":" Go to its start."));
     if(auto e=runner_->story())log_.push_back("JOB story "+e->id+" ("+(e->kind==jobs::StoryKind::BossReplay?"replay "+std::to_string(e->replay):"order "+std::to_string(e->order))+")\n");
     log_.push_back("JOB loaded "+clean(j->id)+" v"+std::to_string(j->version)+" digest "+digestHex_+" tier "+jobs::tierName(jobs::tier(*j))+"\n");
     return true;
@@ -101,7 +106,7 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
 void Glue::abandon(const std::string& why,uint64_t){
     if(!runner_){return;}jobs::Out o;runner_->abandon(why,o);cleanupTraps(why.empty()?std::string("abandoned"):why);
     for(auto& n:o.notes)say(n.text,n.warning);
-    for(auto& e:o.send){queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});if(own_.size()<4096)own_.push_back({e,runner_->elapsed()});}
+    for(auto& e:o.send){mine(e);queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});if(own_.size()<4096)own_.push_back({e,runner_->elapsed()});}
 }
 std::string Glue::go(uint64_t now,bool online){
     if(!runner_)return "no job loaded";
@@ -117,6 +122,7 @@ std::string Glue::go(uint64_t now,bool online){
     log_.push_back("JOB countdown here (offline)\n");return {};
 }
 void Glue::signal(const SignalIn& n,uint64_t now){
+    if(runner_&&bc::hostileKind(n.kind)){hostileSignal(n,now);return;}
     if(!runner_||n.serial!=digest32_)return;
     if(!n.name.empty())names_[n.source]=n.name;
     switch(n.kind){
@@ -134,12 +140,13 @@ void Glue::signal(const SignalIn& n,uint64_t now){
         jobs::TeamEvent e;e.player=n.source;
         if(n.kind==bc::SignalKind::JobEvent){e.seq=bc::jobSeq(n.target);e.kind=jobs::EventKind(bc::jobField(n.target));e.arg=bc::jobArg(n.target);}
         else{e.seq=0;e.kind=bc::jobField(n.target)==3?jobs::EventKind::Finished:jobs::EventKind::Failed;e.arg=0xffff;}
+        if(jobs::racing(runner_->mode()))standing(n.source,e.kind,e.seq,now);
         ++eventsIn_;jobs::Out o;runner_->remote(e,o);pending_.push_back(std::move(o));return;}
     default:return;}
 }
 void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs::Point& here){
     for(auto& n:o.notes)say(n.text,n.warning);
-    for(auto& e:o.send){++eventsOut_;queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});if(own_.size()<4096)own_.push_back({e,runner_->elapsed()});}
+    for(auto& e:o.send){++eventsOut_;mine(e);queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});if(own_.size()<4096)own_.push_back({e,runner_->elapsed()});}
     for(auto& d:o.actions){
         if(d.story){   // the story entry's start: its own lines and gates (jobaction.h storyLine)
             const auto& e=runner_->story();if(!e)continue;
@@ -214,6 +221,7 @@ void Glue::spawnResult(const std::string& verb,const std::string& refused){
 }
 void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
     if(!runner_)return;
+    last_=s;hostileOk_=f.hostile;down_=f.down;
     for(auto& o:pending_){handle(o,f,now,s.at);}pending_.clear();
     if(auto line=countdown_.tick(now,runner_->job().name))say(*line);
     if(askedAt_&&now>askedAt_+3000){askedAt_=0;say("No answer: this server cannot start jobs together.",true);}
@@ -239,6 +247,8 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
         char b[160];std::snprintf(b,sizeof b,"JOB result %s %llu ms%s%s\n",jobs::stateName(st),(unsigned long long)runner_->result(),runner_->casesVerified()?"":", cases unverified",
                                     runner_->reason().empty()?"":(" ("+clean(runner_->reason())+")").c_str());
         log_.push_back(b);}
+    if(st!=lastState_&&st==jobs::State::Finished&&!mine_.finished){mine_.finished=true;mine_.finishedAt=now;}
+    if(st!=lastState_&&(st==jobs::State::Failed||st==jobs::State::Abandoned))mine_.out=true;
     if(st!=lastState_){log_.push_back(std::string("JOB state ")+jobs::stateName(lastState_)+" -> "+jobs::stateName(st)+"\n");lastState_=st;}
     marks_.erase(std::remove_if(marks_.begin(),marks_.end(),[&](const Mark& m){return now>=m.until;}),marks_.end());
 }
@@ -270,8 +280,9 @@ std::string Glue::telop(const jobs::Point& here,uint64_t) const {
     if(st==jobs::State::Finished)b="Finished"+(verdict_.empty()?std::string():": "+verdict_);
     else if(st==jobs::State::Failed)b="Failed: "+r.reason()+(verdict_.empty()?std::string():" ("+verdict_+")");
     else b=r.objectiveLine(here);
-    std::string c=r.mode()==jobs::Mode::Coop?"Convoy":"Race";
+    std::string c=r.mode()==jobs::Mode::Coop?"Convoy":r.mode()==jobs::Mode::Race?"Race":"Hostile race";
     if(r.mode()==jobs::Mode::Coop&&r.team())c+=" of "+std::to_string(r.convoy().active().size());
+    if(auto [p,n]=place();n>1)c+=" - place "+std::to_string(p)+" of "+std::to_string(n);
     for(auto& x:j.restrictions)if(x.rule==jobs::Rule::NoVehicles)c+=" - no vehicles";
     return a+"\n"+b+"\n"+c;
 }
@@ -280,7 +291,7 @@ std::string Glue::statusJson() const {
     if(!runner_)return o+"false,\"state\":\"idle\"}";
     const auto& r=*runner_;const auto& j=r.job();
     o+="true,\"state\":\""+std::string(jobs::stateName(r.state()))+"\",\"id\":\""+clean(j.id)+"\",\"version\":"+std::to_string(j.version)+",\"digest\":\""+digestHex_+"\"";
-    o+=",\"mode\":\""+std::string(r.mode()==jobs::Mode::Coop?"coop":"race")+"\",\"stage\":"+std::to_string(r.stage())+",\"stages\":"+std::to_string(j.stages.size());
+    o+=",\"mode\":\""+std::string(jobs::modeName(r.mode()))+"\",\"stage\":"+std::to_string(r.stage())+",\"stages\":"+std::to_string(j.stages.size());
     o+=",\"elapsed_ms\":"+std::to_string(r.elapsed())+",\"result_ms\":"+std::to_string(r.result())+",\"penalty_ms\":"+std::to_string(r.penalty());
     o+=",\"reason\":\""+clean(r.reason())+"\",\"team\":"+std::to_string(r.team())+",\"together\":"+(r.together()?"true":"false");
     o+=",\"members\":"+std::to_string(r.convoy().members().size())+",\"active\":"+std::to_string(r.convoy().active().size());
@@ -294,7 +305,66 @@ std::string Glue::statusJson() const {
         o+=",\"story\":{\"entry\":\""+clean(e->id)+"\",\"kind\":\""+(e->kind==jobs::StoryKind::BossReplay?"boss_replay":"standard_order")+"\",\"done\":"+(r.storyDone()?"true":"false");
         if(order_.id())o+=",\"order\":"+std::to_string(order_.id())+",\"order_state\":\""+(order_.seen()&&order_.last().found?orderStateName(order_.last().state):std::string("unread"))+"\",\"order_ready\":\""+clean(order_.ready())+"\",\"asked\":"+(order_.asked()?"true":"false")+",\"started\":"+(order_.started()?"true":"false");
         o+="}";}
-    o+="}";
+    {auto [p,n]=place();o+=",\"place\":"+std::to_string(p)+",\"field\":"+std::to_string(n);}
+    o+=",\"hostile\":{\"on\":"+std::string(r.mode()==jobs::Mode::Hostile&&hostileOk_?"true":"false")+",\"shoves\":"+std::to_string(shoves_)+",\"landed_out\":"+std::to_string(landedOut_)
+      +",\"hits_in\":"+std::to_string(hitsIn_)+",\"hits_landed\":"+std::to_string(hitsLanded_)+",\"hits_refused\":"+std::to_string(hitsRefused_)
+      +",\"immune_until\":"+std::to_string(hostileGate_.immuneUntil())+",\"why\":\""+clean(hostileWhy_)+"\"}}";
     return o;
 }
+// ---- Hostile mode and a race's places (hostile.h) -----------------------------------------------------------------
+void Glue::mine(const jobs::TeamEvent& e){
+    if(e.kind==jobs::EventKind::Checkpoint||e.kind==jobs::EventKind::StageDone)++mine_.score;}
+void Glue::standing(uint64_t source,jobs::EventKind k,uint16_t seq,uint64_t now){
+    if(source==self_)return;
+    if(seq&&!standSeen_.insert({source,seq}).second)return;   // a repeated event counts once
+    auto& r=standings_[source];
+    if(k==jobs::EventKind::Checkpoint||k==jobs::EventKind::StageDone)++r.score;
+    else if(k==jobs::EventKind::Finished&&!r.finished&&!r.out){r.finished=true;r.finishedAt=now;}
+    else if(k==jobs::EventKind::Failed&&!r.finished)r.out=true;}
+std::pair<unsigned,unsigned> Glue::place() const {
+    if(!runner_||!jobs::racing(runner_->mode())||!runner_->team()||standings_.empty())return {0,0};
+    return {hostile::place(mine_,standings_),hostile::field(standings_)};}
+hostile::Facts Glue::hostileFacts() const {
+    hostile::Facts f;f.optedIn=hostileOk_;
+    if(!runner_)return f;
+    const auto& r=*runner_;f.hostileRun=r.mode()==jobs::Mode::Hostile;f.running=r.state()==jobs::State::Running;f.team=r.team();
+    if(last_){
+        f.inWorld=last_->inWorld;f.down=down_||last_->vitals==jobs::Vitals::Down||last_->vitals==jobs::Vitals::Caught||last_->vitals==jobs::Vitals::Dead;
+        auto inside=[&](const jobs::Point& c,unsigned radius){const double dx=last_->at.x-c.x,dz=last_->at.z-c.z;return dx*dx+dz*dz<=double(radius)*radius;};
+        const auto& j=r.job();f.safeZone=inside(j.start.at,j.start.radius)||(j.finish&&inside(j.finish->at,j.finish->radius));}
+    return f;}
+std::string Glue::shove(const jobs::Point& here,const std::vector<hostile::Rival>& rivals,uint64_t now){
+    if(!runner_)return "no job loaded";
+    const auto& r=*runner_;
+    if(r.mode()!=jobs::Mode::Hostile)return "not a hostile race";
+    if(!hostileOk_)return "hostile mode is off here";
+    if(r.state()!=jobs::State::Running)return "the run is not under way";
+    if(shoveAt_&&now<shoveAt_+hostile::ShoveEveryMs)return "one shove every 1.5 s";
+    std::set<uint64_t> runners;for(auto& [id,st]:standings_)if(!st.out&&!st.finished)runners.insert(id);
+    auto t=hostile::target({here.x,here.y,here.z},rivals,runners);
+    if(!t)return "no rival within 3 m";
+    if(++shoveSeq_==0)shoveSeq_=1;
+    const uint32_t serial=bc::hostileSerial(r.team(),shoveSeq_);
+    queue({bc::SignalKind::HostileHit,serial,*t});shoveAt_=now;++shoves_;shovesOut_[serial]=*t;
+    if(shovesOut_.size()>64)shovesOut_.erase(shovesOut_.begin());
+    const auto nm=names_.find(*t);
+    log_.push_back("JOB hostile shove "+std::to_string(serial)+" at "+(nm!=names_.end()?clean(nm->second):std::to_string(*t))+"\n");
+    return {};}
+void Glue::hostileSignal(const SignalIn& n,uint64_t now){
+    if(!n.name.empty())names_[n.source]=n.name;
+    const std::string who=n.name.empty()?(names_.count(n.source)?names_[n.source]:"player "+std::to_string(n.source)):n.name;
+    if(n.kind==bc::SignalKind::HostileAck){
+        auto it=shovesOut_.find(n.serial);
+        if(it==shovesOut_.end()||it->second!=n.source){log_.push_back("JOB hostile answer from "+clean(who)+" ignored: no such shove\n");return;}
+        shovesOut_.erase(it);++landedOut_;say("Your shove landed on "+who+".");return;}
+    ++hitsIn_;
+    auto why=hostileGate_.accept(n.source,n.serial,hostileFacts(),now);
+    if(!why.empty()){++hitsRefused_;hostileWhy_=why;log_.push_back("JOB hostile shove from "+clean(who)+" refused: "+why+"\n");return;}
+    hits_.push_back({n.source,n.serial,who});}
+void Glue::landed(const Hit& h,float before,float after){
+    ++hitsLanded_;queue({bc::SignalKind::HostileAck,h.serial,h.source});
+    char b[160];std::snprintf(b,sizeof b,"JOB hostile shove from %s landed: stamina %.0f -> %.0f\n",clean(h.name).c_str(),double(before),double(after));log_.push_back(b);
+    say(h.name+" shoved you.",true);}
+void Glue::missed(const Hit& h,const std::string& why){
+    ++hitsRefused_;hostileWhy_=why;log_.push_back("JOB hostile shove from "+clean(h.name)+" not applied: "+clean(why)+"\n");}
 }

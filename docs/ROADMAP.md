@@ -67,9 +67,11 @@ with one stage; existing `DSR1-` strings keep working.
   and a web editor on the dashboard's map. Built, not yet verified in the game: story jobs from the built-in catalogue
   (six Boss Battle replays, standard orders the save has available) and the job board page in the game. Planned:
   story missions, premium orders, races and drills as story jobs; the launcher's tab.
-- **Phase 3, Planned: hostile mode** (PvP), opt-in per job and per server. First candidates: taking cargo another
-  runner dropped, blocking the line with structures, ambushes. No damage between players until a fair way to apply a
-  hit is researched.
+- **Phase 3: hostile mode** (PvP), opt-in per job, per server and per player. Built (in development): hostile races
+  with places and a shove that costs the shoved porter stamina, nothing else
+  ([jobs.md](reference/features/jobs.md#hostile-mode)). Planned: taking cargo another runner dropped, blocking the
+  line with structures, ambushes, the game's own tackle as the shove. No blood or cargo damage between players until a
+  fair way to apply a hit is researched.
 
 Decided (2026-11-23):
 

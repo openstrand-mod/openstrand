@@ -52,6 +52,9 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
     if(key=="job_saves")return value=="on"?"Job actions that change the save (a catcher's crater) are allowed.":"Job actions that would change a player's save are refused.";
     if(key=="job_fallback")return value=="on"?"A job may stand in a Boss Battle replay in the private room for a boss trap (the temporary fallback).":
                                   "The private-room Boss Battle fallback for boss traps is off.";
+    if(key=="hostile")return value=="on"?"Hostile mode: runners of a hostile race may shove each other (it costs stamina, never blood or cargo), when both opted in.":
+                              "Hostile mode is off: nobody can shove another player.";
+    if(key=="friendly_fire")return value=="on"?"In a hostile race, friends may shove each other too.":"In a hostile race, friends cannot shove each other.";
     if(key=="job_board")return value=="on"?"Job boards and ranks are shown.":"Job boards and ranks are hidden; runs are kept for their players.";
     if(key=="challenges")return value=="members"?"Only members publish route challenges; everyone may run them.":
                                 value=="owner"?"Only the server's owner publishes route challenges; everyone may run them.":

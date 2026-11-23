@@ -35,6 +35,7 @@ struct Facts {
     bool spawner=false;                     // the open-world spawner commands are in this build (spawners.h: catcherat, mulereinforce)
     bool cargoCommands=false;               // puppet_probe: the cargo command file's handlers run here
     bool enemyPositions=false;              // share_enemy_positions: mulegoto runs here
+    bool hostile=false;                     // a hostile race may be loaded: the config's `hostile` and, once it said, the server's
     bool inWorld=false,inEvent=false,down=false;
 };
 class Gate {

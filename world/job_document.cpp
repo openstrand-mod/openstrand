@@ -32,13 +32,13 @@ Replay replay(const Document& doc,const json::Value& in,int64_t claimed,const st
     auto track=j::decodeTrack(in.string(),job->start.at,&why);if(!track)throw Refused(403,"track refused: "+why);
     if(track->claimedMs!=uint64_t(claimed))throw Refused(403,"claimed ms differs from the track");
 #ifndef MUTANT_JOB_VERIFY
-    why=j::verify(*job,*track,mode=="race"?j::Mode::Race:j::Mode::Coop,together);
+    why=j::verify(*job,*track,mode=="hostile"?j::Mode::Hostile:mode=="race"?j::Mode::Race:j::Mode::Coop,together);
     if(!why.empty())throw Refused(403,"run refused: "+why);
 #endif
     // A suspended stretch: verify's Runner takes it only where one of the job's arena triggers fires (none without the
     // fallback) or as a story job's Boss Battle replay, within the trip's bounds (mod/jobs.h ArenaMaxMs, ArenaBackMetres).
     Replay out;out.ms=claimed;
-    j::Runner runner(*job,0,mode=="race"?j::Mode::Race:j::Mode::Coop);runner.quiet(true);runner.trustUnseen(true);
+    j::Runner runner(*job,0,mode=="hostile"?j::Mode::Hostile:mode=="race"?j::Mode::Race:j::Mode::Coop);runner.quiet(true);runner.trustUnseen(true);
     if(together)runner.hold(1000+track->points.front().ms,j::Runner::teamId(0,track->digest32));
     for(const auto& p:track->points){j::Sample s;s.ms=1000+p.ms;s.at=p.at;s.vehicle=p.vehicle;s.suspended=p.suspended;s.story=p.story;s.inWorld=!p.suspended;
         j::Out ignored;runner.feed(s,ignored);if(runner.state()==j::State::Finished){out.finishMs=int64_t(p.ms);out.penaltyMs=int64_t(runner.penalty());break;}}

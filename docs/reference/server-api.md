@@ -650,13 +650,13 @@ digest** (renaming a job keeps its board, moving a checkpoint starts a new one),
 ended) and their events and tracks. It reads a job only through the mod's own core (`mod/jobs.h`: the parser, the canonical form, the digest, the
 `DSJ1-` paste string, the `DJT1-` track and the `Runner` that replays it), so a game and the server never disagree on
 what a job says. A route challenge's `DSR1-` line publishes as a one-stage job; the challenges stay as they are. Policy:
-`jobs`, `job_actions`, `job_saves`, `job_fallback`, `job_board` ([server rules](../hosting/server-rules.md)).
+`jobs`, `job_actions`, `job_saves`, `job_fallback`, `job_board`, `hostile` ([server rules](../hosting/server-rules.md)).
 
 Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
 
 | Call | Who | What |
 |---|---|---|
-| `GET jobs?sort=new\|runs\|likes\|near&x=&z=&mode=coop\|race&search=` | anyone | the list and `policy` ([fields](#job-call-fields)) |
+| `GET jobs?sort=new\|runs\|likes\|near&x=&z=&mode=coop\|race\|hostile&search=` | anyone | the list and `policy` ([fields](#job-call-fields)) |
 | `GET job?id=&version=` | anyone (a removed job: its author, its runners, the owner) | `job`, `digest`, `paste`, `tier`, `traps` |
 | `POST job-token {"player","publish"}` | signed under keys | a **job token** ([below](#job-call-fields)) |
 | `POST job-publish {"player"?,"job"}` | job token with `publish`, or a signed call | a new job or version ([below](#job-call-fields)) |
@@ -671,7 +671,7 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
 <a id="job-call-fields"></a>Details of the calls:
 
 - **`jobs`:** each entry has id, version, digest, name, text, the author's name, modes, team, tier, traps, length, runs,
-  likes and the best three; `policy` has `jobs`, `job_actions`, `job_saves`, `job_fallback`, `job_board`.
+  likes and the best three; `policy` has `jobs`, `job_actions`, `job_saves`, `job_fallback`, `job_board`, `hostile`.
 - **`job`:** `job` is the canonical document, `paste` its `DSJ1-` string.
 - **`job-token`:** runs and likes for that player, publishing too when `publish` is true (opt-in); the notice token's
   lifetimes; never accepted for anything else. The game sends it as the header `X-Coop-Job-Token`.
@@ -685,7 +685,9 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
   the world holds 500 jobs, a new one purges the oldest removed job with its runs and boards.
 - **`job-run-start`:** `team` is the convoy id of a start together (`Runner::teamId`, 0 alone); members of one convoy
   join within 10 s and share the first one's server start; one start every 5 s a player (429); a new start ends the
-  player's open run as `abandoned`.
+  player's open run as `abandoned`. Mode `hostile` (a hostile race,
+  [jobs.md](features/jobs.md#hostile-mode)) is refused while the policy `hostile` is off and with `team` 0; it is
+  refereed and ranked as a race.
 - **`job-run-event`:** events `{"seq","kind","arg","ms"}` (kinds `started`, `checkpoint`, `stage`, `trigger`,
   `delivered`, `objective`, `breach`, `area_in`, `area_out`, `finished`, `failed`; `arg` as the convoy's JobEvent
   carries it); one call a second, the sequence rising, no `ms` ahead of the server's clock.
@@ -863,6 +865,10 @@ Shared per-player rate limit (unless noted): **1 signal per 500 ms and 20 per mi
   300 m`, shown nearby, signal rate). Never routed as like; never sent across links.
 - Race start (`111 RaceStart`, `112 RaceGo`): `RaceStart` within `300 m` of sender, max 1 per 10 s; server replies
   `RaceGo` to sender and shown nearby players within `100 m`, never across links. Client-sent `RaceGo` refused.
+- Hostile mode (`116 HostileHit`, `117 HostileAck`; [jobs.md](features/jobs.md#hostile-mode)): targeted; refused
+  while the policy `hostile` is off; both players' last job signals name one convoy and job whose JobJoin said mode 3;
+  a hit requires `<= 6 m` and, unless `friendly_fire` is on, that neither has the other among his friends; the answer
+  `<= 50 m`. Own rate: one a second, 30 a minute. Never across links.
 - BT struggle assist (`125 PullFree`, `126 PullHelped`, `127 PullOrBlood`; `128..129` unused): Targeted; `125` and `127`
   require `<= 8 m` (`RescueReachMetres`), `126` uses targeted answer reach (`50 m`); `127` allows blood fallback (`kind
   62`).

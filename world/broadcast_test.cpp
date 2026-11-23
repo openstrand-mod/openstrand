@@ -724,11 +724,51 @@ static void jobRelay(){
     s.step(300);s.raw(a.address,signalRaw(1,bc::SignalKind::JobEvent,job,bc::jobTarget(77,2,6,4),{900,0,0}));s.step(10);   // far from where she is
     CHECK(got(b)==5);
 }
+// Hostile mode (core/broadcast.h HostileHit 116, HostileAck 117): Ann shoves Bob (2 m, the same hostile convoy) only while
+// the policy `hostile` is on, at most one every HostileEveryMs; never Ed (the same convoy, 20 m away), Fay (1 m away, a
+// race of another convoy) or Cy (her friend, 2 m away) unless `friendly_fire` is on. Bob's answer reaches her.
+static void hostileRelay(){
+    bool hostile=false,friendly=false;RelayConfig cfg;cfg.hostile=[&]{return hostile;};cfg.friendlyFire=[&]{return friendly;};
+    cfg.viewer=[](uint64_t id){RelayViewer v;if(id==1)v.friends={3};return v;};
+    Sim s(cfg);
+    auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{2,0,0});auto& c=s.add(3,"Cy",{-2,0,0});auto& e=s.add(5,"Ed",{20,0,0});auto& f=s.add(6,"Fay",{0,0,1});
+    s.run(1000);CHECK(s.relay->shows(2,1)&&s.relay->shows(3,1)&&s.relay->shows(5,1)&&s.relay->shows(6,1));
+    const uint32_t job=0xabcd1234u;
+    for(auto* p:{&a,&b,&c,&e})CHECK(p->client->signal(bc::SignalKind::JobJoin,job,bc::jobTarget(77,bc::JobModeHostile,4,0),{0,0,0},p->clock(s.now)));
+    CHECK(f.client->signal(bc::SignalKind::JobJoin,job,bc::jobTarget(78,2,4,0),{0,0,1},f.clock(s.now)));
+    s.step(10);s.clear();for(auto* p:{&a,&b,&c,&e,&f})p->client->takeSignals();
+    auto got=[&](Sim::Peer& p){size_t n=0;for(auto& k:p.client->takeSignals())n+=bc::hostileKind(k.kind)?1:0;return n;};
+    auto shove=[&](uint64_t who,uint8_t seq){s.step(1100);CHECK(a.client->signal(bc::SignalKind::HostileHit,bc::hostileSerial(77,seq),who,{0,0,0},a.clock(s.now)));s.step(10);};
+    shove(2,1);CHECK(got(b)==0&&s.relay->stats().hostileRefused==1);                  // the policy is off
+    hostile=true;shove(2,2);CHECK(got(b)==1&&s.relay->stats().hostileHits==1);
+    s.raw(a.address,signalRaw(1,bc::SignalKind::HostileHit,bc::hostileSerial(77,3),2,{0,0,0}));s.step(10);CHECK(got(b)==0);   // within HostileEveryMs
+    shove(5,4);CHECK(got(e)==0);                                                       // 20 m away
+    shove(6,5);CHECK(got(f)==0);                                                       // another convoy, a race
+    shove(3,6);CHECK(got(c)==0);                                                       // her friend
+    friendly=true;shove(3,7);CHECK(got(c)==1);
+    s.step(1100);CHECK(b.client->signal(bc::SignalKind::HostileAck,bc::hostileSerial(77,2),1,{2,0,0},b.clock(s.now)));s.step(10);CHECK(got(a)==1);
+    CHECK(s.relay->stats().hostileHits==2&&s.relay->stats().hostileAcks==1);
+    bc::Signal k;k.player=1;k.kind=bc::SignalKind::HostileHit;k.serial=0x100;k.target=2;CHECK(!bc::detail::signalValid(k));   // sequence 0
+}
+// A race's rivals first (relay.cpp select): with a cap of 2, Ray is shown his two nearest; once he and the farthest of
+// six (Uma, 40 m) say one convoy of one job, Uma takes a slot from the nearest strangers; after her JobLeave she is not
+// held any more.
+static void nearConvoy(){
+    RelayConfig config;config.nearCap=2;Sim s(config);
+    auto& r=s.add(1,"Ray",{0,0,0});for(unsigned i=0;i<6;++i)s.add(100+i,"Sam",{5.+7*i,0,0});
+    s.run(1500);CHECK(s.relay->shows(1,100)&&s.relay->shows(1,101)&&!s.relay->shows(1,105));
+    auto& u=*s.peers[6];const uint32_t job=0x1234u;
+    CHECK(r.client->signal(bc::SignalKind::JobJoin,job,bc::jobTarget(91,2,4,0),{0,0,0},r.clock(s.now)));
+    CHECK(u.client->signal(bc::SignalKind::JobJoin,job,bc::jobTarget(91,2,4,0),{40,0,0},u.clock(s.now)));s.run(500);
+    CHECK(s.relay->shows(1,105)&&s.relay->shown(1)==2);
+    CHECK(u.client->signal(bc::SignalKind::JobLeave,job,bc::jobTarget(91,3,0,0),{40,0,0},u.clock(s.now)));s.run(500);
+    CHECK(!s.relay->shows(1,105)&&s.relay->shows(1,100)&&s.relay->shows(1,101));
+}
 
 int main(){
-    marks();signalsRelay();rescueRelay();scansRelay();carryRelay();raceRelay();jobRelay();spots();steers();steerBudget();
+    marks();signalsRelay();rescueRelay();scansRelay();carryRelay();raceRelay();jobRelay();hostileRelay();spots();steers();steerBudget();
     interest();teleport();shownState();senders();orderAndStamp();modesAndBuilds();batching();crowd();
-    nearCap();nearHysteresis();showChoice();hundred();
+    nearCap();nearConvoy();nearHysteresis();showChoice();hundred();
     if(failures)return 1;
     std::puts("broadcast relay tests passed");return 0;
 }

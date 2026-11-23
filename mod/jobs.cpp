@@ -10,7 +10,7 @@ namespace mod::jobs {
 namespace {
 struct Bad : std::runtime_error { using std::runtime_error::runtime_error; };
 [[noreturn]] void bad(const std::string& why){throw Bad(why);}
-const char* const ModeNames[]={"","coop","race"};
+const char* const ModeNames[]={"","coop","race","hostile"};
 const char* const WhoNames[]={"first","each","all","team"};
 const char* const OnNames[]={"warn","fail","penalty"};
 const char* const WhereNames[]={"self","team","one"};
@@ -162,6 +162,7 @@ std::optional<unsigned> catcherType(const std::string& b){
 #endif
     if(b=="catcher"){return 8u;}if(b=="octopus"){return 0u;}if(b=="quad"){return 1u;}return std::nullopt;}
 const char* tierName(Tier t){static const char* const n[]={"message","weather","enemies","boss"};return n[size_t(t)];}
+const char* modeName(Mode m){return m==Mode::Hostile?"hostile":m==Mode::Race?"race":"coop";}
 std::optional<Tier> tierOf(const std::string& s){for(unsigned i=0;i<4;++i)if(s==tierName(Tier(i)))return Tier(i);return std::nullopt;}
 const char* ruleName(Rule r){static const char* const n[]={"corridor","no_vehicles","time_limit","min_cases","no_death","no_down","no_caught","no_fast_travel"};return n[size_t(r)];}
 const char* actionName(ActionKind k){static const char* const n[]={"message","marker","rain","boss_trap","arena","catcher","alarm","mules_to","succeed","fail","stage","mule_trap"};return n[size_t(k)];}
@@ -199,9 +200,9 @@ std::optional<Job> parse(const std::string& s,std::string* why){
             if(!storyEntry(j.contentRef.catalogue,j.contentRef.entry,&w))bad("content: "+w);}
         if(v.has("pvp")&&!v.get("pvp").isNull())bad("pvp is reserved: it must be null in format 1");
         if(v.has("modes")){
-            const V& m=v.get("modes");if(!m.isArray()||m.items().empty()||m.items().size()>2)bad("modes must list coop, race or both");
-            bool c=false,r=false;for(auto& x:m.items()){int i=pick(x,"modes",ModeNames,1);if((i==1&&c)||(i==2&&r))bad("modes: each once");(i==1?c:r)=true;}
-            j.modes.clear();if(c)j.modes.push_back(Mode::Coop);if(r)j.modes.push_back(Mode::Race);}
+            const V& m=v.get("modes");if(!m.isArray()||m.items().empty()||m.items().size()>3)bad("modes must list coop, race or hostile");
+            bool seen[4]={};for(auto& x:m.items()){int i=pick(x,"modes",ModeNames,1);if(seen[i])bad("modes: each once");seen[i]=true;}
+            j.modes.clear();for(int i=1;i<=3;++i)if(seen[i])j.modes.push_back(Mode(i));}
         if(v.has("team")){const V& t=v.get("team");only(t,"team",{"min","max"});j.teamMin=whole(t,"min","team",1,TeamMax,1);j.teamMax=whole(t,"max","team",1,TeamMax,8);
             if(j.teamMax<j.teamMin)bad("team.max must be at least team.min");}
         if(!v.has("start")&&!j.story)bad("the job needs start");
@@ -635,7 +636,7 @@ Runner::Runner(Job j,uint64_t self,Mode mode):doc_(j),job_(std::move(j)),digest_
     story_=storyOf(doc_);
     // Race: no fast travel, always (the doc's rule); a line to follow: its corridor unless a rule says how.
     bool fast=false,corridor=false;for(auto& r:job_.restrictions){fast|=r.rule==Rule::NoFastTravel;corridor|=r.rule==Rule::Corridor;}
-    if(mode_==Mode::Race&&!fast)job_.restrictions.push_back({Rule::NoFastTravel,On::Fail,false,0,0,0});
+    if(racing(mode_)&&!fast)job_.restrictions.push_back({Rule::NoFastTravel,On::Fail,false,0,0,0});
     if(job_.line&&job_.line->mustFollow&&!corridor)job_.restrictions.push_back({Rule::Corridor,On::Fail,false,0,0,0});
     for(unsigned i=0;i<job_.restrictions.size();++i)if(job_.restrictions[i].team&&job_.restrictions[i].on==On::Fail)convoy_.teamBreach(i);
     if(job_.line)total_=route::length(job_.line->decoded);
@@ -907,7 +908,7 @@ bool Runner::objectiveDone(unsigned si,unsigned oi) const {
     switch(o.kind){
     case ObjectiveKind::Reach:
         for(auto& c:o.checkpoints){const unsigned i=cpIndex(c);
-            const bool ok=mode_==Mode::Race?convoy_.reached(i,self_):(o.all&&!trust_?convoy_.reachedAll(i):convoy_.reachedAny(i));
+            const bool ok=racing(mode_)?convoy_.reached(i,self_):(o.all&&!trust_?convoy_.reachedAll(i):convoy_.reachedAny(i));
             if(!ok)return false;}
         return true;
     case ObjectiveKind::Deliver:return trust_||convoy_.delivered(si,oi)>=o.cases;
@@ -940,7 +941,7 @@ void Runner::objectives(const Sample& s,Out& out){
                     const std::string name=job_.checkpoints[i].name.empty()?job_.checkpoints[i].id:job_.checkpoints[i].name;
                     out.notes.push_back({name+" reached.",false});}
                 // In order: the next one counts only once this one is done by the objective's rule.
-                const bool ok=mode_==Mode::Race?convoy_.reached(i,self_):(o.all?convoy_.reachedAll(i):convoy_.reachedAny(i));
+                const bool ok=racing(mode_)?convoy_.reached(i,self_):(o.all?convoy_.reachedAll(i):convoy_.reachedAny(i));
 #ifndef MUTANT_JOB_ORDER_IGNORED
                 if(o.order&&!ok)break;
 #endif
@@ -1059,7 +1060,7 @@ void Runner::arenaRefused(unsigned t,Out& out){
 }
 void Runner::remote(const TeamEvent& e,Out& out){
     if(e.player==self_||state_==State::Idle)return;
-    if(mode_==Mode::Race){field_.apply(e);return;}   // a race: others' progress is only shown
+    if(racing(mode_)){field_.apply(e);return;}   // a race: others' progress is only shown
     if(!convoy_.apply(e))return;
     if(state_!=State::Running&&state_!=State::Suspended)return;
     if(e.kind==EventKind::Started)out.notes.push_back({"A player joined the convoy.",false});
@@ -1090,7 +1091,7 @@ std::optional<std::pair<std::string,Point>> Runner::target() const {
         if(objectiveDone(stage_,oi)){continue;}const Objective& o=st.objectives[oi];
         switch(o.kind){
         case ObjectiveKind::Reach:for(auto& id:o.checkpoints)for(unsigned c=0;c<job_.checkpoints.size();++c)if(job_.checkpoints[c].id==id){
-                const bool ok=mode_==Mode::Race?convoy_.reached(c,self_):(o.all?convoy_.reached(c,self_):convoy_.reachedAny(c));
+                const bool ok=racing(mode_)?convoy_.reached(c,self_):(o.all?convoy_.reached(c,self_):convoy_.reachedAny(c));
                 if(!ok)return std::make_pair(job_.checkpoints[c].name.empty()?id:job_.checkpoints[c].name,job_.checkpoints[c].at);}
             break;
         case ObjectiveKind::Follow:return std::make_pair(std::string("Finish"),job_.finish?job_.finish->at:job_.line->decoded.back());

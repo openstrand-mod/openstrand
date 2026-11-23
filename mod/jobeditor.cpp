@@ -84,7 +84,7 @@ void Editor::buildRows(){
     auto& job=rows_[size_t(Page::Job)];
     job.push_back(textRow("Name","name",jobs::NameMax));
     job.push_back(textRow("Description","text",jobs::TextMax));
-    job.push_back(mkrow("Modes","mode",{num("modes",0,2,0)}));
+    job.push_back(mkrow("Modes","mode",{num("modes",0,4,0)}));
     job.push_back(mkrow("Team size","team",{num("at least",1,jobs::TeamMax,1),num("at most",1,jobs::TeamMax,8)}));
     job.push_back(mkrow("New job here","new"));
     job.push_back(mkrow("Open a saved draft","open",{num("draft",1,DraftsMax,1)}));
@@ -280,9 +280,11 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
         const std::string t=rest(w,1);const bool name=v=="name";
         if(!printable(t,name?jobs::NameMax:jobs::TextMax,!name))return result(refuse(name?"a name is 1 to 48 printable characters":"a description is at most 280 printable characters"));
         remember();(name?draft_.name:draft_.text)=t;changed();return result(done(std::string(name?"name: ":"description: ")+t));}
-    if(v=="mode"){auto m=n(1);if(!m||*m<0||*m>2)return result(refuse("mode 0 convoy, 1 race, 2 both"));
-        remember();draft_.modes=*m==0?std::vector<jobs::Mode>{jobs::Mode::Coop}:*m==1?std::vector<jobs::Mode>{jobs::Mode::Race}:std::vector<jobs::Mode>{jobs::Mode::Coop,jobs::Mode::Race};
-        changed();return result(done(*m==0?"convoy":*m==1?"race":"convoy and race"));}
+    if(v=="mode"){auto m=n(1);if(!m||*m<0||*m>4)return result(refuse("mode 0 convoy, 1 race, 2 both, 3 race and hostile, 4 all three"));
+        using M=jobs::Mode;static const std::vector<M> sets[]={{M::Coop},{M::Race},{M::Coop,M::Race},{M::Race,M::Hostile},{M::Coop,M::Race,M::Hostile}};
+        remember();draft_.modes=sets[*m];
+        static const char* const said[]={"convoy","race","convoy and race","race and hostile race","convoy, race and hostile race"};
+        changed();return result(done(said[*m]));}
     if(v=="team"){auto a=n(1),b=n(2);if(!a||!b||*a<1||*b<*a||*b>int64_t(jobs::TeamMax))return result(refuse("team: at least 1, at most 32, at most not below at least"));
         remember();draft_.teamMin=unsigned(*a);draft_.teamMax=unsigned(*b);changed();return result(done("team "+std::to_string(*a)+" to "+std::to_string(*b)));}
     if(v=="fork"){
@@ -524,7 +526,7 @@ std::string Editor::title() const {
 }
 std::string Editor::status() const {
     const auto& j=draft_;std::string s=j.name+" | ";
-    s+=j.has(jobs::Mode::Coop)&&j.has(jobs::Mode::Race)?"convoy, race":j.has(jobs::Mode::Coop)?"convoy":"race";
+    {std::string m;for(auto x:j.modes)m+=(m.empty()?"":", ")+std::string(x==jobs::Mode::Coop?"convoy":x==jobs::Mode::Race?"race":"hostile");s+=m;}
     s+=" "+std::to_string(j.teamMin)+"-"+std::to_string(j.teamMax);
     s+=" | "+std::to_string(j.checkpoints.size())+" cp, "+std::to_string(j.areas.size())+" areas, "+std::to_string(j.triggers.size())+" triggers";
     if(recording_)s+=" | recording "+metres(recorded());
@@ -553,7 +555,7 @@ std::string Editor::body(const Here& h) const {
                 if(p.name=="boss"){b+=std::string(" ")+bossName(unsigned(p.value));if(!bossUnavailable(unsigned(p.value)).empty())b+=" (not available)";}
                 else if(p.name=="when")b+=std::string(" ")+onName(unsigned(p.value));
                 else if(p.name=="on")b+=std::string(" ")+RuleOn[std::clamp<int64_t>(p.value,0,3)];
-                else if(p.name=="modes")b+=p.value==0?" convoy":p.value==1?" race":" both";
+                else if(p.name=="modes")b+=p.value==0?" convoy":p.value==1?" race":p.value==2?" both":p.value==3?" race, hostile":" all three";
                 else if(p.name=="draft")b+=p.value>=1&&size_t(p.value)<=drafts_.size()?" "+drafts_[size_t(p.value-1)]:" (none saved)";
                 b+="\n";}
             if(i==row_&&level_==3)b+="      text: "+typed_+"_\n";}

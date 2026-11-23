@@ -14,12 +14,13 @@ std::optional<Policy> policyOf(const std::string& body){
     if(p.get("jobs").isString())out.jobs=p.get("jobs").string();
     if(auto t=jobs::tierOf(p.get("job_actions").string()))out.actions=*t;else return std::nullopt;
     out.saves=p.get("job_saves").string()=="on";out.fallback=p.get("job_fallback").string()=="on";out.board=p.get("job_board").string()!="off";
+    out.hostile=p.get("hostile").isString()&&p.get("hostile").string()=="on";   // an older server says nothing: off
     return out;
 }
 void apply(const std::optional<Policy>& p,jobaction::Facts& f){
 #ifndef MUTANT_JOB_POLICY_LOCAL
     if(!p)return;
-    f.limit=p->actions;f.saves=p->saves;f.fallback=p->fallback;
+    f.limit=p->actions;f.saves=p->saves;f.fallback=p->fallback;f.hostile=f.hostile&&p->hostile;
 #else
     (void)p;(void)f;   // the mutant: the config's tier and switches stand whatever the server says
 #endif
@@ -66,7 +67,7 @@ std::string text(const Verdict& d){
 Reporter::Reporter(std::string id,unsigned version,std::string digest,std::string mode,uint32_t team)
     :id_(std::move(id)),digest_(std::move(digest)),mode_(std::move(mode)),version_(version),team_(team){}
 Reporter::Reporter(const jobs::Runner& r)
-    :Reporter(r.job().id,r.job().version,r.digest(),r.mode()==jobs::Mode::Coop?"coop":"race",
+    :Reporter(r.job().id,r.job().version,r.digest(),jobs::modeName(r.mode()),
 #ifndef MUTANT_JOB_REPORT_FREE_TOGETHER
               r.together()?r.team():0){}
 #else

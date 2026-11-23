@@ -83,7 +83,7 @@ The eight discovery RVA keys: `discovery_player_rva`, `discovery_worldnode_rva`,
 |---|---|---|---|---|
 | `jobs` | bool | false; true in test mode | The job runner | [doc](features/jobs.md#in-the-mod) |
 | `job` | string: `DSJ1-...` or `DSR1-...` (at most 120000 characters), or a file name of `jobs\` (a-z, 0-9, `_`, `-`, at most 48) | absent | A job loaded at the start | [doc](features/jobs.md#in-the-mod) |
-| `job_mode` | string `coop`, `race` | the job's first mode | The mode `job` is loaded in | [doc](features/jobs.md#in-the-mod) |
+| `job_mode` | string `coop`, `race`, `hostile` | the job's first mode | The mode `job` is loaded in | [doc](features/jobs.md#in-the-mod) |
 | `job_actions` | string `message`, `weather`, `enemies`, `boss` | `enemies`; `boss` in test mode | The highest action tier a job may use here | [doc](features/jobs.md#interfaces-as-built-the-server) |
 | `job_saves` | bool | false | Lets a job use actions that write the save | [doc](features/jobs.md#interfaces-as-built-the-server) |
 | `job_arena_fallback` | bool | false | Lets a boss trap fall back to a private-room Boss Battle replay | [doc](features/jobs.md#interfaces-as-built-the-server) |
@@ -91,8 +91,11 @@ The eight discovery RVA keys: `discovery_player_rva`, `discovery_worldnode_rva`,
 | `strandbox` | bool | false; true in test mode when `jobs` is on | Strandbox, the job editor (F7) | [doc](features/strandbox.md) |
 | `strandbox_key` | integer 0..254 | 117 (F6) with `strandbox`, else 0 | Strandbox's own key, without the debug menu; 0: off | [doc](features/strandbox.md) |
 | `job_board_key` | integer 0..254 | 0 (off) | A key of its own that shows the job board (F7's **Job board** without it) | [doc](features/jobs.md#the-job-board-as-built) |
+| `hostile` | bool | false (also in test mode) | Consent to hostile mode: hostile races may be loaded, shoves sent and taken | [doc](features/jobs.md#hostile-mode) |
+| `hostile_key` | integer 0..254 | 0 (off) | A key for the shove (`puppet.job shove` without it) | [doc](features/jobs.md#hostile-mode) |
 
-With `job_token`, the server's job policy wins over `job_actions`, `job_saves` and `job_arena_fallback`.
+With `job_token`, the server's job policy wins over `job_actions`, `job_saves` and `job_arena_fallback`, and its
+`hostile` off turns `hostile` off.
 
 ### The players' own server
 
@@ -393,7 +396,11 @@ Values and combinations:
 - `jobs requires the game provider and game_thread`
 - `job and job_mode require jobs`
 - `job must be a job string (DSJ1-...), a route challenge (DSR1-...) or a file name of jobs\ (a-z, 0-9, _, -)`
-- `job_mode must be coop or race`
+- `job_mode must be coop, race or hostile`
+- `hostile requires jobs (a hostile race is a job's run)`
+- `hostile_key must be a virtual-key code 0..254 (0: off)`
+- `hostile_key requires hostile`
+- `job_mode hostile requires hostile`
 - `job_actions must be message, weather, enemies or boss`
 - `job_token requires jobs and online_server (http://ADDRESS:PORT[/PREFIX]/auth/ds); letters and digits, at most 64`
 - `strandbox_key must be a virtual-key code 0..254 (0: off)`

@@ -153,6 +153,11 @@ struct RelayConfig {
     std::function<void(std::vector<std::string>)> online;
     // Set: asked for each STEER (MULE positions); false drops it (the server's rule `enemies` is off). Unset: taken.
     std::function<bool()> steer;
+    // Set: asked for each hostile mode signal (HostileHit, HostileAck; core/broadcast.h): true while the server's policy
+    // `hostile` is on. Unset or false: every one is refused (hostile mode is off by default everywhere).
+    std::function<bool()> hostile;
+    // Set: true while the policy `friendly_fire` is on: a shove between friends is passed too. Unset or false: refused.
+    std::function<bool()> friendlyFire;
     // Set: what the server holds for a broadcast player (asked at each of his HELLOs): his choice, his friends, his cap.
     std::function<RelayViewer(uint64_t id)> viewer;
     // Fights with visitors.
@@ -197,6 +202,7 @@ struct RelayStats {
     uint64_t steerBytesIn=0,steerBytesOut=0;             // the bytes of the STEERs taken and of the STEEREDs sent
     uint64_t races=0;    // starts together taken (RaceStart; each counted in `signals` too and answered as RaceGo SIGNALLED)
     uint64_t jobSignals=0;   // job signals taken (JobJoin, JobEvent, JobLeave; counted in `signals` too)
+    uint64_t hostileHits=0,hostileAcks=0,hostileRefused=0;   // hostile mode: shoves passed on, answers passed on, either refused
 };
 class Relay {
 public:
@@ -263,6 +269,8 @@ private:
         // The convoy he is a member of: the convoy and job his last JobJoin naming one (at the countdown) named, and the
         // group (the id of its first member near him) whose events reach him and his reach them; 0 none, JobLeave ends it.
         uint32_t jobTeam=0,jobDigest=0;uint64_t jobGroup=0;
+        uint8_t jobMode=0;                // that convoy's mode as his JobJoin said it (3: a hostile race; 0: unknown)
+        std::deque<uint64_t> hostile;     // when his hostile mode signals were taken (the last minute; their own rate)
     };
     // How much of a source a receiver at some distance is sent (squared metres).
     struct Reach {double full2=0,animation2=0;uint32_t intervalMs=0;};
@@ -334,6 +342,7 @@ private:
     void linkFight(Link&,const uint8_t*,size_t,uint64_t now);
     void mark(Player&,const ds::broadcast::Mark&,uint64_t now);
     void signal(Player&,const ds::broadcast::Signal&,uint64_t now);
+    void hostile(Player&,const ds::broadcast::Signal&,uint64_t now);
     void steer(Player&,const ds::broadcast::Steer&,size_t bytes,uint64_t now);
     void fetch(Player&,uint64_t source,uint64_t now);
     void share(Player& to,const Player& from,size_t kind);

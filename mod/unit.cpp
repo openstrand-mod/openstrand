@@ -481,6 +481,10 @@ int main() {
         {auto k=mod::parseConfig(withKeys(probe,"\"jobs\":true,\"strandbox\":true"));assert(k.strandbox&&k.strandboxKey==mod::StrandboxKey&&!k.debugMenu);}
         assert(!mod::parseConfig(withKeys(probe,"\"jobs\":true,\"strandbox\":true,\"strandbox_key\":0")).strandboxKey);
         assert(t.strandbox&&t.strandboxKey==mod::StrandboxKey&&!mod::parseConfig(withKeys(probe,"\"test_mode\":{},\"strandbox\":false")).strandbox&&!mod::parseConfig(withKeys(probe,"\"test_mode\":{},\"jobs\":false")).strandbox);
+        // Hostile mode: off by default, also with jobs and in test mode; it needs jobs, its key needs it.
+        assert(!mod::parseConfig(withKeys(probe,"\"jobs\":true")).hostile&&!t.hostile&&mod::parseConfig(withKeys(probe,"\"jobs\":true,\"hostile\":true")).hostile);
+        assert(mod::parseConfig(withKeys(probe,"\"jobs\":true,\"hostile\":true,\"hostile_key\":71")).hostileKey==71);
+        assert(refused(withKeys(probe,"\"hostile\":true"))&&refused(withKeys(probe,"\"jobs\":true,\"hostile_key\":71"))&&refused(withKeys(probe,"\"jobs\":true,\"job_mode\":\"hostile\"")));
         assert(mod::parseConfig(withKeys(probe,"\"jobs\":true,\"strandbox\":true,\"strandbox_key\":117")).strandboxKey==117);
         assert(refused(withKeys(probe,"\"strandbox\":true"))&&refused(withKeys(probe,"\"jobs\":true,\"strandbox_key\":117"))&&refused(withKeys(probe,"\"jobs\":true,\"strandbox\":true,\"strandbox_key\":300")));
         // The job board's own key (jobboard.h): 0 by default (F7 only); it needs jobs.
