@@ -9264,3 +9264,7 @@ what `catcherkeep` / `catcherfar` / `catcherfar_drop` (spawners.h) do instead.
   with the held scene as its record (no stand-in), which makes its unit and with it asks for the body data again. The
   whale's run pressed the Game Over option during the fight (the kit took the Annihilation flag for a Game Over):
   inconclusive.
+- **Live ak2 (2026-11-23).** Titan: `arenarestore` in the private room set the scene record to the held scene, listed
+  the territory (1), made its unit (free 1) and the body link came back loaded (a new body object, re-streamed), stable
+  20 s later; the drop was clean. `catcherfar` now refuses a whale or titan whose body link is not loaded (unless S 2).
+  Whale: its Game Over menu's first option restarted the battle (`Renovation+CancelMission`, then `BossBattle` again).
