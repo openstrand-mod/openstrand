@@ -69,6 +69,13 @@ std::optional<Request> parse(const std::string& text,const std::string& stamp){
     words.pop_back();
     Request r;
     if(verb=="roomexit_state"){if(!words.empty())return std::nullopt;r.state=true;return r;}
+    if(verb=="roomload"){
+        if(words.size()!=1||words[0].empty()||words[0].size()>4||words[0].find_first_not_of("0123456789")!=std::string::npos)return std::nullopt;
+        const int n=std::stoi(words[0]),type=n/100,slot=n%100;
+#ifndef MUTANT_ROOMEXIT_LOAD_SLOT
+        if((type!=1&&type!=2&&type!=4)||slot>22)return std::nullopt;   // ESaveGameType Manual/Quick/Automatic, Slot0..22
+#endif
+        r.load=n;return r;}
     if(verb!="roomexit")return std::nullopt;
     if(words.empty())return r;
     if(words.size()!=3)return std::nullopt;
@@ -84,6 +91,20 @@ std::string restoreGate(const Context& c){
     if(auto why=common(c);!why.empty())return why;
 #ifndef MUTANT_ROOMEXIT_RESTORE_WORLD
     if(!c.world||((c.ui.flags|c.ui.next)&(ui::bit(3)|ui::bit(39))))return "arenarestore needs settled open-world gameplay after roomexit";
+#endif
+    return {};
+}
+std::string loadGate(const Context& c){
+    if(auto why=common(c);!why.empty())return why;
+#ifndef MUTANT_ROOMEXIT_LOAD_ROOM
+    if(!(c.ui.flags&ui::bit(3))||!(c.ui.next&ui::bit(3))||!(c.ui.flags&ui::bit(39))||!(c.ui.next&ui::bit(39)))
+        return "PrivateRoom and StayPrivateRoom must be present now and next frame (in the world: puppet.story load)";
+#endif
+#ifndef MUTANT_ROOMEXIT_LOAD_ARENA
+    if(c.arenaListed)return "a restored or borrowed territory is still listed; a load takes a held arena dormant only (arenadrop or catcherfar_drop 0 first)";
+#endif
+#ifndef MUTANT_ROOMEXIT_LOAD_SAVING
+    if(c.saving)return "the save system is unread or busy (a save or a load is under way), or no game runs";
 #endif
     return {};
 }

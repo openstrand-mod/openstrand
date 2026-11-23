@@ -377,6 +377,10 @@ struct Runtime final:ds::Transport {
         if(!sampler)return;
         if(const uint64_t porter=anchorNow().entity;porter&&spawnMade.world(porter))
             note("SPAWN another world (a load): the MULE ids and the catcher fight made before are forgotten\n");
+        {   // A load with a territory kept or an arena held: seen once, the held set read and logged (farWorld).
+            const bool held=!farState.kept.empty()||!farState.arena.empty();
+            const auto look=held?spawnLook():mod::spawners::KeepClear::Look{};
+            mod::spawners::farWorld(*sampler,sampler->base,farState,look.loaded,look.porter,look.manager,[this](const std::string& row){note(row.c_str());});}
         if(!spawnRetry.empty()){
             auto due=std::move(spawnRetry);spawnRetry.clear();
             for(auto& [c,until]:due){
@@ -6225,6 +6229,22 @@ struct Runtime final:ds::Transport {
         if(r.state){   // read only: in the room, in the world, during a load
             if(!config.puppetProbe||cargoCommand.empty()){log("ROOMEXIT state refused: needs puppet_probe\n");return;}
             mod::roomexit::state(*sampler,sampler->base,mod::ui::read(*sampler,sampler->base,cache.available),log);return;}
+        if(r.load>=0){   // roomload: the game's own load of a save, asked from the settled room (roomexit.h loadGate)
+            try{auto c=roomExitContext(gameContext);
+                const auto save=mod::story::readSaveState(*sampler,sampler->base);
+                c.saving=!save.readable||!save.inGame||save.requests||save.pending;
+                log("ROOMLOAD preflight: "+mod::ui::describe(c.ui)+", replay "+std::to_string(c.replay)+", armed "+std::to_string(c.replayPending)+", arena listed "+std::to_string(c.arenaListed)
+                    +", save system "+storyState(save)+"; "+std::to_string(farState.kept.size())+" kept, "+std::to_string(farState.arena.size())+" held arena object(s)\n");
+                if(auto why=mod::roomexit::loadGate(c);!why.empty()){log("ROOMLOAD refused: "+why+"\n");return;}
+                if(!storyLoad)storyLoad=mod::story::nativeLoad(*sampler);   // throws when the game's code differs from the pinned image
+                const int result=storyLoad(uint8_t(r.load/100),uint8_t(r.load%100));
+                const std::string name="type "+std::to_string(r.load/100)+" slot "+std::to_string(r.load%100);
+                if(result!=2){log("ROOMLOAD refused: "+std::string(result==1?"the game does not list the save of ":"no game runs for the save of ")+name+"\n");return;}
+                replayWatch=true;
+                log("ROOMLOAD asked: the game's own load of "+name+" (the pause menu's request 0x3668f00); a loading screen follows only if the game takes it; after: "
+                    +storyState(mod::story::readSaveState(*sampler,sampler->base))+"\n");}
+            catch(const std::exception& e){log(std::string("ROOMLOAD unavailable: ")+e.what()+"\n");}
+            return;}
         try{auto c=roomExitContext(gameContext);
             std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);
             if(r.hasAt){c.hasDestination=true;c.destination=r.at;o<<"ROOMEXIT destination "<<r.at[0]<<","<<r.at[1]<<","<<r.at[2]<<" (given)\n";}
