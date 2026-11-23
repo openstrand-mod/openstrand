@@ -9879,3 +9879,74 @@ what `catcherkeep` / `catcherfar` / `catcherfar_drop` (spawners.h) do instead.
   hold keeps the scene's objects, not that resource, and may delay the actor's release past its data's unload. What
   would make it safe (not built): the boss actor released (as the catcher unit's teardown does) before the arena's data
   goes, or `actor+0xf0`'s resource held as well. `arenakeep` refuses a whale or titan arena unless `arenakeep 1`.
+
+## Vehicle body promotion
+
+Target: Steam Director's Cut build **13300582**, executable SHA-256
+`9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`.
+Static disassembly of that image, following the research branch's `research/vehicle-spawn.md` lead.
+Live evidence and remaining checks: [Debug menu](../docs/verification/tools.md#debug-menu).
+
+| RVA / member | Static evidence and use |
+|---|---|
+| `0x22f6e90`, `void(actor*)` | Complete 41-byte routine: checks live `+0x20`, calls actor virtual `+0x100`, tests AL, writes native LOD `+0x24=2`. Vehicle update calls it at `0x2f97dfa` and `0x2f98315`, with actor in RCX and EDX zero; the callee does not consume EDX. |
+| `0x2f72cc0`, actor virtual `+0x100` | Reads `actor+0x68`; when null, RCX=actor and `call 0x2f68b70` at `0x2f72ce6`, no other arguments prepared. Reads the entity again and clears entity `+0x560` bit `0x80` if present. Returns AL=1 even with no entity. **Calling the LOD wrapper before checking body creation can therefore publish LOD 2 with no body.** |
+| `0x2f68b70`, `void(actor*)` | Saves RCX as actor; no incoming RDX/R8/R9 or stack argument is consumed. Other direct caller `0x2f72f16` and tail caller `0x2fa88b3` also pass just actor in RCX. At `0x2f69005..0x2f69051`, RCX=`actor+0x10` unit, RDX=`actor+0xc`, R8=EntityResource, R9=constructed transform, call unit virtual `+0xc0`. Entity back-link at `0x2f6905a`; actor reference assigned by `0x22f8a10` at `0x2f6922a`. The existing creator completes the native activation; no separate display creator is called. |
+| `0x3e26070` / `0x3e26a48` | Bike/truck actor vtables, respectively; both `+0x100=0x2f72cc0`. Resource selector `+0x148=0x2f6c740` / `0x2f6c780`. For source 2 and ordinary variants both select the default resource route. Variant 7 is excluded from this probe. |
+| `0x3e261c0` / `0x3e26b98` | Bike/truck unit vtables; `+0xc0=0x22f71e0` (registered body creation), `+0x118=0x22f72d0` (resource factory/transform). Actor must still belong to this unit and its bounded `+0x40/+0x48` pool. |
+| `0x1dde990`, `resource*(reference*)` | Reads header `*reference`; header `+0` gives owner, header `+8` bit 59 means loaded, owner `+0x20` gives resolved data. The probe checks those reads before calling this existing resolver. No loader or resource UUID is fabricated. |
+| unit resource `+0x38` / data `+0x38` | DefaultSpecificData reference / EntityResource pointer. Body resource vtables `0x3e246b8` bike and `0x3e266b8` truck. These are class tables, not asset ids. Model/collision dependency readiness beyond this native resource chain remains unknown. |
+| `0x262a860`, `u16(sceneManager*)` | Vehicle creator at `0x2f68c19..0x2f68c2c` passes `*image+0x7be6318` and compares AX with actor `+0x1a4`, returning early on mismatch. Probe checks equality and refuses scene `0xffff`. Getter first uses the override at `*image+0x7ae90e8`, otherwise manager `+0x420` through `0x1ddda50`/`0x32ca670`. |
+| entity `+0x8a8` / `+0x898` | Must equal actor / actor `+0xb0`; check both and the typed entity vtable before finishing LOD, then read back again. |
+
+`vehiclebody.cpp` fingerprints the complete LOD wrapper, the vehicle virtual entry through its direct creator call,
+the creator entry and unit `+0xc0` call/back-link store, scene getter and reference resolver. The existing sampler
+already requires the supported image identity; actor/unit vtables and indirect slots are also checked here.
+
+The experimental sequence is: observe the request's **new**, exact-id actor within 3 m; validate live, body-less
+LOD 0/1, source 2 and unused, ordinary resource selection; validate the pending spawn record below; refuse locators,
+other state, parking controllers,
+attachments and release-pending actors; validate loaded resources and current scene; call `0x2f68b70(actor)` once;
+read a typed entity and both back-links; only then call `0x22f6e90(actor)` to finish the game's transition; read LOD,
+reference, class, links and source bits again. The wrapper now sees an existing entity and does not create a second one.
+Missing preconditions or a failed body creation cause refusal, without another attempt or a raw LOD store.
+There are no explicit save, strand, garage/list or cleanup writes in this addition. Native construction can change
+vehicle state and trigger the game's existing persistence behavior; the original online request can already be saved
+within 150 m. An allocation failure inside the game's creator, partially constructed body lifetime, streaming/LOD
+reversal and driving remain unknown.
+
+The existing debug gate additionally requires `puppet_probe`; ongoing promotion checks the independently verified
+game-thread context, healthy porter, loaded world, no ride, menu or event. The opt-in parked path uses the same
+sequence only with `puppet_probe`. Each request has at most one body attempt and one LOD finish. `VEHICLEBODY` logs
+native steps immediately and sampled LOD, entity/reference, source bits and id every second through 20 s, even when
+a body appears early. Porter changes discard requests; gate loss permanently cancels promotion while observing.
+Fake-memory tests cover guards, exact-id/new-actor selection, call order, failure without promotion, readbacks,
+cadence and deadline; each protection family has a `MUTANT_VBODY_*` mutant in the focused `vehiclebody-test` target.
+
+### Pending spawn record and refusal diagnostics
+
+Static inspection of the same hash establishes that refusing every non-null `actor+0x140` rejects the normal
+spawn path:
+
+- Actor spawn virtual `+0xb8` is `0x2f6ccc0` for bike, `0x2f6d730` for truck. Both call shared spawn
+  `0x2f6da80`, then allocate `actor+0x140` if absent: `0x2cd4c80(4)` at `0x2f6cce5` for bike,
+  `0x2cd4c80(3)` at `0x2f6d755` for truck. Neither requires an existing body.
+- The allocator zeroes a `0xc8`-byte record, sets its type byte `+0`, initializes the entity reference at `+0x20`
+  null, and sets `+0x88` bit `0x20` for type 4 (not type 3). Spawn copies the actor's numeric id to record `+0x38`,
+  request position/rotation to `+0x40..+0x7b`, and calls `0x2cb27a0(record, false, 2)`, which **sets** `+0x8c`
+  bit 2 (`0x2cb27bb..0x2cb27cd`). The direction of this boolean matters: true clears the bit.
+- Truck spawn creates component entries with counts `0x100` and 10 (`0x2f6d7a4..0x2f6d7c7`); bike creates 12,
+  or 44 for variant 8 (`0x2f6cd42..0x2f6cdab`). `0x2c4b340` adds these to record `+8`. Variant 8 also sets
+  record `+0x88` bit 3. Used count `+0xc` stays zero in this fresh path.
+- Body creation **consumes/binds** this record rather than clearing the actor pointer: `0x2f69061` reads
+  `actor+0x140`, `0x2f69086` binds it to the entity component, `0x2f6908b..0x2f690ae` assigns record `+0x20`
+  the entity reference, and `0x2f690ba..0x2f690d0` calls `0x2cb27a0(record, true, 2)` then `0x2c47b60(record, 0)`.
+
+The guard now requires a readable, aligned pending record, the bike/truck type and initial component count,
+zero used count, null entity reference, matching actor id and full transform, the exact initial `+0x88` flags,
+and pending mask `+0x8c == 4`. Other records still refuse. No record field is written by the guard; the native
+creator owns the transition. Locator `actor+0x18`, parking `+0x148`, attachments count `+0x160`, attachment id
+`+0x158` (empty `0x1fffff`) and release `+0x19e` bit 3 retain their checks. All raw fields/offsets are logged before
+validation, and a refusal lists **every active condition**, including mismatching record fields. Focused fake-memory
+tests cover the pending record with LOD 0, null entity/reference and source `0x20001000`;
+`VBODY_STATE` and `VBODY_DIAGNOSTICS` extend the existing mutant family.

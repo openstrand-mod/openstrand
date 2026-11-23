@@ -19,7 +19,7 @@ tools. For contributors. The repository contains no game files. What the mod doe
 | `providers.*`, `pose.*`, `discovery*`, `signature.h`, `game_thread.*`, `timing.h` | Reading the game: signatures, the local pose, the game-thread hook, timing |
 | `double.*`, `puppet.*`, `body.*`, `others.*`, `crowd.*`, `gear.*`, `outfit.*`, `nametag.*`, `controls.*`, `bodylod.*`, `death_pose.*` | The bodies of the partner and of other players |
 | `cargo*`, `carry_*`, `structures.*`, `received.*`, `livebuild.*`, `roads.*`, `roadshare.*`, `enemies.*`, `bts.*`, `group*.*`, `storyboss.*`, `fights.*` | The shared world: cargo, structures, roads, enemies, bosses and the group-play features |
-| `vehicle.*`, `ride.*`, `passenger.*`, `carts.*`, `othervehicles.*`, `parked.*`, `vehicleload.*` | Vehicles and floating carriers |
+| `vehicle.*`, `ride.*`, `passenger.*`, `carts.*`, `othervehicles.*`, `parked.*`, `vehiclebody.*`, `vehicleload.*` | Vehicles and floating carriers |
 | `ui.*`, `dialog.*`, `help.*`, `serverinfo.*`, `chat.*`, `quickchat.*`, `notice.*`, `hudmarkers.*`, `mapicons.*`, `marker.*`, `debugmenu.*`, `roster.*`, `spectate.*`, `photo_mode.*` | What the player sees and presses: pages, chat, notices, markers, the debug menu, watching |
 | `online.*`, `strand_notices.*`, `offer_strand.*`, `own_strand.*`, `serverworld.*`, `lostcargo.*` | The game's sign-in to the players' own server and what is built on it |
 | `commands.*`, `reload.h`, `fast_timers.h` | Per-process test commands, the test-only hot reload, the test timers |

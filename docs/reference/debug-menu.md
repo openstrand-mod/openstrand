@@ -9,6 +9,7 @@ The menu is off by default and is not intended for ordinary play.
 - [Teleports and height](#teleports-and-height)
 - [Inventory](#inventory)
 - [Debug actions (`puppet.debug`)](#debug-actions-puppetdebug)
+- [Vehicle body probe](#vehicle-body-probe)
 - [Open-world spawners](#open-world-spawners)
 - [Not yet implemented](#not-yet-implemented)
 
@@ -246,14 +247,59 @@ matching NameCode. Five seconds between requests, at most 20 tracked ground crat
 ### Vehicles
 
 `vehicles.truck` and `vehicles.bike` take X Y Z in game axes (z up); in the menu: metres ahead of the porter's facing,
-to his right, up (default 8 0 1; facing unreadable: ahead is north). They make an actor-backed online-vehicle request
-through `parked::nativeApi`: four requests per porter and world, no automatic retries; the vehicle faces the way the
-porter faces. The vehicle is looked for as the vehicle unit's new actor with an entity within 3 m of the asked spot;
-the line gives the distance, the actor's source bits and id and whether the id route names it. Otherwise a 20 s
-timeout names a new actor at the asked spot that has no entity (its LOD, source bits, id). Live, the request makes an
-actor at the asked spot but no entity, so no vehicle is drawn ([record](../verification/tools.md#debug-menu)). Unknown:
-the Use Vehicle prompt, driving, charge defaults and save and reload. Debug ids are excluded from the server's parked
-planner; there is no actor-only removal action.
+to his right, up (default 8 0 1; facing unreadable: ahead is north). They require `puppet_probe` (off by default),
+in addition to the debug execution gate. They make an actor-backed online-vehicle request through `parked::nativeApi`:
+four requests per porter and world, no automatic retries; the vehicle faces the way the porter faces.
+
+After the request makes a new actor with the exact requested id within 3 m, a bounded body probe validates the native
+call chain, unit ownership, source, pending spawn record, scene and loaded body resource. It calls the actor's body
+creator once, checks the typed entity and its back-links, then asks the native LOD transition to finish only if the
+body exists. Missing preconditions refuse without retry; loss of the execution gate cancels promotion.
+
+`VEHICLEBODY` logs before and after, then samples LOD, entity/reference, source bits and id every second through
+20 s, including after early success. The arrival log gives the distance, source bits, id and whether the id route
+names the vehicle. A 20 s timeout reports any new actor at the asked spot without an entity. The request can be saved.
+Debug ids stay outside the server's parked planner;
+there is no actor-only removal action. Unknown: mounting, driving, charge defaults and save and reload behaviour.
+Verification: [debug menu](../verification/tools.md#debug-menu).
+
+### Vehicle body probe
+
+The same sequence follows new parked-vehicle requests when `parked_vehicles` and `puppet_probe` (both off by default)
+are enabled. It submits no additional spawn request and writes no save or strand records directly. The game's own
+activation may affect persistence; use a disposable baseline. A loaded unit alone is insufficient: unresolved
+DefaultSpecificData or an unexpected EntityResource refuses. The probe makes no speculative resource-loader call.
+Design and tests: [Vehicle body promotion](features/vehicles.md#vehicle-body-promotion); native contracts:
+[game research](../../mod/game_offsets.md#vehicle-body-promotion).
+
+For a live check, enable `debug_menu`, `puppet_probe` and the validated game-thread callback with network enforcement,
+enter healthy gameplay on foot, and send one stamped `puppet.debug` command:
+
+```text
+vehicles.truck X Y Z STAMP
+```
+
+Use a clear point about 8 m ahead, with game z up. Keep the porter on foot and outside menus and events for 20 s.
+Expect `VEHICLEBODY ydebug-...` lines containing `resources ready`, `calling UNVERIFIED actor body creator
+RVA 0x2f68b70 once`, `creator returned`, `calling UNVERIFIED native LOD promotion RVA 0x22f6e90 once`, and
+`returned: LOD 2 ... typed body/back-links yes`. The literal `UNVERIFIED` remains in these diagnostic messages.
+Samples at t=0..20 s include actor, LOD, entity, raw reference, source bits and id; `unknown` means the actor or its
+fields were unreadable. A creator returning no typed, linked body must log `LOD promotion refused; no retry` and
+never call the LOD wrapper. The final line is `observation complete (20 s); no further promotion`. Delayed frames
+do not cause samples to catch up in a burst.
+
+Before resource validation, expect `preconditions: locator actor+0x18=0x0, state actor+0x140=0x<record>,
+parking actor+0x148=0x0, attachments count actor+0x160=0x0, attachment id actor+0x158=0x1fffff,
+release pending (mask 0x8) actor+0x19e=0x<raw byte>`. Release bit 3 must be clear; unrelated bits may be set.
+The game's spawn allocates the non-null state record before its body. A matching initialized record logs
+`state actor+0x140 accepted: matching unbound pending body record (state+0x8c=0x4)` before `resources ready`.
+An unsafe record, locator, parking controller, attachment or release bit produces
+`refused: vehicle body unsafe preconditions: ...`, listing every active condition with raw values and offsets.
+It must not reach the creator. Readable but unexpected records include their fields and offsets.
+
+Read actor `+0x24/+0x68/+0x198`, the entity class and `entity+0x8a8/+0x898` independently from the process. Check
+rendering, physics, interaction prompts, mounting, driving and dismounting separately. Repeat with
+`vehicles.bike X Y Z STAMP` from a fresh baseline. Neither an actor nor LOD 2 alone establishes a drivable vehicle.
 
 ### Boss Battle replays
 

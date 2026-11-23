@@ -117,7 +117,8 @@ struct Where { uint8_t kind=0; Look look; Place at; };
 // new vehicle (live gn192: the trucks and bikes it asked for stood at the asked spot, the unit's live count one higher,
 // and `copies` did not name them). flags and id are logged so the id route can be checked.
 // lod: the actor's u32 +0x24 (2: it has an entity, the actor manager's readers).
-struct UnitActor { uint64_t actor=0,entity=0; std::array<double,3> at{}; uint32_t flags=0,lod=0; std::string id; };
+struct UnitActor { uint64_t actor=0,entity=0; std::array<double,3> at{}; uint32_t flags=0,lod=0; std::string id;
+    bool readable=true;uint64_t reference=0; }; // false: LOD/flags/reference unreadable, never assume zero
 // The vehicle a request made: an actor not in the unit before the request, within ArrivalMetres of the asked spot
 // (the nearest of them), with an entity unless body is false. Live gn192/gn194: the request's actor stood at the asked
 // spot (the unit one actor more) but no entity came within 10 s and nothing was drawn there; with body false the
@@ -125,6 +126,7 @@ struct UnitActor { uint64_t actor=0,entity=0; std::array<double,3> at{}; uint32_
 constexpr double ArrivalMetres=3;
 std::optional<UnitActor> arrival(const std::vector<UnitActor>& now,const std::set<uint64_t>& before,const std::array<double,3>& asked,bool body=true);
 struct Api {
+    std::function<std::string(const Vehicle&,const UnitActor&,const std::function<void(const std::string&)>&)> promote; // experimental; Probe gates it
     std::function<std::vector<UnitActor>(uint8_t kind)> unitActors;                 // 1 bike, 2 truck
     std::function<bool(const Vehicle&)> spawn;                                        // the game's online-vehicle request
     std::function<std::map<std::string,Copy>()> copies;                              // the copies the game holds, by id
