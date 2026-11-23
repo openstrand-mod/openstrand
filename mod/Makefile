@@ -850,12 +850,12 @@ test: fast-timers-test
 # Jobs (jobs.h, jobaction.h, docs/reference/features/jobs.md): the format, the runner, the convoy's merge, the track's replay and the
 # actions' gates, game-free; one mutant for every protection.
 JOBS_SRC = jobs_test.cpp jobs.cpp jobaction.cpp jobrunner.cpp jobclient.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
-JOBS_MUTANTS = JOB_ORDER_IGNORED JOB_ONCE_TWICE JOB_POLYGON_OPEN JOB_MERGE_DOUBLE JOB_TIER_IGNORED JOB_RAW_COMMAND JOB_SUSPEND_CHECKS JOB_TRAP_ANY_BOSS JOB_CLEANUP_SKIPPED JOB_POLICY_LOCAL JOB_REPORT_UNBATCHED JOB_REPORT_TEAM_ZERO JOB_DIGEST_RUNNER JOB_CAPTION_PILE JOB_REPLAY_EXACT JOB_REPLAY_START_EXACT JOB_REPORT_FREE_TOGETHER
+JOBS_MUTANTS = JOB_ORDER_IGNORED JOB_ONCE_TWICE JOB_POLYGON_OPEN JOB_MERGE_DOUBLE JOB_TIER_IGNORED JOB_RAW_COMMAND JOB_SUSPEND_CHECKS JOB_TRAP_ANY_BOSS JOB_CLEANUP_SKIPPED JOB_POLICY_LOCAL JOB_REPORT_UNBATCHED JOB_REPORT_TEAM_ZERO JOB_DIGEST_RUNNER JOB_CAPTION_PILE JOB_REPLAY_EXACT JOB_REPLAY_START_EXACT JOB_REPORT_FREE_TOGETHER JOB_MEMBERS_ONLY JOB_ARENA_TRUST JOB_ARENA_BOUND JOB_COOP_SPAN
 build/jobs-test: $(JOBS_SRC) jobs.h jobaction.h jobrunner.h jobclient.h route.h ../world/json.h | build
 	$(CXX) $(FLAGS) $(JOBS_SRC) -o $@
 jobs-test: build/jobs-test
 	./build/jobs-test
-	python3 -B mutants.py --sources "$(JOBS_SRC)" --prefix build/mutant-jobs- $(JOBS_MUTANTS) && echo KILLED 17 jobs mutants
+	python3 -B mutants.py --sources "$(JOBS_SRC)" --prefix build/mutant-jobs- $(JOBS_MUTANTS) && echo KILLED 21 jobs mutants
 .PHONY: jobs-test
 test: jobs-test
 # Strandbox, the job editor (jobeditor.h): pages, pickers, edits checked by the job parser, the dry run's document in the

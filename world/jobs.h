@@ -19,14 +19,28 @@ Document parse(const json::Value&); // a JSON document, a DSR1 line or a DSJ1 pa
 std::string paste(const Document&); // the DSJ1 paste string
 Replay replay(const Document&,const json::Value& track,int64_t claimed,const std::string& mode,bool together); // shared Runner; throws Refused
 }
+// Entries (removed ones included; the oldest removed is purged for a new one), the live ones per author, versions, ended
+// runs, rows per board.
 constexpr size_t JobsMax=500,JobsPerAuthor=50,JobVersionsMax=20,JobRunsMax=1000,JobBoardMax=100;
 constexpr size_t JobEventsMax=4096,JobEventBatchMax=64,JobTrackMax=8192,JobActiveMax=1024;
+// What the world file keeps of jobs is bounded (jobs.cpp checks the worst case against MaxWorldFileBytes): a run's first
+// JobEventsKept events (the rest are checked, not kept), a track only for a finished run the referee took (canonical, at
+// most JobTrackBytes), the convoy's names, board rows without events, track or stamps and JobBoardRowsMax of them on all
+// boards together (the oldest row goes first), JobLikesMax likers a job, and the documents' bytes (canonical text and
+// signature of every version) JobDocumentBytesMax on the server and JobAuthorBytesMax for one author.
+constexpr size_t JobEventsKept=128,JobConvoyMax=32,JobBoardRowsMax=5000,JobLikesMax=500;
+constexpr size_t JobTrackBytes=30*1024,JobDocumentBytesMax=32u*1024*1024,JobAuthorBytesMax=2u*1024*1024;
 constexpr int64_t JobRunMaxMs=12*3600*1000,JobPublishEveryMs=60000,JobEventEveryMs=1000;
+// One run-start every JobStartEveryMs for an account; a convoy finisher's like at most once every JobRewardEveryMs for an
+// account, and once for a job version.
+constexpr int64_t JobStartEveryMs=5000,JobRewardEveryMs=600000;
 constexpr double JobRelayMetres=30;   // the referee: a relay place within this of the track's place at the same time
 class Jobs {
 public:
     struct Version {jobdoc::Document doc;int64_t when=0;std::string signature;};
-    struct Entry {std::string id,account,name;bool removed=false;int64_t runs=0;std::vector<Version> versions;std::set<std::string> likes;};
+    // removedBy: "author" (a new version shows it again) or "owner" (the server owner's removal stays; restored worlds
+    // from before the field count as the owner's).
+    struct Entry {std::string id,account,name,removedBy;bool removed=false;int64_t runs=0;std::vector<Version> versions;std::set<std::string> likes;};
     struct RelaySample {int64_t ms=0;std::array<double,3> at{};};
     struct Run {
         std::string id,job,account,name,digest,mode,outcome,verdict,reason;int64_t team=0,version=0,start=0,lastEvent=0,lastSeq=0,lastClient=0,ms=0,when=0;
@@ -42,18 +56,24 @@ public:
     void spot(uint64_t relayId,const std::array<double,3>& presenceAt,int64_t serverMs);
     json::Value listing(const Policy&,const std::string& query="",bool geometry=false) const;
     json::Value snapshot() const;
-    void restore(const json::Value&);
+    // Lenient below the top level: a damaged entry, run, board row or publish time is skipped (and counted in the answer)
+    // instead of refusing the whole world; names, convoys and events past the limits are trimmed.
+    size_t restore(const json::Value&);
     bool dirty() const {std::lock_guard<std::mutex> g(lock_);return dirty_;}
     void saved(){std::lock_guard<std::mutex> g(lock_);dirty_=false;}
 private:
     mutable std::mutex lock_;std::map<std::string,Entry> entries_;std::map<std::string,Run> runs_;
     std::map<std::string,std::vector<Run>> boards_;std::map<std::string,int64_t> published_;
+    std::map<std::string,int64_t> started_,rewarded_;   // in memory: an account's last run-start and convoy like
     uint64_t nextJob_=1,nextRun_=1;bool dirty_=false;
     Entry& entry(const std::string&);const Version& version(const Entry&,int64_t) const;
     json::Value board(const Policy&,const std::string& job,const std::string& digest,size_t shown=10) const;
     json::Value listingLocked(const Policy&,const std::string&,bool) const;
     json::Value runView(const Run&,bool privateData=false) const;
     void prune(int64_t now);
+    void purge(const std::string& job);                 // a removed entry gone with its runs and boards
+    size_t documentBytes(const std::string& account) const;   // every version's text and signature ("" all authors)
+    void boardRows();                                   // JobBoardRowsMax on all boards: the oldest rows go
 };
 bool jobCall(const std::string&);
 }

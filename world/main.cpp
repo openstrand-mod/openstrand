@@ -216,7 +216,8 @@ int loadWorld(world::World& w,bool mustExist){
         if(mustExist){std::cerr<<"cannot read "<<dataPath<<"\n";return 1;}
         w.setServerId(w.serverId());return 0;}   // a new world: its id is saved with the first write
     std::stringstream text;text<<f.rdbuf();
-    try{auto doc=json::parseFile(text.str(),world::MaxWorldFileBytes);w.restore(doc);challenges.restore(doc.get("challenges"));jobs.restore(doc.get("jobs"));}
+    try{auto doc=json::parseFile(text.str(),world::MaxWorldFileBytes);w.restore(doc);challenges.restore(doc.get("challenges"));
+        if(const auto skipped=jobs.restore(doc.get("jobs")))std::cerr<<"jobs: "<<skipped<<" damaged items of "<<dataPath<<" skipped\n";}
     catch(const std::exception& e){std::cerr<<"cannot read "<<dataPath<<": "<<e.what()<<" (left untouched; move it away to start a new world)\n";return 1;}
     return 0;
 }
