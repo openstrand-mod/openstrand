@@ -11,6 +11,7 @@ records, see [docs/verification/launcher-proxy.md](../verification/launcher-prox
 - [Shared world (two-player lobby)](#shared-world-two-player-lobby)
 - [Group play on an OpenStrand server](#group-play-on-an-openstrand-server)
 - [Challenges tab](#challenges-tab)
+- [Jobs tab](#jobs-tab)
 - [Diagnostics, session logs and firewall check](#diagnostics-session-logs-and-firewall-check)
 - [Setup integration](#setup-integration)
 - [Steam launch, launcher ticket and data layout](#steam-launch-launcher-ticket-and-data-layout)
@@ -248,6 +249,26 @@ Headless test flags (all require `--dev-direct`; exit `0` on success, `3` on ref
 - Launcher does not show a live group roster, has no Leave button (close the game), does not check the host's firewall
   for `coop-world.exe`, does not auto-refresh **Server owner**, and exposes kick/ban only via the server API or SSH
   ([rented-server.md](../hosting/rented-server.md)).
+
+## Jobs tab
+
+`launcher/jobs.h` and `jobs.cpp` implement the server calls, policy checks and next-launch queue; `main.cpp` binds
+them to the **Jobs** tab. The launcher uses the shared `mod/jobs.*` reader to validate imported `DSJ1-` strings and
+server documents. Import does not publish. Player instructions: [Jobs](../players/jobs.md#launcher-jobs-tab).
+
+The tab lists community jobs from the current group server, fetches a selected version and checks its id, version
+and digest. It copies paste strings and sends like/unlike requests. Queuing checks the job's modes and the server's
+`job_actions`, `job_saves`, `job_fallback` and `hostile` rules. `job_board=off` hides results and ranks; the list
+remains available.
+
+`launcher.ini` stores `queued_job`, `queued_job_server` and `queued_job_mode`. At launch `jobs::configKeys` checks
+the server identity and current rules again, then writes the job and mode to the mod config. A queued hostile job
+sets `hostile` for that launch. Playing a queued job requests a run-only token unless publishing is separately
+enabled; it does not enable Strandbox publishing.
+
+`jobs::launched` clears the queue only after a successful group launch. Failed, solo and two-player launches keep
+it. The mod loads `job` once at startup; loading it does not start a run. Live evidence:
+[Launcher verification](../verification/launcher-proxy.md#jobs-tab).
 
 ## Challenges tab
 

@@ -44,6 +44,7 @@ and paths are given from the repository root.
 - [Route challenges](#route-challenges)
 - [Go to another player](#go-to-another-player)
 - [Watching another player](#watching-another-player)
+- [Jobs and Strandbox](#jobs-and-strandbox)
 
 ## Architecture
 
@@ -283,6 +284,7 @@ running and the out-of-view teleport above (not run live yet).
 ## Story bosses together
 
 Document: [../reference/features/story-bosses.md](../reference/features/story-bosses.md).
+Latest live evidence: [co-op Boss Battle replay regression](../VERIFICATION.md#story-bosses-in-group-play).
 
 **Status in the former heading:** Built without a game, 2026-11-21.
 
@@ -424,6 +426,7 @@ more real players must look at:
 ## Fights with visitors
 
 Document: [../reference/features/fights.md](../reference/features/fights.md).
+Latest live evidence: [convoy fight visits and their ending](../VERIFICATION.md#fights-with-visitors).
 
 **Status in the former heading:** Live once, 2026-11-17.
 
@@ -505,3 +508,11 @@ third-person component resource and the DS porter parameter block is empty. The 
 and the roster shows the map marker (`game_offsets.md`, "Where this leaves the watch": what is missing). Unknown: whether a plain camera
 is ever on the stack in play, that the copied camera is moved by nothing but the mod, and how streaming
 and the audio listener follow a camera away from the porter.
+
+## Jobs and Strandbox
+
+Feature references: [Jobs](../reference/features/jobs.md), [Strandbox](../reference/features/strandbox.md).
+Live records: [jobs, story jobs, the in-game board and convoy traps](../VERIFICATION.md#jobs),
+[hostile actions, job rules and scores](../VERIFICATION.md#hostile-mode),
+[Strandbox's editor loop](../VERIFICATION.md#strandbox), and
+[far catcher fights](../VERIFICATION.md#open-world-spawners).

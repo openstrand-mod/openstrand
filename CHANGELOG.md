@@ -13,8 +13,15 @@ in the real game.
   a `.dsjob.json` file or the server's store; the server referees finished runs (verified or track-only) and keeps
   boards; convoy finishers share the board place and a like. New server rules `jobs`, `job_actions`, `job_saves` and
   `job_fallback` (both off in every preset) and `job_board` ([players](docs/players/jobs.md),
-  [hosts](docs/hosting/server-rules.md#jobs)). The job board page in the game and the launcher's jobs tab are not
-  built.
+  [hosts](docs/hosting/server-rules.md#jobs)). The in-game job board lists community and story jobs, with load,
+  start, board and like actions. Story jobs include standard orders and six Boss Battle replays.
+- **Launcher Jobs tab (Experimental):** browse community jobs, filter by mode, like or unlike, copy or import
+  `DSJ1-` strings, and queue a job for the next group launch. The launcher checks the server's rules before launch;
+  the mod loads the queued job once ([Jobs](docs/players/jobs.md#launcher-jobs-tab)).
+- **Hostile mode (Experimental):** opt-in races with a stamina shove and battery drain, a job's own allowed actions,
+  and per-run scores in the result and on the job board. Both actions take 40 % of the gauge's maximum, leave at
+  least 20 %, and share a cooldown and victim immunity. Cargo knock-off is Planned
+  ([hostile races](docs/players/jobs.md#hostile-races)).
 - **Strandbox (Experimental):** the in-game job editor (**F6**; **F7** in test mode): record a line, place the start,
   checkpoints and areas, add traps, messages and timefall, set rules, dry run, save, copy and publish
   ([Strandbox](docs/players/strandbox.md)). New launcher setting **Publish jobs from Strandbox on group servers
@@ -22,12 +29,14 @@ in the real game.
 - **Traps in the open world (Experimental):** a job's catcher boss traps (any catcher, octopus, quad; inside a loaded
   BT area) and MULE traps (1 to 8 MULEs), cleaned up when their stage or run ends. Whale, titan, BT, Higgs and Cliff
   traps are Planned. In a convoy a trap reaches every member within 300 m: MULEs in each member's game, the catcher
-  fight shared through fights with visitors (In development).
+  fight shared through fights with visitors. When a visit ends without a clear, the mod sends the shown fight
+  back and removes its new cleared area.
 - **Story bosses together (Experimental):** the six Boss Battle bosses (two BT catchers, the whale, the titan, Higgs,
   Cliff) fought by players in the same fight with one shared life (`group_bosses`, `group_boss_higgs`,
-  `group_boss_cliff`, off by default). Boss Battle replays together and a story BT boss on demand: In development.
+  `group_boss_cliff`, off by default). Automatic replay starts for other players (`group_replays`) and a story BT
+  boss on demand (`group_boss_replays`) remain In development.
 - **Debug menu, F7 (Experimental):** in test mode or with `debug_menu`: teleports, rain, catchers, MULEs, blood,
-  stamina, battery, material crates. Spawning a truck or trike: drawn with the game's prompts; driving not checked.
+  stamina, battery, material crates, and drivable trucks and trikes.
 - **Group play, Experimental:** handing cargo to another player (**H**), watching another player, Photo Mode with
   other players shown, MULEs in the same place in every game.
 - **Group play, In development:** loading cargo onto another player's vehicle, quick chat (hold **X**), proximity voice

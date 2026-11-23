@@ -21,15 +21,15 @@ a job, see [Strandbox](strandbox.md); the job format and the server's referee ar
 ## What a job is
 
 A job is one piece of play that anyone can start at will: a start zone, checkpoints to reach, optionally a line to
-follow, rules, and triggers that show a message, bring timefall or spring a trap. The mod runs it; it is not one of
-the game's orders.
+follow, rules, and triggers that show a message, bring timefall or spring a trap. The mod runs community jobs and
+starts the game's own content for story jobs.
 
 - **Community jobs** are made by players in [Strandbox](strandbox.md) and published to a server. **Story jobs**
-  (pieces of the game itself, such as a Boss Battle replay) are Planned.
+  start a standard order available in your save or one of six Boss Battle replays from the built-in catalogue.
 - A job is shared as a file (`<name>.dsjob.json`) or as a paste string (`DSJ1-...`). A route challenge string
   (`DSR1-...`) loads as a job with one stage ([Route challenges](route-challenges.md)).
 - A job is played alone, as a **convoy** (players completing it together) or as a **race** (players against each
-  other). Hostile mode (PvP) is Planned.
+  other). Jobs that list hostile mode also allow an opt-in [hostile race](#hostile-races).
 
 ## Turning jobs on
 
@@ -45,7 +45,7 @@ The job runner is off by default. It is on when one of these applies:
 
 | To | You need |
 |---|---|
-| Run a job from a `DSJ1-` string or a file, alone, as a convoy or as a race | Either of the above |
+| Run a job from a `DSJ1-` string or a file, alone, as a convoy or as a race | Any of the above |
 | Open Strandbox | **F6**, with publishing enabled; also **F7** in test mode |
 | Report a queued job's run to the server | The queue's run-only token |
 | Publish from Strandbox | The publishing setting |
@@ -68,6 +68,13 @@ Browsing and queuing do not turn on **Publish jobs from Strandbox on group serve
 
 ## Loading a job
 
+- **In-game job board:** with jobs on, use **F7** → **Job board** when the debug menu is enabled, or your configured
+  `job_board_key` (off by default). **Left**/**Right** switches between **Community** and **Story**;
+  **PgUp**/**PgDn** filters the mode. Select a row with **Enter**, then load as a convoy or race or start the loaded
+  job. Community rows also offer the board and likes. Community jobs need a connection and a job token;
+  **Story** lists the built-in catalogue and explains unavailable entries.
+  A standard order must be available in your save. A Boss Battle story job requests the private room and starts the
+  replay there; it can also start when you are already in the room.
 - **In Strandbox** ([Opening Strandbox](strandbox.md#opening-strandbox)): on the Job page, **Open a DSJ1 string from
   the clipboard** or **Open a server job (type its id)**. Then on the Dry run page choose **Dry run: run the draft alone now**. A dry run
   is always alone and is never reported to the server ([Dry run](strandbox.md#dry-run)).
@@ -80,8 +87,8 @@ Browsing and queuing do not turn on **Publish jobs from Strandbox on group serve
   three best times, where the server's `dashboard` rule lets players see it. A job's id is shown to its author on
   Strandbox's Job page after publishing.
 
-The job board page in the game (**P**) and a jobs tab in the launcher are not built
-([ROADMAP.md](../ROADMAP.md#jobs-and-strandbox)).
+The [launcher's Jobs tab](#launcher-jobs-tab) queues a community job before launch. The in-game job board loads
+community and story jobs while the game runs.
 
 When a job is loaded, the info log says `NAME loaded (convoy, 1 stage). Go to its start.`, the start is a HUD marker,
 and the caption gives the distance to it.
@@ -162,8 +169,8 @@ place ([Traps in a convoy](#traps-in-a-convoy)).
 - A catcher fight that ends without a game over counts as beaten (`Catcher beaten.`).
 - When the stage the trap fired in or the run ends, the mod ends a trap's catcher fight, takes out the cleared area it
   leaves (so your save keeps none) and releases the trap's MULEs.
-- BT traps and boss traps with a whale, the titan, Higgs or Cliff are Planned: the game cannot start them outside their
-  story fights in this build.
+- BT traps and boss traps with a whale, the titan, Higgs or Cliff are Planned: the job runner refuses these kinds.
+  Separate [boss research](../verification/offsets.md#boss-and-room-research) does not make them available as job traps.
 - The server limits traps by its `job_actions` rule: boss traps need `boss` (presets Friends and Solo), MULE traps
   `enemies` (every preset). A job above the server's limit is refused when published and when a run starts
   ([server rules](../hosting/server-rules.md#jobs)).
@@ -181,7 +188,9 @@ place ([Traps in a convoy](#traps-in-a-convoy)).
   fights (`--fight-visitors`) ([Fights with visitors](../reference/features/fights.md#fights-with-visitors)). Without
   them the fight is only in the game of the member who set it off.
 - When the trap's stage or the run ends, each game cleans up its own part: its MULEs released, the fight it owns or
-  shows as a visitor ended, and the cleared area it leaves taken out.
+  shows as a visitor ended, and the cleared area it leaves taken out. If a visit ends without the owner's clear,
+  the mod sends the shown fight back at the next opportunity with the porter in play and removes its new cleared
+  area. It leaves the player's own fight alone.
 
 ## Results and the board
 
@@ -204,22 +213,23 @@ run and answers with a verdict, shown in the info log and the caption:
 
 ## Hostile races
 
-Hostile mode is In development. Enable `hostile` (off by default) only when you want contact with rivals. The server
-must also enable its `hostile` rule, and the job must list the `hostile` mode. Load it in that mode and start together.
+Hostile mode is Experimental. Queuing a job in **hostile** mode in the launcher's **Jobs** tab enables `hostile`
+(off by default) for that group launch. The server must also enable its `hostile` rule, and the job must list that
+mode. Start the job together. For a job loaded by command instead, enable `hostile` in the mod config.
 
 A shove reaches a shown rival within 3 m and takes 40 % of maximum stamina, leaving at least 20 %. A job can also
 allow battery drain: the same reach, drain and floor, applied to battery charge. Neither action touches blood or
 cargo. Use the configured shove key (`hostile_key`, off by default), or the stamped `puppet.job shove` and
 `puppet.job battery` commands. Battery drain requires a job published on this server.
 
-Both actions share one cooldown and ten seconds of victim immunity. Contact is refused at the job's start and finish,
+Both actions share a 1.5 s cooldown and 10 s of victim immunity. Contact is refused at the job's start and finish,
 while loading or in a game event, when down or caught, and outside the running hostile race. A job that sets its own
 hostile rules chooses which of the two actions it allows and never allows them between friends, even if the server
 allows friendly fire.
 
 The result and job board show hits landed/taken, time and observed boss damage share. The attacker counts a hit only
 when the victim confirms it. Boss share is "unknown" when no readable boss damage was observed. These scores describe
-this run; each new job starts them at zero.
+this run; each new job starts them at zero. Cargo knock-off is Planned and is not built.
 
 ## Limits
 
