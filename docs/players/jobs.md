@@ -1,0 +1,191 @@
+# Jobs
+
+How to play a job: turning jobs on, loading a job, convoys and races, the countdown, checkpoints, rules, traps and
+results. For players and testers. Jobs are Experimental ([STATUS.md](../../STATUS.md#orders-races-and-jobs)). To make
+a job, see [Strandbox](strandbox.md); the job format and the server's referee are described in
+[Jobs (reference)](../reference/features/jobs.md).
+
+- [What a job is](#what-a-job-is)
+- [Turning jobs on](#turning-jobs-on)
+- [Loading a job](#loading-a-job)
+- [Convoy and race](#convoy-and-race)
+- [The start and the countdown](#the-start-and-the-countdown)
+- [While a job runs](#while-a-job-runs)
+- [Rules](#rules)
+- [Traps](#traps)
+  - [Traps in a convoy](#traps-in-a-convoy)
+- [Results and the board](#results-and-the-board)
+- [Limits](#limits)
+
+## What a job is
+
+A job is one piece of play that anyone can start at will: a start zone, checkpoints to reach, optionally a line to
+follow, rules, and triggers that show a message, bring timefall or spring a trap. The mod runs it; it is not one of
+the game's orders.
+
+- **Community jobs** are made by players in [Strandbox](strandbox.md) and published to a server. **Story jobs**
+  (pieces of the game itself, such as a Boss Battle replay) are Planned.
+- A job is shared as a file (`<name>.dsjob.json`) or as a paste string (`DSJ1-...`). A route challenge string
+  (`DSR1-...`) loads as a job with one stage ([Route challenges](route-challenges.md)).
+- A job is played alone, as a **convoy** (players completing it together) or as a **race** (players against each
+  other). Hostile mode (PvP) is Planned.
+
+## Turning jobs on
+
+The job runner is off by default. It is on when either of these applies:
+
+- **Test mode:** the server's rules turn test mode on (group play), or **Settings**, **Test mode (alpha)** is on (solo
+  and two-player games). Test mode also turns on the debug menu (**F7**) and Strandbox.
+- **Publish jobs from Strandbox on group servers (opt-in):** a launcher setting, off by default. When it is on, the
+  launcher asks the group server for a **job token** before the game starts and turns on jobs and Strandbox, with
+  Strandbox's own key (**F6**). If the server refuses or does not support jobs, the launcher stops the start with a
+  message. Turn the setting off to join such a server.
+
+| To | You need |
+|---|---|
+| Run a job from a `DSJ1-` string or a file, alone, as a convoy or as a race | Either of the above |
+| Open Strandbox | **F6**, with either of the above; also **F7** in test mode |
+| Open a server's job by its id, publish, like, have runs refereed and put on the board | The publishing setting (the job token) |
+
+## Loading a job
+
+- **In Strandbox** ([Opening Strandbox](strandbox.md#opening-strandbox)): on the Job page, **Open a DSJ1 string from
+  the clipboard** or **Open a server job (type its id)**. Then on the Dry run page choose **Dry run: run the draft alone now**. A dry run
+  is always alone and is never reported to the server ([Dry run](strandbox.md#dry-run)).
+- **The `puppet.job` command file:** a run as a convoy or a race, and a run the server referees, are started through
+  the mod's command file `puppet.job` in `%LOCALAPPDATA%\DeathStrandingCoop\redirect-data\mod\`: `fetch ID [coop|race]`
+  (a job published on this server), `load NAME [coop|race]` (a file `jobs\NAME.dsjob.json`, or a `DSJ1-` or `DSR1-`
+  string), `go` (the countdown), `abandon`, `unload`. Each line ends with the game's run stamp
+  ([command files](../reference/debug-menu.md#inventory)).
+- **Finding jobs:** the server's live dashboard lists its jobs with author, modes, length, tier, runs, likes and the
+  three best times, where the server's `dashboard` rule lets players see it. A job's id is shown to its author on
+  Strandbox's Job page after publishing.
+
+The job board page in the game (**P**) and a jobs tab in the launcher are not built
+([ROADMAP.md](../ROADMAP.md#jobs-and-strandbox)).
+
+When a job is loaded, the info log says `NAME loaded (convoy, 1 stage). Go to its start.`, the start is a HUD marker,
+and the caption gives the distance to it.
+
+## Convoy and race
+
+| | Convoy | Race |
+|---|---|---|
+| Players | One team, between the job's minimum and maximum team size (1 to 32) | Each runner on his own |
+| Checkpoints and stages | Shared: a checkpoint counts for the team when one member reaches it (or, if the job says so, all) | Each runner's own |
+| Triggers | Fired once for the team, by the first member who sets them off | Each runner's own |
+| Fast travel | As the job's rules say | Always fails the run |
+| Result | Every member still in finishes with the team's time | Each runner's own time, ranked |
+
+- In a convoy, a member who breaks a rule set for each runner drops out with the reason and the others go on; a rule
+  set for the team fails everyone.
+- Convoy members keep their merged progress anywhere on the server: the relay passes the convoy's events to every
+  member, not only to the players near.
+
+## The start and the countdown
+
+1. Go to the start zone (a circle of 2 to 50 m). If the job asks for cases, carry at least that many.
+2. A job with a countdown (every job made in Strandbox) starts on `go`, given by a player in the start zone. On a
+   server, the start is sent to every player near who is shown that player; each game that has the same job loaded
+   counts down 5 s. A convoy starts only when its minimum team size is in the start zone. Alone or offline, the
+   countdown runs in your game only.
+3. At the end of the countdown the clock starts. A player who is not in the start zone then is told
+   `Not at the start of NAME when it started: go back and start it again.`
+4. A job without a countdown starts when you leave the start zone.
+
+If the server does not answer within 3 s, the info log says `No answer: this server cannot start jobs together.`
+
+## While a job runs
+
+- **Caption:** the job's name, stage, clock and time limit, and the next place, on the caption line the keys page
+  (**F1**) uses. It appears while no other caption (the debug menu, Strandbox, chat, **F1**, the player list) is up.
+- **HUD markers:** the next checkpoint and the finish. They are not saved with the game.
+- **Info log:** `NAME reached.` for each checkpoint, `Stage 2/3.`, warnings, and the job's own messages.
+- **Checkpoints:** in a job made in Strandbox, every checkpoint in the order placed, then the finish.
+- **The line:** when the job's line must be followed, it has a corridor (2 to 100 m wide, measured flat). Leaving it
+  shows `Leaving the line's corridor: 5 s. Corridor: 12 m away.`; returning shows `Back in the corridor.` Outside it
+  past the grace (0 to 60 s), the run fails.
+- **Stopping:** `abandon`, loading another job, or leaving the server ends the run as abandoned.
+
+## Rules
+
+A job's author sets each rule to warn, fail or penalty:
+
+| Rule | Checked from |
+|---|---|
+| No vehicles | Riding a vehicle, or riding along on someone else's; speed on foot |
+| Time limit | The job's clock (1 s to 12 h) |
+| At least N cases | The cases you carry (1 to 40) |
+| No death, never down, not caught by BTs | Your porter's state |
+| No fast travel | Teleports and fast travel |
+
+- **Warn:** the info log says `Rule broken (no_vehicles): ...` and the result lists it.
+- **Penalty:** the given seconds are added to your time (`Penalty 30 s: ...`).
+- **Fail:** the run ends with the reason (`NAME failed: ...`).
+
+A value the mod cannot read never fails a run; the result says so (for example, cases unverified). Rules the mod
+cannot check (vehicle kind, cargo damage, weight, use of structures, equipment, time of day) are not offered.
+
+## Traps
+
+A trap is a trigger that brings enemies when a runner sets it off: by entering or leaving an area, reaching a
+checkpoint, after a number of seconds, or when the runner is down or caught. Traps use the game's own open-world
+spawning. In a convoy a trap fires once, for the member who sets it off, and reaches every member within 300 m of its
+place ([Traps in a convoy](#traps-in-a-convoy)).
+
+| Trap | What happens | Where it works |
+|---|---|---|
+| Catcher boss trap (any catcher, octopus or quad) | A BT catcher fight starts at the trap's place | Only inside a BT area loaded in your game |
+| MULE trap (1 to 8 MULEs) | New MULEs come through the game's reinforcement request | Near a MULE patrol path loaded in your game |
+
+- A trap that cannot start says why in the info log (`The trap did not start: ... NAME goes on.`) and the run goes on.
+  A catcher that is not fighting within 30 s is reported as `The trap's catcher never came.`
+- A catcher fight that ends without a game over counts as beaten (`Catcher beaten.`).
+- When the stage the trap fired in or the run ends, the mod ends a trap's catcher fight, takes out the cleared area it
+  leaves (so your save keeps none) and releases the trap's MULEs.
+- BT traps and boss traps with a whale, the titan, Higgs or Cliff are Planned: the game cannot start them outside their
+  story fights in this build.
+- The server limits traps by its `job_actions` rule: boss traps need `boss` (presets Friends and Solo), MULE traps
+  `enemies` (every preset). A job above the server's limit is refused when published and when a run starts
+  ([server rules](../hosting/server-rules.md#jobs)).
+
+### Traps in a convoy
+
+| Trap | The member who set it off | The other members within 300 m of the trap |
+|---|---|---|
+| MULE trap | MULEs at the trap's place | The same number of MULEs at the same place, in their own games |
+| Catcher boss trap | The catcher fight, which he owns | Join his fight as visitors: one fight, one catcher's life, damage from everyone |
+
+- A member farther than 300 m from the trap's place when it fires does not get it.
+- Joining the fight needs fights with visitors: **host** on the game of the member who sets the trap off, **join** on
+  the others (`host_fights`, `join_fights`; off by default, not set by the launcher yet), and a server that runs
+  fights (`--fight-visitors`) ([Fights with visitors](../reference/features/fights.md#fights-with-visitors)). Without
+  them the fight is only in the game of the member who set it off.
+- When the trap's stage or the run ends, each game cleans up its own part: its MULEs released, the fight it owns or
+  shows as a visitor ended, and the cleared area it leaves taken out.
+
+## Results and the board
+
+At the end the info log says `NAME finished in 4:12.5.`, with any penalties, or why it failed. A run is reported to
+the server when the game has a job token and the job was published on that server. The server referees a finished
+run and answers with a verdict, shown in the info log and the caption:
+
+| Verdict | Meaning |
+|---|---|
+| Verified | The server replayed your track, it fits the server's clock, and your places on the relay match the track |
+| Track-only | The track and the clock passed, but the server had no relay places for you (a server without player keys, or you were not on the relay) |
+| Refused | The run broke a check; the reason is given and the run is never on the board |
+
+- **The board:** each player's best time per job, ten rows shown. Renaming a job keeps its board; moving a checkpoint
+  or changing a rule starts a new one.
+- **Races:** a race started together ranks by the server's own finish time from the common start, penalties added. On
+  a server with the Public preset, race boards show only verified runs; on Friends servers, every run.
+- **Convoys:** every member who finishes gets the board place and one like, saved in the game's like history.
+- The server's `job_board` rule can hide boards and ranks.
+
+## Limits
+
+- Story jobs, hostile mode, the job board page in the game and the launcher's jobs tab are Planned.
+- Jobs are not carried over an OpenStrand link; a job string or file can be loaded anywhere.
+- One open run per player on a server.
+- A modified game that reports plausible places to the relay is not detected.

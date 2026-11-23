@@ -65,6 +65,8 @@ int main(){
         auto text=launcher::config(s);auto parsed=mod::parseConfig(text);
         check(parsed.jobs==optin&&parsed.strandbox==optin&&parsed.jobToken==(optin?credential:""),"jobs, Strandbox and token reach the real mod parser");
         check((text.find("\"job_token\"")!=std::string::npos)==optin,"no job token key without opt-in");
+        check((text.find("\"strandbox_key\":"+std::to_string(mod::StrandboxKey))!=std::string::npos)==optin&&parsed.strandboxKey==(optin?mod::StrandboxKey:0u)&&!parsed.debugMenu,
+              "the opt-in writes Strandbox's own key (no debug menu needed)");
         check(launcher::redact(text).find(credential)==std::string::npos,"diagnostics hide the job token");
         // Defence at config generation too: a stale credential must never enable publishing after opting out.
         s.publishJobs=false;s.jobToken=credential;

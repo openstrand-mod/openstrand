@@ -10,7 +10,13 @@ in group play with `jobs` and the real coop-world relay.
 - Dee runs a race alone with the private-room fallback on: entering the trap's area posts `privateroom 1`, the room
   (made-up flags) brings `replaycode 289`, the boss beaten and back, the job finishes; a titan boss trap is refused
   "needs the open-world spawner"; a MULE trap is posted as `mulereinforce` and cleaned up (`mulerelease 0 KEY`, its own MULEs) when its stage ends; a job above `job_actions` is refused at load.
-- The mutant build fake-job-signals.so (nothing of the job reaches the relay) must fail: the convoy never starts together.
+- Traps in a convoy: Ann (host_fights), Bob (join_fights) and Cee (no fights) start a convoy; Ann sets off a catcher
+  boss trap and a MULE trap. Ann's game posts `catcherat` and `mulereinforce`; Bob's and Cee's post their own
+  `mulereinforce` at the same place and no `catcherat`. Ann's catcher fight (made up here, as the game would start it)
+  is offered and Bob joins it as a visitor. When the stage ends, Ann's game ends her fight and releases her MULEs, Bob's
+  ends the copy he shows and releases his MULEs, Cee's releases his MULEs and ends no fight (he shows none).
+- The mutant builds fake-job-signals.so (nothing of the job reaches the relay) must fail the convoy (it never starts
+  together), fake-job-visit-ungated.so (a convoy member's boss trap cleanup without a shown fight) the traps.
 
   python3 test_jobs_world.py WORLD                     the test, then its mutant build
   python3 test_jobs_world.py WORLD LIBRARY PROPERTY    one property against another build
@@ -78,8 +84,8 @@ def walk(games,paths,speed):
         run(games,0.02)
         if travelled>=longest:return
 
-def server(root,port,relay):
-    s=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY,'--data',str(root/'world.json')],
+def server(root,port,relay,extra=()):
+    s=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY,'--data',str(root/'world.json'),*extra],
                        stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=dict(os.environ,XDG_STATE_HOME=str(root/'state-world')))
     oracle('listening' in s.stdout.readline(),'coop-world did not start');return s
 def stop(s):
@@ -207,6 +213,50 @@ def arena(library,world_):
             if before is None:os.environ.pop('XDG_STATE_HOME',None)
             else:os.environ['XDG_STATE_HOME']=before
 
+def convoyTraps(library,world_):
+    global world;world=world_
+    with tempfile.TemporaryDirectory() as folder:
+        root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM);srv=server(root,port,relay,('--fight-visitors','4'))
+        games=[];before=os.environ.get('XDG_STATE_HOME')
+        try:
+            trap=[{'id':'t2','when':{'enter':'a1'},'do':[{'boss_trap':{'boss':'octopus','at':[40,5,0]}},{'mule_trap':{'count':2,'at':[45,5,3]}}]}]
+            text=job('Trap convoy',extra_triggers=trap,team_min=3,stages=[{'id':'s1','objectives':[{'reach':['c1']}]},{'id':'s2','objectives':[{'reach':['c2','c3']}]}])
+            for name,at,player,extra in [('Ann',(0,0,5),1,{'host_fights':True}),('Bob',(2,0,5),2,{'join_fights':True}),('Cee',(1,2,5),3,{})]:
+                os.environ['XDG_STATE_HOME']=str(root/('state-'+name))
+                g=Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'jobs':True,'job_actions':'boss',**extra});games.append(g)
+                g.lib.mod_test_set_area.argtypes=[c.c_uint];g.lib.mod_test_set_area(200)   # one map, as live
+                put(g,'traps',text);command(g,'load traps coop')
+            a,b,cc=games
+            oracle(run(games,10,lambda:all(jobs(g.status())['state']=='ready' for g in games)),('not ready',[jobs(g.status()) for g in games]))
+            run(games,2.5);command(a,'go')
+            oracle(run(games,10,lambda:all(jobs(g.status())['state']=='running' for g in games)),('never started together',[jobs(g.status()) for g in games]))
+            # Ann into the trap's area (Bob and Cee stay at the start, 40 m away): the convoy's trap in every game.
+            walk([a],[[(0,0,5),(38,0,5)]],8)
+            oracle(run(games,4,lambda:all(any(re.search(r'mulereinforce 2 45 3 5 \d+$',p) for p in jobs(g.status())['posted']) for g in games)),
+                   ('the MULE trap not made in every game',[jobs(g.status())['posted'] for g in games]))
+            oracle(any(p.endswith('catcherat 40 0 5 0') for p in jobs(a.status())['posted']),('Ann\'s catcher fight not asked',jobs(a.status())['posted']))
+            oracle(not any('catcherat ' in p for g in (b,cc) for p in jobs(g.status())['posted']),('a second catcher fight',[jobs(g.status())['posted'] for g in (b,cc)]))
+            oracle('JOB trap boss_trap (from the convoy)' in b.log() and 'JOB trap boss_trap (from the convoy)' in cc.log(),('the boss trap not heard of',b.log()[-600:]))
+            # Ann's game starts the catcher fight (as catcherat does in the game): offered, Bob joins as a visitor.
+            a.lib.mod_test_bts_start(1)
+            oracle(run(games,12,lambda:b.status()['fights']['joined'] and b.status()['fake_bts']['active']),('Bob did not join Ann\'s fight',b.status()['fights'],a.status()['fights']))
+            oracle(cc.status()['fights']['role']=='none' and not cc.status()['fake_bts']['active'],('Cee shows a fight',cc.status()['fights']))
+            # Ann to the end: the stage (and the run) ends, every game cleans up its part.
+            mark=[len(g.log()) for g in games]
+            walk([a],[[(38,0,5),(61,0,5)]],8)
+            oracle(run(games,4,lambda:all(jobs(g.status())['state']=='finished' for g in games)),('not finished',[jobs(g.status()) for g in games]))
+            run(games,1)
+            la,lb,lc=(g.log()[m:] for g,m in zip(games,mark))
+            oracle('JOB posted puppet.cargo catcherat_end 101' in la and 'JOB posted puppet.cargo mulerelease 0' in la,('Ann\'s cleanup',la[-800:]))
+            oracle('JOB posted puppet.cargo catcherat_end 101' in lb and 'JOB posted puppet.cargo mulerelease 0' in lb,('Bob\'s cleanup (his copy, his MULEs)',lb[-800:]))
+            oracle('JOB posted puppet.cargo mulerelease 0' in lc and 'JOB posted puppet.cargo catcherat_end' not in lc and 'JOB not posted: puppet.cargo catcherat_end 101' in lc,
+                   ('Cee ended a fight he does not show, or kept his MULEs',lc[-800:]))
+        finally:
+            for g in games:g.close()
+            stop(srv)
+            if before is None:os.environ.pop('XDG_STATE_HOME',None)
+            else:os.environ['XDG_STATE_HOME']=before
+
 def serverRound(library,world_):
     """The server's jobs (jobclient.h) through the real coop-world: Ann publishes a job file with her job token (publish),
     Ann and Bob fetch it by its id and run it as a convoy started together: each game reports the run (the convoy id as
@@ -253,8 +303,9 @@ def serverRound(library,world_):
             sa,sb=jobs(a.status()),jobs(b.status())
             oracle(sa['state']=='finished' and 'place 1' in sa['verdict'] and 'like' in sa['verdict'],('Ann\'s verdict',sa))
             oracle('track-only' in sb['verdict'] or 'verified' in sb['verdict'],('Bob\'s verdict',sb))
-            telop=c.create_string_buffer(512);a.lib.mod_test_telop(telop,512)
-            oracle(b'place 1' in telop.value,('the verdict in the caption',telop.value))
+            telop=c.create_string_buffer(512)
+            def caption():a.lib.mod_test_telop(telop,512);return b'place 1' in telop.value
+            oracle(run(games,3,caption),('the verdict in the caption',telop.value))   # the caption shows at most once a second
             command(a,'board');oracle(run(games,4,lambda:'JOB board 1: ' in a.log()),('no board',a.log()[-600:]))
             status,board=call('GET','job-board?id=%s&digest=%s'%(ident,sa['digest']))
             oracle(status==200 and board['board'] and board['board'][0]['mode']=='coop',('the server\'s board',board))
@@ -271,7 +322,7 @@ def serverRound(library,world_):
             if before is None:os.environ.pop('XDG_STATE_HOME',None)
             else:os.environ['XDG_STATE_HOME']=before
 
-PROPERTIES=dict(convoy=convoy,all=allConvoy,arena=arena,server=serverRound)
+PROPERTIES=dict(convoy=convoy,all=allConvoy,arena=arena,traps=convoyTraps,server=serverRound)
 world=None
 if __name__=='__main__':
     w=str(Path(sys.argv[1]).resolve())
@@ -282,4 +333,7 @@ if __name__=='__main__':
         r=subprocess.run([sys.executable,'-B',__file__,w,str(ROOT/'build/fake-job-signals.so'),'convoy'],capture_output=True,text=True,timeout=300)
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-job-signals.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-job-signals.so')
-        print('Jobs in the fake world through coop-world: a convoy started together merges its checkpoints and finishes; a member out by a rule is not waited for; the trap fallback posts its two lines; a boss trap and a job above the tier are refused')
+        r=subprocess.run([sys.executable,'-B',__file__,w,str(ROOT/'build/fake-job-visit-ungated.so'),'traps'],capture_output=True,text=True,timeout=300)
+        assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-job-visit-ungated.so',r.returncode,r.stderr[-800:])
+        print('KILLED fake-job-visit-ungated.so')
+        print('Jobs in the fake world through coop-world: a convoy started together merges its checkpoints and finishes; a member out by a rule is not waited for; the trap fallback posts its two lines; a convoy\'s traps reach every member and are cleaned up in each game; a boss trap and a job above the tier are refused')

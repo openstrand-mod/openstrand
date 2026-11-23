@@ -564,8 +564,48 @@ static void caption(){
     CHECK(!t.show(W::Job)&&t.show(W::Editor)&&!t.hide(W::Job)&&t.owner()==W::Editor);
     CHECK(t.hide(W::Editor)&&!t.show(W::Job)&&t.hide(W::Job)&&t.owner()==W::None);
 }
+// Traps in a convoy (jobrunner.h "Traps in a convoy"): two glues passing their signals as the relay would. Ann sets off
+// a catcher boss trap and a MULE trap near the start, where Bob waits: her game posts both; his posts its own MULEs at the
+// same place (once) and no second catcher fight, only a cleanup for the copy he shows as a visitor. A MULE trap 500 m
+// from Bob is not made in his game. When the stage ends both clean up their part.
+static void convoyTraps(){
+    using namespace mod::jobaction;using mod::jobrunner::Glue;namespace bc=ds::broadcast;
+    std::string text=replaceOnce(replaceOnce(example(),"\"countdown\":false","\"countdown\":true"),"{\"message\":\"Something is coming.\"}",
+        "{\"boss_trap\":{\"boss\":\"octopus\",\"at\":[150,10,0]}},{\"mule_trap\":{\"count\":2,\"at\":[160,10,0]}}");
+    text=replaceOnce(text,"\"triggers\":[","\"triggers\":[{\"id\":\"t9\",\"when\":{\"checkpoint\":\"c1\"},\"do\":[{\"mule_trap\":{\"count\":1,\"at\":[500,10,0]}}]},");
+    Facts f;f.limit=Tier::Boss;f.cargoCommands=true;f.inWorld=true;f.spawner=true;
+    Glue a(1),b(2);std::string why;CHECK(a.load(text,"coop",f,&why)&&b.load(text,"coop",f,&why));
+    std::vector<mod::jobrunner::Post> pa,pb;uint64_t ms=1000;
+    auto relay=[&](Glue& from,uint64_t id,Glue& to){
+        for(auto& x:from.signals()){
+            if(x.kind==bc::SignalKind::RaceStart){for(Glue* g:{&from,&to})g->signal({id,"",bc::SignalKind::RaceGo,x.serial,x.target},ms);}
+            else to.signal({id,"",x.kind,x.serial,x.target},ms);}
+        from.sent(from.signals().size());};
+    auto sample=[&](double x){Sample s;s.ms=ms;s.at={x,10,0};s.flagsKnown=true;s.vitals=Vitals::Ok;s.cases=3;return s;};
+    auto tick=[&](double ax,double bx){ms+=100;a.tick(sample(ax),f,ms);b.tick(sample(bx),f,ms);
+        for(auto& p:a.takePosts()){pa.push_back(p);}
+        for(auto& p:b.takePosts()){pb.push_back(p);}
+        relay(a,1,b);relay(b,2,a);};
+    auto count=[](const std::vector<mod::jobrunner::Post>& v,const std::string& x,bool visit=false){size_t n=0;for(auto& p:v)if(p.text.rfind(x,0)==0&&p.visit==visit)++n;return n;};
+    for(int i=0;i<30;++i){tick(0,0);}
+    CHECK(a.go(ms,true).empty());
+    for(int i=0;i<60;++i){tick(0,0);}
+    CHECK(a.runner()->state()==State::Running&&b.runner()->state()==State::Running&&a.runner()->team()==b.runner()->team());
+    for(double x=0;x<=140;x+=0.6){tick(x,0);}   // Ann: c1 (t9, far from Bob), then a1 (t1)
+    for(int i=0;i<5;++i){tick(140,0);}
+    CHECK(count(pa,"catcherat 150 0 10 0")==1&&count(pa,"mulereinforce 2 160 0 10")==1&&count(pa,"mulereinforce 1 500 0 10")==1);
+    CHECK(count(pb,"mulereinforce 2 160 0 10")==1);    // Bob's own MULEs at the trap's place
+    CHECK(count(pb,"catcherat")==0);                   // no second catcher fight: Ann's, joined as a visitor
+    CHECK(count(pb,"mulereinforce 1 ")==0);            // 500 m from Bob: not made in his game
+    CHECK(a.trapsOpen()==3&&b.trapsOpen()==2);
+    for(double x=140;x<=201;x+=0.6){tick(x,0);}   // Ann reaches the Pass: the stage ends for both
+    for(int i=0;i<5;++i){tick(201,0);}
+    CHECK(a.runner()->stage()==1&&b.runner()->stage()==1);
+    CHECK(count(pa,"catcherat_end 101")==1&&count(pa,"mulerelease 0")==2&&a.trapsOpen()==0);
+    CHECK(count(pb,"catcherat_end 101",true)==1&&count(pb,"catcherat_end 101")==0&&count(pb,"mulerelease 0")==1&&b.trapsOpen()==0);
+}
 int main(){
-    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();server();liveDigest();caption();liveReplay();freeReplay();
+    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();convoyTraps();server();liveDigest();caption();liveReplay();freeReplay();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
     std::puts("jobs tests passed");return 0;
 }

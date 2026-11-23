@@ -1,0 +1,207 @@
+# Strandbox
+
+How to make a job in the game with Strandbox, the in-game job editor: opening it, recording a line, placing points,
+areas, traps and triggers, setting rules, the dry run, and saving, copying and publishing. For players and testers.
+Strandbox is Experimental ([STATUS.md](../../STATUS.md#orders-races-and-jobs)). Playing jobs: [Jobs](jobs.md).
+Engineering details: [Strandbox (reference)](../reference/features/strandbox.md).
+
+- [Requirements](#requirements)
+- [Opening Strandbox](#opening-strandbox)
+- [Keys](#keys)
+- [Pages](#pages)
+- [Recording a line](#recording-a-line)
+- [Points and areas](#points-and-areas)
+- [Traps and triggers](#traps-and-triggers)
+- [Rules](#rules)
+- [Dry run](#dry-run)
+- [Save, copy and publish](#save-copy-and-publish)
+- [Limits](#limits)
+
+## Requirements
+
+- **Strandbox:** either of these:
+  - the launcher setting **Publish jobs from Strandbox on group servers (opt-in)** (below), which turns on jobs and
+    Strandbox with its own key, **F6**;
+  - test mode, which turns on the job runner, Strandbox and the debug menu (**F7**). In group play the server's rules
+    decide whether test mode is on; in solo and two-player games it is **Settings**, **Test mode (alpha)**.
+- **Publishing and opening a server's jobs:** the launcher setting **Publish jobs from Strandbox on group servers
+  (opt-in)**, off by default (**Settings**). With it on, the launcher asks the group server for a job token before the
+  game starts; the token lets your game publish jobs, open published jobs by id and report runs. The launcher never
+  shows or saves the token. If the server refuses, the launcher does not start the game and says why. Turning the
+  setting off removes the token from the next start ([details](../reference/launcher.md#job-publishing-opt-in)).
+- What a server lets you publish depends on its rules `jobs` and `job_actions`
+  ([server rules](../hosting/server-rules.md#jobs)).
+
+## Opening Strandbox
+
+**With F6** (whenever Strandbox is on; the debug menu is not needed):
+
+1. In the world, press **F6**. Strandbox opens the last draft, or a new draft with its start where your porter stands.
+2. **F6** shows and hides Strandbox. The Job page opens other drafts, `DSJ1-` strings and server jobs.
+
+**From the debug menu** (test mode):
+
+1. In the world, press **F7** (or both controller sticks) to open the debug menu.
+2. Choose **Strandbox (job editor)**, then one of:
+   - **New job here (opens Strandbox)**: a new draft with its start where your porter stands.
+   - **Open the last draft**.
+   - **Open a DSJ1 string from the clipboard**.
+3. While a draft is open, **F7** shows and hides Strandbox instead of the debug menu. **Close Strandbox** on the Job
+   page gives **F7** back to the debug menu.
+
+Strandbox hides itself during a game event, while you type in chat, while you watch another player and during a dry
+run.
+
+## Keys
+
+| Key | Action |
+|---|---|
+| **Up** / **Down** (D-pad) | Select a page or a row |
+| **Enter** (A) | Open a page, choose a row, run it |
+| **Esc** (B) | Back one level |
+| **Left** / **Right** | Change the selected number by one step |
+| **PgUp** / **PgDn** | Change the selected number by ten steps |
+| Typing | Enter the text of a text row (name, description, message, a job's id) |
+| **K** | Start or stop recording the draft's line |
+| **F6** | Show or hide Strandbox |
+
+Strandbox shows the page, eight rows at a time, then what the page holds, a summary of the draft (modes, team,
+counts, line length, the action tier it needs), up to two problems and the last three edits. While a draft is open,
+its places (start, finish, checkpoints, areas, traps; the nearest 16) are HUD markers.
+
+## Pages
+
+| Page | Rows |
+|---|---|
+| Job | Name, description, modes, team size, new job here, open a saved draft, open a server job by id, open a `DSJ1-` string from the clipboard, make it my own copy (fork), undo, close |
+| Line | Start recording, stop recording, undo the last 50 m, clear the line, corridor width, must follow, grace, finish radius |
+| Points | Set the start here, drop a checkpoint here, move checkpoint N here, earlier, later, delete |
+| Areas | Circle here, delete area N |
+| Traps | Boss trap here or at a checkpoint, MULE trap here or at a checkpoint, delete trigger N |
+| Triggers | Message, timefall (rain), delete trigger N |
+| Rules | One row per rule |
+| Dry run | Dry run, go to the start (test mode), stop the dry run |
+| Share | Save draft, publish to this server, copy the `DSJ1-` string |
+
+- **Name:** 1 to 48 characters. **Description:** up to 280.
+- **Modes:** 0 convoy, 1 race, 2 both. A new draft is a convoy.
+- **Team size:** at least 1 to 32, at most 1 to 32 (a new draft: 1 to 8).
+- **Undo** takes back the last change; Strandbox keeps the last 32.
+
+## Recording a line
+
+1. Open a draft.
+2. Press **K** (or choose **Start recording (walk or drive)** on the Line page). Recording continues an existing
+   line.
+3. Walk, drive or ride the route.
+4. Press **K** again (or **Stop recording**).
+
+With a line, the job's start and finish are the line's first and last points; the start can be set elsewhere on the
+Points page. **Undo the last 50 m** cuts the end of the line; **Clear the line** removes it.
+
+| Setting | Range | Default |
+|---|---|---|
+| Corridor width | 2 to 100 m | 10 m |
+| Must follow the line | 1 yes, 0 a guide only (shown, not checked) | 1 |
+| Grace outside the corridor | 0 to 60 s | 5 s |
+| Finish radius | 2 to 50 m | 10 m |
+
+## Points and areas
+
+- **Set the start here:** the start zone where your porter stands, radius 2 to 50 m.
+- **Drop a checkpoint here:** a checkpoint named "CP 1", "CP 2", ... with a radius of 2 to 50 m. Runners reach the
+  checkpoints in the order placed, then follow the line to the finish.
+- **Move checkpoint N here**, **Move checkpoint N earlier**, **Move checkpoint N later**, **Delete checkpoint N:**
+  0 means the nearest checkpoint.
+- **Circle here:** an area where your porter stands, radius 2 to 500 m. Areas set off traps and triggers.
+- **Delete area N:** 0 means the nearest area.
+
+A job made in Strandbox has one stage: every checkpoint in order, then the line. A job opened from elsewhere with
+other stages keeps them, and new checkpoints are not added to its stages.
+
+## Traps and triggers
+
+Each trap and trigger fires once, for the first runner who sets it off. Choose when it fires:
+
+| When | Number to choose |
+|---|---|
+| Enter area | The area's number (0: the last placed) |
+| Leave area | The area's number (0: the last placed) |
+| Reach checkpoint | The checkpoint's number (0: the last placed) |
+| After seconds | Seconds from the start |
+| Porter down | None |
+| Caught by BTs | None |
+
+**Traps** (page Traps), placed where your porter stands or at a chosen checkpoint:
+
+- **Boss trap:** 0 catcher (any), 1 octopus, 2 quad. The game starts the fight only inside a loaded BT area.
+- **MULE trap:** 1 to 8 MULEs (default 2).
+- **BT trap** and **Whale, titan, Higgs or Cliff boss trap** are listed and not available: they need an open-world
+  spawner the game does not offer in this build.
+
+**Triggers** (page Triggers):
+
+- **Message:** a line of 1 to 120 characters shown to every member of a convoy.
+- **Timefall (rain):** 10 to 600 s of timefall, for every member of a convoy.
+
+Triggers and traps are numbered `t1`, `t2`, ...; **Delete trigger N** removes one (0: the last). What happens when a
+trap fires is described in [Jobs](jobs.md#traps).
+
+## Rules
+
+Each rule row has an **on** number: 0 off, 1 warn, 2 fail (default), 3 penalty, and the penalty's seconds (1 to
+3600, default 30).
+
+| Rule | Value |
+|---|---|
+| No vehicles | |
+| Time limit (seconds) | 1 to 43200 s (default 600) |
+| At least N cases | 1 to 40 |
+| No death | |
+| Never down | |
+| Not caught by BTs | |
+| No fast travel | |
+
+Rules the mod cannot check are listed and greyed with the reason: vehicle kind, cargo damage, weight, no structures,
+equipment, night or timefall only. A race always adds no fast travel; a line that must be followed always adds its
+corridor.
+
+## Dry run
+
+The dry run tests the draft alone before you publish it.
+
+1. On the Dry run page choose **Dry run: run the draft alone now**. In test mode, **Go to the start (test mode)**
+   teleports your porter to the start.
+2. At the start, the dry run starts itself with a 5 s countdown in your game only.
+3. It runs as a real run, traps and triggers included, as one runner in the draft's first mode.
+4. When it ends, the result is in the info log and Strandbox comes back after 3 s. **Stop the dry run** ends it at once
+   and cleans up its traps.
+
+The draft cannot be changed during a dry run; it can be saved, copied and published. A dry run is never reported to
+the server. A dry run is refused while another job's run is under way.
+
+## Save, copy and publish
+
+Strandbox checks the draft after every change, as the server will. While the draft has a problem (for example
+`! trigger t1: area a1 does not exist`, or `nothing to do yet` for a job with no checkpoint and no line), save, copy,
+publish and the dry run are refused.
+
+| Row | Result |
+|---|---|
+| Save draft | `jobs\draft-NAME.dsjob.json` in `%LOCALAPPDATA%\DeathStrandingCoop\redirect-data\mod\` |
+| Copy the DSJ1 string | The `DSJ1-...` string on the clipboard and in `jobs\draft-NAME.dsj1.txt` |
+| Publish to this server | The job on the server, with the job token; the draft is also saved |
+
+- `NAME` is the job's name in lower case, with dashes for spaces and other characters.
+- **Open a saved draft** on the Job page opens a saved file by its number.
+- **Publishing:** the server gives the job an id, shown on the Job page. Publishing it again makes a new version of the
+  same job. A server allows one publish a minute per player and refuses a job whose traps or triggers are above its
+  `job_actions` rule. Under `jobs` `nobody`, nothing can be published there.
+- **Someone else's job:** open it by id or string, choose **Make it my own copy (fork)**, then publish it as your own
+  job.
+
+## Limits
+
+- Not in Strandbox: polygon areas and height bands, renaming checkpoints, more than one action per trigger, triggers
+  that fire more than once or for each runner, more than one stage, story jobs.
+- A server keeps at most 50 jobs per player, 500 jobs in all, and 20 versions of a job.

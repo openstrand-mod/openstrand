@@ -636,11 +636,15 @@ Config parseConfig(const std::string& s) {
     if(!c.jobToken.empty()&&(!c.jobs||c.onlineServer.empty()||!serverApiBase(c.onlineServer)||c.jobToken.size()>64||c.jobToken.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")!=std::string::npos))
         throw std::runtime_error("job_token requires jobs and online_server (http://ADDRESS:PORT[/PREFIX]/auth/ds); letters and digits, at most 64");
     // Strandbox, the job editor (jobeditor.h): on in test mode unless the config says otherwise; it needs the runner (the
-    // dry run). strandbox_key: a key of its own that shows it (a virtual-key code; 0, the default: F7's Strandbox only).
+    // dry run). strandbox_key: a key of its own that shows it, without the debug menu (a virtual-key code; F6 by default
+    // when strandbox is on, 0: F7's Strandbox only).
 #ifndef MUTANT_CONFIG_STRANDBOX_DEFAULT_ON
     c.strandbox=boolean("strandbox",c.testMode.on&&c.jobs);
 #else
     c.strandbox=boolean("strandbox",true);
+#endif
+#ifndef MUTANT_CONFIG_STRANDBOX_KEY_DEFAULT
+    c.strandboxKey=c.strandbox?StrandboxKey:0;
 #endif
     if(values.count("strandbox_key")){auto k=number("strandbox_key");if(k>0xfe)throw std::runtime_error("strandbox_key must be a virtual-key code 0..254 (0: off)");c.strandboxKey=unsigned(k);}
     if(c.strandbox&&!c.jobs)throw std::runtime_error("strandbox requires jobs (its dry run is the job runner)");

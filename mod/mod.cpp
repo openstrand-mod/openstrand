@@ -3293,6 +3293,11 @@ struct Runtime final:ds::Transport {
     // The runner's action lines to the command path.
     void jobPostLines(uint64_t now){
         for(auto& p:jobGlue->takePosts()){
+            // A convoy member's boss trap (jobrunner.h "Traps in a convoy"): its cleanup ends the copy this game shows as a
+            // visitor, never a fight of its own.
+#ifndef MOD_MUTANT_JOB_VISIT_UNGATED
+            if(p.visit&&!fightVisiting()){note(("JOB not posted: "+p.file+" "+p.text+" (this game shows no convoy member's fight)\n").c_str());continue;}
+#endif
             auto line=mod::commands::line(p.text,mod::runStamp());
             note((commandInbox.post(p.file,line,now)?"JOB posted "+p.file+" "+p.text+"\n":"JOB not posted (the inbox is full or the line bad): "+p.file+" "+p.text+"\n").c_str());}}
     void tickJobs(uint64_t now){
@@ -3414,7 +3419,7 @@ struct Runtime final:ds::Transport {
 #else
         editorKeys.take=[]{return true;};editorKeys.give=[]{};editorKeys.presses=[]{return std::vector<mod::chat::Press>{};};
 #endif
-        note(("STRANDBOX on: F7 -> Strandbox"+std::string(config.strandboxKey?", or its key":"")+(config.jobToken.empty()?"; publishing needs the job token":"")+"\n").c_str());}
+        note(("STRANDBOX on: "+std::string(mod::debugmenu::enabled(config)?"F7 -> Strandbox":"no debug menu")+(config.strandboxKey?", its key "+std::to_string(config.strandboxKey):std::string())+(config.jobToken.empty()?"; publishing needs the job token":"")+"\n").c_str());}
     std::vector<std::string> strandboxDrafts(){
         std::vector<std::string> v;if(modFolder.empty())return v;std::error_code ec;
         for(auto& e:std::filesystem::directory_iterator(modFolder/"jobs",ec)){const auto n=e.path().filename().string();const std::string tail=".dsjob.json";
@@ -3527,8 +3532,14 @@ struct Runtime final:ds::Transport {
     void tickStrandbox(uint64_t now){
         if(!editor)return;
         const auto here=editorHere();
-        // Its own key: shown <-> hidden, or the last draft (a new one when there is none).
-        if(config.strandboxKey&&editorEdge.pressed(modKey(config.strandboxKey),now)){
+        // Its own key (F6 by default): shown <-> hidden, or the last draft (a new one when there is none). It needs no
+        // debug menu: a player with Strandbox but neither test mode nor debug_menu opens it with this key alone.
+#ifndef MOD_MUTANT_STRANDBOX_KEY_MENU
+        const bool keyOn=config.strandboxKey!=0;
+#else
+        const bool keyOn=config.strandboxKey!=0&&mod::debugmenu::enabled(config);   // the mutant: the key only beside the debug menu
+#endif
+        if(keyOn&&editorEdge.pressed(modKey(config.strandboxKey),now)){
             if(!strandboxToggle())strandboxEdit(editor->draft().name.empty()?"new":"open last",now);}
         if(editor->shown()&&(!inWorldNow()||(chatBox&&chatBox->typing())||spectating()))editor->hide();   // a game event or another caption: hidden
         if(editor->recording())editor->sample(here,now);
