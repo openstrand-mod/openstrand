@@ -853,7 +853,7 @@ trigger, stages beyond the managed one, the arena fallback and the story catalog
 
 ## Story jobs as built
 
-Phase 2, part 1 (branch `feat/storyjobs`): story jobs in the format (`mod/jobs.h`, shared with the server), their start
+Phase 2, part 1: story jobs in the format (`mod/jobs.h`, shared with the server), their start
 and end in the runner, the order watch and the start lines in the glue (`mod/jobrunner.h`, `mod/jobaction.h`), the
 catalogue as a data file (`mod/storyjobs.inc`).
 
