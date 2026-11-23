@@ -565,10 +565,17 @@ Runner::Runner(Job j,uint64_t self,Mode mode):doc_(j),job_(std::move(j)),digest_
         for(auto& s:job_.stages)for(auto& o:s.objectives)if(o.kind==ObjectiveKind::Hold)
             for(unsigned a=0;a<job_.areas.size();++a)if(job_.areas[a].id==o.area)trapAreas_.insert(a);}
 }
-bool Runner::inZone(const Point& at,unsigned radius,const Point& p) const {return route::ground(at,p)<=radius;}
+double Runner::slack() const {
+#ifndef MUTANT_JOB_REPLAY_EXACT
+    return trust_?ReplaySlackMetres:0;
+#else
+    return 0;   // the mutant: the replay judges quantised track points as the game judged its exact samples
+#endif
+}
+bool Runner::inZone(const Point& at,unsigned radius,const Point& p) const {return route::ground(at,p)<=radius+slack();}
 bool Runner::inArea(unsigned a,const Point& p) const {
     const Area& r=job_.areas[a];
-    if(r.circle)return route::ground(r.at,p)<=r.radius;
+    if(r.circle)return route::ground(r.at,p)<=r.radius+slack();
     if(r.band&&(p.y<r.low||p.y>r.high))return false;
     return inPolygon(r,p);
 }
@@ -692,7 +699,7 @@ void Runner::running(const Sample& s,Out& out){
         switch(x.rule){
         case Rule::Corridor:{
             if(!job_.line||!s.inWorld)break;
-            const double off=route::nearest(job_.line->decoded,s.at).distance-job_.line->width/2.0;
+            const double off=route::nearest(job_.line->decoded,s.at).distance-job_.line->width/2.0-slack();
             const bool inside=off<=0||inZone(job_.start.at,job_.start.radius,s.at)||(job_.finish&&inZone(job_.finish->at,job_.finish->radius,s.at));
             if(inside){if(episode_[r]){episode_[r]=0;broken_[r]=false;out.notes.push_back({"Back in the corridor.",false});}break;}
             if(!episode_[r]){episode_[r]=s.ms;

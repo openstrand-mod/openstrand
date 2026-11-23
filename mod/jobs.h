@@ -30,6 +30,10 @@ constexpr uint64_t CasesGraceMs=5000;                  // min_cases: fewer cases
 constexpr uint64_t ArenaRoomMs=30000;                  // arena: the private room must be up this soon after the ask
 constexpr uint64_t JoinEveryMs=2000,JoinFreshMs=5000;  // a convoy's members at the start: JobJoin every 2 s, counted for 5 s
 constexpr uint64_t ClaimSlackMs=3000;                  // verify: the claimed time against the replay's
+// verify: a track's places are quantised (half metres on the ground), so a point the game saw just inside a zone may lie
+// up to 0.36 m outside it in the track (live i8jb: End reached 9.9 m from its centre, 10.03 m in the track, the replay
+// never finished and the run was refused). The replay's zones and corridor are this much wider; the game's are exact.
+constexpr double ReplaySlackMetres=0.5;
 
 using Point=route::Point;
 
@@ -229,6 +233,7 @@ private:
     void keep(const Sample&,bool force=false);
     bool inArea(unsigned a,const Point&) const;
     bool inZone(const Point& at,unsigned radius,const Point& p) const;
+    double slack() const;   // the replay's zone slack (ReplaySlackMetres), 0 in the game
     std::optional<size_t> deliverPlace(const std::string& to,Point& at,unsigned& radius) const;
     Job doc_,job_;std::string digest_;uint64_t self_=0;Mode mode_;State state_=State::Loaded;Team convoy_;uint32_t team_=0;uint16_t seq_=0;
     unsigned stage_=0;uint64_t startMs_=0,endMs_=0,goMs_=0,lastMs_=0,stageMs_=0,result_=0,penaltyMs_=0,triggerAt_=0,trackAt_=0,suspendedSince_=0;
