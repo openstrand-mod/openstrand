@@ -565,7 +565,13 @@ void arenaRestore(const discovery::Sampler& s,uint64_t base,FarState& state,cons
             +", body link "+(body?"loaded "+hex(body):std::string("not loaded yet"))+"\n");}
 }
 void arenaDrop(const discovery::Sampler& s,uint64_t base,FarState& state,const FarApi& api,const Log& log){
-    if(state.borrowed.active||readFight(s,base).active){log("SPAWN arenadrop refused: a far fight or a catcher fight runs (catcherat_end, then catcherfar_drop)\n");return;}
+    // ar3: after arenakeep released the boss, the arena's own fight record stays active; it only matters while a territory
+    // arenarestore listed is still listed (a fight could stand on it). A borrowed far territory always refuses.
+#ifndef MUTANT_SPAWNERS_DROP_FIGHT
+    if(state.borrowed.active||(!state.restored.empty()&&readFight(s,base).active)){log("SPAWN arenadrop refused: a far fight or a catcher fight on a restored territory runs (catcherat_end, then catcherfar_drop)\n");return;}
+#else
+    if(state.borrowed.active||readFight(s,base).active){log("SPAWN arenadrop refused: a far fight or a catcher fight runs\n");return;}
+#endif
     for(auto& r:state.restored){   // what arenarestore listed: unlisted first, the scene record back to null
 #ifndef MUTANT_SPAWNERS_RESTORE_UNLIST
         if(listings(s,base,r.territory))api.unlist(r.territory);
