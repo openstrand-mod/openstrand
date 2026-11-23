@@ -153,9 +153,12 @@ struct RelayConfig {
     std::function<void(std::vector<std::string>)> online;
     // Set: asked for each STEER (MULE positions); false drops it (the server's rule `enemies` is off). Unset: taken.
     std::function<bool()> steer;
-    // Set: asked for each hostile mode signal (HostileHit, HostileAck; core/broadcast.h): true while the server's policy
+    // Set: asked for each hostile mode signal (HostileHit, HostileBattery, HostileAck; core/broadcast.h): true while the server's policy
     // `hostile` is on. Unset or false: every one is refused (hostile mode is off by default everywhere).
     std::function<bool()> hostile;
+    // Set: asked for each shove or battery drain that passed every other rule: does the job the sender runs (its
+    // digest's first four bytes) allow the action, between friends or not (world/jobs.h, hostileAllowed). Unset: yes.
+    std::function<bool(uint32_t digest,bool battery,bool friends)> hostileAction;
     // Set: true while the policy `friendly_fire` is on: a shove between friends is passed too. Unset or false: refused.
     std::function<bool()> friendlyFire;
     // Set: what the server holds for a broadcast player (asked at each of his HELLOs): his choice, his friends, his cap.

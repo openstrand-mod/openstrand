@@ -636,6 +636,7 @@ int main(int argc,char** argv){
         relayConfig.spotted=[&w](uint64_t id,uint32_t area,const std::array<double,3>& at,bool haveYaw,double yaw,const std::string& name){auto s=world::relaySpot(at,haveYaw,yaw,nowSeconds());s.name=name;s.area=area;w.noteSpot(id,s);if(w.policy().identity=="keys")jobs.spot(id,at,int64_t(diag::UtcMs()));};
         relayConfig.online=[&w](std::vector<std::string> names){w.setOnline(std::move(names));};   // who is on, for the policy
         relayConfig.steer=[&w]{return w.policy().enemies=="on";};   // MULE positions in group play: the rule `enemies`
+        relayConfig.hostileAction=[](uint32_t digest,bool battery,bool friends){return jobs.hostileAllowed(digest,battery,friends);};
         relayConfig.hostile=[&w]{return w.policy().hostile=="on";};             // hostile mode's shoves: the rule `hostile` (off)
         relayConfig.friendlyFire=[&w]{return w.policy().friendlyFire=="on";};   // and between friends: `friendly_fire` (off)
         try{world::Relay check(relayConfig,[](const world::RelayAddress&,const uint8_t*,size_t){});}
