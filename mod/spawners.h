@@ -20,6 +20,12 @@
 //                                stays in the world (a trap must not leave one in the save; live st1: command 1 wrote one
 //                                at the territory's centre a few seconds after the call); a load, a Game Over or another
 //                                world ends that at once (KeepClear).
+//                                7 / 107: for a boss that does not answer command 1 (a titan or whale recreated away
+//                                from its arena): the fight's catcher actor is released through 0x22fbd10, whose own
+//                                cleanup (0x29ff390 -> 0x2a6ad30) marks its fight record ended. Only the catcher the
+//                                last catcherat / catcherfar made (also after a command 1 or 4 was sent to it), only
+//                                while its record is active and its id resolves; verified after (id gone, record
+//                                inactive), else the fight is kept. No cleared sphere comes from this end.
 //   mulereinforce N [X Y Z [K]]  N new MULEs from the game's reinforcement request 0x2b2dce0 on the nearest loaded
 //                                patrol path, no camp, with a valid id list (the game writes to it unchecked); then,
 //                                with X Y Z, each moved there with the MULE actor's own teleport. K: the job trap's key
@@ -157,6 +163,8 @@ constexpr uint32_t NoActor=0x1fffff,MaxMules=8,MaxUnits=256,MaxPool=8192,MaxTerr
 constexpr double MaxCoordinate=100000,RingMetres=2.5;
 constexpr float ExpireSeconds=0.05f,TimerLow=5.f,TimerHigh=10.f;
 constexpr uint32_t NoSphere=100;           // catcherat_end 100 + command: the cleared spheres the end adds are taken out
+constexpr uint32_t EndRelease=7;           // catcherat_end 7 / 107: the fight's catcher actor released (0x22fbd10), its record ended by the game
+constexpr uint32_t CatcherUnitKind=7;      // an actor id is (unit kind << 13) | index; the catcher unit's kind (its vt[+0x38] 0x19be0d0)
 constexpr uint64_t KeepClearMs=60000;      // how long after such an end new cleared spheres are taken out
 const char* typeName(int type);    // 0 octopus, 1 quad, 2 whale, 3 titan, 4 ghost, 8 any
 
@@ -167,7 +175,7 @@ struct Command {
     Vec3 at{};bool hasAt=false;   // catcherat*, mulereinforce with X Y Z
     uint8_t type=AnyType;          // catcherat*
     uint32_t count=0;              // mulereinforce N
-    uint32_t mode=0;               // catcherat_end 0|1|4|101|104, mulerelease 0|1, catcherfar_drop 0|1, catcherfar's S 0|1|2, scenefact 0|1|2
+    uint32_t mode=0;               // catcherat_end 0|1|4|7|101|104|107, mulerelease 0|1, catcherfar_drop 0|1, catcherfar's S 0|1|2, scenefact 0|1|2
     uint64_t address=0;            // scenefact: the DSMissionSceneResource; missioncheck: the mission id
     uint32_t trap=0;               // mulereinforce / mulerelease K: the job trap's key (0: the lab's own)
 };
@@ -246,6 +254,7 @@ CatcherResult catcherAt(const discovery::Sampler&,uint64_t base,const Command&,c
 // catcherat_end: the command (1, 4; 0 none) between two reads of the fight; `last` = the last catcherat's (or
 // catcherfar's) fight, its point and the moved territory's own centre, for the distance of a new cleared sphere to each.
 // The command goes only to that fight: refused when no active record carries its catcher. True when it was sent.
+// 7 / 107 (EndRelease): no command; that fight's catcher actor is released and the end verified. True when verified.
 bool catcherEnd(const discovery::Sampler&,uint64_t base,const Command&,const CatcherApi&,const CatcherResult* last,const Vec3* lastAt,const Log&);
 
 // A cleared sphere is 4 floats {x, y, radius, seconds left}: the fight record's territory centre, the territory's
@@ -278,6 +287,7 @@ private:
 struct Made {
     std::map<uint32_t,std::vector<uint32_t>> mules;
     std::optional<CatcherResult> fight;std::optional<Vec3> point;
+    std::optional<CatcherResult> sent;   // the fight a command 1 or 4 went to: catcherat_end 7 may still end it
     KeepClear keep;
     uint64_t porter=0;
     bool world(uint64_t porter);                         // true when it forgot

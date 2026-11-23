@@ -9935,6 +9935,37 @@ Release may stop the boss from causing Game Over; a harness that waits for death
 only after readiness, or report a timeout. Replay completion/script consequences, asynchronous entity removal,
 whale path/controller dependencies, and whether restored data suffices for a functional open-world boss remain unknown.
 
+### Ending a boss fight that does not answer the catcher command (2026-11-23, static + fake)
+
+**Live re4, re5.** A titan recreated away from its arena (`catcherfar` on a restored held arena) stood for 60 s at life
+100 without moving; `catcherat_end 101` (catcher command 1, `ForceOrderToReturn`) changed nothing: one active record
+before and after, so `catcherfar_drop` refused for good. Command 1 only sends a reason (`0x2a6cf20`, hash
+`0x3dc0213f`) to the catcher, whose own behaviour then has to leave; this titan had none.
+
+**Established: how a fight record ends.** A record (`C+0x90`, stride 0x110) is active while its byte `+0xf0` is 0.
+Its writers in the catcher's code: the crater function `0x2a003d0` (every record with an entity, then `C+0x2ac = 1` and
+the `0x3d4cf4a9` message: an annihilation), and `0x2a6ad30(C, id)`, which under the lock `C+0xe8` sets `+0xf0 = 1` on
+the record whose `+0x20` is the id. `0x2a6ad30` is called from the catcher actor's cleanup `0x29ff390` (`vt[+0xc8]` of
+`DSCatcherGameActor`, with `actor+0x8`, the actor's id) and its twin `0x2a27e80` (`vt[+0xb0]`), and from five places in
+the catcher's entity code. The actor's cleanup is reached through the manager's release: `0x22fbd10(M, &id)` ->
+`0x22f8df0(unit, id)` -> the unit's `vt[+0x108]` (`0x2a02650`, the catcher slot) -> the actor's `vt[+0xd0]`
+(`0x22f8670`), which ends in `vt[+0xc8]`. So releasing the fight's catcher actor ends its record by the game's own
+code. `0x2a1c0e0(C, id, event)` only reports fight events to the mission system; the cleared sphere is appended there
+for the events `0x2fc57393` and `0x1fac9c2c`, so a release makes none.
+
+**Implemented (fake memory only).** `catcherat_end 7` (and `107`): the catcher of the last `catcherat` / `catcherfar`
+(also after a command 1 or 4 was sent to it) is released with `0x22fbd10`, after these checks: a fight was made here,
+its id is a catcher unit's (kind 7 in bits 13..20), an active record carries it, and the id resolves to an actor
+(`0x22fa980`). After the release the id must resolve to nothing and no active record may carry it: `release verified`,
+and the fight is forgotten; otherwise `release NOT verified` and the fight is kept for another try. Not undone by
+anything. **Unknown:** what stays of the boss's entity, tar and rubble after the release (the arena route released the
+arena's boss the same way with no fault), and `C+0xc0` keeps naming the fight's parameter resource: keep it held until
+`arenadrop`.
+
+**Required live evidence.** After `catcherfar` and the observation: `catcherat_end 107` -> `release: catcher 0xe001
+actor 0x.. through 0x22fbd10 returned 1`, `after: 1 record(s), 0 active`, `release verified`; then `catcherfar_drop 0`,
+`arenadrop`, `catcherfar_drop 1` each succeed, and the game runs on for a minute.
+
 ### The boss actor's parameter resource (2026-11-23, static + one crash record + fake)
 
 Engineering reference for the parameter guards of `arenakeep`, `arenarestore`, `catcherfar` and `catcherat`
@@ -10027,9 +10058,9 @@ game's fight record active with no catcher; `catcherfar_drop` refuses while it i
 
 ### Private-room exit event
 
-Engineering reference for the `puppet.cargo` command `roomexit STAMP` and the held-arena route. **In development,
-2026-11-23**: static analysis of the pinned executable and fake-memory coverage only. No live verification of this
-command or of the complete open-world titan/whale route.
+Engineering reference for the `puppet.cargo` command `roomexit [X Y Z] STAMP` and the held-arena route. **In development,
+2026-11-23**: static analysis of the pinned executable and fake-memory coverage. Live: the event is accepted and the
+game reaches gameplay, but the event alone leaves the porter at the room's place (next section).
 
 **Native preparation.** `0x341baf0(GF, true)`, `GF = *(image+0x7c0d6c0)`, sets byte `GF+0x4e` to 1 and clears
 `GF+0x4f` when set. With false it sets `+0x4e` to 0 and `+0x4f` to 1. These are latches, not player-data allocation:
@@ -10076,7 +10107,7 @@ new route prevents that fault in every transition. The command logs the table po
 or claim that `0x341baf0` allocates it. `privateroom 0` remains refused; `privateroom 2` remains the separate unsafe
 direct-exit experiment and is not part of this route.
 
-**Command guards and ordering.** `roomexit` requires `puppet_probe`, the validated game thread, no vehicle, known
+**Command guards and ordering.** `roomexit` requires a destination (below), `puppet_probe`, the validated game thread, no vehicle, known
 current/next UI flags with `PrivateRoom` and `StayPrivateRoom`, no busy/figures/cutscene/load/pause/mission-cancel
 flags and no open/unknown menu page. Fact 12 must be known and zero; no armed replay, blackboard-ready flag or replay
 id in running/queued/deferred mission lists. The room listener must have its pinned vtable, owner, mode and handler,
@@ -10086,7 +10117,7 @@ preparation, whose latch result is checked before dispatch. A missing acknowledg
 retry or direct-exit fallback. Every guard and native receipt is logged; a partial native operation cannot be undone.
 
 **Held-arena order.** `catcherkeep T`, `arenakeep 1` (actor release and verification are inside this command; there is
-no separate `arenarelease` command), native replay exit, settled room, `roomexit`, confirmed settled open-world
+no separate `arenarelease` command), native replay exit, settled room, `roomexit X Y Z` and its `landed` line, confirmed settled open-world
 gameplay with fact 12 zero, `arenarestore`, body link loaded, `catcherfar X Y Z T`. Restoration now refuses in the
 room or during loading/replay/events. It resolves the **current** catcher/actor managers, checks that no borrowed
 territory/fight is active, validates all held object identities/references, and refuses a foreign or unreadable scene
@@ -10094,7 +10125,99 @@ record before re-listing. It holds no room-specific manager pointer. The held ob
 objects; restoration registers the territory/unit only, not every path/controller manager of the original scene.
 Unknown: whether that is enough for whale paths and titan controllers in the world. A loaded body link alone does
 not prove functional AI. Native listing may stream asynchronously; `catcherfar` retains its body/pool/recreation
-guards. End the fight and verify inactivity before `catcherfar_drop 0`, `arenadrop`, `catcherfar_drop 1`.
+guards. End the fight (`catcherat_end 107` for a boss that does not leave) and verify inactivity before
+`catcherfar_drop 0`, `arenadrop`, `catcherfar_drop 1`.
+
+### After the exit event: where the porter is, and the landing
+
+Engineering reference for the landing of `roomexit [X Y Z]` and for `roomexit_state` (`mod/roomexit.h`).
+**In development, 2026-11-23**: static reading of the pinned executable, two live runs of the exit without a landing,
+fake-memory coverage of the landing. The landing itself has not run in a game.
+
+**Live re4, re5 (2026-11-23): the exit event alone.** From a room entered by a boss replay's end (the room save,
+`PrivateRoom+StayPrivateRoom`, listener exit flags `0x2`), the event was accepted and the game reached gameplay
+(`AllowPathRecord`) with no cutscene and no load. Seconds later the porter died (the dead bit, then `PlayerDied`), went
+through the seam (`Cutscene+KnotSpace`, a load) back to gameplay, died a second time, and after the second return stood
+still at about (-475, 261, -15): under the terrain, in the room's outfit. A player teleport 1.6 km away then started a
+load of its own and left him 382 m above the asked height, not falling. So: gameplay comes first and the deaths after
+it; the seam is the game's ordinary handling of a death, not a path the exit takes. What killed him is **unknown**
+(inferred: the room's floor is gone once the room unloads, at a place under the map); why he no longer fell after the
+second return is **unknown**.
+
+**Established: the event does not move the porter; its senders do, afterwards.** Both senders of the pair are states of
+script nodes, and each does the move itself once the room is gone:
+
+- `0x33e5e80(node, u8 phase)`. Phase 0 (`0x33e604d`): the facility `0x2c57350(M, node+0xbc)`, `M = *(image+0x7bf4960)`;
+  the control bit, `0x341baf0(GF, 1)`, the event; then `0x26b99c0(P+0x5890, facility)`, `P = *(image+0x7be7980)`.
+  Phase 2 (`0x33e5ebb`), each update: only when `GF+0x58` bit 25 is clear and the loaded-scene tree is ready
+  (`0x2414450(0x33aab80(*(image+0x7c0b000), 0, 2))` and its byte `+0x2e8 == 3`): the facility's transform (`+0x40`, 3 f64
+  and 9 f32) with its height replaced by the constant 70.0 (`0x3de1480`); when the facility's area (`+0x38`, u16) is the
+  streaming manager's current one (`*(image+0x7ae90e8)+0x48`) the local player's entity is teleported with ground
+  placement, `0x235a010(*(0x23c60b0(*(image+0x7bc7568), 0)+0x70), &transform, 1, 0)`; otherwise `0x32c86c0(streaming,
+  &transform)`, byte `streaming+0x98 = 1` and the area change `0x341f2e0(GF, area, facility id, -1)`. Then a fact is set
+  and the node moves on.
+- `0x33e6430(node, 2)`, a state machine at `node+0x88`. State 0: the current area and the current facility's id
+  (`0x2c52fe0(M)+0x30`) are saved, the control bit, the event, `0x33bbe50(*(S+8), 0)`. State 1 waits for `P+0x206d3`
+  bit 2 clear, `GF+0x58` bit 25 clear and the same scene-tree test, then teleports the same entity to the locator
+  `*(node+0xc0)+0x20` with ground placement, or (another area) calls `0x33cb320`. State 2 waits for the fade and the
+  streaming (`0x26303b0`, `0x33dfb90`).
+
+`0x2414450(n)`: byte `n+0x2e8 == 3` and the same for every child (`n+0x1e8` count, `n+0x1f0` array).
+`0x33aab80(X, 0, 2)` is `**(*(X+0x28)+0x38)` when the count at `*(X+0x28)+0x30` is above 0. The room listener's own
+exit state (2, `0x3416fe0`) clears player state only (`0x271d930`): no position, no load. The command sent the event
+and nothing else, so the porter stayed where the room was.
+
+**Established: the room's facility.** `0x26b99c0(P+0x5890, facility)` stores the facility's id (`+0x30`) at `P+0xfeb0`
+and its actor handle (`+0xc0`) at `P+0xfeb4`; with no facility, `0xffffffff` and `0x1fffff`. Callers: the delivery
+terminal's entry into the room (`0x289d165`, beside `0x3411950(GF, 0x3a1bb216, -1, facility)`), the first script node,
+a player action (`0x27da9bf`, hash `0x48ad13a5`) and `0x2762f94`. `0x2c57350(M, id)` finds it by a hash table at
+`M+0x572e28`, else by a walk of the construction list (`M+0x56a258` count, `M+0x56a260` pointers, id `+0x30`).
+
+**Established: other receivers of the action hash.** `0x303767f9` is also a player action (the action filter
+`0x26a1ea0`, the action table at `0x26c3c2c`). The terminal mode (flow listener vtable `0x3ed5290`: its enter
+`0x341f110` sets `GF+0x58` bit 0 and game state `TerminalOperation`; its handler `0x340d7f0`) takes it with event kind
+`0x123f3226` and goes to its state `0x27`; a third listener (handler `0x33e2830`, `GF+0x58` bit 28) takes it with kind
+`0x7f493027`. The private-room listener answers kind `0x52015c68` only. Both the room's and the terminal's enter set
+byte `+0x322` of the local player's entity (`0x283ec30()`); the room's leave clears it unless `GF+0x4e` is set, and
+otherwise a per-frame check (`0x339f750`) asks `0x341baf0(GF, 0)` once `PrivateRoom` and `TerminalOperation` are both
+off, which clears it on the next flow update (`0x341a320`).
+
+**Inferred, not read to the end:** the door's own exit (the player action) leads through the terminal mode at the
+room's facility, which is where the game restores the porter's field outfit, equipment and control state; the event
+route skips that. The functions that dress the porter for the room and for the field were not found. The porter's
+control states are an array at `holder+0x5370` (the holder is `*(entity+0x330) - 0x20`, also `entity+0x5460`); the
+current index is `holder+0x54b8` and entry 5 is the one whose bit 2 of `+8` the exit's senders set (its `+0x164` bit 0
+is set by the room-entry action). Which index is field play is **unknown**: `roomexit_state` logs it.
+
+**Implemented (fake memory only).**
+
+- `roomexit X Y Z STAMP` or `roomexit STAMP`. The destination is the point given, else the transform of the room's
+  facility (`P+0xfeb0` found in the construction list: guarded reads, no call). No destination, or one outside
+  `|x|, |y| <= 16000`, `-500 <= z <= 3000`: refused before anything is written. That a facility's own place is walkable
+  ground is **not established** (the script node replaces its height by a constant): give a point.
+- After an accepted exit the landing waits, each tick on the game thread, for the game's own three conditions (`GF+0x58`
+  bit 25 clear, `P+0x206d3` bit 2 clear, the scene tree ready; all read, none called) and for a UI without
+  `PrivateRoom`, `StayPrivateRoom`, a load, `GameOver`, `PlayerDied` or `PlayerFainted`; then moves the porter once with
+  the game's player teleport and ground placement (`0x2634f00(player, &transform, 2)`: `MsgDismount`, then the entity
+  teleport the nodes call). 90 s without the conditions: `landing expired`, nothing moved. Another area is not handled
+  (the nodes change area with `0x341f2e0` / `0x33cb320`): the teleport's own load did come up live for 1.6 km.
+- 4 s after the move, and after any load: `ROOMEXIT landed: porter at ..` with the distance from the destination and
+  one of `at the destination`, `NOT at the destination`, `NOT on the ground (lifted or hanging)` (more than 2.5 m above
+  it), `below the asked height`; then the `roomexit_state` lines.
+- `roomexit_state STAMP`, read only, in the room or the world: the flow's modes and latches and the room listener; the
+  room's facility (ids, object, type, area, place); the player data's busy byte, `+0x560e`, `+0x560f`, `+0x10380` and
+  model table; the porter's entity, its room/terminal flag (`+0x322`), `player+0x16c`, the control state index, entry
+  5's `+8` and `+0x164`, his place; the streaming manager's area, `+0x98`, `+0xa0`, the scene tree's root; and whether
+  the landing would fire.
+
+**Required live evidence (not run here).** In the settled room: `roomexit_state` (the facility line names the facility
+the room belongs to; note the control state index and the porter's place: the room's physical place). Then
+`roomexit X Y Z` with a point on open ground in the same area: `ROOMEXIT destination`, `accepted`, `landing armed`,
+within seconds `ROOMEXIT landing: room mode off, the porter at .. goes to ..`, no `PlayerDied`, no dead bit, and
+`ROOMEXIT landed: .. at the destination`. In the state lines after it: flag `+0x322` 0, the control state index
+different from the room's, modes without bit 25 and bit 0. A picture then shows him on the ground; whether he wears
+the field outfit is the open question this run answers. If he hangs, or the flag or the index stay at their room
+values, the field state is not restored by the event route and the terminal-mode exit has to be read next.
 
 ## A catcher fight left running when its area unloads
 
