@@ -1521,6 +1521,67 @@ void releaseOwned(const discovery::Sampler& s,uint64_t base,const MuleApi& api,c
         const int32_t less=n-1;api.poke(base+list,&less,4);}
     if(listed(s,base,o.id)>=0||mapSlot(s,base+ReinforceRoutes,RouteEntry,o.id)>=0)throw std::runtime_error("cleanup verification failed");
 }
+// An Array<u8> of the game (i32 count, i32 capacity, data at +8) of at most MaxWeaponIds bytes.
+std::optional<std::vector<uint8_t>> byteArray(const discovery::Sampler& s,uint64_t at){
+    int32_t n=0;uint64_t data=0;
+    if(!at||!s.read(at,&n,4)||n<0||uint32_t(n)>MaxWeaponIds||!s.read(at+8,&data,8))return std::nullopt;
+    std::vector<uint8_t> v(static_cast<size_t>(n));
+    if(n&&(!data||!s.read(data,v.data(),v.size())))return std::nullopt;
+    return v;
+}
+// The ids of the DSWeaponSystem's parameters, as 0x293adb0 walks them.
+std::optional<std::vector<uint8_t>> weaponTable(const discovery::Sampler& s,uint64_t base){
+    uint64_t system=0,data=0;int32_t n=0;
+    if(!s.read(base+WeaponSystemSlot,&system,8)||!system||!s.read(system+WeaponTableCount,&n,4)||n<=0||uint32_t(n)>MaxWeaponTable
+       ||!s.read(system+WeaponTableData,&data,8)||!data)return std::nullopt;
+    std::vector<uint8_t> ids;
+    for(int32_t i=0;i<n;++i){uint64_t parameter=0;uint8_t id=0;
+        if(!s.read(data+8*uint64_t(i),&parameter,8)||!parameter
+#ifndef MUTANT_WARRIOR_WEAPON_TABLE
+           ||reflectedType(s,base,parameter)!=WeaponParameterType
+#endif
+           ||!s.read(parameter+WeaponParameterId,&id,1))return std::nullopt;
+        ids.push_back(id);}
+    return ids;
+}
+std::string idsText(const std::vector<uint8_t>& ids){std::string o="[";for(size_t i=0;i<ids.size();++i)o+=(i?" ":"")+hex(ids[i]);return o+"]";}
+// The first id of the list without a parameter, as text; empty when each has one. An empty list makes the weapon
+// component ask for id 0 in every slot (0x2bafb21).
+std::string unknownWeapon(const std::vector<uint8_t>& ids,const std::vector<uint8_t>& table){
+    auto has=[&](uint8_t id){return std::find(table.begin(),table.end(),id)!=table.end();};
+    if(ids.empty())return has(0)?std::string():std::string("the list is empty and id 0x0 names no weapon parameter");
+    for(size_t i=0;i<ids.size();++i)if(!has(ids[i]))return "weapon id "+hex(ids[i])+" (slot "+std::to_string(i)+") names no weapon parameter";
+    return {};
+}
+// A new actor's own weapon id list against the table; with needs.set it is first set to the kept ids in place (the
+// list has the config's length, which did not change). Empty when every id has a parameter.
+std::string actorWeapons(const discovery::Sampler& s,uint64_t actor,const WarriorNeeds& needs,const std::function<void(uint64_t,const void*,size_t)>& poke){
+    auto ids=byteArray(s,actor+ActorWeaponIds);
+    if(!ids)return "actor+0x378 (weapon ids) unreadable or over "+std::to_string(MaxWeaponIds);
+    if(needs.set&&*ids!=needs.want){
+        if(ids->size()!=needs.want.size())return "actor+0x378 holds "+std::to_string(ids->size())+" weapon id(s), the keep recorded "+std::to_string(needs.want.size())+": not set in place";
+#ifndef MUTANT_WARRIOR_WEAPON_SET
+        if(!poke)return "no write available for actor+0x378";
+        if(!needs.want.empty())poke(get<uint64_t>(s,actor+ActorWeaponIds+8),needs.want.data(),needs.want.size());
+#else
+        (void)poke;
+#endif
+        ids=byteArray(s,actor+ActorWeaponIds);
+        if(!ids||*ids!=needs.want)return "actor+0x378 does not read back the kept weapon ids "+idsText(needs.want);
+    }
+    if(const auto bad=unknownWeapon(*ids,needs.table);!bad.empty())return "actor+0x378 "+idsText(*ids)+": "+bad;
+    return {};
+}
+// The game's LOD pass leaves an actor with the byte +0x1086 set alone (0x2ad13b0): no body is made for it.
+bool holdUnrealized(const discovery::Sampler& s,uint64_t actor,const std::function<void(uint64_t,const void*,size_t)>& poke){
+#ifndef MUTANT_WARRIOR_WEAPON_HOLD
+    if(!poke)return false;
+    const uint8_t one=1;poke(actor+ActorNoLod,&one,1);
+#else
+    (void)poke;
+#endif
+    return get<uint8_t>(s,actor+ActorNoLod)==1;
+}
 // What the MULE actor's setup must have left in a new actor; empty when all of it is there.
 std::string badActor(const discovery::Sampler& s,const WarriorPool& pool,uint64_t actor){
     uint64_t unit=0,stream=0,config=0,unitConfig=0,wantUnitConfig=0,pending=0;
@@ -1534,6 +1595,34 @@ std::string badActor(const discovery::Sampler& s,const WarriorPool& pool,uint64_
     if(!pending)return "actor+0xe58 (pending spawn record) is null";
     return {};
 }
+}
+WarriorNeeds warriorNeeds(const discovery::Sampler& s,uint64_t base,uint64_t config,const KeptWarrior* kept){
+    WarriorNeeds n;
+    if(const auto table=weaponTable(s,base)){n.table=*table;n.tableRead=true;}
+    else n.missing.push_back("the weapon system's parameter table (*(image+0x7beb0f8)+0x10) is unreadable or not of weapon parameters");
+    if(const auto ids=config?byteArray(s,config+ConfigWeaponIds):std::nullopt){n.config=*ids;n.configRead=true;}
+    else n.missing.push_back("the config's weapon ids (config+0x20) are unreadable or over "+std::to_string(MaxWeaponIds));
+    if(!n.tableRead||!n.configRead)return n;
+    n.want=n.config;
+    const bool recorded=kept&&kept->weaponIdsRead&&kept->config==config;
+    if(recorded&&kept->weaponIds!=n.config){
+        // The actor's list is made with the config's count, so only a list of the same length can be set in place.
+        const auto bad=unknownWeapon(kept->weaponIds,n.table);
+        if(kept->weaponIds.size()!=n.config.size())n.missing.push_back("the config's weapon ids read "+idsText(n.config)+" and were "+idsText(kept->weaponIds)+" at the keep: another length, an actor's list cannot be set in place");
+        else if(!bad.empty())n.missing.push_back("the weapon ids recorded at the keep "+idsText(kept->weaponIds)+": "+bad+" here");
+        else{n.set=true;n.want=kept->weaponIds;}
+        return n;}
+    if(const auto bad=unknownWeapon(n.config,n.table);!bad.empty())n.missing.push_back("the config's weapon ids "+idsText(n.config)+": "+bad);
+    return n;
+}
+std::string warriorNeedsText(uint64_t config,const KeptWarrior* kept,const WarriorNeeds& n){
+    std::string o="weapon ids of config "+hex(config)+" "+(n.configRead?idsText(n.config):std::string("unreadable"));
+    if(kept&&kept->weaponIdsRead)o+=", at the keep "+idsText(kept->weaponIds)+(n.configRead?(kept->weaponIds==n.config?" (the same)":" (CHANGED)"):"");
+    o+=", weapon parameters "+(n.tableRead?std::to_string(n.table.size()):std::string("unreadable"));
+    if(n.set)o+="; each new actor's list (actor+0x378) is set to the kept ids before it can be realized";
+    if(n.missing.empty())return o+"; nothing missing";
+    o+="; MISSING: ";for(size_t i=0;i<n.missing.size();++i)o+=(i?"; ":"")+n.missing[i];
+    return o;
 }
 std::vector<uint32_t> requestWarriors(const discovery::Sampler& s,uint64_t base,ReinforceFn fn,FreeFn free,uint64_t path,uint32_t n,uint64_t resource){
     const auto p=warriorPool(s,base,resource);warriorPath(s,base,path);
@@ -1569,6 +1658,13 @@ void warriorAt(const discovery::Sampler& s,uint64_t base,const Command& c,const 
 #ifndef MUTANT_WARRIOR_ROOM
         if(c.count>warriorFree(pool))throw std::runtime_error("selected warrior unit lacks requested capacity");
 #endif
+        // What the body's realization reads untested (0x2ac07c0): no request while any of it is missing.
+        const KeptWarrior* kept=state.kept&&resource==state.kept->resource?&*state.kept:nullptr;
+        const auto needs=warriorNeeds(s,base,pool.config,kept);
+        log("SPAWN warriorat realization: "+warriorNeedsText(pool.config,kept,needs)+"\n");
+#ifndef MUTANT_WARRIOR_WEAPON_CONFIG
+        if(!needs.missing.empty())throw std::runtime_error("the body's weapon component would fault (0x293a5c1): "+needs.missing.front());
+#endif
         const auto paths=api.paths();const auto path=nearestPath(s,paths,c.at);
         if(!path)throw std::runtime_error("no loaded patrol path with readable first node");
         warriorPath(s,base,path->address);
@@ -1590,14 +1686,22 @@ void warriorAt(const discovery::Sampler& s,uint64_t base,const Command& c,const 
 #ifndef MUTANT_WARRIOR_LOOKUP
                 if(api.findActor(id)!=actor||get<uint8_t>(s,actor+ActorLive)!=1||listed(s,base,id)<0){refuse("new ID lookup/live/reinforcement list mismatch; not moved, retained for cleanup: "+hex(id));continue;}
 #endif
-#ifndef MUTANT_WARRIOR_POINTERS
-                // Never leave an actor whose setup pointers are not the resource's: its body and AI read them every frame.
-                if(const auto bad=badActor(s,pool,actor);!bad.empty()){
+                // Never leave an actor the game's own update would fault on: released at once, and when the release
+                // fails held without a LOD, so the unit's update makes no body for it.
+                auto discard=[&](const std::string& bad){
                     try{releaseOwned(s,base,api,fresh[i]);
                         state.owned.erase(std::remove_if(state.owned.begin(),state.owned.end(),[&](const WarriorOwned& o){return o.id==id;}),state.owned.end());
                         refuse("id "+hex(id)+" made in a bad state ("+bad+"): released at once");}
-                    catch(const std::exception& e){refuse("id "+hex(id)+" made in a bad state ("+bad+") and NOT released ("+e.what()+"): retained for warriorrelease");}
-                    continue;}
+                    catch(const std::exception& e){
+                        const bool held=holdUnrealized(s,actor,api.poke);
+                        refuse("id "+hex(id)+" made in a bad state ("+bad+") and NOT released ("+e.what()+"): "+(held?"held without a LOD (actor+0x1086 = 1), ":"NOT held without a LOD, ")+"retained for warriorrelease");}};
+#ifndef MUTANT_WARRIOR_POINTERS
+                // Its setup pointers must be the resource's: its body and AI read them every frame.
+                if(const auto bad=badActor(s,pool,actor);!bad.empty()){discard(bad);continue;}
+#endif
+#ifndef MUTANT_WARRIOR_WEAPON_ACTOR
+                // Each id of its weapon list must have a weapon parameter before the unit's update can make its body.
+                if(const auto bad=actorWeapons(s,actor,needs,api.poke);!bad.empty()){discard(bad);continue;}
 #endif
                 auto at=c.at;
                 if(fresh.size()>1){const double a=6.283185307179586*double(i)/double(fresh.size());at[0]+=RingMetres*std::cos(a);at[1]+=RingMetres*std::sin(a);}
@@ -1605,7 +1709,7 @@ void warriorAt(const discovery::Sampler& s,uint64_t base,const Command& c,const 
 #ifdef MUTANT_WARRIOR_LEDGER
                 state.owned.push_back(fresh[i]);
 #endif
-                log("SPAWN warriorat id "+hex(id)+" kind "+std::to_string((id>>13)&0xff)+" actor "+hex(actor)+" moved "+std::to_string(moved)+" LOD "+field<uint32_t>(s,actor+ActorLod)+" weak body "+pointerField(s,actor+ActorBody)+" config "+pointerField(s,actor+ActorConfig)+" unit config "+pointerField(s,actor+ActorUnitConfig)+"; the unit's own update realizes it within 680 m (236 m while a catcher fight runs): warriorbody after a few seconds\n");
+                log("SPAWN warriorat id "+hex(id)+" kind "+std::to_string((id>>13)&0xff)+" actor "+hex(actor)+" moved "+std::to_string(moved)+" LOD "+field<uint32_t>(s,actor+ActorLod)+" weak body "+pointerField(s,actor+ActorBody)+" config "+pointerField(s,actor+ActorConfig)+" unit config "+pointerField(s,actor+ActorUnitConfig)+" weapon ids "+idsText(byteArray(s,actor+ActorWeaponIds).value_or(std::vector<uint8_t>{}))+(needs.set?" (set to the kept ids)":"")+"; the unit's own update realizes it within 680 m (236 m while a catcher fight runs): warriorbody after a few seconds\n");
             }catch(const std::exception& e){refuse("id "+hex(id)+" not moved ("+e.what()+"); retained for cleanup");}
         }
         log("SPAWN warriorat requested "+std::to_string(c.count)+" returned "+std::to_string(ids.size())+"; owned key coop-warrior count "+std::to_string(state.owned.size())+"\n");
@@ -1796,6 +1900,12 @@ void warriorKeep(const discovery::Sampler& s,uint64_t base,const Command& c,Warr
             for(auto it=k.held.rbegin();it!=k.held.rend();++it)if(rvaOf(s,base,it->object)==it->vtable&&refs(s,it->object))api.release(it->object);
             return refuse("hold incomplete (the new references were given back)");}
         k.body=body;
+        // The config's weapon ids as they read while the replay's files are loaded: a new body needs a weapon
+        // parameter for each (0x2ac07c0), and warriorat compares the config with this record in the world.
+        k.config=pool.config;
+        if(const auto ids=byteArray(s,pool.config+ConfigWeaponIds)){k.weaponIds=*ids;k.weaponIdsRead=true;}
+        {const auto needs=warriorNeeds(s,base,pool.config,nullptr);
+         log("SPAWN warriorkeep: "+warriorNeedsText(pool.config,nullptr,needs)+(k.weaponIdsRead?"; recorded":"; NOT recorded")+"\n");}
         state.kept=k;
         log("SPAWN warriorkeep ready: resource "+hex(resource)+" UUID "+fullUuid(s,resource+ResourceUuid)+", "+std::to_string(k.held.size())+" objects held, "+std::to_string(k.slots.size())+" references recorded; the replay may end (warriorrelease first)\n");
     }catch(const std::exception& e){refuse(e.what());}
@@ -1823,9 +1933,22 @@ void warriorKeptRead(const discovery::Sampler& s,uint64_t base,const WarriorStat
         log("SPAWN warrior reference "+(text.empty()?l.what+" names "+hex(l.object)+" as kept":text)+(l.set?" (set by warriorrestore)":"")+"\n");}
     // The body the game would use: the stream's loaded data and the entity resource it names (a held one had its own
     // references cleared by the unload; only one level of them is held and set again).
-    if(body){const uint64_t entity=get<uint64_t>(s,body+BodyEntityResource);
+    const uint64_t entity=body?get<uint64_t>(s,body+BodyEntityResource):0;
+    if(body){
         log("SPAWN warrior loaded body data "+hex(body)+": entity resource (+0x38) "+hex(entity)+(entity&&heldWarrior(s,base,k,entity)?" (the held object: deeper references than those listed are not held)":entity?" (a new object)":" (NULL: no body can be made)")
             +", second resource (+0x40) "+pointerField(s,body+BodySecondResource)+"\n");}
+    // What a body's realization needs and what of it is missing now: warriorat refuses on the same reads.
+    const auto needs=warriorNeeds(s,base,k.config,&k);
+    std::vector<std::string> missing;
+    if(!why.empty())missing.push_back("the kept resource is "+why);
+    if(!read||!u.unit)missing.push_back("no unit (warriorrestore makes it)");
+    if(stream!=2)missing.push_back("the body stream is not loaded");
+    else if(!entity)missing.push_back("the loaded body data names no entity resource");
+    missing.insert(missing.end(),needs.missing.begin(),needs.missing.end());
+    log("SPAWN warrior realization needs: a unit, a loaded body stream with an entity resource, config, unit config and low-LOD data, a weapon parameter for each weapon id of a new actor (0x2ac07c0), a pending record per actor\n");
+    log("SPAWN warrior realization: "+warriorNeedsText(k.config,&k,needs)+"\n");
+    std::string all;for(size_t i=0;i<missing.size();++i)all+=(i?"; ":"")+missing[i];
+    log("SPAWN warrior realization "+(missing.empty()?std::string("ready: warriorat would not be refused for any of these"):"NOT ready: "+all)+"\n");
 }
 void warriorRestore(const discovery::Sampler& s,uint64_t base,WarriorState& state,const WarriorApi& api,const Log& log){
     auto refuse=[&](const std::string& why){log("SPAWN warriorrestore refused: "+why+"\n");};
@@ -1973,8 +2096,20 @@ void warriorBody(const discovery::Sampler& s,uint64_t base,const MuleApi& api,co
             const int stream=bodyStream(s,o.resource);uint32_t lod=0xff,flags=0;uint64_t weak=0;uint8_t noLod=1;
             if(!s.read(o.actor+ActorLod,&lod,4)||!s.read(o.actor+ActorBody,&weak,8)||!s.read(o.actor+ActorFlags,&flags,4)||!s.read(o.actor+ActorNoLod,&noLod,1))throw std::runtime_error("actor LOD/body unreadable");
             log("WARRIORBODY id "+hex(o.id)+" actor "+hex(o.actor)+" before: "+line(o.actor)+" stream "+(stream==2?"loaded":stream==1?"linked, not loaded":"no link")+"\n");
+            // What the body's realization reads untested: printed, and an actor that lacks it is never promoted and
+            // is held without a LOD so that the unit's update makes no body for it either.
+            const KeptWarrior* kept=state.kept&&o.resource==state.kept->resource?&*state.kept:nullptr;
+            auto needs=warriorNeeds(s,base,pool.config,kept);needs.set=false;   // read only here: warriorat set the list
+            log("WARRIORBODY id "+hex(o.id)+" realization: "+warriorNeedsText(pool.config,kept,needs)+", actor's own "+idsText(byteArray(s,o.actor+ActorWeaponIds).value_or(std::vector<uint8_t>{}))+"\n");
 #ifndef MUTANT_WARRIOR_BODY_ONCE
             if(weak||lod!=0){log("WARRIORBODY id "+hex(o.id)+(weak&&lod==2?" realized by the game: nothing to do\n":" not at LOD 0 without a body: left to the game\n"));continue;}
+#endif
+            // Before the stream test: an actor waiting for its stream would get its body when the stream loads.
+#ifndef MUTANT_WARRIOR_WEAPON_BODY
+            if(!needs.tableRead)throw std::runtime_error("the weapon parameters are unreadable: no promotion");
+            if(const auto bad=actorWeapons(s,o.actor,needs,nullptr);!bad.empty()){
+                const bool held=holdUnrealized(s,o.actor,api.poke);
+                throw std::runtime_error(bad+": no promotion, the body's weapon component would fault (0x293a5c1); "+(held?"held without a LOD (actor+0x1086 = 1)":"NOT held without a LOD")+": warriorrelease now");}
 #endif
 #ifndef MUTANT_WARRIOR_BODY_STREAM
             // The game's LOD pass skips these itself (0x2ae2040 without a loaded stream; 0x2ad13b0 for flag bits 0
