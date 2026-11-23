@@ -388,6 +388,10 @@ struct Runtime final:ds::Transport {
             const bool warriorLoaded=cache.available&&warriorUi.flagsKnown&&!(warriorUi.flags&(mod::ui::LoadingMask|mod::ui::bit(13)));
             if((!cache.available||warriorUi.flagsKnown)&&warriorMade.world(anchorNow().entity,warriorManager,warriorLoaded))
                 note("SPAWN warrior ownership forgotten at load/world change; old ids never released in the new world\n");}
+        if(warriorMade.kept&&warriorMade.kept->listed){   // the unit warriorrestore made belongs to that actor manager only
+            uint64_t manager=0;
+            if(sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8)&&manager&&manager!=warriorMade.kept->manager){
+                warriorMade.kept->listed=false;note("SPAWN the restored warrior unit's actor manager is gone (another world): the unit is forgotten, the references stay until warriordrop\n");}}
         using S=mod::spawners::KeepClear::Step;
         auto& keep=spawnMade.keep;if(!keep.on())return;
         const auto step=keep.step(spawnLook(),now);
@@ -405,7 +409,8 @@ struct Runtime final:ds::Transport {
         mod::spawners::Gate g;g.puppetProbe=config.puppetProbe&&!cargoCommand.empty();g.gameThread=gameContext;g.inWorld=inWorldNow();g.inEvent=inEvent;g.riding=cache.local.vehicle!=0;
         g.loaded=cache.available&&!cache.gated;
         using V=mod::spawners::Verb;
-        if(c.verb==V::HumanInv||c.verb==V::WarriorAt||c.verb==V::WarriorRelease){
+        const bool warriorKeeping=c.verb==V::WarriorKeep||c.verb==V::WarriorKept||c.verb==V::WarriorDrop||c.verb==V::WarriorRestore||c.verb==V::WarriorBody;
+        if(c.verb==V::HumanInv||c.verb==V::WarriorAt||c.verb==V::WarriorRelease||warriorKeeping){
             const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
             g.loaded=cache.available&&u.flagsKnown&&!(u.flags&(mod::ui::LoadingMask|mod::ui::bit(13)));}
         const char* verb=c.verb==V::CatcherAt||c.verb==V::CatcherAtMove?"catcherat":c.verb==V::MuleReinforce?"mulereinforce":nullptr;
@@ -413,8 +418,22 @@ struct Runtime final:ds::Transport {
         if(c.verb==V::HumanInv){
             if(auto why=mod::spawners::gate(g,c);!why.empty()){log("SPAWN humaninv refused: "+why+"\n");return;}
             try{auto api=mod::spawners::nativeMules(*sampler);auto missions=mod::spawners::nativeMissions(*sampler);
-                mod::spawners::humanInventory(*sampler,sampler->base,api,missions,log);}
+                mod::spawners::humanInventory(*sampler,sampler->base,api,missions,log,&warriorMade.owned);}
             catch(const std::exception& e){log(std::string("SPAWN humaninv unavailable: ")+e.what()+"\n");}
+            return;}
+        if(warriorKeeping){   // warriors in the open world (spawners.h): keep in the replay, restore in the settled world
+            if(auto why=mod::spawners::gate(g,c);!why.empty()){log("SPAWN warrior keep refused: "+why+"\n");return;}
+            if(c.verb==V::WarriorKept){mod::spawners::warriorKeptRead(*sampler,sampler->base,warriorMade,log);return;}
+            if(c.verb==V::WarriorRestore){auto context=roomExitContext(gameContext);
+                if(auto why=mod::roomexit::restoreGate(context);!why.empty()){log("SPAWN warriorrestore refused: "+why+"\n");return;}}
+            try{auto wapi=mod::spawners::nativeWarriors(*sampler);uint64_t manager=0;
+                sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
+                if(warriorMade.world(anchor.entity,manager,g.loaded))log("SPAWN warrior identities reset for this world\n");
+                if(c.verb==V::WarriorKeep)mod::spawners::warriorKeep(*sampler,sampler->base,c,warriorMade,wapi,log);
+                else if(c.verb==V::WarriorRestore)mod::spawners::warriorRestore(*sampler,sampler->base,warriorMade,wapi,log);
+                else if(c.verb==V::WarriorDrop)mod::spawners::warriorDrop(*sampler,sampler->base,warriorMade,wapi,log);
+                else{auto api=mod::spawners::nativeMules(*sampler);mod::spawners::warriorBody(*sampler,sampler->base,api,wapi,warriorMade,log);}}
+            catch(const std::exception& e){log(std::string("SPAWN warrior keep unavailable: ")+e.what()+"\n");}
             return;}
         if(c.verb==V::MissionCheck){   // read only: also in the private room
             mod::spawners::Gate r=g;r.inWorld=true;r.inEvent=false;r.riding=false;
@@ -6183,7 +6202,7 @@ struct Runtime final:ds::Transport {
     mod::roomexit::Context roomExitContext(bool gameContext){
         mod::roomexit::Context c;c.enabled=config.puppetProbe&&!cargoCommand.empty();c.thread=gameContext;
         c.riding=cache.local.vehicle!=0;c.replayPending=debugActions.waiting();
-        c.arenaListed=farState.borrowed.active||!farState.restored.empty();c.world=inWorldNow();
+        c.arenaListed=farState.borrowed.active||!farState.restored.empty()||(warriorMade.kept&&warriorMade.kept->listed);c.world=inWorldNow();
         c.ui=mod::ui::read(*sampler,sampler->base,cache.available);
         c.replay=gameContext?replayFact():-1;
         return c;

@@ -49,6 +49,15 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
     if(verb==HumanInv||verb==WarriorRelease){
         if(!w.empty())return std::nullopt;
         c.verb=verb==HumanInv?Verb::HumanInv:Verb::WarriorRelease;return c;}
+    if(verb==WarriorKept||verb==WarriorDrop||verb==WarriorRestore||verb==WarriorBody){
+        if(!w.empty())return std::nullopt;
+        c.verb=verb==WarriorKept?Verb::WarriorKept:verb==WarriorDrop?Verb::WarriorDrop:verb==WarriorRestore?Verb::WarriorRestore:Verb::WarriorBody;return c;}
+    if(verb==WarriorKeep){
+        c.verb=Verb::WarriorKeep;if(w.size()>1)return std::nullopt;
+        if(w.size()==1){const auto& a=w[0];
+            if(a.size()<3||a.size()>18||a.compare(0,2,"0x")||a.find_first_not_of("0123456789abcdefABCDEF",2)!=std::string::npos)return std::nullopt;
+            c.address=std::stoull(a.substr(2),nullptr,16);if(!c.address)return std::nullopt;}
+        return c;}
     if(verb==WarriorAt){
         c.verb=Verb::WarriorAt;if(w.size()!=4&&w.size()!=5)return std::nullopt;
         auto n=whole(w[0],MaxMules);if(!n||!*n||!position(1))return std::nullopt;c.count=*n;
@@ -137,7 +146,8 @@ std::string gate(const Gate& g){
 }
 bool cleanup(const Command& c){return c.verb==Verb::CatcherAtEnd||c.verb==Verb::MuleRelease||c.verb==Verb::WarriorRelease;}
 std::string gate(const Gate& g,const Command& c){
-    if(c.verb==Verb::WarriorAt||c.verb==Verb::HumanInv||c.verb==Verb::WarriorRelease){
+    const bool keeping=c.verb==Verb::WarriorKeep||c.verb==Verb::WarriorKept||c.verb==Verb::WarriorDrop||c.verb==Verb::WarriorRestore||c.verb==Verb::WarriorBody;
+    if(c.verb==Verb::WarriorAt||c.verb==Verb::HumanInv||c.verb==Verb::WarriorRelease||keeping){
 #ifdef MUTANT_WARRIOR_LAB
         if(!g.puppetProbe){auto r=g;r.puppetProbe=true;return gate(r,c);}
 #endif
@@ -147,7 +157,13 @@ std::string gate(const Gate& g,const Command& c){
 #ifndef MUTANT_WARRIOR_LOADED
         if(!g.loaded)return "human experiment needs a loaded world";
 #endif
-        if(c.verb==Verb::HumanInv){auto r=g;r.inWorld=true;r.inEvent=false;r.riding=false;return gate(r);}
+        if(c.verb==Verb::HumanInv||c.verb==Verb::WarriorKept){auto r=g;r.inWorld=true;r.inEvent=false;r.riding=false;return gate(r);}
+#ifndef MUTANT_WARRIOR_KEEP_GATE
+        // warriordrop is a cleanup: any loaded world (also an event). The others change the game: the full gate below.
+        if(c.verb==Verb::WarriorDrop){auto r=g;r.inWorld=true;r.inEvent=false;r.riding=false;return gate(r);}
+#else
+        if(keeping){auto r=g;r.inWorld=true;r.inEvent=false;r.riding=false;return gate(r);}
+#endif
     }
 #ifndef MUTANT_SPAWNERS_CLEANUP_GATE
     if(cleanup(c)){
@@ -1222,6 +1238,61 @@ bool WarriorState::world(uint64_t p,uint64_t m,bool loaded){
 #endif
     porter=loaded?p:0;manager=loaded?m:0;return changed;
 }
+namespace {
+// One owned warrior: released and taken off the reinforcement lists and the route map; throws before anything is
+// changed when its identity or a list cannot be verified, and after the release when the release is not confirmed.
+void releaseOwned(const discovery::Sampler& s,uint64_t base,const MuleApi& api,const WarriorOwned& o){
+    const auto pool=warriorPool(s,base,o.resource);
+    const auto member=std::find(pool.ids.begin(),pool.ids.end(),o.id);
+#ifndef MUTANT_WARRIOR_OWNED
+    if(pool.unit.address!=o.unit||pool.unit.uuid!=o.uuid||member==pool.ids.end()||pool.actors[size_t(member-pool.ids.begin())]!=o.actor
+       ||!api.findActor||api.findActor(o.id)!=o.actor)throw std::runtime_error("owned actor identity changed; nothing released");
+#else
+    (void)member;
+#endif
+    const int32_t index=listed(s,base,o.id),n=get<int32_t>(s,base+ReinforceIds,-1);
+    if(index<0||n<=0||n>4096
+#ifndef MUTANT_WARRIOR_CAMP
+       ||mapSlot(s,base+ReinforceCamps,CampEntry,o.id)>=0
+#endif
+      )throw std::runtime_error("owned reinforcement missing or now belongs to a camp");
+    // Validate every list/map before calling release; a failed read must not look like an empty map.
+#ifndef MUTANT_WARRIOR_LISTS
+    for(auto list:{ReinforceIds,ReinforceHashes,ReinforceLifetimes}){uint64_t data=0;int32_t count=0,capacity=0;uint32_t value=0;
+        if(!s.read(base+list,&count,4)||count!=n||!s.read(base+list+4,&capacity,4)||capacity<n
+           ||!s.read(base+list+8,&data,8)||!data||!s.read(data+4*uint64_t(n-1),&value,4)||!s.read(data+4*uint64_t(index),&value,4))throw std::runtime_error("reinforcement lists unreadable/inconsistent");}
+    for(auto map:{ReinforceCamps,ReinforceRoutes}){uint64_t data=0;int32_t count=0,capacity=0;
+        if(!s.read(base+map,&data,8)||!s.read(base+map+8,&count,4)||!s.read(base+map+12,&capacity,4)
+           ||count<0||capacity<0||count>capacity||(capacity&&(capacity&(capacity-1)))||capacity>4096||(capacity&&!data))throw std::runtime_error("reinforcement map unreadable/invalid");
+        for(int32_t j=0;j<capacity;++j){uint8_t entry[24]{};const auto stride=map==ReinforceCamps?CampEntry:RouteEntry;
+            if(!s.read(data+stride*uint64_t(j),entry,size_t(stride)))throw std::runtime_error("reinforcement map entries unreadable");}}
+#endif
+    if(!api.release||!api.erase||!api.poke||!api.findActor)throw std::runtime_error("cleanup callbacks unavailable");
+#ifndef MUTANT_WARRIOR_RELEASE
+    if(!api.release(o.id)||api.findActor(o.id)||get<uint8_t>(s,o.actor+ActorLive,1))throw std::runtime_error("native release not confirmed; bookkeeping retained");
+#else
+    api.release(o.id);
+#endif
+    const auto slot=mapSlot(s,base+ReinforceRoutes,RouteEntry,o.id);if(slot>=0)api.erase(base+ReinforceRoutes,slot);
+    for(auto list:{ReinforceIds,ReinforceHashes,ReinforceLifetimes}){const auto data=get<uint64_t>(s,base+list+8);
+        if(index!=n-1){const auto last=get<uint32_t>(s,data+4*uint64_t(n-1));api.poke(data+4*uint64_t(index),&last,4);}
+        const int32_t less=n-1;api.poke(base+list,&less,4);}
+    if(listed(s,base,o.id)>=0||mapSlot(s,base+ReinforceRoutes,RouteEntry,o.id)>=0)throw std::runtime_error("cleanup verification failed");
+}
+// What the MULE actor's setup must have left in a new actor; empty when all of it is there.
+std::string badActor(const discovery::Sampler& s,const WarriorPool& pool,uint64_t actor){
+    uint64_t unit=0,stream=0,config=0,unitConfig=0,wantUnitConfig=0,pending=0;
+    if(!s.read(actor+ActorUnit,&unit,8)||!s.read(actor+ActorStream,&stream,8)||!s.read(actor+ActorConfig,&config,8)
+       ||!s.read(actor+ActorUnitConfig,&unitConfig,8)||!s.read(actor+ActorPending,&pending,8)
+       ||!s.read(pool.unit.resource+MuleUnitConfig,&wantUnitConfig,8))return "actor fields unreadable";
+    if(unit!=pool.unit.address)return "actor+0x10 is not the selected unit";
+    if(stream!=pool.unit.resource+BodyStream)return "actor+0xb0 is not the resource's body stream";
+    if(!config||config!=pool.config)return "actor+0xb8 is not the resource's config";
+    if(!unitConfig||unitConfig!=wantUnitConfig)return "actor+0xc0 is not the resource's unit config";
+    if(!pending)return "actor+0xe58 (pending spawn record) is null";
+    return {};
+}
+}
 std::vector<uint32_t> requestWarriors(const discovery::Sampler& s,uint64_t base,ReinforceFn fn,FreeFn free,uint64_t path,uint32_t n,uint64_t resource){
     const auto p=warriorPool(s,base,resource);warriorPath(s,base,path);
 #ifndef MUTANT_WARRIOR_NATIVE_ROOM
@@ -1247,6 +1318,10 @@ void warriorAt(const discovery::Sampler& s,uint64_t base,const Command& c,const 
             if(u.vtable!=MuleUnitVtable||reflectedType(s,base,u.resource)!=MuleResourceType||get<uint8_t>(s,u.resource+0x58,0xff)!=4)continue;
             if(resource)throw std::runtime_error("multiple battle warrior resources; select a humaninv resource address");
             resource=u.resource;}}
+#ifndef MUTANT_WARRIOR_AT_KEPT
+        // A kept resource must still be the kept object: its unit may be one warriorrestore made from it.
+        if(state.kept&&resource==state.kept->resource)if(auto why=warriorIntact(s,base,*state.kept);!why.empty())throw std::runtime_error("kept warrior resource changed: "+why);
+#endif
         const auto pool=warriorPool(s,base,resource);
         log("SPAWN warriorat resource "+hex(resource)+" UUID "+fullUuid(s,resource+ResourceUuid)+" unit "+hex(pool.unit.address)+" pool "+std::to_string(pool.unit.pool)+" live "+std::to_string(pool.unit.live)+" free "+std::to_string(warriorFree(pool))+" config "+hex(pool.config)+" variation "+hex(pool.variation)+" body loaded\n");
 #ifndef MUTANT_WARRIOR_ROOM
@@ -1273,13 +1348,22 @@ void warriorAt(const discovery::Sampler& s,uint64_t base,const Command& c,const 
 #ifndef MUTANT_WARRIOR_LOOKUP
                 if(api.findActor(id)!=actor||get<uint8_t>(s,actor+ActorLive)!=1||listed(s,base,id)<0){refuse("new ID lookup/live/reinforcement list mismatch; not moved, retained for cleanup: "+hex(id));continue;}
 #endif
+#ifndef MUTANT_WARRIOR_POINTERS
+                // Never leave an actor whose setup pointers are not the resource's: its body and AI read them every frame.
+                if(const auto bad=badActor(s,pool,actor);!bad.empty()){
+                    try{releaseOwned(s,base,api,fresh[i]);
+                        state.owned.erase(std::remove_if(state.owned.begin(),state.owned.end(),[&](const WarriorOwned& o){return o.id==id;}),state.owned.end());
+                        refuse("id "+hex(id)+" made in a bad state ("+bad+"): released at once");}
+                    catch(const std::exception& e){refuse("id "+hex(id)+" made in a bad state ("+bad+") and NOT released ("+e.what()+"): retained for warriorrelease");}
+                    continue;}
+#endif
                 auto at=c.at;
                 if(fresh.size()>1){const double a=6.283185307179586*double(i)/double(fresh.size());at[0]+=RingMetres*std::cos(a);at[1]+=RingMetres*std::sin(a);}
                 const bool moved=api.move(actor,at);
 #ifdef MUTANT_WARRIOR_LEDGER
                 state.owned.push_back(fresh[i]);
 #endif
-                log("SPAWN warriorat id "+hex(id)+" kind "+std::to_string((id>>13)&0xff)+" actor "+hex(actor)+" moved "+std::to_string(moved)+" LOD "+field<uint32_t>(s,actor+0x24)+" weak body "+pointerField(s,actor+0x68)+"; realization/AI/weapon unverified\n");
+                log("SPAWN warriorat id "+hex(id)+" kind "+std::to_string((id>>13)&0xff)+" actor "+hex(actor)+" moved "+std::to_string(moved)+" LOD "+field<uint32_t>(s,actor+ActorLod)+" weak body "+pointerField(s,actor+ActorBody)+" config "+pointerField(s,actor+ActorConfig)+" unit config "+pointerField(s,actor+ActorUnitConfig)+"; the unit's own update realizes it within 680 m (236 m while a catcher fight runs): warriorbody after a few seconds\n");
             }catch(const std::exception& e){refuse("id "+hex(id)+" not moved ("+e.what()+"); retained for cleanup");}
         }
         log("SPAWN warriorat requested "+std::to_string(c.count)+" returned "+std::to_string(ids.size())+"; owned key coop-warrior count "+std::to_string(state.owned.size())+"\n");
@@ -1289,48 +1373,222 @@ void warriorRelease(const discovery::Sampler& s,uint64_t base,const MuleApi& api
     if(state.owned.empty()){log("SPAWN warriorrelease: no owned warriors\n");return;}
     for(auto it=state.owned.begin();it!=state.owned.end();){
         try{
-            const auto o=*it;const auto pool=warriorPool(s,base,o.resource);
-            const auto member=std::find(pool.ids.begin(),pool.ids.end(),o.id);
-#ifndef MUTANT_WARRIOR_OWNED
-            if(pool.unit.address!=o.unit||pool.unit.uuid!=o.uuid||member==pool.ids.end()||pool.actors[size_t(member-pool.ids.begin())]!=o.actor
-               ||!api.findActor||api.findActor(o.id)!=o.actor)throw std::runtime_error("owned actor identity changed; nothing released");
-#else
-            (void)member;
-#endif
-            const int32_t index=listed(s,base,o.id),n=get<int32_t>(s,base+ReinforceIds,-1);
-            if(index<0||n<=0||n>4096
-#ifndef MUTANT_WARRIOR_CAMP
-               ||mapSlot(s,base+ReinforceCamps,CampEntry,o.id)>=0
-#endif
-              )throw std::runtime_error("owned reinforcement missing or now belongs to a camp");
-            // Validate every list/map before calling release; a failed read must not look like an empty map.
-#ifndef MUTANT_WARRIOR_LISTS
-            for(auto list:{ReinforceIds,ReinforceHashes,ReinforceLifetimes}){uint64_t data=0;int32_t count=0,capacity=0;uint32_t value=0;
-                if(!s.read(base+list,&count,4)||count!=n||!s.read(base+list+4,&capacity,4)||capacity<n
-                   ||!s.read(base+list+8,&data,8)||!data||!s.read(data+4*uint64_t(n-1),&value,4)||!s.read(data+4*uint64_t(index),&value,4))throw std::runtime_error("reinforcement lists unreadable/inconsistent");}
-            for(auto map:{ReinforceCamps,ReinforceRoutes}){uint64_t data=0;int32_t count=0,capacity=0;
-                if(!s.read(base+map,&data,8)||!s.read(base+map+8,&count,4)||!s.read(base+map+12,&capacity,4)
-                   ||count<0||capacity<0||count>capacity||(capacity&&(capacity&(capacity-1)))||capacity>4096||(capacity&&!data))throw std::runtime_error("reinforcement map unreadable/invalid");
-                for(int32_t j=0;j<capacity;++j){uint8_t entry[24]{};const auto stride=map==ReinforceCamps?CampEntry:RouteEntry;
-                    if(!s.read(data+stride*uint64_t(j),entry,size_t(stride)))throw std::runtime_error("reinforcement map entries unreadable");}}
-#endif
-            if(!api.release||!api.erase||!api.poke||!api.findActor)throw std::runtime_error("cleanup callbacks unavailable");
-#ifndef MUTANT_WARRIOR_RELEASE
-            if(!api.release(o.id)||api.findActor(o.id)||get<uint8_t>(s,o.actor+ActorLive,1))throw std::runtime_error("native release not confirmed; bookkeeping retained");
-#else
-            api.release(o.id);
-#endif
-            const auto slot=mapSlot(s,base+ReinforceRoutes,RouteEntry,o.id);if(slot>=0)api.erase(base+ReinforceRoutes,slot);
-            for(auto list:{ReinforceIds,ReinforceHashes,ReinforceLifetimes}){const auto data=get<uint64_t>(s,base+list+8);
-                if(index!=n-1){const auto last=get<uint32_t>(s,data+4*uint64_t(n-1));api.poke(data+4*uint64_t(index),&last,4);}
-                const int32_t less=n-1;api.poke(base+list,&less,4);}
-            if(listed(s,base,o.id)>=0||mapSlot(s,base+ReinforceRoutes,RouteEntry,o.id)>=0)throw std::runtime_error("cleanup verification failed");
+            const auto o=*it;releaseOwned(s,base,api,o);
             log("SPAWN warriorrelease id "+hex(o.id)+": native lookup gone, route/camp/list entries gone\n");
             it=state.owned.erase(it);
         }catch(const std::exception& e){log("SPAWN warriorrelease refused id "+hex(it->id)+": "+e.what()+"\n");++it;}
     }
 }
-void humanInventory(const discovery::Sampler& s,uint64_t base,const MuleApi& api,const MissionApi& missions,const Log& log){
+// ---- Warriors in the open world: keep, restore, drop, realization ----
+int bodyStream(const discovery::Sampler& s,uint64_t resource){
+    uint64_t h=0,entry=0,a=0,b=0;
+    if(!resource||!s.read(resource+BodyStream,&h,8)||!h||!s.read(h,&entry,8)||!entry)return 0;
+    if(bodyData(s,resource))return 2;
+    // 0x1de1350: no link while both the entry's +0x10 and +0x18 are null.
+    if(!s.read(entry+0x10,&a,8)||!s.read(entry+0x18,&b,8))return 0;
+    return a||b?1:0;
+}
+namespace {
+// The unit made from exactly this resource object (0x22facd0 and 0x22fb000 compare unit+0x80 by address), and how
+// many units carry its UUID (0x22fac00, the reinforcement request's lookup, matches by UUID). False when unreadable.
+struct WarriorUnits { uint64_t unit=0;uint32_t sameUuid=0,pool=0,live=0; };
+bool warriorUnits(const discovery::Sampler& s,uint64_t base,uint64_t resource,const std::array<uint8_t,16>& uuid,WarriorUnits& out){
+    uint64_t m=0,array=0;int32_t count=0;out={};
+    if(!s.read(base+ActorManagerSlot,&m,8)||!m||!s.read(m+Units,&count,4)||count<0||count>int32_t(MaxUnits)
+       ||!s.read(m+UnitArray,&array,8)||(count&&!array))return false;
+    for(int32_t i=0;i<count;++i){
+        uint64_t u=0,r=0;std::array<uint8_t,16> id{};
+        if(!s.read(array+8*uint64_t(i),&u,8))return false;
+        if(!u)continue;
+        if(!s.read(u+UnitResource,&r,8))return false;
+        if(!r)continue;
+        if(!s.read(r+ResourceUuid,id.data(),16))return false;
+        if(id==uuid)++out.sameUuid;
+        if(r!=resource)continue;
+        if(out.unit)return false;
+        uint64_t actors=0;out.unit=u;
+        if(!s.read(u+UnitPool,&out.pool,4)||out.pool>MaxPool||!s.read(u+UnitActors,&actors,8)||(out.pool&&!actors))return false;
+        for(uint32_t j=0;j<out.pool;++j){uint64_t a=0;uint8_t live=0;
+            if(!s.read(actors+8*uint64_t(j),&a,8)||!a||!s.read(a+ActorLive,&live,1))return false;
+            if(live)++out.live;}
+    }
+    return true;
+}
+bool imageObject(const discovery::Sampler& s,uint64_t base,uint64_t object){const uint64_t vt=rvaOf(s,base,object);return vt&&vt<0x10000000;}
+}
+std::string warriorIntact(const discovery::Sampler& s,uint64_t base,const KeptWarrior& k){
+#ifdef MUTANT_WARRIOR_KEPT_INTACT
+    (void)s;(void)base;(void)k;return {};
+#else
+    if(!k.resource)return "nothing kept";
+    if(rvaOf(s,base,k.resource)!=k.resourceVtable||reflectedType(s,base,k.resource)!=MuleResourceType)return "the unit resource's vtable changed (freed or reused)";
+    if(uuidAt(s,k.resource+ResourceUuid)!=k.uuid)return "the unit resource's UUID changed";
+    if(get<uint8_t>(s,k.resource+0x58,0xff)!=4)return "the unit resource is no longer Warriors_Battle";
+    if(!refs(s,k.resource))return "the unit resource's reference count is 0";
+    if(!k.config||get<uint64_t>(s,k.resource+MuleConfig)!=k.config||!k.unitConfig||get<uint64_t>(s,k.resource+MuleUnitConfig)!=k.unitConfig)return "the unit resource names another config or unit config";
+    for(const auto& h:k.held)if(rvaOf(s,base,h.object)!=h.vtable||!refs(s,h.object))return h.what+" changed or lost its references";
+    return {};
+#endif
+}
+void warriorKeep(const discovery::Sampler& s,uint64_t base,const Command& c,WarriorState& state,const WarriorApi& api,const Log& log){
+    auto refuse=[&](const std::string& why){log("SPAWN warriorkeep refused: "+why+"; nothing is held, do not rely on it after the replay\n");};
+    if(c.verb!=Verb::WarriorKeep||!api.addRef||!api.release)return refuse("not a keep or the reference natives are missing");
+    if(state.kept){
+        const auto why=warriorIntact(s,base,*state.kept);
+        log("SPAWN warriorkeep: resource "+hex(state.kept->resource)+" is kept already ("+(why.empty()?std::string("intact"):why)+"); warriordrop first for another\n");return;}
+    try{
+        uint64_t resource=c.address;
+        if(!resource){for(const auto& u:readUnits(s,base)){
+            if(u.vtable!=MuleUnitVtable||reflectedType(s,base,u.resource)!=MuleResourceType||get<uint8_t>(s,u.resource+0x58,0xff)!=4)continue;
+            if(resource)throw std::runtime_error("multiple battle warrior resources; give a humaninv resource address");
+            resource=u.resource;}}
+        // The same strict read warriorat makes: exact classes, type 4, config, unit config, variation, loaded body
+        // data with its entity resource, a readable pool.
+        const auto pool=warriorPool(s,base,resource);
+        KeptWarrior k;k.resource=resource;k.resourceVtable=rvaOf(s,base,resource);k.uuid=pool.unit.uuid;k.config=pool.config;
+        uint64_t lowLod=0,body=bodyData(s,resource),entity=0,second=0;
+        if(!s.read(resource+MuleUnitConfig,&k.unitConfig,8)||!k.unitConfig||!s.read(resource+MuleLowLod,&lowLod,8)
+           ||!body||!s.read(body+BodyEntityResource,&entity,8)||!entity||!s.read(body+BodySecondResource,&second,8))
+            throw std::runtime_error("unit config, low-LOD data or body data unreadable");
+        struct Want{uint64_t object;const char* what;bool required;};
+        const Want wants[]={{resource,"unit resource",true},{k.config,"config (+0x60)",true},{k.unitConfig,"unit config (+0x68)",true},
+            {lowLod,"low-LOD data (+0x70)",false},{pool.variation,"variation (+0x80)",false},{body,"body data",true},
+            {entity,"body entity resource (+0x38)",true},{second,"body second resource (+0x40)",false}};
+        // Everything is checked before the first reference is taken.
+#ifndef MUTANT_WARRIOR_KEEP_MISSING
+        for(const auto& w:wants){
+            if(!w.object){if(w.required)throw std::runtime_error(std::string(w.what)+" is null");continue;}
+            if(!imageObject(s,base,w.object)||!refs(s,w.object))throw std::runtime_error(std::string(w.what)+" "+hex(w.object)+" has no image vtable or no references");}
+#endif
+        bool failed=false;
+        for(const auto& w:wants){
+            if(!w.object){log("SPAWN warriorkeep: "+std::string(w.what)+" is null: not held (the game allows it)\n");continue;}
+            if(std::any_of(k.held.begin(),k.held.end(),[&](const ArenaHold& h){return h.object==w.object;})){log("SPAWN warriorkeep: "+std::string(w.what)+" "+hex(w.object)+" is held already (shared)\n");continue;}
+            const uint32_t before=refs(s,w.object);
+#ifndef MUTANT_WARRIOR_KEEP_REF
+            api.addRef(w.object);
+#endif
+            const uint32_t after=refs(s,w.object);
+            if(after!=before+1){log("SPAWN warriorkeep: "+std::string(w.what)+" reference increment not verified ("+std::to_string(before)+" -> "+std::to_string(after)+")\n");failed=true;break;}
+            k.held.push_back({w.object,rvaOf(s,base,w.object),w.what});
+            log("SPAWN warriorkeep: "+std::string(w.what)+" "+hex(w.object)+" vtable "+hex(k.held.back().vtable)+", references "+std::to_string(before)+" -> "+std::to_string(after)+"\n");}
+        if(failed){
+            for(auto it=k.held.rbegin();it!=k.held.rend();++it)if(rvaOf(s,base,it->object)==it->vtable&&refs(s,it->object))api.release(it->object);
+            return refuse("hold incomplete (the new references were given back)");}
+        state.kept=k;
+        log("SPAWN warriorkeep ready: resource "+hex(resource)+" UUID "+fullUuid(s,resource+ResourceUuid)+", "+std::to_string(k.held.size())+" objects held; the replay may end (warriorrelease first)\n");
+    }catch(const std::exception& e){refuse(e.what());}
+}
+void warriorKeptRead(const discovery::Sampler& s,uint64_t base,const WarriorState& state,const Log& log){
+    if(!state.kept){log("SPAWN warriorkept: nothing kept\n");return;}
+    const auto& k=*state.kept;const auto why=warriorIntact(s,base,k);
+    WarriorUnits u;const bool read=warriorUnits(s,base,k.resource,k.uuid,u);
+    const int stream=why.empty()?bodyStream(s,k.resource):0;const uint64_t body=why.empty()?bodyData(s,k.resource):0;
+    const bool heldBody=std::any_of(k.held.begin(),k.held.end(),[&](const ArenaHold& h){return h.object==body;});
+    log("SPAWN warriorkept: resource "+hex(k.resource)+" "+(why.empty()?std::string("intact"):why)+", references "+std::to_string(refs(s,k.resource))
+        +", unit "+(!read?std::string("unreadable"):u.unit?hex(u.unit)+" pool "+std::to_string(u.pool)+" live "+std::to_string(u.live):std::string("not loaded"))
+        +", units with its UUID "+(read?std::to_string(u.sameUuid):std::string("unknown"))+(k.listed?", listed by warriorrestore":"")
+        +", body stream "+(stream==2?"loaded "+hex(body)+(heldBody?" (the held object)":" (a new object)"):stream==1?std::string("linked, not loaded"):std::string("no link"))
+        +", owned warriors "+std::to_string(state.owned.size())+"\n");
+    for(const auto& h:k.held){
+        const bool same=rvaOf(s,base,h.object)==h.vtable;
+        log("SPAWN warrior held "+h.what+" "+hex(h.object)+": "+(same?"same object, references "+std::to_string(refs(s,h.object)):std::string("vtable changed (freed or reused)"))+"\n");}
+}
+void warriorRestore(const discovery::Sampler& s,uint64_t base,WarriorState& state,const WarriorApi& api,const Log& log){
+    auto refuse=[&](const std::string& why){log("SPAWN warriorrestore refused: "+why+"\n");};
+    if(!state.kept)return refuse("nothing kept (warriorkeep inside the Cliff replay first)");
+    if(!api.list)return refuse("the listing native is missing");
+    auto& k=*state.kept;
+#ifndef MUTANT_WARRIOR_RESTORE_INTACT
+    if(const auto why=warriorIntact(s,base,k);!why.empty())return refuse(why);
+#endif
+    uint64_t manager=0;WarriorUnits u;
+    if(!s.read(base+ActorManagerSlot,&manager,8)||!manager||!warriorUnits(s,base,k.resource,k.uuid,u))return refuse("the current world's actor manager or unit list is unreadable");
+    if(u.unit){log("SPAWN warriorrestore: the unit "+hex(u.unit)+" of the kept resource is loaded already (the replay's, or restored before): nothing to do\n");return;}
+#ifndef MUTANT_WARRIOR_RESTORE_UUID
+    // The request finds its unit by UUID: a second unit with it (the replay loaded again) would be ambiguous.
+    if(u.sameUuid)return refuse("another loaded unit resource carries the kept UUID (the replay runs?); warriordrop, then keep that one");
+#endif
+#ifndef MUTANT_WARRIOR_RESTORE_RECEIPT
+    k.listed=true;k.manager=manager;   // cleanup ownership before the native runs
+#endif
+    api.list(k.resource);
+    k.listed=true;k.manager=manager;
+    WarriorUnits after;
+    if(!warriorUnits(s,base,k.resource,k.uuid,after)||!after.unit||rvaOf(s,base,after.unit)!=MuleUnitVtable){
+        if(warriorUnits(s,base,k.resource,k.uuid,after)&&!after.unit)k.listed=false;
+        return refuse("the handler made no MULE unit for the kept resource (MaxInstanceCount over the id range, or the list is unreadable)");}
+    const int stream=bodyStream(s,k.resource);
+    log("SPAWN warriorrestore: unit "+hex(after.unit)+" made from the kept resource "+hex(k.resource)+", pool "+std::to_string(after.pool)+" live "+std::to_string(after.live)
+        +", body stream "+(stream==2?"loaded "+hex(bodyData(s,k.resource)):stream==1?std::string("linked, not loaded yet (it streams: warriorkept until loaded)"):std::string("NO LINK: the body cannot stream here"))+"\n");
+}
+void warriorDrop(const discovery::Sampler& s,uint64_t base,WarriorState& state,const WarriorApi& api,const Log& log){
+    auto refuse=[&](const std::string& why){log("SPAWN warriordrop refused: "+why+"\n");};
+    if(!state.kept){log("SPAWN warriordrop: nothing kept\n");return;}
+    if(!api.release||!api.unlist)return refuse("the release natives are missing");
+    auto& k=*state.kept;
+#ifndef MUTANT_WARRIOR_DROP_OWNED
+    if(!state.owned.empty())return refuse(std::to_string(state.owned.size())+" owned warrior(s) still live on this resource: warriorrelease first");
+#endif
+    if(k.listed){
+        uint64_t manager=0;WarriorUnits u;const auto why=warriorIntact(s,base,k);
+        if(!s.read(base+ActorManagerSlot,&manager,8)||!warriorUnits(s,base,k.resource,k.uuid,u))return refuse("the actor manager or unit list is unreadable: the restored unit stays, nothing given back");
+        if(manager!=k.manager||!u.unit){log("SPAWN warriordrop: the unit warriorrestore made is gone (another actor manager or unit list): nothing to unlist\n");k.listed=false;}
+        else{
+            // The unit reads the resource every frame: it goes before the references, and only as the kept object.
+            if(!why.empty())return refuse("the restored unit is listed but the kept resource changed ("+why+"): left alone");
+#ifndef MUTANT_WARRIOR_DROP_LIVE
+            if(u.live)return refuse("the restored unit has "+std::to_string(u.live)+" live actor(s): warriorrelease first");
+#endif
+#ifndef MUTANT_WARRIOR_DROP_UNLIST
+            api.unlist(k.resource);
+#endif
+            WarriorUnits after;
+            if(!warriorUnits(s,base,k.resource,k.uuid,after)||after.unit)return refuse("the unit is still listed after 0x22fb000: the references stay");
+            k.listed=false;log("SPAWN warriordrop: restored unit "+hex(u.unit)+" taken away (0x22fb000)\n");}
+    }
+    for(auto it=k.held.rbegin();it!=k.held.rend();++it){
+#ifndef MUTANT_WARRIOR_DROP_CHANGED
+        if(rvaOf(s,base,it->object)!=it->vtable||!refs(s,it->object)){log("SPAWN warriordrop: "+it->what+" "+hex(it->object)+" changed: left alone\n");continue;}
+#endif
+        api.release(it->object);log("SPAWN warriordrop: "+it->what+" "+hex(it->object)+" given back\n");}
+    state.kept.reset();
+}
+void warriorBody(const discovery::Sampler& s,uint64_t base,const MuleApi& api,const WarriorApi& wapi,WarriorState& state,const Log& log){
+    if(state.owned.empty()){log("WARRIORBODY: no owned warriors\n");return;}
+    auto line=[&](uint64_t actor){
+        const uint64_t weak=get<uint64_t>(s,actor+ActorBody);
+        return "LOD "+field<uint32_t>(s,actor+ActorLod)+" weak body "+hex(weak)+" body class "+hex(rvaOf(s,base,weak>=0x20?weak-0x20:0))+" flags "+hex(get<uint32_t>(s,actor+ActorFlags))+" state "+field<uint32_t>(s,actor+0xea0);};
+    for(const auto& o:state.owned){
+        try{
+            const auto pool=warriorPool(s,base,o.resource);const auto member=std::find(pool.ids.begin(),pool.ids.end(),o.id);
+#ifndef MUTANT_WARRIOR_BODY_OWNED
+            if(pool.unit.address!=o.unit||member==pool.ids.end()||pool.actors[size_t(member-pool.ids.begin())]!=o.actor||!api.findActor||api.findActor(o.id)!=o.actor
+               ||get<uint8_t>(s,o.actor+ActorLive)!=1)throw std::runtime_error("owned actor identity changed or not live");
+#else
+            (void)member;
+#endif
+            const int stream=bodyStream(s,o.resource);uint32_t lod=0xff,flags=0;uint64_t weak=0;uint8_t noLod=1;
+            if(!s.read(o.actor+ActorLod,&lod,4)||!s.read(o.actor+ActorBody,&weak,8)||!s.read(o.actor+ActorFlags,&flags,4)||!s.read(o.actor+ActorNoLod,&noLod,1))throw std::runtime_error("actor LOD/body unreadable");
+            log("WARRIORBODY id "+hex(o.id)+" actor "+hex(o.actor)+" before: "+line(o.actor)+" stream "+(stream==2?"loaded":stream==1?"linked, not loaded":"no link")+"\n");
+#ifndef MUTANT_WARRIOR_BODY_ONCE
+            if(weak||lod!=0){log("WARRIORBODY id "+hex(o.id)+(weak&&lod==2?" realized by the game: nothing to do\n":" not at LOD 0 without a body: left to the game\n"));continue;}
+#endif
+#ifndef MUTANT_WARRIOR_BODY_STREAM
+            // The game's LOD pass skips these itself (0x2ae2040 without a loaded stream; 0x2ad13b0 for flag bits 0
+            // and 12 and the byte +0x1086): promoting one would go against it.
+            if(stream!=2)throw std::runtime_error("the body stream is not loaded: no promotion (the game's unit update makes none either)");
+            if((flags&0x1001)||noLod)throw std::runtime_error("the game keeps this actor without a LOD (flags bit 0/12 or +0x1086): no promotion");
+            if(const auto bad=badActor(s,pool,o.actor);!bad.empty())throw std::runtime_error(bad+": no promotion");
+#endif
+            if(!wapi.promote)throw std::runtime_error("the promotion native is missing");
+            wapi.promote(o.actor);
+            const uint64_t now=get<uint64_t>(s,o.actor+ActorBody);
+            log("WARRIORBODY id "+hex(o.id)+" after 0x22f6e90: "+line(o.actor)+(now&&get<uint32_t>(s,o.actor+ActorLod)==2?"; promoted":"; NOT realized (the body creation returned nothing: entity pool or resource)")+"\n");
+        }catch(const std::exception& e){log("WARRIORBODY refused id "+hex(o.id)+": "+e.what()+"\n");}
+    }
+}
+void humanInventory(const discovery::Sampler& s,uint64_t base,const MuleApi& api,const MissionApi& missions,const Log& log,const std::vector<WarriorOwned>* owned){
     // Deliberately independent of storyboss::readLocal: no BossBattle/replay early-return, no sharing or writes.
     const auto units=readUnits(s,base);size_t found=0;
     for(const auto& u:units){
@@ -1350,6 +1608,10 @@ void humanInventory(const discovery::Sampler& s,uint64_t base,const MuleApi& api
             log("HUMANINV actor "+hex(a)+" class "+hex(rvaOf(s,base,a))+" id "+hex(id)+" kind "+std::to_string((id>>13)&0xff)+" poolSlot "+std::to_string(i)+" live "+live+" nativeLookup "+lookup+" matchesPool "+(lookup==hex(a)?"yes":"no/unknown")+" LOD "+field<uint32_t>(s,a+0x24)+" locator "+pointerField(s,a+0x18)+" weakBody "+pointerField(s,a+0x68)+" bodyClass "+hex(rvaOf(s,base,get<uint64_t>(s,a+0x68)>=0x20?get<uint64_t>(s,a+0x68)-0x20:0))+" components/weapon/target/AI unknown\n");
             if(u.vtable==HiggsUnitVtable)log("HUMANINV higgs "+hex(a)+" config "+pointerField(s,a+0x180)+" phase "+field<uint8_t>(s,a+0x154)+" life "+field<float>(s,a+0x158)+" pending "+field<int32_t>(s,a+0x188)+" fullLives "+field<float>(s,a+0x160)+","+field<float>(s,a+0x164)+","+field<float>(s,a+0x168)+" candidates "+field<int32_t>(s,a+0x130)+" marks "+field<int32_t>(s,a+0x140)+"\n");
             if(u.vtable==MuleUnitVtable)log("HUMANINV warrior "+hex(a)+" state "+field<uint32_t>(s,a+0xea0)+" flags "+field<uint32_t>(s,a+0xea4)+" reinforcementIndex "+std::to_string(listed(s,base,id))+" campMapSlot "+std::to_string(mapSlot(s,base+ReinforceCamps,CampEntry,id))+" routeMapSlot "+std::to_string(mapSlot(s,base+ReinforceRoutes,RouteEntry,id))+" (-1 means absent or unreadable)\n");
+            // Actor fields the setup 0x2aae2d0 and the request 0x2b2dce0 write, and those the LOD pass 0x2ad13b0 reads.
+            if(u.vtable==MuleUnitVtable&&get<uint8_t>(s,a+ActorLive))log("HUMANINV warrior "+hex(a)+" ai state11c "+field<uint32_t>(s,a+0x11c)+" flags120 "+pointerField(s,a+0x120)+" config "+pointerField(s,a+ActorConfig)+" unitConfig "+pointerField(s,a+ActorUnitConfig)+" variation "+pointerField(s,a+ActorVariation)+" stream "+pointerField(s,a+ActorStream)
+                +" campEntry "+pointerField(s,a+0x350)+" campActor "+field<uint32_t>(s,a+0x374)+" timer "+field<float>(s,a+0x39c)+" lifetime "+field<float>(s,a+0x3a0)+" lodRank "+field<int32_t>(s,a+0x36c)+" noLod "+field<uint8_t>(s,a+ActorNoLod)+" pending "+pointerField(s,a+ActorPending)
+                +" owned "+(owned&&std::any_of(owned->begin(),owned->end(),[&](const WarriorOwned& o){return o.actor==a&&o.id==id;})?"yes":"no")+"; target/weapon: no actor offset established (the entity's AI holds them)\n");
             if(u.vtable==CliffUnitVtable)log("HUMANINV cliff "+hex(a)+" locator "+pointerField(s,a+0xb0)+" config "+pointerField(s,a+0xb8)+" battlePoint "+pointerField(s,a+0x170)+" nextPoint "+pointerField(s,a+0x178)+" camp "+pointerField(s,a+0xd8)+" life "+field<float>(s,a+0x160)+" escapes "+field<int32_t>(s,a+0x210)+"\n");
         }
     }
@@ -1443,6 +1705,39 @@ MuleApi nativeMules(discovery::Sampler& s){
     a.release=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+ActorManagerSlot);return M&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(B+ActorRelease)(M,&id);};
     a.erase=[B](uint64_t map,int32_t slot){reinterpret_cast<void(*)(uint64_t,int32_t)>(B+MapErase)(map,slot);};
     a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
+    return a;
+#endif
+}
+WarriorApi nativeWarriors(discovery::Sampler& s){
+#ifndef _WIN32
+    (void)s;throw std::runtime_error("the warrior natives need the game (Windows)");
+#else
+    check(s,ListUnits,{0x40,0x53,0x55,0x56,0x57,0x48,0x83,0xec,0x78,0x48,0x8b,0x05,0x50,0x63,0xc6,0x02},"the actor manager's loaded-objects handler 0x22facd0");
+    check(s,UnlistUnits,{0x4c,0x8b,0xdc,0x53,0x55,0x56,0x57,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x83,0xec},"the actor manager's removed-objects handler 0x22fb000");
+    check(s,LodFinish,{0x40,0x53,0x48,0x83,0xec,0x20,0x80,0x79,0x20,0x00,0x48,0x8b,0xd9,0x74,0x14,0x48},"the LOD finish 0x22f6e90");
+    check(s,MuleBodyCreate,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57},"the MULE actor's body creation 0x2ab4db0");
+    check(s,CollectionAdd,{0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x48,0x89,0x74,0x24,0x38,0x48},"the collection add 0x1c17b40");
+    check(s,CollectionIndex,{0x40,0x55,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x83,0xec,0x70,0x48,0x8d},"the collection index 0x1907da0");
+    check(s,CollectionDestroy,{0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48},"the collection destructor 0x19064f0");
+    check(s,ObjectRelease,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xb8,0xff,0xff,0xff,0xff,0xf0,0x0f},"the engine release 0x19f5e50");
+    if(*reinterpret_cast<uint64_t*>(s.base+CollectionVtable)!=s.base+0x1906230)throw std::runtime_error("the object collection's vtable differs from the pinned image");
+    if(get<uint64_t>(s,s.base+WarriorActorVtable+0x100)!=s.base+MuleBodyCreate)throw std::runtime_error("the MULE actor's body creation slot changed");
+    const uint64_t B=s.base;WarriorApi a;
+    a.addRef=[](uint64_t object){__atomic_fetch_add(reinterpret_cast<uint32_t*>(object+RefCount),1u,__ATOMIC_SEQ_CST);};
+    a.release=[B](uint64_t object){reinterpret_cast<void(*)(uint64_t)>(B+ObjectRelease)(object);};
+    // A collection holding the unit resource, handed to the actor manager's handler as its file's load (or unload) does
+    // (the catcher manager's handler passes its collection on the same way, 0x2a1cf47 / 0x2a27700).
+    auto handle=[B](uint64_t handler,uint64_t resource){
+        const uint64_t M=*reinterpret_cast<uint64_t*>(B+ActorManagerSlot);if(!M)return;
+        struct Collection{uint64_t vtable,index0,index1;int32_t count,capacity;uint64_t data;} c{B+CollectionVtable,0,0,0,0,0};
+        reinterpret_cast<void(*)(Collection*,uint64_t)>(B+CollectionAdd)(&c,resource);
+        reinterpret_cast<void(*)(Collection*)>(B+CollectionIndex)(&c);
+        try{reinterpret_cast<void(*)(uint64_t,Collection*)>(B+handler)(M,&c);}
+        catch(...){reinterpret_cast<void(*)(Collection*)>(B+CollectionDestroy)(&c);throw;}
+        reinterpret_cast<void(*)(Collection*)>(B+CollectionDestroy)(&c);};
+    a.list=[handle](uint64_t r){handle(ListUnits,r);};
+    a.unlist=[handle](uint64_t r){handle(UnlistUnits,r);};
+    a.promote=[B](uint64_t actor){reinterpret_cast<void(*)(uint64_t)>(B+LodFinish)(actor);};
     return a;
 #endif
 }

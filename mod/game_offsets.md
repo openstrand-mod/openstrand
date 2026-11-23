@@ -10221,3 +10221,111 @@ at the chosen patrol path and destination, and AI requests for Cliff/camp data. 
 not prove every streamed dependency remains resident or that a soldier fights without Cliff. Do not retain a
 human arena, synthesize a locator, invoke Cliff summoning, force global boss/WW flags or test resource unload with
 owned warriors still active. Higgs/Cliff creation, resource retention and group encounter identity are later steps.
+
+## Warriors in the open world
+
+Engineering reference for the `puppet.cargo` lab commands `warriorkeep`, `warriorkept`, `warriorrestore`,
+`warriordrop` and `warriorbody` (`mod/spawners.h`), step 3 of
+[Higgs and Cliff in the open world](../research/human-bosses-open-world.md). **In development, 2026-11-23.** Target:
+Steam build 13300582. "Binary" below means read instruction by instruction in the pinned executable; "inferred"
+means deduced and not read or run.
+None of these five commands has run in a game.
+
+### What a warrior needs (binary)
+
+| Item | Where | Evidence |
+|---|---|---|
+| Unit resource `DSMuleGameActorUnitResource` (vtable `0x3db4f58`) | `unit+0x80`; argument 6 of `0x2b2dce0` | Its destructor `0x2a9a920` releases `+0x80`, `+0x70`, `+0x68`, `+0x60` with `0x19f5e50` and tears down the stream reference `+0x38` (`0x1dda190`): the four are reference-counted objects the resource owns |
+| Config `+0x60` | `actor+0xb8` | Setup `0x2aae2d0` takes it from the setup's `+0x58` or the resource and reads its `+0x20/+0x28` at once for every type but 2; no null test |
+| Unit config `+0x68` | `actor+0xc0` | Setup reads its `+0x20`, `+0x24`, `+0x50` unconditionally (`0x2aae50c..0x2aae525`); a locator's `+0x108` would replace it, a reinforcement has no locator |
+| Variation `+0x80` | `actor+0xc8` | May be null (it was null for the battle warriors seen live; the first 400 instructions of the setup store it untested and do not read it, the rest was not read) |
+| Low-LOD data `+0x70` | not read by the setup | Held when set |
+| Body stream `+0x38` | `actor+0xb0 = &resource+0x38` | `0x1dde990` resolves it: handle `h = *ref`, entry `*h`, loaded while bit 7 of byte `*(h+8) >> 52`, data `*(entry+0x20)`. `0x1de1350` says "no link" while the entry is null or both its `+0x10` and `+0x18` are null |
+| Body data `GameActorSpecificData` (`0x3cfbc38`) | resolved from the stream | Its `+0x38` EntityResource is what the body is made from; `+0x40` a second resource |
+| Pending spawn record | `actor+0xe58` | Allocated by the setup (`0x2cd4c80(8)`), as for vehicles |
+| Patrol path | argument 1 of `0x2b2dce0` | Used three ways only: matched by ObjectUUID against the loaded `DSPatrolPath`s of the world registry, node 0 (and 1) for the spawn transform, and its UUID copied into the id->route map (`0x2b2e642..0x2b2e653`). The other reader of that map, `0x2b2c8f0`, compares UUIDs to remove a path's reinforcements. So a warrior needs **no path of its own unit**: any loaded patrol path with a node serves the request. Whether the warrior's AI later wants patrol data of its own is not established |
+| Camp | argument 8, null here | With a type of 3 or more the setup leaves `actor+0x350` null (`0x2aae3e8..0x2aae483`); real battlefield soldiers are reinforcements with a camp-map entry (live inventory) |
+
+The actor's per-frame update `0x2acc610` reads none of these pointers (the MULE manager `*(image+0x7bf09d8)+0x7a8`
+and actor flags only). The body's components read them once the body exists; that code was not read.
+
+### Unit lifetime (binary)
+
+- `0x22facd0(M, collection)`, the actor manager's loaded-objects handler: for each `GameActorUnitResource`
+  (`0x4af0e20`) of the collection it skips a resource some unit of the same class already names **by address**
+  (`unit+0x80`), computes the first id as the highest `first + MaxInstanceCount` of that class, skips when it would pass
+  `0x2000`, otherwise makes the unit (`0x22f73e0`), sets `unit+0x30` and calls unit `vt[+0x48]`. For the MULE unit
+  that is `0x2aa7200`: the base `0x22f70c0` allocates the pool (`vt[+0xb0]`) and, when the stream's flags byte is 0,
+  asks the streamer for the body data (`(*(image+0x7ae90e0))->vt[+0x38](ref, 7)`), then the unit registers with the
+  MULE manager. The catcher manager's handler hands its collection to the same function (`0x2a1cf47`), which is how
+  `arenarestore` already made a unit live.
+- `0x22fb000(M, collection)`, the removed-objects handler: the unit whose `+0x80` is the resource gets `vt[+0x50]`
+  (teardown, which releases the stream) and is deleted. The replay's own unload does this to the warrior unit
+  whatever the mod holds.
+- `0x22fac00(M, resource)`, the request's lookup, matches by OriginalUUID. Two units with one UUID (the kept
+  resource restored and the replay loaded again) would be ambiguous: `warriorrestore` refuses then.
+
+### Realization (binary, and one live observation)
+
+The MULE unit's `vt[+0x90]` (`0x2ae2040`) returns at once unless the unit resource's body stream has no link or is
+loaded. Otherwise `0x2ad13b0` gives every live actor its squared distance to the position at
+`*(image+0x7bc4e70)+0xa0`: an actor at LOD 0 counts within 680 m and one at LOD 2 within 700 m (236 m / 256 m while a
+catcher fight runs or the bytes `+0x238/+0x239` of `*(image+0x7bebec0)` are set), unless bit 0 or 12 of `actor+0xea4`
+or the byte `actor+0x1086` is set; `0x22f9300` then moves LODs. Actors with bit 14 of `+0xea4` at LOD 0 are promoted
+directly with `0x22f6e90(actor)` (`0x2ae2218`).
+
+`0x22f6e90` calls actor `vt[+0x100]` and writes LOD 2 when it returns true. For the MULE actor that is `0x2ab4db0`,
+which guards itself: with a body it returns true; otherwise it needs `actor+0xb0`, a link, a loaded stream and a
+non-null EntityResource, then makes the entity (`0x2dc8060`, else unit `vt[+0xc0]` while the unit's count is under
+`0x22f78f0()`), and returns **false** when no body was made. Unlike the vehicle's `0x2f72cc0` it cannot publish LOD 2
+without a body.
+
+Live (2026-11-23, inside the Cliff replay): a warrior made by `warriorat` read LOD 0 with no body right after the
+request and LOD 2 with a body of class `0x3def9b0` at the next inventory, with no promotion by the mod. So the game
+realizes a reinforcement warrior by itself while its stream is loaded. `warriorbody` reads the same fields; it
+calls `0x22f6e90` only for an owned, live actor at LOD 0 with no body whose stream is loaded and which the LOD pass
+does not exclude, and logs before and after.
+
+### Commands
+
+| Command | Does | Refuses |
+|---|---|---|
+| `warriorkeep [0xR]` | Inside the replay: after the same strict read as `warriorat` (exact classes, type 4, config, unit config, loaded body data, readable pool), one reference each on the resource, config, unit config, low-LOD data and variation when set, the body data and its two resources. Every object is checked before the first reference; each increment is read back; a failure gives the new ones back | No loaded Warriors_Battle unit, a missing or unreferenced object, something kept already |
+| `warriorkept` | Reads: resource intact, each held object the same object with its count, the unit (pool, live), units carrying the UUID, the body stream (loaded with the held or a new object, linked, no link) | none (read only) |
+| `warriorrestore` | Settled open world (the gate of `arenarestore`): the kept resource in a collection of its own to `0x22facd0`; verifies a MULE unit now names it; logs the stream | Nothing kept, a changed object, an unreadable unit list, another unit with the UUID; nothing to do when the resource's unit exists |
+| `warriorat N X Y Z [0xR]` | Unchanged request. New: a kept resource must be intact; each new actor must carry the unit, `&resource+0x38`, the resource's config and unit config and a pending record, else it is released at once | As before, plus those |
+| `warriorbody` | Realization check and promotion as above | Stream not loaded, an actor the game keeps without a LOD, a changed identity |
+| `warriordrop` | A unit `warriorrestore` made is taken away with `0x22fb000` (only as the kept object, with no live actor), then each held object that is still the same object is released | Owned warriors, a live actor in the restored unit, an unreadable unit list |
+
+`roomexit` refuses while a restored warrior unit is listed. A load does not release the references. When the actor
+manager's address changes the mod forgets that it listed the unit and says so.
+
+`humaninv` now adds a second line per live MULE-family actor: `+0x11c`, `+0x120`, config, unit config, variation,
+stream, camp entry `+0x350`, camp actor id `+0x374`, timer `+0x39c`, lifetime `+0x3a0`, LOD rank `+0x36c`, the
+no-LOD byte, the pending record and whether `warriorat` owns it. No actor offset for the AI target or the weapon was
+established: both live in the entity's AI components and stay unread.
+
+### Live sequence to run
+
+Inside the Cliff replay (menu code 36), controllable: `humaninv`; `warriorkeep` (expect one `references N -> N+1`
+line per object and `warriorkeep ready`); `warriorkept` (`intact`, `body stream loaded ... (the held object)`).
+Optionally `warriorat 1 X Y Z`, `warriorbody`, `warriorrelease` as a control. No owned warrior may remain. End the
+replay through the game.
+
+In the settled open world, near a MULE camp (the request needs one loaded patrol path): `warriorkept` (expect
+`intact`, `unit not loaded`, stream `linked, not loaded`); `warriorrestore` (expect `unit ... made from the kept
+resource`); `warriorkept` every few seconds until `body stream loaded ... (a new object)`; `warriorat 1 X Y Z` within
+680 m of the porter (expect an id of kind 1 and no `bad state` line); after 3 s `warriorbody` (expect `realized by
+the game`, or `before`/`after ...; promoted`); `humaninv`; watch for 60 s; `warriorrelease`; `warriordrop` (expect
+`restored unit ... taken away` and one `given back` per object).
+
+### Not established
+
+- Whether the body data streams again outside the replay (the titan's did in the private room; a warrior's needs
+  whatever file its stream links to), and whether its entity resource's own dependencies (model, weapon, AI
+  resources) come with it.
+- Whether a warrior fights with no Cliff, no camp and no battlefield navigation: the AI script function
+  `DsWarriorsGetCliffPosition` and the warrior components' handlers were not read.
+- A restored unit across a load, a Game Over or a private-room entry: nothing unloads a unit the mod listed, and a
+  live warrior's entity would go with the world while its actor stays. Release and drop before any of them.
+- Whether a second Cliff replay reuses the kept resource object or loads a second one with the same UUID.

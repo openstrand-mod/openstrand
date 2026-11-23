@@ -201,6 +201,11 @@ std::vector<Category> catalogue(const Facts& f){
         cmd("enemies.humaninv","Log loaded human bosses, warriors and mission gates",cargo,"humaninv"),
         cmd("enemies.warriorat","Battle warriors at X Y Z (loaded resource required; UNVERIFIED)",cargo,"warriorat",{num("warriors",1,8,1),at("x",0),at("y",1),at("z",2)}),
         cmd("enemies.warriorrelease","Remove warriors made here",cargo,"warriorrelease"),
+        cmd("enemies.warriorbody","Warriors made here: body check, promotion when the game left one out",cargo,"warriorbody"),
+        cmd("enemies.warriorkeep","Keep the battle warrior resource (inside the Cliff replay; lab)",cargo,"warriorkeep"),
+        cmd("enemies.warriorkept","Log the kept warrior resource",cargo,"warriorkept"),
+        cmd("enemies.warriorrestore","Make the kept warrior unit again (settled open world; lab)",cargo,"warriorrestore"),
+        cmd("enemies.warriordrop","Give the kept warrior resource back",cargo,"warriordrop"),
         cmd("enemies.mulereinforce","MULE reinforcements: N new MULEs (the game's call)",cargo,"mulereinforce",{num("MULEs",1,8,2)}),
         cmd("enemies.mulereinforcehere","MULE reinforcements: N new MULEs, M m east of me",cargo,"mulereinforce",{num("MULEs",1,8,2),num("east",0,500,40,10)},
             [](const std::vector<int64_t>& v,const Context& k)->std::string{
