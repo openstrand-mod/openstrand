@@ -50,13 +50,20 @@
 //                                (+0x38 entity resource, +0x40). Refused when the resource, its unit, config or
 //                                loaded body data is missing; a failed reference gives the new ones back.
 //   warriorkept                  read only: the kept resource still the same object, every held object the same with
-//                                its reference count, the unit (pool, live) and the body stream now.
-//   warriorrestore               settled open world only (after the replay ended): the kept resource handed to the
-//                                actor manager's loaded-objects handler 0x22facd0 in a collection of its own, which
-//                                makes its unit and asks for its body stream again. Then warriorat works once
-//                                warriorkept shows the body loaded.
+//                                its reference count, each reference of the resource recorded at the keep (as kept,
+//                                null with its object held = restorable, or another object), the unit (pool, live)
+//                                and the body stream now.
+//   warriorrestore               settled open world only (after the replay ended): each recorded reference of the
+//                                resource that the replay's unload cleared (+0x60, +0x68, +0x70, +0x80) is set to its
+//                                held object again with a reference; a body stream without a link is linked again
+//                                from the held body data (streaming manager vt[+0x18]); then the kept resource is
+//                                handed to the actor manager's loaded-objects handler 0x22facd0 in a collection of
+//                                its own, which makes its unit and asks for its body stream again. Refused when a
+//                                reference names another object or a cleared one's object is no longer held. Then
+//                                warriorat works once warriorkept shows the body loaded.
 //   warriordrop                  gives everything back: refused while warriorat's warriors are owned or the restored
-//                                unit has a live actor; a unit warriorrestore made is taken away first (0x22fb000).
+//                                unit has a live actor; a unit warriorrestore made is taken away first (0x22fb000),
+//                                then the references warriorrestore set are nulled again and given back.
 //   warriorbody                  the owned warriors' realization: LOD, body and stream of each; one still at LOD 0
 //                                with no body while the stream is loaded gets the unit update's own promotion
 //                                (0x22f6e90, as 0x2ae2218 calls it), logged before and after.
@@ -109,7 +116,7 @@
 //   arenarestore                 lab, settled open world only (roomexit first): a kept territory with its held arena scene listed again (scene record = the held
 //                                scene, no stand-in), its unit made; arenadrop unlists it and gives everything back (a
 //                                territory that is no longer the kept object is left alone: nothing written to it).
-// warriorkeep, warriorkept, warriorrestore, warriordrop and warriorbody: read in the executable and tested on fake memory, not run live.
+// warriorkeep and warriorkept ran live once (2026-11-23); warriorrestore, warriordrop's undo and warriorbody: read in the executable and tested on fake memory.
 // Job actions (docs/reference/features/jobs.md) route to these: boss_trap with boss catcher -> catcherat (catcherat_move when the
 // place is in no loaded territory), its cleanup -> catcherat_end 1; spawn_mules / a MULE trap -> mulereinforce N X Y Z,
 // cleanup -> mulerelease. As built (jobaction.h): a catcher boss trap -> catcherat only (the refusal is the trap's
@@ -477,8 +484,21 @@ constexpr uint64_t ActorUnit=0x10,ActorLod=0x24,ActorBody=0x68,ActorStream=0xb0,
 // The actor manager's loaded / removed objects handlers (a collection holding unit resources), the LOD finish every
 // unit update uses (actor vt[+0x100], then LOD 2 when it returned true) and the MULE actor's vt[+0x100].
 constexpr uint64_t ListUnits=0x22facd0,UnlistUnits=0x22fb000,LodFinish=0x22f6e90,MuleBodyCreate=0x2ab4db0;
-struct KeptWarrior { uint64_t resource=0,resourceVtable=0,config=0,unitConfig=0,manager=0;   // manager: where warriorrestore listed it
-    std::array<uint8_t,16> uuid{}; std::vector<ArenaHold> held; bool listed=false; };
+// The replay's unload clears the resource's own references (live 2026-11-23: +0x60 and +0x68 read null in the world
+// while every held object was still the same object with only the mod's reference). Each one recorded at the keep
+// (WarriorSlot) is set again by warriorrestore, with a reference for the slot, and nulled again by warriordrop.
+// The setup reads config and unit config untested; 0x2aa42e0 (the actor's necrosis effect) reads *(resource+0x70)+0x28
+// untested, so the low-LOD data is required as well.
+// The body link R+0x38 is a StreamingRef: a 16-byte handle h the reference owns (never null), h+0 the streaming
+// manager's entry {+0 Location string, +0x10 the target's ObjectUUID, +0x20 the object while loaded, +0x28 links},
+// h+8 the manager with a flags byte above bit 52. The manager (*(image+0x7ae90e0), vtable 0x3c1dec8) links a
+// reference to a target object with vt[+0x18] 0x1ddb370(manager, ref, object, u8 mode): the entry is found or made
+// from the object's Location (StreamingRefTarget +0x8) and ObjectUUID; a mode under 3 requests nothing. A request on
+// a reference without a link is a no-op (vt[+0x38] 0x1ddf0f0), so a unit made without one never gets a body.
+constexpr uint64_t StreamManagerSlot=0x7ae90e0,StreamManagerVtable=0x3c1dec8,StreamLink=0x1ddb370;
+struct WarriorSlot { uint64_t offset=0,object=0; std::string what; bool set=false; };   // set: warriorrestore wrote it
+struct KeptWarrior { uint64_t resource=0,resourceVtable=0,body=0,manager=0;   // body: the held body data; manager: where warriorrestore listed it
+    std::array<uint8_t,16> uuid{}; std::vector<ArenaHold> held; std::vector<WarriorSlot> slots; bool listed=false; };
 struct WarriorState {
     uint64_t porter=0,manager=0;std::vector<WarriorOwned> owned;
     std::optional<KeptWarrior> kept;     // outlives a load: the references are the mod's until warriordrop
@@ -489,6 +509,8 @@ struct WarriorApi {
     std::function<void(uint64_t)> addRef,release;      // lock xadd [object+0x18], 1 / 0x19f5e50(object)
     std::function<void(uint64_t)> list,unlist;         // 0x22facd0 / 0x22fb000 (M, a collection holding the unit resource)
     std::function<void(uint64_t)> promote;             // 0x22f6e90(actor)
+    std::function<void(uint64_t,const void*,size_t)> poke;   // a write into the kept resource's own reference slots
+    std::function<void(uint64_t,uint64_t)> link;       // streaming manager vt[+0x18](ref, object, 0): the body link again
 };
 // 0 no link (nothing to stream), 1 linked and not loaded, 2 loaded: the reads of 0x1de1350 and 0x1dde990 on R+0x38.
 int bodyStream(const discovery::Sampler&,uint64_t resource);
@@ -496,8 +518,11 @@ int bodyStream(const discovery::Sampler&,uint64_t resource);
 std::vector<uint32_t> requestWarriors(const discovery::Sampler&,uint64_t base,ReinforceFn,FreeFn,uint64_t path,uint32_t n,uint64_t resource);
 void warriorAt(const discovery::Sampler&,uint64_t base,const Command&,const MuleApi&,WarriorState&,const Log&);
 void warriorRelease(const discovery::Sampler&,uint64_t base,const MuleApi&,WarriorState&,const Log&);
-// Empty when the kept resource and every held object are still the objects kept.
+// Empty when the kept resource and every held object are still the objects kept and every recorded reference of the
+// resource names its object. A reference that reads null with its object still held is reported as restorable.
 std::string warriorIntact(const discovery::Sampler&,uint64_t base,const KeptWarrior&);
+// The same without the references: only whether the resource and the held objects are still those objects.
+std::string warriorSame(const discovery::Sampler&,uint64_t base,const KeptWarrior&);
 void warriorKeep(const discovery::Sampler&,uint64_t base,const Command&,WarriorState&,const WarriorApi&,const Log&);
 void warriorKeptRead(const discovery::Sampler&,uint64_t base,const WarriorState&,const Log&);
 // The caller requires roomexit::restoreGate (settled open world, no replay).

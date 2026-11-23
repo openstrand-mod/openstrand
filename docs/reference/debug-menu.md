@@ -354,8 +354,8 @@ the private room. Every step is logged with `SPAWN`. Treat each as an experiment
 | `warriorbody` | Logs LOD, body and body stream of each warrior made here; one the game left at LOD 0 with no body while the stream is loaded gets the unit update's own promotion (Experimental, not run live) | Enemies: warriors made here: body check |
 | `warriorkeep [0xRESOURCE]` | Lab, inside the Cliff replay: references on the battle warrior unit resource, its config objects and body data so they outlive the replay ([notes](../../mod/game_offsets.md#warriors-in-the-open-world)) | Enemies: keep the battle warrior resource |
 | `warriorkept` | Logs the kept resource, every held object, its unit and body stream (read only) | Enemies: log the kept warrior resource |
-| `warriorrestore` | Lab, settled open world: makes the kept resource's unit again, which asks for its body stream; `warriorat` then works once `warriorkept` shows the body loaded (Experimental, not run live) | Enemies: make the kept warrior unit again |
-| `warriordrop` | Takes away a unit `warriorrestore` made and gives the references back; refused while warriors made here are live | Enemies: give the kept warrior resource back |
+| `warriorrestore` | Lab, settled open world: sets the kept resource's references that the replay's unload cleared to their held objects again, then makes its unit again, which asks for its body stream; `warriorat` then works once `warriorkept` shows the body loaded (Experimental, not run live) | Enemies: make the kept warrior unit again |
+| `warriordrop` | Takes away a unit `warriorrestore` made, clears the references it set and gives the references back; refused while warriors made here are live | Enemies: give the kept warrior resource back |
 
 Catcher types T: 0 octopus, 1 quad, 2 whale, 3 titan, 4 ghost, 8 any (the default).
 
