@@ -335,3 +335,9 @@ jobs-mutants:
 jobs-socket-test: build/coop-world
 	python3 -B test_jobs.py build/coop-world
 .PHONY: jobs-test jobs-mutants jobs-socket-test
+
+# Focused coverage for the job-like endpoint's optional, strictly boolean liked state.
+jobs-likes-test: build/jobs-test
+	./build/jobs-test
+	python3 -B ../mod/mutants.py --sources "$(JOBS_TEST_SOURCES)" --prefix build/mutant-job-likes- JOB_UNLIKE JOB_LIKE_TYPE && echo KILLED 2 job like mutants
+.PHONY: jobs-likes-test

@@ -13,6 +13,15 @@ Document parse(const json::Value& in){
     }else if(in.isObject())job=j::parse(in.dump(),&why);
     if(!job)throw Refused(400,why.empty()?"invalid job document":why);
     Document out;out.canonical=j::canonical(*job);out.value=json::parse(out.canonical);out.digest=j::digestHex(*job);
+    if(job->line)out.rules="corridor "+std::to_string(job->line->width)+" m";
+    for(const auto& r:job->restrictions){
+        std::string text=j::ruleName(r.rule);for(auto& c:text)if(c=='_')c=' ';
+        if(r.seconds)text+=" "+std::to_string(r.seconds)+" s";
+        if(r.cases)text+=" "+std::to_string(r.cases)+" cases";
+        text+=r.on==j::On::Warn?" (warning)":r.on==j::On::Penalty?" (penalty)":" (fail)";
+        out.rules+=(out.rules.empty()?"":", ")+text;
+    }
+    if(out.rules.empty())out.rules="No extra restrictions";
     out.tier=j::tierName(j::tier(*job));out.saves=j::writesSave(*job);out.fallback=j::usesFallback(*job);
     std::set<std::string> traps;
     for(const auto& t:job->triggers)for(const auto& a:t.actions){

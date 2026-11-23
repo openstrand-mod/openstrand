@@ -19,6 +19,7 @@ struct Target {
     bool sign=false;std::string server;int64_t clockOffset=0;   // signing: the world's id, the server's clock minus ours
     std::string colour="auto";uint64_t relayId=0;
     std::string name;   // the player's name in the launcher: the server shows it, never the Steam name
+    bool playJobs=false;      // a queued job needs a run-only token
     bool publishJobs=false;   // explicitly allow the game to publish jobs for this player
 };
 std::string account(const Session&,uint32_t steamAccount);

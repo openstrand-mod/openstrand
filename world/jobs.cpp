@@ -177,7 +177,7 @@ Value Jobs::listingLocked(const Policy& p,const std::string& query,bool geometry
         return a->id<b->id;});
     auto out=Value::object(),list=Value::array();out.set("format",1);out.set("policy",policyView(p));
     for(const auto* e:sorted){const auto& v=e->versions.back();const auto& d=v.doc.value;auto row=Value::object();
-        row.set("id",e->id);row.set("version",d.get("version"));row.set("digest",v.doc.digest);row.set("name",d.get("name"));row.set("text",d.get("text"));row.set("author",e->name);row.set("modes",d.get("modes"));row.set("team",d.get("team"));row.set("tier",v.doc.tier);row.set("traps",v.doc.traps);row.set("saves",v.doc.saves);row.set("length_m",v.doc.length);row.set("runs",e->runs);row.set("likes",int64_t(e->likes.size()));row.set("published",v.when);
+        row.set("id",e->id);row.set("version",d.get("version"));row.set("digest",v.doc.digest);row.set("name",d.get("name"));row.set("text",d.get("text"));row.set("author",e->name);row.set("modes",d.get("modes"));row.set("team",d.get("team"));row.set("tier",v.doc.tier);row.set("rules_text",v.doc.rules);row.set("traps",v.doc.traps);row.set("saves",v.doc.saves);row.set("length_m",v.doc.length);row.set("runs",e->runs);row.set("likes",int64_t(e->likes.size()));row.set("published",v.when);
         row.set("best",board(p,e->id,v.doc.digest,3).get("board"));
         if(geometry){row.set("start",d.get("start"));row.set("finish",d.get("finish"));row.set("route",d.get("route"));row.set("checkpoints",d.get("checkpoints"));row.set("areas",d.get("areas"));}
         list.push(row);}
@@ -254,7 +254,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
                 if(!own&&!owner)fail(404,"job is hidden");
             }
             if(call=="job-board"){const auto digest=q["digest"].empty()?e.versions.back().doc.digest:q["digest"];return ok(board(p,e.id,digest));}
-            const auto& v=version(e,q["version"].empty()?0:queryInt(q["version"]));auto out=Value::object();out.set("job",v.doc.value);out.set("digest",v.doc.digest);out.set("paste",jobdoc::paste(v.doc));out.set("tier",v.doc.tier);out.set("traps",v.doc.traps);return ok(out);
+            const auto& v=version(e,q["version"].empty()?0:queryInt(q["version"]));auto out=Value::object();out.set("job",v.doc.value);out.set("digest",v.doc.digest);out.set("paste",jobdoc::paste(v.doc));out.set("tier",v.doc.tier);out.set("traps",v.doc.traps);out.set("liked",!account.empty()&&e.likes.count(account)!=0);out.set("likes",int64_t(e.likes.size()));return ok(out);
         }
         if(call=="job-publish"){
             fields(in,{"player","job"});
@@ -309,7 +309,12 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
             published_[account]=now;dirty_=true;auto out=Value::object();out.set("id",e.id);out.set("version",n);out.set("digest",d.digest);return ok(out);
         }
         if(call=="job-remove"||call=="job-like"){
-            fields(in,{"player","id"});auto& e=entry(str(in,"id"));
+            fields(in,call=="job-like"?std::initializer_list<const char*>{"player","id","liked"}:std::initializer_list<const char*>{"player","id"});
+#ifndef MUTANT_JOB_LIKE_TYPE
+            if(call=="job-like"&&in.has("liked")&&in.get("liked").kind()!=Value::Bool)fail(400,"liked is boolean");
+#endif
+            const bool liked=!in.has("liked")||in.get("liked").boolean();
+            auto& e=entry(str(in,"id"));
             if(call=="job-remove"){
                 if(!owner&&account!=e.account)fail(403,"only the author or owner removes a job");
                 // The owner's removal stays (a new version cannot show it again); the author's own does not.
@@ -318,9 +323,12 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
             }else{
                 if(e.removed)fail(404,"job is hidden");
 #ifndef MUTANT_JOB_LIKES_MAX
-                if(!e.likes.count(account)&&e.likes.size()>=JobLikesMax)fail(403,"this job keeps no more likes");
+                if(liked&&!e.likes.count(account)&&e.likes.size()>=JobLikesMax)fail(403,"this job keeps no more likes");
 #endif
 #ifndef MUTANT_JOB_LIKES
+#ifndef MUTANT_JOB_UNLIKE
+                if(!liked)e.likes.erase(account);else
+#endif
                 e.likes.insert(account);
 #else
                 e.likes.insert(account+std::to_string(now)+std::to_string(e.likes.size()));

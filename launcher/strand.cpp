@@ -52,7 +52,7 @@ std::string account(const Session& s,uint32_t steamAccount){
 }
 Target target(const Session& s,uint32_t steamAccount){
     Target t;t.address=s.group==Group::Host?"127.0.0.1":s.group==Group::Join?s.server:s.host?"127.0.0.1":s.peer;
-    t.port=worldPort(s);t.prefix=worldPrefix(s);t.account=account(s,steamAccount);t.name=s.name;t.colour=s.colour;t.relayId=s.playerId;t.publishJobs=s.publishJobs;return t;
+    t.port=worldPort(s);t.prefix=worldPrefix(s);t.account=account(s,steamAccount);t.name=s.name;t.colour=s.colour;t.relayId=s.playerId;t.publishJobs=s.publishJobs;t.playJobs=s.playJobs;return t;
 }
 std::string Policy::value(const std::string& key) const {for(auto& s:settings)if(s.key==key)return s.value;return {};}
 std::string Policy::text() const {
@@ -195,8 +195,10 @@ bool takePasses(const Target& t,const Transport& send,Passes& out,std::string& w
 }
 void usePasses(Session& s,const Passes& p){s.signInTicket=p.ticket;s.relayToken=p.relayToken;s.playerId=p.relayId;}
 void useNoticeToken(Session& s,const Passes& p){s.noticeToken=p.noticeToken;}
-void useJobToken(Session& s,const Passes& p){s.jobToken=s.publishJobs?p.jobToken:std::string();}
+void useJobToken(Session& s,const Passes& p){s.jobToken=(s.publishJobs||s.playJobs)?p.jobToken:std::string();}
 void usePolicy(Session& s,const Policy& p){
+    s.jobRulesServer=p.server;s.jobActions=p.value("job_actions");s.jobSaves=p.value("job_saves")=="on";
+    s.jobFallback=p.value("job_fallback")=="on";s.jobBoard=p.value("job_board")=="on";s.jobHostile=p.value("hostile")=="on";
 #ifndef MUTANT_STRAND_TEST_MODE
     s.serverTestMode=p.value("test_mode")=="on";
 #else
@@ -234,22 +236,22 @@ bool takeNoticeToken(const Target& t,const Transport& send,std::string& token,st
 bool takeJobToken(const Target& t,const Transport& send,std::string& token,std::string& why){
     token.clear();
 #ifndef MUTANT_JOB_TOKEN_FETCH_OPTIN
-    if(!t.publishJobs)return true;
+    if(!t.publishJobs&&!t.playJobs)return true;
 #endif
     if(t.account.empty()){why="Your account on the server is not known.";return false;}
-    json::Value body=json::Value::object();body.set("player",t.account);body.set("publish",true);
+    json::Value body=json::Value::object();body.set("player",t.account);body.set("publish",t.publishJobs);
     Http h;
     if(!call(t,send,"POST",base(t)+"/coop/job-token",body.dump(),h)){
-        why="The server did not answer the job publishing request.";return false;}
+        why="The server did not answer the job credential request.";return false;}
     // Never include the response body in an error: it can contain the credential.
-    if(h.status!=200){why="The server refused job publishing (HTTP "+std::to_string(h.status)+").";return false;}
+    if(h.status!=200){why="The server refused the job credential (HTTP "+std::to_string(h.status)+").";return false;}
     try{auto v=json::parseFile(h.body,MaxAnswer);
         if(!passText(v.get("token").string()))throw std::runtime_error("bad job token");
 #ifndef MUTANT_JOB_TOKEN_SCOPE
-        if(v.get("publish").kind()!=json::Value::Bool||!v.get("publish").boolean())throw std::runtime_error("read-only job token");
+        if(v.get("publish").kind()!=json::Value::Bool||v.get("publish").boolean()!=t.publishJobs)throw std::runtime_error("wrong job token scope");
 #endif
         token=v.get("token").string();
-    }catch(const std::exception&){why="The server's job publishing credential cannot be read.";return false;}
+    }catch(const std::exception&){why="The server's job credential cannot be read.";return false;}
     return true;
 }
 bool hostPasses(Target& t,const Transport& send,unsigned tries,Passes& out,bool& keyed,std::string& why,Policy* read){
