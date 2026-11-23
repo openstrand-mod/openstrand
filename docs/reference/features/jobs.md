@@ -826,12 +826,13 @@ as to any job (the public preset's `enemies` refuses Boss Battle jobs).
 | `story-orders`, `premium-orders`, `races-drills` | | | not verified: no start on any save, no premium flag in the start request, no start from a job |
 
 **A Boss Battle replay.** At the run's start the runner suspends the run and asks for the private room (`privateroom
-1`); in the room, `replaycode CODE` (the arena's steps, without `job_arena_fallback`: this is the job, not a trap).
-The story objective is done when the game says the boss was beaten (`AfterBeatBoss`), not when the fight starts; a
-game over fails the run ("the boss won"); a room that does not open in 30 s fails it. The run goes on (and finishes)
-when the porter is back in the world outside the room. A track marks the point where the boss was beaten (flag 4);
-the server accepts the suspended stretch of a story replay (`jobs::suspends`) and its replay finishes only at that
-mark.
+1`); in the room, `replaycode CODE` (the arena's steps, without `job_arena_fallback`: this is the job, not a trap). A
+story replay may also be loaded and started in the private room (its start counts the room as in the world): then
+`replaycode CODE` is posted at once, with no room request. The story objective is done when the game says the boss
+was beaten (`AfterBeatBoss`), not when the fight starts, and the run ends there, wherever the game puts the porter
+next; a game over fails the run ("the boss won"); a room that does not open in 30 s fails it. A track marks the point
+where the boss was beaten (flag 4); the server accepts the suspended stretch of a story replay (`jobs::suspends`) and
+its replay finishes only at that mark.
 
 **A standard order** (`jobrunner::OrderWatch`). While the job is loaded and its run needs it, the mod reads the order
 record and its cargo units once a second (`orders.h`). `go` is refused until the order is read, is a standard
@@ -856,8 +857,8 @@ without having been under way) and `STORY_ANY_DETAIL` (a main or sub order start
 refused without it); `mod/test_jobs_world.py` `story`.
 
 **Not done.** Main and sub orders, premium orders, races and drills; a story job's start from a place (the order's
-terminal); the catalogue in Strandbox; the launcher's tab. Unknown: where the game puts the porter after a replay, and
-whether the private room opens from every place in the world.
+terminal); the catalogue in Strandbox; the launcher's tab. Unknown: whether `privateroom 1` from the open world puts
+the porter where the replay's code is taken (a replay was started live only from the room's figures view).
 
 ## The job board as built
 

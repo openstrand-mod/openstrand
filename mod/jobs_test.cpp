@@ -545,8 +545,14 @@ static void storyBoss(){
     for(int i=0;i<30;++i)flags(w,FlagBossBattle,9000+i,9000,true);
     CHECK(!w.r.storyDone());
     flags(w,FlagAfterBeat,9000,9000,true);CHECK(w.r.storyDone()&&w.said("Boss beaten."));
-    flags(w,FlagPrivateRoom,9000,9000,false);flags(w,0,640,640,false);flags(w,0,640,640,true);
-    CHECK(w.r.state()==State::Finished&&w.r.breaches().empty());
+    CHECK(w.r.state()==State::Finished&&w.r.breaches().empty());   // beaten is the job's end
+    // Started in the private room: the replay's code at once, no room request.
+    {Walk m(j,Mode::Race);flags(m,FlagPrivateRoom,700,700,false);CHECK(m.r.state()==State::Ready);CHECK(m.r.hold(m.ms+500,7));
+     for(int i=0;i<6;++i)flags(m,FlagPrivateRoom,700,700,false);
+     CHECK(m.r.state()==State::Suspended&&m.out.actions.size()==1&&m.out.actions[0].story&&m.out.actions[0].step==1&&m.r.arenaStep()==2);
+     flags(m,FlagPrivateRoom|FlagBossBattle,9000,9000,true);flags(m,FlagAfterBeat,9000,9000,true);CHECK(m.r.state()==State::Finished);}
+    // A player job is not ready in the room.
+    {Walk p(must(example()),Mode::Race);flags(p,FlagPrivateRoom,0,0,false);CHECK(p.r.state()==State::Loaded);}
     // Its track: the replay finishes where the boss was beaten and the porter came back, at the claimed time.
     {Track k{digest32(j),w.r.result(),w.r.track()};bool flagged=false;for(auto& p:k.points)flagged|=p.story;CHECK(flagged);
      auto t=mod::jobs::decodeTrack(mod::jobs::encodeTrack(k,j.start.at),j.start.at);CHECK(t&&verify(j,*t,Mode::Race,true).empty());
