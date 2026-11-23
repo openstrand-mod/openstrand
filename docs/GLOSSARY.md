@@ -458,8 +458,8 @@ job, per server and per player; a hostile race lets runners shove each other. No
 file (`<name>.dsjob.json`) or a paste string (`DSJ1-...`). Not one of the game's own [orders](#order) and not a
 strand contract. Kinds: [story job](#story-job) and [community job](#community-job).
 
-<a id="job-board"></a>**Job board**: the list of jobs a server offers, with each job's results; the server serves it
-and the dashboard lists the jobs; the page in the game (P) and in the launcher are not built yet.
+<a id="job-board"></a>**Job board**: the list of jobs a server offers, with each job's results; the server serves it,
+and the dashboard, the in-game Job board and the launcher's **Jobs** tab list the jobs.
 
 <a id="line"></a>**Line**: a recorded route, the path a [challenge](#challenge) or a job follows; in code and
 strings a route (`DSR1-...`). Recorded with K.

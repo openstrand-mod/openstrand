@@ -1,0 +1,150 @@
+#include "jobs.h"
+#include "../world/json.h"
+#include <algorithm>
+#include <stdexcept>
+namespace launcher::jobs {
+namespace {
+using V=json::Value;
+[[noreturn]] void bad(const std::string& s){throw std::runtime_error(s);}
+bool plain(const std::string& s,size_t most){return s.size()<=most&&std::all_of(s.begin(),s.end(),[](unsigned char c){return c>=32&&c!=127;});}
+bool id(const std::string& s){return !s.empty()&&s.size()<=format::IdMax&&s.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-")==std::string::npos;}
+std::string modeText(format::Mode m){return m==format::Mode::Coop?"convoy":format::modeName(m);}
+std::string modes(const format::Job& j){std::string s;for(auto m:j.modes)s+=(s.empty()?"":", ")+modeText(m);return s;}
+std::string rulesSummary(const format::Job& j){
+    std::string s;
+    auto add=[&](const std::string& x){s+=(s.empty()?"":", ")+x;};
+    if(j.line)add("corridor "+std::to_string(j.line->width)+" m");
+    for(auto& r:j.restrictions){std::string n=format::ruleName(r.rule);std::replace(n.begin(),n.end(),'_',' ');
+        if(r.seconds)n+=" "+std::to_string(r.seconds)+" s";
+        if(r.cases)n+=" "+std::to_string(r.cases)+" cases";
+        add(n+(r.on==format::On::Warn?" (warning)":r.on==format::On::Penalty?" (penalty)":" (fail)"));}
+    return s.empty()?"No extra restrictions":s;
+}
+bool traps(const format::Job& j){for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==format::ActionKind::BossTrap||a.kind==format::ActionKind::MuleTrap||a.kind==format::ActionKind::Alarm||a.kind==format::ActionKind::MulesTo||a.kind==format::ActionKind::Arena||a.kind==format::ActionKind::Catcher)return true;return false;}
+bool answer(const strand::Target& t,const strand::Transport& io,const std::string& method,const std::string& path,const std::string& body,V& v,std::string& why){
+    strand::Http h;if(!strand::call(t,io,method,strand::base(t)+path,body,h)){why="The server did not answer.";return false;}
+    if(h.status!=200){why="The server refused the job request (HTTP "+std::to_string(h.status)+").";return false;}
+    try{v=json::parseFile(h.body,16*1024*1024);if(!v.isObject())bad("object required");}
+    catch(const std::exception&){why="The server's job answer cannot be read.";return false;}return true;
+}
+format::Mode readMode(const std::string& s){if(s=="coop")return format::Mode::Coop;if(s=="race")return format::Mode::Race;if(s=="hostile")return format::Mode::Hostile;bad("Choose convoy, race or hostile mode.");}
+}
+Rules rules(const strand::Policy& p){return {p.server,format::tierOf(p.value("job_actions")),p.value("job_saves")=="on",p.value("job_fallback")=="on",p.value("job_board")=="on",p.value("hostile")=="on"};}
+std::string refused(const format::Job& j,const Rules& r,format::Mode m){
+#ifndef MUTANT_JOBS_POLICY_TIER
+    if(!r.actions||format::tier(j)>*r.actions)return "This server's job_actions rule forbids this job's actions.";
+#endif
+#ifndef MUTANT_JOBS_POLICY_SAVES
+    if(format::writesSave(j)&&!r.saves)return "This server's job_saves rule forbids save-writing actions.";
+#endif
+#ifndef MUTANT_JOBS_POLICY_FALLBACK
+    if(format::usesFallback(j)&&!r.fallback)return "This server's job_fallback rule forbids the private-room fallback.";
+#endif
+#ifndef MUTANT_JOBS_POLICY_HOSTILE
+    if(m==format::Mode::Hostile&&!r.hostile)return "This server's hostile rule forbids hostile mode.";
+#endif
+#ifndef MUTANT_JOBS_MODE
+    if(!j.has(m))return "This job does not offer that mode.";
+#endif
+    return {};
+}
+std::string Listed::text() const{return title+" by "+author+" | "+modes+" | "+std::to_string(likes)+" likes | "+summary+" | "+(traps?"Traps":"No traps");}
+std::string Detail::text() const {
+    std::string s=job.name+" by "+(job.author?job.author->name:"Unknown author")+"\r\n"+job.text+"\r\nModes: "+modes(job)+"; team "+std::to_string(job.teamMin)+".."+std::to_string(job.teamMax)+"\r\n"+rulesSummary(job)+"\r\nActions: "+format::tierName(format::tier(job))+"; "+(traps(job)?"has traps":"no traps")+"; "+(format::writesSave(job)?"writes saves":"no save-writing actions")+"\r\n";
+    for(auto& stage:job.stages)s+="Stage: "+stage.id+" ("+std::to_string(stage.objectives.size())+" objectives)\r\n";
+    return s;
+}
+Detail imported(const std::string& text){
+    const auto a=text.find_first_not_of(" \t\r\n"),b=text.find_last_not_of(" \t\r\n");std::string why;
+    auto j=format::decodePaste(a==std::string::npos?std::string():text.substr(a,b-a+1),&why);
+#ifndef MUTANT_JOBS_PASTE_CHECK
+    if(!j)bad(why);
+#else
+    if(!j)j=format::Job{};
+#endif
+    return {*j,format::encodePaste(*j),false,0};
+}
+bool list(const strand::Target& t,const strand::Transport& io,const std::string& sort,const std::string& mode,std::vector<Listed>& out,std::string& why){
+    out.clear();
+#ifndef MUTANT_JOBS_FILTER
+    if((sort!="new"&&sort!="likes")||(!mode.empty()&&mode!="coop"&&mode!="race"&&mode!="hostile")){why="Choose New or Most liked, and a job mode.";return false;}
+#endif
+    V v;if(!answer(t,io,"GET","/coop/jobs?sort="+sort+"&mode="+mode,"",v,why))return false;
+    try{
+        if(v.get("format").integer()!=1||!v.get("jobs").isArray()||v.get("jobs").items().size()>500)bad("not a job list");
+        std::vector<Listed> next;
+        for(auto& x:v.get("jobs").items()){
+            Listed r;r.id=x.get("id").string();r.title=x.get("name").string();r.author=x.get("author").string();r.likes=x.get("likes").integer();r.version=unsigned(x.get("version").integer());
+#ifndef MUTANT_JOBS_LIST_CHECK
+            if(!id(r.id)||!plain(r.title,format::NameMax)||!plain(r.author,128)||!r.version||r.version>format::VersionMax||!x.get("likes").isInt()||r.likes<0||!x.get("modes").isArray()||x.get("modes").items().empty()||!x.get("traps").isArray())bad("damaged job list");
+#endif
+            for(auto& m:x.get("modes").items())r.modes+=(r.modes.empty()?"":", ")+modeText(readMode(m.string()));
+            r.traps=!x.get("traps").items().empty();
+            if(!format::tierOf(x.get("tier").string()))bad("unknown action tier");
+            r.summary="Actions: "+x.get("tier").string();
+            if(x.get("rules_text").isString()&&plain(x.get("rules_text").string(),2048))r.summary=x.get("rules_text").string()+"; "+r.summary;
+            if(x.get("saves").boolean())r.summary+="; writes saves";
+            next.push_back(r);
+        }
+        out=std::move(next);
+    }catch(const std::exception&){why="The server's job list cannot be read.";return false;}return true;
+}
+bool detail(const strand::Target& t,const strand::Transport& io,const Listed& row,Detail& out,std::string& why){
+    if(!id(row.id)||!row.version){why="Invalid job selection.";return false;}
+    V v;if(!answer(t,io,"GET","/coop/job?id="+row.id+"&version="+std::to_string(row.version),"",v,why))return false;
+    try{auto d=imported(v.get("paste").string());
+#ifndef MUTANT_JOBS_DETAIL_CHECK
+        if(d.job.id!=row.id||d.job.version!=row.version||format::digestHex(d.job)!=v.get("digest").string())bad("wrong job version");
+#endif
+        d.liked=v.get("liked").boolean();d.likes=v.has("likes")?v.get("likes").integer():row.likes;out=std::move(d);
+    }catch(const std::exception&){why="The server's job details cannot be read.";return false;}return true;
+}
+bool like(const strand::Target& t,const strand::Transport& io,const std::string& token,Detail& d,bool liked,std::string& why){
+#ifndef MUTANT_JOBS_LIKE_AUTH
+    if(!id(d.job.id)||t.account.empty()||(!(t.sign&&t.keys)&&token.empty())){why="Connect to the group server before liking a job.";return false;}
+    if(!token.empty()&&(token.size()>64||token.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")!=std::string::npos)){why="Invalid job credential.";return false;}
+#endif
+    V b=V::object();b.set("id",d.job.id);b.set("player",t.account);b.set("liked",liked);
+    // strand::call adds signatures; the token header is preserved by this thin transport adapter.
+    auto withToken=[&](const std::string& method,const std::string& path,const strand::Headers& headers,const std::string& body,strand::Http& h){auto hs=headers;if(!token.empty())hs.emplace_back("X-Coop-Job-Token",token);return io(method,path,hs,body,h);};
+    V v;if(!answer(t,withToken,"POST","/coop/job-like",b.dump(),v,why))return false;
+#ifndef MUTANT_JOBS_LIKE_REPLY
+    if(v.get("ok").kind()!=V::Bool||!v.get("ok").boolean()||!v.get("likes").isInt()||v.get("likes").integer()<0){why="The server did not confirm the like.";return false;}
+#endif
+    d.liked=liked;d.likes=v.get("likes").integer();return true;
+}
+Queue queue(const Detail& d,const Rules& r,format::Mode m){
+    auto checked=imported(d.paste);auto why=refused(checked.job,r,m);if(!why.empty())bad(why);
+    if(r.server.empty())bad("Read this server's job rules first.");
+    return {checked.paste,r.server,format::modeName(m)};
+}
+Queue remembered(const std::string& ini){return {strand::iniGet(ini,"launcher","queued_job"),strand::iniGet(ini,"launcher","queued_job_server"),strand::iniGet(ini,"launcher","queued_job_mode")};}
+std::string remember(const std::string& ini,const Queue& q){auto s=strand::iniSet(ini,"launcher","queued_job",q.paste);s=strand::iniSet(s,"launcher","queued_job_server",q.server);return strand::iniSet(s,"launcher","queued_job_mode",q.mode);}
+void use(Session& s,const Queue& q){s.queuedJob=q.paste;s.queuedJobServer=q.server;s.queuedJobMode=q.mode;s.playJobs=!q.paste.empty();}
+std::string launched(const std::string& ini,const Session& s,bool started){
+#ifndef MUTANT_JOBS_QUEUE_CONSUME
+    if(!started||s.group==Group::None||!s.playJobs)return ini;
+#else
+    (void)s;(void)started;
+#endif
+    return remember(ini,{});
+}
+std::string configKeys(const Session& s){
+#ifndef MUTANT_JOBS_QUEUE_OPTIN
+    if(!s.playJobs)return {};
+#else
+    if(s.queuedJob.empty())return {};
+#endif
+#ifndef MUTANT_JOBS_QUEUE_SERVER
+    if(s.group==Group::None||s.jobRulesServer.empty()||s.queuedJobServer!=s.jobRulesServer)bad("The queued job belongs to another server. Clear it in Jobs or join that server.");
+#endif
+    Rules r{s.jobRulesServer,format::tierOf(s.jobActions),s.jobSaves,s.jobFallback,s.jobBoard,s.jobHostile};
+    auto q=queue(imported(s.queuedJob),r,readMode(s.queuedJobMode));
+    V keys=V::object();keys.set("job",q.paste);keys.set("job_mode",q.mode);keys.set("job_actions",s.jobActions);keys.set("job_saves",s.jobSaves);keys.set("job_arena_fallback",s.jobFallback);keys.set("hostile",q.mode=="hostile");
+    if(!s.publishJobs){keys.set("jobs",true);if(!s.jobToken.empty())keys.set("job_token",s.jobToken);}
+#ifdef MUTANT_JOBS_QUEUE_DROPPED
+    keys.set("job","");
+#endif
+    auto text=keys.dump();return ","+text.substr(1,text.size()-2);
+}
+}

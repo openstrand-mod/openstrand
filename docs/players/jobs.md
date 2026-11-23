@@ -7,6 +7,7 @@ a job, see [Strandbox](strandbox.md); the job format and the server's referee ar
 
 - [What a job is](#what-a-job-is)
 - [Turning jobs on](#turning-jobs-on)
+- [Launcher Jobs tab](#launcher-jobs-tab)
 - [Loading a job](#loading-a-job)
 - [Convoy and race](#convoy-and-race)
 - [The start and the countdown](#the-start-and-the-countdown)
@@ -32,8 +33,9 @@ the game's orders.
 
 ## Turning jobs on
 
-The job runner is off by default. It is on when either of these applies:
+The job runner is off by default. It is on when one of these applies:
 
+- **Queue for next launch:** the Jobs tab loads the selected job on the next group launch, with a run-only job token.
 - **Test mode:** the server's rules turn test mode on (group play), or **Settings**, **Test mode (alpha)** is on (solo
   and two-player games). Test mode also turns on the debug menu (**F7**) and Strandbox.
 - **Publish jobs from Strandbox on group servers (opt-in):** a launcher setting, off by default. When it is on, the
@@ -44,8 +46,25 @@ The job runner is off by default. It is on when either of these applies:
 | To | You need |
 |---|---|
 | Run a job from a `DSJ1-` string or a file, alone, as a convoy or as a race | Either of the above |
-| Open Strandbox | **F6**, with either of the above; also **F7** in test mode |
-| Open a server's job by its id, publish, like, have runs refereed and put on the board | The publishing setting (the job token) |
+| Open Strandbox | **F6**, with publishing enabled; also **F7** in test mode |
+| Report a queued job's run to the server | The queue's run-only token |
+| Publish from Strandbox | The publishing setting |
+
+## Launcher Jobs tab
+
+1. Host or join a group server from this launcher, then open **Jobs**. The launcher uses that server for browsing.
+2. Choose **New** or **Most liked** and a mode filter: **All modes**, **Convoy**, **Race** or **Hostile**.
+3. Select a job for its description, team size, rules and traps. **Copy DSJ1-** copies its paste string.
+4. To load a shared paste string, paste it in the text box and choose **Import DSJ1-**. Import checks the whole job;
+   it does not publish it. Use **Like** or **Unlike** on a server job to change your like there.
+5. Choose an allowed mode and **Queue for next launch**. Close the game, then host or join the same server again.
+   The job loads at startup; go to its start to begin the countdown. **Clear queue** cancels the choice.
+
+The queue survives closing the launcher and clears after a successful group launch. A failed launch keeps it; solo
+and two-player launches leave it queued. The launcher checks the server's current rules again before loading it.
+Forbidden modes and queue controls are hidden with a reason. A server with `job_board=off` hides results and ranks;
+its job list stays available. The `jobs` rule restricts publishing, so it does not prevent browsing or playing.
+Browsing and queuing do not turn on **Publish jobs from Strandbox on group servers (opt-in)**.
 
 ## Loading a job
 
@@ -185,7 +204,7 @@ run and answers with a verdict, shown in the info log and the caption:
 
 ## Limits
 
-- Story jobs, hostile mode, the job board page in the game and the launcher's jobs tab are Planned.
+- The launcher lists community jobs. Story jobs use the [in-game job board](../reference/features/jobs.md#the-job-board-as-built).
 - Jobs are not carried over an OpenStrand link; a job string or file can be loaded anywhere.
 - One open run per player on a server.
 - A modified game that reports plausible places to the relay is not detected.

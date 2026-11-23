@@ -1,17 +1,21 @@
 """Every mutant must reach an assertion in the unchanged game-free oracle."""
 from pathlib import Path
+import os
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-KEYS = ['../world/identity.cpp', '../world/collection.cpp', '../vendor/monocypher/monocypher.c', '../vendor/monocypher/monocypher-ed25519.c']
+KEYS = ['jobs.cpp', '../mod/jobs.cpp', '../mod/route.cpp', '../world/identity.cpp', '../world/collection.cpp', '../vendor/monocypher/monocypher.c', '../vendor/monocypher/monocypher-ed25519.c']
 
 sys.path.insert(0, str(ROOT.parent/'mod'))
 import mutants  # the shared side-by-side runner
 
 def run(args, **kwargs):
+    if args[0] in ('g++', 'cc'):
+        args = shlex.split(os.environ.get('OBJCACHE', '')) + args
     return subprocess.run(args, cwd=ROOT, text=True, capture_output=True, **kwargs)
 
 with tempfile.TemporaryDirectory(prefix='ds-launcher-mutants-') as directory:
