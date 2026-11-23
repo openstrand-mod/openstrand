@@ -87,6 +87,11 @@ int main(){
     auto rows=dump(s,base);CHECK(rows.size()>8&&rows[0].find("UI dump state: paused")==0);
     bool sawIdentity=false;for(auto& r:rows)sawIdentity=sawIdentity||r=="UI dump page identity a0a1a2a3a4a5a6a7a8a9aaabacadaeaf";CHECK(sawIdentity);
     q(base+Menu,0);{auto none=dump(s,base,true);CHECK(none.size()==3&&none[0].find("world=1")!=std::string::npos&&none[1].find("UI dump chain: menu 0 ")==0);}
+    // The room exit only in a settled room (bd4: asked during the room's load, the game faulted and hung).
+    {   const uint64_t room=bit(3),loadingInRoom=room|bit(26)|bit(28)|bit(30)|bit(31+10);
+        CHECK(privateRoomSettled(true,room)&&privateRoomSettled(true,room|bit(31+8)));   // + StayPrivateRoom
+        CHECK(!privateRoomSettled(true,loadingInRoom)&&!privateRoomSettled(true,room|bit(6))&&!privateRoomSettled(true,room|bit(22))&&!privateRoomSettled(true,room|bit(26))
+              &&!privateRoomSettled(true,0)&&!privateRoomSettled(false,room));}
     if(!failures)std::puts("ui state, page, guard, expression and log checks passed");
     return failures?1:0;
 }

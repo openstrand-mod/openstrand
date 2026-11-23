@@ -22,10 +22,56 @@
 //   mulerelease [0|1]            the MULEs made here: 0 releases each (0x22fbd10) and removes it from the reinforcement
 //                                lists and the id->route map as the game's expiry does; 1 lets the game's expiry do it
 //                                (their lifetime set to a tick).
+//   catcherkeep [type]           keeps the nearest loaded territory of the type (8: any) to the porter and its catcher unit
+//                                resource alive: one engine reference on each (+0x18, as 0x19f5e50 counts), so they outlive
+//                                their file (a BT area left behind, a replay arena ended). At most MaxKept. In a BT area for
+//                                an octopus/quad, in a replay arena for the titan (3) or whale (2).
+//   catcherkept                  reads the kept ones: still the same objects (vtable, UUID, reference count), listed by the
+//                                catcher manager, their unit loaded. Read only.
+//   catcherfar X Y Z [type [S]]  a catcher fight at any point with a kept territory (of the type; 8: any kept): listed again
+//                                the game's way when its file is gone (the catcher manager's own loaded-objects handler
+//                                0x2a1cc50 on a collection holding it, which also makes its catcher unit with 0x22facd0),
+//                                moved to the point, and for the territory check and the request a catcher spawn point at
+//                                the point (a group with the key 0x2e8bd95a added to the spawn-point lists for the call
+//                                only). It stays moved and listed for the fight, until catcherfar_drop. A territory whose
+//                                scene record (T+0x1e0) is null (its BT area gone; the game's pick reads it: live sf1 crash)
+//                                is refused and unlisted at once, unless S is 1: then a mod-owned stand-in record (the
+//                                point, the territory's radius) is set there while it is listed, null again at the drop.
+//                                A whale or titan territory there is refused unless S is 2 (live sf4: the fight began,
+//                                then the game crashed in their own components, whose data went with the arena's file).
+//   catcherfar_drop [0|1]        after the fight (catcherat_end 1 or 101, then no active record): the territory back to its
+//                                own centre and, when catcherfar listed it, unlisted the game's way (0x2a270c0, which also
+//                                takes its catcher unit away); 1 also gives the kept references back.
+//   scenefact M 0|1|2            the activation fact (M+0x30, a BooleanFact) of the mission scene resource M (a
+//                                DSMissionSceneResource; kit bossdata_read.py --missions lists them): 2 reads it, 0/1 set it
+//                                with the game's FactDatabase SetBooleanFact in the current fact context, then read it back.
+//                                Whether setting it loads the scene in the open world is the question it answers.
+//   missioncheck ID [F]          read only: the game's own start check 0x33b0bc0(S, ID, F) (S = *(image+0x7c0aff8); the
+//                                mod's `replay N` start 0x33b80a0 asks it with F 0 and does nothing when it says no), and
+//                                each of its conditions logged apart, to name the one that refuses a Boss Battle replay in
+//                                the open world (the start was refused there on 2026-11-20).
+//   missionstart ID              one of the 17 Boss Battle replay ids (0x33cb020), started where the porter is, as the
+//                                private room's replay node does in its state 0xfdc (0x2dd28d4): the record reset
+//                                0x3348020(rec), then the start 0x33b80a0(S, ID, 0, 0). Refused unless the game's own
+//                                check (0x33b0bc0) says yes; every field before and after logged. Not done: the node's
+//                                own reset 0x2dcdf80 (it clears the room's replay node and stops three sound/event hashes
+//                                with 0x1da9af0) and 0x2dd38d0(ID) (it tells the facility nearest the porter, through its
+//                                graph at facility+0x300, that ID started); the game's end of it is the replay's own
+//                                (Game Over, Return to Private Room): no missionstop yet.
+//   catcherkeep_near             for the jobs runner: keeps the nearest loaded octopus or quad territory (its unit loaded)
+//                                unless an intact octopus/quad one is kept already (then nothing): call it whenever the
+//                                porter passes a BT area so a far boss trap (catcherfar) can be armed later.
+//   arenakeep / arenadrop        lab experiment: one reference on each kept territory's arena scene, the scene's object
+//                                collection and its unit's body data, logged with counts; arenadrop gives them back.
+//                                catcherkept reads them (still the same objects? the body link loaded?).
+//   arenarestore                 lab: a kept territory with its held arena scene listed again (scene record = the held
+//                                scene, no stand-in), its unit made; arenadrop unlists it and gives everything back.
 // Job actions (docs/jobs-design.md) route to these: boss_trap with boss catcher -> catcherat (catcherat_move when the
 // place is in no loaded territory), its cleanup -> catcherat_end 1; spawn_mules / a MULE trap -> mulereinforce N X Y Z,
 // cleanup -> mulerelease. As built (jobaction.h): a catcher boss trap -> catcherat only (the refusal is the trap's
-// message), cleanup catcherat_end 101; mule_trap -> mulereinforce N X Y Z, cleanup mulerelease 0. Whale, titan, Higgs and Cliff have no open-world spawner (refused by the game's own pick).
+// message), cleanup catcherat_end 101; mule_trap -> mulereinforce N X Y Z, cleanup mulerelease 0. Not wired into the jobs
+// yet: boss_trap anywhere (any catcher type kept, whale and titan from their replay arenas) -> catcherfar X Y Z T, cleanup
+// catcherat_end 101 then catcherfar_drop. Higgs and Cliff have no open-world spawner.
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -44,6 +90,17 @@ constexpr const char* CatcherAtMove="catcherat_move";   // boss trap (catcher), 
 constexpr const char* CatcherAtEnd="catcherat_end";     // boss trap cleanup
 constexpr const char* MuleReinforce="mulereinforce";    // MULE trap
 constexpr const char* MuleRelease="mulerelease";        // MULE trap cleanup
+constexpr const char* CatcherKeep="catcherkeep";        // boss trap preparation: keep a territory (BT area / replay arena)
+constexpr const char* CatcherKept="catcherkept";        // its state (read only)
+constexpr const char* CatcherKeepNear="catcherkeep_near"; // jobs: keep the nearest loaded octopus/quad territory unless one is kept
+constexpr const char* ArenaKeep="arenakeep";            // experiment: hold a kept territory's arena scene, its objects and body data
+constexpr const char* ArenaDrop="arenadrop";            // gives those references back
+constexpr const char* ArenaRestore="arenarestore";      // lists a kept territory again with its held arena scene as its record
+constexpr const char* CatcherFar="catcherfar";          // boss trap anywhere, with a kept territory
+constexpr const char* CatcherFarDrop="catcherfar_drop"; // its cleanup
+constexpr const char* SceneFact="scenefact";            // a mission scene's activation fact: read or set (lab)
+constexpr const char* MissionCheck="missioncheck";      // why the game would refuse to start a mission (read only)
+constexpr const char* MissionStart="missionstart";      // start a Boss Battle replay mission where the porter is (lab)
 
 // Build 13300582 (RVAs).
 constexpr uint64_t CatcherManagerSlot=0x7bee060,ActorManagerSlot=0x7bbb8c0;
@@ -78,16 +135,17 @@ constexpr uint64_t KeepClearMs=60000;      // how long after such an end new cle
 const char* typeName(int type);    // 0 octopus, 1 quad, 2 whale, 3 titan, 4 ghost, 8 any
 
 // ---- Commands ----
-enum class Verb:uint8_t {CatcherAt,CatcherAtMove,CatcherAtEnd,MuleReinforce,MuleRelease};
+enum class Verb:uint8_t {CatcherAt,CatcherAtMove,CatcherAtEnd,MuleReinforce,MuleRelease,CatcherKeep,CatcherKept,CatcherFar,CatcherFarDrop,SceneFact,MissionCheck,MissionStart,CatcherKeepNear,ArenaKeep,ArenaDrop,ArenaRestore};
 struct Command {
     Verb verb=Verb::CatcherAt;
     Vec3 at{};bool hasAt=false;   // catcherat*, mulereinforce with X Y Z
     uint8_t type=AnyType;          // catcherat*
     uint32_t count=0;              // mulereinforce N
-    uint32_t mode=0;               // catcherat_end 0|1|4|101|104, mulerelease 0|1
+    uint32_t mode=0;               // catcherat_end 0|1|4|101|104, mulerelease 0|1, catcherfar_drop 0|1, catcherfar's S 0|1|2, scenefact 0|1|2
+    uint64_t address=0;            // scenefact: the DSMissionSceneResource; missioncheck: the mission id
 };
 // "VERB ARGS.. STAMP" as the lab command files carry it; nothing when the verb is not one of these or a value is out
-// of range (N 1..MaxMules, type 0..4 or 8, catcherat_end 0|1|4, mulerelease 0|1, coordinates finite and within
+// of range (N 1..MaxMules, type 0..4 or 8, catcherat_end 0|1|4, mulerelease 0|1, catcherfar_drop 0|1, coordinates finite and within
 // MaxCoordinate). The values are refused here, before anything reads the game.
 std::optional<Command> parse(const std::string& text,const std::string& stamp);
 
@@ -145,6 +203,96 @@ using Sphere=std::array<float,4>;
 std::vector<Sphere> clearedSpheres(const discovery::Sampler&,uint64_t base);
 size_t removeNewSpheres(const discovery::Sampler&,uint64_t base,const std::vector<Sphere>& before,const Poke&);
 
+// ---- Far fights: a kept territory anywhere (catcherkeep, catcherkept, catcherfar, catcherfar_drop) ----
+// Build 13300582 (RVAs). The territory check 0x2a15c00 and the request's spawn step (0x2a01b00, and the catcher actor's
+// init 0x2a0db30) read catcher spawn points from the spawn-point manager Q = *(image+0x7bfa138): groups (Q+0x8 count, Q+0x10
+// array); a group's name String at +0x80 (its hash cached 0xc bytes before the text, the key 0x2e8bd95a), its points at
+// +0x88 count / +0x90 array; a point's transform at +0x20 (3 f64, rotation 9 f32 at +0x38) and radius at +0x60. A point
+// counts when |point - territory centre| <= range + radius. Nothing else of a point or a group is read on those paths.
+constexpr uint64_t SpawnPointManagerSlot=0x7bfa138,GroupCount=0x8,GroupArray=0x10,GroupName=0x80,GroupPoints=0x88,GroupPointArray=0x90;
+constexpr uint64_t PointPosition=0x20,PointRotation=0x38,PointRadius=0x60,GroupSize=0x98,PointSize=0x68;
+constexpr uint32_t SpawnPointKey=0x2e8bd95a;
+// The catcher manager's loaded / removed objects handlers (its vtable 0x3daf2e8 / 0x3daf2f0), an object collection
+// (vtable 0x3b880f8: +0x18 count, +0x1c capacity, +0x20 data; 0x1c17b40 add (adds a reference), 0x1907da0 index,
+// 0x19064f0 destroy), the engine's release (0x19f5e50: a reference count in the low 22 bits of +0x18).
+constexpr uint64_t ListTerritories=0x2a1cc50,UnlistTerritories=0x2a270c0,CollectionVtable=0x3b880f8,CollectionAdd=0x1c17b40,CollectionIndex=0x1907da0,CollectionDestroy=0x19064f0,ObjectRelease=0x19f5e50;
+constexpr uint64_t RefCount=0x18;constexpr uint32_t RefMask=0x3fffff;
+// A territory's scene record (T+0x1e0, not reflected: after TarCubemapZoneList, before ActiveNavAreaUUID): the game's pick
+// tests each listed territory with 0x29fb820(T, at), which returns true at once when it is set and otherwise reads the
+// null record's +0x20/+0x28/+0x30 and +0x22c (live sf1: access violation at 0x29fb885 reading 0x30, a kept territory
+// listed again after its BT area had gone). A record keeps an area's position at +0x20 and radius at +0x22c.
+constexpr uint64_t TerritoryScene=0x1e0,SceneRecordPosition=0x20,SceneRecordRadius=0x22c,StandInSize=0x400;
+constexpr size_t MaxKept=4;
+struct Kept { uint64_t territory=0,resource=0,vtable=0,resourceVtable=0,scene=0;   // vtables: RVAs; scene: T+0x1e0 when kept
+    std::array<uint8_t,16> uuid{},resourceUuid{}; int type=-1; Vec3 centre{}; float radius=0; };
+struct Far { bool active=false,listedHere=false,standIn=false; uint64_t territory=0; Vec3 original{},at{}; };
+// arenakeep: one engine reference on each of a kept territory's scene record (T+0x1e0, a Scene), the scene's object
+// collection (Scene+0x80, an ObjectCollection: it holds a reference on every object of the arena's scene) and the unit
+// resource's body data (R+0x38 resolved as 0x1dde990 does: handle h = *(R+0x38), entry *h, loaded while bit 7 of the byte
+// *(h+8) >> 52 is set, the object *(entry+0x20)). Whether the arena's objects and the body data outlive the replay with
+// those references is the question (the body link unloaded after leaving: bd1, bd5).
+struct ArenaHold { uint64_t object=0,vtable=0; std::string what; };
+constexpr uint64_t SceneCollection=0x80;
+struct Restored { uint64_t territory=0; bool sceneSet=false; };
+struct FarState { std::vector<Kept> kept; Far borrowed; std::vector<ArenaHold> arena; std::vector<Restored> restored; };
+// The body data a unit resource's R+0x38 names now (0 when not loaded).
+uint64_t bodyData(const discovery::Sampler&,uint64_t resource);
+struct FarApi {
+    std::function<void(uint64_t)> addRef,release;      // lock xadd [object+0x18], 1 / 0x19f5e50(object)
+    std::function<void(uint64_t)> list,unlist;         // 0x2a1cc50 / 0x2a270c0 (C, collection holding the territory)
+    std::function<void(const Vec3&)> addPoint;         // a spawn-point group with one point at the place, in Q for one call
+    std::function<void()> removePoint;
+    std::function<uint64_t(const Vec3&,float)> standIn; // a mod-owned scene record at the place with the radius (one at a time)
+    Poke poke;                                         // the territory centre and scene record
+};
+void catcherKeepNear(const discovery::Sampler&,uint64_t base,const Command&,const std::optional<Vec3>& porter,FarState&,const FarApi&,const Log&);
+void arenaKeep(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,const Log&);
+void arenaDrop(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,const Log&);
+// arenarestore: each kept territory whose arena scene is held and which nobody lists: its scene record (T+0x1e0) set to
+// the held scene when it is null, then listed the game's way (0x2a1cc50, which makes its catcher unit and with it asks
+// for the unit's body data again); logged: listed, unit free, body link. arenadrop unlists those first.
+void arenaRestore(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,const Log&);
+// Empty when the kept objects are still the ones kept (vtables, UUIDs, the resource at T+0x70, both referenced).
+std::string intact(const discovery::Sampler&,uint64_t base,const Kept&);
+// How many times the catcher manager lists the territory (C+0x308).
+uint32_t listings(const discovery::Sampler&,uint64_t base,uint64_t territory);
+void catcherKeep(const discovery::Sampler&,uint64_t base,const Command&,const std::optional<Vec3>& porter,FarState&,const FarApi&,const Log&);
+void catcherKept(const discovery::Sampler&,uint64_t base,const FarState&,const Log&);
+CatcherResult catcherFar(const discovery::Sampler&,uint64_t base,const Command&,const CatcherApi&,const FarApi&,FarState&,const Log&);
+// False when refused (a fight still runs on the borrowed territory).
+bool catcherFarDrop(const discovery::Sampler&,uint64_t base,const Command&,const FarApi&,FarState&,const Log&);
+
+// ---- Mission scene facts (scenefact) ----
+// Build 13300582. DSMissionSceneResource (vtable 0x3ebe9e8): Scene (LargeSceneUUIDRef) +0x20, SceneActivationFact +0x30,
+// SceneUnloadingFact +0x38 (BooleanFacts, vtable 0x3bbaf58; live bd1: 67 records in a replay, 65 with an activation fact).
+// The game reads a fact as 0x1afcc10(*(image+0x5794720), image+0x48887b0 (the current context's UUID, 0x1b0a700), fact) and
+// sets it as 0x1afd260(the same two, fact, u8 value) (FactDatabase_sExportedGet/SetBooleanFact 0x1b09ba0 / 0x1b0a380).
+constexpr uint64_t MissionSceneVtable=0x3ebe9e8,BooleanFactVtable=0x3bbaf58,MissionScene=0x20,ActivationFact=0x30,UnloadingFact=0x38;
+constexpr uint64_t FactDatabaseSlot=0x5794720,FactContext=0x48887b0,FactGet=0x1afcc10,FactSet=0x1afd260;
+struct FactApi { std::function<bool(uint64_t)> get; std::function<void(uint64_t,bool)> set; };
+// False when refused (not a mission scene resource, or its activation fact is not a BooleanFact).
+bool sceneFact(const discovery::Sampler&,uint64_t base,const Command&,const FactApi&,const Log&);
+
+// ---- The mission start check (missioncheck) ----
+// Build 13300582, 0x33b0bc0(S, id, flag) read instruction by instruction: rec = 0x333b210(S+0xa8, id, 0xff) (none: no);
+// res = *rec; without flag, a mission kind (res+0x46, 2 without res) of 0..3 or 5 is refused while one of that kind runs
+// (0x3355ee0/0x3355cb0 gather them; kind 0 skips it for a replay id (0x33cb020), and for 320/500/615/630 (0x33cfa10) when
+// rec+0x2a is 4); then allowed when res+0x46 < 2 or res+0x44 == 4, else with flag when bit (res+0x48) is bit 0, without flag when bit 7 of res+0x74
+// (rec+0x38 bit 62 without res), bit (res+0x48) < 2, or bit 12 of res+0x74 (rec+0x38 bit 61); then rec+0x8's version
+// *(*(rec+0x8)+0x10)+0x2c must be 1; then 0x33a1890(S, id) (running S+0x81500 or queued S+0x814f0) must say no.
+constexpr uint64_t MissionSystemSlot=0x7c0aff8,MissionLookup=0x333b210,MissionCanStart=0x33b0bc0,MissionBusy=0x33a1890,MissionRecords=0xa8;
+struct MissionApi { std::function<uint64_t(uint32_t)> lookup; std::function<bool(uint32_t,bool)> canStart; std::function<bool(uint32_t)> busy;
+    std::function<bool(uint32_t)> replayId;      // 0x33cb020: one of the 17 replay ids
+    std::function<void(uint64_t)> reset;         // 0x3348020(rec)
+    std::function<void(uint32_t)> start;         // 0x33b80a0(S, id, 0, 0)
+    std::function<int()> replayRuns; };          // 0x33acd40(S, 12): 1 while a boss replay runs, -1 unread
+constexpr uint64_t MissionReset=0x3348020,MissionStartCall=0x33b80a0,MissionFact=0x33acd40;
+// missionstart: true when the start was asked (the game's check said yes and the record was reset).
+bool missionStart(const discovery::Sampler&,uint64_t base,const Command&,const MissionApi&,const Log&);
+struct MissionVerdict { bool found=false,kindGated=false,allowed=false,version=false,busy=false,canStart=false; int kind=-1; uint16_t versionValue=0; };
+// The pieces read and the game's own answer, all logged; nothing starts a mission.
+MissionVerdict missionCheck(const discovery::Sampler&,uint64_t base,const Command&,const MissionApi&,const Log&);
+
 // ---- MULE reinforcements ----
 // The game's id list (Array<u32>): the request appends to it without a check, so it is always a real one.
 struct IdList { int32_t count=0,capacity=0; uint32_t* data=nullptr; };
@@ -182,4 +330,7 @@ std::vector<uint32_t> muleRelease(const discovery::Sampler&,uint64_t base,const 
 // ---- Natives (Windows; they throw when the game's code differs from the pinned image, and elsewhere) ----
 CatcherApi nativeCatcher(discovery::Sampler&);
 MuleApi nativeMules(discovery::Sampler&);
+FarApi nativeFar(discovery::Sampler&);
+FactApi nativeFacts(discovery::Sampler&);
+MissionApi nativeMissions(discovery::Sampler&);
 }

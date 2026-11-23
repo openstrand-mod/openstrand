@@ -356,6 +356,8 @@ struct Runtime final:ds::Transport {
     std::vector<uint32_t> spawnedMules;std::optional<mod::spawners::CatcherResult> lastCatcherAt;std::optional<mod::spawners::Vec3> lastCatcherPoint;
     // catcherat_end 101/104: the cleared spheres before the end; until keepClearUntil every new one is taken out again.
     std::vector<mod::spawners::Sphere> keepClearBefore;uint64_t keepClearUntil=0;size_t keepClearTaken=0;
+    // catcherkeep / catcherfar: the territories kept alive (one engine reference each) and the one a far fight borrows.
+    mod::spawners::FarState farState;
     void tickSpawners(uint64_t now){
         if(!keepClearUntil||!sampler)return;
         if(now>=keepClearUntil){keepClearUntil=0;note(("SPAWN keep-clear over: "+std::to_string(keepClearTaken)+" cleared sphere(s) taken out\n").c_str());return;}
@@ -371,6 +373,25 @@ struct Runtime final:ds::Transport {
         using V=mod::spawners::Verb;
         const char* verb=c.verb==V::CatcherAt||c.verb==V::CatcherAtMove?"catcherat":c.verb==V::MuleReinforce?"mulereinforce":nullptr;
         auto news=[&](const std::string& refused){if(verb&&spawnNews.size()<16)spawnNews.push_back({verb,refused});};   // for a job's trap (tickJobs)
+        if(c.verb==V::MissionCheck){   // read only: also in the private room
+            mod::spawners::Gate r=g;r.inWorld=true;r.inEvent=false;r.riding=false;
+            if(auto why=mod::spawners::gate(r);!why.empty()){log("SPAWN refused: "+why+"\n");return;}
+            try{auto m=mod::spawners::nativeMissions(*sampler);mod::spawners::missionCheck(*sampler,sampler->base,c,m,log);}
+            catch(const std::exception& e){log(std::string("SPAWN unavailable: ")+e.what()+"\n");}
+            return;}
+        if(c.verb==V::ArenaDrop||c.verb==V::CatcherFarDrop||c.verb==V::ArenaRestore){   // also in the private room (ak1: the test is there)
+            mod::spawners::Gate r=g;r.inWorld=true;r.inEvent=false;r.riding=false;
+            if(auto why=mod::spawners::gate(r);!why.empty()){log("SPAWN refused: "+why+"\n");return;}
+            try{auto farApi=mod::spawners::nativeFar(*sampler);
+                if(c.verb==V::ArenaDrop)mod::spawners::arenaDrop(*sampler,sampler->base,farState,farApi,log);
+                else if(c.verb==V::ArenaRestore)mod::spawners::arenaRestore(*sampler,sampler->base,farState,farApi,log);
+                else mod::spawners::catcherFarDrop(*sampler,sampler->base,c,farApi,farState,log);}
+            catch(const std::exception& e){log(std::string("SPAWN unavailable: ")+e.what()+"\n");}
+            return;}
+        if(c.verb==V::CatcherKept){   // read only: also in the private room or a load
+            mod::spawners::Gate r=g;r.inWorld=true;r.inEvent=false;r.riding=false;
+            if(auto why=mod::spawners::gate(r);!why.empty()){log("SPAWN refused: "+why+"\n");return;}
+            mod::spawners::catcherKept(*sampler,sampler->base,farState,log);return;}
         if(auto why=mod::spawners::gate(g);!why.empty()){log("SPAWN refused: "+why+"\n");news(why);return;}
         std::optional<mod::spawners::Vec3> porter;if(anchor.pose.available)porter=mod::puppet::transform(anchor.pose).position;
         try{
@@ -383,6 +404,18 @@ struct Runtime final:ds::Transport {
                 if(c.mode>=mod::spawners::NoSphere){keepClearBefore=mod::spawners::clearedSpheres(*sampler,sampler->base);keepClearTaken=0;
                     keepClearUntil=mod::nowMs()+mod::spawners::KeepClearMs;}
                 mod::spawners::catcherEnd(*sampler,sampler->base,c,api,lastCatcherAt?&*lastCatcherAt:nullptr,lastCatcherPoint?&*lastCatcherPoint:nullptr,log);}
+            else if(c.verb==V::CatcherKeepNear){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::catcherKeepNear(*sampler,sampler->base,c,porter,farState,farApi,log);}
+            else if(c.verb==V::ArenaRestore){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::arenaRestore(*sampler,sampler->base,farState,farApi,log);}
+            else if(c.verb==V::ArenaKeep){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::arenaKeep(*sampler,sampler->base,farState,farApi,log);}
+            else if(c.verb==V::ArenaDrop){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::arenaDrop(*sampler,sampler->base,farState,farApi,log);}
+            else if(c.verb==V::CatcherKeep){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::catcherKeep(*sampler,sampler->base,c,porter,farState,farApi,log);}
+            else if(c.verb==V::CatcherFar){
+                auto api=mod::spawners::nativeCatcher(*sampler);auto farApi=mod::spawners::nativeFar(*sampler);
+                auto r=mod::spawners::catcherFar(*sampler,sampler->base,c,api,farApi,farState,log);
+                if(r.refused.empty()){lastCatcherAt=r;lastCatcherPoint=c.at;}}
+            else if(c.verb==V::MissionStart){auto m=mod::spawners::nativeMissions(*sampler);mod::spawners::missionStart(*sampler,sampler->base,c,m,log);}
+            else if(c.verb==V::SceneFact){auto facts=mod::spawners::nativeFacts(*sampler);mod::spawners::sceneFact(*sampler,sampler->base,c,facts,log);}
+            else if(c.verb==V::CatcherFarDrop){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::catcherFarDrop(*sampler,sampler->base,c,farApi,farState,log);}
             else if(c.verb==V::MuleReinforce){
                 auto api=mod::spawners::nativeMules(*sampler);
                 auto made=mod::spawners::muleReinforce(*sampler,sampler->base,c,api,porter,log);
@@ -5923,6 +5956,9 @@ struct Runtime final:ds::Transport {
         static const uint8_t look[16]={0x40,0x53,0x48,0x83,0xec,0x20,0x81,0xfa,0xff,0xff,0x1f,0x00,0x74,0x3a,0x8b,0xc2};
         uint8_t a[16]{},b[16]{};const uint64_t g=gameFlow();const int room=inPrivateRoom();
         if(!g||room<0||(room==1)==enter){note(room<0?"REPLAY private room: the game flow is not read\n":enter?"REPLAY private room: already in it\n":"REPLAY private room: not in it\n");return false;}
+        if(!enter){   // live bd4: asked during the room's load, the game faulted and hung
+            const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+            if(!mod::ui::privateRoomSettled(u.flagsKnown,u.flags)){note(("REPLAY private room exit refused: the room is not settled ("+mod::ui::flagNames(u.flags)+")\n").c_str());return false;}}
         if(!sampler->read(sampler->base+0x3411950,a,16)||std::memcmp(a,req,16)||!sampler->read(sampler->base+0x2c57cf0,b,16)||std::memcmp(b,look,16)){note("REPLAY private room: the functions differ\n");return false;}
         uint64_t facility=0,player=0,table=0;uint32_t handle=0x1fffff;
         if(enter&&sampler->read(sampler->base+0x7be7980,&player,8)&&player&&sampler->read(player+0xfeb4,&handle,4)&&sampler->read(sampler->base+0x7bf4960,&table,8)&&table)
@@ -7632,7 +7668,15 @@ struct Runtime final:ds::Transport {
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"replaylog")){
                     replayLog=*v!=0;replayWatch=replayWatch||replayLog;
                     if(replayLog&&!mod::replayhooks::installed()){try{mod::replayhooks::install(*sampler);note("REPLAYLOG hooks on\n");}catch(const std::exception& e){note((std::string("REPLAYLOG unavailable: ")+e.what()+"\n").c_str());}}}
-                if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"privateroom")){replayWatch=true;requestPrivateRoom(*v!=0);}
+                if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"privateroom")){replayWatch=true;
+                    // Live bd4 and bd7: the exit (game-flow event 0x303767f9 sent directly) was followed by a fault in an
+                    // entity update reading *(*(image+0x7be7980)+0x207c8)+0x28 (null) at 0x27ea61c and a hung main thread,
+                    // also from a settled room. The game's own exit posts {0x52015c68, 0x303767f9} to the mission system
+                    // (0x33bac50(*(S+0x60), ...), 0x33e60bc / 0x33e662c) after its own player-state steps. So 0 is refused;
+                    // 2 asks the old direct exit anyway (lab, known to crash).
+                    if(*v==1)requestPrivateRoom(true);
+                    else if(*v==2)requestPrivateRoom(false);
+                    else note("REPLAY private room exit refused: the direct exit crashed the game (bd4, bd7); privateroom 2 forces it (lab)\n");}
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"replaycode")){
                     // CODE (0x1f + row; ranking 0x24..0x2b), plus 256 for the game's flag call first (writeReplayCode).
                     replayWatch=true;const int32_t code=int32_t(*v&0xff);
