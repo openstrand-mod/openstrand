@@ -158,7 +158,8 @@ hosting and joining, including the headless group flow; it is independent of **N
 
 Before writing the game's config, the launcher requests `POST …/coop/job-token` with the identified `player` and
 `publish: true`, signed under `identity=keys`. It keeps the credential in memory and writes `job_token` with
-`jobs: true` and `strandbox: true` to `mod.json`. The mod reads the server's job policy; publishing remains subject
+`jobs: true`, `strandbox: true` and `strandbox_key: 117` (**F6**, Strandbox's own key: the player needs neither test
+mode nor the debug menu to open it) to `mod.json`. The mod reads the server's job policy; publishing remains subject
 to that policy. A refused, unavailable, malformed or read-only credential stops an opted-in launch with a message.
 Older servers can still be joined with the setting off.
 

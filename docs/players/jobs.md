@@ -13,6 +13,7 @@ a job, see [Strandbox](strandbox.md); the job format and the server's referee ar
 - [While a job runs](#while-a-job-runs)
 - [Rules](#rules)
 - [Traps](#traps)
+  - [Traps in a convoy](#traps-in-a-convoy)
 - [Results and the board](#results-and-the-board)
 - [Limits](#limits)
 
@@ -36,20 +37,20 @@ The job runner is off by default. It is on when either of these applies:
 - **Test mode:** the server's rules turn test mode on (group play), or **Settings**, **Test mode (alpha)** is on (solo
   and two-player games). Test mode also turns on the debug menu (**F7**) and Strandbox.
 - **Publish jobs from Strandbox on group servers (opt-in):** a launcher setting, off by default. When it is on, the
-  launcher asks the group server for a **job token** before the game starts and turns on jobs and Strandbox. If the
-  server refuses or does not support jobs, the launcher stops the start with a message. Turn the setting off to join
-  such a server.
+  launcher asks the group server for a **job token** before the game starts and turns on jobs and Strandbox, with
+  Strandbox's own key (**F6**). If the server refuses or does not support jobs, the launcher stops the start with a
+  message. Turn the setting off to join such a server.
 
 | To | You need |
 |---|---|
 | Run a job from a `DSJ1-` string or a file, alone, as a convoy or as a race | Either of the above |
-| Open Strandbox (**F7**) | Test mode |
+| Open Strandbox | **F6**, with either of the above; also **F7** in test mode |
 | Open a server's job by its id, publish, like, have runs refereed and put on the board | The publishing setting (the job token) |
 
 ## Loading a job
 
-- **In Strandbox:** **F7**, **Strandbox (job editor)**, **Open a DSJ1 string from the clipboard**; or, on the Job page,
-  **Open a server job (type its id)**. Then on the Dry run page choose **Dry run: run the draft alone now**. A dry run
+- **In Strandbox** ([Opening Strandbox](strandbox.md#opening-strandbox)): on the Job page, **Open a DSJ1 string from
+  the clipboard** or **Open a server job (type its id)**. Then on the Dry run page choose **Dry run: run the draft alone now**. A dry run
   is always alone and is never reported to the server ([Dry run](strandbox.md#dry-run)).
 - **The `puppet.job` command file:** a run as a convoy or a race, and a run the server referees, are started through
   the mod's command file `puppet.job` in `%LOCALAPPDATA%\DeathStrandingCoop\redirect-data\mod\`: `fetch ID [coop|race]`
@@ -129,8 +130,8 @@ cannot check (vehicle kind, cargo damage, weight, use of structures, equipment, 
 
 A trap is a trigger that brings enemies when a runner sets it off: by entering or leaving an area, reaching a
 checkpoint, after a number of seconds, or when the runner is down or caught. Traps use the game's own open-world
-spawning. They are made only in the game of the runner who set them off; the other members of a convoy do not get
-the same enemies in their games.
+spawning. In a convoy a trap fires once, for the member who sets it off, and reaches every member within 300 m of its
+place ([Traps in a convoy](#traps-in-a-convoy)).
 
 | Trap | What happens | Where it works |
 |---|---|---|
@@ -147,6 +148,21 @@ the same enemies in their games.
 - The server limits traps by its `job_actions` rule: boss traps need `boss` (presets Friends and Solo), MULE traps
   `enemies` (every preset). A job above the server's limit is refused when published and when a run starts
   ([server rules](../hosting/server-rules.md#jobs)).
+
+### Traps in a convoy
+
+| Trap | The member who set it off | The other members within 300 m of the trap |
+|---|---|---|
+| MULE trap | MULEs at the trap's place | The same number of MULEs at the same place, in their own games |
+| Catcher boss trap | The catcher fight, which he owns | Join his fight as visitors: one fight, one catcher's life, damage from everyone |
+
+- A member farther than 300 m from the trap's place when it fires does not get it.
+- Joining the fight needs fights with visitors: **host** on the game of the member who sets the trap off, **join** on
+  the others (`host_fights`, `join_fights`; off by default, not set by the launcher yet), and a server that runs
+  fights (`--fight-visitors`) ([Fights with visitors](../reference/features/fights.md#fights-with-visitors)). Without
+  them the fight is only in the game of the member who set it off.
+- When the trap's stage or the run ends, each game cleans up its own part: its MULEs released, the fight it owns or
+  shows as a visitor ended, and the cleared area it leaves taken out.
 
 ## Results and the board
 

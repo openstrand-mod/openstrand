@@ -101,6 +101,15 @@ static std::string routeKey(const Session& s){
     (void)s;return {};
 #endif
 }
+// Strandbox's own key (F6) beside the publishing opt-in: the player opens the editor without test mode or the debug
+// menu (docs/players/strandbox.md).
+static std::string strandboxKey(){
+#ifndef MUTANT_JOB_STRANDBOX_KEY_UNWRITTEN
+    return ",\"strandbox_key\":"+std::to_string(mod::StrandboxKey);
+#else
+    return {};
+#endif
+}
 std::string config(const Session& s) {
     if(s.port<49000||s.port>49014||!s.secret||!mod::peerAddress(s.peer))throw std::runtime_error("Use a unicast IPv4 peer and host port 49000..49014.");
     if(s.name.empty()||s.name.size()>32)throw std::runtime_error("Your name must have 1..32 characters.");
@@ -207,9 +216,9 @@ std::string config(const Session& s) {
 #endif
             +groupFeaturesConfig(s)+routeKey(s)
 #ifndef MUTANT_JOB_TOKEN_OPTIN
-            +(s.publishJobs&&!s.jobToken.empty()?",\"jobs\":true,\"strandbox\":true,\"job_token\":\""+s.jobToken+"\"":std::string())
+            +(s.publishJobs&&!s.jobToken.empty()?",\"jobs\":true,\"strandbox\":true"+strandboxKey()+",\"job_token\":\""+s.jobToken+"\"":std::string())
 #else
-            +(s.jobToken.empty()?std::string():",\"jobs\":true,\"strandbox\":true,\"job_token\":\""+s.jobToken+"\"")
+            +(s.jobToken.empty()?std::string():",\"jobs\":true,\"strandbox\":true"+strandboxKey()+",\"job_token\":\""+s.jobToken+"\"")
 #endif
 #ifndef MUTANT_GROUP_TEST_OWN
             +(s.serverFreeBuild?",\"free_build\":true":"")

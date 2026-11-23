@@ -547,7 +547,8 @@ is the glue.
 - **Traps:** boss traps use the open-world spawner: a catcher boss trap is `catcherat` at its place and a MULE trap
   `mulereinforce` (`mod/spawners.h`, [debug-menu.md](../debug-menu.md#open-world-spawners)), cleaned up
   (`catcherat_end 101`, `mulerelease 0`) when their stage or the run ends. `catcherfar` (a kept territory anywhere) is
-  not wired into the runner yet.
+  not wired into the runner yet. In a convoy a trap reaches every member near its place ([Traps in a
+  convoy](#traps-in-a-convoy)).
 - **The server:** with `job_token` the server's job policy wins over the config, `puppet.job fetch ID`, `list`,
   `board`, `like`, `publish NAME` reach the server, and a run of a published job is reported (start with the convoy
   id, events, the result and its track); the verdict shows in the caption.
@@ -556,6 +557,41 @@ is the glue.
   build).
 
 Jobs are made in the game with [Strandbox](strandbox.md).
+
+### Traps in a convoy
+
+A trap (`boss_trap` with a catcher kind, `mule_trap`) fires once for the convoy, in the game of the member who sets it
+off, whatever its `where`; the convoy's JobEvent (kind 4, the trigger) tells the others, and `Runner::remote` hands
+them the trap's actions as `remote` dispatches (never in a game that fired the same trigger itself: one copy per game
+and trigger). `jobrunner.h` (`Glue::handle`) makes this game's part only when its porter is within
+`ConvoyTrapMetres` (300 m, flat, the reach of a fight's offer `bts::FightRange`) of the trap's place:
+
+| Trap | The member who set it off | Each other member near |
+|---|---|---|
+| `mule_trap` | `mulereinforce N X Y Z` | The same line through the same gates: its own MULEs at the same place |
+| `boss_trap` (catcher) | `catcherat X Y Z TYPE`; the fight is his game's, offered with `host_fights` | No second fight: joins the offered fight as a visitor with `join_fights` ([fights.h](fights.md#fights-with-visitors)) |
+| Cleanup (the stage the trap fired in ends, or the run) | `catcherat_end 101`, `mulerelease 0` | `mulerelease 0`; `catcherat_end 101` only while this game shows a fight as a visitor |
+
+- **Why MULEs are made again, not shared:** MULEs of the reinforcement request (`0x2b2dce0`) belong to a unit's pool,
+  not to a locator, so they have no locator UUID that `group_enemies` (put down by UUID) or `group_enemy_positions`
+  (moved by UUID) could match in another game; the other games do not have them at all. Each member's game makes its
+  own at the trap's place instead. What one member does to his MULEs is not seen in the others' games.
+- **Why the boss is not made again:** two catcher fights would be two catchers with two lives. The fight one game owns
+  is shared through fights with visitors, which already carry the catcher's life, the visitors' damage and the end.
+- **The stage of a convoy member's trap** is the convoy's (`Team::stagesDone`), which this runner may not have taken
+  yet when the trigger arrives; the cleanup comes when that stage ends here.
+- **The visitor's cleanup** (`Post::visit`): `mod.cpp` posts it only while `fights` says this game visits a fight or
+  still shows the copy it started for one (`fightVisiting`), so a fight of the player's own is never ended by another
+  member's trap. It ends the copy left running when the owner's fight ended without a clear (the copy is then the
+  visitor's own fight) and takes out the cleared area it leaves for 60 s.
+- **Needs:** `host_fights` on the game that sets the trap off, `join_fights` on the others, and a server with
+  `--fight-visitors`; without them the catcher fight is only in the game of the member who set it off. The launcher
+  writes neither yet. A member farther than 300 m when the trap fires gets nothing of it, also later.
+- **Tests:** `jobs_test.cpp` `convoyTraps` (two glues through a made-up relay: Bob's MULEs at the trap's place, no second
+  catcher fight, nothing of a trap 500 m away, both cleanups at the stage's end; mutants `JOB_TRAP_SELF_ONLY`,
+  `JOB_TRAP_COPY_ANYWHERE`, `JOB_BOSS_TRAP_TWICE`, `JOB_TRAP_COPY_KEPT`); `test_jobs_world.py` `traps` (three convoy
+  members through the real `coop-world` with fights: the owner's fight joined by a visitor, each game's cleanup; mutant
+  build `MOD_MUTANT_JOB_VISIT_UNGATED`).
 
 ## Interfaces as built
 
@@ -721,7 +757,9 @@ the mod needs from them:
 ## Strandbox as built
 
 Phase 1 of section 4 (branch `feat/strandbox`): `mod/jobeditor.h/.cpp` (namespace `mod::jobeditor`, pure) and its glue
-in `mod.cpp`. Config `strandbox` (off; on in test mode when `jobs` is on; needs `jobs`), `strandbox_key` (0). How
+in `mod.cpp`. Config `strandbox` (off; on in test mode when `jobs` is on; needs `jobs`), `strandbox_key` (117, **F6**,
+when `strandbox` is on, else 0; 0 turns it off): the key shows and hides Strandbox, or opens the last or a new draft,
+without the debug menu (mutant build `MOD_MUTANT_STRANDBOX_KEY_MENU`; config mutant `CONFIG_STRANDBOX_KEY_DEFAULT`). How
 to use it: [strandbox.md](strandbox.md).
 
 **One source of truth.** The draft is a `jobs::Job`. After every edit the editor writes the canonical document (a

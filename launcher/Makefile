@@ -53,7 +53,7 @@ build/jobs-test: $(JOBS_TEST_SRC) $(HEADERS) | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(JOBS_TEST_SRC) -o $@
 jobs-test: build/jobs-test
 	./build/jobs-test
-	python3 -B ../mod/mutants.py --sources "$(JOBS_TEST_SRC)" --prefix build/mutant-jobs- JOB_TOKEN_OPTIN JOB_TOKEN_FETCH_OPTIN JOB_TOKEN_SCOPE DIAG_JOB_TOKEN && echo KILLED 4 launcher jobs mutants
+	python3 -B ../mod/mutants.py --sources "$(JOBS_TEST_SRC)" --prefix build/mutant-jobs- JOB_TOKEN_OPTIN JOB_TOKEN_FETCH_OPTIN JOB_TOKEN_SCOPE DIAG_JOB_TOKEN JOB_STRANDBOX_KEY_UNWRITTEN && echo KILLED 5 launcher jobs mutants
 test: jobs-test
 .PHONY: jobs-test
 # Group play over real sockets: the launcher's server command line with the built server and stand-in players.

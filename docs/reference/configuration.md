@@ -89,7 +89,7 @@ The eight discovery RVA keys: `discovery_player_rva`, `discovery_worldnode_rva`,
 | `job_arena_fallback` | bool | false | Lets a boss trap fall back to a private-room Boss Battle replay | [doc](features/jobs.md#interfaces-as-built-the-server) |
 | `job_token` | string, letters and digits, at most 64 | absent | The server's job token: its job policy, jobs by id, run reports, likes, publishing | [doc](features/jobs.md#interfaces-as-built-the-server) |
 | `strandbox` | bool | false; true in test mode when `jobs` is on | Strandbox, the job editor (F7) | [doc](features/strandbox.md) |
-| `strandbox_key` | integer 0..254 | 0 (off) | A key of its own that shows Strandbox | [doc](features/strandbox.md) |
+| `strandbox_key` | integer 0..254 | 117 (F6) with `strandbox`, else 0 | Strandbox's own key, without the debug menu; 0: off | [doc](features/strandbox.md) |
 
 With `job_token`, the server's job policy wins over `job_actions`, `job_saves` and `job_arena_fallback`.
 

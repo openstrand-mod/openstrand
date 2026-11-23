@@ -96,6 +96,12 @@ Design and interfaces: [jobs.md](reference/features/jobs.md); calls: [server-api
 > store, tokens, policy, runs, clocks, relay, boards, limits, persistence; 30 mutants) and `world/test_jobs.py` (the
 > real server over HTTP). Passed.
 
+> **2026-11-23, game-free (traps in a convoy).** `make -C mod jobs-test` (`convoyTraps`: two glues through a made-up
+> relay; mutants `JOB_TRAP_SELF_ONLY`, `JOB_TRAP_COPY_ANYWHERE`, `JOB_BOSS_TRAP_TWICE`, `JOB_TRAP_COPY_KEPT`) and
+> `mod/test_jobs_world.py` `traps` (three convoy members through the real `coop-world` with fights: the MULE trap made
+> in every game, one catcher fight joined by a visitor, each game's cleanup; mutant build `MOD_MUTANT_JOB_VISIT_UNGATED`).
+> Passed. Not run in the game.
+
 > **2026-11-23, live.** A race's run start named the digest of the job with `no_fast_travel` added, and the server
 > refused it: the runner now keeps the document as given and checks it with the rules a mode adds (regression test
 > with the live job, and a mutant). The job's caption was shown four times a second with no hide, and the game's telop
@@ -112,6 +118,11 @@ How it works: [strandbox.md](reference/features/strandbox.md).
 > in the fake world through the real `coop-world`: opened from the debug menu, a line walked, checkpoints, an area with
 > a message, a MULE trap, save, copy, the dry run to the finish, publish; off without `strandbox`, a mutant build);
 > the config's default in `mod/unit.cpp` (`CONFIG_STRANDBOX_DEFAULT_ON`). Passed.
+
+> **2026-11-23, game-free (F6).** `mod/test_strandbox_world.py` `key` (Strandbox opened, hidden and shown again with
+> F6 alone, without test mode or the debug menu; mutant build `MOD_MUTANT_STRANDBOX_KEY_MENU`) and `gate` (F6 does
+> nothing without `strandbox`); `mod/unit.cpp` (`CONFIG_STRANDBOX_KEY_DEFAULT`); `make -C launcher jobs-test` (the
+> publishing setting writes `strandbox_key`; `JOB_STRANDBOX_KEY_UNWRITTEN`). Passed. Not run in the game.
 
 > **2026-11-23, live.** The first live check found two faults, fixed the same day: the dry run waited for a go (it now
 > starts itself with the countdown at the start), and publishing was refused while the dry run ran (the draft can now

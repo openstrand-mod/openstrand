@@ -14,7 +14,8 @@ through the command path and a test driver writes the same ones.
 ## Using it
 
 - **Open:** **F7**, category **Strandbox (job editor)**: a new job where the porter stands, the last draft, or a
-  `DSJ1-` string from the clipboard; also `strandbox_key` (a virtual-key code, 0 by default). With a draft open, **F7**
+  `DSJ1-` string from the clipboard; also `strandbox_key` (a virtual-key code; **F6**, 117, by default when `strandbox`
+  is on), which needs no debug menu: it shows or hides Strandbox, or opens the last or a new draft. With a draft open, **F7**
   (or the key) shows and hides the editor instead of the debug menu. **Close Strandbox** on the Job page gives **F7**
   back.
 - **Pages:** Job (name, description, modes, team size, open a saved draft or a server job, fork, undo, close), Line

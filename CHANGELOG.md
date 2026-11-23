@@ -15,13 +15,14 @@ in the real game.
   `job_fallback` (both off in every preset) and `job_board` ([players](docs/players/jobs.md),
   [hosts](docs/hosting/server-rules.md#jobs)). The job board page in the game and the launcher's jobs tab are not
   built.
-- **Strandbox (Experimental):** the in-game job editor (**F7**, in test mode): record a line, place the start,
+- **Strandbox (Experimental):** the in-game job editor (**F6**; **F7** in test mode): record a line, place the start,
   checkpoints and areas, add traps, messages and timefall, set rules, dry run, save, copy and publish
   ([Strandbox](docs/players/strandbox.md)). New launcher setting **Publish jobs from Strandbox on group servers
   (opt-in)**, off by default.
 - **Traps in the open world (Experimental):** a job's catcher boss traps (any catcher, octopus, quad; inside a loaded
   BT area) and MULE traps (1 to 8 MULEs), cleaned up when their stage or run ends. Whale, titan, BT, Higgs and Cliff
-  traps are Planned.
+  traps are Planned. In a convoy a trap reaches every member within 300 m: MULEs in each member's game, the catcher
+  fight shared through fights with visitors (In development).
 - **Story bosses together (Experimental):** the six Boss Battle bosses (two BT catchers, the whale, the titan, Higgs,
   Cliff) fought by players in the same fight with one shared life (`group_bosses`, `group_boss_higgs`,
   `group_boss_cliff`, off by default). Boss Battle replays together and a story BT boss on demand: In development.
