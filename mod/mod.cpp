@@ -67,6 +67,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "dialog.h"
 #include "debugmenu.h"
 #include "spawners.h"
+#include "roomexit.h"
 #include "commands.h"
 #include "serverinfo.h"
 #include "playerstats.h"
@@ -405,12 +406,17 @@ struct Runtime final:ds::Transport {
             try{auto m=mod::spawners::nativeMissions(*sampler);mod::spawners::missionCheck(*sampler,sampler->base,c,m,log);}
             catch(const std::exception& e){log(std::string("SPAWN unavailable: ")+e.what()+"\n");}
             return;}
-        if(c.verb==V::ArenaDrop||c.verb==V::CatcherFarDrop||c.verb==V::ArenaRestore){   // also in the private room (ak1: the test is there)
+        if(c.verb==V::ArenaRestore){
+            auto context=roomExitContext(gameContext);
+            if(auto why=mod::roomexit::restoreGate(context);!why.empty()){log("SPAWN arenarestore refused: "+why+"\n");return;}
+            try{auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::arenaRestore(*sampler,sampler->base,farState,farApi,log);}
+            catch(const std::exception& e){log(std::string("SPAWN unavailable: ")+e.what()+"\n");}
+            return;}
+        if(c.verb==V::ArenaDrop||c.verb==V::CatcherFarDrop){   // also in the private room (ak1: the test is there)
             mod::spawners::Gate r=g;r.inWorld=true;r.inEvent=false;r.riding=false;
             if(auto why=mod::spawners::gate(r);!why.empty()){log("SPAWN refused: "+why+"\n");return;}
             try{auto farApi=mod::spawners::nativeFar(*sampler);
                 if(c.verb==V::ArenaDrop)mod::spawners::arenaDrop(*sampler,sampler->base,farState,farApi,log);
-                else if(c.verb==V::ArenaRestore)mod::spawners::arenaRestore(*sampler,sampler->base,farState,farApi,log);
                 else mod::spawners::catcherFarDrop(*sampler,sampler->base,c,farApi,farState,log);}
             catch(const std::exception& e){log(std::string("SPAWN unavailable: ")+e.what()+"\n");}
             return;}
@@ -6138,6 +6144,21 @@ struct Runtime final:ds::Transport {
         (void)code;(void)flag;(void)trace;return false;
 #endif
     }
+    mod::roomexit::Context roomExitContext(bool gameContext){
+        mod::roomexit::Context c;c.enabled=config.puppetProbe&&!cargoCommand.empty();c.thread=gameContext;
+        c.riding=cache.local.vehicle!=0;c.replayPending=debugActions.waiting();
+        c.arenaListed=farState.borrowed.active||!farState.restored.empty();c.world=inWorldNow();
+        c.ui=mod::ui::read(*sampler,sampler->base,cache.available);
+        c.replay=gameContext?replayFact():-1;
+        return c;
+    }
+    void requestRoomExit(bool gameContext){
+        if(!sampler)return;
+        auto log=[this](const std::string& row){note(row.c_str());};
+        try{auto c=roomExitContext(gameContext);auto api=mod::roomexit::native(sampler->base);
+            if(mod::roomexit::request(*sampler,sampler->base,c,api,log))replayWatch=true;}
+        catch(const std::exception& e){log(std::string("ROOMEXIT unavailable: ")+e.what()+"\n");}
+    }
     // Lab: into the private room (enter) or out, with the game's own request 0x3411950(GF, hash, -1, facility): hash
     // 0x3a1bb216 enters (the room mode is not active), at the facility 0x2c57cf0(*(image+0x7bf4960), handle, 0) with the
     // handle *(*(image+0x7be7980)+0xfeb4) (0: none), as the game's direct path does (0x2839640); 0x303767f9 leaves.
@@ -7861,6 +7882,7 @@ struct Runtime final:ds::Transport {
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"replaylog")){
                     replayLog=*v!=0;replayWatch=replayWatch||replayLog;
                     if(replayLog&&!mod::replayhooks::installed()){try{mod::replayhooks::install(*sampler);note("REPLAYLOG hooks on\n");}catch(const std::exception& e){note((std::string("REPLAYLOG unavailable: ")+e.what()+"\n").c_str());}}}
+                if(mod::roomexit::parse(text,mod::runStamp()))requestRoomExit(gameContext);
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"privateroom")){replayWatch=true;
                     // Live bd4 and bd7: the exit (game-flow event 0x303767f9 sent directly) was followed by a fault in an
                     // entity update reading *(*(image+0x7be7980)+0x207c8)+0x28 (null) at 0x27ea61c and a hung main thread,
