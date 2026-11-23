@@ -10,6 +10,7 @@
 #include "jobboard.h"
 #include "hostile.h"
 #include <cmath>
+#include <cstring>
 #include <map>
 #include <chrono>
 #include <condition_variable>
@@ -74,7 +75,7 @@ static void format(){
     CHECK(refusal(replaceOnce(example(),"{\"enter\":\"a1\"}","{\"enter\":\"a9\"}")).find("area a9 does not exist")!=std::string::npos);
     CHECK(refusal(replaceOnce(example(),"[\"c1\",\"c2\"]","[\"c1\",\"c3\"]")).find("checkpoint c3 does not exist")!=std::string::npos);
     CHECK(refusal(replaceOnce(example(),"\"id\":\"c2\"","\"id\":\"c1\"")).find("used twice")!=std::string::npos);
-    CHECK(refusal(replaceOnce(example(),"\"pvp\":null","\"pvp\":{}")).find("reserved")!=std::string::npos);
+    CHECK(refusal(replaceOnce(example(),"\"pvp\":null","\"pvp\":{}")).find("pvp.actions")!=std::string::npos);
     CHECK(refusal(replaceOnce(example(),"[[240,-10],[260,-10],[250,10]]","[[240,-10],[260,-10]]")).find("3 to 32 corners")!=std::string::npos);
     CHECK(!refusal(replaceOnce(example(),"\"once\":true,\"do\":[{\"message\"","\"once\":false,\"do\":[{\"message\"")).empty());   // once false needs every
     CHECK(refusal(replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"boss_trap\":{\"boss\":\"titan\",\"at\":[150,10,0]}}")).empty());   // a boss trap is a format 1 kind
@@ -788,9 +789,33 @@ static void hostileMode(){
     CHECK(!must(example()).has(Mode::Hostile)&&!must(replaceOnce(example(),",\"modes\":[\"coop\",\"race\"]","")).has(Mode::Hostile));   // never a default
     CHECK(!refusal(replaceOnce(example(),"\"modes\":[\"coop\",\"race\"]","\"modes\":[\"hostile\",\"hostile\"]")).empty());
     CHECK(refusal(replaceOnce(example(),"\"modes\":[\"coop\",\"race\"]","\"modes\":[\"coop\",\"race\",\"hostile\"]")).empty());
+    // Explicit action rules, strict types, protected teams and digest/paste round trips.
+    {auto text=replaceOnce(hostileJob(),"\"pvp\":null","\"pvp\":{\"actions\":[\"shove\",\"battery\"],\"friendly_fire\":false}");
+     auto k=must(text);CHECK(k.pvp&&k.pvp->battery&&k.pvp->shove&&digestHex(k)!=digestHex(j));
+     CHECK(canonical(must(canonical(k)))==canonical(k)&&decodePaste(encodePaste(k))->pvp->battery);
+     CHECK(!refusal(replaceOnce(text,"\"friendly_fire\":false","\"friendly_fire\":true")).empty());
+     CHECK(!refusal(replaceOnce(text,"\"battery\"","\"stagger\"")).empty());
+     CHECK(!refusal(replaceOnce(text,"\"battery\"","\"shove\"")).empty());}
+    {h::DamageLedger d;d.observe({{1,100}},true);d.observe({{1,80}},true);d.observe({{1,50}},false);d.observe({{1,50}},true);
+     CHECK(d.known&&d.own==20&&d.total==50);d.observe({},true);d.observe({{1,100}},true);CHECK(d.own==20&&d.total==50);}
     // The drain: 40 % of the maximum, never below 20 %, nothing from a gauge at its floor or not sane.
     CHECK(h::drained(100,100)==60.f&&h::drained(30,100)==20.f&&!h::drained(20,100)&&!h::drained(10,100));
     CHECK(!h::drained(std::nanf(""),100)&&!h::drained(50,0)&&!h::drained(150,100)&&!h::drained(-1,100));
+    // The real gauge writer against fake memory: battery only, sane gauges, writable memory and readback.
+    {std::map<uint64_t,std::vector<uint8_t>> memory;unsigned writes=0;
+     auto put=[&](uint64_t at,const void* value,size_t n){auto p=static_cast<const uint8_t*>(value);memory[at]={p,p+n};};
+     auto read=[&](uint64_t at,void* value,size_t n){auto i=memory.find(at);if(i==memory.end()||i->second.size()!=n)return false;std::memcpy(value,i->second.data(),n);return true;};
+     auto poke=[&](uint64_t at,const void* value,size_t n){++writes;put(at,value,n);};
+     auto allow=[](uint64_t,size_t){return true;};
+     const uint64_t entity=0x1000,status=0x8000,battery=0xc000;uint64_t pointer=battery;
+     float stamina=100,full=100,charge=1000,maxCharge=1000;
+     put(entity+0x54c8,&pointer,8);put(status+0x110,&stamina,4);put(status+0x104,&full,4);put(battery+0x4810,&charge,4);put(battery+0x4814,&maxCharge,4);
+     auto effect=h::applyDrain(entity,status,true,read,allow,poke);CHECK(effect.refused.empty()&&effect.before==1000&&effect.after==600&&writes==1);
+     read(status+0x110,&stamina,4);CHECK(stamina==100);
+     effect=h::applyDrain(entity,status,true,read,[](uint64_t,size_t){return false;},poke);CHECK(!effect.refused.empty()&&writes==1);
+     effect=h::applyDrain(entity,status,true,read,allow,[](uint64_t,const void*,size_t){});CHECK(!effect.refused.empty()&&writes==1);
+     charge=200;put(battery+0x4810,&charge,4);CHECK(!h::applyDrain(entity,status,true,read,allow,poke).refused.empty()&&writes==1);
+     maxCharge=std::nanf("");put(battery+0x4814,&maxCharge,4);CHECK(!h::applyDrain(entity,status,true,read,allow,poke).refused.empty()&&writes==1);}
     // The target: the nearest runner of the convoy within 3 m.
     std::vector<h::Rival> rv{{7,{2,0,0},true},{8,{1,0,0},true},{9,{10,0,0},true}};
     CHECK(h::target({0,0,0},rv,{7,9})==std::optional<uint64_t>(7));   // 8 is nearer, but not in this race
@@ -833,9 +858,12 @@ static void hostileMode(){
     for(auto* g:{&a,&b})g->signal({1,"Ann",bc::SignalKind::RaceGo,d32,0},ms);
     for(int i=0;i<60;++i)step();
     CHECK(a.runner()->state()==State::Running&&b.runner()->state()==State::Running&&a.runner()->team()==b.runner()->team()&&a.runner()->team()!=0);
+    CHECK(!a.shove({0,10,0},{{2,{1,10,0},true}},ms,true).empty());
+    b.signal({1,"Ann",bc::SignalKind::HostileBattery,bc::hostileSerial(b.runner()->team(),99),2},ms);
+    CHECK(b.takeHits().empty());
     // In the start zone nobody can be shoved (a shove sent there is refused by the shoved runner's game).
     CHECK(a.shove({0,10,0},{{2,{1,10,0},true}},ms).empty());pass(a,1,b);
-    CHECK(b.takeHits().empty()&&b.statusJson().find("\"hits_refused\":1")!=npos);
+    CHECK(b.takeHits().empty()&&b.statusJson().find("\"hits_refused\":2")!=npos);
     // Out of the start zone, side by side: a shove at Bob 2 m away lands once and is answered; the next is too soon.
     while(ax<20){ax+=0.6;bx+=0.6;step();}
     ms+=2000;step();
@@ -847,9 +875,17 @@ static void hostileMode(){
     if(!hits.empty()){ms+=11000;b.signal(hits[0],ms);CHECK(b.takeHits().empty());}   // the same shove again: nothing
     CHECK(!a.shove({ax,10,0},{{2,{bx+5,10,0},true}},ms+2000).empty());              // 5 m: out of reach
     CHECK(!a.shove({ax,10,0},{{3,{bx+1,10,0},true}},ms+2000).empty());              // not a runner of this race
+    a.bossTotals(10,20,true);a.bossTotals(20,60,true);
+    {auto score=json::parse(a.scoreJson());CHECK(score.get("hits_landed").integer()==1&&score.get("hits_taken").integer()==0);
+     CHECK(score.get("boss_damage_milli").integer()==10000&&score.get("boss_total_milli").integer()==40000&&score.get("boss_share_bp").integer()==2500);}
+    {mod::jobclient::Reporter report("000000000001",1,digestHex(j),"hostile",a.runner()->team());
+     auto start=report.next(ms);CHECK(start.has_value());if(start)report.answer(*start,{200,"{\"run\":\"run-1\"}"},ms);
+     report.end("finished",a.runner()->elapsed(),"track",a.scoreJson());auto result=report.next(ms);
+     CHECK(result&&json::parse(result->body).get("score").get("hits_landed").integer()==1);}
     // Places: Ann reaches Ridge first: Bob's caption says he is second of two.
     while(ax<101){ax+=0.6;step();}
     CHECK(b.telop({bx,10,0},ms).find("Hostile race - place 2 of 2")!=npos&&a.telop({ax,10,0},ms).find("place 1 of 2")!=npos);
+    CHECK(a.load(hostileJob(),"hostile",fa,&why));CHECK(json::parse(a.scoreJson()).get("hits_landed").integer()==0);
 }
 int main(){
     format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();convoyTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();hostileMode();

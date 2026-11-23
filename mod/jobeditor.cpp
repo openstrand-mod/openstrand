@@ -132,6 +132,7 @@ void Editor::buildRows(){
         else p.push_back(num("-",0,0,0));
         p.push_back(num("penalty seconds",1,jobs::PenaltyMax,30,5));
         rules.push_back(mkrow(RuleText[i],"rule "+std::to_string(i),p));}
+    rules.push_back(mkrow("Hostile race: actions allowed","hostile",{num("shove",0,1,1),num("battery",0,1,0)}));
     for(auto& u:unchecked())rules.push_back(later(std::string("Rule: ")+u.name,std::string("not checkable in this build: ")+u.why));
     auto& dry=rows_[size_t(Page::DryRun)];
     dry.push_back(mkrow("Dry run: run the draft alone now","dry"));
@@ -285,6 +286,8 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
         remember();draft_.modes=sets[*m];
         static const char* const said[]={"convoy","race","convoy and race","race and hostile race","convoy, race and hostile race"};
         changed();return result(done(said[*m]));}
+    if(v=="hostile"){auto a=n(1),b=n(2);if(!a||!b||*a<0||*a>1||*b<0||*b>1)return result(refuse("hostile SHOVE BATTERY: each 0 or 1; team friendly fire stays off"));
+        remember();draft_.pvp=jobs::HostileRules{bool(*a),bool(*b)};changed();return result(done("hostile actions saved; team friendly fire off"));}
     if(v=="team"){auto a=n(1),b=n(2);if(!a||!b||*a<1||*b<*a||*b>int64_t(jobs::TeamMax))return result(refuse("team: at least 1, at most 32, at most not below at least"));
         remember();draft_.teamMin=unsigned(*a);draft_.teamMax=unsigned(*b);changed();return result(done("team "+std::to_string(*a)+" to "+std::to_string(*b)));}
     if(v=="fork"){
@@ -576,7 +579,7 @@ std::string Editor::body(const Here& h) const {
             b+=std::to_string(j.triggers.size())+" triggers";
             for(size_t i=j.triggers.size()>3?j.triggers.size()-3:0;i<j.triggers.size();++i){auto& t=j.triggers[i];b+=" | "+t.id+" "+(t.when.ref.empty()?"":t.when.ref+" ")+jobs::actionName(t.actions.front().kind);}
             b+="\n";break;}
-        case Page::Rules:{std::string r;for(auto& x:j.restrictions){if(!r.empty())r+=", ";r+=std::string(jobs::ruleName(x.rule))+" "+RuleOn[size_t(x.on)+1];}
+        case Page::Rules:{b+="Hostile race: shove "+std::string(!j.pvp||j.pvp->shove?"on":"off")+", battery drain "+(j.pvp&&j.pvp->battery?"on":"off")+", never between friends\n";std::string r;for(auto& x:j.restrictions){if(!r.empty())r+=", ";r+=std::string(jobs::ruleName(x.rule))+" "+RuleOn[size_t(x.on)+1];}
             b+=(r.empty()?std::string("No rules"):r)+"\n";break;}
         case Page::DryRun:b+=dry_?"A dry run is under way\n":"Runs the draft alone: at the start, a 5 s countdown\n";break;
         case Page::Share:b+=std::string(valid()?"Ready to save, copy and publish":"Fix the problems below first")+"\n";break;}

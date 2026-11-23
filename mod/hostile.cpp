@@ -1,4 +1,5 @@
 #include "hostile.h"
+#include "testmode.h"
 #include <algorithm>
 #include <cmath>
 namespace mod::hostile {
@@ -11,6 +12,27 @@ std::optional<float> drained(float value,float maximum){
 #endif
     if(value<=floor)return std::nullopt;
     return std::max(floor,value-DrainShare*maximum);
+}
+Effect applyDrain(uint64_t entity,uint64_t status,bool battery,const Read& read,const Writable& writable,const Poke& poke){
+    Effect out;uint64_t value=testmode::StaminaValue,maximum=testmode::StaminaMax;
+#ifndef MUTANT_HOSTILE_BATTERY_STAMINA
+    if(battery){status=0;if(entity&&read)read(entity+testmode::EntityBattery,&status,8);value=testmode::BatteryValue;maximum=testmode::BatteryMax;}
+#else
+    (void)entity;(void)battery;
+#endif
+    float full=0;
+    if(!status||!read||!writable||!poke||!read(status+value,&out.before,4)||!read(status+maximum,&full,4)){out.refused="no gauge";return out;}
+    auto to=drained(out.before,full);if(!to){out.refused="gauge at its floor or unreadable";return out;}
+#ifndef MUTANT_HOSTILE_WRITE_UNCHECKED
+    if(!writable(status+value,4)){out.refused="gauge not writable";return out;}
+#endif
+    float want=*to;poke(status+value,&want,4);
+#ifndef MUTANT_HOSTILE_READBACK
+    if(!read(status+value,&out.after,4)||!std::isfinite(out.after)||out.after>=out.before||out.after<FloorShare*full)out.refused="gauge readback refused";
+#else
+    read(status+value,&out.after,4);
+#endif
+    return out;
 }
 std::optional<uint64_t> target(const std::array<double,3>& here,const std::vector<Rival>& rivals,const std::set<uint64_t>& runners,double reach){
     std::optional<uint64_t> best;double bestD=reach*reach;

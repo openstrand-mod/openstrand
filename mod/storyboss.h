@@ -1,4 +1,5 @@
 #pragma once
+#include "hostile.h"
 // Story bosses fought together in group play (opt-in `group_bosses`; README.md, "Story bosses together").
 //
 // Each player fights the story boss in his own save and story; the mod never spawns a story boss into a bystander's
@@ -198,8 +199,10 @@ public:
     uint8_t kind() const {return kind_;}
     bool joined() const {return role_==Role::Visitor&&joined_;}
     const Counters& counters() const {return counters_;}
+    const hostile::DamageLedger& damage() const {return damage_;}
     std::vector<std::string> takeNotices();
 private:
+    hostile::DamageLedger damage_;
     void resetAll(ds::broadcast::Client&,const char* why,bool tellServer,uint64_t now,bool quiet);
     void handleNews(const Local&,ds::broadcast::Client&,uint64_t now);
     void handleReport(const ds::broadcast::FightNews&,const Local&,uint64_t now);

@@ -3306,7 +3306,9 @@ struct Runtime final:ds::Transport {
             json::Value v;try{v=json::parse(ans.body);}catch(const std::exception&){note(("JOB server "+tag+": not JSON\n").c_str());continue;}
             if(tag.rfind("board:",0)==0){size_t place=0;std::vector<std::string> rows;
                 for(auto& row:v.get("board").items()){++place;note(("JOB board "+std::to_string(place)+": "+routeJson(row.get("name").string())+" "+std::to_string(row.get("ms").integer())+" ms "+row.get("verdict").string()+" "+row.get("mode").string()+"\n").c_str());
-                    rows.push_back(std::to_string(place)+". "+routeJson(row.get("name").string())+" "+mod::route::clock(uint64_t(std::max<int64_t>(0,row.get("ms").integer())))+" "+row.get("verdict").string());}
+                    std::string score;
+                    if(row.get("score").isObject()){const auto& s=row.get("score");score=" | hits "+std::to_string(s.get("hits_landed").integer())+"/"+std::to_string(s.get("hits_taken").integer())+" | boss "+(s.get("boss_share_bp").isNull()?std::string("unknown"):std::to_string(s.get("boss_share_bp").integer()/100)+"%");note(("JOB board score "+s.dump()+"\n").c_str());}
+                    rows.push_back(std::to_string(place)+". "+routeJson(row.get("name").string())+" "+mod::route::clock(uint64_t(std::max<int64_t>(0,row.get("ms").integer())))+" "+row.get("verdict").string()+score);}
                 if(!place)note("JOB board: empty\n");
                 if(jobBoard)jobBoard->scores(tag.substr(6),rows);continue;}
             if(tag=="like"){note(("JOB liked: "+ans.body+"\n").c_str());jobSay("Liked.");continue;}
@@ -3319,7 +3321,7 @@ struct Runtime final:ds::Transport {
     void jobReports(uint64_t now){
         if(!jobWorker)return;
         auto& g=*jobGlue;
-        auto t=jobReports_.tick(g.runner(),g.serial(),g.takeOwn(),[&g]{return g.trackText();},now);
+        auto t=jobReports_.tick(g.runner(),g.serial(),g.takeOwn(),[&g]{return g.trackText();},now,g.scoreJson());
         for(auto& n:t.notes)note(n.c_str());
         if(t.post)jobWorker->post(*t.post);
         if(t.verdict)g.verdict(*t.verdict);
@@ -3327,26 +3329,24 @@ struct Runtime final:ds::Transport {
     // Hostile mode (hostile.h): a shove at the nearest rival of this hostile race the others' bodies show within 3 m
     // (puppet.job shove, or hostile_key); a shove that passed this game's gate drains this porter's stamina through the
     // test mode's checked writer (testmode::refusal: the game thread, the porter readable, no event, not dead or caught),
-    // never below hostile::FloorShare of its maximum, and is answered. Nothing else is written: no blood, no cargo.
+    // never below hostile::FloorShare of its maximum, and is answered. The battery action uses the same checked path
+    // for the battery component; no blood or cargo is written.
     mod::marker::KeyEdge hostileEdge;
-    std::string jobShove(uint64_t now){
+    std::string jobShove(uint64_t now,bool battery=false){
         if(!cache.available||cache.gated||inEvent)return "not in the world";
         std::vector<mod::hostile::Rival> rivals;for(auto& o:othersShown)rivals.push_back({o.id,o.render.state.position,o.visible});
         const mod::jobs::Point here{cache.local.position[0],cache.local.position[1],cache.local.position[2]};
-        return jobGlue->shove(here,rivals,now);}
+        return jobGlue->shove(here,rivals,now,battery);}
     void jobHits(){
         for(auto& h:jobGlue->takeHits()){
             auto anchor=anchorNow();
             mod::testmode::Gate gate;gate.gameThread=true;gate.porterReadable=anchor.entity&&anchor.pose.available;gate.inEvent=inEvent;
             if(porterVitals)gate.vitals=porterVitals(anchor.entity);
             const char* why=mod::testmode::refusal(gate);if(*why){jobGlue->missed(h,why);continue;}
-            const uint64_t status=testBlock?testBlock(anchor.entity):0;float v=0,m=0;
-            if(!status||!testWritable||!testPoke||!sampler->read(status+mod::testmode::StaminaValue,&v,4)||!sampler->read(status+mod::testmode::StaminaMax,&m,4)){jobGlue->missed(h,"no stamina gauge");continue;}
-            auto to=mod::hostile::drained(v,m);if(!to){jobGlue->missed(h,"stamina at its floor");continue;}
-            if(!testWritable(status+mod::testmode::StaminaValue,4)){jobGlue->missed(h,"stamina not writable");continue;}
-            float w=*to;testPoke(status+mod::testmode::StaminaValue,&w,4);
-            float back=w;sampler->read(status+mod::testmode::StaminaValue,&back,4);
-            jobGlue->landed(h,v,back);}}
+            const uint64_t status=testBlock?testBlock(anchor.entity):0;
+            auto effect=mod::hostile::applyDrain(anchor.entity,status,h.battery,[this](uint64_t at,void* out,size_t n){return sampler&&sampler->read(at,out,n);},testWritable,testPoke);
+            if(!effect.refused.empty()){jobGlue->missed(h,effect.refused);continue;}
+            jobGlue->landed(h,effect.before,effect.after);}}
     // The runner's action lines to the command path.
     void jobPostLines(uint64_t now){
         for(auto& p:jobGlue->takePosts()){
@@ -3367,7 +3367,7 @@ struct Runtime final:ds::Transport {
             else if(w[0]=="go"&&w.size()==2){auto no=g.go(now,crowd&&crowd->client().online());if(!no.empty()){note(("JOB not started together: "+no+"\n").c_str());jobSay("Not started: "+no+".");}}
             else if(w[0]=="edit"&&w.size()>=3){std::string e;for(size_t i=1;i+1<w.size();++i){if(!e.empty())e+=' ';e+=w[i];}strandboxEdit(e,now);}
             else if(w[0]=="abandon"&&w.size()==2)g.abandon("stopped by the player",now);
-            else if(w[0]=="shove"&&w.size()==2){auto no=jobShove(now);note(no.empty()?"JOB hostile shove asked\n":("JOB hostile shove not sent: "+no+"\n").c_str());if(!no.empty())jobSay("No shove: "+no+".");}
+            else if((w[0]=="shove"||w[0]=="battery")&&w.size()==2){auto no=jobShove(now,w[0]=="battery");note(("JOB hostile "+w[0]+(no.empty()?" asked\n":" not sent: "+no+"\n")).c_str());if(!no.empty())jobSay("No "+w[0]+": "+no+".");}
             else if(w[0]=="unload"&&w.size()==2){g.abandon("unloaded",now);g.unload();note("JOB unloaded\n");}
             else if(w[0]=="story"&&(w.size()==3||w.size()==4))jobStory(w[1],w.size()==4?w[2]:std::string());
             else if(w[0]=="page"&&(w.size()==3||w.size()==4))jobBoardCommand(w,now);
@@ -3420,6 +3420,10 @@ struct Runtime final:ds::Transport {
             s.fight=jobFight;
 #endif
         }
+        double bossOwn=0,bossTotal=0;bool bossKnown=false;
+        if(fights){const auto& d=fights->damage();bossOwn+=d.own;bossTotal+=d.total;bossKnown|=d.known;}
+        if(storyBoss){const auto& d=storyBoss->damage();bossOwn+=d.own;bossTotal+=d.total;bossKnown|=d.known;}
+        g.bossTotals(bossOwn,bossTotal,bossKnown);
         g.tick(s,facts,now);
         jobPostLines(now);
         // Out to the relay, in order; what the client holds back (its rate) waits for the next tick.
@@ -7170,7 +7174,7 @@ struct Runtime final:ds::Transport {
                 return out;};
             testBlock=[this](uint64_t entity){return entity?fake->base+0xf800:0;};
             porterVitals=[this](uint64_t){return fakeVitals;};
-            testWritable=[this](uint64_t at,size_t n){return at>=fake->base+0xf800&&at+n<=fake->base+0xfa00;};
+            testWritable=[this](uint64_t at,size_t n){return (at>=fake->base+0xf800&&at+n<=fake->base+0xfa00)||(at>=fake->base+0xe810&&at+n<=fake->base+0xe818);};
             testPoke=[this](uint64_t at,const void* from,size_t n){fake->mutate([&]{std::memcpy(fake->data.data()+(at-fake->base),from,n);});};}
 #endif
         cache.sampledAt=mod::nowMs();
@@ -8655,6 +8659,13 @@ MOD_API void mod_test_set_gauges(float blood,float bloodMax,float stamina,float 
     std::lock_guard<std::mutex> lock(lifecycle);if(!runtime||!runtime->fake)return;auto* f=runtime->fake.get();
     f->mutate([&]{f->put<float>(0xf800+mod::testmode::BloodValue,blood);f->put<float>(0xf800+mod::testmode::BloodMax,bloodMax);
         f->put<float>(0xf800+mod::testmode::StaminaValue,stamina);f->put<float>(0xf800+mod::testmode::StaminaMax,staminaMax);});}
+MOD_API void mod_test_set_battery(float value,float maximum){
+    std::lock_guard<std::mutex> lock(lifecycle);if(!runtime||!runtime->fake)return;auto* f=runtime->fake.get();
+    f->mutate([&]{f->put<uint64_t>(0x6000+mod::testmode::EntityBattery,f->base+0xa000);
+        f->put<float>(0xa000+mod::testmode::BatteryValue,value);f->put<float>(0xa000+mod::testmode::BatteryMax,maximum);});}
+MOD_API float mod_test_battery(){
+    std::lock_guard<std::mutex> lock(lifecycle);if(!runtime||!runtime->fake)return -1;auto* f=runtime->fake.get();float value=0;
+    f->mutate([&]{std::memcpy(&value,f->data.data()+0xa000+mod::testmode::BatteryValue,4);});return value;}
 MOD_API void mod_test_gauges(float* four) {
     std::lock_guard<std::mutex> lock(lifecycle);if(!runtime||!runtime->fake||!four)return;auto* f=runtime->fake.get();
     f->mutate([&]{for(int i=0;i<4;++i){uint64_t at=0xf800+(i==0?mod::testmode::BloodValue:i==1?mod::testmode::BloodMax:i==2?mod::testmode::StaminaValue:mod::testmode::StaminaMax);std::memcpy(&four[i],f->data.data()+at,4);}});}

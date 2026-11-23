@@ -61,6 +61,8 @@ void Fights::tick(const Local& l,bc::Client& client,uint64_t now){
     bool readable=l.fights.readable,active=readable&&l.fights.active>0;
     rose_=primed_&&readable&&active&&!active_;fell_=primed_&&readable&&!active&&active_;won_=primed_&&readable&&l.fights.cleared>cleared_;
     catchers_=active?l.catchers:std::vector<bts::Catcher>{};
+    auto lives=[&]{std::vector<std::pair<uint64_t,float>> v;for(auto& c:catchers_)v.push_back({c.life,c.percent});return v;};
+    damage_.observe(l.boss?std::vector<std::pair<uint64_t,float>>{}:lives(),true);
     client.setFightTakeover(settings_.handoff&&role_==Role::Visitor&&copy_&&active&&l.available&&!l.dead&&!l.boss);
     // Capture this porter's hits before an incoming state changes the copy and its observation baseline.
 #ifndef MUTANT_FIGHT_PENDING_HIT
@@ -73,6 +75,8 @@ void Fights::tick(const Local& l,bc::Client& client,uint64_t now){
     if(fell_)copy_=false;   // a shown copy that ended is gone: the next fight here is this game's own again
     host(l,client,now);
     if(role_==Role::None)visit(l,client,now);
+    // The baseline includes remote damage already applied by news(), never credited to this porter.
+    damage_.observe(l.boss?std::vector<std::pair<uint64_t,float>>{}:lives(),false);
     if(readable){primed_=true;active_=active;cleared_=l.fights.cleared;}
 }
 // ---- The owner -------------------------------------------------------------------------------------------------------

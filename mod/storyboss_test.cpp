@@ -183,6 +183,8 @@ static void whaleSharedFight(){
     CHECK(near(life(b),65.f)&&near(life(a),65.f)&&near(life(c),65.f));
     c.game.hit(0,10.f);s.run(1500);
     CHECK(near(life(b),55.f)&&near(life(a),55.f)&&near(life(c),55.f));
+    CHECK(near(float(a.boss->damage().own),15)&&near(float(b.boss->damage().own),20)&&near(float(c.boss->damage().own),10));
+    CHECK(near(float(a.boss->damage().total),45)&&near(float(b.boss->damage().total),45)&&near(float(c.boss->damage().total),45));
     // Verify no echo runaway and no double-counting on repeated reports.
     s.run(3000);
     CHECK(near(life(b),55.f)&&near(life(a),55.f)&&near(life(c),55.f));
