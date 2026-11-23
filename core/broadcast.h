@@ -121,8 +121,9 @@
 // stands (within PingReachMetres of where the server has him); target: bits 0..23 the convoy id (JobJoin: 0 or the
 // convoy), 24..31 JobJoin's mode (1 coop, 2 race) / JobEvent's kind (1..JobEventKindLast) / JobLeave's reason
 // (1..JobLeaveLast), 32..47 the argument, 48..63 JobEvent's sequence (from 1; 0 for the other two). The server passes
-// JobJoin to the players near who are shown the sender (as a ping) and JobEvent and JobLeave also to every player whose
-// last JobJoin or JobEvent named the same convoy and digest, wherever he is; JobLeave ends that. Their own rate, apart
+// JobJoin to the players near who are shown the sender (as a ping); a JobJoin naming a convoy makes the sender a member
+// (of the group of a member near him, or a new one). A member's JobEvent and JobLeave go also to every member of his
+// group, wherever he is; JobLeave ends his membership; a non-member's only to the players near. Their own rate, apart
 // from the other signals: one every JobEveryMs and JobsPerMinute a minute. Never across a link. An older server refuses
 // the kinds as out of range.
 //

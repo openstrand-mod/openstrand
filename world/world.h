@@ -230,7 +230,7 @@ public:
     std::string jobAccount(const std::string& token,bool publishing,int64_t now);
     // Idempotent job rewards in the game's like history (object is the unique run id).
     std::string jobPlayerName(const std::string& account);
-    void jobReward(const std::string& account,const std::string& run,int64_t now);
+    bool jobReward(const std::string& account,const std::string& once,const std::string& run,int64_t now);   // false: already given for `once`
     Reply playerColours(const std::string& token,int64_t now);
     // Server totals and top five per stat, gated by a notice token; stats=own hides other players and ranks.
     Reply statsRead(const std::string& token,int64_t now);

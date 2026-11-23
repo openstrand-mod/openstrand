@@ -124,7 +124,8 @@ static void runsAndReferee(){
         for(const auto& x:runs.items())if(x.get("run").string()==run.get("run").string())kept=x.get("verdict").string()=="refused"&&!x.get("reason").string().empty();
         CHECK(kept);};
     refuse(run,trace.text,trace.ms); // too soon for the trace, regardless of its valid shape
-    run=s.start(pub,a);s.now+=trace.last;refuse(run,track(doc,6,true).text,trace.ms);   // a jump in the track
+    CHECK(s.call("POST","job-run-start",[&]{auto v=pub;v.set("mode","race");v.set("team",0);return v;}(),a).status==429);   // one start every 5 s
+    s.now+=JobStartEveryMs;run=s.start(pub,a);s.now+=trace.last;refuse(run,track(doc,6,true).text,trace.ms);   // a jump in the track
     run=s.start(pub,a);s.now+=trace.last+50000;refuse(run,trace.text,trace.ms+50000);   // a claimed time the replay does not give
     auto job=j::parse(doc.dump());auto suspended=trace.points;suspended[5].suspended=true;
     const auto suspendedText=j::encodeTrack({j::digest32(*job),uint64_t(trace.ms),suspended},job->start.at);
@@ -144,7 +145,7 @@ static void runsAndReferee(){
     World rw;rw.restore(s.w.snapshot());CHECK(!rw.jobAccount(a,false,s.now/1000).empty());
     auto data=s.jobs.snapshot();Jobs copy;copy.restore(data);CHECK(first(copy.listing(s.w.policy()).get("jobs")).get("runs").integer()==4);
     data.set("format",2);bool refused=false;try{copy.restore(data);}catch(...){refused=true;}CHECK(refused);
-    auto corrupt=s.jobs.snapshot();auto en=corrupt.get("entries").items();auto vs=en[0].get("versions").items();vs[0].set("digest",std::string(32,'f'));auto ver=Value::array();for(const auto& v:vs)ver.push(v);en[0].set("versions",ver);auto entries=Value::array();for(const auto& v:en)entries.push(v);corrupt.set("entries",entries);refused=false;try{copy.restore(corrupt);}catch(...){refused=true;}CHECK(refused);
+    auto corrupt=s.jobs.snapshot();auto en=corrupt.get("entries").items();auto vs=en[0].get("versions").items();vs[0].set("digest",std::string(32,'f'));auto ver=Value::array();for(const auto& v:vs)ver.push(v);en[0].set("versions",ver);auto entries=Value::array();for(const auto& v:en)entries.push(v);corrupt.set("entries",entries);CHECK(copy.restore(corrupt)>=1&&copy.listing(s.w.policy()).get("jobs").items().empty());   // the damaged entry alone is skipped
 }
 static void relayReferee(){
     Server s("public");s.policy("jobs=everyone");auto ka=id::makeKeys(),kb=id::makeKeys();const auto aa=id::account(ka.pub),bb=id::account(kb.pub);
@@ -204,8 +205,159 @@ static void limitsAndVersions(){
     Server cap;auto tok=cap.token("ann");
     for(size_t i=0;i<JobsPerAuthor;++i){cap.now+=60000;cap.publish(document(300+double(i)),tok);}
     cap.now+=60000;CHECK(cap.call("POST","job-publish",object({{"job",document(600)}}),tok).status==403);
+    // A removed job no longer counts against them.
+    auto listed=json::parse(cap.call("GET","jobs").body).get("jobs");CHECK(cap.call("POST","job-remove",object({{"id",first(listed).get("id")}}),tok).status==200);
+    CHECK(cap.call("POST","job-publish",object({{"job",document(600)}}),tok).status==200);
+}
+static Value runsOf(Server& s,const std::string& tok){return json::parse(s.call("GET","job-runs",Value(),tok).body).get("runs");}
+static Value runOf(Server& s,const std::string& tok,const Value& run){const auto runs=runsOf(s,tok);for(const auto& x:runs.items())if(x.get("run").string()==run.get("run").string())return x;return Value();}
+static Value eventsOf(int from,int n){auto v=Value::array();for(int i=0;i<n;++i)v.push(object({{"seq",from+i},{"kind","checkpoint"},{"arg",0},{"ms",0}}));return v;}
+// What the world file keeps of runs (review 2026-11-23: ~520 failed runs with 1 MB tracks passed the 512 MB load limit):
+// no track on a run that did not finish, the first JobEventsKept events, a finished track in its canonical spelling,
+// board rows without events, track or stamps, and likes up to JobLikesMax.
+static void storageBounds(){
+    Server s;auto a=s.token("ann");auto pub=s.publish(document(),a),doc=s.fetch(pub);auto trace=track(doc);
+    auto run=s.start(pub,a);s.now+=1000;
+    CHECK(s.call("POST","job-run-event",object({{"run",run.get("run")},{"events",eventsOf(1,64)}}),a).status==200);s.now+=1000;
+    CHECK(s.call("POST","job-run-event",object({{"run",run.get("run")},{"events",eventsOf(65,64)}}),a).status==200);s.now+=1000;
+    CHECK(s.call("POST","job-run-event",object({{"run",run.get("run")},{"events",eventsOf(129,64)}}),a).status==200);
+    const std::string big(900*1024,'x');
+    CHECK(s.end(run,a,big,0,"failed").status==200);
+    {auto r=runOf(s,a,run);CHECK(r.get("track").isNull()&&r.get("events").items().size()==JobEventsKept&&r.get("outcome").string()=="failed");}
+    CHECK(s.jobs.snapshot().dump().size()<200*1024);
+    // A finished track padded with separators is kept as the encoder spells it; the board's row carries none of it.
+    s.now+=JobStartEveryMs;run=s.start(pub,a);s.now+=trace.last;
+    auto padded=trace.text;padded.insert(5,std::string(4000,'-'));
+    CHECK(s.end(run,a,padded,trace.ms).status==200);
+    CHECK(runOf(s,a,run).get("track").string()==trace.text);
+    {auto snap=s.jobs.snapshot();auto row=first(first(snap.get("boards")).get("rows"));
+     CHECK(row.get("track").isNull()&&row.get("events").items().empty()&&row.get("stamps").items().empty()&&row.get("account").string()=="ann");}
+    // Likes: at most JobLikesMax likers a job.
+    for(size_t i=0;i<JobLikesMax;++i)CHECK(s.call("POST","job-like",object({{"id",pub.get("id")}}),s.token("fan"+std::to_string(i),false)).status==200);
+    CHECK(s.call("POST","job-like",object({{"id",pub.get("id")}}),s.token("late",false)).status==403);
+}
+// Names the document takes (review: a name of spaces became "" and the world file was refused): ASCII printable, no
+// space at either end, "Porter" when nothing is left; a convoy row names each member once.
+static void namesAndConvoys(){
+    Server s;s.w.signIn("ann","   ","g");s.w.signIn("bob","Zo\xC3\xAB ","g");auto a=s.token("ann"),b=s.token("bob");
+    auto pub=s.publish(document(),a);CHECK(s.fetch(pub).get("author").get("name").string()=="Porter");
+    s.now+=60000;auto pubB=s.publish(document(310),b);CHECK(s.fetch(pubB).get("author").get("name").string()=="Zo");
+    auto doc=s.fetch(pub);auto trace=track(doc);
+    // Ann starts convoy 5, Bob joins, Ann starts again within the countdown's window (her first run abandoned): the
+    // convoy is the two of them, once each.
+    auto ra=s.start(pub,a,"coop",5),rb=s.start(pub,b,"coop",5);s.now+=JobStartEveryMs;auto ra2=s.start(pub,a,"coop",5);
+    CHECK(ra2.get("server_ms").integer()==ra.get("server_ms").integer()&&runOf(s,a,ra).get("outcome").string()=="abandoned");
+    s.now+=trace.last;auto r=s.end(rb,b,trace.text,trace.ms);CHECK(r.status==200);
+    {auto convoy=json::parse(r.body).get("convoy");CHECK(convoy.items().size()==2);}
+    // The world file reads past damage: an entry that is not one is skipped, a convoy of 40 trimmed, a nameless run named.
+    auto snap=s.jobs.snapshot();
+    auto entries=snap.get("entries");entries.push(object({{"id","bad"}}));snap.set("entries",entries);
+    auto runs=Value::array();
+    for(auto x:snap.get("runs").items()){if(x.get("run").isNull()&&x.get("id").string()==rb.get("run").string()){auto c=Value::array();for(int i=0;i<40;++i)c.push("P"+std::to_string(i));x.set("convoy",c);x.set("name","");}runs.push(x);}
+    snap.set("runs",runs);
+    Jobs copy;size_t skipped=0;bool threw=false;try{skipped=copy.restore(snap);}catch(const std::exception& e){std::fprintf(stderr,"jobs oracle: restore threw %s\n",e.what());threw=true;}
+    CHECK(!threw&&skipped==1&&copy.listing(s.w.policy()).get("jobs").items().size()==2);
+    {bool seen=false;const auto back=copy.snapshot();for(const auto& x:back.get("runs").items())if(x.get("id").string()==rb.get("run").string()){seen=true;CHECK(x.get("convoy").items().size()==JobConvoyMax&&x.get("name").string()=="Porter");}CHECK(seen);}
+}
+// A convoy result's claimed time (review: two points and ms 0 took first place and a like, again and again): not shorter
+// than the line at 60 m/s, nor than the track (mod verify); one like every JobRewardEveryMs and once for a job version.
+static void convoyClaims(){
+    Server s;auto a=s.token("ann");auto pub=s.publish(document(),a),doc=s.fetch(pub);auto trace=track(doc);auto job=j::parse(doc.dump());
+    std::vector<j::TrackPoint> few(trace.points.begin(),trace.points.begin()+4);const uint64_t span=few.back().ms-few[1].ms;
+    auto run=s.start(pub,a,"coop");s.now+=6000;
+    CHECK(s.end(run,a,j::encodeTrack({j::digest32(*job),span,few},job->start.at),int64_t(span)).status==403);   // 2.8 s for 300 m
+    CHECK(s.board(pub).items().empty());
+    s.now+=JobStartEveryMs;run=s.start(pub,a,"coop");s.now+=trace.last;
+    CHECK(s.end(run,a,j::encodeTrack({j::digest32(*job),0,trace.points},job->start.at),0).status==403);          // ms 0
+    // Likes: the first convoy finish gives one; the same job again, or another within JobRewardEveryMs, none.
+    auto ends=[&](const Value& p,const Track& t){s.now+=JobStartEveryMs;auto r=s.start(p,a,"coop");s.now+=t.last;auto x=s.end(r,a,t.text,t.ms);CHECK(x.status==200);return json::parse(x.body).get("likes").integer();};
+    CHECK(ends(pub,trace)==1);
+    s.now+=60000;auto other=s.publish(document(320),a);auto otherTrace=track(s.fetch(other));
+    CHECK(ends(other,otherTrace)==0);                       // within JobRewardEveryMs
+    s.now+=JobRewardEveryMs;CHECK(ends(pub,trace)==0);      // the same job version again
+    CHECK(ends(other,otherTrace)==1);
+}
+// A convoy member's track against the relay over all of it (review: only its first second was compared).
+static void convoyRelay(){
+    Server s("public");s.policy("jobs=everyone");auto k=id::makeKeys();const auto who=id::account(k.pub);auto tok=s.token(who,true,&k);
+    auto pub=s.publish(document(),tok),doc=s.fetch(pub);auto trace=track(doc);
+    auto run=s.start(pub,tok,"coop");const auto base=s.now;
+    for(const auto& pt:trace.points)s.jobs.spot(id::relayId(k.pub),{pt.at.x+(pt.ms>2000?500:0),pt.at.y,pt.at.z},base+int64_t(pt.ms));
+    s.now+=trace.last;CHECK(s.end(run,tok,trace.text,trace.ms).status==403);
+    s.now+=JobStartEveryMs;run=s.start(pub,tok,"coop");const auto again=s.now;
+    for(const auto& pt:trace.points)s.jobs.spot(id::relayId(k.pub),{pt.at.x,pt.at.y,pt.at.z},again+int64_t(pt.ms));
+    s.now+=trace.last;auto r=s.end(run,tok,trace.text,trace.ms);CHECK(r.status==200&&json::parse(r.body).get("verdict").string()=="verified");
+}
+// One active run never blocks an account (review: 409 for 12 h): a new start abandons it; a result whose events are
+// refused ends the run refused.
+static void activeRuns(){
+    Server s;auto a=s.token("ann");auto pub=s.publish(document(),a);
+    auto first=s.start(pub,a);s.now+=JobStartEveryMs;auto second=s.start(pub,a);
+    CHECK(first.get("run").string()!=second.get("run").string()&&runOf(s,a,first).get("outcome").string()=="abandoned");
+    auto ahead=Value::array();ahead.push(object({{"seq",1},{"kind","checkpoint"},{"arg",0},{"ms",JobRunMaxMs}}));
+    CHECK(s.end(second,a,"",0,"failed",ahead).status==403);
+    {auto r=runOf(s,a,second);CHECK(r.get("done").boolean()&&r.get("verdict").string()=="refused");}
+    CHECK(s.end(second,a,"",0,"failed").status==409);
+}
+// Removal: the server owner's stays (review: a new version showed it again), the author's own does not; the owner acts
+// with his job token as with a signed call; removed jobs do not count against the limits and make room when the server
+// holds JobsMax entries (the oldest removed one is purged with its runs and boards).
+static void removalAndRoom(){
+    Server s;auto k=id::makeKeys();const auto owner=id::account(k.pub);s.w.setOwner(owner);
+    auto a=s.token("ann"),o=s.token(owner,true,&k);auto pub=s.publish(document(),a);auto doc=s.fetch(pub);
+    CHECK(s.call("POST","job-remove",object({{"id",pub.get("id")}}),o).status==200);
+    s.now+=60000;CHECK(s.call("POST","job-publish",object({{"job",doc}}),a).status==403);
+    CHECK(s.call("POST","job-remove",object({{"id",pub.get("id")}}),a).status==200);   // the author's removal does not lift it
+    s.now+=60000;CHECK(s.call("POST","job-publish",object({{"job",doc}}),a).status==403);
+    auto mine=s.publish(document(310),a);auto mineDoc=s.fetch(mine);
+    CHECK(s.call("POST","job-remove",object({{"id",mine.get("id")}}),a).status==200);
+    s.now+=60000;CHECK(s.publish(mineDoc,a).get("version").integer()==2);           // shown again by its author
+    {Jobs copy;copy.restore(s.jobs.snapshot());auto snap=copy.snapshot();bool sticky=false;
+     for(const auto& e:snap.get("entries").items())if(e.get("id").string()==pub.get("id").string())sticky=e.get("removed_by").string()=="owner";
+     CHECK(sticky);}
+    // The server full of entries: ten authors, JobsMax jobs.
+    Server full;std::vector<std::string> tokens;for(int i=0;i<10;++i)tokens.push_back(full.token("au"+std::to_string(i)));
+    std::vector<Value> pubs;
+    for(size_t n=0;n<JobsMax;){for(int i=0;i<10&&n<JobsMax;++i,++n)pubs.push_back(full.publish(document(200+double(n)),tokens[size_t(i)]));full.now+=60000;}
+    CHECK(full.call("POST","job-publish",object({{"job",document(900)}}),tokens[0]).status==403);   // his 50, and the server's 500
+    // A finished run on the job about to go, then its author removes it: a new job takes its place.
+    auto doomed=pubs[0];auto doomedTrace=track(full.fetch(doomed));auto run=full.start(doomed,tokens[0]);full.now+=doomedTrace.last;
+    CHECK(full.end(run,tokens[0],doomedTrace.text,doomedTrace.ms).status==200);
+    auto boardTemplate=first(first(full.jobs.snapshot().get("boards")).get("rows"));
+    CHECK(full.call("POST","job-remove",object({{"id",doomed.get("id")}}),tokens[0]).status==200);
+    full.now+=60000;auto fresh=full.publish(document(900),tokens[0]);CHECK(!fresh.get("id").isNull());
+    CHECK(full.call("GET","job?id="+doomed.get("id").string(),Value(),tokens[0]).status==404&&runsOf(full,tokens[0]).items().empty());
+    CHECK(full.jobs.snapshot().get("entries").items().size()==JobsMax);
+    // Board rows on all boards together: at most JobBoardRowsMax, the oldest dropped (a world file with more is trimmed).
+    auto snap=full.jobs.snapshot();snap.set("next_run",int64_t(1000000));auto boards=Value::array();int64_t serial=1;
+    for(size_t b=1;b<=JobBoardRowsMax/JobBoardMax+1;++b){const auto& p=pubs[b];auto rows=Value::array();
+        for(size_t i=0;i<JobBoardMax;++i){auto row=boardTemplate;row.set("id","run-"+std::to_string(serial));row.set("when",serial);++serial;
+            row.set("job",p.get("id"));row.set("digest",p.get("digest"));row.set("version",int64_t(1));row.set("account","r"+std::to_string(i));rows.push(row);}
+        boards.push(object({{"key",p.get("id").string()+":"+p.get("digest").string()},{"rows",rows}}));}
+    snap.set("boards",boards);Jobs copy;CHECK(copy.restore(snap)==0);
+    size_t rows=0;int64_t oldest=INT64_MAX;const auto back=copy.snapshot();for(const auto& b:back.get("boards").items())for(const auto& r:b.get("rows").items()){++rows;oldest=std::min(oldest,r.get("when").integer());}
+    CHECK(rows==JobBoardRowsMax&&oldest==serial-int64_t(JobBoardRowsMax));
+}
+// An author's documents fill at most JobAuthorBytesMax.
+static void documentBytes(){
+    Server s;auto t=s.token("ann");
+    auto doc=document();auto cps=Value::array();std::vector<std::string> ids;
+    for(int i=1;i<=200;++i){ids.push_back("c"+std::to_string(i));auto at=Value::array();at.push(double(i));at.push(0.0);at.push(1000.0);cps.push(object({{"id",ids.back()},{"at",at},{"radius",int64_t(2)}}));}
+    doc.set("checkpoints",cps);auto stages=Value::array();
+    for(int st=0;st<5;++st){auto objs=Value::array();for(int o=0;o<8;++o){auto reach=Value::array();for(const auto& id:ids)reach.push(id);objs.push(object({{"reach",reach},{"order",false}}));}
+        stages.push(object({{"id","s"+std::to_string(st)},{"objectives",objs}}));}
+    doc.set("stages",stages);
+    auto pub=s.publish(doc,t);const size_t each=s.fetch(pub).dump().size();
+    CHECK(each>40000);auto current=s.fetch(pub);size_t total=each,versions=1;bool refused=false;
+    // Versions of one job, then a new job, until his share is full: the next is refused.
+    for(int n=0;n<200&&!refused;++n){s.now+=60000;const bool fresh=versions==JobVersionsMax;
+        auto r=s.call("POST","job-publish",object({{"job",fresh?doc:current}}),t);
+        if(total+each+64>JobAuthorBytesMax){CHECK(r.status==403);refused=true;}
+        else{CHECK(r.status==200);total+=each;versions=fresh?1:versions+1;if(fresh&&r.status==200)current=s.fetch(json::parse(r.body));}}
+    CHECK(refused&&total>JobAuthorBytesMax/2);
 }
 int main(){
-    for(auto part:{publishAndRead,tokensAndPolicy,runsAndReferee,relayReferee,delayedFinish,freeRoundedStart,limitsAndVersions})
+    for(auto part:{publishAndRead,tokensAndPolicy,runsAndReferee,relayReferee,delayedFinish,freeRoundedStart,limitsAndVersions,
+                   storageBounds,namesAndConvoys,convoyClaims,convoyRelay,activeRuns,removalAndRoom,documentBytes})
         try{part();}catch(const std::exception& e){std::fprintf(stderr,"jobs oracle: exception %s\n",e.what());++failures;}
     if(failures)std::fprintf(stderr,"jobs oracle: %u failures\n",failures);else std::puts("jobs: storage, versions, tokens, policy, runs, clocks, relay, boards, limits and persistence passed");return failures?1:0;}

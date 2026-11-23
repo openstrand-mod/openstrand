@@ -28,6 +28,10 @@ constexpr uint64_t TriggerEveryMs=100;                 // triggers are evaluated
 constexpr double GridMetres=64;                        // the trigger grid's cell
 constexpr uint64_t CasesGraceMs=5000;                  // min_cases: fewer cases this long is a breach
 constexpr uint64_t ArenaRoomMs=30000;                  // arena: the private room must be up this soon after the ask
+// arena: the trip ends this soon after the trap fired, and the porter is back in the world this near (on the ground) to
+// where it fired, or the run fails; the server's replay holds a track's suspended points to the same bounds.
+constexpr uint64_t ArenaMaxMs=1800000;
+constexpr double ArenaBackMetres=250;
 constexpr uint64_t JoinEveryMs=2000,JoinFreshMs=5000;  // a convoy's members at the start: JobJoin every 2 s, counted for 5 s
 constexpr uint64_t ClaimSlackMs=3000;                  // verify: the claimed time against the replay's
 // verify: a track's places are quantised (half metres on the ground), so a point the game saw just inside a zone may lie
@@ -219,7 +223,10 @@ public:
     uint32_t arenaCode() const {return arena_.code;}
     static uint32_t teamId(uint64_t starter,uint32_t digest32);   // a convoy's id from the start's signal (24 bits, not 0)
 private:
-    struct Arena { unsigned step=0,trigger=0;uint32_t code=0;uint64_t askedAt=0;bool beaten=false,left=false; };
+    // from, since: where and when the trap fired (the trip's bounds). In the server's replay an arena trap only arms
+    // (step 1, the run goes on) and the track's suspended points are the trip.
+    struct Arena { unsigned step=0,trigger=0;uint32_t code=0;uint64_t askedAt=0,since=0;Point from{};bool beaten=false,left=false; };
+    bool armedNow() const {return trust_&&arena_.step&&state_==State::Running&&arena_.askedAt==lastMs_;}   // replay: armed on this sample
     void start(const Sample&,uint64_t at,Out&);
     void running(const Sample&,Out&);
     void triggers(const Sample&,Out&);
