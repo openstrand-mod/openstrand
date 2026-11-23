@@ -10075,3 +10075,105 @@ creator owns the transition. Locator `actor+0x18`, parking `+0x148`, attachments
 validation, and a refusal lists **every active condition**, including mismatching record fields. Focused fake-memory
 tests cover the pending record with LOD 0, null entity/reference and source `0x20001000`;
 `VBODY_STATE` and `VBODY_DIAGNOSTICS` extend the existing mutant family.
+
+## Human inventory and warrior reinforcement commands
+
+Engineering reference for the game-thread commands in `puppet.cargo`. The implementation follows steps 1 and 2
+of [Higgs and Cliff in the open world](../research/human-bosses-open-world.md). Live creation, warrior AI and
+resource availability outside the battlefield remain unknown. No human boss or warrior trap is enabled for jobs.
+
+| Command (append the current command stamp) | Operation | Refusal |
+|---|---|---|
+| `humaninv` | One line per registered human/warrior resource, pool actor and readable mission/scene item | Requires the lab command interface, validated game thread and a loaded world; private room is allowed |
+| `warriorat N X Y Z [0xRESOURCE]` | Request 1..8 battle warriors, then move them around the point | Requires one unambiguous loaded `Warriors_Battle` resource/unit, body data, capacity and a valid patrol path |
+| `warriorrelease` | Release only actors recorded by `warriorat`, then remove their reinforcement bookkeeping | Refuses stale identity, camp ownership, unreadable/inconsistent lists/maps or unconfirmed native release |
+
+The F7 **Enemies (MULEs, BTs, terrorists)** table has all three commands. With no resource address, `warriorat`
+requires exactly one candidate; otherwise copy the full resource address from `humaninv`. A particle warrior
+(`MuleType 3`), ordinary MULE, friendly porter or terrorist resource is refused. Counts are exact requests:
+insufficient space refuses the request rather than silently reducing it. The command owns at most eight actors.
+
+### Read and request contracts
+
+The host sampler retains the supported-executable hash check. Native adapters check the existing reinforcement,
+lookup, release, registry, free, map-erase and teleport signatures. Reflected class checks read the eight-byte
+`lea rax,[rip+descriptor]; ret` getter through the object's vtable; they do not execute arbitrary virtual methods.
+The warrior unit is exactly `DSMuleGameActorUnit` (`0x3db71b8`); its resource descriptor is `0x4c0dc60`, type byte
+`+0x58` is 4, pool actors have vtable `0x3db7078`. Human unit tables are `0x3e2b878` (Higgs) and `0x3e2a8b0` (Cliff).
+
+IDs encode kind, not manager-array position. Inventory and warrior movement/cleanup use native `0x22fa980`,
+checked against the selected unit's actual pool pointers and each actor's stored ID. The fake world deliberately
+puts a kind-1 warrior unit at array position 2. Inventory runs independently of `storyboss::readLocal`, including
+when `BossBattle` and replay fact 12 are absent. It neither changes global game-state bits nor starts sharing an
+encounter. Group identity and the ordinary MULE reader's locator requirement remain outside these commands.
+
+Preflight requires a nonzero, unique full resource UUID; readable config (`+0x60`), unit config (`+0x68`) and
+variation pointer (`+0x80`, null means the native default); nonnull config objects must have readable type getters.
+The body-stream handle at `resource+0x38` must resolve through its loaded flag to exact `GameActorSpecificData`
+(`0x3cfbc38`) with a readable entity resource at `data+0x38`. Every pool slot must be readable, have the exact
+actor class and consistent kind/index/ID, and report its live byte. Capacity includes both free pool slots and
+`ReinforceMaxCount +0x78` less `unit+0x250`. An unreadable slot never counts as free.
+
+Both the planner and native boundary check the selected resource's pool/capacity and patrol path. The path must
+be exact `DSPatrolPath` (descriptor `0x4c1aa30`) with 1..4096 readable nodes and finite positions. Native
+`0x2b2dce0` receives the selected resource as argument 6, its config as argument 7, null camp as argument 8,
+identifier `coop-warrior`, and its variation as argument 10. Lifetime is disabled; timers remain 5..10 s. The output
+is a real writable `IdList`, copied and freed through `0x19d5870`. The native request creates at patrol node 0
+before the mod moves the actor; this is not an atomic creation at X Y Z.
+
+New IDs must name slots that were free before the request. Ownership is recorded before movement, so a movement
+exception leaves an actor available to `warriorrelease`. The ledger is separate from `mulerelease` and all job
+keys. Cleanup validates the unit/resource UUID, pool pointer and native actor identity, rejects camp associations,
+checks every list/map, releases the actor and confirms both native lookup and the live byte are gone. It then
+erases the route entry and compacts IDs, identifier hashes and lifetimes together, as `mulerelease 0` does.
+Loading/Game Over or a changed porter/actor manager invalidates the ledger without releasing old IDs in the new
+world. Cleanup is allowed while riding or in an event, provided the world is loaded. Release before leaving the
+battlefield; invalidation is not a resource-lifetime mechanism.
+
+`humaninv` reports full resource UUIDs, type/actor tables, pool slot and encoded kind, native lookup, live/LOD,
+body handle/flags/data/class, locator, human config/life/phase/battle points and reinforcement map slots. It asks
+the existing read-only `missioncheck` adapter about 20615 and 25320 and reads replay fact 12. Mission scene registry
+queries derive the descriptor from the known `DSMissionSceneResource` table (`0x3ebe9e8`); they do not use the
+older approximate descriptor address. Scene references and activation/unloading fact pointers are reported;
+`scenefact 0xSCENE 2` reads the activation value separately. Unregistered resources, scene ownership, navigation,
+weapon/target state and warrior component identities are explicitly unknown. The registry's completeness for
+mission-scene resources is unknown; an empty result does not prove no scene exists.
+
+### Live acceptance sequence
+
+Run on one disposable copy with enforced network policy and isolated saves. Append its current stamp to each
+line. Use `pad.script` for all room/menu input. The sequence below is a proposed test, not live evidence.
+
+1. In settled ordinary terrain, send `humaninv` to `puppet.cargo`, followed by `missioncheck 20615` and
+   `missioncheck 25320`. Save the resource/actor inventory, flags, fact 12 and mission gates. Send
+   `warriorat 1 X Y Z` using a measured nearby ground point: if no exact loaded battle resource exists, it must
+   refuse before the native request. Record that result; do not turn a normal MULE resource into a warrior.
+2. Enter a private room normally and wait until controllable (`StayPrivateRoom` observed since room entry).
+   Open **4 Examine Figures** through `pad.script`. Send `bosses.replay_here 36` to `puppet.debug`; this sends
+   packed code **292**, Cliff WW1, mission **25320**. Wait for the introduction to end and a loaded, controllable
+   battlefield. Code 292 previously contained soldiers and `BossBattle` + `WW1`; the exact battle resource UUID,
+   config and variation still must be established by `humaninv`. Do not use `missionstart` as a substitute for the
+   room preparation. If there is no loaded type-4 resource/body or no usable patrol path, stop at the refusal.
+3. Send `humaninv`. Select the resource of a real battlefield soldier with `MuleType 4`, confirm its full UUID,
+   config/variation/body-data chain and at least one free slot. Choose a safe ground point from measured process
+   state in the same battlefield. Send `warriorat 1 X Y Z 0xRESOURCE`. Expect one new ID in that exact unit,
+   native lookup equal to its pool actor, live byte 1, and ID/hash/lifetime/route entries. Confirm from process
+   state that its LOD-2 body realizes with warrior components and the expected weapon. Then measure movement,
+   target and direct attacks independently. A returned ID or a normal MULE body alone is not a pass.
+4. Send `warriorrelease` before ending the replay. Assert native lookup null, live byte 0, absence from ID/hash/
+   lifetime arrays and camp/route maps, and a free slot. Repeat one creation/release to establish pool reuse.
+   A failed release must preserve bookkeeping and report refusal. Also check `mulerelease 0` leaves the warrior
+   ledger untouched, and `warriorrelease` leaves mission-owned soldiers and ordinary MULE reinforcements untouched.
+5. Return normally, wait for settled ordinary terrain, and send `humaninv` again. Record which unit/resource/body
+   data disappeared. Attempt ordinary-terrain creation only if the same exact resource is independently loaded;
+   otherwise require refusal and stop. No streaming hold/restore is implemented here.
+6. For the human inventory control, repeat the settled-room/figures route with `bosses.replay_here 34` (packed
+   **290**, Higgs, mission **20615**). After the introduction, `humaninv` must enumerate kind 20 from the actual
+   pool and native lookup, even if its unit-array position differs. Cliff is kind 23. Additional Cliff controls
+   are menu codes 37/38, packed **293/294**. Capture each inventory and its normal-return inventory separately.
+
+Crash paths still requiring live gates are resource-dependent warrior body/component initialization, navigation
+at the chosen patrol path and destination, and AI requests for Cliff/camp data. The known loaded-data checks do
+not prove every streamed dependency remains resident or that a soldier fights without Cliff. Do not retain a
+human arena, synthesize a locator, invoke Cliff summoning, force global boss/WW flags or test resource unload with
+owned warriors still active. Higgs/Cliff creation, resource retention and group encounter identity are later steps.
