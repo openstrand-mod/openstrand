@@ -6,8 +6,8 @@ offered and joined by two visitors, each visitor's game shows it with a fight of
 visitor's hit and the owner's own come off one health bar on the owner's terms, a gazer a visitor destroys goes in the
 owner's world and in nobody else's, the cap leaves a third player out, a game with a fight of its own and a game without
 the settings take no part, a visitor never announces the fight it shows, and when the owner's game goes away the
-visitors are released with nothing more written in their worlds (no end command, their gazers and cleared spheres as
-they were).
+visitors are released and the fight each showed is sent back (once, not the cleared command: their gazers and cleared
+spheres as they were, nothing the visit made left running).
 
   python3 test_fights.py WORLD                     the test, then its mutant builds
   python3 test_fights.py WORLD LIBRARY PROPERTY    one property (visit) against another build
@@ -138,24 +138,24 @@ def visit(library,world):
             own.lib.mod_test_bts_end(1)
             run(games,4)
             oracle(own.fights()['role']=='none' and own.fights()['visits']==0 and own.bts()['commands']==[],('the cap',own.fights(),own.bts()))
-            # Ona's game goes away: both visitors are released; nothing more is written in their worlds.
+            # Ona's game goes away: both visitors are released and the fight each showed is sent back, no cleared area left.
             writes={g.name:g.bts()['writes'] for g in (a,b)}
             o.close();games=[a,b,own,off]
             oracle(run(games,10,lambda:all(g.fights()['role']=='none' for g in (a,b))),('the visitors never released',a.fights(),b.fights()))
-            a.lib.mod_test_bts_hit(0,5)
+            oracle(run(games,5,lambda:all(not g.bts()['active'] for g in (a,b))),('a fight shown for the visit outlived it',a.bts(),b.bts(),a.fights()))
             run(games,2)
             for g in (a,b):
                 x=g.bts()
-                oracle(x['commands']==[0] and x['active'] and x['cleared']==0 and x['unkillable']==0 and x['destroyed']==[],('a released visitor\'s world',g.name,x))
-                oracle(x['writes']==writes[g.name],('written after the release',g.name,x['writes'],writes[g.name]))
-            oracle(near(a.life(),65) and b.lib.mod_test_bts_gazer_life(0x501)==300,('his own fight now',a.bts(),b.bts()))
-            log=a.log();oracle('FIGHT joining the fight of player 1' in log and 'FIGHT the visit ends' in log,'the log of the visit')
+                oracle(x['commands']==[0] and x['sent_back']==1 and not x['active'] and x['cleared']==0 and x['unkillable']==0 and x['destroyed']==[],('a released visitor\'s world',g.name,x))
+                oracle(x['writes']==writes[g.name] and g.fights()['sent_back']==1 and not g.fights()['shown'],('written after the release',g.name,x['writes'],writes[g.name],g.fights()))
+            oracle(b.lib.mod_test_bts_gazer_life(0x501)==300 and own.bts()['sent_back']==0 and off.bts()['sent_back']==0,('the other worlds',b.bts(),own.bts(),off.bts()))
+            log=a.log();oracle('FIGHT joining the fight of player 1' in log and 'FIGHT the visit ends' in log and 'FIGHT the fight shown here is sent back (the visit is over)' in log,'the log of the visit')
         finally:
             for g in games:g.close()
             server.kill();server.wait()
 
 PROPERTIES=dict(visit=visit)
-MUTANTS=['fake-fight-visitor-hosts.so','fake-fight-gone-clears.so','fake-fight-settings.so']
+MUTANTS=['fake-fight-visitor-hosts.so','fake-fight-gone-clears.so','fake-fight-copy-stays.so','fake-fight-settings.so']
 if __name__=='__main__':
     world=str(Path(sys.argv[1]).resolve())
     if len(sys.argv)==4:
@@ -163,7 +163,7 @@ if __name__=='__main__':
     else:
         for name,check in PROPERTIES.items():check(ROOT/'build/fake.so',world)
         # The mutants: a visitor that announces the fight it shows; the shown fight ended (a cleared sphere written) when
-        # the owner goes; join_fights ignored (a game without it joins).
+        # the owner goes; the shown fight left running when the owner goes; join_fights ignored (a game without it joins).
         for m in MUTANTS:
             r=subprocess.run([sys.executable,'-B',__file__,world,str(ROOT/'build'/m),'visit'],capture_output=True,text=True,timeout=300)
             assert r.returncode==1 and 'fights oracle' in r.stderr,('SURVIVED '+m,r.returncode,r.stderr[-800:])

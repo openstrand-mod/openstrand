@@ -21,7 +21,8 @@ in group play with `jobs` and the real coop-world relay.
 - Hostile mode with the server's `hostile=on`: Ann's shove lands once on Bob (his stamina 100 to 60) and is answered;
   a second within the immunity changes nothing; Cee without `hostile` cannot load the hostile race.
 - The mutant builds fake-job-signals.so (nothing of the job reaches the relay) must fail the convoy (it never starts
-  together), fake-job-visit-ungated.so (a convoy member's boss trap cleanup without a shown fight) the traps.
+  together), fake-job-visit-ungated.so (a convoy member's boss trap cleanup without a shown fight) and
+  fake-job-visit-end-refused.so (that cleanup refused for the fight a visitor shows, which then outlives the stage) the traps.
 
   python3 test_jobs_world.py WORLD                     the test, then its mutant build
   python3 test_jobs_world.py WORLD LIBRARY PROPERTY    one property against another build
@@ -254,6 +255,11 @@ def convoyTraps(library,world_):
             la,lb,lc=(g.log()[m:] for g,m in zip(games,mark))
             oracle('JOB posted puppet.cargo catcherat_end 101' in la and 'JOB posted puppet.cargo mulerelease 0' in la,('Ann\'s cleanup',la[-800:]))
             oracle('JOB posted puppet.cargo catcherat_end 101' in lb and 'JOB posted puppet.cargo mulerelease 0' in lb,('Bob\'s cleanup (his copy, his MULEs)',lb[-800:]))
+            # Bob's cleanup ends the fight his game shows for the visit (sent back once, no cleared area); Ann's own fight is not his to end.
+            oracle(run(games,4,lambda:not b.status()['fake_bts']['active']),('the fight Bob shows outlived the trap\'s cleanup',b.status()['fake_bts'],b.status()['fights'],b.log()[-1200:]))
+            x=b.status()['fake_bts'];oracle(x['sent_back']==1 and x['cleared']==0 and x['commands']==[0],('Bob\'s world after the cleanup',x))
+            oracle(a.status()['fake_bts']['sent_back']==0 and cc.status()['fake_bts']['sent_back']==0,('a fight sent back in another game',a.status()['fake_bts'],cc.status()['fake_bts']))
+            run(games,2);oracle(b.status()['fake_bts']['sent_back']==1 and b.status()['fake_bts']['commands']==[0],('sent back twice, or shown again',b.status()['fake_bts']))
             oracle('JOB posted puppet.cargo mulerelease 0' in lc and 'JOB posted puppet.cargo catcherat_end' not in lc and 'JOB not posted: puppet.cargo catcherat_end 101' in lc,
                    ('Cee ended a fight he does not show, or kept his MULEs',lc[-800:]))
         finally:
@@ -480,4 +486,7 @@ if __name__=='__main__':
         r=subprocess.run([sys.executable,'-B',__file__,w,str(ROOT/'build/fake-job-visit-ungated.so'),'traps'],capture_output=True,text=True,timeout=300)
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-job-visit-ungated.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-job-visit-ungated.so')
+        r=subprocess.run([sys.executable,'-B',__file__,w,str(ROOT/'build/fake-job-visit-end-refused.so'),'traps'],capture_output=True,text=True,timeout=300)
+        assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-job-visit-end-refused.so',r.returncode,r.stderr[-800:])
+        print('KILLED fake-job-visit-end-refused.so')
         print('Jobs in the fake world through coop-world: a convoy started together merges its checkpoints and finishes; a member out by a rule is not waited for; the trap fallback posts its two lines; a convoy\'s traps reach every member and are cleaned up in each game; a boss trap and a job above the tier are refused; the job board loads a community job and story jobs (a Boss Battle replay, a standard order) run to their end')

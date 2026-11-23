@@ -70,7 +70,15 @@ void Fights::tick(const Local& l,bc::Client& client,uint64_t now){
     news(l,client,now);
     if(role_==Role::Visitor)observeVisit(l,client,now);
 #endif
-    if(fell_)copy_=false;   // a shown copy that ended is gone: the next fight here is this game's own again
+    if(fell_)copy_=made_=false;   // a shown copy that ended is gone: the next fight here is this game's own again
+    // A visit over without a clear: the copy is sent back once the porter is in play. Never in a load (the catcher
+    // manager may be another world's), and never a copy that is over already.
+    if(endCopy_){
+        if(!copy_){endCopy_=false;if(endWaits_)log_("FIGHT the fight shown here ended by itself: nothing is sent back\n");}
+#ifndef MUTANT_FIGHT_END_LOADING
+        else if(!readable||!l.available){if(!endWaits_){endWaits_=true;log_("FIGHT the fight shown here is sent back when this porter is in play again\n");}}
+#endif
+        else{endCopy_=false;sendCopyBack("the visit is over",active);}}
     host(l,client,now);
     if(role_==Role::None)visit(l,client,now);
     if(readable){primed_=true;active_=active;cleared_=l.fights.cleared;}
@@ -214,7 +222,7 @@ void Fights::transfer(const bc::Transfer& t,const Local& l,bc::Client& client,ui
             v.damage=r.damage;
 #endif
             v.caught=r.caught;v.killed=r.killed;}
-        role_=Role::Owner;joined_=false;copy_=false;info_=t.info;
+        role_=Role::Owner;joined_=false;copy_=made_=false;endCopy_=false;info_=t.info;
 #ifndef MUTANT_FIGHT_AREA_ZERO
         if(l.area)info_.area=l.area;
 #endif
@@ -237,7 +245,7 @@ void Fights::applyState(const State& s,const Local& l,bc::Client& client,uint64_
         if(!copy_){
             if(shownOnce_)return;   // one copy a visit: his copy ended (his kill, or he got away) and the owner's goes on
             if(active){++counters_.ownFirst;release(client,now,"a fight of this game's own runs here",true);return;}
-            api_.command(0);++counters_.commands;copy_=shownOnce_=true;copyAt_=now;
+            api_.command(0);++counters_.commands;copy_=made_=shownOnce_=true;copyAt_=now;
             log_("FIGHT the owner's fight runs: a catcher fight is started here to show it\n");
             return;}
         // The copy's catchers down to the owner's life: never up, never below the floor, and not counted as this
@@ -301,11 +309,24 @@ void Fights::release(bc::Client& client,uint64_t now,const char* why,bool tellSe
 #ifdef MUTANT_FIGHT_GONE_CLEARS
     if(copy_&&!commanded_){api_.command(1);++counters_.commands;}
 #endif
-    log_("FIGHT the visit ends ("+std::string(why)+"): nothing more is written here\n");
+#ifndef MUTANT_FIGHT_COPY_STAYS
+    // What the visit made does not outlive it: the copy still shown is sent back (tick, with the porter in play).
+    if(copy_&&made_&&!commanded_&&api_.sendBack){endCopy_=true;endWaits_=false;}
+#endif
+    log_("FIGHT the visit ends ("+std::string(why)+"): "+(endCopy_?"the fight shown here is sent back, no cleared area left":"nothing more is written here")+"\n");
     ++counters_.released;
 #ifndef MUTANT_FIGHT_RELEASE
     role_=Role::None;joined_=false;owner_=0;fight_=0;state_.reset();
 #endif
+}
+bool Fights::endCopy(const char* why){return sendCopyBack(why,active_);}
+bool Fights::sendCopyBack(const char* why,bool active){
+    // Only a fight the mod started as a copy (never this game's own, nor one it owned before), still running, not ended
+    // by the mod already (commanded_: its end is then not counted as this porter's kill).
+    if(!copy_||!made_||!active||commanded_||!api_.sendBack)return false;
+    api_.sendBack();commanded_=true;endCopy_=false;++counters_.commands;++counters_.sentBack;
+    log_("FIGHT the fight shown here is sent back ("+std::string(why)+"): no cleared area is left\n");
+    return true;
 }
 
 // ---- Sandbox ---------------------------------------------------------------------------------------------------------
@@ -325,6 +346,7 @@ Local Sandbox::local(const std::array<double,3>& at,bool available) const {
 Api Sandbox::api(){
     Api a;
     a.command=[this](uint8_t c){commands.push_back(c);if(c==0)start(1);else if(c==1)end(true);};
+    a.sendBack=[this]{++sentBack;end(false);};
     // A life of zero or less written from outside makes the catcher unkillable (game_offsets.md, "Catcher life").
     a.hurt=[this](const bts::Catcher& c,float p){size_t i=size_t(c.life-0x1000);if(!active_||i>=lives_.size())return;lives_[i]=p;++writes;if(!(p>0))++unkillable;};
     a.destroy=[this](uint64_t address){uint64_t k=address-0x100000;auto it=gazers_.find(k);if(it!=gazers_.end()&&it->second>0){it->second=0;destroyed.push_back(k);}};
