@@ -23,8 +23,9 @@ through the command path and a test driver writes the same ones.
   checkpoints, move, reorder, delete), Areas (circles), Traps (a catcher boss trap or a MULE trap here or at a
   checkpoint, fired on entering or leaving an area, a checkpoint, after N s, down or caught; BT traps and whale, titan,
   Higgs and Cliff listed as not available), Triggers (a message, timefall), Rules (no vehicles, time limit, cases, no
-  death, never down, not caught, no fast travel: off, warn, fail or penalty; the unreadable ones listed with why), Dry
-  run, Share (save, publish, copy).
+  death, never down, not caught, no fast travel: off, warn, fail or penalty; allowed hostile actions: shove and
+  battery drain, with team friendly fire off; the unreadable rules listed with why), Dry run, Share (save, publish,
+  copy). Modes include convoy, race, both, race and hostile, or all three.
 - **Keys:** as the debug menu: arrows or the D-pad, **Enter** (A), **Esc** (B); text rows take typed characters. While
   a draft is open, **K** records its line instead of a route challenge, and its places (start, finish, checkpoints,
   areas, traps, the nearest 16) are HUD markers.

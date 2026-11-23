@@ -114,7 +114,7 @@ What the OpenStrand server shares between players' own saves.
 | MULEs down and camps alarmed for everyone (`group_enemies`) | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#the-worlds-enemies-in-group-play) |
 | Timefall shared where it falls (with `group_enemies`) | Supported | 2026-11-20 | [record](docs/VERIFICATION.md#timefall-shared-in-group-play) |
 | MULEs in the same place (`group_enemy_positions`) | Experimental | 2026-11-22 | [record](docs/VERIFICATION.md#mules-in-the-same-place-in-group-play) |
-| Fights with visitors: BT catcher fights joined by others (`host_fights`, `join_fights`) | Experimental | 2026-11-17 | [record](docs/VERIFICATION.md#fights-with-visitors) |
+| Fights with visitors: BT catcher fights joined by others (`host_fights`, `join_fights`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#fights-with-visitors) |
 | Story bosses together: the six Boss Battle bosses, BT and human (`group_bosses`, `group_boss_higgs`, `group_boss_cliff`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#story-bosses-in-group-play) |
 | Boss Battle replays together (`group_replays`) | In development | — | [record](docs/VERIFICATION.md#story-bosses-together) |
 | A story BT boss on demand (`group_boss_replays`) | In development | — | [record](docs/VERIFICATION.md#story-bt-boss-on-demand) |
@@ -136,14 +136,14 @@ What the OpenStrand server shares between players' own saves.
 | Shared delivery board (`group_board`) | In development | — | [record](docs/VERIFICATION.md#shared-delivery-board-in-group-play) |
 | Player statistics and server leaderboards (`player_stats`) | In development | — | [record](docs/VERIFICATION.md#player-statistics-and-leaderboards) |
 | Jobs: community jobs run alone, as a convoy or as a race; the server's job store, referee and boards (`jobs`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#jobs) |
-| Story jobs: six Boss Battle replays and standard orders from the built-in catalogue (`jobs`) | In development | — | [doc](docs/reference/features/jobs.md#story-jobs-as-built) |
-| The job board page in the game: community and story jobs, load, start, board, like (`jobs`, `job_board_key`) | In development | — | [doc](docs/reference/features/jobs.md#the-job-board-as-built) |
-| Launcher Jobs tab: browse, copy/import, like/unlike and queue for next launch | In development | — | [doc](docs/players/jobs.md#launcher-jobs-tab) |
+| Story jobs: six Boss Battle replays and standard orders from the built-in catalogue (`jobs`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#jobs) |
+| The job board page in the game: community and story jobs, load, start, board, like (`jobs`, `job_board_key`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#jobs) |
+| Launcher Jobs tab: browse, copy/import, like/unlike and queue for next launch | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#launcher-jobs-tab) |
 | Story missions, premium orders, races and drills as jobs | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
-| Traps in a convoy: MULEs made in each member's game, the catcher fight shared through fights with visitors | In development | — | [record](docs/VERIFICATION.md#jobs) |
+| Traps in a convoy: MULEs made in each member's game, the catcher fight shared through fights with visitors | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#jobs) |
 | Strandbox: the in-game job editor, with dry runs (`strandbox`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#strandbox) |
 | Strandbox's own key, **F6**, without the debug menu (`strandbox_key`; the launcher's publishing setting) | In development | — | [record](docs/VERIFICATION.md#strandbox) |
-| Hostile mode: races, stamina shove, battery drain and per-run scores (`hostile`; server `hostile`) | In development | — | [record](docs/VERIFICATION.md#hostile-mode) |
+| Hostile mode: races, stamina shove, battery drain and per-run scores (`hostile`; server `hostile`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#hostile-mode) |
 | Hostile mode: cargo knocked off, blocking, the game's tackle | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
 
 ## Hosting and administration
@@ -178,8 +178,8 @@ What the OpenStrand server shares between players' own saves.
 | A refused module no longer ends the game; `extra-modules.txt` | Supported | 2026-11-15 | [record](docs/VERIFICATION.md#a-refused-module-no-longer-ends-the-game-and-a) |
 | Copying ordinary saves into co-op | In development | — | [record](docs/VERIFICATION.md#the-ordinary-saves-copied-into-co-op) |
 | Test mode: unlimited materials (U), stamina and blood; F3 switches (`test_mode`) | Experimental | 2026-11-19 | [record](docs/VERIFICATION.md#test-mode-for-alpha-testers) |
-| Debug menu, F7 (`debug_menu`); truck and bike bodies and prompts, driving unchecked | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#debug-menu) |
-| Spawning a truck or trike from the debug menu (`vehicles.truck`, `vehicles.bike`); driving unchecked | Experimental | Partly, 2026-11-23 | [record](docs/verification/tools.md#debug-menu) |
+| Debug menu, F7 (`debug_menu`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#debug-menu) |
+| Spawning and driving a truck or trike from the debug menu (`vehicles.truck`, `vehicles.bike`) | Experimental | 2026-11-23 | [record](docs/verification/tools.md#debug-menu) |
 | Crash and hang recorder | Experimental | 2026-11-08 | [record](docs/VERIFICATION.md#crash-and-hang-recorder) |
 | The F1 page explains the new group-play keys | In development | — | [record](docs/VERIFICATION.md#finding-the-group-play-features) |
 | Launcher setting "New group-play features" | In development | — | [record](docs/VERIFICATION.md#launcher-opt-in-for-new-group-play-features) |
@@ -243,6 +243,16 @@ group play on a server.
 | A body that cannot be dressed falls back to the resident double | In development | — | [record](docs/VERIFICATION.md#a-partner-body-that-cannot-be-dressed) |
 | Fast timers for automated checks (`test_fast_timers`, `--test-fast-timers`; refused in release builds) | In development | — | [reference](docs/reference/fast-timers.md) |
 | Hot reload of the mod for read-only test sessions (test only) | In development | — | [reference](docs/contributing/testing.md#hot-reload-test-only) |
+
+### Research commands
+
+These checks concern research commands, not player features. The research register keeps their limits and open checks.
+
+| Research | Status | Verified live | Record |
+|---|---|---|---|
+| Private-room exit event and landing (`roomexit`) | Experimental | 2026-11-23 | [record](docs/verification/offsets.md#private-room-exit-and-landing) |
+| Titan recreated outside its replay with its arena held, also after a save load; fight functionality unknown | Experimental | Partly, 2026-11-23 | [record](docs/verification/offsets.md#held-titan-arena) |
+| Cliff's soldiers: replay spawn/release; keep, save load and restore up to unit and body stream | Experimental | Partly, 2026-11-23 | [record](docs/verification/offsets.md#cliffs-soldiers) |
 
 ## Known gaps
 
