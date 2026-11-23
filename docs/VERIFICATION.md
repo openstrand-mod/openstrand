@@ -139,7 +139,9 @@ spawners".
 > or whale kept in its arena and fought far away crashed the game after the fight began (in the titan's damage
 > component and the whale's strand-object controller); they are refused away from their arena. In the private room,
 > after the titan's replay, the held arena scene, collection and body object outlived the replay but the body link did
-> not; `arenarestore` re-streamed the titan's body data in the room. Result: a far catcher fight anywhere passed; the
+> not; `arenarestore` re-streamed the titan's body data in the room. Holding the titan's arena (`arenakeep`) crashed the
+> game at the Game Over and load transition (the titan actor's update sent a null parameter resource to its damage
+> component): a whale or titan arena is now refused unless `arenakeep 1` (39 mutants). Result: a far catcher fight anywhere passed; the
 > titan's arena restore in the room passed. The open-world catcher traps of jobs passed live the same day.
 
 > **2026-11-23, live.** Missions: started from the world, the Boss Battle replay missions stayed queued; the game's start

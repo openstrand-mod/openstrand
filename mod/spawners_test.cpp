@@ -406,7 +406,7 @@ int main(){
         yes=false;CHECK(!missionStart(s,Image,cmd("missionstart 20130"),api,log())&&(order==std::vector<std::string>{"check"}));}
     {   // catcherkeep_near: the nearest octopus/quad territory, once; nothing while one is kept.
         CHECK(cmd("catcherkeep_near").verb==Verb::CatcherKeepNear&&cmd("arenakeep").verb==Verb::ArenaKeep&&cmd("arenadrop").verb==Verb::ArenaDrop);
-        CHECK(!parse("catcherkeep_near 1 "+Stamp,Stamp)&&!parse("arenakeep 1 "+Stamp,Stamp));
+        CHECK(!parse("catcherkeep_near 1 "+Stamp,Stamp)&&!parse("arenakeep 2 "+Stamp,Stamp)&&cmd("arenakeep 1").mode==1);
         World w;objects(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto api=f.api(w,o);FarState st;
         catcherKeepNear(s,Image,cmd("catcherkeep_near"),Vec3{1100,2000,50},st,api,log());
         CHECK(st.kept.size()==1&&st.kept[0].territory==T1&&w.get<uint32_t>(T1+RefCount)==2);
@@ -420,12 +420,12 @@ int main(){
         w.put<uint64_t>(Scene,Image+0x3d161d0);w.put<uint64_t>(Scene+SceneCollection,Coll);w.put<uint64_t>(Coll,Image+0x3b880f8);
         w.put<uint64_t>(R1+0x38,H);w.put<uint64_t>(H,Entry);w.put<uint64_t>(H+8,uint64_t(0xf9)<<52);w.put<uint64_t>(Entry+0x20,Body);w.put<uint64_t>(Body,Image+0x3cfbc38);
         for(uint64_t x:{Scene,Coll,Body})w.put<uint32_t>(x+RefCount,1);
-        arenaKeep(s,Image,st,api,log());CHECK(st.arena.empty());   // nothing kept yet
+        arenaKeep(s,Image,cmd("arenakeep"),st,api,log());CHECK(st.arena.empty());   // nothing kept yet
         catcherKeep(s,Image,cmd("catcherkeep"),Vec3{1100,2000,50},st,api,log());
         CHECK(bodyData(s,R1)==Body);
-        arenaKeep(s,Image,st,api,log());CHECK(st.arena.size()==3);
+        arenaKeep(s,Image,cmd("arenakeep"),st,api,log());CHECK(st.arena.size()==3);
         for(uint64_t x:{Scene,Coll,Body})CHECK(w.get<uint32_t>(x+RefCount)==2);
-        arenaKeep(s,Image,st,api,log());CHECK(st.arena.size()==3&&w.get<uint32_t>(Body+RefCount)==2);   // held once
+        arenaKeep(s,Image,cmd("arenakeep"),st,api,log());CHECK(st.arena.size()==3&&w.get<uint32_t>(Body+RefCount)==2);   // held once
         w.put<uint64_t>(H+8,0);CHECK(!bodyData(s,R1));   // unloaded: no body
         // arenarestore after the arena's unload: the held scene as the record, listed the game's way; arenadrop undoes it.
         unload(w);CHECK(cmd("arenarestore").verb==Verb::ArenaRestore);
@@ -438,6 +438,12 @@ int main(){
         w.put<uint64_t>(Coll,0x1234);   // the collection was freed and reused: not released
         arenaDrop(s,Image,st,api,log());CHECK(st.arena.empty()&&w.get<uint32_t>(Scene+RefCount)==1&&w.get<uint32_t>(Body+RefCount)==1&&w.get<uint32_t>(Coll+RefCount)==2);
         CHECK(!listings(s,Image,T1)&&f.unlists==1&&!w.get<uint64_t>(T1+TerritoryScene)&&st.restored.empty());}   // unlisted, record null again
+    {   // ak4: a titan or whale arena is not held unless asked with 1.
+        World w;objects(w);w.put<uint8_t>(R1+ResourceCatcherType,3);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto api=f.api(w,o);FarState st;
+        w.put<uint64_t>(Scene,Image+0x3d161d0);w.put<uint32_t>(Scene+RefCount,1);
+        catcherKeep(s,Image,cmd("catcherkeep 3"),Vec3{1100,2000,50},st,api,log());
+        arenaKeep(s,Image,cmd("arenakeep"),st,api,log());CHECK(st.arena.empty()&&w.get<uint32_t>(Scene+RefCount)==1);
+        arenaKeep(s,Image,cmd("arenakeep 1"),st,api,log());CHECK(!st.arena.empty()&&w.get<uint32_t>(Scene+RefCount)==2);}
     if(failures){std::fprintf(stderr,"%d spawners check(s) failed\n",failures);return 1;}
     std::puts("spawners tests passed");
     return 0;

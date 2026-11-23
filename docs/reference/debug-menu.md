@@ -289,7 +289,7 @@ the private room. Every step is logged with `SPAWN`. Treat each as an experiment
 | `catcherfar X Y Z [T [S]]` | A catcher fight anywhere with a kept territory ([details](#catcherfar)) | none |
 | `catcherfar_drop 0/1` | After the fight: the borrowed territory put back and unlisted | none |
 | `catcherkeep_near` | For the jobs runner: keeps the nearest loaded octopus or quad territory | none |
-| `arenakeep`, `arenadrop`, `arenarestore` | Lab: references on a kept territory's arena; the arena listed again | none |
+| `arenakeep [1]`, `arenadrop`, `arenarestore` | Lab: references on a kept territory's arena; the arena listed again | none |
 | `scenefact M 0/1/2` | Reads or sets a mission scene resource's activation fact | none |
 | `missioncheck ID [F]` | The game's mission start check for ID, each condition apart (read only) | none |
 | `missionstart ID` | Starts a Boss Battle replay mission where the porter is | none |
@@ -340,7 +340,8 @@ the borrowed territory back at its own centre and, when `catcherfar` listed it, 
 its catcher unit away too); 1 also gives the kept references back.
 
 `arenakeep` takes one reference on each kept territory's arena scene (`T+0x1e0`), the scene's object collection
-(`+0x80`) and its unit's body data (`R+0x38`), logged with counts; `catcherkept` reads them; `arenadrop` gives them
+(`+0x80`) and its unit's body data (`R+0x38`), logged with counts; a whale or titan arena is refused unless
+`arenakeep 1` (in a live run, holding the titan's arena crashed the game at the Game Over and load transition); `catcherkept` reads them; `arenadrop` gives them
 back. `arenarestore` lists each kept territory whose arena scene `arenakeep` holds and which nobody lists, with its
 scene record set to the held scene (no stand-in), the game's way (its catcher unit made, which asks for the unit's body
 data again); listed, unit and body link logged. `arenadrop` unlists it first. In a live run the held scene, collection

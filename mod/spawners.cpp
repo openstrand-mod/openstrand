@@ -86,6 +86,7 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         if(a.size()<3||a.size()>18||a.compare(0,2,"0x")||a.find_first_not_of("0123456789abcdefABCDEF",2)!=std::string::npos)return std::nullopt;
         c.address=std::stoull(a.substr(2),nullptr,16);if(!c.address)return std::nullopt;
         auto m=whole(w[1],2);if(!m)return std::nullopt;c.mode=*m;return c;}
+    if(verb==ArenaKeep&&w.size()==1){auto m=whole(w[0],1);if(!m)return std::nullopt;c.verb=Verb::ArenaKeep;c.mode=*m;return c;}
     if(verb==CatcherKeepNear||verb==ArenaKeep||verb==ArenaDrop||verb==ArenaRestore){
         if(!w.empty())return std::nullopt;
         c.verb=verb==CatcherKeepNear?Verb::CatcherKeepNear:verb==ArenaKeep?Verb::ArenaKeep:verb==ArenaDrop?Verb::ArenaDrop:Verb::ArenaRestore;return c;}
@@ -400,8 +401,14 @@ void catcherKeepNear(const discovery::Sampler& s,uint64_t base,const Command& c,
     Command k=c;k.verb=Verb::CatcherKeep;k.type=uint8_t(best->type);
     catcherKeep(s,base,k,porter,state,api,log);
 }
-void arenaKeep(const discovery::Sampler& s,uint64_t base,FarState& state,const FarApi& api,const Log& log){
+void arenaKeep(const discovery::Sampler& s,uint64_t base,const Command& c,FarState& state,const FarApi& api,const Log& log){
     if(state.kept.empty()){log("SPAWN arenakeep refused: nothing kept (catcherkeep in the arena first)\n");return;}
+#ifndef MUTANT_SPAWNERS_ARENA_BOSS
+    // Live ak4: with a titan arena held, the game crashed at the Game Over / load transition in the titan's damage component
+    // (MsgDsNotify, a null parameter resource; as sf4): a held boss arena is refused unless asked with 1 (lab).
+    if(c.mode!=1)for(auto& k:state.kept)if(k.type==2||k.type==3){
+        log("SPAWN arenakeep refused: holding a "+std::string(typeName(k.type))+" arena crashed the game at its unload (live ak4); arenakeep 1 holds it anyway (lab)\n");return;}
+#endif
     auto hold=[&](uint64_t object,const std::string& what){
         if(!object){log("SPAWN arenakeep: "+what+" is null: not held\n");return;}
         for(auto& h:state.arena)if(h.object==object){log("SPAWN arenakeep: "+what+" "+hex(object)+" is held already\n");return;}
