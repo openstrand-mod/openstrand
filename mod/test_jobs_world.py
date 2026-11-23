@@ -119,6 +119,9 @@ def convoy(library,world_):
             oracle(run(games,4,lambda:jobs(a.status())['state']=='finished' and jobs(b.status())['state']=='finished'),('not finished together',jobs(a.status()),jobs(b.status())))
             got={g.name:g.status() for g in games}
             telop=c.create_string_buffer(512);a.lib.mod_test_telop(telop,512)
+            # The caption paced (live jb7): hidden before each show once up, at most about one show a second.
+            cap=got['Ann']['job_caption'];seconds=jobs(got['Ann'])['result_ms']/1000+15
+            oracle(1<=cap['shows']<=seconds and cap['hides']>=cap['shows']-1,('the caption shown too often',cap,seconds))
         finally:
             for g in games:g.close()
             stop(srv)

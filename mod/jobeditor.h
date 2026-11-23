@@ -82,7 +82,7 @@ public:
     std::string document() const;                       // the canonical JSON ("" when it cannot be written)
     const std::vector<std::string>& errors() const {return errors_;}
     bool valid() const {return errors_.empty();}
-    std::string dryRunDocument() const;                 // the draft for a dry run: alone (team 1), started on leaving the start
+    std::string dryRunDocument() const;                 // the draft for a dry run: alone (team 1), started by a countdown at the start
     std::string status() const;                         // "Pass run | convoy 1-8 | 3 checkpoints, ... | tier enemies"
     // ---- Edits: one command line, "VERB ARGS" without "edit" (the mod strips it) --------------------------------------
     Result apply(const std::string& verbAndArgs,const Here&,uint64_t now=0);

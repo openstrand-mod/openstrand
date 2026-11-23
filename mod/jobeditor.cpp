@@ -147,7 +147,7 @@ std::string Editor::document() const {
     try{return jobs::canonical(identified(draft_));}catch(const std::exception&){return {};}
 }
 std::string Editor::dryRunDocument() const {
-    jobs::Job j=draft_;j.id.clear();j.teamMin=1;j.teamMax=std::max(1u,j.teamMax);j.start.countdown=false;
+    jobs::Job j=draft_;j.id.clear();j.teamMin=1;j.teamMax=std::max(1u,j.teamMax);j.start.countdown=true;
     try{return jobs::canonical(identified(j));}catch(const std::exception&){return {};}
 }
 void Editor::fresh(const Here& h){
@@ -273,7 +273,8 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
         changed();
 #endif
         return result(done("undone"));}
-    if(dry_&&v!="back")return result(refuse("a dry run is under way: stop it first (Dry run)"));
+    // During a dry run the draft stays as it is: what changes it waits; saving, copying and publishing it do not.
+    if(dry_&&v!="back"&&v!="save"&&v!="copy"&&v!="publish"&&v!="goto")return result(refuse("a dry run is under way: stop it first (Dry run)"));
     // ---- Job ----
     if(v=="name"||v=="text"){
         const std::string t=rest(w,1);const bool name=v=="name";
@@ -408,7 +409,7 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
         if(recording_)return result(refuse("stop recording first"));
         if(!valid())return result(refuse("the draft has problems: "+errors_.front()));
         const std::string d=dryRunDocument();if(d.empty())return result(refuse("the draft could not be written"));
-        dry_=true;hide();Result r=done("dry run: leave the start zone to begin",Effect::DryRun);r.text=d;return result(r);}
+        dry_=true;hide();Result r=done("dry run: at the start it begins after a 5 s countdown",Effect::DryRun);r.text=d;return result(r);}
     if(v=="back"){if(!dry_)return result(refuse("no dry run"));dry_=false;shown_=true;return result(done("dry run stopped",Effect::Back));}
     if(v=="goto"){Result r=done("to the start",Effect::Goto);return result(r);}
     if(v=="save"||v=="publish"||v=="copy"){
@@ -570,7 +571,7 @@ std::string Editor::body(const Here& h) const {
             b+="\n";break;}
         case Page::Rules:{std::string r;for(auto& x:j.restrictions){if(!r.empty())r+=", ";r+=std::string(jobs::ruleName(x.rule))+" "+RuleOn[size_t(x.on)+1];}
             b+=(r.empty()?std::string("No rules"):r)+"\n";break;}
-        case Page::DryRun:b+=dry_?"A dry run is under way\n":"Runs the draft alone; leave the start zone to begin\n";break;
+        case Page::DryRun:b+=dry_?"A dry run is under way\n":"Runs the draft alone: at the start, a 5 s countdown\n";break;
         case Page::Share:b+=std::string(valid()?"Ready to save, copy and publish":"Fix the problems below first")+"\n";break;}
     }
     b+=status()+"\n";

@@ -4051,8 +4051,9 @@ built"); the telop's rows post those lines through the command path and a test d
   ("! trigger t1: area a1 does not exist") and the last edits.
 - **Files:** save writes `jobs\draft-NAME.dsjob.json` beside the config (so `puppet.job load draft-NAME` runs it);
   copy puts the `DSJ1-` string on the clipboard, in `jobs\draft-NAME.dsj1.txt` and in the log (`STRANDBOX copied`).
-- **Dry run:** the draft alone (team 1, started on leaving the start zone) in the runner, traps included; the editor
-  comes back 3 s after it ends with the result. In test mode **Go to the start** teleports there.
+- **Dry run:** the draft alone (team 1) in the runner, traps included, started with a 5 s countdown once the porter is
+  at its start; the editor comes back 3 s after it ends with the result. In test mode **Go to the start** teleports
+  there.
 - **Publish:** needs `job_token` (with publishing) and `online_server`; the server's id is kept, so publishing again
   makes a new version. A job opened from someone else's id is published after **fork**.
 

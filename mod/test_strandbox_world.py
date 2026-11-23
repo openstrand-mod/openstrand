@@ -105,7 +105,7 @@ def editor(library,world_):
             a.place((0,0,5));run(games,0.1)
             edit(games,a,'dry',lambda:a.status()['job']['on'])
             oracle(not sb(a)['shown'] and sb(a)['dry_run'],('the editor hides for the dry run',sb(a)))
-            oracle(run(games,3,lambda:a.status()['job']['state']=='ready'),('not ready at the start',a.status()['job']))
+            oracle(run(games,9,lambda:a.status()['job']['state']=='running'),('the dry run\'s countdown did not start it',a.status()['job'],a.log()[-500:]))
             walk([a],[[(0,0,5),(121,0,5)]],15)
             oracle(run(games,3,lambda:a.status()['job']['state']=='finished'),('the dry run did not finish',a.status()['job']))
             oracle(any('mulereinforce 2 100 0 5' in p for p in a.status()['job']['posted']),('the MULE trap not posted',a.status()['job']['posted']))
@@ -113,7 +113,9 @@ def editor(library,world_):
             oracle(any('dry run: finished in' in l for l in sb(a)['log']) and not a.status()['job']['on'],('the dry run\'s result',sb(a),a.status()['job']))
             # A dry run stopped half way: the job unloaded, the MULE trap it set off cleaned up, the editor back.
             a.place((0,0,5));run(games,0.1)
-            edit(games,a,'dry',lambda:a.status()['job']['state']=='ready')
+            edit(games,a,'dry',lambda:a.status()['job']['on'])
+            oracle(run(games,9,lambda:a.status()['job']['state']=='running'),('the second dry run did not start',a.status()['job']))
+            edit(games,a,'save')   # the draft may be saved while its dry run runs
             walk([a],[[(0,0,5),(85,0,5)]],15)
             oracle(run(games,3,lambda:any('mulereinforce 2 100 0 5' in p for p in a.status()['job']['posted'])),('the MULE trap not posted again',a.status()['job']))
             refused=any(r.startswith('mule_trap:') for r in a.status()['job']['refused'])
