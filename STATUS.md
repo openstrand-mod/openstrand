@@ -122,6 +122,7 @@ What the OpenStrand server shares between players' own saves.
 | Voidout craters (`group_voidouts`) | In development | — | [record](docs/VERIFICATION.md#voidout-craters-in-group-play) |
 | Traps: catcher boss traps and MULE traps spawned in the open world by a job | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#open-world-spawners) |
 | Catcher fights anywhere, away from a BT area (lab commands `catcherkeep`, `catcherfar`; octopus and quad) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#open-world-spawners) |
+| Higgs creation and retained resources outside a replay (lab commands only) | In development | — | [contract](mod/game_offsets.md#higgs-lab-creation-in-the-open-world) |
 | Whale, titan, BT, Higgs and Cliff traps in the open world | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
 
 ## Orders, races and jobs
