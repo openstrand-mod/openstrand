@@ -44,6 +44,22 @@
 //                                pool room or a patrol path is missing. Then each moved to X Y Z. Not run live.
 //   warriorrelease               the warriors warriorat made (a ledger of its own, not mulerelease's): each released
 //                                and taken off the reinforcement lists and the route map; a load forgets them.
+//   warriorkeep [0xR]            lab, inside the Cliff replay: one engine reference on the Warriors_Battle unit resource,
+//                                its config (+0x60), unit config (+0x68), low-LOD data (+0x70) and variation (+0x80)
+//                                when set, the body data its stream names now and that data's two resources
+//                                (+0x38 entity resource, +0x40). Refused when the resource, its unit, config or
+//                                loaded body data is missing; a failed reference gives the new ones back.
+//   warriorkept                  read only: the kept resource still the same object, every held object the same with
+//                                its reference count, the unit (pool, live) and the body stream now.
+//   warriorrestore               settled open world only (after the replay ended): the kept resource handed to the
+//                                actor manager's loaded-objects handler 0x22facd0 in a collection of its own, which
+//                                makes its unit and asks for its body stream again. Then warriorat works once
+//                                warriorkept shows the body loaded.
+//   warriordrop                  gives everything back: refused while warriorat's warriors are owned or the restored
+//                                unit has a live actor; a unit warriorrestore made is taken away first (0x22fb000).
+//   warriorbody                  the owned warriors' realization: LOD, body and stream of each; one still at LOD 0
+//                                with no body while the stream is loaded gets the unit update's own promotion
+//                                (0x22f6e90, as 0x2ae2218 calls it), logged before and after.
 //   catcherkeep [type]           keeps the nearest loaded territory of the type (8: any) to the porter and its catcher unit
 //                                resource alive: one engine reference on each (+0x18, as 0x19f5e50 counts), so they outlive
 //                                their file (a BT area left behind, a replay arena ended). At most MaxKept. In a BT area for
@@ -93,6 +109,7 @@
 //   arenarestore                 lab, settled open world only (roomexit first): a kept territory with its held arena scene listed again (scene record = the held
 //                                scene, no stand-in), its unit made; arenadrop unlists it and gives everything back (a
 //                                territory that is no longer the kept object is left alone: nothing written to it).
+// warriorkeep, warriorkept, warriorrestore, warriordrop and warriorbody: read in the executable and tested on fake memory, not run live.
 // Job actions (docs/reference/features/jobs.md) route to these: boss_trap with boss catcher -> catcherat (catcherat_move when the
 // place is in no loaded territory), its cleanup -> catcherat_end 1; spawn_mules / a MULE trap -> mulereinforce N X Y Z,
 // cleanup -> mulerelease. As built (jobaction.h): a catcher boss trap -> catcherat only (the refusal is the trap's
@@ -130,6 +147,7 @@ constexpr const char* SceneFact="scenefact";            // a mission scene's act
 constexpr const char* MissionCheck="missioncheck";      // why the game would refuse to start a mission (read only)
 // Human experiments use a separate ownership ledger; they never start group sharing.
 constexpr const char* HumanInv="humaninv",*WarriorAt="warriorat",*WarriorRelease="warriorrelease";
+constexpr const char* WarriorKeep="warriorkeep",*WarriorKept="warriorkept",*WarriorDrop="warriordrop",*WarriorRestore="warriorrestore",*WarriorBody="warriorbody";
 constexpr uint64_t MuleResourceType=0x4c0dc60,HiggsResourceType=0x4cac490,CliffResourceType=0x4cae690;
 constexpr uint64_t WarriorActorVtable=0x3db7078,HiggsUnitVtable=0x3e2b878,CliffUnitVtable=0x3e2a8b0;
 constexpr const char* MissionStart="missionstart";      // start a Boss Battle replay mission where the porter is (lab)
@@ -169,7 +187,7 @@ constexpr uint64_t KeepClearMs=60000;      // how long after such an end new cle
 const char* typeName(int type);    // 0 octopus, 1 quad, 2 whale, 3 titan, 4 ghost, 8 any
 
 // ---- Commands ----
-enum class Verb:uint8_t {CatcherAt,CatcherAtMove,CatcherAtEnd,MuleReinforce,MuleRelease,CatcherKeep,CatcherKept,CatcherFar,CatcherFarDrop,SceneFact,MissionCheck,MissionStart,CatcherKeepNear,ArenaKeep,ArenaDrop,ArenaRestore,HumanInv,WarriorAt,WarriorRelease};
+enum class Verb:uint8_t {CatcherAt,CatcherAtMove,CatcherAtEnd,MuleReinforce,MuleRelease,CatcherKeep,CatcherKept,CatcherFar,CatcherFarDrop,SceneFact,MissionCheck,MissionStart,CatcherKeepNear,ArenaKeep,ArenaDrop,ArenaRestore,HumanInv,WarriorAt,WarriorRelease,WarriorKeep,WarriorKept,WarriorDrop,WarriorRestore,WarriorBody};
 struct Command {
     Verb verb=Verb::CatcherAt;
     Vec3 at{};bool hasAt=false;   // catcherat*, mulereinforce with X Y Z
@@ -445,17 +463,47 @@ std::vector<uint32_t> muleRelease(const discovery::Sampler&,uint64_t base,const 
 // ---- Human inventory and owned warrior experiments ----
 // Reads the reflected getter (lea rax,[rip+type]; ret), without executing an untrusted virtual method.
 uint64_t reflectedType(const discovery::Sampler&,uint64_t base,uint64_t object);
-void humanInventory(const discovery::Sampler&,uint64_t base,const MuleApi&,const MissionApi&,const Log&);
+struct WarriorOwned;
+// owned: warriorat's ledger, to mark its actors (may be null).
+void humanInventory(const discovery::Sampler&,uint64_t base,const MuleApi&,const MissionApi&,const Log&,const std::vector<WarriorOwned>* owned=nullptr);
 struct WarriorOwned { uint32_t id=NoActor;uint64_t actor=0,unit=0,resource=0;std::array<uint8_t,16> uuid{}; };
+// Build 13300582, read in the pinned executable (game_offsets.md "Warriors in the open world").
+// The MULE unit resource owns a reference on +0x60 config, +0x68 unit config, +0x70 low-LOD data and +0x80 variation
+// (its destructor 0x2a9a920 releases each with 0x19f5e50). The MULE actor's setup 0x2aae2d0 stores the unit at +0x10,
+// &resource+0x38 at +0xb0, the config at +0xb8, the unit config at +0xc0 (both read at once, never tested for null), the
+// variation at +0xc8 (may be null) and a pending spawn record at +0xe58.
+constexpr uint64_t MuleConfig=0x60,MuleUnitConfig=0x68,MuleLowLod=0x70,MuleVariation=0x80,BodyStream=0x38,BodyEntityResource=0x38,BodySecondResource=0x40;
+constexpr uint64_t ActorUnit=0x10,ActorLod=0x24,ActorBody=0x68,ActorStream=0xb0,ActorConfig=0xb8,ActorUnitConfig=0xc0,ActorVariation=0xc8,ActorPending=0xe58,ActorFlags=0xea4,ActorNoLod=0x1086;
+// The actor manager's loaded / removed objects handlers (a collection holding unit resources), the LOD finish every
+// unit update uses (actor vt[+0x100], then LOD 2 when it returned true) and the MULE actor's vt[+0x100].
+constexpr uint64_t ListUnits=0x22facd0,UnlistUnits=0x22fb000,LodFinish=0x22f6e90,MuleBodyCreate=0x2ab4db0;
+struct KeptWarrior { uint64_t resource=0,resourceVtable=0,config=0,unitConfig=0,manager=0;   // manager: where warriorrestore listed it
+    std::array<uint8_t,16> uuid{}; std::vector<ArenaHold> held; bool listed=false; };
 struct WarriorState {
     uint64_t porter=0,manager=0;std::vector<WarriorOwned> owned;
+    std::optional<KeptWarrior> kept;     // outlives a load: the references are the mod's until warriordrop
     // A load invalidates identities even if the engine reuses the porter and manager addresses.
     bool world(uint64_t porter,uint64_t manager,bool loaded);
 };
+struct WarriorApi {
+    std::function<void(uint64_t)> addRef,release;      // lock xadd [object+0x18], 1 / 0x19f5e50(object)
+    std::function<void(uint64_t)> list,unlist;         // 0x22facd0 / 0x22fb000 (M, a collection holding the unit resource)
+    std::function<void(uint64_t)> promote;             // 0x22f6e90(actor)
+};
+// 0 no link (nothing to stream), 1 linked and not loaded, 2 loaded: the reads of 0x1de1350 and 0x1dde990 on R+0x38.
+int bodyStream(const discovery::Sampler&,uint64_t resource);
 // Preflight is repeated at the native boundary; explicit resource, config and variation are forwarded together.
 std::vector<uint32_t> requestWarriors(const discovery::Sampler&,uint64_t base,ReinforceFn,FreeFn,uint64_t path,uint32_t n,uint64_t resource);
 void warriorAt(const discovery::Sampler&,uint64_t base,const Command&,const MuleApi&,WarriorState&,const Log&);
 void warriorRelease(const discovery::Sampler&,uint64_t base,const MuleApi&,WarriorState&,const Log&);
+// Empty when the kept resource and every held object are still the objects kept.
+std::string warriorIntact(const discovery::Sampler&,uint64_t base,const KeptWarrior&);
+void warriorKeep(const discovery::Sampler&,uint64_t base,const Command&,WarriorState&,const WarriorApi&,const Log&);
+void warriorKeptRead(const discovery::Sampler&,uint64_t base,const WarriorState&,const Log&);
+// The caller requires roomexit::restoreGate (settled open world, no replay).
+void warriorRestore(const discovery::Sampler&,uint64_t base,WarriorState&,const WarriorApi&,const Log&);
+void warriorDrop(const discovery::Sampler&,uint64_t base,WarriorState&,const WarriorApi&,const Log&);
+void warriorBody(const discovery::Sampler&,uint64_t base,const MuleApi&,const WarriorApi&,WarriorState&,const Log&);
 
 // ---- Natives (Windows; they throw when the game's code differs from the pinned image, and elsewhere) ----
 CatcherApi nativeCatcher(discovery::Sampler&);
@@ -463,4 +511,5 @@ MuleApi nativeMules(discovery::Sampler&);
 FarApi nativeFar(discovery::Sampler&);
 FactApi nativeFacts(discovery::Sampler&);
 MissionApi nativeMissions(discovery::Sampler&);
+WarriorApi nativeWarriors(discovery::Sampler&);
 }

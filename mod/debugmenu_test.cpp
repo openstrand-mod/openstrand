@@ -140,6 +140,11 @@ void panelChecks(){
         p.run("enemies.humaninv",{},56);c=take();CHECK(c&&c->verb==spawners::Verb::HumanInv);
         p.run("enemies.warriorat",{1,100,200,300},57);c=take();CHECK(c&&c->verb==spawners::Verb::WarriorAt&&c->count==1&&c->at[0]==100);
         p.run("enemies.warriorrelease",{},58);c=take();CHECK(c&&c->verb==spawners::Verb::WarriorRelease);
+        p.run("enemies.warriorkeep",{},59);c=take();CHECK(c&&c->verb==spawners::Verb::WarriorKeep&&!c->address);
+        p.run("enemies.warriorkept",{},60);c=take();CHECK(c&&c->verb==spawners::Verb::WarriorKept);
+        p.run("enemies.warriorrestore",{},61);c=take();CHECK(c&&c->verb==spawners::Verb::WarriorRestore);
+        p.run("enemies.warriordrop",{},62);c=take();CHECK(c&&c->verb==spawners::Verb::WarriorDrop);
+        p.run("enemies.warriorbody",{},63);c=take();CHECK(c&&c->verb==spawners::Verb::WarriorBody);
         p.run("enemies.mulereinforce",{3},60);c=take();CHECK(c&&c->verb==spawners::Verb::MuleReinforce&&c->count==3&&!c->hasAt);
         p.run("enemies.mulereinforcehere",{2,40},70);c=take();CHECK(c&&c->count==2&&c->hasAt&&std::fabs(c->at[0]-1240.4)<1e-6);
         p.run("enemies.mulerelease",{},80);c=take();CHECK(c&&c->verb==spawners::Verb::MuleRelease&&c->mode==0);

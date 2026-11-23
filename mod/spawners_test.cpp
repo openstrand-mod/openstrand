@@ -168,18 +168,21 @@ __attribute__((target("sse4.2"))) uint32_t hardware(uint32_t id){return __builti
 }
 namespace {
 constexpr uint64_t WU=Heap+0x20000,WR=Heap+0x21000,WP=Heap+0x22000,WA=Heap+0x23000,WC=Heap+0x25000,WB=Heap+0x26000,WH=Heap+0x27000,WE=Heap+0x28000;
+constexpr uint64_t WUC=Heap+0x29000,WEnt=Heap+0x2a000,WB2=Heap+0x2b000,WBody=Heap+0x2c000,WPending=Heap+0x2d000;
 void typeObject(World& w,uint64_t object,uint64_t table,uint64_t type){
     const auto vt=Image+table,fn=vt+0x10000;w.put(object,vt);w.put(vt,fn);
     uint8_t code[8]={0x48,0x8d,0x05,0,0,0,0,0xc3};const int32_t rel=int32_t(int64_t(Image+type)-int64_t(fn)-7);std::memcpy(code+3,&rel,4);w.write(fn,code,8);
 }
 struct WarriorWorld {
-    World w;WarriorState state;int requests=0,moves=0,releases=0;bool badLookup=false,releaseFails=false,moveThrows=false;std::vector<std::string> order;
+    World w;WarriorState state;int requests=0,moves=0,releases=0,lists=0,unlists=0,refReleases=0,promotes=0;bool badLookup=false,releaseFails=false,moveThrows=false,badSetup=false,listThrows=false;std::vector<std::string> order;
     WarriorWorld(){
         w.put<int32_t>(M+Units,3);w.put(UnitList+16,WU);w.put(WU,Image+MuleUnitVtable);w.put(WU+UnitResource,WR);
         w.put<uint32_t>(WU+UnitFirst,64);w.put<uint32_t>(WU+UnitPool,4);w.put(WU+UnitActors,WP);w.put<int32_t>(WU+UnitReinforced,0);
         typeObject(w,WR,0x5000000,MuleResourceType);w.put<uint8_t>(WR+ResourceUuid,0xab);w.put<uint8_t>(WR+0x58,4);w.put<int32_t>(WR+ResourceReinforceMax,4);
-        w.put(WR+0x60,WC);w.put(WR+0x68,WC);w.put(WR+0x80,WC);typeObject(w,WC,0x5000020,0x4c01234);
-        w.put(WR+0x38,WH);w.put(WH,WE);w.put<uint64_t>(WH+8,0x80ull<<52);w.put(WE+0x20,WB);w.put(WB,Image+0x3cfbc38);w.put(WB+0x38,WC);
+        w.put(WR+0x60,WC);w.put(WR+0x68,WUC);w.put(WR+0x80,WC);typeObject(w,WC,0x5000020,0x4c01234);typeObject(w,WUC,0x5000060,0x4c01235);typeObject(w,WEnt,0x5000080,0x4c01236);
+        for(auto o:{WR,WC,WUC,WEnt})w.put<uint32_t>(o+RefCount,3);
+        w.put<uint32_t>(WB+RefCount,2);w.put<uint64_t>(WE+0x10,0x1234);
+        w.put(WR+0x38,WH);w.put(WH,WE);w.put<uint64_t>(WH+8,0x80ull<<52);w.put(WE+0x20,WB);w.put(WB,Image+0x3cfbc38);w.put(WB+0x38,WEnt);
         typeObject(w,PathB,0x5000040,PatrolPathType);w.put<uint32_t>(PathB+PathNodes,1);
         for(uint32_t i=0;i<4;++i){const auto a=WA+0x400*i;w.put(WP+8*i,a);w.put(a,Image+WarriorActorVtable);w.put<uint32_t>(a+8,(1u<<13)|(64+i));w.put<uint8_t>(a+ActorLive,0);}
         w.put<uint64_t>(Routes,0);w.put<uint64_t>(Camps,0);
@@ -190,13 +193,31 @@ struct WarriorWorld {
         a.paths=[this]{order.push_back("paths");return std::vector<uint64_t>{PathB};};
         a.findActor=[this](uint32_t id){order.push_back("lookup");if(badLookup)return uint64_t(0);for(uint32_t i=0;i<4;++i){const auto actor=WA+0x400*i;if(w.get<uint32_t>(actor+8)==id&&w.get<uint8_t>(actor+ActorLive))return actor;}return uint64_t(0);};
         a.reinforceSelected=[this](uint64_t path,uint32_t count,uint64_t resource){++requests;order.push_back("request");CHECK(path==PathB&&resource==WR);
-            std::vector<uint32_t> ids;for(uint32_t i=0;i<count&&i<4;++i){auto actor=WA+0x400*i;w.put<uint8_t>(actor+ActorLive,1);ids.push_back(w.get<uint32_t>(actor+8));}
+            std::vector<uint32_t> ids;for(uint32_t i=0;i<count&&i<4;++i){auto actor=WA+0x400*i;w.put<uint8_t>(actor+ActorLive,1);ids.push_back(w.get<uint32_t>(actor+8));
+                // What the MULE actor's setup leaves (0x2aae2d0).
+                w.put(actor+ActorUnit,WU);w.put(actor+ActorStream,WR+BodyStream);w.put(actor+ActorConfig,WC);w.put<uint64_t>(actor+ActorUnitConfig,badSetup?0:WUC);w.put(actor+ActorPending,WPending);
+                w.put<uint32_t>(actor+ActorLod,0);w.put<uint64_t>(actor+ActorBody,0);w.put<uint8_t>(actor+ActorNoLod,0);w.put<uint32_t>(actor+ActorFlags,0x50);}
             w.lists(ids);w.map(ReinforceRoutes,Routes,RouteEntry,ids);return ids;};
         a.move=[this](uint64_t,const Vec3&){++moves;order.push_back("move");if(moveThrows)throw std::runtime_error("move failed");return true;};
         a.release=[this](uint32_t id){++releases;order.push_back("release");if(releaseFails)return false;for(uint32_t i=0;i<4;++i)if(w.get<uint32_t>(WA+0x400*i+8)==id)w.put<uint8_t>(WA+0x400*i+ActorLive,0);return true;};
         a.erase=[this](uint64_t map,int32_t slot){order.push_back("erase");w.put<uint32_t>(w.get<uint64_t>(map)+RouteEntry*uint64_t(slot),0);w.put<int32_t>(map+8,w.get<int32_t>(map+8)-1);};
         a.poke=[this](uint64_t at,const void* p,size_t n){order.push_back("poke");w.write(at,p,n);};return a;
     }
+    WarriorApi wapi(){WarriorApi a;
+        a.addRef=[this](uint64_t o){order.push_back("addref");w.put<uint32_t>(o+RefCount,w.get<uint32_t>(o+RefCount)+1);};
+        a.release=[this](uint64_t o){++refReleases;order.push_back("unref");w.put<uint32_t>(o+RefCount,w.get<uint32_t>(o+RefCount)-1);};
+        // The actor manager makes the unit and asks for the body stream: a new body object is linked.
+        a.list=[this](uint64_t r){++lists;order.push_back("list");CHECK(r==WR);if(listThrows)throw std::runtime_error("list failed");
+            w.put<int32_t>(M+Units,3);w.put(UnitList+16,WU);w.put<uint64_t>(WH+8,0x80ull<<52);w.put(WE+0x20,WB2);w.put(WB2,Image+0x3cfbc38);w.put(WB2+0x38,WEnt);};
+        a.unlist=[this](uint64_t r){++unlists;order.push_back("unlist");CHECK(r==WR);w.put<int32_t>(M+Units,2);};
+        a.promote=[this](uint64_t actor){++promotes;w.put<uint32_t>(actor+ActorLod,2);w.put<uint64_t>(actor+ActorBody,WBody+0x20);};return a;}
+    // The replay ends: the game takes the unit away and releases its body stream (the link stays).
+    void replayEnds(){w.put<int32_t>(M+Units,2);w.put<uint64_t>(WH+8,0);}
+    void keep(){auto s=w.sampler();warriorKeep(s,Image,cmd("warriorkeep"),state,wapi(),log());}
+    void restore(){auto s=w.sampler();warriorRestore(s,Image,state,wapi(),log());}
+    void drop(){auto s=w.sampler();warriorDrop(s,Image,state,wapi(),log());}
+    void body(){auto s=w.sampler();warriorBody(s,Image,api(),wapi(),state,log());}
+    uint32_t refs(uint64_t o){return w.get<uint32_t>(o+RefCount);}
     void spawn(Command c=cmd("warriorat 1 10 20 30")){auto s=w.sampler();warriorAt(s,Image,c,api(),state,log());}
 };
 void warriors(){
@@ -238,9 +259,73 @@ void warriors(){
     {WarriorWorld x;x.spawn();x.releaseFails=true;auto s=x.w.sampler();warriorRelease(s,Image,x.api(),x.state,log());CHECK(x.releases==1&&x.state.owned.size()==1&&listed(s,Image,(1u<<13)|64)>=0);}
     {WarriorWorld x;x.spawn();CHECK(x.state.world(0x1234,M,false)&&x.state.owned.empty());}
 }
+void warriorsKept(){
+    CHECK(cmd("warriorkeep").verb==Verb::WarriorKeep&&cmd("warriorkeep 0x20021000").address==WR&&cmd("warriorkept").verb==Verb::WarriorKept
+          &&cmd("warriorrestore").verb==Verb::WarriorRestore&&cmd("warriordrop").verb==Verb::WarriorDrop&&cmd("warriorbody").verb==Verb::WarriorBody);
+    for(const auto* bad:{"warriorkeep 1","warriorkeep 0x0","warriorkeep 0x1 2","warriorkept 1","warriorrestore 1","warriordrop 1","warriorbody 1"})CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));
+    // The gate: all need the lab, the game thread and a loaded world; keep, restore and body not in an event or riding.
+    Gate g{true,true,true,false,false,true};
+    for(const auto* v:{"warriorkeep","warriorkept","warriorrestore","warriordrop","warriorbody"}){
+        CHECK(gate(g,cmd(v)).empty());auto r=g;r.loaded=false;CHECK(!gate(r,cmd(v)).empty());r=g;r.puppetProbe=false;CHECK(!gate(r,cmd(v)).empty());r=g;r.gameThread=false;CHECK(!gate(r,cmd(v)).empty());}
+    g.inEvent=true;CHECK(!gate(g,cmd("warriorkeep")).empty()&&!gate(g,cmd("warriorrestore")).empty()&&!gate(g,cmd("warriorbody")).empty());
+    CHECK(gate(g,cmd("warriorkept")).empty()&&gate(g,cmd("warriordrop")).empty());
+    {   // Keep in the replay: one reference on each object (the variation is the config object: once), the null low-LOD data left.
+        WarriorWorld x;x.keep();CHECK(x.state.kept&&x.state.kept->resource==WR&&x.state.kept->held.size()==5&&!x.state.kept->listed);
+        CHECK(x.refs(WR)==4&&x.refs(WC)==4&&x.refs(WUC)==4&&x.refs(WEnt)==4&&x.refs(WB)==3);
+        auto s=x.w.sampler();CHECK(warriorIntact(s,Image,*x.state.kept).empty());
+        x.keep();CHECK(x.refs(WR)==4);   // kept already: no second reference
+        logged.clear();warriorKeptRead(s,Image,x.state,log());CHECK(logged.find("intact")!=std::string::npos&&logged.find("(the held object)")!=std::string::npos&&logged.find("pool 4 live 0")!=std::string::npos);
+        // A load forgets the ids, never the references.
+        x.spawn();CHECK(x.state.owned.size()==1);x.state.world(0x9999,M,true);CHECK(x.state.owned.empty()&&x.state.kept);
+        // The replay ends: unit gone, stream released; the kept objects are the same objects.
+        x.replayEnds();CHECK(warriorIntact(s,Image,*x.state.kept).empty()&&bodyStream(s,WR)==1);
+        x.spawn();CHECK(x.requests==1);   // no unit: refused before the request
+        logged.clear();warriorKeptRead(s,Image,x.state,log());CHECK(logged.find("unit not loaded")!=std::string::npos&&logged.find("linked, not loaded")!=std::string::npos);
+        // Restore in the world: listed once, the unit back, a new body object streamed; then warriorat works.
+        x.restore();CHECK(x.lists==1&&x.state.kept->listed&&x.state.kept->manager==M&&bodyStream(s,WR)==2);
+        x.restore();CHECK(x.lists==1);
+        logged.clear();warriorKeptRead(s,Image,x.state,log());CHECK(logged.find("(a new object)")!=std::string::npos&&logged.find("listed by warriorrestore")!=std::string::npos);
+        for(uint32_t i=0;i<4;++i)x.w.put<uint8_t>(WA+0x400*i+ActorLive,0);
+        x.w.lists({});x.w.put<uint64_t>(Routes,0);x.w.map(ReinforceRoutes,Routes,RouteEntry,{});
+        x.spawn();CHECK(x.requests==2&&x.state.owned.size()==1);
+        // Realization: still LOD 0 without a body while the stream is loaded: the unit update's promotion, once.
+        logged.clear();x.body();CHECK(x.promotes==1&&logged.find("before: LOD 0")!=std::string::npos&&logged.find("; promoted")!=std::string::npos);
+        x.body();CHECK(x.promotes==1);
+        // Drop: refused with an owned warrior; then the unit goes before the references.
+        x.drop();CHECK(x.state.kept&&!x.unlists&&!x.refReleases);
+        warriorRelease(s,Image,x.api(),x.state,log());CHECK(x.state.owned.empty());
+        x.w.put<uint8_t>(WA+0x400*2+ActorLive,1);x.drop();CHECK(x.state.kept&&!x.unlists&&!x.refReleases);   // a live actor of the restored unit
+        x.w.put<uint8_t>(WA+0x400*2+ActorLive,0);x.order.clear();x.drop();
+        CHECK(!x.state.kept&&x.unlists==1&&x.refReleases==5&&x.refs(WR)==3&&x.refs(WC)==3&&x.refs(WUC)==3&&x.refs(WEnt)==3&&x.refs(WB)==2);
+        CHECK(!x.order.empty()&&x.order.front()=="unlist");}
+    // Refusals of the keep: nothing referenced.
+    {WarriorWorld x;x.w.put<uint32_t>(WEnt+RefCount,0);x.keep();CHECK(!x.state.kept&&x.refs(WR)==3&&x.refs(WC)==3&&x.refs(WEnt)==0);}
+    {WarriorWorld x;x.w.put<uint64_t>(WR+0x68,0);x.keep();CHECK(!x.state.kept&&x.refs(WR)==3);}
+    {WarriorWorld x;x.w.put<uint64_t>(WH+8,0);x.keep();CHECK(!x.state.kept&&x.refs(WR)==3);}             // body data not loaded
+    {WarriorWorld x;x.replayEnds();x.keep();CHECK(!x.state.kept&&x.refs(WR)==3);}                          // no unit
+    {WarriorWorld x;x.w.put<uint8_t>(WR+0x58,3);auto s=x.w.sampler();warriorKeep(s,Image,cmd("warriorkeep 0x20021000"),x.state,x.wapi(),log());CHECK(!x.state.kept&&x.refs(WR)==3);}
+    // Same-object checks.
+    {WarriorWorld x;x.keep();auto s=x.w.sampler();x.w.put(WUC,Image+0x7777);CHECK(!warriorIntact(s,Image,*x.state.kept).empty());
+        x.replayEnds();x.restore();CHECK(!x.lists&&!x.state.kept->listed);                                   // a changed held object: not listed
+        x.drop();CHECK(!x.state.kept&&x.refReleases==4&&x.refs(WUC)==4);}                                   // and not released
+    {WarriorWorld x;x.keep();x.w.put<uint32_t>(WB+RefCount,0);x.spawn();CHECK(!x.requests);}               // warriorat on a kept resource that changed
+    {WarriorWorld x;x.keep();x.replayEnds();x.w.put<uint8_t>(RM+ResourceUuid,0xab);x.restore();CHECK(!x.lists);}   // another unit carries the UUID
+    {WarriorWorld x;x.keep();x.replayEnds();x.listThrows=true;bool threw=false;try{x.restore();}catch(...){threw=true;}CHECK(threw&&x.state.kept->listed);}
+    {WarriorWorld x;x.restore();x.drop();CHECK(!x.lists&&!x.unlists&&!x.refReleases);}                     // nothing kept
+    {WarriorWorld x;x.keep();x.restore();CHECK(!x.lists&&!x.state.kept->listed);x.drop();CHECK(!x.unlists&&x.refReleases==5);}   // the replay's own unit is never unlisted
+    {WarriorWorld x;x.keep();x.spawn();x.drop();CHECK(x.state.kept&&!x.refReleases&&x.refs(WR)==4);}        // in the replay too: an owned warrior holds the keep
+    // A new actor whose setup pointers are not the resource's is released at once.
+    {WarriorWorld x;x.badSetup=true;x.spawn();CHECK(x.requests==1&&x.releases==1&&!x.moves&&x.state.owned.empty());auto s=x.w.sampler();CHECK(listed(s,Image,(1u<<13)|64)<0);}
+    // Realization guards.
+    {WarriorWorld x;x.spawn();x.w.put<uint64_t>(WH+8,0);x.body();CHECK(!x.promotes);}                       // warriorPool refuses without body data
+    {WarriorWorld x;x.spawn();x.w.put<uint32_t>(WA+ActorFlags,0x1000);x.body();CHECK(!x.promotes);}        // the game keeps it without a LOD
+    {WarriorWorld x;x.spawn();x.w.put<uint32_t>(WA+ActorLod,2);x.w.put<uint64_t>(WA+ActorBody,WBody+0x20);x.body();CHECK(!x.promotes);}
+    {WarriorWorld x;x.spawn();x.state.owned[0].id=(1u<<13)|65;x.body();CHECK(!x.promotes);}                              // not the actor this ledger made
+    {WarriorWorld x;x.spawn();auto s=x.w.sampler();logged.clear();humanInventory(s,Image,x.api(),{},log(),&x.state.owned);CHECK(logged.find("owned yes")!=std::string::npos&&logged.find("unitConfig 0x20029000")!=std::string::npos);}
+}
 }
 int main(){
-    warriors();
+    warriors();warriorsKept();
     {   // Parsing: the verbs, their values and ranges, the stamp.
         auto c=cmd("catcherat 668.5 252 -10");CHECK(c.verb==Verb::CatcherAt&&c.hasAt&&c.at[0]==668.5&&c.at[2]==-10&&c.type==AnyType);
         c=cmd("catcherat_move 1 2 3 1");CHECK(c.verb==Verb::CatcherAtMove&&c.type==1);
