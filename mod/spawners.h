@@ -28,6 +28,16 @@
 //                                and removes it from the reinforcement lists and the id->route map as the game's expiry
 //                                does; 1 lets the game's expiry do it (their lifetime set to a tick). A new world (a
 //                                load) forgets every id: they name other actors there.
+//   humaninv                     read only: one line per loaded Higgs, Cliff or warrior unit resource, per actor of their
+//                                pools (looked up with the game's 0x22fa980: an id holds the actor's kind, not the
+//                                unit's place in the manager's array) and per mission gate (20615, 25320, replay fact,
+//                                mission scenes). Also in the private room; needs a loaded world.
+//   warriorat N X Y Z [0xR]      N of Cliff's battle warriors: the reinforcement request with the loaded Warriors_Battle
+//                                unit resource R (none given: the only one loaded) as its argument 6, its config and
+//                                variation with it; refused before the call when the resource, its unit, body data,
+//                                pool room or a patrol path is missing. Then each moved to X Y Z. Not run live.
+//   warriorrelease               the warriors warriorat made (a ledger of its own, not mulerelease's): each released
+//                                and taken off the reinforcement lists and the route map; a load forgets them.
 //   catcherkeep [type]           keeps the nearest loaded territory of the type (8: any) to the porter and its catcher unit
 //                                resource alive: one engine reference on each (+0x18, as 0x19f5e50 counts), so they outlive
 //                                their file (a BT area left behind, a replay arena ended). At most MaxKept. In a BT area for
@@ -112,6 +122,10 @@ constexpr const char* CatcherFar="catcherfar";          // boss trap anywhere, w
 constexpr const char* CatcherFarDrop="catcherfar_drop"; // its cleanup
 constexpr const char* SceneFact="scenefact";            // a mission scene's activation fact: read or set (lab)
 constexpr const char* MissionCheck="missioncheck";      // why the game would refuse to start a mission (read only)
+// Human experiments use a separate ownership ledger; they never start group sharing.
+constexpr const char* HumanInv="humaninv",*WarriorAt="warriorat",*WarriorRelease="warriorrelease";
+constexpr uint64_t MuleResourceType=0x4c0dc60,HiggsResourceType=0x4cac490,CliffResourceType=0x4cae690;
+constexpr uint64_t WarriorActorVtable=0x3db7078,HiggsUnitVtable=0x3e2b878,CliffUnitVtable=0x3e2a8b0;
 constexpr const char* MissionStart="missionstart";      // start a Boss Battle replay mission where the porter is (lab)
 
 // Build 13300582 (RVAs).
@@ -147,7 +161,7 @@ constexpr uint64_t KeepClearMs=60000;      // how long after such an end new cle
 const char* typeName(int type);    // 0 octopus, 1 quad, 2 whale, 3 titan, 4 ghost, 8 any
 
 // ---- Commands ----
-enum class Verb:uint8_t {CatcherAt,CatcherAtMove,CatcherAtEnd,MuleReinforce,MuleRelease,CatcherKeep,CatcherKept,CatcherFar,CatcherFarDrop,SceneFact,MissionCheck,MissionStart,CatcherKeepNear,ArenaKeep,ArenaDrop,ArenaRestore};
+enum class Verb:uint8_t {CatcherAt,CatcherAtMove,CatcherAtEnd,MuleReinforce,MuleRelease,CatcherKeep,CatcherKept,CatcherFar,CatcherFarDrop,SceneFact,MissionCheck,MissionStart,CatcherKeepNear,ArenaKeep,ArenaDrop,ArenaRestore,HumanInv,WarriorAt,WarriorRelease};
 struct Command {
     Verb verb=Verb::CatcherAt;
     Vec3 at{};bool hasAt=false;   // catcherat*, mulereinforce with X Y Z
@@ -183,7 +197,8 @@ std::vector<Territory> readTerritories(const discovery::Sampler&,uint64_t base,c
 struct Fight { uint64_t manager=0,picked=0; uint32_t records=0,active=0; std::vector<std::array<float,4>> cleared; std::vector<uint32_t> ids; };
 constexpr uint64_t RecordCatcher=0x20;
 Fight readFight(const discovery::Sampler&,uint64_t base);
-// The actor an id names ((unit index << 13) | index), read from the unit's pool; 0 when it is not a live actor.
+// Legacy diagnostic array-index shortcut. IDs encode kind, NOT manager-array index.
+// Never use this for human/warrior operations; use native lookup and exact pool membership.
 uint64_t actorOf(const discovery::Sampler&,uint64_t base,uint32_t id);
 std::string uuidText(const std::array<uint8_t,16>&);
 
@@ -357,7 +372,7 @@ using ReinforceFn=void(*)(uint64_t path,uint32_t count,bool flag,bool lifetime,f
 using FreeFn=void(*)(void*);
 // One request: n MULEs on `path`, no camp, no lifetime, the default unit; the ids it made (the list freed with the
 // game's own free).
-std::vector<uint32_t> request(ReinforceFn,FreeFn,uint64_t path,uint32_t n);
+std::vector<uint32_t> request(ReinforceFn,FreeFn,uint64_t path,uint32_t n,uint64_t resource=0,uint64_t config=0,uint64_t variation=0,const char* identifier="coop");
 struct Path { uint64_t address=0; uint32_t nodes=0; Vec3 first{}; };
 // The nearest path with nodes, by its first node; nothing when there is none.
 std::optional<Path> nearestPath(const discovery::Sampler&,const std::vector<uint64_t>& paths,const Vec3& to);
@@ -371,6 +386,9 @@ struct MuleApi {
     std::function<bool(uint64_t actor,const Vec3&)> move;          // the MULE actor's own teleport
     std::function<bool(uint32_t)> release;                         // 0x22fbd10(M, &id)
     std::function<void(uint64_t map,int32_t slot)> erase;          // 0x1982ef0(map, slot)
+    std::function<uint64_t(uint32_t)> findActor;                    // native 0x22fa980, never a unit-array shortcut
+    std::function<std::vector<uint64_t>(uint64_t)> objects;          // world registry by exact type descriptor RVA
+    std::function<std::vector<uint32_t>(uint64_t,uint32_t,uint64_t)> reinforceSelected;
     Poke poke;                                                     // the reinforcement lists
 };
 // mulereinforce: the ids it made (empty when refused). `porter` is where to look for a path without X Y Z.
@@ -382,6 +400,21 @@ uint32_t mapHash(uint32_t id);
 int32_t mapSlot(const discovery::Sampler&,uint64_t map,uint64_t entrySize,uint32_t id);
 // mulerelease: the ids still the game's after it (those not released).
 std::vector<uint32_t> muleRelease(const discovery::Sampler&,uint64_t base,const Command&,const MuleApi&,const std::vector<uint32_t>& ids,const Log&);
+
+// ---- Human inventory and owned warrior experiments ----
+// Reads the reflected getter (lea rax,[rip+type]; ret), without executing an untrusted virtual method.
+uint64_t reflectedType(const discovery::Sampler&,uint64_t base,uint64_t object);
+void humanInventory(const discovery::Sampler&,uint64_t base,const MuleApi&,const MissionApi&,const Log&);
+struct WarriorOwned { uint32_t id=NoActor;uint64_t actor=0,unit=0,resource=0;std::array<uint8_t,16> uuid{}; };
+struct WarriorState {
+    uint64_t porter=0,manager=0;std::vector<WarriorOwned> owned;
+    // A load invalidates identities even if the engine reuses the porter and manager addresses.
+    bool world(uint64_t porter,uint64_t manager,bool loaded);
+};
+// Preflight is repeated at the native boundary; explicit resource, config and variation are forwarded together.
+std::vector<uint32_t> requestWarriors(const discovery::Sampler&,uint64_t base,ReinforceFn,FreeFn,uint64_t path,uint32_t n,uint64_t resource);
+void warriorAt(const discovery::Sampler&,uint64_t base,const Command&,const MuleApi&,WarriorState&,const Log&);
+void warriorRelease(const discovery::Sampler&,uint64_t base,const MuleApi&,WarriorState&,const Log&);
 
 // ---- Natives (Windows; they throw when the game's code differs from the pinned image, and elsewhere) ----
 CatcherApi nativeCatcher(discovery::Sampler&);
