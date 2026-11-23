@@ -110,7 +110,8 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
     `catcherat_move X Y Z [T]`, `catcherat_end 0/1/4/101/104`, `mulereinforce N [X Y Z [K]]`, `mulerelease 0/1 [K]`,
     `catcherkeep [T]`, `catcherkept`, `catcherfar X Y Z [T [S]]`, `catcherfar_drop 0/1`, `scenefact M 0/1/2`,
     `missioncheck ID [F]`, `missionstart ID`, `catcherkeep_near`, `arenakeep`, `arenadrop`, `arenarestore`,
-    `humaninv`, `warriorat N X Y Z [0xRESOURCE]`, `warriorrelease`
+    `humaninv`, `warriorat N X Y Z [0xRESOURCE]`, `warriorrelease`, `warriorbody`, `warriorkeep [0xRESOURCE]`,
+    `warriorkept`, `warriorrestore`, `warriordrop`
   - In menu: Cargo, Vehicles, Enemies, Bosses, Structures, World, Diagnostics; excludes `give`, `delete`, `part`,
     `storybosshit`, `stream`, `gear`, `cartdel`, `loadsave`, `loadmake`, `tocart`, `perfshadow`, `perfminlod`,
     `perfpbd`, `voidout 1000+N` (research or two-step tests).
@@ -348,6 +349,11 @@ the private room. Every step is logged with `SPAWN`. Treat each as an experiment
 | `humaninv` | Logs the loaded Higgs, Cliff and warrior unit resources, their actors and the mission gates (read only; [notes](../../mod/game_offsets.md#human-inventory-and-warrior-reinforcement-commands)) | Enemies: log loaded human bosses, warriors and mission gates |
 | `warriorat N X Y Z [0xRESOURCE]` | N (1..8) of Cliff's battle warriors from the reinforcement request with the loaded warrior unit resource; refuses when none is loaded (Experimental, not run live) | Enemies: battle warriors at X Y Z |
 | `warriorrelease` | Removes the warriors `warriorat` made (its own ledger, apart from `mulerelease`) | Enemies: remove warriors made here |
+| `warriorbody` | Logs LOD, body and body stream of each warrior made here; one the game left at LOD 0 with no body while the stream is loaded gets the unit update's own promotion (Experimental, not run live) | Enemies: warriors made here: body check |
+| `warriorkeep [0xRESOURCE]` | Lab, inside the Cliff replay: references on the battle warrior unit resource, its config objects and body data so they outlive the replay ([notes](../../mod/game_offsets.md#warriors-in-the-open-world)) | Enemies: keep the battle warrior resource |
+| `warriorkept` | Logs the kept resource, every held object, its unit and body stream (read only) | Enemies: log the kept warrior resource |
+| `warriorrestore` | Lab, settled open world: makes the kept resource's unit again, which asks for its body stream; `warriorat` then works once `warriorkept` shows the body loaded (Experimental, not run live) | Enemies: make the kept warrior unit again |
+| `warriordrop` | Takes away a unit `warriorrestore` made and gives the references back; refused while warriors made here are live | Enemies: give the kept warrior resource back |
 
 Catcher types T: 0 octopus, 1 quad, 2 whale, 3 titan, 4 ghost, 8 any (the default).
 
