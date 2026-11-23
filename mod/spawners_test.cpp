@@ -79,7 +79,7 @@ struct Calls {
         a.usable=[this,&w](uint64_t t){order.push_back("usable");centreAtCheck.push_back(w.vec(t+TerritoryCentre));return usable;};
         a.request=[this,&w](const Vec3&,uint8_t){order.push_back("request");centreAtCall.push_back(w.vec(T1+TerritoryCentre));
             if(throws){throw std::runtime_error("fault");}
-            if(starts){w.put<uint64_t>(C+PickedTerritory,T1);w.put<int32_t>(C+RecordCount,1);w.put<uint8_t>(Records+RecordInactive,0);}
+            if(starts){w.put<uint64_t>(C+PickedTerritory,T1);w.put<int32_t>(C+RecordCount,1);w.put<uint8_t>(Records+RecordInactive,0);w.put<uint32_t>(Records+RecordCatcher,id&NoActor);}
             else w.put<uint64_t>(C+PickedTerritory,0);
             return id;};
         a.mark=[this](uint32_t){order.push_back("mark");};
@@ -141,9 +141,11 @@ int main(){
         c=cmd("mulereinforce 3");CHECK(c.verb==Verb::MuleReinforce&&c.count==3&&!c.hasAt);
         c=cmd("mulereinforce 2 1437 216 30");CHECK(c.hasAt&&c.at[1]==216);
         c=cmd("mulerelease");CHECK(c.verb==Verb::MuleRelease&&c.mode==0);CHECK(cmd("mulerelease 1").mode==1);
+        // A job trap's key: its MULEs and its cleanup.
+        c=cmd("mulereinforce 2 1437 216 30 7");CHECK(c.hasAt&&c.trap==7);c=cmd("mulerelease 0 7");CHECK(c.mode==0&&c.trap==7&&!cmd("mulerelease 0").trap);
         for(const char* bad:{"catcherat 1 2","catcherat 1 2 3 5","catcherat 1 2 3 7","catcherat nan 2 3","catcherat 1 2 3e9","catcherat 1 2 x",
                              "catcherat_end 2","catcherat_end 3","catcherat_end","mulereinforce 0","mulereinforce 9","mulereinforce 2 1 2",
-                             "mulerelease 2","mulerelease 0 1","catcher 1 2 3","catcherat 1 2 3 8 9"})
+                             "mulerelease 2","mulerelease 0 x","mulerelease 0 1 2","mulereinforce 2 1 2 3 16777216","catcher 1 2 3","catcherat 1 2 3 8 9"})
             CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));
         CHECK(!parse("catcherat 1 2 3 other","run42")&&!parse("catcherat 1 2 3","run42"));}
     {   // The gate: lab files, game thread, world; never in an event or on a vehicle.
@@ -152,7 +154,13 @@ int main(){
         g.gameThread=false;CHECK(!gate(g).empty());g.gameThread=true;
         g.inWorld=false;CHECK(!gate(g).empty());g.inWorld=true;
         g.inEvent=true;CHECK(gate(g).find("event")!=std::string::npos);g.inEvent=false;
-        g.riding=true;CHECK(gate(g).find("vehicle")!=std::string::npos);}
+        g.riding=true;CHECK(gate(g).find("vehicle")!=std::string::npos);
+        // A trap's cleanup runs while riding or in an event too, in any loaded world; never in a load.
+        g.inEvent=true;g.inWorld=false;g.loaded=true;
+        for(const char* clean:{"catcherat_end 101","mulerelease 0 7"})CHECK(cleanup(cmd(clean))&&gate(g,cmd(clean)).empty());
+        CHECK(!cleanup(cmd("mulereinforce 2"))&&!gate(g,cmd("mulereinforce 2")).empty()&&!gate(g,cmd("catcherat 1 2 3")).empty());
+        g.loaded=false;CHECK(gate(g,cmd("catcherat_end 101")).find("loaded")!=std::string::npos);
+        g.loaded=true;g.puppetProbe=false;CHECK(!gate(g,cmd("mulerelease")).empty());}
     {   // Reads: the units, the territories with their loaded units by resource UUID, the fight.
         World w;auto s=w.sampler();auto units=readUnits(s,Image);CHECK(units.size()==2&&units[1].vtable==MuleUnitVtable&&units[1].live==2&&units[1].isDefault);
         auto all=readTerritories(s,Image,units);CHECK(all.size()==3&&all[0].unitLoaded&&all[0].unitFree==1&&!all[1].unitLoaded&&!all[2].unitLoaded&&all[2].type==2);
@@ -177,6 +185,7 @@ int main(){
         // The game's request made nothing: no tail.
         Calls n;n.id=NoActor;r=catcherAt(s,Image,cmd("catcherat 1100 2000 50"),n.api(w),log());
         CHECK(r.id==NoActor&&std::find(n.order.begin(),n.order.end(),"mark")==n.order.end());
+        CHECK(r.refused.find("no catcher fight")!=std::string::npos);   // a trap that made no fight did not run: nothing to end
         // st2: a pick that took no territory returned id 0 and no record: no fight, no tail.
         Calls z;z.id=0;z.starts=false;r=catcherAt(s,Image,cmd("catcherat 1100 2000 50"),z.api(w),log());
         CHECK(r.id==NoActor&&std::find(z.order.begin(),z.order.end(),"mark")==z.order.end());}
@@ -200,9 +209,15 @@ int main(){
     {   // catcherat_end: 1 and 4 are the catcher command; 0 reads; a new cleared sphere is measured to the last point.
         World w;auto s=w.sampler();Calls k;auto api=k.api(w);
         api.command=[&](uint8_t m){k.commands.push_back(m);w.put<int32_t>(C+ClearedCount,2);w.put<float>(Spheres+16,7000);w.put<float>(Spheres+20,-400);w.put<float>(Spheres+28,280);};
-        CatcherResult last;last.moved=true;last.original={1000,2000,50};const Vec3 at{7000,-400,12};logged.clear();
-        catcherEnd(s,Image,cmd("catcherat_end 0"),api,&last,&at,log());CHECK(k.commands.empty());
-        catcherEnd(s,Image,cmd("catcherat_end 1"),api,&last,&at,log());CHECK((k.commands==std::vector<int>{1})&&logged.find("new cleared sphere at 7000.0,-400.0 r 0.0, 280.0 s left")!=std::string::npos&&logged.find(", 0 m from the last catcherat point")!=std::string::npos);}
+        CatcherResult last;last.moved=true;last.original={1000,2000,50};last.id=0x2005;const Vec3 at{7000,-400,12};logged.clear();
+        CHECK(!catcherEnd(s,Image,cmd("catcherat_end 0"),api,&last,&at,log())&&k.commands.empty());
+        // Only the fight made here: none running, a fight of the game's own, or no fight made here: no command.
+        CHECK(!catcherEnd(s,Image,cmd("catcherat_end 101"),api,&last,&at,log())&&k.commands.empty());
+        w.put<int32_t>(C+RecordCount,1);w.put<uint8_t>(Records+RecordInactive,0);w.put<uint32_t>(Records+RecordCatcher,0x2009);
+        CHECK(!catcherEnd(s,Image,cmd("catcherat_end 101"),api,&last,&at,log())&&k.commands.empty()&&logged.find("not running")!=std::string::npos);
+        CHECK(!catcherEnd(s,Image,cmd("catcherat_end 1"),api,nullptr,&at,log())&&k.commands.empty());
+        w.put<uint32_t>(Records+RecordCatcher,0x2005);
+        CHECK(catcherEnd(s,Image,cmd("catcherat_end 1"),api,&last,&at,log()));CHECK((k.commands==std::vector<int>{1})&&logged.find("new cleared sphere at 7000.0,-400.0 r 0.0, 280.0 s left")!=std::string::npos&&logged.find(", 0 m from the last catcherat point")!=std::string::npos);}
     {   // catcherat_end 101/104: the spheres an end adds are taken out; one that was there stays though its timer ran on.
         for(const char* ok:{"catcherat_end 101","catcherat_end 104"})CHECK(cmd(ok).mode>100);
         for(const char* bad:{"catcherat_end 100","catcherat_end 102","catcherat_end 5"})CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));
@@ -217,6 +232,23 @@ int main(){
         CHECK(removeNewSpheres(s,Image,before,poke)==2);
         auto now=clearedSpheres(s,Image);CHECK(now.size()==1&&now[0][0]==717.3f&&now[0][3]==205.f);
         pokes=0;CHECK(removeNewSpheres(s,Image,before,poke)==0&&!pokes);}   // nothing new: nothing written
+    {   // The keep-clear window: written only in the world, waits out an event, ends for good at a load, a Game Over,
+        // another porter or catcher manager, or after KeepClearMs.
+        using S=KeepClear::Step;KeepClear::Look in;in.loaded=in.inWorld=true;in.porter=0x500;in.manager=C;
+        KeepClear k;CHECK(k.step(in,0)==S::Off);
+        k.arm({},in,1000);CHECK(k.on()&&k.step(in,2000)==S::Write);
+        auto event=in;event.inWorld=false;CHECK(k.step(event,3000)==S::Wait&&k.on());
+        auto load=in;load.loaded=load.inWorld=false;CHECK(k.step(load,4000)==S::Ended&&!k.on()&&k.step(in,5000)==S::Off);
+        k.arm({},in,1000);auto other=in;other.porter=0x600;CHECK(k.step(other,2000)==S::Ended&&k.step(in,2100)==S::Off);
+        k.arm({},in,1000);other=in;other.manager=C+8;CHECK(k.step(other,2000)==S::Ended);
+        k.arm({},in,1000);CHECK(k.step(in,1000+KeepClearMs-1)==S::Write&&k.step(in,1000+KeepClearMs)==S::Ended);}
+    {   // What the lines made, by trap: a trap's cleanup releases its own MULEs only; a load forgets every id and the fight.
+        Made m;CHECK(!m.world(0x500));
+        m.addMules(7,{1,2});m.addMules(9,{3});m.addMules(0,{4});CHECK(m.muleCount()==4);
+        CHECK((m.takeMules(7)==std::vector<uint32_t>{1,2})&&m.muleCount()==2&&m.takeMules(7).empty());
+        m.fight=CatcherResult{};m.point=Vec3{1,2,3};KeepClear::Look l;l.loaded=true;l.porter=0x500;m.keep.arm({},l,0);
+        CHECK(!m.world(0x500)&&m.muleCount()==2&&m.fight);
+        CHECK(m.world(0x700)&&!m.muleCount()&&!m.fight&&!m.point&&!m.keep.on()&&m.takeMules(9).empty());}
     {   // The reinforcement request always hands the game a real id list, no camp, a name; the list is freed by the game's free.
         seen=Seen{};auto ids=request(fakeReinforce,fakeFree,PathB,3);
         CHECK(seen.calls==1&&!seen.nullList&&!seen.camp&&seen.named&&ids.size()==3&&ids[0]==((1u<<13)|10)&&seen.freed==1);}
@@ -345,6 +377,12 @@ int main(){
         const uint64_t H=Heap+0x1c000,Entry=Heap+0x1c400,Body=Heap+0x1c800;
         w.put<uint64_t>(R1+0x38,H);w.put<uint64_t>(H,Entry);w.put<uint64_t>(H+8,uint64_t(0xf9)<<52);w.put<uint64_t>(Entry+0x20,Body);
         Calls k2;r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12 3"),k2.api(w),farApi,st,log());CHECK(r.refused.empty()&&k2.centreAtCall.size()==1);}
+    {   // The game unlisted the borrowed territory itself: the drop does not unlist it a second time.
+        World w;objects(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto farApi=f.api(w,o);FarState st;
+        catcherKeep(s,Image,cmd("catcherkeep"),Vec3{1100,2000,50},st,farApi,log());unload(w);
+        Calls k;auto r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12 8 1"),k.api(w),farApi,st,log());CHECK(r.refused.empty()&&st.borrowed.listedHere);
+        w.put<int32_t>(C+TerritoryCount,w.get<int32_t>(C+TerritoryCount)-1);CHECK(!listings(s,Image,T1));
+        w.put<uint8_t>(Records+RecordInactive,1);CHECK(catcherFarDrop(s,Image,cmd("catcherfar_drop"),farApi,st,log())&&!f.unlists&&!st.borrowed.active);}
     {   // Still listed (its BT area loaded): borrowed without listing, and the drop does not unlist what the game listed.
         World w;objects(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto farApi=f.api(w,o);FarState st;
         catcherKeep(s,Image,cmd("catcherkeep"),Vec3{1100,2000,50},st,farApi,log());
@@ -432,6 +470,12 @@ int main(){
         arenaRestore(s,Image,st,api,log());
         CHECK(listings(s,Image,T1)==1&&f.lists==1&&w.get<uint64_t>(T1+TerritoryScene)==Scene&&st.restored.size()==1&&st.restored[0].sceneSet);
         arenaRestore(s,Image,st,api,log());CHECK(f.lists==1);   // listed already: nothing
+        // Giving the kept references back while the restored territory is listed: refused (it would stay listed, freed).
+        CHECK(!catcherFarDrop(s,Image,cmd("catcherfar_drop 1"),api,st,log())&&st.kept.size()==1&&w.get<uint32_t>(T1+RefCount)==2&&listings(s,Image,T1)==1);
+        // A restored territory that is no longer the kept object: arenadrop neither unlists it nor writes its record.
+        {FarState gone=st;World y;objects(y);auto t=y.sampler();std::vector<std::string> q;FarCalls g;auto a2=g.api(y,q);
+         y.put<uint64_t>(T1+TerritoryScene,Scene);y.put<uint64_t>(T1,0xdeadbeef);gone.arena.clear();
+         arenaDrop(t,Image,gone,a2,log());CHECK(!g.unlists&&y.get<uint64_t>(T1+TerritoryScene)==Scene&&gone.restored.empty());}
         // Without a held scene: left alone.
         {FarState bare=st;bare.restored.clear();bare.arena.erase(std::remove_if(bare.arena.begin(),bare.arena.end(),[&](const ArenaHold& h){return h.object==Scene;}),bare.arena.end());CHECK(!bare.arena.empty());World y;objects(y);auto t=y.sampler();std::vector<std::string> q;FarCalls g;auto a2=g.api(y,q);
          unload(y);bare.kept[0].scene=Scene;arenaRestore(t,Image,bare,a2,log());CHECK(!g.lists&&bare.restored.empty());}

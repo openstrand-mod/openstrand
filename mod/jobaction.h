@@ -14,12 +14,13 @@ namespace mod::jobaction {
 constexpr uint64_t KindEveryMs=5000;   // at most one action of a kind every 5 s in one game
 struct Line { std::string file,text; };   // the command file and "VERB ARGS" (the stamp is the poster's)
 // The line for an action; nullopt for the kinds the runner shows itself (message, marker, succeed, fail, stage) and
-// for numbers out of bounds. step: the arena's second line (the replay code) when 1.
-std::optional<Line> line(const jobs::Action&,unsigned step=0);
+// for numbers out of bounds. step: the arena's second line (the replay code) when 1. trap: a MULE trap's key (1..
+// 0xffffff, spawners.h MaxTrapKey), the last number of its line, under which the handler keeps the MULEs it made.
+std::optional<Line> line(const jobs::Action&,unsigned step=0,uint32_t trap=0);
 // A trap's cleanup, posted when the stage it fired in ends or the run ends (finished, failed, abandoned): a boss trap's
 // catcher fight ended with its new cleared spheres taken out (catcherat_end 101: the save keeps none), a MULE trap's
-// MULEs released (mulerelease 0). nullopt for every other kind.
-std::optional<Line> cleanup(jobs::ActionKind);
+// MULEs released (mulerelease 0 KEY: that trap's only). nullopt for every other kind.
+std::optional<Line> cleanup(jobs::ActionKind,uint32_t trap=0);
 // Positions in a spawner's line: the game's axes (x, y on the ground, z up), metres, from the job's presence axes.
 std::string gamePlace(const jobs::Point&);
 jobs::Tier tierOf(jobs::ActionKind);

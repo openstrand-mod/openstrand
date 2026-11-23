@@ -107,7 +107,7 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
     `replay N`, `replaylog 0/1`, `privateroom 1/2` (0, the direct exit, is refused: it crashed the game twice),
     `replaycode CODE(+256)`, `bosslife 0/1`, `reptrace 0/1`, `perfrate`, `perfshadow`, `perfhide`, `perffar`,
     `perfminlod`, `perfpbd`, `tocart`; the open-world spawners ([below](#open-world-spawners)): `catcherat X Y Z [T]`,
-    `catcherat_move X Y Z [T]`, `catcherat_end 0/1/4/101/104`, `mulereinforce N [X Y Z]`, `mulerelease 0/1`,
+    `catcherat_move X Y Z [T]`, `catcherat_end 0/1/4/101/104`, `mulereinforce N [X Y Z [K]]`, `mulerelease 0/1 [K]`,
     `catcherkeep [T]`, `catcherkept`, `catcherfar X Y Z [T [S]]`, `catcherfar_drop 0/1`, `scenefact M 0/1/2`,
     `missioncheck ID [F]`, `missionstart ID`, `catcherkeep_near`, `arenakeep`, `arenadrop`, `arenarestore`
   - In menu: Cargo, Vehicles, Enemies, Bosses, Structures, World, Diagnostics; excludes `give`, `delete`, `part`,
@@ -340,7 +340,7 @@ the private room. Every step is logged with `SPAWN`. Treat each as an experiment
 | `missioncheck ID [F]` | The game's mission start check for ID, each condition apart (read only) | none |
 | `missionstart ID` | Starts a Boss Battle replay mission where the porter is | none |
 | `mulereinforce N [X Y Z]` | N (1..8) new MULEs from the game's reinforcement request | Enemies: N new MULEs; N new MULEs M m east of me |
-| `mulerelease 0/1` | Removes the MULEs made here | Enemies: remove; let the game expire them |
+| `mulerelease 0/1 [K]` | Removes the MULEs made here (under trap key K; none: the menu's own) | Enemies: remove; let the game expire them |
 
 Catcher types T: 0 octopus, 1 quad, 2 whale, 3 titan, 4 ghost, 8 any (the default).
 
@@ -355,10 +355,18 @@ the territory's point range, no crater, the place streamed. So `catcherat_move` 
 points; a point the check refuses is refused before the request, with the range logged per territory.
 
 `catcherat_end` runs catcher command 1 (send it back, the area cleared) or 4 (force off, untested), with the fight
-records and cleared spheres logged before and after (a new sphere's distance to the last point and to the moved
-territory's own centre); 0 only reads. 101 and 104 do the same, then for 60 s take every cleared sphere that was not
-there before out of the catcher manager's list again, so a trap leaves none to be saved. A cleared sphere is {x, y,
-radius, seconds left}: the territory's centre, its encounter radius and a 300 s countdown. `catcherend R` (an end
+records (each active one's catcher id) and cleared spheres logged before and after (a new sphere's distance to the last
+point and to the moved territory's own centre); 0 only reads. The command goes only to the fight the last `catcherat`
+or `catcherfar` started: an active fight record must carry its catcher (record `+0x20`, inferred to be the catcher's
+actor id; not yet read live), else it is refused and the game's own fights are left alone. A `catcherat` whose request
+made no fight is refused, so a job's trap has nothing to end. 101 and 104 do the same, then for 60 s take every cleared
+sphere that was not there before out of the catcher manager's list again while the porter stays in the world, so a trap
+leaves none to be saved; nothing is written during a game event or a cutscene, and a load, a Game Over or another
+world (porter or catcher manager) ends it, so a save's own spheres are never taken. A cleared sphere is {x, y,
+radius, seconds left}: the territory's centre, its encounter radius and a 300 s countdown.
+
+A trap's cleanup lines (`catcherat_end`, `mulerelease`) run while riding and in a game event too; during a load, a
+Game Over or a cutscene they wait and run once the world is back (at most 120 s). `catcherend R` (an end
 message with reason hash R to every catcher) is an older, different research command.
 
 ### catcherfar
@@ -382,15 +390,18 @@ whale or titan territory away from its arena is refused even then: in a live run
 in the titan's damage component and the whale's strand-object controller, whose data went with the arena's file. A
 whale or titan also needs its body data loaded (`arenarestore` re-streams it) unless S is 2; S 2 tries anyway (lab).
 `catcherfar_drop`, after the fight (`catcherat_end 1` or `101`, then no active record; refused while one runs), puts
-the borrowed territory back at its own centre and, when `catcherfar` listed it, unlists it the game's way (which takes
-its catcher unit away too); 1 also gives the kept references back.
+the borrowed territory back at its own centre and, when `catcherfar` listed it and the catcher manager still lists it,
+unlists it the game's way (which takes its catcher unit away too); 1 also gives the kept references back, and is
+refused while `arenarestore` has a territory listed (`arenadrop` first: the reference is what keeps a listed territory
+alive).
 
 `arenakeep` takes one reference on each kept territory's arena scene (`T+0x1e0`), the scene's object collection
 (`+0x80`) and its unit's body data (`R+0x38`), logged with counts; a whale or titan arena is refused unless
 `arenakeep 1` (in a live run, holding the titan's arena crashed the game at the Game Over and load transition); `catcherkept` reads them; `arenadrop` gives them
 back. `arenarestore` lists each kept territory whose arena scene `arenakeep` holds and which nobody lists, with its
 scene record set to the held scene (no stand-in), the game's way (its catcher unit made, which asks for the unit's body
-data again); listed, unit and body link logged. `arenadrop` unlists it first. In a live run the held scene, collection
+data again); listed, unit and body link logged. `arenadrop` unlists it first, and leaves a territory that is no longer
+the kept object alone (nothing written to it). In a live run the held scene, collection
 and body object outlived the titan's replay; its body link did not, and `arenarestore` re-streamed it in the room.
 
 ### Missions and scene facts
@@ -409,16 +420,19 @@ reset and the note to the nearest facility are not done; the end is the replay's
 
 `mulereinforce` asks the game's reinforcement request on the nearest loaded patrol path, no camp, for at most what the
 default MULE unit still takes; with X Y Z each MULE is moved there (a ring of 2.5 m) with the MULE actor's own
-teleport. The ids are logged and kept. `mulerelease 0` releases each and removes it from the reinforcement lists and
+teleport. The ids are logged and kept under the line's trap key K (none: 0, the menu's own); a load forgets them all,
+since the ids name other actors in the next world. `mulerelease 0 [K]` releases the MULEs of that key only, each, and
+removes it from the reinforcement lists and
 the id-to-route map as the game's own expiry does (one that belongs to a camp is left); 1 sets their lifetime to a tick
 so the game's expiry removes them, which it counts only while the MULE's actor `+0x11c` is 3..5 or bit 6 of `+0x120` is
-clear (a live run: held, still listed 15 s later with the porter knocked out beside it). A job's cleanup uses 0.
+clear (a live run: held, still listed 15 s later with the porter knocked out beside it). A job's cleanup uses 0 with
+its trap's key.
 
 ### Jobs
 
 The job runner's actions ([jobs.md](features/jobs.md#in-the-mod)) route to these commands: a boss trap with boss
-`catcher` -> `catcherat X Y Z TYPE`, cleanup `catcherat_end 101`; a MULE trap -> `mulereinforce N X Y Z`, cleanup
-`mulerelease 0` (`spawners::CatcherAt`, `CatcherAtEnd`, `MuleReinforce`, `MuleRelease`). Not wired into the runner yet:
+`catcher` -> `catcherat X Y Z TYPE`, cleanup `catcherat_end 101`; a MULE trap -> `mulereinforce N X Y Z K`, cleanup
+`mulerelease 0 K` (K: the trap's key; `spawners::CatcherAt`, `CatcherAtEnd`, `MuleReinforce`, `MuleRelease`). Not wired into the runner yet:
 a boss trap anywhere through a territory kept beforehand, `catcherfar X Y Z T`, cleanup `catcherat_end 101` and, once
 the fight is over, `catcherfar_drop` (`spawners::CatcherKeep`, `CatcherFar`, `CatcherFarDrop`). Higgs and Cliff have no
 open-world spawner.

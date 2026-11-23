@@ -12,16 +12,22 @@
 //                                (BT-area world data) within the territory's point range. Refused otherwise (live st2:
 //                                350 m outside the BT area by 668,252 the game picked nothing).
 //   catcherat_end 1|4|0|101|104  the catcher command 1 (send it back: cleared sphere) or 4 (force off, untested); 0
-//                                reads only. Logs the fight records and cleared spheres before and after. 101 / 104: the
-//                                same, then for KeepClearMs every cleared sphere that was not there before is taken out
-//                                of the list again (a trap must not leave one in the save; live st1: command 1 wrote one
-//                                at the territory's centre a few seconds after the call).
-//   mulereinforce N [X Y Z]      N new MULEs from the game's reinforcement request 0x2b2dce0 on the nearest loaded
+//                                reads only. Logs the fight records and cleared spheres before and after. The command is
+//                                sent only while an active fight record carries the catcher the last catcherat or
+//                                catcherfar made (record +0x20, the catcher's actor id: inferred, not read live), so it
+//                                never ends a fight the game started. 101 / 104: the same, then for KeepClearMs every
+//                                cleared sphere that was not there before is taken out of the list again while the porter
+//                                stays in the world (a trap must not leave one in the save; live st1: command 1 wrote one
+//                                at the territory's centre a few seconds after the call); a load, a Game Over or another
+//                                world ends that at once (KeepClear).
+//   mulereinforce N [X Y Z [K]]  N new MULEs from the game's reinforcement request 0x2b2dce0 on the nearest loaded
 //                                patrol path, no camp, with a valid id list (the game writes to it unchecked); then,
-//                                with X Y Z, each moved there with the MULE actor's own teleport.
-//   mulerelease [0|1]            the MULEs made here: 0 releases each (0x22fbd10) and removes it from the reinforcement
-//                                lists and the id->route map as the game's expiry does; 1 lets the game's expiry do it
-//                                (their lifetime set to a tick).
+//                                with X Y Z, each moved there with the MULE actor's own teleport. K: the job trap's key
+//                                (1..MaxTrapKey; 0 or none: the lab's own), under which the ids are kept.
+//   mulerelease [0|1 [K]]        the MULEs made here under key K (0 or none: the lab's own): 0 releases each (0x22fbd10)
+//                                and removes it from the reinforcement lists and the id->route map as the game's expiry
+//                                does; 1 lets the game's expiry do it (their lifetime set to a tick). A new world (a
+//                                load) forgets every id: they name other actors there.
 //   catcherkeep [type]           keeps the nearest loaded territory of the type (8: any) to the porter and its catcher unit
 //                                resource alive: one engine reference on each (+0x18, as 0x19f5e50 counts), so they outlive
 //                                their file (a BT area left behind, a replay arena ended). At most MaxKept. In a BT area for
@@ -40,8 +46,10 @@
 //                                A whale or titan territory there is refused unless S is 2 (live sf4: the fight began,
 //                                then the game crashed in their own components, whose data went with the arena's file).
 //   catcherfar_drop [0|1]        after the fight (catcherat_end 1 or 101, then no active record): the territory back to its
-//                                own centre and, when catcherfar listed it, unlisted the game's way (0x2a270c0, which also
-//                                takes its catcher unit away); 1 also gives the kept references back.
+//                                own centre and, when catcherfar listed it and the catcher manager still lists it,
+//                                unlisted the game's way (0x2a270c0, which also takes its catcher unit away); 1 also gives
+//                                the kept references back, refused while arenarestore has a territory listed (arenadrop
+//                                first: the reference is all that keeps a listed territory alive).
 //   scenefact M 0|1|2            the activation fact (M+0x30, a BooleanFact) of the mission scene resource M (a
 //                                DSMissionSceneResource; kit bossdata_read.py --missions lists them): 2 reads it, 0/1 set it
 //                                with the game's FactDatabase SetBooleanFact in the current fact context, then read it back.
@@ -65,7 +73,8 @@
 //                                collection and its unit's body data, logged with counts; arenadrop gives them back.
 //                                catcherkept reads them (still the same objects? the body link loaded?).
 //   arenarestore                 lab: a kept territory with its held arena scene listed again (scene record = the held
-//                                scene, no stand-in), its unit made; arenadrop unlists it and gives everything back.
+//                                scene, no stand-in), its unit made; arenadrop unlists it and gives everything back (a
+//                                territory that is no longer the kept object is left alone: nothing written to it).
 // Job actions (docs/reference/features/jobs.md) route to these: boss_trap with boss catcher -> catcherat (catcherat_move when the
 // place is in no loaded territory), its cleanup -> catcherat_end 1; spawn_mules / a MULE trap -> mulereinforce N X Y Z,
 // cleanup -> mulerelease. As built (jobaction.h): a catcher boss trap -> catcherat only (the refusal is the trap's
@@ -76,6 +85,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -143,16 +153,23 @@ struct Command {
     uint32_t count=0;              // mulereinforce N
     uint32_t mode=0;               // catcherat_end 0|1|4|101|104, mulerelease 0|1, catcherfar_drop 0|1, catcherfar's S 0|1|2, scenefact 0|1|2
     uint64_t address=0;            // scenefact: the DSMissionSceneResource; missioncheck: the mission id
+    uint32_t trap=0;               // mulereinforce / mulerelease K: the job trap's key (0: the lab's own)
 };
+constexpr uint32_t MaxTrapKey=0xffffff;
+// The cleanup lines of a trap (catcherat_end, mulerelease): they run whenever the porter is in a loaded world, also while
+// riding or in a game event, so a trap never stays behind because of when its stage ended.
+bool cleanup(const Command&);
 // "VERB ARGS.. STAMP" as the lab command files carry it; nothing when the verb is not one of these or a value is out
 // of range (N 1..MaxMules, type 0..4 or 8, catcherat_end 0|1|4, mulerelease 0|1, catcherfar_drop 0|1, coordinates finite and within
 // MaxCoordinate). The values are refused here, before anything reads the game.
 std::optional<Command> parse(const std::string& text,const std::string& stamp);
 
 // When the commands may run: the lab's command files (puppet_probe), on the game thread, in the world, not in a game
-// event, not riding a vehicle. Empty when they may.
-struct Gate { bool puppetProbe=false,gameThread=false,inWorld=false,inEvent=false,riding=false; };
+// event, not riding a vehicle. Empty when they may. A cleanup line (cleanup()) needs only the first two and a loaded
+// world (`loaded`: the porter readable, no load, Game Over or cutscene); the caller tries it again until it runs.
+struct Gate { bool puppetProbe=false,gameThread=false,inWorld=false,inEvent=false,riding=false,loaded=false; };
 std::string gate(const Gate&);
+std::string gate(const Gate&,const Command&);
 
 // ---- Reads (the sampler's guarded reads) ----
 struct Unit { uint64_t address=0,vtable=0,resource=0;   // vtable: its RVA
@@ -160,7 +177,9 @@ struct Unit { uint64_t address=0,vtable=0,resource=0;   // vtable: its RVA
 std::vector<Unit> readUnits(const discovery::Sampler&,uint64_t base);
 struct Territory { uint64_t address=0,resource=0; std::array<uint8_t,16> uuid{}; Vec3 centre{}; float radius=0,pointRange=0; int type=-1; bool unitLoaded=false; uint32_t unitFree=0; };
 std::vector<Territory> readTerritories(const discovery::Sampler&,uint64_t base,const std::vector<Unit>&);
-struct Fight { uint64_t manager=0,picked=0; uint32_t records=0,active=0; std::vector<std::array<float,4>> cleared; };
+// ids: the catcher identifier (+0x20, the catcher's actor id) of each active record.
+struct Fight { uint64_t manager=0,picked=0; uint32_t records=0,active=0; std::vector<std::array<float,4>> cleared; std::vector<uint32_t> ids; };
+constexpr uint64_t RecordCatcher=0x20;
 Fight readFight(const discovery::Sampler&,uint64_t base);
 // The actor an id names ((unit index << 13) | index), read from the unit's pool; 0 when it is not a live actor.
 uint64_t actorOf(const discovery::Sampler&,uint64_t base,uint32_t id);
@@ -183,7 +202,7 @@ struct CatcherApi {
     Poke poke;                                              // the territory centre, moved and put back
 };
 struct CatcherResult {
-    std::string refused;              // empty when the request was made
+    std::string refused;              // empty when a fight started
     uint32_t id=NoActor;
     uint64_t territory=0,picked=0;    // the territory chosen here / the one the game's request picked (C+0x328)
     bool moved=false,restored=false;
@@ -191,9 +210,10 @@ struct CatcherResult {
 };
 // catcherat and catcherat_move. Every step is logged.
 CatcherResult catcherAt(const discovery::Sampler&,uint64_t base,const Command&,const CatcherApi&,const Log&);
-// catcherat_end: the command (1, 4; 0 none) between two reads of the fight; `last` = the last catcherat's point and
-// the moved territory's own centre, for the distance of a new cleared sphere to each.
-void catcherEnd(const discovery::Sampler&,uint64_t base,const Command&,const CatcherApi&,const CatcherResult* last,const Vec3* lastAt,const Log&);
+// catcherat_end: the command (1, 4; 0 none) between two reads of the fight; `last` = the last catcherat's (or
+// catcherfar's) fight, its point and the moved territory's own centre, for the distance of a new cleared sphere to each.
+// The command goes only to that fight: refused when no active record carries its catcher. True when it was sent.
+bool catcherEnd(const discovery::Sampler&,uint64_t base,const Command&,const CatcherApi&,const CatcherResult* last,const Vec3* lastAt,const Log&);
 
 // A cleared sphere is 4 floats {x, y, radius, seconds left}: the fight record's territory centre, the territory's
 // encounter radius and 300 s counting down (0x2a1c526; live st1: 717.3, 252.4, 230, 286 -> 52). The spheres whose place
@@ -202,6 +222,36 @@ void catcherEnd(const discovery::Sampler&,uint64_t base,const Command&,const Cat
 using Sphere=std::array<float,4>;
 std::vector<Sphere> clearedSpheres(const discovery::Sampler&,uint64_t base);
 size_t removeNewSpheres(const discovery::Sampler&,uint64_t base,const std::vector<Sphere>& before,const Poke&);
+// The window of catcherat_end 101/104. Each tick: Write (take out the new spheres now) while the porter is in the world
+// with the same porter and catcher manager as at the end; Wait in a game event or a cutscene (`inWorld` false); Ended for
+// good at a load or a Game Over (`loaded` false), another porter or catcher manager (another world: the spheres there are
+// the save's), or KeepClearMs.
+class KeepClear {
+public:
+    enum class Step : uint8_t { Off, Wait, Write, Ended };
+    struct Look { bool loaded=false,inWorld=false;uint64_t porter=0,manager=0; };
+    void arm(std::vector<Sphere> before,const Look& at,uint64_t now){before_=std::move(before);porter_=at.porter;manager_=at.manager;until_=now+KeepClearMs;taken=0;}
+    Step step(const Look&,uint64_t now);
+    void stop(){until_=0;}
+    bool on() const {return until_!=0;}
+    const std::vector<Sphere>& before() const {return before_;}
+    size_t taken=0;
+private:
+    std::vector<Sphere> before_;uint64_t porter_=0,manager_=0,until_=0;
+};
+// What the spawner lines made in this world, for their cleanup (mod.cpp keeps one): the MULEs by trap key, the last
+// catcher fight catcherat or catcherfar started (catcherat_end sends its command only to that one), the keep-clear window.
+// world(porter) forgets all of it when the porter entity changes (a load): the ids and the fight were the old world's.
+struct Made {
+    std::map<uint32_t,std::vector<uint32_t>> mules;
+    std::optional<CatcherResult> fight;std::optional<Vec3> point;
+    KeepClear keep;
+    uint64_t porter=0;
+    bool world(uint64_t porter);                         // true when it forgot
+    void addMules(uint32_t key,const std::vector<uint32_t>& ids);
+    std::vector<uint32_t> takeMules(uint32_t key);       // the ids of that key only; the caller gives back those still the game's
+    size_t muleCount() const;
+};
 
 // ---- Far fights: a kept territory anywhere (catcherkeep, catcherkept, catcherfar, catcherfar_drop) ----
 // Build 13300582 (RVAs). The territory check 0x2a15c00 and the request's spawn step (0x2a01b00, and the catcher actor's

@@ -7,9 +7,9 @@ const std::string Cargo="puppet.cargo";
 std::string decimal(double v){char b[32];std::snprintf(b,sizeof b,"%.2f",v);std::string s=b;while(s.back()=='0')s.pop_back();if(s.back()=='.')s.pop_back();return s=="-0"?"0":s;}
 }
 std::string gamePlace(const jobs::Point& p){return decimal(p.x)+" "+decimal(p.z)+" "+decimal(p.y);}
-std::optional<Line> cleanup(jobs::ActionKind k){
+std::optional<Line> cleanup(jobs::ActionKind k,uint32_t trap){
     if(k==jobs::ActionKind::BossTrap)return Line{Cargo,"catcherat_end 101"};
-    if(k==jobs::ActionKind::MuleTrap)return Line{Cargo,"mulerelease 0"};
+    if(k==jobs::ActionKind::MuleTrap)return Line{Cargo,"mulerelease 0"+(trap?" "+std::to_string(trap):std::string())};
     return std::nullopt;}
 jobs::Tier tierOf(jobs::ActionKind k){
     using K=jobs::ActionKind;using T=jobs::Tier;
@@ -19,7 +19,7 @@ jobs::Tier tierOf(jobs::ActionKind k){
     case K::BossTrap:case K::Arena:case K::Catcher:return T::Boss;
     default:return T::Message;}
 }
-std::optional<Line> line(const jobs::Action& a,unsigned step){
+std::optional<Line> line(const jobs::Action& a,unsigned step,uint32_t trap){
     using K=jobs::ActionKind;
     switch(a.kind){
     case K::Rain:if(a.seconds<jobs::RainMin||a.seconds>jobs::RainMax)return std::nullopt;return Line{Cargo,"rain "+std::to_string(a.seconds)};
@@ -32,7 +32,8 @@ std::optional<Line> line(const jobs::Action& a,unsigned step){
     case K::BossTrap:{   // a catcher at the place (spawners.h catcherat X Y Z TYPE); no spawner for the other bosses
         auto type=jobs::catcherType(a.boss);if(!type)return std::nullopt;
         return Line{Cargo,"catcherat "+gamePlace(a.at)+" "+std::to_string(*type)};}
-    case K::MuleTrap:if(a.count<1||a.count>jobs::MuleTrapMax)return std::nullopt;return Line{Cargo,"mulereinforce "+std::to_string(a.count)+" "+gamePlace(a.at)};
+    case K::MuleTrap:if(a.count<1||a.count>jobs::MuleTrapMax)return std::nullopt;
+        return Line{Cargo,"mulereinforce "+std::to_string(a.count)+" "+gamePlace(a.at)+(trap?" "+std::to_string(trap&0xffffff):std::string())};
 #ifdef MUTANT_JOB_RAW_COMMAND
     case K::Message:return Line{Cargo,a.text};   // the mutant: a job's text reaches the command path as it is
 #endif
