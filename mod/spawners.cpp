@@ -603,6 +603,16 @@ bool arenaDataOnly(const discovery::Sampler& s,uint64_t base,const Kept& k,const
     for(auto x:{scene,collection,body})if(!refs(s,x)||!rvaOf(s,base,x)||rvaOf(s,base,x)>0x10000000)return false;
     return true;
 }
+// A boss's body data as the game needs it: the link loaded and what it names a GameActorSpecificData with a reference
+// (a handle read after a load is only as good as the object behind it).
+bool bodyLoaded(const discovery::Sampler& s,uint64_t base,uint64_t resource){
+    const uint64_t body=bodyData(s,resource);
+#ifdef MUTANT_SPAWNERS_FAR_BODY_OBJECT
+    (void)base;return body!=0;
+#else
+    return body&&rvaOf(s,base,body)==BodyDataVtable&&refs(s,body);
+#endif
+}
 // The arena hold of an object, while it is still that object with a reference.
 bool heldNow(const discovery::Sampler& s,uint64_t base,const FarState& state,uint64_t object){
     if(!object)return false;
@@ -758,6 +768,35 @@ void arenaKeep(const discovery::Sampler& s,uint64_t base,const Command& c,FarSta
     log("SPAWN arenakeep ready: actor release verified where required, arena data held; replay may end\n");
 }
 
+// Another object of the catcher manager's list with the kept territory's UUID: this world loaded that arena itself.
+uint64_t listedTwin(const discovery::Sampler& s,uint64_t base,const Kept& k){
+    const uint64_t C=get<uint64_t>(s,base+CatcherManagerSlot);if(!C)return 0;
+    const int32_t n=get<int32_t>(s,C+TerritoryCount);const uint64_t array=get<uint64_t>(s,C+TerritoryArray);
+    for(int32_t i=0;i<n&&i<int32_t(MaxTerritories)&&array;++i){
+        const uint64_t t=get<uint64_t>(s,array+8*uint64_t(i));
+        if(t&&t!=k.territory&&uuidAt(s,t+TerritoryUuid)==k.uuid)return t;}
+    return 0;
+}
+bool farWorld(const discovery::Sampler& s,uint64_t base,FarState& state,bool loaded,uint64_t porter,uint64_t manager,const Log& log){
+    if(state.kept.empty()&&state.arena.empty()){state.porter=state.manager=0;state.between=false;state.worlds=0;return false;}
+    if(!loaded||!porter||!manager){
+#ifndef MUTANT_SPAWNERS_FAR_WORLD
+        state.between=state.between||state.porter!=0;   // a load may give the new world the old addresses
+#endif
+        return false;}
+    const bool changed=state.porter&&(state.between||porter!=state.porter||manager!=state.manager);
+    state.porter=porter;state.manager=manager;state.between=false;
+    if(!changed)return false;
+    ++state.worlds;
+    size_t same=0;for(auto& h:state.arena)if(rvaOf(s,base,h.object)==h.vtable&&refs(s,h.object))++same;
+    size_t stale=0;for(auto& r:state.restored)if(!listings(s,base,r.territory))++stale;
+    log("SPAWN held set after world change "+std::to_string(state.worlds)+" (a load): "+std::to_string(state.kept.size())+" kept, "+std::to_string(same)+" of "
+        +std::to_string(state.arena.size())+" held arena object(s) the same objects with references"
+        +(state.restored.empty()?std::string():", "+std::to_string(stale)+" of "+std::to_string(state.restored.size())+" arenarestore listing(s) gone with the old world (arenarestore lists again; arenadrop keeps their cleanup)")
+        +(state.borrowed.active?", a far fight's territory "+hex(state.borrowed.territory)+" is still borrowed: its fight was the old world's (catcherfar_drop 0 puts it back)":std::string())+"\n");
+    catcherKept(s,base,state,log);
+    return true;
+}
 void arenaRestore(const discovery::Sampler& s,uint64_t base,FarState& state,const FarApi& api,const Log& log){
     if(state.kept.empty()||state.arena.empty()){log("SPAWN arenarestore refused: nothing kept and held (catcherkeep and arenakeep in the arena first)\n");return;}
 #ifndef MUTANT_SPAWNERS_RESTORE_MANAGERS
@@ -787,6 +826,10 @@ void arenaRestore(const discovery::Sampler& s,uint64_t base,FarState& state,cons
         if(!k.scene||!held){log("SPAWN arenarestore: "+keptText(k)+" has no held arena scene: left alone\n");continue;}
 #endif
         if(listings(s,base,k.territory)){log("SPAWN arenarestore: "+keptText(k)+" is listed already\n");continue;}
+#ifndef MUTANT_SPAWNERS_RESTORE_TWIN
+        if(const uint64_t twin=listedTwin(s,base,k)){
+            log("SPAWN arenarestore: "+keptText(k)+" left alone: this world lists its own territory "+hex(twin)+" with that UUID (its arena is loaded here; never two of one)\n");continue;}
+#endif
         uint64_t record=0;
 #ifndef MUTANT_SPAWNERS_RESTORE_RECORD
         if(!s.read(k.territory+TerritoryScene,&record,8)||(record&&record!=k.scene)){
@@ -794,13 +837,19 @@ void arenaRestore(const discovery::Sampler& s,uint64_t base,FarState& state,cons
 #else
         record=get<uint64_t>(s,k.territory+TerritoryScene);
 #endif
-        Restored r;r.territory=k.territory;
+        // A listing made before a load is gone with that world's manager: its receipt is used again, never doubled.
+        Restored* old=nullptr;
+#ifndef MUTANT_SPAWNERS_RESTORE_STALE
+        for(auto& x:state.restored)if(x.territory==k.territory)old=&x;
+#endif
+        Restored r;if(old)r=*old;r.territory=k.territory;
+        if(old)log("SPAWN arenarestore: "+keptText(k)+" was listed before another world (a load) and is not listed in this one: listed again\n");
         if(!record){const uint64_t scene=k.scene;api.poke(k.territory+TerritoryScene,&scene,8);r.sceneSet=true;}
 #ifndef MUTANT_SPAWNERS_RESTORE_PARAMETER
         restoreLinks(s,base,state,k,api,log);
 #endif
 #ifndef MUTANT_SPAWNERS_RESTORE_RECEIPT
-        state.restored.push_back(r); // retain cleanup ownership even if the native listing throws
+        if(old)*old=r;else state.restored.push_back(r); // retain cleanup ownership even if the native listing throws
 #endif
         api.list(k.territory);
 #ifdef MUTANT_SPAWNERS_RESTORE_RECEIPT
@@ -809,7 +858,7 @@ void arenaRestore(const discovery::Sampler& s,uint64_t base,FarState& state,cons
         const int64_t free=unitFree(s,base,k);const uint64_t body=bodyData(s,k.resource);
         log("SPAWN arenarestore: "+keptText(k)+" scene record "+hex(get<uint64_t>(s,k.territory+TerritoryScene))+(r.sceneSet?" (set to the held scene)":"")
             +", listed "+std::to_string(listings(s,base,k.territory))+", unit "+(free<0?std::string("not loaded"):"loaded, free "+std::to_string(free))
-            +", body link "+(body?"loaded "+hex(body):std::string("not loaded yet"))+"\n");}
+            +", body link "+(body?"loaded "+hex(body):std::string("not loaded yet"))+(state.worlds?", world change "+std::to_string(state.worlds)+" since the keep":std::string())+"\n");}
 }
 void arenaDrop(const discovery::Sampler& s,uint64_t base,FarState& state,const FarApi& api,const Log& log){
     // ar3: after arenakeep released the boss, the arena's own fight record stays active; it only matters while a territory
@@ -869,6 +918,7 @@ void catcherKept(const discovery::Sampler& s,uint64_t base,const FarState& state
             log("SPAWN kept parameter of "+uuidText(k.uuid)+": "+(k.parameter?hex(k.parameter)+(heldNow(s,base,state,k.parameter)?" held, references "+std::to_string(refs(s,k.parameter)):std::string(" NOT held")):std::string("none recorded"))
                 +", T+0x88 "+hex(get<uint64_t>(s,k.territory+TerritoryParam))+", R+0x60 "+hex(get<uint64_t>(s,k.resource+ResourceParam))+", "+std::to_string(k.links.size())+" reference(s) recorded, "
                 +std::to_string(lost)+" not as in the arena, "+std::to_string(set)+" set by arenarestore; a fight "+(gap.empty()?"can be made":"would be refused: "+gap)+"\n");}}
+    if(state.worlds)log("SPAWN catcherkept: "+std::to_string(state.worlds)+" world change(s) (loads) since the first keep\n");
     for(auto& h:state.arena){
         const bool same=rvaOf(s,base,h.object)==h.vtable;
         log("SPAWN arena held "+h.what+" "+hex(h.object)+": "+(same?"same object, references "+std::to_string(refs(s,h.object)):std::string("vtable changed (freed or reused)"))+"\n");}
@@ -938,7 +988,7 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
 #endif
     // ak2: a whale or titan fights only with its body data loaded (arenarestore re-streams it; sf4 crashed without it).
 #ifndef MUTANT_SPAWNERS_FAR_BODY
-    if((k->type==2||k->type==3)&&c.mode!=2&&!bodyData(s,k->resource)){unlist();clearStandIn();
+    if((k->type==2||k->type==3)&&c.mode!=2&&!bodyLoaded(s,base,k->resource)){unlist();clearStandIn();
         return refuse(std::string("the ")+typeName(k->type)+"'s body data is not loaded (its unit resource's link R+0x38): arenarestore and wait for it, or S 2 (lab)");}
 #endif
     // re3: a titan made on a territory that names no parameter resource gets a null actor+0xf0 and the game crashes on
@@ -965,7 +1015,7 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
 #ifndef MUTANT_SPAWNERS_FAR_RELEASED
         bool heldScene=false;
         for(auto& h:state.arena)if(h.object==k->scene&&rvaOf(s,base,h.object)==h.vtable&&refs(s,h.object))heldScene=true;
-        if(!pool||!pool->live.empty()||!farApi.findActor||!bodyData(s,k->resource)||scene!=k->scene||!heldScene){
+        if(!pool||!pool->live.empty()||!farApi.findActor||!bodyLoaded(s,base,k->resource)||scene!=k->scene||!heldScene){
             unlist();clearStandIn();return refuse("released boss needs a readable idle unit, its held scene and loaded body data before recreation (S 2 cannot bypass)");}
 #endif
         log("SPAWN catcherfar: released boss, restored unit "+hex(pool?pool->unit:0)+", requesting a fresh actor (0x29fafb0)\n");

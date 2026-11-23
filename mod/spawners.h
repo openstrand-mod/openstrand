@@ -90,7 +90,7 @@
 //                                no catcher-slot/retained-data actor links are verified are scene/collection/body-data
 //                                references taken. A refusal never authorizes ending the replay with a hold.
 //                                arenadrop gives the arena references back; catcherkept reads the state.
-//   arenarestore                 lab, settled open world only (roomexit first): a kept territory with its held arena scene listed again (scene record = the held
+//   arenarestore                 lab, settled open world only (after roomexit, or after a save load: roomload): a kept territory with its held arena scene listed again (scene record = the held
 //                                scene, no stand-in), its unit made; arenadrop unlists it and gives everything back (a
 //                                territory that is no longer the kept object is left alone: nothing written to it).
 // Job actions (docs/reference/features/jobs.md) route to these: boss_trap with boss catcher -> catcherat (catcherat_move when the
@@ -337,7 +337,18 @@ struct Far { bool active=false,listedHere=false,standIn=false; uint64_t territor
 struct ArenaHold { uint64_t object=0,vtable=0; std::string what; };
 constexpr uint64_t SceneCollection=0x80;
 struct Restored { uint64_t territory=0; bool sceneSet=false; };
-struct FarState { std::vector<Kept> kept; Far borrowed; std::vector<ArenaHold> arena; std::vector<Restored> restored; };
+struct FarState { std::vector<Kept> kept; Far borrowed; std::vector<ArenaHold> arena; std::vector<Restored> restored;
+    uint64_t porter=0,manager=0; bool between=false; uint32_t worlds=0; };   // farWorld's: the world last seen, world changes since
+// A save load (or any other world change) with a territory kept. Nothing in FarState is the world's: every pointer in
+// it is an object the mod holds an engine reference on, used again by its address and checked first (vtable, UUID, the
+// resource it names, a count above 0); a load forgets none of it. What a load does change is around them: the catcher
+// manager's list and the actor manager's units are the new world's, so a listing arenarestore made and a far fight are
+// the old world's. farWorld follows the world (false: a load or a Game Over, no porter or no catcher manager; then the
+// porter entity and the catcher manager) while something is kept or held: true once at each new world, with one line
+// and catcherkept's census of the held set. It writes nothing of the game's and forgets nothing: arenarestore lists a
+// kept territory again in the new world (an old listing's receipt is used again, not doubled), arenadrop and
+// catcherfar_drop still own the cleanup.
+bool farWorld(const discovery::Sampler&,uint64_t base,FarState&,bool loaded,uint64_t porter,uint64_t manager,const Log&);
 // The body data a unit resource's R+0x38 names now (0 when not loaded).
 uint64_t bodyData(const discovery::Sampler&,uint64_t resource);
 struct FarApi {
@@ -358,6 +369,8 @@ void arenaDrop(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,c
 // the held scene when it is null, each parameter reference (ParamLink) that is null again set to its held object, then
 // listed the game's way (0x2a1cc50, which makes its catcher unit and with it asks for the unit's body data again);
 // logged: listed, unit free, body link. arenadrop unlists those first and nulls the references arenarestore set.
+// After a load the same holds: the territory is the held object, not looked up; one the new world lists by itself under
+// the same UUID (another object: its arena is loaded here) is left alone, never listed twice.
 void arenaRestore(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,const Log&);
 // Empty when the kept objects are still the ones kept (vtables, UUIDs, the resource at T+0x70, both referenced).
 std::string intact(const discovery::Sampler&,uint64_t base,const Kept&);

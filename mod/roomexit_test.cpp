@@ -131,6 +131,18 @@ int main(){
     {World w;CHECK(!restoreGate(w.c).empty());w.c.ui.flags=w.c.ui.next=0;CHECK(!restoreGate(w.c).empty());
         w.c.world=true;CHECK(restoreGate(w.c).empty());
         w.c.ui.next=mod::ui::bit(22);CHECK(!restoreGate(w.c).empty());}
+    // roomload: only from the settled room, with nothing of a held arena listed and the save system idle; a named save.
+    {World w;CHECK(loadGate(w.c).empty());}
+    {World w;w.c.world=true;w.c.ui.flags=w.c.ui.next=0;CHECK(!loadGate(w.c).empty());}                 // the world: not the room's load
+    for(auto b:{3,39})for(bool next:{false,true}){World w;(next?w.c.ui.next:w.c.ui.flags)&=~mod::ui::bit(b);CHECK(!loadGate(w.c).empty());}
+    {World w;w.c.arenaListed=true;CHECK(!loadGate(w.c).empty());}
+    {World w;w.c.saving=true;CHECK(!loadGate(w.c).empty());}
+    {World w;w.c.replay=1;CHECK(!loadGate(w.c).empty());}{World w;w.c.enabled=false;CHECK(!loadGate(w.c).empty());}
+    {World w;w.c.ui.flags|=mod::ui::bit(22);CHECK(!loadGate(w.c).empty());}
+    {const std::string st="run42";auto p=[&](const std::string& line){return parse(line+" "+st,st);};
+        CHECK(p("roomload 406")&&p("roomload 406")->load==406&&!p("roomload 406")->state&&!p("roomload 406")->hasAt);
+        CHECK(p("roomload 100")&&p("roomload 222")&&p("roomexit")&&p("roomexit")->load==-1);
+        for(auto bad:{"roomload","roomload 6","roomload 306","roomload 423","roomload 99999","roomload -406","roomload 4x6","roomload 406 1","roomload 4.6"})CHECK(!p(bad));}
     // The room's facility: the one whose id the game recorded, never another construction.
     {World w;outside(w);auto s=w.sampler();auto f=roomFacility(s,Base);
         CHECK(f.recorded&&f.found&&f.id==77&&f.handle==0x12345&&f.object==ObjectB&&f.type==2&&f.area==101&&f.at==(Vec3{1001,201,51}));}
@@ -187,5 +199,5 @@ int main(){
     {World w;w.bytes.clear();auto s=w.sampler();std::string out;state(s,Base,w.c.ui,[&](const std::string& row){out+=row;});
         CHECK(out.find("?")!=std::string::npos&&out.find("none recorded")!=std::string::npos&&out.find("state unreadable")!=std::string::npos);}
     if(failures)return 1;
-    std::puts("roomexit: native event layout, preparation/dispatch/ack ordering, refusal gates, destination, facility, landing, state and world restore gate passed");
+    std::puts("roomexit: native event layout, preparation/dispatch/ack ordering, refusal gates, destination, facility, landing, state, world restore gate and room load gate passed");
 }
