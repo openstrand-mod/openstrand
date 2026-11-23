@@ -464,7 +464,7 @@ struct Runtime final:ds::Transport {
                 sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
                 if(warriorMade.world(anchor.entity,manager,g.loaded))log("SPAWN warrior identities reset for this world\n");
                 if(c.verb==V::WarriorKeep)mod::spawners::warriorKeep(*sampler,sampler->base,c,warriorMade,wapi,log);
-                else if(c.verb==V::WarriorRestore)mod::spawners::warriorRestore(*sampler,sampler->base,warriorMade,wapi,log);
+                else if(c.verb==V::WarriorRestore)mod::spawners::warriorRestore(*sampler,sampler->base,warriorMade,wapi,log,c.mode==1);
                 else if(c.verb==V::WarriorDrop)mod::spawners::warriorDrop(*sampler,sampler->base,warriorMade,wapi,log);
                 else{auto api=mod::spawners::nativeMules(*sampler);mod::spawners::warriorBody(*sampler,sampler->base,api,wapi,warriorMade,log);}}
             catch(const std::exception& e){log(std::string("SPAWN warrior keep unavailable: ")+e.what()+"\n");}

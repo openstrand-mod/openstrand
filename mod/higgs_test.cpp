@@ -12,7 +12,9 @@ int failures=0;
 #define CHECK(x) do{if(!(x)){std::fprintf(stderr,"Higgs oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 constexpr uint64_t B=0x140000000,M=0x20000000,U=M+0x1000,R=M+0x2000,A=M+0x3000,Config=M+0x4000,
     H=M+0x5000,E=M+0x6000,Body=M+0x7000,Entity=M+0x8000,Dep=M+0x9000,Node=M+0xa000,Fallback=M+0xb000,
-    Units=M+0xc000,Actors=M+0xd000,Array=M+0xe000,Getter=B+0x1100000;
+    Units=M+0xc000,Actors=M+0xd000,Array=M+0xe000,Getter=B+0x1100000,
+    // The weapon system: parameters 0 (None), 0x3c (rifle: magazine 5 -> projectile 9 -> attack 0x77, an entity resource) and 0x4e (knife).
+    WS=M+0x30000,WTab=M+0x31000,WNone=M+0x32000,WRifle=M+0x33000,WKnife=M+0x34000,WMag=M+0x35000,WProj=M+0x36000,WAtk=M+0x37000,WEnt=M+0x38000,WBytes=M+0x39000;
 struct Fake {
     std::map<uint64_t,uint8_t> mem;uint64_t next=M+0x100000;
     template<class T> void put(uint64_t at,T value){write(at,&value,sizeof value);}
@@ -31,7 +33,16 @@ HiggsContext replay(){HiggsContext c;c.gate={true,true,true,false,false,true};c.
 HiggsContext world(){auto c=replay();c.replay=0;c.mission20615=false;c.settledWorld=true;return c;}
 struct Test {
     Fake f;HiggsState state;HiggsContext context=replay();int inserts=0,lists=0,unlists=0,releases=0,links=0,frees=0;
-    bool refWorks=true,releaseWorks=true,badSetup=false,badId=false,throws=false,unlistWorks=true,slotWorks=true;
+    bool refWorks=true,releaseWorks=true,badSetup=false,badId=false,throws=false,unlistWorks=true,slotWorks=true,registerWorks=true,insertDropsWeapon=false;
+    int registers=0,unregisters=0;
+    // The five tables: count at WS+off, data at WTab+off*0x10.
+    void table(uint64_t off,const std::vector<uint64_t>& objects){f.put<int32_t>(WS+off,int32_t(objects.size()));f.put<int32_t>(WS+off+4,16);f.put<uint64_t>(WS+off+8,WTab+off*0x10);
+        for(size_t i=0;i<16;++i)f.put<uint64_t>(WTab+off*0x10+8*i,i<objects.size()?objects[i]:0);}
+    std::vector<uint64_t> entries(uint64_t off){std::vector<uint64_t> v;for(int32_t i=0;i<f.get<int32_t>(WS+off);++i)v.push_back(f.get<uint64_t>(WTab+off*0x10+8*uint64_t(i)));return v;}
+    bool has(uint64_t off,uint64_t object){auto v=entries(off);return std::find(v.begin(),v.end(),object)!=v.end();}
+    void take(uint64_t off,uint64_t object){auto v=entries(off);v.erase(std::remove(v.begin(),v.end(),object),v.end());table(off,v);}
+    void weaponsHandler(const std::vector<uint64_t>& objects,bool add){for(auto o:objects){const uint64_t off=f.get<uint64_t>(o)==B+0x3f00400?WeaponProjectileTable:WeaponTableCount;
+        if(add){auto v=entries(off);v.push_back(o);table(off,v);}else take(off,o);}}
     std::string rows;uint32_t id=(20u<<13)|7;
     Test(){
         f.zero(M,0x500);f.put<uint64_t>(B+ActorManagerSlot,M);f.put<uint32_t>(M+mod::spawners::Units,1);f.put<uint64_t>(M+UnitArray,Units);f.put<uint64_t>(Units,U);
@@ -45,6 +56,16 @@ struct Test {
         for(auto off:{0x48u,0x58u,0x68u,0x138u,0x140u,0x148u})f.put<uint64_t>(Entity+off,Dep);
         f.array(Entity,EntityComponents,Array,{Dep});f.array(Config,0x20,Array+0x100,{Node,Node});f.array(Config,0x30,Array+0x200,{Dep});f.array(Config,0x50,Array+0x300,{Node});
         f.object(Fallback,HiggsConfigVtable);state.world(0xabc,M,true);
+        f.zero(WS,0x100);f.put<uint64_t>(B+WeaponSystemSlot,WS);
+        f.type(0x3f00200,WeaponParameterType);f.type(0x3f00300,MagazineParameterType);f.type(0x3f00400,ProjectileParameterType);f.type(0x3f00500,AttackParameterType);f.type(0x3f00600,WeaponEntityType);
+        for(auto o:{WNone,WRifle,WKnife})f.object(o,0x3f00200);
+        f.put<uint8_t>(WRifle+WeaponParameterId,HiggsRifle);f.put<uint8_t>(WKnife+WeaponParameterId,HiggsKnife);
+        f.object(WMag,0x3f00300);f.put<uint8_t>(WMag+WeaponParameterId,5);f.put<uint8_t>(WMag+MagazineProjectile,9);
+        f.object(WProj,0x3f00400);f.put<uint8_t>(WProj+WeaponParameterId,9);f.put<uint16_t>(WProj+ProjectileAttack,0x77);f.put<uint64_t>(WProj+0x30,Dep);
+        f.object(WAtk,0x3f00500);f.put<uint16_t>(WAtk+WeaponParameterId,0x77);
+        f.object(WEnt,0x3f00600);f.put<uint64_t>(WEnt+0x58,Dep);f.put<uint64_t>(WRifle+ParameterEntity,WEnt);f.put<uint64_t>(WRifle+0x28,Dep);
+        f.put<int32_t>(WRifle+ParameterMagazines,1);f.put<uint64_t>(WRifle+ParameterMagazines+8,WBytes);f.put<uint8_t>(WBytes,5);
+        table(WeaponTableCount,{WNone,WRifle,WKnife});table(WeaponMagazineTable,{WMag});table(WeaponProjectileTable,{WProj});table(WeaponPartsTable,{});table(WeaponAttackTable,{WAtk});
     }
     HiggsApi api(){HiggsApi a;
         a.resources.addRef=[this](uint64_t p){if(refWorks)f.put<uint32_t>(p+RefCount,f.get<uint32_t>(p+RefCount)+1);};
@@ -52,18 +73,23 @@ struct Test {
         a.resources.poke=[this](uint64_t at,const void* data,size_t n){if(slotWorks)f.write(at,data,n);};
         a.resources.list=[this](uint64_t r){CHECK(r==R);++lists;f.put<uint32_t>(M+mod::spawners::Units,1);};
         a.resources.unlist=[this](uint64_t){++unlists;if(unlistWorks)f.put<uint32_t>(M+mod::spawners::Units,0);};
+        a.resources.registerWeapons=[this](const std::vector<uint64_t>& objects){++registers;if(registerWorks)weaponsHandler(objects,true);};
+        a.resources.unregisterWeapons=[this](const std::vector<uint64_t>& objects){++unregisters;weaponsHandler(objects,false);};
         a.resources.link=[this](uint64_t ref,uint64_t object){CHECK(ref==R+BodyStream&&object==Body);++links;f.put<uint64_t>(E+0x10,42);f.put<uint64_t>(H,E);};
         a.find=[this](uint32_t want)->uint64_t{return want==id&&f.get<uint8_t>(A+ActorLive)?A:0;};
         a.release=[this](uint32_t want){CHECK(want==id);++releases;if(!releaseWorks)return false;
             const auto cfg=f.get<uint64_t>(A+0x180);if(cfg){auto n=f.get<uint32_t>(cfg+RefCount);CHECK(n>0);f.put<uint32_t>(cfg+RefCount,n-1);}
             f.put<uint64_t>(A+0x180,0);f.put<uint8_t>(A+ActorLive,0);f.put<uint64_t>(A+ActorBody,0);return true;};
-        a.insert=[this](uint64_t u,const Vec3& at,uint32_t& out){CHECK(u==U&&at[2]==30);++inserts;f.put<uint8_t>(A+ActorLive,1);f.put<uint64_t>(A+0x180,badSetup?0:Fallback);f.put<uint32_t>(Fallback+RefCount,4);if(throws)throw std::runtime_error("insert failed after activation");out=badId?id+1:id;return true;};
+        a.insert=[this](uint64_t u,const Vec3& at,uint32_t& out){CHECK(u==U&&at[2]==30);++inserts;if(insertDropsWeapon)take(WeaponTableCount,WKnife);f.put<uint8_t>(A+ActorLive,1);f.put<uint64_t>(A+0x180,badSetup?0:Fallback);f.put<uint32_t>(Fallback+RefCount,4);if(throws)throw std::runtime_error("insert failed after activation");out=badId?id+1:id;return true;};
         a.allocate=[this](size_t n){const auto p=f.next;f.next+=0x1000;f.zero(p,n);return p;};
         a.free=[this](uint64_t p){++frees;CHECK(p!=0);};return a;}
     void run(Verb v,uint32_t phase=0){Command c;c.verb=v;c.hasAt=true;c.at={10,20,30};c.mode=phase;auto s=f.sampler();higgsRun(s,B,c,context,state,api(),[this](const std::string& row){rows+=row;});}
     void keep(){run(Verb::HiggsKeep);}
     void unload(bool arrays=false){context=world();state.world(0,0,false);state.world(0xdef,M,true);f.put<uint8_t>(A+ActorLive,0);f.put<uint64_t>(A+0x180,0);f.put<uint32_t>(M+mod::spawners::Units,0);
+        // The replay's file takes its weapon and projectile parameters out of the tables and clears their references.
+        take(WeaponTableCount,WRifle);take(WeaponTableCount,WKnife);take(WeaponProjectileTable,WProj);
         if(state.kept){for(const auto& l:state.kept->refs.slots)f.put<uint64_t>(l.at,0);
+            for(const auto& l:state.kept->refs.weaponSlots)f.put<uint64_t>(l.at,0);
             if(arrays)for(const auto& a:state.kept->arrays)f.zero(a.owner+a.offset,16);}
         f.put<uint64_t>(H,0);f.put<uint64_t>(H+8,0);}
     void fresh(){
@@ -149,6 +175,22 @@ void checks(){
     {Test t;t.restored();t.run(Verb::HiggsAt);t.state.owned->id++;t.run(Verb::HiggsRelease);CHECK(t.releases==0&&t.state.owned);}
     {Test t;t.restored();t.unlistWorks=false;t.run(Verb::HiggsDrop);CHECK(t.state.kept&&t.f.get<uint32_t>(R+RefCount)==4);}
     {Test t;t.restored();t.run(Verb::HiggsAt);CHECK(t.state.world(0,0,false));CHECK(!t.state.owned&&t.state.kept);}
+    // His weapon parameters: held at the keep with what they name, registered again by the restore with the game's
+    // own handler (the rifle's entity resource stays null), unregistered by the drop before the holds go.
+    {Test t;t.keep();CHECK(t.state.kept->refs.weapons.size()==4&&t.f.get<uint32_t>(WRifle+RefCount)==4&&t.f.get<uint32_t>(WProj+RefCount)==4&&t.f.get<uint32_t>(WEnt+RefCount)==4&&!t.state.kept->refs.weaponSlots.empty());
+        t.unload();t.rows.clear();t.run(Verb::HiggsKept);CHECK(t.rows.find("MISSING (the restore registers the held one)")!=std::string::npos&&t.rows.find("realization NOT ready: weapon id 0x3c (HiggsAssaultRifle) names no weapon parameter")!=std::string::npos);
+        t.run(Verb::HiggsAt);CHECK(!t.inserts);                                    // not restored: the guard refuses
+        t.run(Verb::HiggsRestore);CHECK(t.registers==1&&t.has(WeaponTableCount,WRifle)&&t.has(WeaponTableCount,WKnife)&&t.has(WeaponProjectileTable,WProj)&&t.entries(WeaponTableCount).size()==3);
+        CHECK(!t.f.get<uint64_t>(WRifle+ParameterEntity)&&t.f.get<uint64_t>(WRifle+0x28)==Dep&&t.f.get<uint64_t>(WProj+0x30)==Dep);
+        t.rows.clear();t.run(Verb::HiggsKept);CHECK(t.rows.find("registered by the restore")!=std::string::npos&&t.rows.find("realization ready")!=std::string::npos);
+        t.fresh();t.run(Verb::HiggsAt);CHECK(t.inserts==1&&t.state.owned);t.run(Verb::HiggsRelease);
+        t.run(Verb::HiggsDrop);CHECK(!t.state.kept&&t.unregisters==1&&!t.has(WeaponTableCount,WRifle)&&!t.has(WeaponProjectileTable,WProj)&&t.has(WeaponTableCount,WNone)
+            &&t.f.get<uint32_t>(WRifle+RefCount)==3&&t.f.get<uint32_t>(WEnt+RefCount)==3&&t.f.get<uint32_t>(WNone+RefCount)==3);}
+    {Test t;t.keep();t.unload();t.f.put<uint64_t>(WRifle+ParameterEntity,0);Command c;c.verb=Verb::HiggsRestore;c.mode=1;auto s=t.f.sampler();   // higgsrestore entity: the entity resource is set as well
+        higgsRun(s,B,c,t.context,t.state,t.api(),[](const std::string&){});CHECK(t.registers==1&&t.f.get<uint64_t>(WRifle+ParameterEntity)==WEnt);}
+    {Test t;t.registerWorks=false;t.keep();t.unload();t.run(Verb::HiggsRestore);t.fresh();t.run(Verb::HiggsAt);CHECK(t.registers==1&&!t.inserts&&!t.state.owned);}   // no parameter, no Higgs
+    {Test t;t.restored();t.insertDropsWeapon=true;t.run(Verb::HiggsAt);CHECK(t.inserts==1&&t.releases==1&&!t.state.owned);}   // checked again with the actor made
+    CHECK(parse("higgsrestore entity s","s")&&parse("higgsrestore entity s","s")->mode==1&&!parse("higgsrestore entity 1 s","s")&&!parse("higgskeep entity s","s"));
 }
 }
 int main(){checks();if(failures)return 1;std::puts("Higgs lifecycle tests passed");}

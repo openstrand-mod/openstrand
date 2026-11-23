@@ -51,6 +51,14 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         c.verb=Verb::HiggsAt;
         if(w.size()==4){auto phase=whole(w[3],2);if(!phase)return std::nullopt;c.mode=*phase;}
         return c;}
+    // weapon=0xNN as the last word (warriorat, warriorkeep): one EDSWeaponId for every slot of a new warrior's list.
+    auto weapon=[&]()->bool{
+        if(w.empty()||w.back().compare(0,7,"weapon="))return true;
+        const auto a=w.back().substr(7);
+        if(a.size()<3||a.size()>4||a.compare(0,2,"0x")||a.find_first_not_of("0123456789abcdefABCDEF",2)!=std::string::npos)return false;
+        c.weapon=int(std::stoul(a.substr(2),nullptr,16));w.pop_back();return true;};
+    // entity as the only word (warriorrestore, higgsrestore): the held weapon entity resources are used as well.
+    if((verb==WarriorRestore||verb==HiggsRestore)&&w.size()==1&&w[0]=="entity"){c.mode=1;w.clear();}
     for(auto entry:{std::pair<const char*,Verb>{HiggsInv,Verb::HiggsInv},{HiggsKeep,Verb::HiggsKeep},
         {HiggsKept,Verb::HiggsKept},{HiggsRestore,Verb::HiggsRestore},{HiggsDrop,Verb::HiggsDrop},{HiggsRelease,Verb::HiggsRelease}})
         if(verb==entry.first){if(!w.empty())return std::nullopt;c.verb=entry.second;return c;}
@@ -61,13 +69,13 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         if(!w.empty())return std::nullopt;
         c.verb=verb==WarriorKept?Verb::WarriorKept:verb==WarriorDrop?Verb::WarriorDrop:verb==WarriorRestore?Verb::WarriorRestore:Verb::WarriorBody;return c;}
     if(verb==WarriorKeep){
-        c.verb=Verb::WarriorKeep;if(w.size()>1)return std::nullopt;
+        c.verb=Verb::WarriorKeep;if(!weapon()||w.size()>1)return std::nullopt;
         if(w.size()==1){const auto& a=w[0];
             if(a.size()<3||a.size()>18||a.compare(0,2,"0x")||a.find_first_not_of("0123456789abcdefABCDEF",2)!=std::string::npos)return std::nullopt;
             c.address=std::stoull(a.substr(2),nullptr,16);if(!c.address)return std::nullopt;}
         return c;}
     if(verb==WarriorAt){
-        c.verb=Verb::WarriorAt;if(w.size()!=4&&w.size()!=5)return std::nullopt;
+        c.verb=Verb::WarriorAt;if(!weapon()||(w.size()!=4&&w.size()!=5))return std::nullopt;
         auto n=whole(w[0],MaxMules);if(!n||!*n||!position(1))return std::nullopt;c.count=*n;
         if(w.size()==5){const auto& a=w[4];
             if(a.size()<3||a.size()>18||a.compare(0,2,"0x")||a.find_first_not_of("0123456789abcdefABCDEF",2)!=std::string::npos)return std::nullopt;
@@ -1543,28 +1551,18 @@ std::optional<std::vector<uint8_t>> byteArray(const discovery::Sampler& s,uint64
     if(n&&(!data||!s.read(data,v.data(),v.size())))return std::nullopt;
     return v;
 }
-// The ids of the DSWeaponSystem's parameters, as 0x293adb0 walks them.
-std::optional<std::vector<uint8_t>> weaponTable(const discovery::Sampler& s,uint64_t base){
-    uint64_t system=0,data=0;int32_t n=0;
-    if(!s.read(base+WeaponSystemSlot,&system,8)||!system||!s.read(system+WeaponTableCount,&n,4)||n<=0||uint32_t(n)>MaxWeaponTable
-       ||!s.read(system+WeaponTableData,&data,8)||!data)return std::nullopt;
-    std::vector<uint8_t> ids;
-    for(int32_t i=0;i<n;++i){uint64_t parameter=0;uint8_t id=0;
-        if(!s.read(data+8*uint64_t(i),&parameter,8)||!parameter
-#ifndef MUTANT_WARRIOR_WEAPON_TABLE
-           ||reflectedType(s,base,parameter)!=WeaponParameterType
-#endif
-           ||!s.read(parameter+WeaponParameterId,&id,1))return std::nullopt;
-        ids.push_back(id);}
-    return ids;
-}
 std::string idsText(const std::vector<uint8_t>& ids){std::string o="[";for(size_t i=0;i<ids.size();++i)o+=(i?" ":"")+hex(ids[i]);return o+"]";}
-// The first id of the list without a parameter, as text; empty when each has one. An empty list makes the weapon
-// component ask for id 0 in every slot (0x2bafb21).
-std::string unknownWeapon(const std::vector<uint8_t>& ids,const std::vector<uint8_t>& table){
-    auto has=[&](uint8_t id){return std::find(table.begin(),table.end(),id)!=table.end();};
-    if(ids.empty())return has(0)?std::string():std::string("the list is empty and id 0x0 names no weapon parameter");
-    for(size_t i=0;i<ids.size();++i)if(!has(ids[i]))return "weapon id "+hex(ids[i])+" (slot "+std::to_string(i)+") names no weapon parameter";
+// The first id of the list without a valid, complete parameter, as text; empty when each has one. An empty list makes
+// the weapon component ask for id 0 in every slot, and a list shorter than its slots in the others (0x2bafb21).
+std::string unknownWeapon(const std::vector<uint8_t>& ids,const WarriorNeeds& n){
+    auto bad=[&](uint8_t id)->std::string{
+        if(std::find(n.table.begin(),n.table.end(),id)==n.table.end())return "names no weapon parameter";
+        const auto it=n.bad.find(id);return it==n.bad.end()?std::string():"has an incomplete weapon parameter: "+it->second;};
+    if(ids.empty()){const auto b=bad(0);return b.empty()?b:"the list is empty and id 0x0 "+b;}
+    for(size_t i=0;i<ids.size();++i)if(const auto b=bad(ids[i]);!b.empty())return "weapon id "+hex(ids[i])+" (slot "+std::to_string(i)+") "+b;
+#ifndef MUTANT_WARRIOR_WEAPON_ZERO
+    if(n.zero)if(const auto b=bad(0);!b.empty())return "weapon id 0x0 (asked for in every weapon slot past the list, 0x2bafb21; it had a parameter at the keep) "+b;
+#endif
     return {};
 }
 // A new actor's own weapon id list against the table; with needs.set it is first set to the kept ids in place (the
@@ -1581,9 +1579,9 @@ std::string actorWeapons(const discovery::Sampler& s,uint64_t actor,const Warrio
         (void)poke;
 #endif
         ids=byteArray(s,actor+ActorWeaponIds);
-        if(!ids||*ids!=needs.want)return "actor+0x378 does not read back the kept weapon ids "+idsText(needs.want);
+        if(!ids||*ids!=needs.want)return "actor+0x378 does not read back the weapon ids "+idsText(needs.want);
     }
-    if(const auto bad=unknownWeapon(*ids,needs.table);!bad.empty())return "actor+0x378 "+idsText(*ids)+": "+bad;
+    if(const auto bad=unknownWeapon(*ids,needs);!bad.empty())return "actor+0x378 "+idsText(*ids)+": "+bad;
     return {};
 }
 // The game's LOD pass leaves an actor with the byte +0x1086 set alone (0x2ad13b0): no body is made for it.
@@ -1610,30 +1608,111 @@ std::string badActor(const discovery::Sampler& s,const WarriorPool& pool,uint64_
     return {};
 }
 }
-WarriorNeeds warriorNeeds(const discovery::Sampler& s,uint64_t base,uint64_t config,const KeptWarrior* kept){
+const char* weaponName(uint8_t id){
+    static const char* const names[]={"None","AssaultRifle","AssaultRifleLv2","AssaultRifleLv3","AssaultRifleLv4","Grenade","BloodGrenade","BloodGrenadeLv1Extend",
+        "BloodGrenadeLv2","ElectricalGrenadeLv1","ElectricalGrenadeLv2","ElectricalGrenadePlace","CoatingSpray","SmokeGrenade","SmokeGrenadeLv2","FreezeGrenade",
+        "TranquilizerGun","AmnioticFluidGrenade","ExGrenade0","ExGrenade1","ExGrenade1Plus","ExGrenade2","BolaGun","BolaGunLv2","ShotGun","ShotGunLv2","ShotGunLv3",
+        "HandGun","HandGunLv2","HandGunLv3","BloodHandGun","BloodHandGunLv2","AmelieHandGun","C4","GazerBalloon","SamBall","SamBallLv2","Builder","BuilderLv2",
+        "Grenader","AirBurstGrenader","Strand","RubberAssaultRifle","RubberAssaultRifleLv2","RubberAssaultRifleLv3","RubberAssaultRifleLv4","RubberShotGun",
+        "RubberShotGunLv2","RubberShotGunLv3","Ladder","LadderLv2","Rope","RopeLv2","RopeLv3","StickyGun","FourConsecutiveMissile","SpreadMissile","HologramDevice",
+        "Urination","EnemyAssaultRifle","HiggsAssaultRifle","MultiRod","SlipGrenader","EnemyRubberAssaultRifle","Ww1Rifle","Ww1ShotGun","Ww1Grenade","Ww1MachineGun",
+        "Ww2SubmachineGun","Ww2Rifle","Ww2Missile","Ww2SmokeGrenade","VietnamAssault","VietnamAssaultWithGrenader","VietnamMachinegun","VietnamGrenade","CliffRifle",
+        "AfghanRifle","HiggsKnife","DemensAssaultRifle","DemensShotGun","TrekkingPole","Ww2MissileType2","EnemyGrenade","Ww2Grenade","AfghanGrenade",
+        "Ww2AirPlaneMachinegun","Ww2HeavyMachinegun","DemensElectricalGrenade","_","MaserGun","CliffHandGun","RubberFixedGun"};
+    return id<sizeof names/sizeof *names?names[id]:"unknown";
+}
+namespace {
+std::string weaponText(uint16_t id){return hex(id)+" ("+weaponName(uint8_t(id))+")";}
+uint64_t weaponFind(const std::vector<std::pair<uint16_t,uint64_t>>& table,uint16_t id){
+    for(const auto& e:table)if(e.first==id)return e.second;   // the first match, as the game's walks take it
+    return 0;
+}
+}
+WeaponTables weaponTables(const discovery::Sampler& s,uint64_t base){
+    WeaponTables t;
+    if(!s.read(base+WeaponSystemSlot,&t.system,8)||!t.system){t.why="no weapon system (*(image+0x7beb0f8))";return t;}
+    struct One{uint64_t at,type;std::vector<std::pair<uint16_t,uint64_t>>* out;const char* what;bool wide;};
+    for(const auto& o:{One{WeaponTableCount,WeaponParameterType,&t.weapons,"weapon",false},One{WeaponMagazineTable,MagazineParameterType,&t.magazines,"magazine",false},
+        One{WeaponProjectileTable,ProjectileParameterType,&t.projectiles,"projectile",false},One{WeaponPartsTable,PartsParameterType,&t.parts,"parts",false},
+        One{WeaponAttackTable,AttackParameterType,&t.attacks,"attack",true}}){
+        int32_t n=0;uint64_t data=0;
+        if(!s.read(t.system+o.at,&n,4)||n<0||uint32_t(n)>MaxWeaponTable||!s.read(t.system+o.at+8,&data,8)||(n&&!data)||(!n&&o.at==WeaponTableCount)){
+            t.why=std::string("the ")+o.what+" parameter table (system+"+hex(o.at)+") is empty, unreadable or over "+std::to_string(MaxWeaponTable);return t;}
+        for(int32_t i=0;i<n;++i){uint64_t parameter=0;uint16_t id=0;
+            if(!s.read(data+8*uint64_t(i),&parameter,8)||!parameter
+#ifndef MUTANT_WARRIOR_WEAPON_TABLE
+               ||reflectedType(s,base,parameter)!=o.type
+#endif
+               ||!s.read(parameter+WeaponParameterId,&id,o.wide?2:1)){t.why=std::string("entry ")+std::to_string(i)+" of the "+o.what+" parameter table is not a "+o.what+" parameter";return t;}
+            o.out->push_back({id,parameter});}}
+    t.read=true;return t;
+}
+std::string weaponIncomplete(const discovery::Sampler& s,const WeaponTables& t,uint8_t id){
+    const uint64_t parameter=weaponFind(t.weapons,id);
+    if(!parameter)return "names no weapon parameter";
+#ifndef MUTANT_WARRIOR_WEAPON_COMPLETE
+    const auto magazines=byteArray(s,parameter+ParameterMagazines),sub=byteArray(s,parameter+ParameterSubMagazines),parts=byteArray(s,parameter+ParameterParts);
+    if(!magazines||!sub||!parts)return "its magazine or parts lists (+0x148, +0x158, +0xa8) are unreadable";
+    if(magazines->size()+sub->size()>MaxMagazines)return "it lists "+std::to_string(magazines->size()+sub->size())+" magazines, a weapon slot holds "+std::to_string(MaxMagazines);
+    for(const auto* list:{&*magazines,&*sub})for(const auto m:*list){
+        const uint64_t magazine=weaponFind(t.magazines,m);uint8_t projectile=0;uint16_t attack=0;
+        if(!magazine)return "magazine id "+hex(m)+" has no magazine parameter";
+        if(!s.read(magazine+MagazineProjectile,&projectile,1))return "magazine "+hex(m)+" is unreadable";
+        const uint64_t p=weaponFind(t.projectiles,projectile);
+        if(!p)return "projectile id "+hex(projectile)+" of magazine "+hex(m)+" has no projectile parameter";
+        if(!s.read(p+ProjectileAttack,&attack,2))return "projectile "+hex(projectile)+" is unreadable";
+        if(!weaponFind(t.attacks,attack))return "attack id "+hex(attack)+" of projectile "+hex(projectile)+" has no attack parameter";}
+    for(const auto part:*parts)if(!weaponFind(t.parts,part))return "weapon part id "+hex(part)+" has no parts parameter";
+#endif
+    return {};
+}
+std::string weaponsMissing(const discovery::Sampler& s,uint64_t base,const std::vector<uint8_t>& ids){
+    const auto t=weaponTables(s,base);
+    if(!t.read)return "the weapon system's parameter tables are unreadable or not of weapon parameters: "+t.why;
+    for(const auto id:ids)if(const auto bad=weaponIncomplete(s,t,id);!bad.empty())return "weapon id "+weaponText(id)+" "+(bad=="names no weapon parameter"?bad:"has an incomplete weapon parameter: "+bad);
+    return {};
+}
+WarriorNeeds warriorNeeds(const discovery::Sampler& s,uint64_t base,uint64_t config,const KeptWarrior* kept,int weapon){
     WarriorNeeds n;
-    if(const auto table=weaponTable(s,base)){n.table=*table;n.tableRead=true;}
-    else n.missing.push_back("the weapon system's parameter table (*(image+0x7beb0f8)+0x10) is unreadable or not of weapon parameters");
+    if(const auto t=weaponTables(s,base);t.read){n.tableRead=true;
+        for(const auto& e:t.weapons){const auto id=uint8_t(e.first);
+            if(std::find(n.table.begin(),n.table.end(),id)!=n.table.end())continue;
+            n.table.push_back(id);if(const auto bad=weaponIncomplete(s,t,id);!bad.empty())n.bad[id]=bad;}}
+    else n.missing.push_back("the weapon system's parameter tables (*(image+0x7beb0f8)+0x10..+0x60) are unreadable or not of weapon parameters: "+t.why);
     if(const auto ids=config?byteArray(s,config+ConfigWeaponIds):std::nullopt){n.config=*ids;n.configRead=true;}
     else n.missing.push_back("the config's weapon ids (config+0x20) are unreadable or over "+std::to_string(MaxWeaponIds));
     if(!n.tableRead||!n.configRead)return n;
     n.want=n.config;
     const bool recorded=kept&&kept->weaponIdsRead&&kept->config==config;
+    n.zero=recorded&&kept->zeroAtKeep;
+    // One weapon id for every slot of the list: only a list of the config's length can be set in place.
+    auto forced=[&](int id,const std::string& whose){
+        if(id<0||id>0xff||n.config.empty()){n.missing.push_back(whose+" weapon "+hex(uint32_t(id))+" cannot be set: the config lists no weapon id (an actor's list is set in place)");return false;}
+        const std::vector<uint8_t> want(n.config.size(),uint8_t(id));
+#ifndef MUTANT_WARRIOR_WEAPON_FORCED
+        if(const auto bad=unknownWeapon(want,n);!bad.empty()){n.missing.push_back(whose+" weapon "+weaponText(uint16_t(id))+": "+bad);return false;}
+#endif
+        n.want=want;n.set=n.forced=true;return true;};
+    if(weapon>=0){forced(weapon,"the given");return n;}
     if(recorded&&kept->weaponIds!=n.config){
         // The actor's list is made with the config's count, so only a list of the same length can be set in place.
-        const auto bad=unknownWeapon(kept->weaponIds,n.table);
+        const auto bad=unknownWeapon(kept->weaponIds,n);
         if(kept->weaponIds.size()!=n.config.size())n.missing.push_back("the config's weapon ids read "+idsText(n.config)+" and were "+idsText(kept->weaponIds)+" at the keep: another length, an actor's list cannot be set in place");
         else if(!bad.empty())n.missing.push_back("the weapon ids recorded at the keep "+idsText(kept->weaponIds)+": "+bad+" here");
         else{n.set=true;n.want=kept->weaponIds;}
-        return n;}
-    if(const auto bad=unknownWeapon(n.config,n.table);!bad.empty())n.missing.push_back("the config's weapon ids "+idsText(n.config)+": "+bad);
+    }
+    else if(const auto bad=unknownWeapon(n.config,n);!bad.empty())n.missing.push_back("the config's weapon ids "+idsText(n.config)+": "+bad);
+    // The keep's fallback (warriorkeep weapon=0xNN): used only when the unit's own weapon cannot be made here.
+    if(!n.missing.empty()&&kept&&kept->fallback>=0&&kept->config==config){
+        const auto own=n.missing;n.missing.clear();
+        if(!forced(kept->fallback,"the keep's fallback"))n.missing.insert(n.missing.begin(),own.begin(),own.end());}
     return n;
 }
 std::string warriorNeedsText(uint64_t config,const KeptWarrior* kept,const WarriorNeeds& n){
     std::string o="weapon ids of config "+hex(config)+" "+(n.configRead?idsText(n.config):std::string("unreadable"));
     if(kept&&kept->weaponIdsRead)o+=", at the keep "+idsText(kept->weaponIds)+(n.configRead?(kept->weaponIds==n.config?" (the same)":" (CHANGED)"):"");
     o+=", weapon parameters "+(n.tableRead?std::to_string(n.table.size()):std::string("unreadable"));
-    if(n.set)o+="; each new actor's list (actor+0x378) is set to the kept ids before it can be realized";
+    if(n.set)o+="; each new actor's list (actor+0x378) is set to "+(n.forced?idsText(n.want)+" "+weaponName(n.want.empty()?0:n.want[0])+" (weapon=0xNN, here or at the keep)":std::string("the kept ids"))+" before it can be realized";
     if(n.missing.empty())return o+"; nothing missing";
     o+="; MISSING: ";for(size_t i=0;i<n.missing.size();++i)o+=(i?"; ":"")+n.missing[i];
     return o;
@@ -1674,7 +1753,7 @@ void warriorAt(const discovery::Sampler& s,uint64_t base,const Command& c,const 
 #endif
         // What the body's realization reads untested (0x2ac07c0): no request while any of it is missing.
         const KeptWarrior* kept=state.kept&&resource==state.kept->resource?&*state.kept:nullptr;
-        const auto needs=warriorNeeds(s,base,pool.config,kept);
+        const auto needs=warriorNeeds(s,base,pool.config,kept,c.weapon);
         log("SPAWN warriorat realization: "+warriorNeedsText(pool.config,kept,needs)+"\n");
 #ifndef MUTANT_WARRIOR_WEAPON_CONFIG
         if(!needs.missing.empty())throw std::runtime_error("the body's weapon component would fault (0x293a5c1): "+needs.missing.front());
@@ -1723,7 +1802,7 @@ void warriorAt(const discovery::Sampler& s,uint64_t base,const Command& c,const 
 #ifdef MUTANT_WARRIOR_LEDGER
                 state.owned.push_back(fresh[i]);
 #endif
-                log("SPAWN warriorat id "+hex(id)+" kind "+std::to_string((id>>13)&0xff)+" actor "+hex(actor)+" moved "+std::to_string(moved)+" LOD "+field<uint32_t>(s,actor+ActorLod)+" weak body "+pointerField(s,actor+ActorBody)+" config "+pointerField(s,actor+ActorConfig)+" unit config "+pointerField(s,actor+ActorUnitConfig)+" weapon ids "+idsText(byteArray(s,actor+ActorWeaponIds).value_or(std::vector<uint8_t>{}))+(needs.set?" (set to the kept ids)":"")+"; the unit's own update realizes it within 680 m (236 m while a catcher fight runs): warriorbody after a few seconds\n");
+                log("SPAWN warriorat id "+hex(id)+" kind "+std::to_string((id>>13)&0xff)+" actor "+hex(actor)+" moved "+std::to_string(moved)+" LOD "+field<uint32_t>(s,actor+ActorLod)+" weak body "+pointerField(s,actor+ActorBody)+" config "+pointerField(s,actor+ActorConfig)+" unit config "+pointerField(s,actor+ActorUnitConfig)+" weapon ids "+idsText(byteArray(s,actor+ActorWeaponIds).value_or(std::vector<uint8_t>{}))+(needs.forced?" (set to the given weapon)":needs.set?" (set to the kept ids)":"")+"; the unit's own update realizes it within 680 m (236 m while a catcher fight runs): warriorbody after a few seconds\n");
             }catch(const std::exception& e){refuse("id "+hex(id)+" not moved ("+e.what()+"); retained for cleanup");}
         }
         log("SPAWN warriorat requested "+std::to_string(c.count)+" returned "+std::to_string(ids.size())+"; owned key coop-warrior count "+std::to_string(state.owned.size())+"\n");
@@ -1843,6 +1922,209 @@ std::string warriorIntact(const discovery::Sampler& s,uint64_t base,const KeptWa
     return {};
 #endif
 }
+
+// ---- Weapon parameters of a kept unit: shared by the warrior and the Higgs commands ----
+namespace {
+bool weaponHeld(const KeptWarrior& k,uint64_t object){return std::any_of(k.held.begin(),k.held.end(),[&](const ArenaHold& h){return h.object==object;});}
+// One reference on a counted engine object, read back; false when it is not one or the count did not move.
+bool weaponHold(const discovery::Sampler& s,uint64_t base,KeptWarrior& k,const WarriorApi& api,uint64_t object,const std::string& what){
+    if(weaponHeld(k,object))return true;
+    if(!imageObject(s,base,object)||!refs(s,object)||!api.addRef)return false;
+    const uint32_t before=refs(s,object);
+#ifndef MUTANT_WARRIOR_WEAPON_KEEP_REF
+    api.addRef(object);
+#endif
+    if(refs(s,object)!=before+1)return false;
+    k.held.push_back({object,rvaOf(s,base,object),what});return true;
+}
+// The references of owner at these offsets, and those of an array of references: each held and its slot recorded.
+uint32_t weaponRefs(const discovery::Sampler& s,uint64_t base,KeptWarrior& k,const WarriorApi& api,uint64_t owner,const std::string& what,std::initializer_list<uint64_t> offsets,std::initializer_list<uint64_t> arrays){
+    uint32_t n=0;
+    auto one=[&](uint64_t at,const std::string& name,uint64_t array,uint64_t data,uint32_t count,bool entity){
+        const uint64_t object=get<uint64_t>(s,at);
+        if(!object||!weaponHold(s,base,k,api,object,name))return;
+        WarriorSlot l;l.owner=owner;l.at=at;l.object=object;l.what=name;l.array=array;l.arrayData=data;l.arrayCount=count;l.entity=entity;k.weaponSlots.push_back(l);++n;};
+    for(const auto off:offsets)one(owner+off,what+"'s reference +"+hex(off),0,0,0,false);
+    for(const auto array:arrays){uint32_t count=0;uint64_t data=0;
+        if(!s.read(owner+array,&count,4)||!s.read(owner+array+8,&data,8)||!count||count>MaxComponents||!data)continue;
+        for(uint32_t i=0;i<count;++i)one(data+8*uint64_t(i),what+"'s array +"+hex(array)+" element "+std::to_string(i),array,data,count,false);}
+    return n;
+}
+uint32_t weaponCount(const std::vector<std::pair<uint16_t,uint64_t>>& table,uint64_t object){
+    return uint32_t(std::count_if(table.begin(),table.end(),[&](const std::pair<uint16_t,uint64_t>& e){return e.second==object;}));
+}
+const std::vector<std::pair<uint16_t,uint64_t>>& weaponTableOf(const WeaponTables& t,const KeptWeapon& w){return w.projectile?t.projectiles:t.weapons;}
+std::string weaponKind(const KeptWeapon& w){return std::string(w.projectile?"projectile parameter ":"weapon parameter ")+(w.projectile?hex(w.id):weaponText(w.id));}
+}
+void weaponsKeep(const discovery::Sampler& s,uint64_t base,KeptWarrior& k,const std::vector<uint8_t>& ids,const WarriorApi& api,const Log& log,const std::string& tag){
+    auto say=[&](const std::string& row){log("SPAWN "+tag+": "+row+"\n");};
+    const auto t=weaponTables(s,base);
+    if(!t.read){say("the weapon parameters are NOT held: "+t.why);return;}
+    k.zeroAtKeep=weaponFind(t.weapons,0)!=0;
+    say("weapon tables: "+std::to_string(t.weapons.size())+" weapon, "+std::to_string(t.magazines.size())+" magazine, "+std::to_string(t.projectiles.size())+" projectile, "+std::to_string(t.parts.size())+" parts, "+std::to_string(t.attacks.size())+" attack parameters");
+    std::vector<uint8_t> done;
+    for(const auto id:ids){
+        if(std::find(done.begin(),done.end(),id)!=done.end())continue;
+        done.push_back(id);
+        const uint64_t parameter=weaponFind(t.weapons,id);const std::string what="weapon parameter "+weaponText(id);
+        if(!parameter){say(what+": none in the table, nothing held");continue;}
+        const uint32_t before=refs(s,parameter);
+        if(!weaponHold(s,base,k,api,parameter,what)){say(what+" "+hex(parameter)+" is not a counted object or its reference was not verified: not held");continue;}
+        if(std::none_of(k.weapons.begin(),k.weapons.end(),[&](const KeptWeapon& w){return w.object==parameter;}))k.weapons.push_back({parameter,id,false,false});
+        // Its own references (texts, list item, entity resources, sounds, animation; the extra sounds array).
+        uint32_t own=weaponRefs(s,base,k,api,parameter,what,{0x28,0x30,0x38,0x40,0x48,0x58,0x60,0x70,ParameterEntity,0xb8,0xc0,0xc8,0xd0,0xd8,0xe0,0xe8,ParameterInCase},{ParameterExSounds}),deep=0,projectiles=0;
+        for(auto& l:k.weaponSlots)if(l.owner==parameter&&(l.at==parameter+ParameterEntity||l.at==parameter+ParameterInCase)){
+            l.entity=true;const uint64_t entity=l.object;
+            // What a weapon entity resource names: the EntityResource part, then DSWeaponEntityResource's own.
+            deep+=weaponRefs(s,base,k,api,entity,what+"'s entity resource",{0x48,0x58,0x68},{EntityComponents});
+            if(reflectedType(s,base,entity)==WeaponEntityType)deep+=weaponRefs(s,base,k,api,entity,what+"'s entity resource",{0x110,0x168,0x170,0x178,0x180,0x188,0x190,0x198},{0x100});}
+        // The projectile parameters of its magazines come and go with a file as the weapon parameters do.
+        const auto magazines=byteArray(s,parameter+ParameterMagazines),sub=byteArray(s,parameter+ParameterSubMagazines);
+        if(magazines&&sub)for(const auto* list:{&*magazines,&*sub})for(const auto m:*list){
+            const uint64_t magazine=weaponFind(t.magazines,m);uint8_t pid=0;
+            if(!magazine||!s.read(magazine+MagazineProjectile,&pid,1))continue;
+            const uint64_t projectile=weaponFind(t.projectiles,pid);const std::string name="projectile parameter "+hex(pid);
+            if(!projectile||std::any_of(k.weapons.begin(),k.weapons.end(),[&](const KeptWeapon& w){return w.object==projectile;}))continue;
+            if(!weaponHold(s,base,k,api,projectile,name))continue;
+            k.weapons.push_back({projectile,pid,true,false});++projectiles;
+            deep+=weaponRefs(s,base,k,api,projectile,name,{0x28,0x30,0x40,0x48,0x50,0x58,0x60,0x68,0x70},{});}
+        const auto bad=weaponIncomplete(s,t,id);
+        say(what+" "+hex(parameter)+" held, references "+std::to_string(before)+" -> "+std::to_string(refs(s,parameter))+"; "+std::to_string(own)+" of its references held, entity resource (+0x80) "+pointerField(s,parameter+ParameterEntity)
+            +", "+std::to_string(projectiles)+" projectile parameter(s), "+std::to_string(deep)+" reference(s) one level down; "+(bad.empty()?std::string("complete"):"INCOMPLETE here: "+bad));}
+}
+std::string weaponsRestore(const discovery::Sampler& s,uint64_t base,KeptWarrior& k,const WarriorApi& api,bool entity,const Log& log,const std::string& tag){
+    auto say=[&](const std::string& row){log("SPAWN "+tag+": "+row+"\n");};
+    if(k.weapons.empty())return {};
+    auto t=weaponTables(s,base);
+    if(!t.read)return "the weapon parameter tables are unreadable ("+t.why+"): nothing registered";
+    // What the table lacks and the mod still holds as the object it kept.
+    std::vector<KeptWeapon*> add;
+    for(auto& w:k.weapons){
+        if(!heldWarrior(s,base,k,w.object)){say(weaponKind(w)+" "+hex(w.object)+" is no longer the held object: not registered");continue;}
+        const uint64_t now=weaponFind(weaponTableOf(t,w),w.id);
+#ifndef MUTANT_WARRIOR_WEAPON_REGISTER_TWICE
+        if(now){say(weaponKind(w)+": the table has "+(now==w.object?std::string("the held object"):"another object "+hex(now))+" ("+(w.registered&&now==w.object?"registered here before":"registered by the game")+"): nothing to register");continue;}
+#else
+        (void)now;
+#endif
+        add.push_back(&w);}
+    auto adding=[&](uint64_t object){return std::any_of(add.begin(),add.end(),[&](const KeptWeapon* w){return w->object==object;});};
+    // The recorded references. Entity resources of a parameter registered here are not used unless asked for:
+    // the game makes no weapon entity while the reference is null (0x291af79), and reads a new entity's
+    // resource stream untested when it is set (0x291b0b0).
+    for(auto& l:k.weaponSlots){uint64_t now=0;const auto slot=slotNow(s,base,k,l,now);
+#ifndef MUTANT_WARRIOR_WEAPON_ENTITY
+        if(l.entity&&!entity&&adding(l.owner)){
+            if(slot==SlotNow::Restorable){say(l.what+" (an entity resource) is null after the unload and stays null: no weapon entity is made (restore with the word entity to set it)");continue;}
+            if(slot==SlotNow::Kept&&!l.set&&!l.taken&&api.poke){
+                const uint64_t none=0;api.poke(l.at,&none,8);
+                if(get<uint64_t>(s,l.at)){say(l.what+" (an entity resource) could not be taken out");continue;}
+                l.taken=true;say(l.what+" (an entity resource) taken out of the parameter, its reference kept here: no weapon entity is made (the drop puts it back)");continue;}
+            continue;}
+#endif
+        if(slot!=SlotNow::Restorable){if(slot!=SlotNow::Kept&&slot!=SlotNow::Gone)say(slotText(s,base,k,l)+": left alone");continue;}
+        if(!api.poke||!api.addRef)continue;
+        const uint32_t before=refs(s,l.object);
+        api.poke(l.at,&l.object,8);api.addRef(l.object);
+        const bool written=get<uint64_t>(s,l.at)==l.object,counted=refs(s,l.object)==before+1;
+        if(!written||!counted){
+            if(written&&!counted){const uint64_t none=0;api.poke(l.at,&none,8);}
+            if(!written&&counted&&api.release)api.release(l.object);
+            say(l.what+" could not be set to the held "+hex(l.object)+": left null");continue;}
+        l.set=true;}
+    {size_t set=0,null=0;for(const auto& l:k.weaponSlots){uint64_t now=0;if(l.set)++set;if(slotNow(s,base,k,l,now)==SlotNow::Restorable)++null;}
+     say("weapon references: "+std::to_string(k.weaponSlots.size())+" recorded, "+std::to_string(set)+" set again by this command, "+std::to_string(null)+" null");}
+    if(add.empty())return {};
+    // Only a weapon parameter that will be complete is registered: with the projectiles registered beside it.
+    {auto after=t;for(const auto* w:add)(w->projectile?after.projectiles:after.weapons).push_back({w->id,w->object});
+     for(auto it=add.begin();it!=add.end();){
+        const auto bad=(*it)->projectile?std::string():weaponIncomplete(s,after,uint8_t((*it)->id));
+        if(bad.empty()){++it;continue;}
+        say(weaponKind(**it)+" is NOT registered: it would be incomplete here: "+bad);it=add.erase(it);}}
+    if(add.empty())return "no held weapon parameter can be registered complete";
+    if(!api.registerWeapons)return "the weapon registration native is missing";
+    std::vector<uint64_t> objects;for(auto* w:add){objects.push_back(w->object);w->registered=true;}   // cleanup ownership before the native runs
+    k.weaponSystem=t.system;
+    const size_t weaponsBefore=t.weapons.size(),projectilesBefore=t.projectiles.size();
+    api.registerWeapons(objects);
+    t=weaponTables(s,base);
+    if(!t.read)return "the weapon parameter tables are unreadable after the registration ("+t.why+")";
+    std::string failed;
+    for(auto* w:add){const auto n=weaponCount(weaponTableOf(t,*w),w->object);
+#ifndef MUTANT_WARRIOR_WEAPON_REGISTER_VERIFY
+        if(n!=1){if(!n)w->registered=false;failed+=(failed.empty()?"":", ")+weaponKind(*w)+" is in the table "+std::to_string(n)+" times";continue;}
+#else
+        (void)n;
+#endif
+        say(weaponKind(*w)+" "+hex(w->object)+" registered with the game's loaded-objects handler (0x29281f0)");}
+    say("weapon parameters "+std::to_string(weaponsBefore)+" -> "+std::to_string(t.weapons.size())+", projectile parameters "+std::to_string(projectilesBefore)+" -> "+std::to_string(t.projectiles.size()));
+    return failed.empty()?failed:"registration not verified: "+failed;
+}
+std::string weaponsDrop(const discovery::Sampler& s,uint64_t base,KeptWarrior& k,const WarriorApi& api,const Log& log,const std::string& tag){
+    auto say=[&](const std::string& row){log("SPAWN "+tag+": "+row+"\n");};
+    std::vector<uint64_t> objects;
+    const bool any=std::any_of(k.weapons.begin(),k.weapons.end(),[](const KeptWeapon& w){return w.registered;});
+#ifndef MUTANT_WARRIOR_WEAPON_UNREGISTER_OURS
+    if(any)
+#else
+    if(!k.weapons.empty())
+#endif
+    {
+        auto t=weaponTables(s,base);
+        if(!t.read)return "the weapon parameter tables are unreadable ("+t.why+"): the registered parameters and the holds stay";
+        if(t.system!=k.weaponSystem&&any){say("the weapon system is another object than at the registration: nothing to unregister");for(auto& w:k.weapons)w.registered=false;}
+        else for(auto& w:k.weapons){
+#ifndef MUTANT_WARRIOR_WEAPON_UNREGISTER_OURS
+            if(!w.registered)continue;
+#endif
+            if(weaponCount(weaponTableOf(t,w),w.object))objects.push_back(w.object);else{say(weaponKind(w)+" is no longer in the table: nothing to unregister");w.registered=false;}}
+        if(!objects.empty()){
+            if(!api.unregisterWeapons)return "the weapon unregistration native is missing: the holds stay";
+#ifndef MUTANT_WARRIOR_WEAPON_UNREGISTER
+            api.unregisterWeapons(objects);
+#endif
+            t=weaponTables(s,base);
+            if(!t.read)return "the weapon parameter tables are unreadable after the unregistration: the holds stay";
+            for(auto& w:k.weapons)if(std::find(objects.begin(),objects.end(),w.object)!=objects.end()){
+                if(weaponCount(weaponTableOf(t,w),w.object))return weaponKind(w)+" is still in the table after 0x292b820: the holds stay";
+                w.registered=false;say(weaponKind(w)+" "+hex(w.object)+" unregistered with the game's removed-objects handler (0x292b820)");}}
+    }
+    for(auto& l:k.weaponSlots){uint64_t now=0;const auto slot=slotNow(s,base,k,l,now);
+        if(l.set){
+            const bool ours=api.poke&&api.release&&slot==SlotNow::Kept&&refs(s,l.object);
+            if(ours){const uint64_t none=0;api.poke(l.at,&none,8);api.release(l.object);}
+            l.set=false;}
+        if(l.taken){
+            // The reference the slot held came with the pointer: back into the slot, or given back.
+            if(api.poke&&slot==SlotNow::Restorable){api.poke(l.at,&l.object,8);say(l.what+" put back");}
+            else if(api.release&&heldWarrior(s,base,k,l.object)){api.release(l.object);say(l.what+" could not be put back: its reference given back");}
+            l.taken=false;}}
+    k.weapons.clear();k.weaponSlots.clear();k.weaponSystem=0;
+    return {};
+}
+void weaponsReport(const discovery::Sampler& s,uint64_t base,const KeptWarrior& k,const std::vector<uint8_t>& ids,const Log& log,const std::string& tag){
+    auto say=[&](const std::string& row){log("SPAWN "+tag+" "+row+"\n");};
+    const auto t=weaponTables(s,base);
+    if(!t.read){say("weapon tables unreadable: "+t.why);return;}
+    std::string all,usable;
+    for(const auto& e:t.weapons){all+=(all.empty()?"":", ")+hex(e.first)+" "+weaponName(uint8_t(e.first));
+        if(e.first&&weaponIncomplete(s,t,uint8_t(e.first)).empty())usable+=(usable.empty()?"":" ")+hex(e.first);}
+    say("weapon table: "+std::to_string(t.weapons.size())+" weapon parameters ["+all+"]; "+std::to_string(t.magazines.size())+" magazine, "+std::to_string(t.projectiles.size())+" projectile, "+std::to_string(t.parts.size())+" parts, "+std::to_string(t.attacks.size())+" attack parameters");
+    say("weapon ids with a complete parameter here (usable as weapon=0xNN): ["+usable+"]");
+    for(const auto id:ids)if(std::none_of(k.weapons.begin(),k.weapons.end(),[&](const KeptWeapon& w){return !w.projectile&&w.id==id;})){
+        const auto bad=weaponIncomplete(s,t,id);
+        say("weapon id "+weaponText(id)+": no parameter held; in the table: "+(weaponFind(t.weapons,id)?(bad.empty()?std::string("yes, complete"):"yes, INCOMPLETE: "+bad):std::string("MISSING")));}
+    for(const auto& w:k.weapons){
+        const bool same=heldWarrior(s,base,k,w.object);const uint64_t now=weaponFind(weaponTableOf(t,w),w.id);
+        size_t recorded=0,null=0,taken=0;
+        for(const auto& l:k.weaponSlots)if(l.owner==w.object){uint64_t at=0;++recorded;if(l.taken)++taken;else if(slotNow(s,base,k,l,at)==SlotNow::Restorable)++null;}
+        const auto bad=w.projectile?std::string():weaponIncomplete(s,t,uint8_t(w.id));
+        say(weaponKind(w)+" "+hex(w.object)+": "+(same?"same object, references "+std::to_string(refs(s,w.object)):std::string("CHANGED (freed or reused)"))
+            +"; in the table: "+(!now?std::string("MISSING (the restore registers the held one)"):now!=w.object?"another object "+hex(now)+" (registered by the game)":w.registered?std::string("registered by the restore"):std::string("registered by the game"))
+            +(w.projectile?std::string():"; "+(bad.empty()?std::string("complete"):bad=="names no weapon parameter"?std::string("not checked while missing"):"INCOMPLETE: "+bad))
+            +(w.projectile||!same?std::string():"; entity resource (+0x80) "+pointerField(s,w.object+ParameterEntity))
+            +"; references recorded "+std::to_string(recorded)+", null "+std::to_string(null)+", taken out "+std::to_string(taken));}
+}
 namespace {
 const char* streamText(int stream){return stream==2?"loaded":stream==1?"linked, not loaded":"no link";}
 }
@@ -1920,6 +2202,12 @@ void warriorKeep(const discovery::Sampler& s,uint64_t base,const Command& c,Warr
         if(const auto ids=byteArray(s,pool.config+ConfigWeaponIds)){k.weaponIds=*ids;k.weaponIdsRead=true;}
         {const auto needs=warriorNeeds(s,base,pool.config,nullptr);
          log("SPAWN warriorkeep: "+warriorNeedsText(pool.config,nullptr,needs)+(k.weaponIdsRead?"; recorded":"; NOT recorded")+"\n");}
+        // The weapon parameters of those ids (and of id 0, asked for in the slots past the list) come and go with
+        // the replay's file: held here with what they reference, registered again by warriorrestore.
+        {auto ids=k.weaponIds;ids.push_back(0);weaponsKeep(s,base,k,ids,api,log,"warriorkeep");}
+        if(c.weapon>=0){k.fallback=c.weapon;
+            const auto bad=weaponsMissing(s,base,{uint8_t(c.weapon)});
+            log("SPAWN warriorkeep: fallback weapon "+weaponText(uint16_t(c.weapon&0xff))+" recorded (used by warriorat when the unit's own weapon has no complete parameter); here: "+(bad.empty()?std::string("complete"):bad)+"\n");}
         state.kept=k;
         log("SPAWN warriorkeep ready: resource "+hex(resource)+" UUID "+fullUuid(s,resource+ResourceUuid)+", "+std::to_string(k.held.size())+" objects held, "+std::to_string(k.slots.size())+" references recorded; the replay may end (warriorrelease first)\n");
     }catch(const std::exception& e){refuse(e.what());}
@@ -1945,6 +2233,7 @@ void warriorKeptRead(const discovery::Sampler& s,uint64_t base,const WarriorStat
     for(const auto& l:k.slots){
         const auto text=slotText(s,base,k,l);
         log("SPAWN warrior reference "+(text.empty()?l.what+" names "+hex(l.object)+" as kept":text)+(l.set?" (set by warriorrestore)":"")+"\n");}
+    {auto ids=k.weaponIds;ids.push_back(0);if(k.fallback>=0)ids.push_back(uint8_t(k.fallback));weaponsReport(s,base,k,ids,log,"warrior");}
     // The body the game would use: the stream's loaded data and the entity resource it names (a held one had its own
     // references cleared by the unload; only one level of them is held and set again).
     const uint64_t entity=body?get<uint64_t>(s,body+BodyEntityResource):0;
@@ -1964,7 +2253,7 @@ void warriorKeptRead(const discovery::Sampler& s,uint64_t base,const WarriorStat
     std::string all;for(size_t i=0;i<missing.size();++i)all+=(i?"; ":"")+missing[i];
     log("SPAWN warrior realization "+(missing.empty()?std::string("ready: warriorat would not be refused for any of these"):"NOT ready: "+all)+"\n");
 }
-void warriorRestore(const discovery::Sampler& s,uint64_t base,WarriorState& state,const WarriorApi& api,const Log& log){
+void warriorRestore(const discovery::Sampler& s,uint64_t base,WarriorState& state,const WarriorApi& api,const Log& log,bool weaponEntity){
     auto refuse=[&](const std::string& why){log("SPAWN warriorrestore refused: "+why+"\n");};
     if(!state.kept)return refuse("nothing kept (warriorkeep inside the Cliff replay first)");
     if(!api.list||!api.poke||!api.addRef)return refuse("the listing or reference natives are missing");
@@ -2038,6 +2327,9 @@ void warriorRestore(const discovery::Sampler& s,uint64_t base,WarriorState& stat
 #endif
             log(std::string("SPAWN warriorrestore: the body stream has no link and ")+(held?"the link native is missing":"the body data is no longer held")+": a unit made now gets no body\n");
     }
+    // The weapon parameters before the unit: no actor can be made while one is missing (warriorat's guard).
+    if(const auto why=weaponsRestore(s,base,k,api,weaponEntity,log,"warriorrestore");!why.empty())
+        log("SPAWN warriorrestore: weapons: "+why+"; warriorat refuses while a weapon id has no complete parameter (or give it weapon=0xNN)\n");
     if(u.unit){log("SPAWN warriorrestore: the unit "+hex(u.unit)+" of the kept resource is loaded already (the replay's, or restored before): nothing to do\n");return;}
 #ifndef MUTANT_WARRIOR_RESTORE_RECEIPT
     k.listed=true;k.manager=manager;   // cleanup ownership before the native runs
@@ -2077,6 +2369,8 @@ void warriorDrop(const discovery::Sampler& s,uint64_t base,WarriorState& state,c
             if(!warriorUnits(s,base,k.resource,k.uuid,after)||after.unit)return refuse("the unit is still listed after 0x22fb000: the references stay");
             k.listed=false;log("SPAWN warriordrop: restored unit "+hex(u.unit)+" taken away (0x22fb000)\n");}
     }
+    // The weapon parameters registered here leave the table before anything they name is given back.
+    if(const auto why=weaponsDrop(s,base,k,api,log,"warriordrop");!why.empty())return refuse(why);
     // The references warriorrestore set: null again and their reference given back, while the slot's owner is still
     // the object it was and the slot still names what was set (a freed owner released them itself).
     for(auto& l:k.slots)if(l.set){
@@ -2306,6 +2600,10 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
             say("resource "+hex(k.resource)+" config "+hex(h.config)+" body stream "+streamText(bodyStream(s,k.resource))+" body "+hex(bodyData(s,k.resource))+" owned "+std::to_string(state.owned.has_value()));
             for(const auto& hold:k.held)say("held "+hold.what+" "+hex(hold.object)+" references "+std::to_string(refs(s,hold.object)));
             for(const auto& l:k.slots)say("reference "+l.what+" "+pointerField(s,l.at)+(l.set?" (set by higgsrestore)":""));
+            weaponsReport(s,b,k,{HiggsRifle,HiggsKnife,0},log,"higgs");
+            {const auto missing=weaponsMissing(s,b,{HiggsRifle,HiggsKnife,0});
+             say("realization: weapon ids [0x3c 0x4e 0x0] (the Higgs weapon component lists them itself, 0x2fcf7e0)"+(missing.empty()?std::string("; nothing missing"):"; MISSING: "+missing));
+             say(missing.empty()?"realization ready: higgsat would not be refused for the weapons":"realization NOT ready: "+missing);}
             return;}
         if(c.verb==Verb::HiggsRelease){higgsReleaseOwned(s,b,state,api);say("native lookup gone, live 0, body null (or no owned actor)");return;}
         higgsRequire(rapi.addRef&&rapi.release&&rapi.poke&&api.allocate&&api.free,"reference/memory callbacks missing");
@@ -2331,6 +2629,10 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
                 for(auto off:{0x78u,0x88u})higgsArray(s,b,h,api,h.config,off,false);
                 higgsSame(s,b,h,true);
             }catch(...){for(auto it=k.held.rbegin();it!=k.held.rend();++it)rapi.release(it->object);throw;}
+            // His weapon parameters come and go with the replay's file: held with what they reference.
+#ifndef MUTANT_HIGGS_WEAPON_KEEP
+            weaponsKeep(s,b,k,{HiggsRifle,HiggsKnife,0},rapi,log,HiggsKeep);
+#endif
             state.kept=std::move(h);say("ready: "+std::to_string(state.kept->refs.held.size())+" objects held, "+std::to_string(state.kept->refs.slots.size())+" reference slots, "+std::to_string(state.kept->arrays.size())+" arrays; mission actor untouched");return;}
         higgsRequire(state.kept.has_value(),"nothing kept; higgskeep in replay 34 first");
         auto& h=*state.kept;auto& k=h.refs;
@@ -2351,6 +2653,10 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
                 higgsRequire(warriorUnits(s,b,k.resource,k.uuid,after)&&!after.unit,"unit removal not verified; holds retained");
 #endif
             }
+            // The weapon parameters registered here leave the table before anything they name is given back.
+#ifndef MUTANT_HIGGS_WEAPON_DROP
+            if(const auto why=weaponsDrop(s,b,k,rapi,log,HiggsDrop);!why.empty())throw std::runtime_error(why);
+#endif
             for(auto& a:h.arrays)if(a.set){
                 higgsRequire(get<uint64_t>(s,a.owner+a.offset+8)==a.data&&get<uint32_t>(s,a.owner+a.offset)==a.count,"restored array changed; holds retained");
                 uint8_t empty[16]{};rapi.poke(a.owner+a.offset,empty,16);
@@ -2396,6 +2702,10 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
             higgsSame(s,b,h,true);
             if(!bodyStream(s,k.resource))rapi.link(k.resource+BodyStream,k.body);
             higgsRequire(bodyStream(s,k.resource)!=0,"body relink not verified; no unit listed");
+            // His weapon parameters before the unit: higgsat refuses while one is missing.
+#ifndef MUTANT_HIGGS_WEAPON_RESTORE
+            if(const auto why=weaponsRestore(s,b,k,rapi,c.mode==1,log,HiggsRestore);!why.empty())say("weapons: "+why+"; higgsat refuses while a weapon id has no complete parameter");
+#endif
             if(!units.unit){k.listed=true;k.manager=get<uint64_t>(s,b+ActorManagerSlot);rapi.list(k.resource);}
             const auto p=higgsPool(s,b,k);say("unit "+hex(p.units.unit)+" pool 1 live "+std::to_string(p.live)+" body stream "+streamText(bodyStream(s,k.resource))+"; higgskept until loaded");return;}
         higgsRequire(c.verb==Verb::HiggsAt&&c.hasAt&&finite(c.at)&&!state.owned,"finite X Y Z required, or owned actor remains");
@@ -2411,6 +2721,12 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
         higgsRequire(currentBody!=k.body&&oldEntity!=k.slots.end()&&currentEntity!=oldEntity->object,
             "body/entity still the retained objects; wait for a fresh stream load, do not use cleared deep dependencies");
 #endif
+        // The body's weapon component asks the weapon system for these three ids and reads the answer untested
+        // (0x2fcf7e0 -> 0x2bafaa0 -> 0x293a580; crash of 2026-11-24): no actor while one has no complete parameter.
+        auto weapons=[&]{return weaponsMissing(s,b,{HiggsRifle,HiggsKnife,0});};
+#ifndef MUTANT_HIGGS_WEAPON_AT
+        higgsRequire(weapons().empty(),"the body's weapon component would fault (0x293a5c1): "+weapons());
+#endif
         const auto p=higgsPool(s,b,k);
 #ifndef MUTANT_HIGGS_ROOM
         higgsRequire(!p.live,"Higgs pool occupied; mission actors are never released here");
@@ -2425,6 +2741,10 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
         try{
             uint32_t id=NoActor;const bool inserted=api.insert(p.units.unit,c.at,id);
             higgsRequire(inserted&&id==o.id&&api.find(id)==o.actor&&get<uint8_t>(s,o.actor+ActorLive)==1,"insert/out-ID/native lookup mismatch");
+#ifndef MUTANT_HIGGS_WEAPON_AFTER
+            // Checked again with the actor made, before the game's update can realize it: the catch releases it.
+            higgsRequire(weapons().empty(),"the body's weapon component would fault (0x293a5c1): "+weapons());
+#endif
             const auto fallback=get<uint64_t>(s,o.actor+0x180);
 #ifndef MUTANT_HIGGS_POINTERS
             higgsRequire(get<uint64_t>(s,o.actor+ActorUnit)==o.unit&&!get<uint64_t>(s,o.actor+0x18)
@@ -2597,6 +2917,8 @@ WarriorApi nativeWarriors(discovery::Sampler& s){
     check(s,CollectionDestroy,{0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48},"the collection destructor 0x19064f0");
     check(s,ObjectRelease,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xb8,0xff,0xff,0xff,0xff,0xf0,0x0f},"the engine release 0x19f5e50");
     check(s,StreamLink,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48},"the streaming manager's link 0x1ddb370");
+    check(s,WeaponRegister,{0x48,0x89,0x5c,0x24,0x18,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57},"the weapon system's loaded-objects handler 0x29281f0");
+    check(s,WeaponUnregister,{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x6c,0x24,0x20,0x56,0x57,0x41,0x54,0x41,0x56},"the weapon system's removed-objects handler 0x292b820");
     if(*reinterpret_cast<uint64_t*>(s.base+CollectionVtable)!=s.base+0x1906230)throw std::runtime_error("the object collection's vtable differs from the pinned image");
     if(get<uint64_t>(s,s.base+WarriorActorVtable+0x100)!=s.base+MuleBodyCreate)throw std::runtime_error("the MULE actor's body creation slot changed");
     if(get<uint64_t>(s,s.base+StreamManagerVtable+0x18)!=s.base+StreamLink)throw std::runtime_error("the streaming manager's link slot changed");
@@ -2613,6 +2935,18 @@ WarriorApi nativeWarriors(discovery::Sampler& s){
         try{reinterpret_cast<void(*)(uint64_t,Collection*)>(B+handler)(M,&c);}
         catch(...){reinterpret_cast<void(*)(Collection*)>(B+CollectionDestroy)(&c);throw;}
         reinterpret_cast<void(*)(Collection*)>(B+CollectionDestroy)(&c);};
+    // The same for the weapon system: its handlers take the weapon and projectile parameters of a collection
+    // (0x366b38b / 0x366b75a hand every loaded and removed collection to them).
+    auto weapons=[B](uint64_t handler,const std::vector<uint64_t>& objects){
+        const uint64_t system=*reinterpret_cast<uint64_t*>(B+WeaponSystemSlot);if(!system||objects.empty())return;
+        struct Collection{uint64_t vtable,index0,index1;int32_t count,capacity;uint64_t data;} c{B+CollectionVtable,0,0,0,0,0};
+        for(const auto object:objects)reinterpret_cast<void(*)(Collection*,uint64_t)>(B+CollectionAdd)(&c,object);
+        reinterpret_cast<void(*)(Collection*)>(B+CollectionIndex)(&c);
+        try{reinterpret_cast<void(*)(uint64_t,Collection*)>(B+handler)(system,&c);}
+        catch(...){reinterpret_cast<void(*)(Collection*)>(B+CollectionDestroy)(&c);throw;}
+        reinterpret_cast<void(*)(Collection*)>(B+CollectionDestroy)(&c);};
+    a.registerWeapons=[weapons](const std::vector<uint64_t>& objects){weapons(WeaponRegister,objects);};
+    a.unregisterWeapons=[weapons](const std::vector<uint64_t>& objects){weapons(WeaponUnregister,objects);};
     a.list=[handle](uint64_t r){handle(ListUnits,r);};
     a.unlist=[handle](uint64_t r){handle(UnlistUnits,r);};
     a.promote=[B](uint64_t actor){reinterpret_cast<void(*)(uint64_t)>(B+LodFinish)(actor);};

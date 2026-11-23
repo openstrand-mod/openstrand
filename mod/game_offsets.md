@@ -10654,7 +10654,9 @@ object too, `warriorat 1` near a MULE camp returned one id at LOD 0. About 3 s l
 - Binary: `*(image+0x7beb0f8)` is the `DSWeaponSystem` (descriptor `0x4bdfca0`, made by `0x29198c0`, torn down by
   `0x291bbd0`). Its init `0x2925410` fills the table at `+0x10` with every `DSWeaponParameter` (descriptor `0x4bde4f0`,
   0x178 bytes, id byte `+0x20`) of the collection at `*(*(image+0x7c309a8)+0x270)` (`0x29094d0`, its only callers are
-  the init and itself). `image+0x7c309a8` is set once at start (`0x2630a0b`). No other writer of the table was looked for.
+  the init and itself). `image+0x7c309a8` is set once at start (`0x2630a0b`). The other writers are the system's
+  loaded and removed objects handlers
+  ([Weapon parameters in the open world](#weapon-parameters-in-the-open-world)).
 - Binary: `actor+0x378` is an `Array<u8>` (`i32` count, `i32` capacity, data at `+8`). The actor setup copies the
   config's `InitWeaponIds` into it (`0x2aae58e..0x2aae5fc`: count `config+0x20`, data `config+0x28`, appended with
   `0x26b53e0`); a type-2 unit gets the single id `0x4f` instead. The config is the kept `DSMuleConfig`.
@@ -10664,8 +10666,9 @@ object too, `warriorat 1` near a MULE camp returned one id at LOD 0. About 3 s l
   ids did not read in the world as they did in the replay (a count of at least 1 and a first byte that is no weapon
   id). How the unload does that to a held config was not found; a destructor run on an object that is still
   referenced would leave exactly this (count kept, storage freed) and would also explain the nulled references. **Not
-  excluded:** a table that differs between the replay and the world. `warriorkept` now prints both sides (the config's
-  ids now and at the keep, the table's size), which settles it at the next run.
+  excluded:** a table that differs between the replay and the world. Live (2026-11-24): that was the cause. The
+  config's ids read `[0x40]` on both sides and the world's table has no parameter with that id; the inference above
+  is wrong.
 - Not the cause (live): the body was not made from a held, hollow object; the stream supplied new body data and a new
   entity resource, and the entity was created from them.
 
@@ -10704,6 +10707,10 @@ actor manager's update while the worker realizes actors, so the two do not overl
 | `warriorat N X Y Z [0xR]` | Unchanged request. A resource needs config, unit config and low-LOD data; a kept resource must be intact, which includes every recorded reference of the held objects (a restorable one is refused: `warriorrestore` first); each new actor must carry the unit, `&resource+0x38`, the resource's config and unit config, a pending record and a weapon id list whose every id has a weapon parameter, else it is released at once (held without a LOD when the release fails) | As before, plus those, and a config weapon id without a weapon parameter |
 | `warriorbody` | Realization check and promotion as above; prints the weapon ids of the config, of the keep and of the actor | Stream not loaded, an actor the game keeps without a LOD, a changed identity, an actor weapon id without a weapon parameter |
 | `warriordrop` | A unit `warriorrestore` made is taken away with `0x22fb000` (only as the kept object, with no live actor); each reference `warriorrestore` set that still names its object is nulled and its reference given back; then each held object that is still the same object is released | Owned warriors, a live actor in the restored unit, an unreadable unit list |
+
+Weapons: `warriorkeep [0xR] [weapon=0xNN]`, `warriorrestore [entity]` and `warriorat ... [weapon=0xNN]` also hold, register
+and check the weapon parameters, and `warriordrop` unregisters them: see
+[Weapon parameters in the open world](#weapon-parameters-in-the-open-world).
 
 `roomexit` refuses while a restored warrior unit is listed. A load does not release the references. When the actor
 manager's address changes the mod forgets that it listed the unit and says so.
@@ -10747,10 +10754,9 @@ object).
 - The code that clears a kept object's references at its file's unload.
 - Whether an effect made from a held object whose own references the unload cleared works or faults: only one level
   is held. (The re-streamed body data named a new entity resource, live 2026-11-23, so the body is not made from one.)
-- What the unload does to a held config's weapon id array, and whether the weapon system's table is the same in the
-  replay and in the world (see "The weapon ids a body needs").
-- Whether the weapons of Cliff's soldiers can be made in the world once their ids resolve: `0x293a580` goes on to
-  build the weapon from the parameter (its array at `+0x148`), and what that needs loaded was not read.
+- Settled live (2026-11-24): the kept config's weapon ids read the same in the world; the weapon system's table
+  differs (89 parameters in the replay, 69 in the world). See
+  [Weapon parameters in the open world](#weapon-parameters-in-the-open-world).
 - Whether `actor+0x1086` keeps an actor without a body in every case: read in `0x2ad13b0` only, never set by the mod
   in a game.
 - Whether the unload empties the entity resource's component array or nulls its elements, and what the two
@@ -10765,6 +10771,134 @@ object).
 - A restored unit across a load, a Game Over or a private-room entry: nothing unloads a unit the mod listed, and a
   live warrior's entity would go with the world while its actor stays. Release and drop before any of them.
 - Whether a second Cliff replay reuses the kept resource object or loads a second one with the same UUID.
+
+
+## Weapon parameters in the open world
+
+Engineering reference for the weapon handling shared by the warrior and Higgs lab commands (`mod/spawners.h`:
+`weaponsKeep`, `weaponsRestore`, `weaponsDrop`, `weaponsReport`, `weaponIncomplete`). **In development, 2026-11-24.**
+Target: Steam build 13300582. **Evidence:** the pinned executable ("binary": read instruction by instruction), two
+live observations (2026-11-24) and one crash record; the mod code is tested on fake memory only and has not run in a
+game. "Inferred" marks what was neither read nor observed.
+
+Live (2026-11-24): the config of Cliff's soldiers read the same weapon id list `[0x40]` in the replay and in the open
+world; the weapon system held 89 weapon parameters in the replay and 69 in the world, and none of the 69 has the id
+`0x40`. So the replay's data brings 20 weapon parameters and takes them away again. A Higgs made in the open world
+faulted at the same instruction (`0x293a5c1`, main thread, return address `0x2bafb9e` called from `0x2fcfa06`).
+
+### How parameters reach the weapon system (binary)
+
+- `DSWeaponSystem` (`*(image+0x7beb0f8)`, 0x5d760 bytes) keeps arrays of pointers (`i32` count, `i32` capacity, data
+  at `+8`), each entry's id at `entry+0x20`:
+
+  | Array | Entry | Id | Filled by |
+  |---|---|---|---|
+  | `+0x10` | `DSWeaponParameter` (`0x4bde4f0`, 0x178) | `u8` `EDSWeaponId` | init, loaded-objects handler |
+  | `+0x20` | `DSMagazineParameter` (`0x4bde5b0`, 0x1a0) | `u8` | init only |
+  | `+0x30` | `DSProjectileParameter` (`0x4bde670`, 0x80) | `u8` | init, loaded-objects handler |
+  | `+0x40` | `DSWeaponPartsParameter` (`0x4bde730`, 0x40) | `u8` | init only |
+  | `+0x60` | `DSAttackParameter` (`0x4bde8b0`, 0x98) | `u16` | init only |
+
+- Init `0x2925410` walks the collection `*(*(image+0x7c309a8)+0x270)` and its nested collections once per type
+  (`0x29094d0`, `0x2909160`, `0x2909210`, `0x2909580`, `0x2908d40`, ...).
+- **Registration** is the system's loaded-objects handler `0x29281f0(system, collection)`: every `DSWeaponParameter`
+  of the collection (typed query `0x1907360`, the one the actor manager's handler uses) is appended to `+0x10` with
+  `0x1904030` (which grows the storage through the game's reallocation when the capacity is reached), every
+  `DSProjectileParameter` to `+0x30`, and every `DSPrivateRoomObject` (`0x4be8440`) as a 0x60-byte record at
+  `+0x5d6c8`. It takes no lock. Its one caller is `0x366b38b`, in the function that hands a loaded collection to
+  every system in turn.
+- **Unregistration** is the removed-objects handler `0x292b820(system, collection)` (one caller, `0x366b75a`): each
+  weapon and projectile parameter of the collection is looked up by address (`0x1904230`) and taken out
+  (`0x1904420(array, index, 1)`, which moves the tail down); private-room records are flagged.
+- So a weapon or projectile parameter is in the table exactly while a file that contains it is loaded. Which file
+  holds the soldiers' or Higgs's parameters was not determined (inferred: one streamed with the replay's mission).
+
+### What a weapon parameter references (binary: reflection data)
+
+| Object | References |
+|---|---|
+| `DSWeaponParameter` | texts `+0x28..+0x48`, `+0x58`, `+0x60`; `ListItem` `+0x70`; `EntityResource` `+0x80` and `InCaseEntityResource` `+0xf0` (`DSWeaponEntityResource`); sounds `+0xb8..+0xe0`; `BaggagedAnimation` `+0xe8`; `ExSounds` array `+0x168`. Plain values: `WeaponParts` ids `+0xa8`, `Magazine` ids `+0x148`, `SubMagazine` ids `+0x158` |
+| `DSWeaponEntityResource` (`0x4bde1f0`, 0x1a0, an `EntityResource`) | the `EntityResource` part (`+0x48`, `+0x58` model, `+0x68`, components `+0x90`); `ExtraParts` array `+0x100`, `Cartridge` `+0x110`, `+0x168..+0x198` (animations, emissions, name lists, light) |
+| `DSProjectileParameter` | `Name` `+0x28`, `Resource` `+0x30` (an `EntityResource`), sounds `+0x40..+0x68`, `BlastRumble` `+0x70`; `AttackId` `u16` `+0x38` |
+| `DSMagazineParameter` | `ProjectileId` `u8` `+0x4a`; a fact, sounds, rumble, effects and particles from `+0x138` |
+
+None of these members is a `StreamingRef`; `EntityResource` itself is a `StreamingRefTarget`.
+
+### What building a weapon reads (binary)
+
+`0x2bafaa0(component, ids, ...)` asks `0x293adb0` for `ids[i]` in each of the component's weapon slots and for id 0 in
+every slot past the list (`0x2bafb21`). `0x293a580(slot, parameter)` then reads, with no test for a missing entry
+(each table walk leaves the index at -1 and the code reads the pointer before the storage):
+
+1. the parameter itself (`+0x20`; a null parameter is the fault at `0x293a5c1`);
+2. for each id of `Magazine` followed by `SubMagazine` (`0x29227a0`; a slot holds 10 magazine records of 0x40 bytes):
+   the magazine parameter in `+0x20` (`0x293a751`), its `ProjectileId` in `+0x30` (`0x293a79f`), that projectile's
+   `AttackId` in `+0x60` (`0x293a7ec`); the projectile's `Resource` is tested for null;
+3. for each id of `WeaponParts`: the parts parameter in `+0x40` (`0x293ac7c`).
+
+The mod calls a weapon parameter **complete** when all of these exist.
+
+The weapon entity is made later by `0x291af40(slot, mode)` (from the component's `vt[+0x1b0]` `0x2bac8d0`, skipped
+for a slot whose id is 0): it returns at once while the parameter's `EntityResource` is null (`0x291af79`); otherwise
+it creates an entity from it (`vt[+0x88]`), resolves that entity's resource stream (`0x1dde990(entity+0x58)`) and
+reads the result at `+0x160` with no test (`0x291b0b0`). The resolve returns null while the stream is not loaded. Not
+read: what the entity creation does with a resource whose own references an unload cleared, and every other reader
+of a slot without a weapon entity (`0x29477fe` tests it).
+
+Where the ids come from:
+
+- MULE-family actors (Cliff's soldiers): the actor's own list at `actor+0x378`, copied from the config's
+  `InitWeaponIds` (see [The weapon ids a body needs](#the-weapon-ids-a-body-needs-crash-2026-11-23)).
+- Higgs: his weapon component's `0x2fcf7e0` builds the list `{0x3c, 0x4e, 0x00}` in code (`0x2fcf8fb`, `0x2fcf973`,
+  `0x2fcf9eb`) and calls its own `vt[+0x60]` (return address `0x2fcfa06`). No object holds his ids, so they cannot
+  be replaced by data.
+
+`EDSWeaponId` (binary, the enum's reflection data at `0x4bd70c8`, 0x5d values): `0x3b` EnemyAssaultRifle, `0x3c`
+HiggsAssaultRifle, `0x3f` EnemyRubberAssaultRifle, `0x40` Ww1Rifle, `0x41` Ww1ShotGun, `0x42` Ww1Grenade, `0x43`
+Ww1MachineGun, `0x4c` CliffRifle, `0x4e` HiggsKnife, `0x4f` DemensAssaultRifle, `0x50` DemensShotGun, `0x5b`
+CliffHandGun; `weaponName` in `spawners.cpp` has all of them. Which ids the open world's table holds is not known
+statically: `warriorkept` and `higgskept` print the table.
+
+### What the mod does (fake-world tests only)
+
+- **Keep** (`warriorkeep`, `higgskeep`, inside the replay): for each weapon id (the config's and 0; Higgs's three) the
+  parameter in the table is held with one reference, as are the objects it references, the objects its two entity
+  resources reference, and the projectile parameters of its magazines with theirs. Every reference slot is recorded
+  apart from the unit's own slots. A parameter that is not a counted object is left out; the keep is never refused
+  for a weapon.
+- **Restore** (`warriorrestore`, `higgsrestore`, settled open world), before the unit is made: recorded references
+  that read null with their object still held are set again with a reference. A held parameter whose id the table
+  lacks is registered through `0x29281f0` on a collection holding exactly those objects, but only when it will be
+  complete (with the projectiles registered beside it); the table is read back and a parameter that is not in it
+  exactly once is reported as not registered. A parameter whose id the table already has is left to the game. For a
+  parameter registered here the two entity resource references stay null, or are taken out with the reference kept
+  by the mod, so that `0x291af40` makes no weapon entity; `warriorrestore entity` / `higgsrestore entity` sets and
+  leaves them instead.
+- **Guard** (`warriorat`, `warriorbody`, `higgsat`): a weapon id counts only with a complete parameter. `warriorat`
+  also requires a parameter for id 0 when the keep saw one. `higgsat` checks his three ids before the insertion and
+  again after it, where a failure releases the new actor at once.
+- **A world weapon instead** (`warriorat ... weapon=0xNN`, or `warriorkeep weapon=0xNN` as a fallback used only when
+  the unit's own ids fail the check): every slot of each new actor's own list is set to that id in place after the
+  same check; the config is never written. Not possible for Higgs (his ids are code).
+- **Drop** (`warriordrop`, `higgsdrop`): the parameters the restore registered, and no others, are unregistered
+  through `0x292b820` and the table read back, before any reference is given back; references set are nulled and
+  given back, references taken out are put back.
+- **Readout** (`warriorkept`, `higgskept`): the table's ids with names and sizes of the other four tables, the ids
+  with a complete parameter, and per held parameter: same object and count, in the table (registered by the restore,
+  registered by the game, another object, missing), complete or what is missing, its entity resource, its null and
+  taken-out references.
+
+### Not established
+
+- Whether the unload clears a held parameter's references (inferred from the unit resource's: it clears those).
+- Whether a soldier or Higgs whose weapon slot has a parameter and no weapon entity works: the AI and animation code
+  that uses the weapon entity was not read.
+- Whether a weapon entity can be made from a held `DSWeaponEntityResource` outside the replay (`entity` mode): its
+  resource stream must resolve, and its model and parts must be loaded.
+- Whether a soldier's body animates and fires a weapon of another family set with `weapon=0xNN`.
+- Whether the weapon system or its tables are rebuilt at a load; the drop only unregisters what it still finds.
+- Thread safety of a registration from the mod's game-thread hook: the game's own handler takes no lock, and its
+  caller's thread was not determined.
 
 
 ## Boss state outside a replay
@@ -10833,6 +10967,10 @@ Engineering reference for contributors testing step 4 of
 The commands below have game-free tests; their native calls, retention across replay unload and combat have not
 been verified live. They are available only through the stamped lab command interface, including F7's Enemies
 category. They do not enable Higgs job traps or group encounter sharing. No game files or assets are included.
+
+Weapons: Higgs's weapon component asks the weapon system for the ids `0x3c`, `0x4e` and 0. `higgskeep` holds their
+parameters, `higgsrestore [entity]` registers them, `higgsat` refuses without them and `higgsdrop` unregisters them: see
+[Weapon parameters in the open world](#weapon-parameters-in-the-open-world).
 
 ### Binary contract and implementation choice
 

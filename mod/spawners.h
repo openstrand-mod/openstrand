@@ -46,6 +46,10 @@
 //                                actor's own weapon id list is checked the same way before it is moved (set to the
 //                                ids recorded at the keep when a kept config's read differently now); an actor that
 //                                fails is released at once, or held without a LOD when the release fails.
+//                                A weapon id counts only with a complete parameter (its magazines, their
+//                                projectiles and attacks, its parts). weapon=0xNN as the last word: every slot
+//                                of each new actor's list is set to that id instead (a weapon the world's table
+//                                holds, warriorkept prints them), after the same check.
 //   warriorrelease               the warriors warriorat made (a ledger of its own, not mulerelease's): each released
 //                                and taken off the reinforcement lists and the route map; a load forgets them.
 //   warriorkeep [0xR]            lab, inside the Cliff replay: one engine reference on the Warriors_Battle unit resource,
@@ -54,6 +58,10 @@
 //                                (+0x38 entity resource, +0x40), and one level down what the low-LOD data and
 //                                the entity resource name. Refused when the resource, its unit, config or
 //                                loaded body data is missing; a failed reference gives the new ones back.
+//                                Also held: the weapon parameter of each of the config's weapon ids and of id 0,
+//                                what it references, what its entity resources reference, and its magazines'
+//                                projectile parameters. weapon=0xNN: a fallback id warriorat uses when the
+//                                unit's own weapon has no complete parameter in the world.
 //   warriorkept                  read only: the kept resource still the same object, every held object the same with
 //                                its reference count, each reference of the resource recorded at the keep (as kept,
 //                                null with its object held = restorable, or another object), the unit (pool, live)
@@ -66,10 +74,18 @@
 //                                handed to the actor manager's loaded-objects handler 0x22facd0 in a collection of
 //                                its own, which makes its unit and asks for its body stream again. Refused when a
 //                                reference names another object or a cleared one's object is no longer held. Then
-//                                warriorat works once warriorkept shows the body loaded.
+//                                warriorat works once warriorkept shows the body loaded. Before the unit: each
+//                                held weapon or projectile parameter the weapon system's table lacks is registered
+//                                with the game's own loaded-objects handler (0x29281f0), when it is complete; its
+//                                entity resources stay null (no weapon entity) unless the word entity is given.
 //   warriordrop                  gives everything back: refused while warriorat's warriors are owned or the restored
 //                                unit has a live actor; a unit warriorrestore made is taken away first (0x22fb000),
-//                                then the references warriorrestore set are nulled again and given back.
+//                                then the references warriorrestore set are nulled again and given back. The
+//                                weapon parameters it registered are unregistered first (0x292b820), no others.
+//   higgskeep / higgskept / higgsrestore [entity] / higgsat / higgsdrop
+//                                the same weapon handling for Higgs, whose weapon component asks for the ids
+//                                0x3c, 0x4e and 0 itself: held at the keep, registered at the restore, checked
+//                                before and after higgsat's insertion, unregistered at the drop.
 //   warriorbody                  the owned warriors' realization: LOD, body and stream of each; one still at LOD 0
 //                                with no body while the stream is loaded gets the unit update's own promotion
 //                                (0x22f6e90, as 0x2ae2218 calls it), logged before and after. It prints what the
@@ -214,6 +230,7 @@ struct Command {
     uint32_t mode=0;               // catcherat_end 0|1|4|7|101|104|107, mulerelease 0|1, catcherfar_drop 0|1, catcherfar's S 0|1|2, scenefact 0|1|2
     uint64_t address=0;            // scenefact: the DSMissionSceneResource; missioncheck: the mission id
     uint32_t trap=0;               // mulereinforce / mulerelease K: the job trap's key (0: the lab's own)
+    int weapon=-1;                 // warriorat / warriorkeep weapon=0xNN: a weapon id for every slot of a new warrior's list
 };
 constexpr uint32_t MaxTrapKey=0xffffff;
 // The cleanup lines of a trap (catcherat_end, mulerelease): they run whenever the porter is in a loaded world, also while
@@ -531,7 +548,8 @@ constexpr uint64_t ControlledEntityVtable=0x3def7a8,EntityComponents=0x90,MaxCom
 // One reference slot recorded at the keep: in the object owner (the kept resource or a held object) at the address at.
 // An element of the owner's Array at owner+array is only valid while that array still has the count and data it had.
 struct WarriorSlot { uint64_t owner=0,at=0,object=0; std::string what; bool set=false;   // set: warriorrestore wrote it
-    uint64_t array=0,arrayData=0; uint32_t arrayCount=0; };
+    uint64_t array=0,arrayData=0; uint32_t arrayCount=0;
+    bool entity=false,taken=false; };   // a weapon parameter's entity resource; taken: nulled by the restore, the reference kept by the mod
 // The weapons of a new body (crash of 2026-11-23, game_offsets.md "The weapon ids a body needs"). Once the body
 // entity exists, the MULE actor's 0x2ac07c0 hands the actor's own weapon id list (actor+0x378, an Array<u8>: i32
 // count, i32 capacity, data at +8; the setup 0x2aae58e copies the config's InitWeaponIds, config+0x20, into it) to the
@@ -543,14 +561,53 @@ struct WarriorSlot { uint64_t owner=0,at=0,object=0; std::string what; bool set=
 constexpr uint64_t WeaponSystemSlot=0x7beb0f8,WeaponTableCount=0x10,WeaponTableData=0x18,WeaponParameterType=0x4bde4f0,WeaponParameterId=0x20;
 constexpr uint64_t ConfigWeaponIds=0x20,ActorWeaponIds=0x378;
 constexpr uint32_t MaxWeaponIds=16,MaxWeaponTable=1024;
+// The weapon parameters of a kept unit (game_offsets.md "Weapon parameters in the open world"), shared by the
+// warrior and the Higgs commands. The DSWeaponSystem keeps five tables of pointers (i32 count, i32 capacity, data
+// at +8; the id at entry+0x20): weapons +0x10, magazines +0x20, projectiles +0x30, parts +0x40 and attacks +0x60
+// (a u16 id). Its init fills all five from one collection; afterwards only its loaded-objects handler
+// 0x29281f0(system, collection) appends the DSWeaponParameter and DSProjectileParameter objects of a file that
+// loads, and its removed-objects handler 0x292b820 takes them out again. The Cliff replay's file brings 20 weapon
+// parameters (live 2026-11-24: 89 in the replay, 69 in the world), among them the soldiers' 0x40.
+// 0x293a580(slot, parameter) reads, with no test for a missing entry: the magazine parameter of each id of the
+// parameter's Magazine (+0x148) and SubMagazine (+0x158) lists (at most 10 fit the slot), each magazine's
+// projectile (byte +0x4a) in the projectile table, that projectile's attack (u16 +0x38) in the attack table, and
+// the parts parameter of each id of WeaponParts (+0xa8). A weapon parameter is complete when all of those exist.
+// The weapon entity is made from the parameter's EntityResource (+0x80) by 0x291af40, which does nothing while it
+// is null, and otherwise reads the new entity's resolved resource stream untested (0x291b0b0).
+constexpr uint64_t WeaponMagazineTable=0x20,WeaponProjectileTable=0x30,WeaponPartsTable=0x40,WeaponAttackTable=0x60;
+constexpr uint64_t MagazineParameterType=0x4bde5b0,ProjectileParameterType=0x4bde670,PartsParameterType=0x4bde730,AttackParameterType=0x4bde8b0,WeaponEntityType=0x4bde1f0;
+constexpr uint64_t ParameterEntity=0x80,ParameterInCase=0xf0,ParameterParts=0xa8,ParameterMagazines=0x148,ParameterSubMagazines=0x158,ParameterExSounds=0x168;
+constexpr uint64_t MagazineProjectile=0x4a,ProjectileAttack=0x38;
+constexpr uint64_t WeaponRegister=0x29281f0,WeaponUnregister=0x292b820;
+constexpr uint32_t MaxMagazines=10;
+// Higgs's weapon component asks for these three ids itself (0x2fcf7e0 builds the list in code).
+constexpr uint8_t HiggsRifle=0x3c,HiggsKnife=0x4e;
+const char* weaponName(uint8_t id);   // EDSWeaponId, from the executable's reflection data
+struct WeaponTables { bool read=false; std::string why; uint64_t system=0;
+    std::vector<std::pair<uint16_t,uint64_t>> weapons,magazines,projectiles,parts,attacks; };
+WeaponTables weaponTables(const discovery::Sampler&,uint64_t base);
+// Why the weapon id has no valid, complete parameter in these tables; empty when it has one.
+std::string weaponIncomplete(const discovery::Sampler&,const WeaponTables&,uint8_t id);
+// The first of the ids without a valid, complete parameter, as text; empty when each has one.
+std::string weaponsMissing(const discovery::Sampler&,uint64_t base,const std::vector<uint8_t>& ids);
+// A weapon or projectile parameter held at a keep; registered: the restore put it into the system's table.
+struct KeptWeapon { uint64_t object=0; uint16_t id=0; bool projectile=false,registered=false; };
 struct KeptWarrior { uint64_t resource=0,resourceVtable=0,body=0,manager=0;   // body: the held body data; manager: where warriorrestore listed it
     std::array<uint8_t,16> uuid{}; std::vector<ArenaHold> held; std::vector<WarriorSlot> slots; bool listed=false;
-    uint64_t config=0; std::vector<uint8_t> weaponIds; bool weaponIdsRead=false; };   // the config's weapon ids as they read at the keep
+    uint64_t config=0; std::vector<uint8_t> weaponIds; bool weaponIdsRead=false;   // the config's weapon ids as they read at the keep
+    // The weapon and projectile parameters held for those ids, their recorded references (not in slots: a weapon
+    // reference left null is no change of the kept resource), the system they were registered in, whether id 0 had
+    // a parameter at the keep, and warriorkeep's weapon=0xNN.
+    std::vector<KeptWeapon> weapons; std::vector<WarriorSlot> weaponSlots; uint64_t weaponSystem=0; bool zeroAtKeep=false; int fallback=-1; };
 // What the realization of a body needs beyond warriorat's strict read, and what of it is missing. set: the config's
 // ids are not the kept ones any more, the kept ones all have a parameter and the lists have one length, so each new
 // actor's own list is set to the kept ids (nothing is missing then).
-struct WarriorNeeds { std::vector<uint8_t> config,table,want; bool configRead=false,tableRead=false,set=false; std::vector<std::string> missing; };
-WarriorNeeds warriorNeeds(const discovery::Sampler&,uint64_t base,uint64_t config,const KeptWarrior* kept);
+// forced: the list is set to one given weapon id (warriorat weapon=0xNN, or the keep's when the config's ids have no
+// complete parameter). bad: the ids of the table whose parameter is incomplete, and why. zero: id 0 must have a
+// parameter (it had one at the keep; the weapon component asks for it in every slot past the list).
+struct WarriorNeeds { std::vector<uint8_t> config,table,want; bool configRead=false,tableRead=false,set=false,forced=false,zero=false;
+    std::map<uint8_t,std::string> bad; std::vector<std::string> missing; };
+WarriorNeeds warriorNeeds(const discovery::Sampler&,uint64_t base,uint64_t config,const KeptWarrior* kept,int weapon=-1);
 // One line: the ids of the config now and at the keep, the table's size, and what is missing.
 std::string warriorNeedsText(uint64_t config,const KeptWarrior* kept,const WarriorNeeds&);
 struct WarriorState {
@@ -565,7 +622,24 @@ struct WarriorApi {
     std::function<void(uint64_t)> promote;             // 0x22f6e90(actor)
     std::function<void(uint64_t,const void*,size_t)> poke;   // a write into the kept resource's own reference slots
     std::function<void(uint64_t,uint64_t)> link;       // streaming manager vt[+0x18](ref, object, 0): the body link again
+    // The weapon system's own loaded / removed objects handlers on a collection holding these parameters.
+    std::function<void(const std::vector<uint64_t>&)> registerWeapons,unregisterWeapons;
 };
+// Shared by the warrior and the Higgs commands (tag: the command's name in the log).
+// Keep: one reference on the weapon parameter of each id, on what it references (and on what its entity resources
+// reference), and on the projectile parameters of its magazines; every reference slot recorded. Never a refusal.
+void weaponsKeep(const discovery::Sampler&,uint64_t base,KeptWarrior&,const std::vector<uint8_t>& ids,const WarriorApi&,const Log&,const std::string& tag);
+// Restore: recorded references that read null are set again; a held parameter whose id the table lacks is
+// registered with the game's own handler when it is complete. entity false: the entity resources (+0x80, +0xf0) of
+// a parameter registered here stay null or are taken out, so the game makes no weapon entity from an unloaded
+// resource. Returns why nothing could be registered; empty otherwise.
+std::string weaponsRestore(const discovery::Sampler&,uint64_t base,KeptWarrior&,const WarriorApi&,bool entity,const Log&,const std::string& tag);
+// Drop: exactly the parameters the restore registered are unregistered with the game's own handler, the references
+// it set are nulled and given back, those it took out are put back. Returns why the holds must stay; empty otherwise.
+std::string weaponsDrop(const discovery::Sampler&,uint64_t base,KeptWarrior&,const WarriorApi&,const Log&,const std::string& tag);
+// Read only: the tables, each id's parameter (registered by the restore / by the game / missing, complete or not,
+// its entity resource, its null references).
+void weaponsReport(const discovery::Sampler&,uint64_t base,const KeptWarrior&,const std::vector<uint8_t>& ids,const Log&,const std::string& tag);
 // 0 no link (nothing to stream), 1 linked and not loaded, 2 loaded: the reads of 0x1de1350 and 0x1dde990 on R+0x38.
 int bodyStream(const discovery::Sampler&,uint64_t resource);
 // Preflight is repeated at the native boundary; explicit resource, config and variation are forwarded together.
@@ -580,7 +654,7 @@ std::string warriorSame(const discovery::Sampler&,uint64_t base,const KeptWarrio
 void warriorKeep(const discovery::Sampler&,uint64_t base,const Command&,WarriorState&,const WarriorApi&,const Log&);
 void warriorKeptRead(const discovery::Sampler&,uint64_t base,const WarriorState&,const Log&);
 // The caller requires roomexit::restoreGate (settled open world, no replay).
-void warriorRestore(const discovery::Sampler&,uint64_t base,WarriorState&,const WarriorApi&,const Log&);
+void warriorRestore(const discovery::Sampler&,uint64_t base,WarriorState&,const WarriorApi&,const Log&,bool weaponEntity=false);
 void warriorDrop(const discovery::Sampler&,uint64_t base,WarriorState&,const WarriorApi&,const Log&);
 void warriorBody(const discovery::Sampler&,uint64_t base,const MuleApi&,const WarriorApi&,WarriorState&,const Log&);
 
