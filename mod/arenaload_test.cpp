@@ -10,6 +10,7 @@ namespace plan=mod::arenaplan;
 // the mission record of arenaplan's fake; a catcher manager; the area. force() writes the forced state as the game does.
 struct World {
     static constexpr uint64_t B=0x140000000,MG=0x100000,RA=0x110000,AA=0x118000,ROOT=0x200000,LARGE=0x201000,ARENA=0x202000,OTHER=0x203000,EXT=0x204000;
+    static constexpr uint64_t FC=0x560000,FOA=0x561000,TT=0x562000,E3=0x563000,C3=0x564000,BK=0x565000;
     static constexpr uint64_t SMO=0x500000,REF=0x510000,HANDLE=0x511000,LOC=0x512000,LTXT=0x513000,REC=0x514000,SE=0x520000,COLL=0x530000,OA=0x531000,X1=0x540000,X2=0x541000,BH=0x550000,BE=0x551000;
     static constexpr uint64_t S=0x300000,R=0x310000,M=0x320000,C=0x330000,F=0x340000,U=0x341000,CM=0x400000,TA=0x410000,T=0x420000,RES=0x430000,H=0x440000,E=0x450000,TXT=0x460000,BODY=0x470000,AR=0x480000;
     std::map<uint64_t,uint8_t> memory;
@@ -69,7 +70,7 @@ struct World {
         put(OA,X1);put(OA+8,T);put(OA+16,X2);
         for(uint64_t x:{X1,X2}){put(x,B+0x3d00000+x%0x1000);put(x+8,Uuid{{0x42,uint8_t(x>>12)}});}
         for(uint64_t i=0;i<0x200;++i)memory[T+i]=0;
-        put(T+8,territoryUuid(boss));put(T+TerritoryResource,RES);put(T+TerritoryCentre,std::array<double,3>{-560.0,300.0,125.0});put(T+TerritoryRadius,280.0f);
+        put(T,B+TerritoryClass);put(T+8,territoryUuid(boss));put(T+TerritoryResource,RES);put(T+TerritoryCentre,std::array<double,3>{-560.0,300.0,125.0});put(T+TerritoryRadius,280.0f);
         put(RES+ResourceBody,BH);put(BH,BE);put(BH+8,uint64_t(0));put(BE,LTXT);put(BE+EntryUuid,Uuid{{0x62}});put(BE+EntryObject,uint64_t(0));put(BE+EntryLinks,uint32_t(1));
     }
     void bodyIn(){put(BH+8,uint64_t(0xf9)<<52);put(BE+EntryObject,BODY);}
@@ -82,6 +83,15 @@ struct World {
         put(E+0x100,TXT);put(E+0x100+EntryUuid,Uuid{{0x62}});put(E+0x100+EntryObject,BODY);put(E+0x100+EntryLinks,uint32_t(1));
         for(uint64_t i=0;i<0x60;++i){memory[COLL+i]=0;}
         put(COLL,B+CollectionClass);put(COLL+CollectionCount,int32_t(2));put(COLL+CollectionArray,OA);put(OA,X1);put(OA+8,T);
+        for(uint64_t x:{T,TT})for(uint64_t i=0;i<0x200;++i)if(!memory.count(x+i))memory[x+i]=0;
+        put(T,B+TerritoryClass);put(TT,B+TerritoryClass);put(TT+8,Uuid{{0x99}});put(TT+TerritoryResource,RES);put(X1,B+0x3d00000);put(X1+8,Uuid{{0x42}});
+        for(uint64_t i=0;i<0x60;++i){memory[FC+i]=0;memory[C3+i]=0;}
+        put(FC,B+CollectionClass);put(FC+CollectionCount,int32_t(2));put(FC+CollectionArray,FOA);put(FOA,X1);put(FOA+8,TT);
+        put(H+8,uint64_t(0xf8)<<52);put(E+EntryObject,FC);
+        put(C3,B+CollectionClass);put(C3+CollectionCount,int32_t(1));put(C3+CollectionArray,FOA+0x100);put(FOA+0x100,ARENA);
+        put(E3,TXT);put(E3+EntryUuid,Uuid{{0x63}});put(E3+EntryObject,C3);put(E3+EntryLinks,uint32_t(1));
+        for(uint64_t i=0;i<2*BucketSize;++i)memory[BK+i]=0;
+        put(SMO+StreamMap,BK);put(SMO+StreamMapSize,uint32_t(2));put(BK+BucketSize,uint32_t(5));put(BK+BucketSize+BucketCount,int32_t(2));put(BK+BucketSize+BucketEntries,FOA+0x200);put(FOA+0x200,E);put(FOA+0x208,E3);
         put(ARENA+0x80,COLL);sceneAt(OTHER,Uuid{{0x77}},ARENA,2);put(ARENA+SceneChildCount,int32_t(1));put(ARENA+SceneChildCount+8,OA+0x100);put(OA+0x100,OTHER);
     }
     bool read(uint64_t a,void* p,size_t n){if(hook)hook(a);for(size_t i=0;i<n;++i){auto it=memory.find(a+i);if(it==memory.end())return false;static_cast<uint8_t*>(p)[i]=it->second;}return true;}
@@ -105,8 +115,8 @@ struct World {
     bool probe(Gate g={true,true,true}){auto s=sampler();return scene(s,command(std::string("arenascene ")+(boss==Boss::Titan?"titan":"whale")),g,api(),state,[this](const std::string& r){logged+=r;});}
     bool ask(uint32_t mode=0,Gate g={true,true,true}){auto s=sampler();
         return load(s,command(std::string("arenaload ")+(boss==Boss::Titan?"titan scene ":"whale scene ")+std::to_string(mode)),g,api(),state,[this](const std::string& r){logged+=r;});}
-    bool stream(Gate g={true,true,true}){auto s=sampler();
-        return load(s,command(std::string("arenaload ")+(boss==Boss::Titan?"titan":"whale")),g,api(),state,[this](const std::string& r){logged+=r;});}
+    bool stream(Gate g={true,true,true},bool templated=false){auto s=sampler();
+        return load(s,command(std::string("arenaload ")+(boss==Boss::Titan?"titan":"whale")+(templated?" template":"")),g,api(),state,[this](const std::string& r){logged+=r;});}
     Progress poll(Gate g={true,true,true}){auto s=sampler();return loaded(s,g,api(),state,[this](const std::string& r){logged+=r;});}
     bool giveBack(Gate g={true,true,true}){auto s=sampler();return unload(s,g,api(),state,[this](const std::string& r){logged+=r;});}
     bool has(const std::string& part)const{return logged.find(part)!=std::string::npos;}
@@ -120,7 +130,9 @@ int main(){try{
     CHECK(parse("arenascene titan run","run")->verb==Verb::Scene);CHECK(parse("arenascene whale run","run")->boss==Boss::Whale);
     {auto c=parse("arenascene 0102030405060708090a0b0c0d0e0f10 run","run");CHECK(c&&!c->boss&&c->uuid[0]==1&&c->uuid[15]==0x10);}
     {auto c=parse("arenaload whale scene 2 run\n","run");CHECK(c&&c->verb==Verb::Load&&c->boss==Boss::Whale&&c->mode==2&&c->sceneRoute);}
-    {auto c=parse("arenaload titan run","run");CHECK(c&&c->verb==Verb::Load&&!c->sceneRoute&&c->boss==Boss::Titan);}
+    {auto c=parse("arenaload titan run","run");CHECK(c&&c->verb==Verb::Load&&!c->sceneRoute&&!c->templateRoute&&c->boss==Boss::Titan);}
+    {auto c=parse("arenaload whale template run","run");CHECK(c&&c->verb==Verb::Load&&!c->sceneRoute&&c->templateRoute&&c->boss==Boss::Whale);}
+    CHECK(!parse("arenaload whale template 1 run","run"));
     CHECK(parse("arenaload titan scene run","run")->sceneRoute);CHECK(parse("arenaloaded run","run")->verb==Verb::Loaded);CHECK(parse("arenaunload run","run")->verb==Verb::Unload);
     for(auto t:{"arenaload titan old","arenaload titan","arenaload catcher run","arenaload titan 3 run","arenaload titan 0 run","arenaload titan scene 3 run","arenaload titan scene 0 1 run","arenaload titan stream run","arenaloaded 1 run","arenaunload titan run",
                 "arenascene run","arenascene 0102 run","arenascene 0102030405060708090A0B0C0D0E0F10 run","arenascene 00000000000000000000000000000000 run","arenaplan titan run"})CHECK(!parse(t,"run"));
@@ -140,7 +152,13 @@ int main(){try{
         CHECK(loaded.has("listed 1 time(s): 0x420000 scene record 0x202000 resource 0x430000"));CHECK(loaded.has("flags 0xf9 loaded object 0x470000"));
         CHECK(loaded.has("arenaload scene would refuse"));
         CHECK(loaded.has("the territory is in the scene's collection (+0x80 0x530000, index 1)"));CHECK(loaded.has("its unit resource is in none of the scene's collections"));
-        CHECK(loaded.has("child[0] scene 0x203000"));CHECK(loaded.has("child[0] objects: no handle"));}
+        CHECK(loaded.has("child[0] scene 0x203000"));CHECK(loaded.has("child[0] objects: no handle"));
+        CHECK(loaded.has("instance 0x530000: 2 objects"));CHECK(loaded.has("instance [0] 0x3d00000 42000000000000000000000000000000 0x540000 [1] 0x3daf128"));
+        CHECK(loaded.has("file 0x560000: 2 objects"));CHECK(loaded.has("[1] 0x3daf128 99000000000000000000000000000000 0x562000"));
+        CHECK(loaded.has("territory instance 0x420000 against the file's object 1 0x562000 (same class), differing qwords of 0x200:"));
+        CHECK(loaded.has("instance/template +0x8 "));CHECK(loaded.has(" +0x1e0 0x202000/0x0"));
+        CHECK(loaded.has("the arena's scene 0x202000 is object 0 of collection 0x564000 of entry 0x563000 Location \"ds/levels/arena_file\" UUID 63000000000000000000000000000000"));
+        CHECK(loaded.has("streaming map: 2 buckets, 2 entries, 2 loaded collections read, 1 holder(s) found"));}
     {World w;w.list({World::ROOT,World::LARGE});CHECK(w.probe());CHECK(w.has("0 registered scene(s)"));CHECK(w.has("not part of this world's scene tree"));CHECK(w.has("NOT the arena's scene"));CHECK(w.has("arenaload scene would refuse"));}
     for(unsigned i=0;i<3;++i){World w;Gate g{true,true,true};if(i==0)g.lab=false;if(i==1)g.thread=false;if(i==2)g.loaded=false;const auto before=w.memory;
         CHECK(!w.probe(g));CHECK(!w.ask(0,g));CHECK(w.poll(g)==Progress::Refused);CHECK(!w.giveBack(g));CHECK(w.calls.empty()&&!w.lookups&&w.memory==before);}
@@ -259,7 +277,15 @@ int main(){try{
     {World w=World::open();w.linkGives=Uuid{{9}};CHECK(!w.stream());CHECK(w.order()=="lu");CHECK(!w.state.active&&w.get<uint64_t>(World::HANDLE)==0);}             // the link is verified before the request
     // progress refusals: nothing is set up from an object that is not the expected collection
     {World w=World::open();CHECK(w.stream());w.arrive();w.calls.clear();w.put(World::COLL,uint64_t(World::B+0x123456));CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty()&&!w.state.listed);}
-    {World w=World::open();CHECK(w.stream());w.arrive();w.calls.clear();w.put(World::T+8,Uuid{{5}});CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty());CHECK(w.has("does not hold territory")&&w.has("classes: 0x3d00000"));}
+    {World w=World::open();CHECK(w.stream());w.arrive();w.calls.clear();w.put(World::T+8,Uuid{{5}});CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty());CHECK(w.has("holds no object with the territory UUID")&&w.has("templates: index 1 0x420000 UUID 05000000000000000000000000000000 unit resource 0x430000 at -560.0 300.0 125.0;")&&w.has("classes: 0x3d00000"));}
+    // The file's own territory, a template with a UUID of its own: taken only when asked, and only a single one.
+    {World w=World::open();CHECK(w.stream({true,true,true},true));CHECK(w.state.templated);w.arrive();w.put(World::T+8,Uuid{{5}});w.calls.clear();
+     CHECK(w.poll()==Progress::Waiting);CHECK(w.order()=="pkL"&&w.state.listed&&w.state.territory==World::T&&w.state.territoryKey==Uuid{{5}});CHECK(w.has("taking the file's own territory object"));
+     w.bodyIn();CHECK(w.poll()==Progress::Complete);w.calls.clear();CHECK(w.poll()==Progress::Complete);CHECK(w.calls.empty());
+     CHECK(w.giveBack());CHECK(w.order()=="Ukru");CHECK(w.get<uint64_t>(World::T+TerritoryScene)==0);}
+    {World w=World::open();CHECK(w.stream({true,true,true},true));w.arrive();w.put(World::T+8,Uuid{{5}});w.put(World::X2,uint64_t(World::B+TerritoryClass));w.calls.clear();
+     CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty()&&!w.state.listed&&w.has("2 DSCatcherTerritoryLocator templates, not one"));}
+    {World w=World::open();CHECK(w.stream({true,true,true},true));w.arrive();w.put(World::T,uint64_t(World::B+0x3d00000));w.put(World::T+8,Uuid{{5}});w.calls.clear();CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty());}
     {World w=World::open();CHECK(w.stream());w.arrive();w.calls.clear();w.put(World::T+TerritoryResource,uint64_t(0));CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty());}
     {World w=World::open();CHECK(w.stream());w.arrive();w.calls.clear();                                                       // a twin listed by the world
      w.put(World::X2+8,territoryUuid(Boss::Titan));w.put(World::X2+TerritoryScene,uint64_t(0));w.put(World::X2+TerritoryResource,uint64_t(0));w.put(World::TA,World::X2);w.put(World::CM+TerritoryCount,int32_t(1));

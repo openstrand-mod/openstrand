@@ -251,6 +251,8 @@ std::vector<Category> catalogue(const Facts& f){
         cmd("bosses.arenascenewhale","Whale arena: log its scene, ancestors and streaming links (read only; lab)",cargo,"arenascene",{},words("whale")),
         cmd("bosses.arenaloadtitan","Titan arena: stream its objects here by Location (lab, untested)",cargo,"arenaload",{},words("titan")),
         cmd("bosses.arenaloadwhale","Whale arena: stream its objects here by Location (lab, untested)",cargo,"arenaload",{},words("whale")),
+        cmd("bosses.arenaloadtitantemplate","Titan arena: stream its objects and take the file's own territory (lab, untested)",cargo,"arenaload",{},words("titan template")),
+        cmd("bosses.arenaloadwhaletemplate","Whale arena: stream its objects and take the file's own territory (lab, untested)",cargo,"arenaload",{},words("whale template")),
         cmd("bosses.arenaloadtitanscene","Titan arena: load its registered scene (lab; a world that has it)",cargo,"arenaload",{num("0 fact+forced, 1 fact, 2 forced",0,2,0)},
             [](const std::vector<int64_t>& v,const Context&){return v.empty()?std::string():"titan scene "+std::to_string(v[0]);}),
         cmd("bosses.arenaloadwhalescene","Whale arena: load its registered scene (lab; a world that has it)",cargo,"arenaload",{num("0 fact+forced, 1 fact, 2 forced",0,2,0)},

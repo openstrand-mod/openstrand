@@ -268,6 +268,47 @@ std::string where(const discovery::Sampler& s,uint64_t scene,uint64_t object){
     if(int i=l.readable?index(s,l.object,object):-1;i>=0)return "in the linked objects collection ("+hex(l.object)+", index "+std::to_string(i)+")";
     return "in none of the scene's collections (+0x80 "+hex(own)+", +0x140 "+hex(fixed)+")";
 }
+// One line group per collection: each object's index, class (RVA), UUID and address.
+void dump(const discovery::Sampler& s,std::ostream& out,const std::string& head,const std::string& what,uint64_t collection){
+    std::vector<uint64_t> all;
+    if(!collection){out<<head<<what<<": none\n";return;}
+    if(!objects(s,collection,all)){out<<head<<what<<" "<<hex(collection)<<": unreadable\n";return;}
+    out<<head<<what<<" "<<hex(collection)<<": "<<all.size()<<" objects";
+    for(size_t i=0;i<all.size()&&i<256;++i){uint64_t c=0;Uuid u{};
+        if(i%4==0)out<<"\n"<<head<<what;
+        if(all[i]&&rd(s,all[i],c)&&rd(s,all[i]+8,u))out<<" ["<<i<<"] "<<hex(c-s.base)<<" "<<text(u)<<" "<<hex(all[i]);else out<<" ["<<i<<"] "<<hex(all[i])<<" unreadable";}
+    out<<"\n";
+}
+// Where two objects of one class differ, qword by qword: a scene's instance against the file's template.
+void differ(const discovery::Sampler& s,std::ostream& out,const std::string& head,uint64_t instance,uint64_t original,uint64_t size){
+    unsigned shown=0;
+    for(uint64_t at=0;at<size&&shown<72;at+=8){uint64_t a=0,b=0;const bool ra=rd(s,instance+at,a),rb=rd(s,original+at,b);
+        if(ra&&rb&&a==b)continue;
+        if(shown++%4==0)out<<"\n"<<head<<"instance/template";
+        out<<" +"<<hex(at)<<" "<<(ra?hex(a):"?")<<"/"<<(rb?hex(b):"?");}
+    out<<(shown?"\n":" none\n");
+}
+// Which loaded collections of the streaming manager list the objects: the file each came with, by Location and UUID.
+void holders(const discovery::Sampler& s,std::ostream& out,const std::string& head,const std::vector<std::pair<uint64_t,std::string>>& wanted){
+    uint64_t M=0,buckets=0;uint32_t size=0;
+    if(!rd(s,s.base+StreamSlot,M)||!M||!rd(s,M+StreamMap,buckets)||!rd(s,M+StreamMapSize,size)||!buckets||size>(1u<<20)){out<<head<<"streaming map unreadable\n";return;}
+    unsigned entries=0,collections=0,found=0;
+    for(uint32_t b=0;b<size;++b){uint32_t hash=0;int32_t n=0;uint64_t list=0;const uint64_t bucket=buckets+uint64_t(b)*BucketSize;
+        if(!s.readOnce(bucket,&hash,4)||!hash||!rd(s,bucket+BucketCount,n)||n<=0||n>4096||!rd(s,bucket+BucketEntries,list)||!list)continue;
+        for(int32_t i=0;i<n;++i){uint64_t entry=0,object=0,vt=0,location=0;Uuid target{};
+            if(!rd(s,list+8*uint64_t(i),entry)||!entry||!rd(s,entry+EntryObject,object))continue;
+            ++entries;if(!object||!rd(s,object,vt))continue;
+            std::vector<uint64_t> all;const bool collection=vt==s.base+CollectionClass&&objects(s,object,all);
+            if(collection)++collections;
+            for(const auto& w:wanted){int at=-2;
+                if(object==w.first)at=-1;
+                else if(collection)for(size_t k=0;k<all.size();++k)if(all[k]==w.first){at=int(k);break;}
+                if(at==-2)continue;
+                rd(s,entry,location);rd(s,entry+EntryUuid,target);++found;
+                out<<head<<w.second<<" "<<hex(w.first)<<(at<0?" is the object of":" is object "+std::to_string(at)+" of collection "+hex(object)+" of")<<" entry "<<hex(entry)
+                   <<" Location \""<<cstr(s,location)<<"\" UUID "<<text(target)<<"\n";}}}
+    out<<head<<"streaming map: "<<size<<" buckets, "<<entries<<" entries, "<<collections<<" loaded collections read, "<<found<<" holder(s) found\n";
+}
 }
 const char* objectsLocation(Boss b){return b==Boss::Titan?"levels/worlds/_l400_area04/leveldata/gl_ld/gl_ld_mission/00610/enemy/scenes/scn_00610_titan_resource"
                                                          :"levels/worlds/_l100_area01/leveldata/gl_ld/gl_ld_mission/00640/enemy/scenes/scn_00640_bt_catcher_objects";}
@@ -295,6 +336,7 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         return c;}
     if(w[0]=="arenaload"&&w.size()>=2&&w.size()<=4){
         c.verb=Verb::Load;c.boss=boss(w[1]);if(!c.boss)return std::nullopt;
+        if(w.size()==3&&w[2]=="template"){c.templateRoute=true;c.uuid=sceneUuid(*c.boss);return c;}
         if(w.size()>=3){if(w[2]!="scene")return std::nullopt;c.sceneRoute=true;}
         if(w.size()==4){if(w[3]!="0"&&w[3]!="1"&&w[3]!="2")return std::nullopt;c.mode=uint32_t(w[3][0]-'0');}
         c.uuid=sceneUuid(*c.boss);return c;}
@@ -343,9 +385,21 @@ bool scene(const discovery::Sampler& s,const Command& c,const Gate& g,const Api&
         out<<head<<"territory "<<text(territoryUuid(*c.boss))<<" listed "<<T.listed<<" time(s)";
         if(T.listed)out<<": "<<hex(T.at)<<" scene record "<<hex(T.scene)<<" resource "<<hex(T.resource)<<" body data: "<<describe(s,T.body);
         out<<"\n";
-        for(uint64_t at:matches)if(T.listed){
-            out<<head<<"the territory is "<<where(s,at,T.at)<<"\n";
-            if(T.resource)out<<head<<"its unit resource is "<<where(s,at,T.resource)<<"\n";}
+        for(uint64_t at:matches){
+            uint64_t own=0,fixed=0;rd(s,at+0x80,own);rd(s,at+0x140,fixed);const Link file=link(s,at+SceneObjects);
+            // What the scene made of its objects file: its instance collection beside the file's own list.
+            dump(s,out,head,"instance",own);dump(s,out,head,"file",file.readable?file.object:0);if(fixed)dump(s,out,head,"non-streaming",fixed);
+            std::vector<std::pair<uint64_t,std::string>> wanted{{at,"the arena's scene"}};
+            if(T.listed){
+                out<<head<<"the territory is "<<where(s,at,T.at)<<"\n";
+                if(T.resource){out<<head<<"its unit resource is "<<where(s,at,T.resource)<<"\n";wanted.push_back({T.resource,"the unit resource"});}
+                std::vector<uint64_t> source;const int i=index(s,own,T.at);uint64_t a=0,b=0;
+                if(i>=0&&file.readable&&objects(s,file.object,source)&&size_t(i)<source.size()&&rd(s,T.at,a)&&rd(s,source[size_t(i)],b)&&a==b){
+                    out<<head<<"territory instance "<<hex(T.at)<<" against the file's object "<<i<<" "<<hex(source[size_t(i)])<<" (same class), differing qwords of 0x200:";
+                    differ(s,out,head,T.at,source[size_t(i)],0x200);}
+                else out<<head<<"the file has no object of the territory's class at its index "<<i<<"\n";}
+            holders(s,out,head,wanted);}
+        if(state.stream){const Mine own=mine(s,state.ref);if(own.readable&&own.object)dump(s,out,head,"the mod's file",own.object);}
         {const Mine m=state.stream?mine(s,state.ref):Mine{};
          if(state.stream)out<<head<<"the mod's own reference: "<<describe(s,link(s,state.ref))<<(m.readable?"":" (unreadable)")<<"\n";}
         std::string verdict;const auto d=decide(s,*c.boss,0,g,api,state,verdict);
@@ -442,7 +496,7 @@ static bool unloadScene(const discovery::Sampler& s,const Gate& g,const Api& api
     state=State{};log(out.str());return true;
 }
 // ---- By Location: the mod's own streaming reference ----
-static bool loadStream(const discovery::Sampler& s,Boss boss,const Gate& g,const Api& api,State& state,const Log& log){
+static bool loadStream(const discovery::Sampler& s,Boss boss,bool templated,const Gate& g,const Api& api,State& state,const Log& log){
     const std::string head=std::string("ARENALOAD ")+name(boss)+": ";
     auto refuse=[&](const std::string& why){log(head+"refused: "+why+"; nothing written\n");return false;};
     if(auto why=gateWhy(g);!why.empty())return refuse(why);
@@ -475,7 +529,7 @@ static bool loadStream(const discovery::Sampler& s,Boss boss,const Gate& g,const
         log(head+"refused: the link did not give an entry for the Location and UUID (entry "+hex(linked.entry)+"); unlinked again, nothing requested\n");return false;}
 #endif
     api.request(st.ref,StreamLevel);
-    State next;next.active=true;next.stream=true;next.boss=boss;next.manager=M;next.ref=st.ref;next.entry=linked.entry;next.record=st.record;
+    State next;next.active=true;next.stream=true;next.boss=boss;next.manager=M;next.ref=st.ref;next.entry=linked.entry;next.record=st.record;next.templated=templated;
     state=next;
     log(head+"linked the mod's reference to Location \""+objectsLocation(boss)+"\" UUID "+text(objectsUuid(boss))+" (0x1de3f30): "+describe(s,link(s,st.ref))+"\n"+
         head+"requested it (0x1ddf0f0, level "+std::to_string(StreamLevel)+"); the game streams it. Poll arenaloaded; arenaunload gives it back\n");
@@ -499,15 +553,33 @@ static Progress loadedStream(const discovery::Sampler& s,const Gate&,const Api& 
     (void)vt;
 #endif
     if(!objects(s,m.object,all))return refuse("the collection's object list is unreadable");
-    uint64_t T=0;
-    for(uint64_t o:all){Uuid u{};if(o&&rd(s,o+8,u)&&u==territoryUuid(boss)){T=o;break;}}
+    uint64_t T=0;Uuid key=territoryUuid(boss);
+    for(uint64_t o:all){Uuid u{};if(o&&rd(s,o+8,u)&&u==key){T=o;break;}}
     if(!T){
+        // No instance in a file: its territory objects are templates (the class the catcher manager lists).
+        std::vector<size_t> templates;std::ostringstream found;
+        for(size_t i=0;i<all.size();++i){uint64_t c=0;
+            if(!all[i]||!rd(s,all[i],c)||c!=s.base+TerritoryClass)continue;
+            Uuid u{};uint64_t resource=0;std::array<double,3> at{};rd(s,all[i]+8,u);rd(s,all[i]+TerritoryResource,resource);rd(s,all[i]+TerritoryCentre,at);
+            templates.push_back(i);found<<" index "<<i<<" "<<hex(all[i])<<" UUID "<<text(u)<<" unit resource "<<hex(resource)<<" at "<<num(at[0])<<" "<<num(at[1])<<" "<<num(at[2])<<";";}
         std::ostringstream classes;size_t shown=0;
         for(uint64_t o:all){uint64_t c=0;if(shown++<48&&o&&rd(s,o,c))classes<<" "<<hex(c-s.base);}
-        return refuse("the collection "+hex(m.object)+" ("+std::to_string(all.size())+" objects) does not hold territory "+text(territoryUuid(boss))+"; classes:"+classes.str()+"; arenaunload gives the request back");}
+#ifndef MUTANT_ARENALOAD_TEMPLATE
+        if(!state.templated)return refuse("the collection "+hex(m.object)+" ("+std::to_string(all.size())+" objects) holds no object with the territory UUID "+text(key)+
+            " (a scene's instance); DSCatcherTerritoryLocator templates:"+(templates.empty()?" none;":found.str())+" classes:"+classes.str()+"; `arenaload "+name(boss)+
+            " template` takes a single template; arenaunload gives the request back");
+#endif
+#ifndef MUTANT_ARENALOAD_TEMPLATEONE
+        if(templates.size()!=1)return refuse("the collection "+hex(m.object)+" holds "+std::to_string(templates.size())+" DSCatcherTerritoryLocator templates, not one:"+found.str()+" classes:"+classes.str());
+#else
+        if(templates.empty())return refuse("no template");
+#endif
+        T=all[templates[0]];
+        if(!rd(s,T+8,key)||zero(key))return refuse("the template's UUID is unreadable");
+        if(!state.listed)log(head+"taking the file's own territory object (a template, not a scene's instance):"+found.str()+"\n");}
     uint64_t R=0,record=0;
     if(!rd(s,T+TerritoryResource,R)||!R||!rd(s,T+TerritoryScene,record))return refuse("territory "+hex(T)+" names no unit resource, or is unreadable");
-    Territory now=territory(s,territoryUuid(boss));
+    Territory now=territory(s,key);
 #ifndef MUTANT_ARENALOAD_TWIN
     if(now.listed&&now.at!=T)return refuse("this world lists another territory "+hex(now.at)+" with that UUID: never two of one");
 #endif
@@ -523,10 +595,10 @@ static Progress loadedStream(const discovery::Sampler& s,const Gate&,const Api& 
 #endif
         {api.place(state.record,centre,radius);api.poke(T+TerritoryScene,state.record);state.recordSet=true;
          out<<head<<"scene record (T+0x1e0) set to the mod's record "<<hex(state.record)<<" (its +0x2e8 is 0: the catcher manager's scene message 0x2415bf0 returns at once)\n";}
-        state.territory=T;state.listed=true;
+        state.territory=T;state.territoryKey=key;state.listed=true;
         api.list(T);
-        out<<head<<"listed the game's way (0x2a1cc50): listed "<<territory(s,territoryUuid(boss)).listed<<"\n";
-        log(out.str());now=territory(s,territoryUuid(boss));}
+        out<<head<<"listed the game's way (0x2a1cc50): listed "<<territory(s,key).listed<<"\n";
+        log(out.str());now=territory(s,key);}
     state.territory=T;
     if(!now.listed)return wait("the territory is not listed by the catcher manager (a world change since it was listed: arenaunload, then arenaload again)");
     if(!now.scene)return wait("the territory has no scene record");
@@ -555,8 +627,8 @@ static bool unloadStream(const discovery::Sampler& s,const Gate& g,const Api& ap
     if(!streamApi(api))return refuse("no streaming adapter");
     std::ostringstream out;
     if(state.listed){
-        const Territory T=territory(s,territoryUuid(boss));
-        if(T.listed&&T.at==state.territory){api.unlist(state.territory);out<<head<<"territory "<<hex(state.territory)<<" unlisted (0x2a270c0): listed "<<territory(s,territoryUuid(boss)).listed<<"\n";}
+        const Territory T=territory(s,state.territoryKey);
+        if(T.listed&&T.at==state.territory){api.unlist(state.territory);out<<head<<"territory "<<hex(state.territory)<<" unlisted (0x2a270c0): listed "<<territory(s,state.territoryKey).listed<<"\n";}
         else out<<head<<"the territory is no longer listed by this world's catcher manager: not unlisted\n";}
     if(state.recordSet){uint64_t record=0;
 #ifndef MUTANT_ARENALOAD_STREAMFOREIGN
@@ -571,7 +643,7 @@ static bool unloadStream(const discovery::Sampler& s,const Gate& g,const Api& ap
 }
 bool load(const discovery::Sampler& s,const Command& c,const Gate& g,const Api& api,State& state,const Log& log){
     if(c.verb!=Verb::Load||!c.boss)return false;
-    return c.sceneRoute?loadScene(s,c,g,api,state,log):loadStream(s,*c.boss,g,api,state,log);
+    return c.sceneRoute?loadScene(s,c,g,api,state,log):loadStream(s,*c.boss,c.templateRoute,g,api,state,log);
 }
 Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& state,const Log& log){
     if(!state.active||!state.stream)return loadedScene(s,g,state,log);
