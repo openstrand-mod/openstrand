@@ -65,9 +65,11 @@ with one stage; existing `DSR1-` strings keep working.
   traps far from a BT area in the runner (`catcherfar`, verified as a lab command), whale and titan traps (they crash
   away from their arena), BT traps, Higgs and Cliff; story jobs from a content catalogue, more restrictions, the job's
   own cargo handed in at a terminal, and a web editor on the dashboard's map.
-- **Phase 3, Planned: hostile mode** (PvP), opt-in per job and per server. First candidates: taking cargo another
-  runner dropped, blocking the line with structures, ambushes. No damage between players until a fair way to apply a
-  hit is researched.
+- **Phase 3: hostile mode** (PvP), opt-in per job, per server and per player. Built (in development): hostile races
+  with places and a shove that costs the shoved porter stamina, nothing else
+  ([jobs.md](reference/features/jobs.md#hostile-mode)). Planned: taking cargo another runner dropped, blocking the
+  line with structures, ambushes, the game's own tackle as the shove. No blood or cargo damage between players until a
+  fair way to apply a hit is researched.
 
 Decided (2026-11-23):
 

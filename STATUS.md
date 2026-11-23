@@ -137,7 +137,8 @@ What the OpenStrand server shares between players' own saves.
 | Jobs: community jobs run alone, as a convoy or as a race; the server's job store, referee and boards (`jobs`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#jobs) |
 | Story jobs from a content catalogue; the job board page in the game and the launcher | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
 | Strandbox: the in-game job editor, with dry runs (`strandbox`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#strandbox) |
-| Hostile mode (PvP) | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
+| Hostile mode, phase 1: hostile races, places, a shove that costs stamina (`hostile`; server `hostile`) | In development | — | [record](docs/VERIFICATION.md#hostile-mode) |
+| Hostile mode: cargo knocked off, blocking, the game's tackle | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
 
 ## Hosting and administration
 

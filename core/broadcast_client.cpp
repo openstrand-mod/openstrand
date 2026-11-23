@@ -425,7 +425,7 @@ bool Client::scan(uint32_t serial,const std::array<double,3>& place,uint16_t ran
     return sendSignal(k,now);}
 bool Client::sendSignal(const Signal& k,uint64_t now){
     if(!online_||!detail::signalValid(k)){++counters_.signalsHeld;return false;}
-    if(jobKind(k.kind)){   // a job's signals: their own rate (JobEveryMs, JobsPerMinute), apart from pings and likes
+    if(jobKind(k.kind)||hostileKind(k.kind)){   // a job's signals (and hostile mode's): their own rate (JobEveryMs, JobsPerMinute), apart from pings and likes
         while(!jobTimes_.empty()&&jobTimes_.front()+SignalMinuteMs<=now)jobTimes_.pop_front();
 #ifndef MUTANT_BCAST_CLIENT_JOB_RATE
         if((!jobTimes_.empty()&&now<jobTimes_.back()+JobEveryMs)||jobTimes_.size()>=JobsPerMinute){++counters_.signalsHeld;return false;}

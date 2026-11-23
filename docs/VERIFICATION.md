@@ -103,6 +103,19 @@ Design and interfaces: [jobs.md](reference/features/jobs.md); calls: [server-api
 > (unit test, mutant, the fake world's count). After both fixes jobs passed live on 2026-11-23: a race, traps (catcher
 > boss traps and MULE traps in the open world) and the server's side.
 
+<a id="hostile-mode"></a>
+### Hostile mode (`hostile`; server policy `hostile`, `friendly_fire`)
+
+Design: [jobs.md](reference/features/jobs.md#hostile-mode).
+
+> **2026-11-23, game-free.** `make -C mod jobs-test` with 8 hostile mutants, `unit.cpp` with
+> `CONFIG_HOSTILE_DEFAULT_ON`, `world/broadcast_test.cpp` with 6 relay mutants, `world/policy_test.cpp` with
+> `POLICY_HOSTILE_DEFAULT`, `world/jobs_test.cpp` with 2 referee mutants: passed, every mutant killed.
+> `mod/test_jobs_world.py hostile` (two copies of the real mod in the fake world through the real `coop-world` with
+> `hostile=on`): a hostile race started together, a shove 2 m away landed once (stamina 100 to 60) and was answered, a
+> second within the immunity changed nothing, a player without `hostile` could not load the race: passed. Not run in
+> the game.
+
 <a id="strandbox"></a>
 ### Strandbox, the job editor (`strandbox`)
 

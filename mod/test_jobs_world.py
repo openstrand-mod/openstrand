@@ -10,6 +10,8 @@ in group play with `jobs` and the real coop-world relay.
 - Dee runs a race alone with the private-room fallback on: entering the trap's area posts `privateroom 1`, the room
   (made-up flags) brings `replaycode 289`, the boss beaten and back, the job finishes; a titan boss trap is refused
   "needs the open-world spawner"; a MULE trap is posted as `mulereinforce` and cleaned up (`mulerelease 0`) when its stage ends; a job above `job_actions` is refused at load.
+- Hostile mode with the server's `hostile=on`: Ann's shove lands once on Bob (his stamina 100 to 60) and is answered;
+  a second within the immunity changes nothing; Cee without `hostile` cannot load the hostile race.
 - The mutant build fake-job-signals.so (nothing of the job reaches the relay) must fail: the convoy never starts together.
 
   python3 test_jobs_world.py WORLD                     the test, then its mutant build
@@ -270,7 +272,55 @@ def serverRound(library,world_):
             if before is None:os.environ.pop('XDG_STATE_HOME',None)
             else:os.environ['XDG_STATE_HOME']=before
 
-PROPERTIES=dict(convoy=convoy,all=allConvoy,arena=arena,server=serverRound)
+def hostileRace(library,world_):
+    """Hostile mode (hostile.h) through the real coop-world with `hostile=on`: Ann and Bob (both `hostile`) load a hostile
+    race and start it together; side by side 2 m apart out of the start zone Ann's shove lands on Bob once: his stamina
+    drops from 100 to 60 (never below 20) and Ann is told; a second shove within the immunity changes nothing. Both
+    captions show the places. Cee (no `hostile`) cannot load the job as a hostile race."""
+    global world;world=world_
+    with tempfile.TemporaryDirectory() as folder:
+        root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM)
+        srv=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY,'--data',str(root/'world.json'),'--policy-set','hostile=on'],
+                             stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=dict(os.environ,XDG_STATE_HOME=str(root/'state-world')))
+        oracle(any('listening' in srv.stdout.readline() for _ in range(2)),'coop-world did not start')
+        games=[];before=os.environ.get('XDG_STATE_HOME')
+        try:
+            text=job('Shove run',modes=('race','hostile'),team_min=1,restrictions=[])
+            for name,at,player,extra in [('Ann',(0,0,5),1,{'hostile':True}),('Bob',(2,0,5),2,{'hostile':True}),('Cee',(1,2,5),3,{})]:
+                os.environ['XDG_STATE_HOME']=str(root/('state-'+name))
+                games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'notices':True,'jobs':True,'job_actions':'enemies',**extra}))
+            a,b,cc=games
+            b.lib.mod_test_set_gauges.argtypes=[c.c_float]*4;b.lib.mod_test_gauges.argtypes=[c.POINTER(c.c_float)]
+            def stamina():
+                four=(c.c_float*4)();b.lib.mod_test_gauges(four);return round(four[2],2)
+            b.lib.mod_test_set_gauges(100,100,100,100)
+            for g in games:put(g,'shove',text)
+            command(cc,'load shove hostile');command(a,'load shove hostile');command(b,'load shove hostile')
+            oracle(run(games,10,lambda:all(jobs(g.status())['state']=='ready' for g in (a,b))),('not ready',[jobs(g.status()) for g in games]))
+            oracle(not jobs(cc.status())['on'] and 'hostile mode is off here' in cc.log(),('Cee loaded a hostile race without hostile',jobs(cc.status())))
+            run(games,2.5);command(a,'go')
+            oracle(run(games,10,lambda:all(jobs(g.status())['state']=='running' for g in (a,b))),('never started together',[jobs(g.status()) for g in games]))
+            sa,sb=jobs(a.status()),jobs(b.status())
+            oracle(sa['mode']=='hostile' and sa['team']==sb['team']!=0,('one hostile convoy',sa,sb))
+            walk([a,b],[[(0,0,5),(20,0,5)],[(2,0,5),(22,0,5)]],8)
+            run(games,1)
+            command(a,'shove')
+            oracle(run(games,5,lambda:jobs(b.status())['hostile']['hits_landed']==1 and jobs(a.status())['hostile']['landed_out']==1),
+                   ('the shove did not land',jobs(a.status()),jobs(b.status()),a.log()[-600:],b.log()[-600:]))
+            oracle(stamina()==60,('Bob\'s stamina',stamina()))
+            run(games,2);command(a,'shove')
+            oracle(run(games,4,lambda:jobs(b.status())['hostile']['hits_refused']>=1),('the second shove not refused',jobs(b.status())))
+            oracle(stamina()==60 and jobs(b.status())['hostile']['hits_landed']==1,('a shove within the immunity landed',stamina(),jobs(b.status())))
+            oracle(jobs(a.status())['field']==2 and jobs(b.status())['field']==2,('the field',jobs(a.status()),jobs(b.status())))
+            telop=c.create_string_buffer(512);b.lib.mod_test_telop(telop,512)
+            oracle(b'Hostile race - place' in telop.value,('the caption',telop.value))
+        finally:
+            for g in games:g.close()
+            stop(srv)
+            if before is None:os.environ.pop('XDG_STATE_HOME',None)
+            else:os.environ['XDG_STATE_HOME']=before
+
+PROPERTIES=dict(convoy=convoy,all=allConvoy,arena=arena,server=serverRound,hostile=hostileRace)
 world=None
 if __name__=='__main__':
     w=str(Path(sys.argv[1]).resolve())

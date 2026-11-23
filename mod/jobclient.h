@@ -21,7 +21,7 @@ constexpr unsigned CallMs=3000;                                           // to 
 struct Request { std::string tag,method,path,body; };    // path below the server's API base, "/coop/..."
 struct Answer { int status=0;std::string body; };         // status 0: no answer
 // The server's job policy (GET jobs "policy").
-struct Policy { std::string jobs="everyone";jobs::Tier actions=jobs::Tier::Boss;bool saves=false,fallback=false,board=true; };
+struct Policy { std::string jobs="everyone";jobs::Tier actions=jobs::Tier::Boss;bool saves=false,fallback=false,board=true,hostile=false; };   // hostile: the server's `hostile`
 std::optional<Policy> policyOf(const std::string& body);
 // The facts the gates use, with the server's policy over the config's when the server said it.
 void apply(const std::optional<Policy>&,jobaction::Facts&);
