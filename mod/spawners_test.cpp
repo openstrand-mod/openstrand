@@ -71,6 +71,9 @@ struct World {
     }
 };
 struct Calls {
+    // spawn: the actor the request makes live, its parameter resource stored by the game's rule (T+0x88, else R+0x60)
+    // unless `sets` is off; find / release are the actor manager's lookup and release of that one actor.
+    uint64_t spawn=0;bool sets=true;int releases=0;
     std::vector<std::string> order;bool running=false,cleared=false,throws=false,usable=true,starts=true;std::vector<Vec3> centreAtCheck;uint32_t id=0x2005;std::vector<Vec3> centreAtCall;std::vector<int> commands;
     CatcherApi api(World& w){
         CatcherApi a;
@@ -79,11 +82,14 @@ struct Calls {
         a.usable=[this,&w](uint64_t t){order.push_back("usable");centreAtCheck.push_back(w.vec(t+TerritoryCentre));return usable;};
         a.request=[this,&w](const Vec3&,uint8_t){order.push_back("request");centreAtCall.push_back(w.vec(T1+TerritoryCentre));
             if(throws){throw std::runtime_error("fault");}
-            if(starts){w.put<uint64_t>(C+PickedTerritory,T1);w.put<int32_t>(C+RecordCount,1);w.put<uint8_t>(Records+RecordInactive,0);w.put<uint32_t>(Records+RecordCatcher,id&NoActor);}
+            if(starts){w.put<uint64_t>(C+PickedTerritory,T1);w.put<int32_t>(C+RecordCount,1);w.put<uint8_t>(Records+RecordInactive,0);w.put<uint32_t>(Records+RecordCatcher,id&NoActor);
+                if(spawn){w.put<uint8_t>(spawn+ActorLive,1);w.put<uint64_t>(spawn+ActorParameter,sets?territoryParameter(w.sampler(),T1,w.get<uint64_t>(T1+TerritoryResource)):0);}}
             else w.put<uint64_t>(C+PickedTerritory,0);
             return id;};
         a.mark=[this](uint32_t){order.push_back("mark");};
         a.command=[this](uint8_t k){commands.push_back(k);};
+        a.find=[this,&w](uint32_t i)->uint64_t{return spawn&&(i&NoActor)==(id&NoActor)&&w.get<uint8_t>(spawn+ActorLive)?spawn:0;};
+        a.release=[this,&w](uint32_t i){++releases;if(!spawn||(i&NoActor)!=(id&NoActor))return false;w.put<uint8_t>(spawn+ActorLive,0);return true;};
         a.poke=[&w](uint64_t at,const void* from,size_t n){w.write(at,from,n);};
         return a;}
 };
@@ -93,7 +99,7 @@ struct Calls {
 constexpr uint64_t U3=Heap+0x15000,Pool3=Heap+0x15400,Actor3=Heap+0x15800,TerrVtable=Image+0x3dabc00,ResVtable=Image+0x3dabd00,Scene=Heap+0x16000,StandIn=Heap+0x17000;
 struct FarCalls {
     std::vector<std::string>* order=nullptr;int lists=0,unlists=0,points=0,released=0,standIns=0;std::vector<Vec3> centreAtPoint;
-    int actorReleases=0;bool releaseWorks=true,clearLive=true,clearLinks=true,lookupStale=false;
+    int actorReleases=0;bool releaseWorks=true,clearLive=true,clearLinks=true,lookupStale=false,beforeHold=true;
     FarApi api(World& w,std::vector<std::string>& o){
         order=&o;FarApi a;
         a.findActor=[this,&w](uint32_t id)->uint64_t{
@@ -105,7 +111,7 @@ struct FarCalls {
         auto find=a.findActor;
         a.releaseActor=[this,&w,find](uint32_t id){++actorReleases;order->push_back("releaseActor");
             // No arena reference may have been taken before the native release.
-            CHECK(w.get<uint32_t>(Scene+RefCount)==1);
+            if(beforeHold)CHECK(w.get<uint32_t>(Scene+RefCount)==1);
             auto a=find(id);if(!releaseWorks||!a)return false;
             if(clearLive)w.put<uint8_t>(a+ActorLive,0);
             if(clearLinks)w.put<uint64_t>(Heap+0x1d000+0x28,0);
@@ -130,6 +136,17 @@ struct FarCalls {
 void objects(World& w){w.put<uint64_t>(T1,TerrVtable);w.put<uint64_t>(R1,ResVtable);w.put<uint32_t>(T1+RefCount,1);w.put<uint32_t>(R1+RefCount,1);w.put<uint64_t>(T1+TerritoryScene,Scene);}
 // T1's file gone: no longer listed, its catcher unit U1 gone, its scene record null (live sf1).
 void unload(World& w){w.put<uint64_t>(Terr,T3);w.put<int32_t>(C+TerritoryCount,2);w.put<uint64_t>(UnitList,U2);w.put<int32_t>(M+Units,1);w.put<uint64_t>(T1+TerritoryScene,0);}
+// A boss's parameter resource P with its strand-object parameter and five difficulty parameters, named by T1 (T+0x88);
+// two references on P (its file's and T1's), one on each of the others. Seven references to record: T+0x88 and six of P's.
+constexpr uint64_t Param=Heap+0x1f000,Strand=Heap+0x1f400,Difficulty=Heap+0x1f800;constexpr size_t ParamLinks=7,BossHolds=3+ParamLinks;
+void parameter(World& w){
+    w.put<uint64_t>(Param,Image+0x3dabe00);w.put<uint32_t>(Param+RefCount,2);w.put<uint64_t>(T1+TerritoryParam,Param);
+    w.put<uint64_t>(Strand,Image+0x3dabf00);w.put<uint32_t>(Strand+RefCount,1);w.put<uint64_t>(Param+ParamStrandObject,Strand);
+    for(uint64_t i=0;i<uint64_t(ParamDifficulties);++i){const uint64_t d=Difficulty+0x100*i;
+        w.put<uint64_t>(d,Image+0x3dac000);w.put<uint32_t>(d+RefCount,1);w.put<uint64_t>(Param+ParamDifficulty+8*i,d);}
+}
+// re3: after the arena's unload the kept territory no longer names its parameter resource.
+void unloadBoss(World& w){unload(w);w.put<uint64_t>(T1+TerritoryParam,0);}
 const std::string Stamp="run42";
 Command cmd(const std::string& line){auto c=parse(line+" "+Stamp,Stamp);if(!c)throw std::runtime_error("no parse: "+line);return *c;}
 std::string logged;
@@ -378,20 +395,20 @@ int main(){
         // Nothing kept, or none of the type: refused.
         FarState none;r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12"),k.api(w),farApi,none,log());CHECK(r.refused.find("catcherkeep")!=std::string::npos);}
     {   // sf4: a whale or titan territory away from its arena is refused even with a stand-in (unlisted at once); 2 tries.
-        World w;objects(w);w.put<uint8_t>(R1+ResourceCatcherType,3);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto farApi=f.api(w,o);FarState st;
+        World w;objects(w);w.put<uint8_t>(R1+ResourceCatcherType,3);w.put<uint64_t>(R1+ResourceParam,Param);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto farApi=f.api(w,o);FarState st;
         catcherKeep(s,Image,cmd("catcherkeep 3"),Vec3{1100,2000,50},st,farApi,log());unload(w);CHECK(st.kept.size()==1&&st.kept[0].type==3);
         Calls k;auto r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12 3 1"),k.api(w),farApi,st,log());
         CHECK(r.refused.find("away from its arena")!=std::string::npos&&k.centreAtCall.empty()&&f.unlists==1&&!listings(s,Image,T1)&&!f.standIns&&!st.borrowed.active);
-        Calls t;r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12 3 2"),t.api(w),farApi,st,log());
-        CHECK(r.refused.empty()&&t.centreAtCall.size()==1&&f.standIns==1&&st.borrowed.active);}
+        Calls t;t.id=(7u<<13)|16;t.spawn=Actor3;r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12 3 2"),t.api(w),farApi,st,log());
+        CHECK(r.refused.empty()&&t.centreAtCall.size()==1&&f.standIns==1&&st.borrowed.active&&w.get<uint64_t>(Actor3+ActorParameter)==Param);}
     {   // ak2: a titan with its arena scene as its record (arenarestore) still needs its body data loaded.
-        World w;objects(w);w.put<uint8_t>(R1+ResourceCatcherType,3);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto farApi=f.api(w,o);FarState st;
+        World w;objects(w);w.put<uint8_t>(R1+ResourceCatcherType,3);w.put<uint64_t>(R1+ResourceParam,Param);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto farApi=f.api(w,o);FarState st;
         catcherKeep(s,Image,cmd("catcherkeep 3"),Vec3{1100,2000,50},st,farApi,log());   // still listed, scene record set
         Calls k;auto r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12 3"),k.api(w),farApi,st,log());
         CHECK(r.refused.find("body data")!=std::string::npos&&k.centreAtCall.empty()&&w.vec(T1+TerritoryCentre)==(Vec3{1000,2000,50}));
         const uint64_t H=Heap+0x1c000,Entry=Heap+0x1c400,Body=Heap+0x1c800;
         w.put<uint64_t>(R1+0x38,H);w.put<uint64_t>(H,Entry);w.put<uint64_t>(H+8,uint64_t(0xf9)<<52);w.put<uint64_t>(Entry+0x20,Body);
-        Calls k2;r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12 3"),k2.api(w),farApi,st,log());CHECK(r.refused.empty()&&k2.centreAtCall.size()==1);}
+        Calls k2;k2.id=7u<<13;k2.spawn=Actors;r=catcherFar(s,Image,cmd("catcherfar 7000 -400 12 3"),k2.api(w),farApi,st,log());CHECK(r.refused.empty()&&k2.centreAtCall.size()==1);}
     {   // The game unlisted the borrowed territory itself: the drop does not unlist it a second time.
         World w;objects(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto farApi=f.api(w,o);FarState st;
         catcherKeep(s,Image,cmd("catcherkeep"),Vec3{1100,2000,50},st,farApi,log());unload(w);
@@ -542,7 +559,7 @@ int main(){
             // The refcounted ObjectCollection wraps the raw collection at +0x20: count +0x38, data +0x40.
             w.put<int32_t>(Coll+0x38,1);w.put<uint64_t>(Coll+0x40,Heap+0x1e000);w.put<uint64_t>(Heap+0x1e000,R1);
             w.put<uint32_t>(Scene+RefCount,1);w.put<uint32_t>(Body+RefCount,1);w.put<uint32_t>(Coll+RefCount,1);
-            w.put<uint8_t>(Actors+ActorLive,1);w.put<uint64_t>(Actors+0x68,0);w.put<uint64_t>(Actors+0xf0,R1);
+            parameter(w);w.put<uint8_t>(Actors+ActorLive,1);w.put<uint64_t>(Actors+0x68,0);w.put<uint64_t>(Actors+ActorParameter,Param);
             w.put<int32_t>(U1+0x250,1);w.put<uint64_t>(U1+0x258,Heap+0x1d000);w.put<uint64_t>(Heap+0x1d000+0x28,Actors);
         };
         for(int fault=0;fault<18;++fault){
@@ -569,13 +586,13 @@ int main(){
             arenaKeep(s,Image,cmd("arenakeep"),st,api,log());CHECK(st.arena.empty()&&!f.actorReleases);
             arenaKeep(s,Image,cmd("arenakeep 1"),st,api,log());
             if(fault){CHECK(st.arena.empty()&&st.kept[0].arenaReleased==(fault>=16)&&w.get<uint32_t>(Scene+RefCount)==1);continue;}
-            CHECK(f.actorReleases==1&&st.kept[0].arenaReleased&&st.arena.size()==3&&readUnits(s,Image)[0].live==0);
+            CHECK(f.actorReleases==1&&st.kept[0].arenaReleased&&st.arena.size()==BossHolds&&readUnits(s,Image)[0].live==0);
             CHECK(w.get<uint64_t>(Heap+0x1d000+0x28)==0&&w.get<uint32_t>(Scene+RefCount)==2);
             // Idempotent: no second release; zero live with a receipt can be checked again.
-            arenaKeep(s,Image,cmd("arenakeep 1"),st,api,log());CHECK(f.actorReleases==1&&st.arena.size()==3);
+            arenaKeep(s,Image,cmd("arenakeep 1"),st,api,log());CHECK(f.actorReleases==1&&st.arena.size()==BossHolds&&st.kept[0].links.size()==ParamLinks);
             // Restore after unload, then recreate via the game's request (same pool address reuse is allowed).
-            unload(w);arenaRestore(s,Image,st,api,log());CHECK(f.lists==1&&st.restored.size()==1);
-            Calls c;auto ca=c.api(w);c.id=(7u<<13)|16;
+            unloadBoss(w);arenaRestore(s,Image,st,api,log());CHECK(f.lists==1&&st.restored.size()==1);
+            Calls c;c.spawn=Actor3;auto ca=c.api(w);c.id=(7u<<13)|16;
             const auto nativeRequest=ca.request;
             ca.request=[&](const Vec3& at,uint8_t t){auto id=nativeRequest(at,t);w.put<uint8_t>(Actor3+ActorLive,1);return id;};
             auto r=catcherFar(s,Image,cmd("catcherfar 10000 20000 50 "+std::to_string(type)),ca,api,st,log());
@@ -584,7 +601,7 @@ int main(){
         for(int lost=0;lost<3;++lost){ // S 2 cannot bypass missing data on the verified-release route.
             World w;setup(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto api=f.api(w,o);FarState st;
             catcherKeep(s,Image,cmd("catcherkeep "+std::to_string(type)),Vec3{1100,2000,50},st,api,log());
-            arenaKeep(s,Image,cmd("arenakeep 1"),st,api,log());unload(w);arenaRestore(s,Image,st,api,log());
+            arenaKeep(s,Image,cmd("arenakeep 1"),st,api,log());unloadBoss(w);arenaRestore(s,Image,st,api,log());
             if(lost==0)w.put<uint64_t>(Heap+0x1b400+8,0);
             if(lost==1)w.put<uint64_t>(T1+TerritoryScene,0);
             if(lost==2)st.arena.clear();
@@ -596,13 +613,79 @@ int main(){
         for(bool busy:{false,true}){
             World w;setup(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto api=f.api(w,o);FarState st;
             catcherKeep(s,Image,cmd("catcherkeep "+std::to_string(type)),Vec3{1100,2000,50},st,api,log());
-            arenaKeep(s,Image,cmd("arenakeep 1"),st,api,log());unload(w);arenaRestore(s,Image,st,api,log());
+            arenaKeep(s,Image,cmd("arenakeep 1"),st,api,log());unloadBoss(w);arenaRestore(s,Image,st,api,log());
             if(busy){w.put<uint32_t>(U3+UnitPool,2);w.put<uint64_t>(Pool3+8,Actors);w.put<uint8_t>(Actor3+ActorLive,1);}
             Calls c;c.id=(7u<<13)|16;auto ca=c.api(w);
             auto r=catcherFar(s,Image,cmd("catcherfar 10000 20000 50 "+std::to_string(type)),ca,api,st,log());
             CHECK(!r.refused.empty());
-            CHECK(busy?c.centreAtCall.empty():st.borrowed.active);
+            CHECK(busy?c.centreAtCall.empty():st.borrowed.active&&r.refused.find("without a verified new live actor")!=std::string::npos);
         }
+        // re3: the boss's parameter resource. Held with what it names; the references the unload cleared set again by
+        // arenarestore; the new actor made with it; arenadrop puts everything back as the unload left it.
+        struct Route {World w;std::vector<std::string> o;FarCalls f;FarState st;Calls c;};
+        auto route=[&](Route& x){
+            setup(x.w);auto s=x.w.sampler();auto api=x.f.api(x.w,x.o);
+            catcherKeep(s,Image,cmd("catcherkeep "+std::to_string(type)),Vec3{1100,2000,50},x.st,api,log());
+            arenaKeep(s,Image,cmd("arenakeep 1"),x.st,api,log());
+            unloadBoss(x.w);x.w.put<uint64_t>(Param+ParamDifficulty+16,0);   // the unload also took P's normal-difficulty reference
+            x.c.id=(7u<<13)|16;x.c.spawn=Actor3;};
+        const std::string far="catcherfar 10000 20000 50 "+std::to_string(type);
+        {   Route x;route(x);auto s=x.w.sampler();auto api=x.f.api(x.w,x.o);World& w=x.w;
+            CHECK(x.st.kept[0].parameter==Param&&x.st.arena.size()==BossHolds&&x.st.kept[0].links.size()==ParamLinks);
+            CHECK(w.get<uint32_t>(Param+RefCount)==3&&w.get<uint32_t>(Strand+RefCount)==2&&w.get<uint32_t>(Difficulty+0x200+RefCount)==2);
+            logged.clear();catcherKept(s,Image,x.st,log());CHECK(logged.find("would be refused")!=std::string::npos);
+            arenaRestore(s,Image,x.st,api,log());
+            CHECK(w.get<uint64_t>(T1+TerritoryParam)==Param&&w.get<uint64_t>(Param+ParamDifficulty+16)==Difficulty+0x200);
+            CHECK(w.get<uint32_t>(Param+RefCount)==4&&w.get<uint32_t>(Difficulty+0x200+RefCount)==3&&w.get<uint32_t>(Strand+RefCount)==2);
+            logged.clear();catcherKept(s,Image,x.st,log());CHECK(logged.find("2 set by arenarestore; a fight can be made")!=std::string::npos);
+            auto r=catcherFar(s,Image,cmd(far),x.c.api(w),api,x.st,log());
+            CHECK(r.refused.empty()&&x.st.borrowed.active&&w.get<uint64_t>(Actor3+ActorParameter)==Param&&x.f.actorReleases==1);
+            w.put<uint8_t>(Records+RecordInactive,1);CHECK(catcherFarDrop(s,Image,cmd("catcherfar_drop 0"),api,x.st,log()));
+            arenaDrop(s,Image,x.st,api,log());
+            CHECK(x.st.arena.empty()&&!w.get<uint64_t>(T1+TerritoryParam)&&!w.get<uint64_t>(Param+ParamDifficulty+16)&&x.st.kept[0].links.empty()&&!x.st.kept[0].parameter);
+            CHECK(w.get<uint32_t>(Param+RefCount)==2&&w.get<uint32_t>(Strand+RefCount)==1&&w.get<uint32_t>(Difficulty+0x200+RefCount)==1);}
+        {   // A reference that names another object now is left alone; one whose owner is gone is not written at the drop.
+            Route x;route(x);auto s=x.w.sampler();auto api=x.f.api(x.w,x.o);World& w=x.w;
+            w.put<uint64_t>(Param+ParamDifficulty+16,Strand);arenaRestore(s,Image,x.st,api,log());
+            CHECK(w.get<uint64_t>(Param+ParamDifficulty+16)==Strand&&w.get<uint32_t>(Difficulty+0x200+RefCount)==2&&w.get<uint64_t>(T1+TerritoryParam)==Param);
+            auto r=catcherFar(s,Image,cmd(far),x.c.api(w),api,x.st,log());CHECK(!r.refused.empty()&&x.c.centreAtCall.empty());   // P is not as in the arena
+            w.put<uint64_t>(T1,0xdeadbeef);arenaDrop(s,Image,x.st,api,log());CHECK(w.get<uint64_t>(T1+TerritoryParam)==Param&&w.get<uint32_t>(Param+RefCount)==3);}
+        {   // No parameter resource named and none held: nothing is requested (S 2 changes nothing).
+            Route x;route(x);auto s=x.w.sampler();auto api=x.f.api(x.w,x.o);World& w=x.w;
+            arenaRestore(s,Image,x.st,api,log());w.put<uint64_t>(T1+TerritoryParam,0);
+            x.st.arena.erase(std::remove_if(x.st.arena.begin(),x.st.arena.end(),[](const ArenaHold& h){return h.object==Param;}),x.st.arena.end());
+            auto r=catcherFar(s,Image,cmd(far+" 2"),x.c.api(w),api,x.st,log());
+            CHECK(r.refused.find("names no parameter resource")!=std::string::npos&&x.c.centreAtCall.empty()&&!x.st.borrowed.active&&!w.get<uint8_t>(Actor3+ActorLive));}
+        {   // The held P lost a reference it had in the arena (after arenarestore): nothing is requested.
+            Route x;route(x);auto s=x.w.sampler();auto api=x.f.api(x.w,x.o);World& w=x.w;
+            arenaRestore(s,Image,x.st,api,log());w.put<uint64_t>(Param+ParamDifficulty+8,0);
+            auto r=catcherFar(s,Image,cmd(far),x.c.api(w),api,x.st,log());
+            CHECK(r.refused.find("easy parameter (P+0x40)")!=std::string::npos&&x.c.centreAtCall.empty()&&!x.st.borrowed.active);}
+        {   // The territory names none but P is held: a titan's new actor gets the held one before the game updates it;
+            // the whale's controller reads the territory's, so a whale is refused before the request.
+            Route x;route(x);auto s=x.w.sampler();auto api=x.f.api(x.w,x.o);World& w=x.w;
+            arenaRestore(s,Image,x.st,api,log());w.put<uint64_t>(T1+TerritoryParam,0);
+            auto r=catcherFar(s,Image,cmd(far),x.c.api(w),api,x.st,log());
+            if(type==3)CHECK(r.refused.empty()&&w.get<uint64_t>(Actor3+ActorParameter)==Param&&w.get<uint8_t>(Actor3+ActorLive)==1&&x.f.actorReleases==1);
+            else CHECK(!r.refused.empty()&&x.c.centreAtCall.empty()&&!x.st.borrowed.active);}
+        {   // The game made the actor without its parameter although the territory names one: released at once, refused.
+            Route x;route(x);auto s=x.w.sampler();auto api=x.f.api(x.w,x.o);World& w=x.w;
+            arenaRestore(s,Image,x.st,api,log());x.c.sets=false;x.f.beforeHold=false;   // this release is catcherfar's, with the arena held
+            auto r=catcherFar(s,Image,cmd(far),x.c.api(w),api,x.st,log());
+            CHECK(!r.refused.empty()&&r.id==NoActor&&x.f.actorReleases==2&&!w.get<uint8_t>(Actor3+ActorLive)&&!w.get<uint64_t>(Actor3+ActorParameter)&&x.st.borrowed.active);}
+        {   // catcherat on a loaded boss territory: the same two guards.
+            World w;w.put<uint8_t>(R1+ResourceCatcherType,type);auto s=w.sampler();const std::string at="catcherat 1010 2000 50 "+std::to_string(type);
+            Calls none;none.id=7u<<13;none.spawn=Actors;auto r=catcherAt(s,Image,cmd(at),none.api(w),log());
+            CHECK(r.refused.find("names no parameter resource")!=std::string::npos&&none.centreAtCall.empty()&&!w.get<uint8_t>(Actors+ActorLive));
+            parameter(w);w.put<uint64_t>(T1+TerritoryParam,0);w.put<uint64_t>(R1+ResourceParam,Param);   // the unit resource's
+            if(type==2){w.put<uint64_t>(Param+ParamStrandObject,0);Calls bare;bare.id=7u<<13;bare.spawn=Actors;
+                r=catcherAt(s,Image,cmd(at),bare.api(w),log());CHECK(r.refused.find("strand-object")!=std::string::npos&&bare.centreAtCall.empty());
+                w.put<uint64_t>(Param+ParamStrandObject,Strand);}
+            Calls bad;bad.id=7u<<13;bad.spawn=Actors;bad.sets=false;r=catcherAt(s,Image,cmd(at),bad.api(w),log());
+            CHECK(!r.refused.empty()&&bad.releases==1&&!w.get<uint8_t>(Actors+ActorLive)&&bad.order.back()=="request");   // never marked
+            w.put<int32_t>(C+RecordCount,0);
+            Calls good;good.id=7u<<13;good.spawn=Actors;r=catcherAt(s,Image,cmd(at),good.api(w),log());
+            CHECK(r.refused.empty()&&!good.releases&&w.get<uint64_t>(Actors+ActorParameter)==Param&&good.order.back()=="mark");}
     }
     if(failures){std::fprintf(stderr,"%d spawners check(s) failed\n",failures);return 1;}
     std::puts("spawners tests passed");

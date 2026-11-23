@@ -392,6 +392,10 @@ territory's radius) while it is listed. With S 1 a quad fight ran 1 km from its 
 whale or titan territory away from its arena is refused even then: in a live run the fight began, then the game crashed
 in the titan's damage component and the whale's strand-object controller, whose data went with the arena's file. A
 whale or titan also needs its body data loaded (`arenarestore` re-streams it) unless S is 2; S 2 tries anyway (lab).
+A whale or titan is refused, also with S 2, when its territory names no parameter resource (`T+0x88`, `R+0x60`; a
+whale also needs the strand-object parameter) and `arenakeep` holds none for a titan; a new boss actor whose parameter
+resource (`actor+0xf0`) is still null after the request is released at once and the fight refused. `catcherat` and
+`catcherat_move` apply the same two checks to a loaded whale or titan territory.
 `catcherfar_drop`, after the fight (`catcherat_end 1` or `101`, then no active record; refused while one runs), puts
 the borrowed territory back at its own centre and, when `catcherfar` listed it and the catcher manager still lists it,
 unlists it the game's way (which takes its catcher unit away too); 1 also gives the kept references back, and is
@@ -401,7 +405,8 @@ alive).
 `arenakeep` takes one reference on each kept territory's arena scene (`T+0x1e0`), the scene's object collection
 (`+0x80`) and its unit's body data (`R+0x38`), logged with counts; a whale or titan arena is refused unless
 `arenakeep 1` (in a live run, holding the titan's arena crashed the game at the Game Over and load transition); `catcherkept` reads them; `arenadrop` gives them
-back. `arenarestore` lists each kept territory whose arena scene `arenakeep` holds and which nobody lists, with its
+back. For a whale or titan `arenakeep 1` also holds the boss's parameter resource and the objects it names;
+`arenarestore` sets the references to them that read null after the arena's unload, and `arenadrop` nulls those again. `arenarestore` lists each kept territory whose arena scene `arenakeep` holds and which nobody lists, with its
 scene record set to the held scene (no stand-in), the game's way (its catcher unit made, which asks for the unit's body
 data again); listed, unit and body link logged. `arenadrop` unlists it first, and leaves a territory that is no longer
 the kept object alone (nothing written to it). In a live run the held scene, collection
