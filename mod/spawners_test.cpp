@@ -93,8 +93,23 @@ struct Calls {
 constexpr uint64_t U3=Heap+0x15000,Pool3=Heap+0x15400,Actor3=Heap+0x15800,TerrVtable=Image+0x3dabc00,ResVtable=Image+0x3dabd00,Scene=Heap+0x16000,StandIn=Heap+0x17000;
 struct FarCalls {
     std::vector<std::string>* order=nullptr;int lists=0,unlists=0,points=0,released=0,standIns=0;std::vector<Vec3> centreAtPoint;
+    int actorReleases=0;bool releaseWorks=true,clearLive=true,clearLinks=true,lookupStale=false;
     FarApi api(World& w,std::vector<std::string>& o){
         order=&o;FarApi a;
+        a.findActor=[this,&w](uint32_t id)->uint64_t{
+            if((id>>13)!=7)return 0;
+            for(auto& u:readUnits(w.sampler(),Image))if(u.vtable==0x3daf530&&(id&0x1fff)>=u.first&&(id&0x1fff)-u.first<u.pool){
+                const auto a=w.get<uint64_t>(w.get<uint64_t>(u.address+UnitActors)+8*((id&0x1fff)-u.first));
+                if(a&&(w.get<uint8_t>(a+ActorLive)||lookupStale))return a;}
+            return 0;};
+        auto find=a.findActor;
+        a.releaseActor=[this,&w,find](uint32_t id){++actorReleases;order->push_back("releaseActor");
+            // No arena reference may have been taken before the native release.
+            CHECK(w.get<uint32_t>(Scene+RefCount)==1);
+            auto a=find(id);if(!releaseWorks||!a)return false;
+            if(clearLive)w.put<uint8_t>(a+ActorLive,0);
+            if(clearLinks)w.put<uint64_t>(Heap+0x1d000+0x28,0);
+            return true;};
         a.addRef=[&w](uint64_t x){w.put<uint32_t>(x+RefCount,w.get<uint32_t>(x+RefCount)+1);};
         a.release=[this,&w](uint64_t x){++released;w.put<uint32_t>(x+RefCount,w.get<uint32_t>(x+RefCount)-1);};
         a.list=[this,&w](uint64_t t){++lists;order->push_back("list");
@@ -438,12 +453,78 @@ int main(){
         w.put<uint64_t>(Coll,0x1234);   // the collection was freed and reused: not released
         arenaDrop(s,Image,st,api,log());CHECK(st.arena.empty()&&w.get<uint32_t>(Scene+RefCount)==1&&w.get<uint32_t>(Body+RefCount)==1&&w.get<uint32_t>(Coll+RefCount)==2);
         CHECK(!listings(s,Image,T1)&&f.unlists==1&&!w.get<uint64_t>(T1+TerritoryScene)&&st.restored.empty());}   // unlisted, record null again
-    {   // ak4: a titan or whale arena is not held unless asked with 1.
-        World w;objects(w);w.put<uint8_t>(R1+ResourceCatcherType,3);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto api=f.api(w,o);FarState st;
-        w.put<uint64_t>(Scene,Image+0x3d161d0);w.put<uint32_t>(Scene+RefCount,1);
-        catcherKeep(s,Image,cmd("catcherkeep 3"),Vec3{1100,2000,50},st,api,log());
-        arenaKeep(s,Image,cmd("arenakeep"),st,api,log());CHECK(st.arena.empty()&&w.get<uint32_t>(Scene+RefCount)==1);
-        arenaKeep(s,Image,cmd("arenakeep 1"),st,api,log());CHECK(!st.arena.empty()&&w.get<uint32_t>(Scene+RefCount)==2);}
+    for(uint8_t type:{2,3}){ // Release BEFORE any arena reference, fail closed on every uncertain read/result.
+        auto setup=[&](World& w){
+            objects(w);w.put<uint8_t>(R1+ResourceCatcherType,type);
+            const uint64_t Coll=Heap+0x1b000,H=Heap+0x1b400,Entry=Heap+0x1b800,Body=Heap+0x1bc00;
+            w.put<uint64_t>(Scene,Image+0x3d161d0);w.put<uint64_t>(Scene+SceneCollection,Coll);w.put<uint64_t>(Coll,Image+0x3ba7b40);
+            w.put<uint64_t>(Coll+0x40,0);w.put<int32_t>(Coll+0x38,0);
+            w.put<uint64_t>(R1+0x38,H);w.put<uint64_t>(H,Entry);w.put<uint64_t>(H+8,uint64_t(0xf9)<<52);w.put<uint64_t>(Entry+0x20,Body);w.put<uint64_t>(Body,Image+0x3cfbc38);
+            // The refcounted ObjectCollection wraps the raw collection at +0x20: count +0x38, data +0x40.
+            w.put<int32_t>(Coll+0x38,1);w.put<uint64_t>(Coll+0x40,Heap+0x1e000);w.put<uint64_t>(Heap+0x1e000,R1);
+            w.put<uint32_t>(Scene+RefCount,1);w.put<uint32_t>(Body+RefCount,1);w.put<uint32_t>(Coll+RefCount,1);
+            w.put<uint8_t>(Actors+ActorLive,1);w.put<uint64_t>(Actors+0x68,0);w.put<uint64_t>(Actors+0xf0,R1);
+            w.put<int32_t>(U1+0x250,1);w.put<uint64_t>(U1+0x258,Heap+0x1d000);w.put<uint64_t>(Heap+0x1d000+0x28,Actors);
+        };
+        for(int fault=0;fault<18;++fault){
+            World w;setup(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto api=f.api(w,o);FarState st;
+            catcherKeep(s,Image,cmd("catcherkeep "+std::to_string(type)),Vec3{1100,2000,50},st,api,log());
+            if(fault==1)f.releaseWorks=false;
+            if(fault==2)f.clearLive=false; // native says true but actor still runs
+            if(fault==3)f.lookupStale=true; // live byte clear, native id still resolves
+            if(fault==4)f.clearLinks=false; // unit's catcher slot still points at the pooled actor
+            if(fault==5)w.put<uint64_t>(T1+TerritoryScene,0); // unload began
+            if(fault==6)w.put<uint64_t>(Heap+0x1e000,Actors); // held collection must never own an actor
+            if(fault==7)w.put<uint64_t>(U1+UnitActors,Heap+0x900000); // unreadable != live 0
+            if(fault==8)w.put<uint8_t>(Actors+ActorLive,0); // no successful release in this session
+            if(fault==9)api.releaseActor={};
+            if(fault==10)w.put<uint64_t>(Actors+0x68,Heap+0x22020),w.put<uint64_t>(Heap+0x1e000,Heap+0x22000); // retained runtime entity
+            if(fault==11)w.put<uint64_t>(T1+TerritoryScene,Scene+0x100); // changed scene
+            if(fault==12)w.put<uint64_t>(Heap+0x1bc00+0x38,Actors); // body data must not own the runtime actor
+            if(fault==13)w.put<uint64_t>(Actors+0xf0,0); // titan data already unloaded
+            if(fault==14)w.put<int32_t>(C+TerritoryCount,0); // unlisted territory
+            if(fault==15)w.put<uint64_t>(U1,Image+MuleUnitVtable); // wrong unit class
+            if(fault==16)api.addRef=[](uint64_t){}; // failed retain: no readiness, no partial hold
+            if(fault==17){auto release=api.releaseActor;api.releaseActor=[&,release](uint32_t id){bool ok=release(id);w.put<uint64_t>(Heap+0x1b400+8,0);return ok;};}
+            if(fault==13&&type!=3)continue;
+            arenaKeep(s,Image,cmd("arenakeep"),st,api,log());CHECK(st.arena.empty()&&!f.actorReleases);
+            arenaKeep(s,Image,cmd("arenakeep 1"),st,api,log());
+            if(fault){CHECK(st.arena.empty()&&st.kept[0].arenaReleased==(fault>=16)&&w.get<uint32_t>(Scene+RefCount)==1);continue;}
+            CHECK(f.actorReleases==1&&st.kept[0].arenaReleased&&st.arena.size()==3&&readUnits(s,Image)[0].live==0);
+            CHECK(w.get<uint64_t>(Heap+0x1d000+0x28)==0&&w.get<uint32_t>(Scene+RefCount)==2);
+            // Idempotent: no second release; zero live with a receipt can be checked again.
+            arenaKeep(s,Image,cmd("arenakeep 1"),st,api,log());CHECK(f.actorReleases==1&&st.arena.size()==3);
+            // Restore after unload, then recreate via the game's request (same pool address reuse is allowed).
+            unload(w);arenaRestore(s,Image,st,api,log());CHECK(f.lists==1&&st.restored.size()==1);
+            Calls c;auto ca=c.api(w);c.id=(7u<<13)|16;
+            const auto nativeRequest=ca.request;
+            ca.request=[&](const Vec3& at,uint8_t t){auto id=nativeRequest(at,t);w.put<uint8_t>(Actor3+ActorLive,1);return id;};
+            auto r=catcherFar(s,Image,cmd("catcherfar 10000 20000 50 "+std::to_string(type)),ca,api,st,log());
+            CHECK(r.refused.empty()&&r.id==c.id&&w.get<uint8_t>(Actor3+ActorLive)==1&&st.borrowed.active);
+        }
+        for(int lost=0;lost<3;++lost){ // S 2 cannot bypass missing data on the verified-release route.
+            World w;setup(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto api=f.api(w,o);FarState st;
+            catcherKeep(s,Image,cmd("catcherkeep "+std::to_string(type)),Vec3{1100,2000,50},st,api,log());
+            arenaKeep(s,Image,cmd("arenakeep 1"),st,api,log());unload(w);arenaRestore(s,Image,st,api,log());
+            if(lost==0)w.put<uint64_t>(Heap+0x1b400+8,0);
+            if(lost==1)w.put<uint64_t>(T1+TerritoryScene,0);
+            if(lost==2)st.arena.clear();
+            Calls c;auto ca=c.api(w);
+            auto r=catcherFar(s,Image,cmd("catcherfar 10000 20000 50 "+std::to_string(type)+" 2"),ca,api,st,log());
+            CHECK(!r.refused.empty()&&c.centreAtCall.empty()&&!st.borrowed.active);
+        }
+        // A returned id/active record is not proof of recreation. A busy restored pool is refused before request.
+        for(bool busy:{false,true}){
+            World w;setup(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto api=f.api(w,o);FarState st;
+            catcherKeep(s,Image,cmd("catcherkeep "+std::to_string(type)),Vec3{1100,2000,50},st,api,log());
+            arenaKeep(s,Image,cmd("arenakeep 1"),st,api,log());unload(w);arenaRestore(s,Image,st,api,log());
+            if(busy){w.put<uint32_t>(U3+UnitPool,2);w.put<uint64_t>(Pool3+8,Actors);w.put<uint8_t>(Actor3+ActorLive,1);}
+            Calls c;c.id=(7u<<13)|16;auto ca=c.api(w);
+            auto r=catcherFar(s,Image,cmd("catcherfar 10000 20000 50 "+std::to_string(type)),ca,api,st,log());
+            CHECK(!r.refused.empty());
+            CHECK(busy?c.centreAtCall.empty():st.borrowed.active);
+        }
+    }
     if(failures){std::fprintf(stderr,"%d spawners check(s) failed\n",failures);return 1;}
     std::puts("spawners tests passed");
     return 0;

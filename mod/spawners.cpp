@@ -401,32 +401,151 @@ void catcherKeepNear(const discovery::Sampler& s,uint64_t base,const Command& c,
     Command k=c;k.verb=Verb::CatcherKeep;k.type=uint8_t(best->type);
     catcherKeep(s,base,k,porter,state,api,log);
 }
+namespace {
+constexpr uint64_t CatcherUnitVtable=0x3daf530,SceneVtable=0x3d161d0,ArenaCollectionVtable=0x3ba7b40,BodyDataVtable=0x3cfbc38;
+constexpr uint64_t CatcherSlots=0x250,CatcherSlotArray=0x258,CatcherSlotSize=0x38,CatcherSlotActor=0x28;
+constexpr uint32_t CatcherUnitKind=7; // unit vt[+0x38] = 0x19be0d0, returns 7 (not its manager-array index)
+struct BossPool { uint64_t unit=0; uint32_t first=0; std::vector<uint64_t> actors; std::vector<uint32_t> live; };
+// Unlike the diagnostic reader, an unreadable slot is never counted as dead here.
+std::optional<BossPool> bossPool(const discovery::Sampler& s,uint64_t base,const Kept& k){
+    uint64_t m=0,array=0;int32_t n=0;BossPool out;
+    if(!s.read(base+ActorManagerSlot,&m,8)||!m||!s.read(m+Units,&n,4)||n<=0||n>int32_t(MaxUnits)
+       ||!s.read(m+UnitArray,&array,8)||!array)return {};
+    for(int32_t i=0;i<n;++i){
+        uint64_t u=0,r=0;if(!s.read(array+8*uint64_t(i),&u,8))return {};
+        if(!u)continue;
+        if(!s.read(u+UnitResource,&r,8))return {};
+        if(r!=k.resource)continue;
+        if(out.unit||rvaOf(s,base,u)!=CatcherUnitVtable)return {};
+        out.unit=u;
+    }
+    uint32_t count=0;uint64_t actors=0;
+    if(!out.unit||!s.read(out.unit+UnitFirst,&out.first,4)||!s.read(out.unit+UnitPool,&count,4)
+       ||!count||count>MaxPool||out.first>=MaxPool||count>MaxPool-out.first
+       ||!s.read(out.unit+UnitActors,&actors,8)||!actors)return {};
+    for(uint32_t i=0;i<count;++i){
+        uint64_t a=0;uint8_t live=0;
+        if(!s.read(actors+8*i,&a,8)||!a||!s.read(a+ActorLive,&live,1))return {};
+        out.actors.push_back(a);if(live)out.live.push_back((CatcherUnitKind<<13)|(out.first+i));
+    }
+    return out;
+}
+// Runtime actors are owned by their unit, not the scene's ObjectCollection. Refuse a collection which contains a
+// runtime actor or its entity anyway. No arbitrary pointer graph is followed; the retained roots are data objects.
+bool arenaDataOnly(const discovery::Sampler& s,uint64_t base,const Kept& k,const BossPool& pool){
+    uint64_t scene=0,collection=0;int32_t n=0;uint64_t data=0;
+    if(!s.read(k.territory+TerritoryScene,&scene,8)||!scene||scene!=k.scene||rvaOf(s,base,scene)!=SceneVtable
+       ||!s.read(scene+SceneCollection,&collection,8)||rvaOf(s,base,collection)!=ArenaCollectionVtable
+       ||!s.read(collection+0x38,&n,4)||n<0||n>100000||!s.read(collection+0x40,&data,8)||(n&&!data))return false;
+    const uint64_t body=bodyData(s,k.resource);if(!body||rvaOf(s,base,body)!=BodyDataVtable)return false;
+    std::vector<uint64_t> forbidden=pool.actors;
+    for(auto a:pool.actors){uint64_t weak=0;if(!s.read(a+0x68,&weak,8))return false;
+        if(weak){if(weak<0x20)return false;forbidden.push_back(weak-0x20);forbidden.push_back(weak);}}
+    auto bad=[&](uint64_t x){return std::find(forbidden.begin(),forbidden.end(),x)!=forbidden.end();};
+    for(auto x:{k.territory,k.resource,scene,collection,body})if(bad(x))return false;
+    // GameActorSpecificData owns two resources (+0x38/+0x40), not the pooled runtime actor (0x22f6550).
+    for(uint64_t offset:{0x38,0x40}){uint64_t x=0;if(!s.read(body+offset,&x,8)||bad(x))return false;}
+    for(int32_t i=0;i<n;++i){uint64_t x=0;if(!s.read(data+8*uint64_t(i),&x,8)||bad(x))return false;}
+    // All three roots must be retainable before doing the irreversible actor release.
+    for(auto x:{scene,collection,body})if(!refs(s,x)||!rvaOf(s,base,x)||rvaOf(s,base,x)>0x10000000)return false;
+    return true;
+}
+bool noCatcherLinks(const discovery::Sampler& s,const BossPool& pool){
+    int32_t n=0;uint64_t slots=0;
+    if(!s.read(pool.unit+CatcherSlots,&n,4)||n<0||n>int32_t(MaxPool)||!s.read(pool.unit+CatcherSlotArray,&slots,8)||(n&&!slots))return false;
+    for(int32_t i=0;i<n;++i){uint64_t actor=0;
+        if(!s.read(slots+CatcherSlotSize*uint64_t(i)+CatcherSlotActor,&actor,8))return false;
+        if(std::find(pool.actors.begin(),pool.actors.end(),actor)!=pool.actors.end())return false;}
+    return true;
+}
+}
 void arenaKeep(const discovery::Sampler& s,uint64_t base,const Command& c,FarState& state,const FarApi& api,const Log& log){
     if(state.kept.empty()){log("SPAWN arenakeep refused: nothing kept (catcherkeep in the arena first)\n");return;}
+    auto refuse=[&](const std::string& why){log("SPAWN arenakeep refused: "+why+"; do not end/unload the replay with an arena hold\n");};
+    if(c.verb!=Verb::ArenaKeep||state.borrowed.active)return refuse("not an arena keep or a far territory is borrowed");
+    // Preflight every boss before changing any actor or retaining any arena object.
+    for(auto& k:state.kept)if(k.type==2||k.type==3){
 #ifndef MUTANT_SPAWNERS_ARENA_BOSS
-    // Live ak4: with a titan arena held, the game crashed at the Game Over / load transition in the titan's damage component
-    // (MsgDsNotify, a null parameter resource; as sf4): a held boss arena is refused unless asked with 1 (lab).
-    if(c.mode!=1)for(auto& k:state.kept)if(k.type==2||k.type==3){
-        log("SPAWN arenakeep refused: holding a "+std::string(typeName(k.type))+" arena crashed the game at its unload (live ak4); arenakeep 1 holds it anyway (lab)\n");return;}
+        if(c.mode!=1)return refuse("whale/titan release needs arenakeep 1 (lab only)");
 #endif
+        auto pool=bossPool(s,base,k);
+#ifndef MUTANT_SPAWNERS_ARENA_SOURCE
+        if(!intact(s,base,k).empty()||listings(s,base,k.territory)!=1||!pool||!api.findActor||!api.releaseActor)
+            return refuse("boss territory/unit is not intact, uniquely listed and readable in its arena, or release API missing");
+#endif
+        if(!pool)return refuse("boss pool unavailable");
+#ifndef MUTANT_SPAWNERS_ARENA_DATA
+        if(!arenaDataOnly(s,base,k,*pool))return refuse("arena data missing/unreadable or retained collection contains a runtime actor/entity");
+#endif
+        if(pool->live.empty()&&!k.arenaReleased)return refuse("no live boss to release and no verified release receipt");
+        for(auto id:pool->live){const auto actor=pool->actors[(id&0x1fff)-pool->first];
+            if(api.findActor(id)!=actor)return refuse("native actor lookup disagrees with the boss pool");
+#ifndef MUTANT_SPAWNERS_ARENA_PARAMETER
+            uint64_t parameter=0;
+            if(k.type==3&&(!s.read(actor+0xf0,&parameter,8)||!parameter))return refuse("titan parameter resource is already gone; release must happen before unload");
+#endif
+        }
+    }
+    for(auto& k:state.kept)if(k.type==2||k.type==3){
+        auto pool=bossPool(s,base,k);if(!pool)return refuse("boss pool changed before release");
+        // Invalidate the receipt before each attempt; failed verification never authorizes an arena hold.
+        k.arenaReleased=false;
+#ifdef MUTANT_SPAWNERS_ARENA_ORDER
+        api.addRef(k.scene); // broken: retain data before releasing the actor
+#endif
+        for(auto id:pool->live){
+            log("SPAWN arenakeep release: "+std::string(typeName(k.type))+" actor id "+hex(id)+" through 0x22fbd10, unit "+hex(pool->unit)+"\n");
+            bool released=false;
+#ifndef MUTANT_SPAWNERS_ARENA_RELEASE
+            released=api.releaseActor(id);
+#else
+            released=true;
+#endif
+            log("SPAWN arenakeep release returned "+std::to_string(released)+"\n");
+            if(!released)return refuse("native boss release failed");
+        }
+        const auto after=bossPool(s,base,k);
+#ifndef MUTANT_SPAWNERS_ARENA_VERIFY
+        if(!after||after->unit!=pool->unit||after->actors!=pool->actors||!after->live.empty())return refuse("release not verified: boss unit missing/unreadable/changed or still live");
+        for(auto id:pool->live)if(api.findActor(id))return refuse("released boss still resolves by id");
+#endif
+#ifndef MUTANT_SPAWNERS_ARENA_LINKS
+        if(!noCatcherLinks(s,*pool))return refuse("catcher unit still references the released actor or its slots are unreadable");
+#endif
+        k.arenaReleased=true;
+        log("SPAWN arenakeep release verified: "+std::string(typeName(k.type))+" unit live 0, native ids gone, no catcher slot links; holding data only\n");
+    }
+    const auto start=state.arena.size();bool failed=false;
     auto hold=[&](uint64_t object,const std::string& what){
-        if(!object){log("SPAWN arenakeep: "+what+" is null: not held\n");return;}
-        for(auto& h:state.arena)if(h.object==object){log("SPAWN arenakeep: "+what+" "+hex(object)+" is held already\n");return;}
+        if(!object){log("SPAWN arenakeep: "+what+" is null: not held\n");failed=true;return;}
+        for(auto& h:state.arena)if(h.object==object){
+            if(rvaOf(s,base,object)!=h.vtable||!refs(s,object))failed=true;
+            log("SPAWN arenakeep: "+what+" "+hex(object)+" is held already\n");return;}
         const uint64_t vt=rvaOf(s,base,object);
-        if(!vt||vt>0x10000000){log("SPAWN arenakeep: "+what+" "+hex(object)+" has no image vtable: not held\n");return;}
+        if(!vt||vt>0x10000000){log("SPAWN arenakeep: "+what+" "+hex(object)+" has no image vtable: not held\n");failed=true;return;}
         const uint32_t before=refs(s,object);
 #ifndef MUTANT_SPAWNERS_ARENA_REF
         api.addRef(object);
 #endif
+        const uint32_t after=refs(s,object);
+        if(!before||after!=before+1){log("SPAWN arenakeep: "+what+" reference increment not verified\n");failed=true;return;}
         state.arena.push_back({object,vt,what});
-        log("SPAWN arenakeep: "+what+" "+hex(object)+" vtable "+hex(vt)+", references "+std::to_string(before)+" -> "+std::to_string(refs(s,object))+"\n");};
+        log("SPAWN arenakeep: "+what+" "+hex(object)+" vtable "+hex(vt)+", references "+std::to_string(before)+" -> "+std::to_string(after)+"\n");};
     for(auto& k:state.kept){
         if(!intact(s,base,k).empty())continue;
+        if((k.type==2||k.type==3)&&!k.arenaReleased)return refuse("boss actor release was not verified");
         const uint64_t scene=get<uint64_t>(s,k.territory+TerritoryScene);
         hold(scene,"scene of "+keptText(k));
         if(scene)hold(get<uint64_t>(s,scene+SceneCollection),"its object collection");
         hold(bodyData(s,k.resource),"body data of resource "+hex(k.resource));}
+    if(failed){
+        // Only newly verified references belong to this attempt. Never roll back somebody else's hold.
+        while(state.arena.size()>start){const auto h=state.arena.back();state.arena.pop_back();
+            if(rvaOf(s,base,h.object)==h.vtable&&refs(s,h.object))api.release(h.object);}
+        return refuse("arena hold incomplete (new verified references rolled back; released actors stay released)");}
+    log("SPAWN arenakeep ready: actor release verified where required, arena data held; replay may end\n");
 }
+
 void arenaRestore(const discovery::Sampler& s,uint64_t base,FarState& state,const FarApi& api,const Log& log){
     if(state.kept.empty()||state.arena.empty()){log("SPAWN arenarestore refused: nothing kept and held (catcherkeep and arenakeep in the arena first)\n");return;}
     for(auto& k:state.kept){
@@ -470,6 +589,7 @@ void catcherKept(const discovery::Sampler& s,uint64_t base,const FarState& state
         if(why.empty()){const int64_t free=unitFree(s,base,k);
             o<<", references "<<refs(s,k.territory)<<"/"<<refs(s,k.resource)<<", listed "<<listings(s,base,k.territory)<<", unit "<<(free<0?std::string("not loaded"):"loaded, free "+std::to_string(free))
              <<", scene record "<<sceneText(s,base,get<uint64_t>(s,k.territory+TerritoryScene))<<" (kept with "<<hex(k.scene)<<")";}
+        if(k.type==2||k.type==3)o<<", arena release verified "<<k.arenaReleased;
         log(o.str()+"\n");
         const uint64_t body=bodyData(s,k.resource);
         log("SPAWN kept body link of "+uuidText(k.uuid)+": "+(body?"loaded, "+hex(body)+" vtable "+hex(rvaOf(s,base,body))+", references "+std::to_string(refs(s,body)):std::string("not loaded"))+"\n");}
@@ -542,6 +662,17 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
     if((k->type==2||k->type==3)&&c.mode!=2&&!bodyData(s,k->resource)){unlist();clearStandIn();
         return refuse(std::string("the ")+typeName(k->type)+"'s body data is not loaded (its unit resource's link R+0x38): arenarestore and wait for it, or S 2 (lab)");}
 #endif
+    // The held-arena route must create a new live actor from a restored, idle pool. A stale fight/pool is never reused.
+    if(k->arenaReleased){
+        const auto pool=bossPool(s,base,*k);
+#ifndef MUTANT_SPAWNERS_FAR_RELEASED
+        bool heldScene=false;
+        for(auto& h:state.arena)if(h.object==k->scene&&rvaOf(s,base,h.object)==h.vtable&&refs(s,h.object))heldScene=true;
+        if(!pool||!pool->live.empty()||!farApi.findActor||!bodyData(s,k->resource)||scene!=k->scene||!heldScene){
+            unlist();clearStandIn();return refuse("released boss needs a readable idle unit, its held scene and loaded body data before recreation (S 2 cannot bypass)");}
+#endif
+        log("SPAWN catcherfar: released boss, restored unit "+hex(pool?pool->unit:0)+", requesting a fresh actor (0x29fafb0)\n");
+    }
     s.read(k->territory+TerritoryCentre,f.original.data(),24);r.original=f.original;r.moved=true;
     auto restore=[&]{
 #ifndef MUTANT_SPAWNERS_FAR_RESTORE
@@ -571,6 +702,20 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
     if((r.id&NoActor)==NoActor||fight.picked!=k->territory||!fight.active){
         log("SPAWN no fight: the request made no catcher (id "+hex(r.id&NoActor)+", "+std::to_string(fight.active)+" active record(s))\n");
         r.id=NoActor;restore();unlist();clearStandIn();return r;}
+    if(k->arenaReleased){
+        const auto pool=bossPool(s,base,*k);
+        const uint32_t id=r.id&NoActor;
+        const uint64_t actor=farApi.findActor?farApi.findActor(id):0;
+        const bool created=pool&&pool->live.size()==1&&pool->live[0]==id&&actor&&
+            pool->actors[(id&0x1fff)-pool->first]==actor;
+#ifndef MUTANT_SPAWNERS_FAR_RECREATE
+        if(!created){
+            // A request can already have side effects: keep the territory/data borrowed for ordinary end/drop cleanup.
+            f.active=true;state.borrowed=f;
+            return refuse("boss request returned without a verified new live actor; territory retained for catcherat_end/catcherfar_drop");}
+#endif
+        log("SPAWN catcherfar recreated boss: actor id "+hex(id)+", actor "+hex(actor)+", unit live "+std::to_string(pool?pool->live.size():0)+"\n");
+    }
     api.mark(r.id&NoActor);
     f.active=true;state.borrowed=f;
     std::ostringstream o;o<<"SPAWN far catcher fight started: actor id "<<hex(r.id&NoActor)<<", "<<fight.active<<" active record(s), the territory stays at the point until catcherfar_drop";
@@ -954,7 +1099,13 @@ FarApi nativeFar(discovery::Sampler& s){
     // The spawn-point query the territory check and the request make (0x2e69f10 jumps to 0x2e69c10).
     check(s,0x2e69c10,{0x40,0x53,0x55,0x56,0x57,0x41,0x57,0x48,0x83,0xec,0x60,0x4c,0x89,0x44,0x24,0x30},"the spawn-point query 0x2e69c10");
     if(*reinterpret_cast<uint64_t*>(s.base+0x3b880f8)!=s.base+0x1906230)throw std::runtime_error("the object collection's vtable differs from the pinned image");
+    check(s,ActorRelease,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48},"the actor release 0x22fbd10");
+    check(s,ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83},"the actor lookup 0x22fa980");
+    check(s,0x19be0d0,{0xb8,0x07,0x00,0x00,0x00,0xc3},"the catcher unit kind 7");
+    if(get<uint64_t>(s,s.base+CatcherUnitVtable+0x38)!=s.base+0x19be0d0)throw std::runtime_error("catcher unit kind vtable changed");
     const uint64_t B=s.base;FarApi a;
+    a.findActor=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+ActorManagerSlot);return M?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(B+ActorById)(M,id):0;};
+    a.releaseActor=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+ActorManagerSlot);return M&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(B+ActorRelease)(M,&id);};
     a.addRef=[](uint64_t object){__atomic_fetch_add(reinterpret_cast<uint32_t*>(object+RefCount),1u,__ATOMIC_SEQ_CST);};
     a.release=[B](uint64_t object){reinterpret_cast<void(*)(uint64_t)>(B+ObjectRelease)(object);};
     // A collection holding the territory, handed to the catcher manager's handler as its file's load (or unload) does.

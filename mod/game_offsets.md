@@ -9279,3 +9279,55 @@ what `catcherkeep` / `catcherfar` / `catcherfar_drop` (spawners.h) do instead.
   hold keeps the scene's objects, not that resource, and may delay the actor's release past its data's unload. What
   would make it safe (not built): the boss actor released (as the catcher unit's teardown does) before the arena's data
   goes, or `actor+0xf0`'s resource held as well. `arenakeep` refuses a whale or titan arena unless `arenakeep 1`.
+
+
+### Releasing a held arena's boss before unload (2026-11-23, static + fake only)
+
+**Established from the pinned executable.** The catcher unit (`0x3daf530`) inherits the manager release path:
+`0x22fbd10(M, &id)` finds a unit by its virtual `+0x38` kind, calls `0x22f8df0(unit, id)`, which calls the unit's
+`+0x108` callback **before** the actor's `+0xd0` cleanup. For the catcher unit that callback is `0x2a02650`: when
+actor flags `+0xe0` bit 0 is set and bit 1 clear, its `0x38`-byte auxiliary slot (`unit+0x250` count / `+0x258` array)
+loses its actor pointer `+0x28`, its entity `+0x8` is released, its id becomes `0x1fffff`, and its active byte `+0x30`
+is cleared. The complete unit teardown `0x2a02750` first does its auxiliary cleanup `0x29ffb60`, then the base
+`0x22f7420` releases body streaming and calls virtual cleanup of the actor pool. Calling the entire unit teardown
+would destroy the unit we want to restore; the implementation uses the native per-id release instead.
+Catcher command 4 sends force-deactivate message `0x3d4cf4a9` through `0x2a1cbc0` to the catcher's entity; the command
+alone is **not** proof that its pooled actor stopped updating.
+
+The catcher unit's `+0x38` method is `0x19be0d0`, returning **7**. Its ids therefore encode `(7 << 13) | index`,
+independently of its location in the manager's unit array. The release route checks the real `0x22fa980` lookup
+against the pool before and after release, instead of using the diagnostic `actorOf` array-index shortcut.
+
+**Owning data links.** The scene's `+0x80` object has vtable `0x3ba7b40`, a refcounted ObjectCollection wrapper;
+its raw collection starts at `+0x20`, so count/data are **`+0x38/+0x40`**, distinct from its reference count `+0x18`.
+`0x1a44890` walks those members and passes `wrapper+0x20` to the streaming dispatcher. The body object has vtable
+`0x3cfbc38` (GameActorSpecificData); its destructor `0x22f6550` releases resource pointers at `+0x38/+0x40`.
+Runtime actors belong to the unit pool. `arenakeep 1` refuses if any retained root, scene-collection member or either
+body-data resource is the actor, its entity (`actor+0x68` weak pointer minus `0x20`), or that entity's weak handle.
+These are checks of the known owning links, not an arbitrary recursive pointer scan.
+
+**Implemented, unverified live.** `arenakeep 1` now preflights the intact listed whale/titan territory, its original
+scene, loaded body data and readable catcher pool, checks a titan's `actor+0xf0` parameter is still present, then
+releases every live actor through `0x22fbd10`. A fresh, strictly readable pool must still be the same pool with
+**live 0**, released ids must resolve to null, and auxiliary slots must have no pointers to its actors. Only then
+are scene/collection/body references taken. Failed or unreadable verification refuses without taking arena references;
+a failed hold rolls back newly verified references. Actor release cannot be undone. A repeated successful command
+checks its receipt and idle pool without releasing twice. Plain `arenakeep` still refuses whale/titan.
+`catcherkept` logs the release receipt. No runtime actor/entity pointers or engine references are retained by the mod.
+
+After unload, `arenarestore` still lists the territory and streams body data. For a territory with a release receipt,
+`catcherfar` requires a readable idle catcher pool, the held scene and loaded body data (even with S 2), uses the existing native `0x29fafb0` request, and verifies the
+returned id is the new live actor in that pool. Pool address/id reuse is allowed. A failed post-request verification
+keeps the territory borrowed for `catcherat_end` / `catcherfar_drop` cleanup rather than unloading a possibly live
+actor's data. These release/recreation checks are not bypassed by the experimental `S 2` argument.
+
+**Required live evidence (not run here).** In separate titan and whale replays, before Game Over/unload:
+`catcherkeep 3` / `catcherkeep 2`, `arenakeep 1`, `catcherkept`. Require `release verified`, `unit live 0`, no native id
+or catcher-slot links, all three reference increments, and `arenakeep ready` before ending the replay through the
+native UI. After return/load, require no crash, intact held data; `arenarestore`, wait for the body link loaded;
+`catcherfar X Y Z T` (no stand-in/force), a verified recreated actor and active fight in that kept territory. Observe
+its entity, behavior and damage for at least 60 seconds, then `catcherat_end 101`, wait until inactive,
+`catcherfar_drop 0`, `arenadrop`, `catcherfar_drop 1`. Establish no active actor remains before dropping body data.
+Release may stop the boss from causing Game Over; a harness that waits for death must arrange a native replay exit
+only after readiness, or report a timeout. Replay completion/script consequences, asynchronous entity removal,
+whale path/controller dependencies, and whether restored data suffices for a functional open-world boss remain unknown.
