@@ -477,6 +477,10 @@ int main() {
         assert(refused(withKeys(probe,"\"jobs\":true,\"online_server\":\"http://127.0.0.1:8090/group/auth/ds\",\"job_token\":\"a b\"")));
         // Strandbox (jobeditor.h): off by default, on in test mode (off again if asked); it needs jobs; its key needs it.
         assert(!mod::parseConfig(probe).strandbox&&!mod::parseConfig(withKeys(probe,"\"jobs\":true")).strandbox);
+        // Hostile mode: off by default, also with jobs and in test mode; it needs jobs, its key needs it.
+        assert(!mod::parseConfig(withKeys(probe,"\"jobs\":true")).hostile&&!t.hostile&&mod::parseConfig(withKeys(probe,"\"jobs\":true,\"hostile\":true")).hostile);
+        assert(mod::parseConfig(withKeys(probe,"\"jobs\":true,\"hostile\":true,\"hostile_key\":71")).hostileKey==71);
+        assert(refused(withKeys(probe,"\"hostile\":true"))&&refused(withKeys(probe,"\"jobs\":true,\"hostile_key\":71"))&&refused(withKeys(probe,"\"jobs\":true,\"job_mode\":\"hostile\"")));
         assert(t.strandbox&&!t.strandboxKey&&!mod::parseConfig(withKeys(probe,"\"test_mode\":{},\"strandbox\":false")).strandbox&&!mod::parseConfig(withKeys(probe,"\"test_mode\":{},\"jobs\":false")).strandbox);
         assert(mod::parseConfig(withKeys(probe,"\"jobs\":true,\"strandbox\":true,\"strandbox_key\":117")).strandboxKey==117);
         assert(refused(withKeys(probe,"\"strandbox\":true"))&&refused(withKeys(probe,"\"jobs\":true,\"strandbox_key\":117"))&&refused(withKeys(probe,"\"jobs\":true,\"strandbox\":true,\"strandbox_key\":300")));

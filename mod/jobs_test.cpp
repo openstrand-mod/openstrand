@@ -6,6 +6,9 @@
 #include "jobaction.h"
 #include "jobrunner.h"
 #include "jobclient.h"
+#include "hostile.h"
+#include <cmath>
+#include <map>
 #include <chrono>
 #include <thread>
 #include "../world/json.h"
@@ -484,8 +487,83 @@ static void caption(){
     auto e=c.tick("",false,60200);CHECK(e.hide&&!e.show&&!c.up());
     CHECK(!c.tick("",false,60300).hide);
 }
+
+// Hostile mode (hostile.h): the mode in the format (never a default), the stamina drain and its floor, the shove's target,
+// the shoved runner's gate (consent, mode, convoy, safe zones, once, the immunity), a race's places, and two glues
+// through a made-up relay: the shove lands once and is answered.
+static std::string hostileJob(){return replaceOnce(replaceOnce(example(),"\"modes\":[\"coop\",\"race\"]","\"modes\":[\"race\",\"hostile\"]"),"\"countdown\":false","\"countdown\":true");}
+static void hostileMode(){
+    namespace h=mod::hostile;namespace bc=ds::broadcast;const auto npos=std::string::npos;
+    Job j=must(hostileJob());CHECK(j.has(Mode::Hostile)&&j.has(Mode::Race)&&!j.has(Mode::Coop)&&canonical(j).find("\"modes\":[\"race\",\"hostile\"]")!=npos);
+    CHECK(canonical(must(canonical(j)))==canonical(j)&&digestHex(j)!=digestHex(must(replaceOnce(hostileJob(),"\"race\",\"hostile\"","\"race\""))));
+    CHECK(!must(example()).has(Mode::Hostile)&&!must(replaceOnce(example(),",\"modes\":[\"coop\",\"race\"]","")).has(Mode::Hostile));   // never a default
+    CHECK(!refusal(replaceOnce(example(),"\"modes\":[\"coop\",\"race\"]","\"modes\":[\"hostile\",\"hostile\"]")).empty());
+    CHECK(refusal(replaceOnce(example(),"\"modes\":[\"coop\",\"race\"]","\"modes\":[\"coop\",\"race\",\"hostile\"]")).empty());
+    // The drain: 40 % of the maximum, never below 20 %, nothing from a gauge at its floor or not sane.
+    CHECK(h::drained(100,100)==60.f&&h::drained(30,100)==20.f&&!h::drained(20,100)&&!h::drained(10,100));
+    CHECK(!h::drained(std::nanf(""),100)&&!h::drained(50,0)&&!h::drained(150,100)&&!h::drained(-1,100));
+    // The target: the nearest runner of the convoy within 3 m.
+    std::vector<h::Rival> rv{{7,{2,0,0},true},{8,{1,0,0},true},{9,{10,0,0},true}};
+    CHECK(h::target({0,0,0},rv,{7,9})==std::optional<uint64_t>(7));   // 8 is nearer, but not in this race
+    CHECK(!h::target({0,0,0},rv,{9}));                                 // 9 is 10 m away
+    // The shoved runner's gate.
+    h::Facts f;f.optedIn=true;f.hostileRun=true;f.running=true;f.team=5;f.inWorld=true;
+    const uint32_t s1=bc::hostileSerial(5,1),s2=bc::hostileSerial(5,2);
+    {h::Gate g;auto o=f;o.optedIn=false;CHECK(!g.accept(7,s1,o,1000).empty());}
+    {h::Gate g;auto o=f;o.hostileRun=false;CHECK(!g.accept(7,s1,o,1000).empty());}
+    {h::Gate g;auto o=f;o.safeZone=true;CHECK(!g.accept(7,s1,o,1000).empty());}
+    {h::Gate g;auto o=f;o.running=false;CHECK(!g.accept(7,s1,o,1000).empty());}
+    {h::Gate g;CHECK(!g.accept(7,bc::hostileSerial(6,1),f,1000).empty());}   // another convoy's
+    {h::Gate g;CHECK(g.accept(7,s1,f,1000).empty());
+     CHECK(g.accept(8,s2,f,5000).find("a moment ago")!=npos);              // the immunity
+     CHECK(g.accept(7,s1,f,20000).find("already")!=npos);                  // once
+     CHECK(g.accept(7,s2,f,20000).empty());}
+    // Places: ahead by score until someone finishes; first finished first; those out not counted.
+    std::map<uint64_t,h::Standing> st{{7,{2,false,false,0}},{8,{5,false,true,0}},{9,{1,false,false,0}}};
+    h::Standing me{1,false,false,0};CHECK(h::place(me,st)==2&&h::field(st)==3);
+    me.finished=true;me.finishedAt=500;CHECK(h::place(me,st)==1);
+    st[7].finished=true;st[7].finishedAt=400;CHECK(h::place(me,st)==2);
+    // The glue: off unless this player opted in (and the server's policy says on, jobclient.h apply).
+    mod::jobaction::Facts fa;fa.limit=Tier::Boss;fa.inWorld=true;
+    {mod::jobrunner::Glue g(1);std::string why;CHECK(!g.load(hostileJob(),"hostile",fa,&why)&&why.find("hostile mode is off")!=npos);}
+    {mod::jobaction::Facts o=fa;o.hostile=true;mod::jobclient::Policy p;p.hostile=false;mod::jobclient::apply(p,o);
+     mod::jobrunner::Glue g(1);std::string why;CHECK(!g.load(hostileJob(),"hostile",o,&why));}
+    fa.hostile=true;
+    mod::jobrunner::Glue a(1),b(2);std::string why;CHECK(a.load(hostileJob(),"hostile",fa,&why)&&b.load(hostileJob(),"hostile",fa,&why));
+    uint64_t ms=1000;double ax=0,bx=0;
+    auto sample=[&](double x){Sample s;s.ms=ms;s.at={x,10,0};s.flagsKnown=true;s.vitals=Vitals::Ok;s.cases=3;return s;};
+    std::vector<mod::jobrunner::SignalIn> hits;   // the hits the made-up relay passed, kept to repeat one
+    auto pass=[&](mod::jobrunner::Glue& from,uint64_t id,mod::jobrunner::Glue& to){
+        for(auto& x:from.signals()){mod::jobrunner::SignalIn n{id,id==1?"Ann":"Bob",x.kind,x.serial,x.target};
+            if(x.kind==bc::SignalKind::HostileHit)hits.push_back(n);
+            if(x.kind!=bc::SignalKind::RaceStart&&x.kind!=bc::SignalKind::JobJoin)to.signal(n,ms);}
+        from.sent(from.signals().size());};
+    auto step=[&](){ms+=100;a.tick(sample(ax),fa,ms);b.tick(sample(bx),fa,ms);pass(a,1,b);pass(b,2,a);};
+    step();step();CHECK(a.runner()->state()==State::Ready&&b.runner()->state()==State::Ready);
+    CHECK(a.go(ms,true).empty());const uint32_t d32=a.signals().back().serial;a.sent(a.signals().size());
+    for(auto* g:{&a,&b})g->signal({1,"Ann",bc::SignalKind::RaceGo,d32,0},ms);
+    for(int i=0;i<60;++i)step();
+    CHECK(a.runner()->state()==State::Running&&b.runner()->state()==State::Running&&a.runner()->team()==b.runner()->team()&&a.runner()->team()!=0);
+    // In the start zone nobody can be shoved (a shove sent there is refused by the shoved runner's game).
+    CHECK(a.shove({0,10,0},{{2,{1,10,0},true}},ms).empty());pass(a,1,b);
+    CHECK(b.takeHits().empty()&&b.statusJson().find("\"hits_refused\":1")!=npos);
+    // Out of the start zone, side by side: a shove at Bob 2 m away lands once and is answered; the next is too soon.
+    while(ax<20){ax+=0.6;bx+=0.6;step();}
+    ms+=2000;step();
+    CHECK(a.shove({ax,10,0},{{2,{bx+2,10,0},true}},ms).empty());   // Bob is 2 m away
+    hits.clear();pass(a,1,b);CHECK(hits.size()==1);
+    auto got=b.takeHits();CHECK(got.size()==1&&got[0].source==1);
+    if(got.size()==1)b.landed(got[0],100,60);
+    pass(b,2,a);CHECK(a.statusJson().find("\"landed_out\":1")!=npos&&b.statusJson().find("\"hits_landed\":1")!=npos);
+    if(!hits.empty()){ms+=11000;b.signal(hits[0],ms);CHECK(b.takeHits().empty());}   // the same shove again: nothing
+    CHECK(!a.shove({ax,10,0},{{2,{bx+5,10,0},true}},ms+2000).empty());              // 5 m: out of reach
+    CHECK(!a.shove({ax,10,0},{{3,{bx+1,10,0},true}},ms+2000).empty());              // not a runner of this race
+    // Places: Ann reaches Ridge first: Bob's caption says he is second of two.
+    while(ax<101){ax+=0.6;step();}
+    CHECK(b.telop({bx,10,0},ms).find("Hostile race - place 2 of 2")!=npos&&a.telop({ax,10,0},ms).find("place 1 of 2")!=npos);
+}
 int main(){
-    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();server();liveDigest();caption();liveReplay();freeReplay();
+    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();server();liveDigest();caption();liveReplay();freeReplay();hostileMode();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
     std::puts("jobs tests passed");return 0;
 }

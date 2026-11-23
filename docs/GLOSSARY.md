@@ -450,8 +450,8 @@ and that co-op mode of a job (code: `coop`). Convoy finishers share the board pl
 
 <a id="dry-run"></a>**Dry run**: a test run of a job in [Strandbox](#strandbox) by its author, before publishing.
 
-<a id="hostile-mode"></a>**Hostile mode**: a job mode in which players may act against each other (PvP). Reserved;
-opt-in per job and per server when built. Not the same as a [race](#race).
+<a id="hostile-mode"></a>**Hostile mode**: a job mode in which players may act against each other (PvP). Opt-in per
+job, per server and per player; a hostile race lets runners shove each other. Not the same as a [race](#race).
 
 <a id="job"></a>**Job**: one piece of play anyone can start at will, one JSON document: a start, stages of objectives
 (reach, follow, deliver, defeat, survive, hold), restrictions and triggers. A *run* is one attempt at it. Shared as a

@@ -205,7 +205,21 @@ static void limitsAndVersions(){
     for(size_t i=0;i<JobsPerAuthor;++i){cap.now+=60000;cap.publish(document(300+double(i)),tok);}
     cap.now+=60000;CHECK(cap.call("POST","job-publish",object({{"job",document(600)}}),tok).status==403);
 }
+// Hostile mode: a run in mode hostile only while the policy `hostile` is on (off in every preset) and only started
+// together; the policy view tells the mod; its result is refereed as a race's.
+static void hostileRuns(){
+    Server s;const auto a=s.token("ann"),b=s.token("bob");auto doc=document();auto modes=Value::array();modes.push(Value("race"));modes.push(Value("hostile"));doc.set("modes",modes);
+    const auto pub=s.publish(doc,a);auto start=[&](const std::string& tok,int64_t team,const char* mode="hostile"){auto v=pub;v.set("mode",mode);v.set("team",team);return s.call("POST","job-run-start",v,tok);};
+    CHECK(json::parse(s.call("GET","jobs").body).get("policy").get("hostile").string()=="off");
+    CHECK(start(a,55).status==403);                                   // the policy is off
+    s.policy("hostile=on");CHECK(json::parse(s.call("GET","jobs").body).get("policy").get("hostile").string()=="on");
+    CHECK(start(a,0).status==403);                                    // alone: a hostile race starts together
+    s.now+=60000;auto plain=s.publish(document(320),a);{auto v=plain;v.set("mode","hostile");v.set("team",56);CHECK(s.call("POST","job-run-start",v,a).status==403);}   // not a mode of that job
+    auto ra=start(a,55),rb=start(b,55);CHECK(ra.status==200&&rb.status==200);
+    if(ra.status==200){auto run=json::parse(ra.body);CHECK(run.get("mode").string()=="hostile");auto trace=track(s.fetch(pub));s.now+=trace.last;CHECK(s.end(run,a,trace.text,trace.ms).status==200);}
+    CHECK(json::parse(s.call("GET","jobs?mode=hostile").body).get("jobs").items().size()==1);
+}
 int main(){
-    for(auto part:{publishAndRead,tokensAndPolicy,runsAndReferee,relayReferee,delayedFinish,freeRoundedStart,limitsAndVersions})
+    for(auto part:{publishAndRead,tokensAndPolicy,runsAndReferee,relayReferee,delayedFinish,freeRoundedStart,limitsAndVersions,hostileRuns})
         try{part();}catch(const std::exception& e){std::fprintf(stderr,"jobs oracle: exception %s\n",e.what());++failures;}
     if(failures)std::fprintf(stderr,"jobs oracle: %u failures\n",failures);else std::puts("jobs: storage, versions, tokens, policy, runs, clocks, relay, boards, limits and persistence passed");return failures?1:0;}

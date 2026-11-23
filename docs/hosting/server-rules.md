@@ -93,6 +93,8 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
 | `job_saves` | `on`, `off` | `off` | `off` | `off` |
 | `job_fallback` | `on`, `off` | `off` | `off` | `off` |
 | `job_board` | `on`, `off` | `on` | `on` | `on` |
+| `hostile` | `off`, `on` | `off` | `off` | `off` |
+| `friendly_fire` | `off`, `on` | `off` | `off` | `off` |
 
 ### Setting descriptions
 
@@ -153,6 +155,9 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
 - **`job_fallback`**: whether a job may use the private-room Boss Battle replay as a stand-in for a boss trap (`arena`,
   temporary).
 - **`job_board`**: whether job boards and ranks are shown.
+- **`hostile`**: whether a job may be run as a hostile race, in which runners who opted in may shove each other (a
+  shove costs stamina, never blood or cargo; [hostile mode](../reference/features/jobs.md#hostile-mode)).
+- **`friendly_fire`**: in a hostile race, whether friends may shove each other.
 
 ## Player choices
 

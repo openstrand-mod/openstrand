@@ -66,11 +66,13 @@ bool inside(const Value& zone,const std::array<double,3>& at){
 std::string key(const std::string& id,const std::string& digest){return id+":"+digest;}
 // What a runner and the launcher are told of this server's rules for jobs (the mod's config job_actions and job_saves,
 // and whether its arena fallback may run here).
-Value policyView(const Policy& p){auto v=Value::object();v.set("jobs",p.jobs);v.set("job_actions",p.jobActions);v.set("job_saves",p.jobSaves);v.set("job_fallback",p.jobFallback);v.set("job_board",p.jobBoard);return v;}
+Value policyView(const Policy& p){auto v=Value::object();v.set("jobs",p.jobs);v.set("job_actions",p.jobActions);v.set("job_saves",p.jobSaves);v.set("job_fallback",p.jobFallback);v.set("job_board",p.jobBoard);v.set("hostile",p.hostile);return v;}
+// A race or a hostile race: independent progress, the referee's stamps rank it.
+bool racing(const std::string& mode){return mode=="race"||mode=="hostile";}
 // Owner decision: a public server's race boards rank only relay-verified runs; a friends server shows every run.
 bool ranked(const Policy& p,const Jobs::Run& r){
 #ifndef MUTANT_JOB_PUBLIC_BOARD
-    if(p.preset=="public"&&r.mode=="race"&&r.verdict!="verified")return false;
+    if(p.preset=="public"&&racing(r.mode)&&r.verdict!="verified")return false;
 #else
     (void)p;(void)r;
 #endif
@@ -136,7 +138,7 @@ Value Jobs::listingLocked(const Policy& p,const std::string& query,bool geometry
     auto q=queryFields(query);for(const auto& f:q)if(f.first!="sort"&&f.first!="x"&&f.first!="z"&&f.first!="mode"&&f.first!="search")fail(400,"unknown list query field");
     const std::string sort=q.count("sort")?q["sort"]:"new",mode=q["mode"],search=q["search"];
     if(sort!="new"&&sort!="runs"&&sort!="likes"&&sort!="near")fail(400,"unknown jobs sort");
-    if(!mode.empty()&&mode!="race"&&mode!="coop")fail(400,"unknown job mode");
+    if(!mode.empty()&&mode!="race"&&mode!="coop"&&mode!="hostile")fail(400,"unknown job mode");
     const double x=sort=="near"?queryReal(q["x"]):0,z=sort=="near"?queryReal(q["z"]):0;
     std::vector<const Entry*> sorted;
     for(const auto& e:entries_){if(e.second.removed)continue;const auto& d=e.second.versions.back().doc.value;
@@ -267,6 +269,12 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
             if(digest!=v.doc.digest)fail(403,"job digest does not match version");
 #endif
             allowed(p,v.doc);bool supported=false;for(const auto& m:v.doc.value.get("modes").items())if(m.string()==mode)supported=true;if(!supported)fail(403,"job does not support this mode");
+#ifndef MUTANT_JOB_HOSTILE_POLICY
+            if(mode=="hostile"&&p.hostile!="on")fail(403,"hostile mode is off on this server (hostile)");
+#endif
+#ifndef MUTANT_JOB_HOSTILE_ALONE
+            if(mode=="hostile"&&!team)fail(403,"a hostile race starts together");
+#endif
             size_t active=0,members=0;int64_t start=now;
             for(const auto& r:runs_)if(!r.second.done){++active;if(r.second.account==account)fail(409,"finish or abandon your active run first");
                 if(team&&r.second.team==team){if(r.second.job!=e.id||r.second.digest!=digest||r.second.mode!=mode||now-r.second.start>10000)fail(403,"team belongs to another job or countdown");++members;start=std::min(start,r.second.start);}}
@@ -331,7 +339,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
                         // the run's penalties added; a free start keeps the replayed time (its clock starts on leaving
                         // the start zone, which the server does not see).
 #ifndef MUTANT_JOB_FINISH_STAMP
-                        if(r.mode=="race"&&r.team&&finishStamp)r.ms=finishStamp-r.start+replay.penaltyMs;
+                        if(racing(r.mode)&&r.team&&finishStamp)r.ms=finishStamp-r.start+replay.penaltyMs;
 #else
                         if(r.mode=="race"&&r.finish)r.ms=r.finish-r.start;
 #endif
@@ -429,7 +437,7 @@ void Jobs::restore(const Value& in){
         r.lastEvent=number(v,"last_event",0,INT64_MAX);r.lastSeq=number(v,"last_seq",0,1000000000);r.lastClient=number(v,"last_client",0,JobRunMaxMs);r.ms=number(v,"ms",0,JobRunMaxMs);r.when=number(v,"when",0,INT64_MAX);r.done=v.get("done").boolean();r.outcome=str(v,"outcome",16,true);r.verdict=str(v,"verdict",16,true);r.events=v.get("events");r.track=v.get("track");r.stamps=v.get("stamps");r.reason=str(v,"reason",200,true);r.convoy=v.get("convoy");
         if(!r.convoy.isArray()||r.convoy.items().size()>32)fail(400,"world file: malformed run");
         for(const auto& n:r.convoy.items())if(!n.isString()||n.string().size()>96)fail(400,"world file: malformed run");
-        if(!accountKeyText(r.account)||(r.mode!="race"&&r.mode!="coop")||!r.events.isArray()||r.events.items().size()>JobEventsMax||!r.stamps.isArray()||r.stamps.items().size()>201)fail(400,"world file: malformed run");
+        if(!accountKeyText(r.account)||(r.mode!="race"&&r.mode!="coop"&&r.mode!="hostile")||!r.events.isArray()||r.events.items().size()>JobEventsMax||!r.stamps.isArray()||r.stamps.items().size()>201)fail(400,"world file: malformed run");
         if(r.id.compare(0,4,"run-")!=0||r.id.size()<=4||r.id.substr(4).find_first_not_of("0123456789")!=std::string::npos||r.id.size()>22)fail(400,"world file: bad run id");
         uint64_t serial=0;try{serial=std::stoull(r.id.substr(4));}catch(...){fail(400,"world file: bad run id");}
         if(!serial||serial>=next.nextRun_)fail(400,"world file: run counter reused");
