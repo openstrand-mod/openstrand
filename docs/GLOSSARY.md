@@ -469,7 +469,7 @@ and checked by the server.
 
 <a id="story-job"></a>**Story job**: a [job](#job) made from a piece of the game itself (a Boss Battle replay, a
 standard order, later a story mission), taken from a catalogue for the [supported build](#supported-build). Code:
-kind `content`.
+kind `story`.
 
 <a id="strandbox"></a>**Strandbox**: the in-game job editor: record a [line](#line), place checkpoints, areas and
 [traps](#trap), set the rules, try it in a [dry run](#dry-run) and publish.

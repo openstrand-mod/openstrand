@@ -310,6 +310,12 @@ std::vector<Category> catalogue(const Facts& f){
         cmd("strandbox.open","Open the last draft","puppet.job","edit",{},words("open last")),
         cmd("strandbox.paste","Open a DSJ1 string from the clipboard","puppet.job","edit",{},words("open paste")),
     }});
+    if(f.jobBoard)c.push_back({"Job board",{
+        cmd("jobs.board","Open the job board (community and story jobs)","puppet.job","page",{},words("open")),
+        cmd("jobs.list","Ask the server for its jobs again","puppet.job","list"),
+        cmd("jobs.go","Start the loaded job (the countdown)","puppet.job","go"),
+        cmd("jobs.abandon","Abandon the job under way","puppet.job","abandon"),
+    }});
     {Category k{"Diagnostics",{}};
      k.actions.push_back(press("diag.help","Co-op keys page (hold F1)",0x70,5000));
      k.actions.push_back(press("diag.bug","Mark a bug in the log (F2)",0x71));

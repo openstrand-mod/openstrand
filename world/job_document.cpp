@@ -36,11 +36,11 @@ Replay replay(const Document& doc,const json::Value& in,int64_t claimed,const st
     if(!why.empty())throw Refused(403,"run refused: "+why);
 #endif
     // A suspended stretch: verify's Runner takes it only where one of the job's arena triggers fires (none without the
-    // fallback), within the trip's bounds (mod/jobs.h ArenaMaxMs, ArenaBackMetres).
+    // fallback) or as a story job's Boss Battle replay, within the trip's bounds (mod/jobs.h ArenaMaxMs, ArenaBackMetres).
     Replay out;out.ms=claimed;
     j::Runner runner(*job,0,mode=="race"?j::Mode::Race:j::Mode::Coop);runner.quiet(true);runner.trustUnseen(true);
     if(together)runner.hold(1000+track->points.front().ms,j::Runner::teamId(0,track->digest32));
-    for(const auto& p:track->points){j::Sample s;s.ms=1000+p.ms;s.at=p.at;s.vehicle=p.vehicle;s.suspended=p.suspended;s.inWorld=!p.suspended;
+    for(const auto& p:track->points){j::Sample s;s.ms=1000+p.ms;s.at=p.at;s.vehicle=p.vehicle;s.suspended=p.suspended;s.story=p.story;s.inWorld=!p.suspended;
         j::Out ignored;runner.feed(s,ignored);if(runner.state()==j::State::Finished){out.finishMs=int64_t(p.ms);out.penaltyMs=int64_t(runner.penalty());break;}}
 
     for(const auto& p:track->points)out.samples.push_back({int64_t(p.ms),{p.at.x,p.at.y,p.at.z}});

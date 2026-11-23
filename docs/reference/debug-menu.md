@@ -153,10 +153,13 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
   - Verbs: `links`
   - In menu: Structures.
 - `puppet.job`
-  - Verbs: `load NAME [coop|race]`, `go`, `abandon`, `unload`, `fetch ID`, `list`, `board`, `like`, `publish NAME`,
-    `edit VERB ARGS` (Strandbox, [the edit lines](features/jobs.md#strandbox-as-built))
-  - In menu: Strandbox (job editor), with `strandbox`: `edit new`, `edit open last`, `edit open paste`; Strandbox's own
-    rows post the other `edit` lines.
+  - Verbs: `load NAME [coop|race]`, `story ENTRY [coop|race]`, `go`, `abandon`, `unload`, `fetch ID`, `list`,
+    `board [ID DIGEST]`, `like [ID]`, `publish NAME`, `page open|close|key NAME` (the job board,
+    [as built](features/jobs.md#the-job-board-as-built)), `edit VERB ARGS` (Strandbox,
+    [the edit lines](features/jobs.md#strandbox-as-built))
+  - In menu: Job board, with `jobs`: `page open`, `list`, `go`, `abandon`; the board's own rows post `fetch`, `story`,
+    `go`, `board` and `like`. Strandbox (job editor), with `strandbox`: `edit new`, `edit open last`, `edit open
+    paste`; Strandbox's own rows post the other `edit` lines.
 - `puppet.body`, `puppet.spawn`
   - Verbs: Research bodies (one experiment each; `create` froze the mod live)
   - In menu: Never in menu; file-only.

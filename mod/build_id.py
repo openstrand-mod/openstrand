@@ -7,6 +7,7 @@ names = ['vehiclebody.h', 'vehiclebody.cpp', 'quickchat.h', 'quickchat.cpp', 'co
 h = hashlib.sha256()
 names += ['gestures.h', 'gestures.cpp', 'fast_timers.h', 'reload.h']
 names += ['jobs.h', 'jobs.cpp', 'jobaction.h', 'jobaction.cpp', 'jobrunner.h', 'jobrunner.cpp', 'jobclient.h', 'jobclient.cpp', 'jobeditor.h', 'jobeditor.cpp']
+names += ['storyjobs.inc', 'jobboard.h', 'jobboard.cpp']
 for name in names:
     b = (root/name).read_bytes()
     h.update(name.encode()+b'\0'+len(b).to_bytes(8, 'little')+b)

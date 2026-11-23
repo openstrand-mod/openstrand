@@ -483,6 +483,9 @@ int main() {
         assert(t.strandbox&&t.strandboxKey==mod::StrandboxKey&&!mod::parseConfig(withKeys(probe,"\"test_mode\":{},\"strandbox\":false")).strandbox&&!mod::parseConfig(withKeys(probe,"\"test_mode\":{},\"jobs\":false")).strandbox);
         assert(mod::parseConfig(withKeys(probe,"\"jobs\":true,\"strandbox\":true,\"strandbox_key\":117")).strandboxKey==117);
         assert(refused(withKeys(probe,"\"strandbox\":true"))&&refused(withKeys(probe,"\"jobs\":true,\"strandbox_key\":117"))&&refused(withKeys(probe,"\"jobs\":true,\"strandbox\":true,\"strandbox_key\":300")));
+        // The job board's own key (jobboard.h): 0 by default (F7 only); it needs jobs.
+        assert(!mod::parseConfig(withKeys(probe,"\"jobs\":true")).jobBoardKey&&mod::parseConfig(withKeys(probe,"\"jobs\":true,\"job_board_key\":76")).jobBoardKey==76);
+        assert(refused(withKeys(probe,"\"job_board_key\":76"))&&refused(withKeys(probe,"\"jobs\":true,\"job_board_key\":300")));
     }
     {   // Test mode (testmode.h): off without the object; the object (even empty) turns every switch on, U drops crates.
         auto probe=withKeys(threaded,"\"puppet_probe\":true,\"required\":true");

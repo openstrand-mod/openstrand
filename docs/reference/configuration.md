@@ -90,6 +90,7 @@ The eight discovery RVA keys: `discovery_player_rva`, `discovery_worldnode_rva`,
 | `job_token` | string, letters and digits, at most 64 | absent | The server's job token: its job policy, jobs by id, run reports, likes, publishing | [doc](features/jobs.md#interfaces-as-built-the-server) |
 | `strandbox` | bool | false; true in test mode when `jobs` is on | Strandbox, the job editor (F7) | [doc](features/strandbox.md) |
 | `strandbox_key` | integer 0..254 | 117 (F6) with `strandbox`, else 0 | Strandbox's own key, without the debug menu; 0: off | [doc](features/strandbox.md) |
+| `job_board_key` | integer 0..254 | 0 (off) | A key of its own that shows the job board (F7's **Job board** without it) | [doc](features/jobs.md#the-job-board-as-built) |
 
 With `job_token`, the server's job policy wins over `job_actions`, `job_saves` and `job_arena_fallback`.
 
@@ -398,6 +399,8 @@ Values and combinations:
 - `strandbox_key must be a virtual-key code 0..254 (0: off)`
 - `strandbox requires jobs (its dry run is the job runner)`
 - `strandbox_key requires strandbox`
+- `job_board_key must be a virtual-key code 0..254 (0: off)`
+- `job_board_key requires jobs`
 
 `travel` is checked for more than its message names: it requires `server_info`, `puppet_probe`, the relay in
 `relay_mode` `broadcast`, group play (no `peer`), `game_thread`, the game provider and an `online_server` address with

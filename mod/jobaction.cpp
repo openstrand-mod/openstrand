@@ -39,6 +39,26 @@ std::optional<Line> line(const jobs::Action& a,unsigned step,uint32_t trap){
 #endif
     default:return std::nullopt;}
 }
+std::optional<Line> storyLine(const jobs::StoryEntry& e,unsigned step){
+    if(!e.verified)return std::nullopt;
+    if(e.kind==jobs::StoryKind::BossReplay){
+        if(e.replay<jobs::ReplayFirst||e.replay>jobs::ReplayLast)return std::nullopt;
+        return step?Line{Cargo,"replaycode "+std::to_string(e.replay)}:Line{Cargo,"privateroom 1"};}
+    if(e.kind==jobs::StoryKind::StandardOrder&&!step){if(!e.order||e.order>jobs::OrderIdMax)return std::nullopt;return Line{Cargo,"order "+std::to_string(e.order)};}
+    return std::nullopt;
+}
+std::string Gate::story(const jobs::Dispatch& d,const jobs::StoryEntry& e,const Facts& f){
+#ifndef MUTANT_JOB_TIER_IGNORED
+    if(e.tier()>f.limit)return std::string("above this server's tier (")+jobs::tierName(f.limit)+")";
+#endif
+    if(!storyLine(e,d.step))return "this story entry has no start here";
+    if(!f.cargoCommands)return "off here (the story starts need puppet_probe's command file)";
+    if(!d.step){
+        if(!f.inWorld)return "the porter is not in the world";
+        if(f.inEvent)return "a game event runs";
+        if(f.down)return "the porter is down";}
+    return {};
+}
 std::string Gate::allowed(const jobs::Job& j,const Facts& f){
 #ifndef MUTANT_JOB_TIER_IGNORED
     if(jobs::tier(j)>f.limit)return std::string("its actions need the ")+jobs::tierName(jobs::tier(j))+" tier and this server allows "+jobs::tierName(f.limit);
