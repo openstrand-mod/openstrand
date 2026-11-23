@@ -6,6 +6,9 @@
 //                            place (the game's own callers of the event move him afterwards). Once the room mode is
 //                            gone the porter is put at X Y Z, or without them at the facility the room was entered
 //                            from, with the game's player teleport and ground placement. Refused without a destination.
+//   roomload N STAMP         from the settled room, the game's own load of a save while a game runs (the pause menu's
+//                            request, story.h nativeLoad): N = type x 100 + slot (type 1 manual, 2 quick, 4 automatic;
+//                            slot 0..22). The room's guards of the exit, no landing: the save's own place.
 //   roomexit_state STAMP     read only: the flow, the room listener, the room's facility, the porter's room/field
 //                            state and the world's load state, in the room or in the world.
 #include "discovery.h"
@@ -34,6 +37,7 @@ bool inBounds(const Vec3&);
 struct Context {
     bool enabled=false, thread=false, riding=false, replayPending=false, arenaListed=false, world=false;
     bool hasDestination=false;Vec3 destination{};   // where the landing puts the porter (request refuses without one)
+    bool saving=false;                              // roomload: the save system is unread, busy, or no game runs
     int replay=-1; // fact 12: -1 unknown; 0 idle; 1 replay
     ui::State ui;
 };
@@ -45,11 +49,16 @@ struct Api {
     std::function<bool(uint64_t)> replayId;
 };
 using Log=std::function<void(const std::string&)>;
-struct Request { bool state=false,hasAt=false;Vec3 at{}; };
-// "roomexit STAMP", "roomexit X Y Z STAMP" (finite, in bounds) or "roomexit_state STAMP"; nothing else, no force argument.
+struct Request { bool state=false,hasAt=false;Vec3 at{};int load=-1; };   // load: type x 100 + slot of `roomload`
+// "roomexit STAMP", "roomexit X Y Z STAMP" (finite, in bounds), "roomload N STAMP" (a named save type and a numbered
+// slot) or "roomexit_state STAMP"; nothing else, no force argument.
 std::optional<Request> parse(const std::string&,const std::string& stamp);
 // Empty when permitted. Restore is restricted to settled open-world gameplay, after the room exit.
 std::string restoreGate(const Context&);
+// Empty when a load may be asked from the room: the exit's own guards (lab, game thread, no replay running or armed,
+// settled UI with PrivateRoom and StayPrivateRoom now and next frame, no menu page), nothing of a held arena listed or
+// borrowed (it would be the old world's), and the save system idle. The caller then asks the game (story::nativeLoad).
+std::string loadGate(const Context&);
 // True means the listener acknowledged the request, NOT that the world has loaded. Each invocation re-reads it.
 bool request(const discovery::Sampler&,uint64_t base,const Context&,const Api&,const Log&);
 Api native(uint64_t base); // callbacks only; request verifies their pinned signatures before calling any
