@@ -27,7 +27,7 @@
 // Pings and likes: signal() sends one, at most one every SignalEveryMs and SignalsPerMinute in a minute; takeSignals()
 // gives the ones the server passed on from players in the roster, a like only when it names this player. scan() sends an
 // Odradek scan (a signal of kind Scan with its marks, under the same rate); takeScans() gives the others' scans apart from
-// the pings and likes. A job's signals (JobJoin, JobEvent, JobLeave, and hostile mode's HostileHit and HostileAck) have
+// the pings and likes. A job's signals (JobJoin, JobEvent, JobLeave, and hostile mode's HostileHit, HostileBattery and HostileAck) have
 // their own rate (JobEveryMs, JobsPerMinute), and
 // a JobEvent or JobLeave is taken from a player outside the roster too (a convoy's member anywhere; no name).
 //

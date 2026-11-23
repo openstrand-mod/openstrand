@@ -26,6 +26,10 @@ std::vector<jobs::Sample> walk(double x0,double x1,uint64_t& ms){
 }
 }
 int main(){
+    {jobeditor::Editor e([](const std::string&){return true;});e.apply("new",at(0,0),1000);
+     assert(e.apply("hostile 1 1",at(0,0),1100).ok);assert(e.draft().pvp&&e.draft().pvp->battery);
+     assert(!e.apply("hostile 1 2",at(0,0),1200).ok);}
+
     jobeditor::Editor e([](const std::string& l){posted.push_back(l);return true;});
     // ---- Opening -------------------------------------------------------------------------------------------------
     assert(!e.active()&&!e.apply("cp 10",at(0,0),1).ok);                     // nothing open: edits refused

@@ -234,7 +234,7 @@ matched across games (a job-scoped key, for `group_enemy_positions`; phase 2, se
   race put every runner in his own replay at his own moment (the bosses of runners who trigger close together are
   shared, which is fine for a race: one life, more hands).
 - **hostile**: a race in which the runners may shove each other ([Hostile mode](#hostile-mode)). Never a default mode:
-  a job lists it. `pvp` stays `null` in format 1 (the parser refuses anything else); the shove is fixed by the mode.
+  a job lists it. `pvp` chooses the allowed contact actions; `null` keeps the original shove only.
 
 ## 2. The server
 
@@ -512,9 +512,10 @@ per-area actor limits; the catalogue's entries differing between saves (a menu r
 
 ### Phase 3: hostile mode
 
-Built (in development): the mode `hostile`, the places in a race and the shove ([Hostile mode](#hostile-mode)). Planned:
+Built (in development): the mode `hostile`, the places in a race, the shove, the battery drain, a job's own rules for
+them and the result's score ([Hostile mode](#hostile-mode)). Planned:
 taking cargo another runner dropped (the handover path), blocking the line with structures (free build), a shove from
-the game's own tackle, knock-downs. The job format reserves `pvp` and the `custom` objective for them.
+the game's own tackle, knock-downs. The `custom` objective remains reserved. The `pvp` rules choose the contact actions already implemented.
 
 ## Owner decisions (2026-11-23)
 
@@ -639,7 +640,7 @@ and `id` missing is the local id. Keys may come in any order; an unknown key any
 | `finish` | null or `{"at", "radius": 2..50 (10)}` |
 | `restrictions` | at most 16 `{"rule", "on": "fail", "who": "each", …}`: `corridor` (needs `route.must_follow`), `no_vehicles`, `time_limit` (`"seconds"` 1..43200), `min_cases` (`"cases"` 1..40), `no_death`, `no_down`, `no_caught`, `no_fast_travel`; `on: "penalty"` needs `"penalty"` 1..3600 s. Phase 2 rules are refused "not checkable in this build" |
 | `triggers` | at most 64 `{"id", "when", "who": "first", "once": true, "every": 0 or 10..3600, "do": [1..8 actions]}`; `once: false` needs `every` |
-| `pvp` | null only |
+| `pvp` | null (shove only), or `actions` listing `shove` and/or `battery`, each once; `friendly_fire` must be false |
 
 Ids (`checkpoints`, `areas`, `stages`, `triggers`): 1..16 of `a-z 0-9 _ -`, unique across the whole job; `start` and
 `finish` are reserved. Positions: three numbers (polygon corners two), within 200 km, stored in quarter metres.
@@ -941,9 +942,9 @@ typing chat, while spectating, and when Strandbox or the debug menu takes the te
 
 ## Hostile mode
 
-Phase 1 of hostile mode, the competitive job mode with contact: a job that lists `hostile` among its modes can be run as a **hostile race**. It is a race (independent
+Hostile mode is the competitive job mode with contact: a job that lists `hostile` among its modes can be run as a **hostile race**. It is a race (independent
 progress, the server's referee and boards) started together, in which a runner may **shove** a rival standing within
-3 m. A shove costs the shoved porter stamina and nothing else. Code: `mod/hostile.h/.cpp` (pure), the glue in
+3 m. A shove costs stamina; an optional battery drain costs battery charge. Code: `mod/hostile.h/.cpp` (pure), the glue in
 `mod/jobrunner.h/.cpp` and `mod.cpp`, the relay in `world/relay.cpp`, the referee in `world/jobs.cpp`.
 
 ### Consent and gates
@@ -958,7 +959,7 @@ Off by default at every layer. A shove lands only when every gate below passes.
 | The shoved player's game | config `hostile` (also off in test mode); with `job_token`, the server's `hostile` too | off |
 | The run | loaded in mode `hostile`, started together (a convoy id), under way | |
 
-**The server's relay** (HostileHit 116, HostileAck 117; `core/broadcast.h`) passes a shove only while `hostile` is on,
+**The server's relay** (HostileHit 116, HostileAck 117, HostileBattery 118; `core/broadcast.h`) passes a shove only while `hostile` is on,
 when the sender and the runner it names last said the same convoy and job (JobJoin, then JobEvent) and that convoy's
 JobJoin said mode 3 (hostile), when the runner is near, shown the sender and within 6 m of where the server has the
 sender (the shove reaches 3 m; the rest is movement between two presence updates), and when neither has the other
@@ -986,6 +987,47 @@ reads "NAME shoved you."; the shover "Your shove landed on NAME." (only after th
 within 3 m who sent events of this convoy (a rival still running). At most one shove every 1.5 s from one game. The
 signal's serial is the convoy id (24 bits) and a sequence (8 bits); the target is the shoved runner's relay id.
 
+### Job rules and battery drain
+
+The optional `pvp` object is part of the rules digest and paste string:
+
+```json
+"pvp": {"actions": ["shove", "battery"], "friendly_fire": false}
+```
+
+`actions` may contain either action, both, or neither. Omitted or `null` keeps the original shove only. Unknown or
+repeated actions, unknown fields and `friendly_fire: true` are refused by the shared parser. With explicit rules,
+friends are protected as team members even when the server's `friendly_fire` policy is on. Hostile runners remain
+rivals; being in the same hostile race alone does not make them teammates.
+
+`puppet.job battery STAMP` asks for a close-range battery drain. It uses the same opt-in, target, safe zones,
+1.5 s action cooldown, relay rate limit and 10 s victim immunity as the shove. Switching actions does not bypass
+immunity. The battery writer reads `*(entity+0x54c8)`, charge `+0x4810`, maximum `+0x4814`, and applies the same
+40 % drain and 20 % floor. It never writes stamina or blood. Success requires a lower gauge readback above the floor.
+The victim reads "NAME drained your battery."; the attacker reads "Your battery drain landed on NAME."
+
+Battery actions require a job published on the current server: the relay checks its actions against the job digest.
+Unpublished jobs retain the original shove. Strandbox's Rules page chooses both actions and keeps team friendly fire
+off (`edit hostile SHOVE BATTERY`, each 0 or 1).
+
+### Result scores
+
+A hostile run's result caption and board show hits landed, hits taken, boss damage share and time. Landed hits count
+only acknowledgements of pending actions; taken hits count successful local gauge writes. Counters start at zero for
+each loaded job and stop when it ends. `mod_status.job.score`, `JOB hostile score` and the result request's `score`
+carry `hits_landed`, `hits_taken`, `boss_damage_milli`, `boss_total_milli`, `boss_share_bp` and `ms`.
+
+Boss damage is observed through the existing catcher and story-boss life readers. A thousand damage units mean one
+percentage point of one boss part's life; shares compare damage observed during this run. The observer updates its
+baseline after remote writes, so mirrored damage contributes to the total without crediting this porter. New parts,
+missing readers and phase changes establish a new baseline. No observed damage means share `null` (shown as
+"unknown"), never an invented zero. These are observed shares, not a complete accounting of unobserved final hits.
+
+The server stores scores with runs and board rows and restores them with the world. It bounds counters by run time
+and cooldowns, requires own boss damage not to exceed observed total, limits each damage total to 100,000 percentage
+points, checks score time against the result and server clock, and computes the share itself. These are sanity
+checks on client reports; the server cannot prove engine damage. Old results without scores remain readable.
+
 ### Places and rivals
 
 In a race or hostile race started together, each game ranks the runners from their own events: a runner is ahead who
@@ -1003,17 +1045,24 @@ as a race; `GET jobs?mode=hostile` lists the jobs with the mode.
 
 ### Tests
 
-`make -C mod jobs-test` (the mode in the format, the drain and its floor, the target, the gate, places, two glues
-through a made-up relay; mutants `HOSTILE_FLOOR`, `HOSTILE_ANYONE`, `HOSTILE_UNCONSENTED`, `HOSTILE_MODE`,
-`HOSTILE_SAFE_ZONE`, `HOSTILE_ONCE`, `HOSTILE_STUNLOCK`, `HOSTILE_DEFAULT_ON`); `mod/test_jobs_world.py` property
-`hostile` (the real mod in the fake world through the real `coop-world` with `hostile=on`); `unit.cpp`
+`make -C mod jobs-test` (the mode and the `pvp` rules in the format, the drain and its floor, the battery writer
+against made-up memory, the damage ledger, the target, the gate, places, the score, two glues through a made-up relay;
+mutants `HOSTILE_FLOOR`, `HOSTILE_ANYONE`, `HOSTILE_UNCONSENTED`, `HOSTILE_MODE`, `HOSTILE_SAFE_ZONE`, `HOSTILE_ONCE`,
+`HOSTILE_STUNLOCK`, `HOSTILE_DEFAULT_ON`, `HOSTILE_ACTION_RULE`, `HOSTILE_TEAM_RULE`, `HOSTILE_BOSS_ECHO`,
+`HOSTILE_SCORE_RESET`, `HOSTILE_BATTERY_STAMINA`, `HOSTILE_WRITE_UNCHECKED`, `HOSTILE_READBACK`);
+`make -C mod hostile-world-test` (`mod/test_jobs_world.py` property `hostile`: the real mod in the fake world through
+the real `coop-world` with `hostile=on`: both actions, the shared immunity, each action's own gauge, the result's
+score and the board's rows; a mutant build that drains stamina for a battery drain must fail it); `unit.cpp`
 (`CONFIG_HOSTILE_DEFAULT_ON`); `world/broadcast_test.cpp` (`RELAY_HOSTILE_POLICY`, `RELAY_HOSTILE_RATE`,
-`RELAY_HOSTILE_CONVOY`, `RELAY_HOSTILE_REACH`, `RELAY_HOSTILE_FRIENDS`, `RELAY_NEAR_CONVOY`); `world/policy_test.cpp`
-(`POLICY_HOSTILE_DEFAULT`); `world/jobs_test.cpp` (`JOB_HOSTILE_POLICY`, `JOB_HOSTILE_ALONE`).
+`RELAY_HOSTILE_CONVOY`, `RELAY_HOSTILE_REACH`, `RELAY_HOSTILE_FRIENDS`, `RELAY_HOSTILE_ACTION`, `RELAY_NEAR_CONVOY`);
+`world/policy_test.cpp` (`POLICY_HOSTILE_DEFAULT`); `world/jobs_test.cpp` (`JOB_HOSTILE_POLICY`, `JOB_HOSTILE_ALONE`,
+`JOB_SCORE_BOUNDS`, `JOB_HOSTILE_RULES`); `make -C world hostile-test` runs the server's hostile checks alone.
 
 ### Limits
 
 - Unknown: whether the game shows anything when the stamina drops this way (no stagger: the porter's reaction is not
   driven); whether the porter's own recovery hides a 40 % drop quickly.
 - A shove is a key or command, not the game's tackle: other players' bodies have no collision or damage component.
+- Unknown: what the game shows when the battery drops this way, and how fast it recharges.
+- The battery drain has no key: `puppet.job battery` only.
 - Not done: a default key, cargo knocked off, blocking, the launcher's switch for `hostile`, hostile runs over a link.

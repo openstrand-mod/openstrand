@@ -809,6 +809,7 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
 // named the same convoy and job and the convoy is a hostile race, he is near, shown the sender and within
 // HostileReachMetres of where the server has the sender, and they are not friends (unless `friendly_fire`). His game's
 // answer (HostileAck) to the shover under the like's rule, in the same convoy. Their own rate; never across a link.
+// A battery drain (HostileBattery) under the same rules. For both, the job's own rules are asked last (hostileAction).
 void Relay::hostile(Player& s,const bc::Signal& k,uint64_t now){
     auto refuse=[&]{++stats_.hostileRefused;++stats_.signalsRefused;};
 #ifndef MUTANT_RELAY_HOSTILE_POLICY
@@ -828,7 +829,7 @@ void Relay::hostile(Player& s,const bc::Signal& k,uint64_t now){
     if(!s.nearby.count(t.id)||!t.shown.count(s.id))return refuse();
     const auto here=where(s);
     double d=0;{const auto th=where(t);for(int i=0;i<3;++i)d+=(th[i]-here[i])*(th[i]-here[i]);d=std::sqrt(d);}
-    if(k.kind==bc::SignalKind::HostileHit){
+    if(k.kind!=bc::SignalKind::HostileAck){
 #ifndef MUTANT_RELAY_HOSTILE_REACH
         if(d>bc::HostileReachMetres)return refuse();
 #endif
@@ -836,8 +837,11 @@ void Relay::hostile(Player& s,const bc::Signal& k,uint64_t now){
         if((s.friends.count(t.id)||t.friends.count(s.id))&&!(config_.friendlyFire&&config_.friendlyFire()))return refuse();
 #endif
     }else if(d>bc::LikeReachMetres)return refuse();
+#ifndef MUTANT_RELAY_HOSTILE_ACTION
+    if(k.kind!=bc::SignalKind::HostileAck&&config_.hostileAction&&!config_.hostileAction(s.jobDigest,k.kind==bc::SignalKind::HostileBattery,s.friends.count(t.id)||t.friends.count(s.id)))return refuse();
+#endif
     s.hostile.push_back(now);++stats_.signals;
-    if(k.kind==bc::SignalKind::HostileHit)++stats_.hostileHits;else ++stats_.hostileAcks;
+    if(k.kind!=bc::SignalKind::HostileAck)++stats_.hostileHits;else ++stats_.hostileAcks;
     bc::Signal out=k;out.player=s.id;out.place=here;Buffer b=bc::encodeSignalled(out);send_(t.address,b.data(),b.size());++stats_.signalsSent;
 }
 

@@ -122,6 +122,14 @@ Design: [jobs.md](reference/features/jobs.md#hostile-mode).
 > second within the immunity changed nothing, a player without `hostile` could not load the race: passed. Not run in
 > the game.
 
+> **2026-11-23, game-free: the battery drain, a job's hostile rules, the result's score.** `make -C mod jobs-test`
+> with 15 hostile mutants, `make -C mod hostile-world-test` (a job published with both actions: a battery drain inside
+> the shove's immunity changed nothing; after it, battery 1000 to 600 with stamina unchanged; both results on the
+> server's board with hits 2 landed and 2 taken, boss share unknown; the mutant that drains stamina killed),
+> `make -C world hostile-test` (`JOB_SCORE_BOUNDS`, `JOB_HOSTILE_RULES`, `RELAY_HOSTILE_ACTION` and the 6 earlier
+> mutants killed): passed. Not run in the game. A live run must show the battery drain on the other copy's battery
+> gauge (`*(E+0x54c8)+0x4810`), `JOB hostile score` in both logs at the result and the same score on the job board.
+
 <a id="strandbox"></a>
 ### Strandbox, the job editor (`strandbox`)
 

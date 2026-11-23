@@ -864,8 +864,8 @@ test: fast-timers-test
 # Jobs (jobs.h, jobaction.h, docs/reference/features/jobs.md): the format, the runner, the convoy's merge, the track's replay and the
 # actions' gates, game-free; one mutant for every protection.
 JOBS_SRC = jobs_test.cpp jobs.cpp hostile.cpp jobaction.cpp jobrunner.cpp jobclient.cpp jobboard.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
-JOBS_MUTANTS = JOB_ORDER_IGNORED JOB_ONCE_TWICE JOB_POLYGON_OPEN JOB_MERGE_DOUBLE JOB_TIER_IGNORED JOB_RAW_COMMAND JOB_SUSPEND_CHECKS JOB_TRAP_ANY_BOSS JOB_CLEANUP_SKIPPED JOB_POLICY_LOCAL JOB_REPORT_UNBATCHED JOB_REPORT_TEAM_ZERO JOB_DIGEST_RUNNER JOB_CAPTION_PILE JOB_REPLAY_EXACT JOB_REPLAY_START_EXACT JOB_REPORT_FREE_TOGETHER JOB_TRAP_STAGE_AFTER JOB_RUN_SERIAL JOB_TELOP_OWNER JOB_REPORT_ADDRESS JOB_WORKER_DROPS JOB_MEMBERS_ONLY JOB_ARENA_TRUST JOB_ARENA_BOUND JOB_COOP_SPAN JOB_TRAP_SELF_ONLY JOB_TRAP_COPY_ANYWHERE JOB_BOSS_TRAP_TWICE JOB_TRAP_COPY_KEPT STORY_UNVERIFIED STORY_BOSS_NO_BEAT STORY_ORDER_NO_PROGRESS STORY_ANY_DETAIL JOBBOARD_UNUSABLE_LOADS HOSTILE_FLOOR HOSTILE_ANYONE HOSTILE_UNCONSENTED HOSTILE_MODE HOSTILE_SAFE_ZONE HOSTILE_ONCE HOSTILE_STUNLOCK HOSTILE_DEFAULT_ON
-build/jobs-test: $(JOBS_SRC) jobs.h storyjobs.inc hostile.h jobaction.h jobrunner.h jobclient.h jobboard.h route.h ../world/json.h | build
+JOBS_MUTANTS = JOB_ORDER_IGNORED JOB_ONCE_TWICE JOB_POLYGON_OPEN JOB_MERGE_DOUBLE JOB_TIER_IGNORED JOB_RAW_COMMAND JOB_SUSPEND_CHECKS JOB_TRAP_ANY_BOSS JOB_CLEANUP_SKIPPED JOB_POLICY_LOCAL JOB_REPORT_UNBATCHED JOB_REPORT_TEAM_ZERO JOB_DIGEST_RUNNER JOB_CAPTION_PILE JOB_REPLAY_EXACT JOB_REPLAY_START_EXACT JOB_REPORT_FREE_TOGETHER JOB_TRAP_STAGE_AFTER JOB_RUN_SERIAL JOB_TELOP_OWNER JOB_REPORT_ADDRESS JOB_WORKER_DROPS JOB_MEMBERS_ONLY JOB_ARENA_TRUST JOB_ARENA_BOUND JOB_COOP_SPAN JOB_TRAP_SELF_ONLY JOB_TRAP_COPY_ANYWHERE JOB_BOSS_TRAP_TWICE JOB_TRAP_COPY_KEPT STORY_UNVERIFIED STORY_BOSS_NO_BEAT STORY_ORDER_NO_PROGRESS STORY_ANY_DETAIL JOBBOARD_UNUSABLE_LOADS HOSTILE_FLOOR HOSTILE_ANYONE HOSTILE_UNCONSENTED HOSTILE_MODE HOSTILE_SAFE_ZONE HOSTILE_ONCE HOSTILE_STUNLOCK HOSTILE_DEFAULT_ON HOSTILE_ACTION_RULE HOSTILE_TEAM_RULE HOSTILE_BOSS_ECHO HOSTILE_SCORE_RESET HOSTILE_BATTERY_STAMINA HOSTILE_WRITE_UNCHECKED HOSTILE_READBACK
+build/jobs-test: $(JOBS_SRC) jobs.h storyjobs.inc hostile.h testmode.h jobaction.h jobrunner.h jobclient.h jobboard.h route.h ../world/json.h | build
 	$(CXX) $(FLAGS) $(JOBS_SRC) -o $@
 jobs-test: build/jobs-test
 	./build/jobs-test
@@ -891,10 +891,17 @@ build/fake-job-visit-ungated.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_JOB_VISIT_UNGATED -fPIC -shared $(SRC) -o $@
 build/fake-job-visit-end-refused.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_VISIT_END_REFUSED -fPIC -shared $(SRC) -o $@
-jobs-world-test: build/fake.so build/fake-job-signals.so build/fake-job-visit-ungated.so build/fake-job-visit-end-refused.so ../world/build/coop-world
+build/fake-hostile-battery-stamina.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_HOSTILE_BATTERY_STAMINA -fPIC -shared $(SRC) -o $@
+jobs-world-test: build/fake.so build/fake-job-signals.so build/fake-job-visit-ungated.so build/fake-job-visit-end-refused.so build/fake-hostile-battery-stamina.so ../world/build/coop-world
 	python3 -B test_jobs_world.py ../world/build/coop-world
 .PHONY: jobs-world-test
 test: jobs-world-test
+# Hostile mode alone in the fake world (the property `hostile` and its mutant: a battery drain that takes stamina).
+hostile-world-test: build/fake.so build/fake-hostile-battery-stamina.so ../world/build/coop-world
+	python3 -B test_jobs_world.py ../world/build/coop-world build/fake.so hostile
+	python3 -B test_jobs_world.py ../world/build/coop-world build/fake-hostile-battery-stamina.so hostile-mutant
+.PHONY: hostile-world-test
 # Strandbox in the fake world through the real server (test_strandbox_world.py), and its mutants: the editor whatever the
 # config says; its key only beside the debug menu.
 build/fake-strandbox-ungated.so: $(SRC) $(HEADERS) | build

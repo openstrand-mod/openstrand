@@ -90,10 +90,12 @@ std::optional<unsigned> catcherType(const std::string& boss);
 constexpr unsigned MuleTrapMax=8;constexpr uint64_t TrapFightMs=30000;   // a trap's catcher must be fighting this soon
 struct Trigger { std::string id;When when;Who who=Who::First;bool once=true;unsigned every=0;std::vector<Action> actions; };
 struct Content { std::string catalogue,entry; };   // a story job's entry in the story catalogue
+struct HostileRules { bool shove=true,battery=false; };   // explicit pvp rules always keep friendly fire off
 struct Job {
     unsigned format=Format;std::string id;unsigned version=1;std::optional<Author> author;std::optional<Fork> forkedFrom;
     std::string name,text;bool story=false;Content contentRef;   // story: "kind": "story" with "content"
     std::vector<Mode> modes{Mode::Coop,Mode::Race};
+    std::optional<HostileRules> pvp;
     unsigned teamMin=1,teamMax=8;Start start;std::optional<Line> line;std::vector<Checkpoint> checkpoints;std::vector<Area> areas;
     std::vector<Stage> stages;std::optional<Zone> finish;std::vector<Restriction> restrictions;std::vector<Trigger> triggers;
     bool has(Mode m) const {for(auto x:modes)if(x==m)return true;return false;}

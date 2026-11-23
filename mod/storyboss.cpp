@@ -585,6 +585,7 @@ void StoryBoss::tick(const Local& l,bc::Client& client,uint64_t now){
     else if(!bossSince_||l.settling)bossSince_=now;
     // Not in a story boss fight.
     if(!l.inBoss){
+        damage_.observe({},true);
         refusedNoted_=false;lastRefusal_.clear();becomeOwnerNow_=false;handOffTarget_=0;
         if(role_==Role::Owner){
             if(l.defeated&&!parts_.empty())postState(Phase::Defeated,0,l,client,now);
@@ -646,11 +647,14 @@ void StoryBoss::tick(const Local& l,bc::Client& client,uint64_t now){
     // Boss kind changed mid-fight (e.g., multi-stage transition from Whale to Higgs): leave old fight first.
     if(role_!=Role::None&&kind_!=l.kind)resetAll(client,"story boss kind changed",true,now,false);
     parts_=l.parts;
+    auto lives=[&]{std::vector<std::pair<uint64_t,float>> v;for(auto& p:parts_)v.push_back({p.address^(uint64_t(p.humanPhase)<<56),p.percent});return v;};
+    damage_.observe(lives(),true);
     if(parts_.size()>MaxParts)parts_.resize(MaxParts);
     handleNews(l,client,now);
     if(role_==Role::Owner)ownerTick(l,client,now);
     else if(role_==Role::Visitor)visitorTick(l,client,now);
     else idleTick(l,client,now);
+    damage_.observe(lives(),false);
 }
 
 uint8_t bossPhaseOf(const std::vector<Part>& parts){

@@ -198,7 +198,18 @@ std::optional<Job> parse(const std::string& s,std::string* why){
             if(!c.has("catalogue")||!c.get("catalogue").isString()||!c.has("entry")||!c.get("entry").isString())bad("content needs catalogue and entry");
             j.contentRef={c.get("catalogue").string(),c.get("entry").string()};std::string w;
             if(!storyEntry(j.contentRef.catalogue,j.contentRef.entry,&w))bad("content: "+w);}
-        if(v.has("pvp")&&!v.get("pvp").isNull())bad("pvp is reserved: it must be null in format 1");
+        if(v.has("pvp")&&!v.get("pvp").isNull()){
+            const auto& p=v.get("pvp");only(p,"pvp",{"actions","friendly_fire"});
+#ifndef MUTANT_HOSTILE_TEAM_RULE
+            if(flag(p,"friendly_fire","pvp",false))bad("pvp.friendly_fire must be false: team members cannot hit each other");
+#endif
+            const auto& actions=p.get("actions");
+            if(!actions.isArray()||actions.items().size()>2)bad("pvp.actions lists shove and battery, each once (or none)");
+            HostileRules r;r.shove=false;std::set<std::string> seen;
+            for(const auto& a:actions.items()){
+                if(!a.isString()||!seen.insert(a.string()).second)bad("pvp.actions: each action once");
+                if(a.string()=="shove")r.shove=true;else if(a.string()=="battery")r.battery=true;else bad("pvp.actions: unknown action");}
+            j.pvp=r;}
         if(v.has("modes")){
             const V& m=v.get("modes");if(!m.isArray()||m.items().empty()||m.items().size()>3)bad("modes must list coop, race or hostile");
             bool seen[4]={};for(auto& x:m.items()){int i=pick(x,"modes",ModeNames,1);if(seen[i])bad("modes: each once");seen[i]=true;}
@@ -390,7 +401,10 @@ std::string write(const Job& j,bool rules,bool id){
     for(size_t i=0;i<j.triggers.size();++i){auto& t=j.triggers[i];
         o+=std::string(i?",":"")+"{\"id\":"+quote(t.id)+",\"when\":"+whenJson(t.when)+",\"who\":\""+WhoNames[size_t(t.who)]+"\",\"once\":"+b(t.once)+",\"every\":"+u(t.every)+",\"do\":[";
         for(size_t k=0;k<t.actions.size();++k){o+=std::string(k?",":"")+actionJson(t.actions[k]);}o+="]}";}
-    o+="],\"pvp\":null}";
+    o+="],\"pvp\":";
+    if(!j.pvp)o+="null";
+    else{o+="{\"actions\":[";if(j.pvp->shove)o+="\"shove\"";if(j.pvp->battery)o+=std::string(j.pvp->shove?",":"")+"\"battery\"";o+="],\"friendly_fire\":false}";}
+    o+="}";
     return o;
 }
 }

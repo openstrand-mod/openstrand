@@ -142,7 +142,7 @@ What the OpenStrand server shares between players' own saves.
 | Traps in a convoy: MULEs made in each member's game, the catcher fight shared through fights with visitors | In development | — | [record](docs/VERIFICATION.md#jobs) |
 | Strandbox: the in-game job editor, with dry runs (`strandbox`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#strandbox) |
 | Strandbox's own key, **F6**, without the debug menu (`strandbox_key`; the launcher's publishing setting) | In development | — | [record](docs/VERIFICATION.md#strandbox) |
-| Hostile mode, phase 1: hostile races, places, a shove that costs stamina (`hostile`; server `hostile`) | In development | — | [record](docs/VERIFICATION.md#hostile-mode) |
+| Hostile mode: races, stamina shove, battery drain and per-run scores (`hostile`; server `hostile`) | In development | — | [record](docs/VERIFICATION.md#hostile-mode) |
 | Hostile mode: cargo knocked off, blocking, the game's tackle | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
 
 ## Hosting and administration
