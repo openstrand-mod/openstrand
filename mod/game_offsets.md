@@ -10964,3 +10964,126 @@ Drive all menu input through `pad.script`.
 
 Game-free coverage lives in `mod/higgs_test.cpp` (`make -C mod -j3 higgs-test`), with a mutant for each protection
 family, including pin tampering, load identity, fresh streams, array storage, references, ownership and cleanup.
+
+## Direct arena loading inventory
+
+Engineering reference for contributors tracing titan/whale arena loading without a private-room replay or save load.
+**In development, 2026-11-24.** Static inspection of the pinned build and fake-memory checks only. The implemented
+fallback is `arenaplan titan|whale STAMP` in `puppet.cargo` (`arenaplan.*`); it does not load an arena. The spawner
+implementation and the earlier sections of this file supply the existing arena evidence.
+
+### Binary-proven entry points and keys
+
+All addresses are RVAs in executable SHA-256
+`9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b` (build 13300582). The findings below were checked
+against that file's instructions and vtables, rather than inferred from an export name.
+
+| Entry | Signature or key | Behavior |
+|---|---|---|
+| `0x333b210` | `record*(S+0xa8, u64 missionId, u8 kinds)` | Existing read-only lookup, kinds `0xff`; used by `arenaplan` for 20610/25640. |
+| `0x333b0a0` | `resource*(S+0xa8, UUID*)` | Looks up a free-mission resource in the map at records `+0x66658` (32-byte entries, value `+0x18`). |
+| `0x333b970` | `resource*(S+0xa8, UUID*)` | Corresponding lookup in records `+0x66648`, used by large-scene activation. |
+| `0x33c6e50` | `void(UUID*, u8 enable, u8 allowDifferentRegion)` | `ActivateFreeMissionScene`: resolves the mission resource, then sets scene facts. |
+| `0x33c7010` | `void(UUID*, u8 enable)` | `ActivateMissionLargeScene`: resolves the mission resource, then sets scene facts. |
+| `0x33c98d0` / `0x33c98e0` | Export thunks | Tail jumps to the two activation functions above. |
+| `0x1afd260` | `void(database, contextUUID*, BooleanFact*, u8)` | Both activation functions use database `*(image+0x5794720)`, context `image+0x4dd95f0`. |
+
+The registration at `0x3367818` pairs `DSMissionLargeSceneCommand_sActivateFreeMissionScene` with `0x33c98d0`;
+`0x336789f` pairs `DSMissionLargeSceneCommand_sActivateMissionLargeScene` with `0x33c98e0`. The first argument is
+**the mission resource's UUID**, not its numeric id, scene UUID, catcher territory UUID or file hash. The fixed fact
+context's 16 raw bytes are `ef9a2b1857624daf9840e1f426c1a1c2`. Existing `scenefact` uses the *current* context
+(`0x48887b0`), so it does not reproduce these exports merely by setting the same BooleanFact.
+
+`0x33c6e50` refuses a missing resource. When enabling with `allowDifferentRegion == 0`, a resource region
+(`resource+0x88`, u16) other than `0xffff` must equal `0x262a860(*(image+0x7be6318))`; the mismatch branch is at
+`0x33c6ef0..0x33c6f54`. This is an actual region gate; no bypass is exposed. Both activation functions then read the
+resource's virtual getters `+0x148` (activation), `+0x150` (unloading) and `+0x158` (scene UUID address). They do
+nothing when activation and unloading pointers are equal, the scene UUID is zero, or activation is null. Otherwise
+they set activation to `enable`, and a non-null unloading fact to `!enable`. This is a fact operation: neither
+function returns a request handle or proves that a scene is streaming or loaded.
+
+The getter bodies establish the resource-to-scene references without invoking any virtual function:
+
+| Resource vtable | Scene reference | Getter bodies |
+|---|---|---|
+| `DSFreeMissionResource` `0x3ebf308` | `resource+0xb8` | `+0x148 -> 0x3365b10` reads scene `+0x30`; `+0x150 -> 0x18f5a20` returns null; `+0x158 -> 0x3365b30` returns scene `+0x20`, or the zero UUID. |
+| `DSMainMissionResource` `0x3ec7ad0` | `resource+0x128` | `0x336baf0`, `0x336bb10`, `0x336bb30` read scene `+0x30`, `+0x38`, `+0x20`. |
+| `DSSubMissionResource` `0x3ec7f28` | `resource+0x128` | Same three getter bodies as the main resource. |
+
+The referenced `DSMissionSceneResource` has vtable `0x3ebe9e8`; `+0x20` is its 16-byte large-scene UUID,
+`+0x30/+0x38` its activation/unloading references. These facts, when present, must be `BooleanFact` (`0x3bbaf58`)
+for the new inventory to describe them. The numeric mission id is at resource `+0x38` (also used by the reverse
+resource-to-record lookup `0x333b890`); the resource's object UUID is at `+8`. `arenaplan` logs full raw-byte UUIDs.
+
+### Replay preparation and lifetime boundaries
+
+The native replay node (`0x2dd24e0`) does more than enqueue a mission. In state `0x3e8`, `0x2dd25c6` calls
+`0x33b82d0(S, node+0x18, 0, 0)`. Reading that function shows a **mission stop/cancel queue**, not a scene loader:
+it searches existing requests/running records and appends request kind `0x10` (or `0x18` with its fourth argument)
+to `S+0x814f0`. Do not reuse it as a load request.
+
+At `0x2dd274b` the node calls `0x339d2f0(*(image+0x7c0b000))`: that resolves a resource through object
+`[manager+0x28]+0x160`, virtual `+0x68` with the registry, calls `0x1ba2340` on the result, then releases its temporary
+reference. This sequence is not proof of an arena request. Later states invoke `0x3422e60` and `0x2dce8b0`, submit
+transition requests, reset/wait for the screen fade, and only at `0xfdc` reset the mission record and start the
+mission. Calling that preparation from ordinary terrain would also change player/transition state.
+
+For data already loaded, the existing established lifetime path remains: the catcher's loaded-objects handler
+`0x2a1cc50(C, collection)` also invokes actor-manager load `0x22facd0`; removal dispatch invokes `0x2a270c0` and
+`0x22fb000`. Unit teardown releases its body stream. Streaming manager `*(image+0x7ae90e0)` virtual `+0x10`
+(`0x1de3f30`) links a streaming reference by **Location and ObjectUUID**; virtual `+0x38` (`0x1ddf0f0`) requests the
+already linked body reference at unit resource `+0x38`. Neither supplies the missing arena Scene, collection or
+territory from a numeric mission id. Existing `arenarestore` rejects a second listed territory with the same UUID;
+a future direct loader must also avoid registering a second actor unit with the same OriginalUUID.
+
+### Inference and unresolved load ownership
+
+The scene-fact exports are candidates for activating an already configured mission scene while staying in the
+world. **Unknown:** whether either replay uses that scene, which graph node requests the actual arena, its scene
+UUID/file Location/file hashes/streaming groups, an independently owned asynchronous request and cancellation
+handle, and the exact replay-end caller that removes that request. Earlier arena inventories found no matching
+`DSMissionSceneResource` UUID for the titan/whale Scene objects. A mission scene reference is consequently logged
+as a reference, never described as the boss arena or as resident data.
+
+No minimal native load/unload pair is established. `arenaload`, `arenaloaded` and `arenaunload`, automatic holds,
+and changes to job boss traps are therefore not implemented. A BooleanFact toggle without the matching scene
+request, pending-state contract and cleanup ownership is insufficient. Existing traps and the replay fallback
+retain their behavior.
+
+### Implemented inventory and open-world probe
+
+`arenaplan` accepts only `titan` (20610) or `whale` (25640) and the current process stamp. It requires
+`puppet_probe`, the game thread and a readable world/room outside loading/Game Over. The sole native call is the
+read-only mission lookup; its first 16 bytes must be
+`48 89 5c 24 18 57 48 83 ec 40 48 8b 05 0f 5e c2`. It validates the resource id/class, scene/fact classes and every
+required guarded read, then rechecks the manager/resource/scene roots. Refusals produce no partial success
+inventory. A null reference is `absent`; an unreadable reference refuses. It never calls an activation export,
+changes a fact, creates a stream, adds a reference or registers objects. F7's Bosses category has both inventories.
+
+Live acceptance sequence (not run here), with enforced network policy and a disposable copy:
+
+1. Start directly in settled ordinary terrain, without entering the private room, a replay or loading another save.
+   Record the process stamp, porter transform, UI flags, catcher territory list and actor units from process state.
+2. Send `arenaplan titan STAMP`, then `arenaplan whale STAMP` through `puppet.cargo`. Each must log
+   `ARENAPLAN <boss> mission <id>: read-only inventory; record ...`, `resource UUID <32 hex digits>`,
+   `resource+0x128 mission scene ...` (or `+0xb8`), `activation ... unloading ...`, both candidate signatures,
+   and `direct request handle/unload unknown; no load or holds taken`. A missing record or unsupported class is a
+   clean `refused:` result, not permission to force the lookup or guess an offset. Scene `absent` is valid evidence.
+3. Repeat after 5 s. Compare the game-state fields, porter transform, territory/unit lists and reference counts with
+   the first process snapshot. There must be no new request, unit, reference or relocation caused by these commands.
+   This tests the inventory only; there is no boss spawn acceptance criterion for this change.
+
+The next probe that settles the missing route is **observation of an ordinary replay load**, not a forced call in
+terrain: capture arguments/caller at `0x33c6e50` and `0x33c7010`, and the mission graph's scene-load request if neither
+fires, from before the room asks mission 20610/25640 until the arena territory appears. Correlate the captured full
+UUIDs with this inventory, Scene `+0x98`, territory UUID and resource OriginalUUID. At body link creation observe
+`0x1de3f30`'s Location/UUID pair and `0x1ddf0f0`'s reference/level. Follow the corresponding request owner through
+replay end and identify its cancel/release call and pending state. These tracing hooks are **not** supplied by
+`arenaplan`; adding them with prologue pins is the next implementation step. Only after matching ownership and the
+complete dependency set can an open-world request/wait/hold/unload probe be implemented safely.
+
+Crash risks: a native lookup still relies on the game's mission manager being valid; gates and its entry pin do not
+prove all internal pointers. Guarded inventory reads refuse missing memory. Calling the candidate activators can
+change persistent mission facts or unload a scene and has no established rollback; it is deliberately unavailable.
+Holding only a territory or registering it before body/parameter dependencies are complete retains the known
+whale/titan null-dereference risks documented above. No game was launched for this change.

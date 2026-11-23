@@ -973,6 +973,15 @@ landing, the titan recreated outside its replay with its arena held, and Cliff's
 commands, not player features. Titan fight functionality, an open-world whale, Higgs or Cliff outside replays,
 and an open-world soldier spawn after restore remain unverified live.
 
+### Arena plan inventory
+
+2026-11-24, game-free: `arenaplan` reads titan/whale mission resources and their scene/fact references from fake
+memory, rejects missing reads and changed roots, and leaves the fake world unchanged on successful inspection.
+All 11 protection mutants fail their oracle; the debug-menu suite passes with both command entries. The mod DLL
+and both proxy DLLs cross-build. No game was run. Direct arena load requests and unload ownership remain unknown;
+the [research reference](../mod/game_offsets.md#direct-arena-loading-inventory) records the binary-proven activation
+exports and the required live probes.
+
 <a id="open-checks"></a>
 ### Open checks (moved from STATUS.md "Not done", 2026-11-23)
 
