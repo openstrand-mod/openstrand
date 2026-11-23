@@ -74,7 +74,7 @@
 //                                no catcher-slot/retained-data actor links are verified are scene/collection/body-data
 //                                references taken. A refusal never authorizes ending the replay with a hold.
 //                                arenadrop gives the arena references back; catcherkept reads the state.
-//   arenarestore                 lab: a kept territory with its held arena scene listed again (scene record = the held
+//   arenarestore                 lab, settled open world only (roomexit first): a kept territory with its held arena scene listed again (scene record = the held
 //                                scene, no stand-in), its unit made; arenadrop unlists it and gives everything back (a
 //                                territory that is no longer the kept object is left alone: nothing written to it).
 // Job actions (docs/reference/features/jobs.md) route to these: boss_trap with boss catcher -> catcherat (catcherat_move when the
@@ -303,7 +303,8 @@ struct FarApi {
 void catcherKeepNear(const discovery::Sampler&,uint64_t base,const Command&,const std::optional<Vec3>& porter,FarState&,const FarApi&,const Log&);
 void arenaKeep(const discovery::Sampler&,uint64_t base,const Command&,FarState&,const FarApi&,const Log&);
 void arenaDrop(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,const Log&);
-// arenarestore: each kept territory whose arena scene is held and which nobody lists: its scene record (T+0x1e0) set to
+// arenarestore: the caller requires roomexit::restoreGate (settled open world, no replay). Each kept territory whose
+// arena scene is held and which nobody lists: its scene record (T+0x1e0) set to
 // the held scene when it is null, then listed the game's way (0x2a1cc50, which makes its catcher unit and with it asks
 // for the unit's body data again); logged: listed, unit free, body link. arenadrop unlists those first.
 void arenaRestore(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,const Log&);

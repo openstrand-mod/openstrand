@@ -613,6 +613,25 @@ void arenaKeep(const discovery::Sampler& s,uint64_t base,const Command& c,FarSta
 
 void arenaRestore(const discovery::Sampler& s,uint64_t base,FarState& state,const FarApi& api,const Log& log){
     if(state.kept.empty()||state.arena.empty()){log("SPAWN arenarestore refused: nothing kept and held (catcherkeep and arenakeep in the arena first)\n");return;}
+#ifndef MUTANT_SPAWNERS_RESTORE_MANAGERS
+    uint64_t manager=0,actors=0,array=0;int32_t count=0;
+    if(!s.read(base+CatcherManagerSlot,&manager,8)||!manager||!s.read(base+ActorManagerSlot,&actors,8)||!actors||
+       !s.read(manager+TerritoryCount,&count,4)||count<0||count>int32_t(MaxTerritories)||
+       !s.read(manager+TerritoryArray,&array,8)||(count&&!array)){
+        log("SPAWN arenarestore refused: current world's managers/list unavailable\n");return;}
+#endif
+#ifndef MUTANT_SPAWNERS_RESTORE_BUSY
+    const uint64_t fightManager=get<uint64_t>(s,base+CatcherManagerSlot);int32_t records=0;uint64_t data=0;
+    bool idle=fightManager&&s.read(fightManager+RecordCount,&records,4)&&records>=0&&records<=16&&
+        s.read(fightManager+RecordArray,&data,8)&&(!records||data);
+    for(int32_t i=0;idle&&i<records;++i){uint8_t inactive=0;
+        idle=s.read(data+RecordSize*uint64_t(i)+RecordInactive,&inactive,1)&&inactive!=0;}
+    if(state.borrowed.active||!idle){log("SPAWN arenarestore refused: a borrowed territory/fight is active or fight state unreadable\n");return;}
+#endif
+#ifndef MUTANT_SPAWNERS_RESTORE_ROOTS
+    for(const auto& h:state.arena)if(rvaOf(s,base,h.object)!=h.vtable||!refs(s,h.object)){
+        log("SPAWN arenarestore refused: held arena data changed or lost its references\n");return;}
+#endif
     for(auto& k:state.kept){
         const std::string why=intact(s,base,k);
         if(!why.empty()){log("SPAWN arenarestore: "+keptText(k)+" left alone: "+why+"\n");continue;}
@@ -621,9 +640,22 @@ void arenaRestore(const discovery::Sampler& s,uint64_t base,FarState& state,cons
         if(!k.scene||!held){log("SPAWN arenarestore: "+keptText(k)+" has no held arena scene: left alone\n");continue;}
 #endif
         if(listings(s,base,k.territory)){log("SPAWN arenarestore: "+keptText(k)+" is listed already\n");continue;}
+        uint64_t record=0;
+#ifndef MUTANT_SPAWNERS_RESTORE_RECORD
+        if(!s.read(k.territory+TerritoryScene,&record,8)||(record&&record!=k.scene)){
+            log("SPAWN arenarestore refused: scene record unreadable or belongs to another scene\n");continue;}
+#else
+        record=get<uint64_t>(s,k.territory+TerritoryScene);
+#endif
         Restored r;r.territory=k.territory;
-        if(!get<uint64_t>(s,k.territory+TerritoryScene)){const uint64_t scene=k.scene;api.poke(k.territory+TerritoryScene,&scene,8);r.sceneSet=true;}
-        api.list(k.territory);state.restored.push_back(r);
+        if(!record){const uint64_t scene=k.scene;api.poke(k.territory+TerritoryScene,&scene,8);r.sceneSet=true;}
+#ifndef MUTANT_SPAWNERS_RESTORE_RECEIPT
+        state.restored.push_back(r); // retain cleanup ownership even if the native listing throws
+#endif
+        api.list(k.territory);
+#ifdef MUTANT_SPAWNERS_RESTORE_RECEIPT
+        state.restored.push_back(r);
+#endif
         const int64_t free=unitFree(s,base,k);const uint64_t body=bodyData(s,k.resource);
         log("SPAWN arenarestore: "+keptText(k)+" scene record "+hex(get<uint64_t>(s,k.territory+TerritoryScene))+(r.sceneSet?" (set to the held scene)":"")
             +", listed "+std::to_string(listings(s,base,k.territory))+", unit "+(free<0?std::string("not loaded"):"loaded, free "+std::to_string(free))

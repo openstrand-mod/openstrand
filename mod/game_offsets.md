@@ -9820,11 +9820,11 @@ what `catcherkeep` / `catcherfar` / `catcherfar_drop` (spawners.h) do instead.
 - **The private room's exit (live bd4, bd7; static).** The mod's direct exit (`0x3411950(GF, 0x303767f9, -1, 0)`) was
   followed twice, also from a settled room (bd7), by a first-chance fault in a worker's entity update at `0x27ea61c`
   (`0x27ea5c0(obj, index, ...)` reads `*(*(image+0x7be7980)+0x207c8)+0x28`, a per-player table that was null: the
-  porter's state the room's own exit sets up first) and a hung main thread. The game's own exit (`0x33e60a8` and
-  `0x33e6618`) posts the event pair `{0x52015c68, 0x303767f9}` with `0x100` to the mission system's queue
+  porter's model state; its producer and the causal link to the exit are unknown) and a hung main thread. The game's
+  own exit (`0x33e60a8` and `0x33e6618`) sends the event pair `{0x52015c68, 0x303767f9}` with `0x100` through the mission dispatcher
   (`0x33bac50(*(S+0x60), &event, 1)`, S = `*(image+0x7c0aff8)`), after `0x341baf0(*(image+0x7c0d6c0), 1)` and before
   `0x26b99c0(player+0x5890, ...)` or `0x33bbe50(*(S+0x8), 0)`. Lab `privateroom 0` is now refused; `privateroom 2` forces
-  the old direct exit.
+  the old direct exit. The dispatch with argument 1 is synchronous, not queued; see "Private-room exit event" below.
 - **Live ms1 and the start's queues (2026-11-23).** From the room save's facility, `missionstart` 20130 and 25640 were
   accepted (record reset, check yes, "running or queued yes") but fact 12 stayed 0 and nothing loaded. The start
   (`0x33b80a0`) appends `{id, u8 1, u8 flags}` (16 bytes) to the queue `S+0x814f0` (count, `+8` data), or, while
@@ -9915,7 +9915,8 @@ a failed hold rolls back newly verified references. Actor release cannot be undo
 checks its receipt and idle pool without releasing twice. Plain `arenakeep` still refuses whale/titan.
 `catcherkept` logs the release receipt. No runtime actor/entity pointers or engine references are retained by the mod.
 
-After unload, `arenarestore` still lists the territory and streams body data. For a territory with a release receipt,
+After unload, `arenarestore` lists the territory and streams body data; its command now requires settled open-world
+gameplay after `roomexit` (the earlier room-only restoration remains historical evidence). For a territory with a release receipt,
 `catcherfar` requires a readable idle catcher pool, the held scene and loaded body data (even with S 2), uses the existing native `0x29fafb0` request, and verifies the
 returned id is the new live actor in that pool. Pool address/id reuse is allowed. A failed post-request verification
 keeps the territory borrowed for `catcherat_end` / `catcherfar_drop` cleanup rather than unloading a possibly live
@@ -9924,13 +9925,85 @@ actor's data. These release/recreation checks are not bypassed by the experiment
 **Required live evidence (not run here).** In separate titan and whale replays, before Game Over/unload:
 `catcherkeep 3` / `catcherkeep 2`, `arenakeep 1`, `catcherkept`. Require `release verified`, `unit live 0`, no native id
 or catcher-slot links, all three reference increments, and `arenakeep ready` before ending the replay through the
-native UI. After return/load, require no crash, intact held data; `arenarestore`, wait for the body link loaded;
+native UI. After return/load, require no crash, intact held data; from the settled room, `roomexit`, wait for settled
+open-world gameplay with replay fact 12 clear; `arenarestore`, wait for the body link loaded;
 `catcherfar X Y Z T` (no stand-in/force), a verified recreated actor and active fight in that kept territory. Observe
 its entity, behavior and damage for at least 60 seconds, then `catcherat_end 101`, wait until inactive,
 `catcherfar_drop 0`, `arenadrop`, `catcherfar_drop 1`. Establish no active actor remains before dropping body data.
 Release may stop the boss from causing Game Over; a harness that waits for death must arrange a native replay exit
 only after readiness, or report a timeout. Replay completion/script consequences, asynchronous entity removal,
 whale path/controller dependencies, and whether restored data suffices for a functional open-world boss remain unknown.
+
+### Private-room exit event
+
+Engineering reference for the `puppet.cargo` command `roomexit STAMP` and the held-arena route. **In development,
+2026-11-23**: static analysis of the pinned executable and fake-memory coverage only. No live verification of this
+command or of the complete open-world titan/whale route.
+
+**Native preparation.** `0x341baf0(GF, true)`, `GF = *(image+0x7c0d6c0)`, sets byte `GF+0x4e` to 1 and clears
+`GF+0x4f` when set. With false it sets `+0x4e` to 0 and `+0x4f` to 1. These are latches, not player-data allocation:
+the room leave callback `0x3415500` tests `GF+0x4e` at `0x34155ba` before clearing the local player's `+0x322` byte;
+`0x341a320` consumes `GF+0x4f` and clears that player byte on a later update. The preparation itself reads no player
+and constructs no model table. The exit caller at `0x33e6074` also sets bit 2 of byte `control5+8` first:
+`control5 = 0x2698090(0x283ebe0(), 5)`. `0x2698090` reads `*(entity+0x5370)[5]`. The entity getter resolves local player
+index 0 (`0x23c60b0`: manager `*(image+0x7bc7568)`, records `+0x38/+0x40`, record index `+0x88`), then the weak pointer
+`*(*(record+0x70)+0x330) - 0x20`. `roomexit` walks these fields with guarded reads and preserves the other control bits.
+
+**Event layout and delivery.** `0x33bac50(*(S+0x60), &event, true)`, `S = *(image+0x7c0aff8)`, uses a 0x1c-byte
+descriptor, not three adjacent integers:
+
+| Offset | Size | Value |
+|---|---|---|
+| `+0` | u32 | `0x52015c68` |
+| `+4` | u32 | `0x303767f9` |
+| `+8..+0x17` | 16 bytes | zero payload |
+| `+0x18` | u8 | 0 |
+| `+0x19` | u8 | 1 |
+| `+0x1a` | u16 | reserved; the mod initializes it to zero |
+
+The word `0x100` in the native call sites is at **`+0x18`**: bytes 0 and 1. The dispatcher tests its third argument,
+not an event count. True takes its `receiver+0x10a0` lock and calls `0x33c4ac0` when `event+0x18 <= 1`; that calls
+`0x33fe7b0(GF, event)` unless the delivery byte is 1. `0x33fe7b0` broadcasts synchronously to virtual `+0x48` on the
+GF listener list (`count +8`, pointer array `+0x10`). False instead calls `0x33b4c30`, which copies 0x1c bytes into a
+150-entry deferred buffer at `receiver+8`, count `+0x1070`. The native exit uses **true**, not that buffer.
+
+**Room receiver.** The constructor `0x34089a0` creates 17 flow listeners; array element 1 has vtable `0x3ed5140`,
+owner GF at `+0x80`, virtual `+0x48 = 0x340d6b0`. That handler requires GF mode bit 25, listener `+0x14` bit 0,
+event `+0x19 == 1`, the two hashes, and no exit already pending (`+0x90` bit 0). It sets that bit, clears its
+substep `+0x8c`, and schedules state **2** at `+0xb4`. `roomexit` checks this receipt after synchronous delivery.
+Its state callbacks (`0x3412950` installs table `0x4de87f0`) are `0x3419480`, `0x341aba0`, `0x3416fe0` for states
+0, 1, 2. The room update enters pending states through `0x341bb10`. State 2's update calls `0x271d930(0x283ec30())`
+(local-player cleanup) and changes listener scheduler bits `+0x14` from `0x400` to `0x800`, letting the flow finish
+its native leave sequence. After acknowledgement the command calls `0x33bbe50(*(S+8), false)`, as `0x33e663e` does;
+this clears the requested `StayPrivateRoom` state bit 39. It does not report world arrival.
+
+**Direct-exit failure.** The old `0x3411950` exit marks byte `+3` of a flow request descriptor, scheduling removal
+directly. It bypasses the room listener's exit state, its player cleanup, and the caller's control/latch preparation.
+At the observed fault, `0x27ea61c` dereferences `player+0x207c8` without checking it; the next read is its `+0x28`
+array indexed with a 0x20-byte stride. Unknown: which allocation/teardown produced the null table, or whether the
+new route prevents that fault in every transition. The command logs the table pointer but does not fabricate it
+or claim that `0x341baf0` allocates it. `privateroom 0` remains refused; `privateroom 2` remains the separate unsafe
+direct-exit experiment and is not part of this route.
+
+**Command guards and ordering.** `roomexit` requires `puppet_probe`, the validated game thread, no vehicle, known
+current/next UI flags with `PrivateRoom` and `StayPrivateRoom`, no busy/figures/cutscene/load/pause/mission-cancel
+flags and no open/unknown menu page. Fact 12 must be known and zero; no armed replay, blackboard-ready flag or replay
+id in running/queued/deferred mission lists. The room listener must have its pinned vtable, owner, mode and handler,
+be active in state 1 with no pending transition/exit. Native entry signatures and the necessary memory chain must
+match. A restored or borrowed arena refuses the exit: keep its data dormant. Checks precede the control write and
+preparation, whose latch result is checked before dispatch. A missing acknowledgement refuses without an automatic
+retry or direct-exit fallback. Every guard and native receipt is logged; a partial native operation cannot be undone.
+
+**Held-arena order.** `catcherkeep T`, `arenakeep 1` (actor release and verification are inside this command; there is
+no separate `arenarelease` command), native replay exit, settled room, `roomexit`, confirmed settled open-world
+gameplay with fact 12 zero, `arenarestore`, body link loaded, `catcherfar X Y Z T`. Restoration now refuses in the
+room or during loading/replay/events. It resolves the **current** catcher/actor managers, checks that no borrowed
+territory/fight is active, validates all held object identities/references, and refuses a foreign or unreadable scene
+record before re-listing. It holds no room-specific manager pointer. The held object collection retains allocated
+objects; restoration registers the territory/unit only, not every path/controller manager of the original scene.
+Unknown: whether that is enough for whale paths and titan controllers in the world. A loaded body link alone does
+not prove functional AI. Native listing may stream asynchronously; `catcherfar` retains its body/pool/recreation
+guards. End the fight and verify inactivity before `catcherfar_drop 0`, `arenadrop`, `catcherfar_drop 1`.
 
 ## Vehicle body promotion
 
