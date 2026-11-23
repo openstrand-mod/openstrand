@@ -187,9 +187,10 @@ struct WarriorWorld {
     int registers=0,unregisters=0,opens=0,closes=0;bool registerWorks=true;std::vector<uint64_t> streamed;
     // Stream i of the mod: cell WStream+0x100*i -> handle (+0x10: entry, flags) -> entry (+0x20: +0x20 the object). It
     // loads a new, complete entity resource (same: the held object again).
-    void streamLoad(bool same=false,bool model=true){for(size_t i=0;i<streamed.size();++i){const auto cell=WStream+0x100*i,fresh=same?streamed[i]:WFresh+0x1000*i;
-        if(!same){typeObject(w,fresh,0x5000600+0x20*i,WeaponEntityType);w.put<uint32_t>(fresh+RefCount,1);}
-        w.put<uint64_t>(fresh+EntityModel,model?WSnd:0);w.put<uint64_t>(cell+0x18,0x80ull<<52);w.put(cell+0x20+0x20,fresh);}}
+    // good false: an object of another class (not the entity resource).
+    void streamLoad(bool same=false,bool good=true){for(size_t i=0;i<streamed.size();++i){const auto cell=WStream+0x100*i,fresh=same?streamed[i]:WFresh+0x1000*i;
+        if(!same){if(good)w.put(fresh,w.get<uint64_t>(streamed[i]));else typeObject(w,fresh,0x5000600+0x20*i,0x4c01260);w.put<uint32_t>(fresh+RefCount,1);}
+        w.put<uint64_t>(cell+0x18,0x80ull<<52);w.put(cell+0x20+0x20,fresh);}}
     uint64_t fresh(size_t i=0){return WFresh+0x1000*i;}
     // The weapon system's five tables: the weapons at WTable, the others at WTabs.
     uint64_t rowsAt(uint64_t off){return off==WeaponTableCount?WTable:WTabs+off*0x10;}
@@ -218,7 +219,7 @@ struct WarriorWorld {
         w.put(Image+WeaponSystemSlot,WSys);w.put<int32_t>(WSys+WeaponTableCount,3);w.put(WSys+WeaponTableData,WTable);
         {const uint8_t ids[3]={0,7,9};for(uint32_t i=0;i<3;++i){const auto par=WPar+0x200*i;w.put(WTable+8*i,par);typeObject(w,par,0x5000400+0x20*i,WeaponParameterType);w.put<uint8_t>(par+WeaponParameterId,ids[i]);
             if(ids[i])w.put(par+ParameterEntity,WEntDef);}}   // a weapon entity resource the game has loaded, with a model
-        typeObject(w,WEntDef,0x50005c0,WeaponEntityType);w.put<uint32_t>(WEntDef+RefCount,3);w.put<uint64_t>(WEntDef+EntityModel,WEntDef+0x800);
+        typeObject(w,WEntDef,0x50005c0,WeaponEntityType);w.put<uint32_t>(WEntDef+RefCount,3);   // no model of its own, as the game's weapon entity resources (live)
         configIds({7,9});
         w.put<int32_t>(M+Units,3);w.put(UnitList+16,WU);w.put(WU,Image+MuleUnitVtable);w.put(WU+UnitResource,WR);
         w.put<uint32_t>(WU+UnitFirst,64);w.put<uint32_t>(WU+UnitPool,4);w.put(WU+UnitActors,WP);w.put<int32_t>(WU+UnitReinforced,0);
@@ -512,7 +513,7 @@ void warriorsKept(){
         WarriorWorld x;x.weapons();x.keep();x.replayEnds(true);x.weaponsUnload();auto s=x.w.sampler();
         logged.clear();warriorKeptRead(s,Image,x.state,log());
         CHECK(logged.find("weapon parameter 0x7 (BloodGrenadeLv1Extend) 0x200a0600: same object, references 4; in the table: MISSING (the restore registers the held one)")!=std::string::npos
-              &&logged.find("entity resource (+0x80) 0x0 (held: 0x200a7000), no stream")!=std::string::npos
+              &&logged.find("entity resource (+0x80) 0x0 (held: 0x200a7000 vtable 0x5000580 references 3 components 0 (sound) model (+0x58) 0x0), no stream")!=std::string::npos&&logged.find("SPAWN warrior weapon entry 0x3 (AssaultRifleLv3) 0x200a0a00: entity resource (+0x80) 0x200aa000 vtable 0x50005c0 references 3 components 0 (sound) model (+0x58) 0x0; usable")!=std::string::npos
               &&logged.find("weapon id 0x7 (slot 0) names no weapon parameter")!=std::string::npos&&logged.find("(usable as weapon=0xNN): [0x3]")!=std::string::npos);
         x.order.clear();logged.clear();x.restore();
         CHECK(x.opens==2&&x.streamed==std::vector<uint64_t>({WWEnt,WEntDef})&&x.lists==1&&!x.has(WeaponTableCount,WPar+0x200)&&!x.has(WeaponTableCount,WPar+0x400)
@@ -520,7 +521,7 @@ void warriorsKept(){
         x.restore();CHECK(x.opens==2&&!x.has(WeaponTableCount,WPar+0x200));       // still waiting: no second stream, nothing registered
         logged.clear();warriorKeptRead(s,Image,x.state,log());CHECK(logged.find("stream requested, not loaded")!=std::string::npos);
         x.spawn();CHECK(!x.requests);
-        x.streamLoad();logged.clear();warriorKeptRead(s,Image,x.state,log());CHECK(logged.find("stream loaded 0x200b0000 (a new object)")!=std::string::npos);
+        x.streamLoad();logged.clear();warriorKeptRead(s,Image,x.state,log());CHECK(logged.find("stream loaded 0x200b0000 (a new object): 0x200b0000 vtable 0x5000580 references 1 components 0 (sound) model (+0x58) 0x0, usable")!=std::string::npos);
         x.order.clear();logged.clear();x.restore();
         CHECK(x.has(WeaponTableCount,WPar+0x200)&&x.has(WeaponTableCount,WPar+0x400)&&x.has(WeaponProjectileTable,WProj)&&x.entries(WeaponTableCount).size()==4
               &&x.w.get<uint64_t>(WPar+0x200+ParameterEntity)==x.fresh(0)&&x.w.get<uint64_t>(WPar+0x400+ParameterEntity)==x.fresh(1)&&x.refs(x.fresh(0))==2
@@ -544,11 +545,12 @@ void warriorsKept(){
         WarriorWorld x;x.weapons();x.keep();x.replayEnds(true);x.weaponsUnload();x.restore();x.streamLoad(true);x.restore();
         CHECK(x.has(WeaponTableCount,WPar+0x200)&&x.w.get<uint64_t>(WPar+0x200+ParameterEntity)==WWEnt);x.spawn();CHECK(x.requests==1);}
     {WarriorWorld x;x.weapons();x.keep();x.replayEnds(true);x.weaponsUnload();x.restore();x.streamLoad(false,false);logged.clear();x.restore();
-        CHECK(!x.has(WeaponTableCount,WPar+0x200)&&logged.find("is not a counted object with a model")!=std::string::npos);x.spawn();CHECK(!x.requests);}
+        CHECK(!x.has(WeaponTableCount,WPar+0x200)&&logged.find("cannot be used: its class (vtable 0x5000600) is not the held entity resource's (0x5000580)")!=std::string::npos);x.spawn();CHECK(!x.requests);}
     {   // The weapon entity (crash of 2026-11-24): a weapon id whose parameter has no entity resource, a hollow one, or
         // one the restore registered without the streamed object, is refused before the request.
         WarriorWorld x;x.w.put<uint64_t>(WPar+0x200+ParameterEntity,0);logged.clear();x.spawn();CHECK(!x.requests&&logged.find("its entity resource (+0x80) is null")!=std::string::npos);}
-    {WarriorWorld x;x.w.put<uint64_t>(WEntDef+EntityModel,0);logged.clear();x.spawn();CHECK(!x.requests&&logged.find("has no model (+0x58)")!=std::string::npos);}
+    {WarriorWorld x;x.w.put<uint32_t>(WEntDef+EntityComponents,2);x.w.put<uint64_t>(WEntDef+EntityComponents+8,WBytes+0x100);logged.clear();x.spawn();CHECK(!x.requests&&logged.find("its component resource 0 of 2 is null or not a counted object")!=std::string::npos);}
+    {WarriorWorld x;x.w.put<uint32_t>(WEntDef+EntityComponents,1);x.w.put<uint64_t>(WEntDef+EntityComponents+8,WBytes+0x100);x.w.put<uint64_t>(WBytes+0x100,WEntDef);x.spawn();CHECK(x.requests==1);}   // sound components, no model: usable
     {WarriorWorld x;x.w.put<uint32_t>(WEntDef+RefCount,0);x.spawn();CHECK(!x.requests);}
     {WarriorWorld x;x.configIds({});x.w.put<uint64_t>(WPar+ParameterEntity,0);x.spawn();CHECK(x.requests==1);}   // id 0 is never equipped: no entity needed
     {WarriorWorld x;x.weapons();x.keep();x.replayEnds(true);x.weaponsUnload();x.restore();x.streamLoad();x.restore();x.w.put(WPar+0x200+ParameterEntity,WWEnt);logged.clear();x.spawn();

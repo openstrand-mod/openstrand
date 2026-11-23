@@ -1672,6 +1672,38 @@ std::string weaponsMissing(const discovery::Sampler& s,uint64_t base,const std::
     for(const auto id:ids)if(const auto bad=weaponIncomplete(s,t,id);!bad.empty())return "weapon id "+weaponText(id)+" "+(bad=="names no weapon parameter"?bad:"has an incomplete weapon parameter: "+bad);
     return {};
 }
+namespace {
+// The component resources of an entity resource (Array at +0x90): empty when the array is sound (no element null
+// or uncounted). A weapon entity resource has no model of its own (live 2026-11-24: +0x48, +0x58 and +0x68 read
+// null on the soldiers' rifle while the replay used it); its components are what an entity is made of.
+std::string entityComponentsBad(const discovery::Sampler& s,uint64_t base,uint64_t entity){
+    uint32_t count=0;uint64_t data=0;
+    if(!s.read(entity+EntityComponents,&count,4)||!s.read(entity+EntityComponents+8,&data,8)||count>MaxComponents||(count&&!data))return "its component array (+0x90) is unreadable or over "+std::to_string(MaxComponents);
+    for(uint32_t i=0;i<count;++i){uint64_t c=0;uint32_t n=0;
+        const bool ok=s.read(data+8*uint64_t(i),&c,8)&&c&&rvaOf(s,base,c)&&rvaOf(s,base,c)<0x10000000&&s.read(c+RefCount,&n,4)&&n;
+        if(!ok)return "its component resource "+std::to_string(i)+" of "+std::to_string(count)+" is null or not a counted object (cleared by an unload)";}
+    return {};
+}
+// One line about an entity resource: vtable, references, components.
+std::string entityText(const discovery::Sampler& s,uint64_t base,uint64_t entity){
+    if(!entity)return "0x0";
+    const auto bad=entityComponentsBad(s,base,entity);
+    return hex(entity)+" vtable "+hex(rvaOf(s,base,entity))+" references "+field<uint32_t>(s,entity+RefCount)+" components "+field<uint32_t>(s,entity+EntityComponents)+(bad.empty()?std::string(" (sound)"):" ("+bad+")")+" model (+0x58) "+pointerField(s,entity+EntityModel);
+}
+// Why the object a stream loaded cannot stand in for the held entity resource; empty when it can: a counted object
+// of the held one's class with its ObjectUUID and sound components.
+std::string streamedBad(const discovery::Sampler& s,uint64_t base,uint64_t loaded,uint64_t held){
+    std::array<uint8_t,16> a{},b{};
+    if(!rvaOf(s,base,loaded)||rvaOf(s,base,loaded)>=0x10000000||!refs(s,loaded))return "it is not a counted engine object";
+#ifndef MUTANT_WARRIOR_WEAPON_STREAM_CLASS
+    if(rvaOf(s,base,loaded)!=rvaOf(s,base,held))return "its class (vtable "+hex(rvaOf(s,base,loaded))+") is not the held entity resource's ("+hex(rvaOf(s,base,held))+")";
+    if(!s.read(loaded+8,a.data(),16)||!s.read(held+8,b.data(),16)||a!=b)return "its ObjectUUID is not the held entity resource's";
+#else
+    (void)a;(void)b;(void)held;
+#endif
+    return entityComponentsBad(s,base,loaded);
+}
+}
 uint64_t streamLoaded(const discovery::Sampler& s,uint64_t ref){
     uint64_t h=0,entry=0,flags=0,object=0;
     if(!ref||!s.read(ref,&h,8)||!h||!s.read(h,&entry,8)||!entry||!s.read(h+8,&flags,8)||!((flags>>52)&0x80)||!s.read(entry+0x20,&object,8))return 0;
@@ -1679,13 +1711,13 @@ uint64_t streamLoaded(const discovery::Sampler& s,uint64_t ref){
 }
 std::string weaponEntityBad(const discovery::Sampler& s,uint64_t base,const WeaponTables& t,const KeptWarrior* kept,uint8_t id){
     if(!id)return {};   // the equip does nothing for a slot whose id is 0 (0x2bac8f1)
-    const uint64_t parameter=weaponFind(t.weapons,id);uint64_t entity=0,model=0;uint32_t count=0;
+    const uint64_t parameter=weaponFind(t.weapons,id);uint64_t entity=0;uint32_t count=0;
     if(!parameter)return "names no weapon parameter";
     if(!s.read(parameter+ParameterEntity,&entity,8))return "its entity resource (+0x80) is unreadable";
     if(!entity)return "its entity resource (+0x80) is null: no weapon entity would be made and the MULE weapon component reads it untested (0x2af28f2)";
     const uint64_t vt=rvaOf(s,base,entity);
     if(!vt||vt>=0x10000000||!s.read(entity+RefCount,&count,4)||!count)return "its entity resource "+hex(entity)+" is not a counted engine object";
-    if(!s.read(entity+EntityModel,&model,8)||!model)return "its entity resource "+hex(entity)+" has no model (+0x58): its references were cleared by an unload";
+    if(const auto bad=entityComponentsBad(s,base,entity);!bad.empty())return "its entity resource "+hex(entity)+": "+bad;
     // A parameter the restore registered: its file is not loaded, so only the object the mod's stream loaded is
     // known to the streaming manager (0x291b0b0 reads the new entity's resolved resource untested).
     if(kept)for(const auto& w:kept->weapons)if(!w.projectile&&w.object==parameter&&w.registered){
@@ -2087,12 +2119,10 @@ std::string weaponsRestore(const discovery::Sampler& s,uint64_t base,KeptWarrior
             if(!ref){wait("no stream could be opened for its entity resource "+hex(slot->object));continue;}
             k.weaponStreams.push_back({ref,w.object,slot->object,0});stream=k.weaponStreams.end()-1;
             say(weaponKind(w)+": entity resource "+hex(slot->object)+" requested again through a stream of its own (linked to the held object, level 7)");}
-        const uint64_t loaded=streamLoaded(s,stream->ref);uint64_t now=0,model=0;
+        const uint64_t loaded=streamLoaded(s,stream->ref);uint64_t now=0;
 #ifndef MUTANT_WARRIOR_WEAPON_STREAM_LOADED
         if(!loaded){wait("its entity resource has not streamed yet (the kept readout shows `stream loaded`; then restore again)");continue;}
-        if(!imageObject(s,base,loaded)||!refs(s,loaded)||!s.read(loaded+EntityModel,&model,8)||!model){wait("the streamed entity resource "+hex(loaded)+" is not a counted object with a model");continue;}
-#else
-        (void)model;
+        if(const auto bad=streamedBad(s,base,loaded,stream->held);!bad.empty()){wait("the streamed object "+entityText(s,base,loaded)+" cannot be used: "+bad);continue;}
 #endif
         if(!s.read(slot->at,&now,8)||(now&&now!=loaded)){wait("its entity resource reference names "+hex(now)+": left alone");continue;}
         if(!now){
@@ -2104,7 +2134,7 @@ std::string weaponsRestore(const discovery::Sampler& s,uint64_t base,KeptWarrior
                 else if(refs(s,loaded)==before+1&&api.release)api.release(loaded);
                 wait("the streamed entity resource could not be set");continue;}
             stream->set=loaded;
-            say(weaponKind(w)+": entity resource (+0x80) set to the streamed "+hex(loaded)+(loaded==stream->held?" (the held object)":" (a new object)")+", model "+pointerField(s,loaded+EntityModel));}
+            say(weaponKind(w)+": entity resource (+0x80) set to the streamed "+hex(loaded)+(loaded==stream->held?" (the held object)":" (a new object)")+": "+entityText(s,base,loaded));}
         ++it;}
     const std::string pending=waiting?"waiting for the weapon entity resource stream(s)":"";
     if(add.empty())return pending;
@@ -2193,6 +2223,10 @@ void weaponsReport(const discovery::Sampler& s,uint64_t base,const KeptWarrior& 
         if(e.first&&weaponIncomplete(s,t,uint8_t(e.first)).empty()&&(!entity||weaponEntityBad(s,base,t,&k,uint8_t(e.first)).empty()))usable+=(usable.empty()?"":" ")+hex(e.first);}
     say("weapon table: "+std::to_string(t.weapons.size())+" weapon parameters ["+all+"]; "+std::to_string(t.magazines.size())+" magazine, "+std::to_string(t.projectiles.size())+" projectile, "+std::to_string(t.parts.size())+" parts, "+std::to_string(t.attacks.size())+" attack parameters");
     say(std::string("weapon ids with a complete parameter")+(entity?" and a loaded entity resource":"")+" here (usable as weapon=0xNN): ["+usable+"]");
+    // Every entry of the table: what a weapon entity would be made from, and the verdict of warriorat's check.
+    if(entity)for(const auto& e:t.weapons){if(!e.first)continue;
+        const auto incomplete=weaponIncomplete(s,t,uint8_t(e.first)),bad=incomplete.empty()?weaponEntityBad(s,base,t,&k,uint8_t(e.first)):incomplete;
+        say("weapon entry "+weaponText(e.first)+" "+hex(e.second)+": entity resource (+0x80) "+entityText(s,base,get<uint64_t>(s,e.second+ParameterEntity))+"; "+(bad.empty()?std::string("usable"):"NOT usable: "+bad));}
     for(const auto id:ids)if(std::none_of(k.weapons.begin(),k.weapons.end(),[&](const KeptWeapon& w){return !w.projectile&&w.id==id;})){
         const auto bad=weaponIncomplete(s,t,id);
         say("weapon id "+weaponText(id)+": no parameter held; in the table: "+(weaponFind(t.weapons,id)?(bad.empty()?std::string("yes, complete"):"yes, INCOMPLETE: "+bad):std::string("MISSING")));}
@@ -2208,9 +2242,11 @@ void weaponsReport(const discovery::Sampler& s,uint64_t base,const KeptWarrior& 
                 const uint64_t e=get<uint64_t>(s,w.object+ParameterEntity);std::string o=hex(e);
                 const auto stream=std::find_if(k.weaponStreams.begin(),k.weaponStreams.end(),[&](const WeaponStream& x){return x.parameter==w.object;});
                 const auto held=std::find_if(k.weaponSlots.begin(),k.weaponSlots.end(),[&](const WarriorSlot& l){return l.entity&&l.at==w.object+ParameterEntity;});
-                if(e)o+=std::string(stream!=k.weaponStreams.end()&&stream->set==e?" (the streamed object)":held!=k.weaponSlots.end()&&held->object==e?" (the held object)":" (the game's)")+", model (+0x58) "+pointerField(s,e+EntityModel);
-                else if(held!=k.weaponSlots.end())o+=" (held: "+hex(held->object)+")";
-                if(stream!=k.weaponStreams.end()){const uint64_t l=streamLoaded(s,stream->ref);o+=l?", stream loaded "+hex(l)+(l==stream->held?" (the held object)":" (a new object)"):std::string(", stream requested, not loaded");}
+                if(e)o+=std::string(stream!=k.weaponStreams.end()&&stream->set==e?" (the streamed object)":held!=k.weaponSlots.end()&&held->object==e?" (the held object)":" (the game's)")+": "+entityText(s,base,e);
+                else if(held!=k.weaponSlots.end())o+=" (held: "+entityText(s,base,held->object)+")";
+                if(stream!=k.weaponStreams.end()){const uint64_t l=streamLoaded(s,stream->ref);
+                    if(l){const auto bad=streamedBad(s,base,l,stream->held);o+=", stream loaded "+hex(l)+(l==stream->held?" (the held object)":" (a new object)")+": "+entityText(s,base,l)+(bad.empty()?std::string(", usable"):", NOT usable: "+bad);}
+                    else o+=", stream requested, not loaded";}
                 else o+=", no stream";
                 if(entity&&w.id){const auto bad=weaponEntityBad(s,base,t,&k,uint8_t(w.id));o+=bad.empty()?std::string("; weapon entity can be made"):bad=="names no weapon parameter"?std::string():"; NO weapon entity: "+bad;}
                 return o;}())

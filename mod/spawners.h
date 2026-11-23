@@ -609,6 +609,8 @@ struct KeptWeapon { uint64_t object=0; uint16_t id=0; bool projectile=false,regi
 // (the 16-byte handle it names made with the game's allocator), linked to the held entity resource (vt[+0x18],
 // mode 0) and requested as a unit's start requests its body (vt[+0x38], level 7); set: the loaded object written
 // into the parameter's +0x80 with a reference.
+// A weapon entity resource has no model of its own (live 2026-11-24: +0x58 null on the soldiers' rifle in the replay);
+// the checks look at its class, ObjectUUID and component resources, and print the model only.
 constexpr uint64_t StreamRequest=0x1ddf0f0,StreamRefDestroy=0x1dda190,StreamHandleAlloc=0x1a0d9d0,EntityModel=0x58;
 struct WeaponStream { uint64_t ref=0,parameter=0,held=0,set=0; };
 // How a restore treats the entity resources of a parameter it registers: None leaves them null (Higgs: his weapon
