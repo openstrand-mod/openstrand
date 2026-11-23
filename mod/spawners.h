@@ -123,7 +123,7 @@
 // cleanup -> mulerelease. As built (jobaction.h): a catcher boss trap -> catcherat only (the refusal is the trap's
 // message), cleanup catcherat_end 101; mule_trap -> mulereinforce N X Y Z, cleanup mulerelease 0. Not wired into the jobs
 // yet: boss_trap anywhere (any catcher type kept, whale and titan from their replay arenas) -> catcherfar X Y Z T, cleanup
-// catcherat_end 101 then catcherfar_drop. Higgs and Cliff have no open-world spawner.
+// catcherat_end 101 then catcherfar_drop. Higgs has lab-only creation commands; Cliff has no open-world spawner.
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -156,6 +156,9 @@ constexpr const char* MissionCheck="missioncheck";      // why the game would re
 // Human experiments use a separate ownership ledger; they never start group sharing.
 constexpr const char* HumanInv="humaninv",*WarriorAt="warriorat",*WarriorRelease="warriorrelease";
 constexpr const char* WarriorKeep="warriorkeep",*WarriorKept="warriorkept",*WarriorDrop="warriordrop",*WarriorRestore="warriorrestore",*WarriorBody="warriorbody";
+constexpr const char* HiggsInv="higgsinv",*HiggsKeep="higgskeep",*HiggsKept="higgskept",*HiggsRestore="higgsrestore",*HiggsDrop="higgsdrop",*HiggsAt="higgsat",*HiggsRelease="higgsrelease";
+constexpr uint64_t HiggsActorVtable=0x3e2b738,HiggsConfigType=0x4cac550,HiggsConfigVtable=0x3e2ba00;
+constexpr uint64_t HiggsInsert=0x2dcff20,HiggsInit=0x2fc2610,HiggsPhase=0x2fe3320,GameRealloc=0x19d5770;
 constexpr uint64_t MuleResourceType=0x4c0dc60,HiggsResourceType=0x4cac490,CliffResourceType=0x4cae690;
 constexpr uint64_t WarriorActorVtable=0x3db7078,HiggsUnitVtable=0x3e2b878,CliffUnitVtable=0x3e2a8b0;
 constexpr const char* MissionStart="missionstart";      // start a Boss Battle replay mission where the porter is (lab)
@@ -195,7 +198,7 @@ constexpr uint64_t KeepClearMs=60000;      // how long after such an end new cle
 const char* typeName(int type);    // 0 octopus, 1 quad, 2 whale, 3 titan, 4 ghost, 8 any
 
 // ---- Commands ----
-enum class Verb:uint8_t {CatcherAt,CatcherAtMove,CatcherAtEnd,MuleReinforce,MuleRelease,CatcherKeep,CatcherKept,CatcherFar,CatcherFarDrop,SceneFact,MissionCheck,MissionStart,CatcherKeepNear,ArenaKeep,ArenaDrop,ArenaRestore,HumanInv,WarriorAt,WarriorRelease,WarriorKeep,WarriorKept,WarriorDrop,WarriorRestore,WarriorBody};
+enum class Verb:uint8_t {CatcherAt,CatcherAtMove,CatcherAtEnd,MuleReinforce,MuleRelease,CatcherKeep,CatcherKept,CatcherFar,CatcherFarDrop,SceneFact,MissionCheck,MissionStart,CatcherKeepNear,ArenaKeep,ArenaDrop,ArenaRestore,HumanInv,WarriorAt,WarriorRelease,WarriorKeep,WarriorKept,WarriorDrop,WarriorRestore,WarriorBody,HiggsInv,HiggsKeep,HiggsKept,HiggsRestore,HiggsDrop,HiggsAt,HiggsRelease};
 struct Command {
     Verb verb=Verb::CatcherAt;
     Vec3 at{};bool hasAt=false;   // catcherat*, mulereinforce with X Y Z
@@ -554,6 +557,29 @@ void warriorKeptRead(const discovery::Sampler&,uint64_t base,const WarriorState&
 void warriorRestore(const discovery::Sampler&,uint64_t base,WarriorState&,const WarriorApi&,const Log&);
 void warriorDrop(const discovery::Sampler&,uint64_t base,WarriorState&,const WarriorApi&,const Log&);
 void warriorBody(const discovery::Sampler&,uint64_t base,const MuleApi&,const WarriorApi&,WarriorState&,const Log&);
+
+// ---- Higgs: bounded lab experiment; no jobs or group encounter ----
+// All guards are supplied at the command boundary as well as checked by the functions that mutate memory.
+struct HiggsContext { Gate gate; bool settledWorld=false,replayPending=true; int replay=-1; bool missionKnown=false,mission20615=false; };
+struct HiggsArray { uint64_t owner=0,offset=0,data=0;uint32_t count=0,stride=8;bool pointers=true,set=false;
+    std::vector<uint8_t> bytes; };
+struct KeptHiggs { KeptWarrior refs;uint64_t config=0,locator=0;std::array<float,3> lives{};
+    uint32_t stamina=0;std::vector<HiggsArray> arrays; };
+struct HiggsState { std::optional<KeptHiggs> kept;std::optional<WarriorOwned> owned;uint64_t porter=0,manager=0;
+    // References survive loads, actor identities do not. A listed receipt is checked against the current manager.
+    bool world(uint64_t porter,uint64_t manager,bool loaded); };
+struct HiggsApi { WarriorApi resources;std::function<uint64_t(uint32_t)> find;
+    std::function<bool(uint32_t)> release;
+    std::function<bool(uint64_t,const Vec3&,uint32_t&)> insert; // null-locator setup, valid out ID
+    std::function<uint64_t(size_t)> allocate;std::function<void(uint64_t)> free;
+};
+bool higgsCommand(Verb);
+std::string higgsGate(const HiggsContext&,Verb);
+void higgsInventory(const discovery::Sampler&,uint64_t,const MuleApi&,const MissionApi&,const Log&);
+void higgsRun(const discovery::Sampler&,uint64_t,const Command&,const HiggsContext&,HiggsState&,const HiggsApi&,const Log&);
+// Public for fake-memory pin tests; every Higgs native adapter calls it before returning a callable native.
+bool higgsPins(const discovery::Sampler&,uint64_t);
+HiggsApi nativeHiggs(discovery::Sampler&);
 
 // ---- Natives (Windows; they throw when the game's code differs from the pinned image, and elsewhere) ----
 CatcherApi nativeCatcher(discovery::Sampler&);

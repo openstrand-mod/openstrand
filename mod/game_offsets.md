@@ -10687,3 +10687,143 @@ object).
 - A restored unit across a load, a Game Over or a private-room entry: nothing unloads a unit the mod listed, and a
   live warrior's entity would go with the world while its actor stays. Release and drop before any of them.
 - Whether a second Cliff replay reuses the kept resource object or loads a second one with the same UUID.
+
+
+## Higgs lab creation in the open world
+
+Engineering reference for contributors testing step 4 of
+[Higgs and Cliff in the open world](../research/human-bosses-open-world.md). **In development, 2026-11-24.**
+The commands below have game-free tests; their native calls, retention across replay unload and combat have not
+been verified live. They are available only through the stamped lab command interface, including F7's Enemies
+category. They do not enable Higgs job traps or group encounter sharing. No game files or assets are included.
+
+### Binary contract and implementation choice
+
+Target: Steam Director's Cut build 13300582, preferred base `0x140000000`, executable SHA-256
+`9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`. Addresses below are RVAs.
+Fresh static inspection confirmed these paths in the hash-matching executable:
+
+- Unit `0x3e2b878`, actor `0x3e2b738`, unit-resource descriptor `0x4cac490`, config descriptor `0x4cac550`,
+  config vtable `0x3e2ba00`. The unit has one actor, of kind 20. Lookup is `0x22fa980`, independently of the
+  unit's position in the manager array; creation is virtual `+0x28 = 0x2dcff20`, with a real out-ID pointer.
+- The base setup is `0x58` bytes: position (three doubles) `+8`, rotation (nine floats) `+0x20`, locator `+0x48`.
+  `0x22f7ba0` stores the locator at actor `+0x18`. `0x2dc9210` then calls unit virtual `+0x130 = 0x2dc9f40`;
+  that function reads unit `+0x220/+0x230`, and can call actor `+0x48/+0x50`. These slots and their prologues
+  are pinned, together with insertion, initialization, lookup, cleanup, allocation and update entry points.
+- Higgs initialization `0x2fc2610` accepts a null locator. It creates a counted default config through
+  `0x19f12f0` at `0x2fc28d2..0x2fc29a3`, then writes the pointer at actor `+0x180`. The supplied-locator path
+  copies candidates and stage marks, copies phase lives, and queries player data (`0x2b7e290/0x2b7e470`).
+  A held locator can belong to an unloaded scene, so the lab creator uses the null-locator path. The old
+  locator is inventoried, never passed to a new actor or released by this command.
+- Before returning to the game, the creator attaches the held arena config at actor `+0x180` with its own
+  counted reference, and releases the temporary default config. It copies held config lives `+0x40/+0x44/+0x48`
+  to actor `+0x160/+0x164/+0x168`. Full stamina `+0x16c` is an integer: the supplied-config initializer uses
+  `vcvttss2si` at `0x2fc28b5`; the keeper snapshots it from the real replay actor.
+- `0x2fe3320` writes phase `+0x154`, clears `+0x172`, and copies the selected full life to `+0x158`; phase 0
+  also copies full stamina `+0x16c` to `+0x15c`. The creator reproduces those scalar writes for phases 0/1,
+  sets pending phase `+0x188` to sentinel 3, and never changes global initial phase `0x7bff310`.
+- Update `0x2ff0010` applies the global only for phase 3 and may apply a pending phase through the game-state
+  object at `0x7bf6e88`. Unit update `0x2ff01a0` dereferences loaded specific data's entity-resource `+0x38`
+  without a null test. `higgsat` checks this chain and the entity's required dependencies before insertion.
+  Actor cleanup `0x2fc90d0` releases and nulls `+0x180`. Actor arrays remain pool-owned until reinitialization
+  or destruction; `higgsrelease` does not free storage still owned by the pool.
+
+**Implemented, based on that contract:** both actor arrays (`+0x130/+0x138` candidates and `+0x140/+0x148` marks)
+receive eight positions on a 12 m ring around X/Y, all at the requested Z. Their storage comes from pinned engine
+reallocation `0x19d5770(nullptr, bytes)` and is handed to the actor; old storage is freed through `0x19d5870`.
+No stack locator or C++ vector address escapes. The original config's authored node coordinates are unchanged.
+It is inferred that the copied actor arrays are sufficient arena-position inputs for the selected segment;
+serialized AI/mission graphs have not been proven independent of their original scene.
+
+### Retention and refusal rules
+
+| Command | Behavior | Refusal |
+|---|---|---|
+| `higgsinv` | Read-only `humaninv` plus config lives, arrays, locator config and candidate positions | Lab/thread/loaded-world gates; unknown fields stay unknown |
+| `higgskeep` | Hold the replay's resource/config/body roots and record reference slots and arrays | Requires replay fact 12 = 1 and mission 20615 busy, one exact native live Higgs |
+| `higgskept` | Log identity, each count/slot, stream/body and ownership | Read-only; also available when native pins differ |
+| `higgsrestore` | Restore slots/arrays, relink the body stream, list the exact resource with `0x22facd0` | Settled world only, replay idle/unarmed, mission 20615 known idle, no duplicate UUID |
+| `higgsat X Y Z [phase]` | Create one actor with rebased copied arrays and held lives; phase defaults to 0 | Only phase 0/1, free exact pool, intact holds, fresh loaded body/entity |
+| `higgsrelease` | Release only the recorded actor through `0x22fbd10` | Stale identity or unconfirmed lookup/live/body cleanup keeps ownership |
+| `higgsdrop` | Unlist the restored idle unit, undo restored references/arrays, return holds | Any live actor using that resource, owned actor, changed data or failed unlist |
+
+The held set contains the unit resource, arena config, loaded `GameActorSpecificData`, its entity and optional
+second resource, entity activation/model/faction/aim/impact/updater references and component resources. Config
+candidate, mark and fact objects are held as counted objects; its tar-rate and tar-attack arrays are saved as
+scalar data. Counts are bounded to 96 per array. Shared objects take one hold, while each restored reference
+slot/array element takes its own increment. A missing, uncounted or unreadable required object refuses the keep;
+partial holds are returned. The mission-owned actor is never released to obtain pool room.
+
+An unload can null reference slots or free an array's storage. A slot naming another object refuses restoration.
+Unchanged array storage may have cleared elements restored with counted references. A fully cleared array gets
+new engine storage populated from its snapshot, with one reference per pointer element. Changed nonempty storage
+refuses; the code never writes through the old freed address. Scalar array changes and phase-life changes refuse.
+The body stream handle must still exist; if its link is gone, streaming-manager virtual `+0x18` links the held body
+again in mode 0. Listing the resource then requests streaming. Relinking does not itself prove a body loaded.
+
+**Deliberate conservative gate:** deeper model/component dependencies are not recursively retained. An old held
+body can be counted while those dependencies were cleared by the unload. `higgsat` therefore requires both a new
+streamed body-data object and a new entity-resource object, as well as readable required dependencies. It refuses
+creation from the retained old body, even after its first-level slots were restored. The stream may reuse that
+object indefinitely; in that case creation remains refused pending further lifetime research.
+
+A load forgets actor ownership, including when manager addresses are reused, while references stay held. A restored
+listing belongs to its actor manager and is checked before removal. Room exit/load commands refuse with a restored
+Higgs unit or owned Higgs present. Creation records the known free slot before the native call; exceptions and bad
+output/setup trigger immediate cleanup, with mandatory config-root repair before releasing a partially made actor.
+Failed release retains ownership and reports refusal. Reference writes and increments are read back.
+
+### Phases and remaining crash risks
+
+**Plausible, not verified:** initial phase 0 or 1, selected per actor, for a bounded combat segment. The inspected
+setter uses scalar life/stamina writes for these values. The phase-to-weapon/combat-style mapping is unknown;
+phase 0 must not be described as the gun phase on numbering alone.
+
+**Gated:** initial phase 2, phase -1/3, explicit phase changes, cutscene/sequence transitions, scripted mission
+commands and final completion. Phase 2 normally floors damage at 1 until a scripted finish. A successful phase
+0/1 spawn does not authorize crossing a boundary: release before life reaches zero or a phase/pending-phase change.
+The command does not prevent the game's own AI from asking for a transition.
+
+Residual risks are native allocation failure, asynchronous body/component realization, deeper streamed asset
+references, local navigation, weapon/tar effects, graph accesses to arena facts or stage sequences, and cleanup
+callbacks that may still assume mission state. Prologue pins establish code identity, not these runtime contracts.
+A release refusal after partial creation is a stop condition: do not keep driving the actor or drop its resources.
+Retained objects are not transferable across a process exit or hot reload; keep and restore must use one process.
+
+### Required live probe sequence (not run)
+
+Use one disposable copy, isolated saves and enforced network policy. Append the process's current stamp to every
+command-file line. Read the assertions below from process state as well as the log; logs alone are not proof.
+Drive all menu input through `pad.script`.
+
+1. In the settled private room open **4 Examine Figures**, then send `bosses.replay_here 34` to `puppet.debug`
+   (packed code 290). Wait for replay 34/mission 20615 and controllable gameplay. Send `higgsinv` to
+   `puppet.cargo`: require `HUMANINV` kind 20, native lookup matching the pool, live 1, and `HIGGSINV` config type
+   `0x4cac550` with readable positive P1/P2/P3 lives. Record phase, locator, resource UUID, config address, body and arrays.
+2. Send `higgskeep`, then `higgskept`. Require `SPAWN higgskeep: ready: N objects held, M reference slots, A arrays;
+   mission actor untouched`, `SPAWN higgskept: intact`, each held object with a positive reference count and body
+   stream `loaded`. A refusal means no authorization to rely on the held data after unload. Do not release the
+   replay's mission actor or clear its live byte.
+3. Leave the replay through a game save load (including title then Load Game, staying in the same process).
+   In settled ordinary terrain send `higgskept` and `higgsinv`. Require mission 20615 idle, replay fact 12 = 0,
+   old actor ownership absent and held identities/counts intact. Null recorded slots and an unloaded stream are
+   expected candidates for restoration, not evidence that restored combat will work.
+4. Send `higgsrestore`. Require a `... restored` line per cleared slot; for freed arrays require
+   `SPAWN higgsrestore: array 0xOFFSET rebuilt in engine storage, count N`; then
+   `SPAWN higgsrestore: unit 0x... pool 1 live 0 body stream ...; higgskept until loaded`.
+   Poll `higgskept`/`higgsinv` until body stream is `loaded` with body and entity addresses different from those
+   retained in step 2. Stop if identities differ unexpectedly, a duplicate UUID is reported or the old body persists.
+5. At a measured walkable point near the porter send `higgsat X Y Z 0`. Require
+   `SPAWN higgsat: created id 0x... actor 0x... phase 0 life ... ring 8 radius 12 Z ...`.
+   Confirm the exact unit/actor/native lookup, config pointer, life/full lives, pending byte 3, both copied arrays
+   (count 8, radius 12, caller Z), realized body/components and local positions. Record ordinary hit damage to
+   `+0x158`, autonomous movement/target/attack for 60 s and every teleport destination. Release before a boundary.
+6. Send `higgsrelease`: require `SPAWN higgsrelease: native lookup gone, live 0, body null (or no owned actor)` and
+   independently confirm those fields. Repeat `higgsat X Y Z 1` and release as a separate segment only after the
+   creation/cleanup control passes. Phase 2 must refuse before insertion. Never test a transition implicitly.
+7. Send `higgsdrop`: require `SPAWN higgsdrop: unit removed, restored references/arrays undone, holds returned`;
+   `higgskept` must say `nothing kept`. Confirm no restored unit or actor remains, pool reuse succeeded before
+   drop, no fault record, and continued ordinary gameplay. Compare the required save hashes.
+
+Game-free coverage lives in `mod/higgs_test.cpp` (`make -C mod -j3 higgs-test`), with a mutant for each protection
+family, including pin tampering, load identity, fresh streams, array storage, references, ownership and cleanup.

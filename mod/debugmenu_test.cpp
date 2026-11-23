@@ -138,6 +138,13 @@ void panelChecks(){
         p.run("bosses.catcheratoffclean",{},53);c=take();CHECK(c&&c->mode==104);
         p.run("bosses.catcheratread",{},55);c=take();CHECK(c&&c->verb==spawners::Verb::CatcherAtEnd&&c->mode==0);
         p.run("enemies.humaninv",{},56);c=take();CHECK(c&&c->verb==spawners::Verb::HumanInv);
+        p.run("enemies.higgsinv",{},70);c=take();CHECK(c&&c->verb==spawners::Verb::HiggsInv);
+        p.run("enemies.higgskeep",{},71);c=take();CHECK(c&&c->verb==spawners::Verb::HiggsKeep);
+        p.run("enemies.higgskept",{},72);c=take();CHECK(c&&c->verb==spawners::Verb::HiggsKept);
+        p.run("enemies.higgsrestore",{},73);c=take();CHECK(c&&c->verb==spawners::Verb::HiggsRestore);
+        p.run("enemies.higgsat",{10,20,30,1},74);c=take();CHECK(c&&c->verb==spawners::Verb::HiggsAt&&c->mode==1&&c->at[2]==30);
+        p.run("enemies.higgsrelease",{},75);c=take();CHECK(c&&c->verb==spawners::Verb::HiggsRelease);
+        p.run("enemies.higgsdrop",{},76);c=take();CHECK(c&&c->verb==spawners::Verb::HiggsDrop);
         p.run("enemies.warriorat",{1,100,200,300},57);c=take();CHECK(c&&c->verb==spawners::Verb::WarriorAt&&c->count==1&&c->at[0]==100);
         p.run("enemies.warriorrelease",{},58);c=take();CHECK(c&&c->verb==spawners::Verb::WarriorRelease);
         p.run("enemies.warriorkeep",{},59);c=take();CHECK(c&&c->verb==spawners::Verb::WarriorKeep&&!c->address);

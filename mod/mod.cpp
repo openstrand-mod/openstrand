@@ -364,6 +364,7 @@ struct Runtime final:ds::Transport {
     // catcherkeep / catcherfar: the territories kept alive (one engine reference each) and the one a far fight borrows.
     mod::spawners::FarState farState;
     mod::spawners::WarriorState warriorMade;
+    mod::spawners::HiggsState higgsMade;
     // For the keep-clear window: `loaded` is false in a load or a Game Over (the game's flags; unread: any gate), written
     // only in the world (a cutscene or another game event waits).
     mod::spawners::KeepClear::Look spawnLook(){
@@ -396,6 +397,15 @@ struct Runtime final:ds::Transport {
             uint64_t manager=0;
             if(sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8)&&manager&&manager!=warriorMade.kept->manager){
                 warriorMade.kept->listed=false;note("SPAWN the restored warrior unit's actor manager is gone (another world): the unit is forgotten, the references stay until warriordrop\n");}}
+        if(higgsMade.owned){
+            const auto u=mod::ui::read(*sampler,sampler->base,cache.available);uint64_t manager=0;
+            sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
+            if((!cache.available||u.flagsKnown)&&higgsMade.world(anchorNow().entity,manager,
+                cache.available&&u.flagsKnown&&!(u.flags&(mod::ui::LoadingMask|mod::ui::bit(13)))))
+                note("SPAWN Higgs ownership forgotten at load/world change; references retained\n");}
+        if(higgsMade.kept&&higgsMade.kept->refs.listed){
+            uint64_t manager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
+            if(manager&&manager!=higgsMade.kept->refs.manager)higgsMade.kept->refs.listed=false;}
         using S=mod::spawners::KeepClear::Step;
         auto& keep=spawnMade.keep;if(!keep.on())return;
         const auto step=keep.step(spawnLook(),now);
@@ -414,11 +424,30 @@ struct Runtime final:ds::Transport {
         g.loaded=cache.available&&!cache.gated;
         using V=mod::spawners::Verb;
         const bool warriorKeeping=c.verb==V::WarriorKeep||c.verb==V::WarriorKept||c.verb==V::WarriorDrop||c.verb==V::WarriorRestore||c.verb==V::WarriorBody;
-        if(c.verb==V::HumanInv||c.verb==V::WarriorAt||c.verb==V::WarriorRelease||warriorKeeping){
+        if(c.verb==V::HumanInv||c.verb==V::WarriorAt||c.verb==V::WarriorRelease||warriorKeeping||mod::spawners::higgsCommand(c.verb)){
             const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
             g.loaded=cache.available&&u.flagsKnown&&!(u.flags&(mod::ui::LoadingMask|mod::ui::bit(13)));}
         const char* verb=c.verb==V::CatcherAt||c.verb==V::CatcherAtMove?"catcherat":c.verb==V::MuleReinforce?"mulereinforce":nullptr;
         auto news=[&](const std::string& refused){if(verb&&spawnNews.size()<16)spawnNews.push_back({verb,refused});};   // for a job's trap (tickJobs)
+        if(mod::spawners::higgsCommand(c.verb)){
+            if(auto why=mod::spawners::gate(g,c);!why.empty()){log("SPAWN Higgs refused: "+why+"\n");return;}
+            try{
+                if(c.verb==V::HiggsInv){auto m=mod::spawners::nativeMules(*sampler);auto missions=mod::spawners::nativeMissions(*sampler);
+                    mod::spawners::higgsInventory(*sampler,sampler->base,m,missions,log);return;}
+                mod::spawners::HiggsContext h;h.gate=g;
+                const auto context=roomExitContext(gameContext);h.replay=context.replay;h.replayPending=context.replayPending;
+                h.settledWorld=mod::roomexit::restoreGate(context).empty();
+                if(c.verb==V::HiggsKeep||c.verb==V::HiggsRestore||c.verb==V::HiggsAt){
+                    const auto missions=mod::spawners::nativeMissions(*sampler);
+                    h.missionKnown=missions.lookup&&missions.lookup(20615)!=0;
+                    h.mission20615=missions.busy&&missions.busy(20615);}
+                uint64_t manager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
+                higgsMade.world(anchor.entity,manager,g.loaded);
+                // Kept is read-only and remains available even if a native prologue is damaged.
+                auto api=c.verb==V::HiggsKept?mod::spawners::HiggsApi{}:mod::spawners::nativeHiggs(*sampler);
+                mod::spawners::higgsRun(*sampler,sampler->base,c,h,higgsMade,api,log);
+            }catch(const std::exception& e){log(std::string("SPAWN Higgs unavailable: ")+e.what()+"\n");}
+            return;}
         if(c.verb==V::HumanInv){
             if(auto why=mod::spawners::gate(g,c);!why.empty()){log("SPAWN humaninv refused: "+why+"\n");return;}
             try{auto api=mod::spawners::nativeMules(*sampler);auto missions=mod::spawners::nativeMissions(*sampler);
@@ -6215,7 +6244,8 @@ struct Runtime final:ds::Transport {
     mod::roomexit::Context roomExitContext(bool gameContext){
         mod::roomexit::Context c;c.enabled=config.puppetProbe&&!cargoCommand.empty();c.thread=gameContext;
         c.riding=cache.local.vehicle!=0;c.replayPending=debugActions.waiting();
-        c.arenaListed=farState.borrowed.active||!farState.restored.empty()||(warriorMade.kept&&warriorMade.kept->listed);c.world=inWorldNow();
+        c.arenaListed=farState.borrowed.active||!farState.restored.empty()||(warriorMade.kept&&warriorMade.kept->listed)
+            ||higgsMade.owned.has_value()||(higgsMade.kept&&higgsMade.kept->refs.listed);c.world=inWorldNow();
         c.ui=mod::ui::read(*sampler,sampler->base,cache.available);
         c.replay=gameContext?replayFact():-1;
         return c;
