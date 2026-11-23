@@ -31,6 +31,17 @@ constexpr uint64_t LoadingMask=bit(22)|bit(29)|bit(12)|bit(31+10);            //
 constexpr uint64_t PausedMask=bit(2)|bit(28);                                 // PauseMenu SystemPause
 constexpr uint64_t MenuMask=bit(0)|bit(1)|bit(4)|bit(5)|bit(7)|bit(11)|bit(31+15);   // terminals, cargo, cuff links, wheel, result, signboard
 constexpr uint64_t CutsceneMask=bit(6)|bit(18)|bit(19)|bit(20)|bit(31+21)|bit(31+22);
+// The private room is settled for the game's exit request (0x3411950 with 0x303767f9): in the room, and no load, setup,
+// pause, cutscene, Game Over or direct entry still running (live bd4: the exit asked while the room's load waited on its
+// loading screen was followed by a fault in an entity update and a hung main thread).
+inline bool privateRoomSettled(bool flagsKnown,uint64_t flags){
+    if(!flagsKnown||!(flags&bit(3)))return false;
+#ifdef MUTANT_UI_ROOM_EXIT
+    return true;
+#else
+    return !(flags&(LoadingMask|PausedMask|CutsceneMask|bit(26)|bit(30)|bit(13)));   // + Setup, DirectIntoPrivateRoom, GameOver
+#endif
+}
 inline const char* flagName(unsigned n){
     static const char* const names[59]={"TerminalOperation","TerminalOperationSimple","PauseMenu","PrivateRoom","BaggageSelect","HandcuffDevice",
         "Cutscene","WeaponSelector","Subspace","KnotSpace","StrideAreaEvent","Result","FastTravel","GameOver","Faint","BossBattle","AfterBeatBoss",

@@ -9150,3 +9150,169 @@ lifetimes and leaves the removal to `0x2b2a0f0`.
 `0x1a8bc70`), `0x1a8fab0(*(image+0x578c120), &query, &array, 1)` fills an `Array<ptr>` (`{i32 count, i32 capacity,
 data}`), freed with `0x19d5870`. The request matches its first argument's `+8/+0x10` (ObjectUUID) against them, so the
 path object itself is a valid first argument. A path's nodes: count `+0x80`, pointer array `+0x88`, node position `+0x20`.
+
+### Catcher fights anywhere: spawn points, keeping a territory, listing it again (static, 2026-11-23; UNVERIFIED live)
+
+Why `catcherat_move` failed away from a BT area (live st2/st3: refused at 20, 60 and 120 m outside the territory), and
+what `catcherkeep` / `catcherfar` / `catcherfar_drop` (spawners.h) do instead.
+
+- **The territory check `0x2a15c00(C, T)`** is true when (1) no crater of `C+0x280/+0x288` (stride 0x60: centre `+0x18`,
+  radius `+0x30`) touches the territory's annihilation shape (`T+0x110` with its transform from `T+0x20`/`T+0x90`,
+  `0x1ae4bd0`/`0x1b13ae0`), (2) the spawn-point query `0x2e69f10` (jumps to `0x2e69c10`) on `Q = *(image+0x7bfa138)`
+  (also reached as `**(image+0x4c83e10)`) with key `0x2e8bd95a` and range = the territory parameter's `+0x20`
+  (`*(T+0x88)` or `*(*(T+0x70)+0x60)`; else `T+0x80`) around `T+0x20` finds at least one point, and (3) the streaming
+  check `0x1ddd0f0(*(image+0x7ae90d8), &centre, the farthest such point's distance, 3)` returns 2.
+- **The spawn-point manager Q is a plain list, no spatial tree**: groups `Q+0x8` count / `Q+0x10` array; a group's name
+  String at `+0x80` (its hash cached 0xc bytes before the text by `0x190d040`: crc32c from 0 with bit 31 cleared; the
+  catcher key `0x2e8bd95a` is no name string in the executable), its points `+0x88` count / `+0x90` array; a point counts
+  when `|point+0x20 - centre| <= range + point+0x60` (radius). Groups come with loaded files: the loaded-objects
+  dispatcher calls `Q->vt[+0x10](collection)` (`0x366b219`) and `Q->vt[+0x18]` on removal (`0x366b622`).
+- **The request uses the same points** (`0x2a01b00`, query at `0x2a01df4`): the nearest to the asked place (for sources other than 2 a point
+  nearer than the parameter's `+0x24` is ranked by a changed distance: its root plus the range, through `0x3b24dbd`) gives the spec's transform from `+0x20` (3 f64) and
+  `+0x38` (9 f32); none: the territory centre. The catcher actor's init `0x2a0db30` (not for the ghost, type 4) queries
+  again around the spec place (`0x2a0dcd8`). Only `+0x20..+0x5c` and `+0x60` of a point are read on these paths, and
+  none keeps the point. So a mod-made group of one point at the trap, in Q for the check and the request only, makes the
+  check pass at any streamed, crater-free place and puts the catcher at the trap. `catcherfar` swaps Q's group array
+  for a copy with that group and back around the two calls (nothing of the game's allocated or freed).
+- **No territory exists away from a BT area** (st1), so one is kept: every territory and unit resource is an
+  `RTTIRefObject` counted in the low 22 bits of `+0x18` (`lock xadd`; `0x19f5e50` releases and destroys at 0). The
+  catcher manager's removed-objects handler `0x2a270c0(C, collection)` takes a territory out of `C+0x308` (swap with the
+  last), `C+0x330`, nulls `record+0x30` of a fight on it, and when its unit was made for it (resource not in `C+0x318`)
+  releases that unit with `0x22fb000(M, collection of resources)` (unit `vt[+0x50]`, `vt[+0x8](1)`, out of `M+0x440`). Its
+  loaded-objects handler `0x2a1cc50(C, collection)` lists each `DSCatcherTerritoryLocator` (type `0x4c003d0`) with a resource
+  (`0x1904030` append under the lock `C+0x300`, `C+0x340 = 0`) and makes a missing unit with `0x22facd0(M, collection of
+  resources)`. Both take any object collection: vtable `0x3b880f8` (`0x1906230`), `+0x8/+0x10` an index, `+0x18` count,
+  `+0x1c` capacity, `+0x20` data; `0x1c17b40` adds (one reference), `0x1907da0` builds the index, `0x19064f0` destroys.
+  A collection without a `DSCatcherManagerResource` skips that part of both handlers; `0x2a1cfa0` (the rest of the
+  loaded handler) only queries four other types. `catcherfar` hands them a collection holding the kept territory: the
+  game's own listing and unit creation, and the inverse at `catcherfar_drop`.
+- **Unknowns, each a live step**: whether a kept territory and resource survive their file's unload with the extra
+  reference (inferred yes; `catcherkept` checks vtable, UUID and count before any use and refuses a changed one), whether
+  the unit made from a kept resource can still stream its catcher's entity data (`R+0x38`, a streaming reference into
+  the gone file), what the fight needs from the rest of its file (paths of the titan and whale, the tar sea), and whether
+  a later fight update reads spawn points again (the queries at `0x2a6f862`, `0x2a882fe`, `0x2a9eaa1` were not read).
+- **Mission scenes** (for loading an arena without a replay): `DSMissionSceneResource` (descriptor near `0x4dd7d50`)
+  holds `Scene` (`LargeSceneUUIDRef`, `+0x20`), `SceneActivationFact` (`+0x30`) and `SceneUnloadingFact` (`+0x38`): a fact
+  loads or unloads a mission's scene, at the place the scene was authored; it cannot place it elsewhere. With
+  `catcherkeep` that is enough: activate the arena's scene, keep its territory, unload it, `catcherfar` anywhere. Which
+  mission resource holds the titan's and the whale's arenas, and how a fact is set, are not read.
+- **Live sf1 (2026-11-23, laptop):** the kept quad territory outlived its BT area (references 4 -> 1, intact), and
+  `0x2a1cc50` listed it again and made its catcher unit (free 4). The territory check passed with the mod's spawn point;
+  then the request's pick crashed: `0x29fb820(T, at)` (called for each listed territory of the type at `0x2a0b834`, and
+  for `C+0x330` at `0x2a15bad`) returns true when `at` is within `T+0x80` and `T+0x1e0` is set, and otherwise reads a
+  record at that null pointer (`+0x20/+0x28/+0x30` place, `+0x22c` radius: an area's scene record): access violation
+  reading 0x30 at `0x29fb885`. `T+0x1e0` is a runtime field of `DSCatcherTerritoryLocator` (size 0x200; reflected
+  members end with `TarCubemapZoneList` 0x1d0 and `ActiveNavAreaUUID` 0x1e8), null once the BT area's scene is gone; its
+  writer was not found. `catcherfar` now refuses such a territory (and unlists it at once) unless asked for a stand-in
+  record (`catcherfar X Y Z T 1`); `catcherkeep` and `catcherkept` log the record (address, vtable, place, radius) so the
+  next run shows what it is.
+- **Live sf3/sf4 (2026-11-23, laptop):** sf3: a kept quad territory listed again 1 km from its BT area with the stand-in
+  record, picked by the game's request, the fight at the point, `catcherat_end 101` took its sphere out, the drop put
+  everything back, no fault. sf4 (titan and whale kept in their replay arenas, then far away with a stand-in): the
+  request picked the kept territory and returned actor `0xe001` (the titan's actor read at 0,0,0, the whale's not readable
+  yet), then the game crashed in its own code. Titan: `DSCatcherTitanDamageComponent`'s `MsgDsNotify` handler `0x2a301f0`
+  (message table `0x4c03a60`) calls `0x29be0f0(r)` with `r = *(message part+0x18)` null; `0x29be0f0` picks one of `r+0x40..
+  +0x58` by `0x2e1ef10` (a difficulty-like level): read of 0x48. Whale: `DSStrandObjectControllerComponent`'s
+  `MsgEntityUpdate` handler `0x2ac6880` (table `0x4c0bdc0`) reads `*(*(component+0xd8)+0x28)+0x2c`/`+0x20`/`+0x24` with
+  the `+0x28` reference null. Both are parameter resources of the boss entities that came with the arena's file; the
+  unit resource kept alive does not keep them (its `DefaultSpecificData` at `R+0x38` is a streaming reference, which does
+  not hold the file). `catcherfar` now refuses a whale or titan territory whose scene record is null (away from its
+  arena) unless `S` is 2.
+- **Holding a boss's body data, and mission scenes (static, after sf4).** A unit resource's `DefaultSpecificData`
+  (`R+0x38`) is a streaming reference: ref -> handle h; `h+0` an entry, `h+8 >> 52` a flags byte (bit 7: loaded); the
+  object is `*(entry+0x20)` (`0x1dde990` resolves it and adds a reference). The streaming manager
+  `*(image+0x7ae90e0)` (set by `0x1df5970`) loads with `vt[+0x28](mgr, ref, u8 mode (1 or 3), listener or 0, 0)` and
+  then `vt[+0x38](mgr, ref, 7)`; `vt[+0x38](mgr, ref, 0)` releases (the unit's teardown `0x22f7420`, when the flags byte
+  is set). A hold on `R+0x38` itself would be released by the unit's own teardown when the arena goes (the same
+  reference), and the sf4 nulls are parameters the boss components reach through the arena's other objects, so no
+  `catcherkeep ... hold` was built: the next read (kit `bossdata_read.py` in the arena and away) shows which link is
+  null first. `DSMissionSceneResource` (type getter `0x33642e0`, vtable `0x3ebe9e8`; `Scene` +0x20,
+  `SceneActivationFact` +0x30, `SceneUnloadingFact` +0x38): the code that reads the facts and the call that sets one were
+  not found statically; the kit scan lists the instances and their fact objects live, the first step to a set/clear
+  command.
+- **Live bd1 (2026-11-23, read only):** in the titan's and whale's arenas the unit resource's body-data link was loaded
+  (flags 0xf9, a `GameActorSpecificData` with 2 references: a `DSControlledEntityResource`, an `EntityResource`, and for
+  the titan ten `DSTacticalPoint`s of its arena); after leaving it was unloaded (flags 0, no body) while the kept unit
+  resource stayed. 65 of 67 mission scene records found by the scan have a `BooleanFact` activation fact (`+0x8` its
+  UUID, `+0x18` its reference count). **Fact calls (static):** the game reads a fact as `0x1afcc10(*(image+0x5794720),
+  image+0x48887b0, fact)` (the current context's UUID from `0x1b0a700`) and sets it as `0x1afd260(the same two, fact, u8)`;
+  `FactDatabase_sExportedGetBooleanFact` / `SetBooleanFact` (`0x1b09ba0` / `0x1b0a380`) do the same with a context
+  object's UUID (`+0x8`), and do nothing with the null one. `scenefact` uses the current context.
+- **Live bd5 and the start check (2026-11-23).** bd5: neither arena's `Scene` object (UUIDs 417f324c... titan,
+  20c856a9... whale, at `+0x8` and `+0x98`) holds the scene UUID of any of the 55 distinct mission scene records, also
+  not one pointer away; the arenas are not reached through `DSMissionSceneResource`. The start check `0x33b0bc0(S, id,
+  flag)` read in full: rec = `0x333b210(S+0xa8, id, 0xff)` (none: no); without flag a kind (`res+0x46`, 2 without a
+  resource) of 0..3 or 5 is refused while one of that kind runs (`0x3355ee0` / `0x3355cb0` gather them; kind 0 also asks
+  `0x33cfa10` / `0x33cb020` and `rec+0x2a` == 4); then allowed when `res+0x46` >= 2 and `res+0x44` != 4, else with flag
+  when bit `res+0x48` is bit 0, without flag when bit 7 of `res+0x74` (`rec+0x38` bit 62 without a resource), bit
+  `res+0x48` < 2, or bit 12 of `res+0x74` (`rec+0x38` bit 61); then `*(*(rec+0x8)+0x10)+0x2c` must be 1 (`0x333e020`);
+  then `0x33a1890(S, id)` (running or queued) must say no. Lab `missioncheck ID [F]` logs each and the game's answer.
+- **Live mc1 and a correction (2026-11-23).** mc1 asked the check for the 17 replay ids in the world and in the room
+  with flag 0: the game's answer was no for all, in both. Its "flags rule REFUSES" was the mod's misreading:
+  `0x33b0d8e` `jb` (kind < 2) and `je` (`res+0x44` == 4) are the allowed branch, so the replays' kind 0 passes that rule.
+  Kind 0 also skips the running-kind refusal for a replay id (`0x33cb020`; for 320/500/615/630, `0x33cfa10`, only when
+  `rec+0x2a` is 4). Every caller of the check passes flag 0 (`0x33b7a23`, `0x33b80bc`, `0x33b8ce2`), and the start
+  `0x33b80a0` cannot pass another, so flag 1 only tells which part refuses. The room's own start (`0x2dd28d4`, state
+  0xfdc of a replay node) first resets the record with `0x3348020(rec)` (`rec+0x28` 1 or 8, `+0x29` 0, `+0x2c` 1, bits of
+  `+0x30` cleared), calls `0x2dcdf80(node)` and `0x2dd38d0(id)`, then `0x33b80a0(S, id, 0, node+0x28)`. `missioncheck`
+  now logs `rec+0x28/+0x29/+0x2a/+0x2c/+0x30` and the replay-id answer, so the world/room difference and the reset's
+  effect show.
+- **Live mc2 and the open-world start (2026-11-23).** With the rule read right, the start check says yes for 16 of the
+  17 replay ids in the world and in the room, with flag 0 and 1; 25615 has no mission record in that save (`0x333b210`
+  found none). The room's start state (`0x2dd28d4`) also runs `0x2dcdf80(node)` (it clears its own replay node: `+0x8`,
+  `+0xc`, `+0x10`, `+0x14`, `+0x18`, `+0x20`, `+0x118`, `+0x120..+0x364`, ..., and calls `0x1da9af0(&hash, 0)` for
+  `0x69a5e738`, `0x543d819f`, `0x5cd17ee9`) and `0x2dd38d0(id)` (the facility nearest the porter, `0x2c5ba60(*(image+
+  0x7bf4960), &porter+0xc8, 1, 0xffff)`; when it has a graph at `+0x300`, a message object of type `0x4de6810` with the
+  id is sent to it through `0x33a62a0(graph, msg, 0x60, 0, 0, 0)`). Lab `missionstart ID` does the record reset and the
+  start only, from the world; which boss each id is comes from its live run.
+- **The private room's exit (live bd4, bd7; static).** The mod's direct exit (`0x3411950(GF, 0x303767f9, -1, 0)`) was
+  followed twice, also from a settled room (bd7), by a first-chance fault in a worker's entity update at `0x27ea61c`
+  (`0x27ea5c0(obj, index, ...)` reads `*(*(image+0x7be7980)+0x207c8)+0x28`, a per-player table that was null: the
+  porter's state the room's own exit sets up first) and a hung main thread. The game's own exit (`0x33e60a8` and
+  `0x33e6618`) posts the event pair `{0x52015c68, 0x303767f9}` with `0x100` to the mission system's queue
+  (`0x33bac50(*(S+0x60), &event, 1)`, S = `*(image+0x7c0aff8)`), after `0x341baf0(*(image+0x7c0d6c0), 1)` and before
+  `0x26b99c0(player+0x5890, ...)` or `0x33bbe50(*(S+0x8), 0)`. Lab `privateroom 0` is now refused; `privateroom 2` forces
+  the old direct exit.
+- **Live ms1 and the start's queues (2026-11-23).** From the room save's facility, `missionstart` 20130 and 25640 were
+  accepted (record reset, check yes, "running or queued yes") but fact 12 stayed 0 and nothing loaded. The start
+  (`0x33b80a0`) appends `{id, u8 1, u8 flags}` (16 bytes) to the queue `S+0x814f0` (count, `+8` data), or, while
+  `*(image+0x7c0d6c0)+0x58` bit 0 is set and the current facility (`0x2c52fe0(*(image+0x7bf4960))`) has `+0xa9` bit 0,
+  to a deferred list `S+0x81530`; running missions are at `S+0x81500`. The mission update `0x33c3aa0` takes the queue
+  each update (`0x33b1750`, skipped while its flag `r15b` is set). The room's replay node runs states 0x32 .. 0xfd2
+  before its start (0xfdc): a menu step, `0x33b82d0` (state 0x3e8), a screen fade through `*(image+0x7be6318)+0x2a0`
+  (`0x3628f60` reset, `0x362b4a0` wait), `0x3409c30`, `0x3422e60`, `0x2dce8b0`; the arena's load is in those states or
+  in the mission's own graph (not read). `missioncheck` now names the list that holds the id. Menu code to replay id,
+  from the room's own start in the lane logs (`REPLAYLOG room script asks a mission start`): 33 -> 20610 (titan),
+  34 -> 20615 (Higgs), 36 -> 25320 (Cliff), 42 -> 25640 (whale).
+- **Live ms2 (2026-11-23): a replay mission started from open ground is taken and ended at once.** From 668,252 the
+  id was in no list 5 s after `missionstart`, and its record read `+0x28` 2, `+0x2a` 2, `+0x2c` 4, `+0x30` 0x14c (the
+  check then refuses on that `+0x2c`). The queue's taker `0x33b1750` (each mission update, `0x33c3aa0`) starts a queued
+  `{id, 1, flags}` entry whose record is at state 1 with `0x33a3e40(S, ..., rec)` and `0x33505b0(instance)` (`rec+0x30`
+  `|= 0x40`); other entries set a request on the instance with `0x3344fb0(instance, 1..4)` (`0x3344f70`, `f80`, `f90`,
+  `fa0`). So the mission did begin and its own graph (script data, not code) ended it within seconds: record state 4.
+  The room's replay node does what that graph presumably expects first (its states 0x32 .. 0xfd2: the menu, `0x33b82d0`,
+  the fade, `0x3409c30`, `0x3422e60`, `0x2dce8b0`), and `0x2dd38d0(id)` tells the room's facility graph which id
+  started. Conclusion for now: a Boss Battle replay mission needs the private room's context; `missionstart` from the
+  world starts and immediately ends it (no load, no fault).
+- **Keeping a replay arena's data (static, 2026-11-23; measured by the kit's BOSSES_ARENAKEEP).** A kept territory's
+  scene record (`T+0x1e0`) is the arena's `Scene` object (vtable `0x3d161d0`): its own UUID at `+0x8`/`+0x98` and an
+  `ObjectCollection` at `+0x80`, which (like every object collection: `0x1c17b40` adds a reference) holds a reference on
+  each object of the scene. At the arena's unload the loaded-objects dispatcher's removed handlers unregister those
+  objects from every manager (the catcher manager's `0x2a270c0`, the actor manager's `0x22fb000`, ...); an object is
+  destroyed only when its count reaches 0 (`0x19f5e50`). So one reference on the Scene and on its collection should keep
+  the arena's objects in memory, unregistered and dormant (nothing to deactivate; their destructors run when the
+  references are given back, as at an ordinary unload); unknown: whether the streamed file's memory is freed as a block
+  regardless. The unit's body data is a separate streamed object (`R+0x38`); its load is held by the flags byte of its
+  handle, which the unit's teardown clears (`0x22f7420`), so a reference on the body object keeps at most the object, not
+  its link (`catcherkept` reads both). Cost: the arena's objects stay allocated until `arenadrop`.
+- **Live ak1 (2026-11-23).** Titan: with `arenakeep` (scene 3 -> 4, collection 1 -> 2, body object 2 -> 3) the scene,
+  its object collection and the body object were the same objects in the private room after the replay's Game Over
+  (a reference keeps them; the file is not freed as a block), while the territory was unlisted, its unit gone, its scene
+  record null and the body link not loaded (the unit's teardown released the stream). `arenarestore` lists it again
+  with the held scene as its record (no stand-in), which makes its unit and with it asks for the body data again. The
+  whale's run pressed the Game Over option during the fight (the kit took the Annihilation flag for a Game Over):
+  inconclusive.
+- **Live ak2 (2026-11-23).** Titan: `arenarestore` in the private room set the scene record to the held scene, listed
+  the territory (1), made its unit (free 1) and the body link came back loaded (a new body object, re-streamed), stable
+  20 s later; the drop was clean. `catcherfar` now refuses a whale or titan whose body link is not loaded (unless S 2).
+  Whale: its Game Over menu's first option restarted the battle (`Renovation+CancelMission`, then `BossBattle` again).
