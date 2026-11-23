@@ -366,8 +366,11 @@ as the explicitly labelled fallback `arena`, off unless the game's config allows
 `privateroom 1`; when the private room is up, posts `replaycode CODE+256`; reads fact 12 and the boss through
 `storyboss.h` (with `group_boss_replays` the team in the same replay shares one life); `AfterBeatBoss` makes the
 `defeat` objective done, `GameOver` fails it (or the job's `retry` lets it start again); when the porter is back in
-the world, the run goes on from the trigger's place (the corridor's grace starts again there). Where the game puts
-the porter after a replay is **unknown** (below).
+the world, the run goes on from the trigger's place (the corridor's grace starts again there). The trip must end within
+`ArenaMaxMs` (30 min) of the trap and the porter be back within `ArenaBackMetres` (250 m, on the ground) of where it
+fired, or the run fails; the server's replay holds a track to the same bounds and takes a suspended stretch only where
+one of the job's `arena` triggers fires (`mod::jobs::verify`). Where the game puts the porter after a replay is
+**unknown** (below): a place farther than 250 m would fail every such run.
 
 ### Sync between team members
 
@@ -449,12 +452,16 @@ Tests (game-free first, one mutant per protection):
   and kinds refused), canonical form and digest stable across key order and rename; the runner: each objective and
   restriction, triggers by shape (circle, polygon edge and corner, height band), `once` and cooldown, stages, suspended
   states, the arena's sequence on fake facts; `Team` merges in any order, duplicates and losses; `verify` on tracks
-  with a teleport, a vehicle, a skipped checkpoint, an edited time. Mutants such as `JOB_ORDER_IGNORED`,
-  `JOB_ONCE_TWICE`, `JOB_POLYGON_OPEN`, `JOB_MERGE_DOUBLE`, `JOB_TIER_IGNORED`, `JOB_RAW_COMMAND` (an action that
-  posts an arbitrary line), `JOB_SUSPEND_CHECKS`.
+  with a teleport, a vehicle, a skipped checkpoint, an edited time, a convoy member's time shorter than his track, an
+  arena trip where no arena trap fires, back far from it or too long; the glue taking a convoy's events only from its
+  members. Mutants such as `JOB_ORDER_IGNORED`, `JOB_ONCE_TWICE`, `JOB_POLYGON_OPEN`, `JOB_MERGE_DOUBLE`,
+  `JOB_TIER_IGNORED`, `JOB_RAW_COMMAND` (an action that posts an arbitrary line), `JOB_SUSPEND_CHECKS`,
+  `JOB_ARENA_TRUST`, `JOB_ARENA_BOUND`, `JOB_COOP_SPAN`, `JOB_MEMBERS_ONLY`.
 - `world/jobs_test.cpp` and `world/test_jobs.py` (the real server over HTTP, a Python encoder as the second reading):
   publish, versions, digest boards, policy and tiers, the job token's scope, the referee's three checks with stand-in
-  relay places, limits, save and restore.
+  relay places, limits, save and restore; the world file's bounds (tracks, events, board rows, likes, documents, the
+  purge of removed jobs), a lenient restore, names, convoy rows, convoy claims and likes, a new start ending the open
+  run, the owner's removal staying. `world/broadcast_test.cpp`: convoy membership at the relay (`RELAY_JOB_MEMBER`).
 - `mod/test_jobs_world.py`: three to four copies of the real mod in the fake world through the real `coop-world`: a
   co-op job finished with `by: any` and `by: all`, a member failing out, a race with server stamps ranking the runners,
   an arena trigger posting `privateroom 1` and `replaycode` lines to the inbox (asserted from `mod_status`), a job above
@@ -630,8 +637,11 @@ race) / JobEvent's kind (1 started, 2 checkpoint, 3 stage done, 4 trigger, 5 del
 8 area in, 9 area out, 10 finished, 11 failed) / JobLeave's reason (1 abandoned, 2 failed out, 3 finished, 4 left),
 bits 32..47 the argument (JobJoin: the runner's state, `stateName` order), bits 48..63 JobEvent's sequence (from 1, per
 player and run; 0 for the others). The relay (`world/relay.cpp`, built here): JobJoin to the players near who are shown
-the sender; JobEvent and JobLeave to them and to every player whose last JobJoin or JobEvent named the same convoy and
-digest (anywhere on the server); a JobLeave ends that. Their own rate: one every 250 ms and 120 a minute per player,
+the sender. A JobJoin naming a convoy (at the countdown) makes its sender a member: of the group of a member near him,
+or of a new group. A member's JobEvent and JobLeave go to the players near who are shown him and to every member of
+his group (anywhere on the server); a JobLeave ends his membership. Naming a convoy in a JobEvent does not join it:
+a non-member's events reach only the players near who are shown him, and the glue (`mod/jobrunner.cpp`) takes a
+convoy's events only from players whose JobJoin at the countdown named it. Their own rate: one every 250 ms and 120 a minute per player,
 apart from the pings' rate. Never across a link.
 
 **The mod's side** (`mod/jobrunner.h/.cpp`, the glue; `tickJobs` in `mod.cpp`). Config: `jobs` (off; on in test mode;

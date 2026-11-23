@@ -198,7 +198,7 @@ void Relay::hello(const RelayAddress& from,const Hello& h,uint64_t now,const bc:
             restartStream(p);   // the player knows nobody: tell him everyone again
             // A broadcast player that knows nobody is a game that started again: what it showed is gone too, and
             // everyone near is handed out to it again.
-            if(p.mode==bc::Version){p.states={};p.jobTeam=0;p.jobDigest=0;++p.generation;p.havePublish=false;p.haveAt=false;p.feeds.clear();
+            if(p.mode==bc::Version){p.states={};p.jobTeam=0;p.jobDigest=0;p.jobGroup=0;++p.generation;p.havePublish=false;p.haveAt=false;p.feeds.clear();
                 if(p.fight.on)endFight(p,bc::FightStatus::Gone,"its game started again");
                 if(p.visits)leaveVisit(p,bc::FightStatus::Gone);
                 for(auto id:p.shown)entered_.push_back({p.id,id});}
@@ -670,16 +670,29 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
         if(apart(k.place,here)>bc::PingReachMetres)return refuse();
         s.jobs.push_back(now);++stats_.signals;++stats_.jobSignals;
         const uint32_t team=bc::jobTeam(k.target);
-        if(k.kind==bc::SignalKind::JobLeave){s.jobTeam=0;s.jobDigest=0;}else if(team){s.jobTeam=team;s.jobDigest=k.serial;}
+        // Membership comes only from a JobJoin naming the convoy (sent at the countdown, at the start): he joins the group
+        // of a member near him, or starts one. A JobEvent or JobLeave goes beyond the players near only from a member, to
+        // his group: naming a convoy is not joining it.
+        const bool member=s.jobTeam&&s.jobTeam==team&&s.jobDigest==k.serial;
+#ifndef MUTANT_RELAY_JOB_MEMBER
+        if(k.kind==bc::SignalKind::JobJoin&&team&&!member){
+            uint64_t group=s.id;
+            for(auto id:s.nearby){auto it=players_.find(id);if(it!=players_.end()&&it->second.jobTeam==team&&it->second.jobDigest==k.serial&&it->second.jobGroup){group=it->second.jobGroup;break;}}
+            s.jobTeam=team;s.jobDigest=k.serial;s.jobGroup=group;}
+#else
+        if(k.kind!=bc::SignalKind::JobLeave&&team&&!member){s.jobTeam=team;s.jobDigest=k.serial;s.jobGroup=1;}
+#endif
+        const uint64_t group=s.jobGroup;const bool routed=k.kind!=bc::SignalKind::JobJoin&&team&&s.jobTeam==team&&s.jobDigest==k.serial;
+        if(k.kind==bc::SignalKind::JobLeave&&routed){s.jobTeam=0;s.jobDigest=0;s.jobGroup=0;}
         Buffer b=bc::encodeSignalled(out);std::set<uint64_t> told;
         for(auto id:s.nearby){
             auto it=players_.find(id);if(it==players_.end())continue;
             Player& r=it->second;if(r.mode!=bc::Version||r.link||!r.shown.count(s.id))continue;
             send_(r.address,b.data(),b.size());++stats_.signalsSent;told.insert(id);}
 #ifndef MUTANT_RELAY_JOB_TEAM
-        if(k.kind!=bc::SignalKind::JobJoin&&team)
+        if(routed)
             for(auto& [id,r]:players_){
-                if(id==s.id||told.count(id)||r.mode!=bc::Version||r.link||r.jobTeam!=team||r.jobDigest!=k.serial)continue;
+                if(id==s.id||told.count(id)||r.mode!=bc::Version||r.link||r.jobTeam!=team||r.jobDigest!=k.serial||r.jobGroup!=group)continue;
                 send_(r.address,b.data(),b.size());++stats_.signalsSent;}
 #endif
         return;}

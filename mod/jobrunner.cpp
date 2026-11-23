@@ -33,7 +33,7 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
     if(runner_&&(runner_->state()==jobs::State::Running||runner_->state()==jobs::State::Suspended))abandon("another job was loaded",0);
     cleanupTraps("another job was loaded");spawns_.clear();
     digest32_=jobs::digest32(*j);digestHex_=jobs::digestHex(*j);
-    runner_=std::make_unique<jobs::Runner>(*j,self_,m);gate_=jobaction::Gate();marks_.clear();joiners_.clear();countdown_=route::Countdown();
+    runner_=std::make_unique<jobs::Runner>(*j,self_,m);gate_=jobaction::Gate();marks_.clear();joiners_.clear();joined_.clear();countdown_=route::Countdown();
     posted_.clear();refused_.clear();left_=false;askedAt_=0;lastState_=jobs::State::Loaded;own_.clear();verdict_.clear();
     say(j->name+" loaded ("+(m==jobs::Mode::Coop?"convoy":"race")+", "+std::to_string(j->stages.size())+(j->stages.size()==1?" stage":" stages")+"). Go to its start.");
     log_.push_back("JOB loaded "+clean(j->id)+" v"+std::to_string(j->version)+" digest "+digestHex_+" tier "+jobs::tierName(jobs::tier(*j))+"\n");
@@ -64,9 +64,13 @@ void Glue::signal(const SignalIn& n,uint64_t now){
         const std::string who=n.source==self_?std::string("You"):(n.name.empty()?"player "+std::to_string(n.source):n.name);
         if(countdown_.armed()||!runner_->hold(now+CountdownMs,jobs::Runner::teamId(n.source,digest32_))){log_.push_back("JOB start together from "+clean(who)+" ignored\n");return;}
         countdown_.arm(now+CountdownMs,who);askedAt_=0;log_.push_back("JOB start together from "+clean(who)+": convoy "+std::to_string(runner_->team())+"\n");return;}
-    case bc::SignalKind::JobJoin:joiners_[n.source]=now;return;
+    case bc::SignalKind::JobJoin:joiners_[n.source]=now;if(bc::jobTeam(n.target))joined_[n.source]=bc::jobTeam(n.target);return;
     case bc::SignalKind::JobEvent:case bc::SignalKind::JobLeave:{
         if(bc::jobTeam(n.target)!=runner_->team()||!runner_->team())return;
+#ifndef MUTANT_JOB_MEMBERS_ONLY
+        // Only a member's: a player whose JobJoin at the countdown named this convoy (the relay routes the same way).
+        {auto m=joined_.find(n.source);if(m==joined_.end()||m->second!=runner_->team())return;}
+#endif
         jobs::TeamEvent e;e.player=n.source;
         if(n.kind==bc::SignalKind::JobEvent){e.seq=bc::jobSeq(n.target);e.kind=jobs::EventKind(bc::jobField(n.target));e.arg=bc::jobArg(n.target);}
         else{e.seq=0;e.kind=bc::jobField(n.target)==3?jobs::EventKind::Finished:jobs::EventKind::Failed;e.arg=0xffff;}

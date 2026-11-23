@@ -146,7 +146,9 @@ coop-world policy --data world.json [--preset friends|solo|public] [--set KEY=VA
 - **`board`**: enables the read-only shared delivery board.
 - **`contracts`**: `on` prioritizes a player's strand contracts in structure curation, shared lockers and lost cargo;
   `off` retains saved contracts but applies no priority.
-- **`jobs`**: who may publish [jobs](../reference/features/jobs.md) (`owner` requires a call signed by the owner key).
+- **`jobs`**: who may publish [jobs](../reference/features/jobs.md) (`owner`: the owner key, by a signed call or its
+  job token). A job the owner removes stays removed; its author cannot show it again with a new version. Removed jobs
+  do not count against the job limits ([server API](../reference/server-api.md#jobs-coopjob)).
 - **`job_actions`**: the highest action tier a job may use: `message` (messages, markers), `weather` (timefall),
   `enemies` (MULE traps), `boss` (boss traps). A job above it is refused at publish and at the start of a run.
 - **`job_saves`**: whether a job may use actions that change a player's save (the `catcher` action's crater).

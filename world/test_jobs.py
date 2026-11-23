@@ -120,6 +120,8 @@ def main(executable):
             assert call('POST', 'job-run-result', result, token)[0] == 409
             status, runs = call('GET', 'job-runs', token=token)
             assert runs['runs'][0]['verdict'] == 'refused' and runs['runs'][0]['reason'], runs
+            assert call('POST', 'job-run-start', dict(pub, mode='race', team=0), token)[0] == 429   # one start every 5 s
+            time.sleep(5.05)
             status, run = call('POST', 'job-run-start', dict(pub, mode='race', team=0), token)
             assert status == 200, (status, run)
             result['run'] = run['run']
