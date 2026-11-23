@@ -108,6 +108,7 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
   - [A story BT boss on demand](#a-story-bt-boss-on-demand)
   - [Open-world spawners: the calls the lab commands make](#open-world-spawners-the-calls-the-lab-commands-make-static-2026-11-23-unverified-live)
     - [Catcher fights anywhere](#catcher-fights-anywhere-spawn-points-keeping-a-territory-listing-it-again-static-2026-11-23-unverified-live)
+  - [A catcher fight left running when its area unloads](#a-catcher-fight-left-running-when-its-area-unloads)
   - [Assisting the BT struggle](#assisting-the-bt-struggle)
 - Orders, saves, story and weather
   - [Orders: the mission system](#orders-the-mission-system)
@@ -10004,6 +10005,49 @@ objects; restoration registers the territory/unit only, not every path/controlle
 Unknown: whether that is enough for whale paths and titan controllers in the world. A loaded body link alone does
 not prove functional AI. Native listing may stream asynchronously; `catcherfar` retains its body/pool/recreation
 guards. End the fight and verify inactivity before `catcherfar_drop 0`, `arenadrop`, `catcherfar_drop 1`.
+
+## A catcher fight left running when its area unloads
+
+**Evidence:** one crash dump of a live two-player run (2026-11-23; registers and stacks only, no heap) and static reading
+of the executable. The cause below is the reading that fits both; the freed object itself was not seen.
+
+The crash: a visitor's game showed another player's catcher fight with a fight of its own (fights.h), the visit ended
+as lost, the copy stayed active, and about 15 s later the porter was moved 620 m away by a lab command, which started a
+loading screen. Access violation reading `0x4325ecd0` at `0x2ac8457` on a worker thread (entity update job: `0x2402797`
+-> `0x234d9a8` -> the message call at `0x237c5c0`), the main thread waiting for the job. One run in five with the same
+steps.
+
+From the dump: `rax = 0x4325ec38` (the faulting read is `[rax+0x98]`), `rcx = rdx = 0`. The value is not a heap
+pointer of that process (heap objects in the same registers are `0x497........`); as a float it is 165.9.
+
+From the executable:
+
+- `0x2ac8457` is in `0x2ac7fb0`, the update handler of `DSStrandingRubbleEntity` (type record `0x4c0ab00`: name at
+  `+0x40`, message table at `+0x78` -> `0x4c0ad40`; the entry `0x4c0ad68` is the thunk `0x2ae7870` to the handler). The
+  rubble is, by its name, the debris a catcher fight raises.
+- `0x2ac8439..0x2ac845f`: `r = 0x29be0f0(*(C+0xc0))` with `C = *(image+0x7bee060)` (the catcher manager); when `r` is
+  not null it reads the float `r+0x98`. `0x29be0f0(P)` returns one of `P+0x38..+0x58` by the level `0x2e1ef10` returns
+  (0..4) and dereferences `P` without a check. It is the only reader of `C+0xc0` through the global.
+- `C+0xc0` has two writers in the catcher manager's code (`0x29f12c0..0x2a2ffff`): the constructor (`0x29f1333`, null)
+  and the fight request `0x2a01b00` at `0x2a022e2`, only when no fight record exists yet (`C+0x88 == 0`): the picked
+  territory's parameter object, `T+0x88` or else `*(*(T+0x70)+0x60)` with `T = C+0x328` (also copied: its bytes `+0xb5`,
+  `+0xbb` and `+0x90 == 1` to `C+0xc8..+0xca`). The store takes no reference, and no write that clears it was found.
+
+Read together (**inferred**): `C+0xc0` points into the data of the territory the running fight was started on. The game
+keeps that data loaded while its fight runs, because the porter cannot leave the area without the fight ending. Moved
+out by a command with the fight still active, the area's data is unloaded while the fight's rubble entities still
+update; one of them read the parameter object's level slot from freed and reused memory. Whether a rubble entity
+updates in that window is a race (the same steps passed four times in five).
+
+**Unknown:** what freed the object and when (the dump has no heap); how long rubble lives after a fight ends by the
+catcher command 1; whether the other player being moved at the same moment matters (in the crashing run both were moved
+together; in the passing runs the visitor alone or second).
+
+What the mod does: a fight it started as a copy never outlives the visit. `fights.cpp` sends the copy back (catcher
+command 1, the new cleared sphere taken out by the keep-clear window) when a visit ends without a clear, at the first
+look with the porter in play; and a convoy trap's `catcherat_end` for a visitor ends the copy (it was refused before:
+"no catcher fight made here", because the copy was not started by `catcherat`). Not covered: a porter moved out of an
+area by a lab command while a fight of any kind is still active there. End the fight first and wait for its end.
 
 ## Vehicle body promotion
 

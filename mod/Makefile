@@ -146,7 +146,10 @@ build/fake-fight-gone-clears.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_FIGHT_GONE_CLEARS -fPIC -shared $(SRC) -o $@
 build/fake-fight-settings.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_FIGHT_SETTINGS -fPIC -shared $(SRC) -o $@
-FIGHT_FAKES = build/fake-fight-visitor-hosts.so build/fake-fight-gone-clears.so build/fake-fight-settings.so
+# The shown fight left running in the visitor's game when the visit ends without a clear.
+build/fake-fight-copy-stays.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_FIGHT_COPY_STAYS -fPIC -shared $(SRC) -o $@
+FIGHT_FAKES = build/fake-fight-visitor-hosts.so build/fake-fight-gone-clears.so build/fake-fight-copy-stays.so build/fake-fight-settings.so
 # Story bosses together with one protection taken out (test_storyboss_group.py): group_bosses ignored, unknown boss
 # type allowed, and mirrored health echoed back as local damage.
 build/fake-storyboss-settings.so: $(SRC) $(HEADERS) | build
@@ -820,7 +823,7 @@ test: fights-group-test
 
 fights-test: build/fights-test
 	./build/fights-test
-	python3 -B mutants.py --sources "$(FIGHTS_SRC)" --prefix build/mutant-fights- FIGHT_VISITOR_HOSTS FIGHT_OWN FIGHT_HEAL FIGHT_KILL FIGHT_ECHO FIGHT_DOUBLE FIGHT_KILL_CLAIM FIGHT_RELEASE FIGHT_GONE_CLEARS FIGHT_BOSS_OFFERED FIGHT_PENDING_HIT FIGHT_HANDOFF_RECEIPTS FIGHT_NO_HANDOFF FIGHT_TWO_OWNERS RELAY_FIGHT_REUSE FIGHT_AREA_ZERO && echo KILLED 16 fights mutants
+	python3 -B mutants.py --sources "$(FIGHTS_SRC)" --prefix build/mutant-fights- FIGHT_VISITOR_HOSTS FIGHT_OWN FIGHT_HEAL FIGHT_KILL FIGHT_ECHO FIGHT_DOUBLE FIGHT_KILL_CLAIM FIGHT_RELEASE FIGHT_GONE_CLEARS FIGHT_COPY_STAYS FIGHT_END_LOADING FIGHT_BOSS_OFFERED FIGHT_PENDING_HIT FIGHT_HANDOFF_RECEIPTS FIGHT_NO_HANDOFF FIGHT_TWO_OWNERS RELAY_FIGHT_REUSE FIGHT_AREA_ZERO && echo KILLED 16 fights mutants
 game-thread-test: fights-test
 .PHONY: fights-test
 
@@ -881,12 +884,14 @@ jobeditor-test: build/jobeditor-test
 .PHONY: jobeditor-test
 test: jobeditor-test
 # Jobs in the fake world through the real server (test_jobs_world.py), and its mutants: nothing of a job reaches the relay;
-# a convoy member's boss trap cleanup without a shown fight.
+# a convoy member's boss trap cleanup without a shown fight; that cleanup refused for the fight a visitor shows.
 build/fake-job-signals.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_JOB_SIGNALS -fPIC -shared $(SRC) -o $@
 build/fake-job-visit-ungated.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_JOB_VISIT_UNGATED -fPIC -shared $(SRC) -o $@
-jobs-world-test: build/fake.so build/fake-job-signals.so build/fake-job-visit-ungated.so ../world/build/coop-world
+build/fake-job-visit-end-refused.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_VISIT_END_REFUSED -fPIC -shared $(SRC) -o $@
+jobs-world-test: build/fake.so build/fake-job-signals.so build/fake-job-visit-ungated.so build/fake-job-visit-end-refused.so ../world/build/coop-world
 	python3 -B test_jobs_world.py ../world/build/coop-world
 .PHONY: jobs-world-test
 test: jobs-world-test

@@ -436,6 +436,14 @@ struct Runtime final:ds::Transport {
                 auto api=mod::spawners::nativeCatcher(*sampler);auto r=mod::spawners::catcherAt(*sampler,sampler->base,c,api,log);
                 news(r.refused);
                 if(r.refused.empty()){spawnMade.fight=r;spawnMade.point=c.at;}}
+#ifndef MOD_MUTANT_VISIT_END_REFUSED
+            // The fight this game shows for a visit (fights.h) was started by the fights, not by catcherat: a convoy trap's
+            // cleanup ends that copy (sent back, no cleared area left). Without this the line was refused ("no catcher
+            // fight made here") and the copy outlived the visit (game_offsets.md, "A catcher fight left running when its
+            // area unloads").
+            else if(c.verb==V::CatcherAtEnd&&!spawnMade.fight&&(c.mode%mod::spawners::NoSphere==1||c.mode%mod::spawners::NoSphere==4)&&fights&&fights->shown()){
+                if(!fights->endCopy("catcherat_end"))log("SPAWN catcherat_end: the fight shown here for a visit is over or was sent back already\n");}
+#endif
             else if(c.verb==V::CatcherAtEnd){
                 auto api=mod::spawners::nativeCatcher(*sampler);
                 auto before=mod::spawners::clearedSpheres(*sampler,sampler->base);
@@ -5779,6 +5787,12 @@ struct Runtime final:ds::Transport {
 #else
             try{api.command=mod::bts::nativeCatcher(*sampler);api.hurt=mod::bts::nativeHurt(*sampler);api.destroy=mod::bts::nativeDestroy(*sampler);}
             catch(const std::exception& e){if(!fightsTold){fightsTold=true;note((std::string("FIGHT unavailable: ")+e.what()+"\n").c_str());}return;}
+            // A shown copy sent back: the catcher command 1, and the cleared sphere it adds taken out again by the
+            // keep-clear window of catcherat_end 101 (tickSpawners), so the visitor's world keeps no cleared area.
+            api.sendBack=[this,command=api.command]{
+                auto before=mod::spawners::clearedSpheres(*sampler,sampler->base);
+                command(1);spawnMade.keep.arm(std::move(before),spawnLook(),mod::nowMs());
+                note(("SPAWN the fight shown for a visit is sent back (catcher command 1); new cleared spheres are taken out for "+std::to_string(mod::spawners::KeepClearMs/1000)+" s\n").c_str());};
 #endif
             mod::fights::Settings s;s.host=config.hostFights;s.join=config.joinFights;s.handoff=config.fightHandoff;
 #ifdef MOD_MUTANT_FIGHT_SETTINGS
@@ -7860,6 +7874,14 @@ struct Runtime final:ds::Transport {
             if(gameContext)tickHelp(now);
             if(gameContext)tickSpawners(now);
             stage="cargo command";stages.enter("cargo command",mod::nowUs());
+#ifdef MOD_FAKE_NETWORK
+            // The fake world has no cargo calls, so nothing there takes puppet.cargo. It takes the one line whose effect is
+            // the mod's own: catcherat_end for the fight this game shows for a visit (runSpawner). Every other line has no
+            // handler here and is dropped, as it would be when it expires.
+            while(gameContext&&commandInbox.pending("puppet.cargo")){
+                auto spawn=mod::spawners::parse(*commandInbox.take("puppet.cargo"),mod::runStamp());
+                if(spawn&&spawn->verb==mod::spawners::Verb::CatcherAtEnd&&fights&&fights->shown())runSpawner(*spawn,anchorNow(),gameContext);}
+#endif
             if(cargoCreate&&gameContext&&commandWaiting(cargoCommand)) {
                 auto text=takeCommand(cargoCommand,"cargo");
                 auto id=mod::puppet::parseCargoCommand(text,mod::runStamp());auto anchor=anchorNow();
@@ -9018,7 +9040,7 @@ unsigned mod_status(char* out,unsigned cap) {
           <<",\"shown\":"<<(r.fights&&r.fights->shown()?"true":"false")<<",\"visitors\":"<<(r.crowd?unsigned(r.crowd->client().visitors()):0u)
           <<",\"hosted\":"<<k.hosted<<",\"visits\":"<<k.joined<<",\"released\":"<<k.released<<",\"states\":"<<k.states<<",\"reports\":"<<k.reports
           <<",\"states_taken\":"<<k.statesTaken<<",\"reports_taken\":"<<k.reportsTaken<<",\"damage_applied\":"<<k.damageApplied<<",\"gazers_applied\":"<<k.gazersApplied
-          <<",\"kills_taken\":"<<k.killsTaken<<",\"kills_refused\":"<<k.killsRefused<<",\"own_first\":"<<k.ownFirst<<",\"commands\":"<<k.commands<<",\"writes\":"<<k.writes<<"}";}
+          <<",\"kills_taken\":"<<k.killsTaken<<",\"kills_refused\":"<<k.killsRefused<<",\"own_first\":"<<k.ownFirst<<",\"commands\":"<<k.commands<<",\"writes\":"<<k.writes<<",\"sent_back\":"<<k.sentBack<<"}";}
         {mod::storyboss::Counters k;if(r.storyBoss)k=r.storyBoss->counters();auto role=r.storyBoss?r.storyBoss->role():mod::storyboss::Role::None;
          o<<",\"group_bosses\":{\"on\":"<<(r.storyBoss?"true":"false")<<",\"replays\":"<<(r.config.groupBossReplays?"true":"false")
           <<",\"higgs\":"<<(r.config.groupBossHiggs?"true":"false")<<",\"cliff\":"<<(r.config.groupBossCliff?"true":"false")
@@ -9202,7 +9224,7 @@ unsigned mod_status(char* out,unsigned cap) {
          auto& b=r.fakeBts;o<<",\"fake_bts\":{\"active\":"<<(b.active()?"true":"false")<<",\"cleared\":"<<b.cleared()<<",\"lives\":[";first=true;
          for(float l:b.lives()){o<<(first?"":",")<<l;first=false;}
          o<<"],\"commands\":[";first=true;for(auto c:b.commands){o<<(first?"":",")<<int(c);first=false;}
-         o<<"],\"writes\":"<<b.writes<<",\"unkillable\":"<<b.unkillable<<",\"destroyed\":[";first=true;for(auto k:b.destroyed){o<<(first?"":",")<<k;first=false;}
+         o<<"],\"writes\":"<<b.writes<<",\"sent_back\":"<<b.sentBack<<",\"unkillable\":"<<b.unkillable<<",\"destroyed\":[";first=true;for(auto k:b.destroyed){o<<(first?"":",")<<k;first=false;}
          o<<"]}";
          auto& sb=r.fakeBoss;o<<",\"fake_boss\":{\"active\":"<<(sb.active()?"true":"false")<<",\"defeated\":"<<(sb.defeated()?"true":"false")<<",\"kind\":"<<unsigned(sb.kind())<<",\"lives\":[";first=true;
          for(float l:sb.lives()){o<<(first?"":",")<<l;first=false;}
