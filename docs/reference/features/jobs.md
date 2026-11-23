@@ -641,16 +641,19 @@ name of the mod folder's `jobs\` without `.dsjob.json`), `job_mode` (`coop`, `ra
 same lines): `load NAME [coop|race]`, `go` (start together: the convoy's `team.min` counted from JobJoin, then RaceStart
 with serial `digest32`; alone and offline a countdown in this game only), `abandon`, `unload`, each with the run's
 stamp. Actions go to `puppet.cargo` as `rain N`, `mule 9`, `mulegoto CM`, `catcher 0`, `privateroom 1` then
-`replaycode CODE`, `catcherat X Y Z TYPE` and `mulereinforce N X Y Z` (spawners.h; metres in the game's axes, x and y on
-the ground, z up, from the job's presence axes). A trap is cleaned up when the stage it fired in ends or the run ends
-(finished, failed, abandoned, unloaded): `catcherat_end 101` (the fight ended, the cleared spheres it adds taken out, so
-the save keeps none) and `mulerelease 0`. The spawner handler's refusal (outside a loaded BT area, no patrol path, ...)
+`replaycode CODE`, `catcherat X Y Z TYPE` and `mulereinforce N X Y Z K` (spawners.h; metres in the game's axes, x and y on
+the ground, z up, from the job's presence axes; K a key of the trap's own). A trap is cleaned up when the stage it fired
+in (the stage running when its trigger fired, also when the same sample ends that stage) ends or the run ends
+(finished, failed, abandoned, unloaded): `catcherat_end 101` (that trap's fight ended, the cleared spheres it adds taken
+out, so the save keeps none) and `mulerelease 0 K` (that trap's MULEs only). Cleanup lines run while riding or in a game
+event and wait out a load. The spawner handler's refusal (outside a loaded BT area, no patrol path, no fight made, ...)
 is the trap's message in the info log and `refused`; the run goes on. A catcher boss trap is beaten when the game's
 catcher fight (spawners.h `readFight`) ran and stopped without a game over; that completes a `defeat`. `mod_status` has `job`: `on`, `state`, `id`, `version`, `digest`, `mode`, `stage`,
 `stages`, `elapsed_ms`, `result_ms`, `penalty_ms`, `reason`, `team`, `together`, `members`, `active`, `events_out`,
 `events_in`, `queued`, `dropped`, `arena_step`, `breaches`, `cases_verified`, `fired`, `posted`, `refused`, `reached`.
 The mod log has `JOB ...` rows (`JOB result finished|failed|abandoned MS ms`). The caption: the common telop at
-y 760 while no other caption is up, hidden before each show, at most one show a second and only when the text changed
+y 760 while no other caption is up, hidden before each show (also when Strandbox's caption has the telop: one owner of
+the common telop between the two), at most one show a second and only when the text changed
 (the clock in whole seconds; live 2026-11-23: shown four times a second, the game's telop queue grew under its HUD task and the
 game crashed); the next place, the finish and `marker` actions on the HUD's pings set (ids tagged
 `0x4a42`).
@@ -664,7 +667,9 @@ when the policy says `nobody`). A run of a published job is reported: `job-run-s
 countdown, or on leaving a free start; `team` the convoy id for a start together, 0 for a free start), its own
 events `{seq,kind,arg,ms}` (ms on the run's clock) at most 64 a call and one
 call a second (again after a 429), and `job-run-result` once (`finished` with the `DJT1-` track, `failed`, or
-`abandoned`, also when another job is loaded). The verdict (`verified`/`track-only` with the place and likes, or
+`abandoned`, also when another job is loaded or the job is unloaded). A run is told from the next by a number the glue
+gives each load, never by the runner's address. A call posted while 64 wait is answered at once as "no answer" (status
+0), so a report never waits for an answer that will not come. The verdict (`verified`/`track-only` with the place and likes, or
 `refused` and why) is said in the info log, shown in the caption after the time and logged as `JOB verdict ...`. A
 convoy member's track holds only his part: `verify` in `coop` checks the rules over it and that the claimed time is
 not longer than its span (the convoy's objectives are not in one track). The digest a run names is the document's as
@@ -759,7 +764,7 @@ porter stands):
 | `trigdel N` | trigger N (0 the last) |
 | `rule ROW ON VALUE PENALTY` | ROW 0 no_vehicles, 1 time_limit (VALUE s), 2 min_cases (VALUE), 3 no_death, 4 no_down, 5 no_caught, 6 no_fast_travel; ON 0 off, 1 warn, 2 fail, 3 penalty |
 | `dry`, `back`, `goto` | the dry run, its end, the test-mode teleport to the start (`puppet.ride goto`) |
-| `save`, `copy`, `publish` | `jobs\draft-SLUG.dsjob.json`; the `DSJ1-` string; `job-publish` with the job token |
+| `save`, `copy`, `publish` | `jobs\draft-SLUG.dsjob.json`; the `DSJ1-` string; `job-publish` with the job token (the server's id goes to the draft that was published; a draft opened, made or forked since keeps its own) |
 
 WHEN: 0 enter an area, 1 leave an area, 2 reach a checkpoint, 3 after S seconds from the start, 4 down, 5 caught;
 WHICH: the area's or checkpoint's number (0 the last placed). AT: 0 here, N at checkpoint N. Each trigger is `who:
@@ -781,8 +786,9 @@ traps' cleanup lines posted).
 
 **Tests.** `mod/jobeditor_test.cpp` (pages and pickers post the edit lines; the line, points, areas, traps, messages,
 rules, undo; problems shown and fixed; the documents parsed back identical; the dry run's document finishes in the
-`Runner` with its MULE trap; the paste string has the same digest; HUD places), four mutants
-(`STRANDBOX_NO_CHECK`, `STRANDBOX_SAVE_INVALID`, `STRANDBOX_TRAP_ANY`, `STRANDBOX_UNDO_KEEPS`); `mod/test_strandbox_world.py`
+`Runner` with its MULE trap; the paste string has the same digest; HUD places; a publish answer goes to its own
+draft), five mutants (`STRANDBOX_NO_CHECK`, `STRANDBOX_SAVE_INVALID`, `STRANDBOX_TRAP_ANY`, `STRANDBOX_UNDO_KEEPS`,
+`STRANDBOX_PUBLISH_ANY`); `mod/test_strandbox_world.py`
 (the real mod in the fake world through the real `coop-world`: opened from the debug menu, keys, a line walked, two
 checkpoints, an area with a message, a MULE trap, save, copy, the dry run to the finish, publish, the server's document;
 off without `strandbox`, mutant build `MOD_MUTANT_STRANDBOX_UNGATED`); `unit.cpp` (the config; `CONFIG_STRANDBOX_DEFAULT_ON`).

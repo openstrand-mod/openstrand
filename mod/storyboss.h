@@ -46,6 +46,9 @@ constexpr double HandOffMarginMetres=15.0;
 constexpr uint64_t HandOffHoldMs=2000,HandOffCooldownMs=5000,HandOffLingerMs=250,VisitorFreshMs=2500;
 constexpr uint64_t RejoinQuietMs=3000;
 constexpr uint64_t BossStartGraceMs=30000;
+// While in a fight (owner or visitor), a look that does not see it (BossBattle off without AfterBeatBoss, or the boss not
+// read) is taken as a misread for this long before the fight is left: one bad read never drops a shared fight.
+constexpr uint64_t MisreadGraceMs=1500;
 constexpr double UnknownDistance=-1.0;
 
 const char* kindName(uint8_t kind);
@@ -55,13 +58,14 @@ uint8_t catcherStoryKind(uint8_t catcherType);
 enum class Phase : uint8_t { Running=1, Defeated=2, HandOff=3 };
 // Authoritative owner state (POST payload, format 110):
 //   0 u8 format(110) | 1 u8 phase(1..3) | 2 u8 bossKind(110..114) | 3 u8 nParts(1..8)
-//   4 u8 flags(bit 0: hasStagger) | 5 u8 reserved(0) | 6 u16 ownerDistanceDm(65535=unknown)
+//   4 u8 flags(bit 0: hasStagger) | 5 u8 bossPhase(0: none; Higgs: his phase + 1) | 6 u16 ownerDistanceDm(65535=unknown)
 //   8 u64 handOffTo(nonzero iff phase==HandOff) | 16 nParts*u16 lives(pct*100) | [nParts*u16 stagger(pct*100)]
 struct State {
     Phase phase=Phase::Running;
     uint8_t kind=0;
     double ownerDistance=UnknownDistance;
     uint64_t handOffTo=0;
+    uint8_t bossPhase=0;                   // the lives are percents of this boss phase's full life (bossPhaseOf)
     std::vector<float> lives;
     std::vector<float> stagger;            // empty unless hasStagger
 };
@@ -70,12 +74,13 @@ std::optional<State> decodeState(const std::vector<uint8_t>&);
 
 // Participant damage report (POST payload, format 111):
 //   0 u8 format(111) | 1 u8 bossKind(110..114) | 2 u8 nParts(1..8) | 3 u8 flags(bit 0: hasStagger, bit 1: alive)
-//   4 u16 distanceDm(65535=unknown) | 6 u16 reserved(0)
+//   4 u16 distanceDm(65535=unknown) | 6 u8 bossPhase (as in State) | 7 u8 reserved(0)
 //   8 nParts*u32 cumulativeDamage(pct*1000) | [nParts*u32 cumulativeStagger(pct*1000)]
 struct Report {
     uint8_t kind=0;
     bool alive=true;
     double distance=UnknownDistance;
+    uint8_t bossPhase=0;                   // the reporter's boss phase: damage of another phase is not applied
     std::vector<float> damage;
     std::vector<float> stagger;            // empty unless hasStagger
     bool operator==(const Report&) const;
@@ -94,7 +99,10 @@ struct Part {
     uint64_t humanActor=0,humanEntity=0,humanUnitRva=0; // nonzero only for human parts
     uint8_t humanKind=0;
     uint8_t humanPhase=0;                  // Higgs: the phase whose full life the percent is of
+    uint64_t titanEntity=0;                // titan: the entity whose damage component it is (the record's), as read
 };
+// The boss phase the parts' percents are of, on the wire: Higgs's phase + 1; 0 for every boss with one life.
+uint8_t bossPhaseOf(const std::vector<Part>&);
 
 // One look at this game.
 struct Local {
@@ -173,6 +181,8 @@ struct Counters {
     uint64_t statesTaken=0,reportsTaken=0,damageApplied=0,staggerApplied=0,writes=0,mirrorWrites=0;
     uint64_t mirrorSkippedRate=0,mirrorSkippedThreshold=0;
     uint64_t handOffsSent=0,handOffsTaken=0,merges=0,refusedUnknown=0,kindMismatch=0,malformed=0;
+    uint64_t phaseMismatch=0;              // states and reports of another boss phase (Higgs), not applied
+    uint64_t misreads=0;                   // looks in a fight that did not see it, waited out (MisreadGraceMs)
     uint64_t startWaits=0;                 // fights waited out as still starting (bare or human boss not spawned; once per fight)
 };
 
@@ -217,6 +227,7 @@ private:
     std::vector<Part> parts_;
     bool refusedNoted_=false;
     uint64_t bossSince_=0;                 // first look in this BossBattle, or the last one with start-up flags
+    uint64_t misreadSince_=0;              // the first look in a row, in a fight, that did not see it
     bool startNoted_=false;
     std::string lastRefusal_;
     bool offTold_=false;
@@ -263,6 +274,7 @@ private:
 struct CatcherDetail {
     bts::Catcher catcher;
     uint64_t titanDamage=0;                // titan: catcher.life is its damage component's state +0x50
+    uint64_t titanEntity=0;                // titan: the record's entity (the component's owner when read)
     bool hasPos=false;
     std::array<double,3> pos{};            // core/relay axes (game x, game z, game y)
 };

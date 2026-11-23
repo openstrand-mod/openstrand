@@ -60,6 +60,7 @@ struct Result {
     bool ok=false;std::string line;     // line: what the editor's log says ("refused ..." when not ok)
     Effect effect=Effect::None;
     std::string file,text;              // Save, Copy: the file name (without folder) and its text; OpenFile: the name; OpenServer: the id
+    uint64_t draft=0;                   // Publish: the draft's identity (Editor::draftSerial), to hand back with the server's id
 };
 struct Here { bool known=false;jobs::Point at; };   // the porter's place (presence axes)
 struct Mark { jobs::Point at;std::string what; };
@@ -87,7 +88,10 @@ public:
     // ---- Edits: one command line, "VERB ARGS" without "edit" (the mod strips it) --------------------------------------
     Result apply(const std::string& verbAndArgs,const Here&,uint64_t now=0);
     bool load(const std::string& text,std::string* why);   // a document, a DSJ1- string or a DSR1- route: the new draft
-    void published(const std::string& id,unsigned version); // the server's id: publishing again makes a new version
+    // The server's id for the draft that was published (`draft`: Result::draft of its Publish): publishing again makes a
+    // new version. Ignored when another draft is open now (opened, new or forked since the publish was asked).
+    void published(const std::string& id,unsigned version,uint64_t draft);
+    uint64_t draftSerial() const {return draftSerial_;}     // a new number for every new, opened or forked draft
     void dryRunOver(const std::string& line);           // the dry run ended: shown again with its result
     bool dryRun() const {return dry_;}
     // ---- Recording the line (fed every tick while it records, shown or not) -----------------------------------------
@@ -135,6 +139,6 @@ private:
     std::vector<std::string> errors_;std::deque<jobs::Job> undo_;
     std::vector<jobs::Point> raw_;uint64_t rawAt_=0;unsigned finishRadius_=10;
     std::vector<std::vector<Row>> rows_;unsigned level_=0;size_t page_=0,row_=0,param_=0;std::string typed_;
-    std::deque<std::string> log_;std::vector<std::string> drafts_;unsigned edits_=0,refused_=0;
+    std::deque<std::string> log_;std::vector<std::string> drafts_;unsigned edits_=0,refused_=0;uint64_t draftSerial_=1;
 };
 }

@@ -4,6 +4,7 @@
 namespace mod::jobclient {
 namespace {
 std::optional<json::Value> parsed(const std::string& body){try{return json::parse(body);}catch(const std::exception&){return std::nullopt;}}
+std::string printable(const std::string& s){std::string o;for(unsigned char c:s)o+=char(c>=0x20&&c<0x7f&&c!='"'&&c!='\\'?c:'?');return o;}   // for the mod log
 }
 std::string quote(const std::string& s){return json::Value(s).dump();}
 std::string errorOf(const std::string& body){auto v=parsed(body);if(!v||!v->isObject())return {};return v->get("message").isString()?v->get("message").string():v->get("error").string();}   // the server: {"status","code","message"}
@@ -121,10 +122,49 @@ void Reporter::answer(const Request& r,const Answer& a,uint64_t now){
         done_=true;}
 }
 
+// ---- The loaded run's reports -----------------------------------------------------------------------------------------
+bool Reports::same(const jobs::Runner* r,uint64_t serial) const {
+#ifndef MUTANT_JOB_REPORT_ADDRESS
+    return r&&serial==serial_;
+#else
+    (void)serial;return r&&r==for_;   // the mutant: the runner's address names the run
+#endif
+}
+Reports::Tick Reports::tick(const jobs::Runner* r,uint64_t serial,const std::vector<std::pair<jobs::TeamEvent,uint64_t>>& own,const std::function<std::string()>& track,uint64_t now){
+    Tick t;
+    const auto under=[](jobs::State s){return s==jobs::State::Running||s==jobs::State::Suspended;};
+    if(r&&(!report_||report_->done())&&!same(r,serial)&&serverId(r->job().id)&&under(r->state())){
+        report_=std::make_unique<Reporter>(*r);serial_=serial;for_=r;ended_=false;told_=false;
+        t.notes.push_back("JOB report: run start, convoy "+std::to_string(r->team())+"\n");}
+    // The run this report was for is gone (unloaded, another job loaded): abandoned for the server.
+    if(report_&&!ended_&&!same(r,serial)){ended_=true;report_->end("abandoned",0,std::string());}
+    if(report_&&same(r,serial)){
+        for(auto& e:own)report_->event(e.first,e.second);
+        const auto st=r->state();
+        if(!ended_&&(st==jobs::State::Finished||st==jobs::State::Failed||st==jobs::State::Abandoned)){
+            ended_=true;const bool done=st==jobs::State::Finished;
+            report_->end(done?"finished":st==jobs::State::Failed?"failed":"abandoned",done?r->result():r->elapsed(),done&&track?track():std::string());}}
+    if(!report_)return t;
+    t.post=report_->next(now);
+    if(report_->done()&&!told_){told_=true;
+        if(auto v=report_->verdict()){
+            t.notes.push_back("JOB verdict "+printable(v->verdict)+" place "+std::to_string(v->place)+" likes "+std::to_string(v->likes)+(v->reason.empty()?std::string():" ("+printable(v->reason)+")")+"\n");
+            if(same(r,serial))t.verdict=text(*v);}
+        else t.notes.push_back("JOB run not recorded by the server: "+printable(report_->refused())+"\n");}
+    return t;
+}
+
 // ---- The worker -------------------------------------------------------------------------------------------------------
 Worker::Worker(std::function<Answer(const Request&)> send):send_(std::move(send)){thread_=std::thread([this]{run();});}
 Worker::~Worker(){{std::lock_guard<std::mutex> g(lock_);stop_=true;}wake_.notify_all();if(thread_.joinable())thread_.join();}
-void Worker::post(Request r){{std::lock_guard<std::mutex> g(lock_);if(in_.size()<64)in_.push_back(std::move(r));}wake_.notify_all();}
+void Worker::post(Request r){
+    {std::lock_guard<std::mutex> g(lock_);
+     if(in_.size()<QueueMax)in_.push_back(std::move(r));
+#ifndef MUTANT_JOB_WORKER_DROPS
+     else out_.push_back({std::move(r),Answer{}});   // full: no answer, at once
+#endif
+    }
+    wake_.notify_all();}
 std::vector<std::pair<Request,Answer>> Worker::take(){std::lock_guard<std::mutex> g(lock_);auto v=std::move(out_);out_.clear();return v;}
 size_t Worker::pending() const {std::lock_guard<std::mutex> g(lock_);return in_.size()+(sending_?1:0);}
 void Worker::run(){
@@ -132,7 +172,7 @@ void Worker::run(){
         Request r;
         {std::unique_lock<std::mutex> g(lock_);wake_.wait(g,[this]{return stop_||!in_.empty();});if(stop_)return;r=std::move(in_.front());in_.pop_front();sending_=true;}
         Answer a=send_(r);
-        {std::lock_guard<std::mutex> g(lock_);sending_=false;if(out_.size()<128)out_.push_back({std::move(r),std::move(a)});}
+        {std::lock_guard<std::mutex> g(lock_);sending_=false;out_.push_back({std::move(r),std::move(a)});}   // taken every tick
     }
 }
 }

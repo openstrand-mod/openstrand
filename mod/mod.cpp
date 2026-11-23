@@ -353,24 +353,48 @@ struct Runtime final:ds::Transport {
     std::unique_ptr<mod::puppet::OwnBody> own;std::unique_ptr<mod::puppet::Double> ownTwin;uint64_t ownEntity=0;unsigned dressMask=mod::puppet::DressArtPartsInPlace;
     bool partnerMode() const {return twinMode==TwinMode::Peer||twinMode==TwinMode::Own;}
     std::filesystem::path cargoCommand;std::function<void(uint32_t,const mod::puppet::Transform&)> cargoCreate;
-    // Open-world spawner lab commands (spawners.h, puppet.cargo): the MULEs mulereinforce made and the last catcherat.
-    std::vector<uint32_t> spawnedMules;std::optional<mod::spawners::CatcherResult> lastCatcherAt;std::optional<mod::spawners::Vec3> lastCatcherPoint;
-    // catcherat_end 101/104: the cleared spheres before the end; until keepClearUntil every new one is taken out again.
-    std::vector<mod::spawners::Sphere> keepClearBefore;uint64_t keepClearUntil=0;size_t keepClearTaken=0;
+    // Open-world spawner lab commands (spawners.h, puppet.cargo): what they made in this world (the MULEs by trap key, the
+    // last catcher fight, the keep-clear window of catcherat_end 101/104), forgotten at a load.
+    mod::spawners::Made spawnMade;
+    // Cleanup lines (catcherat_end, mulerelease) the gate refused (a load, a cutscene): tried again until SpawnRetryMs.
+    static constexpr uint64_t SpawnRetryMs=120000;
+    std::vector<std::pair<mod::spawners::Command,uint64_t>> spawnRetry;
     // catcherkeep / catcherfar: the territories kept alive (one engine reference each) and the one a far fight borrows.
     mod::spawners::FarState farState;
+    // For the keep-clear window: `loaded` is false in a load or a Game Over (the game's flags; unread: any gate), written
+    // only in the world (a cutscene or another game event waits).
+    mod::spawners::KeepClear::Look spawnLook(){
+        mod::spawners::KeepClear::Look l;l.inWorld=inWorldNow();l.porter=anchorNow().entity;
+        if(!sampler)return l;
+        auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+        l.loaded=cache.available&&(u.flagsKnown?!(u.flags&(mod::ui::LoadingMask|mod::ui::bit(13))):!cache.gated);   // bit 13: GameOver
+        sampler->read(sampler->base+mod::spawners::CatcherManagerSlot,&l.manager,8);
+        return l;}
     void tickSpawners(uint64_t now){
-        if(!keepClearUntil||!sampler)return;
-        if(now>=keepClearUntil){keepClearUntil=0;note(("SPAWN keep-clear over: "+std::to_string(keepClearTaken)+" cleared sphere(s) taken out\n").c_str());return;}
+        if(!sampler)return;
+        if(const uint64_t porter=anchorNow().entity;porter&&spawnMade.world(porter))
+            note("SPAWN another world (a load): the MULE ids and the catcher fight made before are forgotten\n");
+        if(!spawnRetry.empty()){
+            auto due=std::move(spawnRetry);spawnRetry.clear();
+            for(auto& [c,until]:due){
+                if(now>=until){note("SPAWN cleanup line dropped: the gate refused it for 120 s\n");continue;}
+                runSpawner(c,anchorNow(),true,until);}}
+        using S=mod::spawners::KeepClear::Step;
+        auto& keep=spawnMade.keep;if(!keep.on())return;
+        const auto step=keep.step(spawnLook(),now);
+        if(step==S::Ended){note(("SPAWN keep-clear over: "+std::to_string(keep.taken)+" cleared sphere(s) taken out\n").c_str());return;}
+        if(step!=S::Write)return;   // off, or a game event: nothing written
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
         auto poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
-        if(size_t n=mod::spawners::removeNewSpheres(*sampler,sampler->base,keepClearBefore,poke)){keepClearTaken+=n;
+        if(size_t n=mod::spawners::removeNewSpheres(*sampler,sampler->base,keep.before(),poke)){keep.taken+=n;
             note(("SPAWN took out "+std::to_string(n)+" new cleared sphere(s)\n").c_str());}
 #endif
     }
-    void runSpawner(const mod::spawners::Command& c,const mod::puppet::Anchor& anchor,bool gameContext){
+    // retryUntil: a cleanup line tried again (0: from the command path).
+    void runSpawner(const mod::spawners::Command& c,const mod::puppet::Anchor& anchor,bool gameContext,uint64_t retryUntil=0){
         auto log=[this](const std::string& row){note(row.c_str());};
         mod::spawners::Gate g;g.puppetProbe=config.puppetProbe&&!cargoCommand.empty();g.gameThread=gameContext;g.inWorld=inWorldNow();g.inEvent=inEvent;g.riding=cache.local.vehicle!=0;
+        g.loaded=cache.available&&!cache.gated;
         using V=mod::spawners::Verb;
         const char* verb=c.verb==V::CatcherAt||c.verb==V::CatcherAtMove?"catcherat":c.verb==V::MuleReinforce?"mulereinforce":nullptr;
         auto news=[&](const std::string& refused){if(verb&&spawnNews.size()<16)spawnNews.push_back({verb,refused});};   // for a job's trap (tickJobs)
@@ -393,18 +417,24 @@ struct Runtime final:ds::Transport {
             mod::spawners::Gate r=g;r.inWorld=true;r.inEvent=false;r.riding=false;
             if(auto why=mod::spawners::gate(r);!why.empty()){log("SPAWN refused: "+why+"\n");return;}
             mod::spawners::catcherKept(*sampler,sampler->base,farState,log);return;}
-        if(auto why=mod::spawners::gate(g);!why.empty()){log("SPAWN refused: "+why+"\n");news(why);return;}
+        if(auto why=mod::spawners::gate(g,c);!why.empty()){
+            // A trap's cleanup is never lost: again on a later tick (after a load it finds nothing of the old world's).
+            if(mod::spawners::cleanup(c)&&gameContext&&g.puppetProbe&&spawnRetry.size()<16){
+                if(!retryUntil)log("SPAWN cleanup line waits: "+why+"\n");
+                spawnRetry.push_back({c,retryUntil?retryUntil:mod::nowMs()+SpawnRetryMs});return;}
+            log("SPAWN refused: "+why+"\n");news(why);return;}
         std::optional<mod::spawners::Vec3> porter;if(anchor.pose.available)porter=mod::puppet::transform(anchor.pose).position;
         try{
             if(c.verb==V::CatcherAt||c.verb==V::CatcherAtMove){
                 auto api=mod::spawners::nativeCatcher(*sampler);auto r=mod::spawners::catcherAt(*sampler,sampler->base,c,api,log);
                 news(r.refused);
-                if(r.refused.empty()){lastCatcherAt=r;lastCatcherPoint=c.at;}}
+                if(r.refused.empty()){spawnMade.fight=r;spawnMade.point=c.at;}}
             else if(c.verb==V::CatcherAtEnd){
                 auto api=mod::spawners::nativeCatcher(*sampler);
-                if(c.mode>=mod::spawners::NoSphere){keepClearBefore=mod::spawners::clearedSpheres(*sampler,sampler->base);keepClearTaken=0;
-                    keepClearUntil=mod::nowMs()+mod::spawners::KeepClearMs;}
-                mod::spawners::catcherEnd(*sampler,sampler->base,c,api,lastCatcherAt?&*lastCatcherAt:nullptr,lastCatcherPoint?&*lastCatcherPoint:nullptr,log);}
+                auto before=mod::spawners::clearedSpheres(*sampler,sampler->base);
+                const bool sent=mod::spawners::catcherEnd(*sampler,sampler->base,c,api,spawnMade.fight?&*spawnMade.fight:nullptr,spawnMade.point?&*spawnMade.point:nullptr,log);
+                if(sent){spawnMade.fight.reset();spawnMade.point.reset();   // ended: a second end finds no fight of ours
+                    if(c.mode>=mod::spawners::NoSphere)spawnMade.keep.arm(std::move(before),spawnLook(),mod::nowMs());}}
             else if(c.verb==V::CatcherKeepNear){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::catcherKeepNear(*sampler,sampler->base,c,porter,farState,farApi,log);}
             else if(c.verb==V::ArenaRestore){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::arenaRestore(*sampler,sampler->base,farState,farApi,log);}
             else if(c.verb==V::ArenaKeep){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::arenaKeep(*sampler,sampler->base,c,farState,farApi,log);}
@@ -413,7 +443,7 @@ struct Runtime final:ds::Transport {
             else if(c.verb==V::CatcherFar){
                 auto api=mod::spawners::nativeCatcher(*sampler);auto farApi=mod::spawners::nativeFar(*sampler);
                 auto r=mod::spawners::catcherFar(*sampler,sampler->base,c,api,farApi,farState,log);
-                if(r.refused.empty()){lastCatcherAt=r;lastCatcherPoint=c.at;}}
+                if(r.refused.empty()){spawnMade.fight=r;spawnMade.point=c.at;}}
             else if(c.verb==V::MissionStart){auto m=mod::spawners::nativeMissions(*sampler);mod::spawners::missionStart(*sampler,sampler->base,c,m,log);}
             else if(c.verb==V::SceneFact){auto facts=mod::spawners::nativeFacts(*sampler);mod::spawners::sceneFact(*sampler,sampler->base,c,facts,log);}
             else if(c.verb==V::CatcherFarDrop){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::catcherFarDrop(*sampler,sampler->base,c,farApi,farState,log);}
@@ -421,8 +451,9 @@ struct Runtime final:ds::Transport {
                 auto api=mod::spawners::nativeMules(*sampler);
                 auto made=mod::spawners::muleReinforce(*sampler,sampler->base,c,api,porter,log);
                 news(made.empty()?std::string("no MULEs made (the mod log says why)"):std::string());
-                for(auto id:made)spawnedMules.push_back(id);}
-            else{auto api=mod::spawners::nativeMules(*sampler);spawnedMules=mod::spawners::muleRelease(*sampler,sampler->base,c,api,spawnedMules,log);}
+                spawnMade.addMules(c.trap,made);}
+            else{auto api=mod::spawners::nativeMules(*sampler);   // this key's MULEs only (a job trap's, or the lab's own)
+                auto ids=spawnMade.takeMules(c.trap);spawnMade.addMules(c.trap,mod::spawners::muleRelease(*sampler,sampler->base,c,api,ids,log));}
         }catch(const std::exception& e){log(std::string("SPAWN unavailable: ")+e.what()+"\n");news(std::string("unavailable: ")+e.what());}
     }
     std::vector<std::pair<std::string,std::string>> spawnNews;   // what the spawner commands did (verb, refusal or ""), for tickJobs
@@ -3159,8 +3190,7 @@ struct Runtime final:ds::Transport {
     Background<mod::help::Api> jobHudJob;bool jobHudTried=false;std::optional<mod::help::Api> jobHud;
     // The server's jobs (jobclient.h, with job_token and online_server): its policy over the config, jobs fetched by id,
     // the list, the board, likes, publishing, and the run's reports. Every call on the worker's thread.
-    std::unique_ptr<mod::jobclient::Worker> jobWorker;std::optional<mod::jobclient::Policy> jobPolicy;std::unique_ptr<mod::jobclient::Reporter> jobReport;
-    const void* jobReportFor=nullptr;bool jobReportEnded=false;uint64_t jobPolicyAt=0;
+    std::unique_ptr<mod::jobclient::Worker> jobWorker;std::optional<mod::jobclient::Policy> jobPolicy;mod::jobclient::Reports jobReports_;uint64_t jobPolicyAt=0;
     std::vector<mod::hudmarkers::Mark> jobMarksNow;std::atomic<uint64_t> fakeJobFlags{0};std::atomic<bool> fakeJobFlagsKnown{false};std::atomic<int> fakeJobFight{-1};std::optional<bool> jobFight;uint64_t jobFightAt=0;
     mod::jobaction::Facts jobFacts(){
         mod::jobaction::Facts f;f.limit=mod::jobs::tierOf(config.jobActions).value_or(mod::jobs::Tier::Message);f.saves=config.jobSaves;f.fallback=config.jobArenaFallback;
@@ -3221,8 +3251,8 @@ struct Runtime final:ds::Transport {
         auto& g=*jobGlue;
         for(auto& [req,ans]:jobWorker->take()){
             const std::string& tag=req.tag;
-            if(tag.rfind("run-",0)==0){if(jobReport)jobReport->answer(req,ans,now);continue;}
-            if(tag=="publish-sb"||tag=="edit-fetch"){strandboxAnswer(tag,ans);continue;}
+            if(tag.rfind("run-",0)==0){jobReports_.answer(req,ans,now);continue;}
+            if(tag.rfind("publish-sb:",0)==0||tag=="edit-fetch"){strandboxAnswer(tag,ans);continue;}
             if(ans.status!=200){note(("JOB server "+tag+": "+(ans.status?std::to_string(ans.status)+" "+mod::jobclient::errorOf(ans.body):std::string("no answer"))+"\n").c_str());
                 if(tag!="policy")jobSay("The server said no ("+tag+"): "+(ans.status?mod::jobclient::errorOf(ans.body):std::string("no answer"))+".");continue;}
             if(tag=="policy"||tag=="list"){
@@ -3250,32 +3280,16 @@ struct Runtime final:ds::Transport {
                 jobSay("Published: "+v.get("id").string()+".");continue;}
         }
     }
-    // The run's reports: run-start at the go (the convoy id as its team), the runner's own events, the result once.
+    // The run's reports (jobclient.h Reports): run-start at the go (the convoy id as its team), the runner's own events,
+    // the result once; abandoned when the run is gone. Every tick, also with no job loaded (an unload ends the report).
     void jobReports(uint64_t now){
         if(!jobWorker)return;
-        auto& g=*jobGlue;const auto* r=g.runner();
-        if(r&&(!jobReport||jobReport->done())&&jobReportFor!=r&&mod::jobclient::serverId(r->job().id)&&(r->state()==mod::jobs::State::Running||r->state()==mod::jobs::State::Suspended)){
-            jobReport=std::make_unique<mod::jobclient::Reporter>(*r);
-            jobReportFor=r;jobReportEnded=false;jobReportTold=false;note(("JOB report: run start, convoy "+std::to_string(r->team())+"\n").c_str());}
-        // The run this report was for is gone (another job loaded, unloaded): abandoned for the server.
-        if(jobReport&&!jobReportEnded&&jobReportFor!=r){jobReportEnded=true;jobReport->end("abandoned",0,std::string());}
-        auto own=g.takeOwn();
-        if(jobReport&&r&&jobReportFor==r){
-            for(auto& e:own)jobReport->event(e.first,e.second);
-            const auto st=r->state();
-            if(!jobReportEnded&&(st==mod::jobs::State::Finished||st==mod::jobs::State::Failed||st==mod::jobs::State::Abandoned)){
-                jobReportEnded=true;const bool done=st==mod::jobs::State::Finished;
-                jobReport->end(done?"finished":st==mod::jobs::State::Failed?"failed":"abandoned",done?r->result():r->elapsed(),done?g.trackText():std::string());}}
-        if(!jobReport)return;
-        const bool wasDone=jobReport->done();
-        if(auto q=jobReport->next(now))jobWorker->post(*q);
-        if(!wasDone&&jobReport->done()){}   // (done is set in answer())
-        if(jobReport->done()&&!jobReportTold){jobReportTold=true;
-            if(auto v=jobReport->verdict()){const auto t=mod::jobclient::text(*v);note(("JOB verdict "+v->verdict+" place "+std::to_string(v->place)+" likes "+std::to_string(v->likes)+(v->reason.empty()?std::string():" ("+routeJson(v->reason)+")")+"\n").c_str());
-                if(jobReportFor==g.runner())g.verdict(t);}
-            else note(("JOB run not recorded by the server: "+routeJson(jobReport->refused())+"\n").c_str());}
+        auto& g=*jobGlue;
+        auto t=jobReports_.tick(g.runner(),g.serial(),g.takeOwn(),[&g]{return g.trackText();},now);
+        for(auto& n:t.notes)note(n.c_str());
+        if(t.post)jobWorker->post(*t.post);
+        if(t.verdict)g.verdict(*t.verdict);
     }
-    bool jobReportTold=false;
     // The runner's action lines to the command path.
     void jobPostLines(uint64_t now){
         for(auto& p:jobGlue->takePosts()){
@@ -3300,7 +3314,7 @@ struct Runtime final:ds::Transport {
             jobPostLines(now);   // a job unloaded mid-run (puppet.job unload, a stopped dry run): its traps' cleanup lines
             for(auto& l:g.takeLog())note(l.c_str());
             for(auto& l:g.takeLines())jobSay(l);
-            jobMarksNow.clear();jobTelop(now,std::u16string());if(jobReport){if(auto q=jobReport->next(now))jobWorker->post(*q);}return;}
+            jobMarksNow.clear();jobTelop(now,std::u16string());jobReports(now);return;}   // an unloaded run's report ends as abandoned
         // The convoy's signals (and the start together's answer).
         for(auto& n:takeGroupSignals(SignalQueue::Jobs)){mod::jobrunner::SignalIn in;in.source=n.source;in.name=n.name;in.kind=n.kind;in.serial=n.serial;in.target=n.target;g.signal(in,now);}
         // One sample: presence axes (y up), as route challenges.
@@ -3369,10 +3383,14 @@ struct Runtime final:ds::Transport {
         std::string narrow;for(char16_t ch:text)narrow+=char(ch<0x80?ch:'?');
         auto step=jobCaption.tick(narrow,busy,now);
         if(!jobHud)return;
-        if(step.hide)jobHud->hide();   // the game drops its queue of telops at once (help.h), before ours is shown again
-        if(step.show){mod::help::Place place;place.y=760;if(!jobHud->show(u"Job",text,place))jobCaption.tick(std::string(),false,now);}
+        // The game drops its queue of telops at once on a hide (help.h): before ours is shown again, and before it takes
+        // the telop from Strandbox's caption (one owner, jobrunner.h Telop).
+        using W=mod::jobrunner::Telop::Who;
+        if(step.show){const bool other=telopOwner.show(W::Job);if(step.hide||other)jobHud->hide();
+            mod::help::Place place;place.y=760;if(!jobHud->show(u"Job",text,place))jobCaption.tick(std::string(),false,now);}
+        else if(step.hide&&telopOwner.hide(W::Job))jobHud->hide();
     }
-    mod::jobrunner::Caption jobCaption;uint64_t fakeJobShows=0,fakeJobHides=0;
+    mod::jobrunner::Caption jobCaption;mod::jobrunner::Telop telopOwner;uint64_t fakeJobShows=0,fakeJobHides=0;
     // --- Strandbox, the job editor (jobeditor.h, docs/reference/features/jobs.md "The editor in the game"): config `strandbox` (off; on
     // in test mode; needs jobs). One draft, edited by `puppet.job` "edit VERB ARGS" lines: the telop's rows post them to
     // the command path, a test driver writes them. Shown on the common telop (F7 -> Strandbox, F7 again hides it, or
@@ -3454,7 +3472,8 @@ struct Runtime final:ds::Transport {
             if(!jobWorker){strandboxSay("not published: publishing needs the job token (job_token) and online_server");break;}
             if(jobPolicy&&jobPolicy->jobs=="nobody"){strandboxSay("not published: this server takes no jobs (its policy)");break;}
             auto j=mod::jobs::parse(r.text);if(!j){strandboxSay("not published: the draft could not be read back");break;}
-            jobWorker->post({"publish-sb","POST","/coop/job-publish","{\"job\":"+mod::jobclient::quote(mod::jobs::encodePaste(*j))+"}"});break;}
+            // Tagged with the draft it is for: the answer names that draft, not whatever is open when it comes back.
+            jobWorker->post({"publish-sb:"+std::to_string(r.draft),"POST","/coop/job-publish","{\"job\":"+mod::jobclient::quote(mod::jobs::encodePaste(*j))+"}"});break;}
         case E::DryRun:{
             std::string why;
             if(const auto* x=jobGlue->runner();x&&(x->state()==mod::jobs::State::Running||x->state()==mod::jobs::State::Suspended||x->state()==mod::jobs::State::Held))why="a job is under way";
@@ -3495,7 +3514,8 @@ struct Runtime final:ds::Transport {
             strandboxSay("opened "+editor->draft().name+" from the server");strandboxShow();return;}
         json::Value v;try{v=json::parse(ans.body);}catch(const std::exception&){strandboxSay("the server's answer is not JSON");return;}
         const std::string id=v.get("id").string();const auto version=unsigned(v.get("version").integer());
-        editor->published(id,version);
+        uint64_t draft=0;try{draft=std::stoull(tag.substr(tag.find(':')+1));}catch(const std::exception&){}
+        editor->published(id,version,draft);
         note(("JOB published "+id+" v"+std::to_string(version)+" digest "+v.get("digest").string()+" (Strandbox)\n").c_str());jobSay("Published: "+id+".");
     }
     // F7 (or strandbox_key) with a draft open: shown <-> hidden. true when it did; else the caller does its own toggle.
@@ -3544,9 +3564,11 @@ struct Runtime final:ds::Transport {
         {std::string text;if(editor->shown())text=editor->title()+"\n"+editor->body(here);
          const auto st=editorCaption.tick(text,false,now);
          if((st.hide||st.show)&&jobHudReady()){
-             if(st.hide)jobHud->hide();
-             if(st.show){mod::help::Place place;place.x=140;place.y=120;const auto cut=text.find('\n');
-                 if(!jobHud->show(mod::debugmenu::wide(text.substr(0,cut)),mod::debugmenu::wide(text.substr(cut+1)),place))editorCaption.tick(std::string(),false,now);}}
+             using W=mod::jobrunner::Telop::Who;
+             if(st.show){const bool other=telopOwner.show(W::Editor);if(st.hide||other)jobHud->hide();   // the job's caption goes first
+                 mod::help::Place place;place.x=140;place.y=120;const auto cut=text.find('\n');
+                 if(!jobHud->show(mod::debugmenu::wide(text.substr(0,cut)),mod::debugmenu::wide(text.substr(cut+1)),place))editorCaption.tick(std::string(),false,now);}
+             else if(st.hide&&telopOwner.hide(W::Editor))jobHud->hide();}
          editorUp=editorCaption.up();}
         // Its places on the HUD (tickJobs filled the job's own this tick), not during a dry run.
         if(editor->active()&&!editorDry)for(auto& m:editor->marks(here)){
@@ -3802,6 +3824,7 @@ struct Runtime final:ds::Transport {
     static constexpr uint64_t DebugVehicleMs=20000;   // a body may come late: wait 20 s
     struct DebugVehicle {std::string id;uint64_t since=0;bool done=false;uint8_t kind=0;std::array<double,3> at{};std::set<uint64_t> before;};
     std::vector<DebugVehicle> debugVehicleRequests;uint64_t debugVehicleSerial=0,debugPorter=0,debugObserveAt=0;
+    size_t debugVehiclesAsked=0;   // in this world (the cap; the requests themselves go once concluded)
     mod::testmode::Dropper debugDropper;
     struct DebugCargo {uint32_t key=0;std::array<double,3> at{};uint64_t since=0;std::set<std::pair<uint32_t,uint64_t>> before;};
     std::vector<DebugCargo> debugCargoRequests;
@@ -3859,7 +3882,7 @@ struct Runtime final:ds::Transport {
         }
         if(action.kind==K::Truck||action.kind==K::Bike){
             if(!config.puppetProbe)return "refused: experimental vehicle body promotion requires puppet_probe";
-            if(!mod::commands::debugVehicleRoom(debugVehicleRequests.size()))return "refused: four debug vehicle requests per world; reload to reset";
+            if(!mod::commands::debugVehicleRoom(debugVehiclesAsked))return "refused: four debug vehicle requests per world; reload to reset";
             if(!debugVehicles){
 #ifdef MOD_FAKE_NETWORK
                 debugVehicles=fakeParkedApi();
@@ -3876,7 +3899,7 @@ struct Runtime final:ds::Transport {
             if(!debugVehicles->spawn(v))return "refused: vehicle unit/resource unavailable";
             if(vehicleBodyPorter!=anchor.entity)vehicleBodyRequests.clear();
             vehicleBodyPorter=anchor.entity;vehicleBodyRequests.push_back({mod::vehiclebody::Probe(v,request.before,now),true});
-            debugVehicleRequests.push_back(std::move(request));
+            debugVehicleRequests.push_back(std::move(request));++debugVehiclesAsked;
             return "queued: UNVERIFIED actor-backed vehicle "+v.id+"; may be saved; prompt/driving not established";
         }
         return "refused: unknown action";
@@ -3899,7 +3922,7 @@ struct Runtime final:ds::Transport {
         if(!wanted&&!debugActions.waiting()&&debugCargoRequests.empty()&&debugVehicleRequests.empty()&&!debugHealthWaiting)return;
         auto anchor=anchorNow();
         if(debugPorter!=anchor.entity){
-            debugDropper=mod::testmode::Dropper{};debugCargoRequests.clear();debugVehicleRequests.clear();debugPorter=anchor.entity;
+            debugDropper=mod::testmode::Dropper{};debugCargoRequests.clear();debugVehicleRequests.clear();debugVehiclesAsked=0;debugPorter=anchor.entity;
             if(debugHealthWaiting){debugHealthWaiting.reset();debugLog("refused: blood not set: the porter changed while the setter was checked");}
         }
         mod::commands::DebugState state;state.enabled=on;state.thread=true;state.identity=anchor.entity;
@@ -3953,6 +3976,8 @@ struct Runtime final:ds::Transport {
                          <<", LOD "<<bare->lod<<", id '"<<bare->id<<"', "<<(named!=copies.end()?"named by id":"not named by id")<<"): nothing drawn";}
                         else o<<"; no new actor of that unit near the asked spot";}
                     debugLog(o.str());}}}
+            // Concluded requests go: an empty list lets this tick return early again.
+            debugVehicleRequests.erase(std::remove_if(debugVehicleRequests.begin(),debugVehicleRequests.end(),[](const DebugVehicle& r){return r.done;}),debugVehicleRequests.end());
         }catch(const std::exception& e){debugLog(std::string("refused: ")+e.what());}
     }
     void tickTestMode(uint64_t now){
@@ -7717,9 +7742,17 @@ struct Runtime final:ds::Transport {
                     auto u=mod::ui::read(*sampler,sampler->base,cache.available);
                     auto l=mod::storyboss::readLocal(*sampler,sampler->base,{0,0,0},0,true,false,replayFact()==1,u.flags,u.flagsKnown,true,humans);
                     std::string row="STORYBOSS test: ";
-                    if(l.understood&&!l.parts.empty()){
+                    // As the sharing: never during a load, a Game Over or a cutscene (the boss's memory may be going).
+                    if(!cache.available||cache.gated)row+="refused: not in play (a load, a Game Over or a cutscene)";
+                    else if(l.understood&&!l.parts.empty()){
                         const float before=l.parts[0].percent,next=std::max(before-float(*v-100),mod::storyboss::Floor);
-                        try{mod::storyboss::nativeHurt(*sampler)(l.parts[0],next);row+=std::string(mod::storyboss::kindName(l.kind))+" at "+std::to_string(before)+" % hurt by "+std::to_string(*v-100);}
+                        if(!(next<before))row+=std::string(mod::storyboss::kindName(l.kind))+" at "+std::to_string(before)+" %: at the floor, nothing written";
+                        else try{mod::storyboss::nativeHurt(*sampler)(l.parts[0],next);
+                            // The writer re-reads and may refuse: only a life that changed is a hit.
+                            auto after=mod::storyboss::readLocal(*sampler,sampler->base,{0,0,0},0,true,false,replayFact()==1,u.flags,u.flagsKnown,true,humans);
+                            const float now=after.understood&&!after.parts.empty()?after.parts[0].percent:before;
+                            row+=now<before?std::string(mod::storyboss::kindName(l.kind))+" at "+std::to_string(before)+" % hurt by "+std::to_string(*v-100)+", now "+std::to_string(now)+" %"
+                                           :std::string(mod::storyboss::kindName(l.kind))+" at "+std::to_string(before)+" %: the writer refused (life unchanged)";}
                         catch(const std::exception& e){row+=std::string("no writer: ")+e.what();}
                     }else row+="no understood story boss ("+l.refusalReason+")";
                     note((row+"\n").c_str());
@@ -8834,7 +8867,7 @@ unsigned mod_status(char* out,unsigned cap) {
           <<",\"states_taken\":"<<k.statesTaken<<",\"reports_taken\":"<<k.reportsTaken<<",\"damage_applied\":"<<k.damageApplied<<",\"stagger_applied\":"<<k.staggerApplied
           <<",\"writes\":"<<k.writes<<",\"mirror_writes\":"<<k.mirrorWrites<<",\"mirror_skipped_rate\":"<<k.mirrorSkippedRate<<",\"mirror_skipped_threshold\":"<<k.mirrorSkippedThreshold
           <<",\"hand_offs_sent\":"<<k.handOffsSent<<",\"hand_offs_taken\":"<<k.handOffsTaken<<",\"merges\":"<<k.merges
-          <<",\"refused_unknown\":"<<k.refusedUnknown<<",\"start_waits\":"<<k.startWaits<<",\"kind_mismatch\":"<<k.kindMismatch<<",\"malformed\":"<<k.malformed<<"}";}
+          <<",\"refused_unknown\":"<<k.refusedUnknown<<",\"start_waits\":"<<k.startWaits<<",\"kind_mismatch\":"<<k.kindMismatch<<",\"phase_mismatch\":"<<k.phaseMismatch<<",\"misreads\":"<<k.misreads<<",\"malformed\":"<<k.malformed<<"}";}
         o<<",\"route\":{\"on\":"<<(r.routeRun?"true":"false")<<",\"state\":\""<<(r.routeRun?mod::route::phaseName(r.routeRun->phase()):"none")<<"\",\"elapsed_ms\":"<<(r.routeRun?r.routeRun->elapsed():0)
          <<",\"progress_m\":"<<(r.routeRun?r.routeRun->progress():0)<<",\"outside_m\":"<<(r.routeRun?r.routeRun->outside():0)<<",\"reason\":\""<<(r.routeRun?r.routeRun->reason():std::string())
          <<"\",\"recording\":"<<(r.routeRecorder.on()?"true":"false")<<",\"recorded_samples\":"<<r.routeRecorder.samples()

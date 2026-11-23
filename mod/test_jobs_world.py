@@ -9,7 +9,7 @@ in group play with `jobs` and the real coop-world relay.
 - by "all" with Cee in the convoy: Cee rides a vehicle (no_vehicles, each) and fails out; Ann and Bob go on and finish.
 - Dee runs a race alone with the private-room fallback on: entering the trap's area posts `privateroom 1`, the room
   (made-up flags) brings `replaycode 289`, the boss beaten and back, the job finishes; a titan boss trap is refused
-  "needs the open-world spawner"; a MULE trap is posted as `mulereinforce` and cleaned up (`mulerelease 0`) when its stage ends; a job above `job_actions` is refused at load.
+  "needs the open-world spawner"; a MULE trap is posted as `mulereinforce` and cleaned up (`mulerelease 0 KEY`, its own MULEs) when its stage ends; a job above `job_actions` is refused at load.
 - The mutant build fake-job-signals.so (nothing of the job reaches the relay) must fail: the convoy never starts together.
 
   python3 test_jobs_world.py WORLD                     the test, then its mutant build
@@ -19,6 +19,7 @@ import ctypes as c
 import json
 import os
 from pathlib import Path
+import re
 import socket
 import subprocess
 import sys
@@ -183,7 +184,7 @@ def arena(library,world_):
             s=jobs(d.status())
             oracle(any(p.endswith('privateroom 1') for p in s['posted']) and not any('replaycode' in p for p in s['posted']),('the room first',s['posted']))
             oracle(any('needs the open-world spawner' in r for r in s['refused']),('the boss trap refused',s['refused']))
-            oracle(any(p.endswith('mulereinforce 2 25 3 5') for p in s['posted']),('the MULE trap posted in the game\'s axes',s['posted']))
+            oracle(any(re.search(r'mulereinforce 2 25 3 5 \d+$',p) for p in s['posted']),('the MULE trap posted in the game\'s axes',s['posted']))
             # Its handler either ran (then its cleanup comes when stage 1 ends) or refused (said as the trap's message).
             mule_refused=any(r.startswith('mule_trap:') for r in s['refused'])
             d.lib.mod_test_set_job_flags(1<<3,1);d.place((900,900,5))
@@ -191,7 +192,7 @@ def arena(library,world_):
             d.lib.mod_test_set_job_flags(1<<15,1);run(games,0.5);d.lib.mod_test_set_job_flags(1<<16,1);run(games,0.5)
             d.lib.mod_test_set_job_flags(1<<3,1);run(games,0.5);d.place((40,0,5));d.lib.mod_test_set_job_flags(0,1)
             oracle(run(games,3,lambda:jobs(d.status())['state']=='running' and jobs(d.status())['stage']==2),('not back from the fight',jobs(d.status())))
-            oracle(mule_refused or any(p.endswith('mulerelease 0') for p in jobs(d.status())['posted']),('the MULE trap not cleaned up at its stage\'s end',jobs(d.status())))
+            oracle(mule_refused or any(re.search(r'mulerelease 0 \d+$',p) for p in jobs(d.status())['posted']),('the MULE trap not cleaned up at its stage\'s end',jobs(d.status())))
             walk([d],[[(40,0,5),(61,0,5)]],8)
             oracle(run(games,3,lambda:jobs(d.status())['state']=='finished'),('not finished',jobs(d.status())))
             oracle(jobs(d.status())['breaches']==0,('the trip counted as a teleport',jobs(d.status())))

@@ -140,7 +140,9 @@ static void formats(){
     {auto x=b;x[1]=4;CHECK(!storyboss::decodeState(x));}
     {auto x=b;x[2]=1;CHECK(!storyboss::decodeState(x));}     // kind outside 110..114 refused
     {auto x=b;x[2]=115;CHECK(!storyboss::decodeState(x));}
-    {auto x=b;x[5]=1;CHECK(!storyboss::decodeState(x));}     // reserved byte
+    {auto x=b;x[5]=4;CHECK(!storyboss::decodeState(x));}     // boss phase: 0, or Higgs's 1..3
+    {auto x=b;x[5]=2;auto y=storyboss::decodeState(x);CHECK(y&&y->bossPhase==2);}
+    {auto p=st;p.bossPhase=3;auto y=storyboss::decodeState(storyboss::encode(p));CHECK(y&&y->bossPhase==3);}
     {auto x=b;x[8]=1;CHECK(!storyboss::decodeState(x));}     // handOffTo nonzero while Running
     // HandOff requires nonzero target.
     storyboss::State ho=st;ho.phase=storyboss::Phase::HandOff;ho.handOffTo=0;CHECK(storyboss::encode(ho).empty());
@@ -153,7 +155,9 @@ static void formats(){
     {auto x=c;x[0]=99;CHECK(!storyboss::decodeReport(x));}
     {auto x=c;x[1]=109;CHECK(!storyboss::decodeReport(x));}
     {auto x=c;x[3]=4;CHECK(!storyboss::decodeReport(x));}
-    {auto x=c;x[6]=1;CHECK(!storyboss::decodeReport(x));}
+    {auto x=c;x[6]=4;CHECK(!storyboss::decodeReport(x));}
+    {auto x=c;x[7]=1;CHECK(!storyboss::decodeReport(x));}     // reserved byte
+    {auto p=r;p.bossPhase=2;auto y=storyboss::decodeReport(storyboss::encode(p));CHECK(y&&y->bossPhase==2&&!(*y==r));}
 }
 
 // Three players in the same Whale story boss fight: nearest elects as owner, damage from all players counts on one
@@ -617,6 +621,9 @@ static void titanNativeHealth(){
          CHECK(!storyboss::titanLifeFor(w.sampler,p,0.f));    // the titan dies when its update sees life <= 0
          CHECK(!storyboss::titanLifeFor(w.sampler,p,std::numeric_limits<float>::quiet_NaN()));
          auto floor=storyboss::titanLifeFor(w.sampler,p,storyboss::Floor);CHECK(floor&&*floor>0.f);
+         // The component now belongs to another entity: not the titan that was read, nothing written.
+         w.put(TitanWorld::Comp+0x48,TitanWorld::Entity+0x800);CHECK(!storyboss::titanLifeFor(w.sampler,p,50.f));w.put(TitanWorld::Comp+0x48,TitanWorld::Entity);
+         CHECK(p.titanEntity==TitanWorld::Entity&&storyboss::titanLifeFor(w.sampler,p,50.f));
          // Another state block on the same component (a respawn): the old address is not written.
          w.put(TitanWorld::Comp+0x880,TitanWorld::State+0x100);w.put(TitanWorld::State+0x150,900.f);w.put(TitanWorld::State+0x154,1000.f);
          CHECK(!storyboss::titanLifeFor(w.sampler,p,50.f));
@@ -655,6 +662,45 @@ static void humanSharedNativeHealth(){
         owner.settings.higgs=false;owner.settings.cliff=false;s.run(1500);
         CHECK(a.boss->role()==storyboss::Role::None);
     }
+}
+
+// Higgs's three phases: each percent is of its own phase's full life. An owner in another phase than the visitor
+// neither mirrors his percent to the visitor nor takes the visitor's damage; in the same phase again both work.
+// Mutant PHASE_MIX.
+static void higgsPhases(){
+    Sim s;HumanWorld owner(bc::StoryBossHiggs),visitor(bc::StoryBossHiggs);
+    auto& a=s.add(1,{10,3,21},owner.settings);auto& b=s.add(2,{10,3,30},visitor.settings);
+    for(auto* p:{&a,&b})p->game.area=7;
+    a.read=[&]{return owner.local(a.at);};b.read=[&]{return visitor.local(b.at);};
+    a.boss=std::make_unique<storyboss::StoryBoss>(owner.settings,owner.api(),[&](const std::string& row){a.logs.push_back(row);});
+    b.boss=std::make_unique<storyboss::StoryBoss>(visitor.settings,visitor.api(),[&](const std::string& row){b.logs.push_back(row);});
+    s.run(3500);CHECK(a.boss->role()==storyboss::Role::Owner&&b.boss->joined());
+    owner.put(HumanWorld::Actor+0x154,uint8_t(1));owner.put(HumanWorld::Actor+0x158,150.f);   // phase 2 of 3 at half its life
+    s.run(1800);CHECK(near(owner.life(),50.f)&&near(visitor.life(),100.f)&&b.boss->counters().phaseMismatch>0);
+    visitor.hit(10.f);s.run(1800);CHECK(near(owner.life(),50.f)&&near(visitor.life(),90.f)&&a.boss->counters().phaseMismatch>0);
+    visitor.put(HumanWorld::Actor+0x154,uint8_t(1));visitor.put(HumanWorld::Actor+0x158,300.f);   // the visitor reaches phase 2
+    s.run(1800);CHECK(near(owner.life(),50.f)&&near(visitor.life(),50.f));
+    visitor.hit(10.f);s.run(1800);CHECK(near(owner.life(),40.f)&&near(visitor.life(),40.f));
+}
+
+// One look that misses the fight (BossBattle read off, or the boss not read) does not drop it: the owner keeps it and
+// the visitor stays joined; a fight not seen for longer than MisreadGraceMs is left. Mutant MISREAD_DROPS.
+static void misreadGrace(){
+    Sim s;HumanWorld owner(bc::StoryBossCliff),visitor(bc::StoryBossCliff);
+    auto& a=s.add(1,{10,3,21},owner.settings);auto& b=s.add(2,{10,3,30},visitor.settings);
+    for(auto* p:{&a,&b})p->game.area=7;
+    int ownerMiss=0,visitorMiss=0;
+    a.read=[&]{auto l=owner.local(a.at);if(ownerMiss>0){--ownerMiss;owner.put(HumanWorld::Unit+0x40,uint32_t(0));l=owner.local(a.at);owner.put(HumanWorld::Unit+0x40,uint32_t(1));}return l;};
+    b.read=[&]{auto l=visitor.local(b.at);if(visitorMiss>0){--visitorMiss;l.inBoss=false;l.understood=false;l.parts.clear();}return l;};
+    a.boss=std::make_unique<storyboss::StoryBoss>(owner.settings,owner.api(),[&](const std::string& row){a.logs.push_back(row);});
+    b.boss=std::make_unique<storyboss::StoryBoss>(visitor.settings,visitor.api(),[&](const std::string& row){b.logs.push_back(row);});
+    s.run(3500);CHECK(a.boss->role()==storyboss::Role::Owner&&b.boss->joined());
+    const auto hosted=a.boss->counters().hosted;
+    ownerMiss=2;visitorMiss=2;s.run(1000);
+    CHECK(a.boss->role()==storyboss::Role::Owner&&a.boss->counters().hosted==hosted&&b.boss->joined()&&!b.boss->counters().released);
+    CHECK(a.boss->counters().misreads==1&&b.boss->counters().misreads==1);
+    visitor.hit(10.f);s.run(1800);CHECK(near(owner.life(),90.f));   // still one fight
+    visitorMiss=1000;s.run(storyboss::MisreadGraceMs+500);CHECK(b.boss->role()==storyboss::Role::None&&b.boss->counters().released==1);
 }
 
 // A human boss's arena flag is up before his actor spawns (live: Boss Battle replay 292, Cliff under WW1, refused at
@@ -744,7 +790,7 @@ static void humanConfig(){
 int main(){
     formats();whaleSharedFight();humanBossAndIsolation();replaysOptedIn();simultaneousMerge();
     handOffAndTakeover();mirrorRateAndThreshold();unknownRefused();startGrace();nativeReader();
-    humanNativeReaders();higgsActorHealth();titanNativeHealth();humanSharedNativeHealth();humanStartGrace();humanConfig();
+    humanNativeReaders();higgsActorHealth();titanNativeHealth();humanSharedNativeHealth();humanStartGrace();humanConfig();higgsPhases();misreadGrace();
     if(failures)return 1;
     std::puts("storyboss ok");return 0;
 }

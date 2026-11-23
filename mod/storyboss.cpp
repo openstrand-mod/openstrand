@@ -56,7 +56,7 @@ std::vector<uint8_t> encode(const State& s){
     b.push_back(s.kind);
     b.push_back(uint8_t(s.lives.size()));
     b.push_back(hasStagger?1u:0u);
-    b.push_back(0);
+    b.push_back(s.bossPhase);
     put(b,encodeDm(s.ownerDistance),2);
     put(b,s.handOffTo,8);
     for(float l:s.lives)put(b,uint16_t(std::lround(std::clamp(std::isfinite(l)?l:0.f,0.f,100.f)*100.f)),2);
@@ -68,12 +68,12 @@ std::optional<State> decodeState(const std::vector<uint8_t>& b){
     if(b.size()<16||b[0]!=StateFormat)return std::nullopt;
     if(b[1]<1||b[1]>3||!bc::storyBossFightKind(b[2]))return std::nullopt;
     const size_t n=b[3];if(n<1||n>MaxParts)return std::nullopt;
-    const uint8_t flags=b[4];if((flags&~1u)||b[5])return std::nullopt;
+    const uint8_t flags=b[4];if((flags&~1u)||b[5]>higgs::Phases)return std::nullopt;
     const bool hasStagger=(flags&1u)!=0;
     const size_t expected=16+2*n*(hasStagger?2:1);
     if(b.size()!=expected)return std::nullopt;
     State s;
-    s.phase=Phase(b[1]);s.kind=b[2];
+    s.phase=Phase(b[1]);s.kind=b[2];s.bossPhase=b[5];
     s.ownerDistance=decodeDm(uint16_t(get(b.data()+6,2)));
     s.handOffTo=get(b.data()+8,8);
     if((s.phase==Phase::HandOff)!=(s.handOffTo!=0))return std::nullopt;
@@ -88,7 +88,7 @@ std::optional<State> decodeState(const std::vector<uint8_t>& b){
 }
 
 bool Report::operator==(const Report& o) const {
-    return kind==o.kind&&alive==o.alive&&encodeDm(distance)==encodeDm(o.distance)&&damage==o.damage&&stagger==o.stagger;
+    return kind==o.kind&&alive==o.alive&&bossPhase==o.bossPhase&&encodeDm(distance)==encodeDm(o.distance)&&damage==o.damage&&stagger==o.stagger;
 }
 
 std::vector<uint8_t> encode(const Report& r){
@@ -102,7 +102,7 @@ std::vector<uint8_t> encode(const Report& r){
     b.push_back(uint8_t(r.damage.size()));
     b.push_back(uint8_t((hasStagger?1u:0u)|(r.alive?2u:0u)));
     put(b,encodeDm(r.distance),2);
-    put(b,0,2);
+    b.push_back(r.bossPhase);b.push_back(0);
     for(float d:r.damage)put(b,uint32_t(std::lround(std::clamp(std::isfinite(d)?d:0.f,0.f,1000000.f)*1000.f)),4);
     if(hasStagger)for(float g:r.stagger)put(b,uint32_t(std::lround(std::clamp(std::isfinite(g)?g:0.f,0.f,1000000.f)*1000.f)),4);
     return b;
@@ -112,11 +112,11 @@ std::optional<Report> decodeReport(const std::vector<uint8_t>& b){
     if(b.size()<8||b[0]!=ReportFormat||!bc::storyBossFightKind(b[1]))return std::nullopt;
     const size_t n=b[2];if(n<1||n>MaxParts)return std::nullopt;
     const uint8_t flags=b[3];if(flags&~3u)return std::nullopt;
-    if(get(b.data()+6,2))return std::nullopt;
+    if(b[6]>higgs::Phases||b[7])return std::nullopt;
     const bool hasStagger=(flags&1u)!=0;
     const size_t expected=8+4*n*(hasStagger?2:1);
     if(b.size()!=expected)return std::nullopt;
-    Report r;r.kind=b[1];r.alive=(flags&2u)!=0;
+    Report r;r.kind=b[1];r.alive=(flags&2u)!=0;r.bossPhase=b[6];
     r.distance=decodeDm(uint16_t(get(b.data()+4,2)));
     size_t o=8;
     r.damage.reserve(n);
@@ -168,7 +168,7 @@ void StoryBoss::resetAll(bc::Client& client,const char* why,bool tellServer,uint
 
 void StoryBoss::postState(Phase phase,uint64_t handOffTo,const Local& l,bc::Client& client,uint64_t now){
     if(parts_.empty()||!bc::storyBossFightKind(kind_))return;
-    State s;s.phase=phase;s.kind=kind_;s.ownerDistance=l.bossDistance;s.handOffTo=handOffTo;
+    State s;s.phase=phase;s.kind=kind_;s.ownerDistance=l.bossDistance;s.handOffTo=handOffTo;s.bossPhase=bossPhaseOf(parts_);
     bool hasStagger=false;
     for(size_t i=0;i<parts_.size()&&i<MaxParts;++i){
         s.lives.push_back(parts_[i].percent);
@@ -309,6 +309,12 @@ void StoryBoss::handleReport(const bc::FightNews& n,const Local&,uint64_t now){
     ++counters_.reportsTaken;
     auto& v=visitors_[n.source];
     v.distance=r->distance;v.alive=r->alive;v.lastHeardAt=now;
+    // Higgs: a percent of another phase's full life is not one of this phase. The watermark moves on, nothing is applied.
+    bool samePhase=r->bossPhase==bossPhaseOf(parts_);
+#ifdef MUTANT_STORYBOSS_PHASE_MIX
+    samePhase=true;
+#endif
+    if(!samePhase)++counters_.phaseMismatch;
     for(size_t i=0;i<r->damage.size()&&i<parts_.size();++i){
         if(v.damage.size()<=i)v.damage.resize(i+1,0.f);
 #ifndef MUTANT_STORYBOSS_DOUBLE
@@ -317,7 +323,7 @@ void StoryBoss::handleReport(const bc::FightNews& n,const Local&,uint64_t now){
         float due=r->damage[i];
 #endif
         v.damage[i]=std::max(v.damage[i],r->damage[i]);
-        if(!(due>=DamageThreshold))continue;
+        if(!samePhase||!(due>=DamageThreshold))continue;
         float was=parts_[i].percent;
         if(was<=Floor)continue;
 #ifndef MUTANT_STORYBOSS_KILL_ZERO
@@ -336,7 +342,7 @@ void StoryBoss::handleReport(const bc::FightNews& n,const Local&,uint64_t now){
             if(v.stagger.size()<=i)v.stagger.resize(i+1,0.f);
             float due=r->stagger[i]-v.stagger[i];
             v.stagger[i]=std::max(v.stagger[i],r->stagger[i]);
-            if(!(due>=DamageThreshold))continue;
+            if(!samePhase||!(due>=DamageThreshold))continue;
             float next=std::min(parts_[i].stagger+due,100.f);
             api_.setStagger(parts_[i],next);
             parts_[i].stagger=next;++counters_.staggerApplied;
@@ -346,6 +352,9 @@ void StoryBoss::handleReport(const bc::FightNews& n,const Local&,uint64_t now){
 
 void StoryBoss::applyMirrored(const State& s,const Local&,uint64_t now,bool force){
     if(parts_.empty()||s.lives.size()!=parts_.size())return;
+#ifndef MUTANT_STORYBOSS_PHASE_MIX
+    if(s.bossPhase!=bossPhaseOf(parts_)){++counters_.phaseMismatch;pendingMirror_.reset();return;}   // the owner's Higgs is in another phase
+#endif
 #ifndef MUTANT_STORYBOSS_MIRROR_RATE
     if(!force&&mirroredOnce_&&now<lastMirrorAt_+MirrorEveryMs){
         pendingMirror_=s;++counters_.mirrorSkippedRate;return;
@@ -501,7 +510,7 @@ void StoryBoss::visitorTick(const Local& l,bc::Client& client,uint64_t now){
             }
         }
     }
-    mine_.kind=kind_;mine_.alive=!l.dead;mine_.distance=l.bossDistance;
+    mine_.kind=kind_;mine_.alive=!l.dead;mine_.distance=l.bossDistance;mine_.bossPhase=bossPhaseOf(parts_);
     bool changed=!sentOnce_||!(mine_==sent_);
     if((changed&&now>=reportAt_+ReportEveryMs)||now>=reportAt_+ReportAgainMs){
         auto bytes=encode(mine_);
@@ -556,6 +565,21 @@ void StoryBoss::tick(const Local& l,bc::Client& client,uint64_t now){
         return;
     }
 #endif
+    // In a fight, a look that does not see it (BossBattle off with no AfterBeatBoss, or a boss that could be read and was
+    // not) is waited out for MisreadGraceMs before the fight is left. A refusal, death and a real defeat act at once.
+    {const bool humanOff=(l.kind==bc::StoryBossHiggs||l.kind==bc::StoryBossCliff)&&!humanEnabled(settings_,l.kind);
+     const bool unseen=role_!=Role::None&&!humanOff&&!l.dead&&
+         ((!l.inBoss&&!l.defeated)||(l.inBoss&&l.available&&l.starting&&!l.understood));   // starting: the boss not read, but readable
+#ifndef MUTANT_STORYBOSS_MISREAD_DROPS
+     if(unseen){
+         if(!misreadSince_){misreadSince_=now;++counters_.misreads;}
+         if(now<misreadSince_+MisreadGraceMs)return;
+         log_("STORYBOSS the fight was not seen for "+std::to_string(MisreadGraceMs)+" ms\n");}
+     else misreadSince_=0;
+#else
+     (void)unseen;
+#endif
+    }
     // The start of this BossBattle, moved on while the game still loads or plays the opening cutscene.
     if(!l.inBoss){bossSince_=0;startNoted_=false;}
     else if(!bossSince_||l.settling)bossSince_=now;
@@ -627,6 +651,10 @@ void StoryBoss::tick(const Local& l,bc::Client& client,uint64_t now){
     if(role_==Role::Owner)ownerTick(l,client,now);
     else if(role_==Role::Visitor)visitorTick(l,client,now);
     else idleTick(l,client,now);
+}
+
+uint8_t bossPhaseOf(const std::vector<Part>& parts){
+    return !parts.empty()&&parts[0].humanKind==bc::StoryBossHiggs?uint8_t(parts[0].humanPhase+1):uint8_t(0);
 }
 
 // ---- Native game reader ----------------------------------------------------------------------------------------------
@@ -786,8 +814,13 @@ bool titanHealth(const discovery::Sampler& s,uint64_t base,uint64_t comp,uint64_
 }
 
 std::optional<float> titanLifeFor(const discovery::Sampler& s,const Part& part,float percent){
-    uint64_t entity=0,life=0;float now=0,full=0;
-    if(!part.titanDamage||!s.read(part.titanDamage+titan::Owner,&entity,8))return {};
+    uint64_t life=0;float now=0,full=0;
+#ifndef MUTANT_STORYBOSS_TITAN_ENTITY
+    const uint64_t entity=part.titanEntity;   // the component must still belong to the titan that was read
+#else
+    uint64_t entity=0;s.read(part.titanDamage+titan::Owner,&entity,8);
+#endif
+    if(!part.titanDamage||!entity)return {};
     if(!titanHealth(s,s.base,part.titanDamage,entity,life,now,full))return {};
 #ifndef MUTANT_STORYBOSS_TITAN_STALE
     if(life!=part.address)return {};          // the component got another state block: not the life that was read
@@ -840,7 +873,7 @@ std::vector<CatcherDetail> readStoryCatchers(const discovery::Sampler& s,uint64_
             if(r[0x28]==3&&vtable!=base+0x3daf340){
                 uint64_t at=0;float now=0,full=0;
                 if(!titanHealth(s,base,comp,entity,at,now,full))continue;
-                CatcherDetail d;d.catcher.life=at;d.catcher.percent=now/full*100.f;d.catcher.type=3;d.titanDamage=comp;
+                CatcherDetail d;d.catcher.life=at;d.catcher.percent=now/full*100.f;d.catcher.type=3;d.titanDamage=comp;d.titanEntity=entity;
                 double gpos[3]{};
                 if(s.read(entity+0xc8,gpos,24)&&std::isfinite(gpos[0])&&std::isfinite(gpos[1])&&std::isfinite(gpos[2])){
                     d.hasPos=true;d.pos={gpos[0],gpos[2],gpos[1]};
@@ -911,7 +944,7 @@ Local readLocal(const discovery::Sampler& s,uint64_t base,const std::array<doubl
             }
             // Prefer specific boss kind (Whale / Titan) if present alongside supporting catchers.
             if(!chosen||k==bc::StoryBossWhale||k==bc::StoryBossTitan)chosen=k;
-            Part p;p.address=cd.catcher.life;p.percent=cd.catcher.percent;p.catcherType=cd.catcher.type;p.titanDamage=cd.titanDamage;
+            Part p;p.address=cd.catcher.life;p.percent=cd.catcher.percent;p.catcherType=cd.catcher.type;p.titanDamage=cd.titanDamage;p.titanEntity=cd.titanEntity;
             l.parts.push_back(p);
             if(cd.hasPos){
                 double d=dist3(porterAt,cd.pos);

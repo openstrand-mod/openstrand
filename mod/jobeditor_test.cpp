@@ -140,7 +140,12 @@ int main(){
      jobeditor::Editor g;assert(g.apply("open "+e.apply("copy",at(0,0)).text,at(0,0)).ok&&g.managed()&&g.valid()&&g.document()==doc);
      assert(!g.load("{\"format\":1}",&why)&&!why.empty());}
     // ---- A published draft keeps the server's id: a new version next time; fork makes it one's own ----------------------
-    e.published("abcdefghjk23",1);assert(e.draft().id=="abcdefghjk23"&&e.apply("fork",at(0,0)).ok&&e.draft().id.empty());
+    e.published("abcdefghjk23",1,e.draftSerial());assert(e.draft().id=="abcdefghjk23"&&e.apply("fork",at(0,0)).ok&&e.draft().id.empty());
+    // The server's answer names the draft it was asked for: another draft opened since keeps its own (empty) id.
+    {jobeditor::Editor h;assert(h.load(doc,&why));auto pub=h.apply("publish",at(0,0));
+     assert(pub.ok&&pub.effect==jobeditor::Effect::Publish&&pub.draft==h.draftSerial());
+     assert(h.load(doc,&why));h.published("abcdefghjk23",1,pub.draft);assert(h.draft().id.empty());
+     pub=h.apply("publish",at(0,0));h.published("abcdefghjk23",1,pub.draft);assert(h.draft().id=="abcdefghjk23");}
     assert(jobeditor::slug("  Mountain Express #2 ")=="mountain-express-2"&&jobeditor::slug("!!")=="job");
     // ---- Close: the draft stays for "open last" -----------------------------------------------------------------------
     assert(e.apply("close",at(0,0)).effect==jobeditor::Effect::Close&&!e.active()&&!e.apply("cp 10",at(0,0)).ok);

@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -60,7 +61,25 @@ private:
     std::optional<Verdict> verdict_;
     std::string batch(size_t most);
 };
+// The reports of the loaded run, one report at a time (mod.cpp's jobReports, every tick, also with no job loaded): a
+// report starts when a published job's run is under way, takes the runner's own events and ends with the run, or as
+// abandoned once the run it was for is gone (unloaded, another job loaded). The run is named by the glue's serial
+// (jobrunner::Glue::serial), never by the runner's address: the next job's runner may be made at the same address.
+class Reports {
+public:
+    struct Tick { std::vector<std::string> notes;std::optional<Request> post;std::optional<std::string> verdict; };   // verdict: for this run's caption
+    // r: the loaded runner (nullptr: none); own: its events taken this tick; track: the run's DJT1 text, asked at its end.
+    Tick tick(const jobs::Runner* r,uint64_t serial,const std::vector<std::pair<jobs::TeamEvent,uint64_t>>& own,const std::function<std::string()>& track,uint64_t now);
+    void answer(const Request& q,const Answer& a,uint64_t now){if(report_)report_->answer(q,a,now);}
+    const Reporter* reporter() const {return report_.get();}
+private:
+    std::unique_ptr<Reporter> report_;uint64_t serial_=0;const jobs::Runner* for_=nullptr;bool ended_=false,told_=false;
+    bool same(const jobs::Runner* r,uint64_t serial) const;
+};
 // The calls on a thread of their own, in order. send(request) is the HTTP exchange in the mod, a test's function in a test.
+// Nothing is dropped: a call posted while QueueMax wait is answered at once with status 0 (no answer), so a caller
+// waiting for its answer (a Reporter) always gets one.
+constexpr size_t QueueMax=64;
 class Worker {
 public:
     explicit Worker(std::function<Answer(const Request&)> send);

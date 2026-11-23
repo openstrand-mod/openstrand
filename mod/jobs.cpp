@@ -667,7 +667,7 @@ void Runner::running(const Sample& s,Out& out){
             if(!s.suspended){arena_.beaten=true;beaten_.insert(arena_.trigger);arena_={};state_=State::Running;prev_=s;speedFrom_=s;footFrom_=s;keep(s,true);}
             else{keep(s);return;}
         }else{
-            if(arena_.step==1&&room){arena_.step=2;Dispatch d;d.trigger=arena_.trigger;d.action.kind=ActionKind::Arena;d.action.replay=arena_.code;d.step=1;out.actions.push_back(d);}
+            if(arena_.step==1&&room){arena_.step=2;Dispatch d;d.trigger=arena_.trigger;d.action.kind=ActionKind::Arena;d.action.replay=arena_.code;d.step=1;d.stage=stage_;out.actions.push_back(d);}
             else if(arena_.step==1&&s.ms>arena_.askedAt+ArenaRoomMs){
                 out.notes.push_back({"The private room never opened: the trap did not start.",true});arena_={};state_=State::Running;prev_=s;speedFrom_=s;footFrom_=s;}
             if(arena_.step==2&&fight)arena_.step=3;
@@ -885,11 +885,11 @@ void Runner::fire(unsigned t,Out& out){
             if(arena_.step){out.notes.push_back({"A trap is already running.",true});break;}
             arena_.step=1;arena_.trigger=t;arena_.code=a.replay;arena_.askedAt=lastMs_;arena_.beaten=false;state_=State::Suspended;
             if(prev_)keep(*prev_,true);
-            out.actions.push_back({t,a,false,0});break;
+            out.actions.push_back({t,a,false,0,stage_});break;
         case ActionKind::BossTrap:
             if(catcherType(a.boss)&&!trap_.on){trap_.on=true;trap_.fighting=false;trap_.trigger=t;trap_.askedAt=lastMs_;}
-            out.actions.push_back({t,a,false,0});break;
-        default:out.actions.push_back({t,a,false,0});break;
+            out.actions.push_back({t,a,false,0,stage_});break;
+        default:out.actions.push_back({t,a,false,0,stage_});break;
         }
     }
 }
@@ -913,7 +913,7 @@ void Runner::remote(const TeamEvent& e,Out& out){
             if(g.once)condition_[e.arg]=true;   // honoured: it fired for the convoy
             for(auto& a:g.actions)if(a.where==Where::Team){
                 if(a.kind==ActionKind::Message)out.notes.push_back({a.text,false});
-                else if(a.kind!=ActionKind::Succeed&&a.kind!=ActionKind::Fail&&a.kind!=ActionKind::Stage&&a.kind!=ActionKind::Arena)out.actions.push_back({unsigned(e.arg),a,true,0});}}}
+                else if(a.kind!=ActionKind::Succeed&&a.kind!=ActionKind::Fail&&a.kind!=ActionKind::Stage&&a.kind!=ActionKind::Arena)out.actions.push_back({unsigned(e.arg),a,true,0,stage_});}}}
     if(convoy_.teamFailed()&&(state_==State::Running||state_==State::Suspended)){failedRule_=0xffff;end(State::Failed,"the convoy broke a rule",lastMs_,out);}
 }
 std::vector<std::string> Runner::firedIds() const {
