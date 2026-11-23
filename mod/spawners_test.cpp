@@ -135,8 +135,9 @@ Command cmd(const std::string& line){auto c=parse(line+" "+Stamp,Stamp);if(!c)th
 std::string logged;
 Log log(){return [](const std::string& s){logged+=s;};}
 // A fake reinforcement request with the game's signature: it appends without a check, as the game does.
-struct Seen {bool nullList=false,camp=false,named=true;int calls=0;void* data=nullptr;int freed=0;} seen;
-void fakeReinforce(uint64_t,uint32_t n,bool,bool lifetime,float,uint64_t,uint64_t,uint64_t camp,const char* identifier,uint64_t,float,float,IdList* out){
+struct Seen {bool nullList=false,camp=false,named=true;int calls=0;void* data=nullptr;int freed=0;uint64_t resource=0,config=0,variation=0;} seen;
+void fakeReinforce(uint64_t,uint32_t n,bool,bool lifetime,float,uint64_t resource,uint64_t config,uint64_t camp,const char* identifier,uint64_t variation,float,float,IdList* out){
+    seen.resource=resource;seen.config=config;seen.variation=variation;
     ++seen.calls;if(camp)seen.camp=true;if(!identifier||!*identifier)seen.named=false;if(lifetime)seen.camp=true;
     if(!out){seen.nullList=true;return;}   // the game would write through it
     out->data=static_cast<uint32_t*>(std::malloc(4*n));out->capacity=int32_t(n);
@@ -148,7 +149,81 @@ void fakeFree(void* p){if(p&&p==seen.data)++seen.freed;std::free(p);}
 __attribute__((target("sse4.2"))) uint32_t hardware(uint32_t id){return __builtin_ia32_crc32si(0,id)|0x80000000u;}
 #endif
 }
+namespace {
+constexpr uint64_t WU=Heap+0x20000,WR=Heap+0x21000,WP=Heap+0x22000,WA=Heap+0x23000,WC=Heap+0x25000,WB=Heap+0x26000,WH=Heap+0x27000,WE=Heap+0x28000;
+void typeObject(World& w,uint64_t object,uint64_t table,uint64_t type){
+    const auto vt=Image+table,fn=vt+0x10000;w.put(object,vt);w.put(vt,fn);
+    uint8_t code[8]={0x48,0x8d,0x05,0,0,0,0,0xc3};const int32_t rel=int32_t(int64_t(Image+type)-int64_t(fn)-7);std::memcpy(code+3,&rel,4);w.write(fn,code,8);
+}
+struct WarriorWorld {
+    World w;WarriorState state;int requests=0,moves=0,releases=0;bool badLookup=false,releaseFails=false,moveThrows=false;std::vector<std::string> order;
+    WarriorWorld(){
+        w.put<int32_t>(M+Units,3);w.put(UnitList+16,WU);w.put(WU,Image+MuleUnitVtable);w.put(WU+UnitResource,WR);
+        w.put<uint32_t>(WU+UnitFirst,64);w.put<uint32_t>(WU+UnitPool,4);w.put(WU+UnitActors,WP);w.put<int32_t>(WU+UnitReinforced,0);
+        typeObject(w,WR,0x5000000,MuleResourceType);w.put<uint8_t>(WR+ResourceUuid,0xab);w.put<uint8_t>(WR+0x58,4);w.put<int32_t>(WR+ResourceReinforceMax,4);
+        w.put(WR+0x60,WC);w.put(WR+0x68,WC);w.put(WR+0x80,WC);typeObject(w,WC,0x5000020,0x4c01234);
+        w.put(WR+0x38,WH);w.put(WH,WE);w.put<uint64_t>(WH+8,0x80ull<<52);w.put(WE+0x20,WB);w.put(WB,Image+0x3cfbc38);w.put(WB+0x38,WC);
+        typeObject(w,PathB,0x5000040,PatrolPathType);w.put<uint32_t>(PathB+PathNodes,1);
+        for(uint32_t i=0;i<4;++i){const auto a=WA+0x400*i;w.put(WP+8*i,a);w.put(a,Image+WarriorActorVtable);w.put<uint32_t>(a+8,(1u<<13)|(64+i));w.put<uint8_t>(a+ActorLive,0);}
+        w.put<uint64_t>(Routes,0);w.put<uint64_t>(Camps,0);
+        w.map(ReinforceRoutes,Routes,RouteEntry,{});w.map(ReinforceCamps,Camps,CampEntry,{});
+        state.world(0x1234,M,true);
+    }
+    MuleApi api(){MuleApi a;
+        a.paths=[this]{order.push_back("paths");return std::vector<uint64_t>{PathB};};
+        a.findActor=[this](uint32_t id){order.push_back("lookup");if(badLookup)return uint64_t(0);for(uint32_t i=0;i<4;++i){const auto actor=WA+0x400*i;if(w.get<uint32_t>(actor+8)==id&&w.get<uint8_t>(actor+ActorLive))return actor;}return uint64_t(0);};
+        a.reinforceSelected=[this](uint64_t path,uint32_t count,uint64_t resource){++requests;order.push_back("request");CHECK(path==PathB&&resource==WR);
+            std::vector<uint32_t> ids;for(uint32_t i=0;i<count&&i<4;++i){auto actor=WA+0x400*i;w.put<uint8_t>(actor+ActorLive,1);ids.push_back(w.get<uint32_t>(actor+8));}
+            w.lists(ids);w.map(ReinforceRoutes,Routes,RouteEntry,ids);return ids;};
+        a.move=[this](uint64_t,const Vec3&){++moves;order.push_back("move");if(moveThrows)throw std::runtime_error("move failed");return true;};
+        a.release=[this](uint32_t id){++releases;order.push_back("release");if(releaseFails)return false;for(uint32_t i=0;i<4;++i)if(w.get<uint32_t>(WA+0x400*i+8)==id)w.put<uint8_t>(WA+0x400*i+ActorLive,0);return true;};
+        a.erase=[this](uint64_t map,int32_t slot){order.push_back("erase");w.put<uint32_t>(w.get<uint64_t>(map)+RouteEntry*uint64_t(slot),0);w.put<int32_t>(map+8,w.get<int32_t>(map+8)-1);};
+        a.poke=[this](uint64_t at,const void* p,size_t n){order.push_back("poke");w.write(at,p,n);};return a;
+    }
+    void spawn(Command c=cmd("warriorat 1 10 20 30")){auto s=w.sampler();warriorAt(s,Image,c,api(),state,log());}
+};
+void warriors(){
+    CHECK(cmd("humaninv").verb==Verb::HumanInv&&cmd("warriorrelease").verb==Verb::WarriorRelease);
+    auto command=cmd("warriorat 1 1 2 3 0x20021000");CHECK(command.count==1&&command.address==WR&&command.hasAt);
+    for(const auto* bad:{"warriorat 0 1 2 3","warriorat 9 1 2 3","warriorat 1 1 2","warriorat 1 nan 2 3","warriorat 1 1 2 3 0x0","warriorat 1 1 2 3 1","humaninv 1","warriorrelease 0"})CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));
+    Gate g{true,true,true,false,false,true};CHECK(gate(g,command).empty());g.loaded=false;CHECK(!gate(g,command).empty());g.loaded=true;
+    g.puppetProbe=false;CHECK(!gate(g,command).empty());g.puppetProbe=true;g.gameThread=false;CHECK(!gate(g,command).empty());g.gameThread=true;
+    g.inEvent=true;g.riding=true;CHECK(!gate(g,command).empty());CHECK(gate(g,cmd("warriorrelease")).empty());CHECK(gate(g,cmd("humaninv")).empty());
+    {WarriorWorld x;x.spawn();CHECK(x.requests==1&&x.moves==1&&x.state.owned.size()==1);
+        CHECK(x.order==std::vector<std::string>({"paths","request","lookup","move"}));auto s=x.w.sampler();
+        // Array index 2, kind 1: legacy actorOf cannot find the new actor. Inventory must use native lookup outside any replay.
+        CHECK(!actorOf(s,Image,(1u<<13)|64));logged.clear();humanInventory(s,Image,x.api(),{},log());
+        CHECK(logged.find("matchesPool yes")!=std::string::npos&&logged.find("MuleType 4")!=std::string::npos);
+        const auto before=x.w.pages;humanInventory(s,Image,x.api(),{},log());CHECK(before==x.w.pages);
+        warriorRelease(s,Image,x.api(),x.state,log());CHECK(x.state.owned.empty()&&x.releases==1&&listed(s,Image,(1u<<13)|64)<0&&mapSlot(s,Image+ReinforceRoutes,RouteEntry,(1u<<13)|64)<0);
+        auto release=std::find(x.order.begin(),x.order.end(),"release"),erase=std::find(x.order.begin(),x.order.end(),"erase");CHECK(release<erase);
+        x.spawn();CHECK(x.state.owned.size()==1&&x.requests==2);}
+    {WarriorWorld x;x.moveThrows=true;x.spawn(cmd("warriorat 2 10 20 30"));CHECK(x.requests==1&&x.moves==2&&x.state.owned.size()==2);}   // a failed move loses no id
+    {WarriorWorld x;x.w.put<uint8_t>(WR+0x58,3);x.spawn(cmd("warriorat 1 1 2 3 0x20021000"));CHECK(!x.requests);}
+    {WarriorWorld x;x.w.put(WU,Image+0x1234);x.spawn(cmd("warriorat 1 1 2 3 0x20021000"));CHECK(!x.requests);}
+    {WarriorWorld x;typeObject(x.w,WR,0x5000000,0x4c09999);x.spawn(cmd("warriorat 1 1 2 3 0x20021000"));CHECK(!x.requests);}
+    {WarriorWorld x;x.w.put<uint64_t>(WR+0x60,0);x.spawn();CHECK(!x.requests);}
+    {WarriorWorld x;x.w.put<uint64_t>(WH+8,0);x.spawn();CHECK(!x.requests);}
+    {WarriorWorld x;x.w.put(WA,Image+0x1234);x.spawn();CHECK(!x.requests);}
+    {WarriorWorld x;x.w.put<uint8_t>(RM+ResourceUuid,0xab);x.spawn();CHECK(!x.requests);}
+    {WarriorWorld x;x.w.put<int32_t>(WR+ResourceReinforceMax,0);x.spawn();CHECK(!x.requests);}
+    {WarriorWorld x;typeObject(x.w,PathB,0x5000040,0x4c09999);x.spawn();CHECK(!x.requests);}
+    {WarriorWorld x;x.state.owned.resize(8);x.spawn();CHECK(!x.requests);}
+    {WarriorWorld x;auto c=command;c.at[0]=std::nan("");x.spawn(c);CHECK(!x.requests);}
+    {WarriorWorld x;auto c=command;c.count=0;x.spawn(c);CHECK(!x.requests);}
+    {WarriorWorld x;x.spawn();x.w.map(ReinforceCamps,Camps,CampEntry,{(1u<<13)|64});auto s=x.w.sampler();warriorRelease(s,Image,x.api(),x.state,log());CHECK(!x.releases&&x.state.owned.size()==1);}
+    {WarriorWorld x;x.spawn(cmd("warriorat 1 1 2 3 0x12345678"));CHECK(!x.requests);}
+    {WarriorWorld x;x.badLookup=true;x.spawn();CHECK(x.requests==1&&!x.moves&&x.state.owned.size()==1);}
+    {WarriorWorld x;auto s=x.w.sampler();seen={};requestWarriors(s,Image,fakeReinforce,fakeFree,PathB,1,WR);CHECK(seen.resource==WR&&seen.config==WC&&seen.variation==WC&&seen.freed==1&&!seen.nullList&&!seen.camp);
+        x.w.put<int32_t>(WR+ResourceReinforceMax,0);bool refused=false;seen={};try{requestWarriors(s,Image,fakeReinforce,fakeFree,PathB,1,WR);}catch(...){refused=true;}CHECK(refused&&!seen.calls);}
+    {WarriorWorld x;x.spawn();x.state.owned[0].actor=WA+0x400;auto s=x.w.sampler();warriorRelease(s,Image,x.api(),x.state,log());CHECK(!x.releases&&x.state.owned.size()==1);}
+    {WarriorWorld x;x.spawn();x.w.put<int32_t>(Image+ReinforceHashes,2);auto s=x.w.sampler();warriorRelease(s,Image,x.api(),x.state,log());CHECK(!x.releases&&x.state.owned.size()==1);}
+    {WarriorWorld x;x.spawn();x.releaseFails=true;auto s=x.w.sampler();warriorRelease(s,Image,x.api(),x.state,log());CHECK(x.releases==1&&x.state.owned.size()==1&&listed(s,Image,(1u<<13)|64)>=0);}
+    {WarriorWorld x;x.spawn();CHECK(x.state.world(0x1234,M,false)&&x.state.owned.empty());}
+}
+}
 int main(){
+    warriors();
     {   // Parsing: the verbs, their values and ranges, the stamp.
         auto c=cmd("catcherat 668.5 252 -10");CHECK(c.verb==Verb::CatcherAt&&c.hasAt&&c.at[0]==668.5&&c.at[2]==-10&&c.type==AnyType);
         c=cmd("catcherat_move 1 2 3 1");CHECK(c.verb==Verb::CatcherAtMove&&c.type==1);

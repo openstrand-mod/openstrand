@@ -363,6 +363,7 @@ struct Runtime final:ds::Transport {
     std::vector<std::pair<mod::spawners::Command,uint64_t>> spawnRetry;
     // catcherkeep / catcherfar: the territories kept alive (one engine reference each) and the one a far fight borrows.
     mod::spawners::FarState farState;
+    mod::spawners::WarriorState warriorMade;
     // For the keep-clear window: `loaded` is false in a load or a Game Over (the game's flags; unread: any gate), written
     // only in the world (a cutscene or another game event waits).
     mod::spawners::KeepClear::Look spawnLook(){
@@ -381,6 +382,12 @@ struct Runtime final:ds::Transport {
             for(auto& [c,until]:due){
                 if(now>=until){note("SPAWN cleanup line dropped: the gate refused it for 120 s\n");continue;}
                 runSpawner(c,anchorNow(),true,until);}}
+        if(!warriorMade.owned.empty()){   // warriorat's ids name other actors after a load: forgotten, never released there
+            uint64_t warriorManager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&warriorManager,8);
+            const auto warriorUi=mod::ui::read(*sampler,sampler->base,cache.available);
+            const bool warriorLoaded=cache.available&&warriorUi.flagsKnown&&!(warriorUi.flags&(mod::ui::LoadingMask|mod::ui::bit(13)));
+            if((!cache.available||warriorUi.flagsKnown)&&warriorMade.world(anchorNow().entity,warriorManager,warriorLoaded))
+                note("SPAWN warrior ownership forgotten at load/world change; old ids never released in the new world\n");}
         using S=mod::spawners::KeepClear::Step;
         auto& keep=spawnMade.keep;if(!keep.on())return;
         const auto step=keep.step(spawnLook(),now);
@@ -398,8 +405,17 @@ struct Runtime final:ds::Transport {
         mod::spawners::Gate g;g.puppetProbe=config.puppetProbe&&!cargoCommand.empty();g.gameThread=gameContext;g.inWorld=inWorldNow();g.inEvent=inEvent;g.riding=cache.local.vehicle!=0;
         g.loaded=cache.available&&!cache.gated;
         using V=mod::spawners::Verb;
+        if(c.verb==V::HumanInv||c.verb==V::WarriorAt||c.verb==V::WarriorRelease){
+            const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+            g.loaded=cache.available&&u.flagsKnown&&!(u.flags&(mod::ui::LoadingMask|mod::ui::bit(13)));}
         const char* verb=c.verb==V::CatcherAt||c.verb==V::CatcherAtMove?"catcherat":c.verb==V::MuleReinforce?"mulereinforce":nullptr;
         auto news=[&](const std::string& refused){if(verb&&spawnNews.size()<16)spawnNews.push_back({verb,refused});};   // for a job's trap (tickJobs)
+        if(c.verb==V::HumanInv){
+            if(auto why=mod::spawners::gate(g,c);!why.empty()){log("SPAWN humaninv refused: "+why+"\n");return;}
+            try{auto api=mod::spawners::nativeMules(*sampler);auto missions=mod::spawners::nativeMissions(*sampler);
+                mod::spawners::humanInventory(*sampler,sampler->base,api,missions,log);}
+            catch(const std::exception& e){log(std::string("SPAWN humaninv unavailable: ")+e.what()+"\n");}
+            return;}
         if(c.verb==V::MissionCheck){   // read only: also in the private room
             mod::spawners::Gate r=g;r.inWorld=true;r.inEvent=false;r.riding=false;
             if(auto why=mod::spawners::gate(r);!why.empty()){log("SPAWN refused: "+why+"\n");return;}
@@ -462,6 +478,12 @@ struct Runtime final:ds::Transport {
             else if(c.verb==V::MissionStart){auto m=mod::spawners::nativeMissions(*sampler);mod::spawners::missionStart(*sampler,sampler->base,c,m,log);}
             else if(c.verb==V::SceneFact){auto facts=mod::spawners::nativeFacts(*sampler);mod::spawners::sceneFact(*sampler,sampler->base,c,facts,log);}
             else if(c.verb==V::CatcherFarDrop){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::catcherFarDrop(*sampler,sampler->base,c,farApi,farState,log);}
+            else if(c.verb==V::WarriorAt||c.verb==V::WarriorRelease){
+                auto api=mod::spawners::nativeMules(*sampler);uint64_t manager=0;
+                sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
+                if(warriorMade.world(anchor.entity,manager,g.loaded))log("SPAWN warrior identities reset for this world\n");
+                if(c.verb==V::WarriorAt)mod::spawners::warriorAt(*sampler,sampler->base,c,api,warriorMade,log);
+                else mod::spawners::warriorRelease(*sampler,sampler->base,api,warriorMade,log);}
             else if(c.verb==V::MuleReinforce){
                 auto api=mod::spawners::nativeMules(*sampler);
                 auto made=mod::spawners::muleReinforce(*sampler,sampler->base,c,api,porter,log);

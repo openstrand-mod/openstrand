@@ -109,7 +109,8 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
     `perfminlod`, `perfpbd`, `tocart`; the open-world spawners ([below](#open-world-spawners)): `catcherat X Y Z [T]`,
     `catcherat_move X Y Z [T]`, `catcherat_end 0/1/4/101/104`, `mulereinforce N [X Y Z [K]]`, `mulerelease 0/1 [K]`,
     `catcherkeep [T]`, `catcherkept`, `catcherfar X Y Z [T [S]]`, `catcherfar_drop 0/1`, `scenefact M 0/1/2`,
-    `missioncheck ID [F]`, `missionstart ID`, `catcherkeep_near`, `arenakeep`, `arenadrop`, `arenarestore`
+    `missioncheck ID [F]`, `missionstart ID`, `catcherkeep_near`, `arenakeep`, `arenadrop`, `arenarestore`,
+    `humaninv`, `warriorat N X Y Z [0xRESOURCE]`, `warriorrelease`
   - In menu: Cargo, Vehicles, Enemies, Bosses, Structures, World, Diagnostics; excludes `give`, `delete`, `part`,
     `storybosshit`, `stream`, `gear`, `cartdel`, `loadsave`, `loadmake`, `tocart`, `perfshadow`, `perfminlod`,
     `perfpbd`, `voidout 1000+N` (research or two-step tests).
@@ -344,6 +345,9 @@ the private room. Every step is logged with `SPAWN`. Treat each as an experiment
 | `missionstart ID` | Starts a Boss Battle replay mission where the porter is | none |
 | `mulereinforce N [X Y Z]` | N (1..8) new MULEs from the game's reinforcement request | Enemies: N new MULEs; N new MULEs M m east of me |
 | `mulerelease 0/1 [K]` | Removes the MULEs made here (under trap key K; none: the menu's own) | Enemies: remove; let the game expire them |
+| `humaninv` | Logs the loaded Higgs, Cliff and warrior unit resources, their actors and the mission gates (read only; [notes](../../mod/game_offsets.md#human-inventory-and-warrior-reinforcement-commands)) | Enemies: log loaded human bosses, warriors and mission gates |
+| `warriorat N X Y Z [0xRESOURCE]` | N (1..8) of Cliff's battle warriors from the reinforcement request with the loaded warrior unit resource; refuses when none is loaded (Experimental, not run live) | Enemies: battle warriors at X Y Z |
+| `warriorrelease` | Removes the warriors `warriorat` made (its own ledger, apart from `mulerelease`) | Enemies: remove warriors made here |
 
 Catcher types T: 0 octopus, 1 quad, 2 whale, 3 titan, 4 ghost, 8 any (the default).
 
