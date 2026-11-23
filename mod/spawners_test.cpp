@@ -169,6 +169,7 @@ __attribute__((target("sse4.2"))) uint32_t hardware(uint32_t id){return __builti
 namespace {
 constexpr uint64_t WU=Heap+0x20000,WR=Heap+0x21000,WP=Heap+0x22000,WA=Heap+0x23000,WC=Heap+0x25000,WB=Heap+0x26000,WH=Heap+0x27000,WE=Heap+0x28000;
 constexpr uint64_t WUC=Heap+0x29000,WEnt=Heap+0x2a000,WB2=Heap+0x2b000,WBody=Heap+0x2c000,WPending=Heap+0x2d000,WL=Heap+0x2e000;
+constexpr uint64_t WFx1=Heap+0x90000,WFx2=Heap+0x91000,WModel=Heap+0x92000,WK1=Heap+0x93000,WK2=Heap+0x94000,WComps=Heap+0x95000;
 void typeObject(World& w,uint64_t object,uint64_t table,uint64_t type){
     const auto vt=Image+table,fn=vt+0x10000;w.put(object,vt);w.put(vt,fn);
     uint8_t code[8]={0x48,0x8d,0x05,0,0,0,0,0xc3};const int32_t rel=int32_t(int64_t(Image+type)-int64_t(fn)-7);std::memcpy(code+3,&rel,4);w.write(fn,code,8);
@@ -218,9 +219,17 @@ struct WarriorWorld {
     // The replay ends: the game takes the unit away and releases its body stream (the link stays). cleared: the unload
     // also clears the resource's own references, each giving its reference back (live 2026-11-23); unlinked: and the
     // stream's link.
-    void replayEnds(bool cleared=false,bool unlinked=false){w.put<int32_t>(M+Units,2);w.put<uint64_t>(WH+8,0);
-        if(cleared)for(uint64_t at:{0x60,0x68,0x70,0x80}){const auto o=w.get<uint64_t>(WR+at);if(!o)continue;w.put<uint64_t>(WR+at,0);w.put<uint32_t>(o+RefCount,w.get<uint32_t>(o+RefCount)-1);}
+    // deep: and the held objects' own references (live, second run).
+    void clear(uint64_t at){const auto o=w.get<uint64_t>(at);if(!o)return;w.put<uint64_t>(at,0);w.put<uint32_t>(o+RefCount,w.get<uint32_t>(o+RefCount)-1);}
+    void replayEnds(bool cleared=false,bool unlinked=false,bool deep=false){w.put<int32_t>(M+Units,2);w.put<uint64_t>(WH+8,0);
+        if(cleared)for(uint64_t at:{0x60,0x68,0x70,0x80})clear(WR+at);
+        if(deep)for(uint64_t at:{WL+0x20,WL+0x28,WB+0x38,WEnt+0x58,WComps,WComps+8})clear(at);
         if(unlinked)w.put<uint64_t>(WH,0);}
+    // What the held objects name one level down: the low-LOD data's two effects, the entity resource's model and
+    // two component resources.
+    void nested(){uint64_t table=0x50000c0;
+        for(auto o:{WFx1,WFx2,WModel,WK1,WK2}){typeObject(w,o,table,0x4c01240);table+=0x20;w.put<uint32_t>(o+RefCount,3);}
+        w.put(WL+0x20,WFx1);w.put(WL+0x28,WFx2);w.put(WEnt+0x58,WModel);w.put<uint32_t>(WEnt+EntityComponents,2);w.put(WEnt+EntityComponents+8,WComps);w.put(WComps,WK1);w.put(WComps+8,WK2);}
     uint64_t slot(uint64_t at){return w.get<uint64_t>(WR+at);}
     void keep(){auto s=w.sampler();warriorKeep(s,Image,cmd("warriorkeep"),state,wapi(),log());}
     void restore(){auto s=w.sampler();warriorRestore(s,Image,state,wapi(),log());}
@@ -279,7 +288,7 @@ void warriorsKept(){
     g.inEvent=true;CHECK(!gate(g,cmd("warriorkeep")).empty()&&!gate(g,cmd("warriorrestore")).empty()&&!gate(g,cmd("warriorbody")).empty());
     CHECK(gate(g,cmd("warriorkept")).empty()&&gate(g,cmd("warriordrop")).empty());
     {   // Keep in the replay: one reference on each object (the variation is the config object: once), the null low-LOD data left.
-        WarriorWorld x;x.keep();CHECK(x.state.kept&&x.state.kept->resource==WR&&x.state.kept->held.size()==6&&x.state.kept->slots.size()==4&&x.state.kept->body==WB&&!x.state.kept->listed);
+        WarriorWorld x;x.keep();CHECK(x.state.kept&&x.state.kept->resource==WR&&x.state.kept->held.size()==6&&x.state.kept->slots.size()==5&&x.state.kept->body==WB&&!x.state.kept->listed);
         CHECK(x.refs(WR)==4&&x.refs(WC)==4&&x.refs(WUC)==4&&x.refs(WEnt)==4&&x.refs(WB)==3&&x.refs(WL)==4);
         auto s=x.w.sampler();CHECK(warriorIntact(s,Image,*x.state.kept).empty());
         x.keep();CHECK(x.refs(WR)==4);   // kept already: no second reference
@@ -358,6 +367,35 @@ void warriorsKept(){
         logged.clear();warriorKeptRead(s,Image,x.state,log());CHECK(logged.find("no link (warriorrestore links it again from the held body data)")!=std::string::npos);
         x.order.clear();logged.clear();x.restore();CHECK(x.links==1&&x.lists==1&&bodyStream(s,WR)==2&&logged.find("linked again from the held body data 0x20026000, now linked, not loaded")!=std::string::npos);
         CHECK(std::find(x.order.begin(),x.order.end(),"link")<std::find(x.order.begin(),x.order.end(),"list"));}
+    {   // Live, second run: the unload also cleared the held objects' own references. The keep holds what they name
+        // one level down; warriorkept lists each, warriorrestore sets each again, warriordrop nulls them again.
+        WarriorWorld x;x.nested();x.keep();auto s=x.w.sampler();
+        CHECK(x.state.kept&&x.state.kept->held.size()==11&&x.state.kept->slots.size()==10&&x.refs(WFx1)==4&&x.refs(WFx2)==4&&x.refs(WModel)==4&&x.refs(WK1)==4&&x.refs(WK2)==4);
+        x.clear(WL+0x28);x.spawn();CHECK(!x.requests);x.w.put(WL+0x28,WFx2);x.w.put<uint32_t>(WFx2+RefCount,4);   // warriorat: no request while a recorded reference is null
+        x.replayEnds(true,false,true);
+        CHECK(!x.w.get<uint64_t>(WL+0x20)&&!x.w.get<uint64_t>(WB+0x38)&&!x.w.get<uint64_t>(WComps+8)&&x.refs(WFx1)==3&&x.refs(WEnt)==3);
+        CHECK(warriorIntact(s,Image,*x.state.kept).find("variation (+0x80) null after the unload")!=std::string::npos&&warriorIntact(s,Image,*x.state.kept).find("; 6 reference(s) of the held objects null as well")!=std::string::npos);
+        logged.clear();warriorKeptRead(s,Image,x.state,log());
+        CHECK(logged.find("low-LOD data's necrosis effect (+0x28) is null and its object 0x20091000 is held")!=std::string::npos&&logged.find("entity resource's component 1 is null and its object 0x20094000 is held")!=std::string::npos
+              &&logged.find("body entity resource (+0x38) is null and its object 0x2002a000 is held")!=std::string::npos);
+        logged.clear();x.restore();
+        CHECK(x.lists==1&&x.w.get<uint64_t>(WL+0x20)==WFx1&&x.w.get<uint64_t>(WL+0x28)==WFx2&&x.w.get<uint64_t>(WB+0x38)==WEnt&&x.w.get<uint64_t>(WEnt+0x58)==WModel
+              &&x.w.get<uint64_t>(WComps)==WK1&&x.w.get<uint64_t>(WComps+8)==WK2&&x.refs(WFx1)==4&&x.refs(WEnt)==4&&x.refs(WK2)==4&&warriorIntact(s,Image,*x.state.kept).empty());
+        CHECK(logged.find("low-LOD data's necrosis effect (+0x28) was null after the replay's unload: set to the held 0x20091000, references 3 -> 4")!=std::string::npos);
+        CHECK(std::find(x.order.begin(),x.order.end(),"list")>std::find(x.order.rbegin(),x.order.rend(),"poke").base()-1);   // every write before the unit is made
+        logged.clear();warriorKeptRead(s,Image,x.state,log());CHECK(logged.find("SPAWN warrior loaded body data 0x2002b000: entity resource (+0x38) 0x2002a000 (the held object")!=std::string::npos);
+        logged.clear();x.drop();
+        CHECK(!x.state.kept&&x.refReleases==21&&!x.w.get<uint64_t>(WL+0x20)&&!x.w.get<uint64_t>(WL+0x28)&&!x.w.get<uint64_t>(WB+0x38)&&!x.w.get<uint64_t>(WEnt+0x58)&&!x.w.get<uint64_t>(WComps)
+              &&x.refs(WFx1)==2&&x.refs(WK1)==2&&x.refs(WEnt)==2&&logged.find("low-LOD data's annihilation effect (+0x20) null again, its reference on 0x20090000 given back")!=std::string::npos);}
+    {   // A nested reference that names another object: refused before any write.
+        WarriorWorld x;x.nested();x.keep();x.replayEnds(true,false,true);x.w.put(WL+0x28,WK1);
+        logged.clear();x.restore();CHECK(!x.lists&&!x.slot(0x60)&&!x.w.get<uint64_t>(WL+0x20)&&x.w.get<uint64_t>(WL+0x28)==WK1&&logged.find("low-LOD data's necrosis effect (+0x28) names another object")!=std::string::npos);}
+    {   // A component array the unload emptied: its elements are left alone, the rest is set and the unit made.
+        WarriorWorld x;x.nested();x.keep();x.replayEnds(true,false,true);x.w.put<uint32_t>(WEnt+EntityComponents,0);
+        x.restore();CHECK(x.lists==1&&!x.w.get<uint64_t>(WComps)&&!x.w.get<uint64_t>(WComps+8)&&x.refs(WK1)==3&&x.w.get<uint64_t>(WL+0x20)==WFx1);
+        x.drop();CHECK(!x.state.kept&&x.refs(WK1)==2&&x.refs(WFx1)==2);}
+    {   // A nested value that is not a counted engine object is not held and gets no slot.
+        WarriorWorld x;x.nested();x.w.put<uint32_t>(WFx1+RefCount,0);x.keep();CHECK(x.state.kept&&x.state.kept->held.size()==10&&x.state.kept->slots.size()==9&&x.refs(WFx1)==0);}
     {WarriorWorld x;x.keep();x.replayEnds(true);x.w.put<uint64_t>(WR+BodyStream,0);x.restore();CHECK(!x.lists&&!x.slot(0x60));}   // no stream handle: the unit's start would read it
     {WarriorWorld x;x.w.put<uint64_t>(WR+0x70,0);x.spawn();CHECK(!x.requests);x.keep();CHECK(!x.state.kept&&x.refs(WR)==3);}      // no low-LOD data: the necrosis effect would read it
     // A new actor whose setup pointers are not the resource's is released at once.

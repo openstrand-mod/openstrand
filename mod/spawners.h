@@ -47,7 +47,8 @@
 //   warriorkeep [0xR]            lab, inside the Cliff replay: one engine reference on the Warriors_Battle unit resource,
 //                                its config (+0x60), unit config (+0x68), low-LOD data (+0x70) and variation (+0x80)
 //                                when set, the body data its stream names now and that data's two resources
-//                                (+0x38 entity resource, +0x40). Refused when the resource, its unit, config or
+//                                (+0x38 entity resource, +0x40), and one level down what the low-LOD data and
+//                                the entity resource name. Refused when the resource, its unit, config or
 //                                loaded body data is missing; a failed reference gives the new ones back.
 //   warriorkept                  read only: the kept resource still the same object, every held object the same with
 //                                its reference count, each reference of the resource recorded at the keep (as kept,
@@ -496,7 +497,18 @@ constexpr uint64_t ListUnits=0x22facd0,UnlistUnits=0x22fb000,LodFinish=0x22f6e90
 // from the object's Location (StreamingRefTarget +0x8) and ObjectUUID; a mode under 3 requests nothing. A request on
 // a reference without a link is a no-op (vt[+0x38] 0x1ddf0f0), so a unit made without one never gets a body.
 constexpr uint64_t StreamManagerSlot=0x7ae90e0,StreamManagerVtable=0x3c1dec8,StreamLink=0x1ddb370;
-struct WarriorSlot { uint64_t offset=0,object=0; std::string what; bool set=false; };   // set: warriorrestore wrote it
+// Live 2026-11-23 (second run): the unload clears the held objects' own references as well (the low-LOD data's two
+// effects, the body data's entity resource). So the keep also holds, one level down, what those objects name: the
+// low-LOD data's effects (+0x20, +0x28), and the body entity resource's activation policy (+0x48), model (+0x58),
+// default faction (+0x68), its component resources (Array at +0x90: u32 count, data at +0x98) and, for a
+// DSControlledEntityResource (vtable 0x3def7a8), aim (+0x138), impact effect (+0x140) and updater (+0x148). The config
+// and the unit config have no reflected reference. Not held: the entity resource's two cptr<EntityAction> (+0x80,
+// +0x88; not known to be counted objects) and anything two levels down.
+constexpr uint64_t ControlledEntityVtable=0x3def7a8,EntityComponents=0x90,MaxComponents=96;
+// One reference slot recorded at the keep: in the object owner (the kept resource or a held object) at the address at.
+// An element of the owner's Array at owner+array is only valid while that array still has the count and data it had.
+struct WarriorSlot { uint64_t owner=0,at=0,object=0; std::string what; bool set=false;   // set: warriorrestore wrote it
+    uint64_t array=0,arrayData=0; uint32_t arrayCount=0; };
 struct KeptWarrior { uint64_t resource=0,resourceVtable=0,body=0,manager=0;   // body: the held body data; manager: where warriorrestore listed it
     std::array<uint8_t,16> uuid{}; std::vector<ArenaHold> held; std::vector<WarriorSlot> slots; bool listed=false; };
 struct WarriorState {
