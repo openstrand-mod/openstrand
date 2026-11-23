@@ -721,7 +721,7 @@ Free starts report `team: 0`; a relay convoy id alone does not indicate a countd
 
 Not stopped: a modified game that tells the relay plausible places while doing something else. Jobs are not carried
 over an OpenStrand link. The dashboard lists the jobs with their geometry (read only). Tests: `world/jobs_test.cpp`
-(the store, tokens, policy, runs, clocks, relay, boards, limits, persistence; 49 mutants in `test_mutants.py`) and
+(the store, tokens, policy, runs, clocks, relay, boards, limits, persistence; 48 mutants in `test_mutants.py`) and
 `world/test_jobs.py` (the real server over HTTP, with the digest and the track encoded in Python).
 
 ## Identity keys and request signing
