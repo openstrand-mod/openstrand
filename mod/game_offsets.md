@@ -9934,6 +9934,96 @@ Release may stop the boss from causing Game Over; a harness that waits for death
 only after readiness, or report a timeout. Replay completion/script consequences, asynchronous entity removal,
 whale path/controller dependencies, and whether restored data suffices for a functional open-world boss remain unknown.
 
+### The boss actor's parameter resource (2026-11-23, static + one crash record + fake)
+
+Engineering reference for the parameter guards of `arenakeep`, `arenarestore`, `catcherfar` and `catcherat`
+(`mod/spawners.h`). **In development**: read from the pinned executable and one crash record; the mod's handling is
+covered on fake memory only.
+
+**Live re3 (2026-11-23).** The held-arena route ran to its end for the first time: titan replay, `arenakeep 1`, native
+replay exit, room, `roomexit`, `arenarestore` in the world (listed 1, unit made, body link loaded), `catcherfar`
+(`recreated boss: actor id 0xe001`, fight started). Seconds later the game faulted on its main thread: read of `0x48`
+at `0x29be135`, stack `0x2a305d6 <- 0x2a542c7 <- 0x2a253d6 <- 0x22f6ea8 <- 0x2a8634c <- 0x22fc115`.
+
+**What the crash record proves.** Registers at the fault: `rax` 2, `rbx` 0. `0x29be0f0(P)` calls `0x2e1ef10` (a level
+0..4) and returns `*(P + 0x38 + 8 * level)`; level 2 reads `P+0x48`, so `P` was null. On the stack, the message built
+by the catcher component's handler `0x2a54210` (vtable `0x3d603f0`, type `0x503d5593`) has a null `+0x18`: the value it
+had just read from `actor+0xf0` of the actor `0x22fa980` returned for id `0xe001`. The frames of the actor's update
+(`0x2a253d6`, `0x22f6ea8`) carry that id, the actor `catcherfar` logged as recreated and the unit `arenarestore` made.
+So the fresh actor's `actor+0xf0` was null at its first update after creation. The record holds stacks only: no heap,
+so the territory's and the resource's fields at that moment are not in it.
+
+**Where `actor+0xf0` comes from (static).** It is the catcher's `DSCatcherParameterBaseResource` (descriptor
+`0x4bf72e0`, size 0xc0): `ActiveAreaDistance` f32 `+0x20`, `MimimumSpawnDistance` f32 `+0x24`,
+`StrandObjectParameterResource` `+0x28`, `HunterParameterResource` `+0x30`, `VeryEasy` / `Easy` / `Normal` / `Hard` /
+`VeryHardParameter` (`DSCatcherDifficultyParameterBaseResource`, `LifeScale` f32 `+0x20`) `+0x38` .. `+0x58`,
+`IsBossMode` `+0xb5`, `IsSpawnAtEvent` `+0xbb`, `TarType` `+0x90`. Two reflected references name one:
+`DSCatcherTerritoryLocator.OverraideParameterResource` (`T+0x88`) and
+`DSCatcherGameActorUnitResource.ParameterResource` (`R+0x60`); both are plain `Ref`s with the same flags as the
+territory's unit-resource reference `T+0x70`.
+
+- The request's spawn step `0x2a01b00` takes `P = *(T+0x88)`, else `*(*(T+0x70)+0x60)`, else null, for the territory
+  its pick stored at `C+0x328` (`0x2a01d4e` .. `0x2a01d8d`). It uses `P+0x20` / `+0x24` for the spawn-point search
+  (150 / 30 without `P`), puts `P` into a local `{P, u32 source, u8}` whose address is the spawn data's `+0x50`
+  (`0x2a01cb8`, `0x2a01dc8`), and for the first fight record stores `P` at `C+0xc0` with `IsBossMode`,
+  `IsSpawnAtEvent` and `TarType == 1` at `C+0xc8` .. `+0xca` (`0x2a022e2`); with a null `P` those stay unset.
+- The catcher actor (`DSCatcherGameActor`, vtable `0x3daf3e8`, size 0x190) is initialised by its `vt[+0xb8]`
+  `0x2a0db30(actor, spawn data)`: with a spawn `+0x50`, `actor+0xf0 = *that` (`0x2a0dbee`), `actor+0x174` its u32;
+  when the result is null, `actor+0xf0 = *(*(*(actor+0x10)+0x80)+0x60)`, the unit's resource's `R+0x60`
+  (`0x2a0dc1c`). The pointer is copied without a reference. The constructor `0x29f11d0` zeroes it; the actor's cleanup
+  `0x29ff390` (`vt[+0xc8]`) does not clear it. A second setter with the same rule is at `0x2a6dbf8` .. `0x2a6dc24`.
+  No other store to a catcher actor's `+0xf0` was identified: the base actor code `0x22f6000` .. `0x22fd000` has
+  none, and the other `+0xf0` stores in `0x29e0000` .. `0x2ad0000` sit, by their context, in other classes'
+  constructors and in entity code (not each traced to its class).
+- Readers: the actor's activation `0x2a25320` (`vt[+0x100]`, called by `0x22f6e90`) sends the message whose handler
+  `0x2a54210` copies `actor+0xf0` to `component+0xdc0` and into `MsgDsNotify` `0x503d5593`, unchecked; the titan's
+  damage component (`0x2a305cd`) calls `0x29be0f0` with it. `0x29be0f0` has 31 call sites; the one at `0x2a305d1`
+  checks the returned difficulty parameter for null, not `P`.
+- The whale: `DSStrandObjectControllerComponent` stores `0x2a07b10(C)` at `component+0xd8` (`0x2a9e8c6`): the active
+  fight record's territory (`rec+0x30`) by the same rule (`T+0x88`, else `R+0x60`), else a default `*(*(C+0x68)+0x20)`.
+  Its update `0x2ac6880` skips a null `P` but reads `*(P+0x28)+0x2c` / `+0x20` / `+0x24` unchecked (`0x2ac6a17`). The
+  earlier whale fault away from its arena (a null `+0x28`) is therefore a `P` without its strand-object parameter:
+  the default one, or the whale's own with that reference gone (which of the two is unknown).
+
+**Conclusion and what stays inferred.** Proven: at the request in the world both `T+0x88` and `R+0x60` of the kept
+titan territory read null to the game (the init stores nothing else), while in the arena the original actor's
+`actor+0xf0` was set (the `arenakeep 1` preflight passed). **UNVERIFIED:** which of the two references named `P` in
+the arena, and what cleared it at the arena's unload while the kept territory still names its unit resource. The
+released original actor did not take it (the pointer is uncounted and the cleanup leaves it). Inferred: the unload
+unlinks references into another file; then `P`'s own references may be cleared the same way. The commands below log
+`T+0x88`, `R+0x60`, `actor+0xf0` and each of `P`'s references before the release, after the unload, after
+`arenarestore` and at the request, which settles it in the next live run. `P`'s vtable is not pinned (logged at the
+hold).
+
+**Implemented (fake memory only).**
+
+- `arenakeep 1` reads the boss actor's `actor+0xf0` before the release (else the territory's by the rule), holds one
+  reference on `P` and on each object `P` names at `+0x28` .. `+0x58`, and records the slots that named them
+  (`T+0x88` or `R+0x60`, and `P`'s own). A titan without `P` is not held.
+- `arenarestore` sets each recorded slot that reads null again to its held object, with one more reference for the
+  slot; a slot that names another object, or whose object is no longer held, is left alone. `arenadrop` nulls those
+  slots again and gives their references back while the slot's owner is still the object it was, then gives back the
+  holds.
+- `catcherfar`, for a whale or titan, with or without S 2: refused before the request when the territory names no `P`
+  (a whale also needs `P+0x28`), unless it is a titan whose `P` `arenakeep` still holds; refused when the held `P` lost
+  a reference it had in the arena. After the request and still inside the command, so before the game updates the new
+  actor: `actor+0xf0` is read; a titan's null one is set to the held `P` when the territory names none (the value the
+  game stored on this boss's actor in its arena); if it is still null or unreadable the new actor is released at once
+  (`0x22fbd10`), the fight is refused and the territory stays borrowed for `catcherfar_drop`.
+- `catcherat` / `catcherat_move` on a loaded whale or titan territory: the same refusal before the request, and the
+  same release of a new actor without `P`.
+- `catcherkept` logs the held `P`, both references, how many recorded slots differ from the arena and whether a
+  fight would be refused.
+
+**Required live evidence (not run here).** The held-arena route of the previous section. After `arenakeep 1`:
+`parameter resource 0x... (actor+0xf0; ... T+0x88 ..., R+0x60 ...)` with one of the two equal to it, and holds for it
+and its references. After the unload, `catcherkept`: which slots are null. After `arenarestore`: `was null after the
+arena's unload: set to the held ...` for those, and `a fight can be made`. At `catcherfar`: `the territory names
+0x...` equal to the held one and `new titan actor ... parameter resource (actor+0xf0) 0x...` non-null, then no fault
+for at least 60 seconds of the fight. Unknown until then: whether the fight is functional with the restored
+references, and every item listed as unknown in the previous section. A fight refused after its request leaves the
+game's fight record active with no catcher; `catcherfar_drop` refuses while it is.
+
 ### Private-room exit event
 
 Engineering reference for the `puppet.cargo` command `roomexit STAMP` and the held-arena route. **In development,

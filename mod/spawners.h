@@ -177,7 +177,7 @@ std::string gate(const Gate&,const Command&);
 struct Unit { uint64_t address=0,vtable=0,resource=0;   // vtable: its RVA
     uint32_t index=0,first=0,pool=0,live=0; std::array<uint8_t,16> uuid{}; bool isDefault=false; int32_t reinforceMax=-1,reinforced=0; };
 std::vector<Unit> readUnits(const discovery::Sampler&,uint64_t base);
-struct Territory { uint64_t address=0,resource=0; std::array<uint8_t,16> uuid{}; Vec3 centre{}; float radius=0,pointRange=0; int type=-1; bool unitLoaded=false; uint32_t unitFree=0; };
+struct Territory { uint64_t address=0,resource=0,parameter=0; std::array<uint8_t,16> uuid{}; Vec3 centre{}; float radius=0,pointRange=0; int type=-1; bool unitLoaded=false; uint32_t unitFree=0; };
 std::vector<Territory> readTerritories(const discovery::Sampler&,uint64_t base,const std::vector<Unit>&);
 // ids: the catcher identifier (+0x20, the catcher's actor id) of each active record.
 struct Fight { uint64_t manager=0,picked=0; uint32_t records=0,active=0; std::vector<std::array<float,4>> cleared; std::vector<uint32_t> ids; };
@@ -201,6 +201,8 @@ struct CatcherApi {
     std::function<uint32_t(const Vec3&,uint8_t)> request;   // 0x29fafb0(C, &transform (identity rotation), type, 0, 1)
     std::function<void(uint32_t)> mark;                     // what catcher command 0 does after its request
     std::function<void(uint8_t)> command;                   // 0x2a928c0(command)
+    std::function<uint64_t(uint32_t)> find;                 // 0x22fa980(M, id): the actor an id names (may be unset)
+    std::function<bool(uint32_t)> release;                  // 0x22fbd10(M, &id): a catcher made without its parameter resource
     Poke poke;                                              // the territory centre, moved and put back
 };
 struct CatcherResult {
@@ -210,7 +212,21 @@ struct CatcherResult {
     bool moved=false,restored=false;
     Vec3 original{};                  // the moved territory's own centre
 };
-// catcherat and catcherat_move. Every step is logged.
+// A catcher's parameter resource P (DSCatcherParameterBaseResource; game_offsets.md "The boss actor's parameter
+// resource"): the request's spawn step 0x2a01b00 and the actor's init 0x2a0db30 store it at actor+0xf0, uncounted, as
+// the territory's OverraideParameterResource (T+0x88) or else the unit resource's ParameterResource (R+0x60). The catcher
+// component hands actor+0xf0 to the titan's damage component, which reads it unchecked (0x29be0f0: the difficulty
+// parameter P+0x38 + 8 * level; live re3: a recreated titan with both references null crashed the game there); the
+// whale's strand-object controller reads the fight territory's P (0x2a07b10) and its P+0x28 unchecked.
+constexpr uint64_t ActorParameter=0xf0,ParamStrandObject=0x28,ParamHunter=0x30,ParamDifficulty=0x38;
+constexpr int ParamDifficulties=5;
+// The P the game would store for a catcher of this territory (T+0x88, else R+0x60); 0 when both are null or unreadable.
+uint64_t territoryParameter(const discovery::Sampler&,uint64_t territory,uint64_t resource);
+// Empty when the game's own code can run a fight of the type on this territory's parameter: nothing asked of an
+// octopus, quad or ghost; a titan (3) needs P; a whale (2) needs P and its strand-object parameter (P+0x28).
+std::string parameterGap(const discovery::Sampler&,uint64_t territory,uint64_t resource,int type);
+// catcherat and catcherat_move. Every step is logged. A titan or whale territory without its parameter is refused before
+// the request; a titan made with a null actor+0xf0 all the same is released at once (api.release) and refused.
 CatcherResult catcherAt(const discovery::Sampler&,uint64_t base,const Command&,const CatcherApi&,const Log&);
 // catcherat_end: the command (1, 4; 0 none) between two reads of the fight; `last` = the last catcherat's (or
 // catcherfar's) fight, its point and the moved territory's own centre, for the distance of a new cleared sphere to each.
@@ -275,8 +291,15 @@ constexpr uint64_t RefCount=0x18;constexpr uint32_t RefMask=0x3fffff;
 // listed again after its BT area had gone). A record keeps an area's position at +0x20 and radius at +0x22c.
 constexpr uint64_t TerritoryScene=0x1e0,SceneRecordPosition=0x20,SceneRecordRadius=0x22c,StandInSize=0x400;
 constexpr size_t MaxKept=4;
+// A reference the boss's parameter had in its arena: the slot (T+0x88 or R+0x60 naming P, or one of P's own references:
+// strand-object +0x28, hunter +0x30, the five difficulty parameters +0x38..+0x58) and the object it named. arenakeep
+// holds the object; arenarestore writes a slot that is null again (with a reference of its own, `set`); arenadrop
+// takes that back.
+struct ParamLink { enum Owner:uint8_t {InTerritory,InResource,InParameter}; uint64_t slot=0,object=0; Owner owner=InTerritory; bool set=false; };
 struct Kept { uint64_t territory=0,resource=0,vtable=0,resourceVtable=0,scene=0;   // vtables: RVAs; scene: T+0x1e0 when kept
     bool arenaReleased=false;    // successful release receipt; no actor/entity pointer or engine reference retained
+    uint64_t parameter=0;        // arenakeep of a whale or titan: the boss actor's parameter resource (actor+0xf0), held
+    std::vector<ParamLink> links;
     std::array<uint8_t,16> uuid{},resourceUuid{}; int type=-1; Vec3 centre{}; float radius=0; };
 struct Far { bool active=false,listedHere=false,standIn=false; uint64_t territory=0; Vec3 original{},at{}; };
 // arenakeep: one engine reference on each of a kept territory's scene record (T+0x1e0, a Scene), the scene's object
@@ -284,6 +307,8 @@ struct Far { bool active=false,listedHere=false,standIn=false; uint64_t territor
 // resource's body data (R+0x38 resolved as 0x1dde990 does: handle h = *(R+0x38), entry *h, loaded while bit 7 of the byte
 // *(h+8) >> 52 is set, the object *(entry+0x20)). Whether the arena's objects and the body data outlive the replay with
 // those references was measured in ak2; release before holding is game-free tested only, still lab-gated with 1.
+// For a whale or titan also the parameter resource read from the boss actor before its release (actor+0xf0) and each
+// object P itself names (ParamLink): live re3 showed a titan recreated after the arena's unload with a null actor+0xf0.
 struct ArenaHold { uint64_t object=0,vtable=0; std::string what; };
 constexpr uint64_t SceneCollection=0x80;
 struct Restored { uint64_t territory=0; bool sceneSet=false; };
@@ -305,8 +330,9 @@ void arenaKeep(const discovery::Sampler&,uint64_t base,const Command&,FarState&,
 void arenaDrop(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,const Log&);
 // arenarestore: the caller requires roomexit::restoreGate (settled open world, no replay). Each kept territory whose
 // arena scene is held and which nobody lists: its scene record (T+0x1e0) set to
-// the held scene when it is null, then listed the game's way (0x2a1cc50, which makes its catcher unit and with it asks
-// for the unit's body data again); logged: listed, unit free, body link. arenadrop unlists those first.
+// the held scene when it is null, each parameter reference (ParamLink) that is null again set to its held object, then
+// listed the game's way (0x2a1cc50, which makes its catcher unit and with it asks for the unit's body data again);
+// logged: listed, unit free, body link. arenadrop unlists those first and nulls the references arenarestore set.
 void arenaRestore(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,const Log&);
 // Empty when the kept objects are still the ones kept (vtables, UUIDs, the resource at T+0x70, both referenced).
 std::string intact(const discovery::Sampler&,uint64_t base,const Kept&);
@@ -314,6 +340,11 @@ std::string intact(const discovery::Sampler&,uint64_t base,const Kept&);
 uint32_t listings(const discovery::Sampler&,uint64_t base,uint64_t territory);
 void catcherKeep(const discovery::Sampler&,uint64_t base,const Command&,const std::optional<Vec3>& porter,FarState&,const FarApi&,const Log&);
 void catcherKept(const discovery::Sampler&,uint64_t base,const FarState&,const Log&);
+// A whale or titan: refused before the request when the territory names no parameter resource (parameterGap; a titan
+// may go on when arenakeep still holds its P) or when the held P lost a reference it had in the arena. After the
+// request and before the game updates the new actor: a titan's or whale's actor+0xf0 must be set. A null one is set to
+// the held P when that is what the actor had in the arena and the territory names none now; otherwise the new actor is
+// released at once (0x22fbd10) and the fight refused, the territory left borrowed for catcherfar_drop. S 2 bypasses none.
 CatcherResult catcherFar(const discovery::Sampler&,uint64_t base,const Command&,const CatcherApi&,const FarApi&,FarState&,const Log&);
 // False when refused (a fight still runs on the borrowed territory).
 bool catcherFarDrop(const discovery::Sampler&,uint64_t base,const Command&,const FarApi&,FarState&,const Log&);
