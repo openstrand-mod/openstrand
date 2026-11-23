@@ -15,6 +15,7 @@ Exact HTTP calls, wire signatures and implementation invariants are in
 - [Player keys](#player-keys)
 - [Kick and ban](#kick-and-ban)
 - [Which objects a game receives](#which-objects-a-game-receives)
+- [Jobs](#jobs)
 - [Limits and gaps](#limits-and-gaps)
 
 ## Core rule
@@ -305,6 +306,57 @@ Eligible objects (local shared objects, remnants and linked-server imports) are 
 The server remembers up to 1000 handed objects per area and up to 128 areas per player (evicting the least recently
 queried area) in `world.json` (`picks`). World files created before `spread` became 20 m retain `spread=8`; update them
 with `coop-world policy --data world.json --set spread=20`.
+
+## Jobs
+
+[Jobs](../players/jobs.md) are Experimental. A server stores the jobs players publish (in the world file, under
+`"jobs"`), referees their runs and keeps the boards. The settings are in [Presets and settings](#presets-and-settings).
+
+**What players need.** A player's game runs jobs in test mode (the `test_mode` rule turns it on for everyone on the
+server, with Strandbox and the debug menu) or when the player turns on the launcher setting **Publish jobs from
+Strandbox on group servers (opt-in)**. With that setting, the launcher takes a job token from the server before the
+game starts; the token lets the game publish, open jobs by id, like and report runs. Without a token, a game's runs
+are not reported to the server.
+
+**Action tiers.** `job_actions` sets the highest tier a job may use here. Each tier also allows the actions of the
+tiers above it in the table.
+
+| Tier | Actions | Presets that allow it |
+|---|---|---|
+| `message` | Messages, HUD markers, the run's own success, failure and stage changes | All |
+| `weather` | Timefall | All |
+| `enemies` | MULE traps, camp alarms, MULEs sent to a place | All (`public` stops here) |
+| `boss` | Boss traps (catcher, octopus, quad) | `friends`, `solo` |
+
+Off in every preset:
+
+- `job_saves`: actions that change a player's save (the `catcher` action, which leaves a crater or a cleared area).
+- `job_fallback`: the private-room Boss Battle replay as a stand-in for a boss trap (`arena`).
+- The launcher's publishing setting, on each player's PC.
+
+A job above these settings is refused when it is published and when a run starts (`403`, with the reason).
+
+**Who may publish.** `jobs`: `everyone`, `members` (players marked `member=yes`), `owner` (calls signed by the owner
+key) or `nobody`. One publish a minute per player.
+
+**Refereeing.** The server replays every finished run's track, checks it against its own clock and, under
+`identity=keys`, against the player's places on the relay. A run that passes all three is `verified`; a run without
+relay places (`identity=none`, or the player not on the relay) is `track-only`; a run that fails a check is refused
+and never on a board. Under the `public` preset race boards show only verified runs. Details:
+[Server API](../reference/server-api.md#jobs-coopjob).
+
+**Boards.** `job_board=off` hides boards and ranks. Each board keeps each player's best time per job and its rules;
+ten rows are shown.
+
+**Limits.** 500 jobs a world, 50 a player, 20 versions a job, 64 KB a version, 200 checkpoints and 64 triggers a job.
+The world file keeps the last 1000 finished runs.
+
+**Removing a job.** Its author, or the owner with a call signed by the owner key, can remove a job
+(`POST .../coop/job-remove`); it leaves the list, and its boards and runs stay readable to their players. The
+**Server owner** window has no jobs page. The live dashboard lists the jobs, read only
+([administration](administration.md#live-web-dashboard)).
+
+Jobs are not carried over an [OpenStrand link](openstrand-link.md).
 
 ## Limits and gaps
 
