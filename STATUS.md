@@ -135,7 +135,9 @@ What the OpenStrand server shares between players' own saves.
 | Shared delivery board (`group_board`) | In development | — | [record](docs/VERIFICATION.md#shared-delivery-board-in-group-play) |
 | Player statistics and server leaderboards (`player_stats`) | In development | — | [record](docs/VERIFICATION.md#player-statistics-and-leaderboards) |
 | Jobs: community jobs run alone, as a convoy or as a race; the server's job store, referee and boards (`jobs`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#jobs) |
-| Story jobs from a content catalogue; the job board page in the game and the launcher | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
+| Story jobs: six Boss Battle replays and standard orders from the built-in catalogue (`jobs`) | In development | — | [doc](docs/reference/features/jobs.md#story-jobs-as-built) |
+| The job board page in the game: community and story jobs, load, start, board, like (`jobs`, `job_board_key`) | In development | — | [doc](docs/reference/features/jobs.md#the-job-board-as-built) |
+| Story missions, premium orders, races and drills as jobs; the launcher's jobs tab | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
 | Traps in a convoy: MULEs made in each member's game, the catcher fight shared through fights with visitors | In development | — | [record](docs/VERIFICATION.md#jobs) |
 | Strandbox: the in-game job editor, with dry runs (`strandbox`) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#strandbox) |
 | Strandbox's own key, **F6**, without the debug menu (`strandbox_key`; the launcher's publishing setting) | In development | — | [record](docs/VERIFICATION.md#strandbox) |

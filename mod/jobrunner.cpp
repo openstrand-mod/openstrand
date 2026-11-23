@@ -19,6 +19,59 @@ Caption::Step Caption::tick(const std::string& text,bool busy,uint64_t now){
 #endif
     s.show=true;shown_=text;at_=now;up_=true;return s;
 }
+std::string orderStateName(uint16_t s){
+    switch(s){case 1:return "available";case 2:return "ready";case 4:return "under way";case 8:return "failed";case 16:return "completed";
+        case 32:return "cancelled";case 64:return "not available";default:return "state "+std::to_string(s);}
+}
+namespace {std::string hexId(uint64_t v){char b[24];std::snprintf(b,sizeof b,"%llx",(unsigned long long)v);return b;}}
+std::string OrderWatch::ready() const {
+    if(!seen_)return "the order's state is not read yet";
+    if(!last_.found)return "this save has no order "+hexId(id_);
+#ifndef MUTANT_STORY_ANY_DETAIL
+    if(last_.detail!=2&&last_.detail!=3)return "order "+hexId(id_)+" is not a standard delivery or collection (category "+std::to_string(last_.detail)+")";
+#endif
+    if(last_.state!=1)return "order "+hexId(id_)+" is not available in this save ("+orderStateName(last_.state)+")";
+    return {};
+}
+OrderWatch::Step OrderWatch::see(const OrderSeen& o,uint64_t now,std::string* why){
+    seen_=true;last_=o;if(o.found&&started_&&o.delivered>most_)most_=o.delivered;
+    if(!asked_||over_)return Step::None;
+    auto said=[&](const std::string& w){if(why)*why=w;};
+    if(!started_){
+        if(o.found&&o.state==4){started_=true;most_=o.delivered;return Step::Started;}
+#ifdef MUTANT_STORY_ORDER_NO_PROGRESS
+        if(o.found&&(o.state==16||o.result==4)){over_=true;said("completed");return Step::Done;}   // the mutant: done without ever being under way
+#endif
+        if(now>askedAt_+OrderStartMs){over_=true;said("the game did not start order "+hexId(id_)+" ("+(o.found?orderStateName(o.state):std::string("not in the save"))+")");return Step::Failed;}
+        return Step::None;}
+    if(!o.found){over_=true;said("order "+hexId(id_)+" is gone from the save");return Step::Failed;}
+    if(o.state==16||(o.state!=8&&o.result==4)){over_=true;
+        said(o.units?std::to_string(std::max(most_,o.delivered))+" of "+std::to_string(o.units)+" cases delivered":std::string("its cases not read"));return Step::Done;}
+    if(o.state==8){over_=true;said("the order failed");return Step::Failed;}
+    if(o.state==32){over_=true;said("the order was cancelled");return Step::Failed;}
+    if(o.state==1){over_=true;said("the order was given up");return Step::Failed;}
+    return Step::None;
+}
+uint64_t Glue::storyOrder() const {
+    if(!runner_||!order_.id())return 0;
+    const auto st=runner_->state();
+    return st==jobs::State::Finished||st==jobs::State::Failed||st==jobs::State::Abandoned?0:order_.id();
+}
+void Glue::orderSeen(const OrderSeen& o,uint64_t now){
+    if(!storyOrder())return;
+    std::string why;const auto step=order_.see(o,now,&why);
+    if(!order_.asked()){   // before the start: said once when it cannot start here, and when that changes
+        const auto no=order_.ready();
+        if(no!=orderTold_){if(!no.empty())say(runner_->job().name+" cannot start here: "+no+".",true);else if(orderTold_!="-")say(runner_->job().name+" can start now.");orderTold_=no;}
+        return;}
+    jobs::Out out;
+    switch(step){
+    case OrderWatch::Step::Started:runner_->storyStarted(out);log_.push_back("JOB story order under way\n");break;
+    case OrderWatch::Step::Done:runner_->storyEnd(true,why,out);log_.push_back("JOB story order completed: "+clean(why)+"\n");break;
+    case OrderWatch::Step::Failed:runner_->storyEnd(false,why,out);log_.push_back("JOB story order failed: "+clean(why)+"\n");break;
+    default:return;}
+    pending_.push_back(std::move(out));
+}
 bool Glue::load(const std::string& text,const std::string& mode,const jobaction::Facts& f,std::string* why){
     std::optional<jobs::Job> j;std::string w;
     std::string t;for(char c:text)if(c!='\n'&&c!='\r')t+=c;
@@ -38,7 +91,10 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
 #endif
     runner_=std::make_unique<jobs::Runner>(*j,self_,m);gate_=jobaction::Gate();marks_.clear();joiners_.clear();joined_.clear();countdown_=route::Countdown();
     posted_.clear();refused_.clear();left_=false;askedAt_=0;lastState_=jobs::State::Loaded;own_.clear();verdict_.clear();
-    say(j->name+" loaded ("+(m==jobs::Mode::Coop?"convoy":"race")+", "+std::to_string(j->stages.size())+(j->stages.size()==1?" stage":" stages")+"). Go to its start.");
+    order_=OrderWatch();orderTold_="-";
+    if(auto e=runner_->story();e&&e->kind==jobs::StoryKind::StandardOrder)order_=OrderWatch(e->order);
+    say(j->name+" loaded ("+(m==jobs::Mode::Coop?"convoy":"race")+", "+std::to_string(j->stages.size())+(j->stages.size()==1?" stage":" stages")+")."+(j->start.anywhere?" Start it when ready.":" Go to its start."));
+    if(auto e=runner_->story())log_.push_back("JOB story "+e->id+" ("+(e->kind==jobs::StoryKind::BossReplay?"replay "+std::to_string(e->replay):"order "+std::to_string(e->order))+")\n");
     log_.push_back("JOB loaded "+clean(j->id)+" v"+std::to_string(j->version)+" digest "+digestHex_+" tier "+jobs::tierName(jobs::tier(*j))+"\n");
     return true;
 }
@@ -51,7 +107,8 @@ std::string Glue::go(uint64_t now,bool online){
     if(!runner_)return "no job loaded";
     const auto s=runner_->state();
     if(s==jobs::State::Held||countdown_.armed())return "a countdown runs";
-    if(s!=jobs::State::Ready)return s==jobs::State::Loaded?"not at the start":"the run is under way or over";
+    if(s!=jobs::State::Ready)return s==jobs::State::Loaded?(runner_->job().start.anywhere?"not in the world":"not at the start"):"the run is under way or over";
+    if(order_.id())if(auto no=order_.ready();!no.empty())return no;   // a story order: only one this save has available
     size_t here=1;for(auto& [id,at]:joiners_)if(now<at+jobs::JoinFreshMs)++here;
     const auto& j=runner_->job();
     if(runner_->mode()==jobs::Mode::Coop&&here<j.teamMin)return "the convoy needs "+std::to_string(j.teamMin)+" at the start ("+std::to_string(here)+" here)";
@@ -84,6 +141,13 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
     for(auto& n:o.notes)say(n.text,n.warning);
     for(auto& e:o.send){++eventsOut_;queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});if(own_.size()<4096)own_.push_back({e,runner_->elapsed()});}
     for(auto& d:o.actions){
+        if(d.story){   // the story entry's start: its own lines and gates (jobaction.h storyLine)
+            const auto& e=runner_->story();if(!e)continue;
+            auto no=jobaction::Gate::story(d,*e,f);
+            if(!no.empty()){refused_.push_back("story "+e->id+": "+no);if(refused_.size()>PostsKept)refused_.erase(refused_.begin());
+                say("The story start did not run: "+no+".",true);jobs::Out r;runner_->storyRefused(no,r);handle(r,f,now,here);continue;}
+            if(auto l=jobaction::storyLine(*e,d.step)){post(*l,"story "+e->id);if(e->kind==jobs::StoryKind::StandardOrder)order_.ask(now);}
+            continue;}
         if(d.action.kind==jobs::ActionKind::Marker){marks_.push_back({d.action.at,now+uint64_t(d.action.seconds)*1000,runner_->job().triggers[d.trigger].id});continue;}
         const std::string what=std::string(jobs::actionName(d.action.kind))+(d.remote?" (from the convoy)":"");
         if(d.remote&&(d.action.kind==jobs::ActionKind::BossTrap||d.action.kind==jobs::ActionKind::MuleTrap)){
@@ -225,7 +289,12 @@ std::string Glue::statusJson() const {
     auto list=[&](const std::vector<std::string>& v){std::string s="[";for(size_t i=0;i<v.size();++i)s+=std::string(i?",":"")+"\""+clean(v[i])+"\"";return s+"]";};
     o+=",\"fired\":"+list(r.firedIds())+",\"posted\":"+list(posted_)+",\"refused\":"+list(refused_);
     std::vector<std::string> cps;for(unsigned c=0;c<j.checkpoints.size();++c)if(r.convoy().reachedAny(c)||r.convoy().reached(c,self_))cps.push_back(j.checkpoints[c].id);
-    o+=",\"reached\":"+list(cps)+",\"verdict\":\""+clean(verdict_)+"\"}";
+    o+=",\"reached\":"+list(cps)+",\"verdict\":\""+clean(verdict_)+"\"";
+    if(const auto& e=r.story()){
+        o+=",\"story\":{\"entry\":\""+clean(e->id)+"\",\"kind\":\""+(e->kind==jobs::StoryKind::BossReplay?"boss_replay":"standard_order")+"\",\"done\":"+(r.storyDone()?"true":"false");
+        if(order_.id())o+=",\"order\":"+std::to_string(order_.id())+",\"order_state\":\""+(order_.seen()&&order_.last().found?orderStateName(order_.last().state):std::string("unread"))+"\",\"order_ready\":\""+clean(order_.ready())+"\",\"asked\":"+(order_.asked()?"true":"false")+",\"started\":"+(order_.started()?"true":"false");
+        o+="}";}
+    o+="}";
     return o;
 }
 }

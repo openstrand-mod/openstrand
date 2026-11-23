@@ -138,6 +138,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "route.h"
 #include "jobrunner.h"
 #include "jobclient.h"
+#include "jobboard.h"
 #include "jobeditor.h"
 #include "../world/json.h"
 #include "testmode.h"
@@ -3192,6 +3193,11 @@ struct Runtime final:ds::Transport {
     // the list, the board, likes, publishing, and the run's reports. Every call on the worker's thread.
     std::unique_ptr<mod::jobclient::Worker> jobWorker;std::optional<mod::jobclient::Policy> jobPolicy;mod::jobclient::Reports jobReports_;uint64_t jobPolicyAt=0;
     std::vector<mod::hudmarkers::Mark> jobMarksNow;std::atomic<uint64_t> fakeJobFlags{0};std::atomic<bool> fakeJobFlagsKnown{false};std::atomic<int> fakeJobFight{-1};std::optional<bool> jobFight;uint64_t jobFightAt=0;
+    // The job board (jobboard.h): a telop page of the server's community jobs and the story catalogue, opened from F7's Job
+    // board, job_board_key or `puppet.job page open`; its rows post puppet.job lines. A story job's standard order is read
+    // once a second while its run needs it (jobrunner.h OrderWatch).
+    std::unique_ptr<mod::jobboard::Board> jobBoard;mod::jobrunner::Caption boardCaption;mod::marker::KeyEdge boardEdge;mod::chat::Keyboard boardKeys;
+    bool boardKeysTaken=false,boardUp=false;uint16_t boardPad=0;uint64_t jobOrderAt=0;std::map<uint64_t,uint8_t> jobOrderDetails;
     mod::jobaction::Facts jobFacts(){
         mod::jobaction::Facts f;f.limit=mod::jobs::tierOf(config.jobActions).value_or(mod::jobs::Tier::Message);f.saves=config.jobSaves;f.fallback=config.jobArenaFallback;
         f.spawner=true;    // the open-world spawner commands (spawners.h) are in this build
@@ -3210,6 +3216,11 @@ struct Runtime final:ds::Transport {
         std::string why;
         if(!jobGlue->load(text,mode,jobFacts(),&why)){note(("JOB not loaded: "+why+"\n").c_str());jobSay("Job not loaded: "+why+".");return false;}
         return true;}
+    // A story job from the catalogue (`puppet.job story ENTRY [coop|race]`): the job a board row loads (jobs.h storyJob).
+    bool jobStory(const std::string& entry,const std::string& mode){
+        std::string why;auto e=mod::jobs::storyEntry(mod::jobs::CatalogueId,entry,&why);
+        if(!e||!jobGlue->load(mod::jobs::canonical(mod::jobs::storyJob(*e)),mode,jobFacts(),&why)){note(("JOB not loaded: "+why+"\n").c_str());jobSay("Job not loaded: "+why+".");return false;}
+        jobOrderAt=0;return true;}
     void jobSay(const std::string& line){jobTold=true;jobLines.push_back(routeWide(line));if(jobLines.size()>8)jobLines.erase(jobLines.begin());}
     void jobStart(){
         if(!config.jobs)return;
@@ -3217,6 +3228,14 @@ struct Runtime final:ds::Transport {
         if(!modFolder.empty())jobCommand=modFolder/"puppet.job";
         note(("JOBS on: actions up to "+config.jobActions+(config.jobSaves?", save-writing actions allowed":"")+(config.jobArenaFallback?", the private-room fallback on":"")+"\n").c_str());
         if(!config.job.empty()&&!jobLoad(config.job,config.jobMode))throw std::runtime_error("job: the job in the config was not loaded (the log says why)");
+        jobBoard=std::make_unique<mod::jobboard::Board>([this](const std::string& l){return commandInbox.post("puppet.job",mod::commands::line(l,mod::runStamp()),mod::nowMs());});
+        jobBoard->story(mod::jobs::storyCatalogue());
+#ifndef MOD_FAKE_NETWORK
+        boardKeys=mod::chat::nativeKeyboard();
+#else
+        boardKeys.take=[]{return true;};boardKeys.give=[]{};boardKeys.presses=[]{return std::vector<mod::chat::Press>{};};
+#endif
+        note(("JOBS board: F7 -> Job board"+std::string(config.jobBoardKey?", or its key":"")+", "+std::to_string(mod::jobs::storyCatalogue().size())+" story catalogue entries\n").c_str());
         if(!config.jobToken.empty())if(auto at=serverAt()){
             const uint32_t address=at->address;const uint16_t port=at->port;const std::string base=at->base,token=config.jobToken;
             jobWorker=std::make_unique<mod::jobclient::Worker>([=](const mod::jobclient::Request& r){
@@ -3231,9 +3250,14 @@ struct Runtime final:ds::Transport {
         if(w[0]=="list"){jobWorker->post({"list","GET","/coop/jobs?sort=new",""});return {};}
         const auto* r=g.runner();
         if(w[0]=="board"||w[0]=="like"){
-            if(!r||!mod::jobclient::serverId(r->job().id))return "no server job loaded";
-            if(w[0]=="board")jobWorker->post({"board","GET","/coop/job-board?id="+r->job().id+"&digest="+r->digest(),""});
-            else jobWorker->post({"like","POST","/coop/job-like","{\"id\":"+mod::jobclient::quote(r->job().id)+"}"});
+            // "board ID DIGEST" and "like ID" (the job board's rows); bare: the loaded job.
+            std::string id,digest;
+            if(w.size()>2){id=w[1];digest=w[0]=="board"&&w.size()>3?w[2]:std::string();
+                if(!mod::jobclient::serverId(id))return "not a server job id";
+                if(w[0]=="board"&&(digest.empty()||digest.size()>64||digest.find_first_not_of("0123456789abcdef")!=std::string::npos))return "the board needs the job's digest";}
+            else{if(!r||!mod::jobclient::serverId(r->job().id))return "no server job loaded";id=r->job().id;digest=r->digest();}
+            if(w[0]=="board")jobWorker->post({"board:"+id,"GET","/coop/job-board?id="+id+"&digest="+digest,""});
+            else jobWorker->post({"like","POST","/coop/job-like","{\"id\":"+mod::jobclient::quote(id)+"}"});
             return {};}
         if(w[0]=="publish"){
             if(jobPolicy&&jobPolicy->jobs=="nobody")return "this server takes no jobs (its policy)";
@@ -3261,8 +3285,9 @@ struct Runtime final:ds::Transport {
                     // A job loaded before the server said it: refused now if it is above what the server allows.
                     if(g.runner()){auto no=mod::jobaction::Gate::allowed(g.runner()->job(),jobFacts());
                         if(!no.empty()){note(("JOB unloaded: not on this server: "+no+"\n").c_str());jobSay("Job unloaded: not on this server: "+no+".");g.abandon("not on this server",now);g.unload();}}}
-                if(tag=="list")for(auto& l:mod::jobclient::listOf(ans.body))
-                    note(("JOB server list: "+l.id+" v"+std::to_string(l.version)+" "+routeJson(l.name)+" tier "+l.tier+" runs "+std::to_string(l.runs)+" likes "+std::to_string(l.likes)+"\n").c_str());
+                if(tag=="list"){auto listed=mod::jobclient::listOf(ans.body);
+                    for(auto& l:listed)note(("JOB server list: "+l.id+" v"+std::to_string(l.version)+" "+routeJson(l.name)+" tier "+l.tier+" runs "+std::to_string(l.runs)+" likes "+std::to_string(l.likes)+"\n").c_str());
+                    if(jobBoard){jobBoard->community(listed);jobBoard->note(std::to_string(listed.size())+" community jobs");}}
                 continue;}
             if(tag.rfind("fetch:",0)==0){std::string why;auto got=mod::jobclient::jobOf(ans.body,&why);
                 if(!got){note(("JOB not fetched: "+why+"\n").c_str());continue;}
@@ -3272,9 +3297,11 @@ struct Runtime final:ds::Transport {
                 for(auto& l:g.takeLines())jobSay(l);
                 continue;}
             json::Value v;try{v=json::parse(ans.body);}catch(const std::exception&){note(("JOB server "+tag+": not JSON\n").c_str());continue;}
-            if(tag=="board"){size_t place=0;
-                for(auto& row:v.get("board").items())note(("JOB board "+std::to_string(++place)+": "+routeJson(row.get("name").string())+" "+std::to_string(row.get("ms").integer())+" ms "+row.get("verdict").string()+" "+row.get("mode").string()+"\n").c_str());
-                if(!place)note("JOB board: empty\n");continue;}
+            if(tag.rfind("board:",0)==0){size_t place=0;std::vector<std::string> rows;
+                for(auto& row:v.get("board").items()){++place;note(("JOB board "+std::to_string(place)+": "+routeJson(row.get("name").string())+" "+std::to_string(row.get("ms").integer())+" ms "+row.get("verdict").string()+" "+row.get("mode").string()+"\n").c_str());
+                    rows.push_back(std::to_string(place)+". "+routeJson(row.get("name").string())+" "+mod::route::clock(uint64_t(std::max<int64_t>(0,row.get("ms").integer())))+" "+row.get("verdict").string());}
+                if(!place)note("JOB board: empty\n");
+                if(jobBoard)jobBoard->scores(tag.substr(6),rows);continue;}
             if(tag=="like"){note(("JOB liked: "+ans.body+"\n").c_str());jobSay("Liked.");continue;}
             if(tag=="publish"){note(("JOB published "+v.get("id").string()+" v"+std::to_string(v.get("version").integer())+" digest "+v.get("digest").string()+"\n").c_str());
                 jobSay("Published: "+v.get("id").string()+".");continue;}
@@ -3311,7 +3338,9 @@ struct Runtime final:ds::Transport {
             else if(w[0]=="edit"&&w.size()>=3){std::string e;for(size_t i=1;i+1<w.size();++i){if(!e.empty())e+=' ';e+=w[i];}strandboxEdit(e,now);}
             else if(w[0]=="abandon"&&w.size()==2)g.abandon("stopped by the player",now);
             else if(w[0]=="unload"&&w.size()==2){g.abandon("unloaded",now);g.unload();note("JOB unloaded\n");}
-            else if((w[0]=="fetch"&&(w.size()==3||w.size()==4))||((w[0]=="list"||w[0]=="board"||w[0]=="like")&&w.size()==2)||(w[0]=="publish"&&w.size()==3)){
+            else if(w[0]=="story"&&(w.size()==3||w.size()==4))jobStory(w[1],w.size()==4?w[2]:std::string());
+            else if(w[0]=="page"&&(w.size()==3||w.size()==4))jobBoardCommand(w,now);
+            else if((w[0]=="fetch"&&(w.size()==3||w.size()==4))||((w[0]=="list"||w[0]=="board"||w[0]=="like")&&w.size()==2)||(w[0]=="board"&&w.size()==4)||(w[0]=="like"&&w.size()==3)||(w[0]=="publish"&&w.size()==3)){
                 auto no=jobServerCommand(w);note(no.empty()?("JOB server "+w[0]+" asked\n").c_str():("JOB server "+w[0]+" not asked: "+no+"\n").c_str());if(!no.empty())jobSay("Not asked: "+no+".");}
             else note("JOB unknown command\n");}
         jobServerAnswers(now);
@@ -3336,6 +3365,18 @@ struct Runtime final:ds::Transport {
         if(sampler){auto u=mod::ui::read(*sampler,sampler->base,cache.available);s.flagsKnown=u.flagsKnown;s.flags=u.flags;}
 #endif
         for(auto& n:spawnNews)g.spawnResult(n.first,n.second);spawnNews.clear();
+        // A story job's standard order: the order's record and its cases, once a second while the run needs them.
+        if(const uint64_t id=g.storyOrder();id&&now>=jobOrderAt+1000){jobOrderAt=now;
+#ifdef MOD_FAKE_NETWORK
+            auto orders=fakeOrders;auto units=fakeUnits;
+#else
+            std::vector<mod::orders::Order> orders;std::vector<mod::orders::Unit> units;
+            if(sampler){orders=mod::orders::readOrders(*sampler,sampler->base,jobOrderDetails);if(!orders.empty())units=mod::orders::readUnits(*sampler,sampler->base);}
+#endif
+            if(!orders.empty()){mod::jobrunner::OrderSeen o;
+                for(auto& x:orders)if(x.id==id){o.found=true;o.state=x.state;o.result=x.result;o.detail=x.detail;}
+                for(auto& u:units)if(u.mission==id){++o.units;if(u.state==mod::orders::Delivered)++o.delivered;}
+                g.orderSeen(o,now);}}
         // A boss trap's catcher fight (spawners.h readFight), twice a second while one is awaited or runs.
         if(g.runner()&&g.runner()->trapWatched()){
 #ifdef MOD_FAKE_NETWORK
@@ -3383,7 +3424,7 @@ struct Runtime final:ds::Transport {
     // The job's caption on the common telop, only while no other caption wants it (the debug menu's panel, chat, F1, the
     // player list): it comes back when they close.
     void jobTelop(uint64_t now,const std::u16string& text){
-        const bool busy=(debugPanel&&debugPanel->isOpen())||(editor&&editor->shown())||(chatBox&&chatBox->typing())||(helpPage&&helpPage->shown())||(roster&&roster->shown());
+        const bool busy=(debugPanel&&debugPanel->isOpen())||(editor&&editor->shown())||(jobBoard&&jobBoard->shown())||(chatBox&&chatBox->typing())||(helpPage&&helpPage->shown())||(roster&&roster->shown());
         if(!jobHud&&!text.empty()&&!busy&&!jobHudReady())return;
         std::string narrow;for(char16_t ch:text)narrow+=char(ch<0x80?ch:'?');
         auto step=jobCaption.tick(narrow,busy,now);
@@ -3587,6 +3628,64 @@ struct Runtime final:ds::Transport {
             mod::hudmarkers::Mark k;k.x=float(m.at.x);k.y=float(m.at.z);k.z=float(m.at.y);   // game axes: z up
             uint64_t h=1469598103934665603ull;for(char c:m.what){h^=uint8_t(c);h*=1099511628211ull;}k.id=(uint64_t(0x5342)<<48)|(h&0xffffffffffffull);jobMarksNow.push_back(k);}
     }
+    // --- The job board's page (jobboard.h).
+    void jobBoardKey(mod::debugmenu::Nav k){
+        if(!jobBoard)return;using N=mod::debugmenu::Nav;using B=mod::jobboard::Key;
+        jobBoard->key(k==N::Up?B::Up:k==N::Down?B::Down:k==N::Left?B::Left:k==N::Right?B::Right:k==N::Enter?B::Enter:k==N::Back?B::Back:k==N::PageUp?B::PageUp:B::PageDown);}
+    void jobBoardOpen(){
+        if(!jobBoard)return;
+        if(!inWorldNow()){note("JOBBOARD not now: not in the world\n");return;}
+        if(editor&&editor->shown())editor->hide();
+        if(debugPanel&&debugPanel->isOpen())debugPanel->close();
+        jobBoard->open(jobWorker!=nullptr);note("JOBBOARD open\n");}
+    // `puppet.job page open|close|key NAME`.
+    void jobBoardCommand(const std::vector<std::string>& w,uint64_t){
+        if(!jobBoard){note("JOBBOARD refused: jobs is off\n");return;}
+        if(w[1]=="open"&&w.size()==3)jobBoardOpen();
+        else if(w[1]=="close"&&w.size()==3){jobBoard->close();note("JOBBOARD closed\n");}
+        else if(w[1]=="key"&&w.size()==4){
+            static const std::map<std::string,mod::debugmenu::Nav> keys={{"up",mod::debugmenu::Nav::Up},{"down",mod::debugmenu::Nav::Down},{"left",mod::debugmenu::Nav::Left},{"right",mod::debugmenu::Nav::Right},
+                {"enter",mod::debugmenu::Nav::Enter},{"back",mod::debugmenu::Nav::Back},{"pgup",mod::debugmenu::Nav::PageUp},{"pgdn",mod::debugmenu::Nav::PageDown}};
+            auto k=keys.find(w[2]);if(k==keys.end()){note("JOBBOARD unknown key\n");return;}
+            if(!jobBoard->shown()){note("JOBBOARD key ignored: the board is closed\n");return;}
+            jobBoardKey(k->second);}
+        else note("JOBBOARD unknown command\n");}
+    void tickJobBoard(uint64_t now){
+        if(!jobBoard)return;
+        if(config.jobBoardKey&&boardEdge.pressed(modKey(config.jobBoardKey),now)){if(jobBoard->shown())jobBoard->close();else jobBoardOpen();}
+        if(jobBoard->shown()&&(!inWorldNow()||(chatBox&&chatBox->typing())||spectating()||(editor&&editor->shown())||(debugPanel&&debugPanel->isOpen())))jobBoard->close();
+        const bool shown=jobBoard->shown();
+        if(shown&&!boardKeysTaken)boardKeysTaken=boardKeys.take();
+        using N=mod::debugmenu::Nav;
+        if(boardKeysTaken)for(auto& p:boardKeys.presses()){
+            using P=mod::chat::Press;
+            switch(p.kind){case P::Up:jobBoardKey(N::Up);break;case P::Down:jobBoardKey(N::Down);break;case P::Left:jobBoardKey(N::Left);break;case P::Right:jobBoardKey(N::Right);break;
+                case P::PageUp:jobBoardKey(N::PageUp);break;case P::PageDown:jobBoardKey(N::PageDown);break;case P::Enter:jobBoardKey(N::Enter);break;
+                case P::Escape:case P::Back:jobBoardKey(N::Back);break;default:break;}}
+        {uint16_t pad=mod::debugmenu::nativePad();
+         if(padShared.enabled.load(std::memory_order_acquire)){std::lock_guard<std::mutex> l(padShared.lock);mod::pad::Gamepad g;if(padShared.player.sample(mod::nowMs(),g))pad|=g.buttons;}
+         if(shown&&!mod::debugmenu::padChord(boardPad,pad))for(auto k:mod::debugmenu::padKeys(boardPad,pad))jobBoardKey(k);
+         boardPad=pad;}
+        if(!jobBoard->shown()&&boardKeysTaken){boardKeysTaken=false;if(!(chatBox&&chatBox->typing()))boardKeys.give();}
+        // The telop, paced as the job's caption (jobrunner.h Caption: hidden before each show, at most one a second, only on a change).
+        {std::string text;if(jobBoard->shown())text=jobBoard->title()+"\n"+jobBoard->body();
+         const auto st=boardCaption.tick(text,false,now);
+         if((st.hide||st.show)&&jobHudReady()){
+             if(st.hide)jobHud->hide();
+             if(st.show){mod::help::Place place;place.x=140;place.y=120;const auto cut=text.find('\n');
+                 if(!jobHud->show(mod::debugmenu::wide(text.substr(0,cut)),mod::debugmenu::wide(text.substr(cut+1)),place))boardCaption.tick(std::string(),false,now);}}
+         boardUp=boardCaption.up();}
+    }
+    std::string jobBoardStatus() const {
+        if(!jobBoard)return "{\"on\":false}";
+        const auto& b=*jobBoard;auto sel=b.selected();
+        std::vector<std::string> log(b.log().size()>4?b.log().end()-4:b.log().begin(),b.log().end());
+        std::string l="[";for(size_t i=0;i<log.size();++i)l+=std::string(i?",":"")+"\""+routeJson(log[i])+"\"";l+="]";
+        std::ostringstream o;
+        o<<"{\"on\":true,\"shown\":"<<(b.shown()?"true":"false")<<",\"drawn\":"<<(boardUp?"true":"false")<<",\"source\":\""<<mod::jobboard::sourceName(b.source())<<"\",\"filter\":\""<<mod::jobboard::filterName(b.filter())<<"\""
+         <<",\"level\":"<<b.level()<<",\"row\":"<<b.row()<<",\"selected\":\""<<(sel?routeJson(sel->id):std::string())<<"\",\"visible\":"<<b.visible().size()
+         <<",\"community\":"<<b.communityRows()<<",\"story\":"<<b.storyRows()<<",\"server\":"<<(b.server()?"true":"false")<<",\"posts\":"<<b.posts()<<",\"refused\":"<<b.refused()<<",\"log\":"<<l<<"}";
+        return o.str();}
     std::string strandboxStatus() const {
         if(!editor)return "{\"on\":false}";
         const auto& e=*editor;const auto& j=e.draft();
@@ -4118,7 +4217,7 @@ struct Runtime final:ds::Transport {
             if(config.testMode.on){f.stamina=&testStamina;f.blood=&testBlood;f.battery=&testBattery;f.materialsKey=config.testMode.materialsKey;}
             f.handoverKey=config.groupHandover?config.handoverKey:0x48;f.passengerKey=config.partnerVehicle||config.othersVehicles?config.passengerKey:0;
             f.routeKey=config.routeRecordKey;f.storyKey=config.storyResync!="off"?config.storyKey:0;f.materials=mod::testmode::knownHashes();
-            f.strandbox=editor!=nullptr;
+            f.strandbox=editor!=nullptr;f.jobBoard=jobBoard!=nullptr;
             mod::debugmenu::Hooks h;h.stamp=mod::runStamp();
             h.ready=[this](const std::string& file){return commandReady(file);};
             h.post=[this](const std::string& file,const std::string& text){return commandInbox.post(file,text,mod::nowMs());};
@@ -4151,6 +4250,7 @@ struct Runtime final:ds::Transport {
             using K=mod::debugmenu::Scripted::Kind;
             if(cmd.kind==K::Open)toggle=!debugPanel->isOpen();
             else if(cmd.kind==K::Close){if(debugPanel->isOpen())toggle=true;}
+            else if(cmd.kind==K::Key&&jobBoard&&jobBoard->shown())jobBoardKey(cmd.key);   // the job board has the telop
             else if(cmd.kind==K::Key&&editor&&editor->shown()){   // Strandbox has the telop: the key is its
                 using N=mod::debugmenu::Nav;using E=mod::jobeditor::Key;const N k=cmd.key;
                 strandboxKey(k==N::Up?E::Up:k==N::Down?E::Down:k==N::Left?E::Left:k==N::Right?E::Right:k==N::Enter?E::Enter:k==N::Back?E::Back:k==N::PageUp?E::PageUp:E::PageDown,now);}
@@ -7420,6 +7520,7 @@ struct Runtime final:ds::Transport {
             stages.enter("jobs",mod::nowUs());
             tickJobs(now);
             tickStrandbox(now);
+            tickJobBoard(now);
             // The porter's own animation controls (controls.h), every frame: a one-frame pulse is seen only so.
             stages.enter("controls",mod::nowUs());
             bool othersUp=others&&others->connected();   // other players (others.h) get the controls too, at their own rate
@@ -8887,6 +8988,7 @@ unsigned mod_status(char* out,unsigned cap) {
         o<<",\"job\":"<<(r.jobGlue?r.jobGlue->statusJson():std::string("{\"on\":false,\"state\":\"off\"}"));
         o<<",\"job_caption\":{\"up\":"<<(r.jobCaption.up()?"true":"false")<<",\"shows\":"<<r.fakeJobShows<<",\"hides\":"<<r.fakeJobHides<<"}";
         o<<",\"strandbox\":"<<r.strandboxStatus();
+        o<<",\"job_board\":"<<r.jobBoardStatus();
         o<<",\"test_mode\":{\"on\":"<<(r.config.testMode.on?"true":"false")<<",\"sets\":"<<r.testSets<<",\"crates\":"<<r.testCrates<<",\"refused\":"<<r.testRefused
          <<",\"on_ground\":"<<r.testDropper.onGround()<<",\"blood_writes\":"<<r.testBloodWrites<<",\"stamina_writes\":"<<r.testStaminaWrites<<",\"battery_writes\":"<<r.testBatteryWrites<<",\"gauges\":\""<<r.testGaugeWhy<<"\""
          <<",\"keep\":{\"stamina\":"<<(r.testStamina?"true":"false")<<",\"blood\":"<<(r.testBlood?"true":"false")<<",\"battery\":"<<(r.testBattery?"true":"false")<<"}"

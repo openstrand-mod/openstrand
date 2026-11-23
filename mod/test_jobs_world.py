@@ -15,6 +15,9 @@ in group play with `jobs` and the real coop-world relay.
   `mulereinforce` at the same place and no `catcherat`. Ann's catcher fight (made up here, as the game would start it)
   is offered and Bob joins it as a visitor. When the stage ends, Ann's game ends her fight and releases her MULEs, Bob's
   ends the copy he shows and releases his MULEs, Cee's releases his MULEs and ends no fight (he shows none).
+- The job board and story jobs: the board lists the server's job and loads it, a Boss Battle story job runs through the
+  room, a standard order story job starts only when available and finishes when completed; an unverified entry is
+  refused; no board without `jobs`.
 - The mutant builds fake-job-signals.so (nothing of the job reaches the relay) must fail the convoy (it never starts
   together), fake-job-visit-ungated.so (a convoy member's boss trap cleanup without a shown fight) the traps.
 
@@ -322,7 +325,98 @@ def serverRound(library,world_):
             if before is None:os.environ.pop('XDG_STATE_HOME',None)
             else:os.environ['XDG_STATE_HOME']=before
 
-PROPERTIES=dict(convoy=convoy,all=allConvoy,arena=arena,traps=convoyTraps,server=serverRound)
+def boardAndStory(library,world_):
+    """The job board and story jobs (jobboard.h, jobs.h "Story jobs") through the real coop-world: Fay publishes a job;
+    `puppet.job page open` shows the board, which asks the server for its list; the board's keys load the community job
+    and ask its board; on the story list the first catcher's Boss Battle loads as a race, starts with `go`, posts
+    `privateroom 1` and in the room (made-up flags) `replaycode 287`; the boss beaten and back, the job finishes. A
+    standard order (the fake mission system's order 0x36330) cannot start until the save has it available, then its
+    start request `order 222000` is posted and the order under way and completed finishes the job. An entry that is not
+    verified is refused; a game without `jobs` has no board."""
+    global world;world=world_
+    import http.client
+    with tempfile.TemporaryDirectory() as folder:
+        root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM)
+        key=root/'owner.key';owner=subprocess.check_output([world,'keygen','--out',str(key)],text=True).strip()
+        srv=subprocess.Popen([world,'--port',str(port),'--prefix','group','--relay-port',str(relay),'--relay-key',KEY,'--data',str(root/'world.json'),'--owner',owner],
+                             stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=dict(os.environ,XDG_STATE_HOME=str(root/'state-world')))
+        oracle(any('listening' in srv.stdout.readline() for _ in range(2)),'coop-world did not start')
+        def call(method,path,body=None):
+            c_=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
+            try:
+                c_.request(method,'/group/coop/'+path,None if body is None else json.dumps(body),{'Content-Type':'application/json'})
+                r=c_.getresponse();return r.status,json.loads(r.read())
+            finally:c_.close()
+        games=[];before=os.environ.get('XDG_STATE_HOME')
+        try:
+            status,got=call('POST','job-token',{'player':'fay','publish':True});oracle(status==200,('job token',status,got))
+            url='http://127.0.0.1:%d/group/auth/ds'%port
+            os.environ['XDG_STATE_HOME']=str(root/'state-Fay')
+            f=Game(folder,library,'Fay',(0,0,5),6,0,relay,{'virtual_pad':True,'jobs':True,'job_actions':'boss','online_server':url,'job_token':got['token']});games.append(f)
+            f.lib.mod_test_set_job_flags.argtypes=[c.c_uint64,c.c_int]
+            f.lib.mod_test_set_order.argtypes=[c.c_uint64,c.c_uint,c.c_uint,c.c_uint,c.c_int]
+            board=lambda:f.status()['job_board']
+            oracle(run(games,6,lambda:'JOBS server policy' in f.log()),('the policy never read',f.log()[-600:]))
+            oracle(board()['on'] and board()['story']>=10 and not board()['shown'],('the board',board()))
+            put(f,'pass',job('Board run',team_min=1));command(f,'publish pass')
+            oracle(run(games,6,lambda:'JOB published ' in f.log()),('not published',f.log()[-800:]))
+            ident=f.log().split('JOB published ')[1].split()[0]
+            # The board: opened, the server's list on it, the community job loaded from its row, its board asked.
+            command(f,'page open')
+            oracle(run(games,6,lambda:board()['shown'] and board()['community']==1),('the board has no community jobs',board(),f.log()[-600:]))
+            def key(name):command(f,'page key '+name);run(games,0.3)
+            key('enter');key('enter')
+            oracle(run(games,6,lambda:jobs(f.status()).get('id')==ident and jobs(f.status())['state'] in ('loaded','ready')),('not loaded from the board',board(),jobs(f.status())))
+            key('down');key('down');key('enter')
+            oracle(run(games,6,lambda:'JOB board: empty' in f.log() or 'JOB board 1:' in f.log()),('the board not asked',board(),f.log()[-600:]))
+            key('back')
+            # The story list: the first catcher as a race, started from the board.
+            key('right');oracle(board()['source']=='story' and board()['selected']=='boss-octopus',('the story list',board()))
+            key('enter');key('down');key('enter')
+            oracle(run(games,4,lambda:jobs(f.status()).get('story',{}).get('entry')=='boss-octopus' and jobs(f.status())['state']=='ready'),('the story job not loaded',jobs(f.status()),f.log()[-600:]))
+            key('down');key('enter')
+            oracle(run(games,10,lambda:jobs(f.status())['state']=='suspended'),('the story job did not start',jobs(f.status()),f.log()[-800:]))
+            key('back');key('back');oracle(not board()['shown'],('the board still shown',board()))
+            s=jobs(f.status())
+            oracle(any(p.endswith('privateroom 1') for p in s['posted']) and not any('replaycode' in p for p in s['posted']),('the room first',s['posted'],s['refused']))
+            f.lib.mod_test_set_job_flags(1<<3,1);f.place((900,900,5))
+            oracle(run(games,2,lambda:any(p.endswith('replaycode 287') for p in jobs(f.status())['posted'])),('no replay code in the room',jobs(f.status())))
+            f.lib.mod_test_set_job_flags(1<<15,1);run(games,0.5)
+            oracle(not jobs(f.status())['story']['done'],('done before the boss was beaten',jobs(f.status())))
+            f.lib.mod_test_set_job_flags(1<<16,1);run(games,0.5)
+            f.lib.mod_test_set_job_flags(1<<3,1);run(games,0.5);f.place((40,0,5));f.lib.mod_test_set_job_flags(0,1)
+            oracle(run(games,4,lambda:jobs(f.status())['state']=='finished' and jobs(f.status())['story']['done']),('the story job not finished',jobs(f.status())))
+            # Not verified: refused with why.
+            command(f,'story boss-cliff2 race')
+            oracle(run(games,3,lambda:'JOB not loaded: story entry boss-cliff2 is not verified' in f.log()),('an unverified entry loaded',f.log()[-600:]))
+            # A standard order: refused while this save does not have it available, then started and completed.
+            command(f,'story order-36330 race')
+            oracle(run(games,4,lambda:jobs(f.status()).get('story',{}).get('entry')=='order-36330'),('the order job not loaded',jobs(f.status()),f.log()[-600:]))
+            f.lib.mod_test_set_order(0x36330,414,2,4,0)   # already under way in this save
+            oracle(run(games,3,lambda:'not available in this save' in jobs(f.status())['story']['order_ready']),('the order state not read',jobs(f.status())))
+            command(f,'go');oracle(run(games,2,lambda:'JOB not started together: order 36330 is not available' in f.log()),('started an order under way',f.log()[-600:]))
+            f.lib.mod_test_set_order(0x36330,414,2,1,0)
+            oracle(run(games,3,lambda:jobs(f.status())['story']['order_ready']==''),('the order not available',jobs(f.status())))
+            posted=lambda:any(p.endswith('order 222000') for p in jobs(f.status())['posted'])
+            for _ in range(4):   # the relay answers one start together a player every 10 s
+                command(f,'go')
+                if run(games,4,posted):break
+            oracle(posted(),('no start request',jobs(f.status()),f.log()[-600:]))
+            f.lib.mod_test_set_order(0x36330,414,2,4,0)
+            oracle(run(games,3,lambda:jobs(f.status())['story']['started']),('the order not under way',jobs(f.status())))
+            f.lib.mod_test_set_order(0x36330,414,2,16,0)
+            oracle(run(games,4,lambda:jobs(f.status())['state']=='finished'),('the order job not finished',jobs(f.status()),f.log()[-600:]))
+            # Without jobs: no board, no page command.
+            os.environ['XDG_STATE_HOME']=str(root/'state-Gus')
+            gg=Game(folder,library,'Gus',(0,0,5),7,0,relay,{'virtual_pad':True});games.append(gg)
+            run(games,1);oracle(not gg.status()['job_board']['on'],('a board without jobs',gg.status()['job_board']))
+        finally:
+            for g in games:g.close()
+            stop(srv)
+            if before is None:os.environ.pop('XDG_STATE_HOME',None)
+            else:os.environ['XDG_STATE_HOME']=before
+
+PROPERTIES=dict(convoy=convoy,all=allConvoy,arena=arena,traps=convoyTraps,server=serverRound,story=boardAndStory)
 world=None
 if __name__=='__main__':
     w=str(Path(sys.argv[1]).resolve())
@@ -336,4 +430,4 @@ if __name__=='__main__':
         r=subprocess.run([sys.executable,'-B',__file__,w,str(ROOT/'build/fake-job-visit-ungated.so'),'traps'],capture_output=True,text=True,timeout=300)
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-job-visit-ungated.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-job-visit-ungated.so')
-        print('Jobs in the fake world through coop-world: a convoy started together merges its checkpoints and finishes; a member out by a rule is not waited for; the trap fallback posts its two lines; a convoy\'s traps reach every member and are cleaned up in each game; a boss trap and a job above the tier are refused')
+        print('Jobs in the fake world through coop-world: a convoy started together merges its checkpoints and finishes; a member out by a rule is not waited for; the trap fallback posts its two lines; a convoy\'s traps reach every member and are cleaned up in each game; a boss trap and a job above the tier are refused; the job board loads a community job and story jobs (a Boss Battle replay, a standard order) run to their end')

@@ -697,8 +697,9 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
 checkpoints, the corridor with its grace, the speeds, the stages, the time limit and the rules a track shows) and the
 claimed time must match it within 3 s (a convoy member's track does not finish alone: his claimed time must be its
 span from the start within 3 s, penalties added); a suspended stretch is refused unless the job uses the allowed
-fallback, and taken only where one of the job's `arena` triggers fires, ending within 30 min and 250 m (on the ground)
-of where it began; (2) the server's clock: the result may not arrive sooner than the line's length at 60 m/s after
+fallback, where it is taken only where one of the job's `arena` triggers fires, ending within 30 min and 250 m (on
+the ground) of where it began, or the job is a story job's Boss Battle replay (within 30 min; its replay finishes
+only at the track's mark of the boss beaten); (2) the server's clock: the result may not arrive sooner than the line's length at 60 m/s after
 the start, nor carry a track longer than the time since, nor claim a time shorter than the line's length at 60 m/s; a
 convoy needs `team.min` players started together; (3) under identity `keys` the relay's place of the runner (once a
 second, by the relay id of his key) must lie within 30 m of the track's place at the same server time for 90 % of the

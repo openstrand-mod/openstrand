@@ -105,6 +105,8 @@ Objective objective(const V& v,const std::string& w){
         if(!d.has("seconds"))bad(w+".survive needs seconds");
         o.seconds=whole(d.get("seconds"),w+".survive.seconds",1,SecondsMax);
         if(d.has("in")&&!d.get("in").isNull())o.area=ident(d.get("in"),w+".survive.in");
+    }else if(v.has("story")){
+        only(v,w,{"story"});o.kind=ObjectiveKind::Story;if(!(v.get("story").kind()==V::Bool&&v.get("story").boolean()))bad(w+".story must be true");
     }else if(v.has("hold")){
         only(v,w,{"hold"});o.kind=ObjectiveKind::Hold;const V& d=v.get("hold");only(d,w+".hold",{"area","players","seconds"});
         if(!d.has("area")||!d.has("seconds"))bad(w+".hold needs area and seconds");
@@ -173,7 +175,7 @@ std::optional<Job> parse(const std::string& s,std::string* why){
         try{v=json::Parser::parse(s,BytesMax);}catch(const Bad&){throw;}catch(const std::exception& e){bad(std::string("not JSON (")+e.what()+")");}
         only(v,"the job",{"format","id","version","author","forked_from","name","text","kind","content","modes","team","start","route",
                           "checkpoints","areas","stages","finish","restrictions","triggers","pvp"});
-        for(auto k:{"format","name","start","stages"})if(!v.has(k))bad(std::string("the job needs ")+k);
+        for(auto k:{"format","name","stages"})if(!v.has(k))bad(std::string("the job needs ")+k);
         Job j;
         if(whole(v.get("format"),"format",0,1000)!=Format)bad("format must be 1");
         if(v.has("id")){const V& i=v.get("id");if(!i.isString()||!jobId(i.string()))bad("id must be 12 of a-z and 0-9, or local- and 8 hex digits");j.id=i.string();}
@@ -186,9 +188,15 @@ std::optional<Job> parse(const std::string& s,std::string* why){
             k.version=whole(f.get("version"),"forked_from.version",1,VersionMax);k.author=author(f.get("author"),"forked_from.author");j.forkedFrom=k;}
         j.name=text(v.get("name"),"name",NameMax,false);
         j.text=text(v,"text","the job",TextMax,true,"");
-        if(v.has("kind")){const V& k=v.get("kind");if(!k.isString()||(k.string()!="player"&&k.string()!="content"))bad("kind must be player or content");
-            if(k.string()=="content")bad("content jobs are not in this build (the catalogue is phase 2)");}
-        if(v.has("content")&&!v.get("content").isNull())bad("content must be null for a player job");
+        if(v.has("kind")){const V& k=v.get("kind");if(!k.isString()||(k.string()!="player"&&k.string()!="story"))bad("kind must be player or story");
+            j.story=k.string()=="story";}
+        if(!j.story&&v.has("content")&&!v.get("content").isNull())bad("content must be null for a player job");
+        if(j.story){
+            if(!v.has("content")||v.get("content").isNull())bad("a story job needs content (its catalogue and entry)");
+            const V& c=v.get("content");only(c,"content",{"catalogue","entry"});
+            if(!c.has("catalogue")||!c.get("catalogue").isString()||!c.has("entry")||!c.get("entry").isString())bad("content needs catalogue and entry");
+            j.contentRef={c.get("catalogue").string(),c.get("entry").string()};std::string w;
+            if(!storyEntry(j.contentRef.catalogue,j.contentRef.entry,&w))bad("content: "+w);}
         if(v.has("pvp")&&!v.get("pvp").isNull())bad("pvp is reserved: it must be null in format 1");
         if(v.has("modes")){
             const V& m=v.get("modes");if(!m.isArray()||m.items().empty()||m.items().size()>2)bad("modes must list coop, race or both");
@@ -196,7 +204,9 @@ std::optional<Job> parse(const std::string& s,std::string* why){
             j.modes.clear();if(c)j.modes.push_back(Mode::Coop);if(r)j.modes.push_back(Mode::Race);}
         if(v.has("team")){const V& t=v.get("team");only(t,"team",{"min","max"});j.teamMin=whole(t,"min","team",1,TeamMax,1);j.teamMax=whole(t,"max","team",1,TeamMax,8);
             if(j.teamMax<j.teamMin)bad("team.max must be at least team.min");}
-        {const V& t=v.get("start");only(t,"start",{"at","radius","cases","give","countdown"});if(!t.has("at"))bad("start needs at");
+        if(!v.has("start")&&!j.story)bad("the job needs start");
+        if(j.story&&(!v.has("start")||v.get("start").isNull()))j.start.anywhere=true;   // started where the porter is, by the countdown
+        else{const V& t=v.get("start");only(t,"start",{"at","radius","cases","give","countdown"});if(!t.has("at"))bad("start needs at");
             j.start.at=point(t.get("at"),"start.at");j.start.radius=whole(t,"radius","start",ZoneMin,ZoneMax,10);j.start.cases=whole(t,"cases","start",0,CasesMax,0);
             j.start.countdown=flag(t,"countdown","start",true);
             if(t.has("give")){const V& g=t.get("give");if(!g.isArray()||g.items().size()>GiveMax)bad("start.give lists at most 4 items");
@@ -273,6 +283,7 @@ std::optional<Job> parse(const std::string& s,std::string* why){
             if(o.kind==ObjectiveKind::Deliver){if(o.to=="finish"){if(!j.finish)bad(w+": deliver to the finish needs a finish");}else cp(o.to,w);}
             if(o.kind==ObjectiveKind::Survive&&!o.area.empty())area(o.area,w);
             if(o.kind==ObjectiveKind::Hold){area(o.area,w);if(o.players>j.teamMax)bad(w+": hold needs more players than the team may have");}
+            if(o.kind==ObjectiveKind::Story&&!j.story)bad(w+": the story objective is for a story job");
             if(o.kind==ObjectiveKind::Defeat){bool ok=false;
                 for(auto& t:j.triggers)if(t.id==o.trigger)for(auto& a:t.actions)if(a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena)ok=true;
                 if(!ok)bad(w+": defeat names "+o.trigger+", which is not a trigger with a boss trap or an arena");}}
@@ -281,6 +292,9 @@ std::optional<Job> parse(const std::string& s,std::string* why){
             if(t.when.kind==WhenKind::Checkpoint)cp(t.when.ref,w);
             if(t.when.kind==WhenKind::StageStart||t.when.kind==WhenKind::StageEnd)stage(t.when.ref,w);
             for(auto& a:t.actions)if(a.kind==ActionKind::Stage)stage(a.stage,w);}
+        if(j.story){unsigned n=0,first=0;
+            for(size_t i=0;i<j.stages.size();++i)for(auto& o:j.stages[i].objectives)if(o.kind==ObjectiveKind::Story){++n;if(i==0)++first;}
+            if(n!=1||first!=1)bad("a story job has one story objective, in its first stage");}
         if(j.id.empty())j.id=localId(j);
         return j;
     }catch(const Bad& e){if(why)*why=e.what();return std::nullopt;}
@@ -307,7 +321,8 @@ std::string objectiveJson(const Objective& o){
     case ObjectiveKind::Deliver:return "{\"deliver\":{\"cases\":"+u(o.cases)+",\"to\":"+quote(o.to)+"}}";
     case ObjectiveKind::Defeat:return "{\"defeat\":"+quote(o.trigger)+"}";
     case ObjectiveKind::Survive:return "{\"survive\":{\"seconds\":"+u(o.seconds)+",\"in\":"+(o.area.empty()?std::string("null"):quote(o.area))+"}}";
-    case ObjectiveKind::Hold:return "{\"hold\":{\"area\":"+quote(o.area)+",\"players\":"+u(o.players)+",\"seconds\":"+u(o.seconds)+"}}";}
+    case ObjectiveKind::Hold:return "{\"hold\":{\"area\":"+quote(o.area)+",\"players\":"+u(o.players)+",\"seconds\":"+u(o.seconds)+"}}";
+    case ObjectiveKind::Story:return "{\"story\":true}";}
     return "{}";
 }
 std::string whenJson(const When& w){
@@ -344,12 +359,13 @@ std::string write(const Job& j,bool rules,bool id){
     if(!rules){o+=",\"version\":"+u(j.version)+",\"author\":"+(j.author?authorJson(*j.author):"null");
         o+=",\"forked_from\":"+(j.forkedFrom?"{\"id\":"+quote(j.forkedFrom->id)+",\"version\":"+u(j.forkedFrom->version)+",\"author\":"+authorJson(j.forkedFrom->author)+"}":std::string("null"));
         o+=",\"name\":"+quote(j.name)+",\"text\":"+quote(j.text);}
-    o+=",\"kind\":\"player\",\"content\":null,\"modes\":[";
+    o+=j.story?",\"kind\":\"story\",\"content\":{\"catalogue\":"+quote(j.contentRef.catalogue)+",\"entry\":"+quote(j.contentRef.entry)+"},\"modes\":[":",\"kind\":\"player\",\"content\":null,\"modes\":[";
     for(size_t i=0;i<j.modes.size();++i)o+=std::string(i?",":"")+"\""+ModeNames[size_t(j.modes[i])]+"\"";
     o+="],\"team\":{\"min\":"+u(j.teamMin)+",\"max\":"+u(j.teamMax)+"}";
-    o+=",\"start\":{\"at\":"+pt(j.start.at)+",\"radius\":"+u(j.start.radius)+",\"cases\":"+u(j.start.cases)+",\"give\":[";
-    for(size_t i=0;i<j.start.give.size();++i)o+=std::string(i?",":"")+"{\"item\":"+quote(j.start.give[i].item)+",\"count\":"+u(j.start.give[i].count)+"}";
-    o+="],\"countdown\":"+b(j.start.countdown)+"}";
+    if(j.start.anywhere)o+=",\"start\":null";
+    else{o+=",\"start\":{\"at\":"+pt(j.start.at)+",\"radius\":"+u(j.start.radius)+",\"cases\":"+u(j.start.cases)+",\"give\":[";
+        for(size_t i=0;i<j.start.give.size();++i)o+=std::string(i?",":"")+"{\"item\":"+quote(j.start.give[i].item)+",\"count\":"+u(j.start.give[i].count)+"}";
+        o+="],\"countdown\":"+b(j.start.countdown)+"}";}
     o+=",\"route\":"+(j.line?"{\"points\":"+quote(j.line->points)+",\"width\":"+u(j.line->width)+",\"must_follow\":"+b(j.line->mustFollow)+",\"grace\":"+u(j.line->grace)+"}":std::string("null"));
     o+=",\"checkpoints\":[";
     for(size_t i=0;i<j.checkpoints.size();++i){auto& c=j.checkpoints[i];o+=std::string(i?",":"")+"{\"id\":"+quote(c.id)+",\"at\":"+pt(c.at)+",\"radius\":"+u(c.radius)+",\"name\":"+quote(c.name)+"}";}
@@ -393,6 +409,7 @@ std::string localId(const Job& j){
 }
 Tier tier(const Job& j){
     Tier t=Tier::Message;
+    if(auto e=storyOf(j))t=e->tier();   // a Boss Battle replay is a boss job
     for(auto& g:j.triggers)for(auto& a:g.actions){
         Tier x=Tier::Message;
         switch(a.kind){
@@ -405,6 +422,81 @@ Tier tier(const Job& j){
 }
 bool writesSave(const Job& j){for(auto& g:j.triggers)for(auto& a:g.actions)if(a.kind==ActionKind::Catcher)return true;return false;}
 bool usesFallback(const Job& j){for(auto& g:j.triggers)for(auto& a:g.actions)if(a.kind==ActionKind::Arena)return true;return false;}
+bool suspends(const Job& j){auto e=storyOf(j);return usesFallback(j)||(e&&e->kind==StoryKind::BossReplay);}
+
+// ---- Story jobs -------------------------------------------------------------------------------------------------------
+namespace {
+const char* const CatalogueJson=
+#include "storyjobs.inc"
+;
+std::optional<uint64_t> orderHex(const std::string& s){   // "order-HEX": 1..8 hex digits
+    if(s.size()<7||s.size()>14||s.compare(0,6,"order-")!=0)return std::nullopt;
+    uint64_t v=0;for(size_t i=6;i<s.size();++i){const char c=s[i];int d=c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:-1;if(d<0)return std::nullopt;v=v*16+unsigned(d);}
+    if(!v||v>OrderIdMax){return std::nullopt;}
+    return v;}
+}
+std::optional<std::vector<StoryEntry>> parseCatalogue(const std::string& doc,std::string* why){
+    try{
+        V v;try{v=json::Parser::parse(doc,BytesMax);}catch(const std::exception& e){bad(std::string("the catalogue is not JSON (")+e.what()+")");}
+        only(v,"the catalogue",{"catalogue","build","entries"});
+        if(!v.has("catalogue")||!v.get("catalogue").isString()||v.get("catalogue").string()!=CatalogueId)bad(std::string("the catalogue must be ")+CatalogueId);
+        if(!v.has("entries")||!v.get("entries").isArray())bad("the catalogue needs entries");
+        std::vector<StoryEntry> out;std::set<std::string> ids;
+        for(auto& x:v.get("entries").items()){
+            only(x,"an entry",{"id","kind","replay","order","display","verified","name","evidence","why"});
+            StoryEntry e;e.id=text(x,"id","an entry",IdMax*2,false,"");e.name=text(x,"name","entry "+e.id,NameMax,false,"");
+            if(e.id.empty()||e.name.empty())bad("an entry needs id and name");
+            if(!ids.insert(e.id).second)bad("entry "+e.id+" twice");
+            if(!x.has("kind")||!x.get("kind").isString())bad("entry "+e.id+" needs kind");
+            const std::string k=x.get("kind").string();
+            e.kind=k=="boss_replay"?StoryKind::BossReplay:k=="standard_order"?StoryKind::StandardOrder:StoryKind::Other;
+            if(e.kind==StoryKind::Other&&k!="story_order"&&k!="activity")bad("entry "+e.id+": unknown kind "+k);
+            e.verified=flag(x,"verified","entry "+e.id,false);
+            e.evidence=text(x,"evidence","entry "+e.id,TextMax,true,"");e.why=text(x,"why","entry "+e.id,TextMax,true,"");
+            if(e.verified==!e.why.empty())bad("entry "+e.id+": a verified entry has evidence, the others why");
+            if(e.verified&&e.kind==StoryKind::Other)bad("entry "+e.id+": only boss replays and standard orders run");
+            if(e.kind==StoryKind::BossReplay){if(!x.has("replay"))bad("entry "+e.id+" needs replay");e.replay=whole(x.get("replay"),"entry "+e.id+".replay",ReplayFirst,ReplayLast);}
+            if(e.kind==StoryKind::StandardOrder&&e.id=="order-*")e.family=true;
+            else if(e.kind==StoryKind::StandardOrder&&e.verified){
+                if(!x.has("order")||!x.get("order").isString())bad("entry "+e.id+" needs order (its native id, hex)");
+                const std::string o=x.get("order").string();auto id=o.size()>2&&o.compare(0,2,"0x")==0?orderHex("order-"+o.substr(2)):std::nullopt;
+                if(!id){bad("entry "+e.id+": order must be 0x and 1 to 8 hex digits");}
+                e.order=*id;
+                e.display=whole(x,"display","entry "+e.id,0,100000,0);}
+            out.push_back(e);}
+        return out;
+    }catch(const Bad& e){if(why)*why=e.what();return std::nullopt;}
+}
+const std::vector<StoryEntry>& storyCatalogue(){
+    static const std::vector<StoryEntry> c=[]{std::string why;auto v=parseCatalogue(CatalogueJson,&why);return v?*v:std::vector<StoryEntry>{};}();
+    return c;
+}
+std::optional<StoryEntry> storyEntry(const std::string& catalogue,const std::string& entry,std::string* why){
+    auto no=[&](const std::string& w){if(why)*why=w;return std::optional<StoryEntry>();};
+    if(catalogue!=CatalogueId)return no("catalogue "+catalogue+" is not this build's ("+CatalogueId+")");
+    const StoryEntry* family=nullptr;
+    for(auto& e:storyCatalogue()){
+        if(e.family){family=&e;continue;}
+        if(e.id!=entry)continue;
+#ifndef MUTANT_STORY_UNVERIFIED
+        if(!e.verified)return no("story entry "+entry+" is not verified in this build: "+e.why);
+#endif
+        return e;}
+    if(auto id=orderHex(entry);id&&family&&family->verified){
+        for(auto& e:storyCatalogue())if(!e.family&&e.kind==StoryKind::StandardOrder&&e.order==*id)return e;   // a listed order by its id
+        StoryEntry e=*family;e.family=false;e.id=entry;e.order=*id;char b[48];std::snprintf(b,sizeof b,"Standard order %llx",(unsigned long long)*id);e.name=b;return e;}
+    return no("no story entry "+entry+" in "+catalogue);
+}
+std::optional<StoryEntry> storyOf(const Job& j){
+    if(!j.story)return std::nullopt;
+    return storyEntry(j.contentRef.catalogue,j.contentRef.entry);
+}
+Job storyJob(const StoryEntry& e){
+    Job j;j.name=e.name.substr(0,NameMax);j.text=e.kind==StoryKind::BossReplay?"A Boss Battle replay from the private room.":"A standard order, when this save has it available.";
+    j.story=true;j.contentRef={CatalogueId,e.id};j.modes={Mode::Coop,Mode::Race};j.teamMin=1;j.teamMax=8;j.start.anywhere=true;
+    Stage s;s.id="s1";Objective o;o.kind=ObjectiveKind::Story;s.objectives.push_back(o);j.stages.push_back(s);
+    j.id=localId(j);return j;
+}
 
 std::optional<Job> importRoute(const std::string& dsr1,std::string* why){
     auto r=route::decode(dsr1,why);if(!r)return std::nullopt;
@@ -540,6 +632,7 @@ uint32_t Runner::teamId(uint64_t starter,uint32_t d){
     uint32_t t=uint32_t(x&0xffffff);return t?t:1;
 }
 Runner::Runner(Job j,uint64_t self,Mode mode):doc_(j),job_(std::move(j)),digest_(digestHex(doc_)),self_(self),mode_(mode){
+    story_=storyOf(doc_);
     // Race: no fast travel, always (the doc's rule); a line to follow: its corridor unless a rule says how.
     bool fast=false,corridor=false;for(auto& r:job_.restrictions){fast|=r.rule==Rule::NoFastTravel;corridor|=r.rule==Rule::Corridor;}
     if(mode_==Mode::Race&&!fast)job_.restrictions.push_back({Rule::NoFastTravel,On::Fail,false,0,0,0});
@@ -590,7 +683,7 @@ void Runner::send(EventKind k,uint16_t arg,Out& out){
 void Runner::keep(const Sample& s,bool force){
     if(!force&&!track_.empty()&&s.ms<trackAt_+TrackEveryMs)return;
     if(!track_.empty()&&track_.back().ms==s.ms)return;
-    trackAt_=s.ms;track_.push_back({s.ms,s.at,s.vehicle,state_==State::Suspended});
+    trackAt_=s.ms;track_.push_back({s.ms,s.at,s.vehicle,state_==State::Suspended,storyDone_});
 }
 bool Runner::hold(uint64_t goMs,uint32_t team){
     if(state_!=State::Loaded&&state_!=State::Ready)return false;
@@ -619,13 +712,38 @@ void Runner::start(const Sample& s,uint64_t at,Out& out){
     send(EventKind::Started,0,out);
     out.notes.push_back({job_.name+(together_?" started together.":" started."),false});
     if(job_.stages.size()>1)out.notes.push_back({"Stage 1/"+std::to_string(job_.stages.size())+".",false});
+    if(story_&&!trust_)storyStart(s,out);
+}
+// A story job's start: a Boss Battle replay goes the arena's way (the private room, then its code); a standard order is
+// the glue's start request (jobrunner.h OrderWatch), whose answer comes back through storyStarted and storyEnd.
+void Runner::storyStart(const Sample& s,Out& out){
+    Dispatch d;d.trigger=StoryTrigger;d.story=true;
+    if(story_->kind==StoryKind::BossReplay){
+        arena_={};arena_.step=1;arena_.trigger=StoryTrigger;arena_.code=story_->replay;arena_.askedAt=s.ms;arena_.since=s.ms;arena_.from=s.at;state_=State::Suspended;
+        d.action.kind=ActionKind::Arena;d.action.replay=story_->replay;
+        if(s.flagsKnown&&(s.flags&FlagPrivateRoom)){arena_.step=2;d.step=1;out.notes.push_back({story_->name+": the replay starts.",false});}   // already in the room
+        else out.notes.push_back({story_->name+": to the private room.",false});}
+    else out.notes.push_back({story_->name+": asking the game to start it.",false});
+    out.actions.push_back(d);
+}
+void Runner::storyRefused(const std::string& why,Out& out){
+    if(!story_||(state_!=State::Running&&state_!=State::Suspended))return;
+    arena_={};failedRule_=0xffff;end(State::Failed,"the story start was refused: "+why,lastMs_,out);
+}
+void Runner::storyStarted(Out& out){if(story_&&state_==State::Running)out.notes.push_back({story_->name+" is under way.",false});}
+void Runner::storyEnd(bool done,const std::string& why,Out& out){
+    if(!story_||(state_!=State::Running&&state_!=State::Suspended)||storyDone_)return;
+    if(done){storyDone_=true;out.notes.push_back({story_->name+" done"+(why.empty()?std::string():" ("+why+")")+".",false});return;}
+    failedRule_=0xffff;end(State::Failed,why,lastMs_,out);
 }
 void Runner::feed(const Sample& s,Out& out){
     if(state_==State::Idle||state_==State::Finished||state_==State::Failed||state_==State::Abandoned)return;
     if(s.ms<lastMs_)return;
     if(state_==State::Running||state_==State::Suspended){lastMs_=s.ms;running(s,out);return;}
     lastMs_=s.ms;
-    const bool zone=s.inWorld&&inZone(job_.start.at,job_.start.radius,s.at);
+    // A story Boss Battle replay started anywhere may also start in the private room (the replay's code at once).
+    const bool room=s.flagsKnown&&(s.flags&FlagPrivateRoom)&&job_.start.anywhere&&story_&&story_->kind==StoryKind::BossReplay;
+    const bool zone=(s.inWorld||room)&&(job_.start.anywhere||inZone(job_.start.at,job_.start.radius,s.at));
     const bool enough=!job_.start.cases||!s.cases||*s.cases>=job_.start.cases;
     const bool ready=zone&&enough;
     if(state_==State::Held){
@@ -660,11 +778,13 @@ void Runner::breach(unsigned r,const std::string& why,uint64_t ms,Out& out){
     case On::Fail:failedRule_=uint16_t(r);end(State::Failed,why,ms,out);break;}
 }
 void Runner::running(const Sample& s,Out& out){
+    if(trust_&&s.story&&story_)storyDone_=true;   // the server's replay: the track says where the story entry ended
     // The arena (the temporary fallback): the private room, the replay, the fight, back, within ArenaMaxMs of the trap and
-    // ArenaBackMetres of where it fired.
+    // ArenaBackMetres of where it fired. A story job's Boss Battle replay is the job itself: within ArenaMaxMs, back
+    // wherever the game puts the porter.
     auto away=[&]{
 #ifndef MUTANT_JOB_ARENA_BOUND
-        if(route::ground(arena_.from,s.at)>ArenaBackMetres){end(State::Failed,"back from the arena far from where it began",s.ms,out);return true;}
+        if(arena_.trigger!=StoryTrigger&&route::ground(arena_.from,s.at)>ArenaBackMetres){end(State::Failed,"back from the arena far from where it began",s.ms,out);return true;}
 #endif
         return false;};
     if(state_==State::Suspended){
@@ -673,16 +793,22 @@ void Runner::running(const Sample& s,Out& out){
         if(s.ms>arena_.since+ArenaMaxMs){end(State::Failed,"the arena took too long",s.ms,out);return;}
 #endif
         if(trust_){   // the server's replay: the track's suspended points are the trip; a boss beaten is taken as said
-            if(!s.suspended){if(away())return;arena_.beaten=true;beaten_.insert(arena_.trigger);arena_={};state_=State::Running;prev_=s;speedFrom_=s;footFrom_=s;keep(s,true);}
+            if(!s.suspended||(story_&&storyDone_)){if(away())return;arena_.beaten=true;beaten_.insert(arena_.trigger);arena_={};state_=State::Running;prev_=s;speedFrom_=s;footFrom_=s;keep(s,true);}
             else{keep(s);return;}
         }else{
-            if(arena_.step==1&&room){arena_.step=2;Dispatch d;d.trigger=arena_.trigger;d.action.kind=ActionKind::Arena;d.action.replay=arena_.code;d.step=1;d.stage=stage_;out.actions.push_back(d);}
+            if(arena_.step==1&&room){arena_.step=2;Dispatch d;d.trigger=arena_.trigger;d.action.kind=ActionKind::Arena;d.action.replay=arena_.code;d.step=1;d.stage=stage_;d.story=arena_.trigger==StoryTrigger;out.actions.push_back(d);}
+            else if(arena_.step==1&&s.ms>arena_.askedAt+ArenaRoomMs&&arena_.trigger==StoryTrigger){arena_={};end(State::Failed,"the private room never opened",s.ms,out);return;}
             else if(arena_.step==1&&s.ms>arena_.askedAt+ArenaRoomMs){
                 if(away())return;
                 out.notes.push_back({"The private room never opened: the trap did not start.",true});arena_={};state_=State::Running;prev_=s;speedFrom_=s;footFrom_=s;}
             if(arena_.step==2&&fight)arena_.step=3;
-            if(arena_.step>=2&&s.flagsKnown&&(s.flags&FlagAfterBeat)&&!arena_.beaten){arena_.beaten=true;beaten_.insert(arena_.trigger);out.notes.push_back({"Boss beaten.",false});}
+#ifdef MUTANT_STORY_BOSS_NO_BEAT
+            if(arena_.step==3&&arena_.trigger==StoryTrigger&&!arena_.beaten){arena_.beaten=true;storyDone_=true;}   // the mutant: the fight begun counts as the boss beaten
+#endif
+            if(arena_.step>=2&&s.flagsKnown&&(s.flags&FlagAfterBeat)&&!arena_.beaten){arena_.beaten=true;beaten_.insert(arena_.trigger);if(arena_.trigger==StoryTrigger)storyDone_=true;out.notes.push_back({"Boss beaten.",false});keep(s,true);}
             if(arena_.step>=2&&s.flagsKnown&&(s.flags&FlagGameOver)&&!arena_.beaten){end(State::Failed,"the boss won",s.ms,out);return;}
+            // A story replay is the job: beaten is its end, wherever the game puts the porter next.
+            if(arena_.trigger==StoryTrigger&&arena_.beaten){arena_={};state_=State::Running;prev_=s;speedFrom_=s;footFrom_=s;}
             // Back: once the porter has left the arena (the private room or a loading screen after the boss) and is in
             // the world again with no fight, no room and no boss result.
             if(arena_.beaten&&(!s.inWorld||room))arena_.left=true;
@@ -705,10 +831,14 @@ void Runner::running(const Sample& s,Out& out){
         // The replay: a trip begins only where this run's own arena trap fired, armed by the replay already or firing on
         // this very point (the game keeps the trigger's sample as the trip's first point; the replay's triggers run at
         // 10 Hz and may not have looked at it). Anything else is a track that skipped part of the course.
+        // A story job's Boss Battle replay is the trip itself (no trigger of the job fires it).
+        const bool replayed=story_&&story_->kind==StoryKind::BossReplay;
 #ifndef MUTANT_JOB_ARENA_TRUST
-        if(!arena_.step){Sample here=s;here.suspended=false;here.inWorld=true;triggerAt_=0;running(here,out);if(state_!=State::Running)return;}
-        if(!arena_.step){end(State::Failed,"suspended where no arena trap fired",s.ms,out);return;}
+        if(!replayed){
+            if(!arena_.step){Sample here=s;here.suspended=false;here.inWorld=true;triggerAt_=0;running(here,out);if(state_!=State::Running)return;}
+            if(!arena_.step){end(State::Failed,"suspended where no arena trap fired",s.ms,out);return;}}
 #endif
+        if(replayed){arena_={};arena_.step=1;arena_.trigger=StoryTrigger;}
         state_=State::Suspended;arena_.from=s.at;arena_.since=s.ms;keep(s,true);return;}
     // The replay: an armed trap the track never left the world for (the room never opened, or the replay fired it
     // where the game did not) is dropped after ArenaRoomMs.
@@ -727,7 +857,7 @@ void Runner::running(const Sample& s,Out& out){
         case Rule::Corridor:{
             if(!job_.line||!s.inWorld)break;
             const double off=route::nearest(job_.line->decoded,s.at).distance-job_.line->width/2.0-slack();
-            const bool inside=off<=0||inZone(job_.start.at,job_.start.radius,s.at)||(job_.finish&&inZone(job_.finish->at,job_.finish->radius,s.at));
+            const bool inside=off<=0||(!job_.start.anywhere&&inZone(job_.start.at,job_.start.radius,s.at))||(job_.finish&&inZone(job_.finish->at,job_.finish->radius,s.at));
             if(inside){if(episode_[r]){episode_[r]=0;broken_[r]=false;out.notes.push_back({"Back in the corridor.",false});}break;}
             if(!episode_[r]){episode_[r]=s.ms;
                 if(job_.line->grace)out.notes.push_back({"Leaving the line's corridor: "+std::to_string(job_.line->grace)+" s. Corridor: "+metres(off)+" away.",true});}
@@ -783,6 +913,7 @@ bool Runner::objectiveDone(unsigned si,unsigned oi) const {
     case ObjectiveKind::Deliver:return trust_||convoy_.delivered(si,oi)>=o.cases;
     case ObjectiveKind::Defeat:for(unsigned t=0;t<job_.triggers.size();++t)if(job_.triggers[t].id==o.trigger&&beaten_.count(t))return true;return trust_&&false;
     case ObjectiveKind::Hold:return false;   // said by the member whose clock reached it (ObjectiveDone)
+    case ObjectiveKind::Story:return storyDone_;
     default:return false;
     }
 }
@@ -827,6 +958,7 @@ void Runner::objectives(const Sample& s,Out& out){
                 if(n>said){said=n;send(EventKind::Delivered,deliveredArg(stage_,oi,n),out);}}
             done=objectiveDone(stage_,oi);break;}
         case ObjectiveKind::Defeat:done=objectiveDone(stage_,oi);break;
+        case ObjectiveKind::Story:done=storyDone_;break;
         case ObjectiveKind::Survive:{
             bool inside=true;if(!o.area.empty())for(unsigned a=0;a<job_.areas.size();++a)if(job_.areas[a].id==o.area)inside=s.inWorld&&inArea(a,s.at);
             if(!inside){surviveSince_[oi]=0;break;}
@@ -951,7 +1083,7 @@ void Runner::remote(const TeamEvent& e,Out& out){
 std::vector<std::string> Runner::firedIds() const {
     std::vector<std::string> v;for(unsigned t=0;t<job_.triggers.size();++t)if(convoy_.firedBy(t,self_)||(mode_==Mode::Coop&&convoy_.fired(t)))v.push_back(job_.triggers[t].id);return v;}
 std::optional<std::pair<std::string,Point>> Runner::target() const {
-    if(state_==State::Loaded||state_==State::Ready||state_==State::Held)return std::make_pair(std::string("Start"),job_.start.at);
+    if(state_==State::Loaded||state_==State::Ready||state_==State::Held){if(job_.start.anywhere)return std::nullopt;return std::make_pair(std::string("Start"),job_.start.at);}
     if(state_!=State::Running||stage_>=job_.stages.size())return std::nullopt;
     const Stage& st=job_.stages[stage_];
     for(unsigned oi=0;oi<st.objectives.size();++oi){
@@ -972,7 +1104,10 @@ std::optional<std::pair<std::string,Point>> Runner::target() const {
 }
 std::string Runner::objectiveLine(const Point& here) const {
     auto t=target();
-    if(state_==State::Suspended)return "Trap: beat the boss.";
+    if(state_==State::Suspended)return arena_.trigger==StoryTrigger&&arena_.step==1?std::string("To the private room..."):arena_.trigger==StoryTrigger?std::string("Beat the boss."):std::string("Trap: beat the boss.");
+    if(job_.start.anywhere&&(state_==State::Loaded||state_==State::Ready))return "Start it when ready (the countdown)";
+    if(job_.start.anywhere&&state_==State::Held)return "Starting together...";
+    if(story_&&state_==State::Running&&!storyDone_&&stage_==0)return "Complete "+story_->name;
     if(!t)return state_==State::Running?std::string("Stage "+std::to_string(stage_+1)):std::string();
     const double d=route::ground(here,t->second);
     if(state_==State::Loaded)return "Go to the start: "+metres(d);
@@ -996,7 +1131,7 @@ std::string encodeTrack(const Track& t,const Point& o){
     put(t.digest32,4);put(std::min<uint64_t>(t.claimedMs,0xffffffffu),4);put(p.size(),2);
     const uint64_t base=p.empty()?0:p.front().ms;
     for(auto& x:p){put((x.ms-base)/100,4);put(uint32_t(int32_t(std::llround((x.at.x-o.x)*2))),4);put(uint32_t(int32_t(std::llround((x.at.z-o.z)*2))),4);
-        put(uint16_t(int16_t(std::clamp<long long>(std::llround(x.at.y-o.y),-32768,32767))),2);put((x.vehicle?1:0)|(x.suspended?2:0),1);}
+        put(uint16_t(int16_t(std::clamp<long long>(std::llround(x.at.y-o.y),-32768,32767))),2);put((x.vehicle?1:0)|(x.suspended?2:0)|(x.story?4:0),1);}
     return "DJT1-"+route::base32(b);
 }
 std::optional<Track> decodeTrack(const std::string& s,const Point& o,std::string* why){
@@ -1009,7 +1144,7 @@ std::optional<Track> decodeTrack(const std::string& s,const Point& o,std::string
     uint64_t last=0;
     for(size_t i=0;i<n;++i){TrackPoint p;p.ms=get(4)*100;if(i&&p.ms<last)return fail("the track goes back in time");last=p.ms;
         p.at.x=o.x+double(int32_t(uint32_t(get(4))))/2;p.at.z=o.z+double(int32_t(uint32_t(get(4))))/2;p.at.y=o.y+double(int16_t(uint16_t(get(2))));
-        unsigned f=unsigned(get(1));if(f>3)return fail("the track is damaged");p.vehicle=f&1;p.suspended=f&2;t.points.push_back(p);}
+        unsigned f=unsigned(get(1));if(f>7)return fail("the track is damaged");p.vehicle=f&1;p.suspended=f&2;p.story=f&4;t.points.push_back(p);}
     return t;
 }
 std::string verify(const Job& j,const Track& t,Mode m,bool together){
@@ -1020,7 +1155,7 @@ std::string verify(const Job& j,const Track& t,Mode m,bool together){
     const uint64_t base=1000;   // the replay's clock: never 0
     if(together)r.hold(base+t.points.front().ms,Runner::teamId(0,t.digest32));
     for(auto& p:t.points){
-        Sample s;s.ms=base+p.ms;s.at=p.at;s.vehicle=p.vehicle;s.suspended=p.suspended;s.inWorld=!p.suspended;
+        Sample s;s.ms=base+p.ms;s.at=p.at;s.vehicle=p.vehicle;s.suspended=p.suspended;s.story=p.story;s.inWorld=!p.suspended;
         r.feed(s,out);
         if(r.state()==State::Failed)return "the replay failed: "+r.reason();
         if(r.state()==State::Finished)break;}

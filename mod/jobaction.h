@@ -17,6 +17,10 @@ struct Line { std::string file,text; };   // the command file and "VERB ARGS" (t
 // for numbers out of bounds. step: the arena's second line (the replay code) when 1. trap: a MULE trap's key (1..
 // 0xffffff, spawners.h MaxTrapKey), the last number of its line, under which the handler keeps the MULEs it made.
 std::optional<Line> line(const jobs::Action&,unsigned step=0,uint32_t trap=0);
+// A story job's start (jobs.h Runner::storyStart): a Boss Battle replay is the arena's two lines (`privateroom 1`, then
+// `replaycode CODE+256` in the room, step 1); a standard order is `order ID` (the game's start request, the id in
+// decimal). nullopt for anything else and out of bounds.
+std::optional<Line> storyLine(const jobs::StoryEntry&,unsigned step=0);
 // A trap's cleanup, posted when the stage it fired in ends or the run ends (finished, failed, abandoned): a boss trap's
 // catcher fight ended with its new cleared spheres taken out (catcherat_end 101: the save keeps none), a MULE trap's
 // MULEs released (mulerelease 0 KEY: that trap's only). nullopt for every other kind.
@@ -37,6 +41,9 @@ class Gate {
 public:
     // "" when the action may be posted now (and it is counted for the rate), else why not.
     std::string check(const jobs::Dispatch&,const Facts&,uint64_t now);
+    // A story start's gates: the entry's tier, its line, the cargo commands here, the porter in the world (the first
+    // line only). "" when it may be posted.
+    static std::string story(const jobs::Dispatch&,const jobs::StoryEntry&,const Facts&);
     // A job's tier against the server's: "" when it may run here.
     static std::string allowed(const jobs::Job&,const Facts&);
 private:

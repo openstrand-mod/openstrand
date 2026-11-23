@@ -64,6 +64,30 @@ public:
 private:
     Who owner_=Who::None;
 };
+// A story job's standard order (jobs.h StoryKind::StandardOrder) as the game holds it, read by mod.cpp once a second:
+// the order record (orders.h: state 1 available, 4 under way, 8 failed, 16 success, 32 cancelled; result 4 completed;
+// category detail 2 a standard delivery, 3 a standard collection) and its cargo units (delivered of all).
+struct OrderSeen { bool found=false;uint16_t state=0;uint8_t result=0,detail=255;unsigned delivered=0,units=0; };
+std::string orderStateName(uint16_t);
+constexpr uint64_t OrderStartMs=15000;  // the game must have the order under way this soon after its start request
+// Before the start: may the order start here (seen, a standard order, available)? After the request: under way, then
+// completed (success, or result completed) or failed (failed, cancelled, given up, gone, or never under way).
+class OrderWatch {
+public:
+    OrderWatch()=default;
+    explicit OrderWatch(uint64_t id):id_(id){}
+    uint64_t id() const {return id_;}
+    std::string ready() const;                          // "" when the order may be started now, else why not
+    void ask(uint64_t now){asked_=true;askedAt_=now;}
+    bool asked() const {return asked_;}
+    enum class Step : uint8_t { None, Started, Done, Failed };
+    Step see(const OrderSeen&,uint64_t now,std::string* why);
+    bool started() const {return started_;}
+    bool seen() const {return seen_;}
+    const OrderSeen& last() const {return last_;}
+private:
+    uint64_t id_=0,askedAt_=0;bool asked_=false,started_=false,seen_=false,over_=false;OrderSeen last_;unsigned most_=0;
+};
 class Glue {
 public:
     explicit Glue(uint64_t self):self_(self){}
@@ -82,6 +106,10 @@ public:
     // refusal or "" when it ran). A refusal is the trap's message in the info log; the run goes on.
     void spawnResult(const std::string& verb,const std::string& refused);
     size_t trapsOpen() const {return traps_.size();}
+    // A story job's standard order: its native id while the run needs reading it (0 none), and what mod.cpp read.
+    uint64_t storyOrder() const;
+    void orderSeen(const OrderSeen&,uint64_t now);
+    const OrderWatch& order() const {return order_;}
     // The server's side (jobclient.h): this runner's own events with the run's clock, taken by the reporter; the track
     // of the run (DJT1-, from the start's place); the referee's verdict, shown in the caption and said in the info log.
     std::vector<std::pair<jobs::TeamEvent,uint64_t>> takeOwn(){auto v=std::move(own_);own_.clear();return v;}
@@ -120,5 +148,6 @@ private:
     route::Countdown countdown_;uint64_t joinAt_=0,askedAt_=0,eventsIn_=0,eventsOut_=0,dropped_=0;bool left_=false;
     std::vector<std::pair<jobs::TeamEvent,uint64_t>> own_;std::string verdict_;
     jobs::State lastState_=jobs::State::Idle;std::vector<jobs::Out> pending_;   // a convoy's events' effects, handled at the next tick
+    OrderWatch order_;std::string orderTold_="-";
 };
 }

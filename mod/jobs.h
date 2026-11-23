@@ -51,12 +51,14 @@ std::optional<Tier> tierOf(const std::string&);
 struct Author { std::string key,name; };
 struct Fork { std::string id;unsigned version=0;Author author; };
 struct Give { std::string item;unsigned count=1; };
-struct Start { Point at;unsigned radius=10,cases=0;std::vector<Give> give;bool countdown=true; };
+// anywhere: a story job's start ("start": null): no place, started by the countdown wherever the porter is.
+struct Start { Point at;unsigned radius=10,cases=0;std::vector<Give> give;bool countdown=true,anywhere=false; };
 struct Line { std::string points;std::vector<Point> decoded;unsigned width=10;bool mustFollow=true;unsigned grace=5; };   // "route"
 struct Checkpoint { std::string id;Point at;unsigned radius=10;std::string name; };
 struct Area { std::string id;bool circle=true;Point at;unsigned radius=10;std::vector<std::array<double,2>> corners;   // corners: x, z
               bool band=false;double low=0,high=0; };
-enum class ObjectiveKind : uint8_t { Reach, Follow, Deliver, Defeat, Survive, Hold };
+// Story: the story entry's own end (a story job only, in its first stage): an order completed, a replay's boss beaten.
+enum class ObjectiveKind : uint8_t { Reach, Follow, Deliver, Defeat, Survive, Hold, Story };
 struct Objective {
     ObjectiveKind kind=ObjectiveKind::Reach;
     std::vector<std::string> checkpoints;bool order=true,all=false;   // reach; all: "by": "all"
@@ -84,10 +86,11 @@ struct Action { ActionKind kind=ActionKind::Message;Where where=Where::Self;std:
 std::optional<unsigned> catcherType(const std::string& boss);
 constexpr unsigned MuleTrapMax=8;constexpr uint64_t TrapFightMs=30000;   // a trap's catcher must be fighting this soon
 struct Trigger { std::string id;When when;Who who=Who::First;bool once=true;unsigned every=0;std::vector<Action> actions; };
-struct Content { std::string catalogue,entry; };
+struct Content { std::string catalogue,entry; };   // a story job's entry in the story catalogue
 struct Job {
     unsigned format=Format;std::string id;unsigned version=1;std::optional<Author> author;std::optional<Fork> forkedFrom;
-    std::string name,text;bool content=false;Content contentRef;std::vector<Mode> modes{Mode::Coop,Mode::Race};
+    std::string name,text;bool story=false;Content contentRef;   // story: "kind": "story" with "content"
+    std::vector<Mode> modes{Mode::Coop,Mode::Race};
     unsigned teamMin=1,teamMax=8;Start start;std::optional<Line> line;std::vector<Checkpoint> checkpoints;std::vector<Area> areas;
     std::vector<Stage> stages;std::optional<Zone> finish;std::vector<Restriction> restrictions;std::vector<Trigger> triggers;
     bool has(Mode m) const {for(auto x:modes)if(x==m)return true;return false;}
@@ -110,6 +113,7 @@ std::string localId(const Job&);                       // "local-" and the CRC-3
 Tier tier(const Job&);                                 // the highest action tier the job uses
 bool writesSave(const Job&);                           // an action that writes the save (catcher)
 bool usesFallback(const Job&);                         // an arena action (the private-room fallback)
+bool suspends(const Job&);                             // its run may be suspended (an arena, or a story boss replay)
 // A route challenge as a job: one stage "follow the line", start and finish from its zones, its rules as restrictions
 // (corridor, no_vehicles, time_limit, min_cases, no_fast_travel, all `fail`), modes race and coop.
 std::optional<Job> importRoute(const std::string& dsr1,std::string* why=nullptr);
@@ -119,6 +123,30 @@ std::string encodePaste(const Job&);
 std::optional<Job> decodePaste(const std::string&,std::string* why=nullptr);
 std::vector<uint8_t> compress(const std::string&);
 std::optional<std::string> decompress(const std::vector<uint8_t>&,size_t most=BytesMax);
+
+// ---- Story jobs: the game's own content (the built-in catalogue, storyjobs.inc) ---------------------------------------
+// A story job is `"kind": "story"` with `"content": {"catalogue": CatalogueId, "entry": ID}`; its start (Runner) is the
+// entry's own: a Boss Battle replay through the private room (the arena's steps), or a standard order through the
+// game's start request when the save has it available (the glue's OrderWatch, jobrunner.h). Only verified entries run.
+constexpr const char* CatalogueId="ds-dc-13300582";
+constexpr uint64_t OrderIdMax=999999999;               // the order request line takes a decimal id below 10^9 (mod.cpp `order`)
+enum class StoryKind : uint8_t { BossReplay, StandardOrder, Other };
+struct StoryEntry {
+    std::string id,name,evidence,why;                  // why: not verified, and why not ("" when verified)
+    StoryKind kind=StoryKind::Other;unsigned replay=0;uint64_t order=0;unsigned display=0;
+    bool verified=false,family=false;                  // family: "order-*", any standard order by its native id
+    Tier tier() const {return kind==StoryKind::BossReplay?Tier::Boss:Tier::Message;}
+};
+// The catalogue document (storyjobs.inc): nullopt with why for anything else.
+std::optional<std::vector<StoryEntry>> parseCatalogue(const std::string& json,std::string* why=nullptr);
+const std::vector<StoryEntry>& storyCatalogue();       // the built-in one, verified and not, in its order
+// A runnable entry: the catalogue must be CatalogueId; "order-HEX" (1..8 hex digits, at most OrderIdMax) is a standard
+// order by its native id when not listed. nullopt with why: unknown, or listed and not verified (its reason).
+std::optional<StoryEntry> storyEntry(const std::string& catalogue,const std::string& entry,std::string* why=nullptr);
+std::optional<StoryEntry> storyOf(const Job&);         // a story job's entry (nullopt for a player job)
+// The job a board row loads: kind story, the entry's name, both modes, team 1..8, started anywhere by the countdown,
+// one stage with the story objective.
+Job storyJob(const StoryEntry&);
 
 // ---- A convoy's events (relay signals JobJoin 113, JobEvent 114, JobLeave 115: core/broadcast.h) ------------------
 enum class EventKind : uint8_t { Started=1, Checkpoint=2, StageDone=3, Trigger=4, Delivered=5, ObjectiveDone=6, Breach=7,
@@ -170,17 +198,20 @@ struct Sample {
     std::optional<unsigned> cases;Vitals vitals=Vitals::Unknown;
     bool flagsKnown=false;uint64_t flags=0;
     bool suspended=false;                                // replay only: the track says this point was suspended
+    bool story=false;                                    // replay only: the track says the story entry's end was reached here
     std::optional<bool> fight;                           // a catcher fight runs (spawners.h readFight); nullopt: not read
 };
 // What one call asks of the caller: lines to tell, actions to run (the glue maps them through jobaction.h), events to
 // send to the convoy, the run's end.
 struct Note { std::string text;bool warning=false; };
-struct Dispatch { unsigned trigger=0;Action action;bool remote=false;unsigned step=0;unsigned stage=0; };   // remote: fired by another member (team actions);
+struct Dispatch { unsigned trigger=0;Action action;bool remote=false;unsigned step=0;unsigned stage=0;bool story=false; };   // remote: fired by another member (team actions);
                                                                                           // step: the arena's second line (the replay code);
-                                                                                          // stage: the stage running when it fired
+                                                                                          // stage: the stage running when it fired;
+                                                                                          // story: the story entry's start (StoryTrigger)
+constexpr unsigned StoryTrigger=0xffff;                 // a story start's Dispatch::trigger (no trigger of the job)
 struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send; };
 struct Breach { unsigned restriction=0;uint64_t ms=0;std::string why; };
-struct TrackPoint { uint64_t ms=0;Point at;bool vehicle=false,suspended=false; };
+struct TrackPoint { uint64_t ms=0;Point at;bool vehicle=false,suspended=false,story=false; };
 constexpr uint64_t TrackEveryMs=2000;constexpr size_t TrackPointsMax=1024;
 class Runner {
 public:
@@ -193,6 +224,12 @@ public:
     void abandon(const std::string& why,Out&);
     void arenaRefused(unsigned trigger,Out&);           // the glue could not post the arena's first line: go on running
     void trapRefused(unsigned trigger,const std::string& why,Out&);   // a boss trap's catcher did not come: the run goes on
+    // A story job's start and end, from the glue: the start refused (the run fails with why), an order under way, its end.
+    void storyRefused(const std::string& why,Out&);
+    void storyStarted(Out&);
+    void storyEnd(bool done,const std::string& why,Out&);
+    bool storyDone() const {return storyDone_;}
+    const std::optional<StoryEntry>& story() const {return story_;}
     bool trapWatched() const {return trap_.on;}         // a boss trap's fight is awaited or runs (read the fight)
     void quiet(bool q){quiet_=q;}                       // the server's replay: no away lines
     void trustUnseen(bool t){trust_=t;}                 // the server's replay: objectives a track cannot show are done
@@ -256,11 +293,12 @@ private:
     std::vector<Breach> breaches_;std::vector<TrackPoint> track_;Arena arena_;uint64_t awayTold_=0;
     std::optional<Vitals> lastVitals_;
     struct Trap { bool on=false,fighting=false;unsigned trigger=0;uint64_t askedAt=0; };Trap trap_;
+    std::optional<StoryEntry> story_;bool storyDone_=false;void storyStart(const Sample&,Out&);
 };
 
 // ---- The track a result carries, and the server's replay ----------------------------------------------------------
 // "DJT1-" and base32 of: u32 digest32 | u32 claimed ms | u16 points | per point: u32 ms/100 from the first point |
-// i32 x, i32 z (half metres from the start) | i16 y (metres from the start) | u8 flags (1 vehicle, 2 suspended). Above
+// i32 x, i32 z (half metres from the start) | i16 y (metres from the start) | u8 flags (1 vehicle, 2 suspended, 4 the story entry's end). Above
 // TrackPointsMax every second point (but the first two and the last) is dropped until it fits.
 struct Track { uint32_t digest32=0;uint64_t claimedMs=0;std::vector<TrackPoint> points; };
 std::string encodeTrack(const Track&,const Point& origin);
