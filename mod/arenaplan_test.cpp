@@ -12,7 +12,7 @@ struct World {
     template<class T> void put(uint64_t at,const T& v){auto p=reinterpret_cast<const uint8_t*>(&v);for(size_t i=0;i<sizeof v;++i)memory[at+i]=p[i];}
     World(Boss boss=Boss::Titan,uint64_t klass=MainClass){
         put(B+MissionSlot,S);put(R,M);put(M,B+klass);put(M+8,std::array<uint8_t,16>{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16});
-        put(M+0x38,uint64_t(boss==Boss::Titan?20610:25640));put(M+(klass==FreeClass?0xb8:0x128),C);
+        put(M+0x38,uint64_t(boss==Boss::Titan?20610:25640));put(M+0x88,uint16_t(400));put(M+(klass==FreeClass?0xb8:0x128),C);
         put(C,B+SceneClass);put(C+0x20,std::array<uint8_t,16>{16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1});
         put(C+0x30,F);put(C+0x38,uint64_t(0));put(F,B+FactClass);put(F+8,std::array<uint8_t,16>{0xaa});
         const std::array<uint8_t,16> pin={0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x0f,0x5e,0xc2};put(B+Lookup,pin);
@@ -32,7 +32,7 @@ int main(){try{
         World w(boss,klass);const auto before=w.memory;CHECK(w.run(boss));CHECK(w.calls==1&&w.memory==before);
         CHECK(w.logged.find("resource UUID 0102030405060708090a0b0c0d0e0f10")!=std::string::npos);
         CHECK(w.logged.find("scene UUID 100f0e0d0c0b0a090807060504030201")!=std::string::npos);
-        CHECK(w.logged.find("unloading absent")!=std::string::npos);CHECK(w.logged.find("no load or holds taken")!=std::string::npos);
+        CHECK(w.logged.find("unloading absent")!=std::string::npos);CHECK(w.logged.find(", area 400")!=std::string::npos);CHECK(w.logged.find("no load or holds taken")!=std::string::npos);
     }
     for(unsigned i=0;i<3;++i){World w;Gate g{true,true,true};if(i==0)g.lab=false;if(i==1)g.thread=false;if(i==2)g.loaded=false;CHECK(!w.run(Boss::Titan,g)&&!w.calls);}
     {World w;w.put(World::B+Lookup,uint8_t(0));CHECK(!w.run()&&!w.calls);}
@@ -44,7 +44,7 @@ int main(){try{
     {World w;w.put(World::M+0x128,uint64_t(0));CHECK(w.run());CHECK(w.logged.find("mission scene absent, scene UUID unknown")!=std::string::npos);}
     {World w;unsigned reads=0;w.hook=[&](uint64_t at){if(at==World::B+MissionSlot&&++reads>2)w.put(at,uint64_t(World::S+8));};CHECK(!w.run());CHECK(w.logged.find("roots changed")!=std::string::npos);}
     // Every required byte unreadable in turn must refuse (null pointers remain separately represented as absent).
-    for(auto at:{World::B+MissionSlot,World::B+Lookup,World::R,World::M,World::M+8,World::M+0x38,World::M+0x128,
+    for(auto at:{World::B+MissionSlot,World::B+Lookup,World::R,World::M,World::M+8,World::M+0x38,World::M+0x88,World::M+0x128,
                  World::C,World::C+0x20,World::C+0x30,World::C+0x38,World::F,World::F+8}){
         World w;w.memory.erase(at);CHECK(!w.run());
     }
