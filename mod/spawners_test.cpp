@@ -451,7 +451,21 @@ int main(){
         {FarState bare=st;bare.restored.clear();bare.arena.erase(std::remove_if(bare.arena.begin(),bare.arena.end(),[&](const ArenaHold& h){return h.object==Scene;}),bare.arena.end());CHECK(!bare.arena.empty());World y;objects(y);auto t=y.sampler();std::vector<std::string> q;FarCalls g;auto a2=g.api(y,q);
          unload(y);bare.kept[0].scene=Scene;arenaRestore(t,Image,bare,a2,log());CHECK(!g.lists&&bare.restored.empty());}
         w.put<uint64_t>(Coll,0x1234);   // the collection was freed and reused: not released
+        // ar3: an active fight record while a restored territory is listed refuses the drop.
+        w.put<int32_t>(C+RecordCount,1);w.put<uint8_t>(Records+RecordInactive,0);
+        arenaDrop(s,Image,st,api,log());CHECK(!st.arena.empty()&&!st.restored.empty());
+        w.put<uint8_t>(Records+RecordInactive,1);
         arenaDrop(s,Image,st,api,log());CHECK(st.arena.empty()&&w.get<uint32_t>(Scene+RefCount)==1&&w.get<uint32_t>(Body+RefCount)==1&&w.get<uint32_t>(Coll+RefCount)==2);
+        // ar3: with nothing restored, the arena's own (released boss's) active record does not keep the references.
+        {World y;objects(y);auto t=y.sampler();std::vector<std::string> q;FarCalls g;auto a2=g.api(y,q);FarState hs;
+         y.put<uint64_t>(Scene,Image+0x3d161d0);y.put<uint32_t>(Scene+RefCount,1);
+         const uint64_t Coll2=Heap+0x1d000,H2=Heap+0x1d400,E2=Heap+0x1d800,B2=Heap+0x1dc00;
+         y.put<uint64_t>(Scene+SceneCollection,Coll2);y.put<uint64_t>(Coll2,Image+0x3b880f8);y.put<uint32_t>(Coll2+RefCount,1);
+         y.put<uint64_t>(R1+0x38,H2);y.put<uint64_t>(H2,E2);y.put<uint64_t>(H2+8,uint64_t(0xf9)<<52);y.put<uint64_t>(E2+0x20,B2);y.put<uint64_t>(B2,Image+0x3cfbc38);y.put<uint32_t>(B2+RefCount,1);
+         catcherKeep(t,Image,cmd("catcherkeep"),Vec3{1100,2000,50},hs,a2,log());
+         arenaKeep(t,Image,cmd("arenakeep"),hs,a2,log());CHECK(!hs.arena.empty());
+         y.put<int32_t>(C+RecordCount,1);y.put<uint8_t>(Records+RecordInactive,0);
+         arenaDrop(t,Image,hs,a2,log());CHECK(hs.arena.empty()&&y.get<uint32_t>(Scene+RefCount)==1);}
         CHECK(!listings(s,Image,T1)&&f.unlists==1&&!w.get<uint64_t>(T1+TerritoryScene)&&st.restored.empty());}   // unlisted, record null again
     for(uint8_t type:{2,3}){ // Release BEFORE any arena reference, fail closed on every uncertain read/result.
         auto setup=[&](World& w){
