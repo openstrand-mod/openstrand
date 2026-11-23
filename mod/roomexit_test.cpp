@@ -73,7 +73,7 @@ int main(){
     {World w;w.c.replay=1;w.refused();}{World w;w.c.replay=-1;w.refused();}{World w;w.c.replayPending=true;w.refused();}
     {World w;w.c.riding=true;w.refused();}{World w;w.c.arenaListed=true;w.refused();}
     for(auto b:{3,39})for(bool next:{false,true}){World w;(next?w.c.ui.next:w.c.ui.flags)&=~mod::ui::bit(b);w.refused();}
-    {World w;w.c.ui.flagsKnown=false;w.refused();}{World w;w.c.ui.menuKnown=false;w.refused();}
+    {World w;w.c.ui.flagsKnown=false;w.refused();}{World w;w.c.ui.menuKnown=false;CHECK(w.run());}   // the room: no menu object read
     {World w;w.c.ui.page=0x1234;w.refused();}
     // Figures closed, both current and pending flags; no event/loading/game-over/cancel path is permitted.
     for(auto b:{0,2,6,12,13,15,17,18,19,20,22,24,26,28,29,30,37,41,42,43})for(bool next:{false,true}){
