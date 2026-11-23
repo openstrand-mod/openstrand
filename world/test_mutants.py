@@ -13,7 +13,7 @@ families=[('link_events_test.cpp',['front.cpp','api.cpp','link.cpp','world.cpp',
           ('world_test.cpp',['world.cpp','collections.cpp','collection.cpp'],['WORLD_NO_TOKEN','WORLD_OWNER','WORLD_OWN','WORLD_OBJECT_CAP','WORLD_PLAYER_CAP','WORLD_LIKE_RANGE','WORLD_ID_LETTER','WORLD_LIKES_MINE','WORLD_LIKES_SINCE','WORLD_ID_SHAPE','WORLD_ID_AGAIN','WORLD_ID_TAKEN','WORLD_ID_KEEP','WORLD_STRIP_STORE','WORLD_STRIP_SERVE']),
           ('policy_test.cpp',['world.cpp','collections.cpp','collection.cpp'],['POLICY_PLAYERS','POLICY_BUILD_NOBODY','POLICY_BUILD_MEMBERS','POLICY_LIMIT','POLICY_ASK','POLICY_REVIEW','POLICY_PENDING_SERVED','POLICY_OFFER_NO_SERVED',
                                              'POLICY_REMNANT_CHANGE','POLICY_REMNANT_LIKES','POLICY_PLAYER_ANY','POLICY_WITHDRAW_STAY_REMOVES','POLICY_WITHDRAW_GO_KEEPS','POLICY_REMOVE_PLAYER_OTHERS',
-                                             'POLICY_EXPORT_PENDING','POLICY_SAVE_LOST','POLICY_HELD_SERVED','POLICY_HELD_RELEASE','POLICY_TEST_DEFAULT','POLICY_VOICE_DEFAULT']),
+                                             'POLICY_EXPORT_PENDING','POLICY_SAVE_LOST','POLICY_HELD_SERVED','POLICY_HELD_RELEASE','POLICY_TEST_DEFAULT','POLICY_VOICE_DEFAULT','POLICY_HOSTILE_DEFAULT']),
           ('curate_test.cpp',['world.cpp','collections.cpp','collection.cpp'],['CURATE_OWN','CURATE_UNSHARED','CURATE_ORDER','CURATE_COUNTS','CURATE_UNSTABLE','CURATE_BUILDER_CAP','CURATE_SPREAD',
                                             'CURATE_SAVE_LOST','CURATE_UNBOUNDED']),
           ('highway_test.cpp',['world.cpp','collections.cpp','collection.cpp'],['HIGHWAY_OWN','HIGHWAY_ASKED','HIGHWAY_RANGE','HIGHWAY_WHOLE','HIGHWAY_KEYS','HIGHWAY_CHOICE','HIGHWAY_REVIEW','HIGHWAY_BUILD',
@@ -74,7 +74,7 @@ families=[('link_events_test.cpp',['front.cpp','api.cpp','link.cpp','world.cpp',
                                            'RELAY_NEAR_FRIENDS_FIRST','RELAY_SHOW_FRIENDS','RELAY_SHOW_NOBODY','RELAY_SHOW_HELLO_FIRST',
                                            'RELAY_MARK_FAR','RELAY_MARK_HIDDEN','RELAY_MARK_RATE','RELAY_MARK_ANY_SOURCE','RELAY_SPOT_YAW',
                                            'STATS_RELAY_HOOK','STATS_RELAY_LIKE','RELAY_SIGNAL_RATE','RELAY_SIGNAL_REACH','RELAY_SIGNAL_HIDDEN','RELAY_SIGNAL_LIKE_ANY','RELAY_RESCUE_REACH','RELAY_SCAN_LIKE','RELAY_CARRY_REACH',
-                                           'RELAY_STEER_RULE','RELAY_STEER_RATE','RELAY_STEER_REACH','RELAY_STEER_HIDDEN','RELAY_RACE_EVERY','RELAY_RACE_REACH','BCAST_CLIENT_RACE_OWN','RELAY_JOB_RATE','RELAY_JOB_TEAM','RELAY_JOB_MEMBER']),
+                                           'RELAY_STEER_RULE','RELAY_STEER_RATE','RELAY_STEER_REACH','RELAY_STEER_HIDDEN','RELAY_RACE_EVERY','RELAY_RACE_REACH','BCAST_CLIENT_RACE_OWN','RELAY_JOB_RATE','RELAY_JOB_TEAM','RELAY_JOB_MEMBER','RELAY_HOSTILE_POLICY','RELAY_HOSTILE_RATE','RELAY_HOSTILE_CONVOY','RELAY_HOSTILE_REACH','RELAY_HOSTILE_FRIENDS','RELAY_NEAR_CONVOY']),
           ('fight_test.cpp',['relay.cpp','../core/broadcast_client.cpp','../core/core.cpp'],['RELAY_FIGHT_REACH','RELAY_FIGHT_OWNER_GONE','RELAY_FIGHT_ONE_ROLE','RELAY_FIGHT_CAP',
                                            'RELAY_FIGHT_STATE_ANY','RELAY_FIGHT_UNJOINED','RELAY_FIGHT_SOURCE','RELAY_FIGHT_VISITOR_STATE','RELAY_FIGHT_SILENT','RELAY_BCAST_SPOOF','RELAY_STORYBOSS_MERGE']),
           ('presence_test.cpp',['relay.cpp','../core/broadcast_client.cpp','../core/core.cpp'],['RELAY_ONLINE_LINKS','LINK_PRESENCE_MAC','LINK_PRESENCE_REPLAY','LINK_PRESENCE_REMAP','LINK_PRESENCE_LOCAL_FIRST',
@@ -85,7 +85,7 @@ families=[('link_events_test.cpp',['front.cpp','api.cpp','link.cpp','world.cpp',
 families.append(('jobs_test.cpp',['jobs.cpp','job_document.cpp','../mod/jobs.cpp','../mod/route.cpp','front.cpp','dashboard.cpp','api.cpp','link.cpp','world.cpp','collections.cpp','collection.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],
  ['JOB_FIELDS','JOB_SIGNER','JOB_TOKEN_EXPIRY','JOB_TOKEN_PUBLISH','JOB_SCOPE','JOB_POLICY','JOB_PUBLISH_RATE','JOB_AUTHOR','JOB_LIMITS','JOB_VERSIONS','JOB_TIER','JOB_SAVES','JOB_FALLBACK','JOB_LIKES','JOB_DIGEST','JOB_RUN_SCOPE','JOB_EVENT_RATE','JOB_EVENT_ORDER','JOB_RESULT_ONCE','JOB_VERIFY','JOB_CLOCK','JOB_RELAY','JOB_BEST','JOB_PUBLIC_BOARD','JOB_BOARD_OFF','JOB_RESTORE','JOB_FINISH_STAMP','JOB_TEAM_MIN','JOB_REFUSED_OPEN',
   'JOB_NAME','JOB_EVENTS_KEPT','JOB_REMOVED_STICKY','JOB_DOC_BYTES','JOB_PURGE','JOB_LIKES_MAX','JOB_START_RATE','JOB_START_BLOCKS','JOB_TRACK_KEPT','JOB_TRACK_CANONICAL',
-  'JOB_EVENTS_REFUSED','JOB_CLAIM_FLOOR','JOB_RELAY_SPAN','JOB_CONVOY_CAP','JOB_BOARD_STRIP','JOB_BOARD_ROWS','JOB_REWARD_RATE','JOB_REWARD_ONCE','JOB_RESTORE_STRICT']))
+  'JOB_EVENTS_REFUSED','JOB_CLAIM_FLOOR','JOB_RELAY_SPAN','JOB_CONVOY_CAP','JOB_BOARD_STRIP','JOB_BOARD_ROWS','JOB_REWARD_RATE','JOB_REWARD_ONCE','JOB_RESTORE_STRICT','JOB_HOSTILE_POLICY','JOB_HOSTILE_ALONE']))
 with tempfile.TemporaryDirectory() as d:
     # Share unchanged objects between mutants, as the mod's runner does. MUTANT_JOBS bounds both compilation and
     # execution. Optional family filenames select a focused run; no arguments still checks every protection.

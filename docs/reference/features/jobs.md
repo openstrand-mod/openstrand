@@ -33,6 +33,7 @@ world events, rankings, statistics, the delivery board and the dashboard ([serve
 - [Strandbox as built](#strandbox-as-built)
 - [Story jobs as built](#story-jobs-as-built)
 - [The job board as built](#the-job-board-as-built)
+- [Hostile mode](#hostile-mode)
 
 ## What exists to build on
 
@@ -232,9 +233,8 @@ matched across games (a job-scoped key, for `group_enemy_positions`; phase 2, se
   The start is together (the countdown) or free; the server referees (below) and ranks the times. Arena actions in a
   race put every runner in his own replay at his own moment (the bosses of runners who trigger close together are
   shared, which is fine for a race: one life, more hands).
-- **pvp**: reserved. `pvp` is `null` in format 1; the parser refuses anything else. The runner keeps a hook per tick
-  (`interactions`: which other runners are near, their states) and the relay kinds are allocated, so the PvP research
-  track can define stealing cargo, blocking and attacks without a format break.
+- **hostile**: a race in which the runners may shove each other ([Hostile mode](#hostile-mode)). Never a default mode:
+  a job lists it. `pvp` stays `null` in format 1 (the parser refuses anything else); the shove is fixed by the mode.
 
 ## 2. The server
 
@@ -508,12 +508,11 @@ group in two games and compare places (the MULE smoke's paired reads), a BT area
 Risks: spawned actors that persist in the save or break a camp's script; a boss outside its arena (tar, paths);
 per-area actor limits; the catalogue's entries differing between saves (a menu row is another boss in another game).
 
-### Phase 3: PvP
+### Phase 3: hostile mode
 
-Owned by the PvP research track. The job format reserves `pvp` and the `custom` objective; the runner exposes the
-`interactions` hook; relay kinds near 113..115 are left for it. Likely first pieces, all opt-in per job and per
-server: races where runners may take cargo another dropped (the handover path), block the route with structures
-(free build), or ping-ambush; never damage between porters until the research says how a hit could be made fair.
+Built (in development): the mode `hostile`, the places in a race and the shove ([Hostile mode](#hostile-mode)). Planned:
+taking cargo another runner dropped (the handover path), blocking the line with structures (free build), a shove from
+the game's own tackle, knock-downs. The job format reserves `pvp` and the `custom` objective for them.
 
 ## Owner decisions (2026-11-23)
 
@@ -546,7 +545,7 @@ save-writing actions, `job_saves`; the private-room fallback for a boss, `job_ar
 is the glue.
 
 - **Loading:** from the config (`job`: a `DSJ1-` or `DSR1-` string, or a file of the mod folder's `jobs\`) or
-  `puppet.job` (`load NAME [coop|race]`, `go`, `abandon`, `unload`).
+  `puppet.job` (`load NAME [coop|race|hostile]`, `go`, `abandon`, `unload`, `shove`).
 - **Convoy and race:** a convoy starts together (RaceStart/RaceGo with the job's digest) and merges its members'
   events (JobJoin, JobEvent, JobLeave, relay signals 113..115); a race keeps each runner's own.
 - **What the player sees:** the runner's lines go to the info log, its objective and clock to the common telop while
@@ -628,7 +627,7 @@ and `id` missing is the local id. Keys may come in any order; an unknown key any
 | `forked_from` | null or `{"id","version","author"}` |
 | `name`, `text` | 1..48 and 0..280 printable ASCII characters, no space at either end |
 | `kind`, `content` | `"player"` (default) with `content: null`, or `"story"` with `content: {"catalogue", "entry"}` ([Story jobs as built](#story-jobs-as-built)) |
-| `modes` | non-empty, from `"coop"`, `"race"`, each once; canonical order coop, race; default both |
+| `modes` | non-empty, from `"coop"`, `"race"`, `"hostile"`, each once; canonical order coop, race, hostile; default coop and race (never hostile) |
 | `team` | `{"min": 1..32, "max": min..32}`, 1 and 8 |
 | `start` | `{"at": [x,y,z], "radius": 2..50 (10), "cases": 0..40 (0), "give": [] (at most 4 `{"item":"resins","count":1..20}`), "countdown": true}`; a story job may give `null` (or leave it out): started where the porter is, by the countdown |
 | `route` | null, or `{"points": "DSR1-…" (2 or more points), "width": 2..100 (10), "must_follow": true, "grace": 0..60 (5)}` |
@@ -676,7 +675,7 @@ length `(byte & 127) + 3` at a distance given by the next two bytes (LE, 1..6553
 **Convoy signals** (`core/broadcast.h`, SIGNAL as pings, 44 bytes): serial = `digest32`; place = where the sender stands
 (within `PingReachMetres` of the server's place); target (u64): bits 0..23 the convoy id (`Runner::teamId`: 24 bits of
 a mix of the starter's relay id and `digest32`, never 0; JobJoin may carry 0), bits 24..31 JobJoin's mode (1 coop, 2
-race) / JobEvent's kind (1 started, 2 checkpoint, 3 stage done, 4 trigger, 5 delivered, 6 objective done, 7 breach,
+race, 3 hostile) / JobEvent's kind (1 started, 2 checkpoint, 3 stage done, 4 trigger, 5 delivered, 6 objective done, 7 breach,
 8 area in, 9 area out, 10 finished, 11 failed) / JobLeave's reason (1 abandoned, 2 failed out, 3 finished, 4 left),
 bits 32..47 the argument (JobJoin: the runner's state, `stateName` order), bits 48..63 JobEvent's sequence (from 1, per
 player and run; 0 for the others). The relay (`world/relay.cpp`, built here): JobJoin to the players near who are shown
@@ -689,7 +688,7 @@ apart from the pings' rate. Never across a link.
 
 **The mod's side** (`mod/jobrunner.h/.cpp`, the glue; `tickJobs` in `mod.cpp`). Config: `jobs` (off; on in test mode;
 needs the game provider and `game_thread`), `job` (a job to load at the start: a `DSJ1-` or `DSR1-` string, or a file
-name of the mod folder's `jobs\` without `.dsjob.json`), `job_mode` (`coop`, `race`), `job_actions`, `job_saves`,
+name of the mod folder's `jobs\` without `.dsjob.json`), `job_mode` (`coop`, `race`, `hostile`), `job_actions`, `job_saves`,
 `job_arena_fallback` (off). The command file `puppet.job` (through `commands.h`, so the menu and the editor can post the
 same lines): `load NAME [coop|race]`, `go` (start together: the convoy's `team.min` counted from JobJoin, then RaceStart
 with serial `digest32`; alone and offline a countdown in this game only), `abandon`, `unload`, each with the run's
@@ -938,3 +937,81 @@ typing chat, while spectating, and when Strandbox or the debug menu takes the te
   list, a community job loaded and its board asked, a story job loaded and started from the board; no board without
   `jobs`); `mod/unit.cpp` (`job_board_key`).
 
+## Hostile mode
+
+Phase 1 of hostile mode, the competitive job mode with contact: a job that lists `hostile` among its modes can be run as a **hostile race**. It is a race (independent
+progress, the server's referee and boards) started together, in which a runner may **shove** a rival standing within
+3 m. A shove costs the shoved porter stamina and nothing else. Code: `mod/hostile.h/.cpp` (pure), the glue in
+`mod/jobrunner.h/.cpp` and `mod.cpp`, the relay in `world/relay.cpp`, the referee in `world/jobs.cpp`.
+
+### Consent and gates
+
+Off by default at every layer. A shove lands only when every gate below passes.
+
+| Layer | Gate | Default |
+|---|---|---|
+| The job | `hostile` among its `modes` (never a default) | not listed |
+| The server | policy `hostile` (`on`, `off`), in every preset | `off` |
+| The server | policy `friendly_fire`: shoves between friends | `off` |
+| The shoved player's game | config `hostile` (also off in test mode); with `job_token`, the server's `hostile` too | off |
+| The run | loaded in mode `hostile`, started together (a convoy id), under way | |
+
+**The server's relay** (HostileHit 116, HostileAck 117; `core/broadcast.h`) passes a shove only while `hostile` is on,
+when the sender and the runner it names last said the same convoy and job (JobJoin, then JobEvent) and that convoy's
+JobJoin said mode 3 (hostile), when the runner is near, shown the sender and within 6 m of where the server has the
+sender (the shove reaches 3 m; the rest is movement between two presence updates), and when neither has the other
+among his friends unless `friendly_fire` is on. Its own rate: one every 1 s and 30 a minute from one player. The
+answer (HostileAck) goes to the shover under the like's rule. Never across an OpenStrand link.
+
+**The shoved runner's game** (`hostile::Gate`) refuses a shove when this player did not opt in, when its own run is
+not a hostile race under way (at the start, in the countdown, suspended, over), when it names another convoy, when the
+porter is not in the world (loading, a cutscene, a menu event), down, caught or dead, when he stands in the job's
+start or finish zone, when the same shove arrived before (by sender and serial), and for 10 s after a shove landed (no
+stun-lock).
+
+### The effect
+
+The shoved porter's stamina (`S+0x110` of `S+0x104`, the status component `S = *(entity+0x54e0)`; game_offsets.md,
+"Blood, stamina and battery") drops by 40 % of its maximum, never below 20 % (`hostile::drained`), written through the
+test mode's checked writer (the game thread, the porter readable, no game event, not dead or caught). The game
+refills stamina by itself. A shove never writes blood, cargo, the save or anything that can kill: no death, no voidout.
+While a hostile race runs, `group_voidouts` neither says nor adds craters (held until the run ends). The shoved player
+reads "NAME shoved you."; the shover "Your shove landed on NAME." (only after the answer).
+
+### The shove
+
+`puppet.job shove` or the key `hostile_key` (0 by default: no key). The target is the nearest player the game shows
+within 3 m who sent events of this convoy (a rival still running). At most one shove every 1.5 s from one game. The
+signal's serial is the convoy id (24 bits) and a sequence (8 bits); the target is the shoved runner's relay id.
+
+### Places and rivals
+
+In a race or hostile race started together, each game ranks the runners from their own events: a runner is ahead who
+finished first, or who has reached more checkpoints and stages while neither has finished; runners out (failed,
+abandoned) are not counted. The caption's third line shows it: "Hostile race - place 2 of 3". `mod_status` `job` has
+`place`, `field` and `hostile` (`on`, `shoves`, `landed_out`, `hits_in`, `hits_landed`, `hits_refused`,
+`immune_until`, `why`). The relay shows a player the runners of his own convoy first, as it does friends, so rivals
+are not left out of the near cap in a crowd (his choice of who he is shown still applies).
+
+### The server
+
+`GET …/coop/jobs` `policy` has `hostile`. `job-run-start` with mode `hostile` is refused (403) while `hostile` is off,
+for a job without that mode, and without a convoy id (a hostile race starts together). The run is refereed and ranked
+as a race; `GET jobs?mode=hostile` lists the jobs with the mode.
+
+### Tests
+
+`make -C mod jobs-test` (the mode in the format, the drain and its floor, the target, the gate, places, two glues
+through a made-up relay; mutants `HOSTILE_FLOOR`, `HOSTILE_ANYONE`, `HOSTILE_UNCONSENTED`, `HOSTILE_MODE`,
+`HOSTILE_SAFE_ZONE`, `HOSTILE_ONCE`, `HOSTILE_STUNLOCK`, `HOSTILE_DEFAULT_ON`); `mod/test_jobs_world.py` property
+`hostile` (the real mod in the fake world through the real `coop-world` with `hostile=on`); `unit.cpp`
+(`CONFIG_HOSTILE_DEFAULT_ON`); `world/broadcast_test.cpp` (`RELAY_HOSTILE_POLICY`, `RELAY_HOSTILE_RATE`,
+`RELAY_HOSTILE_CONVOY`, `RELAY_HOSTILE_REACH`, `RELAY_HOSTILE_FRIENDS`, `RELAY_NEAR_CONVOY`); `world/policy_test.cpp`
+(`POLICY_HOSTILE_DEFAULT`); `world/jobs_test.cpp` (`JOB_HOSTILE_POLICY`, `JOB_HOSTILE_ALONE`).
+
+### Limits
+
+- Unknown: whether the game shows anything when the stamina drops this way (no stagger: the porter's reaction is not
+  driven); whether the porter's own recovery hides a 40 % drop quickly.
+- A shove is a key or command, not the game's tackle: other players' bodies have no collision or damage component.
+- Not done: a default key, cargo knocked off, blocking, the launcher's switch for `hostile`, hostile runs over a link.

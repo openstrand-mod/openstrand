@@ -101,7 +101,7 @@ def main(executable):
             status, liked = call('POST', 'job-like', {'id': pub['id']}, token)
             assert status == 200 and liked['likes'] == 1, liked
             assert listing['policy'] == {'jobs': 'everyone', 'job_actions': 'boss', 'job_saves': 'off',
-                                         'job_fallback': 'off', 'job_board': 'on'}, listing
+                                         'job_fallback': 'off', 'job_board': 'on', 'hostile': 'off'}, listing
             assert fetched['paste'].startswith('DSJ1-') and fetched['tier'] == 'message' and fetched['traps'] == []
             status, run = call('POST', 'job-run-start', dict(pub, mode='race', team=0), token)
             assert status == 200, (status, run)

@@ -173,6 +173,12 @@ struct Policy {
     int64_t travelCases=0,travelCooldown=60;
     std::string board="on";
     int64_t limit=0,players=int64_t(MaxAccounts),perBuilder=0,spread=20,nearCap=32;
+#ifndef MUTANT_POLICY_HOSTILE_DEFAULT
+    std::string hostile="off";      // hostile on|off: runners of a hostile race may shove each other (relay.h); off in every preset
+#else
+    std::string hostile="on";
+#endif
+    std::string friendlyFire="off"; // friendly_fire on|off: in a hostile race, friends may shove each other too
     std::string footpaths="everyone";int64_t footpathDays=30;   // footpaths everyone|members|nobody, footpath_days 0..365 (README "Footpaths walked together")
 };
 Policy presetPolicy(const std::string& name);       // friends, solo or public; throws for anything else

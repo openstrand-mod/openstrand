@@ -126,6 +126,14 @@
 // group, wherever he is; JobLeave ends his membership; a non-member's only to the players near. Their own rate, apart
 // from the other signals: one every JobEveryMs and JobsPerMinute a minute. Never across a link. An older server refuses
 // the kinds as out of range.
+// Hostile mode (../docs/reference/features/jobs.md, "Hostile mode"): a job run as a hostile race (JobJoin's mode 3) lets
+// its runners shove each other. HostileHit (116) names the runner shoved; its serial is hostileSerial(the convoy id, a
+// sequence 1..255), its place where the sender stands. The server passes it to him only while its policy `hostile` is
+// on, both last named the same convoy and job with mode 3 (JobJoin, then JobEvent), he is near, shown the sender and
+// within HostileReachMetres of him, and (unless the policy `friendly_fire` is on) neither has the other among his
+// friends. HostileAck (117), the shoved runner's game's answer when the shove landed (the same serial), names the
+// sender and goes to him under the like's rule while both are in that convoy. Their own rate: one every HostileEveryMs
+// and HostilePerMinute a minute from one player. Never across a link. An older server refuses both kinds as out of range.
 //
 // presence[52] is the core's PRESENCE frame (core.cpp) bytes 60..63 (flags, action, phase) and 72..119 (position,
 // velocity, yaw, health, stamina, the BYE reason and reserved byte, the vehicle block): the receiver rebuilds the
@@ -164,6 +172,8 @@ constexpr double ScanSlackMetres=50;   // a mark a little beyond the range: what
 constexpr double CarryReachMetres=8;    // the mod's key reaches 3 m; the rest is movement between two presence updates
 constexpr double RaceReachMetres=100;
 constexpr uint64_t RaceCountdownMs=5000,RaceEveryMs=10000;   // a start together: the countdown each game counts; one start a player
+constexpr double HostileReachMetres=6;  // the mod's shove reaches 3 m; the rest is movement between two presence updates
+constexpr uint64_t HostileEveryMs=1000;constexpr size_t HostilePerMinute=30;
 constexpr uint16_t FightRadiusMax=1000;
 constexpr size_t SteerHeader=24,SteerGroupBytes=12,SteerPoseBytes=22,SteerGroupsMax=4,SteerPosesMax=12;
 constexpr uint64_t SteerEveryMs=400;
@@ -181,18 +191,18 @@ enum class Type : uint8_t { Hello=1, Welcome, Refused, Roster, Publish, Frame, S
                             Steer=106, Steered=107, Transfer=115 };
 constexpr uint8_t TypeLast=uint8_t(Type::Signalled);   // the contiguous types; typeKnown has every type
 inline bool typeKnown(uint8_t t){return (t>=1&&t<=TypeLast)||t==uint8_t(Type::Steer)||t==uint8_t(Type::Steered)||t==uint8_t(Type::Transfer);}
-enum class SignalKind : uint8_t { Ping=1, Like=2, QuickChat=3, BloodGive=61, BloodGiven=62, Scan=69, CarryAsk=73, CarryAccept=74, CarryEnd=75, CarryHold=76, RaceStart=111, RaceGo=112, JobJoin=113, JobEvent=114, JobLeave=115, PullFree=125, PullHelped=126, PullOrBlood=127 };
+enum class SignalKind : uint8_t { Ping=1, Like=2, QuickChat=3, BloodGive=61, BloodGiven=62, Scan=69, CarryAsk=73, CarryAccept=74, CarryEnd=75, CarryHold=76, RaceStart=111, RaceGo=112, JobJoin=113, JobEvent=114, JobLeave=115, HostileHit=116, HostileAck=117, PullFree=125, PullHelped=126, PullOrBlood=127 };
 constexpr uint8_t SignalKindLast=uint8_t(SignalKind::QuickChat);   // the contiguous kinds; signalKindKnown has every kind
 constexpr uint64_t QuickChatMax=8;
 inline bool signalKindKnown(uint8_t k){return (k>=1&&k<=SignalKindLast)||k==uint8_t(SignalKind::BloodGive)||k==uint8_t(SignalKind::BloodGiven)||k==uint8_t(SignalKind::Scan)
                                               ||(k>=uint8_t(SignalKind::CarryAsk)&&k<=uint8_t(SignalKind::CarryHold))
                                               ||k==uint8_t(SignalKind::RaceStart)||k==uint8_t(SignalKind::RaceGo)
-                                              ||(k>=uint8_t(SignalKind::JobJoin)&&k<=uint8_t(SignalKind::JobLeave))
+                                              ||(k>=uint8_t(SignalKind::JobJoin)&&k<=uint8_t(SignalKind::HostileAck))
                                               ||(k>=uint8_t(SignalKind::PullFree)&&k<=uint8_t(SignalKind::PullOrBlood));}
 // A signal for one named player (a like, a transfusion and its answer, a carry's messages), not for everyone near (a ping,
 // a scan, quick chat: its target is the line, 1..QuickChatMax).
 inline bool jobKind(SignalKind k){return k==SignalKind::JobJoin||k==SignalKind::JobEvent||k==SignalKind::JobLeave;}
-constexpr uint8_t JobEventKindLast=11,JobLeaveLast=4,JobStateLast=8;
+constexpr uint8_t JobEventKindLast=11,JobLeaveLast=4,JobStateLast=8,JobModeLast=3,JobModeHostile=3;
 constexpr uint64_t JobEveryMs=250;constexpr size_t JobsPerMinute=120;
 constexpr uint32_t JobTeamMask=0xffffff;
 // A job signal's target and its fields (bits above).
@@ -203,9 +213,14 @@ inline uint16_t jobArg(uint64_t t){return uint16_t(t>>32);}
 inline uint16_t jobSeq(uint64_t t){return uint16_t(t>>48);}
 inline bool jobSignalValid(SignalKind k,uint64_t t){
     const uint8_t f=jobField(t);
-    if(k==SignalKind::JobJoin)return f>=1&&f<=2&&jobArg(t)<=JobStateLast&&jobSeq(t)==0;
+    if(k==SignalKind::JobJoin)return f>=1&&f<=JobModeLast&&jobArg(t)<=JobStateLast&&jobSeq(t)==0;
     if(k==SignalKind::JobEvent)return jobTeam(t)!=0&&f>=1&&f<=JobEventKindLast&&jobSeq(t)!=0;
     return jobTeam(t)!=0&&f>=1&&f<=JobLeaveLast&&jobSeq(t)==0;}
+// Hostile mode's two kinds (above): the serial is the convoy id (24 bits, not 0) and a sequence (8 bits, not 0).
+inline bool hostileKind(SignalKind k){return k==SignalKind::HostileHit||k==SignalKind::HostileAck;}
+inline uint32_t hostileSerial(uint32_t team,uint8_t seq){return (team&JobTeamMask)<<8|seq;}
+inline uint32_t hostileTeam(uint32_t serial){return serial>>8;}
+inline uint8_t hostileSeq(uint32_t serial){return uint8_t(serial&0xff);}
 inline bool signalTargeted(SignalKind k){return k!=SignalKind::Ping&&k!=SignalKind::Scan&&k!=SignalKind::QuickChat&&k!=SignalKind::RaceStart&&k!=SignalKind::RaceGo&&!jobKind(k);}
 enum class ScanMarkKind : uint8_t { Bt=1, Cargo=2 };
 constexpr uint8_t ScanMarkKindLast=uint8_t(ScanMarkKind::Cargo);
@@ -411,6 +426,7 @@ inline bool signalValid(const Signal& s){
 #else
     if(jobKind(s.kind))return true;
 #endif
+    if(hostileKind(s.kind)&&(!hostileTeam(s.serial)||!hostileSeq(s.serial)))return false;
     return s.target!=0&&s.target!=s.player;}
 inline void putPlace(Buffer& b,const std::array<double,3>& p){for(double x:p){put(b,uint32_t(int32_t(std::llround(x*100))),4);}}
 inline Buffer signalBody(Type t,const Signal& s){

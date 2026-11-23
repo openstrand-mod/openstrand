@@ -312,6 +312,12 @@ void Relay::select(Player& r){
 #ifdef MUTANT_RELAY_NEAR_FRIENDS_FIRST
         friendly=false;
 #endif
+        // A runner of his convoy (the same job's convoy, his last job signals and theirs: a race's rivals, a convoy's
+        // members) comes first as a friend does, so that the others of a race never vanish in a crowd. Not a choice: who
+        // he chose not to be shown is left out above.
+#ifndef MUTANT_RELAY_NEAR_CONVOY
+        if(r.jobTeam&&!q.link&&q.jobTeam==r.jobTeam&&q.jobDigest==r.jobDigest)friendly=true;
+#endif
         double d=std::sqrt(distance2(at,where(q)));
 #ifndef MUTANT_RELAY_NEAR_HYSTERESIS
         if(r.shown.count(id))d-=config_.nearMargin;
@@ -669,7 +675,7 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
 #endif
         if(apart(k.place,here)>bc::PingReachMetres)return refuse();
         s.jobs.push_back(now);++stats_.signals;++stats_.jobSignals;
-        const uint32_t team=bc::jobTeam(k.target);
+        const uint32_t team=bc::jobTeam(k.target),team0=s.jobTeam,digest0=s.jobDigest;
         // Membership comes only from a JobJoin naming the convoy (sent at the countdown, at the start): he joins the group
         // of a member near him, or starts one. A JobEvent or JobLeave goes beyond the players near only from a member, to
         // his group: naming a convoy is not joining it.
@@ -682,8 +688,12 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
 #else
         if(k.kind!=bc::SignalKind::JobLeave&&team&&!member){s.jobTeam=team;s.jobDigest=k.serial;s.jobGroup=1;}
 #endif
+        // The mode of the convoy he is a member of, as his JobJoin says it (3: a hostile race).
+        if(k.kind==bc::SignalKind::JobJoin&&team&&s.jobTeam==team&&s.jobDigest==k.serial)s.jobMode=bc::jobField(k.target);
         const uint64_t group=s.jobGroup;const bool routed=k.kind!=bc::SignalKind::JobJoin&&team&&s.jobTeam==team&&s.jobDigest==k.serial;
-        if(k.kind==bc::SignalKind::JobLeave&&routed){s.jobTeam=0;s.jobDigest=0;s.jobGroup=0;}
+        if(k.kind==bc::SignalKind::JobLeave&&routed){s.jobTeam=0;s.jobDigest=0;s.jobGroup=0;s.jobMode=0;}
+        if(s.jobTeam!=team0||s.jobDigest!=digest0){   // another convoy: who comes first for him, and for those near him, changed
+            select(s);flush(s);for(auto id:s.nearby){auto it=players_.find(id);if(it!=players_.end()&&it->second.mode==bc::Version&&!it->second.link){select(it->second);flush(it->second);}}}
         Buffer b=bc::encodeSignalled(out);std::set<uint64_t> told;
         for(auto id:s.nearby){
             auto it=players_.find(id);if(it==players_.end())continue;
@@ -697,6 +707,7 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
 #endif
         return;}
     }
+    if(bc::hostileKind(k.kind))return hostile(s,k,now);
     while(!s.signals.empty()&&s.signals.front()+bc::SignalMinuteMs<=now)s.signals.pop_front();
 #ifndef MUTANT_RELAY_SIGNAL_RATE
     if((!s.signals.empty()&&now<s.signals.back()+timers_.relaySignalEveryMs)||s.signals.size()>=bc::SignalsPerMinute)return refuse();
@@ -791,6 +802,43 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
     if(config_.liked&&k.kind==bc::SignalKind::Like)config_.liked(s.id,k.target,k.serial);   // only an accepted like counts in the server's statistics (blood given is not a like)
 #endif
     out.place=here;Buffer b=bc::encodeSignalled(out);send_(it->second.address,b.data(),b.size());++stats_.signalsSent;
+}
+
+// ---- Hostile mode (core/broadcast.h; ../docs/reference/features/jobs.md, "Hostile mode") ------------------------------
+// A shove (HostileHit) to the runner it names, only while the policy `hostile` is on, both runners' last job signals
+// named the same convoy and job and the convoy is a hostile race, he is near, shown the sender and within
+// HostileReachMetres of where the server has the sender, and they are not friends (unless `friendly_fire`). His game's
+// answer (HostileAck) to the shover under the like's rule, in the same convoy. Their own rate; never across a link.
+void Relay::hostile(Player& s,const bc::Signal& k,uint64_t now){
+    auto refuse=[&]{++stats_.hostileRefused;++stats_.signalsRefused;};
+#ifndef MUTANT_RELAY_HOSTILE_POLICY
+    if(!config_.hostile||!config_.hostile())return refuse();
+#endif
+    while(!s.hostile.empty()&&s.hostile.front()+bc::SignalMinuteMs<=now)s.hostile.pop_front();
+#ifndef MUTANT_RELAY_HOSTILE_RATE
+    if((!s.hostile.empty()&&now<s.hostile.back()+bc::HostileEveryMs)||s.hostile.size()>=bc::HostilePerMinute)return refuse();
+#endif
+    auto it=players_.find(k.target);
+    if(it==players_.end()||it->second.mode!=bc::Version||it->second.link)return refuse();
+    Player& t=it->second;
+    const uint32_t team=bc::hostileTeam(k.serial);
+#ifndef MUTANT_RELAY_HOSTILE_CONVOY
+    if(!team||s.jobTeam!=team||t.jobTeam!=team||s.jobDigest!=t.jobDigest||s.jobMode!=bc::JobModeHostile||t.jobMode!=bc::JobModeHostile)return refuse();
+#endif
+    if(!s.nearby.count(t.id)||!t.shown.count(s.id))return refuse();
+    const auto here=where(s);
+    double d=0;{const auto th=where(t);for(int i=0;i<3;++i)d+=(th[i]-here[i])*(th[i]-here[i]);d=std::sqrt(d);}
+    if(k.kind==bc::SignalKind::HostileHit){
+#ifndef MUTANT_RELAY_HOSTILE_REACH
+        if(d>bc::HostileReachMetres)return refuse();
+#endif
+#ifndef MUTANT_RELAY_HOSTILE_FRIENDS
+        if((s.friends.count(t.id)||t.friends.count(s.id))&&!(config_.friendlyFire&&config_.friendlyFire()))return refuse();
+#endif
+    }else if(d>bc::LikeReachMetres)return refuse();
+    s.hostile.push_back(now);++stats_.signals;
+    if(k.kind==bc::SignalKind::HostileHit)++stats_.hostileHits;else ++stats_.hostileAcks;
+    bc::Signal out=k;out.player=s.id;out.place=here;Buffer b=bc::encodeSignalled(out);send_(t.address,b.data(),b.size());++stats_.signalsSent;
 }
 
 // ---- Fights with visitors (README.md, "The fight channel") ------------------------------------------------------------

@@ -1635,7 +1635,7 @@ struct Runtime final:ds::Transport {
             else if(mod::carryplayer::isCarryKind(uint8_t(n.kind))){if(config.groupCarry)keep(carrySignalsIn);}
             else if(n.kind==K::QuickChat){if(config.quickChat)keep(quickChatSignalsIn);}
             else if(n.kind==K::RaceGo){if(config.jobs&&jobSignalsIn.size()<ds::broadcast::SignalNewsMax)jobSignalsIn.push_back(n);if(config.routeTogether)keep(routeSignalsIn);}   // a start together: a challenge's or a job's (by its serial)
-            else if(ds::broadcast::jobKind(n.kind)){if(config.jobs)keep(jobSignalsIn);}
+            else if(ds::broadcast::jobKind(n.kind)||ds::broadcast::hostileKind(n.kind)){if(config.jobs)keep(jobSignalsIn);}   // hostile mode's shoves go to the job's glue
             else if((n.kind==K::Ping||n.kind==K::Like)&&config.groupPings)keep(pingSignalsIn);}
         auto& in=which==SignalQueue::Rescue?rescueSignalsIn:which==SignalQueue::Carry?carrySignalsIn:which==SignalQueue::QuickChat?quickChatSignalsIn:which==SignalQueue::Route?routeSignalsIn:which==SignalQueue::Jobs?jobSignalsIn:pingSignalsIn;
         auto out=std::move(in);in.clear();return out;}
@@ -3204,6 +3204,7 @@ struct Runtime final:ds::Transport {
         f.cargoCommands=config.puppetProbe&&!cargoCommand.empty();f.enemyPositions=config.shareEnemyPositions;
         const bool pose=cache.available&&!cache.gated;const bool event=gameEvent?gameEvent():inEvent;
         f.inWorld=pose&&!event;f.inEvent=event;f.down=(cache.local.flags&(ds::Down|ds::Caught))!=0;
+        f.hostile=config.hostile;   // this player's consent; the server's policy over it once it said (apply)
         mod::jobclient::apply(jobPolicy,f);   // the server's job policy over the config, once it said it
         return f;}
     bool jobLoad(const std::string& what,const std::string& mode){
@@ -3317,6 +3318,29 @@ struct Runtime final:ds::Transport {
         if(t.post)jobWorker->post(*t.post);
         if(t.verdict)g.verdict(*t.verdict);
     }
+    // Hostile mode (hostile.h): a shove at the nearest rival of this hostile race the others' bodies show within 3 m
+    // (puppet.job shove, or hostile_key); a shove that passed this game's gate drains this porter's stamina through the
+    // test mode's checked writer (testmode::refusal: the game thread, the porter readable, no event, not dead or caught),
+    // never below hostile::FloorShare of its maximum, and is answered. Nothing else is written: no blood, no cargo.
+    mod::marker::KeyEdge hostileEdge;
+    std::string jobShove(uint64_t now){
+        if(!cache.available||cache.gated||inEvent)return "not in the world";
+        std::vector<mod::hostile::Rival> rivals;for(auto& o:othersShown)rivals.push_back({o.id,o.render.state.position,o.visible});
+        const mod::jobs::Point here{cache.local.position[0],cache.local.position[1],cache.local.position[2]};
+        return jobGlue->shove(here,rivals,now);}
+    void jobHits(){
+        for(auto& h:jobGlue->takeHits()){
+            auto anchor=anchorNow();
+            mod::testmode::Gate gate;gate.gameThread=true;gate.porterReadable=anchor.entity&&anchor.pose.available;gate.inEvent=inEvent;
+            if(porterVitals)gate.vitals=porterVitals(anchor.entity);
+            const char* why=mod::testmode::refusal(gate);if(*why){jobGlue->missed(h,why);continue;}
+            const uint64_t status=testBlock?testBlock(anchor.entity):0;float v=0,m=0;
+            if(!status||!testWritable||!testPoke||!sampler->read(status+mod::testmode::StaminaValue,&v,4)||!sampler->read(status+mod::testmode::StaminaMax,&m,4)){jobGlue->missed(h,"no stamina gauge");continue;}
+            auto to=mod::hostile::drained(v,m);if(!to){jobGlue->missed(h,"stamina at its floor");continue;}
+            if(!testWritable(status+mod::testmode::StaminaValue,4)){jobGlue->missed(h,"stamina not writable");continue;}
+            float w=*to;testPoke(status+mod::testmode::StaminaValue,&w,4);
+            float back=w;sampler->read(status+mod::testmode::StaminaValue,&back,4);
+            jobGlue->landed(h,v,back);}}
     // The runner's action lines to the command path.
     void jobPostLines(uint64_t now){
         for(auto& p:jobGlue->takePosts()){
@@ -3337,6 +3361,7 @@ struct Runtime final:ds::Transport {
             else if(w[0]=="go"&&w.size()==2){auto no=g.go(now,crowd&&crowd->client().online());if(!no.empty()){note(("JOB not started together: "+no+"\n").c_str());jobSay("Not started: "+no+".");}}
             else if(w[0]=="edit"&&w.size()>=3){std::string e;for(size_t i=1;i+1<w.size();++i){if(!e.empty())e+=' ';e+=w[i];}strandboxEdit(e,now);}
             else if(w[0]=="abandon"&&w.size()==2)g.abandon("stopped by the player",now);
+            else if(w[0]=="shove"&&w.size()==2){auto no=jobShove(now);note(no.empty()?"JOB hostile shove asked\n":("JOB hostile shove not sent: "+no+"\n").c_str());if(!no.empty())jobSay("No shove: "+no+".");}
             else if(w[0]=="unload"&&w.size()==2){g.abandon("unloaded",now);g.unload();note("JOB unloaded\n");}
             else if(w[0]=="story"&&(w.size()==3||w.size()==4))jobStory(w[1],w.size()==4?w[2]:std::string());
             else if(w[0]=="page"&&(w.size()==3||w.size()==4))jobBoardCommand(w,now);
@@ -3351,6 +3376,9 @@ struct Runtime final:ds::Transport {
             jobMarksNow.clear();jobTelop(now,std::u16string());jobReports(now);return;}   // an unloaded run's report ends as abandoned
         // The convoy's signals (and the start together's answer).
         for(auto& n:takeGroupSignals(SignalQueue::Jobs)){mod::jobrunner::SignalIn in;in.source=n.source;in.name=n.name;in.kind=n.kind;in.serial=n.serial;in.target=n.target;g.signal(in,now);}
+        jobHits();
+        if(config.hostileKey&&hostileEdge.pressed(cache.available&&!cache.gated&&!inEvent&&keyFree(config.hostileKey)&&modKey(config.hostileKey),now)){
+            auto no=jobShove(now);note(no.empty()?"JOB hostile shove (key)\n":("JOB hostile shove not sent: "+no+"\n").c_str());if(!no.empty())jobSay("No shove: "+no+".");}
         // One sample: presence axes (y up), as route challenges.
         mod::jobs::Sample s;s.ms=now;s.at={cache.local.position[0],cache.local.position[1],cache.local.position[2]};
         s.vehicle=(cache.local.flags&(ds::Vehicle|ds::Passenger))!=0;
@@ -6301,6 +6329,7 @@ struct Runtime final:ds::Transport {
         if(!config.groupVoidouts||!sampler)return;
         auto* courier=groupCourier();if(!courier)return;
         groupVoids.hear(std::exchange(voidReads,{}),now);
+        if(jobGlue&&jobGlue->hostileRun())return;   // hostile mode: no crater is said or added while a hostile race runs (held until it ends)
         if(now<groupVoidAt+mod::activeTimers().groupVoidoutsStepMs||!cache.available||cache.gated||inEvent)return;
         groupVoidAt=now;
         if(!groupVoidTried){groupVoidTried=true;try{
@@ -7105,7 +7134,7 @@ struct Runtime final:ds::Transport {
         if(sampler)animatorVtable=sampler->base+0x3d09910;   // MorphemeAnimationManager (pinned build)
 #ifndef MOD_FAKE_NETWORK
         if(sampler){cargoManagerSlot=sampler->base+0x7bf4968;cargoManagerVtable=sampler->base+0x3dd9338;}   // DSBaggage2Manager global, vtable
-        if(sampler&&(config.testMode.on||config.debugMenu)){   // test mode (tickTestMode): the game's calls and memory
+        if(sampler&&(config.testMode.on||config.debugMenu||config.hostile)){   // test mode (tickTestMode), hostile mode's stamina: the game's calls and memory
             testCreate=cargoCreate;
             testRecords=[this](unsigned limit){uint64_t manager=0;if(!cargoManagerSlot||!sampler->read(cargoManagerSlot,&manager,8))return std::vector<mod::cargo::Record>{};
                 return mod::cargo::readRecords(*sampler,manager,cargoManagerVtable,limit);};
@@ -7113,7 +7142,7 @@ struct Runtime final:ds::Transport {
             porterVitals=[this](uint64_t entity){return mod::vitals::read(*sampler,entity);};
             testWritable=mod::mulegoal::nativeWritable();testPoke=mod::mulegoal::nativePoke();}
 #else
-        if(sampler&&(config.testMode.on||config.debugMenu)){   // the fake world: crates recorded, the status block at 0xf800, the state the test sets
+        if(sampler&&(config.testMode.on||config.debugMenu||config.hostile)){   // the fake world: crates recorded, the status block at 0xf800, the state the test sets
             testCreate=[this](uint32_t hash,const mod::puppet::Transform& t){fakeDrops.push_back({hash,t.position});};
             testRecords=[this](unsigned){std::vector<mod::cargo::Record> out;uint32_t i=0;
                 for(auto& d:fakeDrops){mod::cargo::Record r;r.hash=d.hash;r.position=d.at;r.state=uint32_t(mod::cargo::InWorld)<<8|mod::cargo::SharedKind;r.index=i++;out.push_back(r);}

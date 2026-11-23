@@ -42,7 +42,10 @@ constexpr double ReplaySlackMetres=0.5;
 using Point=route::Point;
 
 // ---- The document -------------------------------------------------------------------------------------------------
-enum class Mode : uint8_t { Coop=1, Race=2 };          // "coop" (a convoy in the UI) and "race"
+enum class Mode : uint8_t { Coop=1, Race=2, Hostile=3 };   // "coop" (a convoy in the UI), "race", "hostile" (hostile mode: a race
+                                                         // with contact between its runners, hostile.h; never a default)
+inline bool racing(Mode m){return m==Mode::Race||m==Mode::Hostile;}   // independent progress: a race or a hostile race
+const char* modeName(Mode);                            // "coop", "race", "hostile"
 enum class Who : uint8_t { First, Each, All, Team };
 enum class On : uint8_t { Warn, Fail, Penalty };
 enum class Tier : uint8_t { Message=0, Weather=1, Enemies=2, Boss=3 };
