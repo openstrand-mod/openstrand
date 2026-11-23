@@ -721,7 +721,8 @@ void Runner::storyStart(const Sample& s,Out& out){
     if(story_->kind==StoryKind::BossReplay){
         arena_={};arena_.step=1;arena_.trigger=StoryTrigger;arena_.code=story_->replay;arena_.askedAt=s.ms;state_=State::Suspended;
         d.action.kind=ActionKind::Arena;d.action.replay=story_->replay;
-        out.notes.push_back({story_->name+": to the private room.",false});}
+        if(s.flagsKnown&&(s.flags&FlagPrivateRoom)){arena_.step=2;d.step=1;out.notes.push_back({story_->name+": the replay starts.",false});}   // already in the room
+        else out.notes.push_back({story_->name+": to the private room.",false});}
     else out.notes.push_back({story_->name+": asking the game to start it.",false});
     out.actions.push_back(d);
 }
@@ -740,7 +741,9 @@ void Runner::feed(const Sample& s,Out& out){
     if(s.ms<lastMs_)return;
     if(state_==State::Running||state_==State::Suspended){lastMs_=s.ms;running(s,out);return;}
     lastMs_=s.ms;
-    const bool zone=s.inWorld&&(job_.start.anywhere||inZone(job_.start.at,job_.start.radius,s.at));
+    // A story Boss Battle replay started anywhere may also start in the private room (the replay's code at once).
+    const bool room=s.flagsKnown&&(s.flags&FlagPrivateRoom)&&job_.start.anywhere&&story_&&story_->kind==StoryKind::BossReplay;
+    const bool zone=(s.inWorld||room)&&(job_.start.anywhere||inZone(job_.start.at,job_.start.radius,s.at));
     const bool enough=!job_.start.cases||!s.cases||*s.cases>=job_.start.cases;
     const bool ready=zone&&enough;
     if(state_==State::Held){
@@ -780,7 +783,7 @@ void Runner::running(const Sample& s,Out& out){
     if(state_==State::Suspended){
         const bool room=s.flagsKnown&&(s.flags&FlagPrivateRoom),fight=s.flagsKnown&&(s.flags&FlagBossBattle);
         if(trust_){   // the server's replay: the track's suspended points are the trip; a boss beaten is taken as said
-            if(!s.suspended){arena_.beaten=true;beaten_.insert(arena_.trigger);arena_={};state_=State::Running;prev_=s;speedFrom_=s;footFrom_=s;keep(s,true);}
+            if(!s.suspended||(story_&&storyDone_)){arena_.beaten=true;beaten_.insert(arena_.trigger);arena_={};state_=State::Running;prev_=s;speedFrom_=s;footFrom_=s;keep(s,true);}
             else{keep(s);return;}
         }else{
             if(arena_.step==1&&room){arena_.step=2;Dispatch d;d.trigger=arena_.trigger;d.action.kind=ActionKind::Arena;d.action.replay=arena_.code;d.step=1;d.story=arena_.trigger==StoryTrigger;out.actions.push_back(d);}
@@ -793,6 +796,8 @@ void Runner::running(const Sample& s,Out& out){
 #endif
             if(arena_.step>=2&&s.flagsKnown&&(s.flags&FlagAfterBeat)&&!arena_.beaten){arena_.beaten=true;beaten_.insert(arena_.trigger);if(arena_.trigger==StoryTrigger)storyDone_=true;out.notes.push_back({"Boss beaten.",false});keep(s,true);}
             if(arena_.step>=2&&s.flagsKnown&&(s.flags&FlagGameOver)&&!arena_.beaten){end(State::Failed,"the boss won",s.ms,out);return;}
+            // A story replay is the job: beaten is its end, wherever the game puts the porter next.
+            if(arena_.trigger==StoryTrigger&&arena_.beaten){arena_={};state_=State::Running;prev_=s;speedFrom_=s;footFrom_=s;}
             // Back: once the porter has left the arena (the private room or a loading screen after the boss) and is in
             // the world again with no fight, no room and no boss result.
             if(arena_.beaten&&(!s.inWorld||room))arena_.left=true;

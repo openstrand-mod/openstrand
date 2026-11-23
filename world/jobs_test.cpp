@@ -217,10 +217,10 @@ static void storyRuns(){
     CHECK(s.call("POST","job-publish",object({{"job",unverified}}),t).status==400);
     s.now+=60000;auto pub=s.publish(doc,t);
     auto job=j::parse(s.fetch(pub).dump());CHECK(job&&job->story&&job->start.anywhere);if(!job)return;
-    // Ready where he stood, the room, the fight, the boss beaten (the story mark), back in the world elsewhere.
+    // Ready where he stood, the room, the fight, the boss beaten (the story mark; the run ends there), back in the world.
     std::vector<j::TrackPoint> points={{0,{500,0,500}},{100,{500,0,500}},{2000,{9000,0,9000},false,true},{60000,{9000,0,9000},false,true},
                                        {61000,{9000,0,9000},false,true,true},{70000,{640,0,640},false,false,true}};
-    const uint64_t ms=70000-100;
+    const uint64_t ms=61000-100;   // beaten is the job's end (the first point is the ready one)
     auto marked=j::encodeTrack({j::digest32(*job),ms,points},job->start.at);
     auto run=s.start(pub,t,"race",123);s.now+=70000;
     auto r=s.end(run,t,marked,int64_t(ms));CHECK(r.status==200&&json::parse(r.body).get("place").integer()==1);
