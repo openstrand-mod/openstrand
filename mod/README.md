@@ -24,7 +24,7 @@ tools. For contributors. The repository contains no game files. What the mod doe
 | `online.*`, `strand_notices.*`, `offer_strand.*`, `own_strand.*`, `serverworld.*`, `lostcargo.*` | The game's sign-in to the players' own server and what is built on it |
 | `commands.*`, `reload.h`, `fast_timers.h` | Per-process test commands, the test-only hot reload, the test timers |
 | `jobs.*`, `storyjobs.inc`, `jobaction.*`, `jobrunner.*`, `jobclient.*`, `jobboard.*`, `jobeditor.*` | Jobs: the format and runner (shared with the server), the story catalogue, actions and their gates, the glue, the server client, the job board page, Strandbox |
-| `spawners.*` | Open-world spawners: catcher fights at a point or anywhere, MULE reinforcements (lab commands and job traps) |
+| `spawners.*`, `bossstate.*` | Open-world spawners: catcher fights at a point or anywhere, MULE reinforcements, replay-independent boss diagnostics (lab commands and job traps) |
 | `identity.h`, `build_id.py` | The source identity (generated: run `python3 mod/build_id.py --write` after deliberate source changes) |
 | `mod_probe.cpp`, `partner*.cpp`, `swarm.cpp` | The standalone probe and the stand-in programs `coop-partner` and `coop-swarm` |
 | `*_test.cpp`, `unit.cpp`, `test_*.py`, `mutants.py`, `build_fight_fakes.py` | Game-free tests and their mutants |
