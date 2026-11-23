@@ -118,8 +118,11 @@ int main(){
     // The dry run's document: alone, started on leaving the start zone; it runs to the finish.
     {auto d=e.apply("dry",at(0,0));assert(d.ok&&d.effect==jobeditor::Effect::DryRun&&e.dryRun()&&!e.shown());
      assert(!e.apply("cp 10",at(0,0)).ok);                                    // no edits during a dry run
-     auto k=jobs::parse(d.text,&why);assert(k&&k->teamMin==1&&!k->start.countdown);
+     assert(e.apply("save",at(0,0)).ok&&e.apply("copy",at(0,0)).ok&&e.apply("publish",at(0,0)).ok);   // the draft as it is
+     auto k=jobs::parse(d.text,&why);assert(k&&k->teamMin==1&&k->start.countdown);
      jobs::Runner r(*k,7,k->modes.front());jobs::Out o;uint64_t ms=1000;
+     {jobs::Sample s;s.ms=ms;s.at={0,5,0};s.vitals=jobs::Vitals::Ok;s.flagsKnown=true;r.feed(s,o);assert(r.state()==jobs::State::Ready);
+      assert(r.hold(ms+5000,jobs::Runner::teamId(7,jobs::digest32(*k))));s.ms=ms+5000;r.feed(s,o);assert(r.state()==jobs::State::Running);ms+=6000;}
      for(auto& s:walk(0,302,ms)){r.feed(s,o);}
      assert(r.state()==jobs::State::Finished);
      const auto fired=r.firedIds();assert(fired.size()>=2);

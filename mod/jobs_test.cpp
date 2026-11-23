@@ -426,8 +426,26 @@ static void liveDigest(){
     mod::jobclient::Reporter rep(g.runner()->job().id,g.runner()->job().version,g.runner()->digest(),"race",0);
     auto q=rep.next(0);CHECK(q&&q->body=="{\"id\":\"000000000001\",\"version\":1,\"digest\":\""+want+"\",\"mode\":\"race\",\"team\":0}");
 }
+
+// The caption on the common telop (live jb7: shown four times a second with no hide, the game's telop queue grew while its
+// HUD task walked it and the game read a freed record): hidden before every show once one is up, at most one show a
+// second, only on a change, never again unchanged; another caption's telop is never touched.
+static void caption(){
+    mod::jobrunner::Caption c;size_t shows=0,hides=0,bare=0;bool up=false;
+    for(uint64_t ms=0;ms<=10000;ms+=100){
+        auto s=c.tick("Job - 0:"+std::to_string(ms/100),false,ms);   // a new text every tick
+        if(s.hide){++hides;up=false;}
+        if(s.show){if(up)++bare;++shows;up=true;}}
+    CHECK(shows>=10&&shows<=11&&bare==0&&hides==shows-1);
+    for(uint64_t ms=20000;ms<40000;ms+=100)CHECK(!c.tick("same",false,ms).show||ms==20000);
+    CHECK(!c.tick("same",false,50000).show);                       // unchanged: never shown again
+    auto b=c.tick("other",true,60000);CHECK(!b.show&&!b.hide&&!c.up());   // another caption has the telop
+    auto s=c.tick("other",false,60100);CHECK(s.show&&!s.hide);       // ours was gone: no hide of theirs
+    auto e=c.tick("",false,60200);CHECK(e.hide&&!e.show&&!c.up());
+    CHECK(!c.tick("",false,60300).hide);
+}
 int main(){
-    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();server();liveDigest();
+    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();server();liveDigest();caption();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
     std::puts("jobs tests passed");return 0;
 }

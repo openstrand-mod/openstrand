@@ -19,6 +19,22 @@ struct SignalOut { ds::broadcast::SignalKind kind=ds::broadcast::SignalKind::Job
 struct SignalIn { uint64_t source=0;std::string name;ds::broadcast::SignalKind kind=ds::broadcast::SignalKind::JobJoin;uint32_t serial=0;uint64_t target=0; };
 struct Post { std::string file,text; };  // "VERB ARGS": the poster adds the stamp (commands::line)
 struct Mark { jobs::Point at;uint64_t until=0;std::string what; };
+// The job's caption on the common telop (help.h). Every show queues one more telop in the game, which the HUD's own
+// task (not the game thread) walks while the old ones fade out; showing a few times a second let that queue grow and the
+// game read a freed record (live jb7: an access violation in the telop's HUD update, 0x30507bf <- 0x303db78). So: hidden
+// first whenever one is up (the game drops the queue at once, as chat and the debug panel do), at most one show every
+// CaptionEveryMs, only when the text changed, never re-shown unchanged, and the clock in whole seconds.
+constexpr uint64_t CaptionEveryMs=1000;
+class Caption {
+public:
+    struct Step { bool hide=false,show=false; };
+    // text "": nothing to show. busy: another caption has the telop (do not touch it; ours is gone).
+    Step tick(const std::string& text,bool busy,uint64_t now);
+    bool up() const {return up_;}
+    const std::string& shown() const {return shown_;}
+private:
+    std::string shown_;uint64_t at_=0;bool up_=false;
+};
 class Glue {
 public:
     explicit Glue(uint64_t self):self_(self){}

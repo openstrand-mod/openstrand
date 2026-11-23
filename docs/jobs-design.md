@@ -613,7 +613,9 @@ catcher fight (spawners.h `readFight`) ran and stopped without a game over; that
 `stages`, `elapsed_ms`, `result_ms`, `penalty_ms`, `reason`, `team`, `together`, `members`, `active`, `events_out`,
 `events_in`, `queued`, `dropped`, `arena_step`, `breaches`, `cases_verified`, `fired`, `posted`, `refused`, `reached`.
 The mod log has `JOB ...` rows (`JOB result finished|failed|abandoned MS ms`). The caption: the common telop at
-y 760 while no other caption is up; the next place, the finish and `marker` actions on the HUD's pings set (ids tagged
+y 760 while no other caption is up, hidden before each show, at most one show a second and only when the text changed
+(the clock in whole seconds; live jb7: shown four times a second, the game's telop queue grew under its HUD task and the
+game crashed); the next place, the finish and `marker` actions on the HUD's pings set (ids tagged
 `0x4a42`).
 
 **The mod and the server** (`mod/jobclient.h/.cpp`, 2026-11-23): with `job_token` (the launcher's job token, sent as
@@ -724,13 +726,17 @@ first`, `once: true`; ids `t1`, `t2`, ... never reused while their item exists.
 
 **The telop.** Title "Strandbox" and the page; level 0 the nine pages, level 1 a page's rows (eight shown), level 2 a
 row's number pickers (Left/Right step, PgUp/PgDn ten steps), level 3 typing a text row. Under the rows: what the page
-holds, the summary line, up to two problems and the last three edits. Drawn on the common telop at most four times a
-second; the job's caption and the debug menu yield to it. Hidden during a game event, chat typing, spectating and the
+holds, the summary line, up to two problems and the last three edits. Drawn on the common telop as the job's caption is
+(`jobrunner.h` Caption: hidden before each show, at most one show a second, only on a change); the job's caption and the
+debug menu yield to it. Hidden during a game event, chat typing, spectating and the
 dry run.
 
-**The dry run.** `dryRunDocument`: the draft with `team.min` 1 and `start.countdown` false, loaded into the runner in
-its first mode (refused while another job is under way). Its actions run as in a real run. When it ends, the result is
-logged (`STRANDBOX dry run finished in M:SS.s`), the job is unloaded and the editor shown again after 3 s.
+**The dry run.** `dryRunDocument`: the draft with `team.min` 1 and `start.countdown` true, loaded into the runner in
+its first mode (refused while another job is under way). At the start the mod starts it itself with the 5 s countdown
+in this game only (as `puppet.job go` alone and offline). Its actions run as in a real run. The draft cannot be changed
+meanwhile; it can be saved, copied and published. When the run ends, the result is logged (`STRANDBOX dry run finished
+in M:SS.s`), the job is unloaded and the editor shown again after 3 s; `back` stops it at once (the job unloaded, its
+traps' cleanup lines posted).
 
 **Tests.** `mod/jobeditor_test.cpp` (pages and pickers post the edit lines; the line, points, areas, traps, messages,
 rules, undo; problems shown and fixed; the documents parsed back identical; the dry run's document finishes in the

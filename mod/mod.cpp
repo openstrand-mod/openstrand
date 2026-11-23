@@ -3118,7 +3118,7 @@ struct Runtime final:ds::Transport {
     // the common telop when no other caption wants it, the next place as a HUD marker. puppet.job also takes "go",
     // "abandon" and "unload".
     std::unique_ptr<mod::jobrunner::Glue> jobGlue;std::filesystem::path jobCommand;std::vector<std::u16string> jobLines;bool jobTold=false;
-    Background<mod::help::Api> jobHudJob;bool jobHudTried=false,jobTelopUp=false;std::optional<mod::help::Api> jobHud;std::u16string jobTelopText;uint64_t jobTelopAt=0;
+    Background<mod::help::Api> jobHudJob;bool jobHudTried=false;std::optional<mod::help::Api> jobHud;
     // The server's jobs (jobclient.h, with job_token and online_server): its policy over the config, jobs fetched by id,
     // the list, the board, likes, publishing, and the run's reports. Every call on the worker's thread.
     std::unique_ptr<mod::jobclient::Worker> jobWorker;std::optional<mod::jobclient::Policy> jobPolicy;std::unique_ptr<mod::jobclient::Reporter> jobReport;
@@ -3320,20 +3320,21 @@ struct Runtime final:ds::Transport {
         jobHudTried=true;
         try{jobHud=jobHudJob.job.get();}catch(const std::exception& e){note((std::string("JOB caption unavailable: ")+e.what()+"\n").c_str());return false;}
 #else
-        mod::help::Api a;a.show=[this](const std::u16string&,const std::u16string& b,const mod::help::Place&){fakeTelop=b;return true;};a.hide=[this]{fakeTelop.clear();};jobHud=a;
+        mod::help::Api a;a.show=[this](const std::u16string&,const std::u16string& b,const mod::help::Place&){fakeTelop=b;++fakeJobShows;return true;};a.hide=[this]{fakeTelop.clear();++fakeJobHides;};jobHud=a;
 #endif
         return true;}
     // The job's caption on the common telop, only while no other caption wants it (the debug menu's panel, chat, F1, the
     // player list): it comes back when they close.
     void jobTelop(uint64_t now,const std::u16string& text){
         const bool busy=(debugPanel&&debugPanel->isOpen())||(editor&&editor->shown())||(chatBox&&chatBox->typing())||(helpPage&&helpPage->shown())||(roster&&roster->shown());
-        if(text.empty()||busy){if(jobTelopUp&&jobHud&&!busy)jobHud->hide();jobTelopUp=false;jobTelopText.clear();return;}
-        if(!jobHudReady())return;
-        if(jobTelopUp&&text==jobTelopText&&now<jobTelopAt+5000)return;
-        if(now<jobTelopAt+250&&jobTelopUp)return;
-        mod::help::Place place;place.y=760;
-        if(jobHud->show(u"Job",text,place)){jobTelopUp=true;jobTelopText=text;jobTelopAt=now;}
+        if(!jobHud&&!text.empty()&&!busy&&!jobHudReady())return;
+        std::string narrow;for(char16_t ch:text)narrow+=char(ch<0x80?ch:'?');
+        auto step=jobCaption.tick(narrow,busy,now);
+        if(!jobHud)return;
+        if(step.hide)jobHud->hide();   // the game drops its queue of telops at once (help.h), before ours is shown again
+        if(step.show){mod::help::Place place;place.y=760;if(!jobHud->show(u"Job",text,place))jobCaption.tick(std::string(),false,now);}
     }
+    mod::jobrunner::Caption jobCaption;uint64_t fakeJobShows=0,fakeJobHides=0;
     // --- Strandbox, the job editor (jobeditor.h, docs/jobs-design.md "The editor in the game"): config `strandbox` (off; on
     // in test mode; needs jobs). One draft, edited by `puppet.job` "edit VERB ARGS" lines: the telop's rows post them to
     // the command path, a test driver writes them. Shown on the common telop (F7 -> Strandbox, F7 again hides it, or
@@ -3341,8 +3342,8 @@ struct Runtime final:ds::Transport {
     // folder's jobs\draft-NAME.dsjob.json; copy puts the DSJ1 string on the clipboard, in jobs\ and in the mod log; the
     // dry run loads the draft into the runner alone and comes back to the editor when it ends; publish needs the job
     // token. mod_status has `strandbox`.
-    std::unique_ptr<mod::jobeditor::Editor> editor;bool editorDry=false,editorUp=false,editorKeysTaken=false;uint64_t editorDryEnd=0,editorDrawnAt=0;
-    std::u16string editorShownText;mod::marker::KeyEdge editorEdge;mod::chat::Keyboard editorKeys;uint16_t editorPad=0;std::string clipboardText;
+    std::unique_ptr<mod::jobeditor::Editor> editor;bool editorDry=false,editorUp=false,editorKeysTaken=false;uint64_t editorDryEnd=0,editorGoAt=0;
+    mod::jobrunner::Caption editorCaption;mod::marker::KeyEdge editorEdge;mod::chat::Keyboard editorKeys;uint16_t editorPad=0;std::string clipboardText;
     mod::jobeditor::Here editorHere() const {
         mod::jobeditor::Here h;h.known=cache.available&&!cache.gated;h.at={cache.local.position[0],cache.local.position[1],cache.local.position[2]};return h;}   // presence axes
     void strandboxStart(){
@@ -3474,6 +3475,9 @@ struct Runtime final:ds::Transport {
         if(editor->shown()&&(!inWorldNow()||(chatBox&&chatBox->typing())||spectating()))editor->hide();   // a game event or another caption: hidden
         if(editor->recording())editor->sample(here,now);
         // The dry run: back to the editor a few seconds after it ends.
+        // The dry run at its start: its countdown here (alone and offline), as `puppet.job go` would ask.
+        if(editorDry&&now>=editorGoAt+1000)if(const auto* r=jobGlue->runner();r&&r->state()==mod::jobs::State::Ready){
+            editorGoAt=now;auto no=jobGlue->go(now,false);note(no.empty()?"STRANDBOX dry run: the countdown\n":("STRANDBOX dry run not started: "+no+"\n").c_str());}
         if(editorDry){const auto* r=jobGlue->runner();const auto st=r?r->state():mod::jobs::State::Idle;
             if(!r||st==mod::jobs::State::Finished||st==mod::jobs::State::Failed||st==mod::jobs::State::Abandoned){
                 if(!editorDryEnd)editorDryEnd=now;
@@ -3497,14 +3501,15 @@ struct Runtime final:ds::Transport {
              strandboxKey(k==N::Up?K::Up:k==N::Down?K::Down:k==N::Left?K::Left:k==N::Right?K::Right:k==N::Enter?K::Enter:k==N::Back?K::Back:k==N::PageUp?K::PageUp:K::PageDown,now);}
          editorPad=pad;}
         if(!editor->shown()&&editorKeysTaken){editorKeysTaken=false;if(!(chatBox&&chatBox->typing()))editorKeys.give();}
-        // The telop: drawn when it changed, at most four times a second.
-        if(editor->shown()&&jobHudReady()){
-            auto text=mod::debugmenu::wide(editor->body(here));
-            if((text!=editorShownText||!editorUp)&&now>=editorDrawnAt+250){
-                if(editorUp)jobHud->hide();
-                mod::help::Place place;place.x=140;place.y=120;
-                if(jobHud->show(mod::debugmenu::wide(editor->title()),text,place)){editorUp=true;editorShownText=text;editorDrawnAt=now;}}}
-        else if(editorUp){if(jobHud)jobHud->hide();editorUp=false;editorShownText.clear();}
+        // The telop, paced as the job's caption (jobrunner.h Caption): hidden before each show, at most one show a second
+        // and only on a change (live jb7: shows without hides piled up in the game's telop queue and crashed it).
+        {std::string text;if(editor->shown())text=editor->title()+"\n"+editor->body(here);
+         const auto st=editorCaption.tick(text,false,now);
+         if((st.hide||st.show)&&jobHudReady()){
+             if(st.hide)jobHud->hide();
+             if(st.show){mod::help::Place place;place.x=140;place.y=120;const auto cut=text.find('\n');
+                 if(!jobHud->show(mod::debugmenu::wide(text.substr(0,cut)),mod::debugmenu::wide(text.substr(cut+1)),place))editorCaption.tick(std::string(),false,now);}}
+         editorUp=editorCaption.up();}
         // Its places on the HUD (tickJobs filled the job's own this tick), not during a dry run.
         if(editor->active()&&!editorDry)for(auto& m:editor->marks(here)){
             if(jobMarksNow.size()>=mod::hudmarkers::MaxMarks)break;
@@ -8765,6 +8770,7 @@ unsigned mod_status(char* out,unsigned cap) {
          <<",\"together\":"<<(r.routeRun&&r.routeRun->together()?"true":"false")<<",\"held\":"<<(r.routeRun&&r.routeRun->held()?"true":"false")
          <<",\"together_from\":\""<<Runtime::routeJson(r.routeTogetherFrom)<<"\"}";
         o<<",\"job\":"<<(r.jobGlue?r.jobGlue->statusJson():std::string("{\"on\":false,\"state\":\"off\"}"));
+        o<<",\"job_caption\":{\"up\":"<<(r.jobCaption.up()?"true":"false")<<",\"shows\":"<<r.fakeJobShows<<",\"hides\":"<<r.fakeJobHides<<"}";
         o<<",\"strandbox\":"<<r.strandboxStatus();
         o<<",\"test_mode\":{\"on\":"<<(r.config.testMode.on?"true":"false")<<",\"sets\":"<<r.testSets<<",\"crates\":"<<r.testCrates<<",\"refused\":"<<r.testRefused
          <<",\"on_ground\":"<<r.testDropper.onGround()<<",\"blood_writes\":"<<r.testBloodWrites<<",\"stamina_writes\":"<<r.testStaminaWrites<<",\"battery_writes\":"<<r.testBatteryWrites<<",\"gauges\":\""<<r.testGaugeWhy<<"\""
