@@ -168,7 +168,8 @@ CliffApi nativeCliff(discovery::Sampler&);   // throws when a pin differs
 // 0, as for Higgs and Cliff). The fixed gun's initializer 0x32b5e10 reads the setup's locator (+0x48) untested: its
 // transform (locator+0x20, through the actor's vt[+0x10] 0x22f8aa0) and, by the locator's vt[+0x108], its unit's body
 // data; the shell launcher's update 0x2dfec00 reads actor+0x18 (the locator) untested (+0xc0, VolleyInterval); the
-// airplane's 0x2dfeab0 tests it. So each is inserted with a locator of its class from the file (a gun's must name the
+// airplane's 0x2dfeab0 takes it only when it is an airplane locator, else null, and then reads its +0xbc / +0xc0
+// untested once the plane's state (+0x2f0) is 1 or 2 (0x2dfeb29, 0x2dfeb60, 0x2dfeba9). So each is inserted with a locator of its class from the file (a gun's must name the
 // unit resource at +0xb8; an airplane's is optional), then put at the point: actor+0x28 the place (3 doubles) and +0x40
 // the rotation (9 floats), what 0x22f8aa0 writes. Actor vtables: gun 0x3ea6058 (init 0x32b5e10), launcher 0x3e032e0,
 // airplane 0x3e036f0 (both init 0x2713fc0 -> 0x2dc9210). Unit vtables: gun 0x3ea61b0, launcher 0x3e03420, airplane
