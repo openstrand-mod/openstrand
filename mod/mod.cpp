@@ -436,15 +436,21 @@ struct Runtime final:ds::Transport {
     // complete load is handed to higgsMade / warriorMade as a "streamed" keep, which higgsat / warriorat use.
     std::array<mod::humanload::State,mod::humanload::Kinds> humanLoads;mod::humanload::CliffState cliffMade;mod::humanload::ActorState actorMade;
     static size_t humanIndex(mod::humanload::Kind k){return size_t(k);}
+    // Several units at once (humanload.h ownedOn, sharedBy): a kind is held only by its own unit's owned actors, and an
+    // owner's unit by the loads that share it.
     std::string humanBusy(mod::humanload::Kind k){
         namespace hl=mod::humanload;const auto f=hl::family(k);
+        if(auto shared=hl::sharedBy(humanLoads,k);!shared.empty())return shared;
+        const uint64_t resource=humanLoads[humanIndex(k)].resource;
         if(f>=hl::Family::Gun){size_t n=0;for(const auto& o:actorMade.owned)n+=o.kind==k;return n?std::to_string(n)+" owned "+hl::name(k)+"(s): humanrelease first":std::string();}
-        if(f==hl::Family::Cliff)return cliffMade.owned.empty()?std::string():std::to_string(cliffMade.owned.size())+" owned Cliff: cliffrelease first";
+        if(f==hl::Family::Cliff){
+            const size_t n=hl::ownedOn(cliffMade.owned,resource,[this](const hl::CliffOwned& o){uint64_t r=0;if(o.unit)sampler->read(o.unit+mod::spawners::UnitResource,&r,8);return r;});
+            return n?std::to_string(n)+" owned Cliff: cliffrelease first":std::string();}
         if(f==hl::Family::Higgs){
             if(!higgsMade.owned.empty())return std::to_string(higgsMade.owned.size())+" owned Higgs: higgsrelease first";
             if(higgsMade.kept&&!higgsMade.kept->refs.streamed)return "a higgskeep is held: higgsdrop first";
             return {};}
-        if(!warriorMade.owned.empty())return std::to_string(warriorMade.owned.size())+" owned soldier(s): warriorrelease first";
+        if(const size_t n=hl::ownedOn(warriorMade.owned,resource,[](const mod::spawners::WarriorOwned& o){return o.resource;}))return std::to_string(n)+" owned soldier(s): warriorrelease first";
         if(warriorMade.kept&&!warriorMade.kept->streamed)return "a warriorkeep is held: warriordrop first";
         return {};}
     // The streamed keeps go with their load: after a world change or a humanunload nothing may use them.
@@ -489,6 +495,7 @@ struct Runtime final:ds::Transport {
             return;}
         hl::Gate g;g.thread=gameContext;g.loaded=cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)));
         g.busy=[this](hl::Kind k){return humanBusy(k);};
+        if(c.kind)g.shares=[this,k=*c.kind](uint64_t resource){return mod::humanload::sharable(humanLoads,k,resource);};
         hl::Api api;
         if(gameContext)try{api=hl::native(*sampler);}catch(const std::exception& e){note((std::string("HUMANLOAD unavailable: ")+e.what()+"\n").c_str());return;}
         std::vector<hl::Kind> kinds;
