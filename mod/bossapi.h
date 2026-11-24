@@ -20,8 +20,9 @@
 //   - a world change (another porter entity or catcher manager: a load, a Game Over) forgets every boss (their ids name
 //     other actors there) and gives the loads back once the world is settled again.
 // All bosses of one kind share the arena's one territory: the first fight moves it to its point and the others must lie
-// within its radius of that point (spawners.h, the research's rule 7). A whale cannot hold (place() refuses it): its
-// AI follows the porter at 200 m (game_offsets.md "Where a whale goes"). The octopus and the quad (arenakinds.h: their
+// within its radius of that point (spawners.h, the research's rule 7). A whale's AI follows the porter at 200 m
+// (game_offsets.md "Where a whale goes"); a held whale is anchored by its own OverridePosition (whaleAnchor below,
+// fake tests only: not run in a game yet). The octopus and the quad (arenakinds.h: their
 // arena files read live 2026-11-24, territory radius 260 and 140) take the same steps through `arenaload KIND template`;
 // hold and toward are the titan path's (spawners.h path=MODE), so they roam in their territory only (place() refuses
 // the others). Not run live yet for them.
@@ -30,6 +31,7 @@
 // `bosses STAMP`. The spawn registry (spawnreg.h) is the front door for the Strandbox, the jobs and `spawn`.
 #include "discovery.h"
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -61,6 +63,9 @@ struct Exec {
     std::function<bool(uint32_t key)> fighting;                            // the keyed fight is still active
     std::function<Result(uint32_t key,std::string& why)> end;              // catcherat_end 107 ID, then catcherfar_drop 0 K
     std::function<std::string(uint32_t key)> whaleFix;                     // the controller check and fix: a log line
+    // A held whale's anchor (whaleAnchor below): on puts the game's own OverridePosition at the point, off clears it.
+    std::function<Result(uint32_t key,const Vec3& at,bool on,std::string& why)> anchor;
+    std::function<int(uint32_t key)> anchored;                             // W+0x158: 1 on, 0 off, -1 unreadable
     std::function<void(const std::string&)> log;
 };
 // The world as seen this tick: loaded (no load, no Game Over), porter entity, catcher manager.
@@ -71,7 +76,7 @@ struct Look {bool loaded=false;uint64_t porter=0,manager=0;bool gameOver=false,l
 enum class State:uint8_t {Queued,Spawning,Fighting,Releasing,Gone,Refused};
 const char* name(State);
 struct Boss {uint32_t key=0;Kind kind=Kind::Titan;Behaviour behaviour=Behaviour::Roam;Vec3 at{};State state=State::Queued;
-    std::string why;uint64_t since=0,entity=0,releasing=0;bool fixed=false,ended=false;};   // ended: the game ended its fight (its territory still dropped)
+    std::string why;uint64_t since=0,entity=0,releasing=0,anchorAt=0;bool fixed=false,ended=false,anchored=false;unsigned rearms=0;};   // ended: the game ended its fight (its territory still dropped)
 struct Placement {Kind kind=Kind::Titan;Vec3 at{};Behaviour behaviour=Behaviour::Roam;uint32_t count=1;double spread=-1;};   // spread < 0: the kind's default
 // The points of a group: the point itself for one, else a ring of `spread` metres around it.
 std::vector<Vec3> points(const Placement&);
@@ -107,6 +112,30 @@ struct WhaleController {uint64_t component=0,parameter=0,own=0;bool pending=fals
 WhaleController whaleController(const discovery::Sampler&,uint64_t entity,uint64_t ownParameter);
 // The check and the write (poke: an 8-byte write): "ok", "fixed", or why nothing was written.
 std::string whaleFix(const discovery::Sampler&,uint64_t entity,uint64_t ownParameter,const std::function<void(uint64_t at,uint64_t value)>& poke);
+
+// ---- A held whale: the whale's own OverridePosition (game_offsets.md "A whale held at a point") ----
+// DSCatcherWhaleComponent (type 0x4c00de0) on the whale's entity. Its MsgDsNotify handler 0x2a31050 (message table
+// entry 0x4c010e0, type MsgDsNotify 0x4c60f70) takes hash 0x7e130a54 (0x2a33c75): payload byte +0x18 set copies the
+// 0x3c-byte transform at *(message+0x20) into W+0xa0 (0x1a750a0), sets W+0x158 and raises its Z to at least
+// *(*(image+0x7bf9a30)+0x6aa0); cleared, it clears W+0x158 (0x2a33cdb); either way the message's +0x8 becomes 1
+// (0x2a33ff0). Each MsgPostSkinnedModelUpdate (0x2a50f10) with W+0x158 set starts from the saved position (with the
+// entity's own basis E+0xe0) and puts the entity there (0x22dff80, 0x2a510d0) before the animation's step goes to the
+// mover. MsgSetGameActorId clears W+0x158 (0x2a54761): the Director re-arms it.
+constexpr uint64_t WhaleType=0x4c00de0,WhaleOverride=0xa0,WhaleOverrideOn=0x158,EntityPosition=0xc8,EntityBasis=0xe0,NotifyVtable=0x3d603f0,NotifyType=0x264f560,
+    SendNotify=0x235c990,OverrideHandler=0x2a33c75;
+constexpr uint32_t OverridePosition=0x7e130a54;
+struct NotifyMessage {uint64_t vtable=0,consumed=0;uint32_t hash=0,pad=0;uint64_t payload=0,transform=0;};
+static_assert(sizeof(NotifyMessage)==0x28);
+struct Transform {double position[3];float basis[9];};
+static_assert(offsetof(Transform,basis)==0x18&&sizeof(Transform)>=0x3c);   // the game copies 0x3c bytes
+uint64_t whaleComponent(const discovery::Sampler&,uint64_t entity,std::string& why);
+// Empty when the pinned handler, sender and message vtable read as build 13300582.
+std::string anchorPins(const discovery::Sampler&);
+// send(entity, message): 0x235c990(entity, message, 0). Builds the message and the transform (the entity's own basis,
+// the point as position), sends it, and checks it was taken (+0x8) and that W+0x158 reads `on` (and W+0xa0's x, y the
+// point's). "" when done, else why.
+std::string whaleAnchor(const discovery::Sampler&,uint64_t entity,const Vec3& at,bool on,const std::function<void(uint64_t,NotifyMessage*)>& send);
+int whaleAnchored(const discovery::Sampler&,uint64_t entity);
 
 // ---- The lab lines ----
 enum class Verb:uint8_t {Place,Release,Census};
