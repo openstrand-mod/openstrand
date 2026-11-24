@@ -27,6 +27,7 @@ tools. For contributors. The repository contains no game files. What the mod doe
 | `muleat.*` | Direct MULE and Demens resource streaming, private pools and owned locators (`muleat`, `mulecensus`, release/drop); typed API for jobs |
 | `spawners.*`, `bossstate.*` | Open-world spawners: catcher fights at a point or anywhere, MULE reinforcements, replay-independent boss diagnostics (lab commands and job traps) |
 | `godmode.*` | Lab invulnerability for showcase screenshots: the game's own no-damage flags and god mode held on the porter, catches ended (`godmode on/off`, `lab_godmode`) |
+| `btareas.*` | Lab commands for ordinary BTs in the open world: BT subsystem inventory (`btinv`), timed rain / guarded area activation (`btarea`, `btarea_drop`), and single-BT probe (`btat`, `btrelease`) |
 | `arenaplan.*`, `arenaload.*`, `bosstrap.*` | A boss arena loaded where the player is (lab commands), and the driver that runs a job's titan or whale trap through it |
 | `identity.h`, `build_id.py` | The source identity (generated: run `python3 mod/build_id.py --write` after deliberate source changes) |
 | `mod_probe.cpp`, `partner*.cpp`, `swarm.cpp` | The standalone probe and the stand-in programs `coop-partner` and `coop-swarm` |

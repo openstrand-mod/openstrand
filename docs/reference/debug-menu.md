@@ -116,7 +116,8 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
     `humanscene higgs|soldier|cliff|0xADDR`, `humanload higgs|soldier|cliff [pool N] [LOCATION UUID32]...`, `humanloaded`, `humanunload`,
     `cliffat X Y Z`, `cliffrelease`,
     `bossplace titan|whale N X Y Z [hold|roam|toward] [spread M]`, `bosses`, `bossrelease KEY|all`;
-    `godmode on/off/state` ([below](#porter-invulnerability-godmode))
+    `godmode on/off/state` ([below](#porter-invulnerability-godmode)),
+    `btinv`, `btarea`, `btarea_state`, `btarea_drop`, `btat`, `btrelease` ([below](#ordinary-bts-btareas))
   - In menu: Cargo, Vehicles, Enemies, Bosses, Structures, World, Diagnostics; excludes `give`, `delete`, `part`,
     `storybosshit`, `stream`, `gear`, `cartdel`, `loadsave`, `loadmake`, `tocart`, `perfshadow`, `perfminlod`,
     `perfpbd`, `voidout 1000+N` (research or two-step tests).
@@ -552,6 +553,25 @@ Covered (static evidence, not yet seen live): blood loss and hit reactions from 
 explosions, BT and boss hits, Higgs), falls, blood reaching zero, a catcher's catch and the Annihilation it asks.
 Not covered: Game Over or Annihilation asked by a mission without a catch (whether the whale's tar is one is not
 known), scripted deaths.
+
+### Ordinary BTs (btareas)
+
+**In development — 2026-11-24** (game-free tests only; no live run yet). Lab commands of `puppet.cargo`
+(`mod/btareas.h`; evidence and open binary checks in
+[game_offsets.md](../../mod/game_offsets.md#ordinary-bts-in-the-open-world)). Refused without `puppet_probe` and
+command files, off the game thread or outside a settled world (`BTAREA refused: ...`).
+
+| Command | What it does |
+|---|---|
+| `btinv` | Read-only inventory of the gazer (`0x7bebec0`), hunter (`0x7becbd0`) and jellyfish (`0x7becbc0`) managers, registered/active BT areas, BT actor units (`vt[+0x28]`, `actor->vt[+0xb8]`), and streaming-map Location holders |
+| `btarea X Y Z RADIUS [density] [move] [force]` | Places a timed non-saved rain influence (`0x2e14f60`, renewed every 15 s) at `(X, Y, Z)` with `RADIUS` (10..500 m); refused inside a catcher cleared sphere or while another `btarea` is active. Outside registered BT areas, `move` opts into relocating the nearest inactive registered area; `density` (0..16) asks `btat gazer` for a ring of gazers |
+| `btarea_state` | Read-only state of the active `btarea`, owned actors, `G+0x238` and active BT areas |
+| `btarea_drop` | Releases actors created by `btarea`, restores any moved area after re-verifying identity and written fields, and expires the mod's rain influence |
+| `btat gazer\|jellyfish\|hands X Y Z [force]` | Single BT via pinned `0x2dcff20` (`hands` always refused pending binary extraction; `gazer`/`jellyfish` refused without `force` until `actor->vt[+0xb8]` null-locator safety is verified in `ds.exe`) |
+| `btrelease` | Releases every actor in the `btareas` owned ledger via pinned `0x22fbd10` and verifies lookup and live-byte cleanup |
+
+A world change (load, Game Over, or another porter/manager) forgets active area state and owned actor ids immediately
+without writing to old objects or releasing old ids in the new world.
 
 ## Not yet implemented
 
