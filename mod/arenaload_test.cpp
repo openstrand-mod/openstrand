@@ -291,13 +291,21 @@ int main(){try{
     static constexpr uint64_t AM=0x600000,UL=0x601000,UNIT=0x602000;
     auto pooled=[](World& w){w.put(World::B+ActorManagerSlot,AM);w.put(AM+Units,int32_t(0));w.put(AM+UnitArray,UL);w.put(UL,UNIT);w.put(UNIT+UnitResource,uint64_t(0));w.put(UNIT+UnitPool,uint32_t(2));
         auto s=w.sampler();CHECK(load(s,w.command("arenaload titan template pool 2"),{true,true,true},w.api(),w.state,[&w](const std::string& r){w.logged+=r;}));
-        w.arrive();w.put(World::T+8,Uuid{{5}});w.put(World::RES+ResourcePool,uint32_t(1));w.put(World::RES+ResourceType,uint8_t(3));w.calls.clear();};
+        w.arrive();w.put(World::T+8,Uuid{{5}});w.put(World::RES+ResourcePool,uint32_t(1));w.put(World::RES+ResourceEntities,uint32_t(1));w.put(World::RES+ResourceType,uint8_t(3));w.calls.clear();};
+    // The entity slots too (R+0x24, MaxEntityCount): the unit's init sizes unit+0x250 from it and only an actor holding a
+    // slot gets an entity (live mb4: pool 2 with one slot, the second titan never realized).
     {World w=World::open();pooled(w);
-     CHECK(w.poll()==Progress::Waiting);CHECK(w.order()=="wpkL"&&w.get<uint32_t>(World::RES+ResourcePool)==2&&w.state.poolSet&&w.state.poolOriginal==1&&w.has("pool (R+0x20) 1 -> 2 (read back)"));
+     CHECK(w.poll()==Progress::Waiting);CHECK(w.order()=="wwpkL"&&w.get<uint32_t>(World::RES+ResourcePool)==2&&w.state.poolSet&&w.state.poolOriginal==1&&w.has("pool (R+0x20) 1 -> 2 (read back)"));
+     CHECK(w.get<uint32_t>(World::RES+ResourceEntities)==2&&w.state.entitiesSet&&w.state.entitiesOriginal==1&&w.has("entity slots (R+0x24 MaxEntityCount) 1 -> 2 (read back)"));
      w.bodyIn();CHECK(w.poll()==Progress::Complete);w.calls.clear();
      Gate g{true,true,true};g.first=[](uint64_t){return std::string("C+0xc0 names its parameter");};const auto before=w.memory;
      CHECK(!w.giveBack(g));CHECK(w.calls.empty()&&w.state.active&&w.memory==before&&w.has("C+0xc0 names its parameter"));   // the first fight's data stays
-     CHECK(w.giveBack());CHECK(w.order()=="Uwkru"&&w.get<uint32_t>(World::RES+ResourcePool)==1&&w.has("(restored)"));}
+     CHECK(w.giveBack());CHECK(w.order()=="Uwwkru"&&w.get<uint32_t>(World::RES+ResourcePool)==1&&w.get<uint32_t>(World::RES+ResourceEntities)==1&&w.has("(restored)"));}
+    {World w=World::open();pooled(w);w.put(World::RES+ResourceEntities,uint32_t(2));                                          // enough slots already: left alone
+     CHECK(w.poll()==Progress::Waiting);CHECK(w.order()=="wpkL"&&!w.state.entitiesSet&&w.has("already enough"));
+     w.bodyIn();CHECK(w.poll()==Progress::Complete);w.calls.clear();CHECK(w.giveBack());CHECK(w.order()=="Uwkru"&&w.get<uint32_t>(World::RES+ResourceEntities)==2);}
+    {World w=World::open();pooled(w);w.put(World::RES+ResourceEntities,uint32_t(40));                                         // implausible: nothing stays written
+     CHECK(w.poll()==Progress::Refused);CHECK(w.order()=="ww"&&w.get<uint32_t>(World::RES+ResourcePool)==1&&!w.state.poolSet&&!w.state.listed);}
     {World w=World::open();pooled(w);w.put(AM+Units,int32_t(1));w.put(UNIT+UnitResource,World::RES);const auto before=w.get<uint32_t>(World::RES+ResourcePool);   // a unit names R already
      CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty()&&w.get<uint32_t>(World::RES+ResourcePool)==before&&!w.state.poolSet&&w.has("already names the resource"));}
     {World w=World::open();pooled(w);w.poolTakes=false;                                                                          // the write does not read back

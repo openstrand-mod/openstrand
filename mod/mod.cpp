@@ -443,11 +443,17 @@ struct Runtime final:ds::Transport {
         for(const auto& [key,k]:spawnMade.fights)o<<"MULTIBOSS mod fight key "<<key<<" id "<<hex(k.fight.id&mod::spawners::NoActor)<<" territory "<<hex(k.fight.territory)<<"\n";
         if(farState.borrowed.active)o<<"MULTIBOSS mod borrowed (unkeyed) territory "<<hex(farState.borrowed.territory)<<" fight "<<hex(farState.borrowed.id)<<"\n";
         for(const auto& [key,f]:farState.keyed)o<<"MULTIBOSS mod borrowed key "<<key<<" territory "<<hex(f.territory)<<" fight "<<hex(f.id)<<(f.shared?" shared":"")<<(f.standIn?" stand-in":"")<<"\n";
+        auto pathLine=[&](const std::string& who,const mod::spawners::Far& f){if(!f.path.path)return;std::ostringstream b;b.setf(std::ios::fixed);b.precision(1);
+            b<<f.path.by[0]<<","<<f.path.by[1]<<","<<f.path.by[2];
+            o<<"MULTIBOSS mod titan path "<<hex(f.path.path)<<" ("<<f.path.nodes.size()<<" nodes) moved by "<<b.str()<<" with "<<who<<"'s territory\n";};
+        if(farState.borrowed.active)pathLine("the unkeyed far fight",farState.borrowed);
+        for(const auto& [key,f]:farState.keyed)pathLine("key "+std::to_string(key),f);
         for(const auto& k:farState.kept)o<<"MULTIBOSS mod kept "<<mod::spawners::typeName(k.type)<<" territory "<<hex(k.territory)<<" parameter "<<hex(mb::parameterOf(*sampler,k.territory))
             <<(census.firstParameter&&mb::parameterOf(*sampler,k.territory)==census.firstParameter?" (C+0xc0: the first fight's)":"")<<"\n";
         for(size_t i=0;i<arenaLoads.size();++i)if(arenaLoads[i].active)
             o<<"MULTIBOSS mod arena "<<(i?"whale":"titan")<<" territory "<<hex(arenaLoads[i].territory)<<" listed "<<arenaLoads[i].listed
-             <<(arenaLoads[i].poolSet?" pool "+std::to_string(arenaLoads[i].pool)+" (R+0x20 was "+std::to_string(arenaLoads[i].poolOriginal)+")":std::string())<<"\n";
+             <<(arenaLoads[i].poolSet?" pool "+std::to_string(arenaLoads[i].pool)+" (R+0x20 was "+std::to_string(arenaLoads[i].poolOriginal)+")":std::string())
+             <<(arenaLoads[i].entitiesSet?" entity slots "+std::to_string(arenaLoads[i].pool)+" (R+0x24 was "+std::to_string(arenaLoads[i].entitiesOriginal)+")":std::string())<<"\n";
         std::vector<uint64_t> held;for(auto& t:mod::spawners::readTerritories(*sampler,sampler->base,mod::spawners::readUnits(*sampler,sampler->base)))held.push_back(t.address);
         for(auto& k:farState.kept)held.push_back(k.territory);
         const auto no=mb::refusal(census,{},held);

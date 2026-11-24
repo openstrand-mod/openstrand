@@ -619,6 +619,8 @@ struct Many {
 // T1's catcher unit U1 with a pool of `pool` actors, and T1's parameter resource (R1+0x60) so C+0xc0 names it.
 void manyWorld(World& w,uint32_t pool){
     w.put<uint32_t>(U1+UnitPool,pool);for(uint32_t i=0;i<pool;++i)w.put<uint64_t>(Pool1+8*i,KeyedActors+0x100*uint64_t(i));
+    // As many entity slots (unit+0x250, from R+0x24) as actors, all free: each actor gets an entity (multiboss.h).
+    w.put<int32_t>(U1+0x250,int32_t(pool));w.put<uint64_t>(U1+0x258,KeyedActors+0x2000);for(uint32_t i=0;i<pool;++i)w.put<uint8_t>(KeyedActors+0x2000+0x38*i+0x30,0);
     w.put<uint64_t>(R1+ResourceParam,KeyedParam);w.put<float>(KeyedParam+ParamRange,300.f);
 }
 void removeRecords(World& w){w.put<int32_t>(C+RecordCount,0);w.put<uint64_t>(C+0xc0,0);}
@@ -1265,6 +1267,33 @@ int main(){
             logged.clear();arenaRestore(s,Image,x.st,api,log());
             CHECK(!x.f.lists&&x.st.restored.empty()&&!listings(s,Image,T1)&&!w.get<uint64_t>(T1+TerritoryScene)&&logged.find("its own territory")!=std::string::npos);
             w.put<int32_t>(C+TerritoryCount,2);arenaRestore(s,Image,x.st,api,log());CHECK(x.f.lists==1&&x.st.restored.size()==1);}
+        {   // The titan path follows the territory (live dtitan, mb4, alo1/2: a far titan walked to the template's path
+            // around 0,0): every node moved with the territory when the path lies around its own centre, back at the drop;
+            // a whale's fight moves none. A path 2 km away is not this arena's; a refusal after the move puts it back; a
+            // path that is no longer the one moved (a load) is left alone at the drop.
+            for(int pathCase=0;pathCase<4;++pathCase){
+                Route x;route(x);auto s=x.w.sampler();auto api=x.f.api(x.w,x.o);World& w=x.w;
+                const uint64_t P=Heap+0x40000,NA=P+0x100;const Vec3 own{1000,2000,50},by{9000,18000,0};
+                std::vector<Vec3> at;for(int i=0;i<3;++i)at.push_back(pathCase==1?Vec3{own[0]+2000,own[1]+40.0*i,own[2]}:Vec3{own[0]-120+80.0*i,own[1]+30.0*i,own[2]-5});
+                w.put<uint64_t>(P,Image+TitanPathClass);w.put<int32_t>(P+TitanPathNodes,3);w.put<uint64_t>(P+TitanPathNodeArray,NA);
+                for(uint64_t i=0;i<3;++i){const uint64_t node=P+0x200+0x40*i;w.put<uint64_t>(NA+8*i,node);w.vec(node+TitanNodePlace,at[i][0],at[i][1],at[i][2]);}
+                w.put<uint64_t>(Image+TitanPathSlot,P+TitanPathWeak);
+                auto place=[&](uint64_t i){return w.vec(P+0x200+0x40*i+TitanNodePlace);};
+                auto moved=[&]{for(uint64_t i=0;i<3;++i)if(place(i)!=(Vec3{at[i][0]+by[0],at[i][1]+by[1],at[i][2]+by[2]}))return false;return true;};
+                auto where=[&]{for(uint64_t i=0;i<3;++i)if(place(i)!=at[i])return false;return true;};
+                arenaRestore(s,Image,x.st,api,log());
+                if(pathCase==2)x.c.starts=false;   // the request makes no fight: everything goes back at once
+                logged.clear();auto r=catcherFar(s,Image,cmd(far),x.c.api(w),api,x.st,log());
+                if(pathCase==2){CHECK(!r.refused.empty()&&!x.st.borrowed.active&&where());continue;}
+                CHECK(r.refused.empty()&&x.st.borrowed.active);
+                if(type!=3||pathCase==1){CHECK(where()&&!x.st.borrowed.path.path);
+                    if(type==3){CHECK(logged.find("not this arena's path")!=std::string::npos);}
+                    continue;}
+                CHECK(moved()&&x.st.borrowed.path.path==P&&logged.find("3 of 3 read back")!=std::string::npos);
+                if(pathCase==3)w.put<uint64_t>(Image+TitanPathSlot,0);   // a load freed it: the weak slot is 0
+                w.put<uint8_t>(Records+RecordInactive,1);logged.clear();CHECK(catcherFarDrop(s,Image,cmd("catcherfar_drop 0"),api,x.st,log()));
+                if(pathCase==3)CHECK(moved()&&logged.find("left alone")!=std::string::npos);
+                else CHECK(where()&&logged.find("put back: 3 of 3")!=std::string::npos);}}
         {   // catcherat on a loaded boss territory: the same two guards.
             World w;w.put<uint8_t>(R1+ResourceCatcherType,type);auto s=w.sampler();const std::string at="catcherat 1010 2000 50 "+std::to_string(type);
             Calls none;none.id=7u<<13;none.spawn=Actors;auto r=catcherAt(s,Image,cmd(at),none.api(w),log());

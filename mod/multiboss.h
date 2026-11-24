@@ -17,7 +17,18 @@
 //   P(T) = T+0x88, else R+0x60. R+0x20 the unit's pool size (MaxInstanceCount), R+0x58 the catcher type.
 // Actor manager M = *(image+0x7bbb8c0): units +0x440/+0x448; a unit: +0x30 first id, +0x40 pool, +0x48 actors,
 // +0x80 resource; an actor is live while its byte +0x20 is set. Catcher unit vtable 0x3daf530.
+// A catcher unit's entity slots: +0x250 count, +0x258 array (0x38 each: +0x0 actor id, +0x28 actor, +0x30 state 0 free,
+// 1 entity asked, 2 made, 3 to hand over, 4 in use, 5 to give back), +0x260/+0x268 the free slot indices. Its init
+// (vt[+0x48] 0x2a00260, called by 0x22facd0 when the unit is made) sizes them from R+0x24 (MaxEntityCount); its update
+// (vt[+0x90] 0x2a85f30) gives a free slot to the nearest live actor without an entity (one at a time) and, with every
+// slot in use, takes the slot of the farthest realized actor for a nearer one. An actor without a slot has no entity:
+// its fight record's entity stays 0 and it never acts (live mb4: two titans, R+0x24 1).
+// The titan path: *(image+0x7befe48) holds path+0x90 of the DSCatcherTitanPath (vtable 0x3db4d88) that last ran its
+// MsgInit (0x2ae6ee0 -> 0x2aba090); Route nodes +0x70 count, +0x78 array, each node's world place at +0x20 (3 doubles,
+// read as they are by 0x2aabc90 and 0x2aacb70). The titan's AI facts has_path, player_position_on_path and
+// to_player_on_path_distance (MsgUpdateAIFact 0x2a67990) come from it.
 #include "discovery.h"
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -30,17 +41,23 @@ constexpr uint64_t RecordSize=0x110,RecordEntity=0x0,RecordId=0x20,RecordType=0x
     RecordPercent=0xf4,RecordSlot=0x104;
 constexpr uint64_t TerritoryResource=0x70,TerritoryParameter=0x88,ResourcePool=0x20,ResourceType=0x58,ResourceParameter=0x60;
 constexpr uint64_t Units=0x440,UnitArray=0x448,UnitFirst=0x30,UnitPool=0x40,UnitActors=0x48,UnitResource=0x80,ActorLive=0x20;
+constexpr uint64_t ResourceEntities=0x24,UnitSlots=0x250,UnitSlotArray=0x258,SlotSize=0x38,SlotState=0x30;
+constexpr uint64_t TitanPathSlot=0x7befe48,TitanPathWeak=0x90,TitanPathClass=0x3db4d88,TitanPathNodes=0x70,TitanPathNodeArray=0x78,NodePlace=0x20;
+constexpr uint32_t MaxPathNodes=256;
 constexpr uint32_t EffectSlots=4,MaxRecords=64,MaxUnits=256,MaxPool=64,MaxTerritories=512,NoActor=0x1fffff;
 enum Type:uint8_t {Octopus=0,Quad=1,Whale=2,Titan=3,Ghost=4,AnyType=8};
 const char* typeName(unsigned);
 struct Fight { uint64_t record=0,entity=0,territory=0,parameter=0; uint32_t id=NoActor; unsigned type=255; bool active=false;
     int32_t slot=-1; std::optional<float> percent; };
-struct Unit { uint64_t unit=0,resource=0; unsigned type=255; uint32_t pool=0,live=0,resourcePool=0; };
+struct Unit { uint64_t unit=0,resource=0; unsigned type=255; uint32_t pool=0,live=0,resourcePool=0;
+    int32_t slots=-1;uint32_t slotsUsed=0,resourceEntities=0; };   // entity slots (unit+0x250; -1 unreadable), those not free, R+0x24
+// The titan path the AI reads now (path 0: none registered), its node count and first and last node places.
+struct TitanPath { uint64_t path=0; uint32_t nodes=0; std::array<double,3> first{},last{}; bool known=false; };
 struct Census {
     bool known=false;                 // the manager and every record were readable
     uint64_t manager=0; uint32_t started=0,newest=NoActor,running=0; uint64_t firstParameter=0;
     int32_t firstOwner=-1;            // the active fight whose territory names C+0xc0; -1: none does (stale or 0)
-    uint32_t freeSlots=0; std::vector<Fight> fights; std::vector<Unit> units; uint32_t territories=0;
+    uint32_t freeSlots=0; std::vector<Fight> fights; std::vector<Unit> units; uint32_t territories=0; TitanPath titanPath;
     size_t active() const;
 };
 Census read(const discovery::Sampler&);

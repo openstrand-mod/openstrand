@@ -11564,3 +11564,75 @@ made once the world is back (its actor id names another actor there), and then g
 check that the engine's entry the mod linked still names the arena's Location and UUID; when it does not (a load
 dropped it), the receipt is cleared and nothing is called, and the mod's handle is left as it is (a new `arenaload` is
 refused until the game restarts). Not run live yet.
+
+### Two bosses of one type: the catcher unit's entity slots (2026-11-24, static + one live run)
+
+**Evidence:** static (build 13300582), and the live two-titan run that showed the problem.
+
+Live: `arenaload titan template pool 2` made the titan unit with two actors, and two keyed `catcherfar` fights
+started on the one territory. The first titan had an entity, moved and had life; the second actor stayed at its spawn
+place with LOD 0, no entity (`realization_flags` bit 47 only) and a fight record whose entity was 0. `multiboss`
+printed `running 1` with two active records: `C+0xa0` is a 0/1 flag (`max(C+0xa0, 1)` in the request, cleared with
+the last record), not a count of running fights.
+
+Static:
+
+- `0x22facd0` (the unit creation of the listing) calls the new unit's `vt[+0x48]` at `0x22fae08`. For the catcher
+  unit (vtable `0x3daf530`) that is `0x2a00260`: it allocates the actor pool (`0x22f70c0` -> `vt[+0xb0]` `0x22f7110`,
+  `R+0x20` MaxInstanceCount), then sizes the entity slots from `R+0x24` (`GameActorUnitResource.MaxEntityCount`, read
+  at `0x2a00280`): count `unit+0x250`, array `unit+0x258` (0x38 bytes each: `+0x0` actor id, `+0x8` the entity being
+  made, `+0x10` the entity, `+0x28` the actor, `+0x30` a state byte), free slot indices `unit+0x260` / `+0x268`.
+- The catcher unit's update `vt[+0x90]` `0x2a85f30` runs each slot by its state (jump table `0x2a8652c`): 0 free; 1
+  the entity is made from the body data (`R+0x38` -> `+0x38` EntityResource, `0x2380920`), state 2; 3 the actor is
+  handed its entity (`0x22f6e90`), state 4 (in use); 5 the actor is taken back (`0x22f6ec0`), the slot freed. Then it
+  measures every live actor not excluded (bit 1 of `actor+0xe0`) against the position the actor manager reports
+  (`M->vt[+0x48]()->vt[+0x18]()`): with an actor without an entity (bit 0 of `+0xe0` clear), a free slot and no slot
+  in states 1 or 2, the nearest such actor takes a free slot; with every slot in use and the farthest realized actor
+  farther than the nearest unrealized one (and bit 2 of its `+0xe0` clear), the farthest one's slot goes to state 5.
+  `0x22f9300` then moves LODs.
+- So a unit has at most `R+0x24` entities whatever its pool. The titan's resource gives one slot: the nearer titan has
+  the entity, the other actor waits without one (its record's entity stays 0) until it is the nearer one.
+
+The mod: `arenaload BOSS template pool N` raises `R+0x24` to N as well when it is lower, before the listing makes the
+unit, reads it back, and writes the original back at `arenaunload`. `multiboss` prints each catcher unit's entity
+slots (`entity slots S used U (R+0x24 E)`), and its rules refuse one more fight of a type whose unit has no entity
+slot beyond its live actors.
+
+### A titan far from its arena walks to the arena's path (2026-11-24, static + live positions)
+
+**Evidence:** static (build 13300582); the titan's places in three live runs.
+
+Live: a titan made by `catcherfar` (direct, job trap, two titans) moved towards the world's origin. From the samples:
+1163,312.6 -> 1145.3,307.9 (direction -0.966,-0.257; towards 0,0 -0.966,-0.259) killed a porter standing 12 m off
+that line; 1078,395 -> 1029,378 (-0.945,-0.330; towards 0,0 -0.939,-0.344) went past a porter inside a building; a
+job's titan with the porter 35 m and 45 m east of it (the origin's other side) never reached him in three minutes.
+
+Static:
+
+- The arena's file (`scn_00610_titan_resource`, 33 objects) holds a `DSCatcherTitanPath` (vtable `0x3db4d88`, a
+  `Route`), beside the template territory at 0,0,0, `DSLocator`s and `DSTacticalPointGroup`s. Its message table
+  (`0x4c09fc0`) has one handler, `MsgInit` `0x2ae6ee0`, a jump to `0x2aba090`, which stores `path+0x90` (its
+  `WeakPtrRTTITarget`) into the weak slot `*(image+0x7befe48)`: the last path initialised is the titan path.
+- `DSCatcherTitanComponent`'s `MsgUpdateAIFact` (`0x2a67990`) sets the titan's AI facts: `disturbed_ai` (an
+  animation tag of `component+0x268`, or the Cutscene game-state bit), and while the slot names a path `has_path`,
+  `player_position_on_path` (`0x2aabf20(path, out, &porter+0x270)`: the nearest point of the path to the porter) and
+  `to_player_on_path_distance` (from the titan's entity place `entity+0xc8`); then `player_position`,
+  `to_player_distance` and `to_player_heading` from the porter (`0x283ec70()+0x270`).
+- The path's geometry: `Route` nodes at `+0x70` (count) / `+0x78` (array of node pointers); `0x2aabc90` and
+  `0x2aacb70` read each node's world place from `node+0x20` (3 doubles) as it is, with no transform of the route's.
+- The fight request's spawn transform (`0x2a03d8f`) and the catcher actor's init (`0x2a0e0f4`, `actor+0x80`) also
+  take the titan path.
+- `DSCatcherTitanParameter` (`DSCatcherTitanComponentResource+0x30`): `PhaseParameters`, `RangeParameters`,
+  `DefaultStartMoveDistance` `+0x40`, `DefaultEndMoveDistance` `+0x44`, `NoMovePumpTarLevel` `+0x48`, rapid move
+  `+0x4c..+0x54`.
+
+Inferred: the titan's behaviour (data, not code) moves it along its path towards the porter's nearest point on it.
+The template's path lies around the template territory's own centre, so far from the arena that point is near the
+origin whatever the porter does, and the titan walks off unless the porter happens to stand on that line.
+
+The mod: `catcherfar` of a titan moves every node of the titan path by the territory's move when all nodes lie within
+the territory's radius (+50 m) of its own centre and no other far fight moved it; `catcherfar_drop` (and a refusal
+after the move) puts each node back while the slot still names that path with the same nodes where the move put
+them. `multiboss` prints the path (`MULTIBOSS titan path ADDRESS nodes N from X,Y,Z to X,Y,Z`) and the move
+(`MULTIBOSS mod titan path ... moved by ...`). Not established: whether the tactical points and locators of the same
+file (also around 0,0,0) steer the titan too; the live check is the titan's direction with the porter on the far side.

@@ -33,14 +33,16 @@ in the real game.
   back and removes its new cleared area.
 - **Titan and whale traps (In development):** a job's boss trap can now be the titan or the whale: the boss's arena
   is loaded around the player ahead of the trap (`job_arena_preload_metres`, 500 m) and the boss fights at the trap's
-  place, with no replay and no private room. Beaten when its life runs out; sent away and the arena given back when
+  place, with no replay and no private room. The titan's path moves with it, so it comes for the player instead of
+  walking off towards the arena's own place. Beaten when its life runs out; sent away and the arena given back when
   the stage or run ends, after a Game Over (only once the world after it has settled) and on abandon. Config `job_arena_bosses` (on in test mode). In a convoy the
   fight stays in the game of the member who set it off. Strandbox offers both bosses
   ([Jobs](docs/players/jobs.md)).
 - **Several bosses at once (In development):** a job may set off a titan and a whale together (also from one
   trigger); each is beaten by its own fight, and a trap's defeat is done once every boss it set off is beaten. The
   first boss's arena stays loaded until every boss fight has ended. Lab commands for testers of the mod: `multiboss`,
-  keyed `catcherat` / `catcherfar`, `catcherat_end 2 ID` and `7 ID`, `arenaload BOSS template pool N`.
+  keyed `catcherat` / `catcherfar`, `catcherat_end 2 ID` and `7 ID`, `arenaload BOSS template pool N` (which now
+  also gives the unit N entity slots, so a second titan gets a body and fights).
 - **Story bosses together (Experimental):** the six Boss Battle bosses (two BT catchers, the whale, the titan, Higgs,
   Cliff) fought by players in the same fight with one shared life (`group_bosses`, `group_boss_higgs`,
   `group_boss_cliff`, off by default). Boss Battle replays together (`group_replays`) and a story BT boss on demand

@@ -28,9 +28,14 @@
 //   arenaload titan|whale template pool N STAMP   the same, and before arenaloaded lists the territory its unit resource's
 //                                         pool R+0x20 (MaxInstanceCount, read once when the unit is made) is set to N
 //                                         (1..MaxPool) and read back, so the unit is made with N actors: a second boss of
-//                                         one type (research/multiple-bosses.md, step 3). Only for the file's own resource,
-//                                         of the boss's type, while no unit names it; arenaunload writes the original back
-//                                         once the territory is unlisted (the unit taken away with it).
+//                                         one type (research/multiple-bosses.md, step 3). R+0x24 (MaxEntityCount) is raised
+//                                         to N as well when it is lower: the catcher unit's init (vt[+0x48] 0x2a00260,
+//                                         called by 0x22facd0 right after it makes the unit) sizes its entity slots
+//                                         (unit+0x250) from it, and its update (0x2a85f30) gives an entity only to an actor
+//                                         holding a slot (live mb4: with R+0x24 1 the second titan stayed an actor without
+//                                         an entity). Only for the file's own resource, of the boss's type, while no unit
+//                                         names it; arenaunload writes both originals back once the territory is unlisted
+//                                         (the unit taken away with it).
 //   Each boss has its own load (State per boss): a titan and a whale may be loaded at once. arenaloaded and arenaunload
 //   take the boss (`arenaloaded titan`); without it arenaloaded polls each load and arenaunload unloads the only one.
 //   arenaunload is refused while C+0xc0 (the first catcher fight's parameter) names the boss's parameter (Gate::first).
@@ -90,7 +95,8 @@ constexpr uint64_t ForceFn=0x241dec0,Reevaluate=0x241c790,ActivateLarge=0x33c701
 enum class Verb:uint8_t {Scene,Load,Loaded,Unload};
 struct Command {Verb verb=Verb::Scene;std::optional<Boss> boss;Uuid uuid{};uint32_t mode=0;bool sceneRoute=false,templateRoute=false;uint32_t pool=0;};
 constexpr uint32_t MaxPool=8;                 // arenaload ... pool N
-constexpr uint64_t ResourcePool=0x20,ResourceType=0x58,ActorManagerSlot=0x7bbb8c0,Units=0x440,UnitArray=0x448,UnitPool=0x40,UnitResource=0x80;
+constexpr uint64_t ResourcePool=0x20,ResourceEntities=0x24,ResourceType=0x58,ActorManagerSlot=0x7bbb8c0,Units=0x440,UnitArray=0x448,UnitPool=0x40,UnitResource=0x80,
+    UnitEntitySlots=0x250;   // the catcher unit's entity slots (count; array +0x258, 0x38 each), sized from R+0x24 at its init
 std::optional<Command> parse(const std::string&,const std::string& stamp);
 // The known objects of each arena (live, 2026-11-23): the Scene a kept territory names (T+0x1e0) and the territory.
 Uuid sceneUuid(Boss);Uuid territoryUuid(Boss);uint8_t catcherType(Boss);
@@ -122,7 +128,8 @@ struct State {bool active=false,forced=false,factSet=false,freeMission=false,hel
     // By Location: the mod's reference and what arenaloaded set up from the loaded collection.
     bool stream=false,listed=false,recordSet=false,templated=false;uint64_t manager=0,ref=0,entry=0,record=0,territory=0;
     Uuid territoryKey{};     // the UUID of the territory arenaloaded took: the instance's, or the template's own
-    uint32_t pool=0,poolOriginal=0;bool poolSet=false;uint64_t poolResource=0;};   // pool N: asked, R+0x20 before, written
+    uint32_t pool=0,poolOriginal=0;bool poolSet=false;uint64_t poolResource=0;   // pool N: asked, R+0x20 before, written
+    uint32_t entitiesOriginal=0;bool entitiesSet=false;};                       // pool N: R+0x24 before, written (only when lower)
 enum class Progress:uint8_t {Refused,Waiting,Complete};
 bool scene(const discovery::Sampler&,const Command&,const Gate&,const Api&,const State&,const Log&);
 bool load(const discovery::Sampler&,const Command&,const Gate&,const Api&,State&,const Log&);
