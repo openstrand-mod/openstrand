@@ -140,6 +140,52 @@ std::string Driver::statusJson() const {
     return std::string("{\"phase\":\"")+phaseName(phase_)+"\",\"boss\":\""+name(boss_)+"\",\"mine\":"+(mine_?"true":"false")+",\"serial\":"+std::to_string(fightSerial_)
         +",\"releasing\":\""+(phase_==Phase::Releasing?stepName(releasing_):"")+"\",\"why\":\""+clean(why_)+"\",\"loads\":"+b+"}";
 }
+// ---- A titan's entity out of the world ----
+namespace {
+template<class T> std::optional<T> at(const discovery::Sampler& s,uint64_t a){T v{};if(!a||!s.read(a,&v,sizeof v))return std::nullopt;return v;}
+std::string hex(uint64_t v){char b[24];std::snprintf(b,sizeof b,"0x%llx",(unsigned long long)v);return b;}
+}
+TitanEntity titanEntity(const discovery::Sampler& s,uint64_t entity){
+    using namespace leave;TitanEntity t;t.entity=entity;
+    auto no=[&](const std::string& why){t.refused=why;return t;};
+    if(!entity)return no("no entity for the fight");
+    const auto flags=at<uint64_t>(s,entity+EntityFlags);
+    if(!flags)return no("the entity "+hex(entity)+" is unreadable");
+#ifndef MUTANT_BOSSTRAP_LEAVE_WORLD
+    if(!(*flags&InWorld)||(*flags&Leaving))return no("the entity "+hex(entity)+" is not in the world (flags "+hex(*flags)+")");
+#endif
+    const auto n=at<int32_t>(s,entity+EntityComponents);const auto list=at<uint64_t>(s,entity+EntityComponentArray);
+    if(!n||*n<=0||uint32_t(*n)>MaxComponents||!list||!*list)return no("the entity "+hex(entity)+"'s components are unreadable");
+    for(int32_t i=0;i<*n;++i){const auto c=at<uint64_t>(s,*list+8*uint64_t(i));if(!c||!*c)continue;
+        if(at<uint64_t>(s,*c).value_or(0)!=s.base+TitanComponentClass||at<uint64_t>(s,*c+ComponentEntity).value_or(0)!=entity)continue;
+        if(t.component)return no("the entity "+hex(entity)+" has two titan components");
+        t.component=*c;}
+    if(!t.component)return no("the entity "+hex(entity)+" has no titan component naming it");
+    static const char* const names[]={"Amelie","Higgs","the tar ball"};
+    for(size_t k=0;k<Children.size();++k){
+        const uint64_t weak=at<uint64_t>(s,t.component+Children[k]).value_or(0);
+#ifndef MUTANT_BOSSTRAP_LEAVE_CHILDREN
+        if(weak<=WeakTarget)return no(std::string("its child ")+names[k]+" is gone already (component+"+hex(Children[k])+" "+hex(weak)+"): its removal would read it");
+        const uint64_t child=weak-WeakTarget;
+        if(at<uint64_t>(s,child+EntityParent).value_or(0)!=entity)return no(std::string("its child ")+names[k]+" "+hex(child)+" is not attached to it");
+        if(!(at<uint64_t>(s,child+EntityFlags).value_or(0)&InWorld))return no(std::string("its child ")+names[k]+" "+hex(child)+" is not in the world");
+        t.children[k]=child;
+#else
+        t.children[k]=weak>WeakTarget?weak-WeakTarget:0;
+#endif
+    }
+    return t;
+}
+std::string hexText(uint64_t v){return hex(v);}
+std::string leftWorld(const discovery::Sampler& s,const TitanEntity& t){
+    using namespace leave;const auto flags=at<uint64_t>(s,t.entity+EntityFlags);
+    if(!flags)return "unreadable after the call";
+    unsigned gone=0;for(size_t k=0;k<Children.size();++k)gone+=at<uint64_t>(s,t.component+Children[k]).value_or(1)==0;
+    const std::string kids=", "+std::to_string(gone)+" of 3 children's references cleared";
+    if(*flags&Removed)return "removed (its MsgPrepareForRemoval ran)"+kids;
+    if(!(*flags&InWorld)&&(*flags&Leaving))return "out of the world, queued for the world's next pass"+kids;
+    return "STILL IN THE WORLD (flags "+hex(*flags)+")"+kids;
+}
 // ---- Sandbox ----
 Result Sandbox::run(Step s,const Vec3& at,Boss,std::string& why){
     auto no=[&](const char* w){why=w;return Result::Refused;};
