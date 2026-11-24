@@ -27,6 +27,17 @@
 // MsgInit (0x2ae6ee0 -> 0x2aba090); Route nodes +0x70 count, +0x78 array, each node's world place at +0x20 (3 doubles,
 // read as they are by 0x2aabc90 and 0x2aacb70). The titan's AI facts has_path, player_position_on_path and
 // to_player_on_path_distance (MsgUpdateAIFact 0x2a67990) come from it.
+// The titan's controller (game_offsets.md, "How a titan picks where to go"): DSCatcherTitanComponent (type 0x4c02a30,
+// vtable 0x3dae7a0, made by 0x29f2db0) on the fight's entity (entity+0x90 count, +0x98 components; component+0x48 the
+// entity). C+0xe0 the porter's place it follows (3 doubles; set at MsgEntityInit 0x2a3f335 from 0x283ec70()+0x270 and
+// each update by 0x2a86550), C+0x22c its distance to it, C+0x214 flags (bit 3: no move, set by the update 0x2a5d4f2
+// while the tar level is at NoMovePumpTarLevel or an animation tag holds it), C+0x250 the animation variables (+0x8
+// index table, +0x40 graph whose +0x58 variables are 0x30 apart with the value at +0x20; index [0] the move flag the
+// move action sets), C+0xdb8 the DSCatcherTitanParameter (+0x40 DefaultStartMoveDistance, +0x44 DefaultEndMoveDistance,
+// +0x48 NoMovePumpTarLevel). The entity's place: entity+0xc8. The move action (0x2a4ad40) steers to the point up to 30 m
+// along the titan path from the titan's nearest path point towards the porter's (0x2aac560), starts only while the
+// porter is farther than the start distance and his nearest path point is more than 15 m from the titan, and stops
+// within the end distance of the porter or 15 m of that point.
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -52,12 +63,33 @@ struct Fight { uint64_t record=0,entity=0,territory=0,parameter=0; uint32_t id=N
 struct Unit { uint64_t unit=0,resource=0; unsigned type=255; uint32_t pool=0,live=0,resourcePool=0;
     int32_t slots=-1;uint32_t slotsUsed=0,resourceEntities=0; };   // entity slots (unit+0x250; -1 unreadable), those not free, R+0x24
 // The titan path the AI reads now (path 0: none registered), its node count and first and last node places.
-struct TitanPath { uint64_t path=0; uint32_t nodes=0; std::array<double,3> first{},last{}; bool known=false; };
+struct TitanPath { uint64_t path=0; uint32_t nodes=0; std::array<double,3> first{},last{}; bool known=false;
+    std::vector<std::array<double,3>> places; };   // every node's place when known
+using Place=std::array<double,3>;
+constexpr uint64_t TitanComponentClass=0x3dae7a0,EntityComponents=0x90,EntityComponentArray=0x98,ComponentEntity=0x48,EntityPlace=0xc8,
+    TitanTarget=0xe0,TitanFlags=0x214,TitanTargetDistance=0x22c,TitanVariables=0x250,TitanParameterSlot=0xdb8,
+    VariableIndices=0x8,VariableGraph=0x40,GraphValues=0x58,ValueSize=0x30,ValueAt=0x20,
+    StartMoveDistance=0x40,EndMoveDistance=0x44,NoMovePumpTarLevel=0x48;
+constexpr uint32_t TitanNoMove=1u<<3,MaxComponents=512,MaxVariable=4096;
+constexpr double TitanNearPath=15,TitanSteerAhead=30;   // 225 at 0x3d84d20 (squared); 30 at 0x3b88e88 (0x2aac560)
+// A titan fight's controller now: what it follows, its flags and distances (known: the component was found once).
+struct TitanMind { uint64_t entity=0,component=0,parameter=0; bool known=false; Place place{},target{}; float distance=0; uint32_t flags=0;
+    std::optional<float> startMove,endMove; std::optional<bool> moving; };
+TitanMind titanMind(const discovery::Sampler&,uint64_t entity);
+// The path as the move action reads it: a place's nearest point (t: segment index + fraction, as 0x2aabc90), and the point
+// up to `metres` along the path from t `from` towards t `to` (0x2aab2b0).
+struct OnPath { double t=0; Place at{}; };
+OnPath nearest(const std::vector<Place>& path,const Place&);
+Place along(const std::vector<Place>& path,double from,double to,double metres);
+// One line on what that controller would do with this path: "walks to X (the porter's nearest path point P, D m from
+// it)" or why it stays.
+std::string titanVerdict(const TitanMind&,const TitanPath&);
 struct Census {
     bool known=false;                 // the manager and every record were readable
     uint64_t manager=0; uint32_t started=0,newest=NoActor,running=0; uint64_t firstParameter=0;
     int32_t firstOwner=-1;            // the active fight whose territory names C+0xc0; -1: none does (stale or 0)
     uint32_t freeSlots=0; std::vector<Fight> fights; std::vector<Unit> units; uint32_t territories=0; TitanPath titanPath;
+    std::vector<TitanMind> titans;    // each active titan fight's controller (its entity known)
     size_t active() const;
 };
 Census read(const discovery::Sampler&);

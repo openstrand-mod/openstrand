@@ -445,7 +445,8 @@ struct Runtime final:ds::Transport {
         for(const auto& [key,f]:farState.keyed)o<<"MULTIBOSS mod borrowed key "<<key<<" territory "<<hex(f.territory)<<" fight "<<hex(f.id)<<(f.shared?" shared":"")<<(f.standIn?" stand-in":"")<<"\n";
         auto pathLine=[&](const std::string& who,const mod::spawners::Far& f){if(!f.path.path)return;std::ostringstream b;b.setf(std::ios::fixed);b.precision(1);
             b<<f.path.by[0]<<","<<f.path.by[1]<<","<<f.path.by[2];
-            o<<"MULTIBOSS mod titan path "<<hex(f.path.path)<<" ("<<f.path.nodes.size()<<" nodes) moved by "<<b.str()<<" with "<<who<<"'s territory\n";};
+            if(f.path.mode==mod::spawners::PathMode::Toward)b<<", turned "<<f.path.turn<<" deg, stretched x"<<f.path.stretch;
+            o<<"MULTIBOSS mod titan path "<<hex(f.path.path)<<" ("<<f.path.nodes.size()<<" nodes) path="<<mod::spawners::pathName(f.path.mode)<<": first node moved by "<<b.str()<<" with "<<who<<"'s territory\n";};
         if(farState.borrowed.active)pathLine("the unkeyed far fight",farState.borrowed);
         for(const auto& [key,f]:farState.keyed)pathLine("key "+std::to_string(key),f);
         for(const auto& k:farState.kept)o<<"MULTIBOSS mod kept "<<mod::spawners::typeName(k.type)<<" territory "<<hex(k.territory)<<" parameter "<<hex(mb::parameterOf(*sampler,k.territory))
@@ -645,7 +646,7 @@ struct Runtime final:ds::Transport {
             else if(c.verb==V::ArenaDrop){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::arenaDrop(*sampler,sampler->base,farState,farApi,log);}
             else if(c.verb==V::CatcherKeep){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::catcherKeep(*sampler,sampler->base,c,porter,farState,farApi,log);}
             else if(c.verb==V::CatcherFar){
-                auto api=mod::spawners::nativeCatcher(*sampler);auto farApi=mod::spawners::nativeFar(*sampler);
+                auto api=mod::spawners::nativeCatcher(*sampler);auto farApi=mod::spawners::nativeFar(*sampler);farApi.porter=porter;
                 auto r=mod::spawners::catcherFar(*sampler,sampler->base,c,api,farApi,farState,log);
                 if(r.refused.empty()&&c.keyed)spawnMade.fights[c.trap]={r,c.at};
                 else if(r.refused.empty()){spawnMade.fight=r;spawnMade.point=c.at;}else spawnRefused(r.refused);}
@@ -710,6 +711,7 @@ struct Runtime final:ds::Transport {
                 if(arenaKept(type))return R::Ok;
                 why="the arena's territory is not kept yet (catcherkeep "+std::to_string(type)+": the mod log says why)";return R::Waiting;}
             case bt::Step::Spawn:{sp::Command c;c.verb=sp::Verb::CatcherFar;c.at=w.at;c.hasAt=true;c.type=type;c.mode=0;
+                c.path=sp::JobPath;   // a titan's path laid towards the porter: the titan starts only when his nearest path point is >15 m away
                 // Beside another fight of ours: keyed, with the census's rules (two fights at most for a job).
                 const bool beside=spawnMade.fight||farState.borrowed.active||!spawnMade.fights.empty()||!farState.keyed.empty();
                 if(beside){c.keyed=true;c.trap=ArenaKeyBase+uint32_t(i);c.fights=JobFights;}

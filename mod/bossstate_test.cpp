@@ -68,6 +68,17 @@ void reader(){
         w.put(World::C+0x88,int32_t(0));snap=read(s,World::P);CHECK(snap.actors.size()==1&&snap.records.empty()); // no replay/fight record dependency
         w.put(World::A+0x24,uint32_t(0));w.put(World::A+0x68,uint64_t(0));snap=read(s,World::P);CHECK(snap.actors.size()==1&&snap.actors[0].lod==0&&!snap.actors[0].life);
     }
+    {   // A titan's controller (multiboss::titanMind): the place it follows, its flags and the start/end move distances.
+        World w;auto s=w.sampler();const uint64_t K=0x220000,Prm=0x230000;
+        CHECK(read(s,World::P).actors[0].mind&&!read(s,World::P).actors[0].mind->component);
+        w.put(World::E+0x90,int32_t(2));w.put(World::Comps+8,K);w.zero(K,0xdc0);w.put(K,World::B+mod::multiboss::TitanComponentClass);w.put(K+0x48,World::E);
+        w.put(World::E+0xc8,1.0);w.put(World::E+0xd0,2.0);w.put(World::E+0xd8,3.0);w.put(K+0xe0,40.0);w.put(K+0xe8,2.0);w.put(K+0xf0,3.0);w.put(K+0x22c,39.f);w.put(K+0x214,uint32_t(8));
+        w.put(K+0xdb8,Prm);w.zero(Prm,0x50);w.put(Prm+0x40,20.f);w.put(Prm+0x44,8.f);
+        auto snap=read(s,World::P);auto& m=snap.actors[0].mind;CHECK(m&&m->known&&m->component==K&&m->target[0]==40.0&&m->distance==39.f&&m->endMove==8.f);
+        auto j=json::parse(mod::bossstate::json(snap));auto ai=j.get("actors").items()[0].get("ai");
+        CHECK(ai.get("target").items().size()==3&&ai.get("titan_controller").get("no_move").boolean()&&ai.get("titan_controller").get("start_move_distance").real()==20);
+        CHECK(ai.get("titan_controller").get("move_flag").isNull()&&snap.actors[0].life);   // no animation variables here; life as before
+        World q(2);auto t=q.sampler();CHECK(!read(t,World::P).actors[0].mind);}   // not a titan: none
     {World w;w.put(World::M+0x440,int32_t(257));for(unsigned i=1;i<257;++i)w.put(World::Units+8*i,uint64_t(0));auto s=w.sampler();CHECK(!read(s,World::P).actorsKnown);}
     {World w;w.put(World::U+0x40,uint32_t(8193));auto s=w.sampler();CHECK(!read(s,World::P).actorsKnown);}
     {World w;w.put(World::A,World::B+ActorClass+8);auto s=w.sampler();CHECK(read(s,World::P).actors.empty());}

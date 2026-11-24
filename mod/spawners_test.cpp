@@ -884,6 +884,12 @@ int main(){
         c=cmd("catcherfar 10 -20 30 2");CHECK(c.verb==Verb::CatcherFar&&c.hasAt&&c.at[1]==-20&&c.type==2);CHECK(cmd("catcherfar 1 2 3").type==AnyType);
         CHECK(cmd("catcherfar_drop").mode==0&&cmd("catcherfar_drop 1").mode==1&&cmd("catcherfar_drop").verb==Verb::CatcherFarDrop);
         CHECK(cmd("catcherfar 1 2 3 8 1").mode==1&&cmd("catcherfar 1 2 3 1").mode==0&&cmd("catcherfar 1 2 3 3 2").mode==2);
+        // path=keep|move|toward, anywhere after the verb, once; move by default.
+        CHECK(cmd("catcherfar 1 2 3 3").path==PathMode::Move&&cmd("catcherfar 1 2 3 3 path=toward").path==PathMode::Toward);
+        c=cmd("catcherfar path=keep 1 2 3 3 2 7");CHECK(c.path==PathMode::Keep&&c.keyed&&c.trap==7&&c.mode==2&&c.at[2]==3);
+        CHECK(cmd("catcherfar 1 2 3 path=move").path==PathMode::Move&&std::string(pathName(PathMode::Toward))=="toward"&&JobPath==PathMode::Toward);
+        for(const char* bad:{"catcherfar 1 2 3 3 path=up","catcherfar 1 2 3 3 path=keep path=move","catcherfar 1 2 3 3 path=","catcherfar 1 2 path=keep"})
+            CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));
         for(const char* bad:{"catcherkeep 5","catcherkeep 1 2","catcherkept 1","catcherfar 1 2","catcherfar 1 2 3 6","catcherfar_drop 2","catcherfar nan 1 2","catcherfar 1 2 3 8 3","catcherfar 1 2 3 8 1 0","catcherfar 1 2 3 8 1 1 1","catcherfar_drop 0 0","catcherfar_drop 0 1 2"})
             CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));}
     {   // catcherkeep: the nearest loaded territory of the type, one reference on it and on its unit resource, once.
@@ -1271,7 +1277,9 @@ int main(){
             // around 0,0): every node moved with the territory when the path lies around its own centre, back at the drop;
             // a whale's fight moves none. A path 2 km away is not this arena's; a refusal after the move puts it back; a
             // path that is no longer the one moved (a load) is left alone at the drop.
-            for(int pathCase=0;pathCase<4;++pathCase){
+            // path=keep leaves it; path=toward lays it from 30 m behind the point through the porter (east of the
+            // point, ate1's place) to 60 m past him, stretched for a far porter (7), as path=move without his place (6).
+            for(int pathCase=0;pathCase<8;++pathCase){
                 Route x;route(x);auto s=x.w.sampler();auto api=x.f.api(x.w,x.o);World& w=x.w;
                 const uint64_t P=Heap+0x40000,NA=P+0x100;const Vec3 own{1000,2000,50},by{9000,18000,0};
                 std::vector<Vec3> at;for(int i=0;i<3;++i)at.push_back(pathCase==1?Vec3{own[0]+2000,own[1]+40.0*i,own[2]}:Vec3{own[0]-120+80.0*i,own[1]+30.0*i,own[2]-5});
@@ -1283,7 +1291,21 @@ int main(){
                 auto where=[&]{for(uint64_t i=0;i<3;++i)if(place(i)!=at[i])return false;return true;};
                 arenaRestore(s,Image,x.st,api,log());
                 if(pathCase==2)x.c.starts=false;   // the request makes no fight: everything goes back at once
-                logged.clear();auto r=catcherFar(s,Image,cmd(far),x.c.api(w),api,x.st,log());
+                const Vec3 porter{pathCase==7?10500.0:10035.0,20000,51};
+                if(pathCase==5||pathCase==7)api.porter=porter;
+                const std::string mode=pathCase==4?" path=keep":pathCase>=5?" path=toward":"";
+                logged.clear();auto r=catcherFar(s,Image,cmd(far+mode),x.c.api(w),api,x.st,log());
+                if(pathCase==4&&type==3){CHECK(r.refused.empty()&&where()&&!x.st.borrowed.path.path&&logged.find("path=keep")!=std::string::npos);continue;}
+                if(pathCase==6&&type==3){CHECK(r.refused.empty()&&moved()&&x.st.borrowed.path.mode==PathMode::Move&&logged.find("porter's place is not readable")!=std::string::npos);continue;}
+                if((pathCase==5||pathCase==7)&&type==3){
+                    CHECK(r.refused.empty()&&x.st.borrowed.path.path==P&&x.st.borrowed.path.mode==PathMode::Toward&&logged.find("3 of 3 read back")!=std::string::npos);
+                    // On the line y=20000 at the point's height, from 30 m behind the point (x 9970) to 60 m or more past him.
+                    for(uint64_t i=0;i<3;++i)CHECK(std::fabs(place(i)[1]-20000)<1e-6&&place(i)[2]==50);
+                    CHECK(std::fabs(place(0)[0]-9970)<1e-6&&place(2)[0]-porter[0]>=60-1e-6&&place(1)[0]>place(0)[0]&&place(2)[0]>place(1)[0]);
+                    if(pathCase==5)CHECK(std::fabs(place(1)[0]-place(0)[0]-std::hypot(80.0,30.0))<1e-6);   // the template's spacing kept
+                    w.put<uint8_t>(Records+RecordInactive,1);logged.clear();CHECK(catcherFarDrop(s,Image,cmd("catcherfar_drop 0"),api,x.st,log()));
+                    CHECK(where()&&logged.find("put back: 3 of 3")!=std::string::npos);continue;}
+                if(pathCase>=4)continue;   // a whale's fight: as case 0
                 if(pathCase==2){CHECK(!r.refused.empty()&&!x.st.borrowed.active&&where());continue;}
                 CHECK(r.refused.empty()&&x.st.borrowed.active);
                 if(type!=3||pathCase==1){CHECK(where()&&!x.st.borrowed.path.path);

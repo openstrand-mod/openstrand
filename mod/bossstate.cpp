@@ -154,6 +154,7 @@ Snapshot read(const discovery::Sampler& s,uint64_t porter){
 #endif
             uint64_t weak=pointer(s,*at+0x68);if(weak>=0x10000&&!(weak&7))a.entity=weak-0x20;
             if(a.entity)components(s,a);
+            if(a.entity&&a.kind==3)a.mind=multiboss::titanMind(s,a.entity);
             out.actors.push_back(std::move(a));
         }
     }
@@ -173,7 +174,17 @@ std::string json(const Snapshot& s){
         o<<",\"components_known\":"<<(a.componentsKnown?"true":"false")<<",\"component_vtables\":[";
         for(size_t j=0;j<a.componentVtables.size();++j){if(j)o<<",";o<<"\""<<hex(a.componentVtables[j])<<"\"";}o<<"]";
         o<<",\"life\":";health(o,a.life);o<<",\"damage_component\":\""<<hex(a.component)<<"\",\"damage_state\":\""<<hex(a.state)<<"\",\"phase_flags\":";opt(o,a.phaseFlags);
-        o<<",\"accepts_combat_damage\":null,\"invulnerable\":null,\"ai\":{\"behaviour_id\":null,\"state_id\":null,\"target\":null,\"targets_porter\":null,\"attack_cooldown\":null,\"last_attack_time\":null,\"actions\":[";
+        o<<",\"accepts_combat_damage\":null,\"invulnerable\":null,\"ai\":{\"behaviour_id\":null,\"state_id\":null,\"target\":";
+        const bool mind=a.mind&&a.mind->known;
+        if(mind)o<<"["<<a.mind->target[0]<<","<<a.mind->target[1]<<","<<a.mind->target[2]<<"]";else o<<"null";
+        o<<",\"targets_porter\":null,\"attack_cooldown\":null,\"last_attack_time\":null,\"titan_controller\":";
+        if(!a.mind)o<<"null";
+        else{auto& m=*a.mind;o<<"{\"component\":\""<<hex(m.component)<<"\",\"known\":"<<(m.known?"true":"false");
+            if(m.known){o<<",\"target_distance\":"<<m.distance<<",\"flags\":"<<m.flags<<",\"no_move\":"<<((m.flags&multiboss::TitanNoMove)?"true":"false")
+                <<",\"move_flag\":";if(m.moving)o<<(*m.moving?"true":"false");else o<<"null";
+                o<<",\"start_move_distance\":";opt(o,m.startMove);o<<",\"end_move_distance\":";opt(o,m.endMove);}
+            o<<"}";}
+        o<<",\"actions\":[";
         for(size_t j=0;j<a.actions.size();++j){if(j)o<<",";auto& x=a.actions[j];o<<"{\"id\":"<<x.id<<",\"result_address\":\""<<hex(x.result)<<"\",\"wait_timer\":";opt(o,x.timer);o<<"}";}
         o<<"],\"unknown_reason\":\"target, behaviour node and attack timing layouts not established\"},\"part_lives\":[";
         for(size_t j=0;j<a.parts.size();++j){if(j)o<<",";health(o,a.parts[j]);}o<<"]}";

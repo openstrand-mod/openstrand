@@ -34,6 +34,7 @@ std::optional<double> number(const std::string& w){
     try{size_t used=0;double v=std::stod(w,&used);if(used!=w.size()||!std::isfinite(v)||std::fabs(v)>MaxCoordinate)return std::nullopt;return v;}catch(...){return std::nullopt;}
 }
 }
+const char* pathName(PathMode m){return m==PathMode::Keep?"keep":m==PathMode::Toward?"toward":"move";}
 const char* typeName(int type){
     switch(type){case 0:return "octopus";case 1:return "quad";case 2:return "whale";case 3:return "titan";case 4:return "ghost";case AnyType:return "any";default:return "unknown";}
 }
@@ -112,6 +113,18 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         return c;}
     if(verb==CatcherFar){
         c.verb=Verb::CatcherFar;
+        // path=keep|move|toward anywhere after the verb, once.
+        bool pathGiven=false;
+        for(size_t i=0;i<w.size();){
+            if(w[i].compare(0,5,"path=")){++i;continue;}
+            const std::string m=w[i].substr(5);
+#ifndef MUTANT_SPAWNERS_PATH_WORD
+            if(pathGiven)return std::nullopt;
+            if(m=="keep")c.path=PathMode::Keep;else if(m=="move")c.path=PathMode::Move;else if(m=="toward")c.path=PathMode::Toward;else return std::nullopt;
+#else
+            c.path=m=="keep"?PathMode::Keep:m=="move"?PathMode::Move:PathMode::Toward;
+#endif
+            pathGiven=true;w.erase(w.begin()+long(i));}
         if(w.size()<3||w.size()>6)return std::nullopt;
         if(!position(0))return std::nullopt;
         if(w.size()>=4){auto t=whole(w[3],255);if(!t||!typeOk(*t))return std::nullopt;c.type=uint8_t(*t);}
@@ -1065,12 +1078,16 @@ bool pathTaken(const FarState& st){
     for(auto& [key,f]:st.keyed)if(f.path.path)return true;
     return false;
 }
-// A titan's territory moved from `from` to `to`: the titan path moved by as much when it is this arena's; `m` stays
-// empty when it was not moved (the line says why). Nothing else of the fight depends on it.
-void movePath(const discovery::Sampler& s,uint64_t base,const Kept& k,const Vec3& from,const Vec3& to,const FarState& st,const FarApi& api,PathMove& m,const Log& log){
+// A titan's territory moved from `from` to `to` for a fight at `to`: the titan path moved as the command's path mode
+// says when it is this arena's; `m` stays empty when it was not moved (the line says why). Nothing else of the fight
+// depends on it.
+void movePath(const discovery::Sampler& s,uint64_t base,const Kept& k,const Vec3& from,const Vec3& to,PathMode mode,const FarState& st,const FarApi& api,PathMove& m,const Log& log){
     m=PathMove{};
     if(k.type!=3)return;
     auto no=[&](const std::string& why){log("SPAWN catcherfar: the titan path is not moved: "+why+"\n");};
+#ifndef MUTANT_SPAWNERS_PATH_KEEP
+    if(mode==PathMode::Keep)return no("path=keep (it stays where the game has it)");
+#endif
     if(pathTaken(st))return no("another far fight moved it already");
     const auto p=titanPathNow(s,base);
     if(!p.path)return no(p.why);
@@ -1080,13 +1097,47 @@ void movePath(const discovery::Sampler& s,uint64_t base,const Kept& k,const Vec3
                                                         +" (radius "+std::to_string(int(k.radius))+"): not this arena's path");
 #endif
     const Vec3 by{to[0]-from[0],to[1]-from[1],to[2]-from[2]};
-#ifndef MUTANT_SPAWNERS_PATH_FOLLOW
-    for(size_t i=0;i<p.nodes.size();++i){const Vec3 at=plus(p.places[i],by);api.poke(p.nodes[i]+TitanNodePlace,at.data(),24);}
+    std::vector<Vec3> placed;for(auto& at:p.places)placed.push_back(plus(at,by));
+    std::string how="moved with it by "+text(by);
+    m.mode=PathMode::Move;
+    if(mode==PathMode::Toward){
+        // The template's line (first to last node, flat) turned onto the line from the point to the porter, from
+        // TitanPathBehind m behind the point to at least TitanPathBeyond m past him; each node keeps its place along the
+        // line and its height above the first node's.
+        const Vec3& a=p.places.front();const Vec3& b=p.places.back();
+        const double lx=b[0]-a[0],ly=b[1]-a[1],length=std::hypot(lx,ly);
+        std::optional<Vec3> porter=api.porter;
+#ifdef MUTANT_SPAWNERS_PATH_PORTER
+        if(!porter)porter=Vec3{};
 #endif
-    m.path=p.path;m.nodes=p.nodes;m.original=p.places;m.by=by;
-    size_t moved=0;for(size_t i=0;i<p.nodes.size();++i){Vec3 now{};if(s.read(p.nodes[i]+TitanNodePlace,now.data(),24)&&now==plus(p.places[i],by))++moved;}
-    log("SPAWN catcherfar: titan path "+hex(p.path)+" ("+std::to_string(p.nodes.size())+" nodes within "+std::to_string(int(reach))+" m of the territory's own centre) moved with it by "
-        +text(by)+": "+std::to_string(moved)+" of "+std::to_string(p.nodes.size())+" read back (its first node now "+text(plus(p.places[0],by))+")\n");
+        const double ux=porter?(*porter)[0]-to[0]:0,uy=porter?(*porter)[1]-to[1]:0,away=std::hypot(ux,uy);
+        if(!porter)how+=" (path=toward: the porter's place is not readable)";
+        else if(away<1)how+=" (path=toward: the porter stands on the point)";
+        else if(length<1)how+=" (path=toward: the path's ends are "+std::to_string(length)+" m apart)";
+        else{
+            double stretch=1;
+#ifndef MUTANT_SPAWNERS_PATH_BEYOND
+            stretch=std::max(1.0,(TitanPathBehind+away+TitanPathBeyond)/length);
+#endif
+            const double turn=std::atan2(uy,ux)-std::atan2(ly,lx),c=std::cos(turn),sn=std::sin(turn);
+            const Vec3 start{to[0]-TitanPathBehind*ux/away,to[1]-TitanPathBehind*uy/away,to[2]};
+            placed.clear();
+            for(auto& at:p.places){const double dx=(at[0]-a[0])*stretch,dy=(at[1]-a[1])*stretch;
+                placed.push_back(Vec3{start[0]+c*dx-sn*dy,start[1]+sn*dx+c*dy,start[2]+(at[2]-a[2])});}
+            m.mode=PathMode::Toward;m.turn=turn*180/3.14159265358979323846;m.stretch=stretch;
+            std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);
+            o<<"laid towards the porter at "<<text(*porter)<<" ("<<away<<" m from the point): turned "<<m.turn<<" deg, stretched x"<<stretch<<", from "<<text(placed.front())
+             <<" to "<<text(placed.back())<<" ("<<distance(placed.back(),*porter)<<" m past him)";
+            how=o.str();}
+    }
+#ifndef MUTANT_SPAWNERS_PATH_FOLLOW
+    for(size_t i=0;i<p.nodes.size();++i)api.poke(p.nodes[i]+TitanNodePlace,placed[i].data(),24);
+#endif
+    m.path=p.path;m.nodes=p.nodes;m.original=p.places;m.placed=placed;
+    m.by={placed[0][0]-p.places[0][0],placed[0][1]-p.places[0][1],placed[0][2]-p.places[0][2]};
+    size_t moved=0;for(size_t i=0;i<p.nodes.size();++i){Vec3 now{};if(s.read(p.nodes[i]+TitanNodePlace,now.data(),24)&&now==placed[i])++moved;}
+    log("SPAWN catcherfar: titan path "+hex(p.path)+" ("+std::to_string(p.nodes.size())+" nodes within "+std::to_string(int(reach))+" m of the territory's own centre) "+how
+        +": "+std::to_string(moved)+" of "+std::to_string(p.nodes.size())+" read back (its first node now "+text(placed[0])+")\n");
 }
 // The titan path back where it was, only while it is still the path that was moved and every node is where the move
 // put it (a load may have freed it and the slot names another, or nothing).
@@ -1094,7 +1145,7 @@ void pathBack(const discovery::Sampler& s,uint64_t base,const PathMove& m,const 
     if(!m.path)return;
     const auto p=titanPathNow(s,base);
     bool same=p.path==m.path&&p.nodes==m.nodes&&p.places.size()==m.original.size();
-    for(size_t i=0;same&&i<p.places.size();++i)same=p.places[i]==plus(m.original[i],m.by);
+    for(size_t i=0;same&&i<p.places.size();++i)same=p.places[i]==m.placed[i];
 #ifndef MUTANT_SPAWNERS_PATH_STALE
     if(!same){log("SPAWN catcherfar_drop: the titan path "+hex(m.path)+" is no longer as it was moved ("+(p.path?"slot names "+hex(p.path)+", nodes or places differ":p.why)+"): left alone\n");return;}
 #endif
@@ -1246,7 +1297,7 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
     else{
     log("SPAWN moving territory "+keptText(*k)+" from "+text(f.original)+" to "+text(c.at)+" for the fight\n");
     farApi.poke(k->territory+TerritoryCentre,c.at.data(),24);
-    movePath(s,base,*k,f.original,c.at,state,farApi,f.path,log);}
+    movePath(s,base,*k,f.original,c.at,c.path,state,farApi,f.path,log);}
     // A catcher spawn point at the point while the game checks and makes the catcher, then taken out again.
     bool pointIn=false;
     auto dropPoint=[&]{
