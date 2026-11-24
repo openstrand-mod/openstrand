@@ -67,12 +67,12 @@ inline const Kind* table(size_t& n){
         {"plane_ww1",Family::Human,Loader::Stream,64,Roam,6,false,"","","WW1 airplanes and bombers (the plane and bomber scenes)"},
         {"tank",Family::Human,Loader::Stream,64,Roam,6,false,"","","the WW1 tank (the airplane actor class of the tank acting scene)"},
         {"plane_ww2",Family::Human,Loader::Stream,64,Roam,6,false,"","","WW2 fighters (the fighter setting scene)"},
-        {"tank_ww2",Family::Human,Loader::Stream,64,Roam,6,false,"","","the WW2 tank (the tank route's setting and wall scenes)"},
+        {"tank_ww2",Family::Human,Loader::Stream,64,Roam,6,false,"","","the WW2 tank (an airplane-class locator of the fighter setting naming a tank entity)"},
         {"plane_vn",Family::Human,Loader::Stream,64,Roam,6,false,"","","Vietnam helicopters and napalm bombers (the helicopter effect and napalm bomb scenes)"},
         {"launcher_ww2",Family::Human,Loader::Stream,64,Roam,6,false,"not verified: the WW2 area file holds three launcher units and lists no launcher scene (humanload launcher_ww2 lists them)","","WW2 shell launchers"},
         {"launcher_vn",Family::Human,Loader::Stream,64,Roam,6,false,"","","Vietnam mortars (the zone 1 mortar scenes)"},
-        {"gun_ww2",Family::Human,Loader::Stream,64,Roam,6,false,"","","WW2 fixed guns (the WW2 area file)"},
-        {"gun_vn",Family::Human,Loader::Stream,64,Roam,6,false,"","","Vietnam fixed guns (the Vietnam area file)"},
+        {"gun_ww2",Family::Human,Loader::Stream,64,Roam,6,false,"not verified: the WW2 area file holds no fixed gun unit and its scene list no gun scene","","WW2 fixed guns"},
+        {"gun_vn",Family::Human,Loader::Stream,64,Roam,6,false,"","","Vietnam fixed guns (the north, south, east, west and zone 2 gun scenes)"},
     };
     n=sizeof k/sizeof k[0];return k;
 }

@@ -49,7 +49,7 @@ void table(){
     for(const auto& h:mod::humanload::kinds())CHECK(sk::find(h.name)!=nullptr);   // every humanload kind is a registry kind
     CHECK(mod::bossapi::kindNamed("ghost").has_value());   // the ghost's route is the mod's own territory, not an arena file
     for(auto n:{"titan","whale","octopus","quad","gazer","jellyfish","btarea","mule","demens","soldier","soldier_ww2","soldier_vn","soldier_afg","mule_friendly","higgs","gun_ww1","gun_demens","gun_rubber","launcher","tank","cliff","cliff_ww2","cliff_vn",
-                  "launcher_b","plane_ww1","plane_ww2","tank_ww2","plane_vn","launcher_vn","gun_ww2","gun_vn"})CHECK(status(n).empty());
+                  "launcher_b","plane_ww1","plane_ww2","tank_ww2","plane_vn","launcher_vn","gun_vn"})CHECK(status(n).empty());
     for(auto n:{"ghost","hands"})CHECK(!status(n).empty());
     CHECK(status("dragon").find("no such kind")==0);
 }
