@@ -305,6 +305,12 @@ void checks(){
     {Fake f(Kind::Soldier);f.put<uint64_t>(LOCT+0x60,0);f.put<int32_t>(COLL+al::CollectionCount,6);f.put<uint64_t>(OA+40,NEST1);
      for(uint64_t n:{NEST1,NEST2}){f.zero(n,0x80);f.put(n,B+al::CollectionClass);f.put<int32_t>(n+al::CollectionCount,1);f.put<uint64_t>(n+al::CollectionArray,n+0x60);}
      f.put<uint64_t>(NEST1+0x60,NEST2);f.put<uint64_t>(NEST2+0x60,R);CHECK(f.ask());f.arrive();CHECK(f.poll()==Progress::Waiting&&f.state.listed&&f.state.resource==R&&f.said("objects by class"));}
+    // humanscene plane: the live airplane's locator (beyond the first eight of a large pool) and what it names at +0xb0.
+    {Fake f(Kind::Plane);f.put<uint32_t>(R+ResourcePool,12);f.api().units.list(R);
+     for(uint32_t i=0;i<12;++i){const uint64_t a=X+0x16000+0x200*uint64_t(i);f.zero(a,0x200);f.put<uint64_t>(a,B+PlaneActorVtable);f.put<uint64_t>(ACT+8*i,a);f.put<uint64_t>(a+sp::ActorUnit,U);}
+     const uint64_t live=X+0x16000+0x200*10;f.put<uint8_t>(live+sp::ActorLive,1);f.put<uint64_t>(live+ActorLocator,LOCT);f.put<uint64_t>(LOCT+HiggsLocatorConfig,JUNK);
+     Command c;c.verb=Verb::Scene;c.kind=Kind::Plane;auto s=f.sampler();f.rows.clear();scene(s,c,true,{},[&](const std::string& r){f.rows+=r;});
+     CHECK(f.said("airplane actor 10's locator (+0x18)")&&f.said("1 actor locator(s) read (live actors only)"));}
     // The probe: read only; names the file that lists the unit resource's referrer.
     {Fake f;f.ask();f.arrive();f.bodyIn();f.poll();
      f.put<uint64_t>(SMO+al::StreamMap,X+0xd000);f.put<uint32_t>(SMO+al::StreamMapSize,1);f.zero(X+0xd000,al::BucketSize);f.put<uint32_t>(X+0xd000,5);

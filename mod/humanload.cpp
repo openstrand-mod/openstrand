@@ -942,9 +942,18 @@ void scene(const discovery::Sampler& s,const Command& c,bool thread,const std::v
             const uint64_t body=sp::bodyData(s,u.resource);add(body,who+" body data");add(get<uint64_t>(s,body+sp::BodyEntityResource),who+" body entity resource");
             if(mule){add(get<uint64_t>(s,u.resource+sp::MuleConfig),who+" config (+0x60)");add(get<uint64_t>(s,u.resource+sp::MuleUnitConfig),who+" unit config (+0x68)");add(get<uint64_t>(s,u.resource+sp::MuleLowLod),who+" low-LOD data (+0x70)");}
             uint64_t actors=0;rd(s,u.address+sp::UnitActors,actors);
-            for(uint32_t i=0;i<u.pool&&i<8&&!mule;++i){const uint64_t a=get<uint64_t>(s,actors+8*uint64_t(i));const uint64_t loc=get<uint64_t>(s,a+ActorLocator);
-                add(loc,who+" actor "+std::to_string(i)+"'s locator (+0x18)");add(get<uint64_t>(s,loc+HiggsLocatorConfig),who+" locator's config (+0xb0)");
+            // The live actors' locators (a pool of 36 or 128 airplanes: the first eight live ones), and what the locator
+            // names at +0xb0: Higgs's and Cliff's config, an airplane's EntityResource, a launcher's ShellResource.
+            {uint32_t shown=0;
+             for(uint32_t i=0;i<u.pool&&i<4096&&shown<8&&!mule;++i){const uint64_t a=get<uint64_t>(s,actors+8*uint64_t(i));
+#ifndef MUTANT_HUMANLOAD_SCENE_LIVE
+                if(u.pool>8&&!get<uint8_t>(s,a+sp::ActorLive))continue;
+#endif
+                ++shown;const uint64_t loc=get<uint64_t>(s,a+ActorLocator);
+                add(loc,who+" actor "+std::to_string(i)+"'s locator (+0x18)");
+                add(get<uint64_t>(s,loc+HiggsLocatorConfig),who+" actor "+std::to_string(i)+"'s locator's +0xb0 (config, EntityResource or ShellResource)");
                 if(higgs)add(get<uint64_t>(s,a+HiggsActorConfig),"Higgs actor "+std::to_string(i)+"'s config (+0x180)");}
+             if(!mule)out<<head<<who<<": "<<shown<<" actor locator(s) read"<<(u.pool>8?" (live actors only)":"")<<"\n";}
             if(t.read)for(uint8_t id:weaponIds(s,higgs?Kind::Higgs:cliff?Kind::Cliff:Kind::Soldier,mule?get<uint64_t>(s,u.resource+sp::MuleConfig):0)){
                 if(!id)continue;
                 const uint64_t w=find(t.weapons,id);
