@@ -49,7 +49,7 @@ struct World {
         put(U,vtable);put(U+UnitFirst,uint32_t(100*units));put(U+UnitPool,pool);put(U+UnitActors,A);put(U+UnitResource,R);put(U+UnitExtra,uint32_t(2));
         if(resourceVtable){put(R,resourceVtable);}
         put(R+ResPool,pool);put(R+ResEntities,uint32_t(1));put(R+ResType,rtype);put(R+ResReinforceMax,int32_t(-1));
-        for(int i=0;i<16;++i){bytes[R+ResUuid+i]=uint8_t(0xa0+i);bytes[R+ResObjectUuid+i]=uint8_t(i);}
+        for(int i=0;i<16;++i){bytes[R+ResUuid+i]=uint8_t(0x80+i+16*units);bytes[R+ResObjectUuid+i]=uint8_t(i+16*units);}
         const uint64_t h=alloc(16);put(R+ResBody,h);   // body stream handle: no entry (no link)
         for(uint32_t k=0;k<pool;++k){const uint64_t a=alloc(0x380);put(A+8*k,a);put(a+ActorId,uint32_t((1u<<13)|(100*units+k)));
             if(k<live){put(a+ActorLive,uint8_t(1));}
@@ -87,7 +87,7 @@ int main(){
         const uint64_t ghost=w.unit(w.vtableFor(World::B+0x4c00950),1,1,0,4);
         const uint64_t jelly=w.unit(w.vtableFor(World::B+0x4bfa4e0),400,0,0,0);
         // A unit whose vtable[0] is no getter (mov, not lea) but would point at a named type object.
-        const uint64_t odd=w.unit(w.vtableFor(w.typeObject(w.alloc(0x48),40,0,"Fake"),false),1,0,0,0,0);(void)jelly;(void)odd;
+        const uint64_t odd=w.unit(w.vtableFor(w.typeObject(w.alloc(0x48),40,0,"Fake"),false),1,0,0,0,0);(void)odd;
         // A unit with a pool beyond the bound: its actors are not read.
         const uint64_t huge=w.unit(w.vtableFor(World::B+0x4bf05b0),1,0,0,0);
         {const uint64_t arr=w.alloc(8*size_t(MaxPool+1));w.put(huge+UnitPool,uint32_t(MaxPool+1));w.put(huge+UnitActors,arr);w.zeros.push_back({arr,arr+8*uint64_t(MaxPool+1)});}
@@ -103,12 +103,21 @@ int main(){
             uint64_t ra=0;w.read(w.C+RecordArray,&ra,8);w.put(ra+RecordId,uint32_t(0xe001));w.put(ra+RecordType,uint8_t(4));w.put(ra+RecordTerritory,T);w.put(ra+RecordPercent,90.f);
             w.put(w.C+Records,int32_t(1));}
         // Streaming map: one bucket, two entries; a collection holding [T, the MULE resource] with its Location.
-        {const uint64_t SM=w.alloc(0xb0),buckets=w.alloc(BucketSize),list=w.alloc(16),e1=w.alloc(0x30),e2=w.alloc(0x30),coll=w.alloc(0x48),objs=w.alloc(16),loc=w.alloc(80);
+        {const uint64_t SM=w.alloc(0xb0),buckets=w.alloc(BucketSize),list=w.alloc(16),e1=w.alloc(0x30),e2=w.alloc(0x30),coll=w.alloc(0x48),objs=w.alloc(24),loc=w.alloc(80),tmpl=w.alloc(0x50);
             w.put(World::B+StreamSlot,SM);w.put(SM+StreamMap,buckets);w.put(SM+StreamMapSize,uint32_t(1));
             w.put(buckets,uint32_t(0x1234));w.put(buckets+BucketCount,int32_t(2));w.put(buckets+BucketEntries,list);w.put(list,e1);w.put(list+8,e2);
             w.str(loc,"levels/worlds/_l200_area02/bt_area_668");w.put(e1,loc);w.put(e1+EntryObject,coll);
-            w.put(coll,World::B+CollectionClass);w.put(coll+CollectionCount,int32_t(2));w.put(coll+CollectionArray,objs);w.put(objs,T);w.put(objs+8,w.resourceOf(mule));
+            w.put(coll,World::B+CollectionClass);w.put(coll+CollectionCount,int32_t(3));w.put(coll+CollectionArray,objs);w.put(objs,T);w.put(objs+8,w.resourceOf(mule));
+            for(int i=0;i<16;++i){w.bytes[tmpl+ResObjectUuid+i]=w.bytes[w.resourceOf(ghost)+ResUuid+i];}
+            w.put(objs+16,tmpl);   // the ghost resource's template, by UUID
             w.put(e2+EntryObject,uint64_t(0));}
+        // A registered scene whose instance collection nests a collection holding the jellyfish resource (a scene copy).
+        {const uint64_t SM2=w.alloc(0x30),arr=w.alloc(8),scene=w.alloc(0x160),outer=w.alloc(0x48),inner=w.alloc(0x48),oa=w.alloc(8),ia=w.alloc(8),h=w.alloc(16),e=w.alloc(0x30),loc=w.alloc(80);
+            w.put(World::B+SceneSlot,SM2);w.put(SM2+SceneCount,int32_t(1));w.put(SM2+SceneArray,arr);w.put(arr,scene);
+            for(int i=0;i<16;++i)w.bytes[scene+SceneUuid+i]=uint8_t(0x50+i);
+            w.put(scene+SceneInstances,outer);w.put(outer,World::B+CollectionClass);w.put(outer+CollectionCount,int32_t(1));w.put(outer+CollectionArray,oa);w.put(oa,inner);
+            w.put(inner,World::B+CollectionClass);w.put(inner+CollectionCount,int32_t(1));w.put(inner+CollectionArray,ia);w.put(ia,w.resourceOf(jelly));
+            w.str(loc,"levels/worlds/_l200_area02/scene_jelly");w.put(scene+SceneFile,h);w.put(h,e);w.put(e,loc);}
         auto c=census(w);CHECK(c.known&&c.unitCount==5);
         const Unit& m=c.units[0];
         CHECK(m.family==Family::Mule&&m.className=="DSMuleDerivedGameActorUnit"&&m.actorUnit);   // derived class, by the type-id range
@@ -122,13 +131,16 @@ int main(){
         CHECK(!c.units[4].actorsKnown);                                              // pool past the bound: not read
         CHECK(c.catcherKnown&&c.records.size()==1&&c.records[0].active&&c.territories.size()==1&&c.territories[0].type==4);
         CHECK(c.territories[0].file&&c.territories[0].file->index==0);
-        CHECK(c.mapKnown&&!c.mapTruncated&&c.collections==1&&c.holders==2);
+        CHECK(c.mapKnown&&c.scenesKnown&&c.scenes==1&&!c.mapTruncated&&c.collections==3&&c.holders==4);
+        CHECK(c.units[2].file&&c.units[2].file->how==Found::Scene&&c.units[2].file->location=="levels/worlds/_l200_area02/scene_jelly");   // a scene copy
+        CHECK(c.units[1].file&&c.units[1].file->how==Found::Template&&c.units[1].file->index==2);                                      // by OriginalUUID
+        CHECK(c.units[0].file->how==Found::File);
         const std::string t=all(text(c,{}));
         CHECK(t.find("UNITCENSUS unit #0 ")!=std::string::npos&&t.find("muletype 2 Demens")!=std::string::npos&&t.find("R+0x78 -1")!=std::string::npos);
         CHECK(t.find("UNITCENSUS fight #0 id 0xe001 type 4 ghost active")!=std::string::npos);
         CHECK(t.find("UNITCENSUS ghost catcher unit: unit ")!=std::string::npos&&t.find("UNITCENSUS jellyfish unit: unit ")!=std::string::npos);
         CHECK(t.find("BT areas 25 active 1")!=std::string::npos&&t.find("camps 9 reinforcements 1")!=std::string::npos);
-        CHECK(t.find("UNITCENSUS summary: units 5 matched 5 shown 5")!=std::string::npos);
+        CHECK(t.find("UNITCENSUS summary: units 5 matched 5 shown 5")!=std::string::npos&&t.find(" ms")!=std::string::npos&&t.find("of scene ")!=std::string::npos);
         // Filters and the line cap.
         {Command k;k.muleType=2;CHECK(selected(c.units[0],k)&&!selected(c.units[1],k));}
         {Command k;k.catcherType=4;CHECK(!selected(c.units[0],k)&&selected(c.units[1],k));}

@@ -51,6 +51,10 @@ constexpr uint64_t GazerTimefall=0x238,GazerAreas=0x320,GazerActive=0x330,MuleCa
 // Streaming manager SM: Location map +0xa0 (buckets of 0x28 bytes: hash +0x0, count +0x18, entries +0x20), bucket count
 // +0xac. An entry: Location String +0x0, target UUID +0x10, object +0x20. A reference: handle *ref; entry *handle;
 // flags byte (*(handle+8)) >> 52, bit 7 loaded. An ObjectCollection (vtable 0x3ba7b40): objects +0x38 count / +0x40.
+// Scene manager SM2 = *(image+0x7bc9218): every registered scene +0x20 count / +0x28 array. A scene: UUID +0x8,
+// instance collection pointer +0x80, non-streaming collection pointer +0x140, objects file (a StreamingRef) +0x158.
+constexpr uint64_t SceneSlot=0x7bc9218,SceneCount=0x20,SceneArray=0x28,SceneUuid=0x8,SceneInstances=0x80,SceneFixed=0x140,SceneFile=0x158;
+constexpr uint32_t MaxScenes=65536,MaxNesting=4;
 constexpr uint64_t StreamMap=0xa0,StreamMapSize=0xac,BucketSize=0x28,BucketCount=0x18,BucketEntries=0x20,EntryUuid=0x10,EntryObject=0x20,
     CollectionClass=0x3ba7b40,CollectionCount=0x38,CollectionArray=0x40;
 // Bounds.
@@ -71,7 +75,13 @@ struct Gate { bool lab=false,thread=false,loaded=false; };
 std::string refusal(const Gate&);
 
 struct Link { bool readable=false,loaded=false;uint64_t entry=0,object=0;std::string location;Uuid uuid{}; };
-struct Holder { uint64_t collection=0;int index=-1;std::string location;Uuid uuid{}; };
+// Where an object came from. Scene: it is object `index` of a registered scene's instance (+0x80) or non-streaming
+// (+0x140) collection; the scene's own objects file (+0x158) gives the Location (a scene's objects are copies of its
+// file's, live uc1: the file collections hold none of the live objects). File: the object itself is in a loaded file
+// collection. Template: a loaded file collection holds an object whose UUID (+0x8) is the live object's OriginalUUID
+// (+0x40, a resource) or its own UUID.
+enum class Found:uint8_t {Scene,File,Template};
+struct Holder { Found how=Found::File;uint64_t collection=0,scene=0;int index=-1;std::string location;Uuid uuid{},sceneUuid{}; };
 struct Unit {
     uint64_t address=0,vtable=0,type=0,resource=0,resourceVtable=0;
     std::string className,resourceClass;
@@ -94,7 +104,8 @@ struct Census {
     uint64_t gazer=0;std::optional<uint8_t> timefall;std::optional<int32_t> btAreas,btActive;
     uint64_t mule=0;std::optional<int32_t> camps;std::optional<int32_t> reinforcements;
     uint64_t hunter=0,jellyfish=0;std::optional<uint32_t> hunterCrowd;
-    bool locations=false,mapKnown=false,mapTruncated=false;uint32_t buckets=0;uint64_t entries=0,collections=0,objects=0;unsigned holders=0;
+    bool locations=false,mapKnown=false,mapTruncated=false,scenesKnown=false;uint32_t buckets=0,scenes=0;uint64_t entries=0,collections=0,objects=0;unsigned holders=0;
+    uint64_t micros=0;   // the whole read, wall time
 };
 // Reads everything (no writes, no calls). `locations` searches the streaming manager's loaded collections for each
 // unit resource and territory.
