@@ -1,5 +1,6 @@
 #include "spawnreg.h"
 #include <algorithm>
+#include <cstring>
 #include <cmath>
 #include <iomanip>
 #include <sstream>
@@ -33,6 +34,22 @@ uint32_t poolFor(uint32_t wanted,uint32_t limit){
 #else
     return std::max(wanted,std::min(limit,std::max(2*wanted,PoolMin)));
 #endif
+}
+std::string ByteWatch::step(const std::vector<uint8_t>& now,size_t most){
+    std::ostringstream o;size_t shown=0,more=0;
+    auto word=[](const std::vector<uint8_t>& b,size_t at){uint32_t v=0;std::memcpy(&v,b.data()+at,std::min<size_t>(4,b.size()-at));return v;};
+    for(size_t at=0;at+4<=now.size();at+=4){
+        const uint32_t v=word(now,at);
+#ifndef MUTANT_SPAWNREG_WATCH_FIRST
+        const bool changed=seen_?(at+4>last_.size()||word(last_,at)!=v):v!=0;
+#else
+        const bool changed=seen_&&(at+4>last_.size()||word(last_,at)!=v);
+#endif
+        if(!changed)continue;
+        if(shown<most){o<<(shown?" ":"")<<"+0x"<<std::hex<<at<<" ";if(seen_&&at+4<=last_.size())o<<"0x"<<word(last_,at)<<"->";o<<"0x"<<v<<std::dec;++shown;}
+        else ++more;}
+    if(more)o<<" ("<<more<<" more)";
+    last_=now;seen_=true;return o.str();
 }
 std::string ownerOfTag(uint32_t tag){return "tag:"+std::to_string(tag);}
 uint32_t Registry::wanted(const std::string& kind)const{
