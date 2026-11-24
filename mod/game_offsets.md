@@ -12934,6 +12934,19 @@ has run in a game.
   (`BOSSAPI ghost fight record ...`, `BOSSAPI ghost territory ...`). The record's writers found so far: `0x2a003d0`
   sets every record inactive (`+0xf0`) at once (a reset), `0x29f42a0` copies records; what ends one ghost fight is
   not read.
+- Live hg8 (2026-11-25), in the BT area at 668,252 with heavy rain: the request wrote its place into the hunter manager
+  (`H+0x18..+0x2c`, three doubles: 680, 252, 175) with `H+0x30` 1 (a request pending); the next read had the place
+  replaced by `FLT_MAX` (doubles `0x47efffffe0000000`) and `H+0x30` 0: the manager took the request. The crowd object
+  (`H+0x158`) then lived for 35 s: its height at `+0xb8` and `+0xf8` fell from 175 to about 159.9 (onto the ground), a
+  counter at `+0x1d4` rose once a second, `+0x1d0`, `+0x1d8..+0x1e8` changed each read; `H+0x140` stayed 0 and nothing
+  showed. So the crowd is made and grounded but not shown or attached; what attaches it (`H+0x140`) is not read: the
+  game's own flow asks for it from a catch (`0x2a9f880`), so the porter's detection or catch is the likely missing
+  state. `hands` is refused again with this reason.
+- Live hg8, the ghost: its fight record (`+0x20` / `+0x24` the actor id `0xe000`, `+0x28` the bytes 4, 1, 1: type 4
+  and two flags, `+0x30` the territory copy, `+0x3c..+0x64` its place twice, `+0xf4` / `+0xf8` 100.0, `+0x104` 3, the
+  effect slot) was gone at the next read, under 0.5 s after the ghost's entity appeared, with no change seen in
+  between; nothing in the copy changed either. Whatever removes it acts at once on a type-4 fight away from a catch;
+  the ghost stays refused.
   `*(image+0x7becbc0)` is the catcher jellyfish manager.
 - **BT units** in `M = *(image+0x7bbb8c0)`: gazer unit vtable `0x3da58a8`, jellyfish unit `0x3da81d8` (both also read
   live by `unitcensus`, 2026-11-24: gazer pool 256 with `R+0x24` 15, jellyfish pool 400). A gazer actor's live life
