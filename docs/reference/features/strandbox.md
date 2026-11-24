@@ -21,8 +21,8 @@ through the command path and a test driver writes the same ones.
 - **Pages:** Job (name, description, modes, team size, open a saved draft or a server job, fork, undo, close), Line
   (record, stop, undo the last 50 m, clear; corridor width, must follow, grace, finish radius), Points (start,
   checkpoints, move, reorder, delete), Areas (circles), Traps (a catcher boss trap or a MULE trap here or at a
-  checkpoint, fired on entering or leaving an area, a checkpoint, after N s, down or caught; BT traps and whale, titan,
-  Higgs and Cliff listed as not available), Triggers (a message, timefall), Rules (no vehicles, time limit, cases, no
+  checkpoint, fired on entering or leaving an area, a checkpoint, after N s, down or caught; the boss a catcher, an
+  octopus, a quad, the whale or the titan; BT traps, Higgs and Cliff listed as not available), Triggers (a message, timefall), Rules (no vehicles, time limit, cases, no
   death, never down, not caught, no fast travel: off, warn, fail or penalty; allowed hostile actions: shove and
   battery drain, with team friendly fire off; the unreadable rules listed with why), Dry run, Share (save, publish,
   copy). Modes include convoy, race, both, race and hostile, or all three.

@@ -1160,14 +1160,20 @@ bool catcherFarDrop(const discovery::Sampler& s,uint64_t base,const Command& c,c
         if(f.standIn){const uint64_t none=0;farApi.poke(f.territory+TerritoryScene,&none,8);log("SPAWN catcherfar_drop: scene record back to null\n");}
         state.borrowed=Far{};}
     else log("SPAWN catcherfar_drop: no far fight's territory borrowed\n");
-    if(c.mode==1){
-        for(auto& k:state.kept){
-            const std::string why=intact(s,base,k);
-            if(!why.empty()){log("SPAWN catcherfar_drop: "+keptText(k)+" left alone: "+why+"\n");continue;}
-            farApi.release(k.territory);farApi.release(k.resource);
-            log("SPAWN catcherfar_drop: references on "+keptText(k)+" given back\n");}
-        state.kept.clear();}
+    if(c.mode==1)giveBack(s,base,state,farApi,AnyType,log);
     return true;
+}
+size_t giveBack(const discovery::Sampler& s,uint64_t base,FarState& state,const FarApi& farApi,uint8_t type,const Log& log){
+    size_t n=0;std::vector<Kept> keep;
+    for(auto& k:state.kept){
+#ifndef MUTANT_SPAWNERS_GIVEBACK_TYPE
+        if(type!=AnyType&&k.type!=int(type)){keep.push_back(k);continue;}
+#endif
+        const std::string why=intact(s,base,k);
+        if(!why.empty()){log("SPAWN catcherfar_drop: "+keptText(k)+" left alone: "+why+"\n");continue;}
+        farApi.release(k.territory);farApi.release(k.resource);++n;
+        log("SPAWN catcherfar_drop: references on "+keptText(k)+" given back\n");}
+    state.kept=keep;return n;
 }
 
 // ---- Mission scene facts ----

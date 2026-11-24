@@ -37,7 +37,7 @@ const char* bossName(unsigned k){return k<BossKinds?Bosses[k]:"?";}
 std::string bossUnavailable(unsigned k){
     if(k>=BossKinds)return "no such boss";
 #ifndef MUTANT_STRANDBOX_TRAP_ANY
-    if(!jobs::catcherType(Bosses[k]))return "needs the open-world spawner: only catchers start outside their story fights in this build";
+    if(!jobs::trapRuns(Bosses[k]))return "needs the open-world spawner: only catchers, the titan and the whale start outside their story fights in this build";
 #endif
     return {};
 }
@@ -118,7 +118,7 @@ void Editor::buildRows(){
     {auto p=when();p.insert(p.begin(),num("MULEs",1,jobs::MuleTrapMax,2));traps.push_back(mkrow("MULE trap here","mule",p));
      auto q=p;q.push_back(num("at checkpoint",1,jobs::CheckpointsMax,1));traps.push_back(mkrow("MULE trap at a checkpoint","mule",q));}
     traps.push_back(later("BT trap (a BT area)","needs the open-world spawner: no BT area can be made in this build"));
-    traps.push_back(later("Whale, titan, Higgs or Cliff boss trap","needs the open-world spawner: only catchers start outside their story fights"));
+    traps.push_back(later("Higgs or Cliff boss trap","needs the open-world spawner: only catchers, the titan and the whale start outside their story fights"));
     traps.push_back(mkrow("Delete trigger N (0: the last)","trigdel",{num("trigger",0,jobs::TriggersMax,0)}));
     auto& trig=rows_[size_t(Page::Triggers)];
     trig.push_back(textRow("Message","message",jobs::MessageMax,when()));

@@ -77,8 +77,9 @@ struct Restriction { Rule rule=Rule::NoVehicles;On on=On::Fail;bool team=false;u
 enum class WhenKind : uint8_t { Enter, Leave, Checkpoint, StageStart, StageEnd, After, Down, Caught, CasesBelow };
 struct When { WhenKind kind=WhenKind::Enter;std::string ref;unsigned seconds=0;bool sinceStage=false;unsigned cases=0; };
 // Action kinds (named, never command lines). BossTrap is the design's boss trap at a place, by the open-world spawner:
-// a catcher ("catcher" any kind, "octopus", "quad") runs (spawners.h catcherat, inside a loaded BT area); whale, titan,
-// Higgs and Cliff are accepted in a document and refused when they would run. MuleTrap: N MULEs moved to a place
+// a catcher ("catcher" any kind, "octopus", "quad") runs (spawners.h catcherat, inside a loaded BT area); a titan or a
+// whale runs through the arena load (bosstrap.h: the boss's arena objects streamed where the porter is, then catcherfar
+// at the place); Higgs and Cliff are accepted in a document and refused when they would run. MuleTrap: N MULEs moved to a place
 // (mulereinforce). Arena is the TEMPORARY fallback (a Boss Battle replay in the private room, off unless the config
 // allows it).
 enum class ActionKind : uint8_t { Message, Marker, Rain, BossTrap, Arena, Catcher, Alarm, MulesTo, Succeed, Fail, Stage, MuleTrap };
@@ -87,7 +88,14 @@ enum class Where : uint8_t { Self, Team, One };
 struct Action { ActionKind kind=ActionKind::Message;Where where=Where::Self;std::string text,boss,stage;Point at;unsigned seconds=0,replay=0,east=0,count=0; };
 // A boss trap's catcher type for the spawner (0 octopus, 1 quad, 8 any); nullopt: no open-world spawner for that boss.
 std::optional<unsigned> catcherType(const std::string& boss);
+// A boss trap through the arena load (bosstrap.h): the catcher type of a titan (3) or a whale (2); nullopt otherwise.
+std::optional<unsigned> arenaType(const std::string& boss);
+inline bool trapRuns(const std::string& boss){return catcherType(boss)||arenaType(boss);}   // a boss trap this build can run
 constexpr unsigned MuleTrapMax=8;constexpr uint64_t TrapFightMs=30000;   // a trap's catcher must be fighting this soon
+// An arena trap's boss must be fighting this soon after the trap fired (the arena may still be streaming when it fires),
+// and is beaten when its life reads at most ArenaBeatenPercent (bossstate.h, the trap's own actor) while it fights or as
+// its fight ends: a titan or whale whose fight ends with more life left it, and is not beaten.
+constexpr uint64_t ArenaTrapFightMs=120000;constexpr float ArenaBeatenPercent=0.5f;
 struct Trigger { std::string id;When when;Who who=Who::First;bool once=true;unsigned every=0;std::vector<Action> actions; };
 struct Content { std::string catalogue,entry; };   // a story job's entry in the story catalogue
 struct HostileRules { bool shove=true,battery=false; };   // explicit pvp rules always keep friendly fire off
@@ -205,6 +213,7 @@ struct Sample {
     bool suspended=false;                                // replay only: the track says this point was suspended
     bool story=false;                                    // replay only: the track says the story entry's end was reached here
     std::optional<bool> fight;                           // a catcher fight runs (spawners.h readFight); nullopt: not read
+    std::optional<float> bossLife;                       // an arena trap's boss: its life in percent (bossstate.h); nullopt: not read
 };
 // What one call asks of the caller: lines to tell, actions to run (the glue maps them through jobaction.h), events to
 // send to the convoy, the run's end.
@@ -236,6 +245,7 @@ public:
     bool storyDone() const {return storyDone_;}
     const std::optional<StoryEntry>& story() const {return story_;}
     bool trapWatched() const {return trap_.on;}         // a boss trap's fight is awaited or runs (read the fight)
+    bool trapArena() const {return trap_.on&&trap_.arena;}   // ... and it is an arena trap's (read the boss's life too)
     void quiet(bool q){quiet_=q;}                       // the server's replay: no away lines
     void trustUnseen(bool t){trust_=t;}                 // the server's replay: objectives a track cannot show are done
     // State.
@@ -297,7 +307,7 @@ private:
     std::set<unsigned> trapAreas_;                      // areas whose in and out the convoy is told (all triggers, hold)
     std::vector<Breach> breaches_;std::vector<TrackPoint> track_;Arena arena_;uint64_t awayTold_=0;
     std::optional<Vitals> lastVitals_;
-    struct Trap { bool on=false,fighting=false;unsigned trigger=0;uint64_t askedAt=0; };Trap trap_;
+    struct Trap { bool on=false,fighting=false,arena=false;unsigned trigger=0;uint64_t askedAt=0;std::optional<float> life;std::string boss; };Trap trap_;
     std::optional<StoryEntry> story_;bool storyDone_=false;void storyStart(const Sample&,Out&);
 };
 

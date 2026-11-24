@@ -1,0 +1,85 @@
+#pragma once
+// Boss traps with a titan or a whale (docs/reference/features/jobs.md, "Titan and whale traps"): the driver that turns
+// what a job wants (jobrunner.h ArenaWant) into the arena load's and the far fight's steps, one at a time, and gives
+// everything back on every way out. Pure: no game, no clock. mod.cpp runs each step through the guarded code of the lab
+// commands (arenaload.h, spawners.h) and says what it did; the fake world runs them on the Sandbox below.
+//
+// The steps, in order:
+//   Load      arenaload BOSS template: the arena's objects file streamed by its Location (nothing is asked when refused)
+//   Poll      arenaloaded, once a second: the territory listed with the mod's scene record, the body data in, the
+//             territory kept (catcherkeep of the boss's type); Ok once all of it is there
+//   Spawn     catcherfar X Y Z TYPE at the trap's place, once the trap fired; refusals are tried again for SpawnMs
+//   End       catcherat_end 107 (the fight's actor released) for the fight the driver made in this world only
+//   DropFar   catcherfar_drop 0 (the borrowed territory back to its centre, unlisted when catcherfar listed it)
+//   DropKept  the kept references of the boss's type given back (catcherfar_drop 1 for that type only)
+//   Unload    arenaunload (unlisted, the record null, the request released, the reference unlinked)
+// Release runs End, DropFar, DropKept, Unload in that order whatever the phase was; a step that refuses is tried again
+// (backing off to ReleaseEveryMaxMs) and never skipped: arenaunload refuses while the territory is kept or borrowed.
+//
+// The world: nothing runs while the world is not loaded (a load or a Game Over: `Look::loaded` false). When the world is
+// back after one (or the porter or the catcher manager changed), the fight the driver made is forgotten (its actor id
+// names another actor there: End is not called for it) and everything else is released with its own checks
+// (arenaload.h, spawners.h check every object again before a call). A want that is still on loads again afterwards.
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+namespace mod::bosstrap {
+enum class Boss : uint8_t { Titan=0, Whale=1 };
+const char* name(Boss);
+uint8_t catcherType(Boss);                                // 3 titan, 2 whale (spawners.h types)
+std::optional<Boss> of(const std::string&);               // "titan", "whale"
+using Vec3=std::array<double,3>;                          // the game's axes: x, y on the ground, z up
+enum class Step : uint8_t { None, Load, Poll, Spawn, End, DropFar, DropKept, Unload };
+const char* stepName(Step);
+enum class Result : uint8_t { Ok, Waiting, Refused };
+enum class Phase : uint8_t { Idle, Loading, Ready, Fighting, Releasing };
+const char* phaseName(Phase);
+constexpr uint64_t PollEveryMs=1000,LoadMs=90000,SpawnEveryMs=2000,SpawnMs=20000,ReleaseEveryMs=1000,ReleaseEveryMaxMs=30000,AgainMs=30000;
+// What the job wants now. serial: which fight (each trap that fires is a new, higher one; 0 for a preload). A serial's
+// fight is asked once: never again after it ran, was refused or was lost in a load.
+struct Want { bool on=false,fight=false;Boss boss=Boss::Titan;Vec3 at{};uint32_t serial=0; };
+// The world as read this tick: loaded (no load, no Game Over), the porter entity and the catcher manager.
+struct Look { bool loaded=false;uint64_t porter=0,manager=0; };
+struct News { enum class Kind : uint8_t { Loaded, LoadRefused, Fighting, SpawnRefused, WorldChanged, Released } kind;uint32_t serial=0;std::string why; };
+class Driver {
+public:
+    // The one step to run now (None: nothing this tick). Call done() with its result before the next call.
+    Step next(const Want&,const Look&,uint64_t now);
+    void done(Step,Result,const std::string& why,uint64_t now);
+    std::vector<News> take(){auto v=std::move(news_);news_.clear();return v;}
+    Phase phase() const {return phase_;}
+    Boss boss() const {return boss_;}
+    bool active() const {return phase_!=Phase::Idle;}      // something of the arena may be held: fights are not offered
+    bool fightMine() const {return mine_;}                 // the fight runs in this world and the driver made it
+    uint32_t fightSerial() const {return fightSerial_;}
+    const std::string& why() const {return why_;}          // the last refusal
+    std::string statusJson() const;
+private:
+    void release(const std::string& why,uint64_t now);
+    void say(News::Kind k,uint32_t serial,const std::string& why){if(news_.size()<32)news_.push_back({k,serial,why});}
+    Phase phase_=Phase::Idle;Boss boss_=Boss::Titan;Step pending_=Step::None,releasing_=Step::None;
+    bool mine_=false,between_=false;uint64_t porter_=0,manager_=0;
+    uint64_t loadAt_=0,pollAt_=0,spawnFirst_=0,spawnAt_=0,releaseAt_=0,releaseEvery_=ReleaseEveryMs,againAt_=0;
+    uint32_t fightSerial_=0,spawnSerial_=0,spent_=0;Vec3 at_{};std::string why_;std::vector<News> news_;
+    uint64_t loads_=0,spawns_=0,releases_=0,worlds_=0;
+};
+// A game without the game for the fake world and the tests: what each step finds and what it did, in order.
+class Sandbox {
+public:
+    bool loadable=true;unsigned pollsToLoad=2;bool spawnable=true;
+    bool loaded=true;uint64_t porter=1,manager=1;          // the world (Look)
+    bool fight=false;float life=100;uint32_t id=0;           // the boss's fight in this world
+    Look look() const {return {loaded,porter,manager};}
+    Result run(Step,const Vec3& at,Boss,std::string& why);
+    void worldChange(){++porter;++manager;fight=false;id=0;fightWorld_=0;listed=false;}   // a load: the fight's actor was the old world's
+    // State, as the game would hold it.
+    bool requested=false,listed=false,kept=false,borrowed=false;
+    std::vector<std::string> calls;                          // "load", "spawn X Y Z", "end", "dropfar", "dropkept", "unload"
+    unsigned staleEnds=0;                                    // End called for a fight of another world (must stay 0)
+    std::string json() const;
+private:
+    unsigned polls_=0;uint64_t fightWorld_=0;
+};
+}

@@ -11541,3 +11541,15 @@ between leaves the request in place and the listing gone (`arenaloaded` says so;
 back). `catcherfar`'s own checks (parameter resource, body data, free actor) still decide the fight. The scene route
 carries the risks of a scene activated far from the player: its objects at their authored place, its graph program
 starting by itself, and an activation fact that a save made in between carries.
+
+### After a Game Over (job traps, 2026-11-24)
+
+Live: after the titan killed the porter, `arenaunload` and `bosshit` were refused during the Game Over ("world/room
+unavailable or loading"), so the request, the listing, the record and `catcherkeep`'s references stayed across the
+Game Over and the reload. What the reload does to the mod's streaming reference is unknown. A job's titan or whale trap
+(`mod/bosstrap.h`) therefore calls nothing while the game's loading or Game Over flags are set, forgets the fight it
+made once the world is back (its actor id names another actor there), and then gives back the rest in order:
+`catcherfar_drop 0`, the kept references of the boss's type, `arenaunload`. `arenaunload` (and `arenaloaded`) now also
+check that the engine's entry the mod linked still names the arena's Location and UUID; when it does not (a load
+dropped it), the receipt is cleared and nothing is called, and the mod's handle is left as it is (a new `arenaload` is
+refused until the game restarts). Not run live yet.

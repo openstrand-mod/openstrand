@@ -138,6 +138,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "storyboss.h"
 #include "bossstate.h"
 #include "arenaload.h"
+#include "bosstrap.h"
 #include "arenaplan.h"
 #include "route.h"
 #include "jobrunner.h"
@@ -427,29 +428,40 @@ struct Runtime final:ds::Transport {
     // catcherkeep of the boss's type (the nearest listed territory: the arena's), and for the scene route arenakeep 1 as
     // after a replay. By Location the mod's own streaming request keeps the arena's objects, so catcherkeep is all
     // catcherfar needs; arenaunload waits for catcherfar_drop 1.
-    void runArenaLoad(const mod::arenaload::Command& c,bool gameContext){
+    // The result: Complete when the command ran (arenaloaded: the load complete), Waiting (arenaloaded only) or Refused;
+    // last: the last row it logged (its reason).
+    mod::arenaload::Progress runArenaLoad(const mod::arenaload::Command& c,bool gameContext,std::string* last=nullptr){
         namespace al=mod::arenaload;
         const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
         al::Gate g{config.puppetProbe&&!cargoCommand.empty(),gameContext,
             cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13))),farState.borrowed.active};
         g.kept=[this](uint64_t territory){for(const auto& k:farState.kept)if(k.territory==territory)return true;return false;};
-        const auto log=[this](const std::string& row){note(row.c_str());};
+        const auto log=[this,last](const std::string& row){note(row.c_str());if(last){auto r=row;while(!r.empty()&&r.back()=='\n')r.pop_back();const auto nl=r.rfind('\n');*last=nl==std::string::npos?r:r.substr(nl+1);}};
         al::Api api=al::native(sampler->base);
         if(c.verb!=al::Verb::Scene&&g.lab&&g.thread){
             // The listing is the spawners' (their prologue checks throw): without it the by-Location route refuses.
             try{const auto listing=mod::spawners::nativeFar(*sampler);api.list=listing.list;api.unlist=listing.unlist;}
             catch(const std::exception& e){note((std::string("ARENALOAD listing adapter unavailable: ")+e.what()+"\n").c_str());}}
-        if(c.verb==al::Verb::Scene)al::scene(*sampler,c,g,api,arenaLoadState,log);
-        else if(c.verb==al::Verb::Load)al::load(*sampler,c,g,api,arenaLoadState,log);
-        else if(c.verb==al::Verb::Unload)al::unload(*sampler,g,api,arenaLoadState,log);
-        else if(al::loaded(*sampler,g,api,arenaLoadState,log)==al::Progress::Complete&&!arenaLoadState.held){
+        using P=al::Progress;
+        if(c.verb==al::Verb::Scene)return al::scene(*sampler,c,g,api,arenaLoadState,log)?P::Complete:P::Refused;
+        if(c.verb==al::Verb::Load)return al::load(*sampler,c,g,api,arenaLoadState,log)?P::Complete:P::Refused;
+        if(c.verb==al::Verb::Unload)return al::unload(*sampler,g,api,arenaLoadState,log)?P::Complete:P::Refused;
+        const auto progress=al::loaded(*sampler,g,api,arenaLoadState,log);
+        if(progress==P::Complete&&!arenaLoadState.held){
             arenaLoadState.held=true;const bool stream=arenaLoadState.stream;
             mod::spawners::Command keep;keep.verb=mod::spawners::Verb::CatcherKeep;keep.type=al::catcherType(arenaLoadState.boss);
             mod::spawners::Command hold;hold.verb=mod::spawners::Verb::ArenaKeep;hold.mode=1;
             note(("ARENALOAD holds: asking catcherkeep "+std::to_string(keep.type)+(stream?"":" and arenakeep 1")+" (the SPAWN lines follow; catcherkept reads the result)\n").c_str());
             runSpawner(keep,anchorNow(),gameContext);if(!stream)runSpawner(hold,anchorNow(),gameContext);}
+        return progress;
     }
-    void runSpawner(const mod::spawners::Command& c,const mod::puppet::Anchor& anchor,bool gameContext,uint64_t retryUntil=0){
+    // The spawner lines' result for a caller that needs it (the titan and whale trap driver): false with spawnWhy when the
+    // gate or the command refused. queue: a refused cleanup line is tried again by tickSpawners (the driver retries itself).
+    std::string spawnWhy;bool spawnOk=true;
+    bool runSpawner(const mod::spawners::Command& c,const mod::puppet::Anchor& anchor,bool gameContext,uint64_t retryUntil=0,bool queue=true){
+        spawnWhy.clear();spawnOk=true;runSpawnerLine(c,anchor,gameContext,retryUntil,queue);return spawnOk;}
+    void spawnRefused(const std::string& why){spawnOk=false;spawnWhy=why;}
+    void runSpawnerLine(const mod::spawners::Command& c,const mod::puppet::Anchor& anchor,bool gameContext,uint64_t retryUntil,bool queue){
         auto log=[this](const std::string& row){note(row.c_str());};
         mod::spawners::Gate g;g.puppetProbe=config.puppetProbe&&!cargoCommand.empty();g.gameThread=gameContext;g.inWorld=inWorldNow();g.inEvent=inEvent;g.riding=cache.local.vehicle!=0;
         g.loaded=cache.available&&!cache.gated;
@@ -513,11 +525,11 @@ struct Runtime final:ds::Transport {
             return;}
         if(c.verb==V::ArenaDrop||c.verb==V::CatcherFarDrop){   // also in the private room (ak1: the test is there)
             mod::spawners::Gate r=g;r.inWorld=true;r.inEvent=false;r.riding=false;
-            if(auto why=mod::spawners::gate(r);!why.empty()){log("SPAWN refused: "+why+"\n");return;}
+            if(auto why=mod::spawners::gate(r);!why.empty()){log("SPAWN refused: "+why+"\n");spawnRefused(why);return;}
             try{auto farApi=mod::spawners::nativeFar(*sampler);
                 if(c.verb==V::ArenaDrop)mod::spawners::arenaDrop(*sampler,sampler->base,farState,farApi,log);
-                else mod::spawners::catcherFarDrop(*sampler,sampler->base,c,farApi,farState,log);}
-            catch(const std::exception& e){log(std::string("SPAWN unavailable: ")+e.what()+"\n");}
+                else if(!mod::spawners::catcherFarDrop(*sampler,sampler->base,c,farApi,farState,log))spawnRefused("catcherfar_drop refused (a catcher fight still runs, or arenarestore holds a listing)");}
+            catch(const std::exception& e){log(std::string("SPAWN unavailable: ")+e.what()+"\n");spawnRefused(std::string("unavailable: ")+e.what());}
             return;}
         if(c.verb==V::CatcherKept){   // read only: also in the private room or a load
             mod::spawners::Gate r=g;r.inWorld=true;r.inEvent=false;r.riding=false;
@@ -525,7 +537,8 @@ struct Runtime final:ds::Transport {
             mod::spawners::catcherKept(*sampler,sampler->base,farState,log);return;}
         if(auto why=mod::spawners::gate(g,c);!why.empty()){
             // A trap's cleanup is never lost: again on a later tick (after a load it finds nothing of the old world's).
-            if(mod::spawners::cleanup(c)&&gameContext&&g.puppetProbe&&spawnRetry.size()<16){
+            spawnRefused(why);
+            if(queue&&mod::spawners::cleanup(c)&&gameContext&&g.puppetProbe&&spawnRetry.size()<16){
                 if(!retryUntil)log("SPAWN cleanup line waits: "+why+"\n");
                 spawnRetry.push_back({c,retryUntil?retryUntil:mod::nowMs()+SpawnRetryMs});return;}
             log("SPAWN refused: "+why+"\n");news(why);return;}
@@ -550,6 +563,7 @@ struct Runtime final:ds::Transport {
                 const bool release=c.mode%mod::spawners::NoSphere==mod::spawners::EndRelease;
                 const auto* last=spawnMade.fight?&*spawnMade.fight:release&&spawnMade.sent?&*spawnMade.sent:nullptr;
                 const bool sent=mod::spawners::catcherEnd(*sampler,sampler->base,c,api,last,spawnMade.point?&*spawnMade.point:nullptr,log);
+                if(!sent)spawnRefused("catcherat_end did not end the fight (the mod log says why)");
                 if(sent){   // ended: a second command finds no fight of ours
                     if(release)spawnMade.sent.reset();else if(spawnMade.fight)spawnMade.sent=spawnMade.fight;
                     spawnMade.fight.reset();spawnMade.point.reset();
@@ -562,10 +576,10 @@ struct Runtime final:ds::Transport {
             else if(c.verb==V::CatcherFar){
                 auto api=mod::spawners::nativeCatcher(*sampler);auto farApi=mod::spawners::nativeFar(*sampler);
                 auto r=mod::spawners::catcherFar(*sampler,sampler->base,c,api,farApi,farState,log);
-                if(r.refused.empty()){spawnMade.fight=r;spawnMade.point=c.at;}}
+                if(r.refused.empty()){spawnMade.fight=r;spawnMade.point=c.at;}else spawnRefused(r.refused);}
             else if(c.verb==V::MissionStart){auto m=mod::spawners::nativeMissions(*sampler);mod::spawners::missionStart(*sampler,sampler->base,c,m,log);}
             else if(c.verb==V::SceneFact){auto facts=mod::spawners::nativeFacts(*sampler);mod::spawners::sceneFact(*sampler,sampler->base,c,facts,log);}
-            else if(c.verb==V::CatcherFarDrop){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::catcherFarDrop(*sampler,sampler->base,c,farApi,farState,log);}
+            else if(c.verb==V::CatcherFarDrop){auto farApi=mod::spawners::nativeFar(*sampler);if(!mod::spawners::catcherFarDrop(*sampler,sampler->base,c,farApi,farState,log))spawnRefused("catcherfar_drop refused");}
             else if(c.verb==V::WarriorAt||c.verb==V::WarriorRelease){
                 auto api=mod::spawners::nativeMules(*sampler);uint64_t manager=0;
                 sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
@@ -579,9 +593,87 @@ struct Runtime final:ds::Transport {
                 spawnMade.addMules(c.trap,made);}
             else{auto api=mod::spawners::nativeMules(*sampler);   // this key's MULEs only (a job trap's, or the lab's own)
                 auto ids=spawnMade.takeMules(c.trap);spawnMade.addMules(c.trap,mod::spawners::muleRelease(*sampler,sampler->base,c,api,ids,log));}
-        }catch(const std::exception& e){log(std::string("SPAWN unavailable: ")+e.what()+"\n");news(std::string("unavailable: ")+e.what());}
+        }catch(const std::exception& e){log(std::string("SPAWN unavailable: ")+e.what()+"\n");news(std::string("unavailable: ")+e.what());spawnRefused(std::string("unavailable: ")+e.what());}
     }
     std::vector<std::pair<std::string,std::string>> spawnNews;   // what the spawner commands did (verb, refusal or ""), for tickJobs
+    // ---- Titan and whale traps (bosstrap.h, docs/reference/features/jobs.md "Titan and whale traps") -----------------
+    // The driver runs on the game thread (tickArenaTrap): each step through the lab commands' own guarded code (the
+    // arena load's and the spawners' gates, pins and checks; no command lines). The job glue's want is taken in tickJobs
+    // (arenaWanted); the driver's news go back to the glue at the next tickJobs (arenaNews). arenaLoadMine: the arena
+    // load in arenaLoadState is the driver's (a lab arenaload is never given back by it).
+    mod::bosstrap::Driver arenaTrap;mod::jobrunner::ArenaWant arenaWanted;std::vector<mod::bosstrap::News> arenaNews;bool arenaLoadMine=false;
+    std::string arenaWhyNoted;
+#ifdef MOD_FAKE_NETWORK
+    mod::bosstrap::Sandbox fakeArena;   // the fake world's arena, far fight and world (mod_test_arena_trap)
+#endif
+    bool arenaKept(uint8_t type){
+        for(const auto& k:farState.kept)if(k.type==int(type)&&mod::spawners::intact(*sampler,sampler->base,k).empty())return true;
+        return false;}
+    mod::bosstrap::Result arenaStep(mod::bosstrap::Step step,const mod::bosstrap::Want& w,std::string& why){
+        namespace bt=mod::bosstrap;
+#ifdef MOD_FAKE_NETWORK
+        return fakeArena.run(step,w.at,arenaTrap.boss(),why);
+#else
+        using R=bt::Result;namespace al=mod::arenaload;namespace sp=mod::spawners;using P=al::Progress;
+        const al::Boss boss=arenaTrap.boss()==bt::Boss::Titan?al::Boss::Titan:al::Boss::Whale;const uint8_t type=bt::catcherType(arenaTrap.boss());
+        try{
+            switch(step){
+            case bt::Step::Load:{al::Command c;c.verb=al::Verb::Load;c.boss=boss;c.templateRoute=true;c.uuid=al::sceneUuid(boss);
+                if(runArenaLoad(c,true,&why)!=P::Complete)return R::Refused;arenaLoadMine=true;return R::Ok;}
+            case bt::Step::Poll:{al::Command c;c.verb=al::Verb::Loaded;
+                const auto p=runArenaLoad(c,true,&why);if(p==P::Refused)return R::Refused;if(p==P::Waiting)return R::Waiting;
+                if(arenaKept(type))return R::Ok;
+                sp::Command keep;keep.verb=sp::Verb::CatcherKeep;keep.type=type;runSpawner(keep,anchorNow(),true,0,false);   // again (refused while riding, say)
+                if(arenaKept(type))return R::Ok;
+                why="the arena's territory is not kept yet (catcherkeep "+std::to_string(type)+": the mod log says why)";return R::Waiting;}
+            case bt::Step::Spawn:{sp::Command c;c.verb=sp::Verb::CatcherFar;c.at=w.at;c.hasAt=true;c.type=type;c.mode=0;
+                if(runSpawner(c,anchorNow(),true,0,false))return R::Ok;why=spawnWhy;return R::Refused;}
+            case bt::Step::End:{
+                if(!spawnMade.fight){why.clear();return R::Ok;}   // forgotten at a load (spawners.h Made::world), or ended
+                sp::Command c;c.verb=sp::Verb::CatcherAtEnd;c.mode=sp::NoSphere+sp::EndRelease;
+                if(runSpawner(c,anchorNow(),true,0,false))return R::Ok;
+                why=spawnWhy;const uint32_t id=spawnMade.fight?spawnMade.fight->id:sp::NoActor;bool running=false;
+                for(uint32_t x:sp::readFight(*sampler,sampler->base).ids)running=running||(x&sp::NoActor)==(id&sp::NoActor);
+                if(!running&&spawnMade.fight){note("ARENATRAP the trap's fight is over already: nothing to end\n");spawnMade.fight.reset();spawnMade.point.reset();return R::Ok;}
+                return R::Refused;}
+            case bt::Step::DropFar:{sp::Command c;c.verb=sp::Verb::CatcherFarDrop;c.mode=0;
+                if(runSpawner(c,anchorNow(),true,0,false))return R::Ok;why=spawnWhy;return R::Refused;}
+            case bt::Step::DropKept:{
+                sp::Gate g;g.puppetProbe=config.puppetProbe&&!cargoCommand.empty();g.gameThread=true;g.inWorld=true;g.loaded=cache.available&&!cache.gated;
+                if(auto no=sp::gate(g);!no.empty()){why=no;return R::Refused;}
+                if(!farState.restored.empty()){why="arenarestore has a territory listed (arenadrop first)";return R::Refused;}
+                auto farApi=sp::nativeFar(*sampler);sp::giveBack(*sampler,sampler->base,farState,farApi,type,[this](const std::string& row){note(row.c_str());});return R::Ok;}
+            case bt::Step::Unload:{
+                if(!arenaLoadState.active||!arenaLoadMine){arenaLoadMine=false;why.clear();return R::Ok;}   // nothing of the driver's
+                al::Command c;c.verb=al::Verb::Unload;
+                if(runArenaLoad(c,true,&why)!=P::Complete)return R::Refused;arenaLoadMine=false;return R::Ok;}
+            default:return R::Ok;}
+        }catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
+#endif
+    }
+    void tickArenaTrap(uint64_t now){
+        namespace bt=mod::bosstrap;
+        bt::Want w;
+        if(arenaWanted.on)if(auto b=bt::of(arenaWanted.boss)){w.on=true;w.boss=*b;w.fight=arenaWanted.fight;w.serial=arenaWanted.serial;
+            w.at={arenaWanted.at.x,arenaWanted.at.z,arenaWanted.at.y};}   // presence axes (y up) to the game's (z up)
+        if(!w.on&&!arenaTrap.active())return;
+        bt::Look look;
+#ifdef MOD_FAKE_NETWORK
+        look=fakeArena.look();if(fakeJobFlagsKnown&&(fakeJobFlags&mod::jobs::FlagGameOver))look.loaded=false;
+#else
+        if(!sampler)return;
+        {const auto l=spawnLook();look.loaded=l.loaded;look.porter=l.porter;look.manager=l.manager;}
+#endif
+        const auto step=arenaTrap.next(w,look,now);
+        if(step!=bt::Step::None){
+            std::string why;const auto r=arenaStep(step,w,why);arenaTrap.done(step,r,why,now);
+            const std::string row=std::string("ARENATRAP ")+bt::name(arenaTrap.boss())+" "+bt::stepName(step)+": "+(r==bt::Result::Ok?"ok":r==bt::Result::Waiting?"waiting":"refused")+(why.empty()?"":" ("+why+")");
+            if(step!=bt::Step::Poll||r!=bt::Result::Waiting||why!=arenaWhyNoted){note((row+"\n").c_str());arenaWhyNoted=step==bt::Step::Poll&&r==bt::Result::Waiting?why:std::string();}}
+        for(auto& n:arenaTrap.take()){
+            static const char* const kinds[]={"loaded","load refused","fighting","fight refused","another world","released"};
+            note(("ARENATRAP "+std::string(kinds[size_t(n.kind)])+(n.serial?" (fight "+std::to_string(n.serial)+")":std::string())+(n.why.empty()?"":": "+n.why)+"\n").c_str());
+            if(arenaNews.size()<32)arenaNews.push_back(n);}
+    }
     std::filesystem::path bodyCommand;std::unique_ptr<mod::body::Probe> body;   // own-body experiment (body.h)
     // More Sams (others.h): bodies made and driven exactly like the partner's own body. bodyParts gives the game's calls
     // for one more (native builds only). crowdBodies is the lab command "crowd N" in puppet.double: N bodies standing in
@@ -3316,7 +3408,7 @@ struct Runtime final:ds::Transport {
     // The server's jobs (jobclient.h, with job_token and online_server): its policy over the config, jobs fetched by id,
     // the list, the board, likes, publishing, and the run's reports. Every call on the worker's thread.
     std::unique_ptr<mod::jobclient::Worker> jobWorker;std::optional<mod::jobclient::Policy> jobPolicy;mod::jobclient::Reports jobReports_;uint64_t jobPolicyAt=0;
-    std::vector<mod::hudmarkers::Mark> jobMarksNow;std::atomic<uint64_t> fakeJobFlags{0};std::atomic<bool> fakeJobFlagsKnown{false};std::atomic<int> fakeJobFight{-1};std::optional<bool> jobFight;uint64_t jobFightAt=0;
+    std::vector<mod::hudmarkers::Mark> jobMarksNow;std::atomic<uint64_t> fakeJobFlags{0};std::atomic<bool> fakeJobFlagsKnown{false};std::atomic<int> fakeJobFight{-1};std::optional<bool> jobFight;std::optional<float> jobLife;uint64_t jobFightAt=0;
     // The job board (jobboard.h): a telop page of the server's community jobs and the story catalogue, opened from F7's Job
     // board, job_board_key or `puppet.job page open`; its rows post puppet.job lines. A story job's standard order is read
     // once a second while its run needs it (jobrunner.h OrderWatch).
@@ -3325,6 +3417,7 @@ struct Runtime final:ds::Transport {
     mod::jobaction::Facts jobFacts(){
         mod::jobaction::Facts f;f.limit=mod::jobs::tierOf(config.jobActions).value_or(mod::jobs::Tier::Message);f.saves=config.jobSaves;f.fallback=config.jobArenaFallback;
         f.spawner=true;    // the open-world spawner commands (spawners.h) are in this build
+        f.arenaBosses=config.jobArenaBosses;   // titan and whale traps through the arena load (bosstrap.h)
         f.cargoCommands=config.puppetProbe&&!cargoCommand.empty();f.enemyPositions=config.shareEnemyPositions;
         const bool pose=cache.available&&!cache.gated;const bool event=gameEvent?gameEvent():inEvent;
         f.inWorld=pose&&!event;f.inEvent=event;f.down=(cache.local.flags&(ds::Down|ds::Caught))!=0;
@@ -3494,6 +3587,7 @@ struct Runtime final:ds::Transport {
             else note("JOB unknown command\n");}
         jobServerAnswers(now);
         if(!g.loaded()){
+            arenaWanted={};arenaNews.clear();   // nothing wanted: the arena driver gives back what it holds
             jobPostLines(now);   // a job unloaded mid-run (puppet.job unload, a stopped dry run): its traps' cleanup lines
             for(auto& l:g.takeLog())note(l.c_str());
             for(auto& l:g.takeLines())jobSay(l);
@@ -3517,6 +3611,13 @@ struct Runtime final:ds::Transport {
         if(sampler){auto u=mod::ui::read(*sampler,sampler->base,cache.available);s.flagsKnown=u.flagsKnown;s.flags=u.flags;}
 #endif
         for(auto& n:spawnNews)g.spawnResult(n.first,n.second);spawnNews.clear();
+        // The titan and whale trap driver's news for the fights it was asked for.
+        for(auto& n:arenaNews){using K=mod::bosstrap::News::Kind;
+            const uint32_t serial=n.serial?n.serial:(arenaWanted.fight?arenaWanted.serial:0);
+            if(n.kind==K::Fighting)g.arenaFight(n.serial,true,"");
+            else if(n.kind==K::SpawnRefused||n.kind==K::LoadRefused)g.arenaFight(serial,false,n.why);
+            else if(n.kind==K::WorldChanged&&n.serial)g.arenaFight(n.serial,false,n.why);}
+        arenaNews.clear();
         // A story job's standard order: the order's record and its cases, once a second while the run needs them.
         if(const uint64_t id=g.storyOrder();id&&now>=jobOrderAt+1000){jobOrderAt=now;
 #ifdef MOD_FAKE_NETWORK
@@ -3529,8 +3630,24 @@ struct Runtime final:ds::Transport {
                 for(auto& x:orders)if(x.id==id){o.found=true;o.state=x.state;o.result=x.result;o.detail=x.detail;}
                 for(auto& u:units)if(u.mission==id){++o.units;if(u.state==mod::orders::Delivered)++o.delivered;}
                 g.orderSeen(o,now);}}
+        // A titan or whale trap's own fight (bosstrap.h): its record active and the boss's life (bossstate.h), by the
+        // fight's actor id, twice a second; nothing of it while the driver has made no fight in this world.
+        if(g.runner()&&g.runner()->trapArena()){
+#ifdef MOD_FAKE_NETWORK
+            if(arenaTrap.fightMine()){s.fight=fakeArena.fight;s.bossLife=fakeArena.life;}else s.fight=false;
+#else
+            if(sampler&&now>=jobFightAt+500){jobFightAt=now;jobFight=false;jobLife.reset();
+                if(arenaTrap.fightMine()&&spawnMade.fight)try{
+                    const uint32_t id=spawnMade.fight->id&mod::bossstate::NoActor;const auto snap=mod::bossstate::read(*sampler,anchorNow().entity);
+                    for(const auto& r:snap.records)if(r.active&&(r.id&mod::bossstate::NoActor)==id)jobFight=true;
+                    for(const auto& a:snap.actors)if((a.id&mod::bossstate::NoActor)==id&&a.life&&a.life->full>0)jobLife=a.life->current/a.life->full*100.f;
+                    if(!snap.recordsKnown)jobFight.reset();
+                }catch(const std::exception&){jobFight.reset();}}
+            s.fight=jobFight;s.bossLife=jobLife;
+#endif
+        }
         // A boss trap's catcher fight (spawners.h readFight), twice a second while one is awaited or runs.
-        if(g.runner()&&g.runner()->trapWatched()){
+        else if(g.runner()&&g.runner()->trapWatched()){
 #ifdef MOD_FAKE_NETWORK
             if(fakeJobFight>=0)s.fight=fakeJobFight!=0;
 #else
@@ -3543,6 +3660,7 @@ struct Runtime final:ds::Transport {
         if(storyBoss){const auto& d=storyBoss->damage();bossOwn+=d.own;bossTotal+=d.total;bossKnown|=d.known;}
         g.bossTotals(bossOwn,bossTotal,bossKnown);
         g.tick(s,facts,now);
+        arenaWanted=g.arenaWant(s.at,double(config.jobArenaPreloadMetres));
         jobPostLines(now);
         // Out to the relay, in order; what the client holds back (its rate) waits for the next tick.
         {size_t n=0;const auto& q=g.signals();
@@ -5925,6 +6043,9 @@ struct Runtime final:ds::Transport {
         if(l.fights.active>0)l.catchers=mod::bts::readCatchers(*sampler,sampler->base);
         if(fights->role()!=mod::fights::Role::None)l.gazers=mod::bts::readGazers(*sampler,sampler->base);
 #endif
+#ifndef MOD_MUTANT_ARENA_TRAP_OFFERED
+        if(arenaTrap.phase()==mod::bosstrap::Phase::Fighting||arenaTrap.fightMine())l.boss=true;   // a titan or whale trap's fight: never offered, never a visit (jobrunner.h)
+#endif
         fights->tick(l,crowd->client(),now);
     }
     // Story bosses fought together (storyboss.h): config `group_bosses`, over the broadcast client's fight channel
@@ -8085,7 +8206,7 @@ struct Runtime final:ds::Transport {
             if(gameContext)tickNotices(now);
             stage="help";stages.enter("help",mod::nowUs());
             if(gameContext)tickHelp(now);
-            if(gameContext){tickSpawners(now);tickRoomExit(now);tickBossState(now,gameContext);}
+            if(gameContext){tickSpawners(now);tickArenaTrap(now);tickRoomExit(now);tickBossState(now,gameContext);}
             stage="cargo command";stages.enter("cargo command",mod::nowUs());
 #ifdef MOD_FAKE_NETWORK
             // The fake world has no cargo calls, so nothing there takes puppet.cargo. It takes the one line whose effect is
@@ -8884,6 +9005,11 @@ MOD_API void mod_test_set_order(uint64_t id,unsigned number,unsigned cases,unsig
 MOD_API void mod_test_set_job_flags(uint64_t flags,int known) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;runtime->fakeJobFlags=flags;runtime->fakeJobFlagsKnown=known!=0;}
 // A catcher fight for the job runner's boss trap in the fake world: 1 runs, 0 none, -1 not read.
 MOD_API void mod_test_set_job_fight(int on) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;runtime->fakeJobFight=on;}
+// The fake world's arena for a titan or whale trap (bosstrap.h Sandbox): 1 the world loaded (v 0/1), 2 another world
+// (a load: the fight's actor gone), 3 the boss's life (percent), 4 the fight runs (0/1), 5 a fight can start (0/1),
+// 6 the polls a load takes, 7 a load can be asked (0/1).
+MOD_API void mod_test_arena_trap(int op,double v) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);auto& a=r.fakeArena;
+    switch(op){case 1:a.loaded=v!=0;break;case 2:a.worldChange();break;case 3:a.life=float(v);break;case 4:a.fight=v!=0;break;case 5:a.spawnable=v!=0;break;case 6:a.pollsToLoad=unsigned(v);break;case 7:a.loadable=v!=0;break;default:break;}}
 MOD_API void mod_test_set_call(int on) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);r.fakeCall=on!=0;}
 // The fake porter's Odradek scan (group_scan): his scan counter (pulse; -1 unreadable), the scanner's range (0: unknown) and
 // what the scan found, `count` rows of five numbers: kind (1 a BT, 2 cargo), x, y, z (the core's State axes, y up), and a
@@ -9288,6 +9414,10 @@ unsigned mod_status(char* out,unsigned cap) {
          <<",\"together_from\":\""<<Runtime::routeJson(r.routeTogetherFrom)<<"\"}";
         o<<",\"bossstate_sample_ms\":"<<r.bossStateSampled<<",\"bossstate\":"<<r.bossStateJson;
         o<<",\"job\":"<<(r.jobGlue?r.jobGlue->statusJson():std::string("{\"on\":false,\"state\":\"off\"}"));
+        o<<",\"arena_trap\":"<<r.arenaTrap.statusJson();
+#ifdef MOD_FAKE_NETWORK
+        o<<",\"fake_arena\":"<<r.fakeArena.json();
+#endif
         o<<",\"job_caption\":{\"up\":"<<(r.jobCaption.up()?"true":"false")<<",\"shows\":"<<r.fakeJobShows<<",\"hides\":"<<r.fakeJobHides<<"}";
         o<<",\"strandbox\":"<<r.strandboxStatus();
         o<<",\"job_board\":"<<r.jobBoardStatus();

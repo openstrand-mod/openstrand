@@ -72,10 +72,14 @@ std::string Gate::check(const jobs::Dispatch& d,const Facts& f,uint64_t now){
     if(tierOf(k)>f.limit)return std::string("above this server's tier (")+jobs::tierName(f.limit)+")";
 #endif
     if(k==K::Catcher&&!f.saves)return "it writes the save (job_saves is off)";
-    if(k==K::BossTrap&&!jobs::catcherType(d.action.boss))return "needs the open-world spawner (none yet for "+d.action.boss+")";
+    if(k==K::BossTrap&&!jobs::trapRuns(d.action.boss))return "needs the open-world spawner (none yet for "+d.action.boss+")";
+    const bool arena=k==K::BossTrap&&!jobs::catcherType(d.action.boss)&&jobs::arenaType(d.action.boss);   // a titan or whale trap
+#ifndef MUTANT_JOB_ARENA_UNGATED
+    if(arena&&!f.arenaBosses)return "titan and whale traps are off here (job_arena_bosses)";
+#endif
     if((k==K::BossTrap||k==K::MuleTrap)&&!f.spawner)return "needs the open-world spawner (not in this build)";
     if(k==K::Arena&&!f.fallback)return "the private-room fallback is off (job_arena_fallback)";
-    if(!line(d.action,d.step))return "out of bounds";
+    if(!arena&&!line(d.action,d.step))return "out of bounds";
     if(!f.cargoCommands)return "off here (the cargo commands need puppet_probe)";
     if(k==K::MulesTo&&!f.enemyPositions)return "off here (MULE moves need share_enemy_positions)";
     const bool second=k==K::Arena&&d.step==1;   // the replay code: in the private room, not in the world

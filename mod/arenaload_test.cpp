@@ -303,6 +303,9 @@ int main(){try{
      g.kept=[](uint64_t){return false;};CHECK(w.giveBack(g));CHECK(w.order()=="Ukru");}
     {World w=ready();w.put(World::T+TerritoryScene,uint64_t(0x999000));CHECK(w.giveBack());CHECK(w.order()=="Uru");CHECK(w.get<uint64_t>(World::T+TerritoryScene)==0x999000);}   // another's record is left
     {World w=ready();w.put(World::CM+TerritoryCount,int32_t(0));CHECK(w.giveBack());CHECK(w.order()=="kru");}                                                         // another world's manager
+    {World w=ready();w.put(World::SE+EntryUuid,Uuid{{7}});const auto before=w.memory;CHECK(w.poll()==Progress::Refused);CHECK(w.has("no longer names"));   // the entry dropped at a load
+     CHECK(w.giveBack());CHECK(w.calls.empty()&&!w.state.active&&w.memory==before);}
+    {World w=ready();w.memory[World::LTXT]='x';CHECK(w.giveBack());CHECK(w.calls.empty()&&!w.state.active);}
     {World w=ready();w.put(World::B+StreamUnlinkFn,uint8_t(0x90));const auto before=w.memory;CHECK(!w.giveBack());CHECK(w.calls.empty()&&w.state.active&&w.memory==before);}
     {World w=ready();Gate g{true,true,true};g.thread=false;CHECK(!w.giveBack(g));CHECK(w.calls.empty()&&w.state.active);}
     std::cout<<"arena load: fake-world scene tree probe, both loads, progress and give-back passed\n";return 0;

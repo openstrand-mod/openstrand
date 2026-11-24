@@ -87,6 +87,8 @@ The eight discovery RVA keys: `discovery_player_rva`, `discovery_worldnode_rva`,
 | `job_actions` | string `message`, `weather`, `enemies`, `boss` | `enemies`; `boss` in test mode | The highest action tier a job may use here | [doc](features/jobs.md#interfaces-as-built-the-server) |
 | `job_saves` | bool | false | Lets a job use actions that write the save | [doc](features/jobs.md#interfaces-as-built-the-server) |
 | `job_arena_fallback` | bool | false | Lets a boss trap fall back to a private-room Boss Battle replay | [doc](features/jobs.md#interfaces-as-built-the-server) |
+| `job_arena_bosses` | bool | false; true in test mode | Titan and whale boss traps: the boss's arena loaded where the porter is and the boss fought at the trap's place | [doc](features/jobs.md#titan-and-whale-traps) |
+| `job_arena_preload_metres` | integer 0..5000 | 500 | The arena of a titan or whale trap ahead is loaded within this distance of its place; 0: when the trap fires | [doc](features/jobs.md#titan-and-whale-traps) |
 | `job_token` | string, letters and digits, at most 64 | absent | The server's job token: its job policy, jobs by id, run reports, likes, publishing | [doc](features/jobs.md#interfaces-as-built-the-server) |
 | `strandbox` | bool | false; true in test mode when `jobs` is on | Strandbox, the job editor (F7) | [doc](features/strandbox.md) |
 | `strandbox_key` | integer 0..254 | 117 (F6) with `strandbox`, else 0 | Strandbox's own key, without the debug menu; 0: off | [doc](features/strandbox.md) |

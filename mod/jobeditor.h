@@ -36,8 +36,9 @@ const char* pageName(Page);
 enum class On : uint8_t { Enter=0, Leave=1, Checkpoint=2, After=3, Down=4, Caught=5 };
 constexpr unsigned OnLast=5;
 const char* onName(unsigned);
-// The boss kinds of a boss trap, in the kind picker's order (jobs.h BossNames); only a catcher starts outside its story
-// fight (spawners.h catcherat), the others are listed as not available.
+// The boss kinds of a boss trap, in the kind picker's order (jobs.h BossNames); a catcher (spawners.h catcherat), the
+// whale and the titan (the arena load, bosstrap.h) start outside their story fights; Higgs and Cliff are listed as not
+// available.
 constexpr unsigned BossKinds=7;
 const char* bossName(unsigned);
 std::string bossUnavailable(unsigned);  // "" when a boss trap of this kind can run in this build

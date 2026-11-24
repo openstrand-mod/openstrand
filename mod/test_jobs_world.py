@@ -9,12 +9,15 @@ in group play with `jobs` and the real coop-world relay.
 - by "all" with Cee in the convoy: Cee rides a vehicle (no_vehicles, each) and fails out; Ann and Bob go on and finish.
 - Dee runs a race alone with the private-room fallback on: entering the trap's area posts `privateroom 1`, the room
   (made-up flags) brings `replaycode 289`, the boss beaten and back, the job finishes; a titan boss trap is refused
-  "needs the open-world spawner"; a MULE trap is posted as `mulereinforce` and cleaned up (`mulerelease 0 KEY`, its own MULEs) when its stage ends; a job above `job_actions` is refused at load.
+  without job_arena_bosses; a MULE trap is posted as `mulereinforce` and cleaned up (`mulerelease 0 KEY`, its own MULEs) when its stage ends; a job above `job_actions` is refused at load.
 - Traps in a convoy: Ann (host_fights), Bob (join_fights) and Cee (no fights) start a convoy; Ann sets off a catcher
   boss trap and a MULE trap. Ann's game posts `catcherat` and `mulereinforce`; Bob's and Cee's post their own
   `mulereinforce` at the same place and no `catcherat`. Ann's catcher fight (made up here, as the game would start it)
   is offered and Bob joins it as a visitor. When the stage ends, Ann's game ends her fight and releases her MULEs, Bob's
   ends the copy he shows and releases his MULEs, Cee's releases his MULEs and ends no fight (he shows none).
+- Titan and whale traps (bossTraps): the arena loaded ahead, the fight at the place, beaten by its life, given back in
+  order at the stage's end, after a Game Over and its load (the old fight never ended), on abandon; in a convoy the
+  fight is the member's own and never offered (fake-arena-trap-offered.so: Bob joins it, and must fail).
 - The job board and story jobs: the board lists the server's job and loads it, a Boss Battle story job runs through the
   room, a standard order story job starts only when available and finishes when completed; an unverified entry is
   refused; no board without `jobs`.
@@ -195,7 +198,7 @@ def arena(library,world_):
             oracle(run(games,2,lambda:jobs(d.status())['state']=='suspended'),('the trap did not suspend the run',jobs(d.status())))
             s=jobs(d.status())
             oracle(any(p.endswith('privateroom 1') for p in s['posted']) and not any('replaycode' in p for p in s['posted']),('the room first',s['posted']))
-            oracle(any('needs the open-world spawner' in r for r in s['refused']),('the boss trap refused',s['refused']))
+            oracle(any('job_arena_bosses' in r for r in s['refused']),('the titan trap refused (job_arena_bosses off)',s['refused']))
             oracle(any(re.search(r'mulereinforce 2 25 3 5 \d+$',p) for p in s['posted']),('the MULE trap posted in the game\'s axes',s['posted']))
             # Its handler either ran (then its cleanup comes when stage 1 ends) or refused (said as the trap's message).
             mule_refused=any(r.startswith('mule_trap:') for r in s['refused'])
@@ -502,7 +505,80 @@ def hostileRace(library,world_):
             if before is None:os.environ.pop('XDG_STATE_HOME',None)
             else:os.environ['XDG_STATE_HOME']=before
 
-PROPERTIES=dict(convoy=convoy,all=allConvoy,arena=arena,traps=convoyTraps,server=serverRound,story=boardAndStory,hostile=hostileRace)
+def bossTraps(library,world_):
+    """Titan and whale traps (bosstrap.h) on the fake world's arena (mod_test_arena_trap): Dee alone; the titan's arena
+    loaded ahead of the trap, the fight at its place when c1 fires it, the boss's life at 0 beats it and the stage's end
+    gives everything back in order (end, dropfar, dropkept, unload). Again with a Game Over in the fight: nothing is asked
+    in the Game Over and the load after it, and in the new world the old fight is never ended (no `end`); the rest is
+    given back. Again abandoned in the fight: given back. Then a convoy: Ann (host_fights) sets the trap off, Bob
+    (join_fights) hears of it and makes nothing; Ann's fight is never offered, so Bob never joins it."""
+    global world;world=world_
+    trap=[{'id':'t3','when':{'checkpoint':'c1'},'do':[{'boss_trap':{'boss':'titan','at':[30,5,10]}}]}]
+    stages=[{'id':'s1','objectives':[{'reach':['c1']}]},{'id':'s2','objectives':[{'defeat':'t3'}]},{'id':'s3','objectives':[{'reach':['c3']}]}]
+    with tempfile.TemporaryDirectory() as folder:
+        root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM);srv=server(root,port,relay,('--fight-visitors','4'))
+        games=[];before=os.environ.get('XDG_STATE_HOME')
+        try:
+            os.environ['XDG_STATE_HOME']=str(root/'state-Dee')
+            d=Game(folder,library,'Dee',(0,0,5),4,0,relay,{'virtual_pad':True,'jobs':True,'job_actions':'boss','job_arena_bosses':True});games.append(d)
+            d.lib.mod_test_set_job_flags.argtypes=[c.c_uint64,c.c_int];d.lib.mod_test_arena_trap.argtypes=[c.c_int,c.c_double]
+            put(d,'bt',job('Titan run',extra_triggers=trap,modes=('race',),team_min=1,stages=stages))
+            arena=lambda:d.status()['arena_trap'];fake=lambda:d.status()['fake_arena']
+            def start():
+                d.place((0,0,5));command(d,'load bt race')
+                oracle(run(games,8,lambda:jobs(d.status())['state']=='ready' and arena()['phase']=='ready'),('the arena not loaded ahead of the trap',jobs(d.status()),arena(),fake()))
+                oracle(fake()['kept'] and not fake()['borrowed'],('loaded, not fighting',fake()))
+                command(d,'go');oracle(run(games,9,lambda:jobs(d.status())['state']=='running'),('not started',jobs(d.status())))
+                walk([d],[[(0,0,5),(20,0,5)]],8)
+                oracle(run(games,4,lambda:arena()['phase']=='fighting'),('no fight at the trap',arena(),fake(),jobs(d.status())))
+                oracle(fake()['calls'][-1]=='spawn 30 10 5' and 'arena titan 30 10 5' in jobs(d.status())['posted'],('the fight not at the trap\'s place',fake(),jobs(d.status())['posted']))
+            # Beaten by its life, then given back when its stage ends.
+            start();oracle(fake()['calls']==['load','spawn 30 10 5'],('one load, one fight',fake()))
+            run(games,1);d.lib.mod_test_arena_trap(3,0)
+            oracle(run(games,4,lambda:jobs(d.status())['stage']==2),('the titan at 0 not beaten',jobs(d.status()),arena()))
+            oracle(run(games,6,lambda:arena()['phase']=='idle'),('not given back',arena(),fake()))
+            oracle(fake()['calls']==['load','spawn 30 10 5','end','dropfar','dropkept','unload'] and not fake()['requested'] and not fake()['kept'],('the release order',fake()))
+            walk([d],[[(20,0,5),(61,0,5)]],8)
+            oracle(run(games,3,lambda:jobs(d.status())['state']=='finished'),('not finished',jobs(d.status())))
+            # A Game Over in the fight, then the load: nothing asked meanwhile; the old fight never ended.
+            d.lib.mod_test_arena_trap(3,100);start();n=len(fake()['calls'])
+            d.lib.mod_test_set_job_flags(1<<13,1)
+            oracle(run(games,3,lambda:jobs(d.status())['state']=='failed'),('the Game Over did not fail the run',jobs(d.status())))
+            oracle('the titan won' in jobs(d.status())['reason'],('the reason',jobs(d.status())))
+            run(games,3);oracle(len(fake()['calls'])==n,('asked in the Game Over',fake()))
+            d.lib.mod_test_arena_trap(2,0);d.lib.mod_test_set_job_flags(0,1)
+            oracle(run(games,8,lambda:arena()['phase']=='idle'),('not given back after the load',arena(),fake()))
+            oracle(fake()['calls'][n:]==['dropfar','dropkept','unload'] and fake()['stale_ends']==0 and not fake()['requested'],('the old world\'s fight ended, or the rest kept',fake()))
+            oracle('ARENATRAP another world' in d.log(),('the load not said',d.log()[-800:]))
+            # Abandoned in the fight.
+            start();n=len(fake()['calls']);command(d,'abandon')
+            oracle(run(games,6,lambda:arena()['phase']=='idle'),('not given back on abandon',arena(),fake()))
+            oracle(fake()['calls'][n:]==['end','dropfar','dropkept','unload'],('abandoned: the release',fake()))
+            command(d,'unload');run(games,1)
+            # A convoy: Ann's titan is hers alone.
+            text=job('Titan convoy',extra_triggers=trap,team_min=2,stages=stages)
+            for name,at,player,extra in [('Ann',(0,0,5),1,{'host_fights':True}),('Bob',(2,0,5),2,{'join_fights':True})]:
+                os.environ['XDG_STATE_HOME']=str(root/('state-'+name))
+                g=Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'jobs':True,'job_actions':'boss','job_arena_bosses':True,**extra});games.append(g)
+                g.lib.mod_test_set_area.argtypes=[c.c_uint];g.lib.mod_test_set_area(200);g.lib.mod_test_arena_trap.argtypes=[c.c_int,c.c_double]
+                put(g,'tc',text);command(g,'load tc coop')
+            a,b=games[1:]
+            oracle(run(games,10,lambda:all(jobs(g.status())['state']=='ready' for g in (a,b))),('not ready',[jobs(g.status()) for g in (a,b)]))
+            run(games,2.5);command(a,'go')
+            oracle(run(games,10,lambda:all(jobs(g.status())['state']=='running' for g in (a,b))),('never started together',[jobs(g.status()) for g in (a,b)]))
+            walk([a],[[(0,0,5),(20,0,5)]],8)
+            oracle(run(games,4,lambda:a.status()['arena_trap']['phase']=='fighting'),('Ann\'s fight',a.status()['arena_trap']))
+            oracle(run(games,6,lambda:'a titan fight is the member\'s own' in b.log()) and not any(x.startswith('spawn') for x in b.status()['fake_arena']['calls']),('Bob made a titan',b.log()[-600:],b.status()['fake_arena']))
+            oracle(run(games,6,lambda:b.status()['arena_trap']['phase']=='idle' and not b.status()['fake_arena']['requested']),('Bob\'s preload not given back once the trap fired',b.status()['arena_trap'],b.status()['fake_arena']))
+            a.lib.mod_test_bts_start(1)   # the fight's record in Ann's game, as the catcher manager holds it
+            oracle(not run(games,8,lambda:b.status()['fights']['joined']),('Bob joined Ann\'s titan fight',b.status()['fights'],a.status()['fights']))
+        finally:
+            for g in games:g.close()
+            stop(srv)
+            if before is None:os.environ.pop('XDG_STATE_HOME',None)
+            else:os.environ['XDG_STATE_HOME']=before
+
+PROPERTIES=dict(convoy=convoy,all=allConvoy,arena=arena,traps=convoyTraps,server=serverRound,story=boardAndStory,hostile=hostileRace,bosstraps=bossTraps)
 world=None
 if __name__=='__main__':
     w=str(Path(sys.argv[1]).resolve())
@@ -518,6 +594,9 @@ if __name__=='__main__':
         r=subprocess.run([sys.executable,'-B',__file__,w,str(ROOT/'build/fake-job-signals.so'),'convoy'],capture_output=True,text=True,timeout=300)
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-job-signals.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-job-signals.so')
+        r=subprocess.run([sys.executable,'-B',__file__,w,str(ROOT/'build/fake-arena-trap-offered.so'),'bosstraps'],capture_output=True,text=True,timeout=300)
+        assert r.returncode==1 and 'joined Ann' in r.stderr,('SURVIVED fake-arena-trap-offered.so',r.returncode,r.stderr[-800:])
+        print('KILLED fake-arena-trap-offered.so')
         r=subprocess.run([sys.executable,'-B',__file__,w,str(ROOT/'build/fake-job-visit-ungated.so'),'traps'],capture_output=True,text=True,timeout=300)
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-job-visit-ungated.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-job-visit-ungated.so')
@@ -525,4 +604,4 @@ if __name__=='__main__':
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-job-visit-end-refused.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-job-visit-end-refused.so')
         hostileMutant(ROOT/'build/fake-hostile-battery-stamina.so')
-        print('Jobs in the fake world through coop-world: a convoy started together merges its checkpoints and finishes; a member out by a rule is not waited for; the trap fallback posts its two lines; a convoy\'s traps reach every member and are cleaned up in each game; a boss trap and a job above the tier are refused; the job board loads a community job and story jobs (a Boss Battle replay, a standard order) run to their end')
+        print('Jobs in the fake world through coop-world: a convoy started together merges its checkpoints and finishes; a member out by a rule is not waited for; the trap fallback posts its two lines; a convoy\'s traps reach every member and are cleaned up in each game; a titan trap loads its arena, fights, and is given back on every way out; a titan trap without job_arena_bosses and a job above the tier are refused; the job board loads a community job and story jobs (a Boss Battle replay, a standard order) run to their end')
