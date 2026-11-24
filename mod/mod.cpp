@@ -1103,7 +1103,12 @@ struct Runtime final:ds::Transport {
             namespace bt=mod::btareas;sr::Backend b;
             b.place=[this,log](const sr::Group& g,std::vector<uint64_t>& m,std::string& why){
                 auto gate=btAreasGate(true);gate.lab=false;gate.job=true;
-                if(g.p.kind=="hands"){   // the game's own hunter crowd at the point (btareas.h handsAt): one crowd
+                if(g.p.kind=="hands"){
+                    // The game's own hunter crowd (btareas.h handsAt), inside the game's rain at the point (live hd2: asked in
+                    // clear weather the crowd was made and never came): the BT area's rain first (its Holder, released with it).
+                    auto& h=spawnBts[g.key];const uint64_t now=mod::nowMs(),porter=anchorNow().entity;
+                    if(!h.areaActive()&&!h.place(*sampler,porter,now,g.p.at,float(std::max(g.p.spread,60.0)),0,gate,btAreasAdapter(),log)){
+                        why="the rain at the point was refused (the mod log says why)";spawnBts.erase(g.key);return R::Refused;}
                     try{if(!bt::handsAt(*sampler,g.p.at,gate,bt::nativeHands(*sampler),log)){why="refused (the mod log says why)";return R::Refused;}}
                     catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
                     m.push_back(bt::huntersHeld(*sampler));return R::Ok;}
@@ -1123,10 +1128,13 @@ struct Runtime final:ds::Transport {
             b.release=[this,log](const sr::Group& g,std::string& why){
                 if(g.p.kind=="hands"){
                     auto gate=btAreasGate(true);gate.lab=false;gate.job=true;
-                    if(g.members.empty()||bt::huntersHeld(*sampler)!=g.members[0])return R::Ok;   // the game's crowd by now, or none
-                    try{if(!bt::handsRelease(*sampler,gate,bt::nativeHands(*sampler),log)){why="the crowd stays (the mod log says why)";return R::Refused;}}
-                    catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
-                    return R::Ok;}
+                    if(!g.members.empty()&&bt::huntersHeld(*sampler)==g.members[0]){   // ours still (not the game's by now)
+                        try{if(!bt::handsRelease(*sampler,gate,bt::nativeHands(*sampler),log)){why="the crowd stays (the mod log says why)";return R::Refused;}}
+                        catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}}
+                    auto it=spawnBts.find(g.key);if(it==spawnBts.end())return R::Ok;   // then the rain
+                    const uint64_t now=mod::nowMs(),porter=anchorNow().entity;
+                    if(!it->second.releaseAll(*sampler,porter,now,gate,btAreasAdapter(),log)||!it->second.drop(*sampler,porter,now,gate,btAreasAdapter(),log)){why="the rain stays (the mod log says why)";return R::Refused;}
+                    spawnBts.erase(it);return R::Ok;}
                 auto it=spawnBts.find(g.key);if(it==spawnBts.end())return R::Ok;
                 auto gate=btAreasGate(true);gate.lab=false;gate.job=true;const uint64_t now=mod::nowMs(),porter=anchorNow().entity;
                 if(!it->second.releaseAll(*sampler,porter,now,gate,btAreasAdapter(),log)||!it->second.drop(*sampler,porter,now,gate,btAreasAdapter(),log)){why="the BTs stay (the mod log says why)";return R::Refused;}
