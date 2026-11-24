@@ -46,7 +46,7 @@ inline const Kind* table(size_t& n){
         {"gazer",Family::Bt,Loader::Resident,256,Roam,6,false,"","","a gazer BT (the unit is in every area file, pool 256)"},
         {"jellyfish",Family::Bt,Loader::Resident,400,Roam,6,false,"","","a catcher jellyfish BT (in every area file, pool 400)"},
         {"btarea",Family::Bt,Loader::Resident,64,Roam,60,false,"","","a BT area: timefall at the point (spread is its radius, 10 to 500 m), count gazers on a ring in it"},
-        {"hands",Family::Bt,Loader::Resident,1,Roam,6,false,"","","the hands: the game's own hunter crowd brought to the point (one crowd)"},
+        {"hands",Family::Bt,Loader::Resident,1,Roam,60,false,"","","the hands: the game's rain at the point (spread: its radius, 60 m at least), then the game's own hunter crowd brought there (one crowd)"},
         {"mule",Family::Mule,Loader::Stream,64,Roam,6,false,"","","MULEs at the point, no camp"},
         {"demens",Family::Mule,Loader::Stream,64,Roam,6,false,"","","Demens at the point, no camp"},
         {"mule_friendly",Family::Mule,Loader::Resident,64,Roam,6,false,"","",
