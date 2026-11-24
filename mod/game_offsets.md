@@ -12872,7 +12872,9 @@ What `weaponslots::install` does (game thread, every byte checked first: the all
   `uninstall` (the mod's shutdown) restores the 29 bytes; chunks in use stay.
 
 The pacing (above) keeps 2 new bodies per pool per tick but no longer stops at the 288 when the overflow is installed;
-the registry installs it when armed bodies are first asked for. `spawned` ends with `SPAWNREG weapon slots N free of
+the registry installs it when armed bodies are first asked for. Live ov2 (2026-11-25): installed, but soldiers still waited for the 288 and were
+refused: the all-fit check's budget (1 << 40 with the overflow) was cut to 32 bits and read 0; now clamped. The MULE
+kinds' ceiling in the registry is the 8192 actor ids (a second group of 40 was refused by a ceiling of 64). `spawned` ends with `SPAWNREG weapon slots N free of
 288 + overflow M (U in use, H handed out)`.
 
 ### Required live probe
