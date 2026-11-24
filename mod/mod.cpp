@@ -1018,7 +1018,7 @@ struct Runtime final:ds::Transport {
         spawnReg.slots=[this]()->int64_t{return sampler?mod::muleat::freeWeaponSlots(*sampler):-1;};
         spawnReg.slotsText=[this]()->std::string{if(!sampler)return "weapon slots unreadable";const auto room=mod::muleat::poolRoom(*sampler);
             return mod::weaponslots::text(mod::weaponslots::stats(*sampler))+"; MULE actor pool "+(room.free<0?std::string("unreadable"):std::to_string(room.free)+" free of "+std::to_string(room.count))+
-                " (every MULE, Demens and soldier actor takes one)";};
+                " (every MULE, Demens and soldier actor takes one); object registry "+std::to_string(mod::muleat::registryRoom(*sampler).used)+" of "+std::to_string(mod::muleat::RegistryCapacity);};
         using sr::releaseOnly;using sr::stillOwned;using sr::idsOf;using sr::newIds;
 #ifdef MOD_FAKE_NETWORK
         // The fake world: every family places at once and keeps what it made until released.

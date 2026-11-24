@@ -137,5 +137,7 @@ int main(){try{
      f.used(240);CHECK(poolRoom(s).free==16&&actorsThatFit(s)==8);
      f.req.count=9;CHECK(!f.spawn()&&!f.opens&&f.state.failure.find("actor pool")!=std::string::npos);
      f.req.count=8;CHECK(f.spawn());f.used(250);f.tick();f.tick();CHECK(!f.inserts&&f.state.failure.find("actor pool")!=std::string::npos);}
+    {Fake f;auto s=f.sampler();CHECK(registryRoom(s).used==-1);const auto reg=f.alloc(0x6000);f.put(Fake::B+ObjectRegistrySlot,reg);f.put(reg+RegistryCount,int32_t(1234));
+     CHECK(registryRoom(s).used==1234&&registryRoom(s).capacity==3000);census(s,f.state,f.log());CHECK(f.logged.find("object registry 1234 of 3000")!=std::string::npos);}
     std::cout<<"muleat fake: passed (streaming, derived classes, 17 actors, ownership, world change, guards)\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}}
