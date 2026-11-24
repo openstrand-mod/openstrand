@@ -13096,7 +13096,10 @@ has run in a game.
   of `+0x68..+0x78` found in the gazer code (`0x2998cb0`, `0x2999d20`, `0x29a7450`) only clear or initialise them; what
   makes a gazer hunt is still not read. So the lab line `huntnear` takes the nearest live gazer already hunting
   (within 300 m) and puts its place (`+0x28`, kept also at `+0xe8` and `+0x168`) 2 m from the porter: the game's own
-  chain is left to run from there. Not run live.
+  chain is left to run from there. Live hn1 (2026-11-25): a hunting gazer at 24 m, `huntnear` moved it from 20 m to
+  2 m, the game's crowd attached, the porter was caught (1), freed, later killed (Game Over, no fault). The registry's
+  `hands` now takes this route at the placed point (`handsByHunter`): inside a registered BT area (`G+0x320/+0x328`,
+  place `+0x20`, radius `+0x22c`) only, waiting for a gazer in state 2; the crowd request (`handsAt`) is no longer used.
   `*(image+0x7becbc0)` is the catcher jellyfish manager.
 - **BT units** in `M = *(image+0x7bbb8c0)`: gazer unit vtable `0x3da58a8`, jellyfish unit `0x3da81d8` (both also read
   live by `unitcensus`, 2026-11-24: gazer pool 256 with `R+0x24` 15, jellyfish pool 400). A gazer actor's live life

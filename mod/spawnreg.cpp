@@ -153,7 +153,13 @@ bool Registry::stepKind(const std::string& kind,const Backend& b,uint64_t now){
             g.members=members;g.alive=uint32_t(members.size());g.state=State::Alive;
             g.why=members.size()<g.p.count?std::to_string(members.size())+" of "+std::to_string(g.p.count)+" made"+(why.empty()?std::string():": "+why):std::string();
             return true;}
-        if(r==Result::Refused||now-g.since>PlaceMs){g.state=State::Refused;g.why=why.empty()?"not placed in time":why;return true;}
+        if(r==Result::Refused||now-g.since>PlaceMs){g.state=State::Refused;
+#ifndef MUTANT_SPAWNREG_WAIT_WHY
+            g.why=why.empty()?"not placed in time":why;
+#else
+            g.why="not placed in time";
+#endif
+            return true;}
         g.why=why;g.retry=now+RetryMs;return true;}
     return false;
 }
