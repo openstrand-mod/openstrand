@@ -47,6 +47,12 @@ python3 -B tools/test_make_test_saves.py
 - **Re-signing.** Every checkpoint is re-signed for the placeholder Steam account `steam_76561197960265728` so the
   asset contains no player's Steam account and no leftover bytes in size fields. The launcher re-signs each save for
   the player's own Steam account when selected.
+- **Damaged checkpoints in a released pack.** Until 2026-11-24 the re-sign encrypted a block's last `n % 8` bytes
+  with the wrong half of the key ([launcher.md](launcher.md#test-saves-pack-format-and-cli)). A source checkpoint
+  that had been re-signed from an id of another length ends in up to 7 wrong bytes, and so does its pack file. After
+  rebuilding a released pack from repaired sources, list the changed checkpoints for the launcher:
+  `python3 tools/pack_repairs.py OLD.zip NEW.zip > launcher/testsaves_repairs.inc` (it refuses any difference before
+  a file's last 7 bytes).
 - **Determinism.** The zip stores entries uncompressed, in a fixed order with fixed timestamps, so identical inputs
   produce byte-identical archives. The pack format and launcher checks are in
   [`launcher/testsaves.h`](../../launcher/testsaves.h) and [launcher.md](launcher.md#test-saves-pack-format-and-cli).

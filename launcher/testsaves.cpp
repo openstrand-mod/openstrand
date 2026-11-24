@@ -192,6 +192,32 @@ std::string Pack::read(const File& f) const {
     return bytes;
 }
 
+const std::vector<Damage> KnownDamage={
+#include "testsaves_repairs.inc"
+};
+std::optional<std::string> repaired(const std::string& file,const std::vector<Damage>& known) {
+    bool sized=false;for(auto& d:known)sized=sized||file.size()==d.size;
+    if(!sized)return std::nullopt;   // the cheap test first: this runs over every co-op checkpoint at each start
+    std::string user,placed;
+    try{auto i=saves::inspect(file);if(!i.checkpoint)return std::nullopt;user=i.user;placed=saves::resign(file,saves::userForAccount(0));}
+    catch(const std::exception&){return std::nullopt;}
+    auto hash=sha256(placed);
+    for(auto& d:known) {
+#ifndef MUTANT_REPAIR_ANY
+        if(file.size()!=d.size||hash!=d.damaged)continue;
+#endif
+        std::string mask,hex=d.mask;
+        for(size_t i=0;i+1<hex.size();i+=2)mask+=char(std::stoi(hex.substr(i,2),nullptr,16));
+        if(mask.empty()||mask.size()>7||mask.size()>file.size())return std::nullopt;
+        auto out=file;for(size_t i=0;i<mask.size();++i)out[out.size()-mask.size()+i]^=mask[i];
+#if !defined(MUTANT_REPAIR_UNVERIFIED)&&!defined(MUTANT_REPAIR_ANY)
+        try{if(saves::inspect(out).user!=user||sha256(saves::resign(out,saves::userForAccount(0)))!=d.repaired)return std::nullopt;}
+        catch(const std::exception&){return std::nullopt;}
+#endif
+        return out;
+    }
+    return std::nullopt;
+}
 // The set becomes the account's co-op saves. Here and not in saves.cpp, which is part of the mod's wire identity
 // (mod/build_id.py): the same rules as saves::install (checkpoints only, re-signed for the account, the saves that
 // were there moved aside and never deleted, linked save folders refused), for several checkpoints.
@@ -200,7 +226,8 @@ bool linked(const fs::path& p) {
     std::error_code ec;auto s=fs::symlink_status(p,ec);
     return fs::is_symlink(s)||(fs::is_regular_file(s)&&fs::hard_link_count(p,ec)!=1);
 }
-int installSet(const fs::path& account,uint32_t accountId,const std::vector<std::pair<std::string,std::string>>& files,const fs::path& aside) {
+int installSet(const fs::path& account,uint32_t accountId,const std::vector<std::pair<std::string,std::string>>& files,const fs::path& aside,
+               const std::vector<Damage>& known) {
     if(!accountId)throw std::runtime_error("Your Steam account is not known yet. Start Steam, then try again.");
     std::vector<std::pair<std::string,std::string>> mine;   // everything re-signed first: nothing changes when one is bad
     for(auto& f:files) {
@@ -211,6 +238,11 @@ int installSet(const fs::path& account,uint32_t accountId,const std::vector<std:
         mine.emplace_back(lower(f.first),f.second);
 #else
         mine.emplace_back(lower(f.first),saves::resign(f.second,saves::userForAccount(accountId)));
+#endif
+#ifndef MUTANT_REPAIR_INSTALL
+        if(auto fixed=repaired(mine.back().second,known))mine.back().second=*fixed;   // a pack from before 2026-11-24
+#else
+        (void)known;
 #endif
     }
     if(mine.empty()||linked(account))throw std::runtime_error("Refusing linked save folders.");
@@ -269,7 +301,7 @@ fs::path coopAccount(const fs::path& data,const fs::path& local,uint32_t account
 #endif
 }
 
-int use(const Pack& pack,const Set& set,const fs::path& account,uint32_t accountId,const fs::path& aside) {
+int use(const Pack& pack,const Set& set,const fs::path& account,uint32_t accountId,const fs::path& aside,const std::vector<Damage>& known) {
     std::vector<std::pair<std::string,std::string>> files;   // the first one listed (Continue's) is written last
     for(size_t i=1;i<=set.files.size();++i) {
         auto& f=set.files[i%set.files.size()];
@@ -279,7 +311,39 @@ int use(const Pack& pack,const Set& set,const fs::path& account,uint32_t account
         if(!checkpoint)damaged(f.path+" is not a checkpoint");
         files.emplace_back(f.path.substr(a+1,b-a-1),std::move(bytes));
     }
-    return installSet(account,accountId,files,aside);
+    return installSet(account,accountId,files,aside,known);
+}
+
+Repairs repairCoopSaves(const fs::path& data,long long now,const std::vector<Damage>& known) {
+    Repairs r;auto game=saves::gameFolder(data/"redirect-data"/"local");std::error_code ec;
+    auto base=data/"backups"/("before-save-repair-"+std::to_string(now));r.aside=base;
+    for(int n=2;fs::exists(r.aside,ec);++n){r.aside=base;r.aside+="-"+std::to_string(n);}
+    for(auto id:saves::accounts(game)) {
+        auto account=game/std::to_string(id);
+        if(linked(account))continue;
+        std::vector<fs::path> folders;
+        for(fs::directory_iterator it(account,ec),end;!ec&&it!=end;it.increment(ec))if(saves::saveFolder(it->path().filename().string()))folders.push_back(it->path());
+        std::sort(folders.begin(),folders.end());
+        for(auto& folder:folders) {
+            auto file=folder/"checkpoint.dat";
+#ifndef MUTANT_REPAIR_LINKS
+            if(linked(folder)||linked(file))continue;
+#endif
+            std::error_code e;auto size=fs::file_size(file,e);
+            if(e||!fs::is_regular_file(file,e)||size>saves::MaxSave)continue;
+            std::ifstream f(file,std::ios::binary);std::string bytes((std::istreambuf_iterator<char>(f)),{});
+            if(!f.good()&&!f.eof())continue;
+            auto fixed=repaired(bytes,known);if(!fixed)continue;
+            auto where=fs::path(std::to_string(id))/folder.filename();
+#ifndef MUTANT_REPAIR_NO_BACKUP
+            atomicWrite(r.aside/where/"checkpoint.dat",bytes);
+#endif
+            atomicWrite(file,*fixed);++r.count;
+            size_t changed=0;for(size_t i=0;i<bytes.size()&&!changed;++i)if(bytes[i]!=(*fixed)[i])changed=bytes.size()-i;
+            r.lines.push_back(where.generic_string()+": the last "+std::to_string(changed)+" byte(s) repaired");
+        }
+    }
+    return r;
 }
 
 Outcome listCommand(const std::optional<fs::path>& where) {

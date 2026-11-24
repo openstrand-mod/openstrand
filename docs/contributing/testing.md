@@ -473,14 +473,26 @@ make -C launcher test   # production config round trip, DS codec/URIs, discovery
 make all               # mod, both proxies, launcher and Windows fixtures
 ```
 
+Saves: `saves_test.cpp` also re-signs files that end after a part word against independent vectors (`VectorTailA`,
+`VectorTailB`), and for every tail length after an odd and an even number of words checks that an id 8 bytes longer
+changes each byte in a pattern that repeats every 8 bytes up to the last one, that re-signing to another id and back
+gives the file, and that re-signing twice is re-signing once. Mutant: `SAVE_TAIL` (the last `n % 8` bytes restart
+the key, the rule before 2026-11-24).
+
 Test saves: `testsaves_test.cpp` builds packs from the synthetic saves (`saves_vectors.h`) and checks the list,
 an extracted pack, which pack is found, every refusal (each before anything changes, a linked save folder too) and a set used: the co-op saves
 moved aside, every checkpoint re-signed for the player, the ordinary saves byte-for-byte unchanged, the exit codes.
-`test_testsaves.py` runs it on a pack made by `tools/make_test_saves.py`. Mutants: `TESTSAVES_HASH` (a file that does
-not match its SHA-256 used), `TESTSAVES_PATH` (a listed file that is not a checkpoint taken), `TESTSAVES_EXTRA` (an
+It also repairs synthetic damaged checkpoints (every tail length 1..7, files ending after an odd and an even number of
+words): a listed one repaired for its own account, a whole one, one that differs elsewhere and a profile never
+changed, a repair whose result is not the listed file not made, every co-op account scanned, the damaged file backed
+up first, a linked save folder passed over, a second run changing nothing, a listed checkpoint in a pack installed
+repaired. `test_testsaves.py` runs it on a pack made by `tools/make_test_saves.py`. Mutants: `TESTSAVES_HASH` (a
+file that does not match its SHA-256 used), `TESTSAVES_PATH` (a listed file that is not a checkpoint taken), `TESTSAVES_EXTRA` (an
 unlisted file in the pack taken), `TESTSAVES_RESIGN` (installed without re-signing), `TESTSAVES_BACKUP` (the co-op
 saves deleted, not moved aside), `TESTSAVES_ORDINARY` (installed into the ordinary saves), `TESTSAVES_RUNNING` (used
-while the game runs).
+while the game runs), `REPAIR_ANY` (any checkpoint changed, not only a listed one), `REPAIR_UNVERIFIED` (the result
+not checked against the listed file), `REPAIR_NO_BACKUP` (no copy of the damaged file kept), `REPAIR_LINKS` (linked
+save folders followed), `REPAIR_INSTALL` (a listed checkpoint installed as it is).
 
 `test_group.py` (part of `make -C launcher test`) starts the built `coop-world` with exactly the command line the
 launcher makes for a group, signs in at the addresses the launcher writes for the host and for a joiner on the same

@@ -26,13 +26,21 @@ void keyFor(const char* salt,uint8_t key[16]) {
     k0^=16;k1^=16;k0+=k1;k1+=k0;k0=fmix(k0);k1=fmix(k1);k0+=k1;k1+=k0;
     memcpy(key,&k0,8);memcpy(key+8,&k1,8);
 }
-// Toggles the encryption of a block that starts at the magic. The tail shorter than eight bytes restarts the key.
+// Toggles the encryption of a block that starts at the magic: the 16-byte key repeats from the block's ninth byte to its
+// last, the bytes after the last whole 8-byte word included. (Until 2026-11-24 those last n%8 bytes restarted the key,
+// wrong after an odd number of words: a file re-signed to an id of another length lost its last bytes. testsaves.h has
+// the repair of the files that shipped damaged.)
 void cipher(std::string& block) {
     if(block.size()<12)bad();
     uint8_t key[16];keyFor(block.data()+4,key);
-    size_t n=block.size()-8,full=n-n%8;
+    size_t n=block.size()-8;
+#ifndef MUTANT_SAVE_TAIL
+    for(size_t i=0;i<n;++i)block[8+i]^=char(key[i%16]);
+#else
+    size_t full=n-n%8;
     for(size_t i=0;i<full;++i)block[8+i]^=char(key[i%16]);
     for(size_t i=full;i<n;++i)block[8+i]^=char(key[i-full]);
+#endif
 }
 struct Parts { bool checkpoint=false;std::string meta,picture,block; };   // block decrypted
 Parts parse(const std::string& file) {

@@ -44,10 +44,11 @@ collection, debug menu and release-notes documentation. For contributors and mai
     `tools/diag_rules.py`), parallel protection mutants via `mod/mutants.py`, manifest tampering, byte budgets, chain
     damage, crash summaries, linker-map symbol resolution and `BUGMARK` alignment.
   - `python3 -B tools/test_make_test_saves.py`: tests against synthetic saves in `launcher/saves_vectors.h`
-    (re-signing matches launcher vectors byte-for-byte), pack manifest, every refusal (`profile.dat`, extra
-    files/folders, links, unlisted sets, non-checkpoints), `build_test_saves.sh`, and parallel mutants via
-    `mod/mutants.py` (save folder names, checkpoint-only folders, checkpoint check, stray files, placeholder account,
-    manifest hashes).
+    (re-signing matches launcher vectors byte-for-byte, the bytes after a block's last whole 8-byte word for every
+    tail length after an odd and an even number of words), `tools/pack_repairs.py`, pack manifest, every refusal
+    (`profile.dat`, extra files/folders, links, unlisted sets, non-checkpoints), `build_test_saves.sh`, and parallel
+    mutants via `mod/mutants.py` (save folder names, checkpoint-only folders, checkpoint check, stray files,
+    placeholder account, manifest hashes, the key restarted for the last bytes).
 - **Game-free, Windows (`python tools/test_diag.py --powershell`, optional `--powershell pwsh`).** Runs `dist/diag.ps1`
   with `-Fixture` against synthetic files: verifies both log locations (`logs\` and `redirect-data\`), UTF-16
   conversion, newest-first byte budget including oversized dumps, dump size preservation, shared redaction rules,

@@ -101,6 +101,17 @@ void importSaves(HWND h){
     int copied=saves::importOrdinary(from,to,aside);
     MessageBoxW(h,(std::to_wstring(copied)+L" save(s) copied into co-op. Continue in the game loads the newest."+(have?L"\n\nEarlier co-op saves: "+aside.wstring():L"")).c_str(),L"Copy complete",MB_OK);
 }
+// Checkpoints the re-sign damaged before 2026-11-24 (testsaves.h repairCoopSaves): repaired at each start while the
+// game is closed (any copy of ds.exe: it could be writing a save), every one in the diagnostic log, the damaged files
+// kept in backups.
+void repairSaves(HWND h){
+    if(!backupAllowed(false,gameRunning(gameFolder,true)))return;
+    auto r=testsaves::repairCoopSaves(options.data,std::time(nullptr));
+    for(auto& line:r.lines)diagnostic.Line("save repair: "+line+" (the damaged file is in backups\\"+r.aside.filename().string()+")");
+    if(r.count)MessageBoxW(h,wtext(std::to_string(r.count)+" co-op save(s) that the game called corrupted are repaired: their last bytes were damaged when they "
+        "were signed for a Steam account (test saves from 0.1.0-alpha.1). The damaged copies are in backups\\"+r.aside.filename().string()+".").c_str(),
+        L"Co-op saves repaired",MB_OK|MB_ICONINFORMATION);
+}
 // Test saves (testsaves.h): the pack beside the launcher (or --test-saves-pack), listed on the Saves tab.
 fs::path testPackGiven;                       // --test-saves-pack PATH: a pack somewhere else
 std::optional<testsaves::Pack> testPack;std::string testPackNote;
@@ -1372,6 +1383,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         window=CreateWindowExW(WS_EX_CONTROLPARENT,cls.lpszClassName,L"Death Stranding co-op",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,960,770,nullptr,nullptr,instance,nullptr);if(!window)throw std::runtime_error("Cannot create launcher window.");
         buildControls();if(!pasted.empty())set(Paste,wtext(pasted));initializing=false;render();ShowWindow(window,showCommand);SetTimer(window,1,100,nullptr);scan(true);
         try{offerSetup(window);}catch(const std::exception& e){error(e);}
+        try{repairSaves(window);}catch(const std::exception& e){error(e);}
         MSG msg;while(GetMessageW(&msg,nullptr,0,0)>0){
             try{
                 if(msg.message==WM_KEYDOWN&&msg.wParam==VK_F1){SendMessageW(window,WM_COMMAND,Guide,0);continue;}

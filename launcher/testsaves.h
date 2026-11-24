@@ -62,7 +62,12 @@ std::filesystem::path coopAccount(const std::filesystem::path& data,const std::f
 
 // One set, installed: its checkpoints re-signed for `accountId` replace the co-op saves of `account`, which move to
 // `aside` first (never deleted). Every file is read and checked before anything changes. Returns the saves moved.
-int use(const Pack&,const Set&,const std::filesystem::path& account,uint32_t accountId,const std::filesystem::path& aside);
+// A checkpoint that `known` lists as damaged (the end of this file) is installed repaired.
+// The two SHA-256s, the hex XOR of the last bytes, the file's size (re-signing between steam_<64-bit id>s keeps it).
+struct Damage {const char* damaged;const char* repaired;const char* mask;uint64_t size;};
+extern const std::vector<Damage> KnownDamage;                                // testsaves_repairs.inc
+int use(const Pack&,const Set&,const std::filesystem::path& account,uint32_t accountId,const std::filesystem::path& aside,
+        const std::vector<Damage>& known=KnownDamage);
 
 // The command line (and the window's) steps: exit codes 0 done, 1 failed, 3 pack missing or damaged, 4 the game (or
 // a lobby) is open. `allowed` is backupAllowed(inLobby, gameRunning) from the caller. `now` names the backup folder.
@@ -71,4 +76,22 @@ struct Outcome {int code=ExitFailed;std::string message;std::filesystem::path as
 Outcome useCommand(const std::optional<std::filesystem::path>& pack,const std::string& id,const std::filesystem::path& data,
                    const std::filesystem::path& local,uint32_t accountId,bool allowed,long long now);
 Outcome listCommand(const std::optional<std::filesystem::path>& pack);   // message: "id<TAB>title" lines
+
+// ---- checkpoints the re-sign damaged before 2026-11-24 ----
+// Until then the re-sign (saves.cpp, tools/make_test_saves.py) encrypted a block's last n%8 bytes with the first half
+// of the key. Re-signed to an id of another length, a checkpoint kept up to seven wrong bytes at its end and the game
+// says "Save data is corrupted, and cannot be loaded." The 0.1.0-alpha.1 pack shipped 36 of complete-100's 63
+// checkpoints that way; the launcher copied them unchanged to the player's account, and the lobby and the story
+// catch-up to a guest's. A file is known by the SHA-256 of it re-signed for the pack's placeholder account
+// (saves::userForAccount(0)), and changed only when the repaired file, re-signed the same way, is the rebuilt pack's
+// file exactly: a whole file, or any file not in the table, is never touched. The table: testsaves_repairs.inc
+// (tools/pack_repairs.py).
+// `file` (a checkpoint signed for any account) repaired for the same account, or nullopt.
+std::optional<std::string> repaired(const std::string& file,const std::vector<Damage>& known=KnownDamage);
+struct Repairs {int count=0;std::filesystem::path aside;std::vector<std::string> lines;};   // lines: "<account>/<folder>: ..."
+// Every checkpoint of every co-op account (<data>\redirect-data\local\...\DeathStrandingDC\<account>\<save folder>),
+// linked files and folders left alone. Each damaged file is first copied to
+// <data>\backups\before-save-repair-<now>[-n]\<account>\<folder>\checkpoint.dat, then the repaired one replaces it.
+// The caller runs it only while the game is closed.
+Repairs repairCoopSaves(const std::filesystem::path& data,long long now,const std::vector<Damage>& known=KnownDamage);
 }

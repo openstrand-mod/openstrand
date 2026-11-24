@@ -68,18 +68,14 @@ def _key(salt):
 
 
 def _cipher(block):
-    """Toggles the encryption of a block that starts at the magic. The tail shorter than eight bytes restarts the key."""
+    """Toggles the encryption of a block that starts at the magic: the 16-byte key repeats from the block's ninth byte to
+    its last, the trailing bytes after the last whole 8-byte word included (they continue the key where it is)."""
     if len(block) < 12:
         raise Refused('not a Death Stranding save')
     key = _key(bytes(block[4:8]))
-    out = bytearray(block)
     n = len(block) - 8
-    full = n - n % 8
-    for i in range(full):
-        out[8 + i] ^= key[i % 16]
-    for i in range(full, n):
-        out[8 + i] ^= key[i - full]
-    return out
+    stream = (key * (n // 16 + 1))[:n]
+    return bytearray(block[:8]) + (int.from_bytes(block[8:], 'little') ^ int.from_bytes(stream, 'little')).to_bytes(n, 'little')
 
 
 def parse_checkpoint(data):

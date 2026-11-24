@@ -22,6 +22,7 @@ static std::string big(size_t extra,unsigned seed) {
     std::string out;for(size_t v:{meta,picture,block.size()}){auto t=std::to_string(v);t.resize(8,'\0');out+=t;}
     return out+a.substr(24,meta+picture)+block;
 }
+static std::string blockOf(const std::string& file) {return file.substr(24+std::stoul(file.substr(0,8))+std::stoul(file.substr(8,8)));}
 int main(int argc,char** argv) {
     check(argc==2,"temporary test root required");fs::path root=argv[1];
     const std::string A=VEC(VectorA),B=VEC(VectorB),Short=VEC(VectorShort),Profile=VEC(VectorProfile);
@@ -35,6 +36,23 @@ int main(int argc,char** argv) {
         check(resign(A,"steam_9")==Short,"re-signs to a shorter id like the reference");
         check(resign(B,userA)==A&&resign(Short,userA)==A,"re-signing back restores the file");
         check(inspect(B).user==userB,"the re-signed file names the new account");
+        {   // the key goes on through the bytes after the last whole 8-byte word (until 2026-11-24 they restarted it)
+            const std::string TailA=VEC(VectorTailA),TailB=VEC(VectorTailB);
+            check(inspect(TailA).user==userA&&inspect(TailB).user=="steam_765611979","reads files that end in part of a word");
+            check(resign(TailA,"steam_765611979")==TailB,"re-signs the last bytes like the reference (odd words to even)");
+            check(resign(TailB,userA)==TailA,"and back (even words to odd)");
+            // Every tail length after an odd and an even number of words. An id 8 bytes longer moves the rest of the
+            // block by one word, so what re-signing does to each byte repeats every 8 bytes, the last ones included.
+            const std::string longer=userA+"12345678";
+            for(size_t extra=0;extra<32;++extra) {
+                auto x=big(extra,unsigned(extra)+11),y=resign(x,longer);auto bx=blockOf(x),by=blockOf(y);
+                bool periodic=by.size()==bx.size()+8;
+                for(size_t i=12+userA.size()+8;periodic&&i<bx.size();++i)periodic=uint8_t(bx[i]^by[i+8])==uint8_t(bx[i-8]^by[i]);
+                check(periodic,"the last bytes are re-signed like every other byte");
+                check(resign(y,userA)==x,"to an id of another length and back gives the same file");
+                check(resign(resign(x,userB),userB)==resign(x,userB),"re-signing twice is re-signing once");
+            }
+        }
         auto p=inspect(Profile);check(!p.checkpoint&&p.user==userA,"reads a profile");
         check(userForAccount(1)==userA&&userForAccount(accountB)==userB,"account number to id");
         check(crc32("123456789")==0xCBF43926u,"checksum");

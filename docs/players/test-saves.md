@@ -59,6 +59,15 @@ What happens when you install a test save:
 - Each checkpoint is re-signed for the account currently signed in to Steam. Your ordinary Steam saves are never
   opened.
 
+### Test saves the game called corrupted
+
+In the 0.1.0-alpha.1 test saves, 36 of the 63 checkpoints of **Complete: 100% save set** (including the one
+**Continue** loads) had damaged last bytes, and the game said "Save data is corrupted, and cannot be loaded." The
+launcher now repairs them: at each start (with the game closed) it checks your co-op saves, including a copy a host
+sent you, and repairs every one of those checkpoints. The damaged files are kept in `backups\before-save-repair-<time>`
+and a message says how many were repaired. Using that set again from the 0.1.0-alpha.1 zip installs the repaired
+files. Other saves are never changed.
+
 ## Command-line flags for test saves
 
 To list or install test saves without opening the launcher window:

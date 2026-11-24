@@ -53,6 +53,14 @@ in the real game.
 - **Hosting, In development:** the live web dashboard (rule `dashboard`), world events across an OpenStrand link.
 - **Launcher:** the setting **New group-play features** (off by default) turns on the group-play features not yet
   verified in the real game.
+- **Fixed: test saves the game called corrupted.** The launcher and the test save builder encrypted the last few bytes
+  of some saves with the wrong part of the key when they signed a save for another Steam account. In the 0.1.0-alpha.1
+  test saves, 36 of the 63 checkpoints of **Complete: 100% save set** (including the one **Continue** loads) were
+  damaged that way, and the game said "Save data is corrupted, and cannot be loaded." Copies of them in your co-op
+  saves, including one a host sent you, were damaged too. Signing is fixed. At each start, with the game closed, the
+  launcher repairs exactly those checkpoints, keeps the damaged files in `backups\before-save-repair-<time>` and says
+  how many it repaired; using the set from the 0.1.0-alpha.1 zip installs them repaired. Other saves are never
+  changed ([Co-op saves and test saves](docs/players/test-saves.md#test-saves-the-game-called-corrupted)).
 - **Documentation:** the project is named OpenStrand; a style standard ([docs/STYLE.md](docs/STYLE.md)) and a
   glossary; STATUS.md has one row per feature with its evidence in [docs/VERIFICATION.md](docs/VERIFICATION.md);
   guides moved into `docs/players/`, `docs/hosting/`, `docs/contributing/` and `docs/reference/`.
