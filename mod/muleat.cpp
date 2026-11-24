@@ -35,6 +35,9 @@ bool is(const discovery::Sampler& s,uint64_t object,uint64_t target){
     std::vector<uint64_t> seen;return derives(s,sp::reflectedType(s,s.base,object),target,seen);
 #endif
 }
+// The allocator's scan (0x2919f78..0x2919f97): slots at system+0x70, stride 0x530, free id 0x5d, 0x120 of them.
+const std::array<uint8_t,32> SlotScan{{0x33,0xf6,0x48,0x8d,0x7d,0x70,0x8b,0xc6,0x80,0x7f,0x12,0x5d,0x74,0x14,0x48,0xff,
+    0xc0,0x48,0x81,0xc7,0x30,0x05,0x00,0x00,0x48,0x3d,0x20,0x01,0x00,0x00,0x7c,0xe8}};
 uint64_t streaming(const discovery::Sampler& s){
     const auto m=read<uint64_t>(s,s.base+arenaload::StreamSlot);
 #ifndef MUTANT_MULEAT_STREAM
@@ -230,6 +233,8 @@ void finish(const discovery::Sampler& s,const Gate& g,const Api& api,State& stat
         &&read<uint32_t>(s,clone+0x24)==made.request.count&&!read<uint8_t>(s,clone+0x30),"private resource pool/default fields invalid");
     for(auto off:{0x60,0x68,0x70,0x80})require(read<uint64_t>(s,clone+off)==read<uint64_t>(s,r+off),"private resource references differ");
 #endif
+    // No body before the throttle allows it: the MULE weapon component takes 2 weapon slots per body (see muleat.h).
+    {const uint32_t none=0;api.poke(clone+0x24,&none,4);made.cap=0;}
     made.listed=true;api.list(clone);made.unit=unitOf(s,clone);
     require(made.unit&&is(s,made.unit,Unit),"new unit registration failed");
     const auto count=read<uint32_t>(s,made.unit+sp::UnitPool),first=read<uint32_t>(s,made.unit+sp::UnitFirst);
@@ -288,6 +293,14 @@ const std::vector<Pin>& pins(){static const std::vector<Pin> p={
     {arenaload::StreamRequestFn,{0x40,0x55,0x56,0x57,0x41,0x56,0x48,0x83,0xec,0x58,0x48,0x8b,0x05,0x9f,0x1e,0x18}},
     {arenaload::StreamReleaseFn,{0x40,0x56,0x41,0x54,0x48,0x81,0xec,0x88,0x00,0x00,0x00,0x80,0xb9,0x99,0x00,0x00}},
     {arenaload::StreamUnlinkFn,{0x40,0x56,0x57,0x48,0x83,0xec,0x28,0x80,0xb9,0x99,0x00,0x00,0x00,0x00,0x48,0x8b}}};return p;}
+int64_t freeWeaponSlots(const discovery::Sampler& s){
+    std::array<uint8_t,32> code{};uint64_t system=0;
+    if(!s.readStrict(s.base+SlotAllocator+0x28,code.data(),code.size())||code!=SlotScan)return -1;
+    if(!s.readStrict(s.base+sp::WeaponSystemSlot,&system,8)||!system)return -1;
+    int64_t n=0;
+    for(uint32_t i=0;i<WeaponSlotCount;++i){uint8_t id=0;if(!s.readStrict(system+WeaponSlots+uint64_t(i)*WeaponSlotStride+WeaponSlotId,&id,1))return -1;if(id==WeaponSlotFree)++n;}
+    return n;
+}
 std::optional<Command> parse(const std::string& text,const std::string& stamp){
     std::istringstream in(text);std::vector<std::string> v;for(std::string x;in>>x;)v.push_back(x);
     if(v.size()<2||stamp.empty()||v.back()!=stamp)return {};
@@ -308,14 +321,42 @@ std::optional<Command> parse(const std::string& text,const std::string& stamp){
 bool spawn(const discovery::Sampler& s,const Request& r,const Gate& g,const Api& api,State& state,const Log& log){
     world(state,g,log);
     try{gate(g,true);input(r);pin(s);require(!state.pending,"another request is awaiting its stream");
+#ifndef MUTANT_MULEAT_SLOTS
+        {const auto free=freeWeaponSlots(s);
+         require(free>=int64_t(SlotReserve+SlotsPerBody),free<0?"the weapon system's slot pool is unreadable (each MULE body takes 2 of its 288 slots)":
+             "the weapon system's slot pool has "+std::to_string(free)+" of 288 free; each MULE body takes 2 and "+std::to_string(SlotReserve)+" stay for the game");}
+#endif
         auto& stream=state.streams[index(r.kind)];
         if(r.kind!=Kind::Friendly&&!stream.ref){stream.ref=api.open(r.kind);require(stream.ref!=0,"stream allocation failed");}
         state.wanted=r;state.pending=true;state.completed=0;state.failure.clear();log("MULEAT queued "+std::string(name(r.kind))+" count "+std::to_string(r.count)+" Location "+location(r.kind)+"\n");return true;
     }catch(const std::exception& e){state.failure=e.what();log(std::string("MULEAT refused: ")+e.what()+"\n");return false;}
 }
+// Bodies allowed per private pool (its R+0x24, which the MULE unit reads at every realization through 0x22f78f0):
+// those with a body now plus at most BodyStep more per call, while the weapon slot pool keeps SlotReserve free.
+void throttle(const discovery::Sampler& s,const Api& api,State& state,const Log& log){
+    if(state.batches.empty())return;
+    const int64_t free=freeWeaponSlots(s);
+    int64_t budget=free<0?0:std::max<int64_t>(0,(free-int64_t(SlotReserve))/int64_t(SlotsPerBody));
+    for(auto& b:state.batches){
+        uint32_t bodies=0,live=0;
+        for(const auto& o:b.actors){if(read<uint8_t>(s,o.actor+sp::ActorLive)){++live;if(read<uint8_t>(s,o.actor+sp::ActorLod)==2)++bodies;}}
+#ifndef MUTANT_MULEAT_SLOTS
+        const uint32_t more=uint32_t(std::min<int64_t>({int64_t(BodyStep),budget,int64_t(live>bodies?live-bodies:0)}));
+#else
+        const uint32_t more=live>bodies?live-bodies:0;
+#endif
+        budget-=more;const uint32_t cap=bodies+more;
+        const bool held=more==0&&live>bodies;
+        if(held&&!b.held)log("MULEAT bodies held: weapon slots "+(free<0?std::string("unreadable"):std::to_string(free)+" free of 288")+
+                " (2 per MULE body, "+std::to_string(SlotReserve)+" kept for the game); "+std::to_string(bodies)+" of "+std::to_string(live)+" have bodies\n");
+        b.held=held;
+        if(cap!=b.cap){api.poke(b.resource+0x24,&cap,4);require(read<uint32_t>(s,b.resource+0x24)==cap,"R+0x24 did not read back");b.cap=cap;}
+    }
+}
 void tick(const discovery::Sampler& s,const Gate& g,const Api& api,State& state,const Log& log){
-    world(state,g,log);if(!state.pending||!g.play||!g.loaded||!g.thread)return;
-    try{finish(s,g,api,state,log);}catch(const std::exception& e){state.pending=false;state.failure=e.what();log(std::string("MULEAT refused: ")+e.what()+"; receipts retained for release/drop\n");
+    world(state,g,log);if(!g.play||!g.loaded||!g.thread)return;
+    if(!state.pending){try{throttle(s,api,state,log);}catch(const std::exception& e){log(std::string("MULEAT body throttle: ")+e.what()+"\n");}return;}
+    try{finish(s,g,api,state,log);throttle(s,api,state,log);}catch(const std::exception& e){state.pending=false;state.failure=e.what();log(std::string("MULEAT refused: ")+e.what()+"; receipts retained for release/drop\n");
         // Stop a malformed new actor from being realized before a later cleanup attempt.
         for(auto& b:state.batches)for(auto& o:b.actors)try{if(api.find(o.id)==o.actor&&read<uint64_t>(s,o.actor+sp::ActorUnit)==b.unit){const uint8_t one=1;api.poke(o.actor+sp::ActorNoLod,&one,1);}}catch(const std::exception&){log("MULEAT actor quarantine identity unreadable; left untouched\n");}}
 }
@@ -358,7 +399,7 @@ void census(const discovery::Sampler& s,const State& state,const Log& log){
     try{for(auto u:units(s))if(is(s,u,Unit)){const auto r=read<uint64_t>(s,u+sp::UnitResource);const auto n=read<uint32_t>(s,u+sp::UnitPool);const auto a=read<uint64_t>(s,u+sp::UnitActors);uint32_t live=0;
             require(n<=IndexLimit,"pool count invalid");for(uint32_t i=0;i<n;++i)live+=read<uint8_t>(s,read<uint64_t>(s,a+8*i)+sp::ActorLive)!=0;
             log("MULECENSUS resource "+hex(r)+" unit "+hex(u)+" MuleType "+std::to_string(read<uint32_t>(s,r+0x58))+" pool "+std::to_string(n)+" live "+std::to_string(live)+" body "+hex(sp::bodyData(s,r))+"\n");}
-        size_t owned=0;for(auto& b:state.batches)owned+=b.actors.size();log("MULECENSUS owned "+std::to_string(owned)+" pending "+std::to_string(state.pending)+" retired pools "+std::to_string(state.retired.size())+" parked friendly pools "+std::to_string(state.parked.size())+"\n");
+        size_t owned=0;for(auto& b:state.batches)owned+=b.actors.size();log("MULECENSUS owned "+std::to_string(owned)+" pending "+std::to_string(state.pending)+" retired pools "+std::to_string(state.retired.size())+" parked friendly pools "+std::to_string(state.parked.size())+" weapon slots free "+std::to_string(freeWeaponSlots(s))+" of 288\n");
     }catch(const std::exception& e){log(std::string("MULECENSUS unknown: ")+e.what()+"\n");}
 }
 void command(const discovery::Sampler& s,const Command& c,const Gate& g,const Api& api,State& state,const Log& log){

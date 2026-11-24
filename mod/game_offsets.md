@@ -12671,6 +12671,29 @@ still dropped (sk2: clean). The friendly kind has no stream: its template is the
 resource `964b85829efa4fd9ab3cf7f9e207a6fb`, body `ds/entities/npc/mule/friendly_mule_game_actor`), which the log now
 names.
 
+### Weapon slots: what each MULE body needs (crash big1)
+
+Live 2026-11-24 (big1): `muleat mule 20` and `muleat demens 20` completed (20 owned in each pool, `R+0x24` 20); two
+job threads then read null slot pointers in the MULE weapon component at once (`0x2bafaf1`: `slot+0x450` past the id
+list; `0x2badeff`: the current slot's id byte `+0x12`), both on the realization path (`0x22f6842` -> MULE `vt[+0x108]`
+`0x2ac07c0` -> component `vt[+0x60]` `0x2afcb20` -> `0x2bafaa0`).
+
+- Binary: `DSMuleWeaponComponent` (vtable `0x3dba588`) has 2 slots (`vt[+0x58]` `0x1921dc0` returns 2), an array at
+  `+0x60` / `+0x68` that its setup fills with `0x2919f50(system, 0)` for each (`0x2bb43b0..0x2bb43e7`) and its teardown
+  gives back with `0x2936f60` (`0x2bb6040..0x2bb606e`); nothing tests the slot for null.
+- Binary: `0x2919f50` scans the `DSWeaponSystem` (`*(image+0x7beb0f8)`) for a free slot: 0x120 (288) slots of `0x530`
+  bytes at `+0x70`, free when the id byte `+0x12` is `0x5d` (`0x2919f78..0x2919f97`), and returns null when none is
+  free. So the pool is fixed at 288 for every armed body together, and 40 new MULE bodies at once (80 slots) on top of
+  the world's took the last ones. **Inferred** from the code and the two null slots; the dump does not show the pool.
+- Binary: the MULE body creation `0x2ab4db0` makes no body while the unit's bodies (`unit+0x50`) reach `R+0x24`
+  (`0x2ab4f61..0x2ab4f6b`), and the actor update takes the body of an actor ranked at or past `R+0x24`
+  (`0x2ae1f26..0x2ae1f42`): `R+0x24` is read at every realization.
+
+What muleat does: a private pool is listed with `R+0x24` 0; on every tick each pool's `R+0x24` becomes its actors with a
+body plus at most 2 more, while 24 slots stay free for the game (`MULEAT bodies held: ...` when it waits). A request
+is refused when fewer than 26 slots are free. `mulecensus` prints the free slots. Other armed spawners (soldiers, Higgs)
+take slots from the same pool and are not throttled.
+
 ### Required live probe
 
 Use a settled open-world position with loaded ground, far from every camp. Record any loaded patrol paths with
