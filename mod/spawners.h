@@ -105,6 +105,10 @@
 //                                before and after higgsat's insertion, unregistered at the drop. His component
 //                                works without a weapon entity (live 2026-11-24): the entity resources stay null
 //                                unless the word entity is given (the held objects set back; lab).
+//                                higgsat makes one Higgs per free actor of the unit's pool (several with humanload higgs
+//                                pool N); higgsrelease releases every one it made. humanload (humanload.h) hands a unit it
+//                                streamed by Location to higgsat / warriorat as a streamed keep (KeptWarrior::streamed):
+//                                restore and drop refuse it, humanunload gives it back.
 //   warriorbody                  the owned warriors' realization: LOD, body and stream of each; one still at LOD 0
 //                                with no body while the stream is loaded gets the unit update's own promotion
 //                                (0x22f6e90, as 0x2ae2218 calls it), logged before and after. It prints what the
@@ -245,7 +249,7 @@ constexpr uint64_t MuleUnitVtable=0x3db71b8;
 // A patrol path: nodes +0x80 (count) / +0x88 (array of node pointers); a node's position +0x20.
 constexpr uint64_t PathNodes=0x80,PathNodeArray=0x88,NodePosition=0x20;
 constexpr uint8_t AnyType=8;
-constexpr uint32_t NoActor=0x1fffff,MaxMules=8,MaxUnits=256,MaxPool=8192,MaxTerritories=512;
+constexpr uint32_t NoActor=0x1fffff,MaxMules=8,MaxWarriors=64,MaxUnits=256,MaxPool=8192,MaxTerritories=512;
 constexpr double MaxCoordinate=100000,RingMetres=2.5;
 constexpr float ExpireSeconds=0.05f,TimerLow=5.f,TimerHigh=10.f;
 constexpr uint32_t NoSphere=100;           // catcherat_end 100 + command: the cleared spheres the end adds are taken out
@@ -744,7 +748,10 @@ struct KeptWarrior { uint64_t resource=0,resourceVtable=0,body=0,manager=0;   //
     // The weapon and projectile parameters held for those ids, their recorded references (not in slots: a weapon
     // reference left null is no change of the kept resource), the system they were registered in, whether id 0 had
     // a parameter at the keep, and warriorkeep's weapon=0xNN.
-    std::vector<KeptWeapon> weapons; std::vector<WarriorSlot> weaponSlots; std::vector<WeaponStream> weaponStreams; uint64_t weaponSystem=0; bool zeroAtKeep=false; int fallback=-1; };
+    std::vector<KeptWeapon> weapons; std::vector<WarriorSlot> weaponSlots; std::vector<WeaponStream> weaponStreams; uint64_t weaponSystem=0; bool zeroAtKeep=false; int fallback=-1;
+    // streamed: humanload's objects (humanload.h), loaded by the mod's own streaming request: no reference held, nothing to
+    // restore; the restore and the drop refuse it (humanunload gives it back).
+    bool streamed=false; };
 // What the realization of a body needs beyond warriorat's strict read, and what of it is missing. set: the config's
 // ids are not the kept ones any more, the kept ones all have a parameter and the lists have one length, so each new
 // actor's own list is set to the kept ids (nothing is missing then).
@@ -819,7 +826,12 @@ struct HiggsArray { uint64_t owner=0,offset=0,data=0;uint32_t count=0,stride=8;b
     std::vector<uint8_t> bytes; };
 struct KeptHiggs { KeptWarrior refs;uint64_t config=0,locator=0;std::array<float,3> lives{};
     uint32_t stamina=0;std::vector<HiggsArray> arrays; };
-struct HiggsState { std::optional<KeptHiggs> kept;std::optional<WarriorOwned> owned;uint64_t porter=0,manager=0;
+// owned: every Higgs higgsat made (one per free actor of the unit's pool; humanload ... pool N makes a pool of N). The
+// shared initial phase byte 0x7bff310 is read only for an actor whose own phase byte +0x154 is 3 (0x2ff0016), and
+// higgsat writes +0x154 per actor; the pending phase +0x188 is per actor too (0x2ff0075): no shared phase state limits
+// the count (game_offsets.md "Several Higgs at once").
+constexpr uint32_t MaxHiggsPool=64;
+struct HiggsState { std::optional<KeptHiggs> kept;std::vector<WarriorOwned> owned;uint64_t porter=0,manager=0;
     // References survive loads, actor identities do not. A listed receipt is checked against the current manager.
     bool world(uint64_t porter,uint64_t manager,bool loaded); };
 struct HiggsApi { WarriorApi resources;std::function<uint64_t(uint32_t)> find;

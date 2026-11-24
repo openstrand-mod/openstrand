@@ -797,4 +797,9 @@ Api native(uint64_t base){
 #endif
     return api;
 }
+uint64_t streamingManager(const discovery::Sampler& s,std::string& why){return streamManager(s,why);}
+bool collectionObjects(const discovery::Sampler& s,uint64_t collection,std::vector<uint64_t>& out){return objects(s,collection,out);}
+std::string cString(const discovery::Sampler& s,uint64_t at){return cstr(s,at);}
+std::string referenceText(const discovery::Sampler& s,uint64_t ref){return describe(s,link(s,ref));}
+std::vector<uint64_t> registeredScenes(const discovery::Sampler& s){Tree t;std::string why;if(!tree(s,t,why))return {};return t.all;}
 }

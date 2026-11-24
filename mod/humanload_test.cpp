@@ -1,0 +1,183 @@
+// humanload against fake memory: Higgs and the WW1 soldiers streamed by Location; native code never executes here.
+#include "humanload.h"
+#include "arenaload.h"
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <map>
+#include <stdexcept>
+using namespace mod::humanload;
+namespace sp=mod::spawners;
+namespace al=mod::arenaload;
+namespace {
+int failures=0;
+#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"humanload oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
+constexpr uint64_t B=0x140000000,Getter=B+0x1100000,X=0x20000000;
+constexpr uint64_t SMO=X+0x1000,REF=X+0x2000,HANDLE=X+0x2100,LOC=X+0x2200,LTXT=X+0x2300,SE=X+0x2400,
+    REF2=X+0x2800,HANDLE2=X+0x2900,LOC2=X+0x2a00,LTXT2=X+0x2b00,SE2=X+0x2c00,
+    M=X+0xe000,UA=X+0x3100,U=X+0x3200,ACT=X+0x3400,A0=X+0x3800,A1=X+0x3c00,
+    COLL=X+0x4000,OA=X+0x4100,LOCT=X+0x4400,R=X+0x4800,CFG=X+0x4c00,BH=X+0x5000,BE=X+0x5100,BODY=X+0x5200,R2=X+0x5400,JUNK=X+0x5800,
+    WS=X+0x6000,WTab=X+0x7000,WNone=X+0x9000,WRifle=X+0x9400,WKnife=X+0x9800,WMag=X+0x9c00,WProj=X+0xa000,WAtk=X+0xa400,WBytes=X+0xa800,
+    PP=X+0xb000,PT=X+0xb400,SCFG=X+0xc000,SIDS=X+0xc400;
+constexpr uint64_t LocatorVt=0x3e2a350,HResVt=0x3e2b9d8,HCfgVt=sp::HiggsConfigVtable,MResVt=0x3db4f58,MCfgVt=0x3db5000,ParamVt=0x3f00200,MagVt=0x3f00300,ProjVt=0x3f00400,AtkVt=0x3f00500,JunkVt=0x3f00600;
+const char* Path="levels/worlds/test/human_resource";const char* Path2="levels/worlds/test/human_weapons";
+struct Fake {
+    std::map<uint64_t,uint8_t> mem;Kind kind;
+    std::string rows;std::vector<std::string> calls;bool listWorks=true,pokeWorks=true,linkWrong=false;
+    State state;
+    template<class T> void put(uint64_t at,T v){write(at,&v,sizeof v);}
+    void write(uint64_t at,const void* p,size_t n){for(size_t i=0;i<n;++i)mem[at+i]=static_cast<const uint8_t*>(p)[i];}
+    void zero(uint64_t at,size_t n){for(size_t i=0;i<n;++i)mem[at+i]=0;}
+    template<class T> T get(uint64_t at){T v{};for(size_t i=0;i<sizeof v;++i)reinterpret_cast<uint8_t*>(&v)[i]=mem[at+i];return v;}
+    void text(uint64_t at,const char* t){for(size_t i=0;i<=std::strlen(t);++i)mem[at+i]=uint8_t(t[i]);}
+    mod::discovery::Sampler sampler(){return mod::discovery::Sampler([this](uint64_t at,void* out,size_t n){for(size_t i=0;i<n;++i){auto it=mem.find(at+i);if(it==mem.end())return false;static_cast<uint8_t*>(out)[i]=it->second;}return true;},B);}
+    void type(uint64_t vt,uint64_t descriptor){uint64_t fn=Getter+(vt&0xffff);put<uint64_t>(B+vt,fn);
+        uint8_t b[8]={0x48,0x8d,0x05,0,0,0,0,0xc3};int32_t d=int32_t(B+descriptor-(fn+7));std::memcpy(b+3,&d,4);write(fn,b,8);}
+    void object(uint64_t at,uint64_t vt,uint8_t uuid){zero(at,0x200);put<uint64_t>(at,B+vt);put<uint32_t>(at+sp::RefCount,2);put<uint8_t>(at+8,uuid);}
+    void pin(uint64_t rva,std::initializer_list<uint8_t> bytes){uint64_t at=B+rva;for(uint8_t b:bytes)mem[at++]=b;}
+    void table(uint64_t off,const std::vector<uint64_t>& objects){put<int32_t>(WS+off,int32_t(objects.size()));put<int32_t>(WS+off+4,16);put<uint64_t>(WS+off+8,WTab+off*0x10);
+        for(size_t i=0;i<16;++i)put<uint64_t>(WTab+off*0x10+8*i,i<objects.size()?objects[i]:0);}
+    std::vector<uint64_t> entries(uint64_t off){std::vector<uint64_t> v;for(int32_t i=0;i<get<int32_t>(WS+off);++i)v.push_back(get<uint64_t>(WTab+off*0x10+8*uint64_t(i)));return v;}
+    bool has(uint64_t off,uint64_t o){auto v=entries(off);return std::find(v.begin(),v.end(),o)!=v.end();}
+    std::string order()const{std::string o;for(const auto& c:calls)o+=c[0];return o;}
+    explicit Fake(Kind k=Kind::Higgs):kind(k){
+        // The streaming manager and its pinned slots and prologues (arenaload's).
+        put(B+al::StreamSlot,SMO);zero(SMO,0x100);put(SMO,B+al::StreamClass);
+        put(B+al::StreamClass+0x10,B+al::StreamLinkFn);put(B+al::StreamClass+0x20,B+al::StreamUnlinkFn);put(B+al::StreamClass+0x38,B+al::StreamAskFn);
+        pin(al::StreamLinkFn,{0x48,0x89,0x5c,0x24,0x20,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57});
+        pin(al::StreamAskFn,{0x48,0x8b,0x02,0x4c,0x8b,0x08,0x4d,0x85,0xc9,0x74,0x20,0x49,0x83,0x79,0x10,0x00});
+        pin(al::StreamRequestFn,{0x40,0x55,0x56,0x57,0x41,0x56,0x48,0x83,0xec,0x58,0x48,0x8b,0x05,0x9f,0x1e,0x18});
+        pin(al::StreamReleaseFn,{0x40,0x56,0x41,0x54,0x48,0x81,0xec,0x88,0x00,0x00,0x00,0x80,0xb9,0x99,0x00,0x00});
+        pin(al::StreamUnlinkFn,{0x40,0x56,0x57,0x48,0x83,0xec,0x28,0x80,0xb9,0x99,0x00,0x00,0x00,0x00,0x48,0x8b});
+        pin(0x2fc289c,{0x48,0x8b,0x0d,0x15,0x01,0xc3,0x04,0xe8,0xe8,0xb9,0xbb,0xff,0xba,0x6a,0x00,0x00});
+        pin(0x2b7e290,{0x48,0x8b,0x81,0xe0,0x00,0x00,0x00,0x48,0x85,0xc0,0x75,0x07,0x48,0x8d,0x81,0xe8});
+        pin(0x2b7e470,{0x48,0x8b,0x41,0x28,0x48,0x63,0xd2,0xc5,0xfa,0x10,0x04,0x90,0xc3,0xcc,0xcc,0xcc});
+        // Higgs's stamina parameter: P+0xe0 null, so the table is at *(P+0xe8+0x28).
+        put(B+PlayerParamSlot,PP);zero(PP,0x200);put<uint64_t>(PP+PlayerParamInline+PlayerParamTable,PT);zero(PT,0x400);put<float>(PT+4*StaminaIndex,850.7f);
+        for(uint64_t r:{REF,REF2})put<uint64_t>(r,r==REF?HANDLE:HANDLE2);
+        for(uint64_t h:{HANDLE,HANDLE2})zero(h,16);
+        put<uint64_t>(LOC,LTXT);put<uint64_t>(LOC+8,0xffffffff);text(LTXT,Path);put<uint64_t>(LOC2,LTXT2);put<uint64_t>(LOC2+8,0xffffffff);text(LTXT2,Path2);
+        put(B+sp::ActorManagerSlot,M);zero(M,0x500);put<uint64_t>(M+sp::UnitArray,UA);zero(UA,64);
+        type(LocatorVt,HiggsLocatorType);type(HResVt,sp::HiggsResourceType);type(HCfgVt,sp::HiggsConfigType);type(MResVt,sp::MuleResourceType);type(MCfgVt,0x4c0dd20);
+        type(ParamVt,sp::WeaponParameterType);type(MagVt,sp::MagazineParameterType);type(ProjVt,sp::ProjectileParameterType);type(AtkVt,sp::AttackParameterType);type(JunkVt,0x4f00000);
+        // The file: a locator template naming the unit resource and the config, the weapon parameters, a projectile.
+        zero(COLL,0x60);put(COLL,B+al::CollectionClass);put<int32_t>(COLL+al::CollectionCount,5);put<uint64_t>(COLL+al::CollectionArray,OA);
+        for(auto [i,o]:{std::pair<int,uint64_t>{0,JUNK},{1,LOCT},{2,WRifle},{3,WKnife},{4,WProj}})put<uint64_t>(OA+8*uint64_t(i),o);
+        object(JUNK,JunkVt,0x11);object(LOCT,LocatorVt,0x12);
+        const bool higgs=k==Kind::Higgs;
+        object(R,higgs?HResVt:MResVt,0x13);put<uint8_t>(R+sp::ResourceUuid,0x42);put<uint32_t>(R+ResourcePool,higgs?1:8);put<uint32_t>(R+ResourceEntities,1);put<uint64_t>(R+sp::BodyStream,BH);
+        if(!higgs){std::array<uint8_t,16> u{};for(int i=0;i<16;++i)u[size_t(i)]=soldierResourceUuid()[size_t(i)];write(R+sp::ResourceUuid,u.data(),16);
+            put<uint8_t>(R+MuleTypeOffset,4);put<uint64_t>(R+sp::MuleConfig,SCFG);put<int32_t>(R+sp::ResourceReinforceMax,8);
+            object(SCFG,MCfgVt,0x14);put<int32_t>(SCFG+sp::ConfigWeaponIds,1);put<uint64_t>(SCFG+sp::ConfigWeaponIds+8,SIDS);put<uint8_t>(SIDS,0x40);}
+        zero(BH,16);put<uint64_t>(BH,BE);zero(BE,0x30);put<uint64_t>(BE+0x10,7);
+        put<uint64_t>(LOCT+0x60,R);put<uint64_t>(LOCT+HiggsLocatorConfig,higgs?CFG:0);
+        object(CFG,HCfgVt,0x15);put<float>(CFG+0x40,6000);put<float>(CFG+0x44,7000);put<float>(CFG+0x48,8000);
+        // The weapon system: the world's table has id 0, the magazine 5 and the attack 0x77; the file brings the rest.
+        object(WNone,ParamVt,0x20);object(WRifle,ParamVt,0x21);object(WKnife,ParamVt,0x22);object(WMag,MagVt,0x23);object(WProj,ProjVt,0x24);object(WAtk,AtkVt,0x25);
+        put<uint8_t>(WRifle+sp::WeaponParameterId,higgs?sp::HiggsRifle:0x40);put<uint8_t>(WKnife+sp::WeaponParameterId,higgs?sp::HiggsKnife:0x41);
+        put<int32_t>(WRifle+sp::ParameterMagazines,1);put<uint64_t>(WRifle+sp::ParameterMagazines+8,WBytes);put<uint8_t>(WBytes,5);
+        put<uint8_t>(WMag+sp::WeaponParameterId,5);put<uint8_t>(WMag+sp::MagazineProjectile,9);
+        put<uint8_t>(WProj+sp::WeaponParameterId,9);put<uint16_t>(WProj+sp::ProjectileAttack,0x77);put<uint16_t>(WAtk+sp::WeaponParameterId,0x77);
+        put(B+sp::WeaponSystemSlot,WS);zero(WS,0x100);
+        table(sp::WeaponTableCount,{WNone});table(sp::WeaponMagazineTable,{WMag});table(sp::WeaponProjectileTable,{});table(sp::WeaponPartsTable,{});table(sp::WeaponAttackTable,{WAtk});
+        zero(A0,0x200);zero(A1,0x200);
+    }
+    Api api(){Api a;
+        a.storage=[this](Kind,size_t slot,const std::string& location){calls.push_back("s");CHECK(location==(slot?Path2:Path));return slot?Storage{REF2,LOC2}:Storage{REF,LOC};};
+        a.link=[this](uint64_t ref,uint64_t location,const Uuid& target){calls.push_back("l");const bool two=ref==REF2;const uint64_t h=two?HANDLE2:HANDLE,e=two?SE2:SE;
+            put<uint64_t>(h,e);put<uint64_t>(h+8,SMO);zero(e,0x30);put<uint64_t>(e,two?LTXT2:LTXT);Uuid u=target;if(linkWrong)u[0]^=1;write(e+al::EntryUuid,u.data(),16);(void)location;};
+        a.request=[this](uint64_t ref,uint8_t level){calls.push_back(level?"r":"0");if(!level){const uint64_t h=ref==REF2?HANDLE2:HANDLE;put<uint64_t>(h+8,SMO);}};
+        a.unlink=[this](uint64_t ref){calls.push_back("u");put<uint64_t>(ref==REF2?HANDLE2:HANDLE,0);};
+        a.poke32=[this](uint64_t at,uint32_t v){calls.push_back("w");if(pokeWorks)put<uint32_t>(at,v);};
+        a.units.list=[this](uint64_t r){calls.push_back("L");CHECK(r==R);if(!listWorks)return;
+            zero(U,0x300);put<uint64_t>(U,B+(kind==Kind::Higgs?sp::HiggsUnitVtable:sp::MuleUnitVtable));put<uint64_t>(U+sp::UnitResource,R);put<uint32_t>(U+sp::UnitFirst,7);
+            put<uint32_t>(U+sp::UnitPool,get<uint32_t>(R+ResourcePool));put<uint64_t>(U+sp::UnitActors,ACT);put<uint64_t>(ACT,A0);put<uint64_t>(ACT+8,A1);
+            put<int32_t>(M+sp::Units,1);put<uint64_t>(UA,U);};
+        a.units.unlist=[this](uint64_t r){calls.push_back("U");CHECK(r==R);put<int32_t>(M+sp::Units,0);};
+        a.units.registerWeapons=[this](const std::vector<uint64_t>& objects){calls.push_back("G");
+            for(auto o:objects){const uint64_t off=get<uint64_t>(o)==B+ProjVt?sp::WeaponProjectileTable:sp::WeaponTableCount;auto v=entries(off);v.push_back(o);table(off,v);}};
+        a.units.unregisterWeapons=[this](const std::vector<uint64_t>& objects){calls.push_back("X");
+            for(auto o:objects)for(uint64_t off:{sp::WeaponTableCount,sp::WeaponProjectileTable}){auto v=entries(off);v.erase(std::remove(v.begin(),v.end(),o),v.end());table(off,v);}};
+        a.units.addRef=[](uint64_t){};a.units.release=[](uint64_t){};a.units.poke=[](uint64_t,const void*,size_t){};
+        return a;}
+    Gate gate(){Gate g;g.thread=true;g.loaded=true;g.busy=[this](Kind){return busy;};return g;}
+    std::string busy;
+    std::vector<File> files(bool two=false){Uuid u{};u[0]=0x61;std::vector<File> v{{Path,u}};if(two){Uuid w{};w[0]=0x62;v.push_back({Path2,w});}return v;}
+    bool ask(uint32_t pool=0,bool two=false){auto s=sampler();return load(s,kind,pool,files(two),gate(),api(),state,[this](const std::string& r){rows+=r;});}
+    void arrive(){put<uint64_t>(HANDLE+8,(uint64_t(0xf8)<<52)|SMO);put<uint64_t>(SE+al::EntryObject,COLL);}
+    void bodyIn(){put<uint64_t>(BH+8,uint64_t(0xf9)<<52);put<uint64_t>(BE+0x20,BODY);zero(BODY,0x40);}
+    Progress poll(){auto s=sampler();return loaded(s,gate(),api(),state,[this](const std::string& r){rows+=r;});}
+    bool giveBack(){auto s=sampler();return unload(s,gate(),api(),state,[this](const std::string& r){rows+=r;});}
+    bool said(const std::string& part)const{return rows.find(part)!=std::string::npos;}
+};
+void checks(){
+    // The lab lines.
+    {auto c=parse("humanload higgs run","run");CHECK(c&&c->verb==Verb::Load&&c->kind==Kind::Higgs&&c->files.empty()&&!c->pool);}
+    {auto c=parse("humanload soldier pool 12 levels/a/b 0102030405060708090a0b0c0d0e0f10 levels/c 1102030405060708090a0b0c0d0e0f10 run","run");
+     CHECK(c&&c->kind==Kind::Soldier&&c->pool==12&&c->files.size()==2&&c->files[0].location=="levels/a/b"&&c->files[1].uuid[0]==0x11);}
+    {auto c=parse("humanscene 0x1234 run","run");CHECK(c&&c->verb==Verb::Scene&&c->address==0x1234&&!c->kind);}
+    CHECK(parse("humanloaded run","run")->verb==Verb::Loaded);CHECK(parse("humanunload soldier run","run")->kind==Kind::Soldier);
+    for(auto t:{"humanload higgs","humanload cliff run","humanload higgs pool 0 run","humanload higgs pool 65 run","humanload higgs levels/a run","humanload higgs Levels/A 0102030405060708090a0b0c0d0e0f10 run",
+                "humanload higgs levels/a 00000000000000000000000000000000 run","humanload higgs noslash 0102030405060708090a0b0c0d0e0f10 run","humanscene run","humanscene 0x0 run","humanloaded higgs soldier run","humanunload 1 run",
+                "humanload higgs a/1 0102030405060708090a0b0c0d0e0f10 a/2 0102030405060708090a0b0c0d0e0f10 a/3 0102030405060708090a0b0c0d0e0f10 a/4 0102030405060708090a0b0c0d0e0f10 a/5 0102030405060708090a0b0c0d0e0f10 run"})
+        CHECK(!parse(t,"run"));
+    // No file known yet: the refusal names the probe.
+    {Fake f;auto s=f.sampler();CHECK(!load(s,Kind::Higgs,0,{},f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;}));CHECK(f.said("humanscene higgs")&&f.calls.empty());}
+    // Higgs: link, request, the file arrives, its weapons registered, the unit made, the body loads; adopted for higgsat; given back.
+    {Fake f;CHECK(f.ask());CHECK(f.order()=="slr"&&f.state.active);
+     CHECK(f.poll()==Progress::Waiting&&f.said("streaming:"));
+     f.arrive();CHECK(f.poll()==Progress::Waiting);
+     CHECK(f.has(sp::WeaponTableCount,WRifle)&&f.has(sp::WeaponTableCount,WKnife)&&f.has(sp::WeaponProjectileTable,WProj));
+     CHECK(f.state.listed&&f.state.resource==R&&f.state.config==CFG&&f.state.weapons.size()==3&&f.get<int32_t>(M+sp::Units)==1&&f.said("body data is linked, not loaded"));
+     std::string why;auto s=f.sampler();CHECK(!adoptHiggs(s,f.state,why));
+     f.bodyIn();CHECK(f.poll()==Progress::Complete);
+     auto h=adoptHiggs(s,f.state,why);CHECK(h&&h->refs.streamed&&h->config==CFG&&h->lives[2]==8000&&h->stamina==850&&h->refs.listed&&h->refs.resource==R);
+     // A live actor of the unit keeps it; then the unit goes, the weapons, the request.
+     f.put<uint8_t>(A0+sp::ActorLive,1);CHECK(!f.giveBack()&&f.state.active&&f.said("live actor"));f.put<uint8_t>(A0+sp::ActorLive,0);
+     f.busy="2 owned Higgs";CHECK(!f.giveBack());f.busy.clear();
+     f.calls.clear();CHECK(f.giveBack());CHECK(f.order()=="UX0u"&&!f.state.active&&!f.get<int32_t>(M+sp::Units)&&!f.has(sp::WeaponTableCount,WRifle)&&!f.has(sp::WeaponProjectileTable,WProj)&&f.has(sp::WeaponTableCount,WNone));}
+    // A weapon parameter that would be incomplete (its projectile missing) is not registered; Higgs then has none.
+    {Fake f;f.put<uint64_t>(OA+32,JUNK);f.ask();f.arrive();f.poll();CHECK(!f.has(sp::WeaponTableCount,WRifle)&&f.said("would be incomplete"));}
+    // Two files: both linked and requested; one not loaded yet keeps it waiting.
+    {Fake f;CHECK(f.ask(0,true)&&f.order()=="slslrr");f.arrive();CHECK(f.poll()==Progress::Waiting&&!f.state.listed&&f.said(Path2));}
+    // pool N: written before the unit is made, read back, written back at the unload.
+    {Fake f;CHECK(f.ask(3));f.arrive();f.poll();CHECK(f.get<uint32_t>(R+ResourcePool)==3&&f.get<uint32_t>(R+ResourceEntities)==3&&f.get<uint32_t>(U+sp::UnitPool)==3);
+     f.bodyIn();CHECK(f.poll()==Progress::Complete);CHECK(f.giveBack());CHECK(f.get<uint32_t>(R+ResourcePool)==1&&f.get<uint32_t>(R+ResourceEntities)==1);}
+    {Fake f;f.pokeWorks=false;CHECK(f.ask(3));f.arrive();CHECK(f.poll()==Progress::Refused&&!f.state.listed&&f.order().find('L')==std::string::npos);}
+    // Refusals before any write.
+    {Fake f;f.ask();f.calls.clear();CHECK(!f.ask()&&f.calls.empty());}                                          // once
+    {Fake f;auto g=f.gate();g.thread=false;auto s=f.sampler();CHECK(!load(s,Kind::Higgs,0,f.files(),g,f.api(),f.state,[](const std::string&){})&&f.calls.empty());}
+    {Fake f;f.busy="a keep of the replay's";CHECK(!f.ask()&&f.calls.empty());}
+    {Fake f;f.api().units.list(R);f.calls.clear();CHECK(!f.ask()&&f.calls.empty()&&f.said("loaded already"));}   // a unit of the kind exists
+    {Fake f;f.linkWrong=true;CHECK(!f.ask()&&f.order()=="slu"&&!f.state.active);}                               // a link to another entry: undone
+    {Fake f;f.put<uint8_t>(B+al::StreamLinkFn,0xcc);CHECK(!f.ask()&&f.calls.empty());}                         // a prologue differs
+    // After the request: a changed entry, a changed manager word, two resources, a failed listing, a world change.
+    {Fake f;f.ask();f.arrive();f.text(LTXT,"levels/worlds/other");CHECK(f.poll()==Progress::Refused&&!f.state.listed);}
+    {Fake f;f.ask();f.arrive();f.put<uint64_t>(HANDLE+8,(uint64_t(0xf8)<<52)|(SMO+0x10));CHECK(f.poll()==Progress::Refused&&!f.state.listed);}
+    {Fake f;f.object(R2,HResVt,0x16);f.put<uint64_t>(LOCT+0x68,R2);f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&!f.state.listed&&f.order().find('L')==std::string::npos);}
+    {Fake f;f.listWorks=false;f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&!f.state.listed&&f.entries(sp::WeaponTableCount).size()==1);}
+    {Fake f;f.ask();f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete);
+     f.put(B+sp::ActorManagerSlot,M+0x10000);CHECK(f.poll()==Progress::Refused&&f.state.stale);
+     std::string why;auto s=f.sampler();CHECK(!adoptHiggs(s,f.state,why));
+     f.calls.clear();CHECK(f.giveBack()&&f.order().find('U')==std::string::npos&&f.said("old world"));}
+    // A stamina code site that differs: no adoption.
+    {Fake f;f.ask();f.arrive();f.bodyIn();f.poll();f.put<uint8_t>(B+0x2b7e470,0xcc);std::string why;auto s=f.sampler();CHECK(!adoptHiggs(s,f.state,why)&&why.find("differs")!=std::string::npos);}
+    // Soldiers: the known resource, the config's Ww1Rifle registered, the reinforcement limit raised only when lower.
+    {Fake f(Kind::Soldier);CHECK(f.ask(12));f.arrive();f.poll();
+     CHECK(f.state.listed&&f.state.config==SCFG&&f.has(sp::WeaponTableCount,WRifle)&&!f.has(sp::WeaponTableCount,WKnife)&&f.get<int32_t>(R+sp::ResourceReinforceMax)==12&&f.get<uint32_t>(R+ResourcePool)==12);
+     f.bodyIn();CHECK(f.poll()==Progress::Complete);std::string why;auto s=f.sampler();auto k=adoptWarrior(s,f.state,why);
+     CHECK(k&&k->streamed&&k->weaponIds==std::vector<uint8_t>{0x40}&&k->zeroAtKeep&&sp::warriorIntact(s,B,*k).empty());
+     // warriorrestore and warriordrop leave a streamed unit to humanunload.
+     sp::WarriorState w;w.kept=*k;auto api=f.api();f.calls.clear();sp::warriorRestore(s,B,w,api.units,[&](const std::string& r){f.rows+=r;});
+     sp::warriorDrop(s,B,w,api.units,[&](const std::string& r){f.rows+=r;});CHECK(f.calls.empty()&&w.kept&&f.said("humanunload gives it back"));
+     CHECK(f.giveBack()&&f.get<int32_t>(R+sp::ResourceReinforceMax)==8&&f.get<uint32_t>(R+ResourcePool)==8);}
+    // The probe: read only; names the file that lists the unit resource's referrer.
+    {Fake f;f.ask();f.arrive();f.bodyIn();f.poll();
+     f.put<uint64_t>(SMO+al::StreamMap,X+0xd000);f.put<uint32_t>(SMO+al::StreamMapSize,1);f.zero(X+0xd000,al::BucketSize);f.put<uint32_t>(X+0xd000,5);
+     f.put<int32_t>(X+0xd000+al::BucketCount,1);f.put<uint64_t>(X+0xd000+al::BucketEntries,X+0xd100);f.put<uint64_t>(X+0xd100,SE);
+     const auto before=f.mem;Command c;c.verb=Verb::Scene;c.kind=Kind::Higgs;auto s=f.sampler();f.rows.clear();
+     scene(s,c,true,{},[&](const std::string& r){f.rows+=r;});
+     CHECK(f.mem==before&&f.said("humanload candidate levels/worlds/test/human_resource 61000000000000000000000000000000")&&f.said("objects referencing")&&f.said("weapon parameter 0x3c"));}
+}
+}
+int main(){checks();if(failures)return 1;std::puts("humanload tests passed");}
