@@ -85,11 +85,20 @@ struct Test {
             const auto cfg=f.get<uint64_t>(x+0x180);if(cfg){auto n=f.get<uint32_t>(cfg+RefCount);CHECK(n>0);f.put<uint32_t>(cfg+RefCount,n-1);}
             f.put<uint64_t>(x+0x180,0);f.put<uint8_t>(x+ActorLive,0);f.put<uint64_t>(x+ActorBody,0);return true;};
         // The game's insertion: the first actor of the pool whose live byte is 0 (0x2dcff20).
-        a.insert=[this](uint64_t u,const Vec3& at,uint32_t& out){CHECK(u==U&&at[2]==30);++inserts;if(insertDropsWeapon)take(WeaponTableCount,WKnife);
+        a.insert=[this](uint64_t u,const Vec3& at,uint64_t locator,uint32_t& out){CHECK(u==U&&at[2]==30);++inserts;if(insertDropsWeapon)take(WeaponTableCount,WKnife);
             uint64_t x=0;for(auto y:pool())if(!x&&!f.get<uint8_t>(y+ActorLive))x=y;if(!x)return false;
-            f.put<uint8_t>(x+ActorLive,1);f.put<uint64_t>(x+0x180,badSetup?0:Fallback);f.put<uint32_t>(Fallback+RefCount,4);if(throws)throw std::runtime_error("insert failed after activation");out=badId?f.get<uint32_t>(x+8)+1:f.get<uint32_t>(x+8);return true;};
+            f.put<uint8_t>(x+ActorLive,1);f.put<uint64_t>(x+0x18,locator);
+            if(locator){const uint64_t cfg=badSetup?0:f.get<uint64_t>(locator+HiggsLocatorConfigSlot);f.put<uint64_t>(x+0x180,cfg);if(cfg)f.put<uint32_t>(cfg+RefCount,f.get<uint32_t>(cfg+RefCount)+1);}
+            else{f.put<uint64_t>(x+0x180,badSetup?0:Fallback);f.put<uint32_t>(Fallback+RefCount,4);}if(throws)throw std::runtime_error("insert failed after activation");out=badId?f.get<uint32_t>(x+8)+1:f.get<uint32_t>(x+8);return true;};
         a.allocate=[this](size_t n){const auto p=f.next;f.next+=0x1000;f.zero(p,n);return p;};
-        a.free=[this](uint64_t p){++frees;CHECK(p!=0);};return a;}
+        a.free=[this](uint64_t p){++frees;CHECK(p!=0);};
+        if(withLocator){
+            a.locator=[this](const Vec3& at,uint64_t config)->uint64_t{const uint64_t p=M+0x50000;f.object(p,0x3e2a350);f.type(0x3e2a350,0x4cac610);f.put<uint32_t>(p+RefCount,1);
+                f.put<uint8_t>(p+8,0x77);if(!badOriginal)f.put<uint8_t>(p+LocatorOriginal,0x77);f.write(p+LocatorPlace,at.data(),24);
+                f.put<uint64_t>(p+HiggsLocatorConfigSlot,config);f.put<uint32_t>(config+RefCount,f.get<uint32_t>(config+RefCount)+1);madeLocator=p;return p;};
+            a.destroyLocator=[this](uint64_t p){++destroyed;f.put<uint32_t>(p+RefCount,f.get<uint32_t>(p+RefCount)-1);};}
+        return a;}
+    bool withLocator=false,badOriginal=false;uint64_t madeLocator=0;int destroyed=0;
     void run(Verb v,uint32_t phase=0){Command c;c.verb=v;c.hasAt=true;c.at={10,20,30};c.mode=phase;auto s=f.sampler();higgsRun(s,B,c,context,state,api(),[this](const std::string& row){rows+=row;});}
     void keep(){run(Verb::HiggsKeep);}
     void unload(bool arrays=false){context=world();state.world(0,0,false);state.world(0xdef,M,true);f.put<uint8_t>(A+ActorLive,0);f.put<uint64_t>(A+0x180,0);f.put<uint32_t>(M+mod::spawners::Units,0);
@@ -205,6 +214,14 @@ void checks(){
     {Test t;t.restored();t.state.kept->refs.streamed=true;t.state.kept->refs.body=Body;t.run(Verb::HiggsRestore);t.run(Verb::HiggsDrop);
         CHECK(t.lists==1&&t.state.kept&&t.rows.find("streamed by humanload")!=std::string::npos);
         t.f.put<uint64_t>(E+0x20,Body);t.run(Verb::HiggsAt);CHECK(t.inserts==1&&!t.state.owned.empty());}
+    // His own locator (the story's way): made before the insertion with the arena config, the actor's +0x18 and +0x180
+    // the game's own result, the locator's actor bookkeeping set; at the release cleared and the locator given back.
+    {Test t;t.restored();t.withLocator=true;t.run(Verb::HiggsAt);const uint64_t L=t.madeLocator;
+     CHECK(t.inserts==1&&L&&t.f.get<uint64_t>(A+0x18)==L&&t.f.get<uint64_t>(A+0x180)==Config&&t.f.get<uint32_t>(L+LocatorActorId)==t.id&&t.f.get<uint8_t>(L+LocatorLive)==1);
+     CHECK(t.state.owned.size()==1&&t.state.owned[0].locator==L);
+     {auto s=t.f.sampler();CHECK(higgsWatch(s,B,t.state).find("ours")!=std::string::npos);}
+     t.run(Verb::HiggsRelease);CHECK(t.state.owned.empty()&&t.destroyed==1&&t.f.get<uint32_t>(L+LocatorActorId)==NoActor&&t.f.get<uint8_t>(L+LocatorLive)==0);}
+    {Test t;t.restored();t.withLocator=true;t.badOriginal=true;t.run(Verb::HiggsAt);CHECK(!t.inserts&&t.state.owned.empty()&&t.destroyed==1);}   // OriginalUUID not its own
     CHECK(parse("higgsrestore entity s","s")&&parse("higgsrestore entity s","s")->mode==1&&!parse("higgsrestore entity 1 s","s")&&!parse("higgskeep entity s","s"));
 }
 }

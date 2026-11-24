@@ -641,7 +641,7 @@ uint64_t reflectedType(const discovery::Sampler&,uint64_t base,uint64_t object);
 struct WarriorOwned;
 // owned: warriorat's ledger, to mark its actors (may be null).
 void humanInventory(const discovery::Sampler&,uint64_t base,const MuleApi&,const MissionApi&,const Log&,const std::vector<WarriorOwned>* owned=nullptr);
-struct WarriorOwned { uint32_t id=NoActor;uint64_t actor=0,unit=0,resource=0;std::array<uint8_t,16> uuid{}; };
+struct WarriorOwned { uint32_t id=NoActor;uint64_t actor=0,unit=0,resource=0;std::array<uint8_t,16> uuid{};uint64_t locator=0;std::array<uint8_t,16> locatorKey{}; };
 // Build 13300582, read in the pinned executable (game_offsets.md "Warriors in the open world").
 // The MULE unit resource owns a reference on +0x60 config, +0x68 unit config, +0x70 low-LOD data and +0x80 variation
 // (its destructor 0x2a9a920 releases each with 0x19f5e50). The MULE actor's setup 0x2aae2d0 stores the unit at +0x10,
@@ -836,9 +836,19 @@ struct HiggsState { std::optional<KeptHiggs> kept;std::vector<WarriorOwned> owne
     bool world(uint64_t porter,uint64_t manager,bool loaded); };
 struct HiggsApi { WarriorApi resources;std::function<uint64_t(uint32_t)> find;
     std::function<bool(uint32_t)> release;
-    std::function<bool(uint64_t,const Vec3&,uint32_t&)> insert; // null-locator setup, valid out ID
+    std::function<bool(uint64_t,const Vec3&,uint64_t locator,uint32_t&)> insert; // setup with this locator (0: none), valid out ID
     std::function<uint64_t(size_t)> allocate;std::function<void(uint64_t)> free;
+    // A locator of Higgs's own for each actor (the game creates every story Higgs with one): a DSHiggsGameActorLocator
+    // made by the type factory 0x19f4830 (constructor 0x2faaec0), counted, its ObjectUUID (+0x8) and OriginalUUID
+    // (+0x88) one new id, its place (+0x20) and config (+0xb0, counted). 0 when not made. Without this callback
+    // higgsat inserts with no locator (the replay-keep path). destroyLocator gives its reference back.
+    std::function<uint64_t(const Vec3&,uint64_t config)> locator;std::function<void(uint64_t)> destroyLocator;
 };
+// GameActorLocator's actor bookkeeping (muleat, live 2026-11-24): +0x7c the actor id (0x22fa20d writes it), +0x78 the
+// live byte (vt[+0xf0] 0x22fc940), +0x88 the OriginalUUID the actor's deinit erases from a set (it must be its own).
+constexpr uint64_t LocatorActorId=0x7c,LocatorLive=0x78,LocatorOriginal=0x88,LocatorPlace=0x20,HiggsLocatorConfigSlot=0xb0;
+// Read only: each owned Higgs now (lookup, live, LOD, body, life, phase, pending phase, place, its locator's bookkeeping).
+std::string higgsWatch(const discovery::Sampler&,uint64_t base,const HiggsState&);
 bool higgsCommand(Verb);
 std::string higgsGate(const HiggsContext&,Verb);
 void higgsInventory(const discovery::Sampler&,uint64_t,const MuleApi&,const MissionApi&,const Log&);
