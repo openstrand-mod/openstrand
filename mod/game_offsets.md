@@ -11700,3 +11700,45 @@ template's spacing and heights kept, stretched when its line is shorter), so his
 the move action would do with the path now (stays, held, or walks to the steer point); `bossstate` has the same fields
 in `ai.titan_controller`. Not established: the start and end distances' values (data), when the planner runs the move
 action, and whether the titan attacks only once near.
+
+### A titan must leave before its world is torn down (2026-11-24, static + live crash)
+
+**Evidence:** static (build 13300582) from the crash's stack and the executable; one live crash (job titan trap, the
+boss won, the Game Over, then the load: access violation reading `0x70` at `0x235e9ae` on the main thread, stack
+`0x2a51dcf`, `0x237c5c3`, `0x237b4b1`, `0x2379fbf`, `0x2373152`, `0x357ef42`, `0x262719c`); its dump's stack names the
+titan's component and entity the mod's log printed for that fight.
+
+Established in the executable:
+
+- `0x235e990(entity, parent, flags)` sets an entity's parent; its first read is `entity+0x70` (the parent) with no
+  null check, so a null entity faults at `0x235e9ae` reading `0x70`.
+- `DSCatcherTitanComponent` (type `0x4c02a30`; message table `+0x78` -> `0x4c02df0`, pairs of message type and handler)
+  handles `MsgPrepareForRemoval` (`0x4b032a0`) with the thunk `0x2a92230` -> `0x2a51d90`. That handler takes three weak
+  references of the component, `+0xd60`, `+0xd78`, `+0xd90` (each points at an entity's `+0x20`), detaches each entity
+  (`0x235e990(child, 0, 0)`) and removes it (`0x235b8f0`: the world `*(image+0x7bc4e70)`, `vt[+0x20]`), with no null
+  check. The crash's dump has the component in the handler's saved `rbp` and `rsi = component+0xd60` holding 0.
+- The three are the titan's child entities: `MsgEntityInit` (`0x2a3be60`, at `0x2a3ea25..0x2a3ebfe`) makes each from
+  `DSCatcherTitanComponentResource` (reflection: `AmelieResource` `+0x48`, `HiggsResource` `+0x50`, `TarBallResource`
+  `+0x58`, `EntityResource`s) through `vt[+0x88]` (`0x22b74b0`, which calls `vt[+0x80]` with a default transform; inferred: a new entity),
+  parents it to the titan (`0x235e990(child, titan, 0)`) and adds it to the world (`vt[+0x18]`).
+- The world removes entities from a pending list (`world+0x2d8`, count `+0x2d0`), flushed by `0x2379df0` from the
+  world's `vt[+0x10]` (`0x357ef30` -> `0x23730a0`); the crash's flush came from `0x2627130`, which first deletes two
+  objects it owns (`+0x8f8`, `+0x900`, `vt[+0x8]` with 1) and then flushes (by its shape a teardown; inferred). Each
+  removal `0x237b390(world, entity, flags)` sends the entity's components a message at `0x237b4ac` (the crash reached
+  the titan's `MsgPrepareForRemoval` handler from there), detaches and removes the children still attached (`entity+0x78`), detaches the
+  entity from its parent and clears every weak reference to it (`0x191c8c0` on `entity+0x20`, `0x237b778`).
+
+So a titan whose children were removed first faults in its own `MsgPrepareForRemoval`. The titan path is not read
+there. Its readers (`0x2aabc90`, `0x2aacb70`, `0x2aab2b0`, `0x2aabf20`, `0x2aac560`) use only the route's `+0x70` and
+`+0x78` and each node's place `+0x20..+0x30`: nothing derived from the places is cached, so the mod's rewritten nodes
+(`path=move`, `path=toward`) are consistent with what the game reads.
+
+Inferred, not established: which teardown step removes the children before the titan. A titan released by the mod in
+the Game Over before the load (`catcherat_end 107` in the direct probe dtitan, actor released through `0x22fbd10`) left
+no fault; a job's titan left to the load (the driver did nothing in the Game Over) crashed. A whale's component has no
+such children. The mod: the job driver ends a titan's fight (its actor released by id) once the Game Over shows while
+the fight's world still stands (no load flag, the same porter entity and catcher manager since the boss won), and never
+once a load began (`bosstrap.h`); the territory, path and arena are given back in the world after it as before, each
+object checked again (the path only while the slot still names that `DSCatcherTitanPath`, with the same node pointers,
+each node where the mod put it). Not covered: a titan of the lab lines (`catcherfar`) left to a load, and a load that
+starts with no Game Over shown first.
