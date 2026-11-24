@@ -32,6 +32,10 @@
 // flag, the same porter entity and catcher manager since the boss won), End runs for the titan fight the driver made,
 // again every DyingEndEveryMs while refused, never once a load began or the porter or manager changed. The rest
 // (DropFar, DropKept, Unload) waits for the world after it as before. A whale's fight is left to the load (live alw2).
+// The actor's release alone leaves the titan's entity in the world (live tgo1: released, then the same crash in the
+// load), so every End of a titan fight also takes the titan's entity out of the world the engine's way (TitanEntity
+// below, mod.cpp): its MsgPrepareForRemoval then runs while its children are still there.
+#include "discovery.h"
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -69,6 +73,7 @@ public:
     Boss boss() const {return boss_;}
     bool active() const {return phase_!=Phase::Idle;}      // something of the arena may be held: fights are not offered
     bool fightMine() const {return mine_;}                 // the fight runs in this world and the driver made it
+    bool endingBeforeLoad() const {return dying_;}         // the End asked now is the one before the load (a titan's)
     uint32_t fightSerial() const {return fightSerial_;}
     const std::string& why() const {return why_;}          // the last refusal
     std::string statusJson() const;
@@ -84,6 +89,52 @@ private:
     uint32_t fightSerial_=0,spawnSerial_=0,spent_=0;Vec3 at_{};std::string why_;std::vector<News> news_;
     uint64_t loads_=0,spawns_=0,releases_=0,worlds_=0;
 };
+// ---- A titan's entity out of the world (game_offsets.md, "A titan must leave before its world is torn down") ----
+// Build 13300582. The world *(image+0x7bc4e70) removes an entity through its vt[+0x20] (0x237ae10, reached by
+// 0x235b8f0(entity)): only while bit 29 of entity+0x88 (in the world) is set, which it clears (bit 30 set); then at once
+// (0x237b390) or, during the world's own update, queued for its next pass. 0x237b390 sends MsgPrepareForRemoval: the
+// titan's handler (0x2a51d90) detaches and removes its children, the entities the weak references at component +0xd60
+// (Amelie), +0xd78 (Higgs) and +0xd90 (the tar ball) point at (+0x20 of each; each child's parent at +0x70), with no
+// null check. DSCatcherTitanComponent: vtable 0x3dae7a0 among the entity's components (+0x90 count, +0x98 array),
+// component+0x48 the entity.
+namespace leave {
+constexpr uint64_t WorldSlot=0x7bc4e70,WorldRemove=0x20,WorldRemoveImpl=0x237ae10,RemoveEntity=0x235b8f0;
+constexpr uint64_t EntityFlags=0x88,EntityParent=0x70,EntityComponents=0x90,EntityComponentArray=0x98,ComponentEntity=0x48,
+    WeakTarget=0x20,TitanComponentClass=0x3dae7a0;
+constexpr uint64_t InWorld=1ull<<29,Leaving=1ull<<30,Removed=1ull<<31;
+constexpr std::array<uint64_t,3> Children{{0xd60,0xd78,0xd90}};
+constexpr uint32_t MaxComponents=512;
+}
+// The titan's entity as read before it is taken out: refused (why not) unless it is in the world, not leaving, has one
+// titan component naming it, and all three children are there, attached to it and in the world (a missing child is
+// the crash itself: then nothing is called).
+struct TitanEntity { uint64_t entity=0,component=0; std::array<uint64_t,3> children{}; std::string refused; bool gone=false; };   // gone: out of the world already
+TitanEntity titanEntity(const discovery::Sampler&,uint64_t entity);
+// What the read-back shows after the removal was asked: "removed" (bit 31: MsgPrepareForRemoval ran), "queued" (out of
+// the world, for the world's next pass), or "still in the world".
+std::string leftWorld(const discovery::Sampler&,const TitanEntity&);
+std::string hexText(uint64_t);
+// A catcher fight record as read (multiboss census): which titan entity an end or a drop of fight `id` takes out after
+// it. 0 unless that record is a titan's with an entity and no other active record names the same entity (an old
+// record's entity may be another fight's by now).
+struct SeenRecord { uint32_t id=0x1fffff; unsigned type=255; bool active=false; uint64_t entity=0; };
+uint64_t entityToTake(const std::vector<SeenRecord>&,uint32_t id);
+
+// ---- Lab titans in a Game Over (mod.cpp tickLabTitans) ----
+// The lab's titan fights (catcherfar / catcherat, keyed or not) get the job driver's protection: once the Game Over
+// shows while the fight's world still stands (no load flag, the same porter entity and catcher manager since the world
+// went), each active titan fight the lab lines made here (not a job driver's: those are its own) is ended by its id and
+// its entity taken out of the world, tried again every DyingEndEveryMs; never once a load began or the porter or the
+// catcher manager changed, until the world is back.
+class GameOverWatch {
+public:
+    bool step(const Look&,uint64_t now);   // true: end the lab's titan fights now
+    void tried(uint64_t now){retryAt_=now+DyingEndEveryMs;}
+private:
+    bool between_=false,standing_=false,overSeen_=false;uint64_t porter_=0,manager_=0,retryAt_=0;
+};
+struct MadeFight { uint32_t id=0x1fffff; bool driver=false; };   // a fight the spawner lines made here; driver: a job driver's
+std::vector<uint32_t> labTitansToEnd(const std::vector<MadeFight>&,const std::vector<SeenRecord>&);
 // A game without the game for the fake world and the tests: what each step finds and what it did, in order.
 class Sandbox {
 public:

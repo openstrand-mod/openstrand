@@ -532,7 +532,30 @@ struct Runtime final:ds::Transport {
     // gate or the command refused. queue: a refused cleanup line is tried again by tickSpawners (the driver retries itself).
     std::string spawnWhy;bool spawnOk=true;
     bool runSpawner(const mod::spawners::Command& c,const mod::puppet::Anchor& anchor,bool gameContext,uint64_t retryUntil=0,bool queue=true){
-        spawnWhy.clear();spawnOk=true;runSpawnerLine(c,anchor,gameContext,retryUntil,queue);return spawnOk;}
+        // A titan fight's release (catcherat_end 7|107) or its far fight's drop (catcherfar_drop 0): its entity, read
+        // before, is taken out of the world after it (bosstrap.h TitanEntity), so no titan stays for a load to tear down.
+        const uint64_t titan=gameContext?titanBefore(c):0;
+        spawnWhy.clear();spawnOk=true;runSpawnerLine(c,anchor,gameContext,retryUntil,queue);
+        if(spawnOk&&titan)titanLeave(titan);
+        return spawnOk;}
+    uint64_t titanBefore(const mod::spawners::Command& c){
+#ifdef MOD_FAKE_NETWORK
+        (void)c;return 0;
+#else
+        namespace sp=mod::spawners;using V=sp::Verb;if(!sampler)return 0;
+        uint32_t id=sp::NoActor;
+        if(c.verb==V::CatcherAtEnd&&c.mode%sp::NoSphere==sp::EndRelease)
+            id=c.id!=sp::NoActor?c.id:spawnMade.fight?spawnMade.fight->id:spawnMade.sent?spawnMade.sent->id:sp::NoActor;
+        else if(c.verb==V::CatcherFarDrop&&c.mode==0){
+            if(c.keyed){auto it=farState.keyed.find(c.trap);if(it!=farState.keyed.end())id=it->second.id;}
+            else if(farState.borrowed.active)id=farState.borrowed.id;}
+        if((id&sp::NoActor)==sp::NoActor)return 0;
+        try{std::vector<mod::bosstrap::SeenRecord> records;
+            for(const auto& f:mod::multiboss::read(*sampler).fights)records.push_back({f.id,f.type,f.active,f.entity});
+            return mod::bosstrap::entityToTake(records,id);}
+        catch(const std::exception&){return 0;}
+#endif
+    }
     void spawnRefused(const std::string& why){spawnOk=false;spawnWhy=why;}
     void runSpawnerLine(const mod::spawners::Command& c,const mod::puppet::Anchor& anchor,bool gameContext,uint64_t retryUntil,bool queue){
         auto log=[this](const std::string& row){note(row.c_str());};
@@ -737,11 +760,17 @@ struct Runtime final:ds::Transport {
             case bt::Step::End:{
                 const uint32_t id=arenaFightId(i);
                 if(id==sp::NoActor){why.clear();return R::Ok;}   // forgotten at a load (spawners.h Made::world), or ended
+                // A titan's entity, read before its actor goes: runSpawner takes it out of the world after the release
+                // (bosstrap.h); here only when the fight was over already.
+                uint64_t entity=0;
+                if(boss==al::Boss::Titan){std::vector<mod::bosstrap::SeenRecord> records;
+                    for(const auto& f:mod::multiboss::read(*sampler).fights)records.push_back({f.id,f.type,f.active,f.entity});
+                    entity=mod::bosstrap::entityToTake(records,id);}
                 sp::Command c;c.verb=sp::Verb::CatcherAtEnd;c.mode=sp::NoSphere+sp::EndRelease;if(arenaKey[i])c.id=id;   // this fight only
                 if(runSpawner(c,anchorNow(),true,0,false))return R::Ok;
                 why=spawnWhy;bool running=false;
                 for(uint32_t x:sp::readFight(*sampler,sampler->base).ids)running=running||(x&sp::NoActor)==id;
-                if(!running){note("ARENATRAP the trap's fight is over already: nothing to end\n");
+                if(!running){note("ARENATRAP the trap's fight is over already: nothing to end\n");titanLeave(entity);
                     if(arenaKey[i])spawnMade.forget(id);else{spawnMade.fight.reset();spawnMade.point.reset();}return R::Ok;}
                 return R::Refused;}
             case bt::Step::DropFar:{sp::Command c;c.verb=sp::Verb::CatcherFarDrop;c.mode=0;
@@ -763,6 +792,57 @@ struct Runtime final:ds::Transport {
         }catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
 #endif
     }
+#ifndef MOD_FAKE_NETWORK
+    // A titan fight's entity out of the world after its actor's release (bosstrap.h TitanEntity; live tgo1: the release
+    // alone left it to the load, whose teardown removed its children first and crashed in its MsgPrepareForRemoval).
+    // The engine's own removal 0x235b8f0(entity), pinned with the world's vt[+0x20] it reaches; on the game thread.
+    void titanLeave(uint64_t entity){
+        namespace bt=mod::bosstrap;namespace lv=mod::bosstrap::leave;
+        if(!entity||!sampler)return;
+        const auto t=bt::titanEntity(*sampler,entity);
+        if(t.gone){note(("SPAWN titan entity "+bt::hexText(entity)+" is out of the world already\n").c_str());return;}
+        if(!t.refused.empty()){note(("SPAWN titan entity "+bt::hexText(entity)+" left in the world: "+t.refused+"\n").c_str());return;}
+        static const uint8_t pin[16]={0x48,0x8b,0xd1,0x45,0x33,0xc9,0x48,0x8b,0x0d,0x73,0x95,0x86,0x05,0x45,0x33,0xc0};
+        uint8_t got[16]{};uint64_t world=0,vtable=0,remove=0;const uint64_t B=sampler->base;
+        const bool pinned=sampler->read(B+lv::RemoveEntity,got,16)&&std::memcmp(got,pin,16)==0&&sampler->read(B+lv::WorldSlot,&world,8)&&world
+            &&sampler->read(world,&vtable,8)&&vtable&&sampler->read(vtable+lv::WorldRemove,&remove,8)&&remove==B+lv::WorldRemoveImpl;
+        if(!pinned){note(("SPAWN titan entity "+bt::hexText(entity)+" left in the world: the entity removal 0x235b8f0 or the world's vt[+0x20] differs from the pinned image\n").c_str());return;}
+        reinterpret_cast<void(*)(uint64_t)>(B+lv::RemoveEntity)(entity);
+        note(("SPAWN titan entity "+bt::hexText(entity)+" (component "+bt::hexText(t.component)+", children "+bt::hexText(t.children[0])+" "+bt::hexText(t.children[1])+" "+bt::hexText(t.children[2])
+              +") taken out of the world: "+bt::leftWorld(*sampler,t)+"\n").c_str());}
+#else
+    void titanLeave(uint64_t){}
+#endif
+    // The world for the boss drivers and the lab titans' Game Over watch (bosstrap.h Look). Native builds.
+    mod::bosstrap::Look arenaLook(){
+        mod::bosstrap::Look look;
+        const auto l=spawnLook();look.loaded=l.loaded;look.inWorld=l.inWorld;look.porter=l.porter;look.manager=l.manager;
+        // The Game Over's other signs: its menu open, Annihilation, PlayerDied (ui.h names) count as no world as well.
+        const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+        if(u.pageId==1||(u.flagsKnown&&(u.flags&(mod::ui::bit(17)|mod::ui::bit(31+12)))))look.loaded=false;
+        // For a titan's fight ended before the load (bosstrap.h): the Game Over shows, and whether a load runs (or the
+        // flags are unread: then the world may be going away and nothing is ended in it).
+        look.gameOver=u.pageId==1||(u.flagsKnown&&(u.flags&mod::ui::bit(13)));
+        look.loading=!cache.available||!u.flagsKnown||(u.flags&mod::ui::LoadingMask)!=0;
+        return look;}
+    // The lab's titan fights in a Game Over (bosstrap.h GameOverWatch): ended by id, each entity taken out (runSpawner).
+    mod::bosstrap::GameOverWatch labOver;
+    void tickLabTitans(uint64_t now){
+        namespace sp=mod::spawners;namespace bt=mod::bosstrap;
+        if(!sampler||(spawnMade.fights.empty()&&!spawnMade.fight))return;
+        if(!labOver.step(arenaLook(),now))return;
+        std::vector<bt::MadeFight> made;
+        for(const auto& [key,k]:spawnMade.fights)made.push_back({k.fight.id&sp::NoActor,key==ArenaKeyBase||key==ArenaKeyBase+1});
+        if(spawnMade.fight){bool driver=false;for(size_t i=0;i<arenaTraps.size();++i)driver=driver||(arenaTraps[i].fightMine()&&!arenaKey[i]);
+            made.push_back({spawnMade.fight->id&sp::NoActor,driver});}
+        std::vector<bt::SeenRecord> records;
+        try{for(const auto& f:mod::multiboss::read(*sampler).fights)records.push_back({f.id,f.type,f.active,f.entity});}catch(const std::exception&){return;}
+        const auto ids=bt::labTitansToEnd(made,records);
+        if(ids.empty())return;
+        labOver.tried(now);
+        note(("SPAWN Game Over with "+std::to_string(ids.size())+" lab titan fight(s): each ended and its entity taken out before the load\n").c_str());
+        for(uint32_t id:ids){sp::Command c;c.verb=sp::Verb::CatcherAtEnd;c.mode=sp::NoSphere+sp::EndRelease;c.id=id;runSpawner(c,anchorNow(),true,0,false);}
+    }
     void tickArenaTrap(uint64_t now){
         namespace bt=mod::bosstrap;
         for(size_t i=0;i<arenaTraps.size();++i){
@@ -777,14 +857,7 @@ struct Runtime final:ds::Transport {
         look=fakeArenas[i].look();if(!fakeArenas[i].late&&fakeJobFlagsKnown&&(fakeJobFlags&mod::jobs::FlagGameOver)){look.loaded=false;look.gameOver=!look.loading;}
 #else
         if(!sampler)return;
-        {const auto l=spawnLook();look.loaded=l.loaded;look.inWorld=l.inWorld;look.porter=l.porter;look.manager=l.manager;
-         // The Game Over's other signs: its menu open, Annihilation, PlayerDied (ui.h names) count as no world as well.
-         const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
-         if(u.pageId==1||(u.flagsKnown&&(u.flags&(mod::ui::bit(17)|mod::ui::bit(31+12)))))look.loaded=false;
-         // For a titan's fight ended before the load (bosstrap.h): the Game Over shows, and whether a load runs (or the
-         // flags are unread: then the world may be going away and nothing is ended in it).
-         look.gameOver=u.pageId==1||(u.flagsKnown&&(u.flags&mod::ui::bit(13)));
-         look.loading=!cache.available||!u.flagsKnown||(u.flags&mod::ui::LoadingMask)!=0;}
+        look=arenaLook();
 #endif
         // Another world: a keyed fight's id was the old world's (Made::world forgot it); its territory is still dropped.
         const auto step=driver.next(w,look,now);
@@ -8349,7 +8422,11 @@ struct Runtime final:ds::Transport {
             if(gameContext)tickNotices(now);
             stage="help";stages.enter("help",mod::nowUs());
             if(gameContext)tickHelp(now);
-            if(gameContext){tickSpawners(now);tickArenaTrap(now);tickRoomExit(now);tickBossState(now,gameContext);}
+            if(gameContext){tickSpawners(now);tickArenaTrap(now);
+#ifndef MOD_FAKE_NETWORK
+                tickLabTitans(now);
+#endif
+                tickRoomExit(now);tickBossState(now,gameContext);}
             stage="cargo command";stages.enter("cargo command",mod::nowUs());
 #ifdef MOD_FAKE_NETWORK
             // The fake world has no cargo calls, so nothing there takes puppet.cargo. It takes the one line whose effect is
