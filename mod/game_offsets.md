@@ -11932,27 +11932,46 @@ in a retail game is **unknown** (the script table is the only writer found).
 
 - A catcher's catch: `0x2a2cb91..0x2a2ccf6` (catcher base, on its animation text event `0x1f3aa0f8`) sets the
   annihilation point in the catcher manager (`*(image+0x7bee060)+0x2d0`) and requests game state bit 17 (`0x20000`, the
-  annihilation candidate) through `0x2dce3d0`, with no check of the porter's flags, god mode or blood. The live titan
-  catch (the porter's height rose to about 187, then Game Over) and the whale's tar (Game Over with Annihilation after
-  about 46 s) are presumed to be this sequence; which porter state they hold him in is **unknown**.
+  annihilation candidate) through `0x2dce3d0`, with no check of the porter's flags, god mode or blood, **but only while
+  the catcher's byte `+0x262` (it holds the porter) is set**. The catcher's update clears that byte (`0x2a573eb`) and
+  sets it again (`0x2a57462`) only when `0x26eb610(*(r14+0x70))` names the catcher's own entity (`+0x48`). That query
+  takes the porter's controller C (type `0x4bb2770`), slot 16 of the player state (`*(C+0x5370)+0x80`, T, the drag
+  state) and asks `0x28c6770`, which reads the actor handle at `*(T+0xd8)+0x4a0+0xc` (`0x27a6320`; `0x1fffff` is none)
+  and returns its body. So every catcher's annihilation through this event needs the porter's slot 16 to hold that
+  catcher's handle. The live titan catch (height about 187, then Game Over) and the whale's tar (Game Over with
+  Annihilation after about 46 s) are **inferred** to be this sequence.
+- Ending a catch the game's way: the player state scheduler (`0x2993f00`, called from `0x2729fae` and `0x27edd4b`) runs,
+  per slot, `+0x68` (blocked/active test), `+0x8` (wants to enter: sets bit 1), the update `+0x10`, and first of all, for
+  any slot whose byte `+8` has bit 2, the slot's exit `+0x50` (`0x2993f4c`; for T `0x27d1ed0`: unregisters it, calls
+  the state's exit `0x28e1e80`, which exits the active sub-state, whose exit releases the catcher's handle through
+  `0x28d0c00`, and clears bits 0 and 2). The scheduler sets bit 2 itself when a slot's condition ends. `godmode` sets
+  it while T is active (bit 0) and holds a catcher handle, after reading the chain twice the same; the catcher then no
+  longer finds itself holding the porter and keeps fighting. **Unknown:** whether a catcher grabs again at once (a
+  catch-and-release loop is possible), where a porter let go in mid-air lands (the fall is covered by the flags), and
+  whether the scheduler may enter the slot again before the catcher's event in the same frame.
 - The BT drag (player state slot 16, sub-state 4; "Assisting the BT struggle") ends at the catcher unless it is let go.
   The game lets go when the drag's progress `T+0x3c8` reaches `Params+0x1144`; at the drag path's end it adds
   `Params+0x1160 * T+0x2c8`, 100 of 100 in the live probe of 2026-11-22. The mod writes the threshold in internal phase 3
-  (the same guard as `group_pull_free`), and the game's own exit cleans up. Whether a titan's grab or the whale's tar
-  passes through this sub-state is **unknown**.
+  (the same guard as `group_pull_free`), and the game's own exit cleans up. With a catcher handle in the drag
+  context, the exit request above comes first.
 - Blood reaching zero posts game state bit 42 (`0x27401ef`); the death state (`0x28fd5a2`) posts the same. The death
   states' own zeroing goes through the setter too (`0x28d43ce`..`0x28d46d2`, `0x28fd717`), so `NEVER_DEAD` floors it at
   1; a death state entered by another route (a script's `DSPlayerSystem_sExportedSetDeath`) is not stopped.
+- Requests not tied to a catch: a game-flow class (vtable slot at `0x3ed1328`) asks Annihilation at `0x33ea460` and Game
+  Over at `0x33ea500` (`0x33ea509`) from fields its mission handlers set; which missions use them (a boss fight's failure
+  condition, the whale's tar after a time?) is **unknown**, and godmode does not stop them.
 
 **What `godmode on` writes (In development, not yet run live).** The three bits `Params+0x5c8 |= 0x3800000` every tick
 they are missing; god mode `*(image+0x7be6a50)+0x24` raised from 0 to 1 (On; 2 is not used, since it changes
 `IsInvulnerable` for every caller, AI included); blood set to its maximum with the setter when lower and above zero;
-a drag let go at its threshold. Pinned before any write: the setter's first 52 bytes, the `NO_DAMAGE_HIT` test at
-`0x271c20c`, the flag helper `0x27ed4f0` and its `+0x5b0` store at `0x27ed519`, and the god-mode compare at `0x34f6efe`.
+a drag let go at its threshold; a catch ended through slot 16's exit request (`T+8 |= 4`). Pinned before any write: the setter's first 52 bytes, the `NO_DAMAGE_HIT` test at
+`0x271c20c`, the flag helper `0x27ed4f0` and its `+0x5b0` store at `0x27ed519`, and the god-mode compare at `0x34f6efe`, the scheduler's exit test `0x2993f4c`, the catcher's query `0x26eb6aa`, the
+context getter `0x27a6320` and the handle test `0x28c6795`.
 At off: only the bits it added are cleared, and god mode is put back when it is still 1. At a world change nothing of
 the old porter is written.
 
 **Live check to run:** `godmode on`, then let a lab titan reach the porter and a whale attack and flood the area.
 Expect `godmode.flags` 58720256 (`0x3800000`) and `godmode.blood` equal to `full` in the status JSON throughout, rising
-`reasserts` when the game clears a flag, and no Game Over from blood. A Game Over with Annihilation from a titan grab
-or the tar would confirm the uncovered catcher path above; `releases` counts BT drags let go.
+`reasserts` when the game clears a flag, no Game Over from blood, and `catches_ended` rising each time a titan or the
+whale grabs him, with no Annihilation. A Game Over with Annihilation and `catches_ended` unchanged would point to the
+game-flow requests above (not a catch).

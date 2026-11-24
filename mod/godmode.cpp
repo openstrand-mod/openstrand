@@ -62,6 +62,12 @@ bool pins(const discovery::Sampler& s){
         // the flag helper: *(state+0x50)+0x428 (the parameter component) ... and [r8+0x5b0], the bitset
         {0x27ed4f0,{0x48,0x8b,0x41,0x50,0x48,0x8b,0x88,0x28,0x04,0x00,0x00,0x48,0x85,0xc9,0x74,0x20}},
         {0x27ed519,{0x41,0x21,0x80,0xb0,0x05,0x00,0x00}},
+        // the state scheduler runs a slot's exit (+0x50) when bit 2 of its +8 is set
+        {0x2993f4c,{0xf6,0x41,0x08,0x04,0x74,0x06,0x48,0x8b,0x01,0xff,0x50,0x50}},
+        // a catcher's "do I hold him": slot 16 (*(C+0x5370)+0x80), its context *(T+0xd8)+0x4a0, handle +0xc
+        {0x26eb6aa,{0x48,0x8b,0x87,0x70,0x53,0x00,0x00,0x48,0x85,0xc0,0x74,0x1c,0x48,0x8b,0x88,0x80,0x00,0x00,0x00,0x48,0x85,0xc9,0x74,0x10}},
+        {0x27a6320,{0x48,0x8b,0x81,0xd8,0x00,0x00,0x00,0x48,0x05,0xa0,0x04,0x00,0x00,0xc3}},
+        {0x28c6795,{0x44,0x8b,0x48,0x0c,0x41,0x81,0xf9,0xff,0xff,0x1f,0x00}},
         // the engine's IsGodMode: mov rax,[rip -> 0x7be6a50]; cmp dword [rax+0x24],1
         {0x34f6efe,{0x48,0x8b,0x05,0x4b,0xfb,0x6e,0x04,0x83,0x78,0x24,0x01}}};
     for(auto& p:expected){std::vector<unsigned char> got(p.bytes.size());
@@ -110,6 +116,31 @@ bool release(const discovery::Sampler& s,uint64_t entity,const FloatWrite& write
     return write&&write(first->state+rescue::PullProgress,first->threshold);
 }
 
+std::optional<Catch> caught(const discovery::Sampler& s,uint64_t entity){
+    namespace r=rescue;uint64_t vt=0,c=0,p=0,t=0,link=0,ctx=0;
+    if(!entity||!q(s,entity,vt)||vt!=s.base+r::PorterVtable||!q(s,entity+r::PorterController,c)||!q(s,c,vt)||vt!=s.base+r::ControllerVtable
+       ||!q(s,c+r::ControllerState,p)||!q(s,p,vt)||vt!=s.base+r::StateVtable||!q(s,p+r::StateDrag,t)||!q(s,t,vt)||vt!=s.base+r::PullVtable)
+        return std::nullopt;
+#ifndef MUTANT_GODMODE_LETGO_CHAIN
+    if(!q(s,p+r::StatePorter,link)||link!=entity||!q(s,p+r::StateController,link)||link!=c
+       ||!q(s,t+r::DragController,link)||link!=c||!q(s,t+r::DragPorter,link)||link!=entity)return std::nullopt;
+#endif
+    Catch out;out.state=t;
+    if(!s.read(t+8,&out.flags,1)||(out.flags&5)!=1)return std::nullopt;   // active, its exit not asked yet
+    if(!q(s,t+DragContext,ctx)||!s.read(ctx+ContextOffset+ContextHandle,&out.handle,4))return std::nullopt;
+#ifndef MUTANT_GODMODE_LETGO_HANDLE
+    if(out.handle==NoHandle||out.handle==0)return std::nullopt;   // the slot holds no catcher (a cord cut, a recovery)
+#endif
+    return out;
+}
+bool letGo(const discovery::Sampler& s,uint64_t entity,const ByteWrite& write){
+    const auto first=caught(s,entity);if(!first)return false;
+#ifndef MUTANT_GODMODE_LETGO_GUARD
+    const auto again=caught(s,entity);
+    if(!again||again->state!=first->state||again->handle!=first->handle||again->flags!=first->flags)return false;
+#endif
+    return write&&write(first->state+8,uint8_t(first->flags|4));
+}
 std::string Holder::on(const discovery::Sampler& s,uint64_t entity,const Gate& g,const Api& api){
     if(auto why=refusal(g);!why.empty())return why;
     if(on_)return "already on";
@@ -144,7 +175,7 @@ std::string Holder::state(const discovery::Sampler& s) const {
         if(p&&p->params==params_)o<<": flags 0x"<<std::hex<<(p->flags&Held)<<std::dec<<" of 0x"<<std::hex<<Held<<std::dec<<", blood "<<p->blood<<"/"<<p->full;
         else o<<": porter not readable";}
     if(const auto gd=god(s))o<<", god mode "<<gd->value;else o<<", god mode unreadable";
-    o<<", reasserts "<<reasserts<<", refills "<<refills<<", releases "<<releases<<", blood-0 deaths "<<deaths;
+    o<<", reasserts "<<reasserts<<", refills "<<refills<<", catches ended "<<letGos<<", releases "<<releases<<", blood-0 deaths "<<deaths;
     if(!on_&&!lastOff.empty())o<<", last off: "<<lastOff;
     return o.str();
 }
@@ -180,6 +211,7 @@ void Holder::tick(const discovery::Sampler& s,uint64_t entity,const Gate& g,cons
     {dead_=false;
         if(p->blood<p->full&&api.blood&&api.blood(p->life,p->full)){
             if(!refills++&&log)log("GODMODE blood "+std::to_string(p->blood)+" below "+std::to_string(p->full)+": refilled (backup; counted from now)");}}
+    if(api.letGo&&api.letGo(entity)){++letGos;if(log)log("GODMODE a catch ended: the porter's caught state asked to exit");return;}
     if(api.release&&api.release(entity)){++releases;if(log)log("GODMODE a BT drag let go at its release threshold");}
 }
 std::string Holder::json(const discovery::Sampler& s) const {
@@ -188,7 +220,7 @@ std::string Holder::json(const discovery::Sampler& s) const {
     if(p&&p->params==params_)o<<",\"flags\":"<<(p->flags&Held)<<",\"blood\":"<<p->blood<<",\"full\":"<<p->full;
     else o<<",\"flags\":null,\"blood\":null,\"full\":null";
     const auto gd=god(s);o<<",\"god\":";if(gd)o<<gd->value;else o<<"null";
-    o<<",\"reasserts\":"<<reasserts<<",\"refills\":"<<refills<<",\"releases\":"<<releases<<",\"god_writes\":"<<godWrites
+    o<<",\"reasserts\":"<<reasserts<<",\"refills\":"<<refills<<",\"releases\":"<<releases<<",\"catches_ended\":"<<letGos<<",\"god_writes\":"<<godWrites
      <<",\"deaths\":"<<deaths<<",\"last_off\":\""<<lastOff<<"\"}";
     return o.str();
 }
@@ -215,6 +247,7 @@ Api nativeApi(discovery::Sampler& s){
         if(!(v>0)||!(value>v)||value>m||m>GaugeCeiling)return false;   // never the setter's zero path, never above the maximum
         set(life,value,0,0);return true;};
     a.release=[sp](uint64_t entity){return release(*sp,entity,[](uint64_t at,float v){return poke(at,v);});};
+    a.letGo=[sp](uint64_t entity){return letGo(*sp,entity,[](uint64_t at,uint8_t v){return poke(at,v);});};
     return a;
 }
 #endif

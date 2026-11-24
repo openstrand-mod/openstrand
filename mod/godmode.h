@@ -14,8 +14,11 @@
 //   3. backup: blood below its maximum (and above zero) set to the maximum with the game's setter.
 //   4. a BT drag (slot 16 sub-state 4, internal phase 3; rescue.h "Assisting the BT struggle"): the drag's progress set
 //      to its release threshold, the value the game itself adds when the drag path ends; the game releases and cleans up.
-// Not covered: a catcher's own catch sequence (it asks the annihilation state itself, with no porter check), scripted
-// deaths and voidouts. Off at any world change (another porter entity or parameter component, or a load); with the
+//   5. a catch by any catcher (titan grab, whale, BT catcher): the porter's state slot 16 holds the catcher's handle in
+//      its drag context, and a catcher counts the porter as caught (and may ask the annihilation at its eat event) only
+//      while it reads its own handle there (0x26eb610 -> 0x28c6770). With a catcher handle there, the slot's exit is
+//      requested (bit 2 of T+8), which the game's state scheduler runs at its next pass with the state's own cleanup.
+// Not covered: a mission's own failure that asks Game Over or Annihilation without a catch, scripted deaths. Off at any world change (another porter entity or parameter component, or a load); with the
 // config key it is switched on again in each settled world.
 #include "discovery.h"
 #include <cstdint>
@@ -54,12 +57,24 @@ std::optional<God> god(const discovery::Sampler&);
 using FloatWrite=std::function<bool(uint64_t at,float value)>;
 bool release(const discovery::Sampler&,uint64_t entity,const FloatWrite&);
 
+// A catch: the porter's player state slot 16 (T, the drag state) active, not already asked to end, and its drag context
+// (*(T+0xd8)+0x4a0) holding an actor handle (+0xc, 0x1fffff: none) -- what a catcher reads to know it holds him. The
+// chain E -> C -> P -> T is checked by vtables and back links (rescue.h). letGo reads it twice the same and sets the
+// exit request bit 2 in T+8; false when there is no catch or anything changed.
+struct Catch { uint64_t state=0;uint32_t handle=0;uint8_t flags=0; };
+constexpr uint64_t DragContext=0xd8,ContextOffset=0x4a0,ContextHandle=0xc;
+constexpr uint32_t NoHandle=0x1fffff;
+std::optional<Catch> caught(const discovery::Sampler&,uint64_t entity);
+using ByteWrite=std::function<bool(uint64_t at,uint8_t value)>;
+bool letGo(const discovery::Sampler&,uint64_t entity,const ByteWrite&);
+
 // The game's side (godmode.cpp nativeApi on Windows; fakes in the tests). Each returns whether it wrote.
 struct Api {
     std::function<bool(uint64_t at,uint32_t value)> word;    // the flag word
     std::function<bool(uint64_t at,int32_t value)> setGod;   // the god-mode field
     std::function<bool(uint64_t life,float value)> blood;    // the game's blood setter (mode 0)
     std::function<bool(uint64_t entity)> release;            // a BT drag let go at its threshold (false: none)
+    std::function<bool(uint64_t entity)> letGo;              // a catch ended through the slot's own exit (false: none)
 };
 
 class Holder {
@@ -76,7 +91,7 @@ public:
     bool automaticOn() const {return auto_;}
     bool isOn() const {return on_;}
     std::string json(const discovery::Sampler&) const;
-    unsigned reasserts=0,refills=0,releases=0,godWrites=0,deaths=0;
+    unsigned reasserts=0,refills=0,releases=0,godWrites=0,deaths=0,letGos=0;
     std::string lastOff;
 private:
     bool on_=false,auto_=false,dead_=false;uint64_t entity_=0,params_=0;uint32_t had_=0;

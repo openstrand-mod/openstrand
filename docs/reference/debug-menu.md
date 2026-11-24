@@ -493,14 +493,17 @@ outside a settled world (`GODMODE refused: ...`). Not in the menu.
 | `godmode off` | Clears the flags it added and puts the god mode back; also stops `lab_godmode` for the run |
 | `godmode` or `godmode state` | Logs the state: flags held, blood, god mode, how often the game cleared a flag, refills, drag releases |
 
-While on, blood below its maximum is set back to it (backup), and a BT drag in its struggle phase is let go at its
-release threshold (the game's own exit). It switches off at any world change (load, another porter); the config key
-`lab_godmode` switches it on in every settled world instead. The status JSON carries `godmode` (`on`, `flags`, `blood`,
-`full`, `god`, `reasserts`, `refills`, `releases`, `deaths`, `last_off`).
+While on, blood below its maximum is set back to it (backup); a catch by any catcher (a titan's grab, the whale, a BT
+catcher) is ended through the porter's caught state's own exit, so the catcher no longer holds him, cannot annihilate
+him and keeps fighting; a BT drag in its struggle phase is let go at its release threshold. It switches off at any
+world change (load, another porter); the config key `lab_godmode` switches it on in every settled world instead. The
+status JSON carries `godmode` (`on`, `flags`, `blood`, `full`, `god`, `reasserts`, `refills`, `releases`,
+`catches_ended`, `deaths`, `last_off`).
 
-Covered by the game's own switches (static evidence, not yet seen live): blood loss and hit reactions from any damage
-message (gunfire, explosions, BT and boss hits, Higgs), falls, blood reaching zero. Not covered: a catcher's own catch sequence (a titan's grab, a whale's tar, being eaten:
-the catcher asks the annihilation itself, with no check on the porter), scripted deaths and voidouts.
+Covered (static evidence, not yet seen live): blood loss and hit reactions from any damage message (gunfire,
+explosions, BT and boss hits, Higgs), falls, blood reaching zero, a catcher's catch and the Annihilation it asks.
+Not covered: Game Over or Annihilation asked by a mission without a catch (whether the whale's tar is one is not
+known), scripted deaths.
 
 ## Not yet implemented
 
