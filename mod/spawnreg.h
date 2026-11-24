@@ -23,6 +23,7 @@
 // Lab (puppet.cargo, stamped): `spawn KIND N X Y Z [hold|roam|toward] [spread M] [yaw DEG] [tag K] STAMP`,
 // `spawned STAMP`, `despawn KEY|all STAMP`, `despawn tag K STAMP` (a job trap's groups: jobaction.h).
 #include "spawnkinds.h"
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -80,6 +81,32 @@ private:
     void forget(const std::string& why);
     bool stepKind(const std::string& kind,const Backend&,uint64_t now);   // true when it made a call
 };
+// ---- One group's actors among a spawner's owned list (soldiers, Higgs, guns, launchers, planes) ----
+// The spawners' release lines release every actor their owned list names; a group is released alone by narrowing the
+// list to the group's ids for the call and putting back the others (and what the call left) after it. Owned: any
+// struct with an `id`. True when none of the group's ids stayed.
+template<class Owned,class Call> bool releaseOnly(std::vector<Owned>& owned,const std::vector<uint64_t>& ids,Call call){
+    std::vector<Owned> mine,rest;
+    for(auto& o:owned){
+#ifndef MUTANT_SPAWNREG_RELEASE_ALL
+        const bool ours=std::find(ids.begin(),ids.end(),uint64_t(o.id))!=ids.end();
+#else
+        const bool ours=true;   // the mutant: every owned actor goes with the group
+#endif
+        (ours?mine:rest).push_back(o);}
+    if(mine.empty())return true;
+    owned=mine;call();auto left=owned;owned=rest;owned.insert(owned.end(),left.begin(),left.end());
+    return left.empty();}
+template<class Owned> uint32_t stillOwned(const std::vector<Owned>& owned,const std::vector<uint64_t>& ids){
+    uint32_t n=0;for(auto& o:owned)if(std::find(ids.begin(),ids.end(),uint64_t(o.id))!=ids.end())++n;return n;}
+template<class Owned> std::vector<uint32_t> idsOf(const std::vector<Owned>& owned){std::vector<uint32_t> v;for(auto& o:owned)v.push_back(o.id);return v;}
+template<class Owned> std::vector<uint64_t> newIds(const std::vector<Owned>& owned,const std::vector<uint32_t>& before){
+    std::vector<uint64_t> m;for(auto& o:owned)if(std::find(before.begin(),before.end(),o.id)==before.end())m.push_back(o.id);return m;}
+// The pool a streamed kind is loaded with for `wanted` of it: room for more groups beside the first (a unit reads its
+// pool once, when it is made, so a pool raised later means giving the load back once none of the kind is alive):
+// twice what is wanted, at least PoolMin, never above the kind's ceiling, never below what is wanted.
+constexpr uint32_t PoolMin=8;
+uint32_t poolFor(uint32_t wanted,uint32_t limit);
 // ---- The lab lines ----
 enum class Verb:uint8_t {Spawn,Census,Despawn};
 struct Command {Verb verb=Verb::Census;Placement placement;std::optional<uint32_t> key,tag;bool all=false;};

@@ -12263,7 +12263,23 @@ collection's object 4, body `ds/entities/npc/catchers/pe_cto_octpus`. Quad: type
 ObjectCollection `322418907717418581efaf3cb38190ca`, the collection's object 1, unit pool 4, body
 `ds/entities/npc/catchers/pe_ctq_quad`. `bossplace octopus|quad` roams only (hold and toward are the titan path's).
 The ghost catcher's unit comes from the area files (`_l100_area01`, `_l200_area02`, `leveldata/area`); no arena file
-of it is known. The spawn registry ([spawn-registry.md](../docs/reference/features/spawn-registry.md)) is the front
+of it is known.
+
+**A ghost far fight (read in ds.exe, 2026-11-24).** The request's territory pick `0x2a0b790(C, place, type, ...)` walks
+the listed territories (`C+0x308` count, `C+0x310` array); for a type below 8 it takes only those whose unit resource's
+type byte `*(T+0x70)+0x58` equals the type (8: any), then `0x29fb820(T, place)` and `0x2a15c00` must pass, and the
+nearest wins (`C+0x328`); the fight's unit is `0x22fac00(M, T+0x70)`. The listing handler `0x2a1cc50` lists each
+territory with a resource; for a resource that already has a unit it records the resource in `C+0x318` and makes no
+second unit (`0x22facd0` only for the others), so unlisting never takes such a unit away. So a ghost fight needs one
+listed `DSCatcherTerritoryLocator` whose `T+0x70` is the ghost's unit resource; the census found none in any file.
+Not built: a mod-owned copy of a kept template territory (the octopus's or quad's) with `T+0x70` set to the resident
+ghost resource, kept and borrowed by `catcherfar X Y Z 4 1 K`; what `DSCatcherGhostComponent` and
+`DSCatcherGhostMapResource` need is unread.
+
+**The hunter manager (read in ds.exe, 2026-11-24).** `*(image+0x7becbd0)` is torn down (`vt[0](1)`, slot nulled) at
+`0x2e0a3f1` in the same sequence as the gazer manager `*(image+0x7bebec0)`; about 60 code sites read the slot. Its
+`0x29b99c0` takes the lock `+0x128` and gives back a held reference `+0x158` with message `0x7b6ce2af`; `0x29b9ac0(H, x)`
+takes the same lock. No entry that makes a hunter crowd at a given point was found, so `hands` stays refused. The spawn registry ([spawn-registry.md](../docs/reference/features/spawn-registry.md)) is the front
 door over this API and the other spawners.
 
 ### How many catcher bosses at once

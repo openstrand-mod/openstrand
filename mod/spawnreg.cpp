@@ -27,6 +27,13 @@ std::string status(const std::string& kind){
     if(!spawnkinds::ready(*k))return k->refused;
     return {};
 }
+uint32_t poolFor(uint32_t wanted,uint32_t limit){
+#ifdef MUTANT_SPAWNREG_POOL_EXACT
+    (void)limit;return wanted;
+#else
+    return std::max(wanted,std::min(limit,std::max(2*wanted,PoolMin)));
+#endif
+}
 std::string ownerOfTag(uint32_t tag){return "tag:"+std::to_string(tag);}
 uint32_t Registry::wanted(const std::string& kind)const{
     uint32_t n=0;
@@ -98,9 +105,10 @@ bool Registry::stepKind(const std::string& kind,const Backend& b,uint64_t now){
         if(!want){if(L)return unload();return false;}
         if(!L){
             if(!waiting)return false;
-            const auto r=b.load(kind,want,why);
+            const auto* k=spawnkinds::find(kind);const uint32_t pool=poolFor(want,k?k->limit:want);
+            const auto r=b.load(kind,pool,why);
             if(r==Result::Refused){refuseQueued("the "+kind+" unit was not loaded: "+why);return true;}
-            Load l;l.state=Load::Loading;l.pool=want;l.since=now;loads_[kind]=l;return true;}
+            Load l;l.state=Load::Loading;l.pool=pool;l.since=now;loads_[kind]=l;return true;}
         if(L->state==Load::Loading){
             const auto r=b.loaded(kind,why);
             if(r==Result::Ok){L->state=Load::Ready;return true;}
