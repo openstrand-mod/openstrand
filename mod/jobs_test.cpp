@@ -446,7 +446,7 @@ static void spawnTraps(){
     CHECK(refusal(replaceOnce(spawnJob(),"\"format\":2","\"format\":1")).find("needs format 2")!=std::string::npos);
     CHECK(refusal(spawnJob("{\"kind\":\"octopus\",\"count\":1,\"at\":[1,2,3],\"behaviour\":\"hold\"}")).find("cannot hold")!=std::string::npos);
     CHECK(refusal(spawnJob("{\"kind\":\"dragon\",\"count\":1,\"at\":[1,2,3]}")).find("not a spawn kind")!=std::string::npos);
-    CHECK(!refusal(spawnJob("{\"kind\":\"titan\",\"count\":65,\"at\":[1,2,3]}")).empty()&&!refusal(spawnJob("{\"kind\":\"titan\",\"count\":1}")).empty());
+    CHECK(!refusal(spawnJob("{\"kind\":\"titan\",\"count\":8193,\"at\":[1,2,3]}")).empty()&&!refusal(spawnJob("{\"kind\":\"titan\",\"count\":1}")).empty());
     CHECK(!refusal(spawnJob("{\"kind\":\"btarea\",\"count\":2,\"at\":[1,2,3],\"spread\":5}")).empty()&&refusal(spawnJob("{\"kind\":\"btarea\",\"count\":2,\"at\":[1,2,3],\"spread\":80}")).empty());
     CHECK(refusal(spawnJob("{\"kind\":\"ghost\",\"count\":1,\"at\":[1,2,3]}")).empty());   // refused when it would run, not in the document
     // The line and its cleanup carry the trap's key.

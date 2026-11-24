@@ -71,7 +71,9 @@ std::optional<Kind> kindNamed(const std::string&);
 const char* name(Kind);
 constexpr size_t MaxFiles=6,MaxLocation=200;
 constexpr uint32_t MaxNesting=8,MaxObjects=200000,DeepLevels=8,DeepObjects=300000,DeepArray=1024;   // a file's nested collections walked, and the most objects taken from them
-constexpr uint32_t PoolCeiling=64;     // the mod's bound on pool N: ids are (kind << 13) | (first + slot), below 0x2000 per class
+constexpr uint32_t PoolCeiling=0x2000; // pool N: the game's own bound. Ids are (kind << 13) | (first + slot), below 0x2000 per unit
+                                       // class; the listing (0x22facd0) makes no unit whose first + pool would pass it, first
+                                       // being the highest first + pool of the class's units, so humanloaded checks that first
 constexpr uint8_t StreamLevel=8;
 struct File {std::string location;Uuid uuid{};};
 // The files that hold each kind's unit, by Location and ObjectUUID (live read 2026-11-24, humanscene and unitcensus in
@@ -183,7 +185,7 @@ constexpr uint64_t GunActorVtable=0x3ea6058,LauncherActorVtable=0x3e032e0,PlaneA
 constexpr uint64_t GunResourceType=0x4da8f70,LauncherResourceType=0x4c727f0,PlaneResourceType=0x4c763b0;
 constexpr uint64_t GunLocatorType=0x4da9030,LauncherLocatorType=0x4c728b0,PlaneLocatorType=0x4c72c00,GunLocatorUnit=0xb8;
 constexpr uint64_t GunInit=0x32b5e10,ShortInit=0x2713fc0,ActorPlace=0x28,ActorRotation=0x40;
-constexpr uint32_t MaxAt=64;   // actors one line asks for (the pool decides how many fit)
+constexpr uint32_t MaxAt=PoolCeiling;   // actors one line asks for (the pool decides how many fit)
 struct Owned {Kind kind=Kind::Gun;uint32_t id=0x1fffff;uint64_t actor=0,unit=0,locator=0;Uuid locatorKey{};};
 // A fixed gun's own locator (live sk2: the resident guns have no locator in any file the mod holds; and one shared
 // locator would carry one actor id): DSFixedGunGameActorLocator made by the type factory 0x19f4830 (constructor

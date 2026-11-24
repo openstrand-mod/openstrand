@@ -232,6 +232,10 @@ void finish(const discovery::Sampler& s,const Gate& g,const Api& api,State& stat
 #ifndef MUTANT_MULEAT_CAPACITY
     require(state.wanted.count<=room(s),"13-bit MULE actor index exhausted (includes camp and soldier pools)");
 #endif
+#ifndef MUTANT_MULEAT_ACTORPOOL
+    {const auto fit=actorsThatFit(s);require(fit>=int64_t(state.wanted.count),"the MULE manager's actor pool has room for "+std::to_string(std::max<int64_t>(fit,0))+
+        " more MULE-family actors (each takes one of its 256 entries at setup, the body writes through it untested)");}
+#endif
     // A new native unit resource per request: the count is read at registration, and never changes a live camp pool.
     const auto clone=api.clone(r,state.wanted.count,body);require(clone!=0,"resource allocation failed");
     Batch b;b.request=state.wanted;b.resource=clone;b.uuid=read<Uuid>(s,clone+8);
@@ -307,7 +311,14 @@ void slotRound(const discovery::Sampler& s){slotState.active=true;slotState.free
 void setOverflow(bool on){overflowOn=on;}
 bool overflow(){return overflowOn;}
 void slotRoundEnd(){slotState=Round{};}
-uint32_t bodiesThatFit(const discovery::Sampler& s){int64_t free=0;const auto b=takeBudget(s,free);return uint32_t(std::max<int64_t>(0,b));}
+// Clamped, not truncated: the overflow's budget (1 << 40) cut to 32 bits read 0 (live ov2: soldiers waited, then refused).
+uint32_t bodiesThatFit(const discovery::Sampler& s){int64_t free=0;const auto b=takeBudget(s,free);
+#ifndef MUTANT_MULEAT_FIT_CLAMP
+    return uint32_t(std::clamp<int64_t>(b,0,int64_t(UINT32_MAX)));
+#else
+    return uint32_t(std::max<int64_t>(0,b));
+#endif
+}
 uint32_t paceUnit(const discovery::Sampler& s,uint64_t resource,const std::vector<uint64_t>& actors,
                   const std::function<void(uint64_t,const void*,size_t)>& poke,uint32_t lastCap,bool& heldFlag,const Log& log){
     int64_t free=0;const int64_t budget=takeBudget(s,free);
@@ -326,6 +337,18 @@ uint32_t paceUnit(const discovery::Sampler& s,uint64_t resource,const std::vecto
     if(cap!=lastCap){poke(resource+0x24,&cap,4);require(read<uint32_t>(s,resource+0x24)==cap,"R+0x24 did not read back");}
     return cap;
 }
+PoolRoom poolRoom(const discovery::Sampler& s,uint64_t pool){
+    PoolRoom r;uint64_t m=0;int32_t words=0,count=0;uint64_t bits=0;
+    if(!s.readStrict(s.base+MuleManagerSlot,&m,8)||!m||!s.readStrict(m+pool,&words,4)||!s.readStrict(m+pool+0x18,&count,4)||!s.readStrict(m+pool+0x10,&bits,8))return r;
+    if(words<0||words>1024||count<0||count>words*64||(words&&!bits))return r;
+    int64_t used=0;
+    for(int32_t i=0;i<words;++i){uint64_t w=0;if(!s.readStrict(bits+8*uint64_t(i),&w,8))return r;
+        for(int b=0;b<64;++b)if(i*64+b<count&&((w>>b)&1))++used;}
+    r.count=count;r.free=count-used;return r;
+}
+RegistryRoom registryRoom(const discovery::Sampler& s){RegistryRoom r;uint64_t a=0;int32_t n=0;
+    if(s.readStrict(s.base+ObjectRegistrySlot,&a,8)&&a&&s.readStrict(a+RegistryCount,&n,4)&&n>=0)r.used=n;return r;}
+int64_t actorsThatFit(const discovery::Sampler& s){const auto r=poolRoom(s);return r.free<0?-1:std::max<int64_t>(0,r.free-int64_t(ActorPoolReserve));}
 int64_t freeWeaponSlots(const discovery::Sampler& s){
     std::array<uint8_t,32> code{};uint64_t system=0;
     if(!s.readStrict(s.base+SlotAllocator+0x28,code.data(),code.size())||code!=SlotScan)return -1;
@@ -355,6 +378,12 @@ bool spawn(const discovery::Sampler& s,const Request& r,const Gate& g,const Api&
     world(state,g,log);
     try{gate(g,true);input(r);pin(s);require(!state.pending,"another request is awaiting its stream");
 #ifndef MUTANT_MULEAT_SLOTS
+#ifndef MUTANT_MULEAT_ACTORPOOL
+        {const auto fit=actorsThatFit(s);const auto room=poolRoom(s);
+         require(fit>=int64_t(r.count),fit<0?"the MULE manager's actor pool is unreadable (each MULE-family actor takes one of its 256)":
+             "the MULE manager's actor pool has "+std::to_string(room.free)+" of "+std::to_string(room.count)+" free; "+std::to_string(r.count)+
+             " actors need "+std::to_string(r.count)+" and "+std::to_string(ActorPoolReserve)+" stay for the camps");}
+#endif
         if(!overflowOn){const auto free=freeWeaponSlots(s);
          require(free>=int64_t(SlotReserve+SlotsPerBody),free<0?"the weapon system's slot pool is unreadable (each MULE body takes 2 of its 288 slots)":
              "the weapon system's slot pool has "+std::to_string(free)+" of 288 free; each MULE body takes 2 and "+std::to_string(SlotReserve)+" stay for the game");}
@@ -416,7 +445,7 @@ void census(const discovery::Sampler& s,const State& state,const Log& log){
     try{for(auto u:units(s))if(is(s,u,Unit)){const auto r=read<uint64_t>(s,u+sp::UnitResource);const auto n=read<uint32_t>(s,u+sp::UnitPool);const auto a=read<uint64_t>(s,u+sp::UnitActors);uint32_t live=0;
             require(n<=IndexLimit,"pool count invalid");for(uint32_t i=0;i<n;++i)live+=read<uint8_t>(s,read<uint64_t>(s,a+8*i)+sp::ActorLive)!=0;
             log("MULECENSUS resource "+hex(r)+" unit "+hex(u)+" MuleType "+std::to_string(read<uint32_t>(s,r+0x58))+" pool "+std::to_string(n)+" live "+std::to_string(live)+" body "+hex(sp::bodyData(s,r))+"\n");}
-        size_t owned=0;for(auto& b:state.batches)owned+=b.actors.size();log("MULECENSUS owned "+std::to_string(owned)+" pending "+std::to_string(state.pending)+" retired pools "+std::to_string(state.retired.size())+" parked friendly pools "+std::to_string(state.parked.size())+" weapon slots free "+std::to_string(freeWeaponSlots(s))+" of 288\n");
+        size_t owned=0;for(auto& b:state.batches)owned+=b.actors.size();log("MULECENSUS owned "+std::to_string(owned)+" pending "+std::to_string(state.pending)+" retired pools "+std::to_string(state.retired.size())+" parked friendly pools "+std::to_string(state.parked.size())+" actor pool "+std::to_string(poolRoom(s).free)+" free of "+std::to_string(poolRoom(s).count)+", object registry "+std::to_string(registryRoom(s).used)+" of "+std::to_string(RegistryCapacity)+" weapon slots free "+std::to_string(freeWeaponSlots(s))+" of 288\n");
     }catch(const std::exception& e){log(std::string("MULECENSUS unknown: ")+e.what()+"\n");}
 }
 void command(const discovery::Sampler& s,const Command& c,const Gate& g,const Api& api,State& state,const Log& log){

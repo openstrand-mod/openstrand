@@ -31,6 +31,25 @@ const std::vector<Pin>& pins();
 constexpr uint64_t WeaponSlots=0x70,WeaponSlotStride=0x530,WeaponSlotId=0x12,SlotAllocator=0x2919f50;
 constexpr uint32_t WeaponSlotCount=0x120,SlotsPerBody=2,SlotReserve=24,BodyStep=2;
 constexpr uint8_t WeaponSlotFree=0x5d;
+// The MULE manager's actor pool (live ov3 crash, 2026-11-25): *(image+0x7bf09d8) keeps two bitmap pools of 0x40-byte
+// entries made at its construction (0x2aedc8b: 160 at +0x118/+0x120, 0x2aedca3: 256 at +0x148/+0x150; a pool: words
+// +0, bitmap +0x10, count +0x18, owners +0x20). Every MULE-family actor's setup takes an entry of the 256 (0x2afb930 ->
+// 0x2aeae90, at 0x2aae494) and keeps it at actor+0x358 (null when none is free); the body's setup writes through it
+// untested (0x2adce98..0x2adcead). The 160 (actor+0x350, kinds 0..2 only) is tested by its users. So live MULE-family
+// actors (camps, soldiers and the mod's together) are bounded by 256: muleat and the registry's soldiers ask for room.
+constexpr uint64_t MuleManagerSlot=0x7bf09d8,ActorPool=0x150,SmallPool=0x120;
+constexpr uint32_t ActorPoolReserve=8;
+struct PoolRoom {int64_t free=-1,count=0;};
+// The 256-entry pool (ActorPool) or the 160 (SmallPool): free entries and its size; free -1 when unreadable.
+PoolRoom poolRoom(const discovery::Sampler&,uint64_t pool=ActorPool);
+// The game's object registry *(image+0x7bfd940): an inline array of 3000 pointers (A+0 .. A+0x5dc0) that the pools of
+// fixed-size AI objects register their entries in at start-up (0x2f27650 for the 256: `A[count++] = entry`, no bound
+// check; ~22 such pools). Growing the 256 adds entries there, so its headroom is the bound of any such growth.
+constexpr uint64_t ObjectRegistrySlot=0x7bfd940,RegistryCount=0x5dc0;constexpr uint32_t RegistryCapacity=0x5dc0/8;
+struct RegistryRoom {int64_t used=-1;uint32_t capacity=RegistryCapacity;};
+RegistryRoom registryRoom(const discovery::Sampler&);
+// MULE-family actors that can still be made: the 256's free entries less ActorPoolReserve (the camps' own).
+int64_t actorsThatFit(const discovery::Sampler&);
 // Free slots now, or -1 when the system or the pinned allocator loop cannot be read.
 int64_t freeWeaponSlots(const discovery::Sampler&);
 // One shared body budget per game tick for every paced pool (muleat's, the registry's soldiers): slotRound() reads the
