@@ -1044,6 +1044,16 @@ readings, what was read in the executable and the live sequence.
 > from one pool and the streamed keep refused by restore and drop (`higgs-test`, 1 more mutant). Passed. Not run in the
 > game: the files are not known yet (the read-only `humanscene` in replays 34 and 36 names them), and nothing after it.
 
+<a id="bosses-at-will"></a>
+### Titans and whales at will
+
+> **2026-11-24, game-free.** [Titans and whales at will](../mod/game_offsets.md#titans-and-whales-at-will-bossapi): the
+> Director against a fake executor (one load with the group's pool, no reload while one of the kind lives, whales one at
+> a time with the controller check, a refused spawn retried then refused, releases retried, another world forgetting
+> every boss and giving the load back), the whale controller fix on fake memory, the lab lines (`make -C mod
+> bossapi-test`, 9 mutants); the keyed-fight and pool bound 64 (`multiboss-test`, `arenaload-test`). Passed. Not run in
+> the game.
+
 <a id="open-checks"></a>
 ### Open checks (moved from STATUS.md "Not done", 2026-11-23)
 

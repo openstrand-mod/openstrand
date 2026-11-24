@@ -1,0 +1,104 @@
+// The boss API's Director against a fake executor, and the whale controller fix against fake memory.
+#include "bossapi.h"
+#include "spawners.h"
+#include <cstdio>
+#include <cstring>
+#include <map>
+#include <set>
+using namespace mod::bossapi;
+namespace {
+int failures=0;
+#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"bossapi oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
+// The game as the Director sees it through the executor.
+struct Game {
+    std::array<uint32_t,2> pool{};std::array<bool,2> loading{},ready{};std::set<uint32_t> fights,entities;std::map<uint32_t,Kind> kinds;
+    std::vector<std::string> calls;std::string logged;bool spawnRefuses=false,loadRefuses=false,endRefuses=false;std::map<uint32_t,std::string> fixes;
+    Exec exec(){Exec x;
+        x.load=[this](Kind k,uint32_t n,std::string& why){calls.push_back(std::string("load ")+name(k)+" "+std::to_string(n));if(loadRefuses){why="no";return Result::Refused;}
+            pool[size_t(k)]=n;loading[size_t(k)]=true;return Result::Ok;};
+        x.loaded=[this](Kind k,std::string&){if(!loading[size_t(k)])return Result::Refused;ready[size_t(k)]=true;return Result::Ok;};
+        x.unload=[this](Kind k,std::string&){calls.push_back(std::string("unload ")+name(k));pool[size_t(k)]=0;loading[size_t(k)]=ready[size_t(k)]=false;return Result::Ok;};
+        x.spawn=[this](uint32_t key,Kind k,const Vec3&,Behaviour b,std::string& why){calls.push_back(std::string("spawn ")+name(k)+" "+name(b));
+            if(spawnRefuses){why="outside the territory";return Result::Refused;}
+            if(!ready[size_t(k)]){why="not loaded";return Result::Refused;}
+            size_t n=0;for(auto f:fights)if(kinds[f]==k)++n;
+            if(n>=pool[size_t(k)]){why="no free actor";return Result::Refused;}
+            fights.insert(key);kinds[key]=k;return Result::Ok;};
+        x.entity=[this](uint32_t key)->uint64_t{return entities.count(key)?0x1000+key:0;};
+        x.fighting=[this](uint32_t key){return fights.count(key)>0;};
+        x.end=[this](uint32_t key,std::string& why){calls.push_back("end");if(endRefuses){why="busy";return Result::Refused;}fights.erase(key);entities.erase(key);return Result::Ok;};
+        x.whaleFix=[this](uint32_t key){calls.push_back("fix");auto it=fixes.find(key);return it==fixes.end()?std::string("fixed"):it->second;};
+        x.log=[this](const std::string& r){logged+=r;};
+        return x;}
+    size_t count(const std::string& c)const{size_t n=0;for(const auto& x:calls)if(x==c)++n;return n;}
+};
+constexpr uint64_t P=0x1000,M=0x2000;
+struct Run {Director d;Game g;uint64_t now=10000;Look look{true,P,M};
+    void steps(int n){auto x=g.exec();for(int i=0;i<n;++i){d.step(look,x,now);now+=100;}}
+    std::vector<uint32_t> place(Kind k,uint32_t n,Behaviour b=Behaviour::Roam){std::string why;Placement p;p.kind=k;p.count=n;p.behaviour=b;p.at={100,200,30};return d.place(p,why);}
+    size_t in(State s){size_t n=0;for(const auto& [k,b]:d.bosses())if(b.state==s)++n;return n;}
+};
+// A fake whale entity with its controller component.
+struct Mem {
+    std::map<uint64_t,uint8_t> m;
+    template<class T> void put(uint64_t a,T v){for(size_t i=0;i<sizeof v;++i)m[a+i]=reinterpret_cast<uint8_t*>(&v)[i];}
+    template<class T> T get(uint64_t a){T v{};for(size_t i=0;i<sizeof v;++i)reinterpret_cast<uint8_t*>(&v)[i]=m[a+i];return v;}
+    mod::discovery::Sampler sampler(){return mod::discovery::Sampler([this](uint64_t a,void* o,size_t n){for(size_t i=0;i<n;++i){auto it=m.find(a+i);if(it==m.end())return false;static_cast<uint8_t*>(o)[i]=it->second;}return true;},B);}
+    static constexpr uint64_t B=0x140000000,G=B+0x1100000,E=0x30000000,A=E+0x1000,C=E+0x2000,X=E+0x3000,PO=E+0x4000,PT=E+0x5000,PQ=E+0x6000;
+    void type(uint64_t vt,uint64_t d){uint64_t fn=G+(vt&0xffff);put<uint64_t>(B+vt,fn);uint8_t b[8]={0x48,0x8d,0x05,0,0,0,0,0xc3};int32_t x=int32_t(B+d-(fn+7));std::memcpy(b+3,&x,4);for(int i=0;i<8;++i)m[fn+uint64_t(i)]=b[i];}
+    void object(uint64_t at,uint64_t vt){for(uint64_t i=0;i<0x100;++i)m[at+i]=0;put<uint64_t>(at,B+vt);}
+    Mem(){type(0x3e00000,ControllerType);type(0x3e00100,0x4c00000);type(0x3e00200,0x4d00000);
+        object(E,0x3f00000);put<int32_t>(E+0x90,2);put<uint64_t>(E+0x98,A);put<uint64_t>(A,X);put<uint64_t>(A+8,C);
+        object(X,0x3f00010);object(C,0x3e00000);put<uint64_t>(C+0x48,E);put<uint8_t>(C+ControllerPending,0);put<uint64_t>(C+ControllerParameter,PT);
+        object(PO,0x3e00100);object(PT,0x3e00100);object(PQ,0x3e00200);}
+    std::string fix(uint64_t own){auto s=sampler();return whaleFix(s,E,own,[this](uint64_t at,uint64_t v){put(at,v);});}
+};
+void checks(){
+    // Three titans that hold: one load with a pool of three, then one spawn per tick, each fighting once it has an entity.
+    {Run r;auto keys=r.place(Kind::Titan,3,Behaviour::Hold);CHECK(keys.size()==3&&keys[0]==KeyBase);
+     r.steps(80);CHECK(r.g.count("load titan 3")==1&&r.g.count("spawn titan hold")==3&&r.in(State::Spawning)==3);
+     for(auto k:keys)r.g.entities.insert(k);
+     r.steps(2);CHECK(r.in(State::Fighting)==3);
+     // Released: ended by id, then the load given back once none is left.
+     CHECK(r.d.releaseAll()==3);r.steps(10);CHECK(r.g.count("end")==3&&r.in(State::Gone)==3&&r.g.count("unload titan")==1&&!r.d.loaded(Kind::Titan));}
+    // A larger group while bosses of the kind live: no reload while one is alive; then the pool is raised by a reload.
+    {Run r;auto first=r.place(Kind::Titan,2);r.steps(80);for(auto k:first)r.g.entities.insert(k);r.steps(2);
+     r.place(Kind::Titan,3);r.steps(40);CHECK(r.g.count("unload titan")==0&&r.in(State::Queued)==3);   // 5 wanted, pool 2, two alive
+     std::string why;for(auto k:first)r.d.release(k,why);r.steps(80);
+     CHECK(r.g.count("unload titan")==1&&r.g.count("load titan 3")==1&&r.in(State::Spawning)==3);}
+    // Whales one at a time: the second is asked only after the first has its entity and its controller was checked.
+    {Run r;auto keys=r.place(Kind::Whale,2);r.steps(80);CHECK(r.g.count("spawn whale roam")==1&&r.in(State::Queued)==1);
+     r.g.entities.insert(keys[0]);r.steps(3);CHECK(r.g.count("fix")==1&&r.g.count("spawn whale roam")==2);
+     r.g.fixes[keys[1]]="its setup has not run yet (+0x69 set)";r.g.entities.insert(keys[1]);r.steps(3);CHECK(r.g.count("fix")>=2&&r.in(State::Fighting)==2);
+     r.g.fixes.erase(keys[1]);r.steps(2);CHECK(r.d.bosses().at(keys[1]).fixed);}
+    // A whale does not hold; the count is bounded; a refused spawn retries, then is refused for good.
+    {Run r;CHECK(r.place(Kind::Whale,1,Behaviour::Hold).empty());CHECK(r.place(Kind::Titan,MaxBosses).size()==MaxBosses);CHECK(r.place(Kind::Titan,1).empty());}
+    {Run r;r.g.spawnRefuses=true;r.place(Kind::Titan,1);r.steps(50);CHECK(r.in(State::Queued)==1);r.steps(400);CHECK(r.in(State::Refused)==1&&r.g.count("unload titan")==1);}
+    {Run r;r.g.loadRefuses=true;r.place(Kind::Titan,2);r.steps(60);CHECK(r.in(State::Refused)==2&&r.g.count("spawn titan roam")==0);}
+    // A release that is refused is tried again; a fight the game ended is gone without an end.
+    {Run r;auto k=r.place(Kind::Titan,1);r.steps(80);r.g.endRefuses=true;std::string why;r.d.release(k[0],why);r.steps(20);CHECK(r.g.count("end")>=2&&r.in(State::Releasing)==1);
+     r.g.endRefuses=false;r.steps(20);CHECK(r.in(State::Gone)==1);}
+    {Run r;auto k=r.place(Kind::Titan,1);r.steps(80);r.g.fights.clear();r.steps(5);CHECK(r.in(State::Gone)==1&&r.g.count("end")==0);}
+    // Another world: every boss forgotten (no end in the new world), the old load given back once it settled.
+    {Run r;r.place(Kind::Titan,2);r.steps(80);CHECK(r.in(State::Spawning)==2);r.look.manager=M+0x100;r.steps(3);
+     CHECK(r.in(State::Gone)==2&&r.g.count("end")==0);r.steps(80);CHECK(r.g.count("unload titan")==1);}
+    {Run r;r.place(Kind::Titan,2);r.steps(80);r.look.manager=M+0x100;r.g.fights.clear();r.steps(1);r.place(Kind::Titan,1);r.steps(120);   // a boss asked in the new world: the old load first
+     size_t unload=r.g.calls.size(),load=0;for(size_t i=0;i<r.g.calls.size();++i){if(r.g.calls[i]=="unload titan"&&unload==r.g.calls.size())unload=i;if(r.g.calls[i]=="load titan 1")load=i;}
+     CHECK(unload<r.g.calls.size()&&load>unload&&r.in(State::Spawning)==1);}
+    {Run r;r.place(Kind::Titan,1);r.look.loaded=false;r.steps(80);CHECK(r.g.calls.empty());}   // nothing while the world is not loaded
+    // The whale controller: set to the fight's own parameter only when its setup ran and +0xd8 names a parameter of its class.
+    {Mem m;CHECK(m.fix(Mem::PO)=="fixed"&&m.get<uint64_t>(Mem::C+ControllerParameter)==Mem::PO);CHECK(m.fix(Mem::PO)=="ok");}
+    {Mem m;m.put<uint8_t>(Mem::C+ControllerPending,1);CHECK(m.fix(Mem::PO).find("setup")!=std::string::npos&&m.get<uint64_t>(Mem::C+ControllerParameter)==Mem::PT);}
+    {Mem m;m.put<uint64_t>(Mem::C+ControllerParameter,Mem::PQ);CHECK(m.fix(Mem::PO).find("left alone")!=std::string::npos&&m.get<uint64_t>(Mem::C+ControllerParameter)==Mem::PQ);}
+    {Mem m;m.put<uint64_t>(Mem::X,Mem::B+0x3e00000);m.put<uint64_t>(Mem::X+0x48,Mem::E);CHECK(m.fix(Mem::PO).find("2 DSStrandObject")!=std::string::npos&&m.get<uint64_t>(Mem::C+ControllerParameter)==Mem::PT);}
+    // The lab lines.
+    {auto c=parse("bossplace titan 10 1 2 3 hold spread 25 run","run");CHECK(c&&c->verb==Verb::Place&&c->placement.count==10&&c->placement.behaviour==Behaviour::Hold&&c->placement.spread==25&&c->placement.at[2]==3);}
+    {auto c=parse("bossplace whale 2 -5.5 6 7 run","run");CHECK(c&&c->placement.kind==Kind::Whale&&c->placement.behaviour==Behaviour::Roam&&c->placement.spread<0);}
+    CHECK(parse("bossrelease all run","run")->all&&*parse("bossrelease 0xf00003 run","run")->key==0xf00003&&parse("bosses run","run")->verb==Verb::Census);
+    for(auto t:{"bossplace titan 0 1 2 3 run","bossplace titan 65 1 2 3 run","bossplace quad 1 1 2 3 run","bossplace titan 1 1 2 run","bossplace titan 1 1 2 x run",
+                "bossplace titan 1 1 2 3 sideways run","bossplace titan 1 1 2 3 spread run","bossplace titan 1 nan 2 3 run","bossplace titan 1 1 2 3","bossrelease 12 run","bosses 1 run"})CHECK(!parse(t,"run"));
+    // The group's points: a ring of the spread around the point.
+    {Placement p;p.count=4;p.at={0,0,5};p.spread=10;auto v=points(p);CHECK(v.size()==4&&std::abs(v[0][0]-10)<1e-9&&std::abs(v[1][1]-10)<1e-9&&v[2][2]==5);}
+}
+}
+int main(){checks();if(failures)return 1;std::puts("boss API tests passed");}

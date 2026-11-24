@@ -56,7 +56,7 @@ constexpr uint64_t Units=0x440,UnitArray=0x448,UnitFirst=0x30,UnitPool=0x40,Unit
 constexpr uint64_t ResourceEntities=0x24,UnitSlots=0x250,UnitSlotArray=0x258,SlotSize=0x38,SlotState=0x30;
 constexpr uint64_t TitanPathSlot=0x7befe48,TitanPathWeak=0x90,TitanPathClass=0x3db4d88,TitanPathNodes=0x70,TitanPathNodeArray=0x78,NodePlace=0x20;
 constexpr uint32_t MaxPathNodes=256;
-constexpr uint32_t EffectSlots=4,MaxRecords=64,MaxUnits=256,MaxPool=64,MaxTerritories=512,NoActor=0x1fffff;
+constexpr uint32_t EffectSlots=4,MaxRecords=256,MaxUnits=256,MaxPool=64,MaxTerritories=512,NoActor=0x1fffff;
 enum Type:uint8_t {Octopus=0,Quad=1,Whale=2,Titan=3,Ghost=4,AnyType=8};
 const char* typeName(unsigned);
 struct Fight { uint64_t record=0,entity=0,territory=0,parameter=0; uint32_t id=NoActor; unsigned type=255; bool active=false;
@@ -126,10 +126,12 @@ struct Ask { unsigned type=AnyType; uint64_t territory=0; };
 // `limit` is clamped to MaxFights.
 std::string refusal(const Census&,const Ask&,const std::vector<uint64_t>& held,size_t limit=EffectSlots);
 std::string text(const Census&);
-// The most keyed fights a lab command may ask for (`multiboss cap N`). The binary has no lower limit (game_offsets.md
-// "More than four catcher fights"): the records are a growing array, the fifth and later fights go without an effect
-// slot (-1, which every reader of record+0x104 checks), and a unit's entity slots are an array sized from R+0x24.
-constexpr uint32_t MaxFights=16;
+// The most keyed fights a lab command or the boss API may ask for (`multiboss cap N`). The binary has no limit this
+// low (game_offsets.md "More than four catcher fights", "How many catcher bosses at once"): the records are a growing
+// array, the fifth and later fights go without an effect slot (-1, which every reader of record+0x104 checks), a unit's
+// entity slots are an array sized from R+0x24, and a unit is refused only when its ids would pass 0x2000. 64 is the
+// mod's bound: the pool the arena load writes (arenaload::PoolCeiling) and what the census is sized for.
+constexpr uint32_t MaxFights=64;
 // "multiboss STAMP" (puppet.cargo): the lab's read-only census. "multiboss cap N STAMP": the keyed-fight limit of the lab's
 // spawner lines (value N, any number: Cap::ask checks it); "multiboss cap STAMP": back to the default.
 struct Request { bool cap=false; std::optional<uint32_t> value; };
