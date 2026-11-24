@@ -12152,6 +12152,20 @@ Binary, for several Higgs: his unit's update (`vt[+0x90]` `0x2ff01a0`) realizes 
 (`unit+0x48[0]`, `0x2ff01e1..0x2ff022f`) before the generic LOD mover (`0x22f9300`); whether a second actor of a pool of
 N gets a body from the mover alone is not established (the watch shows LOD and body per Higgs).
 
+### Airplanes: the locator is required, and where it lives is to be read (2026-11-24)
+
+Live (sk5): `humanloaded plane` refused: the WW1 area file holds no `DSAirplaneGameActorLocator`, and the live census
+found no file for the airplane units in replays 36, 37 and 38. Binary: an airplane cannot go without one (the earlier
+"optional" was wrong): its update reads the locator's particle times untested once its state is 1 or 2 (table above),
+and its entity is the locator's `EntityResource` (`+0xb0`), its unit resource having no body data. A locator of the
+mod's own would need that EntityResource, which no known file holds yet, so `humanat plane` keeps refusing until the
+read below names the file. `humanscene plane` (and every kind with a large pool) now reads the locators of the live
+actors (the first eight of them), and prints what each names at `+0xb0`, with their holders eight levels deep.
+
+The read to run: inside replay 36 (and 37), controllable, while an airplane flies: `humanscene plane`. The lines
+`airplane actor N's locator (+0x18)` and `... locator's +0xb0` with their holder lines (and `humanload candidate`) name
+the file to add to the plane's line of `kinds()`.
+
 ### A fixed gun's weapon (crash sk4, 2026-11-24)
 
 Live: two `gun_ww1` actors were made with their own locators; the game then faulted reading `0x20` at `0x293a5c1`
@@ -12226,7 +12240,7 @@ the table at start-up). What Higgs fires with it is the template's magazine and 
 | Unit resource type | `0x4da8f70` | `0x4c727f0` | `0x4c763b0` |
 | Actor vtable / initializer `vt[+0xb8]` | `0x3ea6058` / `0x32b5e10` | `0x3e032e0` / `0x2713fc0` (jumps to the common `0x2dc9210`) | `0x3e036f0` / `0x2713fc0` |
 | Locator type (members) | `0x4da9030` (`FixedGunGameActorUnit` `+0xb8`, variant unit `+0xc0`, facts `+0xc8`/`+0xd0`) | `0x4c728b0` (`ShellResource` `+0xb0`, arc height, intervals, shells per volley, spawn radius, gravity `+0xb8..+0xcc`) | `0x4c72c00` (`EntityResource` `+0xb0`, `Enable` `+0xb8`, particle times `+0xbc..+0xc4`) |
-| Reads the locator untested | yes: the initializer takes the locator's transform (`locator+0x20` through `vt[+0x10]` `0x22f8aa0`) and, through its `vt[+0x108]`, the unit's body data | yes: the update `0x2dfec00` reads `actor+0x18`'s `+0xc0` | no: `0x2dfeab0` tests it (other readers not read) |
+| Reads the locator untested | yes: the initializer takes the locator's transform (`locator+0x20` through `vt[+0x10]` `0x22f8aa0`) and, through its `vt[+0x108]`, the unit's body data | yes: the update `0x2dfec00` reads `actor+0x18`'s `+0xc0` | yes (corrected 2026-11-24): `0x2dfeab0` keeps it only when it is an airplane locator, else null (`0x2dfeb29`), then reads `+0xbc` / `+0xc0` of it untested while the plane's state `+0x2f0` is 1 or 2 (`0x2dfeb60`, `0x2dfeba9`) |
 
 All three insert through the generic `0x2dcff20` (the first pool actor whose live byte is 0). `humanat KIND N X Y Z [yaw]`
 inserts N actors with a locator of the class from the loaded file (a gun's naming its unit resource; an airplane's
