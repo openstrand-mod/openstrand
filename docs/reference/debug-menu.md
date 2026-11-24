@@ -64,7 +64,7 @@ The other two action types also reuse existing paths:
 - `mod_status` exposes `debug_menu`: `on`, `ready`, `open`, `level`, `category`, `action`, `runs`, `refused`, `draws`,
   `posted`, `taken`, `queued`.
 - Log prefix: `DEBUGMENU` (for example `DEBUGMENU panel on: F7 (pad: both sticks)`,
-  `DEBUGMENU -> puppet.cargo rain 60`, `DEBUGMENU refused enemies.spawnmule: not yet (...)`).
+  `DEBUGMENU -> puppet.cargo rain 60`, `DEBUGMENU refused enemies.alarm: not yet (...)`).
 
 ## Teleports and height
 
@@ -114,8 +114,10 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
     `warriorrelease`, `warriorbody`, `warriorkeep [0xRESOURCE]`, `warriorkept`, `warriorrestore`, `warriordrop`,
     `higgsinv`, `higgskeep`, `higgskept`, `higgsrestore`, `higgsat X Y Z [phase]`, `higgsrelease`, `higgsdrop`,
     `humanscene higgs|soldier|cliff|0xADDR`, `humanload higgs|soldier|cliff [pool N] [LOCATION UUID32]...`, `humanloaded`, `humanunload`,
-    `cliffat X Y Z`, `cliffrelease`,
-    `bossplace titan|whale N X Y Z [hold|roam|toward] [spread M]`, `bosses`, `bossrelease KEY|all`;
+    `cliffat X Y Z`, `cliffrelease`, `humanat gun_ww1|gun_demens|gun_rubber|launcher|plane N X Y Z [yaw]`, `humanrelease [KIND]` (kinds: higgs, soldier, cliff, gun_ww1, gun_demens, gun_rubber, launcher,
+    plane, soldier_ww2, cliff_ww2, soldier_vn, cliff_vn),
+    `bossplace titan|whale|octopus|quad N X Y Z [hold|roam|toward] [spread M]`, `bosses`, `bossrelease KEY|all`;
+    `spawn KIND N X Y Z [hold|roam|toward] [spread M] [yaw D] [tag K]`, `spawned`, `despawn KEY|all|tag K`;
     `godmode on/off/state` ([below](#porter-invulnerability-godmode)),
     `btinv`, `btarea`, `btarea_state`, `btarea_drop`, `btat`, `btrelease` ([below](#ordinary-bts-btareas)),
     `muleat mule|demens N X Y Z [weapon=0xNN]`, `mulecensus`, `muleat_release`, `muleat_drop`, `catcherloc [KIND|kinds]`
@@ -365,7 +367,9 @@ the private room. The direct MULE commands below log `MULEAT` and `MULECENSUS`; 
 | `higgsat X Y Z [phase]` | Lab creation with an eight-point local ring; phase 0/1 only (In development) | Enemies: Higgs at X Y Z |
 | `higgsrelease`, `higgsdrop` | Release the actor made here, then remove the restored unit and return holds | Enemies: release / return Higgs references |
 | `humaninv` | Logs the loaded Higgs, Cliff and warrior unit resources, their actors and the mission gates (read only; [notes](../../mod/game_offsets.md#human-inventory-and-warrior-reinforcement-commands)) | Enemies: log loaded human bosses, warriors and mission gates |
-| `bossplace titan\|whale N X Y Z [hold\|roam\|toward] [spread M]`, `bosses`, `bossrelease KEY\|all` | Titans and whales placed at will, any number up to 64: the arena load on demand, keyed far fights, whales one at a time ([notes](../../mod/game_offsets.md#titans-and-whales-at-will-bossapi); In development) | none |
+| `spawn KIND N X Y Z [hold\|roam\|toward] [spread M] [yaw D] [tag K]`, `spawned`, `despawn KEY\|all\|tag K` | The [spawn registry](features/spawn-registry.md): any boss or enemy kind placed at will, its unit streamed on demand, one group per key, given back by key, by a job trap's tag or all; refused kinds say why (In development) | Enemies: spawn any kind 20 m ahead (kind by number, count, behaviour); the registry's groups; give every group back |
+| `ghostkeep` | A territory of the mod's own (mod memory) copied from a kept octopus or quad template, naming the resident ghost catcher's resource: `catcherfar X Y Z 4 1 [K]` then fights the ghost; freed by `catcherfar_drop 1` or at a world change, never touched after one ([notes](../../mod/game_offsets.md#titans-and-whales-at-will-bossapi); In development) | none |
+| `bossplace titan\|whale\|octopus\|quad\|ghost N X Y Z [hold\|roam\|toward] [spread M]`, `bosses`, `bossrelease KEY\|all` | Titans, whales, octopuses and quads placed at will, any number up to 64: the arena load on demand, keyed far fights, whales one at a time; the octopus and the quad roam only ([notes](../../mod/game_offsets.md#titans-and-whales-at-will-bossapi); In development) | none |
 | `humanscene higgs\|soldier`, `humanload`, `humanloaded`, `humanunload` | Higgs and the WW1 soldiers streamed by Location where the player is, no replay; the first is read only ([contract and live read](../../mod/game_offsets.md#human-bosses-streamed-by-location-humanload); In development) | Enemies: Higgs / soldiers files, stream, progress, give back |
 | `warriorat N X Y Z [0xRESOURCE]` | N (1..64) of Cliff's battle warriors from the reinforcement request with the loaded warrior unit resource; refuses when none is loaded (research; [live limits](../verification/offsets.md#cliffs-soldiers)) | Enemies: battle warriors at X Y Z |
 | `warriorrelease` | Removes the warriors `warriorat` made (its own ledger, apart from `mulerelease`) | Enemies: remove warriors made here |
@@ -581,9 +585,6 @@ Entries listed in the menu as `(not yet)`, refused on selection, and what each r
 
 | Entry | Prerequisite |
 |---|---|
-| Spawn a MULE | A single MULE by itself: `pe_mule` is a loaded resource, but creation, AI and camp registration, equipment and owned lifetime are unverified (MULE relocation exists; `mulereinforce` makes new MULEs by the game's own call). |
-| Spawn BTs here | Rain activates existing BT areas; creating a new area, locator or single gazer is not established. |
-| Spawn a terrorist | The `pe_demens` resource alone does not establish actor or camp creation or cleanup. |
 | Alarm the nearest camp | Identify the nearest camp (existing `mule` test alarms every calm camp at once). |
 | Start a chosen BT boss from anywhere | Entering the private room from anywhere (the request `0x3411950` with a facility) is not verified; use the private room and `bosses.replay_here`. An octopus or quad catcher has `catcherat` near a BT area and `catcherkeep` + `catcherfar` anywhere; a whale or titan away from its arena crashed the game and is refused. |
 | Start a human boss fight (Higgs, Cliff) | Verified human-boss actor units and readers. |

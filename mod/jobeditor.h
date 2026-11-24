@@ -42,6 +42,12 @@ const char* onName(unsigned);
 constexpr unsigned BossKinds=7;
 const char* bossName(unsigned);
 std::string bossUnavailable(unsigned);  // "" when a boss trap of this kind can run in this build
+// The spawn kinds (the spawn registry's, spawnkinds.h, in its order): the Traps page's "Spawn" rows take any of them; a
+// kind refused in this build is listed greyed with its reason and its edit is refused. A spawn trap makes the draft
+// format 2 (jobs.h SpawnFormat).
+size_t spawnKinds();
+const char* spawnName(size_t);
+std::string spawnUnavailable(size_t);   // "" when it can run in this build, else why not
 // The rules the editor offers, in its rows' order (jobs.h Rule; corridor is the line's "must follow").
 constexpr unsigned RuleRows=7;
 jobs::Rule ruleOf(unsigned row);
@@ -63,7 +69,20 @@ struct Result {
     std::string file,text;              // Save, Copy: the file name (without folder) and its text; OpenFile: the name; OpenServer: the id
     uint64_t draft=0;                   // Publish: the draft's identity (Editor::draftSerial), to hand back with the server's id
 };
-struct Here { bool known=false;jobs::Point at; };   // the porter's place (presence axes)
+// The porter's place (presence axes: y is the height). settled: his height has held still (HeightWatch below); a place
+// taken "here" while he falls (live jsp1: a teleport into ground not streamed yet left him 165 m under the surface) is
+// refused, so a trap or a checkpoint never records a height he only passed through.
+struct Here { bool known=false;jobs::Point at;bool settled=true; };
+// His height over the last SettleMs: settled while a recent sample exists and they all stay within SettleMetres (a
+// walk on a slope moves less than that in 1.5 s; a fall far more).
+constexpr uint64_t SettleMs=1500;constexpr double SettleMetres=1.5;
+class HeightWatch {
+public:
+    void feed(const jobs::Point& at,uint64_t now);
+    bool settled(uint64_t now) const;
+private:
+    std::deque<std::pair<uint64_t,double>> seen_;
+};
 struct Mark { jobs::Point at;std::string what; };
 // A row of a page: a verb with its numbers (number pickers) and, for a text row, the text typed.
 struct Param { std::string name;int64_t min=0,max=0,step=1,value=0; };

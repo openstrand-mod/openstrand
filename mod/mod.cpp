@@ -145,6 +145,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "arenaload.h"
 #include "humanload.h"
 #include "bossapi.h"
+#include "spawnreg.h"
 #include "bosstrap.h"
 #include "multiboss.h"
 #include "arenaplan.h"
@@ -407,14 +408,16 @@ struct Runtime final:ds::Transport {
         mod::muleat::tick(*sampler,g,*muleAtApi,muleAtState,
             [this](const std::string& t){note(t.c_str());});}
     mod::spawners::WarriorState warriorMade;
-    mod::spawners::HiggsState higgsMade;
+    mod::spawners::HiggsState higgsMade;uint64_t higgsWatchUntil=0,higgsWatchNext=0;   // higgswatch: the log of each owned Higgs
     // humanload (humanload.h): Higgs (index 0) and the WW1 soldiers (1) streamed by Location, given back by humanunload. A
     // complete load is handed to higgsMade / warriorMade as a "streamed" keep, which higgsat / warriorat use.
-    std::array<mod::humanload::State,mod::humanload::Kinds> humanLoads;mod::humanload::CliffState cliffMade;
+    std::array<mod::humanload::State,mod::humanload::Kinds> humanLoads;mod::humanload::CliffState cliffMade;mod::humanload::ActorState actorMade;
     static size_t humanIndex(mod::humanload::Kind k){return size_t(k);}
     std::string humanBusy(mod::humanload::Kind k){
-        if(k==mod::humanload::Kind::Cliff)return cliffMade.owned.empty()?std::string():std::to_string(cliffMade.owned.size())+" owned Cliff: cliffrelease first";
-        if(k==mod::humanload::Kind::Higgs){
+        namespace hl=mod::humanload;const auto f=hl::family(k);
+        if(f>=hl::Family::Gun){size_t n=0;for(const auto& o:actorMade.owned)n+=o.kind==k;return n?std::to_string(n)+" owned "+hl::name(k)+"(s): humanrelease first":std::string();}
+        if(f==hl::Family::Cliff)return cliffMade.owned.empty()?std::string():std::to_string(cliffMade.owned.size())+" owned Cliff: cliffrelease first";
+        if(f==hl::Family::Higgs){
             if(!higgsMade.owned.empty())return std::to_string(higgsMade.owned.size())+" owned Higgs: higgsrelease first";
             if(higgsMade.kept&&!higgsMade.kept->refs.streamed)return "a higgskeep is held: higgsdrop first";
             return {};}
@@ -422,9 +425,10 @@ struct Runtime final:ds::Transport {
         if(warriorMade.kept&&!warriorMade.kept->streamed)return "a warriorkeep is held: warriordrop first";
         return {};}
     // The streamed keeps go with their load: after a world change or a humanunload nothing may use them.
-    void humanForget(mod::humanload::Kind k){
-        if(k==mod::humanload::Kind::Higgs){if(higgsMade.kept&&higgsMade.kept->refs.streamed)higgsMade.kept.reset();}
-        else if(k==mod::humanload::Kind::Soldier&&warriorMade.kept&&warriorMade.kept->streamed)warriorMade.kept.reset();}
+    void humanForget(mod::humanload::Kind k,uint64_t resource){
+        namespace hl=mod::humanload;
+        if(hl::family(k)==hl::Family::Higgs){if(higgsMade.kept&&higgsMade.kept->refs.streamed)higgsMade.kept.reset();}
+        else if(hl::family(k)==hl::Family::Soldier&&warriorMade.kept&&warriorMade.kept->streamed&&warriorMade.kept->resource==resource)warriorMade.kept.reset();}
     void runHumanLoad(const mod::humanload::Command& c,bool gameContext){
         namespace hl=mod::humanload;using P=hl::Progress;
         auto log=[this](const std::string& row){note(row.c_str());};
@@ -441,9 +445,24 @@ struct Runtime final:ds::Transport {
                 uint64_t manager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
                 const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
                 if(cliffMade.world(anchorNow().entity,manager,cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)))))note("HUMANLOAD Cliff ownership forgotten: another world\n");
-                if(c.verb==hl::Verb::CliffAt)hl::cliffAt(*sampler,humanLoads[humanIndex(hl::Kind::Cliff)],c.at,cliffMade,api,log);
+                // The first complete load of Cliff's family (WW1, WW2 or Vietnam).
+                const hl::State* load=nullptr;for(const auto& l:humanLoads)if(!load&&l.active&&l.complete&&hl::family(l.kind)==hl::Family::Cliff)load=&l;
+                if(c.verb==hl::Verb::CliffAt){if(load)hl::cliffAt(*sampler,*load,c.at,cliffMade,api,log);else note("HUMANLOAD cliffat refused: no complete humanload of Cliff's family\n");}
                 else hl::cliffRelease(*sampler,cliffMade,api,log);}
             catch(const std::exception& e){note((std::string("HUMANLOAD cliff unavailable: ")+e.what()+"\n").c_str());}
+            return;}
+        if(c.verb==hl::Verb::At||c.verb==hl::Verb::Release){
+            if(!gameContext){note("HUMANLOAD humanat refused: not on the game thread\n");return;}
+            try{uint64_t manager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
+                const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+                if(actorMade.world(anchorNow().entity,manager,cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)))))note("HUMANLOAD humanat ownership forgotten: another world\n");
+                if(c.verb==hl::Verb::At){const auto api=hl::nativeActors(*sampler,hl::family(*c.kind));hl::actorsAt(*sampler,humanLoads[humanIndex(*c.kind)],c.count,c.at,c.yaw,actorMade,api,log);}
+                else{bool all=true;for(auto f:{hl::Family::Gun,hl::Family::Launcher,hl::Family::Plane}){
+                        std::optional<hl::Kind> k;for(const auto& i:hl::kinds())if(i.family==f&&(!c.kind||*c.kind==i.kind))k=i.kind;
+                        if(!k||std::none_of(actorMade.owned.begin(),actorMade.owned.end(),[&](const hl::Owned& o){return hl::family(o.kind)==f;}))continue;
+                        all=hl::actorsRelease(*sampler,c.kind?c.kind:std::optional<hl::Kind>(),actorMade,hl::nativeActors(*sampler,f),log)&&all;break;}
+                    if(actorMade.owned.empty()&&all)note("HUMANLOAD humanrelease: nothing owned now\n");}}
+            catch(const std::exception& e){note((std::string("HUMANLOAD humanat unavailable: ")+e.what()+"\n").c_str());}
             return;}
         hl::Gate g;g.thread=gameContext;g.loaded=cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)));
         g.busy=[this](hl::Kind k){return humanBusy(k);};
@@ -451,16 +470,16 @@ struct Runtime final:ds::Transport {
         if(gameContext)try{api=hl::native(*sampler);}catch(const std::exception& e){note((std::string("HUMANLOAD unavailable: ")+e.what()+"\n").c_str());return;}
         std::vector<hl::Kind> kinds;
         if(c.kind)kinds.push_back(*c.kind);
-        else for(auto k:{hl::Kind::Higgs,hl::Kind::Soldier,hl::Kind::Cliff})if(humanLoads[humanIndex(k)].active)kinds.push_back(k);
+        else for(const auto& i:hl::kinds())if(humanLoads[humanIndex(i.kind)].active)kinds.push_back(i.kind);
         if(kinds.empty()){note("HUMANLOAD: nothing loaded\n");return;}
         for(auto k:kinds){auto& state=humanLoads[humanIndex(k)];
             if(c.verb==hl::Verb::Load){hl::load(*sampler,k,c.pool,c.files,g,api,state,log);continue;}
-            if(c.verb==hl::Verb::Unload){if(hl::unload(*sampler,g,api,state,log))humanForget(k);continue;}
+            if(c.verb==hl::Verb::Unload){const uint64_t resource=state.resource;if(hl::unload(*sampler,g,api,state,log))humanForget(k,resource);continue;}
             if(hl::loaded(*sampler,g,api,state,log)!=P::Complete)continue;
             std::string why;
-            if(k==hl::Kind::Higgs&&!higgsMade.kept){if(auto h=hl::adoptHiggs(*sampler,state,why))higgsMade.kept=std::move(*h);
+            if(hl::family(k)==hl::Family::Higgs&&!higgsMade.kept){if(auto h=hl::adoptHiggs(*sampler,state,why))higgsMade.kept=std::move(*h);
                 note(higgsMade.kept?"HUMANLOAD higgs: handed to higgsat (higgskept reads it)\n":("HUMANLOAD higgs: NOT handed to higgsat: "+why+"\n").c_str());}
-            if(k==hl::Kind::Soldier&&!warriorMade.kept){if(auto w=hl::adoptWarrior(*sampler,state,why))warriorMade.kept=std::move(*w);
+            if(hl::family(k)==hl::Family::Soldier&&!warriorMade.kept){if(auto w=hl::adoptWarrior(*sampler,state,why))warriorMade.kept=std::move(*w);
                 note(warriorMade.kept?"HUMANLOAD soldier: handed to warriorat (warriorkept reads it)\n":("HUMANLOAD soldier: NOT handed to warriorat: "+why+"\n").c_str());}}
     }
     // For the keep-clear window: `loaded` is false in a load or a Game Over (the game's flags; unread: any gate), written
@@ -480,7 +499,10 @@ struct Runtime final:ds::Transport {
         {   // A load with a territory kept or an arena held: seen once, the held set read and logged (farWorld).
             const bool held=!farState.kept.empty()||!farState.arena.empty();
             const auto look=held?spawnLook():mod::spawners::KeepClear::Look{};
-            mod::spawners::farWorld(*sampler,sampler->base,farState,look.loaded,look.porter,look.manager,[this](const std::string& row){note(row.c_str());});}
+            // A ghostkeep copy is freed at a world change: the far api for that (only while one is held).
+            std::optional<mod::spawners::FarApi> farApi;
+            for(const auto& k:farState.kept)if(k.copy&&!farApi)try{farApi=mod::spawners::nativeFar(*sampler);}catch(const std::exception&){}
+            mod::spawners::farWorld(*sampler,sampler->base,farState,look.loaded,look.porter,look.manager,[this](const std::string& row){note(row.c_str());},farApi?&*farApi:nullptr);}
         if(mod::spawners::holding(farState)){   // path=hold: each held titan's move helper on its own route (after farWorld saw the world)
             if(!holdApi&&!holdUnavailable){
                 try{holdApi=mod::spawners::nativeHold(*sampler);}
@@ -502,6 +524,9 @@ struct Runtime final:ds::Transport {
             uint64_t manager=0;
             if(sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8)&&manager&&manager!=warriorMade.kept->manager){
                 warriorMade.kept->listed=false;note("SPAWN the restored warrior unit's actor manager is gone (another world): the unit is forgotten, the references stay until warriordrop\n");}}
+        if(higgsWatchUntil&&now>=higgsWatchNext){
+            note(mod::spawners::higgsWatch(*sampler,sampler->base,higgsMade).c_str());
+            higgsWatchNext=now+10000;if(now>=higgsWatchUntil)higgsWatchUntil=0;}
         if(!higgsMade.owned.empty()){
             const auto u=mod::ui::read(*sampler,sampler->base,cache.available);uint64_t manager=0;
             sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
@@ -512,8 +537,12 @@ struct Runtime final:ds::Transport {
             const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
             if((!cache.available||u.flagsKnown)&&cliffMade.world(anchorNow().entity,manager,cache.available&&u.flagsKnown&&!(u.flags&(mod::ui::LoadingMask|mod::ui::bit(13)))))
                 note("HUMANLOAD Cliff ownership forgotten at load/world change\n");}
-        for(auto k:{mod::humanload::Kind::Higgs,mod::humanload::Kind::Soldier,mod::humanload::Kind::Cliff})if(mod::humanload::world(*sampler,humanLoads[humanIndex(k)])){
-            humanForget(k);note((std::string("HUMANLOAD ")+mod::humanload::name(k)+": the world changed: its unit is the old world's; humanunload gives the request back\n").c_str());}
+        if(!actorMade.owned.empty()){uint64_t manager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
+            const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+            if((!cache.available||u.flagsKnown)&&actorMade.world(anchorNow().entity,manager,cache.available&&u.flagsKnown&&!(u.flags&(mod::ui::LoadingMask|mod::ui::bit(13)))))
+                note("HUMANLOAD humanat ownership forgotten at load/world change\n");}
+        for(const auto& kindInfo:mod::humanload::kinds())if(const auto k=kindInfo.kind;mod::humanload::world(*sampler,humanLoads[humanIndex(k)])){
+            humanForget(k,humanLoads[humanIndex(k)].resource);note((std::string("HUMANLOAD ")+mod::humanload::name(k)+": the world changed: its unit is the old world's; humanunload gives the request back\n").c_str());}
         if(higgsMade.kept&&higgsMade.kept->refs.listed){
             uint64_t manager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
             if(manager&&manager!=higgsMade.kept->refs.manager)higgsMade.kept->refs.listed=false;}
@@ -678,7 +707,10 @@ struct Runtime final:ds::Transport {
                 higgsMade.world(anchor.entity,manager,g.loaded);
                 // Kept is read-only and remains available even if a native prologue is damaged.
                 auto api=c.verb==V::HiggsKept?mod::spawners::HiggsApi{}:mod::spawners::nativeHiggs(*sampler);
+                const size_t ownedBefore=higgsMade.owned.size();
                 mod::spawners::higgsRun(*sampler,sampler->base,c,h,higgsMade,api,log);
+                // A Higgs made: watched every 10 s for 60 s (whether the game keeps him; live sk1: gone within 45 s).
+                if(c.verb==V::HiggsAt&&higgsMade.owned.size()>ownedBefore){higgsWatchUntil=mod::nowMs()+60000;higgsWatchNext=mod::nowMs()+10000;}
             }catch(const std::exception& e){log(std::string("SPAWN Higgs unavailable: ")+e.what()+"\n");}
             return;}
         if(c.verb==V::HumanInv){
@@ -778,6 +810,7 @@ struct Runtime final:ds::Transport {
             else if(c.verb==V::ArenaKeep){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::arenaKeep(*sampler,sampler->base,c,farState,farApi,log);}
             else if(c.verb==V::ArenaDrop){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::arenaDrop(*sampler,sampler->base,farState,farApi,log);}
             else if(c.verb==V::CatcherKeep){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::catcherKeep(*sampler,sampler->base,c,porter,farState,farApi,log);}
+            else if(c.verb==V::GhostKeep){auto farApi=mod::spawners::nativeFar(*sampler);if(!mod::spawners::ghostKeep(*sampler,sampler->base,farState,farApi,log))spawnRefused("ghostkeep refused (the mod log says why)");}
             else if(c.verb==V::CatcherFar){
                 auto api=mod::spawners::nativeCatcher(*sampler);auto farApi=mod::spawners::nativeFar(*sampler);farApi.porter=porter;
                 auto r=mod::spawners::catcherFar(*sampler,sampler->base,c,api,farApi,farState,log);
@@ -823,9 +856,12 @@ struct Runtime final:ds::Transport {
 #ifdef MOD_FAKE_NETWORK
     std::array<mod::bosstrap::Sandbox,2> fakeArenas;   // the fake world's arenas, far fights and world (mod_test_arena_trap)
 #endif
-    // The boss API (bossapi.h): titans and whales placed at will. Its Director is stepped on the game thread (tickBosses);
+    // The boss API (bossapi.h): titans, whales, octopuses and quads placed at will. Its Director is stepped on the game thread (tickBosses);
     // its executor is the lab lines' own functions, so every check of theirs applies.
     mod::bossapi::Director bosses;uint32_t bossPoolAsk=0;
+    bool ghostArena=false;   // the ghost's source: the octopus arena loaded for it by the Director (given back with it)
+    bool ghostCopyKept(){for(const auto& k:farState.kept)if(k.copy&&mod::spawners::intact(*sampler,sampler->base,k).empty())return true;return false;}
+    bool ghostSourceKept(){for(const auto& k:farState.kept)if(!k.copy&&(k.type==0||k.type==1)&&mod::spawners::intact(*sampler,sampler->base,k).empty())return true;return false;}
     void runBossLine(const mod::bossapi::Command& c){
         namespace ba=mod::bossapi;
         if(!(config.puppetProbe&&!cargoCommand.empty())){note("BOSSAPI refused: needs puppet_probe (the lab's command files)\n");return;}
@@ -851,24 +887,50 @@ struct Runtime final:ds::Transport {
         auto record=[this,idOf](uint32_t key)->std::optional<mod::multiboss::Fight>{const uint32_t id=idOf(key);if(id==sp::NoActor)return std::nullopt;
             for(const auto& f:mod::multiboss::read(*sampler).fights)if(f.active&&f.id==id)return f;
             return std::nullopt;};
-        auto boss=[](ba::Kind k){return k==ba::Kind::Titan?al::Boss::Titan:al::Boss::Whale;};
+        // The arena kind of each boss (arenakinds.h): titan and whale, the octopus and the quad by their arena files; the
+        // ghost's source is the octopus's arena (its territory template is copied: spawners.h ghostKeep).
+        auto arena=[](ba::Kind k){using AK=mod::arenakinds::Kind;static const AK a[]={AK::Titan,AK::Whale,AK::Octopus,AK::Quad,AK::Octopus};return a[size_t(k)];};
+        auto command=[arena](ba::Kind k,al::Verb v){al::Command c;c.verb=v;c.kind=arena(k);const auto& i=mod::arenakinds::info(*c.kind);c.boss=i.planBoss;c.uuid=i.sceneUuid;return c;};
         ba::Exec x;x.log=log;
-        x.load=[this,boss](ba::Kind k,uint32_t pool,std::string& why){al::Command c;c.verb=al::Verb::Load;c.boss=boss(k);c.templateRoute=true;c.uuid=al::sceneUuid(c.boss.value());
+        x.load=[this,command,arena](ba::Kind k,uint32_t pool,std::string& why){
+            if(k==ba::Kind::Ghost){
+                if(pool>1){why="the ghost's unit is the area file's own, with a pool of 1";return R::Refused;}
+                if(ghostSourceKept()){ghostArena=false;return R::Ok;}   // an octopus or quad territory kept already: copied from it
+                if(arenaLoads[arenaIndex(arena(k))].active){why="the octopus arena is held by another load (the ghost copies its territory)";return R::Refused;}
+                al::Command c=command(k,al::Verb::Load);c.templateRoute=true;
+                if(runArenaLoad(c,true,&why)!=al::Progress::Complete)return R::Refused;ghostArena=true;return R::Ok;}
+            al::Command c=command(k,al::Verb::Load);c.templateRoute=true;
             c.pool=pool>1?pool:0;bossPoolAsk=pool;const auto p=runArenaLoad(c,true,&why);bossPoolAsk=0;return p==al::Progress::Complete?R::Ok:R::Refused;};
-        x.loaded=[this,boss](ba::Kind k,std::string& why){al::Command c;c.verb=al::Verb::Loaded;c.boss=boss(k);const auto p=runArenaLoad(c,true,&why);
+        x.loaded=[this,command](ba::Kind k,std::string& why){
+            if(k==ba::Kind::Ghost&&!ghostArena&&ghostSourceKept()){   // the source is kept: the copy is all that is left
+                if(!ghostCopyKept()){sp::Command g;g.verb=sp::Verb::GhostKeep;runSpawner(g,anchorNow(),true,0,false);}
+                if(ghostCopyKept())return R::Ok;why="ghostkeep refused (the mod log says why)";return R::Refused;}
+            const auto p=runArenaLoad(command(k,al::Verb::Loaded),true,&why);
             if(p==al::Progress::Refused)return R::Refused;if(p==al::Progress::Waiting)return R::Waiting;
+            if(k==ba::Kind::Ghost){
+                if(!arenaKept(0)){sp::Command keep;keep.verb=sp::Verb::CatcherKeep;keep.type=0;runSpawner(keep,anchorNow(),true,0,false);}
+                if(!arenaKept(0)){why="the octopus territory is not kept yet";return R::Waiting;}
+                if(!ghostCopyKept()){sp::Command g;g.verb=sp::Verb::GhostKeep;runSpawner(g,anchorNow(),true,0,false);}
+                if(ghostCopyKept())return R::Ok;why="ghostkeep refused (the mod log says why)";return R::Refused;}
             const uint8_t type=ba::catcherType(k);if(arenaKept(type))return R::Ok;
             sp::Command keep;keep.verb=sp::Verb::CatcherKeep;keep.type=type;runSpawner(keep,anchorNow(),true,0,false);
             if(arenaKept(type))return R::Ok;why="the arena's territory is not kept yet";return R::Waiting;};
-        x.unload=[this,boss](ba::Kind k,std::string& why){
+        x.unload=[this,arena,command](ba::Kind k,std::string& why){
             sp::Gate g;g.puppetProbe=config.puppetProbe&&!cargoCommand.empty();g.gameThread=true;g.inWorld=true;g.loaded=cache.available&&!cache.gated;
             if(auto no=sp::gate(g);!no.empty()){why=no;return R::Refused;}
             auto farApi=sp::nativeFar(*sampler);size_t held=0;sp::giveBack(*sampler,sampler->base,farState,farApi,ba::catcherType(k),[this](const std::string& row){note(row.c_str());},&held);
             if(held){why=std::to_string(held)+" kept territory(ies) stay held";return R::Refused;}
-            if(!arenaLoads[arenaIndex(boss(k))].active)return R::Ok;
-            al::Command c;c.verb=al::Verb::Unload;c.boss=boss(k);return runArenaLoad(c,true,&why)==al::Progress::Complete?R::Ok:R::Refused;};
+            if(k==ba::Kind::Ghost){   // the copy freed above; the octopus arena only when it was loaded for the ghost
+                if(!ghostArena)return R::Ok;
+                sp::giveBack(*sampler,sampler->base,farState,farApi,0,[this](const std::string& row){note(row.c_str());},&held);
+                if(held){why=std::to_string(held)+" octopus territory(ies) stay held";return R::Refused;}}
+            if(!arenaLoads[arenaIndex(arena(k))].active){if(k==ba::Kind::Ghost)ghostArena=false;return R::Ok;}
+            const bool done=runArenaLoad(command(k,al::Verb::Unload),true,&why)==al::Progress::Complete;
+            if(done&&k==ba::Kind::Ghost)ghostArena=false;
+            return done?R::Ok:R::Refused;};
         x.spawn=[this](uint32_t key,ba::Kind k,const ba::Vec3& at,ba::Behaviour b,std::string& why){
-            sp::Command c;c.verb=sp::Verb::CatcherFar;c.at=at;c.hasAt=true;c.type=ba::catcherType(k);c.mode=0;c.keyed=true;c.trap=key;c.fights=uint8_t(mod::multiboss::MaxFights);
+            // The ghost's territory has no scene record: catcherfar's stand-in (S 1) is set there for its fight.
+            sp::Command c;c.verb=sp::Verb::CatcherFar;c.at=at;c.hasAt=true;c.type=ba::catcherType(k);c.mode=k==ba::Kind::Ghost?1:0;c.keyed=true;c.trap=key;c.fights=uint8_t(mod::multiboss::MaxFights);
             c.path=b==ba::Behaviour::Hold?sp::PathMode::Hold:b==ba::Behaviour::Toward?sp::PathMode::Toward:sp::PathMode::Move;
             if(runSpawner(c,anchorNow(),true,0,false))return R::Ok;why=spawnWhy;return R::Refused;};
         x.entity=[record](uint32_t key)->uint64_t{const auto f=record(key);return f?f->entity:0;};
@@ -886,6 +948,192 @@ struct Runtime final:ds::Transport {
             return ba::whaleFix(*sampler,f->entity,mod::multiboss::parameterOf(*sampler,f->territory),[](uint64_t at,uint64_t value){*reinterpret_cast<uint64_t*>(at)=value;});};
         try{bosses.step(look,x,now);}catch(const std::exception& e){note((std::string("BOSSAPI step unavailable: ")+e.what()+"\n").c_str());}
 #endif
+    }
+    // ---- The spawn registry (spawnreg.h): one front door for every boss and enemy ------------------------------------
+    // `spawn KIND N X Y Z [behaviour] [spread M] [yaw D] [tag K]`, `spawned`, `despawn KEY|all|tag K` (puppet.cargo, the
+    // lab's gate); a job's spawn trap posts the same line with its key (jobaction.h) and `despawn tag K` at its end. Each
+    // family's backend is the spawners' own guarded code: bossapi's Director (titan, whale, octopus, quad), humanload's
+    // loads with warriorat / higgsat / humanat, muleat (one State per group), btareas (one Holder per group).
+    mod::spawnreg::Registry spawnReg;bool spawnRegReady=false;
+    std::map<uint32_t,mod::muleat::State> spawnMules;std::map<uint32_t,mod::btareas::Holder> spawnBts;
+#ifdef MOD_FAKE_NETWORK
+    uint64_t fakeSpawnNext=1;
+#endif
+    void spawnRegSetup(){
+        if(spawnRegReady)return;
+        spawnRegReady=true;namespace sr=mod::spawnreg;using R=sr::Result;
+        using sr::releaseOnly;using sr::stillOwned;using sr::idsOf;using sr::newIds;
+#ifdef MOD_FAKE_NETWORK
+        // The fake world: every family places at once and keeps what it made until released.
+        for(auto f:{sr::Family::Boss,sr::Family::Human,sr::Family::Mule,sr::Family::Bt}){sr::Backend b;
+            b.place=[this](const sr::Group& g,std::vector<uint64_t>& m,std::string&){for(uint32_t i=0;i<g.p.count;++i)m.push_back(fakeSpawnNext++);return R::Ok;};
+            b.alive=[](const sr::Group& g){return uint32_t(g.members.size());};
+            b.release=[](const sr::Group&,std::string&){return R::Ok;};
+            spawnReg.backend(f,b);}
+#else
+        auto log=[this](const std::string& row){note(row.c_str());};
+        {   // Titans, whales, octopuses, quads: bossapi's Director (tickBosses steps it; its arena loads are its own).
+            namespace ba=mod::bossapi;sr::Backend b;
+            b.place=[this](const sr::Group& g,std::vector<uint64_t>& m,std::string& why){
+                const auto k=ba::kindNamed(g.p.kind);if(!k){why="not a boss API kind";return R::Refused;}
+                ba::Placement p;p.kind=*k;p.at=g.p.at;p.count=g.p.count;p.spread=g.p.spread;
+                p.behaviour=g.p.behaviour==sr::Behaviour::Hold?ba::Behaviour::Hold:g.p.behaviour==sr::Behaviour::Toward?ba::Behaviour::Toward:ba::Behaviour::Roam;
+                for(auto key:bosses.place(p,why))m.push_back(key);
+                return m.empty()?R::Refused:R::Ok;};
+            b.alive=[this](const sr::Group& g){uint32_t n=0;
+                for(auto key:g.members){auto it=bosses.bosses().find(uint32_t(key));if(it!=bosses.bosses().end())n+=it->second.state!=ba::State::Gone&&it->second.state!=ba::State::Refused;}
+                return n;};
+            b.release=[this](const sr::Group& g,std::string&){std::string why;for(auto key:g.members)bosses.release(uint32_t(key),why);return R::Ok;};   // the Director ends them
+            spawnReg.backend(sr::Family::Boss,b);}
+        {   // Soldiers, Higgs, guns, launchers, planes: humanload's stream (pool N), then warriorat / higgsat / humanat.
+            namespace hl=mod::humanload;namespace sp=mod::spawners;sr::Backend b;b.pooled=true;
+            auto line=[this](const std::string& text){runHumanLoad(*hl::parse(text+" "+mod::runStamp(),mod::runStamp()),true);};
+            b.load=[this,line](const std::string& kind,uint32_t pool,std::string& why){
+                const auto k=hl::kindNamed(kind);if(!k){why="not a humanload kind";return R::Refused;}
+                if(humanLoads[humanIndex(*k)].active)return R::Ok;   // a load of the kind held already (the lab's): taken as it is
+                line("humanload "+kind+" pool "+std::to_string(std::min<uint32_t>(std::max<uint32_t>(pool,1),hl::PoolCeiling)));
+                if(!humanLoads[humanIndex(*k)].active){why="humanload refused (the mod log says why)";return R::Refused;}
+                return R::Ok;};
+            b.loaded=[this,line](const std::string& kind,std::string& why){
+                const auto k=hl::kindNamed(kind);if(!k){why="not a humanload kind";return R::Refused;}
+                const auto& st=humanLoads[humanIndex(*k)];
+                if(!st.active){why="the load was given back";return R::Refused;}
+                line("humanloaded "+kind);   // complete: handed to warriorat / higgsat (runHumanLoad)
+                if(!st.active){why="humanloaded refused (the mod log says why)";return R::Refused;}
+                if(st.complete)return R::Ok;
+                why="the unit's file is streaming";return R::Waiting;};
+            b.unload=[this,line](const std::string& kind,std::string& why){
+                const auto k=hl::kindNamed(kind);if(!k||!humanLoads[humanIndex(*k)].active)return R::Ok;
+                line("humanunload "+kind);
+                if(humanLoads[humanIndex(*k)].active){why="humanunload refused (the mod log says why)";return R::Refused;}
+                return R::Ok;};
+            b.place=[this](const sr::Group& g,std::vector<uint64_t>& m,std::string& why){
+                const auto k=hl::kindNamed(g.p.kind);if(!k){why="not a humanload kind";return R::Refused;}
+                const auto f=hl::family(*k);
+                if(f==hl::Family::Soldier){const auto before=idsOf(warriorMade.owned);
+                    // warriorat makes the kept unit's soldiers: this kind's load is handed to it for the call (WW1, WW2,
+                    // Vietnam, warriors_afg and friendly MULEs are separate units), and what was kept before is put back.
+                    auto kept=warriorMade.kept;
+                    if(!(kept&&kept->streamed&&kept->resource==humanLoads[humanIndex(*k)].resource)){
+                        if(kept&&!kept->streamed){why="a warriorkeep is held (warriordrop first)";return R::Refused;}
+                        auto mine=hl::adoptWarrior(*sampler,humanLoads[humanIndex(*k)],why);if(!mine)return R::Refused;warriorMade.kept=std::move(*mine);}
+                    sp::Command c;c.verb=sp::Verb::WarriorAt;c.count=g.p.count;c.hasAt=true;c.at=g.p.at;c.weapon=-1;runSpawner(c,anchorNow(),true,0,false);
+                    warriorMade.kept=kept;
+                    m=newIds(warriorMade.owned,before);}
+                else if(f==hl::Family::Higgs){const auto before=idsOf(higgsMade.owned);
+                    for(const auto& at:sr::points(g.p.at,g.p.count,g.p.spread)){sp::Command c;c.verb=sp::Verb::HiggsAt;c.hasAt=true;c.at=at;c.mode=0;runSpawner(c,anchorNow(),true,0,false);}
+                    m=newIds(higgsMade.owned,before);}
+                else if(f>=hl::Family::Gun){const auto before=idsOf(actorMade.owned);
+                    hl::Command c;c.verb=hl::Verb::At;c.kind=*k;c.count=g.p.count;c.at=g.p.at;c.yaw=g.p.yaw;runHumanLoad(c,true);
+                    m=newIds(actorMade.owned,before);}
+                else{why="Cliff is not placed by the registry";return R::Refused;}
+                if(m.empty())why="none made (the mod log says why)";
+                return R::Ok;};
+            b.alive=[this](const sr::Group& g){
+                const auto k=hl::kindNamed(g.p.kind);if(!k)return uint32_t(0);
+                const auto f=hl::family(*k);
+                return f==hl::Family::Soldier?stillOwned(warriorMade.owned,g.members):f==hl::Family::Higgs?stillOwned(higgsMade.owned,g.members):stillOwned(actorMade.owned,g.members);};
+            b.release=[this](const sr::Group& g,std::string& why){
+                const auto k=hl::kindNamed(g.p.kind);if(!k)return R::Ok;
+                const auto f=hl::family(*k);bool done=true;
+                if(f==hl::Family::Soldier)done=releaseOnly(warriorMade.owned,g.members,[&]{sp::Command c;c.verb=sp::Verb::WarriorRelease;runSpawner(c,anchorNow(),true,0,false);});
+                else if(f==hl::Family::Higgs)done=releaseOnly(higgsMade.owned,g.members,[&]{sp::Command c;c.verb=sp::Verb::HiggsRelease;runSpawner(c,anchorNow(),true,0,false);});
+                else done=releaseOnly(actorMade.owned,g.members,[&]{hl::Command c;c.verb=hl::Verb::Release;c.kind=*k;runHumanLoad(c,true);});
+                if(!done){why="some stay (the mod log says why)";return R::Refused;}
+                return R::Ok;};
+            spawnReg.backend(sr::Family::Human,b);}
+        {   // MULEs and Demens: muleat, one State per group (its own stream and actors; released and dropped alone).
+            namespace ma=mod::muleat;sr::Backend b;
+            b.place=[this,log](const sr::Group& g,std::vector<uint64_t>& m,std::string& why){
+                auto gate=muleAtGate(true);gate.lab=false;
+                try{if(!muleAtApi)muleAtApi=ma::native(*sampler);}catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
+                auto it=spawnMules.find(g.key);
+                if(it==spawnMules.end()){
+                    ma::Request r;r.kind=g.p.kind=="demens"?ma::Kind::Demens:g.p.kind=="mule_friendly"?ma::Kind::Friendly:ma::Kind::Mule;r.count=g.p.count;r.at=g.p.at;
+                    auto& st=spawnMules[g.key];
+                    if(!ma::spawn(*sampler,r,gate,*muleAtApi,st,log)){why=st.failure.empty()?"refused (the mod log says why)":st.failure;spawnMules.erase(g.key);return R::Refused;}
+                    why="streaming";return R::Waiting;}
+                auto& st=it->second;
+                if(st.pending){why="streaming";return R::Waiting;}
+                for(auto& x:st.batches)for(auto& a:x.actors)m.push_back(a.id);
+                if(m.empty())why=st.failure;
+                return R::Ok;};
+            b.alive=[this](const sr::Group& g){auto it=spawnMules.find(g.key);if(it==spawnMules.end())return uint32_t(0);
+                uint32_t n=0;for(auto& x:it->second.batches)n+=uint32_t(x.actors.size());return n;};
+            b.release=[this,log](const sr::Group& g,std::string& why){
+                auto it=spawnMules.find(g.key);if(it==spawnMules.end()||!muleAtApi)return R::Ok;
+                auto gate=muleAtGate(true);gate.lab=false;
+                if(!ma::release(*sampler,gate,*muleAtApi,it->second,log)||!ma::drop(*sampler,gate,*muleAtApi,it->second,log)){why=it->second.failure;return R::Refused;}
+                spawnMules.erase(it);return R::Ok;};
+            spawnReg.backend(sr::Family::Mule,b);}
+        {   // Gazers, jellyfish, BT areas: btareas, one Holder per group (resident units; the area's rain renewed by tick).
+            namespace bt=mod::btareas;sr::Backend b;
+            b.place=[this,log](const sr::Group& g,std::vector<uint64_t>& m,std::string& why){
+                auto gate=btAreasGate(true);gate.lab=false;gate.job=true;
+                auto& h=spawnBts[g.key];const uint64_t now=mod::nowMs(),porter=anchorNow().entity;
+                if(g.p.kind=="btarea"){
+                    if(!h.place(*sampler,porter,now,g.p.at,float(g.p.spread),g.p.count,gate,btAreasAdapter(),log)){why="btarea refused (the mod log says why)";spawnBts.erase(g.key);return R::Refused;}
+                    m.push_back(0);}   // the area itself
+                else{const auto kind=g.p.kind=="jellyfish"?bt::Kind::Jellyfish:bt::Kind::Gazer;
+                    for(const auto& at:sr::points(g.p.at,g.p.count,g.p.spread))h.spawn(*sampler,porter,now,kind,at,gate,btAreasAdapter(),log);}
+                for(const auto& o:h.owned())m.push_back(o.id);
+                if(m.empty()){why="none made (the mod log says why)";spawnBts.erase(g.key);}
+                return R::Ok;};
+            b.alive=[this](const sr::Group& g){auto it=spawnBts.find(g.key);if(it==spawnBts.end())return uint32_t(0);
+                return uint32_t(it->second.owned().size())+(it->second.areaActive()?1u:0u);};
+            b.release=[this,log](const sr::Group& g,std::string& why){
+                auto it=spawnBts.find(g.key);if(it==spawnBts.end())return R::Ok;
+                auto gate=btAreasGate(true);gate.lab=false;gate.job=true;const uint64_t now=mod::nowMs(),porter=anchorNow().entity;
+                if(!it->second.releaseAll(*sampler,porter,now,gate,btAreasAdapter(),log)||!it->second.drop(*sampler,porter,now,gate,btAreasAdapter(),log)){why="the BTs stay (the mod log says why)";return R::Refused;}
+                spawnBts.erase(it);return R::Ok;};
+            spawnReg.backend(sr::Family::Bt,b);}
+#endif
+    }
+    void runSpawnLine(const mod::spawnreg::Command& c){
+        namespace sr=mod::spawnreg;
+        auto news=[&](const std::string& refused){if(c.tag&&spawnNews.size()<16)spawnNews.push_back({"spawn",refused});};   // a job's spawn trap (tickJobs)
+        if(!(config.puppetProbe&&!cargoCommand.empty())){note("SPAWNREG refused: needs puppet_probe (the lab's command files)\n");news("off here (the spawn registry needs puppet_probe)");return;}
+        spawnRegSetup();
+        if(c.verb==sr::Verb::Census){note(spawnReg.census().c_str());note(bosses.census().c_str());return;}
+        if(c.verb==sr::Verb::Despawn){
+            std::string why;
+            if(c.all)note(("SPAWNREG "+std::to_string(spawnReg.releaseAll())+" group(s) to release\n").c_str());
+            else if(c.tag)note(("SPAWNREG "+std::to_string(spawnReg.releaseOwner(sr::ownerOfTag(*c.tag)))+" group(s) of tag "+std::to_string(*c.tag)+" to release\n").c_str());
+            else note(spawnReg.release(*c.key,why)?"SPAWNREG release asked\n":("SPAWNREG release refused: "+why+"\n").c_str());
+            return;}
+        std::string why;const uint32_t key=spawnReg.place(c.placement,why);
+        if(!key){note(("SPAWNREG spawn "+c.placement.kind+" refused: "+why+"\n").c_str());news(why);return;}
+        news("");
+        std::ostringstream o;o<<"SPAWNREG queued group "<<key<<": "<<c.placement.count<<" "<<c.placement.kind<<" ("<<mod::spawnkinds::behaviourName(c.placement.behaviour)
+            <<", owner "<<c.placement.owner<<"); `spawned` reads its progress, `despawn "<<key<<"` gives it back\n";note(o.str().c_str());}
+    void tickSpawnReg(uint64_t now){
+        if(!spawnRegReady)return;
+        mod::spawnreg::Look look;
+#ifdef MOD_FAKE_NETWORK
+        look={true,1,1};
+#else
+        if(!sampler)return;
+        const auto l=spawnLook();look.loaded=l.loaded&&l.inWorld;look.porter=l.porter;
+        sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&look.manager,8);
+        auto log=[this](const std::string& row){note(row.c_str());};
+        // The groups' own spawners: each MULE group's stream finished, each BT group's rain renewed; a group the registry
+        // no longer holds (another world, refused) has what is left given back by its own State or Holder.
+        if(muleAtApi)for(auto it=spawnMules.begin();it!=spawnMules.end();){
+            auto gate=muleAtGate(true);gate.lab=false;
+            try{mod::muleat::tick(*sampler,gate,*muleAtApi,it->second,log);}catch(const std::exception& e){note((std::string("SPAWNREG MULEs: ")+e.what()+"\n").c_str());}
+            const auto g=spawnReg.groups().find(it->first);
+            const bool held=g!=spawnReg.groups().end()&&(g->second.state==mod::spawnreg::State::Placing||g->second.state==mod::spawnreg::State::Alive||g->second.state==mod::spawnreg::State::Releasing);
+            if(!held&&!it->second.pending&&mod::muleat::release(*sampler,gate,*muleAtApi,it->second,log)&&mod::muleat::drop(*sampler,gate,*muleAtApi,it->second,log)){it=spawnMules.erase(it);continue;}
+            ++it;}
+        for(auto it=spawnBts.begin();it!=spawnBts.end();){
+            auto gate=btAreasGate(true);gate.lab=false;gate.job=true;const uint64_t porter=anchorNow().entity;
+            it->second.tick(*sampler,porter,now,gate,btAreasAdapter(),log);
+            const auto g=spawnReg.groups().find(it->first);
+            const bool held=g!=spawnReg.groups().end()&&(g->second.state==mod::spawnreg::State::Placing||g->second.state==mod::spawnreg::State::Alive||g->second.state==mod::spawnreg::State::Releasing);
+            if(!held&&it->second.releaseAll(*sampler,porter,now,gate,btAreasAdapter(),log)&&it->second.drop(*sampler,porter,now,gate,btAreasAdapter(),log)){it=spawnBts.erase(it);continue;}
+            ++it;}
+#endif
+        try{spawnReg.step(look,now);}catch(const std::exception& e){note((std::string("SPAWNREG step unavailable: ")+e.what()+"\n").c_str());}
     }
     bool arenaKept(uint8_t type){
         for(const auto& k:farState.kept)if(k.type==int(type)&&mod::spawners::intact(*sampler,sampler->base,k).empty())return true;
@@ -4096,8 +4344,10 @@ struct Runtime final:ds::Transport {
     // token. mod_status has `strandbox`.
     std::unique_ptr<mod::jobeditor::Editor> editor;bool editorDry=false,editorUp=false,editorKeysTaken=false;uint64_t editorDryEnd=0,editorGoAt=0;
     mod::jobrunner::Caption editorCaption;mod::marker::KeyEdge editorEdge;mod::chat::Keyboard editorKeys;uint16_t editorPad=0;std::string clipboardText;
+    mod::jobeditor::HeightWatch editorHeight;bool editorSettled=false;   // the porter's height, every tick (the tick's clock): a place "here" only once it holds still
     mod::jobeditor::Here editorHere() const {
-        mod::jobeditor::Here h;h.known=cache.available&&!cache.gated;h.at={cache.local.position[0],cache.local.position[1],cache.local.position[2]};return h;}   // presence axes
+        mod::jobeditor::Here h;h.known=cache.available&&!cache.gated;h.at={cache.local.position[0],cache.local.position[1],cache.local.position[2]};   // presence axes
+        h.settled=editorSettled;return h;}
     void strandboxStart(){
 #ifndef MOD_MUTANT_STRANDBOX_UNGATED
         if(!config.strandbox||!jobGlue)return;
@@ -4221,6 +4471,8 @@ struct Runtime final:ds::Transport {
         return true;}
     void strandboxKey(mod::jobeditor::Key k,uint64_t now){if(editor&&editor->shown())editor->key(k,editorHere(),now);}
     void tickStrandbox(uint64_t now){
+        if(cache.available&&!cache.gated)editorHeight.feed({cache.local.position[0],cache.local.position[1],cache.local.position[2]},now);
+        editorSettled=editorHeight.settled(now);
         if(!editor)return;
         const auto here=editorHere();
         // Its own key (F6 by default): shown <-> hidden, or the last draft (a new one when there is none). It needs no
@@ -6773,7 +7025,7 @@ struct Runtime final:ds::Transport {
         mod::roomexit::Context c;c.enabled=config.puppetProbe&&!cargoCommand.empty();c.thread=gameContext;
         c.riding=cache.local.vehicle!=0;c.replayPending=debugActions.waiting();
         c.arenaListed=farState.borrowed.active||!farState.keyed.empty()||!farState.restored.empty()||(warriorMade.kept&&warriorMade.kept->listed)
-            ||!higgsMade.owned.empty()||!cliffMade.owned.empty()||(higgsMade.kept&&higgsMade.kept->refs.listed);c.world=inWorldNow();
+            ||!higgsMade.owned.empty()||!cliffMade.owned.empty()||!actorMade.owned.empty()||(higgsMade.kept&&higgsMade.kept->refs.listed);c.world=inWorldNow();
         c.ui=mod::ui::read(*sampler,sampler->base,cache.available);
         c.replay=gameContext?replayFact():-1;
         return c;
@@ -8661,7 +8913,7 @@ struct Runtime final:ds::Transport {
             if(gameContext)tickNotices(now);
             stage="help";stages.enter("help",mod::nowUs());
             if(gameContext)tickHelp(now);
-            if(gameContext){tickSpawners(now);tickArenaTrap(now);tickBosses(now);
+            if(gameContext){tickSpawners(now);tickArenaTrap(now);tickBosses(now);tickSpawnReg(now);
 #ifndef MOD_FAKE_NETWORK
                 tickLabTitans(now);
 #endif
@@ -8721,6 +8973,7 @@ struct Runtime final:ds::Transport {
                 if(auto c=mod::arenaload::parse(text,mod::runStamp()))runArenaLoad(*c,gameContext);
                 if(auto c=mod::humanload::parse(text,mod::runStamp()))runHumanLoad(*c,gameContext);
                 if(auto c=mod::bossapi::parse(text,mod::runStamp()))runBossLine(*c);
+                if(auto c=mod::spawnreg::parse(text,mod::runStamp()))runSpawnLine(*c);
                 if(auto p=mod::arenakinds::parseProbe(text,mod::runStamp())){
                     const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
                     const mod::arenakinds::Gate g{config.puppetProbe&&!cargoCommand.empty(),gameContext,
@@ -8730,6 +8983,9 @@ struct Runtime final:ds::Transport {
                 if(auto c=mod::bossstate::parse(text,mod::runStamp()))runBossState(*c,gameContext);
                 if(auto c=mod::unitcensus::parse(text,mod::runStamp()))runUnitCensus(*c,gameContext);
                 if(auto v=mod::godmode::parse(text,mod::runStamp()))runGodmode(*v,gameContext);
+                if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"higgswatch")){   // higgswatch S: each owned Higgs every 10 s for S seconds (0: once)
+                    if(config.puppetProbe&&!cargoCommand.empty()){note(mod::spawners::higgsWatch(*sampler,sampler->base,higgsMade).c_str());
+                        higgsWatchUntil=*v?mod::nowMs()+uint64_t(*v)*1000:0;higgsWatchNext=mod::nowMs()+10000;}}
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"bosslife")){bossLifeSurvey=*v!=0;note(bossLifeSurvey?"BOSSLIFE survey on\n":"BOSSLIFE survey off\n");}
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"storybosshit");v&&*v>100&&*v<=200){
                     // "storybosshit 100+N": takes N percent off the story boss as group_bosses reads it (the titan, Higgs with

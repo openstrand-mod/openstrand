@@ -205,6 +205,7 @@ constexpr const char* CatcherAtEnd="catcherat_end";     // boss trap cleanup
 constexpr const char* MuleReinforce="mulereinforce";    // MULE trap
 constexpr const char* MuleRelease="mulerelease";        // MULE trap cleanup
 constexpr const char* CatcherKeep="catcherkeep";        // boss trap preparation: keep a territory (BT area / replay arena)
+constexpr const char* GhostKeep="ghostkeep";            // a mod-owned type-4 territory copied from a kept octopus or quad one (ghostKeep below)
 constexpr const char* CatcherKept="catcherkept";        // its state (read only)
 constexpr const char* CatcherKeepNear="catcherkeep_near"; // jobs: keep the nearest loaded octopus/quad territory unless one is kept
 constexpr const char* ArenaKeep="arenakeep";            // experiment: hold a kept territory's arena scene, its objects and body data
@@ -266,7 +267,7 @@ const char* typeName(int type);    // 0 octopus, 1 quad, 2 whale, 3 titan, 4 gho
 // porter, hold leaves it where it is and gives this titan its own path at its point ("path=hold" below).
 enum class PathMode:uint8_t {Keep,Move,Toward,Hold};
 const char* pathName(PathMode);
-enum class Verb:uint8_t {CatcherAt,CatcherAtMove,CatcherAtEnd,MuleReinforce,MuleRelease,CatcherKeep,CatcherKept,CatcherFar,CatcherFarDrop,SceneFact,MissionCheck,MissionStart,CatcherKeepNear,ArenaKeep,ArenaDrop,ArenaRestore,HumanInv,WarriorAt,WarriorRelease,WarriorKeep,WarriorKept,WarriorDrop,WarriorRestore,WarriorBody,HiggsInv,HiggsKeep,HiggsKept,HiggsRestore,HiggsDrop,HiggsAt,HiggsRelease};
+enum class Verb:uint8_t {CatcherAt,CatcherAtMove,CatcherAtEnd,MuleReinforce,MuleRelease,CatcherKeep,CatcherKept,CatcherFar,CatcherFarDrop,SceneFact,MissionCheck,MissionStart,CatcherKeepNear,ArenaKeep,ArenaDrop,ArenaRestore,HumanInv,WarriorAt,WarriorRelease,WarriorKeep,WarriorKept,WarriorDrop,WarriorRestore,WarriorBody,HiggsInv,HiggsKeep,HiggsKept,HiggsRestore,HiggsDrop,HiggsAt,HiggsRelease,GhostKeep};
 struct Command {
     Verb verb=Verb::CatcherAt;
     Vec3 at{};bool hasAt=false;   // catcherat*, mulereinforce with X Y Z
@@ -434,7 +435,8 @@ struct Kept { uint64_t territory=0,resource=0,vtable=0,resourceVtable=0,scene=0;
     bool arenaReleased=false;    // successful release receipt; no actor/entity pointer or engine reference retained
     uint64_t parameter=0;        // arenakeep of a whale or titan: the boss actor's parameter resource (actor+0xf0), held
     std::vector<ParamLink> links;
-    std::array<uint8_t,16> uuid{},resourceUuid{}; int type=-1; Vec3 centre{}; float radius=0; };
+    std::array<uint8_t,16> uuid{},resourceUuid{}; int type=-1; Vec3 centre{}; float radius=0;
+    bool copy=false; uint64_t source=0; };   // copy: ghostkeep's mod-owned territory (mod memory, never released to the engine); source: the template it was copied from
 // The titan's path follows its territory (game_offsets.md, "A titan far from its arena walks to the arena's path"). The
 // titan's AI facts has_path, player_position_on_path and to_player_on_path_distance (DSCatcherTitanComponent's
 // MsgUpdateAIFact 0x2a67990) come from the one titan path the game knows: *(image+0x7befe48) holds path+0x90 of the
@@ -510,7 +512,27 @@ struct FarState { std::vector<Kept> kept; Far borrowed; std::map<uint32_t,Far> k
 // and catcherkept's census of the held set. It writes nothing of the game's and forgets nothing: arenarestore lists a
 // kept territory again in the new world (an old listing's receipt is used again, not doubled), arenadrop and
 // catcherfar_drop still own the cleanup.
-bool farWorld(const discovery::Sampler&,uint64_t base,FarState&,bool loaded,uint64_t porter,uint64_t manager,const Log&);
+struct FarApi;
+// A ghostkeep copy is the old world's at a world change: it is taken out of the held set with every far fight that
+// borrows it (their fights were the old world's), its resource reference given back and its memory freed without a read
+// or a write of it (freeCopy); the api is needed for that (an empty api: the copy is only forgotten).
+bool farWorld(const discovery::Sampler&,uint64_t base,FarState&,bool loaded,uint64_t porter,uint64_t manager,const Log&,const FarApi* api=nullptr);
+// ---- The ghost catcher (type 4) by a territory of the mod's own: game_offsets.md "A ghost far fight" ----
+// The request's pick 0x2a0b790 takes only a listed territory whose unit resource's type byte (R+0x58) is the type, and
+// no file holds a type-4 territory. ghostkeep copies a kept octopus or quad template territory (CopyBytes: the whole
+// object, DSCatcherTerritoryLocator's size in its type descriptor +0x14 is 0x200; into mod memory) and makes the copy name the resident ghost unit's resource: T+0x70 the ghost resource (the one catcher unit of
+// type 4, its body data loaded, no live actor), T+0x88 null (its parameter is then the ghost resource's own, R+0x60),
+// T+0x1e0 null (catcherfar's stand-in record, S 1), its UUID's last byte changed, its count (T+0x18) CopyRefs so no
+// engine release ever reaches 0. The listing handler 0x2a1cc50 reuses the ghost's unit (no second unit is made) and its
+// unlisting does not take it away. The source stays kept while the copy is. catcherfar X Y Z 4 1 [K] then fights it;
+// catcherfar_drop 1 (giveBack) frees the copy once nothing borrows or lists it.
+// Lab only: live sk3 (2026-11-24) the ghost's fight ran on the copy and the game crashed about 30 s later on a job
+// thread sampling an empty curve (0x32d5440 via 0x32d50e0); the spawn registry refuses the ghost.
+constexpr size_t CopyBytes=0x200,CopyAlloc=0x400;constexpr uint32_t CopyRefs=0x100000;constexpr uint8_t GhostType=4;
+constexpr uint64_t TerritoryParameter=0x88,ResourceTypeByte=0x58,ResourceParameter=0x60;
+// The ghost unit's resource: exactly one catcher unit whose resource's type byte is 4, with its body data loaded; why not.
+uint64_t ghostResource(const discovery::Sampler&,uint64_t base,std::string& why,uint32_t* live=nullptr);
+bool ghostKeep(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,const Log&);
 // path=hold: `blocks` HoldBlocks routes of HoldBlockSize bytes (the mod's own memory), weakSet(ref, target) the
 // engine's way of pointing a weak reference elsewhere (unlink 0x191c810, store, link 0x191c790), poke for the routes.
 struct HoldApi { uint64_t blocks=0; std::function<void(uint64_t ref,uint64_t target)> weakSet; Poke poke; };
@@ -534,6 +556,8 @@ struct FarApi {
     std::function<void()> removePoint;
     std::function<uint64_t(const Vec3&,float)> standIn; // a mod-owned scene record at the place with the radius (one at a time)
     Poke poke;                                         // the territory centre and scene record
+    std::function<uint64_t(size_t)> allocate;          // ghostkeep: zeroed mod memory for the copy (0: none)
+    std::function<void(uint64_t)> freeCopy;            // ... and its release (VirtualFree: the copy's bytes are not read or written)
     std::optional<Vec3> porter;                        // the porter's place at the call (catcherfar path=toward); none: unreadable
 };
 void catcherKeepNear(const discovery::Sampler&,uint64_t base,const Command&,const std::optional<Vec3>& porter,FarState&,const FarApi&,const Log&);
@@ -563,6 +587,8 @@ CatcherResult catcherFar(const discovery::Sampler&,uint64_t base,const Command&,
 // cleanup gives back its own type only, bosstrap.h); a kept territory that is no longer the kept object is forgotten and
 // left alone. Kept still (and counted in `held`): a territory a far fight borrows, and one whose parameter C+0xc0 names
 // (multiboss::firstData: the first fight's data stays until every fight record is gone). The number given back.
+// A ghostkeep copy: freed (freeCopy) instead of released, once no far fight borrows it and nothing lists it; its source
+// stays kept while the copy is.
 size_t giveBack(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,uint8_t type,const Log&,size_t* held=nullptr);
 // False when refused (a fight still runs on the borrowed territory; keyed: the rules above).
 bool catcherFarDrop(const discovery::Sampler&,uint64_t base,const Command&,const FarApi&,FarState&,const Log&);
@@ -641,7 +667,7 @@ uint64_t reflectedType(const discovery::Sampler&,uint64_t base,uint64_t object);
 struct WarriorOwned;
 // owned: warriorat's ledger, to mark its actors (may be null).
 void humanInventory(const discovery::Sampler&,uint64_t base,const MuleApi&,const MissionApi&,const Log&,const std::vector<WarriorOwned>* owned=nullptr);
-struct WarriorOwned { uint32_t id=NoActor;uint64_t actor=0,unit=0,resource=0;std::array<uint8_t,16> uuid{}; };
+struct WarriorOwned { uint32_t id=NoActor;uint64_t actor=0,unit=0,resource=0;std::array<uint8_t,16> uuid{};uint64_t locator=0;std::array<uint8_t,16> locatorKey{}; };
 // Build 13300582, read in the pinned executable (game_offsets.md "Warriors in the open world").
 // The MULE unit resource owns a reference on +0x60 config, +0x68 unit config, +0x70 low-LOD data and +0x80 variation
 // (its destructor 0x2a9a920 releases each with 0x19f5e50). The MULE actor's setup 0x2aae2d0 stores the unit at +0x10,
@@ -836,9 +862,19 @@ struct HiggsState { std::optional<KeptHiggs> kept;std::vector<WarriorOwned> owne
     bool world(uint64_t porter,uint64_t manager,bool loaded); };
 struct HiggsApi { WarriorApi resources;std::function<uint64_t(uint32_t)> find;
     std::function<bool(uint32_t)> release;
-    std::function<bool(uint64_t,const Vec3&,uint32_t&)> insert; // null-locator setup, valid out ID
+    std::function<bool(uint64_t,const Vec3&,uint64_t locator,uint32_t&)> insert; // setup with this locator (0: none), valid out ID
     std::function<uint64_t(size_t)> allocate;std::function<void(uint64_t)> free;
+    // A locator of Higgs's own for each actor (the game creates every story Higgs with one): a DSHiggsGameActorLocator
+    // made by the type factory 0x19f4830 (constructor 0x2faaec0), counted, its ObjectUUID (+0x8) and OriginalUUID
+    // (+0x88) one new id, its place (+0x20) and config (+0xb0, counted). 0 when not made. Without this callback
+    // higgsat inserts with no locator (the replay-keep path). destroyLocator gives its reference back.
+    std::function<uint64_t(const Vec3&,uint64_t config)> locator;std::function<void(uint64_t)> destroyLocator;
 };
+// GameActorLocator's actor bookkeeping (muleat, live 2026-11-24): +0x7c the actor id (0x22fa20d writes it), +0x78 the
+// live byte (vt[+0xf0] 0x22fc940), +0x88 the OriginalUUID the actor's deinit erases from a set (it must be its own).
+constexpr uint64_t LocatorActorId=0x7c,LocatorLive=0x78,LocatorOriginal=0x88,LocatorPlace=0x20,HiggsLocatorConfigSlot=0xb0;
+// Read only: each owned Higgs now (lookup, live, LOD, body, life, phase, pending phase, place, its locator's bookkeeping).
+std::string higgsWatch(const discovery::Sampler&,uint64_t base,const HiggsState&);
 bool higgsCommand(Verb);
 std::string higgsGate(const HiggsContext&,Verb);
 void higgsInventory(const discovery::Sampler&,uint64_t,const MuleApi&,const MissionApi&,const Log&);

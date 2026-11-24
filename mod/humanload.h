@@ -1,5 +1,5 @@
 #pragma once
-// Higgs and Cliff's WW1 soldiers where the player is, without a replay, pinned build 13300582 (UNVERIFIED live).
+// Higgs, Cliff's WW1, WW2 and Vietnam soldiers (and the warriors_afg and friendly MULE units) where the player is, without a replay, pinned build 13300582 (UNVERIFIED live).
 // See game_offsets.md, "Human bosses streamed by Location (humanload)". The titan's and whale's counterpart is arenaload.h.
 //
 // The API below is what the Strandbox and the jobs call; it has no lab gate. The lab commands (puppet.cargo, mod.cpp)
@@ -45,11 +45,30 @@
 namespace mod::humanload {
 using arenaplan::Uuid;
 using Log=std::function<void(const std::string&)>;
-enum class Kind:uint8_t {Higgs,Soldier,Cliff};
-constexpr size_t Kinds=3;
+// What a load is for: the kind names the file(s) (kinds() below, one line each); the family names the unit class and
+// the spawner (Higgs: higgsat; Soldier: warriorat, MuleType 4; Cliff: cliffat; Gun, Launcher, Plane: humanat).
+enum class Kind:uint8_t {Higgs,Soldier,Cliff,Gun,Launcher,Plane,SoldierWW2,CliffWW2,SoldierVN,CliffVN,SoldierAFG,MuleFriendly,GunDemens,GunRubber};
+constexpr size_t Kinds=14;
+enum class Family:uint8_t {Higgs,Soldier,Cliff,Gun,Launcher,Plane};
+// One line per kind: its lab name, family, the Location and ObjectUUID of its file ("" when not read yet), the replay
+// that has it, the resource UUID to prefer when the file holds several of the family ("" none), and why the file is
+// what it is. Fixing a Location or UUID after a census is one line here.
+// body: for a MULE-class unit (the soldier family), the name its body data's Location ends with
+// (ds/entities/npc/mule/NAME): the unit is chosen by it, not by MuleType, when the file holds several MULE units (the
+// WW2 and Vietnam area files: warriors_ww2 / warriors_vw and warriors_afg; area02: friendly_mule, mule, demens); its
+// MuleType is read and logged once loaded. "" (WW1): MuleType 4. openWorld: the file is an open-world area file, so the
+// unit may be resident already: humanload then takes that unit as it is (no stream, no pool written; resident below).
+struct KindInfo {Kind kind;Family family;const char* name;const char* location;const char* uuid;const char* replay;const char* resource;const char* source;
+    const char* body="";bool openWorld=false;
+    const char* extraLocation="";const char* extraUuid="";   // a second file streamed beside the first (Cliff's rifle)
+    const char* locatorUuid="";};                            // the locator to prefer when the files hold several
+const std::vector<KindInfo>& kinds();
+const KindInfo& info(Kind);
+Family family(Kind);
+std::optional<Kind> kindNamed(const std::string&);
 const char* name(Kind);
 constexpr size_t MaxFiles=4,MaxLocation=200;
-constexpr uint32_t MaxNesting=4,MaxObjects=200000;   // a file's nested collections walked, and the most objects taken from them
+constexpr uint32_t MaxNesting=8,MaxObjects=200000;   // a file's nested collections walked, and the most objects taken from them
 constexpr uint32_t PoolCeiling=64;     // the mod's bound on pool N: ids are (kind << 13) | (first + slot), below 0x2000 per class
 constexpr uint8_t StreamLevel=8;
 struct File {std::string location;Uuid uuid{};};
@@ -57,10 +76,12 @@ struct File {std::string location;Uuid uuid{};};
 // replays 34 and 36): Higgs's unit resource is a copy the mission scene scn_00615_script makes of its file's template;
 // the soldiers' and Cliff's resources are objects of a nested collection of the WW1 level's area file.
 std::vector<File> knownFiles(Kind);
-// The soldiers' battle resource seen in the Cliff replay (MuleType 4, pool 8).
+// The soldiers' battle resource seen in the Cliff WW1 replay (MuleType 4, pool 8).
 Uuid soldierResourceUuid();
-enum class Verb:uint8_t {Scene,Load,Loaded,Unload,CliffAt,CliffRelease};
-struct Command {Verb verb=Verb::Loaded;std::optional<Kind> kind;uint64_t address=0;uint32_t pool=0;std::vector<File> files;spawners::Vec3 at{};};
+// Why a kind has no known file yet (empty when it has one).
+std::string unknownWhy(Kind);
+enum class Verb:uint8_t {Scene,Load,Loaded,Unload,CliffAt,CliffRelease,At,Release};
+struct Command {Verb verb=Verb::Loaded;std::optional<Kind> kind;uint64_t address=0;uint32_t pool=0;std::vector<File> files;spawners::Vec3 at{};uint32_t count=1;float yaw=0;};
 std::optional<Command> parse(const std::string&,const std::string& stamp);
 
 // ---- Reads and classes (build 13300582) ----
@@ -85,6 +106,9 @@ struct Api {
     std::function<void(uint64_t ref,uint8_t level)> request;                         // SM vt[+0x38]
     std::function<void(uint64_t ref)> unlink;                                        // SM vt[+0x20]
     std::function<void(uint64_t at,uint32_t value)> poke32;                          // R+0x20, R+0x24, R+0x78
+    // Mod-owned memory that is never freed (a stand-in weapon parameter stays readable for any slot that names it), and
+    // a write into it.
+    std::function<uint64_t(size_t)> allocate;std::function<void(uint64_t at,const void*,size_t)> write;
     spawners::WarriorApi units;   // list / unlist (0x22facd0 / 0x22fb000), registerWeapons / unregisterWeapons
 };
 struct Slot {File file;uint64_t ref=0,entry=0;};
@@ -95,9 +119,23 @@ struct State {bool active=false,listed=false,complete=false,stale=false;Kind kin
     uint64_t manager=0,actors=0;std::vector<Slot> slots;   // manager: the streaming manager; actors: the actor manager that made the unit
     uint64_t resource=0,resourceVtable=0,config=0;Uuid uuid{};   // resource: the unit resource; config: Higgs's DSHiggsConfig / the soldier's DSMuleConfig
     std::vector<uint64_t> weapons;uint64_t weaponSystem=0;   // the parameters registered here
-    std::vector<Poked> poked;};
+    std::vector<Poked> poked;
+    std::vector<uint64_t> standIns;   // stand-in weapon parameters made here (also in weapons: unregistered by humanunload)
+    bool resident=false;};             // an open-world kind's unit found in the world: nothing streamed, listed or written here
+// Stand-in weapon parameters (live 2026-11-24: Higgs's 0x3c and 0x4e are in no file the open world loads with his
+// scene file). When an id of Higgs's or Cliff's weapon component has no parameter in the table nor in the files, a copy
+// of a complete world parameter (the first of TemplateWeapons the table holds complete) is made in mod memory under that
+// id, its reference count set high (the engine's releases never reach 0), its ObjectUUID changed in its last byte, and
+// its entity resources (+0x80, +0xf0) null: no weapon entity is made from it (0x291af79), which Higgs's component
+// tolerates (live 2026-11-24). It carries the template's magazines, parts and sounds, so it is complete.
+constexpr uint8_t TemplateWeapons[]={0x3b,0x4f,0x3f};
+constexpr size_t WeaponParameterSize=0x178;constexpr uint32_t StandInReferences=0x100000;
 enum class Progress:uint8_t {Refused,Waiting,Complete};
+// load: for an openWorld kind whose unit is in the world already (exactly one unit of the kind, its body data loaded),
+// that unit is taken as resident: complete at once, its pool as it is; humanunload forgets it without a write.
 bool load(const discovery::Sampler&,Kind,uint32_t pool,const std::vector<File>&,const Gate&,const Api&,State&,const Log&);
+// The Location of a unit resource's body data (R+0x38's entry), "" when none or unreadable.
+std::string bodyLocation(const discovery::Sampler&,uint64_t resource);
 Progress loaded(const discovery::Sampler&,const Gate&,const Api&,State&,const Log&);
 bool unload(const discovery::Sampler&,const Gate&,const Api&,State&,const Log&);
 // A world change (another actor manager): the unit is the old world's, nothing of it is written; humanunload gives the
@@ -124,6 +162,49 @@ struct CliffApi {std::function<uint64_t(uint32_t)> find;std::function<bool(uint3
 bool cliffAt(const discovery::Sampler&,const State&,const spawners::Vec3&,CliffState&,const CliffApi&,const Log&);
 bool cliffRelease(const discovery::Sampler&,CliffState&,const CliffApi&,const Log&);
 CliffApi nativeCliff(discovery::Sampler&);   // throws when a pin differs
+
+// ---- WW1 fixed guns, shell launchers and airplanes (humanat gun|launcher|plane N X Y Z [yaw]; humanrelease) ----
+// Binary (build 13300582): their units' vt[+0x28] is the generic insertion 0x2dcff20 (the first actor whose live byte is
+// 0, as for Higgs and Cliff). The fixed gun's initializer 0x32b5e10 reads the setup's locator (+0x48) untested: its
+// transform (locator+0x20, through the actor's vt[+0x10] 0x22f8aa0) and, by the locator's vt[+0x108], its unit's body
+// data; the shell launcher's update 0x2dfec00 reads actor+0x18 (the locator) untested (+0xc0, VolleyInterval); the
+// airplane's 0x2dfeab0 tests it. So each is inserted with a locator of its class from the file (a gun's must name the
+// unit resource at +0xb8; an airplane's is optional), then put at the point: actor+0x28 the place (3 doubles) and +0x40
+// the rotation (9 floats), what 0x22f8aa0 writes. Actor vtables: gun 0x3ea6058 (init 0x32b5e10), launcher 0x3e032e0,
+// airplane 0x3e036f0 (both init 0x2713fc0 -> 0x2dc9210). Unit vtables: gun 0x3ea61b0, launcher 0x3e03420, airplane
+// 0x3e086e0. Locator types: gun 0x4da9030 (FixedGunGameActorUnit +0xb8), launcher 0x4c728b0, airplane 0x4c72c00.
+constexpr uint64_t GunUnitVtable=0x3ea61b0,LauncherUnitVtable=0x3e03420,PlaneUnitVtable=0x3e086e0;
+constexpr uint64_t GunActorVtable=0x3ea6058,LauncherActorVtable=0x3e032e0,PlaneActorVtable=0x3e036f0;
+constexpr uint64_t GunResourceType=0x4da8f70,LauncherResourceType=0x4c727f0,PlaneResourceType=0x4c763b0;
+constexpr uint64_t GunLocatorType=0x4da9030,LauncherLocatorType=0x4c728b0,PlaneLocatorType=0x4c72c00,GunLocatorUnit=0xb8;
+constexpr uint64_t GunInit=0x32b5e10,ShortInit=0x2713fc0,ActorPlace=0x28,ActorRotation=0x40;
+constexpr uint32_t MaxAt=64;   // actors one line asks for (the pool decides how many fit)
+struct Owned {Kind kind=Kind::Gun;uint32_t id=0x1fffff;uint64_t actor=0,unit=0,locator=0;Uuid locatorKey{};};
+// A fixed gun's own locator (live sk2: the resident guns have no locator in any file the mod holds; and one shared
+// locator would carry one actor id): DSFixedGunGameActorLocator made by the type factory 0x19f4830 (constructor
+// 0x32b85f0 in its descriptor's +0x20), counted, one new id as ObjectUUID (+0x8) and OriginalUUID (+0x88), the place
+// (+0x20, three doubles) and rotation (+0x38, nine floats) the gun's initializer copies through 0x22f8aa0, and the unit
+// resource as FixedGunGameActorUnit (+0xb8, counted): its vt[+0x108] 0x32b7040 finds the unit from it (0x22fac00) and
+// the initializer reads that unit's body data. After the insertion its actor id (+0x7c) and live byte (+0x78) are set.
+constexpr uint64_t GunLocatorRotation=0x38,GunLocatorConstructor=0x32b85f0;
+// A fixed gun's weapon (crash sk4, 2026-11-24, at 0x293a5c1 from the gun's 0x32bf23d): the gun's component reads
+// FixedGunWeaponId (+0x100, EDSWeaponId) of its entity resource, DSFixedGunEntityResource (type 0x4da8df0), and asks
+// the weapon system for it (0x2919f50) untested. The entity resource is the gun's body data's (+0x38).
+constexpr uint64_t GunEntityResourceType=0x4da8df0,GunWeaponId=0x100;
+// The weapon ids a gun of this unit resource asks for: its loaded body data's entity resource's FixedGunWeaponId;
+// nothing when the body data is not loaded or not a fixed gun's.
+std::optional<uint8_t> gunWeapon(const discovery::Sampler&,uint64_t resource);
+struct ActorState {std::vector<Owned> owned;uint64_t porter=0,manager=0;bool world(uint64_t porter,uint64_t manager,bool loaded);};
+struct ActorApi {std::function<uint64_t(uint32_t)> find;std::function<bool(uint32_t)> release;
+    std::function<bool(uint64_t unit,const spawners::Vec3&,uint64_t locator,uint32_t& id)> insert;
+    std::function<void(uint64_t at,const void*,size_t)> poke;
+    std::function<uint64_t(uint64_t resource,const spawners::Vec3&,float yaw)> gunLocator;   // 0: not made
+    std::function<void(uint64_t)> destroyLocator;};
+// N actors of the loaded kind's unit around the point (a ring of 6 m), each checked and placed; the number made.
+uint32_t actorsAt(const discovery::Sampler&,const State&,uint32_t count,const spawners::Vec3&,float yaw,ActorState&,const ActorApi&,const Log&);
+// Every actor made here (of one kind, or all): released and verified; false when one stays.
+bool actorsRelease(const discovery::Sampler&,std::optional<Kind>,ActorState&,const ActorApi&,const Log&);
+ActorApi nativeActors(discovery::Sampler&,Family);   // throws when a pin differs
 
 // ---- The spawns, for the Strandbox and the jobs (no lab gate; the caller's own gates and the spawners' checks apply) ----
 // context: the settled-world facts the lab line reads (spawners::HiggsContext without puppet_probe, which is set here).

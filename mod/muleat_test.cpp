@@ -45,7 +45,7 @@ struct Fake {
         a.open=[this](Kind k){++opens;opened=k;auto ref=alloc(),h=alloc(),e=alloc();put(ref,h);put(h,e);put(h+8,(uint64_t(0x80)<<52)|uint64_t(0x1d0000));put(e+0x10,key(k));put(e+0x20,R);put(R+8,key(k));put(R+0x58,muleType(k));return ref;};
         a.request=[](uint64_t,uint8_t){};a.unlink=[this](uint64_t ref){put(get<uint64_t>(ref),uint64_t(0));};
         a.bodyOpen=[this](uint64_t){auto ref=alloc(),h=alloc(),e=alloc();put(ref,h);put(h,e);put(h+8,(uint64_t(0x80)<<52)|uint64_t(0x1d0000));put(e+0x20,D);put(e+0x10,Uuid{{0x88}});return ref;};
-        a.clone=[this](uint64_t r,uint32_t n,uint64_t){auto p=alloc();for(size_t i=0;i<0x90;++i)put(p+i,get<uint8_t>(r+i));object(p,sp::MuleResourceType);Uuid id{{0x77,uint8_t(p>>12)}};put(p+8,id);put(p+0x20,n);put(p+0x24,n);put(p+0x30,uint8_t(0));return p;};
+        a.clone=[this](uint64_t r,uint32_t n,uint64_t){auto p=alloc();for(size_t i=0;i<0x90;++i)put(p+i,get<uint8_t>(r+i));object(p,sp::MuleResourceType);Uuid id{{'o','p','e','n','s','t','r','a',uint8_t(p>>12),uint8_t(p>>20)}};put(p+8,id);put(p+0x20,n);put(p+0x24,n);put(p+0x30,uint8_t(0));return p;};
         a.list=[this](uint64_t r){auto u=alloc(),arr=alloc(8*get<uint32_t>(r+0x20)+8);object(u,0x4c0d9b0,true);put(u+sp::UnitResource,r);uint32_t first=0;for(auto old:us)first+=get<uint32_t>(old+sp::UnitPool);
             auto n=get<uint32_t>(r+0x20);put(u+sp::UnitPool,n);put(u+sp::UnitFirst,first);put(u+sp::UnitActors,arr);
             for(uint32_t i=0;i<n;++i){auto actor=alloc(0x2000);object(actor,0x4c0d8f0,true);put(arr+8*i,actor);put(actor+8,(1u<<13)|(first+i));put(actor+sp::ActorUnit,u);}
@@ -74,6 +74,12 @@ int main(){try{
         auto s=f.sampler();census(s,f.state,f.log());CHECK(f.logged.find("owned 17")!=std::string::npos);CHECK(f.release()&&f.live.empty());CHECK(f.drop()&&f.us.empty());}
     {Fake f;f.req.kind=Kind::Demens;f.complete();CHECK(f.inserts==1&&f.opened==Kind::Demens);auto o=f.state.batches[0].actors[0];CHECK(f.get<uint32_t>(o.locator+0x7c)==o.id&&f.get<uint8_t>(o.locator+0x78)==1);}
     {Fake f;f.complete();f.req.count=3;f.complete();CHECK(f.inserts==4&&f.state.batches.size()==2);}
+    // Friendly MULEs: no stream; cloned from the world's own MuleType 1 unit (not one of the mod's clones); dropped cleanly.
+    {Fake f;f.put(Fake::R+0x58,uint32_t(1));f.put(Fake::R+8,Uuid{{0x42}});const uint64_t u=f.alloc();f.object(u,0x4c0d9b0,true);f.put(u+sp::UnitResource,Fake::R);f.put(u+sp::UnitPool,uint32_t(0));f.us.push_back(u);f.list();
+     f.req.kind=Kind::Friendly;f.req.count=2;f.complete();CHECK(f.opens==0&&f.inserts==2&&f.state.failure.empty());
+     f.req.count=1;f.complete();CHECK(f.inserts==3&&f.state.failure.empty());   // the first clone (MuleType 1, an "openstra" UUID as the native clone's) must not make it ambiguous
+     CHECK(f.release()&&f.drop());}
+    {Fake f;f.req.kind=Kind::Friendly;CHECK(f.spawn());f.tick();CHECK(f.state.failure.find("no friendly MULE unit")!=std::string::npos&&!f.opens);}   // not in this region
     {Fake f;f.g.lab=false;auto s=f.sampler();Command c;c.verb=Verb::At;c.request=f.req;command(s,c,f.g,f.api(),f.state,f.log());CHECK(!f.opens);CHECK(f.spawn());} // typed API has no lab gate
     for(int i=0;i<3;++i){Fake f;if(i==0)f.g.thread=false;if(i==1)f.g.loaded=false;if(i==2)f.g.play=false;CHECK(!f.spawn()&&!f.opens);}
     {Fake f;f.req.at[0]=std::numeric_limits<double>::quiet_NaN();CHECK(!f.spawn()&&!f.opens);}

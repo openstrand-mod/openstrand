@@ -1,5 +1,5 @@
 #pragma once
-// Titans and whales placed at will, any number, for the Strandbox, the jobs and the lab (game_offsets.md "Titans and
+// Titans, whales, octopuses and quads placed at will, any number, for the Strandbox, the jobs and the lab (game_offsets.md "Titans and
 // whales at will (bossapi)"). Build 13300582. In development, 2026-11-24: fake tests only.
 //
 // The Director below is the API: place(kind, point, behaviour, count, spread) queues bosses and returns their keys at
@@ -21,9 +21,13 @@
 //     other actors there) and gives the loads back once the world is settled again.
 // All bosses of one kind share the arena's one territory: the first fight moves it to its point and the others must lie
 // within its radius of that point (spawners.h, the research's rule 7). A whale cannot hold (place() refuses it): its
-// AI follows the porter at 200 m (game_offsets.md "Where a whale goes").
+// AI follows the porter at 200 m (game_offsets.md "Where a whale goes"). The octopus and the quad (arenakinds.h: their
+// arena files read live 2026-11-24, territory radius 260 and 140) take the same steps through `arenaload KIND template`;
+// hold and toward are the titan path's (spawners.h path=MODE), so they roam in their territory only (place() refuses
+// the others). Not run live yet for them.
 //
-// Lab: `bossplace titan|whale N X Y Z [hold|roam|toward] [spread M] STAMP`, `bossrelease KEY|all STAMP`, `bosses STAMP`.
+// Lab: `bossplace titan|whale|octopus|quad N X Y Z [hold|roam|toward] [spread M] STAMP`, `bossrelease KEY|all STAMP`,
+// `bosses STAMP`. The spawn registry (spawnreg.h) is the front door for the Strandbox, the jobs and `spawn`.
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -34,12 +38,17 @@
 #include <vector>
 namespace mod::bossapi {
 using Vec3=std::array<double,3>;
-enum class Kind:uint8_t {Titan,Whale};
+// Ghost: the ghost catcher (type 4), resident in the area files with a pool of 1, fought on a territory of the mod's
+// own copied from a kept octopus template (spawners.h ghostKeep, catcherfar ... 4 1 K): one at a time, roaming.
+enum class Kind:uint8_t {Titan,Whale,Octopus,Quad,Ghost};
+constexpr size_t Kinds=5;
+std::optional<Kind> kindNamed(const std::string&);
 enum class Behaviour:uint8_t {Hold,Roam,Toward};
 const char* name(Kind);const char* name(Behaviour);
-uint8_t catcherType(Kind);   // 3 titan, 2 whale
+uint8_t catcherType(Kind);   // 3 titan, 2 whale, 0 octopus, 1 quad
 constexpr uint32_t KeyBase=0xf00000,MaxBosses=64;   // keys of the far fights (below the job driver's 0xfffff0); MaxBosses = multiboss::MaxFights
-constexpr double TitanSpread=30,WhaleSpread=80;     // default ring radius of a group (m)
+constexpr double TitanSpread=30,WhaleSpread=80,OctopusSpread=40,QuadSpread=20,GhostSpread=20;   // default ring radius of a group (m), within the territory
+double defaultSpread(Kind);
 constexpr uint64_t LoadMs=90000,SpawnMs=30000,RetryMs=1000,SettleMs=5000;
 enum class Result:uint8_t {Ok,Waiting,Refused};
 // What the caller does for the Director (mod.cpp: the lab lines' functions, with their own checks).
@@ -79,7 +88,7 @@ public:
     bool busy()const;                   // a boss not gone or refused, or a load not given back
 private:
     struct Load {enum S:uint8_t {None,Loading,Ready,Unloading} state=None;uint32_t pool=0;uint64_t since=0,retry=0;bool stale=false;};
-    std::map<uint32_t,Boss> bosses_;std::array<Load,2> loads_{};uint32_t next_=0;uint64_t porter_=0,manager_=0,settled_=0;bool seen_=false;
+    std::map<uint32_t,Boss> bosses_;std::array<Load,Kinds> loads_{};uint32_t next_=0;uint64_t porter_=0,manager_=0,settled_=0;bool seen_=false;
     void forget(const std::string& why);
     bool stepKind(Kind,const Exec&,uint64_t now);   // true when it ran a step (one per tick)
 };

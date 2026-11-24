@@ -81,7 +81,9 @@ static void format(){
     CHECK(refusal(replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"boss_trap\":{\"boss\":\"titan\",\"at\":[150,10,0]}}")).empty());   // a boss trap is a format 1 kind
     {Job k=must(replaceOnce(replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"boss_trap\":{\"boss\":\"titan\",\"at\":[150,10,0]}}"),"{\"follow\":true}","{\"defeat\":\"t1\"}"));CHECK(tier(k)==Tier::Boss);}
     CHECK(!refusal(replaceOnce(example(),"{\"follow\":true}","{\"defeat\":\"t2\"}")).empty());   // t2 has no boss trap
-    CHECK(!refusal(replaceOnce(example(),"\"format\":1","\"format\":2")).empty());
+    CHECK(!refusal(replaceOnce(example(),"\"format\":1","\"format\":3")).empty()&&!refusal(replaceOnce(example(),"\"format\":1","\"format\":0")).empty());
+    {Job k=must(replaceOnce(example(),"\"format\":1","\"format\":2"));CHECK(k.format==2&&canonical(k).rfind("{\"format\":2,",0)==0);}   // format 2 reads; it stays 2
+    CHECK(j.format==1&&canonical(j).rfind("{\"format\":1,",0)==0);   // a format 1 document stays 1 (its digest unchanged)
     CHECK(!refusal("").empty()&&!refusal("[]").empty()&&!refusal("{\"format\":1}").empty());
     CHECK(!refusal(std::string(BytesMax+1,' ')).empty());
     // Every truncation of the canonical form is refused (and nothing crashes).
@@ -427,6 +429,60 @@ static void traps(){
      for(double x=0;x<=230&&!fired;x+=0.6){ms+=mod::jobs::TriggerEveryMs;g.tick(sample(ms,x),f,ms);auto p=texts(g.takePosts());
          if(has(p,"mulereinforce 3")){fired=true;same=has(p,"mulerelease 0")&&g.runner()->stage()==1&&g.trapsOpen()==0;}}
      CHECK(fired&&same);}
+}
+
+// The spawn action (format 2, spawnkinds.h): any registry kind at a place, through the registry's `spawn ... tag K` line;
+// its cleanup `despawn tag K` when the stage it fired in or the run ends; a boss kind is the boss tier, never copied
+// into a convoy member's game; a refused kind is accepted in a document and refused when it would run.
+static std::string spawnJob(const std::string& spawn="{\"kind\":\"soldier\",\"count\":4,\"at\":[1330,200,216]}"){
+    return replaceOnce(replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"spawn\":"+spawn+"}"),"\"format\":1","\"format\":2");
+}
+static void spawnTraps(){
+    using namespace mod::jobaction;
+    {Job k=must(spawnJob());CHECK(k.format==2&&tier(k)==Tier::Enemies&&canonical(must(canonical(k)))==canonical(k));
+     CHECK(canonical(k).find("{\"spawn\":{\"kind\":\"soldier\",\"count\":4,\"at\":[1330,200,216],\"behaviour\":\"roam\",\"spread\":6},\"where\":\"self\"}")!=std::string::npos);}
+    {Job k=must(spawnJob("{\"kind\":\"titan\",\"count\":6,\"at\":[728,159.8,252.5],\"behaviour\":\"hold\",\"spread\":25}"));CHECK(tier(k)==Tier::Boss);
+     CHECK(canonical(k).find("\"behaviour\":\"hold\",\"spread\":25")!=std::string::npos);}
+    CHECK(refusal(replaceOnce(spawnJob(),"\"format\":2","\"format\":1")).find("needs format 2")!=std::string::npos);
+    CHECK(refusal(spawnJob("{\"kind\":\"whale\",\"count\":1,\"at\":[1,2,3],\"behaviour\":\"hold\"}")).find("cannot hold")!=std::string::npos);
+    CHECK(refusal(spawnJob("{\"kind\":\"dragon\",\"count\":1,\"at\":[1,2,3]}")).find("not a spawn kind")!=std::string::npos);
+    CHECK(!refusal(spawnJob("{\"kind\":\"titan\",\"count\":65,\"at\":[1,2,3]}")).empty()&&!refusal(spawnJob("{\"kind\":\"titan\",\"count\":1}")).empty());
+    CHECK(!refusal(spawnJob("{\"kind\":\"btarea\",\"count\":2,\"at\":[1,2,3],\"spread\":5}")).empty()&&refusal(spawnJob("{\"kind\":\"btarea\",\"count\":2,\"at\":[1,2,3],\"spread\":80}")).empty());
+    CHECK(refusal(spawnJob("{\"kind\":\"hands\",\"count\":1,\"at\":[1,2,3]}")).empty());   // refused when it would run, not in the document
+    // The line and its cleanup carry the trap's key.
+    Action a;a.kind=ActionKind::Spawn;a.spawn="titan";a.count=3;a.at={728,159.75,252.5};a.behaviour=mod::spawnkinds::Behaviour::Hold;a.spread=30;
+    CHECK(line(a,0,7)&&line(a,0,7)->text=="spawn titan 3 728 252.5 159.75 hold spread 30 tag 7"&&!line(a,0,0));
+    CHECK(cleanup(ActionKind::Spawn,7)&&cleanup(ActionKind::Spawn,7)->text=="despawn tag 7");
+    // The gates: the tier of the kind, a refused kind with its reason, the arenas' switch for a boss kind.
+    Facts f;f.limit=Tier::Boss;f.cargoCommands=true;f.inWorld=true;f.spawner=true;f.arenaBosses=true;
+    {Gate g;Dispatch d;d.action=a;Facts e=f;e.limit=Tier::Enemies;CHECK(g.check(d,e,1000).find("tier")!=std::string::npos);CHECK(g.check(d,f,1000).empty());
+     CHECK(g.check(d,f,2000).find("every 5 s")!=std::string::npos);}
+    {Gate g;Dispatch d;d.action=a;Facts e=f;e.arenaBosses=false;CHECK(g.check(d,e,1000).find("job_arena_bosses")!=std::string::npos);}
+    {Gate g;Dispatch d;d.action=a;d.action.spawn="soldier";d.action.behaviour=mod::spawnkinds::Behaviour::Roam;Facts e=f;e.limit=Tier::Enemies;e.arenaBosses=false;CHECK(g.check(d,e,1000).empty());}
+    {Gate g;Dispatch d;d.action=a;d.action.spawn="hands";d.action.behaviour=mod::spawnkinds::Behaviour::Roam;CHECK(g.check(d,f,1000).find("not available")!=std::string::npos);}
+    // The glue: posted with a key when it fires, the run on after a refusal, cleaned up at the stage's end, a fail, an abandon.
+    auto sample=[](uint64_t ms,double x){Sample s;s.ms=ms;s.at={x,10,0};s.flagsKnown=true;s.vitals=Vitals::Ok;s.cases=3;return s;};
+    auto texts=[](std::vector<mod::jobrunner::Post> v){std::vector<std::string> o;for(auto& p:v)o.push_back(p.text);return o;};
+    auto find=[](const std::vector<std::string>& v,const std::string& x){for(auto& s:v)if(s.rfind(x,0)==0)return s;return std::string();};
+    {mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(spawnJob(),"race",f,&why));uint64_t ms=1000;std::vector<std::string> posts;
+     for(double x=0;x<=150;x+=0.6){g.tick(sample(ms+=100,x),f,ms);for(auto& p:texts(g.takePosts()))posts.push_back(p);}
+     const std::string l=find(posts,"spawn soldier 4 1330 216 200 roam spread 6 tag ");CHECK(!l.empty()&&g.trapsOpen()==1);
+     const std::string key=l.substr(l.rfind(' ')+1);g.spawnResult("spawn","");
+     for(double x=150.6;x<=200;x+=0.6){g.tick(sample(ms+=100,x),f,ms);for(auto& p:texts(g.takePosts()))posts.push_back(p);}
+     CHECK(g.runner()->stage()==1&&!find(posts,"despawn tag "+key).empty()&&g.trapsOpen()==0);}
+    {mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(spawnJob(),"race",f,&why));uint64_t ms=1000;
+     for(double x=0;x<=150;x+=0.6)g.tick(sample(ms+=100,x),f,ms);
+     auto p=texts(g.takePosts());const std::string l=find(p,"spawn soldier 4");CHECK(!l.empty());
+     g.abandon("stopped",ms);p=texts(g.takePosts());CHECK(!find(p,"despawn tag "+l.substr(l.rfind(' ')+1)).empty());}
+    {mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(spawnJob(),"race",f,&why));uint64_t ms=1000;std::vector<std::string> posts;
+     for(double x=0;x<=150;x+=0.6){g.tick(sample(ms+=100,x),f,ms);for(auto& p:texts(g.takePosts()))posts.push_back(p);}
+     Sample r=sample(ms+=100,151);r.vehicle=true;g.tick(r,f,ms);for(auto& p:texts(g.takePosts()))posts.push_back(p);   // no vehicles: failed
+     CHECK(g.runner()->state()==State::Failed&&!find(posts,"despawn tag ").empty()&&g.trapsOpen()==0);}
+    // A refused kind: said, the run goes on, nothing to clean up.
+    {mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(spawnJob("{\"kind\":\"hands\",\"count\":1,\"at\":[1330,200,216]}"),"race",f,&why));uint64_t ms=1000;std::vector<std::string> posts,lines;
+     for(double x=0;x<=150;x+=0.6){g.tick(sample(ms+=100,x),f,ms);for(auto& p:texts(g.takePosts()))posts.push_back(p);for(auto& l:g.takeLines())lines.push_back(l);}
+     bool said=false;for(auto& l:lines)said|=l.find("not available")!=std::string::npos;
+     CHECK(said&&find(posts,"spawn hands").empty()&&g.trapsOpen()==0&&g.runner()->state()==State::Running);}
 }
 
 // The server's side (jobclient.h): its policy over the config; one run's reports (the start with the convoy id, events at
@@ -986,7 +1042,7 @@ static void hostileMode(){
     CHECK(a.load(hostileJob(),"hostile",fa,&why));CHECK(json::parse(a.scoreJson()).get("hits_landed").integer()==0);
 }
 int main(){
-    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();convoyTraps();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();hostileMode();
+    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();spawnTraps();convoyTraps();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();hostileMode();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
     std::puts("jobs tests passed");return 0;
 }
