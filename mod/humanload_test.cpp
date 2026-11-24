@@ -99,14 +99,14 @@ struct Fake {
         a.request=[this](uint64_t ref,uint8_t level){calls.push_back(level?"r":"0");if(!level){const uint64_t h=ref==REF2?HANDLE2:HANDLE;put<uint64_t>(h+8,SMO);}};
         a.unlink=[this](uint64_t ref){calls.push_back("u");put<uint64_t>(ref==REF2?HANDLE2:HANDLE,0);};
         a.poke32=[this](uint64_t at,uint32_t v){calls.push_back("w");if(pokeWorks)put<uint32_t>(at,v);};
-        a.units.list=[this](uint64_t r){calls.push_back("L");CHECK(r==R);if(!listWorks)return;
+        a.units.list=[this](uint64_t r){calls.push_back("L");if(!listWorks)return;
             const Family f=family(kind);
             zero(U,0x300);put<uint64_t>(U,B+(f==Family::Higgs?sp::HiggsUnitVtable:f==Family::Cliff?sp::CliffUnitVtable:f==Family::Gun?GunUnitVtable:f==Family::Launcher?LauncherUnitVtable:f==Family::Plane?PlaneUnitVtable:sp::MuleUnitVtable));
             for(uint32_t i=0;i<2;++i){const uint64_t a=i?A1:A0;put<uint64_t>(a,B+(f==Family::Gun?GunActorVtable:f==Family::Launcher?LauncherActorVtable:f==Family::Plane?PlaneActorVtable:CliffActorVtable));
-                put<uint32_t>(a+8,(23u<<13)|(7+i));put<uint64_t>(a+sp::ActorUnit,U);}put<uint64_t>(U+sp::UnitResource,R);put<uint32_t>(U+sp::UnitFirst,7);
-            put<uint32_t>(U+sp::UnitPool,get<uint32_t>(R+ResourcePool));put<uint64_t>(U+sp::UnitActors,ACT);put<uint64_t>(ACT,A0);put<uint64_t>(ACT+8,A1);
+                put<uint32_t>(a+8,(23u<<13)|(7+i));put<uint64_t>(a+sp::ActorUnit,U);}put<uint64_t>(U+sp::UnitResource,r);put<uint32_t>(U+sp::UnitFirst,7);
+            put<uint32_t>(U+sp::UnitPool,get<uint32_t>(r+ResourcePool));put<uint64_t>(U+sp::UnitActors,ACT);put<uint64_t>(ACT,A0);put<uint64_t>(ACT+8,A1);
             put<int32_t>(M+sp::Units,1);put<uint64_t>(UA,U);};
-        a.units.unlist=[this](uint64_t r){calls.push_back("U");CHECK(r==R);put<int32_t>(M+sp::Units,0);};
+        a.units.unlist=[this](uint64_t r){calls.push_back("U");(void)r;put<int32_t>(M+sp::Units,0);};
         a.units.registerWeapons=[this](const std::vector<uint64_t>& objects){calls.push_back("G");
             for(auto o:objects){const uint64_t off=get<uint64_t>(o)==B+ProjVt?sp::WeaponProjectileTable:sp::WeaponTableCount;auto v=entries(off);v.push_back(o);table(off,v);}};
         a.units.unregisterWeapons=[this](const std::vector<uint64_t>& objects){calls.push_back("X");
@@ -247,6 +247,13 @@ void checks(){
      CHECK(f.get<uint8_t>(GL+sp::LocatorLive)==0);CHECK(f.giveBack());}
     {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();f.badGunLocator=true;f.calls.clear();CHECK(!f.at(1)&&f.order()=="GD"&&f.actors.owned.empty());}   // OriginalUUID not its own
     {Fake f(Kind::Launcher);f.put<uint64_t>(LOCT,B+JunkVt);f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&f.said("no launcher locator"));}
+    // Two launcher units in the file (live sk6): each kind takes its own by UUID; without one the choice is refused.
+    for(Kind k:{Kind::Launcher,Kind::LauncherB}){Fake f(Kind::Launcher);f.object(R2,0x3f10000,0x16);f.put<uint64_t>(R2+sp::BodyStream,BH);f.put<uint32_t>(R2+ResourcePool,2);
+     const Uuid a{{0x16,0x51,0x00,0xa4,0xdc,0x53,0x46,0x90,0xb0,0x49,0xdb,0x8d,0xb8,0x60,0x7e,0xd4}},b{{0x85,0xea,0xe7,0xa1,0x2f,0xf0,0x47,0x5e,0xa5,0xc7,0xbb,0x98,0x70,0x79,0x01,0x77}};
+     f.write(R+sp::ResourceUuid,a.data(),16);f.write(R2+sp::ResourceUuid,b.data(),16);f.put<uint64_t>(LOCT+0x68,R2);f.kind=k;
+     auto s=f.sampler();CHECK(load(s,k,0,f.files(),f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;}));f.arrive();f.poll();
+     CHECK(f.state.listed&&f.state.resource==(k==Kind::Launcher?R:R2));}
+    {Fake f(Kind::Launcher);f.object(R2,0x3f10000,0x16);f.put<uint64_t>(LOCT+0x68,R2);f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&f.said("2 launcher unit resources"));}
     {Fake f(Kind::Plane);f.put<uint64_t>(LOCT,B+JunkVt);f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&f.said("EntityResource"));}   // an airplane needs its locator
     // Shell launchers and airplanes have no body data of their own (the empty entry): complete without one.
     {Fake f(Kind::Plane);f.ask();f.arrive();CHECK(f.poll()==Progress::Complete&&f.state.locator==LOCT&&f.at(1)==1&&f.get<uint64_t>(A0+ActorLocator)==LOCT);}
