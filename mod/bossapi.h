@@ -38,14 +38,16 @@
 #include <vector>
 namespace mod::bossapi {
 using Vec3=std::array<double,3>;
-enum class Kind:uint8_t {Titan,Whale,Octopus,Quad};
-constexpr size_t Kinds=4;
+// Ghost: the ghost catcher (type 4), resident in the area files with a pool of 1, fought on a territory of the mod's
+// own copied from a kept octopus template (spawners.h ghostKeep, catcherfar ... 4 1 K): one at a time, roaming.
+enum class Kind:uint8_t {Titan,Whale,Octopus,Quad,Ghost};
+constexpr size_t Kinds=5;
 std::optional<Kind> kindNamed(const std::string&);
 enum class Behaviour:uint8_t {Hold,Roam,Toward};
 const char* name(Kind);const char* name(Behaviour);
 uint8_t catcherType(Kind);   // 3 titan, 2 whale, 0 octopus, 1 quad
 constexpr uint32_t KeyBase=0xf00000,MaxBosses=64;   // keys of the far fights (below the job driver's 0xfffff0); MaxBosses = multiboss::MaxFights
-constexpr double TitanSpread=30,WhaleSpread=80,OctopusSpread=40,QuadSpread=20;   // default ring radius of a group (m), within the territory
+constexpr double TitanSpread=30,WhaleSpread=80,OctopusSpread=40,QuadSpread=20,GhostSpread=20;   // default ring radius of a group (m), within the territory
 double defaultSpread(Kind);
 constexpr uint64_t LoadMs=90000,SpawnMs=30000,RetryMs=1000,SettleMs=5000;
 enum class Result:uint8_t {Ok,Waiting,Refused};

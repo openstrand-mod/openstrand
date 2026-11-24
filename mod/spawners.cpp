@@ -158,6 +158,7 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         if(!w.empty())return std::nullopt;
         c.verb=verb==CatcherKeepNear?Verb::CatcherKeepNear:verb==ArenaKeep?Verb::ArenaKeep:verb==ArenaDrop?Verb::ArenaDrop:Verb::ArenaRestore;return c;}
     if(verb==CatcherKept){c.verb=Verb::CatcherKept;return w.empty()?std::optional<Command>(c):std::nullopt;}
+    if(verb==GhostKeep){c.verb=Verb::GhostKeep;return w.empty()?std::optional<Command>(c):std::nullopt;}
     if(verb==CatcherFarDrop){
         c.verb=Verb::CatcherFarDrop;if(w.size()>2)return std::nullopt;
         if(w.size()>=1){auto m=whole(w[0],1);if(!m)return std::nullopt;c.mode=*m;}
@@ -907,7 +908,7 @@ uint64_t listedTwin(const discovery::Sampler& s,uint64_t base,const Kept& k){
         if(t&&t!=k.territory&&uuidAt(s,t+TerritoryUuid)==k.uuid)return t;}
     return 0;
 }
-bool farWorld(const discovery::Sampler& s,uint64_t base,FarState& state,bool loaded,uint64_t porter,uint64_t manager,const Log& log){
+bool farWorld(const discovery::Sampler& s,uint64_t base,FarState& state,bool loaded,uint64_t porter,uint64_t manager,const Log& log,const FarApi* api){
     if(state.kept.empty()&&state.arena.empty()){state.porter=state.manager=0;state.between=false;state.worlds=0;return false;}
     if(!loaded||!porter||!manager){
 #ifndef MUTANT_SPAWNERS_FAR_WORLD
@@ -918,6 +919,18 @@ bool farWorld(const discovery::Sampler& s,uint64_t base,FarState& state,bool loa
     state.porter=porter;state.manager=manager;state.between=false;
     if(!changed)return false;
     ++state.worlds;
+    // A ghostkeep copy was the old world's: out of the held set with the far fights that borrow it, never touched again.
+    for(auto it=state.kept.begin();it!=state.kept.end();){
+        if(!it->copy){++it;continue;}
+        const uint64_t copy=it->territory;
+#ifndef MUTANT_SPAWNERS_GHOST_WORLD
+        for(auto f=state.keyed.begin();f!=state.keyed.end();)f=f->second.territory==copy?state.keyed.erase(f):std::next(f);
+        if(state.borrowed.active&&state.borrowed.territory==copy)state.borrowed=Far{};
+#endif
+        if(api&&api->release)api->release(it->resource);   // the reference the mod holds on the ghost resource
+        if(api&&api->freeCopy)api->freeCopy(copy);
+        log("SPAWN the ghost territory "+hex(copy)+" was the old world's: forgotten with its far fights and freed, not read or written\n");
+        it=state.kept.erase(it);}
     // Keyed far fights: their ids were the old world's (the territories stay borrowed for catcherfar_drop K).
     for(auto& [k,f]:state.keyed)f.id=NoActor;
     size_t same=0;for(auto& h:state.arena)if(rvaOf(s,base,h.object)==h.vtable&&refs(s,h.object))++same;
@@ -1558,6 +1571,52 @@ bool catcherFarDrop(const discovery::Sampler& s,uint64_t base,const Command& c,c
         size_t held=0;giveBack(s,base,state,farApi,AnyType,log,&held);return held==0;}
     return true;
 }
+uint64_t ghostResource(const discovery::Sampler& s,uint64_t base,std::string& why,uint32_t* live){
+    uint64_t found=0;size_t n=0;
+    for(const auto& u:readUnits(s,base)){
+        if(u.vtable!=CatcherUnitVtable||!u.resource||get<uint8_t>(s,u.resource+ResourceTypeByte,0xff)!=GhostType)continue;
+        ++n;found=u.resource;if(live)*live=u.live;}
+#ifndef MUTANT_SPAWNERS_GHOST_ONE
+    if(n!=1){why=std::to_string(n)+" catcher unit(s) of type 4 (the ghost's) are loaded, not one";return 0;}
+#else
+    if(!n){why="none";return 0;}
+#endif
+    if(!bodyData(s,found)){why="the ghost unit's body data is not loaded";return 0;}
+    if(!get<uint64_t>(s,found+ResourceParameter)){why="the ghost resource has no parameter (R+0x60)";return 0;}
+    return found;
+}
+bool ghostKeep(const discovery::Sampler& s,uint64_t base,FarState& state,const FarApi& api,const Log& log){
+    auto refuse=[&](const std::string& why){log("SPAWN ghostkeep refused: "+why+"; nothing written\n");return false;};
+    for(auto& k:state.kept)if(k.copy){log("SPAWN ghostkeep: the ghost territory "+hex(k.territory)+" is kept already\n");return true;}
+    if(state.kept.size()>=MaxKept)return refuse(std::to_string(MaxKept)+" kept already (catcherfar_drop 1 gives them back)");
+    const Kept* src=nullptr;
+    for(auto& k:state.kept)if(!k.copy&&(k.type==0||k.type==1)&&intact(s,base,k).empty()){src=&k;break;}
+    if(!src)return refuse("no intact kept octopus or quad territory to copy (arenaload octopus template, arenaloaded, catcherkeep 0 first)");
+    std::string why;uint32_t live=0;const uint64_t R=ghostResource(s,base,why,&live);
+    if(!R)return refuse(why);
+#ifndef MUTANT_SPAWNERS_GHOST_LIVE
+    if(live)return refuse("the ghost unit has a live actor (a ghost fight of the game's runs)");
+#endif
+    if(!api.allocate||!api.poke||!api.addRef||!api.freeCopy)return refuse("no adapter for mod memory");
+    std::array<uint8_t,CopyBytes> bytes{};
+    if(!s.readStrict(src->territory,bytes.data(),bytes.size()))return refuse("the source territory "+hex(src->territory)+" is not readable for "+hex(CopyBytes)+" bytes");
+    auto put=[&](uint64_t at,const void* v,size_t n){std::memcpy(bytes.data()+at,v,n);};
+    const uint64_t zero=0;
+    put(TerritoryResource,&R,8);put(TerritoryParameter,&zero,8);put(TerritoryScene,&zero,8);
+    bytes[TerritoryUuid+15]^=0x47;
+    uint32_t count=0;std::memcpy(&count,bytes.data()+RefCount,4);count=(count&~RefMask)|CopyRefs;put(RefCount,&count,4);
+    const uint64_t copy=api.allocate(CopyAlloc);
+    if(!copy)return refuse("no mod memory for the copy");
+    api.poke(copy,bytes.data(),bytes.size());
+    if(get<uint64_t>(s,copy+TerritoryResource)!=R||rvaOf(s,base,copy)!=src->vtable){api.freeCopy(copy);return refuse("the copy does not read back");}
+    api.addRef(R);
+    Kept k;k.territory=copy;k.resource=R;k.vtable=src->vtable;k.resourceVtable=rvaOf(s,base,R);k.uuid=uuidAt(s,copy+TerritoryUuid);k.resourceUuid=uuidAt(s,R+ResourceUuid);
+    k.type=GhostType;k.centre=get<Vec3>(s,copy+TerritoryCentre,Vec3{});k.radius=get<float>(s,copy+TerritoryRadius,0.f);k.scene=0;k.copy=true;k.source=src->territory;
+    state.kept.push_back(k);
+    log("SPAWN ghostkeep: territory "+hex(copy)+" (mod memory) copied from "+keptText(*src)+", naming the ghost resource "+hex(R)+" (parameter "+hex(get<uint64_t>(s,R+ResourceParameter))
+        +"); catcherfar X Y Z 4 1 [K] fights it; catcherfar_drop 1 frees it\n");
+    return true;
+}
 size_t giveBack(const discovery::Sampler& s,uint64_t base,FarState& state,const FarApi& farApi,uint8_t type,const Log& log,size_t* held){
     size_t n=0;std::vector<Kept> keep;
     if(held)*held=0;
@@ -1570,6 +1629,15 @@ size_t giveBack(const discovery::Sampler& s,uint64_t base,FarState& state,const 
         std::string stays;
         if(state.borrowed.active&&state.borrowed.territory==k.territory)stays="a far fight borrows it";
         for(auto& [key,f]:state.keyed)if(f.territory==k.territory)stays="keyed far fight "+std::to_string(key)+" borrows it";
+#ifndef MUTANT_SPAWNERS_GHOST_SOURCE
+        for(auto& x:state.kept)if(x.copy&&x.source==k.territory&&stays.empty())stays="the ghost territory "+hex(x.territory)+" was copied from it";
+#endif
+        if(k.copy&&stays.empty()&&listings(s,base,k.territory))stays="the catcher manager still lists it";
+        if(k.copy&&stays.empty()){
+            // Mod memory: freed, never released to the engine (its count is the mod's). The resource reference given back.
+            if(intact(s,base,k).empty()||!refs(s,k.resource))farApi.release(k.resource);
+            if(farApi.freeCopy)farApi.freeCopy(k.territory);
+            ++n;log("SPAWN catcherfar_drop: the ghost territory "+hex(k.territory)+" freed, the ghost resource's reference given back\n");continue;}
 #ifndef MUTANT_SPAWNERS_GIVEBACK_FIRST
         if(stays.empty()&&intact(s,base,k).empty())stays=multiboss::firstData(census,multiboss::parameterOf(s,k.territory));
 #endif
@@ -3776,6 +3844,9 @@ FarApi nativeFar(discovery::Sampler& s){
         std::memset(record,0,sizeof record);std::memcpy(record+SceneRecordPosition,at.data(),24);std::memcpy(record+SceneRecordRadius,&radius,4);
         return uint64_t(record);};
     a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
+    // ghostkeep's copy: pages of the mod's own (zeroed), given back with VirtualFree (its bytes are not touched).
+    a.allocate=[](size_t n)->uint64_t{return uint64_t(VirtualAlloc(nullptr,n,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE));};
+    a.freeCopy=[](uint64_t at){if(at)VirtualFree(reinterpret_cast<void*>(at),0,MEM_RELEASE);};
     return a;
 #endif
 }
