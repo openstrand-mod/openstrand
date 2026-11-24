@@ -480,6 +480,42 @@ a boss trap anywhere through a territory kept beforehand, `catcherfar X Y Z T`, 
 the fight is over, `catcherfar_drop` (`spawners::CatcherKeep`, `CatcherFar`, `CatcherFarDrop`). Higgs and Cliff have no
 open-world spawner.
 
+### Unit census (unitcensus)
+
+**In development — 2026-11-24** (game-free tests only; no live run yet). A read-only lab command of `puppet.cargo`
+(`mod/unitcensus.h`; layouts in `mod/game_offsets.md`, "Unit census"): every actor unit the world holds, with the file
+its resource came from, for the spawn atlas's limits and Locations. It writes nothing and calls no game code. Refused
+without `puppet_probe` and command files, off the game thread or outside a settled world (loading, Game Over):
+`UNITCENSUS refused: ...`. Works in the open world, a replay and the private room. Not in the menu.
+
+`unitcensus [json] [noloc] [lines=N] [muletype=N] [catcher=N] [WORD] STAMP`: `json` one `UNITCENSUS json {...}` line
+instead of text; `noloc` skips the search of the streaming manager's loaded collections; `lines=N` (1..2000, default
+300) caps the unit lines; `muletype=N` (0..4) and `catcher=N` (0..8) keep MULE-family or catcher units of that type
+byte; `WORD` keeps units whose class, family, resource class, body Location or file Location contains it (any case).
+
+Text lines, each starting with `UNITCENSUS`:
+
+```text
+UNITCENSUS unit #I ADDR class NAME family FAMILY vtable VT type id ID first F pool P live L realized R
+    [mule: reinforcements made (+0x250) N reinforced live N camps N] [catcher: entity slots (+0x250) N territories N]
+    | resource ADDR CLASS uuid ORIGINALUUID object OBJECTUUID R+0x20 P R+0x24 E default D
+    [mule: R+0x78 M muletype T NAME config A unit config A low-LOD A variation A] [catcher: catcher type T NAME parameter A]
+    | body loaded|linked|no link|unreadable ["LOCATION" uuid U data A] | file "LOCATION" uuid U (object I of collection A)|none found|not searched
+UNITCENSUS truncated: N more unit(s) matched; lines=N or a filter
+UNITCENSUS fight #I id ID type T NAME active|ended entity A territory A effect slot S life P%
+UNITCENSUS territory #I ADDR uuid U type T NAME centre X,Y,Z radius R resource A scene record A | file ...
+UNITCENSUS ghost catcher unit: unit A pool P live L realized R R+0x24 E resource A | absent
+UNITCENSUS jellyfish unit: ... | absent
+UNITCENSUS managers: catcher A records N active N running R first parameter A cleared spheres N territories N; gazer A
+    timefall B BT areas N active N; mule A camps N reinforcements N; hunter A crowd N; jellyfish manager A
+UNITCENSUS summary: units N matched N shown N live actors N realized N fights N territories N; streaming map B buckets
+    E entries C collections O objects H holder(s) [TRUNCATED]
+```
+
+(One line each; wrapped here.) The family is the unit's class or the family base it derives from by the game's type-id
+range (catcher, jellyfish, gazer, mule, mulecamp, higgs, cliff, amelie, airplane, fixedgun, shelllauncher, deliverybot,
+deliverypoint, baggage, cart, truck, motorbike, speedcar, player; `unknown` otherwise).
+
 ### Porter invulnerability (godmode)
 
 **In development — 2026-11-24** (game-free tests only; no live run yet). A lab command of `puppet.cargo`
