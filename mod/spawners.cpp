@@ -1585,6 +1585,54 @@ uint64_t ghostResource(const discovery::Sampler& s,uint64_t base,std::string& wh
     if(!get<uint64_t>(s,found+ResourceParameter)){why="the ghost resource has no parameter (R+0x60)";return 0;}
     return found;
 }
+std::vector<uint8_t> emptyPathStub(uint64_t target){
+    std::vector<uint8_t> b={
+        0x83,0xb9,0x90,0x00,0x00,0x00,0x00,                 // cmp dword [rcx+0x90],0
+        0x0f,0x85,0x21,0x00,0x00,0x00,                      // jne +0x21 (the jump to the original)
+        0x48,0x8b,0x44,0x24,0x28,                           // mov rax,[rsp+0x28] (the fifth argument)
+        0x48,0x85,0xc0,                                     // test rax,rax
+        0x74,0x06,                                          // je +6
+        0xc7,0x00,0x00,0x00,0x00,0x00,                      // mov dword [rax],0
+        0xc5,0xf8,0x57,0xc0,                                // vxorps xmm0,xmm0,xmm0
+        0xc5,0xf8,0x11,0x02,                                // vmovups [rdx],xmm0
+        0xc4,0xc1,0x78,0x11,0x01,                           // vmovups [r9],xmm0
+        0x48,0x89,0xd0,                                     // mov rax,rdx
+        0xc3,                                               // ret
+        0xff,0x25,0x00,0x00,0x00,0x00};                     // jmp [rip+0] -> target
+#ifdef MUTANT_SPAWNERS_PATH_GUARD
+    b[2]=0x98;   // the mutant: tests the points' pointer's low word instead of the count
+#endif
+    for(int i=0;i<8;++i)b.push_back(uint8_t(target>>(8*i)));
+    return b;
+}
+std::string emptyPathPins(const discovery::Sampler& s){
+    std::array<uint8_t,5> call{};std::array<uint8_t,16> head{};
+    if(!s.read(s.base+PathSampleCall,call.data(),call.size())||call!=PathSampleCallBytes)return "the emitter path call 0x32d51a3 differs from the pinned image";
+    if(!s.read(s.base+PathSample,head.data(),head.size())||head!=PathSampleBytes)return "the emitter path sampler 0x32d5440 differs from the pinned image";
+    return {};
+}
+#ifdef _WIN32
+std::string installEmptyPathGuard(const discovery::Sampler& s){
+    static bool done=false;if(done)return {};
+    if(auto no=emptyPathPins(s);!no.empty())return no;
+    // An executable page within 2 GB of the call site, above the image.
+    uint8_t* page=nullptr;
+    for(uint64_t at=(s.base+0x8200000+0xffff)&~0xffffull;at<s.base+0x7f000000&&!page;at+=0x10000)
+        page=static_cast<uint8_t*>(VirtualAlloc(reinterpret_cast<void*>(at),0x1000,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));
+    if(!page)return "no executable page near the image";
+    const auto stub=emptyPathStub(s.base+PathSample);std::memcpy(page,stub.data(),stub.size());
+    FlushInstructionCache(GetCurrentProcess(),page,stub.size());
+    const int64_t rel=int64_t(uint64_t(page))-int64_t(s.base+PathSampleCall+5);
+    if(rel<INT32_MIN||rel>INT32_MAX)return "the stub is out of reach";
+    const int32_t to=int32_t(rel);const uint64_t at=s.base+PathSampleCall+1;DWORD old=0,back=0;
+    if(!VirtualProtect(reinterpret_cast<void*>(at),4,PAGE_EXECUTE_READWRITE,&old))return "the call site cannot be written";
+    __atomic_store_n(reinterpret_cast<uint32_t*>(at),uint32_t(to),__ATOMIC_SEQ_CST);
+    VirtualProtect(reinterpret_cast<void*>(at),4,old,&back);FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(at),4);
+    done=true;return {};
+}
+#else
+std::string installEmptyPathGuard(const discovery::Sampler&){return "the emitter path guard needs the game (Windows)";}
+#endif
 bool ghostKeep(const discovery::Sampler& s,uint64_t base,FarState& state,const FarApi& api,const Log& log){
     auto refuse=[&](const std::string& why){log("SPAWN ghostkeep refused: "+why+"; nothing written\n");return false;};
     for(auto& k:state.kept)if(k.copy){log("SPAWN ghostkeep: the ghost territory "+hex(k.territory)+" is kept already\n");return true;}

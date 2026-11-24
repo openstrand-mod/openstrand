@@ -804,4 +804,49 @@ Api nativeApi(discovery::Sampler& s){
     return a;
 }
 #endif
+
+std::string handsPins(const discovery::Sampler& s){
+    std::array<uint8_t,16> a{},b{};
+    if(!s.read(s.base+HuntersRequest,a.data(),16)||a!=HuntersRequestBytes)return "the hunter crowd request 0x29b8b50 differs from the pinned image";
+    if(!s.read(s.base+HuntersDismiss,b.data(),16)||b!=HuntersDismissBytes)return "the hunter crowd give-back 0x29b99c0 differs from the pinned image";
+    return {};
+}
+uint64_t huntersHeld(const discovery::Sampler& s){
+    uint64_t H=0,held=0;if(!s.read(s.base+HunterManagerSlot,&H,8)||!H||!s.read(H+HuntersHeld,&held,8))return 0;return held;
+}
+bool handsAt(const discovery::Sampler& s,const Vec3& at,const Gate& g,const HandsApi& api,const Log& log){
+    auto refuse=[&](const std::string& why){if(log)log("HANDS refused: "+why+"; nothing asked\n");return false;};
+    if(auto no=refusal(g,Verb::At);!no.empty())return refuse(no);
+    for(double v:at)if(!std::isfinite(v)||std::fabs(v)>200000)return refuse("the point is not a finite place");
+    if(auto no=handsPins(s);!no.empty())return refuse(no);
+    uint64_t H=0;if(!s.read(s.base+HunterManagerSlot,&H,8)||!H)return refuse("no hunter manager (*(image+0x7becbd0))");
+#ifndef MUTANT_BTAREA_HANDS_ONE
+    if(huntersHeld(s))return refuse("a hunter crowd is held already (the game's or ours): handsRelease first");
+#endif
+    if(!api.request)return refuse("no native adapter");
+    api.request(H,at,HuntersRadius,true);
+    if(log)log("HANDS asked at "+std::to_string(at[0])+" "+std::to_string(at[1])+" "+std::to_string(at[2])+": crowd "+hex(huntersHeld(s))+"\n");
+    return huntersHeld(s)!=0;
+}
+bool handsRelease(const discovery::Sampler& s,const Gate& g,const HandsApi& api,const Log& log){
+    if(auto no=refusal(g,Verb::Release);!no.empty()){if(log)log("HANDS release refused: "+no+"\n");return false;}
+    uint64_t H=0;if(!s.read(s.base+HunterManagerSlot,&H,8)||!H||!huntersHeld(s))return true;   // nothing held
+    if(auto no=handsPins(s);!no.empty()){if(log)log("HANDS release refused: "+no+"\n");return false;}
+    if(!api.dismiss)return false;
+    api.dismiss(H);
+    if(log)log(std::string("HANDS given back: ")+(huntersHeld(s)?"a crowd is still held":"none held")+"\n");
+    return !huntersHeld(s);
+}
+HandsApi nativeHands(const discovery::Sampler& s){
+#ifdef _WIN32
+    if(auto no=handsPins(s);!no.empty())throw std::runtime_error(no);
+    const uint64_t B=s.base;HandsApi a;
+    a.request=[B](uint64_t H,const Vec3& at,float radius,bool flag){alignas(16) double p[4]={at[0],at[1],at[2],0};
+        reinterpret_cast<void(*)(uint64_t,const double*,float,bool)>(B+HuntersRequest)(H,p,radius,flag);};
+    a.dismiss=[B](uint64_t H){reinterpret_cast<void(*)(uint64_t)>(B+HuntersDismiss)(H);};
+    return a;
+#else
+    (void)s;throw std::runtime_error("the hands need the game (Windows)");
+#endif
+}
 }
