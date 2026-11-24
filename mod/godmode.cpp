@@ -68,6 +68,8 @@ bool pins(const discovery::Sampler& s){
         {0x26eb6aa,{0x48,0x8b,0x87,0x70,0x53,0x00,0x00,0x48,0x85,0xc0,0x74,0x1c,0x48,0x8b,0x88,0x80,0x00,0x00,0x00,0x48,0x85,0xc9,0x74,0x10}},
         {0x27a6320,{0x48,0x8b,0x81,0xd8,0x00,0x00,0x00,0x48,0x05,0xa0,0x04,0x00,0x00,0xc3}},
         {0x28c6795,{0x44,0x8b,0x48,0x0c,0x41,0x81,0xf9,0xff,0xff,0x1f,0x00}},
+        // the catcher's eat event: cmp byte [rcx+0x262],0 (it holds the porter), then the branch eatBranch checks
+        {0x2a2cb91,{0x80,0xb9,0x62,0x02,0x00,0x00,0x00}},
         // the engine's IsGodMode: mov rax,[rip -> 0x7be6a50]; cmp dword [rax+0x24],1
         {0x34f6efe,{0x48,0x8b,0x05,0x4b,0xfb,0x6e,0x04,0x83,0x78,0x24,0x01}}};
     for(auto& p:expected){std::vector<unsigned char> got(p.bytes.size());
@@ -141,6 +143,32 @@ bool letGo(const discovery::Sampler& s,uint64_t entity,const ByteWrite& write){
 #endif
     return write&&write(first->state+8,uint8_t(first->flags|4));
 }
+Branch eatBranch(const discovery::Sampler& s){
+    unsigned char b[6]{};if(!s.read(s.base+EatBranch,b,6))return Branch::Other;
+    if(!std::memcmp(b,EatOriginal,6))return Branch::Original;
+    if(!std::memcmp(b,EatPatched,6))return Branch::Patched;
+    return Branch::Other;
+}
+std::string annihilationSource(const discovery::Sampler& s){
+    std::ostringstream o;uint64_t g=0,m=0,cur=0,req=0;uint32_t speed=0;float weight=0;uint8_t flag=0;
+    if(q(s,s.base+GameStateSlot,g)&&g&&s.read(g+8,&cur,8)&&s.read(g+0x10,&req,8))
+        o<<"game state 0x"<<std::hex<<cur<<" requests 0x"<<req<<std::dec<<" (Game Over "<<(((cur|req)&GameOverBit)?"yes":"no")<<")";
+    else o<<"game state unreadable";
+    if(q(s,s.base+CatcherManagerSlot,m)&&m&&s.read(m+0x2c0,&speed,4)&&s.read(m+0x2c4,&weight,4)&&s.read(m+0x2cc,&flag,1))
+        o<<"; catcher manager +0x2c0 0x"<<std::hex<<speed<<std::dec<<" +0x2c4 "<<weight<<" +0x2cc "<<unsigned(flag)
+         <<(speed==0x3a83126f?" (the catcher's eat path wrote these)":" (not the catcher's eat values)");
+    else o<<"; catcher manager unreadable";
+    return o.str();
+}
+void Holder::stop(const discovery::Sampler& s,const Api& api){
+#ifndef MUTANT_GODMODE_GOD_RESTORE
+    if(godBefore_&&*godBefore_<GodOn){const auto gd=god(s);if(gd&&gd->value==GodOn&&api.setGod)api.setGod(gd->at,*godBefore_);}
+#endif
+#ifndef MUTANT_GODMODE_PATCH_RESTORE
+    if(patched_&&eatBranch(s)==Branch::Patched&&api.eat)api.eat(s.base+EatBranch,EatOriginal);
+#endif
+    patched_=false;annihilating_=false;
+}
 std::string Holder::on(const discovery::Sampler& s,uint64_t entity,const Gate& g,const Api& api){
     if(auto why=refusal(g);!why.empty())return why;
     if(on_)return "already on";
@@ -149,7 +177,16 @@ std::string Holder::on(const discovery::Sampler& s,uint64_t entity,const Gate& g
     if((p->flags&Held)!=Held&&!(api.word&&api.word(p->params+FlagWord,p->flags|Held)))return "the flag word was not written";
     had_=p->flags&Held;entity_=entity;params_=p->params;on_=true;dead_=false;godBefore_.reset();
     if(const auto gd=god(s)){godBefore_=gd->value;if(gd->value<GodOn&&api.setGod&&api.setGod(gd->at,GodOn))++godWrites;}
+    patch(s,api);
     return {};
+}
+void Holder::patch(const discovery::Sampler& s,const Api& api){
+    const auto b=eatBranch(s);
+    if(b==Branch::Patched){patched_=true;return;}
+#ifndef MUTANT_GODMODE_PATCH_CHECK
+    if(b!=Branch::Original)return;   // another build or another patch: never written
+#endif
+    if(api.eat&&api.eat(s.base+EatBranch,EatPatched)){patched_=true;++eatPatches;}
 }
 std::string Holder::off(const discovery::Sampler& s,const Api& api,const std::string& why){
     if(!on_)return "already off";
@@ -164,9 +201,7 @@ std::string Holder::off(const discovery::Sampler& s,const Api& api,const std::st
 #endif
         if((p->flags&clear)&&!(api.word&&api.word(p->params+FlagWord,p->flags&~clear)))done="flags not cleared";
     }else done="flags left (porter not found)";
-#ifndef MUTANT_GODMODE_GOD_RESTORE
-    if(godBefore_&&*godBefore_<GodOn){const auto gd=god(s);if(gd&&gd->value==GodOn&&api.setGod)api.setGod(gd->at,*godBefore_);}
-#endif
+    stop(s,api);
     return done+", god mode "+(godBefore_?std::to_string(*godBefore_):std::string("unknown"))+" ("+why+")";
 }
 std::string Holder::state(const discovery::Sampler& s) const {
@@ -175,7 +210,7 @@ std::string Holder::state(const discovery::Sampler& s) const {
         if(p&&p->params==params_)o<<": flags 0x"<<std::hex<<(p->flags&Held)<<std::dec<<" of 0x"<<std::hex<<Held<<std::dec<<", blood "<<p->blood<<"/"<<p->full;
         else o<<": porter not readable";}
     if(const auto gd=god(s))o<<", god mode "<<gd->value;else o<<", god mode unreadable";
-    o<<", reasserts "<<reasserts<<", refills "<<refills<<", catches ended "<<letGos<<", releases "<<releases<<", blood-0 deaths "<<deaths;
+    o<<", eat branch "<<(eatBranch(s)==Branch::Patched?"patched":eatBranch(s)==Branch::Original?"original":"unknown")<<", reasserts "<<reasserts<<", refills "<<refills<<", catches ended "<<letGos<<", annihilations "<<annihilations<<", releases "<<releases<<", blood-0 deaths "<<deaths;
     if(!on_&&!lastOff.empty())o<<", last off: "<<lastOff;
     return o.str();
 }
@@ -188,17 +223,28 @@ void Holder::tick(const discovery::Sampler& s,uint64_t entity,const Gate& g,cons
         return;
     }
     if(!g.thread)return;
-    const auto p=g.loaded&&entity==entity_?porter(s,entity):std::nullopt;
+    // Which path asked an Annihilation: logged once each time the bit rises (the patch stays on through it).
+    {uint64_t gs=0,cur=0,req=0;
+     const bool ann=q(s,s.base+GameStateSlot,gs)&&gs&&s.read(gs+8,&cur,8)&&s.read(gs+0x10,&req,8)&&((cur|req)&AnnihilationBit);
+     if(ann&&!annihilating_){++annihilations;if(log)log("GODMODE Annihilation asked, eat branch "+std::string(eatBranch(s)==Branch::Patched?"patched":"NOT patched")+": "+annihilationSource(s));}
+     annihilating_=ann;}
+    // A world change is a load or another porter; an unreadable porter (an Annihilation or a cutscene) only skips.
+    const auto p=entity?porter(s,entity):std::nullopt;
 #ifndef MUTANT_GODMODE_WORLD
-    if(!p||p->params!=params_){
-        on_=false;lastOff="world changed";   // the old porter's memory is not touched again
-        if(godBefore_&&*godBefore_<GodOn){const auto gd=god(s);if(gd&&gd->value==GodOn&&api.setGod)api.setGod(gd->at,*godBefore_);}
-        if(log)log("GODMODE off: world changed");
+#ifndef MUTANT_GODMODE_STAY
+    const bool gone=g.loading||(entity&&entity!=entity_)||(p&&p->params!=params_);
+#else
+    const bool gone=!g.loaded||(entity&&entity!=entity_)||(p&&p->params!=params_);
+#endif
+    if(gone){
+        on_=false;lastOff=g.loading?"world changed (load)":"world changed (another porter)";   // the old porter is not written again
+        stop(s,api);
+        if(log)log("GODMODE off: "+lastOff);
         return;
     }
-#else
-    if(!p)return;
 #endif
+    if(!p||entity!=entity_)return;
+    if(eatBranch(s)==Branch::Original)patch(s,api);   // put back by someone else: patched again
 #ifndef MUTANT_GODMODE_HOLD
     if((p->flags&Held)!=Held&&api.word&&api.word(p->params+FlagWord,p->flags|Held)){
         if(!reasserts++&&log)log("GODMODE the game cleared a flag (0x"+[&]{std::ostringstream o;o<<std::hex<<(~p->flags&Held);return o.str();}()+"): set again (counted from now)");}
@@ -220,7 +266,7 @@ std::string Holder::json(const discovery::Sampler& s) const {
     if(p&&p->params==params_)o<<",\"flags\":"<<(p->flags&Held)<<",\"blood\":"<<p->blood<<",\"full\":"<<p->full;
     else o<<",\"flags\":null,\"blood\":null,\"full\":null";
     const auto gd=god(s);o<<",\"god\":";if(gd)o<<gd->value;else o<<"null";
-    o<<",\"reasserts\":"<<reasserts<<",\"refills\":"<<refills<<",\"releases\":"<<releases<<",\"catches_ended\":"<<letGos<<",\"god_writes\":"<<godWrites
+    o<<",\"reasserts\":"<<reasserts<<",\"refills\":"<<refills<<",\"releases\":"<<releases<<",\"catches_ended\":"<<letGos<<",\"eat_patched\":"<<(patched_?"true":"false")<<",\"annihilations\":"<<annihilations<<",\"god_writes\":"<<godWrites
      <<",\"deaths\":"<<deaths<<",\"last_off\":\""<<lastOff<<"\"}";
     return o.str();
 }
@@ -248,6 +294,14 @@ Api nativeApi(discovery::Sampler& s){
         set(life,value,0,0);return true;};
     a.release=[sp](uint64_t entity){return release(*sp,entity,[](uint64_t at,float v){return poke(at,v);});};
     a.letGo=[sp](uint64_t entity){return letGo(*sp,entity,[](uint64_t at,uint8_t v){return poke(at,v);});};
+    // The six branch bytes in one aligned 8-byte exchange (EatBranch is 8-aligned), so no thread can see half of them.
+    a.eat=[sp](uint64_t at,const unsigned char* bytes){
+        if(at&7)return false;
+        DWORD old=0;if(!VirtualProtect(reinterpret_cast<void*>(at),8,PAGE_EXECUTE_READWRITE,&old))return false;
+        auto* word=reinterpret_cast<volatile LONG64*>(at);LONG64 was=*word,now=was;std::memcpy(&now,bytes,6);
+        InterlockedExchange64(word,now);
+        DWORD back=0;VirtualProtect(reinterpret_cast<void*>(at),8,old,&back);
+        FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(at),8);(void)sp;return true;};
     return a;
 }
 #endif
