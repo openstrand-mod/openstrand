@@ -3,6 +3,7 @@
 #include "double.h"
 #include "join.h"
 #include "spawners.h"
+#include "spawnreg.h"
 #include <cmath>
 #include <cstdio>
 #include <map>
@@ -172,17 +173,23 @@ void panelChecks(){
         p.run("enemies.mulereinforcehere",{2,40},70);c=take();CHECK(c&&c->count==2&&c->hasAt&&std::fabs(c->at[0]-1240.4)<1e-6);
         p.run("enemies.mulerelease",{},80);c=take();CHECK(c&&c->verb==spawners::Verb::MuleRelease&&c->mode==0);
         p.run("enemies.muleexpire",{},90);c=take();CHECK(c&&c->mode==1);
+        {   // The spawn registry's front door: kind by number, N of it 20 m ahead, the behaviour; its census and despawn.
+            p.run("enemies.spawn",{int64_t(spawnkinds::indexOf("titan")),6,0},91);auto line=m.inbox.take("puppet.cargo");
+            auto r=line?spawnreg::parse(line->substr(0,line->size()-1),"run42"):std::nullopt;
+            CHECK(r&&r->verb==spawnreg::Verb::Spawn&&r->placement.kind=="titan"&&r->placement.count==6&&r->placement.behaviour==spawnkinds::Behaviour::Hold);
+            p.run("enemies.spawned",{},92);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("spawned run42\n"));
+            p.run("enemies.despawnall",{},93);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("despawn all run42\n"));}
         m.here.hereKnown=false;CHECK(p.run("bosses.catchermove",{60,8},100).rfind("refused",0)==0&&!m.inbox.size());}
     {   // Refusals: an action that is not there yet, and a command whose handler does not run here, post nothing.
         Mod m;m.off["puppet.cargo"]="puppet_probe is off";Panel p(cats,m.hooks(),m.screen(),m.log());p.open(0);
-        auto line=p.run("enemies.spawnmule",{},10);CHECK(line.find("not yet")!=std::string::npos&&!m.inbox.size());
+        auto line=p.run("enemies.alarm",{},10);CHECK(line.find("not yet")!=std::string::npos&&!m.inbox.size());
         line=p.run("bosses.start",{},20);CHECK(line.find("not yet")!=std::string::npos&&!m.inbox.size());
         line=p.run("world.rain",{30},30);CHECK(line.find("off here (puppet_probe is off)")!=std::string::npos&&!m.inbox.size());
         line=p.run("players.peer",{},40);CHECK(line=="-> puppet.double peer"&&m.inbox.size()==1);
         line=p.run("no.such",{},50);CHECK(line.find("no such action")!=std::string::npos);
         CHECK(p.refused()==4&&p.runs()==1);
         p.run("world.rain",{},60);p.tick(true,60);CHECK(has(m.drawn,u"(off here)")&&has(m.drawn,u"Off here: puppet_probe is off"));
-        p.run("enemies.spawnmule",{},70);p.tick(true,70);CHECK(has(m.drawn,u"(not yet)")&&has(m.drawn,u"Not yet: pe_mule resource exists"));
+        p.run("enemies.alarm",{},70);p.tick(true,70);CHECK(has(m.drawn,u"(not yet)")&&has(m.drawn,u"Not yet: only every calm camp at once"));
         // Enter on a not-yet action with numbers does not open them.
         p.run("vehicles.charge",{},80);p.key(Nav::Enter,90);CHECK(p.level()==1&&m.inbox.size()==1);}
     {   // Toggles switch the mod's own switch; Press closes the menu and hands the key to the mod.

@@ -12042,6 +12042,20 @@ replay, the way [Arena scenes](#arena-scenes-the-scene-tree-and-loading-one-wher
 the whale's arena file. **In development, 2026-11-24.** Static (build 13300582) and fake memory only; nothing here has
 run in a game. The files that hold each unit are **not known yet**: they need one live read per replay (below).
 
+**The area files from a live census (2026-11-24, every loaded streaming entry with its units):**
+
+| Area file (Location) | ObjectUUID | Units it holds (body Location under `ds/entities/npc/`, pool) |
+|---|---|---|
+| `levels/worlds/_l510_warrior02/leveldata/area` (WW2) | `3d78fd07d1e04e71a0d76d4fc3c00c9c` | MuleCP 16; MULE units `mule/warriors_ww2_game_actor` 8 and 128; `warriors_afg_game_actor` 8; Cliff; shell launchers 128 |
+| `levels/worlds/_l520_warrior03/leveldata/area` (Vietnam) | `1d03be01da5e43d4b5891be422cd5bb1` | `warriors_vw_game_actor` 8 and 128; `warriors_afg_game_actor` 8; Cliff; shell launchers |
+| `levels/worlds/_l200_area02/leveldata/area` | `f60f408a480e41f68b7a3746dd51f946` | `friendly_mule_game_actor` 48; mule 32 and 64; demens 90; ghost catcher; gazer; jellyfish; guns |
+| `levels/worlds/_l100_area01/leveldata/area` | `44feda3783da410696c2704aecbdaf01` | |
+
+The census did not read MuleType for these units, so humanload chooses a MULE-class unit by its body's Location
+(`KindInfo::body`), MuleType 4 first and then the smallest pool when several share a body, and logs the MuleType once
+loaded. area02's file is the open world's own for that region: `mule_friendly` takes its unit as it is when it is
+already in the world (resident), and streams the file only when it is not.
+
 ### What is established, and from where
 
 | Fact | Evidence |
@@ -12210,6 +12224,18 @@ for soldiers: `humanload soldier pool 8 ...`, `humanloaded`, `warriorat 4 X Y Z`
 Engineering reference for `mod/bossapi.h`: titans and whales placed anywhere, any number, for the Strandbox, the jobs
 and the lab. **In development, 2026-11-24.** Static (build 13300582) and fake tests only; nothing of this section has
 run in a game.
+
+The octopus and the quad take the same steps (2026-11-24): their arena files were read live by a census, each holding
+one `DSCatcherTerritoryLocator` template as the titan's `scn_00610_titan_resource` does, so `arenaload octopus|quad
+template` takes it. Octopus: territory type 0, radius 260, `levels/worlds/_l100_area01/leveldata/gl_ld/gl_ld_mission/00130/enemy/scenes/scn_00130_bt107_boss_octopus_objects`,
+ObjectCollection `cffa46a9fd28403db59eae8e40b5d429`, scene `927567060ccc4a688b87b605a56ff575`, the territory the
+collection's object 4, body `ds/entities/npc/catchers/pe_cto_octpus`. Quad: type 1, radius 140,
+`levels/worlds/_l200_area02/leveldata/gl_ld/gl_ld_mission/00430/enemy/scenes/scn_00430_bt213_boss_quad_objects`,
+ObjectCollection `322418907717418581efaf3cb38190ca`, the collection's object 1, unit pool 4, body
+`ds/entities/npc/catchers/pe_ctq_quad`. `bossplace octopus|quad` roams only (hold and toward are the titan path's).
+The ghost catcher's unit comes from the area files (`_l100_area01`, `_l200_area02`, `leveldata/area`); no arena file
+of it is known. The spawn registry ([spawn-registry.md](../docs/reference/features/spawn-registry.md)) is the front
+door over this API and the other spawners.
 
 ### How many catcher bosses at once
 

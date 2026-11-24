@@ -120,6 +120,14 @@ static void tokensAndPolicy(){
     Server arenas;auto at=arenas.token("ann");arenas.policy("job_actions=enemies");CHECK(arenas.call("POST","job-publish",object({{"job",titan}}),at).status==403);
     arenas.policy("job_actions=boss");CHECK(!arenas.publish(titan,at).get("id").string().empty());
     CHECK(world::jobdoc::parse(trapped("whale")).digest!=world::jobdoc::parse(titan).digest&&world::jobdoc::parse(titan).tier=="boss");
+    // A spawn action (format 2, ../mod/spawnkinds.h): any registry kind; a boss kind is the boss tier, the others enemies.
+    auto spawned=[&](const char* kind){auto d=document();d.set("format",2);
+        d.set("triggers",json::parse(std::string(R"([{"id":"t1","when":{"after":10},"do":[{"spawn":{"kind":")")+kind+R"(","count":6,"at":[10,0,5]}}]}])"));return d;};
+    {Server sp;auto st=sp.token("ann");sp.policy("job_actions=enemies");CHECK(sp.call("POST","job-publish",object({{"job",spawned("titan")}}),st).status==403);
+     auto soldiers=sp.publish(spawned("soldier"),st);CHECK(!soldiers.get("id").string().empty());
+     const auto doc=world::jobdoc::parse(spawned("soldier"));CHECK(doc.tier=="enemies"&&doc.traps.items().size()==1&&doc.traps.items()[0].string()=="spawn"&&doc.canonical.rfind("{\"format\":2,",0)==0);
+     sp.policy("job_actions=boss");sp.now+=60000;CHECK(!sp.publish(spawned("titan"),st).get("id").string().empty());
+     auto old=spawned("soldier");old.set("format",1);sp.now+=60000;CHECK(sp.call("POST","job-publish",object({{"job",old}}),st).status==400);}   // a spawn needs format 2
     // Every policy setting survives the world's existing save path and rejects invalid values.
     World restored;restored.restore(tiers.w.snapshot());CHECK(restored.policy().jobFallback=="on"&&restored.policy().jobActions=="message");
     auto policy=s.w.policy();for(const char* bad:{"jobs=bad","job_actions=voidout","job_saves=yes","job_board=no","job_fallback=yes"}){bool refused=false;try{setPolicy(policy,bad);}catch(...){refused=true;}CHECK(refused);}

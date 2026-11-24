@@ -1,0 +1,199 @@
+#include "spawnreg.h"
+#include <algorithm>
+#include <cmath>
+#include <iomanip>
+#include <sstream>
+namespace mod::spawnreg {
+namespace {
+std::string where(const Vec3& v){std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<v[0]<<" "<<v[1]<<" "<<v[2];return o.str();}
+bool finite(const Vec3& v){return std::all_of(v.begin(),v.end(),[](double x){return std::isfinite(x)&&std::fabs(x)<200000;});}
+bool live(State s){return s==State::Queued||s==State::Placing||s==State::Alive||s==State::Releasing;}
+std::optional<double> real(const std::string& t){try{size_t used=0;const double v=std::stod(t,&used);if(used!=t.size()||!std::isfinite(v))return std::nullopt;return v;}catch(const std::exception&){return std::nullopt;}}
+std::optional<uint32_t> whole(const std::string& t,uint32_t lo,uint32_t hi){
+    if(t.empty()||t.size()>9||t.find_first_not_of("0123456789")!=std::string::npos)return std::nullopt;
+    const unsigned long v=std::stoul(t);if(v<lo||v>hi)return std::nullopt;return uint32_t(v);}
+}
+const char* name(State s){static const char* const n[]={"queued","placing","alive","releasing","gone","refused"};return n[size_t(s)];}
+std::vector<Vec3> points(const Vec3& at,uint32_t count,double spread){
+    std::vector<Vec3> out;
+    for(uint32_t i=0;i<count;++i){Vec3 v=at;
+        if(count>1){const double a=6.283185307179586*double(i)/double(count);v[0]+=spread*std::cos(a);v[1]+=spread*std::sin(a);}
+        out.push_back(v);}
+    return out;
+}
+std::string status(const std::string& kind){
+    const auto* k=spawnkinds::find(kind);
+    if(!k)return "no such kind \""+kind+"\"";
+    if(!spawnkinds::ready(*k))return k->refused;
+    return {};
+}
+std::string ownerOfTag(uint32_t tag){return "tag:"+std::to_string(tag);}
+uint32_t Registry::wanted(const std::string& kind)const{
+    uint32_t n=0;
+    for(const auto& [key,g]:groups_){if(g.p.kind!=kind||!live(g.state))continue;
+        n+=g.state==State::Queued||g.state==State::Placing?g.p.count:g.alive;}
+    return n;
+}
+bool Registry::busy()const{
+    for(const auto& [key,g]:groups_)if(live(g.state))return true;
+    return !loads_.empty();
+}
+std::vector<uint32_t> Registry::keysOf(const std::string& owner)const{
+    std::vector<uint32_t> v;for(const auto& [key,g]:groups_)if(g.p.owner==owner&&live(g.state))v.push_back(key);return v;}
+uint32_t Registry::place(const Placement& in,std::string& why){
+    const auto* k=spawnkinds::find(in.kind);
+    if(!k){why="no such kind \""+in.kind+"\"";return 0;}
+    if(!spawnkinds::ready(*k)){why=in.kind+" is refused in this build: "+k->refused;return 0;}
+    if(!has(k->family)){why=std::string("no ")+spawnkinds::familyName(k->family)+" spawner in this build";return 0;}
+    if(in.count<1||in.count>spawnkinds::CountMax){why="count 1.."+std::to_string(spawnkinds::CountMax);return 0;}
+#ifndef MUTANT_SPAWNREG_BEHAVIOUR
+    if(!spawnkinds::allows(*k,in.behaviour)){why=in.kind+" cannot "+spawnkinds::behaviourName(in.behaviour)+": "+k->what;return 0;}
+#endif
+    Placement p=in;if(p.spread<0)p.spread=k->spread;
+    if(!finite(p.at)||!std::isfinite(p.spread)||p.spread>spawnkinds::SpreadMax||!std::isfinite(p.yaw)){why="the point, spread or yaw is out of range";return 0;}
+    if(in.kind=="btarea"&&p.spread<10){why="a BT area's radius (spread) is 10 to 500 m";return 0;}
+#ifndef MUTANT_SPAWNREG_LIMIT
+    if(wanted(in.kind)+in.count>k->limit){why=std::to_string(wanted(in.kind))+" "+in.kind+" alive or queued: at most "+std::to_string(k->limit)+" at once (the spawner's ceiling)";return 0;}
+#endif
+    uint32_t key=next_++;if(!next_)next_=1;
+    while(groups_.count(key)){key=next_++;if(!next_)next_=1;}
+    Group g;g.key=key;g.p=p;groups_[key]=g;
+    return key;
+}
+bool Registry::release(uint32_t key,std::string& why){
+    auto it=groups_.find(key);
+    if(it==groups_.end()){why="no group "+std::to_string(key);return false;}
+    auto& g=it->second;
+    if(g.state==State::Queued){g.state=State::Gone;g.why="released before it was placed";return true;}
+    if(g.state==State::Placing||g.state==State::Alive){g.state=State::Releasing;g.retry=0;return true;}
+    if(g.state==State::Releasing)return true;
+    why="group "+std::to_string(key)+" is "+name(g.state)+" already";return false;
+}
+size_t Registry::releaseOwner(const std::string& owner){
+    size_t n=0;std::string why;
+    for(auto& [key,g]:groups_)if(g.p.owner==owner&&live(g.state)&&release(key,why))++n;
+    return n;
+}
+size_t Registry::releaseAll(){size_t n=0;std::string why;for(auto& [key,g]:groups_)if(live(g.state)&&release(key,why))++n;return n;}
+void Registry::forget(const std::string& why){
+    for(auto& [key,g]:groups_)if(live(g.state)){g.state=g.state==State::Queued?State::Refused:State::Gone;g.why=why;g.members.clear();g.alive=0;}
+    for(auto& [kind,l]:loads_)l.stale=true;
+}
+bool Registry::stepKind(const std::string& kind,const Backend& b,uint64_t now){
+    std::string why;
+    auto refuseQueued=[&](const std::string& w){for(auto& [key,g]:groups_)if(g.p.kind==kind&&(g.state==State::Queued||g.state==State::Placing)){g.state=State::Refused;g.why=w;}};
+    const uint32_t want=wanted(kind);
+    uint32_t waiting=0,living=0;
+    for(const auto& [key,g]:groups_)if(g.p.kind==kind){if(g.state==State::Queued||g.state==State::Placing)waiting+=g.p.count;else if(g.state==State::Alive||g.state==State::Releasing)living+=g.alive;}
+    if(b.pooled){
+        auto it=loads_.find(kind);
+        Load* L=it==loads_.end()?nullptr:&it->second;
+        if(L&&now<L->retry)return false;
+        auto unload=[&]{const auto r=b.unload?b.unload(kind,why):Result::Ok;
+            if(r==Result::Ok)loads_.erase(kind);else L->retry=now+RetryMs;
+            return true;};
+#ifndef MUTANT_SPAWNREG_STALE
+        if(L&&L->stale)return unload();   // the old world's: given back before anything else of the kind
+#endif
+        if(!want){if(L)return unload();return false;}
+        if(!L){
+            if(!waiting)return false;
+            const auto r=b.load(kind,want,why);
+            if(r==Result::Refused){refuseQueued("the "+kind+" unit was not loaded: "+why);return true;}
+            Load l;l.state=Load::Loading;l.pool=want;l.since=now;loads_[kind]=l;return true;}
+        if(L->state==Load::Loading){
+            const auto r=b.loaded(kind,why);
+            if(r==Result::Ok){L->state=Load::Ready;return true;}
+            if(r==Result::Refused||now-L->since>LoadMs){refuseQueued("the "+kind+" unit did not load: "+why);L->stale=true;return true;}
+            L->retry=now+RetryMs;return true;}
+        if(!waiting)return false;
+        if(want>L->pool){
+#ifndef MUTANT_SPAWNREG_RELOAD_BUSY
+            if(living)return false;   // the pool is raised once none of the kind is alive (a unit reads it once when made)
+#endif
+            return unload();}
+    }
+    for(auto& [key,g]:groups_){
+        if(g.p.kind!=kind||(g.state!=State::Queued&&g.state!=State::Placing))continue;
+        if(now<g.retry)return false;
+        if(g.state==State::Queued){g.state=State::Placing;g.since=now;}
+        std::vector<uint64_t> members;const auto r=b.place(g,members,why);
+        if(r==Result::Ok){
+            if(members.empty()){g.state=State::Refused;g.why="none made: "+why;return true;}
+            g.members=members;g.alive=uint32_t(members.size());g.state=State::Alive;
+            g.why=members.size()<g.p.count?std::to_string(members.size())+" of "+std::to_string(g.p.count)+" made"+(why.empty()?std::string():": "+why):std::string();
+            return true;}
+        if(r==Result::Refused||now-g.since>PlaceMs){g.state=State::Refused;g.why=why.empty()?"not placed in time":why;return true;}
+        g.why=why;g.retry=now+RetryMs;return true;}
+    return false;
+}
+void Registry::step(const Look& look,uint64_t now){
+    if(!look.loaded||!look.porter||!look.manager){settled_=0;return;}
+    if(seen_&&(look.porter!=porter_||look.manager!=manager_)){
+#ifndef MUTANT_SPAWNREG_WORLD
+        forget("another world (a load, a Game Over): its handles name other actors there");
+#endif
+        settled_=0;}
+    porter_=look.porter;manager_=look.manager;seen_=true;
+    if(!settled_)settled_=now;
+    if(now-settled_<SettleMs)return;
+    // Releases first (one call a tick), then what became of the groups, then one load or place step.
+    for(auto& [key,g]:groups_){
+        if(g.state!=State::Releasing||now<g.retry)continue;
+        const auto* k=spawnkinds::find(g.p.kind);const Backend& b=backends_[size_t(k->family)];
+        std::string why;const auto r=b.release?b.release(g,why):Result::Ok;
+        if(r==Result::Ok){g.state=State::Gone;g.why="released";g.alive=0;}
+        else{g.retry=now+RetryMs;g.why="release waits: "+why;}
+        return;}
+    for(auto& [key,g]:groups_){
+        if(g.state!=State::Alive)continue;
+        const auto* k=spawnkinds::find(g.p.kind);const Backend& b=backends_[size_t(k->family)];
+        if(!b.alive)continue;
+        g.alive=std::min<uint32_t>(b.alive(g),uint32_t(g.members.size()));
+        if(!g.alive){g.state=State::Gone;g.why="all gone (beaten, or their fight ended)";}}
+    std::vector<std::string> kinds;
+    for(const auto& [key,g]:groups_)if(live(g.state)&&std::find(kinds.begin(),kinds.end(),g.p.kind)==kinds.end())kinds.push_back(g.p.kind);
+    for(const auto& [kind,l]:loads_)if(std::find(kinds.begin(),kinds.end(),kind)==kinds.end())kinds.push_back(kind);
+    for(const auto& kind:kinds){const auto* k=spawnkinds::find(kind);if(!k)continue;
+        if(stepKind(kind,backends_[size_t(k->family)],now))return;}
+}
+std::string Registry::census()const{
+    std::ostringstream o;
+    for(const auto& [kind,l]:loads_){static const char* const s[]={"none","loading","ready"};
+        o<<"SPAWNREG "<<kind<<": load "<<s[l.state]<<(l.stale?" (the old world's)":"")<<" pool "<<l.pool<<", "<<wanted(kind)<<" wanted\n";}
+    size_t shown=0;
+    for(const auto& [key,g]:groups_){
+        if(!live(g.state)&&++shown>32)continue;   // the 32 last ended groups at most
+        o<<"SPAWNREG "<<key<<" "<<g.p.kind<<" x"<<g.p.count<<" "<<name(g.state);
+        if(g.state==State::Alive||g.state==State::Releasing)o<<" "<<g.alive<<"/"<<g.members.size()<<" alive";
+        o<<" at "<<where(g.p.at)<<" ("<<spawnkinds::behaviourName(g.p.behaviour)<<", spread "<<g.p.spread<<") owner "<<g.p.owner<<(g.why.empty()?std::string():": "+g.why)<<"\n";}
+    if(groups_.empty()&&loads_.empty())o<<"SPAWNREG nothing placed\n";
+    return o.str();
+}
+std::optional<Command> parse(const std::string& line,const std::string& stamp){
+    std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
+    if(w.empty()||stamp.empty()||w.back()!=stamp)return std::nullopt;
+    w.pop_back();Command c;
+    if(w.size()==1&&w[0]=="spawned"){c.verb=Verb::Census;return c;}
+    if(!w.empty()&&w[0]=="despawn"){c.verb=Verb::Despawn;
+        if(w.size()==2&&w[1]=="all"){c.all=true;return c;}
+        if(w.size()==2){if(auto k=whole(w[1],1,0xffffffffu)){c.key=*k;return c;}return std::nullopt;}
+        if(w.size()==3&&w[1]=="tag"){if(auto t=whole(w[2],1,TagMax)){c.tag=*t;return c;}}
+        return std::nullopt;}
+    if(w.size()<6||w[0]!="spawn")return std::nullopt;
+    c.verb=Verb::Spawn;auto& p=c.placement;
+    if(!spawnkinds::find(w[1]))return std::nullopt;
+    p.kind=w[1];
+    auto n=whole(w[2],1,spawnkinds::CountMax);if(!n)return std::nullopt;p.count=*n;
+    for(int i=0;i<3;++i){auto v=real(w[size_t(3+i)]);if(!v)return std::nullopt;p.at[size_t(i)]=*v;}
+    for(size_t i=6;i<w.size();++i){
+        Behaviour b;
+        if(spawnkinds::behaviourNamed(w[i],b))p.behaviour=b;
+        else if(w[i]=="spread"&&i+1<w.size()){auto v=real(w[++i]);if(!v||*v<0||*v>spawnkinds::SpreadMax)return std::nullopt;p.spread=*v;}
+        else if(w[i]=="yaw"&&i+1<w.size()){auto v=real(w[++i]);if(!v||std::fabs(*v)>360)return std::nullopt;p.yaw=float(*v);}
+        else if(w[i]=="tag"&&i+1<w.size()){auto t=whole(w[++i],1,TagMax);if(!t)return std::nullopt;c.tag=*t;p.owner=ownerOfTag(*t);}
+        else return std::nullopt;}
+    if(!finite(p.at))return std::nullopt;
+    return c;
+}
+}

@@ -41,6 +41,15 @@ std::string bossUnavailable(unsigned k){
 #endif
     return {};
 }
+size_t spawnKinds(){return spawnkinds::count();}
+const char* spawnName(size_t i){const auto* k=spawnkinds::at(i);return k?k->name:"?";}
+std::string spawnUnavailable(size_t i){
+    const auto* k=spawnkinds::at(i);if(!k)return "no such kind";
+#ifndef MUTANT_STRANDBOX_SPAWN_ANY
+    if(!spawnkinds::ready(*k))return k->refused;
+#endif
+    return {};
+}
 jobs::Rule ruleOf(unsigned r){return Rules[std::min(r,RuleRows-1)];}
 const std::vector<Unchecked>& unchecked(){
     static const std::vector<Unchecked> u={{"vehicle kind","the riding vehicle's kind is not read"},{"cargo damage","a case's damage is not verified"},
@@ -117,8 +126,11 @@ void Editor::buildRows(){
      auto q=p;q.push_back(num("at checkpoint",1,jobs::CheckpointsMax,1));traps.push_back(mkrow("Boss trap at a checkpoint","boss",q));}
     {auto p=when();p.insert(p.begin(),num("MULEs",1,jobs::MuleTrapMax,2));traps.push_back(mkrow("MULE trap here","mule",p));
      auto q=p;q.push_back(num("at checkpoint",1,jobs::CheckpointsMax,1));traps.push_back(mkrow("MULE trap at a checkpoint","mule",q));}
-    traps.push_back(later("BT trap (a BT area)","needs the open-world spawner: no BT area can be made in this build"));
-    traps.push_back(later("Higgs or Cliff boss trap","needs the open-world spawner: only catchers, the titan and the whale start outside their story fights"));
+    // Spawn KIND: every kind of the spawn registry (refused ones greyed with their reason); spread 0 is the kind's own.
+    {auto p=when();p.insert(p.begin(),{num("kind",0,int64_t(spawnKinds())-1,0),num("count",1,spawnkinds::CountMax,1),num("behaviour",0,2,1),
+        num("spread (0: the kind's)",0,int64_t(spawnkinds::SpreadMax),0,5)});
+     traps.push_back(mkrow("Spawn here (any boss or enemy)","spawn",p));
+     auto q=p;q.push_back(num("at checkpoint",1,jobs::CheckpointsMax,1));traps.push_back(mkrow("Spawn at a checkpoint","spawn",q));}
     traps.push_back(mkrow("Delete trigger N (0: the last)","trigdel",{num("trigger",0,jobs::TriggersMax,0)}));
     auto& trig=rows_[size_t(Page::Triggers)];
     trig.push_back(textRow("Message","message",jobs::MessageMax,when()));
@@ -166,6 +178,10 @@ void Editor::changed(){
         draft_.stages={s};
         if(draft_.line&&!draft_.line->decoded.empty())draft_.finish=jobs::Zone{draft_.line->decoded.back(),finishRadius_};
         else draft_.finish.reset();}
+    // A spawn trap needs format 2 (jobs.h SpawnFormat); a draft without one keeps its format (older builds read it).
+#ifndef MUTANT_STRANDBOX_SPAWN_FORMAT
+    for(auto& t:draft_.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Spawn&&draft_.format<jobs::SpawnFormat)draft_.format=jobs::SpawnFormat;
+#endif
     errors_=problems(draft_);
     // A draft never published keeps no id: the local id follows the rules (localId), as the parser gives it.
     ++edits_;
@@ -385,6 +401,25 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
         else return result(refuse("there is no checkpoint "+std::to_string(at)));
         a.where=jobs::Where::Self;
         jobs::Trigger t;t.actions.push_back(a);return result(trigger(t,w,2,h));}
+    if(v=="spawn"){
+        // spawn KIND COUNT BEHAVIOUR SPREAD WHEN WHICH SECONDS [AT]: KIND the registry's index, BEHAVIOUR 0 hold, 1 roam,
+        // 2 toward, SPREAD 0 the kind's own; AT 0 here, N checkpoint N.
+        auto k=n(1),c=n(2),b=n(3),r=n(4);
+        if(!k||*k<0||*k>=int64_t(spawnKinds()))return result(refuse("which kind (0 to "+std::to_string(spawnKinds()-1)+")"));
+        const auto* info=spawnkinds::at(size_t(*k));
+        if(auto no=spawnUnavailable(size_t(*k));!no.empty())return result(refuse(std::string(info->name)+": not available: "+no));
+        if(!c||*c<1||*c>int64_t(spawnkinds::CountMax))return result(refuse("a spawn has 1 to "+std::to_string(spawnkinds::CountMax)));
+        if(!b||*b<0||*b>2||!spawnkinds::allows(*info,spawnkinds::Behaviour(*b)))return result(refuse(std::string(info->name)+" cannot "+(b&&*b>=0&&*b<=2?spawnkinds::behaviourName(spawnkinds::Behaviour(*b)):"do that")));
+        if(!r||*r<0||*r>int64_t(spawnkinds::SpreadMax))return result(refuse("the spread is 0 to 500 m"));
+        jobs::Action a;a.kind=jobs::ActionKind::Spawn;a.spawn=info->name;a.count=unsigned(*c);a.behaviour=spawnkinds::Behaviour(*b);
+        a.spread=*r?unsigned(*r):unsigned(info->spread);
+        if(a.spawn=="btarea"&&a.spread<10)return result(refuse("a BT area's radius (spread) is 10 to 500 m"));
+        const int64_t at=n(8).value_or(0);
+        if(at==0){if(!h.known)return result(refuse("your place is not known"));a.at=h.at;}
+        else if(at>0&&size_t(at)<=draft_.checkpoints.size())a.at=draft_.checkpoints[size_t(at-1)].at;
+        else return result(refuse("there is no checkpoint "+std::to_string(at)));
+        a.where=jobs::Where::Self;
+        jobs::Trigger t;t.actions.push_back(a);return result(trigger(t,w,5,h));}
     if(v=="message"){
         if(w.size()<5)return result(refuse("message WHEN WHICH SECONDS TEXT"));
         const std::string t=rest(w,4);if(!printable(t,jobs::MessageMax,false))return result(refuse("a message is 1 to 120 printable characters"));
@@ -466,7 +501,7 @@ std::string Editor::rowLine(size_t page,size_t r) const {
         for(auto& p:x.params)l+=" "+std::to_string(p.value);return l;}
     // A trap "here" puts AT 0 last; "at a checkpoint" has it as its last picker.
     for(auto& p:x.params)l+=" "+std::to_string(std::clamp(p.value,p.min,p.max));
-    if((x.verb=="boss"||x.verb=="mule")&&x.params.size()==4)l+=" 0";
+    if(((x.verb=="boss"||x.verb=="mule")&&x.params.size()==4)||(x.verb=="spawn"&&x.params.size()==7))l+=" 0";
     return l;
 }
 void Editor::post(size_t page,size_t r){
@@ -556,6 +591,9 @@ std::string Editor::body(const Here& h) const {
                 if(p.max==p.min&&p.max==0)continue;
                 b+=k==param_&&level_==2?"      > ":"        ";b+=p.name+": < "+std::to_string(p.value)+" >";
                 if(p.name=="boss"){b+=std::string(" ")+bossName(unsigned(p.value));if(!bossUnavailable(unsigned(p.value)).empty())b+=" (not available)";}
+                else if(p.name=="kind"){b+=std::string(" ")+spawnName(size_t(p.value));const auto no=spawnUnavailable(size_t(p.value));
+                    if(!no.empty())b+=" (not available: "+no+")";else if(const auto* k=spawnkinds::at(size_t(p.value)))b+=std::string(": ")+k->what;}
+                else if(p.name=="behaviour")b+=std::string(" ")+spawnkinds::behaviourName(spawnkinds::Behaviour(std::clamp<int64_t>(p.value,0,2)));
                 else if(p.name=="when")b+=std::string(" ")+onName(unsigned(p.value));
                 else if(p.name=="on")b+=std::string(" ")+RuleOn[std::clamp<int64_t>(p.value,0,3)];
                 else if(p.name=="modes")b+=p.value==0?" convoy":p.value==1?" race":p.value==2?" both":p.value==3?" race, hostile":" all three";
@@ -597,7 +635,7 @@ std::vector<Mark> Editor::marks(const Here& h) const {
     if(draft_.finish)v.push_back({draft_.finish->at,"Finish"});
     for(auto& c:draft_.checkpoints)v.push_back({c.at,c.name.empty()?c.id:c.name});
     for(auto& a:draft_.areas)if(a.circle)v.push_back({a.at,"Area "+a.id});
-    for(auto& t:draft_.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::BossTrap||a.kind==jobs::ActionKind::MuleTrap)v.push_back({a.at,"Trap "+t.id});
+    for(auto& t:draft_.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::BossTrap||a.kind==jobs::ActionKind::MuleTrap||a.kind==jobs::ActionKind::Spawn)v.push_back({a.at,"Trap "+t.id});
     if(recording_&&!raw_.empty())v.push_back({raw_.back(),"Recording"});
     if(h.known)std::stable_sort(v.begin(),v.end(),[&](const Mark& a,const Mark& b){return route::ground(a.at,h.at)<route::ground(b.at,h.at);});
     if(v.size()>MarksMax)v.resize(MarksMax);
