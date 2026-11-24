@@ -999,6 +999,31 @@ struct Runtime final:ds::Transport {
     // family's backend is the spawners' own guarded code: bossapi's Director (titan, whale, octopus, quad), humanload's
     // loads with warriorat / higgsat / humanat, muleat (one State per group), btareas (one Holder per group).
     mod::spawnreg::Registry spawnReg;bool spawnRegReady=false;
+    // `handswatch on|off` (lab): the game's own hands sequence, whatever the mod spawned (tickHandsWatch).
+    bool handsWatchOn=false;unsigned handsWatchLog=0;uint64_t handsWatchNext=0;std::string handsWatchState;
+    mod::spawnreg::ByteWatch handsWatchH,handsWatchCrowd;static constexpr unsigned HandsWatchMax=400;
+    void tickHandsWatch(uint64_t now){
+#ifndef MOD_FAKE_NETWORK
+        if(!handsWatchOn||!sampler||now<handsWatchNext||handsWatchLog>=HandsWatchMax)return;
+        handsWatchNext=now+500;namespace bt=mod::btareas;
+        uint64_t H=0,G=0;sampler->read(sampler->base+bt::HunterManagerSlot,&H,8);sampler->read(sampler->base+bt::GazerManagerSlot,&G,8);
+        auto line=[&](const std::string& t){++handsWatchLog;note(("HANDSWATCH "+t+"\n").c_str());};
+        // The state: the BT area's rain and areas, the gazers, the porter's catch, the crowd held and attached.
+        uint8_t timefall=0;int32_t active=0,live=0;uint64_t held=0,attached=0;
+        if(G){sampler->read(G+bt::GazerTimefall,&timefall,1);sampler->read(G+bt::GazerActiveAreas,&active,4);sampler->read(G+bt::GazerLiveIds,&live,4);}
+        if(H){sampler->read(H+bt::HuntersHeld,&held,8);sampler->read(H+0x140,&attached,8);}
+        std::ostringstream st;st<<"timefall "<<unsigned(timefall)<<", active BT areas "<<active<<", live gazers "<<live<<", porter "
+            <<(vitalsSeen.known?(vitalsSeen.caught?"caught":vitalsSeen.dead?"dead":"free"):"unknown")<<", crowd held "<<mod::bosstrap::hexText(held)<<" attached "<<mod::bosstrap::hexText(attached);
+        if(st.str()!=handsWatchState){handsWatchState=st.str();line("state: "+handsWatchState);}
+        if(H){std::vector<uint8_t> b(0x170);if(sampler->read(H,b.data(),b.size())){const auto d=handsWatchH.step(b,32);if(!d.empty())line("hunter manager "+mod::bosstrap::hexText(H)+": "+d);}}
+        // The attached crowd (H+0x140 is its entity's weak link, entity + 0x20).
+        if(attached>0x20){std::vector<uint8_t> b(0x200);if(sampler->read(attached-0x20,b.data(),b.size())){const auto d=handsWatchCrowd.step(b,32);
+            if(!d.empty())line("attached crowd "+mod::bosstrap::hexText(attached-0x20)+": "+d);}}
+        if(handsWatchLog>=HandsWatchMax)note("HANDSWATCH: 400 lines logged; handswatch on starts again\n");
+#else
+        (void)now;
+#endif
+    }
     mod::spawnreg::ByteWatch handsManagerBytes,handsCrowdBytes;uint64_t handsWatchAt=0;unsigned handsWatchLines=0;static constexpr unsigned HandsWatchLines=80;
     // The world going (the spawn registry's and the boss API's Look): a Game Over or an Annihilation (its flag, the
     // Game Over menu, PlayerDied: ui.h names, as arenaLook), and a load (the loading flags, only when read).
@@ -9043,7 +9068,7 @@ struct Runtime final:ds::Transport {
             if(gameContext)tickNotices(now);
             stage="help";stages.enter("help",mod::nowUs());
             if(gameContext)tickHelp(now);
-            if(gameContext){tickSpawners(now);tickArenaTrap(now);tickBosses(now);tickSpawnReg(now);
+            if(gameContext){tickSpawners(now);tickArenaTrap(now);tickBosses(now);tickSpawnReg(now);tickHandsWatch(now);
 #ifndef MOD_FAKE_NETWORK
                 tickLabTitans(now);
 #endif
@@ -9104,6 +9129,10 @@ struct Runtime final:ds::Transport {
                 if(auto c=mod::humanload::parse(text,mod::runStamp()))runHumanLoad(*c,gameContext);
                 if(auto c=mod::bossapi::parse(text,mod::runStamp()))runBossLine(*c);
                 if(auto c=mod::spawnreg::parse(text,mod::runStamp()))runSpawnLine(*c);
+                if(auto v=mod::spawnreg::parseHandsWatch(text,mod::runStamp())){
+                    if(!(config.puppetProbe&&!cargoCommand.empty()))note("HANDSWATCH refused: needs puppet_probe (the lab's command files)\n");
+                    else{handsWatchOn=*v;handsWatchLog=0;handsWatchState.clear();handsWatchH.reset();handsWatchCrowd.reset();
+                        note(*v?"HANDSWATCH on: the hunter manager, its crowd and the BT state logged on change, twice a second\n":"HANDSWATCH off\n");}}
                 if(auto p=mod::arenakinds::parseProbe(text,mod::runStamp())){
                     const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
                     const mod::arenakinds::Gate g{config.puppetProbe&&!cargoCommand.empty(),gameContext,
