@@ -46,7 +46,7 @@ inline const Kind* table(size_t& n){
         {"gazer",Family::Bt,Loader::Resident,256,Roam,6,false,"","","a gazer BT (the unit is in every area file, pool 256)"},
         {"jellyfish",Family::Bt,Loader::Resident,400,Roam,6,false,"","","a catcher jellyfish BT (in every area file, pool 400)"},
         {"btarea",Family::Bt,Loader::Resident,64,Roam,60,false,"","","a BT area: timefall at the point (spread is its radius, 10 to 500 m), count gazers on a ring in it"},
-        {"hands",Family::Bt,Loader::Resident,0,Roam,6,false,"not verified: no call that makes a hunter crowd at a point is known (the hunter manager *(image+0x7becbd0) read in ds.exe); whether a btarea with gazers brings the game's own hunters when they see the porter is a live question","","the hands (hunters)"},
+        {"hands",Family::Bt,Loader::Resident,1,Roam,6,false,"","","the hands: the game's own hunter crowd brought to the point (one crowd)"},
         {"mule",Family::Mule,Loader::Stream,64,Roam,6,false,"","","MULEs at the point, no camp"},
         {"demens",Family::Mule,Loader::Stream,64,Roam,6,false,"","","Demens at the point, no camp"},
         {"mule_friendly",Family::Mule,Loader::Resident,64,Roam,6,false,"","",
@@ -68,7 +68,7 @@ inline const Kind* table(size_t& n){
         {"tank",Family::Human,Loader::Stream,64,Roam,6,false,"","","the WW1 tank (the airplane actor class of the tank acting scene)"},
         {"plane_ww2",Family::Human,Loader::Stream,64,Roam,6,false,"","","WW2 fighters (the fighter setting scene)"},
         {"plane_vn",Family::Human,Loader::Stream,64,Roam,6,false,"","","Vietnam helicopters and napalm bombers (the helicopter effect and napalm bomb scenes)"},
-        {"launcher_ww2",Family::Human,Loader::Stream,64,Roam,6,false,"not verified: the WW2 area file holds three launcher units and lists no launcher scene (humanload launcher_ww2 lists them)","","WW2 shell launchers"},
+        {"launcher_ww2",Family::Human,Loader::Stream,64,Roam,6,false,"","","WW2 shell launchers (the battle's unit, with the bullet scenes' templates)"},
         {"launcher_vn",Family::Human,Loader::Stream,64,Roam,6,false,"","","Vietnam mortars (the zone 1 mortar scenes)"},
     };
     n=sizeof k/sizeof k[0];return k;

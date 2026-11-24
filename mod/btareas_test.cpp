@@ -348,7 +348,26 @@ void testSingleBtsAndWorldReset(){
 }
 }
 
+// The hands: the game's crowd request asked with the point, the radius 45, once; refused while a crowd is held, with
+// a code site that differs, or without the gate; given back by the give-back call.
+void testHands(){
+    World w;const uint64_t B=World::B,H=0x30000000ULL;
+    w.putBytes(B+HuntersRequest,HuntersRequestBytes.data(),16);w.putBytes(B+HuntersDismiss,HuntersDismissBytes.data(),16);
+    w.put<uint64_t>(B+HunterManagerSlot,H);w.zero(H,0x200);
+    Gate g;g.job=true;g.thread=true;g.loaded=true;g.inWorld=true;
+    std::vector<std::string> calls;std::string logged;auto log=[&](const std::string& r){logged+=r;};
+    HandsApi api;api.request=[&](uint64_t m,const Vec3& at,float r,bool){calls.push_back("request");CHECK(m==H&&r==45.f&&at[0]==10);w.put<uint64_t>(H+HuntersHeld,0x5000);};
+    api.dismiss=[&](uint64_t m){calls.push_back("dismiss");CHECK(m==H);w.put<uint64_t>(H+HuntersHeld,0);};
+    auto s=w.sampler();
+    CHECK(handsAt(s,{10,20,30},g,api,log)&&calls.size()==1&&huntersHeld(s)==0x5000);
+    CHECK(!handsAt(s,{10,20,30},g,api,log)&&calls.size()==1);   // one crowd at a time
+    CHECK(handsRelease(s,g,api,log)&&calls.back()=="dismiss"&&!huntersHeld(s));
+    CHECK(handsRelease(s,g,api,log)&&calls.size()==2);         // nothing held: nothing asked
+    Gate off=g;off.thread=false;CHECK(!handsAt(s,{10,20,30},off,api,log)&&calls.size()==2);
+    w.put<uint8_t>(B+HuntersRequest+3,0x90);s=w.sampler();CHECK(!handsAt(s,{10,20,30},g,api,log)&&calls.size()==2&&logged.find("0x29b8b50")!=std::string::npos);
+}
 int main(){
+    testHands();
     testParseAndGate();
     testDerivedAndInv();
     testAreaRainClearedMoveAndDrop();

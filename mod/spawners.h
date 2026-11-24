@@ -533,6 +533,22 @@ constexpr uint64_t TerritoryParameter=0x88,ResourceTypeByte=0x58,ResourceParamet
 // The ghost unit's resource: exactly one catcher unit whose resource's type byte is 4, with its body data loaded; why not.
 uint64_t ghostResource(const discovery::Sampler&,uint64_t base,std::string& why,uint32_t* live=nullptr);
 bool ghostKeep(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,const Log&);
+// ---- The empty emitter path guard (game_offsets.md "The empty curve's owner") ----
+// Live sk3: about 30 s into a ghost fight a job thread faulted in 0x32d5440, which samples a
+// DSFreeEmitableParticleComponent's emission path (+0x90 count, +0x98 points of 16 bytes) and reads point 0 with no
+// test of the count. Its one caller is the call at 0x32d51a3 (in 0x32d50e0); the path is built by 0x32db200 (from
+// 0x3304170) only when its own test passes, so an emitter may sample an empty path. The guard sends that call through
+// a stub of the mod's (near the image, executable): with a count of 0 it returns what the function returns past its
+// range (the value 0 through the fifth argument, both vectors zero, rax = the second argument), so the caller writes
+// its default and emits nothing; otherwise it jumps to 0x32d5440 unchanged. Installed by ghostkeep, once; it stays.
+constexpr uint64_t PathSampleCall=0x32d51a3,PathSample=0x32d5440;constexpr uint64_t PathCount=0x90;
+constexpr std::array<uint8_t,5> PathSampleCallBytes{{0xe8,0x98,0x02,0x00,0x00}};
+constexpr std::array<uint8_t,16> PathSampleBytes{{0x40,0x53,0x44,0x8b,0x91,0x90,0x00,0x00,0x00,0x45,0x33,0xc0,0x41,0xff,0xca,0x48}};
+// The stub's bytes for an original at `target` (absolute): cmp count,0; jne -> jmp [rip] target; the empty return.
+std::vector<uint8_t> emptyPathStub(uint64_t target);
+// "" when both the call site and the function read as pinned.
+std::string emptyPathPins(const discovery::Sampler&);
+std::string installEmptyPathGuard(const discovery::Sampler&);   // Windows; "" when in place
 // path=hold: `blocks` HoldBlocks routes of HoldBlockSize bytes (the mod's own memory), weakSet(ref, target) the
 // engine's way of pointing a weak reference elsewhere (unlink 0x191c810, store, link 0x191c790), poke for the routes.
 struct HoldApi { uint64_t blocks=0; std::function<void(uint64_t ref,uint64_t target)> weakSet; Poke poke; };

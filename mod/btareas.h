@@ -265,4 +265,21 @@ private:
     EntityRaise raise_;
     unsigned rainRenewals_=0,worldResets_=0;
 };
+// ---- The hands: the game's own hunter crowd at a point (game_offsets.md "The hands: the hunter crowd request") ----
+// Read in ds.exe (2026-11-25): 0x29b8b50(H, const double* place, float radius, bool) is the hunter crowd request: under
+// H's lock (+0x128), with no crowd held (H+0x158) it makes one (0x29b9180, an actor id from the actor manager's
+// vt[+0x40]) and keeps a reference at +0x158, then queues a world task (0x29b7460, a ground cast in the physics world)
+// that brings it to the place. Its one caller, 0x2a9f880 (a BT catch's state), asks it with the catch's place, radius
+// 45 and a flag, unless a titan's fight runs. 0x29b99c0(H) gives the crowd back (the held reference released with
+// message 0x7b6ce2af). handsAt asks for a crowd at the point when none is held; handsRelease gives it back. Not run live.
+constexpr uint64_t HuntersRequest=0x29b8b50,HuntersDismiss=0x29b99c0,HuntersHeld=0x158;constexpr float HuntersRadius=45;
+constexpr std::array<uint8_t,16> HuntersRequestBytes{{0x40,0x53,0x55,0x56,0x57,0x41,0x54,0x41,0x56,0x41,0x57,0x48,0x81,0xec,0x80,0x00}};
+constexpr std::array<uint8_t,16> HuntersDismissBytes{{0x40,0x57,0x48,0x83,0xec,0x50,0x48,0x8b,0x05,0x63,0x76,0x5a,0x02,0x48,0x33,0xc4}};
+struct HandsApi {std::function<void(uint64_t manager,const Vec3&,float radius,bool flag)> request;std::function<void(uint64_t manager)> dismiss;};
+std::string handsPins(const discovery::Sampler&);
+uint64_t huntersHeld(const discovery::Sampler&);   // H+0x158 (0: no crowd, or no manager)
+bool handsAt(const discovery::Sampler&,const Vec3&,const Gate&,const HandsApi&,const Log&);
+bool handsRelease(const discovery::Sampler&,const Gate&,const HandsApi&,const Log&);
+HandsApi nativeHands(const discovery::Sampler&);   // throws when a pin differs (Windows)
+
 }

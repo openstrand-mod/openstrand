@@ -12244,6 +12244,24 @@ the kinds (and the entity filter and the body-less gun rule with them); each air
 logged, and a scene without a locator of the class still lists its objects. `launcher_ww2` stays refused: three launcher
 units in the WW2 area file and no launcher scene.
 
+### Higgs's own weapon parameters and the WW2 launchers: reads to run (2026-11-25)
+
+Higgs's weapon parameters `0x3c` (HiggsAssaultRifle `b9a4e285…`) and `0x4e` (HiggsKnife `9ef54340…`, entity resource
+`c2ea527a…`) were held by no loaded collection or scene in replay 290 (cen2), and no held object referenced them in its
+first 256 bytes; `0x3c`'s entity resource is `ds/entities/weapons/assault_rifle`. The executable names no mission scene
+or entity file, so the file is a live read. `humanscene KIND|0xADDR weapons` (read only) adds a walk to the usual
+report: from every loaded streaming entry's object (of any class) it follows the pointers of each object's first 256
+bytes, the arrays those name (count, capacity, data, up to 1024 entries) and a collection's objects, 8 levels down and
+300000 objects at most, and names, for each key object still unheld, the entry the walk started from and the classes
+and UUIDs on the way. Once the file is known it goes to Higgs's files: his weapon parameters are then found among the
+files' objects and registered as the soldiers' are; the stand-ins stay for a file that lacks them.
+
+`launcher_ww2`: of the WW2 area file's three launcher units, `85eae7a1…` is WW1's second (seen in Vietnam too) and
+`a8a11907…` had no live actor in replay 293's census; `ee4d2c83…` had twelve, so it is the battle's and `launcher_ww2`
+takes it by UUID. No WW2 scene is named for launchers; the set bullets and kill zone scenes are streamed for templates
+(refused with their objects listed when they hold none). `humanscene launcher` inside replay 293, while shells fall,
+names the live launchers' locators, their ShellResources and the files holding them.
+
 ### Two shell launcher units in the WW1 area file (live sk6, 2026-11-24)
 
 `humanloaded launcher` found two shell launcher unit resources in the WW1 area file: `165100a4…` (the unit the replay's
@@ -12466,6 +12484,17 @@ its range `+0xf4` / `+0xf8`. So the crash is an entity's free-emitable particle 
 the body) whose emission curve had no keys when the effect sampled it. Which entity's is not in the dump (no heap). The
 renderer's frames above it (`0x1bb7971`: a light or effect object's sampler at `+0x378`, `vt[+0x10]`) run on job
 threads.
+
+**The emitter's path, and a guard (read in ds.exe, 2026-11-25).** The "curve" `0x32d5440` samples is the
+`DSFreeEmitableParticleComponent`'s emission path: `+0x90` count, `+0x98` points (16 bytes, the length along it at
+`+0xc`), `+0xa8` directions, `+0x100` / `+0x108` widths; it returns a place (`+0x70` added) and a direction through its
+second and fourth arguments and a value through its fifth (0 past the path's range, where the caller `0x32d50e0` writes
+its default and emits nothing). Its one caller is the call at `0x32d51a3`. The path is built by `0x32db200`, called once,
+from `0x3304170`, and only when that function's test (`0x32e3d70`) passes: so an emitter may sample a path never built.
+`ghostkeep` now first installs a guard: the call at `0x32d51a3` (bytes checked, with `0x32d5440`'s head) goes through a
+stub of the mod's (an executable page near the image) that, with a count of 0, answers as past the range (value 0,
+both vectors zero) and otherwise jumps to `0x32d5440` unchanged. What builds the ghost's emitter path, and from what, is
+not read; the guard only keeps an empty one from faulting. Not run live.
 
 **Does the game make a ghost by itself?** The fight request `0x29fafb0` is called with type 8 (any) by the gazer's catch
 (`0x29b1d0d`) and the catcher command (`0x2a92b80`), with the running catcher's own resource type by a fight's
@@ -12872,6 +12901,14 @@ has run in a game.
   area against `Scene` by the type-id range and reads `+0x158` only for one that passes. `SceneResource` (vtable
   `0x3d15558`) is another class and does not count as a scene.
 - **Hunter manager** `*(image+0x7becbd0)`, **inferred** by its use: `+0x140` non-zero while a hunter crowd is up.
+- **The hands: the hunter crowd request (read in ds.exe, 2026-11-25).** `0x29b8b50(H, const double* place, float
+  radius, bool)`: under H's lock (`+0x128`), with no crowd held (`+0x158`) it makes one (`0x29b9180`, an actor id from
+  the actor manager's `vt[+0x40]`) and keeps it at `+0x158`, then queues a world task (`0x29b7460`: a ground cast in the
+  physics world `0x578c140`) that brings it to the place. Its one caller `0x2a9f880` (a BT catch's state: the catch's
+  place at `+0x58` copied to `+0x128`, the porter's to `+0x140`) asks with radius 45 unless a titan's fight runs.
+  `0x29b99c0(H)` gives the crowd back (the reference at `+0x158` released, message `0x7b6ce2af`); `0x29b9660` (the crowd
+  entity's removal) clears the weak reference `H+0x140` when it names that entity. The registry's `hands` (btareas.h
+  `handsAt`, `handsRelease`) asks for one crowd at the point and gives it back. Not run live.
   `*(image+0x7becbc0)` is the catcher jellyfish manager.
 - **BT units** in `M = *(image+0x7bbb8c0)`: gazer unit vtable `0x3da58a8`, jellyfish unit `0x3da81d8` (both also read
   live by `unitcensus`, 2026-11-24: gazer pool 256 with `R+0x24` 15, jellyfish pool 400). A gazer actor's live life
