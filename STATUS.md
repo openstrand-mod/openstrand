@@ -125,6 +125,7 @@ What the OpenStrand server shares between players' own saves.
 | Higgs creation and retained resources outside a replay (lab commands only) | In development | — | [contract](mod/game_offsets.md#higgs-lab-creation-in-the-open-world) |
 | Titan and whale traps: a job's boss trap through the arena load (`job_arena_bosses`) | In development | — | [record](docs/VERIFICATION.md#arena-scene-load) |
 | Several bosses at once: keyed catcher fights, one fight ended by its id, a titan and a whale loaded together, a second titan from a raised unit pool, a titan and a whale trap in one job (`multiboss`, lab) | In development | — | [record](docs/VERIFICATION.md#several-bosses) |
+| Unit census: every actor unit with pool, entity cap, reinforcement limit, live actors and the file it came from (`unitcensus`, lab, read only) | In development | — | [reference](docs/reference/debug-menu.md#unit-census-unitcensus) |
 | Porter invulnerability for lab showcases (`godmode on`, `lab_godmode`), catches ended by the game's own exit | In development | — | [contract](mod/game_offsets.md#porter-invulnerability-for-the-lab-godmode) |
 | BT, Higgs and Cliff traps in the open world | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
 

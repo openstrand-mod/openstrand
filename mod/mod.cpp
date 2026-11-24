@@ -137,6 +137,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "fights.h"
 #include "storyboss.h"
 #include "bossstate.h"
+#include "unitcensus.h"
 #include "godmode.h"
 #include "arenaload.h"
 #include "bosstrap.h"
@@ -6741,6 +6742,17 @@ struct Runtime final:ds::Transport {
         if(now<bossStateAt)return;
         bossStateAt=now+1000;sampleBossState(now,gameContext);
     }
+    // unitcensus (unitcensus.h): read only, lab-gated, any settled world (open world, replay, private room).
+    void runUnitCensus(const mod::unitcensus::Command& command,bool gameContext){
+        const auto b=bossStateGate(gameContext);
+        const mod::unitcensus::Gate g{b.lab,b.thread,b.loaded};
+        if(auto why=mod::unitcensus::refusal(g);!why.empty()){note(("UNITCENSUS refused: "+why+"\n").c_str());return;}
+        try{
+            const auto census=mod::unitcensus::read(*sampler,command.locations);
+            if(command.json){note(mod::unitcensus::json(census,command).c_str());return;}
+            for(const auto& line:mod::unitcensus::text(census,command))note(line.c_str());
+        }catch(const std::exception& e){note((std::string("UNITCENSUS failed: ")+e.what()+"\n").c_str());}
+    }
     void runBossState(const mod::bossstate::Command& command,bool gameContext){
         auto g=bossStateGate(gameContext);
         if(auto why=mod::bossstate::refusal(g,command.hit);!why.empty()){note(("BOSSSTATE refused: "+why+"\n").c_str());return;}
@@ -8525,6 +8537,7 @@ struct Runtime final:ds::Transport {
                 if(auto c=mod::arenaload::parse(text,mod::runStamp()))runArenaLoad(*c,gameContext);
                 if(auto r=mod::multiboss::parse(text,mod::runStamp()))runMultiboss(*r,gameContext);
                 if(auto c=mod::bossstate::parse(text,mod::runStamp()))runBossState(*c,gameContext);
+                if(auto c=mod::unitcensus::parse(text,mod::runStamp()))runUnitCensus(*c,gameContext);
                 if(auto v=mod::godmode::parse(text,mod::runStamp()))runGodmode(*v,gameContext);
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"bosslife")){bossLifeSurvey=*v!=0;note(bossLifeSurvey?"BOSSLIFE survey on\n":"BOSSLIFE survey off\n");}
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"storybosshit");v&&*v>100&&*v<=200){

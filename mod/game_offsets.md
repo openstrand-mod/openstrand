@@ -112,6 +112,7 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
   - [A catcher fight left running when its area unloads](#a-catcher-fight-left-running-when-its-area-unloads)
   - [Assisting the BT struggle](#assisting-the-bt-struggle)
   - [Porter invulnerability for the lab (godmode)](#porter-invulnerability-for-the-lab-godmode)
+  - [Unit census](#unit-census)
 - Orders, saves, story and weather
   - [Orders: the mission system](#orders-the-mission-system)
   - [Save sections: the game's own serialization over a memory buffer](#save-sections-the-games-own-serialization-over-a-memory-buffer)
@@ -11975,3 +11976,46 @@ Expect `godmode.flags` 58720256 (`0x3800000`) and `godmode.blood` equal to `full
 `reasserts` when the game clears a flag, no Game Over from blood, and `catches_ended` rising each time a titan or the
 whale grabs him, with no Annihilation. A Game Over with Annihilation and `catches_ended` unchanged would point to the
 game-flow requests above (not a catch).
+
+## Unit census
+
+Engineering reference for the read-only lab command `unitcensus` (`mod/unitcensus.h`; use and output format in
+[debug-menu.md](../docs/reference/debug-menu.md#unit-census-unitcensus)), probe 1 of the
+[spawn atlas](../research/spawn-atlas.md#live-probes-that-unblock-the-most). **In development, 2026-11-24.** Read in the
+pinned executable (build 13300582) and tested on fake memory; not run in a game.
+
+**Established in the executable.**
+
+- Every actor unit class's vtable slot 0 is its reflected type getter, `lea rax,[rip+descriptor]; ret`
+  (`48 8d 05 disp32 c3`). A type object (descriptor) holds the u16 type id at `+0x0` and its range at `+0x2` (both
+  `0xffff` in the file, given at start-up) and its name at `+0x40`. A type derives from a base when
+  `(u16)(id - base id) <= base range` (the test of `0x22b2a60`). The census names each unit by its own type object and
+  puts it in the family whose base it derives from with the narrowest range; before the ids are given only the base's
+  own type object matches.
+- Unit type objects (the families): `GameActorUnit` `0x4af0d60` (every unit), catcher `0x4c00950`, catcher jellyfish
+  `0x4bfa4e0`, gazer `0x4bf05b0`, MULE `0x4c0d9b0`, MULE camp `0x4c169d0`, Higgs `0x4cac3d0`, Cliff `0x4cae750`, Amelie
+  `0x4cc05e0`, airplane `0x4c762f0`, fixed gun `0x4da9110`, shell launcher `0x4c721f0`, delivery bot `0x4c1b9a0`,
+  delivery point `0x4c39290`, baggage `0x4c36f50`, cart `0x4bab950`, truck `0x4ca6f70`, motorbike `0x4ca6790`, speed
+  car `0x4ca7840`, player `0x4bc6c40`. Their vtables are in the [spawn atlas](../research/spawn-atlas.md#identity-and-how-the-game-makes-each-kind).
+- `0x22f78f0(unit)` returns `*(unit+0x80)+0x24` (MaxEntityCount); it is called at each realization by the gazer unit
+  (`0x2997a99`, `0x2997c7a`), the MULE actor and unit (`0x2ab4f64`, `0x2ae1f26`), the delivery bot (`0x2b6c0dd`) and
+  the fixed gun (`0x32b653a`). The catcher unit instead sizes its entity slots once at init (`0x2a00260`).
+- The direct callers of the pool insertion `0x2dcff20` are `0x2b2e321` (MULE reinforcement), `0x2b2f215` (a second
+  MULE manager request) and `0x2b7841c` (delivery bots); every other creation goes through a unit's `vt[+0x28]`.
+
+**Read by the census** (every read guarded; no write, no call): the actor manager's units (`M+0x440/+0x448`, at most
+1024); per unit the first id `+0x30`, pool `+0x40`, actors `+0x48` (at most 8192; live byte `+0x20`, LOD `+0x24`,
+id `+0x8`, MULE camp actor id `+0x374`), resource `+0x80` and `+0x250` (MULE family: reinforcements made; catcher: entity
+slots); per resource its class, OriginalUUID `+0x40`, object UUID `+0x8`, `+0x20`, `+0x24`, default byte `+0x30`, the
+body stream `+0x38` (handle, entry, flags byte bit 7 loaded, Location and UUID), the type byte `+0x58`, and for the MULE
+family `+0x60`, `+0x68`, `+0x70`, `+0x78`, `+0x80`, for the catcher the parameter `+0x60`; the reinforcement ids
+(`image+0x7bf0fe0`); the catcher manager's records and territories; the gazer manager's timefall and BT area counts, the
+MULE manager's camps, the hunter manager's crowd word; and, unless `noloc`, one pass over the streaming manager's
+Location map (`SM+0xa0`) and the objects of each loaded `ObjectCollection` (at most 65536 per collection and 4 million
+in all; past that the summary says `TRUNCATED`), recording the first collection that lists each unit resource and
+territory: its entry's Location and UUID.
+
+**Not established:** which offsets of the Higgs, Cliff and other non-MULE resources beyond the base class mean
+something (the census prints only the base fields for them); whether a unit resource is ever listed by a collection
+that is not its own file (the census reports the first one found); how long one pass over the streaming map takes on
+the game thread in a full open world (the live run should note the time between the command and the summary line).
