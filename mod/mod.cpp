@@ -883,6 +883,8 @@ struct Runtime final:ds::Transport {
     // The boss API (bossapi.h): titans, whales, octopuses and quads placed at will. Its Director is stepped on the game thread (tickBosses);
     // its executor is the lab lines' own functions, so every check of theirs applies.
     mod::bossapi::Director bosses;uint32_t bossPoolAsk=0;
+    struct GhostWatch {uint64_t record=0;bool active=false,lastRead=false;unsigned lines=0;mod::spawnreg::ByteWatch recordBytes,territoryBytes;};
+    std::map<uint32_t,GhostWatch> ghostWatch;uint64_t ghostWatchAt=0;static constexpr unsigned GhostWatchLines=60;
     bool ghostArena=false;   // the ghost's source: the octopus arena loaded for it by the Director (given back with it)
     bool ghostCopyKept(){for(const auto& k:farState.kept)if(k.copy&&mod::spawners::intact(*sampler,sampler->base,k).empty())return true;return false;}
     bool ghostSourceKept(){for(const auto& k:farState.kept)if(!k.copy&&(k.type==0||k.type==1)&&mod::spawners::intact(*sampler,sampler->base,k).empty())return true;return false;}
@@ -972,6 +974,23 @@ struct Runtime final:ds::Transport {
         x.whaleFix=[this,record](uint32_t key)->std::string{const auto f=record(key);if(!f||!f->entity)return "no entity";
             return ba::whaleFix(*sampler,f->entity,mod::multiboss::parameterOf(*sampler,f->territory),[](uint64_t at,uint64_t value){*reinterpret_cast<uint64_t*>(at)=value;});};
         try{bosses.step(look,x,now);}catch(const std::exception& e){note((std::string("BOSSAPI step unavailable: ")+e.what()+"\n").c_str());}
+        // The ghost's evidence (live hg6/hg7: its fight ended within 30 s with no reason): its fight record (0x110 bytes)
+        // and its territory copy (0x200 bytes) read twice a second, what changed logged, the record once more after it
+        // ended; at most GhostWatchLines lines each.
+        if(now>=ghostWatchAt){ghostWatchAt=now+500;
+            for(const auto& [key,b]:bosses.bosses()){
+                if(b.kind!=ba::Kind::Ghost)continue;
+                auto& w=ghostWatch[key];if(w.lines>=GhostWatchLines)continue;
+                if(const auto f=record(key)){w.record=f->record;w.active=true;}
+                else if(w.active){w.active=false;w.lastRead=true;}
+                else if(!w.lastRead)continue;
+                auto watchBytes=[&](mod::spawnreg::ByteWatch& bw,uint64_t at,size_t n,const char* what){
+                    if(!at)return;std::vector<uint8_t> bytes(n);if(!sampler->read(at,bytes.data(),n))return;
+                    const auto d=bw.step(bytes);if(d.empty())return;++w.lines;
+                    note(("BOSSAPI ghost "+std::string(what)+" "+std::to_string(key)+(w.active?"":" (its fight ended)")+": "+d+"\n").c_str());};
+                watchBytes(w.recordBytes,w.record,0x110,"fight record");
+                for(const auto& k:farState.kept)if(k.copy)watchBytes(w.territoryBytes,k.territory,mod::spawners::CopyBytes,"territory");
+                if(!w.active)w.lastRead=false;}}
 #endif
     }
     // ---- The spawn registry (spawnreg.h): one front door for every boss and enemy ------------------------------------
@@ -980,6 +999,7 @@ struct Runtime final:ds::Transport {
     // family's backend is the spawners' own guarded code: bossapi's Director (titan, whale, octopus, quad), humanload's
     // loads with warriorat / higgsat / humanat, muleat (one State per group), btareas (one Holder per group).
     mod::spawnreg::Registry spawnReg;bool spawnRegReady=false;
+    mod::spawnreg::ByteWatch handsManagerBytes,handsCrowdBytes;uint64_t handsWatchAt=0;unsigned handsWatchLines=0;static constexpr unsigned HandsWatchLines=80;
     // The world going (the spawn registry's and the boss API's Look): a Game Over or an Annihilation (its flag, the
     // Game Over menu, PlayerDied: ui.h names, as arenaLook), and a load (the loading flags, only when read).
     std::pair<bool,bool> worldGoing(){
@@ -1124,7 +1144,12 @@ struct Runtime final:ds::Transport {
             namespace bt=mod::btareas;sr::Backend b;
             b.place=[this,log](const sr::Group& g,std::vector<uint64_t>& m,std::string& why){
                 auto gate=btAreasGate(true);gate.lab=false;gate.job=true;
-                if(g.p.kind=="hands"){   // the game's own hunter crowd at the point (btareas.h handsAt): one crowd
+                if(g.p.kind=="hands"){
+                    // The game's own hunter crowd (btareas.h handsAt), inside the game's rain at the point (live hd2: asked in
+                    // clear weather the crowd was made and never came): the BT area's rain first (its Holder, released with it).
+                    auto& h=spawnBts[g.key];const uint64_t now=mod::nowMs(),porter=anchorNow().entity;
+                    if(!h.areaActive()&&!h.place(*sampler,porter,now,g.p.at,float(std::max(g.p.spread,60.0)),0,gate,btAreasAdapter(),log)){
+                        why="the rain at the point was refused (the mod log says why)";spawnBts.erase(g.key);return R::Refused;}
                     try{if(!bt::handsAt(*sampler,g.p.at,gate,bt::nativeHands(*sampler),log)){why="refused (the mod log says why)";return R::Refused;}}
                     catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
                     m.push_back(bt::huntersHeld(*sampler));return R::Ok;}
@@ -1144,10 +1169,13 @@ struct Runtime final:ds::Transport {
             b.release=[this,log](const sr::Group& g,std::string& why){
                 if(g.p.kind=="hands"){
                     auto gate=btAreasGate(true);gate.lab=false;gate.job=true;
-                    if(g.members.empty()||bt::huntersHeld(*sampler)!=g.members[0])return R::Ok;   // the game's crowd by now, or none
-                    try{if(!bt::handsRelease(*sampler,gate,bt::nativeHands(*sampler),log)){why="the crowd stays (the mod log says why)";return R::Refused;}}
-                    catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
-                    return R::Ok;}
+                    if(!g.members.empty()&&bt::huntersHeld(*sampler)==g.members[0]){   // ours still (not the game's by now)
+                        try{if(!bt::handsRelease(*sampler,gate,bt::nativeHands(*sampler),log)){why="the crowd stays (the mod log says why)";return R::Refused;}}
+                        catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}}
+                    auto it=spawnBts.find(g.key);if(it==spawnBts.end())return R::Ok;   // then the rain
+                    const uint64_t now=mod::nowMs(),porter=anchorNow().entity;
+                    if(!it->second.releaseAll(*sampler,porter,now,gate,btAreasAdapter(),log)||!it->second.drop(*sampler,porter,now,gate,btAreasAdapter(),log)){why="the rain stays (the mod log says why)";return R::Refused;}
+                    spawnBts.erase(it);return R::Ok;}
                 auto it=spawnBts.find(g.key);if(it==spawnBts.end())return R::Ok;
                 auto gate=btAreasGate(true);gate.lab=false;gate.job=true;const uint64_t now=mod::nowMs(),porter=anchorNow().entity;
                 if(!it->second.releaseAll(*sampler,porter,now,gate,btAreasAdapter(),log)||!it->second.drop(*sampler,porter,now,gate,btAreasAdapter(),log)){why="the BTs stay (the mod log says why)";return R::Refused;}
@@ -1170,6 +1198,7 @@ struct Runtime final:ds::Transport {
         std::string why;const uint32_t key=spawnReg.place(c.placement,why);
         if(!key){note(("SPAWNREG spawn "+c.placement.kind+" refused: "+why+"\n").c_str());news(why);return;}
         news("");
+        if(c.placement.kind=="hands"){handsManagerBytes.reset();handsCrowdBytes.reset();handsWatchLines=0;}   // a fresh watch for its evidence
         std::ostringstream o;o<<"SPAWNREG queued group "<<key<<": "<<c.placement.count<<" "<<c.placement.kind<<" ("<<mod::spawnkinds::behaviourName(c.placement.behaviour)
             <<", owner "<<c.placement.owner<<"); `spawned` reads its progress, `despawn "<<key<<"` gives it back\n";note(o.str().c_str());}
     // Soldiers (MULE-family bodies) made from a streamed humanload: their unit resource's R+0x24 paced like muleat's pools.
@@ -1220,6 +1249,19 @@ struct Runtime final:ds::Transport {
             ++it;}
 #endif
         try{spawnReg.step(look,now);}catch(const std::exception& e){note((std::string("SPAWNREG step unavailable: ")+e.what()+"\n").c_str());}
+#ifndef MOD_FAKE_NETWORK
+        // The hands' evidence (live hd2/hg7: a crowd was kept at H+0x158 and never showed, H+0x140 stayed 0): while a hands
+        // group lives, the hunter manager (0x200 bytes) and the object it keeps (0x200 bytes) read twice a second, what
+        // changed logged, at most HandsWatchLines lines.
+        if(now>=handsWatchAt&&handsWatchLines<HandsWatchLines){handsWatchAt=now+500;bool live=false;
+            for(const auto& [key,g]:spawnReg.groups())live=live||(g.p.kind=="hands"&&(g.state==mod::spawnreg::State::Alive||g.state==mod::spawnreg::State::Placing));
+            uint64_t H=0;if(live&&sampler->read(sampler->base+mod::btareas::HunterManagerSlot,&H,8)&&H){
+                auto watchBytes=[&](mod::spawnreg::ByteWatch& bw,uint64_t at,const char* what){
+                    std::vector<uint8_t> bytes(0x200);if(!at||!sampler->read(at,bytes.data(),bytes.size()))return;
+                    const auto d=bw.step(bytes);if(d.empty())return;++handsWatchLines;note(("HANDS "+std::string(what)+" "+mod::bosstrap::hexText(at)+": "+d+"\n").c_str());};
+                watchBytes(handsManagerBytes,H,"hunter manager");
+                watchBytes(handsCrowdBytes,mod::btareas::huntersHeld(*sampler),"crowd object");}}
+#endif
     }
     bool arenaKept(uint8_t type){
         for(const auto& k:farState.kept)if(k.type==int(type)&&mod::spawners::intact(*sampler,sampler->base,k).empty())return true;

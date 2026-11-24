@@ -27,7 +27,7 @@ at once. A kind refused in this build carries its reason; a job may name it and 
 | `gazer` | BT (`btareas.h`) | resident (pool 256) | roam | Ready; not run live |
 | `jellyfish` | BT | resident (pool 400) | roam | Ready; not run live |
 | `btarea` | BT | resident; the game's rain at the point, spread is its radius (10..500 m), count gazers in it | roam | Ready; not run live |
-| `hands` | BT (`btareas.h` `handsAt`) | the game's own hunter crowd request (`0x29b8b50`) at the point, one crowd | roam | Ready; not run live |
+| `hands` | BT (`btareas.h` `handsAt`) | the game's rain at the point (spread: its radius), then the game's own hunter crowd request (`0x29b8b50`) inside it, one crowd | roam | Ready; not run live (asked in clear weather it did not show) |
 | `mule`, `demens` | MULE (`muleat.h`) | streamed on demand | roam | Ready; not run live |
 | `mule_friendly` | mule | muleat clones area02's own friendly MULE unit while the porter is in that region | roam | Ready; not run live |
 | `soldier` | human (`humanload.h`) | WW1 area file streamed on demand | roam | Ready; live 2026-11-24 (humanload, warriorat) |
@@ -45,9 +45,10 @@ second group fits beside the first without giving the load back; one too large w
 Releasing a group releases its own actor ids only (`releaseOnly`: the spawner's owned list narrowed to the group for the
 release call).
 
-Limits are the spawners' own: one placement asks for at most 64 (`CountMax`: the keyed far fights of
-`multiboss::MaxFights`, `humanload::PoolCeiling`, `humanload::MaxAt`), and a kind's ceiling alive at once is its pool's
-(gazers 256, jellyfish 400, friendly MULEs 48, the WW1 boss fights 64). Units of the MULE class in the WW2, Vietnam
+Limits are the game's own: one placement asks for at most 8192 (`CountMax`, the id range of one unit class:
+`humanload::PoolCeiling` and `MaxAt`, warriorat's `MaxWarriors`), and a kind's ceiling alive at once is its pool's
+(gazers 256, jellyfish 400, friendly MULEs 48, the keyed boss fights 64, a streamed human kind the id range: its unit is
+made only when the class's other units leave room for its pool below 0x2000, which `humanloaded` checks first). Units of the MULE class in the WW2, Vietnam
 and area02 files are chosen by the Location of their body data, not by MuleType (MuleType 4 first, then the smallest
 pool, when several share a body); the MuleType is logged once the unit is loaded. A kind whose file is an open-world
 area file (`mule_friendly`) takes the unit already in the world when there is exactly one, with nothing streamed. Pools grow on demand. `spawnreg_test` checks that
@@ -100,7 +101,7 @@ abandoned, unloaded) is `despawn tag K`. A boss kind is the `boss` tier and need
 with its own key; a boss spawned is the member's own fight only.
 
 Strandbox's Traps page has **Spawn here** and **Spawn at a checkpoint**: kind (the registry's list, a refused kind
-shown with "not available" and its reason), count 1..64, behaviour, spread (0: the kind's own) and the trigger's
+shown with "not available" and its reason), count 1..8192, behaviour, spread (0: the kind's own) and the trigger's
 condition. Adding one makes the draft format 2; documents without a spawn keep format 1, so their digest and older builds
 are unaffected.
 
