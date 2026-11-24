@@ -107,6 +107,8 @@ struct Fake {
             for(auto o:objects){const uint64_t off=get<uint64_t>(o)==B+ProjVt?sp::WeaponProjectileTable:sp::WeaponTableCount;auto v=entries(off);v.push_back(o);table(off,v);}};
         a.units.unregisterWeapons=[this](const std::vector<uint64_t>& objects){calls.push_back("X");
             for(auto o:objects)for(uint64_t off:{sp::WeaponTableCount,sp::WeaponProjectileTable}){auto v=entries(off);v.erase(std::remove(v.begin(),v.end(),o),v.end());table(off,v);}};
+        a.allocate=[this](size_t n){calls.push_back("A");const uint64_t at=X+0xf000+0x200*uint64_t(allocated++);zero(at,n);return at;};
+        a.write=[this](uint64_t at,const void* from,size_t n){write(at,from,n);};
         a.units.addRef=[](uint64_t){};a.units.release=[](uint64_t){};a.units.poke=[](uint64_t,const void*,size_t){};
         return a;}
     CliffApi cliffApi(){CliffApi a;
@@ -123,7 +125,11 @@ struct Fake {
     uint32_t at(uint32_t n){auto s=sampler();return actorsAt(s,state,n,{50,60,70},90,actors,actorApi(),[this](const std::string& r){rows+=r;});}
     bool cliffAt(){auto s=sampler();return mod::humanload::cliffAt(s,state,{1,2,3},cliffs,cliffApi(),[this](const std::string& r){rows+=r;});}
     Gate gate(){Gate g;g.thread=true;g.loaded=true;g.busy=[this](Kind){return busy;};return g;}
-    std::string busy;
+    std::string busy;size_t allocated=0;
+    // The world's table holds a complete EnemyAssaultRifle (0x3b) and the projectile; the file brings no Higgs weapon.
+    void worldRifleOnly(){const uint64_t WW=X+0xe800;object(WW,ParamVt,0x26);put<uint8_t>(WW+sp::WeaponParameterId,0x3b);
+        put<int32_t>(WW+sp::ParameterMagazines,1);put<uint64_t>(WW+sp::ParameterMagazines+8,WBytes);put<uint64_t>(WW+sp::ParameterEntity,JUNK);
+        table(sp::WeaponTableCount,{WNone,WW});table(sp::WeaponProjectileTable,{WProj});put<uint64_t>(OA+16,JUNK);put<uint64_t>(OA+24,JUNK);}
     std::vector<File> files(bool two=false){Uuid u{};u[0]=0x61;std::vector<File> v{{Path,u}};if(two){Uuid w{};w[0]=0x62;v.push_back({Path2,w});}return v;}
     bool ask(uint32_t pool=0,bool two=false){auto s=sampler();return load(s,kind,pool,files(two),gate(),api(),state,[this](const std::string& r){rows+=r;});}
     void arrive(){put<uint64_t>(HANDLE+8,(uint64_t(0xf8)<<52)|SMO);put<uint64_t>(SE+al::EntryObject,COLL);}
@@ -160,6 +166,13 @@ void checks(){
      f.put<uint8_t>(A0+sp::ActorLive,1);CHECK(!f.giveBack()&&f.state.active&&f.said("live actor"));f.put<uint8_t>(A0+sp::ActorLive,0);
      f.busy="2 owned Higgs";CHECK(!f.giveBack());f.busy.clear();
      f.calls.clear();CHECK(f.giveBack());CHECK(f.order()=="UX0u"&&!f.state.active&&!f.get<int32_t>(M+sp::Units)&&!f.has(sp::WeaponTableCount,WRifle)&&!f.has(sp::WeaponProjectileTable,WProj)&&f.has(sp::WeaponTableCount,WNone));}
+    // Higgs's ids in no file: stand-ins copied from the world's complete rifle, registered, no weapon entity; given back.
+    {Fake f;f.worldRifleOnly();CHECK(f.ask());f.arrive();f.poll();CHECK(f.state.standIns.size()==2&&f.state.listed);
+     const auto w=f.entries(sp::WeaponTableCount);CHECK(w.size()==4);
+     for(uint64_t c:f.state.standIns){const uint8_t id=f.get<uint8_t>(c+sp::WeaponParameterId);CHECK((id==sp::HiggsRifle||id==sp::HiggsKnife)&&!f.get<uint64_t>(c+sp::ParameterEntity)&&f.get<uint32_t>(c+sp::RefCount)==StandInReferences);}
+     auto s=f.sampler();CHECK(sp::weaponsMissing(s,B,{sp::HiggsRifle,sp::HiggsKnife,0}).empty());
+     f.bodyIn();CHECK(f.poll()==Progress::Complete);CHECK(f.giveBack()&&f.entries(sp::WeaponTableCount).size()==2);}
+    {Fake f;f.worldRifleOnly();f.table(sp::WeaponProjectileTable,{});f.ask();f.arrive();f.poll();CHECK(f.state.standIns.empty()&&f.said("no complete world weapon"));}   // no complete template
     // A weapon parameter that would be incomplete (its projectile missing) is not registered; Higgs then has none.
     {Fake f;f.put<uint64_t>(OA+32,JUNK);f.ask();f.arrive();f.poll();CHECK(!f.has(sp::WeaponTableCount,WRifle)&&f.said("would be incomplete"));}
     // Two files: both linked and requested; one not loaded yet keeps it waiting.
