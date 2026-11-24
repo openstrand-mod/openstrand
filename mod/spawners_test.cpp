@@ -946,6 +946,43 @@ int main(){
         // A throwing request: put back, then the fault goes on.
         Calls t;t.throws=true;bool threw=false;try{catcherFar(s,Image,cmd("catcherfar 7000 -400 12 8 1"),t.api(w),farApi,st,log());}catch(const std::exception&){threw=true;}
         CHECK(threw&&!f.points&&f.unlists==3&&w.vec(T1+TerritoryCentre)==(Vec3{1000,2000,50}));}
+    {   // ghostkeep: a mod-owned copy of the kept octopus territory naming the resident ghost unit's resource (type 4).
+        constexpr uint64_t UG=Heap+0x30000,RG=Heap+0x30800,PG=Heap+0x31000,BHG=Heap+0x31400,BEG=Heap+0x31800,BDG=Heap+0x31c00,Copy=Heap+0x40000,UG2=Heap+0x32000;
+        auto ghost=[&](World& w){w.put<uint64_t>(UG,Image+0x3daf530);w.put<uint64_t>(UG+UnitResource,RG);w.put<uint32_t>(UG+UnitPool,1);w.put<uint32_t>(UG+UnitFirst,20);
+            w.put<uint64_t>(UG+UnitActors,Pool3);w.put<uint64_t>(Pool3,Actor3);
+            w.put<uint64_t>(RG,ResVtable);w.put<uint32_t>(RG+RefCount,1);w.put<uint8_t>(RG+ResourceCatcherType,4);w.put<uint8_t>(RG+ResourceUuid,0x77);w.put<uint64_t>(RG+0x60,PG);
+            w.put<uint64_t>(RG+0x38,BHG);w.put<uint64_t>(BHG,BEG);w.put<uint64_t>(BHG+8,uint64_t(0x80)<<52);w.put<uint64_t>(BEG+0x20,BDG);
+            w.put<int32_t>(M+Units,3);w.put<uint64_t>(UnitList+16,UG);};
+        struct Mem{int frees=0;uint64_t freed=0;};
+        auto memory=[](World& w,FarApi& a,Mem& m){a.allocate=[](size_t){return Copy;};a.freeCopy=[&m](uint64_t at){++m.frees;m.freed=at;};(void)w;};
+        {World w;objects(w);ghost(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto api=f.api(w,o);Mem m;memory(w,api,m);FarState st;
+         CHECK(!ghostKeep(s,Image,st,api,log()));   // nothing kept to copy from
+         catcherKeep(s,Image,cmd("catcherkeep 0"),Vec3{1100,2000,50},st,api,log());
+         CHECK(ghostKeep(s,Image,st,api,log())&&st.kept.size()==2);
+         const Kept& g=st.kept[1];
+         CHECK(g.copy&&g.source==T1&&g.territory==Copy&&g.resource==RG&&g.type==4&&intact(s,Image,g).empty());
+         CHECK(w.get<uint64_t>(Copy+TerritoryResource)==RG&&!w.get<uint64_t>(Copy+TerritoryParameter)&&!w.get<uint64_t>(Copy+TerritoryScene)&&w.get<uint64_t>(Copy)==TerrVtable);
+         CHECK((w.get<uint32_t>(Copy+RefCount)&RefMask)==CopyRefs&&w.get<uint8_t>(Copy+TerritoryUuid)==0xa1&&w.vec(Copy+TerritoryCentre)==(Vec3{1000,2000,50}));
+         CHECK(w.get<uint32_t>(RG+RefCount)==2&&w.get<uint32_t>(T1+RefCount)==2);
+         CHECK(ghostKeep(s,Image,st,api,log())&&st.kept.size()==2);   // kept already
+         // The octopus template stays while the copy is; the copy is freed (not released), the ghost resource's reference given back.
+         size_t held=0;giveBack(s,Image,st,api,0,log(),&held);CHECK(held==1&&st.kept.size()==2&&!m.frees);
+         CHECK(giveBack(s,Image,st,api,AnyType,log())==1&&m.frees==1&&m.freed==Copy&&st.kept.size()==1&&st.kept[0].territory==T1&&w.get<uint32_t>(RG+RefCount)==1);
+         CHECK(w.get<uint32_t>(Copy+RefCount)==(w.get<uint32_t>(Copy+RefCount)&~RefMask)+CopyRefs);   // never released to the engine
+         logged.clear();const size_t last=giveBack(s,Image,st,api,AnyType,log());CHECK(last==1&&st.kept.empty());}
+        {World w;objects(w);ghost(w);w.put<uint64_t>(UG2,Image+0x3daf530);w.put<uint64_t>(UG2+UnitResource,RG);w.put<int32_t>(M+Units,4);w.put<uint64_t>(UnitList+24,UG2);
+         auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto api=f.api(w,o);Mem m;memory(w,api,m);FarState st;
+         catcherKeep(s,Image,cmd("catcherkeep 0"),Vec3{1100,2000,50},st,api,log());CHECK(!ghostKeep(s,Image,st,api,log())&&st.kept.size()==1);}   // two ghost units: which one
+        {World w;objects(w);ghost(w);w.put<uint64_t>(UG+UnitActors,Pool3);w.put<uint64_t>(Pool3,Actor3);w.put<uint8_t>(Actor3+ActorLive,1);
+         auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto api=f.api(w,o);Mem m;memory(w,api,m);FarState st;
+         catcherKeep(s,Image,cmd("catcherkeep 0"),Vec3{1100,2000,50},st,api,log());CHECK(!ghostKeep(s,Image,st,api,log())&&st.kept.size()==1);}   // a ghost fight of the game's runs
+        // A world change: the copy is forgotten with the far fights that borrow it and freed, never read or written.
+        {World w;objects(w);ghost(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto api=f.api(w,o);Mem m;memory(w,api,m);FarState st;
+         catcherKeep(s,Image,cmd("catcherkeep 0"),Vec3{1100,2000,50},st,api,log());CHECK(ghostKeep(s,Image,st,api,log()));
+         Far far;far.active=true;far.territory=Copy;st.keyed[9]=far;Far other;other.active=true;other.territory=T1;st.keyed[10]=other;
+         CHECK(!farWorld(s,Image,st,true,0x5000ull,C,log(),&api));
+         CHECK(farWorld(s,Image,st,true,0x5000ull,C+0x100,log(),&api)&&m.frees==1&&st.kept.size()==1&&!st.keyed.count(9)&&st.keyed.count(10)&&w.get<uint32_t>(RG+RefCount)==1);}
+    }
     {   // A titan or whale trap's cleanup gives back the kept references of its own type only.
         World w;objects(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto farApi=f.api(w,o);FarState st;
         catcherKeep(s,Image,cmd("catcherkeep"),Vec3{1100,2000,50},st,farApi,log());CHECK(st.kept.size()==1);

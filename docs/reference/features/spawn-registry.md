@@ -23,11 +23,11 @@ at once. A kind refused in this build carries its reason; a job may name it and 
 | `whale` | boss | arena streamed on demand | roam, toward | Ready; live 2026-11-24 |
 | `octopus` | boss | arena streamed on demand (`scn_00130_bt107_boss_octopus_objects`) | roam | Ready; not run live |
 | `quad` | boss | arena streamed on demand (`scn_00430_bt213_boss_quad_objects`) | roam | Ready; not run live |
-| `ghost` | boss | resident in the area files (pool 1) | roam | Refused: no type-4 territory in any file read |
+| `ghost` | boss (`bossapi.h`, `ghostkeep`) | resident in the area files (pool 1); fought on a territory of the mod's copied from the octopus's | roam, one at a time | Ready; not run live |
 | `gazer` | BT (`btareas.h`) | resident (pool 256) | roam | Ready; not run live |
 | `jellyfish` | BT | resident (pool 400) | roam | Ready; not run live |
 | `btarea` | BT | resident; the game's rain at the point, spread is its radius (10..500 m), count gazers in it | roam | Ready; not run live |
-| `hands` | BT | | roam | Refused: no call known that makes a hunter crowd at a point |
+| `hands` | BT | | roam | Refused: no call known that makes a hunter crowd at a point; whether a `btarea` with gazers brings the game's own hunters is a live question |
 | `mule`, `demens` | MULE (`muleat.h`) | streamed on demand | roam | Ready; not run live |
 | `mule_friendly` | human | area02's own area file: its unit taken as it is when resident, else streamed | roam | Ready; not run live |
 | `soldier` | human (`humanload.h`) | WW1 area file streamed on demand | roam | Ready; live 2026-11-24 (humanload, warriorat) |

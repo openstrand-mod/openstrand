@@ -42,13 +42,14 @@ void table(){
         CHECK(k.behaviours&sk::Roam||k.behaviours==sk::AnyBehaviour);
         // The boss family is bossapi's kinds and arenakinds' rows: a kind is ready exactly when its arena row has a verified file.
         if(k.family==Family::Boss){auto a=mod::arenakinds::findByName(k.name);CHECK(a.has_value());
-            if(a){const bool rowReady=mod::arenakinds::refusal(mod::arenakinds::info(*a)).empty();CHECK(rowReady==!*k.refused);
+            if(a&&std::string(k.name)!="ghost"){const bool rowReady=mod::arenakinds::refusal(mod::arenakinds::info(*a)).empty();CHECK(rowReady==!*k.refused);
                 if(rowReady)CHECK(mod::bossapi::kindNamed(k.name).has_value());}}
         // The human family: a humanload kind whose file is unknown is refused here too.
         if(k.family==Family::Human)if(auto h=mod::humanload::kindNamed(k.name))if(!mod::humanload::unknownWhy(*h).empty())CHECK(*k.refused);}
     for(const auto& h:mod::humanload::kinds())CHECK(sk::find(h.name)!=nullptr);   // every humanload kind is a registry kind
-    for(auto n:{"titan","whale","octopus","quad","gazer","jellyfish","btarea","mule","demens","soldier","soldier_ww2","soldier_vn","soldier_afg","mule_friendly","higgs","gun","launcher","plane"})CHECK(status(n).empty());
-    for(auto n:{"ghost","hands","cliff","cliff_ww2","cliff_vn"})CHECK(!status(n).empty());
+    CHECK(mod::bossapi::kindNamed("ghost").has_value());   // the ghost's route is the mod's own territory, not an arena file
+    for(auto n:{"titan","whale","octopus","quad","ghost","gazer","jellyfish","btarea","mule","demens","soldier","soldier_ww2","soldier_vn","soldier_afg","mule_friendly","higgs","gun","launcher","plane"})CHECK(status(n).empty());
+    for(auto n:{"hands","cliff","cliff_ww2","cliff_vn"})CHECK(!status(n).empty());
     CHECK(status("dragon").find("no such kind")==0);
 }
 void registry(){
@@ -65,7 +66,7 @@ void registry(){
      t.r.releaseAll();t.steps(40);CHECK(t.g.count("unload soldier")==2&&!t.r.busy());}
     CHECK(poolFor(1,64)==8&&poolFor(20,64)==40&&poolFor(40,64)==64&&poolFor(3,4)==4&&poolFor(9,8)==9);
     // A refused kind, a behaviour the kind does not take, a count over the kind's ceiling: refused at once, nothing asked.
-    {Run t;CHECK(!t.place("ghost",1)&&!t.place("cliff_vn",1)&&!t.place("hands",1));
+    {Run t;CHECK(!t.place("ghost",2)&&!t.place("cliff_vn",1)&&!t.place("hands",1));
      CHECK(!t.place("whale",1,Behaviour::Hold)&&!t.place("octopus",1,Behaviour::Toward)&&t.place("titan",1,Behaviour::Toward));
      for(int i=0;i<4;++i){CHECK(t.place("gazer",64));}
      CHECK(!t.place("gazer",1));

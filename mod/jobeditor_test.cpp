@@ -59,8 +59,8 @@ int main(){
     e.key(Key::Enter,at(0,0),1);while(e.rows()[e.row()].verb!="spawn")e.key(Key::Down,at(0,0),1);
     assert(e.rowLine(size_t(jobeditor::Page::Traps),e.row())=="edit spawn 0 1 1 0 0 0 30 0");
     e.key(Key::Enter,at(0,0),1);assert(e.level()==2);
-    for(size_t i=0;i<mod::spawnkinds::indexOf("ghost");++i)e.key(Key::Right,at(0,0),1);
-    assert(e.body(at(0,0)).find("ghost (not available: not verified")!=std::string::npos);
+    for(size_t i=0;i<mod::spawnkinds::indexOf("hands");++i)e.key(Key::Right,at(0,0),1);
+    assert(e.body(at(0,0)).find("hands (not available: not verified")!=std::string::npos);
     e.key(Key::Back,at(0,0),1);e.key(Key::Back,at(0,0),1);
     // Not-available rows are refused with their reason.
     for(int i=0;i<2;++i)e.key(Key::Down,at(0,0),1);assert(e.page()==jobeditor::Page::Rules);
@@ -117,7 +117,7 @@ int main(){
     {const auto soldier=std::to_string(mod::spawnkinds::indexOf("soldier"));   // spread 0: the kind's own; at checkpoint 2
      assert(e.apply("spawn "+soldier+" 4 1 0 2 1 30 2",at(0,0)).ok&&e.draft().triggers.back().actions[0].spread==6&&std::abs(e.draft().triggers.back().actions[0].at.x-200)<0.5);
      assert(e.apply("trigdel 0",at(0,0)).ok);}
-    {auto r=e.apply("spawn "+std::to_string(mod::spawnkinds::indexOf("ghost"))+" 1 1 0 3 0 60 0",at(0,0));assert(!r.ok&&r.line.find("not available")!=std::string::npos);}
+    {auto r=e.apply("spawn "+std::to_string(mod::spawnkinds::indexOf("hands"))+" 1 1 0 3 0 60 0",at(0,0));assert(!r.ok&&r.line.find("not available")!=std::string::npos);}
     {auto r=e.apply("spawn "+std::to_string(mod::spawnkinds::indexOf("whale"))+" 1 0 0 3 0 60 0",at(0,0));assert(!r.ok&&r.line.find("cannot hold")!=std::string::npos);}
     assert(!e.apply("spawn 0 65 1 0 3 0 60 0",at(0,0)).ok&&!e.apply("spawn 999 1 1 0 3 0 60 0",at(0,0)).ok);
     assert(e.apply("rain 60 2 2 0",at(0,0)).ok);
