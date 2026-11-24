@@ -95,7 +95,7 @@ void checks(){
     {auto c=parse("bossplace titan 10 1 2 3 hold spread 25 run","run");CHECK(c&&c->verb==Verb::Place&&c->placement.count==10&&c->placement.behaviour==Behaviour::Hold&&c->placement.spread==25&&c->placement.at[2]==3);}
     {auto c=parse("bossplace whale 2 -5.5 6 7 run","run");CHECK(c&&c->placement.kind==Kind::Whale&&c->placement.behaviour==Behaviour::Roam&&c->placement.spread<0);}
     CHECK(parse("bossrelease all run","run")->all&&*parse("bossrelease 0xf00003 run","run")->key==0xf00003&&parse("bosses run","run")->verb==Verb::Census);
-    for(auto t:{"bossplace titan 0 1 2 3 run","bossplace titan 65 1 2 3 run","bossplace ghost 1 1 2 3 run","bossplace titan 1 1 2 run","bossplace titan 1 1 2 x run",
+    for(auto t:{"bossplace titan 0 1 2 3 run","bossplace titan 65 1 2 3 run","bossplace dragon 1 1 2 3 run","bossplace titan 1 1 2 run","bossplace titan 1 1 2 x run",
                 "bossplace titan 1 1 2 3 sideways run","bossplace titan 1 1 2 3 spread run","bossplace titan 1 nan 2 3 run","bossplace titan 1 1 2 3","bossrelease 12 run","bosses 1 run"})CHECK(!parse(t,"run"));
     // The octopus and the quad: their own arena loads (pool by kind), roaming only (hold and toward are the titan path's).
     {Run r;CHECK(r.place(Kind::Octopus,1,Behaviour::Hold).empty()&&r.place(Kind::Quad,1,Behaviour::Toward).empty());
@@ -103,7 +103,10 @@ void checks(){
      CHECK(r.g.count("load octopus 2")==1&&r.g.count("load quad 3")==1&&r.g.count("spawn octopus roam")==2&&r.g.count("spawn quad roam")==3);
      CHECK(r.d.releaseAll()==5);r.steps(40);CHECK(r.g.count("unload octopus")==1&&r.g.count("unload quad")==1&&r.in(State::Gone)==5);}
     {auto c=parse("bossplace octopus 2 1 2 3 spread 50 run","run");CHECK(c&&c->placement.kind==Kind::Octopus&&c->placement.count==2&&c->placement.spread==50);
-     CHECK(kindNamed("quad")==Kind::Quad&&catcherType(Kind::Octopus)==0&&catcherType(Kind::Quad)==1&&!kindNamed("ghost"));}
+     CHECK(kindNamed("quad")==Kind::Quad&&catcherType(Kind::Octopus)==0&&catcherType(Kind::Quad)==1&&kindNamed("ghost")==Kind::Ghost&&catcherType(Kind::Ghost)==4);}
+    // The ghost: one at a time (its unit's pool is 1), roaming.
+    {Run r;CHECK(r.place(Kind::Ghost,2).empty()&&r.place(Kind::Ghost,1,Behaviour::Hold).empty());CHECK(r.place(Kind::Ghost,1).size()==1&&r.place(Kind::Ghost,1).empty());
+     r.steps(80);CHECK(r.g.count("load ghost 1")==1&&r.g.count("spawn ghost roam")==1);}
     // The group's points: a ring of the spread around the point.
     {Placement p;p.count=4;p.at={0,0,5};p.spread=10;auto v=points(p);CHECK(v.size()==4&&std::abs(v[0][0]-10)<1e-9&&std::abs(v[1][1]-10)<1e-9&&v[2][2]==5);}
 }
