@@ -12196,6 +12196,24 @@ executable names no WW2 or Vietnam scene), so the registry refuses them; `humanl
 area file and, when no locator of the class is found, `humanloaded` lists every Scene object of the files with the
 objects file its `+0x158` names (Location, UUID, or "not linked"), which is the read that fills their lines.
 
+### Scenes' objects files for the other launchers, airplanes, tanks and guns (2026-11-25)
+
+Live (sc1): `humanloaded` listed the scenes of each area file. WW1 (mission 00320) has 24 (enemy acting, launcher,
+barrage, plane, bomber and five tank acting scenes); WW2 (`_l510_warrior02`, mission 00500) 22, among them
+`gimmick/tank_route/scenes/scn_00500_tank_setting_objects` `6ff0b9dc…` and `00500/generic/scenes/scn_00500_fighter_setting_objects`
+`4c980aa2…`; Vietnam (`_l520_warrior03`, mission 00630; its mission folder has no `gl_ld/` level) 31, among them
+`gimmick/scn_00630_zone01_mortar_resource/..._objects` `b7da8b8c…`, `gimmick/scenes/scn_00630_zone01_objects` `907d4167…`,
+`gimmick/scenes/scn_00630_helicoptereffect01_objects` `5875ccef…`, `gimmick/scn_00630_napalm_bomb/scn_00630_napalm_bomb_02_objects`
+`32a9645e…` and four gun scenes (north, south, east, west) plus `scn_00630_zone02_gun_objects`. The WW2 area file holds
+three launcher units (`85eae7a1…`, `ee4d2c83…`, `a8a11907…`, the first being WW1's second launcher) and no launcher scene.
+
+The mod: `KindInfo::scenes` names the scenes' objects files a kind streams beside its area file (up to six files in all),
+chosen by name: `launcher_b` the WW1 launcher acting and barrage scenes, `plane_ww1` the plane and bomber scenes,
+`plane_ww2` the fighter setting, `tank_ww2` the tank setting, `plane_vn` the helicopter effect and napalm bomb scenes,
+`launcher_vn` the zone 1 mortar scenes. `gun_ww2` and `gun_vn` stream only the area file (each gun gets its own locator).
+None ran live yet: a kind whose scenes hold no locator of its class is refused at `humanloaded`, which prints the scene
+list again; `launcher_ww2` stays refused (which unit, and which scene).
+
 ### Two shell launcher units in the WW1 area file (live sk6, 2026-11-24)
 
 `humanloaded launcher` found two shell launcher unit resources in the WW1 area file: `165100a4…` (the unit the replay's
