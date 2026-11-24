@@ -1061,9 +1061,9 @@ muleat-mutants: build/muleat-test
 .PHONY: muleat-test muleat-mutants
 test: muleat-test muleat-mutants
 
-# Ordinary BTs in the open world (btareas.h): inventory, rain/area activation, guarded relocation, single BT probe, world-change cleanup.
+# Ordinary BTs in the open world (btareas.h): inventory, rain over a BT area, single BTs (null-locator setups), the gazer R+0x24 raise, world-change cleanup.
 BTAREAS_SRC = btareas_test.cpp btareas.cpp discovery.cpp
-BTAREAS_MUTANTS = BTAREA_STAMP BTAREA_BOUNDS BTAREA_LAB BTAREA_THREAD BTAREA_LOADED BTAREA_WORLD_GATE BTAREA_PINS BTAREA_CLEARED BTAREA_ONCE BTAREA_MOVE_ACTIVE BTAREA_MOVE_VERIFY BTAREA_DROP_FOREIGN BTAREA_WORLD_RESET BTAREA_RENEW BTAREA_FORCE_GATE BTAREA_HANDS_REFUSE BTAREA_UNIT_SLOT BTAREA_BODY_STREAM BTAREA_DERIVED_SCENE BTAREA_POOL_VERIFY BTAREA_RELEASE_VERIFY
+BTAREAS_MUTANTS = BTAREA_STAMP BTAREA_BOUNDS BTAREA_LAB BTAREA_THREAD BTAREA_LOADED BTAREA_WORLD_GATE BTAREA_PINS BTAREA_CLEARED BTAREA_ONCE BTAREA_MOVE_GATE BTAREA_SETUP BTAREA_ENTITY_RAISE BTAREA_WORLD_RESET BTAREA_RENEW BTAREA_HANDS_REFUSE BTAREA_UNIT_SLOT BTAREA_BODY_STREAM BTAREA_DERIVED_SCENE BTAREA_POOL_VERIFY BTAREA_RELEASE_VERIFY
 build/btareas-test: $(BTAREAS_SRC) btareas.h discovery.h | build
 	$(CXX) $(FLAGS) $(BTAREAS_SRC) -o $@
 btareas-test: build/btareas-test

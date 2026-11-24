@@ -1,52 +1,47 @@
 #pragma once
-// Ordinary BTs (gazers, catcher jellyfish, hands) in the open world — lab commands only (`puppet.cargo`, needs
-// `puppet_probe` and the game thread). Build 13300582 (RVAs, image base 0x140000000).
-// Evidence, unknowns and live probe sequence: mod/game_offsets.md, "Ordinary BTs in the open world".
+// Ordinary BTs (gazers, catcher jellyfish, hands) in the open world, build 13300582 (RVAs, image base 0x140000000).
+// Evidence, unknowns and the live probe sequence: mod/game_offsets.md, "Ordinary BTs in the open world".
+// In development, 2026-11-24: game-free tests only.
 //
-// Commands (stamped: "VERB ARGS... STAMP" in puppet.cargo):
-//   btinv                                      read only: gazer manager G=*(image+0x7bebec0) (vtable, reflected type,
-//                                              timefall byte +0x238, sampled pos +0x118, live ids +0x78, registered
-//                                              BT areas +0x320, active areas +0x330), each registered area (vtable,
-//                                              type, Scene-derived check by type-id range on 0x4b297f0, position +0x20,
-//                                              radius +0x22c, byte +0x29b, UUID +0x98, objects Location/UUID when
-//                                              Scene-derived), hunter manager H=*(image+0x7becbd0) (+0x140 crowd),
-//                                              jellyfish manager J=*(image+0x7becbc0), actor manager M=*(image+0x7bbb8c0)
-//                                              gazer (0x3da58a8) and jellyfish (0x3da81d8) units (vt[+0x28], vt[+0x38],
-//                                              pool/live/realized, unit resource R, R+0x38 body stream, first actor's
-//                                              vt[+0xb8]), streaming map holders for those resources/areas, catcher
-//                                              cleared spheres, and this module's active state.
-//   btarea X Y Z RADIUS [density] [move] [force]
-//                                              places the game's own timed non-saved rain influence (0x2e14f60 on
-//                                              W=*(image+0x7bf83b8), renewed while in the same settled world) at
-//                                              (X, Y, Z) with RADIUS (10..500 m). Refused inside a catcher cleared
-//                                              sphere (C+0xa8/+0xb0: weather reads clear there) or while a btarea is
-//                                              already active. When (X,Y,Z) lies inside a registered BT area, rain
-//                                              activates it without mutating any area object. Outside every registered
-//                                              area, `move` opts into relocating the nearest inactive registered area's
-//                                              +0x20/+0x22c (verified on write and restored at btarea_drop; forgotten
-//                                              without writing on a world change). Optional `density` (0..16) asks for
-//                                              that many gazers on a ring inside RADIUS via `btat gazer` (requires
-//                                              `force` while DSGazerGameActor::vt[+0xb8] null-locator safety is
-//                                              unverified in ds.exe).
-//   btarea_state                               read only: active btarea, owned bt actors, G+0x238 and active areas.
-//   btarea_drop                                releases any actors made by btarea (in the same world), restores any
-//                                              moved registered area's +0x20/+0x22c after re-verifying G, membership,
-//                                              vtable, UUID and written values, and expires the mod's rain influence
-//                                              (lifetime 0.05 s on the mod's owner key).
-//   btat gazer|jellyfish|hands X Y Z [force]   single BT at (X, Y, Z). `hands` (or `hunter`) always refuses until the
-//                                              hunter crowd spawn call on H=*(image+0x7becbd0) is extracted from ds.exe.
-//                                              `gazer` and `jellyfish` locate the loaded unit (exact vtable or derived
-//                                              subclass by reflected type-id range), check a free pool slot, loaded
-//                                              body stream (R+0x38), and unit->vt[+0x28] == 0x2dcff20. Refused by
-//                                              default (logging exact unit->vt[+0x28] and actor->vt[+0xb8] RVAs) until
-//                                              `force` is passed for a lab null-locator probe through pinned 0x2dcff20;
-//                                              verifies native lookup 0x22fa980 against the exact pool and records the
-//                                              id for `btrelease`.
-//   btrelease                                  releases every actor in this module's owned ledger via pinned 0x22fbd10
-//                                              and verifies native lookup 0x22fa980 == 0 and actor+0x20 == 0.
+// C++ API (Strandbox, jobs): one Holder per owner; place(), spawn(), releaseAll(), drop() and tick() on the game thread,
+// with a Gate whose `job` is set (the caller supplies the world conditions). The lab commands below (`puppet.cargo`,
+// stamped "VERB ARGS... STAMP") go through run() and need `puppet_probe` instead.
 //
-// World change (a load, Game Over, or another porter/manager): forgets all owned actor ids and any active btarea
-// without writing to old area objects or releasing old ids in the new world.
+//   btinv                                      read only: gazer manager G=*(image+0x7bebec0) (timefall byte +0x238,
+//                                              sampled pos +0x118, live ids +0x78, registered BT areas +0x320, active
+//                                              +0x330), each registered area (vtable, reflected type, Scene-derived by
+//                                              type-id range on 0x4b297f0, position +0x20, radius +0x22c, byte +0x29b,
+//                                              UUID +0x98, objects Location/UUID when Scene-derived), the inferred hunter
+//                                              manager H=*(image+0x7becbd0) (+0x140 crowd), jellyfish manager
+//                                              J=*(image+0x7becbc0), the actor manager's gazer (0x3da58a8) and jellyfish
+//                                              (0x3da81d8) units (vt[+0x28], vt[+0x38], pool/live/realized, resource R,
+//                                              R+0x24, R+0x38 body stream, a free actor's vt[+0xb8]), streaming map
+//                                              holders, catcher cleared spheres and this module's state.
+//   btarea X Y Z RADIUS [density] [move]       the game's own timed, non-saved rain influence (0x2e14f60 on
+//                                              W=*(image+0x7bf83b8), keyed by this Holder, renewed every 15 s in the same
+//                                              settled world) at (X, Y, Z) with RADIUS (10..500 m). Refused inside a
+//                                              catcher cleared sphere (the weather map reads clear there) and while this
+//                                              Holder has an area. Inside a registered BT area the rain activates it (live
+//                                              2026-11-12); no area object is written. `move` (relocating a registered
+//                                              area) is refused: not verified. `density` N: N gazers on a ring inside
+//                                              RADIUS, as btat gazer.
+//   btarea_state                               read only: this Holder's area and actors, G+0x238 and the active areas.
+//   btarea_drop                                releases the actors btarea made (same world) and expires this Holder's
+//                                              rain influence (lifetime 0.05 s on its owner key).
+//   btat gazer|jellyfish|hands X Y Z           one BT at (X, Y, Z) with no locator through the unit's insertion
+//                                              vt[+0x28] (0x2dcff20 for both units, read in ds.exe). The setups
+//                                              (gazer vt[+0xb8] 0x2994b40, jellyfish 0x29aad00) test the locator for null
+//                                              (game_offsets.md). Needs a free pool slot and a loaded body stream (R+0x38).
+//                                              For gazers R+0x24 (MaxEntityCount, read by the gazer unit at every
+//                                              realization through 0x22f78f0) is raised by one per owned gazer and put back
+//                                              when the last one is released. `hands` (or `hunter`) is refused: not
+//                                              verified (no hunter crowd spawn call is known). `force` is accepted and
+//                                              ignored (older command files).
+//   btrelease                                  releases every owned actor through 0x22fbd10 and checks the native lookup
+//                                              0x22fa980 == 0 and actor+0x20 == 0.
+//
+// World change (a load, Game Over, another porter or manager): forgets the area and every owned actor id without a
+// write or a release (they name other objects in the new world).
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -80,7 +75,7 @@ constexpr uint64_t AreaPosition=0x20,AreaUuid=0x98,AreaObjectsRef=0x158,AreaStre
 constexpr uint64_t SceneTypeDesc=0x4b297f0,SceneClass=0x3d161d0,SceneResourceClass=0x3d15558;
 constexpr uint64_t TypeIdOffset=0x0,TypeRangeOffset=0x2;
 
-// Hunter manager H = *(image+0x7becbd0): +0x140 non-zero while a hunter crowd ("hands") is up.
+// Hunter manager H = *(image+0x7becbd0) (inferred by its use): +0x140 non-zero while a hunter crowd ("hands") is up.
 constexpr uint64_t HunterCrowd=0x140;
 
 // Actor manager M = *(image+0x7bbb8c0): units +0x440/+0x448.
@@ -90,6 +85,8 @@ constexpr uint64_t UnitFirst=0x30,UnitPool=0x40,UnitActors=0x48,UnitResource=0x8
 constexpr uint64_t UnitInsertSlot=0x28,UnitKindSlot=0x38;
 constexpr uint64_t ResourcePool=0x20,ResourceEntities=0x24,ResourceBodyStream=0x38,ResourceUuid=0x40;
 constexpr uint64_t ActorId=0x8,ActorLocator=0x18,ActorLive=0x20,ActorLod=0x24,ActorPos=0x28,ActorBody=0x68,ActorSetupSlot=0xb8;
+// Live gazer state (game_offsets.md "BTs: what destroys a gazer"): life +0x180 (float), detection byte +0x1a8, flags
+// +0x1b4 (bit 3 dead, bit 20 a gazer made for the moment).
 constexpr uint64_t GazerLife=0x180,GazerDetect=0x1a8,GazerFlags=0x1b4;
 
 // Catcher manager C = *(image+0x7bee060): cleared spheres +0xa8/+0xb0 (4 floats: x, y, radius, seconds), territories +0x308.
@@ -103,9 +100,13 @@ constexpr uint64_t CollectionClass=0x3ba7b40,CollectionCount=0x38,CollectionArra
 // Pinned native functions (16- or 32-byte prologues checked before any call).
 constexpr uint64_t WeatherRainFn=0x2e14f60,WeatherClearFn=0x2e14fa0;
 constexpr uint64_t GenericInsertFn=0x2dcff20,ActorByIdFn=0x22fa980,ActorReleaseFn=0x22fbd10;
+// The actors' setups vt[+0xb8], read in ds.exe: each tests the locator for null (game_offsets.md, "Ordinary BTs in the
+// open world"). btat refuses a unit whose free actor has another setup.
+constexpr uint64_t GazerSetupFn=0x2994b40,JellyfishSetupFn=0x29aad00;
 
 // Bounds & limits.
-constexpr uint32_t NoActor=0x1fffff,MaxUnits=256,MaxPool=2048,MaxAreas=256,MaxCleared=256,MaxDensity=16,MaxOwned=64;
+// Read bounds (sanity, not caps): the unit pools themselves limit how many BTs exist.
+constexpr uint32_t NoActor=0x1fffff,MaxUnits=1024,MaxPool=8192,MaxAreas=256,MaxCleared=256,MaxDensity=MaxPool;
 constexpr double MaxCoordinate=100000.0;
 constexpr float MinRadius=10.f,MaxRadius=500.f,RainLifetime=45.f,RainExpire=0.05f;
 constexpr uint64_t RenewMs=15000;
@@ -121,17 +122,17 @@ struct Command {
     Vec3 at{};
     float radius=0.f;
     uint32_t density=0;
-    bool move=false;     // btarea: opt-in to relocate nearest inactive registered BT area
-    bool force=false;    // btat / btarea density>0: opt-in lab null-locator probe through pinned 0x2dcff20
+    bool move=false;     // btarea: asks to relocate a registered BT area; always refused (not verified)
+    bool force=false;    // accepted and ignored (older command files)
 };
 bool isCleanup(Verb);
 std::optional<Command> parse(const std::string& line,const std::string& stamp);
 
-// Gate: lab (`puppet_probe` + command files), game thread, settled loaded world, plus inWorld/!inEvent/!riding
-// for non-cleanup write commands. Read-only (`btinv`, `btarea_state`) and cleanup (`btarea_drop`, `btrelease`)
-// require only lab, thread and a loaded world.
+// Gate: lab (`puppet_probe` + command files) or job (a Strandbox/job caller), game thread, settled loaded world, plus
+// inWorld/!inEvent/!riding for the commands that make something. Read-only (`btinv`, `btarea_state`) and cleanup
+// (`btarea_drop`, `btrelease`) need only lab or job, the thread and a loaded world.
 struct Gate {
-    bool lab=false,thread=false,loaded=false,inWorld=false,inEvent=false,riding=false;
+    bool lab=false,thread=false,loaded=false,inWorld=false,inEvent=false,riding=false,job=false;
 };
 std::string refusal(const Gate&,Verb);
 
@@ -191,9 +192,10 @@ bool inClearedSphere(const std::vector<std::array<float,4>>& spheres,const Vec3&
 
 // ---- Native adapter ----
 struct Api {
-    // Timed rain / clear influence on W = *(image+0x7bf83b8) with this module's dedicated owner key.
-    std::function<bool(const Vec3& at,float radius,float lifetime)> rain;
-    // Direct guarded write for `btarea ... move` / restore (pos +0x20, radius +0x22c).
+    // Timed rain influence on W = *(image+0x7bf83b8) keyed by `owner` (non-null: the save writer skips it; the same
+    // owner updates its own record).
+    std::function<bool(const Vec3& at,float radius,float lifetime,uint64_t owner)> rain;
+    // A guarded write (the gazer resource's R+0x24 raise and its give-back).
     std::function<bool(uint64_t at,const void* from,size_t n)> poke;
     // Pinned actor calls: 0x2dcff20(unit, setup, &outId), 0x22fa980(M, id), 0x22fbd10(M, &id).
     std::function<bool(uint64_t unit,const Vec3& at,uint32_t& outId)> insert;
@@ -219,18 +221,25 @@ struct ActiveArea {
     uint32_t density=0;
     uint64_t lastRenewMs=0;
     uint64_t gazerManager=0,weatherState=0;
-    // Matched (unmoved) or relocated registered BT area.
+    // The registered BT area that covers the point (0: none); never written.
     uint64_t area=0,areaVtable=0;
     Uuid areaUuid{};
-    bool moved=false;
-    Vec3 origPos{};
-    float origRadius=0.f;
 };
+// The gazer resource's MaxEntityCount (R+0x24) as this Holder raised it: put back to `original` when the last owned
+// gazer is released, only while it still reads `written`; forgotten without a write on a world change.
+struct EntityRaise { uint64_t resource=0; uint32_t original=0,written=0; };
 
 class Holder {
 public:
     bool run(const discovery::Sampler&,uint64_t porter,uint64_t nowMs,const Command&,const Gate&,const Api&,const Log&);
     void tick(const discovery::Sampler&,uint64_t porter,uint64_t nowMs,const Gate&,const Api&,const Log&);
+    // The typed API (Strandbox, jobs): the same work as the lab commands, without parsing.
+    bool place(const discovery::Sampler&,uint64_t porter,uint64_t nowMs,const Vec3& at,float radius,uint32_t density,const Gate&,const Api&,const Log&);
+    bool spawn(const discovery::Sampler&,uint64_t porter,uint64_t nowMs,Kind,const Vec3& at,const Gate&,const Api&,const Log&);
+    bool releaseAll(const discovery::Sampler&,uint64_t porter,uint64_t nowMs,const Gate&,const Api&,const Log&);
+    bool drop(const discovery::Sampler&,uint64_t porter,uint64_t nowMs,const Gate&,const Api&,const Log&);
+    uint64_t ownerKey() const {return reinterpret_cast<uint64_t>(&area_);}
+    const EntityRaise& raise() const {return raise_;}
 
     bool areaActive() const {return area_.active;}
     const ActiveArea& area() const {return area_;}
@@ -239,13 +248,16 @@ public:
     unsigned worldResets() const {return worldResets_;}
 private:
     bool checkWorld(const discovery::Sampler&,uint64_t porter,bool loaded,const Log&);
-    bool spawnOne(const discovery::Sampler&,const Snapshot&,Kind,const Vec3&,bool force,bool fromArea,const Api&,const Log&);
+    bool spawnOne(const discovery::Sampler&,const Snapshot&,Kind,const Vec3&,bool fromArea,const Api&,const Log&);
+    void raiseEntities(const discovery::Sampler&,const BtUnitInfo&,const Api&,const Log&);
+    void lowerEntities(const discovery::Sampler&,const Api&,const Log&);
     bool releaseLedger(const discovery::Sampler&,bool areaOnly,const Api&,const Log&);
     std::string stateText(const discovery::Sampler&) const;
 
     uint64_t porter_=0,gazerManager_=0,actorManager_=0;
     ActiveArea area_;
     std::vector<OwnedActor> owned_;
+    EntityRaise raise_;
     unsigned rainRenewals_=0,worldResets_=0;
 };
 }

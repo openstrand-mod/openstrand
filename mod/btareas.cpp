@@ -185,7 +185,7 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
 #ifndef MUTANT_BTAREA_BOUNDS
         if(!finite(c.at))return std::nullopt;
 #endif
-        if(w.size()==6){if(w[5]!="force")return std::nullopt;c.force=true;}
+        if(w.size()==6){if(w[5]!="force")return std::nullopt;c.force=true;}   // accepted and ignored
         return c;
     }
     return std::nullopt;
@@ -193,7 +193,7 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
 
 std::string refusal(const Gate& g,Verb v){
 #ifndef MUTANT_BTAREA_LAB
-    if(!g.lab)return "needs puppet_probe and command files";
+    if(!g.lab&&!g.job)return "needs puppet_probe and command files (or a job caller)";
 #endif
 #ifndef MUTANT_BTAREA_THREAD
     if(!g.thread)return "not on the game thread";
@@ -300,7 +300,7 @@ Snapshot readSnapshot(const discovery::Sampler& s){
                 BtAreaInfo info;info.address=a;
                 if(rd(s,a,avt)&&avt>=s.base&&avt-s.base<MaxImageSpan)info.vtable=avt-s.base;
                 info.typeRva=reflectedType(s,a);
-                info.sceneDerived=(info.vtable==SceneClass||info.vtable==SceneResourceClass||isDerivedFrom(s,a,SceneTypeDesc));
+                info.sceneDerived=(info.vtable==SceneClass||isDerivedFrom(s,a,SceneTypeDesc));   // SceneResource (0x3d15558) is not a Scene
                 info.active=std::find(activeList.begin(),activeList.end(),a)!=activeList.end();
                 rd(s,a+AreaPosition,info.position);
                 rd(s,a+AreaRadius,info.radius);
@@ -407,15 +407,15 @@ bool Holder::checkWorld(const discovery::Sampler& s,uint64_t porter,bool loaded,
     uint64_t gm=0,am=0;
     rd(s,s.base+GazerManagerSlot,gm);
     rd(s,s.base+ActorManagerSlot,am);
-    const bool hadState=area_.active||!owned_.empty();
+    const bool hadState=area_.active||!owned_.empty()||raise_.resource;
     const bool changed=!loaded||(porter_&&porter&&porter!=porter_)||(gazerManager_&&gm&&gm!=gazerManager_)
                        ||(actorManager_&&am&&am!=actorManager_);
     if(changed&&hadState){
         const size_t nOwned=owned_.size();
-        const bool hadArea=area_.active,wasMoved=area_.moved;
-        area_=ActiveArea{};owned_.clear();++worldResets_;
-        if(log)log("BTAREA world changed: forgot "+(hadArea?std::string(wasMoved?"moved area (not written back)":"active rain area"):"no area")
-                   +" and "+std::to_string(nOwned)+" owned BT actor(s) (never released in the new world)\n");
+        const bool hadArea=area_.active;
+        area_=ActiveArea{};owned_.clear();raise_=EntityRaise{};++worldResets_;
+        if(log)log("BTAREA world changed: forgot "+std::string(hadArea?"the rain area":"no area")
+                   +", "+std::to_string(nOwned)+" owned BT actor(s) (never released in the new world) and any R+0x24 raise (not written back)\n");
     }
     if(loaded&&porter){porter_=porter;if(gm)gazerManager_=gm;if(am)actorManager_=am;}
     else if(!loaded){porter_=0;gazerManager_=0;actorManager_=0;}
@@ -430,24 +430,25 @@ std::string Holder::stateText(const discovery::Sampler& s) const {
     o<<"BTAREA state: area "<<(area_.active?"active":"off");
     if(area_.active){
         o<<" at "<<num(area_.at[0])<<","<<num(area_.at[1])<<","<<num(area_.at[2])<<" r="<<num(area_.radius)
-         <<" density="<<area_.density<<" moved="<<(area_.moved?"yes":"no")<<" targetArea="<<hex(area_.area)
+         <<" density="<<area_.density<<" coveringArea="<<hex(area_.area)
          <<" renewals="<<rainRenewals_;
     }
     o<<"; owned="<<owned_.size()<<"; live G+0x238="<<unsigned(snap.timefall)
      <<" areas="<<snap.areas.size()<<" active="<<actAreas<<" liveGazerIds="<<snap.liveGazerIds
-     <<" hunterCrowd="<<hex(snap.hunterCrowd)<<" resets="<<worldResets_<<"\n";
+     <<" hunterCrowd="<<hex(snap.hunterCrowd)<<" resets="<<worldResets_;
+    if(raise_.resource)o<<" gazerR+0x24 raised "<<raise_.original<<"->"<<raise_.written<<" on "<<hex(raise_.resource);
+    o<<"\n";
     return o.str();
 }
 
-bool Holder::spawnOne(const discovery::Sampler& s,const Snapshot& snap,Kind kind,const Vec3& at,bool force,bool fromArea,const Api& api,const Log& log){
+bool Holder::spawnOne(const discovery::Sampler& s,const Snapshot& snap,Kind kind,const Vec3& at,bool fromArea,const Api& api,const Log& log){
     auto refuse=[&](const std::string& why){if(log)log(std::string("BTAT ")+kindName(kind)+" refused: "+why+"\n");return false;};
     if(kind==Kind::Hands){
 #ifndef MUTANT_BTAREA_HANDS_REFUSE
-        return refuse("hunter ('hands') crowd spawn call on H="+hex(snap.hunterManager)+" (+0x140="+hex(snap.hunterCrowd)
-                      +") is not yet extracted from ds.exe; run btinv and disassemble H=*(image+0x7becbd0)");
+        return refuse("not verified: no hunter ('hands') crowd spawn call is known in ds.exe (inferred manager H="+hex(snap.hunterManager)
+                      +", +0x140="+hex(snap.hunterCrowd)+"); nothing written");
 #endif
     }
-    if(owned_.size()>=MaxOwned)return refuse("owned BT actor limit ("+std::to_string(MaxOwned)+") reached; btrelease first");
     if(!actorPins(s))return refuse("pinned actor prologues (0x2dcff20 / 0x22fa980 / 0x22fbd10) differ from build 13300582");
     if(!api.insert||!api.findActor||!api.releaseActor)return refuse("no native actor adapter");
     const BtUnitInfo* unit=nullptr;
@@ -465,14 +466,14 @@ bool Holder::spawnOne(const discovery::Sampler& s,const Snapshot& snap,Kind kind
     if(!(unit->streamFlags&0x80)||!unit->bodyObject)
         return refuse(std::string(kindName(kind))+" unit resource "+hex(unit->resource)+" body stream R+0x38 is not loaded (flags "+hex(unit->streamFlags)+", object "+hex(unit->bodyObject)+")");
 #endif
-#ifndef MUTANT_BTAREA_FORCE_GATE
-    if(!force){
-        return refuse("actor->vt[+0xb8] ("+hex(unit->freeActorSetupRva)+") null-locator safety is unverified in ds.exe "
-                      "(unit "+hex(unit->unit)+" vt[+0x28]="+hex(unit->insertRva)+" freeSlot="+hex(unit->freeActor)
-                      +" R="+hex(unit->resource)+" body="+hex(unit->bodyObject)+"); inspect vt[+0xb8] or pass 'force' for a lab probe");
-    }
-#else
-    (void)force;
+#ifndef MUTANT_BTAREA_SETUP
+    // The setups read in ds.exe test the locator for null: gazer 0x2994b40 (0x2994b8b, 0x2994e60, 0x2994f54; with none it
+    // takes the registered BT area that holds the point, else it is a gazer of the moment), jellyfish 0x29aad00 (0x29aad27).
+    // Any other setup is not verified for a null locator.
+    const uint64_t setup=kind==Kind::Gazer?GazerSetupFn:JellyfishSetupFn;
+    if(unit->freeActorSetupRva!=setup)
+        return refuse("not verified: the free actor's setup vt[+0xb8] is "+hex(unit->freeActorSetupRva)+", not "+hex(setup)
+                      +" (the one read in ds.exe for a null locator); nothing written");
 #endif
     uint32_t outId=NoActor;
     const bool ok=api.insert(unit->unit,at,outId);
@@ -498,6 +499,7 @@ bool Holder::spawnOne(const discovery::Sampler& s,const Snapshot& snap,Kind kind
 #endif
     OwnedActor o;o.id=outId;o.kind=kind;o.actor=found;o.unit=unit->unit;o.resource=unit->resource;o.at=at;o.fromArea=fromArea;
     owned_.push_back(o);
+    if(kind==Kind::Gazer)raiseEntities(s,*unit,api,log);
     if(log)log(std::string("BTAT ")+kindName(kind)+" created id="+hex(outId)+" actor="+hex(found)+" unit="+hex(unit->unit)
                +" at "+num(at[0])+","+num(at[1])+","+num(at[2])+"\n");
     return true;
@@ -531,6 +533,7 @@ bool Holder::releaseLedger(const discovery::Sampler& s,bool areaOnly,const Api& 
         if(log)log("BTRELEASE "+std::string(kindName(o.kind))+" id="+hex(o.id)+" actor="+hex(o.actor)+" released and verified\n");
     }
     owned_=std::move(remaining);
+    lowerEntities(s,api,log);
     if(!released&&allOk&&log)log("BTRELEASE nothing owned to release\n");
     return allOk;
 }
@@ -596,7 +599,7 @@ bool Holder::run(const discovery::Sampler& s,uint64_t porter,uint64_t nowMs,cons
 
     if(c.verb==Verb::At){
         const auto snap=readSnapshot(s);
-        return spawnOne(s,snap,c.kind,c.at,c.force,false,api,log);
+        return spawnOne(s,snap,c.kind,c.at,false,api,log);
     }
 
     if(c.verb==Verb::AreaDrop){
@@ -608,31 +611,8 @@ bool Holder::run(const discovery::Sampler& s,uint64_t porter,uint64_t nowMs,cons
             return false;
         }
         std::ostringstream out;
-        if(area_.moved){
-            uint64_t gm=0;rd(s,s.base+GazerManagerSlot,gm);
-            const auto snap=readSnapshot(s);
-            const BtAreaInfo* cur=nullptr;
-            for(const auto& a:snap.areas)if(a.address==area_.area){cur=&a;break;}
-#ifndef MUTANT_BTAREA_DROP_FOREIGN
-            if(gm!=area_.gazerManager||!cur||cur->vtable!=area_.areaVtable||cur->uuid!=area_.areaUuid
-               ||!nearVec(cur->position,area_.at)||std::fabs(cur->radius-area_.radius)>1e-3f){
-                out<<"BTAREA drop: moved area "<<hex(area_.area)<<" changed or vanished (gm="<<hex(gm)
-                   <<" present="<<(cur?"yes":"no")<<"): left untouched\n";
-            }else
-#endif
-            if(api.poke&&api.poke(area_.area+AreaPosition,area_.origPos.data(),sizeof area_.origPos)
-               &&api.poke(area_.area+AreaRadius,&area_.origRadius,sizeof area_.origRadius)){
-                Vec3 backPos{};float backR=0.f;
-                const bool ok=rd(s,area_.area+AreaPosition,backPos)&&rd(s,area_.area+AreaRadius,backR)
-                              &&nearVec(backPos,area_.origPos)&&std::fabs(backR-area_.origRadius)<=1e-3f;
-                out<<"BTAREA drop: restored area "<<hex(area_.area)<<" to "<<num(area_.origPos[0])<<","<<num(area_.origPos[1])<<","<<num(area_.origPos[2])
-                   <<" r="<<num(area_.origRadius)<<(ok?" (verified)":" (readback mismatch)")<<"\n";
-            }else{
-                out<<"BTAREA drop: failed to write original area transform back\n";
-            }
-        }
         if(weatherPins(s)&&api.rain){
-            api.rain(area_.at,area_.radius,RainExpire);
+            api.rain(area_.at,area_.radius,RainExpire,ownerKey());
             out<<"BTAREA drop: expired mod rain influence at "<<num(area_.at[0])<<","<<num(area_.at[1])<<","<<num(area_.at[2])<<"\n";
         }
         area_=ActiveArea{};
@@ -646,6 +626,9 @@ bool Holder::run(const discovery::Sampler& s,uint64_t porter,uint64_t nowMs,cons
 #endif
     if(!weatherPins(s)){if(log)log("BTAREA refused: weather influence prologues (0x2e14f60 / 0x2e14fa0) differ from build 13300582\n");return false;}
     if(!api.rain){if(log)log("BTAREA refused: no weather adapter\n");return false;}
+#ifndef MUTANT_BTAREA_MOVE_GATE
+    if(c.move){if(log)log("BTAREA refused: not verified: moving a registered BT area (G+0x328 entry +0x20/+0x22c, a scene the scene manager also places); nothing written\n");return false;}
+#endif
     const auto snap=readSnapshot(s);
     if(!snap.weatherState){if(log)log("BTAREA refused: weather state W=*(image+0x7bf83b8) is null\n");return false;}
 #ifndef MUTANT_BTAREA_CLEARED
@@ -672,53 +655,12 @@ bool Holder::run(const discovery::Sampler& s,uint64_t porter,uint64_t nowMs,cons
         next.area=covering->address;next.areaVtable=covering->vtable;next.areaUuid=covering->uuid;
         out<<"BTAREA point lies inside registered BT area "<<hex(covering->address)<<" (r="<<num(covering->radius)
            <<", active="<<(covering->active?"yes":"no")<<"): no area mutated\n";
-    }else if(c.move){
-        const BtAreaInfo* candidate=nullptr;double bestDist=1e30;
-        for(const auto& a:snap.areas){
-            if(!finite(a.position)||!(a.radius>0.f)||a.radius>5000.f)continue;
-#ifndef MUTANT_BTAREA_MOVE_ACTIVE
-            if(a.active)continue;
-#endif
-            const double d=dist2D(a.position,c.at);
-            if(d<bestDist){bestDist=d;candidate=&a;}
-        }
-        if(!candidate){
-            if(log)log("BTAREA refused: move requested, but no inactive registered BT area found in G+0x320/+0x328\n");
-            return false;
-        }
-        if(!api.poke){if(log)log("BTAREA refused: move requested, but no poke adapter\n");return false;}
-        if(!api.poke(candidate->address+AreaPosition,c.at.data(),sizeof c.at)
-           ||!api.poke(candidate->address+AreaRadius,&c.radius,sizeof c.radius)){
-            if(log)log("BTAREA refused: failed to write moved area position/radius\n");
-            return false;
-        }
-        Vec3 checkPos{};float checkR=0.f;
-        const bool verified=rd(s,candidate->address+AreaPosition,checkPos)&&rd(s,candidate->address+AreaRadius,checkR)
-                            &&nearVec(checkPos,c.at)&&std::fabs(checkR-c.radius)<=1e-3f;
-#ifndef MUTANT_BTAREA_MOVE_VERIFY
-        if(!verified){
-            api.poke(candidate->address+AreaPosition,candidate->position.data(),sizeof candidate->position);
-            api.poke(candidate->address+AreaRadius,&candidate->radius,sizeof candidate->radius);
-            if(log)log("BTAREA refused: moved area readback mismatch; rolled back\n");
-            return false;
-        }
-#else
-        (void)verified;
-#endif
-        next.area=candidate->address;next.areaVtable=candidate->vtable;next.areaUuid=candidate->uuid;
-        next.moved=true;next.origPos=candidate->position;next.origRadius=candidate->radius;
-        out<<"BTAREA relocated inactive BT area "<<hex(candidate->address)<<" from "<<num(candidate->position[0])<<","<<num(candidate->position[1])<<","<<num(candidate->position[2])
-           <<" r="<<num(candidate->radius)<<" to "<<num(c.at[0])<<","<<num(c.at[1])<<","<<num(c.at[2])<<" r="<<num(c.radius)<<"\n";
     }else{
         out<<"BTAREA no registered BT area covers "<<num(c.at[0])<<","<<num(c.at[1])<<","<<num(c.at[2])
-           <<": placing timed timefall rain only (brand-new area creation awaits G=0x7bebec0 registration handler from ds.exe; pass 'move' to test relocating an inactive area)\n";
+           <<": rain only (a new BT area needs the gazer manager's registration, not known)\n";
     }
 
-    if(!api.rain(c.at,c.radius,RainLifetime)){
-        if(next.moved&&api.poke){
-            api.poke(next.area+AreaPosition,next.origPos.data(),sizeof next.origPos);
-            api.poke(next.area+AreaRadius,&next.origRadius,sizeof next.origRadius);
-        }
+    if(!api.rain(c.at,c.radius,RainLifetime,ownerKey())){
         if(log)log("BTAREA refused: rain influence call failed\n");
         return false;
     }
@@ -734,10 +676,54 @@ bool Holder::run(const discovery::Sampler& s,uint64_t porter,uint64_t nowMs,cons
         for(uint32_t i=0;i<c.density;++i){
             const double ang=TwoPi*double(i)/double(c.density);
             Vec3 p{c.at[0]+ring*std::cos(ang),c.at[1]+ring*std::sin(ang),c.at[2]};
-            if(!spawnOne(s,snap,Kind::Gazer,p,c.force,true,api,log))break;
+            if(!spawnOne(s,readSnapshot(s),Kind::Gazer,p,true,api,log))break;
         }
     }
     return true;
+}
+
+void Holder::raiseEntities(const discovery::Sampler& s,const BtUnitInfo& unit,const Api& api,const Log& log){
+#ifndef MUTANT_BTAREA_ENTITY_RAISE
+    if(!unit.resource||!api.poke)return;
+    if(raise_.resource&&raise_.resource!=unit.resource){if(log)log("BTAT gazer R+0x24 not raised: another gazer resource is raised already\n");return;}
+    uint32_t now=0;if(!rd(s,unit.resource+ResourceEntities,now))return;
+    if(!raise_.resource){raise_.resource=unit.resource;raise_.original=now;}
+    else if(now!=raise_.written){if(log)log("BTAT gazer R+0x24 reads "+std::to_string(now)+", not the "+std::to_string(raise_.written)+" written: left as it is\n");return;}
+    uint32_t owned=0;for(const auto& o:owned_)if(o.kind==Kind::Gazer&&o.resource==unit.resource)++owned;
+    const uint32_t want=raise_.original+owned;
+    if(want<=now){raise_.written=now;return;}
+    if(!api.poke(unit.resource+ResourceEntities,&want,sizeof want)){if(log)log("BTAT gazer R+0x24 write refused\n");return;}
+    raise_.written=want;
+    if(log)log("BTAT gazer R+0x24 (MaxEntityCount) "+std::to_string(now)+" -> "+std::to_string(want)+"\n");
+#else
+    (void)s;(void)unit;(void)api;(void)log;
+#endif
+}
+void Holder::lowerEntities(const discovery::Sampler& s,const Api& api,const Log& log){
+    if(!raise_.resource)return;
+    for(const auto& o:owned_)if(o.kind==Kind::Gazer&&o.resource==raise_.resource)return;
+    uint32_t now=0;
+    if(rd(s,raise_.resource+ResourceEntities,now)&&now==raise_.written&&now!=raise_.original&&api.poke
+       &&api.poke(raise_.resource+ResourceEntities,&raise_.original,sizeof raise_.original)){
+        if(log)log("BTRELEASE gazer R+0x24 put back "+std::to_string(now)+" -> "+std::to_string(raise_.original)+"\n");}
+    else if(now!=raise_.written&&log)log("BTRELEASE gazer R+0x24 reads "+std::to_string(now)+", not the "+std::to_string(raise_.written)+" written: left as it is\n");
+    raise_=EntityRaise{};
+}
+bool Holder::place(const discovery::Sampler& s,uint64_t porter,uint64_t nowMs,const Vec3& at,float radius,uint32_t density,const Gate& g,const Api& api,const Log& log){
+    Command c;c.verb=Verb::Area;c.at=at;c.radius=radius;c.density=density;
+    if(!finite(at)||!std::isfinite(radius)||radius<MinRadius||radius>MaxRadius||density>MaxDensity){if(log)log("BTAREA refused: point, radius or density out of range\n");return false;}
+    return run(s,porter,nowMs,c,g,api,log);
+}
+bool Holder::spawn(const discovery::Sampler& s,uint64_t porter,uint64_t nowMs,Kind kind,const Vec3& at,const Gate& g,const Api& api,const Log& log){
+    Command c;c.verb=Verb::At;c.kind=kind;c.at=at;
+    if(!finite(at)){if(log)log("BTAT refused: point out of range\n");return false;}
+    return run(s,porter,nowMs,c,g,api,log);
+}
+bool Holder::releaseAll(const discovery::Sampler& s,uint64_t porter,uint64_t nowMs,const Gate& g,const Api& api,const Log& log){
+    Command c;c.verb=Verb::Release;return run(s,porter,nowMs,c,g,api,log);
+}
+bool Holder::drop(const discovery::Sampler& s,uint64_t porter,uint64_t nowMs,const Gate& g,const Api& api,const Log& log){
+    Command c;c.verb=Verb::AreaDrop;return run(s,porter,nowMs,c,g,api,log);
 }
 
 void Holder::tick(const discovery::Sampler& s,uint64_t porter,uint64_t nowMs,const Gate& g,const Api& api,const Log& log){
@@ -754,7 +740,7 @@ void Holder::tick(const discovery::Sampler& s,uint64_t porter,uint64_t nowMs,con
         if(log)log("BTAREA weather state changed: stopping rain renewal\n");
         return;
     }
-    if(api.rain(area_.at,area_.radius,RainLifetime)){
+    if(api.rain(area_.at,area_.radius,RainLifetime,ownerKey())){
         area_.lastRenewMs=nowMs?nowMs:1;++rainRenewals_;
     }
 }
@@ -775,12 +761,11 @@ Api nativeApi(discovery::Sampler& s){
     Api a;
     const uint64_t b=s.base;
     auto* sp=&s;
-    static char rainOwnerTag=0; // non-null identity key so the game's save writer skips it
-    a.rain=[sp,b](const Vec3& at,float radius,float lifetime){
-        if(!weatherPins(*sp)||!finite(at)||!std::isfinite(radius)||!std::isfinite(lifetime))return false;
+    a.rain=[sp,b](const Vec3& at,float radius,float lifetime,uint64_t owner){
+        if(!owner||!weatherPins(*sp)||!finite(at)||!std::isfinite(radius)||!std::isfinite(lifetime))return false;
         uint64_t w=0;if(!rd(*sp,b+WeatherStateSlot,w)||!w)return false;
         alignas(16) double pos[4]={at[0],at[1],at[2],0.0};
-        reinterpret_cast<void(*)(uint64_t,const double*,float,float,void*,bool)>(b+WeatherRainFn)(w,pos,radius,lifetime,&rainOwnerTag,false);
+        reinterpret_cast<void(*)(uint64_t,const double*,float,float,void*,bool)>(b+WeatherRainFn)(w,pos,radius,lifetime,reinterpret_cast<void*>(owner),false);
         return true;
     };
     a.poke=[](uint64_t at,const void* from,size_t n){return guardedWrite(at,from,n);};
