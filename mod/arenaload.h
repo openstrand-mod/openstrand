@@ -10,17 +10,33 @@
 //                                         links of its objects and graph with Location and UUID), the mission's
 //                                         large scene, the catcher territory and its body link, the areas, and what
 //                                         arenaload would do here.
-//   arenaload titan|whale [MODE] STAMP    asks the game for the arena where the player is: the arena's scene must be
-//                                         registered once and unloaded under a global root. MODE 0 (default): the
-//                                         mission's activation fact when the scene to load is the mission's large
-//                                         scene (the game's own ActivateMissionLargeScene / ActivateFreeMissionScene
-//                                         export), then Scene.SetForcedActivation(ForcedActive) on it; 1: the fact
-//                                         only; 2: the forced state only. Nothing is written before every check passed.
-//   arenaloaded STAMP                     read only: the load's progress and what is missing; once the scene is
-//                                         loaded, the territory listed with its scene record and the body data
-//                                         loaded, the mod asks catcherkeep and arenakeep 1 itself (once).
-//   arenaunload STAMP                     gives back exactly what arenaload set: the forced state to NoForcedState, the
-//                                         fact to false. The game then unloads the scene by its own rules.
+//   arenaload titan|whale STAMP           the arena's objects where the player is, in a world whose scene tree does not
+//                                         hold the arena (live 2026-11-24: the replays run in areas of their own): a
+//                                         streaming reference of the mod's linked to the arena scene's object
+//                                         collection by Location and UUID (the streaming manager's vt[+0x10]) and
+//                                         requested as the scene's own load step does (vt[+0x38], level 8).
+//   arenaload titan|whale template STAMP  the same request; arenaloaded then takes the file's own territory object (live
+//                                         2026-11-24: the file holds one DSCatcherTerritoryLocator, the template a Scene
+//                                         copies when it instantiates its objects; the copy's UUID is derived from the
+//                                         scene's, so the file has no object with the territory UUID a replay shows).
+//                                         Without `template` such a file is refused with the template named.
+//   arenaload titan|whale scene [MODE] STAMP   the other route, for a world that registers the arena's scene unloaded
+//                                         under a global root. MODE 0 (default): the mission's activation fact when the
+//                                         scene to load is the mission's large scene (ActivateMissionLargeScene /
+//                                         ActivateFreeMissionScene), then Scene.SetForcedActivation(ForcedActive); 1:
+//                                         the fact only; 2: the forced state only.
+//   arenaloaded STAMP                     the load's progress and what is missing. By Location: once the collection is
+//                                         loaded and holds the territory, a mod-owned scene record is set at T+0x1e0
+//                                         when that is null and the territory is listed the game's way (0x2a1cc50,
+//                                         which makes its unit and asks for the body data); once the body data is
+//                                         loaded the mod asks catcherkeep of the boss's type (once), so catcherfar
+//                                         X Y Z T runs as after a replay. Scene route: read only, then catcherkeep and
+//                                         arenakeep 1.
+//   arenaunload STAMP                     gives back exactly what was set. By Location (after catcherat_end,
+//                                         catcherfar_drop 0 and catcherfar_drop 1): the territory unlisted (0x2a270c0),
+//                                         the record nulled, the request released (vt[+0x38], level 0), the reference
+//                                         unlinked (vt[+0x20]). Scene route: the forced state to NoForcedState, the fact
+//                                         to false. Nothing is written before every check passed, in every command.
 #include "arenaplan.h"
 #include <optional>
 #include <string>
@@ -45,29 +61,58 @@ constexpr uint64_t SceneForced=0x330,SceneStep=0x331,SceneForceUnloadFact=0x370,
 constexpr uint64_t EntryUuid=0x10,EntryObject=0x20,EntryLinks=0x28;
 // The catcher manager's territories and the streaming strategy's area, as spawners.h and roomexit.h read them.
 constexpr uint64_t CatcherSlot=0x7bee060,TerritoryCount=0x308,TerritoryArray=0x310,TerritoryResource=0x70,TerritoryScene=0x1e0,ResourceBody=0x38;
+constexpr uint64_t TerritoryCentre=0x20,TerritoryRadius=0x80;
+// The streaming manager SM = *(image+0x7ae90e0) (vtable 0x3c1dec8): vt[+0x10] 0x1de3f30(SM, ref, {String, u32 hash}*,
+// UUID*) links a reference's handle to the entry of that Location and UUID (made when new); vt[+0x38] 0x1ddf0f0(SM,
+// ref, level) requests (0x1ddf180) or, with level 0, releases (0x1de6240); vt[+0x20] 0x1de6930(SM, ref) unlinks;
+// SM+0x99 set: shutting down, nothing is done. A loaded reference's flags byte has bit 7 (the negated level) and its
+// entry names the object at +0x20 (0x1dde990). An ObjectCollection (vtable 0x3ba7b40) lists its objects at +0x38
+// count / +0x40 array (0x241a33d walks them).
+constexpr uint64_t StreamSlot=0x7ae90e0,StreamClass=0x3c1dec8,StreamLinkFn=0x1de3f30,StreamAskFn=0x1ddf0f0,StreamRequestFn=0x1ddf180,
+    StreamReleaseFn=0x1de6240,StreamUnlinkFn=0x1de6930,StreamDown=0x99,CollectionClass=0x3ba7b40,CollectionCount=0x38,CollectionArray=0x40;
+// The Location map at SM+0xa0: buckets (0x28 bytes: +0x0 a hash, 0 when empty, +0x18 count / +0x20 array of entries)
+// and their number at SM+0xac (0x1de0440). The file's territory is the class the catcher manager lists (0x2a1cc50).
+constexpr uint64_t StreamMap=0xa0,StreamMapSize=0xac,BucketSize=0x28,BucketCount=0x18,BucketEntries=0x20,TerritoryClass=0x3daf128;
+constexpr uint8_t StreamLevel=8;constexpr uint64_t RecordSize=0x400,RecordPosition=0x20,RecordRadius=0x22c;
 constexpr uint64_t AreaSlot=0x7ae90e8,AreaId=0x48,AreaValid=0xa8;
 // Natives: Scene_ExportedSetForcedActivation(scene, ESceneForcedActiveState) and the re-evaluation it jumps to; the two
 // mission scene activation exports (arenaplan.h).
 constexpr uint64_t ForceFn=0x241dec0,Reevaluate=0x241c790,ActivateLarge=0x33c7010,ActivateFree=0x33c6e50;
 enum class Verb:uint8_t {Scene,Load,Loaded,Unload};
-struct Command {Verb verb=Verb::Scene;std::optional<Boss> boss;Uuid uuid{};uint32_t mode=0;};
+struct Command {Verb verb=Verb::Scene;std::optional<Boss> boss;Uuid uuid{};uint32_t mode=0;bool sceneRoute=false,templateRoute=false;};
 std::optional<Command> parse(const std::string&,const std::string& stamp);
 // The known objects of each arena (live, 2026-11-23): the Scene a kept territory names (T+0x1e0) and the territory.
 Uuid sceneUuid(Boss);Uuid territoryUuid(Boss);uint8_t catcherType(Boss);
-struct Gate {bool lab=false,thread=false,loaded=false,farFight=false;};
+// The arena scene's object collection as its replay links it (live, 2026-11-24): the streaming key of each arena.
+const char* objectsLocation(Boss);Uuid objectsUuid(Boss);
+// farFight: catcherfar borrows a territory. kept: catcherkeep holds references on the territory arenaload listed.
+struct Gate {bool lab=false,thread=false,loaded=false,farFight=false;std::function<bool(uint64_t territory)> kept={};};
+// Mod-owned memory for one boss, readable through the sampler: `ref` holds the address of a 16-byte handle (zero until
+// linked), `location` a {String, u32 hash} naming the Location, `record` a zeroed 0x400-byte scene record.
+struct Storage {uint64_t ref=0,location=0,record=0;};
 struct Api {
     arenaplan::LookupFn lookup;                                    // read only (arenaplan.h)
     std::function<void(uint64_t scene,uint8_t state)> force;       // 0x241dec0
     std::function<void(const Uuid& resource,bool enable,bool freeMission)> activate;   // 0x33c7010 / 0x33c6e50(.., 0)
+    std::function<Storage(Boss)> storage;                           // prepared once per boss, never reset while linked
+    std::function<void(uint64_t ref,uint64_t location,const Uuid& target)> link;   // SM vt[+0x10]
+    std::function<void(uint64_t ref,uint8_t level)> request;        // SM vt[+0x38]
+    std::function<void(uint64_t ref)> unlink;                       // SM vt[+0x20]
+    std::function<void(uint64_t record,const std::array<double,3>& at,float radius)> place;   // the record's +0x20 and +0x22c
+    std::function<void(uint64_t at,uint64_t value)> poke;           // T+0x1e0
+    std::function<void(uint64_t territory)> list,unlist;            // 0x2a1cc50 / 0x2a270c0 on a collection holding it
 };
 // What arenaload set, for arenaloaded and arenaunload. `large` is the game's object, not held: every use finds it
 // again in the manager's list at the same address with the same OriginalUUID first.
 struct State {bool active=false,forced=false,factSet=false,freeMission=false,held=false;Boss boss=Boss::Titan;
-    uint64_t large=0;Uuid largeUuid{},resourceUuid{};};
+    uint64_t large=0;Uuid largeUuid{},resourceUuid{};
+    // By Location: the mod's reference and what arenaloaded set up from the loaded collection.
+    bool stream=false,listed=false,recordSet=false,templated=false;uint64_t manager=0,ref=0,entry=0,record=0,territory=0;
+    Uuid territoryKey{};};   // the UUID of the territory arenaloaded took: the instance's, or the template's own
 enum class Progress:uint8_t {Refused,Waiting,Complete};
 bool scene(const discovery::Sampler&,const Command&,const Gate&,const Api&,const State&,const Log&);
 bool load(const discovery::Sampler&,const Command&,const Gate&,const Api&,State&,const Log&);
-Progress loaded(const discovery::Sampler&,const Gate&,const State&,const Log&);
+Progress loaded(const discovery::Sampler&,const Gate&,const Api&,State&,const Log&);
 bool unload(const discovery::Sampler&,const Gate&,const Api&,State&,const Log&);
 Api native(uint64_t base);   // the callers above check each prologue before a call
 }
