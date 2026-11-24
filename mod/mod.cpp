@@ -148,6 +148,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "humanload.h"
 #include "bossapi.h"
 #include "whaleclamp.h"
+#include "moverclamp.h"
 #include "spawnreg.h"
 #include "bosstrap.h"
 #include "multiboss.h"
@@ -998,7 +999,7 @@ struct Runtime final:ds::Transport {
             // The ghost's territory has no scene record: catcherfar's stand-in (S 1) is set there for its fight.
             sp::Command c;c.verb=sp::Verb::CatcherFar;c.at=at;c.hasAt=true;c.type=ba::catcherType(k);c.mode=k==ba::Kind::Ghost?1:0;c.keyed=true;c.trap=key;c.fights=uint8_t(mod::multiboss::MaxFights);
             // A held whale roams its route like any whale; its own OverridePosition holds it (x.anchor below).
-            c.path=b==ba::Behaviour::Hold&&k!=ba::Kind::Whale?sp::PathMode::Hold:b==ba::Behaviour::Toward?sp::PathMode::Toward:sp::PathMode::Move;
+            c.path=b==ba::Behaviour::Hold&&k==ba::Kind::Titan?sp::PathMode::Hold:b==ba::Behaviour::Toward?sp::PathMode::Toward:sp::PathMode::Move;
             if(runSpawner(c,anchorNow(),true,0,false))return R::Ok;why=spawnWhy;return R::Refused;};
         x.entity=[record](uint32_t key)->uint64_t{const auto f=record(key);return f?f->entity:0;};
         x.fighting=[record](uint32_t key){return record(key).has_value();};
@@ -1016,6 +1017,15 @@ struct Runtime final:ds::Transport {
         // A held whale: the game's own MsgDsNotify OverridePosition sent to its entity on the game thread (bossapi.h).
         x.anchor=[this,record](uint32_t key,const ba::Vec3& at,bool on,std::string& why)->R{const auto f=record(key);if(!f||!f->entity){why="no entity";return R::Refused;}
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+            // The octopus and the quad: their locomotion mover's commit clamped to 20 m of the point (moverclamp.h).
+            {const auto it=bosses.bosses().find(key);
+             if(it!=bosses.bosses().end()&&(it->second.kind==ba::Kind::Octopus||it->second.kind==ba::Kind::Quad)){
+                if(!on){mod::moverclamp::release(f->entity);return R::Ok;}
+                if(!mod::moverclamp::hasMover(*sampler,f->entity)){why="not verified: its entity has no LocomotionMover, the clamp would not reach it";return R::Refused;}
+                if(!mod::moverclamp::installed()){try{mod::moverclamp::install(*sampler);note("MOVERCLAMP held catchers kept within 20 m of their points\n");}
+                    catch(const std::exception& e){why=std::string("the mover clamp is not installed: ")+e.what();return R::Refused;}}
+                if(!mod::moverclamp::hold(f->entity,at[0],at[1],mod::moverclamp::DefaultRadius)){why="the held table is full";return R::Refused;}
+                return R::Ok;}}
             const uint64_t B=sampler->base;
             why=ba::whaleAnchor(*sampler,f->entity,at,on,[B](uint64_t e,ba::NotifyMessage* m){reinterpret_cast<void(*)(uint64_t,ba::NotifyMessage*,int)>(B+ba::SendNotify)(e,m,0);});
             // The mover clamp (whaleclamp.h): the override alone did not hold a whale that attacks (live wh4).
@@ -1029,11 +1039,15 @@ struct Runtime final:ds::Transport {
             (void)at;(void)on;why="needs the game";return R::Refused;
 #endif
         };
-        x.anchored=[this,record](uint32_t key){const auto f=record(key);return f&&f->entity?ba::whaleAnchored(*sampler,f->entity):-1;};
+        x.anchored=[this,record](uint32_t key){const auto f=record(key);if(!f||!f->entity)return -1;
+            const auto it=bosses.bosses().find(key);
+            if(it!=bosses.bosses().end()&&(it->second.kind==ba::Kind::Octopus||it->second.kind==ba::Kind::Quad))return mod::moverclamp::holding(f->entity)?1:0;
+            return ba::whaleAnchored(*sampler,f->entity);};
         try{bosses.step(look,x,now);}catch(const std::exception& e){note((std::string("BOSSAPI step unavailable: ")+e.what()+"\n").c_str());}
         // No held whale left (released, another world): the clamp table is emptied (its components name nothing now).
         {bool any=false;for(const auto& [k,b]:bosses.bosses())any=any||(b.anchored&&(b.state==ba::State::Fighting||b.state==ba::State::Releasing));
-         if(!any&&mod::whaleclamp::held())mod::whaleclamp::releaseAll();}
+         if(!any&&mod::whaleclamp::held())mod::whaleclamp::releaseAll();
+         if(!any&&mod::moverclamp::held())mod::moverclamp::releaseAll();}
 #endif
     }
     // ---- The spawn registry (spawnreg.h): one front door for every boss and enemy ------------------------------------
@@ -9867,6 +9881,7 @@ struct Runtime final:ds::Transport {
         // The weapon slot overflow's detours point into this module: the game's bytes go back before it unloads, then a
         // moment for a job thread still inside allocate(). Overflow slots in use stay (their memory is not the module's).
         if(mod::whaleclamp::installed())mod::whaleclamp::uninstall();
+        if(mod::moverclamp::installed())mod::moverclamp::uninstall();
         if(mod::weaponslots::installed()){mod::weaponslots::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));}
         // All async readers must finish while their sampler, logs and Winsock
         // still exist (member destruction used to happen after Close/WSACleanup).
