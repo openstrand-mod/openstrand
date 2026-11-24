@@ -139,6 +139,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "bossstate.h"
 #include "unitcensus.h"
 #include "godmode.h"
+#include "muleat.h"
 #include "arenaload.h"
 #include "humanload.h"
 #include "bossapi.h"
@@ -378,6 +379,30 @@ struct Runtime final:ds::Transport {
     // One per boss (index 0 titan, 1 whale): a titan and a whale may be loaded at once (research/multiple-bosses.md).
     std::array<mod::arenaload::State,2> arenaLoads;
     static size_t arenaIndex(mod::arenaload::Boss b){return b==mod::arenaload::Boss::Titan?0:1;}
+    mod::muleat::State muleAtState;
+    std::optional<mod::muleat::Api> muleAtApi;
+    uint64_t muleAtPoll=0;
+    mod::muleat::Gate muleAtGate(bool gameContext){
+        mod::muleat::Gate g;g.thread=gameContext;g.lab=config.puppetProbe&&!cargoCommand.empty();
+        if(!sampler)return g;
+        const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+        g.loaded=cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)));
+        g.play=g.loaded&&inWorldNow()&&!inEvent&&!cache.local.vehicle;
+        g.porter=anchorNow().entity;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&g.manager,8);return g;}
+    void runMuleAt(const mod::muleat::Command& c,bool gameContext){
+        if(!sampler)return;
+        const auto g=muleAtGate(gameContext);auto log=[this](const std::string& t){note(t.c_str());};
+        if(!g.lab){log("MULEAT refused: lab command requires puppet_probe\n");return;}
+        try{if(c.verb==mod::muleat::Verb::Census){mod::muleat::census(*sampler,muleAtState,log);return;}
+            if(!muleAtApi)muleAtApi=mod::muleat::native(*sampler);
+            mod::muleat::command(*sampler,c,g,*muleAtApi,muleAtState,log);
+        }catch(const std::exception& e){log(std::string("MULEAT unavailable: ")+e.what()+"\n");}}
+    void tickMuleAt(uint64_t now,bool gameContext){
+        if(!sampler||!muleAtApi)return;
+        auto g=muleAtGate(gameContext);g.play=g.play&&g.lab&&now>=muleAtPoll;
+        if(g.play)muleAtPoll=now+250; // observe every load; poll pending streaming work at 250 ms
+        mod::muleat::tick(*sampler,g,*muleAtApi,muleAtState,
+            [this](const std::string& t){note(t.c_str());});}
     mod::spawners::WarriorState warriorMade;
     mod::spawners::HiggsState higgsMade;
     // humanload (humanload.h): Higgs (index 0) and the WW1 soldiers (1) streamed by Location, given back by humanunload. A
@@ -8609,7 +8634,7 @@ struct Runtime final:ds::Transport {
 #ifndef MOD_FAKE_NETWORK
                 tickLabTitans(now);
 #endif
-                tickRoomExit(now);tickBossState(now,gameContext);tickGodmode(now,gameContext);}
+                tickRoomExit(now);tickBossState(now,gameContext);tickGodmode(now,gameContext);tickMuleAt(now,gameContext);}
             stage="cargo command";stages.enter("cargo command",mod::nowUs());
 #ifdef MOD_FAKE_NETWORK
             // The fake world has no cargo calls, so nothing there takes puppet.cargo. It takes the one line whose effect is
@@ -8661,6 +8686,7 @@ struct Runtime final:ds::Transport {
                         cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)))};
                     mod::arenaplan::inspect(*sampler,*boss,g,mod::arenaplan::native(sampler->base),
                         [this](const std::string& row){note(row.c_str());});}
+                if(auto c=mod::muleat::parse(text,mod::runStamp()))runMuleAt(*c,gameContext);
                 if(auto c=mod::arenaload::parse(text,mod::runStamp()))runArenaLoad(*c,gameContext);
                 if(auto c=mod::humanload::parse(text,mod::runStamp()))runHumanLoad(*c,gameContext);
                 if(auto c=mod::bossapi::parse(text,mod::runStamp()))runBossLine(*c);

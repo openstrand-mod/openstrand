@@ -1,0 +1,96 @@
+#include "muleat.h"
+#include "spawners.h"
+#include "arenaload.h"
+#include <cstring>
+#include <iostream>
+#include <map>
+#include <stdexcept>
+#include <limits>
+using namespace mod::muleat;
+namespace sp=mod::spawners;
+#define CHECK(x) do {if(!(x))throw std::runtime_error(std::string(#x)+" at "+std::to_string(__LINE__));}while(0)
+struct Fake {
+    static constexpr uint64_t B=0x140000000,M=0x100000,UA=0x110000,R=0x120000,C=0x121000,D=0x122000;
+    std::map<uint64_t,std::array<uint8_t,4096>> pages;
+    State state;Gate g{true,true,true,true,0x1234,M};Request req{Kind::Mule,1,{10,20,30},0};std::string logged;
+    uint64_t next=0x200000,vtNext=0x5000000,codeNext=0x3000000;std::vector<uint64_t> us;std::map<uint32_t,uint64_t> live;
+    unsigned opens=0,inserts=0,releases=0,destroys=0,unlists=0;bool throws=false,noRelease=false,badPointers=false;Kind opened=Kind::Mule;
+    uint64_t alloc(size_t n=0x1000){auto p=next;next+=(n+4095)&~4095ull;for(size_t i=0;i<n;i+=4096)pages[(p+i)>>12]={};return p;}
+    void write(uint64_t a,const void* p,size_t n){for(size_t i=0;i<n;++i)pages[(a+i)>>12][(a+i)&4095]=static_cast<const uint8_t*>(p)[i];}
+    template<class T>void put(uint64_t a,T v){write(a,&v,sizeof v);}
+    template<class T>T get(uint64_t a){T v{};for(size_t i=0;i<sizeof v;++i)reinterpret_cast<uint8_t*>(&v)[i]=pages.at((a+i)>>12)[(a+i)&4095];return v;}
+    auto sampler(){return mod::discovery::Sampler{[this](uint64_t a,void* p,size_t n){for(size_t i=0;i<n;++i){auto it=pages.find((a+i)>>12);if(it==pages.end())return false;static_cast<uint8_t*>(p)[i]=it->second[(a+i)&4095];}return true;},B};}
+    Log log(){return [this](const std::string& x){logged+=x;};}
+    void object(uint64_t p,uint64_t type,bool derived=false){
+        const auto vt=vtNext;vtNext+=0x200;const auto fn=codeNext;codeNext+=0x10;
+        put(p,B+vt);put(B+vt,B+fn);uint8_t code[8]={0x48,0x8d,0x05,0,0,0,0,0xc3};
+        if(derived){const auto own=0x5500000+vt%0x100000;put(B+own+6,uint8_t(1));auto parents=alloc();put(B+own+0x60,parents);put(parents,B+type);type=own;}
+        const int32_t delta=int32_t(type-fn-7);std::memcpy(code+3,&delta,4);write(B+fn,code,8);put(p+0x18,uint32_t(1));
+    }
+    void list(){put(M+sp::Units,int32_t(us.size()));put(M+sp::UnitArray,UA);for(size_t i=0;i<us.size();++i)put(UA+8*i,us[i]);}
+    Fake(){
+        const uint64_t sm=0x1d0000;pages[sm>>12]={};put(B+mod::arenaload::StreamSlot,sm);put(sm,B+mod::arenaload::StreamClass);
+        put(B+mod::arenaload::StreamClass+0x10,B+mod::arenaload::StreamLinkFn);put(B+mod::arenaload::StreamClass+0x20,B+mod::arenaload::StreamUnlinkFn);put(B+mod::arenaload::StreamClass+0x38,B+mod::arenaload::StreamAskFn);
+        put(B+0x4c0dc60+0x20,B+0x2a96be0);put(B+0x4c0da70+0x20,B+0x2a952b0);
+        for(auto p:{M,UA,R,C,D})pages[p>>12]={};
+        put(B+sp::ActorManagerSlot,M);list();
+        for(const auto& p:pins())write(B+p.rva,p.bytes.data(),16);
+        object(R,sp::MuleResourceType);put(R+8,key(Kind::Mule));put(R+0x58,uint32_t(0));put(R+0x20,uint32_t(1));
+        object(C,0x5511000);put(R+0x60,C);put(R+0x68,C);put(R+0x70,C);put(R+0x80,uint64_t(0));put(C+0x20,uint32_t(1));auto ids=alloc();put(C+0x28,ids);put(ids,uint8_t(0));
+        auto h=alloc(),e=alloc();put(R+0x38,h);put(h,e);put(h+8,(uint64_t(0x80)<<52)|uint64_t(0x1d0000));put(e+0x20,D);put(e+0x10,Uuid{{0x88}});object(D,0x4af0ee0);put(D+8,Uuid{{0x88}});put(D+0x38,C);
+        auto ws=alloc(),table=alloc(),par=alloc();put(B+sp::WeaponSystemSlot,ws);put(ws+sp::WeaponTableCount,int32_t(1));put(ws+sp::WeaponTableData,table);put(table,par);
+        object(par,sp::WeaponParameterType);put(par+sp::WeaponParameterId,uint8_t(0));
+    }
+    Api api(){Api a;
+        a.open=[this](Kind k){++opens;opened=k;auto ref=alloc(),h=alloc(),e=alloc();put(ref,h);put(h,e);put(h+8,(uint64_t(0x80)<<52)|uint64_t(0x1d0000));put(e+0x10,key(k));put(e+0x20,R);put(R+8,key(k));put(R+0x58,muleType(k));return ref;};
+        a.request=[](uint64_t,uint8_t){};a.unlink=[this](uint64_t ref){put(get<uint64_t>(ref),uint64_t(0));};
+        a.bodyOpen=[this](uint64_t){auto ref=alloc(),h=alloc(),e=alloc();put(ref,h);put(h,e);put(h+8,(uint64_t(0x80)<<52)|uint64_t(0x1d0000));put(e+0x20,D);put(e+0x10,Uuid{{0x88}});return ref;};
+        a.clone=[this](uint64_t r,uint32_t n,uint64_t){auto p=alloc();for(size_t i=0;i<0x90;++i)put(p+i,get<uint8_t>(r+i));object(p,sp::MuleResourceType);Uuid id{{0x77,uint8_t(p>>12)}};put(p+8,id);put(p+0x20,n);put(p+0x24,n);put(p+0x30,uint8_t(0));return p;};
+        a.list=[this](uint64_t r){auto u=alloc(),arr=alloc(8*get<uint32_t>(r+0x20)+8);object(u,0x4c0d9b0,true);put(u+sp::UnitResource,r);uint32_t first=0;for(auto old:us)first+=get<uint32_t>(old+sp::UnitPool);
+            auto n=get<uint32_t>(r+0x20);put(u+sp::UnitPool,n);put(u+sp::UnitFirst,first);put(u+sp::UnitActors,arr);
+            for(uint32_t i=0;i<n;++i){auto actor=alloc(0x2000);object(actor,0x4c0d8f0,true);put(arr+8*i,actor);put(actor+8,(1u<<13)|(first+i));put(actor+sp::ActorUnit,u);}
+            us.push_back(u);list();};
+        a.unlist=[this](uint64_t r){++unlists;us.erase(std::remove_if(us.begin(),us.end(),[&](uint64_t u){return get<uint64_t>(u+sp::UnitResource)==r;}),us.end());list();};
+        a.locator=[this](const Vec3& at){auto p=alloc();object(p,0x4c0da70);Uuid id{{0x99,uint8_t(p>>12)}};put(p+8,id);put(p+0x20,at);return p;};
+        a.insert=[this](uint64_t u,const Setup& setup){++inserts;const auto arr=get<uint64_t>(u+sp::UnitActors);const auto n=get<uint32_t>(u+sp::UnitPool);
+            for(uint32_t i=0;i<n;++i){auto p=get<uint64_t>(arr+8*i);if(get<uint8_t>(p+sp::ActorLive))continue;auto r=get<uint64_t>(u+sp::UnitResource);
+                put(p+sp::ActorLive,uint8_t(1));put(p+0x18,setup.locator);put(p+sp::ActorConfig,badPointers?uint64_t(0):setup.config);put(p+sp::ActorUnitConfig,C);put(p+sp::ActorStream,r+0x38);put(p+sp::ActorPending,C);
+                put(p+sp::ActorWeaponIds,int32_t(1));put(p+sp::ActorWeaponIds+8,p+0x1200);put(p+0x1200,uint8_t(0));put(p+0x28,setup.at);
+                auto id=get<uint32_t>(p+8);live[id]=p;if(throws)throw std::runtime_error("native threw after insertion");return id;}return sp::NoActor;};
+        a.find=[this](uint32_t id){auto it=live.find(id);return it==live.end()?0:it->second;};
+        a.release=[this](uint32_t id){++releases;if(noRelease)return true;auto it=live.find(id);if(it==live.end())return false;put(it->second+sp::ActorLive,uint8_t(0));live.erase(it);return true;};
+        a.destroy=[this](uint64_t){++destroys;};a.poke=[this](uint64_t p,const void* from,size_t n){write(p,from,n);};return a;
+    }
+    bool spawn(){auto s=sampler();return mod::muleat::spawn(s,req,g,api(),state,log());}
+    void tick(){auto s=sampler();mod::muleat::tick(s,g,api(),state,log());}
+    void complete(){CHECK(spawn());tick();tick();}
+    bool release(){auto s=sampler();return mod::muleat::release(s,g,api(),state,log());}
+    bool drop(){auto s=sampler();return mod::muleat::drop(s,g,api(),state,log());}
+};
+int main(){try{
+    CHECK(parse("muleat demens 37 1 2 3 weapon=0x50 s","s")->request.count==37);
+    for(auto bad:{"muleat mule 0 1 2 3 s","muleat mule -1 1 2 3 s","muleat mule 8193 1 2 3 s","muleat mule 1 nan 2 3 s","muleat mule 1 1 2 3 weapon=256 s","muleat mule 1 1 2 3 old","muleat soldier 1 1 2 3 s"})CHECK(!parse(bad,"s"));
+    {Fake f;f.req.count=17;f.complete();CHECK(f.state.completed==17&&f.state.failure.empty());CHECK(f.inserts==17&&f.state.batches.size()==1&&f.state.batches[0].actors.size()==17);CHECK(f.logged.find("no patrol/camp supplied")!=std::string::npos);
+        auto s=f.sampler();census(s,f.state,f.log());CHECK(f.logged.find("owned 17")!=std::string::npos);CHECK(f.release()&&f.live.empty());CHECK(f.drop()&&f.us.empty());}
+    {Fake f;f.req.kind=Kind::Demens;f.complete();CHECK(f.inserts==1&&f.opened==Kind::Demens);auto o=f.state.batches[0].actors[0];CHECK(f.get<uint32_t>(o.locator+0x7c)==o.id&&f.get<uint8_t>(o.locator+0x78)==1);}
+    {Fake f;f.complete();f.req.count=3;f.complete();CHECK(f.inserts==4&&f.state.batches.size()==2);}
+    {Fake f;f.g.lab=false;auto s=f.sampler();Command c;c.verb=Verb::At;c.request=f.req;command(s,c,f.g,f.api(),f.state,f.log());CHECK(!f.opens);CHECK(f.spawn());} // typed API has no lab gate
+    for(int i=0;i<3;++i){Fake f;if(i==0)f.g.thread=false;if(i==1)f.g.loaded=false;if(i==2)f.g.play=false;CHECK(!f.spawn()&&!f.opens);}
+    {Fake f;f.req.at[0]=std::numeric_limits<double>::quiet_NaN();CHECK(!f.spawn()&&!f.opens);}
+    {Fake f;f.put(Fake::B+pins()[0].rva,uint8_t(0));CHECK(!f.spawn()&&!f.opens);}
+    {Fake f;CHECK(f.spawn());auto ref=f.state.streams[0].ref;auto e=f.get<uint64_t>(f.get<uint64_t>(ref));f.put(e+0x10,Uuid{{1}});f.tick();CHECK(!f.inserts&&f.us.empty());}
+    {Fake f;CHECK(f.spawn());f.object(Fake::R,0x5511000);f.tick();f.tick();CHECK(!f.inserts&&f.us.empty());}
+    {Fake f;CHECK(f.spawn());f.tick();f.put(Fake::R+0x70,uint64_t(0));f.tick();CHECK(!f.inserts&&f.state.batches.empty());}
+    {Fake f;CHECK(f.spawn());f.tick();auto u=f.alloc();f.object(u,0x4c0d9b0);f.put(u+sp::UnitFirst,uint32_t(0));f.put(u+sp::UnitPool,uint32_t(8192));f.us.push_back(u);f.list();f.tick();CHECK(!f.inserts&&f.state.batches.empty());}
+    {Fake f;f.badPointers=true;f.complete();CHECK(f.state.batches[0].actors.size()==1);CHECK(f.logged.find("new actor setup pointers invalid")!=std::string::npos);CHECK(f.get<uint8_t>(f.live.begin()->second+sp::ActorNoLod)==1);}
+    {Fake f;f.throws=true;f.complete();CHECK(f.inserts==1&&f.state.batches[0].actors.size()==1);CHECK(f.release());}
+    {Fake f;f.complete();auto& o=f.state.batches[0].actors[0];o.actor+=0x100;CHECK(!f.release()&&!f.releases);}
+    {Fake f;f.complete();f.noRelease=true;CHECK(!f.release()&&f.state.batches[0].actors.size()==1);}
+    {Fake f;f.complete();CHECK(!f.drop()&&!f.destroys&&!f.unlists);}
+    {Fake f;f.complete();f.g.loaded=false;f.tick();CHECK(f.state.batches.empty()&&f.state.retired.size()==1&&!f.releases&&!f.destroys);f.g.loaded=true;CHECK(f.release()&&!f.releases);}
+    {Fake f;f.put(uint64_t(0x1d0000)+mod::arenaload::StreamDown,uint8_t(1));CHECK(!f.spawn()&&!f.opens);}
+    {Fake f;CHECK(f.spawn());f.tick();f.put(Fake::D+8,Uuid{{1}});f.tick();CHECK(!f.inserts);}
+    {Fake f;f.complete();auto o=f.state.batches[0].actors[0];f.put(o.actor+sp::ActorLive,uint8_t(0));f.live.clear();CHECK(f.release()&&!f.releases&&f.state.batches[0].actors.empty());}
+    {Fake f;f.complete();f.g.loaded=false;f.tick();f.us.clear();f.list();f.live.clear();f.g.loaded=true;CHECK(f.drop()&&!f.releases&&f.state.retired.empty());}
+    std::cout<<"muleat fake: passed (streaming, derived classes, 17 actors, ownership, world change, guards)\n";return 0;
+}catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}}
