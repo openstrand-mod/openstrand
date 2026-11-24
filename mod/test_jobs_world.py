@@ -578,7 +578,42 @@ def bossTraps(library,world_):
             if before is None:os.environ.pop('XDG_STATE_HOME',None)
             else:os.environ['XDG_STATE_HOME']=before
 
-PROPERTIES=dict(convoy=convoy,all=allConvoy,arena=arena,traps=convoyTraps,server=serverRound,story=boardAndStory,hostile=hostileRace,bosstraps=bossTraps)
+def twoBossTraps(library,world_):
+    """A titan and a whale trap in one trigger (research/multiple-bosses.md): Dee alone; a driver per boss loads each
+    arena ahead and makes each fight at its own place when c1 fires; each boss is beaten by its own fight's life (the
+    titan at 0 does not finish the defeat while the whale fights); both are given back in order when the stage ends."""
+    global world;world=world_
+    trap=[{'id':'t3','when':{'checkpoint':'c1'},'do':[{'boss_trap':{'boss':'titan','at':[30,5,10]}},{'boss_trap':{'boss':'whale','at':[30,5,-10]}}]}]
+    stages=[{'id':'s1','objectives':[{'reach':['c1']}]},{'id':'s2','objectives':[{'defeat':'t3'}]},{'id':'s3','objectives':[{'reach':['c3']}]}]
+    with tempfile.TemporaryDirectory() as folder:
+        root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM);srv=server(root,port,relay,('--fight-visitors','4'))
+        games=[];before=os.environ.get('XDG_STATE_HOME')
+        try:
+            os.environ['XDG_STATE_HOME']=str(root/'state-Dee')
+            d=Game(folder,library,'Dee',(0,0,5),4,0,relay,{'virtual_pad':True,'jobs':True,'job_actions':'boss','job_arena_bosses':True});games.append(d)
+            d.lib.mod_test_arena_trap_boss.argtypes=[c.c_int,c.c_int,c.c_double]
+            put(d,'bt2',job('Two bosses',extra_triggers=trap,modes=('race',),team_min=1,stages=stages))
+            traps=lambda:d.status()['arena_traps'];fakes=lambda:d.status()['fake_arenas']
+            d.place((0,0,5));command(d,'load bt2 race')
+            oracle(run(games,8,lambda:jobs(d.status())['state']=='ready'),('not ready',jobs(d.status())))
+            command(d,'go');oracle(run(games,9,lambda:jobs(d.status())['state']=='running'),('not started',jobs(d.status())))
+            walk([d],[[(0,0,5),(20,0,5)]],8)
+            oracle(run(games,8,lambda:all(t['phase']=='fighting' for t in traps())),('not both fighting',traps(),fakes(),jobs(d.status())))
+            oracle(fakes()[0]['calls'][-1]=='spawn 30 10 5' and fakes()[1]['calls'][-1]=='spawn 30 -10 5',('each fight at its own place',fakes()))
+            d.lib.mod_test_arena_trap_boss(0,3,0);run(games,3)
+            oracle('Titan beaten.' in d.log() and jobs(d.status())['stage']==1,('the titan not beaten alone, or the defeat done without the whale',jobs(d.status()),traps()))
+            d.lib.mod_test_arena_trap_boss(1,3,0)
+            oracle(run(games,4,lambda:jobs(d.status())['stage']==2),('the whale at 0 not beaten',jobs(d.status()),traps()))
+            oracle(run(games,8,lambda:all(t['phase']=='idle' for t in traps())),('not given back',traps(),fakes()))
+            for k,boss in enumerate(('titan','whale')):
+                oracle(fakes()[k]['calls'][-4:]==['end','dropfar','dropkept','unload'] and not fakes()[k]['requested'],('the release order of the '+boss,fakes()[k]))
+        finally:
+            for g in games:g.close()
+            stop(srv)
+            if before is None:os.environ.pop('XDG_STATE_HOME',None)
+            else:os.environ['XDG_STATE_HOME']=before
+
+PROPERTIES=dict(convoy=convoy,all=allConvoy,arena=arena,traps=convoyTraps,server=serverRound,story=boardAndStory,hostile=hostileRace,bosstraps=bossTraps,twoboss=twoBossTraps)
 world=None
 if __name__=='__main__':
     w=str(Path(sys.argv[1]).resolve())

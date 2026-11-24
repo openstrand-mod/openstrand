@@ -88,9 +88,14 @@ std::string Gate::check(const jobs::Dispatch& d,const Facts& f,uint64_t now){
         if(f.inEvent)return "a game event runs";
         if(f.down)return "the porter is down";
         if(k==K::Arena&&arenas_.count(d.trigger))return "this trap's arena already ran";
+        if(arena){   // a titan and a whale may come at once (one driver each); one of each boss every 5 s
+            auto at=lastArena_.find(d.action.boss);
+            if(at!=lastArena_.end()&&now<at->second+KindEveryMs)return "one "+d.action.boss+" trap every 5 s";
+            lastArena_[d.action.boss]=now;}
+        else{
         auto it=last_.find(k);
         if(it!=last_.end()&&now<it->second+KindEveryMs)return "one of its kind every 5 s";
-        last_[k]=now;if(k==K::Arena)arenas_.insert(d.trigger);}
+        last_[k]=now;if(k==K::Arena)arenas_.insert(d.trigger);}}
     return {};
 }
 }

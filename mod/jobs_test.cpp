@@ -637,6 +637,21 @@ static void arenaTraps(){
     {auto w=fired("titan");fight(*w,true,60);fight(*w,true,60,FlagGameOver);CHECK(w->r.state()==State::Failed&&w->r.reason()=="the titan won");}
     {auto w=fired("titan");for(int i=0;i<100;++i)w->at(150,0,10,1000);CHECK(w->r.trapWatched());   // the arena may still stream
      for(int i=0;i<25;++i)w->at(150,0,10,1000);CHECK(!w->r.trapWatched()&&w->said("The trap's titan never came."));}
+    // A titan and a whale in one trigger (research/multiple-bosses.md): both watched, each by its own fight (arenas, by
+    // arenaKey); the trigger's defeat once both are beaten, not when one leaves unbeaten.
+    const std::string both=replaceOnce(trapJob("titan","t1"),"{\"mule_trap\":{\"count\":3,\"at\":[1330,200,216]}}","{\"boss_trap\":{\"boss\":\"whale\",\"at\":[740,159.8,252.5]}}");
+    auto fired2=[&both]{Walk* w=new Walk(must(both));w->at(0,0);w->to(20,0);w->to(100,0);w->to(150,0);return std::unique_ptr<Walk>(w);};
+    auto fight2=[](Walk& w,std::optional<bool> t,std::optional<float> tl,std::optional<bool> wh,std::optional<float> wl){
+        unsigned trigger=0;for(unsigned i=0;i<w.r.job().triggers.size();++i)if(w.r.job().triggers[i].id=="t1")trigger=i;
+        Sample q;q.ms=w.ms+=100;q.at={150,10,0};q.flagsKnown=true;q.vitals=Vitals::Ok;q.cases=3;
+        q.arenas[arenaKey(trigger,"titan")]={t,tl};q.arenas[arenaKey(trigger,"whale")]={wh,wl};w.r.feed(q,w.out);};
+    {auto w=fired2();CHECK(w->posted(ActionKind::BossTrap)==2&&w->r.arenaTraps().size()==2);
+     fight2(*w,true,100,true,100);fight2(*w,true,0,true,100);CHECK(w->said("Titan beaten.")&&w->r.arenaTraps().size()==1&&!w->said("Whale beaten."));
+     fight2(*w,false,0,true,0);CHECK(w->said("Whale beaten.")&&!w->r.trapWatched());
+     w->px=150;w->to(200,0);w->at(200,0);CHECK(w->r.state()==State::Finished);}
+    {auto w=fired2();fight2(*w,true,100,true,100);fight2(*w,false,40,true,100);CHECK(w->said("The titan left the fight with 40% of its life"));
+     fight2(*w,false,40,true,0);CHECK(w->said("Whale beaten."));
+     w->px=150;w->to(200,0);w->to(300,0);w->at(300,0);CHECK(w->r.state()==State::Running&&w->r.stage()==1);}   // the titan was not beaten
     // The glue.
     auto sample=[](uint64_t ms,double x,double z=0){Sample s;s.ms=ms;s.at={x,10,z};s.flagsKnown=true;s.vitals=Vitals::Ok;s.cases=3;return s;};
     std::string near=replaceOnce(trapJob("titan","t1"),"[728,159.8,252.5]","[150,10,300]");
@@ -655,6 +670,12 @@ static void arenaTraps(){
      for(double x=150;x<=201;x+=0.6)g.tick(sample(ms+=100,x),f,ms);   // the Pass: stage 1 over
      CHECK(g.runner()->stage()==1&&!g.arenaWant({201,10,0},500).on);   // fired: nothing ahead, the fight over
      bool told=false;for(auto& l:g.takeLog())told|=l.find("JOB cleanup of boss_trap (titan or whale, fight 1)")!=std::string::npos;CHECK(told);}
+    {std::string pair=replaceOnce(both,"[728,159.8,252.5]","[150,10,300]");Glue g(1);std::string why;CHECK(g.load(pair,"race",f,&why));uint64_t ms=1000;
+     for(double x=0;x<=150;x+=0.6)g.tick(sample(ms+=100,x),f,ms);
+     auto w=g.arenaWants({150,10,0},500);CHECK(w[0].fight&&w[0].boss=="titan"&&w[1].fight&&w[1].boss=="whale"&&w[0].serial!=w[1].serial);   // a driver each, at once
+     g.arenaFight(w[0].serial,true,"");g.arenaFight(w[1].serial,true,"");g.arenaFight(w[0].serial,false,"its fight ended");
+     auto after=g.arenaWants({150,10,0},500);CHECK(!after[0].fight&&after[1].fight&&after[1].serial==w[1].serial);
+     bool over=false;for(auto& l:g.takeLines())over|=l.find("The trap's fight is over (boss_trap titan)")!=std::string::npos;CHECK(over);}
     {Glue g(1);std::string why;CHECK(g.load(near,"race",f,&why));uint64_t ms=1000;
      for(double x=0;x<=150;x+=0.6)g.tick(sample(ms+=100,x),f,ms);
      CHECK(g.arenaWant({150,10,0},500).fight&&g.runner()->trapWatched());g.takeLines();

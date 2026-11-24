@@ -88,7 +88,7 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
 #endif
     if(auto no=jobaction::Gate::allowed(*j,f);!no.empty()){if(why)*why="not on this server: "+no;return false;}
     if(runner_&&(runner_->state()==jobs::State::Running||runner_->state()==jobs::State::Suspended))abandon("another job was loaded",0);
-    cleanupTraps("another job was loaded");spawns_.clear();arenaFight_.reset();preloading_.clear();
+    cleanupTraps("another job was loaded");spawns_.clear();arenaFights_.clear();preloading_.clear();
     digest32_=jobs::digest32(*j);digestHex_=jobs::digestHex(*j);
 #ifndef MUTANT_JOB_RUN_SERIAL
     ++serial_;
@@ -189,11 +189,14 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
             continue;}
         if(d.action.kind==jobs::ActionKind::BossTrap&&!jobs::catcherType(d.action.boss)&&jobs::arenaType(d.action.boss)){
             // A titan or whale trap: no command line; the arena driver (bosstrap.h, mod.cpp) loads the arena when it is
-            // not loaded yet and makes the fight at the place. One such fight at a time.
-            if(arenaFight_){const std::string no="another titan or whale trap's fight runs";refused_.push_back(what+": "+no);if(refused_.size()>PostsKept)refused_.erase(refused_.begin());
+            // not loaded yet and makes the fight at the place. One fight per boss (a driver each), so a titan and a whale at
+            // once, never two of one boss here (the second titan's pool is a lab route).
+            std::string no;
+            for(auto& [serial,w]:arenaFights_)if(w.boss==d.action.boss)no="another "+d.action.boss+" trap's fight runs";
+            if(!no.empty()){refused_.push_back(what+": "+no);if(refused_.size()>PostsKept)refused_.erase(refused_.begin());
                 say("A trap did not run ("+what+"): "+no+".",true);jobs::Out r;runner_->trapRefused(d.trigger,no,r);continue;}
             Trap k{d.action.kind,d.trigger,d.stage,0,false,true,++arenaSerial_};traps_.push_back(k);
-            arenaFight_=ArenaWant{true,true,d.action.boss,d.action.at,k.serial,d.trigger};
+            arenaFights_[k.serial]=ArenaWant{true,true,d.action.boss,d.action.at,k.serial,d.trigger};
             const std::string place=jobaction::gamePlace(d.action.at);
             posted_.push_back("arena "+d.action.boss+" "+place);if(posted_.size()>PostsKept)posted_.erase(posted_.begin());
             log_.push_back("JOB action "+what+" -> the arena driver: "+d.action.boss+" at "+place+" (the arena load, then catcherfar), fight "+std::to_string(k.serial)+"\n");
@@ -223,7 +226,7 @@ void Glue::post(const jobaction::Line& l,const std::string& what,bool visit){
 }
 void Glue::cleanup(const Trap& k,const std::string& why){
     if(k.arena){   // the arena driver ends the fight and gives the arena back once nothing wants it (arenaWant)
-        if(arenaFight_&&arenaFight_->serial==k.serial)arenaFight_.reset();
+        arenaFights_.erase(k.serial);
         posted_.push_back("arena release");if(posted_.size()>PostsKept)posted_.erase(posted_.begin());
         log_.push_back("JOB cleanup of boss_trap (titan or whale, fight "+std::to_string(k.serial)+")"+why+": the arena driver ends the fight and gives the arena back\n");return;}
     if(auto l=jobaction::cleanup(k.kind,k.key))post(*l,"cleanup of "+std::string(jobs::actionName(k.kind))+(k.visit?" (from the convoy)":"")+why,k.visit);
@@ -244,30 +247,40 @@ void Glue::spawnResult(const std::string& verb,const std::string& refused){
         return;}
 }
 ArenaWant Glue::arenaWant(const jobs::Point& here,double preloadMetres){
-    if(!runner_){preloading_.clear();return {};}
-    if(arenaFight_){preloading_.clear();return *arenaFight_;}
+    const auto w=arenaWants(here,preloadMetres);
+    for(auto& x:w)if(x.fight)return x;
+    for(auto& x:w)if(x.on)return x;
+    return {};
+}
+std::array<ArenaWant,2> Glue::arenaWants(const jobs::Point& here,double preloadMetres){
+    std::array<ArenaWant,2> out;
+    if(!runner_){preloading_.clear();return out;}
+    auto index=[](const std::string& boss){return boss=="whale"?size_t(1):size_t(0);};
+    for(auto& [serial,w]:arenaFights_)out[index(w.boss)]=w;
     const auto st=runner_->state();
-    if(!arenaOk_||!(preloadMetres>0)||!(st==jobs::State::Loaded||st==jobs::State::Ready||st==jobs::State::Held||st==jobs::State::Running)){preloading_.clear();return {};}
+    if(!arenaOk_||!(preloadMetres>0)||!(st==jobs::State::Loaded||st==jobs::State::Ready||st==jobs::State::Held||st==jobs::State::Running)){preloading_.clear();return out;}
     const auto& j=runner_->job();ArenaWant best;double nearest=0;
     for(unsigned t=0;t<j.triggers.size();++t){
         const auto& g=j.triggers[t];
         if(g.once&&(runner_->convoy().firedBy(t,self_)||(runner_->mode()==jobs::Mode::Coop&&runner_->convoy().fired(t))))continue;   // fired: not ahead
         for(const auto& a:g.actions){
-            if(a.kind!=jobs::ActionKind::BossTrap||jobs::catcherType(a.boss)||!jobs::arenaType(a.boss))continue;
+            if(a.kind!=jobs::ActionKind::BossTrap||jobs::catcherType(a.boss)||!jobs::arenaType(a.boss)||out[index(a.boss)].fight)continue;
             const double d=route::ground(here,a.at);
             if(!(d<=preloadMetres+(a.boss==preloading_?PreloadSlackMetres:0))||(best.on&&d>=nearest))continue;
             best=ArenaWant{true,false,a.boss,a.at,0,t};nearest=d;}}
     preloading_=best.on?best.boss:std::string();
-    return best;
+    if(best.on)out[index(best.boss)]=best;
+    return out;
 }
 void Glue::arenaFight(uint32_t serial,bool running,const std::string& why){
-    if(!runner_||!arenaFight_||arenaFight_->serial!=serial)return;
-    if(running){arenaRan_=serial;log_.push_back("JOB trap boss_trap "+arenaFight_->boss+": its fight runs (fight "+std::to_string(serial)+")\n");return;}
-    const unsigned trigger=arenaFight_->trigger;const std::string boss=arenaFight_->boss;arenaFight_.reset();
+    auto it=arenaFights_.find(serial);
+    if(!runner_||it==arenaFights_.end())return;
+    if(running){arenaRan_.insert(serial);log_.push_back("JOB trap boss_trap "+it->second.boss+": its fight runs (fight "+std::to_string(serial)+")\n");return;}
+    const unsigned trigger=it->second.trigger;const std::string boss=it->second.boss;arenaFights_.erase(it);
     for(auto t=traps_.begin();t!=traps_.end();++t)if(t->arena&&t->serial==serial){traps_.erase(t);break;}   // nothing of it to clean up but the arena (arenaWant)
-    say((arenaRan_==serial?"The trap's fight is over (boss_trap ":"The trap did not start (boss_trap ")+boss+"): "+why+".",true);
+    say((arenaRan_.erase(serial)?"The trap's fight is over (boss_trap ":"The trap did not start (boss_trap ")+boss+"): "+why+".",true);
     refused_.push_back("boss_trap "+boss+": "+why);if(refused_.size()>PostsKept)refused_.erase(refused_.begin());
-    jobs::Out o;runner_->trapRefused(trigger,why,o);for(auto& n:o.notes)log_.push_back("JOB "+n.text+"\n");
+    jobs::Out o;runner_->trapRefused(trigger,why,o,boss);for(auto& n:o.notes)log_.push_back("JOB "+n.text+"\n");
 }
 void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
     if(!runner_)return;
@@ -350,7 +363,7 @@ std::string Glue::statusJson() const {
     o+=",\"reason\":\""+clean(r.reason())+"\",\"team\":"+std::to_string(r.team())+",\"together\":"+(r.together()?"true":"false");
     o+=",\"members\":"+std::to_string(r.convoy().members().size())+",\"active\":"+std::to_string(r.convoy().active().size());
     o+=",\"events_out\":"+std::to_string(eventsOut_)+",\"events_in\":"+std::to_string(eventsIn_)+",\"queued\":"+std::to_string(out_.size())+",\"dropped\":"+std::to_string(dropped_);
-    o+=",\"arena_fight\":"+std::to_string(arenaFight_?arenaFight_->serial:0)+",\"arena_preload\":\""+clean(preloading_)+"\"";
+    o+=",\"arena_fight\":"+std::to_string(arenaFights_.empty()?0:arenaFights_.begin()->second.serial)+",\"arena_fights\":"+std::to_string(arenaFights_.size())+",\"arena_preload\":\""+clean(preloading_)+"\"";
     o+=",\"arena_step\":"+std::to_string(r.arenaStep())+",\"breaches\":"+std::to_string(r.breaches().size())+",\"cases_verified\":"+(r.casesVerified()?"true":"false");
     auto list=[&](const std::vector<std::string>& v){std::string s="[";for(size_t i=0;i<v.size();++i)s+=std::string(i?",":"")+"\""+clean(v[i])+"\"";return s+"]";};
     o+=",\"fired\":"+list(r.firedIds())+",\"posted\":"+list(posted_)+",\"refused\":"+list(refused_);
