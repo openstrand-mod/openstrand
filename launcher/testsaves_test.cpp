@@ -173,6 +173,69 @@ int main(int argc,char** argv) {
         check(read(again.aside/"manualsave0"/"checkpoint.dat")==B&&read(coop/"quicksave1"/"checkpoint.dat")==B&&!fs::exists(coop/"manualsave0"),"and replaces the first set");
         check(tree(local/"KojimaProductions")==ordinaryBefore,"the ordinary saves are still untouched");
     }
+    {   // checkpoints the re-sign damaged before 2026-11-24: known by SHA-256, repaired exactly, nothing else touched
+        const std::string place=saves::userForAccount(0),userC=saves::userForAccount(7);
+        auto hex=[](const std::string& b){std::string h;for(unsigned char c:b){h+="0123456789abcdef"[c>>4];h+="0123456789abcdef"[c&15];}return h;};
+        auto flip=[](std::string f,size_t at){f[at]^=0x20;return f;};
+        check(KnownDamage.size()==36,"the 0.1.0-alpha.1 pack's 36 damaged checkpoints are known");
+        for(auto& d:KnownDamage) {
+            std::string a=d.damaged,b=d.repaired,m=d.mask;
+            check(a.size()==64&&b.size()==64&&a!=b&&m.size()>=2&&m.size()<=14&&m.size()%2==0&&(a+b+m).find_first_not_of("0123456789abcdef")==std::string::npos
+                  &&d.size>m.size()/2&&d.size<=saves::MaxSave,"each known damage names two files, at most seven bytes and a size");
+            for(auto& e:KnownDamage)check(&e==&d||(a!=e.damaged&&a!=e.repaired),"no file is known twice, and no repaired file as damaged");
+        }
+        // Synthetic damage over every tail length 1..7, in files that end after an odd and an even number of words.
+        std::vector<std::string> damaged,whole,text;std::vector<Damage> known;
+        for(size_t k=0;k<14;++k) {
+            auto d=saves::resign(big(200+k,unsigned(k)+40),place);size_t len=1+k%7;std::string mask;
+            for(size_t i=0;i<len;++i)mask+=char(0x11*(i+1)+k);
+            auto r=d;for(size_t i=0;i<len;++i)r[r.size()-len+i]^=mask[i];
+            damaged.push_back(d);whole.push_back(r);text.push_back(sha256(d));text.push_back(sha256(r));text.push_back(hex(mask));
+        }
+        for(size_t k=0;k<14;++k)known.push_back({text[3*k].c_str(),text[3*k+1].c_str(),text[3*k+2].c_str(),damaged[k].size()});
+        for(size_t k=0;k<14;++k) {
+            check(repaired(damaged[k],known)==whole[k],"a known damaged checkpoint is repaired");
+            check(repaired(saves::resign(damaged[k],userB),known)==saves::resign(whole[k],userB),"also re-signed for a player, for the same player");
+            check(!repaired(whole[k],known)&&!repaired(saves::resign(whole[k],userB),known),"a whole checkpoint is never changed");
+            check(!repaired(flip(saves::resign(damaged[k],userB),damaged[k].size()/2),known),"nor one that differs anywhere else");
+        }
+        check(!repaired(Profile,known)&&!repaired("junk",known)&&!repaired(A,known),"nor a profile, junk or an unknown checkpoint");
+        {std::vector<Damage> wrong={{text[0].c_str(),text[4].c_str(),text[2].c_str(),damaged[0].size()}};
+         check(!repaired(damaged[0],wrong),"a repair whose result is not the known whole file is not made");}
+
+        // the co-op accounts as on a player's PC
+        auto d=root/"repair"/"DeathStrandingCoop";auto game=saves::gameFolder(d/"redirect-data"/"local");
+        auto mine=game/std::to_string(accountB),other=game/"7",outside=root/"repair-outside";
+        write(mine/"manualsave0"/"checkpoint.dat",saves::resign(damaged[2],userB));
+        write(mine/"autosave1"/"checkpoint.dat",saves::resign(whole[3],userB));
+        write(mine/"quicksave2"/"checkpoint.dat",flip(saves::resign(damaged[4],userB),damaged[4].size()/2));
+        write(mine/"notes"/"checkpoint.dat",saves::resign(damaged[8],userB));write(mine/"profile"/"profile.dat",Profile);
+        write(outside/"checkpoint.dat",saves::resign(damaged[5],userB));fs::create_directory_symlink(outside,mine/"autosave9");
+        write(other/"autosave0"/"checkpoint.dat",saves::resign(damaged[6],userC));
+        auto before=tree(d);
+        Repairs r;bool threw=false;try{r=repairCoopSaves(d,2000,known);}catch(const std::exception&){threw=true;}
+        check(!threw,"a linked save folder is passed over, not an error that stops the repair");
+        check(r.count==2&&r.aside==d/"backups"/"before-save-repair-2000","repairs the damaged checkpoints of every account");
+        check(read(mine/"manualsave0"/"checkpoint.dat")==saves::resign(whole[2],userB)&&read(other/"autosave0"/"checkpoint.dat")==saves::resign(whole[6],userC),"each for its own account");
+        check(read(r.aside/std::to_string(accountB)/"manualsave0"/"checkpoint.dat")==saves::resign(damaged[2],userB)
+              &&read(r.aside/"7"/"autosave0"/"checkpoint.dat")==saves::resign(damaged[6],userC),"the damaged files are kept in the backup first");
+        check(r.lines.size()==2&&r.lines[0]=="7/autosave0: the last 7 byte(s) repaired"&&r.lines[1]=="39734272/manualsave0: the last 3 byte(s) repaired","says what it repaired");
+        auto after=tree(d);
+        for(auto path:{"redirect-data/local/kojimaproductions/deathstrandingdc/39734272/manualsave0/checkpoint.dat","redirect-data/local/kojimaproductions/deathstrandingdc/7/autosave0/checkpoint.dat"}){before.erase(path);after.erase(path);}
+        for(auto it=after.begin();it!=after.end();)it=it->first.rfind("backups/",0)==0?after.erase(it):std::next(it);
+        check(after==before,"every other file is left as it was");
+        check(read(outside/"checkpoint.dat")==saves::resign(damaged[5],userB),"a linked save folder is left alone");
+        auto again=tree(d);auto r2=repairCoopSaves(d,2000,known);
+        check(r2.count==0&&!fs::exists(r2.aside)&&tree(d)==again,"a second run changes nothing");
+
+        // a pack from before the fix: the damaged checkpoint is installed repaired
+        std::vector<Fixture> old={{"fix","Old",{{"fix/manualsave0/checkpoint.dat",damaged[7]},{"fix/autosave1/checkpoint.dat",whole[9]}}}};
+        auto oldZip=root/"repair"/"old.zip";zip(oldZip,entries(old,manifest(old)));
+        auto pack=Pack::open(oldZip);auto account=root/"repair"/"installed"/std::to_string(accountB);
+        use(pack,*pack.find("fix"),account,accountB,root/"repair"/"aside",known);
+        check(read(account/"manualsave0"/"checkpoint.dat")==saves::resign(whole[7],userB),"a known damaged checkpoint in a pack is installed repaired");
+        check(read(account/"autosave1"/"checkpoint.dat")==saves::resign(whole[9],userB),"and a whole one as it is");
+    }
     if(argc==3) {   // a pack made by tools/make_test_saves.py
         auto made=Pack::open(argv[2]);auto set=made.find("ep1");
         check(set&&set->title=="Episode one"&&set->files.size()==2&&set->files[0].path=="ep1/manualsave0/checkpoint.dat","reads the builder's pack");

@@ -5,7 +5,8 @@ maintainers.
 
 - Release packaging: `release.sh`, `package.py`, `payload.py`, `mod_manifest.py`, `versioninfo.py`,
   `check_release_package.py`.
-- Test saves builder: `make_test_saves.py`, `build_test_saves.sh`.
+- Test saves builder: `make_test_saves.py`, `build_test_saves.sh`; `pack_repairs.py` (the launcher's table of
+  checkpoints a released pack shipped damaged).
 - Diagnostics reader: `diag_report.py`, `diag_rules.py`, `map_symbols.py`, `minidump.py`.
 
 ## Build and test

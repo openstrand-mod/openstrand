@@ -40,6 +40,27 @@ def big(extra, seed):
     return head + a[24:24 + meta + picture] + block
 
 
+def block_of(data):
+    return data[24 + int(data[0:8].split(b'\0')[0]) + int(data[8:16].split(b'\0')[0]):]
+
+
+def tail_oracle(module):
+    """The key goes on through the bytes after a block's last whole 8-byte word (until 2026-11-24 they restarted it):
+    the reference files, then every tail length after an odd and an even number of words. An id 8 bytes longer moves
+    the rest of the block by one word, so what re-signing does to each byte repeats every 8 bytes, the last ones too."""
+    if module.resign(V['VectorTailA'], 'steam_765611979') != V['VectorTailB'] or module.resign(V['VectorTailB'], USER_A) != V['VectorTailA']:
+        return False
+    for extra in range(32):
+        x = big(extra, extra + 11)
+        y = module.resign(x, USER_A + '12345678')
+        bx, by = block_of(x), block_of(y)
+        if len(by) != len(bx) + 8 or any(bx[i] ^ by[i + 8] != bx[i - 8] ^ by[i] for i in range(12 + len(USER_A) + 8, len(bx))):
+            return False
+        if module.resign(y, USER_A) != x or module.resign(module.resign(x, USER_B), USER_B) != module.resign(x, USER_B):
+            return False
+    return True
+
+
 def source_tree(folder, extra=None):
     """A source folder with two sets; `extra(folder)` adds whatever a case needs."""
     folder = Path(folder)
@@ -109,6 +130,7 @@ MUTANTS = {
     'stray': ("        if entry not in ids:\n", "        if False:\n", 'stray in source'),
     'placeholder': ('data = resign(data, PLACEHOLDER)', 'resign(data, PLACEHOLDER)', 'account'),
     'hash': ('sha256=hashlib.sha256(f[\'data\']).hexdigest()', 'sha256=hashlib.sha256(f[\'folder\'].encode()).hexdigest()', 'manifest'),
+    'tail': ('stream = (key * (n // 16 + 1))[:n]', 'stream = (key * (n // 16 + 1))[:n - n % 8] + key[:n % 8]', 'tail'),
 }
 
 
@@ -141,6 +163,8 @@ def mutant(kind):
     exec(compile(code.replace(before, after), str(path), 'exec'), module.__dict__)
     if oracle == 'account':
         caught = not placeholder_oracle(module)
+    elif oracle == 'tail':
+        caught = not tail_oracle(module)
     elif oracle == 'manifest':
         caught = not manifest_oracle(module)
     else:
@@ -165,6 +189,9 @@ class Builder(unittest.TestCase):
                 builder.parse_checkpoint(a[:cut])
         with self.assertRaises(builder.Refused):
             builder.parse_checkpoint(V['VectorProfile'])
+
+    def test_tail(self):
+        self.assertTrue(tail_oracle(builder))
 
     def test_pack(self):
         with tempfile.TemporaryDirectory() as d:
@@ -230,6 +257,33 @@ class Builder(unittest.TestCase):
             r = subprocess.run(['sh', str(ROOT/'tools'/'build_test_saves.sh'), str(Path(d)/'out2')], env=env, capture_output=True, text=True)
             self.assertEqual(r.returncode, 2)
             self.assertFalse((Path(d)/'out2').exists())
+
+    def test_repair_table(self):
+        """tools/pack_repairs.py: the checkpoints of a released pack that a rebuild changed only in their last bytes."""
+        import pack_repairs
+        with tempfile.TemporaryDirectory() as d:
+            src = source_tree(Path(d)/'src')
+            builder.build(src, Path(d)/'old.zip', 'v')
+            f = src/'ep1'/'AutoSave2'/'checkpoint.dat'
+            data = bytearray(f.read_bytes())
+            data[-3:] = bytes(b ^ m for b, m in zip(data[-3:], b'\x01\x02\x03'))
+            f.write_bytes(bytes(data))
+            builder.build(src, Path(d)/'new.zip', 'v')
+            with zipfile.ZipFile(Path(d)/'old.zip') as o, zipfile.ZipFile(Path(d)/'new.zip') as n:
+                a, b = o.read('ep1/autosave2/checkpoint.dat'), n.read('ep1/autosave2/checkpoint.dat')
+            self.assertEqual(pack_repairs.repairs(Path(d)/'old.zip', Path(d)/'new.zip'),
+                             [('ep1/autosave2/checkpoint.dat', hashlib.sha256(a).hexdigest(), hashlib.sha256(b).hexdigest(), '010203', len(a))])
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(pack_repairs.main([str(Path(d)/'old.zip'), str(Path(d)/'new.zip')]), 0)
+            self.assertIn(f'{{"{hashlib.sha256(a).hexdigest()}","{hashlib.sha256(b).hexdigest()}","010203",{len(a)}}},', out.getvalue())
+            data[-20] ^= 1   # a difference before the last seven bytes: not that damage, refused
+            f.write_bytes(bytes(data))
+            builder.build(src, Path(d)/'other.zip', 'v')
+            with self.assertRaises(ValueError):
+                pack_repairs.repairs(Path(d)/'old.zip', Path(d)/'other.zip')
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(pack_repairs.main([str(Path(d)/'old.zip'), str(Path(d)/'other.zip')]), 2)
 
     def test_mutants(self):
         self.assertEqual(set(parallel(mutant, list(MUTANTS))), set(MUTANTS))

@@ -101,7 +101,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-mutants-') as directory:
         if result.returncode != 1 or 'launcher oracle:' not in result.stderr:
             raise SystemExit(f'SURVIVED or crashed {name}: {result.returncode}\n{result.stdout}\n{result.stderr}')
         return name
-    for name in mutants.parallel(save, ['SAVE_LINKS', 'SAVE_SECRET', 'SAVE_RESIGN', 'SAVE_KEEP', 'SAVE_CHECKSUM', 'SAVE_NAMED_OTHER', 'SAVE_PADDING']):
+    for name in mutants.parallel(save, ['SAVE_LINKS', 'SAVE_SECRET', 'SAVE_RESIGN', 'SAVE_KEEP', 'SAVE_CHECKSUM', 'SAVE_NAMED_OTHER', 'SAVE_PADDING', 'SAVE_TAIL']):
         print('killed', name)
     # Test saves (testsaves.h): the pack against its manifest, checkpoints only, re-signed for the player, the co-op
     # saves moved aside first, never the ordinary saves, never while the game runs.
@@ -116,7 +116,8 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-mutants-') as directory:
         if result.returncode != 1 or 'launcher oracle:' not in result.stderr:
             raise SystemExit(f'SURVIVED or crashed {name}: {result.returncode}\n{result.stdout}\n{result.stderr}')
         return name
-    for name in mutants.parallel(testsave, ['TESTSAVES_HASH', 'TESTSAVES_PATH', 'TESTSAVES_EXTRA', 'TESTSAVES_RESIGN', 'TESTSAVES_BACKUP', 'TESTSAVES_ORDINARY', 'TESTSAVES_RUNNING']):
+    for name in mutants.parallel(testsave, ['TESTSAVES_HASH', 'TESTSAVES_PATH', 'TESTSAVES_EXTRA', 'TESTSAVES_RESIGN', 'TESTSAVES_BACKUP', 'TESTSAVES_ORDINARY', 'TESTSAVES_RUNNING',
+                                             'REPAIR_ANY', 'REPAIR_UNVERIFIED', 'REPAIR_NO_BACKUP', 'REPAIR_LINKS', 'REPAIR_INSTALL']):
         print('killed', name)
     changes = [
         ('invite-crc', 'coop_invite.h', ' || ci_crc8(b, n - 1) != b[n - 1]', '', 'coop_invite_test.c'),

@@ -68,7 +68,9 @@ Two-player lobbies are legacy; new development targets group play on an OpenStra
     state.
   - Files are accepted only when CRC-32 matches and the payload parses as a valid checkpoint. Inside the encrypted
     block, the owning account is `steam_<64-bit id>`, re-signed for the guest's currently signed-in Steam account
-    (container and cipher after `mi5hmash/DeathStrandingSaveDataResigner`, MIT).
+    (container and cipher after `mi5hmash/DeathStrandingSaveDataResigner`, MIT). The block's first 8 bytes stay
+    plain; every byte after them is XORed with a 16-byte key (MurmurHash3 x64-128 of the block's 4 salt bytes and 12
+    fixed ones) that repeats to the block's last byte, including the bytes after the last whole 8-byte word.
   - Existing guest co-op saves move to `backups\before-join-<time>`; offering an identical save changes nothing.
 
 ## Shared world (two-player lobby)
@@ -353,6 +355,20 @@ package to `%LOCALAPPDATA%\DeathStrandingCoop\app\`. Release version comes from 
   compressed (entries must be stored uncompressed). Refuses linked save folders and active game/lobby sessions; backs
   up prior co-op saves to `backups\before-test-save-<time>`; re-signs checkpoints for the active Steam account; leaves
   ordinary Steam saves untouched and keeps the co-op profile/settings.
+- **Damaged checkpoints:** until 2026-11-24 the re-sign (`saves.cpp` and `tools/make_test_saves.py`) encrypted a
+  block's last `n % 8` bytes with the first half of the key, which is wrong after an odd number of 8-byte words. A
+  checkpoint re-signed to an id of another length kept up to 7 wrong bytes at its end, and the game refuses it ("Save
+  data is corrupted, and cannot be loaded."). The 0.1.0-alpha.1 pack shipped 36 of the 63 `complete-100` checkpoints
+  damaged that way. `testsaves_repairs.inc` (made by `tools/pack_repairs.py` from the released pack and the same
+  sources rebuilt) lists each one: the SHA-256 of the damaged and the rebuilt file (both signed for the placeholder
+  account) and the XOR of the bytes that differ. The launcher re-signs a checkpoint for the placeholder account and
+  changes it only when its SHA-256 is a listed damaged one and the repaired file, re-signed the same way, has the
+  listed rebuilt SHA-256. A whole file, or any file not in the list, is never changed. Where:
+  - At each start, while no `ds.exe` runs: every checkpoint folder of every co-op account (linked files and folders
+    skipped). Each damaged file is first copied to `backups\before-save-repair-<time>\<account>\<folder>\`, then
+    replaced (temporary file and rename); the diagnostic log gets one `save repair:` line per file and the player one
+    message.
+  - When a set is used: a listed checkpoint from an older pack is installed repaired.
 - **Headless CLI:**
 
 ```powershell
