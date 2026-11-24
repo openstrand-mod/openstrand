@@ -267,7 +267,7 @@ void checks(){
      CHECK(f.poll()==Progress::Refused&&f.said("objects file: \"levels/worlds/test/human_weapons\" 77")&&f.said("1 scene(s) among the files' objects"));}
     CHECK(kindNamed("plane")==Kind::Plane&&std::string(name(Kind::Plane))=="tank"&&kindNamed("launcher_vn")==Kind::LauncherVN&&knownFiles(Kind::PlaneWW2).size()==2);
     // Scenes' objects files (live sc1) come after the area file: their locator templates are what the kind places.
-    CHECK(knownFiles(Kind::LauncherWW2).size()==3&&knownFiles(Kind::LauncherWW2)[2].uuid[0]==0x6d);
+    CHECK(knownFiles(Kind::LauncherWW2).size()==1&&knownFiles(Kind::Higgs).size()==2&&knownFiles(Kind::Higgs)[1].location=="levels/worlds/_l600_beach01/leveldata/area"&&knownFiles(Kind::Higgs)[1].uuid[0]==0x62);
     CHECK(knownFiles(Kind::LauncherB).size()==3&&knownFiles(Kind::LauncherB)[1].location.find("scn_00320_launcher_acting_00_objects")!=std::string::npos&&knownFiles(Kind::LauncherB)[1].uuid[0]==0xfa);
     CHECK(knownFiles(Kind::PlaneVN).size()==3&&knownFiles(Kind::PlaneWW1).size()==4);
     // Two launcher units in the file (live sk6): each kind takes its own by UUID; without one the choice is refused.
@@ -277,6 +277,11 @@ void checks(){
      auto s=f.sampler();CHECK(load(s,k,0,f.files(),f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;}));f.arrive();f.poll();
      CHECK(f.state.listed&&f.state.resource==(k==Kind::Launcher?R:R2));}
     {Fake f(Kind::Launcher);f.object(R2,0x3f10000,0x16);f.put<uint64_t>(LOCT+0x68,R2);f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&f.said("2 launcher unit resources"));}
+    // launcher_ww2 names two UUIDs: the first the files hold wins (85eae7a1, the battle's live one), then ee4d2c83.
+    for(bool both:{true,false}){Fake f(Kind::LauncherWW2);f.object(R2,0x3f10000,0x16);f.put<uint64_t>(R2+sp::BodyStream,BH);f.put<uint32_t>(R2+ResourcePool,2);
+     const Uuid e{{0xee,0x4d,0x2c,0x83,0x54,0x55,0x40,0x72,0x89,0xf0,0xc3,0xfb,0xf2,0x62,0x76,0xc9}},b{{0x85,0xea,0xe7,0xa1,0x2f,0xf0,0x47,0x5e,0xa5,0xc7,0xbb,0x98,0x70,0x79,0x01,0x77}},o{{0xa8,0xa1,0x19,0x07}};
+     f.write(R+sp::ResourceUuid,both?b.data():o.data(),16);f.write(R2+sp::ResourceUuid,e.data(),16);f.put<uint64_t>(LOCT+0x68,R2);
+     CHECK(f.ask());f.arrive();f.poll();CHECK(f.state.listed&&f.state.resource==(both?R:R2));}
     {Fake f(Kind::Plane);f.put<uint64_t>(LOCT,B+JunkVt);f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&f.said("EntityResource"));}   // an airplane needs its locator
     // Shell launchers and airplanes have no body data of their own (the empty entry): complete without one.
     {Fake f(Kind::Plane);f.ask();f.arrive();CHECK(f.poll()==Progress::Complete&&f.state.locator==LOCT&&f.at(1)==1&&f.get<uint64_t>(A0+ActorLocator)==LOCT);}
