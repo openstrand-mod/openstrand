@@ -882,6 +882,7 @@ struct Runtime final:ds::Transport {
         if(!sampler||!bosses.busy())return;
         namespace ba=mod::bossapi;namespace sp=mod::spawners;namespace al=mod::arenaload;using R=ba::Result;
         const auto l=spawnLook();ba::Look look{l.loaded&&l.inWorld,l.porter,l.manager};
+        {const auto going=worldGoing();look.gameOver=going.first;look.loading=going.second;}
         auto log=[this](const std::string& row){note(row.c_str());};
         auto idOf=[this](uint32_t key){auto it=spawnMade.fights.find(key);return it==spawnMade.fights.end()?sp::NoActor:it->second.fight.id&sp::NoActor;};
         auto record=[this,idOf](uint32_t key)->std::optional<mod::multiboss::Fight>{const uint32_t id=idOf(key);if(id==sp::NoActor)return std::nullopt;
@@ -955,6 +956,14 @@ struct Runtime final:ds::Transport {
     // family's backend is the spawners' own guarded code: bossapi's Director (titan, whale, octopus, quad), humanload's
     // loads with warriorat / higgsat / humanat, muleat (one State per group), btareas (one Holder per group).
     mod::spawnreg::Registry spawnReg;bool spawnRegReady=false;
+    // The world going (the spawn registry's and the boss API's Look): a Game Over or an Annihilation (its flag, the
+    // Game Over menu, PlayerDied: ui.h names, as arenaLook), and a load (the loading flags, only when read).
+    std::pair<bool,bool> worldGoing(){
+        if(!sampler)return {false,false};
+        const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+        const bool over=u.pageId==1||(u.flagsKnown&&(u.flags&(mod::ui::bit(13)|mod::ui::bit(17)|mod::ui::bit(31+12))));
+        const bool loading=u.flagsKnown&&(u.flags&mod::ui::LoadingMask)!=0;
+        return {over,loading};}
     std::map<uint32_t,mod::muleat::State> spawnMules;std::map<uint32_t,mod::btareas::Holder> spawnBts;
 #ifdef MOD_FAKE_NETWORK
     uint64_t fakeSpawnNext=1;
@@ -1128,6 +1137,7 @@ struct Runtime final:ds::Transport {
 #else
         if(!sampler)return;
         const auto l=spawnLook();look.loaded=l.loaded&&l.inWorld;look.porter=l.porter;
+        {const auto going=worldGoing();look.gameOver=going.first;look.loading=going.second;}
         sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&look.manager,8);
         auto log=[this](const std::string& row){note(row.c_str());};
         // The groups' own spawners: each MULE group's stream finished, each BT group's rain renewed; a group the registry
