@@ -219,6 +219,10 @@ std::optional<bool> parseHandsWatch(const std::string& line,const std::string& s
     if(w.size()!=3||stamp.empty()||w[2]!=stamp||w[0]!="handswatch")return std::nullopt;
     if(w[1]=="on")return true;if(w[1]=="off")return false;return std::nullopt;
 }
+bool parseHuntNear(const std::string& line,const std::string& stamp){
+    std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
+    return w.size()==2&&!stamp.empty()&&w[0]=="huntnear"&&w[1]==stamp;
+}
 std::optional<Command> parse(const std::string& line,const std::string& stamp){
     std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
     if(w.empty()||stamp.empty()||w.back()!=stamp)return std::nullopt;

@@ -131,6 +131,8 @@ private:
 // ---- The lab lines ----
 // `handswatch on|off STAMP`: the hunter manager and the gazer manager logged while on (mod.cpp), whatever spawned.
 std::optional<bool> parseHandsWatch(const std::string&,const std::string& stamp);
+// `huntnear STAMP` (lab): the nearest gazer already hunting brought 2 m from the porter (btareas.h huntNear).
+bool parseHuntNear(const std::string&,const std::string& stamp);
 enum class Verb:uint8_t {Spawn,Census,Despawn};
 struct Command {Verb verb=Verb::Census;Placement placement;std::optional<uint32_t> key,tag;bool all=false;};
 std::optional<Command> parse(const std::string&,const std::string& stamp);

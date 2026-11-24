@@ -369,7 +369,21 @@ void testHands(){
     w.put<uint64_t>(H+HuntersAttached,0x7000);CHECK(!handsAt(s,{10,20,30},g,api,log)&&calls.size()==4);w.put<uint64_t>(H+HuntersAttached,0);   // the game's catch has one
     w.put<uint8_t>(B+HuntersRequest+3,0x90);s=w.sampler();CHECK(!handsAt(s,{10,20,30},g,api,log)&&calls.size()==4&&logged.find("0x29b8b50")!=std::string::npos);
 }
+// huntNear: the nearest hunting gazer (+0x24 2) put 2 m from the porter (its three place copies); none hunting: refused.
+void testHuntNear(){
+    World w;const uint64_t B=World::B,M=0x31000000ULL,UA=M+0x1000,U=M+0x2000,ACT=M+0x3000,G1=M+0x4000,G2=M+0x5000;
+    w.put<uint64_t>(B+ActorManagerSlot,M);w.zero(M,0x500);w.put<int32_t>(M+0x440,1);w.put<uint64_t>(M+0x448,UA);w.put<uint64_t>(UA,U);
+    w.zero(U,0x100);w.put<uint64_t>(U,B+GazerUnitVtable);w.put<uint32_t>(U+UnitPool,2);w.put<uint64_t>(U+UnitActors,ACT);w.put<uint64_t>(ACT,G1);w.put<uint64_t>(ACT+8,G2);
+    for(uint64_t g:{G1,G2}){w.zero(g,0x200);w.put<uint8_t>(g+ActorLive,1);}
+    w.put<Vec3>(G1+ActorPos,Vec3{110,0,5});w.put<Vec3>(G2+ActorPos,Vec3{150,0,5});w.put<uint32_t>(G2+GazerState,2);   // the nearer one does not hunt
+    Gate g;g.job=true;g.thread=true;g.loaded=true;g.inWorld=true;std::string logged;
+    auto poke=[&](uint64_t at,const void* p,size_t n){w.putBytes(at,p,n);};auto s=w.sampler();
+    CHECK(huntNear(s,{100,0,6},g,poke,[&](const std::string& r){logged+=r;}));
+    CHECK(w.get<Vec3>(G2+ActorPos)==(Vec3{102,0,6})&&w.get<Vec3>(G2+GazerPlaceCopy)==(Vec3{102,0,6})&&w.get<Vec3>(G2+GazerPlaceCopy2)==(Vec3{102,0,6})&&w.get<Vec3>(G1+ActorPos)==(Vec3{110,0,5}));
+    w.put<uint32_t>(G2+GazerState,0);s=w.sampler();CHECK(!huntNear(s,{100,0,6},g,poke,[&](const std::string& r){logged+=r;})&&logged.find("no live gazer in its hunting state")!=std::string::npos);
+}
 int main(){
+    testHuntNear();
     testHands();
     testParseAndGate();
     testDerivedAndInv();
