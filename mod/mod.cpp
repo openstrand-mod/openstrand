@@ -139,6 +139,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "bossstate.h"
 #include "godmode.h"
 #include "arenaload.h"
+#include "humanload.h"
 #include "bosstrap.h"
 #include "multiboss.h"
 #include "arenaplan.h"
@@ -377,6 +378,50 @@ struct Runtime final:ds::Transport {
     static size_t arenaIndex(mod::arenaload::Boss b){return b==mod::arenaload::Boss::Titan?0:1;}
     mod::spawners::WarriorState warriorMade;
     mod::spawners::HiggsState higgsMade;
+    // humanload (humanload.h): Higgs (index 0) and the WW1 soldiers (1) streamed by Location, given back by humanunload. A
+    // complete load is handed to higgsMade / warriorMade as a "streamed" keep, which higgsat / warriorat use.
+    std::array<mod::humanload::State,2> humanLoads;
+    static size_t humanIndex(mod::humanload::Kind k){return k==mod::humanload::Kind::Higgs?0:1;}
+    std::string humanBusy(mod::humanload::Kind k){
+        if(k==mod::humanload::Kind::Higgs){
+            if(!higgsMade.owned.empty())return std::to_string(higgsMade.owned.size())+" owned Higgs: higgsrelease first";
+            if(higgsMade.kept&&!higgsMade.kept->refs.streamed)return "a higgskeep is held: higgsdrop first";
+            return {};}
+        if(!warriorMade.owned.empty())return std::to_string(warriorMade.owned.size())+" owned soldier(s): warriorrelease first";
+        if(warriorMade.kept&&!warriorMade.kept->streamed)return "a warriorkeep is held: warriordrop first";
+        return {};}
+    // The streamed keeps go with their load: after a world change or a humanunload nothing may use them.
+    void humanForget(mod::humanload::Kind k){
+        if(k==mod::humanload::Kind::Higgs){if(higgsMade.kept&&higgsMade.kept->refs.streamed)higgsMade.kept.reset();}
+        else if(warriorMade.kept&&warriorMade.kept->streamed)warriorMade.kept.reset();}
+    void runHumanLoad(const mod::humanload::Command& c,bool gameContext){
+        namespace hl=mod::humanload;using P=hl::Progress;
+        auto log=[this](const std::string& row){note(row.c_str());};
+        if(!(config.puppetProbe&&!cargoCommand.empty())){note("HUMANLOAD refused: needs puppet_probe (the lab's command files)\n");return;}
+        if(c.verb==hl::Verb::Scene){
+            std::vector<std::pair<uint64_t,std::string>> extra;
+            if(higgsMade.kept){extra.push_back({higgsMade.kept->refs.resource,"higgskeep's unit resource"});extra.push_back({higgsMade.kept->config,"higgskeep's config"});}
+            if(warriorMade.kept){extra.push_back({warriorMade.kept->resource,"warriorkeep's unit resource"});extra.push_back({warriorMade.kept->config,"warriorkeep's config"});}
+            hl::scene(*sampler,c,gameContext,extra,log);return;}
+        const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+        hl::Gate g;g.thread=gameContext;g.loaded=cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)));
+        g.busy=[this](hl::Kind k){return humanBusy(k);};
+        hl::Api api;
+        if(gameContext)try{api=hl::native(*sampler);}catch(const std::exception& e){note((std::string("HUMANLOAD unavailable: ")+e.what()+"\n").c_str());return;}
+        std::vector<hl::Kind> kinds;
+        if(c.kind)kinds.push_back(*c.kind);
+        else for(auto k:{hl::Kind::Higgs,hl::Kind::Soldier})if(humanLoads[humanIndex(k)].active)kinds.push_back(k);
+        if(kinds.empty()){note("HUMANLOAD: nothing loaded\n");return;}
+        for(auto k:kinds){auto& state=humanLoads[humanIndex(k)];
+            if(c.verb==hl::Verb::Load){hl::load(*sampler,k,c.pool,c.files,g,api,state,log);continue;}
+            if(c.verb==hl::Verb::Unload){if(hl::unload(*sampler,g,api,state,log))humanForget(k);continue;}
+            if(hl::loaded(*sampler,g,api,state,log)!=P::Complete)continue;
+            std::string why;
+            if(k==hl::Kind::Higgs&&!higgsMade.kept){if(auto h=hl::adoptHiggs(*sampler,state,why))higgsMade.kept=std::move(*h);
+                note(higgsMade.kept?"HUMANLOAD higgs: handed to higgsat (higgskept reads it)\n":("HUMANLOAD higgs: NOT handed to higgsat: "+why+"\n").c_str());}
+            if(k==hl::Kind::Soldier&&!warriorMade.kept){if(auto w=hl::adoptWarrior(*sampler,state,why))warriorMade.kept=std::move(*w);
+                note(warriorMade.kept?"HUMANLOAD soldier: handed to warriorat (warriorkept reads it)\n":("HUMANLOAD soldier: NOT handed to warriorat: "+why+"\n").c_str());}}
+    }
     // For the keep-clear window: `loaded` is false in a load or a Game Over (the game's flags; unread: any gate), written
     // only in the world (a cutscene or another game event waits).
     mod::spawners::KeepClear::Look spawnLook(){
@@ -416,12 +461,14 @@ struct Runtime final:ds::Transport {
             uint64_t manager=0;
             if(sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8)&&manager&&manager!=warriorMade.kept->manager){
                 warriorMade.kept->listed=false;note("SPAWN the restored warrior unit's actor manager is gone (another world): the unit is forgotten, the references stay until warriordrop\n");}}
-        if(higgsMade.owned){
+        if(!higgsMade.owned.empty()){
             const auto u=mod::ui::read(*sampler,sampler->base,cache.available);uint64_t manager=0;
             sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
             if((!cache.available||u.flagsKnown)&&higgsMade.world(anchorNow().entity,manager,
                 cache.available&&u.flagsKnown&&!(u.flags&(mod::ui::LoadingMask|mod::ui::bit(13)))))
                 note("SPAWN Higgs ownership forgotten at load/world change; references retained\n");}
+        for(auto k:{mod::humanload::Kind::Higgs,mod::humanload::Kind::Soldier})if(mod::humanload::world(*sampler,humanLoads[humanIndex(k)])){
+            humanForget(k);note((std::string("HUMANLOAD ")+mod::humanload::name(k)+": the world changed: its unit is the old world's; humanunload gives the request back\n").c_str());}
         if(higgsMade.kept&&higgsMade.kept->refs.listed){
             uint64_t manager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
             if(manager&&manager!=higgsMade.kept->refs.manager)higgsMade.kept->refs.listed=false;}
@@ -6616,7 +6663,7 @@ struct Runtime final:ds::Transport {
         mod::roomexit::Context c;c.enabled=config.puppetProbe&&!cargoCommand.empty();c.thread=gameContext;
         c.riding=cache.local.vehicle!=0;c.replayPending=debugActions.waiting();
         c.arenaListed=farState.borrowed.active||!farState.keyed.empty()||!farState.restored.empty()||(warriorMade.kept&&warriorMade.kept->listed)
-            ||higgsMade.owned.has_value()||(higgsMade.kept&&higgsMade.kept->refs.listed);c.world=inWorldNow();
+            ||!higgsMade.owned.empty()||(higgsMade.kept&&higgsMade.kept->refs.listed);c.world=inWorldNow();
         c.ui=mod::ui::read(*sampler,sampler->base,cache.available);
         c.replay=gameContext?replayFact():-1;
         return c;
@@ -8523,6 +8570,7 @@ struct Runtime final:ds::Transport {
                     mod::arenaplan::inspect(*sampler,*boss,g,mod::arenaplan::native(sampler->base),
                         [this](const std::string& row){note(row.c_str());});}
                 if(auto c=mod::arenaload::parse(text,mod::runStamp()))runArenaLoad(*c,gameContext);
+                if(auto c=mod::humanload::parse(text,mod::runStamp()))runHumanLoad(*c,gameContext);
                 if(auto r=mod::multiboss::parse(text,mod::runStamp()))runMultiboss(*r,gameContext);
                 if(auto c=mod::bossstate::parse(text,mod::runStamp()))runBossState(*c,gameContext);
                 if(auto v=mod::godmode::parse(text,mod::runStamp()))runGodmode(*v,gameContext);
