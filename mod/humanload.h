@@ -45,8 +45,19 @@
 namespace mod::humanload {
 using arenaplan::Uuid;
 using Log=std::function<void(const std::string&)>;
-enum class Kind:uint8_t {Higgs,Soldier,Cliff};
-constexpr size_t Kinds=3;
+// What a load is for: the kind names the file(s) (kinds() below, one line each); the family names the unit class and
+// the spawner (Higgs: higgsat; Soldier: warriorat, MuleType 4; Cliff: cliffat; Gun, Launcher, Plane: humanat).
+enum class Kind:uint8_t {Higgs,Soldier,Cliff,Gun,Launcher,Plane,SoldierWW2,CliffWW2,SoldierVN,CliffVN};
+constexpr size_t Kinds=10;
+enum class Family:uint8_t {Higgs,Soldier,Cliff,Gun,Launcher,Plane};
+// One line per kind: its lab name, family, the Location and ObjectUUID of its file ("" when not read yet), the replay
+// that has it, the resource UUID to prefer when the file holds several of the family ("" none), and why the file is
+// what it is. Fixing a Location or UUID after a census is one line here.
+struct KindInfo {Kind kind;Family family;const char* name;const char* location;const char* uuid;const char* replay;const char* resource;const char* source;};
+const std::vector<KindInfo>& kinds();
+const KindInfo& info(Kind);
+Family family(Kind);
+std::optional<Kind> kindNamed(const std::string&);
 const char* name(Kind);
 constexpr size_t MaxFiles=4,MaxLocation=200;
 constexpr uint32_t MaxNesting=4,MaxObjects=200000;   // a file's nested collections walked, and the most objects taken from them
@@ -57,10 +68,12 @@ struct File {std::string location;Uuid uuid{};};
 // replays 34 and 36): Higgs's unit resource is a copy the mission scene scn_00615_script makes of its file's template;
 // the soldiers' and Cliff's resources are objects of a nested collection of the WW1 level's area file.
 std::vector<File> knownFiles(Kind);
-// The soldiers' battle resource seen in the Cliff replay (MuleType 4, pool 8).
+// The soldiers' battle resource seen in the Cliff WW1 replay (MuleType 4, pool 8).
 Uuid soldierResourceUuid();
-enum class Verb:uint8_t {Scene,Load,Loaded,Unload,CliffAt,CliffRelease};
-struct Command {Verb verb=Verb::Loaded;std::optional<Kind> kind;uint64_t address=0;uint32_t pool=0;std::vector<File> files;spawners::Vec3 at{};};
+// Why a kind has no known file yet (empty when it has one).
+std::string unknownWhy(Kind);
+enum class Verb:uint8_t {Scene,Load,Loaded,Unload,CliffAt,CliffRelease,At,Release};
+struct Command {Verb verb=Verb::Loaded;std::optional<Kind> kind;uint64_t address=0;uint32_t pool=0;std::vector<File> files;spawners::Vec3 at{};uint32_t count=1;float yaw=0;};
 std::optional<Command> parse(const std::string&,const std::string& stamp);
 
 // ---- Reads and classes (build 13300582) ----
@@ -124,6 +137,33 @@ struct CliffApi {std::function<uint64_t(uint32_t)> find;std::function<bool(uint3
 bool cliffAt(const discovery::Sampler&,const State&,const spawners::Vec3&,CliffState&,const CliffApi&,const Log&);
 bool cliffRelease(const discovery::Sampler&,CliffState&,const CliffApi&,const Log&);
 CliffApi nativeCliff(discovery::Sampler&);   // throws when a pin differs
+
+// ---- WW1 fixed guns, shell launchers and airplanes (humanat gun|launcher|plane N X Y Z [yaw]; humanrelease) ----
+// Binary (build 13300582): their units' vt[+0x28] is the generic insertion 0x2dcff20 (the first actor whose live byte is
+// 0, as for Higgs and Cliff). The fixed gun's initializer 0x32b5e10 reads the setup's locator (+0x48) untested: its
+// transform (locator+0x20, through the actor's vt[+0x10] 0x22f8aa0) and, by the locator's vt[+0x108], its unit's body
+// data; the shell launcher's update 0x2dfec00 reads actor+0x18 (the locator) untested (+0xc0, VolleyInterval); the
+// airplane's 0x2dfeab0 tests it. So each is inserted with a locator of its class from the file (a gun's must name the
+// unit resource at +0xb8; an airplane's is optional), then put at the point: actor+0x28 the place (3 doubles) and +0x40
+// the rotation (9 floats), what 0x22f8aa0 writes. Actor vtables: gun 0x3ea6058 (init 0x32b5e10), launcher 0x3e032e0,
+// airplane 0x3e036f0 (both init 0x2713fc0 -> 0x2dc9210). Unit vtables: gun 0x3ea61b0, launcher 0x3e03420, airplane
+// 0x3e086e0. Locator types: gun 0x4da9030 (FixedGunGameActorUnit +0xb8), launcher 0x4c728b0, airplane 0x4c72c00.
+constexpr uint64_t GunUnitVtable=0x3ea61b0,LauncherUnitVtable=0x3e03420,PlaneUnitVtable=0x3e086e0;
+constexpr uint64_t GunActorVtable=0x3ea6058,LauncherActorVtable=0x3e032e0,PlaneActorVtable=0x3e036f0;
+constexpr uint64_t GunResourceType=0x4da8f70,LauncherResourceType=0x4c727f0,PlaneResourceType=0x4c763b0;
+constexpr uint64_t GunLocatorType=0x4da9030,LauncherLocatorType=0x4c728b0,PlaneLocatorType=0x4c72c00,GunLocatorUnit=0xb8;
+constexpr uint64_t GunInit=0x32b5e10,ShortInit=0x2713fc0,ActorPlace=0x28,ActorRotation=0x40;
+constexpr uint32_t MaxAt=64;   // actors one line asks for (the pool decides how many fit)
+struct Owned {Kind kind=Kind::Gun;uint32_t id=0x1fffff;uint64_t actor=0,unit=0;};
+struct ActorState {std::vector<Owned> owned;uint64_t porter=0,manager=0;bool world(uint64_t porter,uint64_t manager,bool loaded);};
+struct ActorApi {std::function<uint64_t(uint32_t)> find;std::function<bool(uint32_t)> release;
+    std::function<bool(uint64_t unit,const spawners::Vec3&,uint64_t locator,uint32_t& id)> insert;
+    std::function<void(uint64_t at,const void*,size_t)> poke;};
+// N actors of the loaded kind's unit around the point (a ring of 6 m), each checked and placed; the number made.
+uint32_t actorsAt(const discovery::Sampler&,const State&,uint32_t count,const spawners::Vec3&,float yaw,ActorState&,const ActorApi&,const Log&);
+// Every actor made here (of one kind, or all): released and verified; false when one stays.
+bool actorsRelease(const discovery::Sampler&,std::optional<Kind>,ActorState&,const ActorApi&,const Log&);
+ActorApi nativeActors(discovery::Sampler&,Family);   // throws when a pin differs
 
 // ---- The spawns, for the Strandbox and the jobs (no lab gate; the caller's own gates and the spawners' checks apply) ----
 // context: the settled-world facts the lab line reads (spawners::HiggsContext without puppet_probe, which is set here).
