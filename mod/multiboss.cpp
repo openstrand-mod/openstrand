@@ -44,8 +44,19 @@ Census read(const discovery::Sampler& s){
         if(!x.resource||!pool||*pool>MaxPool||(*pool&&!actors))return c;
         x.pool=*pool;x.type=value<uint8_t>(s,x.resource+ResourceType).value_or(255);x.resourcePool=value<uint32_t>(s,x.resource+ResourcePool).value_or(0);
         for(uint32_t k=0;k<x.pool;++k){const uint64_t a=pointer(s,actors+8*uint64_t(k));if(a&&value<uint8_t>(s,a+ActorLive).value_or(0))++x.live;}
+        x.resourceEntities=value<uint32_t>(s,x.resource+ResourceEntities).value_or(0);
+        const auto slots=value<int32_t>(s,u+UnitSlots);const uint64_t sa=pointer(s,u+UnitSlotArray);
+        if(slots&&*slots>=0&&uint32_t(*slots)<=MaxPool&&(!*slots||sa)){bool all=true;uint32_t used=0;
+            for(int32_t k=0;k<*slots&&all;++k){const auto st=value<uint8_t>(s,sa+SlotSize*uint64_t(k)+SlotState);if(!st)all=false;else if(*st)++used;}
+            if(all){x.slots=*slots;x.slotsUsed=used;}}
         c.units.push_back(x);
     }
+    if(const uint64_t weak=pointer(s,s.base+TitanPathSlot);weak>TitanPathWeak){
+        TitanPath& p=c.titanPath;p.path=weak-TitanPathWeak;
+        const auto n=value<int32_t>(s,p.path+TitanPathNodes);const uint64_t na=pointer(s,p.path+TitanPathNodeArray);
+        if(pointer(s,p.path)==s.base+TitanPathClass&&n&&*n>0&&uint32_t(*n)<=MaxPathNodes&&na){
+            const uint64_t a=pointer(s,na),b=pointer(s,na+8*uint64_t(*n-1));
+            p.known=a&&b&&s.read(a+NodePlace,p.first.data(),24)&&s.read(b+NodePlace,p.last.data(),24);p.nodes=uint32_t(*n);}}
     c.known=true;return c;
 }
 std::string refusal(const Census& c,const Ask& ask,const std::vector<uint64_t>& held,size_t limit){
@@ -78,6 +89,12 @@ std::string refusal(const Census& c,const Ask& ask,const std::vector<uint64_t>& 
         if(!u)return std::string("no catcher unit of type ")+typeName(ask.type)+" is loaded";
         if(u->live>=u->pool)return std::string("the ")+typeName(ask.type)+" unit has no free actor (pool "+std::to_string(u->pool)+")";
 #endif
+#ifndef MUTANT_MULTIBOSS_ENTITIES
+        // Each live actor holds an entity slot or has no entity (0x2a85f30): one more would stay a bodiless actor.
+        if(u->slots<0)return std::string("the ")+typeName(ask.type)+" unit's entity slots (unit+0x250) are not readable";
+        if(u->live>=uint32_t(u->slots))return std::string("the ")+typeName(ask.type)+" unit has "+std::to_string(u->slots)+" entity slot(s) (R+0x24 MaxEntityCount when it was made) for "
+            +std::to_string(u->live)+" live actor(s): one more would never get an entity (arenaload ... pool N raises both before the listing)";
+#endif
     }
     return {};
 }
@@ -94,7 +111,12 @@ std::string text(const Census& c){
         if(f.percent)o<<" life "<<*f.percent;
         o<<"\n";}
     for(auto& u:c.units)o<<"MULTIBOSS unit "<<hex(u.unit)<<" "<<typeName(u.type)<<" resource "<<hex(u.resource)<<" pool "<<u.pool
-        <<" (R+0x20 "<<u.resourcePool<<") live "<<u.live<<"\n";
+        <<" (R+0x20 "<<u.resourcePool<<") live "<<u.live<<" entity slots "<<(u.slots<0?std::string("unreadable"):std::to_string(u.slots)+" used "+std::to_string(u.slotsUsed))
+        <<" (R+0x24 "<<u.resourceEntities<<")\n";
+    auto place=[](const std::array<double,3>& p){std::ostringstream q;q.setf(std::ios::fixed);q.precision(1);q<<p[0]<<","<<p[1]<<","<<p[2];return q.str();};
+    if(!c.titanPath.path)o<<"MULTIBOSS titan path none\n";
+    else if(!c.titanPath.known)o<<"MULTIBOSS titan path "<<hex(c.titanPath.path)<<" unreadable\n";
+    else o<<"MULTIBOSS titan path "<<hex(c.titanPath.path)<<" nodes "<<c.titanPath.nodes<<" from "<<place(c.titanPath.first)<<" to "<<place(c.titanPath.last)<<"\n";
     return o.str();
 }
 bool parse(const std::string& line,const std::string& stamp){

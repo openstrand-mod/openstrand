@@ -1041,6 +1041,70 @@ void catcherKept(const discovery::Sampler& s,uint64_t base,const FarState& state
         const bool same=rvaOf(s,base,h.object)==h.vtable;
         log("SPAWN arena held "+h.what+" "+hex(h.object)+": "+(same?"same object, references "+std::to_string(refs(s,h.object)):std::string("vtable changed (freed or reused)"))+"\n");}
 }
+namespace {
+// The titan path the AI reads now (spawners.h, PathMove): the slot's path, its node pointers and their places.
+struct TitanPathNow { uint64_t path=0; std::vector<uint64_t> nodes; std::vector<Vec3> places; std::string why; };
+TitanPathNow titanPathNow(const discovery::Sampler& s,uint64_t base){
+    TitanPathNow p;uint64_t weak=0,vtable=0,array=0;int32_t n=0;
+    if(!s.read(base+TitanPathSlot,&weak,8)){p.why="the titan path slot (image+0x7befe48) is unreadable";return p;}
+    if(!weak){p.why="no titan path is registered (image+0x7befe48 is 0)";return p;}
+    if(weak<=TitanPathWeak){p.why="the titan path slot reads "+hex(weak);return p;}
+    const uint64_t path=weak-TitanPathWeak;
+    if(!s.read(path,&vtable,8)||vtable!=base+TitanPathClass){p.why="the titan path slot names "+hex(path)+", not a DSCatcherTitanPath";return p;}
+    if(!s.read(path+TitanPathNodes,&n,4)||n<1||uint32_t(n)>MaxTitanPathNodes||!s.read(path+TitanPathNodeArray,&array,8)||!array){
+        p.why="the titan path "+hex(path)+"'s nodes are unreadable or implausible";return p;}
+    for(int32_t i=0;i<n;++i){uint64_t node=0;Vec3 at{};
+        if(!s.read(array+8*uint64_t(i),&node,8)||!node||!s.read(node+TitanNodePlace,at.data(),24)||!finite(at)){
+            p.why="node "+std::to_string(i)+" of the titan path "+hex(path)+" is unreadable";p.nodes.clear();p.places.clear();return p;}
+        p.nodes.push_back(node);p.places.push_back(at);}
+    p.path=path;return p;
+}
+Vec3 plus(const Vec3& a,const Vec3& b){return {a[0]+b[0],a[1]+b[1],a[2]+b[2]};}
+bool pathTaken(const FarState& st){
+    if(st.borrowed.active&&st.borrowed.path.path)return true;
+    for(auto& [key,f]:st.keyed)if(f.path.path)return true;
+    return false;
+}
+// A titan's territory moved from `from` to `to`: the titan path moved by as much when it is this arena's; `m` stays
+// empty when it was not moved (the line says why). Nothing else of the fight depends on it.
+void movePath(const discovery::Sampler& s,uint64_t base,const Kept& k,const Vec3& from,const Vec3& to,const FarState& st,const FarApi& api,PathMove& m,const Log& log){
+    m=PathMove{};
+    if(k.type!=3)return;
+    auto no=[&](const std::string& why){log("SPAWN catcherfar: the titan path is not moved: "+why+"\n");};
+    if(pathTaken(st))return no("another far fight moved it already");
+    const auto p=titanPathNow(s,base);
+    if(!p.path)return no(p.why);
+    double reach=0;for(auto& at:p.places)reach=std::max(reach,distance(at,from));
+#ifndef MUTANT_SPAWNERS_PATH_NEAR
+    if(reach>double(k.radius)+TitanPathMargin)return no("path "+hex(p.path)+"'s nodes reach "+std::to_string(int(reach))+" m from the territory's own centre "+text(from)
+                                                        +" (radius "+std::to_string(int(k.radius))+"): not this arena's path");
+#endif
+    const Vec3 by{to[0]-from[0],to[1]-from[1],to[2]-from[2]};
+#ifndef MUTANT_SPAWNERS_PATH_FOLLOW
+    for(size_t i=0;i<p.nodes.size();++i){const Vec3 at=plus(p.places[i],by);api.poke(p.nodes[i]+TitanNodePlace,at.data(),24);}
+#endif
+    m.path=p.path;m.nodes=p.nodes;m.original=p.places;m.by=by;
+    size_t moved=0;for(size_t i=0;i<p.nodes.size();++i){Vec3 now{};if(s.read(p.nodes[i]+TitanNodePlace,now.data(),24)&&now==plus(p.places[i],by))++moved;}
+    log("SPAWN catcherfar: titan path "+hex(p.path)+" ("+std::to_string(p.nodes.size())+" nodes within "+std::to_string(int(reach))+" m of the territory's own centre) moved with it by "
+        +text(by)+": "+std::to_string(moved)+" of "+std::to_string(p.nodes.size())+" read back (its first node now "+text(plus(p.places[0],by))+")\n");
+}
+// The titan path back where it was, only while it is still the path that was moved and every node is where the move
+// put it (a load may have freed it and the slot names another, or nothing).
+void pathBack(const discovery::Sampler& s,uint64_t base,const PathMove& m,const FarApi& api,const Log& log){
+    if(!m.path)return;
+    const auto p=titanPathNow(s,base);
+    bool same=p.path==m.path&&p.nodes==m.nodes&&p.places.size()==m.original.size();
+    for(size_t i=0;same&&i<p.places.size();++i)same=p.places[i]==plus(m.original[i],m.by);
+#ifndef MUTANT_SPAWNERS_PATH_STALE
+    if(!same){log("SPAWN catcherfar_drop: the titan path "+hex(m.path)+" is no longer as it was moved ("+(p.path?"slot names "+hex(p.path)+", nodes or places differ":p.why)+"): left alone\n");return;}
+#endif
+#ifndef MUTANT_SPAWNERS_PATH_BACK
+    for(size_t i=0;i<m.nodes.size();++i)api.poke(m.nodes[i]+TitanNodePlace,m.original[i].data(),24);
+#endif
+    size_t back=0;for(size_t i=0;i<m.nodes.size();++i){Vec3 now{};if(s.read(m.nodes[i]+TitanNodePlace,now.data(),24)&&now==m.original[i])++back;}
+    log("SPAWN catcherfar_drop: titan path "+hex(m.path)+" put back: "+std::to_string(back)+" of "+std::to_string(m.nodes.size())+" node(s) read back"+(back==m.nodes.size()?"":" (READ BACK DIFFERS)")+"\n");
+}
+}
 CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command& c,const CatcherApi& api,const FarApi& farApi,FarState& state,const Log& log){
     CatcherResult r;auto refuse=[&](const std::string& why){r.refused=why;log("SPAWN catcherfar refused: "+why+"\n");return r;};
     if(c.verb!=Verb::CatcherFar)return refuse("not a far request");
@@ -1166,6 +1230,7 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
     r.original=f.original;r.moved=move;
     auto restore=[&]{
         if(!move)return;
+        pathBack(s,base,f.path,farApi,log);f.path=PathMove{};
 #ifndef MUTANT_SPAWNERS_FAR_RESTORE
         farApi.poke(k->territory+TerritoryCentre,f.original.data(),24);
 #endif
@@ -1180,7 +1245,8 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
         log("SPAWN catcherfar: territory "+keptText(*k)+" is shared with another far fight: not moved (its centre stays at "+text(f.original)+")\n");}
     else{
     log("SPAWN moving territory "+keptText(*k)+" from "+text(f.original)+" to "+text(c.at)+" for the fight\n");
-    farApi.poke(k->territory+TerritoryCentre,c.at.data(),24);}
+    farApi.poke(k->territory+TerritoryCentre,c.at.data(),24);
+    movePath(s,base,*k,f.original,c.at,state,farApi,f.path,log);}
     // A catcher spawn point at the point while the game checks and makes the catcher, then taken out again.
     bool pointIn=false;
     auto dropPoint=[&]{
@@ -1255,6 +1321,7 @@ namespace {
 // A borrowed territory back: its own centre, unlisted when catcherfar listed it (and it is still listed), the stand-in
 // record null again.
 void putBack(const discovery::Sampler& s,uint64_t base,const FarApi& farApi,const Far& f,const Log& log){
+    pathBack(s,base,f.path,farApi,log);
     Vec3 now{};farApi.poke(f.territory+TerritoryCentre,f.original.data(),24);
     const bool back=s.read(f.territory+TerritoryCentre,now.data(),24)&&now==f.original;
     log("SPAWN catcherfar_drop: territory "+hex(f.territory)+" centre put back to "+text(f.original)+(back?"":" (READ BACK DIFFERS)")+"\n");

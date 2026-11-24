@@ -19,15 +19,19 @@ struct World {
     World(){put(B+CatcherSlot,C);zero(C,0x320);put(C+RecordArray,Recs);put(B+ActorSlot,M);zero(M,0x450);put(M+UnitArray,UA);
         put(C+Newest,NoActor);put(C+FreeSlots,int32_t(4));}
     // A territory of the type with its unit resource; `override` names T+0x88 instead of R+0x60.
-    uint64_t territory(unsigned type,uint32_t pool,bool override=false){
+    // `slots`: the unit's entity slots as its init made them from R+0x24 (-1: as many as the pool).
+    uint64_t territory(unsigned type,uint32_t pool,bool override=false,int32_t slots=-1){
         const uint64_t T=0x200000+0x10000*units,R=T+0x1000,P=T+0x2000;zero(T,0x200);zero(R,0x100);zero(P,0xc0);
-        put(T+TerritoryResource,R);put(R+ResourceType,uint8_t(type));put(R+ResourcePool,pool);
+        if(slots<0)slots=int32_t(pool);
+        put(T+TerritoryResource,R);put(R+ResourceType,uint8_t(type));put(R+ResourcePool,pool);put(R+ResourceEntities,uint32_t(slots));
         if(override)put(T+TerritoryParameter,P);else put(R+ResourceParameter,P);
-        const uint64_t U=T+0x3000,A=T+0x4000;zero(U,0x90);put(U,B+CatcherUnitClass);put(U+UnitResource,R);put(U+UnitPool,pool);put(U+UnitActors,A);
+        const uint64_t U=T+0x3000,A=T+0x4000,S=T+0x6000;zero(U,0x270);put(U,B+CatcherUnitClass);put(U+UnitResource,R);put(U+UnitPool,pool);put(U+UnitActors,A);
+        put(U+UnitSlots,slots);put(U+UnitSlotArray,S);zero(S,SlotSize*uint64_t(slots));
         for(uint32_t k=0;k<pool;++k){const uint64_t a=A+0x100+0x200*k;zero(a,0x30);put(A+8*k,a);}
         put(UA+8*units,U);put(M+Units,int32_t(++units));return T;}
     uint64_t parameter(uint64_t T){uint64_t p=0;read(T+TerritoryParameter,&p,8);if(p)return p;uint64_t r=0;read(T+TerritoryResource,&r,8);read(r+ResourceParameter,&p,8);return p;}
     void liveActor(uint64_t T,uint32_t k){put(T+0x4000+0x100+0x200*k+ActorLive,uint8_t(1));}
+    void slotInUse(uint64_t T,uint32_t k){put(T+0x6000+SlotSize*k+SlotState,uint8_t(4));}
     // A fight as the request makes it: the record appended, C+0xc0 set only for the first, a slot taken.
     uint32_t fight(uint64_t T,unsigned type,bool entity=true){
         const uint64_t at=Recs+RecordSize*n;zero(at,RecordSize);const uint32_t id=(7u<<13)|n;
@@ -90,6 +94,27 @@ int main(){
             w.end(0);c=read(s);CHECK(!firstData(c,parameterOf(s,titan)).empty()&&territoryBusy(c,titan).empty()&&!territoryBusy(c,whale).empty());
             w.put(World::C+FirstParameter,uint64_t(0));w.put(World::C+Records,int32_t(0));c=read(s);
             CHECK(firstData(c,parameterOf(s,titan)).empty()&&territoryBusy(c,whale).empty());
+        }
+        {   // Two titans: a pool of 2 is not enough while the unit has one entity slot (R+0x24 when it was made): the second
+            // actor would never get an entity (live mb4). With two slots the second is allowed; the census shows them.
+            World w;const uint64_t titan=w.territory(Titan,2,false,1);auto s=w.sampler();
+            CHECK(refusal(read(s),{Titan,titan},{titan}).empty());
+            w.fight(titan,Titan);w.liveActor(titan,0);w.slotInUse(titan,0);auto c=read(s);
+            CHECK(c.units.size()==1&&c.units[0].slots==1&&c.units[0].slotsUsed==1&&c.units[0].resourceEntities==1);
+            CHECK(refusal(c,{Titan,titan},{titan}).find("1 entity slot(s)")!=std::string::npos);
+            CHECK(text(c).find("pool 2 (R+0x20 2) live 1 entity slots 1 used 1 (R+0x24 1)")!=std::string::npos);
+            World v;const uint64_t two=v.territory(Titan,2,false,2);auto t=v.sampler();
+            v.fight(two,Titan);v.liveActor(two,0);v.slotInUse(two,0);CHECK(refusal(read(t),{Titan,two},{two}).empty());
+            v.bytes.erase(two+0x3000+UnitSlots);CHECK(refusal(read(t),{Titan,two},{two}).find("not readable")!=std::string::npos);
+        }
+        {   // The titan path the AI reads: none, then one registered (its weak slot names path+0x90).
+            World w;w.territory(Titan,1);auto s=w.sampler();CHECK(text(read(s)).find("titan path none")!=std::string::npos);
+            const uint64_t P=0x700000,N=0x701000;w.zero(P,0xb0);w.put(P,World::B+TitanPathClass);w.put(P+TitanPathNodes,int32_t(2));w.put(P+TitanPathNodeArray,N);
+            for(uint64_t k=0;k<2;++k){const uint64_t node=N+0x100+0x100*k;w.zero(node,0x40);w.put(N+8*k,node);w.put(node+NodePlace,10.0*double(k+1));w.put(node+NodePlace+8,-5.0);w.put(node+NodePlace+16,2.5);}
+            w.put(World::B+TitanPathSlot,P+TitanPathWeak);auto c=read(s);
+            CHECK(c.titanPath.known&&c.titanPath.path==P&&c.titanPath.nodes==2);
+            CHECK(text(c).find("titan path 0x700000 nodes 2 from 10.0,-5.0,2.5 to 20.0,-5.0,2.5")!=std::string::npos);
+            w.put(P,World::B+0x123);CHECK(text(read(s)).find("unreadable")!=std::string::npos);
         }
         {   // An unreadable record makes the census unknown.
             World w;const uint64_t q=w.territory(Quad,4);w.fight(q,Quad);w.bytes.erase(World::Recs+RecordSlot);auto s=w.sampler();

@@ -633,8 +633,25 @@ static Progress loadedStream(const discovery::Sampler& s,const Gate&,const Api& 
 #ifndef MUTANT_ARENALOAD_POOL_VERIFY
             if(!read||after!=state.pool){api.poke32(R+ResourcePool,before);return refuse("the pool R+0x20 reads "+(read?std::to_string(after):std::string("unreadable"))+" after writing "+std::to_string(state.pool)+": written back to "+std::to_string(before)+", not listed");}
 #endif
-            state.poolSet=true;state.poolOriginal=before;state.poolResource=R;
-            log(head+"unit resource "+hex(R)+" pool (R+0x20) "+std::to_string(before)+" -> "+std::to_string(after)+" (read back) before the listing; arenaunload writes "+std::to_string(before)+" back\n");}
+            // R+0x24 (MaxEntityCount): the unit's entity slots (0x2a00260 sizes unit+0x250 from it when the unit is made);
+            // an actor without a slot never gets an entity (0x2a85f30): the pool alone makes a second boss that never acts.
+            uint32_t entities=0,entitiesAfter=0;
+            if(!rd(s,R+ResourceEntities,entities)||entities>MaxPool){api.poke32(R+ResourcePool,before);
+                return refuse("the unit resource's entity count R+0x24 is unreadable or above "+std::to_string(MaxPool)+": the pool written back to "+std::to_string(before)+", not listed");}
+            bool raised=false;
+#ifndef MUTANT_ARENALOAD_POOL_ENTITIES
+            if(entities<state.pool){
+                api.poke32(R+ResourceEntities,state.pool);raised=true;
+                const bool back=rd(s,R+ResourceEntities,entitiesAfter);
+                if(!back||entitiesAfter!=state.pool){api.poke32(R+ResourceEntities,entities);api.poke32(R+ResourcePool,before);
+                    return refuse("the entity count R+0x24 reads "+(back?std::to_string(entitiesAfter):std::string("unreadable"))+" after writing "+std::to_string(state.pool)
+                                  +": both written back ("+std::to_string(before)+", "+std::to_string(entities)+"), not listed");}}
+#endif
+            state.poolSet=true;state.poolOriginal=before;state.poolResource=R;state.entitiesSet=raised;state.entitiesOriginal=entities;
+            log(head+"unit resource "+hex(R)+" pool (R+0x20) "+std::to_string(before)+" -> "+std::to_string(after)+" (read back) before the listing"
+                +(raised?", entity slots (R+0x24 MaxEntityCount) "+std::to_string(entities)+" -> "+std::to_string(entitiesAfter)+" (read back)"
+                        :", entity slots (R+0x24) "+std::to_string(entities)+" already enough")
+                +"; arenaunload writes the original"+(raised?"s":"")+" back\n");}
         std::ostringstream out;
         out<<head<<"collection "<<hex(m.object)<<" loaded with "<<all.size()<<" objects; territory "<<hex(T)<<" at "<<num(centre[0])<<" "<<num(centre[1])<<" "<<num(centre[2])
            <<" radius "<<num(radius)<<", unit resource "<<hex(R)<<", scene record "<<hex(record)<<"\n";
@@ -646,7 +663,8 @@ static Progress loadedStream(const discovery::Sampler& s,const Gate&,const Api& 
         state.territory=T;state.territoryKey=key;state.listed=true;
         api.list(T);
         out<<head<<"listed the game's way (0x2a1cc50): listed "<<territory(s,key).listed<<"\n";
-        if(state.poolSet){uint32_t pool=0;const uint64_t unit=unitOf(s,R,&pool);out<<head<<"its catcher unit "<<hex(unit)<<" has a pool of "<<pool<<" (asked "<<state.pool<<")\n";}
+        if(state.poolSet){uint32_t pool=0;int32_t slots=-1;const uint64_t unit=unitOf(s,R,&pool);if(unit)rd(s,unit+UnitEntitySlots,slots);
+            out<<head<<"its catcher unit "<<hex(unit)<<" has a pool of "<<pool<<" and "<<slots<<" entity slot(s) (asked "<<state.pool<<")\n";}
         log(out.str());now=territory(s,key);}
     state.territory=T;
     if(!now.listed)return wait("the territory is not listed by the catcher manager (a world change since it was listed: arenaunload, then arenaload again)");
@@ -698,7 +716,16 @@ static bool unloadStream(const discovery::Sampler& s,const Gate& g,const Api& ap
             uint32_t back=0;const bool read=rd(s,state.poolResource+ResourcePool,back);
             out<<head<<"unit resource "<<hex(state.poolResource)<<" pool (R+0x20) "<<now<<" -> "<<(read?std::to_string(back):std::string("unreadable"))<<(read&&back==state.poolOriginal?" (restored)":" (NOT RESTORED)")
                <<(unit?", a unit still names it: "+hex(unit):std::string(", no unit names it"))<<"\n";}
-        else out<<head<<"the pool R+0x20 no longer reads "<<state.pool<<" ("<<now<<"): left alone\n";}
+        else out<<head<<"the pool R+0x20 no longer reads "<<state.pool<<" ("<<now<<"): left alone\n";
+        if(state.entitiesSet){uint32_t e=0;
+            if(rd(s,state.poolResource+ResourceEntities,e)&&e==state.pool){
+#ifndef MUTANT_ARENALOAD_POOL_RESTORE
+                api.poke32(state.poolResource+ResourceEntities,state.entitiesOriginal);
+#endif
+                uint32_t back=0;const bool read=rd(s,state.poolResource+ResourceEntities,back);
+                out<<head<<"unit resource "<<hex(state.poolResource)<<" entity slots (R+0x24) "<<e<<" -> "<<(read?std::to_string(back):std::string("unreadable"))
+                   <<(read&&back==state.entitiesOriginal?" (restored)":" (NOT RESTORED)")<<"\n";}
+            else out<<head<<"the entity count R+0x24 no longer reads "<<state.pool<<" ("<<e<<"): left alone\n";}}
     if(state.recordSet){uint64_t record=0;
 #ifndef MUTANT_ARENALOAD_STREAMFOREIGN
         if(!rd(s,state.territory+TerritoryScene,record)||record!=state.record)out<<head<<"the territory's scene record reads "<<hex(record)<<", not the mod's: left alone\n";

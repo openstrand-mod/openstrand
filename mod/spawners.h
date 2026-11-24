@@ -420,9 +420,23 @@ struct Kept { uint64_t territory=0,resource=0,vtable=0,resourceVtable=0,scene=0;
     uint64_t parameter=0;        // arenakeep of a whale or titan: the boss actor's parameter resource (actor+0xf0), held
     std::vector<ParamLink> links;
     std::array<uint8_t,16> uuid{},resourceUuid{}; int type=-1; Vec3 centre{}; float radius=0; };
+// The titan's path follows its territory (game_offsets.md, "A titan far from its arena walks to the arena's path"). The
+// titan's AI facts has_path, player_position_on_path and to_player_on_path_distance (DSCatcherTitanComponent's
+// MsgUpdateAIFact 0x2a67990) come from the one titan path the game knows: *(image+0x7befe48) holds path+0x90 of the
+// DSCatcherTitanPath (vtable 0x3db4d88) whose MsgInit ran last (0x2ae6ee0 -> 0x2aba090); the arena's file holds one. Its
+// nodes (Route +0x70 count, +0x78 array) are read with their world places at +0x20 as they are (0x2aabc90, 0x2aacb70).
+// The template's path lies around the template territory's own centre (0,0,0), so a titan made far from it walked
+// towards the world's origin (live dtitan, mb4: on the line to 0,0 within 2 degrees) and away from a porter on the
+// other side (alo1, alo2). catcherfar of a titan moves every node by the territory's move when all of them lie within
+// its radius (+ TitanPathMargin) of its own centre and no other far fight moved it; catcherfar_drop (and a refusal after
+// the move) puts each node back, only while the slot still names that path, its node pointers are the same and each
+// node is where the move put it.
+constexpr uint64_t TitanPathSlot=0x7befe48,TitanPathWeak=0x90,TitanPathClass=0x3db4d88,TitanPathNodes=0x70,TitanPathNodeArray=0x78,TitanNodePlace=0x20;
+constexpr uint32_t MaxTitanPathNodes=256;constexpr double TitanPathMargin=50;
+struct PathMove { uint64_t path=0; std::vector<uint64_t> nodes; std::vector<Vec3> original; Vec3 by{}; };
 // id: the fight's catcher (keyed far fights; NoActor once a world change made it another world's). shared: a keyed far
-// fight on a territory another one borrows: nothing moved, listed or put back for it.
-struct Far { bool active=false,listedHere=false,standIn=false,shared=false; uint64_t territory=0; Vec3 original{},at{}; uint32_t id=0x1fffff; };
+// fight on a territory another one borrows: nothing moved, listed or put back for it. path: the titan path moved with it.
+struct Far { bool active=false,listedHere=false,standIn=false,shared=false; uint64_t territory=0; Vec3 original{},at{}; uint32_t id=0x1fffff; PathMove path; };
 // arenakeep: one engine reference on each of a kept territory's scene record (T+0x1e0, a Scene), the scene's object
 // collection (Scene+0x80, an ObjectCollection: it holds a reference on every object of the arena's scene) and the unit
 // resource's body data (R+0x38 resolved as 0x1dde990 does: handle h = *(R+0x38), entry *h, loaded while bit 7 of the byte

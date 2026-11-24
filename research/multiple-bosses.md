@@ -36,7 +36,7 @@ Field names follow [game_offsets.md](../mod/game_offsets.md).
 | The game's own several-catcher cases | A catcher entity that receives its actor id registers its own record when none carries it, with no "fight active" check; getters list all active fights; end messages address one fight, the newest, or all | Binary; whether a story scene uses it: unknown |
 | Titan or whale pool | `R+0x20` (MaxInstanceCount), read once when the unit is made; one unit per resource object | Binary; live: titan, whale 1, quad 4 |
 | Second unit of one resource | Refused by the game (a unit already names that resource); a copy of the resource would make lookups by OriginalUUID ambiguous | Binary |
-| A second titan | Raise `R+0x20` before the territory is listed, so its unit is made with pool 2 | Inferred, untested |
+| A second titan | Raise `R+0x20` (actors) and `R+0x24` (MaxEntityCount: entity slots) before the territory is listed, so its unit is made with two actors and two entity slots. With `R+0x20` alone the second titan stays an actor without an entity | Binary; live mb4 (pool only: second titan without an entity) |
 | Two territories listed | Any number, any types; the pick takes the nearest of the asked type containing the place, and may pick the same territory for two fights | Binary |
 | Catcher command 1 / 4 | Ends every fight (command 1 sends to fight id `-1`; command 4 messages the manager entity) | Binary |
 | Whale beside another fight | The whale's controller takes the parameter of the **newest active** fight: a whale must be the newest fight when its entity is made | Binary (getter), inferred (timing) |
@@ -112,6 +112,11 @@ Field names follow [game_offsets.md](../mod/game_offsets.md).
 - The pool is allocated once, from `R+0x20` (`0x22f7110`, read at `0x22f713a`). Catcher unit ids are
   `(7 << 13) | index` (`0x19be0d0`).
 - `0x22fac00(M, resource)` finds the unit by the resource's OriginalUUID, first match.
+- Entities: the catcher unit's init (`vt[+0x48]` `0x2a00260`, called by `0x22facd0` right after the unit is made) sizes
+  its entity slots (`unit+0x250`) from `R+0x24` (MaxEntityCount); its update (`0x2a85f30`) gives an entity only to an
+  actor holding a slot, the nearest first, and with every slot in use swaps the farthest realized actor for a nearer
+  one. More actors than slots: the others are live actors without an entity, their fight records' entity 0
+  ([game_offsets.md](../mod/game_offsets.md#two-bosses-of-one-type-the-catcher-units-entity-slots-2026-11-24-static--one-live-run)).
 - Listing: `C+0x308` is a plain array; `0x2a1cc50` appends any `DSCatcherTerritoryLocator` with a resource and makes a
   missing unit. The pick `0x2a0b790` scans every listed territory with `R+0x58` equal to the asked type (any when the type
   is 8 or more), containing the place (`0x29fb820`), passing the territory check (`0x2a15c00`) and, for source 0, not
@@ -209,7 +214,7 @@ Each rule is a refusal before any write, in `multiboss::refusal` (game-free, mut
    fight's parameter refuses everything but ends.
 4. A whale is requested last: no request while a whale record has no entity; after its entity appears, its controller's
    `component+0xd8` must equal its own `P` (to be added to the census in probe 2), else the whale is released.
-5. The asked type's unit must have a free actor.
+5. The asked type's unit must have a free actor and an entity slot beyond its live actors (`unit+0x250`).
 6. Never send catcher command 1 or 4 while more than one fight runs: end by id.
 7. Never move a territory's centre while a fight uses it: a second fight on the same territory takes a spawn point
    within `T+0x80` of the moved centre, and the centre goes back only after the drain.
@@ -316,6 +321,8 @@ found from the entity yet), Higgs, soldiers and MULEs beside a catcher fight in 
   all); catcher command 1 passes `-1`, so it ends every active fight, not only the mod's. spawners.h's `catcherat_end`
   description holds only while one fight runs.
 - `C+0x328` is the last territory the request picked, not a per-fight field; each record keeps its own at `+0x30`.
+- `C+0xa0` (the census's `running`) is a 0/1 flag, not a count: `max(C+0xa0, 1)` at each request, 0 when the last
+  record goes. `running 1` with two active records is normal.
 
 ## Unknowns
 
@@ -323,6 +330,7 @@ found from the entity yet), Higgs, soldiers and MULEs beside a catcher fight in 
 - Where `C+0x1f0` (the fight area) is emptied; what a second fight far from the first looks like (tar, rubble).
 - Which callers of `0x2a15050` / `0x2a088d0` drive music, the boss HUD and the porter's fight state; whether two boss
   life bars can show.
-- Readers of `unit+0x248` and of `R+0x20` besides the pool; whether two titan actors share component state.
+- Readers of `unit+0x248` and of `R+0x20` besides the pool; whether two titan actors share component state (the
+  titan path is one per game: two titans on one territory follow the same path).
 - Whether any story scene runs two catchers at once (the self-registering path allows it).
 - Whether Higgs's AI, soldiers or MULEs react to a running catcher fight beyond the realization radius.
