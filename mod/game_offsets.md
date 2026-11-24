@@ -12471,7 +12471,7 @@ resource (census). The ghost stays refused; `catcherat X Y Z 4` there should ans
 `0x29b99c0` takes the lock `+0x128` and gives back a held reference `+0x158` with message `0x7b6ce2af`; `0x29b9ac0(H, x)`
 takes the same lock. No entry that makes a hunter crowd at a given point was found, so `hands` stays refused. Its
 `+0x140` is a weak reference (unlinked with `0x191c810` at `0x29b97c3`, cleared at teardown `0x2e0a43e`) to the
-crowd's entity; the gazer update (`0x2995894`) and another gazer path (`0x2a8e91` in `0x29a8e70`) read it while a fight
+crowd's entity; the gazer update (`0x2995894`) and another gazer path (`0x29a8e91`) read it while a fight
 is not running. `0x29b9ac0(H, entity)` is a removal notice, not a start: it is called from the `MsgPrepareForRemoval`
 handler of vehicle entities (`0x2f76180`, table `0x4ca5d90`) and from `0x2f9a5cc`. The writer of a live crowd into
 `+0x140` was not found (no store through the global; it comes in through `H` passed to a method). **Unknown:** whether
