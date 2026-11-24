@@ -153,7 +153,11 @@ const std::vector<KindInfo>& kinds(){
         {Kind::Higgs,Family::Higgs,"higgs","ds/mission/main_sub_mission/mission_scenes/mission_scenes_00615/scenes/scn_00615_script","a0e854bc282142e8836735c4bd5a0d86",
             "34 (packed 290, mission 20615)","","live read 2026-11-24 (humanscene, replay 34): his unit resource is the mission scene's copy of this file's template"},
         {Kind::Soldier,Family::Soldier,"soldier",ww1,ww1id,"36 (packed 292, mission 25320)","2cacc35587dc4fc88cf4ea74912a639d",ww1src},
-        {Kind::Cliff,Family::Cliff,"cliff",ww1,ww1id,"36 (packed 292, mission 25320)","",ww1src},
+        // Live cl1 (2026-11-24, humanscene cliff in replay 36): his locator 6b166284… is object 6 of a collection five
+        // levels down in the WW1 area file, his weapon parameters 0x4c and 0x5b four levels down; 0x4c's entity
+        // resource is the object of ds/entities/weapons/cliff_rifle, streamed beside the area file.
+        {Kind::Cliff,Family::Cliff,"cliff",ww1,ww1id,"36 (packed 292, mission 25320)","",ww1src,"",false,
+            "ds/entities/weapons/cliff_rifle","73c4dd2aa8ea313d9fd1680730ca2b48","6b1662844ed14d728e8f7a1311c840e7"},
         {Kind::Gun,Family::Gun,"gun_ww1",ww1,ww1id,"36 (packed 292, mission 25320)","",ww1src,"ww1_machinegun_game_actor"},
         {Kind::Launcher,Family::Launcher,"launcher",ww1,ww1id,"36 (packed 292, mission 25320)","",ww1src},
         {Kind::Plane,Family::Plane,"plane",ww1,ww1id,"36 (packed 292, mission 25320)","",ww1src},
@@ -178,7 +182,9 @@ const char* name(Kind k){return info(k).name;}
 std::vector<File> knownFiles(Kind k){
     const auto& i=info(k);
     if(!*i.location||std::strlen(i.uuid)!=32)return {};
-    return {{i.location,uuidOf(i.uuid)}};
+    std::vector<File> files{{i.location,uuidOf(i.uuid)}};
+    if(*i.extraLocation&&std::strlen(i.extraUuid)==32)files.push_back({i.extraLocation,uuidOf(i.extraUuid)});
+    return files;
 }
 std::string unknownWhy(Kind k){
     const auto& i=info(k);
@@ -362,6 +368,13 @@ Found search(const discovery::Sampler& s,Kind kind,const State& state){
         std::vector<uint64_t> locators;
         for(uint64_t o:f.objects)if(type(s,o)==CliffLocatorType&&type(s,get<uint64_t>(s,o+CliffLocatorConfig))==CliffConfigType&&std::find(locators.begin(),locators.end(),o)==locators.end())locators.push_back(o);
 #ifndef MUTANT_HUMANLOAD_CLIFF_LOCATOR
+        // Several: the one the live read named (KindInfo::locatorUuid).
+        if(locators.size()>1&&std::strlen(info(kind).locatorUuid)==32){const Uuid want=uuidOf(info(kind).locatorUuid);
+            std::vector<uint64_t> named;for(uint64_t o:locators)if(get<Uuid>(s,o+8)==want)named.push_back(o);
+#ifndef MUTANT_HUMANLOAD_CLIFF_PREFER
+            if(named.size()==1)locators=named;
+#endif
+        }
         if(locators.size()!=1){f.why=std::to_string(locators.size())+" DSCliffGameActorLocator(s) with a DSCliffConfig among the files' objects: none to take";return f;}
 #else
         if(locators.empty()){f.why="none";return f;}
