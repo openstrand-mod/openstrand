@@ -93,6 +93,9 @@ struct Api {
     std::function<bool(uint64_t life,float value)> blood;    // the game's blood setter (mode 0)
     std::function<bool(uint64_t entity)> release;            // a BT drag let go at its threshold (false: none)
     std::function<bool(uint64_t entity)> letGo;              // a catch ended through the slot's own exit (false: none)
+    // A catch to keep (true: not let go): live gt2, a placed ghost's fight is its catch (the ghost holds the porter from
+    // its first frames); letting go of it ended the fight within 0.25 s. Empty: every catch is let go.
+    std::function<bool(uint32_t handle)> spare;
     std::function<bool(uint64_t at,const unsigned char* bytes)> eat;   // the six branch bytes at `at` (code write)
 };
 
@@ -111,11 +114,11 @@ public:
     bool automaticOn() const {return auto_;}
     bool isOn() const {return on_;}
     std::string json(const discovery::Sampler&) const;
-    unsigned reasserts=0,refills=0,releases=0,godWrites=0,deaths=0,letGos=0,eatPatches=0,annihilations=0;
+    unsigned reasserts=0,refills=0,releases=0,godWrites=0,deaths=0,letGos=0,eatPatches=0,annihilations=0,spared=0;
     std::string lastOff;
 private:
     bool on_=false,auto_=false,dead_=false;uint64_t entity_=0,params_=0;uint32_t had_=0;
-    std::optional<int32_t> godBefore_;std::string autoWhy_;bool patched_=false,annihilating_=false;
+    std::optional<int32_t> godBefore_;std::string autoWhy_;bool patched_=false,annihilating_=false;uint32_t sparedHandle_=NoHandle;
     void stop(const discovery::Sampler&,const Api&);
     void patch(const discovery::Sampler&,const Api&);   // god mode and the eat branch back; the flags are off's
 };

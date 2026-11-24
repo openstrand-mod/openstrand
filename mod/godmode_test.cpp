@@ -165,6 +165,11 @@ void catches(){
      CHECK(h.letGos==1&&w.get<uint8_t>(World::T+8)==5&&h.releases==0);
      h.tick(s,World::E,open(),a,nullptr);CHECK(h.letGos==1);
      CHECK(h.json(s).find("\"catches_ended\":1")!=std::string::npos);}
+    // A spared catch (a placed ghost's fight is its catch): kept, counted once; another catcher's is let go.
+    {World w;auto s=w.sampler();Holder h;auto a=w.api();a.spare=[](uint32_t handle){return handle==0xe000;};w.put(World::Life+BloodValue,1000.f);
+     CHECK(h.on(s,World::E,open(),a).empty());w.caughtBy(0xe000);h.tick(s,World::E,open(),a,nullptr);h.tick(s,World::E,open(),a,nullptr);
+     CHECK(h.letGos==0&&h.spared==1&&w.get<uint8_t>(World::T+8)==1);
+     w.caughtBy(0xe001);h.tick(s,World::E,open(),a,nullptr);CHECK(h.letGos==1&&w.get<uint8_t>(World::T+8)==5);}
 }
 void eat(){
     // On: the eat branch made unconditional; off: put back. Only the exact original bytes are replaced.

@@ -257,7 +257,14 @@ void Holder::tick(const discovery::Sampler& s,uint64_t entity,const Gate& g,cons
     {dead_=false;
         if(p->blood<p->full&&api.blood&&api.blood(p->life,p->full)){
             if(!refills++&&log)log("GODMODE blood "+std::to_string(p->blood)+" below "+std::to_string(p->full)+": refilled (backup; counted from now)");}}
-    if(api.letGo&&api.letGo(entity)){++letGos;if(log)log("GODMODE a catch ended: the porter's caught state asked to exit");return;}
+    const auto held=caught(s,entity);
+#ifndef MUTANT_GODMODE_SPARE
+    if(held&&api.spare&&api.spare(held->handle)){
+        if(held->handle!=sparedHandle_){sparedHandle_=held->handle;++spared;
+            if(log)log("GODMODE a catch kept: its catcher (handle "+hex(held->handle)+") is a placed boss whose fight is the catch; the eat branch stays patched");}
+        return;}
+#endif
+    if(api.letGo&&api.letGo(entity)){++letGos;if(log)log("GODMODE a catch ended: the porter's caught state asked to exit (catcher handle "+hex(held?held->handle:NoHandle)+")");return;}
     if(api.release&&api.release(entity)){++releases;if(log)log("GODMODE a BT drag let go at its release threshold");}
 }
 std::string Holder::json(const discovery::Sampler& s) const {
