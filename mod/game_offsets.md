@@ -12889,6 +12889,33 @@ refused: the all-fit check's budget (1 << 40 with the overflow) was cut to 32 bi
 kinds' ceiling in the registry is the 8192 actor ids (a second group of 40 was refused by a ceiling of 64). `spawned` ends with `SPAWNREG weapon slots N free of
 288 + overflow M (U in use, H handed out)`.
 
+### The MULE manager's actor pool (crash ov3)
+
+Live 2026-11-25 (ov3): with the weapon slot overflow installed, `spawn mule 40` twice and `spawn demens 40` completed
+(120 owned), then a job thread wrote `+0x34` of null at `0x2adcead` on the realization path (`0x22f6842` -> MULE
+`vt[+0x108]` `0x2ac07c0` (`0x2ac0ded`) -> `0x2b28ca6` -> `0x2adcd18`). Dump: `rbx` the MULE actor, `rax` its `+0x358`,
+null. Read in ds.exe:
+
+- `actor+0x358` is set in the MULE actor's setup by `0x2afb930(M, actor)` (`0x2aae494`), `M = *(image+0x7bf09d8)`, the
+  MULE manager (`0xc50` bytes, made at `0x2e0d935`, `0x2aedb60`). `0x2afb930` takes an entry of a bitmap pool
+  (`0x2aeae90`: words `+0`, bitmap `+0x10`, count `+0x18`, owners `+0x20`, entries of `0x40` bytes from `M+0x148`)
+  and returns null when none is free; the setup then leaves `+0x358` null, and the body's setup writes through it with
+  no test (`0x2adce98..0x2adcead`).
+- The manager's constructor sizes that pool **256** (`0x2aedca3`, `mov edx,0x100` at `0x2aedc9e`) and a second one
+  **160** (`0x2aedc8b`, `0xa0` at `0x2aedc55`; `0x2afb870` -> `actor+0x350`, kinds 0..2 only; its users test it, e.g.
+  `0x2aa6dbb`).
+- Every MULE-family actor takes one entry of the 256 at setup, with or without a body: camp MULEs, Demens, friendly
+  MULEs, Cliff's soldiers and the mod's. The world had about 150 live MULE-family actors (census), so about 106 more fit;
+  120 did not. Not the weapon slots (the overflow held), and not a per-body table: a per-actor one.
+- Growing it: the pool's entries are reached by pointer from the actors (`+0x358`) and by index from the bitmap, so the
+  arrays cannot move while one is in use. The sizes are immediates in the constructor, which runs once at start-up
+  (`0x2e0d935`); a mod that patches `0x2aedc9e` (and the arrays' allocation, not read yet) before that point could make
+  it larger. **Not done:** the mod's code runs after the manager exists in the lab setup.
+
+What the mod does: muleat refuses a request (before streaming and again before the first insertion) when the 256's
+free entries less 8 for the camps do not hold its count; the registry's soldiers wait for room the same way.
+`spawned` and `mulecensus` print the pool's free entries.
+
 ### Required live probe
 
 Use a settled open-world position with loaded ground, far from every camp. Record any loaded patrol paths with

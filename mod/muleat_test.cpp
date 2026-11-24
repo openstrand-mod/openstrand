@@ -27,7 +27,8 @@ struct Fake {
         if(derived){const auto own=0x5500000+vt%0x100000;put(B+own+6,uint8_t(1));auto parents=alloc();put(B+own+0x60,parents);put(parents,B+type);type=own;}
         const int32_t delta=int32_t(type-fn-7);std::memcpy(code+3,&delta,4);write(B+fn,code,8);put(p+0x18,uint32_t(1));
     }
-    uint64_t weaponSystem=0;
+    uint64_t weaponSystem=0;uint64_t mulePool=0;
+    void used(uint32_t n){for(uint32_t i=0;i<4;++i){uint64_t w=0;for(uint32_t b=0;b<64;++b)if(i*64+b<n)w|=uint64_t(1)<<b;put(mulePool+8*i,w);}}
     void slots(uint32_t free){for(uint32_t i=0;i<WeaponSlotCount;++i)put(weaponSystem+WeaponSlots+uint64_t(i)*WeaponSlotStride+WeaponSlotId,uint8_t(i<free?WeaponSlotFree:0x3b));}
     uint32_t cap(size_t b){return get<uint32_t>(state.batches[b].resource+0x24);}
     void bodies(size_t b,uint32_t n){for(uint32_t i=0;i<n&&i<state.batches[b].actors.size();++i)put(state.batches[b].actors[i].actor+sp::ActorLod,uint8_t(2));}
@@ -42,6 +43,8 @@ struct Fake {
         object(R,sp::MuleResourceType);put(R+8,key(Kind::Mule));put(R+0x58,uint32_t(0));put(R+0x20,uint32_t(1));
         object(C,0x5511000);put(R+0x60,C);put(R+0x68,C);put(R+0x70,C);put(R+0x80,uint64_t(0));put(C+0x20,uint32_t(1));auto ids=alloc();put(C+0x28,ids);put(ids,uint8_t(0));
         auto h=alloc(),e=alloc();put(R+0x38,h);put(h,e);put(h+8,(uint64_t(0x80)<<52)|uint64_t(0x1d0000));put(e+0x20,D);put(e+0x10,Uuid{{0x88}});object(D,0x4af0ee0);put(D+8,Uuid{{0x88}});put(D+0x38,C);
+        {const auto mm=alloc(),bits=alloc();put(B+MuleManagerSlot,mm);mulePool=bits;put(mm+ActorPool,int32_t(4));put(mm+ActorPool+0x10,bits);put(mm+ActorPool+0x18,int32_t(256));
+         put(mm+SmallPool,int32_t(3));put(mm+SmallPool+0x10,bits+0x100);put(mm+SmallPool+0x18,int32_t(160));}
         auto ws=alloc(0x5f000),table=alloc(),par=alloc();weaponSystem=ws;slots(WeaponSlotCount);
         const uint8_t scan[32]={0x33,0xf6,0x48,0x8d,0x7d,0x70,0x8b,0xc6,0x80,0x7f,0x12,0x5d,0x74,0x14,0x48,0xff,0xc0,0x48,0x81,0xc7,0x30,0x05,0x00,0x00,0x48,0x3d,0x20,0x01,0x00,0x00,0x7c,0xe8};
         write(B+SlotAllocator+0x28,scan,32);put(B+sp::WeaponSystemSlot,ws);put(ws+sp::WeaponTableCount,int32_t(1));put(ws+sp::WeaponTableData,table);put(table,par);
@@ -128,5 +131,11 @@ int main(){try{
     {setOverflow(true);Fake f;f.slots(SlotReserve+1);f.req.count=10;f.complete();CHECK(f.inserts==10&&f.cap(0)==BodyStep);
      f.bodies(0,2);f.slots(0);f.tick();CHECK(f.cap(0)==2+BodyStep);
      auto s=f.sampler();CHECK(bodiesThatFit(s)>=1000000u);slotRound(s);CHECK(bodiesThatFit(s)>=1000000u);slotRoundEnd();setOverflow(false);}
+    // Live ov3: every MULE-family actor takes one of the MULE manager's 256 pool entries; a request beyond the room is
+    // refused (before streaming, and again before the first insertion), with the reason.
+    {Fake f;auto s=f.sampler();CHECK(poolRoom(s).free==256&&poolRoom(s).count==256&&poolRoom(s,SmallPool).count==160);
+     f.used(240);CHECK(poolRoom(s).free==16&&actorsThatFit(s)==8);
+     f.req.count=9;CHECK(!f.spawn()&&!f.opens&&f.state.failure.find("actor pool")!=std::string::npos);
+     f.req.count=8;CHECK(f.spawn());f.used(250);f.tick();f.tick();CHECK(!f.inserts&&f.state.failure.find("actor pool")!=std::string::npos);}
     std::cout<<"muleat fake: passed (streaming, derived classes, 17 actors, ownership, world change, guards)\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}}

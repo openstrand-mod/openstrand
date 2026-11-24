@@ -1016,7 +1016,9 @@ struct Runtime final:ds::Transport {
         if(spawnRegReady)return;
         spawnRegReady=true;namespace sr=mod::spawnreg;using R=sr::Result;
         spawnReg.slots=[this]()->int64_t{return sampler?mod::muleat::freeWeaponSlots(*sampler):-1;};
-        spawnReg.slotsText=[this]()->std::string{return sampler?mod::weaponslots::text(mod::weaponslots::stats(*sampler)):std::string("weapon slots unreadable");};
+        spawnReg.slotsText=[this]()->std::string{if(!sampler)return "weapon slots unreadable";const auto room=mod::muleat::poolRoom(*sampler);
+            return mod::weaponslots::text(mod::weaponslots::stats(*sampler))+"; MULE actor pool "+(room.free<0?std::string("unreadable"):std::to_string(room.free)+" free of "+std::to_string(room.count))+
+                " (every MULE, Demens and soldier actor takes one)";};
         using sr::releaseOnly;using sr::stillOwned;using sr::idsOf;using sr::newIds;
 #ifdef MOD_FAKE_NETWORK
         // The fake world: every family places at once and keeps what it made until released.
@@ -1070,6 +1072,9 @@ struct Runtime final:ds::Transport {
                 if(sampler){const uint32_t fit=mod::muleat::bodiesThatFit(*sampler);
                  const uint32_t need=(f==hl::Family::Higgs||f==hl::Family::Cliff)?g.p.count:(f==hl::Family::Soldier?1u:0u);
                  if(fit<need){why="weapon slots: "+std::to_string(mod::muleat::freeWeaponSlots(*sampler))+" free of 288, "+std::to_string(need)+" bodies need "+std::to_string(need*mod::muleat::SlotsPerBody)+" beyond the 24 kept";return R::Waiting;}}
+                // Soldiers are MULE-family actors: each takes one of the MULE manager's 256 pool entries (muleat.h).
+                if(f==hl::Family::Soldier&&sampler){const auto fit=mod::muleat::actorsThatFit(*sampler);
+                    if(fit<int64_t(g.p.count)){why="the MULE actor pool has room for "+std::to_string(std::max<int64_t>(fit,0))+" more actors (256 shared by every MULE, Demens and soldier; "+std::to_string(g.p.count)+" asked)";return R::Waiting;}}
                 if(f==hl::Family::Soldier){const auto before=idsOf(warriorMade.owned);
                     // warriorat makes the kept unit's soldiers: this kind's load is handed to it for the call (WW1, WW2,
                     // Vietnam, warriors_afg and friendly MULEs are separate units), and what was kept before is put back.
