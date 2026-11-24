@@ -12316,9 +12316,18 @@ catcher unit whose resource's `+0x58` is 4, body data loaded, no live actor), `T
 ghost resource's `+0x60`), `T+0x1e0` null (catcherfar's stand-in record, S 1), the UUID's last byte changed and its
 count `+0x18` set to 0x100000 (no engine release reaches 0). The source stays kept while the copy is; giveBack frees the
 copy (VirtualFree) once no far fight borrows it and nothing lists it, and a world change frees it with the far fights
-that borrow it, without reading or writing it. bossapi's `ghost` loads the octopus arena for the source. Unknown: the
-territory object's full size (bytes past 0x200 read as zero in the copy), whether the game writes into containers the
-copy shares with its source, and what `DSCatcherGhostComponent` and `DSCatcherGhostMapResource` need.
+that borrow it, without reading or writing it. bossapi's `ghost` loads the octopus arena for the source. The copy is the
+whole object: `DSCatcherTerritoryLocator`'s type descriptor (`0x4c003d0`) gives its size 0x200 at `+0x14` (Scene's
+reads 0x3a0 there, its known size).
+
+**Live sk3 (2026-11-24): crash.** `spawn ghost 1` copied the octopus template, listed the copy, and the ghost's fight
+ran with its entity; about 30 s later a job thread (not the game thread) faulted reading `+0xc` of a null pointer at
+`0x32d54c2`: `0x32d5440(curve, ...)` reads the key array `+0x98` (count `+0x90`, 16-byte keys, time at `+0xc`) with no
+keys; its caller `0x32d50e0(sampler)` samples a random value in `[*(R+0xf4), *(R+0xf8)]` through the curve
+`*(sampler+0x10)` (seed `+0x18`, on `+0x1c`); frames `0x1bb7971`..`0x1baa8d1` above it, the job worker `0x1a07f24` below.
+The dump holds no heap, so the empty curve's owner is not known: ghost data that the area or the ghost's own scene
+would fill (`DSCatcherGhostMapResource`?) or a container the copy shares with its source. The spawn registry refuses the
+ghost; `ghostkeep` and `bossplace ghost` stay for lab probes.
 
 **The hunter manager (read in ds.exe, 2026-11-24).** `*(image+0x7becbd0)` is torn down (`vt[0](1)`, slot nulled) at
 `0x2e0a3f1` in the same sequence as the gazer manager `*(image+0x7bebec0)`; about 60 code sites read the slot. Its

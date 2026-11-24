@@ -519,13 +519,15 @@ struct FarApi;
 bool farWorld(const discovery::Sampler&,uint64_t base,FarState&,bool loaded,uint64_t porter,uint64_t manager,const Log&,const FarApi* api=nullptr);
 // ---- The ghost catcher (type 4) by a territory of the mod's own: game_offsets.md "A ghost far fight" ----
 // The request's pick 0x2a0b790 takes only a listed territory whose unit resource's type byte (R+0x58) is the type, and
-// no file holds a type-4 territory. ghostkeep copies a kept octopus or quad template territory (CopyBytes, into mod
-// memory) and makes the copy name the resident ghost unit's resource: T+0x70 the ghost resource (the one catcher unit of
+// no file holds a type-4 territory. ghostkeep copies a kept octopus or quad template territory (CopyBytes: the whole
+// object, DSCatcherTerritoryLocator's size in its type descriptor +0x14 is 0x200; into mod memory) and makes the copy name the resident ghost unit's resource: T+0x70 the ghost resource (the one catcher unit of
 // type 4, its body data loaded, no live actor), T+0x88 null (its parameter is then the ghost resource's own, R+0x60),
 // T+0x1e0 null (catcherfar's stand-in record, S 1), its UUID's last byte changed, its count (T+0x18) CopyRefs so no
 // engine release ever reaches 0. The listing handler 0x2a1cc50 reuses the ghost's unit (no second unit is made) and its
 // unlisting does not take it away. The source stays kept while the copy is. catcherfar X Y Z 4 1 [K] then fights it;
 // catcherfar_drop 1 (giveBack) frees the copy once nothing borrows or lists it.
+// Lab only: live sk3 (2026-11-24) the ghost's fight ran on the copy and the game crashed about 30 s later on a job
+// thread sampling an empty curve (0x32d5440 via 0x32d50e0); the spawn registry refuses the ghost.
 constexpr size_t CopyBytes=0x200,CopyAlloc=0x400;constexpr uint32_t CopyRefs=0x100000;constexpr uint8_t GhostType=4;
 constexpr uint64_t TerritoryParameter=0x88,ResourceTypeByte=0x58,ResourceParameter=0x60;
 // The ghost unit's resource: exactly one catcher unit whose resource's type byte is 4, with its body data loaded; why not.
