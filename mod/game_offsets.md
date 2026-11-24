@@ -11967,11 +11967,29 @@ in a retail game is **unknown** (the script table is the only writer found).
   Over at `0x33ea500` (`0x33ea509`) from fields its mission handlers set; which missions use them (a boss fight's failure
   condition, the whale's tar after a time?) is **unknown**, and godmode does not stop them.
 
+**Live 2026-11-24 (one run, a whale spawned 70 m from the porter on open ground, `godmode on`):** the game cleared
+`NO_DAMAGE_HIT` once (set again), the whale caught the porter 17 times and each catch was ended through slot 16's exit
+(it grabbed again at once), then the UI showed Annihilation, then Game Over. Two findings: godmode had switched itself
+off at the Annihilation (it took a not-settled UI state for a world change; now only a load flag or another porter
+or parameter component ends it, and an unreadable porter only skips a tick), and the Annihilation was asked anyway.
+Which request it was is **unknown**; the inference is the catcher's eat event in a frame where the catcher still held
+the porter (a catch is ended one tick after it starts, and the scheduler runs the exit at its next pass).
+
+**The eat branch (lab patch while godmode is on).** In the catcher base's text-event handler, `0x2a2cb91 cmp byte
+[rcx+0x262],0` is followed by `0x2a2cb98 je 0x2a2d501` (`0f 84 63 09 00 00`), the handler's common exit when the
+catcher holds nobody; the fall-through writes the annihilation fields and asks bit 17. godmode replaces the branch with
+`jmp 0x2a2d501` (`e9 64 09 00 00 90`) in one aligned 8-byte exchange (`0x2a2cb98` is 8-aligned; the bytes after it are
+kept), only over the exact original bytes, and puts the original back at off and at a world change; it patches again
+if the original reappears while on. Every catcher's eat event then behaves as if it held nobody: the fight runs on.
+When the Annihilation bit rises anyway, godmode logs the game state words and the catcher manager's `+0x2c0`
+(`0x3a83126f` is written only by the eat path, just before its request) to name the path: with the branch patched, a
+value other than that points to the game-flow requests (`0x33ea460`).
+
 **What `godmode on` writes (In development, not yet run live).** The three bits `Params+0x5c8 |= 0x3800000` every tick
 they are missing; god mode `*(image+0x7be6a50)+0x24` raised from 0 to 1 (On; 2 is not used, since it changes
 `IsInvulnerable` for every caller, AI included); blood set to its maximum with the setter when lower and above zero;
-a drag let go at its threshold; a catch ended through slot 16's exit request (`T+8 |= 4`). Pinned before any write: the setter's first 52 bytes, the `NO_DAMAGE_HIT` test at
-`0x271c20c`, the flag helper `0x27ed4f0` and its `+0x5b0` store at `0x27ed519`, and the god-mode compare at `0x34f6efe`, the scheduler's exit test `0x2993f4c`, the catcher's query `0x26eb6aa`, the
+a drag let go at its threshold; a catch ended through slot 16's exit request (`T+8 |= 4`); the eat branch patched. Pinned before any write: the setter's first 52 bytes, the `NO_DAMAGE_HIT` test at
+`0x271c20c`, the flag helper `0x27ed4f0` and its `+0x5b0` store at `0x27ed519`, and the god-mode compare at `0x34f6efe`, the eat test `0x2a2cb91`, the scheduler's exit test `0x2993f4c`, the catcher's query `0x26eb6aa`, the
 context getter `0x27a6320` and the handle test `0x28c6795`.
 At off: only the bits it added are cleared, and god mode is put back when it is still 1. At a world change nothing of
 the old porter is written.
@@ -11979,8 +11997,8 @@ the old porter is written.
 **Live check to run:** `godmode on`, then let a lab titan reach the porter and a whale attack and flood the area.
 Expect `godmode.flags` 58720256 (`0x3800000`) and `godmode.blood` equal to `full` in the status JSON throughout, rising
 `reasserts` when the game clears a flag, no Game Over from blood, and `catches_ended` rising each time a titan or the
-whale grabs him, with no Annihilation. A Game Over with Annihilation and `catches_ended` unchanged would point to the
-game-flow requests above (not a catch).
+whale grabs him, `eat_patched` true, `annihilations` 0 and godmode still on after the fight. An Annihilation line
+names its path (`GODMODE Annihilation asked, eat branch patched: ... catcher manager +0x2c0 ...`).
 
 ## Unit census
 
@@ -12152,6 +12170,52 @@ Binary, for several Higgs: his unit's update (`vt[+0x90]` `0x2ff01a0`) realizes 
 (`unit+0x48[0]`, `0x2ff01e1..0x2ff022f`) before the generic LOD mover (`0x22f9300`); whether a second actor of a pool of
 N gets a body from the mover alone is not established (the watch shows LOD and body per Higgs).
 
+### Launcher and "airplane" locators: the templates of their scenes' objects files (live cl2, 2026-11-24)
+
+`humanscene plane` in replay 36: the live shell launchers' locators (`DSShellLauncherGameActorLocator`) are objects
+22..31 of the instance collection of scene `5029f02c…`, and the live airplane actor's locator object 1 of the instance
+collection of scene `b770ba84…`: copies the scenes make when they are instantiated. Both Scene objects are objects of
+the WW1 area file (five levels down); their objects files are
+`levels/worlds/_l500_warrior01/leveldata/gl_ld/gl_ld_mission/00320/gimmick/scenes/scn_00320_launcher_a_objects`
+`f66fa2b3…` and `.../scn_00320_tank_acting_02_objects` `ff061040…`, which hold the templates. The launchers' locators
+name `ds/entities/weapons/projectile_mortar_shell` `220e15ff…` or `.../projectile_poison_gas_shell` `bf36b861…` at
+`+0xb0`; the airplane actor's names `ds/entities/warriors_mech/pe_ww1_tank` `fc902e4f…`: the WW1 "airplane" unit drives
+the tank of the tank acting scene.
+
+The mod: `launcher` and `plane` stream those objects files beside the area file and take the templates (their
+references load with them); `humanat launcher N X Y Z [yaw] [mortar|gas]` inserts with a locator whose ShellResource is
+that shell (refused when none is). `launcher_b`'s scene (no live actor in the read) is not known.
+
+### The tank, and the launchers and airplanes still to read (2026-11-24)
+
+Live (lt1): `launcher` with `scn_00320_launcher_a_objects` (gas shells, two made and released) and the WW1 "airplane"
+with `scn_00320_tank_acting_02_objects` (one made and released) ran. The latter kind is now `tank` (`plane` still
+names it on the lab lines). Kinds `plane_ww2`, `plane_vn`, `launcher_ww2`, `launcher_vn` (their area files; airplane
+units of pool 128 in replays 37 and 38) and `launcher_b`: their scenes' objects files are not known statically (the
+executable names no WW2 or Vietnam scene), so the registry refuses them; `humanload KIND` in the open world loads the
+area file and, when no locator of the class is found, `humanloaded` lists every Scene object of the files with the
+objects file its `+0x158` names (Location, UUID, or "not linked"), which is the read that fills their lines.
+
+### Two shell launcher units in the WW1 area file (live sk6, 2026-11-24)
+
+`humanloaded launcher` found two shell launcher unit resources in the WW1 area file: `165100a4…` (the unit the replay's
+battle runs: 16 live actors in replay 36) and `85eae7a1…` (no live actor there). Kinds: `launcher` takes the first,
+`launcher_b` the second (`KindInfo::resource`, by OriginalUUID); both share the unit class, so one is loaded at a time.
+
+### Airplanes: the locator is required, and where it lives is to be read (2026-11-24)
+
+Live (sk5): `humanloaded plane` refused: the WW1 area file holds no `DSAirplaneGameActorLocator`, and the live census
+found no file for the airplane units in replays 36, 37 and 38. Binary: an airplane cannot go without one (the earlier
+"optional" was wrong): its update reads the locator's particle times untested once its state is 1 or 2 (table above),
+and its entity is the locator's `EntityResource` (`+0xb0`), its unit resource having no body data. A locator of the
+mod's own would need that EntityResource, which no known file holds yet, so `humanat plane` keeps refusing until the
+read below names the file. `humanscene plane` (and every kind with a large pool) now reads the locators of the live
+actors (the first eight of them), and prints what each names at `+0xb0`, with their holders eight levels deep.
+
+The read to run: inside replay 36 (and 37), controllable, while an airplane flies: `humanscene plane`. The lines
+`airplane actor N's locator (+0x18)` and `... locator's +0xb0` with their holder lines (and `humanload candidate`) name
+the file to add to the plane's line of `kinds()`.
+
 ### A fixed gun's weapon (crash sk4, 2026-11-24)
 
 Live: two `gun_ww1` actors were made with their own locators; the game then faulted reading `0x20` at `0x293a5c1`
@@ -12226,7 +12290,7 @@ the table at start-up). What Higgs fires with it is the template's magazine and 
 | Unit resource type | `0x4da8f70` | `0x4c727f0` | `0x4c763b0` |
 | Actor vtable / initializer `vt[+0xb8]` | `0x3ea6058` / `0x32b5e10` | `0x3e032e0` / `0x2713fc0` (jumps to the common `0x2dc9210`) | `0x3e036f0` / `0x2713fc0` |
 | Locator type (members) | `0x4da9030` (`FixedGunGameActorUnit` `+0xb8`, variant unit `+0xc0`, facts `+0xc8`/`+0xd0`) | `0x4c728b0` (`ShellResource` `+0xb0`, arc height, intervals, shells per volley, spawn radius, gravity `+0xb8..+0xcc`) | `0x4c72c00` (`EntityResource` `+0xb0`, `Enable` `+0xb8`, particle times `+0xbc..+0xc4`) |
-| Reads the locator untested | yes: the initializer takes the locator's transform (`locator+0x20` through `vt[+0x10]` `0x22f8aa0`) and, through its `vt[+0x108]`, the unit's body data | yes: the update `0x2dfec00` reads `actor+0x18`'s `+0xc0` | no: `0x2dfeab0` tests it (other readers not read) |
+| Reads the locator untested | yes: the initializer takes the locator's transform (`locator+0x20` through `vt[+0x10]` `0x22f8aa0`) and, through its `vt[+0x108]`, the unit's body data | yes: the update `0x2dfec00` reads `actor+0x18`'s `+0xc0` | yes (corrected 2026-11-24): `0x2dfeab0` keeps it only when it is an airplane locator, else null (`0x2dfeb29`), then reads `+0xbc` / `+0xc0` of it untested while the plane's state `+0x2f0` is 1 or 2 (`0x2dfeb60`, `0x2dfeba9`) |
 
 All three insert through the generic `0x2dcff20` (the first pool actor whose live byte is 0). `humanat KIND N X Y Z [yaw]`
 inserts N actors with a locator of the class from the loaded file (a gun's naming its unit resource; an airplane's

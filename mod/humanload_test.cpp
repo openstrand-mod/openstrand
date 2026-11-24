@@ -99,14 +99,14 @@ struct Fake {
         a.request=[this](uint64_t ref,uint8_t level){calls.push_back(level?"r":"0");if(!level){const uint64_t h=ref==REF2?HANDLE2:HANDLE;put<uint64_t>(h+8,SMO);}};
         a.unlink=[this](uint64_t ref){calls.push_back("u");put<uint64_t>(ref==REF2?HANDLE2:HANDLE,0);};
         a.poke32=[this](uint64_t at,uint32_t v){calls.push_back("w");if(pokeWorks)put<uint32_t>(at,v);};
-        a.units.list=[this](uint64_t r){calls.push_back("L");CHECK(r==R);if(!listWorks)return;
+        a.units.list=[this](uint64_t r){calls.push_back("L");if(!listWorks)return;
             const Family f=family(kind);
             zero(U,0x300);put<uint64_t>(U,B+(f==Family::Higgs?sp::HiggsUnitVtable:f==Family::Cliff?sp::CliffUnitVtable:f==Family::Gun?GunUnitVtable:f==Family::Launcher?LauncherUnitVtable:f==Family::Plane?PlaneUnitVtable:sp::MuleUnitVtable));
             for(uint32_t i=0;i<2;++i){const uint64_t a=i?A1:A0;put<uint64_t>(a,B+(f==Family::Gun?GunActorVtable:f==Family::Launcher?LauncherActorVtable:f==Family::Plane?PlaneActorVtable:CliffActorVtable));
-                put<uint32_t>(a+8,(23u<<13)|(7+i));put<uint64_t>(a+sp::ActorUnit,U);}put<uint64_t>(U+sp::UnitResource,R);put<uint32_t>(U+sp::UnitFirst,7);
-            put<uint32_t>(U+sp::UnitPool,get<uint32_t>(R+ResourcePool));put<uint64_t>(U+sp::UnitActors,ACT);put<uint64_t>(ACT,A0);put<uint64_t>(ACT+8,A1);
+                put<uint32_t>(a+8,(23u<<13)|(7+i));put<uint64_t>(a+sp::ActorUnit,U);}put<uint64_t>(U+sp::UnitResource,r);put<uint32_t>(U+sp::UnitFirst,7);
+            put<uint32_t>(U+sp::UnitPool,get<uint32_t>(r+ResourcePool));put<uint64_t>(U+sp::UnitActors,ACT);put<uint64_t>(ACT,A0);put<uint64_t>(ACT+8,A1);
             put<int32_t>(M+sp::Units,1);put<uint64_t>(UA,U);};
-        a.units.unlist=[this](uint64_t r){calls.push_back("U");CHECK(r==R);put<int32_t>(M+sp::Units,0);};
+        a.units.unlist=[this](uint64_t r){calls.push_back("U");(void)r;put<int32_t>(M+sp::Units,0);};
         a.units.registerWeapons=[this](const std::vector<uint64_t>& objects){calls.push_back("G");
             for(auto o:objects){const uint64_t off=get<uint64_t>(o)==B+ProjVt?sp::WeaponProjectileTable:sp::WeaponTableCount;auto v=entries(off);v.push_back(o);table(off,v);}};
         a.units.unregisterWeapons=[this](const std::vector<uint64_t>& objects){calls.push_back("X");
@@ -131,7 +131,7 @@ struct Fake {
             put<uint64_t>(p+GunLocatorUnit,resource);write(p+sp::LocatorPlace,at.data(),24);return p;};
         a.destroyLocator=[this](uint64_t){calls.push_back("D");++destroyed;};return a;}
     size_t gunLocators=0,destroyed=0;bool badGunLocator=false;
-    uint32_t at(uint32_t n){auto s=sampler();return actorsAt(s,state,n,{50,60,70},90,actors,actorApi(),[this](const std::string& r){rows+=r;});}
+    uint32_t at(uint32_t n,Shell shell=Shell::Any){auto s=sampler();return actorsAt(s,state,n,{50,60,70},90,actors,actorApi(),[this](const std::string& r){rows+=r;},shell);}
     bool cliffAt(){auto s=sampler();return mod::humanload::cliffAt(s,state,{1,2,3},cliffs,cliffApi(),[this](const std::string& r){rows+=r;});}
     Gate gate(){Gate g;g.thread=true;g.loaded=true;g.busy=[this](Kind){return busy;};return g;}
     std::string busy;size_t allocated=0;
@@ -247,6 +247,29 @@ void checks(){
      CHECK(f.get<uint8_t>(GL+sp::LocatorLive)==0);CHECK(f.giveBack());}
     {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();f.badGunLocator=true;f.calls.clear();CHECK(!f.at(1)&&f.order()=="GD"&&f.actors.owned.empty());}   // OriginalUUID not its own
     {Fake f(Kind::Launcher);f.put<uint64_t>(LOCT,B+JunkVt);f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&f.said("no launcher locator"));}
+    // Launcher locators by shell (live cl2: mortar and poison gas locators in the launcher scene's objects file).
+    {Fake f(Kind::Launcher);const uint64_t L3=X+0x17000,SM=X+0x17400,SG=X+0x17800;f.object(SM,JunkVt,0);f.object(SG,JunkVt,0);
+     const Uuid mortar=shellUuid(Shell::Mortar),gas=shellUuid(Shell::Gas);f.write(SM+8,mortar.data(),16);f.write(SG+8,gas.data(),16);
+     f.put<uint64_t>(LOCT+HiggsLocatorConfig,SM);f.object(L3,0x3f10100,0x3c);f.put<uint64_t>(L3+HiggsLocatorConfig,SG);
+     f.put<int32_t>(COLL+al::CollectionCount,6);f.put<uint64_t>(OA+40,L3);CHECK(f.ask());f.arrive();CHECK(f.poll()==Progress::Complete&&f.state.locators.size()==2);
+     CHECK(f.at(1,Shell::Gas)==1&&f.get<uint64_t>(A0+ActorLocator)==L3);CHECK(f.at(1,Shell::Mortar)==1&&f.get<uint64_t>(A1+ActorLocator)==LOCT);}
+    {Fake f(Kind::Launcher);f.ask();f.arrive();f.poll();f.calls.clear();CHECK(!f.at(1,Shell::Gas)&&f.calls.empty()&&f.said("poison gas"));}
+    CHECK(knownFiles(Kind::Launcher).size()==2&&knownFiles(Kind::Plane).size()==2&&knownFiles(Kind::Plane)[1].location.find("tank_acting_02")!=std::string::npos);
+    {auto c=parse("humanat launcher 3 1 2 3 45 gas run","run");CHECK(c&&c->shell==Shell::Gas&&c->yaw==45);c=parse("humanat launcher 3 1 2 3 mortar run","run");CHECK(c&&c->shell==Shell::Mortar);}
+    // A launcher with no locator: the files' Scene objects are listed with their objects files (the read for launcher_b, WW2, Vietnam).
+    {Fake f(Kind::LauncherB);const uint64_t SC=X+0x18000,H2=X+0x18800,E2=X+0x18900;f.zero(SC,0x400);f.put(SC,B+al::SceneClass);f.put<uint8_t>(SC+8,0x5c);
+     f.put<uint64_t>(SC+al::SceneObjects,H2);f.zero(H2,16);f.put<uint64_t>(H2,E2);f.zero(E2,0x30);f.put<uint64_t>(E2,LTXT2);f.put<uint8_t>(E2+0x10,0x77);
+     f.put<uint64_t>(LOCT,B+JunkVt);f.put<int32_t>(COLL+al::CollectionCount,6);f.put<uint64_t>(OA+40,SC);f.kind=Kind::LauncherB;auto s=f.sampler();
+     CHECK(load(s,Kind::LauncherB,0,f.files(),f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;}));f.arrive();
+     CHECK(f.poll()==Progress::Refused&&f.said("objects file: \"levels/worlds/test/human_weapons\" 77")&&f.said("1 scene(s) among the files' objects"));}
+    CHECK(kindNamed("plane")==Kind::Plane&&std::string(name(Kind::Plane))=="tank"&&kindNamed("launcher_vn")==Kind::LauncherVN&&knownFiles(Kind::PlaneWW2).size()==1);
+    // Two launcher units in the file (live sk6): each kind takes its own by UUID; without one the choice is refused.
+    for(Kind k:{Kind::Launcher,Kind::LauncherB}){Fake f(Kind::Launcher);f.object(R2,0x3f10000,0x16);f.put<uint64_t>(R2+sp::BodyStream,BH);f.put<uint32_t>(R2+ResourcePool,2);
+     const Uuid a{{0x16,0x51,0x00,0xa4,0xdc,0x53,0x46,0x90,0xb0,0x49,0xdb,0x8d,0xb8,0x60,0x7e,0xd4}},b{{0x85,0xea,0xe7,0xa1,0x2f,0xf0,0x47,0x5e,0xa5,0xc7,0xbb,0x98,0x70,0x79,0x01,0x77}};
+     f.write(R+sp::ResourceUuid,a.data(),16);f.write(R2+sp::ResourceUuid,b.data(),16);f.put<uint64_t>(LOCT+0x68,R2);f.kind=k;
+     auto s=f.sampler();CHECK(load(s,k,0,f.files(),f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;}));f.arrive();f.poll();
+     CHECK(f.state.listed&&f.state.resource==(k==Kind::Launcher?R:R2));}
+    {Fake f(Kind::Launcher);f.object(R2,0x3f10000,0x16);f.put<uint64_t>(LOCT+0x68,R2);f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&f.said("2 launcher unit resources"));}
     {Fake f(Kind::Plane);f.put<uint64_t>(LOCT,B+JunkVt);f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&f.said("EntityResource"));}   // an airplane needs its locator
     // Shell launchers and airplanes have no body data of their own (the empty entry): complete without one.
     {Fake f(Kind::Plane);f.ask();f.arrive();CHECK(f.poll()==Progress::Complete&&f.state.locator==LOCT&&f.at(1)==1&&f.get<uint64_t>(A0+ActorLocator)==LOCT);}
@@ -305,6 +328,12 @@ void checks(){
     {Fake f(Kind::Soldier);f.put<uint64_t>(LOCT+0x60,0);f.put<int32_t>(COLL+al::CollectionCount,6);f.put<uint64_t>(OA+40,NEST1);
      for(uint64_t n:{NEST1,NEST2}){f.zero(n,0x80);f.put(n,B+al::CollectionClass);f.put<int32_t>(n+al::CollectionCount,1);f.put<uint64_t>(n+al::CollectionArray,n+0x60);}
      f.put<uint64_t>(NEST1+0x60,NEST2);f.put<uint64_t>(NEST2+0x60,R);CHECK(f.ask());f.arrive();CHECK(f.poll()==Progress::Waiting&&f.state.listed&&f.state.resource==R&&f.said("objects by class"));}
+    // humanscene plane: the live airplane's locator (beyond the first eight of a large pool) and what it names at +0xb0.
+    {Fake f(Kind::Plane);f.put<uint32_t>(R+ResourcePool,12);f.api().units.list(R);
+     for(uint32_t i=0;i<12;++i){const uint64_t a=X+0x16000+0x200*uint64_t(i);f.zero(a,0x200);f.put<uint64_t>(a,B+PlaneActorVtable);f.put<uint64_t>(ACT+8*i,a);f.put<uint64_t>(a+sp::ActorUnit,U);}
+     const uint64_t live=X+0x16000+0x200*10;f.put<uint8_t>(live+sp::ActorLive,1);f.put<uint64_t>(live+ActorLocator,LOCT);f.put<uint64_t>(LOCT+HiggsLocatorConfig,JUNK);
+     Command c;c.verb=Verb::Scene;c.kind=Kind::Plane;auto s=f.sampler();f.rows.clear();scene(s,c,true,{},[&](const std::string& r){f.rows+=r;});
+     CHECK(f.said("airplane actor 10's locator (+0x18)")&&f.said("1 actor locator(s) read (live actors only)"));}
     // The probe: read only; names the file that lists the unit resource's referrer.
     {Fake f;f.ask();f.arrive();f.bodyIn();f.poll();
      f.put<uint64_t>(SMO+al::StreamMap,X+0xd000);f.put<uint32_t>(SMO+al::StreamMapSize,1);f.zero(X+0xd000,al::BucketSize);f.put<uint32_t>(X+0xd000,5);

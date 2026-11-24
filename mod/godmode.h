@@ -36,7 +36,9 @@ constexpr float GaugeCeiling=1e6f;
 
 enum class Verb { On,Off,State };
 std::optional<Verb> parse(const std::string& line,const std::string& stamp);   // "godmode on|off|state STAMP"
-struct Gate { bool lab=false,thread=false,loaded=false; };
+// loaded: a settled world (needed to switch on); loading: the game shows a load or area change (the world goes away).
+// An Annihilation or Game Over screen is neither: the porter is the same until a load.
+struct Gate { bool lab=false,thread=false,loaded=false,loading=false; };
 std::string refusal(const Gate&);   // "" when allowed
 
 // The pinned code this relies on: the blood setter, the damage handler's NO_DAMAGE_HIT test, the flag helper's
@@ -68,6 +70,22 @@ std::optional<Catch> caught(const discovery::Sampler&,uint64_t entity);
 using ByteWrite=std::function<bool(uint64_t at,uint8_t value)>;
 bool letGo(const discovery::Sampler&,uint64_t entity,const ByteWrite&);
 
+// The catcher's eat event (0x2a2cb91, text event 0x1f3aa0f8 in the catcher base's handler) asks the Annihilation when
+// the catcher holds the porter (its byte +0x262). A catch ended one tick later can still be held at that event in the
+// same frame (seen live: a whale grabbing again at once). Lab only, while godmode is on, the branch after the test is
+// made unconditional, to the handler's own "holds nobody" exit: `je` 0f 84 63 09 00 00 -> `jmp` e9 64 09 00 00 90, one
+// aligned 8-byte store, put back at off or a world change. Only the exact original or patched bytes are ever replaced.
+constexpr uint64_t EatTest=0x2a2cb91,EatBranch=0x2a2cb98;
+constexpr unsigned char EatOriginal[6]={0x0f,0x84,0x63,0x09,0x00,0x00},EatPatched[6]={0xe9,0x64,0x09,0x00,0x00,0x90};
+enum class Branch { Original,Patched,Other };
+Branch eatBranch(const discovery::Sampler&);
+// The game state words (*(image+0x7bf6e88): current +8, requests +0x10) and the catcher manager's annihilation fields
+// (*(image+0x7bee060): +0x2c0, written 0x3a83126f just before the catcher's own request, +0x2c4, +0x2cc), read when the
+// Annihilation bit (17) rises, to tell which path asked it.
+constexpr uint64_t GameStateSlot=0x7bf6e88,CatcherManagerSlot=0x7bee060;
+constexpr uint64_t AnnihilationBit=1ull<<17,GameOverBit=1ull<<13;
+std::string annihilationSource(const discovery::Sampler&);
+
 // The game's side (godmode.cpp nativeApi on Windows; fakes in the tests). Each returns whether it wrote.
 struct Api {
     std::function<bool(uint64_t at,uint32_t value)> word;    // the flag word
@@ -75,6 +93,7 @@ struct Api {
     std::function<bool(uint64_t life,float value)> blood;    // the game's blood setter (mode 0)
     std::function<bool(uint64_t entity)> release;            // a BT drag let go at its threshold (false: none)
     std::function<bool(uint64_t entity)> letGo;              // a catch ended through the slot's own exit (false: none)
+    std::function<bool(uint64_t at,const unsigned char* bytes)> eat;   // the six branch bytes at `at` (code write)
 };
 
 class Holder {
@@ -84,18 +103,21 @@ public:
     std::string on(const discovery::Sampler&,uint64_t entity,const Gate&,const Api&);
     std::string off(const discovery::Sampler&,const Api&,const std::string& why);
     std::string state(const discovery::Sampler&) const;
-    // Every game-thread tick. `loaded`: a settled world. Switches off at a world change; with `automatic` (the config
-    // key, until `godmode off`) switches on again in the next settled world.
+    // Every game-thread tick. Switches off at a world change: a load (`loading`) or another porter or parameter
+    // component (an unreadable porter only skips the tick); with `automatic` (the config key, until `godmode off`)
+    // switches on again in the next settled world.
     void tick(const discovery::Sampler&,uint64_t entity,const Gate&,const Api&,const Log&);
     void automatic(bool v){auto_=v;}
     bool automaticOn() const {return auto_;}
     bool isOn() const {return on_;}
     std::string json(const discovery::Sampler&) const;
-    unsigned reasserts=0,refills=0,releases=0,godWrites=0,deaths=0,letGos=0;
+    unsigned reasserts=0,refills=0,releases=0,godWrites=0,deaths=0,letGos=0,eatPatches=0,annihilations=0;
     std::string lastOff;
 private:
     bool on_=false,auto_=false,dead_=false;uint64_t entity_=0,params_=0;uint32_t had_=0;
-    std::optional<int32_t> godBefore_;std::string autoWhy_;
+    std::optional<int32_t> godBefore_;std::string autoWhy_;bool patched_=false,annihilating_=false;
+    void stop(const discovery::Sampler&,const Api&);
+    void patch(const discovery::Sampler&,const Api&);   // god mode and the eat branch back; the flags are off's
 };
 #ifdef _WIN32
 Api nativeApi(discovery::Sampler&);   // throws when the pinned code differs

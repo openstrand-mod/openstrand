@@ -34,8 +34,10 @@ at once. A kind refused in this build carries its reason; a job may name it and 
 | `soldier_ww2`, `soldier_vn` | human | the WW2 / Vietnam area file streamed on demand, the unit chosen by its body (`warriors_ww2`, `warriors_vw`) | roam | Ready; not run live |
 | `soldier_afg` | human | the WW2 area file streamed on demand, the `warriors_afg` unit | roam | Ready; not run live |
 | `higgs` | human | his scene file streamed on demand | roam | Ready; not run live through the registry |
-| `cliff`, `cliff_ww2`, `cliff_vn` | human | | roam | Refused: his locator file not found |
-| `gun_ww1`, `launcher`, `plane` | human | WW1 area file streamed on demand (a gun gets a locator of its own) | roam | Ready; not run live |
+| `cliff` | human | the WW1 area file streamed on demand (pool N), his locator from it, `cliffat` per point | roam | Ready; live 2026-11-24 (humanload cliff, cliffat) |
+| `cliff_ww2`, `cliff_vn` | human | the WW2 / Vietnam area file, the same route; refused at the load, logged, when no locator of his is in it | roam | Ready; not run live |
+| `gun_ww1`, `launcher`, `tank` | human | WW1 area file streamed on demand, with the launcher's and the tank's scene objects files (a gun gets a locator of its own) | roam | Ready; live 2026-11-24 |
+| `launcher_b`, `launcher_ww2`, `launcher_vn`, `plane_ww2`, `plane_vn` | human | their area files; their scenes' objects files not read (`humanload KIND` lists the area file's scenes) | roam | Refused |
 | `gun_demens`, `gun_rubber` | human | the open world's own fixed gun units, taken as they are | roam | Ready; not run live |
 
 A streamed kind is loaded with room to grow: twice what is wanted, at least 8, at most its ceiling (`poolFor`), so a
@@ -68,7 +70,10 @@ thread (`tickSpawnReg`):
 3. A group whose members are all gone (beaten, their fight ended) is gone.
 4. `release(key)`, `releaseOwner(owner)` (a job trap's tag) or `releaseAll()`: each family's release for that group's
    members only, tried again every second until done; once nothing of a streamed kind is wanted, its load is given back.
-5. Another world (a load, a Game Over: another porter entity or actor manager): every group is forgotten without a call
+5. A Game Over or an Annihilation (its flag, the Game Over menu, PlayerDied: even while the world still stands) or a
+   load: every group is forgotten at once (`gone: world changed`), the boss API's bosses too; groups placed meanwhile
+   wait for the next world. A release that never succeeds ends after 60 s, with why.
+6. Another world (a load, a Game Over: another porter entity or actor manager): every group is forgotten without a call
    (its handles name other actors there); loads are given back once the world settled (5 s). A titan fight in a Game
    Over is ended before the load by the lab titans' watch (`bosstrap.h` `GameOverWatch`).
 
