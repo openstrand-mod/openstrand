@@ -858,7 +858,7 @@ struct Runtime final:ds::Transport {
 #endif
     // The boss API (bossapi.h): titans, whales, octopuses and quads placed at will. Its Director is stepped on the game thread (tickBosses);
     // its executor is the lab lines' own functions, so every check of theirs applies.
-    mod::bossapi::Director bosses;uint32_t bossPoolAsk=0;
+    mod::bossapi::Director bosses;uint32_t bossPoolAsk=0;std::map<uint32_t,uint64_t> heldWhales;   // key -> its whale component held
     bool ghostArena=false;   // the ghost's source: the octopus arena loaded for it by the Director (given back with it)
     bool ghostCopyKept(){for(const auto& k:farState.kept)if(k.copy&&mod::spawners::intact(*sampler,sampler->base,k).empty())return true;return false;}
     bool ghostSourceKept(){for(const auto& k:farState.kept)if(!k.copy&&(k.type==0||k.type==1)&&mod::spawners::intact(*sampler,sampler->base,k).empty())return true;return false;}
@@ -932,7 +932,8 @@ struct Runtime final:ds::Transport {
         x.spawn=[this](uint32_t key,ba::Kind k,const ba::Vec3& at,ba::Behaviour b,std::string& why){
             // The ghost's territory has no scene record: catcherfar's stand-in (S 1) is set there for its fight.
             sp::Command c;c.verb=sp::Verb::CatcherFar;c.at=at;c.hasAt=true;c.type=ba::catcherType(k);c.mode=k==ba::Kind::Ghost?1:0;c.keyed=true;c.trap=key;c.fights=uint8_t(mod::multiboss::MaxFights);
-            c.path=b==ba::Behaviour::Hold?sp::PathMode::Hold:b==ba::Behaviour::Toward?sp::PathMode::Toward:sp::PathMode::Move;
+            // A whale's hold is its anchor (whaleHold below), not the titan path's.
+            c.path=b==ba::Behaviour::Hold&&k!=ba::Kind::Whale?sp::PathMode::Hold:b==ba::Behaviour::Toward?sp::PathMode::Toward:sp::PathMode::Move;
             if(runSpawner(c,anchorNow(),true,0,false))return R::Ok;why=spawnWhy;return R::Refused;};
         x.entity=[record](uint32_t key)->uint64_t{const auto f=record(key);return f?f->entity:0;};
         x.fighting=[record](uint32_t key){return record(key).has_value();};
@@ -945,6 +946,14 @@ struct Runtime final:ds::Transport {
             if(farState.keyed.count(key)){sp::Command d;d.verb=sp::Verb::CatcherFarDrop;d.mode=0;d.keyed=true;d.trap=key;
                 if(!runSpawner(d,anchorNow(),true,0,false)){why=spawnWhy;return R::Refused;}}
             return R::Ok;};
+        // A held whale: its DSCatcherWhaleComponent's wait_position computed from the mod's porter for it (bossapi.h).
+        x.whaleHold=[this,record](uint32_t key,const ba::Vec3& at)->std::string{
+            const auto f=record(key);if(!f||!f->entity)return "no entity";
+            std::string why;const uint64_t c=ba::whaleComponent(*sampler,f->entity,why);if(!c)return why;
+            if(auto no=ba::installWhaleHold(*sampler);!no.empty())return no;
+            if(!ba::holdTable().hold(c,at))return "64 whales held already";
+            heldWhales[key]=c;return "held";};
+        x.whaleUnhold=[this](uint32_t key){auto it=heldWhales.find(key);if(it==heldWhales.end())return;ba::holdTable().release(it->second);heldWhales.erase(it);};
         x.whaleFix=[this,record](uint32_t key)->std::string{const auto f=record(key);if(!f||!f->entity)return "no entity";
             return ba::whaleFix(*sampler,f->entity,mod::multiboss::parameterOf(*sampler,f->territory),[](uint64_t at,uint64_t value){*reinterpret_cast<uint64_t*>(at)=value;});};
         try{bosses.step(look,x,now);}catch(const std::exception& e){note((std::string("BOSSAPI step unavailable: ")+e.what()+"\n").c_str());}

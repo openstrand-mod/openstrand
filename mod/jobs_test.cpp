@@ -444,7 +444,7 @@ static void spawnTraps(){
     {Job k=must(spawnJob("{\"kind\":\"titan\",\"count\":6,\"at\":[728,159.8,252.5],\"behaviour\":\"hold\",\"spread\":25}"));CHECK(tier(k)==Tier::Boss);
      CHECK(canonical(k).find("\"behaviour\":\"hold\",\"spread\":25")!=std::string::npos);}
     CHECK(refusal(replaceOnce(spawnJob(),"\"format\":2","\"format\":1")).find("needs format 2")!=std::string::npos);
-    CHECK(refusal(spawnJob("{\"kind\":\"whale\",\"count\":1,\"at\":[1,2,3],\"behaviour\":\"hold\"}")).find("cannot hold")!=std::string::npos);
+    CHECK(refusal(spawnJob("{\"kind\":\"octopus\",\"count\":1,\"at\":[1,2,3],\"behaviour\":\"hold\"}")).find("cannot hold")!=std::string::npos);
     CHECK(refusal(spawnJob("{\"kind\":\"dragon\",\"count\":1,\"at\":[1,2,3]}")).find("not a spawn kind")!=std::string::npos);
     CHECK(!refusal(spawnJob("{\"kind\":\"titan\",\"count\":65,\"at\":[1,2,3]}")).empty()&&!refusal(spawnJob("{\"kind\":\"titan\",\"count\":1}")).empty());
     CHECK(!refusal(spawnJob("{\"kind\":\"btarea\",\"count\":2,\"at\":[1,2,3],\"spread\":5}")).empty()&&refusal(spawnJob("{\"kind\":\"btarea\",\"count\":2,\"at\":[1,2,3],\"spread\":80}")).empty());
