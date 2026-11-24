@@ -38,7 +38,7 @@ struct Kind {
 inline const Kind* table(size_t& n){
     static const Kind k[]={
         {"titan",Family::Boss,Loader::Stream,64,AnyBehaviour,30,true,"","2026-11-24: 6 titans holding","a titan (its arena's objects streamed where the porter is)"},
-        {"whale",Family::Boss,Loader::Stream,64,Roam|Toward,80,true,"","2026-11-24: 3 whales","a whale (cannot hold: it always closes on the porter; the game's placement does not hold it; anchoring needs its 112 porter-position reads)"},
+        {"whale",Family::Boss,Loader::Stream,64,AnyBehaviour,80,true,"","2026-11-24: 3 whales","a whale (hold: anchored at its point by its own OverridePosition, not run live yet)"},
         {"octopus",Family::Boss,Loader::Stream,64,Roam,40,true,"","","an octopus catcher (its arena file read live; roams its territory, radius 260 m)"},
         {"quad",Family::Boss,Loader::Stream,64,Roam,20,true,"","","a quad catcher (its arena file read live; roams its territory, radius 140 m)"},
         {"ghost",Family::Boss,Loader::Resident,1,Roam,20,true,
