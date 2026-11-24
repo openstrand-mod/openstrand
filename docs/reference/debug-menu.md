@@ -117,7 +117,9 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
     `cliffat X Y Z`, `cliffrelease`, `humanat gun|launcher|plane N X Y Z [yaw]`, `humanrelease [KIND]` (kinds: higgs, soldier, cliff, gun, launcher,
     plane, soldier_ww2, cliff_ww2, soldier_vn, cliff_vn),
     `bossplace titan|whale N X Y Z [hold|roam|toward] [spread M]`, `bosses`, `bossrelease KEY|all`;
-    `godmode on/off/state` ([below](#porter-invulnerability-godmode))
+    `godmode on/off/state` ([below](#porter-invulnerability-godmode)),
+    `btinv`, `btarea`, `btarea_state`, `btarea_drop`, `btat`, `btrelease` ([below](#ordinary-bts-btareas)),
+    `muleat mule|demens N X Y Z [weapon=0xNN]`, `mulecensus`, `muleat_release`, `muleat_drop`, `catcherloc [KIND|kinds]`
   - In menu: Cargo, Vehicles, Enemies, Bosses, Structures, World, Diagnostics; excludes `give`, `delete`, `part`,
     `storybosshit`, `stream`, `gear`, `cartdel`, `loadsave`, `loadmake`, `tocart`, `perfshadow`, `perfminlod`,
     `perfpbd`, `voidout 1000+N` (research or two-step tests).
@@ -335,7 +337,7 @@ is unchanged. None of these changes unlock facts.
 Lab commands of `puppet.cargo` (`mod/spawners.h`; the offsets in `mod/game_offsets.md`, "Open-world spawners"). They
 run only with `puppet_probe` on the game thread, in the world, not in a game event and not riding a vehicle (`SPAWN
 refused: ...` otherwise); `missioncheck`, `catcherkept`, `arenadrop`, `arenarestore` and `catcherfar_drop` also run in
-the private room. Every step is logged with `SPAWN`. Treat each as an experiment in a disposable copy.
+the private room. The direct MULE commands below log `MULEAT` and `MULECENSUS`; the other commands log `SPAWN`. Treat each as an experiment in a disposable copy.
 
 | Command | What it does | Menu |
 |---|---|---|
@@ -354,6 +356,9 @@ the private room. Every step is logged with `SPAWN`. Treat each as an experiment
 | `scenefact M 0/1/2` | Reads or sets a mission scene resource's activation fact | none |
 | `missioncheck ID [F]` | The game's mission start check for ID, each condition apart (read only) | none |
 | `missionstart ID` | Starts a Boss Battle replay mission where the porter is | none |
+| `muleat KIND N X Y Z [weapon=0xNN]` (KIND: mule, demens) | Streams the unit and body directly, then creates a private pool of N at the point; no loaded camp or patrol path required. `muleat N` with one number stays the read-only log of the nearest MULEs. In development; [binary findings](../../mod/game_offsets.md#mules-and-demens-without-a-camp) | Command file only |
+| `mulecensus` | Prints loaded MULE-family pools, live counts, body streams and owned count (`MULECENSUS`) | Command file only |
+| `muleat_release` / `muleat_drop` | Release only this spawner's actors; then drop its empty pools and streams (`MULEAT`). Both require `puppet_probe` | Command file only |
 | `mulereinforce N [X Y Z]` | N (1..8) new MULEs from the game's reinforcement request | Enemies: N new MULEs; N new MULEs M m east of me |
 | `mulerelease 0/1 [K]` | Removes the MULEs made here (under trap key K; none: the menu's own) | Enemies: remove; let the game expire them |
 | `higgsinv`, `higgskept` | Read-only Higgs inventory and retained-state diagnostics | Enemies: log Higgs / retained references |
@@ -550,6 +555,26 @@ Covered (static evidence, not yet seen live): blood loss and hit reactions from 
 explosions, BT and boss hits, Higgs), falls, blood reaching zero, a catcher's catch and the Annihilation it asks.
 Not covered: Game Over or Annihilation asked by a mission without a catch (whether the whale's tar is one is not
 known), scripted deaths.
+
+### Ordinary BTs (btareas)
+
+**In development, 2026-11-24** (game-free tests only; no live run yet). Lab commands of `puppet.cargo`
+(`mod/btareas.h`; evidence and open questions in
+[game_offsets.md](../../mod/game_offsets.md#ordinary-bts-in-the-open-world)). Refused without `puppet_probe` and
+command files, off the game thread or outside a settled world (`BTAREA refused: ...`). Jobs and the Strandbox use the
+same work through `btareas::Holder` without the lab switch.
+
+| Command | What it does |
+|---|---|
+| `btinv` | Read-only inventory of the gazer (`0x7bebec0`), inferred hunter (`0x7becbd0`) and jellyfish (`0x7becbc0`) managers, registered and active BT areas, the BT actor units (`vt[+0x28]`, a free actor's `vt[+0xb8]`, `R+0x24`), and streaming-map holders |
+| `btarea X Y Z RADIUS [N]` | The game's timed, non-saved rain at `(X, Y, Z)` with `RADIUS` (10..500 m), renewed every 15 s; inside a registered BT area that area activates. `N` gazers on a ring, as `btat gazer`. Refused inside a catcher cleared sphere or while another `btarea` is active; `move` is refused (not verified) |
+| `btarea_state` | Read-only state of the active `btarea`, owned actors, `G+0x238` and active BT areas |
+| `btarea_drop` | Releases the actors `btarea` made and expires its rain |
+| `btat gazer\|jellyfish\|hands X Y Z` | One BT with no locator through `0x2dcff20` (the setups were read in `ds.exe`: both test for a null locator); a gazer raises the gazer resource's entity cap `R+0x24` by one. `hands` is refused (not verified) |
+| `btrelease` | Releases every owned BT through `0x22fbd10`, checks the lookup and the live byte, and puts `R+0x24` back |
+
+A world change (load, Game Over, another porter or manager) forgets the area, the owned ids and the `R+0x24` raise at
+once, without writing to old objects or releasing old ids in the new world.
 
 ## Not yet implemented
 
