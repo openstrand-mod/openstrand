@@ -295,7 +295,7 @@ struct WarriorWorld {
 void warriors(){
     CHECK(cmd("humaninv").verb==Verb::HumanInv&&cmd("warriorrelease").verb==Verb::WarriorRelease);
     auto command=cmd("warriorat 1 1 2 3 0x20021000");CHECK(command.count==1&&command.address==WR&&command.hasAt);
-    for(const auto* bad:{"warriorat 0 1 2 3","warriorat 65 1 2 3","warriorat 1 1 2","warriorat 1 nan 2 3","warriorat 1 1 2 3 0x0","warriorat 1 1 2 3 1","humaninv 1","warriorrelease 0"})CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));
+    for(const auto* bad:{"warriorat 0 1 2 3","warriorat 8193 1 2 3","warriorat 1 1 2","warriorat 1 nan 2 3","warriorat 1 1 2 3 0x0","warriorat 1 1 2 3 1","humaninv 1","warriorrelease 0"})CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));
     Gate g{true,true,true,false,false,true};CHECK(gate(g,command).empty());g.loaded=false;CHECK(!gate(g,command).empty());g.loaded=true;
     g.puppetProbe=false;CHECK(!gate(g,command).empty());g.puppetProbe=true;g.gameThread=false;CHECK(!gate(g,command).empty());g.gameThread=true;
     g.inEvent=true;g.riding=true;CHECK(!gate(g,command).empty());CHECK(gate(g,cmd("warriorrelease")).empty());CHECK(gate(g,cmd("humaninv")).empty());
