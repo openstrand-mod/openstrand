@@ -18,7 +18,7 @@ constexpr uint64_t SMO=X+0x1000,REF=X+0x2000,HANDLE=X+0x2100,LOC=X+0x2200,LTXT=X
     M=X+0xe000,UA=X+0x3100,U=X+0x3200,ACT=X+0x3400,A0=X+0x3800,A1=X+0x3c00,
     COLL=X+0x4000,OA=X+0x4100,LOCT=X+0x4400,R=X+0x4800,CFG=X+0x4c00,BH=X+0x5000,BE=X+0x5100,BODY=X+0x5200,R2=X+0x5400,JUNK=X+0x5800,
     WS=X+0x6000,WTab=X+0x7000,WNone=X+0x9000,WRifle=X+0x9400,WKnife=X+0x9800,WMag=X+0x9c00,WProj=X+0xa000,WAtk=X+0xa400,WBytes=X+0xa800,
-    PP=X+0xb000,PT=X+0xb400,SCFG=X+0xc000,SIDS=X+0xc400,CCFG=X+0xc800,NEST1=X+0xd000,NEST2=X+0xd400,GTXT=X+0xd800,GL=X+0x11000;
+    PP=X+0xb000,PT=X+0xb400,SCFG=X+0xc000,SIDS=X+0xc400,CCFG=X+0xc800,NEST1=X+0xd000,NEST2=X+0xd400,GTXT=X+0xd800,GL=X+0x11000,GENT=X+0x14000;
 constexpr uint64_t CLocVt=0x3e2a4b8,CResVt=0x3e2a888,CCfgVt=0x3e2a280,LocatorVt=0x3e2a350,HResVt=0x3e2b9d8,HCfgVt=sp::HiggsConfigVtable,MResVt=0x3db4f58,MCfgVt=0x3db5000,ParamVt=0x3f00200,MagVt=0x3f00300,ProjVt=0x3f00400,AtkVt=0x3f00500,JunkVt=0x3f00600;
 const char* Path="levels/worlds/test/human_resource";const char* Path2="levels/worlds/test/human_weapons";
 struct Fake {
@@ -81,7 +81,10 @@ struct Fake {
         object(CFG,HCfgVt,0x15);put<float>(CFG+0x40,6000);put<float>(CFG+0x44,7000);put<float>(CFG+0x48,8000);
         // The weapon system: the world's table has id 0, the magazine 5 and the attack 0x77; the file brings the rest.
         object(WNone,ParamVt,0x20);object(WRifle,ParamVt,0x21);object(WKnife,ParamVt,0x22);object(WMag,MagVt,0x23);object(WProj,ProjVt,0x24);object(WAtk,AtkVt,0x25);
-        put<uint8_t>(WRifle+sp::WeaponParameterId,higgs?sp::HiggsRifle:0x40);put<uint8_t>(WKnife+sp::WeaponParameterId,higgs?sp::HiggsKnife:0x41);
+        const bool gun=family(k)==Family::Gun;
+        put<uint8_t>(WRifle+sp::WeaponParameterId,higgs?sp::HiggsRifle:cliff?0x4c:gun?0x43:0x40);put<uint8_t>(WKnife+sp::WeaponParameterId,higgs?sp::HiggsKnife:cliff?0x5b:0x41);
+        // A fixed gun's entity resource (its body data's): FixedGunWeaponId 0x43; the file reaches it through a reference.
+        type(0x3f10a00,GunEntityResourceType);object(GENT,0x3f10a00,0x31);put<uint8_t>(GENT+GunWeaponId,0x43);if(gun)put<uint64_t>(LOCT+0x68,GENT);
         put<int32_t>(WRifle+sp::ParameterMagazines,1);put<uint64_t>(WRifle+sp::ParameterMagazines+8,WBytes);put<uint8_t>(WBytes,5);
         put<uint8_t>(WMag+sp::WeaponParameterId,5);put<uint8_t>(WMag+sp::MagazineProjectile,9);
         put<uint8_t>(WProj+sp::WeaponParameterId,9);put<uint16_t>(WProj+sp::ProjectileAttack,0x77);put<uint16_t>(WAtk+sp::WeaponParameterId,0x77);
@@ -139,7 +142,7 @@ struct Fake {
     std::vector<File> files(bool two=false){Uuid u{};u[0]=0x61;std::vector<File> v{{Path,u}};if(two){Uuid w{};w[0]=0x62;v.push_back({Path2,w});}return v;}
     bool ask(uint32_t pool=0,bool two=false){auto s=sampler();return load(s,kind,pool,files(two),gate(),api(),state,[this](const std::string& r){rows+=r;});}
     void arrive(){put<uint64_t>(HANDLE+8,(uint64_t(0xf8)<<52)|SMO);put<uint64_t>(SE+al::EntryObject,COLL);}
-    void bodyIn(){put<uint64_t>(BH+8,uint64_t(0xf9)<<52);put<uint64_t>(BE+0x20,BODY);zero(BODY,0x40);}
+    void bodyIn(){put<uint64_t>(BH+8,uint64_t(0xf9)<<52);put<uint64_t>(BE+0x20,BODY);zero(BODY,0x40);put<uint64_t>(BODY+sp::BodyEntityResource,GENT);}
     Progress poll(){auto s=sampler();return loaded(s,gate(),api(),state,[this](const std::string& r){rows+=r;});}
     bool giveBack(){auto s=sampler();return unload(s,gate(),api(),state,[this](const std::string& r){rows+=r;});}
     bool said(const std::string& part)const{return rows.find(part)!=std::string::npos;}
@@ -254,8 +257,14 @@ void checks(){
     {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();CHECK(f.at(1)==1);f.put<uint32_t>(A0+8,0x99);f.calls.clear();auto s=f.sampler();
      actorsRelease(s,Kind::Gun,f.actors,f.actorApi(),[](const std::string&){});CHECK(f.order().empty()&&f.actors.owned.empty());}
     {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();CHECK(f.at(1)==1);CHECK(f.actors.world(0x10,M,true)&&f.actors.owned.empty());}
+    // A gun whose weapon names no parameter: refused before the insertion (crash sk4); its weapon from the file is registered.
+    {Fake f(Kind::Gun);CHECK(f.ask());f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete&&f.has(sp::WeaponTableCount,WRifle));
+     f.table(sp::WeaponTableCount,{WNone});f.calls.clear();CHECK(!f.at(1)&&f.calls.empty()&&f.said("would fault"));}
+    {Fake f(Kind::Cliff);CHECK(f.ask());f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete);f.table(sp::WeaponTableCount,{WNone,WRifle});f.calls.clear();
+     CHECK(!f.cliffAt()&&f.calls.empty()&&f.said("would fault"));}
     // The open world's own guns: a resident unit told apart by its body Location, taken as it is (nothing streamed).
     {Fake f(Kind::Gun);f.api().units.list(R);f.text(GTXT,"ds/entities/weapons/demens_fixed_gun_game_actor");f.bodyIn();f.calls.clear();
+     f.table(sp::WeaponTableCount,{WNone,WRifle});f.table(sp::WeaponProjectileTable,{WProj});
      auto s=f.sampler();CHECK(load(s,Kind::GunDemens,0,{},f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;}));
      CHECK(f.state.resident&&f.state.complete&&f.calls.empty()&&f.said("taken as it is"));f.state.kind=Kind::GunDemens;CHECK(f.at(1)==1);}
     {Fake f(Kind::Gun);f.api().units.list(R);f.text(GTXT,"ds/entities/weapons/demens_fixed_gun_game_actor");f.bodyIn();

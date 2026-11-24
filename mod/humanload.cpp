@@ -158,7 +158,9 @@ const std::vector<KindInfo>& kinds(){
         // resource is the object of ds/entities/weapons/cliff_rifle, streamed beside the area file.
         {Kind::Cliff,Family::Cliff,"cliff",ww1,ww1id,"36 (packed 292, mission 25320)","",ww1src,"",false,
             "ds/entities/weapons/cliff_rifle","73c4dd2aa8ea313d9fd1680730ca2b48","6b1662844ed14d728e8f7a1311c840e7"},
-        {Kind::Gun,Family::Gun,"gun_ww1",ww1,ww1id,"36 (packed 292, mission 25320)","",ww1src,"ww1_machinegun_game_actor"},
+        // Its body data file streamed beside the area file: its entity resource names the gun's weapon (crash sk4).
+        {Kind::Gun,Family::Gun,"gun_ww1",ww1,ww1id,"36 (packed 292, mission 25320)","",ww1src,"ww1_machinegun_game_actor",false,
+            "ds/entities/weapons/ww1_machinegun_game_actor","31772803a3744fb588225e2e132d94d3"},
         {Kind::Launcher,Family::Launcher,"launcher",ww1,ww1id,"36 (packed 292, mission 25320)","",ww1src},
         {Kind::Plane,Family::Plane,"plane",ww1,ww1id,"36 (packed 292, mission 25320)","",ww1src},
         {Kind::SoldierWW2,Family::Soldier,"soldier_ww2",ww2,ww2id,"37 (packed 293)","",census,"warriors_ww2_game_actor"},
@@ -464,7 +466,10 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
         out<<head<<"files loaded: "<<f.objects.size()<<" objects with their references; unit resource "<<hex(R)<<" UUID "<<text(u)<<" class "<<hex(rva(s,R))
            <<", config "<<hex(f.config)<<", body data stream: "<<al::referenceText(s,R+sp::BodyStream)<<"\n";
         // The weapon parameters the table lacks, from the files: registered with the game's own handler when complete.
-        const auto ids=weaponIds(s,kind,f.config);auto t=sp::weaponTables(s,s.base);
+        auto ids=weaponIds(s,kind,f.config);auto t=sp::weaponTables(s,s.base);
+        // A fixed gun: the FixedGunWeaponId of each fixed gun entity resource among the files' objects (its body file's).
+        if(family(kind)==Family::Gun)for(uint64_t o:f.objects)if(type(s,o)==GunEntityResourceType){const uint8_t id=get<uint8_t>(s,o+GunWeaponId);
+            if(std::find(ids.begin(),ids.end(),id)==ids.end())ids.push_back(id);}
         std::vector<uint64_t> add;
         if(!t.read)out<<head<<"weapon tables unreadable ("<<t.why<<"): nothing registered\n";
         else{
@@ -491,7 +496,7 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
 #endif
                 ++it;}
             // Higgs's and Cliff's ids that neither the table nor the files have: a stand-in copied from a complete world weapon.
-            if(family(kind)==Family::Higgs||family(kind)==Family::Cliff)for(uint8_t id:ids){
+            if(family(kind)==Family::Higgs||family(kind)==Family::Cliff||family(kind)==Family::Gun)for(uint8_t id:ids){
                 if(!id||sp::weaponIncomplete(s,after,id).empty()||find(after.weapons,id))continue;
                 uint64_t tpl=0;uint8_t from=0;
                 for(uint8_t c:TemplateWeapons)if(!tpl&&sp::weaponIncomplete(s,t,c).empty()){tpl=find(t.weapons,c);from=c;}
@@ -638,6 +643,12 @@ void spawnSoldiers(const discovery::Sampler& s,uint32_t count,const sp::Vec3& at
 }
 void releaseSoldiers(const discovery::Sampler& s,const sp::MuleApi& api,sp::WarriorState& state,const Log& log){sp::warriorRelease(s,s.base,api,state,log);}
 
+std::optional<uint8_t> gunWeapon(const discovery::Sampler& s,uint64_t resource){
+    const uint64_t body=sp::bodyData(s,resource);if(!body)return std::nullopt;
+    const uint64_t entity=get<uint64_t>(s,body+sp::BodyEntityResource);
+    if(!entity||type(s,entity)!=GunEntityResourceType)return std::nullopt;
+    return get<uint8_t>(s,entity+GunWeaponId);
+}
 // ---- Cliff ----
 bool CliffState::world(uint64_t p,uint64_t m,bool loaded){
     bool changed=false;
@@ -667,6 +678,10 @@ bool cliffAt(const discovery::Sampler& s,const State& state,const sp::Vec3& at,C
     if(!state.active||family(state.kind)!=Family::Cliff||!state.complete||state.stale)return refuse("no complete humanload cliff (humanload cliff, then humanloaded until loaded)");
     if(!std::all_of(at.begin(),at.end(),[](double v){return std::isfinite(v)&&std::fabs(v)<100000;}))return refuse("X Y Z must be finite");
     if(!api.find||!api.release||!api.insert)return refuse("no native adapter");
+#ifndef MUTANT_HUMANLOAD_CLIFF_WEAPONS
+    // His weapon component asks for 0x4c and 0x5b and reads the answer untested (as Higgs's does: 0x293a5c1).
+    if(const auto missing=sp::weaponsMissing(s,s.base,{CliffRifle,CliffHandGun,0});!missing.empty())return refuse("his weapon component would fault (0x293a5c1): "+missing);
+#endif
     // The locator and its config the initializer reads untested: still the file's objects of their classes.
 #ifndef MUTANT_HUMANLOAD_CLIFF_CHECK
     if(type(s,state.locator)!=CliffLocatorType||get<uint64_t>(s,state.locator+CliffLocatorConfig)!=state.config||type(s,state.config)!=CliffConfigType)
@@ -753,6 +768,13 @@ uint32_t actorsAt(const discovery::Sampler& s,const State& state,uint32_t count,
         if(!state.locator||type(s,state.locator)!=want)return refuse("the file's locator "+hex(state.locator)+" is not one of its class any more");}
     else if(!api.gunLocator||!api.destroyLocator)return refuse("no gun locator adapter");
 #endif
+#ifndef MUTANT_HUMANLOAD_GUN_WEAPON
+    // A fixed gun's component asks for its entity resource's FixedGunWeaponId and reads the answer untested (crash sk4).
+    if(f==Family::Gun){const auto id=gunWeapon(s,state.resource);
+        if(!id)return refuse("the gun's body data or its fixed gun entity resource is not loaded: its weapon id is unknown");
+        if(const auto missing=sp::weaponsMissing(s,s.base,{*id});!missing.empty())return refuse("the gun's weapon component would fault (0x293a5c1): "+missing);}
+#endif
+    // Shell launchers and airplanes: their components' weapon ids were not read (none is asked by their actor code read).
     uint32_t made=0;
     for(uint32_t n=0;n<count;++n){
         const auto p=poolOf(s,state.kind,state.resource);
