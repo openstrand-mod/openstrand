@@ -377,7 +377,7 @@ struct Runtime final:ds::Transport {
     std::array<mod::arenaload::State,2> arenaLoads;
     static size_t arenaIndex(mod::arenaload::Boss b){return b==mod::arenaload::Boss::Titan?0:1;}
     mod::spawners::WarriorState warriorMade;
-    mod::spawners::HiggsState higgsMade;
+    mod::spawners::HiggsState higgsMade;uint64_t higgsWatchUntil=0,higgsWatchNext=0;   // higgswatch: the log of each owned Higgs
     // humanload (humanload.h): Higgs (index 0) and the WW1 soldiers (1) streamed by Location, given back by humanunload. A
     // complete load is handed to higgsMade / warriorMade as a "streamed" keep, which higgsat / warriorat use.
     std::array<mod::humanload::State,mod::humanload::Kinds> humanLoads;mod::humanload::CliffState cliffMade;mod::humanload::ActorState actorMade;
@@ -490,6 +490,9 @@ struct Runtime final:ds::Transport {
             uint64_t manager=0;
             if(sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8)&&manager&&manager!=warriorMade.kept->manager){
                 warriorMade.kept->listed=false;note("SPAWN the restored warrior unit's actor manager is gone (another world): the unit is forgotten, the references stay until warriordrop\n");}}
+        if(higgsWatchUntil&&now>=higgsWatchNext){
+            note(mod::spawners::higgsWatch(*sampler,sampler->base,higgsMade).c_str());
+            higgsWatchNext=now+10000;if(now>=higgsWatchUntil)higgsWatchUntil=0;}
         if(!higgsMade.owned.empty()){
             const auto u=mod::ui::read(*sampler,sampler->base,cache.available);uint64_t manager=0;
             sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
@@ -669,7 +672,10 @@ struct Runtime final:ds::Transport {
                 higgsMade.world(anchor.entity,manager,g.loaded);
                 // Kept is read-only and remains available even if a native prologue is damaged.
                 auto api=c.verb==V::HiggsKept?mod::spawners::HiggsApi{}:mod::spawners::nativeHiggs(*sampler);
+                const size_t ownedBefore=higgsMade.owned.size();
                 mod::spawners::higgsRun(*sampler,sampler->base,c,h,higgsMade,api,log);
+                // A Higgs made: watched every 10 s for 60 s (whether the game keeps him; live sk1: gone within 45 s).
+                if(c.verb==V::HiggsAt&&higgsMade.owned.size()>ownedBefore){higgsWatchUntil=mod::nowMs()+60000;higgsWatchNext=mod::nowMs()+10000;}
             }catch(const std::exception& e){log(std::string("SPAWN Higgs unavailable: ")+e.what()+"\n");}
             return;}
         if(c.verb==V::HumanInv){
@@ -8611,6 +8617,9 @@ struct Runtime final:ds::Transport {
                 if(auto r=mod::multiboss::parse(text,mod::runStamp()))runMultiboss(*r,gameContext);
                 if(auto c=mod::bossstate::parse(text,mod::runStamp()))runBossState(*c,gameContext);
                 if(auto v=mod::godmode::parse(text,mod::runStamp()))runGodmode(*v,gameContext);
+                if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"higgswatch")){   // higgswatch S: each owned Higgs every 10 s for S seconds (0: once)
+                    if(config.puppetProbe&&!cargoCommand.empty()){note(mod::spawners::higgsWatch(*sampler,sampler->base,higgsMade).c_str());
+                        higgsWatchUntil=*v?mod::nowMs()+uint64_t(*v)*1000:0;higgsWatchNext=mod::nowMs()+10000;}}
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"bosslife")){bossLifeSurvey=*v!=0;note(bossLifeSurvey?"BOSSLIFE survey on\n":"BOSSLIFE survey off\n");}
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"storybosshit");v&&*v>100&&*v<=200){
                     // "storybosshit 100+N": takes N percent off the story boss as group_bosses reads it (the titan, Higgs with

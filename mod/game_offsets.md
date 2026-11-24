@@ -12051,6 +12051,35 @@ inferred as `0x4c`/`0x5b` (CliffRifle, CliffHandGun: his component's own list wa
   by `humanscene cliff` inside replay 36 (now eight nested levels). Until then `cliffat` refuses: his initializer
   reads the locator and its config untested, and building them from nothing would need their battle-point and camp data.
 
+### Higgs in the open world: what the live run showed, and his own locator (2026-11-24)
+
+Live (a plain world save, stand-in weapons): `higgsat` created id `0x28000` (phase 0, life 12000) and his voice line
+played; 45 s later `higgsrelease` printed its success line. That line came from the verified release (each owned
+Higgs is released only while live with the lookup naming him; a changed identity is logged as a refusal, a world
+change as "ownership forgotten", neither appeared), so the run does not show the game removing him: it shows our
+release of a live Higgs. The line now says `released N live Higgs` or `no owned Higgs`, and every `higgsat` is followed
+by `higgswatch` lines every 10 s for 60 s (lookup, live, LOD, body, life, phase, pending phase, place, locator and its
+bookkeeping); `higgswatch S` runs it for S seconds.
+
+`0x2f69a70` (an actor's removal that releases it, `0x22f8df0` at `0x2f69bca`, unless flags `+0x198` or a locator and
+the unit's `vt[+0x150]` say keep) is reached from `0x2f86500` / `0x2f97cf0`, which the motorbike, truck and speed car
+units' vtables name (`0x3e261e8`, `0x3e26bc0`, `0x3e27908`, ...): it is the vehicles' path, not Higgs's (binary). No
+caller of `0x22fbd10` or `0x22f8df0` lies in the Higgs code (`0x2f60000..0x3000000` holds only `0x2f69bca`).
+
+His own locator all the same, the way the game creates every story Higgs and the way `muleat` now does for MULEs:
+`higgsat` makes a `DSHiggsGameActorLocator` with the type factory `0x19f4830` (its descriptor `0x4cac610` names the
+constructor `0x2faaec0`, which clears `+0xb0`; both pinned), counts it, gives it one new id in its ObjectUUID (`+0x8`)
+and OriginalUUID (`+0x88`; the MULE actor's deinit erases both from a set, live crash of 2026-11-24 with two zero
+`+0x88`), its place (`+0x20`) and the arena config (`+0xb0`, counted), and inserts with it (setup `+0x48`). His
+initializer then takes the config itself (`0x2fc2668..0x2fc26a6`), copies its teleport candidates and stage marks (the
+ring rewrite follows) and computes his stamina (`0x2fc289c..`). After the insertion the locator's actor id (`+0x7c`)
+and live byte (`+0x78`) are set as `0x22fa20d` and `vt[+0xf0]` would; at the release they are cleared and the
+locator's reference given back. Not established: whether anything in his AI reads the locator's other fields.
+
+Binary, for several Higgs: his unit's update (`vt[+0x90]` `0x2ff01a0`) realizes only the first actor of its pool
+(`unit+0x48[0]`, `0x2ff01e1..0x2ff022f`) before the generic LOD mover (`0x22f9300`); whether a second actor of a pool of
+N gets a body from the mover alone is not established (the watch shows LOD and body per Higgs).
+
 ### Stand-in weapon parameters (fake tests only)
 
 When an id that Higgs's (or Cliff's) weapon component asks for is neither in the table nor in the files, `humanloaded`
