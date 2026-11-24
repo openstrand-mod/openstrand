@@ -60,7 +60,7 @@ Family family(Kind);
 std::optional<Kind> kindNamed(const std::string&);
 const char* name(Kind);
 constexpr size_t MaxFiles=4,MaxLocation=200;
-constexpr uint32_t MaxNesting=4,MaxObjects=200000;   // a file's nested collections walked, and the most objects taken from them
+constexpr uint32_t MaxNesting=8,MaxObjects=200000;   // a file's nested collections walked, and the most objects taken from them
 constexpr uint32_t PoolCeiling=64;     // the mod's bound on pool N: ids are (kind << 13) | (first + slot), below 0x2000 per class
 constexpr uint8_t StreamLevel=8;
 struct File {std::string location;Uuid uuid{};};
@@ -98,6 +98,9 @@ struct Api {
     std::function<void(uint64_t ref,uint8_t level)> request;                         // SM vt[+0x38]
     std::function<void(uint64_t ref)> unlink;                                        // SM vt[+0x20]
     std::function<void(uint64_t at,uint32_t value)> poke32;                          // R+0x20, R+0x24, R+0x78
+    // Mod-owned memory that is never freed (a stand-in weapon parameter stays readable for any slot that names it), and
+    // a write into it.
+    std::function<uint64_t(size_t)> allocate;std::function<void(uint64_t at,const void*,size_t)> write;
     spawners::WarriorApi units;   // list / unlist (0x22facd0 / 0x22fb000), registerWeapons / unregisterWeapons
 };
 struct Slot {File file;uint64_t ref=0,entry=0;};
@@ -108,7 +111,16 @@ struct State {bool active=false,listed=false,complete=false,stale=false;Kind kin
     uint64_t manager=0,actors=0;std::vector<Slot> slots;   // manager: the streaming manager; actors: the actor manager that made the unit
     uint64_t resource=0,resourceVtable=0,config=0;Uuid uuid{};   // resource: the unit resource; config: Higgs's DSHiggsConfig / the soldier's DSMuleConfig
     std::vector<uint64_t> weapons;uint64_t weaponSystem=0;   // the parameters registered here
-    std::vector<Poked> poked;};
+    std::vector<Poked> poked;
+    std::vector<uint64_t> standIns;};   // stand-in weapon parameters made here (also in weapons: unregistered by humanunload)
+// Stand-in weapon parameters (live 2026-11-24: Higgs's 0x3c and 0x4e are in no file the open world loads with his
+// scene file). When an id of Higgs's or Cliff's weapon component has no parameter in the table nor in the files, a copy
+// of a complete world parameter (the first of TemplateWeapons the table holds complete) is made in mod memory under that
+// id, its reference count set high (the engine's releases never reach 0), its ObjectUUID changed in its last byte, and
+// its entity resources (+0x80, +0xf0) null: no weapon entity is made from it (0x291af79), which Higgs's component
+// tolerates (live 2026-11-24). It carries the template's magazines, parts and sounds, so it is complete.
+constexpr uint8_t TemplateWeapons[]={0x3b,0x4f,0x3f};
+constexpr size_t WeaponParameterSize=0x178;constexpr uint32_t StandInReferences=0x100000;
 enum class Progress:uint8_t {Refused,Waiting,Complete};
 bool load(const discovery::Sampler&,Kind,uint32_t pool,const std::vector<File>&,const Gate&,const Api&,State&,const Log&);
 Progress loaded(const discovery::Sampler&,const Gate&,const Api&,State&,const Log&);

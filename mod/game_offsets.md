@@ -12036,6 +12036,32 @@ does not resolve, then inserts and verifies the id, lookup, live byte and locato
 the WW1 map's coordinates (his update may teleport him there, `0x2fefa72`); his camp search and summons; weapon ids
 inferred as `0x4c`/`0x5b` (CliffRifle, CliffHandGun: his component's own list was not read).
 
+### Live in the open world (2026-11-24, a plain world save, area 200)
+
+- Soldiers: `humanload soldier pool 8`; the WW1 area file loaded with **292 objects** (46 classes, among them 30
+  collections and 22 weapon parameters: the parameters the replay adds to the table come with its area file);
+  `Ww1Rifle` (`0x40`) and its projectile registered (69 -> 70 weapon parameters), the unit made (pool 8), body data
+  loaded; `warriorat 4` returned 4 soldiers; `humanunload` took the unit away, unregistered both parameters and gave
+  the file back. No fault.
+- Higgs: the scene file loaded with 150 objects (his unit resource template `63f68b63…`, his config through his
+  locator template); the unit was made and the body data loaded, but neither `0x3c` nor `0x4e` is in the table or in
+  the file: `higgsat` refused before the insertion. Since then: the stand-in parameters below.
+- Cliff: the WW1 area file holds no `DSCliffGameActorLocator` with a `DSCliffConfig` (among its objects and what they
+  reference, four nested levels): his locator (`6b166284…`, version 4) and config come with another file, to be named
+  by `humanscene cliff` inside replay 36 (now eight nested levels). Until then `cliffat` refuses: his initializer
+  reads the locator and its config untested, and building them from nothing would need their battle-point and camp data.
+
+### Stand-in weapon parameters (fake tests only)
+
+When an id that Higgs's (or Cliff's) weapon component asks for is neither in the table nor in the files, `humanloaded`
+copies a complete world weapon parameter (`0x3b` EnemyAssaultRifle, else `0x4f`, `0x3f`: 0x178 bytes) into mod memory
+that is never freed, sets the id byte (`+0x20`), a reference count the engine's releases never exhaust (`+0x18`),
+changes the last byte of its ObjectUUID, nulls both entity resources (`+0x80`, `+0xf0`: no weapon entity is made,
+`0x291af79`; Higgs's component works without one, live 2026-11-24) and registers it with the table's own handler
+beside the others; `humanunload` unregisters it. The copy shares the template's references (texts, sounds, list item,
+magazines by id) without counting them: the world weapons' files stay loaded in the open world (inferred: they are in
+the table at start-up). What Higgs fires with it is the template's magazine and projectile.
+
 ### WW1 fixed guns, shell launchers and airplanes (`humanat`; binary, fake tests only)
 
 | | Fixed gun | Shell launcher | Airplane |
