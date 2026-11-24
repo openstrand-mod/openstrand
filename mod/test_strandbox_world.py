@@ -99,9 +99,9 @@ def editor(library,world_):
             a.place((60,0,5));run(games,0.1);edit(games,a,'area 10')
             edit(games,a,'message 0 0 30 Rain ahead')
             a.place((100,0,5));run(games,0.1);edit(games,a,'mule 2 2 2 30 0')
-            edit(games,a,'boss 4 2 1 30 0')   # a titan: not available
+            edit(games,a,'boss 5 2 1 30 0')   # Higgs: not available (the titan and the whale are)
             s=sb(a);oracle(s['checkpoints']==2 and s['areas']==1 and s['triggers']==2 and s['valid'] and s['tier']=='enemies',('the draft',s))
-            oracle(any('open-world spawner' in l for l in s['log']),('the titan was not refused',s['log']))
+            oracle(any('open-world spawner' in l for l in s['log']),('Higgs was not refused',s['log']))
             oracle(s['marks']>=6,('places on the HUD',s))
             oracle(run(games,1,lambda:'HUD pings: ' in a.log()),('no HUD markers published',a.log()[-400:]))
             # Save, copy.
