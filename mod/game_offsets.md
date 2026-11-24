@@ -12704,6 +12704,40 @@ body plus at most 2 more, while 24 slots stay free for the game (`MULEAT bodies 
 is refused when fewer than 26 slots are free. `mulecensus` prints the free slots. Other armed spawners (soldiers, Higgs)
 take slots from the same pool and are not throttled.
 
+### The weapon slot pool: how it is made, and whether it can grow
+
+Read in the pinned executable (2026-11-25); nothing here ran live.
+
+- **A fixed array inside the system object.** `0x29198c0` makes the `DSWeaponSystem` with the reflected allocator
+  (`0x19f12f0`, descriptor `0x4bdfca0`: the object's size is the type's) and stores it at `image+0x7beb0f8`; it is
+  called from `0x2e0d124` and torn down by `0x291bbd0` from `0x2e0a9ab`. Its constructor `0x290c580` builds the 288
+  slots in place (`edi = 0x120`, `0x290b700` on `system+0x70 + i*0x530`); the fields after them (`+0x5d670` on, the
+  lock `+0x5d758`, a counter `+0x5d710`) are reached by fixed offsets. No count, config value or free list: a slot is
+  free while its id byte `+0x12` is `0x5d`.
+- **Who touches the array.** A search of the whole executable for the stride (`0x530`) and the count (`0x120`) finds
+  four loops, all over `system+0x70`: the constructor, the destructor (`0x290e61e`, `0x290dcf0` per slot), the
+  allocator `0x2919f50` (callers `0x271f92a`, `0x27e6d5f`, `0x2bb43b9` (the MULE weapon component), `0x2bbf79a`,
+  `0x32bf23d`) and a second scan inline at `0x2947624..0x2947658` (null when all are taken; what its function does then was not read). The
+  release `0x2936f60(system, slot)` takes the lock and resets the slot by its pointer (`0x29156e0`, id back to `0x5d`):
+  no index is computed from the slot's address. **Not found:** any per-frame walk over all 288 slots.
+- **Growing it.** The object cannot be made bigger: its size is the reflected type's and the fields after the array
+  are reached by fixed offsets. What the code allows: an **overflow pool** owned by the mod. Slots are handed out by
+  two scans and given back by pointer, so a detour of `0x2919f50` (and of the inline scan) that returns a mod-built slot (`0x290b700` on mod memory of `0x530` bytes, then
+  `0x293a580(slot, parameter)` as the allocator does) when the array is full would serve any number of bodies; their
+  release already works on a pointer. The mod would destroy its slots (`0x290dcf0`) when the system is torn down.
+  **Not established:** that nothing else assumes a slot lies inside the system (a range check, a save of slot
+  indices); a detour of the allocator is code patching the mod does not do yet. This is the plan, not done.
+- **Sharing.** A MULE body takes its two slots when the body is made and gives them back when the body goes (the
+  component's teardown `0x2bb6040..0x2bb606e`), so slots already follow realization: an actor beyond `R+0x24` or out
+  of range has no body and holds none. Pacing bodies by `R+0x24` (above) is therefore the sharing.
+
+What runs now: the registry reads the free slots once per game tick (`muleat::slotRound`) and every paced pool takes
+its new bodies from that one budget in turn: the registry's MULE, Demens and friendly groups and its soldiers (their
+streamed unit's `R+0x24`). Higgs and Cliff bodies are not gated by `R+0x24` (other classes; not read), so their
+placement waits until all of their bodies fit (2 slots each assumed; their components' slot counts were not read).
+`spawned` ends with `SPAWNREG weapon slots N free of 288`. The honest limit today: about (288 - 24 - what the world
+uses) / 2 armed bodies with a body at once; any number of actors beyond that stay alive without a body.
+
 ### Required live probe
 
 Use a settled open-world position with loaded ground, far from every camp. Record any loaded patrol paths with

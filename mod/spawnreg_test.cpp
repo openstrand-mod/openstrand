@@ -132,4 +132,6 @@ void lines(){
     {auto v=points({0,0,5},4,10);CHECK(v.size()==4&&std::abs(v[0][0]-10)<1e-9&&std::abs(v[1][1]-10)<1e-9&&v[2][2]==5);}
 }
 }
-int main(){table();registry();groups();lines();if(failures)return 1;std::puts("spawn registry tests passed");}
+int main(){
+    {mod::spawnreg::Registry r;r.slots=[]{return int64_t(100);};CHECK(r.census().find("weapon slots 100 free of 288")!=std::string::npos);}
+table();registry();groups();lines();if(failures)return 1;std::puts("spawn registry tests passed");}
