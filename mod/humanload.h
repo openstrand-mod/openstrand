@@ -47,8 +47,8 @@ using arenaplan::Uuid;
 using Log=std::function<void(const std::string&)>;
 // What a load is for: the kind names the file(s) (kinds() below, one line each); the family names the unit class and
 // the spawner (Higgs: higgsat; Soldier: warriorat, MuleType 4; Cliff: cliffat; Gun, Launcher, Plane: humanat).
-enum class Kind:uint8_t {Higgs,Soldier,Cliff,Gun,Launcher,Plane,SoldierWW2,CliffWW2,SoldierVN,CliffVN,SoldierAFG,MuleFriendly,GunDemens,GunRubber,LauncherB,PlaneWW2,PlaneVN,LauncherWW2,LauncherVN};
-constexpr size_t Kinds=19;
+enum class Kind:uint8_t {Higgs,Soldier,Cliff,Gun,Launcher,Plane,SoldierWW2,CliffWW2,SoldierVN,CliffVN,SoldierAFG,MuleFriendly,GunDemens,GunRubber,LauncherB,PlaneWW2,PlaneVN,LauncherWW2,LauncherVN,PlaneWW1,TankWW2,GunWW2,GunVN};
+constexpr size_t Kinds=23;
 enum class Family:uint8_t {Higgs,Soldier,Cliff,Gun,Launcher,Plane};
 // One line per kind: its lab name, family, the Location and ObjectUUID of its file ("" when not read yet), the replay
 // that has it, the resource UUID to prefer when the file holds several of the family ("" none), and why the file is
@@ -61,13 +61,15 @@ enum class Family:uint8_t {Higgs,Soldier,Cliff,Gun,Launcher,Plane};
 struct KindInfo {Kind kind;Family family;const char* name;const char* location;const char* uuid;const char* replay;const char* resource;const char* source;
     const char* body="";bool openWorld=false;
     const char* extraLocation="";const char* extraUuid="";   // a second file streamed beside the first (Cliff's rifle)
-    const char* locatorUuid="";};                            // the locator to prefer when the files hold several
+    const char* locatorUuid="";                              // the locator to prefer when the files hold several
+    const char* scenes="";     // scenes' objects files streamed too, "LOCATION UUID32" pairs separated by spaces (their locator templates)
+    const char* entity="";};   // an airplane-class kind: only locators whose entity (+0xb0) is held by a file whose Location holds this
 const std::vector<KindInfo>& kinds();
 const KindInfo& info(Kind);
 Family family(Kind);
 std::optional<Kind> kindNamed(const std::string&);
 const char* name(Kind);
-constexpr size_t MaxFiles=4,MaxLocation=200;
+constexpr size_t MaxFiles=6,MaxLocation=200;
 constexpr uint32_t MaxNesting=8,MaxObjects=200000;   // a file's nested collections walked, and the most objects taken from them
 constexpr uint32_t PoolCeiling=64;     // the mod's bound on pool N: ids are (kind << 13) | (first + slot), below 0x2000 per class
 constexpr uint8_t StreamLevel=8;
