@@ -12500,8 +12500,22 @@ first fight's).
   there (`0x2a41f45..0x2a41f60`); no other write was found in the whale's init, update and post-mover handlers.
 - So a whale keeps 200 m from the porter on the side of where it was made, whatever the porter does: the 280 m it moved
   in 60 s in a live run. No route object of its own exists (unlike the titan's path), and moving the point only turns
-  the bearing: the target is always 200 m from the porter. **A whale cannot be held** without changing the fact after
-  each update; `bossplace whale ... hold` is refused with this reason.
+  the bearing: the target is always 200 m from the porter.
+
+### A whale held at its point (binary, 2026-11-25; fake tests only)
+
+- The computation (`0x2a67fe8..0x2a68104`): `call 0x283ec70` (the player object; no argument), then only
+  `[rax+0x270]`, `[rax+0x278]`, `[rax+0x280]` read from its result (`rax` is overwritten by the next call), with `rbx`
+  the `DSCatcherWhaleComponent` (`[rbx+0x50..+0x60]` its point Q); the direction from that place P to Q is turned into
+  an angle (`0x1946b20`, sine and cosine `0x3b24fbd` / `0x3b24fdb`), scaled by `0x3db2a00` (200) and added to P;
+  `0x25d6a10` / `0x25d02d0` set the fact. So `wait_position = P + 200 * unit(Q - P)` on the ground plane, at P's height.
+- `bossplace whale ... hold` (and the registry's whale hold): the 5 bytes at `0x2a67fe8` (`e8` to `0x283ec70`, checked
+  with the next instruction) call a stub in the int3 padding at `0x2a681dc` (`mov rcx,rbx; mov rax,hook; jmp rax`); the
+  hook calls `0x283ec70` itself and, for a component the mod holds, returns an object of its own whose `+0x270` is
+  `A - 200 v` (v the unit horizontal vector from the anchor A to Q, `(1,0)` when they coincide), so the target is A.
+  Every other whale gets the real player object. The table is read on any thread (it may run on the job threads);
+  anchors leave it when the whale is released or gone, at a Game Over, a load or another world. The patch stays (with
+  nothing held it hands on the real object). Its attacks are its own: only its waiting place changes.
 
 ### A whale in a Game Over (binary)
 
