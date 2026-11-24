@@ -358,13 +358,16 @@ void testHands(){
     std::vector<std::string> calls;std::string logged;auto log=[&](const std::string& r){logged+=r;};
     HandsApi api;api.request=[&](uint64_t m,const Vec3& at,float r,bool){calls.push_back("request");CHECK(m==H&&r==45.f&&at[0]==10);w.put<uint64_t>(H+HuntersHeld,0x5000);};
     api.dismiss=[&](uint64_t m){calls.push_back("dismiss");CHECK(m==H);w.put<uint64_t>(H+HuntersHeld,0);};
+    api.weakSet=[&](uint64_t ref,uint64_t target){calls.push_back("weak");w.put<uint64_t>(ref,target);};
     auto s=w.sampler();
-    CHECK(handsAt(s,{10,20,30},g,api,log)&&calls.size()==1&&huntersHeld(s)==0x5000);
-    CHECK(!handsAt(s,{10,20,30},g,api,log)&&calls.size()==1);   // one crowd at a time
-    CHECK(handsRelease(s,g,api,log)&&calls.back()=="dismiss"&&!huntersHeld(s));
-    CHECK(handsRelease(s,g,api,log)&&calls.size()==2);         // nothing held: nothing asked
-    Gate off=g;off.thread=false;CHECK(!handsAt(s,{10,20,30},off,api,log)&&calls.size()==2);
-    w.put<uint8_t>(B+HuntersRequest+3,0x90);s=w.sampler();CHECK(!handsAt(s,{10,20,30},g,api,log)&&calls.size()==2&&logged.find("0x29b8b50")!=std::string::npos);
+    // Attached as the game's own chain has it (live hw3: H+0x140 names the crowd), detached before the give-back.
+    CHECK(handsAt(s,{10,20,30},g,api,log)&&calls.size()==2&&calls[1]=="weak"&&huntersHeld(s)==0x5000&&huntersAttached(s)==0x5000);
+    w.put<uint64_t>(H+HuntersAttached,0);CHECK(!handsAt(s,{10,20,30},g,api,log)&&calls.size()==2);w.put<uint64_t>(H+HuntersAttached,0x5000);   // one crowd held at a time
+    CHECK(handsRelease(s,g,api,log)&&calls.back()=="dismiss"&&calls[2]=="weak"&&!huntersHeld(s)&&!huntersAttached(s));
+    CHECK(handsRelease(s,g,api,log)&&calls.size()==4);         // nothing held: nothing asked
+    Gate off=g;off.thread=false;CHECK(!handsAt(s,{10,20,30},off,api,log)&&calls.size()==4);
+    w.put<uint64_t>(H+HuntersAttached,0x7000);CHECK(!handsAt(s,{10,20,30},g,api,log)&&calls.size()==4);w.put<uint64_t>(H+HuntersAttached,0);   // the game's catch has one
+    w.put<uint8_t>(B+HuntersRequest+3,0x90);s=w.sampler();CHECK(!handsAt(s,{10,20,30},g,api,log)&&calls.size()==4&&logged.find("0x29b8b50")!=std::string::npos);
 }
 int main(){
     testHands();
