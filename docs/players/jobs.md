@@ -163,14 +163,20 @@ place ([Traps in a convoy](#traps-in-a-convoy)).
 |---|---|---|
 | Catcher boss trap (any catcher, octopus or quad) | A BT catcher fight starts at the trap's place | Only inside a BT area loaded in your game |
 | MULE trap (1 to 8 MULEs) | New MULEs come through the game's reinforcement request | Near a MULE patrol path loaded in your game |
+| Titan or whale boss trap (In development) | The boss's arena is loaded around you before you reach the trap, then the titan or the whale comes at the trap's place | Anywhere in the open world, with `job_arena_bosses` (on in test mode) |
 
 - A trap that cannot start says why in the info log (`The trap did not start: ... NAME goes on.`) and the run goes on.
   A catcher that is not fighting within 30 s is reported as `The trap's catcher never came.`
 - A catcher fight that ends without a game over counts as beaten (`Catcher beaten.`).
 - When the stage the trap fired in or the run ends, the mod ends a trap's catcher fight, takes out the cleared area it
   leaves (so your save keeps none) and releases the trap's MULEs.
-- BT traps and boss traps with a whale, the titan, Higgs or Cliff are Planned: the job runner refuses these kinds.
-  Separate [boss research](../verification/offsets.md#boss-and-room-research) does not make them available as job traps.
+- A titan or whale is beaten only when its life runs out. If it leaves the fight with life left, the trap ends
+  without a win and the run goes on; if it kills you, the run fails. When the trap's stage or the run ends, after a
+  Game Over, or when you abandon the job, the mod sends the boss away and gives the arena back. In a convoy only the
+  member who set it off has the fight: the others are told, and nobody can join it as a visitor.
+- Titan and whale traps are In development: the arena load and the fight ran live with the lab commands, the job
+  wiring has not run in the game yet.
+- BT traps and boss traps with Higgs or Cliff are Planned: the job runner refuses these kinds.
 - The server limits traps by its `job_actions` rule: boss traps need `boss` (presets Friends and Solo), MULE traps
   `enemies` (every preset). A job above the server's limit is refused when published and when a run starts
   ([server rules](../hosting/server-rules.md#jobs)).

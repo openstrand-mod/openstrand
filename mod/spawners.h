@@ -151,9 +151,11 @@
 // Job actions (docs/reference/features/jobs.md) route to these: boss_trap with boss catcher -> catcherat (catcherat_move when the
 // place is in no loaded territory), its cleanup -> catcherat_end 1; spawn_mules / a MULE trap -> mulereinforce N X Y Z,
 // cleanup -> mulerelease. As built (jobaction.h): a catcher boss trap -> catcherat only (the refusal is the trap's
-// message), cleanup catcherat_end 101; mule_trap -> mulereinforce N X Y Z, cleanup mulerelease 0. Not wired into the jobs
-// yet: boss_trap anywhere (any catcher type kept, whale and titan from their replay arenas) -> catcherfar X Y Z T, cleanup
-// catcherat_end 101 then catcherfar_drop. Higgs has lab-only creation commands; Cliff has no open-world spawner.
+// message), cleanup catcherat_end 101; mule_trap -> mulereinforce N X Y Z, cleanup mulerelease 0. A titan or whale
+// boss_trap (bosstrap.h) -> arenaload BOSS template, arenaloaded, catcherkeep, catcherfar X Y Z T; its release
+// catcherat_end 107, catcherfar_drop 0, giveBack(type), arenaunload, called as functions (not lines) by mod.cpp. Not
+// wired into the jobs yet: a catcher boss_trap anywhere (any catcher type kept) -> catcherfar. Higgs has lab-only
+// creation commands; Cliff has no open-world spawner.
 #include "discovery.h"
 #include <array>
 #include <cstdint>
@@ -444,6 +446,10 @@ void catcherKept(const discovery::Sampler&,uint64_t base,const FarState&,const L
 // the held P when that is what the actor had in the arena and the territory names none now; otherwise the new actor is
 // released at once (0x22fbd10) and the fight refused, the territory left borrowed for catcherfar_drop. S 2 bypasses none.
 CatcherResult catcherFar(const discovery::Sampler&,uint64_t base,const Command&,const CatcherApi&,const FarApi&,FarState&,const Log&);
+// The kept references of one catcher type given back (AnyType: all, as catcherfar_drop 1 does; a titan or whale trap's
+// cleanup gives back its own type only, bosstrap.h); a kept territory that is no longer the kept object is forgotten and
+// left alone. The number given back.
+size_t giveBack(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,uint8_t type,const Log&);
 // False when refused (a fight still runs on the borrowed territory).
 bool catcherFarDrop(const discovery::Sampler&,uint64_t base,const Command&,const FarApi&,FarState&,const Log&);
 

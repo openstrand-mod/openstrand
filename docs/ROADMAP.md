@@ -61,8 +61,8 @@ with one stage; existing `DSR1-` strings keep working.
   alarms and MULE moves as actions; a Boss Battle replay as a temporary boss arena. In development: the [launcher Jobs tab](players/jobs.md#launcher-jobs-tab). Not done: jobs over an OpenStrand link.
 - **Phase 2: open-world traps.** Catcher boss traps (octopus, quad) and MULE traps in the open world are built and
   were verified live on 2026-11-23 ([debug-menu.md](reference/debug-menu.md#open-world-spawners)). Planned: catcher
-  traps far from a BT area in the runner (`catcherfar`, verified as a lab command), whale and titan traps (they crash
-  away from their arena), BT traps, Higgs and Cliff; more restrictions, the job's own cargo handed in at a terminal,
+  traps far from a BT area in the runner (`catcherfar`, verified as a lab command), BT traps, Higgs and Cliff. In
+  development: whale and titan traps through the arena load ([jobs.md](reference/features/jobs.md#titan-and-whale-traps)); more restrictions, the job's own cargo handed in at a terminal,
   and a web editor on the dashboard's map. Built, not yet verified in the game: story jobs from the built-in catalogue
   (six Boss Battle replays, standard orders the save has available) and the job board page in the game. Planned:
   story missions, premium orders, races and drills as story jobs.

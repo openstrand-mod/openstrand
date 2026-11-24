@@ -336,7 +336,7 @@ static void actions(){
     CHECK(g.check(d,f,1000).empty()&&!g.check(d,f,2000).empty()&&g.check(d,f,6001).empty());   // one of a kind every 5 s
     d.action.kind=ActionKind::Catcher;CHECK(g.check(d,f,9000).find("tier")!=std::string::npos);
     f.limit=Tier::Boss;CHECK(g.check(d,f,9000).find("save")!=std::string::npos);f.saves=true;CHECK(g.check(d,f,9000).empty());
-    d.action.kind=ActionKind::BossTrap;d.action.boss="titan";CHECK(g.check(d,f,9000).find("open-world spawner")!=std::string::npos);
+    d.action.kind=ActionKind::BossTrap;d.action.boss="higgs";CHECK(g.check(d,f,9000).find("open-world spawner")!=std::string::npos);
     d.action.kind=ActionKind::Arena;d.action.replay=287;CHECK(g.check(d,f,9000).find("fallback")!=std::string::npos);
     f.fallback=true;d.trigger=3;CHECK(g.check(d,f,20000).empty());d.step=1;f.inWorld=false;CHECK(g.check(d,f,20001).empty());   // the code: in the room
     d.step=0;f.inWorld=true;CHECK(g.check(d,f,40000).find("already ran")!=std::string::npos);
@@ -365,8 +365,10 @@ static void traps(){
     a.kind=ActionKind::MuleTrap;a.count=3;a.at={1330,200,216};CHECK(line(a)&&line(a)->text=="mulereinforce 3 1330 216 200");
     CHECK(cleanup(ActionKind::BossTrap)->text=="catcherat_end 101"&&cleanup(ActionKind::MuleTrap)->text=="mulerelease 0"&&!cleanup(ActionKind::Rain));
     Facts f;f.limit=Tier::Boss;f.cargoCommands=true;f.inWorld=true;f.spawner=true;
-    for(const char* boss:{"whale","titan","higgs","cliff"}){Gate g;Dispatch d;d.action.kind=ActionKind::BossTrap;d.action.boss=boss;
+    for(const char* boss:{"higgs","cliff"}){Gate g;Dispatch d;d.action.kind=ActionKind::BossTrap;d.action.boss=boss;
         CHECK(!line(d.action)&&g.check(d,f,1000).find("needs the open-world spawner")!=std::string::npos);}
+    for(const char* boss:{"whale","titan"}){Gate g;Dispatch d;d.action.kind=ActionKind::BossTrap;d.action.boss=boss;   // the arena driver's, not a line
+        CHECK(!line(d.action)&&g.check(d,f,1000).find("job_arena_bosses")!=std::string::npos);Facts e=f;e.arenaBosses=true;CHECK(g.check(d,e,1000).empty());}
     {Gate g;Dispatch d;d.action=a;Facts e=f;e.limit=Tier::Weather;CHECK(g.check(d,e,1000).find("tier")!=std::string::npos);CHECK(g.check(d,f,1000).empty());}
     // The runner's watch of the catcher: fighting, then gone with no game over: beaten, the defeat done.
     {Job k=must(trapJob("octopus","t1"));Walk w(k);w.at(0,0);w.to(20,0);w.to(100,0);w.to(150,0);
@@ -609,6 +611,81 @@ static void convoyTraps(){
     CHECK(a.runner()->stage()==1&&b.runner()->stage()==1);
     CHECK(count(pa,"catcherat_end 101")==1&&count(pa,"mulerelease 0")==2&&a.trapsOpen()==0);
     CHECK(count(pb,"catcherat_end 101",true)==1&&count(pb,"catcherat_end 101")==0&&count(pb,"mulerelease 0")==1&&b.trapsOpen()==0);
+}
+
+// Titan and whale traps (jobrunner.h ArenaWant, bosstrap.h): no command line; the arena driver is asked for the arena
+// ahead of the trap (within the preload distance, with its slack) and for the fight from the trigger to its stage's end;
+// a fight the driver could not make is the trap's message and the run goes on; the job abandoned or unloaded wants
+// nothing; beaten only by the boss's life; a Game Over in the fight fails the run; a convoy member hears of it and makes
+// no copy of it.
+static void arenaTraps(){
+    using namespace mod::jobaction;using mod::jobrunner::Glue;
+    Facts f;f.limit=Tier::Boss;f.cargoCommands=true;f.inWorld=true;f.spawner=true;f.arenaBosses=true;
+    {Gate g;Dispatch d;d.action.kind=ActionKind::BossTrap;d.action.boss="titan";Facts e=f;e.limit=Tier::Enemies;CHECK(g.check(d,e,9000).find("tier")!=std::string::npos);}
+    // The runner: the boss's life decides.
+    auto fight=[](Walk& w,std::optional<bool> on,std::optional<float> life,uint64_t flags=0){Sample q;q.ms=w.ms+=100;q.at={150,10,0};q.flagsKnown=true;q.flags=flags;q.vitals=Vitals::Ok;q.cases=3;q.fight=on;q.bossLife=life;w.r.feed(q,w.out);};
+    auto fired=[](const std::string& boss){Walk* w=new Walk(must(trapJob(boss,"t1")));w->at(0,0);w->to(20,0);w->to(100,0);w->to(150,0);return std::unique_ptr<Walk>(w);};
+    {auto w=fired("titan");CHECK(w->posted(ActionKind::BossTrap)==1&&w->r.trapArena());
+     fight(*w,false,std::nullopt);fight(*w,true,100);fight(*w,true,40);CHECK(w->r.trapWatched());
+     fight(*w,false,40);CHECK(!w->r.trapWatched()&&w->said("The titan left the fight with 40% of its life: not beaten")&&w->r.state()==State::Running);
+     w->px=150;w->to(200,0);w->to(300,0);w->at(300,0);CHECK(w->r.state()==State::Running&&w->r.stage()==1);}   // the defeat not done
+    {auto w=fired("whale");fight(*w,true,100);fight(*w,true,0);CHECK(!w->r.trapWatched()&&w->said("Whale beaten."));
+     w->px=150;w->to(200,0);w->at(200,0);CHECK(w->r.state()==State::Finished);}
+    {auto w=fired("titan");fight(*w,true,10);fight(*w,false,0);CHECK(w->said("Titan beaten."));}
+    {auto w=fired("titan");fight(*w,true,10);fight(*w,false,std::nullopt);CHECK(w->said("with 10% of its life")&&!w->said("Titan beaten."));}   // the life read last counts
+    {auto w=fired("titan");fight(*w,true,std::nullopt);fight(*w,false,std::nullopt);CHECK(w->said("its life not read")&&!w->said("Titan beaten."));}
+    {auto w=fired("titan");fight(*w,true,60);fight(*w,true,60,FlagGameOver);CHECK(w->r.state()==State::Failed&&w->r.reason()=="the titan won");}
+    {auto w=fired("titan");for(int i=0;i<100;++i)w->at(150,0,10,1000);CHECK(w->r.trapWatched());   // the arena may still stream
+     for(int i=0;i<25;++i)w->at(150,0,10,1000);CHECK(!w->r.trapWatched()&&w->said("The trap's titan never came."));}
+    // The glue.
+    auto sample=[](uint64_t ms,double x,double z=0){Sample s;s.ms=ms;s.at={x,10,z};s.flagsKnown=true;s.vitals=Vitals::Ok;s.cases=3;return s;};
+    std::string near=replaceOnce(trapJob("titan","t1"),"[728,159.8,252.5]","[150,10,300]");
+    {Glue g(1);std::string why;CHECK(g.load(near,"race",f,&why));uint64_t ms=1000;g.tick(sample(ms,0),f,ms);
+     CHECK(!g.arenaWant({0,10,0},0).on);                                   // no preload distance: loaded when the trap fires
+     CHECK(!g.arenaWant({0,10,0},300).on);                                 // 335 m: not from 300 m
+     auto w=g.arenaWant({0,10,0},500);CHECK(w.on&&!w.fight&&w.boss=="titan"&&w.serial==0);   // ... loaded ahead from 500 m
+     CHECK(g.arenaWant({0,10,0},240).on);                                  // preloading: 100 m more
+     CHECK(!g.arenaWant({0,10,0},200).on&&!g.arenaWant({0,10,0},240).on);
+     std::vector<std::string> lines;
+     for(double x=0;x<=150;x+=0.6){g.tick(sample(ms+=100,x),f,ms);g.takePosts();for(auto& l:g.takeLines())lines.push_back(l);}
+     w=g.arenaWant({150,10,0},500);CHECK(w.on&&w.fight&&w.serial==1&&w.at.x==150&&w.at.z==300);
+     bool posted=false;for(auto& p:g.posted())posted|=p=="arena titan 150 300 10";CHECK(posted);
+     for(auto& p:g.posted())CHECK(p.find("catcherat")==std::string::npos);
+     g.arenaFight(1,true,"");CHECK(g.arenaWant({150,10,0},500).fight);
+     for(double x=150;x<=201;x+=0.6)g.tick(sample(ms+=100,x),f,ms);   // the Pass: stage 1 over
+     CHECK(g.runner()->stage()==1&&!g.arenaWant({201,10,0},500).on);   // fired: nothing ahead, the fight over
+     bool told=false;for(auto& l:g.takeLog())told|=l.find("JOB cleanup of boss_trap (titan or whale, fight 1)")!=std::string::npos;CHECK(told);}
+    {Glue g(1);std::string why;CHECK(g.load(near,"race",f,&why));uint64_t ms=1000;
+     for(double x=0;x<=150;x+=0.6)g.tick(sample(ms+=100,x),f,ms);
+     CHECK(g.arenaWant({150,10,0},500).fight&&g.runner()->trapWatched());g.takeLines();
+     g.arenaFight(1,false,"the arena did not load in 90 s");
+     bool said=false;for(auto& l:g.takeLines())said|=l.find("The trap did not start (boss_trap titan): the arena did not load")!=std::string::npos;
+     CHECK(said&&!g.runner()->trapWatched()&&g.runner()->state()==State::Running&&!g.arenaWant({150,10,0},500).on);}
+    for(int how=0;how<3;++how){Glue g(1);std::string why;CHECK(g.load(near,"race",f,&why));uint64_t ms=1000;
+     for(double x=0;x<=150;x+=0.6)g.tick(sample(ms+=100,x),f,ms);CHECK(g.arenaWant({150,10,0},500).fight);
+     if(how==0)g.abandon("stopped",ms);else if(how==1){g.abandon("unloaded",ms);g.unload();}else{Sample r=sample(ms+=100,151);r.vehicle=true;g.tick(r,f,ms);}   // no vehicles: failed
+     CHECK(!g.arenaWant({150,10,0},500).on);}
+    {Facts e=f;e.arenaBosses=false;Glue g(1);std::string why;CHECK(g.load(near,"race",e,&why));uint64_t ms=1000;
+     for(double x=0;x<=150;x+=0.6)g.tick(sample(ms+=100,x),e,ms);
+     CHECK(!g.arenaWant({150,10,0},500).on);bool refused=false;for(auto& r:g.refused())refused|=r.find("job_arena_bosses")!=std::string::npos;CHECK(refused);}
+    // Two members: Ann sets it off; Bob at the start, 150 m from its place, hears of it and makes nothing of it.
+    {using namespace mod::jobrunner;namespace bc=ds::broadcast;
+     std::string text=replaceOnce(replaceOnce(near,"[150,10,300]","[150,10,0]"),"\"countdown\":false","\"countdown\":true");
+     Glue a(1),b(2);std::string why;CHECK(a.load(text,"coop",f,&why)&&b.load(text,"coop",f,&why));uint64_t ms=1000;
+     auto relay=[&](Glue& from,uint64_t id,Glue& to){
+        for(auto& x:from.signals()){
+            if(x.kind==bc::SignalKind::RaceStart){for(Glue* g:{&from,&to})g->signal({id,"",bc::SignalKind::RaceGo,x.serial,x.target},ms);}
+            else to.signal({id,"",x.kind,x.serial,x.target},ms);}
+        from.sent(from.signals().size());};
+     std::vector<std::string> lb;
+     auto tick=[&](double ax,double bx,double bz=0){ms+=100;a.tick(sample(ms,ax),f,ms);b.tick(sample(ms,bx,bz),f,ms);a.takePosts();b.takePosts();for(auto& l:b.takeLines())lb.push_back(l);relay(a,1,b);relay(b,2,a);};
+     for(int i=0;i<30;++i)tick(0,0);CHECK(a.go(ms,true).empty());for(int i=0;i<60;++i)tick(0,0);
+     CHECK(a.runner()->state()==State::Running&&b.runner()->state()==State::Running);
+     CHECK(b.arenaWant({0,10,0},500).on&&!b.arenaWant({0,10,0},500).fight);   // ahead of Bob too, before it fires
+     for(double x=0;x<=140;x+=0.6)tick(x,0);for(int i=0;i<5;++i)tick(140,0);
+     CHECK(a.arenaWant({140,10,0},500).fight&&!b.arenaWant({0,10,0},500).on);   // Bob: no fight, and nothing ahead now
+     bool heard=false;for(auto& l:lb)heard|=l=="A convoy member set off a titan trap: the fight is in their game only.";CHECK(heard);
+     for(auto& p:b.posted())CHECK(p.find("arena")==std::string::npos&&p.find("catcherat")==std::string::npos);}
 }
 
 // ---- Story jobs (docs/reference/features/jobs.md "Story jobs") --------------------------------------------------------
@@ -888,7 +965,7 @@ static void hostileMode(){
     CHECK(a.load(hostileJob(),"hostile",fa,&why));CHECK(json::parse(a.scoreJson()).get("hits_landed").integer()==0);
 }
 int main(){
-    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();convoyTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();hostileMode();
+    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();convoyTraps();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();hostileMode();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
     std::puts("jobs tests passed");return 0;
 }

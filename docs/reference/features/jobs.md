@@ -560,8 +560,9 @@ is the glue.
   HUD.
 - **Traps:** boss traps use the open-world spawner: a catcher boss trap is `catcherat` at its place and a MULE trap
   `mulereinforce` (`mod/spawners.h`, [debug-menu.md](../debug-menu.md#open-world-spawners)), cleaned up
-  (`catcherat_end 101`, `mulerelease 0 K`) when their stage or the run ends. `catcherfar` (a kept territory anywhere) is
-  not wired into the runner yet. In a convoy a trap reaches every member near its place ([Traps in a
+  (`catcherat_end 101`, `mulerelease 0 K`) when their stage or the run ends. A titan or whale boss trap loads the
+  boss's arena where the porter is and fights it at its place with `catcherfar` ([Titan and whale
+  traps](#titan-and-whale-traps)). In a convoy a trap reaches every member near its place ([Traps in a
   convoy](#traps-in-a-convoy)).
 - **The server:** with `job_token` the server's job policy wins over the config, `puppet.job fetch ID`, `list`,
   `board`, `like`, `publish NAME` reach the server, and a run of a published job is reported (start with the convoy
@@ -573,8 +574,9 @@ is the glue.
   community jobs and the story catalogue, filtered by mode; a row loads, starts, shows its board or likes the job
   ([The job board as built](#the-job-board-as-built)).
 - **Tests:** `make -C mod jobs-test` (the runner, the gates, story jobs and the board with their mutants),
-  `mod/test_jobs_world.py` (the fake world through `coop-world`: convoy, member out, the arena fallback and the MULE
-  trap, the server round trip, the board and story jobs; a mutant build).
+  `make -C mod bosstrap-test` (the titan and whale trap driver), `mod/test_jobs_world.py` (the fake world through
+  `coop-world`: convoy, member out, the arena fallback and the MULE trap, titan traps, the server round trip, the board
+  and story jobs; mutant builds).
 
 Jobs are made in the game with [Strandbox](strandbox.md).
 
@@ -613,6 +615,58 @@ and trigger). `jobrunner.h` (`Glue::handle`) makes this game's part only when it
   `JOB_TRAP_COPY_ANYWHERE`, `JOB_BOSS_TRAP_TWICE`, `JOB_TRAP_COPY_KEPT`); `test_jobs_world.py` `traps` (three convoy
   members through the real `coop-world` with fights: the owner's fight joined by a visitor, each game's cleanup; mutant
   build `MOD_MUTANT_JOB_VISIT_UNGATED`).
+
+### Titan and whale traps
+
+A `boss_trap` with `boss` `titan` or `whale` runs the boss in the open world without a replay, the private room or a
+save load: the boss's arena objects are streamed where the porter is (`arenaload BOSS template`, `mod/arenaload.h`),
+the arena's territory is kept (`catcherkeep 3` or `2`), and the fight is made at the trap's place (`catcherfar X Y Z
+TYPE`, `mod/spawners.h`). `mod/bosstrap.h` is the driver; `jobrunner.h` (`ArenaWant`) says what the job wants; `mod.cpp`
+(`tickArenaTrap`, on the game thread) runs each step through the same guarded functions as the lab commands, with
+their gates, pins and checks. No command line is posted. The lab commands keep working beside it; an arena the lab
+loaded is never given back by the driver, and the driver's load is refused while the lab holds one.
+
+| When | What the driver does |
+|---|---|
+| The run is loaded, ready or under way and the porter is within `job_arena_preload_metres` (default 500 m, flat) of a titan or whale trap's place whose trigger has not fired | Loads the arena ahead (`Load`, then `Poll` once a second until the territory is listed, its body data is in and it is kept); 100 m of slack once loading |
+| The trap fires | Makes the fight at the place once the arena is loaded (`Spawn`); refusals are tried again every 2 s for 20 s, then said as the trap's message (the run goes on) |
+| The fight runs | Nothing; the runner reads the fight's record and the boss's life by its actor id (`bossstate.h`) twice a second |
+| The trap's stage ends, the run ends (finished, failed, abandoned), the job is unloaded or another is loaded, or the trap moves out of reach before it fires | Releases: `catcherat_end 107` (the fight's actor released, no cleared area), `catcherfar_drop 0`, the kept references of the boss's type given back, `arenaunload` |
+| A load or a Game Over (the game's loading or Game Over flags) | Nothing runs until the world is back |
+| The world is back after one (or the porter entity or the catcher manager changed) | The fight it made is forgotten: its actor id names another actor there and is never released; the rest is released with every object checked again; a trap still ahead is loaded again |
+
+- **Beaten:** a titan or whale trap's boss is beaten when its life reads at most 0.5 % while it fights or as its fight
+  ends (`ArenaBeatenPercent`); a fight that ends with more life left is "left the fight", not beaten. A Game Over in
+  the fight fails the run ("the titan won"). It must be fighting within 120 s of the trigger (`ArenaTrapFightMs`):
+  the arena may still be streaming when it fires.
+- **Release order and refusals:** each release step that refuses is tried again, backing off from 1 s to 30 s, and
+  is never skipped: `arenaunload` refuses while the territory is kept or borrowed, and `catcherfar_drop` while any
+  catcher fight runs. A load that does not complete in 90 s is given up and released; a refused load is not asked
+  again for 30 s.
+- **After a load:** the stream the mod asked for is the mod's own reference; the territory, its unit resource and the
+  record are held by it and by `catcherkeep`'s references, so they outlive a load. Before any call, `arenaunload`
+  checks that the streaming manager and the mod's link are the same and that the engine's entry still names the
+  arena's Location and UUID; when not (a load dropped it), the receipt is cleared and nothing is called. The listing
+  is taken back only where the current catcher manager lists the same object, and the record is nulled only while it
+  is the mod's.
+- **One at a time:** one titan or whale fight per game; a second trap while one runs is refused with its message. A
+  job may name both bosses; the arena of the one ahead or fighting is held.
+- **Convoy:** the member who sets the trap off runs the fight. The others are told (`A convoy member set off a titan
+  trap: the fight is in their game only.`) and make nothing: a visitor's shown copy is the catcher command at the
+  porter, which would be another boss. While the driver's fight runs, `fights` takes it as a boss fight: never
+  offered, never joined. A member whose own arena was loaded ahead gives it back once the trap fired for the convoy.
+- **Gates:** the `boss` tier (`job_actions`, the server's policy), `job_arena_bosses` (on in test mode, off
+  otherwise), `puppet_probe` (the spawners' gate) and the game thread; every native call behind the arena load's and
+  the spawners' pins. No server policy key of its own: the policy is tiered, and the titan and whale traps are boss
+  tier like the catcher traps; the referee, the digest and the track are unchanged.
+- **Tests:** `make -C mod bosstrap-test` (the driver on its sandbox: preload, fight, release in order, abandon, a
+  refused step retried, another world, nothing in a load; mutants `BOSSTRAP_LOADING`, `BOSSTRAP_WORLD`,
+  `BOSSTRAP_ORDER`, `BOSSTRAP_SKIP`, `BOSSTRAP_RELEASE`), `jobs_test.cpp` `arenaTraps` (the gate, beaten by life, the
+  want ahead and in the fight, refusals, abandon and unload, the convoy; mutants `JOB_ARENA_LIFE`, `JOB_ARENA_UNGATED`,
+  `JOB_ARENA_VISIT`), `arenaload_test.cpp` (the entry dropped at a load: `ARENALOAD_ENTRYGONE`), `spawners_test.cpp`
+  (the give-back of one type: `SPAWNERS_GIVEBACK_TYPE`), `test_jobs_world.py` `bosstraps` (the fake world's arena:
+  preload, fight, beaten, release; a Game Over and its load; abandon; a convoy; mutant build
+  `MOD_MUTANT_ARENA_TRAP_OFFERED`).
 
 ## Interfaces as built
 
@@ -665,7 +719,8 @@ calm camp, `mule 9`), `{"mules_to": {"east": 1..50}}` (enemies: the nearest walk
 `mulegoto`; a place is not reachable by the existing handler), `{"mule_trap": {"count": 1..8, "at"}}` (enemies: a MULE
 trap, `mulereinforce N X Y Z`), `{"boss_trap": {"boss": "catcher"|"octopus"|"quad"|"whale"|"titan"|"higgs"|"cliff",
 "at"}}` (boss: a catcher kind is `catcherat X Y Z TYPE`, type 8 any, 0 octopus, 1 quad, which the game starts only inside
-a loaded BT area; whale, titan, Higgs and Cliff are refused "needs the open-world spawner" until one exists), `{"arena": {"replay": 287..298}}` (boss, fallback), `{"catcher": true}` (boss, writes the
+a loaded BT area; a whale or the titan runs through the arena load ([Titan and whale traps](#titan-and-whale-traps));
+Higgs and Cliff are refused "needs the open-world spawner" until one exists), `{"arena": {"replay": 287..298}}` (boss, fallback), `{"catcher": true}` (boss, writes the
 save), `{"succeed": text}`, `{"fail": text}`, `{"stage": id}` (message). Phase 2 kinds (`spawn_mules`, `bt_area`,
 `spawn_boss`, `spawn_vehicle`, `weather`, `time`) are refused "needs the open-world spawner".
 
@@ -697,7 +752,7 @@ apart from the pings' rate. Never across a link.
 **The mod's side** (`mod/jobrunner.h/.cpp`, the glue; `tickJobs` in `mod.cpp`). Config: `jobs` (off; on in test mode;
 needs the game provider and `game_thread`), `job` (a job to load at the start: a `DSJ1-` or `DSR1-` string, or a file
 name of the mod folder's `jobs\` without `.dsjob.json`), `job_mode` (`coop`, `race`, `hostile`), `job_actions`, `job_saves`,
-`job_arena_fallback` (off). The command file `puppet.job` (through `commands.h`, so the menu and the editor can post the
+`job_arena_fallback` (off), `job_arena_bosses` (on in test mode), `job_arena_preload_metres` (500). The command file `puppet.job` (through `commands.h`, so the menu and the editor can post the
 same lines): `load NAME [coop|race]`, `go` (start together: the convoy's `team.min` counted from JobJoin, then RaceStart
 with serial `digest32`; alone and offline a countdown in this game only), `abandon`, `unload`, each with the run's
 stamp. Actions go to `puppet.cargo` as `rain N`, `mule 9`, `mulegoto CM`, `catcher 0`, `privateroom 1` then
@@ -822,7 +877,7 @@ porter stands):
 | `cphere N`, `cpdel N` | checkpoint N (1-based; 0 the nearest) moved here, deleted |
 | `cpmove N`, `cplater N` | checkpoint N one earlier, one later |
 | `area R`, `areadel N` | a circle here (2..500 m); area N deleted (0 the nearest) |
-| `boss KIND WHEN WHICH S [AT]` | a boss trap: KIND 0 catcher (any), 1 octopus, 2 quad; 3..6 whale, titan, Higgs, Cliff are refused "needs the open-world spawner" |
+| `boss KIND WHEN WHICH S [AT]` | a boss trap: KIND 0 catcher (any), 1 octopus, 2 quad, 3 whale, 4 titan; 5..6 Higgs, Cliff are refused "needs the open-world spawner" |
 | `mule COUNT WHEN WHICH S [AT]` | a MULE trap of 1..8 |
 | `message WHEN WHICH S TEXT`, `rain SECONDS WHEN WHICH S` | a message (`where: team`), timefall |
 | `trigdel N` | trigger N (0 the last) |

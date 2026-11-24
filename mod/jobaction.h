@@ -13,8 +13,8 @@
 namespace mod::jobaction {
 constexpr uint64_t KindEveryMs=5000;   // at most one action of a kind every 5 s in one game
 struct Line { std::string file,text; };   // the command file and "VERB ARGS" (the stamp is the poster's)
-// The line for an action; nullopt for the kinds the runner shows itself (message, marker, succeed, fail, stage) and
-// for numbers out of bounds. step: the arena's second line (the replay code) when 1. trap: a MULE trap's key (1..
+// The line for an action; nullopt for the kinds the runner shows itself (message, marker, succeed, fail, stage), for a
+// titan or whale trap (no line: the arena driver runs it, bosstrap.h) and for numbers out of bounds. step: the arena's second line (the replay code) when 1. trap: a MULE trap's key (1..
 // 0xffffff, spawners.h MaxTrapKey), the last number of its line, under which the handler keeps the MULEs it made.
 std::optional<Line> line(const jobs::Action&,unsigned step=0,uint32_t trap=0);
 // A story job's start (jobs.h Runner::storyStart): a Boss Battle replay is the arena's two lines (`privateroom 1`, then
@@ -33,6 +33,7 @@ struct Facts {
     bool saves=false;                       // job_saves
     bool fallback=false;                    // job_arena_fallback: the private-room trip may run
     bool spawner=false;                     // the open-world spawner commands are in this build (spawners.h: catcherat, mulereinforce)
+    bool arenaBosses=false;                 // job_arena_bosses: a titan or whale trap may load its arena and fight here (bosstrap.h)
     bool cargoCommands=false;               // puppet_probe: the cargo command file's handlers run here
     bool enemyPositions=false;              // share_enemy_positions: mulegoto runs here
     bool hostile=false;                     // a hostile race may be loaded: the config's `hostile` and, once it said, the server's

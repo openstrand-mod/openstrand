@@ -161,6 +161,7 @@ std::optional<unsigned> catcherType(const std::string& b){
     if(b=="whale"){return 2u;}if(b=="titan"){return 3u;}   // the mutant: a boss with no open-world spawner sent to the catcher's
 #endif
     if(b=="catcher"){return 8u;}if(b=="octopus"){return 0u;}if(b=="quad"){return 1u;}return std::nullopt;}
+std::optional<unsigned> arenaType(const std::string& b){if(b=="titan")return 3u;if(b=="whale")return 2u;return std::nullopt;}
 const char* tierName(Tier t){static const char* const n[]={"message","weather","enemies","boss"};return n[size_t(t)];}
 const char* modeName(Mode m){return m==Mode::Hostile?"hostile":m==Mode::Race?"race":"coop";}
 std::optional<Tier> tierOf(const std::string& s){for(unsigned i=0;i<4;++i)if(s==tierName(Tier(i)))return Tier(i);return std::nullopt;}
@@ -858,13 +859,28 @@ void Runner::running(const Sample& s,Out& out){
     // The replay: an armed trap the track never left the world for (the room never opened, or the replay fired it
     // where the game did not) is dropped after ArenaRoomMs.
     if(trust_&&arena_.step&&s.ms>arena_.askedAt+ArenaRoomMs)arena_={};
-    // A boss trap's catcher (the open-world spawner): awaited, fighting, then gone with no game over: beaten.
+    // A boss trap's catcher (the open-world spawner): awaited, fighting, then gone with no game over: beaten. An arena
+    // trap's titan or whale: beaten only by its life (ArenaBeatenPercent), read while it fights or as its fight ends.
     if(trap_.on&&state_==State::Running){
+        const std::string who=trap_.arena?trap_.boss:std::string("catcher");
+        if(trap_.arena&&s.bossLife)trap_.life=s.bossLife;
+        auto beaten=[&]{beaten_.insert(trap_.trigger);trap_={};std::string w=who;w[0]=char(w[0]-32);out.notes.push_back({w+" beaten.",false});};
         if(trust_){beaten_.insert(trap_.trigger);trap_={};}
-        else if(s.flagsKnown&&(s.flags&FlagGameOver)){end(State::Failed,"the catcher won",s.ms,out);return;}
-        else if(s.fight&&*s.fight)trap_.fighting=true;
-        else if(trap_.fighting&&s.fight&&!*s.fight){beaten_.insert(trap_.trigger);trap_={};out.notes.push_back({"Catcher beaten.",false});}
-        else if(!trap_.fighting&&s.ms>trap_.askedAt+TrapFightMs){trap_={};out.notes.push_back({"The trap's catcher never came. "+job_.name+" goes on.",true});}}
+        else if(s.flagsKnown&&(s.flags&FlagGameOver)){end(State::Failed,"the "+who+" won",s.ms,out);return;}
+        else if(s.fight&&*s.fight){trap_.fighting=true;
+#ifndef MUTANT_JOB_ARENA_LIFE
+            if(trap_.arena&&trap_.life&&*trap_.life<=ArenaBeatenPercent)beaten();
+#endif
+        }
+        else if(trap_.fighting&&s.fight&&!*s.fight){
+#ifndef MUTANT_JOB_ARENA_LIFE
+            if(trap_.arena&&!(trap_.life&&*trap_.life<=ArenaBeatenPercent)){
+                char b[48];if(trap_.life)std::snprintf(b,sizeof b," with %.0f%% of its life",double(*trap_.life));else std::snprintf(b,sizeof b," (its life not read)");
+                trap_={};out.notes.push_back({"The "+who+" left the fight"+b+": not beaten. "+job_.name+" goes on.",true});}
+            else
+#endif
+            beaten();}
+        else if(!trap_.fighting&&s.ms>trap_.askedAt+(trap_.arena?ArenaTrapFightMs:TrapFightMs)){trap_={};out.notes.push_back({"The trap's "+who+" never came. "+job_.name+" goes on.",true});}}
     // Restrictions.
     for(unsigned r=0;r<job_.restrictions.size()&&(state_==State::Running||state_==State::Suspended);++r){
         const Restriction& x=job_.restrictions[r];bool now=false;std::string why;
@@ -1058,7 +1074,7 @@ void Runner::fire(unsigned t,Out& out){
             if(prev_)keep(*prev_,true);
             break;
         case ActionKind::BossTrap:
-            if(catcherType(a.boss)&&!trap_.on){trap_.on=true;trap_.fighting=false;trap_.trigger=t;trap_.askedAt=lastMs_;}
+            if(trapRuns(a.boss)&&!trap_.on){trap_={};trap_.on=true;trap_.arena=arenaType(a.boss).has_value();trap_.boss=a.boss;trap_.trigger=t;trap_.askedAt=lastMs_;}
             out.actions.push_back({t,a,false,0,stage_});break;
         default:out.actions.push_back({t,a,false,0,stage_});break;
         }

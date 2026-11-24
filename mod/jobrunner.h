@@ -28,7 +28,17 @@ constexpr size_t SendQueueMax=64,PostsKept=16;
 //   game joins it as a visitor (join_fights, fights.h) and shows its copy. When the trap's stage or the run ends, the
 //   copy is ended with the trap's own cleanup (`catcherat_end 101`), posted with `visit`: mod.cpp posts it only while
 //   this game shows a fight as a visitor, so a fight of its own is never ended.
+// - a titan or whale trap (bosstrap.h): no copy and no visit. Its fight runs in the game of the member who set it off
+//   and is never offered to visitors (fights.h: the arena driver's fight counts as a boss fight there); the others are
+//   told it is that member's. A visitor's shown copy is the catcher command at the porter, which would be another boss.
 constexpr double ConvoyTrapMetres=300;
+// A titan or whale trap as this game's job wants it (bosstrap.h Want, mod.cpp runs the driver): nothing; its arena
+// loaded ahead (the porter within the preload distance, flat, of an arena trap's place whose trigger has not fired for
+// this runner, the run loaded, ready or under way); or its fight at the trap's place, from when it fired until its
+// stage or the run ends (serial: that trap's, a new one each time one fires). The nearest trap ahead wins; one already
+// preloading keeps it for PreloadSlackMetres more.
+constexpr double PreloadSlackMetres=100;
+struct ArenaWant { bool on=false,fight=false;std::string boss;jobs::Point at{};uint32_t serial=0;unsigned trigger=0; };
 struct SignalOut { ds::broadcast::SignalKind kind=ds::broadcast::SignalKind::JobJoin;uint32_t serial=0;uint64_t target=0; };
 struct SignalIn { uint64_t source=0;std::string name;ds::broadcast::SignalKind kind=ds::broadcast::SignalKind::JobJoin;uint32_t serial=0;uint64_t target=0; };
 struct Post { std::string file,text;bool visit=false; };  // "VERB ARGS": the poster adds the stamp (commands::line);
@@ -109,6 +119,10 @@ public:
     // refusal or "" when it ran). A refusal is the trap's message in the info log; the run goes on.
     void spawnResult(const std::string& verb,const std::string& refused);
     size_t trapsOpen() const {return traps_.size();}
+    // Titan and whale traps (bosstrap.h): what the arena driver is to do now, and what it did with a fight this job
+    // wanted: running, or not (refused, or lost in a load): then the trap's message, and the run goes on.
+    ArenaWant arenaWant(const jobs::Point& here,double preloadMetres);
+    void arenaFight(uint32_t serial,bool running,const std::string& why);
     // A story job's standard order: its native id while the run needs reading it (0 none), and what mod.cpp read.
     uint64_t storyOrder() const;
     void orderSeen(const OrderSeen&,uint64_t now);
@@ -150,10 +164,11 @@ private:
     void post(const jobaction::Line&,const std::string& what,bool visit=false);
     void cleanupTraps(const std::string& why);   // every trap still open: its cleanup line
     // stage: the one it fired in; key: a MULE trap's; visit: a convoy member's boss trap shown here
-    struct Trap { jobs::ActionKind kind;unsigned trigger=0,stage=0;uint32_t key=0;bool visit=false; };
+    struct Trap { jobs::ActionKind kind;unsigned trigger=0,stage=0;uint32_t key=0;bool visit=false,arena=false;uint32_t serial=0; };   // arena: a titan or whale trap (its serial)
     void cleanup(const Trap&,const std::string& what);
     unsigned remoteStage() const;
     std::vector<Trap> traps_;std::deque<std::pair<std::string,Trap>> spawns_;   // traps posted and not cleaned up; spawner lines awaiting their result
+    std::optional<ArenaWant> arenaFight_;uint32_t arenaSerial_=0,arenaRan_=0;std::string preloading_;bool arenaOk_=false;   // the titan or whale trap's fight wanted; the boss preloaded; may one run here
     void queue(SignalOut s){if(out_.size()<SendQueueMax)out_.push_back(s);else ++dropped_;}
     void say(const std::string& line,bool warning=false){lines_.push_back(line);log_.push_back(std::string("JOB ")+(warning?"warning: ":"")+line+"\n");}
     uint64_t self_=0,serial_=0;uint32_t trapKey_=0;std::unique_ptr<jobs::Runner> runner_;uint32_t digest32_=0;std::string digestHex_;

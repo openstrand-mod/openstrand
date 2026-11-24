@@ -1,7 +1,7 @@
 // Strandbox (jobeditor.h): the telop's pages and pickers post the same edit lines a test driver writes; every edit
 // leaves a document the job parser accepts or says what is wrong; recording a line, placing checkpoints, areas, traps
 // and messages, rules, undo; the document runs to the finish in the runner; the paste string reads back to the same
-// rules digest; boss kinds with no open-world spawner are refused.
+// rules digest; boss kinds with no open-world spawner (Higgs, Cliff) are refused, the whale and the titan offered.
 #include "jobeditor.h"
 #include <cassert>
 #include <cstdio>
@@ -95,8 +95,11 @@ int main(){
     assert(e.apply("mule 2 2 1 30 2",at(0,0)).ok);
     {auto& a=e.draft().triggers.back().actions[0];assert(a.kind==jobs::ActionKind::MuleTrap&&a.count==2&&std::abs(a.at.x-200)<0.5);}
     assert(e.apply("boss 0 3 0 60 0",at(160,4)).ok&&e.draft().triggers.back().actions[0].boss=="catcher");
-    // Bosses with no open-world spawner are not offered.
-    for(unsigned k=3;k<jobeditor::BossKinds;++k){auto r=e.apply("boss "+std::to_string(k)+" 3 0 60 0",at(0,0));assert(!r.ok&&r.line.find("open-world spawner")!=std::string::npos);}
+    // The whale and the titan through the arena load; Higgs and Cliff have no open-world spawner and are not offered.
+    assert(std::string(jobeditor::bossName(3))=="whale"&&jobeditor::bossUnavailable(3).empty()&&jobeditor::bossUnavailable(4).empty());
+    assert(e.apply("boss 4 3 0 60 0",at(160,4)).ok&&e.draft().triggers.back().actions[0].boss=="titan"&&e.apply("trigdel 0",at(0,0)).ok);
+    assert(e.apply("boss 3 3 0 60 0",at(160,4)).ok&&e.draft().triggers.back().actions[0].boss=="whale"&&e.apply("trigdel 0",at(0,0)).ok);
+    for(unsigned k=5;k<jobeditor::BossKinds;++k){auto r=e.apply("boss "+std::to_string(k)+" 3 0 60 0",at(0,0));assert(!r.ok&&r.line.find("open-world spawner")!=std::string::npos);}
     assert(e.apply("rain 60 2 2 0",at(0,0)).ok);
     assert(e.valid()&&jobs::tier(e.draft())==jobs::Tier::Boss&&e.draft().triggers.size()==4);
     assert(e.apply("trigdel 0",at(0,0)).ok&&e.draft().triggers.size()==3&&jobs::tier(e.draft())==jobs::Tier::Boss);

@@ -27,10 +27,16 @@ in the real game.
   ([Strandbox](docs/players/strandbox.md)). New launcher setting **Publish jobs from Strandbox on group servers
   (opt-in)**, off by default.
 - **Traps in the open world (Experimental):** a job's catcher boss traps (any catcher, octopus, quad; inside a loaded
-  BT area) and MULE traps (1 to 8 MULEs), cleaned up when their stage or run ends. Whale, titan, BT, Higgs and Cliff
-  traps are Planned. In a convoy a trap reaches every member within 300 m: MULEs in each member's game, the catcher
+  BT area) and MULE traps (1 to 8 MULEs), cleaned up when their stage or run ends. BT, Higgs and Cliff traps are
+  Planned. In a convoy a trap reaches every member within 300 m: MULEs in each member's game, the catcher
   fight shared through fights with visitors. When a visit ends without a clear, the mod sends the shown fight
   back and removes its new cleared area.
+- **Titan and whale traps (In development):** a job's boss trap can now be the titan or the whale: the boss's arena
+  is loaded around the player ahead of the trap (`job_arena_preload_metres`, 500 m) and the boss fights at the trap's
+  place, with no replay and no private room. Beaten when its life runs out; sent away and the arena given back when
+  the stage or run ends, after a Game Over and on abandon. Config `job_arena_bosses` (on in test mode). In a convoy the
+  fight stays in the game of the member who set it off. Strandbox offers both bosses
+  ([Jobs](docs/players/jobs.md)).
 - **Story bosses together (Experimental):** the six Boss Battle bosses (two BT catchers, the whale, the titan, Higgs,
   Cliff) fought by players in the same fight with one shared life (`group_bosses`, `group_boss_higgs`,
   `group_boss_cliff`, off by default). Boss Battle replays together (`group_replays`) and a story BT boss on demand

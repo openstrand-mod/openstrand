@@ -123,7 +123,8 @@ What the OpenStrand server shares between players' own saves.
 | Traps: catcher boss traps and MULE traps spawned in the open world by a job | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#open-world-spawners) |
 | Catcher fights anywhere, away from a BT area (lab commands `catcherkeep`, `catcherfar`; octopus and quad) | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#open-world-spawners) |
 | Higgs creation and retained resources outside a replay (lab commands only) | In development | — | [contract](mod/game_offsets.md#higgs-lab-creation-in-the-open-world) |
-| Whale, titan, BT, Higgs and Cliff traps in the open world | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
+| Titan and whale traps: a job's boss trap through the arena load (`job_arena_bosses`) | In development | — | [record](docs/VERIFICATION.md#arena-scene-load) |
+| BT, Higgs and Cliff traps in the open world | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
 
 ## Orders, races and jobs
 
@@ -252,7 +253,7 @@ These checks concern research commands, not player features. The research regist
 |---|---|---|---|
 | Private-room exit event and landing (`roomexit`) | Experimental | 2026-11-23 | [record](docs/verification/offsets.md#private-room-exit-and-landing) |
 | Read-only titan/whale mission scene inventory (`arenaplan`) | In development | — | [record](docs/VERIFICATION.md#arena-plan-inventory) |
-| Boss arena loaded where the player is: `arenascene` probe, `arenaload` by streaming Location, `arenaloaded`, `arenaunload` (lab) | In development | — | [record](docs/VERIFICATION.md#arena-scene-load) |
+| Boss arena loaded where the player is: `arenascene` probe, `arenaload` by streaming Location, `arenaloaded`, `arenaunload` (lab) | In development | 2026-11-24 | [record](docs/VERIFICATION.md#arena-scene-load) |
 | Titan recreated outside its replay with its arena held, also after a save load; fight functionality unknown | Experimental | Partly, 2026-11-23 | [record](docs/verification/offsets.md#held-titan-arena) |
 | Cliff's soldiers: replay spawn/release; keep, save load and restore up to unit and body stream | Experimental | Partly, 2026-11-23 | [record](docs/verification/offsets.md#cliffs-soldiers) |
 

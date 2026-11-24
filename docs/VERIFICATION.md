@@ -1001,6 +1001,25 @@ template), and `arenaunload` gave everything back without a fault. No territory 
 [research reference](../mod/game_offsets.md#arena-scenes-the-scene-tree-and-loading-one-where-the-player-is) has the
 readings, what was read in the executable and the live sequence.
 
+> **2026-11-24, live (reported check), one copy, an ordinary open-world save (no private room, no replay, no save
+> load).** `arenaload titan template`, then `arenaloaded` until complete: the titan arena's objects file streamed by
+> its Location, the file's own territory taken, the mod's scene record set and the territory listed the game's way, the
+> unit and body data loaded, `catcherkeep 3`; `catcherfar 1185 295 149 3` made the titan (its parameter resource set,
+> LOD 2). It came onto the porter, hurt him (blood 1000 to 985) and killed him: Game Over after about 46 s. The whale
+> (`catcherfar .. 2`) the same: it hunted the porter and killed him. In an earlier run of the same day `bosshit 5`
+> took the titan from 200000 to 190000, `catcherat_end 107` ended the fight, `catcherfar_drop 0` and `1` and
+> `arenaunload` gave everything back, with no fault. After a Game Over, `arenaunload` and `bosshit` were refused
+> ("world/room unavailable or loading"): what the mod held was left across the Game Over and the reload. Result: the
+> direct load and fight passed for both bosses; the cleanup after a Game Over is unknown live.
+
+> **2026-11-24, game-free.** Titan and whale traps of jobs (`job_arena_bosses`): the driver (`make -C mod
+> bosstrap-test`, 5 mutants), the runner and the glue (`jobs-test` `arenaTraps`, 3 more mutants), the entry check after
+> a load (`arenaload-test`, 1 more mutant), the give-back of one type (`spawners-test`, 1 more mutant) and the fake
+> world through `coop-world` (`test_jobs_world.py bosstraps`: preload, fight, beaten, release in order; a Game Over and
+> its load with no end for the old fight; abandon; a convoy whose titan is never offered; mutant build
+> `fake-arena-trap-offered.so`). Passed. Not run in the game: the job wiring (preload, the trap's fight, the
+> boss's life read by actor id, every release path, the cleanup after a Game Over and its reload), the convoy.
+
 <a id="open-checks"></a>
 ### Open checks (moved from STATUS.md "Not done", 2026-11-23)
 

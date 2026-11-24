@@ -112,6 +112,14 @@ static void tokensAndPolicy(){
     tiers.policy("job_actions=boss");auto p=tiers.publish(boss,tt);tiers.policy("job_actions=message");auto start=p;start.set("mode","race");start.set("team",0);CHECK(tiers.call("POST","job-run-start",start,tt).status==403);
     auto save=document();actions=Value::array();actions.push(object({{"catcher",true}}));triggers=Value::array();triggers.push(object({{"id","t1"},{"when",object({{"after",10}})},{"do",actions}}));save.set("triggers",triggers);
     Server saves;auto st=saves.token("ann");CHECK(saves.call("POST","job-publish",object({{"job",save}}),st).status==403);saves.policy("job_saves=on");saves.publish(save,st);
+    // A titan trap (the arena load, ../mod/bosstrap.h) is a boss-tier action under job_actions; no other key; its boss in
+    // the digest as before.
+    auto trapped=[&](const char* boss){auto d=document();
+        d.set("triggers",json::parse(std::string(R"([{"id":"t1","when":{"after":10},"do":[{"boss_trap":{"boss":")")+boss+R"(","at":[10,0,5]}}]}])"));return d;};
+    auto titan=trapped("titan");
+    Server arenas;auto at=arenas.token("ann");arenas.policy("job_actions=enemies");CHECK(arenas.call("POST","job-publish",object({{"job",titan}}),at).status==403);
+    arenas.policy("job_actions=boss");CHECK(!arenas.publish(titan,at).get("id").string().empty());
+    CHECK(world::jobdoc::parse(trapped("whale")).digest!=world::jobdoc::parse(titan).digest&&world::jobdoc::parse(titan).tier=="boss");
     // Every policy setting survives the world's existing save path and rejects invalid values.
     World restored;restored.restore(tiers.w.snapshot());CHECK(restored.policy().jobFallback=="on"&&restored.policy().jobActions=="message");
     auto policy=s.w.policy();for(const char* bad:{"jobs=bad","job_actions=voidout","job_saves=yes","job_board=no","job_fallback=yes"}){bool refused=false;try{setPolicy(policy,bad);}catch(...){refused=true;}CHECK(refused);}

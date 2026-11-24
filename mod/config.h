@@ -172,6 +172,9 @@ struct Config {
     // save), `job_arena_fallback` (the temporary private-room trip for a boss, off by default: boss traps are meant for
     // the open-world spawner).
     bool jobs=false;std::string job,jobMode,jobActions="enemies";bool jobSaves=false,jobArenaFallback=false;
+    // job_arena_bosses: titan and whale traps through the arena load (bosstrap.h; on in test mode); job_arena_preload_metres:
+    // their arena loaded ahead within this distance of the trap's place (0: when the trap fires; default 500).
+    bool jobArenaBosses=false;unsigned jobArenaPreloadMetres=500;
     bool hostile=false;unsigned hostileKey=0;   // hostile: hostile mode's consent (hostile.h; off, also in test mode); hostile_key: the shove's key (0: puppet.job shove only)
     bool strandbox=false;unsigned strandboxKey=0;   // strandbox: the job editor (jobeditor.h; on in test mode); strandbox_key: its own key (F6 with strandbox; 0: F7 only)
     unsigned jobBoardKey=0;                         // job_board_key: the job board's own key (jobboard.h; 0: F7's Job board only)

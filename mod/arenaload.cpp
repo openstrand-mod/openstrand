@@ -241,6 +241,15 @@ uint64_t streamManager(const discovery::Sampler& s,std::string& why){
 #endif
     return M;
 }
+// The engine's entry the mod linked still names the arena's Location and UUID. A load that dropped it (or gave its memory
+// to something else) leaves the mod's handle pointing at another object: nothing may be asked of it then.
+bool entryNames(const discovery::Sampler& s,uint64_t entry,Boss boss){
+    uint64_t location=0;Uuid target{};
+#ifdef MUTANT_ARENALOAD_ENTRYGONE
+    return true;
+#endif
+    return entry&&rd(s,entry,location)&&rd(s,entry+EntryUuid,target)&&target==objectsUuid(boss)&&cstr(s,location)==objectsLocation(boss);
+}
 bool streamApi(const Api& a){return a.storage&&a.link&&a.request&&a.unlink&&a.place&&a.poke&&a.list&&a.unlist;}
 // The mod's reference as it reads now.
 struct Mine {bool readable=false;uint64_t handle=0,entry=0,word=0,object=0;uint8_t flags=0;Uuid target{};};
@@ -545,6 +554,7 @@ static Progress loadedStream(const discovery::Sampler& s,const Gate&,const Api& 
     if(M!=state.manager||!m.readable||m.entry!=state.entry||(m.word&0xfffffffffffffull)!=M)
         return refuse("the streaming manager or the mod's link changed since arenaload: arenaunload clears the receipt and calls nothing");
 #endif
+    if(!entryNames(s,state.entry,boss))return refuse("the streaming entry "+hex(state.entry)+" no longer names the arena's Location and UUID (a load dropped it?): arenaunload clears the receipt and calls nothing");
     if(!(m.flags&0x80)||!m.object)return wait("the collection is streaming (reference flags "+hex(m.flags)+", no object yet)");
     uint64_t vt=0;std::vector<uint64_t> all;
 #ifndef MUTANT_ARENALOAD_COLLECTION
@@ -622,6 +632,10 @@ static bool unloadStream(const discovery::Sampler& s,const Gate& g,const Api& ap
         log(head+"the streaming manager or the mod's link changed since arenaload (manager "+hex(now)+", entry "+hex(m.entry)+"): receipt cleared, nothing called\n");
         state=State{};return true;}
 #endif
+    if(!entryNames(s,state.entry,boss)){
+        log(head+"the streaming entry "+hex(state.entry)+" no longer names the arena's Location and UUID (a load dropped it?): receipt cleared, nothing called; "
+            "the mod's handle stays as it is, so a new arenaload is refused until the game restarts\n");
+        state=State{};return true;}
     std::string why;
     if(!streamManager(s,why))return refuse(why);
     if(!streamApi(api))return refuse("no streaming adapter");

@@ -839,6 +839,12 @@ int main(){
         // A throwing request: put back, then the fault goes on.
         Calls t;t.throws=true;bool threw=false;try{catcherFar(s,Image,cmd("catcherfar 7000 -400 12 8 1"),t.api(w),farApi,st,log());}catch(const std::exception&){threw=true;}
         CHECK(threw&&!f.points&&f.unlists==3&&w.vec(T1+TerritoryCentre)==(Vec3{1000,2000,50}));}
+    {   // A titan or whale trap's cleanup gives back the kept references of its own type only.
+        World w;objects(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto farApi=f.api(w,o);FarState st;
+        catcherKeep(s,Image,cmd("catcherkeep"),Vec3{1100,2000,50},st,farApi,log());CHECK(st.kept.size()==1);
+        const uint8_t own=uint8_t(st.kept[0].type),other=uint8_t(own==3?2:3);
+        CHECK(giveBack(s,Image,st,farApi,other,log())==0&&st.kept.size()==1&&!f.released);
+        CHECK(giveBack(s,Image,st,farApi,own,log())==1&&st.kept.empty()&&f.released==2);}
     {   // A kept territory that is no longer the object kept (its file freed it): refused, nothing listed, never released.
         World w;objects(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto farApi=f.api(w,o);FarState st;
         catcherKeep(s,Image,cmd("catcherkeep"),Vec3{1100,2000,50},st,farApi,log());unload(w);w.put<uint64_t>(T1,0xdeadbeef);
