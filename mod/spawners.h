@@ -6,11 +6,21 @@
 //                                type, 0, source 1), the call catcher command 0 makes at the porter. Guards first, in
 //                                the game's order: a fight already runs (0x2a15050), the point is in a cleared sphere
 //                                (0x2a158e0). Refused outside every territory whose catcher unit is loaded.
+//   catcherat X Y Z T K          keyed (K 1..MaxTrapKey, T required): one fight of several (research/multiple-bosses.md).
+//                                Instead of the running-fight guard, the census's rules for one more fight
+//                                (multiboss::refusal: at most Command::fights active (4 effect slots), no ended record
+//                                waiting for removal, C+0xc0's fight on a listed or kept territory, no whale without its
+//                                entity, a free actor of the type); the new id must have a record of its own. The fight is
+//                                kept under K (Made::fights) for catcherat_end 2|7 ID.
 //   catcherat_move X Y Z [type]  the same outside a territory: a loaded territory's centre is moved to the point for the
 //                                call and put back right after it (variant A of the research), whatever the call returned.
 //                                The game's own territory check (0x2a15c00) must pass at the point: catcher spawn points
 //                                (BT-area world data) within the territory's point range. Refused otherwise (live st2:
 //                                350 m outside the BT area by 668,252 the game picked nothing).
+//   catcherat_end 2|102 ID       one fight by its catcher's id: the end message 0x2a6cf20(C, ID, &0x3dc0213f, 0, 0) that
+//                                command 1 sends to every fight (id -1), sent to that one only; ID must be a fight the
+//                                spawner lines made here with an active record (never 0, the newest, or -1, all).
+//   catcherat_end 7|107 ID       the release route below for that one fight id.
 //   catcherat_end 1|4|0|101|104  the catcher command 1 (send it back: cleared sphere) or 4 (force off, untested); 0
 //                                reads only. Logs the fight records and cleared spheres before and after. The command is
 //                                sent only while an active fight record carries the catcher the last catcherat or
@@ -19,7 +29,9 @@
 //                                cleared sphere that was not there before is taken out of the list again while the porter
 //                                stays in the world (a trap must not leave one in the save; live st1: command 1 wrote one
 //                                at the territory's centre a few seconds after the call); a load, a Game Over or another
-//                                world ends that at once (KeepClear).
+//                                world ends that at once (KeepClear). Commands 1 and 4 end EVERY fight (command 1 sends
+//                                0x2a6cf20 with id -1, command 4 messages the manager): refused while more than one
+//                                fight record is active (catcherat_end 2 ID ends one).
 //                                7 / 107: for a boss that does not answer command 1 (a titan or whale recreated away
 //                                from its arena): the fight's catcher actor is released through 0x22fbd10, whose own
 //                                cleanup (0x29ff390 -> 0x2a6ad30) marks its fight record ended. Only the catcher the
@@ -115,6 +127,14 @@
 //                                point, the territory's radius) is set there while it is listed, null again at the drop.
 //                                A whale or titan territory there is refused unless S is 2 (live sf4: the fight began,
 //                                then the game crashed in their own components, whose data went with the arena's file).
+//   catcherfar X Y Z T S K       keyed: one far fight of several, under K (FarState::keyed), with the census's rules as for
+//                                catcherat ... K. A territory another keyed far fight borrows is shared, never moved again
+//                                (the research's rule 7): the point must lie within the territory's radius of its moved
+//                                centre, a spawn point is added there for the call, nothing is listed or put back for
+//                                it. One stand-in scene record at a time (S 1 refused while another far fight has it).
+//   catcherfar_drop [0|1] K      keyed: K's territory back (as below) once no active record names it, no other keyed fight
+//                                shares it, and C+0xc0 does not name its parameter (multiboss::firstData); a shared one is
+//                                only forgotten. 1 also gives every kept reference back, refused while any far fight stays.
 //   catcherfar_drop [0|1]        after the fight (catcherat_end 1 or 101, then no active record): the territory back to its
 //                                own centre and, when catcherfar listed it and the catcher manager still lists it,
 //                                unlisted the game's way (0x2a270c0, which also takes its catcher unit away); 1 also gives
@@ -224,6 +244,8 @@ constexpr uint32_t NoActor=0x1fffff,MaxMules=8,MaxUnits=256,MaxPool=8192,MaxTerr
 constexpr double MaxCoordinate=100000,RingMetres=2.5;
 constexpr float ExpireSeconds=0.05f,TimerLow=5.f,TimerHigh=10.f;
 constexpr uint32_t NoSphere=100;           // catcherat_end 100 + command: the cleared spheres the end adds are taken out
+constexpr uint32_t EndOne=2;               // catcherat_end 2 / 102 ID: the end message to that one fight (0x2a6cf20 with its id)
+constexpr uint64_t EndFight=0x2a6cf20;constexpr uint32_t EndReason=0x3dc0213f;   // 0x2a6cf20(C, id, &reason, 0, 0): id 0 the newest, -1 all
 constexpr uint32_t EndRelease=7;           // catcherat_end 7 / 107: the fight's catcher actor released (0x22fbd10), its record ended by the game
 constexpr uint32_t CatcherUnitKind=7;      // an actor id is (unit kind << 13) | index; the catcher unit's kind (its vt[+0x38] 0x19be0d0)
 constexpr uint64_t KeepClearMs=60000;      // how long after such an end new cleared spheres are taken out
@@ -238,7 +260,10 @@ struct Command {
     uint32_t count=0;              // mulereinforce N
     uint32_t mode=0;               // catcherat_end 0|1|4|7|101|104|107, mulerelease 0|1, catcherfar_drop 0|1, catcherfar's S 0|1|2, scenefact 0|1|2
     uint64_t address=0;            // scenefact: the DSMissionSceneResource; missioncheck: the mission id
-    uint32_t trap=0;               // mulereinforce / mulerelease K: the job trap's key (0: the lab's own)
+    uint32_t trap=0;               // mulereinforce / mulerelease K: the job trap's key (0: the lab's own); catcherat / catcherfar / catcherfar_drop K
+    bool keyed=false;              // catcherat / catcherfar / catcherfar_drop with K: one fight of several
+    uint32_t id=0x1fffff;          // catcherat_end 2|7|102|107 ID: the fight's catcher actor id (NoActor: none given)
+    uint8_t fights=4;              // keyed requests: the most fights active with this one (multiboss::EffectSlots; jobs 2)
     int weapon=-1;                 // warriorat / warriorkeep weapon=0xNN: a weapon id for every slot of a new warrior's list
 };
 constexpr uint32_t MaxTrapKey=0xffffff;
@@ -288,6 +313,7 @@ struct CatcherApi {
     std::function<void(uint8_t)> command;                   // 0x2a928c0(command)
     std::function<uint64_t(uint32_t)> find;                 // 0x22fa980(M, id): the actor an id names (may be unset)
     std::function<bool(uint32_t)> release;                  // 0x22fbd10(M, &id): a catcher made without its parameter resource
+    std::function<void(uint32_t)> endOne;                   // 0x2a6cf20(C, id, &0x3dc0213f, 0, 0): the end message to one fight
     Poke poke;                                              // the territory centre, moved and put back
 };
 struct CatcherResult {
@@ -315,8 +341,10 @@ std::string parameterGap(const discovery::Sampler&,uint64_t territory,uint64_t r
 CatcherResult catcherAt(const discovery::Sampler&,uint64_t base,const Command&,const CatcherApi&,const Log&);
 // catcherat_end: the command (1, 4; 0 none) between two reads of the fight; `last` = the last catcherat's (or
 // catcherfar's) fight, its point and the moved territory's own centre, for the distance of a new cleared sphere to each.
-// The command goes only to that fight: refused when no active record carries its catcher. True when it was sent.
+// The command goes only to that fight: refused when no active record carries its catcher, and (1, 4: they end every
+// fight) while more than one record is active. True when it was sent. 2 / 102 ID: the end message to that one fight.
 // 7 / 107 (EndRelease): no command; that fight's catcher actor is released and the end verified. True when verified.
+// With an ID, `last` must be the fight of that id (the caller looks it up among the fights made here).
 bool catcherEnd(const discovery::Sampler&,uint64_t base,const Command&,const CatcherApi&,const CatcherResult* last,const Vec3* lastAt,const Log&);
 
 // A cleared sphere is 4 floats {x, y, radius, seconds left}: the fight record's territory centre, the territory's
@@ -346,8 +374,12 @@ private:
 // What the spawner lines made in this world, for their cleanup (mod.cpp keeps one): the MULEs by trap key, the last
 // catcher fight catcherat or catcherfar started (catcherat_end sends its command only to that one), the keep-clear window.
 // world(porter) forgets all of it when the porter entity changes (a load): the ids and the fight were the old world's.
+struct Keyed { CatcherResult fight;Vec3 point{}; };   // a keyed fight (catcherat / catcherfar ... K)
 struct Made {
     std::map<uint32_t,std::vector<uint32_t>> mules;
+    std::map<uint32_t,Keyed> fights;                     // keyed fights by K; world() forgets them (another world's ids)
+    const Keyed* byId(uint32_t id) const;                // the keyed fight of that catcher id, if any
+    void forget(uint32_t id);                            // a keyed fight ended for good (released)
     std::optional<CatcherResult> fight;std::optional<Vec3> point;
     std::optional<CatcherResult> sent;   // the fight a command 1 or 4 went to: catcherat_end 7 may still end it
     KeepClear keep;
@@ -388,7 +420,9 @@ struct Kept { uint64_t territory=0,resource=0,vtable=0,resourceVtable=0,scene=0;
     uint64_t parameter=0;        // arenakeep of a whale or titan: the boss actor's parameter resource (actor+0xf0), held
     std::vector<ParamLink> links;
     std::array<uint8_t,16> uuid{},resourceUuid{}; int type=-1; Vec3 centre{}; float radius=0; };
-struct Far { bool active=false,listedHere=false,standIn=false; uint64_t territory=0; Vec3 original{},at{}; };
+// id: the fight's catcher (keyed far fights; NoActor once a world change made it another world's). shared: a keyed far
+// fight on a territory another one borrows: nothing moved, listed or put back for it.
+struct Far { bool active=false,listedHere=false,standIn=false,shared=false; uint64_t territory=0; Vec3 original{},at{}; uint32_t id=0x1fffff; };
 // arenakeep: one engine reference on each of a kept territory's scene record (T+0x1e0, a Scene), the scene's object
 // collection (Scene+0x80, an ObjectCollection: it holds a reference on every object of the arena's scene) and the unit
 // resource's body data (R+0x38 resolved as 0x1dde990 does: handle h = *(R+0x38), entry *h, loaded while bit 7 of the byte
@@ -399,7 +433,7 @@ struct Far { bool active=false,listedHere=false,standIn=false; uint64_t territor
 struct ArenaHold { uint64_t object=0,vtable=0; std::string what; };
 constexpr uint64_t SceneCollection=0x80;
 struct Restored { uint64_t territory=0; bool sceneSet=false; };
-struct FarState { std::vector<Kept> kept; Far borrowed; std::vector<ArenaHold> arena; std::vector<Restored> restored;
+struct FarState { std::vector<Kept> kept; Far borrowed; std::map<uint32_t,Far> keyed; std::vector<ArenaHold> arena; std::vector<Restored> restored;
     uint64_t porter=0,manager=0; bool between=false; uint32_t worlds=0; };   // farWorld's: the world last seen, world changes since
 // A save load (or any other world change) with a territory kept. Nothing in FarState is the world's: every pointer in
 // it is an object the mod holds an engine reference on, used again by its address and checked first (vtable, UUID, the
@@ -448,9 +482,10 @@ void catcherKept(const discovery::Sampler&,uint64_t base,const FarState&,const L
 CatcherResult catcherFar(const discovery::Sampler&,uint64_t base,const Command&,const CatcherApi&,const FarApi&,FarState&,const Log&);
 // The kept references of one catcher type given back (AnyType: all, as catcherfar_drop 1 does; a titan or whale trap's
 // cleanup gives back its own type only, bosstrap.h); a kept territory that is no longer the kept object is forgotten and
-// left alone. The number given back.
-size_t giveBack(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,uint8_t type,const Log&);
-// False when refused (a fight still runs on the borrowed territory).
+// left alone. Kept still (and counted in `held`): a territory a far fight borrows, and one whose parameter C+0xc0 names
+// (multiboss::firstData: the first fight's data stays until every fight record is gone). The number given back.
+size_t giveBack(const discovery::Sampler&,uint64_t base,FarState&,const FarApi&,uint8_t type,const Log&,size_t* held=nullptr);
+// False when refused (a fight still runs on the borrowed territory; keyed: the rules above).
 bool catcherFarDrop(const discovery::Sampler&,uint64_t base,const Command&,const FarApi&,FarState&,const Log&);
 
 // ---- Mission scene facts (scenefact) ----

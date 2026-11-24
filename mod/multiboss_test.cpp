@@ -1,6 +1,5 @@
 // Fake catcher manager and actor manager: the census of several fights and the rules for one more.
-// Build and run (not in the Makefile yet: research/multiple-bosses.md, "Wiring"):
-//   g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -pthread multiboss_test.cpp multiboss.cpp discovery.cpp -o build/multiboss-test
+// make multiboss-test (the Makefile runs it and its mutants).
 #include "multiboss.h"
 #include <cstring>
 #include <functional>
@@ -41,6 +40,7 @@ struct World {
 };
 int main(){
     try{
+        CHECK(parse("multiboss run42","run42")&&!parse("multiboss","run42")&&!parse("multiboss run41","run42")&&!parse("multiboss 1 run42","run42")&&!parse("multiboss run42",""));
         {   // No manager: unknown, refused.
             World w;w.put(World::B+CatcherSlot,uint64_t(0));auto s=w.sampler();auto c=read(s);
             CHECK(!c.known);CHECK(!refusal(c,{},{}).empty());CHECK(text(c).find("no catcher manager")!=std::string::npos);
@@ -78,6 +78,18 @@ int main(){
             for(uint32_t i=0;i<4;++i){CHECK(refusal(read(s),{Quad,q},{q}).empty());w.fight(q,Quad);w.liveActor(q,i);}
             auto c=read(s);CHECK(c.active()==4&&c.freeSlots==0);CHECK(refusal(c,{Quad,q},{q}).find("limit")!=std::string::npos);
             CHECK(refusal(c,{Quad,q},{q},2).find("limit is 2")!=std::string::npos);
+        }
+        {   // Rule 3 for a give-back: the first fight's data stays while C+0xc0 names it, also after its own fight ended;
+            // a territory goes back only once no active record names it.
+            World w;const uint64_t titan=w.territory(Titan,1),whale=w.territory(Whale,1,true);auto s=w.sampler();
+            CHECK(firstData(read(s),parameterOf(s,titan)).empty()&&territoryBusy(read(s),titan).empty());
+            w.fight(titan,Titan);w.fight(whale,Whale);auto c=read(s);
+            CHECK(parameterOf(s,titan)==w.parameter(titan)&&parameterOf(s,whale)==w.parameter(whale));
+            CHECK(firstData(c,parameterOf(s,titan)).find("C+0xc0")!=std::string::npos&&firstData(c,parameterOf(s,whale)).empty());
+            CHECK(!territoryBusy(c,titan).empty()&&!territoryBusy(c,whale).empty());
+            w.end(0);c=read(s);CHECK(!firstData(c,parameterOf(s,titan)).empty()&&territoryBusy(c,titan).empty()&&!territoryBusy(c,whale).empty());
+            w.put(World::C+FirstParameter,uint64_t(0));w.put(World::C+Records,int32_t(0));c=read(s);
+            CHECK(firstData(c,parameterOf(s,titan)).empty()&&territoryBusy(c,whale).empty());
         }
         {   // An unreadable record makes the census unknown.
             World w;const uint64_t q=w.territory(Quad,4);w.fight(q,Quad);w.bytes.erase(World::Recs+RecordSlot);auto s=w.sampler();

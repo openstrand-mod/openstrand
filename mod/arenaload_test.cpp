@@ -16,6 +16,7 @@ struct World {
     std::map<uint64_t,uint8_t> memory;
     struct Call {char what;uint64_t scene;unsigned value;Uuid key;bool freeMission;};
     std::optional<Uuid> linkGives;   // a link that lands on another entry
+    bool poolTakes=true;             // the pool write reads back as written
     std::vector<Call> calls;unsigned lookups=0;std::string logged;std::function<void(uint64_t)> hook;
     State state;Boss boss;
     const Uuid resourceKey{{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16}},largeKey{{16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1}};
@@ -109,6 +110,7 @@ struct World {
         a.poke=[this](uint64_t at,uint64_t value){calls.push_back({'k',at,unsigned(value!=0),{},false});put(at,value);};
         a.list=[this](uint64_t territory){calls.push_back({'L',territory,0,{},false});put(CM+TerritoryCount,int32_t(1));put(TA,territory);};
         a.unlist=[this](uint64_t territory){calls.push_back({'U',territory,0,{},false});put(CM+TerritoryCount,int32_t(0));};
+        a.poke32=[this](uint64_t at,uint32_t value){calls.push_back({'w',at,value,{},false});put(at,poolTakes||value==1?value:uint32_t(7));};
         return a;
     }
     Command command(const std::string& words){auto c=parse(words+" run","run");CHECK(c);return *c;}
@@ -134,7 +136,7 @@ int main(){try{
     {auto c=parse("arenaload whale template run","run");CHECK(c&&c->verb==Verb::Load&&!c->sceneRoute&&c->templateRoute&&c->boss==Boss::Whale);}
     CHECK(!parse("arenaload whale template 1 run","run"));
     CHECK(parse("arenaload titan scene run","run")->sceneRoute);CHECK(parse("arenaloaded run","run")->verb==Verb::Loaded);CHECK(parse("arenaunload run","run")->verb==Verb::Unload);
-    for(auto t:{"arenaload titan old","arenaload titan","arenaload catcher run","arenaload titan 3 run","arenaload titan 0 run","arenaload titan scene 3 run","arenaload titan scene 0 1 run","arenaload titan stream run","arenaloaded 1 run","arenaunload titan run",
+    for(auto t:{"arenaload titan old","arenaload titan","arenaload catcher run","arenaload titan 3 run","arenaload titan 0 run","arenaload titan scene 3 run","arenaload titan scene 0 1 run","arenaload titan stream run","arenaloaded 1 run","arenaunload titan whale run","arenaunload catcher run",
                 "arenascene run","arenascene 0102 run","arenascene 0102030405060708090A0B0C0D0E0F10 run","arenascene 00000000000000000000000000000000 run","arenaplan titan run"})CHECK(!parse(t,"run"));
     CHECK(!parse("arenaload titan run",""));
     CHECK(mod::arenaplan::hexUuid(sceneUuid(Boss::Titan))=="417f324c37f141738f46ec77921743d7"&&mod::arenaplan::hexUuid(territoryUuid(Boss::Whale))=="7506205c5d4933c09ab82d917f223e75");
@@ -283,6 +285,24 @@ int main(){try{
      CHECK(w.poll()==Progress::Waiting);CHECK(w.order()=="pkL"&&w.state.listed&&w.state.territory==World::T&&w.state.territoryKey==Uuid{{5}});CHECK(w.has("taking the file's own territory object"));
      w.bodyIn();CHECK(w.poll()==Progress::Complete);w.calls.clear();CHECK(w.poll()==Progress::Complete);CHECK(w.calls.empty());
      CHECK(w.giveBack());CHECK(w.order()=="Ukru");CHECK(w.get<uint64_t>(World::T+TerritoryScene)==0);}
+    // pool N: R+0x20 raised before the listing and read back, written back after the unlist; never while a unit names R.
+    {auto c=parse("arenaload titan template pool 2 run","run");CHECK(c&&c->templateRoute&&c->pool==2);CHECK(!parse("arenaload titan template pool 9 run","run")&&!parse("arenaload titan scene pool 2 run","run"));
+     auto u=parse("arenaunload whale run","run");CHECK(u&&u->verb==Verb::Unload&&u->boss==Boss::Whale);CHECK(parse("arenaloaded titan run","run")&&!parse("arenaloaded other run","run"));}
+    static constexpr uint64_t AM=0x600000,UL=0x601000,UNIT=0x602000;
+    auto pooled=[](World& w){w.put(World::B+ActorManagerSlot,AM);w.put(AM+Units,int32_t(0));w.put(AM+UnitArray,UL);w.put(UL,UNIT);w.put(UNIT+UnitResource,uint64_t(0));w.put(UNIT+UnitPool,uint32_t(2));
+        auto s=w.sampler();CHECK(load(s,w.command("arenaload titan template pool 2"),{true,true,true},w.api(),w.state,[&w](const std::string& r){w.logged+=r;}));
+        w.arrive();w.put(World::T+8,Uuid{{5}});w.put(World::RES+ResourcePool,uint32_t(1));w.put(World::RES+ResourceType,uint8_t(3));w.calls.clear();};
+    {World w=World::open();pooled(w);
+     CHECK(w.poll()==Progress::Waiting);CHECK(w.order()=="wpkL"&&w.get<uint32_t>(World::RES+ResourcePool)==2&&w.state.poolSet&&w.state.poolOriginal==1&&w.has("pool (R+0x20) 1 -> 2 (read back)"));
+     w.bodyIn();CHECK(w.poll()==Progress::Complete);w.calls.clear();
+     Gate g{true,true,true};g.first=[](uint64_t){return std::string("C+0xc0 names its parameter");};const auto before=w.memory;
+     CHECK(!w.giveBack(g));CHECK(w.calls.empty()&&w.state.active&&w.memory==before&&w.has("C+0xc0 names its parameter"));   // the first fight's data stays
+     CHECK(w.giveBack());CHECK(w.order()=="Uwkru"&&w.get<uint32_t>(World::RES+ResourcePool)==1&&w.has("(restored)"));}
+    {World w=World::open();pooled(w);w.put(AM+Units,int32_t(1));w.put(UNIT+UnitResource,World::RES);const auto before=w.get<uint32_t>(World::RES+ResourcePool);   // a unit names R already
+     CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty()&&w.get<uint32_t>(World::RES+ResourcePool)==before&&!w.state.poolSet&&w.has("already names the resource"));}
+    {World w=World::open();pooled(w);w.poolTakes=false;                                                                          // the write does not read back
+     CHECK(w.poll()==Progress::Refused);CHECK(w.order()=="ww"&&w.get<uint32_t>(World::RES+ResourcePool)==1&&!w.state.poolSet&&!w.state.listed);}
+    {World w=World::open();pooled(w);w.put(World::RES+ResourceType,uint8_t(2));CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty());}   // not the titan's resource
     {World w=World::open();CHECK(w.stream({true,true,true},true));w.arrive();w.put(World::T+8,Uuid{{5}});w.put(World::X2,uint64_t(World::B+TerritoryClass));w.calls.clear();
      CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty()&&!w.state.listed&&w.has("2 DSCatcherTerritoryLocator templates, not one"));}
     {World w=World::open();CHECK(w.stream({true,true,true},true));w.arrive();w.put(World::T,uint64_t(World::B+0x3d00000));w.put(World::T+8,Uuid{{5}});w.calls.clear();CHECK(w.poll()==Progress::Refused);CHECK(w.calls.empty());}

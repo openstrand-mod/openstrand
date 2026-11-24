@@ -137,6 +137,9 @@ void panelChecks(){
         p.run("bosses.catcheratbackclean",{},52);c=take();CHECK(c&&c->verb==spawners::Verb::CatcherAtEnd&&c->mode==101);
         p.run("bosses.catcheratoffclean",{},53);c=take();CHECK(c&&c->mode==104);
         p.run("bosses.catcheratread",{},55);c=take();CHECK(c&&c->verb==spawners::Verb::CatcherAtEnd&&c->mode==0);
+        p.run("bosses.multiboss",{},5501);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("multiboss run42\n"));
+        p.run("bosses.arenaloadtitanpool",{},5502);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("arenaload titan template pool 2 run42\n"));
+        p.run("bosses.arenaunloadwhale",{},5503);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("arenaunload whale run42\n"));
         p.run("bosses.arenaplantitan",{},56);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("arenaplan titan run42\n"));
         p.run("bosses.arenaplanwhale",{},57);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("arenaplan whale run42\n"));
         p.run("bosses.arenascenetitan",{},58);CHECK(m.inbox.take("puppet.cargo")==std::optional<std::string>("arenascene titan run42\n"));
