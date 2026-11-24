@@ -12010,10 +12010,20 @@ slots); per resource its class, OriginalUUID `+0x40`, object UUID `+0x8`, `+0x20
 body stream `+0x38` (handle, entry, flags byte bit 7 loaded, Location and UUID), the type byte `+0x58`, and for the MULE
 family `+0x60`, `+0x68`, `+0x70`, `+0x78`, `+0x80`, for the catcher the parameter `+0x60`; the reinforcement ids
 (`image+0x7bf0fe0`); the catcher manager's records and territories; the gazer manager's timefall and BT area counts, the
-MULE manager's camps, the hunter manager's crowd word; and, unless `noloc`, one pass over the streaming manager's
-Location map (`SM+0xa0`) and the objects of each loaded `ObjectCollection` (at most 65536 per collection and 4 million
-in all; past that the summary says `TRUNCATED`), recording the first collection that lists each unit resource and
-territory: its entry's Location and UUID.
+MULE manager's camps, the hunter manager's crowd word; and, unless `noloc`, the file each unit resource and
+territory came with, the first found of: (1) object of a registered scene's instance collection (`scene+0x80`) or
+non-streaming collection (`+0x140`), nested collections walked, the Location being the scene's objects file
+(`scene+0x158`, a streaming reference); (2) object of a loaded file collection of the streaming manager's Location map
+(`SM+0xa0`); (3) a file collection's object whose UUID (`+0x8`) is the resource's OriginalUUID (`+0x40`): its template.
+At most 65536 objects per collection and 4 million in all (then `TRUNCATED`). The summary gives the wall time.
+
+**Live (2026-11-24, open ground, a MULE camp, the BT area by 668,252; the first version):** 18-19 units, every class,
+pool, `R+0x24`, MuleType and body Location read without a fault (quad catcher pool 4, body
+`ds/entities/npc/catchers/pe_ctq_quad`; gazer pool 256, `R+0x24` 15; jellyfish 400; ghost catcher pool 1; MULE units
+32, 64, 90, 48; the quad territory at 717.3,252.4,155.7 radius 230). The search of the file collections alone found
+nothing (7911 entries, 278 collections, 1279 objects, 0 holders): the live units' resources and territories are the
+scenes' copies (as the arena scenes showed: a scene instantiates its objects file), never the files' own objects.
+Routes 1 and 3 were added for that; not run live yet.
 
 **Not established:** which offsets of the Higgs, Cliff and other non-MULE resources beyond the base class mean
 something (the census prints only the base fields for them); whether a unit resource is ever listed by a collection
