@@ -154,7 +154,7 @@ void checks(){
      CHECK(c&&c->kind==Kind::Soldier&&c->pool==12&&c->files.size()==2&&c->files[0].location=="levels/a/b"&&c->files[1].uuid[0]==0x11);}
     {auto c=parse("humanscene 0x1234 run","run");CHECK(c&&c->verb==Verb::Scene&&c->address==0x1234&&!c->kind);}
     CHECK(parse("humanloaded run","run")->verb==Verb::Loaded);CHECK(parse("humanunload soldier run","run")->kind==Kind::Soldier);
-    for(auto t:{"humanload higgs","humanload quad run","humanload higgs pool 0 run","humanload higgs pool 65 run","humanload higgs levels/a run","humanload higgs Levels/A 0102030405060708090a0b0c0d0e0f10 run",
+    for(auto t:{"humanload higgs","humanload quad run","humanload higgs pool 0 run","humanload higgs pool 8193 run","humanload higgs levels/a run","humanload higgs Levels/A 0102030405060708090a0b0c0d0e0f10 run",
                 "humanload higgs levels/a 00000000000000000000000000000000 run","humanload higgs noslash 0102030405060708090a0b0c0d0e0f10 run","humanscene run","humanscene 0x0 run","humanloaded higgs soldier run","humanunload 1 run",
                 "humanload higgs a/1 0102030405060708090a0b0c0d0e0f10 a/2 0102030405060708090a0b0c0d0e0f10 a/3 0102030405060708090a0b0c0d0e0f10 a/4 0102030405060708090a0b0c0d0e0f10 a/5 0102030405060708090a0b0c0d0e0f10 a/6 0102030405060708090a0b0c0d0e0f10 a/7 0102030405060708090a0b0c0d0e0f10 run"})
         CHECK(!parse(t,"run"));
@@ -190,6 +190,11 @@ void checks(){
     // pool N: written before the unit is made, read back, written back at the unload.
     {Fake f;CHECK(f.ask(3));f.arrive();f.poll();CHECK(f.get<uint32_t>(R+ResourcePool)==3&&f.get<uint32_t>(R+ResourceEntities)==3&&f.get<uint32_t>(U+sp::UnitPool)==3);
      f.bodyIn();CHECK(f.poll()==Progress::Complete);CHECK(f.giveBack());CHECK(f.get<uint32_t>(R+ResourcePool)==1&&f.get<uint32_t>(R+ResourceEntities)==1);}
+    // The class's id range: the open world's MULE-class units ending at 0x1ff0 leave 16 ids; pool 20 is refused, nothing written.
+    for(uint32_t pool:{20u,16u}){Fake f(Kind::Soldier);const uint64_t U2=X+0x19000,R3=X+0x19400;f.zero(U2,0x300);f.put<uint64_t>(U2,B+sp::MuleUnitVtable);f.object(R3,0x3f10200,0x33);
+     f.put<uint64_t>(U2+sp::UnitResource,R3);f.put<uint32_t>(U2+sp::UnitFirst,0x1fe8);f.put<uint32_t>(U2+sp::UnitPool,8);f.put<int32_t>(M+sp::Units,1);f.put<uint64_t>(UA,U2);
+     CHECK(f.ask(pool));f.arrive();const auto p=f.poll();
+     CHECK(pool==20?p==Progress::Refused&&f.said("at most 16 more")&&f.get<uint32_t>(R+ResourcePool)==8:f.get<uint32_t>(R+ResourcePool)==16);}
     // A pool the file has at N or more already (128 in the WW2 and Vietnam files, live nk1): kept, nothing written.
     {Fake f;f.put<uint32_t>(R+ResourcePool,128);CHECK(f.ask(8));f.arrive();f.poll();CHECK(f.state.listed&&f.get<uint32_t>(R+ResourcePool)==128&&f.said("128 (enough)")&&f.get<uint32_t>(U+sp::UnitPool)==128);
      f.bodyIn();CHECK(f.poll()==Progress::Complete&&f.giveBack()&&f.get<uint32_t>(R+ResourcePool)==128);}
@@ -267,7 +272,7 @@ void checks(){
      CHECK(f.poll()==Progress::Refused&&f.said("objects file: \"levels/worlds/test/human_weapons\" 77")&&f.said("1 scene(s) among the files' objects"));}
     CHECK(kindNamed("plane")==Kind::Plane&&std::string(name(Kind::Plane))=="tank"&&kindNamed("launcher_vn")==Kind::LauncherVN&&knownFiles(Kind::PlaneWW2).size()==2);
     // Scenes' objects files (live sc1) come after the area file: their locator templates are what the kind places.
-    CHECK(knownFiles(Kind::LauncherWW2).size()==3&&knownFiles(Kind::LauncherWW2)[2].uuid[0]==0x6d);
+    CHECK(knownFiles(Kind::LauncherWW2).size()==1&&knownFiles(Kind::Higgs).size()==2&&knownFiles(Kind::Higgs)[1].location=="levels/worlds/_l600_beach01/leveldata/area"&&knownFiles(Kind::Higgs)[1].uuid[0]==0x62);
     CHECK(knownFiles(Kind::LauncherB).size()==3&&knownFiles(Kind::LauncherB)[1].location.find("scn_00320_launcher_acting_00_objects")!=std::string::npos&&knownFiles(Kind::LauncherB)[1].uuid[0]==0xfa);
     CHECK(knownFiles(Kind::PlaneVN).size()==3&&knownFiles(Kind::PlaneWW1).size()==4);
     // Two launcher units in the file (live sk6): each kind takes its own by UUID; without one the choice is refused.
@@ -277,6 +282,11 @@ void checks(){
      auto s=f.sampler();CHECK(load(s,k,0,f.files(),f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;}));f.arrive();f.poll();
      CHECK(f.state.listed&&f.state.resource==(k==Kind::Launcher?R:R2));}
     {Fake f(Kind::Launcher);f.object(R2,0x3f10000,0x16);f.put<uint64_t>(LOCT+0x68,R2);f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&f.said("2 launcher unit resources"));}
+    // launcher_ww2 names two UUIDs: the first the files hold wins (85eae7a1, the battle's live one), then ee4d2c83.
+    for(bool both:{true,false}){Fake f(Kind::LauncherWW2);f.object(R2,0x3f10000,0x16);f.put<uint64_t>(R2+sp::BodyStream,BH);f.put<uint32_t>(R2+ResourcePool,2);
+     const Uuid e{{0xee,0x4d,0x2c,0x83,0x54,0x55,0x40,0x72,0x89,0xf0,0xc3,0xfb,0xf2,0x62,0x76,0xc9}},b{{0x85,0xea,0xe7,0xa1,0x2f,0xf0,0x47,0x5e,0xa5,0xc7,0xbb,0x98,0x70,0x79,0x01,0x77}},o{{0xa8,0xa1,0x19,0x07}};
+     f.write(R+sp::ResourceUuid,both?b.data():o.data(),16);f.write(R2+sp::ResourceUuid,e.data(),16);f.put<uint64_t>(LOCT+0x68,R2);
+     CHECK(f.ask());f.arrive();f.poll();CHECK(f.state.listed&&f.state.resource==(both?R:R2));}
     {Fake f(Kind::Plane);f.put<uint64_t>(LOCT,B+JunkVt);f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&f.said("EntityResource"));}   // an airplane needs its locator
     // Shell launchers and airplanes have no body data of their own (the empty entry): complete without one.
     {Fake f(Kind::Plane);f.ask();f.arrive();CHECK(f.poll()==Progress::Complete&&f.state.locator==LOCT&&f.at(1)==1&&f.get<uint64_t>(A0+ActorLocator)==LOCT);}

@@ -12262,6 +12262,30 @@ takes it by UUID. No WW2 scene is named for launchers; the set bullets and kill 
 (refused with their objects listed when they hold none). `humanscene launcher` inside replay 293, while shells fall,
 names the live launchers' locators, their ShellResources and the files holding them.
 
+Live (rd1, rd2): `launcher_ww2` made two and released them (with `ee4d2c83…`). In replay 290 the deep read found Higgs's
+`0x3c` and `0x4e` as objects 15 and 10 of a collection three levels down in `levels/worlds/_l600_beach01/leveldata/area`
+`62cebd30…` (the beach level's area file); `0x4e`'s entity resource `c2ea527a…` was held by no file named. In replay 293
+the battle's twelve live launchers use `85eae7a1…`, their locators (class `0x4c728b0`) templates of the WW2 area file
+six nested collections down, their ShellResource `07de11f4…` (neither the mortar nor the gas shell of WW1).
+
+The mod: Higgs streams the beach area file beside his scene; his weapon parameters are then among the files' objects and
+registered as the soldiers' are (complete ones only; a stand-in only for an id still missing). The beach area file is a
+whole level's area file like WW1's: data in memory, nothing instantiated; its size was not read (`humanloaded` logs the
+object count). `KindInfo::resource` may name several UUIDs, the first the files hold taken: `launcher_ww2` prefers
+`85eae7a1…`, then `ee4d2c83…`, and streams only the area file (its own locator templates).
+
+### Pools up to the class's id range (2026-11-25)
+
+The mod's own bounds (pool N 64, 64 actors a line, warriorat's 64 owned, Higgs's pool 64) are lifted to the game's:
+ids are `(kind << 13) | (first + slot)` and the listing `0x22facd0` makes a unit only when `first + MaxInstanceCount`
+stays at or below `0x2000`, `first` being the highest `first + pool` of the class's units (every MULE-class unit, the
+open world's MULEs and Demens included, shares the soldiers' range). `humanloaded` reads that end before writing the
+pool and refuses, naming how many fit, when `max(R+0x20, N)` would pass it. A unit too small while its kind is alive
+cannot be grown in place (the pool is read once when the unit is made) nor doubled: the listing skips a resource some
+unit already names by address, and a copy of the resource would be a second unit with the same UUID, which the
+request lookup `0x22fac00` matches ambiguously. So the registry's rule stands: the load is given back and made again
+with the larger pool once none of the kind is alive.
+
 ### Two shell launcher units in the WW1 area file (live sk6, 2026-11-24)
 
 `humanloaded launcher` found two shell launcher unit resources in the WW1 area file: `165100a4…` (the unit the replay's
@@ -12910,7 +12934,20 @@ has run in a game.
   place at `+0x58` copied to `+0x128`, the porter's to `+0x140`) asks with radius 45 unless a titan's fight runs.
   `0x29b99c0(H)` gives the crowd back (the reference at `+0x158` released, message `0x7b6ce2af`); `0x29b9660` (the crowd
   entity's removal) clears the weak reference `H+0x140` when it names that entity. The registry's `hands` (btareas.h
-  `handsAt`, `handsRelease`) asks for one crowd at the point and gives it back. Not run live.
+  `handsAt`, `handsRelease`) asks for one crowd at the point and gives it back.
+- Live hd2 (2026-11-25): asked in clear weather at the porter, the request kept a crowd at `+0x158` but `+0x140` stayed
+  0 and nothing showed (no rain, no tar). The queued task `0x29b7460` sends the object at `+0x158` a message (through
+  `0x235c990`) with a ground transform facing the porter (`0x283ec70`); what makes the crowd show and sets `+0x140` is
+  not read. The registry's `hands` now brings the game's rain over the point first (the `btarea` route, radius 60 at
+  least, no gazers) and asks for the crowd inside it; both are given back together. Not run live.
+- Live hg6/hg7 (2026-11-25): in the real BT area at 668,252 (active, 74 live gazers, `G+0x238` 1) the crowd was kept and
+  `+0x140` stayed 0 for 25 s; the game's own trigger is missing. The mod now logs, twice a second while a hands group
+  lives, what changes in the hunter manager (0x200 bytes) and in the object it keeps (`HANDS hunter manager ...`,
+  `HANDS crowd object ...`), for the next run's evidence. The ghost's fight in the same area ended within 30 s; the
+  mod logs what changes in its fight record (0x110 bytes) and its territory copy until and after the end
+  (`BOSSAPI ghost fight record ...`, `BOSSAPI ghost territory ...`). The record's writers found so far: `0x2a003d0`
+  sets every record inactive (`+0xf0`) at once (a reset), `0x29f42a0` copies records; what ends one ghost fight is
+  not read.
   `*(image+0x7becbc0)` is the catcher jellyfish manager.
 - **BT units** in `M = *(image+0x7bbb8c0)`: gazer unit vtable `0x3da58a8`, jellyfish unit `0x3da81d8` (both also read
   live by `unitcensus`, 2026-11-24: gazer pool 256 with `R+0x24` 15, jellyfish pool 400). A gazer actor's live life
