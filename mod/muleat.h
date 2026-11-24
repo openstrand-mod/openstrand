@@ -38,6 +38,10 @@ int64_t freeWeaponSlots(const discovery::Sampler&);
 // paced without a round reads the slots itself (tests, single callers).
 void slotRound(const discovery::Sampler&);
 void slotRoundEnd();
+// The overflow pool (weaponslots.h) is installed: bodies are no longer bounded by the 288 (still BodyStep per pool per
+// call); requests are not refused for a full array.
+void setOverflow(bool);
+bool overflow();
 // Paces one MULE-family pool (MULEs, Demens, friendly MULEs, soldiers: DSMuleGameActor bodies, gated by R+0x24 at
 // 0x2ab4f61): R+0x24 becomes the actors with a body plus at most BodyStep, within the budget. Returns the cap written.
 uint32_t paceUnit(const discovery::Sampler&,uint64_t resource,const std::vector<uint64_t>& actors,

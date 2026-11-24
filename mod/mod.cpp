@@ -140,6 +140,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "unitcensus.h"
 #include "godmode.h"
 #include "muleat.h"
+#include "weaponslots.h"
 #include "btareas.h"
 #include "arenakinds.h"
 #include "arenaload.h"
@@ -393,7 +394,26 @@ struct Runtime final:ds::Transport {
         g.loaded=cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)));
         g.play=g.loaded&&inWorldNow()&&!inEvent&&!cache.local.vehicle;
         g.porter=anchorNow().entity;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&g.manager,8);return g;}
+    // The weapon slot overflow (weaponslots.h), installed once when armed bodies are first asked for (registry groups,
+    // muleat); its chunks with no slot in use are given back at a world change.
+    bool weaponSlotsTried=false;uint64_t weaponSlotsWorld=0,weaponSlotsTrimAt=0;
+    void ensureWeaponSlots(){
+        if(weaponSlotsTried||!sampler)return;weaponSlotsTried=true;
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+        try{mod::weaponslots::install(*sampler);mod::muleat::setOverflow(true);
+            note("WEAPONSLOTS overflow installed: past the game's 288 weapon slots, chunks of 64 are made as bodies need them\n");}
+        catch(const std::exception& e){note((std::string("WEAPONSLOTS overflow not installed: ")+e.what()+"; bodies stay paced by the 288\n").c_str());}
+#endif
+    }
+    void trimWeaponSlots(uint64_t now){
+        if(!sampler||!mod::weaponslots::installed())return;
+        uint64_t manager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
+        const uint64_t world=anchorNow().entity^(manager<<1);
+        if(world!=weaponSlotsWorld||now>=weaponSlotsTrimAt){weaponSlotsWorld=world;weaponSlotsTrimAt=now+60000;
+            if(const auto n=mod::weaponslots::trim(*sampler))note(("WEAPONSLOTS "+std::to_string(n)+" overflow chunk(s) with no slot in use given back\n").c_str());}
+    }
     void runMuleAt(const mod::muleat::Command& c,bool gameContext){
+        if(c.verb==mod::muleat::Verb::At)ensureWeaponSlots();
         if(!sampler)return;
         const auto g=muleAtGate(gameContext);auto log=[this](const std::string& t){note(t.c_str());};
         if(!g.lab){log("MULEAT refused: lab command requires puppet_probe\n");return;}
@@ -972,6 +992,7 @@ struct Runtime final:ds::Transport {
         if(spawnRegReady)return;
         spawnRegReady=true;namespace sr=mod::spawnreg;using R=sr::Result;
         spawnReg.slots=[this]()->int64_t{return sampler?mod::muleat::freeWeaponSlots(*sampler):-1;};
+        spawnReg.slotsText=[this]()->std::string{return sampler?mod::weaponslots::text(mod::weaponslots::stats(*sampler)):std::string("weapon slots unreadable");};
         using sr::releaseOnly;using sr::stillOwned;using sr::idsOf;using sr::newIds;
 #ifdef MOD_FAKE_NETWORK
         // The fake world: every family places at once and keeps what it made until released.
@@ -1160,6 +1181,8 @@ struct Runtime final:ds::Transport {
         sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&look.manager,8);
         auto log=[this](const std::string& row){note(row.c_str());};
         // One weapon slot round for every paced pool this tick: the registry's MULE groups and its soldiers.
+        if(spawnReg.busy()||!spawnMules.empty())ensureWeaponSlots();
+        trimWeaponSlots(now);
         mod::muleat::slotRound(*sampler);
         struct RoundEnd{~RoundEnd(){mod::muleat::slotRoundEnd();}} roundEnd;
         paceSoldiers(log);
@@ -9680,6 +9703,9 @@ struct Runtime final:ds::Transport {
     }
     ~Runtime() {
         running=false;if(ticker.joinable())ticker.join();if(worker.joinable())worker.join();
+        // The weapon slot overflow's detours point into this module: the game's bytes go back before it unloads, then a
+        // moment for a job thread still inside allocate(). Overflow slots in use stay (their memory is not the module's).
+        if(mod::weaponslots::installed()){mod::weaponslots::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));}
         // All async readers must finish while their sampler, logs and Winsock
         // still exist (member destruction used to happen after Close/WSACleanup).
         stackJob.wait();likesJob.wait();rescueJob.wait();pullJob.wait();gestureJob.wait();rosterJob.wait();

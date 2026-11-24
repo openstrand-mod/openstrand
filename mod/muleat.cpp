@@ -16,7 +16,10 @@ constexpr uint32_t IndexLimit=0x2000; // the actor id masks its pool index with 
 void require(bool b,const std::string& why){if(!b)throw std::runtime_error(why);}
 template<class T>T read(const discovery::Sampler& s,uint64_t a){T v{};require(a&&s.readStrict(a,&v,sizeof v),"unreadable field");return v;}
 struct Round {bool active=false;int64_t free=-1,budget=0;} slotState;
+bool overflowOn=false;
+constexpr int64_t Unbounded=int64_t(1)<<40;
 int64_t takeBudget(const discovery::Sampler& s,int64_t& freeOut){
+    if(overflowOn){freeOut=freeWeaponSlots(s);return Unbounded;}
     if(slotState.active){freeOut=slotState.free;return slotState.budget;}
     freeOut=freeWeaponSlots(s);return freeOut<0?0:std::max<int64_t>(0,(freeOut-int64_t(SlotReserve))/int64_t(SlotsPerBody));
 }
@@ -300,7 +303,9 @@ const std::vector<Pin>& pins(){static const std::vector<Pin> p={
     {arenaload::StreamReleaseFn,{0x40,0x56,0x41,0x54,0x48,0x81,0xec,0x88,0x00,0x00,0x00,0x80,0xb9,0x99,0x00,0x00}},
     {arenaload::StreamUnlinkFn,{0x40,0x56,0x57,0x48,0x83,0xec,0x28,0x80,0xb9,0x99,0x00,0x00,0x00,0x00,0x48,0x8b}}};return p;}
 void slotRound(const discovery::Sampler& s){slotState.active=true;slotState.free=freeWeaponSlots(s);
-    slotState.budget=slotState.free<0?0:std::max<int64_t>(0,(slotState.free-int64_t(SlotReserve))/int64_t(SlotsPerBody));}
+    slotState.budget=overflowOn?Unbounded:slotState.free<0?0:std::max<int64_t>(0,(slotState.free-int64_t(SlotReserve))/int64_t(SlotsPerBody));}
+void setOverflow(bool on){overflowOn=on;}
+bool overflow(){return overflowOn;}
 void slotRoundEnd(){slotState=Round{};}
 uint32_t bodiesThatFit(const discovery::Sampler& s){int64_t free=0;const auto b=takeBudget(s,free);return uint32_t(std::max<int64_t>(0,b));}
 uint32_t paceUnit(const discovery::Sampler& s,uint64_t resource,const std::vector<uint64_t>& actors,
@@ -350,7 +355,7 @@ bool spawn(const discovery::Sampler& s,const Request& r,const Gate& g,const Api&
     world(state,g,log);
     try{gate(g,true);input(r);pin(s);require(!state.pending,"another request is awaiting its stream");
 #ifndef MUTANT_MULEAT_SLOTS
-        {const auto free=freeWeaponSlots(s);
+        if(!overflowOn){const auto free=freeWeaponSlots(s);
          require(free>=int64_t(SlotReserve+SlotsPerBody),free<0?"the weapon system's slot pool is unreadable (each MULE body takes 2 of its 288 slots)":
              "the weapon system's slot pool has "+std::to_string(free)+" of 288 free; each MULE body takes 2 and "+std::to_string(SlotReserve)+" stay for the game");}
 #endif
