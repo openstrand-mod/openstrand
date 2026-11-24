@@ -11,7 +11,7 @@ using namespace mod::godmode;
 #define CHECK(x) do{if(!(x))throw std::runtime_error(std::string(#x)+" line "+std::to_string(__LINE__));}while(0)
 struct World {
     static constexpr uint64_t B=0x140000000,E=0x200000,Params=0x300000,Life=0x310000,G=0x320000;
-    static constexpr uint64_t C=0x330000,P=0x340000,T=0x350000,E2=0x360000,Params2=0x370000,Life2=0x380000;
+    static constexpr uint64_t C=0x330000,P=0x340000,T=0x350000,E2=0x360000,Params2=0x370000,Life2=0x380000,Ctx=0x390000;
     std::map<uint64_t,unsigned char> bytes;std::function<void(uint64_t)> hook;
     unsigned bloodCalls=0,bloodAtZero=0;
     template<class T> void put(uint64_t at,T v){auto p=reinterpret_cast<const unsigned char*>(&v);for(size_t i=0;i<sizeof v;++i)bytes[at+i]=p[i];}
@@ -32,6 +32,7 @@ struct World {
         zero(P,0x8a8);put(P,B+mod::rescue::StateVtable);put(P+0x30,E);put(P+0x418,C);put(P+0x8a0,T);
         zero(T,0x400);put(T,B+mod::rescue::PullVtable);put(T+0x28,C);put(T+0x30,E);put(T+0x38,Params);put(T+0x130,B+mod::rescue::DragRoutine);
         put(T+0x108,uint8_t(4));put(T+0x10a,uint8_t(4));put(T+0x140,uint8_t(3));put(T+0x2c8,1.f);
+        put(T+DragContext,Ctx);zero(Ctx,0x4c0);put(Ctx+ContextOffset+ContextHandle,NoHandle);   // no catcher holds him
         const std::pair<uint64_t,std::vector<unsigned char>> code[]={
             {0x27400f0,{0x40,0x53,0x48,0x83,0xec,0x30,0x48,0x8b,0x81,0x98,0x00,0x00,0x00,0x48,0x8b,0xd9,0x8b,0x88,0xc8,0x05,
                         0x00,0x00,0x0f,0xba,0xe1,0x19,0x72,0x0c,0xf7,0x80,0xcc,0x05,0x00,0x00,0x00,0x00,0x00,0x08,0x74,0x08,
@@ -39,10 +40,15 @@ struct World {
             {0x271c20c,{0xf7,0x80,0xc8,0x05,0x00,0x00,0x00,0x00,0x00,0x01}},
             {0x27ed4f0,{0x48,0x8b,0x41,0x50,0x48,0x8b,0x88,0x28,0x04,0x00,0x00,0x48,0x85,0xc9,0x74,0x20}},
             {0x27ed519,{0x41,0x21,0x80,0xb0,0x05,0x00,0x00}},
+            {0x2993f4c,{0xf6,0x41,0x08,0x04,0x74,0x06,0x48,0x8b,0x01,0xff,0x50,0x50}},
+            {0x26eb6aa,{0x48,0x8b,0x87,0x70,0x53,0x00,0x00,0x48,0x85,0xc0,0x74,0x1c,0x48,0x8b,0x88,0x80,0x00,0x00,0x00,0x48,0x85,0xc9,0x74,0x10}},
+            {0x27a6320,{0x48,0x8b,0x81,0xd8,0x00,0x00,0x00,0x48,0x05,0xa0,0x04,0x00,0x00,0xc3}},
+            {0x28c6795,{0x44,0x8b,0x48,0x0c,0x41,0x81,0xf9,0xff,0xff,0x1f,0x00}},
             {0x34f6efe,{0x48,0x8b,0x05,0x4b,0xfb,0x6e,0x04,0x83,0x78,0x24,0x01}}};
         for(auto& c:code)for(size_t i=0;i<c.second.size();++i)put(B+c.first+i,c.second[i]);
     }
     void drag(){put(T+8,uint8_t(1));put(T+0x3c8,0.f);}
+    void caughtBy(uint32_t handle){put(T+8,uint8_t(1));put(Ctx+ContextOffset+ContextHandle,handle);}
     uint32_t flags(uint64_t params=Params){return get<uint32_t>(params+FlagWord);}
     int32_t godValue(){return get<int32_t>(G+GodField);}
     Api api(){Api a;
@@ -50,6 +56,7 @@ struct World {
         a.setGod=[this](uint64_t at,int32_t v){put(at,v);return true;};
         a.blood=[this](uint64_t life,float v){++bloodCalls;if(!(get<float>(life+BloodValue)>0))++bloodAtZero;put(life+BloodValue,v);return true;};
         a.release=[this](uint64_t e){auto s=sampler();return release(s,e,[this](uint64_t at,float v){put(at,v);return true;});};
+        a.letGo=[this](uint64_t e){auto s=sampler();return letGo(s,e,[this](uint64_t at,uint8_t v){put(at,v);return true;});};
         return a;}
 };
 Gate open(){return {true,true,true};}
@@ -68,6 +75,7 @@ void reading(){
      CHECK(p&&p->params==World::Params&&p->life==World::Life&&p->flags==0&&p->blood==900.f&&p->full==1000.f);
      auto g=god(s);CHECK(g&&g->at==World::G+GodField&&g->value==0);}
     {World w;w.put(World::B+0x271c20c+9,uint8_t(2));auto s=w.sampler();CHECK(!pins(s));}             // another build
+    {World w;w.put(World::B+0x2993f4c+3,uint8_t(8));auto s=w.sampler();CHECK(!pins(s));}
     {World w;w.put(World::E,World::B+0x3d7de48);auto s=w.sampler();CHECK(!porter(s,World::E));}      // the resident double, not the porter
     {World w;w.put(World::Params,World::B+0x3d81a88);auto s=w.sampler();CHECK(!porter(s,World::E));} // the inventory component
     {World w;w.put(World::Params+ComponentOwner,World::E2);auto s=w.sampler();CHECK(!porter(s,World::E));}
@@ -130,6 +138,28 @@ void release_(){
      auto s=w.sampler();CHECK(!release(s,World::E,[&](uint64_t at,float v){w.put(at,v);return true;}));
      w.hook=nullptr;CHECK(w.get<float>(World::T+0x3c8)==5.f);}
 }
+void catches(){
+    // A catcher's handle in the caught state's drag context: the state's own exit is asked (bit 2), once.
+    {World w;w.caughtBy(0xe001);auto s=w.sampler();auto c=caught(s,World::E);CHECK(c&&c->state==World::T&&c->handle==0xe001);
+     CHECK(letGo(s,World::E,[&](uint64_t at,uint8_t v){w.put(at,v);return true;})&&w.get<uint8_t>(World::T+8)==5);
+     CHECK(!caught(s,World::E)&&!letGo(s,World::E,[&](uint64_t at,uint8_t v){w.put(at,v);return true;}));}
+    // No catcher there (cord cutting, the recovery after a catch): the state is left alone.
+    for(uint32_t h:{NoHandle,0u}){World w;w.caughtBy(h);auto s=w.sampler();bool wrote=false;
+     CHECK(!letGo(s,World::E,[&](uint64_t,uint8_t){wrote=true;return true;})&&!wrote&&w.get<uint8_t>(World::T+8)==1);}
+    // A broken back link (the slot of another porter): nothing written.
+    {World w;w.caughtBy(0xe001);w.put(World::T+0x30,World::E2);auto s=w.sampler();bool wrote=false;
+     CHECK(!letGo(s,World::E,[&](uint64_t,uint8_t){wrote=true;return true;})&&!wrote);}
+    // The handle changes between the two reads: nothing written.
+    {World w;w.caughtBy(0xe001);unsigned n=0;const uint64_t at=World::Ctx+ContextOffset+ContextHandle;
+     w.hook=[&](uint64_t a){if(a==at&&++n==2)w.put(at,uint32_t(0xe002));};auto s=w.sampler();
+     CHECK(!letGo(s,World::E,[&](uint64_t a,uint8_t v){w.put(a,v);return true;}));w.hook=nullptr;CHECK(w.get<uint8_t>(World::T+8)==1);}
+    // In the holder: counted, the fight's catcher untouched (nothing but the porter's state byte is written).
+    {World w;auto s=w.sampler();Holder h;auto a=w.api();w.put(World::Life+BloodValue,1000.f);
+     CHECK(h.on(s,World::E,open(),a).empty());w.caughtBy(0xe001);h.tick(s,World::E,open(),a,nullptr);
+     CHECK(h.letGos==1&&w.get<uint8_t>(World::T+8)==5&&h.releases==0);
+     h.tick(s,World::E,open(),a,nullptr);CHECK(h.letGos==1);
+     CHECK(h.json(s).find("\"catches_ended\":1")!=std::string::npos);}
+}
 void world(){
     // Off at a world change: another porter, a load, or his parameter component replaced; the old memory is not written.
     for(int k=0;k<3;++k){World w;auto s=w.sampler();Holder h;auto a=w.api();std::vector<std::string> logged;
@@ -153,7 +183,7 @@ void world(){
      h.automatic(false);h.off(s,a,"command");h.tick(s,World::E2,open(),a,log);CHECK(!h.isOn()&&w.flags(World::Params2)==0);}
 }
 int main(){
-    try{commands();reading();onOff();holding();release_();world();}
+    try{commands();reading();onOff();holding();release_();catches();world();}
     catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<"\n";return 1;}
     std::cout<<"godmode tests passed\n";return 0;
 }
