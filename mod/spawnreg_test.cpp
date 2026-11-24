@@ -126,7 +126,7 @@ void lines(){
     {auto c=parse("spawn soldier 4 -5.5 6 7 yaw 90 tag 12 run","run");CHECK(c&&c->placement.yaw==90&&c->tag==12u&&c->placement.owner=="tag:12");}
     {auto c=parse("spawn ghost 1 0 0 0 run","run");CHECK(c&&c->placement.kind=="ghost");}   // a refused kind parses: place() says why
     CHECK(parse("spawned run","run")->verb==Verb::Census&&parse("despawn all run","run")->all&&*parse("despawn 17 run","run")->key==17&&*parse("despawn tag 9 run","run")->tag==9);
-    for(auto t:{"spawn titan 0 1 2 3 run","spawn titan 65 1 2 3 run","spawn dragon 1 1 2 3 run","spawn titan 1 1 2 run","spawn titan 1 1 2 x run",
+    for(auto t:{"spawn titan 0 1 2 3 run","spawn titan 8193 1 2 3 run","spawn dragon 1 1 2 3 run","spawn titan 1 1 2 run","spawn titan 1 1 2 x run",
                 "spawn titan 1 1 2 3 sideways run","spawn titan 1 1 2 3 spread run","spawn titan 1 1 2 3 spread 900 run","spawn titan 1 nan 2 3 run",
                 "spawn titan 1 1 2 3","despawn 0 run","despawn tag 0 run","despawn x run","spawned 1 run","spawn titan 1 1 2 3 tag 99999999 run"})CHECK(!parse(t,"run"));
     {auto v=points({0,0,5},4,10);CHECK(v.size()==4&&std::abs(v[0][0]-10)<1e-9&&std::abs(v[1][1]-10)<1e-9&&v[2][2]==5);}
