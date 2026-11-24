@@ -11967,11 +11967,29 @@ in a retail game is **unknown** (the script table is the only writer found).
   Over at `0x33ea500` (`0x33ea509`) from fields its mission handlers set; which missions use them (a boss fight's failure
   condition, the whale's tar after a time?) is **unknown**, and godmode does not stop them.
 
+**Live 2026-11-24 (one run, a whale spawned 70 m from the porter on open ground, `godmode on`):** the game cleared
+`NO_DAMAGE_HIT` once (set again), the whale caught the porter 17 times and each catch was ended through slot 16's exit
+(it grabbed again at once), then the UI showed Annihilation, then Game Over. Two findings: godmode had switched itself
+off at the Annihilation (it took a not-settled UI state for a world change; now only a load flag or another porter
+or parameter component ends it, and an unreadable porter only skips a tick), and the Annihilation was asked anyway.
+Which request it was is **unknown**; the inference is the catcher's eat event in a frame where the catcher still held
+the porter (a catch is ended one tick after it starts, and the scheduler runs the exit at its next pass).
+
+**The eat branch (lab patch while godmode is on).** In the catcher base's text-event handler, `0x2a2cb91 cmp byte
+[rcx+0x262],0` is followed by `0x2a2cb98 je 0x2a2d501` (`0f 84 63 09 00 00`), the handler's common exit when the
+catcher holds nobody; the fall-through writes the annihilation fields and asks bit 17. godmode replaces the branch with
+`jmp 0x2a2d501` (`e9 64 09 00 00 90`) in one aligned 8-byte exchange (`0x2a2cb98` is 8-aligned; the bytes after it are
+kept), only over the exact original bytes, and puts the original back at off and at a world change; it patches again
+if the original reappears while on. Every catcher's eat event then behaves as if it held nobody: the fight runs on.
+When the Annihilation bit rises anyway, godmode logs the game state words and the catcher manager's `+0x2c0`
+(`0x3a83126f` is written only by the eat path, just before its request) to name the path: with the branch patched, a
+value other than that points to the game-flow requests (`0x33ea460`).
+
 **What `godmode on` writes (In development, not yet run live).** The three bits `Params+0x5c8 |= 0x3800000` every tick
 they are missing; god mode `*(image+0x7be6a50)+0x24` raised from 0 to 1 (On; 2 is not used, since it changes
 `IsInvulnerable` for every caller, AI included); blood set to its maximum with the setter when lower and above zero;
-a drag let go at its threshold; a catch ended through slot 16's exit request (`T+8 |= 4`). Pinned before any write: the setter's first 52 bytes, the `NO_DAMAGE_HIT` test at
-`0x271c20c`, the flag helper `0x27ed4f0` and its `+0x5b0` store at `0x27ed519`, and the god-mode compare at `0x34f6efe`, the scheduler's exit test `0x2993f4c`, the catcher's query `0x26eb6aa`, the
+a drag let go at its threshold; a catch ended through slot 16's exit request (`T+8 |= 4`); the eat branch patched. Pinned before any write: the setter's first 52 bytes, the `NO_DAMAGE_HIT` test at
+`0x271c20c`, the flag helper `0x27ed4f0` and its `+0x5b0` store at `0x27ed519`, and the god-mode compare at `0x34f6efe`, the eat test `0x2a2cb91`, the scheduler's exit test `0x2993f4c`, the catcher's query `0x26eb6aa`, the
 context getter `0x27a6320` and the handle test `0x28c6795`.
 At off: only the bits it added are cleared, and god mode is put back when it is still 1. At a world change nothing of
 the old porter is written.
@@ -11979,8 +11997,8 @@ the old porter is written.
 **Live check to run:** `godmode on`, then let a lab titan reach the porter and a whale attack and flood the area.
 Expect `godmode.flags` 58720256 (`0x3800000`) and `godmode.blood` equal to `full` in the status JSON throughout, rising
 `reasserts` when the game clears a flag, no Game Over from blood, and `catches_ended` rising each time a titan or the
-whale grabs him, with no Annihilation. A Game Over with Annihilation and `catches_ended` unchanged would point to the
-game-flow requests above (not a catch).
+whale grabs him, `eat_patched` true, `annihilations` 0 and godmode still on after the fight. An Annihilation line
+names its path (`GODMODE Annihilation asked, eat branch patched: ... catcher manager +0x2c0 ...`).
 
 ## Unit census
 
