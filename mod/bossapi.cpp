@@ -60,7 +60,7 @@ bool Director::release(uint32_t key,std::string& why){
     if(it==bosses_.end()){why="no boss with key "+hex(key);return false;}
     auto& b=it->second;
     if(b.state==State::Queued){b.state=State::Gone;b.why="released before it was asked";return true;}
-    if(b.state==State::Spawning||b.state==State::Fighting){b.state=State::Releasing;b.since=0;return true;}
+    if(b.state==State::Spawning||b.state==State::Fighting){b.state=State::Releasing;b.since=0;b.releasing=0;return true;}
     if(b.state==State::Releasing)return true;
     why="boss "+hex(key)+" is "+name(b.state)+" already";return false;
 }
@@ -141,13 +141,25 @@ void Director::step(const Look& look,const Exec& x,uint64_t now){
     for(auto& [key,b]:bosses_){
         if(b.state!=State::Releasing)continue;
         if(now<b.since)continue;
+        if(!b.releasing)b.releasing=now;
+#ifndef MUTANT_BOSSAPI_RELEASE_FOREVER
+        if(now-b.releasing>ReleaseMs){b.state=State::Gone;b.why="release timed out: "+b.why;x.log("BOSSAPI "+hex(key)+" "+b.why+"\n");continue;}
+#endif
         std::string why;const auto r=x.end(key,why);
-        if(r==Result::Ok){b.state=State::Gone;b.why="released";x.log("BOSSAPI "+hex(key)+" released\n");}
+        if(r==Result::Ok){b.state=State::Gone;b.why=b.ended?"its fight ended (its territory dropped)":"released";x.log("BOSSAPI "+hex(key)+" "+b.why+"\n");}
         else{b.since=now+RetryMs;b.why=why;x.log("BOSSAPI "+hex(key)+" release waits: "+why+"\n");}
         return;}
     for(auto& [key,b]:bosses_){
         if(b.state!=State::Spawning&&b.state!=State::Fighting)continue;
-        if(!x.fighting(key)){b.state=State::Gone;b.why="its fight ended";x.log("BOSSAPI "+hex(key)+" "+name(b.kind)+": its fight ended\n");continue;}
+        if(!x.fighting(key)){
+            // Ended by the game (the porter left its territory, it was beaten): still released, so its keyed territory is
+            // dropped and the arena can be given back (live wh2: a kept territory stayed held forever).
+#ifndef MUTANT_BOSSAPI_ENDED_KEPT
+            b.state=State::Releasing;b.since=0;b.releasing=0;b.ended=true;
+#else
+            b.state=State::Gone;
+#endif
+            b.why="its fight ended";x.log("BOSSAPI "+hex(key)+" "+name(b.kind)+": its fight ended; its territory is dropped\n");continue;}
         if(b.state==State::Spawning){
             if(const uint64_t e=x.entity(key)){b.entity=e;b.state=State::Fighting;x.log("BOSSAPI "+hex(key)+" "+name(b.kind)+" has its entity "+hex(e)+"\n");}
             else if(now-b.since>SpawnMs&&b.kind==Kind::Titan)b.state=State::Fighting;}   // a titan without an entity slot waits as an actor
@@ -190,18 +202,20 @@ Vec3 heldPorter(const Vec3& q,const Vec3& a){
 #endif
 }
 std::optional<Vec3> leash(const Vec3& w,const Vec3& a,const std::optional<Vec3>& porter,bool caught){
+    (void)porter;
 #ifndef MUTANT_BOSSAPI_LEASH_CATCH
     if(caught)return std::nullopt;
-    if(porter&&std::hypot((*porter)[0]-w[0],(*porter)[1]-w[1])<LeashSpareMetres)return std::nullopt;
-#else
-    (void)porter;(void)caught;
 #endif
 #ifndef MUTANT_BOSSAPI_LEASH
     if(std::hypot(w[0]-a[0],w[1]-a[1])<=LeashMetres)return std::nullopt;
 #else
     return std::nullopt;
 #endif
+#ifndef MUTANT_BOSSAPI_LEASH_HEIGHT
+    return a;
+#else
     return Vec3{a[0],a[1],w[2]};
+#endif
 }
 Vec3 waitPosition(const Vec3& p,const Vec3& q){
     double dx=q[0]-p[0],dy=q[1]-p[1];const double d=std::hypot(dx,dy);if(d>1e-9){dx/=d;dy/=d;}
