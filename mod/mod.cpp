@@ -141,6 +141,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "godmode.h"
 #include "muleat.h"
 #include "btareas.h"
+#include "arenakinds.h"
 #include "arenaload.h"
 #include "humanload.h"
 #include "bossapi.h"
@@ -377,9 +378,10 @@ struct Runtime final:ds::Transport {
     // catcherfar ... path=hold: the routes and the engine's weak-reference calls (spawners.h), made once when first needed.
     std::optional<mod::spawners::HoldApi> holdApi;bool holdUnavailable=false;
     // arenaload: what it asked the game for (the forced state of a scene, a mission's activation fact), given back by arenaunload.
-    // One per boss (index 0 titan, 1 whale): a titan and a whale may be loaded at once (research/multiple-bosses.md).
-    std::array<mod::arenaload::State,2> arenaLoads;
-    static size_t arenaIndex(mod::arenaload::Boss b){return b==mod::arenaload::Boss::Titan?0:1;}
+    // One per catcher kind (arenakinds.h): titan, whale, octopus, quad, ghost may be loaded independently.
+    std::array<mod::arenaload::State,size_t(mod::arenakinds::Kind::Count)> arenaLoads;
+    static size_t arenaIndex(mod::arenakinds::Kind k){return size_t(k);}
+    static size_t arenaIndex(mod::arenaload::Boss b){return size_t(mod::arenakinds::ofBoss(b));}
     mod::muleat::State muleAtState;
     std::optional<mod::muleat::Api> muleAtApi;
     uint64_t muleAtPoll=0;
@@ -576,16 +578,17 @@ struct Runtime final:ds::Transport {
     mod::arenaload::Progress runArenaLoad(const mod::arenaload::Command& c,bool gameContext,std::string* last=nullptr){
         namespace al=mod::arenaload;
         const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
-        // Which boss's load: the one named; else the only one asked (arenaloaded polls each, arenaunload needs a name
-        // while both are loaded); a load never takes the other boss's state.
+        // Which kind's load: the one named; else the only one asked (arenaloaded polls each, arenaunload needs a name
+        // while more than one is loaded); a load never takes another kind's state.
         std::vector<size_t> which;
-        if(c.boss)which.push_back(arenaIndex(*c.boss));
+        if(c.kind)which.push_back(arenaIndex(*c.kind));
+        else if(c.boss)which.push_back(arenaIndex(*c.boss));
         else if(c.verb==al::Verb::Loaded||c.verb==al::Verb::Unload){for(size_t i=0;i<arenaLoads.size();++i)if(arenaLoads[i].active)which.push_back(i);}
-        if(c.verb==al::Verb::Unload&&which.size()>1){note("ARENALOAD arenaunload refused: a titan and a whale are loaded: arenaunload titan|whale; nothing written\n");return al::Progress::Refused;}
+        if(c.verb==al::Verb::Unload&&which.size()>1){note("ARENALOAD arenaunload refused: more than one arena is loaded: arenaunload KIND; nothing written\n");return al::Progress::Refused;}
         if(which.empty())which.push_back(0);
         if(c.verb==al::Verb::Loaded&&which.size()>1){
             al::Progress worst=al::Progress::Complete;
-            for(size_t i:which){al::Command one=c;one.boss=i?al::Boss::Whale:al::Boss::Titan;const auto p=runArenaLoad(one,gameContext,last);
+            for(size_t i:which){al::Command one=c;one.kind=mod::arenakinds::Kind(i);one.boss=mod::arenakinds::info(*one.kind).planBoss;const auto p=runArenaLoad(one,gameContext,last);
                 if(p==al::Progress::Refused)worst=p;else if(p==al::Progress::Waiting&&worst==al::Progress::Complete)worst=p;}
             return worst;}
         al::State& state=arenaLoads[which[0]];
@@ -613,7 +616,7 @@ struct Runtime final:ds::Transport {
         const auto progress=al::loaded(*sampler,g,api,state,log);
         if(progress==P::Complete&&!state.held){
             state.held=true;const bool stream=state.stream;
-            mod::spawners::Command keep;keep.verb=mod::spawners::Verb::CatcherKeep;keep.type=al::catcherType(state.boss);
+            mod::spawners::Command keep;keep.verb=mod::spawners::Verb::CatcherKeep;keep.type=al::catcherType(state.kind);
             mod::spawners::Command hold;hold.verb=mod::spawners::Verb::ArenaKeep;hold.mode=1;
             note(("ARENALOAD holds: asking catcherkeep "+std::to_string(keep.type)+(stream?"":" and arenakeep 1")+" (the SPAWN lines follow; catcherkept reads the result)\n").c_str());
             runSpawner(keep,anchorNow(),gameContext);if(!stream)runSpawner(hold,anchorNow(),gameContext);}
@@ -8718,6 +8721,11 @@ struct Runtime final:ds::Transport {
                 if(auto c=mod::arenaload::parse(text,mod::runStamp()))runArenaLoad(*c,gameContext);
                 if(auto c=mod::humanload::parse(text,mod::runStamp()))runHumanLoad(*c,gameContext);
                 if(auto c=mod::bossapi::parse(text,mod::runStamp()))runBossLine(*c);
+                if(auto p=mod::arenakinds::parseProbe(text,mod::runStamp())){
+                    const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+                    const mod::arenakinds::Gate g{config.puppetProbe&&!cargoCommand.empty(),gameContext,
+                        cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)))};
+                    mod::arenakinds::probe(*sampler,*p,g,[this](const std::string& row){note(row.c_str());});}
                 if(auto r=mod::multiboss::parse(text,mod::runStamp()))runMultiboss(*r,gameContext);
                 if(auto c=mod::bossstate::parse(text,mod::runStamp()))runBossState(*c,gameContext);
                 if(auto c=mod::unitcensus::parse(text,mod::runStamp()))runUnitCensus(*c,gameContext);
