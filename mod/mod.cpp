@@ -7375,7 +7375,13 @@ struct Runtime final:ds::Transport {
     bool godReady(){
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
         if(!godTried){godTried=true;
-            try{godApi=mod::godmode::nativeApi(*sampler);}
+            try{godApi=mod::godmode::nativeApi(*sampler);
+                // A placed ghost's fight is its catch (live gt2: let go, the fight ended within 0.25 s): kept.
+                godApi->spare=[this](uint32_t handle){
+                    for(const auto& [key,b]:bosses.bosses()){if(b.kind!=mod::bossapi::Kind::Ghost)continue;
+                        auto it=spawnMade.fights.find(key);
+                        if(it!=spawnMade.fights.end()&&(it->second.fight.id&mod::spawners::NoActor)==(handle&mod::spawners::NoActor))return true;}
+                    return false;};}
             catch(const std::exception& e){note((std::string("GODMODE unavailable: ")+e.what()+"\n").c_str());}}
 #endif
         return godApi.has_value();

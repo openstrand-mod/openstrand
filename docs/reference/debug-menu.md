@@ -552,7 +552,7 @@ outside a settled world (`GODMODE refused: ...`). Not in the menu.
 
 While on, blood below its maximum is set back to it (backup); a catch by any catcher (a titan's grab, the whale, a BT
 catcher) is ended through the porter's caught state's own exit, so the catcher no longer holds him, cannot annihilate
-him and keeps fighting; while on, the catcher's eat event is patched (lab only, the exact original bytes checked,
+him and keeps fighting (except a placed ghost's: its fight is the catch, so it is kept, and the patched eat event keeps him alive); while on, the catcher's eat event is patched (lab only, the exact original bytes checked,
 put back at off) to its "holds nobody" branch, so a catch still held in that frame cannot annihilate him either; a BT drag in its struggle phase is let go at its release threshold. It switches off at a
 world change (a load, another porter), not at an Annihilation or Game Over screen; the config key `lab_godmode` switches it on in every settled world instead. The
 status JSON carries `godmode` (`on`, `flags`, `blood`, `full`, `god`, `reasserts`, `refills`, `releases`,

@@ -13082,6 +13082,14 @@ has run in a game.
   1 s after the record goes, the record (`+0xf0`, entity, territory, its scene record), `C+0x88`, `C+0xa0`, `C+0x2cc`,
   the component (`+0x50`, `+0x58`, `+0x265`, `+0x274`, `+0x290`), the ghost unit's actor (`+0x20`, `+0xe0`) and its
   entity slot state, then a verdict naming the path those traces point to. Not run live.
+- Live gt2 (2026-11-25, `spawn ghost 1 700 252 160 force` at the 668,252 area, godmode on): the trace saw the record,
+  the entity, the component, the actor (live, flags `0x9`) and its entity slot (4) all go in one frame, 251 ms after the
+  entity appeared, the record never seen ended: the manager update had released the actor with the record in the same
+  frame. Between the two lines the log has `GODMODE a catch ended: the porter's caught state asked to exit`: the
+  ghost holds the porter from its first frames (its fight is the catch), and godmode's let-go (the caught state's own
+  exit) ended it. godmode now keeps a catch whose catcher is a placed ghost's fight (`Api::spare`, by the fight's actor
+  id against the drag context's handle; the eat branch stays patched, so no Annihilation) and names the catcher's handle
+  when it lets one go. Not run live.
 - Live hw1/hw2 (2026-11-25, godmode off, the BT area at 668,252 active, 74 to 77 live gazers, three placed 3 m around
   the porter): standing still for 5 minutes the porter was never found (caught 0, no crowd). What a gazer's detection
   reads is not traced: the executable names `DSGazerDetectionParameter` (a resource), `DSGazerNotice_NewKnowledge`
