@@ -12244,6 +12244,24 @@ the kinds (and the entity filter and the body-less gun rule with them); each air
 logged, and a scene without a locator of the class still lists its objects. `launcher_ww2` stays refused: three launcher
 units in the WW2 area file and no launcher scene.
 
+### Higgs's own weapon parameters and the WW2 launchers: reads to run (2026-11-25)
+
+Higgs's weapon parameters `0x3c` (HiggsAssaultRifle `b9a4e285…`) and `0x4e` (HiggsKnife `9ef54340…`, entity resource
+`c2ea527a…`) were held by no loaded collection or scene in replay 290 (cen2), and no held object referenced them in its
+first 256 bytes; `0x3c`'s entity resource is `ds/entities/weapons/assault_rifle`. The executable names no mission scene
+or entity file, so the file is a live read. `humanscene KIND|0xADDR weapons` (read only) adds a walk to the usual
+report: from every loaded streaming entry's object (of any class) it follows the pointers of each object's first 256
+bytes, the arrays those name (count, capacity, data, up to 1024 entries) and a collection's objects, 8 levels down and
+300000 objects at most, and names, for each key object still unheld, the entry the walk started from and the classes
+and UUIDs on the way. Once the file is known it goes to Higgs's files: his weapon parameters are then found among the
+files' objects and registered as the soldiers' are; the stand-ins stay for a file that lacks them.
+
+`launcher_ww2`: of the WW2 area file's three launcher units, `85eae7a1…` is WW1's second (seen in Vietnam too) and
+`a8a11907…` had no live actor in replay 293's census; `ee4d2c83…` had twelve, so it is the battle's and `launcher_ww2`
+takes it by UUID. No WW2 scene is named for launchers; the set bullets and kill zone scenes are streamed for templates
+(refused with their objects listed when they hold none). `humanscene launcher` inside replay 293, while shells fall,
+names the live launchers' locators, their ShellResources and the files holding them.
+
 ### Two shell launcher units in the WW1 area file (live sk6, 2026-11-24)
 
 `humanloaded launcher` found two shell launcher unit resources in the WW1 area file: `165100a4…` (the unit the replay's

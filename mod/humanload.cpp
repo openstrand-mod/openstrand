@@ -1,5 +1,6 @@
 #include "humanload.h"
 #include "arenaload.h"
+#include <deque>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -178,8 +179,12 @@ const std::vector<KindInfo>& kinds(){
             "levels/worlds/_l510_warrior02/leveldata/gl_ld/gl_ld_mission/00500/generic/scenes/scn_00500_fighter_setting_objects 4c980aa2ad314944b3491db7b36297a5"},
         {Kind::PlaneVN,Family::Plane,"plane_vn",vn,vnid,"38 (packed 294)","",census,"",false,"","","",
             "levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scenes/scn_00630_helicoptereffect01_objects 5875ccef542a44e1b67db28b19b45a76 levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scn_00630_napalm_bomb/scn_00630_napalm_bomb_02_objects 32a9645e1df34c33ac9151f76fa8a371"},
-        // Three launcher units in the WW2 area file (85eae7a1, ee4d2c83, a8a11907) and no launcher scene in its list: a read.
-        {Kind::LauncherWW2,Family::Launcher,"launcher_ww2",ww2,ww2id,"37 (packed 293)","",census},
+        // Three launcher units in the WW2 area file: 85eae7a1 is WW1's second (it comes along in Vietnam too), a8a11907 had
+        // no live actor in replay 293's census, ee4d2c83 twelve: the battle's. No scene is named for launchers; the
+        // bullet scenes (set bullets, kill zone) are taken for their templates, and humanloaded lists them if they hold none.
+        {Kind::LauncherWW2,Family::Launcher,"launcher_ww2",ww2,ww2id,"37 (packed 293)","ee4d2c835455407289f0c3fbf26276c9",census,"",false,"","","",
+            "levels/worlds/_l510_warrior02/leveldata/gl_ld/gl_ld_mission/gimmick/acting_bullets/scn_00500_set_bullets/scn_00500_set_bullets_objects fe5f54f6eb5b4f24b85abaf7c210d414 "
+            "levels/worlds/_l510_warrior02/leveldata/gl_ld/gl_ld_mission/gimmick/playerkill_bullets/scn_00500_killzone/scn_00500_killzone_objects 6dbbb673f8aa4d1195527ff3de7be735"},
         // Live nk1: the Vietnam files hold two launcher units, WW1's second (85eae7a1, it comes along) and 5e8601a8.
         {Kind::LauncherVN,Family::Launcher,"launcher_vn",vn,vnid,"38 (packed 294)","5e8601a8aae84ea38e28c5220e979521",census,"",false,"","","",
             "levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scn_00630_zone01_mortar_resource/scn_00630_zone01_mortar_resource_objects b7da8b8c5d3b4d31a55e573173a23096 levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scenes/scn_00630_zone01_objects 907d4167a94f4b1ea4389d823f19e510"},
@@ -267,6 +272,7 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         if(w.size()==2){c.kind=kind(w[1]);if(!c.kind)return std::nullopt;}
         return c;}
     if(w[0]=="humanscene"){
+        if(w.size()==3&&w[2]=="weapons"){c.deep=true;w.pop_back();}
         if(w.size()!=2)return std::nullopt;
         c.verb=Verb::Scene;c.kind=kind(w[1]);if(c.kind)return c;
         const auto& a=w[1];
@@ -954,7 +960,7 @@ ActorApi nativeActors(discovery::Sampler& s,Family f){
 namespace {
 constexpr uint64_t WeaponDatabaseSlot=0x7c309a8,WeaponDatabaseCollection=0x270;   // the weapon system's init collection (0x2925410)
 struct Hold {std::string text,location;Uuid uuid{};uint64_t scene=0;};
-struct Index {std::unordered_map<uint64_t,std::vector<Hold>> where;size_t entries=0,collections=0,scenes=0;};
+struct Index {std::unordered_map<uint64_t,std::vector<Hold>> where;std::vector<std::pair<uint64_t,std::string>> roots;size_t entries=0,collections=0,scenes=0;};
 // The Location and UUID of the entry a reference cell links (empty when none).
 bool keyOf(const discovery::Sampler& s,uint64_t ref,std::string& location,Uuid& uuid){
     const Ref r=reference(s,ref);uint64_t at=0;
@@ -977,7 +983,7 @@ Index index(const discovery::Sampler& s){
                 if(!rd(s,list+8*uint64_t(i),entry)||!entry||!rd(s,entry+al::EntryObject,object)||!object)continue;
                 ++x.entries;rd(s,entry,at);rd(s,entry+al::EntryUuid,u);const std::string loc=al::cString(s,at);
                 const std::string key="entry "+hex(entry)+" Location \""+loc+"\" UUID "+text(u);
-                x.where[object].push_back({"the object of "+key,loc,u});
+                x.where[object].push_back({"the object of "+key,loc,u});x.roots.push_back({object,"\""+loc+"\" "+text(u)});
                 if(rva(s,object)!=al::CollectionClass)continue;
                 ++x.collections;nest(s,x,object,"collection "+hex(object)+", "+key,loc,u,0);}}
     // The weapon system's own database (its init walks *(*(image+0x7c309a8)+0x270) and its nested collections).
@@ -1063,6 +1069,36 @@ void scene(const discovery::Sampler& s,const Command& c,bool thread,const std::v
         for(uint64_t v:unheld){
             out<<head<<"objects referencing "<<hex(v)<<": "<<refs[v].size()<<"\n";
             for(uint64_t r:refs[v]){Uuid u{};rd(s,r+8,u);out<<head<<"  "<<hex(r)<<" class "<<hex(rva(s,r))<<" type "<<hex(type(s,r))<<" UUID "<<text(u)<<"\n";holders(r,head+"    ");}}}
+    // humanscene KIND weapons: the objects still unheld, looked for by references from every loaded entry's object (its
+    // first ScanBytes, the arrays those name, a collection's objects), DeepLevels down and DeepObjects at most; each found
+    // one is named with the entry the walk started from and the classes on the way (the file whose objects reach it).
+    if(c.deep&&!unheld.empty()){
+        struct Step {uint64_t from;uint32_t root,depth;};
+        std::unordered_map<uint64_t,Step> seen;std::deque<uint64_t> todo;std::unordered_map<uint64_t,uint64_t> found;
+        for(uint32_t i=0;i<x.roots.size();++i)if(seen.emplace(x.roots[i].first,Step{0,i,0}).second)todo.push_back(x.roots[i].first);
+        auto isTarget=[&](uint64_t v){return std::find(unheld.begin(),unheld.end(),v)!=unheld.end();};
+        while(!todo.empty()&&seen.size()<DeepObjects&&found.size()<unheld.size()){
+            const uint64_t o=todo.front();todo.pop_front();const Step st=seen[o];
+            std::vector<uint64_t> next;
+            if(rva(s,o)==al::CollectionClass)al::collectionObjects(s,o,next);
+            else{std::array<uint64_t,ScanBytes/8> q{};if(!s.readOnce(o,q.data(),sizeof q))continue;
+                for(size_t i=0;i<q.size();++i){next.push_back(q[i]);
+#ifndef MUTANT_HUMANLOAD_DEEP_ARRAY
+                    const uint32_t n=uint32_t(q[i]),cap=uint32_t(q[i]>>32);
+                    if(i+1<q.size()&&n&&n<=cap&&cap<=65536&&q[i+1]&&!(q[i+1]&7)){std::vector<uint64_t> a(std::min<uint32_t>(n,DeepArray));
+                        if(s.readOnce(q[i+1],a.data(),a.size()*8))next.insert(next.end(),a.begin(),a.end());}
+#endif
+                }}
+            for(uint64_t v:next){if(!v||(v&7)||v==o)continue;
+                if(isTarget(v)&&!found.count(v))found[v]=o;
+                if(st.depth+1>=DeepLevels||seen.count(v)||!type(s,v))continue;
+                seen.emplace(v,Step{o,st.root,st.depth+1});todo.push_back(v);}}
+        out<<head<<"deep walk: "<<x.roots.size()<<" loaded entries, "<<seen.size()<<" objects visited ("<<DeepLevels<<" levels, arrays up to "<<DeepArray<<")\n";
+        for(uint64_t v:unheld){auto it=found.find(v);
+            if(it==found.end()){out<<head<<"deep: "<<hex(v)<<" reached from no loaded entry\n";continue;}
+            std::string chain;uint64_t o=it->second;const Step root=seen[o];
+            for(uint32_t k=0;o&&k<=DeepLevels;++k){Uuid u{};rd(s,o+8,u);chain=hex(rva(s,o))+" "+text(u)+(chain.empty()?std::string():" > "+chain);o=seen[o].from;}
+            out<<head<<"deep: "<<hex(v)<<" reached from entry "<<x.roots[root.root].second<<" at depth "<<root.depth+1<<": "<<chain<<" > it\n";}}
     for(const auto& [loc,u]:candidates)out<<head<<"humanload candidate "<<loc<<" "<<text(u)<<"\n";
     if(c.kind)out<<head<<"next: humanload "<<name(*c.kind)<<" LOCATION UUID32 ... (the candidate lines that hold the unit resource and the weapon parameters) in a settled open world\n";
     log(out.str());
