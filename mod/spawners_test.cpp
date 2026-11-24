@@ -1351,7 +1351,9 @@ int main(){
         w.put<uint8_t>(Records+mb::RecordType,3);w.put<uint8_t>(Records+RecordInactive,0);
         w.put<int32_t>(E+mb::EntityComponents,2);w.put<uint64_t>(E+mb::EntityComponentArray,L);w.put<uint64_t>(L,K);w.put<uint64_t>(L+8,AI);w.vec(E+mb::EntityPlace,100.5,199,48);
         w.put<uint64_t>(K,Image+mb::TitanComponentClass);w.put<uint64_t>(K+mb::ComponentEntity,E);
-        w.put<uint64_t>(AI,Image+mb::AIIndividualClass);w.put<uint64_t>(AI+mb::ComponentEntity,E);w.put<uint64_t>(AI+mb::IndividualHost,Host);w.put<uint64_t>(Host+mb::HostAgent,Agent);
+        w.put<uint16_t>(Image+mb::AIIndividualType+mb::TypeId,0x120);w.put<uint16_t>(Image+mb::AIIndividualType+mb::TypeRange,3);
+        w.put<int32_t>(E+mb::EntityComponentIdCount,2);w.put<uint64_t>(E+mb::EntityComponentIds,Heap+0x88000);w.put<uint16_t>(Heap+0x88000,0x40);w.put<uint16_t>(Heap+0x88002,0x121);
+        w.put<uint64_t>(AI,Image+0x3d5d140);w.put<uint64_t>(AI+mb::ComponentEntity,E);w.put<uint64_t>(AI+mb::IndividualHost,Host);w.put<uint64_t>(Host+mb::HostAgent,Agent);   // a class derived from AIIndividualComponent, as live
         w.put<uint64_t>(Agent,Image+mb::AgentClass);w.put<int32_t>(Agent+mb::AgentHelpers,1);w.put<uint64_t>(Agent+mb::AgentHelperArray,HA);w.put<uint64_t>(HA,H);
         w.put<uint64_t>(H,Image+mb::MoveHelperClass);w.put<uint64_t>(H+mb::HelperEntity,E);
         // The global titan path, its weak slot and the helper both linked to it (as the init leaves them).
