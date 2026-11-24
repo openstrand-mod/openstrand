@@ -18,12 +18,12 @@ constexpr uint64_t SMO=X+0x1000,REF=X+0x2000,HANDLE=X+0x2100,LOC=X+0x2200,LTXT=X
     M=X+0xe000,UA=X+0x3100,U=X+0x3200,ACT=X+0x3400,A0=X+0x3800,A1=X+0x3c00,
     COLL=X+0x4000,OA=X+0x4100,LOCT=X+0x4400,R=X+0x4800,CFG=X+0x4c00,BH=X+0x5000,BE=X+0x5100,BODY=X+0x5200,R2=X+0x5400,JUNK=X+0x5800,
     WS=X+0x6000,WTab=X+0x7000,WNone=X+0x9000,WRifle=X+0x9400,WKnife=X+0x9800,WMag=X+0x9c00,WProj=X+0xa000,WAtk=X+0xa400,WBytes=X+0xa800,
-    PP=X+0xb000,PT=X+0xb400,SCFG=X+0xc000,SIDS=X+0xc400;
-constexpr uint64_t LocatorVt=0x3e2a350,HResVt=0x3e2b9d8,HCfgVt=sp::HiggsConfigVtable,MResVt=0x3db4f58,MCfgVt=0x3db5000,ParamVt=0x3f00200,MagVt=0x3f00300,ProjVt=0x3f00400,AtkVt=0x3f00500,JunkVt=0x3f00600;
+    PP=X+0xb000,PT=X+0xb400,SCFG=X+0xc000,SIDS=X+0xc400,CCFG=X+0xc800,NEST1=X+0xd000,NEST2=X+0xd400;
+constexpr uint64_t CLocVt=0x3e2a4b8,CResVt=0x3e2a888,CCfgVt=0x3e2a280,LocatorVt=0x3e2a350,HResVt=0x3e2b9d8,HCfgVt=sp::HiggsConfigVtable,MResVt=0x3db4f58,MCfgVt=0x3db5000,ParamVt=0x3f00200,MagVt=0x3f00300,ProjVt=0x3f00400,AtkVt=0x3f00500,JunkVt=0x3f00600;
 const char* Path="levels/worlds/test/human_resource";const char* Path2="levels/worlds/test/human_weapons";
 struct Fake {
     std::map<uint64_t,uint8_t> mem;Kind kind;
-    std::string rows;std::vector<std::string> calls;bool listWorks=true,pokeWorks=true,linkWrong=false;
+    std::string rows;std::vector<std::string> calls,asked;bool listWorks=true,pokeWorks=true,linkWrong=false;
     State state;
     template<class T> void put(uint64_t at,T v){write(at,&v,sizeof v);}
     void write(uint64_t at,const void* p,size_t n){for(size_t i=0;i<n;++i)mem[at+i]=static_cast<const uint8_t*>(p)[i];}
@@ -64,13 +64,15 @@ struct Fake {
         zero(COLL,0x60);put(COLL,B+al::CollectionClass);put<int32_t>(COLL+al::CollectionCount,5);put<uint64_t>(COLL+al::CollectionArray,OA);
         for(auto [i,o]:{std::pair<int,uint64_t>{0,JUNK},{1,LOCT},{2,WRifle},{3,WKnife},{4,WProj}})put<uint64_t>(OA+8*uint64_t(i),o);
         object(JUNK,JunkVt,0x11);object(LOCT,LocatorVt,0x12);
-        const bool higgs=k==Kind::Higgs;
-        object(R,higgs?HResVt:MResVt,0x13);put<uint8_t>(R+sp::ResourceUuid,0x42);put<uint32_t>(R+ResourcePool,higgs?1:8);put<uint32_t>(R+ResourceEntities,1);put<uint64_t>(R+sp::BodyStream,BH);
-        if(!higgs){std::array<uint8_t,16> u{};for(int i=0;i<16;++i)u[size_t(i)]=soldierResourceUuid()[size_t(i)];write(R+sp::ResourceUuid,u.data(),16);
+        const bool higgs=k==Kind::Higgs,cliff=k==Kind::Cliff;
+        type(CLocVt,CliffLocatorType);type(CResVt,sp::CliffResourceType);type(CCfgVt,CliffConfigType);
+        object(R,higgs?HResVt:cliff?CResVt:MResVt,0x13);put<uint8_t>(R+sp::ResourceUuid,0x42);put<uint32_t>(R+ResourcePool,higgs?1:8);put<uint32_t>(R+ResourceEntities,1);put<uint64_t>(R+sp::BodyStream,BH);
+        if(cliff){object(CCFG,CCfgVt,0x17);put<uint64_t>(LOCT,B+CLocVt);put<uint64_t>(LOCT+CliffLocatorConfig,CCFG);put<uint32_t>(R+ResourcePool,1);}
+        if(!higgs&&!cliff){std::array<uint8_t,16> u{};for(int i=0;i<16;++i)u[size_t(i)]=soldierResourceUuid()[size_t(i)];write(R+sp::ResourceUuid,u.data(),16);
             put<uint8_t>(R+MuleTypeOffset,4);put<uint64_t>(R+sp::MuleConfig,SCFG);put<int32_t>(R+sp::ResourceReinforceMax,8);
             object(SCFG,MCfgVt,0x14);put<int32_t>(SCFG+sp::ConfigWeaponIds,1);put<uint64_t>(SCFG+sp::ConfigWeaponIds+8,SIDS);put<uint8_t>(SIDS,0x40);}
         zero(BH,16);put<uint64_t>(BH,BE);zero(BE,0x30);put<uint64_t>(BE+0x10,7);
-        put<uint64_t>(LOCT+0x60,R);put<uint64_t>(LOCT+HiggsLocatorConfig,higgs?CFG:0);
+        put<uint64_t>(LOCT+0x60,R);if(!cliff)put<uint64_t>(LOCT+HiggsLocatorConfig,higgs?CFG:0);
         object(CFG,HCfgVt,0x15);put<float>(CFG+0x40,6000);put<float>(CFG+0x44,7000);put<float>(CFG+0x48,8000);
         // The weapon system: the world's table has id 0, the magazine 5 and the attack 0x77; the file brings the rest.
         object(WNone,ParamVt,0x20);object(WRifle,ParamVt,0x21);object(WKnife,ParamVt,0x22);object(WMag,MagVt,0x23);object(WProj,ProjVt,0x24);object(WAtk,AtkVt,0x25);
@@ -83,14 +85,15 @@ struct Fake {
         zero(A0,0x200);zero(A1,0x200);
     }
     Api api(){Api a;
-        a.storage=[this](Kind,size_t slot,const std::string& location){calls.push_back("s");CHECK(location==(slot?Path2:Path));return slot?Storage{REF2,LOC2}:Storage{REF,LOC};};
+        a.storage=[this](Kind,size_t slot,const std::string& location){calls.push_back("s");asked.push_back(location);return slot?Storage{REF2,LOC2}:Storage{REF,LOC};};
         a.link=[this](uint64_t ref,uint64_t location,const Uuid& target){calls.push_back("l");const bool two=ref==REF2;const uint64_t h=two?HANDLE2:HANDLE,e=two?SE2:SE;
             put<uint64_t>(h,e);put<uint64_t>(h+8,SMO);zero(e,0x30);put<uint64_t>(e,two?LTXT2:LTXT);Uuid u=target;if(linkWrong)u[0]^=1;write(e+al::EntryUuid,u.data(),16);(void)location;};
         a.request=[this](uint64_t ref,uint8_t level){calls.push_back(level?"r":"0");if(!level){const uint64_t h=ref==REF2?HANDLE2:HANDLE;put<uint64_t>(h+8,SMO);}};
         a.unlink=[this](uint64_t ref){calls.push_back("u");put<uint64_t>(ref==REF2?HANDLE2:HANDLE,0);};
         a.poke32=[this](uint64_t at,uint32_t v){calls.push_back("w");if(pokeWorks)put<uint32_t>(at,v);};
         a.units.list=[this](uint64_t r){calls.push_back("L");CHECK(r==R);if(!listWorks)return;
-            zero(U,0x300);put<uint64_t>(U,B+(kind==Kind::Higgs?sp::HiggsUnitVtable:sp::MuleUnitVtable));put<uint64_t>(U+sp::UnitResource,R);put<uint32_t>(U+sp::UnitFirst,7);
+            zero(U,0x300);put<uint64_t>(U,B+(kind==Kind::Higgs?sp::HiggsUnitVtable:kind==Kind::Cliff?sp::CliffUnitVtable:sp::MuleUnitVtable));
+            for(uint32_t i=0;i<2;++i){const uint64_t a=i?A1:A0;put<uint64_t>(a,B+CliffActorVtable);put<uint32_t>(a+8,(23u<<13)|(7+i));put<uint64_t>(a+sp::ActorUnit,U);}put<uint64_t>(U+sp::UnitResource,R);put<uint32_t>(U+sp::UnitFirst,7);
             put<uint32_t>(U+sp::UnitPool,get<uint32_t>(R+ResourcePool));put<uint64_t>(U+sp::UnitActors,ACT);put<uint64_t>(ACT,A0);put<uint64_t>(ACT+8,A1);
             put<int32_t>(M+sp::Units,1);put<uint64_t>(UA,U);};
         a.units.unlist=[this](uint64_t r){calls.push_back("U");CHECK(r==R);put<int32_t>(M+sp::Units,0);};
@@ -100,6 +103,16 @@ struct Fake {
             for(auto o:objects)for(uint64_t off:{sp::WeaponTableCount,sp::WeaponProjectileTable}){auto v=entries(off);v.erase(std::remove(v.begin(),v.end(),o),v.end());table(off,v);}};
         a.units.addRef=[](uint64_t){};a.units.release=[](uint64_t){};a.units.poke=[](uint64_t,const void*,size_t){};
         return a;}
+    CliffApi cliffApi(){CliffApi a;
+        a.find=[this](uint32_t id)->uint64_t{for(uint64_t x:{A0,A1})if(get<uint32_t>(x+8)==id&&get<uint8_t>(x+sp::ActorLive))return x;return 0;};
+        a.release=[this](uint32_t id){calls.push_back("R");if(!releaseWorks)return false;for(uint64_t x:{A0,A1})if(get<uint32_t>(x+8)==id)put<uint8_t>(x+sp::ActorLive,0);return true;};
+        a.insert=[this](uint64_t unit,const sp::Vec3&,uint64_t locator,uint32_t& id){calls.push_back("I");CHECK(unit==U);
+            for(uint32_t i=0;i<get<uint32_t>(U+sp::UnitPool)&&i<2;++i){const uint64_t x=i?A1:A0;if(get<uint8_t>(x+sp::ActorLive))continue;
+                put<uint8_t>(x+sp::ActorLive,1);put<uint64_t>(x+ActorLocator,badLocator?0:locator);id=get<uint32_t>(x+8);return true;}
+            return false;};
+        return a;}
+    bool releaseWorks=true,badLocator=false;CliffState cliffs;
+    bool cliffAt(){auto s=sampler();return mod::humanload::cliffAt(s,state,{1,2,3},cliffs,cliffApi(),[this](const std::string& r){rows+=r;});}
     Gate gate(){Gate g;g.thread=true;g.loaded=true;g.busy=[this](Kind){return busy;};return g;}
     std::string busy;
     std::vector<File> files(bool two=false){Uuid u{};u[0]=0x61;std::vector<File> v{{Path,u}};if(two){Uuid w{};w[0]=0x62;v.push_back({Path2,w});}return v;}
@@ -117,12 +130,14 @@ void checks(){
      CHECK(c&&c->kind==Kind::Soldier&&c->pool==12&&c->files.size()==2&&c->files[0].location=="levels/a/b"&&c->files[1].uuid[0]==0x11);}
     {auto c=parse("humanscene 0x1234 run","run");CHECK(c&&c->verb==Verb::Scene&&c->address==0x1234&&!c->kind);}
     CHECK(parse("humanloaded run","run")->verb==Verb::Loaded);CHECK(parse("humanunload soldier run","run")->kind==Kind::Soldier);
-    for(auto t:{"humanload higgs","humanload cliff run","humanload higgs pool 0 run","humanload higgs pool 65 run","humanload higgs levels/a run","humanload higgs Levels/A 0102030405060708090a0b0c0d0e0f10 run",
+    for(auto t:{"humanload higgs","humanload quad run","humanload higgs pool 0 run","humanload higgs pool 65 run","humanload higgs levels/a run","humanload higgs Levels/A 0102030405060708090a0b0c0d0e0f10 run",
                 "humanload higgs levels/a 00000000000000000000000000000000 run","humanload higgs noslash 0102030405060708090a0b0c0d0e0f10 run","humanscene run","humanscene 0x0 run","humanloaded higgs soldier run","humanunload 1 run",
                 "humanload higgs a/1 0102030405060708090a0b0c0d0e0f10 a/2 0102030405060708090a0b0c0d0e0f10 a/3 0102030405060708090a0b0c0d0e0f10 a/4 0102030405060708090a0b0c0d0e0f10 a/5 0102030405060708090a0b0c0d0e0f10 run"})
         CHECK(!parse(t,"run"));
-    // No file known yet: the refusal names the probe.
-    {Fake f;auto s=f.sampler();CHECK(!load(s,Kind::Higgs,0,{},f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;}));CHECK(f.said("humanscene higgs")&&f.calls.empty());}
+    // No file given: the kind's known files (the live read), each asked for its own Location.
+    for(Kind k:{Kind::Higgs,Kind::Soldier,Kind::Cliff}){Fake f(k);auto s=f.sampler();CHECK(!knownFiles(k).empty());
+     CHECK(!load(s,k,0,{},f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;}));CHECK(f.asked.size()==1&&f.asked[0]==knownFiles(k)[0].location&&f.said("not prepared"));}
+    CHECK(knownFiles(Kind::Soldier)[0].location=="levels/worlds/_l500_warrior01/leveldata/area"&&knownFiles(Kind::Higgs)[0].uuid[0]==0xa0);
     // Higgs: link, request, the file arrives, its weapons registered, the unit made, the body loads; adopted for higgsat; given back.
     {Fake f;CHECK(f.ask());CHECK(f.order()=="slr"&&f.state.active);
      CHECK(f.poll()==Progress::Waiting&&f.said("streaming:"));
@@ -171,6 +186,23 @@ void checks(){
      sp::WarriorState w;w.kept=*k;auto api=f.api();f.calls.clear();sp::warriorRestore(s,B,w,api.units,[&](const std::string& r){f.rows+=r;});
      sp::warriorDrop(s,B,w,api.units,[&](const std::string& r){f.rows+=r;});CHECK(f.calls.empty()&&w.kept&&f.said("humanunload gives it back"));
      CHECK(f.giveBack()&&f.get<int32_t>(R+sp::ResourceReinforceMax)==8&&f.get<uint32_t>(R+ResourcePool)==8);}
+    // Cliff: his file's locator with its config found, his unit made; cliffat inserts with that locator, one per free actor.
+    {Fake f(Kind::Cliff);CHECK(f.ask(2));f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete&&f.state.locator==LOCT&&f.state.config==CCFG);
+     CHECK(f.cliffAt()&&f.cliffAt()&&f.cliffs.owned.size()==2&&f.get<uint64_t>(A0+ActorLocator)==LOCT);
+     CHECK(!f.cliffAt()&&f.said("fully occupied"));
+     CHECK(!f.giveBack());f.busy=std::to_string(f.cliffs.owned.size())+" owned Cliff";CHECK(!f.giveBack());f.busy.clear();
+     f.calls.clear();auto s=f.sampler();CHECK(cliffRelease(s,f.cliffs,f.cliffApi(),[](const std::string&){})&&f.cliffs.owned.empty()&&f.order()=="RR");CHECK(f.giveBack());}
+    {Fake f(Kind::Cliff);f.ask();f.arrive();f.bodyIn();f.poll();f.put<uint64_t>(LOCT+CliffLocatorConfig,CFG);f.calls.clear();CHECK(!f.cliffAt()&&f.calls.empty());}   // the locator changed
+    {Fake f(Kind::Cliff);f.ask();f.arrive();f.bodyIn();f.poll();f.badLocator=true;f.calls.clear();CHECK(!f.cliffAt()&&f.order()=="IR"&&f.cliffs.owned.empty());}   // released at once
+    {Fake f(Kind::Cliff);f.ask();f.arrive();f.bodyIn();f.poll();CHECK(f.cliffAt());f.put<uint32_t>(A0+8,0x99);f.calls.clear();auto s=f.sampler();
+     cliffRelease(s,f.cliffs,f.cliffApi(),[](const std::string&){});CHECK(f.order().empty()&&f.cliffs.owned.empty());}   // another actor by then: not released
+    {Fake f(Kind::Cliff);f.ask();f.arrive();f.bodyIn();f.poll();CHECK(f.cliffAt());CHECK(f.cliffs.world(0x10,M,true));CHECK(f.cliffs.world(0x10,M,true)==false);
+     f.put<uint8_t>(A0+sp::ActorLive,0);CHECK(f.cliffAt()&&f.cliffs.world(0x11,M,true)&&f.cliffs.owned.empty());}
+    {Fake f(Kind::Cliff);f.put<uint64_t>(LOCT,B+JunkVt);f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&f.said("DSCliffGameActorLocator"));}
+    // A unit resource two nested collections down (a level's area file): found.
+    {Fake f(Kind::Soldier);f.put<uint64_t>(LOCT+0x60,0);f.put<int32_t>(COLL+al::CollectionCount,6);f.put<uint64_t>(OA+40,NEST1);
+     for(uint64_t n:{NEST1,NEST2}){f.zero(n,0x80);f.put(n,B+al::CollectionClass);f.put<int32_t>(n+al::CollectionCount,1);f.put<uint64_t>(n+al::CollectionArray,n+0x60);}
+     f.put<uint64_t>(NEST1+0x60,NEST2);f.put<uint64_t>(NEST2+0x60,R);CHECK(f.ask());f.arrive();CHECK(f.poll()==Progress::Waiting&&f.state.listed&&f.state.resource==R&&f.said("objects by class"));}
     // The probe: read only; names the file that lists the unit resource's referrer.
     {Fake f;f.ask();f.arrive();f.bodyIn();f.poll();
      f.put<uint64_t>(SMO+al::StreamMap,X+0xd000);f.put<uint32_t>(SMO+al::StreamMapSize,1);f.zero(X+0xd000,al::BucketSize);f.put<uint32_t>(X+0xd000,5);

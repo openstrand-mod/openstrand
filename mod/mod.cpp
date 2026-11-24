@@ -382,9 +382,10 @@ struct Runtime final:ds::Transport {
     mod::spawners::HiggsState higgsMade;
     // humanload (humanload.h): Higgs (index 0) and the WW1 soldiers (1) streamed by Location, given back by humanunload. A
     // complete load is handed to higgsMade / warriorMade as a "streamed" keep, which higgsat / warriorat use.
-    std::array<mod::humanload::State,2> humanLoads;
-    static size_t humanIndex(mod::humanload::Kind k){return k==mod::humanload::Kind::Higgs?0:1;}
+    std::array<mod::humanload::State,mod::humanload::Kinds> humanLoads;mod::humanload::CliffState cliffMade;
+    static size_t humanIndex(mod::humanload::Kind k){return size_t(k);}
     std::string humanBusy(mod::humanload::Kind k){
+        if(k==mod::humanload::Kind::Cliff)return cliffMade.owned.empty()?std::string():std::to_string(cliffMade.owned.size())+" owned Cliff: cliffrelease first";
         if(k==mod::humanload::Kind::Higgs){
             if(!higgsMade.owned.empty())return std::to_string(higgsMade.owned.size())+" owned Higgs: higgsrelease first";
             if(higgsMade.kept&&!higgsMade.kept->refs.streamed)return "a higgskeep is held: higgsdrop first";
@@ -395,7 +396,7 @@ struct Runtime final:ds::Transport {
     // The streamed keeps go with their load: after a world change or a humanunload nothing may use them.
     void humanForget(mod::humanload::Kind k){
         if(k==mod::humanload::Kind::Higgs){if(higgsMade.kept&&higgsMade.kept->refs.streamed)higgsMade.kept.reset();}
-        else if(warriorMade.kept&&warriorMade.kept->streamed)warriorMade.kept.reset();}
+        else if(k==mod::humanload::Kind::Soldier&&warriorMade.kept&&warriorMade.kept->streamed)warriorMade.kept.reset();}
     void runHumanLoad(const mod::humanload::Command& c,bool gameContext){
         namespace hl=mod::humanload;using P=hl::Progress;
         auto log=[this](const std::string& row){note(row.c_str());};
@@ -406,13 +407,23 @@ struct Runtime final:ds::Transport {
             if(warriorMade.kept){extra.push_back({warriorMade.kept->resource,"warriorkeep's unit resource"});extra.push_back({warriorMade.kept->config,"warriorkeep's config"});}
             hl::scene(*sampler,c,gameContext,extra,log);return;}
         const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+        if(c.verb==hl::Verb::CliffAt||c.verb==hl::Verb::CliffRelease){
+            if(!gameContext){note("HUMANLOAD cliff refused: not on the game thread\n");return;}
+            try{const auto api=hl::nativeCliff(*sampler);
+                uint64_t manager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
+                const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+                if(cliffMade.world(anchorNow().entity,manager,cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)))))note("HUMANLOAD Cliff ownership forgotten: another world\n");
+                if(c.verb==hl::Verb::CliffAt)hl::cliffAt(*sampler,humanLoads[humanIndex(hl::Kind::Cliff)],c.at,cliffMade,api,log);
+                else hl::cliffRelease(*sampler,cliffMade,api,log);}
+            catch(const std::exception& e){note((std::string("HUMANLOAD cliff unavailable: ")+e.what()+"\n").c_str());}
+            return;}
         hl::Gate g;g.thread=gameContext;g.loaded=cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)));
         g.busy=[this](hl::Kind k){return humanBusy(k);};
         hl::Api api;
         if(gameContext)try{api=hl::native(*sampler);}catch(const std::exception& e){note((std::string("HUMANLOAD unavailable: ")+e.what()+"\n").c_str());return;}
         std::vector<hl::Kind> kinds;
         if(c.kind)kinds.push_back(*c.kind);
-        else for(auto k:{hl::Kind::Higgs,hl::Kind::Soldier})if(humanLoads[humanIndex(k)].active)kinds.push_back(k);
+        else for(auto k:{hl::Kind::Higgs,hl::Kind::Soldier,hl::Kind::Cliff})if(humanLoads[humanIndex(k)].active)kinds.push_back(k);
         if(kinds.empty()){note("HUMANLOAD: nothing loaded\n");return;}
         for(auto k:kinds){auto& state=humanLoads[humanIndex(k)];
             if(c.verb==hl::Verb::Load){hl::load(*sampler,k,c.pool,c.files,g,api,state,log);continue;}
@@ -469,7 +480,11 @@ struct Runtime final:ds::Transport {
             if((!cache.available||u.flagsKnown)&&higgsMade.world(anchorNow().entity,manager,
                 cache.available&&u.flagsKnown&&!(u.flags&(mod::ui::LoadingMask|mod::ui::bit(13)))))
                 note("SPAWN Higgs ownership forgotten at load/world change; references retained\n");}
-        for(auto k:{mod::humanload::Kind::Higgs,mod::humanload::Kind::Soldier})if(mod::humanload::world(*sampler,humanLoads[humanIndex(k)])){
+        if(!cliffMade.owned.empty()){uint64_t manager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
+            const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+            if((!cache.available||u.flagsKnown)&&cliffMade.world(anchorNow().entity,manager,cache.available&&u.flagsKnown&&!(u.flags&(mod::ui::LoadingMask|mod::ui::bit(13)))))
+                note("HUMANLOAD Cliff ownership forgotten at load/world change\n");}
+        for(auto k:{mod::humanload::Kind::Higgs,mod::humanload::Kind::Soldier,mod::humanload::Kind::Cliff})if(mod::humanload::world(*sampler,humanLoads[humanIndex(k)])){
             humanForget(k);note((std::string("HUMANLOAD ")+mod::humanload::name(k)+": the world changed: its unit is the old world's; humanunload gives the request back\n").c_str());}
         if(higgsMade.kept&&higgsMade.kept->refs.listed){
             uint64_t manager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
@@ -6729,7 +6744,7 @@ struct Runtime final:ds::Transport {
         mod::roomexit::Context c;c.enabled=config.puppetProbe&&!cargoCommand.empty();c.thread=gameContext;
         c.riding=cache.local.vehicle!=0;c.replayPending=debugActions.waiting();
         c.arenaListed=farState.borrowed.active||!farState.keyed.empty()||!farState.restored.empty()||(warriorMade.kept&&warriorMade.kept->listed)
-            ||!higgsMade.owned.empty()||(higgsMade.kept&&higgsMade.kept->refs.listed);c.world=inWorldNow();
+            ||!higgsMade.owned.empty()||!cliffMade.owned.empty()||(higgsMade.kept&&higgsMade.kept->refs.listed);c.world=inWorldNow();
         c.ui=mod::ui::read(*sampler,sampler->base,cache.available);
         c.replay=gameContext?replayFact():-1;
         return c;
