@@ -47,8 +47,8 @@ using arenaplan::Uuid;
 using Log=std::function<void(const std::string&)>;
 // What a load is for: the kind names the file(s) (kinds() below, one line each); the family names the unit class and
 // the spawner (Higgs: higgsat; Soldier: warriorat, MuleType 4; Cliff: cliffat; Gun, Launcher, Plane: humanat).
-enum class Kind:uint8_t {Higgs,Soldier,Cliff,Gun,Launcher,Plane,SoldierWW2,CliffWW2,SoldierVN,CliffVN,SoldierAFG,MuleFriendly,GunDemens,GunRubber};
-constexpr size_t Kinds=14;
+enum class Kind:uint8_t {Higgs,Soldier,Cliff,Gun,Launcher,Plane,SoldierWW2,CliffWW2,SoldierVN,CliffVN,SoldierAFG,MuleFriendly,GunDemens,GunRubber,LauncherB};
+constexpr size_t Kinds=15;
 enum class Family:uint8_t {Higgs,Soldier,Cliff,Gun,Launcher,Plane};
 // One line per kind: its lab name, family, the Location and ObjectUUID of its file ("" when not read yet), the replay
 // that has it, the resource UUID to prefer when the file holds several of the family ("" none), and why the file is

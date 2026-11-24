@@ -161,7 +161,10 @@ const std::vector<KindInfo>& kinds(){
         // Its body data file streamed beside the area file: its entity resource names the gun's weapon (crash sk4).
         {Kind::Gun,Family::Gun,"gun_ww1",ww1,ww1id,"36 (packed 292, mission 25320)","",ww1src,"ww1_machinegun_game_actor",false,
             "ds/entities/weapons/ww1_machinegun_game_actor","31772803a3744fb588225e2e132d94d3"},
-        {Kind::Launcher,Family::Launcher,"launcher",ww1,ww1id,"36 (packed 292, mission 25320)","",ww1src},
+        // Two shell launcher units in the WW1 area file (live sk6): the one the replay's battle runs (16 live in replay 36)
+        // is "launcher", the other (no live actor there) "launcher_b".
+        {Kind::Launcher,Family::Launcher,"launcher",ww1,ww1id,"36 (packed 292, mission 25320)","165100a4dc534690b049db8db8607ed4",ww1src},
+        {Kind::LauncherB,Family::Launcher,"launcher_b",ww1,ww1id,"36 (packed 292, mission 25320)","85eae7a12ff0475ea5c7bb9870790177",ww1src},
         {Kind::Plane,Family::Plane,"plane",ww1,ww1id,"36 (packed 292, mission 25320)","",ww1src},
         {Kind::SoldierWW2,Family::Soldier,"soldier_ww2",ww2,ww2id,"37 (packed 293)","",census,"warriors_ww2_game_actor"},
         {Kind::CliffWW2,Family::Cliff,"cliff_ww2",ww2,ww2id,"37 (packed 293)","",census},
