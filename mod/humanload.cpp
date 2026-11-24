@@ -608,11 +608,7 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
         if(state.pool){
             uint32_t before=0;
             // A pool the file already has at N or more is kept (WW2 and Vietnam units read 128, live nk1): raised only when smaller.
-#ifndef MUTANT_HUMANLOAD_POOL_KEEP
-            if(!rd(s,R+ResourcePool,before)||before<1||before>=0x2000)return refuse("the unit resource's pool (R+0x20) reads "+std::to_string(before)+"; nothing written");
-#else
             if(!rd(s,R+ResourcePool,before)||before<1||before>PoolCeiling)return refuse("the unit resource's pool (R+0x20) reads "+std::to_string(before)+"; nothing written");
-#endif
             auto raise=[&](uint64_t at,const char* what,bool always)->bool{
                 int32_t now=0;if(!rd(s,at,now))return false;
                 if(!always&&(now<0||uint32_t(now)>=state.pool)){out<<head<<what<<" "<<now<<" (enough"<<(now<0?": no limit":"")<<")\n";return true;}
@@ -621,7 +617,12 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
                 if(back!=state.pool){api.poke32(at,uint32_t(now));return false;}
 #endif
                 state.poked.push_back({at,uint32_t(now),state.pool});out<<head<<what<<" "<<now<<" -> "<<back<<" (read back)\n";return true;};
-            if(!raise(R+ResourcePool,"pool (R+0x20 MaxInstanceCount)",false)||!raise(R+ResourceEntities,"entity count (R+0x24 MaxEntityCount)",false)
+#ifndef MUTANT_HUMANLOAD_POOL_KEEP
+            if(!raise(R+ResourcePool,"pool (R+0x20 MaxInstanceCount)",false)
+#else
+            if(!raise(R+ResourcePool,"pool (R+0x20 MaxInstanceCount)",true)   // the mutant: written even over a larger pool
+#endif
+               ||!raise(R+ResourceEntities,"entity count (R+0x24 MaxEntityCount)",false)
                ||(family(kind)==Family::Soldier&&!raise(R+sp::ResourceReinforceMax,"reinforcement limit (R+0x78 ReinforceMaxCount)",false))){
                 const auto back=pokeBack(s,api,state);return refuse("a pool value did not read back as written: written back:"+back+" not listed");}}
         if(!add.empty()){
