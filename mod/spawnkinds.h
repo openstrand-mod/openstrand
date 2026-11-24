@@ -64,7 +64,7 @@ inline const Kind* table(size_t& n){
         {"gun_rubber",Family::Human,Loader::Resident,48,Roam,6,false,"","","rubber-bullet fixed guns (the open world's own unit, pool 48)"},
         {"launcher",Family::Human,Loader::Stream,64,Roam,6,false,"","","WW1 shell launchers (the unit the battle runs)"},
         {"launcher_b",Family::Human,Loader::Stream,64,Roam,6,false,"","","WW1 shell launchers (the area file's second launcher unit)"},
-        {"plane",Family::Human,Loader::Stream,64,Roam,6,false,"","","WW1 airplanes"},
+        {"plane",Family::Human,Loader::Stream,64,Roam,6,false,"","","the WW1 tank (the airplane actor class of the tank acting scene)"},
     };
     n=sizeof k/sizeof k[0];return k;
 }

@@ -163,9 +163,14 @@ const std::vector<KindInfo>& kinds(){
             "ds/entities/weapons/ww1_machinegun_game_actor","31772803a3744fb588225e2e132d94d3"},
         // Two shell launcher units in the WW1 area file (live sk6): the one the replay's battle runs (16 live in replay 36)
         // is "launcher", the other (no live actor there) "launcher_b".
-        {Kind::Launcher,Family::Launcher,"launcher",ww1,ww1id,"36 (packed 292, mission 25320)","165100a4dc534690b049db8db8607ed4",ww1src},
+        // Its locators are the templates of the launcher scene's objects file (live cl2: the replay's are that scene's copies).
+        {Kind::Launcher,Family::Launcher,"launcher",ww1,ww1id,"36 (packed 292, mission 25320)","165100a4dc534690b049db8db8607ed4",ww1src,"",false,
+            "levels/worlds/_l500_warrior01/leveldata/gl_ld/gl_ld_mission/00320/gimmick/scenes/scn_00320_launcher_a_objects","f66fa2b3e4f4477793902099bbf92499"},
         {Kind::LauncherB,Family::Launcher,"launcher_b",ww1,ww1id,"36 (packed 292, mission 25320)","85eae7a12ff0475ea5c7bb9870790177",ww1src},
-        {Kind::Plane,Family::Plane,"plane",ww1,ww1id,"36 (packed 292, mission 25320)","",ww1src},
+        // The WW1 "airplane" actor is the tank of the tank acting scene (live cl2: its locator's EntityResource is
+        // ds/entities/warriors_mech/pe_ww1_tank); its locator template is in that scene's objects file.
+        {Kind::Plane,Family::Plane,"plane",ww1,ww1id,"36 (packed 292, mission 25320)","",ww1src,"",false,
+            "levels/worlds/_l500_warrior01/leveldata/gl_ld/gl_ld_mission/00320/gimmick/scenes/scn_00320_tank_acting_02_objects","ff061040765546bab81187a66db3d1ea"},
         {Kind::SoldierWW2,Family::Soldier,"soldier_ww2",ww2,ww2id,"37 (packed 293)","",census,"warriors_ww2_game_actor"},
         {Kind::CliffWW2,Family::Cliff,"cliff_ww2",ww2,ww2id,"37 (packed 293)","",census},
         {Kind::SoldierVN,Family::Soldier,"soldier_vn",vn,vnid,"38 (packed 294)","",census,"warriors_vw_game_actor"},
@@ -221,6 +226,7 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
     auto kind=[](const std::string& t)->std::optional<Kind>{return kindNamed(t);};
     if(w[0]=="humanrelease"&&w.size()<=2){c.verb=Verb::Release;if(w.size()==2){c.kind=kind(w[1]);if(!c.kind||family(*c.kind)<Family::Gun)return std::nullopt;}return c;}
     if(w[0]=="humanat"){
+        if(w.back()=="mortar"||w.back()=="gas"){c.shell=w.back()=="mortar"?Shell::Mortar:Shell::Gas;w.pop_back();}
         if(w.size()!=6&&w.size()!=7)return std::nullopt;c.verb=Verb::At;c.kind=kind(w[1]);if(!c.kind||family(*c.kind)<Family::Gun)return std::nullopt;
         try{size_t used=0;const unsigned long n=std::stoul(w[2],&used);if(used!=w[2].size()||n<1||n>MaxAt)return std::nullopt;c.count=uint32_t(n);
             for(size_t i=0;i<3;++i){c.at[i]=std::stod(w[i+3],&used);if(used!=w[i+3].size()||!std::isfinite(c.at[i])||std::fabs(c.at[i])>100000)return std::nullopt;}
@@ -328,7 +334,7 @@ bool load(const discovery::Sampler& s,Kind kind,uint32_t pool,const std::vector<
 }
 namespace {
 // The kind's unit resource among the files' objects and what they reference, the soldiers' known UUID first.
-struct Found {uint64_t resource=0,config=0,locator=0;std::vector<uint64_t> objects;std::string why,chose;};
+struct Found {uint64_t resource=0,config=0,locator=0;std::vector<uint64_t> objects,locators;std::string why,chose;};
 Found search(const discovery::Sampler& s,Kind kind,const State& state){
     Found f;
     for(const auto& x:state.slots){const Ref r=reference(s,x.ref);for(uint64_t o:contents(s,r.object))f.objects.push_back(o);}
@@ -367,7 +373,7 @@ Found search(const discovery::Sampler& s,Kind kind,const State& state){
 #ifndef MUTANT_HUMANLOAD_ACTOR_LOCATOR
         if(locators.empty()&&family(kind)!=Family::Gun){f.why=std::string("no ")+name(kind)+" locator of its class among the files' objects ("+(family(kind)==Family::Plane?"its entity is the locator's EntityResource":"its update reads it untested")+")";return f;}
 #endif
-        f.locator=locators.empty()?0:locators[0];return f;}
+        f.locator=locators.empty()?0:locators[0];f.locators=locators;return f;}
     if(family(kind)==Family::Cliff){
         // His locator: the one DSCliffGameActorLocator of the files whose config (+0xb0) is a DSCliffConfig.
         std::vector<uint64_t> locators;
@@ -556,7 +562,7 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
         if(!made){const auto w=unregister(s,api,state);const auto p=pokeBack(s,api,state);
             log(out.str());return refuse("no unit names the resource after 0x22facd0: weapons "+(w.empty()?std::string("unregistered"):w)+", pool written back:"+p);}
 #endif
-        state.listed=true;state.actors=actors;state.resource=R;state.config=f.config;state.locator=f.locator;state.resourceVtable=rva(s,R);rd(s,R+sp::ResourceUuid,state.uuid);
+        state.listed=true;state.actors=actors;state.resource=R;state.config=f.config;state.locator=f.locator;state.locators=f.locators;state.resourceVtable=rva(s,R);rd(s,R+sp::ResourceUuid,state.uuid);
         out<<head<<"unit "<<hex(made?made->address:0)<<" made (0x22facd0): pool "<<(made?made->pool:0)<<", first id "<<(made?made->first:0)<<"\n";
         log(out.str());}
     const int body=sp::bodyStream(s,state.resource);
@@ -757,7 +763,8 @@ Pool poolOf(const discovery::Sampler& s,Kind kind,uint64_t resource){
     return p;
 }
 }
-uint32_t actorsAt(const discovery::Sampler& s,const State& state,uint32_t count,const sp::Vec3& at,float yaw,ActorState& as,const ActorApi& api,const Log& log){
+Uuid shellUuid(Shell k){return k==Shell::Mortar?uuidOf("220e15ffe1604211a566fd78f6fd5249"):k==Shell::Gas?uuidOf("bf36b861dcfd4765b4473aed00e70592"):Uuid{};}
+uint32_t actorsAt(const discovery::Sampler& s,const State& state,uint32_t count,const sp::Vec3& at,float yaw,ActorState& as,const ActorApi& api,const Log& log,Shell shell){
     const std::string head=std::string("HUMANLOAD humanat ")+name(state.kind)+": ";
     auto refuse=[&](const std::string& why){log(head+"refused: "+why+"\n");return 0u;};
     if(!state.active||family(state.kind)<Family::Gun||!state.complete||state.stale)return refuse("no complete humanload of a gun, launcher or plane kind");
@@ -765,10 +772,20 @@ uint32_t actorsAt(const discovery::Sampler& s,const State& state,uint32_t count,
     if(!std::all_of(at.begin(),at.end(),[](double v){return std::isfinite(v)&&std::fabs(v)<100000;})||!std::isfinite(yaw))return refuse("X Y Z and yaw must be finite");
     if(!api.find||!api.release||!api.insert||!api.poke)return refuse("no native adapter");
     const Family f=family(state.kind);
+    // A launcher's locator by its shell (the ShellResource it names at +0xb0): the first of the files' that does.
+    uint64_t chosen=state.locator;
+    if(f==Family::Launcher&&shell!=Shell::Any){chosen=0;const Uuid want=shellUuid(shell);
+        for(uint64_t l:state.locators)if(!chosen&&get<Uuid>(s,get<uint64_t>(s,l+HiggsLocatorConfig)+8)==want)chosen=l;
+#ifndef MUTANT_HUMANLOAD_SHELL
+        if(!chosen)return refuse(std::string("no launcher locator of the files names the ")+(shell==Shell::Mortar?"mortar":"poison gas")+" shell");
+#else
+        if(!chosen)chosen=state.locator;
+#endif
+    }
 #ifndef MUTANT_HUMANLOAD_ACTOR_CHECK
     // The locator the initializer or the update reads untested: still the file's object of its class.
     if(f!=Family::Gun){const uint64_t want=f==Family::Launcher?LauncherLocatorType:PlaneLocatorType;
-        if(!state.locator||type(s,state.locator)!=want)return refuse("the file's locator "+hex(state.locator)+" is not one of its class any more");}
+        if(!chosen||type(s,chosen)!=want)return refuse("the file's locator "+hex(chosen)+" is not one of its class any more");}
     else if(!api.gunLocator||!api.destroyLocator)return refuse("no gun locator adapter");
 #endif
 #ifndef MUTANT_HUMANLOAD_GUN_WEAPON
@@ -792,7 +809,7 @@ uint32_t actorsAt(const discovery::Sampler& s,const State& state,uint32_t count,
         Owned o=p.slots[slot];
         sp::Vec3 place=at;
         if(count>1){const double a=6.283185307179586*double(n)/double(count);place[0]+=6*std::cos(a);place[1]+=6*std::sin(a);}
-        uint64_t locator=state.locator;
+        uint64_t locator=chosen;
         if(f==Family::Gun){
             locator=api.gunLocator(state.resource,place,yaw);
 #ifndef MUTANT_HUMANLOAD_GUN_LOCATOR
