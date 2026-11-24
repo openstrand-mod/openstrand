@@ -82,7 +82,7 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         return c;}
     if(verb==WarriorAt){
         c.verb=Verb::WarriorAt;if(!weapon()||(w.size()!=4&&w.size()!=5))return std::nullopt;
-        auto n=whole(w[0],MaxMules);if(!n||!*n||!position(1))return std::nullopt;c.count=*n;
+        auto n=whole(w[0],MaxWarriors);if(!n||!*n||!position(1))return std::nullopt;c.count=*n;
         if(w.size()==5){const auto& a=w[4];
             if(a.size()<3||a.size()>18||a.compare(0,2,"0x")||a.find_first_not_of("0123456789abcdefABCDEF",2)!=std::string::npos)return std::nullopt;
             c.address=std::stoull(a.substr(2),nullptr,16);if(!c.address)return std::nullopt;}
@@ -2197,7 +2197,7 @@ std::string warriorNeedsText(uint64_t config,const KeptWarrior* kept,const Warri
 std::vector<uint32_t> requestWarriors(const discovery::Sampler& s,uint64_t base,ReinforceFn fn,FreeFn free,uint64_t path,uint32_t n,uint64_t resource){
     const auto p=warriorPool(s,base,resource);warriorPath(s,base,path);
 #ifndef MUTANT_WARRIOR_NATIVE_ROOM
-    if(!n||n>MaxMules||n>warriorFree(p))throw std::runtime_error("selected warrior unit no longer has requested capacity");
+    if(!n||n>MaxWarriors||n>warriorFree(p))throw std::runtime_error("selected warrior unit no longer has requested capacity");
 #endif
 #ifdef MUTANT_WARRIOR_FORWARD
     resource=0;
@@ -2208,11 +2208,11 @@ void warriorAt(const discovery::Sampler& s,uint64_t base,const Command& c,const 
     auto refuse=[&](const std::string& why){log("SPAWN warriorat refused: "+why+"\n");};
     try{
 #ifndef MUTANT_WARRIOR_INPUT
-        if(c.verb!=Verb::WarriorAt||!c.hasAt||!finite(c.at)||!c.count||c.count>MaxMules)throw std::runtime_error("count 1..8 and finite X Y Z required");
+        if(c.verb!=Verb::WarriorAt||!c.hasAt||!finite(c.at)||!c.count||c.count>MaxWarriors)throw std::runtime_error("count 1.."+std::to_string(MaxWarriors)+" and finite X Y Z required");
 #endif
         if(!api.paths||!api.reinforceSelected||!api.findActor||!api.move)throw std::runtime_error("validated native callbacks unavailable");
 #ifndef MUTANT_WARRIOR_LIMIT
-        if(state.owned.size()+c.count>MaxMules)throw std::runtime_error("owned warrior limit 8; warriorrelease first");
+        if(state.owned.size()+c.count>MaxWarriors)throw std::runtime_error("owned warrior limit "+std::to_string(MaxWarriors)+"; warriorrelease first");
 #endif
         uint64_t resource=c.address;
         if(!resource){for(const auto& u:readUnits(s,base)){
@@ -2795,6 +2795,9 @@ void warriorRestore(const discovery::Sampler& s,uint64_t base,WarriorState& stat
     auto refuse=[&](const std::string& why){log("SPAWN warriorrestore refused: "+why+"\n");};
     if(!state.kept)return refuse("nothing kept (warriorkeep inside the Cliff replay first)");
     if(!api.list||!api.poke||!api.addRef)return refuse("the listing or reference natives are missing");
+#ifndef MUTANT_WARRIOR_STREAMED
+    if(state.kept->streamed)return refuse("the warrior unit was streamed by humanload: nothing to restore (humanunload gives it back)");
+#endif
     auto& k=*state.kept;
 #ifndef MUTANT_WARRIOR_RESTORE_INTACT
     if(const auto why=warriorSame(s,base,k);!why.empty())return refuse(why);
@@ -2887,6 +2890,9 @@ void warriorDrop(const discovery::Sampler& s,uint64_t base,WarriorState& state,c
     auto refuse=[&](const std::string& why){log("SPAWN warriordrop refused: "+why+"\n");};
     if(!state.kept){log("SPAWN warriordrop: nothing kept\n");return;}
     if(!api.release||!api.unlist)return refuse("the release natives are missing");
+#ifndef MUTANT_WARRIOR_STREAMED
+    if(state.kept->streamed)return refuse("the warrior unit was streamed by humanload: humanunload gives it back");
+#endif
     auto& k=*state.kept;
 #ifndef MUTANT_WARRIOR_DROP_OWNED
     if(!state.owned.empty())return refuse(std::to_string(state.owned.size())+" owned warrior(s) still live on this resource: warriorrelease first");
@@ -2993,26 +2999,36 @@ std::string higgsGate(const HiggsContext& c,Verb v){
 bool HiggsState::world(uint64_t p,uint64_t m,bool loaded){
     bool changed=false;
 #ifndef MUTANT_HIGGS_WORLD
-    if(!loaded||!p||!m||p!=porter||m!=manager){changed=owned.has_value();owned.reset();}
+    if(!loaded||!p||!m||p!=porter||m!=manager){changed=!owned.empty();owned.clear();}
 #endif
     porter=loaded?p:0;manager=loaded?m:0;return changed;
 }
 namespace {
 void higgsRequire(bool yes,const std::string& why){if(!yes)throw std::runtime_error(why);}
-struct HiggsPool { WarriorUnits units;uint64_t actor=0;uint32_t id=NoActor;uint8_t live=0; };
+struct HiggsSlot { uint64_t actor=0;uint32_t id=NoActor;uint8_t live=0; };
+struct HiggsPool { WarriorUnits units;std::vector<HiggsSlot> slots;
+    const HiggsSlot* free()const{for(const auto& x:slots)if(!x.live)return &x;return nullptr;}
+    const HiggsSlot* alive()const{for(const auto& x:slots)if(x.live)return &x;return nullptr;}
+    const HiggsSlot* of(uint64_t actor)const{for(const auto& x:slots)if(x.actor==actor)return &x;return nullptr;}
+    uint32_t live()const{uint32_t n=0;for(const auto& x:slots)n+=x.live;return n;} };
+// Every actor of the Higgs unit's pool (1 for the replay's unit, N after humanload ... pool N), each checked: its class,
+// its id (kind 20, first + slot), its live byte and its unit.
 HiggsPool higgsPool(const discovery::Sampler& s,uint64_t b,const KeptWarrior& k){
     HiggsPool p;uint64_t actors=0,r=0,unit=0;uint32_t first=0;
     higgsRequire(warriorUnits(s,b,k.resource,k.uuid,p.units)&&p.units.unit&&p.units.sameUuid==1,"missing/ambiguous Higgs unit or UUID");
     unit=p.units.unit;
 #ifndef MUTANT_HIGGS_POOL
-    higgsRequire(rvaOf(s,b,unit)==HiggsUnitVtable&&p.units.pool==1&&s.read(unit+UnitResource,&r,8)&&r==k.resource
-        &&s.read(unit+UnitFirst,&first,4)&&first<8192&&s.read(unit+UnitActors,&actors,8)&&actors
-        &&s.read(actors,&p.actor,8)&&rvaOf(s,b,p.actor)==HiggsActorVtable
-        &&s.read(p.actor+8,&p.id,4)&&(p.id&NoActor)==((20u<<13)|first)
-        &&s.read(p.actor+ActorLive,&p.live,1)&&p.live<=1&&get<uint64_t>(s,p.actor+ActorUnit)==unit,
-        "Higgs unit/pool/class/id/live contract differs");
+    higgsRequire(rvaOf(s,b,unit)==HiggsUnitVtable&&p.units.pool>=1&&p.units.pool<=MaxHiggsPool&&s.read(unit+UnitResource,&r,8)&&r==k.resource
+        &&s.read(unit+UnitFirst,&first,4)&&first+p.units.pool<=8192&&s.read(unit+UnitActors,&actors,8)&&actors,"Higgs unit/pool contract differs");
+    for(uint32_t i=0;i<p.units.pool;++i){HiggsSlot x;
+        higgsRequire(s.read(actors+8*uint64_t(i),&x.actor,8)&&rvaOf(s,b,x.actor)==HiggsActorVtable
+            &&s.read(x.actor+8,&x.id,4)&&(x.id&NoActor)==((20u<<13)|(first+i))
+            &&s.read(x.actor+ActorLive,&x.live,1)&&x.live<=1&&get<uint64_t>(s,x.actor+ActorUnit)==unit,
+            "Higgs pool actor "+std::to_string(i)+" class/id/live contract differs");
+        p.slots.push_back(x);}
 #else
-    (void)r;(void)first;actors=get<uint64_t>(s,unit+UnitActors);p.actor=get<uint64_t>(s,actors);p.id=get<uint32_t>(s,p.actor+8);p.live=get<uint8_t>(s,p.actor+ActorLive);
+    (void)r;(void)first;actors=get<uint64_t>(s,unit+UnitActors);
+    for(uint32_t i=0;i<p.units.pool&&i<MaxHiggsPool;++i){HiggsSlot x;x.actor=get<uint64_t>(s,actors+8*uint64_t(i));x.id=get<uint32_t>(s,x.actor+8);x.live=get<uint8_t>(s,x.actor+ActorLive);p.slots.push_back(x);}
 #endif
     return p;
 }
@@ -3096,13 +3112,12 @@ void higgsBody(const discovery::Sampler& s,uint64_t b,uint64_t resource){
     (void)b;(void)entity;
 #endif
 }
-void higgsReleaseOwned(const discovery::Sampler& s,uint64_t b,HiggsState& state,const HiggsApi& api){
-    if(!state.owned)return;
-    const auto o=*state.owned;
+// Releases one owned Higgs, verified; throws (ownership kept) when its identity changed or the release did not hold.
+void higgsReleaseOne(const discovery::Sampler& s,uint64_t b,const WarriorOwned& o,const HiggsApi& api){
     higgsRequire(api.find&&api.release,"release/lookup callbacks missing");
 #ifndef MUTANT_HIGGS_OWNED
-    KeptWarrior k;k.resource=o.resource;k.uuid=o.uuid;auto p=higgsPool(s,b,k);
-    higgsRequire(p.units.unit==o.unit&&p.actor==o.actor&&p.id==o.id&&p.live==1&&api.find(o.id)==o.actor,"owned identity changed; nothing released");
+    KeptWarrior k;k.resource=o.resource;k.uuid=o.uuid;const auto p=higgsPool(s,b,k);const auto* x=p.of(o.actor);
+    higgsRequire(p.units.unit==o.unit&&x&&x->id==o.id&&x->live==1&&api.find(o.id)==o.actor,"owned identity changed; nothing released");
 #endif
     const bool released=api.release(o.id);
 #ifndef MUTANT_HIGGS_RELEASE
@@ -3110,7 +3125,14 @@ void higgsReleaseOwned(const discovery::Sampler& s,uint64_t b,HiggsState& state,
 #else
     (void)released;
 #endif
-    state.owned.reset();
+}
+// Every owned Higgs, newest first; one that cannot be released stays owned (and the error is thrown after the rest).
+void higgsReleaseOwned(const discovery::Sampler& s,uint64_t b,HiggsState& state,const HiggsApi& api){
+    std::string failed;
+    for(size_t i=state.owned.size();i-->0;){
+        try{higgsReleaseOne(s,b,state.owned[i],api);state.owned.erase(state.owned.begin()+std::ptrdiff_t(i));}
+        catch(const std::exception& e){failed+=(failed.empty()?"":"; ")+hex(state.owned[i].id)+": "+e.what();}}
+    higgsRequire(failed.empty(),failed);
 }
 }
 void higgsInventory(const discovery::Sampler& s,uint64_t b,const MuleApi& api,const MissionApi& missions,const Log& log){
@@ -3136,7 +3158,7 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
             if(!state.kept){say("nothing kept");return;}
             const auto& h=*state.kept;const auto& k=h.refs;
             try{higgsSame(s,b,h,true);say("intact");}catch(const std::exception& e){say(e.what());}
-            say("resource "+hex(k.resource)+" config "+hex(h.config)+" body stream "+streamText(bodyStream(s,k.resource))+" body "+hex(bodyData(s,k.resource))+" owned "+std::to_string(state.owned.has_value()));
+            say("resource "+hex(k.resource)+" config "+hex(h.config)+" body stream "+streamText(bodyStream(s,k.resource))+" body "+hex(bodyData(s,k.resource))+" owned "+std::to_string(state.owned.size())+(k.streamed?" (streamed by humanload: no reference held)":""));
             for(const auto& hold:k.held)say("held "+hold.what+" "+hex(hold.object)+" references "+std::to_string(refs(s,hold.object)));
             for(const auto& l:k.slots)say("reference "+l.what+" "+pointerField(s,l.at)+(l.set?" (set by higgsrestore)":""));
             weaponsReport(s,b,k,{HiggsRifle,HiggsKnife,0},log,"higgs");
@@ -3147,15 +3169,16 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
         if(c.verb==Verb::HiggsRelease){higgsReleaseOwned(s,b,state,api);say("native lookup gone, live 0, body null (or no owned actor)");return;}
         higgsRequire(rapi.addRef&&rapi.release&&rapi.poke&&api.allocate&&api.free,"reference/memory callbacks missing");
         if(c.verb==Verb::HiggsKeep){
-            higgsRequire(!state.kept&&!state.owned,"something kept/owned already; release and drop first");
+            higgsRequire(!state.kept&&state.owned.empty(),"something kept/owned already; release and drop first");
             KeptHiggs h;auto& k=h.refs;
             for(const auto& u:readUnits(s,b))if(u.vtable==HiggsUnitVtable){higgsRequire(!k.resource,"multiple Higgs resources");k.resource=u.resource;k.uuid=u.uuid;}
             higgsRequire(k.resource&&reflectedType(s,b,k.resource)==HiggsResourceType,"no exact loaded Higgs resource");
             k.resourceVtable=rvaOf(s,b,k.resource);const auto p=higgsPool(s,b,k);
-            higgsRequire(p.live==1&&api.find&&api.find(p.id)==p.actor,"keep needs the replay's live native Higgs actor");
-            h.config=get<uint64_t>(s,p.actor+0x180);h.locator=get<uint64_t>(s,p.actor+0x18);
+            const auto* mission=p.alive();
+            higgsRequire(mission&&api.find&&api.find(mission->id)==mission->actor,"keep needs the replay's live native Higgs actor");
+            h.config=get<uint64_t>(s,mission->actor+0x180);h.locator=get<uint64_t>(s,mission->actor+0x18);
             higgsRequire(reflectedType(s,b,h.config)==HiggsConfigType&&rvaOf(s,b,h.config)==HiggsConfigVtable,"no exact arena config");
-            higgsRequire(s.read(h.config+0x40,h.lives.data(),12)&&s.read(p.actor+0x16c,&h.stamina,4)&&h.stamina>0&&h.stamina<100000000,"phase life/stamina unreadable");
+            higgsRequire(s.read(h.config+0x40,h.lives.data(),12)&&s.read(mission->actor+0x16c,&h.stamina,4)&&h.stamina>0&&h.stamina<100000000,"phase life/stamina unreadable");
             for(auto life:h.lives)higgsRequire(std::isfinite(life)&&life>0&&life<1e8,"invalid phase life");
             higgsBody(s,b,k.resource);k.body=bodyData(s,k.resource);
             try{
@@ -3173,11 +3196,15 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
             weaponsKeep(s,b,k,{HiggsRifle,HiggsKnife,0},rapi,log,HiggsKeep);
 #endif
             state.kept=std::move(h);say("ready: "+std::to_string(state.kept->refs.held.size())+" objects held, "+std::to_string(state.kept->refs.slots.size())+" reference slots, "+std::to_string(state.kept->arrays.size())+" arrays; mission actor untouched");return;}
-        higgsRequire(state.kept.has_value(),"nothing kept; higgskeep in replay 34 first");
+        higgsRequire(state.kept.has_value(),"nothing kept; higgskeep in replay 34 first, or humanload higgs");
         auto& h=*state.kept;auto& k=h.refs;
+#ifndef MUTANT_HIGGS_STREAMED
+        // humanload's objects hold no reference and need no restore; humanunload gives them back.
+        higgsRequire(!k.streamed||c.verb==Verb::HiggsAt,"the Higgs unit was streamed by humanload: humanunload gives it back");
+#endif
         if(c.verb==Verb::HiggsDrop){
 #ifndef MUTANT_HIGGS_DROP_LIVE
-            higgsRequire(!state.owned,"owned actor remains; higgsrelease first");
+            higgsRequire(state.owned.empty(),"owned actor remains; higgsrelease first");
 #endif
             higgsSame(s,b,h,false);
             WarriorUnits units;higgsRequire(warriorUnits(s,b,k.resource,k.uuid,units),"unreadable unit list");
@@ -3211,7 +3238,7 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
             state.kept.reset();say("unit removed, restored references/arrays undone, holds returned");return;}
         higgsSame(s,b,h,c.verb==Verb::HiggsAt);
         if(c.verb==Verb::HiggsRestore){
-            higgsRequire(!state.owned&&rapi.list&&rapi.link,"owned actor or missing listing/link callback");
+            higgsRequire(state.owned.empty()&&rapi.list&&rapi.link,"owned actor or missing listing/link callback");
             WarriorUnits units;higgsRequire(warriorUnits(s,b,k.resource,k.uuid,units),"unreadable unit list");
 #ifndef MUTANT_HIGGS_UUID
             higgsRequire(units.sameUuid==(units.unit?1u:0u),"another resource has the held UUID");
@@ -3246,8 +3273,8 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
             if(const auto why=weaponsRestore(s,b,k,rapi,c.mode==1?WeaponEntity::Held:WeaponEntity::None,log,HiggsRestore);!why.empty())say("weapons: "+why+"; higgsat refuses while a weapon id has no complete parameter");
 #endif
             if(!units.unit){k.listed=true;k.manager=get<uint64_t>(s,b+ActorManagerSlot);rapi.list(k.resource);}
-            const auto p=higgsPool(s,b,k);say("unit "+hex(p.units.unit)+" pool 1 live "+std::to_string(p.live)+" body stream "+streamText(bodyStream(s,k.resource))+"; higgskept until loaded");return;}
-        higgsRequire(c.verb==Verb::HiggsAt&&c.hasAt&&finite(c.at)&&!state.owned,"finite X Y Z required, or owned actor remains");
+            const auto p=higgsPool(s,b,k);say("unit "+hex(p.units.unit)+" pool "+std::to_string(p.units.pool)+" live "+std::to_string(p.live())+" body stream "+streamText(bodyStream(s,k.resource))+"; higgskept until loaded");return;}
+        higgsRequire(c.verb==Verb::HiggsAt&&c.hasAt&&finite(c.at),"finite X Y Z required");
 #ifndef MUTANT_HIGGS_PHASE
         higgsRequire(c.mode<=1,"phase 2/final finish and scripted transitions are gated; select 0 or 1");
 #endif
@@ -3257,7 +3284,8 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
         // the stream: creating from it would mistake an object reference for a streaming lease.
         const auto currentBody=bodyData(s,k.resource),currentEntity=get<uint64_t>(s,currentBody+BodyEntityResource);
         const auto oldEntity=std::find_if(k.slots.begin(),k.slots.end(),[&](const WarriorSlot& l){return l.owner==k.body&&l.at==k.body+BodyEntityResource;});
-        higgsRequire(currentBody!=k.body&&oldEntity!=k.slots.end()&&currentEntity!=oldEntity->object,
+        // A streamed unit's body data was never retained: the stream the listing asked for loaded it now.
+        if(!k.streamed)higgsRequire(currentBody!=k.body&&oldEntity!=k.slots.end()&&currentEntity!=oldEntity->object,
             "body/entity still the retained objects; wait for a fresh stream load, do not use cleared deep dependencies");
 #endif
         // The body's weapon component asks the weapon system for these three ids and reads the answer untested
@@ -3266,17 +3294,21 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
 #ifndef MUTANT_HIGGS_WEAPON_AT
         higgsRequire(weapons().empty(),"the body's weapon component would fault (0x293a5c1): "+weapons());
 #endif
-        const auto p=higgsPool(s,b,k);
+        const auto p=higgsPool(s,b,k);const auto* slot=p.free();
 #ifndef MUTANT_HIGGS_ROOM
-        higgsRequire(!p.live,"Higgs pool occupied; mission actors are never released here");
+        higgsRequire(slot,"Higgs pool of "+std::to_string(p.units.pool)+" fully occupied ("+std::to_string(state.owned.size())+" owned); mission actors are never released here (humanload higgs pool N makes a larger pool)");
+#else
+        if(!slot)slot=&p.slots.at(0);
 #endif
         higgsRequire(api.find&&api.release&&api.insert,"native callbacks missing");
 #ifndef MUTANT_HIGGS_ROOM
-        higgsRequire(!api.find(p.id),"free ID still resolves");
+        higgsRequire(!api.find(slot->id),"free ID still resolves");
 #endif
         // Reserve ownership before insertion: a native exception may already have set live. Cleanup uses the known
         // free pool identity, never a returned ID that could name a mission actor.
-        WarriorOwned o{p.id,p.actor,p.units.unit,k.resource,k.uuid};state.owned=o;
+        // The unit's insertion (0x2dcff20) takes the first actor whose live byte is 0: the slot chosen here.
+        WarriorOwned o{slot->id,slot->actor,p.units.unit,k.resource,k.uuid};state.owned.push_back(o);
+        auto forget=[&]{state.owned.erase(std::remove_if(state.owned.begin(),state.owned.end(),[&](const WarriorOwned& x){return x.id==o.id&&x.actor==o.actor;}),state.owned.end());};
         try{
             uint32_t id=NoActor;const bool inserted=api.insert(p.units.unit,c.at,id);
             higgsRequire(inserted&&id==o.id&&api.find(id)==o.actor&&get<uint8_t>(s,o.actor+ActorLive)==1,"insert/out-ID/native lookup mismatch");
@@ -3309,14 +3341,14 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
             rapi.poke(o.actor+0x158,&h.lives.at(c.mode),4);rapi.poke(o.actor+0x15c,&h.stamina,4);
             higgsRequire(get<uint64_t>(s,o.actor+0x180)==h.config&&get<uint8_t>(s,o.actor+0x154)==phase
                 &&get<float>(s,o.actor+0x158)==h.lives.at(c.mode),"config/phase/life write not verified");
-            say("created id "+hex(o.id)+" actor "+hex(o.actor)+" phase "+std::to_string(phase)+" life "+field<float>(s,o.actor+0x158)+" ring 8 radius 12 Z "+std::to_string(c.at[2])+"; LOD/body/AI/damage unverified");
+            say("created id "+hex(o.id)+" actor "+hex(o.actor)+" phase "+std::to_string(phase)+" life "+field<float>(s,o.actor+0x158)+" ring 8 radius 12 Z "+std::to_string(c.at[2])+"; owned "+std::to_string(state.owned.size())+" of pool "+std::to_string(p.units.pool)+"; LOD/body/AI/damage unverified");
         }catch(...){
-            if(!get<uint8_t>(s,o.actor+ActorLive)){state.owned.reset();throw;}
+            if(!get<uint8_t>(s,o.actor+ActorLive)){forget();throw;}
             // Repair the mandatory config root before cleanup too: a native allocation failure must not leave a
             // live actor with null +0x180 even if its release is subsequently refused.
             if(!get<uint64_t>(s,o.actor+0x180))higgsSetSlot(s,rapi,o.actor+0x180,h.config);
             // A malformed output or half-initializer must never return a live actor to the update loop unchecked.
-            higgsReleaseOwned(s,b,state,api);say("creation failed: actor released before update");throw;}
+            higgsReleaseOne(s,b,o,api);forget();say("creation failed: actor released before update");throw;}
     }catch(const std::exception& e){log("SPAWN "+std::string(name)+" refused: "+e.what()+"\n");}
 }
 
@@ -3581,7 +3613,7 @@ HiggsApi nativeHiggs(discovery::Sampler& s){
             if(!get<uint64_t>(s,b+rva)||!imageObject(s,b,get<uint64_t>(s,b+rva)))throw std::runtime_error("Higgs initializer/update singleton missing");
         KeptWarrior k;k.resource=get<uint64_t>(s,unit+UnitResource);k.uuid=uuidAt(s,k.resource+ResourceUuid);
         const auto p=higgsPool(s,b,k);higgsBody(s,b,k.resource);
-        if(p.units.unit!=unit||p.live||!finite(at))throw std::runtime_error("Higgs pool changed at native boundary");
+        if(p.units.unit!=unit||!p.free()||!finite(at))throw std::runtime_error("Higgs pool changed (no free actor) at native boundary");
         alignas(16) std::array<uint8_t,0x58> setup{};
         const uint32_t name=0x68696767;std::memcpy(setup.data(),&name,4);std::memcpy(setup.data()+8,at.data(),24);
         const float rotation[9]={1,0,0,0,1,0,0,0,1};std::memcpy(setup.data()+0x20,rotation,36);
