@@ -448,7 +448,7 @@ static void spawnTraps(){
     CHECK(refusal(spawnJob("{\"kind\":\"dragon\",\"count\":1,\"at\":[1,2,3]}")).find("not a spawn kind")!=std::string::npos);
     CHECK(!refusal(spawnJob("{\"kind\":\"titan\",\"count\":65,\"at\":[1,2,3]}")).empty()&&!refusal(spawnJob("{\"kind\":\"titan\",\"count\":1}")).empty());
     CHECK(!refusal(spawnJob("{\"kind\":\"btarea\",\"count\":2,\"at\":[1,2,3],\"spread\":5}")).empty()&&refusal(spawnJob("{\"kind\":\"btarea\",\"count\":2,\"at\":[1,2,3],\"spread\":80}")).empty());
-    CHECK(refusal(spawnJob("{\"kind\":\"hands\",\"count\":1,\"at\":[1,2,3]}")).empty());   // refused when it would run, not in the document
+    CHECK(refusal(spawnJob("{\"kind\":\"ghost\",\"count\":1,\"at\":[1,2,3]}")).empty());   // refused when it would run, not in the document
     // The line and its cleanup carry the trap's key.
     Action a;a.kind=ActionKind::Spawn;a.spawn="titan";a.count=3;a.at={728,159.75,252.5};a.behaviour=mod::spawnkinds::Behaviour::Hold;a.spread=30;
     CHECK(line(a,0,7)&&line(a,0,7)->text=="spawn titan 3 728 252.5 159.75 hold spread 30 tag 7"&&!line(a,0,0));
@@ -459,7 +459,7 @@ static void spawnTraps(){
      CHECK(g.check(d,f,2000).find("every 5 s")!=std::string::npos);}
     {Gate g;Dispatch d;d.action=a;Facts e=f;e.arenaBosses=false;CHECK(g.check(d,e,1000).find("job_arena_bosses")!=std::string::npos);}
     {Gate g;Dispatch d;d.action=a;d.action.spawn="soldier";d.action.behaviour=mod::spawnkinds::Behaviour::Roam;Facts e=f;e.limit=Tier::Enemies;e.arenaBosses=false;CHECK(g.check(d,e,1000).empty());}
-    {Gate g;Dispatch d;d.action=a;d.action.spawn="hands";d.action.behaviour=mod::spawnkinds::Behaviour::Roam;CHECK(g.check(d,f,1000).find("not available")!=std::string::npos);}
+    {Gate g;Dispatch d;d.action=a;d.action.spawn="ghost";d.action.behaviour=mod::spawnkinds::Behaviour::Roam;CHECK(g.check(d,f,1000).find("not available")!=std::string::npos);}
     // The glue: posted with a key when it fires, the run on after a refusal, cleaned up at the stage's end, a fail, an abandon.
     auto sample=[](uint64_t ms,double x){Sample s;s.ms=ms;s.at={x,10,0};s.flagsKnown=true;s.vitals=Vitals::Ok;s.cases=3;return s;};
     auto texts=[](std::vector<mod::jobrunner::Post> v){std::vector<std::string> o;for(auto& p:v)o.push_back(p.text);return o;};
@@ -479,10 +479,10 @@ static void spawnTraps(){
      Sample r=sample(ms+=100,151);r.vehicle=true;g.tick(r,f,ms);for(auto& p:texts(g.takePosts()))posts.push_back(p);   // no vehicles: failed
      CHECK(g.runner()->state()==State::Failed&&!find(posts,"despawn tag ").empty()&&g.trapsOpen()==0);}
     // A refused kind: said, the run goes on, nothing to clean up.
-    {mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(spawnJob("{\"kind\":\"hands\",\"count\":1,\"at\":[1330,200,216]}"),"race",f,&why));uint64_t ms=1000;std::vector<std::string> posts,lines;
+    {mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(spawnJob("{\"kind\":\"ghost\",\"count\":1,\"at\":[1330,200,216]}"),"race",f,&why));uint64_t ms=1000;std::vector<std::string> posts,lines;
      for(double x=0;x<=150;x+=0.6){g.tick(sample(ms+=100,x),f,ms);for(auto& p:texts(g.takePosts()))posts.push_back(p);for(auto& l:g.takeLines())lines.push_back(l);}
      bool said=false;for(auto& l:lines)said|=l.find("not available")!=std::string::npos;
-     CHECK(said&&find(posts,"spawn hands").empty()&&g.trapsOpen()==0&&g.runner()->state()==State::Running);}
+     CHECK(said&&find(posts,"spawn ghost").empty()&&g.trapsOpen()==0&&g.runner()->state()==State::Running);}
 }
 
 // The server's side (jobclient.h): its policy over the config; one run's reports (the start with the convoy id, events at
