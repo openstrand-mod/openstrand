@@ -12152,6 +12152,22 @@ Binary, for several Higgs: his unit's update (`vt[+0x90]` `0x2ff01a0`) realizes 
 (`unit+0x48[0]`, `0x2ff01e1..0x2ff022f`) before the generic LOD mover (`0x22f9300`); whether a second actor of a pool of
 N gets a body from the mover alone is not established (the watch shows LOD and body per Higgs).
 
+### Launcher and "airplane" locators: the templates of their scenes' objects files (live cl2, 2026-11-24)
+
+`humanscene plane` in replay 36: the live shell launchers' locators (`DSShellLauncherGameActorLocator`) are objects
+22..31 of the instance collection of scene `5029f02c…`, and the live airplane actor's locator object 1 of the instance
+collection of scene `b770ba84…`: copies the scenes make when they are instantiated. Both Scene objects are objects of
+the WW1 area file (five levels down); their objects files are
+`levels/worlds/_l500_warrior01/leveldata/gl_ld/gl_ld_mission/00320/gimmick/scenes/scn_00320_launcher_a_objects`
+`f66fa2b3…` and `.../scn_00320_tank_acting_02_objects` `ff061040…`, which hold the templates. The launchers' locators
+name `ds/entities/weapons/projectile_mortar_shell` `220e15ff…` or `.../projectile_poison_gas_shell` `bf36b861…` at
+`+0xb0`; the airplane actor's names `ds/entities/warriors_mech/pe_ww1_tank` `fc902e4f…`: the WW1 "airplane" unit drives
+the tank of the tank acting scene.
+
+The mod: `launcher` and `plane` stream those objects files beside the area file and take the templates (their
+references load with them); `humanat launcher N X Y Z [yaw] [mortar|gas]` inserts with a locator whose ShellResource is
+that shell (refused when none is). `launcher_b`'s scene (no live actor in the read) is not known.
+
 ### Two shell launcher units in the WW1 area file (live sk6, 2026-11-24)
 
 `humanloaded launcher` found two shell launcher unit resources in the WW1 area file: `165100a4…` (the unit the replay's
