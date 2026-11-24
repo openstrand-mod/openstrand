@@ -475,8 +475,17 @@ bool Holder::spawnOne(const discovery::Sampler& s,const Snapshot& snap,Kind kind
         return refuse("not verified: the free actor's setup vt[+0xb8] is "+hex(unit->freeActorSetupRva)+", not "+hex(setup)
                       +" (the one read in ds.exe for a null locator); nothing written");
 #endif
+    // A gazer gets the resource's DefaultConfig: with no config the setup takes StrayConfig (no locator, no area) and
+    // sets flag bit 20, and the unit's update releases that stray gazer within seconds (live sk1, 2026-11-24).
+    uint64_t config=0;
+    if(kind==Kind::Gazer){
+#ifndef MUTANT_BTAREA_STRAY
+        if(!rd(s,unit->resource+GazerDefaultConfig,config)||!config)
+            return refuse("the gazer resource's DefaultConfig (R+0x58) is null or unreadable; nothing written");
+#endif
+    }
     uint32_t outId=NoActor;
-    const bool ok=api.insert(unit->unit,at,outId);
+    const bool ok=api.insert(unit->unit,at,config,outId);
     const uint32_t masked=outId&NoActor;
     const uint64_t found=(ok&&masked!=NoActor&&outId!=0)?api.findActor(outId):0;
     // Verify `found` is actually inside this exact unit's pool and live == 1.
@@ -779,7 +788,7 @@ Api nativeApi(discovery::Sampler& s){
         uint64_t m=0;if(!rd(*sp,b+ActorManagerSlot,m)||!m)return false;
         return reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(b+ActorReleaseFn)(m,&id);
     };
-    a.insert=[sp,b](uint64_t unit,const Vec3& at,uint32_t& outId){
+    a.insert=[sp,b](uint64_t unit,const Vec3& at,uint64_t config,uint32_t& outId){
         if(!actorPins(*sp)||!unit||!finite(at))return false;
         uint64_t vt=0,slot=0;
         if(!rd(*sp,unit,vt)||!rd(*sp,vt+UnitInsertSlot,slot)||slot!=b+GenericInsertFn)return false;
@@ -789,6 +798,7 @@ Api nativeApi(discovery::Sampler& s){
         std::memcpy(setup.data()+8,at.data(),24);
         const float rot[9]={1,0,0, 0,1,0, 0,0,1};
         std::memcpy(setup.data()+0x20,rot,36);
+        std::memcpy(setup.data()+0x58,&config,8);
         return reinterpret_cast<bool(*)(uint64_t,const void*,uint32_t*)>(b+GenericInsertFn)(unit,setup.data(),&outId);
     };
     return a;
