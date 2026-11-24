@@ -499,7 +499,10 @@ struct Runtime final:ds::Transport {
         {   // A load with a territory kept or an arena held: seen once, the held set read and logged (farWorld).
             const bool held=!farState.kept.empty()||!farState.arena.empty();
             const auto look=held?spawnLook():mod::spawners::KeepClear::Look{};
-            mod::spawners::farWorld(*sampler,sampler->base,farState,look.loaded,look.porter,look.manager,[this](const std::string& row){note(row.c_str());});}
+            // A ghostkeep copy is freed at a world change: the far api for that (only while one is held).
+            std::optional<mod::spawners::FarApi> farApi;
+            for(const auto& k:farState.kept)if(k.copy&&!farApi)try{farApi=mod::spawners::nativeFar(*sampler);}catch(const std::exception&){}
+            mod::spawners::farWorld(*sampler,sampler->base,farState,look.loaded,look.porter,look.manager,[this](const std::string& row){note(row.c_str());},farApi?&*farApi:nullptr);}
         if(mod::spawners::holding(farState)){   // path=hold: each held titan's move helper on its own route (after farWorld saw the world)
             if(!holdApi&&!holdUnavailable){
                 try{holdApi=mod::spawners::nativeHold(*sampler);}
@@ -807,6 +810,7 @@ struct Runtime final:ds::Transport {
             else if(c.verb==V::ArenaKeep){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::arenaKeep(*sampler,sampler->base,c,farState,farApi,log);}
             else if(c.verb==V::ArenaDrop){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::arenaDrop(*sampler,sampler->base,farState,farApi,log);}
             else if(c.verb==V::CatcherKeep){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::catcherKeep(*sampler,sampler->base,c,porter,farState,farApi,log);}
+            else if(c.verb==V::GhostKeep){auto farApi=mod::spawners::nativeFar(*sampler);if(!mod::spawners::ghostKeep(*sampler,sampler->base,farState,farApi,log))spawnRefused("ghostkeep refused (the mod log says why)");}
             else if(c.verb==V::CatcherFar){
                 auto api=mod::spawners::nativeCatcher(*sampler);auto farApi=mod::spawners::nativeFar(*sampler);farApi.porter=porter;
                 auto r=mod::spawners::catcherFar(*sampler,sampler->base,c,api,farApi,farState,log);
@@ -855,6 +859,9 @@ struct Runtime final:ds::Transport {
     // The boss API (bossapi.h): titans, whales, octopuses and quads placed at will. Its Director is stepped on the game thread (tickBosses);
     // its executor is the lab lines' own functions, so every check of theirs applies.
     mod::bossapi::Director bosses;uint32_t bossPoolAsk=0;
+    bool ghostArena=false;   // the ghost's source: the octopus arena loaded for it by the Director (given back with it)
+    bool ghostCopyKept(){for(const auto& k:farState.kept)if(k.copy&&mod::spawners::intact(*sampler,sampler->base,k).empty())return true;return false;}
+    bool ghostSourceKept(){for(const auto& k:farState.kept)if(!k.copy&&(k.type==0||k.type==1)&&mod::spawners::intact(*sampler,sampler->base,k).empty())return true;return false;}
     void runBossLine(const mod::bossapi::Command& c){
         namespace ba=mod::bossapi;
         if(!(config.puppetProbe&&!cargoCommand.empty())){note("BOSSAPI refused: needs puppet_probe (the lab's command files)\n");return;}
@@ -880,14 +887,31 @@ struct Runtime final:ds::Transport {
         auto record=[this,idOf](uint32_t key)->std::optional<mod::multiboss::Fight>{const uint32_t id=idOf(key);if(id==sp::NoActor)return std::nullopt;
             for(const auto& f:mod::multiboss::read(*sampler).fights)if(f.active&&f.id==id)return f;
             return std::nullopt;};
-        // The arena kind of each boss (arenakinds.h): titan and whale, the octopus and the quad by their arena files.
-        auto arena=[](ba::Kind k){using AK=mod::arenakinds::Kind;static const AK a[]={AK::Titan,AK::Whale,AK::Octopus,AK::Quad};return a[size_t(k)];};
+        // The arena kind of each boss (arenakinds.h): titan and whale, the octopus and the quad by their arena files; the
+        // ghost's source is the octopus's arena (its territory template is copied: spawners.h ghostKeep).
+        auto arena=[](ba::Kind k){using AK=mod::arenakinds::Kind;static const AK a[]={AK::Titan,AK::Whale,AK::Octopus,AK::Quad,AK::Octopus};return a[size_t(k)];};
         auto command=[arena](ba::Kind k,al::Verb v){al::Command c;c.verb=v;c.kind=arena(k);const auto& i=mod::arenakinds::info(*c.kind);c.boss=i.planBoss;c.uuid=i.sceneUuid;return c;};
         ba::Exec x;x.log=log;
-        x.load=[this,command](ba::Kind k,uint32_t pool,std::string& why){al::Command c=command(k,al::Verb::Load);c.templateRoute=true;
+        x.load=[this,command,arena](ba::Kind k,uint32_t pool,std::string& why){
+            if(k==ba::Kind::Ghost){
+                if(pool>1){why="the ghost's unit is the area file's own, with a pool of 1";return R::Refused;}
+                if(ghostSourceKept()){ghostArena=false;return R::Ok;}   // an octopus or quad territory kept already: copied from it
+                if(arenaLoads[arenaIndex(arena(k))].active){why="the octopus arena is held by another load (the ghost copies its territory)";return R::Refused;}
+                al::Command c=command(k,al::Verb::Load);c.templateRoute=true;
+                if(runArenaLoad(c,true,&why)!=al::Progress::Complete)return R::Refused;ghostArena=true;return R::Ok;}
+            al::Command c=command(k,al::Verb::Load);c.templateRoute=true;
             c.pool=pool>1?pool:0;bossPoolAsk=pool;const auto p=runArenaLoad(c,true,&why);bossPoolAsk=0;return p==al::Progress::Complete?R::Ok:R::Refused;};
-        x.loaded=[this,command](ba::Kind k,std::string& why){const auto p=runArenaLoad(command(k,al::Verb::Loaded),true,&why);
+        x.loaded=[this,command](ba::Kind k,std::string& why){
+            if(k==ba::Kind::Ghost&&!ghostArena&&ghostSourceKept()){   // the source is kept: the copy is all that is left
+                if(!ghostCopyKept()){sp::Command g;g.verb=sp::Verb::GhostKeep;runSpawner(g,anchorNow(),true,0,false);}
+                if(ghostCopyKept())return R::Ok;why="ghostkeep refused (the mod log says why)";return R::Refused;}
+            const auto p=runArenaLoad(command(k,al::Verb::Loaded),true,&why);
             if(p==al::Progress::Refused)return R::Refused;if(p==al::Progress::Waiting)return R::Waiting;
+            if(k==ba::Kind::Ghost){
+                if(!arenaKept(0)){sp::Command keep;keep.verb=sp::Verb::CatcherKeep;keep.type=0;runSpawner(keep,anchorNow(),true,0,false);}
+                if(!arenaKept(0)){why="the octopus territory is not kept yet";return R::Waiting;}
+                if(!ghostCopyKept()){sp::Command g;g.verb=sp::Verb::GhostKeep;runSpawner(g,anchorNow(),true,0,false);}
+                if(ghostCopyKept())return R::Ok;why="ghostkeep refused (the mod log says why)";return R::Refused;}
             const uint8_t type=ba::catcherType(k);if(arenaKept(type))return R::Ok;
             sp::Command keep;keep.verb=sp::Verb::CatcherKeep;keep.type=type;runSpawner(keep,anchorNow(),true,0,false);
             if(arenaKept(type))return R::Ok;why="the arena's territory is not kept yet";return R::Waiting;};
@@ -896,10 +920,17 @@ struct Runtime final:ds::Transport {
             if(auto no=sp::gate(g);!no.empty()){why=no;return R::Refused;}
             auto farApi=sp::nativeFar(*sampler);size_t held=0;sp::giveBack(*sampler,sampler->base,farState,farApi,ba::catcherType(k),[this](const std::string& row){note(row.c_str());},&held);
             if(held){why=std::to_string(held)+" kept territory(ies) stay held";return R::Refused;}
-            if(!arenaLoads[arenaIndex(arena(k))].active)return R::Ok;
-            return runArenaLoad(command(k,al::Verb::Unload),true,&why)==al::Progress::Complete?R::Ok:R::Refused;};
+            if(k==ba::Kind::Ghost){   // the copy freed above; the octopus arena only when it was loaded for the ghost
+                if(!ghostArena)return R::Ok;
+                sp::giveBack(*sampler,sampler->base,farState,farApi,0,[this](const std::string& row){note(row.c_str());},&held);
+                if(held){why=std::to_string(held)+" octopus territory(ies) stay held";return R::Refused;}}
+            if(!arenaLoads[arenaIndex(arena(k))].active){if(k==ba::Kind::Ghost)ghostArena=false;return R::Ok;}
+            const bool done=runArenaLoad(command(k,al::Verb::Unload),true,&why)==al::Progress::Complete;
+            if(done&&k==ba::Kind::Ghost)ghostArena=false;
+            return done?R::Ok:R::Refused;};
         x.spawn=[this](uint32_t key,ba::Kind k,const ba::Vec3& at,ba::Behaviour b,std::string& why){
-            sp::Command c;c.verb=sp::Verb::CatcherFar;c.at=at;c.hasAt=true;c.type=ba::catcherType(k);c.mode=0;c.keyed=true;c.trap=key;c.fights=uint8_t(mod::multiboss::MaxFights);
+            // The ghost's territory has no scene record: catcherfar's stand-in (S 1) is set there for its fight.
+            sp::Command c;c.verb=sp::Verb::CatcherFar;c.at=at;c.hasAt=true;c.type=ba::catcherType(k);c.mode=k==ba::Kind::Ghost?1:0;c.keyed=true;c.trap=key;c.fights=uint8_t(mod::multiboss::MaxFights);
             c.path=b==ba::Behaviour::Hold?sp::PathMode::Hold:b==ba::Behaviour::Toward?sp::PathMode::Toward:sp::PathMode::Move;
             if(runSpawner(c,anchorNow(),true,0,false))return R::Ok;why=spawnWhy;return R::Refused;};
         x.entity=[record](uint32_t key)->uint64_t{const auto f=record(key);return f?f->entity:0;};

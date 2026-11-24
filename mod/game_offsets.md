@@ -12272,9 +12272,15 @@ nearest wins (`C+0x328`); the fight's unit is `0x22fac00(M, T+0x70)`. The listin
 territory with a resource; for a resource that already has a unit it records the resource in `C+0x318` and makes no
 second unit (`0x22facd0` only for the others), so unlisting never takes such a unit away. So a ghost fight needs one
 listed `DSCatcherTerritoryLocator` whose `T+0x70` is the ghost's unit resource; the census found none in any file.
-Not built: a mod-owned copy of a kept template territory (the octopus's or quad's) with `T+0x70` set to the resident
-ghost resource, kept and borrowed by `catcherfar X Y Z 4 1 K`; what `DSCatcherGhostComponent` and
-`DSCatcherGhostMapResource` need is unread.
+Built as `ghostkeep` (spawners.h `ghostKeep`, 2026-11-24, fake tests only): a copy of a kept octopus or quad template
+territory (its first 0x200 bytes, in 0x400 bytes of mod memory) with `T+0x70` the resident ghost resource (the one
+catcher unit whose resource's `+0x58` is 4, body data loaded, no live actor), `T+0x88` null (so its parameter is the
+ghost resource's `+0x60`), `T+0x1e0` null (catcherfar's stand-in record, S 1), the UUID's last byte changed and its
+count `+0x18` set to 0x100000 (no engine release reaches 0). The source stays kept while the copy is; giveBack frees the
+copy (VirtualFree) once no far fight borrows it and nothing lists it, and a world change frees it with the far fights
+that borrow it, without reading or writing it. bossapi's `ghost` loads the octopus arena for the source. Unknown: the
+territory object's full size (bytes past 0x200 read as zero in the copy), whether the game writes into containers the
+copy shares with its source, and what `DSCatcherGhostComponent` and `DSCatcherGhostMapResource` need.
 
 **The hunter manager (read in ds.exe, 2026-11-24).** `*(image+0x7becbd0)` is torn down (`vt[0](1)`, slot nulled) at
 `0x2e0a3f1` in the same sequence as the gazer manager `*(image+0x7bebec0)`; about 60 code sites read the slot. Its
