@@ -1135,6 +1135,7 @@ struct Runtime final:ds::Transport {
             mod::gear::Node n;n.entity=entity;n.vtable=sampler->base+vtable;n.moverVtable=sampler->base+mover;n.helper=helper;n.flags=visible?mod::gear::FlagVisible:0;out.push_back(n);};
         piece(0x7001,mod::gear::BackpackVtable,mod::gear::BackpackMoverVtable,"HLP_Backpack",worn&1);
         piece(0x7002,mod::gear::EntityVtable,mod::gear::HelperMoverVtable,"HLP_Hcuf",worn&2);
+        piece(0x7003,mod::gear::WeaponVtable,mod::gear::HelperMoverVtable,"HLP_WeaponHolster",worn&4);   // a weapon (others_weapon), shown with bit 2
         return out;
 #else
         return mod::gear::snapshot(*sampler,porter);
@@ -1149,6 +1150,7 @@ struct Runtime final:ds::Transport {
     void makeGears(mod::gear::Api api) {
         gears=std::make_unique<mod::gear::Mirrors>(std::move(api),[this](uint64_t body){return gearSite(body);},[this]{return gearNodes(gearPorter);},
             sampler->base,[this](const std::string& row){note(row.c_str());});
+        gears->weaponAt(config.othersWeapon);   // lab others_weapon: where a weapon a player's set names hangs ("" off)
     }
     // Where the copy of a backpack is (the cases hang on it). The fake world's copies have no place of their own: the body's.
     mod::Pose packPose(uint64_t pack,uint64_t body) {
@@ -7782,6 +7784,13 @@ struct Runtime final:ds::Transport {
             // As the single mirror did: off removes the partner body's copies and stops; on lets it make them again.
             if(command=="on"+stamp){gearOn=true;if(auto* one=gears->of(0))one->start();note("GEAR on\n");}
             else if(command=="off"+stamp){gearOn=false;if(auto* one=gears->of(0))one->stop();note("GEAR off\n");}
+            // Lab: "weapon hand|holster|HLP_... <stamp>" moves the weapon other players' bodies hold (only with others_weapon).
+            else if(command.rfind("weapon ",0)==0&&command.size()>7+stamp.size()&&command.compare(command.size()-stamp.size(),stamp.size(),stamp)==0){
+                auto at=command.substr(7,command.size()-7-stamp.size());if(at=="hand")at="HLP_R_Hand";
+                bool helper=at.size()>4&&at.size()<=mod::gear::MaxHelper&&at.compare(0,4,"HLP_")==0&&at.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_")==std::string::npos;
+                if(config.othersWeapon.empty())note("GEAR weapon refused: others_weapon is off\n");
+                else if(at!=mod::gear::WeaponHolster&&!helper)note("GEAR weapon refused: hand, holster or HLP_...\n");
+                else{gears->weaponAt(at);note(("GEAR weapon at "+at+"\n").c_str());}}
             else note("GEAR ignored command for another process\n");
         }
         // gearOn: the partner's body (partner_gear, or the command). forOthers: the other players' bodies (others_gear).
