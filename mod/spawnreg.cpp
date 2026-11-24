@@ -72,7 +72,7 @@ bool Registry::release(uint32_t key,std::string& why){
     if(it==groups_.end()){why="no group "+std::to_string(key);return false;}
     auto& g=it->second;
     if(g.state==State::Queued){g.state=State::Gone;g.why="released before it was placed";return true;}
-    if(g.state==State::Placing||g.state==State::Alive){g.state=State::Releasing;g.retry=0;return true;}
+    if(g.state==State::Placing||g.state==State::Alive){g.state=State::Releasing;g.retry=0;g.releasing=0;return true;}
     if(g.state==State::Releasing)return true;
     why="group "+std::to_string(key)+" is "+name(g.state)+" already";return false;
 }
@@ -136,7 +136,15 @@ bool Registry::stepKind(const std::string& kind,const Backend& b,uint64_t now){
     return false;
 }
 void Registry::step(const Look& look,uint64_t now){
+    if(look.gameOver||look.loading){
+        // The world is going: every group is its, forgotten once; what is placed meanwhile waits for the next world.
+#ifndef MUTANT_SPAWNREG_GAME_OVER
+        if(!between_)forget(look.gameOver?"world changed (a Game Over)":"world changed (a load)");
+        between_=true;seen_=false;
+#endif
+        settled_=0;return;}
     if(!look.loaded||!look.porter||!look.manager){settled_=0;return;}
+    between_=false;
     if(seen_&&(look.porter!=porter_||look.manager!=manager_)){
 #ifndef MUTANT_SPAWNREG_WORLD
         forget("another world (a load, a Game Over): its handles name other actors there");
@@ -148,6 +156,10 @@ void Registry::step(const Look& look,uint64_t now){
     // Releases first (one call a tick), then what became of the groups, then one load or place step.
     for(auto& [key,g]:groups_){
         if(g.state!=State::Releasing||now<g.retry)continue;
+        if(!g.releasing)g.releasing=now;
+#ifndef MUTANT_SPAWNREG_RELEASE_FOREVER
+        if(now-g.releasing>ReleaseMs){g.state=State::Gone;g.why="release timed out ("+g.why+")";g.alive=0;continue;}
+#endif
         const auto* k=spawnkinds::find(g.p.kind);const Backend& b=backends_[size_t(k->family)];
         std::string why;const auto r=b.release?b.release(g,why):Result::Ok;
         if(r==Result::Ok){g.state=State::Gone;g.why="released";g.alive=0;}

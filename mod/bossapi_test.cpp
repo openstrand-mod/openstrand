@@ -86,6 +86,14 @@ void checks(){
      size_t unload=r.g.calls.size(),load=0;for(size_t i=0;i<r.g.calls.size();++i){if(r.g.calls[i]=="unload titan"&&unload==r.g.calls.size())unload=i;if(r.g.calls[i]=="load titan 1")load=i;}
      CHECK(unload<r.g.calls.size()&&load>unload&&r.in(State::Spawning)==1);}
     {Run r;r.place(Kind::Titan,1);r.look.loaded=false;r.steps(80);CHECK(r.g.calls.empty());}   // nothing while the world is not loaded
+    // A Game Over with the world standing (live gm1): the whale releasing is forgotten at once, no end in the dying
+    // world; a titan asked meanwhile waits for the next world, after the old load is given back.
+    {Run r;auto w=r.place(Kind::Whale,1);r.steps(80);r.g.entities.insert(w[0]);r.steps(3);std::string why;r.d.release(w[0],why);
+     r.g.endRefuses=true;r.steps(2);r.look.loaded=false;r.look.gameOver=true;r.steps(1);
+     CHECK(r.in(State::Gone)==1&&r.d.bosses().at(w[0]).why.find("Game Over")!=std::string::npos);
+     const size_t ends=r.g.count("end");auto t=r.place(Kind::Titan,2);r.steps(50);CHECK(r.in(State::Queued)==2&&r.g.count("end")==ends);
+     r.look.gameOver=false;r.look.loaded=true;r.g.endRefuses=false;r.g.fights.clear();r.steps(150);
+     CHECK(r.g.count("unload whale")==1&&r.g.count("load titan 2")==1&&r.in(State::Spawning)==2);}
     // The whale controller: set to the fight's own parameter only when its setup ran and +0xd8 names a parameter of its class.
     {Mem m;CHECK(m.fix(Mem::PO)=="fixed"&&m.get<uint64_t>(Mem::C+ControllerParameter)==Mem::PO);CHECK(m.fix(Mem::PO)=="ok");}
     {Mem m;m.put<uint8_t>(Mem::C+ControllerPending,1);CHECK(m.fix(Mem::PO).find("setup")!=std::string::npos&&m.get<uint64_t>(Mem::C+ControllerParameter)==Mem::PT);}

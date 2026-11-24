@@ -69,7 +69,10 @@ thread (`tickSpawnReg`):
 3. A group whose members are all gone (beaten, their fight ended) is gone.
 4. `release(key)`, `releaseOwner(owner)` (a job trap's tag) or `releaseAll()`: each family's release for that group's
    members only, tried again every second until done; once nothing of a streamed kind is wanted, its load is given back.
-5. Another world (a load, a Game Over: another porter entity or actor manager): every group is forgotten without a call
+5. A Game Over or an Annihilation (its flag, the Game Over menu, PlayerDied: even while the world still stands) or a
+   load: every group is forgotten at once (`gone: world changed`), the boss API's bosses too; groups placed meanwhile
+   wait for the next world. A release that never succeeds ends after 60 s, with why.
+6. Another world (a load, a Game Over: another porter entity or actor manager): every group is forgotten without a call
    (its handles name other actors there); loads are given back once the world settled (5 s). A titan fight in a Game
    Over is ended before the load by the lab titans' watch (`bosstrap.h` `GameOverWatch`).
 
