@@ -156,7 +156,7 @@ void checks(){
     CHECK(parse("humanloaded run","run")->verb==Verb::Loaded);CHECK(parse("humanunload soldier run","run")->kind==Kind::Soldier);
     for(auto t:{"humanload higgs","humanload quad run","humanload higgs pool 0 run","humanload higgs pool 65 run","humanload higgs levels/a run","humanload higgs Levels/A 0102030405060708090a0b0c0d0e0f10 run",
                 "humanload higgs levels/a 00000000000000000000000000000000 run","humanload higgs noslash 0102030405060708090a0b0c0d0e0f10 run","humanscene run","humanscene 0x0 run","humanloaded higgs soldier run","humanunload 1 run",
-                "humanload higgs a/1 0102030405060708090a0b0c0d0e0f10 a/2 0102030405060708090a0b0c0d0e0f10 a/3 0102030405060708090a0b0c0d0e0f10 a/4 0102030405060708090a0b0c0d0e0f10 a/5 0102030405060708090a0b0c0d0e0f10 run"})
+                "humanload higgs a/1 0102030405060708090a0b0c0d0e0f10 a/2 0102030405060708090a0b0c0d0e0f10 a/3 0102030405060708090a0b0c0d0e0f10 a/4 0102030405060708090a0b0c0d0e0f10 a/5 0102030405060708090a0b0c0d0e0f10 a/6 0102030405060708090a0b0c0d0e0f10 a/7 0102030405060708090a0b0c0d0e0f10 run"})
         CHECK(!parse(t,"run"));
     // No file given: the kind's known files (the live read), each asked for its own Location.
     for(Kind k:{Kind::Higgs,Kind::Soldier,Kind::Cliff}){Fake f(k);auto s=f.sampler();CHECK(!knownFiles(k).empty());
@@ -190,6 +190,9 @@ void checks(){
     // pool N: written before the unit is made, read back, written back at the unload.
     {Fake f;CHECK(f.ask(3));f.arrive();f.poll();CHECK(f.get<uint32_t>(R+ResourcePool)==3&&f.get<uint32_t>(R+ResourceEntities)==3&&f.get<uint32_t>(U+sp::UnitPool)==3);
      f.bodyIn();CHECK(f.poll()==Progress::Complete);CHECK(f.giveBack());CHECK(f.get<uint32_t>(R+ResourcePool)==1&&f.get<uint32_t>(R+ResourceEntities)==1);}
+    // A pool the file has at N or more already (128 in the WW2 and Vietnam files, live nk1): kept, nothing written.
+    {Fake f;f.put<uint32_t>(R+ResourcePool,128);CHECK(f.ask(8));f.arrive();f.poll();CHECK(f.state.listed&&f.get<uint32_t>(R+ResourcePool)==128&&f.said("128 (enough)")&&f.get<uint32_t>(U+sp::UnitPool)==128);
+     f.bodyIn();CHECK(f.poll()==Progress::Complete&&f.giveBack()&&f.get<uint32_t>(R+ResourcePool)==128);}
     {Fake f;f.pokeWorks=false;CHECK(f.ask(3));f.arrive();CHECK(f.poll()==Progress::Refused&&!f.state.listed&&f.order().find('L')==std::string::npos);}
     // Refusals before any write.
     {Fake f;f.ask();f.calls.clear();CHECK(!f.ask()&&f.calls.empty());}                                          // once
@@ -262,7 +265,10 @@ void checks(){
      f.put<uint64_t>(LOCT,B+JunkVt);f.put<int32_t>(COLL+al::CollectionCount,6);f.put<uint64_t>(OA+40,SC);f.kind=Kind::LauncherB;auto s=f.sampler();
      CHECK(load(s,Kind::LauncherB,0,f.files(),f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;}));f.arrive();
      CHECK(f.poll()==Progress::Refused&&f.said("objects file: \"levels/worlds/test/human_weapons\" 77")&&f.said("1 scene(s) among the files' objects"));}
-    CHECK(kindNamed("plane")==Kind::Plane&&std::string(name(Kind::Plane))=="tank"&&kindNamed("launcher_vn")==Kind::LauncherVN&&knownFiles(Kind::PlaneWW2).size()==1);
+    CHECK(kindNamed("plane")==Kind::Plane&&std::string(name(Kind::Plane))=="tank"&&kindNamed("launcher_vn")==Kind::LauncherVN&&knownFiles(Kind::LauncherWW2).size()==1);
+    // Scenes' objects files (live sc1) come after the area file: their locator templates are what the kind places.
+    CHECK(knownFiles(Kind::LauncherB).size()==3&&knownFiles(Kind::LauncherB)[1].location.find("scn_00320_launcher_acting_00_objects")!=std::string::npos&&knownFiles(Kind::LauncherB)[1].uuid[0]==0xfa);
+    CHECK(knownFiles(Kind::TankWW2).size()==3&&knownFiles(Kind::TankWW2)[2].uuid[0]==0x6f&&knownFiles(Kind::PlaneVN).size()==3&&knownFiles(Kind::PlaneWW1).size()==4&&knownFiles(Kind::GunVN).size()==6&&knownFiles(Kind::GunWW2).size()==1);
     // Two launcher units in the file (live sk6): each kind takes its own by UUID; without one the choice is refused.
     for(Kind k:{Kind::Launcher,Kind::LauncherB}){Fake f(Kind::Launcher);f.object(R2,0x3f10000,0x16);f.put<uint64_t>(R2+sp::BodyStream,BH);f.put<uint32_t>(R2+ResourcePool,2);
      const Uuid a{{0x16,0x51,0x00,0xa4,0xdc,0x53,0x46,0x90,0xb0,0x49,0xdb,0x8d,0xb8,0x60,0x7e,0xd4}},b{{0x85,0xea,0xe7,0xa1,0x2f,0xf0,0x47,0x5e,0xa5,0xc7,0xbb,0x98,0x70,0x79,0x01,0x77}};
@@ -294,6 +300,12 @@ void checks(){
      auto s=f.sampler();CHECK(!load(s,Kind::GunRubber,0,{},f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;})&&f.said("no gun_rubber unit is in the world"));}
     {Fake f(Kind::Gun);f.api().units.list(R);f.text(GTXT,"ds/entities/weapons/demens_fixed_gun_game_actor");f.bodyIn();   // gun_ww1 is not a resident demens gun
      auto s=f.sampler();load(s,Kind::Gun,0,{},f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;});CHECK(!f.said("loaded already")&&!f.state.resident);}
+    // gun_ww2 / gun_vn (no body of their own): the resident Demens gun neither blocks nor stands in (live nk1); a gun of no
+    // other kind's body does block.
+    {Fake f(Kind::Gun);f.api().units.list(R);f.text(GTXT,"ds/entities/weapons/demens_fixed_gun_game_actor");f.bodyIn();
+     auto s=f.sampler();CHECK(load(s,Kind::GunWW2,0,f.files(),f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;})&&!f.said("loaded already")&&!f.state.resident);}
+    {Fake f(Kind::Gun);f.api().units.list(R);f.text(GTXT,"ds/entities/weapons/ww2_fixed_gun_game_actor");f.bodyIn();
+     auto s=f.sampler();CHECK(!load(s,Kind::GunVN,0,f.files(),f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;})&&f.said("loaded already"));}
     // The kinds table: WW2 and Vietnam from the live census, warriors_afg from the WW2 file, the friendly MULEs area02's.
     {CHECK(kinds().size()==Kinds&&kindNamed("soldier_vn")==Kind::SoldierVN&&family(Kind::CliffWW2)==Family::Cliff&&!knownFiles(Kind::SoldierWW2).empty());
      CHECK(knownFiles(Kind::SoldierAFG)[0].location==knownFiles(Kind::SoldierWW2)[0].location&&knownFiles(Kind::SoldierVN)[0].uuid[0]==0x1d&&knownFiles(Kind::MuleFriendly)[0].uuid[0]==0xf6);
@@ -328,6 +340,13 @@ void checks(){
     {Fake f(Kind::Soldier);f.put<uint64_t>(LOCT+0x60,0);f.put<int32_t>(COLL+al::CollectionCount,6);f.put<uint64_t>(OA+40,NEST1);
      for(uint64_t n:{NEST1,NEST2}){f.zero(n,0x80);f.put(n,B+al::CollectionClass);f.put<int32_t>(n+al::CollectionCount,1);f.put<uint64_t>(n+al::CollectionArray,n+0x60);}
      f.put<uint64_t>(NEST1+0x60,NEST2);f.put<uint64_t>(NEST2+0x60,R);CHECK(f.ask());f.arrive();CHECK(f.poll()==Progress::Waiting&&f.state.listed&&f.state.resource==R&&f.said("objects by class"));}
+    // tank_ww2: of the airplane locators, only one whose entity (+0xb0) a file named for the tank holds (live nk2).
+    for(const char* held:{"ds/entities/warriors_mech/pe_ww2_tank","ds/entities/warriors_mech/pe_ww2_fighter"}){Fake f(Kind::TankWW2);const uint64_t E3=X+0xd200,E=X+0xd300;
+     f.put<uint64_t>(SMO+al::StreamMap,X+0xd000);f.put<uint32_t>(SMO+al::StreamMapSize,1);f.zero(X+0xd000,al::BucketSize);f.put<uint32_t>(X+0xd000,5);
+     f.put<int32_t>(X+0xd000+al::BucketCount,2);f.put<uint64_t>(X+0xd000+al::BucketEntries,X+0xd100);f.put<uint64_t>(X+0xd100,SE);f.put<uint64_t>(X+0xd108,E3);
+     f.zero(E3,0x40);f.put<uint64_t>(E3,X+0xd280);f.text(X+0xd280,held);f.put<uint64_t>(E3+al::EntryObject,E);f.object(E,JunkVt,0x51);f.put<uint64_t>(LOCT+HiggsLocatorConfig,E);
+     CHECK(f.ask());f.arrive();const auto p=f.poll();const bool tank=std::strstr(held,"tank")!=nullptr;
+     CHECK(f.said(std::string("held by \"")+held+"\""));CHECK(tank?p!=Progress::Refused&&f.state.locator==LOCT:p==Progress::Refused&&f.said("names an entity of a file whose Location holds \"tank\""));}
     // humanscene plane: the live airplane's locator (beyond the first eight of a large pool) and what it names at +0xb0.
     {Fake f(Kind::Plane);f.put<uint32_t>(R+ResourcePool,12);f.api().units.list(R);
      for(uint32_t i=0;i<12;++i){const uint64_t a=X+0x16000+0x200*uint64_t(i);f.zero(a,0x200);f.put<uint64_t>(a,B+PlaneActorVtable);f.put<uint64_t>(ACT+8*i,a);f.put<uint64_t>(a+sp::ActorUnit,U);}
