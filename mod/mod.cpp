@@ -999,7 +999,7 @@ struct Runtime final:ds::Transport {
                 const auto& st=humanLoads[humanIndex(*k)];
                 if(!st.active){why="the load was given back";return R::Refused;}
                 line("humanloaded "+kind);   // complete: handed to warriorat / higgsat (runHumanLoad)
-                if(!st.active){why="humanloaded refused (the mod log says why)";return R::Refused;}
+                if(!st.active){why=hl::family(*k)==hl::Family::Cliff?"humanloaded refused (for Cliff: his locator or config not found in the area file? the mod log says)":"humanloaded refused (the mod log says why)";return R::Refused;}
                 if(st.complete)return R::Ok;
                 why="the unit's file is streaming";return R::Waiting;};
             b.unload=[this,line](const std::string& kind,std::string& why){
@@ -1026,18 +1026,32 @@ struct Runtime final:ds::Transport {
                 else if(f>=hl::Family::Gun){const auto before=idsOf(actorMade.owned);
                     hl::Command c;c.verb=hl::Verb::At;c.kind=*k;c.count=g.p.count;c.at=g.p.at;c.yaw=g.p.yaw;runHumanLoad(c,true);
                     m=newIds(actorMade.owned,before);}
-                else{why="Cliff is not placed by the registry";return R::Refused;}
+                else{   // Cliff (WW1, WW2, Vietnam): cliffat with the locator his load found in its area file, one per point
+                    const auto& load=humanLoads[humanIndex(*k)];
+                    if(!load.active||!load.complete){why="no complete humanload "+g.p.kind;return R::Refused;}
+                    if(!load.locator){note(("SPAWNREG "+g.p.kind+": no Cliff locator was found in its area file: nothing placed\n").c_str());
+                        why="no Cliff locator in the "+g.p.kind+" area file";return R::Refused;}
+                    const auto before=idsOf(cliffMade.owned);
+                    try{const auto api=hl::nativeCliff(*sampler);uint64_t manager=0;sampler->read(sampler->base+sp::ActorManagerSlot,&manager,8);
+                        cliffMade.world(anchorNow().entity,manager,true);
+                        for(const auto& at:sr::points(g.p.at,g.p.count,g.p.spread))hl::cliffAt(*sampler,load,at,cliffMade,api,[this](const std::string& row){note(row.c_str());});}
+                    catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
+                    m=newIds(cliffMade.owned,before);}
                 if(m.empty())why="none made (the mod log says why)";
                 return R::Ok;};
             b.alive=[this](const sr::Group& g){
                 const auto k=hl::kindNamed(g.p.kind);if(!k)return uint32_t(0);
                 const auto f=hl::family(*k);
-                return f==hl::Family::Soldier?stillOwned(warriorMade.owned,g.members):f==hl::Family::Higgs?stillOwned(higgsMade.owned,g.members):stillOwned(actorMade.owned,g.members);};
+                return f==hl::Family::Soldier?stillOwned(warriorMade.owned,g.members):f==hl::Family::Higgs?stillOwned(higgsMade.owned,g.members)
+                    :f==hl::Family::Cliff?stillOwned(cliffMade.owned,g.members):stillOwned(actorMade.owned,g.members);};
             b.release=[this](const sr::Group& g,std::string& why){
                 const auto k=hl::kindNamed(g.p.kind);if(!k)return R::Ok;
                 const auto f=hl::family(*k);bool done=true;
                 if(f==hl::Family::Soldier)done=releaseOnly(warriorMade.owned,g.members,[&]{sp::Command c;c.verb=sp::Verb::WarriorRelease;runSpawner(c,anchorNow(),true,0,false);});
                 else if(f==hl::Family::Higgs)done=releaseOnly(higgsMade.owned,g.members,[&]{sp::Command c;c.verb=sp::Verb::HiggsRelease;runSpawner(c,anchorNow(),true,0,false);});
+                else if(f==hl::Family::Cliff)done=releaseOnly(cliffMade.owned,g.members,[&]{   // by id: cliffrelease releases the owned list it is given
+                    try{const auto api=hl::nativeCliff(*sampler);hl::cliffRelease(*sampler,cliffMade,api,[this](const std::string& row){note(row.c_str());});}
+                    catch(const std::exception& e){note((std::string("SPAWNREG Cliff release unavailable: ")+e.what()+"\n").c_str());}});
                 else done=releaseOnly(actorMade.owned,g.members,[&]{hl::Command c;c.verb=hl::Verb::Release;c.kind=*k;runHumanLoad(c,true);});
                 if(!done){why="some stay (the mod log says why)";return R::Refused;}
                 return R::Ok;};
