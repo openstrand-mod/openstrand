@@ -24,12 +24,31 @@ bool printable(const std::string& s,size_t most,bool empty){
     return s.empty()||(s.front()!=' '&&s.back()!=' ');
 }
 std::string metres(double d){return std::to_string(long(std::lround(d)))+" m";}
+// Why a place "here" is not taken now ("" when it is).
+std::string unplaced(const Here& h){
+    if(!h.known)return "your place is not known";
+#ifndef MUTANT_STRANDBOX_UNSETTLED
+    if(!h.settled)return "your porter's height is still changing (falling?): place it once he stands";
+#endif
+    return {};
+}
 Result refuse(std::string why){Result r;r.ok=false;r.line="refused: "+std::move(why);return r;}
 Result done(std::string what,Effect e=Effect::None){Result r;r.ok=true;r.line=std::move(what);r.effect=e;return r;}
 Param num(std::string name,int64_t min,int64_t max,int64_t value,int64_t step=1){Param p;p.name=std::move(name);p.min=min;p.max=max;p.value=value;p.step=step;return p;}
 Row mkrow(std::string name,std::string verb,std::vector<Param> params={}){Row r;r.name=std::move(name);r.verb=std::move(verb);r.params=std::move(params);return r;}
 Row textRow(std::string name,std::string verb,size_t most,std::vector<Param> params={}){Row r=mkrow(std::move(name),std::move(verb),std::move(params));r.text=true;r.textMax=most;return r;}
 Row later(std::string name,std::string why){Row r;r.name=std::move(name);r.notYet=std::move(why);return r;}
+}
+void HeightWatch::feed(const jobs::Point& at,uint64_t now){
+    seen_.push_back({now,at.y});
+    while(!seen_.empty()&&seen_.front().first+SettleMs<now)seen_.pop_front();
+    if(seen_.size()>256)seen_.pop_front();
+}
+bool HeightWatch::settled(uint64_t now) const {
+    if(seen_.empty()||seen_.back().first+SettleMs<now)return false;
+    double lo=seen_.front().second,hi=lo;
+    for(auto& x:seen_)if(x.first+SettleMs>=now){lo=std::min(lo,x.second);hi=std::max(hi,x.second);}
+    return hi-lo<=SettleMetres;
 }
 const char* pageName(Page p){return PageNames[size_t(p)];}
 const char* onName(unsigned k){return k<=OnLast?OnNames[k]:"?";}
@@ -266,7 +285,7 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
     auto n=[&](size_t i)->std::optional<int64_t>{return i<w.size()?number(w[i]):std::nullopt;};
     // Opening a draft works with none open.
     if(v=="new"){
-        if(!h.known)return result(refuse("your place is not known"));
+        if(auto no=unplaced(h);!no.empty())return result(refuse(no));
         fresh(h);active_=true;shown_=true;level_=0;page_=0;row_=0;changed();edits_=0;
         return result(done("new job: start here; record a line (Line) or drop checkpoints (Points)",Effect::Show));}
     if(v=="open"){
@@ -315,7 +334,7 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
     if(v=="rec"){
         const std::string what=w.size()>1?w[1]:"";
         if(what=="start"){if(recording_)return result(refuse("already recording"));
-            if(!h.known)return result(refuse("your place is not known"));
+            if(auto no=unplaced(h);!no.empty())return result(refuse(no));
             raw_.clear();if(draft_.line)raw_=draft_.line->decoded;
             recording_=true;rawAt_=0;sample(h,now);
             return result(done(draft_.line?"recording: the line goes on from its end":"recording: walk or drive the line, then stop"));}
@@ -354,7 +373,7 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
     // ---- Points ----
     if(v=="start"||v=="cp"){
         auto r=n(1);if(!r||*r<int64_t(jobs::ZoneMin)||*r>int64_t(jobs::ZoneMax))return result(refuse("a radius is 2 to 50 m"));
-        if(!h.known)return result(refuse("your place is not known"));
+        if(auto no=unplaced(h);!no.empty())return result(refuse(no));
         if(v=="start"){remember();draft_.start.at=h.at;draft_.start.radius=unsigned(*r);changed();return result(done("start here, "+std::to_string(*r)+" m"));}
         if(draft_.checkpoints.size()>=jobs::CheckpointsMax)return result(refuse("at most 200 checkpoints"));
         remember();jobs::Checkpoint c;c.id=nextId('c');c.at=h.at;c.radius=unsigned(*r);c.name="CP "+std::to_string(draft_.checkpoints.size()+1);
@@ -377,7 +396,7 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
         return result(done("checkpoint "+std::to_string(*x)+" is now "+std::to_string(later?*x+1:*x-1)));}
     // ---- Areas ----
     if(v=="area"){auto r=n(1);if(!r||*r<2||*r>int64_t(jobs::CircleMax))return result(refuse("a circle's radius is 2 to 500 m"));
-        if(!h.known)return result(refuse("your place is not known"));
+        if(auto no=unplaced(h);!no.empty())return result(refuse(no));
         if(draft_.areas.size()>=jobs::AreasMax)return result(refuse("at most 64 areas"));
         remember();jobs::Area a;a.id=nextId('a');a.circle=true;a.at=h.at;a.radius=unsigned(*r);draft_.areas.push_back(a);changed();
         return result(done("area "+std::to_string(draft_.areas.size())+" ("+a.id+") here, "+std::to_string(*r)+" m"));}
@@ -396,7 +415,7 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
             a.kind=jobs::ActionKind::BossTrap;a.boss=bossName(unsigned(*k));}
         else{if(*k<1||*k>int64_t(jobs::MuleTrapMax))return result(refuse("a MULE trap has 1 to 8 MULEs"));a.kind=jobs::ActionKind::MuleTrap;a.count=unsigned(*k);}
         const int64_t at=n(5).value_or(0);
-        if(at==0){if(!h.known)return result(refuse("your place is not known"));a.at=h.at;}
+        if(at==0){if(auto no=unplaced(h);!no.empty())return result(refuse(no));a.at=h.at;}
         else if(at>0&&size_t(at)<=draft_.checkpoints.size())a.at=draft_.checkpoints[size_t(at-1)].at;
         else return result(refuse("there is no checkpoint "+std::to_string(at)));
         a.where=jobs::Where::Self;
@@ -415,7 +434,7 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
         a.spread=*r?unsigned(*r):unsigned(info->spread);
         if(a.spawn=="btarea"&&a.spread<10)return result(refuse("a BT area's radius (spread) is 10 to 500 m"));
         const int64_t at=n(8).value_or(0);
-        if(at==0){if(!h.known)return result(refuse("your place is not known"));a.at=h.at;}
+        if(at==0){if(auto no=unplaced(h);!no.empty())return result(refuse(no));a.at=h.at;}
         else if(at>0&&size_t(at)<=draft_.checkpoints.size())a.at=draft_.checkpoints[size_t(at-1)].at;
         else return result(refuse("there is no checkpoint "+std::to_string(at)));
         a.where=jobs::Where::Self;

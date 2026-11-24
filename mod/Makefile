@@ -885,9 +885,9 @@ jobs-test: build/jobs-test
 test: jobs-test
 # Strandbox, the job editor (jobeditor.h): pages, pickers, edits checked by the job parser, the dry run's document in the
 # runner; one mutant for every protection.
-JOBEDITOR_SRC = jobeditor_test.cpp jobeditor.cpp jobs.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
-JOBEDITOR_MUTANTS = STRANDBOX_SPAWN_ANY STRANDBOX_SPAWN_FORMAT STRANDBOX_NO_CHECK STRANDBOX_SAVE_INVALID STRANDBOX_TRAP_ANY STRANDBOX_UNDO_KEEPS STRANDBOX_PUBLISH_ANY
-build/jobeditor-test: $(JOBEDITOR_SRC) jobeditor.h jobs.h spawnkinds.h storyjobs.inc route.h ../world/json.h | build
+JOBEDITOR_SRC = jobeditor_test.cpp jobeditor.cpp jobaction.cpp jobs.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
+JOBEDITOR_MUTANTS = STRANDBOX_UNSETTLED STRANDBOX_SPAWN_ANY STRANDBOX_SPAWN_FORMAT STRANDBOX_NO_CHECK STRANDBOX_SAVE_INVALID STRANDBOX_TRAP_ANY STRANDBOX_UNDO_KEEPS STRANDBOX_PUBLISH_ANY
+build/jobeditor-test: $(JOBEDITOR_SRC) jobeditor.h jobaction.h jobs.h spawnkinds.h storyjobs.inc route.h ../world/json.h | build
 	$(CXX) $(FLAGS) $(JOBEDITOR_SRC) -o $@
 jobeditor-test: build/jobeditor-test
 	./build/jobeditor-test

@@ -4,6 +4,7 @@
 // rules digest; boss kinds with no open-world spawner (Higgs, Cliff) are refused, the whale and the titan offered; the
 // spawn rows take every kind of the spawn registry, refused ones named with their reason.
 #include "jobeditor.h"
+#include "jobaction.h"
 #include <cassert>
 #include <cstdio>
 #include <string>
@@ -120,6 +121,22 @@ int main(){
     {auto r=e.apply("spawn "+std::to_string(mod::spawnkinds::indexOf("hands"))+" 1 1 0 3 0 60 0",at(0,0));assert(!r.ok&&r.line.find("not available")!=std::string::npos);}
     {auto r=e.apply("spawn "+std::to_string(mod::spawnkinds::indexOf("whale"))+" 1 0 0 3 0 60 0",at(0,0));assert(!r.ok&&r.line.find("cannot hold")!=std::string::npos);}
     assert(!e.apply("spawn 0 65 1 0 3 0 60 0",at(0,0)).ok&&!e.apply("spawn 999 1 1 0 3 0 60 0",at(0,0)).ok);
+    // The height of a place "here" is the porter's (presence y), and the posted line carries it as the game's z (live jsp1:
+    // spawns posted 165 m under the ground came from a porter who had fallen there; the line itself must carry his height).
+    {const auto soldier=std::to_string(mod::spawnkinds::indexOf("soldier"));
+     assert(e.apply("spawn "+soldier+" 3 1 0 3 0 60 0",at(1225,335,149)).ok);
+     const auto doc=jobs::parse(e.document());assert(doc);const auto& a=doc->triggers.back().actions[0];
+     assert(a.at.x==1225&&a.at.y==149&&a.at.z==335);
+     const auto l=mod::jobaction::line(a,0,7);assert(l&&l->text=="spawn soldier 3 1225 335 149 roam spread 6 tag 7");
+     assert(e.apply("trigdel 0",at(0,0)).ok);}
+    // A porter whose height still changes (falling): no place "here" (the trap would keep a height he passed through).
+    {jobeditor::Here falling=at(1225,335,-16);falling.settled=false;const auto n=e.draft().triggers.size();
+     auto r=e.apply("spawn 0 1 1 0 3 0 60 0",falling);assert(!r.ok&&r.line.find("still changing")!=std::string::npos&&e.draft().triggers.size()==n);
+     assert(!e.apply("cp 6",falling).ok&&!e.apply("mule 2 3 0 60 0",falling).ok);}
+    {jobeditor::HeightWatch w;assert(!w.settled(0));
+     for(uint64_t t=0;t<=1200;t+=100)w.feed({0,149.0+0.002*double(t%300),0},t);assert(w.settled(1200));   // standing (small steps)
+     for(uint64_t t=1300;t<=2000;t+=100)w.feed({0,149.0-10.0*double(t-1200)/100.0,0},t);assert(!w.settled(2000));   // falling
+     assert(!w.settled(5000));}   // no recent sample
     assert(e.apply("rain 60 2 2 0",at(0,0)).ok);
     assert(e.valid()&&jobs::tier(e.draft())==jobs::Tier::Boss&&e.draft().triggers.size()==4);
     assert(e.apply("trigdel 0",at(0,0)).ok&&e.draft().triggers.size()==3&&jobs::tier(e.draft())==jobs::Tier::Boss);
