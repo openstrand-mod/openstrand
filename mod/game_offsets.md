@@ -12931,7 +12931,7 @@ has run in a game.
   lives, what changes in the hunter manager (0x200 bytes) and in the object it keeps (`HANDS hunter manager ...`,
   `HANDS crowd object ...`), for the next run's evidence. The ghost's fight in the same area ended within 30 s; the
   mod logs what changes in its fight record (0x110 bytes) and its territory copy until and after the end
-  (`BOSSAPI ghost fight record ...`, `BOSSAPI ghost territory ...`). The record's writers found so far: `0x2a003d0`
+  (later replaced by the per-frame `GHOSTTRACE`, below). The record's writers found so far: `0x2a003d0`
   sets every record inactive (`+0xf0`) at once (a reset), `0x29f42a0` copies records; what ends one ghost fight is
   not read.
 - Live hg8 (2026-11-25), in the BT area at 668,252 with heavy rain: the request wrote its place into the hunter manager
@@ -12947,6 +12947,25 @@ has run in a game.
   effect slot) was gone at the next read, under 0.5 s after the ghost's entity appeared, with no change seen in
   between; nothing in the copy changed either. Whatever removes it acts at once on a type-4 fight away from a catch;
   the ghost stays refused.
+- **What ends a ghost fight (read in ds.exe, 2026-11-25).** A record goes only in the manager update (`0x2a72350`, at
+  `0x2a724b2..0x2a7268b`: a record whose `+0xf0` is set has its actor released, its effect slot returned, and is swapped
+  out); `0x2a77850`, called just before, only refreshes each record's weak entity. Record `+0xf0` is set by
+  `0x2a6ad30(C, id)` (find by `+0x20`, set `+0xf0` 1) and by `0x2a003d0`; `0x2a6ad30` has seven callers:
+  `DSCatcherBaseComponent` (vtable `0x3daf340`, message table `0x4c007e0..`) handlers: its `MsgEntityUpdate`
+  (`0x2a56d30`, message `0x4b02a60`) once its timer `+0x290` runs out and the flags at `*(image+0x7bf6e88)+0x8/+0x10` allow (`0x2a57de0`: sets
+  `+0x265`, `C+0x2cc`, then `+0x274`; `0x2a57c3f` calls `0x2a003d0` on the other branch); message `0x4c61410`
+  (`0x2a287e0`) and message `0x4c60f70` with `0x503b6505` (`0x2a2c860`), both setting `+0x274` after the call and only
+  while `+0x50` is set (otherwise they call `0x23512a0` and `0x235b8f0` on the entity); its entity-exit handler (message `0x4b032a0`,
+  `0x2a51370`) zeroes its `+0x58` (the actor id) after the call. And the catcher actor's `vt[+0xb0]` (`0x2a27e80`,
+  called for every actor of a unit being destroyed, `0x22f7610`) and `vt[+0xc8]` (`0x29ff390`). The record update
+  `0x2a878f0` (each `MsgEntityUpdate`) only copies the entity's place into `+0x68..+0x78` and `+0x2a`. The ghost
+  territory's scene record is set (catcherfar's stand-in, S 1) like arenaload's: a zeroed record with place and radius
+  (`+0x2e8` 0); its only reader on these paths (`0x2a1cb80`) sends it the scene message `0x2415bf0`, which returns at
+  once for it, so a missing `T+0x1e0` is not what ends it. Which of these paths runs is not read: the mod now traces
+  every frame of a ghost fight (`GHOSTTRACE` lines, bossapi.h `GhostTrace`): from the entity's first sight for 2 s and
+  1 s after the record goes, the record (`+0xf0`, entity, territory, its scene record), `C+0x88`, `C+0xa0`, `C+0x2cc`,
+  the component (`+0x50`, `+0x58`, `+0x265`, `+0x274`, `+0x290`), the ghost unit's actor (`+0x20`, `+0xe0`) and its
+  entity slot state, then a verdict naming the path those traces point to. Not run live.
 - Live hw1/hw2 (2026-11-25, godmode off, the BT area at 668,252 active, 74 to 77 live gazers, three placed 3 m around
   the porter): standing still for 5 minutes the porter was never found (caught 0, no crowd). What a gazer's detection
   reads is not traced: the executable names `DSGazerDetectionParameter` (a resource), `DSGazerNotice_NewKnowledge`

@@ -1,6 +1,7 @@
 // The boss API's Director against a fake executor, and the whale controller fix against fake memory.
 #include "bossapi.h"
 #include "spawners.h"
+#include "multiboss.h"
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -123,4 +124,32 @@ void checks(){
     {Placement p;p.count=4;p.at={0,0,5};p.spread=10;auto v=points(p);CHECK(v.size()==4&&std::abs(v[0][0]-10)<1e-9&&std::abs(v[1][1]-10)<1e-9&&v[2][2]==5);}
 }
 }
-int main(){checks();if(failures)return 1;std::puts("boss API tests passed");}
+// The ghost's end, frame by frame: the reader on a fake manager, and the verdict each path's traces give.
+void ghostTrace(){
+    namespace mb=mod::multiboss;Mem w;const uint64_t B=Mem::B,C=0x31000000,RA=C+0x1000,EN=0x32000000,CA=EN+0x1000,CO=EN+0x2000,T=0x33000000,
+        M=0x34000000,UA=M+0x1000,U=M+0x2000,R=M+0x3000,AA=M+0x4000,ACT=M+0x5000,SL=M+0x6000;
+    for(uint64_t a:{C,RA,EN,CO,T,M,U,R,ACT,SL})for(uint64_t i=0;i<0x300;++i)w.m[a+i]=0;
+    w.put<uint64_t>(B+mb::CatcherSlot,C);w.put<int32_t>(C+mb::Records,2);w.put<uint64_t>(C+mb::RecordArray,RA);
+    w.put<uint32_t>(RA+mb::RecordId,0xd000);w.put<uint32_t>(RA+mb::RecordSize+mb::RecordId,0xe000);w.put<uint64_t>(RA+mb::RecordSize+mb::RecordEntity,EN+0x20);
+    w.put<uint64_t>(RA+mb::RecordSize+mb::RecordTerritory,T);w.put<uint64_t>(T+TerritoryScene,0x5000);
+    w.put<int32_t>(EN+mb::EntityComponents,1);w.put<uint64_t>(EN+mb::EntityComponentArray,CA);w.put<uint64_t>(CA,CO);w.put<uint64_t>(CO,B+ComponentBase);w.put<uint64_t>(CO+mb::ComponentEntity,EN);
+    w.put<uint32_t>(CO+ComponentId,0xe000);w.put<uint8_t>(CO+ComponentEndSent,1);w.put<float>(CO+ComponentTimer,2.5f);
+    w.put<uint64_t>(B+mb::ActorSlot,M);w.put<int32_t>(M+mb::Units,1);w.put<uint64_t>(M+mb::UnitArray,UA);w.put<uint64_t>(UA,U);w.put<uint64_t>(U,B+mb::CatcherUnitClass);
+    w.put<uint64_t>(U+mb::UnitResource,R);w.put<uint8_t>(R+mb::ResourceType,4);w.put<uint64_t>(U+mb::UnitActors,AA);w.put<uint64_t>(AA,ACT);w.put<uint8_t>(ACT+mb::ActorLive,1);
+    w.put<int32_t>(U+mb::UnitSlots,1);w.put<uint64_t>(U+mb::UnitSlotArray,SL);w.put<uint8_t>(SL+mb::SlotState,4);
+    {auto f=readGhostFrame(w.sampler(),0xe000);
+     CHECK(f.record&&f.entity==EN&&f.territory==T&&f.scene==0x5000&&f.records==2&&f.component&&f.componentId==0xe000&&f.endSent==1&&f.timer==2.5f&&f.actor==ACT&&f.actorLive==1&&f.slotState==4);
+     CHECK(!readGhostFrame(w.sampler(),0xf000).record);}
+    GhostFrame a;a.record=true;a.entity=EN;a.records=1;a.component=true;a.componentFight=0x77;a.componentId=0xe000;a.timer=3;a.actor=ACT;a.actorLive=1;a.slotState=4;
+    // The update's timer: +0x265, C+0x2cc, +0x274 and the record's +0xf0, then the record gone.
+    {GhostTrace t;CHECK(t.step(GhostFrame{},0).empty());CHECK(t.step(a,100).size()==1);
+     auto b=a;b.timer=0;b.timerDone=1;b.managerFlag=1;b.endSent=1;b.ended=1;CHECK(t.step(b,116).size()==1);
+     auto c=b;c.record=false;c.entity=0;c.records=0;auto l=t.step(c,133);CHECK(l.size()==2&&l[1].find("record gone at +33 ms")!=std::string::npos);
+     CHECK(t.step(c,600).empty()&&!t.done());l=t.step(c,1140);CHECK(t.done()&&l.size()==1&&l[0].find("timer +0x290 ran out")!=std::string::npos);}
+    // The entity's exit first: +0x58 zeroed while the record runs, then the record gone.
+    {GhostTrace t;t.step(a,0);auto b=a;b.componentId=0;b.slotState=5;t.step(b,16);auto c=b;c.record=false;t.step(c,32);
+     CHECK(t.verdict().find("the entity went first")==0&&t.verdict().find("state 5")!=std::string::npos);}
+    // The record still running after the window: the trace ends without a verdict.
+    {GhostTrace t;t.step(a,0);auto l=t.step(a,GhostTrace::WindowMs);CHECK(t.done()&&l.size()==1&&l[0].find("still runs")!=std::string::npos);}
+}
+int main(){checks();ghostTrace();if(failures)return 1;std::puts("boss API tests passed");}
