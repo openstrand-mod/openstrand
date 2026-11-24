@@ -928,21 +928,10 @@ struct Runtime final:ds::Transport {
 #ifdef MOD_FAKE_NETWORK
     uint64_t fakeSpawnNext=1;
 #endif
-    // A spawner's owned actors, released for one group only: the list is narrowed to the group's ids for the release
-    // call (which releases every actor it lists), then what stayed is put back with the others.
-    template<class Owned,class Call> bool releaseOnly(std::vector<Owned>& owned,const std::vector<uint64_t>& ids,Call call){
-        std::vector<Owned> mine,rest;
-        for(auto& o:owned)(std::find(ids.begin(),ids.end(),uint64_t(o.id))!=ids.end()?mine:rest).push_back(o);
-        if(mine.empty())return true;
-        owned=mine;call();auto left=owned;owned=rest;owned.insert(owned.end(),left.begin(),left.end());return left.empty();}
-    template<class Owned> static uint32_t stillOwned(const std::vector<Owned>& owned,const std::vector<uint64_t>& ids){
-        uint32_t n=0;for(auto& o:owned)if(std::find(ids.begin(),ids.end(),uint64_t(o.id))!=ids.end())++n;return n;}
-    template<class Owned> static std::vector<uint64_t> newIds(const std::vector<Owned>& owned,const std::vector<uint32_t>& before){
-        std::vector<uint64_t> m;for(auto& o:owned)if(std::find(before.begin(),before.end(),o.id)==before.end())m.push_back(o.id);return m;}
-    template<class Owned> static std::vector<uint32_t> idsOf(const std::vector<Owned>& owned){std::vector<uint32_t> v;for(auto& o:owned)v.push_back(o.id);return v;}
     void spawnRegSetup(){
         if(spawnRegReady)return;
         spawnRegReady=true;namespace sr=mod::spawnreg;using R=sr::Result;
+        using sr::releaseOnly;using sr::stillOwned;using sr::idsOf;using sr::newIds;
 #ifdef MOD_FAKE_NETWORK
         // The fake world: every family places at once and keeps what it made until released.
         for(auto f:{sr::Family::Boss,sr::Family::Human,sr::Family::Mule,sr::Family::Bt}){sr::Backend b;

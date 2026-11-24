@@ -1032,7 +1032,7 @@ test: bossapi-test
 # The spawn registry (spawnreg.h, spawnkinds.h): every boss and enemy placed at will through one front door, against
 # fake spawners; its kinds table against the spawners' own tables; one mutant per protection.
 SPAWNREG_SRC = spawnreg_test.cpp spawnreg.cpp bossapi.cpp humanload.cpp arenakinds.cpp arenaload.cpp arenaplan.cpp spawners.cpp multiboss.cpp discovery.cpp ../core/core.cpp
-SPAWNREG_MUTANTS = SPAWNREG_REFUSED_RUNS SPAWNREG_BEHAVIOUR SPAWNREG_LIMIT SPAWNREG_STALE SPAWNREG_RELOAD_BUSY SPAWNREG_WORLD
+SPAWNREG_MUTANTS = SPAWNREG_RELEASE_ALL SPAWNREG_POOL_EXACT SPAWNREG_REFUSED_RUNS SPAWNREG_BEHAVIOUR SPAWNREG_LIMIT SPAWNREG_STALE SPAWNREG_RELOAD_BUSY SPAWNREG_WORLD
 build/spawnreg-test: $(SPAWNREG_SRC) spawnreg.h spawnkinds.h bossapi.h humanload.h arenakinds.h | build
 	$(CXX) $(FLAGS) $(SPAWNREG_SRC) -o $@
 spawnreg-test: build/spawnreg-test

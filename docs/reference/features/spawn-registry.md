@@ -23,11 +23,11 @@ at once. A kind refused in this build carries its reason; a job may name it and 
 | `whale` | boss | arena streamed on demand | roam, toward | Ready; live 2026-11-24 |
 | `octopus` | boss | arena streamed on demand (`scn_00130_bt107_boss_octopus_objects`) | roam | Ready; not run live |
 | `quad` | boss | arena streamed on demand (`scn_00430_bt213_boss_quad_objects`) | roam | Ready; not run live |
-| `ghost` | boss | | roam | Refused: no arena file known |
+| `ghost` | boss | resident in the area files (pool 1) | roam | Refused: no type-4 territory in any file read |
 | `gazer` | BT (`btareas.h`) | resident (pool 256) | roam | Ready; not run live |
 | `jellyfish` | BT | resident (pool 400) | roam | Ready; not run live |
 | `btarea` | BT | resident; the game's rain at the point, spread is its radius (10..500 m), count gazers in it | roam | Ready; not run live |
-| `hands` | BT | | roam | Refused: no hunter crowd spawn call known |
+| `hands` | BT | | roam | Refused: no call known that makes a hunter crowd at a point |
 | `mule`, `demens` | MULE (`muleat.h`) | streamed on demand | roam | Ready; not run live |
 | `mule_friendly` | human | area02's own area file: its unit taken as it is when resident, else streamed | roam | Ready; not run live |
 | `soldier` | human (`humanload.h`) | WW1 area file streamed on demand | roam | Ready; live 2026-11-24 (humanload, warriorat) |
@@ -36,6 +36,11 @@ at once. A kind refused in this build carries its reason; a job may name it and 
 | `higgs` | human | his scene file streamed on demand | roam | Ready; not run live through the registry |
 | `cliff`, `cliff_ww2`, `cliff_vn` | human | | roam | Refused: his locator file not found |
 | `gun`, `launcher`, `plane` | human | WW1 area file streamed on demand | roam | Ready; not run live |
+
+A streamed kind is loaded with room to grow: twice what is wanted, at least 8, at most its ceiling (`poolFor`), so a
+second group fits beside the first without giving the load back; one too large waits until none of the kind is alive.
+Releasing a group releases its own actor ids only (`releaseOnly`: the spawner's owned list narrowed to the group for the
+release call).
 
 Limits are the spawners' own: one placement asks for at most 64 (`CountMax`: the keyed far fights of
 `multiboss::MaxFights`, `humanload::PoolCeiling`, `humanload::MaxAt`), and a kind's ceiling alive at once is its pool's

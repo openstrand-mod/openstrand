@@ -55,12 +55,15 @@ void registry(){
     // Titans (the boss family loads by itself): placed at once, alive, released, gone; no load asked by the registry.
     {Run t;auto k=t.place("titan",3,Behaviour::Hold);CHECK(k);t.steps(60);CHECK(t.state(k)==State::Alive&&t.r.groups().at(k).alive==3&&t.g.count("load titan 3")==0);
      std::string why;CHECK(t.r.release(k,why));t.steps(10);CHECK(t.state(k)==State::Gone&&t.g.actors.empty()&&!t.r.busy());}
-    // Soldiers streamed on demand: the pool is every one wanted; a larger group waits for none alive, then a reload.
-    {Run t;auto a=t.place("soldier",2);t.steps(80);CHECK(t.g.count("load soldier 2")==1&&t.state(a)==State::Alive);
-     auto b=t.place("soldier",3);t.steps(80);CHECK(t.g.count("unload soldier")==0&&t.state(b)==State::Queued);
-     std::string why;t.r.release(a,why);t.steps(80);
-     CHECK(t.g.count("unload soldier")==1&&t.g.count("load soldier 3")==1&&t.state(b)==State::Alive);
+    // Soldiers streamed on demand with room to grow (poolFor): a second group fits beside the first; one too large for
+    // the pool waits for none alive, then the load is given back and asked again with a pool for it.
+    {Run t;auto a=t.place("soldier",2);t.steps(80);CHECK(t.g.count("load soldier 8")==1&&t.state(a)==State::Alive);
+     auto b=t.place("soldier",3);t.steps(40);CHECK(t.g.count("unload soldier")==0&&t.state(b)==State::Alive&&t.state(a)==State::Alive);
+     auto c=t.place("soldier",9);t.steps(80);CHECK(t.g.count("unload soldier")==0&&t.state(c)==State::Queued);
+     std::string why;t.r.release(a,why);t.r.release(b,why);t.steps(80);
+     CHECK(t.g.count("unload soldier")==1&&t.g.count("load soldier 18")==1&&t.state(c)==State::Alive);
      t.r.releaseAll();t.steps(40);CHECK(t.g.count("unload soldier")==2&&!t.r.busy());}
+    CHECK(poolFor(1,64)==8&&poolFor(20,64)==40&&poolFor(40,64)==64&&poolFor(3,4)==4&&poolFor(9,8)==9);
     // A refused kind, a behaviour the kind does not take, a count over the kind's ceiling: refused at once, nothing asked.
     {Run t;CHECK(!t.place("ghost",1)&&!t.place("cliff_vn",1)&&!t.place("hands",1));
      CHECK(!t.place("whale",1,Behaviour::Hold)&&!t.place("octopus",1,Behaviour::Toward)&&t.place("titan",1,Behaviour::Toward));
@@ -85,9 +88,22 @@ void registry(){
     {Run t;auto k=t.place("soldier",2);t.steps(80);CHECK(t.state(k)==State::Alive);t.look.manager=M+0x100;t.steps(1);
      CHECK(t.state(k)==State::Gone&&t.g.count("release soldier")==0);
      auto n=t.place("soldier",1);t.steps(120);   // one asked in the new world at once: the old load is given back first
-     size_t unload=t.g.calls.size(),load=0;for(size_t i=0;i<t.g.calls.size();++i){if(t.g.calls[i]=="unload soldier"&&unload==t.g.calls.size())unload=i;if(t.g.calls[i]=="load soldier 1")load=i;}
+     size_t unload=t.g.calls.size(),load=0;for(size_t i=0;i<t.g.calls.size();++i){if(t.g.calls[i]=="unload soldier"&&unload==t.g.calls.size())unload=i;if(t.g.calls[i]=="load soldier 8"&&i>unload)load=i;}
      CHECK(unload<t.g.calls.size()&&load>unload&&t.state(n)==State::Alive);}
     {Run t;t.place("titan",1);t.look.loaded=false;t.steps(80);CHECK(t.g.calls.empty());}   // nothing while the world is not loaded
+}
+// One group's actors released alone from a spawner's owned list; the others and what the call left are kept.
+void groups(){
+    struct Owned{uint32_t id;};
+    std::vector<Owned> owned{{0x20ea},{0x20eb},{0x20ec},{0x20ed},{0x20ee}};
+    std::vector<uint32_t> called;
+    const bool done=releaseOnly(owned,{0x20ed,0x20ee},[&]{for(auto& o:owned)called.push_back(o.id);owned.clear();});
+    CHECK(done&&called==std::vector<uint32_t>({0x20ed,0x20ee})&&owned.size()==3&&stillOwned(owned,{0x20ea,0x20eb,0x20ec})==3);
+    // A release that leaves one: it stays owned, the call says so.
+    const bool partly=releaseOnly(owned,{0x20ea,0x20eb},[&]{owned.erase(owned.begin());});
+    CHECK(!partly&&owned.size()==2&&stillOwned(owned,{0x20eb})==1&&stillOwned(owned,{0x20ec})==1);
+    CHECK(releaseOnly(owned,{0x9999},[&]{owned.clear();})&&owned.size()==2);   // none of ours: nothing called
+    CHECK((newIds(std::vector<Owned>{{1},{2},{3}},{1,2})==std::vector<uint64_t>{3})&&(idsOf(std::vector<Owned>{{4},{5}})==std::vector<uint32_t>{4,5}));
 }
 void lines(){
     {auto c=parse("spawn titan 6 1 2 3 hold spread 25 run","run");CHECK(c&&c->verb==Verb::Spawn&&c->placement.kind=="titan"&&c->placement.count==6&&c->placement.behaviour==Behaviour::Hold&&c->placement.spread==25&&c->placement.at[2]==3&&c->placement.owner=="lab");}
@@ -100,4 +116,4 @@ void lines(){
     {auto v=points({0,0,5},4,10);CHECK(v.size()==4&&std::abs(v[0][0]-10)<1e-9&&std::abs(v[1][1]-10)<1e-9&&v[2][2]==5);}
 }
 }
-int main(){table();registry();lines();if(failures)return 1;std::puts("spawn registry tests passed");}
+int main(){table();registry();groups();lines();if(failures)return 1;std::puts("spawn registry tests passed");}
