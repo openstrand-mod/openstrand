@@ -971,6 +971,7 @@ struct Runtime final:ds::Transport {
     void spawnRegSetup(){
         if(spawnRegReady)return;
         spawnRegReady=true;namespace sr=mod::spawnreg;using R=sr::Result;
+        spawnReg.slots=[this]()->int64_t{return sampler?mod::muleat::freeWeaponSlots(*sampler):-1;};
         using sr::releaseOnly;using sr::stillOwned;using sr::idsOf;using sr::newIds;
 #ifdef MOD_FAKE_NETWORK
         // The fake world: every family places at once and keeps what it made until released.
@@ -1019,6 +1020,11 @@ struct Runtime final:ds::Transport {
             b.place=[this](const sr::Group& g,std::vector<uint64_t>& m,std::string& why){
                 const auto k=hl::kindNamed(g.p.kind);if(!k){why="not a humanload kind";return R::Refused;}
                 const auto f=hl::family(*k);
+                // Every armed body takes weapon slots from the game's 288 (muleat.h). Soldiers are paced in tickSpawnReg
+                // (R+0x24 of their MULE-family unit); Higgs and Cliff are not, so they wait until all of them fit.
+                if(sampler){const uint32_t fit=mod::muleat::bodiesThatFit(*sampler);
+                 const uint32_t need=(f==hl::Family::Higgs||f==hl::Family::Cliff)?g.p.count:(f==hl::Family::Soldier?1u:0u);
+                 if(fit<need){why="weapon slots: "+std::to_string(mod::muleat::freeWeaponSlots(*sampler))+" free of 288, "+std::to_string(need)+" bodies need "+std::to_string(need*mod::muleat::SlotsPerBody)+" beyond the 24 kept";return R::Waiting;}}
                 if(f==hl::Family::Soldier){const auto before=idsOf(warriorMade.owned);
                     // warriorat makes the kept unit's soldiers: this kind's load is handed to it for the call (WW1, WW2,
                     // Vietnam, warriors_afg and friendly MULEs are separate units), and what was kept before is put back.
@@ -1129,6 +1135,19 @@ struct Runtime final:ds::Transport {
         news("");
         std::ostringstream o;o<<"SPAWNREG queued group "<<key<<": "<<c.placement.count<<" "<<c.placement.kind<<" ("<<mod::spawnkinds::behaviourName(c.placement.behaviour)
             <<", owner "<<c.placement.owner<<"); `spawned` reads its progress, `despawn "<<key<<"` gives it back\n";note(o.str().c_str());}
+    // Soldiers (MULE-family bodies) made from a streamed humanload: their unit resource's R+0x24 paced like muleat's pools.
+    std::map<uint64_t,std::pair<uint32_t,bool>> soldierPace;
+    void paceSoldiers(const std::function<void(const std::string&)>& log){
+        namespace hl=mod::humanload;
+        try{if(!muleAtApi)muleAtApi=mod::muleat::native(*sampler);}catch(const std::exception&){return;}
+        for(const auto& load:humanLoads){
+            if(!load.active||!load.complete||!load.resource||hl::family(load.kind)!=hl::Family::Soldier)continue;
+            std::vector<uint64_t> actors;for(const auto& o:warriorMade.owned)if(o.resource==load.resource)actors.push_back(o.actor);
+            if(actors.empty())continue;
+            auto& p=soldierPace[load.resource];
+            try{p.first=mod::muleat::paceUnit(*sampler,load.resource,actors,muleAtApi->poke,p.first,p.second,log);}
+            catch(const std::exception& e){log(std::string("SPAWNREG soldier pacing: ")+e.what()+"\n");}}
+    }
     void tickSpawnReg(uint64_t now){
         if(!spawnRegReady)return;
         mod::spawnreg::Look look;
@@ -1140,6 +1159,10 @@ struct Runtime final:ds::Transport {
         {const auto going=worldGoing();look.gameOver=going.first;look.loading=going.second;}
         sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&look.manager,8);
         auto log=[this](const std::string& row){note(row.c_str());};
+        // One weapon slot round for every paced pool this tick: the registry's MULE groups and its soldiers.
+        mod::muleat::slotRound(*sampler);
+        struct RoundEnd{~RoundEnd(){mod::muleat::slotRoundEnd();}} roundEnd;
+        paceSoldiers(log);
         // The groups' own spawners: each MULE group's stream finished, each BT group's rain renewed; a group the registry
         // no longer holds (another world, refused) has what is left given back by its own State or Holder.
         if(muleAtApi)for(auto it=spawnMules.begin();it!=spawnMules.end();){

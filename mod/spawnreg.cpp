@@ -188,6 +188,7 @@ std::string Registry::census()const{
         if(g.state==State::Alive||g.state==State::Releasing)o<<" "<<g.alive<<"/"<<g.members.size()<<" alive";
         o<<" at "<<where(g.p.at)<<" ("<<spawnkinds::behaviourName(g.p.behaviour)<<", spread "<<g.p.spread<<") owner "<<g.p.owner<<(g.why.empty()?std::string():": "+g.why)<<"\n";}
     if(groups_.empty()&&loads_.empty())o<<"SPAWNREG nothing placed\n";
+    if(slots){const auto n=slots();o<<"SPAWNREG weapon slots "<<(n<0?std::string("unreadable"):std::to_string(n)+" free of 288")<<" (each armed body takes 2; 24 stay for the game)\n";}
     return o.str();
 }
 std::optional<Command> parse(const std::string& line,const std::string& stamp){

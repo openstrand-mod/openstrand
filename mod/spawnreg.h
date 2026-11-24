@@ -75,7 +75,9 @@ public:
     void step(const Look&,uint64_t now);
     const std::map<uint32_t,Group>& groups()const{return groups_;}
     std::vector<uint32_t> keysOf(const std::string& owner)const;
-    std::string census()const;   // one line per kind loaded and per group
+    std::string census()const;   // one line per kind loaded and per group, then the weapon slots when `slots` is set
+    // Free weapon slots of the game's 288 (muleat.h: every armed body takes some); -1 unreadable. Set by the caller.
+    std::function<int64_t()> slots;
     bool busy()const;            // a group not gone or refused, or a load not given back
     uint32_t wanted(const std::string& kind)const;   // alive or queued of the kind (members asked)
     uint32_t pool(const std::string& kind)const{auto it=loads_.find(kind);return it==loads_.end()?0:it->second.pool;}

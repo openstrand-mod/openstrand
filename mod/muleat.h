@@ -33,6 +33,17 @@ constexpr uint32_t WeaponSlotCount=0x120,SlotsPerBody=2,SlotReserve=24,BodyStep=
 constexpr uint8_t WeaponSlotFree=0x5d;
 // Free slots now, or -1 when the system or the pinned allocator loop cannot be read.
 int64_t freeWeaponSlots(const discovery::Sampler&);
+// One shared body budget per game tick for every paced pool (muleat's, the registry's soldiers): slotRound() reads the
+// free slots once and grants (free - SlotReserve) / SlotsPerBody new bodies to the pools paced after it, in turn. A pool
+// paced without a round reads the slots itself (tests, single callers).
+void slotRound(const discovery::Sampler&);
+void slotRoundEnd();
+// Paces one MULE-family pool (MULEs, Demens, friendly MULEs, soldiers: DSMuleGameActor bodies, gated by R+0x24 at
+// 0x2ab4f61): R+0x24 becomes the actors with a body plus at most BodyStep, within the budget. Returns the cap written.
+uint32_t paceUnit(const discovery::Sampler&,uint64_t resource,const std::vector<uint64_t>& actors,
+                  const std::function<void(uint64_t,const void*,size_t)>& poke,uint32_t lastCap,bool& held,const Log&);
+// Bodies of an unpaced armed kind (Higgs, Cliff) that fit now: free slots less the reserve, SlotsPerBody each.
+uint32_t bodiesThatFit(const discovery::Sampler&);
 struct Api {
     std::function<uint64_t(Kind)> open;
     std::function<void(uint64_t,uint8_t)> request;

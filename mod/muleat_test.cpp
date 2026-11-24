@@ -120,5 +120,9 @@ int main(){try{
      f.slots(SlotReserve);f.bodies(0,5);f.tick();CHECK(f.cap(0)==5&&f.logged.find("bodies held")!=std::string::npos);
      f.slots(WeaponSlotCount);f.tick();CHECK(f.cap(0)==5+BodyStep);}
     {Fake f;f.slots(SlotReserve+1);CHECK(!f.spawn()&&!f.opens&&f.state.failure.find("slot pool")!=std::string::npos);}
+    // One round per game tick shares the budget between pools: 3 bodies fit, the first pool takes BodyStep, the second the rest.
+    {Fake f;f.req.count=5;f.complete();f.complete();CHECK(f.state.batches.size()==2);
+     f.slots(SlotReserve+6);auto s=f.sampler();slotRound(s);f.tick();slotRoundEnd();CHECK(f.cap(0)==BodyStep&&f.cap(1)==1);
+     f.slots(SlotReserve+6);CHECK(bodiesThatFit(s)==3);}
     std::cout<<"muleat fake: passed (streaming, derived classes, 17 actors, ownership, world change, guards)\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}}
