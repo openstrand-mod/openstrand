@@ -45,13 +45,28 @@ int main(){
     // id is another actor there: never ended), the borrowed territory, the keep and the load given back.
     {Rig r;r.run(fight(4),40);CHECK(r.d.phase()==Phase::Fighting);const size_t before=r.s.calls.size();
      r.s.loaded=false;r.run(fight(4),30);r.run(none,30);CHECK(r.s.calls.size()==before);   // the Game Over screen and the load
-     r.s.worldChange();r.s.loaded=true;r.run(none,30);
+     r.s.worldChange();r.s.loaded=true;r.run(none,30);CHECK(r.s.calls.size()==before&&!r.heard(News::Kind::WorldChanged));   // settling
+     r.run(none,30);
      CHECK(r.heard(News::Kind::WorldChanged)&&r.s.staleEnds==0&&r.calls()=="load,spawn,dropfar,dropkept,unload"&&r.d.phase()==Phase::Idle&&!r.s.requested);}
     // The same load with the same addresses (the game may give them again): still another world.
-    {Rig r;r.run(fight(4),40);r.s.loaded=false;r.tick(fight(4));r.s.fight=false;r.s.loaded=true;r.run(fight(4),30);
+    {Rig r;r.run(fight(4),40);r.s.loaded=false;r.tick(fight(4));r.s.fight=false;r.s.loaded=true;r.run(fight(4),80);
      CHECK(r.heard(News::Kind::WorldChanged)&&r.calls()=="load,spawn,dropfar,dropkept,unload,load"&&r.d.phase()==Phase::Ready);}   // that trap's fight not asked again
+    // The job ended because the boss won before the Game Over showed (live: the result came first, then a step ran in the
+    // Game Over): nothing runs while the world still looks loaded, nor in the gap after the Game Over's menu (no flag
+    // says Game Over or load there), nor in the load; the world after it counts only once it settled (SettleMs, the
+    // porter in the world: not in the cutscene after the load); then the old fight is never ended, the rest given back.
+    {Rig r;r.run(fight(6),40);CHECK(r.d.phase()==Phase::Fighting);const size_t before=r.s.calls.size();
+     Want lost=none;lost.lost=true;r.tick(lost);r.run(none,40);CHECK(r.s.calls.size()==before);   // the result, the death, the menu
+     r.s.loaded=false;r.run(none,20);r.s.loaded=true;r.run(none,20);r.s.loaded=false;r.run(none,20);CHECK(r.s.calls.size()==before);   // a gap, the load
+     r.s.worldChange();r.s.loaded=true;r.s.inWorld=false;r.run(none,100);CHECK(r.s.calls.size()==before&&!r.heard(News::Kind::WorldChanged));   // the cutscene
+     r.s.inWorld=true;r.run(none,30);CHECK(r.s.calls.size()==before);r.run(none,40);
+     CHECK(r.heard(News::Kind::WorldChanged)&&r.s.staleEnds==0&&r.calls()=="load,spawn,dropfar,dropkept,unload"&&r.d.phase()==Phase::Idle&&!r.s.requested&&!r.s.kept);}
+    // The same with no load after it (the boss won and the game ended its fight, yet the world stayed): after SettleMs it
+    // is taken as another world (the fight never ended by the driver) and the rest given back.
+    {Rig r;r.run(fight(6),40);Want lost=none;lost.lost=true;r.tick(lost);r.s.fight=false;r.run(none,45);CHECK(r.calls()=="load,spawn");
+     r.run(none,20);CHECK(r.calls()=="load,spawn,dropfar,dropkept,unload"&&r.d.phase()==Phase::Idle);}
     // Another world while preloading, the trap still ahead: released, then loaded again in this world.
-    {Rig r;r.run(preload(),30);r.s.worldChange();r.run(preload(),40);CHECK(r.calls()=="load,dropfar,dropkept,unload,load"&&r.d.phase()==Phase::Ready);}
+    {Rig r;r.run(preload(),30);r.s.worldChange();r.run(preload(),90);CHECK(r.calls()=="load,dropfar,dropkept,unload,load"&&r.d.phase()==Phase::Ready);}
     // A release step refused (a fight of the game's own still runs) is tried again, backing off, and never skipped.
     {Rig r;r.run(fight(5),40);r.run(none,1);CHECK(r.calls()=="load,spawn,end");
      r.s.fight=true;r.run(none,20,500);CHECK(r.d.phase()==Phase::Releasing&&r.s.requested&&r.s.borrowed);
@@ -71,6 +86,6 @@ int main(){
     {Rig r;r.run(preload(),30);r.run(preload(Boss::Whale),60);CHECK(r.calls()=="load,dropfar,dropkept,unload,load"&&r.d.boss()==Boss::Whale&&r.d.phase()==Phase::Ready);}
     // Nothing is asked in a load, also from idle.
     {Rig r;r.s.loaded=false;r.run(fight(1),20);CHECK(r.s.calls.empty()&&r.d.phase()==Phase::Idle);}
-    std::puts("boss traps: the arena loaded ahead, the fight at the place, released in order on the stage's end, the job's end, a refusal and another world; nothing in a load; the old world's fight never ended");
+    std::puts("boss traps: the arena loaded ahead, the fight at the place, released in order on the stage's end, the job's end, a refusal and another world; nothing in a load nor before the world after a Game Over settled; the old world's fight never ended");
     return 0;
 }

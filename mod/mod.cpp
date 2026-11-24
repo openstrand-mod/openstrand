@@ -671,6 +671,7 @@ struct Runtime final:ds::Transport {
     // once. A driver's fight is keyed (catcherfar ... K, catcherat_end 107 ID, catcherfar_drop 0 K) when another fight of
     // the spawner lines runs as it asks for its own; alone it takes the unkeyed lines, as before.
     std::array<mod::bosstrap::Driver,2> arenaTraps;std::array<mod::jobrunner::ArenaWant,2> arenaWanted;std::vector<mod::bosstrap::News> arenaNews;std::array<bool,2> arenaLoadMine{};
+    std::array<bool,2> arenaLost{};   // the job ended while the world is going (the boss won): the driver's Want::lost, once
     std::array<std::optional<uint32_t>,2> arenaKey;std::array<mod::jobs::Sample::ArenaSeen,2> jobArenaSeen;   // the key of a driver's keyed far fight, until its drop
     static constexpr uint32_t ArenaKeyBase=0xfffff0;static constexpr uint8_t JobFights=2;   // the job default: two fights at once
     bool arenaAnyFight() const {for(auto& t:arenaTraps)if(t.phase()==mod::bosstrap::Phase::Fighting||t.fightMine())return true;return false;}
@@ -745,25 +746,31 @@ struct Runtime final:ds::Transport {
         bt::Want w;
         if(wanted.on)if(auto b=bt::of(wanted.boss)){w.on=true;w.boss=*b;w.fight=wanted.fight;w.serial=wanted.serial;
             w.at={wanted.at.x,wanted.at.z,wanted.at.y};}   // presence axes (y up) to the game's (z up)
+        w.lost=arenaLost[i];arenaLost[i]=false;
         if(!w.on&&!driver.active())continue;
         bt::Look look;
 #ifdef MOD_FAKE_NETWORK
-        look=fakeArenas[i].look();if(fakeJobFlagsKnown&&(fakeJobFlags&mod::jobs::FlagGameOver))look.loaded=false;
+        look=fakeArenas[i].look();if(!fakeArenas[i].late&&fakeJobFlagsKnown&&(fakeJobFlags&mod::jobs::FlagGameOver))look.loaded=false;
 #else
         if(!sampler)return;
-        {const auto l=spawnLook();look.loaded=l.loaded;look.porter=l.porter;look.manager=l.manager;}
+        {const auto l=spawnLook();look.loaded=l.loaded;look.inWorld=l.inWorld;look.porter=l.porter;look.manager=l.manager;
+         // The Game Over's other signs: its menu open, Annihilation, PlayerDied (ui.h names) count as no world as well.
+         const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+         if(u.pageId==1||(u.flagsKnown&&(u.flags&(mod::ui::bit(17)|mod::ui::bit(31+12)))))look.loaded=false;}
 #endif
         // Another world: a keyed fight's id was the old world's (Made::world forgot it); its territory is still dropped.
         const auto step=driver.next(w,look,now);
+        auto tell=[&]{for(auto& n:driver.take()){   // the news before the step's line: "another world" precedes its release
+            static const char* const kinds[]={"loaded","load refused","fighting","fight refused","another world","released"};
+            note(("ARENATRAP "+std::string(kinds[size_t(n.kind)])+" ("+bt::name(driver.boss())+(n.serial?", fight "+std::to_string(n.serial):std::string())+")"+(n.why.empty()?"":": "+n.why)+"\n").c_str());
+            if(!n.serial&&wanted.fight)n.serial=wanted.serial;   // a load refused for a fight wanted: that fight's news
+            if(arenaNews.size()<32)arenaNews.push_back(n);}};
+        tell();
         if(step!=bt::Step::None){
             std::string why;const auto r=arenaStep(i,step,w,why);driver.done(step,r,why,now);
             const std::string row=std::string("ARENATRAP ")+bt::name(driver.boss())+" "+bt::stepName(step)+": "+(r==bt::Result::Ok?"ok":r==bt::Result::Waiting?"waiting":"refused")+(why.empty()?"":" ("+why+")");
             if(step!=bt::Step::Poll||r!=bt::Result::Waiting||why!=arenaWhyNoted[i]){note((row+"\n").c_str());arenaWhyNoted[i]=step==bt::Step::Poll&&r==bt::Result::Waiting?why:std::string();}}
-        for(auto& n:driver.take()){
-            static const char* const kinds[]={"loaded","load refused","fighting","fight refused","another world","released"};
-            note(("ARENATRAP "+std::string(kinds[size_t(n.kind)])+" ("+bt::name(driver.boss())+(n.serial?", fight "+std::to_string(n.serial):std::string())+")"+(n.why.empty()?"":": "+n.why)+"\n").c_str());
-            if(!n.serial&&wanted.fight)n.serial=wanted.serial;   // a load refused for a fight wanted: that fight's news
-            if(arenaNews.size()<32)arenaNews.push_back(n);}}
+        tell();}
     }
     std::filesystem::path bodyCommand;std::unique_ptr<mod::body::Probe> body;   // own-body experiment (body.h)
     // More Sams (others.h): bodies made and driven exactly like the partner's own body. bodyParts gives the game's calls
@@ -3756,7 +3763,18 @@ struct Runtime final:ds::Transport {
         if(fights){const auto& d=fights->damage();bossOwn+=d.own;bossTotal+=d.total;bossKnown|=d.known;}
         if(storyBoss){const auto& d=storyBoss->damage();bossOwn+=d.own;bossTotal+=d.total;bossKnown|=d.known;}
         g.bossTotals(bossOwn,bossTotal,bossKnown);
+        const auto stateBefore=g.runner()?g.runner()->state():mod::jobs::State::Idle;
         g.tick(s,facts,now);
+        {   // The run ended while the world is going (the boss won: the Game Over flag, the porter dead, a load): the arena
+            // drivers must not take the end for a give-back in this world (bosstrap.h Want::lost).
+            using St=mod::jobs::State;const auto after=g.runner()?g.runner()->state():St::Idle;
+            const bool ended=after!=stateBefore&&(after==St::Failed||after==St::Finished||after==St::Abandoned);
+            const bool going=(s.flagsKnown&&(s.flags&(mod::jobs::FlagGameOver|mod::ui::LoadingMask|mod::ui::bit(17)|mod::ui::bit(31+12))))||s.vitals==mod::jobs::Vitals::Dead;
+#ifndef MOD_MUTANT_ARENA_LOST
+            if(ended&&going){for(size_t i=0;i<arenaTraps.size();++i)if(arenaTraps[i].active())arenaLost[i]=true;
+                note("ARENATRAP the run ended in a Game Over or a load: the arena drivers wait for the world after it\n");}
+#endif
+        }
         arenaWanted=g.arenaWants(s.at,double(config.jobArenaPreloadMetres));
         jobPostLines(now);
         // Out to the relay, in order; what the client holds back (its rate) waits for the next tick.
@@ -9105,9 +9123,9 @@ MOD_API void mod_test_set_job_flags(uint64_t flags,int known) {std::lock_guard<s
 MOD_API void mod_test_set_job_fight(int on) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;runtime->fakeJobFight=on;}
 // The fake world's arena for a titan or whale trap (bosstrap.h Sandbox): 1 the world loaded (v 0/1), 2 another world
 // (a load: the fight's actor gone), 3 the boss's life (percent), 4 the fight runs (0/1), 5 a fight can start (0/1),
-// 6 the polls a load takes, 7 a load can be asked (0/1).
+// 6 the polls a load takes, 7 a load can be asked (0/1), 8 the arena's look lags the job's (1: the Game Over flag unseen).
 static void fakeArenaOp(mod::bosstrap::Sandbox& a,int op,double v){
-    switch(op){case 1:a.loaded=v!=0;break;case 2:a.worldChange();break;case 3:a.life=float(v);break;case 4:a.fight=v!=0;break;case 5:a.spawnable=v!=0;break;case 6:a.pollsToLoad=unsigned(v);break;case 7:a.loadable=v!=0;break;default:break;}}
+    switch(op){case 1:a.loaded=v!=0;break;case 2:a.worldChange();break;case 3:a.life=float(v);break;case 4:a.fight=v!=0;break;case 5:a.spawnable=v!=0;break;case 6:a.pollsToLoad=unsigned(v);break;case 7:a.loadable=v!=0;break;case 8:a.late=v!=0;break;default:break;}}
 MOD_API void mod_test_arena_trap(int op,double v) {std::lock_guard<std::mutex> lock(lifecycle);if(!runtime)return;auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
     for(auto& a:r.fakeArenas)fakeArenaOp(a,op,v);}   // both bosses' arenas (one world)
 // The same for one boss's arena (0 titan, 1 whale): its life, its fight, ...
