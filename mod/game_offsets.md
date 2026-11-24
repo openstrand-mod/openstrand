@@ -50,6 +50,7 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
   - [The resident Sam double: DSPlayerAKukanEntity](#the-resident-sam-double-dsplayerakukanentity)
   - [Outfit](#outfit)
   - [Gear on the partner body](#gear-on-the-partner-body)
+    - [A weapon on another player's body](#a-weapon-on-another-players-body)
   - [The partner's own body: the engine's spawn path, read from RTTI](#the-partners-own-body-the-engines-spawn-path-read-from-rtti)
   - [The game's death and drag poses on the body](#the-games-death-and-drag-poses-on-the-body)
   - [Mirroring the porter's animation controls](#mirroring-the-porters-animation-controls)
@@ -1214,6 +1215,49 @@ owns (one slot for each of 32 slot types, no stacks or items), the next fault wa
 `EnterCriticalSection` from 2c5ce00: the carrier's +a0 and each slot's +78 are Windows `CRITICAL_SECTION`s. With both
 initialised, a copied backpack follows the body while it walks and runs, and a two-minute soak, parking, hiding and
 removal ran without a fault (`mod/gear.h`).
+
+### A weapon on another player's body
+
+**Evidence:** Static (2026-11-24, the pinned executable read instruction by instruction; nothing called). Fake-world
+tests only (`gear_test.cpp`, `test_others_broadcast.py`, property `standins`); not run in a game.
+
+For the lab's dressed stand-ins (`coop-swarm --weapon`, config `others_weapon`, `mod/gear.h` `planFor`).
+
+Binary-proven:
+
+- A weapon slot's entity is a `DSWeaponEntity` (descriptor `0x4bdf5e0`, 0xab0 bytes, vtable `0x3d9c860`; only its
+  destructor, type getters and thunks differ from `Entity`'s). The weapon system makes it in `0x291af40(slot, mode)`
+  from the parameter's `EntityResource` (`+0x80`) with the resource's `vt[+0x88]`, keeps it as a weak pointer at
+  `slot+0x308`, and gives it its slot at entity `+0x338` (`0x2938910`).
+- `0x29396b0(slot, owner)` re-parents the slot's entity to `owner` with `0x235e990` (the re-parent the gear copies use)
+  when its parent (`entity+0x70`) is another; `0x2911300(slot, helper, owner, offset)` then checks that the entity's
+  mover (`+0xb0`) is an `AttachToHelperMover` (type `0x4b140a0`), sets its helper (`0x23a8bb0`), stores the offset at
+  mover `+0x60..+0x90` and sends the entity a transform message. So a shown weapon is a direct child of its owner on a
+  named helper, as the gear is.
+- The holster (`0x2911540(slot, owner)`): the helper is `DSWeaponParameter` `CarrierAttachHelperName` (`+0x100`) when
+  the owner's BackPack slot holds an item, otherwise `EmptyCarrierAttachHelperName` (`+0x108`), with an identity
+  offset; the owner may be a `DSPlayerEntity` (`0x4bc6e00`) or a `DSPlayerAKukanEntity` (`0x4bca020`), the class of the
+  resident double and of the bodies the mod makes. Another path (`0x28fc0fb`) uses `InCaseAttachHelperName`
+  (`+0xf8`) or, when that is empty, `HLP_Weapon`.
+- `HLP_R_Hand` and `HLP_L_Hand` are looked up by name hash on the porter's model in the player code
+  (`0x2776943`, `0x277691f`, with `0x298cc10`, for the hands' positions).
+
+Inferred, each for a live look:
+
+- That the body the mod makes (from the double's resource) has the porter's `HLP_R_Hand` helper (the same skeleton).
+- How the game puts an aimed weapon in the hand: no call of `0x2911300` with a hand helper was found; the string
+  `AttachGunBoneToHandBone` suggests the animation moves a gun bone instead. The bodies have no aiming animation, so a
+  copy hung at `HLP_R_Hand` follows the hand in the idle and walking poses with the helper's own axes; whether it looks
+  held or odd is unknown. `holster` (the helper the porter's own weapon hangs on) is the game's own placement.
+- That a `DSWeaponEntity` made with `EntityResource_ExportedCreateEntity` and no slot (entity `+0x338` null) is safe:
+  about 20 functions of the weapon code read `+0x338` of some object without a test, and which of them run for an
+  entity that no slot holds was not traced. The copy's components come from its resource (`+0x90`) and are not known.
+
+What the mod does (lab only): with `others_weapon`, a set that names `@weapon` (FNV-1a hash, an ordinal) gets a copy
+of one of this porter's `DSWeaponEntity` children (shown or not; the ordinal modulo how many he has), made from that
+entity's resource and attached to the body at the configured helper (`hand` = `HLP_R_Hand`) or, with `holster`, at
+the helper of this porter's own weapon. It is one of the body's gear copies: hidden with the body, removed one tick
+before the body, forgotten at a new world. Refused in a release build. A real porter's set never names a weapon.
 
 ## The partner's own body: the engine's spawn path, read from RTTI
 

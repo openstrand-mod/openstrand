@@ -6,7 +6,7 @@ them (the stand-ins' too), gear and carried cases with others_gear and others_ca
 leaving and coming back, the stand-ins leaving, and that a game's traffic does not grow with the players near it.
 
   python3 test_others_broadcast.py WORLD SWARM                     the test, then its mutant build
-  python3 test_others_broadcast.py WORLD SWARM LIBRARY PROPERTY    one property (crowd) against another build
+  python3 test_others_broadcast.py WORLD SWARM LIBRARY PROPERTY    one property (crowd, standins) against another build
 """
 import ctypes as c
 import json
@@ -155,7 +155,55 @@ def crowd(library,world,swarm):
             for g in games:g.close()
             server.kill();server.wait()
 
-PROPERTIES=dict(crowd=crowd)
+def standins(library,world,swarm):
+    """Dressed stand-ins (coop-swarm --gear --weapon --cases varied): Ann (others_gear, others_carry 32, the lab's
+    others_weapon "hand") puts on each stand-in's body the pieces it names, a copy of her porter's weapon in its right
+    hand, and its 2..5 cases; Bob (others_gear and others_carry only) the same without the weapon. When the stand-ins
+    leave, every copy comes off before its body goes."""
+    port,relay=free_port(),free_port(socket.SOCK_DGRAM)
+    server=subprocess.Popen([world,'--port',str(port),'--relay-port',str(relay),'--relay-key',KEY],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+    games=[];stand=None
+    with tempfile.TemporaryDirectory() as folder:
+        stop=Path(folder)/'stop'
+        try:
+            oracle('listening' in server.stdout.readline(),'coop-world did not start')
+            a=Game(folder,library,'Ann',(10,20,30),1,0,relay,dict(others=16,others_gear=True,others_carry=32,others_weapon='hand'))
+            b=Game(folder,library,'Bob',(12,20,30),2,1,relay,dict(others=16,others_gear=True,others_carry=32))
+            games=[a,b];a.wear(0);b.wear(0)                                    # the porters show nothing: only what the stand-ins name is made
+            x,y,z=a.core();count=6
+            stand=subprocess.Popen([swarm,'--relay','127.0.0.1:%d'%relay,'--key',KEY,'--mode','broadcast','--count',str(count),'--centre',str(x),str(y),str(z),'--radius','9',
+                                    '--speed','0','--first-id','2001','--seconds','120','--stop',str(stop),'--gear','--weapon','--cases','varied'],
+                                   stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+            dressed={}
+            while len(dressed)<count:
+                line=stand.stdout.readline();oracle(line,'coop-swarm ended before it was dressed')
+                if line.startswith('SWARM dressed'):
+                    f=dict(kv.split('=') for kv in line.split()[2:]);dressed[f['id']]=(int(f['pieces']),int(f['weapon']),int(f['cases']))
+            oracle(all(w==1 and 2<=c<=5 and 1<=n<=2 for n,w,c in dressed.values()) and len({c for n,w,c in dressed.values()})>1,('the stand-ins as dressed',dressed))
+            want_a={k:n+w for k,(n,w,c) in dressed.items()};want_b={k:n for k,(n,w,c) in dressed.items()};cases={k:c for k,(n,w,c) in dressed.items()}
+            def shown(g,want):   # the other game wears and carries nothing
+                s=g.status();by={k:v for k,v in s['gear_shown']['by'].items() if k in dressed}
+                return others(s)['bodies']==count+1 and by==want and s['cases_shown']['by']==cases
+            oracle(run(games,40,lambda:shown(a,want_a) and shown(b,want_b)),
+                   ('the stand-ins never dressed',others(a.status()),a.status()['gear_shown'],a.status()['cases_shown'],b.status()['gear_shown'],a.log()[-2500:]))
+            s=a.status()
+            hands=[p for p in s['pieces'] if p['helper']=='HLP_R_Hand'];oracle(len(hands)==count and all(p['visible'] for p in hands),('weapons in the hands',s['pieces']))
+            # Each weapon on its own stand-in's body, 9 m from Ann on the circle; each case one of the two kinds asked for.
+            oracle(all(abs(((p['at'][0]-a.position[0])**2+(p['at'][1]-a.position[1])**2)**.5-9)<1.5 for p in hands),('a weapon not on a stand-in',hands))
+            oracle(all(c['item'] in (0x0782598d,0) for c in s['cases']) and len(s['cases'])==sum(cases.values()),('cases',s['cases']))
+            oracle(not [p for p in b.status()['pieces'] if p['helper']=='HLP_R_Hand'],'a weapon without others_weapon')
+            oracle('GEAR player 2001 plan:' in a.log(),'no plan logged for a stand-in')
+            # The stand-ins leave: every copy and case goes, and no body went with a copy still on it.
+            stop.write_text('stop');stand.communicate(timeout=30);stand=None
+            oracle(run(games,15,lambda:others(a.status())['bodies']==1 and a.status()['pieces']==[] and a.status()['cases']==[] and b.status()['pieces']==[]),
+                   ('copies left after the stand-ins went',a.status()['pieces'],a.status()['cases']))
+            oracle(a.status()['pieces_orphaned']==0 and b.status()['pieces_orphaned']==0,'a body was removed with gear copies on it')
+        finally:
+            if stand:stand.kill();stand.wait()
+            for g in games:g.close()
+            server.kill();server.wait()
+
+PROPERTIES=dict(crowd=crowd,standins=standins)
 if __name__=='__main__':
     world,swarm=str(Path(sys.argv[1]).resolve()),str(Path(sys.argv[2]).resolve())
     if len(sys.argv)==5:
@@ -166,4 +214,8 @@ if __name__=='__main__':
         r=subprocess.run([sys.executable,'-B',__file__,world,swarm,str(ROOT/'build/fake-relay-mode.so'),'crowd'],capture_output=True,text=True,timeout=300)
         assert r.returncode==1 and 'others-broadcast oracle' in r.stderr,('SURVIVED fake-relay-mode.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-relay-mode.so')
-        print('others in broadcast mode (fake world through coop-world): names, gear and cases per player, the stand-ins, leaving and coming back passed')
+        # The mutant: a body removed while its copies (the stand-ins' weapons among them) still hang on it.
+        r=subprocess.run([sys.executable,'-B',__file__,world,swarm,str(ROOT/'build/fake-others-undressed.so'),'standins'],capture_output=True,text=True,timeout=300)
+        assert r.returncode==1 and 'others-broadcast oracle' in r.stderr,('SURVIVED fake-others-undressed.so',r.returncode,r.stderr[-800:])
+        print('KILLED fake-others-undressed.so (dressed stand-ins)')
+        print('others in broadcast mode (fake world through coop-world): names, gear and cases per player, the stand-ins, dressed stand-ins, leaving and coming back passed')

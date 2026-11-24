@@ -30,6 +30,11 @@ constexpr uint64_t FirstChild=0x78,NextSibling=0x80,Flags=0x88,Mover=0xb0,Helper
 constexpr uint64_t FlagVisible=1ull<<1;
 // Image offsets of build 13300582 (live 2026-11-08, the porter's children).
 constexpr uint64_t EntityVtable=0x3d04050,BackpackVtable=0x3dcb9e0,HelperMoverVtable=0x3d0b140,BackpackMoverVtable=0x3ded730;
+// DSWeaponEntity's vtable (binary: descriptor 0x4bdf5e0, 0xab0 bytes). The weapon system makes a slot's weapon entity
+// from its parameter's entity resource (0x291af40) and hangs it on its owner, the porter or a double, at a named helper
+// with the entity's own AttachToHelperMover (0x29396b0 re-parents with 0x235e990; 0x2911300 sets the helper with
+// 0x23a8bb0): a direct child of the porter like his gear (game_offsets.md, "A weapon on another player's body").
+constexpr uint64_t WeaponVtable=0x3d9c860;
 constexpr unsigned MaxNodes=128,MaxDepth=3,MaxSiblings=64,MaxPieces=24,MaxHelper=63;
 struct Node {
     uint64_t entity=0,vtable=0,flags=0,moverVtable=0;
@@ -130,7 +135,16 @@ struct Worn {
 using WornSet=std::vector<Worn>;
 uint32_t helperHash(const std::string&);   // FNV-1a, 32 bits
 WornSet worn(const std::vector<Node>&,uint64_t image);   // what plan() would copy, as identities
-std::vector<Piece> planFor(const std::vector<Node>&,uint64_t image,const WornSet&);
+// A weapon in a set (lab, config `others_weapon`; the stand-ins of coop-swarm --weapon send it, a real porter's set
+// never holds one): helper = WeaponHash, ordinal = which of this porter's weapon entities (DSWeaponEntity children,
+// shown or not, in list order; the ordinal modulo how many he has). It is copied from that entity's resource and hung
+// on the body at `weaponAt`: a helper name, or WeaponHolster for the helper the porter's own weapon hangs on. With
+// weaponAt empty (the default) a weapon in a set is ignored, as an older mod ignores a helper it does not have.
+constexpr const char* WeaponTag="@weapon";constexpr const char* WeaponHolster="holster";
+inline constexpr uint32_t fnv(const char* s,uint32_t h=2166136261u){return *s?fnv(s+1,(h^uint8_t(*s))*16777619u):h;}
+constexpr uint32_t WeaponHash=fnv(WeaponTag);
+std::vector<Piece> planFor(const std::vector<Node>&,uint64_t image,const WornSet&,const std::string& weaponAt={});
+size_t weapons(const std::vector<Node>&,uint64_t image);   // this porter's weapon entities (direct children)
 std::string describe(const WornSet&,const std::vector<Node>&);
 // One event per piece (an empty set is one event with total 0). item = helper hash; ref packs index (5 bits), total
 // (5), ordinal (4) and the set's generation (16).
@@ -182,6 +196,10 @@ public:
     void remove(uint64_t key,uint64_t world);
     void clear();                    // every key's copies removed, whatever the world: only for tests and shutdown paths that know it is the same world
     std::vector<uint64_t> keys() const {std::vector<uint64_t> k;for(auto& [key,m]:mirrors_)k.push_back(key);return k;}
+    // Where a weapon in a set hangs (planFor): "" off, a helper name, or WeaponHolster. Taken at the next look of each
+    // mirror (a change replaces only the weapon's copy).
+    void weaponAt(std::string at){weaponAt_=std::move(at);}
+    const std::string& weaponAt() const {return weaponAt_;}
     Mirror* of(uint64_t key){auto it=mirrors_.find(key);return it==mirrors_.end()?nullptr:it->second.get();}
     uint64_t copyAt(uint64_t key,const std::string& helper) const {auto it=mirrors_.find(key);return it==mirrors_.end()?0:it->second->copyAt(helper);}
     size_t size() const {return mirrors_.size();}
@@ -192,6 +210,7 @@ private:
     Api api_;Look look_;Nodes nodes_;uint64_t image_;std::function<void(const std::string&)> log_;
     std::map<uint64_t,std::unique_ptr<Mirror>> mirrors_;
     std::vector<Node> shared_;uint64_t tick_=0,sharedAt_=0,sharedWorld_=0,reads_=0;bool haveShared_=false;
+    std::string weaponAt_;bool unarmedNoted_=false;
 };
 // Signature-checked native calls (Windows); throws elsewhere or when the pinned image differs.
 Api nativeApi(discovery::Sampler&);

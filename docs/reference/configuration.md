@@ -130,7 +130,8 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `show_others` | string `everyone`, `friends`, `nobody` | `everyone` | Who of the players near this player is shown (broadcast only) | [doc](#a-group-config-no-partner) |
 | `others` | integer 0..32 | 0 | The most other players shown besides the partner; 0: off | [doc](features/others.md) |
 | `others_gear` | bool | false | Each other player's gear copied onto his body | [doc](features/others.md#other-players-gear-and-carried-cases) |
-| `others_carry` | integer 0..8 | 0 | Carried cases of the nearest N other players; 0: off | [doc](features/others.md#other-players-gear-and-carried-cases) |
+| `others_carry` | integer 0..8 (0..32 outside release builds) | 0 | Carried cases of the nearest N other players; 0: off | [doc](features/others.md#other-players-gear-and-carried-cases) |
+| `others_weapon` | string | "" | Lab only (refused in release builds), with `others_gear`: where a weapon another player's set names hangs on his body: `hand` (`HLP_R_Hand`), `holster`, or a helper name `HLP_...`; "": off | [doc](features/others.md#a-weapon-in-a-stand-ins-hand-lab) |
 | `body_detail_metres` | integer 0..10000 | 30 | Beyond this distance bodies cast no shadow and run no cloth simulation; 0: never | [doc](features/others.md#bodies-far-away) |
 | `body_hide_metres` | integer 0..10000 | 0 | Beyond this distance bodies are hidden and shown as far players on the HUD; 0: never | [doc](features/others.md#bodies-far-away) |
 | `body_rep_guard` | bool | true | The mod's bodies never run the inventory display for this porter's cargo; false only to compare | [doc](features/others.md) |
@@ -380,7 +381,10 @@ Values and combinations:
 - `KEY must be an aligned 32-bit RVA (0 = unknown)`
 - `partner_gear requires game provider`
 - `carry_visual requires game provider`
-- `others_carry must be 0..8`
+- `others_carry must be 0..8` (release builds), `others_carry must be 0..32 (0..8 in a release build)` (others)
+- `others_weapon is "hand", "holster" or a helper name HLP_...`
+- `others_weapon requires others_gear (the weapon is one of the copies on the body)`
+- `others_weapon is refused in release builds (lab only)`
 - `others_carry requires others_gear (the cases hang on the copy of the backpack)`
 - `others_gear requires others and the game provider`
 - `virtual_pad requires a ticking mod (self_tick or game_thread), no discovery and required true`
