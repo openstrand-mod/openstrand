@@ -23,7 +23,7 @@ at once. A kind refused in this build carries its reason; a job may name it and 
 | `whale` | boss | arena streamed on demand | roam, toward (hold refused: it always closes on the porter) | Ready; live 2026-11-24 |
 | `octopus` | boss | arena streamed on demand (`scn_00130_bt107_boss_octopus_objects`) | roam | Ready; not run live |
 | `quad` | boss | arena streamed on demand (`scn_00430_bt213_boss_quad_objects`) | roam | Ready; not run live |
-| `ghost` | boss (`bossapi.h`, `ghostkeep`, lab only) | resident in the area files (pool 1); fought on a territory of the mod's copied from the octopus's | roam, one at a time | Refused: crashed live (a job thread sampled an empty curve about 30 s into its fight); the missing ghost data is not known |
+| `ghost` | boss (`bossapi.h`, `ghostkeep`, lab only) | resident in the area files (pool 1); fought on a territory of the mod's copied from the octopus's | roam, one at a time | Ready; live 2026-11-25 (gt4): its encounter is the grab (the porter grabbed, lifted, released); it ends (cleared) once the porter is free; with godmode on the grab ends at once |
 | `gazer` | BT (`btareas.h`) | resident (pool 256) | roam | Ready; not run live |
 | `jellyfish` | BT | resident (pool 400) | roam | Ready; not run live |
 | `btarea` | BT | resident; the game's rain at the point, spread is its radius (10..500 m), count gazers in it | roam | Ready; not run live |

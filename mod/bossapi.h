@@ -174,4 +174,23 @@ private:
         entityFirst_=false,actorDead_=false,slotBack_=false;
     uint64_t start_=0,goneAt_=0;unsigned frames_=0,lines_=0;GhostFrame last_{};
 };
+
+// ---- Placed fights leave no cleared sphere (live gt3: a second ghost at the same point was refused "inside a cleared
+// sphere", 0x2a158e0) ----
+// A fight the game ends itself (beaten, or a ghost's grab cleared) adds a cleared sphere {x, y, radius, seconds left}
+// at its territory's centre (0x2a1c526; spawners.h clearedSpheres): no fight is asked inside one for 300 s. A placed
+// fight's territory is moved to its point, so the sphere is at the point. PlacedSpheres keeps the centres of the placed
+// fights' territories while they fight and SphereKeepMs after; removeSpheresAt takes out every sphere centred within
+// SphereNear of one (the others keep their order). Forgotten at a world change (the spheres there are the save's).
+constexpr uint64_t SphereKeepMs=60000;constexpr double SphereNear=1.0;constexpr uint64_t TerritoryCentre=0x20;
+class PlacedSpheres {
+public:
+    void mark(const Vec3& centre,uint64_t now);
+    std::vector<Vec3> centres(uint64_t now);   // those marked within SphereKeepMs (older ones dropped)
+    void forget(){marks_.clear();}
+    size_t taken=0;
+private:
+    std::vector<std::pair<Vec3,uint64_t>> marks_;
+};
+size_t removeSpheresAt(const discovery::Sampler&,const std::vector<Vec3>& centres,const std::function<void(uint64_t at,const void*,size_t)>& poke);
 }

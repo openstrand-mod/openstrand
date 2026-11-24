@@ -373,4 +373,34 @@ std::string GhostTrace::verdict() const {
     if(sawEnded_)return "+0xf0 set with no component trace: the actor's vt[+0xb0] (0x2a27e80) or vt[+0xc8] (0x29ff390)";
     return "the record went between two frames with no trace read (no +0xf0, +0x274, +0x58 or actor change seen)";
 }
+void PlacedSpheres::mark(const Vec3& c,uint64_t now){
+    for(auto& [at,when]:marks_)if(std::hypot(at[0]-c[0],at[1]-c[1])<=SphereNear){at=c;when=now;return;}
+    marks_.push_back({c,now});
+}
+std::vector<Vec3> PlacedSpheres::centres(uint64_t now){
+#ifndef MUTANT_BOSSAPI_SPHERE_FOREVER
+    marks_.erase(std::remove_if(marks_.begin(),marks_.end(),[&](const auto& m){return now>m.second+SphereKeepMs;}),marks_.end());
+#endif
+    std::vector<Vec3> out;for(const auto& m:marks_)out.push_back(m.first);return out;
+}
+size_t removeSpheresAt(const discovery::Sampler& s,const std::vector<Vec3>& centres,const std::function<void(uint64_t,const void*,size_t)>& poke){
+    namespace sp=spawners;
+    if(centres.empty()||!poke)return 0;
+    uint64_t C=0,data=0;int32_t n=0;
+    if(!rdv(s,s.base+sp::CatcherManagerSlot,C)||!C||!rdv(s,C+sp::ClearedCount,n)||n<=0||n>256||!rdv(s,C+sp::ClearedArray,data)||!data)return 0;
+    const auto now=sp::clearedSpheres(s,s.base);
+    if(now.size()!=size_t(n))return 0;   // unread entries: the list is left alone
+    std::vector<sp::Sphere> keep;
+    for(const auto& v:now){
+        bool ours=false;
+        for(const auto& c:centres)ours=ours||std::hypot(double(v[0])-c[0],double(v[1])-c[1])<=SphereNear;
+#ifdef MUTANT_BOSSAPI_SPHERE_ANY
+        ours=true;
+#endif
+        if(!ours)keep.push_back(v);}
+    if(keep.size()==now.size())return 0;
+    for(size_t i=0;i<keep.size();++i)poke(data+16*i,keep[i].data(),16);
+    const int32_t k=int32_t(keep.size());poke(C+sp::ClearedCount,&k,4);
+    return now.size()-keep.size();
+}
 }

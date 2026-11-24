@@ -65,7 +65,7 @@ const char* spawnName(size_t i){const auto* k=spawnkinds::at(i);return k?k->name
 std::string spawnUnavailable(size_t i){
     const auto* k=spawnkinds::at(i);if(!k)return "no such kind";
 #ifndef MUTANT_STRANDBOX_SPAWN_ANY
-    if(!spawnkinds::ready(*k))return k->refused;
+    if(!spawnkinds::ready(*k))return spawnkinds::refusal(*k);
 #endif
     return {};
 }

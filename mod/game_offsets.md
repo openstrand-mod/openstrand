@@ -13090,6 +13090,14 @@ has run in a game.
   exit) ended it. godmode now keeps a catch whose catcher is a placed ghost's fight (`Api::spare`, by the fight's actor
   id against the drag context's handle; the eat branch stays patched, so no Annihilation) and names the catcher's handle
   when it lets one go. Not run live.
+- Live gt3/gt4 (2026-11-25): with godmode on the catch was kept, then the game let go by itself and the fight ended
+  within about 1 s; a second ghost at the same point was refused "inside a cleared sphere (0x2a158e0)". With godmode
+  off at 640,330 the fight ran: the porter grabbed, lifted among floating debris, released, then the fight cleared
+  15-30 s in. So the ghost's encounter is the grab, cleared once the porter is free, as the game's own. The registry's
+  `ghost` is enabled. A fight the game ends itself adds a cleared sphere at its territory's centre (the placed point,
+  the territory being moved there); every placed fight (titan, whale, octopus, quad, ghost) now has its territory's
+  centre kept while it fights and a minute after, and a cleared sphere there is taken out (bossapi.h PlacedSpheres,
+  `BOSSAPI took out N cleared sphere(s)`), so the point can be spawned again. Not run live.
 - Live hw1/hw2 (2026-11-25, godmode off, the BT area at 668,252 active, 74 to 77 live gazers, three placed 3 m around
   the porter): standing still for 5 minutes the porter was never found (caught 0, no crowd). What a gazer's detection
   reads is not traced: the executable names `DSGazerDetectionParameter` (a resource), `DSGazerNotice_NewKnowledge`

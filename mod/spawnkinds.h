@@ -41,9 +41,9 @@ inline const Kind* table(size_t& n){
         {"whale",Family::Boss,Loader::Stream,64,AnyBehaviour,80,true,"","2026-11-24: 3 whales","a whale (hold: anchored at its point by its own OverridePosition, not run live yet)"},
         {"octopus",Family::Boss,Loader::Stream,64,Roam,40,true,"","","an octopus catcher (its arena file read live; roams its territory, radius 260 m)"},
         {"quad",Family::Boss,Loader::Stream,64,Roam,20,true,"","","a quad catcher (its arena file read live; roams its territory, radius 140 m)"},
-        {"ghost",Family::Boss,Loader::Resident,1,Roam,20,true,
-            "crashed live (sk3, 2026-11-24): its fight on the mod's territory copy ran, then a job thread sampled an empty curve (0x32d5440 from 0x32d50e0: no keys) about 30 s later; the copy is the whole territory (0x200 bytes, the class size); which ghost data is empty is not known",
-            "","a ghost catcher (lab only: bossplace ghost, ghostkeep)"},
+        {"ghost",Family::Boss,Loader::Resident,1,Roam,20,true,"",
+            "2026-11-25: gt4 (godmode off): the grab, lifted, released, cleared",
+            "a ghost catcher: its encounter is the grab; it ends (cleared) once the porter is free; with godmode on the grab ends at once"},
         {"gazer",Family::Bt,Loader::Resident,256,Roam,6,false,"","","a gazer BT (the unit is in every area file, pool 256)"},
         {"jellyfish",Family::Bt,Loader::Resident,400,Roam,6,false,"","","a catcher jellyfish BT (in every area file, pool 400)"},
         {"btarea",Family::Bt,Loader::Resident,64,Roam,60,false,"","","a BT area: timefall at the point (spread is its radius, 10 to 500 m), count gazers on a ring in it"},
@@ -80,11 +80,19 @@ inline size_t count(){size_t n=0;table(n);return n;}
 inline const Kind* at(size_t i){size_t n=0;const Kind* k=table(n);return i<n?&k[i]:nullptr;}
 inline const Kind* find(const std::string& name){size_t n=0;const Kind* k=table(n);for(size_t i=0;i<n;++i)if(name==k[i].name)return &k[i];return nullptr;}
 inline size_t indexOf(const std::string& name){size_t n=0;const Kind* k=table(n);for(size_t i=0;i<n;++i)if(name==k[i].name)return i;return n;}
+// Tests only: one kind refused at run time with a reason, so the refused path stays tested while every row runs.
+struct TestRefusal {std::string name,why;};
+inline TestRefusal& testRefusal(){static TestRefusal t;return t;}
+// Why a kind does not run in this build ("" when it runs).
+inline const char* refusal(const Kind& k){
+    if(*k.refused)return k.refused;
+    const auto& t=testRefusal();return !t.name.empty()&&t.name==k.name?t.why.c_str():"";
+}
 inline bool ready(const Kind& k){
 #ifdef MUTANT_SPAWNREG_REFUSED_RUNS
     (void)k;return true;   // the mutant: a refused kind runs
 #else
-    return !*k.refused;
+    return !*refusal(k);
 #endif
 }
 inline const char* behaviourName(Behaviour b){static const char* const n[]={"hold","roam","toward"};return n[size_t(b)];}
