@@ -75,10 +75,14 @@ void checks(){
     {Run r;CHECK(r.place(Kind::Whale,1,Behaviour::Hold).empty());CHECK(r.place(Kind::Titan,MaxBosses).size()==MaxBosses);CHECK(r.place(Kind::Titan,1).empty());}
     {Run r;r.g.spawnRefuses=true;r.place(Kind::Titan,1);r.steps(50);CHECK(r.in(State::Queued)==1);r.steps(400);CHECK(r.in(State::Refused)==1&&r.g.count("unload titan")==1);}
     {Run r;r.g.loadRefuses=true;r.place(Kind::Titan,2);r.steps(60);CHECK(r.in(State::Refused)==2&&r.g.count("spawn titan roam")==0);}
-    // A release that is refused is tried again; a fight the game ended is gone without an end.
+    // A release that is refused is tried again (at most ReleaseMs); a fight the game ended is still released once, so its
+    // territory is dropped and the load can be given back (live wh2).
     {Run r;auto k=r.place(Kind::Titan,1);r.steps(80);r.g.endRefuses=true;std::string why;r.d.release(k[0],why);r.steps(20);CHECK(r.g.count("end")>=2&&r.in(State::Releasing)==1);
      r.g.endRefuses=false;r.steps(20);CHECK(r.in(State::Gone)==1);}
-    {Run r;auto k=r.place(Kind::Titan,1);r.steps(80);r.g.fights.clear();r.steps(5);CHECK(r.in(State::Gone)==1&&r.g.count("end")==0);}
+    {Run r;auto k=r.place(Kind::Titan,1);r.steps(80);r.g.fights.clear();r.steps(5);CHECK(r.in(State::Gone)==1&&r.g.count("end")==1);
+     r.steps(40);CHECK(r.g.count("unload titan")==1);}
+    {Run r;auto k=r.place(Kind::Titan,1);r.steps(80);r.g.endRefuses=true;std::string why;r.d.release(k[0],why);r.steps(int(ReleaseMs/100)+20);
+     CHECK(r.in(State::Gone)==1&&r.d.bosses().at(k[0]).why.find("timed out")!=std::string::npos);}
     // Another world: every boss forgotten (no end in the new world), the old load given back once it settled.
     {Run r;r.place(Kind::Titan,2);r.steps(80);CHECK(r.in(State::Spawning)==2);r.look.manager=M+0x100;r.steps(3);
      CHECK(r.in(State::Gone)==2&&r.g.count("end")==0);r.steps(80);CHECK(r.g.count("unload titan")==1);}

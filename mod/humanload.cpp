@@ -108,21 +108,11 @@ bool bodyIs(const discovery::Sampler& s,uint64_t resource,const char* body){
     (void)l;return true;   // the mutant: any MULE unit of the file
 #endif
 }
-// A gun kind with a body takes only that body's guns; one without (gun_ww2, gun_vn) any gun whose body is not another
-// kind's, so the open world's resident Demens and rubber guns (live nk1) neither block nor stand in for it.
-bool gunBody(Kind k,const discovery::Sampler& s,uint64_t resource){
-    if(*info(k).body)return bodyIs(s,resource,info(k).body);
-#ifndef MUTANT_HUMANLOAD_GUN_RESIDENT
-    return !bodyNamed(s,resource);
-#else
-    (void)s;(void)resource;return true;
-#endif
-}
 bool isUnitOf(Kind k,const sp::Unit& u,const discovery::Sampler& s){
     switch(family(k)){
     case Family::Higgs:return u.vtable==sp::HiggsUnitVtable;
     case Family::Cliff:return u.vtable==sp::CliffUnitVtable;
-    case Family::Gun:return u.vtable==GunUnitVtable&&gunBody(k,s,u.resource);
+    case Family::Gun:return u.vtable==GunUnitVtable&&(!*info(k).body||bodyIs(s,u.resource,info(k).body));
     case Family::Launcher:return u.vtable==LauncherUnitVtable;
     case Family::Plane:return u.vtable==PlaneUnitVtable;
     case Family::Soldier:break;}
@@ -133,7 +123,7 @@ bool isResourceOf(Kind k,const discovery::Sampler& s,uint64_t o){
     switch(family(k)){
     case Family::Higgs:return type(s,o)==sp::HiggsResourceType;
     case Family::Cliff:return type(s,o)==sp::CliffResourceType;
-    case Family::Gun:return type(s,o)==GunResourceType&&gunBody(k,s,o);
+    case Family::Gun:return type(s,o)==GunResourceType&&(!*info(k).body||bodyIs(s,o,info(k).body));
     case Family::Launcher:return type(s,o)==LauncherResourceType;
     case Family::Plane:return type(s,o)==PlaneResourceType;
     case Family::Soldier:break;}
@@ -186,12 +176,6 @@ const std::vector<KindInfo>& kinds(){
         // files; their locators' scenes are not read. humanloaded lists the area file's scenes and their objects files.
         {Kind::PlaneWW2,Family::Plane,"plane_ww2",ww2,ww2id,"37 (packed 293)","",census,"",false,"","","",
             "levels/worlds/_l510_warrior02/leveldata/gl_ld/gl_ld_mission/00500/generic/scenes/scn_00500_fighter_setting_objects 4c980aa2ad314944b3491db7b36297a5"},
-        // Live nk2: the tank setting scene holds 10 EntityPlaceHolder and 6 CollisionTrigger objects, no locator; the tank is
-        // looked for among the fighter setting's airplane locators by its entity's file (the WW1 tank's is pe_ww1_tank), and
-        // the tank setting's objects are listed with the files they reference when none names one.
-        {Kind::TankWW2,Family::Plane,"tank_ww2",ww2,ww2id,"37 (packed 293)","",census,"",false,"","","",
-            "levels/worlds/_l510_warrior02/leveldata/gl_ld/gl_ld_mission/00500/generic/scenes/scn_00500_fighter_setting_objects 4c980aa2ad314944b3491db7b36297a5 "
-            "levels/worlds/_l510_warrior02/leveldata/gl_ld/gl_ld_mission/gimmick/tank_route/scenes/scn_00500_tank_setting_objects 6ff0b9dc947d4a819d3d85e29f1debdb","tank"},
         {Kind::PlaneVN,Family::Plane,"plane_vn",vn,vnid,"38 (packed 294)","",census,"",false,"","","",
             "levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scenes/scn_00630_helicoptereffect01_objects 5875ccef542a44e1b67db28b19b45a76 levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scn_00630_napalm_bomb/scn_00630_napalm_bomb_02_objects 32a9645e1df34c33ac9151f76fa8a371"},
         // Three launcher units in the WW2 area file (85eae7a1, ee4d2c83, a8a11907) and no launcher scene in its list: a read.
@@ -199,14 +183,9 @@ const std::vector<KindInfo>& kinds(){
         // Live nk1: the Vietnam files hold two launcher units, WW1's second (85eae7a1, it comes along) and 5e8601a8.
         {Kind::LauncherVN,Family::Launcher,"launcher_vn",vn,vnid,"38 (packed 294)","5e8601a8aae84ea38e28c5220e979521",census,"",false,"","","",
             "levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scn_00630_zone01_mortar_resource/scn_00630_zone01_mortar_resource_objects b7da8b8c5d3b4d31a55e573173a23096 levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scenes/scn_00630_zone01_objects 907d4167a94f4b1ea4389d823f19e510"},
-        // Fixed guns: live nk2 found no gun unit in the WW2 or Vietnam area file (the census of replays 37 and 38 names only
-        // the open world's Demens and rubber guns). gun_vn streams Vietnam's gun scenes too, and with no unit lists their
-        // objects with the files they reference (the read); gun_ww2 (no gun scene in WW2's list) is refused by the registry.
-        {Kind::GunWW2,Family::Gun,"gun_ww2",ww2,ww2id,"37 (packed 293)","",census},
-        {Kind::GunVN,Family::Gun,"gun_vn",vn,vnid,"38 (packed 294)","",census,"",false,"","","",
-            "levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scenes/scn_00630_northgun01_objects 687550cced1e459d8b4051a590739599 levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scenes/scn_00630_southgun01_objects 8de4f4479c764c33b2db224033f9751a "
-            "levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scenes/scn_00630_eastgun01_objects eae4ad1f364d4001984bc3c53da13a21 levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scenes/scn_00630_westgun01_objects 36a24bdd83eb4ad799a45c9b315b3812 "
-            "levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scenes/scenes/scn_00630_zone02_gun_objects 611d78cde3854b05bb57bfb645ed3f6b"},
+        // No tank in the WW2 battle and no fixed gun in the WW2 or Vietnam one (live nk2/gt1, censuses 293 and 294): the WW2
+        // tank setting scene holds entity placeholders and collision triggers, Vietnam's gun scenes collision triggers,
+        // physics collision, entity placeholders, plain DSLocators and radio lines; none is a kind here.
         // The WW1 "airplane" actor is the tank of the tank acting scene (live cl2: its locator's EntityResource is
         // ds/entities/warriors_mech/pe_ww1_tank); its locator template is in that scene's objects file.
         {Kind::Plane,Family::Plane,"tank",ww1,ww1id,"36 (packed 292, mission 25320)","",ww1src,"",false,
@@ -514,23 +493,15 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
                 if(++n>64)break;std::string loc;Uuid u{};const bool linked=keyOf(s,o+al::SceneObjects,loc,u);
                 log(head+"scene "+hex(o)+" UUID "+text(get<Uuid>(s,o+8))+" objects file: "+(linked?"\""+loc+"\" "+text(u):std::string("not linked (")+al::referenceText(s,o+al::SceneObjects)+")")+"\n");}
             log(head+std::to_string(n)+" scene(s) among the files' objects\n");}
-        // Airplane-class locators: the entity each names (+0xb0 EntityResource) by the loaded file holding it, logged; a kind
-        // with KindInfo::entity keeps only those whose file's Location holds it (the WW2 tank among WW2's, live nk2).
+        // Airplane-class locators: the entity each names (+0xb0 EntityResource) by the loaded file holding it, logged.
         // A scene file with no locator of the class, or a gun kind with no unit (live nk2): each scene file's objects with
         // their classes and the files of what they reference, the read that names what the scene places.
         const bool airplane=f.resource&&family(kind)==Family::Plane&&!f.locators.empty();
         if(airplane||(f.resource&&!f.locator&&family(kind)!=Family::Gun&&family(kind)>=Family::Gun)||(!f.resource&&family(kind)==Family::Gun)){
             const auto held=locationsOf(s);
             auto where=[&](uint64_t o){auto it=held.find(o);return it==held.end()?std::string():it->second;};
-            if(airplane){std::vector<uint64_t> keep;
-                for(size_t i=0;i<f.locators.size();++i){const uint64_t l=f.locators[i],e=get<uint64_t>(s,l+HiggsLocatorConfig);const std::string loc=where(e);
-                    if(i<32)log(head+"locator "+hex(l)+" UUID "+text(get<Uuid>(s,l+8))+": entity (+0xb0) "+hex(e)+" held by \""+loc+"\"\n");
-                    if(*info(kind).entity&&loc.find(info(kind).entity)!=std::string::npos)keep.push_back(l);}
-#ifndef MUTANT_HUMANLOAD_ENTITY
-                if(*info(kind).entity){const size_t all=f.locators.size();f.locators=keep;f.locator=keep.empty()?0:keep[0];
-                    if(keep.empty())f.why=std::string("none of the files' ")+std::to_string(all)+" airplane locators names an entity of a file whose Location holds \""+info(kind).entity+"\" (the locator lines list them)";}
-#endif
-            }
+            if(airplane)for(size_t i=0;i<f.locators.size()&&i<32;++i){const uint64_t l=f.locators[i],e=get<uint64_t>(s,l+HiggsLocatorConfig);
+                log(head+"locator "+hex(l)+" UUID "+text(get<Uuid>(s,l+8))+": entity (+0xb0) "+hex(e)+" held by \""+where(e)+"\"\n");}
             if(!f.locator)for(size_t i=1;i<state.slots.size();++i){const auto objs=contents(s,reference(s,state.slots[i].ref).object);
                 log(head+"\""+state.slots[i].file.location+"\": "+std::to_string(objs.size())+" objects\n");
                 for(size_t k=0;k<objs.size()&&k<32;++k){std::array<uint64_t,ScanBytes/8> q{};std::vector<std::string> files;

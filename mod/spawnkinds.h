@@ -37,7 +37,7 @@ struct Kind {
 inline const Kind* table(size_t& n){
     static const Kind k[]={
         {"titan",Family::Boss,Loader::Stream,64,AnyBehaviour,30,true,"","2026-11-24: 6 titans holding","a titan (its arena's objects streamed where the porter is)"},
-        {"whale",Family::Boss,Loader::Stream,64,Roam|Toward,80,true,"","2026-11-24: 3 whales","a whale (cannot hold: it follows the porter at 200 m)"},
+        {"whale",Family::Boss,Loader::Stream,64,Roam|Toward,80,true,"","2026-11-24: 3 whales","a whale (cannot hold: it always closes on the porter; the game's placement does not hold it; anchoring needs its 112 porter-position reads)"},
         {"octopus",Family::Boss,Loader::Stream,64,Roam,40,true,"","","an octopus catcher (its arena file read live; roams its territory, radius 260 m)"},
         {"quad",Family::Boss,Loader::Stream,64,Roam,20,true,"","","a quad catcher (its arena file read live; roams its territory, radius 140 m)"},
         {"ghost",Family::Boss,Loader::Resident,1,Roam,20,true,
@@ -67,12 +67,9 @@ inline const Kind* table(size_t& n){
         {"plane_ww1",Family::Human,Loader::Stream,64,Roam,6,false,"","","WW1 airplanes and bombers (the plane and bomber scenes)"},
         {"tank",Family::Human,Loader::Stream,64,Roam,6,false,"","","the WW1 tank (the airplane actor class of the tank acting scene)"},
         {"plane_ww2",Family::Human,Loader::Stream,64,Roam,6,false,"","","WW2 fighters (the fighter setting scene)"},
-        {"tank_ww2",Family::Human,Loader::Stream,64,Roam,6,false,"","","the WW2 tank (an airplane-class locator of the fighter setting naming a tank entity)"},
         {"plane_vn",Family::Human,Loader::Stream,64,Roam,6,false,"","","Vietnam helicopters and napalm bombers (the helicopter effect and napalm bomb scenes)"},
         {"launcher_ww2",Family::Human,Loader::Stream,64,Roam,6,false,"not verified: the WW2 area file holds three launcher units and lists no launcher scene (humanload launcher_ww2 lists them)","","WW2 shell launchers"},
         {"launcher_vn",Family::Human,Loader::Stream,64,Roam,6,false,"","","Vietnam mortars (the zone 1 mortar scenes)"},
-        {"gun_ww2",Family::Human,Loader::Stream,64,Roam,6,false,"not verified: the WW2 area file holds no fixed gun unit and its scene list no gun scene","","WW2 fixed guns"},
-        {"gun_vn",Family::Human,Loader::Stream,64,Roam,6,false,"","","Vietnam fixed guns (the north, south, east, west and zone 2 gun scenes)"},
     };
     n=sizeof k/sizeof k[0];return k;
 }

@@ -49,7 +49,7 @@ uint8_t catcherType(Kind);   // 3 titan, 2 whale, 0 octopus, 1 quad
 constexpr uint32_t KeyBase=0xf00000,MaxBosses=64;   // keys of the far fights (below the job driver's 0xfffff0); MaxBosses = multiboss::MaxFights
 constexpr double TitanSpread=30,WhaleSpread=80,OctopusSpread=40,QuadSpread=20,GhostSpread=20;   // default ring radius of a group (m), within the territory
 double defaultSpread(Kind);
-constexpr uint64_t LoadMs=90000,SpawnMs=30000,RetryMs=1000,SettleMs=5000;
+constexpr uint64_t LoadMs=90000,SpawnMs=30000,RetryMs=1000,SettleMs=5000,ReleaseMs=60000;   // ReleaseMs: a release that never succeeds ends, with why
 enum class Result:uint8_t {Ok,Waiting,Refused};
 // What the caller does for the Director (mod.cpp: the lab lines' functions, with their own checks).
 struct Exec {
@@ -71,7 +71,7 @@ struct Look {bool loaded=false;uint64_t porter=0,manager=0;bool gameOver=false,l
 enum class State:uint8_t {Queued,Spawning,Fighting,Releasing,Gone,Refused};
 const char* name(State);
 struct Boss {uint32_t key=0;Kind kind=Kind::Titan;Behaviour behaviour=Behaviour::Roam;Vec3 at{};State state=State::Queued;
-    std::string why;uint64_t since=0,entity=0;bool fixed=false;};
+    std::string why;uint64_t since=0,entity=0,releasing=0;bool fixed=false,ended=false;};   // ended: the game ended its fight (its territory still dropped)
 struct Placement {Kind kind=Kind::Titan;Vec3 at{};Behaviour behaviour=Behaviour::Roam;uint32_t count=1;double spread=-1;};   // spread < 0: the kind's default
 // The points of a group: the point itself for one, else a ring of `spread` metres around it.
 std::vector<Vec3> points(const Placement&);

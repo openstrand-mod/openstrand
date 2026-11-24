@@ -37,7 +37,7 @@ std::vector<uint32_t> Director::place(const Placement& p,std::string& why){
     if(p.count<1||p.count>MaxBosses){why="count 1.."+std::to_string(MaxBosses);return keys;}
     if(!finite(p.at)||!(p.spread<0||(std::isfinite(p.spread)&&p.spread<=1000))){why="the point or the spread is not a finite place";return keys;}
 #ifndef MUTANT_BOSSAPI_WHALE_HOLD
-    if(p.kind==Kind::Whale&&p.behaviour==Behaviour::Hold){why="a whale cannot hold: its AI follows the porter at 200 m (wait_position, MsgUpdateAIFact 0x2a67e20); roam instead";return keys;}
+    if(p.kind==Kind::Whale&&p.behaviour==Behaviour::Hold){why="a whale cannot hold: it always closes on the porter; the game's placement does not hold it (live wh3); anchoring needs its 112 porter-position reads";return keys;}
 #endif
 #ifndef MUTANT_BOSSAPI_CATCHER_PATH
     if((p.kind==Kind::Octopus||p.kind==Kind::Quad||p.kind==Kind::Ghost)&&p.behaviour!=Behaviour::Roam){why=std::string("hold and toward are the titan path's: ")+name(p.kind)+" fights roam in their territory";return keys;}
@@ -59,7 +59,7 @@ bool Director::release(uint32_t key,std::string& why){
     if(it==bosses_.end()){why="no boss with key "+hex(key);return false;}
     auto& b=it->second;
     if(b.state==State::Queued){b.state=State::Gone;b.why="released before it was asked";return true;}
-    if(b.state==State::Spawning||b.state==State::Fighting){b.state=State::Releasing;b.since=0;return true;}
+    if(b.state==State::Spawning||b.state==State::Fighting){b.state=State::Releasing;b.since=0;b.releasing=0;return true;}
     if(b.state==State::Releasing)return true;
     why="boss "+hex(key)+" is "+name(b.state)+" already";return false;
 }
@@ -135,13 +135,25 @@ void Director::step(const Look& look,const Exec& x,uint64_t now){
     for(auto& [key,b]:bosses_){
         if(b.state!=State::Releasing)continue;
         if(now<b.since)continue;
+        if(!b.releasing)b.releasing=now;
+#ifndef MUTANT_BOSSAPI_RELEASE_FOREVER
+        if(now-b.releasing>ReleaseMs){b.state=State::Gone;b.why="release timed out: "+b.why;x.log("BOSSAPI "+hex(key)+" "+b.why+"\n");continue;}
+#endif
         std::string why;const auto r=x.end(key,why);
-        if(r==Result::Ok){b.state=State::Gone;b.why="released";x.log("BOSSAPI "+hex(key)+" released\n");}
+        if(r==Result::Ok){b.state=State::Gone;b.why=b.ended?"its fight ended (its territory dropped)":"released";x.log("BOSSAPI "+hex(key)+" "+b.why+"\n");}
         else{b.since=now+RetryMs;b.why=why;x.log("BOSSAPI "+hex(key)+" release waits: "+why+"\n");}
         return;}
     for(auto& [key,b]:bosses_){
         if(b.state!=State::Spawning&&b.state!=State::Fighting)continue;
-        if(!x.fighting(key)){b.state=State::Gone;b.why="its fight ended";x.log("BOSSAPI "+hex(key)+" "+name(b.kind)+": its fight ended\n");continue;}
+        if(!x.fighting(key)){
+            // Ended by the game (the porter left its territory, it was beaten): still released, so its keyed territory is
+            // dropped and the arena can be given back (live wh2: a kept territory stayed held forever).
+#ifndef MUTANT_BOSSAPI_ENDED_KEPT
+            b.state=State::Releasing;b.since=0;b.releasing=0;b.ended=true;
+#else
+            b.state=State::Gone;
+#endif
+            b.why="its fight ended";x.log("BOSSAPI "+hex(key)+" "+name(b.kind)+": its fight ended; its territory is dropped\n");continue;}
         if(b.state==State::Spawning){
             if(const uint64_t e=x.entity(key)){b.entity=e;b.state=State::Fighting;x.log("BOSSAPI "+hex(key)+" "+name(b.kind)+" has its entity "+hex(e)+"\n");}
             else if(now-b.since>SpawnMs&&b.kind==Kind::Titan)b.state=State::Fighting;}   // a titan without an entity slot waits as an actor

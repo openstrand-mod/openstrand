@@ -20,7 +20,7 @@ at once. A kind refused in this build carries its reason; a job may name it and 
 | Kind | Family (spawner) | Unit | Behaviours | Status |
 |---|---|---|---|---|
 | `titan` | boss (`bossapi.h`) | arena streamed on demand | hold, roam, toward | Ready; live 2026-11-24 |
-| `whale` | boss | arena streamed on demand | roam, toward | Ready; live 2026-11-24 |
+| `whale` | boss | arena streamed on demand | roam, toward (hold refused: it always closes on the porter) | Ready; live 2026-11-24 |
 | `octopus` | boss | arena streamed on demand (`scn_00130_bt107_boss_octopus_objects`) | roam | Ready; not run live |
 | `quad` | boss | arena streamed on demand (`scn_00430_bt213_boss_quad_objects`) | roam | Ready; not run live |
 | `ghost` | boss (`bossapi.h`, `ghostkeep`, lab only) | resident in the area files (pool 1); fought on a territory of the mod's copied from the octopus's | roam, one at a time | Refused: crashed live (a job thread sampled an empty curve about 30 s into its fight); the missing ghost data is not known |
@@ -37,9 +37,7 @@ at once. A kind refused in this build carries its reason; a job may name it and 
 | `cliff` | human | the WW1 area file streamed on demand (pool N), his locator from it, `cliffat` per point | roam | Ready; live 2026-11-24 (humanload cliff, cliffat) |
 | `cliff_ww2`, `cliff_vn` | human | the WW2 / Vietnam area file, the same route; refused at the load, logged, when no locator of his is in it | roam | Ready; not run live |
 | `gun_ww1`, `launcher`, `tank` | human | WW1 area file streamed on demand, with the launcher's and the tank's scene objects files (a gun gets a locator of its own) | roam | Ready; live 2026-11-24 |
-| `launcher_b`, `plane_ww1`, `plane_ww2`, `tank_ww2`, `plane_vn`, `launcher_vn` | human | their area files with the scenes' objects files whose locators they place (chosen by name from the area files' scene lists) | roam | Ready; live 2026-11-25 except plane_ww1 (earlier) and tank_ww2 (not yet) |
-| `gun_vn` | human | the Vietnam area file with its gun scenes (a gun gets a locator of its own) | roam | Ready; not yet live |
-| `gun_ww2` | human | the WW2 area file holds no fixed gun unit and lists no gun scene | roam | Refused |
+| `launcher_b`, `plane_ww1`, `plane_ww2`, `plane_vn`, `launcher_vn` | human | their area files with the scenes' objects files whose locators they place (chosen by name from the area files' scene lists) | roam | Ready; live 2026-11-25 |
 | `launcher_ww2` | human | the WW2 area file holds three launcher units and lists no launcher scene | roam | Refused |
 | `gun_demens`, `gun_rubber` | human | the open world's own fixed gun units, taken as they are | roam | Ready; not run live |
 

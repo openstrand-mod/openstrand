@@ -12236,6 +12236,14 @@ every object of the scene files is logged with its class and the files of the ob
 placeholders place). `gun_vn` streams Vietnam's north, south, east, west and zone 2 gun scenes and, with no gun unit,
 logs their objects the same way; `gun_ww2` (no gun scene in WW2's list) is refused by the registry.
 
+Live (gt1): the fighter setting's 23 locators are all airplane locators, none naming a tank entity; Vietnam's gun scenes
+hold only `CollisionTrigger`, `PhysicsCollisionInstance`, `EntityPlaceHolder`, plain `DSLocator` and
+`DSRadioPlaySentenceGroupThroughPlayerResource` objects, nothing an actor is placed from. The replay censuses agree: 293
+(WW2) has no tank unit, 294 (Vietnam) no `DSFixedGunGameActorUnit`. `tank_ww2`, `gun_ww2` and `gun_vn` are removed from
+the kinds (and the entity filter and the body-less gun rule with them); each airplane locator's entity file is still
+logged, and a scene without a locator of the class still lists its objects. `launcher_ww2` stays refused: three launcher
+units in the WW2 area file and no launcher scene.
+
 ### Two shell launcher units in the WW1 area file (live sk6, 2026-11-24)
 
 `humanloaded launcher` found two shell launcher unit resources in the WW1 area file: `165100a4…` (the unit the replay's
@@ -12523,8 +12531,29 @@ first fight's).
   there (`0x2a41f45..0x2a41f60`); no other write was found in the whale's init, update and post-mover handlers.
 - So a whale keeps 200 m from the porter on the side of where it was made, whatever the porter does: the 280 m it moved
   in 60 s in a live run. No route object of its own exists (unlike the titan's path), and moving the point only turns
-  the bearing: the target is always 200 m from the porter. **A whale cannot be held** without changing the fact after
-  each update; `bossplace whale ... hold` is refused with this reason.
+  the bearing: the target is always 200 m from the porter.
+
+### A whale held at its point: refused (binary and live, 2026-11-25)
+
+- The waiting place (`0x2a67fe8..0x2a68104`): `call 0x283ec70` (the player object), then only `[rax+0x270..+0x280]`
+  read, with `rbx` the `DSCatcherWhaleComponent` (`[rbx+0x50..+0x60]` its point Q): `wait_position = P + 200 *
+  unit(Q - P)` on the ground plane (an angle by `0x1946b20`, sine and cosine `0x3b24fbd` / `0x3b24fdb`, the 200 of
+  `0x3db2a00`), set through `0x25d6a10` / `0x25d02d0`.
+- Live wh1: handing that computation a porter of the mod's own (a stub in the padding at `0x2a681dc`) so the place was
+  the anchor did not keep the whales: within 45 s they went 500 m away and then to the porter. The waiting place is one
+  of many porter reads: the component's message table (`0x4c01020`) names `MsgEntityInit 0x2a40ee0`, `MsgEntityUpdate
+  0x2a619f0`, `MsgPostMoverUpdate 0x2a4cd10`, `MsgUpdateAIFact 0x2a67e20`, `MsgDsAiAction 0x2a2c5b0`, `MsgDsNotify
+  0x2a31050`; the catcher code (`0x29f0000..0x2b00000`) calls the player getter at 112 sites, among them
+  `MsgPostMoverUpdate` itself and, under `MsgDsAiAction`, `0x2a68310` (`0x2a6838a`) and `0x2a6ec70` (`0x2a6ec99`).
+- Live wh2 / wh3: putting a wandering whale back at its anchor with the engine's entity placement `0x2361c00` every
+  2 s did not move it (its mover keeps its own transform); the three whales still closed on the porter. A catcher's
+  fight also ends when the porter leaves its territory.
+- So `bossplace whale ... hold` (and the registry's, Strandbox's whale hold) is refused: the whale always closes on
+  the porter, the game's placement does not hold it, and anchoring it needs its porter-position reads. The patch, the
+  hook and the put-back were removed.
+- Kept from this work: a fight the game ends (the porter left its territory, the boss beaten) is still released by
+  the Director, so its keyed territory is dropped and the arena given back (live wh2 found it borrowed forever), and a
+  release that never succeeds ends after 60 s.
 
 ### A whale in a Game Over (binary)
 

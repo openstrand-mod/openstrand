@@ -47,8 +47,8 @@ using arenaplan::Uuid;
 using Log=std::function<void(const std::string&)>;
 // What a load is for: the kind names the file(s) (kinds() below, one line each); the family names the unit class and
 // the spawner (Higgs: higgsat; Soldier: warriorat, MuleType 4; Cliff: cliffat; Gun, Launcher, Plane: humanat).
-enum class Kind:uint8_t {Higgs,Soldier,Cliff,Gun,Launcher,Plane,SoldierWW2,CliffWW2,SoldierVN,CliffVN,SoldierAFG,MuleFriendly,GunDemens,GunRubber,LauncherB,PlaneWW2,PlaneVN,LauncherWW2,LauncherVN,PlaneWW1,TankWW2,GunWW2,GunVN};
-constexpr size_t Kinds=23;
+enum class Kind:uint8_t {Higgs,Soldier,Cliff,Gun,Launcher,Plane,SoldierWW2,CliffWW2,SoldierVN,CliffVN,SoldierAFG,MuleFriendly,GunDemens,GunRubber,LauncherB,PlaneWW2,PlaneVN,LauncherWW2,LauncherVN,PlaneWW1};
+constexpr size_t Kinds=20;
 enum class Family:uint8_t {Higgs,Soldier,Cliff,Gun,Launcher,Plane};
 // One line per kind: its lab name, family, the Location and ObjectUUID of its file ("" when not read yet), the replay
 // that has it, the resource UUID to prefer when the file holds several of the family ("" none), and why the file is
@@ -62,8 +62,7 @@ struct KindInfo {Kind kind;Family family;const char* name;const char* location;c
     const char* body="";bool openWorld=false;
     const char* extraLocation="";const char* extraUuid="";   // a second file streamed beside the first (Cliff's rifle)
     const char* locatorUuid="";                              // the locator to prefer when the files hold several
-    const char* scenes="";     // scenes' objects files streamed too, "LOCATION UUID32" pairs separated by spaces (their locator templates)
-    const char* entity="";};   // an airplane-class kind: only locators whose entity (+0xb0) is held by a file whose Location holds this
+    const char* scenes="";};   // scenes' objects files streamed too, "LOCATION UUID32" pairs separated by spaces (their locator templates)
 const std::vector<KindInfo>& kinds();
 const KindInfo& info(Kind);
 Family family(Kind);

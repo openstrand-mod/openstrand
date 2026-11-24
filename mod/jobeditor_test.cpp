@@ -119,7 +119,7 @@ int main(){
      assert(e.apply("spawn "+soldier+" 4 1 0 2 1 30 2",at(0,0)).ok&&e.draft().triggers.back().actions[0].spread==6&&std::abs(e.draft().triggers.back().actions[0].at.x-200)<0.5);
      assert(e.apply("trigdel 0",at(0,0)).ok);}
     {auto r=e.apply("spawn "+std::to_string(mod::spawnkinds::indexOf("hands"))+" 1 1 0 3 0 60 0",at(0,0));assert(!r.ok&&r.line.find("not available")!=std::string::npos);}
-    {auto r=e.apply("spawn "+std::to_string(mod::spawnkinds::indexOf("whale"))+" 1 0 0 3 0 60 0",at(0,0));assert(!r.ok&&r.line.find("cannot hold")!=std::string::npos);}
+    {auto r=e.apply("spawn "+std::to_string(mod::spawnkinds::indexOf("octopus"))+" 1 0 0 3 0 60 0",at(0,0));assert(!r.ok&&r.line.find("cannot hold")!=std::string::npos);}
     assert(!e.apply("spawn 0 65 1 0 3 0 60 0",at(0,0)).ok&&!e.apply("spawn 999 1 1 0 3 0 60 0",at(0,0)).ok);
     // The height of a place "here" is the porter's (presence y), and the posted line carries it as the game's z (live jsp1:
     // spawns posted 165 m under the ground came from a porter who had fallen there; the line itself must carry his height).
