@@ -134,4 +134,6 @@ void lines(){
 }
 int main(){
     {mod::spawnreg::Registry r;r.slots=[]{return int64_t(100);};CHECK(r.census().find("weapon slots 100 free of 288")!=std::string::npos);}
+    {mod::spawnreg::Registry r;r.slots=[]{return int64_t(100);};r.slotsText=[]{return std::string("weapon slots 3 free of 288 + overflow 64 (61 in use, 61 handed out)");};
+     CHECK(r.census().find("+ overflow 64")!=std::string::npos&&r.census().find("100 free")==std::string::npos);}
 table();registry();groups();lines();if(failures)return 1;std::puts("spawn registry tests passed");}
