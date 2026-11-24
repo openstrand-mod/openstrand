@@ -28,7 +28,8 @@ Document parse(const json::Value& in){
         if(a.kind==j::ActionKind::BossTrap)traps.insert("boss_trap");
         if(a.kind==j::ActionKind::Alarm||a.kind==j::ActionKind::MulesTo)traps.insert("mule_trap");
         if(a.kind==j::ActionKind::Arena)traps.insert("arena");
-        if(a.kind==j::ActionKind::Catcher)traps.insert("catcher");}
+        if(a.kind==j::ActionKind::Catcher)traps.insert("catcher");
+        if(a.kind==j::ActionKind::Spawn)traps.insert("spawn");}   // format 2: any spawn registry kind (../mod/spawnkinds.h)
     out.traps=json::Value::array();for(const auto& t:traps)out.traps.push(t);
     if(job->line)out.length=mod::route::length(job->line->decoded);
     else if(job->finish)out.length=mod::route::ground(job->start.at,job->finish->at);

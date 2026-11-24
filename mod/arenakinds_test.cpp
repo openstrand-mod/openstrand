@@ -434,20 +434,21 @@ int main() {
         CHECK(all().size() == size_t(Kind::Count));
         CHECK(findByName("titan") == Kind::Titan && info(Kind::Titan).catcherType == 3 && info(Kind::Titan).locationKnown);
         CHECK(findByName("whale") == Kind::Whale && info(Kind::Whale).catcherType == 2 && info(Kind::Whale).locationKnown);
-        CHECK(findByName("octopus") == Kind::Octopus && info(Kind::Octopus).catcherType == 0 && !info(Kind::Octopus).locationKnown);
-        CHECK(findByName("quad") == Kind::Quad && info(Kind::Quad).catcherType == 1 && !info(Kind::Quad).locationKnown);
+        CHECK(findByName("octopus") == Kind::Octopus && info(Kind::Octopus).catcherType == 0 && info(Kind::Octopus).locationKnown);
+        CHECK(findByName("quad") == Kind::Quad && info(Kind::Quad).catcherType == 1 && info(Kind::Quad).locationKnown);
         CHECK(findByName("ghost") == Kind::Ghost && info(Kind::Ghost).catcherType == 4 && !info(Kind::Ghost).locationKnown);
         CHECK(!findByName("catcher") && !findByName("higgs") && !findByName(""));
         CHECK(findByCatcherType(0) == Kind::Octopus && findByCatcherType(1) == Kind::Quad &&
               findByCatcherType(2) == Kind::Whale && findByCatcherType(3) == Kind::Titan &&
               findByCatcherType(4) == Kind::Ghost && !findByCatcherType(5));
-        CHECK(refusal(info(Kind::Titan)).empty() && refusal(info(Kind::Whale)).empty());
-        for (Kind k : {Kind::Octopus, Kind::Quad, Kind::Ghost}) {
+        CHECK(refusal(info(Kind::Titan)).empty() && refusal(info(Kind::Whale)).empty() && refusal(info(Kind::Octopus)).empty() &&
+              refusal(info(Kind::Quad)).empty());
+        for (Kind k : {Kind::Ghost}) {
             const std::string r = refusal(info(k));
             CHECK(!r.empty() && r.find("not verified: ") == 0 && r.find("catcherloc") != std::string::npos);
         }
 
-        // 2. Generalized arenaload parse & refusal for unknown Locations (octopus/quad/ghost).
+        // 2. Generalized arenaload parse (octopus/quad/ghost) & refusal for an unknown Location (ghost).
         for (const char* name : {"octopus", "quad", "ghost"}) {
             auto c = al::parse(std::string("arenaload ") + name + " template pool 3 run", "run");
             CHECK(c && c->verb == al::Verb::Load && c->templateRoute && c->pool == 3 && !c->boss && c->kind == findByName(name));
@@ -457,12 +458,14 @@ int main() {
             CHECK(l && l->verb == al::Verb::Loaded && l->kind == findByName(name));
             auto sc = al::parse(std::string("arenaload ") + name + " scene run", "run");
             CHECK(sc && sc->sceneRoute && !sc->boss);
-            // Default table: unknown Location refuses cleanly with zero writes.
+            // Default table: an unknown Location (the ghost's) refuses cleanly with zero writes.
             StreamWorld sw(*c->kind, "dummy", Uuid{{1}}, info(*c->kind).catcherType);
             const auto before = sw.mem;
             auto s = sw.sampler();
-            CHECK(!al::load(s, *c, {true, true, true}, sw.api(false), sw.state, [&](const std::string& r) { sw.logged += r; }));
-            CHECK(sw.order.empty() && sw.mem == before && !sw.state.active && sw.logged.find("catcherloc") != std::string::npos);
+            if (*c->kind == Kind::Ghost) {
+                CHECK(!al::load(s, *c, {true, true, true}, sw.api(false), sw.state, [&](const std::string& r) { sw.logged += r; }));
+                CHECK(sw.order.empty() && sw.mem == before && !sw.state.active && sw.logged.find("catcherloc") != std::string::npos);
+            }
             // Scene route refused for non-mission-plan kinds.
             CHECK(!al::load(s, *sc, {true, true, true}, sw.api(false), sw.state, [&](const std::string& r) { sw.logged += r; }));
             CHECK(sw.order.empty() && sw.mem == before);
@@ -541,8 +544,8 @@ int main() {
             std::string out;
             CHECK(probe(f.sampler(), {true, std::nullopt}, {true, true, true}, [&](const std::string& r) { out += r; }));
             CHECK(out.find("kind titan type 3 known yes") != std::string::npos);
-            CHECK(out.find("kind octopus type 0 known no") != std::string::npos);
-            CHECK(out.find("kind quad type 1 known no") != std::string::npos);
+            CHECK(out.find("kind octopus type 0 known yes") != std::string::npos);
+            CHECK(out.find("kind quad type 1 known yes") != std::string::npos);
             CHECK(out.find("kind ghost type 4 known no") != std::string::npos);
         }
 

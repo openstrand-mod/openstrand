@@ -24,6 +24,7 @@ tools. For contributors. The repository contains no game files. What the mod doe
 | `online.*`, `strand_notices.*`, `offer_strand.*`, `own_strand.*`, `serverworld.*`, `lostcargo.*` | The game's sign-in to the players' own server and what is built on it |
 | `commands.*`, `reload.h`, `fast_timers.h` | Per-process test commands, the test-only hot reload, the test timers |
 | `jobs.*`, `storyjobs.inc`, `jobaction.*`, `jobrunner.*`, `jobclient.*`, `jobboard.*`, `jobeditor.*` | Jobs: the format and runner (shared with the server), the story catalogue, actions and their gates, the glue, the server client, the job board page, Strandbox |
+| `spawnreg.*`, `spawnkinds.h` | The spawn registry: every boss and enemy placed at will through one front door (`spawn`, `spawned`, `despawn`), its kinds table (read by the job format and Strandbox), streamed loads with pools on demand, per-group release, a world change forgotten ([reference](../docs/reference/features/spawn-registry.md)) |
 | `muleat.*` | Direct MULE and Demens resource streaming, private pools and owned locators (`muleat`, `mulecensus`, release/drop); typed API for jobs |
 | `spawners.*`, `bossstate.*` | Open-world spawners: catcher fights at a point or anywhere, MULE reinforcements, replay-independent boss diagnostics (lab commands and job traps) |
 | `godmode.*` | Lab invulnerability for showcase screenshots: the game's own no-damage flags and god mode held on the porter, catches ended (`godmode on/off`, `lab_godmode`) |

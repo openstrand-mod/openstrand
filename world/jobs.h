@@ -11,7 +11,7 @@ namespace jobdoc {
 struct Document {
     json::Value value;std::string canonical,digest,tier,rules;bool saves=false,fallback=false;
     double length=0; // metres on the ground
-    json::Value traps; // the trap kinds it uses: boss_trap (open-world), mule_trap (alarm, mules_to), arena (the fallback), catcher
+    json::Value traps; // the trap kinds it uses: boss_trap (open-world), mule_trap (alarm, mules_to), arena (the fallback), catcher, spawn
 };
 struct Sample {int64_t ms=0;std::array<double,3> at{};}; // presence axes: x, up, z
 struct Replay {int64_t ms=0,finishMs=0,penaltyMs=0;std::vector<Sample> samples;};   // finishMs: on the track's clock

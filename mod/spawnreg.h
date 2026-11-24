@@ -1,0 +1,88 @@
+#pragma once
+// The spawn registry: one front door to place every boss and enemy the mod can make, at will, for Strandbox, the jobs
+// and the lab (docs/reference/features/spawn-registry.md). Its kinds are spawnkinds.h; each family's spawner is a
+// Backend the caller provides (mod.cpp: bossapi.h, humanload.h, muleat.h, btareas.h through their own checks; the
+// tests and the fake world: fakes). Pure: no game, no clock.
+//
+// A placement (kind, point, count, spread, behaviour, yaw, owner) is one group under one key. The registry:
+//   - refuses at once a kind that is refused in this build (its reason), a behaviour the kind does not take, a count
+//     outside 1..CountMax or above the kind's ceiling with what is alive and queued, a point or spread out of range;
+//   - streams the kind's unit on demand for pooled families (Backend::pooled): load(kind, pool N) with N = every one of
+//     the kind alive or queued, loaded() until it is in, and a pool too small raised by giving the load back and
+//     loading again once none of the kind is alive (a unit's pool is read once when it is made); resident kinds and the
+//     boss family (bossapi's Director loads its arenas itself) skip that;
+//   - places one group per tick (place() may answer Waiting: asked again until PlaceMs), then watches it: a group whose
+//     members are all gone (beaten, its fight over) is Gone;
+//   - release(key) / releaseOwner(owner) (a job's traps at its end) / releaseAll(): the backend's release, tried again
+//     every RetryMs until it is done; once nothing of a pooled kind is wanted, its load is given back;
+//   - another world (a load, a Game Over: another porter entity or actor manager) forgets every group without a call
+//     (their handles name other actors there) and gives the loads back once the world settled (SettleMs). A titan's
+//     fight in a Game Over is ended before the load by the lab titans' watch (bosstrap.h GameOverWatch: bossapi's fights
+//     are spawner lines' keyed fights).
+//
+// Lab (puppet.cargo, stamped): `spawn KIND N X Y Z [hold|roam|toward] [spread M] [yaw DEG] [tag K] STAMP`,
+// `spawned STAMP`, `despawn KEY|all STAMP`, `despawn tag K STAMP` (a job trap's groups: jobaction.h).
+#include "spawnkinds.h"
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+namespace mod::spawnreg {
+using Vec3=std::array<double,3>;   // the game's axes: x, y on the ground, z up (metres)
+using spawnkinds::Behaviour;using spawnkinds::Family;
+constexpr uint64_t PlaceMs=60000,LoadMs=90000,RetryMs=1000,SettleMs=5000;
+constexpr uint32_t TagMax=0xffffff;
+enum class Result:uint8_t {Ok,Waiting,Refused};
+enum class State:uint8_t {Queued,Placing,Alive,Releasing,Gone,Refused};
+const char* name(State);
+struct Placement {std::string kind;Vec3 at{};uint32_t count=1;double spread=-1;Behaviour behaviour=Behaviour::Roam;float yaw=0;
+    std::string owner="lab";};   // spread < 0: the kind's default; owner: "lab", "tag:K" (a job trap), "editor"
+struct Group {uint32_t key=0;Placement p;State state=State::Queued;std::string why;std::vector<uint64_t> members;uint32_t alive=0;uint64_t since=0,retry=0;};
+// One family's spawner, as the caller provides it.
+struct Backend {
+    bool pooled=false;   // the registry streams the kind with a pool (load / loaded / unload); false: it is resident or the spawner loads itself
+    std::function<Result(const std::string& kind,uint32_t pool,std::string& why)> load;   // asked (Ok) or refused
+    std::function<Result(const std::string& kind,std::string& why)> loaded;               // Ok once in; Waiting
+    std::function<Result(const std::string& kind,std::string& why)> unload;               // given back (Ok), or why it waits
+    std::function<Result(const Group&,std::vector<uint64_t>& members,std::string& why)> place;   // Ok with the members made
+    std::function<uint32_t(const Group&)> alive;                                           // members still alive
+    std::function<Result(const Group&,std::string& why)> release;                          // every member of the group back
+};
+struct Look {bool loaded=false;uint64_t porter=0,manager=0;};   // loaded: no load, no Game Over
+// The points of a group: the point itself for one, else a ring of `spread` metres around it (bossapi.h points).
+std::vector<Vec3> points(const Vec3& at,uint32_t count,double spread);
+// "" when the kind exists and runs in this build, else why not (unknown, or its refusal).
+std::string status(const std::string& kind);
+class Registry {
+public:
+    void backend(Family f,Backend b){backends_[size_t(f)]=std::move(b);}
+    bool has(Family f)const{return backends_[size_t(f)].place!=nullptr;}
+    // The new group's key; 0 with why when refused (nothing queued).
+    uint32_t place(const Placement&,std::string& why);
+    bool release(uint32_t key,std::string& why);
+    size_t releaseOwner(const std::string& owner);
+    size_t releaseAll();
+    void step(const Look&,uint64_t now);
+    const std::map<uint32_t,Group>& groups()const{return groups_;}
+    std::vector<uint32_t> keysOf(const std::string& owner)const;
+    std::string census()const;   // one line per kind loaded and per group
+    bool busy()const;            // a group not gone or refused, or a load not given back
+    uint32_t wanted(const std::string& kind)const;   // alive or queued of the kind (members asked)
+    uint32_t pool(const std::string& kind)const{auto it=loads_.find(kind);return it==loads_.end()?0:it->second.pool;}
+    bool loaded(const std::string& kind)const{auto it=loads_.find(kind);return it!=loads_.end()&&it->second.state==Load::Ready;}
+private:
+    struct Load {enum S:uint8_t {None,Loading,Ready} state=None;uint32_t pool=0;uint64_t since=0,retry=0;bool stale=false;};
+    std::array<Backend,4> backends_;std::map<uint32_t,Group> groups_;std::map<std::string,Load> loads_;uint32_t next_=1;
+    uint64_t porter_=0,manager_=0,settled_=0;bool seen_=false;
+    void forget(const std::string& why);
+    bool stepKind(const std::string& kind,const Backend&,uint64_t now);   // true when it made a call
+};
+// ---- The lab lines ----
+enum class Verb:uint8_t {Spawn,Census,Despawn};
+struct Command {Verb verb=Verb::Census;Placement placement;std::optional<uint32_t> key,tag;bool all=false;};
+std::optional<Command> parse(const std::string&,const std::string& stamp);
+std::string ownerOfTag(uint32_t tag);   // "tag:K"
+}

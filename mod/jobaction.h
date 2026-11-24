@@ -16,6 +16,7 @@ struct Line { std::string file,text; };   // the command file and "VERB ARGS" (t
 // The line for an action; nullopt for the kinds the runner shows itself (message, marker, succeed, fail, stage), for a
 // titan or whale trap (no line: the arena driver runs it, bosstrap.h) and for numbers out of bounds. step: the arena's second line (the replay code) when 1. trap: a MULE trap's key (1..
 // 0xffffff, spawners.h MaxTrapKey), the last number of its line, under which the handler keeps the MULEs it made.
+// A spawn action: `spawn KIND N X Y Z BEHAVIOUR spread S tag K` (spawnreg.h), K its trap key.
 std::optional<Line> line(const jobs::Action&,unsigned step=0,uint32_t trap=0);
 // A story job's start (jobs.h Runner::storyStart): a Boss Battle replay is the arena's two lines (`privateroom 1`, then
 // `replaycode CODE+256` in the room, step 1); a standard order is `order ID` (the game's start request, the id in
@@ -24,10 +25,12 @@ std::optional<Line> storyLine(const jobs::StoryEntry&,unsigned step=0);
 // A trap's cleanup, posted when the stage it fired in ends or the run ends (finished, failed, abandoned): a boss trap's
 // catcher fight ended with its new cleared spheres taken out (catcherat_end 101: the save keeps none), a MULE trap's
 // MULEs released (mulerelease 0 KEY: that trap's only). nullopt for every other kind.
+// A spawn action's groups: `despawn tag K` (the registry releases every group placed under that trap's key).
 std::optional<Line> cleanup(jobs::ActionKind,uint32_t trap=0);
 // Positions in a spawner's line: the game's axes (x, y on the ground, z up), metres, from the job's presence axes.
 std::string gamePlace(const jobs::Point&);
 jobs::Tier tierOf(jobs::ActionKind);
+jobs::Tier tierOf(const jobs::Action&);   // a spawn of a boss kind is the boss tier
 struct Facts {
     jobs::Tier limit=jobs::Tier::Enemies;   // the server's job_actions (the config's, until the server says)
     bool saves=false;                       // job_saves

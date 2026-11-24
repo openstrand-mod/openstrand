@@ -7,6 +7,7 @@
 // Axes: the presence axes of route.h (x and z on the ground, y up, metres). Areas, checkpoints, zones: on the ground
 // (a polygon's height band is the only height test).
 #include "route.h"
+#include "spawnkinds.h"
 #include <array>
 #include <cstdint>
 #include <map>
@@ -15,7 +16,10 @@
 #include <string>
 #include <vector>
 namespace mod::jobs {
-constexpr unsigned Format=1;
+// The newest format this build reads; older documents load as they are (their canonical form and digest unchanged).
+// Format 2 adds the `spawn` action (the spawn registry, spawnreg.h); a document that uses it must say format 2, and
+// a document without it keeps format 1 (a new one starts at FormatFirst), so builds that read only format 1 still read it.
+constexpr unsigned Format=2,FormatFirst=1,SpawnFormat=2;
 constexpr size_t BytesMax=65536;                       // a document, UTF-8
 constexpr size_t CheckpointsMax=200,AreasMax=64,StagesMax=32,ObjectivesMax=8,RestrictionsMax=16,TriggersMax=64,ActionsMax=8;
 constexpr size_t GiveMax=4,CornersMin=3,CornersMax=32,NameMax=48,TextMax=280,MessageMax=120,IdMax=16,AuthorKeyMax=128;
@@ -82,10 +86,16 @@ struct When { WhenKind kind=WhenKind::Enter;std::string ref;unsigned seconds=0;b
 // at the place); Higgs and Cliff are accepted in a document and refused when they would run. MuleTrap: N MULEs moved to a place
 // (mulereinforce). Arena is the TEMPORARY fallback (a Boss Battle replay in the private room, off unless the config
 // allows it).
-enum class ActionKind : uint8_t { Message, Marker, Rain, BossTrap, Arena, Catcher, Alarm, MulesTo, Succeed, Fail, Stage, MuleTrap };
+// Spawn (format 2): `count` of a spawn registry kind (spawnkinds.h: every boss and enemy, refused ones accepted in a
+// document and refused when they would run, with their reason) at a place, with a behaviour (hold, roam, toward: what the
+// kind takes) and a spread (the group's ring radius; a BT area's radius), through the registry (`spawn ... tag K`).
+enum class ActionKind : uint8_t { Message, Marker, Rain, BossTrap, Arena, Catcher, Alarm, MulesTo, Succeed, Fail, Stage, MuleTrap, Spawn };
 const char* actionName(ActionKind);
 enum class Where : uint8_t { Self, Team, One };
-struct Action { ActionKind kind=ActionKind::Message;Where where=Where::Self;std::string text,boss,stage;Point at;unsigned seconds=0,replay=0,east=0,count=0; };
+struct Action { ActionKind kind=ActionKind::Message;Where where=Where::Self;std::string text,boss,stage;Point at;unsigned seconds=0,replay=0,east=0,count=0;
+                std::string spawn;spawnkinds::Behaviour behaviour=spawnkinds::Behaviour::Roam;unsigned spread=0; };   // spawn: the kind
+// A spawn action's kind is a boss (the boss tier; a convoy member's copy is never made: the fight is the member's own).
+inline bool spawnBoss(const Action& a){const auto* k=spawnkinds::find(a.spawn);return k&&k->boss;}
 // A boss trap's catcher type for the spawner (0 octopus, 1 quad, 8 any); nullopt: no open-world spawner for that boss.
 std::optional<unsigned> catcherType(const std::string& boss);
 // A boss trap through the arena load (bosstrap.h): the catcher type of a titan (3) or a whale (2); nullopt otherwise.
@@ -105,7 +115,7 @@ struct Trigger { std::string id;When when;Who who=Who::First;bool once=true;unsi
 struct Content { std::string catalogue,entry; };   // a story job's entry in the story catalogue
 struct HostileRules { bool shove=true,battery=false; };   // explicit pvp rules always keep friendly fire off
 struct Job {
-    unsigned format=Format;std::string id;unsigned version=1;std::optional<Author> author;std::optional<Fork> forkedFrom;
+    unsigned format=FormatFirst;std::string id;unsigned version=1;std::optional<Author> author;std::optional<Fork> forkedFrom;
     std::string name,text;bool story=false;Content contentRef;   // story: "kind": "story" with "content"
     std::vector<Mode> modes{Mode::Coop,Mode::Race};
     std::optional<HostileRules> pvp;
@@ -113,7 +123,8 @@ struct Job {
     std::vector<Stage> stages;std::optional<Zone> finish;std::vector<Restriction> restrictions;std::vector<Trigger> triggers;
     bool has(Mode m) const {for(auto x:modes)if(x==m)return true;return false;}
 };
-// The document's checks: nullopt with `why` (one sentence naming the field) for anything outside format 1: unknown fields
+// The document's checks: nullopt with `why` (one sentence naming the field) for anything outside formats 1 and 2 (a spawn
+// action only in format 2): unknown fields
 // or kinds, wrong types, out of range, a reference to an id that does not exist, a rule or action this build cannot check
 // or run ("not checkable in this build", "needs the open-world spawner"), over the limits. A missing `id` is the local one.
 std::optional<Job> parse(const std::string& json,std::string* why=nullptr);
