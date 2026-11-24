@@ -113,7 +113,8 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
     `roomexit [X Y Z]`, `roomexit_state`, `roomload N`, `humaninv`, `warriorat N X Y Z [0xRESOURCE]`,
     `warriorrelease`, `warriorbody`, `warriorkeep [0xRESOURCE]`, `warriorkept`, `warriorrestore`, `warriordrop`,
     `higgsinv`, `higgskeep`, `higgskept`, `higgsrestore`, `higgsat X Y Z [phase]`, `higgsrelease`, `higgsdrop`,
-    `humanscene higgs|soldier|0xADDR`, `humanload higgs|soldier [pool N] [LOCATION UUID32]...`, `humanloaded`, `humanunload`;
+    `humanscene higgs|soldier|cliff|0xADDR`, `humanload higgs|soldier|cliff [pool N] [LOCATION UUID32]...`, `humanloaded`, `humanunload`,
+    `cliffat X Y Z`, `cliffrelease`;
     `godmode on/off/state` ([below](#porter-invulnerability-godmode))
   - In menu: Cargo, Vehicles, Enemies, Bosses, Structures, World, Diagnostics; excludes `give`, `delete`, `part`,
     `storybosshit`, `stream`, `gear`, `cartdel`, `loadsave`, `loadmake`, `tocart`, `perfshadow`, `perfminlod`,
