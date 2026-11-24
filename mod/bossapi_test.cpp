@@ -192,4 +192,18 @@ void ghostTrace(){
     // The record still running after the window: the trace ends without a verdict.
     {GhostTrace t;t.step(a,0);auto l=t.step(a,GhostTrace::WindowMs);CHECK(t.done()&&l.size()==1&&l[0].find("still runs")!=std::string::npos);}
 }
-int main(){checks();anchorChecks();ghostTrace();if(failures)return 1;std::puts("boss API tests passed");}
+// A placed fight's cleared sphere taken out (its point spawnable again); the others kept, in order.
+void spheres(){
+    namespace sp=mod::spawners;Mem w;const uint64_t B=Mem::B,C=0x31000000,D=C+0x1000;
+    for(uint64_t i=0;i<0x200;++i){w.m[C+i]=0;w.m[D+i]=0;}
+    w.put<uint64_t>(B+sp::CatcherManagerSlot,C);w.put<int32_t>(C+sp::ClearedCount,3);w.put<uint64_t>(C+sp::ClearedArray,D);
+    const sp::Sphere a{700.f,252.f,260.f,290.f},b{100.f,100.f,230.f,120.f},c{700.5f,252.2f,140.f,10.f};
+    w.put(D,a);w.put(D+16,b);w.put(D+32,c);
+    auto poke=[&](uint64_t at,const void* from,size_t n){for(size_t i=0;i<n;++i)w.m[at+i]=static_cast<const uint8_t*>(from)[i];};
+    CHECK(removeSpheresAt(w.sampler(),{},poke)==0);
+    CHECK(removeSpheresAt(w.sampler(),{Vec3{700,252,160}},poke)==2&&w.get<int32_t>(C+sp::ClearedCount)==1&&w.get<sp::Sphere>(D)==b);
+    CHECK(removeSpheresAt(w.sampler(),{Vec3{700,252,160}},poke)==0);
+    PlacedSpheres p;p.mark({700,252,160},1000);p.mark({700.4,252,160},2000);CHECK(p.centres(2000).size()==1);
+    CHECK(p.centres(2000+SphereKeepMs).size()==1&&p.centres(2001+SphereKeepMs).empty());
+}
+int main(){checks();anchorChecks();ghostTrace();spheres();if(failures)return 1;std::puts("boss API tests passed");}

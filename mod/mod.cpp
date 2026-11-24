@@ -901,6 +901,28 @@ struct Runtime final:ds::Transport {
             if(t==ghostTraces.end()||(t->second.second.done()&&t->second.first!=id))ghostTraces[key]={id,ba::GhostTrace{}};}   // a new fight under the key: traced again
         for(auto& [key,t]:ghostTraces)if(!t.second.done())for(const auto& row:t.second.step(ba::readGhostFrame(*sampler,t.first),now))note(row.c_str());}
 #endif
+    // Placed fights leave no cleared sphere (live gt3: a second ghost at the same point was refused "inside a cleared
+    // sphere"): the centre of each placed fight's territory is kept while it fights and a minute after (bossapi.h
+    // PlacedSpheres); a cleared sphere there is taken out. Forgotten at a world change.
+    mod::bossapi::PlacedSpheres placedSpheres;uint64_t placedSpheresAt=0,placedSpheresPorter=0;
+#ifndef MOD_FAKE_NETWORK
+    void tickPlacedSpheres(uint64_t now){
+        if(!sampler||now<placedSpheresAt)return;placedSpheresAt=now+250;
+        namespace mb=mod::multiboss;
+        const auto going=worldGoing();const uint64_t porter=anchorNow().entity;
+        if(going.first||going.second||porter!=placedSpheresPorter){placedSpheres.forget();placedSpheresPorter=porter;return;}
+        uint64_t C=0,array=0;int32_t n=0;
+        if(sampler->read(sampler->base+mb::CatcherSlot,&C,8)&&C&&sampler->read(C+mb::Records,&n,4)&&n>0&&n<=int32_t(mb::MaxRecords)&&sampler->read(C+mb::RecordArray,&array,8)&&array)
+            for(const auto& [key,b]:bosses.bosses()){
+                auto it=spawnMade.fights.find(key);if(it==spawnMade.fights.end())continue;
+                const uint32_t id=it->second.fight.id&mb::NoActor;
+                for(int32_t i=0;i<n;++i){const uint64_t r=array+uint64_t(i)*mb::RecordSize;uint32_t rid=0;uint64_t T=0;uint8_t ended=1;mod::bossapi::Vec3 c{};
+                    if(!sampler->read(r+mb::RecordId,&rid,4)||(rid&mb::NoActor)!=id||!sampler->read(r+mb::RecordEnded,&ended,1)||ended||!sampler->read(r+mb::RecordTerritory,&T,8)||!T)continue;
+                    if(sampler->read(T+mod::bossapi::TerritoryCentre,c.data(),24)&&std::isfinite(c[0])&&std::isfinite(c[1]))placedSpheres.mark(c,now);}}
+        const auto centres=placedSpheres.centres(now);
+        if(const size_t k=mod::bossapi::removeSpheresAt(*sampler,centres,[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);})){
+            placedSpheres.taken+=k;note(("BOSSAPI took out "+std::to_string(k)+" cleared sphere(s) at a placed fight's point (spawnable there again)\n").c_str());}}
+#endif
     bool ghostArena=false;   // the ghost's source: the octopus arena loaded for it by the Director (given back with it)
     bool ghostCopyKept(){for(const auto& k:farState.kept)if(k.copy&&mod::spawners::intact(*sampler,sampler->base,k).empty())return true;return false;}
     bool ghostSourceKept(){for(const auto& k:farState.kept)if(!k.copy&&(k.type==0||k.type==1)&&mod::spawners::intact(*sampler,sampler->base,k).empty())return true;return false;}
@@ -921,7 +943,7 @@ struct Runtime final:ds::Transport {
 #ifdef MOD_FAKE_NETWORK
         (void)now;
 #else
-        tickGhostTraces(now);
+        tickGhostTraces(now);tickPlacedSpheres(now);
         if(!sampler||!bosses.busy())return;
         namespace ba=mod::bossapi;namespace sp=mod::spawners;namespace al=mod::arenaload;using R=ba::Result;
         const auto l=spawnLook();ba::Look look{l.loaded&&l.inWorld,l.porter,l.manager};

@@ -138,11 +138,11 @@ Each trap and trigger fires once, for the first runner who sets it off. Choose w
 
 - **Boss trap:** 0 catcher (any), 1 octopus, 2 quad. The game starts the fight only inside a loaded BT area.
 - **MULE trap:** 1 to 8 MULEs (default 2).
-- **Spawn:** any boss or enemy the mod can place: titans, whales, octopuses, quads, gazers, catcher jellyfish, a BT
+- **Spawn:** any boss or enemy the mod can place: titans, whales, octopuses, quads, ghosts, gazers, catcher jellyfish, a BT
   area, MULEs, Demens, friendly MULEs, Cliff's WW1, WW2 and Vietnam soldiers, Cliff himself, Higgs, WW1 guns, shell launchers and
   airplanes. Choose the kind, how many
   (1 to 64), what they do (hold, roam or toward you; not every kind takes every one) and how far apart (0: the kind's
-  own spacing; for a BT area its radius). Hands must be placed inside a BT area: the game's own hands come once one of
+  own spacing; for a BT area its radius). A ghost's encounter is its grab: it ends once you are free. Hands must be placed inside a BT area: the game's own hands come once one of
   the area's gazers is hunting (it brings the nearest to the point, waiting up to a minute for one), and outside a BT
   area they are refused. Kinds the mod cannot place yet are listed with "not available" and why. A
   job with a spawn trap is saved in job format 2. In development (2026-11-24): not yet tried in the game.

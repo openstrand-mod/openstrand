@@ -87,7 +87,7 @@ std::string Gate::check(const jobs::Dispatch& d,const Facts& f,uint64_t now){
     const auto* spawn=k==K::Spawn?spawnkinds::find(d.action.spawn):nullptr;
     if(k==K::Spawn){
         if(!spawn)return "no such spawn kind";
-        if(!spawnkinds::ready(*spawn))return d.action.spawn+" is not available in this build: "+spawn->refused;
+        if(!spawnkinds::ready(*spawn))return d.action.spawn+" is not available in this build: "+spawnkinds::refusal(*spawn);
 #ifndef MUTANT_JOB_ARENA_UNGATED
         if(spawn->family==spawnkinds::Family::Boss&&!f.arenaBosses)return "boss arenas are off here (job_arena_bosses)";
 #endif

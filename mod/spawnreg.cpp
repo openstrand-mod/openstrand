@@ -25,7 +25,7 @@ std::vector<Vec3> points(const Vec3& at,uint32_t count,double spread){
 std::string status(const std::string& kind){
     const auto* k=spawnkinds::find(kind);
     if(!k)return "no such kind \""+kind+"\"";
-    if(!spawnkinds::ready(*k))return k->refused;
+    if(!spawnkinds::ready(*k))return spawnkinds::refusal(*k);
     return {};
 }
 uint32_t poolFor(uint32_t wanted,uint32_t limit){
@@ -72,7 +72,7 @@ uint32_t Registry::place(const Placement& in,std::string& why){
 #else
     const bool forced=in.force;
 #endif
-    if(!spawnkinds::ready(*k)&&!forced){why=in.kind+" is refused in this build: "+k->refused;return 0;}
+    if(!spawnkinds::ready(*k)&&!forced){why=in.kind+" is refused in this build: "+spawnkinds::refusal(*k);return 0;}
     if(!has(k->family)){why=std::string("no ")+spawnkinds::familyName(k->family)+" spawner in this build";return 0;}
     if(in.count<1||in.count>spawnkinds::CountMax){why="count 1.."+std::to_string(spawnkinds::CountMax);return 0;}
 #ifndef MUTANT_SPAWNREG_BEHAVIOUR
