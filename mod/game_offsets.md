@@ -12577,6 +12577,18 @@ there (`0x2b97443..0x2b97498`: a missing key gives the index `count`). The mod's
 one set entry for two actors, so the second removal erased at the end. muleat now writes the locator's own UUID to
 `+0x88` as well, refuses a locator whose `+0x88` differs from `+0x8`, and refuses a release whose locator lost it.
 
+### Friendly MULEs and the drop
+
+Live 2026-11-24 (sk5): two friendly MULEs (MuleType 1, cloned from the world's own unit) were made, released and their
+pool dropped; a worker thread then called through address 0. Its stack: `0x2b25980` reads an actor pointer at
+`object+0x750` and calls its `vt[+0x18]`; that pointer was the first friendly actor, whose memory (with the pool) the
+drop had freed: the freed actor's first word was the heap's link to the other one. So a game object keeps a raw
+pointer to a friendly MULE actor after its release (which object is not established). muleat_drop therefore leaves a
+friendly pool listed, empty, until the world changes, and forgets it then without a call; mule and Demens pools are
+still dropped (sk2: clean). The friendly kind has no stream: its template is the world's own unit (live census:
+resource `964b85829efa4fd9ab3cf7f9e207a6fb`, body `ds/entities/npc/mule/friendly_mule_game_actor`), which the log now
+names.
+
 ### Required live probe
 
 Use a settled open-world position with loaded ground, far from every camp. Record any loaded patrol paths with

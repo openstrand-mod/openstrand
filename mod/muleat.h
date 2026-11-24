@@ -41,7 +41,10 @@ struct Owned {uint32_t id=0;uint64_t actor=0,locator=0;Uuid locatorKey{};};
 struct Batch {Request request;uint64_t resource=0,unit=0;Uuid uuid{};bool listed=false;std::vector<Owned> actors;};
 // A caller owns one State per job/editor group; release/drop affect only that State.
 // At a load, actor ledgers are forgotten before any later operation. Held references are retained for a verified drop.
-struct State {uint64_t porter=0,manager=0;std::array<Stream,3> streams{};std::vector<Batch> batches;
+// parked: friendly pools muleat_drop leaves listed (empty of live actors) until the world changes: a game object keeps a
+// raw pointer to a friendly MULE actor after its release (live sk5, 2026-11-24: a worker in 0x2b25980 called through
+// object+0x750 into the freed pool after the drop). Forgotten without a call at a world change.
+struct State {uint64_t porter=0,manager=0;std::array<Stream,3> streams{};std::vector<Batch> batches,parked;
     std::vector<Batch> retired;bool pending=false;Request wanted;uint32_t completed=0;std::string failure;};
 // Typed API: spawn accepts requests asynchronously (tick finishes a stream); no lab gate.
 bool spawn(const discovery::Sampler&,const Request&,const Gate&,const Api&,State&,const Log&);

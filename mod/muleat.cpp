@@ -76,6 +76,8 @@ void world(State& state,const Gate& g,const Log& log){
         state.pending=false;state.completed=0;
         for(auto& b:state.batches)state.retired.push_back(std::move(b));
         state.batches.clear();
+        if(!state.parked.empty())log("MULEAT world changed: "+std::to_string(state.parked.size())+" parked friendly pool(s) forgotten without a call\n");
+        state.parked.clear();
     }
 #endif
     state.porter=g.loaded?g.porter:0;state.manager=g.loaded?g.manager:0;
@@ -267,9 +269,13 @@ void finish(const discovery::Sampler& s,const Gate& g,const Api& api,State& stat
     log("MULEAT complete requested "+std::to_string(count)+" owned "+std::to_string(made.actors.size())+" pool "+std::to_string(count)+"\n");
 }
 }
-const char* location(Kind k){return k==Kind::Mule?"ds/entities/npc/mule/mule_game_actor":"ds/entities/npc/mule/demens_game_actor";}
+// Friendly: not streamed; the world's own unit (live unitcensus 2026-11-24: resource 964b85829efa4fd9ab3cf7f9e207a6fb,
+// body ds/entities/npc/mule/friendly_mule_game_actor) is the template.
+const char* location(Kind k){return k==Kind::Mule?"ds/entities/npc/mule/mule_game_actor":k==Kind::Demens?"ds/entities/npc/mule/demens_game_actor"
+    :"the world's own friendly MULE unit (body ds/entities/npc/mule/friendly_mule_game_actor)";}
 Uuid key(Kind k){return k==Kind::Mule?Uuid{{0x2b,0x87,0x59,0xa8,0x26,0xc4,0x43,0x99,0x9f,0x27,0xa2,0xb9,0x26,0x0f,0x43,0x2c}}:
-    Uuid{{0xa2,0xc5,0x8a,0x1d,0x75,0x14,0x4a,0x7f,0x89,0x2f,0xa3,0xeb,0x36,0xdf,0x74,0xdc}};}
+    k==Kind::Demens?Uuid{{0xa2,0xc5,0x8a,0x1d,0x75,0x14,0x4a,0x7f,0x89,0x2f,0xa3,0xeb,0x36,0xdf,0x74,0xdc}}:
+    Uuid{{0x96,0x4b,0x85,0x82,0x9e,0xfa,0x4f,0xd9,0xab,0x3c,0xf7,0xf9,0xe2,0x07,0xa6,0xfb}};}
 uint32_t muleType(Kind k){return k==Kind::Mule?0:k==Kind::Demens?2:1;}
 const std::vector<Pin>& pins(){static const std::vector<Pin> p={
     {Factory,{0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x44,0x0f,0xb6,0x49,0x04,0x4c}},
@@ -327,8 +333,16 @@ bool drop(const discovery::Sampler& s,const Gate& g,const Api& api,State& state,
             if(u){const auto n=read<uint32_t>(s,u+sp::UnitPool);const auto a=read<uint64_t>(s,u+sp::UnitActors);require(n<=IndexLimit,"pool invalid");
                 for(uint32_t i=0;i<n;++i)require(!read<uint8_t>(s,read<uint64_t>(s,a+8*i)+sp::ActorLive),"unit still has live actors");}
 #endif
-            if(u){require(b.listed&&u==b.unit,"unit ownership changed");api.unlist(b.resource);require(!unitOf(s,b.resource),"unit removal not confirmed");}
             // Retired ids never enter native lookup/release. Only still-held, UUID-verified locators are destroyed.
+            const bool park=b.request.kind==Kind::Friendly;
+#ifndef MUTANT_MULEAT_PARK
+            if(park){if(retired)return;   // another world's friendly pool: nothing of it is touched
+                while(!b.actors.empty()){const auto& o=b.actors.back();locatorActor(s,api,o,false);api.destroy(o.locator);b.actors.pop_back();}
+                state.parked.push_back(b);log("MULEAT drop: friendly pool "+hex(b.unit)+" kept listed (empty) until the world changes\n");return;}
+#else
+            (void)park;
+#endif
+            if(u){require(b.listed&&u==b.unit,"unit ownership changed");api.unlist(b.resource);require(!unitOf(s,b.resource),"unit removal not confirmed");}
             while(!b.actors.empty()){const auto& o=b.actors.back();locatorActor(s,api,o,false);api.destroy(o.locator);b.actors.pop_back();}api.destroy(b.resource);};
         while(!state.batches.empty()){one(state.batches.back(),false);state.batches.pop_back();}
         while(!state.retired.empty()){one(state.retired.back(),true);state.retired.pop_back();}
@@ -344,7 +358,7 @@ void census(const discovery::Sampler& s,const State& state,const Log& log){
     try{for(auto u:units(s))if(is(s,u,Unit)){const auto r=read<uint64_t>(s,u+sp::UnitResource);const auto n=read<uint32_t>(s,u+sp::UnitPool);const auto a=read<uint64_t>(s,u+sp::UnitActors);uint32_t live=0;
             require(n<=IndexLimit,"pool count invalid");for(uint32_t i=0;i<n;++i)live+=read<uint8_t>(s,read<uint64_t>(s,a+8*i)+sp::ActorLive)!=0;
             log("MULECENSUS resource "+hex(r)+" unit "+hex(u)+" MuleType "+std::to_string(read<uint32_t>(s,r+0x58))+" pool "+std::to_string(n)+" live "+std::to_string(live)+" body "+hex(sp::bodyData(s,r))+"\n");}
-        size_t owned=0;for(auto& b:state.batches)owned+=b.actors.size();log("MULECENSUS owned "+std::to_string(owned)+" pending "+std::to_string(state.pending)+" retired pools "+std::to_string(state.retired.size())+"\n");
+        size_t owned=0;for(auto& b:state.batches)owned+=b.actors.size();log("MULECENSUS owned "+std::to_string(owned)+" pending "+std::to_string(state.pending)+" retired pools "+std::to_string(state.retired.size())+" parked friendly pools "+std::to_string(state.parked.size())+"\n");
     }catch(const std::exception& e){log(std::string("MULECENSUS unknown: ")+e.what()+"\n");}
 }
 void command(const discovery::Sampler& s,const Command& c,const Gate& g,const Api& api,State& state,const Log& log){
