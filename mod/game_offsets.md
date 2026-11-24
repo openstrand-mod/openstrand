@@ -12152,6 +12152,23 @@ Binary, for several Higgs: his unit's update (`vt[+0x90]` `0x2ff01a0`) realizes 
 (`unit+0x48[0]`, `0x2ff01e1..0x2ff022f`) before the generic LOD mover (`0x22f9300`); whether a second actor of a pool of
 N gets a body from the mover alone is not established (the watch shows LOD and body per Higgs).
 
+### A fixed gun's weapon (crash sk4, 2026-11-24)
+
+Live: two `gun_ww1` actors were made with their own locators; the game then faulted reading `0x20` at `0x293a5c1`
+(main thread; stack `0x2919fe5`, `0x32bf242`, `0x32c34f3`, ..., `0x32b65b9`, `0x22f6ea8`): the weapon id looked up names
+no weapon parameter, Higgs's fault of 2026-11-24. Binary: the gun's component (`0x32bf1e0..0x32bf23d`) resolves its
+entity's resource stream (`entity+0x58`, `0x1dde990`), reads the byte `+0x100` of it and asks the weapon system for it
+(`0x2919f50`, then `0x293a580` with a null parameter when none matches). Reflection: that resource is
+`DSFixedGunEntityResource` (type `0x4da8df0`), `+0x100` `FixedGunWeaponId` (EDSWeaponId), `+0x104`/`+0x108` the player's
+and enemy's magazine index, `+0x110` an obstacle component resource. The WW1 gun's resource has no config (`0x0`), so the
+weapon is only on its body's entity resource.
+
+The mod: `gun_ww1` now also streams its body data file `ds/entities/weapons/ww1_machinegun_game_actor`
+`31772803…`; `humanloaded` takes the `FixedGunWeaponId` of each fixed gun entity resource among the files' objects and
+registers its parameter from the files (or a stand-in, as for Higgs); `humanat` of a gun refuses before the insertion
+while its loaded body's entity resource's weapon id has no complete parameter, and `cliffat` while `0x4c`, `0x5b` or 0
+has none. Shell launchers and airplanes: no weapon id is read by the actor code read; none is checked.
+
 ### Cliff's locator and weapons in the WW1 area file (live cl1, 2026-11-24, `humanscene cliff` in replay 36)
 
 - His locator `6b166284…` (`DSCliffGameActorLocator`, type `0x4cac190`) is object 6 of a collection five levels down

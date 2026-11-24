@@ -187,6 +187,13 @@ struct Owned {Kind kind=Kind::Gun;uint32_t id=0x1fffff;uint64_t actor=0,unit=0,l
 // resource as FixedGunGameActorUnit (+0xb8, counted): its vt[+0x108] 0x32b7040 finds the unit from it (0x22fac00) and
 // the initializer reads that unit's body data. After the insertion its actor id (+0x7c) and live byte (+0x78) are set.
 constexpr uint64_t GunLocatorRotation=0x38,GunLocatorConstructor=0x32b85f0;
+// A fixed gun's weapon (crash sk4, 2026-11-24, at 0x293a5c1 from the gun's 0x32bf23d): the gun's component reads
+// FixedGunWeaponId (+0x100, EDSWeaponId) of its entity resource, DSFixedGunEntityResource (type 0x4da8df0), and asks
+// the weapon system for it (0x2919f50) untested. The entity resource is the gun's body data's (+0x38).
+constexpr uint64_t GunEntityResourceType=0x4da8df0,GunWeaponId=0x100;
+// The weapon ids a gun of this unit resource asks for: its loaded body data's entity resource's FixedGunWeaponId;
+// nothing when the body data is not loaded or not a fixed gun's.
+std::optional<uint8_t> gunWeapon(const discovery::Sampler&,uint64_t resource);
 struct ActorState {std::vector<Owned> owned;uint64_t porter=0,manager=0;bool world(uint64_t porter,uint64_t manager,bool loaded);};
 struct ActorApi {std::function<uint64_t(uint32_t)> find;std::function<bool(uint32_t)> release;
     std::function<bool(uint64_t unit,const spawners::Vec3&,uint64_t locator,uint32_t& id)> insert;
