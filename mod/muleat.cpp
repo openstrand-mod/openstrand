@@ -16,8 +16,8 @@ constexpr uint32_t IndexLimit=0x2000; // the actor id masks its pool index with 
 void require(bool b,const std::string& why){if(!b)throw std::runtime_error(why);}
 template<class T>T read(const discovery::Sampler& s,uint64_t a){T v{};require(a&&s.readStrict(a,&v,sizeof v),"unreadable field");return v;}
 std::string hex(uint64_t n){std::ostringstream o;o<<"0x"<<std::hex<<n;return o.str();}
-const char* name(Kind k){return k==Kind::Mule?"mule":"demens";}
-size_t index(Kind k){return k==Kind::Mule?0:1;}
+const char* name(Kind k){return k==Kind::Mule?"mule":k==Kind::Demens?"demens":"friendly";}
+size_t index(Kind k){return k==Kind::Mule?0:k==Kind::Demens?1:2;}
 bool finite(const Vec3& p){return std::all_of(p.begin(),p.end(),[](double v){return std::isfinite(v)&&std::abs(v)<=sp::MaxCoordinate;});}
 bool derives(const discovery::Sampler& s,uint64_t type,uint64_t target,std::vector<uint64_t>& seen){
     if(type==target)return true;
@@ -62,7 +62,7 @@ void gate(const Gate& g,bool play){
 }
 void input(const Request& r){
 #ifndef MUTANT_MULEAT_INPUT
-    require((r.kind==Kind::Mule||r.kind==Kind::Demens)&&r.count&&r.count<=IndexLimit&&finite(r.at)&&r.weapon>=-1&&r.weapon<=255,
+    require((r.kind==Kind::Mule||r.kind==Kind::Demens||r.kind==Kind::Friendly)&&r.count&&r.count<=IndexLimit&&finite(r.at)&&r.weapon>=-1&&r.weapon<=255,
             "count must fit the 13-bit actor index; finite X Y Z and weapon 0..255 required");
 #else
     (void)r;
@@ -99,7 +99,25 @@ uint32_t room(const discovery::Sampler& s){
 void identity(const discovery::Sampler& s,uint64_t object,uint64_t type,const Uuid& uuid){
     require(is(s,object,type)&&read<Uuid>(s,object+8)==uuid&&(read<uint32_t>(s,object+0x18)&sp::RefMask),"owned object identity/reference changed");
 }
+// Friendly MULEs (live sk2): no file of their own is known; area02's own unit is in the world while the porter is in
+// that region (MuleType 1, pool 48). Its resource is the template the private unit is cloned from: the one MULE-class
+// resource of MuleType 1 that is not a clone of the mod's (their ObjectUUIDs start with "openstra").
+void ready(const discovery::Sampler& s,uint64_t r,uint64_t body=0);
+uint64_t residentFriendly(const discovery::Sampler& s){
+    uint64_t found=0;size_t n=0;
+    for(auto u:units(s)){const auto r=read<uint64_t>(s,u+sp::UnitResource);
+        if(!r||!is(s,r,Resource)||read<uint32_t>(s,r+0x58)!=muleType(Kind::Friendly))continue;
+        const auto id=read<Uuid>(s,r+8);
+#ifndef MUTANT_MULEAT_FRIENDLY_CLONE
+        if(std::memcmp(id.data(),"openstra",8)==0)continue;
+#endif
+        ++n;found=r;}
+    require(n<=1,std::to_string(n)+" friendly MULE units in the world: which one is ambiguous");
+    return found;
+}
 uint64_t source(const discovery::Sampler& s,const Stream& stream,Kind k){
+    if(k==Kind::Friendly){const auto r=residentFriendly(s);require(r!=0,"no friendly MULE unit in the world (area02's own, while the porter is in that region)");
+        ready(s,r);return r;}
     if(!stream.ref)return 0;
     const auto h=read<uint64_t>(s,stream.ref);require(h!=0,"stream handle missing");
     const auto e=read<uint64_t>(s,h);require(e!=0,"stream link missing");
@@ -111,7 +129,7 @@ uint64_t source(const discovery::Sampler& s,const Stream& stream,Kind k){
     const auto r=read<uint64_t>(s,e+0x20);if(!r)return 0;
     identity(s,r,Resource,key(k));require(read<uint32_t>(s,r+0x58)==muleType(k),"stream returned the wrong MuleType");return r;
 }
-void ready(const discovery::Sampler& s,uint64_t r,uint64_t body=0){
+void ready(const discovery::Sampler& s,uint64_t r,uint64_t body){
 #ifndef MUTANT_MULEAT_READY
     for(auto off:{0x60,0x68,0x70}){const auto p=read<uint64_t>(s,r+off);require(p&&sp::reflectedType(s,s.base,p),"config/unit config/low-LOD resource missing");}
     if(!body)body=sp::bodyData(s,r);
@@ -252,7 +270,7 @@ void finish(const discovery::Sampler& s,const Gate& g,const Api& api,State& stat
 const char* location(Kind k){return k==Kind::Mule?"ds/entities/npc/mule/mule_game_actor":"ds/entities/npc/mule/demens_game_actor";}
 Uuid key(Kind k){return k==Kind::Mule?Uuid{{0x2b,0x87,0x59,0xa8,0x26,0xc4,0x43,0x99,0x9f,0x27,0xa2,0xb9,0x26,0x0f,0x43,0x2c}}:
     Uuid{{0xa2,0xc5,0x8a,0x1d,0x75,0x14,0x4a,0x7f,0x89,0x2f,0xa3,0xeb,0x36,0xdf,0x74,0xdc}};}
-uint32_t muleType(Kind k){return k==Kind::Mule?0:2;}
+uint32_t muleType(Kind k){return k==Kind::Mule?0:k==Kind::Demens?2:1;}
 const std::vector<Pin>& pins(){static const std::vector<Pin> p={
     {Factory,{0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x44,0x0f,0xb6,0x49,0x04,0x4c}},
     {Insert,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48}},
@@ -272,7 +290,7 @@ std::optional<Command> parse(const std::string& text,const std::string& stamp){
     else if(v[0]=="muleat_release"&&v.size()==1)c.verb=Verb::Release;
     else if(v[0]=="muleat_drop"&&v.size()==1)c.verb=Verb::Drop;
     else if(v[0]=="muleat"&&(v.size()==6||v.size()==7)){
-        c.verb=Verb::At;if(v[1]=="mule")c.request.kind=Kind::Mule;else if(v[1]=="demens")c.request.kind=Kind::Demens;else return {};
+        c.verb=Verb::At;if(v[1]=="mule")c.request.kind=Kind::Mule;else if(v[1]=="demens")c.request.kind=Kind::Demens;else if(v[1]=="friendly")c.request.kind=Kind::Friendly;else return {};
         try{size_t n=0;auto value=std::stoull(v[2],&n);if(n!=v[2].size()||value>UINT32_MAX||v[2][0]=='-')return {};c.request.count=uint32_t(value);
             for(size_t i=0;i<3;++i){c.request.at[i]=std::stod(v[i+3],&n);if(n!=v[i+3].size())return {};}
             if(v.size()==7){if(v[6].rfind("weapon=",0)!=0)return {};auto w=v[6].substr(7);auto id=std::stoul(w,&n,0);if(n!=w.size()||id>255)return {};c.request.weapon=int(id);}
@@ -285,7 +303,7 @@ bool spawn(const discovery::Sampler& s,const Request& r,const Gate& g,const Api&
     world(state,g,log);
     try{gate(g,true);input(r);pin(s);require(!state.pending,"another request is awaiting its stream");
         auto& stream=state.streams[index(r.kind)];
-        if(!stream.ref){stream.ref=api.open(r.kind);require(stream.ref!=0,"stream allocation failed");}
+        if(r.kind!=Kind::Friendly&&!stream.ref){stream.ref=api.open(r.kind);require(stream.ref!=0,"stream allocation failed");}
         state.wanted=r;state.pending=true;state.completed=0;state.failure.clear();log("MULEAT queued "+std::string(name(r.kind))+" count "+std::to_string(r.count)+" Location "+location(r.kind)+"\n");return true;
     }catch(const std::exception& e){state.failure=e.what();log(std::string("MULEAT refused: ")+e.what()+"\n");return false;}
 }
@@ -314,9 +332,10 @@ bool drop(const discovery::Sampler& s,const Gate& g,const Api& api,State& state,
             while(!b.actors.empty()){const auto& o=b.actors.back();locatorActor(s,api,o,false);api.destroy(o.locator);b.actors.pop_back();}api.destroy(b.resource);};
         while(!state.batches.empty()){one(state.batches.back(),false);state.batches.pop_back();}
         while(!state.retired.empty()){one(state.retired.back(),true);state.retired.pop_back();}
-        for(size_t i=0;i<state.streams.size();++i){auto& stream=state.streams[i];if(!stream.ref)continue;
+        for(size_t i=0;i<state.streams.size();++i){auto& stream=state.streams[i];
+            if(stream.bodyRef){api.request(stream.bodyRef,0);api.unlink(stream.bodyRef);stream.bodyRef=0;}   // the body's own reference (a friendly MULE's too)
+            if(!stream.ref)continue;
             source(s,stream,i==0?Kind::Mule:Kind::Demens); // verify the reference's key before releasing it
-            if(stream.bodyRef){api.request(stream.bodyRef,0);api.unlink(stream.bodyRef);stream.bodyRef=0;}
             api.request(stream.ref,0);api.unlink(stream.ref);stream={};}
         state.pending=false;log("MULEAT drop: owned pools and streaming references released\n");return true;
     }catch(const std::exception& e){log(std::string("MULEAT drop refused: ")+e.what()+"\n");return false;}

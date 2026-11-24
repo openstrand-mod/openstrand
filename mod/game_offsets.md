@@ -12152,6 +12152,31 @@ Binary, for several Higgs: his unit's update (`vt[+0x90]` `0x2ff01a0`) realizes 
 (`unit+0x48[0]`, `0x2ff01e1..0x2ff022f`) before the generic LOD mover (`0x22f9300`); whether a second actor of a pool of
 N gets a body from the mover alone is not established (the watch shows LOD and body per Higgs).
 
+### Resident fixed guns, a gun's own locator, bodiless launchers and airplanes, friendly MULEs (2026-11-24)
+
+Live (sk2): the open world already holds `DSFixedGunGameActorUnit` units (bodies
+`ds/entities/weapons/demens_fixed_gun_game_actor` and `.../rubber_fixed_gun_game_actor`, pool 48 each), so a streamed
+WW1 gun was refused as a second gun unit; the airplane's unit resource names the shared empty body entry (Location
+`""`, UUID 0), so `humanloaded plane` waited for a body forever; `spawn mule_friendly` reached `warriorat`, which only
+takes MuleType 4.
+
+- Kinds: `gun_ww1` (the WW1 area file, body `ww1_machinegun_game_actor`), `gun_demens` and `gun_rubber` (resident:
+  the world's own unit, chosen by its body Location, taken as it is; nothing streamed or written). A gun unit is a
+  kind's only when its body Location matches, so a resident gun no longer blocks `gun_ww1`.
+- A gun's own locator per actor (binary): the gun's initializer `0x32b5e10` takes its place from the locator's
+  transform (`locator+0x20`: three doubles, `+0x38`: nine floats, through `0x22f8aa0`) and, through the locator's
+  `vt[+0x108]` `0x32b7040`, its unit: `+0xb8` FixedGunGameActorUnit (or `+0xc0` when the variant fact `+0xd0` reads
+  true) looked up with `0x22fac00`. `humanat` makes a `DSFixedGunGameActorLocator` with the type factory `0x19f4830`
+  (its descriptor `0x4da9030` names the constructor `0x32b85f0`; both pinned), counted, with one new id as ObjectUUID
+  and OriginalUUID, the place and yaw, and the unit resource (counted); sets its actor id `+0x7c` and live byte `+0x78`
+  after the insertion; clears them and gives it back at the release. So resident guns need no file of their own.
+- Shell launchers and airplanes have no body data of their own: `humanloaded` completes for them once the unit is made
+  (and waits only when the body reference names a Location). An airplane's entity is its locator's `EntityResource`
+  (`+0xb0`): `humanload plane` now requires an airplane locator in the file.
+- Friendly MULEs go through `muleat` (`muleat friendly N X Y Z`; spawn registry family Mule): no file of their own is
+  streamed; the private unit is cloned from the world's own MuleType 1 resource (area02's, while the porter is in
+  that region), excluding the mod's clones (ObjectUUIDs starting `openstra`); refused when there is none or several.
+
 ### Stand-in weapon parameters (fake tests only)
 
 When an id that Higgs's (or Cliff's) weapon component asks for is neither in the table nor in the files, `humanloaded`
