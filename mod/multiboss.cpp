@@ -97,28 +97,51 @@ std::vector<Place> routePlaces(const discovery::Sampler& s,uint64_t path){
         out.push_back(at);}
     return out;
 }
-MoveHelper moveHelper(const discovery::Sampler& s,uint64_t entity){
-    MoveHelper h;
-    const auto n=value<int32_t>(s,entity+EntityComponents);const uint64_t list=pointer(s,entity+EntityComponentArray);
-    if(!n||*n<0||uint32_t(*n)>MaxComponents||(*n&&!list)){h.why="the entity's components are not readable";return h;}
-    uint64_t found=0;bool individual=false;
-    for(int32_t i=0;i<*n;++i){
-        const uint64_t c=pointer(s,list+8*uint64_t(i));
-        if(!c||pointer(s,c)!=s.base+AIIndividualClass||pointer(s,c+ComponentEntity)!=entity)continue;
-        individual=true;
-        const uint64_t host=pointer(s,c+IndividualHost),agent=host?pointer(s,host+HostAgent):0;
-        if(!agent||pointer(s,agent)!=s.base+AgentClass)continue;
-        const auto count=value<int32_t>(s,agent+AgentHelpers);const uint64_t array=pointer(s,agent+AgentHelperArray);
-        if(!count||*count<0||uint32_t(*count)>MaxHelpers||(*count&&!array))continue;
-        for(int32_t k=0;k<*count;++k){
-            const uint64_t x=pointer(s,array+8*uint64_t(k));
-            if(!x||pointer(s,x)!=s.base+MoveHelperClass)continue;
-#ifndef MUTANT_MULTIBOSS_HELPER_ENTITY
-            if(pointer(s,x+HelperEntity)!=entity)continue;   // another entity's helper is not this titan's to name
+// The entity's component of the type, or of a type derived from it, as 0x22b2a60 finds it (0 none; why says why).
+uint64_t componentOfType(const discovery::Sampler& s,uint64_t entity,uint64_t type,std::string& why){
+    const auto id=value<uint16_t>(s,s.base+type+TypeId);const auto range=value<uint16_t>(s,s.base+type+TypeRange);
+    if(!id||!range||*id==0xffff){why="the type's id at image+"+hex(type)+" is not given yet";return 0;}
+    const auto n=value<int32_t>(s,entity+EntityComponentIdCount);const uint64_t ids=pointer(s,entity+EntityComponentIds),list=pointer(s,entity+EntityComponentArray);
+    const auto listed=value<int32_t>(s,entity+EntityComponents);
+    if(!n||*n<0||uint32_t(*n)>MaxComponents||(*n&&(!ids||!list))||!listed||*listed<*n){why="the entity's component ids are not readable";return 0;}
+    for(int32_t i=0;i<*n;++i){const auto at=value<uint16_t>(s,ids+2*uint64_t(i));if(!at){why="the entity's component ids are not readable";return 0;}
+#ifndef MUTANT_MULTIBOSS_HELPER_TYPE
+        if(uint16_t(*at-*id)>*range)continue;   // the game's test: a derived type's id lies in the base's range
+#else
+        if(*at!=*id)continue;
 #endif
-            if(found&&found!=x){h.why="two titan move helpers on the entity's AI agent";return h;}
-            found=x;}}
-    if(!found){h.why=individual?"no titan move helper (vtable 0x3db1c50) on the entity's AI agent yet":"no AIIndividualComponent (vtable 0x3dc9c10) on the entity";return h;}
+        const uint64_t c=pointer(s,list+8*uint64_t(i));
+        if(!c||pointer(s,c+ComponentEntity)!=entity){why="the matching component does not name the entity";return 0;}
+        return c;}
+    why="no component of type id "+std::to_string(*id)+" (+"+std::to_string(*range)+")";return 0;
+}
+std::string componentVtables(const discovery::Sampler& s,uint64_t entity){
+    const auto n=value<int32_t>(s,entity+EntityComponents);const uint64_t list=pointer(s,entity+EntityComponentArray);
+    if(!n||*n<0||uint32_t(*n)>MaxComponents||(*n&&!list))return "unreadable";
+    std::ostringstream o;
+    for(int32_t i=0;i<*n;++i){const uint64_t c=pointer(s,list+8*uint64_t(i)),v=c?pointer(s,c):0;
+        const uint64_t ids=pointer(s,entity+EntityComponentIds);const auto tid=ids?value<uint16_t>(s,ids+2*uint64_t(i)):std::nullopt;
+        o<<(i?" ":"")<<(v>s.base?"image+"+hex(v-s.base):hex(v));if(tid)o<<"#"<<*tid;}
+    return o.str();
+}
+MoveHelper moveHelper(const discovery::Sampler& s,uint64_t entity){
+    MoveHelper h;std::string why;
+    const uint64_t c=componentOfType(s,entity,AIIndividualType,why);
+    if(!c){h.why="no AIIndividualComponent (type 0x4e096b0 or derived): "+why+"; components "+componentVtables(s,entity);return h;}
+    uint64_t found=0;
+    const uint64_t host=pointer(s,c+IndividualHost),agent=host?pointer(s,host+HostAgent):0;
+    if(!agent||pointer(s,agent)!=s.base+AgentClass){h.why="the AI component "+hex(c)+" has no agent (vtable 0x3dc37f8) at +0x50 -> +0x3c50";return h;}
+    const auto count=value<int32_t>(s,agent+AgentHelpers);const uint64_t array=pointer(s,agent+AgentHelperArray);
+    if(!count||*count<0||uint32_t(*count)>MaxHelpers||(*count&&!array)){h.why="the agent "+hex(agent)+"'s helpers are not readable";return h;}
+    for(int32_t k=0;k<*count;++k){
+        const uint64_t x=pointer(s,array+8*uint64_t(k));
+        if(!x||pointer(s,x)!=s.base+MoveHelperClass)continue;
+#ifndef MUTANT_MULTIBOSS_HELPER_ENTITY
+        if(pointer(s,x+HelperEntity)!=entity)continue;   // another entity's helper is not this titan's to name
+#endif
+        if(found&&found!=x){h.why="two titan move helpers on the entity's AI agent";return h;}
+        found=x;}
+    if(!found){h.why="no titan move helper (vtable 0x3db1c50) on the agent "+hex(agent)+" yet ("+std::to_string(*count)+" helper(s))";return h;}
     const auto weak=value<uint64_t>(s,found+HelperPath);
     if(!weak){h.why="the move helper's path reference is not readable";return h;}
     if(*weak&&*weak<=TitanPathWeak){h.why="the move helper's path reference reads "+hex(*weak);return h;}

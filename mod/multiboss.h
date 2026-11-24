@@ -74,17 +74,22 @@ constexpr uint64_t TitanComponentClass=0x3dae7a0,EntityComponents=0x90,EntityCom
 constexpr uint32_t TitanNoMove=1u<<3,MaxComponents=512,MaxVariable=4096;
 constexpr double TitanNearPath=15,TitanSteerAhead=30;   // 225 at 0x3d84d20 (squared); 30 at 0x3b88e88 (0x2aac560)
 // The titan's move helper (game_offsets.md, "Each titan's own path: path=hold"): DSCatcherTitanComponent's MsgEntityInit
-// (0x2a3be60) makes it (0xb0 bytes, vtable 0x3db1c50) and appends it to the entity's AI agent: the AIIndividualComponent
-// (vtable 0x3dc9c10, made by its type's factory 0x34c5880) on the entity holds at +0x50 an object whose +0x3c50 is the
-// agent (0x30 bytes, vtable 0x3dc37f8, made by 0x2e616a0), its helpers +0x18 (count) / +0x20 (array). The helper: +0x8
+// (0x2a3be60) makes it (0xb0 bytes, vtable 0x3db1c50) and appends it to the entity's AI agent: 0x34f0040 finds the
+// entity's component of type AIIndividualComponent (type object 0x4e096b0) or of a type derived from it, as the game's
+// lookup by type 0x22b2a60 does: the entity's component ids (u16, sorted) at entity+0xa8 (count entity+0xa0), the
+// components at entity+0x98 in the same order, the first id in [type id, type id + range] (the type object's u16 +0x0
+// and +0x2, given at start-up). Live: the titan's is a derived class (not vtable 0x3dc9c10). That component holds at
+// +0x50 an object whose +0x3c50 is the agent (0x30 bytes, vtable 0x3dc37f8, made by 0x2e616a0), its helpers +0x18
+// (count) / +0x20 (array). The helper: +0x8
 // the entity (the move action reads its place +0xc8 and rotation +0xe0), +0x80 its own weak reference to a titan path
 // (target = path+0x90; copied from the global slot by its init 0x2a0e010; the move action's start 0x2a47850 and update
 // 0x2a4ad40 read only this one), +0x98 the place it follows (component+0xe0, set by the notify 0x3dee0fdc).
-constexpr uint64_t AIIndividualClass=0x3dc9c10,IndividualHost=0x50,HostAgent=0x3c50,AgentClass=0x3dc37f8,AgentHelpers=0x18,AgentHelperArray=0x20,
+constexpr uint64_t AIIndividualType=0x4e096b0,TypeId=0x0,TypeRange=0x2,EntityComponentIdCount=0xa0,EntityComponentIds=0xa8,
+    AIIndividualClass=0x3dc9c10,IndividualHost=0x50,HostAgent=0x3c50,AgentClass=0x3dc37f8,AgentHelpers=0x18,AgentHelperArray=0x20,
     MoveHelperClass=0x3db1c50,HelperEntity=0x8,HelperPath=0x80,HelperFollows=0x98;
 constexpr uint32_t MaxHelpers=64;
 // The entity's titan move helper and the route its path reference names (path 0: none); helper 0 with why when none
-// or more than one is found.
+// or more than one is found (why lists the entity's component vtables when it has no AI individual component).
 struct MoveHelper { uint64_t helper=0,path=0; std::string why; };
 MoveHelper moveHelper(const discovery::Sampler&,uint64_t entity);
 // A route's node places as the path readers take them (count +0x70, array +0x78, each node's place +0x20), no class
