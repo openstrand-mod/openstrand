@@ -177,6 +177,20 @@ TitanEntity titanEntity(const discovery::Sampler& s,uint64_t entity){
     return t;
 }
 std::string hexText(uint64_t v){return hex(v);}
+std::string removalPins(uint64_t base,const std::array<uint8_t,16>& bytes,uint64_t world,uint64_t vtable,uint64_t slot){
+    using namespace leave;
+#ifndef MUTANT_BOSSTRAP_PIN_BYTES
+    if(bytes!=RemoveEntityBytes){std::string got,want;char b[4];
+        for(size_t i=0;i<16;++i){std::snprintf(b,sizeof b,"%02x",bytes[i]);got+=b;std::snprintf(b,sizeof b,"%02x",RemoveEntityBytes[i]);want+=b;}
+        return "the entity removal 0x235b8f0 reads "+got+", expected "+want;}
+#endif
+    if(!world)return "the world (image+0x7bc4e70) is null";
+#ifndef MUTANT_BOSSTRAP_PIN_WORLD
+    if(vtable!=base+WorldClass)return "the world "+hex(world)+"'s vtable is image+"+hex(vtable-base)+", expected image+"+hex(WorldClass);
+    if(slot!=base+WorldRemoveImpl)return "the world's vt[+0x20] is image+"+hex(slot-base)+", expected image+"+hex(WorldRemoveImpl);
+#endif
+    return {};
+}
 std::string leftWorld(const discovery::Sampler& s,const TitanEntity& t){
     using namespace leave;const auto flags=at<uint64_t>(s,t.entity+EntityFlags);
     if(!flags)return "unreadable after the call";
