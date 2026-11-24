@@ -115,7 +115,14 @@ bool Director::stepKind(Kind k,const Exec& x,uint64_t now){
     return false;
 }
 void Director::step(const Look& look,const Exec& x,uint64_t now){
+    if(look.gameOver||look.loading){
+#ifndef MUTANT_BOSSAPI_GAME_OVER
+        if(!between_){forget(look.gameOver?"world changed (a Game Over)":"world changed (a load)");x.log("BOSSAPI the world is going: every boss forgotten, the loads given back once the next world settled\n");}
+        between_=true;seen_=false;
+#endif
+        settled_=0;return;}
     if(!look.loaded||!look.porter||!look.manager){settled_=0;return;}
+    between_=false;
     if(seen_&&(look.porter!=porter_||look.manager!=manager_)){
 #ifndef MUTANT_BOSSAPI_WORLD
         forget("another world (a load, a Game Over): its fight ids name other actors there");

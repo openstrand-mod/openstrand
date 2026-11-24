@@ -456,7 +456,7 @@ struct Runtime final:ds::Transport {
             try{uint64_t manager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
                 const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
                 if(actorMade.world(anchorNow().entity,manager,cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)))))note("HUMANLOAD humanat ownership forgotten: another world\n");
-                if(c.verb==hl::Verb::At){const auto api=hl::nativeActors(*sampler,hl::family(*c.kind));hl::actorsAt(*sampler,humanLoads[humanIndex(*c.kind)],c.count,c.at,c.yaw,actorMade,api,log);}
+                if(c.verb==hl::Verb::At){const auto api=hl::nativeActors(*sampler,hl::family(*c.kind));hl::actorsAt(*sampler,humanLoads[humanIndex(*c.kind)],c.count,c.at,c.yaw,actorMade,api,log,c.shell);}
                 else{bool all=true;for(auto f:{hl::Family::Gun,hl::Family::Launcher,hl::Family::Plane}){
                         std::optional<hl::Kind> k;for(const auto& i:hl::kinds())if(i.family==f&&(!c.kind||*c.kind==i.kind))k=i.kind;
                         if(!k||std::none_of(actorMade.owned.begin(),actorMade.owned.end(),[&](const hl::Owned& o){return hl::family(o.kind)==f;}))continue;
@@ -882,6 +882,7 @@ struct Runtime final:ds::Transport {
         if(!sampler||!bosses.busy())return;
         namespace ba=mod::bossapi;namespace sp=mod::spawners;namespace al=mod::arenaload;using R=ba::Result;
         const auto l=spawnLook();ba::Look look{l.loaded&&l.inWorld,l.porter,l.manager};
+        {const auto going=worldGoing();look.gameOver=going.first;look.loading=going.second;}
         auto log=[this](const std::string& row){note(row.c_str());};
         auto idOf=[this](uint32_t key){auto it=spawnMade.fights.find(key);return it==spawnMade.fights.end()?sp::NoActor:it->second.fight.id&sp::NoActor;};
         auto record=[this,idOf](uint32_t key)->std::optional<mod::multiboss::Fight>{const uint32_t id=idOf(key);if(id==sp::NoActor)return std::nullopt;
@@ -955,6 +956,14 @@ struct Runtime final:ds::Transport {
     // family's backend is the spawners' own guarded code: bossapi's Director (titan, whale, octopus, quad), humanload's
     // loads with warriorat / higgsat / humanat, muleat (one State per group), btareas (one Holder per group).
     mod::spawnreg::Registry spawnReg;bool spawnRegReady=false;
+    // The world going (the spawn registry's and the boss API's Look): a Game Over or an Annihilation (its flag, the
+    // Game Over menu, PlayerDied: ui.h names, as arenaLook), and a load (the loading flags, only when read).
+    std::pair<bool,bool> worldGoing(){
+        if(!sampler)return {false,false};
+        const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+        const bool over=u.pageId==1||(u.flagsKnown&&(u.flags&(mod::ui::bit(13)|mod::ui::bit(17)|mod::ui::bit(31+12))));
+        const bool loading=u.flagsKnown&&(u.flags&mod::ui::LoadingMask)!=0;
+        return {over,loading};}
     std::map<uint32_t,mod::muleat::State> spawnMules;std::map<uint32_t,mod::btareas::Holder> spawnBts;
 #ifdef MOD_FAKE_NETWORK
     uint64_t fakeSpawnNext=1;
@@ -999,7 +1008,7 @@ struct Runtime final:ds::Transport {
                 const auto& st=humanLoads[humanIndex(*k)];
                 if(!st.active){why="the load was given back";return R::Refused;}
                 line("humanloaded "+kind);   // complete: handed to warriorat / higgsat (runHumanLoad)
-                if(!st.active){why="humanloaded refused (the mod log says why)";return R::Refused;}
+                if(!st.active){why=hl::family(*k)==hl::Family::Cliff?"humanloaded refused (for Cliff: his locator or config not found in the area file? the mod log says)":"humanloaded refused (the mod log says why)";return R::Refused;}
                 if(st.complete)return R::Ok;
                 why="the unit's file is streaming";return R::Waiting;};
             b.unload=[this,line](const std::string& kind,std::string& why){
@@ -1026,18 +1035,32 @@ struct Runtime final:ds::Transport {
                 else if(f>=hl::Family::Gun){const auto before=idsOf(actorMade.owned);
                     hl::Command c;c.verb=hl::Verb::At;c.kind=*k;c.count=g.p.count;c.at=g.p.at;c.yaw=g.p.yaw;runHumanLoad(c,true);
                     m=newIds(actorMade.owned,before);}
-                else{why="Cliff is not placed by the registry";return R::Refused;}
+                else{   // Cliff (WW1, WW2, Vietnam): cliffat with the locator his load found in its area file, one per point
+                    const auto& load=humanLoads[humanIndex(*k)];
+                    if(!load.active||!load.complete){why="no complete humanload "+g.p.kind;return R::Refused;}
+                    if(!load.locator){note(("SPAWNREG "+g.p.kind+": no Cliff locator was found in its area file: nothing placed\n").c_str());
+                        why="no Cliff locator in the "+g.p.kind+" area file";return R::Refused;}
+                    const auto before=idsOf(cliffMade.owned);
+                    try{const auto api=hl::nativeCliff(*sampler);uint64_t manager=0;sampler->read(sampler->base+sp::ActorManagerSlot,&manager,8);
+                        cliffMade.world(anchorNow().entity,manager,true);
+                        for(const auto& at:sr::points(g.p.at,g.p.count,g.p.spread))hl::cliffAt(*sampler,load,at,cliffMade,api,[this](const std::string& row){note(row.c_str());});}
+                    catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
+                    m=newIds(cliffMade.owned,before);}
                 if(m.empty())why="none made (the mod log says why)";
                 return R::Ok;};
             b.alive=[this](const sr::Group& g){
                 const auto k=hl::kindNamed(g.p.kind);if(!k)return uint32_t(0);
                 const auto f=hl::family(*k);
-                return f==hl::Family::Soldier?stillOwned(warriorMade.owned,g.members):f==hl::Family::Higgs?stillOwned(higgsMade.owned,g.members):stillOwned(actorMade.owned,g.members);};
+                return f==hl::Family::Soldier?stillOwned(warriorMade.owned,g.members):f==hl::Family::Higgs?stillOwned(higgsMade.owned,g.members)
+                    :f==hl::Family::Cliff?stillOwned(cliffMade.owned,g.members):stillOwned(actorMade.owned,g.members);};
             b.release=[this](const sr::Group& g,std::string& why){
                 const auto k=hl::kindNamed(g.p.kind);if(!k)return R::Ok;
                 const auto f=hl::family(*k);bool done=true;
                 if(f==hl::Family::Soldier)done=releaseOnly(warriorMade.owned,g.members,[&]{sp::Command c;c.verb=sp::Verb::WarriorRelease;runSpawner(c,anchorNow(),true,0,false);});
                 else if(f==hl::Family::Higgs)done=releaseOnly(higgsMade.owned,g.members,[&]{sp::Command c;c.verb=sp::Verb::HiggsRelease;runSpawner(c,anchorNow(),true,0,false);});
+                else if(f==hl::Family::Cliff)done=releaseOnly(cliffMade.owned,g.members,[&]{   // by id: cliffrelease releases the owned list it is given
+                    try{const auto api=hl::nativeCliff(*sampler);hl::cliffRelease(*sampler,cliffMade,api,[this](const std::string& row){note(row.c_str());});}
+                    catch(const std::exception& e){note((std::string("SPAWNREG Cliff release unavailable: ")+e.what()+"\n").c_str());}});
                 else done=releaseOnly(actorMade.owned,g.members,[&]{hl::Command c;c.verb=hl::Verb::Release;c.kind=*k;runHumanLoad(c,true);});
                 if(!done){why="some stay (the mod log says why)";return R::Refused;}
                 return R::Ok;};
@@ -1114,6 +1137,7 @@ struct Runtime final:ds::Transport {
 #else
         if(!sampler)return;
         const auto l=spawnLook();look.loaded=l.loaded&&l.inWorld;look.porter=l.porter;
+        {const auto going=worldGoing();look.gameOver=going.first;look.loading=going.second;}
         sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&look.manager,8);
         auto log=[this](const std::string& row){note(row.c_str());};
         // The groups' own spawners: each MULE group's stream finished, each BT group's rain renewed; a group the registry
@@ -7195,7 +7219,9 @@ struct Runtime final:ds::Transport {
     mod::godmode::Gate godGate(bool gameContext){
         mod::godmode::Gate g;g.lab=config.puppetProbe&&!cargoCommand.empty();g.thread=gameContext;
         auto u=mod::ui::read(*sampler,sampler->base,cache.available);
-        g.loaded=cache.available&&!cache.gated&&u.flagsKnown&&!(u.flags&(mod::ui::LoadingMask|mod::ui::bit(13)));return g;
+        g.loaded=cache.available&&!cache.gated&&u.flagsKnown&&!(u.flags&(mod::ui::LoadingMask|mod::ui::bit(13)));
+        g.loading=u.flagsKnown&&(u.flags&mod::ui::LoadingMask);   // a load; an Annihilation or Game Over screen is not one
+        return g;
     }
     void runGodmode(mod::godmode::Verb v,bool gameContext){
         if(!sampler)return;
@@ -7211,7 +7237,7 @@ struct Runtime final:ds::Transport {
         if(!sampler||!config.puppetProbe||!gameContext)return;
         if(config.labGodmode&&!godAutoSet){godAutoSet=true;godmode.automatic(true);}
         if((godmode.isOn()||godmode.automaticOn())&&godReady())
-            godmode.tick(*sampler,anchorNow().entity,godGate(gameContext),*godApi,[this](const std::string& t){note((t+"\n").c_str());});
+            godmode.tick(*sampler,cache.available?anchorNow().entity:0,godGate(gameContext),*godApi,[this](const std::string& t){note((t+"\n").c_str());});
         if(godTried&&now>=godJsonAt){godJsonAt=now+500;godmodeJson=godmode.json(*sampler);}
     }
     // Ordinary BTs in the open world (btareas.h, lab commands in puppet.cargo).

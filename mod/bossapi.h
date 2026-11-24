@@ -64,7 +64,10 @@ struct Exec {
     std::function<void(const std::string&)> log;
 };
 // The world as seen this tick: loaded (no load, no Game Over), porter entity, catcher manager.
-struct Look {bool loaded=false;uint64_t porter=0,manager=0;};
+// gameOver / loading: a Game Over (or Annihilation) shows, or a load runs: every boss is forgotten at once (as another
+// world), the loads given back once the next world settled; bosses placed meanwhile wait for it. A titan's fight in a
+// Game Over is ended before the load by the lab titans' watch (bosstrap.h GameOverWatch), not here.
+struct Look {bool loaded=false;uint64_t porter=0,manager=0;bool gameOver=false,loading=false;};
 enum class State:uint8_t {Queued,Spawning,Fighting,Releasing,Gone,Refused};
 const char* name(State);
 struct Boss {uint32_t key=0;Kind kind=Kind::Titan;Behaviour behaviour=Behaviour::Roam;Vec3 at{};State state=State::Queued;
@@ -88,7 +91,7 @@ public:
     bool busy()const;                   // a boss not gone or refused, or a load not given back
 private:
     struct Load {enum S:uint8_t {None,Loading,Ready,Unloading} state=None;uint32_t pool=0;uint64_t since=0,retry=0;bool stale=false;};
-    std::map<uint32_t,Boss> bosses_;std::array<Load,Kinds> loads_{};uint32_t next_=0;uint64_t porter_=0,manager_=0,settled_=0;bool seen_=false;
+    std::map<uint32_t,Boss> bosses_;std::array<Load,Kinds> loads_{};uint32_t next_=0;uint64_t porter_=0,manager_=0,settled_=0;bool seen_=false,between_=false;
     void forget(const std::string& why);
     bool stepKind(Kind,const Exec&,uint64_t now);   // true when it ran a step (one per tick)
 };
