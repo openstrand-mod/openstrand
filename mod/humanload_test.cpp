@@ -154,7 +154,7 @@ void checks(){
      CHECK(c&&c->kind==Kind::Soldier&&c->pool==12&&c->files.size()==2&&c->files[0].location=="levels/a/b"&&c->files[1].uuid[0]==0x11);}
     {auto c=parse("humanscene 0x1234 run","run");CHECK(c&&c->verb==Verb::Scene&&c->address==0x1234&&!c->kind);}
     CHECK(parse("humanloaded run","run")->verb==Verb::Loaded);CHECK(parse("humanunload soldier run","run")->kind==Kind::Soldier);
-    for(auto t:{"humanload higgs","humanload quad run","humanload higgs pool 0 run","humanload higgs pool 65 run","humanload higgs levels/a run","humanload higgs Levels/A 0102030405060708090a0b0c0d0e0f10 run",
+    for(auto t:{"humanload higgs","humanload quad run","humanload higgs pool 0 run","humanload higgs pool 8193 run","humanload higgs levels/a run","humanload higgs Levels/A 0102030405060708090a0b0c0d0e0f10 run",
                 "humanload higgs levels/a 00000000000000000000000000000000 run","humanload higgs noslash 0102030405060708090a0b0c0d0e0f10 run","humanscene run","humanscene 0x0 run","humanloaded higgs soldier run","humanunload 1 run",
                 "humanload higgs a/1 0102030405060708090a0b0c0d0e0f10 a/2 0102030405060708090a0b0c0d0e0f10 a/3 0102030405060708090a0b0c0d0e0f10 a/4 0102030405060708090a0b0c0d0e0f10 a/5 0102030405060708090a0b0c0d0e0f10 a/6 0102030405060708090a0b0c0d0e0f10 a/7 0102030405060708090a0b0c0d0e0f10 run"})
         CHECK(!parse(t,"run"));
@@ -190,6 +190,11 @@ void checks(){
     // pool N: written before the unit is made, read back, written back at the unload.
     {Fake f;CHECK(f.ask(3));f.arrive();f.poll();CHECK(f.get<uint32_t>(R+ResourcePool)==3&&f.get<uint32_t>(R+ResourceEntities)==3&&f.get<uint32_t>(U+sp::UnitPool)==3);
      f.bodyIn();CHECK(f.poll()==Progress::Complete);CHECK(f.giveBack());CHECK(f.get<uint32_t>(R+ResourcePool)==1&&f.get<uint32_t>(R+ResourceEntities)==1);}
+    // The class's id range: the open world's MULE-class units ending at 0x1ff0 leave 16 ids; pool 20 is refused, nothing written.
+    for(uint32_t pool:{20u,16u}){Fake f(Kind::Soldier);const uint64_t U2=X+0x19000,R3=X+0x19400;f.zero(U2,0x300);f.put<uint64_t>(U2,B+sp::MuleUnitVtable);f.object(R3,0x3f10200,0x33);
+     f.put<uint64_t>(U2+sp::UnitResource,R3);f.put<uint32_t>(U2+sp::UnitFirst,0x1fe8);f.put<uint32_t>(U2+sp::UnitPool,8);f.put<int32_t>(M+sp::Units,1);f.put<uint64_t>(UA,U2);
+     CHECK(f.ask(pool));f.arrive();const auto p=f.poll();
+     CHECK(pool==20?p==Progress::Refused&&f.said("at most 16 more")&&f.get<uint32_t>(R+ResourcePool)==8:f.get<uint32_t>(R+ResourcePool)==16);}
     // A pool the file has at N or more already (128 in the WW2 and Vietnam files, live nk1): kept, nothing written.
     {Fake f;f.put<uint32_t>(R+ResourcePool,128);CHECK(f.ask(8));f.arrive();f.poll();CHECK(f.state.listed&&f.get<uint32_t>(R+ResourcePool)==128&&f.said("128 (enough)")&&f.get<uint32_t>(U+sp::UnitPool)==128);
      f.bodyIn();CHECK(f.poll()==Progress::Complete&&f.giveBack()&&f.get<uint32_t>(R+ResourcePool)==128);}

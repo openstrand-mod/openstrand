@@ -593,6 +593,17 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
                 out<<head<<"weapon id "<<hex(id)<<" ("<<sp::weaponName(id)<<"): a stand-in "<<hex(copy)<<" copied from "<<hex(from)<<" ("<<sp::weaponName(from)<<") "<<hex(tpl)
                    <<", no weapon entity (+0x80, +0xf0 null)\n";}
             if(std::none_of(add.begin(),add.end(),[&](uint64_t o){return type(s,o)==sp::WeaponParameterType;}))add.clear();}
+        // The class's id range (0x22facd0 skips a resource whose ids would pass 0x2000 and makes nothing): the open world's
+        // units of the class (every MULE-class unit shares the soldiers' range) leave room for so many ids.
+        {const uint64_t cls=family(kind)==Family::Higgs?sp::HiggsUnitVtable:family(kind)==Family::Cliff?sp::CliffUnitVtable:family(kind)==Family::Soldier?sp::MuleUnitVtable
+            :family(kind)==Family::Gun?GunUnitVtable:family(kind)==Family::Launcher?LauncherUnitVtable:PlaneUnitVtable;
+         uint32_t end=0;for(const auto& u:sp::readUnits(s,s.base))if(u.vtable==cls)end=std::max(end,u.first+u.pool);
+         const uint32_t want=std::max(get<uint32_t>(s,R+ResourcePool,0),state.pool);
+#ifndef MUTANT_HUMANLOAD_ID_RANGE
+         if(end+uint64_t(want)>0x2000)return refuse("pool "+std::to_string(want)+" does not fit the class's ids: its units end at "+std::to_string(end)+", so at most "
+             +std::to_string(end>=0x2000?0:0x2000-end)+" more (the listing would pass 0x2000 and make nothing); nothing written");
+#endif
+        }
         // pool N before the unit is made (its init reads R+0x20 and R+0x24 once); a soldier's reinforcement limit too.
         if(state.pool){
             uint32_t before=0;
