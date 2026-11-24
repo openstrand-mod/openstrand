@@ -11998,6 +11998,44 @@ Inferred, for the live read: the Higgs unit resource and the soldiers' resource 
 (mission 20615's, mission 25320's) that a scene of the replay lists or references; the weapon parameters `0x3c`, `0x4e`
 and `0x40` with a file of the same replay (the replay's table had 89-90 weapon parameters, the world's 69).
 
+### Read live (2026-11-24, `humanscene` and `unitcensus` in replays 34 and 36)
+
+| Unit | Resource UUID | The file it came with | Body data / entity resource |
+|---|---|---|---|
+| Higgs (`DSHiggsGameActorUnit`, pool 1) | `cd960eeb…` (version 3: a scene's copy) | object 0 of the instance collection of the mission scene whose objects file is `ds/mission/main_sub_mission/mission_scenes/mission_scenes_00615/scenes/scn_00615_script` `a0e854bc282142e8836735c4bd5a0d86`; his locator is object 110 there | `ds/entities/npc/higgs/higgs_game_actor` `a39ab05e…` / `ds/entities/npc/higgs/higgs_character` `e5537f8d…` |
+| Soldiers, MuleType 4 (pool 8) | `2cacc355…` | object 3 of a nested collection of `levels/worlds/_l500_warrior01/leveldata/area` `524bf4f5cf5f40ccb47b39e95fd91615` (the WW1 level's area file) | `ds/entities/npc/mule/warriors_ww1_game_actor` `35c69492…` / `ds/entities/npc/mule/pe_warriors_ww1` `248ea9df…` |
+| Particle soldiers, MuleType 3 (pool 128) | `5a53caa2…` | object 2 of the same collection | the same files, `0cc4042c…` / `3ca26e8d…` |
+| Cliff (`DSCliffGameActorUnit`, pool 1) | `3a358ce2…` | object 0 of the same collection; his locator `6b166284…` (version 4) | `ds/entities/npc/cliff/cliff_game_actor` `cbdd2ec2…` / `ds/entities/npc/cliff/pe_cliff` `c511fc11…` |
+| MULE camp (pool 16), shell launchers (pool 128, object 4), fixed guns (pool 8, another collection of the file; body `ds/entities/weapons/ww1_machinegun_game_actor`), airplanes (pool 36) | | the same area file (airplanes and one shell launcher unit: no file found) | |
+
+Not found in any loaded collection or scene by that probe (it walked one nested collection): Higgs's locator config
+`c14106a4…`, his weapon parameters `0x3c` `b9a4e285…` and `0x4e` `9ef54340…`, the soldiers' unit configs. Their UUIDs
+are version 4: file objects, not copies. Inferred: the configs come with the files their locators and resources name
+(no streaming entry of their own: they load with the file that references them); the weapon parameters reach the
+weapon table through the loaded-objects handler of a file the replay loads (the units of the WW1 area file were made
+from that file's own objects, so a level's area file is handed to the handlers). `humanscene` now walks nested
+collections down to four levels and the weapon system's own database (`*(*(image+0x7c309a8)+0x270)`), and
+`humanloaded` takes the files' objects the same way and logs their count by class.
+
+`knownFiles`: Higgs the mission scene's objects file; soldiers and Cliff the WW1 area file. Streaming a whole area
+file in the open world loads every object it holds and every file those objects reference by plain reference (the
+size was not read: the first `humanloaded` logs the object count and the classes); nothing of it is instantiated or
+registered (no scene, no listing), so its terrain, navigation and lights are data in memory, not in the world. Taking
+only the unit objects and releasing the file is not possible: a file's unload clears the references of all its
+objects whoever holds them ([What the replay's unload leaves](#what-the-replays-unload-leaves-one-live-run-and-binary)).
+No smaller file holding the soldiers' resource was seen (it is an original object of the area file).
+
+### Cliff (`humanload cliff`, `cliffat`, `cliffrelease`; static and fake only)
+
+His unit is made from the same area file; his insertion is the unit's `vt[+0x28]` `0x2dcff20` (pinned, as for Higgs)
+with a setup whose locator (`+0x48`) is the area file's `DSCliffGameActorLocator` (type `0x4cac190`) with its
+`DSCliffConfig` (`+0xb0`, type `0x4cae510`): his initializer `0x2fc10f0` reads both untested. The actor's `vt[+0xb8]`
+must be `0x2fc10f0`. `cliffat X Y Z` checks the locator and config classes, the loaded body, a free pool actor whose id
+does not resolve, then inserts and verifies the id, lookup, live byte and locator, releasing at once otherwise;
+`cliffrelease` releases each Cliff made here whose id still names its actor. Risks: the locator's battle points are
+the WW1 map's coordinates (his update may teleport him there, `0x2fefa72`); his camp search and summons; weapon ids
+inferred as `0x4c`/`0x5b` (CliffRifle, CliffHandGun: his component's own list was not read).
+
 ### Several Higgs at once (binary)
 
 - The shared initial phase byte `image+0x7bff310` has one writer, the script export `0x2ff1620`, and one reader, the actor
