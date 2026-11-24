@@ -108,11 +108,21 @@ bool bodyIs(const discovery::Sampler& s,uint64_t resource,const char* body){
     (void)l;return true;   // the mutant: any MULE unit of the file
 #endif
 }
+// A gun kind with a body takes only that body's guns; one without (gun_ww2, gun_vn) any gun whose body is not another
+// kind's, so the open world's resident Demens and rubber guns (live nk1) neither block nor stand in for it.
+bool gunBody(Kind k,const discovery::Sampler& s,uint64_t resource){
+    if(*info(k).body)return bodyIs(s,resource,info(k).body);
+#ifndef MUTANT_HUMANLOAD_GUN_RESIDENT
+    return !bodyNamed(s,resource);
+#else
+    (void)s;(void)resource;return true;
+#endif
+}
 bool isUnitOf(Kind k,const sp::Unit& u,const discovery::Sampler& s){
     switch(family(k)){
     case Family::Higgs:return u.vtable==sp::HiggsUnitVtable;
     case Family::Cliff:return u.vtable==sp::CliffUnitVtable;
-    case Family::Gun:return u.vtable==GunUnitVtable&&(!*info(k).body||bodyIs(s,u.resource,info(k).body));
+    case Family::Gun:return u.vtable==GunUnitVtable&&gunBody(k,s,u.resource);
     case Family::Launcher:return u.vtable==LauncherUnitVtable;
     case Family::Plane:return u.vtable==PlaneUnitVtable;
     case Family::Soldier:break;}
@@ -123,7 +133,7 @@ bool isResourceOf(Kind k,const discovery::Sampler& s,uint64_t o){
     switch(family(k)){
     case Family::Higgs:return type(s,o)==sp::HiggsResourceType;
     case Family::Cliff:return type(s,o)==sp::CliffResourceType;
-    case Family::Gun:return type(s,o)==GunResourceType&&(!*info(k).body||bodyIs(s,o,info(k).body));
+    case Family::Gun:return type(s,o)==GunResourceType&&gunBody(k,s,o);
     case Family::Launcher:return type(s,o)==LauncherResourceType;
     case Family::Plane:return type(s,o)==PlaneResourceType;
     case Family::Soldier:break;}
@@ -177,12 +187,14 @@ const std::vector<KindInfo>& kinds(){
         {Kind::PlaneWW2,Family::Plane,"plane_ww2",ww2,ww2id,"37 (packed 293)","",census,"",false,"","","",
             "levels/worlds/_l510_warrior02/leveldata/gl_ld/gl_ld_mission/00500/generic/scenes/scn_00500_fighter_setting_objects 4c980aa2ad314944b3491db7b36297a5"},
         {Kind::TankWW2,Family::Plane,"tank_ww2",ww2,ww2id,"37 (packed 293)","",census,"",false,"","","",
-            "levels/worlds/_l510_warrior02/leveldata/gl_ld/gl_ld_mission/gimmick/tank_route/scenes/scn_00500_tank_setting_objects 6ff0b9dc947d4a819d3d85e29f1debdb"},
+            "levels/worlds/_l510_warrior02/leveldata/gl_ld/gl_ld_mission/gimmick/tank_route/scenes/scn_00500_tank_setting_objects 6ff0b9dc947d4a819d3d85e29f1debdb "
+            "levels/worlds/_l510_warrior02/leveldata/gl_ld/gl_ld_mission/gimmick/tank_route/scn_00500_tank_wall/scn_00500_tank_wall_objects 7291c3fdd46f45138ce788477ea2104e"},
         {Kind::PlaneVN,Family::Plane,"plane_vn",vn,vnid,"38 (packed 294)","",census,"",false,"","","",
             "levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scenes/scn_00630_helicoptereffect01_objects 5875ccef542a44e1b67db28b19b45a76 levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scn_00630_napalm_bomb/scn_00630_napalm_bomb_02_objects 32a9645e1df34c33ac9151f76fa8a371"},
         // Three launcher units in the WW2 area file (85eae7a1, ee4d2c83, a8a11907) and no launcher scene in its list: a read.
         {Kind::LauncherWW2,Family::Launcher,"launcher_ww2",ww2,ww2id,"37 (packed 293)","",census},
-        {Kind::LauncherVN,Family::Launcher,"launcher_vn",vn,vnid,"38 (packed 294)","",census,"",false,"","","",
+        // Live nk1: the Vietnam files hold two launcher units, WW1's second (85eae7a1, it comes along) and 5e8601a8.
+        {Kind::LauncherVN,Family::Launcher,"launcher_vn",vn,vnid,"38 (packed 294)","5e8601a8aae84ea38e28c5220e979521",census,"",false,"","","",
             "levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scn_00630_zone01_mortar_resource/scn_00630_zone01_mortar_resource_objects b7da8b8c5d3b4d31a55e573173a23096 levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scenes/scn_00630_zone01_objects 907d4167a94f4b1ea4389d823f19e510"},
         // Fixed guns of the WW2 and Vietnam area files (Vietnam lists north/south/east/west gun scenes): each gun gets a
         // locator of its own, so only the unit is needed; none in the file leaves the kind refused at humanloaded.
@@ -494,6 +506,13 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
                 if(++n>64)break;std::string loc;Uuid u{};const bool linked=keyOf(s,o+al::SceneObjects,loc,u);
                 log(head+"scene "+hex(o)+" UUID "+text(get<Uuid>(s,o+8))+" objects file: "+(linked?"\""+loc+"\" "+text(u):std::string("not linked (")+al::referenceText(s,o+al::SceneObjects)+")")+"\n");}
             log(head+std::to_string(n)+" scene(s) among the files' objects\n");}
+        // No locator of the class in a scene's objects file (tank_ww2, live nk1): each scene file's classes, the read
+        // that names the class its actor uses.
+        if(f.resource&&!f.locator&&(family(kind)==Family::Launcher||family(kind)==Family::Plane))
+            for(size_t i=1;i<state.slots.size();++i){std::map<uint64_t,size_t> classes;const auto objs=contents(s,reference(s,state.slots[i].ref).object);
+                for(uint64_t o:objs)++classes[rva(s,o)];std::vector<std::pair<size_t,uint64_t>> top;for(const auto& [c,n]:classes)top.push_back({n,c});std::sort(top.rbegin(),top.rend());
+                std::string t;for(size_t j=0;j<top.size()&&j<16;++j)t+=" "+hex(top[j].second)+": "+std::to_string(top[j].first);
+                log(head+"\""+state.slots[i].file.location+"\": "+std::to_string(objs.size())+" objects by class (vtable RVA: count):"+t+"\n");}
         if(!f.resource||!f.why.empty())return refuse("the files are loaded but "+(f.why.empty()?std::string("no unit resource was found"):f.why)+"; humanunload gives them back");
         const uint64_t R=f.resource;
 #ifndef MUTANT_HUMANLOAD_UNIT
@@ -566,7 +585,12 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
         // pool N before the unit is made (its init reads R+0x20 and R+0x24 once); a soldier's reinforcement limit too.
         if(state.pool){
             uint32_t before=0;
+            // A pool the file already has at N or more is kept (WW2 and Vietnam units read 128, live nk1): raised only when smaller.
+#ifndef MUTANT_HUMANLOAD_POOL_KEEP
+            if(!rd(s,R+ResourcePool,before)||before<1||before>=0x2000)return refuse("the unit resource's pool (R+0x20) reads "+std::to_string(before)+"; nothing written");
+#else
             if(!rd(s,R+ResourcePool,before)||before<1||before>PoolCeiling)return refuse("the unit resource's pool (R+0x20) reads "+std::to_string(before)+"; nothing written");
+#endif
             auto raise=[&](uint64_t at,const char* what,bool always)->bool{
                 int32_t now=0;if(!rd(s,at,now))return false;
                 if(!always&&(now<0||uint32_t(now)>=state.pool)){out<<head<<what<<" "<<now<<" (enough"<<(now<0?": no limit":"")<<")\n";return true;}
@@ -575,7 +599,7 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
                 if(back!=state.pool){api.poke32(at,uint32_t(now));return false;}
 #endif
                 state.poked.push_back({at,uint32_t(now),state.pool});out<<head<<what<<" "<<now<<" -> "<<back<<" (read back)\n";return true;};
-            if(!raise(R+ResourcePool,"pool (R+0x20 MaxInstanceCount)",true)||!raise(R+ResourceEntities,"entity count (R+0x24 MaxEntityCount)",false)
+            if(!raise(R+ResourcePool,"pool (R+0x20 MaxInstanceCount)",false)||!raise(R+ResourceEntities,"entity count (R+0x24 MaxEntityCount)",false)
                ||(family(kind)==Family::Soldier&&!raise(R+sp::ResourceReinforceMax,"reinforcement limit (R+0x78 ReinforceMaxCount)",false))){
                 const auto back=pokeBack(s,api,state);return refuse("a pool value did not read back as written: written back:"+back+" not listed");}}
         if(!add.empty()){
