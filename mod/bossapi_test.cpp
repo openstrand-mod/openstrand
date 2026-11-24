@@ -12,7 +12,7 @@ int failures=0;
 // The game as the Director sees it through the executor.
 struct Game {
     std::array<uint32_t,Kinds> pool{};std::array<bool,Kinds> loading{},ready{};std::set<uint32_t> fights,entities;std::map<uint32_t,Kind> kinds;
-    std::vector<std::string> calls;std::string logged;bool spawnRefuses=false,loadRefuses=false,endRefuses=false;std::map<uint32_t,std::string> fixes;
+    std::vector<std::string> calls;std::string logged;bool spawnRefuses=false,loadRefuses=false,endRefuses=false;std::map<uint32_t,std::string> fixes;std::map<uint32_t,int> held;bool anchorRefuses=false;
     Exec exec(){Exec x;
         x.load=[this](Kind k,uint32_t n,std::string& why){calls.push_back(std::string("load ")+name(k)+" "+std::to_string(n));if(loadRefuses){why="no";return Result::Refused;}
             pool[size_t(k)]=n;loading[size_t(k)]=true;return Result::Ok;};
@@ -28,6 +28,8 @@ struct Game {
         x.fighting=[this](uint32_t key){return fights.count(key)>0;};
         x.end=[this](uint32_t key,std::string& why){calls.push_back("end");if(endRefuses){why="busy";return Result::Refused;}fights.erase(key);entities.erase(key);return Result::Ok;};
         x.whaleFix=[this](uint32_t key){calls.push_back("fix");auto it=fixes.find(key);return it==fixes.end()?std::string("fixed"):it->second;};
+        x.anchor=[this](uint32_t key,const Vec3&,bool on,std::string& why){calls.push_back(on?"anchor on":"anchor off");if(anchorRefuses){why="no";return Result::Refused;}held[key]=on?1:0;return Result::Ok;};
+        x.anchored=[this](uint32_t key){auto it=held.find(key);return it==held.end()?0:it->second;};
         x.log=[this](const std::string& r){logged+=r;};
         return x;}
     size_t count(const std::string& c)const{size_t n=0;for(const auto& x:calls)if(x==c)++n;return n;}
@@ -53,6 +55,32 @@ struct Mem {
         object(PO,0x3e00100);object(PT,0x3e00100);object(PQ,0x3e00200);}
     std::string fix(uint64_t own){auto s=sampler();return whaleFix(s,E,own,[this](uint64_t at,uint64_t v){put(at,v);});}
 };
+// The whale's OverridePosition against fake memory: the component found by its type, the message built and sent, the
+// result checked; a wrong pin, a missing component, a message not taken: refused.
+void anchorChecks(){
+    Mem m;const uint64_t W=Mem::E+0x7000;
+    m.type(0x3e00300,WhaleType);m.object(W,0x3e00300);for(uint64_t i=0x100;i<0x160;++i)m.m[W+i]=0;m.put<uint64_t>(W+0x48,Mem::E);
+    m.put<int32_t>(Mem::E+0x90,3);m.put<uint64_t>(Mem::A+16,W);
+    for(int i=0;i<24;++i)m.m[Mem::E+EntityPosition+uint64_t(i)]=0;for(int i=0;i<36;++i)m.m[Mem::E+EntityBasis+uint64_t(i)]=0;m.put<float>(Mem::E+EntityBasis,1.f);
+    const uint8_t handler[]={0x3d,0x54,0x0a,0x13,0x7e,0x0f,0x85,0x75,0x03,0x00,0x00,0x80,0x7a,0x18,0x00,0x74,0x55,0x48,0x8b,0x52,0x20};
+    for(size_t i=0;i<sizeof handler;++i)m.m[Mem::B+OverrideHandler+i]=handler[i];
+    const uint8_t sender[]={0x4c,0x8b,0xdc,0x53,0x55,0x57,0x48,0x83,0xec,0x50};for(size_t i=0;i<sizeof sender;++i)m.m[Mem::B+SendNotify+i]=sender[i];
+    m.put<uint64_t>(Mem::B+NotifyVtable,Mem::B+NotifyType);
+    // The game's handler, as the binary does it: +0x18 set copies 0x3c bytes into W+0xa0 and sets W+0x158; marks +0x8.
+    NotifyMessage seen;double seenPos[3]{};float seenBasis0=0;bool take=true;
+    auto send=[&](uint64_t e,NotifyMessage* msg){CHECK(e==Mem::E);seen=*msg;if(!take)return;
+        if(msg->hash==OverridePosition){if(msg->payload&0xff){auto* tr=reinterpret_cast<const Transform*>(msg->transform);
+            for(int i=0;i<3;++i){seenPos[i]=tr->position[i];m.put<double>(W+WhaleOverride+8*uint64_t(i),tr->position[i]);}seenBasis0=tr->basis[0];m.put<uint8_t>(W+WhaleOverrideOn,1);}
+            else m.put<uint8_t>(W+WhaleOverrideOn,0);msg->consumed=1;}};
+    auto s=m.sampler();std::string why;
+    CHECK(whaleComponent(s,Mem::E,why)==W&&whaleAnchored(s,Mem::E)==0);
+    CHECK(whaleAnchor(s,Mem::E,{500,600,40},true,send).empty());
+    CHECK(seen.vtable==Mem::B+NotifyVtable&&seen.hash==OverridePosition&&seen.payload==1&&seenPos[0]==500&&seenPos[1]==600&&seenPos[2]==40&&seenBasis0==1.f&&whaleAnchored(s,Mem::E)==1);
+    CHECK(whaleAnchor(s,Mem::E,{500,600,40},false,send).empty()&&seen.payload==0&&seen.transform==0&&whaleAnchored(s,Mem::E)==0);
+    take=false;CHECK(whaleAnchor(s,Mem::E,{1,2,3},true,send).find("did not take")!=std::string::npos);take=true;
+    m.m[Mem::B+OverrideHandler+3]=0x14;CHECK(whaleAnchor(s,Mem::E,{1,2,3},true,send).find("differs")!=std::string::npos);m.m[Mem::B+OverrideHandler+3]=0x13;
+    m.object(W,0x3e00100);m.put<uint64_t>(W+0x48,Mem::E);CHECK(whaleAnchor(s,Mem::E,{1,2,3},true,send).find("DSCatcherWhaleComponent")!=std::string::npos);
+}
 void checks(){
     // Three titans that hold: one load with a pool of three, then one spawn per tick, each fighting once it has an entity.
     {Run r;auto keys=r.place(Kind::Titan,3,Behaviour::Hold);CHECK(keys.size()==3&&keys[0]==KeyBase);
@@ -71,8 +99,20 @@ void checks(){
      r.g.entities.insert(keys[0]);r.steps(3);CHECK(r.g.count("fix")==1&&r.g.count("spawn whale roam")==2);
      r.g.fixes[keys[1]]="its setup has not run yet (+0x69 set)";r.g.entities.insert(keys[1]);r.steps(3);CHECK(r.g.count("fix")>=2&&r.in(State::Fighting)==2);
      r.g.fixes.erase(keys[1]);r.steps(2);CHECK(r.d.bosses().at(keys[1]).fixed);}
-    // A whale does not hold; the count is bounded; a refused spawn retries, then is refused for good.
-    {Run r;CHECK(r.place(Kind::Whale,1,Behaviour::Hold).empty());CHECK(r.place(Kind::Titan,MaxBosses).size()==MaxBosses);CHECK(r.place(Kind::Titan,1).empty());}
+    // A whale holds through its OverridePosition: set once its controller was checked, set again when the game clears it,
+    // cleared before its release; a refused hold is tried again.
+    {Run r;auto k=r.place(Kind::Whale,1,Behaviour::Hold);CHECK(k.size()==1);r.steps(80);r.g.entities.insert(k[0]);r.steps(3);
+     CHECK(r.g.count("fix")==1&&r.g.count("anchor on")==1&&r.d.bosses().at(k[0]).anchored);
+     r.steps(30);CHECK(r.g.count("anchor on")==1);                         // still set: not sent again
+     r.g.held[k[0]]=0;r.steps(15);CHECK(r.g.count("anchor on")==2&&r.d.bosses().at(k[0]).rearms==1);   // MsgSetGameActorId cleared it
+     std::string why;r.d.release(k[0],why);r.steps(5);CHECK(r.g.count("anchor off")==1&&r.g.count("end")==1&&r.in(State::Gone)==1);}
+    {Run r;r.g.anchorRefuses=true;auto k=r.place(Kind::Whale,1,Behaviour::Hold);r.steps(80);r.g.entities.insert(k[0]);r.steps(30);
+     CHECK(r.g.count("anchor on")>=2&&!r.d.bosses().at(k[0]).anchored&&r.d.bosses().at(k[0]).why.find("hold:")==0);}
+    // A roaming whale is never anchored; a world change forgets a held one without a call.
+    {Run r;auto k=r.place(Kind::Whale,1);r.steps(80);r.g.entities.insert(k[0]);r.steps(20);CHECK(r.g.count("anchor on")==0);}
+    {Run r;auto k=r.place(Kind::Whale,1,Behaviour::Hold);r.steps(80);r.g.entities.insert(k[0]);r.steps(3);r.look.porter=0x9999;r.steps(5);CHECK(r.g.count("anchor off")==0);}
+    // The count is bounded; a refused spawn retries, then is refused for good.
+    {Run r;CHECK(r.place(Kind::Titan,MaxBosses).size()==MaxBosses);CHECK(r.place(Kind::Titan,1).empty());}
     {Run r;r.g.spawnRefuses=true;r.place(Kind::Titan,1);r.steps(50);CHECK(r.in(State::Queued)==1);r.steps(400);CHECK(r.in(State::Refused)==1&&r.g.count("unload titan")==1);}
     {Run r;r.g.loadRefuses=true;r.place(Kind::Titan,2);r.steps(60);CHECK(r.in(State::Refused)==2&&r.g.count("spawn titan roam")==0);}
     // A release that is refused is tried again (at most ReleaseMs); a fight the game ended is still released once, so its
@@ -123,4 +163,4 @@ void checks(){
     {Placement p;p.count=4;p.at={0,0,5};p.spread=10;auto v=points(p);CHECK(v.size()==4&&std::abs(v[0][0]-10)<1e-9&&std::abs(v[1][1]-10)<1e-9&&v[2][2]==5);}
 }
 }
-int main(){checks();if(failures)return 1;std::puts("boss API tests passed");}
+int main(){checks();anchorChecks();if(failures)return 1;std::puts("boss API tests passed");}
