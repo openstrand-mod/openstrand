@@ -907,9 +907,10 @@ test: multiboss-test
 # protection (steps in a load, the old world's fight released, the release order, a refused step skipped, no release,
 # the boss's win before the Game Over shows, the world taken back before it settled, a titan's fight left to the load
 # after its Game Over, that end asked once a load began, a titan's entity taken out while it is not in the world or a
-# child of it is gone already).
+# child of it is gone already, an entity another active fight names, and for the lab's titans in a Game Over: a load
+# begun or another porter, no Game Over shown, a job driver's fight, another boss).
 BOSSTRAP_SRC = bosstrap_test.cpp bosstrap.cpp discovery.cpp
-BOSSTRAP_MUTANTS = BOSSTRAP_LOADING BOSSTRAP_WORLD BOSSTRAP_ORDER BOSSTRAP_SKIP BOSSTRAP_RELEASE BOSSTRAP_LOST BOSSTRAP_SETTLE BOSSTRAP_DYING BOSSTRAP_DYING_LOADING BOSSTRAP_LEAVE_WORLD BOSSTRAP_LEAVE_CHILDREN
+BOSSTRAP_MUTANTS = BOSSTRAP_LOADING BOSSTRAP_WORLD BOSSTRAP_ORDER BOSSTRAP_SKIP BOSSTRAP_RELEASE BOSSTRAP_LOST BOSSTRAP_SETTLE BOSSTRAP_DYING BOSSTRAP_DYING_LOADING BOSSTRAP_LEAVE_WORLD BOSSTRAP_LEAVE_CHILDREN BOSSTRAP_TAKE_SHARED BOSSTRAP_LAB_STANDING BOSSTRAP_LAB_OVER BOSSTRAP_LAB_DRIVER BOSSTRAP_LAB_TITAN
 build/bosstrap-test: $(BOSSTRAP_SRC) bosstrap.h | build
 	$(CXX) $(FLAGS) $(BOSSTRAP_SRC) -o $@
 bosstrap-test: build/bosstrap-test

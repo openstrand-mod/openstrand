@@ -116,6 +116,26 @@ int main(){
     {Mem m;auto s=m.sampler();m.put(Mem::E+leave::EntityFlags,uint64_t(1));CHECK(titanEntity(s,Mem::E).refused.find("not in the world")!=std::string::npos);}
     {Mem m;auto s=m.sampler();m.put(Mem::C+leave::ComponentEntity,uint64_t(0x888));CHECK(titanEntity(s,Mem::E).refused.find("no titan component")!=std::string::npos);
      CHECK(!titanEntity(s,0).refused.empty());}
+    // Which titan entity an end or a drop takes out: that record's, a titan's, not one an active record of another fight
+    // names (an old record's entity may be another titan's by now).
+    {std::vector<SeenRecord> r{{0xe001,3,false,0x500},{0xe002,3,true,0x600},{0xe003,2,true,0x700},{0xe004,3,true,0x500}};
+     CHECK(entityToTake(r,0xe002)==0x600&&entityToTake(r,0xe003)==0&&entityToTake(r,0xe009)==0&&entityToTake(r,0xe001)==0);
+     r[3].active=false;CHECK(entityToTake(r,0xe001)==0x500);}
+    // Lab titans in a Game Over: the lab's active titan fights only (not a job driver's, not another boss), once the Game
+    // Over showed while the world stands; never once a load began or the porter changed; again after the world is back.
+    {const std::vector<MadeFight> made{{0xe001,false},{0xe002,true},{0xe003,false},{0xe004,false}};
+     const std::vector<SeenRecord> recs{{0xe001,3,true,1},{0xe002,3,true,2},{0xe003,2,true,3},{0xe004,3,false,4}};
+     const auto ids=labTitansToEnd(made,recs);CHECK(ids.size()==1&&ids[0]==0xe001);}
+    {GameOverWatch w;Look l;l.loaded=true;l.porter=1;l.manager=1;uint64_t t=1000;CHECK(!w.step(l,t));
+     l.loaded=false;CHECK(!w.step(l,t+=100));                    // the death: the world going, no Game Over yet
+     l.gameOver=true;CHECK(w.step(l,t+=100));w.tried(t);CHECK(!w.step(l,t+=100));CHECK(w.step(l,t+=DyingEndEveryMs));   // again while refused
+     l.gameOver=false;l.loading=true;CHECK(!w.step(l,t+=1000));l.loading=false;l.gameOver=true;CHECK(!w.step(l,t+=1000));   // a load began: never again
+     l.loaded=true;l.gameOver=false;l.porter=2;l.manager=2;CHECK(!w.step(l,t+=100));   // the world after it
+     l.loaded=false;l.gameOver=true;CHECK(w.step(l,t+=100));}  // a Game Over there: a new watch
+    {GameOverWatch w;Look l;l.loaded=true;l.porter=1;l.manager=1;uint64_t t=1000;w.step(l,t);
+     l.loaded=false;l.porter=7;l.gameOver=true;CHECK(!w.step(l,t+=100));CHECK(!w.step(l,t+=1000));}   // another porter: not this world
+    {GameOverWatch w;Look l;l.loaded=true;l.porter=1;l.manager=1;uint64_t t=1000;w.step(l,t);
+     l.loaded=false;for(int k=0;k<20;++k)CHECK(!w.step(l,t+=300));}   // no Game Over shown (a load's first flags): nothing
     // Another world while preloading, the trap still ahead: released, then loaded again in this world.
     {Rig r;r.run(preload(),30);r.s.worldChange();r.run(preload(),90);CHECK(r.calls()=="load,dropfar,dropkept,unload,load"&&r.d.phase()==Phase::Ready);}
     // A release step refused (a fight of the game's own still runs) is tried again, backing off, and never skipped.

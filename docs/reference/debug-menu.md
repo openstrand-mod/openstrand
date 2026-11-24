@@ -337,7 +337,7 @@ the private room. Every step is logged with `SPAWN`. Treat each as an experiment
 | `catcherat X Y Z [T]` | A BT catcher fight at the point ([details](#catcherat)) | Bosses: at X Y Z; N m east of me |
 | `catcherat_move X Y Z [T]` | The same outside the territories, with the nearest loaded territory moved for the call | Bosses: N m east of me, outside the BT area |
 | `catcherat_end 1/4/0/101/104` | Ends a catcher fight, with the cleared spheres logged; 101/104 take new ones out | Bosses: send it back, force it off, log |
-| `catcherat_end 7/107` | Lab: ends the fight made here by releasing its catcher actor (a boss that does not answer command 1) | none (lab files) |
+| `catcherat_end 7/107` | Lab: ends the fight made here by releasing its catcher actor (a boss that does not answer command 1); a titan's entity is then taken out of the world (`SPAWN titan entity ...`), as after `catcherfar_drop 0`, and in a Game Over every lab titan fight is ended so before the load | none (lab files) |
 | `roomload N` | Lab: asks the game to load save N from the settled private room; see [save-load research](../../mod/game_offsets.md#a-held-arena-across-a-save-load-2026-11-23-static--fake-unverified-live) | none (command files) |
 | `roomexit [X Y Z]`, `roomexit_state` | Lab: leaves the private room by the game's exit event and puts the porter at the point (or the room's facility); reads the room/field state | none (lab files) |
 | `catcherkeep [T]` | Keeps the nearest loaded territory of type T and its catcher unit alive | none (lab files) |
