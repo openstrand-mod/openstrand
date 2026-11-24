@@ -92,6 +92,20 @@ void registry(){
      size_t unload=t.g.calls.size(),load=0;for(size_t i=0;i<t.g.calls.size();++i){if(t.g.calls[i]=="unload soldier"&&unload==t.g.calls.size())unload=i;if(t.g.calls[i]=="load soldier 8"&&i>unload)load=i;}
      CHECK(unload<t.g.calls.size()&&load>unload&&t.state(n)==State::Alive);}
     {Run t;t.place("titan",1);t.look.loaded=false;t.steps(80);CHECK(t.g.calls.empty());}   // nothing while the world is not loaded
+    // A Game Over (the world still standing, the same porter and manager): every group forgotten at once, no release in
+    // the dying world; a group placed meanwhile waits for the next world; the old load is given back first (live gm1:
+    // a whale stayed releasing for minutes and a new titan stayed queued).
+    {Run t;auto a=t.place("soldier",2);auto w=t.place("whale",1);t.steps(80);CHECK(t.state(a)==State::Alive&&t.state(w)==State::Alive);
+     std::string why;t.r.release(w,why);t.look.loaded=false;t.look.gameOver=true;t.steps(1);
+     CHECK(t.state(a)==State::Gone&&t.state(w)==State::Gone&&t.r.groups().at(a).why.find("Game Over")!=std::string::npos&&t.g.count("release soldier")==0&&t.g.count("release whale")==0);
+     auto n=t.place("soldier",1);t.steps(100);CHECK(t.state(n)==State::Queued&&t.g.count("load soldier 8")==1);
+     t.look.gameOver=false;t.look.loading=true;t.steps(20);CHECK(t.state(n)==State::Queued);   // the load after it
+     t.look.loading=false;t.look.loaded=true;t.steps(120);
+     size_t unload=t.g.calls.size(),load=0;for(size_t i=0;i<t.g.calls.size();++i){if(t.g.calls[i]=="unload soldier"&&unload==t.g.calls.size())unload=i;if(t.g.calls[i]=="load soldier 8"&&i>unload)load=i;}
+     CHECK(unload<t.g.calls.size()&&load>unload&&t.state(n)==State::Alive);}
+    // A release that never succeeds ends after ReleaseMs with why, never releasing forever.
+    {Run t;auto k=t.place("demens",1);t.steps(80);t.g.releaseRefuses=true;std::string why;t.r.release(k,why);t.steps(int(ReleaseMs/100)+20);
+     CHECK(t.state(k)==State::Gone&&t.r.groups().at(k).why.find("timed out")!=std::string::npos);}
 }
 // One group's actors released alone from a spawner's owned list; the others and what the call left are kept.
 void groups(){

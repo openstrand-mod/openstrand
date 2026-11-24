@@ -14,7 +14,9 @@
 //   - places one group per tick (place() may answer Waiting: asked again until PlaceMs), then watches it: a group whose
 //     members are all gone (beaten, its fight over) is Gone;
 //   - release(key) / releaseOwner(owner) (a job's traps at its end) / releaseAll(): the backend's release, tried again
-//     every RetryMs until it is done; once nothing of a pooled kind is wanted, its load is given back;
+//     every RetryMs until it is done, at most ReleaseMs (then gone, with why); once nothing of a pooled kind is wanted,
+//     its load is given back;
+//   - a Game Over or a load (Look::gameOver, Look::loading) forgets every group at once, as another world does below;
 //   - another world (a load, a Game Over: another porter entity or actor manager) forgets every group without a call
 //     (their handles name other actors there) and gives the loads back once the world settled (SettleMs). A titan's
 //     fight in a Game Over is ended before the load by the lab titans' watch (bosstrap.h GameOverWatch: bossapi's fights
@@ -34,14 +36,14 @@
 namespace mod::spawnreg {
 using Vec3=std::array<double,3>;   // the game's axes: x, y on the ground, z up (metres)
 using spawnkinds::Behaviour;using spawnkinds::Family;
-constexpr uint64_t PlaceMs=60000,LoadMs=90000,RetryMs=1000,SettleMs=5000;
+constexpr uint64_t PlaceMs=60000,LoadMs=90000,RetryMs=1000,SettleMs=5000,ReleaseMs=60000;
 constexpr uint32_t TagMax=0xffffff;
 enum class Result:uint8_t {Ok,Waiting,Refused};
 enum class State:uint8_t {Queued,Placing,Alive,Releasing,Gone,Refused};
 const char* name(State);
 struct Placement {std::string kind;Vec3 at{};uint32_t count=1;double spread=-1;Behaviour behaviour=Behaviour::Roam;float yaw=0;
     std::string owner="lab";};   // spread < 0: the kind's default; owner: "lab", "tag:K" (a job trap), "editor"
-struct Group {uint32_t key=0;Placement p;State state=State::Queued;std::string why;std::vector<uint64_t> members;uint32_t alive=0;uint64_t since=0,retry=0;};
+struct Group {uint32_t key=0;Placement p;State state=State::Queued;std::string why;std::vector<uint64_t> members;uint32_t alive=0;uint64_t since=0,retry=0,releasing=0;};
 // One family's spawner, as the caller provides it.
 struct Backend {
     bool pooled=false;   // the registry streams the kind with a pool (load / loaded / unload); false: it is resident or the spawner loads itself
@@ -52,7 +54,11 @@ struct Backend {
     std::function<uint32_t(const Group&)> alive;                                           // members still alive
     std::function<Result(const Group&,std::string& why)> release;                          // every member of the group back
 };
-struct Look {bool loaded=false;uint64_t porter=0,manager=0;};   // loaded: no load, no Game Over
+// loaded: no load, no Game Over, the porter in the world (a cutscene only waits). gameOver: a Game Over or an
+// Annihilation shows (the world may still stand); loading: a load runs. Either forgets every group at once (their
+// handles are the dying world's) and the loads are given back once the next world settled; groups placed meanwhile
+// wait for it.
+struct Look {bool loaded=false;uint64_t porter=0,manager=0;bool gameOver=false,loading=false;};
 // The points of a group: the point itself for one, else a ring of `spread` metres around it (bossapi.h points).
 std::vector<Vec3> points(const Vec3& at,uint32_t count,double spread);
 // "" when the kind exists and runs in this build, else why not (unknown, or its refusal).
@@ -77,7 +83,7 @@ public:
 private:
     struct Load {enum S:uint8_t {None,Loading,Ready} state=None;uint32_t pool=0;uint64_t since=0,retry=0;bool stale=false;};
     std::array<Backend,4> backends_;std::map<uint32_t,Group> groups_;std::map<std::string,Load> loads_;uint32_t next_=1;
-    uint64_t porter_=0,manager_=0,settled_=0;bool seen_=false;
+    uint64_t porter_=0,manager_=0,settled_=0;bool seen_=false,between_=false;
     void forget(const std::string& why);
     bool stepKind(const std::string& kind,const Backend&,uint64_t now);   // true when it made a call
 };
