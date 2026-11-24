@@ -67,7 +67,12 @@ std::vector<uint32_t> Registry::keysOf(const std::string& owner)const{
 uint32_t Registry::place(const Placement& in,std::string& why){
     const auto* k=spawnkinds::find(in.kind);
     if(!k){why="no such kind \""+in.kind+"\"";return 0;}
-    if(!spawnkinds::ready(*k)){why=in.kind+" is refused in this build: "+k->refused;return 0;}
+#ifndef MUTANT_SPAWNREG_FORCE_ANY
+    const bool forced=in.force&&in.owner=="lab";
+#else
+    const bool forced=in.force;
+#endif
+    if(!spawnkinds::ready(*k)&&!forced){why=in.kind+" is refused in this build: "+k->refused;return 0;}
     if(!has(k->family)){why=std::string("no ")+spawnkinds::familyName(k->family)+" spawner in this build";return 0;}
     if(in.count<1||in.count>spawnkinds::CountMax){why="count 1.."+std::to_string(spawnkinds::CountMax);return 0;}
 #ifndef MUTANT_SPAWNREG_BEHAVIOUR
@@ -209,6 +214,11 @@ std::string Registry::census()const{
     else if(slots){const auto n=slots();o<<"SPAWNREG weapon slots "<<(n<0?std::string("unreadable"):std::to_string(n)+" free of 288")<<" (each armed body takes 2; 24 stay for the game)\n";}
     return o.str();
 }
+std::optional<bool> parseHandsWatch(const std::string& line,const std::string& stamp){
+    std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
+    if(w.size()!=3||stamp.empty()||w[2]!=stamp||w[0]!="handswatch")return std::nullopt;
+    if(w[1]=="on")return true;if(w[1]=="off")return false;return std::nullopt;
+}
 std::optional<Command> parse(const std::string& line,const std::string& stamp){
     std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
     if(w.empty()||stamp.empty()||w.back()!=stamp)return std::nullopt;
@@ -231,6 +241,7 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         else if(w[i]=="spread"&&i+1<w.size()){auto v=real(w[++i]);if(!v||*v<0||*v>spawnkinds::SpreadMax)return std::nullopt;p.spread=*v;}
         else if(w[i]=="yaw"&&i+1<w.size()){auto v=real(w[++i]);if(!v||std::fabs(*v)>360)return std::nullopt;p.yaw=float(*v);}
         else if(w[i]=="tag"&&i+1<w.size()){auto t=whole(w[++i],1,TagMax);if(!t)return std::nullopt;c.tag=*t;p.owner=ownerOfTag(*t);}
+        else if(w[i]=="force")p.force=true;
         else return std::nullopt;}
     if(!finite(p.at))return std::nullopt;
     return c;
