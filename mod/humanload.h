@@ -47,8 +47,8 @@ using arenaplan::Uuid;
 using Log=std::function<void(const std::string&)>;
 // What a load is for: the kind names the file(s) (kinds() below, one line each); the family names the unit class and
 // the spawner (Higgs: higgsat; Soldier: warriorat, MuleType 4; Cliff: cliffat; Gun, Launcher, Plane: humanat).
-enum class Kind:uint8_t {Higgs,Soldier,Cliff,Gun,Launcher,Plane,SoldierWW2,CliffWW2,SoldierVN,CliffVN,SoldierAFG,MuleFriendly};
-constexpr size_t Kinds=12;
+enum class Kind:uint8_t {Higgs,Soldier,Cliff,Gun,Launcher,Plane,SoldierWW2,CliffWW2,SoldierVN,CliffVN,SoldierAFG,MuleFriendly,GunDemens,GunRubber};
+constexpr size_t Kinds=14;
 enum class Family:uint8_t {Higgs,Soldier,Cliff,Gun,Launcher,Plane};
 // One line per kind: its lab name, family, the Location and ObjectUUID of its file ("" when not read yet), the replay
 // that has it, the resource UUID to prefer when the file holds several of the family ("" none), and why the file is
@@ -177,11 +177,20 @@ constexpr uint64_t GunResourceType=0x4da8f70,LauncherResourceType=0x4c727f0,Plan
 constexpr uint64_t GunLocatorType=0x4da9030,LauncherLocatorType=0x4c728b0,PlaneLocatorType=0x4c72c00,GunLocatorUnit=0xb8;
 constexpr uint64_t GunInit=0x32b5e10,ShortInit=0x2713fc0,ActorPlace=0x28,ActorRotation=0x40;
 constexpr uint32_t MaxAt=64;   // actors one line asks for (the pool decides how many fit)
-struct Owned {Kind kind=Kind::Gun;uint32_t id=0x1fffff;uint64_t actor=0,unit=0;};
+struct Owned {Kind kind=Kind::Gun;uint32_t id=0x1fffff;uint64_t actor=0,unit=0,locator=0;Uuid locatorKey{};};
+// A fixed gun's own locator (live sk2: the resident guns have no locator in any file the mod holds; and one shared
+// locator would carry one actor id): DSFixedGunGameActorLocator made by the type factory 0x19f4830 (constructor
+// 0x32b85f0 in its descriptor's +0x20), counted, one new id as ObjectUUID (+0x8) and OriginalUUID (+0x88), the place
+// (+0x20, three doubles) and rotation (+0x38, nine floats) the gun's initializer copies through 0x22f8aa0, and the unit
+// resource as FixedGunGameActorUnit (+0xb8, counted): its vt[+0x108] 0x32b7040 finds the unit from it (0x22fac00) and
+// the initializer reads that unit's body data. After the insertion its actor id (+0x7c) and live byte (+0x78) are set.
+constexpr uint64_t GunLocatorRotation=0x38,GunLocatorConstructor=0x32b85f0;
 struct ActorState {std::vector<Owned> owned;uint64_t porter=0,manager=0;bool world(uint64_t porter,uint64_t manager,bool loaded);};
 struct ActorApi {std::function<uint64_t(uint32_t)> find;std::function<bool(uint32_t)> release;
     std::function<bool(uint64_t unit,const spawners::Vec3&,uint64_t locator,uint32_t& id)> insert;
-    std::function<void(uint64_t at,const void*,size_t)> poke;};
+    std::function<void(uint64_t at,const void*,size_t)> poke;
+    std::function<uint64_t(uint64_t resource,const spawners::Vec3&,float yaw)> gunLocator;   // 0: not made
+    std::function<void(uint64_t)> destroyLocator;};
 // N actors of the loaded kind's unit around the point (a ring of 6 m), each checked and placed; the number made.
 uint32_t actorsAt(const discovery::Sampler&,const State&,uint32_t count,const spawners::Vec3&,float yaw,ActorState&,const ActorApi&,const Log&);
 // Every actor made here (of one kind, or all): released and verified; false when one stays.

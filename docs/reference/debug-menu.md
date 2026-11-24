@@ -114,7 +114,7 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
     `warriorrelease`, `warriorbody`, `warriorkeep [0xRESOURCE]`, `warriorkept`, `warriorrestore`, `warriordrop`,
     `higgsinv`, `higgskeep`, `higgskept`, `higgsrestore`, `higgsat X Y Z [phase]`, `higgsrelease`, `higgsdrop`,
     `humanscene higgs|soldier|cliff|0xADDR`, `humanload higgs|soldier|cliff [pool N] [LOCATION UUID32]...`, `humanloaded`, `humanunload`,
-    `cliffat X Y Z`, `cliffrelease`, `humanat gun|launcher|plane N X Y Z [yaw]`, `humanrelease [KIND]` (kinds: higgs, soldier, cliff, gun, launcher,
+    `cliffat X Y Z`, `cliffrelease`, `humanat gun_ww1|gun_demens|gun_rubber|launcher|plane N X Y Z [yaw]`, `humanrelease [KIND]` (kinds: higgs, soldier, cliff, gun_ww1, gun_demens, gun_rubber, launcher,
     plane, soldier_ww2, cliff_ww2, soldier_vn, cliff_vn),
     `bossplace titan|whale|octopus|quad N X Y Z [hold|roam|toward] [spread M]`, `bosses`, `bossrelease KEY|all`;
     `spawn KIND N X Y Z [hold|roam|toward] [spread M] [yaw D] [tag K]`, `spawned`, `despawn KEY|all|tag K`;
