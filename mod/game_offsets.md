@@ -12118,8 +12118,8 @@ inferred as `0x4c`/`0x5b` (CliffRifle, CliffHandGun: his component's own list wa
 - Higgs: the scene file loaded with 150 objects (his unit resource template `63f68b63…`, his config through his
   locator template); the unit was made and the body data loaded, but neither `0x3c` nor `0x4e` is in the table or in
   the file: `higgsat` refused before the insertion. Since then: the stand-in parameters below.
-- Cliff: the WW1 area file holds no `DSCliffGameActorLocator` with a `DSCliffConfig` (among its objects and what they
-  reference, four nested levels): his locator (`6b166284…`, version 4) and config come with another file, to be named
+- Cliff (read with four nested levels; superseded by the live read cl1 below): the WW1 area file held no
+  `DSCliffGameActorLocator` with a `DSCliffConfig` within four levels: his locator (`6b166284…`, version 4) and config come with another file, to be named
   by `humanscene cliff` inside replay 36 (now eight nested levels). Until then `cliffat` refuses: his initializer
   reads the locator and its config untested, and building them from nothing would need their battle-point and camp data.
 
@@ -12151,6 +12151,19 @@ locator's reference given back. Not established: whether anything in his AI read
 Binary, for several Higgs: his unit's update (`vt[+0x90]` `0x2ff01a0`) realizes only the first actor of its pool
 (`unit+0x48[0]`, `0x2ff01e1..0x2ff022f`) before the generic LOD mover (`0x22f9300`); whether a second actor of a pool of
 N gets a body from the mover alone is not established (the watch shows LOD and body per Higgs).
+
+### Cliff's locator and weapons in the WW1 area file (live cl1, 2026-11-24, `humanscene cliff` in replay 36)
+
+- His locator `6b166284…` (`DSCliffGameActorLocator`, type `0x4cac190`) is object 6 of a collection five levels down
+  in `levels/worlds/_l500_warrior01/leveldata/area` (1 → 1 → 6 → 0 → 0); its config `b3ed90fc…` (`DSCliffConfig`,
+  `0x4cae510`) sits in no collection: it is read through the locator's `+0xb0`, as `humanloaded` does.
+- His weapon parameters `0x4c` CliffRifle `ac45b3ef…` and `0x5b` CliffHandGun `e6d574fa…` are objects 2 and 21 of a
+  collection four levels down in the same file, so `humanloaded cliff` registers them from the file (no stand-in);
+  `0x4c`'s entity resource is the object of `ds/entities/weapons/cliff_rifle` `73c4dd2a…`, now streamed beside the
+  area file (`knownFiles(cliff)`); `0x5b`'s is `22a16178…` (its file not named by the read).
+- `humanloaded` walks eight nested levels (since `097cddb`) and, when the files hold several Cliff locators with a
+  config, takes the one the read named (`KindInfo::locatorUuid`). WW2 and Vietnam Cliff: the same layout is expected;
+  their locator UUIDs and rifle files are not read.
 
 ### Resident fixed guns, a gun's own locator, bodiless launchers and airplanes, friendly MULEs (2026-11-24)
 
