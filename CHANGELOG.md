@@ -37,6 +37,10 @@ in the real game.
   the stage or run ends, after a Game Over and on abandon. Config `job_arena_bosses` (on in test mode). In a convoy the
   fight stays in the game of the member who set it off. Strandbox offers both bosses
   ([Jobs](docs/players/jobs.md)).
+- **Several bosses at once (In development):** a job may set off a titan and a whale together (also from one
+  trigger); each is beaten by its own fight, and a trap's defeat is done once every boss it set off is beaten. The
+  first boss's arena stays loaded until every boss fight has ended. Lab commands for testers of the mod: `multiboss`,
+  keyed `catcherat` / `catcherfar`, `catcherat_end 2 ID` and `7 ID`, `arenaload BOSS template pool N`.
 - **Story bosses together (Experimental):** the six Boss Battle bosses (two BT catchers, the whale, the titan, Higgs,
   Cliff) fought by players in the same fight with one shared life (`group_bosses`, `group_boss_higgs`,
   `group_boss_cliff`, off by default). Boss Battle replays together (`group_replays`) and a story BT boss on demand

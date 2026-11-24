@@ -631,7 +631,7 @@ loaded is never given back by the driver, and the driver's load is refused while
 | The run is loaded, ready or under way and the porter is within `job_arena_preload_metres` (default 500 m, flat) of a titan or whale trap's place whose trigger has not fired | Loads the arena ahead (`Load`, then `Poll` once a second until the territory is listed, its body data is in and it is kept); 100 m of slack once loading |
 | The trap fires | Makes the fight at the place once the arena is loaded (`Spawn`); refusals are tried again every 2 s for 20 s, then said as the trap's message (the run goes on) |
 | The fight runs | Nothing; the runner reads the fight's record and the boss's life by its actor id (`bossstate.h`) twice a second |
-| The trap's stage ends, the run ends (finished, failed, abandoned), the job is unloaded or another is loaded, or the trap moves out of reach before it fires | Releases: `catcherat_end 107` (the fight's actor released, no cleared area), `catcherfar_drop 0`, the kept references of the boss's type given back, `arenaunload` |
+| The trap's stage ends, the run ends (finished, failed, abandoned), the job is unloaded or another is loaded, or the trap moves out of reach before it fires | Releases: `catcherat_end 107` (the fight's actor released, no cleared area), `catcherfar_drop 0`, the kept references of the boss's type given back, `arenaunload BOSS`; for a keyed fight (below) `catcherat_end 107 ID` and `catcherfar_drop 0 K` |
 | A load or a Game Over (the game's loading or Game Over flags) | Nothing runs until the world is back |
 | The world is back after one (or the porter entity or the catcher manager changed) | The fight it made is forgotten: its actor id names another actor there and is never released; the rest is released with every object checked again; a trap still ahead is loaded again |
 
@@ -649,8 +649,19 @@ loaded is never given back by the driver, and the driver's load is refused while
   arena's Location and UUID; when not (a load dropped it), the receipt is cleared and nothing is called. The listing
   is taken back only where the current catcher manager lists the same object, and the record is nulled only while it
   is the mod's.
-- **One at a time:** one titan or whale fight per game; a second trap while one runs is refused with its message. A
-  job may name both bosses; the arena of the one ahead or fighting is held.
+- **Several at once:** a titan trap's and a whale trap's fights may run at the same time, also from one trigger
+  (`"do":[{"boss_trap":{"boss":"titan",...}},{"boss_trap":{"boss":"whale",...}}]`): one driver per boss
+  (`mod.cpp` `arenaTraps`), each with its own arena load. A driver that makes its fight while another fight of the
+  spawner lines runs asks for it keyed (`catcherfar X Y Z T 0 K`, K `0xfffff0` titan, `0xfffff1` whale) under the
+  rules of [several bosses at once](../../../research/multiple-bosses.md#rules): at most two fights for a job, no
+  ended record waiting for removal, no request while a whale has no entity yet (its controller takes the newest
+  fight's parameter), a free actor of the type. Each trap is watched and beaten by its own fight's id and life
+  (`jobs::Sample::arenas`, `arenaKey(trigger, boss)`); a trigger's `defeat` is done once every trap it fired is
+  beaten, not when one leaves the fight. A second trap of a boss whose fight runs is refused with its message; one of
+  each boss every 5 s. The first fight's data stays until no fight record is left (`C+0xc0`, research rule 3): its
+  `catcherfar_drop`, give-back and `arenaunload` are refused and tried again until then, so a titan trap whose stage
+  ends while the whale still fights is given back after the whale's fight. Two titans at once are a lab route only
+  (`arenaload titan template pool 2`, [spawners](../../../mod/spawners.h)).
 - **Convoy:** the member who sets the trap off runs the fight. The others are told (`A convoy member set off a titan
   trap: the fight is in their game only.`) and make nothing: a visitor's shown copy is the catcher command at the
   porter, which would be another boss. While the driver's fight runs, `fights` takes it as a boss fight: never

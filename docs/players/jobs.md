@@ -176,6 +176,8 @@ place ([Traps in a convoy](#traps-in-a-convoy)).
   member who set it off has the fight: the others are told, and nobody can join it as a visitor.
 - Titan and whale traps are In development: the arena load and the fight ran live with the lab commands, the job
   wiring has not run in the game yet.
+- A titan and a whale trap may run at the same time (one of each boss); each boss is beaten by its own fight. This
+  has not run in the game yet.
 - BT traps and boss traps with Higgs or Cliff are Planned: the job runner refuses these kinds.
 - The server limits traps by its `job_actions` rule: boss traps need `boss` (presets Friends and Solo), MULE traps
   `enemies` (every preset). A job above the server's limit is refused when published and when a run starts

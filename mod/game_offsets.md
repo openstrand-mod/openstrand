@@ -1822,8 +1822,12 @@ looked at.
   B - G > 35; the turn while aiming is about 800 mouse counts per screen width), two charged shots killed a gazer:
   the mod sent it and the partner's game removed the same gazer. The scan also paints terrain edges blue, so picking
   the target from the image alone is not reliable yet.
-- `0x2a6cf20(catcher manager, -1 = every fight, &reason, 0, 0)` sends an end message with a reason hash to every
-  active catcher. Callers pass `0x3dc0213f` (catcher command 1: ends with a cleared sphere), `0x243ae63b`,
+- `0x2a6cf20(catcher manager, id, &reason, 0, 0)` sends an end message with a reason hash: the second argument is a
+  fight id (the record's catcher actor id; 0 the newest fight `C+0x9c`, `-1` every active record with an entity;
+  correction 2026-11-24, [several bosses](../research/multiple-bosses.md)). Catcher command 1 passes `-1` (`0x2a92a9c`),
+  so it ends every fight, not only the mod's; `catcherat_end 2 ID` sends it to one id (prologue pinned:
+  `4c 8b dc 55 53 49 8d 6b a9 48 81 ec b8 00 00 00`). It sends to every
+  active catcher with `-1`. Callers pass `0x3dc0213f` (catcher command 1: ends with a cleared sphere), `0x243ae63b`,
   `0x6c0c039c`, `0x073933db` (wrapper `0x2a93770`), `0x01e6fd55` / `0x1ba871e8` (beside manager `+0x2ad`) and
   `0x1d19464f` (a timer at `+0x8c` running out). Live with lab command `catcherend HASH`: `0x6c0c039c` and `0x1d19464f`
   left the fight running. `0x073933db` ended it without a cleared sphere, then the porter voided out. Whether that
@@ -10306,7 +10310,14 @@ From the executable:
 - `C+0xc0` has two writers in the catcher manager's code (`0x29f12c0..0x2a2ffff`): the constructor (`0x29f1333`, null)
   and the fight request `0x2a01b00` at `0x2a022e2`, only when no fight record exists yet (`C+0x88 == 0`): the picked
   territory's parameter object, `T+0x88` or else `*(*(T+0x70)+0x60)` with `T = C+0x328` (also copied: its bytes `+0xb5`,
-  `+0xbb` and `+0x90 == 1` to `C+0xc8..+0xca`). The store takes no reference, and no write that clears it was found.
+  `+0xbb` and `+0x90 == 1` to `C+0xc8..+0xca`). The store takes no reference. Correction (2026-11-24,
+  [several bosses](../research/multiple-bosses.md)): it has a third writer, `0x2a6dd3c` in `0x2a6d920` (a catcher
+  entity registering its own record, same first-record rule, from `actor+0xf0`), and it **is** cleared: the manager
+  update (`0x2a726be..0x2a726d5`) zeroes `C+0xa0`, `C+0xc0` and `C+0xc8..+0xca` once the last record is removed and
+  `C+0x268` is 0. With several fights it stays the FIRST fight's parameter until every record is gone, so the first
+  fight's boss data must stay loaded that long (the mod's `multiboss::firstData` refuses its give-back until then).
+- `C+0x328` is the territory the last request picked (one field, overwritten by every request); each record keeps its
+  own at `+0x30`.
 
 Read together (**inferred**): `C+0xc0` points into the data of the territory the running fight was started on. The game
 keeps that data loaded while its fight runs, because the porter cannot leave the area without the fight ending. Moved

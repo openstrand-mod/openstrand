@@ -1020,6 +1020,19 @@ readings, what was read in the executable and the live sequence.
 > `fake-arena-trap-offered.so`). Passed. Not run in the game: the job wiring (preload, the trap's fight, the
 > boss's life read by actor id, every release path, the cleanup after a Game Over and its reload), the convoy.
 
+<a id="several-bosses"></a>
+### Several bosses at once
+
+> **2026-11-24, game-free.** [Several bosses at once](../research/multiple-bosses.md): the census and its rules
+> (`make -C mod multiboss-test`, 8 mutants); keyed `catcherat` / `catcherfar`, a shared territory never moved again,
+> `catcherat_end 2 ID` to one id, commands 1 and 4 refused with two fights, the keyed drop and the give-back held while
+> `C+0xc0` names the data, a world change forgetting keyed fights (`spawners-test`, 12 more mutants); per-boss arena
+> loads with `pool N` raised, read back and written back, `arenaunload` held by `C+0xc0` (`arenaload-test`, 4 more
+> mutants); two arena traps watched and beaten by their own fights (`jobs-test`, 2 more mutants); the fake world
+> through `coop-world` (`test_jobs_world.py twoboss`: a titan and a whale from one trigger, each at its place,
+> beaten one after the other, both given back in order). Passed. Not run in the game: every live step of the
+> research's plan (two quads in one BT area, a titan and a whale, two titans from one unit, the job with both).
+
 <a id="open-checks"></a>
 ### Open checks (moved from STATUS.md "Not done", 2026-11-23)
 

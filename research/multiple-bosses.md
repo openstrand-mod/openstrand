@@ -4,7 +4,8 @@ Engineering reference for contributors building OpenStrand job traps with more t
 (a titan and a whale together, two or more catchers, two titans, a catcher boss with Higgs, Cliff's soldiers or MULEs).
 It records what the catcher manager and the actor units allow, read in the executable, separates what is proven from
 what is inferred, and gives a design and an ordered plan of live probes. Status: **In development** (2026-11-24):
-research and a game-free reader only; nothing here has run in a game.
+steps 1 to 3 and step 6 of the plan are built behind the lab gate and tested game-free (see
+[Wiring the reader](#wiring-the-reader)); nothing here has run in a game.
 
 Target: Steam Director's Cut build 13300582, executable SHA-256
 `9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`. Addresses are RVAs (image base `0x140000000`).
@@ -286,16 +287,25 @@ jobs smoke with a two-boss stage.
 
 ## Wiring the reader
 
-`mod/multiboss.{h,cpp}` is read only and is not wired. To wire it (after the bosstraps work lands):
+Built (2026-11-24, game-free only):
 
-- mod.cpp: a stamped lab verb `multiboss` in the puppet.cargo handler that logs `multiboss::text(multiboss::read(*sampler))`
-  under the lab and game-thread gates; optionally the census JSON beside `bossstate` in the bridge dump.
-- Makefile: `MULTIBOSS_SRC = multiboss_test.cpp multiboss.cpp discovery.cpp`, a `multiboss-test` target in `test`, and the
-  mutants `MULTIBOSS_PARAMETER MULTIBOSS_LIMIT MULTIBOSS_ENDED MULTIBOSS_FIRST MULTIBOSS_WHALE MULTIBOSS_POOL`.
-- Until then: `g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -pthread multiboss_test.cpp multiboss.cpp discovery.cpp -o
-  build/multiboss-test` and `python3 -B mutants.py --sources "multiboss_test.cpp multiboss.cpp discovery.cpp" --prefix
-  build/mutant-multiboss- MULTIBOSS_PARAMETER MULTIBOSS_LIMIT MULTIBOSS_ENDED MULTIBOSS_FIRST MULTIBOSS_WHALE MULTIBOSS_POOL`
-  in `mod/`.
+- `multiboss` (`mod.cpp` `runMultiboss`, debug menu `bosses.multiboss`): the census text, then one `MULTIBOSS mod ...`
+  line per fight, borrowed territory, kept territory and arena load the mod holds, and `MULTIBOSS next fight: allowed`
+  or the first rule it breaks. `make -C mod multiboss-test` (8 mutants).
+- Keyed lab commands (`mod/spawners.h`): `catcherat X Y Z T K`, `catcherfar X Y Z T S K` (the census's rules instead of
+  the running-fight guard; a territory another far fight borrows is shared and never moved again),
+  `catcherat_end 2|102 ID` (`0x2a6cf20` with that id only), `catcherat_end 7|107 ID`, `catcherfar_drop 0|1 K`.
+  Commands 1 and 4 are refused while more than one record is active. A world change forgets every keyed fight.
+- Rule 3: `multiboss::firstData` refuses the keyed drop, the give-back of kept references and `arenaunload` while
+  `C+0xc0` names the territory's parameter.
+- `arenaload BOSS template [pool N]`: a load per boss; `pool N` writes `R+0x20` before the listing and writes the
+  original back at `arenaunload BOSS`.
+- Jobs: a driver per boss, keyed fights beside another fight, each trap beaten by its own fight
+  ([jobs](../docs/reference/features/jobs.md#titan-and-whale-traps)).
+
+Not built: the whale controller's parameter check (`component+0xd8`, rule 4's second half: the component is not
+found from the entity yet), Higgs, soldiers and MULEs beside a catcher fight in one trap (steps 4 and 5), convoys
+(step 7).
 
 ## Corrections to game_offsets.md
 
