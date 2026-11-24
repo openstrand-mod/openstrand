@@ -12940,6 +12940,14 @@ has run in a game.
   `0x235c990`) with a ground transform facing the porter (`0x283ec70`); what makes the crowd show and sets `+0x140` is
   not read. The registry's `hands` now brings the game's rain over the point first (the `btarea` route, radius 60 at
   least, no gazers) and asks for the crowd inside it; both are given back together. Not run live.
+- Live hg6/hg7 (2026-11-25): in the real BT area at 668,252 (active, 74 live gazers, `G+0x238` 1) the crowd was kept and
+  `+0x140` stayed 0 for 25 s; the game's own trigger is missing. The mod now logs, twice a second while a hands group
+  lives, what changes in the hunter manager (0x200 bytes) and in the object it keeps (`HANDS hunter manager ...`,
+  `HANDS crowd object ...`), for the next run's evidence. The ghost's fight in the same area ended within 30 s; the
+  mod logs what changes in its fight record (0x110 bytes) and its territory copy until and after the end
+  (`BOSSAPI ghost fight record ...`, `BOSSAPI ghost territory ...`). The record's writers found so far: `0x2a003d0`
+  sets every record inactive (`+0xf0`) at once (a reset), `0x29f42a0` copies records; what ends one ghost fight is
+  not read.
   `*(image+0x7becbc0)` is the catcher jellyfish manager.
 - **BT units** in `M = *(image+0x7bbb8c0)`: gazer unit vtable `0x3da58a8`, jellyfish unit `0x3da81d8` (both also read
   live by `unitcensus`, 2026-11-24: gazer pool 256 with `R+0x24` 15, jellyfish pool 400). A gazer actor's live life
