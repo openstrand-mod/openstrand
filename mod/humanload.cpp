@@ -166,13 +166,28 @@ const std::vector<KindInfo>& kinds(){
         // Its locators are the templates of the launcher scene's objects file (live cl2: the replay's are that scene's copies).
         {Kind::Launcher,Family::Launcher,"launcher",ww1,ww1id,"36 (packed 292, mission 25320)","165100a4dc534690b049db8db8607ed4",ww1src,"",false,
             "levels/worlds/_l500_warrior01/leveldata/gl_ld/gl_ld_mission/00320/gimmick/scenes/scn_00320_launcher_a_objects","f66fa2b3e4f4477793902099bbf92499"},
-        {Kind::LauncherB,Family::Launcher,"launcher_b",ww1,ww1id,"36 (packed 292, mission 25320)","85eae7a12ff0475ea5c7bb9870790177",ww1src},
+        // Scenes' objects files below: from the list humanloaded printed (live sc1, 2026-11-24), chosen by their names; a
+        // file without a locator of the class leaves the kind refused at humanloaded with the scene list again.
+        {Kind::LauncherB,Family::Launcher,"launcher_b",ww1,ww1id,"36 (packed 292, mission 25320)","85eae7a12ff0475ea5c7bb9870790177",ww1src,"",false,"","","",
+            "levels/worlds/_l500_warrior01/leveldata/gl_ld/gl_ld_mission/00320/gimmick/scenes/scn_00320_launcher_acting_00_objects fa595e1c8fa142b3b1262714e0186d49 levels/worlds/_l500_warrior01/leveldata/gl_ld/gl_ld_mission/00320/gimmick/scenes/scn_00320_barrage_a_objects c69a2bd41a974009b9e22e3c73e23ffc"},
+        {Kind::PlaneWW1,Family::Plane,"plane_ww1",ww1,ww1id,"36 (packed 292, mission 25320)","",ww1src,"",false,"","","",
+            "levels/worlds/_l500_warrior01/leveldata/gl_ld/gl_ld_mission/00320/gimmick/scenes/scn_00320_plane_acting_00_objects 53d2fd3f7a234866ae0209b2039ecdf3 levels/worlds/_l500_warrior01/leveldata/gl_ld/gl_ld_mission/00320/gimmick/scenes/scn_00320_bomber_a_objects a98b2df78bcb45a5b0b08f6fed722d15 levels/worlds/_l500_warrior01/leveldata/gl_ld/gl_ld_mission/00320/gimmick/scenes/scn_00320_bomber_acting_00_objects e6d5ceeef1b94cacbeab4e6ef53dee01"},
         // The WW2 and Vietnam airplanes (pool 128 each in replays 37 / 38) and shell launchers: units in their area
         // files; their locators' scenes are not read. humanloaded lists the area file's scenes and their objects files.
-        {Kind::PlaneWW2,Family::Plane,"plane_ww2",ww2,ww2id,"37 (packed 293)","",census},
-        {Kind::PlaneVN,Family::Plane,"plane_vn",vn,vnid,"38 (packed 294)","",census},
+        {Kind::PlaneWW2,Family::Plane,"plane_ww2",ww2,ww2id,"37 (packed 293)","",census,"",false,"","","",
+            "levels/worlds/_l510_warrior02/leveldata/gl_ld/gl_ld_mission/00500/generic/scenes/scn_00500_fighter_setting_objects 4c980aa2ad314944b3491db7b36297a5"},
+        {Kind::TankWW2,Family::Plane,"tank_ww2",ww2,ww2id,"37 (packed 293)","",census,"",false,"","","",
+            "levels/worlds/_l510_warrior02/leveldata/gl_ld/gl_ld_mission/gimmick/tank_route/scenes/scn_00500_tank_setting_objects 6ff0b9dc947d4a819d3d85e29f1debdb"},
+        {Kind::PlaneVN,Family::Plane,"plane_vn",vn,vnid,"38 (packed 294)","",census,"",false,"","","",
+            "levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scenes/scn_00630_helicoptereffect01_objects 5875ccef542a44e1b67db28b19b45a76 levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scn_00630_napalm_bomb/scn_00630_napalm_bomb_02_objects 32a9645e1df34c33ac9151f76fa8a371"},
+        // Three launcher units in the WW2 area file (85eae7a1, ee4d2c83, a8a11907) and no launcher scene in its list: a read.
         {Kind::LauncherWW2,Family::Launcher,"launcher_ww2",ww2,ww2id,"37 (packed 293)","",census},
-        {Kind::LauncherVN,Family::Launcher,"launcher_vn",vn,vnid,"38 (packed 294)","",census},
+        {Kind::LauncherVN,Family::Launcher,"launcher_vn",vn,vnid,"38 (packed 294)","",census,"",false,"","","",
+            "levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scn_00630_zone01_mortar_resource/scn_00630_zone01_mortar_resource_objects b7da8b8c5d3b4d31a55e573173a23096 levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scenes/scn_00630_zone01_objects 907d4167a94f4b1ea4389d823f19e510"},
+        // Fixed guns of the WW2 and Vietnam area files (Vietnam lists north/south/east/west gun scenes): each gun gets a
+        // locator of its own, so only the unit is needed; none in the file leaves the kind refused at humanloaded.
+        {Kind::GunWW2,Family::Gun,"gun_ww2",ww2,ww2id,"37 (packed 293)","",census},
+        {Kind::GunVN,Family::Gun,"gun_vn",vn,vnid,"38 (packed 294)","",census},
         // The WW1 "airplane" actor is the tank of the tank acting scene (live cl2: its locator's EntityResource is
         // ds/entities/warriors_mech/pe_ww1_tank); its locator template is in that scene's objects file.
         {Kind::Plane,Family::Plane,"tank",ww1,ww1id,"36 (packed 292, mission 25320)","",ww1src,"",false,
@@ -202,6 +217,7 @@ std::vector<File> knownFiles(Kind k){
     if(!*i.location||std::strlen(i.uuid)!=32)return {};
     std::vector<File> files{{i.location,uuidOf(i.uuid)}};
     if(*i.extraLocation&&std::strlen(i.extraUuid)==32)files.push_back({i.extraLocation,uuidOf(i.extraUuid)});
+    std::istringstream scenes(i.scenes);for(std::string l,u;scenes>>l>>u;)if(u.size()==32)files.push_back({l,uuidOf(u.c_str())});
     return files;
 }
 std::string unknownWhy(Kind k){

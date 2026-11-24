@@ -156,7 +156,7 @@ void checks(){
     CHECK(parse("humanloaded run","run")->verb==Verb::Loaded);CHECK(parse("humanunload soldier run","run")->kind==Kind::Soldier);
     for(auto t:{"humanload higgs","humanload quad run","humanload higgs pool 0 run","humanload higgs pool 65 run","humanload higgs levels/a run","humanload higgs Levels/A 0102030405060708090a0b0c0d0e0f10 run",
                 "humanload higgs levels/a 00000000000000000000000000000000 run","humanload higgs noslash 0102030405060708090a0b0c0d0e0f10 run","humanscene run","humanscene 0x0 run","humanloaded higgs soldier run","humanunload 1 run",
-                "humanload higgs a/1 0102030405060708090a0b0c0d0e0f10 a/2 0102030405060708090a0b0c0d0e0f10 a/3 0102030405060708090a0b0c0d0e0f10 a/4 0102030405060708090a0b0c0d0e0f10 a/5 0102030405060708090a0b0c0d0e0f10 run"})
+                "humanload higgs a/1 0102030405060708090a0b0c0d0e0f10 a/2 0102030405060708090a0b0c0d0e0f10 a/3 0102030405060708090a0b0c0d0e0f10 a/4 0102030405060708090a0b0c0d0e0f10 a/5 0102030405060708090a0b0c0d0e0f10 a/6 0102030405060708090a0b0c0d0e0f10 a/7 0102030405060708090a0b0c0d0e0f10 run"})
         CHECK(!parse(t,"run"));
     // No file given: the kind's known files (the live read), each asked for its own Location.
     for(Kind k:{Kind::Higgs,Kind::Soldier,Kind::Cliff}){Fake f(k);auto s=f.sampler();CHECK(!knownFiles(k).empty());
@@ -262,7 +262,10 @@ void checks(){
      f.put<uint64_t>(LOCT,B+JunkVt);f.put<int32_t>(COLL+al::CollectionCount,6);f.put<uint64_t>(OA+40,SC);f.kind=Kind::LauncherB;auto s=f.sampler();
      CHECK(load(s,Kind::LauncherB,0,f.files(),f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;}));f.arrive();
      CHECK(f.poll()==Progress::Refused&&f.said("objects file: \"levels/worlds/test/human_weapons\" 77")&&f.said("1 scene(s) among the files' objects"));}
-    CHECK(kindNamed("plane")==Kind::Plane&&std::string(name(Kind::Plane))=="tank"&&kindNamed("launcher_vn")==Kind::LauncherVN&&knownFiles(Kind::PlaneWW2).size()==1);
+    CHECK(kindNamed("plane")==Kind::Plane&&std::string(name(Kind::Plane))=="tank"&&kindNamed("launcher_vn")==Kind::LauncherVN&&knownFiles(Kind::LauncherWW2).size()==1);
+    // Scenes' objects files (live sc1) come after the area file: their locator templates are what the kind places.
+    CHECK(knownFiles(Kind::LauncherB).size()==3&&knownFiles(Kind::LauncherB)[1].location.find("scn_00320_launcher_acting_00_objects")!=std::string::npos&&knownFiles(Kind::LauncherB)[1].uuid[0]==0xfa);
+    CHECK(knownFiles(Kind::TankWW2).size()==2&&knownFiles(Kind::TankWW2)[1].uuid[0]==0x6f&&knownFiles(Kind::PlaneVN).size()==3&&knownFiles(Kind::PlaneWW1).size()==4&&knownFiles(Kind::GunVN).size()==1);
     // Two launcher units in the file (live sk6): each kind takes its own by UUID; without one the choice is refused.
     for(Kind k:{Kind::Launcher,Kind::LauncherB}){Fake f(Kind::Launcher);f.object(R2,0x3f10000,0x16);f.put<uint64_t>(R2+sp::BodyStream,BH);f.put<uint32_t>(R2+ResourcePool,2);
      const Uuid a{{0x16,0x51,0x00,0xa4,0xdc,0x53,0x46,0x90,0xb0,0x49,0xdb,0x8d,0xb8,0x60,0x7e,0xd4}},b{{0x85,0xea,0xe7,0xa1,0x2f,0xf0,0x47,0x5e,0xa5,0xc7,0xbb,0x98,0x70,0x79,0x01,0x77}};
