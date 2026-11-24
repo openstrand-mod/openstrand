@@ -113,6 +113,8 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
   - [Assisting the BT struggle](#assisting-the-bt-struggle)
   - [Porter invulnerability for the lab (godmode)](#porter-invulnerability-for-the-lab-godmode)
   - [Unit census](#unit-census)
+
+  - [Human bosses streamed by Location (humanload)](#human-bosses-streamed-by-location-humanload)
 - Orders, saves, story and weather
   - [Orders: the mission system](#orders-the-mission-system)
   - [Save sections: the game's own serialization over a memory buffer](#save-sections-the-games-own-serialization-over-a-memory-buffer)
@@ -12019,3 +12021,82 @@ territory: its entry's Location and UUID.
 something (the census prints only the base fields for them); whether a unit resource is ever listed by a collection
 that is not its own file (the census reports the first one found); how long one pass over the streaming map takes on
 the game thread in a full open world (the live run should note the time between the command and the summary line).
+
+## Human bosses streamed by Location (humanload)
+
+Engineering reference for `mod/humanload.h`: Higgs and Cliff's WW1 soldiers made where the player is, without a boss
+replay, the way [Arena scenes](#arena-scenes-the-scene-tree-and-loading-one-where-the-player-is) streams the titan's and
+the whale's arena file. **In development, 2026-11-24.** Static (build 13300582) and fake memory only; nothing here has
+run in a game. The files that hold each unit are **not known yet**: they need one live read per replay (below).
+
+### What is established, and from where
+
+| Fact | Evidence |
+|---|---|
+| A collection streamed by a reference of the mod's own (Location, ObjectUUID, `vt[+0x10]`, `vt[+0x38]` level 8) loads in the open world and gives back cleanly | Live (titan arena file, area 200, 2026-11-24; [Read live](#read-live-2026-11-24-arenascene)) |
+| Such a collection is not handed to the loaded-objects dispatcher: nothing lists its units or registers its weapons; the mod does (`0x22facd0` on a collection holding the unit resource, `0x29281f0` on one holding the parameters) | Binary: the dispatcher is reached from a scene's activation (`0x241a040` -> `0x1ddab10`) and from `0x366b38b`; a bare reference's load stores the object only (`0x1de5740`). Live for the titan: the mod had to list the territory |
+| The objects a streamed file references are loaded with it | Live for the titan: the territory template named its unit resource, whose body data then streamed |
+| The soldiers' battle unit resource is an original file object, not a scene's copy: its UUID `2cacc355-87dc-4fc8-...` is version 4 | Live UUID (2026-11-24, `warriorkeep` in replay 36); a scene's copy gets a version-3 UUID (`0x1919d60`, [Arena scenes](#arena-scenes-the-scene-tree-and-loading-one-where-the-player-is)) |
+| Higgs's stamina for a new actor: `P = *(image+0x7bf29b8)`, `Q = *(P+0xe0)` or `P+0xe8` when null (`0x2b7e290`), the float `*(*(Q+0x28)+4*0x6a)` (`0x2b7e470` with `edx 0x6a`), truncated (`vcvttss2si`, `0x2fc28b5`) | Binary: his initializer computes it so on the path of a locator without a config (`0x2fc289c..0x2fc28b9`); the null-locator path `higgsat` uses skips it (`0x2fc2662` jumps to `0x2fc28bf`). The mod reads it, never calls the getters; the three sites are pinned |
+
+Inferred, for the live read: the Higgs unit resource and the soldiers' resource come with a file of their replay's area
+(mission 20615's, mission 25320's) that a scene of the replay lists or references; the weapon parameters `0x3c`, `0x4e`
+and `0x40` with a file of the same replay (the replay's table had 89-90 weapon parameters, the world's 69).
+
+### Several Higgs at once (binary)
+
+- The shared initial phase byte `image+0x7bff310` has one writer, the script export `0x2ff1620`, and one reader, the actor
+  update `0x2ff0010`, which reads it only when that actor's own phase byte `+0x154` is 3 (`0x2ff0016..0x2ff0033`).
+  `higgsat` writes `+0x154` (0 or 1) per actor, so the byte is never read for its actors.
+- The pending phase `+0x188` is per actor; the game-state byte `*(image+0x7bf6e88)+8` bit 6 only gates when it applies
+  (`0x2ff0075..0x2ff009c`); `higgsat` sets `+0x188` to 3 (none pending).
+- The unit's insertion (`0x2dcff20`) takes the first pool actor whose live byte is 0; ids are `(20 << 13) | (first + slot)`,
+  so a pool of N gives N distinct Higgs. The pool is `R+0x20` (MaxInstanceCount), read once when the unit is made.
+- So the limit is the pool, not a shared phase. **Not established:** other shared state of a Higgs fight (AI sequence
+  occupancy `HiggsSequenceOccupied0`, camera, music, the story-boss reader, which assumes one) and whether his unit
+  sizes body slots from `R+0x24` as the catcher unit does (the mod raises it with the pool as a precaution).
+
+`higgsat` now makes one Higgs per free pool actor (`HiggsState::owned` is a list) and `higgsrelease` releases every one
+it made, each verified. `warriorat` takes 1..64 soldiers per line and owns at most 64 (`MaxWarriors`); the unit's
+capacity (free pool actors, `ReinforceMaxCount` less those made) still decides each request.
+
+### The commands (`puppet.cargo`; the API in `humanload.h` has no lab gate)
+
+| Command | Does | Refuses |
+|---|---|---|
+| `humanscene higgs\|soldier\|0xADDR` | Read only. For each object a keep would hold (unit resource, config, unit config, low-LOD data, body data, entity resource, the locators and configs of the actors, the weapon parameters of the unit's ids and their entity resources) or the one given: class, reflected type, UUID, references; every loaded streaming entry whose object it is or whose collection lists it (and one nested collection down), with Location and UUID; every registered scene whose instance (`+0x80`) or non-streaming (`+0x140`) collection lists it, with the scene's objects reference and the file holding the Scene object; for the unit resource and the weapon parameters that nothing lists, up to 8 objects of the loaded collections that hold a pointer to them in their first 0x100 bytes, with their holders. Ends with `humanload candidate LOCATION UUID` lines | Not on the game thread |
+| `humanload higgs\|soldier [pool N] [LOCATION UUID32]...` | 1..4 files (or the built-in list, empty until the live read) linked and requested by references of the mod's own, each read back (entry, UUID, manager) and all undone when one is wrong | A load or Game Over; a load outstanding; an owned actor or a replay keep of the kind; a unit of the kind loaded already; the streaming prologues differ; no file known |
+| `humanloaded [higgs\|soldier]` | Waits until every file has its object. Then: the kind's unit resource among the files' objects and the objects they reference (exactly one; for soldiers MuleType 4, the known UUID when several), Higgs's config (the one a `DSHiggsGameActorLocator` names at `+0xb0`, else the only one); each weapon and projectile parameter the table lacks and the files hold, registered with `0x29281f0` only when complete (magazines, projectiles, attacks, parts), read back; with pool N: `R+0x20`, `R+0x24` and a soldier's `R+0x78` written when lower and read back; the unit made with `0x22facd0` and checked. Complete when the body data is loaded; the mod then hands the objects to `higgsat` / `warriorat` as a streamed keep (no reference held) | A world change, a changed manager or entry, zero or several resources, a pool value that does not read back (written back), no unit after the listing (weapons unregistered, pool written back) |
+| `humanunload [higgs\|soldier]` | The unit taken away (`0x22fb000`, verified), the parameters registered here unregistered (`0x292b820`, verified), the pool values written back where they still read the mod's, each request released (level 0) and unlinked | An owned actor, any live actor of the unit. After a world change the old unit is not touched and nothing is written unless the entries still name the files |
+
+`higgsrestore`, `higgsdrop`, `warriorrestore` and `warriordrop` refuse a streamed keep. A world change (another actor
+manager) forgets the streamed keep at once; `humanunload` then gives the requests back. Game-free coverage:
+`make -C mod humanload-test` (16 mutants) and the multi-Higgs and streamed cases in `higgs-test`.
+
+### The live read to run (read only)
+
+1. Inside replay 34 (Higgs, mission 20615), controllable, before any keep: `humanscene higgs`.
+2. Inside replay 36 (Cliff WW1, mission 25320), controllable: `humanscene soldier`.
+
+Keep the whole output. The lines that decide: `HUMANSCENE ...: humanload candidate LOCATION UUID` (the files), the
+holders of `Higgs unit resource` / `MuleType 4 unit resource` (directly listed, or `objects referencing ...` with the
+referrer's file), of the weapon parameters `0x3c`, `0x4e`, `0x40`, and the `body data stream (R+0x38)` Location.
+
+### The live probe after that (settled open world, a plain world save)
+
+`humanload higgs LOCATION UUID ...` (the candidates that hold the resource and the weapons), `humanloaded` until
+`loaded:` and `handed to higgsat`; `higgsat X Y Z 0` on open ground near the porter; `higgskept`, `bossstate` or
+`humaninv` until the body is realized; watch 45 s (alive, no fault); `higgsrelease`; `humanunload higgs`. The same
+for soldiers: `humanload soldier pool 8 ...`, `humanloaded`, `warriorat 4 X Y Z`, `warriorbody` after 3 s, 45 s,
+`warriorrelease`, `humanunload soldier`. Two Higgs: `humanload higgs pool 2 ...` and `higgsat` twice.
+
+### Crash risks
+
+- A file of another area may bring objects that expect their area or their scene (no parent node, a graph program).
+- The unit resource and the weapon parameters are used as file objects, never copied: if the replay's scene changed
+  them when it instantiated them, the template differs from what the replay used (the soldier's resource is an
+  original, so for it this is not expected).
+- A weapon parameter registered from the file stays registered while the file is loaded; `humanunload` must run
+  before anything else unloads it (a save load: the parameters may then be left in the table when the system is the
+  same object and the entries are gone; `humanunload` reports it).
+- Several Higgs: shared AI or sequence state not read (above).
