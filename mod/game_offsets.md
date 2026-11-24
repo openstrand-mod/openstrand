@@ -12224,6 +12224,18 @@ WW1). `tank_ww2`: `scn_00500_tank_setting_objects` holds no airplane locator; th
 when no locator of the class is found `humanloaded` logs each scene file's objects by class, the read that names the
 class the WW2 tank uses.
 
+Live (nk2): `launcher_b`, `plane_ww2`, `plane_vn`, `launcher_vn` made two each and released them (pool 128 kept).
+`tank_ww2`: `scn_00500_tank_setting_objects` holds 10 `EntityPlaceHolder` (`0x3d05990`) and 6 `CollisionTrigger`
+(`0x3bd7510`), the tank wall scene one `EntityPlaceHolder`: no locator. `gun_ww2` / `gun_vn`: no fixed gun unit in either
+area file (the census of replays 37 and 38 names only the open world's Demens and rubber guns).
+
+The mod: an airplane-class kind logs each locator's entity (`+0xb0`) with the Location of the loaded file holding it;
+`KindInfo::entity` keeps only locators whose entity's file names it. `tank_ww2` now takes the fighter setting's locators
+with entity `tank` (the WW1 tank's is `pe_ww1_tank`), plus the tank setting scene; when none names one, it is refused and
+every object of the scene files is logged with its class and the files of the objects it references (what the
+placeholders place). `gun_vn` streams Vietnam's north, south, east, west and zone 2 gun scenes and, with no gun unit,
+logs their objects the same way; `gun_ww2` (no gun scene in WW2's list) is refused by the registry.
+
 ### Two shell launcher units in the WW1 area file (live sk6, 2026-11-24)
 
 `humanloaded launcher` found two shell launcher unit resources in the WW1 area file: `165100a4…` (the unit the replay's
