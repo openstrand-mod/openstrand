@@ -12262,6 +12262,18 @@ takes it by UUID. No WW2 scene is named for launchers; the set bullets and kill 
 (refused with their objects listed when they hold none). `humanscene launcher` inside replay 293, while shells fall,
 names the live launchers' locators, their ShellResources and the files holding them.
 
+Live (rd1, rd2): `launcher_ww2` made two and released them (with `ee4d2c83…`). In replay 290 the deep read found Higgs's
+`0x3c` and `0x4e` as objects 15 and 10 of a collection three levels down in `levels/worlds/_l600_beach01/leveldata/area`
+`62cebd30…` (the beach level's area file); `0x4e`'s entity resource `c2ea527a…` was held by no file named. In replay 293
+the battle's twelve live launchers use `85eae7a1…`, their locators (class `0x4c728b0`) templates of the WW2 area file
+six nested collections down, their ShellResource `07de11f4…` (neither the mortar nor the gas shell of WW1).
+
+The mod: Higgs streams the beach area file beside his scene; his weapon parameters are then among the files' objects and
+registered as the soldiers' are (complete ones only; a stand-in only for an id still missing). The beach area file is a
+whole level's area file like WW1's: data in memory, nothing instantiated; its size was not read (`humanloaded` logs the
+object count). `KindInfo::resource` may name several UUIDs, the first the files hold taken: `launcher_ww2` prefers
+`85eae7a1…`, then `ee4d2c83…`, and streams only the area file (its own locator templates).
+
 ### Two shell launcher units in the WW1 area file (live sk6, 2026-11-24)
 
 `humanloaded launcher` found two shell launcher unit resources in the WW1 area file: `165100a4…` (the unit the replay's

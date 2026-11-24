@@ -152,7 +152,11 @@ const std::vector<KindInfo>& kinds(){
     static const char* census="live census 2026-11-24 (every loaded streaming entry and its units): the area file and the units it holds, by body Location";
     static const std::vector<KindInfo> table{
         {Kind::Higgs,Family::Higgs,"higgs","ds/mission/main_sub_mission/mission_scenes/mission_scenes_00615/scenes/scn_00615_script","a0e854bc282142e8836735c4bd5a0d86",
-            "34 (packed 290, mission 20615)","","live read 2026-11-24 (humanscene, replay 34): his unit resource is the mission scene's copy of this file's template"},
+            "34 (packed 290, mission 20615)","","live read 2026-11-24 (humanscene, replay 34): his unit resource is the mission scene's copy of this file's template",
+            // Live rd2 (humanscene higgs weapons, replay 290): his weapon parameters 0x3c and 0x4e are objects 15 and 10 of a
+            // collection three levels down in the beach level's area file; streamed beside the scene, they are registered as
+            // the soldiers' are (the stand-ins only for an id the files lack).
+            "",false,"levels/worlds/_l600_beach01/leveldata/area","62cebd30d83743c8aab498ea8547e0af"},
         {Kind::Soldier,Family::Soldier,"soldier",ww1,ww1id,"36 (packed 292, mission 25320)","2cacc35587dc4fc88cf4ea74912a639d",ww1src},
         // Live cl1 (2026-11-24, humanscene cliff in replay 36): his locator 6b166284… is object 6 of a collection five
         // levels down in the WW1 area file, his weapon parameters 0x4c and 0x5b four levels down; 0x4c's entity
@@ -179,12 +183,10 @@ const std::vector<KindInfo>& kinds(){
             "levels/worlds/_l510_warrior02/leveldata/gl_ld/gl_ld_mission/00500/generic/scenes/scn_00500_fighter_setting_objects 4c980aa2ad314944b3491db7b36297a5"},
         {Kind::PlaneVN,Family::Plane,"plane_vn",vn,vnid,"38 (packed 294)","",census,"",false,"","","",
             "levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scenes/scn_00630_helicoptereffect01_objects 5875ccef542a44e1b67db28b19b45a76 levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scn_00630_napalm_bomb/scn_00630_napalm_bomb_02_objects 32a9645e1df34c33ac9151f76fa8a371"},
-        // Three launcher units in the WW2 area file: 85eae7a1 is WW1's second (it comes along in Vietnam too), a8a11907 had
-        // no live actor in replay 293's census, ee4d2c83 twelve: the battle's. No scene is named for launchers; the
-        // bullet scenes (set bullets, kill zone) are taken for their templates, and humanloaded lists them if they hold none.
-        {Kind::LauncherWW2,Family::Launcher,"launcher_ww2",ww2,ww2id,"37 (packed 293)","ee4d2c835455407289f0c3fbf26276c9",census,"",false,"","","",
-            "levels/worlds/_l510_warrior02/leveldata/gl_ld/gl_ld_mission/gimmick/acting_bullets/scn_00500_set_bullets/scn_00500_set_bullets_objects fe5f54f6eb5b4f24b85abaf7c210d414 "
-            "levels/worlds/_l510_warrior02/leveldata/gl_ld/gl_ld_mission/gimmick/playerkill_bullets/scn_00500_killzone/scn_00500_killzone_objects 6dbbb673f8aa4d1195527ff3de7be735"},
+        // Three launcher units in the WW2 area file (85eae7a1, ee4d2c83, a8a11907): the battle's live launchers use 85eae7a1
+        // (live rd2, twelve live; the census of replay 293 had ee4d2c83 live, taken when 85eae7a1 is not in the files). Their
+        // locators are templates of the area file itself, six nested collections down (rd2); no scene is streamed.
+        {Kind::LauncherWW2,Family::Launcher,"launcher_ww2",ww2,ww2id,"37 (packed 293)","85eae7a12ff0475ea5c7bb9870790177 ee4d2c835455407289f0c3fbf26276c9",census},
         // Live nk1: the Vietnam files hold two launcher units, WW1's second (85eae7a1, it comes along) and 5e8601a8.
         {Kind::LauncherVN,Family::Launcher,"launcher_vn",vn,vnid,"38 (packed 294)","5e8601a8aae84ea38e28c5220e979521",census,"",false,"","","",
             "levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scn_00630_zone01_mortar_resource/scn_00630_zone01_mortar_resource_objects b7da8b8c5d3b4d31a55e573173a23096 levels/worlds/_l520_warrior03/leveldata/gl_ld_mission/00630/gimmick/scenes/scn_00630_zone01_objects 907d4167a94f4b1ea4389d823f19e510"},
@@ -369,10 +371,17 @@ Found search(const discovery::Sampler& s,Kind kind,const State& state){
     const auto deeper=referenced(s,f.objects);f.objects.insert(f.objects.end(),deeper.begin(),deeper.end());
     std::vector<uint64_t> resources;
     for(uint64_t o:f.objects)if(isResourceOf(kind,s,o)&&std::find(resources.begin(),resources.end(),o)==resources.end())resources.push_back(o);
-    if(resources.size()>1&&std::strlen(info(kind).resource)==32){
-        const Uuid want=uuidOf(info(kind).resource);
-        std::vector<uint64_t> known;for(uint64_t r:resources){Uuid u{};if(rd(s,r+sp::ResourceUuid,u)&&u==want)known.push_back(r);}
-        if(known.size()==1)resources=known;}
+    // KindInfo::resource: one or more UUIDs separated by spaces, the first the files hold taken (launcher_ww2: the unit the
+    // WW2 battle's live launchers use, then the one the census saw live).
+    if(resources.size()>1&&*info(kind).resource){
+        std::istringstream wants(info(kind).resource);const auto all=resources;
+        for(std::string w;wants>>w;)if(w.size()==32){const Uuid want=uuidOf(w.c_str());
+            std::vector<uint64_t> known;for(uint64_t r:all){Uuid u{};if(rd(s,r+sp::ResourceUuid,u)&&u==want)known.push_back(r);}
+#ifndef MUTANT_HUMANLOAD_RESOURCE_ORDER
+            if(known.size()==1){resources=known;break;}}}
+#else
+            if(known.size()==1)resources=known;}}
+#endif
     // Several MULE units with the kind's body (the WW2 and Vietnam files hold warriors_ww2 / warriors_vw with pools 8 and
     // 128): MuleType 4 (the battle soldiers', as WW1's) first, then the smallest pool (WW1's battle unit has 8); every
     // candidate is logged with its MuleType and pool, so a live run shows the choice.
