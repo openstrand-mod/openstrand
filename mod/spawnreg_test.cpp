@@ -135,6 +135,7 @@ void lines(){
     {auto c=parse("spawn soldier 4 -5.5 6 7 yaw 90 tag 12 run","run");CHECK(c&&c->placement.yaw==90&&c->tag==12u&&c->placement.owner=="tag:12");}
     {auto c=parse("spawn ghost 1 0 0 0 run","run");CHECK(c&&c->placement.kind=="ghost"&&!c->placement.force);}   // a refused kind parses: place() says why
     {auto c=parse("spawn hands 1 0 0 0 force run","run");CHECK(c&&c->placement.force);}
+    CHECK(parseHuntNear("huntnear run","run")&&!parseHuntNear("huntnear 1 run","run")&&!parseHuntNear("huntnear","run"));
     CHECK(parseHandsWatch("handswatch on run","run")==true&&parseHandsWatch("handswatch off run","run")==false&&!parseHandsWatch("handswatch maybe run","run")&&!parseHandsWatch("handswatch on","run"));
     // force: the lab's own placement of a refused kind (for probes); never a job trap's, never without it.
     {Run t;Placement p;p.kind="hands";p.at={1,2,3};std::string why;CHECK(!t.r.place(p,why));p.force=true;CHECK(t.r.place(p,why));

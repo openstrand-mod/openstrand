@@ -292,4 +292,15 @@ bool handsAt(const discovery::Sampler&,const Vec3&,const Gate&,const HandsApi&,c
 bool handsRelease(const discovery::Sampler&,const Gate&,const HandsApi&,const Log&);
 HandsApi nativeHands(const discovery::Sampler&);   // throws when a pin differs (Windows)
 
+// ---- A hunting gazer brought to the porter (lab; game_offsets.md "hw3's gazer lines") ----
+// Live hw3/hw4: the gazer that finds the porter is one of a registered BT area's own in its hunting state (+0x24 2, its
+// references +0x68/+0x70/+0x78 set by the area), coming to him; at about 2 m the game's chain runs (the crowd attached
+// at H+0x140, the porter caught). What puts a gazer in that state is not read, so huntNear takes the nearest live gazer
+// already hunting (within HuntReach on the ground) and puts its place (+0x28, kept also at +0xe8 and +0x168) HuntGap
+// metres from the porter, at his height, through `poke`; the rest is the game's. Refused when none hunts.
+constexpr uint64_t GazerState=0x24,GazerPlaceCopy=0xe8,GazerPlaceCopy2=0x168;constexpr uint32_t GazerHunting=2;
+constexpr double HuntReach=300,HuntGap=2;
+struct Hunter {uint64_t actor=0;double distance=0;Vec3 at{};};
+std::optional<Hunter> nearestHunter(const discovery::Sampler&,const Vec3& porter);
+bool huntNear(const discovery::Sampler&,const Vec3& porter,const Gate&,const std::function<void(uint64_t at,const void*,size_t)>& poke,const Log&);
 }

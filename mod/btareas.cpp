@@ -864,4 +864,31 @@ HandsApi nativeHands(const discovery::Sampler& s){
     (void)s;throw std::runtime_error("the hands need the game (Windows)");
 #endif
 }
+std::optional<Hunter> nearestHunter(const discovery::Sampler& s,const Vec3& porter){
+    uint64_t M=0;int32_t n=0;uint64_t array=0;
+    if(!rd(s,s.base+ActorManagerSlot,M)||!M||!rd(s,M+0x440,n)||n<=0||n>512||!rd(s,M+0x448,array)||!array)return std::nullopt;
+    std::optional<Hunter> best;
+    for(int32_t i=0;i<n;++i){uint64_t u=0,vt=0,actors=0;uint32_t pool=0;
+        if(!rd(s,array+8*uint64_t(i),u)||!u||!rd(s,u,vt)||vt!=s.base+GazerUnitVtable||!rd(s,u+UnitPool,pool)||!rd(s,u+UnitActors,actors)||!actors)continue;
+        for(uint32_t j=0;j<pool&&j<1024;++j){uint64_t a=0;uint8_t live=0;uint32_t state=0;Vec3 at{};
+            if(!rd(s,actors+8*uint64_t(j),a)||!a||!rd(s,a+ActorLive,live)||!live||!rd(s,a+GazerState,state)||!rd(s,a+ActorPos,at))continue;
+#ifndef MUTANT_BTAREA_HUNT_ANY
+            if(state!=GazerHunting)continue;
+#endif
+            const double d=std::hypot(at[0]-porter[0],at[1]-porter[1]);
+            if(d<=HuntReach&&(!best||d<best->distance))best=Hunter{a,d,at};}}
+    return best;
+}
+bool huntNear(const discovery::Sampler& s,const Vec3& porter,const Gate& g,const std::function<void(uint64_t,const void*,size_t)>& poke,const Log& log){
+    auto refuse=[&](const std::string& why){if(log)log("HUNTNEAR refused: "+why+"; nothing written\n");return false;};
+    if(auto no=refusal(g,Verb::At);!no.empty())return refuse(no);
+    for(double v:porter)if(!std::isfinite(v))return refuse("the porter's place is not finite");
+    const auto h=nearestHunter(s,porter);
+    if(!h)return refuse("no live gazer in its hunting state (+0x24 2) within 300 m: a registered BT area's own gazers hunt in its rain");
+    if(!poke)return refuse("no adapter");
+    const Vec3 to{porter[0]+HuntGap,porter[1],porter[2]};
+    for(uint64_t off:{ActorPos,GazerPlaceCopy,GazerPlaceCopy2})poke(h->actor+off,to.data(),24);
+    if(log)log("HUNTNEAR hunting gazer "+hex(h->actor)+" moved from "+std::to_string(int(h->distance))+" m to 2 m from the porter\n");
+    return true;
+}
 }

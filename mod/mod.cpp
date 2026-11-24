@@ -9171,6 +9171,12 @@ struct Runtime final:ds::Transport {
                 if(auto c=mod::humanload::parse(text,mod::runStamp()))runHumanLoad(*c,gameContext);
                 if(auto c=mod::bossapi::parse(text,mod::runStamp()))runBossLine(*c);
                 if(auto c=mod::spawnreg::parse(text,mod::runStamp()))runSpawnLine(*c);
+                if(mod::spawnreg::parseHuntNear(text,mod::runStamp())){
+                    if(!(config.puppetProbe&&!cargoCommand.empty()))note("HUNTNEAR refused: needs puppet_probe (the lab's command files)\n");
+                    else if(sampler&&cache.available){auto g=btAreasGate(gameContext);
+                        const mod::btareas::Vec3 porter{cache.local.position[0],cache.local.position[2],cache.local.position[1]};   // presence axes to the game's
+                        mod::btareas::huntNear(*sampler,porter,g,[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);},
+                            [this](const std::string& row){note(row.c_str());});}}
                 if(auto v=mod::spawnreg::parseHandsWatch(text,mod::runStamp())){
                     if(!(config.puppetProbe&&!cargoCommand.empty()))note("HANDSWATCH refused: needs puppet_probe (the lab's command files)\n");
                     else{handsWatchOn=*v;handsWatchLog=0;handsWatchState.clear();handsWatchH.reset();handsWatchCrowd.reset();handsWatchGazer=0;handsWatchGazerBytes.reset();
