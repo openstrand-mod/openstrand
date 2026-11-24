@@ -12450,10 +12450,33 @@ The dump holds no heap, so the empty curve's owner is not known: ghost data that
 would fill (`DSCatcherGhostMapResource`?) or a container the copy shares with its source. The spawn registry refuses the
 ghost; `ghostkeep` and `bossplace ghost` stay for lab probes.
 
+**The empty curve's owner (read in ds.exe, 2026-11-25).** The sampler object (vtable `0x3eac728`, 0x20 bytes: `+0x10`
+its owner, `+0x18` seed, `+0x1c` on) is made by `0x32d68c0` (`0x32d6998`), the `MsgEntityInit` handler (message type
+`0x4b03420`, through `0x32e41f0`) of `DSFreeEmitableParticleComponent` (its message table at `0x4db2190`). `+0x10` is
+that component itself: the curve read at `0x32d5440` is the component's own key array (`+0x90` count, `+0x98` keys) and
+its range `+0xf4` / `+0xf8`. So the crash is an entity's free-emitable particle component (an effect of the fight or
+the body) whose emission curve had no keys when the effect sampled it. Which entity's is not in the dump (no heap). The
+renderer's frames above it (`0x1bb7971`: a light or effect object's sampler at `+0x378`, `vt[+0x10]`) run on job
+threads.
+
+**Does the game make a ghost by itself?** The fight request `0x29fafb0` is called with type 8 (any) by the gazer's catch
+(`0x29b1d0d`) and the catcher command (`0x2a92b80`), with the running catcher's own resource type by a fight's
+reinforcement handler (`0x2a29a42`, the quads' extra catchers), and by the command at `0x2a92a05`; no caller passes 4.
+The pick (`0x2a0b790`) takes only listed territories whose resource is of the asked type (8: any), so a catch in the BT
+area by 668,252 brings the quad of the territory listed there, never the ghost: no listed territory names the ghost's
+resource (census). The ghost stays refused; `catcherat X Y Z 4` there should answer that no territory fits.
+
 **The hunter manager (read in ds.exe, 2026-11-24).** `*(image+0x7becbd0)` is torn down (`vt[0](1)`, slot nulled) at
 `0x2e0a3f1` in the same sequence as the gazer manager `*(image+0x7bebec0)`; about 60 code sites read the slot. Its
 `0x29b99c0` takes the lock `+0x128` and gives back a held reference `+0x158` with message `0x7b6ce2af`; `0x29b9ac0(H, x)`
-takes the same lock. No entry that makes a hunter crowd at a given point was found, so `hands` stays refused. The spawn registry ([spawn-registry.md](../docs/reference/features/spawn-registry.md)) is the front
+takes the same lock. No entry that makes a hunter crowd at a given point was found, so `hands` stays refused. Its
+`+0x140` is a weak reference (unlinked with `0x191c810` at `0x29b97c3`, cleared at teardown `0x2e0a43e`) to the
+crowd's entity; the gazer update (`0x2995894`) and another gazer path (`0x2a8e91` in `0x29a8e70`) read it while a fight
+is not running. `0x29b9ac0(H, entity)` is a removal notice, not a start: it is called from the `MsgPrepareForRemoval`
+handler of vehicle entities (`0x2f76180`, table `0x4ca5d90`) and from `0x2f9a5cc`. The writer of a live crowd into
+`+0x140` was not found (no store through the global; it comes in through `H` passed to a method). **Unknown:** whether
+an active BT area makes hands when the porter is detected. Live probe below; until it shows a crowd, `hands` stays
+refused. The spawn registry ([spawn-registry.md](../docs/reference/features/spawn-registry.md)) is the front
 door over this API and the other spawners.
 
 ### How many catcher bosses at once
@@ -12848,6 +12871,10 @@ There is no count limit beyond the unit pools (gazer 256, jellyfish 400 in the c
 
 ### Live probe sequence
 
+0. Hands (2026-11-25 question): at the BT area by 668,252 in dry weather, `btarea 668 252 175 180`; walk (or `puppet.ride
+   goto`) into the area's middle, crouch-free, and stay detected; every 5 s `btarea_state`: watch `hunterCrowd`
+   (`H+0x140`) leave 0, and `btinv` for the `H` line. Then `btarea_drop`. A non-zero crowd while the rain area is the
+   mod's means `btarea` is the route to hands.
 1. At the BT area by 668,252 (Episode 3 save, dry weather): `btinv`. Expect `vt[+0x28]=0x2dcff20` for both units,
    `freeSetup=0x2994b40` (gazer) and `0x29aad00` (jellyfish), the area at 668,252 with `sceneDerived` and a holder line.
 2. Same place: `btarea 668 252 175 180`, wait 10 s, `btarea_state`. Expect `G+0x238=1`, the area active, gazers realized.
