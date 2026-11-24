@@ -14,7 +14,7 @@ struct Fake {
     std::map<uint64_t,std::array<uint8_t,4096>> pages;
     State state;Gate g{true,true,true,true,0x1234,M};Request req{Kind::Mule,1,{10,20,30},0};std::string logged;
     uint64_t next=0x200000,vtNext=0x5000000,codeNext=0x3000000;std::vector<uint64_t> us;std::map<uint32_t,uint64_t> live;
-    unsigned opens=0,inserts=0,releases=0,destroys=0,unlists=0;bool throws=false,noRelease=false,badPointers=false;Kind opened=Kind::Mule;
+    unsigned opens=0,inserts=0,releases=0,destroys=0,unlists=0;bool throws=false,noRelease=false,badPointers=false,noOriginal=false;Kind opened=Kind::Mule;
     uint64_t alloc(size_t n=0x1000){auto p=next;next+=(n+4095)&~4095ull;for(size_t i=0;i<n;i+=4096)pages[(p+i)>>12]={};return p;}
     void write(uint64_t a,const void* p,size_t n){for(size_t i=0;i<n;++i)pages[(a+i)>>12][(a+i)&4095]=static_cast<const uint8_t*>(p)[i];}
     template<class T>void put(uint64_t a,T v){write(a,&v,sizeof v);}
@@ -51,7 +51,7 @@ struct Fake {
             for(uint32_t i=0;i<n;++i){auto actor=alloc(0x2000);object(actor,0x4c0d8f0,true);put(arr+8*i,actor);put(actor+8,(1u<<13)|(first+i));put(actor+sp::ActorUnit,u);}
             us.push_back(u);list();};
         a.unlist=[this](uint64_t r){++unlists;us.erase(std::remove_if(us.begin(),us.end(),[&](uint64_t u){return get<uint64_t>(u+sp::UnitResource)==r;}),us.end());list();};
-        a.locator=[this](const Vec3& at){auto p=alloc();object(p,0x4c0da70);Uuid id{{0x99,uint8_t(p>>12)}};put(p+8,id);put(p+0x20,at);return p;};
+        a.locator=[this](const Vec3& at){auto p=alloc();object(p,0x4c0da70);Uuid id{{0x99,uint8_t(p>>12)}};put(p+8,id);if(!noOriginal)put(p+0x88,id);put(p+0x20,at);return p;};
         a.insert=[this](uint64_t u,const Setup& setup){++inserts;const auto arr=get<uint64_t>(u+sp::UnitActors);const auto n=get<uint32_t>(u+sp::UnitPool);
             for(uint32_t i=0;i<n;++i){auto p=get<uint64_t>(arr+8*i);if(get<uint8_t>(p+sp::ActorLive))continue;auto r=get<uint64_t>(u+sp::UnitResource);
                 put(p+sp::ActorLive,uint8_t(1));put(p+0x18,setup.locator);put(p+sp::ActorConfig,badPointers?uint64_t(0):setup.config);put(p+sp::ActorUnitConfig,C);put(p+sp::ActorStream,r+0x38);put(p+sp::ActorPending,C);
@@ -92,5 +92,9 @@ int main(){try{
     {Fake f;CHECK(f.spawn());f.tick();f.put(Fake::D+8,Uuid{{1}});f.tick();CHECK(!f.inserts);}
     {Fake f;f.complete();auto o=f.state.batches[0].actors[0];f.put(o.actor+sp::ActorLive,uint8_t(0));f.live.clear();CHECK(f.release()&&!f.releases&&f.state.batches[0].actors.empty());}
     {Fake f;f.complete();f.g.loaded=false;f.tick();f.us.clear();f.list();f.live.clear();f.g.loaded=true;CHECK(f.drop()&&!f.releases&&f.state.retired.empty());}
+    // Live sk1 crash: a locator whose OriginalUUID (+0x88) is not its ObjectUUID is never used, and a release of an actor
+    // whose locator lost it is refused before the game's release.
+    {Fake f;f.noOriginal=true;f.complete();CHECK(!f.inserts&&f.state.failure.find("OriginalUUID")!=std::string::npos&&f.destroys==1);}
+    {Fake f;f.req.count=2;f.complete();auto o=f.state.batches[0].actors[1];f.put(o.locator+0x88,Uuid{});CHECK(!f.release()&&f.releases==0);}
     std::cout<<"muleat fake: passed (streaming, derived classes, 17 actors, ownership, world change, guards)\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}}

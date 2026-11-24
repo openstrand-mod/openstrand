@@ -12451,6 +12451,17 @@ can reclaim their held locators and private resources only after UUID/reference 
 no current unit has a live actor. If identity cannot be established, drop refuses and retains the receipt.
 Streaming storage itself has process lifetime; its engine requests are released by drop.
 
+### The locator's OriginalUUID and the release
+
+Live 2026-11-24 (sk1): one MULE and one Demens were made and lived; `muleat_release` then crashed the game in the
+MULE's deinit (`0x22fbd10` -> `0x22f8df0` -> MULE `vt[+0xd0]` -> `0x2b974d0` -> `0x2b972e0` -> `0x19f60a0`, a memmove
+past an array's end). `GameActorLocator` (reflection) has `OriginalUUID` at `+0x88`, zero after the constructor
+(`0x22fc6e0`). The registration `0x2b91040` puts the locator's ObjectUUID (`+0x8`) into a UUID set and, when `+0x88`
+differs, `+0x88` as well (`0x2b9132e..0x2b91347`); the removal `0x2b972e0` erases both without testing that they are
+there (`0x2b97443..0x2b97498`: a missing key gives the index `count`). The mod's two locators both had `+0x88` zero:
+one set entry for two actors, so the second removal erased at the end. muleat now writes the locator's own UUID to
+`+0x88` as well, refuses a locator whose `+0x88` differs from `+0x8`, and refuses a release whose locator lost it.
+
 ### Required live probe
 
 Use a settled open-world position with loaded ground, far from every camp. Record any loaded patrol paths with
@@ -12517,6 +12528,17 @@ Not established: whether a gazer without a locator moves, sees and catches like 
 null; the update was not read); how the gazer manager registers a new BT area (no handler known); what moving a
 registered area's `+0x20` / `+0x22c` does (it is a scene the scene manager also places); any hunter crowd spawn call;
 whether Odradek reads `G+0x238`, the active areas or the weather system.
+
+### Stray gazers (live 2026-11-24, sk1)
+
+A `btat gazer` on open ground lived (`R+0x24` 15 -> 16) and was gone from the native lookup 10 to 30 s later. The
+gazer resource's reflected members are `DefaultConfig` `+0x58`, `StrayConfig` `+0x60` and `DefaultActivationCondition`
+`+0x68`. With no config in the setup and no area, the setup takes `StrayConfig` and sets flag bit 20 (`0x2994de5`):
+a stray gazer. The gazer unit's update releases a live stray gazer with life while the byte `*(image+0x7bf6e88)+8`
+has bit 3 set (`0x29978b1..0x29978e2`), and any stray gazer that is dead and has no body (`0x29978f0..0x299790e`);
+that byte's meaning is **not established** (presumably the timefall state). `btat` now puts `DefaultConfig` in the
+setup's `+0x58`, so the gazer is not a stray one and neither path applies; whether nothing else removes it is checked
+live.
 
 ### Commands and API (`mod/btareas.*`)
 

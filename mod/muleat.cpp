@@ -154,8 +154,20 @@ void locatorActor(const discovery::Sampler& s,const Api& api,const Owned& o,bool
     api.poke(o.locator+0x7c,&id,4);api.poke(o.locator+0x78,&live,1);
     require(read<uint32_t>(s,o.locator+0x7c)==id&&read<uint8_t>(s,o.locator+0x78)==live,"locator actor bookkeeping did not read back");
 }
+// The locator's OriginalUUID (GameActorLocator +0x88, reflection) must equal its ObjectUUID (+0x8). The actor's
+// deinit (0x22f8df0 -> MULE vt[+0xd0] -> 0x2b974d0 -> 0x2b972e0) erases both UUIDs from a set without testing that
+// they are there (0x2b97443..0x2b97498); the registration (0x2b91040) inserts +0x88 only when it differs from +0x8.
+// Two mod locators that both kept the constructor's zero +0x88 share one set entry, so the second release erased at
+// the set's end: the crash of 2026-11-24 (live sk1, muleat_release, VCRUNTIME memmove under 0x19f60a0).
+void original(const discovery::Sampler& s,const Owned& o){
+#ifndef MUTANT_MULEAT_ORIGINAL
+    require(read<Uuid>(s,o.locator+0x88)==o.locatorKey,"locator OriginalUUID (+0x88) differs from its ObjectUUID: the game's release would erase a UUID it never registered");
+#else
+    (void)s;(void)o;
+#endif
+}
 void releaseActor(const discovery::Sampler& s,const Api& api,const Batch& b,const Owned& o){
-    identity(s,b.resource,Resource,b.uuid);require(unitOf(s,b.resource)==b.unit,"owned unit changed");
+    identity(s,b.resource,Resource,b.uuid);require(unitOf(s,b.resource)==b.unit,"owned unit changed");original(s,o);
     if(!api.find(o.id)&&is(s,o.actor,Actor)&&read<uint32_t>(s,o.actor+8)==o.id&&read<uint64_t>(s,o.actor+sp::ActorUnit)==b.unit
        &&read<uint8_t>(s,o.actor+sp::ActorLive)==0){locatorActor(s,api,o,false);api.destroy(o.locator);return;}
 #ifndef MUTANT_MULEAT_OWNED
@@ -210,6 +222,7 @@ void finish(const discovery::Sampler& s,const Gate& g,const Api& api,State& stat
         Vec3 at=made.request.at;if(count>1){const double angle=6.283185307179586*i/count;const double radius=2.5*std::sqrt(double(count));at[0]+=radius*std::cos(angle);at[1]+=radius*std::sin(angle);}
         const auto locator=api.locator(at);require(locator!=0,"locator allocation failed");
         Owned o;o.locator=locator;o.locatorKey=read<Uuid>(s,locator+8);
+        try{original(s,o);}catch(...){api.destroy(locator);throw;}
         Setup setup;setup.at=at;setup.locator=locator;setup.config=config;setup.variation=read<uint64_t>(s,clone+0x80);
         const auto expected=read<uint64_t>(s,actors+8*i);o.id=read<uint32_t>(s,expected+8);o.actor=expected;setup.name=sp::mapHash(o.id)^0x6d756c65u; // distinct AI name keys within every owned pool
 #ifndef MUTANT_MULEAT_LEDGER
@@ -353,7 +366,8 @@ Api native(discovery::Sampler& s){
             const auto flags=read<uint16_t>(s,source+0x88);wa.poke(r+0x88,&flags,2);const int32_t unlimited=-1;wa.poke(r+0x78,&unlimited,4);
             wa.poke(r+0x20,&count,4);wa.poke(r+0x24,&count,4);const uint8_t noDefault=0;wa.poke(r+0x30,&noDefault,1);wa.link(r+0x38,body);streamApi.request(r+0x38,8);return r;
         }catch(...){wa.release(r);throw;}};
-    a.locator=[wa,create,uuid](const Vec3& at){const auto p=create(Locator);if(!p)return uint64_t(0);const auto id=uuid();wa.poke(p+8,id.data(),16);wa.poke(p+0x20,at.data(),24);return p;};
+    // ObjectUUID +0x8 and OriginalUUID +0x88 both get the locator's own unique id (see original()).
+    a.locator=[wa,create,uuid](const Vec3& at){const auto p=create(Locator);if(!p)return uint64_t(0);const auto id=uuid();wa.poke(p+8,id.data(),16);wa.poke(p+0x88,id.data(),16);wa.poke(p+0x20,at.data(),24);return p;};
     a.insert=[B](uint64_t u,const Setup& setup){uint32_t id=sp::NoActor;const bool made=reinterpret_cast<bool(*)(uint64_t,const Setup*,uint32_t*)>(B+Insert)(u,&setup,&id);return made?id:sp::NoActor;};
     return a;
 #endif

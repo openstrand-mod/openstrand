@@ -28,7 +28,7 @@ struct World {
 
     std::map<uint64_t,uint8_t> mem;
     unsigned rainCalls=0;float lastRainLifetime=0.f;uint64_t lastOwner=0;Vec3 lastRainAt{};float lastRainRadius=0.f;
-    unsigned insertCalls=0,releaseCalls=0;
+    unsigned insertCalls=0,releaseCalls=0;uint64_t lastConfig=1;
     bool insertFails=false,lookupWrongPool=false,releaseFails=false,pokeFails=false;
     std::map<uint32_t,uint64_t> nativeLookup;
 
@@ -127,7 +127,7 @@ struct World {
         zero(GazerA0,0x200);put(GazerA0,B+GazerActorVt);put(GazerA0+ActorId,uint32_t((5u<<13)|0));put(GazerA0+ActorLive,uint8_t(1));put(GazerA0+ActorLod,uint32_t(2));
         zero(GazerA1,0x200);put(GazerA1,B+GazerActorVt);put(GazerA1+ActorId,uint32_t((5u<<13)|1));put(GazerA1+ActorLive,uint8_t(0));
         // Gazer unit resource with loaded body stream.
-        zero(GazerRes,0x100);put(GazerRes,B+0x3d99100);put(GazerRes+ResourcePool,uint32_t(2));put(GazerRes+ResourceEntities,uint32_t(2));
+        zero(GazerRes,0x100);put(GazerRes,B+0x3d99100);put(GazerRes+GazerDefaultConfig,uint64_t(0x3b9000));put(GazerRes+GazerStrayConfig,uint64_t(0x3b9800));put(GazerRes+ResourcePool,uint32_t(2));put(GazerRes+ResourceEntities,uint32_t(2));
         put(GazerRes+ResourceUuid,Uuid{0xaa,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15});
         put(GazerRes+ResourceBodyStream,BodyHandle);
         put(BodyHandle,BodyEntry);put(BodyHandle+8,(uint64_t(0xf9)<<52)|SM);
@@ -156,8 +156,8 @@ struct World {
             if(pokeFails)return true; // pretend write succeeded without changing memory -> readback mismatch!
             putBytes(at,from,n);return true;
         };
-        a.insert=[this](uint64_t unit,const Vec3& at,uint32_t& outId){
-            ++insertCalls;
+        a.insert=[this](uint64_t unit,const Vec3& at,uint64_t config,uint32_t& outId){
+            ++insertCalls;lastConfig=config;
             if(insertFails)return false;
             const uint32_t pool=get<uint32_t>(unit+UnitPool);
             const uint64_t arr=get<uint64_t>(unit+UnitActors);
@@ -288,6 +288,11 @@ void testSingleBtsAndWorldReset(){
      CHECK(!h.run(s,World::Porter1,1000,*parse("btat hands 10 20 30 force s","s"),openGate(),w.api(),[&](const std::string& r){logged+=r;}));
      CHECK(w.insertCalls==0&&logged.find("not verified")!=std::string::npos);}
 
+    // A gazer resource without a DefaultConfig is refused (the gazer would be a stray one, released at once).
+    {World w;w.put(World::GazerRes+GazerDefaultConfig,uint64_t(0));auto s=w.sampler();Holder h;
+     CHECK(!h.run(s,World::Porter1,1000,*parse("btat gazer 10 20 30 s","s"),openGate(),w.api(),{}));
+     CHECK(w.insertCalls==0);}
+
     // A free actor whose setup is not the one read in ds.exe is refused.
     {World w;w.put(World::B+World::GazerActorVt+ActorSetupSlot,World::B+0x2991234);auto s=w.sampler();Holder h;std::string logged;
      CHECK(!h.run(s,World::Porter1,1000,*parse("btat gazer 10 20 30 s","s"),openGate(),w.api(),[&](const std::string& r){logged+=r;}));
@@ -298,6 +303,7 @@ void testSingleBtsAndWorldReset(){
     {World w;auto s=w.sampler();Holder h;auto api=w.api();Gate g=openGate();g.lab=false;g.job=true;
      CHECK(w.get<uint32_t>(World::GazerRes+ResourceEntities)==2);
      CHECK(h.spawn(s,World::Porter1,1000,Kind::Gazer,Vec3{10,20,30},g,api,{}));
+     CHECK(w.lastConfig==0x3b9000);   // DefaultConfig, not a stray gazer
      CHECK(h.owned().size()==1&&w.get<uint32_t>(World::GazerRes+ResourceEntities)==3&&h.raise().written==3);
      CHECK(h.releaseAll(s,World::Porter1,1100,g,api,{}));
      CHECK(h.owned().empty()&&w.get<uint32_t>(World::GazerRes+ResourceEntities)==2&&!h.raise().resource);}
@@ -321,6 +327,7 @@ void testSingleBtsAndWorldReset(){
     {World w;auto s=w.sampler();Holder h;auto api=w.api();
      CHECK(h.run(s,World::Porter1,1000,*parse("btat gazer 10 20 30 force s","s"),openGate(),api,{}));
      CHECK(h.run(s,World::Porter1,1100,*parse("btat jellyfish 15 25 35 force s","s"),openGate(),api,{}));
+     CHECK(w.lastConfig==0);
      CHECK(h.owned().size()==2);
      w.releaseFails=true;
      CHECK(!h.run(s,World::Porter1,1200,*parse("btrelease s","s"),openGate(),api,{}));
