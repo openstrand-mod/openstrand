@@ -8,6 +8,7 @@ h = hashlib.sha256()
 names += ['roomexit.h', 'roomexit.cpp', 'arenaplan.h', 'arenaplan.cpp', 'arenaload.h', 'arenaload.cpp', 'bosstrap.h', 'bosstrap.cpp', 'multiboss.h', 'multiboss.cpp']
 names += ['gestures.h', 'gestures.cpp', 'fast_timers.h', 'reload.h']
 names += ['jobs.h', 'jobs.cpp', 'hostile.h', 'hostile.cpp', 'jobaction.h', 'jobaction.cpp', 'jobrunner.h', 'jobrunner.cpp', 'jobclient.h', 'jobclient.cpp', 'jobeditor.h', 'jobeditor.cpp']
+names += ['muleat.h', 'muleat.cpp']
 names += ['storyjobs.inc', 'jobboard.h', 'jobboard.cpp']
 for name in names:
     b = (root/name).read_bytes()
