@@ -9,6 +9,10 @@
 #include <stdexcept>
 #ifdef _WIN32
 #include "enemy_poses.h"
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
 #endif
 namespace mod::spawners {
 namespace {
@@ -34,7 +38,7 @@ std::optional<double> number(const std::string& w){
     try{size_t used=0;double v=std::stod(w,&used);if(used!=w.size()||!std::isfinite(v)||std::fabs(v)>MaxCoordinate)return std::nullopt;return v;}catch(...){return std::nullopt;}
 }
 }
-const char* pathName(PathMode m){return m==PathMode::Keep?"keep":m==PathMode::Toward?"toward":"move";}
+const char* pathName(PathMode m){return m==PathMode::Keep?"keep":m==PathMode::Toward?"toward":m==PathMode::Hold?"hold":"move";}
 const char* typeName(int type){
     switch(type){case 0:return "octopus";case 1:return "quad";case 2:return "whale";case 3:return "titan";case 4:return "ghost";case AnyType:return "any";default:return "unknown";}
 }
@@ -113,16 +117,16 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         return c;}
     if(verb==CatcherFar){
         c.verb=Verb::CatcherFar;
-        // path=keep|move|toward anywhere after the verb, once.
+        // path=keep|move|toward|hold anywhere after the verb, once.
         bool pathGiven=false;
         for(size_t i=0;i<w.size();){
             if(w[i].compare(0,5,"path=")){++i;continue;}
             const std::string m=w[i].substr(5);
 #ifndef MUTANT_SPAWNERS_PATH_WORD
             if(pathGiven)return std::nullopt;
-            if(m=="keep")c.path=PathMode::Keep;else if(m=="move")c.path=PathMode::Move;else if(m=="toward")c.path=PathMode::Toward;else return std::nullopt;
+            if(m=="keep")c.path=PathMode::Keep;else if(m=="move")c.path=PathMode::Move;else if(m=="toward")c.path=PathMode::Toward;else if(m=="hold")c.path=PathMode::Hold;else return std::nullopt;
 #else
-            c.path=m=="keep"?PathMode::Keep:m=="move"?PathMode::Move:PathMode::Toward;
+            c.path=m=="keep"?PathMode::Keep:m=="move"?PathMode::Move:m=="hold"?PathMode::Hold:PathMode::Toward;
 #endif
             pathGiven=true;w.erase(w.begin()+long(i));}
         if(w.size()<3||w.size()>6)return std::nullopt;
@@ -1088,6 +1092,9 @@ void movePath(const discovery::Sampler& s,uint64_t base,const Kept& k,const Vec3
 #ifndef MUTANT_SPAWNERS_PATH_KEEP
     if(mode==PathMode::Keep)return no("path=keep (it stays where the game has it)");
 #endif
+#ifndef MUTANT_SPAWNERS_HOLD_GLOBAL
+    if(mode==PathMode::Hold)return no("path=hold (it stays where the game has it; the titan gets its own path at its point)");
+#endif
     if(pathTaken(st))return no("another far fight moved it already");
     const auto p=titanPathNow(s,base);
     if(!p.path)return no(p.why);
@@ -1155,6 +1162,115 @@ void pathBack(const discovery::Sampler& s,uint64_t base,const PathMove& m,const 
     size_t back=0;for(size_t i=0;i<m.nodes.size();++i){Vec3 now{};if(s.read(m.nodes[i]+TitanNodePlace,now.data(),24)&&now==m.original[i])++back;}
     log("SPAWN catcherfar_drop: titan path "+hex(m.path)+" put back: "+std::to_string(back)+" of "+std::to_string(m.nodes.size())+" node(s) read back"+(back==m.nodes.size()?"":" (READ BACK DIFFERS)")+"\n");
 }
+// The active catcher fight record of that catcher actor: its entity (0 none yet) and type; false when none is active.
+bool fightOf(const discovery::Sampler& s,uint64_t base,uint32_t id,uint64_t& entity,uint8_t& type){
+    const uint64_t C=get<uint64_t>(s,base+CatcherManagerSlot);if(!C||(id&NoActor)==NoActor)return false;
+    const int32_t n=get<int32_t>(s,C+RecordCount,-1);const uint64_t records=get<uint64_t>(s,C+RecordArray);
+    if(n<0||n>int32_t(multiboss::MaxRecords)||(n&&!records))return false;
+    for(int32_t i=0;i<n;++i){const uint64_t at=records+RecordSize*uint64_t(i);
+        if(get<uint8_t>(s,at+RecordInactive,1)!=0||(get<uint32_t>(s,at+RecordCatcher,NoActor)&NoActor)!=(id&NoActor))continue;
+        const uint64_t weak=get<uint64_t>(s,at+multiboss::RecordEntity);entity=weak>=0x20?weak-0x20:0;type=get<uint8_t>(s,at+multiboss::RecordType,255);return true;}
+    return false;
+}
+std::vector<std::pair<std::string,Far*>> farFights(FarState& st){
+    std::vector<std::pair<std::string,Far*>> out;
+    if(st.borrowed.active)out.push_back({"unkeyed",&st.borrowed});
+    for(auto& [key,f]:st.keyed)out.push_back({"key "+std::to_string(key),&f});
+    return out;
+}
+uint64_t holdRoute(const HoldApi& api,int block){return api.blocks+HoldBlockSize*uint64_t(block);}
+}
+std::vector<Vec3> holdRing(const Vec3& at,double z){
+    std::vector<Vec3> ring;
+    for(uint32_t i=0;i<HoldRingNodes;++i){const double a=6.283185307179586*double(i%(HoldRingNodes-1))/double(HoldRingNodes-1);
+        ring.push_back({at[0]+HoldRing*std::cos(a),at[1]+HoldRing*std::sin(a),z});}
+    return ring;
+}
+bool holding(const FarState& st){
+    if(st.borrowed.active&&st.borrowed.hold.on&&!st.borrowed.hold.gone)return true;
+    for(auto& [key,f]:st.keyed)if(f.hold.on&&!f.hold.gone)return true;
+    return false;
+}
+void holdStep(const discovery::Sampler& s,uint64_t base,FarState& state,const HoldApi& api,bool loaded,uint64_t porter,uint64_t now,const Log& log){
+    const auto fights=farFights(state);
+    for(auto& [who,fp]:fights){
+        Far& f=*fp;Hold& h=f.hold;
+        if(!h.on||h.gone||now<h.next)continue;
+        h.next=now+HoldEveryMs;
+        const std::string head="SPAWN hold "+who+" (titan "+hex(f.id)+"): ";
+        auto wait=[&](const std::string& why){if(why!=h.waiting)log(head+why+"; waiting\n");h.waiting=why;};
+        auto over=[&](const std::string& why){h.gone=true;log(head+why+": the hold is over, nothing is written for it again (its route stays the mod's until no titan links it)\n");};
+        if(!loaded||!porter){wait("a load, a Game Over or no porter");continue;}
+        const uint64_t C=get<uint64_t>(s,base+CatcherManagerSlot);
+#ifndef MUTANT_SPAWNERS_HOLD_WORLD
+        if(state.between||state.worlds!=h.worlds||C!=h.manager||(h.porter&&porter!=h.porter)){over("another world (a load, a Game Over or another porter)");continue;}
+        if((f.id&NoActor)==NoActor){over("its fight was another world's");continue;}
+#endif
+        if(!h.porter)h.porter=porter;
+        uint64_t entity=0;uint8_t type=255;
+        const bool active=fightOf(s,base,f.id,entity,type);
+#ifndef MUTANT_SPAWNERS_HOLD_RECORD
+        if(!active){over("no active fight record of it (it ended)");continue;}
+        if(type!=3){over("its fight record is not a titan's (type "+std::to_string(type)+")");continue;}
+#endif
+        if(!entity){wait("its fight record has no entity yet");continue;}
+        const auto helper=multiboss::moveHelper(s,entity);
+        if(!helper.helper){wait("entity "+hex(entity)+": "+helper.why);continue;}
+        Vec3 place{};
+        if(!s.read(entity+multiboss::EntityPlace,place.data(),24)||!std::isfinite(place[0])||!std::isfinite(place[1])||!std::isfinite(place[2])){wait("entity "+hex(entity)+"'s place is not readable");continue;}
+        if(h.block<0){
+            // A route nobody else holds and no titan links (its list head 0): only then is it laid.
+            for(int i=0;i<int(HoldBlocks)&&h.block<0;++i){
+                bool taken=false;for(auto& [w2,g]:fights)taken=taken||(g!=fp&&g->hold.block==i);
+                if(taken)continue;
+#ifndef MUTANT_SPAWNERS_HOLD_FREE
+                if(get<uint64_t>(s,holdRoute(api,i)+HoldHead,1)!=0)continue;
+#endif
+                h.block=i;}
+            if(h.block<0){wait("no free route (every one is held or still linked by a titan)");continue;}
+            const uint64_t R=holdRoute(api,h.block);
+            std::vector<uint8_t> route(HoldBlockSize,0);
+            auto put=[&](uint64_t at,const void* v,size_t n){std::memcpy(route.data()+at,v,n);};
+            const int32_t count=int32_t(HoldRingNodes);const uint64_t array=R+HoldArray;put(TitanPathNodes,&count,4);put(TitanPathNodeArray,&array,8);
+            const auto ring=holdRing(f.at,place[2]);
+            for(uint32_t i=0;i<HoldRingNodes;++i){const uint64_t node=R+HoldNodes+HoldNodeSize*i;put(HoldArray+8*i,&node,8);put(HoldNodes+HoldNodeSize*i+TitanNodePlace,ring[i].data(),24);}
+            api.poke(R,route.data(),route.size());h.z=place[2];h.laid=true;
+            log(head+"route "+std::to_string(h.block)+" at "+hex(R)+" laid: "+std::to_string(HoldRingNodes)+" nodes, a ring of "+std::to_string(int(HoldRing))+" m around "+text({f.at[0],f.at[1],place[2]})+"\n");}
+        const uint64_t R=holdRoute(api,h.block),target=R+TitanPathWeak;
+        if(std::fabs(place[2]-h.z)>HoldFollowZ){   // the ring at the titan's height: the leash stays a horizontal one
+            for(uint32_t i=0;i<HoldRingNodes;++i)api.poke(R+HoldNodes+HoldNodeSize*i+TitanNodePlace+16,&place[2],8);
+            h.z=place[2];}
+        if(helper.path==R){h.waiting.clear();continue;}
+#ifdef MUTANT_SPAWNERS_HOLD_AGAIN
+        if(h.links)continue;
+#endif
+        api.weakSet(helper.helper+multiboss::HelperPath,target);
+        ++h.links;h.helper=helper.helper;h.waiting.clear();
+        const uint64_t named=get<uint64_t>(s,helper.helper+multiboss::HelperPath),linked=get<uint64_t>(s,R+HoldHead);
+        const double away=std::hypot(place[0]-f.at[0],place[1]-f.at[1]);
+        std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);
+        o<<head<<"entity "<<hex(entity)<<" move helper "<<hex(helper.helper)<<": its path reference set from "<<(helper.path?hex(helper.path):std::string("none"))
+         <<" to its own route "<<hex(R)<<(named==target&&linked?" (read back, linked)":" (READ BACK DIFFERS)")<<", link "<<h.links<<"; the titan is "<<away<<" m from its point\n";
+        log(o.str());}
+}
+std::string holdText(const discovery::Sampler& s,uint64_t base,const FarState& state,const HoldApi& api){
+    std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);
+    auto line=[&](const std::string& who,const Far& f){
+        const Hold& h=f.hold;if(!h.on)return;
+        o<<"MULTIBOSS mod hold "<<who<<" titan "<<hex(f.id)<<" point "<<text(f.at);
+        if(h.block>=0)o<<" route "<<h.block<<" "<<hex(holdRoute(api,h.block))<<" linked "<<(get<uint64_t>(s,holdRoute(api,h.block)+HoldHead)?"yes":"no");
+        else o<<" no route yet";
+        o<<" set "<<h.links<<" time(s)"<<(h.gone?" (over)":"");
+        uint64_t entity=0;uint8_t type=255;Vec3 place{};
+        if(!h.gone&&fightOf(s,base,f.id,entity,type)&&entity&&s.read(entity+multiboss::EntityPlace,place.data(),24)){
+            const auto m=multiboss::moveHelper(s,entity);
+            o<<"; titan at "<<text(place)<<" "<<std::hypot(place[0]-f.at[0],place[1]-f.at[1])<<" m from its point, move helper "
+             <<(m.helper?hex(m.helper)+" path "+hex(m.path)+(h.block>=0&&m.path==holdRoute(api,h.block)?" (its own)":" (not its own)"):"not found ("+m.why+")");}
+        else if(!h.waiting.empty())o<<"; "<<h.waiting;
+        o<<"\n";};
+    if(state.borrowed.active)line("unkeyed",state.borrowed);
+    for(auto& [key,f]:state.keyed)line("key "+std::to_string(key),f);
+    return o.str();
 }
 CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command& c,const CatcherApi& api,const FarApi& farApi,FarState& state,const Log& log){
     CatcherResult r;auto refuse=[&](const std::string& why){r.refused=why;log("SPAWN catcherfar refused: "+why+"\n");return r;};
@@ -1361,7 +1477,13 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
 #endif
     }
     api.mark(r.id&NoActor);
-    f.active=true;f.id=r.id&NoActor;keep(f);
+    f.active=true;f.id=r.id&NoActor;
+    if(c.path==PathMode::Hold&&k->type==3){
+        // path=hold: this fight's titan gets its own path at the point once its entity is made (holdStep), in this world only.
+        f.hold.on=true;f.hold.worlds=state.worlds;f.hold.manager=get<uint64_t>(s,base+CatcherManagerSlot);
+        log("SPAWN catcherfar: path=hold: titan "+hex(f.id)+" gets its own path, a ring of "+std::to_string(int(HoldRing))+" m around "+text(c.at)
+            +", once its entity and move helper exist (holdStep)\n");}
+    keep(f);
     std::ostringstream o;o<<"SPAWN far catcher fight started: actor id "<<hex(r.id&NoActor)<<", "<<fight.active<<" active record(s), the territory stays at the point until catcherfar_drop";
     if(uint64_t actor=actorOf(s,base,r.id&NoActor)){Vec3 p{};if(s.read(actor+ActorPosition,p.data(),24))o<<", catcher at "<<text(p)<<", "<<int(distance(p,c.at))<<" m from the point";}
     else o<<", the actor is not readable yet";
@@ -3569,6 +3691,27 @@ FarApi nativeFar(discovery::Sampler& s){
         alignas(16) static uint8_t record[StandInSize];
         std::memset(record,0,sizeof record);std::memcpy(record+SceneRecordPosition,at.data(),24);std::memcpy(record+SceneRecordRadius,&radius,4);
         return uint64_t(record);};
+    a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
+    return a;
+#endif
+}
+HoldApi nativeHold(discovery::Sampler& s){
+#ifndef _WIN32
+    (void)s;throw std::runtime_error("the hold natives need the game (Windows)");
+#else
+    check(s,WeakLink,{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf9,0x48,0x8b,0x09,0x48,0x85,0xc9,0x74},"the weak reference link 0x191c790");
+    check(s,WeakUnlink,{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf9,0x48,0x8b,0x09,0x48,0x85,0xc9,0x0f},"the weak reference unlink 0x191c810");
+    if(get<uint64_t>(s,s.base+multiboss::MoveHelperClass)!=s.base+0x29f9960||get<uint64_t>(s,s.base+multiboss::MoveHelperClass+8)!=s.base+0x2a0e010)
+        throw std::runtime_error("the titan move helper's vtable differs from the pinned image");
+    // The routes: memory of the mod's own, never freed, and not the DLL's image, so it stays mapped after a lab reload
+    // unloads the DLL (a helper's destructor unlinks itself from it at any time; a live titan reads it every update).
+    static const uint64_t routes=uint64_t(VirtualAlloc(nullptr,HoldBlocks*HoldBlockSize,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE));
+    if(!routes)throw std::runtime_error("no memory for the hold routes");
+    const uint64_t B=s.base;HoldApi a;a.blocks=routes;
+    a.weakSet=[B](uint64_t ref,uint64_t target){   // as the helper's init 0x2a0e010 does it
+        reinterpret_cast<void(*)(uint64_t)>(B+WeakUnlink)(ref);
+        *reinterpret_cast<uint64_t*>(ref)=target;
+        reinterpret_cast<void(*)(uint64_t)>(B+WeakLink)(ref);};
     a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
     return a;
 #endif

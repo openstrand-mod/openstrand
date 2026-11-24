@@ -77,7 +77,8 @@ void reader(){
         auto snap=read(s,World::P);auto& m=snap.actors[0].mind;CHECK(m&&m->known&&m->component==K&&m->target[0]==40.0&&m->distance==39.f&&m->endMove==8.f);
         auto j=json::parse(mod::bossstate::json(snap));auto ai=j.get("actors").items()[0].get("ai");
         CHECK(ai.get("target").items().size()==3&&ai.get("titan_controller").get("no_move").boolean()&&ai.get("titan_controller").get("start_move_distance").real()==20);
-        CHECK(ai.get("titan_controller").get("move_flag").isNull()&&snap.actors[0].life);   // no animation variables here; life as before
+        CHECK(ai.get("titan_controller").get("move_flag").isNull()&&snap.actors[0].life);
+        CHECK(ai.get("titan_controller").get("move_helper").isNull()&&ai.get("titan_controller").get("path").isNull()&&!ai.get("titan_controller").get("own_path").boolean());   // no animation variables here; life as before
         World q(2);auto t=q.sampler();CHECK(!read(t,World::P).actors[0].mind);}   // not a titan: none
     {World w;w.put(World::M+0x440,int32_t(257));for(unsigned i=1;i<257;++i)w.put(World::Units+8*i,uint64_t(0));auto s=w.sampler();CHECK(!read(s,World::P).actorsKnown);}
     {World w;w.put(World::U+0x40,uint32_t(8193));auto s=w.sampler();CHECK(!read(s,World::P).actorsKnown);}
