@@ -456,7 +456,7 @@ struct Runtime final:ds::Transport {
             try{uint64_t manager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
                 const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
                 if(actorMade.world(anchorNow().entity,manager,cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)))))note("HUMANLOAD humanat ownership forgotten: another world\n");
-                if(c.verb==hl::Verb::At){const auto api=hl::nativeActors(*sampler,hl::family(*c.kind));hl::actorsAt(*sampler,humanLoads[humanIndex(*c.kind)],c.count,c.at,c.yaw,actorMade,api,log);}
+                if(c.verb==hl::Verb::At){const auto api=hl::nativeActors(*sampler,hl::family(*c.kind));hl::actorsAt(*sampler,humanLoads[humanIndex(*c.kind)],c.count,c.at,c.yaw,actorMade,api,log,c.shell);}
                 else{bool all=true;for(auto f:{hl::Family::Gun,hl::Family::Launcher,hl::Family::Plane}){
                         std::optional<hl::Kind> k;for(const auto& i:hl::kinds())if(i.family==f&&(!c.kind||*c.kind==i.kind))k=i.kind;
                         if(!k||std::none_of(actorMade.owned.begin(),actorMade.owned.end(),[&](const hl::Owned& o){return hl::family(o.kind)==f;}))continue;

@@ -131,7 +131,7 @@ struct Fake {
             put<uint64_t>(p+GunLocatorUnit,resource);write(p+sp::LocatorPlace,at.data(),24);return p;};
         a.destroyLocator=[this](uint64_t){calls.push_back("D");++destroyed;};return a;}
     size_t gunLocators=0,destroyed=0;bool badGunLocator=false;
-    uint32_t at(uint32_t n){auto s=sampler();return actorsAt(s,state,n,{50,60,70},90,actors,actorApi(),[this](const std::string& r){rows+=r;});}
+    uint32_t at(uint32_t n,Shell shell=Shell::Any){auto s=sampler();return actorsAt(s,state,n,{50,60,70},90,actors,actorApi(),[this](const std::string& r){rows+=r;},shell);}
     bool cliffAt(){auto s=sampler();return mod::humanload::cliffAt(s,state,{1,2,3},cliffs,cliffApi(),[this](const std::string& r){rows+=r;});}
     Gate gate(){Gate g;g.thread=true;g.loaded=true;g.busy=[this](Kind){return busy;};return g;}
     std::string busy;size_t allocated=0;
@@ -247,6 +247,15 @@ void checks(){
      CHECK(f.get<uint8_t>(GL+sp::LocatorLive)==0);CHECK(f.giveBack());}
     {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();f.badGunLocator=true;f.calls.clear();CHECK(!f.at(1)&&f.order()=="GD"&&f.actors.owned.empty());}   // OriginalUUID not its own
     {Fake f(Kind::Launcher);f.put<uint64_t>(LOCT,B+JunkVt);f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&f.said("no launcher locator"));}
+    // Launcher locators by shell (live cl2: mortar and poison gas locators in the launcher scene's objects file).
+    {Fake f(Kind::Launcher);const uint64_t L3=X+0x17000,SM=X+0x17400,SG=X+0x17800;f.object(SM,JunkVt,0);f.object(SG,JunkVt,0);
+     const Uuid mortar=shellUuid(Shell::Mortar),gas=shellUuid(Shell::Gas);f.write(SM+8,mortar.data(),16);f.write(SG+8,gas.data(),16);
+     f.put<uint64_t>(LOCT+HiggsLocatorConfig,SM);f.object(L3,0x3f10100,0x3c);f.put<uint64_t>(L3+HiggsLocatorConfig,SG);
+     f.put<int32_t>(COLL+al::CollectionCount,6);f.put<uint64_t>(OA+40,L3);CHECK(f.ask());f.arrive();CHECK(f.poll()==Progress::Complete&&f.state.locators.size()==2);
+     CHECK(f.at(1,Shell::Gas)==1&&f.get<uint64_t>(A0+ActorLocator)==L3);CHECK(f.at(1,Shell::Mortar)==1&&f.get<uint64_t>(A1+ActorLocator)==LOCT);}
+    {Fake f(Kind::Launcher);f.ask();f.arrive();f.poll();f.calls.clear();CHECK(!f.at(1,Shell::Gas)&&f.calls.empty()&&f.said("poison gas"));}
+    CHECK(knownFiles(Kind::Launcher).size()==2&&knownFiles(Kind::Plane).size()==2&&knownFiles(Kind::Plane)[1].location.find("tank_acting_02")!=std::string::npos);
+    {auto c=parse("humanat launcher 3 1 2 3 45 gas run","run");CHECK(c&&c->shell==Shell::Gas&&c->yaw==45);c=parse("humanat launcher 3 1 2 3 mortar run","run");CHECK(c&&c->shell==Shell::Mortar);}
     // Two launcher units in the file (live sk6): each kind takes its own by UUID; without one the choice is refused.
     for(Kind k:{Kind::Launcher,Kind::LauncherB}){Fake f(Kind::Launcher);f.object(R2,0x3f10000,0x16);f.put<uint64_t>(R2+sp::BodyStream,BH);f.put<uint32_t>(R2+ResourcePool,2);
      const Uuid a{{0x16,0x51,0x00,0xa4,0xdc,0x53,0x46,0x90,0xb0,0x49,0xdb,0x8d,0xb8,0x60,0x7e,0xd4}},b{{0x85,0xea,0xe7,0xa1,0x2f,0xf0,0x47,0x5e,0xa5,0xc7,0xbb,0x98,0x70,0x79,0x01,0x77}};
