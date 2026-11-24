@@ -59,7 +59,9 @@ enum class Family:uint8_t {Higgs,Soldier,Cliff,Gun,Launcher,Plane};
 // MuleType is read and logged once loaded. "" (WW1): MuleType 4. openWorld: the file is an open-world area file, so the
 // unit may be resident already: humanload then takes that unit as it is (no stream, no pool written; resident below).
 struct KindInfo {Kind kind;Family family;const char* name;const char* location;const char* uuid;const char* replay;const char* resource;const char* source;
-    const char* body="";bool openWorld=false;};
+    const char* body="";bool openWorld=false;
+    const char* extraLocation="";const char* extraUuid="";   // a second file streamed beside the first (Cliff's rifle)
+    const char* locatorUuid="";};                            // the locator to prefer when the files hold several
 const std::vector<KindInfo>& kinds();
 const KindInfo& info(Kind);
 Family family(Kind);

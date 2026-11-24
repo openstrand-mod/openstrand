@@ -55,7 +55,7 @@ inline const Kind* table(size_t& n){
         {"soldier_vn",Family::Human,Loader::Stream,64,Roam,6,false,"","","Cliff's Vietnam soldiers (the Vietnam area file, the warriors_vw unit)"},
         {"soldier_afg",Family::Human,Loader::Stream,64,Roam,6,false,"","","the warriors_afg soldiers (their unit in the WW2 area file)"},
         {"higgs",Family::Human,Loader::Stream,64,Roam,6,true,"","","Higgs (stand-in weapons where his own are not loaded)"},
-        {"cliff",Family::Human,Loader::Stream,1,Roam,6,true,"not verified: Cliff's locator file is not found (his initializer reads the locator untested)","","Cliff (WW1)"},
+        {"cliff",Family::Human,Loader::Stream,1,Roam,6,true,"not verified: his locator is found five levels down in the WW1 area file, cliffat (lab) has not run live","","Cliff (WW1)"},
         {"cliff_ww2",Family::Human,Loader::Stream,1,Roam,6,true,"not verified: Cliff's locator file is not found (his initializer reads the locator untested)","","Cliff (WW2)"},
         {"cliff_vn",Family::Human,Loader::Stream,1,Roam,6,true,"not verified: Cliff's locator file is not found (his initializer reads the locator untested)","","Cliff (Vietnam)"},
         {"gun_ww1",Family::Human,Loader::Stream,64,Roam,6,false,"","","WW1 fixed guns (the WW1 area file)"},
