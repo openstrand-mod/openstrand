@@ -152,7 +152,7 @@ TitanEntity titanEntity(const discovery::Sampler& s,uint64_t entity){
     const auto flags=at<uint64_t>(s,entity+EntityFlags);
     if(!flags)return no("the entity "+hex(entity)+" is unreadable");
 #ifndef MUTANT_BOSSTRAP_LEAVE_WORLD
-    if(!(*flags&InWorld)||(*flags&Leaving))return no("the entity "+hex(entity)+" is not in the world (flags "+hex(*flags)+")");
+    if(!(*flags&InWorld)||(*flags&Leaving)){t.gone=true;return no("the entity "+hex(entity)+" is not in the world (flags "+hex(*flags)+")");}
 #endif
     const auto n=at<int32_t>(s,entity+EntityComponents);const auto list=at<uint64_t>(s,entity+EntityComponentArray);
     if(!n||*n<=0||uint32_t(*n)>MaxComponents||!list||!*list)return no("the entity "+hex(entity)+"'s components are unreadable");
@@ -185,6 +185,43 @@ std::string leftWorld(const discovery::Sampler& s,const TitanEntity& t){
     if(*flags&Removed)return "removed (its MsgPrepareForRemoval ran)"+kids;
     if(!(*flags&InWorld)&&(*flags&Leaving))return "out of the world, queued for the world's next pass"+kids;
     return "STILL IN THE WORLD (flags "+hex(*flags)+")"+kids;
+}
+uint64_t entityToTake(const std::vector<SeenRecord>& records,uint32_t id){
+    uint64_t entity=0;
+    for(const auto& r:records)if((r.id&0x1fffff)==(id&0x1fffff)&&r.type==3&&r.entity)entity=r.entity;
+    if(!entity)return 0;
+#ifndef MUTANT_BOSSTRAP_TAKE_SHARED
+    for(const auto& r:records)if((r.id&0x1fffff)!=(id&0x1fffff)&&r.active&&r.entity==entity)return 0;
+#endif
+    return entity;
+}
+bool GameOverWatch::step(const Look& look,uint64_t now){
+    const bool same=(!porter_||look.porter==porter_)&&(!manager_||look.manager==manager_);
+    if(look.loaded){between_=standing_=overSeen_=false;porter_=look.porter;manager_=look.manager;return false;}   // a world (this one or the next)
+    if(!between_){between_=true;standing_=same;overSeen_=false;retryAt_=0;}
+#ifndef MUTANT_BOSSTRAP_LAB_STANDING
+    if(look.loading||!same)standing_=false;
+#endif
+    porter_=look.porter;manager_=look.manager;
+#ifndef MUTANT_BOSSTRAP_LAB_OVER
+    if(standing_&&look.gameOver)overSeen_=true;
+#else
+    if(standing_)overSeen_=true;
+#endif
+    return standing_&&overSeen_&&now>=retryAt_;
+}
+std::vector<uint32_t> labTitansToEnd(const std::vector<MadeFight>& made,const std::vector<SeenRecord>& records){
+    std::vector<uint32_t> out;
+    for(const auto& m:made){
+#ifndef MUTANT_BOSSTRAP_LAB_DRIVER
+        if(m.driver)continue;
+#endif
+        for(const auto& r:records)if((r.id&0x1fffff)==(m.id&0x1fffff)&&r.active
+#ifndef MUTANT_BOSSTRAP_LAB_TITAN
+            &&r.type==3
+#endif
+            ){out.push_back(m.id&0x1fffff);break;}}
+    return out;
 }
 // ---- Sandbox ----
 Result Sandbox::run(Step s,const Vec3& at,Boss,std::string& why){

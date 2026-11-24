@@ -36,7 +36,7 @@ in the real game.
   place, with no replay and no private room. The titan's path is laid from the trap towards the player when the fight starts, so it comes for the player
   instead of walking off towards the arena's own place or standing beside a path that passes him. Beaten when its life runs out; sent away and the arena given back when
   the stage or run ends, after a Game Over (only once the world after it has settled; a titan that won is sent away in
-  its Game Over already, before the load, and its body taken out of the world: left to the load it crashed the game) and on abandon. Config `job_arena_bosses` (on in test mode). In a convoy the
+  its Game Over already, before the load, and its body taken out of the world: left to the load it crashed the game; lab titans the same) and on abandon. Config `job_arena_bosses` (on in test mode). In a convoy the
   fight stays in the game of the member who set it off. Strandbox offers both bosses
   ([Jobs](docs/players/jobs.md)).
 - **Several bosses at once (In development):** a job may set off a titan and a whale together (also from one

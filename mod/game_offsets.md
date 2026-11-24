@@ -11741,5 +11741,9 @@ children are there, attached to it and in the world (one missing is the crash it
 function's bytes and the world's `vt[+0x20]` checked against the pinned image; the read-back (bit 31: removed, its
 `MsgPrepareForRemoval` ran; the children's references cleared) is logged. The territory, path and arena are given back
 in the world after it as before, each object checked again (the path only while the slot still names that
-`DSCatcherTitanPath`, with the same node pointers, each node where the mod put it). Not covered: a titan of the lab
-lines (`catcherfar`) left to a load, and a load that starts with no Game Over shown first.
+`DSCatcherTitanPath`, with the same node pointers, each node where the mod put it). The lab lines get the same: every
+`catcherat_end 7|107` of a titan fight and every `catcherfar_drop 0` of a titan's far fight takes the entity of that
+fight's record out afterwards (not when another active record names the same entity), and once a Game Over shows while
+the world still stands each active titan fight the lab lines made is ended by its id so (`bosstrap.h` GameOverWatch;
+not a job driver's). Not covered: a load that starts with no Game Over shown first (the world is going before anything
+can be ended in it).

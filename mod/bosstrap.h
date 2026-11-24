@@ -108,12 +108,33 @@ constexpr uint32_t MaxComponents=512;
 // The titan's entity as read before it is taken out: refused (why not) unless it is in the world, not leaving, has one
 // titan component naming it, and all three children are there, attached to it and in the world (a missing child is
 // the crash itself: then nothing is called).
-struct TitanEntity { uint64_t entity=0,component=0; std::array<uint64_t,3> children{}; std::string refused; };
+struct TitanEntity { uint64_t entity=0,component=0; std::array<uint64_t,3> children{}; std::string refused; bool gone=false; };   // gone: out of the world already
 TitanEntity titanEntity(const discovery::Sampler&,uint64_t entity);
 // What the read-back shows after the removal was asked: "removed" (bit 31: MsgPrepareForRemoval ran), "queued" (out of
 // the world, for the world's next pass), or "still in the world".
 std::string leftWorld(const discovery::Sampler&,const TitanEntity&);
 std::string hexText(uint64_t);
+// A catcher fight record as read (multiboss census): which titan entity an end or a drop of fight `id` takes out after
+// it. 0 unless that record is a titan's with an entity and no other active record names the same entity (an old
+// record's entity may be another fight's by now).
+struct SeenRecord { uint32_t id=0x1fffff; unsigned type=255; bool active=false; uint64_t entity=0; };
+uint64_t entityToTake(const std::vector<SeenRecord>&,uint32_t id);
+
+// ---- Lab titans in a Game Over (mod.cpp tickLabTitans) ----
+// The lab's titan fights (catcherfar / catcherat, keyed or not) get the job driver's protection: once the Game Over
+// shows while the fight's world still stands (no load flag, the same porter entity and catcher manager since the world
+// went), each active titan fight the lab lines made here (not a job driver's: those are its own) is ended by its id and
+// its entity taken out of the world, tried again every DyingEndEveryMs; never once a load began or the porter or the
+// catcher manager changed, until the world is back.
+class GameOverWatch {
+public:
+    bool step(const Look&,uint64_t now);   // true: end the lab's titan fights now
+    void tried(uint64_t now){retryAt_=now+DyingEndEveryMs;}
+private:
+    bool between_=false,standing_=false,overSeen_=false;uint64_t porter_=0,manager_=0,retryAt_=0;
+};
+struct MadeFight { uint32_t id=0x1fffff; bool driver=false; };   // a fight the spawner lines made here; driver: a job driver's
+std::vector<uint32_t> labTitansToEnd(const std::vector<MadeFight>&,const std::vector<SeenRecord>&);
 // A game without the game for the fake world and the tests: what each step finds and what it did, in order.
 class Sandbox {
 public:
