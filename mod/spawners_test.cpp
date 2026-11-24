@@ -983,6 +983,16 @@ int main(){
          CHECK(!farWorld(s,Image,st,true,0x5000ull,C,log(),&api));
          CHECK(farWorld(s,Image,st,true,0x5000ull,C+0x100,log(),&api)&&m.frees==1&&st.kept.size()==1&&!st.keyed.count(9)&&st.keyed.count(10)&&w.get<uint32_t>(RG+RefCount)==1);}
     }
+    {   // The empty emitter path guard: the stub tests the path's count (+0x90), returns the past-range answer with none,
+        // otherwise jumps to the original; the call site and the function are pinned before anything is written.
+        const auto b=emptyPathStub(0x1432d5440);
+        CHECK(b.size()==60&&b[0]==0x83&&b[1]==0xb9&&b[2]==0x90&&b[3]==0&&b[6]==0);
+        int32_t rel=0;std::memcpy(&rel,&b[9],4);CHECK(b[7]==0x0f&&b[8]==0x85&&13+rel==46&&b[46]==0xff&&b[47]==0x25);
+        uint64_t target=0;std::memcpy(&target,b.data()+46+6,8);CHECK(target==0x1432d5440);
+        CHECK(b[21]==0x74&&23+b[22]==29&&b[45]==0xc3);
+        World w;auto s=w.sampler();CHECK(!emptyPathPins(s).empty());
+        w.write(Image+PathSampleCall,PathSampleCallBytes.data(),5);w.write(Image+PathSample,PathSampleBytes.data(),16);s=w.sampler();CHECK(emptyPathPins(s).empty());
+        w.put<uint8_t>(Image+PathSample+3,0x8c);s=w.sampler();CHECK(emptyPathPins(s).find("0x32d5440")!=std::string::npos);}
     {   // A titan or whale trap's cleanup gives back the kept references of its own type only.
         World w;objects(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto farApi=f.api(w,o);FarState st;
         catcherKeep(s,Image,cmd("catcherkeep"),Vec3{1100,2000,50},st,farApi,log());CHECK(st.kept.size()==1);
