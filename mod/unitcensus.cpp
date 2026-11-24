@@ -4,6 +4,9 @@
 #include <cmath>
 #include <iomanip>
 #include <sstream>
+#include <chrono>
+#include <functional>
+#include <map>
 #include <unordered_map>
 namespace mod::unitcensus {
 namespace {
@@ -58,12 +61,46 @@ Link link(const discovery::Sampler& s,uint64_t ref){
     if(!l.loaded)l.object=0;
     return l;
 }
-// One pass over the streaming manager's loaded collections: for each wanted object, the first collection holding it.
-void holders(const discovery::Sampler& s,Census& c,std::unordered_map<uint64_t,std::optional<Holder>>& wanted){
-    c.locations=true;
+// The objects of a collection, nested collections walked (to MaxNesting); false past the scan bound.
+bool walk(const discovery::Sampler& s,Census& c,uint64_t collection,unsigned depth,const std::function<void(uint64_t,uint64_t,int)>& each){
+    if(!collection||depth>MaxNesting||pointer(s,collection)!=s.base+CollectionClass)return true;
+    const auto count=value<int32_t>(s,collection+CollectionCount);const uint64_t array=pointer(s,collection+CollectionArray);
+    if(!count||*count<0||*count>int32_t(MaxCollectionObjects)||(*count&&!array))return true;
+#ifndef MUTANT_UNITCENSUS_SCANCAP
+    if(c.objects+uint64_t(*count)>MaxScannedObjects){c.mapTruncated=true;return false;}
+#endif
+    ++c.collections;c.objects+=uint64_t(*count);
+    std::vector<uint64_t> all(static_cast<size_t>(*count));
+    if(*count&&!s.readOnce(array,all.data(),8*all.size()))return true;
+    for(size_t i=0;i<all.size();++i){if(!all[i])continue;each(collection,all[i],int(i));
+        if(pointer(s,all[i])==s.base+CollectionClass&&!walk(s,c,all[i],depth+1,each))return false;}
+    return true;
+}
+struct Wanted { std::unordered_map<uint64_t,std::optional<Holder>> byAddress;std::map<Uuid,uint64_t> byUuid; };
+// Route 1: every registered scene's instance and non-streaming collections; the scene's objects file names the Location.
+void scenes(const discovery::Sampler& s,Census& c,Wanted& w){
+    const uint64_t M=pointer(s,s.base+SceneSlot),array=M?pointer(s,M+SceneArray):0;const auto n=M?value<int32_t>(s,M+SceneCount):std::nullopt;
+    if(!M||!n||*n<0||*n>int32_t(MaxScenes)||(*n&&!array))return;
+    std::vector<uint64_t> all(static_cast<size_t>(*n));if(*n&&!s.readOnce(array,all.data(),8*all.size()))return;
+    c.scenesKnown=true;c.scenes=uint32_t(*n);
+    for(uint64_t scene:all){if(!scene)continue;bool file=false;Link l;
+        auto each=[&](uint64_t collection,uint64_t object,int index){
+            auto f=w.byAddress.find(object);if(f==w.byAddress.end()||f->second)return;
+            if(!file){l=link(s,scene+SceneFile);file=true;}
+            Holder h;h.how=Found::Scene;h.collection=collection;h.scene=scene;h.index=index;h.location=l.location;h.uuid=l.uuid;
+            s.read(scene+SceneUuid,h.sceneUuid.data(),16);f->second=h;++c.holders;};
+#ifndef MUTANT_UNITCENSUS_SCENES
+        if(!walk(s,c,pointer(s,scene+SceneInstances),0,each)||!walk(s,c,pointer(s,scene+SceneFixed),0,each))return;
+#else
+        (void)each;
+#endif
+    }
+}
+// Route 2: the streaming manager's loaded file collections, by address and by UUID (a template of a live copy).
+void files(const discovery::Sampler& s,Census& c,Wanted& w){
     const uint64_t M=pointer(s,s.base+StreamSlot),buckets=M?pointer(s,M+StreamMap):0;const auto size=M?value<uint32_t>(s,M+StreamMapSize):std::nullopt;
     if(!M||!buckets||!size||*size>MaxBuckets)return;
-    c.mapKnown=true;c.buckets=*size;std::vector<uint64_t> list,all;
+    c.mapKnown=true;c.buckets=*size;std::vector<uint64_t> list;
     for(uint32_t b=0;b<*size;++b){const uint64_t bucket=buckets+uint64_t(b)*BucketSize;uint32_t hash=0;
         if(!s.readOnce(bucket,&hash,4)||!hash)continue;
         const auto n=value<int32_t>(s,bucket+BucketCount);const uint64_t entries=pointer(s,bucket+BucketEntries);
@@ -71,19 +108,18 @@ void holders(const discovery::Sampler& s,Census& c,std::unordered_map<uint64_t,s
         list.assign(size_t(*n),0);if(!s.readOnce(entries,list.data(),8*list.size()))continue;
         for(uint64_t entry:list){if(!entry)continue;++c.entries;
             const uint64_t object=pointer(s,entry+EntryObject);if(!object)continue;
-            auto fill=[&](std::optional<Holder>& h,uint64_t collection,int index){
+            auto fill=[&](std::optional<Holder>& h,Found how,uint64_t collection,int index){
                 if(h){return;}
-                Holder o;o.collection=collection;o.index=index;o.location=cstr(s,pointer(s,entry));s.read(entry+EntryUuid,o.uuid.data(),16);h=o;++c.holders;};
-            if(auto w=wanted.find(object);w!=wanted.end())fill(w->second,0,-1);
-            if(pointer(s,object)!=s.base+CollectionClass)continue;
-            const auto count=value<int32_t>(s,object+CollectionCount);const uint64_t array=pointer(s,object+CollectionArray);
-            if(!count||*count<0||*count>int32_t(MaxCollectionObjects)||(*count&&!array))continue;
-#ifndef MUTANT_UNITCENSUS_SCANCAP
-            if(c.objects+uint64_t(*count)>MaxScannedObjects){c.mapTruncated=true;return;}
+                Holder o;o.how=how;o.collection=collection;o.index=index;o.location=cstr(s,pointer(s,entry));s.read(entry+EntryUuid,o.uuid.data(),16);h=o;++c.holders;};
+            auto each=[&](uint64_t collection,uint64_t o,int index){
+                if(auto f=w.byAddress.find(o);f!=w.byAddress.end()){fill(f->second,Found::File,collection,index);return;}
+#ifndef MUTANT_UNITCENSUS_UUID
+                Uuid u{};if(w.byUuid.empty()||!s.read(o+ResObjectUuid,u.data(),16))return;
+                if(auto k=w.byUuid.find(u);k!=w.byUuid.end())fill(w.byAddress[k->second],Found::Template,collection,index);
 #endif
-            ++c.collections;c.objects+=uint64_t(*count);
-            all.assign(size_t(*count),0);if(*count&&!s.readOnce(array,all.data(),8*all.size()))continue;
-            for(size_t i=0;i<all.size();++i)if(auto w=wanted.find(all[i]);w!=wanted.end())fill(w->second,object,int(i));
+            };
+            if(auto f=w.byAddress.find(object);f!=w.byAddress.end())fill(f->second,Found::File,0,-1);
+            if(!walk(s,c,object,0,each))return;
         }
     }
 }
@@ -129,13 +165,16 @@ std::string fileText(const std::optional<Holder>& h,bool searched){
     if(!searched){return "not searched";}
     if(!h){return "none found";}
     std::ostringstream o;o<<quote(h->location)<<" uuid "<<hexUuid(h->uuid);
-    if(h->index>=0)o<<" (object "<<h->index<<" of collection "<<hex(h->collection)<<")";else o<<" (the entry's own object)";
+    if(h->how==Found::Scene)o<<" (object "<<h->index<<" of scene "<<hex(h->scene)<<" uuid "<<hexUuid(h->sceneUuid)<<", collection "<<hex(h->collection)<<")";
+    else if(h->how==Found::Template)o<<" (template: object "<<h->index<<" of collection "<<hex(h->collection)<<" has its UUID)";
+    else if(h->index>=0)o<<" (object "<<h->index<<" of collection "<<hex(h->collection)<<")";else o<<" (the entry's own object)";
     return o.str();
 }
 std::string fileJson(const std::optional<Holder>& h){
     if(!h){return "null";}
     std::ostringstream o;
-    o<<"{\"location\":"<<quote(h->location)<<",\"uuid\":\""<<hexUuid(h->uuid)<<"\",\"collection\":\""<<hex(h->collection)<<"\",\"index\":"<<h->index<<"}";
+    o<<"{\"how\":\""<<(h->how==Found::Scene?"scene":h->how==Found::Template?"template":"file")<<"\",\"location\":"<<quote(h->location)<<",\"uuid\":\""<<hexUuid(h->uuid)
+     <<"\",\"scene\":\""<<hex(h->scene)<<"\",\"scene_uuid\":\""<<hexUuid(h->sceneUuid)<<"\",\"collection\":\""<<hex(h->collection)<<"\",\"index\":"<<h->index<<"}";
     return o.str();
 }
 template<class T> std::string opt(const std::optional<T>& v){return v?std::to_string(*v):"?";}
@@ -200,7 +239,7 @@ std::string refusal(const Gate& g){
     return {};
 }
 Census read(const discovery::Sampler& s,bool locations){
-    Census c;const uint64_t M=pointer(s,s.base+ActorSlot);
+    const auto started=std::chrono::steady_clock::now();Census c;const uint64_t M=pointer(s,s.base+ActorSlot);
     if(!M){c.why="no actor manager";return c;}
     const auto n=value<int32_t>(s,M+Units);const uint64_t array=pointer(s,M+UnitArray);
 #ifndef MUTANT_UNITCENSUS_UNITCAP
@@ -245,13 +284,17 @@ Census read(const discovery::Sampler& s,bool locations){
     c.hunter=pointer(s,s.base+HunterSlot);if(c.hunter)c.hunterCrowd=value<uint32_t>(s,c.hunter+HunterCrowd);
     c.jellyfish=pointer(s,s.base+JellyfishSlot);
     if(locations){
-        std::unordered_map<uint64_t,std::optional<Holder>> wanted;
-        for(const auto& u:c.units)if(u.resource)wanted[u.resource];
-        for(const auto& t:c.territories)if(t.address)wanted[t.address];
-        holders(s,c,wanted);
-        for(auto& u:c.units)if(u.resource)u.file=wanted[u.resource];
-        for(auto& t:c.territories)if(t.address)t.file=wanted[t.address];
+        c.locations=true;Wanted w;Uuid none{};
+        for(const auto& u:c.units)if(u.resource){w.byAddress[u.resource];
+            if(u.originalUuid!=none){w.byUuid.emplace(u.originalUuid,u.resource);}
+            if(u.objectUuid!=none){w.byUuid.emplace(u.objectUuid,u.resource);}}
+        for(const auto& t:c.territories)if(t.address){w.byAddress[t.address];if(t.uuid!=none){w.byUuid.emplace(t.uuid,t.address);}}
+        scenes(s,c,w);
+        if(!c.mapTruncated)files(s,c,w);
+        for(auto& u:c.units)if(u.resource)u.file=w.byAddress[u.resource];
+        for(auto& t:c.territories)if(t.address)t.file=w.byAddress[t.address];
     }
+    c.micros=uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-started).count());
     return c;
 }
 bool selected(const Unit& u,const Command& c){
@@ -318,8 +361,9 @@ std::vector<std::string> text(const Census& c,const Command& cmd){
         std::ostringstream o;o<<"UNITCENSUS summary: units "<<c.unitCount<<" matched "<<matched<<" shown "<<shown<<" live actors "<<live<<" realized "<<realized
          <<" fights "<<c.records.size()<<" territories "<<c.territories.size();
         if(!c.locations)o<<"; locations not searched";
-        else if(!c.mapKnown)o<<"; streaming map unreadable";
-        else o<<"; streaming map "<<c.buckets<<" buckets "<<c.entries<<" entries "<<c.collections<<" collections "<<c.objects<<" objects "<<c.holders<<" holder(s)"<<(c.mapTruncated?" TRUNCATED":"");
+        else o<<"; scenes "<<(c.scenesKnown?std::to_string(c.scenes):"unreadable")<<", streaming map "<<(c.mapKnown?std::to_string(c.buckets)+" buckets "+std::to_string(c.entries)+" entries":"unreadable")
+              <<", "<<c.collections<<" collections "<<c.objects<<" objects searched, "<<c.holders<<" holder(s)"<<(c.mapTruncated?" TRUNCATED":"");
+        o<<"; took "<<(c.micros/1000)<<" ms";
         out.push_back(o.str()+"\n");}
     return out;
 }
@@ -355,7 +399,7 @@ std::string json(const Census& c,const Command& cmd){
      <<",\"bt_areas\":"<<optJson(c.btAreas)<<",\"bt_active\":"<<optJson(c.btActive)<<",\"mule\":\""<<hex(c.mule)<<"\",\"camps\":"<<optJson(c.camps)
      <<",\"reinforcements\":"<<optJson(c.reinforcements)<<",\"hunter\":\""<<hex(c.hunter)<<"\",\"hunter_crowd\":"<<optJson(c.hunterCrowd)<<",\"jellyfish\":\""<<hex(c.jellyfish)<<"\"}";
     o<<",\"streaming\":{\"searched\":"<<(c.locations?"true":"false")<<",\"known\":"<<(c.mapKnown?"true":"false")<<",\"buckets\":"<<c.buckets<<",\"entries\":"<<c.entries
-     <<",\"collections\":"<<c.collections<<",\"objects\":"<<c.objects<<",\"holders\":"<<c.holders<<",\"truncated\":"<<(c.mapTruncated?"true":"false")<<"}}\n";
+     <<",\"collections\":"<<c.collections<<",\"objects\":"<<c.objects<<",\"holders\":"<<c.holders<<",\"scenes\":"<<c.scenes<<",\"micros\":"<<c.micros<<",\"truncated\":"<<(c.mapTruncated?"true":"false")<<"}}\n";
     return o.str();
 }
 }
