@@ -508,9 +508,9 @@ def hostileRace(library,world_):
 def bossTraps(library,world_):
     """Titan and whale traps (bosstrap.h) on the fake world's arena (mod_test_arena_trap): Dee alone; the titan's arena
     loaded ahead of the trap, the fight at its place when c1 fires it, the boss's life at 0 beats it and the stage's end
-    gives everything back in order (end, dropfar, dropkept, unload). Again with a Game Over in the fight: nothing is asked
-    in the Game Over and the load after it, and in the new world the old fight is never ended (no `end`); the rest is
-    given back. Again with the failed result before the world changed (the Game Over flag gone with the same porter, then
+    gives everything back in order (end, dropfar, dropkept, unload). Again with a Game Over in the fight: the titan's
+    fight is ended in its Game Over before the load (left to the load, the game reads its removed child entities), nothing
+    else is asked there nor in the load after it, and the rest is given back in the new world. Again with the failed result before the world changed (the Game Over flag gone with the same porter, then
     the load): nothing asked until the world after it settled. Again abandoned in the fight: given back. Then a convoy: Ann (host_fights) sets the trap off, Bob
     (join_fights) hears of it and makes nothing; Ann's fight is never offered, so Bob never joins it."""
     global world;world=world_
@@ -546,10 +546,11 @@ def bossTraps(library,world_):
             d.lib.mod_test_set_job_flags(1<<13,1)
             oracle(run(games,3,lambda:jobs(d.status())['state']=='failed'),('the Game Over did not fail the run',jobs(d.status())))
             oracle('the titan won' in jobs(d.status())['reason'],('the reason',jobs(d.status())))
-            run(games,3);oracle(len(fake()['calls'])==n,('asked in the Game Over',fake()))
+            run(games,3);oracle(fake()['calls'][n:]==['end'] and not fake()['fight'],('the titan\'s fight not ended in its Game Over, or more asked there',fake()))
+            oracle('ARENATRAP ended before the load (titan' in d.log(),('the end before the load not said',d.log()[-800:]))
             d.lib.mod_test_arena_trap(2,0);d.lib.mod_test_set_job_flags(0,1)
             oracle(run(games,12,lambda:arena()['phase']=='idle'),('not given back after the load',arena(),fake()))
-            oracle(fake()['calls'][n:]==['dropfar','dropkept','unload'] and fake()['stale_ends']==0 and not fake()['requested'],('the old world\'s fight ended, or the rest kept',fake()))
+            oracle(fake()['calls'][n:]==['end','dropfar','dropkept','unload'] and fake()['stale_ends']==0 and not fake()['requested'],('the old world\'s fight ended, or the rest kept',fake()))
             oracle('ARENATRAP another world' in d.log(),('the load not said',d.log()[-800:]))
             # The boss won before the world changed (live: the failed result, then a step in the Game Over): the flag goes
             # away with the same porter (the gap after the menu), then the load, then another world that must settle
