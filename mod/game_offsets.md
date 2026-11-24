@@ -13010,6 +13010,14 @@ has run in a game.
   effect slot) was gone at the next read, under 0.5 s after the ghost's entity appeared, with no change seen in
   between; nothing in the copy changed either. Whatever removes it acts at once on a type-4 fight away from a catch;
   the ghost stays refused.
+- Live hw1/hw2 (2026-11-25, godmode off, the BT area at 668,252 active, 74 to 77 live gazers, three placed 3 m around
+  the porter): standing still for 5 minutes the porter was never found (caught 0, no crowd). What a gazer's detection
+  reads is not traced: the executable names `DSGazerDetectionParameter` (a resource), `DSGazerNotice_NewKnowledge`
+  (referenced at `0x32931c5`), the telemetry event `DSGazerFoundPlayer`, and `BBStressIncreaseRateWhenGazerFound` /
+  `...TimeWhenGazerFound` (the baby's stress rises when a gazer finds the porter: the baby is not named as a condition
+  of the finding); the gazer code (`0x2990000..0x29b0000`) reads the player object (`0x283ec70`) at 22 sites. No
+  call that makes a gazer find the porter is known. `handswatch` now also logs the nearest live gazer's first 0x200
+  bytes on change, so a run where the porter walks into the gazers shows which of its fields detection moves.
   `*(image+0x7becbc0)` is the catcher jellyfish manager.
 - **BT units** in `M = *(image+0x7bbb8c0)`: gazer unit vtable `0x3da58a8`, jellyfish unit `0x3da81d8` (both also read
   live by `unitcensus`, 2026-11-24: gazer pool 256 with `R+0x24` 15, jellyfish pool 400). A gazer actor's live life

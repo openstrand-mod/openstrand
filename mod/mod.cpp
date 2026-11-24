@@ -1001,7 +1001,7 @@ struct Runtime final:ds::Transport {
     mod::spawnreg::Registry spawnReg;bool spawnRegReady=false;
     // `handswatch on|off` (lab): the game's own hands sequence, whatever the mod spawned (tickHandsWatch).
     bool handsWatchOn=false;unsigned handsWatchLog=0;uint64_t handsWatchNext=0;std::string handsWatchState;
-    mod::spawnreg::ByteWatch handsWatchH,handsWatchCrowd;static constexpr unsigned HandsWatchMax=400;
+    mod::spawnreg::ByteWatch handsWatchH,handsWatchCrowd,handsWatchGazerBytes;uint64_t handsWatchGazer=0;static constexpr unsigned HandsWatchMax=400;
     void tickHandsWatch(uint64_t now){
 #ifndef MOD_FAKE_NETWORK
         if(!handsWatchOn||!sampler||now<handsWatchNext||handsWatchLog>=HandsWatchMax)return;
@@ -1019,6 +1019,19 @@ struct Runtime final:ds::Transport {
         // The attached crowd (H+0x140 is its entity's weak link, entity + 0x20).
         if(attached>0x20){std::vector<uint8_t> b(0x200);if(sampler->read(attached-0x20,b.data(),b.size())){const auto d=handsWatchCrowd.step(b,32);
             if(!d.empty())line("attached crowd "+mod::bosstrap::hexText(attached-0x20)+": "+d);}}
+        // The nearest live gazer to the porter (the gazer unit's actors, their place +0x28): its first 0x200 bytes, for
+        // the fields its detection moves (live hw1/hw2: the porter standing still was never found).
+        if(cache.available){namespace sp=mod::spawners;const double px=cache.local.position[0],py=cache.local.position[2];
+            uint64_t best=0;double bestD=1e30;
+            for(const auto& u:sp::readUnits(*sampler,sampler->base)){if(u.vtable!=bt::GazerUnitVtable)continue;uint64_t actors=0;
+                if(!sampler->read(u.address+sp::UnitActors,&actors,8)||!actors)continue;
+                for(uint32_t i=0;i<u.pool&&i<512;++i){uint64_t a=0;uint8_t liveByte=0;double at[3]{};
+                    if(!sampler->read(actors+8*uint64_t(i),&a,8)||!a||!sampler->read(a+sp::ActorLive,&liveByte,1)||!liveByte||!sampler->read(a+sp::ActorPosition,at,24))continue;
+                    const double d=std::hypot(at[0]-px,at[1]-py);if(d<bestD){bestD=d;best=a;}}}
+            if(best!=handsWatchGazer){handsWatchGazer=best;handsWatchGazerBytes.reset();
+                if(best)line("nearest gazer "+mod::bosstrap::hexText(best)+" at "+std::to_string(int(bestD))+" m");}
+            if(best){std::vector<uint8_t> b(0x200);if(sampler->read(best,b.data(),b.size())){const auto d=handsWatchGazerBytes.step(b,32);
+                if(!d.empty())line("gazer "+mod::bosstrap::hexText(best)+" ("+std::to_string(int(bestD))+" m): "+d);}}}
         if(handsWatchLog>=HandsWatchMax)note("HANDSWATCH: 400 lines logged; handswatch on starts again\n");
 #else
         (void)now;
@@ -9136,7 +9149,7 @@ struct Runtime final:ds::Transport {
                 if(auto c=mod::spawnreg::parse(text,mod::runStamp()))runSpawnLine(*c);
                 if(auto v=mod::spawnreg::parseHandsWatch(text,mod::runStamp())){
                     if(!(config.puppetProbe&&!cargoCommand.empty()))note("HANDSWATCH refused: needs puppet_probe (the lab's command files)\n");
-                    else{handsWatchOn=*v;handsWatchLog=0;handsWatchState.clear();handsWatchH.reset();handsWatchCrowd.reset();
+                    else{handsWatchOn=*v;handsWatchLog=0;handsWatchState.clear();handsWatchH.reset();handsWatchCrowd.reset();handsWatchGazer=0;handsWatchGazerBytes.reset();
                         note(*v?"HANDSWATCH on: the hunter manager, its crowd and the BT state logged on change, twice a second\n":"HANDSWATCH off\n");}}
                 if(auto p=mod::arenakinds::parseProbe(text,mod::runStamp())){
                     const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
