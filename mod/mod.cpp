@@ -139,6 +139,9 @@ constexpr int INVALID_SOCKET=-1;
 #include "bossstate.h"
 #include "unitcensus.h"
 #include "godmode.h"
+#include "muleat.h"
+#include "btareas.h"
+#include "arenakinds.h"
 #include "arenaload.h"
 #include "humanload.h"
 #include "bossapi.h"
@@ -375,9 +378,34 @@ struct Runtime final:ds::Transport {
     // catcherfar ... path=hold: the routes and the engine's weak-reference calls (spawners.h), made once when first needed.
     std::optional<mod::spawners::HoldApi> holdApi;bool holdUnavailable=false;
     // arenaload: what it asked the game for (the forced state of a scene, a mission's activation fact), given back by arenaunload.
-    // One per boss (index 0 titan, 1 whale): a titan and a whale may be loaded at once (research/multiple-bosses.md).
-    std::array<mod::arenaload::State,2> arenaLoads;
-    static size_t arenaIndex(mod::arenaload::Boss b){return b==mod::arenaload::Boss::Titan?0:1;}
+    // One per catcher kind (arenakinds.h): titan, whale, octopus, quad, ghost may be loaded independently.
+    std::array<mod::arenaload::State,size_t(mod::arenakinds::Kind::Count)> arenaLoads;
+    static size_t arenaIndex(mod::arenakinds::Kind k){return size_t(k);}
+    static size_t arenaIndex(mod::arenaload::Boss b){return size_t(mod::arenakinds::ofBoss(b));}
+    mod::muleat::State muleAtState;
+    std::optional<mod::muleat::Api> muleAtApi;
+    uint64_t muleAtPoll=0;
+    mod::muleat::Gate muleAtGate(bool gameContext){
+        mod::muleat::Gate g;g.thread=gameContext;g.lab=config.puppetProbe&&!cargoCommand.empty();
+        if(!sampler)return g;
+        const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+        g.loaded=cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)));
+        g.play=g.loaded&&inWorldNow()&&!inEvent&&!cache.local.vehicle;
+        g.porter=anchorNow().entity;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&g.manager,8);return g;}
+    void runMuleAt(const mod::muleat::Command& c,bool gameContext){
+        if(!sampler)return;
+        const auto g=muleAtGate(gameContext);auto log=[this](const std::string& t){note(t.c_str());};
+        if(!g.lab){log("MULEAT refused: lab command requires puppet_probe\n");return;}
+        try{if(c.verb==mod::muleat::Verb::Census){mod::muleat::census(*sampler,muleAtState,log);return;}
+            if(!muleAtApi)muleAtApi=mod::muleat::native(*sampler);
+            mod::muleat::command(*sampler,c,g,*muleAtApi,muleAtState,log);
+        }catch(const std::exception& e){log(std::string("MULEAT unavailable: ")+e.what()+"\n");}}
+    void tickMuleAt(uint64_t now,bool gameContext){
+        if(!sampler||!muleAtApi)return;
+        auto g=muleAtGate(gameContext);g.play=g.play&&g.lab&&now>=muleAtPoll;
+        if(g.play)muleAtPoll=now+250; // observe every load; poll pending streaming work at 250 ms
+        mod::muleat::tick(*sampler,g,*muleAtApi,muleAtState,
+            [this](const std::string& t){note(t.c_str());});}
     mod::spawners::WarriorState warriorMade;
     mod::spawners::HiggsState higgsMade;
     // humanload (humanload.h): Higgs (index 0) and the WW1 soldiers (1) streamed by Location, given back by humanunload. A
@@ -572,16 +600,17 @@ struct Runtime final:ds::Transport {
     mod::arenaload::Progress runArenaLoad(const mod::arenaload::Command& c,bool gameContext,std::string* last=nullptr){
         namespace al=mod::arenaload;
         const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
-        // Which boss's load: the one named; else the only one asked (arenaloaded polls each, arenaunload needs a name
-        // while both are loaded); a load never takes the other boss's state.
+        // Which kind's load: the one named; else the only one asked (arenaloaded polls each, arenaunload needs a name
+        // while more than one is loaded); a load never takes another kind's state.
         std::vector<size_t> which;
-        if(c.boss)which.push_back(arenaIndex(*c.boss));
+        if(c.kind)which.push_back(arenaIndex(*c.kind));
+        else if(c.boss)which.push_back(arenaIndex(*c.boss));
         else if(c.verb==al::Verb::Loaded||c.verb==al::Verb::Unload){for(size_t i=0;i<arenaLoads.size();++i)if(arenaLoads[i].active)which.push_back(i);}
-        if(c.verb==al::Verb::Unload&&which.size()>1){note("ARENALOAD arenaunload refused: a titan and a whale are loaded: arenaunload titan|whale; nothing written\n");return al::Progress::Refused;}
+        if(c.verb==al::Verb::Unload&&which.size()>1){note("ARENALOAD arenaunload refused: more than one arena is loaded: arenaunload KIND; nothing written\n");return al::Progress::Refused;}
         if(which.empty())which.push_back(0);
         if(c.verb==al::Verb::Loaded&&which.size()>1){
             al::Progress worst=al::Progress::Complete;
-            for(size_t i:which){al::Command one=c;one.boss=i?al::Boss::Whale:al::Boss::Titan;const auto p=runArenaLoad(one,gameContext,last);
+            for(size_t i:which){al::Command one=c;one.kind=mod::arenakinds::Kind(i);one.boss=mod::arenakinds::info(*one.kind).planBoss;const auto p=runArenaLoad(one,gameContext,last);
                 if(p==al::Progress::Refused)worst=p;else if(p==al::Progress::Waiting&&worst==al::Progress::Complete)worst=p;}
             return worst;}
         al::State& state=arenaLoads[which[0]];
@@ -609,7 +638,7 @@ struct Runtime final:ds::Transport {
         const auto progress=al::loaded(*sampler,g,api,state,log);
         if(progress==P::Complete&&!state.held){
             state.held=true;const bool stream=state.stream;
-            mod::spawners::Command keep;keep.verb=mod::spawners::Verb::CatcherKeep;keep.type=al::catcherType(state.boss);
+            mod::spawners::Command keep;keep.verb=mod::spawners::Verb::CatcherKeep;keep.type=al::catcherType(state.kind);
             mod::spawners::Command hold;hold.verb=mod::spawners::Verb::ArenaKeep;hold.mode=1;
             note(("ARENALOAD holds: asking catcherkeep "+std::to_string(keep.type)+(stream?"":" and arenakeep 1")+" (the SPAWN lines follow; catcherkept reads the result)\n").c_str());
             runSpawner(keep,anchorNow(),gameContext);if(!stream)runSpawner(hold,anchorNow(),gameContext);}
@@ -6955,6 +6984,33 @@ struct Runtime final:ds::Transport {
             godmode.tick(*sampler,anchorNow().entity,godGate(gameContext),*godApi,[this](const std::string& t){note((t+"\n").c_str());});
         if(godTried&&now>=godJsonAt){godJsonAt=now+500;godmodeJson=godmode.json(*sampler);}
     }
+    // Ordinary BTs in the open world (btareas.h, lab commands in puppet.cargo).
+    mod::btareas::Holder btAreas;std::optional<mod::btareas::Api> btAreasApi;bool btAreasTried=false;
+    mod::btareas::Api& btAreasAdapter(){
+        if(!btAreasTried){btAreasTried=true;
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+            btAreasApi=mod::btareas::nativeApi(*sampler);
+#else
+            btAreasApi=mod::btareas::Api{};
+#endif
+        }
+        return *btAreasApi;
+    }
+    mod::btareas::Gate btAreasGate(bool gameContext){
+        mod::btareas::Gate g;g.lab=config.puppetProbe&&!cargoCommand.empty();g.thread=gameContext;
+        auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+        g.loaded=cache.available&&u.flagsKnown&&!(u.flags&(mod::ui::LoadingMask|mod::ui::bit(13)));
+        g.inWorld=inWorldNow();g.inEvent=inEvent;g.riding=cache.local.vehicle!=0;return g;
+    }
+    void runBtAreas(const mod::btareas::Command& c,bool gameContext){
+        if(!sampler)return;
+        btAreas.run(*sampler,anchorNow().entity,mod::nowMs(),c,btAreasGate(gameContext),btAreasAdapter(),[this](const std::string& row){note(row.c_str());});
+    }
+    void tickBtAreas(uint64_t now,bool gameContext){
+        if(!sampler||!config.puppetProbe||!gameContext)return;
+        if(btAreas.areaActive()||!btAreas.owned().empty())
+            btAreas.tick(*sampler,anchorNow().entity,now,btAreasGate(gameContext),btAreasAdapter(),[this](const std::string& row){note(row.c_str());});
+    }
     // Lab (`bosslife 1`): read-only, every 2 s while a boss replay runs: the porter's destructibility (entity+0xc0: the
     // floats +0x5c, +0x68 (damage, as Entity_ExportedSetHealth 0x2361d10 -> 0x23ec3f0 writes it), +0x6c, and the
     // resource's +0x24 (full life)), the catchers' lives, and the actor manager's units (their vtables and actor counts)
@@ -8631,7 +8687,7 @@ struct Runtime final:ds::Transport {
 #ifndef MOD_FAKE_NETWORK
                 tickLabTitans(now);
 #endif
-                tickRoomExit(now);tickBossState(now,gameContext);tickGodmode(now,gameContext);}
+                tickRoomExit(now);tickBossState(now,gameContext);tickGodmode(now,gameContext);tickMuleAt(now,gameContext);tickBtAreas(now,gameContext);}
             stage="cargo command";stages.enter("cargo command",mod::nowUs());
 #ifdef MOD_FAKE_NETWORK
             // The fake world has no cargo calls, so nothing there takes puppet.cargo. It takes the one line whose effect is
@@ -8683,9 +8739,15 @@ struct Runtime final:ds::Transport {
                         cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)))};
                     mod::arenaplan::inspect(*sampler,*boss,g,mod::arenaplan::native(sampler->base),
                         [this](const std::string& row){note(row.c_str());});}
+                if(auto c=mod::muleat::parse(text,mod::runStamp()))runMuleAt(*c,gameContext);
                 if(auto c=mod::arenaload::parse(text,mod::runStamp()))runArenaLoad(*c,gameContext);
                 if(auto c=mod::humanload::parse(text,mod::runStamp()))runHumanLoad(*c,gameContext);
                 if(auto c=mod::bossapi::parse(text,mod::runStamp()))runBossLine(*c);
+                if(auto p=mod::arenakinds::parseProbe(text,mod::runStamp())){
+                    const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+                    const mod::arenakinds::Gate g{config.puppetProbe&&!cargoCommand.empty(),gameContext,
+                        cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)))};
+                    mod::arenakinds::probe(*sampler,*p,g,[this](const std::string& row){note(row.c_str());});}
                 if(auto r=mod::multiboss::parse(text,mod::runStamp()))runMultiboss(*r,gameContext);
                 if(auto c=mod::bossstate::parse(text,mod::runStamp()))runBossState(*c,gameContext);
                 if(auto c=mod::unitcensus::parse(text,mod::runStamp()))runUnitCensus(*c,gameContext);
@@ -9245,6 +9307,7 @@ struct Runtime final:ds::Transport {
                 else if(auto spawn=mod::spawners::parse(text,mod::runStamp());spawn){
                     if(spawn->keyed)spawn->fights=uint8_t(fightCap.value);   // the lab's limit (multiboss cap); the job runner sets its own
                     runSpawner(*spawn,anchor,gameContext);}
+                else if(auto bt=mod::btareas::parse(text,mod::runStamp());bt)runBtAreas(*bt,gameContext);
                 else if(list) {
                     // Every record in use within `list` metres of the porter (0 = all): slot, +1c, +20, hash, position.
                     uint64_t manager=0;std::vector<mod::cargo::Record> records;

@@ -1,0 +1,351 @@
+// Game-free fake-memory tests of ordinary BT open-world lab commands (btareas.h).
+#include "btareas.h"
+#include <cmath>
+#include <cstring>
+#include <iostream>
+#include <map>
+#include <stdexcept>
+#include <string>
+#include <vector>
+using namespace mod::btareas;
+#define CHECK(x) do{if(!(x))throw std::runtime_error(std::string(#x)+" line "+std::to_string(__LINE__));}while(0)
+
+namespace {
+struct World {
+    static constexpr uint64_t B=0x140000000ULL;
+    static constexpr uint64_t Porter1=0x200000,Porter2=0x210000;
+    static constexpr uint64_t G=0x300000,G2=0x308000,H=0x310000,J=0x318000,C=0x320000,M=0x330000,M2=0x338000,W=0x340000,SM=0x350000;
+    static constexpr uint64_t AreaArr=0x360000,ActiveArr=0x361000,Area1=0x370000,Area2=0x371000;
+    static constexpr uint64_t ClearedArr=0x380000;
+    static constexpr uint64_t UnitArr=0x390000,GazerUnit=0x3a0000,JellyUnit=0x3a1000;
+    static constexpr uint64_t GazerActors=0x3b0000,GazerA0=0x3b1000,GazerA1=0x3b2000,GazerRes=0x3b8000;
+    static constexpr uint64_t JellyActors=0x3c0000,JellyA0=0x3c1000,JellyRes=0x3c8000;
+    static constexpr uint64_t BodyHandle=0x3d0000,BodyEntry=0x3d1000,BodyObj=0x3d2000,BodyLocStr=0x3d3000;
+    static constexpr uint64_t DerivedSceneVt=0x3d99000,DerivedSceneFn=0x100100,DerivedSceneType=0x4b29900;
+    static constexpr uint64_t OtherTypeFn=0x100200,OtherTypeDesc=0x4b29f00;
+    static constexpr uint64_t GazerActorVt=0x3da5100,GazerSetupRva=GazerSetupFn;
+    static constexpr uint64_t JellyActorVt=0x3da8100,JellySetupRva=JellyfishSetupFn;
+
+    std::map<uint64_t,uint8_t> mem;
+    unsigned rainCalls=0;float lastRainLifetime=0.f;uint64_t lastOwner=0;Vec3 lastRainAt{};float lastRainRadius=0.f;
+    unsigned insertCalls=0,releaseCalls=0;
+    bool insertFails=false,lookupWrongPool=false,releaseFails=false,pokeFails=false;
+    std::map<uint32_t,uint64_t> nativeLookup;
+
+    template<class T> void put(uint64_t at,const T& v){
+        const auto* p=reinterpret_cast<const uint8_t*>(&v);
+        for(size_t i=0;i<sizeof(T);++i)mem[at+i]=p[i];
+    }
+    template<class T> T get(uint64_t at) const {
+        T v{};auto* p=reinterpret_cast<uint8_t*>(&v);
+        for(size_t i=0;i<sizeof(T);++i){auto it=mem.find(at+i);if(it!=mem.end())p[i]=it->second;}
+        return v;
+    }
+    void putBytes(uint64_t at,const void* src,size_t n){
+        const auto* p=static_cast<const uint8_t*>(src);
+        for(size_t i=0;i<n;++i)mem[at+i]=p[i];
+    }
+    void putStr(uint64_t at,const std::string& s){putBytes(at,s.c_str(),s.size()+1);}
+    void zero(uint64_t at,size_t n){for(size_t i=0;i<n;++i)mem[at+i]=0;}
+    bool read(uint64_t at,void* dst,size_t n) const {
+        auto* p=static_cast<uint8_t*>(dst);
+        for(size_t i=0;i<n;++i){auto it=mem.find(at+i);if(it==mem.end())return false;p[i]=it->second;}
+        return true;
+    }
+    mod::discovery::Sampler sampler() const {return {[this](uint64_t a,void* p,size_t n){return read(a,p,n);},B};}
+
+    // Install a getter function `lea rax,[rip+disp32]; ret` at fnRva returning typeRva.
+    void installTypeGetter(uint64_t vtRva,uint64_t fnRva,uint64_t typeRva,uint16_t id,uint16_t range){
+        put(B+vtRva,B+fnRva);
+        const int32_t disp=int32_t(int64_t(B+typeRva)-int64_t(B+fnRva+7));
+        uint8_t code[8]={0x48,0x8d,0x05,0,0,0,0,0xc3};
+        std::memcpy(code+3,&disp,4);
+        putBytes(B+fnRva,code,8);
+        put(B+typeRva+TypeIdOffset,id);
+        put(B+typeRva+TypeRangeOffset,range);
+    }
+
+    World(){
+        // Weather & actor pinned prologues.
+        const uint8_t rainBytes[32]={0x48,0x83,0xec,0x48,0x0f,0xb6,0x44,0x24,0x78,0xc5,0xfa,0x10,0x05,0x97,0xa3,0xd7,
+                                     0x00,0x88,0x44,0x24,0x38,0x48,0x8b,0x44,0x24,0x70,0x48,0x89,0x44,0x24,0x30,0xc6};
+        const uint8_t clearBytes[32]={0x48,0x83,0xec,0x48,0x0f,0xb6,0x44,0x24,0x78,0xc5,0xfa,0x10,0x05,0xe3,0x2f,0xd7,
+                                      0x00,0x88,0x44,0x24,0x38,0x48,0x8b,0x44,0x24,0x70,0x48,0x89,0x44,0x24,0x30,0xc6};
+        const uint8_t insBytes[16]={0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48};
+        const uint8_t byIdBytes[16]={0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83};
+        const uint8_t relBytes[16]={0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48};
+        putBytes(B+WeatherRainFn,rainBytes,32);
+        putBytes(B+WeatherClearFn,clearBytes,32);
+        putBytes(B+GenericInsertFn,insBytes,16);
+        putBytes(B+ActorByIdFn,byIdBytes,16);
+        putBytes(B+ActorReleaseFn,relBytes,16);
+
+        // Reflection descriptors: Scene base [100..110], DerivedScene id=105, Unrelated id=200.
+        put(B+SceneTypeDesc+TypeIdOffset,uint16_t(100));
+        put(B+SceneTypeDesc+TypeRangeOffset,uint16_t(10));
+        installTypeGetter(DerivedSceneVt,DerivedSceneFn,DerivedSceneType,105,0);
+        installTypeGetter(0x3d99100,OtherTypeFn,OtherTypeDesc,200,0);
+
+        // Managers.
+        put(B+GazerManagerSlot,G);zero(G,0x400);put(G,B+0x3d99100);
+        put(G+GazerTimefall,uint8_t(0));put(G+GazerLiveIds,int32_t(1));
+        put(G+GazerAreas,int32_t(2));put(G+GazerAreaArray,AreaArr);
+        put(G+GazerActiveAreas,int32_t(1));put(G+GazerActiveAreaArray,ActiveArr);
+        put(AreaArr,Area1);put(AreaArr+8,Area2);
+        put(ActiveArr,Area1); // Area1 is active, Area2 is inactive!
+
+        // Area1: active, derived Scene class at (668, 252, 175) r=250.
+        zero(Area1,0x300);put(Area1,B+DerivedSceneVt);
+        put(Area1+AreaPosition,Vec3{668.0,252.0,175.0});put(Area1+AreaRadius,250.f);
+        put(Area1+AreaFlag,uint8_t(1));put(Area1+AreaUuid,Uuid{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16});
+        put(Area1+AreaStream,uint8_t(2));put(Area1+AreaActive,uint8_t(1));
+        // Area2: inactive, unrelated vtable at (1500, 1500, 100) r=200.
+        zero(Area2,0x300);put(Area2,B+0x3d99100);
+        put(Area2+AreaPosition,Vec3{1500.0,1500.0,100.0});put(Area2+AreaRadius,200.f);
+        put(Area2+AreaFlag,uint8_t(0));put(Area2+AreaUuid,Uuid{2,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17});
+
+        put(B+HunterManagerSlot,H);zero(H,0x200);put(H,B+0x3d99100);put(H+HunterCrowd,uint64_t(0));
+        put(B+JellyfishManagerSlot,J);zero(J,0x200);put(J,B+0x3d99100);
+        put(B+CatcherManagerSlot,C);zero(C,0x400);put(C+TerritoryCount,int32_t(1));
+        put(C+ClearedCount,int32_t(0));put(C+ClearedArray,ClearedArr);
+        put(B+WeatherStateSlot,W);zero(W,0x100);
+        put(B+StreamManagerSlot,SM);zero(SM,0x100);
+
+        // Actor manager & units.
+        put(B+ActorManagerSlot,M);zero(M,0x500);
+        put(M+Units,int32_t(2));put(M+UnitArray,UnitArr);
+        put(UnitArr,GazerUnit);put(UnitArr+8,JellyUnit);
+
+        // Gazer unit vtable & setup.
+        put(B+GazerUnitVtable+UnitInsertSlot,B+GenericInsertFn);
+        put(B+GazerUnitVtable+UnitKindSlot,B+0x19be000);
+        put(B+GazerActorVt+ActorSetupSlot,B+GazerSetupRva);
+        zero(GazerUnit,0x100);put(GazerUnit,B+GazerUnitVtable);
+        put(GazerUnit+UnitFirst,uint32_t(0));put(GazerUnit+UnitPool,uint32_t(2));
+        put(GazerUnit+UnitActors,GazerActors);put(GazerUnit+UnitResource,GazerRes);
+        put(GazerActors,GazerA0);put(GazerActors+8,GazerA1);
+        zero(GazerA0,0x200);put(GazerA0,B+GazerActorVt);put(GazerA0+ActorId,uint32_t((5u<<13)|0));put(GazerA0+ActorLive,uint8_t(1));put(GazerA0+ActorLod,uint32_t(2));
+        zero(GazerA1,0x200);put(GazerA1,B+GazerActorVt);put(GazerA1+ActorId,uint32_t((5u<<13)|1));put(GazerA1+ActorLive,uint8_t(0));
+        // Gazer unit resource with loaded body stream.
+        zero(GazerRes,0x100);put(GazerRes,B+0x3d99100);put(GazerRes+ResourcePool,uint32_t(2));put(GazerRes+ResourceEntities,uint32_t(2));
+        put(GazerRes+ResourceUuid,Uuid{0xaa,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15});
+        put(GazerRes+ResourceBodyStream,BodyHandle);
+        put(BodyHandle,BodyEntry);put(BodyHandle+8,(uint64_t(0xf9)<<52)|SM);
+        zero(BodyEntry,0x40);put(BodyEntry,BodyLocStr);put(BodyEntry+EntryObject,BodyObj);
+        putStr(BodyLocStr,"ds/entities/npc/gazers/pe_gazer");
+
+        // Jellyfish unit.
+        put(B+JellyfishUnitVtable+UnitInsertSlot,B+GenericInsertFn);
+        put(B+JellyfishUnitVtable+UnitKindSlot,B+0x19be010);
+        put(B+JellyActorVt+ActorSetupSlot,B+JellySetupRva);
+        zero(JellyUnit,0x100);put(JellyUnit,B+JellyfishUnitVtable);
+        put(JellyUnit+UnitFirst,uint32_t(0));put(JellyUnit+UnitPool,uint32_t(1));
+        put(JellyUnit+UnitActors,JellyActors);put(JellyUnit+UnitResource,JellyRes);
+        put(JellyActors,JellyA0);
+        zero(JellyA0,0x200);put(JellyA0,B+JellyActorVt);put(JellyA0+ActorId,uint32_t((6u<<13)|0));put(JellyA0+ActorLive,uint8_t(0));
+        zero(JellyRes,0x100);put(JellyRes,B+0x3d99100);put(JellyRes+ResourcePool,uint32_t(1));put(JellyRes+ResourceEntities,uint32_t(1));
+        put(JellyRes+ResourceBodyStream,BodyHandle);
+    }
+
+    Api api(){
+        Api a;
+        a.rain=[this](const Vec3& at,float r,float life,uint64_t owner){
+            ++rainCalls;lastRainAt=at;lastRainRadius=r;lastRainLifetime=life;lastOwner=owner;return owner!=0;
+        };
+        a.poke=[this](uint64_t at,const void* from,size_t n){
+            if(pokeFails)return true; // pretend write succeeded without changing memory -> readback mismatch!
+            putBytes(at,from,n);return true;
+        };
+        a.insert=[this](uint64_t unit,const Vec3& at,uint32_t& outId){
+            ++insertCalls;
+            if(insertFails)return false;
+            const uint32_t pool=get<uint32_t>(unit+UnitPool);
+            const uint64_t arr=get<uint64_t>(unit+UnitActors);
+            for(uint32_t i=0;i<pool;++i){
+                const uint64_t actor=get<uint64_t>(arr+8*uint64_t(i));
+                if(actor&&get<uint8_t>(actor+ActorLive)==0){
+                    put(actor+ActorLive,uint8_t(1));
+                    put(actor+ActorPos,at);
+                    outId=get<uint32_t>(actor+ActorId);
+                    nativeLookup[outId]=lookupWrongPool?0x999900:actor;
+                    return true;
+                }
+            }
+            return false;
+        };
+        a.findActor=[this](uint32_t id){
+            auto it=nativeLookup.find(id);return it==nativeLookup.end()?uint64_t(0):it->second;
+        };
+        a.releaseActor=[this](uint32_t id){
+            ++releaseCalls;
+            if(releaseFails)return false;
+            auto it=nativeLookup.find(id);
+            if(it==nativeLookup.end())return false;
+            const uint64_t actor=it->second;
+            if(actor!=0x999900)put(actor+ActorLive,uint8_t(0));
+            nativeLookup.erase(it);
+            return true;
+        };
+        return a;
+    }
+};
+
+Gate openGate(){return {true,true,true,true,false,false,false};}
+
+void testParseAndGate(){
+    CHECK(parse("btinv s","s")&&parse("btinv s","s")->verb==Verb::Inv);
+    CHECK(parse("btarea_state s","s")&&parse("btarea_state s","s")->verb==Verb::AreaState);
+    CHECK(parse("btarea_drop s","s")&&parse("btarea_drop s","s")->verb==Verb::AreaDrop);
+    CHECK(parse("btrelease s","s")&&parse("btrelease s","s")->verb==Verb::Release);
+    CHECK(!parse("btinv wrong","s")&&!parse("btinv s","")&&!parse("btinv","s"));
+
+    auto a=parse("btarea 100 200 50 120 3 move force s","s");
+    CHECK(a&&a->verb==Verb::Area&&a->at[0]==100.0&&a->radius==120.f&&a->density==3&&a->move&&a->force);
+    CHECK(!parse("btarea 100 200 50 5 s","s"));       // radius below MinRadius
+    CHECK(!parse("btarea 100 200 50 600 s","s"));     // radius above MaxRadius
+    CHECK(!parse("btarea 200000 0 0 100 s","s"));     // coord out of bounds
+    CHECK(!parse("btarea nan 0 0 100 s","s"));
+
+    auto t=parse("btat gazer 10 20 30 s","s");
+    CHECK(t&&t->verb==Verb::At&&t->kind==Kind::Gazer&&!t->force);
+    auto tf=parse("btat jellyfish 10 20 30 force s","s");
+    CHECK(tf&&tf->kind==Kind::Jellyfish&&tf->force);
+    auto th=parse("btat hands 10 20 30 s","s");
+    CHECK(th&&th->kind==Kind::Hands);
+    auto thu=parse("btat hunter 10 20 30 s","s");
+    CHECK(thu&&thu->kind==Kind::Hands);
+    CHECK(!parse("btat catcher 10 20 30 s","s"));
+    CHECK(!parse("btat gazer 200000 0 0 s","s"));
+
+    Gate g=openGate();
+    CHECK(refusal(g,Verb::Area).empty());
+    g.lab=false;CHECK(!refusal(g,Verb::Inv).empty());
+    g=openGate();g.thread=false;CHECK(!refusal(g,Verb::Inv).empty());
+    g=openGate();g.loaded=false;CHECK(!refusal(g,Verb::AreaDrop).empty());
+    g=openGate();g.inEvent=true;CHECK(!refusal(g,Verb::Area).empty()&&refusal(g,Verb::AreaDrop).empty());
+    g=openGate();g.riding=true;CHECK(!refusal(g,Verb::At).empty()&&refusal(g,Verb::Release).empty());
+    g=openGate();g.inWorld=false;CHECK(!refusal(g,Verb::Area).empty()&&refusal(g,Verb::Inv).empty());
+    g=openGate();g.lab=false;g.job=true;CHECK(refusal(g,Verb::Area).empty());   // a job caller needs no lab
+    CHECK(parse("btarea 100 200 50 100 2000 s","s")&&!parse("btarea 100 200 50 100 9000 s","s"));   // no density cap below the pool bound
+}
+
+void testDerivedAndInv(){
+    World w;auto s=w.sampler();
+    CHECK(isDerivedFrom(s,World::Area1,SceneTypeDesc));
+    CHECK(!isDerivedFrom(s,World::Area2,SceneTypeDesc));
+    auto snap=readSnapshot(s);
+    CHECK(snap.areas.size()==2&&snap.areas[0].sceneDerived&&snap.areas[0].active&&!snap.areas[1].sceneDerived&&!snap.areas[1].active);
+    CHECK(snap.units.size()==2&&snap.units[0].kind==Kind::Gazer&&snap.units[0].insertRva==GenericInsertFn);
+    CHECK(snap.units[0].freeActor==World::GazerA1&&snap.units[0].freeActorSetupRva==World::GazerSetupRva);
+    Holder h;std::string logged;
+    CHECK(h.run(s,World::Porter1,1000,*parse("btinv s","s"),openGate(),w.api(),[&](const std::string& r){logged+=r;}));
+    CHECK(logged.find("sceneDerived=yes")!=std::string::npos&&logged.find("0x2dcff20")!=std::string::npos);
+}
+
+void testAreaRainClearedMoveAndDrop(){
+    // Cleared sphere refusal.
+    {World w;w.put(World::C+ClearedCount,int32_t(1));
+     w.put(World::ClearedArr,std::array<float,4>{100.f,200.f,80.f,120.f});
+     auto s=w.sampler();Holder h;
+     CHECK(!h.run(s,World::Porter1,1000,*parse("btarea 110 210 50 100 s","s"),openGate(),w.api(),{}));
+     CHECK(!h.areaActive()&&w.rainCalls==0);}
+
+    // Pin mismatch refusal.
+    {World w;w.put(World::B+WeatherRainFn,uint8_t(0x90));auto s=w.sampler();Holder h;
+     CHECK(!h.run(s,World::Porter1,1000,*parse("btarea 670 250 175 100 s","s"),openGate(),w.api(),{}));
+     CHECK(!h.areaActive()&&w.rainCalls==0);}
+
+    // Existing covering BT area: rain only, no mutation, second btarea refused, renewal cadence, drop expires rain.
+    {World w;auto s=w.sampler();Holder h;auto api=w.api();
+     CHECK(h.run(s,World::Porter1,1000,*parse("btarea 670 250 175 100 s","s"),openGate(),api,{}));
+     CHECK(h.areaActive()&&h.area().area==World::Area1&&w.rainCalls==1&&w.lastRainLifetime==RainLifetime&&w.lastOwner==h.ownerKey());
+     CHECK(!h.run(s,World::Porter1,2000,*parse("btarea 670 250 175 100 s","s"),openGate(),api,{})); // already active
+     h.tick(s,World::Porter1,5000,openGate(),api,{});
+     CHECK(w.rainCalls==1); // before RenewMs
+     h.tick(s,World::Porter1,1000+RenewMs,openGate(),api,{});
+     CHECK(w.rainCalls==2); // renewed at RenewMs
+     CHECK(h.run(s,World::Porter1,20000,*parse("btarea_drop s","s"),openGate(),api,{}));
+     CHECK(!h.areaActive()&&w.rainCalls==3&&w.lastRainLifetime==RainExpire);}
+
+    // `move` is refused (not verified): nothing written, no rain, no area.
+    {World w;auto s=w.sampler();Holder h;std::string logged;
+     const Vec3 before=w.get<Vec3>(World::Area2+AreaPosition);
+     CHECK(!h.run(s,World::Porter1,1000,*parse("btarea 3000 3000 50 120 move s","s"),openGate(),w.api(),[&](const std::string& r){logged+=r;}));
+     CHECK(!h.areaActive()&&w.rainCalls==0&&logged.find("not verified")!=std::string::npos);
+     CHECK(w.get<Vec3>(World::Area2+AreaPosition)==before);}
+
+    // Two Holders keep their own rain records (each its own owner key).
+    {World w;auto s=w.sampler();Holder h1,h2;auto api=w.api();
+     CHECK(h1.run(s,World::Porter1,1000,*parse("btarea 670 250 175 100 s","s"),openGate(),api,{}));
+     const uint64_t k1=w.lastOwner;
+     CHECK(h2.place(s,World::Porter1,1000,Vec3{3000,3000,50},120,0,openGate(),api,{}));
+     CHECK(w.lastOwner!=k1&&w.lastOwner==h2.ownerKey()&&k1==h1.ownerKey());}
+}
+
+void testSingleBtsAndWorldReset(){
+    // Hands always refused with the explicit binary-gap reason (not accidental missing-unit fallback).
+    {World w;auto s=w.sampler();Holder h;std::string logged;
+     CHECK(!h.run(s,World::Porter1,1000,*parse("btat hands 10 20 30 force s","s"),openGate(),w.api(),[&](const std::string& r){logged+=r;}));
+     CHECK(w.insertCalls==0&&logged.find("not verified")!=std::string::npos);}
+
+    // A free actor whose setup is not the one read in ds.exe is refused.
+    {World w;w.put(World::B+World::GazerActorVt+ActorSetupSlot,World::B+0x2991234);auto s=w.sampler();Holder h;std::string logged;
+     CHECK(!h.run(s,World::Porter1,1000,*parse("btat gazer 10 20 30 s","s"),openGate(),w.api(),[&](const std::string& r){logged+=r;}));
+     CHECK(w.insertCalls==0&&h.owned().empty()&&logged.find("not verified")!=std::string::npos);}
+
+    // The typed API spawns without `force` and without the lab (a job caller); the gazer resource's R+0x24 is raised
+    // by one per owned gazer and put back after the release.
+    {World w;auto s=w.sampler();Holder h;auto api=w.api();Gate g=openGate();g.lab=false;g.job=true;
+     CHECK(w.get<uint32_t>(World::GazerRes+ResourceEntities)==2);
+     CHECK(h.spawn(s,World::Porter1,1000,Kind::Gazer,Vec3{10,20,30},g,api,{}));
+     CHECK(h.owned().size()==1&&w.get<uint32_t>(World::GazerRes+ResourceEntities)==3&&h.raise().written==3);
+     CHECK(h.releaseAll(s,World::Porter1,1100,g,api,{}));
+     CHECK(h.owned().empty()&&w.get<uint32_t>(World::GazerRes+ResourceEntities)==2&&!h.raise().resource);}
+
+    // Wrong unit vt[+0x28] refused.
+    {World w;w.put(World::B+GazerUnitVtable+UnitInsertSlot,World::B+0x1111111);auto s=w.sampler();Holder h;
+     CHECK(!h.run(s,World::Porter1,1000,*parse("btat gazer 10 20 30 force s","s"),openGate(),w.api(),{}));
+     CHECK(w.insertCalls==0);}
+
+    // Unloaded body stream refused.
+    {World w;w.put(World::BodyHandle+8,World::SM);auto s=w.sampler();Holder h;
+     CHECK(!h.run(s,World::Porter1,1000,*parse("btat gazer 10 20 30 force s","s"),openGate(),w.api(),{}));
+     CHECK(w.insertCalls==0);}
+
+    // Post-insert wrong-pool lookup triggers immediate release & refusal.
+    {World w;w.lookupWrongPool=true;auto s=w.sampler();Holder h;
+     CHECK(!h.run(s,World::Porter1,1000,*parse("btat gazer 10 20 30 force s","s"),openGate(),w.api(),{}));
+     CHECK(w.insertCalls==1&&w.releaseCalls==1&&h.owned().empty());}
+
+    // Force spawn gazer + jellyfish, verify release failure retains ownership, then clean release.
+    {World w;auto s=w.sampler();Holder h;auto api=w.api();
+     CHECK(h.run(s,World::Porter1,1000,*parse("btat gazer 10 20 30 force s","s"),openGate(),api,{}));
+     CHECK(h.run(s,World::Porter1,1100,*parse("btat jellyfish 15 25 35 force s","s"),openGate(),api,{}));
+     CHECK(h.owned().size()==2);
+     w.releaseFails=true;
+     CHECK(!h.run(s,World::Porter1,1200,*parse("btrelease s","s"),openGate(),api,{}));
+     CHECK(h.owned().size()==2); // ownership kept when release unverified
+     w.releaseFails=false;
+     CHECK(h.run(s,World::Porter1,1300,*parse("btrelease s","s"),openGate(),api,{}));
+     CHECK(h.owned().empty()&&w.get<uint8_t>(World::GazerA1+ActorLive)==0&&w.get<uint8_t>(World::JellyA0+ActorLive)==0);}
+
+    // World change forgets moved area and owned actors WITHOUT writing to old area or releasing old ids!
+    {World w;auto s=w.sampler();Holder h;auto api=w.api();
+     CHECK(h.run(s,World::Porter1,1000,*parse("btarea 670 250 175 120 1 force s","s"),openGate(),api,{}));
+     CHECK(h.areaActive()&&h.owned().size()==1&&w.get<uint32_t>(World::GazerRes+ResourceEntities)==3);
+     const unsigned relBefore=w.releaseCalls;
+     h.tick(s,World::Porter2,2000,openGate(),api,{});
+     CHECK(!h.areaActive()&&h.owned().empty()&&h.worldResets()==1);
+     CHECK(w.releaseCalls==relBefore); // never released old id in new world
+     CHECK(w.get<uint32_t>(World::GazerRes+ResourceEntities)==3);} // the raise is forgotten, not written back in another world
+}
+}
+
+int main(){
+    testParseAndGate();
+    testDerivedAndInv();
+    testAreaRainClearedMoveAndDrop();
+    testSingleBtsAndWorldReset();
+    std::cout<<"btareas_test ok\n";
+    return 0;
+}
