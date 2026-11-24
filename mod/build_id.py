@@ -11,6 +11,7 @@ names += ['jobs.h', 'jobs.cpp', 'hostile.h', 'hostile.cpp', 'jobaction.h', 'joba
 names += ['muleat.h', 'muleat.cpp']
 names += ['storyjobs.inc', 'jobboard.h', 'jobboard.cpp']
 names += ['unitcensus.h', 'unitcensus.cpp']
+names += ['spawnkinds.h', 'spawnreg.h', 'spawnreg.cpp']
 for name in names:
     b = (root/name).read_bytes()
     h.update(name.encode()+b'\0'+len(b).to_bytes(8, 'little')+b)

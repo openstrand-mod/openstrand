@@ -11,12 +11,14 @@ std::string where(const Vec3& v){std::ostringstream o;o<<std::fixed<<std::setpre
 bool finite(const Vec3& v){return std::all_of(v.begin(),v.end(),[](double x){return std::isfinite(x)&&std::fabs(x)<100000;});}
 template<class T> bool rd(const discovery::Sampler& s,uint64_t a,T& v){return a&&s.read(a,&v,sizeof v);}
 }
-const char* name(Kind k){return k==Kind::Titan?"titan":"whale";}
+const char* name(Kind k){static const char* const n[]={"titan","whale","octopus","quad","ghost"};return n[size_t(k)];}
+std::optional<Kind> kindNamed(const std::string& t){for(size_t i=0;i<Kinds;++i)if(t==name(Kind(i)))return Kind(i);return std::nullopt;}
+double defaultSpread(Kind k){static const double r[]={TitanSpread,WhaleSpread,OctopusSpread,QuadSpread,GhostSpread};return r[size_t(k)];}
 const char* name(Behaviour b){return b==Behaviour::Hold?"hold":b==Behaviour::Toward?"toward":"roam";}
 const char* name(State s){static const char* n[]={"queued","spawning","fighting","releasing","gone","refused"};return n[size_t(s)];}
-uint8_t catcherType(Kind k){return k==Kind::Titan?3:2;}
+uint8_t catcherType(Kind k){static const uint8_t t[]={3,2,0,1,4};return t[size_t(k)];}
 std::vector<Vec3> points(const Placement& p){
-    std::vector<Vec3> out;const double r=p.spread>=0?p.spread:(p.kind==Kind::Titan?TitanSpread:WhaleSpread);
+    std::vector<Vec3> out;const double r=p.spread>=0?p.spread:defaultSpread(p.kind);
     for(uint32_t i=0;i<p.count;++i){Vec3 v=p.at;
         if(p.count>1){const double a=6.283185307179586*double(i)/double(p.count);v[0]+=r*std::cos(a);v[1]+=r*std::sin(a);}
         out.push_back(v);}
@@ -37,7 +39,13 @@ std::vector<uint32_t> Director::place(const Placement& p,std::string& why){
 #ifndef MUTANT_BOSSAPI_WHALE_HOLD
     if(p.kind==Kind::Whale&&p.behaviour==Behaviour::Hold){why="a whale cannot hold: its AI follows the porter at 200 m (wait_position, MsgUpdateAIFact 0x2a67e20); roam instead";return keys;}
 #endif
-    const size_t total=alive(Kind::Titan)+alive(Kind::Whale)+queued(Kind::Titan)+queued(Kind::Whale);
+#ifndef MUTANT_BOSSAPI_CATCHER_PATH
+    if((p.kind==Kind::Octopus||p.kind==Kind::Quad||p.kind==Kind::Ghost)&&p.behaviour!=Behaviour::Roam){why=std::string("hold and toward are the titan path's: ")+name(p.kind)+" fights roam in their territory";return keys;}
+#endif
+#ifndef MUTANT_BOSSAPI_GHOST_ONE
+    if(p.kind==Kind::Ghost&&alive(Kind::Ghost)+queued(Kind::Ghost)+p.count>1){why="one ghost at a time: its unit is the area file's own, with a pool of 1";return keys;}
+#endif
+    size_t total=0;for(size_t i=0;i<Kinds;++i)total+=alive(Kind(i))+queued(Kind(i));
 #ifndef MUTANT_BOSSAPI_LIMIT
     if(total+p.count>MaxBosses){why=std::to_string(total)+" boss(es) alive or queued: at most "+std::to_string(MaxBosses)+" at once";return keys;}
 #endif
@@ -135,11 +143,12 @@ void Director::step(const Look& look,const Exec& x,uint64_t now){
             const auto r=x.whaleFix(key);
             if(r=="ok"||r=="fixed"){b.fixed=true;x.log("BOSSAPI "+hex(key)+" whale controller: "+r+"\n");}
             else if(now-b.since>SpawnMs){b.fixed=true;b.why="controller: "+r;x.log("BOSSAPI "+hex(key)+" whale controller NOT checked: "+r+"\n");}}}
-    for(Kind k:{Kind::Titan,Kind::Whale})if(stepKind(k,x,now))return;
+    for(size_t i=0;i<Kinds;++i)if(stepKind(Kind(i),x,now))return;
 }
 std::string Director::census()const{
     std::ostringstream o;
-    for(Kind k:{Kind::Titan,Kind::Whale}){const auto& L=loads_[size_t(k)];
+    for(size_t i=0;i<Kinds;++i){const Kind k=Kind(i);const auto& L=loads_[i];
+        if(i>=2&&L.state==Load::None&&!alive(k)&&!queued(k))continue;   // the octopus and the quad only when used
         static const char* s[]={"none","loading","ready","unloading"};
         o<<"BOSSAPI "<<name(k)<<": load "<<s[L.state]<<(L.stale?" (the old world's)":"")<<" pool "<<L.pool<<", "<<alive(k)<<" alive, "<<queued(k)<<" queued\n";}
     for(const auto& [key,b]:bosses_)o<<"BOSSAPI "<<hex(key)<<" "<<name(b.kind)<<" "<<name(b.state)<<" at "<<where(b.at)<<" ("<<name(b.behaviour)<<")"
@@ -194,7 +203,7 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         c.key=uint32_t(std::stoul(w[1].substr(2),nullptr,16));return c;}
     if(w[0]!="bossplace"||w.size()<6)return std::nullopt;
     c.verb=Verb::Place;auto& p=c.placement;
-    if(w[1]=="titan")p.kind=Kind::Titan;else if(w[1]=="whale")p.kind=Kind::Whale;else return std::nullopt;
+    if(auto k=kindNamed(w[1]))p.kind=*k;else return std::nullopt;
     try{
         size_t used=0;const unsigned long n=std::stoul(w[2],&used);if(used!=w[2].size()||n<1||n>MaxBosses)return std::nullopt;p.count=uint32_t(n);
         for(int i=0;i<3;++i){p.at[size_t(i)]=std::stod(w[size_t(3+i)],&used);if(used!=w[size_t(3+i)].size())return std::nullopt;}

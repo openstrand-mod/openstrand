@@ -1,0 +1,107 @@
+# Spawn registry
+
+One front door to place every boss and enemy the mod can make, at will, for Strandbox, the jobs and the lab.
+Engineering reference. Paths are relative to the repository root; a file name without a folder is in `mod/`. Status:
+In development (2026-11-24), game-free tests only; [STATUS.md](../../../STATUS.md). The job action is in
+[jobs.md](jobs.md#interfaces-as-built); the lab lines in [debug-menu.md](../debug-menu.md).
+
+- [Kinds](#kinds)
+- [What a placement does](#what-a-placement-does)
+- [Lab lines](#lab-lines)
+- [Jobs and Strandbox](#jobs-and-strandbox)
+- [Tests](#tests)
+
+## Kinds
+
+`spawnkinds.h` is the table (header-only, read by the job format, Strandbox and the registry). Each kind names its
+spawner (family), how its unit gets into the world, the behaviours it takes, its default spread and its ceiling alive
+at once. A kind refused in this build carries its reason; a job may name it and is refused when it would run.
+
+| Kind | Family (spawner) | Unit | Behaviours | Status |
+|---|---|---|---|---|
+| `titan` | boss (`bossapi.h`) | arena streamed on demand | hold, roam, toward | Ready; live 2026-11-24 |
+| `whale` | boss | arena streamed on demand | roam, toward | Ready; live 2026-11-24 |
+| `octopus` | boss | arena streamed on demand (`scn_00130_bt107_boss_octopus_objects`) | roam | Ready; not run live |
+| `quad` | boss | arena streamed on demand (`scn_00430_bt213_boss_quad_objects`) | roam | Ready; not run live |
+| `ghost` | boss (`bossapi.h`, `ghostkeep`, lab only) | resident in the area files (pool 1); fought on a territory of the mod's copied from the octopus's | roam, one at a time | Refused: crashed live (a job thread sampled an empty curve about 30 s into its fight); the missing ghost data is not known |
+| `gazer` | BT (`btareas.h`) | resident (pool 256) | roam | Ready; not run live |
+| `jellyfish` | BT | resident (pool 400) | roam | Ready; not run live |
+| `btarea` | BT | resident; the game's rain at the point, spread is its radius (10..500 m), count gazers in it | roam | Ready; not run live |
+| `hands` | BT | | roam | Refused: no call known that makes a hunter crowd at a point; whether a `btarea` with gazers brings the game's own hunters is a live question |
+| `mule`, `demens` | MULE (`muleat.h`) | streamed on demand | roam | Ready; not run live |
+| `mule_friendly` | mule | muleat clones area02's own friendly MULE unit while the porter is in that region | roam | Ready; not run live |
+| `soldier` | human (`humanload.h`) | WW1 area file streamed on demand | roam | Ready; live 2026-11-24 (humanload, warriorat) |
+| `soldier_ww2`, `soldier_vn` | human | the WW2 / Vietnam area file streamed on demand, the unit chosen by its body (`warriors_ww2`, `warriors_vw`) | roam | Ready; not run live |
+| `soldier_afg` | human | the WW2 area file streamed on demand, the `warriors_afg` unit | roam | Ready; not run live |
+| `higgs` | human | his scene file streamed on demand | roam | Ready; not run live through the registry |
+| `cliff`, `cliff_ww2`, `cliff_vn` | human | | roam | Refused: his locator file not found |
+| `gun_ww1`, `launcher`, `plane` | human | WW1 area file streamed on demand (a gun gets a locator of its own) | roam | Ready; not run live |
+| `gun_demens`, `gun_rubber` | human | the open world's own fixed gun units, taken as they are | roam | Ready; not run live |
+
+A streamed kind is loaded with room to grow: twice what is wanted, at least 8, at most its ceiling (`poolFor`), so a
+second group fits beside the first without giving the load back; one too large waits until none of the kind is alive.
+Releasing a group releases its own actor ids only (`releaseOnly`: the spawner's owned list narrowed to the group for the
+release call).
+
+Limits are the spawners' own: one placement asks for at most 64 (`CountMax`: the keyed far fights of
+`multiboss::MaxFights`, `humanload::PoolCeiling`, `humanload::MaxAt`), and a kind's ceiling alive at once is its pool's
+(gazers 256, jellyfish 400, friendly MULEs 48, the WW1 boss fights 64). Units of the MULE class in the WW2, Vietnam
+and area02 files are chosen by the Location of their body data, not by MuleType (MuleType 4 first, then the smallest
+pool, when several share a body); the MuleType is logged once the unit is loaded. A kind whose file is an open-world
+area file (`mule_friendly`) takes the unit already in the world when there is exactly one, with nothing streamed. Pools grow on demand. `spawnreg_test` checks that
+a boss kind is ready exactly when its `arenakinds.cpp` row has a verified file, and that a human kind whose
+`humanload.cpp` file is unknown is refused.
+
+## What a placement does
+
+`Registry::place(kind, point, count, spread, behaviour, yaw, owner)` queues one group under one key, or refuses at once
+(the kind's refusal, a behaviour the kind does not take, a count or spread out of range, the ceiling). Then, on the game
+thread (`tickSpawnReg`):
+
+1. Streamed families (human; MULEs stream per group): the unit is loaded with a pool of every one of the kind alive or
+   queued (`humanload KIND pool N`, then `humanloaded`). A pool too small is raised by giving the load back
+   (`humanunload`) and loading again once none of the kind is alive: a unit reads its pool once, when it is made.
+   The boss family's arenas are loaded by bossapi's Director (`arenaload KIND template pool N`).
+2. One group is placed per tick: bosses as keyed far fights (`catcherfar ... K`), soldiers by `warriorat`, Higgs by
+   `higgsat` at each point of the group's ring, guns, launchers and planes by `humanat`, MULEs by `muleat` (one State
+   per group), gazers and jellyfish by `btat` and BT areas by `btarea` (one Holder per group).
+3. A group whose members are all gone (beaten, their fight ended) is gone.
+4. `release(key)`, `releaseOwner(owner)` (a job trap's tag) or `releaseAll()`: each family's release for that group's
+   members only, tried again every second until done; once nothing of a streamed kind is wanted, its load is given back.
+5. Another world (a load, a Game Over: another porter entity or actor manager): every group is forgotten without a call
+   (its handles name other actors there); loads are given back once the world settled (5 s). A titan fight in a Game
+   Over is ended before the load by the lab titans' watch (`bosstrap.h` `GameOverWatch`).
+
+## Lab lines
+
+`puppet.cargo`, stamped; all need `puppet_probe`.
+
+| Line | Does |
+|---|---|
+| `spawn KIND N X Y Z [hold\|roam\|toward] [spread M] [yaw DEG] [tag K]` | Queues N of KIND at the point (the game's axes, z up); `tag K` makes the group a job trap's |
+| `spawned` | Each load and group: state, alive, place, owner; then the boss API's census |
+| `despawn KEY\|all` | Gives one group or every group back |
+| `despawn tag K` | Gives back every group of a job trap |
+
+The older per-spawner lines (`bossplace`, `humanload`, `warriorat`, `muleat`, `btat`, ...) stay for the lab; the
+registry uses the same code underneath.
+
+## Jobs and Strandbox
+
+The job action `spawn` (format 2, [jobs.md](jobs.md#interfaces-as-built)) is posted as
+`spawn KIND N X Y Z BEHAVIOUR spread S tag K`; its cleanup when the stage it fired in or the run ends (finished, failed,
+abandoned, unloaded) is `despawn tag K`. A boss kind is the `boss` tier and needs `job_arena_bosses`; the others are
+`enemies`. In a convoy a member's non-boss spawn is made in each game within 300 m of its place, cleaned up by each game
+with its own key; a boss spawned is the member's own fight only.
+
+Strandbox's Traps page has **Spawn here** and **Spawn at a checkpoint**: kind (the registry's list, a refused kind
+shown with "not available" and its reason), count 1..64, behaviour, spread (0: the kind's own) and the trigger's
+condition. Adding one makes the draft format 2; documents without a spawn keep format 1, so their digest and older builds
+are unaffected.
+
+## Tests
+
+Game-free: `make -C mod spawnreg-test` (the registry against fake spawners, its lines, the kinds table against the
+spawners' tables; six mutants), `jobs-test` (the action's format, line, gates and the glue's cleanup; four mutants),
+`jobeditor-test` (the Spawn rows; two mutants), `bossapi-test` (octopus and quad; one mutant), `debugmenu-test`, and
+`make -C world jobs-test` (the server takes a spawn job, its tier and `traps`).

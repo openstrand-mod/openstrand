@@ -12042,6 +12042,20 @@ replay, the way [Arena scenes](#arena-scenes-the-scene-tree-and-loading-one-wher
 the whale's arena file. **In development, 2026-11-24.** Static (build 13300582) and fake memory only; nothing here has
 run in a game. The files that hold each unit are **not known yet**: they need one live read per replay (below).
 
+**The area files from a live census (2026-11-24, every loaded streaming entry with its units):**
+
+| Area file (Location) | ObjectUUID | Units it holds (body Location under `ds/entities/npc/`, pool) |
+|---|---|---|
+| `levels/worlds/_l510_warrior02/leveldata/area` (WW2) | `3d78fd07d1e04e71a0d76d4fc3c00c9c` | MuleCP 16; MULE units `mule/warriors_ww2_game_actor` 8 and 128; `warriors_afg_game_actor` 8; Cliff; shell launchers 128 |
+| `levels/worlds/_l520_warrior03/leveldata/area` (Vietnam) | `1d03be01da5e43d4b5891be422cd5bb1` | `warriors_vw_game_actor` 8 and 128; `warriors_afg_game_actor` 8; Cliff; shell launchers |
+| `levels/worlds/_l200_area02/leveldata/area` | `f60f408a480e41f68b7a3746dd51f946` | `friendly_mule_game_actor` 48; mule 32 and 64; demens 90; ghost catcher; gazer; jellyfish; guns |
+| `levels/worlds/_l100_area01/leveldata/area` | `44feda3783da410696c2704aecbdaf01` | |
+
+The census did not read MuleType for these units, so humanload chooses a MULE-class unit by its body's Location
+(`KindInfo::body`), MuleType 4 first and then the smallest pool when several share a body, and logs the MuleType once
+loaded. area02's file is the open world's own for that region: `mule_friendly` takes its unit as it is when it is
+already in the world (resident), and streams the file only when it is not.
+
 ### What is established, and from where
 
 | Fact | Evidence |
@@ -12093,6 +12107,143 @@ does not resolve, then inserts and verifies the id, lookup, live byte and locato
 `cliffrelease` releases each Cliff made here whose id still names its actor. Risks: the locator's battle points are
 the WW1 map's coordinates (his update may teleport him there, `0x2fefa72`); his camp search and summons; weapon ids
 inferred as `0x4c`/`0x5b` (CliffRifle, CliffHandGun: his component's own list was not read).
+
+### Live in the open world (2026-11-24, a plain world save, area 200)
+
+- Soldiers: `humanload soldier pool 8`; the WW1 area file loaded with **292 objects** (46 classes, among them 30
+  collections and 22 weapon parameters: the parameters the replay adds to the table come with its area file);
+  `Ww1Rifle` (`0x40`) and its projectile registered (69 -> 70 weapon parameters), the unit made (pool 8), body data
+  loaded; `warriorat 4` returned 4 soldiers; `humanunload` took the unit away, unregistered both parameters and gave
+  the file back. No fault.
+- Higgs: the scene file loaded with 150 objects (his unit resource template `63f68b63…`, his config through his
+  locator template); the unit was made and the body data loaded, but neither `0x3c` nor `0x4e` is in the table or in
+  the file: `higgsat` refused before the insertion. Since then: the stand-in parameters below.
+- Cliff (read with four nested levels; superseded by the live read cl1 below): the WW1 area file held no
+  `DSCliffGameActorLocator` with a `DSCliffConfig` within four levels: his locator (`6b166284…`, version 4) and config come with another file, to be named
+  by `humanscene cliff` inside replay 36 (now eight nested levels). Until then `cliffat` refuses: his initializer
+  reads the locator and its config untested, and building them from nothing would need their battle-point and camp data.
+
+### Higgs in the open world: what the live run showed, and his own locator (2026-11-24)
+
+Live (a plain world save, stand-in weapons): `higgsat` created id `0x28000` (phase 0, life 12000) and his voice line
+played; 45 s later `higgsrelease` printed its success line. That line came from the verified release (each owned
+Higgs is released only while live with the lookup naming him; a changed identity is logged as a refusal, a world
+change as "ownership forgotten", neither appeared), so the run does not show the game removing him: it shows our
+release of a live Higgs. The line now says `released N live Higgs` or `no owned Higgs`, and every `higgsat` is followed
+by `higgswatch` lines every 10 s for 60 s (lookup, live, LOD, body, life, phase, pending phase, place, locator and its
+bookkeeping); `higgswatch S` runs it for S seconds.
+
+`0x2f69a70` (an actor's removal that releases it, `0x22f8df0` at `0x2f69bca`, unless flags `+0x198` or a locator and
+the unit's `vt[+0x150]` say keep) is reached from `0x2f86500` / `0x2f97cf0`, which the motorbike, truck and speed car
+units' vtables name (`0x3e261e8`, `0x3e26bc0`, `0x3e27908`, ...): it is the vehicles' path, not Higgs's (binary). No
+caller of `0x22fbd10` or `0x22f8df0` lies in the Higgs code (`0x2f60000..0x3000000` holds only `0x2f69bca`).
+
+His own locator all the same, the way the game creates every story Higgs and the way `muleat` now does for MULEs:
+`higgsat` makes a `DSHiggsGameActorLocator` with the type factory `0x19f4830` (its descriptor `0x4cac610` names the
+constructor `0x2faaec0`, which clears `+0xb0`; both pinned), counts it, gives it one new id in its ObjectUUID (`+0x8`)
+and OriginalUUID (`+0x88`; the MULE actor's deinit erases both from a set, live crash of 2026-11-24 with two zero
+`+0x88`), its place (`+0x20`) and the arena config (`+0xb0`, counted), and inserts with it (setup `+0x48`). His
+initializer then takes the config itself (`0x2fc2668..0x2fc26a6`), copies its teleport candidates and stage marks (the
+ring rewrite follows) and computes his stamina (`0x2fc289c..`). After the insertion the locator's actor id (`+0x7c`)
+and live byte (`+0x78`) are set as `0x22fa20d` and `vt[+0xf0]` would; at the release they are cleared and the
+locator's reference given back. Not established: whether anything in his AI reads the locator's other fields.
+
+Binary, for several Higgs: his unit's update (`vt[+0x90]` `0x2ff01a0`) realizes only the first actor of its pool
+(`unit+0x48[0]`, `0x2ff01e1..0x2ff022f`) before the generic LOD mover (`0x22f9300`); whether a second actor of a pool of
+N gets a body from the mover alone is not established (the watch shows LOD and body per Higgs).
+
+### A fixed gun's weapon (crash sk4, 2026-11-24)
+
+Live: two `gun_ww1` actors were made with their own locators; the game then faulted reading `0x20` at `0x293a5c1`
+(main thread; stack `0x2919fe5`, `0x32bf242`, `0x32c34f3`, ..., `0x32b65b9`, `0x22f6ea8`): the weapon id looked up names
+no weapon parameter, Higgs's fault of 2026-11-24. Binary: the gun's component (`0x32bf1e0..0x32bf23d`) resolves its
+entity's resource stream (`entity+0x58`, `0x1dde990`), reads the byte `+0x100` of it and asks the weapon system for it
+(`0x2919f50`, then `0x293a580` with a null parameter when none matches). Reflection: that resource is
+`DSFixedGunEntityResource` (type `0x4da8df0`), `+0x100` `FixedGunWeaponId` (EDSWeaponId), `+0x104`/`+0x108` the player's
+and enemy's magazine index, `+0x110` an obstacle component resource. The WW1 gun's resource has no config (`0x0`), so the
+weapon is only on its body's entity resource.
+
+The mod: `gun_ww1` now also streams its body data file `ds/entities/weapons/ww1_machinegun_game_actor`
+`31772803…`; `humanloaded` takes the `FixedGunWeaponId` of each fixed gun entity resource among the files' objects and
+registers its parameter from the files (or a stand-in, as for Higgs); `humanat` of a gun refuses before the insertion
+while its loaded body's entity resource's weapon id has no complete parameter, and `cliffat` while `0x4c`, `0x5b` or 0
+has none. Shell launchers and airplanes: no weapon id is read by the actor code read; none is checked.
+
+### Cliff's locator and weapons in the WW1 area file (live cl1, 2026-11-24, `humanscene cliff` in replay 36)
+
+- His locator `6b166284…` (`DSCliffGameActorLocator`, type `0x4cac190`) is object 6 of a collection five levels down
+  in `levels/worlds/_l500_warrior01/leveldata/area` (1 → 1 → 6 → 0 → 0); its config `b3ed90fc…` (`DSCliffConfig`,
+  `0x4cae510`) sits in no collection: it is read through the locator's `+0xb0`, as `humanloaded` does.
+- His weapon parameters `0x4c` CliffRifle `ac45b3ef…` and `0x5b` CliffHandGun `e6d574fa…` are objects 2 and 21 of a
+  collection four levels down in the same file, so `humanloaded cliff` registers them from the file (no stand-in);
+  `0x4c`'s entity resource is the object of `ds/entities/weapons/cliff_rifle` `73c4dd2a…`, now streamed beside the
+  area file (`knownFiles(cliff)`); `0x5b`'s is `22a16178…` (its file not named by the read).
+- `humanloaded` walks eight nested levels (since `097cddb`) and, when the files hold several Cliff locators with a
+  config, takes the one the read named (`KindInfo::locatorUuid`). WW2 and Vietnam Cliff: the same layout is expected;
+  their locator UUIDs and rifle files are not read.
+
+### Resident fixed guns, a gun's own locator, bodiless launchers and airplanes, friendly MULEs (2026-11-24)
+
+Live (sk2): the open world already holds `DSFixedGunGameActorUnit` units (bodies
+`ds/entities/weapons/demens_fixed_gun_game_actor` and `.../rubber_fixed_gun_game_actor`, pool 48 each), so a streamed
+WW1 gun was refused as a second gun unit; the airplane's unit resource names the shared empty body entry (Location
+`""`, UUID 0), so `humanloaded plane` waited for a body forever; `spawn mule_friendly` reached `warriorat`, which only
+takes MuleType 4.
+
+- Kinds: `gun_ww1` (the WW1 area file, body `ww1_machinegun_game_actor`), `gun_demens` and `gun_rubber` (resident:
+  the world's own unit, chosen by its body Location, taken as it is; nothing streamed or written). A gun unit is a
+  kind's only when its body Location matches, so a resident gun no longer blocks `gun_ww1`.
+- A gun's own locator per actor (binary): the gun's initializer `0x32b5e10` takes its place from the locator's
+  transform (`locator+0x20`: three doubles, `+0x38`: nine floats, through `0x22f8aa0`) and, through the locator's
+  `vt[+0x108]` `0x32b7040`, its unit: `+0xb8` FixedGunGameActorUnit (or `+0xc0` when the variant fact `+0xd0` reads
+  true) looked up with `0x22fac00`. `humanat` makes a `DSFixedGunGameActorLocator` with the type factory `0x19f4830`
+  (its descriptor `0x4da9030` names the constructor `0x32b85f0`; both pinned), counted, with one new id as ObjectUUID
+  and OriginalUUID, the place and yaw, and the unit resource (counted); sets its actor id `+0x7c` and live byte `+0x78`
+  after the insertion; clears them and gives it back at the release. So resident guns need no file of their own.
+- Shell launchers and airplanes have no body data of their own: `humanloaded` completes for them once the unit is made
+  (and waits only when the body reference names a Location). An airplane's entity is its locator's `EntityResource`
+  (`+0xb0`): `humanload plane` now requires an airplane locator in the file.
+- Friendly MULEs go through `muleat` (`muleat friendly N X Y Z`; spawn registry family Mule): no file of their own is
+  streamed; the private unit is cloned from the world's own MuleType 1 resource (area02's, while the porter is in
+  that region), excluding the mod's clones (ObjectUUIDs starting `openstra`); refused when there is none or several.
+
+### Stand-in weapon parameters (fake tests only)
+
+When an id that Higgs's (or Cliff's) weapon component asks for is neither in the table nor in the files, `humanloaded`
+copies a complete world weapon parameter (`0x3b` EnemyAssaultRifle, else `0x4f`, `0x3f`: 0x178 bytes) into mod memory
+that is never freed, sets the id byte (`+0x20`), a reference count the engine's releases never exhaust (`+0x18`),
+changes the last byte of its ObjectUUID, nulls both entity resources (`+0x80`, `+0xf0`: no weapon entity is made,
+`0x291af79`; Higgs's component works without one, live 2026-11-24) and registers it with the table's own handler
+beside the others; `humanunload` unregisters it. The copy shares the template's references (texts, sounds, list item,
+magazines by id) without counting them: the world weapons' files stay loaded in the open world (inferred: they are in
+the table at start-up). What Higgs fires with it is the template's magazine and projectile.
+
+### WW1 fixed guns, shell launchers and airplanes (`humanat`; binary, fake tests only)
+
+| | Fixed gun | Shell launcher | Airplane |
+|---|---|---|---|
+| Unit vtable / `vt[+0x28]` | `0x3ea61b0` / `0x2dcff20` | `0x3e03420` / `0x2dcff20` | `0x3e086e0` / `0x2dcff20` |
+| Unit resource type | `0x4da8f70` | `0x4c727f0` | `0x4c763b0` |
+| Actor vtable / initializer `vt[+0xb8]` | `0x3ea6058` / `0x32b5e10` | `0x3e032e0` / `0x2713fc0` (jumps to the common `0x2dc9210`) | `0x3e036f0` / `0x2713fc0` |
+| Locator type (members) | `0x4da9030` (`FixedGunGameActorUnit` `+0xb8`, variant unit `+0xc0`, facts `+0xc8`/`+0xd0`) | `0x4c728b0` (`ShellResource` `+0xb0`, arc height, intervals, shells per volley, spawn radius, gravity `+0xb8..+0xcc`) | `0x4c72c00` (`EntityResource` `+0xb0`, `Enable` `+0xb8`, particle times `+0xbc..+0xc4`) |
+| Reads the locator untested | yes: the initializer takes the locator's transform (`locator+0x20` through `vt[+0x10]` `0x22f8aa0`) and, through its `vt[+0x108]`, the unit's body data | yes: the update `0x2dfec00` reads `actor+0x18`'s `+0xc0` | no: `0x2dfeab0` tests it (other readers not read) |
+
+All three insert through the generic `0x2dcff20` (the first pool actor whose live byte is 0). `humanat KIND N X Y Z [yaw]`
+inserts N actors with a locator of the class from the loaded file (a gun's naming its unit resource; an airplane's
+when there is one), then writes the place and rotation the actor's transform setter `0x22f8aa0` writes (`actor+0x28`
+three doubles, `+0x40` nine floats), read back, so a gun stands at the point instead of its locator's authored place;
+`humanrelease [KIND]` releases each actor made here whose id still names it (`0x22fbd10`). Not read: their weapons and
+targets, what a shell launcher fires at, whether the locator's facts (`ActivationFact`) keep a gun inactive.
+
+### Cliff's other wars (`soldier_ww2`, `cliff_ww2`, `soldier_vn`, `cliff_vn`)
+
+The executable names the three warrior worlds side by side (`0x3ea6ee0..0x3ea6f00`): `_l500_warrior01`, `_l510_warrior02`,
+`_l520_warrior03` (`EDSArea` Warrior01..03 = 500, 510, 520). By analogy with WW1 their units are in
+`levels/worlds/_l510_warrior02/leveldata/area` and `levels/worlds/_l520_warrior03/leveldata/area` (inferred); the files'
+ObjectUUIDs are not known, so these kinds refuse with the census to run (`unitcensus` inside replays 37 and 38) until
+their line in `humanload.cpp` `kinds()` is filled (one line each), or until the Location and UUID are given on the
+`humanload` line. Their soldiers are taken as MuleType 4 like WW1's (inferred: `DSWarriorComponentResource` has
+`WarriorType` 0 WW1, 1 WW2, 2 VW, 3 AFG on the body, not on the unit); tanks or planes there were not looked for.
 
 ### Several Higgs at once (binary)
 
@@ -12157,6 +12308,49 @@ for soldiers: `humanload soldier pool 8 ...`, `humanloaded`, `warriorat 4 X Y Z`
 Engineering reference for `mod/bossapi.h`: titans and whales placed anywhere, any number, for the Strandbox, the jobs
 and the lab. **In development, 2026-11-24.** Static (build 13300582) and fake tests only; nothing of this section has
 run in a game.
+
+The octopus and the quad take the same steps (2026-11-24): their arena files were read live by a census, each holding
+one `DSCatcherTerritoryLocator` template as the titan's `scn_00610_titan_resource` does, so `arenaload octopus|quad
+template` takes it. Octopus: territory type 0, radius 260, `levels/worlds/_l100_area01/leveldata/gl_ld/gl_ld_mission/00130/enemy/scenes/scn_00130_bt107_boss_octopus_objects`,
+ObjectCollection `cffa46a9fd28403db59eae8e40b5d429`, scene `927567060ccc4a688b87b605a56ff575`, the territory the
+collection's object 4, body `ds/entities/npc/catchers/pe_cto_octpus`. Quad: type 1, radius 140,
+`levels/worlds/_l200_area02/leveldata/gl_ld/gl_ld_mission/00430/enemy/scenes/scn_00430_bt213_boss_quad_objects`,
+ObjectCollection `322418907717418581efaf3cb38190ca`, the collection's object 1, unit pool 4, body
+`ds/entities/npc/catchers/pe_ctq_quad`. `bossplace octopus|quad` roams only (hold and toward are the titan path's).
+The ghost catcher's unit comes from the area files (`_l100_area01`, `_l200_area02`, `leveldata/area`); no arena file
+of it is known.
+
+**A ghost far fight (read in ds.exe, 2026-11-24).** The request's territory pick `0x2a0b790(C, place, type, ...)` walks
+the listed territories (`C+0x308` count, `C+0x310` array); for a type below 8 it takes only those whose unit resource's
+type byte `*(T+0x70)+0x58` equals the type (8: any), then `0x29fb820(T, place)` and `0x2a15c00` must pass, and the
+nearest wins (`C+0x328`); the fight's unit is `0x22fac00(M, T+0x70)`. The listing handler `0x2a1cc50` lists each
+territory with a resource; for a resource that already has a unit it records the resource in `C+0x318` and makes no
+second unit (`0x22facd0` only for the others), so unlisting never takes such a unit away. So a ghost fight needs one
+listed `DSCatcherTerritoryLocator` whose `T+0x70` is the ghost's unit resource; the census found none in any file.
+Built as `ghostkeep` (spawners.h `ghostKeep`, 2026-11-24, fake tests only): a copy of a kept octopus or quad template
+territory (its first 0x200 bytes, in 0x400 bytes of mod memory) with `T+0x70` the resident ghost resource (the one
+catcher unit whose resource's `+0x58` is 4, body data loaded, no live actor), `T+0x88` null (so its parameter is the
+ghost resource's `+0x60`), `T+0x1e0` null (catcherfar's stand-in record, S 1), the UUID's last byte changed and its
+count `+0x18` set to 0x100000 (no engine release reaches 0). The source stays kept while the copy is; giveBack frees the
+copy (VirtualFree) once no far fight borrows it and nothing lists it, and a world change frees it with the far fights
+that borrow it, without reading or writing it. bossapi's `ghost` loads the octopus arena for the source. The copy is the
+whole object: `DSCatcherTerritoryLocator`'s type descriptor (`0x4c003d0`) gives its size 0x200 at `+0x14` (Scene's
+reads 0x3a0 there, its known size).
+
+**Live sk3 (2026-11-24): crash.** `spawn ghost 1` copied the octopus template, listed the copy, and the ghost's fight
+ran with its entity; about 30 s later a job thread (not the game thread) faulted reading `+0xc` of a null pointer at
+`0x32d54c2`: `0x32d5440(curve, ...)` reads the key array `+0x98` (count `+0x90`, 16-byte keys, time at `+0xc`) with no
+keys; its caller `0x32d50e0(sampler)` samples a random value in `[*(R+0xf4), *(R+0xf8)]` through the curve
+`*(sampler+0x10)` (seed `+0x18`, on `+0x1c`); frames `0x1bb7971`..`0x1baa8d1` above it, the job worker `0x1a07f24` below.
+The dump holds no heap, so the empty curve's owner is not known: ghost data that the area or the ghost's own scene
+would fill (`DSCatcherGhostMapResource`?) or a container the copy shares with its source. The spawn registry refuses the
+ghost; `ghostkeep` and `bossplace ghost` stay for lab probes.
+
+**The hunter manager (read in ds.exe, 2026-11-24).** `*(image+0x7becbd0)` is torn down (`vt[0](1)`, slot nulled) at
+`0x2e0a3f1` in the same sequence as the gazer manager `*(image+0x7bebec0)`; about 60 code sites read the slot. Its
+`0x29b99c0` takes the lock `+0x128` and gives back a held reference `+0x158` with message `0x7b6ce2af`; `0x29b9ac0(H, x)`
+takes the same lock. No entry that makes a hunter crowd at a given point was found, so `hands` stays refused. The spawn registry ([spawn-registry.md](../docs/reference/features/spawn-registry.md)) is the front
+door over this API and the other spawners.
 
 ### How many catcher bosses at once
 

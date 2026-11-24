@@ -161,13 +161,16 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
             continue;}
         if(d.action.kind==jobs::ActionKind::Marker){marks_.push_back({d.action.at,now+uint64_t(d.action.seconds)*1000,runner_->job().triggers[d.trigger].id});continue;}
         const std::string what=std::string(jobs::actionName(d.action.kind))+(d.remote?" (from the convoy)":"");
-        if(d.remote&&(d.action.kind==jobs::ActionKind::BossTrap||d.action.kind==jobs::ActionKind::MuleTrap)){
+        if(d.remote&&(d.action.kind==jobs::ActionKind::BossTrap||d.action.kind==jobs::ActionKind::MuleTrap||d.action.kind==jobs::ActionKind::Spawn)){
             // A convoy member's trap (ConvoyTrapMetres): this game's part of it, near the trap's place only.
             const double away=route::ground(here,d.action.at);char b[32];std::snprintf(b,sizeof b,"%.0f m",away);
 #ifndef MUTANT_JOB_TRAP_COPY_ANYWHERE
             if(!(away<=ConvoyTrapMetres)){log_.push_back("JOB trap "+what+": "+b+" from its place, not made here\n");continue;}
 #endif
 #ifndef MUTANT_JOB_ARENA_VISIT
+            if(d.action.kind==jobs::ActionKind::Spawn&&jobs::spawnBoss(d.action)){   // a boss spawned is the member's own fight
+                log_.push_back("JOB trap "+what+": "+b+" away; the "+d.action.spawn+" spawned is the member's own (bosses are not copied)\n");
+                say("A convoy member set off a trap: "+d.action.spawn+" in their game only.");continue;}
             if(d.action.kind==jobs::ActionKind::BossTrap&&!jobs::catcherType(d.action.boss)&&jobs::arenaType(d.action.boss)){   // never a second titan, never a visit
                 log_.push_back("JOB trap "+what+": "+b+" away; a "+d.action.boss+" fight is the member's own (titan and whale fights are not shared with visitors)\n");
                 say("A convoy member set off a "+d.action.boss+" trap: the fight is in their game only.");continue;}
@@ -201,7 +204,7 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
             posted_.push_back("arena "+d.action.boss+" "+place);if(posted_.size()>PostsKept)posted_.erase(posted_.begin());
             log_.push_back("JOB action "+what+" -> the arena driver: "+d.action.boss+" at "+place+" (the arena load, then catcherfar), fight "+std::to_string(k.serial)+"\n");
             continue;}
-        const uint32_t key=d.action.kind==jobs::ActionKind::MuleTrap?nextTrapKey():0;
+        const uint32_t key=d.action.kind==jobs::ActionKind::MuleTrap||d.action.kind==jobs::ActionKind::Spawn?nextTrapKey():0;
         auto l=jobaction::line(d.action,d.step,key);if(!l)continue;
         post(*l,what);
 #ifndef MUTANT_JOB_TRAP_STAGE_AFTER
@@ -209,12 +212,12 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
 #else
         const unsigned own=runner_->stage();
 #endif
-        if(jobaction::cleanup(d.action.kind)){Trap k{d.action.kind,d.trigger,d.remote?remoteStage():own,key};
+        if(jobaction::cleanup(d.action.kind,key)){Trap k{d.action.kind,d.trigger,d.remote?remoteStage():own,key};
 #ifdef MUTANT_JOB_TRAP_COPY_KEPT
             if(!d.remote)   // the mutant: a convoy member's copy is never cleaned up here
 #endif
             traps_.push_back(k);
-            spawns_.push_back({d.action.kind==jobs::ActionKind::BossTrap?"catcherat":"mulereinforce",k});if(spawns_.size()>8)spawns_.pop_front();}}
+            spawns_.push_back({d.action.kind==jobs::ActionKind::BossTrap?"catcherat":d.action.kind==jobs::ActionKind::Spawn?"spawn":"mulereinforce",k});if(spawns_.size()>8)spawns_.pop_front();}}
 }
 // The stage a convoy member's trap fired in: the convoy's, which this runner may not have taken yet (its stage moves on
 // the next sample; the member's StageDone came before the trigger).

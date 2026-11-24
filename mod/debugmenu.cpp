@@ -1,5 +1,6 @@
 #include "debugmenu.h"
 #include "commands.h"
+#include "spawnkinds.h"
 #include <algorithm>
 #include <cmath>
 #include <sstream>
@@ -223,6 +224,11 @@ std::vector<Category> catalogue(const Facts& f){
             [](const std::vector<int64_t>& v,const Context&){return v.empty()?std::string():"cliff pool "+std::to_string(v[0]);}),
         cmd("enemies.cliffat","Cliff at X Y Z (after humanload cliff; lab; untested)",cargo,"cliffat",{at("x",0),at("y",1),at("z",2)}),
         cmd("enemies.cliffrelease","Release the Cliffs made here",cargo,"cliffrelease"),
+        cmd("enemies.humanloadgun","WW1 fixed guns: stream the WW1 area file here, pool N (lab; untested)",cargo,"humanload",{num("pool",1,64,8)},
+            [](const std::vector<int64_t>& v,const Context&){return v.empty()?std::string():"gun_ww1 pool "+std::to_string(v[0]);}),
+        cmd("enemies.humanatgun","WW1 fixed guns at X Y Z (after humanload gun; lab; untested)",cargo,"humanat",{num("guns",1,64,1),at("x",0),at("y",1),at("z",2)},
+            [](const std::vector<int64_t>& v,const Context& c){(void)c;return v.size()<4?std::string():"gun_ww1 "+std::to_string(v[0])+" "+std::to_string(v[1])+" "+std::to_string(v[2])+" "+std::to_string(v[3]);}),
+        cmd("enemies.humanrelease","Release the guns, launchers and planes made here",cargo,"humanrelease"),
         cmd("enemies.humanloaded","Streamed Higgs / soldiers: progress, then hand them to higgsat / warriorat (lab)",cargo,"humanloaded"),
         cmd("enemies.humanunload","Streamed Higgs / soldiers: give them back (release first; lab)",cargo,"humanunload"),
         cmd("enemies.mulereinforce","MULE reinforcements: N new MULEs (the game's call)",cargo,"mulereinforce",{num("MULEs",1,8,2)}),
@@ -232,9 +238,17 @@ std::vector<Category> catalogue(const Facts& f){
                 return std::to_string(v[0])+" "+metres(k.here[0]+double(v[1]))+" "+metres(k.here[1])+" "+metres(k.here[2]);}),
         cmd("enemies.mulerelease","MULE reinforcements made here: remove",cargo,"mulerelease",{},words("0")),
         cmd("enemies.muleexpire","MULE reinforcements made here: let the game expire them",cargo,"mulerelease",{},words("1")),
-        later("enemies.spawnmule","Spawn a MULE","pe_mule resource exists; creator AI/camp registration and owned lifetime are unverified; relocation only"),
-        later("enemies.spawnbt","Spawn BTs here","rain activates existing registered areas only; no new area/locator or individual-gazer creation established"),
-        later("enemies.terrorist","Spawn a terrorist","pe_demens resource exists; actor/camp registration, equipment and cleanup are unverified"),
+        // The spawn registry (spawnreg.h): any boss or enemy by its kind's number (spawnkinds.h order), N of it 20 m ahead.
+        cmd("enemies.spawn","Spawn any boss or enemy: kind N (0 titan ... see `spawned`), count, behaviour 0 hold 1 roam 2 toward (lab)",cargo,"spawn",
+            {num("kind",0,int64_t(spawnkinds::count())-1,0),num("count",1,int64_t(spawnkinds::CountMax),1),num("behaviour",0,2,1)},
+            [](const std::vector<int64_t>& v,const Context& k)->std::string{
+                if(!k.hereKnown||v.size()<3)return {};
+                const auto* kind=spawnkinds::at(size_t(v[0]));if(!kind)return {};
+                double fx=1,fy=0;if(k.facingKnown){fx=k.forward[0];fy=k.forward[1];}
+                return std::string(kind->name)+" "+std::to_string(v[1])+" "+metres(k.here[0]+20*fx)+" "+metres(k.here[1]+20*fy)+" "+metres(k.here[2])+" "
+                    +spawnkinds::behaviourName(spawnkinds::Behaviour(std::clamp<int64_t>(v[2],0,2)));}),
+        cmd("enemies.spawned","The spawn registry: each group placed, its state (spawned)",cargo,"spawned"),
+        cmd("enemies.despawnall","The spawn registry: give every group back (despawn all)",cargo,"despawn",{},words("all")),
         later("enemies.alarm","Alarm the nearest camp","only every calm camp at once (the `mule` test does it); the nearest camp is not known"),
     }});
     c.push_back({"Bosses",{

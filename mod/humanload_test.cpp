@@ -18,7 +18,7 @@ constexpr uint64_t SMO=X+0x1000,REF=X+0x2000,HANDLE=X+0x2100,LOC=X+0x2200,LTXT=X
     M=X+0xe000,UA=X+0x3100,U=X+0x3200,ACT=X+0x3400,A0=X+0x3800,A1=X+0x3c00,
     COLL=X+0x4000,OA=X+0x4100,LOCT=X+0x4400,R=X+0x4800,CFG=X+0x4c00,BH=X+0x5000,BE=X+0x5100,BODY=X+0x5200,R2=X+0x5400,JUNK=X+0x5800,
     WS=X+0x6000,WTab=X+0x7000,WNone=X+0x9000,WRifle=X+0x9400,WKnife=X+0x9800,WMag=X+0x9c00,WProj=X+0xa000,WAtk=X+0xa400,WBytes=X+0xa800,
-    PP=X+0xb000,PT=X+0xb400,SCFG=X+0xc000,SIDS=X+0xc400,CCFG=X+0xc800,NEST1=X+0xd000,NEST2=X+0xd400;
+    PP=X+0xb000,PT=X+0xb400,SCFG=X+0xc000,SIDS=X+0xc400,CCFG=X+0xc800,NEST1=X+0xd000,NEST2=X+0xd400,GTXT=X+0xd800,GL=X+0x11000,GENT=X+0x14000;
 constexpr uint64_t CLocVt=0x3e2a4b8,CResVt=0x3e2a888,CCfgVt=0x3e2a280,LocatorVt=0x3e2a350,HResVt=0x3e2b9d8,HCfgVt=sp::HiggsConfigVtable,MResVt=0x3db4f58,MCfgVt=0x3db5000,ParamVt=0x3f00200,MagVt=0x3f00300,ProjVt=0x3f00400,AtkVt=0x3f00500,JunkVt=0x3f00600;
 const char* Path="levels/worlds/test/human_resource";const char* Path2="levels/worlds/test/human_weapons";
 struct Fake {
@@ -64,19 +64,27 @@ struct Fake {
         zero(COLL,0x60);put(COLL,B+al::CollectionClass);put<int32_t>(COLL+al::CollectionCount,5);put<uint64_t>(COLL+al::CollectionArray,OA);
         for(auto [i,o]:{std::pair<int,uint64_t>{0,JUNK},{1,LOCT},{2,WRifle},{3,WKnife},{4,WProj}})put<uint64_t>(OA+8*uint64_t(i),o);
         object(JUNK,JunkVt,0x11);object(LOCT,LocatorVt,0x12);
-        const bool higgs=k==Kind::Higgs,cliff=k==Kind::Cliff;
+        const bool higgs=k==Kind::Higgs,cliff=k==Kind::Cliff,other=family(k)>=Family::Gun;
         type(CLocVt,CliffLocatorType);type(CResVt,sp::CliffResourceType);type(CCfgVt,CliffConfigType);
-        object(R,higgs?HResVt:cliff?CResVt:MResVt,0x13);put<uint8_t>(R+sp::ResourceUuid,0x42);put<uint32_t>(R+ResourcePool,higgs?1:8);put<uint32_t>(R+ResourceEntities,1);put<uint64_t>(R+sp::BodyStream,BH);
+        const uint64_t ORes=0x3f10000,OLoc=0x3f10100;
+        if(other){type(ORes,family(k)==Family::Gun?GunResourceType:family(k)==Family::Launcher?LauncherResourceType:PlaneResourceType);
+            type(OLoc,family(k)==Family::Gun?GunLocatorType:family(k)==Family::Launcher?LauncherLocatorType:PlaneLocatorType);}
+        object(R,higgs?HResVt:cliff?CResVt:other?ORes:MResVt,0x13);put<uint8_t>(R+sp::ResourceUuid,0x42);put<uint32_t>(R+ResourcePool,higgs?1:8);put<uint32_t>(R+ResourceEntities,1);put<uint64_t>(R+sp::BodyStream,BH);
         if(cliff){object(CCFG,CCfgVt,0x17);put<uint64_t>(LOCT,B+CLocVt);put<uint64_t>(LOCT+CliffLocatorConfig,CCFG);put<uint32_t>(R+ResourcePool,1);}
-        if(!higgs&&!cliff){std::array<uint8_t,16> u{};for(int i=0;i<16;++i)u[size_t(i)]=soldierResourceUuid()[size_t(i)];write(R+sp::ResourceUuid,u.data(),16);
+        if(other){put<uint64_t>(LOCT,B+OLoc);put<uint64_t>(LOCT+GunLocatorUnit,R);put<uint32_t>(R+ResourcePool,2);}
+        if(!higgs&&!cliff&&!other){std::array<uint8_t,16> u{};for(int i=0;i<16;++i)u[size_t(i)]=soldierResourceUuid()[size_t(i)];write(R+sp::ResourceUuid,u.data(),16);
             put<uint8_t>(R+MuleTypeOffset,4);put<uint64_t>(R+sp::MuleConfig,SCFG);put<int32_t>(R+sp::ResourceReinforceMax,8);
             object(SCFG,MCfgVt,0x14);put<int32_t>(SCFG+sp::ConfigWeaponIds,1);put<uint64_t>(SCFG+sp::ConfigWeaponIds+8,SIDS);put<uint8_t>(SIDS,0x40);}
         zero(BH,16);put<uint64_t>(BH,BE);zero(BE,0x30);put<uint64_t>(BE+0x10,7);
+        if(k==Kind::Gun){text(GTXT,"ds/entities/weapons/ww1_machinegun_game_actor");put<uint64_t>(BE,GTXT);}
         put<uint64_t>(LOCT+0x60,R);if(!cliff)put<uint64_t>(LOCT+HiggsLocatorConfig,higgs?CFG:0);
         object(CFG,HCfgVt,0x15);put<float>(CFG+0x40,6000);put<float>(CFG+0x44,7000);put<float>(CFG+0x48,8000);
         // The weapon system: the world's table has id 0, the magazine 5 and the attack 0x77; the file brings the rest.
         object(WNone,ParamVt,0x20);object(WRifle,ParamVt,0x21);object(WKnife,ParamVt,0x22);object(WMag,MagVt,0x23);object(WProj,ProjVt,0x24);object(WAtk,AtkVt,0x25);
-        put<uint8_t>(WRifle+sp::WeaponParameterId,higgs?sp::HiggsRifle:0x40);put<uint8_t>(WKnife+sp::WeaponParameterId,higgs?sp::HiggsKnife:0x41);
+        const bool gun=family(k)==Family::Gun;
+        put<uint8_t>(WRifle+sp::WeaponParameterId,higgs?sp::HiggsRifle:cliff?0x4c:gun?0x43:0x40);put<uint8_t>(WKnife+sp::WeaponParameterId,higgs?sp::HiggsKnife:cliff?0x5b:0x41);
+        // A fixed gun's entity resource (its body data's): FixedGunWeaponId 0x43; the file reaches it through a reference.
+        type(0x3f10a00,GunEntityResourceType);object(GENT,0x3f10a00,0x31);put<uint8_t>(GENT+GunWeaponId,0x43);if(gun)put<uint64_t>(LOCT+0x68,GENT);
         put<int32_t>(WRifle+sp::ParameterMagazines,1);put<uint64_t>(WRifle+sp::ParameterMagazines+8,WBytes);put<uint8_t>(WBytes,5);
         put<uint8_t>(WMag+sp::WeaponParameterId,5);put<uint8_t>(WMag+sp::MagazineProjectile,9);
         put<uint8_t>(WProj+sp::WeaponParameterId,9);put<uint16_t>(WProj+sp::ProjectileAttack,0x77);put<uint16_t>(WAtk+sp::WeaponParameterId,0x77);
@@ -92,8 +100,10 @@ struct Fake {
         a.unlink=[this](uint64_t ref){calls.push_back("u");put<uint64_t>(ref==REF2?HANDLE2:HANDLE,0);};
         a.poke32=[this](uint64_t at,uint32_t v){calls.push_back("w");if(pokeWorks)put<uint32_t>(at,v);};
         a.units.list=[this](uint64_t r){calls.push_back("L");CHECK(r==R);if(!listWorks)return;
-            zero(U,0x300);put<uint64_t>(U,B+(kind==Kind::Higgs?sp::HiggsUnitVtable:kind==Kind::Cliff?sp::CliffUnitVtable:sp::MuleUnitVtable));
-            for(uint32_t i=0;i<2;++i){const uint64_t a=i?A1:A0;put<uint64_t>(a,B+CliffActorVtable);put<uint32_t>(a+8,(23u<<13)|(7+i));put<uint64_t>(a+sp::ActorUnit,U);}put<uint64_t>(U+sp::UnitResource,R);put<uint32_t>(U+sp::UnitFirst,7);
+            const Family f=family(kind);
+            zero(U,0x300);put<uint64_t>(U,B+(f==Family::Higgs?sp::HiggsUnitVtable:f==Family::Cliff?sp::CliffUnitVtable:f==Family::Gun?GunUnitVtable:f==Family::Launcher?LauncherUnitVtable:f==Family::Plane?PlaneUnitVtable:sp::MuleUnitVtable));
+            for(uint32_t i=0;i<2;++i){const uint64_t a=i?A1:A0;put<uint64_t>(a,B+(f==Family::Gun?GunActorVtable:f==Family::Launcher?LauncherActorVtable:f==Family::Plane?PlaneActorVtable:CliffActorVtable));
+                put<uint32_t>(a+8,(23u<<13)|(7+i));put<uint64_t>(a+sp::ActorUnit,U);}put<uint64_t>(U+sp::UnitResource,R);put<uint32_t>(U+sp::UnitFirst,7);
             put<uint32_t>(U+sp::UnitPool,get<uint32_t>(R+ResourcePool));put<uint64_t>(U+sp::UnitActors,ACT);put<uint64_t>(ACT,A0);put<uint64_t>(ACT+8,A1);
             put<int32_t>(M+sp::Units,1);put<uint64_t>(UA,U);};
         a.units.unlist=[this](uint64_t r){calls.push_back("U");CHECK(r==R);put<int32_t>(M+sp::Units,0);};
@@ -101,6 +111,8 @@ struct Fake {
             for(auto o:objects){const uint64_t off=get<uint64_t>(o)==B+ProjVt?sp::WeaponProjectileTable:sp::WeaponTableCount;auto v=entries(off);v.push_back(o);table(off,v);}};
         a.units.unregisterWeapons=[this](const std::vector<uint64_t>& objects){calls.push_back("X");
             for(auto o:objects)for(uint64_t off:{sp::WeaponTableCount,sp::WeaponProjectileTable}){auto v=entries(off);v.erase(std::remove(v.begin(),v.end(),o),v.end());table(off,v);}};
+        a.allocate=[this](size_t n){calls.push_back("A");const uint64_t at=X+0xf000+0x200*uint64_t(allocated++);zero(at,n);return at;};
+        a.write=[this](uint64_t at,const void* from,size_t n){write(at,from,n);};
         a.units.addRef=[](uint64_t){};a.units.release=[](uint64_t){};a.units.poke=[](uint64_t,const void*,size_t){};
         return a;}
     CliffApi cliffApi(){CliffApi a;
@@ -108,17 +120,29 @@ struct Fake {
         a.release=[this](uint32_t id){calls.push_back("R");if(!releaseWorks)return false;for(uint64_t x:{A0,A1})if(get<uint32_t>(x+8)==id)put<uint8_t>(x+sp::ActorLive,0);return true;};
         a.insert=[this](uint64_t unit,const sp::Vec3&,uint64_t locator,uint32_t& id){calls.push_back("I");CHECK(unit==U);
             for(uint32_t i=0;i<get<uint32_t>(U+sp::UnitPool)&&i<2;++i){const uint64_t x=i?A1:A0;if(get<uint8_t>(x+sp::ActorLive))continue;
-                put<uint8_t>(x+sp::ActorLive,1);put<uint64_t>(x+ActorLocator,badLocator?0:locator);id=get<uint32_t>(x+8);return true;}
+                put<uint8_t>(x+sp::ActorLive,1);put<uint64_t>(x+ActorLocator,badLocator?0:locator);id=get<uint32_t>(x+8)+(badId?1:0);return true;}
             return false;};
         return a;}
-    bool releaseWorks=true,badLocator=false;CliffState cliffs;
+    bool releaseWorks=true,badLocator=false,placeSticks=true,badId=false;CliffState cliffs;ActorState actors;
+    ActorApi actorApi(){ActorApi a;auto c=cliffApi();a.find=c.find;a.release=c.release;a.insert=c.insert;
+        a.poke=[this](uint64_t at,const void* from,size_t n){calls.push_back("P");if(placeSticks)write(at,from,n);};
+        a.gunLocator=[this](uint64_t resource,const sp::Vec3& at,float)->uint64_t{calls.push_back("G");const uint64_t p=GL+0x200*uint64_t(gunLocators++);
+            object(p,0x3f10100,0x30);put<uint8_t>(p+15,uint8_t(gunLocators));if(!badGunLocator)write(p+sp::LocatorOriginal,&mem[p+8],0),put<uint8_t>(p+sp::LocatorOriginal,0x30),put<uint8_t>(p+sp::LocatorOriginal+7,uint8_t(gunLocators));
+            put<uint64_t>(p+GunLocatorUnit,resource);write(p+sp::LocatorPlace,at.data(),24);return p;};
+        a.destroyLocator=[this](uint64_t){calls.push_back("D");++destroyed;};return a;}
+    size_t gunLocators=0,destroyed=0;bool badGunLocator=false;
+    uint32_t at(uint32_t n){auto s=sampler();return actorsAt(s,state,n,{50,60,70},90,actors,actorApi(),[this](const std::string& r){rows+=r;});}
     bool cliffAt(){auto s=sampler();return mod::humanload::cliffAt(s,state,{1,2,3},cliffs,cliffApi(),[this](const std::string& r){rows+=r;});}
     Gate gate(){Gate g;g.thread=true;g.loaded=true;g.busy=[this](Kind){return busy;};return g;}
-    std::string busy;
+    std::string busy;size_t allocated=0;
+    // The world's table holds a complete EnemyAssaultRifle (0x3b) and the projectile; the file brings no Higgs weapon.
+    void worldRifleOnly(){const uint64_t WW=X+0xe800;object(WW,ParamVt,0x26);put<uint8_t>(WW+sp::WeaponParameterId,0x3b);
+        put<int32_t>(WW+sp::ParameterMagazines,1);put<uint64_t>(WW+sp::ParameterMagazines+8,WBytes);put<uint64_t>(WW+sp::ParameterEntity,JUNK);
+        table(sp::WeaponTableCount,{WNone,WW});table(sp::WeaponProjectileTable,{WProj});put<uint64_t>(OA+16,JUNK);put<uint64_t>(OA+24,JUNK);}
     std::vector<File> files(bool two=false){Uuid u{};u[0]=0x61;std::vector<File> v{{Path,u}};if(two){Uuid w{};w[0]=0x62;v.push_back({Path2,w});}return v;}
     bool ask(uint32_t pool=0,bool two=false){auto s=sampler();return load(s,kind,pool,files(two),gate(),api(),state,[this](const std::string& r){rows+=r;});}
     void arrive(){put<uint64_t>(HANDLE+8,(uint64_t(0xf8)<<52)|SMO);put<uint64_t>(SE+al::EntryObject,COLL);}
-    void bodyIn(){put<uint64_t>(BH+8,uint64_t(0xf9)<<52);put<uint64_t>(BE+0x20,BODY);zero(BODY,0x40);}
+    void bodyIn(){put<uint64_t>(BH+8,uint64_t(0xf9)<<52);put<uint64_t>(BE+0x20,BODY);zero(BODY,0x40);put<uint64_t>(BODY+sp::BodyEntityResource,GENT);}
     Progress poll(){auto s=sampler();return loaded(s,gate(),api(),state,[this](const std::string& r){rows+=r;});}
     bool giveBack(){auto s=sampler();return unload(s,gate(),api(),state,[this](const std::string& r){rows+=r;});}
     bool said(const std::string& part)const{return rows.find(part)!=std::string::npos;}
@@ -137,6 +161,7 @@ void checks(){
     // No file given: the kind's known files (the live read), each asked for its own Location.
     for(Kind k:{Kind::Higgs,Kind::Soldier,Kind::Cliff}){Fake f(k);auto s=f.sampler();CHECK(!knownFiles(k).empty());
      CHECK(!load(s,k,0,{},f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;}));CHECK(f.asked.size()==1&&f.asked[0]==knownFiles(k)[0].location&&f.said("not prepared"));}
+    CHECK(knownFiles(Kind::Cliff).size()==2&&knownFiles(Kind::Cliff)[1].location=="ds/entities/weapons/cliff_rifle");
     CHECK(knownFiles(Kind::Soldier)[0].location=="levels/worlds/_l500_warrior01/leveldata/area"&&knownFiles(Kind::Higgs)[0].uuid[0]==0xa0);
     // Higgs: link, request, the file arrives, its weapons registered, the unit made, the body loads; adopted for higgsat; given back.
     {Fake f;CHECK(f.ask());CHECK(f.order()=="slr"&&f.state.active);
@@ -151,6 +176,13 @@ void checks(){
      f.put<uint8_t>(A0+sp::ActorLive,1);CHECK(!f.giveBack()&&f.state.active&&f.said("live actor"));f.put<uint8_t>(A0+sp::ActorLive,0);
      f.busy="2 owned Higgs";CHECK(!f.giveBack());f.busy.clear();
      f.calls.clear();CHECK(f.giveBack());CHECK(f.order()=="UX0u"&&!f.state.active&&!f.get<int32_t>(M+sp::Units)&&!f.has(sp::WeaponTableCount,WRifle)&&!f.has(sp::WeaponProjectileTable,WProj)&&f.has(sp::WeaponTableCount,WNone));}
+    // Higgs's ids in no file: stand-ins copied from the world's complete rifle, registered, no weapon entity; given back.
+    {Fake f;f.worldRifleOnly();CHECK(f.ask());f.arrive();f.poll();CHECK(f.state.standIns.size()==2&&f.state.listed);
+     const auto w=f.entries(sp::WeaponTableCount);CHECK(w.size()==4);
+     for(uint64_t c:f.state.standIns){const uint8_t id=f.get<uint8_t>(c+sp::WeaponParameterId);CHECK((id==sp::HiggsRifle||id==sp::HiggsKnife)&&!f.get<uint64_t>(c+sp::ParameterEntity)&&f.get<uint32_t>(c+sp::RefCount)==StandInReferences);}
+     auto s=f.sampler();CHECK(sp::weaponsMissing(s,B,{sp::HiggsRifle,sp::HiggsKnife,0}).empty());
+     f.bodyIn();CHECK(f.poll()==Progress::Complete);CHECK(f.giveBack()&&f.entries(sp::WeaponTableCount).size()==2);}
+    {Fake f;f.worldRifleOnly();f.table(sp::WeaponProjectileTable,{});f.ask();f.arrive();f.poll();CHECK(f.state.standIns.empty()&&f.said("no complete world weapon"));}   // no complete template
     // A weapon parameter that would be incomplete (its projectile missing) is not registered; Higgs then has none.
     {Fake f;f.put<uint64_t>(OA+32,JUNK);f.ask();f.arrive();f.poll();CHECK(!f.has(sp::WeaponTableCount,WRifle)&&f.said("would be incomplete"));}
     // Two files: both linked and requested; one not loaded yet keeps it waiting.
@@ -199,6 +231,76 @@ void checks(){
     {Fake f(Kind::Cliff);f.ask();f.arrive();f.bodyIn();f.poll();CHECK(f.cliffAt());CHECK(f.cliffs.world(0x10,M,true));CHECK(f.cliffs.world(0x10,M,true)==false);
      f.put<uint8_t>(A0+sp::ActorLive,0);CHECK(f.cliffAt()&&f.cliffs.world(0x11,M,true)&&f.cliffs.owned.empty());}
     {Fake f(Kind::Cliff);f.put<uint64_t>(LOCT,B+JunkVt);f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&f.said("DSCliffGameActorLocator"));}
+    // Live cl1: his locator five collections down in the WW1 area file; with a second one beside it, the named UUID wins.
+    {Fake f(Kind::Cliff);const uint64_t C0=X+0x12000,L2=X+0x13000;
+     for(int i=0;i<5;++i){const uint64_t c=C0+0x200*uint64_t(i);f.zero(c,0x80);f.put(c,B+al::CollectionClass);f.put<int32_t>(c+al::CollectionCount,1);f.put<uint64_t>(c+al::CollectionArray,c+0x60);
+         f.put<uint64_t>(c+0x60,i<4?c+0x200:L2);}
+     f.object(L2,CLocVt,0x6b);const Uuid named{{0x6b,0x16,0x62,0x84,0x4e,0xd1,0x4d,0x72,0x8e,0x8f,0x7a,0x13,0x11,0xc8,0x40,0xe7}};f.write(L2+8,named.data(),16);f.put<uint64_t>(L2+CliffLocatorConfig,CCFG);
+     f.put<int32_t>(COLL+al::CollectionCount,6);f.put<uint64_t>(OA+40,C0);
+     CHECK(f.ask());f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete&&f.state.locator==L2&&f.state.config==CCFG);}
+    // WW1 fixed guns: each actor with a locator of its own (made, the unit resource at +0xb8, its actor bookkeeping set),
+    // inserted and put at the point; released with its locator's bookkeeping cleared and the locator given back.
+    {Fake f(Kind::Gun);CHECK(f.ask());f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete);
+     CHECK(f.at(3)==2&&f.actors.owned.size()==2&&f.said("fully occupied")&&f.get<double>(A0+ActorPlace)==56&&f.get<double>(A1+ActorPlace+16)==70);
+     CHECK(f.get<uint64_t>(A0+ActorLocator)==GL&&f.get<uint32_t>(GL+sp::LocatorActorId)==f.get<uint32_t>(A0+8)&&f.get<uint8_t>(GL+sp::LocatorLive)==1&&f.destroyed==0);
+     CHECK(!f.giveBack());auto s=f.sampler();f.calls.clear();CHECK(actorsRelease(s,std::nullopt,f.actors,f.actorApi(),[](const std::string&){})&&f.actors.owned.empty()&&f.destroyed==2);
+     CHECK(f.get<uint8_t>(GL+sp::LocatorLive)==0);CHECK(f.giveBack());}
+    {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();f.badGunLocator=true;f.calls.clear();CHECK(!f.at(1)&&f.order()=="GD"&&f.actors.owned.empty());}   // OriginalUUID not its own
+    {Fake f(Kind::Launcher);f.put<uint64_t>(LOCT,B+JunkVt);f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&f.said("no launcher locator"));}
+    {Fake f(Kind::Plane);f.put<uint64_t>(LOCT,B+JunkVt);f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&f.said("EntityResource"));}   // an airplane needs its locator
+    // Shell launchers and airplanes have no body data of their own (the empty entry): complete without one.
+    {Fake f(Kind::Plane);f.ask();f.arrive();CHECK(f.poll()==Progress::Complete&&f.state.locator==LOCT&&f.at(1)==1&&f.get<uint64_t>(A0+ActorLocator)==LOCT);}
+    {Fake f(Kind::Plane);f.put<uint64_t>(BE,LTXT);f.ask();f.arrive();CHECK(f.poll()==Progress::Waiting);}   // a body Location named: waited for
+    {Fake f(Kind::Plane);f.ask();f.arrive();f.poll();f.put<uint64_t>(LOCT,B+JunkVt);f.calls.clear();CHECK(!f.at(1)&&f.calls.empty()&&f.said("not one of its class"));}   // the file's locator changed
+    {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();f.badLocator=true;f.placeSticks=false;CHECK(!f.at(1)&&f.actors.owned.empty()&&f.said("released"));}   // the place did not read back
+    {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();f.badId=true;CHECK(!f.at(1)&&f.actors.owned.empty()&&f.said("released at once"));}   // another id
+    {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();CHECK(f.at(1)==1);f.put<uint32_t>(A0+8,0x99);f.calls.clear();auto s=f.sampler();
+     actorsRelease(s,Kind::Gun,f.actors,f.actorApi(),[](const std::string&){});CHECK(f.order().empty()&&f.actors.owned.empty());}
+    {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();CHECK(f.at(1)==1);CHECK(f.actors.world(0x10,M,true)&&f.actors.owned.empty());}
+    // A gun whose weapon names no parameter: refused before the insertion (crash sk4); its weapon from the file is registered.
+    {Fake f(Kind::Gun);CHECK(f.ask());f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete&&f.has(sp::WeaponTableCount,WRifle));
+     f.table(sp::WeaponTableCount,{WNone});f.calls.clear();CHECK(!f.at(1)&&f.calls.empty()&&f.said("would fault"));}
+    {Fake f(Kind::Cliff);CHECK(f.ask());f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete);f.table(sp::WeaponTableCount,{WNone,WRifle});f.calls.clear();
+     CHECK(!f.cliffAt()&&f.calls.empty()&&f.said("would fault"));}
+    // The open world's own guns: a resident unit told apart by its body Location, taken as it is (nothing streamed).
+    {Fake f(Kind::Gun);f.api().units.list(R);f.text(GTXT,"ds/entities/weapons/demens_fixed_gun_game_actor");f.bodyIn();f.calls.clear();
+     f.table(sp::WeaponTableCount,{WNone,WRifle});f.table(sp::WeaponProjectileTable,{WProj});
+     auto s=f.sampler();CHECK(load(s,Kind::GunDemens,0,{},f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;}));
+     CHECK(f.state.resident&&f.state.complete&&f.calls.empty()&&f.said("taken as it is"));f.state.kind=Kind::GunDemens;CHECK(f.at(1)==1);}
+    {Fake f(Kind::Gun);f.api().units.list(R);f.text(GTXT,"ds/entities/weapons/demens_fixed_gun_game_actor");f.bodyIn();
+     auto s=f.sampler();CHECK(!load(s,Kind::GunRubber,0,{},f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;})&&f.said("no gun_rubber unit is in the world"));}
+    {Fake f(Kind::Gun);f.api().units.list(R);f.text(GTXT,"ds/entities/weapons/demens_fixed_gun_game_actor");f.bodyIn();   // gun_ww1 is not a resident demens gun
+     auto s=f.sampler();load(s,Kind::Gun,0,{},f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;});CHECK(!f.said("loaded already")&&!f.state.resident);}
+    // The kinds table: WW2 and Vietnam from the live census, warriors_afg from the WW2 file, the friendly MULEs area02's.
+    {CHECK(kinds().size()==Kinds&&kindNamed("soldier_vn")==Kind::SoldierVN&&family(Kind::CliffWW2)==Family::Cliff&&!knownFiles(Kind::SoldierWW2).empty());
+     CHECK(knownFiles(Kind::SoldierAFG)[0].location==knownFiles(Kind::SoldierWW2)[0].location&&knownFiles(Kind::SoldierVN)[0].uuid[0]==0x1d&&knownFiles(Kind::MuleFriendly)[0].uuid[0]==0xf6);
+     CHECK(unknownWhy(Kind::CliffVN).empty()&&info(Kind::MuleFriendly).openWorld&&!info(Kind::SoldierWW2).openWorld&&std::string(info(Kind::SoldierAFG).body)=="warriors_afg_game_actor");
+     CHECK(parse("humanload cliff_ww2 levels/worlds/_l510_warrior02/leveldata/area 0102030405060708090a0b0c0d0e0f10 run","run")->kind==Kind::CliffWW2);
+     auto c=parse("humanat launcher 12 1 2 3 45 run","run");CHECK(c&&c->verb==Verb::At&&c->count==12&&c->yaw==45&&c->kind==Kind::Launcher);
+     CHECK(!parse("humanat soldier 1 1 2 3 run","run")&&!parse("humanat gun 0 1 2 3 run","run")&&!parse("humanat gun 65 1 2 3 run","run")&&parse("humanrelease run","run")&&parse("humanrelease plane run","run"));}
+    // Units chosen by their body's Location (the WW2 file holds warriors_ww2 and warriors_afg MULE units).
+    {const uint64_t R3=X+0x11000,BH3=X+0x11400,BE3=X+0x11500,T1=X+0x11600,T2=X+0x11700;
+     auto two=[&](Fake& f,const char* first,const char* second,uint8_t type3,uint32_t pool3){
+         f.text(T1,first);f.put<uint64_t>(BE,T1);f.text(T2,second);
+         f.object(R3,MResVt,0x31);f.put<uint8_t>(R3+MuleTypeOffset,type3);f.put<uint32_t>(R3+ResourcePool,pool3);f.put<uint64_t>(R3+sp::MuleConfig,SCFG);
+         f.put<uint64_t>(R3+sp::BodyStream,BH3);f.zero(BH3,16);f.put<uint64_t>(BH3,BE3);f.zero(BE3,0x30);f.put<uint64_t>(BE3,T2);
+         f.put<int32_t>(COLL+al::CollectionCount,6);f.put<uint64_t>(OA+40,R3);};
+     {Fake f(Kind::SoldierWW2);two(f,"ds/entities/npc/mule/warriors_ww2_game_actor","ds/entities/npc/mule/warriors_afg_game_actor",4,4);
+      CHECK(f.ask(4));f.arrive();f.poll();CHECK(f.state.listed&&f.state.resource==R);f.bodyIn();CHECK(f.poll()==Progress::Complete&&f.said("MuleType 4, body \"ds/entities/npc/mule/warriors_ww2_game_actor\""));}   // the afg unit (smaller pool) is not the WW2 one
+     {Fake f(Kind::SoldierWW2);two(f,"ds/entities/npc/mule/warriors_ww2_game_actor","ds/entities/npc/mule/warriors_ww2_game_actor",2,128);
+      CHECK(f.ask(4));f.arrive();f.poll();CHECK(f.state.resource==R&&f.said("several units with the body")&&f.said("MuleType 2 pool 128"));}   // two with its body: MuleType 4 first
+     {Fake f(Kind::Soldier);two(f,"ds/entities/npc/mule/warriors_ww1_game_actor","ds/entities/npc/mule/warriors_afg_game_actor",4,4);
+      CHECK(f.ask(4));f.arrive();f.poll();CHECK(f.state.resource==R);}}   // WW1: MuleType 4, never a body-chosen kind's unit
+    // An open-world kind's unit in the world already: taken as resident, nothing streamed or written; two are ambiguous.
+    {const uint64_t T1=X+0x11600,U2=X+0x11800;
+     auto world=[&](Fake& f,int units){f.text(T1,"ds/entities/npc/mule/friendly_mule_game_actor");f.put<uint64_t>(BE,T1);f.bodyIn();
+         for(int i=0;i<units;++i){const uint64_t u=i?U2:U;f.zero(u,0x300);f.put<uint64_t>(u,B+sp::MuleUnitVtable);f.put<uint64_t>(u+sp::UnitResource,R);f.put<uint32_t>(u+sp::UnitPool,48);f.put<uint64_t>(UA+8*uint64_t(i),u);}
+         f.put<int32_t>(M+sp::Units,units);};
+     {Fake f(Kind::MuleFriendly);world(f,1);CHECK(f.ask(6)&&f.state.resident&&f.state.complete&&f.state.resource==R&&f.state.config==SCFG&&f.calls.empty()&&f.said("resident"));
+      CHECK(f.poll()==Progress::Complete);std::string why;auto s=f.sampler();CHECK(adoptWarrior(s,f.state,why).has_value());
+      f.calls.clear();CHECK(f.giveBack()&&f.calls.empty()&&!f.state.active);}
+     {Fake f(Kind::MuleFriendly);world(f,2);CHECK(!f.ask(6)&&f.said("ambiguous")&&f.calls.empty());}
+     {Fake f(Kind::MuleFriendly);world(f,1);CHECK(f.ask(6));f.put(B+sp::ActorManagerSlot,M+0x10000);f.put<int32_t>(M+0x10000+sp::Units,0);CHECK(f.poll()==Progress::Refused&&f.state.stale);}}
     // A unit resource two nested collections down (a level's area file): found.
     {Fake f(Kind::Soldier);f.put<uint64_t>(LOCT+0x60,0);f.put<int32_t>(COLL+al::CollectionCount,6);f.put<uint64_t>(OA+40,NEST1);
      for(uint64_t n:{NEST1,NEST2}){f.zero(n,0x80);f.put(n,B+al::CollectionClass);f.put<int32_t>(n+al::CollectionCount,1);f.put<uint64_t>(n+al::CollectionArray,n+0x60);}
