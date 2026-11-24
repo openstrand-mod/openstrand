@@ -23,11 +23,11 @@ struct World {
     static constexpr uint64_t BodyHandle=0x3d0000,BodyEntry=0x3d1000,BodyObj=0x3d2000,BodyLocStr=0x3d3000;
     static constexpr uint64_t DerivedSceneVt=0x3d99000,DerivedSceneFn=0x100100,DerivedSceneType=0x4b29900;
     static constexpr uint64_t OtherTypeFn=0x100200,OtherTypeDesc=0x4b29f00;
-    static constexpr uint64_t GazerActorVt=0x3da5100,GazerSetupRva=0x2991234;
-    static constexpr uint64_t JellyActorVt=0x3da8100,JellySetupRva=0x29a5678;
+    static constexpr uint64_t GazerActorVt=0x3da5100,GazerSetupRva=GazerSetupFn;
+    static constexpr uint64_t JellyActorVt=0x3da8100,JellySetupRva=JellyfishSetupFn;
 
     std::map<uint64_t,uint8_t> mem;
-    unsigned rainCalls=0;float lastRainLifetime=0.f;Vec3 lastRainAt{};float lastRainRadius=0.f;
+    unsigned rainCalls=0;float lastRainLifetime=0.f;uint64_t lastOwner=0;Vec3 lastRainAt{};float lastRainRadius=0.f;
     unsigned insertCalls=0,releaseCalls=0;
     bool insertFails=false,lookupWrongPool=false,releaseFails=false,pokeFails=false;
     std::map<uint32_t,uint64_t> nativeLookup;
@@ -149,8 +149,8 @@ struct World {
 
     Api api(){
         Api a;
-        a.rain=[this](const Vec3& at,float r,float life){
-            ++rainCalls;lastRainAt=at;lastRainRadius=r;lastRainLifetime=life;return true;
+        a.rain=[this](const Vec3& at,float r,float life,uint64_t owner){
+            ++rainCalls;lastRainAt=at;lastRainRadius=r;lastRainLifetime=life;lastOwner=owner;return owner!=0;
         };
         a.poke=[this](uint64_t at,const void* from,size_t n){
             if(pokeFails)return true; // pretend write succeeded without changing memory -> readback mismatch!
@@ -190,7 +190,7 @@ struct World {
     }
 };
 
-Gate openGate(){return {true,true,true,true,false,false};}
+Gate openGate(){return {true,true,true,true,false,false,false};}
 
 void testParseAndGate(){
     CHECK(parse("btinv s","s")&&parse("btinv s","s")->verb==Verb::Inv);
@@ -204,7 +204,6 @@ void testParseAndGate(){
     CHECK(!parse("btarea 100 200 50 5 s","s"));       // radius below MinRadius
     CHECK(!parse("btarea 100 200 50 600 s","s"));     // radius above MaxRadius
     CHECK(!parse("btarea 200000 0 0 100 s","s"));     // coord out of bounds
-    CHECK(!parse("btarea 100 200 50 100 99 s","s"));  // density above MaxDensity
     CHECK(!parse("btarea nan 0 0 100 s","s"));
 
     auto t=parse("btat gazer 10 20 30 s","s");
@@ -226,6 +225,8 @@ void testParseAndGate(){
     g=openGate();g.inEvent=true;CHECK(!refusal(g,Verb::Area).empty()&&refusal(g,Verb::AreaDrop).empty());
     g=openGate();g.riding=true;CHECK(!refusal(g,Verb::At).empty()&&refusal(g,Verb::Release).empty());
     g=openGate();g.inWorld=false;CHECK(!refusal(g,Verb::Area).empty()&&refusal(g,Verb::Inv).empty());
+    g=openGate();g.lab=false;g.job=true;CHECK(refusal(g,Verb::Area).empty());   // a job caller needs no lab
+    CHECK(parse("btarea 100 200 50 100 2000 s","s")&&!parse("btarea 100 200 50 100 9000 s","s"));   // no density cap below the pool bound
 }
 
 void testDerivedAndInv(){
@@ -257,7 +258,7 @@ void testAreaRainClearedMoveAndDrop(){
     // Existing covering BT area: rain only, no mutation, second btarea refused, renewal cadence, drop expires rain.
     {World w;auto s=w.sampler();Holder h;auto api=w.api();
      CHECK(h.run(s,World::Porter1,1000,*parse("btarea 670 250 175 100 s","s"),openGate(),api,{}));
-     CHECK(h.areaActive()&&!h.area().moved&&h.area().area==World::Area1&&w.rainCalls==1&&w.lastRainLifetime==RainLifetime);
+     CHECK(h.areaActive()&&h.area().area==World::Area1&&w.rainCalls==1&&w.lastRainLifetime==RainLifetime&&w.lastOwner==h.ownerKey());
      CHECK(!h.run(s,World::Porter1,2000,*parse("btarea 670 250 175 100 s","s"),openGate(),api,{})); // already active
      h.tick(s,World::Porter1,5000,openGate(),api,{});
      CHECK(w.rainCalls==1); // before RenewMs
@@ -266,43 +267,40 @@ void testAreaRainClearedMoveAndDrop(){
      CHECK(h.run(s,World::Porter1,20000,*parse("btarea_drop s","s"),openGate(),api,{}));
      CHECK(!h.areaActive()&&w.rainCalls==3&&w.lastRainLifetime==RainExpire);}
 
-    // Relocate inactive area (`move`), refuse if all areas active, verify readback rollback, refuse foreign restore.
-    {World w;
-     // Make Area2 also active -> move must refuse!
-     w.put(World::G+GazerActiveAreas,int32_t(2));w.put(World::ActiveArr+8,World::Area2);
-     auto s=w.sampler();Holder h;
-     CHECK(!h.run(s,World::Porter1,1000,*parse("btarea 3000 3000 50 120 move s","s"),openGate(),w.api(),{}));
-     CHECK(!h.areaActive());}
+    // `move` is refused (not verified): nothing written, no rain, no area.
+    {World w;auto s=w.sampler();Holder h;std::string logged;
+     const Vec3 before=w.get<Vec3>(World::Area2+AreaPosition);
+     CHECK(!h.run(s,World::Porter1,1000,*parse("btarea 3000 3000 50 120 move s","s"),openGate(),w.api(),[&](const std::string& r){logged+=r;}));
+     CHECK(!h.areaActive()&&w.rainCalls==0&&logged.find("not verified")!=std::string::npos);
+     CHECK(w.get<Vec3>(World::Area2+AreaPosition)==before);}
 
-    {World w;w.pokeFails=true;auto s=w.sampler();Holder h;
-     CHECK(!h.run(s,World::Porter1,1000,*parse("btarea 3000 3000 50 120 move s","s"),openGate(),w.api(),{}));
-     CHECK(!h.areaActive()&&w.rainCalls==0);}
-
-    {World w;auto s=w.sampler();Holder h;auto api=w.api();
-     CHECK(h.run(s,World::Porter1,1000,*parse("btarea 3000 3000 50 120 move s","s"),openGate(),api,{}));
-     CHECK(h.areaActive()&&h.area().moved&&h.area().area==World::Area2);
-     CHECK(w.get<Vec3>(World::Area2+AreaPosition)[0]==3000.0&&w.get<float>(World::Area2+AreaRadius)==120.f);
-     CHECK(h.run(s,World::Porter1,2000,*parse("btarea_drop s","s"),openGate(),api,{}));
-     CHECK(!h.areaActive()&&w.get<Vec3>(World::Area2+AreaPosition)[0]==1500.0&&w.get<float>(World::Area2+AreaRadius)==200.f);}
-
-    // Foreign modification before btarea_drop: must NOT overwrite foreign change!
-    {World w;auto s=w.sampler();Holder h;auto api=w.api();
-     CHECK(h.run(s,World::Porter1,1000,*parse("btarea 3000 3000 50 120 move s","s"),openGate(),api,{}));
-     w.put(World::Area2+AreaPosition,Vec3{9999.0,9999.0,10.0});
-     CHECK(h.run(s,World::Porter1,2000,*parse("btarea_drop s","s"),openGate(),api,{}));
-     CHECK(w.get<Vec3>(World::Area2+AreaPosition)[0]==9999.0);}
+    // Two Holders keep their own rain records (each its own owner key).
+    {World w;auto s=w.sampler();Holder h1,h2;auto api=w.api();
+     CHECK(h1.run(s,World::Porter1,1000,*parse("btarea 670 250 175 100 s","s"),openGate(),api,{}));
+     const uint64_t k1=w.lastOwner;
+     CHECK(h2.place(s,World::Porter1,1000,Vec3{3000,3000,50},120,0,openGate(),api,{}));
+     CHECK(w.lastOwner!=k1&&w.lastOwner==h2.ownerKey()&&k1==h1.ownerKey());}
 }
 
 void testSingleBtsAndWorldReset(){
     // Hands always refused with the explicit binary-gap reason (not accidental missing-unit fallback).
     {World w;auto s=w.sampler();Holder h;std::string logged;
      CHECK(!h.run(s,World::Porter1,1000,*parse("btat hands 10 20 30 force s","s"),openGate(),w.api(),[&](const std::string& r){logged+=r;}));
-     CHECK(w.insertCalls==0&&logged.find("not yet extracted from ds.exe")!=std::string::npos);}
+     CHECK(w.insertCalls==0&&logged.find("not verified")!=std::string::npos);}
 
-    // Gazer without `force` refused safely.
-    {World w;auto s=w.sampler();Holder h;
-     CHECK(!h.run(s,World::Porter1,1000,*parse("btat gazer 10 20 30 s","s"),openGate(),w.api(),{}));
-     CHECK(w.insertCalls==0&&h.owned().empty());}
+    // A free actor whose setup is not the one read in ds.exe is refused.
+    {World w;w.put(World::B+World::GazerActorVt+ActorSetupSlot,World::B+0x2991234);auto s=w.sampler();Holder h;std::string logged;
+     CHECK(!h.run(s,World::Porter1,1000,*parse("btat gazer 10 20 30 s","s"),openGate(),w.api(),[&](const std::string& r){logged+=r;}));
+     CHECK(w.insertCalls==0&&h.owned().empty()&&logged.find("not verified")!=std::string::npos);}
+
+    // The typed API spawns without `force` and without the lab (a job caller); the gazer resource's R+0x24 is raised
+    // by one per owned gazer and put back after the release.
+    {World w;auto s=w.sampler();Holder h;auto api=w.api();Gate g=openGate();g.lab=false;g.job=true;
+     CHECK(w.get<uint32_t>(World::GazerRes+ResourceEntities)==2);
+     CHECK(h.spawn(s,World::Porter1,1000,Kind::Gazer,Vec3{10,20,30},g,api,{}));
+     CHECK(h.owned().size()==1&&w.get<uint32_t>(World::GazerRes+ResourceEntities)==3&&h.raise().written==3);
+     CHECK(h.releaseAll(s,World::Porter1,1100,g,api,{}));
+     CHECK(h.owned().empty()&&w.get<uint32_t>(World::GazerRes+ResourceEntities)==2&&!h.raise().resource);}
 
     // Wrong unit vt[+0x28] refused.
     {World w;w.put(World::B+GazerUnitVtable+UnitInsertSlot,World::B+0x1111111);auto s=w.sampler();Holder h;
@@ -333,13 +331,13 @@ void testSingleBtsAndWorldReset(){
 
     // World change forgets moved area and owned actors WITHOUT writing to old area or releasing old ids!
     {World w;auto s=w.sampler();Holder h;auto api=w.api();
-     CHECK(h.run(s,World::Porter1,1000,*parse("btarea 3000 3000 50 120 1 move force s","s"),openGate(),api,{}));
-     CHECK(h.areaActive()&&h.area().moved&&h.owned().size()==1);
+     CHECK(h.run(s,World::Porter1,1000,*parse("btarea 670 250 175 120 1 force s","s"),openGate(),api,{}));
+     CHECK(h.areaActive()&&h.owned().size()==1&&w.get<uint32_t>(World::GazerRes+ResourceEntities)==3);
      const unsigned relBefore=w.releaseCalls;
      h.tick(s,World::Porter2,2000,openGate(),api,{});
      CHECK(!h.areaActive()&&h.owned().empty()&&h.worldResets()==1);
      CHECK(w.releaseCalls==relBefore); // never released old id in new world
-     CHECK(w.get<Vec3>(World::Area2+AreaPosition)[0]==3000.0);} // never wrote back to old area after world change
+     CHECK(w.get<uint32_t>(World::GazerRes+ResourceEntities)==3);} // the raise is forgotten, not written back in another world
 }
 }
 
