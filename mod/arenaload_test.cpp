@@ -286,7 +286,8 @@ int main(){try{
      w.bodyIn();CHECK(w.poll()==Progress::Complete);w.calls.clear();CHECK(w.poll()==Progress::Complete);CHECK(w.calls.empty());
      CHECK(w.giveBack());CHECK(w.order()=="Ukru");CHECK(w.get<uint64_t>(World::T+TerritoryScene)==0);}
     // pool N: R+0x20 raised before the listing and read back, written back after the unlist; never while a unit names R.
-    {auto c=parse("arenaload titan template pool 2 run","run");CHECK(c&&c->templateRoute&&c->pool==2);CHECK(!parse("arenaload titan template pool 9 run","run")&&!parse("arenaload titan scene pool 2 run","run"));
+    {auto c=parse("arenaload titan template pool 2 run","run");CHECK(c&&c->templateRoute&&c->pool==2);CHECK(!parse("arenaload titan template pool 17 run","run")&&!parse("arenaload titan template pool 0 run","run")&&!parse("arenaload titan template pool 1x run","run")&&!parse("arenaload titan scene pool 2 run","run"));
+     auto ten=parse("arenaload titan template pool 10 run","run");CHECK(ten&&ten->pool==10);
      auto u=parse("arenaunload whale run","run");CHECK(u&&u->verb==Verb::Unload&&u->boss==Boss::Whale);CHECK(parse("arenaloaded titan run","run")&&!parse("arenaloaded other run","run"));}
     static constexpr uint64_t AM=0x600000,UL=0x601000,UNIT=0x602000;
     auto pooled=[](World& w){w.put(World::B+ActorManagerSlot,AM);w.put(AM+Units,int32_t(0));w.put(AM+UnitArray,UL);w.put(UL,UNIT);w.put(UNIT+UnitResource,uint64_t(0));w.put(UNIT+UnitPool,uint32_t(2));
@@ -301,6 +302,17 @@ int main(){try{
      Gate g{true,true,true};g.first=[](uint64_t){return std::string("C+0xc0 names its parameter");};const auto before=w.memory;
      CHECK(!w.giveBack(g));CHECK(w.calls.empty()&&w.state.active&&w.memory==before&&w.has("C+0xc0 names its parameter"));   // the first fight's data stays
      CHECK(w.giveBack());CHECK(w.order()=="Uwwkru"&&w.get<uint32_t>(World::RES+ResourcePool)==1&&w.get<uint32_t>(World::RES+ResourceEntities)==1&&w.has("(restored)"));}
+    // pool N above MaxPool only with the lab's keyed-fight limit raised (multiboss cap N: Gate::poolLimit), never above PoolCeiling.
+    {World w=World::open();w.put(World::B+ActorManagerSlot,AM);w.put(AM+Units,int32_t(0));w.put(AM+UnitArray,UL);w.put(UL,UNIT);w.put(UNIT+UnitResource,uint64_t(0));
+     auto s=w.sampler();const auto log=[&w](const std::string& r){w.logged+=r;};
+     CHECK(!load(s,w.command("arenaload titan template pool 10"),{true,true,true},w.api(),w.state,log));
+     CHECK(w.calls.empty()&&!w.state.active&&w.has("pool 10 is above 8"));
+     Gate wide{true,true,true};wide.poolLimit=40;Command over=w.command("arenaload titan template pool 16");over.pool=17;
+     CHECK(!load(s,over,wide,w.api(),w.state,log));CHECK(w.calls.empty()&&!w.state.active&&w.has("pool 17 is above 16"));
+     Gate ten{true,true,true};ten.poolLimit=10;
+     CHECK(load(s,w.command("arenaload titan template pool 10"),ten,w.api(),w.state,log));CHECK(w.state.pool==10);
+     w.arrive();w.put(World::T+8,Uuid{{5}});w.put(World::RES+ResourcePool,uint32_t(1));w.put(World::RES+ResourceEntities,uint32_t(1));w.put(World::RES+ResourceType,uint8_t(3));w.calls.clear();
+     CHECK(w.poll(ten)==Progress::Waiting);CHECK(w.get<uint32_t>(World::RES+ResourcePool)==10&&w.get<uint32_t>(World::RES+ResourceEntities)==10&&w.state.poolSet);}
     {World w=World::open();pooled(w);w.put(World::RES+ResourceEntities,uint32_t(2));                                          // enough slots already: left alone
      CHECK(w.poll()==Progress::Waiting);CHECK(w.order()=="wpkL"&&!w.state.entitiesSet&&w.has("already enough"));
      w.bodyIn();CHECK(w.poll()==Progress::Complete);w.calls.clear();CHECK(w.giveBack());CHECK(w.order()=="Uwkru"&&w.get<uint32_t>(World::RES+ResourceEntities)==2);}

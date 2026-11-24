@@ -270,7 +270,7 @@ struct Command {
     uint32_t trap=0;               // mulereinforce / mulerelease K: the job trap's key (0: the lab's own); catcherat / catcherfar / catcherfar_drop K
     bool keyed=false;              // catcherat / catcherfar / catcherfar_drop with K: one fight of several
     uint32_t id=0x1fffff;          // catcherat_end 2|7|102|107 ID: the fight's catcher actor id (NoActor: none given)
-    uint8_t fights=4;              // keyed requests: the most fights active with this one (multiboss::EffectSlots; jobs 2)
+    uint8_t fights=4;              // keyed requests: the most fights active with this one (multiboss::EffectSlots; lab lines multiboss cap; jobs 2)
     int weapon=-1;                 // warriorat / warriorkeep weapon=0xNN: a weapon id for every slot of a new warrior's list
     PathMode path=PathMode::Move;  // catcherfar path=keep|move|toward: what a titan's fight does with the titan path
 };

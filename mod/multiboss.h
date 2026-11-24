@@ -1,7 +1,8 @@
 #pragma once
 // Several catcher bosses at once: a read-only census of the catcher manager and the catcher units, and the checks a
 // second (third, fourth) fight must pass before the mod asks for it. Build 13300582 (RVAs, image base 0x140000000).
-// Research and plan: research/multiple-bosses.md. Wired: the lab command `multiboss` (mod.cpp) prints the census, and the
+// Research and plan: research/multiple-bosses.md. Wired: the lab command `multiboss` (mod.cpp) prints the census and the lab's
+// keyed-fight limit, `multiboss cap N` raises that limit for the lab's spawner lines (Cap, up to MaxFights), and the
 // keyed spawner commands (spawners.h: catcherat/catcherfar ... K, catcherfar_drop K, the drop and give-back of kept data)
 // and arenaunload ask the rules below before they write anything. Nothing here writes game memory.
 //
@@ -97,10 +98,24 @@ Census read(const discovery::Sampler&);
 struct Ask { unsigned type=AnyType; uint64_t territory=0; };
 // Empty when the census allows one more fight of that kind now; otherwise the first rule it breaks (the design's
 // safety rules, research/multiple-bosses.md "Rules"). `held` names the territories whose data the mod holds.
+// `limit` is clamped to MaxFights.
 std::string refusal(const Census&,const Ask&,const std::vector<uint64_t>& held,size_t limit=EffectSlots);
 std::string text(const Census&);
-// "multiboss STAMP" (puppet.cargo): the lab's read-only census command.
-bool parse(const std::string& line,const std::string& stamp);
+// The most keyed fights a lab command may ask for (`multiboss cap N`). The binary has no lower limit (game_offsets.md
+// "More than four catcher fights"): the records are a growing array, the fifth and later fights go without an effect
+// slot (-1, which every reader of record+0x104 checks), and a unit's entity slots are an array sized from R+0x24.
+constexpr uint32_t MaxFights=16;
+// "multiboss STAMP" (puppet.cargo): the lab's read-only census. "multiboss cap N STAMP": the keyed-fight limit of the lab's
+// spawner lines (value N, any number: Cap::ask checks it); "multiboss cap STAMP": back to the default.
+struct Request { bool cap=false; std::optional<uint32_t> value; };
+std::optional<Request> parse(const std::string& line,const std::string& stamp);
+// The lab's keyed-fight limit (spawners Command::fights of its lines; the job runner keeps its own). EffectSlots until
+// `multiboss cap N` with the lab gate, and again after `multiboss cap` or any world change (another porter entity).
+struct Cap {
+    uint32_t value=EffectSlots; uint64_t porter=0;
+    bool world(uint64_t porter);                   // true when a world change put a raised limit back
+    std::string ask(const Request&,bool lab);      // the MULTIBOSS line: what is set now, or why not
+};
 // P(T): the territory's override parameter (T+0x88), else its unit resource's (R+0x60); 0 when unreadable.
 uint64_t parameterOf(const discovery::Sampler&,uint64_t territory);
 // Rule 3 for a give-back: empty when the boss data whose parameter is `parameter` may go now. Refused while C+0xc0 names

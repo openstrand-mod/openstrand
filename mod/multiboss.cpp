@@ -132,7 +132,10 @@ std::string refusal(const Census& c,const Ask& ask,const std::vector<uint64_t>& 
     if(!c.known)return "the catcher manager or its records are not readable";
     const size_t active=c.active();
 #ifndef MUTANT_MULTIBOSS_LIMIT
-    if(active>=std::min<size_t>(limit,EffectSlots))return std::to_string(active)+" fights active: the limit is "+std::to_string(std::min<size_t>(limit,EffectSlots));
+#ifndef MUTANT_MULTIBOSS_CAP_MAX
+    limit=std::min<size_t>(limit,MaxFights);
+#endif
+    if(active>=limit)return std::to_string(active)+" fights active: the limit is "+std::to_string(limit);
 #endif
 #ifndef MUTANT_MULTIBOSS_ENDED
     // An ended record is removed by the manager's next update (it releases the actor first): wait for it, so ids and
@@ -195,9 +198,40 @@ std::string text(const Census& c){
         o<<": "<<titanVerdict(m,c.titanPath)<<"\n";}
     return o.str();
 }
-bool parse(const std::string& line,const std::string& stamp){
-    std::istringstream in(line);std::string verb,given,more;
-    return !stamp.empty()&&(in>>verb>>given)&&!(in>>more)&&verb=="multiboss"&&given==stamp;
+std::optional<Request> parse(const std::string& line,const std::string& stamp){
+    std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
+    if(stamp.empty()||w.size()<2||w.size()>4||w[0]!="multiboss"||w.back()!=stamp)return std::nullopt;
+    if(w.size()==2)return Request{};
+    if(w[1]!="cap")return std::nullopt;
+    Request r;r.cap=true;
+    if(w.size()==4){if(w[2].empty()||w[2].size()>3||w[2].find_first_not_of("0123456789")!=std::string::npos)return std::nullopt;r.value=uint32_t(std::stoul(w[2]));}
+    return r;
+}
+bool Cap::world(uint64_t p){
+    if(p==porter)return false;
+    const bool had=porter!=0;porter=p;
+#ifndef MUTANT_MULTIBOSS_CAP_WORLD
+    if(had&&value!=EffectSlots){value=EffectSlots;return true;}
+#else
+    (void)had;
+#endif
+    return false;
+}
+std::string Cap::ask(const Request& r,bool lab){
+    const std::string why=" (lab spawner lines; the job runner keeps its own)";
+    if(!r.cap)return "MULTIBOSS keyed-fight limit "+std::to_string(value)+why+"\n";
+#ifndef MUTANT_MULTIBOSS_CAP_LAB
+    if(!lab)return "MULTIBOSS cap refused: needs puppet_probe and the game thread; the limit stays "+std::to_string(value)+"\n";
+#else
+    (void)lab;
+#endif
+    if(!r.value){value=EffectSlots;return "MULTIBOSS cap back to "+std::to_string(value)+why+"\n";}
+#ifndef MUTANT_MULTIBOSS_CAP_RANGE
+    if(*r.value<1||*r.value>MaxFights)
+        return "MULTIBOSS cap "+std::to_string(*r.value)+" refused: 1.."+std::to_string(MaxFights)+"; the limit stays "+std::to_string(value)+"\n";
+#endif
+    value=*r.value;
+    return "MULTIBOSS cap "+std::to_string(value)+why+(value>EffectSlots?"; fights beyond "+std::to_string(EffectSlots)+" get no effect slot (record+0x104 -1)":"")+"\n";
 }
 std::string firstData(const Census& c,uint64_t parameter){
     if(!c.manager)return {};   // no catcher manager: no fight can read it
