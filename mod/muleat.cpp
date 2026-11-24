@@ -346,6 +346,8 @@ PoolRoom poolRoom(const discovery::Sampler& s,uint64_t pool){
         for(int b=0;b<64;++b)if(i*64+b<count&&((w>>b)&1))++used;}
     r.count=count;r.free=count-used;return r;
 }
+RegistryRoom registryRoom(const discovery::Sampler& s){RegistryRoom r;uint64_t a=0;int32_t n=0;
+    if(s.readStrict(s.base+ObjectRegistrySlot,&a,8)&&a&&s.readStrict(a+RegistryCount,&n,4)&&n>=0)r.used=n;return r;}
 int64_t actorsThatFit(const discovery::Sampler& s){const auto r=poolRoom(s);return r.free<0?-1:std::max<int64_t>(0,r.free-int64_t(ActorPoolReserve));}
 int64_t freeWeaponSlots(const discovery::Sampler& s){
     std::array<uint8_t,32> code{};uint64_t system=0;
@@ -443,7 +445,7 @@ void census(const discovery::Sampler& s,const State& state,const Log& log){
     try{for(auto u:units(s))if(is(s,u,Unit)){const auto r=read<uint64_t>(s,u+sp::UnitResource);const auto n=read<uint32_t>(s,u+sp::UnitPool);const auto a=read<uint64_t>(s,u+sp::UnitActors);uint32_t live=0;
             require(n<=IndexLimit,"pool count invalid");for(uint32_t i=0;i<n;++i)live+=read<uint8_t>(s,read<uint64_t>(s,a+8*i)+sp::ActorLive)!=0;
             log("MULECENSUS resource "+hex(r)+" unit "+hex(u)+" MuleType "+std::to_string(read<uint32_t>(s,r+0x58))+" pool "+std::to_string(n)+" live "+std::to_string(live)+" body "+hex(sp::bodyData(s,r))+"\n");}
-        size_t owned=0;for(auto& b:state.batches)owned+=b.actors.size();log("MULECENSUS owned "+std::to_string(owned)+" pending "+std::to_string(state.pending)+" retired pools "+std::to_string(state.retired.size())+" parked friendly pools "+std::to_string(state.parked.size())+" actor pool "+std::to_string(poolRoom(s).free)+" free of 256"+" weapon slots free "+std::to_string(freeWeaponSlots(s))+" of 288\n");
+        size_t owned=0;for(auto& b:state.batches)owned+=b.actors.size();log("MULECENSUS owned "+std::to_string(owned)+" pending "+std::to_string(state.pending)+" retired pools "+std::to_string(state.retired.size())+" parked friendly pools "+std::to_string(state.parked.size())+" actor pool "+std::to_string(poolRoom(s).free)+" free of "+std::to_string(poolRoom(s).count)+", object registry "+std::to_string(registryRoom(s).used)+" of "+std::to_string(RegistryCapacity)+" weapon slots free "+std::to_string(freeWeaponSlots(s))+" of 288\n");
     }catch(const std::exception& e){log(std::string("MULECENSUS unknown: ")+e.what()+"\n");}
 }
 void command(const discovery::Sampler& s,const Command& c,const Gate& g,const Api& api,State& state,const Log& log){

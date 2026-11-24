@@ -12912,6 +12912,28 @@ null. Read in ds.exe:
   (`0x2e0d935`); a mod that patches `0x2aedc9e` (and the arrays' allocation, not read yet) before that point could make
   it larger. **Not done:** the mod's code runs after the manager exists in the lab setup.
 
+**Can the 256 be raised at start-up? (read in ds.exe, 2026-11-25)** Where the 256 lives:
+
+- Two immediates. The manager's constructor `0x2aedb60` sizes the pool's bitmap and owners array with
+  `0x2aeee70(M+0x150, 0x100)` (`mov edx,0x100` at `0x2aedc9e`): words `(n+63)>>6` and the bitmap on the heap
+  (`0x19d5770`), the owners array resized to n (`0x19044e0`), the count at `+0x168`. Its init `0x2afc940` allocates the
+  entries with `0x2f27650(A, 0x100)` (`mov edx,0x100` at `0x2afc9c6`, `A = *(image+0x7bfd940)`): one heap block of
+  n x 0x40 (`0x1a0d9d0`), each entry constructed (`0x2f1f770`), its pointer at `M+0x148`. The 160 the same way
+  (`0x2aedc55`, `0x2afc97f`, `0x2f27530`).
+- No 8-bit index: the allocator `0x2aeae90` walks 64-bit bitmap words with 32-bit counters against the count; entries
+  are `data + index*0x40`; nothing masks with `0xff`.
+- **The catch:** `0x2f27650` also appends each entry's pointer to `A`'s inline table: `A[A+0x5dc0] = entry`, count
+  `A+0x5dc0` (so 3000 pointers fit between `A+0` and `A+0x5dc0`), and records the group's first index and size
+  (`A+0x5df4`, `A+0x5e7c`), with **no bound check**. About 22 pools register there (`0x2f268b0`..`0x2f28070`: 128, 64,
+  50, 20, 16, 16, 8, 4, 4, 1, 1, 1, the 160 and the 256, and several whose counts are computed), so their total is
+  not known statically. Raising the 256 by k adds k entries; past 3000 the table would overwrite `A`'s own fields.
+
+So the pool can grow (heap storage, 32-bit indices, sizes from two immediates patchable before the manager is built),
+but only as far as `A`'s free table allows, and that is not known until it is read in a running game. Not built: the
+patch stays off until a live read of `A+0x5dc0` (now printed by `spawned` and `mulecensus` as "object registry N of
+3000") shows the headroom. If N is well under 3000, `mule_actor_pool` can patch both immediates (and the 160 is not
+needed) to 256 + (3000 - N - margin).
+
 What the mod does: muleat refuses a request (before streaming and again before the first insertion) when the 256's
 free entries less 8 for the camps do not hold its count; the registry's soldiers wait for room the same way.
 `spawned` and `mulecensus` print the pool's free entries.
