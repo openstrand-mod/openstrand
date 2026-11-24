@@ -77,7 +77,7 @@ its places (start, finish, checkpoints, areas, traps; the nearest 16) are HUD ma
 | Line | Start recording, stop recording, undo the last 50 m, clear the line, corridor width, must follow, grace, finish radius |
 | Points | Set the start here, drop a checkpoint here, move checkpoint N here, earlier, later, delete |
 | Areas | Circle here, delete area N |
-| Traps | Boss trap here or at a checkpoint, MULE trap here or at a checkpoint, delete trigger N |
+| Traps | Boss trap here or at a checkpoint, MULE trap here or at a checkpoint, spawn here or at a checkpoint, delete trigger N |
 | Triggers | Message, timefall (rain), delete trigger N |
 | Rules | One row per rule |
 | Dry run | Dry run, go to the start (test mode), stop the dry run |
@@ -138,8 +138,11 @@ Each trap and trigger fires once, for the first runner who sets it off. Choose w
 
 - **Boss trap:** 0 catcher (any), 1 octopus, 2 quad. The game starts the fight only inside a loaded BT area.
 - **MULE trap:** 1 to 8 MULEs (default 2).
-- **BT trap** and **Whale, titan, Higgs or Cliff boss trap** are listed and not available: they need an open-world
-  spawner the game does not offer in this build.
+- **Spawn:** any boss or enemy the mod can place: titans, whales, octopuses, quads, gazers, catcher jellyfish, a BT
+  area, MULEs, Demens, Cliff's WW1 soldiers, Higgs, WW1 guns, shell launchers and airplanes. Choose the kind, how many
+  (1 to 64), what they do (hold, roam or toward you; not every kind takes every one) and how far apart (0: the kind's
+  own spacing; for a BT area its radius). Kinds the mod cannot place yet are listed with "not available" and why. A
+  job with a spawn trap is saved in job format 2. In development (2026-11-24): not yet tried in the game.
 
 **Triggers** (page Triggers):
 

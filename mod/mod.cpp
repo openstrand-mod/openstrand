@@ -145,6 +145,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "arenaload.h"
 #include "humanload.h"
 #include "bossapi.h"
+#include "spawnreg.h"
 #include "bosstrap.h"
 #include "multiboss.h"
 #include "arenaplan.h"
@@ -845,7 +846,7 @@ struct Runtime final:ds::Transport {
 #ifdef MOD_FAKE_NETWORK
     std::array<mod::bosstrap::Sandbox,2> fakeArenas;   // the fake world's arenas, far fights and world (mod_test_arena_trap)
 #endif
-    // The boss API (bossapi.h): titans and whales placed at will. Its Director is stepped on the game thread (tickBosses);
+    // The boss API (bossapi.h): titans, whales, octopuses and quads placed at will. Its Director is stepped on the game thread (tickBosses);
     // its executor is the lab lines' own functions, so every check of theirs applies.
     mod::bossapi::Director bosses;uint32_t bossPoolAsk=0;
     void runBossLine(const mod::bossapi::Command& c){
@@ -873,22 +874,24 @@ struct Runtime final:ds::Transport {
         auto record=[this,idOf](uint32_t key)->std::optional<mod::multiboss::Fight>{const uint32_t id=idOf(key);if(id==sp::NoActor)return std::nullopt;
             for(const auto& f:mod::multiboss::read(*sampler).fights)if(f.active&&f.id==id)return f;
             return std::nullopt;};
-        auto boss=[](ba::Kind k){return k==ba::Kind::Titan?al::Boss::Titan:al::Boss::Whale;};
+        // The arena kind of each boss (arenakinds.h): titan and whale, the octopus and the quad by their arena files.
+        auto arena=[](ba::Kind k){using AK=mod::arenakinds::Kind;static const AK a[]={AK::Titan,AK::Whale,AK::Octopus,AK::Quad};return a[size_t(k)];};
+        auto command=[arena](ba::Kind k,al::Verb v){al::Command c;c.verb=v;c.kind=arena(k);const auto& i=mod::arenakinds::info(*c.kind);c.boss=i.planBoss;c.uuid=i.sceneUuid;return c;};
         ba::Exec x;x.log=log;
-        x.load=[this,boss](ba::Kind k,uint32_t pool,std::string& why){al::Command c;c.verb=al::Verb::Load;c.boss=boss(k);c.templateRoute=true;c.uuid=al::sceneUuid(c.boss.value());
+        x.load=[this,command](ba::Kind k,uint32_t pool,std::string& why){al::Command c=command(k,al::Verb::Load);c.templateRoute=true;
             c.pool=pool>1?pool:0;bossPoolAsk=pool;const auto p=runArenaLoad(c,true,&why);bossPoolAsk=0;return p==al::Progress::Complete?R::Ok:R::Refused;};
-        x.loaded=[this,boss](ba::Kind k,std::string& why){al::Command c;c.verb=al::Verb::Loaded;c.boss=boss(k);const auto p=runArenaLoad(c,true,&why);
+        x.loaded=[this,command](ba::Kind k,std::string& why){const auto p=runArenaLoad(command(k,al::Verb::Loaded),true,&why);
             if(p==al::Progress::Refused)return R::Refused;if(p==al::Progress::Waiting)return R::Waiting;
             const uint8_t type=ba::catcherType(k);if(arenaKept(type))return R::Ok;
             sp::Command keep;keep.verb=sp::Verb::CatcherKeep;keep.type=type;runSpawner(keep,anchorNow(),true,0,false);
             if(arenaKept(type))return R::Ok;why="the arena's territory is not kept yet";return R::Waiting;};
-        x.unload=[this,boss](ba::Kind k,std::string& why){
+        x.unload=[this,arena,command](ba::Kind k,std::string& why){
             sp::Gate g;g.puppetProbe=config.puppetProbe&&!cargoCommand.empty();g.gameThread=true;g.inWorld=true;g.loaded=cache.available&&!cache.gated;
             if(auto no=sp::gate(g);!no.empty()){why=no;return R::Refused;}
             auto farApi=sp::nativeFar(*sampler);size_t held=0;sp::giveBack(*sampler,sampler->base,farState,farApi,ba::catcherType(k),[this](const std::string& row){note(row.c_str());},&held);
             if(held){why=std::to_string(held)+" kept territory(ies) stay held";return R::Refused;}
-            if(!arenaLoads[arenaIndex(boss(k))].active)return R::Ok;
-            al::Command c;c.verb=al::Verb::Unload;c.boss=boss(k);return runArenaLoad(c,true,&why)==al::Progress::Complete?R::Ok:R::Refused;};
+            if(!arenaLoads[arenaIndex(arena(k))].active)return R::Ok;
+            return runArenaLoad(command(k,al::Verb::Unload),true,&why)==al::Progress::Complete?R::Ok:R::Refused;};
         x.spawn=[this](uint32_t key,ba::Kind k,const ba::Vec3& at,ba::Behaviour b,std::string& why){
             sp::Command c;c.verb=sp::Verb::CatcherFar;c.at=at;c.hasAt=true;c.type=ba::catcherType(k);c.mode=0;c.keyed=true;c.trap=key;c.fights=uint8_t(mod::multiboss::MaxFights);
             c.path=b==ba::Behaviour::Hold?sp::PathMode::Hold:b==ba::Behaviour::Toward?sp::PathMode::Toward:sp::PathMode::Move;
@@ -908,6 +911,196 @@ struct Runtime final:ds::Transport {
             return ba::whaleFix(*sampler,f->entity,mod::multiboss::parameterOf(*sampler,f->territory),[](uint64_t at,uint64_t value){*reinterpret_cast<uint64_t*>(at)=value;});};
         try{bosses.step(look,x,now);}catch(const std::exception& e){note((std::string("BOSSAPI step unavailable: ")+e.what()+"\n").c_str());}
 #endif
+    }
+    // ---- The spawn registry (spawnreg.h): one front door for every boss and enemy ------------------------------------
+    // `spawn KIND N X Y Z [behaviour] [spread M] [yaw D] [tag K]`, `spawned`, `despawn KEY|all|tag K` (puppet.cargo, the
+    // lab's gate); a job's spawn trap posts the same line with its key (jobaction.h) and `despawn tag K` at its end. Each
+    // family's backend is the spawners' own guarded code: bossapi's Director (titan, whale, octopus, quad), humanload's
+    // loads with warriorat / higgsat / humanat, muleat (one State per group), btareas (one Holder per group).
+    mod::spawnreg::Registry spawnReg;bool spawnRegReady=false;
+    std::map<uint32_t,mod::muleat::State> spawnMules;std::map<uint32_t,mod::btareas::Holder> spawnBts;
+#ifdef MOD_FAKE_NETWORK
+    uint64_t fakeSpawnNext=1;
+#endif
+    // A spawner's owned actors, released for one group only: the list is narrowed to the group's ids for the release
+    // call (which releases every actor it lists), then what stayed is put back with the others.
+    template<class Owned,class Call> bool releaseOnly(std::vector<Owned>& owned,const std::vector<uint64_t>& ids,Call call){
+        std::vector<Owned> mine,rest;
+        for(auto& o:owned)(std::find(ids.begin(),ids.end(),uint64_t(o.id))!=ids.end()?mine:rest).push_back(o);
+        if(mine.empty())return true;
+        owned=mine;call();auto left=owned;owned=rest;owned.insert(owned.end(),left.begin(),left.end());return left.empty();}
+    template<class Owned> static uint32_t stillOwned(const std::vector<Owned>& owned,const std::vector<uint64_t>& ids){
+        uint32_t n=0;for(auto& o:owned)if(std::find(ids.begin(),ids.end(),uint64_t(o.id))!=ids.end())++n;return n;}
+    template<class Owned> static std::vector<uint64_t> newIds(const std::vector<Owned>& owned,const std::vector<uint32_t>& before){
+        std::vector<uint64_t> m;for(auto& o:owned)if(std::find(before.begin(),before.end(),o.id)==before.end())m.push_back(o.id);return m;}
+    template<class Owned> static std::vector<uint32_t> idsOf(const std::vector<Owned>& owned){std::vector<uint32_t> v;for(auto& o:owned)v.push_back(o.id);return v;}
+    void spawnRegSetup(){
+        if(spawnRegReady)return;
+        spawnRegReady=true;namespace sr=mod::spawnreg;using R=sr::Result;
+#ifdef MOD_FAKE_NETWORK
+        // The fake world: every family places at once and keeps what it made until released.
+        for(auto f:{sr::Family::Boss,sr::Family::Human,sr::Family::Mule,sr::Family::Bt}){sr::Backend b;
+            b.place=[this](const sr::Group& g,std::vector<uint64_t>& m,std::string&){for(uint32_t i=0;i<g.p.count;++i)m.push_back(fakeSpawnNext++);return R::Ok;};
+            b.alive=[](const sr::Group& g){return uint32_t(g.members.size());};
+            b.release=[](const sr::Group&,std::string&){return R::Ok;};
+            spawnReg.backend(f,b);}
+#else
+        auto log=[this](const std::string& row){note(row.c_str());};
+        {   // Titans, whales, octopuses, quads: bossapi's Director (tickBosses steps it; its arena loads are its own).
+            namespace ba=mod::bossapi;sr::Backend b;
+            b.place=[this](const sr::Group& g,std::vector<uint64_t>& m,std::string& why){
+                const auto k=ba::kindNamed(g.p.kind);if(!k){why="not a boss API kind";return R::Refused;}
+                ba::Placement p;p.kind=*k;p.at=g.p.at;p.count=g.p.count;p.spread=g.p.spread;
+                p.behaviour=g.p.behaviour==sr::Behaviour::Hold?ba::Behaviour::Hold:g.p.behaviour==sr::Behaviour::Toward?ba::Behaviour::Toward:ba::Behaviour::Roam;
+                for(auto key:bosses.place(p,why))m.push_back(key);
+                return m.empty()?R::Refused:R::Ok;};
+            b.alive=[this](const sr::Group& g){uint32_t n=0;
+                for(auto key:g.members){auto it=bosses.bosses().find(uint32_t(key));if(it!=bosses.bosses().end())n+=it->second.state!=ba::State::Gone&&it->second.state!=ba::State::Refused;}
+                return n;};
+            b.release=[this](const sr::Group& g,std::string&){std::string why;for(auto key:g.members)bosses.release(uint32_t(key),why);return R::Ok;};   // the Director ends them
+            spawnReg.backend(sr::Family::Boss,b);}
+        {   // Soldiers, Higgs, guns, launchers, planes: humanload's stream (pool N), then warriorat / higgsat / humanat.
+            namespace hl=mod::humanload;namespace sp=mod::spawners;sr::Backend b;b.pooled=true;
+            auto line=[this](const std::string& text){runHumanLoad(*hl::parse(text+" "+mod::runStamp(),mod::runStamp()),true);};
+            b.load=[this,line](const std::string& kind,uint32_t pool,std::string& why){
+                const auto k=hl::kindNamed(kind);if(!k){why="not a humanload kind";return R::Refused;}
+                if(humanLoads[humanIndex(*k)].active)return R::Ok;   // a load of the kind held already (the lab's): taken as it is
+                line("humanload "+kind+" pool "+std::to_string(std::min<uint32_t>(std::max<uint32_t>(pool,1),hl::PoolCeiling)));
+                if(!humanLoads[humanIndex(*k)].active){why="humanload refused (the mod log says why)";return R::Refused;}
+                return R::Ok;};
+            b.loaded=[this,line](const std::string& kind,std::string& why){
+                const auto k=hl::kindNamed(kind);if(!k){why="not a humanload kind";return R::Refused;}
+                const auto& st=humanLoads[humanIndex(*k)];
+                if(!st.active){why="the load was given back";return R::Refused;}
+                line("humanloaded "+kind);   // complete: handed to warriorat / higgsat (runHumanLoad)
+                if(!st.active){why="humanloaded refused (the mod log says why)";return R::Refused;}
+                if(st.complete)return R::Ok;
+                why="the unit's file is streaming";return R::Waiting;};
+            b.unload=[this,line](const std::string& kind,std::string& why){
+                const auto k=hl::kindNamed(kind);if(!k||!humanLoads[humanIndex(*k)].active)return R::Ok;
+                line("humanunload "+kind);
+                if(humanLoads[humanIndex(*k)].active){why="humanunload refused (the mod log says why)";return R::Refused;}
+                return R::Ok;};
+            b.place=[this](const sr::Group& g,std::vector<uint64_t>& m,std::string& why){
+                const auto k=hl::kindNamed(g.p.kind);if(!k){why="not a humanload kind";return R::Refused;}
+                const auto f=hl::family(*k);
+                if(f==hl::Family::Soldier){const auto before=idsOf(warriorMade.owned);
+                    sp::Command c;c.verb=sp::Verb::WarriorAt;c.count=g.p.count;c.hasAt=true;c.at=g.p.at;c.weapon=-1;runSpawner(c,anchorNow(),true,0,false);
+                    m=newIds(warriorMade.owned,before);}
+                else if(f==hl::Family::Higgs){const auto before=idsOf(higgsMade.owned);
+                    for(const auto& at:sr::points(g.p.at,g.p.count,g.p.spread)){sp::Command c;c.verb=sp::Verb::HiggsAt;c.hasAt=true;c.at=at;c.mode=0;runSpawner(c,anchorNow(),true,0,false);}
+                    m=newIds(higgsMade.owned,before);}
+                else if(f>=hl::Family::Gun){const auto before=idsOf(actorMade.owned);
+                    hl::Command c;c.verb=hl::Verb::At;c.kind=*k;c.count=g.p.count;c.at=g.p.at;c.yaw=g.p.yaw;runHumanLoad(c,true);
+                    m=newIds(actorMade.owned,before);}
+                else{why="Cliff is not placed by the registry";return R::Refused;}
+                if(m.empty())why="none made (the mod log says why)";
+                return R::Ok;};
+            b.alive=[this](const sr::Group& g){
+                const auto k=hl::kindNamed(g.p.kind);if(!k)return uint32_t(0);
+                const auto f=hl::family(*k);
+                return f==hl::Family::Soldier?stillOwned(warriorMade.owned,g.members):f==hl::Family::Higgs?stillOwned(higgsMade.owned,g.members):stillOwned(actorMade.owned,g.members);};
+            b.release=[this](const sr::Group& g,std::string& why){
+                const auto k=hl::kindNamed(g.p.kind);if(!k)return R::Ok;
+                const auto f=hl::family(*k);bool done=true;
+                if(f==hl::Family::Soldier)done=releaseOnly(warriorMade.owned,g.members,[&]{sp::Command c;c.verb=sp::Verb::WarriorRelease;runSpawner(c,anchorNow(),true,0,false);});
+                else if(f==hl::Family::Higgs)done=releaseOnly(higgsMade.owned,g.members,[&]{sp::Command c;c.verb=sp::Verb::HiggsRelease;runSpawner(c,anchorNow(),true,0,false);});
+                else done=releaseOnly(actorMade.owned,g.members,[&]{hl::Command c;c.verb=hl::Verb::Release;c.kind=*k;runHumanLoad(c,true);});
+                if(!done){why="some stay (the mod log says why)";return R::Refused;}
+                return R::Ok;};
+            spawnReg.backend(sr::Family::Human,b);}
+        {   // MULEs and Demens: muleat, one State per group (its own stream and actors; released and dropped alone).
+            namespace ma=mod::muleat;sr::Backend b;
+            b.place=[this,log](const sr::Group& g,std::vector<uint64_t>& m,std::string& why){
+                auto gate=muleAtGate(true);gate.lab=false;
+                try{if(!muleAtApi)muleAtApi=ma::native(*sampler);}catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
+                auto it=spawnMules.find(g.key);
+                if(it==spawnMules.end()){
+                    ma::Request r;r.kind=g.p.kind=="demens"?ma::Kind::Demens:ma::Kind::Mule;r.count=g.p.count;r.at=g.p.at;
+                    auto& st=spawnMules[g.key];
+                    if(!ma::spawn(*sampler,r,gate,*muleAtApi,st,log)){why=st.failure.empty()?"refused (the mod log says why)":st.failure;spawnMules.erase(g.key);return R::Refused;}
+                    why="streaming";return R::Waiting;}
+                auto& st=it->second;
+                if(st.pending){why="streaming";return R::Waiting;}
+                for(auto& x:st.batches)for(auto& a:x.actors)m.push_back(a.id);
+                if(m.empty())why=st.failure;
+                return R::Ok;};
+            b.alive=[this](const sr::Group& g){auto it=spawnMules.find(g.key);if(it==spawnMules.end())return uint32_t(0);
+                uint32_t n=0;for(auto& x:it->second.batches)n+=uint32_t(x.actors.size());return n;};
+            b.release=[this,log](const sr::Group& g,std::string& why){
+                auto it=spawnMules.find(g.key);if(it==spawnMules.end()||!muleAtApi)return R::Ok;
+                auto gate=muleAtGate(true);gate.lab=false;
+                if(!ma::release(*sampler,gate,*muleAtApi,it->second,log)||!ma::drop(*sampler,gate,*muleAtApi,it->second,log)){why=it->second.failure;return R::Refused;}
+                spawnMules.erase(it);return R::Ok;};
+            spawnReg.backend(sr::Family::Mule,b);}
+        {   // Gazers, jellyfish, BT areas: btareas, one Holder per group (resident units; the area's rain renewed by tick).
+            namespace bt=mod::btareas;sr::Backend b;
+            b.place=[this,log](const sr::Group& g,std::vector<uint64_t>& m,std::string& why){
+                auto gate=btAreasGate(true);gate.lab=false;gate.job=true;
+                auto& h=spawnBts[g.key];const uint64_t now=mod::nowMs(),porter=anchorNow().entity;
+                if(g.p.kind=="btarea"){
+                    if(!h.place(*sampler,porter,now,g.p.at,float(g.p.spread),g.p.count,gate,btAreasAdapter(),log)){why="btarea refused (the mod log says why)";spawnBts.erase(g.key);return R::Refused;}
+                    m.push_back(0);}   // the area itself
+                else{const auto kind=g.p.kind=="jellyfish"?bt::Kind::Jellyfish:bt::Kind::Gazer;
+                    for(const auto& at:sr::points(g.p.at,g.p.count,g.p.spread))h.spawn(*sampler,porter,now,kind,at,gate,btAreasAdapter(),log);}
+                for(const auto& o:h.owned())m.push_back(o.id);
+                if(m.empty()){why="none made (the mod log says why)";spawnBts.erase(g.key);}
+                return R::Ok;};
+            b.alive=[this](const sr::Group& g){auto it=spawnBts.find(g.key);if(it==spawnBts.end())return uint32_t(0);
+                return uint32_t(it->second.owned().size())+(it->second.areaActive()?1u:0u);};
+            b.release=[this,log](const sr::Group& g,std::string& why){
+                auto it=spawnBts.find(g.key);if(it==spawnBts.end())return R::Ok;
+                auto gate=btAreasGate(true);gate.lab=false;gate.job=true;const uint64_t now=mod::nowMs(),porter=anchorNow().entity;
+                if(!it->second.releaseAll(*sampler,porter,now,gate,btAreasAdapter(),log)||!it->second.drop(*sampler,porter,now,gate,btAreasAdapter(),log)){why="the BTs stay (the mod log says why)";return R::Refused;}
+                spawnBts.erase(it);return R::Ok;};
+            spawnReg.backend(sr::Family::Bt,b);}
+#endif
+    }
+    void runSpawnLine(const mod::spawnreg::Command& c){
+        namespace sr=mod::spawnreg;
+        auto news=[&](const std::string& refused){if(c.tag&&spawnNews.size()<16)spawnNews.push_back({"spawn",refused});};   // a job's spawn trap (tickJobs)
+        if(!(config.puppetProbe&&!cargoCommand.empty())){note("SPAWNREG refused: needs puppet_probe (the lab's command files)\n");news("off here (the spawn registry needs puppet_probe)");return;}
+        spawnRegSetup();
+        if(c.verb==sr::Verb::Census){note(spawnReg.census().c_str());note(bosses.census().c_str());return;}
+        if(c.verb==sr::Verb::Despawn){
+            std::string why;
+            if(c.all)note(("SPAWNREG "+std::to_string(spawnReg.releaseAll())+" group(s) to release\n").c_str());
+            else if(c.tag)note(("SPAWNREG "+std::to_string(spawnReg.releaseOwner(sr::ownerOfTag(*c.tag)))+" group(s) of tag "+std::to_string(*c.tag)+" to release\n").c_str());
+            else note(spawnReg.release(*c.key,why)?"SPAWNREG release asked\n":("SPAWNREG release refused: "+why+"\n").c_str());
+            return;}
+        std::string why;const uint32_t key=spawnReg.place(c.placement,why);
+        if(!key){note(("SPAWNREG spawn "+c.placement.kind+" refused: "+why+"\n").c_str());news(why);return;}
+        news("");
+        std::ostringstream o;o<<"SPAWNREG queued group "<<key<<": "<<c.placement.count<<" "<<c.placement.kind<<" ("<<mod::spawnkinds::behaviourName(c.placement.behaviour)
+            <<", owner "<<c.placement.owner<<"); `spawned` reads its progress, `despawn "<<key<<"` gives it back\n";note(o.str().c_str());}
+    void tickSpawnReg(uint64_t now){
+        if(!spawnRegReady)return;
+        mod::spawnreg::Look look;
+#ifdef MOD_FAKE_NETWORK
+        look={true,1,1};
+#else
+        if(!sampler)return;
+        const auto l=spawnLook();look.loaded=l.loaded&&l.inWorld;look.porter=l.porter;
+        sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&look.manager,8);
+        auto log=[this](const std::string& row){note(row.c_str());};
+        // The groups' own spawners: each MULE group's stream finished, each BT group's rain renewed; a group the registry
+        // no longer holds (another world, refused) has what is left given back by its own State or Holder.
+        if(muleAtApi)for(auto it=spawnMules.begin();it!=spawnMules.end();){
+            auto gate=muleAtGate(true);gate.lab=false;
+            try{mod::muleat::tick(*sampler,gate,*muleAtApi,it->second,log);}catch(const std::exception& e){note((std::string("SPAWNREG MULEs: ")+e.what()+"\n").c_str());}
+            const auto g=spawnReg.groups().find(it->first);
+            const bool held=g!=spawnReg.groups().end()&&(g->second.state==mod::spawnreg::State::Placing||g->second.state==mod::spawnreg::State::Alive||g->second.state==mod::spawnreg::State::Releasing);
+            if(!held&&!it->second.pending&&mod::muleat::release(*sampler,gate,*muleAtApi,it->second,log)&&mod::muleat::drop(*sampler,gate,*muleAtApi,it->second,log)){it=spawnMules.erase(it);continue;}
+            ++it;}
+        for(auto it=spawnBts.begin();it!=spawnBts.end();){
+            auto gate=btAreasGate(true);gate.lab=false;gate.job=true;const uint64_t porter=anchorNow().entity;
+            it->second.tick(*sampler,porter,now,gate,btAreasAdapter(),log);
+            const auto g=spawnReg.groups().find(it->first);
+            const bool held=g!=spawnReg.groups().end()&&(g->second.state==mod::spawnreg::State::Placing||g->second.state==mod::spawnreg::State::Alive||g->second.state==mod::spawnreg::State::Releasing);
+            if(!held&&it->second.releaseAll(*sampler,porter,now,gate,btAreasAdapter(),log)&&it->second.drop(*sampler,porter,now,gate,btAreasAdapter(),log)){it=spawnBts.erase(it);continue;}
+            ++it;}
+#endif
+        try{spawnReg.step(look,now);}catch(const std::exception& e){note((std::string("SPAWNREG step unavailable: ")+e.what()+"\n").c_str());}
     }
     bool arenaKept(uint8_t type){
         for(const auto& k:farState.kept)if(k.type==int(type)&&mod::spawners::intact(*sampler,sampler->base,k).empty())return true;
@@ -8683,7 +8876,7 @@ struct Runtime final:ds::Transport {
             if(gameContext)tickNotices(now);
             stage="help";stages.enter("help",mod::nowUs());
             if(gameContext)tickHelp(now);
-            if(gameContext){tickSpawners(now);tickArenaTrap(now);tickBosses(now);
+            if(gameContext){tickSpawners(now);tickArenaTrap(now);tickBosses(now);tickSpawnReg(now);
 #ifndef MOD_FAKE_NETWORK
                 tickLabTitans(now);
 #endif
@@ -8743,6 +8936,7 @@ struct Runtime final:ds::Transport {
                 if(auto c=mod::arenaload::parse(text,mod::runStamp()))runArenaLoad(*c,gameContext);
                 if(auto c=mod::humanload::parse(text,mod::runStamp()))runHumanLoad(*c,gameContext);
                 if(auto c=mod::bossapi::parse(text,mod::runStamp()))runBossLine(*c);
+                if(auto c=mod::spawnreg::parse(text,mod::runStamp()))runSpawnLine(*c);
                 if(auto p=mod::arenakinds::parseProbe(text,mod::runStamp())){
                     const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
                     const mod::arenakinds::Gate g{config.puppetProbe&&!cargoCommand.empty(),gameContext,

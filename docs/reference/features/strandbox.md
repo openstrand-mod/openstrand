@@ -22,7 +22,8 @@ through the command path and a test driver writes the same ones.
   (record, stop, undo the last 50 m, clear; corridor width, must follow, grace, finish radius), Points (start,
   checkpoints, move, reorder, delete), Areas (circles), Traps (a catcher boss trap or a MULE trap here or at a
   checkpoint, fired on entering or leaving an area, a checkpoint, after N s, down or caught; the boss a catcher, an
-  octopus, a quad, the whale or the titan; BT traps, Higgs and Cliff listed as not available), Triggers (a message, timefall), Rules (no vehicles, time limit, cases, no
+  octopus, a quad, the whale or the titan; a spawn trap of any [spawn registry](spawn-registry.md) kind, count,
+  behaviour and spread, its refused kinds shown with their reason), Triggers (a message, timefall), Rules (no vehicles, time limit, cases, no
   death, never down, not caught, no fast travel: off, warn, fail or penalty; allowed hostile actions: shove and
   battery drain, with team friendly fire off; the unreadable rules listed with why), Dry run, Share (save, publish,
   copy). Modes include convoy, race, both, race and hostile, or all three.

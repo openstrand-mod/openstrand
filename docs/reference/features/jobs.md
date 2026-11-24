@@ -216,7 +216,8 @@ against the same bounds as the menu's. Each kind has a **tier** the server's pol
 | `catcher` | bring a catcher to the porter (only inside a BT territory; refused elsewhere and logged) | `puppet.cargo catcher 0` | boss | 1 (writes the save: a cleared sphere or a crater; opt-in tier) |
 | `alarm` | the calm MULE camps are alarmed | `puppet.cargo mule …` | enemies | 1 |
 | `mules_to` | the MULEs near go to a place | `mulegoto`/`mulegoal` | enemies | 1 |
-| `spawn_mules`, `bt_area`, `spawn_boss`, `spawn_vehicle` | the open-world spawners | the spawner's command, when it exists | enemies / boss | 2 |
+| `spawn` | `count` (1..64) of any [spawn registry](spawn-registry.md) kind (`kind`: titan, whale, octopus, quad, gazer, jellyfish, btarea, mule, demens, soldier, higgs, gun, launcher, plane, and the refused ones) at a place, with `behaviour` and `spread`; format 2 | `puppet.cargo spawn KIND N X Y Z BEHAVIOUR spread S tag K`, cleanup `despawn tag K` | boss for a boss kind, else enemies | 2 (format 2) |
+| `spawn_mules`, `bt_area`, `spawn_boss`, `spawn_vehicle` | reserved names, refused (`spawn` above replaces them) | | enemies / boss | 2 |
 | `weather`, `time` | weather kinds, the time of day | `environment` setter, when it exists | weather | 2 |
 | `succeed`, `fail` | ends the run (with a reason) | none | message | 1 |
 | `stage` | jumps to a stage | none | message | 1 |
@@ -699,8 +700,11 @@ Phase 1, part A (the format and the mod's runner, branch `feat/jobs1`). The serv
 (`vendor/monocypher/monocypher.c`, `monocypher-ed25519.c`): the server links `../mod/jobs.cpp ../mod/route.cpp $(MONO)`.
 `mod/jobaction.h/.cpp`: action kinds to command lines, tiers, gates (mod only).
 
-**The document** (format 1). Required: `format`, `name`, `start`, `stages`; every other field has the default below,
-and `id` missing is the local id. Keys may come in any order; an unknown key anywhere is refused.
+**The document** (formats 1 and 2). Required: `format`, `name`, `start`, `stages`; every other field has the default below,
+and `id` missing is the local id. Keys may come in any order; an unknown key anywhere is refused. Format 2 is format 1
+with the `spawn` action; a document with a `spawn` action must say `"format": 2`, a document without one keeps the format
+it says (Strandbox starts at 1 and moves to 2 when a spawn trap is added), so a format 1 document's canonical form and
+digest are unchanged and builds that read only format 1 still read it.
 
 | Field | Type, range, default |
 |---|---|
@@ -742,8 +746,12 @@ trap, `mulereinforce N X Y Z`), `{"boss_trap": {"boss": "catcher"|"octopus"|"qua
 "at"}}` (boss: a catcher kind is `catcherat X Y Z TYPE`, type 8 any, 0 octopus, 1 quad, which the game starts only inside
 a loaded BT area; a whale or the titan runs through the arena load ([Titan and whale traps](#titan-and-whale-traps));
 Higgs and Cliff are refused "needs the open-world spawner" until one exists), `{"arena": {"replay": 287..298}}` (boss, fallback), `{"catcher": true}` (boss, writes the
-save), `{"succeed": text}`, `{"fail": text}`, `{"stage": id}` (message). Phase 2 kinds (`spawn_mules`, `bt_area`,
-`spawn_boss`, `spawn_vehicle`, `weather`, `time`) are refused "needs the open-world spawner".
+save), `{"succeed": text}`, `{"fail": text}`, `{"stage": id}` (message), and in format 2 `{"spawn": {"kind", "count":
+1..64, "at", "behaviour": "hold"|"roam"|"toward" (roam), "spread": 0..500 (the kind's own)}}` (boss for a boss kind,
+else enemies: any [spawn registry](spawn-registry.md) kind; a behaviour the kind does not take is refused, a BT area's
+spread is its radius, 10..500; a kind refused in this build is accepted and refused when it would run, with its reason;
+canonical form writes all five fields). Phase 2 kinds (`spawn_mules`, `bt_area`, `spawn_boss`, `spawn_vehicle`,
+`weather`, `time`) are refused "needs the open-world spawner".
 
 **Canonical form and digest.** `canonical`: every field in the order of the table above (and the order shown in the
 first example for nested objects), no whitespace, defaults written out; numbers: integers plain, positions as the
@@ -838,9 +846,10 @@ the mod needs from them:
 - **Policy.** `GET …/coop/jobs` answers `"policy": {"jobs", "job_actions", "job_saves", "job_fallback", "job_board"}`
   (the launcher sets the mod's `job_actions`, `job_saves` and `job_arena_fallback` from it). Tiers: `message` (messages,
   markers, the run's own `succeed`/`fail`/`stage`), `weather` (timefall), `enemies` (MULE traps: `alarm`, `mules_to`,
-  later `spawn_mules`), `boss` (boss traps: `boss_trap` by open-world spawning, the `catcher` action, and the `arena`
-  fallback). `arena` also needs `job_fallback=on` (off in every preset) and `catcher` needs `job_saves=on` (off in
-  every preset). The list and `GET job` name each job's `traps` (`boss_trap`, `mule_trap`, `arena`, `catcher`) and
+  and `spawn` of a kind that is not a boss), `boss` (boss traps: `boss_trap` by open-world spawning, `spawn` of a boss
+  kind, the `catcher` action, and the `arena` fallback). `arena` also needs `job_fallback=on` (off in every preset) and
+  `catcher` needs `job_saves=on` (off in every preset). The server reads format 2 documents with the same parser. The
+  list and `GET job` name each job's `traps` (`boss_trap`, `mule_trap`, `arena`, `catcher`, `spawn`) and
   `tier`. A job above the server's settings is refused at publish and at `job-run-start` (403).
 - **The job token.** `POST …/coop/job-token {"player", "publish": true|false}`, signed under keys (the launcher, before
   the game starts); the game sends it as the header `X-Coop-Job-Token`. Without `publish` it may start runs, send
@@ -900,6 +909,7 @@ porter stands):
 | `area R`, `areadel N` | a circle here (2..500 m); area N deleted (0 the nearest) |
 | `boss KIND WHEN WHICH S [AT]` | a boss trap: KIND 0 catcher (any), 1 octopus, 2 quad, 3 whale, 4 titan; 5..6 Higgs, Cliff are refused "needs the open-world spawner" |
 | `mule COUNT WHEN WHICH S [AT]` | a MULE trap of 1..8 |
+| `spawn KIND COUNT BEHAVIOUR SPREAD WHEN WHICH S [AT]` | a spawn trap ([spawn registry](spawn-registry.md)): KIND the registry's index (`spawnkinds.h` order), COUNT 1..64, BEHAVIOUR 0 hold, 1 roam, 2 toward, SPREAD 0 the kind's own; a refused kind is refused with its reason; the draft becomes format 2 |
 | `message WHEN WHICH S TEXT`, `rain SECONDS WHEN WHICH S` | a message (`where: team`), timefall |
 | `trigdel N` | trigger N (0 the last) |
 | `rule ROW ON VALUE PENALTY` | ROW 0 no_vehicles, 1 time_limit (VALUE s), 2 min_cases (VALUE), 3 no_death, 4 no_down, 5 no_caught, 6 no_fast_travel; ON 0 off, 1 warn, 2 fail, 3 penalty |

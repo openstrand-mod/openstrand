@@ -9,11 +9,13 @@
 //   `arenaunload [KIND]` and `arenascene KIND`.
 //   - titan (3) and whale (2): streaming Location and ObjectCollection UUID verified live
 //     (2026-11-24, arenascene inside replays 289 and 291).
-//   - octopus (0), quad (1), ghost (4): the `EDSCatcherType` values are read from the pinned build,
-//     the replay codes (287 octopus, 288 quad) from live runs, the quad and ghost body Locations from
-//     the live unitcensus (2026-11-24). Their arena files' streaming Locations and ObjectCollection
-//     UUIDs are game data, not in `ds.exe`, and are not known yet: `arenaload` refuses these kinds
-//     before any write ("not verified: ..."), naming where to run `catcherloc`.
+//   - octopus (0) and quad (1): the arena file's Location and ObjectCollection UUID read live by a census
+//     (2026-11-24: the octopus in replay 287, territory radius 260; the quad in replay 296, radius 140, unit
+//     pool 4). Each file holds one territory template, as the titan's scn_00610_titan_resource, so
+//     `arenaload KIND template` takes it; the territory UUID stays zero (the template's own is read).
+//   - ghost (4): the `EDSCatcherType` value is read from the pinned build, the body Location from the live
+//     unitcensus (2026-11-24); its unit comes from the area files, no arena file is known: `arenaload`
+//     refuses it before any write ("not verified: ..."), naming where to run `catcherloc`.
 //
 // C++ API (Strandbox, jobs): info(kind) and refusal(info) say whether a kind can be loaded; the load itself is
 // arenaload's (Command.kind, template route); bossapi drives titans and whales.

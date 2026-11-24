@@ -1,0 +1,103 @@
+// The spawn registry (spawnreg.h) against fake spawners, its lab lines, and its kinds table against the spawners' own.
+#include "spawnreg.h"
+#include "arenakinds.h"
+#include "bossapi.h"
+#include "humanload.h"
+#include <cstdio>
+#include <set>
+using namespace mod::spawnreg;
+namespace sk=mod::spawnkinds;
+namespace {
+int failures=0;
+#define CHECK(x) do{if(!(x)){std::fprintf(stderr,"spawnreg oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
+// The game as the registry sees it through the four backends.
+struct Game {
+    std::vector<std::string> calls;std::map<std::string,uint32_t> pool;std::map<std::string,bool> in;std::set<uint64_t> actors;uint64_t next=100;
+    bool loadRefuses=false,placeWaits=false,releaseRefuses=false;size_t madeAtMost=1000;
+    size_t count(const std::string& c)const{size_t n=0;for(const auto& x:calls)if(x==c)++n;return n;}
+    Backend make(Family f){Backend b;b.pooled=f==Family::Human||f==Family::Mule;
+        b.load=[this](const std::string& k,uint32_t n,std::string& why){calls.push_back("load "+k+" "+std::to_string(n));if(loadRefuses){why="no file";return Result::Refused;}pool[k]=n;in[k]=false;return Result::Ok;};
+        b.loaded=[this](const std::string& k,std::string&){if(!pool.count(k))return Result::Refused;if(!in[k]){in[k]=true;return Result::Waiting;}return Result::Ok;};
+        b.unload=[this](const std::string& k,std::string&){calls.push_back("unload "+k);pool.erase(k);in.erase(k);return Result::Ok;};
+        b.place=[this,f](const Group& g,std::vector<uint64_t>& m,std::string& why){calls.push_back("place "+g.p.kind+" "+std::to_string(g.p.count));
+            if(placeWaits){why="streaming";return Result::Waiting;}
+            if((f==Family::Human||f==Family::Mule)&&(!pool.count(g.p.kind)||!in[g.p.kind])){why="not loaded";return Result::Refused;}
+            for(uint32_t i=0;i<g.p.count&&m.size()<madeAtMost;++i){m.push_back(next);actors.insert(next++);}
+            if(m.size()<g.p.count){why="the pool is full";}
+            return Result::Ok;};
+        b.alive=[this](const Group& g){uint32_t n=0;for(auto a:g.members)n+=actors.count(a)?1:0;return n;};
+        b.release=[this](const Group& g,std::string& why){calls.push_back("release "+g.p.kind);if(releaseRefuses){why="busy";return Result::Refused;}for(auto a:g.members)actors.erase(a);return Result::Ok;};
+        return b;}
+};
+constexpr uint64_t P=0x1000,M=0x2000;
+struct Run {Registry r;Game g;uint64_t now=10000;Look look{true,P,M};
+    Run(){for(auto f:{Family::Boss,Family::Human,Family::Mule,Family::Bt})r.backend(f,g.make(f));}
+    void steps(int n){for(int i=0;i<n;++i){r.step(look,now);now+=100;}}
+    uint32_t place(const std::string& kind,uint32_t n,Behaviour b=Behaviour::Roam,const std::string& owner="lab"){std::string why;Placement p;p.kind=kind;p.count=n;p.behaviour=b;p.at={100,200,30};p.owner=owner;return r.place(p,why);}
+    State state(uint32_t key){return r.groups().at(key).state;}
+};
+void table(){
+    std::set<std::string> names;
+    for(size_t i=0;i<sk::count();++i){const auto& k=*sk::at(i);CHECK(names.insert(k.name).second);CHECK(sk::find(k.name)==&k&&sk::indexOf(k.name)==i);
+        CHECK(k.behaviours&sk::Roam||k.behaviours==sk::AnyBehaviour);
+        // The boss family is bossapi's kinds and arenakinds' rows: a kind is ready exactly when its arena row has a verified file.
+        if(k.family==Family::Boss){auto a=mod::arenakinds::findByName(k.name);CHECK(a.has_value());
+            if(a){const bool rowReady=mod::arenakinds::refusal(mod::arenakinds::info(*a)).empty();CHECK(rowReady==!*k.refused);
+                if(rowReady)CHECK(mod::bossapi::kindNamed(k.name).has_value());}}
+        // The human family: a humanload kind whose file is unknown is refused here too.
+        if(k.family==Family::Human)if(auto h=mod::humanload::kindNamed(k.name))if(!mod::humanload::unknownWhy(*h).empty())CHECK(*k.refused);}
+    for(const auto& h:mod::humanload::kinds())CHECK(sk::find(h.name)!=nullptr);   // every humanload kind is a registry kind
+    for(auto n:{"titan","whale","octopus","quad","gazer","jellyfish","btarea","mule","demens","soldier","higgs","gun","launcher","plane"})CHECK(status(n).empty());
+    for(auto n:{"ghost","hands","mule_friendly","soldier_ww2","soldier_vn","soldier_afg","cliff","cliff_ww2","cliff_vn"})CHECK(!status(n).empty());
+    CHECK(status("dragon").find("no such kind")==0);
+}
+void registry(){
+    // Titans (the boss family loads by itself): placed at once, alive, released, gone; no load asked by the registry.
+    {Run t;auto k=t.place("titan",3,Behaviour::Hold);CHECK(k);t.steps(60);CHECK(t.state(k)==State::Alive&&t.r.groups().at(k).alive==3&&t.g.count("load titan 3")==0);
+     std::string why;CHECK(t.r.release(k,why));t.steps(10);CHECK(t.state(k)==State::Gone&&t.g.actors.empty()&&!t.r.busy());}
+    // Soldiers streamed on demand: the pool is every one wanted; a larger group waits for none alive, then a reload.
+    {Run t;auto a=t.place("soldier",2);t.steps(80);CHECK(t.g.count("load soldier 2")==1&&t.state(a)==State::Alive);
+     auto b=t.place("soldier",3);t.steps(80);CHECK(t.g.count("unload soldier")==0&&t.state(b)==State::Queued);
+     std::string why;t.r.release(a,why);t.steps(80);
+     CHECK(t.g.count("unload soldier")==1&&t.g.count("load soldier 3")==1&&t.state(b)==State::Alive);
+     t.r.releaseAll();t.steps(40);CHECK(t.g.count("unload soldier")==2&&!t.r.busy());}
+    // A refused kind, a behaviour the kind does not take, a count over the kind's ceiling: refused at once, nothing asked.
+    {Run t;CHECK(!t.place("ghost",1)&&!t.place("soldier_ww2",1)&&!t.place("hands",1));
+     CHECK(!t.place("whale",1,Behaviour::Hold)&&!t.place("octopus",1,Behaviour::Toward)&&t.place("titan",1,Behaviour::Toward));
+     for(int i=0;i<4;++i){CHECK(t.place("gazer",64));}
+     CHECK(!t.place("gazer",1));
+     CHECK(!t.place("titan",0)&&!t.place("titan",sk::CountMax+1)&&t.g.calls.empty());}
+    {Run t;std::string why;Placement p;p.kind="btarea";p.spread=5;CHECK(!t.r.place(p,why)&&why.find("radius")!=std::string::npos);p.spread=60;CHECK(t.r.place(p,why));}
+    // A refused load refuses the kind's queued groups; a place that waits is asked again, then refused after PlaceMs.
+    {Run t;t.g.loadRefuses=true;auto k=t.place("mule",4);t.steps(80);CHECK(t.state(k)==State::Refused&&t.g.count("place mule 4")==0);}
+    {Run t;t.g.placeWaits=true;auto k=t.place("gazer",2);t.steps(80);CHECK(t.state(k)==State::Placing&&t.g.count("place gazer 2")>=2);
+     t.steps(int(PlaceMs/100)+5);CHECK(t.state(k)==State::Refused);}
+    // Some made: the group is alive with what was made; all of them gone (beaten): the group is gone without a release.
+    {Run t;t.g.madeAtMost=2;auto k=t.place("jellyfish",5);t.steps(60);CHECK(t.state(k)==State::Alive&&t.r.groups().at(k).alive==2&&t.r.groups().at(k).why.find("2 of 5")==0);
+     t.g.actors.clear();t.steps(2);CHECK(t.state(k)==State::Gone&&t.g.count("release jellyfish")==0);}
+    // A release that waits is tried again.
+    {Run t;auto k=t.place("demens",1);t.steps(80);t.g.releaseRefuses=true;std::string why;t.r.release(k,why);t.steps(30);CHECK(t.state(k)==State::Releasing&&t.g.count("release demens")>=2);
+     t.g.releaseRefuses=false;t.steps(20);CHECK(t.state(k)==State::Gone);}
+    // A job's groups (its trap's tag) released at its end, the lab's kept.
+    {Run t;auto job=t.place("mule",2,Behaviour::Roam,ownerOfTag(7)),lab=t.place("mule",1);t.steps(120);
+     CHECK(t.r.keysOf(ownerOfTag(7)).size()==1&&t.r.releaseOwner(ownerOfTag(7))==1);t.steps(20);CHECK(t.state(job)==State::Gone&&t.state(lab)==State::Alive);}
+    // Another world: every group forgotten without a release in it; the old load given back once the world settled.
+    {Run t;auto k=t.place("soldier",2);t.steps(80);CHECK(t.state(k)==State::Alive);t.look.manager=M+0x100;t.steps(1);
+     CHECK(t.state(k)==State::Gone&&t.g.count("release soldier")==0);
+     auto n=t.place("soldier",1);t.steps(120);   // one asked in the new world at once: the old load is given back first
+     size_t unload=t.g.calls.size(),load=0;for(size_t i=0;i<t.g.calls.size();++i){if(t.g.calls[i]=="unload soldier"&&unload==t.g.calls.size())unload=i;if(t.g.calls[i]=="load soldier 1")load=i;}
+     CHECK(unload<t.g.calls.size()&&load>unload&&t.state(n)==State::Alive);}
+    {Run t;t.place("titan",1);t.look.loaded=false;t.steps(80);CHECK(t.g.calls.empty());}   // nothing while the world is not loaded
+}
+void lines(){
+    {auto c=parse("spawn titan 6 1 2 3 hold spread 25 run","run");CHECK(c&&c->verb==Verb::Spawn&&c->placement.kind=="titan"&&c->placement.count==6&&c->placement.behaviour==Behaviour::Hold&&c->placement.spread==25&&c->placement.at[2]==3&&c->placement.owner=="lab");}
+    {auto c=parse("spawn soldier 4 -5.5 6 7 yaw 90 tag 12 run","run");CHECK(c&&c->placement.yaw==90&&c->tag==12u&&c->placement.owner=="tag:12");}
+    {auto c=parse("spawn ghost 1 0 0 0 run","run");CHECK(c&&c->placement.kind=="ghost");}   // a refused kind parses: place() says why
+    CHECK(parse("spawned run","run")->verb==Verb::Census&&parse("despawn all run","run")->all&&*parse("despawn 17 run","run")->key==17&&*parse("despawn tag 9 run","run")->tag==9);
+    for(auto t:{"spawn titan 0 1 2 3 run","spawn titan 65 1 2 3 run","spawn dragon 1 1 2 3 run","spawn titan 1 1 2 run","spawn titan 1 1 2 x run",
+                "spawn titan 1 1 2 3 sideways run","spawn titan 1 1 2 3 spread run","spawn titan 1 1 2 3 spread 900 run","spawn titan 1 nan 2 3 run",
+                "spawn titan 1 1 2 3","despawn 0 run","despawn tag 0 run","despawn x run","spawned 1 run","spawn titan 1 1 2 3 tag 99999999 run"})CHECK(!parse(t,"run"));
+    {auto v=points({0,0,5},4,10);CHECK(v.size()==4&&std::abs(v[0][0]-10)<1e-9&&std::abs(v[1][1]-10)<1e-9&&v[2][2]==5);}
+}
+}
+int main(){table();registry();lines();if(failures)return 1;std::puts("spawn registry tests passed");}

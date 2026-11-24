@@ -10,6 +10,9 @@ std::string gamePlace(const jobs::Point& p){return decimal(p.x)+" "+decimal(p.z)
 std::optional<Line> cleanup(jobs::ActionKind k,uint32_t trap){
     if(k==jobs::ActionKind::BossTrap)return Line{Cargo,"catcherat_end 101"};
     if(k==jobs::ActionKind::MuleTrap)return Line{Cargo,"mulerelease 0"+(trap?" "+std::to_string(trap):std::string())};
+#ifndef MUTANT_JOB_SPAWN_KEPT
+    if(k==jobs::ActionKind::Spawn&&trap)return Line{Cargo,"despawn tag "+std::to_string(trap&0xffffff)};
+#endif
     return std::nullopt;}
 jobs::Tier tierOf(jobs::ActionKind k){
     using K=jobs::ActionKind;using T=jobs::Tier;
@@ -17,8 +20,14 @@ jobs::Tier tierOf(jobs::ActionKind k){
     case K::Rain:return T::Weather;
     case K::Alarm:case K::MulesTo:case K::MuleTrap:return T::Enemies;
     case K::BossTrap:case K::Arena:case K::Catcher:return T::Boss;
+    case K::Spawn:return T::Enemies;
     default:return T::Message;}
 }
+jobs::Tier tierOf(const jobs::Action& a){
+#ifndef MUTANT_JOB_SPAWN_TIER
+    if(a.kind==jobs::ActionKind::Spawn&&jobs::spawnBoss(a))return jobs::Tier::Boss;
+#endif
+    return tierOf(a.kind);}
 std::optional<Line> line(const jobs::Action& a,unsigned step,uint32_t trap){
     using K=jobs::ActionKind;
     switch(a.kind){
@@ -32,6 +41,10 @@ std::optional<Line> line(const jobs::Action& a,unsigned step,uint32_t trap){
     case K::BossTrap:{   // a catcher at the place (spawners.h catcherat X Y Z TYPE); no spawner for the other bosses
         auto type=jobs::catcherType(a.boss);if(!type)return std::nullopt;
         return Line{Cargo,"catcherat "+gamePlace(a.at)+" "+std::to_string(*type)};}
+    case K::Spawn:{const auto* k=spawnkinds::find(a.spawn);
+        if(!k||!trap||a.count<1||a.count>spawnkinds::CountMax||a.spread>spawnkinds::SpreadMax||!spawnkinds::allows(*k,a.behaviour))return std::nullopt;
+        return Line{Cargo,"spawn "+a.spawn+" "+std::to_string(a.count)+" "+gamePlace(a.at)+" "+spawnkinds::behaviourName(a.behaviour)+" spread "+std::to_string(a.spread)
+            +" tag "+std::to_string(trap&0xffffff)};}
     case K::MuleTrap:if(a.count<1||a.count>jobs::MuleTrapMax)return std::nullopt;
         return Line{Cargo,"mulereinforce "+std::to_string(a.count)+" "+gamePlace(a.at)+(trap?" "+std::to_string(trap&0xffffff):std::string())};
 #ifdef MUTANT_JOB_RAW_COMMAND
@@ -69,8 +82,16 @@ std::string Gate::allowed(const jobs::Job& j,const Facts& f){
 std::string Gate::check(const jobs::Dispatch& d,const Facts& f,uint64_t now){
     using K=jobs::ActionKind;const K k=d.action.kind;
 #ifndef MUTANT_JOB_TIER_IGNORED
-    if(tierOf(k)>f.limit)return std::string("above this server's tier (")+jobs::tierName(f.limit)+")";
+    if(tierOf(d.action)>f.limit)return std::string("above this server's tier (")+jobs::tierName(f.limit)+")";
 #endif
+    const auto* spawn=k==K::Spawn?spawnkinds::find(d.action.spawn):nullptr;
+    if(k==K::Spawn){
+        if(!spawn)return "no such spawn kind";
+        if(!spawnkinds::ready(*spawn))return d.action.spawn+" is not available in this build: "+spawn->refused;
+#ifndef MUTANT_JOB_ARENA_UNGATED
+        if(spawn->family==spawnkinds::Family::Boss&&!f.arenaBosses)return "boss arenas are off here (job_arena_bosses)";
+#endif
+        if(!f.spawner)return "needs the open-world spawner (not in this build)";}
     if(k==K::Catcher&&!f.saves)return "it writes the save (job_saves is off)";
     if(k==K::BossTrap&&!jobs::trapRuns(d.action.boss))return "needs the open-world spawner (none yet for "+d.action.boss+")";
     const bool arena=k==K::BossTrap&&!jobs::catcherType(d.action.boss)&&jobs::arenaType(d.action.boss);   // a titan or whale trap
@@ -79,7 +100,7 @@ std::string Gate::check(const jobs::Dispatch& d,const Facts& f,uint64_t now){
 #endif
     if((k==K::BossTrap||k==K::MuleTrap)&&!f.spawner)return "needs the open-world spawner (not in this build)";
     if(k==K::Arena&&!f.fallback)return "the private-room fallback is off (job_arena_fallback)";
-    if(!arena&&!line(d.action,d.step))return "out of bounds";
+    if(!arena&&!line(d.action,d.step,k==K::Spawn?1:0))return "out of bounds";
     if(!f.cargoCommands)return "off here (the cargo commands need puppet_probe)";
     if(k==K::MulesTo&&!f.enemyPositions)return "off here (MULE moves need share_enemy_positions)";
     const bool second=k==K::Arena&&d.step==1;   // the replay code: in the private room, not in the world
@@ -88,10 +109,11 @@ std::string Gate::check(const jobs::Dispatch& d,const Facts& f,uint64_t now){
         if(f.inEvent)return "a game event runs";
         if(f.down)return "the porter is down";
         if(k==K::Arena&&arenas_.count(d.trigger))return "this trap's arena already ran";
-        if(arena){   // a titan and a whale may come at once (one driver each); one of each boss every 5 s
-            auto at=lastArena_.find(d.action.boss);
-            if(at!=lastArena_.end()&&now<at->second+KindEveryMs)return "one "+d.action.boss+" trap every 5 s";
-            lastArena_[d.action.boss]=now;}
+        if(arena||spawn){   // a titan and a whale may come at once (one driver each); one of each boss (or spawn kind) every 5 s
+            const std::string what=spawn?"spawn "+d.action.spawn:d.action.boss;
+            auto at=lastArena_.find(what);
+            if(at!=lastArena_.end()&&now<at->second+KindEveryMs)return "one "+what+" every 5 s";
+            lastArena_[what]=now;}
         else{
         auto it=last_.find(k);
         if(it!=last_.end()&&now<it->second+KindEveryMs)return "one of its kind every 5 s";

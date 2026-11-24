@@ -125,9 +125,9 @@ const std::vector<KindInfo>& kinds(){
     static const char* ww1="levels/worlds/_l500_warrior01/leveldata/area";static const char* ww1id="524bf4f5cf5f40ccb47b39e95fd91615";
     static const char* ww1src="live read 2026-11-24 (unitcensus, replay 36): the units are objects of a nested collection of the WW1 level's area file";
     // The WW2 and Vietnam worlds: their folder names are the executable's (strings 0x3ea6ef0, 0x3ea6f00 beside _l500_warrior01);
-    // the area file's place in them and its ObjectUUID follow the WW1 one by analogy until a census in replays 37 / 38 reads them.
+    // a live census (2026-11-24) confirmed the area files' Locations; their ObjectUUIDs are not read yet (replays 37 / 38).
     static const char* ww2="levels/worlds/_l510_warrior02/leveldata/area";static const char* vn="levels/worlds/_l520_warrior03/leveldata/area";
-    static const char* guess="inferred: the world folder is the executable's; the Location by analogy with WW1; ObjectUUID unknown (unitcensus in the replay)";
+    static const char* guess="the Location confirmed by a live census (2026-11-24); ObjectUUID unknown (unitcensus in the replay)";
     static const std::vector<KindInfo> table{
         {Kind::Higgs,Family::Higgs,"higgs","ds/mission/main_sub_mission/mission_scenes/mission_scenes_00615/scenes/scn_00615_script","a0e854bc282142e8836735c4bd5a0d86",
             "34 (packed 290, mission 20615)","","live read 2026-11-24 (humanscene, replay 34): his unit resource is the mission scene's copy of this file's template"},

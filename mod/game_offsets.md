@@ -12211,6 +12211,18 @@ Engineering reference for `mod/bossapi.h`: titans and whales placed anywhere, an
 and the lab. **In development, 2026-11-24.** Static (build 13300582) and fake tests only; nothing of this section has
 run in a game.
 
+The octopus and the quad take the same steps (2026-11-24): their arena files were read live by a census, each holding
+one `DSCatcherTerritoryLocator` template as the titan's `scn_00610_titan_resource` does, so `arenaload octopus|quad
+template` takes it. Octopus: territory type 0, radius 260, `levels/worlds/_l100_area01/leveldata/gl_ld/gl_ld_mission/00130/enemy/scenes/scn_00130_bt107_boss_octopus_objects`,
+ObjectCollection `cffa46a9fd28403db59eae8e40b5d429`, scene `927567060ccc4a688b87b605a56ff575`, the territory the
+collection's object 4, body `ds/entities/npc/catchers/pe_cto_octpus`. Quad: type 1, radius 140,
+`levels/worlds/_l200_area02/leveldata/gl_ld/gl_ld_mission/00430/enemy/scenes/scn_00430_bt213_boss_quad_objects`,
+ObjectCollection `322418907717418581efaf3cb38190ca`, the collection's object 1, unit pool 4, body
+`ds/entities/npc/catchers/pe_ctq_quad`. `bossplace octopus|quad` roams only (hold and toward are the titan path's).
+The ghost catcher's unit comes from the area files (`_l100_area01`, `_l200_area02`, `leveldata/area`); no arena file
+of it is known. The spawn registry ([spawn-registry.md](../docs/reference/features/spawn-registry.md)) is the front
+door over this API and the other spawners.
+
 ### How many catcher bosses at once
 
 | Limit | Where | Evidence |

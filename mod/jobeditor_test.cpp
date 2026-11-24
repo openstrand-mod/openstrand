@@ -1,7 +1,8 @@
 // Strandbox (jobeditor.h): the telop's pages and pickers post the same edit lines a test driver writes; every edit
 // leaves a document the job parser accepts or says what is wrong; recording a line, placing checkpoints, areas, traps
 // and messages, rules, undo; the document runs to the finish in the runner; the paste string reads back to the same
-// rules digest; boss kinds with no open-world spawner (Higgs, Cliff) are refused, the whale and the titan offered.
+// rules digest; boss kinds with no open-world spawner (Higgs, Cliff) are refused, the whale and the titan offered; the
+// spawn rows take every kind of the spawn registry, refused ones named with their reason.
 #include "jobeditor.h"
 #include <cassert>
 #include <cstdio>
@@ -53,10 +54,18 @@ int main(){
     // Undo takes it back, and the check with it.
     assert(e.apply("undo",at(0,0)).ok&&e.draft().checkpoints.empty()&&!e.valid());
     assert(!e.apply("undo",at(0,0)).ok);
-    // Not-available rows are refused with their reason.
+    // The Traps page: a Spawn row for every kind of the spawn registry, its kind picker naming a refused kind's reason.
     e.key(Key::Back,at(0,0),1);for(int i=0;i<2;++i)e.key(Key::Down,at(0,0),1);assert(e.page()==jobeditor::Page::Traps);
+    e.key(Key::Enter,at(0,0),1);while(e.rows()[e.row()].verb!="spawn")e.key(Key::Down,at(0,0),1);
+    assert(e.rowLine(size_t(jobeditor::Page::Traps),e.row())=="edit spawn 0 1 1 0 0 0 30 0");
+    e.key(Key::Enter,at(0,0),1);assert(e.level()==2);
+    for(size_t i=0;i<mod::spawnkinds::indexOf("ghost");++i)e.key(Key::Right,at(0,0),1);
+    assert(e.body(at(0,0)).find("ghost (not available: not verified")!=std::string::npos);
+    e.key(Key::Back,at(0,0),1);e.key(Key::Back,at(0,0),1);
+    // Not-available rows are refused with their reason.
+    for(int i=0;i<2;++i)e.key(Key::Down,at(0,0),1);assert(e.page()==jobeditor::Page::Rules);
     e.key(Key::Enter,at(0,0),1);while(e.rows()[e.row()].notYet.empty())e.key(Key::Down,at(0,0),1);
-    {const unsigned before=e.refused();e.key(Key::Enter,at(0,0),1);assert(e.refused()==before+1&&posted.empty()&&e.log().back().find("open-world spawner")!=std::string::npos);}
+    {const unsigned before=e.refused();e.key(Key::Enter,at(0,0),1);assert(e.refused()==before+1&&posted.empty()&&e.log().back().find("not checkable")!=std::string::npos);}
     // A text row: the name typed.
     e.key(Key::Back,at(0,0),1);while(e.page()!=jobeditor::Page::Job)e.key(Key::Up,at(0,0),1);
     e.key(Key::Enter,at(0,0),1);assert(e.rows()[e.row()].verb=="name");
@@ -100,6 +109,17 @@ int main(){
     assert(e.apply("boss 4 3 0 60 0",at(160,4)).ok&&e.draft().triggers.back().actions[0].boss=="titan"&&e.apply("trigdel 0",at(0,0)).ok);
     assert(e.apply("boss 3 3 0 60 0",at(160,4)).ok&&e.draft().triggers.back().actions[0].boss=="whale"&&e.apply("trigdel 0",at(0,0)).ok);
     for(unsigned k=5;k<jobeditor::BossKinds;++k){auto r=e.apply("boss "+std::to_string(k)+" 3 0 60 0",at(0,0));assert(!r.ok&&r.line.find("open-world spawner")!=std::string::npos);}
+    // Spawn: any registry kind; six titans holding here, after 60 s: the draft becomes format 2 and stays a valid job.
+    {const auto titan=std::to_string(mod::spawnkinds::indexOf("titan"));assert(e.draft().format==1);
+     assert(e.apply("spawn "+titan+" 6 0 25 3 0 60 0",at(160,4)).ok&&e.valid()&&e.draft().format==2);
+     auto& a=e.draft().triggers.back().actions[0];assert(a.kind==jobs::ActionKind::Spawn&&a.spawn=="titan"&&a.count==6&&a.behaviour==mod::spawnkinds::Behaviour::Hold&&a.spread==25);
+     assert(e.document().find("\"spawn\":{\"kind\":\"titan\",\"count\":6")!=std::string::npos&&e.apply("trigdel 0",at(0,0)).ok);}
+    {const auto soldier=std::to_string(mod::spawnkinds::indexOf("soldier"));   // spread 0: the kind's own; at checkpoint 2
+     assert(e.apply("spawn "+soldier+" 4 1 0 2 1 30 2",at(0,0)).ok&&e.draft().triggers.back().actions[0].spread==6&&std::abs(e.draft().triggers.back().actions[0].at.x-200)<0.5);
+     assert(e.apply("trigdel 0",at(0,0)).ok);}
+    {auto r=e.apply("spawn "+std::to_string(mod::spawnkinds::indexOf("ghost"))+" 1 1 0 3 0 60 0",at(0,0));assert(!r.ok&&r.line.find("not available")!=std::string::npos);}
+    {auto r=e.apply("spawn "+std::to_string(mod::spawnkinds::indexOf("whale"))+" 1 0 0 3 0 60 0",at(0,0));assert(!r.ok&&r.line.find("cannot hold")!=std::string::npos);}
+    assert(!e.apply("spawn 0 65 1 0 3 0 60 0",at(0,0)).ok&&!e.apply("spawn 999 1 1 0 3 0 60 0",at(0,0)).ok);
     assert(e.apply("rain 60 2 2 0",at(0,0)).ok);
     assert(e.valid()&&jobs::tier(e.draft())==jobs::Tier::Boss&&e.draft().triggers.size()==4);
     assert(e.apply("trigdel 0",at(0,0)).ok&&e.draft().triggers.size()==3&&jobs::tier(e.draft())==jobs::Tier::Boss);

@@ -149,6 +149,17 @@ Action action(const V& v,const std::string& w){
         a.boss=BossNames[pick(p.get("boss"),at+".boss",BossNames)];a.at=point(p.get("at"),at+".at");}
     else if(kind=="mule_trap"){a.kind=ActionKind::MuleTrap;only(p,at,{"count","at"});if(!p.has("count")||!p.has("at"))bad(at+" needs count and at");
         a.count=whole(p.get("count"),at+".count",1,MuleTrapMax);a.at=point(p.get("at"),at+".at");}
+    else if(kind=="spawn"){a.kind=ActionKind::Spawn;only(p,at,{"kind","count","at","behaviour","spread"});
+        if(!p.has("kind")||!p.has("count")||!p.has("at"))bad(at+" needs kind, count and at");
+        const V& k=p.get("kind");if(!k.isString())bad(at+".kind must be text");
+        const auto* info=spawnkinds::find(k.string());if(!info)bad(at+".kind \""+k.string()+"\" is not a spawn kind");
+        a.spawn=info->name;a.count=whole(p.get("count"),at+".count",1,spawnkinds::CountMax);a.at=point(p.get("at"),at+".at");
+        if(p.has("behaviour")){const V& b=p.get("behaviour");if(!b.isString()||!spawnkinds::behaviourNamed(b.string(),a.behaviour))bad(at+".behaviour must be hold, roam or toward");}
+#ifndef MUTANT_JOB_SPAWN_BEHAVIOUR
+        if(!spawnkinds::allows(*info,a.behaviour))bad(at+": "+a.spawn+" cannot "+spawnkinds::behaviourName(a.behaviour));
+#endif
+        a.spread=whole(p,"spread",at,0,unsigned(spawnkinds::SpreadMax),unsigned(info->spread));
+        if(a.spawn=="btarea"&&a.spread<10)bad(at+".spread is a BT area's radius: 10 to 500");}
     else if(kind=="arena"){a.kind=ActionKind::Arena;only(p,at,{"replay"});if(!p.has("replay"))bad(at+" needs replay");a.replay=whole(p.get("replay"),at+".replay",ReplayFirst,ReplayLast);}
     else if(kind=="succeed"||kind=="fail"){a.kind=kind=="succeed"?ActionKind::Succeed:ActionKind::Fail;a.text=text(p,at,MessageMax,false);}
     else if(kind=="stage"){a.kind=ActionKind::Stage;a.stage=ident(p,at);}
@@ -166,7 +177,7 @@ const char* tierName(Tier t){static const char* const n[]={"message","weather","
 const char* modeName(Mode m){return m==Mode::Hostile?"hostile":m==Mode::Race?"race":"coop";}
 std::optional<Tier> tierOf(const std::string& s){for(unsigned i=0;i<4;++i)if(s==tierName(Tier(i)))return Tier(i);return std::nullopt;}
 const char* ruleName(Rule r){static const char* const n[]={"corridor","no_vehicles","time_limit","min_cases","no_death","no_down","no_caught","no_fast_travel"};return n[size_t(r)];}
-const char* actionName(ActionKind k){static const char* const n[]={"message","marker","rain","boss_trap","arena","catcher","alarm","mules_to","succeed","fail","stage","mule_trap"};return n[size_t(k)];}
+const char* actionName(ActionKind k){static const char* const n[]={"message","marker","rain","boss_trap","arena","catcher","alarm","mules_to","succeed","fail","stage","mule_trap","spawn"};return n[size_t(k)];}
 const char* stateName(State s){static const char* const n[]={"idle","loaded","ready","held","running","suspended","finished","failed","abandoned"};return n[size_t(s)];}
 
 // ---- The document -----------------------------------------------------------------------------------------------------
@@ -179,7 +190,8 @@ std::optional<Job> parse(const std::string& s,std::string* why){
                           "checkpoints","areas","stages","finish","restrictions","triggers","pvp"});
         for(auto k:{"format","name","stages"})if(!v.has(k))bad(std::string("the job needs ")+k);
         Job j;
-        if(whole(v.get("format"),"format",0,1000)!=Format)bad("format must be 1");
+        j.format=whole(v.get("format"),"format",0,1000);
+        if(j.format<FormatFirst||j.format>Format)bad("format must be 1 or 2");
         if(v.has("id")){const V& i=v.get("id");if(!i.isString()||!jobId(i.string()))bad("id must be 12 of a-z and 0-9, or local- and 8 hex digits");j.id=i.string();}
         j.version=whole(v,"version","the job",1,VersionMax,1);
         if(v.has("author")&&!v.get("author").isNull())j.author=author(v.get("author"),"author");
@@ -285,6 +297,9 @@ std::optional<Job> parse(const std::string& s,std::string* why){
                 if(!t.once&&!t.every)bad(w+": once: false needs every (10 to 3600 s)");
                 const V& d=x.get("do");if(!d.isArray()||d.items().empty()||d.items().size()>ActionsMax)bad(w+".do: 1 to 8 actions");
                 for(auto& y:d.items())t.actions.push_back(action(y,w+".do"));
+#ifndef MUTANT_JOB_SPAWN_FORMAT
+                for(auto& a:t.actions)if(a.kind==ActionKind::Spawn&&j.format<SpawnFormat)bad(w+": a spawn action needs format 2");
+#endif
                 j.triggers.push_back(t);}}
         // References.
         auto cp=[&](const std::string& id,const std::string& w){for(auto& c:j.checkpoints)if(c.id==id)return;bad(w+": checkpoint "+id+" does not exist");};
@@ -359,6 +374,7 @@ std::string actionJson(const Action& a){
     case ActionKind::Rain:p="{\"seconds\":"+u(a.seconds)+"}";break;
     case ActionKind::BossTrap:p="{\"boss\":"+quote(a.boss)+",\"at\":"+pt(a.at)+"}";break;
     case ActionKind::MuleTrap:p="{\"count\":"+u(a.count)+",\"at\":"+pt(a.at)+"}";break;
+    case ActionKind::Spawn:p="{\"kind\":"+quote(a.spawn)+",\"count\":"+u(a.count)+",\"at\":"+pt(a.at)+",\"behaviour\":\""+spawnkinds::behaviourName(a.behaviour)+"\",\"spread\":"+u(a.spread)+"}";break;
     case ActionKind::Arena:p="{\"replay\":"+u(a.replay)+"}";break;
     case ActionKind::Catcher:case ActionKind::Alarm:p="true";break;
     case ActionKind::MulesTo:p="{\"east\":"+u(a.east)+"}";break;
@@ -432,6 +448,7 @@ Tier tier(const Job& j){
         case ActionKind::Rain:x=Tier::Weather;break;
         case ActionKind::Alarm:case ActionKind::MulesTo:case ActionKind::MuleTrap:x=Tier::Enemies;break;
         case ActionKind::BossTrap:case ActionKind::Arena:case ActionKind::Catcher:x=Tier::Boss;break;
+        case ActionKind::Spawn:x=spawnBoss(a)?Tier::Boss:Tier::Enemies;break;
         default:break;}
         if(x>t)t=x;}
     return t;
@@ -1125,7 +1142,7 @@ void Runner::remote(const TeamEvent& e,Out& out){
             // convoy"). Once per trigger here: never when this game fired it itself (firedBy above).
             for(auto& a:g.actions){
 #ifndef MUTANT_JOB_TRAP_SELF_ONLY
-                const bool trap=a.kind==ActionKind::BossTrap||a.kind==ActionKind::MuleTrap;
+                const bool trap=a.kind==ActionKind::BossTrap||a.kind==ActionKind::MuleTrap||a.kind==ActionKind::Spawn;
 #else
                 const bool trap=false;   // the mutant: a trap only in the game of the member who set it off
 #endif
