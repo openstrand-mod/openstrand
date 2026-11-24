@@ -114,6 +114,7 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
   - [Porter invulnerability for the lab (godmode)](#porter-invulnerability-for-the-lab-godmode)
   - [Unit census](#unit-census)
   - [Human bosses streamed by Location (humanload)](#human-bosses-streamed-by-location-humanload)
+  - [Titans and whales at will (bossapi)](#titans-and-whales-at-will-bossapi)
 - Orders, saves, story and weather
   - [Orders: the mission system](#orders-the-mission-system)
   - [Save sections: the game's own serialization over a memory buffer](#save-sections-the-games-own-serialization-over-a-memory-buffer)
@@ -11654,7 +11655,7 @@ that index `C+0xd0` with it in the catcher code (`0x29a0000..0x2b20000`). The un
 own, and its update (`0x2a85f30`) loops over `unit+0x250`. A unit is not made only when its ids would pass `0x2000`
 (`first + R+0x20`), far above a pool of 16. Several far fights on one territory are the mod's sharing path (the first
 moves it, the others share it "not moved" and must start inside its radius), with no count of its own. So
-`multiboss cap N STAMP` (lab gate, 1..16) raises the keyed-fight limit of the lab's spawner lines, and
+`multiboss cap N STAMP` (lab gate, 1..64 since 2026-11-24, see [Titans and whales at will](#titans-and-whales-at-will-bossapi)) raises the keyed-fight limit of the lab's spawner lines, and
 `arenaload titan template pool N` takes N up to that limit (8 without it); fights beyond the fourth have no effect slot
 (the record's slot `-1`: the slot's `+0x30`/`+0x34` fight values are not written for them; what the slots drive is not
 traced). The limit goes back to 4 with `multiboss cap STAMP` and at any world change; the job runner keeps its own 2.
@@ -12109,3 +12110,92 @@ for soldiers: `humanload soldier pool 8 ...`, `humanloaded`, `warriorat 4 X Y Z`
   before anything else unloads it (a save load: the parameters may then be left in the table when the system is the
   same object and the entries are gone; `humanunload` reports it).
 - Several Higgs: shared AI or sequence state not read (above).
+
+## Titans and whales at will (bossapi)
+
+Engineering reference for `mod/bossapi.h`: titans and whales placed anywhere, any number, for the Strandbox, the jobs
+and the lab. **In development, 2026-11-24.** Static (build 13300582) and fake tests only; nothing of this section has
+run in a game.
+
+### How many catcher bosses at once
+
+| Limit | Where | Evidence |
+|---|---|---|
+| Fight records | A growing array (capacity `n + n/8 + 2`); no count is checked | Binary ([More than four catcher fights](#two-bosses-of-one-type-the-catcher-units-entity-slots-2026-11-24-static--one-live-run)) |
+| Effect slots | Four per manager; later fights get `-1`, which every reader of `record+0x104` checks | Binary |
+| Actors of one boss type | The unit's pool `R+0x20`, read once when the unit is made; the unit is not made when `first + R+0x20` would pass `0x2000` | Binary |
+| Bodies | The unit's entity slots, sized from `R+0x24` with no bound of their own | Binary; live 2026-11-24 (one slot: a second titan without a body) |
+| Second unit of one resource | Never: `0x22facd0` skips a resource a unit names | Binary |
+| Territory sharing | The mod's far fights of one kind share the arena's one territory: the first moves it, the others must start within its radius of that point (titan 280 m, whale 300 m) | The mod's rule (spawners.h); the game's pick takes any listed territory containing the place |
+| The group-play boss reader | `storyboss::readLocal` returns early outside a replay and `BossBattle`: open-world fights are not shared or read there | Source |
+| The boss gauge (UI) | Not traced: whether it shows one fight or reads the records by index | Unknown |
+
+So nothing in the binary limits the count near 16. The mod's bound is now 64 (`multiboss::MaxFights`,
+`arenaload::PoolCeiling`; the census reads up to 256 records): `multiboss cap N` takes 1..64 and `arenaload ... pool N`
+up to 64. Beyond four fights the `+0x30`/`+0x34` effect values are not written for the later ones; what those slots drive
+is not traced. `C+0xc0` stays the first fight's parameter for the whole run (rubble, tar type and fight area are the
+first fight's).
+
+### Several whales (binary)
+
+- The whale's `DSStrandObjectControllerComponent` (type `0x4c0bc40`; message table `0x4c0bdc0`) runs its setup
+  `0x2a9e750` from its `MsgEntityUpdate` (`0x2ae7750` -> `0x2ac6880`) while its byte `+0x69` is set, then clears the byte
+  (`0x2ac68af..0x2ac68db`). The setup stores `0x2a07b10(C)` at `+0xd8` (`0x2a9e8c1..0x2a9e8c6`), a plain pointer (no
+  reference counted): the parameter of the **last active record with an entity**, and `C+0x118` at `+0x50`.
+- Whales from one arena load share one territory and so one parameter `P(T)`: for them the newest fight's parameter is
+  their own. It differs only beside a fight of another territory (a titan asked after the whale's entity was made but
+  before its first update, say).
+- The mod (`bossapi`): whales are asked one at a time, each only after the previous whale's fight has an entity and its
+  controller was checked; then `+0xd8` is set to the whale's own `P(T)` when the setup has run (`+0x69` 0), it names a
+  parameter of the same class and differs (`whaleFix`, read back). Not established: other readers of the newest fight
+  among the whale's components (`0x2abb936`, `0x2abc934`, `0x2abc983`, `0x2adcabf` call `0x2a07b10` too; their classes
+  were not identified).
+
+### Where a whale goes (binary)
+
+- `DSCatcherWhaleComponent` (type `0x4c00de0`, message table `0x4c01020`) sets the AI fact `wait_position` in its
+  `MsgUpdateAIFact` (`0x2a92550` -> `0x2a67e20`, at `0x2a67fe8..0x2a68104`): the porter's place (`0x283ec70()+0x270`)
+  plus 200 m (`0x3db2a00`: four floats of 200) along the direction from the porter to the point at component
+  `+0x50..+0x60`.
+- That point is the whale entity's place when it was made: `MsgEntityInit` (`0x2a40ee0`) copies `entity+0xc8..+0xd8`
+  there (`0x2a41f45..0x2a41f60`); no other write was found in the whale's init, update and post-mover handlers.
+- So a whale keeps 200 m from the porter on the side of where it was made, whatever the porter does: the 280 m it moved
+  in 60 s in a live run. No route object of its own exists (unlike the titan's path), and moving the point only turns
+  the bearing: the target is always 200 m from the porter. **A whale cannot be held** without changing the fact after
+  each update; `bossplace whale ... hold` is refused with this reason.
+
+### A whale in a Game Over (binary)
+
+`DSCatcherWhaleComponent`'s `MsgPrepareForRemoval` (`0x2a92520` -> `0x2a52050`) tests each of its weak references (six
+of `0x58` bytes from `+0xb08`, one at `+0xd18`) for null before it clears them, and its four helpers (`0x2a07080`,
+`0x2a07110`, `0x2a07180`, `0x2a072c0`) release counted objects or ids, each tested. Its child entities (the reflected
+`SupportBtSeed`, `TidalWave`, `SmokeMissle`, `TarBomb`, `PeelDebri`, `TarMesh` resources) are not read untested there,
+so the titan's teardown crash ([A titan must leave](#a-titan-must-leave-before-its-world-is-torn-down-2026-11-24-static--live-crash))
+has no counterpart: no removal before the load is added for whales. The one untested read, `0x2a072c0`'s
+`vt[+0x150]` on each element of `+0x1328`, is on objects the component owns, not on entities. Not run live with a whale
+alive at a Game Over.
+
+### The API and the lab lines
+
+`Director::place(kind, point, behaviour, count, spread)` returns one key per boss at once (keys from `0xf00000`);
+`step()` on the game thread does one thing per tick: the arena load with a pool of every boss of the kind alive or
+queued (a larger group waits until none of the kind is alive, then the load is given back and asked again: one unit per
+resource), each boss a keyed far fight (titans: hold -> `path=hold`, toward -> `path=toward`, roam -> `path=move`), the
+whale order and fix above, `release(key)` (the fight ended by its id, the territory given back) and, when no boss of a
+kind is left, the kept data and the load given back. Another world forgets every boss and gives the old loads back.
+
+| Lab line (`puppet.cargo`) | Does |
+|---|---|
+| `bossplace titan\|whale N X Y Z [hold\|roam\|toward] [spread M]` | Queues N (1..64) on a ring of M m (titans 30, whales 80 by default) |
+| `bosses` | Each kind's load and pool, each boss's key, state, point and entity |
+| `bossrelease KEY\|all` | Gives one or every boss back |
+
+Game-free coverage: `make -C mod bossapi-test` (9 mutants).
+
+### Live probe to run
+
+In a settled open world: `bossplace titan 6 X Y Z hold`, `bosses` every few seconds until six fight (`multiboss`: six
+titan records, pool 6, six entity slots), each titan near its own point after 60 s; `bossrelease all`, `bosses` until
+the load is given back. Then `bossplace whale 3 X Y Z`, `bosses`: the whales asked one after the other, each line
+`whale controller: ok` (or `fixed`), all three alive 60 s; `bossrelease all`. Then one whale and let it kill the porter:
+the Game Over and the load must not fault.
