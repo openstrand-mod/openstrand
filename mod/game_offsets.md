@@ -11733,15 +11733,34 @@ there. Its readers (`0x2aabc90`, `0x2aacb70`, `0x2aab2b0`, `0x2aabf20`, `0x2aac5
 `+0x78` and each node's place `+0x20..+0x30`: nothing derived from the places is cached, so the mod's rewritten nodes
 (`path=move`, `path=toward`) are consistent with what the game reads.
 
-Inferred, not established: which teardown step removes the children before the titan. A titan released by the mod in
-the Game Over before the load (`catcherat_end 107` in the direct probe dtitan, actor released through `0x22fbd10`) left
-no fault; a job's titan left to the load (the driver did nothing in the Game Over) crashed. A whale's component has no
-such children. The mod: the job driver ends a titan's fight (its actor released by id) once the Game Over shows while
-the fight's world still stands (no load flag, the same porter entity and catcher manager since the boss won), and never
-once a load began (`bosstrap.h`); the territory, path and arena are given back in the world after it as before, each
-object checked again (the path only while the slot still names that `DSCatcherTitanPath`, with the same node pointers,
-each node where the mod put it). Not covered: a titan of the lab lines (`catcherfar`) left to a load, and a load that
-starts with no Game Over shown first.
+- The world's entity removal is its `vt[+0x20]`, `0x237ae10(world, entity, flags, mode)` (reached by
+  `0x235b8f0(entity)`, which loads the world from `*(image+0x7bc4e70)`): it does nothing unless bit 29 of
+  `entity+0x88` (in the world) is set, clears it and sets bit 30, then removes the entity at once (`0x237b390`) unless
+  the world is in its own update (`world+0x131`, `+0x132`, `+0x3f4`, `+0x3f5`) or the mode is 1, when it appends it to
+  the pending list. A second removal of the same entity is therefore a no-op.
+
+Live (tgo1): the job driver released the titan's actor in the Game Over (`0x22fbd10`, record inactive, "release
+verified") and the load still crashed the same way, with the same titan entity and component in the dump. So the
+actor's release does not take the titan's entity out of the world: the catcher unit's slot cleanup (`0x2a02650`) only
+hands its slot object to `0x2372cb0` and drops a reference; `0x2372cb0` marks it (`+0x169`) in a group list
+(`*(image+0x7bc4e80)`) and frees that group only once every member is marked (what the groups are: inferred, spawn groups).
+Inferred, not established: which teardown step removes the children before the titan; the direct probe dtitan's
+release in the Game Over proves nothing about the load (the probe stopped the game while it loaded).
+
+The mod: the job driver ends a titan's fight (its actor released by id) once the Game Over shows while the fight's
+world still stands (no load flag, the same porter entity and catcher manager since the boss won), never once a load
+began (`bosstrap.h`), and after every release of a titan fight it takes the titan's entity (the fight record's) out of
+the world with `0x235b8f0`: only while the entity is in the world, has one titan component naming it, and all three
+children are there, attached to it and in the world (one missing is the crash itself: nothing is called), with the
+function's bytes and the world's `vt[+0x20]` checked against the pinned image; the read-back (bit 31: removed, its
+`MsgPrepareForRemoval` ran; the children's references cleared) is logged. The territory, path and arena are given back
+in the world after it as before, each object checked again (the path only while the slot still names that
+`DSCatcherTitanPath`, with the same node pointers, each node where the mod put it). The lab lines get the same: every
+`catcherat_end 7|107` of a titan fight and every `catcherfar_drop 0` of a titan's far fight takes the entity of that
+fight's record out afterwards (not when another active record names the same entity), and once a Game Over shows while
+the world still stands each active titan fight the lab lines made is ended by its id so (`bosstrap.h` GameOverWatch;
+not a job driver's). Not covered: a load that starts with no Game Over shown first (the world is going before anything
+can be ended in it).
 
 ### Each titan's own path: path=hold (2026-11-24, static)
 
