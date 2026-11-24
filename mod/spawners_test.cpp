@@ -587,8 +587,104 @@ void warriorsKept(){
     {WarriorWorld x;x.spawn();auto s=x.w.sampler();logged.clear();humanInventory(s,Image,x.api(),{},log(),&x.state.owned);CHECK(logged.find("owned yes")!=std::string::npos&&logged.find("unitConfig 0x20029000")!=std::string::npos);}
 }
 }
+// Several fights at once (research/multiple-bosses.md): keyed requests with the census's rules, one fight ended by its
+// id, the many-fights refusal of commands 1 and 4, keyed far fights sharing a territory without moving it, and the
+// first fight's data held (C+0xc0) by the drop and the give-back.
+constexpr uint64_t KeyedActors=Heap+0x30000,KeyedParam=Heap+0x31000;
+void endRecord(World& w,uint32_t i){w.put<uint8_t>(Records+RecordSize*uint64_t(i)+RecordInactive,1);}
+struct Many {
+    std::vector<uint32_t> ends,commands;bool reuse=false;
+    // The request as the game makes it: a record appended (entity, id, type, territory, slot), C+0xc0 set by the first.
+    CatcherApi api(World& w){
+        CatcherApi a;
+        a.running=[&w]{const int32_t n=w.get<int32_t>(C+RecordCount);for(int32_t i=0;i<n;++i)if(!w.get<uint8_t>(Records+RecordSize*uint64_t(i)+RecordInactive))return true;return false;};
+        a.cleared=[](const Vec3&){return false;};a.usable=[](uint64_t){return true;};
+        a.request=[this,&w](const Vec3&,uint8_t type)->uint32_t{
+            const int32_t n=w.get<int32_t>(C+RecordCount);
+            if(reuse&&n)return w.get<uint32_t>(Records+RecordCatcher);   // no record of its own: an old fight's id
+            const uint64_t at=Records+RecordSize*uint64_t(n);const uint32_t id=(7u<<13)|uint32_t(n);
+            w.put<uint64_t>(at,0x900020+0x1000*uint64_t(n));w.put<uint32_t>(at+RecordCatcher,id);w.put<uint8_t>(at+0x28,type);w.put<uint64_t>(at+0x30,T1);
+            w.put<uint8_t>(at+RecordInactive,0);w.put<int32_t>(at+0x104,n);
+            if(!n)w.put<uint64_t>(C+0xc0,territoryParameter(w.sampler(),T1,R1));
+            w.put<uint8_t>(KeyedActors+0x100*uint64_t(n)+ActorLive,1);
+            w.put<int32_t>(C+RecordCount,n+1);w.put<uint64_t>(C+PickedTerritory,T1);return id;};
+        a.mark=[](uint32_t){};a.command=[this](uint8_t k){commands.push_back(k);};
+        a.find=[&w](uint32_t i)->uint64_t{const uint64_t x=KeyedActors+0x100*uint64_t(i&0x1fff);return w.get<uint8_t>(x+ActorLive)?x:0;};
+        // The release's own cleanup ends that fight's record (0x2a6ad30(C, id)).
+        a.release=[&w](uint32_t i){w.put<uint8_t>(KeyedActors+0x100*uint64_t(i&0x1fff)+ActorLive,0);endRecord(w,i&0x1fff);return true;};
+        a.endOne=[this](uint32_t i){ends.push_back(i);};
+        a.poke=[&w](uint64_t at,const void* from,size_t n){w.write(at,from,n);};
+        return a;}
+};
+// T1's catcher unit U1 with a pool of `pool` actors, and T1's parameter resource (R1+0x60) so C+0xc0 names it.
+void manyWorld(World& w,uint32_t pool){
+    w.put<uint32_t>(U1+UnitPool,pool);for(uint32_t i=0;i<pool;++i)w.put<uint64_t>(Pool1+8*i,KeyedActors+0x100*uint64_t(i));
+    w.put<uint64_t>(R1+ResourceParam,KeyedParam);w.put<float>(KeyedParam+ParamRange,300.f);
+}
+void removeRecords(World& w){w.put<int32_t>(C+RecordCount,0);w.put<uint64_t>(C+0xc0,0);}
+void keyedFights(){
+    {   // Parsing the keyed forms.
+        auto c=cmd("catcherat 1100 2000 50 0 7");CHECK(c.keyed&&c.trap==7&&c.type==0);CHECK(!cmd("catcherat 1 2 3 0").keyed);
+        c=cmd("catcherat_end 7 0xe001");CHECK(c.mode==7&&c.id==0xe001);CHECK(cmd("catcherat_end 102 57345").id==0xe001&&cmd("catcherat_end 7").id==NoActor);
+        c=cmd("catcherfar 1 2 3 3 0 4");CHECK(c.keyed&&c.trap==4&&c.type==3&&c.mode==0);
+        c=cmd("catcherfar_drop 0 4");CHECK(c.keyed&&c.trap==4&&c.mode==0);CHECK(!cmd("catcherfar_drop 1").keyed);}
+    {   // catcherat ... K: two fights on one territory, a third and fourth, a fifth refused (the effect slots).
+        World w;manyWorld(w,4);auto s=w.sampler();Many m;auto api=m.api(w);
+        auto a=catcherAt(s,Image,cmd("catcherat 1100 2000 50 0 1"),api,log());CHECK(a.refused.empty()&&a.id==0xe000);
+        auto old=catcherAt(s,Image,cmd("catcherat 1120 2000 50 0"),api,log());CHECK(!old.refused.empty()&&w.get<int32_t>(C+RecordCount)==1);   // unkeyed: still one fight
+        auto b=catcherAt(s,Image,cmd("catcherat 1120 2000 50 0 2"),api,log());CHECK(b.refused.empty()&&b.id==0xe001);
+        for(uint32_t k=3;k<=4;++k)CHECK(catcherAt(s,Image,cmd("catcherat 1100 2010 50 0 "+std::to_string(k)),api,log()).refused.empty());
+        w.put<uint32_t>(U1+UnitPool,5);w.put<uint64_t>(Pool1+32,KeyedActors+0x400);   // a free actor: the limit refuses, not the pool
+        logged.clear();auto e=catcherAt(s,Image,cmd("catcherat 1100 2010 50 0 5"),api,log());
+        CHECK(!e.refused.empty()&&e.refused.find("limit")!=std::string::npos&&w.get<int32_t>(C+RecordCount)==4);
+        // One ended: command 1 / 4 would end all of them; 2 ID ends one, never with 0 or -1; 7 ID releases one.
+        Made made;made.fights[1]={a,{1100,2000,50}};made.fights[2]={b,{1120,2000,50}};
+        CHECK(!catcherEnd(s,Image,cmd("catcherat_end 1"),api,&a,nullptr,log())&&m.commands.empty());
+        CHECK(!catcherEnd(s,Image,cmd("catcherat_end 4"),api,&a,nullptr,log())&&m.commands.empty());
+        CHECK(made.byId(0xe001)==&made.fights[2]&&!made.byId(0xe009));
+        CHECK(!catcherEnd(s,Image,cmd("catcherat_end 2 0xe001"),api,&a,nullptr,log())&&m.ends.empty());   // the id is not that fight's
+        CHECK(catcherEnd(s,Image,cmd("catcherat_end 2 0xe001"),api,&made.byId(0xe001)->fight,nullptr,log())&&(m.ends==std::vector<uint32_t>{0xe001}));
+        endRecord(w,1);m.ends.clear();
+        CHECK(!catcherEnd(s,Image,cmd("catcherat_end 2 0xe001"),api,&b,nullptr,log())&&m.ends.empty());   // its record has ended
+        CHECK(catcherEnd(s,Image,cmd("catcherat_end 7 0xe000"),api,&a,nullptr,log())&&!api.find(0xe000));
+        made.forget(0xe000);CHECK(!made.byId(0xe000)&&made.fights.size()==1);
+        // Another world (a Game Over, a load): every keyed fight forgotten.
+        made.world(1);made.world(2);CHECK(made.fights.empty());}
+    {   // A request that makes no record of its own (an old fight's id) is not a keyed fight.
+        World w;manyWorld(w,4);auto s=w.sampler();Many m;auto api=m.api(w);
+        CHECK(catcherAt(s,Image,cmd("catcherat 1100 2000 50 0 1"),api,log()).refused.empty());
+        m.reuse=true;CHECK(!catcherAt(s,Image,cmd("catcherat 1100 2000 50 0 2"),api,log()).refused.empty());}
+    {   // catcherfar ... K: two far fights on one kept territory; the second shares it and never moves it.
+        World w;objects(w);manyWorld(w,2);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto farApi=f.api(w,o);FarState st;Many m;auto api=m.api(w);
+        catcherKeep(s,Image,cmd("catcherkeep"),Vec3{1100,2000,50},st,farApi,log());CHECK(st.kept.size()==1);
+        auto a=catcherFar(s,Image,cmd("catcherfar 7000 -400 12 0 0 1"),api,farApi,st,log());
+        CHECK(a.refused.empty()&&st.keyed.count(1)&&!st.keyed[1].shared&&st.keyed[1].id==0xe000&&w.vec(T1+TerritoryCentre)==(Vec3{7000,-400,12}));
+        CHECK(!catcherFar(s,Image,cmd("catcherfar 7040 -400 12 0 0 1"),api,farApi,st,log()).refused.empty());          // key 1 is taken
+        CHECK(!catcherFar(s,Image,cmd("catcherfar 7040 -400 12"),api,farApi,st,log()).refused.empty());                 // unkeyed: one at a time
+        CHECK(!catcherFar(s,Image,cmd("catcherfar 9000 -400 12 0 0 2"),api,farApi,st,log()).refused.empty()&&!st.keyed.count(2));   // outside the radius
+        auto b=catcherFar(s,Image,cmd("catcherfar 7040 -400 12 0 0 2"),api,farApi,st,log());
+        CHECK(b.refused.empty()&&st.keyed.count(2)&&st.keyed[2].shared&&st.keyed[2].id==0xe001&&w.vec(T1+TerritoryCentre)==(Vec3{7000,-400,12}));
+        // The drops: never while a record runs on it, the owner not before the sharer, nor while C+0xc0 names its data.
+        CHECK(!catcherFarDrop(s,Image,cmd("catcherfar_drop 0 2"),farApi,st,log())&&st.keyed.count(2));
+        endRecord(w,0);endRecord(w,1);w.put<uint64_t>(C+0xc0,0);   // C+0xc0 aside: the sharer alone holds the owner's drop
+        CHECK(!catcherFarDrop(s,Image,cmd("catcherfar_drop 0 1"),farApi,st,log())&&st.keyed.count(1)&&w.vec(T1+TerritoryCentre)==(Vec3{7000,-400,12}));
+        w.put<uint64_t>(C+0xc0,KeyedParam);
+        CHECK(catcherFarDrop(s,Image,cmd("catcherfar_drop 0 2"),farApi,st,log())&&!st.keyed.count(2)&&w.vec(T1+TerritoryCentre)==(Vec3{7000,-400,12}));
+        logged.clear();CHECK(!catcherFarDrop(s,Image,cmd("catcherfar_drop 0 1"),farApi,st,log())&&logged.find("C+0xc0")!=std::string::npos);
+        // The give-back keeps the first fight's data while C+0xc0 names it.
+        size_t held=0;CHECK(giveBack(s,Image,st,farApi,AnyType,log(),&held)==0&&held==1&&st.kept.size()==1);
+        {FarState alone=st;alone.keyed.clear();const int released=f.released;held=0;
+         CHECK(giveBack(s,Image,alone,farApi,AnyType,log(),&held)==0&&held==1&&alone.kept.size()==1&&f.released==released);}
+        removeRecords(w);
+        CHECK(catcherFarDrop(s,Image,cmd("catcherfar_drop 1 1"),farApi,st,log())&&st.keyed.empty()&&st.kept.empty()&&w.vec(T1+TerritoryCentre)==(Vec3{1000,2000,50}));}
+    {   // One stand-in scene record at a time: a keyed far fight never takes the one another far fight's territory names.
+        World w;objects(w);manyWorld(w,2);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto farApi=f.api(w,o);FarState st;Many m;auto api=m.api(w);
+        catcherKeep(s,Image,cmd("catcherkeep"),Vec3{1100,2000,50},st,farApi,log());
+        st.borrowed.active=true;st.borrowed.territory=T3;st.borrowed.standIn=true;w.put<uint64_t>(T1+TerritoryScene,0);
+        CHECK(!catcherFar(s,Image,cmd("catcherfar 7000 -400 12 0 1 1"),api,farApi,st,log()).refused.empty()&&f.standIns==0&&!st.keyed.count(1));}
+}
 int main(){
-    warriors();warriorsKept();
+    warriors();warriorsKept();keyedFights();
     {   // Parsing: the verbs, their values and ranges, the stamp.
         auto c=cmd("catcherat 668.5 252 -10");CHECK(c.verb==Verb::CatcherAt&&c.hasAt&&c.at[0]==668.5&&c.at[2]==-10&&c.type==AnyType);
         c=cmd("catcherat_move 1 2 3 1");CHECK(c.verb==Verb::CatcherAtMove&&c.type==1);
@@ -600,7 +696,8 @@ int main(){
         c=cmd("mulereinforce 2 1437 216 30 7");CHECK(c.hasAt&&c.trap==7);c=cmd("mulerelease 0 7");CHECK(c.mode==0&&c.trap==7&&!cmd("mulerelease 0").trap);
         for(const char* bad:{"catcherat 1 2","catcherat 1 2 3 5","catcherat 1 2 3 7","catcherat nan 2 3","catcherat 1 2 3e9","catcherat 1 2 x",
                              "catcherat_end 2","catcherat_end 3","catcherat_end","mulereinforce 0","mulereinforce 9","mulereinforce 2 1 2",
-                             "mulerelease 2","mulerelease 0 x","mulerelease 0 1 2","mulereinforce 2 1 2 3 16777216","catcher 1 2 3","catcherat 1 2 3 8 9"})
+                             "mulerelease 2","mulerelease 0 x","mulerelease 0 1 2","mulereinforce 2 1 2 3 16777216","catcher 1 2 3","catcherat 1 2 3 8 0","catcherat_move 1 2 3 8 9","catcherat 1 2 3 8 9 1",
+                             "catcherat_end 1 0xe001","catcherat_end 2 0","catcherat_end 7 0x1fffff","catcherat_end 102 0xzz","catcherat_end 2 0xffffffff"})
             CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));
         CHECK(!parse("catcherat 1 2 3 other","run42")&&!parse("catcherat 1 2 3","run42"));}
     {   // The gate: lab files, game thread, world; never in an event or on a vehicle.
@@ -785,7 +882,7 @@ int main(){
         c=cmd("catcherfar 10 -20 30 2");CHECK(c.verb==Verb::CatcherFar&&c.hasAt&&c.at[1]==-20&&c.type==2);CHECK(cmd("catcherfar 1 2 3").type==AnyType);
         CHECK(cmd("catcherfar_drop").mode==0&&cmd("catcherfar_drop 1").mode==1&&cmd("catcherfar_drop").verb==Verb::CatcherFarDrop);
         CHECK(cmd("catcherfar 1 2 3 8 1").mode==1&&cmd("catcherfar 1 2 3 1").mode==0&&cmd("catcherfar 1 2 3 3 2").mode==2);
-        for(const char* bad:{"catcherkeep 5","catcherkeep 1 2","catcherkept 1","catcherfar 1 2","catcherfar 1 2 3 6","catcherfar_drop 2","catcherfar nan 1 2","catcherfar 1 2 3 8 3","catcherfar 1 2 3 8 1 1"})
+        for(const char* bad:{"catcherkeep 5","catcherkeep 1 2","catcherkept 1","catcherfar 1 2","catcherfar 1 2 3 6","catcherfar_drop 2","catcherfar nan 1 2","catcherfar 1 2 3 8 3","catcherfar 1 2 3 8 1 0","catcherfar 1 2 3 8 1 1 1","catcherfar_drop 0 0","catcherfar_drop 0 1 2"})
             CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));}
     {   // catcherkeep: the nearest loaded territory of the type, one reference on it and on its unit resource, once.
         World w;objects(w);auto s=w.sampler();std::vector<std::string> o;FarCalls f;auto api=f.api(w,o);FarState st;

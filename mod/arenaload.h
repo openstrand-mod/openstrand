@@ -25,6 +25,15 @@
 //                                         scene to load is the mission's large scene (ActivateMissionLargeScene /
 //                                         ActivateFreeMissionScene), then Scene.SetForcedActivation(ForcedActive); 1:
 //                                         the fact only; 2: the forced state only.
+//   arenaload titan|whale template pool N STAMP   the same, and before arenaloaded lists the territory its unit resource's
+//                                         pool R+0x20 (MaxInstanceCount, read once when the unit is made) is set to N
+//                                         (1..MaxPool) and read back, so the unit is made with N actors: a second boss of
+//                                         one type (research/multiple-bosses.md, step 3). Only for the file's own resource,
+//                                         of the boss's type, while no unit names it; arenaunload writes the original back
+//                                         once the territory is unlisted (the unit taken away with it).
+//   Each boss has its own load (State per boss): a titan and a whale may be loaded at once. arenaloaded and arenaunload
+//   take the boss (`arenaloaded titan`); without it arenaloaded polls each load and arenaunload unloads the only one.
+//   arenaunload is refused while C+0xc0 (the first catcher fight's parameter) names the boss's parameter (Gate::first).
 //   arenaloaded STAMP                     the load's progress and what is missing. By Location: once the collection is
 //                                         loaded and holds the territory, a mod-owned scene record is set at T+0x1e0
 //                                         when that is null and the territory is listed the game's way (0x2a1cc50,
@@ -79,14 +88,17 @@ constexpr uint64_t AreaSlot=0x7ae90e8,AreaId=0x48,AreaValid=0xa8;
 // mission scene activation exports (arenaplan.h).
 constexpr uint64_t ForceFn=0x241dec0,Reevaluate=0x241c790,ActivateLarge=0x33c7010,ActivateFree=0x33c6e50;
 enum class Verb:uint8_t {Scene,Load,Loaded,Unload};
-struct Command {Verb verb=Verb::Scene;std::optional<Boss> boss;Uuid uuid{};uint32_t mode=0;bool sceneRoute=false,templateRoute=false;};
+struct Command {Verb verb=Verb::Scene;std::optional<Boss> boss;Uuid uuid{};uint32_t mode=0;bool sceneRoute=false,templateRoute=false;uint32_t pool=0;};
+constexpr uint32_t MaxPool=8;                 // arenaload ... pool N
+constexpr uint64_t ResourcePool=0x20,ResourceType=0x58,ActorManagerSlot=0x7bbb8c0,Units=0x440,UnitArray=0x448,UnitPool=0x40,UnitResource=0x80;
 std::optional<Command> parse(const std::string&,const std::string& stamp);
 // The known objects of each arena (live, 2026-11-23): the Scene a kept territory names (T+0x1e0) and the territory.
 Uuid sceneUuid(Boss);Uuid territoryUuid(Boss);uint8_t catcherType(Boss);
 // The arena scene's object collection as its replay links it (live, 2026-11-24): the streaming key of each arena.
 const char* objectsLocation(Boss);Uuid objectsUuid(Boss);
 // farFight: catcherfar borrows a territory. kept: catcherkeep holds references on the territory arenaload listed.
-struct Gate {bool lab=false,thread=false,loaded=false,farFight=false;std::function<bool(uint64_t territory)> kept={};};
+// first: the research's rule 3 for this load's territory (multiboss::firstData of its parameter): empty when its data may go.
+struct Gate {bool lab=false,thread=false,loaded=false,farFight=false;std::function<bool(uint64_t territory)> kept={};std::function<std::string(uint64_t territory)> first={};};
 // Mod-owned memory for one boss, readable through the sampler: `ref` holds the address of a 16-byte handle (zero until
 // linked), `location` a {String, u32 hash} naming the Location, `record` a zeroed 0x400-byte scene record.
 struct Storage {uint64_t ref=0,location=0,record=0;};
@@ -100,6 +112,7 @@ struct Api {
     std::function<void(uint64_t ref)> unlink;                       // SM vt[+0x20]
     std::function<void(uint64_t record,const std::array<double,3>& at,float radius)> place;   // the record's +0x20 and +0x22c
     std::function<void(uint64_t at,uint64_t value)> poke;           // T+0x1e0
+    std::function<void(uint64_t at,uint32_t value)> poke32;         // R+0x20 (arenaload ... pool N)
     std::function<void(uint64_t territory)> list,unlist;            // 0x2a1cc50 / 0x2a270c0 on a collection holding it
 };
 // What arenaload set, for arenaloaded and arenaunload. `large` is the game's object, not held: every use finds it
@@ -108,7 +121,8 @@ struct State {bool active=false,forced=false,factSet=false,freeMission=false,hel
     uint64_t large=0;Uuid largeUuid{},resourceUuid{};
     // By Location: the mod's reference and what arenaloaded set up from the loaded collection.
     bool stream=false,listed=false,recordSet=false,templated=false;uint64_t manager=0,ref=0,entry=0,record=0,territory=0;
-    Uuid territoryKey{};};   // the UUID of the territory arenaloaded took: the instance's, or the template's own
+    Uuid territoryKey{};     // the UUID of the territory arenaloaded took: the instance's, or the template's own
+    uint32_t pool=0,poolOriginal=0;bool poolSet=false;uint64_t poolResource=0;};   // pool N: asked, R+0x20 before, written
 enum class Progress:uint8_t {Refused,Waiting,Complete};
 bool scene(const discovery::Sampler&,const Command&,const Gate&,const Api&,const State&,const Log&);
 bool load(const discovery::Sampler&,const Command&,const Gate&,const Api&,State&,const Log&);

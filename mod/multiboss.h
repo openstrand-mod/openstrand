@@ -1,7 +1,9 @@
 #pragma once
 // Several catcher bosses at once: a read-only census of the catcher manager and the catcher units, and the checks a
 // second (third, fourth) fight must pass before the mod asks for it. Build 13300582 (RVAs, image base 0x140000000).
-// Research and plan: research/multiple-bosses.md. Not wired into mod.cpp; nothing here writes game memory.
+// Research and plan: research/multiple-bosses.md. Wired: the lab command `multiboss` (mod.cpp) prints the census, and the
+// keyed spawner commands (spawners.h: catcherat/catcherfar ... K, catcherfar_drop K, the drop and give-back of kept data)
+// and arenaunload ask the rules below before they write anything. Nothing here writes game memory.
 //
 // Catcher manager C = *(image+0x7bee060), every field read in the executable (research/multiple-bosses.md, "Binary"):
 //   +0x88/+0x90  fight records (count, array; stride 0x110). A record: +0x0 weak entity (entity = value - 0x20),
@@ -48,4 +50,14 @@ struct Ask { unsigned type=AnyType; uint64_t territory=0; };
 // safety rules, research/multiple-bosses.md "Rules"). `held` names the territories whose data the mod holds.
 std::string refusal(const Census&,const Ask&,const std::vector<uint64_t>& held,size_t limit=EffectSlots);
 std::string text(const Census&);
+// "multiboss STAMP" (puppet.cargo): the lab's read-only census command.
+bool parse(const std::string& line,const std::string& stamp);
+// P(T): the territory's override parameter (T+0x88), else its unit resource's (R+0x60); 0 when unreadable.
+uint64_t parameterOf(const discovery::Sampler&,uint64_t territory);
+// Rule 3 for a give-back: empty when the boss data whose parameter is `parameter` may go now. Refused while C+0xc0 names
+// it (the manager clears C+0xc0 only once no record is left, 0x2a726c5; the rubble update reads it until then) or while
+// the census is unreadable.
+std::string firstData(const Census&,uint64_t parameter);
+// Empty when no active fight record names the territory (a borrowed territory goes back to its centre only then).
+std::string territoryBusy(const Census&,uint64_t territory);
 }

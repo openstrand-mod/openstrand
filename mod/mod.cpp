@@ -139,6 +139,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "bossstate.h"
 #include "arenaload.h"
 #include "bosstrap.h"
+#include "multiboss.h"
 #include "arenaplan.h"
 #include "route.h"
 #include "jobrunner.h"
@@ -368,7 +369,9 @@ struct Runtime final:ds::Transport {
     // catcherkeep / catcherfar: the territories kept alive (one engine reference each) and the one a far fight borrows.
     mod::spawners::FarState farState;
     // arenaload: what it asked the game for (the forced state of a scene, a mission's activation fact), given back by arenaunload.
-    mod::arenaload::State arenaLoadState;
+    // One per boss (index 0 titan, 1 whale): a titan and a whale may be loaded at once (research/multiple-bosses.md).
+    std::array<mod::arenaload::State,2> arenaLoads;
+    static size_t arenaIndex(mod::arenaload::Boss b){return b==mod::arenaload::Boss::Titan?0:1;}
     mod::spawners::WarriorState warriorMade;
     mod::spawners::HiggsState higgsMade;
     // For the keep-clear window: `loaded` is false in a load or a Game Over (the game's flags; unread: any gate), written
@@ -383,7 +386,7 @@ struct Runtime final:ds::Transport {
     void tickSpawners(uint64_t now){
         if(!sampler)return;
         if(const uint64_t porter=anchorNow().entity;porter&&spawnMade.world(porter))
-            note("SPAWN another world (a load): the MULE ids and the catcher fight made before are forgotten\n");
+            note("SPAWN another world (a load, a Game Over): the MULE ids and the catcher fights made before (keyed ones too) are forgotten\n");
         {   // A load with a territory kept or an arena held: seen once, the held set read and logged (farWorld).
             const bool held=!farState.kept.empty()||!farState.arena.empty();
             const auto look=held?spawnLook():mod::spawners::KeepClear::Look{};
@@ -423,6 +426,33 @@ struct Runtime final:ds::Transport {
             note(("SPAWN took out "+std::to_string(n)+" new cleared sphere(s)\n").c_str());}
 #endif
     }
+    // A keyed fight's key is free when nothing runs under it: a fight made under K whose record is no longer active (it
+    // ended, or was the old world's) is forgotten here.
+    bool keyFree(uint32_t key){
+        auto it=spawnMade.fights.find(key);if(it==spawnMade.fights.end())return true;
+        for(uint32_t id:mod::spawners::readFight(*sampler,sampler->base).ids)if(id==(it->second.fight.id&mod::spawners::NoActor))return false;
+        spawnMade.fights.erase(it);return true;}
+    // `multiboss` (lab, read only): the catcher manager's fight records and catcher units (multiboss.h), what the spawner
+    // lines made here (keyed fights, borrowed territories, arena loads) and whether one more fight would be allowed now.
+    void runMultiboss(bool gameContext){
+        if(!(config.puppetProbe&&!cargoCommand.empty())||!gameContext){note("MULTIBOSS refused: needs puppet_probe and the game thread\n");return;}
+        namespace mb=mod::multiboss;
+        const auto census=mb::read(*sampler);std::ostringstream o;o<<mb::text(census);
+        auto hex=[](uint64_t v){std::ostringstream h;h<<"0x"<<std::hex<<v;return h.str();};
+        if(spawnMade.fight)o<<"MULTIBOSS mod fight (unkeyed) id "<<hex(spawnMade.fight->id&mod::spawners::NoActor)<<" territory "<<hex(spawnMade.fight->territory)<<"\n";
+        for(const auto& [key,k]:spawnMade.fights)o<<"MULTIBOSS mod fight key "<<key<<" id "<<hex(k.fight.id&mod::spawners::NoActor)<<" territory "<<hex(k.fight.territory)<<"\n";
+        if(farState.borrowed.active)o<<"MULTIBOSS mod borrowed (unkeyed) territory "<<hex(farState.borrowed.territory)<<" fight "<<hex(farState.borrowed.id)<<"\n";
+        for(const auto& [key,f]:farState.keyed)o<<"MULTIBOSS mod borrowed key "<<key<<" territory "<<hex(f.territory)<<" fight "<<hex(f.id)<<(f.shared?" shared":"")<<(f.standIn?" stand-in":"")<<"\n";
+        for(const auto& k:farState.kept)o<<"MULTIBOSS mod kept "<<mod::spawners::typeName(k.type)<<" territory "<<hex(k.territory)<<" parameter "<<hex(mb::parameterOf(*sampler,k.territory))
+            <<(census.firstParameter&&mb::parameterOf(*sampler,k.territory)==census.firstParameter?" (C+0xc0: the first fight's)":"")<<"\n";
+        for(size_t i=0;i<arenaLoads.size();++i)if(arenaLoads[i].active)
+            o<<"MULTIBOSS mod arena "<<(i?"whale":"titan")<<" territory "<<hex(arenaLoads[i].territory)<<" listed "<<arenaLoads[i].listed
+             <<(arenaLoads[i].poolSet?" pool "+std::to_string(arenaLoads[i].pool)+" (R+0x20 was "+std::to_string(arenaLoads[i].poolOriginal)+")":std::string())<<"\n";
+        std::vector<uint64_t> held;for(auto& t:mod::spawners::readTerritories(*sampler,sampler->base,mod::spawners::readUnits(*sampler,sampler->base)))held.push_back(t.address);
+        for(auto& k:farState.kept)held.push_back(k.territory);
+        const auto no=mb::refusal(census,{},held);
+        o<<"MULTIBOSS next fight: "<<(no.empty()?std::string("allowed"):"refused: "+no)<<"\n";
+        note(o.str().c_str());}
     // retryUntil: a cleanup line tried again (0: from the command path).
     // arenascene / arenaload / arenaloaded / arenaunload (arenaload.h). A load that reads complete asks the keeps once:
     // catcherkeep of the boss's type (the nearest listed territory: the arena's), and for the scene route arenakeep 1 as
@@ -433,9 +463,29 @@ struct Runtime final:ds::Transport {
     mod::arenaload::Progress runArenaLoad(const mod::arenaload::Command& c,bool gameContext,std::string* last=nullptr){
         namespace al=mod::arenaload;
         const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+        // Which boss's load: the one named; else the only one asked (arenaloaded polls each, arenaunload needs a name
+        // while both are loaded); a load never takes the other boss's state.
+        std::vector<size_t> which;
+        if(c.boss)which.push_back(arenaIndex(*c.boss));
+        else if(c.verb==al::Verb::Loaded||c.verb==al::Verb::Unload){for(size_t i=0;i<arenaLoads.size();++i)if(arenaLoads[i].active)which.push_back(i);}
+        if(c.verb==al::Verb::Unload&&which.size()>1){note("ARENALOAD arenaunload refused: a titan and a whale are loaded: arenaunload titan|whale; nothing written\n");return al::Progress::Refused;}
+        if(which.empty())which.push_back(0);
+        if(c.verb==al::Verb::Loaded&&which.size()>1){
+            al::Progress worst=al::Progress::Complete;
+            for(size_t i:which){al::Command one=c;one.boss=i?al::Boss::Whale:al::Boss::Titan;const auto p=runArenaLoad(one,gameContext,last);
+                if(p==al::Progress::Refused)worst=p;else if(p==al::Progress::Waiting&&worst==al::Progress::Complete)worst=p;}
+            return worst;}
+        al::State& state=arenaLoads[which[0]];
+        if(c.verb==al::Verb::Load&&c.sceneRoute)for(size_t i=0;i<arenaLoads.size();++i)if(i!=which[0]&&arenaLoads[i].active){
+            note("ARENALOAD scene route refused: the other boss's arena is loaded (the scene route is one at a time); nothing written\n");return al::Progress::Refused;}
+        // farFight: a far fight borrows this load's territory (the unkeyed one: any territory, as before keyed fights).
+        bool far=farState.borrowed.active;
+        for(const auto& [key,f]:farState.keyed)if(state.territory&&f.territory==state.territory)far=true;
         al::Gate g{config.puppetProbe&&!cargoCommand.empty(),gameContext,
-            cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13))),farState.borrowed.active};
+            cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13))),far};
         g.kept=[this](uint64_t territory){for(const auto& k:farState.kept)if(k.territory==territory)return true;return false;};
+        // The research's rule 3: C+0xc0 names the first fight's parameter until every record is gone.
+        g.first=[this](uint64_t territory){return mod::multiboss::firstData(mod::multiboss::read(*sampler),mod::multiboss::parameterOf(*sampler,territory));};
         const auto log=[this,last](const std::string& row){note(row.c_str());if(last){auto r=row;while(!r.empty()&&r.back()=='\n')r.pop_back();const auto nl=r.rfind('\n');*last=nl==std::string::npos?r:r.substr(nl+1);}};
         al::Api api=al::native(sampler->base);
         if(c.verb!=al::Verb::Scene&&g.lab&&g.thread){
@@ -443,13 +493,13 @@ struct Runtime final:ds::Transport {
             try{const auto listing=mod::spawners::nativeFar(*sampler);api.list=listing.list;api.unlist=listing.unlist;}
             catch(const std::exception& e){note((std::string("ARENALOAD listing adapter unavailable: ")+e.what()+"\n").c_str());}}
         using P=al::Progress;
-        if(c.verb==al::Verb::Scene)return al::scene(*sampler,c,g,api,arenaLoadState,log)?P::Complete:P::Refused;
-        if(c.verb==al::Verb::Load)return al::load(*sampler,c,g,api,arenaLoadState,log)?P::Complete:P::Refused;
-        if(c.verb==al::Verb::Unload)return al::unload(*sampler,g,api,arenaLoadState,log)?P::Complete:P::Refused;
-        const auto progress=al::loaded(*sampler,g,api,arenaLoadState,log);
-        if(progress==P::Complete&&!arenaLoadState.held){
-            arenaLoadState.held=true;const bool stream=arenaLoadState.stream;
-            mod::spawners::Command keep;keep.verb=mod::spawners::Verb::CatcherKeep;keep.type=al::catcherType(arenaLoadState.boss);
+        if(c.verb==al::Verb::Scene)return al::scene(*sampler,c,g,api,state,log)?P::Complete:P::Refused;
+        if(c.verb==al::Verb::Load)return al::load(*sampler,c,g,api,state,log)?P::Complete:P::Refused;
+        if(c.verb==al::Verb::Unload)return al::unload(*sampler,g,api,state,log)?P::Complete:P::Refused;
+        const auto progress=al::loaded(*sampler,g,api,state,log);
+        if(progress==P::Complete&&!state.held){
+            state.held=true;const bool stream=state.stream;
+            mod::spawners::Command keep;keep.verb=mod::spawners::Verb::CatcherKeep;keep.type=al::catcherType(state.boss);
             mod::spawners::Command hold;hold.verb=mod::spawners::Verb::ArenaKeep;hold.mode=1;
             note(("ARENALOAD holds: asking catcherkeep "+std::to_string(keep.type)+(stream?"":" and arenakeep 1")+" (the SPAWN lines follow; catcherkept reads the result)\n").c_str());
             runSpawner(keep,anchorNow(),gameContext);if(!stream)runSpawner(hold,anchorNow(),gameContext);}
@@ -544,10 +594,14 @@ struct Runtime final:ds::Transport {
             log("SPAWN refused: "+why+"\n");news(why);return;}
         std::optional<mod::spawners::Vec3> porter;if(anchor.pose.available)porter=mod::puppet::transform(anchor.pose).position;
         try{
-            if(c.verb==V::CatcherAt||c.verb==V::CatcherAtMove){
+            if((c.verb==V::CatcherAt||c.verb==V::CatcherFar)&&c.keyed&&!keyFree(c.trap)){
+                const std::string why="key "+std::to_string(c.trap)+" has a fight running (catcherat_end 2|7 ID first)";
+                log("SPAWN refused: "+why+"\n");news(why);spawnRefused(why);}
+            else if(c.verb==V::CatcherAt||c.verb==V::CatcherAtMove){
                 auto api=mod::spawners::nativeCatcher(*sampler);auto r=mod::spawners::catcherAt(*sampler,sampler->base,c,api,log);
                 news(r.refused);
-                if(r.refused.empty()){spawnMade.fight=r;spawnMade.point=c.at;}}
+                if(r.refused.empty()&&c.keyed)spawnMade.fights[c.trap]={r,c.at};
+                else if(r.refused.empty()){spawnMade.fight=r;spawnMade.point=c.at;}}
 #ifndef MOD_MUTANT_VISIT_END_REFUSED
             // The fight this game shows for a visit (fights.h) was started by the fights, not by catcherat: a convoy trap's
             // cleanup ends that copy (sent back, no cleared area left). Without this the line was refused ("no catcher
@@ -556,12 +610,23 @@ struct Runtime final:ds::Transport {
             else if(c.verb==V::CatcherAtEnd&&!spawnMade.fight&&(c.mode%mod::spawners::NoSphere==1||c.mode%mod::spawners::NoSphere==4)&&fights&&fights->shown()){
                 if(!fights->endCopy("catcherat_end"))log("SPAWN catcherat_end: the fight shown here for a visit is over or was sent back already\n");}
 #endif
+            else if(c.verb==V::CatcherAtEnd&&c.id!=mod::spawners::NoActor&&!(spawnMade.fight&&(spawnMade.fight->id&mod::spawners::NoActor)==c.id)
+                    &&!(spawnMade.sent&&(spawnMade.sent->id&mod::spawners::NoActor)==c.id)){
+                // One fight by its id among the keyed fights made here (catcherat_end 2|7|102|107 ID).
+                auto api=mod::spawners::nativeCatcher(*sampler);
+                auto before=mod::spawners::clearedSpheres(*sampler,sampler->base);
+                const auto* k=spawnMade.byId(c.id);
+                const bool sent=mod::spawners::catcherEnd(*sampler,sampler->base,c,api,k?&k->fight:nullptr,k?&k->point:nullptr,log);
+                if(!sent)spawnRefused("catcherat_end did not end fight "+std::to_string(c.id)+" (the mod log says why)");
+                else{if(c.mode%mod::spawners::NoSphere==mod::spawners::EndRelease)spawnMade.forget(c.id);
+                    if(c.mode>=mod::spawners::NoSphere)spawnMade.keep.arm(std::move(before),spawnLook(),mod::nowMs());}}
             else if(c.verb==V::CatcherAtEnd){
                 auto api=mod::spawners::nativeCatcher(*sampler);
                 auto before=mod::spawners::clearedSpheres(*sampler,sampler->base);
                 // A release (7 / 107) may follow a command 1 or 4 the boss did not answer: that fight is remembered as sent.
                 const bool release=c.mode%mod::spawners::NoSphere==mod::spawners::EndRelease;
                 const auto* last=spawnMade.fight?&*spawnMade.fight:release&&spawnMade.sent?&*spawnMade.sent:nullptr;
+                if(c.id!=mod::spawners::NoActor&&release&&spawnMade.sent&&(spawnMade.sent->id&mod::spawners::NoActor)==c.id)last=&*spawnMade.sent;
                 const bool sent=mod::spawners::catcherEnd(*sampler,sampler->base,c,api,last,spawnMade.point?&*spawnMade.point:nullptr,log);
                 if(!sent)spawnRefused("catcherat_end did not end the fight (the mod log says why)");
                 if(sent){   // ended: a second command finds no fight of ours
@@ -576,7 +641,8 @@ struct Runtime final:ds::Transport {
             else if(c.verb==V::CatcherFar){
                 auto api=mod::spawners::nativeCatcher(*sampler);auto farApi=mod::spawners::nativeFar(*sampler);
                 auto r=mod::spawners::catcherFar(*sampler,sampler->base,c,api,farApi,farState,log);
-                if(r.refused.empty()){spawnMade.fight=r;spawnMade.point=c.at;}else spawnRefused(r.refused);}
+                if(r.refused.empty()&&c.keyed)spawnMade.fights[c.trap]={r,c.at};
+                else if(r.refused.empty()){spawnMade.fight=r;spawnMade.point=c.at;}else spawnRefused(r.refused);}
             else if(c.verb==V::MissionStart){auto m=mod::spawners::nativeMissions(*sampler);mod::spawners::missionStart(*sampler,sampler->base,c,m,log);}
             else if(c.verb==V::SceneFact){auto facts=mod::spawners::nativeFacts(*sampler);mod::spawners::sceneFact(*sampler,sampler->base,c,facts,log);}
             else if(c.verb==V::CatcherFarDrop){auto farApi=mod::spawners::nativeFar(*sampler);if(!mod::spawners::catcherFarDrop(*sampler,sampler->base,c,farApi,farState,log))spawnRefused("catcherfar_drop refused");}
@@ -600,8 +666,8 @@ struct Runtime final:ds::Transport {
     // The driver runs on the game thread (tickArenaTrap): each step through the lab commands' own guarded code (the
     // arena load's and the spawners' gates, pins and checks; no command lines). The job glue's want is taken in tickJobs
     // (arenaWanted); the driver's news go back to the glue at the next tickJobs (arenaNews). arenaLoadMine: the arena
-    // load in arenaLoadState is the driver's (a lab arenaload is never given back by it).
-    mod::bosstrap::Driver arenaTrap;mod::jobrunner::ArenaWant arenaWanted;std::vector<mod::bosstrap::News> arenaNews;bool arenaLoadMine=false;
+    // load in arenaLoads[boss] is the driver's (a lab arenaload is never given back by it).
+    mod::bosstrap::Driver arenaTrap;mod::jobrunner::ArenaWant arenaWanted;std::vector<mod::bosstrap::News> arenaNews;std::array<bool,2> arenaLoadMine{};
     std::string arenaWhyNoted;
 #ifdef MOD_FAKE_NETWORK
     mod::bosstrap::Sandbox fakeArena;   // the fake world's arena, far fight and world (mod_test_arena_trap)
@@ -619,8 +685,8 @@ struct Runtime final:ds::Transport {
         try{
             switch(step){
             case bt::Step::Load:{al::Command c;c.verb=al::Verb::Load;c.boss=boss;c.templateRoute=true;c.uuid=al::sceneUuid(boss);
-                if(runArenaLoad(c,true,&why)!=P::Complete)return R::Refused;arenaLoadMine=true;return R::Ok;}
-            case bt::Step::Poll:{al::Command c;c.verb=al::Verb::Loaded;
+                if(runArenaLoad(c,true,&why)!=P::Complete)return R::Refused;arenaLoadMine[arenaIndex(boss)]=true;return R::Ok;}
+            case bt::Step::Poll:{al::Command c;c.verb=al::Verb::Loaded;c.boss=boss;
                 const auto p=runArenaLoad(c,true,&why);if(p==P::Refused)return R::Refused;if(p==P::Waiting)return R::Waiting;
                 if(arenaKept(type))return R::Ok;
                 sp::Command keep;keep.verb=sp::Verb::CatcherKeep;keep.type=type;runSpawner(keep,anchorNow(),true,0,false);   // again (refused while riding, say)
@@ -642,11 +708,14 @@ struct Runtime final:ds::Transport {
                 sp::Gate g;g.puppetProbe=config.puppetProbe&&!cargoCommand.empty();g.gameThread=true;g.inWorld=true;g.loaded=cache.available&&!cache.gated;
                 if(auto no=sp::gate(g);!no.empty()){why=no;return R::Refused;}
                 if(!farState.restored.empty()){why="arenarestore has a territory listed (arenadrop first)";return R::Refused;}
-                auto farApi=sp::nativeFar(*sampler);sp::giveBack(*sampler,sampler->base,farState,farApi,type,[this](const std::string& row){note(row.c_str());});return R::Ok;}
+                auto farApi=sp::nativeFar(*sampler);size_t held=0;sp::giveBack(*sampler,sampler->base,farState,farApi,type,[this](const std::string& row){note(row.c_str());},&held);
+                if(held){why=std::to_string(held)+" kept territory(ies) stay held: another fight runs on it, or C+0xc0 still names its data";return R::Refused;}
+                return R::Ok;}
             case bt::Step::Unload:{
-                if(!arenaLoadState.active||!arenaLoadMine){arenaLoadMine=false;why.clear();return R::Ok;}   // nothing of the driver's
-                al::Command c;c.verb=al::Verb::Unload;
-                if(runArenaLoad(c,true,&why)!=P::Complete)return R::Refused;arenaLoadMine=false;return R::Ok;}
+                bool& mine=arenaLoadMine[arenaIndex(boss)];
+                if(!arenaLoads[arenaIndex(boss)].active||!mine){mine=false;why.clear();return R::Ok;}   // nothing of the driver's
+                al::Command c;c.verb=al::Verb::Unload;c.boss=boss;
+                if(runArenaLoad(c,true,&why)!=P::Complete)return R::Refused;mine=false;return R::Ok;}
             default:return R::Ok;}
         }catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
 #endif
@@ -6396,7 +6465,7 @@ struct Runtime final:ds::Transport {
     mod::roomexit::Context roomExitContext(bool gameContext){
         mod::roomexit::Context c;c.enabled=config.puppetProbe&&!cargoCommand.empty();c.thread=gameContext;
         c.riding=cache.local.vehicle!=0;c.replayPending=debugActions.waiting();
-        c.arenaListed=farState.borrowed.active||!farState.restored.empty()||(warriorMade.kept&&warriorMade.kept->listed)
+        c.arenaListed=farState.borrowed.active||!farState.keyed.empty()||!farState.restored.empty()||(warriorMade.kept&&warriorMade.kept->listed)
             ||higgsMade.owned.has_value()||(higgsMade.kept&&higgsMade.kept->refs.listed);c.world=inWorldNow();
         c.ui=mod::ui::read(*sampler,sampler->base,cache.available);
         c.replay=gameContext?replayFact():-1;
@@ -8259,6 +8328,7 @@ struct Runtime final:ds::Transport {
                     mod::arenaplan::inspect(*sampler,*boss,g,mod::arenaplan::native(sampler->base),
                         [this](const std::string& row){note(row.c_str());});}
                 if(auto c=mod::arenaload::parse(text,mod::runStamp()))runArenaLoad(*c,gameContext);
+                if(mod::multiboss::parse(text,mod::runStamp()))runMultiboss(gameContext);
                 if(auto c=mod::bossstate::parse(text,mod::runStamp()))runBossState(*c,gameContext);
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"bosslife")){bossLifeSurvey=*v!=0;note(bossLifeSurvey?"BOSSLIFE survey on\n":"BOSSLIFE survey off\n");}
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"storybosshit");v&&*v>100&&*v<=200){

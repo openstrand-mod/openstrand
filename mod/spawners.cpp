@@ -1,4 +1,5 @@
 #include "spawners.h"
+#include "multiboss.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -81,27 +82,41 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
             if(a.size()<3||a.size()>18||a.compare(0,2,"0x")||a.find_first_not_of("0123456789abcdefABCDEF",2)!=std::string::npos)return std::nullopt;
             c.address=std::stoull(a.substr(2),nullptr,16);if(!c.address)return std::nullopt;}
         return c;}
+    // K (1..MaxTrapKey) as a keyed fight's last word (catcherat, catcherfar, catcherfar_drop).
+    auto fightKey=[&](size_t at)->bool{auto k=whole(w[at],MaxTrapKey);if(!k||!*k)return false;c.trap=*k;c.keyed=true;return true;};
     if(verb==CatcherAt||verb==CatcherAtMove){
         c.verb=verb==CatcherAt?Verb::CatcherAt:Verb::CatcherAtMove;
-        if(w.size()!=3&&w.size()!=4)return std::nullopt;
+        if(w.size()!=3&&w.size()!=4&&!(w.size()==5&&verb==CatcherAt))return std::nullopt;
         if(!position(0))return std::nullopt;
-        if(w.size()==4){auto t=whole(w[3],255);if(!t||!typeOk(*t))return std::nullopt;c.type=uint8_t(*t);}
+        if(w.size()>=4){auto t=whole(w[3],255);if(!t||!typeOk(*t))return std::nullopt;c.type=uint8_t(*t);}
+        if(w.size()==5&&!fightKey(4))return std::nullopt;
         return c;}
     if(verb==CatcherAtEnd){
-        c.verb=Verb::CatcherAtEnd;if(w.size()!=1)return std::nullopt;
+        c.verb=Verb::CatcherAtEnd;if(w.size()!=1&&w.size()!=2)return std::nullopt;
         auto m=whole(w[0],255);
 #ifdef MUTANT_SPAWNERS_END_MODE
         if(!m||*m>4)return std::nullopt;
 #else
-        if(!m||(*m!=0&&*m!=1&&*m!=4&&*m!=EndRelease&&*m!=NoSphere+1&&*m!=NoSphere+4&&*m!=NoSphere+EndRelease))return std::nullopt;
+        if(!m||(*m!=0&&*m!=1&&*m!=4&&*m!=EndOne&&*m!=EndRelease&&*m!=NoSphere+1&&*m!=NoSphere+4&&*m!=NoSphere+EndOne&&*m!=NoSphere+EndRelease))return std::nullopt;
 #endif
-        c.mode=*m;return c;}
+        c.mode=*m;const uint32_t k=*m%NoSphere;
+        // ID: one fight's catcher actor id (hex 0x.. or decimal), never 0 (the newest) or -1 (all); 2 / 102 need one.
+        if(w.size()==2){
+            if(k!=EndOne&&k!=EndRelease)return std::nullopt;
+            const std::string& a=w[1];uint64_t v=0;
+            if(a.size()>2&&!a.compare(0,2,"0x")){if(a.size()>8||a.find_first_not_of("0123456789abcdefABCDEF",2)!=std::string::npos)return std::nullopt;v=std::stoull(a.substr(2),nullptr,16);}
+            else{auto d=whole(a,NoActor);if(!d)return std::nullopt;v=*d;}
+            if(!v||v>=NoActor)return std::nullopt;
+            c.id=uint32_t(v);}
+        else if(k==EndOne)return std::nullopt;
+        return c;}
     if(verb==CatcherFar){
         c.verb=Verb::CatcherFar;
-        if(w.size()<3||w.size()>5)return std::nullopt;
+        if(w.size()<3||w.size()>6)return std::nullopt;
         if(!position(0))return std::nullopt;
         if(w.size()>=4){auto t=whole(w[3],255);if(!t||!typeOk(*t))return std::nullopt;c.type=uint8_t(*t);}
-        if(w.size()==5){auto m=whole(w[4],2);if(!m)return std::nullopt;c.mode=*m;}
+        if(w.size()>=5){auto m=whole(w[4],2);if(!m)return std::nullopt;c.mode=*m;}
+        if(w.size()==6&&!fightKey(5))return std::nullopt;
         return c;}
     if(verb==CatcherKeep){
         c.verb=Verb::CatcherKeep;if(w.size()>1)return std::nullopt;
@@ -127,8 +142,9 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         c.verb=verb==CatcherKeepNear?Verb::CatcherKeepNear:verb==ArenaKeep?Verb::ArenaKeep:verb==ArenaDrop?Verb::ArenaDrop:Verb::ArenaRestore;return c;}
     if(verb==CatcherKept){c.verb=Verb::CatcherKept;return w.empty()?std::optional<Command>(c):std::nullopt;}
     if(verb==CatcherFarDrop){
-        c.verb=Verb::CatcherFarDrop;if(w.size()>1)return std::nullopt;
-        if(w.size()==1){auto m=whole(w[0],1);if(!m)return std::nullopt;c.mode=*m;}
+        c.verb=Verb::CatcherFarDrop;if(w.size()>2)return std::nullopt;
+        if(w.size()>=1){auto m=whole(w[0],1);if(!m)return std::nullopt;c.mode=*m;}
+        if(w.size()==2&&!fightKey(1))return std::nullopt;
         return c;}
     auto trapKey=[&](size_t at)->bool{
         auto k=whole(w[at],MaxTrapKey);if(!k)return false;
@@ -298,6 +314,20 @@ const Territory* containing(const std::vector<Territory>& all,const Vec3& at,uin
         if(d<bestD){bestD=d;best=&t;}}
     return best;
 }
+namespace {
+// A keyed request's census rules (multiboss::refusal) for one more fight of the type: empty when allowed. `held`: the
+// territories listed now and those the mod keeps (their data stays loaded while the first fight runs on one).
+std::string room(const discovery::Sampler& s,const Command& c,uint8_t type,std::vector<uint64_t> held,const Log& log){
+    const auto census=multiboss::read(s);
+    multiboss::Ask ask;ask.type=type;
+    const std::string no=multiboss::refusal(census,ask,held,c.fights);
+    log("SPAWN keyed fight "+std::to_string(c.trap)+": "+std::to_string(census.active())+" fight(s) active of at most "+std::to_string(int(c.fights))
+        +", C+0xc0 "+hex(census.firstParameter)+(census.firstOwner<0?" (no active owner)":" (fight #"+std::to_string(census.firstOwner)+")")+", "
+        +std::to_string(census.freeSlots)+" free effect slot(s): "+(no.empty()?std::string("one more allowed"):"refused: "+no)+"\n");
+    return no;
+}
+bool has(const std::vector<uint32_t>& ids,uint32_t id){return std::find(ids.begin(),ids.end(),id&NoActor)!=ids.end();}
+}
 const Territory* movable(const std::vector<Territory>& all,const Vec3& at,uint8_t type){
     const Territory* best=nullptr;double bestD=1e300;
     for(auto& t:all){
@@ -317,8 +347,15 @@ CatcherResult catcherAt(const discovery::Sampler& s,uint64_t base,const Command&
 #ifdef MUTANT_SPAWNERS_ORDER
     { const uint32_t early=api.request(c.at,c.type);(void)early; }
 #endif
+    std::vector<uint32_t> before;   // keyed: the fights active before the request
+    if(c.keyed){
+        std::vector<uint64_t> held;for(auto& t:readTerritories(s,base,readUnits(s,base)))held.push_back(t.address);
+#ifndef MUTANT_SPAWNERS_KEYED_ROOM
+        if(auto no=room(s,c,c.type,held,log);!no.empty())return refuse("no fight beside the others: "+no);
+#endif
+        before=readFight(s,base).ids;}
 #ifndef MUTANT_SPAWNERS_RUNNING
-    if(api.running())return refuse("a catcher fight already runs (0x2a15050)");
+    else if(api.running())return refuse("a catcher fight already runs (0x2a15050)");
 #endif
 #ifndef MUTANT_SPAWNERS_CLEARED
     if(api.cleared(c.at))return refuse("the point is inside a cleared sphere (0x2a158e0)");
@@ -370,8 +407,13 @@ CatcherResult catcherAt(const discovery::Sampler& s,uint64_t base,const Command&
     restore();
     const Fight f=readFight(s,base);r.picked=f.picked;
     log(std::string("SPAWN the game's request picked territory ")+(f.picked==r.territory?"the chosen one":f.picked?hex(f.picked)+" (not the chosen one)":"none")+"\n");
-    // A fight started only when the request picked a territory and a record is active (st2: a refused pick returned id 0).
-    if((r.id&NoActor)==NoActor||!f.picked||!f.active){
+    // A fight started only when the request picked a territory and a record is active (st2: a refused pick returned id 0);
+    // a keyed one only with a record of its own (a new id, not one of the fights before).
+    bool own=true;
+#ifndef MUTANT_SPAWNERS_KEYED_RECORD
+    if(c.keyed)own=has(f.ids,r.id)&&!has(before,r.id);
+#endif
+    if((r.id&NoActor)==NoActor||!f.picked||!f.active||!own){
         log("SPAWN no fight: the request made no catcher (id "+hex(r.id&NoActor)+", "+std::to_string(f.active)+" active record(s))\n");r.id=NoActor;
 #ifndef MUTANT_SPAWNERS_NO_FIGHT_RAN
         r.refused="the game's request made no catcher fight";
@@ -406,7 +448,14 @@ bool catcherEnd(const discovery::Sampler& s,uint64_t base,const Command& c,const
     const Fight before=readFight(s,base);say("before",before);
     if(!before.manager){log("SPAWN catcherat_end refused: no catcher manager (not in the world)\n");return false;}
     const uint32_t k=c.mode%NoSphere;bool sent=false;
+    // With an ID the caller looked the fight up among those made here: `last` must be that one.
+    if(c.id!=NoActor&&(!last||(last->id&NoActor)!=c.id)){log("SPAWN catcherat_end refused: catcher "+hex(c.id)+" is not a fight the spawner lines made here; the game's fights are left alone\n");return false;}
     if(k==1||k==4){
+#ifndef MUTANT_SPAWNERS_END_MANY
+        // Command 1 sends 0x2a6cf20 with id -1 and command 4 messages the manager's entity: each ends EVERY fight.
+        if(before.active>1){log("SPAWN catcherat_end refused: "+std::to_string(before.active)+" fight records are active and command "+std::to_string(k)
+                                 +" ends every one of them; catcherat_end 2 ID (or 7 ID) ends one\n");return false;}
+#endif
         // Only the fight the mod started: the game's command ends whatever catcher fight runs.
         const uint32_t mine=last?last->id&NoActor:NoActor;
         bool ours=mine!=NoActor&&std::find(before.ids.begin(),before.ids.end(),mine)!=before.ids.end();
@@ -417,6 +466,22 @@ bool catcherEnd(const discovery::Sampler& s,uint64_t base,const Command& c,const
                       +"; the game's fights are left alone\n");return false;}
         api.command(uint8_t(k));sent=true;log("SPAWN catcher command "+std::to_string(k)+(k==1?" (send it back)":" (force off, untested)")+" sent to catcher "+hex(mine)
                                                +(c.mode>=NoSphere?"; new cleared spheres are taken out for "+std::to_string(KeepClearMs/1000)+" s":"")+"\n");}
+    if(k==EndOne){
+        // 0x2a6cf20(C, id, &reason, 0, 0) with one fight's id: the record of that id (0x2a08960) gets the end message
+        // command 1 gives every fight (reason 0x3dc0213f); id 0 would be the newest fight and -1 all of them.
+        const uint32_t mine=last?last->id&NoActor:NoActor;
+        if(mine==NoActor||!mine){log("SPAWN catcherat_end refused: no catcher fight made here; the game's fights are left alone\n");return false;}
+#ifndef MUTANT_SPAWNERS_END_ONE_OURS
+        if(!has(before.ids,mine)){log("SPAWN catcherat_end refused: the fight made here (catcher "+hex(mine)+") has no active record\n");return false;}
+#endif
+        if(!api.endOne){log("SPAWN catcherat_end refused: the end message 0x2a6cf20 is unavailable\n");return false;}
+#ifndef MUTANT_SPAWNERS_END_ONE_ALL
+        api.endOne(mine);
+#else
+        api.endOne(0xffffffffu);
+#endif
+        sent=true;log("SPAWN catcherat_end: end message (0x2a6cf20, reason 0x3dc0213f) sent to fight "+hex(mine)+" only"
+                      +(c.mode>=NoSphere?"; new cleared spheres are taken out for "+std::to_string(KeepClearMs/1000)+" s":"")+"\n");}
     if(k==EndRelease){
         // The game's own end of a fight whose catcher goes away: 0x22fbd10(M, &id) -> 0x22f8df0 -> the catcher unit's
         // slot cleanup (0x2a02650) -> the actor's cleanup 0x29ff390, which marks the fight record of that actor ended
@@ -473,7 +538,17 @@ bool Made::world(uint64_t p){
 #ifndef MUTANT_SPAWNERS_MULES_LOAD
     mules.clear();fight.reset();sent.reset();point.reset();keep.stop();
 #endif
+#ifndef MUTANT_SPAWNERS_KEYED_WORLD
+    fights.clear();   // a Game Over or a load: every keyed fight's id names another actor there
+#endif
     return true;
+}
+const Keyed* Made::byId(uint32_t id) const {
+    for(auto& [k,f]:fights)if((f.fight.id&NoActor)==(id&NoActor))return &f;
+    return nullptr;
+}
+void Made::forget(uint32_t id){
+    for(auto it=fights.begin();it!=fights.end();++it)if((it->second.fight.id&NoActor)==(id&NoActor)){fights.erase(it);return;}
 }
 void Made::addMules(uint32_t key,const std::vector<uint32_t>& ids){if(!ids.empty()){auto& v=mules[key];v.insert(v.end(),ids.begin(),ids.end());}}
 std::vector<uint32_t> Made::takeMules(uint32_t key){
@@ -826,12 +901,15 @@ bool farWorld(const discovery::Sampler& s,uint64_t base,FarState& state,bool loa
     state.porter=porter;state.manager=manager;state.between=false;
     if(!changed)return false;
     ++state.worlds;
+    // Keyed far fights: their ids were the old world's (the territories stay borrowed for catcherfar_drop K).
+    for(auto& [k,f]:state.keyed)f.id=NoActor;
     size_t same=0;for(auto& h:state.arena)if(rvaOf(s,base,h.object)==h.vtable&&refs(s,h.object))++same;
     size_t stale=0;for(auto& r:state.restored)if(!listings(s,base,r.territory))++stale;
     log("SPAWN held set after world change "+std::to_string(state.worlds)+" (a load): "+std::to_string(state.kept.size())+" kept, "+std::to_string(same)+" of "
         +std::to_string(state.arena.size())+" held arena object(s) the same objects with references"
         +(state.restored.empty()?std::string():", "+std::to_string(stale)+" of "+std::to_string(state.restored.size())+" arenarestore listing(s) gone with the old world (arenarestore lists again; arenadrop keeps their cleanup)")
-        +(state.borrowed.active?", a far fight's territory "+hex(state.borrowed.territory)+" is still borrowed: its fight was the old world's (catcherfar_drop 0 puts it back)":std::string())+"\n");
+        +(state.borrowed.active?", a far fight's territory "+hex(state.borrowed.territory)+" is still borrowed: its fight was the old world's (catcherfar_drop 0 puts it back)":std::string())
+        +(state.keyed.empty()?std::string():", "+std::to_string(state.keyed.size())+" keyed far fight(s) still borrow their territories: their fights were the old world's (catcherfar_drop 0 K)")+"\n");
     catcherKept(s,base,state,log);
     return true;
 }
@@ -939,6 +1017,8 @@ void arenaDrop(const discovery::Sampler& s,uint64_t base,FarState& state,const F
 }
 void catcherKept(const discovery::Sampler& s,uint64_t base,const FarState& state,const Log& log){
     log("SPAWN catcherkept: "+std::to_string(state.kept.size())+" kept"+(state.borrowed.active?", a far fight's territory "+hex(state.borrowed.territory)+" is at "+text(state.borrowed.at)+(state.borrowed.listedHere?" (listed by catcherfar)":""):"")+"\n");
+    for(auto& [key,f]:state.keyed)log("SPAWN catcherkept: keyed far fight "+std::to_string(key)+" catcher "+hex(f.id)+" on territory "+hex(f.territory)+" at "+text(f.at)
+                                     +(f.shared?" (shares it with another keyed fight)":f.listedHere?" (listed by catcherfar)":"")+(f.standIn?", stand-in scene record":"")+"\n");
     for(auto& k:state.kept){
         const std::string why=intact(s,base,k);
         std::ostringstream o;o<<"SPAWN kept "<<keptText(k)<<": "<<(why.empty()?"intact":why);
@@ -967,11 +1047,13 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
     if(!c.hasAt||!finite(c.at))return refuse("no point");
     if(!get<uint64_t>(s,base+CatcherManagerSlot))return refuse("no catcher manager (not in the world)");
 #ifndef MUTANT_SPAWNERS_FAR_BUSY
-    if(state.borrowed.active)return refuse("a far fight's territory is still borrowed (catcherfar_drop first)");
+    if(!c.keyed&&state.borrowed.active)return refuse("a far fight's territory is still borrowed (catcherfar_drop first)");
+    if(!c.keyed&&!state.keyed.empty())return refuse("keyed far fights borrow territories (catcherfar_drop 0 K first)");
+    if(c.keyed&&state.keyed.count(c.trap))return refuse("key "+std::to_string(c.trap)+" already borrows a territory (catcherfar_drop 0 "+std::to_string(c.trap)+" first)");
 #endif
-    log("SPAWN catcherfar at "+text(c.at)+" type "+typeName(c.type)+": guards\n");
+    log("SPAWN catcherfar at "+text(c.at)+" type "+typeName(c.type)+(c.keyed?" key "+std::to_string(c.trap):std::string())+": guards\n");
 #ifndef MUTANT_SPAWNERS_RUNNING
-    if(api.running())return refuse("a catcher fight already runs (0x2a15050)");
+    if(!c.keyed&&api.running())return refuse("a catcher fight already runs (0x2a15050)");
 #endif
 #ifndef MUTANT_SPAWNERS_CLEARED
     if(api.cleared(c.at))return refuse("the point is inside a cleared sphere (0x2a158e0)");
@@ -985,8 +1067,21 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
     if(!k)return refuse("no intact kept territory of type "+std::string(typeName(c.type))+(state.kept.empty()?" (catcherkeep one in a BT area or a replay arena first)":reasons));
     r.territory=k->territory;
     Far f;f.territory=k->territory;f.at=c.at;
+    auto keep=[&](const Far& x){if(c.keyed)state.keyed[c.trap]=x;else state.borrowed=x;};
+    std::vector<uint32_t> before;   // keyed: the fights active before the request
+    if(c.keyed){
+        std::vector<uint64_t> held;for(auto& t:readTerritories(s,base,readUnits(s,base)))held.push_back(t.address);
+        for(auto& x:state.kept)held.push_back(x.territory);
+#ifndef MUTANT_SPAWNERS_KEYED_ROOM
+        if(auto no=room(s,c,uint8_t(k->type>=0&&k->type<=4?k->type:AnyType),held,log);!no.empty())return refuse("no fight beside the others: "+no);
+#endif
+        before=readFight(s,base).ids;
+        // A territory another far fight borrows is shared: never moved again, listed or put back for this one.
+        if(state.borrowed.active&&state.borrowed.territory==k->territory)f.shared=true;
+        for(auto& [key,x]:state.keyed)if(!x.shared&&x.territory==k->territory)f.shared=true;
+        if(f.shared&&k->arenaReleased)return refuse("the held-arena route makes one fight per territory (its idle pool is checked before the request)");}
     // Listed again the game's way when its file is gone (the handler also makes the catcher unit from the resource).
-    if(!listings(s,base,k->territory)){
+    if(!f.shared&&!listings(s,base,k->territory)){
         log("SPAWN territory "+keptText(*k)+" is not listed: listing it as its file's load would (0x2a1cc50)\n");
         farApi.list(k->territory);f.listedHere=true;}
     auto unlist=[&]{
@@ -1019,6 +1114,11 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
 #endif
         if(c.mode==0){unlist();return refuse("the territory's scene record (T+0x1e0) is null (its BT area is gone) and the game's pick 0x29fb820 would read it "
                                              "(live sf1: crash at 0x29fb885); catcherfar X Y Z T 1 sets a stand-in record while it is listed");}
+#ifndef MUTANT_SPAWNERS_FAR_STANDIN
+        // One stand-in record at a time (FarApi::standIn): another far fight's territory may still point at it.
+        bool taken=state.borrowed.active&&state.borrowed.standIn;for(auto& [key,x]:state.keyed)taken=taken||x.standIn;
+        if(taken){unlist();return refuse("the one stand-in scene record is another far fight's (catcherfar_drop it first)");}
+#endif
         const uint64_t record=farApi.standIn(c.at,k->radius);
         if(!record){unlist();return refuse("no stand-in scene record");}
         farApi.poke(k->territory+TerritoryScene,&record,8);f.standIn=true;
@@ -1058,15 +1158,29 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
 #endif
         log("SPAWN catcherfar: released boss, restored unit "+hex(pool?pool->unit:0)+", requesting a fresh actor (0x29fafb0)\n");
     }
-    s.read(k->territory+TerritoryCentre,f.original.data(),24);r.original=f.original;r.moved=true;
+    s.read(k->territory+TerritoryCentre,f.original.data(),24);
+    bool move=!f.shared;
+#ifdef MUTANT_SPAWNERS_FAR_SHARED_MOVE
+    move=true;
+#endif
+    r.original=f.original;r.moved=move;
     auto restore=[&]{
+        if(!move)return;
 #ifndef MUTANT_SPAWNERS_FAR_RESTORE
         farApi.poke(k->territory+TerritoryCentre,f.original.data(),24);
 #endif
         Vec3 now{};r.restored=s.read(k->territory+TerritoryCentre,now.data(),24)&&now==f.original;
         log(std::string("SPAWN territory centre put back to ")+text(f.original)+(r.restored?"":" (READ BACK DIFFERS)")+"\n");};
+    if(!move){
+        // The research's rule 7: the other fight's spawn point and area are around the moved centre; this one's point
+        // must lie inside the territory as it is.
+        if(distance(c.at,f.original)>double(k->radius)){clearStandIn();
+            return refuse("the territory is shared with another far fight and never moved again: the point is "+std::to_string(int(distance(c.at,f.original)))
+                          +" m from its centre "+text(f.original)+", outside its radius "+std::to_string(int(k->radius)));}
+        log("SPAWN catcherfar: territory "+keptText(*k)+" is shared with another far fight: not moved (its centre stays at "+text(f.original)+")\n");}
+    else{
     log("SPAWN moving territory "+keptText(*k)+" from "+text(f.original)+" to "+text(c.at)+" for the fight\n");
-    farApi.poke(k->territory+TerritoryCentre,c.at.data(),24);
+    farApi.poke(k->territory+TerritoryCentre,c.at.data(),24);}
     // A catcher spawn point at the point while the game checks and makes the catcher, then taken out again.
     bool pointIn=false;
     auto dropPoint=[&]{
@@ -1084,7 +1198,11 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
     dropPoint();
     const Fight fight=readFight(s,base);r.picked=fight.picked;
     log(std::string("SPAWN the game's request picked territory ")+(fight.picked==k->territory?"the kept one":fight.picked?hex(fight.picked)+" (not the kept one)":"none")+"\n");
-    if((r.id&NoActor)==NoActor||fight.picked!=k->territory||!fight.active){
+    bool own=true;
+#ifndef MUTANT_SPAWNERS_KEYED_RECORD
+    if(c.keyed)own=has(fight.ids,r.id)&&!has(before,r.id);
+#endif
+    if((r.id&NoActor)==NoActor||fight.picked!=k->territory||!fight.active||!own){
         log("SPAWN no fight: the request made no catcher (id "+hex(r.id&NoActor)+", "+std::to_string(fight.active)+" active record(s))\n");
         r.id=NoActor;r.refused="the game's request made no catcher fight";restore();unlist();clearStandIn();return r;}
     if(k->arenaReleased){
@@ -1096,7 +1214,7 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
 #ifndef MUTANT_SPAWNERS_FAR_RECREATE
         if(!created){
             // A request can already have side effects: keep the territory/data borrowed for ordinary end/drop cleanup.
-            f.active=true;state.borrowed=f;
+            f.active=true;f.id=id;keep(f);
             return refuse("boss request returned without a verified new live actor; territory retained for catcherat_end/catcherfar_drop");}
 #endif
         log("SPAWN catcherfar recreated boss: actor id "+hex(id)+", actor "+hex(actor)+", unit live "+std::to_string(pool?pool->live.size():0)+"\n");
@@ -1120,55 +1238,102 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
             const uint64_t still=farApi.findActor(id);
             log("SPAWN catcherfar: the new actor has no valid parameter resource: released at once (0x22fbd10) returned "+std::to_string(released)+", id resolves now to "+hex(still)+"\n");
             // The request's fight record and listing are the game's: the territory stays borrowed for the ordinary cleanup.
-            f.active=true;state.borrowed=f;r.id=NoActor;
+            f.active=true;f.id=id;keep(f);r.id=NoActor;
             return refuse(std::string("the new ")+typeName(k->type)+" actor has no parameter resource (actor+0xf0) and none could be set; the actor was "
                           +(released&&!still?"released":"NOT verified released")+"; territory retained for catcherfar_drop");}
 #endif
     }
     api.mark(r.id&NoActor);
-    f.active=true;state.borrowed=f;
+    f.active=true;f.id=r.id&NoActor;keep(f);
     std::ostringstream o;o<<"SPAWN far catcher fight started: actor id "<<hex(r.id&NoActor)<<", "<<fight.active<<" active record(s), the territory stays at the point until catcherfar_drop";
     if(uint64_t actor=actorOf(s,base,r.id&NoActor)){Vec3 p{};if(s.read(actor+ActorPosition,p.data(),24))o<<", catcher at "<<text(p)<<", "<<int(distance(p,c.at))<<" m from the point";}
     else o<<", the actor is not readable yet";
     log(o.str()+"\n");
     return r;
 }
+namespace {
+// A borrowed territory back: its own centre, unlisted when catcherfar listed it (and it is still listed), the stand-in
+// record null again.
+void putBack(const discovery::Sampler& s,uint64_t base,const FarApi& farApi,const Far& f,const Log& log){
+    Vec3 now{};farApi.poke(f.territory+TerritoryCentre,f.original.data(),24);
+    const bool back=s.read(f.territory+TerritoryCentre,now.data(),24)&&now==f.original;
+    log("SPAWN catcherfar_drop: territory "+hex(f.territory)+" centre put back to "+text(f.original)+(back?"":" (READ BACK DIFFERS)")+"\n");
+    bool listedNow=true;
+#ifndef MUTANT_SPAWNERS_UNLIST_GUARD
+    listedNow=listings(s,base,f.territory)!=0;
+#endif
+    if(f.listedHere&&!listedNow)log("SPAWN catcherfar_drop: no longer listed: not unlisted again\n");
+    if(f.listedHere&&listedNow){
+#ifndef MUTANT_SPAWNERS_FAR_UNLIST
+        farApi.unlist(f.territory);
+#endif
+        log("SPAWN catcherfar_drop: unlisted (0x2a270c0), listed now "+std::to_string(listings(s,base,f.territory))+"\n");}
+    if(f.standIn){const uint64_t none=0;farApi.poke(f.territory+TerritoryScene,&none,8);log("SPAWN catcherfar_drop: scene record back to null\n");}
+}
+// catcherfar_drop [0|1] K: one keyed far fight's territory.
+bool keyedDrop(const discovery::Sampler& s,uint64_t base,const Command& c,const FarApi& farApi,FarState& state,const Log& log){
+    const std::string head="SPAWN catcherfar_drop "+std::to_string(c.mode)+" "+std::to_string(c.trap);
+    auto refuse=[&](const std::string& why){log(head+" refused: "+why+"; nothing written\n");return false;};
+    auto it=state.keyed.find(c.trap);
+    if(it==state.keyed.end())log(head+": no far fight's territory borrowed under that key\n");
+    else{
+        const Far& f=it->second;const auto census=multiboss::read(s);
+#ifndef MUTANT_SPAWNERS_DROP_BUSY
+        if(auto no=multiboss::territoryBusy(census,f.territory);!no.empty())return refuse(no+" (catcherat_end 2 or 7 ID, then wait for the record to go)");
+#endif
+        if(!f.shared){
+#ifndef MUTANT_SPAWNERS_DROP_SHARED
+            for(auto& [key,x]:state.keyed)if(key!=c.trap&&x.shared&&x.territory==f.territory)
+                return refuse("keyed fight "+std::to_string(key)+" shares the territory (catcherfar_drop 0 "+std::to_string(key)+" first)");
+#endif
+#ifndef MUTANT_SPAWNERS_DROP_FIRST
+            if(auto no=multiboss::firstData(census,multiboss::parameterOf(s,f.territory));!no.empty())return refuse(no);
+#endif
+            putBack(s,base,farApi,f,log);}
+        else log(head+": the territory was shared with another far fight: nothing of it to put back\n");
+        state.keyed.erase(it);}
+    if(c.mode!=1)return true;
+    if(state.borrowed.active||!state.keyed.empty())return refuse("1 gives back every kept reference: other far fights still borrow territories");
+    size_t held=0;giveBack(s,base,state,farApi,AnyType,log,&held);
+    return held==0;
+}
+}
 bool catcherFarDrop(const discovery::Sampler& s,uint64_t base,const Command& c,const FarApi& farApi,FarState& state,const Log& log){
 #ifndef MUTANT_SPAWNERS_DROP_RESTORED
     // arenarestore's listing lives on the kept reference: giving it back first would leave a freed territory listed.
     if(c.mode==1&&!state.restored.empty()){log("SPAWN catcherfar_drop 1 refused: arenarestore has "+std::to_string(state.restored.size())+" territory(ies) listed (arenadrop first)\n");return false;}
 #endif
+    if(c.keyed)return keyedDrop(s,base,c,farApi,state,log);
     if(state.borrowed.active){
         Far& f=state.borrowed;
 #ifndef MUTANT_SPAWNERS_FAR_FIGHT
         if(readFight(s,base).active){log("SPAWN catcherfar_drop refused: a catcher fight still runs (catcherat_end 1 or 101, then wait for it to end; a boss that does not leave: catcherat_end 7)\n");return false;}
 #endif
         // The centre back, then unlisted the game's way when catcherfar listed it.
-        Vec3 now{};farApi.poke(f.territory+TerritoryCentre,f.original.data(),24);
-        const bool back=s.read(f.territory+TerritoryCentre,now.data(),24)&&now==f.original;
-        log("SPAWN catcherfar_drop: territory "+hex(f.territory)+" centre put back to "+text(f.original)+(back?"":" (READ BACK DIFFERS)")+"\n");
-        bool listedNow=true;
-#ifndef MUTANT_SPAWNERS_UNLIST_GUARD
-        listedNow=listings(s,base,f.territory)!=0;
-#endif
-        if(f.listedHere&&!listedNow)log("SPAWN catcherfar_drop: no longer listed: not unlisted again\n");
-        if(f.listedHere&&listedNow){
-#ifndef MUTANT_SPAWNERS_FAR_UNLIST
-            farApi.unlist(f.territory);
-#endif
-            log("SPAWN catcherfar_drop: unlisted (0x2a270c0), listed now "+std::to_string(listings(s,base,f.territory))+"\n");}
-        if(f.standIn){const uint64_t none=0;farApi.poke(f.territory+TerritoryScene,&none,8);log("SPAWN catcherfar_drop: scene record back to null\n");}
+        putBack(s,base,farApi,f,log);
         state.borrowed=Far{};}
     else log("SPAWN catcherfar_drop: no far fight's territory borrowed\n");
-    if(c.mode==1)giveBack(s,base,state,farApi,AnyType,log);
+    if(c.mode==1){
+        if(!state.keyed.empty()){log("SPAWN catcherfar_drop 1: keyed far fights still borrow territories: the kept references stay (catcherfar_drop 1 K)\n");return false;}
+        size_t held=0;giveBack(s,base,state,farApi,AnyType,log,&held);return held==0;}
     return true;
 }
-size_t giveBack(const discovery::Sampler& s,uint64_t base,FarState& state,const FarApi& farApi,uint8_t type,const Log& log){
+size_t giveBack(const discovery::Sampler& s,uint64_t base,FarState& state,const FarApi& farApi,uint8_t type,const Log& log,size_t* held){
     size_t n=0;std::vector<Kept> keep;
+    if(held)*held=0;
+    const auto census=multiboss::read(s);
     for(auto& k:state.kept){
 #ifndef MUTANT_SPAWNERS_GIVEBACK_TYPE
         if(type!=AnyType&&k.type!=int(type)){keep.push_back(k);continue;}
 #endif
+        // The research's rule 3: a far fight's territory, or the first fight's data (C+0xc0), stays held.
+        std::string stays;
+        if(state.borrowed.active&&state.borrowed.territory==k.territory)stays="a far fight borrows it";
+        for(auto& [key,f]:state.keyed)if(f.territory==k.territory)stays="keyed far fight "+std::to_string(key)+" borrows it";
+#ifndef MUTANT_SPAWNERS_GIVEBACK_FIRST
+        if(stays.empty()&&intact(s,base,k).empty())stays=multiboss::firstData(census,multiboss::parameterOf(s,k.territory));
+#endif
+        if(!stays.empty()){keep.push_back(k);if(held)++*held;log("SPAWN catcherfar_drop: "+keptText(k)+" stays kept: "+stays+"\n");continue;}
         const std::string why=intact(s,base,k);
         if(!why.empty()){log("SPAWN catcherfar_drop: "+keptText(k)+" left alone: "+why+"\n");continue;}
         farApi.release(k.territory);farApi.release(k.resource);++n;
@@ -3000,6 +3165,13 @@ CatcherApi nativeCatcher(discovery::Sampler& s){
     check(s,ActorRelease,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48},"the actor release 0x22fbd10");
     a.find=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+ActorManagerSlot);return M?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(B+ActorById)(M,id&NoActor):0;};
     a.release=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+ActorManagerSlot);return M&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(B+ActorRelease)(M,&id);};
+    // The end message to one fight (catcher command 1 calls it with id -1 at 0x2a92aa4): rcx C, edx the id, r8 a u32
+    // reason, r9d 0, [rsp+0x20] 0; it takes the manager's lock C+0xe8 itself.
+    check(s,EndFight,{0x4c,0x8b,0xdc,0x55,0x53,0x49,0x8d,0x6b,0xa9,0x48,0x81,0xec,0xb8,0x00,0x00,0x00},"the fight end message 0x2a6cf20");
+    a.endOne=[B,manager](uint32_t id){
+        const uint64_t C=manager();if(!C||!id||id==0xffffffffu)return;   // never 0 (the newest) or -1 (every fight)
+        const uint32_t reason=EndReason;
+        reinterpret_cast<void(*)(uint64_t,uint32_t,const uint32_t*,uint32_t,uint32_t)>(B+EndFight)(C,id,&reason,0,0);};
     a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
     return a;
 #endif

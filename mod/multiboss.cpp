@@ -6,6 +6,7 @@ namespace {
 template<class T> std::optional<T> value(const discovery::Sampler& s,uint64_t at){T v{};if(!at||!s.read(at,&v,sizeof v))return std::nullopt;return v;}
 uint64_t pointer(const discovery::Sampler& s,uint64_t at){return value<uint64_t>(s,at).value_or(0);}
 std::string hex(uint64_t v){std::ostringstream o;o<<"0x"<<std::hex<<v;return o.str();}
+}
 // P(T): the territory's override parameter, else its unit resource's (the request's rule, 0x2a01d4e).
 uint64_t parameterOf(const discovery::Sampler& s,uint64_t territory){
     if(!territory)return 0;
@@ -15,7 +16,6 @@ uint64_t parameterOf(const discovery::Sampler& s,uint64_t territory){
     if(uint64_t p=pointer(s,territory+TerritoryParameter))return p;
     const uint64_t r=pointer(s,territory+TerritoryResource);return r?pointer(s,r+ResourceParameter):0;
 #endif
-}
 }
 const char* typeName(unsigned t){static const char* n[]={"octopus","quad","whale","titan","ghost"};return t<5?n[t]:t==AnyType?"any":"unknown";}
 size_t Census::active() const {return size_t(std::count_if(fights.begin(),fights.end(),[](const Fight& f){return f.active;}));}
@@ -96,5 +96,31 @@ std::string text(const Census& c){
     for(auto& u:c.units)o<<"MULTIBOSS unit "<<hex(u.unit)<<" "<<typeName(u.type)<<" resource "<<hex(u.resource)<<" pool "<<u.pool
         <<" (R+0x20 "<<u.resourcePool<<") live "<<u.live<<"\n";
     return o.str();
+}
+bool parse(const std::string& line,const std::string& stamp){
+    std::istringstream in(line);std::string verb,given,more;
+    return !stamp.empty()&&(in>>verb>>given)&&!(in>>more)&&verb=="multiboss"&&given==stamp;
+}
+std::string firstData(const Census& c,uint64_t parameter){
+    if(!c.manager)return {};   // no catcher manager: no fight can read it
+    if(!c.known)return "the catcher manager or its records are not readable";
+#ifndef MUTANT_MULTIBOSS_FIRST_DATA
+    if(parameter&&c.firstParameter==parameter)
+        return "C+0xc0 names its parameter "+hex(parameter)+" (the first fight of the run; "+std::to_string(c.fights.size())+" record(s), "+std::to_string(c.active())
+              +" active): its data stays until the catcher manager has removed every record";
+#else
+    (void)parameter;
+#endif
+    return {};
+}
+std::string territoryBusy(const Census& c,uint64_t territory){
+    if(!c.manager)return {};
+    if(!c.known)return "the catcher manager or its records are not readable";
+#ifndef MUTANT_MULTIBOSS_BUSY
+    for(auto& f:c.fights)if(f.active&&f.territory==territory)return "fight "+hex(f.id)+" ("+typeName(f.type)+") still runs on territory "+hex(territory);
+#else
+    (void)territory;
+#endif
+    return {};
 }
 }
