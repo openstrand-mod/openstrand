@@ -629,7 +629,7 @@ loaded is never given back by the driver, and the driver's load is refused while
 | When | What the driver does |
 |---|---|
 | The run is loaded, ready or under way and the porter is within `job_arena_preload_metres` (default 500 m, flat) of a titan or whale trap's place whose trigger has not fired | Loads the arena ahead (`Load`, then `Poll` once a second until the territory is listed, its body data is in and it is kept); 100 m of slack once loading |
-| The trap fires | Makes the fight at the place once the arena is loaded (`Spawn`); refusals are tried again every 2 s for 20 s, then said as the trap's message (the run goes on) |
+| The trap fires | Makes the fight at the place once the arena is loaded (`Spawn`, for a titan with `path=toward`: the titan path laid from the place through the porter, so it sets off towards him); refusals are tried again every 2 s for 20 s, then said as the trap's message (the run goes on) |
 | The fight runs | Nothing; the runner reads the fight's record and the boss's life by its actor id (`bossstate.h`) twice a second |
 | The trap's stage ends, the run ends (finished, failed, abandoned), the job is unloaded or another is loaded, or the trap moves out of reach before it fires | Releases: `catcherat_end 107` (the fight's actor released, no cleared area), `catcherfar_drop 0`, the kept references of the boss's type given back, `arenaunload BOSS`; for a keyed fight (below) `catcherat_end 107 ID` and `catcherfar_drop 0 K` |
 | A load or a Game Over (the game's loading, Game Over, Annihilation or PlayerDied flags, or the Game Over menu open) | Nothing runs until the world is back |

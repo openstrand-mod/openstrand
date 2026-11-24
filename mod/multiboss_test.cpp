@@ -1,6 +1,7 @@
 // Fake catcher manager and actor manager: the census of several fights and the rules for one more.
 // make multiboss-test (the Makefile runs it and its mutants).
 #include "multiboss.h"
+#include <cmath>
 #include <cstring>
 #include <functional>
 #include <iostream>
@@ -115,6 +116,34 @@ int main(){
             CHECK(c.titanPath.known&&c.titanPath.path==P&&c.titanPath.nodes==2);
             CHECK(text(c).find("titan path 0x700000 nodes 2 from 10.0,-5.0,2.5 to 20.0,-5.0,2.5")!=std::string::npos);
             w.put(P,World::B+0x123);CHECK(text(read(s)).find("unreadable")!=std::string::npos);
+        }
+        {   // A titan fight's controller (DSCatcherTitanComponent on its entity) and what its move action does with the
+            // path (0x2a4ad40): the porter's nearest path point beside the titan (ate1: he stood east of a path in -y) keeps
+            // it in place; on the path 40 m on, it steers 30 m along; the no-move flag and the start distance hold it.
+            World w;const uint64_t T=w.territory(Titan,1);w.fight(T,Titan);auto s=w.sampler();
+            const uint64_t E=0x900000,L=0x910000,K=0x920000,Prm=0x930000,I=0x940000,G=0x950000,V=0x960000;
+            w.zero(E,0x100);w.put(E+EntityComponents,int32_t(2));w.put(E+EntityComponentArray,L);w.put(L,uint64_t(0x980000));w.zero(0x980000,0x60);w.put(L+8,K);
+            w.zero(K,0xdc0);w.put(K,World::B+TitanComponentClass);w.put(K+ComponentEntity,E);w.put(K+TitanParameterSlot,Prm);
+            w.zero(Prm,0x50);w.put(Prm+StartMoveDistance,20.f);w.put(Prm+EndMoveDistance,8.f);
+            w.put(K+TitanVariables+VariableIndices,I);w.put(I,int32_t(2));w.put(K+TitanVariables+VariableGraph,G);w.put(G+GraphValues,V);w.zero(V,0x100);w.put(V+2*ValueSize+ValueAt,uint8_t(1));
+            auto at=[&](uint64_t a,double x,double y,double z){w.put(a,x);w.put(a+8,y);w.put(a+16,z);};
+            at(E+EntityPlace,0,0,0);
+            const uint64_t P=0x700000,N=0x701000;w.zero(P,0xb0);w.put(P,World::B+TitanPathClass);w.put(P+TitanPathNodes,int32_t(3));w.put(P+TitanPathNodeArray,N);
+            for(uint64_t k=0;k<3;++k){const uint64_t node=N+0x100+0x100*k;w.zero(node,0x40);w.put(N+8*k,node);at(node+NodePlace,0,k?-50.0*double(k):0.0,0);}
+            auto look=[&](double x,double y,uint32_t flags){at(K+TitanTarget,x,y,0);w.put(K+TitanTargetDistance,float(std::hypot(x,y)));w.put(K+TitanFlags,flags);return text(read(s));};
+            std::string t=look(35,0,0);
+            CHECK(t.find("titan path none")!=std::string::npos&&t.find("no titan path: the move action ends")!=std::string::npos);
+            w.put(World::B+TitanPathSlot,P+TitanPathWeak);
+            auto c=read(s);CHECK(c.titans.size()==1&&c.titans[0].known&&c.titans[0].component==K&&c.titans[0].moving==true&&c.titans[0].startMove==20.f&&c.titanPath.places.size()==3);
+            t=look(35,0,0);CHECK(t.find("follows 35.0,0.0,0.0")!=std::string::npos&&t.find("start/end move 20.0/8.0 m")!=std::string::npos);
+            CHECK(t.find("his nearest path point 0.0,0.0,0.0 0.0 m from the titan")!=std::string::npos&&t.find("stays (that point is within 15")!=std::string::npos);
+            t=look(0,-40,0);CHECK(t.find("steer point 0.0,-30.0,0.0: walks")!=std::string::npos);
+            t=look(0,-40,TitanNoMove);CHECK(t.find("held (C+0x214 bit 3")!=std::string::npos&&t.find("no-move")!=std::string::npos);
+            t=look(5,-17,0);CHECK(t.find("stays (porter within the start distance)")!=std::string::npos);
+            t=look(0,-120,0);CHECK(t.find("steer point 0.0,-30.0,0.0: walks")!=std::string::npos);   // 30 m along, over a node
+            at(E+EntityPlace,0,-60,0);t=look(0,-10,0);CHECK(t.find("steer point 0.0,-30.0,0.0")!=std::string::npos);   // back along the path
+            at(E+EntityPlace,0,0,0);
+            w.put(K+ComponentEntity,uint64_t(0x123));t=look(0,-40,0);CHECK(t.find("no DSCatcherTitanComponent")!=std::string::npos&&t.find("walks")==std::string::npos);
         }
         {   // An unreadable record makes the census unknown.
             World w;const uint64_t q=w.territory(Quad,4);w.fight(q,Quad);w.bytes.erase(World::Recs+RecordSlot);auto s=w.sampler();

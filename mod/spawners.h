@@ -127,6 +127,9 @@
 //                                point, the territory's radius) is set there while it is listed, null again at the drop.
 //                                A whale or titan territory there is refused unless S is 2 (live sf4: the fight began,
 //                                then the game crashed in their own components, whose data went with the arena's file).
+//   catcherfar ... path=MODE     (any place after the verb) a titan's fight: keep the titan path where it is, move it
+//                                with the territory (the default), or lay it from the point towards the porter (toward;
+//                                the job driver's choice, spawners::JobPath). See "The titan path" below.
 //   catcherfar X Y Z T S K       keyed: one far fight of several, under K (FarState::keyed), with the census's rules as for
 //                                catcherat ... K. A territory another keyed far fight borrows is shared, never moved again
 //                                (the research's rule 7): the point must lie within the territory's radius of its moved
@@ -252,6 +255,10 @@ constexpr uint64_t KeepClearMs=60000;      // how long after such an end new cle
 const char* typeName(int type);    // 0 octopus, 1 quad, 2 whale, 3 titan, 4 ghost, 8 any
 
 // ---- Commands ----
+// catcherfar path=keep|move|toward (a titan's fight; see "The titan path" below): keep leaves the titan path where it
+// is, move moves it with the territory (the default of the lab line), toward lays it from the point towards the porter.
+enum class PathMode:uint8_t {Keep,Move,Toward};
+const char* pathName(PathMode);
 enum class Verb:uint8_t {CatcherAt,CatcherAtMove,CatcherAtEnd,MuleReinforce,MuleRelease,CatcherKeep,CatcherKept,CatcherFar,CatcherFarDrop,SceneFact,MissionCheck,MissionStart,CatcherKeepNear,ArenaKeep,ArenaDrop,ArenaRestore,HumanInv,WarriorAt,WarriorRelease,WarriorKeep,WarriorKept,WarriorDrop,WarriorRestore,WarriorBody,HiggsInv,HiggsKeep,HiggsKept,HiggsRestore,HiggsDrop,HiggsAt,HiggsRelease};
 struct Command {
     Verb verb=Verb::CatcherAt;
@@ -265,6 +272,7 @@ struct Command {
     uint32_t id=0x1fffff;          // catcherat_end 2|7|102|107 ID: the fight's catcher actor id (NoActor: none given)
     uint8_t fights=4;              // keyed requests: the most fights active with this one (multiboss::EffectSlots; jobs 2)
     int weapon=-1;                 // warriorat / warriorkeep weapon=0xNN: a weapon id for every slot of a new warrior's list
+    PathMode path=PathMode::Move;  // catcherfar path=keep|move|toward: what a titan's fight does with the titan path
 };
 constexpr uint32_t MaxTrapKey=0xffffff;
 // The cleanup lines of a trap (catcherat_end, mulerelease): they run whenever the porter is in a loaded world, also while
@@ -433,7 +441,21 @@ struct Kept { uint64_t territory=0,resource=0,vtable=0,resourceVtable=0,scene=0;
 // node is where the move put it.
 constexpr uint64_t TitanPathSlot=0x7befe48,TitanPathWeak=0x90,TitanPathClass=0x3db4d88,TitanPathNodes=0x70,TitanPathNodeArray=0x78,TitanNodePlace=0x20;
 constexpr uint32_t MaxTitanPathNodes=256;constexpr double TitanPathMargin=50;
-struct PathMove { uint64_t path=0; std::vector<uint64_t> nodes; std::vector<Vec3> original; Vec3 by{}; };
+// How the titan uses the path (game_offsets.md, "How a titan picks where to go"): its move action (update 0x2a4ad40)
+// steers to the point up to 30 m along the path from its own nearest path point towards the porter's nearest path
+// point; it starts only while the porter is farther than DefaultStartMoveDistance AND the porter's nearest path point
+// is more than 15 m from it, and stops within DefaultEndMoveDistance of the porter or 15 m of that point. It never
+// walks straight at the porter. Moved with the territory (path=move) the template's path runs through the point in -y,
+// so a porter standing east or west of the trap has his nearest path point beside the titan: it never starts (live
+// ate1). path=toward lays the same nodes (their spacing and heights kept) on a straight line through the point towards
+// the porter's place at the call: from TitanPathBehind m behind the point to at least TitanPathBeyond m past the porter
+// (stretched when the template's line is shorter), so his nearest path point is his own place. Without a readable porter
+// (or one within 1 m of the point) toward moves the path as path=move does.
+constexpr double TitanPathBehind=30,TitanPathBeyond=60;
+struct PathMove { uint64_t path=0; std::vector<uint64_t> nodes; std::vector<Vec3> original,placed; Vec3 by{};
+    PathMode mode=PathMode::Move; double turn=0,stretch=1; };   // placed: each node's place as written; turn: degrees
+// The job driver's titan fights (mod.cpp arenaStep): the path laid towards the porter.
+constexpr PathMode JobPath=PathMode::Toward;
 // id: the fight's catcher (keyed far fights; NoActor once a world change made it another world's). shared: a keyed far
 // fight on a territory another one borrows: nothing moved, listed or put back for it. path: the titan path moved with it.
 struct Far { bool active=false,listedHere=false,standIn=false,shared=false; uint64_t territory=0; Vec3 original{},at{}; uint32_t id=0x1fffff; PathMove path; };
@@ -470,6 +492,7 @@ struct FarApi {
     std::function<void()> removePoint;
     std::function<uint64_t(const Vec3&,float)> standIn; // a mod-owned scene record at the place with the radius (one at a time)
     Poke poke;                                         // the territory centre and scene record
+    std::optional<Vec3> porter;                        // the porter's place at the call (catcherfar path=toward); none: unreadable
 };
 void catcherKeepNear(const discovery::Sampler&,uint64_t base,const Command&,const std::optional<Vec3>& porter,FarState&,const FarApi&,const Log&);
 void arenaKeep(const discovery::Sampler&,uint64_t base,const Command&,FarState&,const FarApi&,const Log&);

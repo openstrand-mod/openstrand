@@ -11626,9 +11626,10 @@ Static:
   `DefaultStartMoveDistance` `+0x40`, `DefaultEndMoveDistance` `+0x44`, `NoMovePumpTarLevel` `+0x48`, rapid move
   `+0x4c..+0x54`.
 
-Inferred: the titan's behaviour (data, not code) moves it along its path towards the porter's nearest point on it.
-The template's path lies around the template territory's own centre, so far from the arena that point is near the
-origin whatever the porter does, and the titan walks off unless the porter happens to stand on that line.
+Inferred here, established in the next section from the move action's code: the titan moves along its path towards
+the porter's nearest point on it. The template's path lies around the template territory's own centre, so far from the
+arena that point is near the origin whatever the porter does, and the titan walks off unless the porter happens to
+stand on that line.
 
 The mod: `catcherfar` of a titan moves every node of the titan path by the territory's move when all nodes lie within
 the territory's radius (+50 m) of its own centre and no other far fight moved it; `catcherfar_drop` (and a refusal
@@ -11636,3 +11637,52 @@ after the move) puts each node back while the slot still names that path with th
 them. `multiboss` prints the path (`MULTIBOSS titan path ADDRESS nodes N from X,Y,Z to X,Y,Z`) and the move
 (`MULTIBOSS mod titan path ... moved by ...`). Not established: whether the tactical points and locators of the same
 file (also around 0,0,0) steer the titan too; the live check is the titan's direction with the porter on the far side.
+
+### How a titan picks where to go (2026-11-24, static)
+
+**Evidence:** static (build 13300582), read from the titan's move action; checked against the places of three live runs
+(dtitan, ate1, mb5). What the AI planner asks for and when (its domain is game data) is not in the executable.
+
+The move action:
+
+- `DSCatcherTitanComponent` (type `0x4c02a30`, vtable `0x3dae7a0`, made by `0x29f2db0`) makes, in its `MsgEntityInit`
+  (`0x2a3be60`), a helper (0xb0 bytes, vtable `0x3db1c50`): `+0x8` the entity, `+0x80` the titan path's weak
+  reference (copied from `*(image+0x7befe48)` by the helper's init `0x2a0e010`), and through the notify `0x3dee0fdc`
+  (`DSCatcherTitanMessageHandler` `0x2a92380`) `+0x98` = component `+0xe0`, `+0x78` = component `+0x250` (the
+  animation variables), `+0xa0` = component `+0xdb8` (the `DSCatcherTitanParameter`, `resource+0x30`).
+- The helper's init registers the AI action `0x13a484e0` with the callback `0x2a931b0`: an update with the frame time
+  goes to `0x2a4ad40`, a start or end to `0x2a47850`. At the start, with no path (`+0x80` null), the action reports
+  done at once (`*result = 1`): without a titan path the titan does not walk at all. At the end it clears the move
+  variables.
+- Component `+0xe0` (3 doubles) is the place the titan follows: the porter's (`0x283ec70()+0x270`) at `MsgEntityInit`
+  (`0x2a3f335`), then each update through the player's position binding (`0x2a86550`, called at `0x2a5eb1c`), with
+  `+0x22c` its distance from the entity's place (`entity+0xc8`) and `+0x120` its velocity.
+- The update `0x2a4ad40`: the steer point is `0x2aac560(path, titan place, target)`: `0x2aabc90` gives each place's
+  nearest point on the path as a parameter t (segment index + fraction, 3D), and `0x2aab2b0` walks from the titan's t
+  towards the target's t for at most 30 m of path (`0x3b88e88`), returning the point reached. The heading to it (in
+  the entity's frame) goes to animation variables 6 and 7 (`0x29b1850`).
+- Not moving: it starts when the target is farther than `DefaultStartMoveDistance` (`parameter+0x40`) AND the target's
+  nearest path point (`0x2aabf20`) is more than 15 m from the titan (225 at `0x3d84d20`, squared). Moving: it stops when
+  the target is within `DefaultEndMoveDistance` (`+0x44`), when that point comes within 15 m, or when the heading
+  change exceeds 90 degrees (`0x3bd6064`: it turns first). The move flag is animation variable index `[0]` of the
+  component's table (`+0x250`: `+0x8` indices, `+0x40` graph, values at `graph+0x58`, 0x30 apart, value `+0x20`).
+- Component `+0x214` flags: bit 3 (no move) skips all of it; the update sets it (`0x2a5d4f2`) while the tar level
+  (component `+0x9c`) is at or above `NoMovePumpTarLevel` (`+0x48`) or an animation tag holds the titan. `MsgEntityInit`
+  sets bits 3-6 (`0x2a3f44d`); the first update decides them again.
+- The fight request's spawn transform (`0x2a03d67`) places the titan at the spawn point and only turns it towards the
+  same steer point (`0x2aac560` from the spawn place).
+
+So the titan never walks straight at the porter: it walks along the path towards his nearest path point and stops by
+him (end distance) or by that point. Far from the path (dtitan: the template path near the origin, 1.2 km away) both
+nearest points are the path's end, so it walks straight to that end, and the porter 40 m west stood 12 m off that line:
+it stopped by him and killed him. Moved with the territory (ate1) the path runs in -y through the trap: the porter 35 m
+east had his nearest path point within a few metres of the titan, below 15 m, so it never set off.
+
+The mod: `catcherfar ... path=toward` (the job driver's choice, `spawners::JobPath`) lays the path's nodes on a
+straight line from 30 m behind the point through the porter's place at the call to at least 60 m past him (the
+template's spacing and heights kept, stretched when its line is shorter), so his nearest path point is his own place;
+`path=move` (the lab default) and `path=keep` stay for comparison. `multiboss` prints each titan fight's controller
+(`MULTIBOSS titan controller ...`: the place it follows, distance, flags, move flag, start and end distances) and what
+the move action would do with the path now (stays, held, or walks to the steer point); `bossstate` has the same fields
+in `ai.titan_controller`. Not established: the start and end distances' values (data), when the planner runs the move
+action, and whether the titan attacks only once near.

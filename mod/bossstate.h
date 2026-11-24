@@ -2,6 +2,7 @@
 // Lab diagnostics independent of BossBattle/replay gating. Build 13300582; game_offsets.md,
 // "Boss state outside a replay". Unknown fields stay null; a health write is not proof of combat damage acceptance.
 #include "discovery.h"
+#include "multiboss.h"
 #include <array>
 #include <functional>
 #include <optional>
@@ -28,6 +29,7 @@ struct Actor {
     std::vector<Action> actions;
     std::vector<uint64_t> componentVtables;
     bool componentsKnown=false;
+    std::optional<multiboss::TitanMind> mind;     // a titan's controller (multiboss.h): the place it follows, flags, distances
 };
 struct Record { uint64_t address=0,entity=0,territory=0;uint32_t id=NoActor;unsigned kind=255;bool active=false;std::optional<float> percent; };
 struct Porter {

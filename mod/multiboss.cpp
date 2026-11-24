@@ -1,5 +1,6 @@
 #include "multiboss.h"
 #include <algorithm>
+#include <cmath>
 #include <sstream>
 namespace mod::multiboss {
 namespace {
@@ -56,8 +57,76 @@ Census read(const discovery::Sampler& s){
         const auto n=value<int32_t>(s,p.path+TitanPathNodes);const uint64_t na=pointer(s,p.path+TitanPathNodeArray);
         if(pointer(s,p.path)==s.base+TitanPathClass&&n&&*n>0&&uint32_t(*n)<=MaxPathNodes&&na){
             const uint64_t a=pointer(s,na),b=pointer(s,na+8*uint64_t(*n-1));
-            p.known=a&&b&&s.read(a+NodePlace,p.first.data(),24)&&s.read(b+NodePlace,p.last.data(),24);p.nodes=uint32_t(*n);}}
+            p.known=a&&b&&s.read(a+NodePlace,p.first.data(),24)&&s.read(b+NodePlace,p.last.data(),24);p.nodes=uint32_t(*n);
+            for(int32_t i=0;p.known&&i<*n;++i){Place at{};const uint64_t node=pointer(s,na+8*uint64_t(i));
+                if(!node||!s.read(node+NodePlace,at.data(),24)){p.places.clear();break;}p.places.push_back(at);}}}
+    for(auto& f:c.fights)if(f.active&&f.type==Titan&&f.entity)c.titans.push_back(titanMind(s,f.entity));
     c.known=true;return c;
+}
+TitanMind titanMind(const discovery::Sampler& s,uint64_t entity){
+    TitanMind m;m.entity=entity;
+    const auto n=value<int32_t>(s,entity+EntityComponents);const uint64_t list=pointer(s,entity+EntityComponentArray);
+    if(!n||*n<0||uint32_t(*n)>MaxComponents||(*n&&!list))return m;
+    for(int32_t i=0;i<*n;++i){const uint64_t c=pointer(s,list+8*uint64_t(i));
+        if(!c||pointer(s,c)!=s.base+TitanComponentClass)continue;
+#ifndef MUTANT_MULTIBOSS_MIND_OWNER
+        if(pointer(s,c+ComponentEntity)!=entity)continue;
+#endif
+        if(m.component){m.component=0;return m;}   // two: not this one's to name
+        m.component=c;}
+    if(!m.component)return m;
+    const auto d=value<float>(s,m.component+TitanTargetDistance);const auto f=value<uint32_t>(s,m.component+TitanFlags);
+    if(!s.read(entity+EntityPlace,m.place.data(),24)||!s.read(m.component+TitanTarget,m.target.data(),24)||!d||!f)return m;
+    m.distance=*d;m.flags=*f;m.known=true;
+    if((m.parameter=pointer(s,m.component+TitanParameterSlot))){m.startMove=value<float>(s,m.parameter+StartMoveDistance);m.endMove=value<float>(s,m.parameter+EndMoveDistance);}
+    const uint64_t v=m.component+TitanVariables,indices=pointer(s,v+VariableIndices),graph=pointer(s,v+VariableGraph),values=graph?pointer(s,graph+GraphValues):0;
+    if(indices&&values)if(const auto k=value<int32_t>(s,indices);k&&*k>=0&&uint32_t(*k)<MaxVariable)
+        if(const auto b=value<uint8_t>(s,values+ValueSize*uint64_t(*k)+ValueAt))m.moving=*b!=0;
+    return m;
+}
+namespace {
+double gap(const Place& a,const Place& b){double d=0;for(size_t i=0;i<3;++i)d+=(a[i]-b[i])*(a[i]-b[i]);return std::sqrt(d);}
+Place at(const std::vector<Place>& path,double t){
+    if(path.empty())return {};
+    if(t<=0)return path.front();
+    const size_t i=size_t(t);if(i+1>=path.size())return path.back();
+    const double f=t-double(i);Place p{};for(size_t k=0;k<3;++k)p[k]=path[i][k]+(path[i+1][k]-path[i][k])*f;return p;
+}
+std::string place(const Place& p){std::ostringstream q;q.setf(std::ios::fixed);q.precision(1);q<<p[0]<<","<<p[1]<<","<<p[2];return q.str();}
+}
+OnPath nearest(const std::vector<Place>& path,const Place& p){
+    OnPath best;if(path.empty())return best;best.at=path.front();double bd=gap(p,path.front());
+    for(size_t i=0;i+1<path.size();++i){
+        Place d{};double dd=0,dot=0;for(size_t k=0;k<3;++k){d[k]=path[i+1][k]-path[i][k];dd+=d[k]*d[k];dot+=(p[k]-path[i][k])*d[k];}
+        const double f=dd>0?std::clamp(dot/dd,0.0,1.0):0;const Place q=at(path,double(i)+f);const double g=gap(p,q);
+        if(g<bd){bd=g;best.t=double(i)+f;best.at=q;}}
+    return best;
+}
+Place along(const std::vector<Place>& path,double from,double to,double metres){
+    if(path.empty())return {};
+    double t=from,left=metres;const bool up=to>=from;
+    while(t!=to){
+        const double next=up?std::min(to,std::floor(t)+1):std::max(to,std::ceil(t)-1);
+        const double step=gap(at(path,t),at(path,next));
+        if(step>=left&&step>0)return at(path,t+(next-t)*left/step);
+        left-=step;t=next;}
+    return at(path,to);
+}
+std::string titanVerdict(const TitanMind& m,const TitanPath& p){
+    if(!m.component)return "no DSCatcherTitanComponent on its entity";
+    if(!m.known)return "its controller is not readable";
+    if(!p.path)return "no titan path: the move action ends as it starts (0x2a47850), the titan does not walk";
+    if(p.places.empty())return "the titan path's nodes are not readable";
+    const OnPath me=nearest(p.places,m.place),him=nearest(p.places,m.target);const Place steer=along(p.places,me.t,him.t,TitanSteerAhead);
+    const double toHim=gap(m.place,m.target),toPoint=gap(m.place,him.at);
+    std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);
+    o<<"porter "<<toHim<<" m away, his nearest path point "<<place(him.at)<<" "<<toPoint<<" m from the titan, steer point "<<place(steer)<<": ";
+    if(m.flags&TitanNoMove)o<<"held (C+0x214 bit 3: tar level or an animation)";
+    else if(toPoint<=TitanNearPath)o<<"stays (that point is within "<<TitanNearPath<<" m)";
+    else if(m.startMove&&toHim<=*m.startMove)o<<"stays (porter within the start distance)";
+    else if(!m.startMove)o<<"walks to the steer point when its AI moves (start distance unreadable)";
+    else o<<"walks to the steer point when its AI moves";
+    return o.str();
 }
 std::string refusal(const Census& c,const Ask& ask,const std::vector<uint64_t>& held,size_t limit){
     if(!c.known)return "the catcher manager or its records are not readable";
@@ -117,6 +186,13 @@ std::string text(const Census& c){
     if(!c.titanPath.path)o<<"MULTIBOSS titan path none\n";
     else if(!c.titanPath.known)o<<"MULTIBOSS titan path "<<hex(c.titanPath.path)<<" unreadable\n";
     else o<<"MULTIBOSS titan path "<<hex(c.titanPath.path)<<" nodes "<<c.titanPath.nodes<<" from "<<place(c.titanPath.first)<<" to "<<place(c.titanPath.last)<<"\n";
+    for(auto& m:c.titans){
+        o<<"MULTIBOSS titan controller entity "<<hex(m.entity)<<" component "<<hex(m.component);
+        if(m.known){std::ostringstream q;q.setf(std::ios::fixed);q.precision(1);
+            q<<" at "<<place(m.place)<<" follows "<<place(m.target)<<" (C+0xe0) "<<m.distance<<" m (C+0x22c) flags "<<hex(m.flags)<<(m.flags&TitanNoMove?" no-move":"")
+             <<" move flag "<<(m.moving?(*m.moving?"on":"off"):"unreadable")<<" start/end move ";
+            if(m.startMove)q<<*m.startMove;else q<<"?";q<<"/";if(m.endMove)q<<*m.endMove;else q<<"?";q<<" m";o<<q.str();}
+        o<<": "<<titanVerdict(m,c.titanPath)<<"\n";}
     return o.str();
 }
 bool parse(const std::string& line,const std::string& stamp){
