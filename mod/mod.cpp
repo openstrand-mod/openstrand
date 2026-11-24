@@ -883,6 +883,8 @@ struct Runtime final:ds::Transport {
         namespace ba=mod::bossapi;namespace sp=mod::spawners;namespace al=mod::arenaload;using R=ba::Result;
         const auto l=spawnLook();ba::Look look{l.loaded&&l.inWorld,l.porter,l.manager};
         {const auto going=worldGoing();look.gameOver=going.first;look.loading=going.second;}
+        if(cache.available)look.porterAt=ba::Vec3{cache.local.position[0],cache.local.position[2],cache.local.position[1]};   // presence axes to the game's
+        look.caught=vitalsSeen.known&&vitalsSeen.caught;
         auto log=[this](const std::string& row){note(row.c_str());};
         auto idOf=[this](uint32_t key){auto it=spawnMade.fights.find(key);return it==spawnMade.fights.end()?sp::NoActor:it->second.fight.id&sp::NoActor;};
         auto record=[this,idOf](uint32_t key)->std::optional<mod::multiboss::Fight>{const uint32_t id=idOf(key);if(id==sp::NoActor)return std::nullopt;
@@ -954,6 +956,23 @@ struct Runtime final:ds::Transport {
             if(!ba::holdTable().hold(c,at))return "64 whales held already";
             heldWhales[key]=c;return "held";};
         x.whaleUnhold=[this](uint32_t key){auto it=heldWhales.find(key);if(it==heldWhales.end())return;ba::holdTable().release(it->second);heldWhales.erase(it);};
+        // The leash: a held whale's entity place, and the engine's placement (0x2361c00, without ground placement: the
+        // entity tree and its physics go with it), its rotation kept; only the entity its held component names.
+        x.whalePlace=[this,record](uint32_t key)->std::optional<ba::Vec3>{
+            const auto f=record(key);if(!f||!f->entity)return std::nullopt;ba::Vec3 p{};
+            if(!sampler->read(f->entity+0xc8,p.data(),24))return std::nullopt;for(double v:p)if(!std::isfinite(v))return std::nullopt;return p;};
+        x.whaleMove=[this,record](uint32_t key,const ba::Vec3& to)->bool{
+#ifdef _WIN32
+            const auto f=record(key);auto it=heldWhales.find(key);if(!f||!f->entity||it==heldWhales.end())return false;
+            std::string why;if(ba::whaleComponent(*sampler,f->entity,why)!=it->second)return false;
+            const uint8_t want[13]={0x48,0x85,0xc9,0x74,0x08,0x45,0x33,0xc9,0xe9,0x03,0x84,0xff,0xff};uint8_t got[13]{};
+            if(!sampler->read(sampler->base+0x2361c00,got,13)||std::memcmp(got,want,13))return false;
+            alignas(16) mod::puppet::Transform t;t.position=to;if(!sampler->read(f->entity+0xe0,t.rotation.data(),36))return false;
+            reinterpret_cast<void(*)(uint64_t,const mod::puppet::Transform*,bool)>(sampler->base+0x2361c00)(f->entity,&t,false);return true;
+#else
+            (void)key;(void)to;(void)record;return false;
+#endif
+        };
         x.whaleFix=[this,record](uint32_t key)->std::string{const auto f=record(key);if(!f||!f->entity)return "no entity";
             return ba::whaleFix(*sampler,f->entity,mod::multiboss::parameterOf(*sampler,f->territory),[](uint64_t at,uint64_t value){*reinterpret_cast<uint64_t*>(at)=value;});};
         try{bosses.step(look,x,now);}catch(const std::exception& e){note((std::string("BOSSAPI step unavailable: ")+e.what()+"\n").c_str());}
