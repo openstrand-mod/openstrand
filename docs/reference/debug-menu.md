@@ -112,7 +112,8 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
     `missioncheck ID [F]`, `missionstart ID`, `catcherkeep_near`, `arenakeep`, `arenadrop`, `arenarestore`,
     `roomexit [X Y Z]`, `roomexit_state`, `roomload N`, `humaninv`, `warriorat N X Y Z [0xRESOURCE]`,
     `warriorrelease`, `warriorbody`, `warriorkeep [0xRESOURCE]`, `warriorkept`, `warriorrestore`, `warriordrop`,
-    `higgsinv`, `higgskeep`, `higgskept`, `higgsrestore`, `higgsat X Y Z [phase]`, `higgsrelease`, `higgsdrop`;
+    `higgsinv`, `higgskeep`, `higgskept`, `higgsrestore`, `higgsat X Y Z [phase]`, `higgsrelease`, `higgsdrop`,
+    `humanscene higgs|soldier|0xADDR`, `humanload higgs|soldier [pool N] [LOCATION UUID32]...`, `humanloaded`, `humanunload`;
     `godmode on/off/state` ([below](#porter-invulnerability-godmode))
   - In menu: Cargo, Vehicles, Enemies, Bosses, Structures, World, Diagnostics; excludes `give`, `delete`, `part`,
     `storybosshit`, `stream`, `gear`, `cartdel`, `loadsave`, `loadmake`, `tocart`, `perfshadow`, `perfminlod`,
@@ -357,7 +358,8 @@ the private room. Every step is logged with `SPAWN`. Treat each as an experiment
 | `higgsat X Y Z [phase]` | Lab creation with an eight-point local ring; phase 0/1 only (In development) | Enemies: Higgs at X Y Z |
 | `higgsrelease`, `higgsdrop` | Release the actor made here, then remove the restored unit and return holds | Enemies: release / return Higgs references |
 | `humaninv` | Logs the loaded Higgs, Cliff and warrior unit resources, their actors and the mission gates (read only; [notes](../../mod/game_offsets.md#human-inventory-and-warrior-reinforcement-commands)) | Enemies: log loaded human bosses, warriors and mission gates |
-| `warriorat N X Y Z [0xRESOURCE]` | N (1..8) of Cliff's battle warriors from the reinforcement request with the loaded warrior unit resource; refuses when none is loaded (research; [live limits](../verification/offsets.md#cliffs-soldiers)) | Enemies: battle warriors at X Y Z |
+| `humanscene higgs\|soldier`, `humanload`, `humanloaded`, `humanunload` | Higgs and the WW1 soldiers streamed by Location where the player is, no replay; the first is read only ([contract and live read](../../mod/game_offsets.md#human-bosses-streamed-by-location-humanload); In development) | Enemies: Higgs / soldiers files, stream, progress, give back |
+| `warriorat N X Y Z [0xRESOURCE]` | N (1..64) of Cliff's battle warriors from the reinforcement request with the loaded warrior unit resource; refuses when none is loaded (research; [live limits](../verification/offsets.md#cliffs-soldiers)) | Enemies: battle warriors at X Y Z |
 | `warriorrelease` | Removes the warriors `warriorat` made (its own ledger, apart from `mulerelease`) | Enemies: remove warriors made here |
 | `warriorbody` | Logs LOD, body and body stream of each warrior made here; one the game left at LOD 0 with no body while the stream is loaded gets the unit update's own promotion (research; [live limits](../verification/offsets.md#cliffs-soldiers)) | Enemies: warriors made here: body check |
 | `warriorkeep [0xRESOURCE]` | Lab, inside the Cliff replay: references on the battle warrior unit resource, its config objects and body data so they outlive the replay ([notes](../../mod/game_offsets.md#warriors-in-the-open-world)) | Enemies: keep the battle warrior resource |

@@ -139,4 +139,11 @@ bool load(const discovery::Sampler&,const Command&,const Gate&,const Api&,State&
 Progress loaded(const discovery::Sampler&,const Gate&,const Api&,State&,const Log&);
 bool unload(const discovery::Sampler&,const Gate&,const Api&,State&,const Log&);
 Api native(uint64_t base);   // the callers above check each prologue before a call
+// Shared with humanload.h: the pinned streaming manager (0 with the reason), a collection's object list, an engine
+// C string, one line for a streaming reference (handle, entry, flags, object, Location, UUID), the registered scenes.
+uint64_t streamingManager(const discovery::Sampler&,std::string& why);
+bool collectionObjects(const discovery::Sampler&,uint64_t collection,std::vector<uint64_t>& out);
+std::string cString(const discovery::Sampler&,uint64_t at);
+std::string referenceText(const discovery::Sampler&,uint64_t ref);
+std::vector<uint64_t> registeredScenes(const discovery::Sampler&);
 }

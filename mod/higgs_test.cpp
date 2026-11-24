@@ -44,6 +44,10 @@ struct Test {
     void weaponsHandler(const std::vector<uint64_t>& objects,bool add){for(auto o:objects){const uint64_t off=f.get<uint64_t>(o)==B+0x3f00400?WeaponProjectileTable:WeaponTableCount;
         if(add){auto v=entries(off);v.push_back(o);table(off,v);}else take(off,o);}}
     std::string rows;uint32_t id=(20u<<13)|7;
+    std::vector<uint64_t> pool(){std::vector<uint64_t> v;for(uint32_t i=0;i<f.get<uint32_t>(U+UnitPool);++i)v.push_back(f.get<uint64_t>(Actors+8*i));return v;}
+    // A second actor in the pool: the unit humanload ... pool 2 makes.
+    void two(){const uint64_t A2=M+0x40000;for(uint64_t i=0;i<0x3b0;++i)f.put<uint8_t>(A2+i,f.get<uint8_t>(A+i));
+        f.put<uint32_t>(A2+8,id+1);f.put<uint8_t>(A2+ActorLive,0);f.put<uint64_t>(A2+0x180,0);f.put<uint32_t>(U+UnitPool,2);f.put<uint64_t>(Actors+8,A2);}
     Test(){
         f.zero(M,0x500);f.put<uint64_t>(B+ActorManagerSlot,M);f.put<uint32_t>(M+mod::spawners::Units,1);f.put<uint64_t>(M+UnitArray,Units);f.put<uint64_t>(Units,U);
         f.zero(U,0x240);f.put<uint64_t>(U,B+HiggsUnitVtable);f.put<uint32_t>(U+UnitFirst,7);f.put<uint32_t>(U+UnitPool,1);f.put<uint64_t>(U+UnitActors,Actors);f.put<uint64_t>(U+UnitResource,R);f.put<uint64_t>(Actors,A);
@@ -76,11 +80,14 @@ struct Test {
         a.resources.registerWeapons=[this](const std::vector<uint64_t>& objects){++registers;if(registerWorks)weaponsHandler(objects,true);};
         a.resources.unregisterWeapons=[this](const std::vector<uint64_t>& objects){++unregisters;weaponsHandler(objects,false);};
         a.resources.link=[this](uint64_t ref,uint64_t object){CHECK(ref==R+BodyStream&&object==Body);++links;f.put<uint64_t>(E+0x10,42);f.put<uint64_t>(H,E);};
-        a.find=[this](uint32_t want)->uint64_t{return want==id&&f.get<uint8_t>(A+ActorLive)?A:0;};
-        a.release=[this](uint32_t want){CHECK(want==id);++releases;if(!releaseWorks)return false;
-            const auto cfg=f.get<uint64_t>(A+0x180);if(cfg){auto n=f.get<uint32_t>(cfg+RefCount);CHECK(n>0);f.put<uint32_t>(cfg+RefCount,n-1);}
-            f.put<uint64_t>(A+0x180,0);f.put<uint8_t>(A+ActorLive,0);f.put<uint64_t>(A+ActorBody,0);return true;};
-        a.insert=[this](uint64_t u,const Vec3& at,uint32_t& out){CHECK(u==U&&at[2]==30);++inserts;if(insertDropsWeapon)take(WeaponTableCount,WKnife);f.put<uint8_t>(A+ActorLive,1);f.put<uint64_t>(A+0x180,badSetup?0:Fallback);f.put<uint32_t>(Fallback+RefCount,4);if(throws)throw std::runtime_error("insert failed after activation");out=badId?id+1:id;return true;};
+        a.find=[this](uint32_t want)->uint64_t{for(auto x:pool())if(f.get<uint32_t>(x+8)==want&&f.get<uint8_t>(x+ActorLive))return x;return 0;};
+        a.release=[this](uint32_t want){uint64_t x=0;for(auto y:pool())if(f.get<uint32_t>(y+8)==want)x=y;CHECK(x);++releases;if(!releaseWorks||!x)return false;
+            const auto cfg=f.get<uint64_t>(x+0x180);if(cfg){auto n=f.get<uint32_t>(cfg+RefCount);CHECK(n>0);f.put<uint32_t>(cfg+RefCount,n-1);}
+            f.put<uint64_t>(x+0x180,0);f.put<uint8_t>(x+ActorLive,0);f.put<uint64_t>(x+ActorBody,0);return true;};
+        // The game's insertion: the first actor of the pool whose live byte is 0 (0x2dcff20).
+        a.insert=[this](uint64_t u,const Vec3& at,uint32_t& out){CHECK(u==U&&at[2]==30);++inserts;if(insertDropsWeapon)take(WeaponTableCount,WKnife);
+            uint64_t x=0;for(auto y:pool())if(!x&&!f.get<uint8_t>(y+ActorLive))x=y;if(!x)return false;
+            f.put<uint8_t>(x+ActorLive,1);f.put<uint64_t>(x+0x180,badSetup?0:Fallback);f.put<uint32_t>(Fallback+RefCount,4);if(throws)throw std::runtime_error("insert failed after activation");out=badId?f.get<uint32_t>(x+8)+1:f.get<uint32_t>(x+8);return true;};
         a.allocate=[this](size_t n){const auto p=f.next;f.next+=0x1000;f.zero(p,n);return p;};
         a.free=[this](uint64_t p){++frees;CHECK(p!=0);};return a;}
     void run(Verb v,uint32_t phase=0){Command c;c.verb=v;c.hasAt=true;c.at={10,20,30};c.mode=phase;auto s=f.sampler();higgsRun(s,B,c,context,state,api(),[this](const std::string& row){rows+=row;});}
@@ -149,9 +156,9 @@ void checks(){
         if(i==7)x.replayPending=true;
         CHECK(!higgsGate(x,Verb::HiggsAt).empty());}CHECK(!higgsGate(c,Verb::HiggsKeep).empty());c=replay();CHECK(!higgsGate(c,Verb::HiggsRestore).empty());}
     {Test t;t.keep();CHECK(t.state.kept&&t.f.get<uint32_t>(R+RefCount)==4&&t.f.get<uint32_t>(Node+RefCount)==4);t.run(Verb::HiggsKept);CHECK(t.rows.find("intact")!=std::string::npos);t.run(Verb::HiggsDrop);CHECK(t.state.kept);}
-    {Test t;t.restored();CHECK(t.links==1&&t.f.get<uint64_t>(Body+BodyEntityResource)==Entity);t.run(Verb::HiggsAt,1);CHECK(t.inserts==1&&t.state.owned&&t.f.get<float>(A+0x158)==2345&&t.f.get<uint8_t>(A+0x154)==1&&t.f.get<uint8_t>(A+0x188)==3&&t.f.get<uint64_t>(A+0x180)==Config);
+    {Test t;t.restored();CHECK(t.links==1&&t.f.get<uint64_t>(Body+BodyEntityResource)==Entity);t.run(Verb::HiggsAt,1);CHECK(t.inserts==1&&!t.state.owned.empty()&&t.f.get<float>(A+0x158)==2345&&t.f.get<uint8_t>(A+0x154)==1&&t.f.get<uint8_t>(A+0x188)==3&&t.f.get<uint64_t>(A+0x180)==Config);
         for(auto off:{0x130u,0x140u}){CHECK(t.f.get<uint32_t>(A+off)==8);auto data=t.f.get<uint64_t>(A+off+8);for(int i=0;i<8;++i){auto x=t.f.get<double>(data+24*i),y=t.f.get<double>(data+24*i+8),z=t.f.get<double>(data+24*i+16);CHECK(std::abs(std::hypot(x-10,y-20)-12)<1e-8&&z==30);}}
-        t.run(Verb::HiggsDrop);CHECK(t.unlists==0);t.run(Verb::HiggsRelease);CHECK(!t.state.owned&&t.releases==1);t.run(Verb::HiggsDrop);CHECK(!t.state.kept&&t.unlists==1&&t.f.get<uint32_t>(R+RefCount)==3&&t.f.get<uint32_t>(Config+RefCount)==3);}
+        t.run(Verb::HiggsDrop);CHECK(t.unlists==0);t.run(Verb::HiggsRelease);CHECK(t.state.owned.empty()&&t.releases==1);t.run(Verb::HiggsDrop);CHECK(!t.state.kept&&t.unlists==1&&t.f.get<uint32_t>(R+RefCount)==3&&t.f.get<uint32_t>(Config+RefCount)==3);}
     {Test t;t.keep();t.unload(true);t.run(Verb::HiggsRestore);CHECK(t.lists==1);CHECK(t.f.get<uint32_t>(Config+0x20)==2);t.run(Verb::HiggsDrop);CHECK(!t.state.kept&&t.frees==4&&t.f.get<uint32_t>(Node+RefCount)==3);}
     {Test t;t.refWorks=false;t.keep();CHECK(!t.state.kept&&t.f.get<uint32_t>(R+RefCount)==3);}
     {Test t;t.f.put<uint32_t>(Node+RefCount,0);t.keep();CHECK(!t.state.kept);}
@@ -168,13 +175,13 @@ void checks(){
     {Test t;t.restored();t.f.put<uint64_t>(H+8,0);t.run(Verb::HiggsAt);CHECK(!t.inserts);}
     {Test t;t.restored();t.run(Verb::HiggsAt,2);CHECK(!t.inserts);}
     {Test t;t.restored();t.f.put<uint64_t>(E+0x20,Body);t.run(Verb::HiggsAt);CHECK(!t.inserts);}
-    {Test t;t.restored();t.badSetup=true;t.run(Verb::HiggsAt);CHECK(t.releases==1&&!t.state.owned&&!t.f.get<uint8_t>(A+ActorLive));}
-    {Test t;t.restored();t.badId=true;t.run(Verb::HiggsAt);CHECK(t.releases==1&&!t.state.owned);}
-    {Test t;t.restored();t.throws=true;t.run(Verb::HiggsAt);CHECK(t.releases==1&&!t.state.owned);}
-    {Test t;t.restored();t.run(Verb::HiggsAt);t.releaseWorks=false;t.run(Verb::HiggsRelease);CHECK(t.state.owned);t.run(Verb::HiggsDrop);CHECK(!t.unlists);}
-    {Test t;t.restored();t.run(Verb::HiggsAt);t.state.owned->id++;t.run(Verb::HiggsRelease);CHECK(t.releases==0&&t.state.owned);}
+    {Test t;t.restored();t.badSetup=true;t.run(Verb::HiggsAt);CHECK(t.releases==1&&t.state.owned.empty()&&!t.f.get<uint8_t>(A+ActorLive));}
+    {Test t;t.restored();t.badId=true;t.run(Verb::HiggsAt);CHECK(t.releases==1&&t.state.owned.empty());}
+    {Test t;t.restored();t.throws=true;t.run(Verb::HiggsAt);CHECK(t.releases==1&&t.state.owned.empty());}
+    {Test t;t.restored();t.run(Verb::HiggsAt);t.releaseWorks=false;t.run(Verb::HiggsRelease);CHECK(!t.state.owned.empty());t.run(Verb::HiggsDrop);CHECK(!t.unlists);}
+    {Test t;t.restored();t.run(Verb::HiggsAt);t.state.owned.back().id++;t.run(Verb::HiggsRelease);CHECK(t.releases==0&&!t.state.owned.empty());}
     {Test t;t.restored();t.unlistWorks=false;t.run(Verb::HiggsDrop);CHECK(t.state.kept&&t.f.get<uint32_t>(R+RefCount)==4);}
-    {Test t;t.restored();t.run(Verb::HiggsAt);CHECK(t.state.world(0,0,false));CHECK(!t.state.owned&&t.state.kept);}
+    {Test t;t.restored();t.run(Verb::HiggsAt);CHECK(t.state.world(0,0,false));CHECK(t.state.owned.empty()&&t.state.kept);}
     // His weapon parameters: held at the keep with what they name, registered again by the restore with the game's
     // own handler (the rifle's entity resource stays null), unregistered by the drop before the holds go.
     {Test t;t.keep();CHECK(t.state.kept->refs.weapons.size()==4&&t.f.get<uint32_t>(WRifle+RefCount)==4&&t.f.get<uint32_t>(WProj+RefCount)==4&&t.f.get<uint32_t>(WEnt+RefCount)==4&&!t.state.kept->refs.weaponSlots.empty());
@@ -183,13 +190,21 @@ void checks(){
         t.run(Verb::HiggsRestore);CHECK(t.registers==1&&t.has(WeaponTableCount,WRifle)&&t.has(WeaponTableCount,WKnife)&&t.has(WeaponProjectileTable,WProj)&&t.entries(WeaponTableCount).size()==3);
         CHECK(!t.f.get<uint64_t>(WRifle+ParameterEntity)&&t.f.get<uint64_t>(WRifle+0x28)==Dep&&t.f.get<uint64_t>(WProj+0x30)==Dep);
         t.rows.clear();t.run(Verb::HiggsKept);CHECK(t.rows.find("registered by the restore")!=std::string::npos&&t.rows.find("realization ready")!=std::string::npos);
-        t.fresh();t.run(Verb::HiggsAt);CHECK(t.inserts==1&&t.state.owned);t.run(Verb::HiggsRelease);
+        t.fresh();t.run(Verb::HiggsAt);CHECK(t.inserts==1&&!t.state.owned.empty());t.run(Verb::HiggsRelease);
         t.run(Verb::HiggsDrop);CHECK(!t.state.kept&&t.unregisters==1&&!t.has(WeaponTableCount,WRifle)&&!t.has(WeaponProjectileTable,WProj)&&t.has(WeaponTableCount,WNone)
             &&t.f.get<uint32_t>(WRifle+RefCount)==3&&t.f.get<uint32_t>(WEnt+RefCount)==3&&t.f.get<uint32_t>(WNone+RefCount)==3);}
     {Test t;t.keep();t.unload();t.f.put<uint64_t>(WRifle+ParameterEntity,0);Command c;c.verb=Verb::HiggsRestore;c.mode=1;auto s=t.f.sampler();   // higgsrestore entity: the entity resource is set as well
         higgsRun(s,B,c,t.context,t.state,t.api(),[](const std::string&){});CHECK(t.registers==1&&t.f.get<uint64_t>(WRifle+ParameterEntity)==WEnt);}
-    {Test t;t.registerWorks=false;t.keep();t.unload();t.run(Verb::HiggsRestore);t.fresh();t.run(Verb::HiggsAt);CHECK(t.registers==1&&!t.inserts&&!t.state.owned);}   // no parameter, no Higgs
-    {Test t;t.restored();t.insertDropsWeapon=true;t.run(Verb::HiggsAt);CHECK(t.inserts==1&&t.releases==1&&!t.state.owned);}   // checked again with the actor made
+    {Test t;t.registerWorks=false;t.keep();t.unload();t.run(Verb::HiggsRestore);t.fresh();t.run(Verb::HiggsAt);CHECK(t.registers==1&&!t.inserts&&t.state.owned.empty());}   // no parameter, no Higgs
+    {Test t;t.restored();t.insertDropsWeapon=true;t.run(Verb::HiggsAt);CHECK(t.inserts==1&&t.releases==1&&t.state.owned.empty());}   // checked again with the actor made
+    // Several Higgs: a pool of two takes two higgsat, the third is refused; higgsrelease gives both back.
+    {Test t;t.restored();t.two();t.run(Verb::HiggsAt);t.run(Verb::HiggsAt);CHECK(t.inserts==2&&t.state.owned.size()==2&&t.state.owned[0].actor!=t.state.owned[1].actor);
+        t.run(Verb::HiggsAt);CHECK(t.inserts==2&&t.rows.find("fully occupied")!=std::string::npos);
+        t.run(Verb::HiggsRelease);CHECK(t.state.owned.empty()&&t.releases==2);}
+    // A streamed keep (humanload): no restore, no drop; higgsat without a fresh-body check (its body was never retained).
+    {Test t;t.restored();t.state.kept->refs.streamed=true;t.state.kept->refs.body=Body;t.run(Verb::HiggsRestore);t.run(Verb::HiggsDrop);
+        CHECK(t.lists==1&&t.state.kept&&t.rows.find("streamed by humanload")!=std::string::npos);
+        t.f.put<uint64_t>(E+0x20,Body);t.run(Verb::HiggsAt);CHECK(t.inserts==1&&!t.state.owned.empty());}
     CHECK(parse("higgsrestore entity s","s")&&parse("higgsrestore entity s","s")->mode==1&&!parse("higgsrestore entity 1 s","s")&&!parse("higgskeep entity s","s"));
 }
 }

@@ -1033,6 +1033,17 @@ readings, what was read in the executable and the live sequence.
 > beaten one after the other, both given back in order). Passed. Not run in the game: every live step of the
 > research's plan (two quads in one BT area, a titan and a whale, two titans from one unit, the job with both).
 
+<a id="human-bosses-streamed"></a>
+### Higgs and the WW1 soldiers streamed by Location
+
+> **2026-11-24, game-free.** [Human bosses streamed by Location](../mod/game_offsets.md#human-bosses-streamed-by-location-humanload):
+> `humanload` links and requests the files by Location, `humanloaded` finds the unit resource among the files' objects
+> and their references, registers only complete weapon parameters, raises the pool before the unit is made and reads
+> it back, hands the unit to `higgsat` / `warriorat` as a streamed keep, `humanunload` gives back exactly what was set,
+> nothing of an old world is written, the probe writes nothing (`make -C mod humanload-test`, 16 mutants); several Higgs
+> from one pool and the streamed keep refused by restore and drop (`higgs-test`, 1 more mutant). Passed. Not run in the
+> game: the files are not known yet (the read-only `humanscene` in replays 34 and 36 names them), and nothing after it.
+
 <a id="open-checks"></a>
 ### Open checks (moved from STATUS.md "Not done", 2026-11-23)
 
