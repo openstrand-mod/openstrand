@@ -1,0 +1,361 @@
+#include "muleat.h"
+#include "spawners.h"
+#include "arenaload.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <iomanip>
+#include <sstream>
+#include <stdexcept>
+namespace mod::muleat {
+namespace {
+namespace sp=spawners;
+constexpr uint64_t Resource=0x4c0dc60,Unit=0x4c0d9b0,Actor=0x4c0d8f0,Locator=0x4c0da70;
+constexpr uint64_t Factory=0x19f4830,Insert=0x2dcff20;
+constexpr uint32_t IndexLimit=0x2000; // the actor id masks its pool index with 0x1fff
+void require(bool b,const std::string& why){if(!b)throw std::runtime_error(why);}
+template<class T>T read(const discovery::Sampler& s,uint64_t a){T v{};require(a&&s.readStrict(a,&v,sizeof v),"unreadable field");return v;}
+std::string hex(uint64_t n){std::ostringstream o;o<<"0x"<<std::hex<<n;return o.str();}
+const char* name(Kind k){return k==Kind::Mule?"mule":"demens";}
+size_t index(Kind k){return k==Kind::Mule?0:1;}
+bool finite(const Vec3& p){return std::all_of(p.begin(),p.end(),[](double v){return std::isfinite(v)&&std::abs(v)<=sp::MaxCoordinate;});}
+bool derives(const discovery::Sampler& s,uint64_t type,uint64_t target,std::vector<uint64_t>& seen){
+    if(type==target)return true;
+    if(!type||seen.size()>=32||std::find(seen.begin(),seen.end(),type)!=seen.end())return false;
+    seen.push_back(type);uint8_t n=read<uint8_t>(s,s.base+type+6);if(n>8)return false;
+    if(!n)return false;
+    const auto bases=read<uint64_t>(s,s.base+type+0x60);
+    for(uint8_t i=0;i<n;++i){const auto parent=read<uint64_t>(s,bases+16*i);if(parent>=s.base&&parent<s.base+0x8000000&&derives(s,parent-s.base,target,seen))return true;}
+    return false;
+}
+bool is(const discovery::Sampler& s,uint64_t object,uint64_t target){
+#ifdef MUTANT_MULEAT_CLASS
+    (void)s;(void)object;(void)target;return true;
+#else
+    std::vector<uint64_t> seen;return derives(s,sp::reflectedType(s,s.base,object),target,seen);
+#endif
+}
+uint64_t streaming(const discovery::Sampler& s){
+    const auto m=read<uint64_t>(s,s.base+arenaload::StreamSlot);
+#ifndef MUTANT_MULEAT_STREAM
+    require(m&&read<uint64_t>(s,m)==s.base+arenaload::StreamClass&&!read<uint8_t>(s,m+arenaload::StreamDown),"streaming manager unavailable/shutting down");
+    for(const auto& slot:{std::pair<uint64_t,uint64_t>{0x10,arenaload::StreamLinkFn},{0x20,arenaload::StreamUnlinkFn},{0x38,arenaload::StreamAskFn}})
+        require(read<uint64_t>(s,s.base+arenaload::StreamClass+slot.first)==s.base+slot.second,"streaming manager virtual changed");
+#endif
+    return m;
+}
+void pin(const discovery::Sampler& s){
+#ifndef MUTANT_MULEAT_PIN
+    for(const auto& p:pins())require(read<std::array<uint8_t,16>>(s,s.base+p.rva)==p.bytes,"native code differs at "+hex(p.rva));
+    require(read<uint64_t>(s,s.base+Resource+0x20)==s.base+0x2a96be0&&read<uint64_t>(s,s.base+Locator+0x20)==s.base+0x2a952b0,"native factory descriptor changed");
+#else
+    (void)s;
+#endif
+    streaming(s);
+}
+void gate(const Gate& g,bool play){
+#ifndef MUTANT_MULEAT_GATE
+    require(g.thread&&g.loaded&&g.porter&&g.manager&&(!play||g.play),"requires the game thread and a settled world");
+#else
+    (void)g;(void)play;
+#endif
+}
+void input(const Request& r){
+#ifndef MUTANT_MULEAT_INPUT
+    require((r.kind==Kind::Mule||r.kind==Kind::Demens)&&r.count&&r.count<=IndexLimit&&finite(r.at)&&r.weapon>=-1&&r.weapon<=255,
+            "count must fit the 13-bit actor index; finite X Y Z and weapon 0..255 required");
+#else
+    (void)r;
+#endif
+}
+void world(State& state,const Gate& g,const Log& log){
+#ifndef MUTANT_MULEAT_WORLD
+    if(!g.loaded||state.porter!=g.porter||state.manager!=g.manager){
+        if(state.pending||!state.batches.empty())log("MULEAT world changed: pending request cancelled; actor identities retired without native calls\n");
+        if(state.pending)state.failure="world changed";
+        state.pending=false;state.completed=0;
+        for(auto& b:state.batches)state.retired.push_back(std::move(b));
+        state.batches.clear();
+    }
+#endif
+    state.porter=g.loaded?g.porter:0;state.manager=g.loaded?g.manager:0;
+}
+std::vector<uint64_t> units(const discovery::Sampler& s){
+    const auto m=read<uint64_t>(s,s.base+sp::ActorManagerSlot);require(m!=0,"no actor manager");
+    const auto n=read<int32_t>(s,m+sp::Units);require(n>=0&&n<=int32_t(IndexLimit),"unit list invalid");
+    const auto data=read<uint64_t>(s,m+sp::UnitArray);std::vector<uint64_t> out;
+    for(int32_t i=0;i<n;++i){const auto u=read<uint64_t>(s,data+8*uint64_t(i));require(u!=0,"null unit");out.push_back(u);}return out;
+}
+uint64_t unitOf(const discovery::Sampler& s,uint64_t resource){
+    uint64_t found=0;for(auto u:units(s))if(read<uint64_t>(s,u+sp::UnitResource)==resource){require(!found,"duplicate unit for resource");found=u;}return found;
+}
+uint32_t room(const discovery::Sampler& s){
+    uint32_t high=0;
+    for(auto u:units(s))if(is(s,u,Unit)){
+        const auto first=read<uint32_t>(s,u+sp::UnitFirst),n=read<uint32_t>(s,u+sp::UnitPool);
+        require(first<=IndexLimit&&n<=IndexLimit-first,"MULE index allocation invalid");high=std::max(high,first+n);}
+    return IndexLimit-high;
+}
+void identity(const discovery::Sampler& s,uint64_t object,uint64_t type,const Uuid& uuid){
+    require(is(s,object,type)&&read<Uuid>(s,object+8)==uuid&&(read<uint32_t>(s,object+0x18)&sp::RefMask),"owned object identity/reference changed");
+}
+uint64_t source(const discovery::Sampler& s,const Stream& stream,Kind k){
+    if(!stream.ref)return 0;
+    const auto h=read<uint64_t>(s,stream.ref);require(h!=0,"stream handle missing");
+    const auto e=read<uint64_t>(s,h);require(e!=0,"stream link missing");
+#ifndef MUTANT_MULEAT_STREAM
+    require(read<Uuid>(s,e+0x10)==key(k),"stream UUID mismatch");
+    require((read<uint64_t>(s,h+8)&((uint64_t(1)<<52)-1))==streaming(s),"stream belongs to another manager");
+#endif
+    if(!((read<uint64_t>(s,h+8)>>52)&0x80))return 0;
+    const auto r=read<uint64_t>(s,e+0x20);if(!r)return 0;
+    identity(s,r,Resource,key(k));require(read<uint32_t>(s,r+0x58)==muleType(k),"stream returned the wrong MuleType");return r;
+}
+void ready(const discovery::Sampler& s,uint64_t r,uint64_t body=0){
+#ifndef MUTANT_MULEAT_READY
+    for(auto off:{0x60,0x68,0x70}){const auto p=read<uint64_t>(s,r+off);require(p&&sp::reflectedType(s,s.base,p),"config/unit config/low-LOD resource missing");}
+    if(!body)body=sp::bodyData(s,r);
+    require(body&&is(s,body,0x4af0ee0),"body stream is not GameActorSpecificData");
+    const auto entity=read<uint64_t>(s,body+0x38);
+    require(entity&&sp::reflectedType(s,s.base,entity)&&(read<uint32_t>(s,entity+0x18)&sp::RefMask),"body data/entity stream is not loaded");
+    const auto n=read<uint32_t>(s,entity+sp::EntityComponents);require(n<=sp::MaxComponents,"body component list invalid");
+    const auto components=read<uint64_t>(s,entity+sp::EntityComponents+8);
+    for(uint32_t i=0;i<n;++i){const auto component=read<uint64_t>(s,components+8*i);
+        require(component&&sp::reflectedType(s,s.base,component)&&(read<uint32_t>(s,component+0x18)&sp::RefMask),"body component resource missing");}
+#else
+    (void)s;(void)r;(void)body;
+#endif
+}
+std::vector<uint8_t> weaponIds(const discovery::Sampler& s,uint64_t actor){
+    const auto n=read<int32_t>(s,actor+sp::ActorWeaponIds);require(n>=0&&uint32_t(n)<=sp::MaxWeaponIds,"weapon list invalid");
+    const auto p=read<uint64_t>(s,actor+sp::ActorWeaponIds+8);std::vector<uint8_t> ids;
+    for(int32_t i=0;i<n;++i)ids.push_back(read<uint8_t>(s,p+uint64_t(i)));
+    return ids;
+}
+void weapons(const discovery::Sampler& s,const std::vector<uint8_t>& ids){
+    const auto table=sp::weaponTables(s,s.base);require(table.read,"weapon tables unavailable: "+table.why);
+    for(auto id:ids){const auto why=sp::weaponIncomplete(s,table,id);require(why.empty(),"weapon "+hex(id)+": "+why);
+        const auto entity=sp::weaponEntityBad(s,s.base,table,nullptr,id);require(entity.empty(),"weapon "+hex(id)+": "+entity);}
+}
+void pointers(const discovery::Sampler& s,const Batch& b,uint64_t actor,uint64_t loc){
+#ifndef MUTANT_MULEAT_POINTERS
+    require(read<uint64_t>(s,actor+sp::ActorUnit)==b.unit&&read<uint64_t>(s,actor+0x18)==loc
+        &&read<uint64_t>(s,actor+sp::ActorConfig)==read<uint64_t>(s,b.resource+0x60)
+        &&read<uint64_t>(s,actor+sp::ActorUnitConfig)==read<uint64_t>(s,b.resource+0x68)
+        &&read<uint64_t>(s,actor+sp::ActorStream)==b.resource+0x38&&read<uint64_t>(s,actor+sp::ActorPending),"new actor setup pointers invalid");
+#else
+    (void)s;(void)b;(void)actor;(void)loc;
+#endif
+}
+void locatorActor(const discovery::Sampler& s,const Api& api,const Owned& o,bool active){
+    identity(s,o.locator,Locator,o.locatorKey);
+    // 0x22fa20d writes the id; locator vt[+0xf0] -> 0x22fc940 sets +0x78.
+    const uint32_t id=active?o.id:sp::NoActor;const uint8_t live=active?1:0;
+    api.poke(o.locator+0x7c,&id,4);api.poke(o.locator+0x78,&live,1);
+    require(read<uint32_t>(s,o.locator+0x7c)==id&&read<uint8_t>(s,o.locator+0x78)==live,"locator actor bookkeeping did not read back");
+}
+void releaseActor(const discovery::Sampler& s,const Api& api,const Batch& b,const Owned& o){
+    identity(s,b.resource,Resource,b.uuid);require(unitOf(s,b.resource)==b.unit,"owned unit changed");
+    if(!api.find(o.id)&&is(s,o.actor,Actor)&&read<uint32_t>(s,o.actor+8)==o.id&&read<uint64_t>(s,o.actor+sp::ActorUnit)==b.unit
+       &&read<uint8_t>(s,o.actor+sp::ActorLive)==0){locatorActor(s,api,o,false);api.destroy(o.locator);return;}
+#ifndef MUTANT_MULEAT_OWNED
+    require(api.find(o.id)==o.actor&&is(s,o.actor,Actor)&&read<uint32_t>(s,o.actor+8)==o.id
+        &&read<uint64_t>(s,o.actor+sp::ActorUnit)==b.unit&&read<uint64_t>(s,o.actor+0x18)==o.locator,"owned actor identity changed");
+#endif
+    require(api.release(o.id),"native actor release refused");
+#ifndef MUTANT_MULEAT_RELEASE
+    require(!api.find(o.id)&&read<uint8_t>(s,o.actor+sp::ActorLive)==0,"native actor release not confirmed");
+#endif
+    locatorActor(s,api,o,false);api.destroy(o.locator);
+}
+void finish(const discovery::Sampler& s,const Gate& g,const Api& api,State& state,const Log& log){
+    gate(g,true);pin(s);input(state.wanted);auto& stream=state.streams[index(state.wanted.kind)];
+    const auto r=source(s,stream,state.wanted.kind);if(!r)return;
+    // A second mod-owned reference loads the body: the template never needs a unit or a camp.
+    if(!stream.bodyRef){stream.bodyRef=api.bodyOpen(r);require(stream.bodyRef!=0,"body stream allocation failed");return;}
+    const auto body=sp::streamLoaded(s,stream.bodyRef);if(!body)return;
+#ifndef MUTANT_MULEAT_STREAM
+    const auto originalEntry=read<uint64_t>(s,read<uint64_t>(s,r+0x38));
+    const auto expected=read<Uuid>(s,originalEntry+0x10);
+    const auto entry=read<uint64_t>(s,read<uint64_t>(s,stream.bodyRef));
+    require(read<Uuid>(s,entry+0x10)==expected&&read<Uuid>(s,body+8)==expected,"body stream UUID mismatch");
+#endif
+    ready(s,r,body);const auto config=read<uint64_t>(s,r+0x60);
+    std::vector<uint8_t> want;
+    if(state.wanted.kind==Kind::Demens){want={uint8_t(state.wanted.weapon<0?0x4f:state.wanted.weapon)};weapons(s,want);}
+    else {const auto needs=sp::warriorNeeds(s,s.base,config,nullptr,state.wanted.weapon);
+        require(needs.missing.empty(),needs.missing.empty()?"":needs.missing.front());want=needs.want;weapons(s,want);}
+#ifndef MUTANT_MULEAT_CAPACITY
+    require(state.wanted.count<=room(s),"13-bit MULE actor index exhausted (includes camp and soldier pools)");
+#endif
+    // A new native unit resource per request: the count is read at registration, and never changes a live camp pool.
+    const auto clone=api.clone(r,state.wanted.count,body);require(clone!=0,"resource allocation failed");
+    Batch b;b.request=state.wanted;b.resource=clone;b.uuid=read<Uuid>(s,clone+8);
+    state.batches.push_back(b);auto& made=state.batches.back();state.pending=false;
+    identity(s,clone,Resource,made.uuid);ready(s,clone);
+#ifndef MUTANT_MULEAT_POINTERS
+    require(made.uuid!=key(made.request.kind)&&read<uint32_t>(s,clone+0x20)==made.request.count
+        &&read<uint32_t>(s,clone+0x24)==made.request.count&&!read<uint8_t>(s,clone+0x30),"private resource pool/default fields invalid");
+    for(auto off:{0x60,0x68,0x70,0x80})require(read<uint64_t>(s,clone+off)==read<uint64_t>(s,r+off),"private resource references differ");
+#endif
+    made.listed=true;api.list(clone);made.unit=unitOf(s,clone);
+    require(made.unit&&is(s,made.unit,Unit),"new unit registration failed");
+    const auto count=read<uint32_t>(s,made.unit+sp::UnitPool),first=read<uint32_t>(s,made.unit+sp::UnitFirst);
+    require(count==made.request.count&&first<IndexLimit&&count<=IndexLimit-first,"new pool/index allocation mismatch");
+    auto actors=read<uint64_t>(s,made.unit+sp::UnitActors);
+    // Validate every slot before native insertion; malformed/derived objects cannot escape validation.
+    for(uint32_t i=0;i<count;++i){const auto a=read<uint64_t>(s,actors+8*i);
+        require(is(s,a,Actor)&&read<uint8_t>(s,a+sp::ActorLive)==0&&(read<uint32_t>(s,a+8)&sp::NoActor)==((1u<<13)|(first+i)),"new pool slot invalid");}
+    for(uint32_t i=0;i<count;++i){
+        Vec3 at=made.request.at;if(count>1){const double angle=6.283185307179586*i/count;const double radius=2.5*std::sqrt(double(count));at[0]+=radius*std::cos(angle);at[1]+=radius*std::sin(angle);}
+        const auto locator=api.locator(at);require(locator!=0,"locator allocation failed");
+        Owned o;o.locator=locator;o.locatorKey=read<Uuid>(s,locator+8);
+        Setup setup;setup.at=at;setup.locator=locator;setup.config=config;setup.variation=read<uint64_t>(s,clone+0x80);
+        const auto expected=read<uint64_t>(s,actors+8*i);o.id=read<uint32_t>(s,expected+8);o.actor=expected;setup.name=sp::mapHash(o.id)^0x6d756c65u; // distinct AI name keys within every owned pool
+#ifndef MUTANT_MULEAT_LEDGER
+        made.actors.push_back(o); // receipt BEFORE the call, including a native insertion that throws
+#endif
+        const auto id=api.insert(made.unit,setup);
+        require(id==o.id&&api.find(id)==expected&&read<uint8_t>(s,expected+sp::ActorLive)==1,"new ID lookup/pool mismatch; receipt retained for release");
+#ifndef MUTANT_MULEAT_POINTERS
+        locatorActor(s,api,o,true);
+#endif
+        pointers(s,made,expected,locator);
+        auto actual=weaponIds(s,expected);
+        if(made.request.weapon>=0||made.request.kind==Kind::Demens){std::fill(actual.begin(),actual.end(),uint8_t(made.request.weapon>=0?made.request.weapon:0x4f));}
+        else if(actual.size()==want.size())actual=want;
+        weapons(s,actual);
+        if(!actual.empty())api.poke(read<uint64_t>(s,expected+sp::ActorWeaponIds+8),actual.data(),actual.size());
+        require(weaponIds(s,expected)==actual,"actor weapon ids did not read back");
+#ifdef MUTANT_MULEAT_LEDGER
+        made.actors.push_back(o);
+#endif
+        log("MULEAT made "+std::string(name(made.request.kind))+" id "+hex(id)+" actor "+hex(expected)+" locator "+hex(locator)+" at "+std::to_string(at[0])+" "+std::to_string(at[1])+" "+std::to_string(at[2])+"; no patrol/camp supplied\n");
+    }
+    state.completed=count;
+    log("MULEAT complete requested "+std::to_string(count)+" owned "+std::to_string(made.actors.size())+" pool "+std::to_string(count)+"\n");
+}
+}
+const char* location(Kind k){return k==Kind::Mule?"ds/entities/npc/mule/mule_game_actor":"ds/entities/npc/mule/demens_game_actor";}
+Uuid key(Kind k){return k==Kind::Mule?Uuid{{0x2b,0x87,0x59,0xa8,0x26,0xc4,0x43,0x99,0x9f,0x27,0xa2,0xb9,0x26,0x0f,0x43,0x2c}}:
+    Uuid{{0xa2,0xc5,0x8a,0x1d,0x75,0x14,0x4a,0x7f,0x89,0x2f,0xa3,0xeb,0x36,0xdf,0x74,0xdc}};}
+uint32_t muleType(Kind k){return k==Kind::Mule?0:2;}
+const std::vector<Pin>& pins(){static const std::vector<Pin> p={
+    {Factory,{0x48,0x89,0x5c,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x44,0x0f,0xb6,0x49,0x04,0x4c}},
+    {Insert,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48}},
+    {0x2a952b0,{0x48,0x85,0xd2,0x74,0x08,0x48,0x8b,0xca,0xe9,0x53,0x32,0x00,0x00,0xc3,0xcc,0xcc}},
+    {0x2a96be0,{0x48,0x85,0xd2,0x74,0x4c,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xca,0x48,0x8b,0xda}},
+    {0x2aae2d0,{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x41,0x54,0x41,0x55,0x41}},
+    {arenaload::StreamLinkFn,{0x48,0x89,0x5c,0x24,0x20,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57}},
+    {arenaload::StreamAskFn,{0x48,0x8b,0x02,0x4c,0x8b,0x08,0x4d,0x85,0xc9,0x74,0x20,0x49,0x83,0x79,0x10,0x00}},
+    {arenaload::StreamRequestFn,{0x40,0x55,0x56,0x57,0x41,0x56,0x48,0x83,0xec,0x58,0x48,0x8b,0x05,0x9f,0x1e,0x18}},
+    {arenaload::StreamReleaseFn,{0x40,0x56,0x41,0x54,0x48,0x81,0xec,0x88,0x00,0x00,0x00,0x80,0xb9,0x99,0x00,0x00}},
+    {arenaload::StreamUnlinkFn,{0x40,0x56,0x57,0x48,0x83,0xec,0x28,0x80,0xb9,0x99,0x00,0x00,0x00,0x00,0x48,0x8b}}};return p;}
+std::optional<Command> parse(const std::string& text,const std::string& stamp){
+    std::istringstream in(text);std::vector<std::string> v;for(std::string x;in>>x;)v.push_back(x);
+    if(v.size()<2||stamp.empty()||v.back()!=stamp)return {};
+    v.pop_back();Command c;
+    if(v[0]=="mulecensus"&&v.size()==1)c.verb=Verb::Census;
+    else if(v[0]=="muleat_release"&&v.size()==1)c.verb=Verb::Release;
+    else if(v[0]=="muleat_drop"&&v.size()==1)c.verb=Verb::Drop;
+    else if(v[0]=="muleat"&&(v.size()==6||v.size()==7)){
+        c.verb=Verb::At;if(v[1]=="mule")c.request.kind=Kind::Mule;else if(v[1]=="demens")c.request.kind=Kind::Demens;else return {};
+        try{size_t n=0;auto value=std::stoull(v[2],&n);if(n!=v[2].size()||value>UINT32_MAX||v[2][0]=='-')return {};c.request.count=uint32_t(value);
+            for(size_t i=0;i<3;++i){c.request.at[i]=std::stod(v[i+3],&n);if(n!=v[i+3].size())return {};}
+            if(v.size()==7){if(v[6].rfind("weapon=",0)!=0)return {};auto w=v[6].substr(7);auto id=std::stoul(w,&n,0);if(n!=w.size()||id>255)return {};c.request.weapon=int(id);}
+            input(c.request);
+        }catch(const std::exception&){return {};}
+    }else return {};
+    return c;
+}
+bool spawn(const discovery::Sampler& s,const Request& r,const Gate& g,const Api& api,State& state,const Log& log){
+    world(state,g,log);
+    try{gate(g,true);input(r);pin(s);require(!state.pending,"another request is awaiting its stream");
+        auto& stream=state.streams[index(r.kind)];
+        if(!stream.ref){stream.ref=api.open(r.kind);require(stream.ref!=0,"stream allocation failed");}
+        state.wanted=r;state.pending=true;state.completed=0;state.failure.clear();log("MULEAT queued "+std::string(name(r.kind))+" count "+std::to_string(r.count)+" Location "+location(r.kind)+"\n");return true;
+    }catch(const std::exception& e){state.failure=e.what();log(std::string("MULEAT refused: ")+e.what()+"\n");return false;}
+}
+void tick(const discovery::Sampler& s,const Gate& g,const Api& api,State& state,const Log& log){
+    world(state,g,log);if(!state.pending||!g.play||!g.loaded||!g.thread)return;
+    try{finish(s,g,api,state,log);}catch(const std::exception& e){state.pending=false;state.failure=e.what();log(std::string("MULEAT refused: ")+e.what()+"; receipts retained for release/drop\n");
+        // Stop a malformed new actor from being realized before a later cleanup attempt.
+        for(auto& b:state.batches)for(auto& o:b.actors)try{if(api.find(o.id)==o.actor&&read<uint64_t>(s,o.actor+sp::ActorUnit)==b.unit){const uint8_t one=1;api.poke(o.actor+sp::ActorNoLod,&one,1);}}catch(const std::exception&){log("MULEAT actor quarantine identity unreadable; left untouched\n");}}
+}
+bool release(const discovery::Sampler& s,const Gate& g,const Api& api,State& state,const Log& log){
+    world(state,g,log);try{gate(g,false);pin(s);state.pending=false;
+        for(auto& b:state.batches)while(!b.actors.empty()){releaseActor(s,api,b,b.actors.back());b.actors.pop_back();}
+        log("MULEAT release: owned actors gone; no reinforcement/camp/route entries were created\n");return true;
+    }catch(const std::exception& e){log(std::string("MULEAT release refused: ")+e.what()+"\n");return false;}
+}
+bool drop(const discovery::Sampler& s,const Gate& g,const Api& api,State& state,const Log& log){
+    world(state,g,log);try{gate(g,false);pin(s);
+        auto one=[&](Batch& b,bool retired){identity(s,b.resource,Resource,b.uuid);const auto u=unitOf(s,b.resource);
+#ifndef MUTANT_MULEAT_DROP
+            require(retired||b.actors.empty(),"release the owned actors first");
+            if(u){const auto n=read<uint32_t>(s,u+sp::UnitPool);const auto a=read<uint64_t>(s,u+sp::UnitActors);require(n<=IndexLimit,"pool invalid");
+                for(uint32_t i=0;i<n;++i)require(!read<uint8_t>(s,read<uint64_t>(s,a+8*i)+sp::ActorLive),"unit still has live actors");}
+#endif
+            if(u){require(b.listed&&u==b.unit,"unit ownership changed");api.unlist(b.resource);require(!unitOf(s,b.resource),"unit removal not confirmed");}
+            // Retired ids never enter native lookup/release. Only still-held, UUID-verified locators are destroyed.
+            while(!b.actors.empty()){const auto& o=b.actors.back();locatorActor(s,api,o,false);api.destroy(o.locator);b.actors.pop_back();}api.destroy(b.resource);};
+        while(!state.batches.empty()){one(state.batches.back(),false);state.batches.pop_back();}
+        while(!state.retired.empty()){one(state.retired.back(),true);state.retired.pop_back();}
+        for(size_t i=0;i<state.streams.size();++i){auto& stream=state.streams[i];if(!stream.ref)continue;
+            source(s,stream,i==0?Kind::Mule:Kind::Demens); // verify the reference's key before releasing it
+            if(stream.bodyRef){api.request(stream.bodyRef,0);api.unlink(stream.bodyRef);stream.bodyRef=0;}
+            api.request(stream.ref,0);api.unlink(stream.ref);stream={};}
+        state.pending=false;log("MULEAT drop: owned pools and streaming references released\n");return true;
+    }catch(const std::exception& e){log(std::string("MULEAT drop refused: ")+e.what()+"\n");return false;}
+}
+void census(const discovery::Sampler& s,const State& state,const Log& log){
+    try{for(auto u:units(s))if(is(s,u,Unit)){const auto r=read<uint64_t>(s,u+sp::UnitResource);const auto n=read<uint32_t>(s,u+sp::UnitPool);const auto a=read<uint64_t>(s,u+sp::UnitActors);uint32_t live=0;
+            require(n<=IndexLimit,"pool count invalid");for(uint32_t i=0;i<n;++i)live+=read<uint8_t>(s,read<uint64_t>(s,a+8*i)+sp::ActorLive)!=0;
+            log("MULECENSUS resource "+hex(r)+" unit "+hex(u)+" MuleType "+std::to_string(read<uint32_t>(s,r+0x58))+" pool "+std::to_string(n)+" live "+std::to_string(live)+" body "+hex(sp::bodyData(s,r))+"\n");}
+        size_t owned=0;for(auto& b:state.batches)owned+=b.actors.size();log("MULECENSUS owned "+std::to_string(owned)+" pending "+std::to_string(state.pending)+" retired pools "+std::to_string(state.retired.size())+"\n");
+    }catch(const std::exception& e){log(std::string("MULECENSUS unknown: ")+e.what()+"\n");}
+}
+void command(const discovery::Sampler& s,const Command& c,const Gate& g,const Api& api,State& state,const Log& log){
+#ifndef MUTANT_MULEAT_LAB
+    if(!g.lab){log("MULEAT refused: lab command requires puppet_probe\n");return;}
+#endif
+    if(c.verb==Verb::At)spawn(s,c.request,g,api,state,log);
+    else if(c.verb==Verb::Release)release(s,g,api,state,log);
+    else if(c.verb==Verb::Drop)drop(s,g,api,state,log);
+    else census(s,state,log);
+}
+Api native(discovery::Sampler& s){
+#ifndef _WIN32
+    (void)s;throw std::runtime_error("MULEAT natives require Windows");
+#else
+    pin(s);const uint64_t B=s.base;const auto wa=sp::nativeWarriors(s);const auto ma=sp::nativeMules(s);auto streamApi=arenaload::native(B);Api a;
+    a.list=wa.list;a.unlist=wa.unlist;a.destroy=wa.release;a.find=ma.findActor;a.release=ma.release;a.poke=ma.poke;
+    auto create=[B,wa](uint64_t type){auto p=reinterpret_cast<uint64_t(*)(uint64_t)>(B+Factory)(B+type);if(p)wa.addRef(p);return p;};
+    static uint64_t serial=0;
+    auto uuid=[](){Uuid id{{0x6f,0x70,0x65,0x6e,0x73,0x74,0x72,0x61}};const auto n=++serial;std::memcpy(id.data()+8,&n,8);return id;};
+    auto openPath=[streamApi](const std::string& path,const Uuid& key){
+        struct Storage {uint64_t cell,handle[2];struct {const char* text;uint32_t hash,pad;} location;
+            struct {uint32_t count,hash,length,capacity;char text[256];} string;};
+        // Storage has process lifetime: the streaming manager may retain the String and handle after world teardown.
+        require(path.size()<256,"stream Location too long");auto* x=new Storage{};x->string.count=0x10000000;x->string.hash=0xffffffff;x->string.length=uint32_t(path.size());x->string.capacity=256;
+        std::memcpy(x->string.text,path.c_str(),path.size()+1);x->location={x->string.text,0xffffffff,0};x->cell=reinterpret_cast<uint64_t>(x->handle);
+        const auto ref=reinterpret_cast<uint64_t>(&x->cell);streamApi.link(ref,reinterpret_cast<uint64_t>(&x->location),key);streamApi.request(ref,8);return ref;};
+    a.open=[openPath](Kind k){return openPath(location(k),key(k));};
+    a.bodyOpen=[openPath,&s](uint64_t r){const auto h=read<uint64_t>(s,r+0x38),e=read<uint64_t>(s,h);const auto text=read<uint64_t>(s,e);
+        std::string path;for(size_t i=0;i<256;++i){const auto c=read<char>(s,text+i);if(!c)return openPath(path,read<Uuid>(s,e+0x10));path+=c;}
+        throw std::runtime_error("body Location too long");return uint64_t(0);};
+    a.request=streamApi.request;a.unlink=streamApi.unlink;
+    a.clone=[wa,create,uuid,streamApi,&s](uint64_t source,uint32_t count,uint64_t body){const auto r=create(Resource);if(!r)return uint64_t(0);
+        try{const auto id=uuid();wa.poke(r+8,id.data(),16);
+            // Native constructor owns its own body handle; never memcpy a StreamingRef.
+            for(auto off:{0x60,0x68,0x70,0x80}){const auto p=read<uint64_t>(s,source+off);if(p)wa.addRef(p);wa.poke(r+off,&p,8);}
+            for(auto off:{0x28,0x50,0x58,0x7c}){const auto v=read<uint32_t>(s,source+off);wa.poke(r+off,&v,4);}
+            const auto flags=read<uint16_t>(s,source+0x88);wa.poke(r+0x88,&flags,2);const int32_t unlimited=-1;wa.poke(r+0x78,&unlimited,4);
+            wa.poke(r+0x20,&count,4);wa.poke(r+0x24,&count,4);const uint8_t noDefault=0;wa.poke(r+0x30,&noDefault,1);wa.link(r+0x38,body);streamApi.request(r+0x38,8);return r;
+        }catch(...){wa.release(r);throw;}};
+    a.locator=[wa,create,uuid](const Vec3& at){const auto p=create(Locator);if(!p)return uint64_t(0);const auto id=uuid();wa.poke(p+8,id.data(),16);wa.poke(p+0x20,at.data(),24);return p;};
+    a.insert=[B](uint64_t u,const Setup& setup){uint32_t id=sp::NoActor;const bool made=reinterpret_cast<bool(*)(uint64_t,const Setup*,uint32_t*)>(B+Insert)(u,&setup,&id);return made?id:sp::NoActor;};
+    return a;
+#endif
+}
+}

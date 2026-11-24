@@ -97,6 +97,7 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
   - [Display vehicle wheels: spin and steering](#display-vehicle-wheels-spin-and-steering)
   - [Vehicles left by other players: the game's online-vehicle request](#vehicles-left-by-other-players-the-games-online-vehicle-request)
 - Enemies, BTs and bosses
+  - [MULEs and Demens without a camp](#mules-and-demens-without-a-camp)
   - [Enemies: the game actor manager](#enemies-the-game-actor-manager)
   - [BTs: what destroys a gazer, and the catcher command](#bts-what-destroys-a-gazer-and-the-catcher-command)
   - [Real captures and the end-of-fight message](#real-captures-and-the-end-of-fight-message)
@@ -11975,3 +11976,154 @@ Expect `godmode.flags` 58720256 (`0x3800000`) and `godmode.blood` equal to `full
 `reasserts` when the game clears a flag, no Game Over from blood, and `catches_ended` rising each time a titan or the
 whale grabs him, with no Annihilation. A Game Over with Annihilation and `catches_ended` unchanged would point to the
 game-flow requests above (not a catch).
+
+
+## MULEs and Demens without a camp
+
+**Evidence:** Static, read-only inspection on 2026-11-24 of the pinned executable identified in this record's
+introduction, plus previously extracted resource files and their prefetch dependency graph. No game was run for
+this change. `mod/muleat.*` implements the typed API and command-file adapter. Runtime spawning, navigation,
+combat, damage and teardown remain **unknown** until the live probe below passes.
+
+### Classes, kinds and resource keys
+
+MULEs and Homo Demens share `DSMuleGameActorUnitResource` (`0x4c0dc60`, size `0x90`),
+`DSMuleGameActorUnit` (`0x4c0d9b0`) and `DSMuleGameActor` (`0x4c0d8f0`). The corresponding vtables are
+`0x3db4f58`, `0x3db71b8` and `0x3db7078`. Runtime reads follow reflected base descriptors rather than accepting
+only one exact actor or unit vtable.
+
+`EDSMuleType` (`0x4c0e698`) has five values. Its five 0x28-byte entries at `0x3db7cf0` contain the value followed
+by its name pointer: **0 Normal, 1 Friendly, 2 Demens, 3 Warriors_Particle, 4 Warriors_Battle**. Thus the observed
+128-slot type-3 pool is a particle warrior resource (behavior unknown); it is neither ordinary MULEs nor terrorists. Type 4 is the
+battlefield soldier kind, shared by the era-specific warrior resources.
+
+These keys come from the resource files' object headers, not from a guessed scene instance UUID. UUIDs below
+are the 16 bytes in file order, as the streaming reference stores them.
+
+| Kind | Location | Unit resource ObjectUUID | Default pool |
+|---|---|---|---|
+| mule | `ds/entities/npc/mule/mule_game_actor` | `2b8759a826c443999f27a2b9260f432c` | 32 |
+| demens | `ds/entities/npc/mule/demens_game_actor` | `a2c58a1d75144a7f892fa3eb36df74dc` | 90 |
+
+The MULE file also contains resource `cec4d3a2cbbd4a639b8132a368ccdfd2` with pool 64. The selected ordinary
+resource has MaxEntityCount 4; the second has 16. The Demens resource has MaxEntityCount 24. The command creates
+its own resources with both counts set to the requested N; it never enlarges an existing camp's live pool.
+
+The prefetch graph directly names the ordinary MULE resource from eastern camp files `ml101/ml101`,
+`ml102/ml102`, central camps `ml201/ml201`, `ml202/ml202`, `ml203`, `ml204/ml204`, `ml205/ml205`, and both
+worlds' `leveldata/gl_pg`. Camp prefixes are
+`levels/worlds/_l100_area01/leveldata/gl_ld/gl_ld_common/enemy/` in the east and
+`levels/worlds/_l200_area02/leveldata/gl_ld/gl_ld_common/enemy/` in the centre. Demens parents include central
+`tr201/tr201`, `tr202/tr202`, `tr204/tr204` and `tr_m00960/tr_m00960`, plus both `gl_pg` files. These are
+**authored dependencies**, not evidence that every resource is resident in every ordinary-world location.
+A subsequently supplied read-only process census confirms all four pools (ordinary 32 and 64, Demens 90,
+Friendly 48) and loaded MULE/Demens bodies at three ordinary-world positions, including open ground, a MULE camp
+and a BT area. It independently matches the unit and body keys above. See the
+[residency record](../docs/verification/offsets.md#mule-and-demens-resource-residency). No direct spawn was tested
+in that census; current residency remains world-state dependent and is reported by `mulecensus`.
+
+Both files depend on `mule_configs`, `mule_game_actor_low_resources` and their body entity file (`pe_mule` or
+`pe_demens`) under `ds/entities/npc/mule/`. They contain `GameActorSpecificData` objects as well: the ordinary
+resource's body key is `53569bbeaf674a1e9238cec6e42424ee`, and the Demens body's key is
+`f75e4875087d4896a7a9a9c7d8f08f94`.
+
+### Direct loading, pools and insertion
+
+The streaming manager's `0x1de3f30(manager, ref, Location*, UUID*)` and `0x1ddf0f0(manager, ref, level)` support
+unit resources as targets as well as arena collections. `muleat` links a mod-owned reference to the unit key and
+requests level 8. After it loads, a second mod-owned reference uses the Location and UUID of its `+0x38` body
+link. This requests body data without registering a camp, loading camp scenes or borrowing the game's body
+handle. The two references are retained through actor lifetime and released/unlinked by drop.
+
+The reflected allocator `0x19f4830(type)` calls the type's constructor and returns its allocation. The resource
+constructor `0x2a96be0` creates its own StreamingRef, sets normal kind 0 and null config references. A private
+resource is constructed, assigned a unique UUID, given counted references to the template's `+0x60`, `+0x68`,
+`+0x70` and optional `+0x80`, and linked to the loaded body with `0x1ddb370`. Scalars `+0x28`, `+0x50`, `+0x58`,
+`+0x7c` and `+0x88` retain the template's values. `+0x30` is cleared so a private pool cannot become the default reinforcement unit.
+`+0x20` and `+0x24` receive N before registration through
+`0x22facd0`. The constructor's stream handle is never copied from another resource.
+
+**Binary-proven ceiling:** `0x22fade2..0x22fadf4` (the check at `0x22fade8`) refuses registration when
+`first pool index + MaxInstanceCount > 0x2000`. `0x22fadb3..0x22fadc5` finds the highest end index among units
+of the same class. Insertion masks an actor index with `0x1fff` at `0x2dcff82`. This gives 8192 indices shared
+by the MULE-family units, including camps and Cliff's soldiers. This is a game limit, not an 8-actor command cap.
+Each request creates another pool sized to N, so later requests do not require rewriting an active unit's arrays.
+Empty owned pools remain allocated until `muleat_drop`; drop them to reclaim their index ranges.
+
+The unit insertion virtual `+0x28` is `0x2dcff20`: find a free actor, mark it live, call its initializer virtual
+`+0xb8`, return its ID, then call the unit's virtual `+0x100`. The MULE initializer is `0x2aae2d0`. The supplied
+0x70-byte setup matches the reinforcement request's allocation at `0x2b2e22b..0x2b2e321`: position `+0x8`,
+rotation `+0x20`, locator `+0x48`, config `+0x58`, variation `+0x60`, lifetime float `+0x68`. Direct insertion
+avoids the reinforcement request's loaded-patrol-path UUID lookup and its create-at-node-0 step. It creates no
+reinforcement ID/lifetime arrays, camp map or route map entries.
+
+### Locator, AI and equipment
+
+A null locator is unsafe for Demens: `0x2aae65d..0x2aae66a` branches on resource MuleType 2 and reads
+`locator+0xea` without another null check. `DSMuleGameActorLocator` has descriptor `0x4c0da70`, constructor
+`0x2a952b0` (calls `0x2a98510`) and size `0x110`. The mod allocates a native locator per actor, assigns its UUID
+and position, leaves its camp/path/fact references at their constructor defaults and retains it until native
+actor release is confirmed. After insertion it mirrors `0x22fa206..0x22fa213`: the returned ID at locator
+`+0x7c`, then the flag at `+0x78` (the locator's `+0xf0` thunk `0x2a96b60` jumps to `0x22fc940`, which only
+writes that byte). These two fields are cleared after confirmed release. The base actor initializer already
+registers the locator UUID to actor ID through `0x22fb3e0` (`0x22f7bc7..0x22f7bde`). It does not use the derived `DSFriendlyMuleGameActorLocator` descriptor `0x4c0dde0`.
+
+The initializer stores config/unit config/body-stream pointers and allocates its own pending spawn record at
+`0x2aae6ac..0x2aae6bd`. The locator-free branch skips authored-locator setup at `0x2aae78f`, but this command
+uses a real default locator for both kinds. That branch and `0x2aaebcb` establish that actor creation invokes
+the normal AI registration machinery; they do **not** establish working camp-free navigation or aggro. No alert
+state or camp-global fact is forced. Whether a default locator needs an authored patrol assignment or an explicit
+alert command to fight is **unknown**. Verify target selection, movement and direct damage in the live probe.
+
+A narrower binary result is established: `0x2aae8a9..0x2aae939` fills the actor's patrol array at `+0xf60`
+through `0x2aac070` only when the effective kind is **1 Friendly**. Normal MULEs (0) and Demens (2) skip that
+block. Their initializer does not require a loaded patrol path. The locator's reflected members contain
+variation settings, facts and baggage/group inputs, rather than a mandatory patrol path. Later AI graph and
+world-navigation requirements remain unverified.
+
+Demens initialization at `0x2aae543..0x2aae58c` gives type 2 an actor weapon list containing `0x4f`
+(`DemensAssaultRifle`); ordinary MULEs copy `config+0x20`. `weapon=0xNN` overrides every allocated weapon slot
+after insertion, before the update can realize a body. Binary enum examples: `0x3d MultiRod`,
+`0x3f EnemyRubberAssaultRifle`, `0x4f DemensAssaultRifle`, `0x50 DemensShotGun`. Every selected weapon must have
+complete registered parameters and a loaded entity resource, using the existing warrior checks. No invented
+weapon variant numbers or fallback to Cliff's soldier kind are used.
+
+### Commands and job API
+
+`muleat KIND N X Y Z [weapon=0xNN] STAMP` accepts `mule` or `demens`. The request streams asynchronously;
+`mulecensus STAMP` prints pool/live/body data and owned count. `muleat_release STAMP` releases owned actors;
+`muleat_drop STAMP` then removes empty owned pools and releases both source streams. The command file requires
+`puppet_probe`; spawning requires settled gameplay on the game thread. Release/drop also work during a settled
+game event. Every called native is checked against pinned bytes, including the existing unit/weapon adapters.
+
+For Strandbox/jobs, own one `mod::muleat::State` per group and pass `Request{kind,count,position,weapon}` to
+`spawn`, then call `tick` on the game thread. `State.pending`, `completed` and `failure` distinguish a queued,
+completed or refused request. Call `release` and then `drop` at job cleanup. These typed functions require world
+conditions but do not require a lab gate. The command wrapper supplies the lab gate. Wiring this API into the
+editor's kind catalogue and job action dispatcher remains an integration step.
+
+At a load, Game Over, porter change or actor-manager change, pending work is cancelled and active ledgers are
+retired before any native operation. Retired IDs never enter native lookup or release in the new world. Drop
+can reclaim their held locators and private resources only after UUID/reference checks and confirmation that
+no current unit has a live actor. If identity cannot be established, drop refuses and retains the receipt.
+Streaming storage itself has process lifetime; its engine requests are released by drop.
+
+### Required live probe
+
+Use a settled open-world position with loaded ground, far from every camp. Record any loaded patrol paths with
+`humaninv`; this spawner never queries or borrows them.
+Append the current run stamp to every command, and wait for each requested completion before continuing:
+
+1. `mulecensus`; record existing pools and live counts.
+2. `muleat mule 1 X Y Z`; wait for `MULEAT complete requested 1 owned 1 pool 1`; then `mulecensus` must show
+   a new type-0 pool, one live actor and a nonzero body stream. Read its process state: native ID lookup, locator,
+   world position, pending record, LOD 2, resolved body, weapon entity and AI target. Confirm animation and direct
+   damage. Lack of movement or attacks is a failed AI probe, even when insertion succeeds.
+3. `muleat demens 1 X Y Z`; expect another private pool of type 2 and the same state checks with weapon `0x4f`.
+4. `muleat_release`; `mulecensus` must show owned 0 and both private pools live 0. Original camp counts stay intact.
+5. `muleat_drop`; `mulecensus` must show both private pools absent and owned 0. Verify owned stream requests gone.
+6. Repeat with `muleat mule 17 X Y Z weapon=0x3d`, release/drop, then with one actor alive across a world reload:
+   the log must retire its old identity, and subsequent release must never call native release with that old ID.
+   Drop either verifies and reclaims the retired resources or names the failed identity check.
+
+No successful in-game spawn, AI or teardown claim follows from the game-free fake tests alone.
