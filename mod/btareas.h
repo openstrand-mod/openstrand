@@ -275,7 +275,17 @@ private:
 constexpr uint64_t HuntersRequest=0x29b8b50,HuntersDismiss=0x29b99c0,HuntersHeld=0x158;constexpr float HuntersRadius=45;
 constexpr std::array<uint8_t,16> HuntersRequestBytes{{0x40,0x53,0x55,0x56,0x57,0x41,0x54,0x41,0x56,0x41,0x57,0x48,0x81,0xec,0x80,0x00}};
 constexpr std::array<uint8_t,16> HuntersDismissBytes{{0x40,0x57,0x48,0x83,0xec,0x50,0x48,0x8b,0x05,0x63,0x76,0x5a,0x02,0x48,0x33,0xc4}};
-struct HandsApi {std::function<void(uint64_t manager,const Vec3&,float radius,bool flag)> request;std::function<void(uint64_t manager)> dismiss;};
+// Live hw3 (2026-11-25): in the game's own chain (the porter walking into gazers) the crowd that comes is attached at
+// H+0x140 (the weak link to an object of the class the request keeps at +0x158), with +0x158 empty, and the manager's
+// +0x18..+0x2c then follow the porter; after our request +0x140 stayed empty. So handsAt attaches the crowd it asked for:
+// H+0x140 pointed at the kept object the engine's way (weakSet: unlink 0x191c810, store, link 0x191c790), and
+// handsRelease points it back to nothing before the give-back. Whether that brings the hands is the live question.
+constexpr uint64_t HuntersAttached=0x140,WeakLinkFn=0x191c790,WeakUnlinkFn=0x191c810;
+constexpr std::array<uint8_t,16> WeakLinkBytes{{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf9,0x48,0x8b,0x09,0x48,0x85,0xc9,0x74}};
+constexpr std::array<uint8_t,16> WeakUnlinkBytes{{0x40,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf9,0x48,0x8b,0x09,0x48,0x85,0xc9,0x0f}};
+struct HandsApi {std::function<void(uint64_t manager,const Vec3&,float radius,bool flag)> request;std::function<void(uint64_t manager)> dismiss;
+    std::function<void(uint64_t ref,uint64_t target)> weakSet;};
+uint64_t huntersAttached(const discovery::Sampler&);   // H+0x140 (0: none, or no manager)
 std::string handsPins(const discovery::Sampler&);
 uint64_t huntersHeld(const discovery::Sampler&);   // H+0x158 (0: no crowd, or no manager)
 bool handsAt(const discovery::Sampler&,const Vec3&,const Gate&,const HandsApi&,const Log&);
