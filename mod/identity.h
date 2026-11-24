@@ -1,3 +1,3 @@
 #pragma once
 #include <array>
-namespace mod { constexpr std::array<unsigned char,16> WireBuild = {204,193,41,99,241,251,51,134,86,120,168,49,233,65,246,194}; }
+namespace mod { constexpr std::array<unsigned char,16> WireBuild = {186,12,13,82,162,251,120,28,42,219,30,49,205,167,94,255}; }
