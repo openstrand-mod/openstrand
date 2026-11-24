@@ -183,6 +183,10 @@ std::string json(const Snapshot& s){
             if(m.known){o<<",\"target_distance\":"<<m.distance<<",\"flags\":"<<m.flags<<",\"no_move\":"<<((m.flags&multiboss::TitanNoMove)?"true":"false")
                 <<",\"move_flag\":";if(m.moving)o<<(*m.moving?"true":"false");else o<<"null";
                 o<<",\"start_move_distance\":";opt(o,m.startMove);o<<",\"end_move_distance\":";opt(o,m.endMove);}
+            // The move helper and the path it names (path=hold: its own ring, not the global titan path).
+            o<<",\"move_helper\":";if(m.helper)o<<"\""<<hex(m.helper)<<"\"";else o<<"null";
+            o<<",\"path\":";if(m.helper&&m.helperPath)o<<"\""<<hex(m.helperPath)<<"\"";else o<<"null";
+            o<<",\"own_path\":"<<(m.helper&&m.own?"true":"false")<<",\"path_nodes\":"<<m.helperPlaces.size();
             o<<"}";}
         o<<",\"actions\":[";
         for(size_t j=0;j<a.actions.size();++j){if(j)o<<",";auto& x=a.actions[j];o<<"{\"id\":"<<x.id<<",\"result_address\":\""<<hex(x.result)<<"\",\"wait_timer\":";opt(o,x.timer);o<<"}";}

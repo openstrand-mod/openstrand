@@ -171,6 +171,37 @@ int main(){
             at(E+EntityPlace,0,0,0);
             w.put(K+ComponentEntity,uint64_t(0x123));t=look(0,-40,0);CHECK(t.find("no DSCatcherTitanComponent")!=std::string::npos&&t.find("walks")==std::string::npos);
         }
+        {   // The titan's own move helper (path=hold): the AIIndividualComponent's agent holds it; the path its weak
+            // reference names (helper+0x80 = route+0x90) is the one the move action reads, so the verdict takes it: a
+            // ring around the titan keeps it in place while the global path would make it walk. Another entity's helper
+            // on this agent names nothing of this titan.
+            World w;const uint64_t T=w.territory(Titan,1);w.fight(T,Titan);auto s=w.sampler();
+            const uint64_t E=0x900000,L=0x910000,K=0x920000,Prm=0x930000,AI=0x9a0000,Host=0x9b0000,Agent=0x9c0000,HA=0x9d0000,H=0x9e0000,Own=0xa00000;
+            w.zero(E,0x100);w.put(E+EntityComponents,int32_t(2));w.put(E+EntityComponentArray,L);w.put(L,AI);w.put(L+8,K);
+            w.zero(K,0xdc0);w.put(K,World::B+TitanComponentClass);w.put(K+ComponentEntity,E);w.put(K+TitanParameterSlot,Prm);
+            w.zero(Prm,0x50);w.put(Prm+StartMoveDistance,20.f);w.put(Prm+EndMoveDistance,8.f);
+            w.zero(AI,0x60);w.put(AI,World::B+AIIndividualClass);w.put(AI+ComponentEntity,E);w.put(AI+IndividualHost,Host);
+            w.zero(Host+HostAgent,8);w.put(Host+HostAgent,Agent);w.zero(Agent,0x30);w.put(Agent,World::B+AgentClass);w.put(Agent+AgentHelpers,int32_t(2));w.put(Agent+AgentHelperArray,HA);
+            w.put(HA,uint64_t(0x9f0000));w.zero(0x9f0000,0xb0);w.put(uint64_t(0x9f0000),World::B+0x3db1d00);   // another kind of helper
+            w.put(HA+8,H);w.zero(H,0xb0);w.put(H,World::B+MoveHelperClass);w.put(H+HelperEntity,E);
+            auto at=[&](uint64_t a,double x,double y,double z){w.put(a,x);w.put(a+8,y);w.put(a+16,z);};
+            at(E+EntityPlace,0,0,0);at(K+TitanTarget,0,-40,0);w.put(K+TitanTargetDistance,40.f);w.put(K+TitanFlags,uint32_t(0));
+            const uint64_t P=0x700000,N=0x701000;w.zero(P,0xb0);w.put(P,World::B+TitanPathClass);w.put(P+TitanPathNodes,int32_t(3));w.put(P+TitanPathNodeArray,N);
+            for(uint64_t k=0;k<3;++k){const uint64_t node=N+0x100+0x100*k;w.zero(node,0x40);w.put(N+8*k,node);at(node+NodePlace,0,k?-50.0*double(k):0.0,0);}
+            w.put(World::B+TitanPathSlot,P+TitanPathWeak);
+            w.put(H+HelperPath,P+TitanPathWeak);   // as its init left it: the global path
+            auto c=read(s);CHECK(c.titans.size()==1&&c.titans[0].helper==H&&c.titans[0].helperPath==P&&!c.titans[0].own);
+            std::string t=text(c);CHECK(t.find("move helper 0x9e0000 path 0x700000 (the titan path)")!=std::string::npos&&t.find("steer point 0.0,-30.0,0.0: walks")!=std::string::npos);
+            // Its own ring of 9 nodes, 2 m around the titan (a mod-owned route: no class word).
+            w.zero(Own,0x400);w.put(Own+TitanPathNodes,int32_t(9));w.put(Own+TitanPathNodeArray,Own+0xa0);
+            for(uint64_t k=0;k<9;++k){const uint64_t node=Own+0x100+0x40*k;w.put(Own+0xa0+8*k,node);const double a=6.283185307179586*double(k%8)/8;at(node+NodePlace,2*std::cos(a),2*std::sin(a),0);}
+            w.put(H+HelperPath,Own+TitanPathWeak);
+            c=read(s);CHECK(c.titans[0].helperPath==Own&&c.titans[0].own&&c.titans[0].helperPlaces.size()==9);
+            t=text(c);CHECK(t.find("path 0xa00000 (its own, 9 nodes)")!=std::string::npos&&t.find("stays (that point is within 15")!=std::string::npos);
+            w.put(H+HelperPath,uint64_t(0));CHECK(text(read(s)).find("its move helper names no path")!=std::string::npos);
+            w.put(H+HelperPath,Own+TitanPathWeak);w.put(H+HelperEntity,uint64_t(0x123));   // another entity's helper
+            c=read(s);t=text(c);CHECK(!c.titans[0].helper&&t.find("move helper not found (no titan move helper")!=std::string::npos&&t.find("walks")!=std::string::npos);
+        }
         {   // An unreadable record makes the census unknown.
             World w;const uint64_t q=w.territory(Quad,4);w.fight(q,Quad);w.bytes.erase(World::Recs+RecordSlot);auto s=w.sampler();
             CHECK(!read(s).known);

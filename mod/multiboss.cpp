@@ -82,7 +82,47 @@ TitanMind titanMind(const discovery::Sampler& s,uint64_t entity){
     const uint64_t v=m.component+TitanVariables,indices=pointer(s,v+VariableIndices),graph=pointer(s,v+VariableGraph),values=graph?pointer(s,graph+GraphValues):0;
     if(indices&&values)if(const auto k=value<int32_t>(s,indices);k&&*k>=0&&uint32_t(*k)<MaxVariable)
         if(const auto b=value<uint8_t>(s,values+ValueSize*uint64_t(*k)+ValueAt))m.moving=*b!=0;
+    const auto h=moveHelper(s,entity);m.helper=h.helper;m.helperPath=h.path;m.helperWhy=h.why;
+    if(m.helper&&m.helperPath){
+        const uint64_t weak=pointer(s,s.base+TitanPathSlot);m.own=m.helperPath!=(weak>TitanPathWeak?weak-TitanPathWeak:0);
+        m.helperPlaces=routePlaces(s,m.helperPath);}
     return m;
+}
+std::vector<Place> routePlaces(const discovery::Sampler& s,uint64_t path){
+    std::vector<Place> out;if(!path)return out;
+    const auto n=value<int32_t>(s,path+TitanPathNodes);const uint64_t na=pointer(s,path+TitanPathNodeArray);
+    if(!n||*n<1||uint32_t(*n)>MaxPathNodes||!na)return out;
+    for(int32_t i=0;i<*n;++i){Place at{};const uint64_t node=pointer(s,na+8*uint64_t(i));
+        if(!node||!s.read(node+NodePlace,at.data(),24)||!std::isfinite(at[0])||!std::isfinite(at[1])||!std::isfinite(at[2]))return {};
+        out.push_back(at);}
+    return out;
+}
+MoveHelper moveHelper(const discovery::Sampler& s,uint64_t entity){
+    MoveHelper h;
+    const auto n=value<int32_t>(s,entity+EntityComponents);const uint64_t list=pointer(s,entity+EntityComponentArray);
+    if(!n||*n<0||uint32_t(*n)>MaxComponents||(*n&&!list)){h.why="the entity's components are not readable";return h;}
+    uint64_t found=0;bool individual=false;
+    for(int32_t i=0;i<*n;++i){
+        const uint64_t c=pointer(s,list+8*uint64_t(i));
+        if(!c||pointer(s,c)!=s.base+AIIndividualClass||pointer(s,c+ComponentEntity)!=entity)continue;
+        individual=true;
+        const uint64_t host=pointer(s,c+IndividualHost),agent=host?pointer(s,host+HostAgent):0;
+        if(!agent||pointer(s,agent)!=s.base+AgentClass)continue;
+        const auto count=value<int32_t>(s,agent+AgentHelpers);const uint64_t array=pointer(s,agent+AgentHelperArray);
+        if(!count||*count<0||uint32_t(*count)>MaxHelpers||(*count&&!array))continue;
+        for(int32_t k=0;k<*count;++k){
+            const uint64_t x=pointer(s,array+8*uint64_t(k));
+            if(!x||pointer(s,x)!=s.base+MoveHelperClass)continue;
+#ifndef MUTANT_MULTIBOSS_HELPER_ENTITY
+            if(pointer(s,x+HelperEntity)!=entity)continue;   // another entity's helper is not this titan's to name
+#endif
+            if(found&&found!=x){h.why="two titan move helpers on the entity's AI agent";return h;}
+            found=x;}}
+    if(!found){h.why=individual?"no titan move helper (vtable 0x3db1c50) on the entity's AI agent yet":"no AIIndividualComponent (vtable 0x3dc9c10) on the entity";return h;}
+    const auto weak=value<uint64_t>(s,found+HelperPath);
+    if(!weak){h.why="the move helper's path reference is not readable";return h;}
+    if(*weak&&*weak<=TitanPathWeak){h.why="the move helper's path reference reads "+hex(*weak);return h;}
+    h.helper=found;h.path=*weak?*weak-TitanPathWeak:0;return h;
 }
 namespace {
 double gap(const Place& a,const Place& b){double d=0;for(size_t i=0;i<3;++i)d+=(a[i]-b[i])*(a[i]-b[i]);return std::sqrt(d);}
@@ -112,11 +152,14 @@ Place along(const std::vector<Place>& path,double from,double to,double metres){
         left-=step;t=next;}
     return at(path,to);
 }
-std::string titanVerdict(const TitanMind& m,const TitanPath& p){
+std::string titanVerdict(const TitanMind& m,const TitanPath& global){
     if(!m.component)return "no DSCatcherTitanComponent on its entity";
     if(!m.known)return "its controller is not readable";
-    if(!p.path)return "no titan path: the move action ends as it starts (0x2a47850), the titan does not walk";
-    if(p.places.empty())return "the titan path's nodes are not readable";
+    TitanPath mine;const TitanPath* use=&global;
+    if(m.helper){mine.path=m.helperPath;mine.places=m.helperPlaces;mine.known=!mine.places.empty();use=&mine;}
+    const TitanPath& p=*use;
+    if(!p.path)return std::string(m.helper?"its move helper names no path":"no titan path")+": the move action ends as it starts (0x2a47850), the titan does not walk";
+    if(p.places.empty())return std::string(m.helper&&m.own?"its own path":"the titan path")+"'s nodes are not readable";
     const OnPath me=nearest(p.places,m.place),him=nearest(p.places,m.target);const Place steer=along(p.places,me.t,him.t,TitanSteerAhead);
     const double toHim=gap(m.place,m.target),toPoint=gap(m.place,him.at);
     std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);
@@ -195,6 +238,8 @@ std::string text(const Census& c){
             q<<" at "<<place(m.place)<<" follows "<<place(m.target)<<" (C+0xe0) "<<m.distance<<" m (C+0x22c) flags "<<hex(m.flags)<<(m.flags&TitanNoMove?" no-move":"")
              <<" move flag "<<(m.moving?(*m.moving?"on":"off"):"unreadable")<<" start/end move ";
             if(m.startMove)q<<*m.startMove;else q<<"?";q<<"/";if(m.endMove)q<<*m.endMove;else q<<"?";q<<" m";o<<q.str();}
+        if(m.helper)o<<" move helper "<<hex(m.helper)<<" path "<<hex(m.helperPath)<<(!m.helperPath?" (none)":m.own?" (its own, "+std::to_string(m.helperPlaces.size())+" nodes)":" (the titan path)");
+        else if(m.component)o<<" move helper not found ("<<m.helperWhy<<")";
         o<<": "<<titanVerdict(m,c.titanPath)<<"\n";}
     return o.str();
 }
