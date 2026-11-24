@@ -121,6 +121,13 @@ void groups(){
     CHECK(releaseOnly(owned,{0x9999},[&]{owned.clear();})&&owned.size()==2);   // none of ours: nothing called
     CHECK((newIds(std::vector<Owned>{{1},{2},{3}},{1,2})==std::vector<uint64_t>{3})&&(idsOf(std::vector<Owned>{{4},{5}})==std::vector<uint32_t>{4,5}));
 }
+// The byte watch: every non-zero word first, then only what changed, bounded.
+void watch(){
+    ByteWatch w;std::vector<uint8_t> b(16,0);b[4]=7;
+    CHECK(w.step(b)=="+0x4 0x7");CHECK(w.step(b).empty());
+    b[4]=9;b[12]=1;CHECK(w.step(b)=="+0x4 0x7->0x9 +0xc 0x0->0x1");
+    std::vector<uint8_t> big(64,0);for(auto& x:big)x=1;ByteWatch v;v.step(std::vector<uint8_t>(64,0));CHECK(v.step(big,2).find("(14 more)")!=std::string::npos);
+}
 void lines(){
     {auto c=parse("spawn titan 6 1 2 3 hold spread 25 run","run");CHECK(c&&c->verb==Verb::Spawn&&c->placement.kind=="titan"&&c->placement.count==6&&c->placement.behaviour==Behaviour::Hold&&c->placement.spread==25&&c->placement.at[2]==3&&c->placement.owner=="lab");}
     {auto c=parse("spawn soldier 4 -5.5 6 7 yaw 90 tag 12 run","run");CHECK(c&&c->placement.yaw==90&&c->tag==12u&&c->placement.owner=="tag:12");}
@@ -136,4 +143,4 @@ int main(){
     {mod::spawnreg::Registry r;r.slots=[]{return int64_t(100);};CHECK(r.census().find("weapon slots 100 free of 288")!=std::string::npos);}
     {mod::spawnreg::Registry r;r.slots=[]{return int64_t(100);};r.slotsText=[]{return std::string("weapon slots 3 free of 288 + overflow 64 (61 in use, 61 handed out)");};
      CHECK(r.census().find("+ overflow 64")!=std::string::npos&&r.census().find("100 free")==std::string::npos);}
-table();registry();groups();lines();if(failures)return 1;std::puts("spawn registry tests passed");}
+table();registry();groups();watch();lines();if(failures)return 1;std::puts("spawn registry tests passed");}

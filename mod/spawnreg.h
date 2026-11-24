@@ -116,6 +116,17 @@ template<class Owned> std::vector<uint64_t> newIds(const std::vector<Owned>& own
 // twice what is wanted, at least PoolMin, never above the kind's ceiling, never below what is wanted.
 constexpr uint32_t PoolMin=8;
 uint32_t poolFor(uint32_t wanted,uint32_t limit);
+// ---- A watch on bytes of the game's (the ghost's fight record, the hands' crowd): what changed since the last read ----
+// The first read gives every non-zero word; later reads give each 4-byte word that changed, "+OFF old->new", at most
+// `most` of them, then "(N more)". "" when nothing changed. For the lab's evidence: live hg6/hg7 ended a ghost's fight
+// and left a hunter crowd unshown without saying why.
+class ByteWatch {
+public:
+    std::string step(const std::vector<uint8_t>& now,size_t most=24);
+    void reset(){last_.clear();seen_=false;}
+private:
+    std::vector<uint8_t> last_;bool seen_=false;
+};
 // ---- The lab lines ----
 enum class Verb:uint8_t {Spawn,Census,Despawn};
 struct Command {Verb verb=Verb::Census;Placement placement;std::optional<uint32_t> key,tag;bool all=false;};
