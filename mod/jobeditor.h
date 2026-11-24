@@ -42,6 +42,12 @@ const char* onName(unsigned);
 constexpr unsigned BossKinds=7;
 const char* bossName(unsigned);
 std::string bossUnavailable(unsigned);  // "" when a boss trap of this kind can run in this build
+// The spawn kinds (the spawn registry's, spawnkinds.h, in its order): the Traps page's "Spawn" rows take any of them; a
+// kind refused in this build is listed greyed with its reason and its edit is refused. A spawn trap makes the draft
+// format 2 (jobs.h SpawnFormat).
+size_t spawnKinds();
+const char* spawnName(size_t);
+std::string spawnUnavailable(size_t);   // "" when it can run in this build, else why not
 // The rules the editor offers, in its rows' order (jobs.h Rule; corridor is the line's "must follow").
 constexpr unsigned RuleRows=7;
 jobs::Rule ruleOf(unsigned row);

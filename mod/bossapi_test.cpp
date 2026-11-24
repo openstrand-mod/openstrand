@@ -11,7 +11,7 @@ int failures=0;
 #define CHECK(x) do{if(!(x)){std::fprintf(stderr,"bossapi oracle line %d: %s\n",__LINE__,#x);++failures;}}while(0)
 // The game as the Director sees it through the executor.
 struct Game {
-    std::array<uint32_t,2> pool{};std::array<bool,2> loading{},ready{};std::set<uint32_t> fights,entities;std::map<uint32_t,Kind> kinds;
+    std::array<uint32_t,Kinds> pool{};std::array<bool,Kinds> loading{},ready{};std::set<uint32_t> fights,entities;std::map<uint32_t,Kind> kinds;
     std::vector<std::string> calls;std::string logged;bool spawnRefuses=false,loadRefuses=false,endRefuses=false;std::map<uint32_t,std::string> fixes;
     Exec exec(){Exec x;
         x.load=[this](Kind k,uint32_t n,std::string& why){calls.push_back(std::string("load ")+name(k)+" "+std::to_string(n));if(loadRefuses){why="no";return Result::Refused;}
@@ -95,8 +95,15 @@ void checks(){
     {auto c=parse("bossplace titan 10 1 2 3 hold spread 25 run","run");CHECK(c&&c->verb==Verb::Place&&c->placement.count==10&&c->placement.behaviour==Behaviour::Hold&&c->placement.spread==25&&c->placement.at[2]==3);}
     {auto c=parse("bossplace whale 2 -5.5 6 7 run","run");CHECK(c&&c->placement.kind==Kind::Whale&&c->placement.behaviour==Behaviour::Roam&&c->placement.spread<0);}
     CHECK(parse("bossrelease all run","run")->all&&*parse("bossrelease 0xf00003 run","run")->key==0xf00003&&parse("bosses run","run")->verb==Verb::Census);
-    for(auto t:{"bossplace titan 0 1 2 3 run","bossplace titan 65 1 2 3 run","bossplace quad 1 1 2 3 run","bossplace titan 1 1 2 run","bossplace titan 1 1 2 x run",
+    for(auto t:{"bossplace titan 0 1 2 3 run","bossplace titan 65 1 2 3 run","bossplace ghost 1 1 2 3 run","bossplace titan 1 1 2 run","bossplace titan 1 1 2 x run",
                 "bossplace titan 1 1 2 3 sideways run","bossplace titan 1 1 2 3 spread run","bossplace titan 1 nan 2 3 run","bossplace titan 1 1 2 3","bossrelease 12 run","bosses 1 run"})CHECK(!parse(t,"run"));
+    // The octopus and the quad: their own arena loads (pool by kind), roaming only (hold and toward are the titan path's).
+    {Run r;CHECK(r.place(Kind::Octopus,1,Behaviour::Hold).empty()&&r.place(Kind::Quad,1,Behaviour::Toward).empty());
+     auto o=r.place(Kind::Octopus,2);auto q=r.place(Kind::Quad,3);CHECK(o.size()==2&&q.size()==3);r.steps(120);
+     CHECK(r.g.count("load octopus 2")==1&&r.g.count("load quad 3")==1&&r.g.count("spawn octopus roam")==2&&r.g.count("spawn quad roam")==3);
+     CHECK(r.d.releaseAll()==5);r.steps(40);CHECK(r.g.count("unload octopus")==1&&r.g.count("unload quad")==1&&r.in(State::Gone)==5);}
+    {auto c=parse("bossplace octopus 2 1 2 3 spread 50 run","run");CHECK(c&&c->placement.kind==Kind::Octopus&&c->placement.count==2&&c->placement.spread==50);
+     CHECK(kindNamed("quad")==Kind::Quad&&catcherType(Kind::Octopus)==0&&catcherType(Kind::Quad)==1&&!kindNamed("ghost"));}
     // The group's points: a ring of the spread around the point.
     {Placement p;p.count=4;p.at={0,0,5};p.spread=10;auto v=points(p);CHECK(v.size()==4&&std::abs(v[0][0]-10)<1e-9&&std::abs(v[1][1]-10)<1e-9&&v[2][2]==5);}
 }

@@ -127,7 +127,8 @@ What the OpenStrand server shares between players' own saves.
 | Several bosses at once: keyed catcher fights, one fight ended by its id, a titan and a whale loaded together, a second titan from a raised unit pool, a titan and a whale trap in one job (`multiboss`, lab) | In development | — | [record](docs/VERIFICATION.md#several-bosses) |
 | Unit census: every actor unit with pool, entity cap, reinforcement limit, live actors and the file it came from (`unitcensus`, lab, read only) | In development | — | [reference](docs/reference/debug-menu.md#unit-census-unitcensus) |
 | Porter invulnerability for lab showcases (`godmode on`, `lab_godmode`), catches ended by the game's own exit | In development | — | [contract](mod/game_offsets.md#porter-invulnerability-for-the-lab-godmode) |
-| BT, Higgs and Cliff traps in the open world | Planned | — | [roadmap](docs/ROADMAP.md#jobs-and-strandbox) |
+| Spawn registry: every boss and enemy at will through one front door (`spawn`, `spawned`, `despawn`), the job action `spawn` (format 2) and Strandbox's spawn traps; octopus and quad through their arena files | In development | — | [reference](docs/reference/features/spawn-registry.md) |
+| Cliff, the ghost catcher and the hands placed at will | Planned | — | [reference](docs/reference/features/spawn-registry.md#kinds) |
 
 ## Orders, races and jobs
 

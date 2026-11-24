@@ -234,13 +234,36 @@ void checks(){
     {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();CHECK(f.at(1)==1);f.put<uint32_t>(A0+8,0x99);f.calls.clear();auto s=f.sampler();
      actorsRelease(s,Kind::Gun,f.actors,f.actorApi(),[](const std::string&){});CHECK(f.order().empty()&&f.actors.owned.empty());}
     {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();CHECK(f.at(1)==1);CHECK(f.actors.world(0x10,M,true)&&f.actors.owned.empty());}
-    // The kinds table: WW2 and Vietnam named, their file's UUID not known yet: refused with the census to run.
-    {CHECK(kinds().size()==Kinds&&kindNamed("soldier_vn")==Kind::SoldierVN&&family(Kind::CliffWW2)==Family::Cliff&&knownFiles(Kind::SoldierWW2).empty());
-     CHECK(unknownWhy(Kind::CliffVN).find("_l520_warrior03")!=std::string::npos&&unknownWhy(Kind::Gun).empty());
-     Fake f(Kind::SoldierWW2);auto s=f.sampler();CHECK(!load(s,Kind::SoldierWW2,0,{},f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;})&&f.calls.empty()&&f.said("unitcensus"));
+    // The kinds table: WW2 and Vietnam from the live census, warriors_afg from the WW2 file, the friendly MULEs area02's.
+    {CHECK(kinds().size()==Kinds&&kindNamed("soldier_vn")==Kind::SoldierVN&&family(Kind::CliffWW2)==Family::Cliff&&!knownFiles(Kind::SoldierWW2).empty());
+     CHECK(knownFiles(Kind::SoldierAFG)[0].location==knownFiles(Kind::SoldierWW2)[0].location&&knownFiles(Kind::SoldierVN)[0].uuid[0]==0x1d&&knownFiles(Kind::MuleFriendly)[0].uuid[0]==0xf6);
+     CHECK(unknownWhy(Kind::CliffVN).empty()&&info(Kind::MuleFriendly).openWorld&&!info(Kind::SoldierWW2).openWorld&&std::string(info(Kind::SoldierAFG).body)=="warriors_afg_game_actor");
      CHECK(parse("humanload cliff_ww2 levels/worlds/_l510_warrior02/leveldata/area 0102030405060708090a0b0c0d0e0f10 run","run")->kind==Kind::CliffWW2);
      auto c=parse("humanat launcher 12 1 2 3 45 run","run");CHECK(c&&c->verb==Verb::At&&c->count==12&&c->yaw==45&&c->kind==Kind::Launcher);
      CHECK(!parse("humanat soldier 1 1 2 3 run","run")&&!parse("humanat gun 0 1 2 3 run","run")&&!parse("humanat gun 65 1 2 3 run","run")&&parse("humanrelease run","run")&&parse("humanrelease plane run","run"));}
+    // Units chosen by their body's Location (the WW2 file holds warriors_ww2 and warriors_afg MULE units).
+    {const uint64_t R3=X+0x11000,BH3=X+0x11400,BE3=X+0x11500,T1=X+0x11600,T2=X+0x11700;
+     auto two=[&](Fake& f,const char* first,const char* second,uint8_t type3,uint32_t pool3){
+         f.text(T1,first);f.put<uint64_t>(BE,T1);f.text(T2,second);
+         f.object(R3,MResVt,0x31);f.put<uint8_t>(R3+MuleTypeOffset,type3);f.put<uint32_t>(R3+ResourcePool,pool3);f.put<uint64_t>(R3+sp::MuleConfig,SCFG);
+         f.put<uint64_t>(R3+sp::BodyStream,BH3);f.zero(BH3,16);f.put<uint64_t>(BH3,BE3);f.zero(BE3,0x30);f.put<uint64_t>(BE3,T2);
+         f.put<int32_t>(COLL+al::CollectionCount,6);f.put<uint64_t>(OA+40,R3);};
+     {Fake f(Kind::SoldierWW2);two(f,"ds/entities/npc/mule/warriors_ww2_game_actor","ds/entities/npc/mule/warriors_afg_game_actor",4,4);
+      CHECK(f.ask(4));f.arrive();f.poll();CHECK(f.state.listed&&f.state.resource==R);f.bodyIn();CHECK(f.poll()==Progress::Complete&&f.said("MuleType 4, body \"ds/entities/npc/mule/warriors_ww2_game_actor\""));}   // the afg unit (smaller pool) is not the WW2 one
+     {Fake f(Kind::SoldierWW2);two(f,"ds/entities/npc/mule/warriors_ww2_game_actor","ds/entities/npc/mule/warriors_ww2_game_actor",2,128);
+      CHECK(f.ask(4));f.arrive();f.poll();CHECK(f.state.resource==R&&f.said("several units with the body")&&f.said("MuleType 2 pool 128"));}   // two with its body: MuleType 4 first
+     {Fake f(Kind::Soldier);two(f,"ds/entities/npc/mule/warriors_ww1_game_actor","ds/entities/npc/mule/warriors_afg_game_actor",4,4);
+      CHECK(f.ask(4));f.arrive();f.poll();CHECK(f.state.resource==R);}}   // WW1: MuleType 4, never a body-chosen kind's unit
+    // An open-world kind's unit in the world already: taken as resident, nothing streamed or written; two are ambiguous.
+    {const uint64_t T1=X+0x11600,U2=X+0x11800;
+     auto world=[&](Fake& f,int units){f.text(T1,"ds/entities/npc/mule/friendly_mule_game_actor");f.put<uint64_t>(BE,T1);f.bodyIn();
+         for(int i=0;i<units;++i){const uint64_t u=i?U2:U;f.zero(u,0x300);f.put<uint64_t>(u,B+sp::MuleUnitVtable);f.put<uint64_t>(u+sp::UnitResource,R);f.put<uint32_t>(u+sp::UnitPool,48);f.put<uint64_t>(UA+8*uint64_t(i),u);}
+         f.put<int32_t>(M+sp::Units,units);};
+     {Fake f(Kind::MuleFriendly);world(f,1);CHECK(f.ask(6)&&f.state.resident&&f.state.complete&&f.state.resource==R&&f.state.config==SCFG&&f.calls.empty()&&f.said("resident"));
+      CHECK(f.poll()==Progress::Complete);std::string why;auto s=f.sampler();CHECK(adoptWarrior(s,f.state,why).has_value());
+      f.calls.clear();CHECK(f.giveBack()&&f.calls.empty()&&!f.state.active);}
+     {Fake f(Kind::MuleFriendly);world(f,2);CHECK(!f.ask(6)&&f.said("ambiguous")&&f.calls.empty());}
+     {Fake f(Kind::MuleFriendly);world(f,1);CHECK(f.ask(6));f.put(B+sp::ActorManagerSlot,M+0x10000);f.put<int32_t>(M+0x10000+sp::Units,0);CHECK(f.poll()==Progress::Refused&&f.state.stale);}}
     // A unit resource two nested collections down (a level's area file): found.
     {Fake f(Kind::Soldier);f.put<uint64_t>(LOCT+0x60,0);f.put<int32_t>(COLL+al::CollectionCount,6);f.put<uint64_t>(OA+40,NEST1);
      for(uint64_t n:{NEST1,NEST2}){f.zero(n,0x80);f.put(n,B+al::CollectionClass);f.put<int32_t>(n+al::CollectionCount,1);f.put<uint64_t>(n+al::CollectionArray,n+0x60);}
