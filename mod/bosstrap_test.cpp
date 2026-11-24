@@ -4,6 +4,8 @@
 #include "bosstrap.h"
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <map>
 #include <string>
 using namespace mod::bosstrap;
 #define CHECK(x) do{if(!(x)){std::fprintf(stderr,"%s:%d: CHECK(%s) failed\n",__FILE__,__LINE__,#x);std::exit(1);}}while(0)
@@ -23,6 +25,24 @@ struct Rig {
 Want preload(Boss b=Boss::Titan){Want w;w.on=true;w.boss=b;return w;}
 Want fight(uint32_t serial,Boss b=Boss::Titan){Want w;w.on=true;w.fight=true;w.boss=b;w.at={1185,295,149};w.serial=serial;return w;}
 const Want none{};
+// A titan's entity, its components and its three children (bosstrap.h, leave::).
+struct Mem {
+    static constexpr uint64_t B=0x140000000,E=0x500000,L=0x501000,C=0x502000,K=0x510000;
+    std::map<uint64_t,unsigned char> bytes;
+    template<class T> void put(uint64_t at,T v){auto p=reinterpret_cast<const unsigned char*>(&v);for(size_t i=0;i<sizeof v;++i)bytes[at+i]=p[i];}
+    template<class T> T get(uint64_t at){T v{};for(size_t i=0;i<sizeof v;++i)reinterpret_cast<unsigned char*>(&v)[i]=bytes[at+i];return v;}
+    bool read(uint64_t at,void* p,size_t n){for(size_t i=0;i<n;++i){auto b=bytes.find(at+i);if(b==bytes.end())return false;static_cast<unsigned char*>(p)[i]=b->second;}return true;}
+    mod::discovery::Sampler sampler(){return {[this](uint64_t a,void* p,size_t n){return read(a,p,n);},B};}
+    uint64_t child(size_t k) const {return K+0x1000*k;}
+    Mem(){using namespace leave;
+        put(E+EntityFlags,InWorld|1);put(E+EntityComponents,int32_t(3));put(E+EntityComponentArray,L);
+        put(L,uint64_t(0x503000));put(L+8,C);put(L+16,uint64_t(0x504000));
+        put(uint64_t(0x503000),B+0x3000000);put(uint64_t(0x503000)+ComponentEntity,E);put(uint64_t(0x504000),B+TitanComponentClass);put(uint64_t(0x504000)+ComponentEntity,uint64_t(0x777));   // another entity's
+        put(C,B+TitanComponentClass);put(C+ComponentEntity,E);
+        for(size_t k=0;k<3;++k){put(C+Children[k],child(k)+WeakTarget);put(child(k)+EntityParent,E);put(child(k)+EntityFlags,InWorld);}}
+    // What the engine's removal does: out of the world, MsgPrepareForRemoval: the children removed, their references cleared.
+    void remove(){using namespace leave;put(E+EntityFlags,(get<uint64_t>(E+EntityFlags)&~InWorld)|Leaving|Removed);for(size_t k=0;k<3;++k)put(C+Children[k],uint64_t(0));}
+};
 }
 int main(){
     CHECK(of("titan")==Boss::Titan&&of("whale")==Boss::Whale&&!of("higgs")&&catcherType(Boss::Titan)==3&&catcherType(Boss::Whale)==2);
@@ -85,6 +105,17 @@ int main(){
     {Rig r;r.run(fight(6,Boss::Whale),40);Want lost=none;lost.lost=true;lost.boss=Boss::Whale;r.tick(lost);
      r.s.over=true;r.run(none,20);CHECK(r.calls()=="load,spawn");
      r.s.over=false;r.s.loaded=false;r.run(none,5);r.s.worldChange();r.s.loaded=true;r.run(none,80);CHECK(r.calls()=="load,spawn,dropfar,dropkept,unload");}
+    // A titan's entity taken out of the world: only while it is in the world with its titan component and all three
+    // children attached and in the world (a child gone already is the crash: nothing is called then).
+    {Mem m;auto s=m.sampler();const auto t=titanEntity(s,Mem::E);
+     CHECK(t.refused.empty()&&t.component==Mem::C&&t.children[0]==m.child(0)&&t.children[2]==m.child(2));
+     CHECK(leftWorld(s,t).rfind("STILL IN THE WORLD",0)==0);m.remove();CHECK(leftWorld(s,t)=="removed (its MsgPrepareForRemoval ran), 3 of 3 children's references cleared");}
+    {Mem m;auto s=m.sampler();m.put(Mem::C+leave::Children[1],uint64_t(0));const auto t=titanEntity(s,Mem::E);CHECK(t.refused.find("Higgs is gone already")!=std::string::npos);}
+    {Mem m;auto s=m.sampler();m.put(m.child(2)+leave::EntityParent,uint64_t(0));CHECK(titanEntity(s,Mem::E).refused.find("tar ball")!=std::string::npos);}
+    {Mem m;auto s=m.sampler();m.put(Mem::E+leave::EntityFlags,uint64_t(leave::Leaving));CHECK(titanEntity(s,Mem::E).refused.find("not in the world")!=std::string::npos);}
+    {Mem m;auto s=m.sampler();m.put(Mem::E+leave::EntityFlags,uint64_t(1));CHECK(titanEntity(s,Mem::E).refused.find("not in the world")!=std::string::npos);}
+    {Mem m;auto s=m.sampler();m.put(Mem::C+leave::ComponentEntity,uint64_t(0x888));CHECK(titanEntity(s,Mem::E).refused.find("no titan component")!=std::string::npos);
+     CHECK(!titanEntity(s,0).refused.empty());}
     // Another world while preloading, the trap still ahead: released, then loaded again in this world.
     {Rig r;r.run(preload(),30);r.s.worldChange();r.run(preload(),90);CHECK(r.calls()=="load,dropfar,dropkept,unload,load"&&r.d.phase()==Phase::Ready);}
     // A release step refused (a fight of the game's own still runs) is tried again, backing off, and never skipped.

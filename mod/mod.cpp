@@ -721,11 +721,14 @@ struct Runtime final:ds::Transport {
             case bt::Step::End:{
                 const uint32_t id=arenaFightId(i);
                 if(id==sp::NoActor){why.clear();return R::Ok;}   // forgotten at a load (spawners.h Made::world), or ended
+                // A titan's entity, read before its actor goes: taken out of the world after the release (bosstrap.h).
+                uint64_t entity=0;
+                if(boss==al::Boss::Titan)for(const auto& f:mod::multiboss::read(*sampler).fights)if((f.id&sp::NoActor)==id)entity=f.entity;
                 sp::Command c;c.verb=sp::Verb::CatcherAtEnd;c.mode=sp::NoSphere+sp::EndRelease;if(arenaKey[i])c.id=id;   // this fight only
-                if(runSpawner(c,anchorNow(),true,0,false))return R::Ok;
+                if(runSpawner(c,anchorNow(),true,0,false)){titanLeave(entity);return R::Ok;}
                 why=spawnWhy;bool running=false;
                 for(uint32_t x:sp::readFight(*sampler,sampler->base).ids)running=running||(x&sp::NoActor)==id;
-                if(!running){note("ARENATRAP the trap's fight is over already: nothing to end\n");
+                if(!running){note("ARENATRAP the trap's fight is over already: nothing to end\n");titanLeave(entity);
                     if(arenaKey[i])spawnMade.forget(id);else{spawnMade.fight.reset();spawnMade.point.reset();}return R::Ok;}
                 return R::Refused;}
             case bt::Step::DropFar:{sp::Command c;c.verb=sp::Verb::CatcherFarDrop;c.mode=0;
@@ -747,6 +750,24 @@ struct Runtime final:ds::Transport {
         }catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
 #endif
     }
+#ifndef MOD_FAKE_NETWORK
+    // A titan fight's entity out of the world after its actor's release (bosstrap.h TitanEntity; live tgo1: the release
+    // alone left it to the load, whose teardown removed its children first and crashed in its MsgPrepareForRemoval).
+    // The engine's own removal 0x235b8f0(entity), pinned with the world's vt[+0x20] it reaches; on the game thread.
+    void titanLeave(uint64_t entity){
+        namespace bt=mod::bosstrap;namespace lv=mod::bosstrap::leave;
+        if(!entity||!sampler)return;
+        const auto t=bt::titanEntity(*sampler,entity);
+        if(!t.refused.empty()){note(("ARENATRAP titan entity "+bt::hexText(entity)+" left in the world: "+t.refused+"\n").c_str());return;}
+        static const uint8_t pin[16]={0x48,0x8b,0xd1,0x45,0x33,0xc9,0x48,0x8b,0x0d,0x73,0x95,0x86,0x05,0x45,0x33,0xc0};
+        uint8_t got[16]{};uint64_t world=0,vtable=0,remove=0;const uint64_t B=sampler->base;
+        const bool pinned=sampler->read(B+lv::RemoveEntity,got,16)&&std::memcmp(got,pin,16)==0&&sampler->read(B+lv::WorldSlot,&world,8)&&world
+            &&sampler->read(world,&vtable,8)&&vtable&&sampler->read(vtable+lv::WorldRemove,&remove,8)&&remove==B+lv::WorldRemoveImpl;
+        if(!pinned){note(("ARENATRAP titan entity "+bt::hexText(entity)+" left in the world: the entity removal 0x235b8f0 or the world's vt[+0x20] differs from the pinned image\n").c_str());return;}
+        reinterpret_cast<void(*)(uint64_t)>(B+lv::RemoveEntity)(entity);
+        note(("ARENATRAP titan entity "+bt::hexText(entity)+" (component "+bt::hexText(t.component)+", children "+bt::hexText(t.children[0])+" "+bt::hexText(t.children[1])+" "+bt::hexText(t.children[2])
+              +") taken out of the world: "+bt::leftWorld(*sampler,t)+"\n").c_str());}
+#endif
     void tickArenaTrap(uint64_t now){
         namespace bt=mod::bosstrap;
         for(size_t i=0;i<arenaTraps.size();++i){
