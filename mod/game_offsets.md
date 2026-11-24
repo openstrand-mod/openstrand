@@ -12974,6 +12974,13 @@ has run in a game.
   area's own hunting, which our gazers (made with no area: `StrayConfig`, `0x2994de5`) never enter: live hf1 attached
   our crowd and nothing came. What sets state 2 is not read; `handswatch` now prefers a gazer in state 2 (`hunting gazer`)
   to the nearest, so a run shows when one starts and what it holds.
+- Live hw4 (2026-11-25): two hunting gazers seen at 24 and 27 m were in state 2 already when first read; `+0x68` a
+  per-gazer object, `+0x70` and `+0x78` elements of two arrays shared by the area's hunters (strides 0xa0 and 0x30: the
+  area's own tables), their places closing on the porter and `+0x1b4` toggling bits 2 and 7 as they moved. The writers
+  of `+0x68..+0x78` found in the gazer code (`0x2998cb0`, `0x2999d20`, `0x29a7450`) only clear or initialise them; what
+  makes a gazer hunt is still not read. So the lab line `huntnear` takes the nearest live gazer already hunting
+  (within 300 m) and puts its place (`+0x28`, kept also at `+0xe8` and `+0x168`) 2 m from the porter: the game's own
+  chain is left to run from there. Not run live.
   `*(image+0x7becbc0)` is the catcher jellyfish manager.
 - **BT units** in `M = *(image+0x7bbb8c0)`: gazer unit vtable `0x3da58a8`, jellyfish unit `0x3da81d8` (both also read
   live by `unitcensus`, 2026-11-24: gazer pool 256 with `R+0x24` 15, jellyfish pool 400). A gazer actor's live life
