@@ -50,7 +50,7 @@ uint8_t catcherType(Kind);   // 3 titan, 2 whale, 0 octopus, 1 quad
 constexpr uint32_t KeyBase=0xf00000,MaxBosses=64;   // keys of the far fights (below the job driver's 0xfffff0); MaxBosses = multiboss::MaxFights
 constexpr double TitanSpread=30,WhaleSpread=80,OctopusSpread=40,QuadSpread=20,GhostSpread=20;   // default ring radius of a group (m), within the territory
 double defaultSpread(Kind);
-constexpr uint64_t LoadMs=90000,SpawnMs=30000,RetryMs=1000,SettleMs=5000;
+constexpr uint64_t LoadMs=90000,SpawnMs=30000,RetryMs=1000,SettleMs=5000,ReleaseMs=60000;   // ReleaseMs: a release that never succeeds ends, with why
 enum class Result:uint8_t {Ok,Waiting,Refused};
 // What the caller does for the Director (mod.cpp: the lab lines' functions, with their own checks).
 struct Exec {
@@ -77,7 +77,7 @@ struct Look {bool loaded=false;uint64_t porter=0,manager=0;bool gameOver=false,l
 enum class State:uint8_t {Queued,Spawning,Fighting,Releasing,Gone,Refused};
 const char* name(State);
 struct Boss {uint32_t key=0;Kind kind=Kind::Titan;Behaviour behaviour=Behaviour::Roam;Vec3 at{};State state=State::Queued;
-    std::string why;uint64_t since=0,entity=0,pulled=0;bool fixed=false,held=false;uint32_t pulls=0;};
+    std::string why;uint64_t since=0,entity=0,pulled=0,releasing=0;bool fixed=false,held=false,ended=false;uint32_t pulls=0;};   // ended: the game ended its fight (its territory still dropped)
 struct Placement {Kind kind=Kind::Titan;Vec3 at{};Behaviour behaviour=Behaviour::Roam;uint32_t count=1;double spread=-1;};   // spread < 0: the kind's default
 // The points of a group: the point itself for one, else a ring of `spread` metres around it.
 std::vector<Vec3> points(const Placement&);
@@ -130,10 +130,11 @@ constexpr std::array<uint8_t,10> WhaleTargetBytes{{0xe8,0x83,0x6c,0xdd,0xff,0xc5
 constexpr size_t WhaleStubBytes=15,MaxHeld=64;
 Vec3 heldPorter(const Vec3& whalePoint,const Vec3& anchor);
 // The leash (live wh1: the anchored waiting place alone did not keep them: their other states follow the porter): a held
-// whale farther than LeashMetres (on the ground) from its anchor is put back at it, keeping its height, at most every
-// LeashEveryMs; never while the porter is caught (a catch runs) or within LeashSpareMetres of the whale (it may attack
-// near its anchor). nullopt: leave it.
-constexpr double LeashMetres=120,LeashSpareMetres=80;constexpr uint64_t LeashEveryMs=3000;
+// whale farther than LeashMetres (on the ground) from its anchor is put back at it, at the anchor's height (live wh2: its
+// own height left it 78 m in the air), at most every LeashEveryMs; never while the porter is caught (a catch runs).
+// A catcher's fight ends when the porter leaves its territory (the game's rule), so a hold means: while the porter is in
+// the arena's territory the whales wait at their anchors instead of coming at him. nullopt: leave it.
+constexpr double LeashMetres=120;constexpr uint64_t LeashEveryMs=2000;
 std::optional<Vec3> leash(const Vec3& whale,const Vec3& anchor,const std::optional<Vec3>& porter,bool caught);
 Vec3 waitPosition(const Vec3& porter,const Vec3& whalePoint);   // the game's computation (for the tests)
 // The held whales, read by the hook on any thread (lock-free: an anchor is set before its component is published).

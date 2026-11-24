@@ -12523,9 +12523,15 @@ first fight's).
   0x2b00000`) calls the player getter `0x283ec70` at 112 sites, among them `MsgPostMoverUpdate` itself and, under
   `MsgDsAiAction`, `0x2a68310` (`0x2a6838a`) and `0x2a6ec70` (`0x2a6ec99`). Anchoring each is not done.
 - **The leash** (bossapi.h `leash`): a held whale more than 120 m (on the ground) from its anchor is put back at it,
-  keeping its height and rotation, with the engine's entity placement `0x2361c00(entity, transform, false)` (the entity
-  tree and its physics bodies follow: `MsgEntityTeleported`), at most every 3 s, never while the porter is caught or
-  within 80 m of the whale. Its place is `entity+0xc8` (three doubles), its rotation `entity+0xe0` (nine floats).
+  at the anchor's height, its rotation kept, with the engine's entity placement `0x2361c00(entity, transform, false)`
+  (the entity tree and its physics bodies follow: `MsgEntityTeleported`), at most every 2 s, never while the porter is
+  caught. Its place is `entity+0xc8` (three doubles), its rotation `entity+0xe0` (nine floats).
+- **Live wh2 (2026-11-25):** with the porter 300 m north of the anchors the leash put a whale back (at its own height
+  then, 78 m above the ground: now the anchor's), and then no whale actor was left: a catcher's fight ends when the
+  porter leaves its territory. So a hold means waiting at the anchors while the porter is inside the arena's
+  territory. The ended fights were never released, so their keyed territory stayed borrowed and the arena was never
+  given back; the Director now releases a fight the game ended (its territory dropped), and a release that never
+  succeeds ends after 60 s.
 
 ### A whale in a Game Over (binary)
 

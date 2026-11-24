@@ -90,9 +90,8 @@ void checks(){
     {Run r;auto w=r.place(Kind::Whale,1,Behaviour::Hold);r.steps(80);r.g.entities.insert(w[0]);r.steps(20);CHECK(r.d.bosses().at(w[0]).held);
      const Vec3 a=r.d.bosses().at(w[0]).at;r.g.places[w[0]]={a[0]+30,a[1],a[2]+5};r.steps(40);CHECK(r.g.count("move")==0);   // within the leash
      r.g.places[w[0]]={a[0],a[1]+500,a[2]+7};r.look.caught=true;r.steps(40);CHECK(r.g.count("move")==0);   // a catch runs
-     r.look.caught=false;r.look.porterAt=Vec3{a[0]+10,a[1]+520,a[2]};r.steps(40);CHECK(r.g.count("move")==0);   // the porter is beside it
-     r.look.porterAt=Vec3{a[0]-900,a[1],a[2]};r.steps(1);CHECK(r.g.count("move")==1&&r.g.places[w[0]]==(Vec3{a[0],a[1],a[2]+7}));
-     r.g.places[w[0]]={a[0],a[1]+500,a[2]};r.steps(5);CHECK(r.g.count("move")==1);r.steps(40);CHECK(r.g.count("move")==2);}
+     r.look.caught=false;r.look.porterAt=Vec3{a[0]+10,a[1]+520,a[2]};r.steps(1);CHECK(r.g.count("move")==1&&r.g.places[w[0]]==a);   // at the anchor's height
+     r.g.places[w[0]]={a[0],a[1]+500,a[2]};r.steps(5);CHECK(r.g.count("move")==1);r.steps(30);CHECK(r.g.count("move")==2);}
     // The anchor: the game's computation (porter + 200 m toward the whale's point) given the mod's porter ends at it.
     for(auto [q,a]:{std::pair<Vec3,Vec3>{{100,50,7},{-300,20,40}},{{5,5,5},{5,5,9}},{{-1e4,3e3,0},{2,-8,150}}}){
         const Vec3 t=waitPosition(heldPorter(q,a),q);CHECK(std::abs(t[0]-a[0])<1e-6&&std::abs(t[1]-a[1])<1e-6&&t[2]==a[2]);}
@@ -102,10 +101,14 @@ void checks(){
      t.hold(0x1,{0,0,0});t.hold(0x2,{0,0,0});t.clear();CHECK(!t.size());}
     {Run r;r.g.spawnRefuses=true;r.place(Kind::Titan,1);r.steps(50);CHECK(r.in(State::Queued)==1);r.steps(400);CHECK(r.in(State::Refused)==1&&r.g.count("unload titan")==1);}
     {Run r;r.g.loadRefuses=true;r.place(Kind::Titan,2);r.steps(60);CHECK(r.in(State::Refused)==2&&r.g.count("spawn titan roam")==0);}
-    // A release that is refused is tried again; a fight the game ended is gone without an end.
+    // A release that is refused is tried again (at most ReleaseMs); a fight the game ended is still released once, so its
+    // territory is dropped and the load can be given back (live wh2).
     {Run r;auto k=r.place(Kind::Titan,1);r.steps(80);r.g.endRefuses=true;std::string why;r.d.release(k[0],why);r.steps(20);CHECK(r.g.count("end")>=2&&r.in(State::Releasing)==1);
      r.g.endRefuses=false;r.steps(20);CHECK(r.in(State::Gone)==1);}
-    {Run r;auto k=r.place(Kind::Titan,1);r.steps(80);r.g.fights.clear();r.steps(5);CHECK(r.in(State::Gone)==1&&r.g.count("end")==0);}
+    {Run r;auto k=r.place(Kind::Titan,1);r.steps(80);r.g.fights.clear();r.steps(5);CHECK(r.in(State::Gone)==1&&r.g.count("end")==1);
+     r.steps(40);CHECK(r.g.count("unload titan")==1);}
+    {Run r;auto k=r.place(Kind::Titan,1);r.steps(80);r.g.endRefuses=true;std::string why;r.d.release(k[0],why);r.steps(int(ReleaseMs/100)+20);
+     CHECK(r.in(State::Gone)==1&&r.d.bosses().at(k[0]).why.find("timed out")!=std::string::npos);}
     // Another world: every boss forgotten (no end in the new world), the old load given back once it settled.
     {Run r;r.place(Kind::Titan,2);r.steps(80);CHECK(r.in(State::Spawning)==2);r.look.manager=M+0x100;r.steps(3);
      CHECK(r.in(State::Gone)==2&&r.g.count("end")==0);r.steps(80);CHECK(r.g.count("unload titan")==1);}
