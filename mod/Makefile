@@ -904,9 +904,10 @@ multiboss-test: build/multiboss-test
 .PHONY: multiboss-test
 test: multiboss-test
 # Titan and whale traps (bosstrap.h): the driver of the arena load and the far fight on its sandbox; one mutant per
-# protection (steps in a load, the old world's fight released, the release order, a refused step skipped, no release).
+# protection (steps in a load, the old world's fight released, the release order, a refused step skipped, no release,
+# the boss's win before the Game Over shows, the world taken back before it settled).
 BOSSTRAP_SRC = bosstrap_test.cpp bosstrap.cpp
-BOSSTRAP_MUTANTS = BOSSTRAP_LOADING BOSSTRAP_WORLD BOSSTRAP_ORDER BOSSTRAP_SKIP BOSSTRAP_RELEASE
+BOSSTRAP_MUTANTS = BOSSTRAP_LOADING BOSSTRAP_WORLD BOSSTRAP_ORDER BOSSTRAP_SKIP BOSSTRAP_RELEASE BOSSTRAP_LOST BOSSTRAP_SETTLE
 build/bosstrap-test: $(BOSSTRAP_SRC) bosstrap.h | build
 	$(CXX) $(FLAGS) $(BOSSTRAP_SRC) -o $@
 bosstrap-test: build/bosstrap-test
@@ -916,7 +917,7 @@ bosstrap-test: build/bosstrap-test
 test: bosstrap-test
 # Jobs in the fake world through the real server (test_jobs_world.py), and its mutants: nothing of a job reaches the relay;
 # a convoy member's boss trap cleanup without a shown fight; that cleanup refused for the fight a visitor shows; a titan
-# trap's fight offered to visitors.
+# trap's fight offered to visitors; a run ended by the boss's win taken for a give-back in this world.
 build/fake-job-signals.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_JOB_SIGNALS -fPIC -shared $(SRC) -o $@
 build/fake-job-visit-ungated.so: $(SRC) $(HEADERS) | build
@@ -927,7 +928,9 @@ build/fake-arena-trap-offered.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_ARENA_TRAP_OFFERED -fPIC -shared $(SRC) -o $@
 build/fake-hostile-battery-stamina.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_HOSTILE_BATTERY_STAMINA -fPIC -shared $(SRC) -o $@
-jobs-world-test: build/fake.so build/fake-arena-trap-offered.so build/fake-job-signals.so build/fake-job-visit-ungated.so build/fake-job-visit-end-refused.so build/fake-hostile-battery-stamina.so ../world/build/coop-world
+build/fake-arena-lost.so: $(SRC) $(HEADERS) | build
+	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_ARENA_LOST -fPIC -shared $(SRC) -o $@
+jobs-world-test: build/fake.so build/fake-arena-trap-offered.so build/fake-arena-lost.so build/fake-job-signals.so build/fake-job-visit-ungated.so build/fake-job-visit-end-refused.so build/fake-hostile-battery-stamina.so ../world/build/coop-world
 	python3 -B test_jobs_world.py ../world/build/coop-world
 .PHONY: jobs-world-test
 test: jobs-world-test

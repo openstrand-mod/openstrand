@@ -632,8 +632,9 @@ loaded is never given back by the driver, and the driver's load is refused while
 | The trap fires | Makes the fight at the place once the arena is loaded (`Spawn`); refusals are tried again every 2 s for 20 s, then said as the trap's message (the run goes on) |
 | The fight runs | Nothing; the runner reads the fight's record and the boss's life by its actor id (`bossstate.h`) twice a second |
 | The trap's stage ends, the run ends (finished, failed, abandoned), the job is unloaded or another is loaded, or the trap moves out of reach before it fires | Releases: `catcherat_end 107` (the fight's actor released, no cleared area), `catcherfar_drop 0`, the kept references of the boss's type given back, `arenaunload BOSS`; for a keyed fight (below) `catcherat_end 107 ID` and `catcherfar_drop 0 K` |
-| A load or a Game Over (the game's loading or Game Over flags) | Nothing runs until the world is back |
-| The world is back after one (or the porter entity or the catcher manager changed) | The fight it made is forgotten: its actor id names another actor there and is never released; the rest is released with every object checked again; a trap still ahead is loaded again |
+| A load or a Game Over (the game's loading, Game Over, Annihilation or PlayerDied flags, or the Game Over menu open) | Nothing runs until the world is back |
+| The run ends while the world is going (the boss won: the Game Over flag, a load, or the porter dead, possibly before the driver's own read shows it) | Taken as a Game Over: nothing runs, the fight is not ended in this world |
+| The world is back after one (or the porter entity or the catcher manager changed) and has stayed loaded with the porter in it (no cutscene or event) for 5 s (`SettleMs`) | The fight it made is forgotten: its actor id names another actor there and is never released; the rest is released with every object checked again; a trap still ahead is loaded again |
 
 - **Beaten:** a titan or whale trap's boss is beaten when its life reads at most 0.5 % while it fights or as its fight
   ends (`ArenaBeatenPercent`); a fight that ends with more life left is "left the fight", not beaten. A Game Over in
@@ -671,13 +672,15 @@ loaded is never given back by the driver, and the driver's load is refused while
   the spawners' pins. No server policy key of its own: the policy is tiered, and the titan and whale traps are boss
   tier like the catcher traps; the referee, the digest and the track are unchanged.
 - **Tests:** `make -C mod bosstrap-test` (the driver on its sandbox: preload, fight, release in order, abandon, a
-  refused step retried, another world, nothing in a load; mutants `BOSSTRAP_LOADING`, `BOSSTRAP_WORLD`,
-  `BOSSTRAP_ORDER`, `BOSSTRAP_SKIP`, `BOSSTRAP_RELEASE`), `jobs_test.cpp` `arenaTraps` (the gate, beaten by life, the
+  refused step retried, another world, nothing in a load, the boss's win before the Game Over shows, nothing before
+  the world after a Game Over settled; mutants `BOSSTRAP_LOADING`, `BOSSTRAP_WORLD`, `BOSSTRAP_ORDER`,
+  `BOSSTRAP_SKIP`, `BOSSTRAP_RELEASE`, `BOSSTRAP_LOST`, `BOSSTRAP_SETTLE`), `jobs_test.cpp` `arenaTraps` (the gate, beaten by life, the
   want ahead and in the fight, refusals, abandon and unload, the convoy; mutants `JOB_ARENA_LIFE`, `JOB_ARENA_UNGATED`,
   `JOB_ARENA_VISIT`), `arenaload_test.cpp` (the entry dropped at a load: `ARENALOAD_ENTRYGONE`), `spawners_test.cpp`
   (the give-back of one type: `SPAWNERS_GIVEBACK_TYPE`), `test_jobs_world.py` `bosstraps` (the fake world's arena:
-  preload, fight, beaten, release; a Game Over and its load; abandon; a convoy; mutant build
-  `MOD_MUTANT_ARENA_TRAP_OFFERED`).
+  preload, fight, beaten, release; a Game Over and its load; the failed result before the world changed, the gap
+  after the Game Over menu and the load: nothing asked until the world settled; abandon; a convoy; mutant builds
+  `MOD_MUTANT_ARENA_TRAP_OFFERED`, `MOD_MUTANT_ARENA_LOST`).
 
 ## Interfaces as built
 

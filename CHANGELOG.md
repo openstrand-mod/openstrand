@@ -34,7 +34,7 @@ in the real game.
 - **Titan and whale traps (In development):** a job's boss trap can now be the titan or the whale: the boss's arena
   is loaded around the player ahead of the trap (`job_arena_preload_metres`, 500 m) and the boss fights at the trap's
   place, with no replay and no private room. Beaten when its life runs out; sent away and the arena given back when
-  the stage or run ends, after a Game Over and on abandon. Config `job_arena_bosses` (on in test mode). In a convoy the
+  the stage or run ends, after a Game Over (only once the world after it has settled) and on abandon. Config `job_arena_bosses` (on in test mode). In a convoy the
   fight stays in the game of the member who set it off. Strandbox offers both bosses
   ([Jobs](docs/players/jobs.md)).
 - **Several bosses at once (In development):** a job may set off a titan and a whale together (also from one

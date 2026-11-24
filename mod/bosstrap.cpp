@@ -19,16 +19,28 @@ Step Driver::next(const Want& want,const Look& look,uint64_t now){
         if(!look.loaded)return Step::None;
         porter_=look.porter;manager_=look.manager;between_=false;
     }else{
-        // Nothing runs in a load or a Game Over; the world after one is another.
-        if(!look.loaded){between_=true;
+        // Nothing runs in a load or a Game Over, nor once the job said the boss won (the Game Over may not show yet);
+        // the world after one is another, once it settled.
+        const bool going=!look.loaded
+#ifndef MUTANT_BOSSTRAP_LOST
+            ||want.lost
+#endif
+            ||(porter_&&look.porter!=porter_)||(manager_&&look.manager!=manager_);
+        porter_=look.porter;manager_=look.manager;
+        if(going){between_=true;calmAt_=0;}
 #ifndef MUTANT_BOSSTRAP_LOADING
-            return Step::None;
+        if(between_){
+            if(!look.loaded||going){calmAt_=0;return Step::None;}
+#ifndef MUTANT_BOSSTRAP_SETTLE
+            if(!look.inWorld){calmAt_=0;return Step::None;}   // a cutscene or an event after the load: not settled yet
+            if(!calmAt_)calmAt_=now;
+            if(now<calmAt_+SettleMs)return Step::None;
 #endif
         }
-        const bool changed=between_||(porter_&&look.porter!=porter_)||(manager_&&look.manager!=manager_);
-        porter_=look.porter;manager_=look.manager;
+#endif
+        const bool changed=between_;
         if(changed&&look.loaded){
-            between_=false;++worlds_;const bool had=mine_;
+            between_=false;calmAt_=0;++worlds_;const bool had=mine_;
 #ifndef MUTANT_BOSSTRAP_WORLD
             mine_=false;   // its actor id names another actor in this world: never released here
 #endif

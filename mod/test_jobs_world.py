@@ -510,7 +510,8 @@ def bossTraps(library,world_):
     loaded ahead of the trap, the fight at its place when c1 fires it, the boss's life at 0 beats it and the stage's end
     gives everything back in order (end, dropfar, dropkept, unload). Again with a Game Over in the fight: nothing is asked
     in the Game Over and the load after it, and in the new world the old fight is never ended (no `end`); the rest is
-    given back. Again abandoned in the fight: given back. Then a convoy: Ann (host_fights) sets the trap off, Bob
+    given back. Again with the failed result before the world changed (the Game Over flag gone with the same porter, then
+    the load): nothing asked until the world after it settled. Again abandoned in the fight: given back. Then a convoy: Ann (host_fights) sets the trap off, Bob
     (join_fights) hears of it and makes nothing; Ann's fight is never offered, so Bob never joins it."""
     global world;world=world_
     trap=[{'id':'t3','when':{'checkpoint':'c1'},'do':[{'boss_trap':{'boss':'titan','at':[30,5,10]}}]}]
@@ -547,9 +548,26 @@ def bossTraps(library,world_):
             oracle('the titan won' in jobs(d.status())['reason'],('the reason',jobs(d.status())))
             run(games,3);oracle(len(fake()['calls'])==n,('asked in the Game Over',fake()))
             d.lib.mod_test_arena_trap(2,0);d.lib.mod_test_set_job_flags(0,1)
-            oracle(run(games,8,lambda:arena()['phase']=='idle'),('not given back after the load',arena(),fake()))
+            oracle(run(games,12,lambda:arena()['phase']=='idle'),('not given back after the load',arena(),fake()))
             oracle(fake()['calls'][n:]==['dropfar','dropkept','unload'] and fake()['stale_ends']==0 and not fake()['requested'],('the old world\'s fight ended, or the rest kept',fake()))
             oracle('ARENATRAP another world' in d.log(),('the load not said',d.log()[-800:]))
+            # The boss won before the world changed (live: the failed result, then a step in the Game Over): the flag goes
+            # away with the same porter (the gap after the menu), then the load, then another world that must settle
+            # (bosstrap.h SettleMs); nothing asked before it settled, the old fight never ended, "another world" said
+            # before its release.
+            start();n=len(fake()['calls']);mark=len(d.log());d.lib.mod_test_arena_trap(8,1)   # the driver's look lags the job's
+            d.lib.mod_test_set_job_flags(1<<13,1)
+            oracle(run(games,3,lambda:jobs(d.status())['state']=='failed'),('the Game Over did not fail the run',jobs(d.status())))
+            d.lib.mod_test_set_job_flags(0,1)
+            run(games,3);oracle(len(fake()['calls'])==n,('asked in the gap after the Game Over',fake()['calls'][n:]))
+            d.lib.mod_test_arena_trap(8,0)
+            d.lib.mod_test_arena_trap(1,0);run(games,2);oracle(len(fake()['calls'])==n,('asked in the load',fake()['calls'][n:]))
+            d.lib.mod_test_arena_trap(2,0);d.lib.mod_test_arena_trap(1,1)
+            run(games,2);oracle(len(fake()['calls'])==n,('asked before the world settled',fake()['calls'][n:]))
+            oracle(run(games,12,lambda:arena()['phase']=='idle'),('not given back after the load',arena(),fake()))
+            oracle(fake()['calls'][n:]==['dropfar','dropkept','unload'] and fake()['stale_ends']==0 and not fake()['requested'],('the old world\'s fight ended, or the rest kept',fake()))
+            tail=d.log()[mark:]
+            oracle('ARENATRAP the run ended in a Game Over' in tail and -1<tail.find('ARENATRAP another world')<tail.find('ARENATRAP titan dropfar: ok'),('the order of the lines',tail[-1200:]))
             # Abandoned in the fight.
             start();n=len(fake()['calls']);command(d,'abandon')
             oracle(run(games,6,lambda:arena()['phase']=='idle'),('not given back on abandon',arena(),fake()))
@@ -632,6 +650,9 @@ if __name__=='__main__':
         r=subprocess.run([sys.executable,'-B',__file__,w,str(ROOT/'build/fake-arena-trap-offered.so'),'bosstraps'],capture_output=True,text=True,timeout=300)
         assert r.returncode==1 and 'joined Ann' in r.stderr,('SURVIVED fake-arena-trap-offered.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-arena-trap-offered.so')
+        r=subprocess.run([sys.executable,'-B',__file__,w,str(ROOT/'build/fake-arena-lost.so'),'bosstraps'],capture_output=True,text=True,timeout=300)
+        assert r.returncode==1 and 'asked in the gap' in r.stderr,('SURVIVED fake-arena-lost.so',r.returncode,r.stderr[-800:])
+        print('KILLED fake-arena-lost.so')
         r=subprocess.run([sys.executable,'-B',__file__,w,str(ROOT/'build/fake-job-visit-ungated.so'),'traps'],capture_output=True,text=True,timeout=300)
         assert r.returncode==1 and 'oracle' in r.stderr,('SURVIVED fake-job-visit-ungated.so',r.returncode,r.stderr[-800:])
         print('KILLED fake-job-visit-ungated.so')
