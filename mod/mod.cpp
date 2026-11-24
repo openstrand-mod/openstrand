@@ -138,6 +138,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "storyboss.h"
 #include "bossstate.h"
 #include "godmode.h"
+#include "btareas.h"
 #include "arenaload.h"
 #include "bosstrap.h"
 #include "multiboss.h"
@@ -6794,6 +6795,33 @@ struct Runtime final:ds::Transport {
             godmode.tick(*sampler,anchorNow().entity,godGate(gameContext),*godApi,[this](const std::string& t){note((t+"\n").c_str());});
         if(godTried&&now>=godJsonAt){godJsonAt=now+500;godmodeJson=godmode.json(*sampler);}
     }
+    // Ordinary BTs in the open world (btareas.h, lab commands in puppet.cargo).
+    mod::btareas::Holder btAreas;std::optional<mod::btareas::Api> btAreasApi;bool btAreasTried=false;
+    mod::btareas::Api& btAreasAdapter(){
+        if(!btAreasTried){btAreasTried=true;
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+            btAreasApi=mod::btareas::nativeApi(*sampler);
+#else
+            btAreasApi=mod::btareas::Api{};
+#endif
+        }
+        return *btAreasApi;
+    }
+    mod::btareas::Gate btAreasGate(bool gameContext){
+        mod::btareas::Gate g;g.lab=config.puppetProbe&&!cargoCommand.empty();g.thread=gameContext;
+        auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+        g.loaded=cache.available&&u.flagsKnown&&!(u.flags&(mod::ui::LoadingMask|mod::ui::bit(13)));
+        g.inWorld=inWorldNow();g.inEvent=inEvent;g.riding=cache.local.vehicle!=0;return g;
+    }
+    void runBtAreas(const mod::btareas::Command& c,bool gameContext){
+        if(!sampler)return;
+        btAreas.run(*sampler,anchorNow().entity,mod::nowMs(),c,btAreasGate(gameContext),btAreasAdapter(),[this](const std::string& row){note(row.c_str());});
+    }
+    void tickBtAreas(uint64_t now,bool gameContext){
+        if(!sampler||!config.puppetProbe||!gameContext)return;
+        if(btAreas.areaActive()||!btAreas.owned().empty())
+            btAreas.tick(*sampler,anchorNow().entity,now,btAreasGate(gameContext),btAreasAdapter(),[this](const std::string& row){note(row.c_str());});
+    }
     // Lab (`bosslife 1`): read-only, every 2 s while a boss replay runs: the porter's destructibility (entity+0xc0: the
     // floats +0x5c, +0x68 (damage, as Entity_ExportedSetHealth 0x2361d10 -> 0x23ec3f0 writes it), +0x6c, and the
     // resource's +0x24 (full life)), the catchers' lives, and the actor manager's units (their vtables and actor counts)
@@ -8470,7 +8498,7 @@ struct Runtime final:ds::Transport {
 #ifndef MOD_FAKE_NETWORK
                 tickLabTitans(now);
 #endif
-                tickRoomExit(now);tickBossState(now,gameContext);tickGodmode(now,gameContext);}
+                tickRoomExit(now);tickBossState(now,gameContext);tickGodmode(now,gameContext);tickBtAreas(now,gameContext);}
             stage="cargo command";stages.enter("cargo command",mod::nowUs());
 #ifdef MOD_FAKE_NETWORK
             // The fake world has no cargo calls, so nothing there takes puppet.cargo. It takes the one line whose effect is
@@ -9081,6 +9109,7 @@ struct Runtime final:ds::Transport {
                 else if(auto spawn=mod::spawners::parse(text,mod::runStamp());spawn){
                     if(spawn->keyed)spawn->fights=uint8_t(fightCap.value);   // the lab's limit (multiboss cap); the job runner sets its own
                     runSpawner(*spawn,anchor,gameContext);}
+                else if(auto bt=mod::btareas::parse(text,mod::runStamp());bt)runBtAreas(*bt,gameContext);
                 else if(list) {
                     // Every record in use within `list` metres of the porter (0 = all): slot, +1c, +20, hash, position.
                     uint64_t manager=0;std::vector<mod::cargo::Record> records;
