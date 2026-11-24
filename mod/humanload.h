@@ -40,6 +40,7 @@
 //                                           still names the file.
 #include "arenaplan.h"
 #include "spawners.h"
+#include <array>
 #include <optional>
 #include <string>
 #include <vector>
@@ -65,6 +66,21 @@ struct KindInfo {Kind kind;Family family;const char* name;const char* location;c
     const char* locatorUuid="";                              // the locator to prefer when the files hold several
     const char* scenes="";};   // scenes' objects files streamed too, "LOCATION UUID32" pairs separated by spaces (their locator templates)
 const std::vector<KindInfo>& kinds();
+// ---- Several units at once (live sc2: one soldier era at a time, and plane_ww1 / plane_ww2 refused beside the tank) ----
+// The engine's rule is one unit per unit resource: the listing 0x22facd0 makes no second unit of a resource, and the
+// request's lookup 0x22fac00 finds a unit by its resource's UUID. Units of one class are many in the game's own files
+// (the WW1 area file holds two launcher units, the WW2 file three), so nothing is refused by class: humanloaded refuses
+// a unit of the same resource or of another object with its UUID, unless another load of the mod's listed that very
+// resource (the WW1 tank and plane_ww1 are the one airplane unit of the WW1 area file): then the unit is shared, with the
+// pool that load gave it, and taken away only by that load, once no other load shares it (sharedBy).
+// ownedOn: how many owned actors are of the unit resource (0 for none: a load not made yet is not held by the others').
+template<class T,class F> size_t ownedOn(const std::vector<T>& owned,uint64_t resource,F resourceOf){
+#ifdef MUTANT_HUMANLOAD_BUSY_ANY
+    (void)resource;(void)resourceOf;return owned.size();
+#else
+    if(!resource)return 0;size_t n=0;for(const auto& o:owned)n+=resourceOf(o)==resource;return n;
+#endif
+}
 const KindInfo& info(Kind);
 Family family(Kind);
 std::optional<Kind> kindNamed(const std::string&);
@@ -103,7 +119,8 @@ std::optional<uint32_t> higgsStamina(const discovery::Sampler&,std::string& why)
 // ---- The streamed load ----
 // thread: the game thread; loaded: a loaded world (no load, no Game Over); busy: why the kind's unit may not be loaded
 // or taken away now (an owned actor, a keep of the replay's), empty otherwise.
-struct Gate {bool thread=false,loaded=false;std::function<std::string(Kind)> busy={};};
+// shares: true when another load of the mod's listed this unit resource itself (humanloaded then shares its unit).
+struct Gate {bool thread=false,loaded=false;std::function<std::string(Kind)> busy={};std::function<bool(uint64_t resource)> shares={};};
 struct Storage {uint64_t ref=0,location=0;};   // a 16-byte handle's cell and a {String, u32 hash} naming the Location
 struct Api {
     std::function<Storage(Kind,size_t slot,const std::string& location)> storage;   // mod-owned, prepared for this Location
@@ -127,7 +144,8 @@ struct State {bool active=false,listed=false,complete=false,stale=false;Kind kin
     std::vector<uint64_t> weapons;uint64_t weaponSystem=0;   // the parameters registered here
     std::vector<Poked> poked;
     std::vector<uint64_t> standIns;   // stand-in weapon parameters made here (also in weapons: unregistered by humanunload)
-    bool resident=false;};             // an open-world kind's unit found in the world: nothing streamed, listed or written here
+    bool resident=false;               // an open-world kind's unit found in the world: nothing streamed, listed or written here
+    bool shared=false;};               // the unit another load of the mod's listed (same resource): used, never taken away here
 // Stand-in weapon parameters (live 2026-11-24: Higgs's 0x3c and 0x4e are in no file the open world loads with his
 // scene file). When an id of Higgs's or Cliff's weapon component has no parameter in the table nor in the files, a copy
 // of a complete world parameter (the first of TemplateWeapons the table holds complete) is made in mod memory under that
@@ -140,6 +158,10 @@ enum class Progress:uint8_t {Refused,Waiting,Complete};
 // load: for an openWorld kind whose unit is in the world already (exactly one unit of the kind, its body data loaded),
 // that unit is taken as resident: complete at once, its pool as it is; humanunload forgets it without a write.
 bool load(const discovery::Sampler&,Kind,uint32_t pool,const std::vector<File>&,const Gate&,const Api&,State&,const Log&);
+// The loads of the mod's (one per kind): whether another one listed this resource itself (humanloaded may share it),
+// and the name of a load that shares the owner's unit ("" none: the owner may take it away).
+bool sharable(const std::array<State,Kinds>&,Kind asking,uint64_t resource);
+std::string sharedBy(const std::array<State,Kinds>&,Kind owner);
 // The Location of a unit resource's body data (R+0x38's entry), "" when none or unreadable.
 std::string bodyLocation(const discovery::Sampler&,uint64_t resource);
 Progress loaded(const discovery::Sampler&,const Gate&,const Api&,State&,const Log&);
