@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 #include <map>
+#include <new>
 #include <set>
 #include <sstream>
 #include <unordered_map>
@@ -408,6 +409,32 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
                 if(!bad.empty()){out<<head<<"weapon parameter "<<hex(*it)<<" (id "<<hex(id)<<") is NOT registered: it would be incomplete: "<<bad<<"\n";it=add.erase(it);continue;}
 #endif
                 ++it;}
+            // Higgs's and Cliff's ids that neither the table nor the files have: a stand-in copied from a complete world weapon.
+            if(family(kind)==Family::Higgs||family(kind)==Family::Cliff)for(uint8_t id:ids){
+                if(!id||sp::weaponIncomplete(s,after,id).empty()||find(after.weapons,id))continue;
+                uint64_t tpl=0;uint8_t from=0;
+                for(uint8_t c:TemplateWeapons)if(!tpl&&sp::weaponIncomplete(s,t,c).empty()){tpl=find(t.weapons,c);from=c;}
+#ifndef MUTANT_HUMANLOAD_STANDIN_TEMPLATE
+                if(!tpl||type(s,tpl)!=sp::WeaponParameterType){out<<head<<"weapon id "<<hex(id)<<": no complete world weapon ("<<hex(TemplateWeapons[0])<<", "<<hex(TemplateWeapons[1])<<", "<<hex(TemplateWeapons[2])<<") to copy a stand-in from\n";continue;}
+#else
+                if(!tpl)tpl=find(t.weapons,0);
+#endif
+                if(!api.allocate||!api.write){out<<head<<"weapon id "<<hex(id)<<": no memory adapter for a stand-in\n";continue;}
+                std::array<uint8_t,WeaponParameterSize> b{};
+                if(!s.read(tpl,b.data(),b.size())){out<<head<<"the template "<<hex(tpl)<<" is unreadable\n";continue;}
+                const uint32_t count=StandInReferences;std::memcpy(b.data()+sp::RefCount,&count,4);
+                b[sp::WeaponParameterId]=id;b[8+15]^=uint8_t(0x5a^id);
+#ifndef MUTANT_HUMANLOAD_STANDIN_ENTITY
+                std::memset(b.data()+sp::ParameterEntity,0,8);std::memset(b.data()+sp::ParameterInCase,0,8);
+#endif
+                const uint64_t copy=api.allocate(b.size());
+                if(!copy){out<<head<<"weapon id "<<hex(id)<<": the stand-in's memory was not given\n";continue;}
+                api.write(copy,b.data(),b.size());
+                std::array<uint8_t,WeaponParameterSize> back{};
+                if(!s.read(copy,back.data(),back.size())||back!=b){out<<head<<"weapon id "<<hex(id)<<": the stand-in did not read back\n";continue;}
+                add.push_back(copy);after.weapons.push_back({id,copy});state.standIns.push_back(copy);
+                out<<head<<"weapon id "<<hex(id)<<" ("<<sp::weaponName(id)<<"): a stand-in "<<hex(copy)<<" copied from "<<hex(from)<<" ("<<sp::weaponName(from)<<") "<<hex(tpl)
+                   <<", no weapon entity (+0x80, +0xf0 null)\n";}
             if(std::none_of(add.begin(),add.end(),[&](uint64_t o){return type(s,o)==sp::WeaponParameterType;}))add.clear();}
         // pool N before the unit is made (its init reads R+0x20 and R+0x24 once); a soldier's reinforcement limit too.
         if(state.pool){
@@ -860,6 +887,8 @@ Api native(discovery::Sampler& s){
     api.request=[base,manager](uint64_t ref,uint8_t level){reinterpret_cast<void(*)(uint64_t,uint64_t,uint8_t)>(base+al::StreamAskFn)(manager(),ref,level);};
     api.unlink=[base,manager](uint64_t ref){reinterpret_cast<void(*)(uint64_t,uint64_t)>(base+al::StreamUnlinkFn)(manager(),ref);};
     api.poke32=[](uint64_t at,uint32_t value){*reinterpret_cast<uint32_t*>(at)=value;};
+    api.allocate=[](size_t n){auto* p=new (std::align_val_t(16)) uint8_t[n]();return reinterpret_cast<uint64_t>(p);};   // never freed
+    api.write=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
     api.units=sp::nativeWarriors(s);   // throws when its prologues differ from the pinned image
 #else
     (void)s;
