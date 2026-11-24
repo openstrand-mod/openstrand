@@ -167,9 +167,15 @@ const std::vector<KindInfo>& kinds(){
         {Kind::Launcher,Family::Launcher,"launcher",ww1,ww1id,"36 (packed 292, mission 25320)","165100a4dc534690b049db8db8607ed4",ww1src,"",false,
             "levels/worlds/_l500_warrior01/leveldata/gl_ld/gl_ld_mission/00320/gimmick/scenes/scn_00320_launcher_a_objects","f66fa2b3e4f4477793902099bbf92499"},
         {Kind::LauncherB,Family::Launcher,"launcher_b",ww1,ww1id,"36 (packed 292, mission 25320)","85eae7a12ff0475ea5c7bb9870790177",ww1src},
+        // The WW2 and Vietnam airplanes (pool 128 each in replays 37 / 38) and shell launchers: units in their area
+        // files; their locators' scenes are not read. humanloaded lists the area file's scenes and their objects files.
+        {Kind::PlaneWW2,Family::Plane,"plane_ww2",ww2,ww2id,"37 (packed 293)","",census},
+        {Kind::PlaneVN,Family::Plane,"plane_vn",vn,vnid,"38 (packed 294)","",census},
+        {Kind::LauncherWW2,Family::Launcher,"launcher_ww2",ww2,ww2id,"37 (packed 293)","",census},
+        {Kind::LauncherVN,Family::Launcher,"launcher_vn",vn,vnid,"38 (packed 294)","",census},
         // The WW1 "airplane" actor is the tank of the tank acting scene (live cl2: its locator's EntityResource is
         // ds/entities/warriors_mech/pe_ww1_tank); its locator template is in that scene's objects file.
-        {Kind::Plane,Family::Plane,"plane",ww1,ww1id,"36 (packed 292, mission 25320)","",ww1src,"",false,
+        {Kind::Plane,Family::Plane,"tank",ww1,ww1id,"36 (packed 292, mission 25320)","",ww1src,"",false,
             "levels/worlds/_l500_warrior01/leveldata/gl_ld/gl_ld_mission/00320/gimmick/scenes/scn_00320_tank_acting_02_objects","ff061040765546bab81187a66db3d1ea"},
         {Kind::SoldierWW2,Family::Soldier,"soldier_ww2",ww2,ww2id,"37 (packed 293)","",census,"warriors_ww2_game_actor"},
         {Kind::CliffWW2,Family::Cliff,"cliff_ww2",ww2,ww2id,"37 (packed 293)","",census},
@@ -187,7 +193,9 @@ const std::vector<KindInfo>& kinds(){
 }
 const KindInfo& info(Kind k){for(const auto& i:kinds())if(i.kind==k)return i;return kinds().front();}
 Family family(Kind k){return info(k).family;}
-std::optional<Kind> kindNamed(const std::string& t){for(const auto& i:kinds())if(t==i.name)return i.kind;return std::nullopt;}
+std::optional<Kind> kindNamed(const std::string& t){
+    if(t=="plane")return Kind::Plane;   // the WW1 tank's old name (the airplane actor class drives it)
+    for(const auto& i:kinds())if(t==i.name)return i.kind;return std::nullopt;}
 const char* name(Kind k){return info(k).name;}
 std::vector<File> knownFiles(Kind k){
     const auto& i=info(k);
@@ -432,6 +440,7 @@ bool world(const discovery::Sampler& s,State& state){
 #endif
     state.stale=true;state.complete=false;return true;
 }
+namespace {bool keyOf(const discovery::Sampler&,uint64_t ref,std::string& location,Uuid& uuid);}
 Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& state,const Log& log){
     const std::string head=std::string("HUMANLOAD ")+(state.active?name(state.kind):"none")+": ";
     auto refuse=[&](const std::string& why){log(head+"humanloaded refused: "+why+"\n");return Progress::Refused;};
@@ -462,6 +471,13 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
         if(!waiting.empty())return wait("streaming:"+waiting);
         Found f=search(s,kind,state);
         if(!f.chose.empty())log(head+"several units with the body \""+info(kind).body+"\": "+f.chose+"\n");
+        // Launchers and airplanes take their locators from their scenes' objects files (the area file's Scene objects
+        // name them at +0x158): listed, so a missing one is named without a replay (live cl2).
+        if(family(kind)==Family::Launcher||family(kind)==Family::Plane){size_t n=0;
+            for(uint64_t o:f.objects){const uint64_t vt=rva(s,o);if(vt!=al::SceneClass&&vt!=al::SceneResourceClass)continue;
+                if(++n>64)break;std::string loc;Uuid u{};const bool linked=keyOf(s,o+al::SceneObjects,loc,u);
+                log(head+"scene "+hex(o)+" UUID "+text(get<Uuid>(s,o+8))+" objects file: "+(linked?"\""+loc+"\" "+text(u):std::string("not linked (")+al::referenceText(s,o+al::SceneObjects)+")")+"\n");}
+            log(head+std::to_string(n)+" scene(s) among the files' objects\n");}
         if(!f.resource||!f.why.empty())return refuse("the files are loaded but "+(f.why.empty()?std::string("no unit resource was found"):f.why)+"; humanunload gives them back");
         const uint64_t R=f.resource;
 #ifndef MUTANT_HUMANLOAD_UNIT

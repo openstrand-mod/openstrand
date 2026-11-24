@@ -12186,6 +12186,16 @@ The mod: `launcher` and `plane` stream those objects files beside the area file 
 references load with them); `humanat launcher N X Y Z [yaw] [mortar|gas]` inserts with a locator whose ShellResource is
 that shell (refused when none is). `launcher_b`'s scene (no live actor in the read) is not known.
 
+### The tank, and the launchers and airplanes still to read (2026-11-24)
+
+Live (lt1): `launcher` with `scn_00320_launcher_a_objects` (gas shells, two made and released) and the WW1 "airplane"
+with `scn_00320_tank_acting_02_objects` (one made and released) ran. The latter kind is now `tank` (`plane` still
+names it on the lab lines). Kinds `plane_ww2`, `plane_vn`, `launcher_ww2`, `launcher_vn` (their area files; airplane
+units of pool 128 in replays 37 and 38) and `launcher_b`: their scenes' objects files are not known statically (the
+executable names no WW2 or Vietnam scene), so the registry refuses them; `humanload KIND` in the open world loads the
+area file and, when no locator of the class is found, `humanloaded` lists every Scene object of the files with the
+objects file its `+0x158` names (Location, UUID, or "not linked"), which is the read that fills their lines.
+
 ### Two shell launcher units in the WW1 area file (live sk6, 2026-11-24)
 
 `humanloaded launcher` found two shell launcher unit resources in the WW1 area file: `165100a4…` (the unit the replay's
