@@ -24,6 +24,15 @@ struct Setup {uint32_t name=0,pad=0;Vec3 at{};std::array<float,9> rotation{{1,0,
 static_assert(sizeof(Setup)==0x70&&offsetof(Setup,locator)==0x48);
 struct Pin {uint64_t rva;std::array<uint8_t,16> bytes;};
 const std::vector<Pin>& pins();
+// The weapon system's slot pool (live big1 crash, 2026-11-24): DSWeaponSystem (*(image+0x7beb0f8)) holds 0x120 weapon
+// slots of 0x530 bytes at +0x70; 0x2919f50 hands out the first whose id byte (+0x12) is 0x5d and returns null when none
+// is free, and the MULE weapon component takes two at body creation (0x2bb43b9, vt[+0x58] = 2) and uses them untested
+// (0x2bafaf1, 0x2badeff). So every MULE body needs 2 free slots, a hard pool of 288 shared by every armed body.
+constexpr uint64_t WeaponSlots=0x70,WeaponSlotStride=0x530,WeaponSlotId=0x12,SlotAllocator=0x2919f50;
+constexpr uint32_t WeaponSlotCount=0x120,SlotsPerBody=2,SlotReserve=24,BodyStep=2;
+constexpr uint8_t WeaponSlotFree=0x5d;
+// Free slots now, or -1 when the system or the pinned allocator loop cannot be read.
+int64_t freeWeaponSlots(const discovery::Sampler&);
 struct Api {
     std::function<uint64_t(Kind)> open;
     std::function<void(uint64_t,uint8_t)> request;
@@ -38,7 +47,8 @@ struct Api {
 };
 struct Stream {uint64_t ref=0,bodyRef=0;};
 struct Owned {uint32_t id=0;uint64_t actor=0,locator=0;Uuid locatorKey{};};
-struct Batch {Request request;uint64_t resource=0,unit=0;Uuid uuid{};bool listed=false;std::vector<Owned> actors;};
+// cap: the private resource's MaxEntityCount (R+0x24) as muleat last set it (bodies allowed at once).
+struct Batch {Request request;uint64_t resource=0,unit=0;Uuid uuid{};bool listed=false;std::vector<Owned> actors;uint32_t cap=0;bool held=false;};
 // A caller owns one State per job/editor group; release/drop affect only that State.
 // At a load, actor ledgers are forgotten before any later operation. Held references are retained for a verified drop.
 // parked: friendly pools muleat_drop leaves listed (empty of live actors) until the world changes: a game object keeps a

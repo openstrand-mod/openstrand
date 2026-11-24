@@ -27,6 +27,10 @@ struct Fake {
         if(derived){const auto own=0x5500000+vt%0x100000;put(B+own+6,uint8_t(1));auto parents=alloc();put(B+own+0x60,parents);put(parents,B+type);type=own;}
         const int32_t delta=int32_t(type-fn-7);std::memcpy(code+3,&delta,4);write(B+fn,code,8);put(p+0x18,uint32_t(1));
     }
+    uint64_t weaponSystem=0;
+    void slots(uint32_t free){for(uint32_t i=0;i<WeaponSlotCount;++i)put(weaponSystem+WeaponSlots+uint64_t(i)*WeaponSlotStride+WeaponSlotId,uint8_t(i<free?WeaponSlotFree:0x3b));}
+    uint32_t cap(size_t b){return get<uint32_t>(state.batches[b].resource+0x24);}
+    void bodies(size_t b,uint32_t n){for(uint32_t i=0;i<n&&i<state.batches[b].actors.size();++i)put(state.batches[b].actors[i].actor+sp::ActorLod,uint8_t(2));}
     void list(){put(M+sp::Units,int32_t(us.size()));put(M+sp::UnitArray,UA);for(size_t i=0;i<us.size();++i)put(UA+8*i,us[i]);}
     Fake(){
         const uint64_t sm=0x1d0000;pages[sm>>12]={};put(B+mod::arenaload::StreamSlot,sm);put(sm,B+mod::arenaload::StreamClass);
@@ -38,7 +42,9 @@ struct Fake {
         object(R,sp::MuleResourceType);put(R+8,key(Kind::Mule));put(R+0x58,uint32_t(0));put(R+0x20,uint32_t(1));
         object(C,0x5511000);put(R+0x60,C);put(R+0x68,C);put(R+0x70,C);put(R+0x80,uint64_t(0));put(C+0x20,uint32_t(1));auto ids=alloc();put(C+0x28,ids);put(ids,uint8_t(0));
         auto h=alloc(),e=alloc();put(R+0x38,h);put(h,e);put(h+8,(uint64_t(0x80)<<52)|uint64_t(0x1d0000));put(e+0x20,D);put(e+0x10,Uuid{{0x88}});object(D,0x4af0ee0);put(D+8,Uuid{{0x88}});put(D+0x38,C);
-        auto ws=alloc(),table=alloc(),par=alloc();put(B+sp::WeaponSystemSlot,ws);put(ws+sp::WeaponTableCount,int32_t(1));put(ws+sp::WeaponTableData,table);put(table,par);
+        auto ws=alloc(0x5f000),table=alloc(),par=alloc();weaponSystem=ws;slots(WeaponSlotCount);
+        const uint8_t scan[32]={0x33,0xf6,0x48,0x8d,0x7d,0x70,0x8b,0xc6,0x80,0x7f,0x12,0x5d,0x74,0x14,0x48,0xff,0xc0,0x48,0x81,0xc7,0x30,0x05,0x00,0x00,0x48,0x3d,0x20,0x01,0x00,0x00,0x7c,0xe8};
+        write(B+SlotAllocator+0x28,scan,32);put(B+sp::WeaponSystemSlot,ws);put(ws+sp::WeaponTableCount,int32_t(1));put(ws+sp::WeaponTableData,table);put(table,par);
         object(par,sp::WeaponParameterType);put(par+sp::WeaponParameterId,uint8_t(0));
     }
     Api api(){Api a;
@@ -106,5 +112,13 @@ int main(){try{
     // whose locator lost it is refused before the game's release.
     {Fake f;f.noOriginal=true;f.complete();CHECK(!f.inserts&&f.state.failure.find("OriginalUUID")!=std::string::npos&&f.destroys==1);}
     {Fake f;f.req.count=2;f.complete();auto o=f.state.batches[0].actors[1];f.put(o.locator+0x88,Uuid{});CHECK(!f.release()&&f.releases==0);}
+    // Live big1: every MULE body takes 2 of the weapon system's 288 slots; bodies come BodyStep at a time while the pool
+    // keeps SlotReserve free, and a request with no room for one body is refused with the reason.
+    {Fake f;f.req.count=20;f.complete();CHECK(f.inserts==20&&f.cap(0)==BodyStep);
+     f.bodies(0,2);f.tick();CHECK(f.cap(0)==2+BodyStep);
+     f.slots(SlotReserve+3);f.bodies(0,4);f.tick();CHECK(f.cap(0)==5);              // one more body fits
+     f.slots(SlotReserve);f.bodies(0,5);f.tick();CHECK(f.cap(0)==5&&f.logged.find("bodies held")!=std::string::npos);
+     f.slots(WeaponSlotCount);f.tick();CHECK(f.cap(0)==5+BodyStep);}
+    {Fake f;f.slots(SlotReserve+1);CHECK(!f.spawn()&&!f.opens&&f.state.failure.find("slot pool")!=std::string::npos);}
     std::cout<<"muleat fake: passed (streaming, derived classes, 17 actors, ownership, world change, guards)\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}}
