@@ -12274,6 +12274,18 @@ whole level's area file like WW1's: data in memory, nothing instantiated; its si
 object count). `KindInfo::resource` may name several UUIDs, the first the files hold taken: `launcher_ww2` prefers
 `85eae7a1…`, then `ee4d2c83…`, and streams only the area file (its own locator templates).
 
+### Pools up to the class's id range (2026-11-25)
+
+The mod's own bounds (pool N 64, 64 actors a line, warriorat's 64 owned, Higgs's pool 64) are lifted to the game's:
+ids are `(kind << 13) | (first + slot)` and the listing `0x22facd0` makes a unit only when `first + MaxInstanceCount`
+stays at or below `0x2000`, `first` being the highest `first + pool` of the class's units (every MULE-class unit, the
+open world's MULEs and Demens included, shares the soldiers' range). `humanloaded` reads that end before writing the
+pool and refuses, naming how many fit, when `max(R+0x20, N)` would pass it. A unit too small while its kind is alive
+cannot be grown in place (the pool is read once when the unit is made) nor doubled: the listing skips a resource some
+unit already names by address, and a copy of the resource would be a second unit with the same UUID, which the
+request lookup `0x22fac00` matches ambiguously. So the registry's rule stands: the load is given back and made again
+with the larger pool once none of the kind is alive.
+
 ### Two shell launcher units in the WW1 area file (live sk6, 2026-11-24)
 
 `humanloaded launcher` found two shell launcher unit resources in the WW1 area file: `165100a4…` (the unit the replay's
@@ -12632,6 +12644,45 @@ the load is given back. Then `bossplace whale 3 X Y Z`, `bosses`: the whales ask
 `whale controller: ok` (or `fixed`), all three alive 60 s; `bossrelease all`. Then one whale and let it kill the porter:
 the Game Over and the load must not fault.
 
+### A whale held at a point (OverridePosition)
+
+**Evidence:** read in the pinned executable on 2026-11-25, checking [the whale-hold research](../research/whale-hold.md);
+fake tests for `bossapi::whaleAnchor` and the Director. Not run in a game.
+
+Checked in ds.exe (each as the research states):
+
+- `DSCatcherWhaleComponent` (descriptor `0x4c00de0`): message table entry `0x4c010e0` pairs `MsgDsNotify` (type
+  `0x4c60f70`) with `0x2a92480` -> `0x2a31050`, which reads the hash at `message+0x10` (`0x2a31094`).
+- `0x2a33c75`: hash `0x7e130a54`. With byte `message+0x18` set, `0x1a750a0(W+0xa0, *(message+0x20))` copies 0x3c bytes
+  (three doubles, nine floats), `W+0x158 = 1`, and the Z is raised to at least `*(*(image+0x7bf9a30)+0x6aa0)`
+  (`0x2a33ca5..0x2a33cce`); with it clear, `W+0x158 = 0` (`0x2a33cdb`). Then `message+0x8 = 1` (`0x2a33ff0`).
+- `0x2a50f10` (`MsgPostSkinnedModelUpdate`): with the override set it takes the saved position `W+0xa0..+0xb7` with
+  the entity's own basis `E+0xe0` (so the override's basis is not used) and calls `0x22dff80(E, &transform)`
+  (`0x2a51049..0x2a510d0`) before the animation's step goes to the mover.
+- `0x2a54761` (`MsgSetGameActorId`) clears `W+0x158`.
+- `MsgDsNotify`'s vtable `0x3d603f0` starts with `0x264f560`, which returns `0x4c60f70`; `0x235c990(E, message, 0)`
+  delivers a message to an entity's components.
+
+What the mod does (`bossapi.h`, Behaviour hold for whales): a held whale roams its route like any whale; once its fight
+has an entity and its controller was checked, the Director sends `OverridePosition` with the point as position (the
+whale's own basis, its Z raised by the game if below that height), checks the message was taken and `W+0x158` and
+`W+0xa0` read back, sends it again whenever `W+0x158` reads 0 (at most once a second), and clears it before the
+release. A world change forgets it without a call. The handler's bytes, the sender's prologue and the message vtable
+are checked before each send. Live wh4 (2026-11-25, three held whales, porter 155 m away): the second read had all three exactly on their points;
+30 s later all three were at the porter and caught him three times (god mode ended the catches). So in its attack the
+whale leaves the point although the override is set or set again; which writer moves it then is not established (seven
+whale functions call the entity transform setter `0x22dff80`: `0x2a25320`, `0x2a287e0`, `0x2a2f860`, `0x2a47fcd`,
+`0x2a56da2` twice, `0x2a5cff0`).
+
+**The mover clamp (whaleclamp.h, fake tests only).** The research's fallback: the nine bytes at `0x2a512b9`
+(`mov rcx,r15; vzeroupper; call [rax+0x68]`, the whale's hand-over of its next absolute position to the mover, the
+whale component in `rsi` from `0x2a50f38`, the mover in `r15` from `0x2a50f9b`) become a call through padding at
+`0x2a513ef` to a thunk that saves the argument registers, moves the position back onto a circle of 80 m round the
+point for a whale in the held table only, then makes the original call (the mover returns past four nops). A porter
+inside the 80 m is still reached and caught. The held table is filled when the override is set and emptied at release
+or when no held whale is left. **Not established:** whether the attack moves the whale through this mover call at all
+(a direct writer above would bypass it); the live probe tells.
+
 ## MULEs and Demens without a camp
 
 **Evidence:** Static, read-only inspection on 2026-11-24 of the pinned executable identified in this record's
@@ -12872,8 +12923,73 @@ What `weaponslots::install` does (game thread, every byte checked first: the all
   `uninstall` (the mod's shutdown) restores the 29 bytes; chunks in use stay.
 
 The pacing (above) keeps 2 new bodies per pool per tick but no longer stops at the 288 when the overflow is installed;
-the registry installs it when armed bodies are first asked for. `spawned` ends with `SPAWNREG weapon slots N free of
+the registry installs it when armed bodies are first asked for. Live ov2 (2026-11-25): installed, but soldiers still waited for the 288 and were
+refused: the all-fit check's budget (1 << 40 with the overflow) was cut to 32 bits and read 0; now clamped. The MULE
+kinds' ceiling in the registry is the 8192 actor ids (a second group of 40 was refused by a ceiling of 64). `spawned` ends with `SPAWNREG weapon slots N free of
 288 + overflow M (U in use, H handed out)`.
+
+### The MULE manager's actor pool (crash ov3)
+
+Live 2026-11-25 (ov3): with the weapon slot overflow installed, `spawn mule 40` twice and `spawn demens 40` completed
+(120 owned), then a job thread wrote `+0x34` of null at `0x2adcead` on the realization path (`0x22f6842` -> MULE
+`vt[+0x108]` `0x2ac07c0` (`0x2ac0ded`) -> `0x2b28ca6` -> `0x2adcd18`). Dump: `rbx` the MULE actor, `rax` its `+0x358`,
+null. Read in ds.exe:
+
+- `actor+0x358` is set in the MULE actor's setup by `0x2afb930(M, actor)` (`0x2aae494`), `M = *(image+0x7bf09d8)`, the
+  MULE manager (`0xc50` bytes, made at `0x2e0d935`, `0x2aedb60`). `0x2afb930` takes an entry of a bitmap pool
+  (`0x2aeae90`: words `+0`, bitmap `+0x10`, count `+0x18`, owners `+0x20`, entries of `0x40` bytes from `M+0x148`)
+  and returns null when none is free; the setup then leaves `+0x358` null, and the body's setup writes through it with
+  no test (`0x2adce98..0x2adcead`).
+- The manager's constructor sizes that pool **256** (`0x2aedca3`, `mov edx,0x100` at `0x2aedc9e`) and a second one
+  **160** (`0x2aedc8b`, `0xa0` at `0x2aedc55`; `0x2afb870` -> `actor+0x350`, kinds 0..2 only; its users test it, e.g.
+  `0x2aa6dbb`).
+- Every MULE-family actor takes one entry of the 256 at setup, with or without a body: camp MULEs, Demens, friendly
+  MULEs, Cliff's soldiers and the mod's. The world had about 150 live MULE-family actors (census), so about 106 more fit;
+  120 did not. Not the weapon slots (the overflow held), and not a per-body table: a per-actor one.
+- Growing it: the pool's entries are reached by pointer from the actors (`+0x358`) and by index from the bitmap, so the
+  arrays cannot move while one is in use. The sizes are immediates in the constructor, which runs once at start-up
+  (`0x2e0d935`); a mod that patches `0x2aedc9e` (and the arrays' allocation, not read yet) before that point could make
+  it larger. **Not done:** the mod's code runs after the manager exists in the lab setup.
+
+**Can the 256 be raised at start-up? (read in ds.exe, 2026-11-25)** Where the 256 lives:
+
+- Two immediates. The manager's constructor `0x2aedb60` sizes the pool's bitmap and owners array with
+  `0x2aeee70(M+0x150, 0x100)` (`mov edx,0x100` at `0x2aedc9e`): words `(n+63)>>6` and the bitmap on the heap
+  (`0x19d5770`), the owners array resized to n (`0x19044e0`), the count at `+0x168`. Its init `0x2afc940` allocates the
+  entries with `0x2f27650(A, 0x100)` (`mov edx,0x100` at `0x2afc9c6`, `A = *(image+0x7bfd940)`): one heap block of
+  n x 0x40 (`0x1a0d9d0`), each entry constructed (`0x2f1f770`), its pointer at `M+0x148`. The 160 the same way
+  (`0x2aedc55`, `0x2afc97f`, `0x2f27530`).
+- No 8-bit index: the allocator `0x2aeae90` walks 64-bit bitmap words with 32-bit counters against the count; entries
+  are `data + index*0x40`; nothing masks with `0xff`.
+- **The catch:** `0x2f27650` also appends each entry's pointer to `A`'s inline table: `A[A+0x5dc0] = entry`, count
+  `A+0x5dc0` (so 3000 pointers fit between `A+0` and `A+0x5dc0`), and records the group's first index and size
+  (`A+0x5df4`, `A+0x5e7c`), with **no bound check**. About 22 pools register there (`0x2f268b0`..`0x2f28070`: 128, 64,
+  50, 20, 16, 16, 8, 4, 4, 1, 1, 1, the 160 and the 256, and several whose counts are computed), so their total is
+  not known statically. Raising the 256 by k adds k entries; past 3000 the table would overwrite `A`'s own fields.
+
+So the pool can grow (heap storage, 32-bit indices, sizes from two immediates patchable before the manager is built),
+but only as far as `A`'s free table allows, and that is not known until it is read in a running game. Not built: the
+patch stays off until a live read of `A+0x5dc0` (now printed by `spawned` and `mulecensus` as "object registry N of
+3000") shows the headroom. If N is well under 3000, `mule_actor_pool` can patch both immediates (and the 160 is not
+needed) to 256 + (3000 - N - margin).
+
+**The registry itself (read 2026-11-25).** `*(image+0x7bfd940)` is made at `0x2e0d0f3` (`0x1a0d9d0(0x64b0)`, zeroed,
+constructor `0x2f1e7d0`), in the same game init `0x2e0d090` that makes the MULE manager (`0x2e0d935`); 22 pools add
+to it (`A[count++]`, about 60 sites read or add `A+0x5dc0`, none checks a bound; `0x2f3d9d2` walks to the count).
+The 3000 pointers are inline from `A+0` and the registry's own fields follow at `A+0x5dc0..0x64b0` at fixed offsets,
+so the array cannot grow without moving every one of those fields: **3000 is a real limit**. Live (hw2,
+2026-11-25): 2698 used at open ground and at a MULE camp, the 256 included.
+
+**`mule_actor_pool` (mulepool.h, fake tests only).** At the mod's start (the proxy calls `mod_init` at the renderer's
+first shader call), with `puppet_probe` or the Strandbox (or the key), both `mov edx,0x100` (`0x2aedc9e`, `0x2afc9c6`)
+become the wanted size, clamped to 256 + (3000 - 2698 - 64) = **494**, only when both read exactly as pinned and both
+`*(image+0x7bf09d8)` and `*(image+0x7bfd940)` are still null (the game has not built them yet). Otherwise nothing is
+written and `MULEPOOL actor pool left at 256: ...` says why. **Not confirmed live:** that the mod starts before
+`0x2e0d090` runs (the null check decides it each start). The pacing reads the pool's real size.
+
+What the mod does: muleat refuses a request (before streaming and again before the first insertion) when the 256's
+free entries less 8 for the camps do not hold its count; the registry's soldiers wait for room the same way.
+`spawned` and `mulecensus` print the pool's free entries.
 
 ### Required live probe
 

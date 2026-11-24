@@ -250,7 +250,7 @@ constexpr uint64_t MuleUnitVtable=0x3db71b8;
 // A patrol path: nodes +0x80 (count) / +0x88 (array of node pointers); a node's position +0x20.
 constexpr uint64_t PathNodes=0x80,PathNodeArray=0x88,NodePosition=0x20;
 constexpr uint8_t AnyType=8;
-constexpr uint32_t NoActor=0x1fffff,MaxMules=8,MaxWarriors=64,MaxUnits=256,MaxPool=8192,MaxTerritories=512;
+constexpr uint32_t NoActor=0x1fffff,MaxMules=8,MaxWarriors=8192,MaxUnits=256,MaxPool=8192,MaxTerritories=512;
 constexpr double MaxCoordinate=100000,RingMetres=2.5;
 constexpr float ExpireSeconds=0.05f,TimerLow=5.f,TimerHigh=10.f;
 constexpr uint32_t NoSphere=100;           // catcherat_end 100 + command: the cleared spheres the end adds are taken out
@@ -872,7 +872,7 @@ struct KeptHiggs { KeptWarrior refs;uint64_t config=0,locator=0;std::array<float
 // shared initial phase byte 0x7bff310 is read only for an actor whose own phase byte +0x154 is 3 (0x2ff0016), and
 // higgsat writes +0x154 per actor; the pending phase +0x188 is per actor too (0x2ff0075): no shared phase state limits
 // the count (game_offsets.md "Several Higgs at once").
-constexpr uint32_t MaxHiggsPool=64;
+constexpr uint32_t MaxHiggsPool=8192;   // a unit's ids stay below 0x2000 per class
 struct HiggsState { std::optional<KeptHiggs> kept;std::vector<WarriorOwned> owned;uint64_t porter=0,manager=0;
     // References survive loads, actor identities do not. A listed receipt is checked against the current manager.
     bool world(uint64_t porter,uint64_t manager,bool loaded); };

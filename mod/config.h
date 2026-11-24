@@ -100,6 +100,9 @@ struct Config {
     bool notices=false;        // session notices in the game's info log: partner joined / left / nobody yet (notice.h)
     bool partnerShout=false;   // the partner's shout is a voice line from his body here (signals.h); unverified live
     unsigned partnerShoutVoice=0; // which of the body's sentence containers a shout plays (0..15)
+    // mule_actor_pool: the MULE manager's actor pool (mulepool.h), set at start-up; 0: the default (512 with puppet_probe
+    // or the Strandbox, else the game's 256); clamped to what the game's object registry holds (mulepool::Max).
+    unsigned muleActorPool=0;
     std::string partnerScan="off"; // the partner's Odradek scan: "notice" (a line in the info log) or "pulse" (also the game's scanner pulse; unverified live)
     bool partnerVitals=false;  // blood, stamina, overloaded and off balance after the name on the partner's tag (signals.h)
     bool partnerLikes=false;   // L gives the partner a like; the partner's likes arrive as the game's likes (likes.h)

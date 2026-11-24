@@ -141,11 +141,13 @@ constexpr int INVALID_SOCKET=-1;
 #include "godmode.h"
 #include "muleat.h"
 #include "weaponslots.h"
+#include "mulepool.h"
 #include "btareas.h"
 #include "arenakinds.h"
 #include "arenaload.h"
 #include "humanload.h"
 #include "bossapi.h"
+#include "whaleclamp.h"
 #include "spawnreg.h"
 #include "bosstrap.h"
 #include "multiboss.h"
@@ -973,7 +975,8 @@ struct Runtime final:ds::Transport {
         x.spawn=[this](uint32_t key,ba::Kind k,const ba::Vec3& at,ba::Behaviour b,std::string& why){
             // The ghost's territory has no scene record: catcherfar's stand-in (S 1) is set there for its fight.
             sp::Command c;c.verb=sp::Verb::CatcherFar;c.at=at;c.hasAt=true;c.type=ba::catcherType(k);c.mode=k==ba::Kind::Ghost?1:0;c.keyed=true;c.trap=key;c.fights=uint8_t(mod::multiboss::MaxFights);
-            c.path=b==ba::Behaviour::Hold?sp::PathMode::Hold:b==ba::Behaviour::Toward?sp::PathMode::Toward:sp::PathMode::Move;
+            // A held whale roams its route like any whale; its own OverridePosition holds it (x.anchor below).
+            c.path=b==ba::Behaviour::Hold&&k!=ba::Kind::Whale?sp::PathMode::Hold:b==ba::Behaviour::Toward?sp::PathMode::Toward:sp::PathMode::Move;
             if(runSpawner(c,anchorNow(),true,0,false))return R::Ok;why=spawnWhy;return R::Refused;};
         x.entity=[record](uint32_t key)->uint64_t{const auto f=record(key);return f?f->entity:0;};
         x.fighting=[record](uint32_t key){return record(key).has_value();};
@@ -988,7 +991,27 @@ struct Runtime final:ds::Transport {
             return R::Ok;};
         x.whaleFix=[this,record](uint32_t key)->std::string{const auto f=record(key);if(!f||!f->entity)return "no entity";
             return ba::whaleFix(*sampler,f->entity,mod::multiboss::parameterOf(*sampler,f->territory),[](uint64_t at,uint64_t value){*reinterpret_cast<uint64_t*>(at)=value;});};
+        // A held whale: the game's own MsgDsNotify OverridePosition sent to its entity on the game thread (bossapi.h).
+        x.anchor=[this,record](uint32_t key,const ba::Vec3& at,bool on,std::string& why)->R{const auto f=record(key);if(!f||!f->entity){why="no entity";return R::Refused;}
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+            const uint64_t B=sampler->base;
+            why=ba::whaleAnchor(*sampler,f->entity,at,on,[B](uint64_t e,ba::NotifyMessage* m){reinterpret_cast<void(*)(uint64_t,ba::NotifyMessage*,int)>(B+ba::SendNotify)(e,m,0);});
+            // The mover clamp (whaleclamp.h): the override alone did not hold a whale that attacks (live wh4).
+            {std::string w;const uint64_t W=ba::whaleComponent(*sampler,f->entity,w);
+             if(W&&on&&why.empty()){if(!mod::whaleclamp::installed()){try{mod::whaleclamp::install(*sampler);note("WHALECLAMP held whales' mover positions kept within 80 m of their points\n");}
+                     catch(const std::exception& e){note((std::string("WHALECLAMP not installed: ")+e.what()+"\n").c_str());}}
+                 mod::whaleclamp::hold(W,at[0],at[1],at[2],mod::whaleclamp::DefaultRadius);}
+             else if(W&&!on)mod::whaleclamp::release(W);}
+            return why.empty()?R::Ok:R::Refused;
+#else
+            (void)at;(void)on;why="needs the game";return R::Refused;
+#endif
+        };
+        x.anchored=[this,record](uint32_t key){const auto f=record(key);return f&&f->entity?ba::whaleAnchored(*sampler,f->entity):-1;};
         try{bosses.step(look,x,now);}catch(const std::exception& e){note((std::string("BOSSAPI step unavailable: ")+e.what()+"\n").c_str());}
+        // No held whale left (released, another world): the clamp table is emptied (its components name nothing now).
+        {bool any=false;for(const auto& [k,b]:bosses.bosses())any=any||(b.anchored&&(b.state==ba::State::Fighting||b.state==ba::State::Releasing));
+         if(!any&&mod::whaleclamp::held())mod::whaleclamp::releaseAll();}
 #endif
     }
     // ---- The spawn registry (spawnreg.h): one front door for every boss and enemy ------------------------------------
@@ -1056,7 +1079,9 @@ struct Runtime final:ds::Transport {
         if(spawnRegReady)return;
         spawnRegReady=true;namespace sr=mod::spawnreg;using R=sr::Result;
         spawnReg.slots=[this]()->int64_t{return sampler?mod::muleat::freeWeaponSlots(*sampler):-1;};
-        spawnReg.slotsText=[this]()->std::string{return sampler?mod::weaponslots::text(mod::weaponslots::stats(*sampler)):std::string("weapon slots unreadable");};
+        spawnReg.slotsText=[this]()->std::string{if(!sampler)return "weapon slots unreadable";const auto room=mod::muleat::poolRoom(*sampler);
+            return mod::weaponslots::text(mod::weaponslots::stats(*sampler))+"; MULE actor pool "+(room.free<0?std::string("unreadable"):std::to_string(room.free)+" free of "+std::to_string(room.count))+
+                " (every MULE, Demens and soldier actor takes one); object registry "+std::to_string(mod::muleat::registryRoom(*sampler).used)+" of "+std::to_string(mod::muleat::RegistryCapacity);};
         using sr::releaseOnly;using sr::stillOwned;using sr::idsOf;using sr::newIds;
 #ifdef MOD_FAKE_NETWORK
         // The fake world: every family places at once and keeps what it made until released.
@@ -1110,6 +1135,9 @@ struct Runtime final:ds::Transport {
                 if(sampler){const uint32_t fit=mod::muleat::bodiesThatFit(*sampler);
                  const uint32_t need=(f==hl::Family::Higgs||f==hl::Family::Cliff)?g.p.count:(f==hl::Family::Soldier?1u:0u);
                  if(fit<need){why="weapon slots: "+std::to_string(mod::muleat::freeWeaponSlots(*sampler))+" free of 288, "+std::to_string(need)+" bodies need "+std::to_string(need*mod::muleat::SlotsPerBody)+" beyond the 24 kept";return R::Waiting;}}
+                // Soldiers are MULE-family actors: each takes one of the MULE manager's 256 pool entries (muleat.h).
+                if(f==hl::Family::Soldier&&sampler){const auto fit=mod::muleat::actorsThatFit(*sampler);
+                    if(fit<int64_t(g.p.count)){why="the MULE actor pool has room for "+std::to_string(std::max<int64_t>(fit,0))+" more actors (256 shared by every MULE, Demens and soldier; "+std::to_string(g.p.count)+" asked)";return R::Waiting;}}
                 if(f==hl::Family::Soldier){const auto before=idsOf(warriorMade.owned);
                     // warriorat makes the kept unit's soldiers: this kind's load is handed to it for the call (WW1, WW2,
                     // Vietnam, warriors_afg and friendly MULEs are separate units), and what was kept before is put back.
@@ -8116,6 +8144,11 @@ struct Runtime final:ds::Transport {
             // An unavailable pose (main menu, loading) is NORMAL: presence stays gated until a pose is available.
             openPresenceLog(path);
             sampler=openSampler();stages.sampler=sampler.get();
+            // The MULE manager's actor pool (mulepool.h): written now or never, before the game builds the manager.
+            {const unsigned want=config.muleActorPool?config.muleActorPool:(config.puppetProbe||config.strandbox)?512u:256u;uint32_t wrote=256;
+             const auto why=mod::mulepool::install(*sampler,want,wrote);
+             note(why.empty()?("MULEPOOL actor pool "+std::to_string(wrote)+(wrote!=256?" (patched at start-up; the game's registry bounds it to "+std::to_string(mod::mulepool::Max)+")":" (the game's)")+"\n").c_str()
+                             :("MULEPOOL actor pool left at 256: "+why+"\n").c_str());}
             vehicleCommand=path.parent_path()/"puppet.vehicle";storyFolder=path.parent_path();storyCommand=path.parent_path()/"puppet.story";
             vehicleMonitor=std::make_unique<mod::vehicle::Monitor>(*sampler);
             environmentCommand=path.parent_path()/"puppet.environment";
@@ -9805,6 +9838,7 @@ struct Runtime final:ds::Transport {
         running=false;if(ticker.joinable())ticker.join();if(worker.joinable())worker.join();
         // The weapon slot overflow's detours point into this module: the game's bytes go back before it unloads, then a
         // moment for a job thread still inside allocate(). Overflow slots in use stay (their memory is not the module's).
+        if(mod::whaleclamp::installed())mod::whaleclamp::uninstall();
         if(mod::weaponslots::installed()){mod::weaponslots::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));}
         // All async readers must finish while their sampler, logs and Winsock
         // still exist (member destruction used to happen after Close/WSACleanup).

@@ -19,10 +19,11 @@ enum class Family : uint8_t { Boss, Human, Mule, Bt };
 enum class Loader : uint8_t { Stream, Resident };   // streamed on demand / already resident in the open world
 enum class Behaviour : uint8_t { Hold=0, Roam=1, Toward=2 };
 constexpr uint8_t Hold=1,Roam=2,Toward=4,AnyBehaviour=Hold|Roam|Toward;
-// The real ceilings (no artificial limits; pools grow on demand): one placement asks for at most CountMax, the most any
-// spawner takes in one line (multiboss::MaxFights 64 keyed far fights; humanload::PoolCeiling 64, ids below 0x2000 per
-// class; humanload::MaxAt 64). `limit` is the kind's own ceiling alive at once.
-constexpr uint32_t CountMax=64;
+// The real ceilings (no artificial limits; pools grow on demand): one placement asks for at most CountMax, the game's id
+// range of one unit class (0x2000: humanload::PoolCeiling and MaxAt, warriorat's spawners::MaxWarriors). `limit` is the
+// kind's own ceiling alive at once: a boss its keyed far fights (multiboss::MaxFights 64), a human kind the id range, a
+// resident unit its own pool.
+constexpr uint32_t CountMax=0x2000,IdRange=0x2000;
 constexpr double SpreadMax=500;   // metres: a group's ring radius, or a BT area's radius
 struct Kind {
     const char* name;Family family;Loader loader;
@@ -37,7 +38,7 @@ struct Kind {
 inline const Kind* table(size_t& n){
     static const Kind k[]={
         {"titan",Family::Boss,Loader::Stream,64,AnyBehaviour,30,true,"","2026-11-24: 6 titans holding","a titan (its arena's objects streamed where the porter is)"},
-        {"whale",Family::Boss,Loader::Stream,64,Roam|Toward,80,true,"","2026-11-24: 3 whales","a whale (cannot hold: it always closes on the porter; the game's placement does not hold it; anchoring needs its 112 porter-position reads)"},
+        {"whale",Family::Boss,Loader::Stream,64,AnyBehaviour,80,true,"","2026-11-24: 3 whales","a whale (hold: anchored at its point by its own OverridePosition, not run live yet)"},
         {"octopus",Family::Boss,Loader::Stream,64,Roam,40,true,"","","an octopus catcher (its arena file read live; roams its territory, radius 260 m)"},
         {"quad",Family::Boss,Loader::Stream,64,Roam,20,true,"","","a quad catcher (its arena file read live; roams its territory, radius 140 m)"},
         {"ghost",Family::Boss,Loader::Resident,1,Roam,20,true,
@@ -49,29 +50,29 @@ inline const Kind* table(size_t& n){
         {"hands",Family::Bt,Loader::Resident,1,Roam,60,false,
             "","2026-11-25: huntnear (hn1): a hunting gazer brought to the porter, the game's hands came, caught, freed",
             "the game's hands at the point: place it inside a BT area (the nearest gazer already hunting there is brought to it; waits up to 60 s for one)"},
-        {"mule",Family::Mule,Loader::Stream,64,Roam,6,false,"","","MULEs at the point, no camp"},
-        {"demens",Family::Mule,Loader::Stream,64,Roam,6,false,"","","Demens at the point, no camp"},
-        {"mule_friendly",Family::Mule,Loader::Resident,64,Roam,6,false,"","",
+        {"mule",Family::Mule,Loader::Stream,8192,Roam,6,false,"","","MULEs at the point, no camp"},
+        {"demens",Family::Mule,Loader::Stream,8192,Roam,6,false,"","","Demens at the point, no camp"},
+        {"mule_friendly",Family::Mule,Loader::Resident,8192,Roam,6,false,"","",
             "friendly MULEs (muleat: a private unit cloned from area02's own friendly MULE unit while the region is loaded)"},
-        {"soldier",Family::Human,Loader::Stream,64,Roam,6,false,"","2026-11-24: humanload soldier, warriorat","Cliff's WW1 soldiers"},
-        {"soldier_ww2",Family::Human,Loader::Stream,64,Roam,6,false,"","","Cliff's WW2 soldiers (the WW2 area file, the warriors_ww2 unit)"},
-        {"soldier_vn",Family::Human,Loader::Stream,64,Roam,6,false,"","","Cliff's Vietnam soldiers (the Vietnam area file, the warriors_vw unit)"},
-        {"soldier_afg",Family::Human,Loader::Stream,64,Roam,6,false,"","","the warriors_afg soldiers (their unit in the WW2 area file)"},
-        {"higgs",Family::Human,Loader::Stream,64,Roam,6,true,"","","Higgs (stand-in weapons where his own are not loaded)"},
-        {"cliff",Family::Human,Loader::Stream,64,Roam,6,true,"","2026-11-24: humanload cliff, cliffat","Cliff (WW1: the WW1 area file, his locator from it)"},
-        {"cliff_ww2",Family::Human,Loader::Stream,64,Roam,6,true,"","","Cliff (WW2: the WW2 area file; refused at the load when no locator of his is in it)"},
-        {"cliff_vn",Family::Human,Loader::Stream,64,Roam,6,true,"","","Cliff (Vietnam: the Vietnam area file; refused at the load when no locator of his is in it)"},
-        {"gun_ww1",Family::Human,Loader::Stream,64,Roam,6,false,"","","WW1 fixed guns (the WW1 area file)"},
+        {"soldier",Family::Human,Loader::Stream,IdRange,Roam,6,false,"","2026-11-24: humanload soldier, warriorat","Cliff's WW1 soldiers"},
+        {"soldier_ww2",Family::Human,Loader::Stream,IdRange,Roam,6,false,"","","Cliff's WW2 soldiers (the WW2 area file, the warriors_ww2 unit)"},
+        {"soldier_vn",Family::Human,Loader::Stream,IdRange,Roam,6,false,"","","Cliff's Vietnam soldiers (the Vietnam area file, the warriors_vw unit)"},
+        {"soldier_afg",Family::Human,Loader::Stream,IdRange,Roam,6,false,"","","the warriors_afg soldiers (their unit in the WW2 area file)"},
+        {"higgs",Family::Human,Loader::Stream,IdRange,Roam,6,true,"","","Higgs (stand-in weapons where his own are not loaded)"},
+        {"cliff",Family::Human,Loader::Stream,IdRange,Roam,6,true,"","2026-11-24: humanload cliff, cliffat","Cliff (WW1: the WW1 area file, his locator from it)"},
+        {"cliff_ww2",Family::Human,Loader::Stream,IdRange,Roam,6,true,"","","Cliff (WW2: the WW2 area file; refused at the load when no locator of his is in it)"},
+        {"cliff_vn",Family::Human,Loader::Stream,IdRange,Roam,6,true,"","","Cliff (Vietnam: the Vietnam area file; refused at the load when no locator of his is in it)"},
+        {"gun_ww1",Family::Human,Loader::Stream,IdRange,Roam,6,false,"","","WW1 fixed guns (the WW1 area file)"},
         {"gun_demens",Family::Human,Loader::Resident,48,Roam,6,false,"","","the Demens' fixed guns (the open world's own unit, pool 48)"},
         {"gun_rubber",Family::Human,Loader::Resident,48,Roam,6,false,"","","rubber-bullet fixed guns (the open world's own unit, pool 48)"},
-        {"launcher",Family::Human,Loader::Stream,64,Roam,6,false,"","","WW1 shell launchers (the unit the battle runs)"},
-        {"launcher_b",Family::Human,Loader::Stream,64,Roam,6,false,"","","WW1 shell launchers (the area file's second launcher unit, with the launcher acting and barrage scenes)"},
-        {"plane_ww1",Family::Human,Loader::Stream,64,Roam,6,false,"","","WW1 airplanes and bombers (the plane and bomber scenes)"},
-        {"tank",Family::Human,Loader::Stream,64,Roam,6,false,"","","the WW1 tank (the airplane actor class of the tank acting scene)"},
-        {"plane_ww2",Family::Human,Loader::Stream,64,Roam,6,false,"","","WW2 fighters (the fighter setting scene)"},
-        {"plane_vn",Family::Human,Loader::Stream,64,Roam,6,false,"","","Vietnam helicopters and napalm bombers (the helicopter effect and napalm bomb scenes)"},
-        {"launcher_ww2",Family::Human,Loader::Stream,64,Roam,6,false,"","","WW2 shell launchers (the battle's unit and the area file's own locator templates)"},
-        {"launcher_vn",Family::Human,Loader::Stream,64,Roam,6,false,"","","Vietnam mortars (the zone 1 mortar scenes)"},
+        {"launcher",Family::Human,Loader::Stream,IdRange,Roam,6,false,"","","WW1 shell launchers (the unit the battle runs)"},
+        {"launcher_b",Family::Human,Loader::Stream,IdRange,Roam,6,false,"","","WW1 shell launchers (the area file's second launcher unit, with the launcher acting and barrage scenes)"},
+        {"plane_ww1",Family::Human,Loader::Stream,IdRange,Roam,6,false,"","","WW1 airplanes and bombers (the plane and bomber scenes)"},
+        {"tank",Family::Human,Loader::Stream,IdRange,Roam,6,false,"","","the WW1 tank (the airplane actor class of the tank acting scene)"},
+        {"plane_ww2",Family::Human,Loader::Stream,IdRange,Roam,6,false,"","","WW2 fighters (the fighter setting scene)"},
+        {"plane_vn",Family::Human,Loader::Stream,IdRange,Roam,6,false,"","","Vietnam helicopters and napalm bombers (the helicopter effect and napalm bomb scenes)"},
+        {"launcher_ww2",Family::Human,Loader::Stream,IdRange,Roam,6,false,"","","WW2 shell launchers (the battle's unit and the area file's own locator templates)"},
+        {"launcher_vn",Family::Human,Loader::Stream,IdRange,Roam,6,false,"","","Vietnam mortars (the zone 1 mortar scenes)"},
     };
     n=sizeof k/sizeof k[0];return k;
 }

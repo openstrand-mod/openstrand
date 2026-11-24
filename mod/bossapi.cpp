@@ -3,6 +3,7 @@
 #include "multiboss.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <iomanip>
 #include <sstream>
 namespace mod::bossapi {
@@ -37,8 +38,8 @@ std::vector<uint32_t> Director::place(const Placement& p,std::string& why){
     std::vector<uint32_t> keys;
     if(p.count<1||p.count>MaxBosses){why="count 1.."+std::to_string(MaxBosses);return keys;}
     if(!finite(p.at)||!(p.spread<0||(std::isfinite(p.spread)&&p.spread<=1000))){why="the point or the spread is not a finite place";return keys;}
-#ifndef MUTANT_BOSSAPI_WHALE_HOLD
-    if(p.kind==Kind::Whale&&p.behaviour==Behaviour::Hold){why="a whale cannot hold: it always closes on the porter; the game's placement does not hold it (live wh3); anchoring needs its 112 porter-position reads";return keys;}
+#ifdef MUTANT_BOSSAPI_WHALE_HOLD
+    if(p.kind==Kind::Whale&&p.behaviour==Behaviour::Hold){why="a whale cannot hold";return keys;}   // the old refusal: the hold tests must fail
 #endif
 #ifndef MUTANT_BOSSAPI_CATCHER_PATH
     if((p.kind==Kind::Octopus||p.kind==Kind::Quad||p.kind==Kind::Ghost)&&p.behaviour!=Behaviour::Roam){why=std::string("hold and toward are the titan path's: ")+name(p.kind)+" fights roam in their territory";return keys;}
@@ -140,7 +141,11 @@ void Director::step(const Look& look,const Exec& x,uint64_t now){
 #ifndef MUTANT_BOSSAPI_RELEASE_FOREVER
         if(now-b.releasing>ReleaseMs){b.state=State::Gone;b.why="release timed out: "+b.why;x.log("BOSSAPI "+hex(key)+" "+b.why+"\n");continue;}
 #endif
-        std::string why;const auto r=x.end(key,why);
+        std::string why;
+#ifndef MUTANT_BOSSAPI_ANCHOR_RELEASE
+        if(b.anchored&&!b.ended&&x.anchor){std::string w;if(x.anchor(key,b.at,false,w)==Result::Ok)x.log("BOSSAPI "+hex(key)+" whale hold cleared\n");b.anchored=false;}
+#endif
+        const auto r=x.end(key,why);
         if(r==Result::Ok){b.state=State::Gone;b.why=b.ended?"its fight ended (its territory dropped)":"released";x.log("BOSSAPI "+hex(key)+" "+b.why+"\n");}
         else{b.since=now+RetryMs;b.why=why;x.log("BOSSAPI "+hex(key)+" release waits: "+why+"\n");}
         return;}
@@ -162,7 +167,19 @@ void Director::step(const Look& look,const Exec& x,uint64_t now){
             if(b.kind!=Kind::Whale||!b.entity){b.fixed=b.kind!=Kind::Whale;continue;}
             const auto r=x.whaleFix(key);
             if(r=="ok"||r=="fixed"){b.fixed=true;x.log("BOSSAPI "+hex(key)+" whale controller: "+r+"\n");}
-            else if(now-b.since>SpawnMs){b.fixed=true;b.why="controller: "+r;x.log("BOSSAPI "+hex(key)+" whale controller NOT checked: "+r+"\n");}}}
+            else if(now-b.since>SpawnMs){b.fixed=true;b.why="controller: "+r;x.log("BOSSAPI "+hex(key)+" whale controller NOT checked: "+r+"\n");}}
+        // A held whale: its own OverridePosition at its point, armed once its controller was checked and re-armed when the
+        // game clears it (MsgSetGameActorId does), at most every RetryMs.
+        if(b.state==State::Fighting&&b.fixed&&b.kind==Kind::Whale&&b.behaviour==Behaviour::Hold&&x.anchor&&now>=b.anchorAt){
+            const int on=x.anchored?x.anchored(key):-1;
+#ifndef MUTANT_BOSSAPI_ANCHOR_REARM
+            if(on!=1)
+#else
+            if(!b.anchored)
+#endif
+            {std::string why;b.anchorAt=now+RetryMs;
+                if(x.anchor(key,b.at,true,why)==Result::Ok){x.log("BOSSAPI "+hex(key)+" whale held at "+where(b.at)+(b.anchored?" again (the game had cleared it)":"")+"\n");if(b.anchored)++b.rearms;b.anchored=true;b.why.clear();}
+                else{b.why="hold: "+why;x.log("BOSSAPI "+hex(key)+" whale hold not set: "+why+"\n");}}}}
     for(size_t i=0;i<Kinds;++i)if(stepKind(Kind(i),x,now))return;
 }
 std::string Director::census()const{
@@ -212,6 +229,46 @@ std::string whaleFix(const discovery::Sampler& s,uint64_t entity,uint64_t own,co
     return "fixed";
 }
 
+uint64_t whaleComponent(const discovery::Sampler& s,uint64_t entity,std::string& why){
+    int32_t n=0;uint64_t array=0;
+    if(!rd(s,entity+0x90,n)||n<0||n>512||!rd(s,entity+0x98,array)||(n&&!array)){why="the whale entity's components are unreadable";return 0;}
+    uint64_t found=0;size_t count=0;
+    for(int32_t i=0;i<n;++i){uint64_t c=0;if(!rd(s,array+8*uint64_t(i),c)||!c)continue;
+#ifndef MUTANT_BOSSAPI_ANCHOR_TYPE
+        if(spawners::reflectedType(s,s.base,c)!=WhaleType)continue;
+#endif
+        uint64_t back=0;if(!rd(s,c+0x48,back)||back!=entity)continue;++count;found=c;}
+    if(count!=1){why=std::to_string(count)+" DSCatcherWhaleComponent(s) on the entity";return 0;}
+    return found;
+}
+std::string anchorPins(const discovery::Sampler& s){
+#ifndef MUTANT_BOSSAPI_ANCHOR_PIN
+    static const uint8_t handler[]={0x3d,0x54,0x0a,0x13,0x7e,0x0f,0x85,0x75,0x03,0x00,0x00,0x80,0x7a,0x18,0x00,0x74,0x55,0x48,0x8b,0x52,0x20};
+    uint8_t got[sizeof handler]{};if(!s.readStrict(s.base+OverrideHandler,got,sizeof got)||std::memcmp(got,handler,sizeof got))return "the whale's OverridePosition handler differs from build 13300582";
+    static const uint8_t sender[]={0x4c,0x8b,0xdc,0x53,0x55,0x57,0x48,0x83,0xec,0x50};
+    uint8_t g2[sizeof sender]{};if(!s.readStrict(s.base+SendNotify,g2,sizeof g2)||std::memcmp(g2,sender,sizeof g2))return "the notify sender 0x235c990 differs";
+    uint64_t vt0=0;if(!rd(s,s.base+NotifyVtable,vt0)||vt0!=s.base+NotifyType)return "the MsgDsNotify vtable differs";
+#else
+    (void)s;
+#endif
+    return {};
+}
+int whaleAnchored(const discovery::Sampler& s,uint64_t entity){std::string why;const auto w=whaleComponent(s,entity,why);uint8_t on=0;if(!w||!rd(s,w+WhaleOverrideOn,on))return -1;return on?1:0;}
+std::string whaleAnchor(const discovery::Sampler& s,uint64_t entity,const Vec3& at,bool on,const std::function<void(uint64_t,NotifyMessage*)>& send){
+    if(auto why=anchorPins(s);!why.empty())return why;
+    std::string why;const auto w=whaleComponent(s,entity,why);if(!w)return why;
+    for(double v:at)if(!std::isfinite(v)||std::fabs(v)>100000)return "the point is out of range";
+    Transform t{};if(!s.readStrict(entity+EntityPosition,t.position,24)||!s.readStrict(entity+EntityBasis,t.basis,36))return "the entity's transform is unreadable";
+    for(size_t i=0;i<3;++i)t.position[i]=at[i];
+    NotifyMessage m;m.vtable=s.base+NotifyVtable;m.hash=OverridePosition;m.payload=on?1:0;m.transform=on?reinterpret_cast<uint64_t>(&t):0;
+    send(entity,&m);
+#ifndef MUTANT_BOSSAPI_ANCHOR_VERIFY
+    if(!m.consumed)return "the whale did not take the message (+0x8 still 0)";
+    uint8_t flag=2;if(!rd(s,w+WhaleOverrideOn,flag)||flag!=(on?1:0))return "W+0x158 reads "+std::to_string(flag)+" after the message";
+    if(on){double xy[2]{};if(!s.readStrict(w+WhaleOverride,xy,16)||std::fabs(xy[0]-at[0])>0.01||std::fabs(xy[1]-at[1])>0.01)return "W+0xa0 does not read the point back";}
+#endif
+    return {};
+}
 std::optional<Command> parse(const std::string& line,const std::string& stamp){
     std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
     if(w.empty()||stamp.empty()||w.back()!=stamp)return std::nullopt;
