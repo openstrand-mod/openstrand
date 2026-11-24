@@ -62,7 +62,8 @@ struct KindInfo {Kind kind;Family family;const char* name;const char* location;c
     const char* body="";bool openWorld=false;
     const char* extraLocation="";const char* extraUuid="";   // a second file streamed beside the first (Cliff's rifle)
     const char* locatorUuid="";                              // the locator to prefer when the files hold several
-    const char* scenes="";};   // scenes' objects files streamed too, "LOCATION UUID32" pairs separated by spaces (their locator templates)
+    const char* scenes="";     // scenes' objects files streamed too, "LOCATION UUID32" pairs separated by spaces (their locator templates)
+    const char* entity="";};   // an airplane-class kind: only locators whose entity (+0xb0) is held by a file whose Location holds this
 const std::vector<KindInfo>& kinds();
 const KindInfo& info(Kind);
 Family family(Kind);
