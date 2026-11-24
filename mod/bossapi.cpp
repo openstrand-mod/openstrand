@@ -158,6 +158,10 @@ void Director::step(const Look& look,const Exec& x,uint64_t now){
             else if(now-b.since>SpawnMs){b.held=true;b.why="not held: "+r;x.log("BOSSAPI "+hex(key)+" whale NOT held: "+r+"\n");}
 #endif
         }
+        if(b.state==State::Fighting&&b.held&&x.whalePlace&&x.whaleMove&&now>=b.pulled+LeashEveryMs){
+            if(const auto at=x.whalePlace(key))if(const auto to=leash(*at,b.at,look.porterAt,look.caught)){
+                b.pulled=now;
+                if(x.whaleMove(key,*to)){++b.pulls;x.log("BOSSAPI "+hex(key)+" whale "+std::to_string(int(std::hypot((*at)[0]-b.at[0],(*at)[1]-b.at[1])))+" m from its anchor: put back at "+where(*to)+"\n");}}}
         if(b.state==State::Fighting&&!b.fixed){
             if(b.kind!=Kind::Whale||!b.entity){b.fixed=b.kind!=Kind::Whale;continue;}
             const auto r=x.whaleFix(key);
@@ -184,6 +188,20 @@ Vec3 heldPorter(const Vec3& q,const Vec3& a){
 #else
     return {a[0]+WhaleReach*dx,a[1]+WhaleReach*dy,a[2]};
 #endif
+}
+std::optional<Vec3> leash(const Vec3& w,const Vec3& a,const std::optional<Vec3>& porter,bool caught){
+#ifndef MUTANT_BOSSAPI_LEASH_CATCH
+    if(caught)return std::nullopt;
+    if(porter&&std::hypot((*porter)[0]-w[0],(*porter)[1]-w[1])<LeashSpareMetres)return std::nullopt;
+#else
+    (void)porter;(void)caught;
+#endif
+#ifndef MUTANT_BOSSAPI_LEASH
+    if(std::hypot(w[0]-a[0],w[1]-a[1])<=LeashMetres)return std::nullopt;
+#else
+    return std::nullopt;
+#endif
+    return Vec3{a[0],a[1],w[2]};
 }
 Vec3 waitPosition(const Vec3& p,const Vec3& q){
     double dx=q[0]-p[0],dy=q[1]-p[1];const double d=std::hypot(dx,dy);if(d>1e-9){dx/=d;dy/=d;}
