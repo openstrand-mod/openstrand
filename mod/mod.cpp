@@ -368,6 +368,8 @@ struct Runtime final:ds::Transport {
     std::vector<std::pair<mod::spawners::Command,uint64_t>> spawnRetry;
     // catcherkeep / catcherfar: the territories kept alive (one engine reference each) and the one a far fight borrows.
     mod::spawners::FarState farState;
+    // catcherfar ... path=hold: the routes and the engine's weak-reference calls (spawners.h), made once when first needed.
+    std::optional<mod::spawners::HoldApi> holdApi;bool holdUnavailable=false;
     // arenaload: what it asked the game for (the forced state of a scene, a mission's activation fact), given back by arenaunload.
     // One per boss (index 0 titan, 1 whale): a titan and a whale may be loaded at once (research/multiple-bosses.md).
     std::array<mod::arenaload::State,2> arenaLoads;
@@ -392,6 +394,12 @@ struct Runtime final:ds::Transport {
             const bool held=!farState.kept.empty()||!farState.arena.empty();
             const auto look=held?spawnLook():mod::spawners::KeepClear::Look{};
             mod::spawners::farWorld(*sampler,sampler->base,farState,look.loaded,look.porter,look.manager,[this](const std::string& row){note(row.c_str());});}
+        if(mod::spawners::holding(farState)){   // path=hold: each held titan's move helper on its own route (after farWorld saw the world)
+            if(!holdApi&&!holdUnavailable){
+                try{holdApi=mod::spawners::nativeHold(*sampler);}
+                catch(const std::exception& e){holdUnavailable=true;note((std::string("SPAWN hold unavailable: ")+e.what()+"\n").c_str());}}
+            if(holdApi){const auto look=spawnLook();
+                mod::spawners::holdStep(*sampler,sampler->base,farState,*holdApi,look.loaded,look.porter,now,[this](const std::string& row){note(row.c_str());});}}
         if(!spawnRetry.empty()){
             auto due=std::move(spawnRetry);spawnRetry.clear();
             for(auto& [c,until]:due){
@@ -455,6 +463,7 @@ struct Runtime final:ds::Transport {
             o<<"MULTIBOSS mod titan path "<<hex(f.path.path)<<" ("<<f.path.nodes.size()<<" nodes) path="<<mod::spawners::pathName(f.path.mode)<<": first node moved by "<<b.str()<<" with "<<who<<"'s territory\n";};
         if(farState.borrowed.active)pathLine("the unkeyed far fight",farState.borrowed);
         for(const auto& [key,f]:farState.keyed)pathLine("key "+std::to_string(key),f);
+        o<<mod::spawners::holdText(*sampler,sampler->base,farState,holdApi?*holdApi:mod::spawners::HoldApi{});
         for(const auto& k:farState.kept)o<<"MULTIBOSS mod kept "<<mod::spawners::typeName(k.type)<<" territory "<<hex(k.territory)<<" parameter "<<hex(mb::parameterOf(*sampler,k.territory))
             <<(census.firstParameter&&mb::parameterOf(*sampler,k.territory)==census.firstParameter?" (C+0xc0: the first fight's)":"")<<"\n";
         for(size_t i=0;i<arenaLoads.size();++i)if(arenaLoads[i].active)

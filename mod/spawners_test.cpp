@@ -2,6 +2,7 @@
 // game's order and its refusals, the territory moved for one call and always put back, the MULE request's id list, its
 // room, and the release that clears the reinforcement lists as the game's expiry does.
 #include "spawners.h"
+#include "multiboss.h"
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -888,6 +889,7 @@ int main(){
         CHECK(cmd("catcherfar 1 2 3 3").path==PathMode::Move&&cmd("catcherfar 1 2 3 3 path=toward").path==PathMode::Toward);
         c=cmd("catcherfar path=keep 1 2 3 3 2 7");CHECK(c.path==PathMode::Keep&&c.keyed&&c.trap==7&&c.mode==2&&c.at[2]==3);
         CHECK(cmd("catcherfar 1 2 3 path=move").path==PathMode::Move&&std::string(pathName(PathMode::Toward))=="toward"&&JobPath==PathMode::Toward);
+        CHECK(cmd("catcherfar 1 2 149 3 0 4 path=hold").path==PathMode::Hold&&cmd("catcherfar 1 2 149 3 0 4 path=hold").trap==4&&std::string(pathName(PathMode::Hold))=="hold");
         for(const char* bad:{"catcherfar 1 2 3 3 path=up","catcherfar 1 2 3 3 path=keep path=move","catcherfar 1 2 3 3 path=","catcherfar 1 2 path=keep"})
             CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));
         for(const char* bad:{"catcherkeep 5","catcherkeep 1 2","catcherkept 1","catcherfar 1 2","catcherfar 1 2 3 6","catcherfar_drop 2","catcherfar nan 1 2","catcherfar 1 2 3 8 3","catcherfar 1 2 3 8 1 0","catcherfar 1 2 3 8 1 1 1","catcherfar_drop 0 0","catcherfar_drop 0 1 2"})
@@ -1279,7 +1281,7 @@ int main(){
             // path that is no longer the one moved (a load) is left alone at the drop.
             // path=keep leaves it; path=toward lays it from 30 m behind the point through the porter (east of the
             // point, ate1's place) to 60 m past him, stretched for a far porter (7), as path=move without his place (6).
-            for(int pathCase=0;pathCase<8;++pathCase){
+            for(int pathCase=0;pathCase<9;++pathCase){
                 Route x;route(x);auto s=x.w.sampler();auto api=x.f.api(x.w,x.o);World& w=x.w;
                 const uint64_t P=Heap+0x40000,NA=P+0x100;const Vec3 own{1000,2000,50},by{9000,18000,0};
                 std::vector<Vec3> at;for(int i=0;i<3;++i)at.push_back(pathCase==1?Vec3{own[0]+2000,own[1]+40.0*i,own[2]}:Vec3{own[0]-120+80.0*i,own[1]+30.0*i,own[2]-5});
@@ -1293,9 +1295,13 @@ int main(){
                 if(pathCase==2)x.c.starts=false;   // the request makes no fight: everything goes back at once
                 const Vec3 porter{pathCase==7?10500.0:10035.0,20000,51};
                 if(pathCase==5||pathCase==7)api.porter=porter;
-                const std::string mode=pathCase==4?" path=keep":pathCase>=5?" path=toward":"";
+                const std::string mode=pathCase==4?" path=keep":pathCase==8?" path=hold":pathCase>=5?" path=toward":"";
                 logged.clear();auto r=catcherFar(s,Image,cmd(far+mode),x.c.api(w),api,x.st,log());
                 if(pathCase==4&&type==3){CHECK(r.refused.empty()&&where()&&!x.st.borrowed.path.path&&logged.find("path=keep")!=std::string::npos);continue;}
+                // path=hold: the global path is left where it is; the fight's titan is held at its own point (holdStep).
+                if(pathCase==8){CHECK(r.refused.empty()&&where()&&!x.st.borrowed.path.path&&x.st.borrowed.hold.on==(type==3));
+                    if(type==3)CHECK(logged.find("path=hold (it stays")!=std::string::npos&&logged.find("gets its own path")!=std::string::npos&&x.st.borrowed.hold.manager==C);
+                    continue;}
                 if(pathCase==6&&type==3){CHECK(r.refused.empty()&&moved()&&x.st.borrowed.path.mode==PathMode::Move&&logged.find("porter's place is not readable")!=std::string::npos);continue;}
                 if((pathCase==5||pathCase==7)&&type==3){
                     CHECK(r.refused.empty()&&x.st.borrowed.path.path==P&&x.st.borrowed.path.mode==PathMode::Toward&&logged.find("3 of 3 read back")!=std::string::npos);
@@ -1329,6 +1335,79 @@ int main(){
             w.put<int32_t>(C+RecordCount,0);
             Calls good;good.id=7u<<13;good.spawn=Actors;r=catcherAt(s,Image,cmd(at),good.api(w),log());
             CHECK(r.refused.empty()&&!good.releases&&w.get<uint64_t>(Actors+ActorParameter)==Param&&good.order.back()=="mark");}
+    }
+    // path=hold: each held titan's move helper pointed at its own route, a ring around its point (holdStep), set the way
+    // the helper's init sets it (the engine's weak-reference unlink, store, link: simulated here with the same list
+    // layout: target+0x8 the head, a reference's +0x8 prev and +0x10 next). Only in a loaded world, the fight's own world,
+    // while its record is an active titan's; again when the helper names another path; a route still linked by a titan
+    // is never taken or laid again; the global path is never written.
+    for(int holdCase=0;holdCase<6;++holdCase){
+        World w;auto s=w.sampler();
+        constexpr uint64_t E=Heap+0x80000,L=Heap+0x81000,K=Heap+0x82000,AI=Heap+0x83000,Host=Heap+0x84000,Agent=Heap+0x89000,HA=Heap+0x8a000,H=Heap+0x8b000;
+        constexpr uint64_t P=Heap+0x8c000,PN=Heap+0x8d000,Routes=Heap+0xa0000,Porter=Heap+0x9f000;
+        namespace mb=mod::multiboss;
+        // The fight record: titan actor 0x2005, its entity E.
+        const uint32_t Id=0x2005;w.put<int32_t>(C+RecordCount,1);w.put<uint64_t>(Records+mb::RecordEntity,E+0x20);w.put<uint32_t>(Records+RecordCatcher,Id);
+        w.put<uint8_t>(Records+mb::RecordType,3);w.put<uint8_t>(Records+RecordInactive,0);
+        w.put<int32_t>(E+mb::EntityComponents,2);w.put<uint64_t>(E+mb::EntityComponentArray,L);w.put<uint64_t>(L,K);w.put<uint64_t>(L+8,AI);w.vec(E+mb::EntityPlace,100.5,199,48);
+        w.put<uint64_t>(K,Image+mb::TitanComponentClass);w.put<uint64_t>(K+mb::ComponentEntity,E);
+        w.put<uint64_t>(AI,Image+mb::AIIndividualClass);w.put<uint64_t>(AI+mb::ComponentEntity,E);w.put<uint64_t>(AI+mb::IndividualHost,Host);w.put<uint64_t>(Host+mb::HostAgent,Agent);
+        w.put<uint64_t>(Agent,Image+mb::AgentClass);w.put<int32_t>(Agent+mb::AgentHelpers,1);w.put<uint64_t>(Agent+mb::AgentHelperArray,HA);w.put<uint64_t>(HA,H);
+        w.put<uint64_t>(H,Image+mb::MoveHelperClass);w.put<uint64_t>(H+mb::HelperEntity,E);
+        // The global titan path, its weak slot and the helper both linked to it (as the init leaves them).
+        w.put<uint64_t>(P,Image+TitanPathClass);w.put<int32_t>(P+TitanPathNodes,2);w.put<uint64_t>(P+TitanPathNodeArray,PN);
+        for(uint64_t i=0;i<2;++i){w.put<uint64_t>(PN+8*i,PN+0x100+0x40*i);w.vec(PN+0x100+0x40*i+TitanNodePlace,0,-50.0*double(i),0);}
+        auto unlink=[&](uint64_t ref){const uint64_t t=w.get<uint64_t>(ref);if(!t)return;const uint64_t prev=w.get<uint64_t>(ref+8),next=w.get<uint64_t>(ref+16);
+            if(next){w.put<uint64_t>(next+8,prev);}
+            if(prev){w.put<uint64_t>(prev+16,next);}
+            if(w.get<uint64_t>(t+8)==ref){w.put<uint64_t>(t+8,next);}
+            w.put<uint64_t>(ref,0);w.put<uint64_t>(ref+8,0);w.put<uint64_t>(ref+16,0);};
+        auto link=[&](uint64_t ref){const uint64_t t=w.get<uint64_t>(ref);if(!t)return;const uint64_t head=w.get<uint64_t>(t+8);w.put<uint64_t>(ref+16,head);if(head)w.put<uint64_t>(head+8,ref);w.put<uint64_t>(t+8,ref);};
+        int sets=0;
+        HoldApi api;api.blocks=Routes;api.poke=[&](uint64_t at,const void* from,size_t n){w.write(at,from,n);};
+        api.weakSet=[&](uint64_t ref,uint64_t target){++sets;unlink(ref);w.put<uint64_t>(ref,target);link(ref);};
+        auto game=[&](uint64_t ref,uint64_t target){unlink(ref);w.put<uint64_t>(ref,target);link(ref);};   // the game's own init
+        w.put<uint64_t>(Image+TitanPathSlot,P+TitanPathWeak);link(Image+TitanPathSlot);game(H+mb::HelperPath,P+TitanPathWeak);
+        {const std::vector<uint8_t> none(HoldBlocks*HoldBlockSize,0);w.write(Routes,none.data(),none.size());}   // the mod's routes: zeroed static memory
+        if(holdCase==2){w.put<uint64_t>(Routes+HoldHead,Heap+0x9e000);w.vec(Routes+HoldNodes+TitanNodePlace,7,7,7);}   // route 0 still linked by a titan of a dropped fight
+        if(holdCase==3)w.put<uint8_t>(Records+mb::RecordType,2);                                                      // the record is a whale's
+        if(holdCase==4)w.put<uint8_t>(Records+RecordInactive,1);                                                      // the fight ended
+        FarState st;Far f;f.active=true;f.at={100,200,50};f.id=Id;f.hold.on=true;f.hold.manager=C;st.keyed[3]=f;
+        auto step=[&](bool loaded,uint64_t now){holdStep(s,Image,st,api,loaded,Porter,now,log());};
+        const uint64_t R=Routes+(holdCase==2?HoldBlockSize:0);
+        logged.clear();step(false,0);CHECK(!sets&&logged.find("a load, a Game Over")!=std::string::npos);   // a load: nothing
+        if(holdCase==1){   // no entity yet: it waits, nothing laid
+            w.put<uint64_t>(Records+mb::RecordEntity,0);step(true,500);CHECK(!sets&&st.keyed[3].hold.block<0&&!st.keyed[3].hold.gone&&logged.find("no entity yet")!=std::string::npos);
+            w.put<uint64_t>(Records+mb::RecordEntity,E+0x20);}
+        step(true,1000);
+        if(holdCase==3||holdCase==4){CHECK(!sets&&st.keyed[3].hold.gone&&w.get<uint64_t>(H+mb::HelperPath)==P+TitanPathWeak);continue;}
+        CHECK(sets==1&&w.get<uint64_t>(H+mb::HelperPath)==R+TitanPathWeak&&w.get<uint64_t>(R+HoldHead)==H+mb::HelperPath);
+        CHECK(w.get<uint64_t>(P+TitanPathWeak+8)==Image+TitanPathSlot&&w.get<uint64_t>(Image+TitanPathSlot)==P+TitanPathWeak);   // off the global path's list, the slot untouched
+        for(uint64_t i=0;i<2;++i)CHECK(w.vec(PN+0x100+0x40*i+TitanNodePlace)==(Vec3{0,-50.0*double(i),0}));  // the global path never written
+        CHECK(logged.find("(read back, linked)")!=std::string::npos&&st.keyed[3].hold.block==(holdCase==2?1:0));
+        {   // The route as the path readers take it: 9 nodes, a ring of 2 m around the point at the titan's height.
+            const auto ring=mb::routePlaces(s,R);CHECK(ring.size()==HoldRingNodes&&ring.front()==ring.back());
+            for(auto& at:ring)CHECK(std::fabs(std::hypot(at[0]-100,at[1]-200)-HoldRing)<1e-9&&at[2]==48);
+            CHECK(ring==holdRing({100,200,50},48));}
+        if(holdCase==2){CHECK(w.vec(Routes+HoldNodes+TitanNodePlace)==(Vec3{7,7,7}));continue;}   // the linked route left as it was
+        // The census names it the titan's own path, and the verdict takes it: the titan stays.
+        {   const auto m=mb::titanMind(s,E);CHECK(m.helper==H&&m.helperPath==R&&m.own&&m.helperPlaces.size()==HoldRingNodes);
+            CHECK(holdText(s,Image,st,api).find("MULTIBOSS mod hold key 3 titan 0x2005 point 100.0,200.0,50.0 route 0")!=std::string::npos);
+            CHECK(holdText(s,Image,st,api).find("linked yes set 1 time(s); titan at 100.5,199.0,48.0 1.1 m from its point")!=std::string::npos);
+            CHECK(holdText(s,Image,st,api).find("(its own)")!=std::string::npos);}
+        step(true,1100);step(true,1300);CHECK(sets==1);                                   // throttled, then nothing to change
+        w.put<double>(E+mb::EntityPlace+16,55.0);step(true,1600);CHECK(sets==1&&mb::routePlaces(s,R)[4][2]==55.0);   // its height followed
+        if(holdCase==5){   // another world: never written again, also when the helper names the global path again
+            st.worlds=1;game(H+mb::HelperPath,P+TitanPathWeak);step(true,1900);step(true,2200);
+            CHECK(sets==1&&st.keyed[3].hold.gone&&w.get<uint64_t>(H+mb::HelperPath)==P+TitanPathWeak&&logged.find("another world")!=std::string::npos);
+            CHECK(!holding(st));continue;}
+        // A new entity's helper (or the game's init again) names the global path: set again.
+        game(H+mb::HelperPath,P+TitanPathWeak);CHECK(!w.get<uint64_t>(R+HoldHead));
+        step(true,1900);CHECK(sets==2&&w.get<uint64_t>(H+mb::HelperPath)==R+TitanPathWeak&&st.keyed[3].hold.links==2&&holding(st));
+        if(holdCase==1){   // the titan torn down (its helper's destructor unlinks it): the route is free again once dropped
+            unlink(H+mb::HelperPath);CHECK(!w.get<uint64_t>(R+HoldHead));st.keyed.erase(3);
+            Far g=f;g.at={130,200,50};st.keyed[4]=g;w.put<uint64_t>(H+mb::HelperPath,P+TitanPathWeak);link(H+mb::HelperPath);
+            step(true,2200);CHECK(st.keyed[4].hold.block==0&&sets==3&&mb::routePlaces(s,R)[0]==(Vec3{132,200,55}));}
     }
     if(failures){std::fprintf(stderr,"%d spawners check(s) failed\n",failures);return 1;}
     std::puts("spawners tests passed");

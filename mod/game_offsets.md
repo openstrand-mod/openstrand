@@ -11700,3 +11700,61 @@ template's spacing and heights kept, stretched when its line is shorter), so his
 the move action would do with the path now (stays, held, or walks to the steer point); `bossstate` has the same fields
 in `ai.titan_controller`. Not established: the start and end distances' values (data), when the planner runs the move
 action, and whether the titan attacks only once near.
+
+### Each titan's own path: path=hold (2026-11-24, static)
+
+**Evidence:** static (build 13300582), read from the titan component's init, the move helper's methods and the
+engine's weak references; no live run yet. The problem it answers is live: ten titans made with keyed
+`catcherfar ... path=move` at points 15-20 m apart all walked the one titan path and met in one bunch.
+
+Established in the executable:
+
+- Each titan has its own reference to a path. `DSCatcherTitanComponent`'s `MsgEntityInit` (`0x2a3be60`) allocates the
+  move helper (0xb0 bytes, vtable `0x3db1c50`, `0x2a3bec2..0x2a3bf41`) and appends it (`0x1904030`) to the helpers of
+  the entity's AI agent: `0x34f0040(entity)` finds the entity's `AIIndividualComponent` (type `0x4e096b0`, vtable
+  `0x3dc9c10` from its factory `0x34c5880`) and returns `*(component+0x50)`; `0x2e616a0` makes the agent there
+  (0x30 bytes, vtable `0x3dc37f8`, stored at `+0x3c50`), the helpers at agent `+0x18` (count), `+0x1c` (capacity),
+  `+0x20` (array). Helper `+0x8` is agent `+0x28`; the move action reads it as the titan's entity (place `+0xc8`,
+  rotation `+0xe0`).
+- Helper `+0x80` is a weak reference (three qwords: target, previous, next). The helper's init (`vt[+0x8]`,
+  `0x2a0e010`) copies the global slot `*(image+0x7befe48)` into it at `0x2a0e0f4..0x2a0e138`: `0x191c810` (unlink),
+  store, `0x191c790` (link). Link and unlink take a lock chosen by the target's address (`crc32`, 64 buckets) and keep a
+  list: the target's `+0x8` is the head, a reference's `+0x8` the previous, `+0x10` the next. The helper's destructor
+  (`0x29f9960`) unlinks it.
+- Only the move action reads helper `+0x80`: the start (`0x2a47850`; null: done at once) and the update (`0x2a4ad40`,
+  at `0x2a4adb0`, `0x2a4b324`, `0x2a4b3f8`, each `target - 0x90`). A search of the catcher code (`0x29a0000..0x2b20000`)
+  for `- 0x90` conversions and for the global slot finds no other reader. The global slot itself is read by the fight
+  request's spawn transform (`0x2a03d8f`), the helper's init and `MsgUpdateAIFact` (`0x2a67a50`, `0x2a67aa8`).
+- The path readers it calls (`0x2aac560` -> `0x2aabc90`, `0x2aab2b0` -> `0x2aacb70`, and `0x2aabf20`) read only the
+  route's `+0x70` (count) and `+0x78` (node array) and each node's place `+0x20..+0x37`; nothing of the route's class.
+  `0x2aabc90` reads `+0x70` with no null check: the update must never run with a null path (the start's check is the
+  only one).
+
+So `path=hold` (lab line `catcherfar X Y Z 3 S K path=hold`): the global titan path is not moved (as `keep`); once the
+fight's record has an entity and its move helper is found (the `AIIndividualComponent` with that entity, the agent
+of vtable `0x3dc37f8`, the one helper of vtable `0x3db1c50` whose `+0x8` is the entity), the mod points the helper's
+reference at a route of its own, the same way the init does (unlink, store, link). The routes (16) are memory the mod
+allocates once and never frees, outside the DLL's image, so a titan torn down later, or after a lab reload of the
+DLL, unlinks itself from memory that is still mapped. A route: count 9, a node array, each node's place on a ring of 2 m around the fight's point at
+the titan's height (the last node is the first again); the route has no class word. It is laid only while its list
+head is 0 (no helper links it), so a titan of an old fight never sees it rewritten; while linked only the nodes'
+height follows the titan's (on the game thread, where the readers run). It is set only on the game thread in a loaded
+world (no load or Game Over) that is the fight's own (the far-fight world count and catcher manager unchanged since
+`catcherfar`, the same porter entity), while the catcher manager's record of that actor is active and a titan's; it is
+set again when the helper names another path (a new entity's helper takes the global path again). After a world
+change it is never written again. The global path, and with it the AI facts `has_path`, `player_position_on_path` and
+`to_player_on_path_distance`, stays as the game has it.
+
+Inferred from the move action's rules above, not seen yet: with the porter's nearest point on the ring always within
+2 m of the point, the titan does not set off while it is within about 15 m of the point (13-17 m by the porter's side)
+and walks back along the ring's direction when farther, so each titan stays by its own point. Unknown: what the AI
+planner does when the move action stays (whether the titan turns towards the porter and attacks when he comes near),
+and whether another action (the rapid move,
+`DSCatcherTitanParameter+0x4c..+0x54`) moves it without a path.
+
+`multiboss` prints for each titan `move helper H path P (its own, 9 nodes)` and judges the move action with that path,
+and for each held fight `MULTIBOSS mod hold key K titan ID point X,Y,Z route N ADDRESS linked yes set N time(s); titan
+at X,Y,Z D m from its point, move helper H path P (its own)`; `bossstate` adds `move_helper`, `path`, `own_path` and
+`path_nodes` under `ai.titan_controller` beside each actor's `position`. The live check: ten held titans 15-20 m apart,
+each titan's position sampled for 30 s stays within 15 m (horizontal) of its own point, and every hold line says
+`linked yes` and `(its own)`.
