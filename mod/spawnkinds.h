@@ -21,7 +21,9 @@ enum class Behaviour : uint8_t { Hold=0, Roam=1, Toward=2 };
 constexpr uint8_t Hold=1,Roam=2,Toward=4,AnyBehaviour=Hold|Roam|Toward;
 // The real ceilings (no artificial limits; pools grow on demand): one placement asks for at most CountMax, the most any
 // spawner takes in one line (multiboss::MaxFights 64 keyed far fights; humanload::PoolCeiling 64, ids below 0x2000 per
-// class; humanload::MaxAt 64). `limit` is the kind's own ceiling alive at once.
+// class; humanload::MaxAt 64). `limit` is the kind's own ceiling alive at once. The MULE family's is the actor index
+// space (8192 ids shared by every MULE-family unit, muleat.h): muleat makes a pool per request and refuses one that no
+// longer fits; the soldiers' 64 is humanload's pool bound (PoolCeiling) and warriorat's ledger (MaxWarriors).
 constexpr uint32_t CountMax=64;
 constexpr double SpreadMax=500;   // metres: a group's ring radius, or a BT area's radius
 struct Kind {
@@ -47,9 +49,9 @@ inline const Kind* table(size_t& n){
         {"jellyfish",Family::Bt,Loader::Resident,400,Roam,6,false,"","","a catcher jellyfish BT (in every area file, pool 400)"},
         {"btarea",Family::Bt,Loader::Resident,64,Roam,60,false,"","","a BT area: timefall at the point (spread is its radius, 10 to 500 m), count gazers on a ring in it"},
         {"hands",Family::Bt,Loader::Resident,1,Roam,6,false,"","","the hands: the game's own hunter crowd brought to the point (one crowd)"},
-        {"mule",Family::Mule,Loader::Stream,64,Roam,6,false,"","","MULEs at the point, no camp"},
-        {"demens",Family::Mule,Loader::Stream,64,Roam,6,false,"","","Demens at the point, no camp"},
-        {"mule_friendly",Family::Mule,Loader::Resident,64,Roam,6,false,"","",
+        {"mule",Family::Mule,Loader::Stream,8192,Roam,6,false,"","","MULEs at the point, no camp"},
+        {"demens",Family::Mule,Loader::Stream,8192,Roam,6,false,"","","Demens at the point, no camp"},
+        {"mule_friendly",Family::Mule,Loader::Resident,8192,Roam,6,false,"","",
             "friendly MULEs (muleat: a private unit cloned from area02's own friendly MULE unit while the region is loaded)"},
         {"soldier",Family::Human,Loader::Stream,64,Roam,6,false,"","2026-11-24: humanload soldier, warriorat","Cliff's WW1 soldiers"},
         {"soldier_ww2",Family::Human,Loader::Stream,64,Roam,6,false,"","","Cliff's WW2 soldiers (the WW2 area file, the warriors_ww2 unit)"},

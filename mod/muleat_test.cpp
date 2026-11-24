@@ -126,6 +126,7 @@ int main(){try{
      f.slots(SlotReserve+6);CHECK(bodiesThatFit(s)==3);}
     // With the overflow pool installed the 288 no longer bound bodies (BodyStep a call still), nor refuse requests.
     {setOverflow(true);Fake f;f.slots(SlotReserve+1);f.req.count=10;f.complete();CHECK(f.inserts==10&&f.cap(0)==BodyStep);
-     f.bodies(0,2);f.slots(0);f.tick();CHECK(f.cap(0)==2+BodyStep);setOverflow(false);}
+     f.bodies(0,2);f.slots(0);f.tick();CHECK(f.cap(0)==2+BodyStep);
+     auto s=f.sampler();CHECK(bodiesThatFit(s)>=1000000u);slotRound(s);CHECK(bodiesThatFit(s)>=1000000u);slotRoundEnd();setOverflow(false);}
     std::cout<<"muleat fake: passed (streaming, derived classes, 17 actors, ownership, world change, guards)\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}}

@@ -307,7 +307,14 @@ void slotRound(const discovery::Sampler& s){slotState.active=true;slotState.free
 void setOverflow(bool on){overflowOn=on;}
 bool overflow(){return overflowOn;}
 void slotRoundEnd(){slotState=Round{};}
-uint32_t bodiesThatFit(const discovery::Sampler& s){int64_t free=0;const auto b=takeBudget(s,free);return uint32_t(std::max<int64_t>(0,b));}
+// Clamped, not truncated: the overflow's budget (1 << 40) cut to 32 bits read 0 (live ov2: soldiers waited, then refused).
+uint32_t bodiesThatFit(const discovery::Sampler& s){int64_t free=0;const auto b=takeBudget(s,free);
+#ifndef MUTANT_MULEAT_FIT_CLAMP
+    return uint32_t(std::clamp<int64_t>(b,0,int64_t(UINT32_MAX)));
+#else
+    return uint32_t(std::max<int64_t>(0,b));
+#endif
+}
 uint32_t paceUnit(const discovery::Sampler& s,uint64_t resource,const std::vector<uint64_t>& actors,
                   const std::function<void(uint64_t,const void*,size_t)>& poke,uint32_t lastCap,bool& heldFlag,const Log& log){
     int64_t free=0;const int64_t budget=takeBudget(s,free);
