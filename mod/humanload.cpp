@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <map>
 #include <set>
 #include <sstream>
 #include <unordered_map>
@@ -29,6 +30,8 @@ uint64_t find(const std::vector<std::pair<uint16_t,uint64_t>>& table,uint16_t id
 uint32_t count(const std::vector<std::pair<uint16_t,uint64_t>>& table,uint64_t object){
     return uint32_t(std::count_if(table.begin(),table.end(),[&](const std::pair<uint16_t,uint64_t>& e){return e.second==object;}));}
 const char* replayOf(Kind k){return k==Kind::Higgs?"34 (packed 290, mission 20615)":"36 (packed 292, mission 25320)";}
+// Cliff's weapon ids: inferred from the weapon id names (CliffRifle, CliffHandGun); his component's list was not read.
+constexpr uint8_t CliffRifle=0x4c,CliffHandGun=0x5b;
 struct Pin {uint64_t rva;std::array<uint8_t,16> bytes;};
 // Higgs's stamina: the call site in his initializer and the two getters (read only, never called).
 const Pin StaminaPins[]={
@@ -63,13 +66,22 @@ Ref reference(const discovery::Sampler& s,uint64_t ref){
     return r;
 }
 bool loadedRef(const Ref& r){return r.readable&&r.entry&&(r.flags&0x80)&&r.object;}
-// The objects a loaded file brings: a collection's list, one nested collection down, or the object itself.
+// The objects a loaded file brings: a collection's list and its nested collections down to MaxNesting (the units of
+// a level's area file sit in a nested collection), at most MaxObjects; or the object itself.
+void walk(const discovery::Sampler& s,uint64_t collection,uint32_t depth,std::vector<uint64_t>& out,std::set<uint64_t>& seen){
+    std::vector<uint64_t> all;if(!seen.insert(collection).second||!al::collectionObjects(s,collection,all))return;
+    for(uint64_t o:all){if(!o||out.size()>=MaxObjects)continue;out.push_back(o);
+#ifndef MUTANT_HUMANLOAD_NESTING
+        if(depth+1<MaxNesting&&rva(s,o)==al::CollectionClass)walk(s,o,depth+1,out,seen);
+#else
+        (void)depth;
+#endif
+    }
+}
 std::vector<uint64_t> contents(const discovery::Sampler& s,uint64_t object){
-    std::vector<uint64_t> out,all,inner;
-    if(rva(s,object)!=al::CollectionClass||!al::collectionObjects(s,object,all)){out.push_back(object);return out;}
-    for(uint64_t o:all){if(!o)continue;out.push_back(o);
-        if(rva(s,o)==al::CollectionClass&&al::collectionObjects(s,o,inner))for(uint64_t x:inner)if(x)out.push_back(x);}
-    return out;
+    std::vector<uint64_t> out;std::set<uint64_t> seen;
+    if(rva(s,object)!=al::CollectionClass){out.push_back(object);return out;}
+    walk(s,object,0,out,seen);return out;
 }
 // What those objects reference within their first ScanBytes: one level down (a locator's resource, a parameter).
 std::vector<uint64_t> referenced(const discovery::Sampler& s,const std::vector<uint64_t>& objects){
@@ -81,22 +93,27 @@ std::vector<uint64_t> referenced(const discovery::Sampler& s,const std::vector<u
 }
 bool isUnitOf(Kind k,const sp::Unit& u,const discovery::Sampler& s){
     if(k==Kind::Higgs)return u.vtable==sp::HiggsUnitVtable;
+    if(k==Kind::Cliff)return u.vtable==sp::CliffUnitVtable;
     return u.vtable==sp::MuleUnitVtable&&get<uint8_t>(s,u.resource+MuleTypeOffset,0xff)==4;
 }
 bool isResourceOf(Kind k,const discovery::Sampler& s,uint64_t o){
     if(k==Kind::Higgs)return type(s,o)==sp::HiggsResourceType;
+    if(k==Kind::Cliff)return type(s,o)==sp::CliffResourceType;
     return type(s,o)==sp::MuleResourceType&&get<uint8_t>(s,o+MuleTypeOffset,0xff)==4;
 }
 std::vector<uint8_t> weaponIds(const discovery::Sampler& s,Kind k,uint64_t config){
     if(k==Kind::Higgs)return {sp::HiggsRifle,sp::HiggsKnife,0};
+    if(k==Kind::Cliff)return {CliffRifle,CliffHandGun,0};
     auto ids=bytes(s,config+sp::ConfigWeaponIds).value_or(std::vector<uint8_t>{});
     if(std::find(ids.begin(),ids.end(),0)==ids.end())ids.push_back(0);
     return ids;
 }
 }
-const char* name(Kind k){return k==Kind::Higgs?"higgs":"soldier";}
-// Filled from the live read (humanscene in replays 34 and 36); until then the lab line names the files.
-std::vector<File> knownFiles(Kind){return {};}
+const char* name(Kind k){return k==Kind::Higgs?"higgs":k==Kind::Cliff?"cliff":"soldier";}
+std::vector<File> knownFiles(Kind k){
+    if(k==Kind::Higgs)return {{"ds/mission/main_sub_mission/mission_scenes/mission_scenes_00615/scenes/scn_00615_script",uuidOf("a0e854bc282142e8836735c4bd5a0d86")}};
+    return {{"levels/worlds/_l500_warrior01/leveldata/area",uuidOf("524bf4f5cf5f40ccb47b39e95fd91615")}};
+}
 Uuid soldierResourceUuid(){return uuidOf("2cacc35587dc4fc88cf4ea74912a639d");}
 std::optional<uint32_t> higgsStamina(const discovery::Sampler& s,std::string& why){
     for(const auto& p:StaminaPins)if(!pinned(s,p)){why="Higgs's stamina code "+hex(p.rva)+" differs from the pinned image";return std::nullopt;}
@@ -113,7 +130,13 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
     std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
     if(w.size()<2||stamp.empty()||w.back()!=stamp)return std::nullopt;
     w.pop_back();Command c;
-    auto kind=[](const std::string& t)->std::optional<Kind>{if(t=="higgs")return Kind::Higgs;if(t=="soldier")return Kind::Soldier;return std::nullopt;};
+    auto kind=[](const std::string& t)->std::optional<Kind>{if(t=="higgs")return Kind::Higgs;if(t=="soldier")return Kind::Soldier;if(t=="cliff")return Kind::Cliff;return std::nullopt;};
+    if(w[0]=="cliffrelease"&&w.size()==1){c.verb=Verb::CliffRelease;return c;}
+    if(w[0]=="cliffat"){
+        if(w.size()!=4)return std::nullopt;c.verb=Verb::CliffAt;
+        try{for(size_t i=0;i<3;++i){size_t used=0;c.at[i]=std::stod(w[i+1],&used);if(used!=w[i+1].size()||!std::isfinite(c.at[i])||std::fabs(c.at[i])>100000)return std::nullopt;}}
+        catch(const std::exception&){return std::nullopt;}
+        return c;}
     if(w[0]=="humanloaded"||w[0]=="humanunload"){
         if(w.size()>2)return std::nullopt;
         c.verb=w[0]=="humanloaded"?Verb::Loaded:Verb::Unload;
@@ -193,7 +216,7 @@ bool load(const discovery::Sampler& s,Kind kind,uint32_t pool,const std::vector<
 }
 namespace {
 // The kind's unit resource among the files' objects and what they reference, the soldiers' known UUID first.
-struct Found {uint64_t resource=0,config=0;std::vector<uint64_t> objects;std::string why;};
+struct Found {uint64_t resource=0,config=0,locator=0;std::vector<uint64_t> objects;std::string why;};
 Found search(const discovery::Sampler& s,Kind kind,const State& state){
     Found f;
     for(const auto& x:state.slots){const Ref r=reference(s,x.ref);for(uint64_t o:contents(s,r.object))f.objects.push_back(o);}
@@ -211,6 +234,16 @@ Found search(const discovery::Sampler& s,Kind kind,const State& state){
 #endif
     f.resource=resources[0];
     if(kind==Kind::Soldier){f.config=get<uint64_t>(s,f.resource+sp::MuleConfig);if(!f.config||!type(s,f.config))f.why="the soldier resource's config (+0x60) is null or not a reflected object";return f;}
+    if(kind==Kind::Cliff){
+        // His locator: the one DSCliffGameActorLocator of the files whose config (+0xb0) is a DSCliffConfig.
+        std::vector<uint64_t> locators;
+        for(uint64_t o:f.objects)if(type(s,o)==CliffLocatorType&&type(s,get<uint64_t>(s,o+CliffLocatorConfig))==CliffConfigType&&std::find(locators.begin(),locators.end(),o)==locators.end())locators.push_back(o);
+#ifndef MUTANT_HUMANLOAD_CLIFF_LOCATOR
+        if(locators.size()!=1){f.why=std::to_string(locators.size())+" DSCliffGameActorLocator(s) with a DSCliffConfig among the files' objects: none to take";return f;}
+#else
+        if(locators.empty()){f.why="none";return f;}
+#endif
+        f.locator=locators[0];f.config=get<uint64_t>(s,f.locator+CliffLocatorConfig);return f;}
     // Higgs's config: the one a locator template of the files names (+0xb0), else the only DSHiggsConfig among them.
     std::vector<uint64_t> configs,named;
     for(uint64_t o:f.objects){
@@ -284,6 +317,9 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
 #endif
         if(!api.units.list||!api.poke32)return refuse("no listing adapter");
         std::ostringstream out;Uuid u{};rd(s,R+sp::ResourceUuid,u);
+        {std::map<uint64_t,size_t> classes;for(uint64_t o:f.objects)++classes[rva(s,o)];
+         std::vector<std::pair<size_t,uint64_t>> top;for(const auto& [c,n]:classes)top.push_back({n,c});std::sort(top.rbegin(),top.rend());
+         out<<head<<"the files' objects by class (vtable RVA: count), "<<classes.size()<<" classes:";for(size_t i=0;i<top.size()&&i<16;++i)out<<" "<<hex(top[i].second)<<": "<<top[i].first;out<<"\n";}
         out<<head<<"files loaded: "<<f.objects.size()<<" objects with their references; unit resource "<<hex(R)<<" UUID "<<text(u)<<" class "<<hex(rva(s,R))
            <<", config "<<hex(f.config)<<", body data stream: "<<al::referenceText(s,R+sp::BodyStream)<<"\n";
         // The weapon parameters the table lacks, from the files: registered with the game's own handler when complete.
@@ -345,14 +381,14 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
         if(!made){const auto w=unregister(s,api,state);const auto p=pokeBack(s,api,state);
             log(out.str());return refuse("no unit names the resource after 0x22facd0: weapons "+(w.empty()?std::string("unregistered"):w)+", pool written back:"+p);}
 #endif
-        state.listed=true;state.actors=actors;state.resource=R;state.config=f.config;state.resourceVtable=rva(s,R);rd(s,R+sp::ResourceUuid,state.uuid);
+        state.listed=true;state.actors=actors;state.resource=R;state.config=f.config;state.locator=f.locator;state.resourceVtable=rva(s,R);rd(s,R+sp::ResourceUuid,state.uuid);
         out<<head<<"unit "<<hex(made?made->address:0)<<" made (0x22facd0): pool "<<(made?made->pool:0)<<", first id "<<(made?made->first:0)<<"\n";
         log(out.str());}
     const int body=sp::bodyStream(s,state.resource);
     if(body!=2)return wait(std::string("the unit's body data is ")+(body?"linked, not loaded":"not linked")+": "+al::referenceText(s,state.resource+sp::BodyStream));
     state.complete=true;
     log(head+"loaded: unit resource "+hex(state.resource)+", config "+hex(state.config)+", body data "+hex(sp::bodyData(s,state.resource))+", "+std::to_string(state.weapons.size())
-        +" parameter(s) registered here; "+(state.kind==Kind::Higgs?"higgsat X Y Z [phase] makes one Higgs per free actor":"warriorat N X Y Z makes soldiers")+"\n");
+        +" parameter(s) registered here; "+(state.kind==Kind::Higgs?"higgsat X Y Z [phase] makes one Higgs per free actor":state.kind==Kind::Cliff?"cliffat X Y Z makes one Cliff per free actor":"warriorat N X Y Z makes soldiers")+"\n");
     return Progress::Complete;
 }
 bool unload(const discovery::Sampler& s,const Gate& g,const Api& api,State& state,const Log& log){
@@ -425,8 +461,83 @@ void spawnSoldiers(const discovery::Sampler& s,uint32_t count,const sp::Vec3& at
 }
 void releaseSoldiers(const discovery::Sampler& s,const sp::MuleApi& api,sp::WarriorState& state,const Log& log){sp::warriorRelease(s,s.base,api,state,log);}
 
+// ---- Cliff ----
+bool CliffState::world(uint64_t p,uint64_t m,bool loaded){
+    bool changed=false;
+#ifndef MUTANT_HUMANLOAD_CLIFF_WORLD
+    if(!loaded||!p||!m||p!=porter||m!=manager){changed=!owned.empty();owned.clear();}
+#endif
+    porter=loaded?p:0;manager=loaded?m:0;return changed;
+}
+namespace {
+// Cliff's unit and its pool, each actor checked: class, id (kind 23, first + slot), live byte, unit.
+struct CliffPool {uint64_t unit=0;uint32_t first=0,pool=0;std::vector<CliffOwned> slots;std::vector<uint8_t> live;std::string why;};
+CliffPool cliffPool(const discovery::Sampler& s,uint64_t resource){
+    CliffPool p;size_t n=0;
+    for(const auto& u:sp::readUnits(s,s.base))if(u.resource==resource){++n;p.unit=u.address;p.first=u.first;p.pool=u.pool;}
+    if(n!=1||rva(s,p.unit)!=sp::CliffUnitVtable){p.why=std::to_string(n)+" unit(s) name the Cliff resource, or not of Cliff's unit class";p.unit=0;return p;}
+    if(!p.pool||p.pool>PoolCeiling||p.first+p.pool>0x2000){p.why="Cliff's pool reads "+std::to_string(p.pool);p.unit=0;return p;}
+    uint64_t actors=0;rd(s,p.unit+sp::UnitActors,actors);
+    for(uint32_t i=0;i<p.pool;++i){CliffOwned x;x.unit=p.unit;uint8_t live=2;
+        if(!rd(s,actors+8*uint64_t(i),x.actor)||rva(s,x.actor)!=CliffActorVtable||!rd(s,x.actor+8,x.id)||(x.id&0x1fffff)!=((23u<<13)|(p.first+i))
+           ||!rd(s,x.actor+sp::ActorLive,live)||live>1||get<uint64_t>(s,x.actor+sp::ActorUnit)!=p.unit){p.why="Cliff pool actor "+std::to_string(i)+" class/id/live/unit contract differs";p.unit=0;return p;}
+        x.id&=0x1fffff;p.slots.push_back(x);p.live.push_back(live);}
+    return p;
+}
+}
+bool cliffAt(const discovery::Sampler& s,const State& state,const sp::Vec3& at,CliffState& cs,const CliffApi& api,const Log& log){
+    auto refuse=[&](const std::string& why){log("HUMANLOAD cliffat refused: "+why+"\n");return false;};
+    if(!state.active||state.kind!=Kind::Cliff||!state.complete||state.stale)return refuse("no complete humanload cliff (humanload cliff, then humanloaded until loaded)");
+    if(!std::all_of(at.begin(),at.end(),[](double v){return std::isfinite(v)&&std::fabs(v)<100000;}))return refuse("X Y Z must be finite");
+    if(!api.find||!api.release||!api.insert)return refuse("no native adapter");
+    // The locator and its config the initializer reads untested: still the file's objects of their classes.
+#ifndef MUTANT_HUMANLOAD_CLIFF_CHECK
+    if(type(s,state.locator)!=CliffLocatorType||get<uint64_t>(s,state.locator+CliffLocatorConfig)!=state.config||type(s,state.config)!=CliffConfigType)
+        return refuse("the file's Cliff locator "+hex(state.locator)+" or its config "+hex(state.config)+" changed");
+    if(sp::bodyStream(s,state.resource)!=2)return refuse("Cliff's body data is not loaded");
+#endif
+    const auto p=cliffPool(s,state.resource);
+    if(!p.unit)return refuse(p.why);
+    size_t slot=p.slots.size();for(size_t i=0;i<p.slots.size();++i)if(!p.live[i]){slot=i;break;}
+#ifndef MUTANT_HUMANLOAD_CLIFF_ROOM
+    if(slot==p.slots.size())return refuse("Cliff's pool of "+std::to_string(p.pool)+" is fully occupied (humanload cliff pool N makes a larger one)");
+    if(api.find(p.slots[slot].id))return refuse("the free actor's id still resolves");
+#else
+    if(slot==p.slots.size())slot=0;
+#endif
+    const CliffOwned o=p.slots[slot];cs.owned.push_back(o);   // ownership before the native call: a failure releases this slot only
+    auto forget=[&]{cs.owned.erase(std::remove_if(cs.owned.begin(),cs.owned.end(),[&](const CliffOwned& x){return x.actor==o.actor;}),cs.owned.end());};
+    uint32_t id=0x1fffff;bool inserted=false;
+    try{inserted=api.insert(o.unit,at,state.locator,id);}catch(const std::exception& e){log(std::string("HUMANLOAD cliffat: the insertion threw: ")+e.what()+"\n");}
+    const bool live=get<uint8_t>(s,o.actor+sp::ActorLive)==1;
+#ifndef MUTANT_HUMANLOAD_CLIFF_VERIFY
+    if(!inserted||(id&0x1fffff)!=o.id||api.find(o.id)!=o.actor||!live||get<uint64_t>(s,o.actor+ActorLocator)!=state.locator){
+        if(live&&api.release(o.id)&&!api.find(o.id)){forget();return refuse("the insertion did not give the expected actor: released at once");}
+        if(!live){forget();return refuse("the insertion made no actor");}
+        return refuse("the insertion did not give the expected actor and its release was not verified: it stays owned for cliffrelease");}
+#endif
+    log("HUMANLOAD cliffat: id "+hex(o.id)+" actor "+hex(o.actor)+" at "+std::to_string(at[0])+" "+std::to_string(at[1])+" "+std::to_string(at[2])+" with the file's locator "+hex(state.locator)
+        +"; owned "+std::to_string(cs.owned.size())+" of pool "+std::to_string(p.pool)+"; body/AI/battle points unverified\n");
+    return true;
+}
+bool cliffRelease(const discovery::Sampler& s,CliffState& cs,const CliffApi& api,const Log& log){
+    if(cs.owned.empty()){log("HUMANLOAD cliffrelease: no owned Cliff\n");return true;}
+    if(!api.find||!api.release){log("HUMANLOAD cliffrelease refused: no native adapter\n");return false;}
+    bool all=true;
+    for(size_t i=cs.owned.size();i-->0;){const auto o=cs.owned[i];
+#ifndef MUTANT_HUMANLOAD_CLIFF_OWNED
+        if(api.find(o.id)!=o.actor||rva(s,o.actor)!=CliffActorVtable||get<uint64_t>(s,o.actor+sp::ActorUnit)!=o.unit){
+            log("HUMANLOAD cliffrelease: id "+hex(o.id)+" no longer names the actor made here: nothing released, forgotten\n");cs.owned.erase(cs.owned.begin()+std::ptrdiff_t(i));continue;}
+#endif
+        const bool ok=api.release(o.id)&&!api.find(o.id)&&get<uint8_t>(s,o.actor+sp::ActorLive,1)==0;
+        if(ok){cs.owned.erase(cs.owned.begin()+std::ptrdiff_t(i));log("HUMANLOAD cliffrelease: id "+hex(o.id)+" released (lookup gone, live 0)\n");}
+        else{all=false;log("HUMANLOAD cliffrelease: id "+hex(o.id)+" release NOT verified: still owned\n");}}
+    return all;
+}
+
 // ---- The read-only probe ----
 namespace {
+constexpr uint64_t WeaponDatabaseSlot=0x7c309a8,WeaponDatabaseCollection=0x270;   // the weapon system's init collection (0x2925410)
 struct Hold {std::string text,location;Uuid uuid{};uint64_t scene=0;};
 struct Index {std::unordered_map<uint64_t,std::vector<Hold>> where;size_t entries=0,collections=0,scenes=0;};
 // The Location and UUID of the entry a reference cell links (empty when none).
@@ -434,6 +545,13 @@ bool keyOf(const discovery::Sampler& s,uint64_t ref,std::string& location,Uuid& 
     const Ref r=reference(s,ref);uint64_t at=0;
     if(!r.readable||!r.entry||!rd(s,r.entry,at)||!rd(s,r.entry+al::EntryUuid,uuid))return false;
     location=al::cString(s,at);return !location.empty();
+}
+// Every object of a collection and of its nested collections (down to MaxNesting), with the path that leads to it.
+void nest(const discovery::Sampler& s,Index& x,uint64_t collection,const std::string& path,const std::string& loc,const Uuid& u,uint32_t depth){
+    std::vector<uint64_t> all;if(!al::collectionObjects(s,collection,all))return;
+    for(size_t k=0;k<all.size();++k){if(!all[k])continue;
+        x.where[all[k]].push_back({"object "+std::to_string(k)+" of "+path,loc,u});
+        if(depth+1<MaxNesting&&rva(s,all[k])==al::CollectionClass)nest(s,x,all[k],"nested collection "+hex(all[k])+" (object "+std::to_string(k)+" of "+path+")",loc,u,depth+1);}
 }
 Index index(const discovery::Sampler& s){
     Index x;uint64_t M=0,buckets=0;uint32_t size=0;
@@ -445,13 +563,12 @@ Index index(const discovery::Sampler& s){
                 ++x.entries;rd(s,entry,at);rd(s,entry+al::EntryUuid,u);const std::string loc=al::cString(s,at);
                 const std::string key="entry "+hex(entry)+" Location \""+loc+"\" UUID "+text(u);
                 x.where[object].push_back({"the object of "+key,loc,u});
-                std::vector<uint64_t> all,inner;
-                if(rva(s,object)!=al::CollectionClass||!al::collectionObjects(s,object,all))continue;
-                ++x.collections;
-                for(size_t k=0;k<all.size();++k){if(!all[k])continue;
-                    x.where[all[k]].push_back({"object "+std::to_string(k)+" of collection "+hex(object)+", "+key,loc,u});
-                    if(rva(s,all[k])==al::CollectionClass&&al::collectionObjects(s,all[k],inner))
-                        for(size_t j=0;j<inner.size();++j)if(inner[j])x.where[inner[j]].push_back({"object "+std::to_string(j)+" of nested collection "+hex(all[k])+" (object "+std::to_string(k)+" of collection "+hex(object)+"), "+key,loc,u});}}}
+                if(rva(s,object)!=al::CollectionClass)continue;
+                ++x.collections;nest(s,x,object,"collection "+hex(object)+", "+key,loc,u,0);}}
+    // The weapon system's own database (its init walks *(*(image+0x7c309a8)+0x270) and its nested collections).
+    {uint64_t root=0,db=0;
+     if(rd(s,s.base+WeaponDatabaseSlot,root)&&root&&rd(s,root+WeaponDatabaseCollection,db)&&db&&rva(s,db)==al::CollectionClass)
+         nest(s,x,db,"the weapon system's database collection "+hex(db)+" (*(*(image+0x7c309a8)+0x270))",std::string(),Uuid{},0);}
     for(uint64_t scene:al::registeredScenes(s)){
         ++x.scenes;Uuid own{},original{};rd(s,scene+al::SceneUuid,own);rd(s,scene+al::SceneOriginal,original);
         std::string loc;Uuid u{};const bool keyed=keyOf(s,scene+al::SceneObjects,loc,u);
@@ -474,7 +591,7 @@ void scene(const discovery::Sampler& s,const Command& c,bool thread,const std::v
     if(c.kind){
         for(const auto& u:units){
             const bool higgs=u.vtable==sp::HiggsUnitVtable,cliff=u.vtable==sp::CliffUnitVtable,mule=u.vtable==sp::MuleUnitVtable&&get<uint8_t>(s,u.resource+MuleTypeOffset,0xff)>=3;
-            if(*c.kind==Kind::Higgs?!higgs:!(cliff||mule))continue;
+            if(*c.kind==Kind::Higgs?!higgs:*c.kind==Kind::Cliff?!cliff:!(cliff||mule))continue;
             const std::string who=higgs?"Higgs":cliff?"Cliff":"MuleType "+std::to_string(get<uint8_t>(s,u.resource+MuleTypeOffset));
             out<<head<<who<<" unit "<<hex(u.address)<<" pool "<<u.pool<<" live "<<u.live<<" resource "<<hex(u.resource)<<" UUID "<<text(u.uuid)<<"; body data stream (R+0x38): "<<al::referenceText(s,u.resource+sp::BodyStream)<<"\n";
             add(u.resource,who+" unit resource",true);
@@ -484,7 +601,7 @@ void scene(const discovery::Sampler& s,const Command& c,bool thread,const std::v
             for(uint32_t i=0;i<u.pool&&i<8&&!mule;++i){const uint64_t a=get<uint64_t>(s,actors+8*uint64_t(i));const uint64_t loc=get<uint64_t>(s,a+ActorLocator);
                 add(loc,who+" actor "+std::to_string(i)+"'s locator (+0x18)");add(get<uint64_t>(s,loc+HiggsLocatorConfig),who+" locator's config (+0xb0)");
                 if(higgs)add(get<uint64_t>(s,a+HiggsActorConfig),"Higgs actor "+std::to_string(i)+"'s config (+0x180)");}
-            if(t.read)for(uint8_t id:weaponIds(s,higgs?Kind::Higgs:Kind::Soldier,mule?get<uint64_t>(s,u.resource+sp::MuleConfig):0)){
+            if(t.read)for(uint8_t id:weaponIds(s,higgs?Kind::Higgs:cliff?Kind::Cliff:Kind::Soldier,mule?get<uint64_t>(s,u.resource+sp::MuleConfig):0)){
                 if(!id)continue;
                 const uint64_t w=find(t.weapons,id);
                 add(w,std::string("weapon parameter ")+hex(id)+" ("+sp::weaponName(id)+")",true);add(get<uint64_t>(s,w+sp::ParameterEntity),std::string("weapon ")+hex(id)+"'s entity resource (+0x80)");}}
@@ -520,6 +637,30 @@ void scene(const discovery::Sampler& s,const Command& c,bool thread,const std::v
     log(out.str());
 }
 
+CliffApi nativeCliff(discovery::Sampler& s){
+    CliffApi a;
+#ifdef _WIN32
+    const uint64_t b=s.base;
+    auto pinned16=[&](uint64_t r,std::initializer_list<uint8_t> want){std::array<uint8_t,16> got{};return s.read(b+r,got.data(),16)&&std::equal(want.begin(),want.end(),got.begin());};
+    auto q=[&](uint64_t r){uint64_t v=0;s.read(b+r,&v,8);return v;};
+    if(!pinned16(CliffInit,{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x30,0x48})||
+       !pinned16(sp::HiggsInsert,{0x48,0x89,0x5c,0x24,0x8,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48})||
+       !pinned16(sp::ActorById,{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83})||
+       !pinned16(sp::ActorRelease,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x48})||
+       q(sp::CliffUnitVtable+0x28)!=b+sp::HiggsInsert||q(CliffActorVtable+0xb8)!=b+CliffInit)
+        throw std::runtime_error("Cliff's insertion, initializer, lookup or release differ from the pinned image");
+    a.find=[b](uint32_t id){const uint64_t m=*reinterpret_cast<uint64_t*>(b+sp::ActorManagerSlot);return m?reinterpret_cast<uint64_t(*)(uint64_t,uint32_t)>(b+sp::ActorById)(m,id):0;};
+    a.release=[b](uint32_t id){const uint64_t m=*reinterpret_cast<uint64_t*>(b+sp::ActorManagerSlot);return m&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(b+sp::ActorRelease)(m,&id);};
+    a.insert=[b](uint64_t unit,const sp::Vec3& at,uint64_t locator,uint32_t& id){
+        // The base setup (0x58 bytes): name hash +0, position +8, rotation +0x20, locator +0x48 (the file's, loaded).
+        alignas(16) std::array<uint8_t,0x58> setup{};const uint32_t name=0x636c6966;std::memcpy(setup.data(),&name,4);std::memcpy(setup.data()+8,at.data(),24);
+        const float rotation[9]={1,0,0,0,1,0,0,0,1};std::memcpy(setup.data()+0x20,rotation,36);std::memcpy(setup.data()+0x48,&locator,8);
+        return reinterpret_cast<bool(*)(uint64_t,const void*,uint32_t*)>(b+sp::HiggsInsert)(unit,setup.data(),&id);};
+#else
+    (void)s;throw std::runtime_error("Cliff's natives need the game (Windows)");
+#endif
+    return a;
+}
 Api native(discovery::Sampler& s){
     Api api;
 #ifdef _WIN32

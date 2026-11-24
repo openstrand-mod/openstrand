@@ -45,18 +45,22 @@
 namespace mod::humanload {
 using arenaplan::Uuid;
 using Log=std::function<void(const std::string&)>;
-enum class Kind:uint8_t {Higgs,Soldier};
+enum class Kind:uint8_t {Higgs,Soldier,Cliff};
+constexpr size_t Kinds=3;
 const char* name(Kind);
 constexpr size_t MaxFiles=4,MaxLocation=200;
+constexpr uint32_t MaxNesting=4,MaxObjects=200000;   // a file's nested collections walked, and the most objects taken from them
 constexpr uint32_t PoolCeiling=64;     // the mod's bound on pool N: ids are (kind << 13) | (first + slot), below 0x2000 per class
 constexpr uint8_t StreamLevel=8;
 struct File {std::string location;Uuid uuid{};};
-// The files that hold each kind's unit, by Location and ObjectUUID. Empty until the live read (humanscene) names them.
+// The files that hold each kind's unit, by Location and ObjectUUID (live read 2026-11-24, humanscene and unitcensus in
+// replays 34 and 36): Higgs's unit resource is a copy the mission scene scn_00615_script makes of its file's template;
+// the soldiers' and Cliff's resources are objects of a nested collection of the WW1 level's area file.
 std::vector<File> knownFiles(Kind);
 // The soldiers' battle resource seen in the Cliff replay (MuleType 4, pool 8).
 Uuid soldierResourceUuid();
-enum class Verb:uint8_t {Scene,Load,Loaded,Unload};
-struct Command {Verb verb=Verb::Loaded;std::optional<Kind> kind;uint64_t address=0;uint32_t pool=0;std::vector<File> files;};
+enum class Verb:uint8_t {Scene,Load,Loaded,Unload,CliffAt,CliffRelease};
+struct Command {Verb verb=Verb::Loaded;std::optional<Kind> kind;uint64_t address=0;uint32_t pool=0;std::vector<File> files;spawners::Vec3 at{};};
 std::optional<Command> parse(const std::string&,const std::string& stamp);
 
 // ---- Reads and classes (build 13300582) ----
@@ -87,6 +91,7 @@ struct Slot {File file;uint64_t ref=0,entry=0;};
 struct Poked {uint64_t at=0;uint32_t before=0,written=0;};
 // What humanload asked for and humanloaded found and set up: given back exactly by humanunload.
 struct State {bool active=false,listed=false,complete=false,stale=false;Kind kind=Kind::Higgs;uint32_t pool=0;
+    uint64_t locator=0;   // Cliff: the DSCliffGameActorLocator of the files whose config is the one found
     uint64_t manager=0,actors=0;std::vector<Slot> slots;   // manager: the streaming manager; actors: the actor manager that made the unit
     uint64_t resource=0,resourceVtable=0,config=0;Uuid uuid{};   // resource: the unit resource; config: Higgs's DSHiggsConfig / the soldier's DSMuleConfig
     std::vector<uint64_t> weapons;uint64_t weaponSystem=0;   // the parameters registered here
@@ -102,6 +107,23 @@ bool world(const discovery::Sampler&,State&);
 // higgsat and warriorat take them like a restored keep; higgsrestore / higgsdrop / warriorrestore / warriordrop refuse them.
 std::optional<spawners::KeptHiggs> adoptHiggs(const discovery::Sampler&,const State&,std::string& why);
 std::optional<spawners::KeptWarrior> adoptWarrior(const discovery::Sampler&,const State&,std::string& why);
+
+// ---- Cliff (experimental): his unit made from the WW1 area file, actors inserted with the file's own locator ----
+// research/human-bosses-open-world.md "Cliff": his initializer 0x2fc10f0 reads setup+0x48 (the locator) and the
+// locator's config +0xb0 untested, so cliffat passes the locator the file holds (DSCliffGameActorLocator, type
+// 0x4cac190, config DSCliffConfig 0x4cae510), which stays loaded while the request does. The insertion is the unit's
+// vt[+0x28] 0x2dcff20 (the first actor whose live byte is 0); ids (23 << 13) | (first + slot). The locator's battle
+// points are the WW1 map's: his update may teleport him there (0x2fefa72): the live probe decides.
+//   cliffat X Y Z STAMP / cliffrelease STAMP (lab), cliffAt / cliffRelease (API).
+constexpr uint64_t CliffLocatorType=0x4cac190,CliffConfigType=0x4cae510,CliffActorVtable=0x3e2c958,CliffInit=0x2fc10f0,CliffLocatorConfig=0xb0;
+struct CliffOwned {uint32_t id=0x1fffff;uint64_t actor=0,unit=0;};
+struct CliffState {std::vector<CliffOwned> owned;uint64_t porter=0,manager=0;bool world(uint64_t porter,uint64_t manager,bool loaded);};
+struct CliffApi {std::function<uint64_t(uint32_t)> find;std::function<bool(uint32_t)> release;
+    std::function<bool(uint64_t unit,const spawners::Vec3&,uint64_t locator,uint32_t& id)> insert;};
+// One Cliff at the point (the API: no lab gate; the loaded humanload cliff state is required).
+bool cliffAt(const discovery::Sampler&,const State&,const spawners::Vec3&,CliffState&,const CliffApi&,const Log&);
+bool cliffRelease(const discovery::Sampler&,CliffState&,const CliffApi&,const Log&);
+CliffApi nativeCliff(discovery::Sampler&);   // throws when a pin differs
 
 // ---- The spawns, for the Strandbox and the jobs (no lab gate; the caller's own gates and the spawners' checks apply) ----
 // context: the settled-world facts the lab line reads (spawners::HiggsContext without puppet_probe, which is set here).
