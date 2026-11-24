@@ -84,6 +84,10 @@ constexpr uint64_t GazerUnitVtable=0x3da58a8,JellyfishUnitVtable=0x3da81d8;
 constexpr uint64_t UnitFirst=0x30,UnitPool=0x40,UnitActors=0x48,UnitResource=0x80;
 constexpr uint64_t UnitInsertSlot=0x28,UnitKindSlot=0x38;
 constexpr uint64_t ResourcePool=0x20,ResourceEntities=0x24,ResourceBodyStream=0x38,ResourceUuid=0x40;
+// DSGazerGameActorUnitResource (reflection): DefaultConfig +0x58, StrayConfig +0x60, DefaultActivationCondition +0x68.
+// A gazer whose config is StrayConfig is a stray gazer (flag bit 20): the gazer unit's update releases it (0x29978b1..
+// 0x29978e2 while the global byte *(image+0x7bf6e88)+8 bit 3 is set, 0x29978f0..0x299790e once dead and without a body).
+constexpr uint64_t GazerDefaultConfig=0x58,GazerStrayConfig=0x60;
 constexpr uint64_t ActorId=0x8,ActorLocator=0x18,ActorLive=0x20,ActorLod=0x24,ActorPos=0x28,ActorBody=0x68,ActorSetupSlot=0xb8;
 // Live gazer state (game_offsets.md "BTs: what destroys a gazer"): life +0x180 (float), detection byte +0x1a8, flags
 // +0x1b4 (bit 3 dead, bit 20 a gazer made for the moment).
@@ -197,8 +201,9 @@ struct Api {
     std::function<bool(const Vec3& at,float radius,float lifetime,uint64_t owner)> rain;
     // A guarded write (the gazer resource's R+0x24 raise and its give-back).
     std::function<bool(uint64_t at,const void* from,size_t n)> poke;
-    // Pinned actor calls: 0x2dcff20(unit, setup, &outId), 0x22fa980(M, id), 0x22fbd10(M, &id).
-    std::function<bool(uint64_t unit,const Vec3& at,uint32_t& outId)> insert;
+    // Pinned actor calls: 0x2dcff20(unit, setup, &outId), 0x22fa980(M, id), 0x22fbd10(M, &id). config: the setup's
+    // +0x58 (a gazer's DefaultConfig R+0x58, so it is not a stray gazer; 0 for the jellyfish).
+    std::function<bool(uint64_t unit,const Vec3& at,uint64_t config,uint32_t& outId)> insert;
     std::function<uint64_t(uint32_t id)> findActor;
     std::function<bool(uint32_t id)> releaseActor;
 };
