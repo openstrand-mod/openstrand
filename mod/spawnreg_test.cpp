@@ -68,7 +68,7 @@ void registry(){
     CHECK(poolFor(1,64)==8&&poolFor(20,64)==40&&poolFor(40,64)==64&&poolFor(3,4)==4&&poolFor(9,8)==9);
     // A refused kind, a behaviour the kind does not take, a count over the kind's ceiling: refused at once, nothing asked.
     {Run t;CHECK(!t.place("ghost",1)&&!t.place("hands",1)&&t.place("cliff_vn",2));
-     CHECK(t.place("whale",1,Behaviour::Hold)&&!t.place("octopus",1,Behaviour::Toward)&&t.place("titan",1,Behaviour::Toward));
+     CHECK(!t.place("whale",1,Behaviour::Hold)&&!t.place("octopus",1,Behaviour::Toward)&&t.place("titan",1,Behaviour::Toward));
      for(int i=0;i<4;++i){CHECK(t.place("gazer",64));}
      CHECK(!t.place("gazer",1));
      CHECK(!t.place("titan",0)&&!t.place("titan",sk::CountMax+1)&&t.g.calls.empty());}

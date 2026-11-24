@@ -12,7 +12,7 @@ int failures=0;
 // The game as the Director sees it through the executor.
 struct Game {
     std::array<uint32_t,Kinds> pool{};std::array<bool,Kinds> loading{},ready{};std::set<uint32_t> fights,entities;std::map<uint32_t,Kind> kinds;
-    std::vector<std::string> calls;std::string logged;bool spawnRefuses=false,loadRefuses=false,endRefuses=false;std::map<uint32_t,std::string> fixes;std::map<uint32_t,Vec3> held,places;
+    std::vector<std::string> calls;std::string logged;bool spawnRefuses=false,loadRefuses=false,endRefuses=false;std::map<uint32_t,std::string> fixes;
     Exec exec(){Exec x;
         x.load=[this](Kind k,uint32_t n,std::string& why){calls.push_back(std::string("load ")+name(k)+" "+std::to_string(n));if(loadRefuses){why="no";return Result::Refused;}
             pool[size_t(k)]=n;loading[size_t(k)]=true;return Result::Ok;};
@@ -28,10 +28,6 @@ struct Game {
         x.fighting=[this](uint32_t key){return fights.count(key)>0;};
         x.end=[this](uint32_t key,std::string& why){calls.push_back("end");if(endRefuses){why="busy";return Result::Refused;}fights.erase(key);entities.erase(key);return Result::Ok;};
         x.whaleFix=[this](uint32_t key){calls.push_back("fix");auto it=fixes.find(key);return it==fixes.end()?std::string("fixed"):it->second;};
-        x.whaleHold=[this](uint32_t key,const Vec3& at){calls.push_back("hold");held[key]=at;return std::string("held");};
-        x.whaleUnhold=[this](uint32_t key){calls.push_back("unhold");held.erase(key);};
-        x.whalePlace=[this](uint32_t key)->std::optional<Vec3>{auto it=places.find(key);if(it==places.end())return std::nullopt;return it->second;};
-        x.whaleMove=[this](uint32_t key,const Vec3& to){calls.push_back("move");places[key]=to;return true;};
         x.log=[this](const std::string& r){logged+=r;};
         return x;}
     size_t count(const std::string& c)const{size_t n=0;for(const auto& x:calls)if(x==c)++n;return n;}
@@ -76,29 +72,7 @@ void checks(){
      r.g.fixes[keys[1]]="its setup has not run yet (+0x69 set)";r.g.entities.insert(keys[1]);r.steps(3);CHECK(r.g.count("fix")>=2&&r.in(State::Fighting)==2);
      r.g.fixes.erase(keys[1]);r.steps(2);CHECK(r.d.bosses().at(keys[1]).fixed);}
     // A whale does not hold; the count is bounded; a refused spawn retries, then is refused for good.
-    {Run r;CHECK(r.place(Kind::Titan,MaxBosses).size()==MaxBosses);CHECK(r.place(Kind::Titan,1).empty());}
-    // A whale held at its point: once it fights with its entity and its controller checked, its anchor is set; taken
-    // out when it is released, and at a Game Over.
-    {Run r;auto w=r.place(Kind::Whale,2,Behaviour::Hold);CHECK(w.size()==2);r.steps(80);for(auto k:w)r.g.entities.insert(k);r.steps(20);
-     CHECK(r.g.count("hold")==2&&r.g.held.size()==2&&r.g.held.count(w[0])&&r.d.bosses().at(w[0]).held);
-     std::string why;r.d.release(w[0],why);r.steps(3);CHECK(r.g.count("unhold")==1&&!r.g.held.count(w[0])&&r.g.held.count(w[1]));
-     r.look.loaded=false;r.look.gameOver=true;r.steps(1);CHECK(r.g.held.empty()&&r.g.count("unhold")==2);}
-    {Run r;auto w=r.place(Kind::Whale,1,Behaviour::Roam);r.steps(80);r.g.entities.insert(w[0]);r.steps(10);CHECK(r.g.count("hold")==0);
-     r.g.places[w[0]]={5000,5000,0};r.steps(50);CHECK(r.g.count("move")==0);}   // roaming: never held, never put back
-    // The leash: a held whale that wandered (live wh1: 500 m north, then to the porter) is put back at its anchor,
-    // keeping its height; never while a catch runs or the porter is near it; not more than once every 3 s.
-    {Run r;auto w=r.place(Kind::Whale,1,Behaviour::Hold);r.steps(80);r.g.entities.insert(w[0]);r.steps(20);CHECK(r.d.bosses().at(w[0]).held);
-     const Vec3 a=r.d.bosses().at(w[0]).at;r.g.places[w[0]]={a[0]+30,a[1],a[2]+5};r.steps(40);CHECK(r.g.count("move")==0);   // within the leash
-     r.g.places[w[0]]={a[0],a[1]+500,a[2]+7};r.look.caught=true;r.steps(40);CHECK(r.g.count("move")==0);   // a catch runs
-     r.look.caught=false;r.look.porterAt=Vec3{a[0]+10,a[1]+520,a[2]};r.steps(1);CHECK(r.g.count("move")==1&&r.g.places[w[0]]==a);   // at the anchor's height
-     r.g.places[w[0]]={a[0],a[1]+500,a[2]};r.steps(5);CHECK(r.g.count("move")==1);r.steps(30);CHECK(r.g.count("move")==2);}
-    // The anchor: the game's computation (porter + 200 m toward the whale's point) given the mod's porter ends at it.
-    for(auto [q,a]:{std::pair<Vec3,Vec3>{{100,50,7},{-300,20,40}},{{5,5,5},{5,5,9}},{{-1e4,3e3,0},{2,-8,150}}}){
-        const Vec3 t=waitPosition(heldPorter(q,a),q);CHECK(std::abs(t[0]-a[0])<1e-6&&std::abs(t[1]-a[1])<1e-6&&t[2]==a[2]);}
-    {HoldTable t;Vec3 q{10,20,30};CHECK(!t.porterFor(0x1000,q)&&t.hold(0x1000,{50,60,70})&&t.size()==1);
-     const uint64_t f=t.porterFor(0x1000,q);Vec3 p{};std::memcpy(p.data(),reinterpret_cast<const void*>(f+PorterPlace),24);CHECK(f&&p==heldPorter(q,{50,60,70}));
-     CHECK(!t.porterFor(0x2000,q));t.release(0x1000);CHECK(!t.porterFor(0x1000,q)&&!t.size());
-     t.hold(0x1,{0,0,0});t.hold(0x2,{0,0,0});t.clear();CHECK(!t.size());}
+    {Run r;CHECK(r.place(Kind::Whale,1,Behaviour::Hold).empty());CHECK(r.place(Kind::Titan,MaxBosses).size()==MaxBosses);CHECK(r.place(Kind::Titan,1).empty());}
     {Run r;r.g.spawnRefuses=true;r.place(Kind::Titan,1);r.steps(50);CHECK(r.in(State::Queued)==1);r.steps(400);CHECK(r.in(State::Refused)==1&&r.g.count("unload titan")==1);}
     {Run r;r.g.loadRefuses=true;r.place(Kind::Titan,2);r.steps(60);CHECK(r.in(State::Refused)==2&&r.g.count("spawn titan roam")==0);}
     // A release that is refused is tried again (at most ReleaseMs); a fight the game ended is still released once, so its
@@ -126,9 +100,6 @@ void checks(){
      CHECK(r.g.count("unload whale")==1&&r.g.count("load titan 2")==1&&r.in(State::Spawning)==2);}
     // The whale controller: set to the fight's own parameter only when its setup ran and +0xd8 names a parameter of its class.
     {Mem m;CHECK(m.fix(Mem::PO)=="fixed"&&m.get<uint64_t>(Mem::C+ControllerParameter)==Mem::PO);CHECK(m.fix(Mem::PO)=="ok");}
-    {Mem m;m.type(0x3e00300,WhaleComponentType);m.object(Mem::X,0x3e00300);auto s=m.sampler();std::string why;
-     CHECK(!whaleComponent(s,Mem::E,why)&&why.find("0 DSCatcherWhale")==0);   // not naming the entity
-     m.put<uint64_t>(Mem::X+0x48,Mem::E);s=m.sampler();CHECK(whaleComponent(s,Mem::E,why)==Mem::X);}
     {Mem m;m.put<uint8_t>(Mem::C+ControllerPending,1);CHECK(m.fix(Mem::PO).find("setup")!=std::string::npos&&m.get<uint64_t>(Mem::C+ControllerParameter)==Mem::PT);}
     {Mem m;m.put<uint64_t>(Mem::C+ControllerParameter,Mem::PQ);CHECK(m.fix(Mem::PO).find("left alone")!=std::string::npos&&m.get<uint64_t>(Mem::C+ControllerParameter)==Mem::PQ);}
     {Mem m;m.put<uint64_t>(Mem::X,Mem::B+0x3e00000);m.put<uint64_t>(Mem::X+0x48,Mem::E);CHECK(m.fix(Mem::PO).find("2 DSStrandObject")!=std::string::npos&&m.get<uint64_t>(Mem::C+ControllerParameter)==Mem::PT);}
