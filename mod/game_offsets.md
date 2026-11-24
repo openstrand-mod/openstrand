@@ -12802,6 +12802,38 @@ placement waits until all of their bodies fit (2 slots each assumed; their compo
 `spawned` ends with `SPAWNREG weapon slots N free of 288`. The honest limit today: about (288 - 24 - what the world
 uses) / 2 armed bodies with a body at once; any number of actors beyond that stay alive without a body.
 
+### Weapon slots beyond the game's 288 (weaponslots)
+
+`mod/weaponslots.*`, in development 2026-11-25 (fake tests only). The checks behind it, all in the pinned executable:
+
+- Who touches the slots by place: the stride `0x530` and the count `0x120` appear together only in the constructor,
+  the destructor and the two scans (allocator `0x2919f50`, inline `0x2947641..0x2947658`); the lock `+0x5d758` only in
+  the constructor, the allocator, the release `0x2936f60` and the inline scan; the array's end `+0x5d670` only in the
+  constructor and the destructor. No compiled division by `0x530` or by its odd part 83 (the usual multiply-by-magic
+  constants for 32 and 64 bits) appears in the executable. So nothing computes an index or checks a range from a
+  slot's address; the release resets a slot through its pointer. **Not established:** a save of slot contents by
+  index (slots are reached by pointer from components; no such writer was found), and the slot's own members pointing
+  back into the system (the constructor `0x290b700` and destructor `0x290dcf0` take only the slot).
+- The inline scan's exhausted branch (`0x294765a`) stores the null in `[rsi+0x28]` and then calls `0x293a580(null,
+  ...)`, which writes the slot: it would crash as the MULE component did. So both scans need the overflow.
+- The slot constructor ends with the reset `0x29156e0`, which sets the id byte to `0x5d` (free).
+
+What `weaponslots::install` does (game thread, every byte checked first: the allocator's 0xbb bytes, the five bytes at
+`0x294765a`, the scan loop at `0x2947641`, the found branch's first bytes, twelve bytes of padding at `0x29470f2`):
+
+- The allocator's entry becomes `mov rax, allocate; jmp rax`. `allocate(system, id)` takes the game's lock, scans the
+  288 first, else the mod's overflow, looks the parameter up as the game does and calls `0x293a580(slot, parameter)`.
+- `0x294765a` becomes a jump to the padding, which jumps to a thunk in mod memory: it calls `overflowTake(system)` (the
+  game holds the lock there), puts the slot in `r15`, clears `r10` and continues at the found branch `0x294766f`; with
+  no slot it runs the original branch.
+- Overflow slots come in chunks of 64 slots of `0x530` bytes, each built with `0x290b700`. A chunk goes back (`0x290dcf0`
+  per slot, then freed) only when all 64 read free, under the game's lock, at a world change or once a minute.
+  `uninstall` (the mod's shutdown) restores the 29 bytes; chunks in use stay.
+
+The pacing (above) keeps 2 new bodies per pool per tick but no longer stops at the 288 when the overflow is installed;
+the registry installs it when armed bodies are first asked for. `spawned` ends with `SPAWNREG weapon slots N free of
+288 + overflow M (U in use, H handed out)`.
+
 ### Required live probe
 
 Use a settled open-world position with loaded ground, far from every camp. Record any loaded patrol paths with
