@@ -12668,9 +12668,20 @@ has an entity and its controller was checked, the Director sends `OverridePositi
 whale's own basis, its Z raised by the game if below that height), checks the message was taken and `W+0x158` and
 `W+0xa0` read back, sends it again whenever `W+0x158` reads 0 (at most once a second), and clears it before the
 release. A world change forgets it without a call. The handler's bytes, the sender's prologue and the message vtable
-are checked before each send. **Not established:** how far the animation's own step carries the body from the point
-each update (the research's fallback is a clamp at `0x2a512bf`), and whether the whale's attacks reach the porter from
-there.
+are checked before each send. Live wh4 (2026-11-25, three held whales, porter 155 m away): the second read had all three exactly on their points;
+30 s later all three were at the porter and caught him three times (god mode ended the catches). So in its attack the
+whale leaves the point although the override is set or set again; which writer moves it then is not established (seven
+whale functions call the entity transform setter `0x22dff80`: `0x2a25320`, `0x2a287e0`, `0x2a2f860`, `0x2a47fcd`,
+`0x2a56da2` twice, `0x2a5cff0`).
+
+**The mover clamp (whaleclamp.h, fake tests only).** The research's fallback: the nine bytes at `0x2a512b9`
+(`mov rcx,r15; vzeroupper; call [rax+0x68]`, the whale's hand-over of its next absolute position to the mover, the
+whale component in `rsi` from `0x2a50f38`, the mover in `r15` from `0x2a50f9b`) become a call through padding at
+`0x2a513ef` to a thunk that saves the argument registers, moves the position back onto a circle of 80 m round the
+point for a whale in the held table only, then makes the original call (the mover returns past four nops). A porter
+inside the 80 m is still reached and caught. The held table is filled when the override is set and emptied at release
+or when no held whale is left. **Not established:** whether the attack moves the whale through this mover call at all
+(a direct writer above would bypass it); the live probe tells.
 
 ## MULEs and Demens without a camp
 
