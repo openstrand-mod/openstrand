@@ -364,8 +364,9 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         c.verb=Verb::Load;c.boss=boss(w[1]);if(!c.boss)return std::nullopt;
         if(w.size()==3&&w[2]=="template"){c.templateRoute=true;c.uuid=sceneUuid(*c.boss);return c;}
         if(w.size()==5&&w[2]=="template"&&w[3]=="pool"){
-            if(w[4].size()!=1||w[4][0]<'1'||uint32_t(w[4][0]-'0')>MaxPool)return std::nullopt;
-            c.templateRoute=true;c.pool=uint32_t(w[4][0]-'0');c.uuid=sceneUuid(*c.boss);return c;}
+            if(w[4].empty()||w[4].size()>2||w[4].find_first_not_of("0123456789")!=std::string::npos)return std::nullopt;
+            const uint32_t n=uint32_t(std::stoul(w[4]));if(n<1||n>PoolCeiling)return std::nullopt;
+            c.templateRoute=true;c.pool=n;c.uuid=sceneUuid(*c.boss);return c;}
         if(w.size()>=3){if(w[2]!="scene")return std::nullopt;c.sceneRoute=true;}
         if(w.size()==4){if(w[3]!="0"&&w[3]!="1"&&w[3]!="2")return std::nullopt;c.mode=uint32_t(w[3][0]-'0');}
         c.uuid=sceneUuid(*c.boss);return c;}
@@ -529,6 +530,10 @@ static bool loadStream(const discovery::Sampler& s,Boss boss,bool templated,uint
     const std::string head=std::string("ARENALOAD ")+name(boss)+": ";
     auto refuse=[&](const std::string& why){log(head+"refused: "+why+"; nothing written\n");return false;};
     if(auto why=gateWhy(g);!why.empty())return refuse(why);
+#ifndef MUTANT_ARENALOAD_POOL_LIMIT
+    if(pool>std::min(g.poolLimit,PoolCeiling))return refuse("pool "+std::to_string(pool)+" is above "+std::to_string(std::min(g.poolLimit,PoolCeiling))
+                                                        +" (the lab's keyed-fight limit raises it: multiboss cap N)");
+#endif
 #ifndef MUTANT_ARENALOAD_STREAMONCE
     if(state.active)return refuse("arenaload already asked for an arena: arenaunload first");
 #endif
@@ -623,7 +628,7 @@ static Progress loadedStream(const discovery::Sampler& s,const Gate&,const Api& 
             uint32_t before=0,after=0;uint8_t type=0xff;std::string busy;
             if(!rd(s,R+ResourcePool,before)||!rd(s,R+ResourceType,type))return refuse("the unit resource "+hex(R)+"'s pool (R+0x20) or type is unreadable; nothing written");
             if(type!=catcherType(boss))return refuse("the unit resource "+hex(R)+" is of catcher type "+std::to_string(type)+", not the "+name(boss)+"'s; nothing written");
-            if(before<1||before>MaxPool)return refuse("the unit resource's pool reads "+std::to_string(before)+" (1.."+std::to_string(MaxPool)+" expected); nothing written");
+            if(before<1||before>PoolCeiling)return refuse("the unit resource's pool reads "+std::to_string(before)+" (1.."+std::to_string(PoolCeiling)+" expected); nothing written");
 #ifndef MUTANT_ARENALOAD_POOL_UNIT
             if(!unitless(s,R,busy))return refuse(busy+": its pool was read when it was made; nothing written");
 #endif
@@ -636,8 +641,8 @@ static Progress loadedStream(const discovery::Sampler& s,const Gate&,const Api& 
             // R+0x24 (MaxEntityCount): the unit's entity slots (0x2a00260 sizes unit+0x250 from it when the unit is made);
             // an actor without a slot never gets an entity (0x2a85f30): the pool alone makes a second boss that never acts.
             uint32_t entities=0,entitiesAfter=0;
-            if(!rd(s,R+ResourceEntities,entities)||entities>MaxPool){api.poke32(R+ResourcePool,before);
-                return refuse("the unit resource's entity count R+0x24 is unreadable or above "+std::to_string(MaxPool)+": the pool written back to "+std::to_string(before)+", not listed");}
+            if(!rd(s,R+ResourceEntities,entities)||entities>PoolCeiling){api.poke32(R+ResourcePool,before);
+                return refuse("the unit resource's entity count R+0x24 is unreadable or above "+std::to_string(PoolCeiling)+": the pool written back to "+std::to_string(before)+", not listed");}
             bool raised=false;
 #ifndef MUTANT_ARENALOAD_POOL_ENTITIES
             if(entities<state.pool){

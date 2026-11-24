@@ -27,7 +27,8 @@
 //                                         the fact only; 2: the forced state only.
 //   arenaload titan|whale template pool N STAMP   the same, and before arenaloaded lists the territory its unit resource's
 //                                         pool R+0x20 (MaxInstanceCount, read once when the unit is made) is set to N
-//                                         (1..MaxPool) and read back, so the unit is made with N actors: a second boss of
+//                                         (1..Gate::poolLimit: MaxPool, or the lab's `multiboss cap` when higher, at most
+//                                         PoolCeiling) and read back, so the unit is made with N actors: a second boss of
 //                                         one type (research/multiple-bosses.md, step 3). R+0x24 (MaxEntityCount) is raised
 //                                         to N as well when it is lower: the catcher unit's init (vt[+0x48] 0x2a00260,
 //                                         called by 0x22facd0 right after it makes the unit) sizes its entity slots
@@ -94,7 +95,7 @@ constexpr uint64_t AreaSlot=0x7ae90e8,AreaId=0x48,AreaValid=0xa8;
 constexpr uint64_t ForceFn=0x241dec0,Reevaluate=0x241c790,ActivateLarge=0x33c7010,ActivateFree=0x33c6e50;
 enum class Verb:uint8_t {Scene,Load,Loaded,Unload};
 struct Command {Verb verb=Verb::Scene;std::optional<Boss> boss;Uuid uuid{};uint32_t mode=0;bool sceneRoute=false,templateRoute=false;uint32_t pool=0;};
-constexpr uint32_t MaxPool=8;                 // arenaload ... pool N
+constexpr uint32_t MaxPool=8,PoolCeiling=16;  // arenaload ... pool N: up to Gate::poolLimit (MaxPool unless raised), never above PoolCeiling
 constexpr uint64_t ResourcePool=0x20,ResourceEntities=0x24,ResourceType=0x58,ActorManagerSlot=0x7bbb8c0,Units=0x440,UnitArray=0x448,UnitPool=0x40,UnitResource=0x80,
     UnitEntitySlots=0x250;   // the catcher unit's entity slots (count; array +0x258, 0x38 each), sized from R+0x24 at its init
 std::optional<Command> parse(const std::string&,const std::string& stamp);
@@ -104,7 +105,9 @@ Uuid sceneUuid(Boss);Uuid territoryUuid(Boss);uint8_t catcherType(Boss);
 const char* objectsLocation(Boss);Uuid objectsUuid(Boss);
 // farFight: catcherfar borrows a territory. kept: catcherkeep holds references on the territory arenaload listed.
 // first: the research's rule 3 for this load's territory (multiboss::firstData of its parameter): empty when its data may go.
-struct Gate {bool lab=false,thread=false,loaded=false,farFight=false;std::function<bool(uint64_t territory)> kept={};std::function<std::string(uint64_t territory)> first={};};
+// poolLimit: the largest pool N (the mod: MaxPool, or the lab's keyed-fight limit `multiboss cap` when higher).
+struct Gate {bool lab=false,thread=false,loaded=false,farFight=false;std::function<bool(uint64_t territory)> kept={};std::function<std::string(uint64_t territory)> first={};
+    uint32_t poolLimit=MaxPool;};
 // Mod-owned memory for one boss, readable through the sampler: `ref` holds the address of a 16-byte handle (zero until
 // linked), `location` a {String, u32 hash} naming the Location, `record` a zeroed 0x400-byte scene record.
 struct Storage {uint64_t ref=0,location=0,record=0;};

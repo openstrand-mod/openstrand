@@ -387,6 +387,7 @@ struct Runtime final:ds::Transport {
         if(!sampler)return;
         if(const uint64_t porter=anchorNow().entity;porter&&spawnMade.world(porter))
             note("SPAWN another world (a load, a Game Over): the MULE ids and the catcher fights made before (keyed ones too) are forgotten\n");
+        if(const uint64_t porter=anchorNow().entity;porter&&fightCap.world(porter))note("MULTIBOSS cap back to 4: another world (a load, a Game Over)\n");
         {   // A load with a territory kept or an arena held: seen once, the held set read and logged (farWorld).
             const bool held=!farState.kept.empty()||!farState.arena.empty();
             const auto look=held?spawnLook():mod::spawners::KeepClear::Look{};
@@ -434,10 +435,15 @@ struct Runtime final:ds::Transport {
         spawnMade.fights.erase(it);return true;}
     // `multiboss` (lab, read only): the catcher manager's fight records and catcher units (multiboss.h), what the spawner
     // lines made here (keyed fights, borrowed territories, arena loads) and whether one more fight would be allowed now.
-    void runMultiboss(bool gameContext){
-        if(!(config.puppetProbe&&!cargoCommand.empty())||!gameContext){note("MULTIBOSS refused: needs puppet_probe and the game thread\n");return;}
+    // `multiboss cap [N]` (lab): the keyed-fight limit of the lab's spawner lines (fightCap; back to 4 at a world change).
+    mod::multiboss::Cap fightCap;
+    static_assert(mod::arenaload::PoolCeiling==mod::multiboss::MaxFights,"arenaload pool N follows the keyed-fight limit");
+    void runMultiboss(const mod::multiboss::Request& r,bool gameContext){
+        const bool lab=config.puppetProbe&&!cargoCommand.empty()&&gameContext;
+        if(r.cap){note(fightCap.ask(r,lab).c_str());return;}
+        if(!lab){note("MULTIBOSS refused: needs puppet_probe and the game thread\n");return;}
         namespace mb=mod::multiboss;
-        const auto census=mb::read(*sampler);std::ostringstream o;o<<mb::text(census);
+        const auto census=mb::read(*sampler);std::ostringstream o;o<<mb::text(census)<<fightCap.ask(r,lab);
         auto hex=[](uint64_t v){std::ostringstream h;h<<"0x"<<std::hex<<v;return h.str();};
         if(spawnMade.fight)o<<"MULTIBOSS mod fight (unkeyed) id "<<hex(spawnMade.fight->id&mod::spawners::NoActor)<<" territory "<<hex(spawnMade.fight->territory)<<"\n";
         for(const auto& [key,k]:spawnMade.fights)o<<"MULTIBOSS mod fight key "<<key<<" id "<<hex(k.fight.id&mod::spawners::NoActor)<<" territory "<<hex(k.fight.territory)<<"\n";
@@ -457,7 +463,7 @@ struct Runtime final:ds::Transport {
              <<(arenaLoads[i].entitiesSet?" entity slots "+std::to_string(arenaLoads[i].pool)+" (R+0x24 was "+std::to_string(arenaLoads[i].entitiesOriginal)+")":std::string())<<"\n";
         std::vector<uint64_t> held;for(auto& t:mod::spawners::readTerritories(*sampler,sampler->base,mod::spawners::readUnits(*sampler,sampler->base)))held.push_back(t.address);
         for(auto& k:farState.kept)held.push_back(k.territory);
-        const auto no=mb::refusal(census,{},held);
+        const auto no=mb::refusal(census,{},held,fightCap.value);
         o<<"MULTIBOSS next fight: "<<(no.empty()?std::string("allowed"):"refused: "+no)<<"\n";
         note(o.str().c_str());}
     // retryUntil: a cleanup line tried again (0: from the command path).
@@ -491,6 +497,7 @@ struct Runtime final:ds::Transport {
         al::Gate g{config.puppetProbe&&!cargoCommand.empty(),gameContext,
             cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13))),borrowing};
         g.kept=[this](uint64_t territory){for(const auto& k:farState.kept)if(k.territory==territory)return true;return false;};
+        g.poolLimit=std::max(al::MaxPool,fightCap.value);   // pool N up to the lab's keyed-fight limit (multiboss cap)
         // The research's rule 3: C+0xc0 names the first fight's parameter until every record is gone.
         g.first=[this](uint64_t territory){return mod::multiboss::firstData(mod::multiboss::read(*sampler),mod::multiboss::parameterOf(*sampler,territory));};
         const auto log=[this,last](const std::string& row){note(row.c_str());if(last){auto r=row;while(!r.empty()&&r.back()=='\n')r.pop_back();const auto nl=r.rfind('\n');*last=nl==std::string::npos?r:r.substr(nl+1);}};
@@ -8382,7 +8389,7 @@ struct Runtime final:ds::Transport {
                     mod::arenaplan::inspect(*sampler,*boss,g,mod::arenaplan::native(sampler->base),
                         [this](const std::string& row){note(row.c_str());});}
                 if(auto c=mod::arenaload::parse(text,mod::runStamp()))runArenaLoad(*c,gameContext);
-                if(mod::multiboss::parse(text,mod::runStamp()))runMultiboss(gameContext);
+                if(auto r=mod::multiboss::parse(text,mod::runStamp()))runMultiboss(*r,gameContext);
                 if(auto c=mod::bossstate::parse(text,mod::runStamp()))runBossState(*c,gameContext);
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"bosslife")){bossLifeSurvey=*v!=0;note(bossLifeSurvey?"BOSSLIFE survey on\n":"BOSSLIFE survey off\n");}
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"storybosshit");v&&*v>100&&*v<=200){
@@ -8936,7 +8943,9 @@ struct Runtime final:ds::Transport {
                         std::ostringstream o;o<<"CONSTRUCT type "<<kind<<" flag "<<flag<<" at "<<t.position[0]<<","<<t.position[1]<<","<<t.position[2]<<"\n";note(o.str().c_str());
                     }
                 }
-                else if(auto spawn=mod::spawners::parse(text,mod::runStamp());spawn)runSpawner(*spawn,anchor,gameContext);
+                else if(auto spawn=mod::spawners::parse(text,mod::runStamp());spawn){
+                    if(spawn->keyed)spawn->fights=uint8_t(fightCap.value);   // the lab's limit (multiboss cap); the job runner sets its own
+                    runSpawner(*spawn,anchor,gameContext);}
                 else if(list) {
                     // Every record in use within `list` metres of the porter (0 = all): slot, +1c, +20, hash, position.
                     uint64_t manager=0;std::vector<mod::cargo::Record> records;

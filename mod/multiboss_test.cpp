@@ -84,6 +84,32 @@ int main(){
             auto c=read(s);CHECK(c.active()==4&&c.freeSlots==0);CHECK(refusal(c,{Quad,q},{q}).find("limit")!=std::string::npos);
             CHECK(refusal(c,{Quad,q},{q},2).find("limit is 2")!=std::string::npos);
         }
+        {   // Ten titans and more: one titan unit of pool 16 (arenaload ... pool 16), each fight beyond the fourth without an
+            // effect slot. The limit asked (multiboss cap) holds; one above MaxFights is clamped to it.
+            World w;const uint64_t t=w.territory(Titan,16);auto s=w.sampler();
+            for(uint32_t i=0;i<10;++i){CHECK(refusal(read(s),{Titan,t},{t},10).empty());w.fight(t,Titan);w.liveActor(t,i);w.slotInUse(t,i);}
+            CHECK(refusal(read(s),{Titan,t},{t},10).find("limit is 10")!=std::string::npos);
+            for(uint32_t i=10;i<16;++i){CHECK(refusal(read(s),{Titan,t},{t},99).empty());w.fight(t,Titan);w.liveActor(t,i);w.slotInUse(t,i);}
+            auto c=read(s);CHECK(c.known&&c.active()==16&&c.fights[15].slot==-1);
+            CHECK(refusal(c,{Titan,t},{t},99).find("limit is 16")!=std::string::npos);
+        }
+        {   // multiboss cap: the lab gate, 1..MaxFights, back to 4 with `multiboss cap` and at a world change.
+            auto r=parse("multiboss cap 10 run42","run42");CHECK(r&&r->cap&&r->value&&*r->value==10);
+            r=parse("multiboss cap run42","run42");CHECK(r&&r->cap&&!r->value);
+            CHECK(!parse("multiboss run42","run42")->cap);
+            CHECK(!parse("multiboss cap x run42","run42")&&!parse("multiboss cap 10","run42")&&!parse("multiboss cup 10 run42","run42")&&!parse("multiboss cap -1 run42","run42")
+                  &&!parse("multiboss cap 1 2 run42","run42"));
+            Cap cap;CHECK(cap.value==EffectSlots);
+            CHECK(cap.ask(*parse("multiboss cap 10 run42","run42"),false).find("refused")!=std::string::npos&&cap.value==4);
+            CHECK(cap.ask({true,17},true).find("refused: 1..16")!=std::string::npos&&cap.value==4);
+            CHECK(cap.ask({true,0},true).find("refused")!=std::string::npos&&cap.value==4);
+            CHECK(cap.ask({true,10},true).find("no effect slot")!=std::string::npos&&cap.value==10);
+            CHECK(cap.ask({},false).find("limit 10")!=std::string::npos&&cap.value==10);
+            CHECK(cap.ask({true,std::nullopt},true).find("back to 4")!=std::string::npos&&cap.value==4);
+            CHECK(cap.ask({true,16},true).find("cap 16")!=std::string::npos&&cap.value==16);
+            CHECK(!cap.world(0x1000)&&cap.value==16&&!cap.world(0x1000)&&cap.value==16);   // the first porter seen: this world
+            CHECK(cap.world(0x2000)&&cap.value==4&&!cap.world(0x3000));                     // another world: back to 4
+        }
         {   // Rule 3 for a give-back: the first fight's data stays while C+0xc0 names it, also after its own fight ended;
             // a territory goes back only once no active record names it.
             World w;const uint64_t titan=w.territory(Titan,1),whale=w.territory(Whale,1,true);auto s=w.sampler();

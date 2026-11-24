@@ -11598,6 +11598,20 @@ unit, reads it back, and writes the original back at `arenaunload`. `multiboss` 
 slots (`entity slots S used U (R+0x24 E)`), and its rules refuse one more fight of a type whose unit has no entity
 slot beyond its live actors.
 
+More than four catcher fights (2026-11-24, static): nothing in the binary limits keyed fights to four. The request
+(`0x2a01b00`) and the self-registering path (`0x2a6d920`) append to a growing record array (capacity
+`n + n/8 + 2`, `0x2a023fd..0x2a02499`); both make the four effect slots once (`0x2f26d30(.., 4)`, the loop at
+`0x2a02374` / `0x2a6ddf3`) and take one only while the free count `C+0xd8` is above 0, else `record+0x104 = -1`. Every
+use of the index checks `-1`: the record update (`0x2a02e43`) and the removal (`0x2a72536`) are the only other sites
+that index `C+0xd0` with it in the catcher code (`0x29a0000..0x2b20000`). The unit init (`0x2a00260`) grows the entity slot array to `R+0x24` with no bound of its
+own, and its update (`0x2a85f30`) loops over `unit+0x250`. A unit is not made only when its ids would pass `0x2000`
+(`first + R+0x20`), far above a pool of 16. Several far fights on one territory are the mod's sharing path (the first
+moves it, the others share it "not moved" and must start inside its radius), with no count of its own. So
+`multiboss cap N STAMP` (lab gate, 1..16) raises the keyed-fight limit of the lab's spawner lines, and
+`arenaload titan template pool N` takes N up to that limit (8 without it); fights beyond the fourth have no effect slot
+(the record's slot `-1`: the slot's `+0x30`/`+0x34` fight values are not written for them; what the slots drive is not
+traced). The limit goes back to 4 with `multiboss cap STAMP` and at any world change; the job runner keeps its own 2.
+
 ### A titan far from its arena walks to the arena's path (2026-11-24, static + live positions)
 
 **Evidence:** static (build 13300582); the titan's places in three live runs.
