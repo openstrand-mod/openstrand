@@ -49,8 +49,8 @@ void table(){
     for(const auto& h:mod::humanload::kinds())CHECK(sk::find(h.name)!=nullptr);   // every humanload kind is a registry kind
     CHECK(mod::bossapi::kindNamed("ghost").has_value());   // the ghost's route is the mod's own territory, not an arena file
     for(auto n:{"titan","whale","octopus","quad","gazer","jellyfish","btarea","mule","demens","soldier","soldier_ww2","soldier_vn","soldier_afg","mule_friendly","higgs","gun_ww1","gun_demens","gun_rubber","launcher","tank","cliff","cliff_ww2","cliff_vn",
-                  "launcher_b","plane_ww1","plane_ww2","plane_vn","launcher_vn","launcher_ww2"})CHECK(status(n).empty());
-    for(auto n:{"ghost","hands"})CHECK(!status(n).empty());
+                  "launcher_b","plane_ww1","plane_ww2","plane_vn","launcher_vn","launcher_ww2","hands"})CHECK(status(n).empty());
+    CHECK(!status("ghost").empty());
     CHECK(status("dragon").find("no such kind")==0);
 }
 void registry(){
@@ -67,16 +67,16 @@ void registry(){
      t.r.releaseAll();t.steps(40);CHECK(t.g.count("unload soldier")==2&&!t.r.busy());}
     CHECK(poolFor(1,64)==8&&poolFor(20,64)==40&&poolFor(40,64)==64&&poolFor(3,4)==4&&poolFor(9,8)==9);
     // A refused kind, a behaviour the kind does not take, a count over the kind's ceiling: refused at once, nothing asked.
-    {Run t;CHECK(!t.place("ghost",1)&&!t.place("hands",1)&&t.place("cliff_vn",2));
+    {Run t;CHECK(!t.place("ghost",1)&&t.place("cliff_vn",2));
      CHECK(!t.place("whale",1,Behaviour::Hold)&&!t.place("octopus",1,Behaviour::Toward)&&t.place("titan",1,Behaviour::Toward));
      for(int i=0;i<4;++i){CHECK(t.place("gazer",64));}
      CHECK(!t.place("gazer",1));
      CHECK(!t.place("titan",0)&&!t.place("titan",sk::CountMax+1)&&t.g.calls.empty());}
     {Run t;std::string why;Placement p;p.kind="btarea";p.spread=5;CHECK(!t.r.place(p,why)&&why.find("radius")!=std::string::npos);p.spread=60;CHECK(t.r.place(p,why));}
-    // A refused load refuses the kind's queued groups; a place that waits is asked again, then refused after PlaceMs.
+    // A refused load refuses the kind's queued groups; a place that waits is asked again, then refused after PlaceMs with why.
     {Run t;t.g.loadRefuses=true;auto k=t.place("mule",4);t.steps(80);CHECK(t.state(k)==State::Refused&&t.g.count("place mule 4")==0);}
     {Run t;t.g.placeWaits=true;auto k=t.place("gazer",2);t.steps(80);CHECK(t.state(k)==State::Placing&&t.g.count("place gazer 2")>=2);
-     t.steps(int(PlaceMs/100)+5);CHECK(t.state(k)==State::Refused);}
+     t.steps(int(PlaceMs/100)+5);CHECK(t.state(k)==State::Refused&&t.r.groups().at(k).why=="streaming");}   // the last reason (hands: needs a hunting gazer)
     // Some made: the group is alive with what was made; all of them gone (beaten): the group is gone without a release.
     {Run t;t.g.madeAtMost=2;auto k=t.place("jellyfish",5);t.steps(60);CHECK(t.state(k)==State::Alive&&t.r.groups().at(k).alive==2&&t.r.groups().at(k).why.find("2 of 5")==0);
      t.g.actors.clear();t.steps(2);CHECK(t.state(k)==State::Gone&&t.g.count("release jellyfish")==0);}
@@ -132,11 +132,11 @@ void lines(){
     {auto c=parse("spawn titan 6 1 2 3 hold spread 25 run","run");CHECK(c&&c->verb==Verb::Spawn&&c->placement.kind=="titan"&&c->placement.count==6&&c->placement.behaviour==Behaviour::Hold&&c->placement.spread==25&&c->placement.at[2]==3&&c->placement.owner=="lab");}
     {auto c=parse("spawn soldier 4 -5.5 6 7 yaw 90 tag 12 run","run");CHECK(c&&c->placement.yaw==90&&c->tag==12u&&c->placement.owner=="tag:12");}
     {auto c=parse("spawn ghost 1 0 0 0 run","run");CHECK(c&&c->placement.kind=="ghost"&&!c->placement.force);}   // a refused kind parses: place() says why
-    {auto c=parse("spawn hands 1 0 0 0 force run","run");CHECK(c&&c->placement.force);}
+    {auto c=parse("spawn ghost 1 0 0 0 force run","run");CHECK(c&&c->placement.force);}
     CHECK(parseHuntNear("huntnear run","run")&&!parseHuntNear("huntnear 1 run","run")&&!parseHuntNear("huntnear","run"));
     CHECK(parseHandsWatch("handswatch on run","run")==true&&parseHandsWatch("handswatch off run","run")==false&&!parseHandsWatch("handswatch maybe run","run")&&!parseHandsWatch("handswatch on","run"));
     // force: the lab's own placement of a refused kind (for probes); never a job trap's, never without it.
-    {Run t;Placement p;p.kind="hands";p.at={1,2,3};std::string why;CHECK(!t.r.place(p,why));p.force=true;CHECK(t.r.place(p,why));
+    {Run t;Placement p;p.kind="ghost";p.at={1,2,3};std::string why;CHECK(!t.r.place(p,why));p.force=true;CHECK(t.r.place(p,why));
      p.owner=ownerOfTag(3);CHECK(!t.r.place(p,why)&&why.find("refused")!=std::string::npos);}
     CHECK(parse("spawned run","run")->verb==Verb::Census&&parse("despawn all run","run")->all&&*parse("despawn 17 run","run")->key==17&&*parse("despawn tag 9 run","run")->tag==9);
     for(auto t:{"spawn titan 0 1 2 3 run","spawn titan 65 1 2 3 run","spawn dragon 1 1 2 3 run","spawn titan 1 1 2 run","spawn titan 1 1 2 x run",

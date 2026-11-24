@@ -303,4 +303,17 @@ constexpr double HuntReach=300,HuntGap=2;
 struct Hunter {uint64_t actor=0;double distance=0;Vec3 at{};};
 std::optional<Hunter> nearestHunter(const discovery::Sampler&,const Vec3& porter);
 bool huntNear(const discovery::Sampler&,const Vec3& porter,const Gate&,const std::function<void(uint64_t at,const void*,size_t)>& poke,const Log&);
+// The registered BT area holding a point (the gazer manager's list G+0x320/+0x328: place +0x20, radius +0x22c), on the
+// ground: hands need one (its gazers hunt). 0 when none.
+uint64_t registeredAreaAt(const discovery::Sampler&,const Vec3&);
+// Hands on demand (live hn1: a hunting gazer brought to 2 m of the porter, the game's own chain then sent its hands, caught
+// him, freed him). Inside a registered BT area only; the nearest gazer in its hunting state (within 300 m of the point) is
+// moved to 2 m of the point. NoArea / NoHunter are honest refusals (NoHunter: the registry waits and asks again).
+enum class HandsCall:uint8_t {Moved,NoArea,NoHunter,Refused};
+struct HandsResult {HandsCall call=HandsCall::Refused;uint64_t actor=0;std::string why;};
+inline const char* HandsNoArea="hands need a BT area: place them inside a registered BT area";
+inline const char* HandsNoHunter="needs a hunting gazer: the area's gazers start hunting once the porter is noticed in an active BT area";
+HandsResult handsByHunter(const discovery::Sampler&,const Vec3& at,const Gate&,const std::function<void(uint64_t at,const void*,size_t)>& poke,const Log&);
+// While the hands last: the gazer still live and hunting, or the game's crowd attached (H+0x140).
+bool handsGoing(const discovery::Sampler&,uint64_t actor);
 }

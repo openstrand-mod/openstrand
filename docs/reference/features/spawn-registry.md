@@ -27,7 +27,7 @@ at once. A kind refused in this build carries its reason; a job may name it and 
 | `gazer` | BT (`btareas.h`) | resident (pool 256) | roam | Ready; not run live |
 | `jellyfish` | BT | resident (pool 400) | roam | Ready; not run live |
 | `btarea` | BT | resident; the game's rain at the point, spread is its radius (10..500 m), count gazers in it | roam | Ready; not run live |
-| `hands` | BT (`btareas.h` `handsAt`) | a hands ambush: the game's rain and four gazers at the point, the game's hunter crowd requested (`0x29b8b50`) and attached at `H+0x140` as its own chain has it | roam | Refused until a live run shows hands (`spawn hands ... force` for probes) |
+| `hands` | BT (`btareas.h` `handsByHunter`) | the game's own hands: inside a registered BT area, the nearest gazer already hunting (state `+0x24` 2, within 300 m) is put 2 m from the point and the game's chain sends its hands. Outside a registered area: refused ("hands need a BT area"). None hunting yet: waits up to 60 s (`PlaceMs`), then refused ("needs a hunting gazer: the area's gazers start hunting once the porter is noticed in an active BT area"). Alive while that gazer hunts or a crowd is attached; release takes nothing back (the gazer and the hands are the game's) | roam, one at a time | Ready; live 2026-11-25 through `huntnear` (hn1: caught, freed), not yet through the registry |
 | `mule`, `demens` | MULE (`muleat.h`) | streamed on demand | roam | Ready; not run live |
 | `mule_friendly` | mule | muleat clones area02's own friendly MULE unit while the porter is in that region | roam | Ready; not run live |
 | `soldier` | human (`humanload.h`) | WW1 area file streamed on demand | roam | Ready; live 2026-11-24 (humanload, warriorat) |
