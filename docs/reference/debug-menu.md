@@ -117,7 +117,8 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
     `cliffat X Y Z`, `cliffrelease`,
     `bossplace titan|whale N X Y Z [hold|roam|toward] [spread M]`, `bosses`, `bossrelease KEY|all`;
     `godmode on/off/state` ([below](#porter-invulnerability-godmode)),
-    `btinv`, `btarea`, `btarea_state`, `btarea_drop`, `btat`, `btrelease` ([below](#ordinary-bts-btareas))
+    `btinv`, `btarea`, `btarea_state`, `btarea_drop`, `btat`, `btrelease` ([below](#ordinary-bts-btareas)),
+    `muleat mule|demens N X Y Z [weapon=0xNN]`, `mulecensus`, `muleat_release`, `muleat_drop`, `catcherloc [KIND|kinds]`
   - In menu: Cargo, Vehicles, Enemies, Bosses, Structures, World, Diagnostics; excludes `give`, `delete`, `part`,
     `storybosshit`, `stream`, `gear`, `cartdel`, `loadsave`, `loadmake`, `tocart`, `perfshadow`, `perfminlod`,
     `perfpbd`, `voidout 1000+N` (research or two-step tests).
@@ -354,7 +355,7 @@ the private room. The direct MULE commands below log `MULEAT` and `MULECENSUS`; 
 | `scenefact M 0/1/2` | Reads or sets a mission scene resource's activation fact | none |
 | `missioncheck ID [F]` | The game's mission start check for ID, each condition apart (read only) | none |
 | `missionstart ID` | Starts a Boss Battle replay mission where the porter is | none |
-| `muleat KIND N X Y Z [weapon=0xNN]` (KIND: mule, demens) | Streams the unit and body directly, then creates a private pool at the point; no loaded camp or patrol path required. In development; [binary findings](../../mod/game_offsets.md#mules-and-demens-without-a-camp) | Command file only |
+| `muleat KIND N X Y Z [weapon=0xNN]` (KIND: mule, demens) | Streams the unit and body directly, then creates a private pool of N at the point; no loaded camp or patrol path required. `muleat N` with one number stays the read-only log of the nearest MULEs. In development; [binary findings](../../mod/game_offsets.md#mules-and-demens-without-a-camp) | Command file only |
 | `mulecensus` | Prints loaded MULE-family pools, live counts, body streams and owned count (`MULECENSUS`) | Command file only |
 | `muleat_release` / `muleat_drop` | Release only this spawner's actors; then drop its empty pools and streams (`MULEAT`). Both require `puppet_probe` | Command file only |
 | `mulereinforce N [X Y Z]` | N (1..8) new MULEs from the game's reinforcement request | Enemies: N new MULEs; N new MULEs M m east of me |
@@ -556,22 +557,23 @@ known), scripted deaths.
 
 ### Ordinary BTs (btareas)
 
-**In development — 2026-11-24** (game-free tests only; no live run yet). Lab commands of `puppet.cargo`
-(`mod/btareas.h`; evidence and open binary checks in
+**In development, 2026-11-24** (game-free tests only; no live run yet). Lab commands of `puppet.cargo`
+(`mod/btareas.h`; evidence and open questions in
 [game_offsets.md](../../mod/game_offsets.md#ordinary-bts-in-the-open-world)). Refused without `puppet_probe` and
-command files, off the game thread or outside a settled world (`BTAREA refused: ...`).
+command files, off the game thread or outside a settled world (`BTAREA refused: ...`). Jobs and the Strandbox use the
+same work through `btareas::Holder` without the lab switch.
 
 | Command | What it does |
 |---|---|
-| `btinv` | Read-only inventory of the gazer (`0x7bebec0`), hunter (`0x7becbd0`) and jellyfish (`0x7becbc0`) managers, registered/active BT areas, BT actor units (`vt[+0x28]`, `actor->vt[+0xb8]`), and streaming-map Location holders |
-| `btarea X Y Z RADIUS [density] [move] [force]` | Places a timed non-saved rain influence (`0x2e14f60`, renewed every 15 s) at `(X, Y, Z)` with `RADIUS` (10..500 m); refused inside a catcher cleared sphere or while another `btarea` is active. Outside registered BT areas, `move` opts into relocating the nearest inactive registered area; `density` (0..16) asks `btat gazer` for a ring of gazers |
+| `btinv` | Read-only inventory of the gazer (`0x7bebec0`), inferred hunter (`0x7becbd0`) and jellyfish (`0x7becbc0`) managers, registered and active BT areas, the BT actor units (`vt[+0x28]`, a free actor's `vt[+0xb8]`, `R+0x24`), and streaming-map holders |
+| `btarea X Y Z RADIUS [N]` | The game's timed, non-saved rain at `(X, Y, Z)` with `RADIUS` (10..500 m), renewed every 15 s; inside a registered BT area that area activates. `N` gazers on a ring, as `btat gazer`. Refused inside a catcher cleared sphere or while another `btarea` is active; `move` is refused (not verified) |
 | `btarea_state` | Read-only state of the active `btarea`, owned actors, `G+0x238` and active BT areas |
-| `btarea_drop` | Releases actors created by `btarea`, restores any moved area after re-verifying identity and written fields, and expires the mod's rain influence |
-| `btat gazer\|jellyfish\|hands X Y Z [force]` | Single BT via pinned `0x2dcff20` (`hands` always refused pending binary extraction; `gazer`/`jellyfish` refused without `force` until `actor->vt[+0xb8]` null-locator safety is verified in `ds.exe`) |
-| `btrelease` | Releases every actor in the `btareas` owned ledger via pinned `0x22fbd10` and verifies lookup and live-byte cleanup |
+| `btarea_drop` | Releases the actors `btarea` made and expires its rain |
+| `btat gazer\|jellyfish\|hands X Y Z` | One BT with no locator through `0x2dcff20` (the setups were read in `ds.exe`: both test for a null locator); a gazer raises the gazer resource's entity cap `R+0x24` by one. `hands` is refused (not verified) |
+| `btrelease` | Releases every owned BT through `0x22fbd10`, checks the lookup and the live byte, and puts `R+0x24` back |
 
-A world change (load, Game Over, or another porter/manager) forgets active area state and owned actor ids immediately
-without writing to old objects or releasing old ids in the new world.
+A world change (load, Game Over, another porter or manager) forgets the area, the owned ids and the `R+0x24` raise at
+once, without writing to old objects or releasing old ids in the new world.
 
 ## Not yet implemented
 

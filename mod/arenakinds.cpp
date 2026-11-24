@@ -153,8 +153,8 @@ const std::array<KindInfo, size_t(Kind::Count)>& all() {
          "",
          std::nullopt,
          287,
-         "Boss Battle replay 287 (menu code 31, Higgs-summoned first catcher) or an Eastern/Central BT area with an octopus catcher",
-         "unknown statically (Decima game data; run catcherloc live)"},
+         "Boss Battle replay 287 (menu code 31), or a BT area whose territory is of type 0",
+         "Location unknown: game data, not in ds.exe; catcherloc reads it live"},
         {Kind::Quad,
          "quad",
          1,
@@ -163,11 +163,11 @@ const std::array<KindInfo, size_t(Kind::Count)>& all() {
          Uuid{},
          Uuid{},
          Uuid{},
-         "",
+         "ds/entities/npc/catchers/pe_ctq_quad",
          std::nullopt,
          288,
-         "Boss Battle replay 288 (menu code 32, Higgs-summoned lion/quad) or the Central BT area by 668,252 (pool 4)",
-         "unknown statically (Decima game data; run catcherloc live)"},
+         "the BT area by 668,252 (quad territory at 717,252 radius 230, unit pool 4; unitcensus 2026-11-24) or Boss Battle replay 288 (menu code 32)",
+         "body Location live (unitcensus 2026-11-24); arena file Location unknown: catcherloc reads it live"},
         {Kind::Ghost,
          "ghost",
          4,
@@ -176,11 +176,11 @@ const std::array<KindInfo, size_t(Kind::Count)>& all() {
          Uuid{},
          Uuid{},
          Uuid{},
-         "",
+         "ds/entities/npc/catchers/catcher_ghost",
          std::nullopt,
          0,
-         "any BT area or Director's Cut ranked Boss Battle replay (codes 295..298) that lists a type-4 ghost catcher",
-         "unknown statically (Decima game data; run catcherloc live)"},
+         "the open world: unitcensus 2026-11-24 found a ghost catcher unit (pool 1) at open ground, a MULE camp and a BT area, with no listed type-4 territory",
+         "body Location live (unitcensus 2026-11-24); no territory or arena file known: catcherloc reads what is listed"},
     }};
     return table;
 }
@@ -222,9 +222,9 @@ std::string refusal(const KindInfo& k) {
     return {};
 #else
     if (k.locationKnown && k.objectsLocation && k.objectsLocation[0] && !zeroUuid(k.objectsUuid)) return {};
-    return std::string("the streaming Location and ObjectCollection UUID for ") + k.name + " (type " +
-           std::to_string(k.catcherType) + ") are not known statically; run `catcherloc " + k.name +
-           "` in " + k.probeHint + " and add the printed row to mod/arenakinds.cpp";
+    return std::string("not verified: the arena file (streaming Location and ObjectCollection UUID) of ") + k.name +
+           " (type " + std::to_string(k.catcherType) + ") is not known; run `catcherloc " + k.name + "` in " +
+           k.probeHint + " and add the printed row to mod/arenakinds.cpp";
 #endif
 }
 
