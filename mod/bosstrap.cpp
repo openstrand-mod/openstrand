@@ -21,15 +21,26 @@ Step Driver::next(const Want& want,const Look& look,uint64_t now){
     }else{
         // Nothing runs in a load or a Game Over, nor once the job said the boss won (the Game Over may not show yet);
         // the world after one is another, once it settled.
+        const bool sameWorld=(!porter_||look.porter==porter_)&&(!manager_||look.manager==manager_);
         const bool going=!look.loaded
 #ifndef MUTANT_BOSSTRAP_LOST
             ||want.lost
 #endif
-            ||(porter_&&look.porter!=porter_)||(manager_&&look.manager!=manager_);
+            ||!sameWorld;
         porter_=look.porter;manager_=look.manager;
+        if(going&&!between_){standing_=sameWorld;overSeen_=false;dyingAt_=0;}   // the boss won (or a load): from here
         if(going){between_=true;calmAt_=0;}
+        // The fight's world stands until a load shows or the porter or manager changes; then never again before the next.
+#ifndef MUTANT_BOSSTRAP_DYING_LOADING
+        if(between_&&(look.loading||!sameWorld))standing_=false;
+#endif
+        if(between_&&standing_&&look.gameOver)overSeen_=true;
 #ifndef MUTANT_BOSSTRAP_LOADING
         if(between_){
+#ifndef MUTANT_BOSSTRAP_DYING
+            // A titan's fight ended in its own world before the load tears it down (bosstrap.h, live ate2).
+            if(mine_&&boss_==Boss::Titan&&standing_&&overSeen_&&now>=dyingAt_){dying_=true;return pending_=Step::End;}
+#endif
             if(!look.loaded||going){calmAt_=0;return Step::None;}
 #ifndef MUTANT_BOSSTRAP_SETTLE
             if(!look.inWorld){calmAt_=0;return Step::None;}   // a cutscene or an event after the load: not settled yet
@@ -40,7 +51,7 @@ Step Driver::next(const Want& want,const Look& look,uint64_t now){
 #endif
         const bool changed=between_;
         if(changed&&look.loaded){
-            between_=false;calmAt_=0;++worlds_;const bool had=mine_;
+            between_=false;calmAt_=0;++worlds_;const bool had=mine_||endedDying_;standing_=overSeen_=endedDying_=false;
 #ifndef MUTANT_BOSSTRAP_WORLD
             mine_=false;   // its actor id names another actor in this world: never released here
 #endif
@@ -83,6 +94,12 @@ Step Driver::next(const Want& want,const Look& look,uint64_t now){
 void Driver::done(Step step,Result r,const std::string& why,uint64_t now){
     if(step==Step::None)return;
     pending_=Step::None;
+    if(dying_){   // the titan's fight ended before the load: the rest waits for the world after it
+        dying_=false;
+        if(step==Step::End&&r==Result::Ok){mine_=false;endedDying_=true;why_.clear();
+            say(News::Kind::EndedBeforeLoad,fightSerial_,"the boss won; its fight ended in its own world before the load");}
+        else{why_=why;dyingAt_=now+DyingEndEveryMs;}
+        return;}
     switch(step){
     case Step::Load:
         if(r!=Result::Refused)break;

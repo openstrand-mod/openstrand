@@ -65,6 +65,26 @@ int main(){
     // is taken as another world (the fight never ended by the driver) and the rest given back.
     {Rig r;r.run(fight(6),40);Want lost=none;lost.lost=true;r.tick(lost);r.s.fight=false;r.run(none,45);CHECK(r.calls()=="load,spawn");
      r.run(none,20);CHECK(r.calls()=="load,spawn,dropfar,dropkept,unload"&&r.d.phase()==Phase::Idle);}
+    // A titan won (live ate2): the result, then the Game Over shows while its world still stands. Its fight is ended
+    // there, before the load (left to the load, the titan is removed after its child entities and the game reads a
+    // removed one: game_offsets.md "A titan must leave before its world is torn down"); nothing else until the world
+    // after it settled, then the rest given back.
+    {Rig r;r.run(fight(6),40);CHECK(r.d.phase()==Phase::Fighting&&r.s.fight);
+     Want lost=none;lost.lost=true;r.tick(lost);r.run(none,5);CHECK(r.calls()=="load,spawn");   // the result, the death
+     r.s.over=true;r.run(none,5);CHECK(r.calls()=="load,spawn,end"&&!r.s.fight&&!r.d.fightMine()&&r.heard(News::Kind::EndedBeforeLoad));
+     r.run(none,20);r.s.over=false;r.run(none,5);r.s.loaded=false;r.run(none,20);CHECK(r.calls()=="load,spawn,end");   // the menu, the gap, the load
+     r.s.worldChange();r.s.loaded=true;r.run(none,80);
+     CHECK(r.heard(News::Kind::WorldChanged)&&r.s.staleEnds==0&&r.calls()=="load,spawn,end,dropfar,dropkept,unload"&&r.d.phase()==Phase::Idle&&!r.s.requested);}
+    // Never once its world went: the Game Over seen only after a load began (the same addresses again), or with another
+    // porter: the fight is the load's to forget, not ended.
+    for(int how=0;how<2;++how){Rig r;r.run(fight(6),40);Want lost=none;lost.lost=true;r.tick(lost);
+     if(how==0){r.s.loaded=false;r.run(none,5);r.s.loaded=true;}else ++r.s.porter;
+     r.s.over=true;r.run(none,20);CHECK(r.calls()=="load,spawn");
+     r.s.over=false;r.s.worldChange();r.run(none,80);CHECK(r.calls()=="load,spawn,dropfar,dropkept,unload"&&r.s.staleEnds==0);}
+    // A whale's fight is left to the load (live alw2), as before.
+    {Rig r;r.run(fight(6,Boss::Whale),40);Want lost=none;lost.lost=true;lost.boss=Boss::Whale;r.tick(lost);
+     r.s.over=true;r.run(none,20);CHECK(r.calls()=="load,spawn");
+     r.s.over=false;r.s.loaded=false;r.run(none,5);r.s.worldChange();r.s.loaded=true;r.run(none,80);CHECK(r.calls()=="load,spawn,dropfar,dropkept,unload");}
     // Another world while preloading, the trap still ahead: released, then loaded again in this world.
     {Rig r;r.run(preload(),30);r.s.worldChange();r.run(preload(),90);CHECK(r.calls()=="load,dropfar,dropkept,unload,load"&&r.d.phase()==Phase::Ready);}
     // A release step refused (a fight of the game's own still runs) is tried again, backing off, and never skipped.
@@ -86,6 +106,6 @@ int main(){
     {Rig r;r.run(preload(),30);r.run(preload(Boss::Whale),60);CHECK(r.calls()=="load,dropfar,dropkept,unload,load"&&r.d.boss()==Boss::Whale&&r.d.phase()==Phase::Ready);}
     // Nothing is asked in a load, also from idle.
     {Rig r;r.s.loaded=false;r.run(fight(1),20);CHECK(r.s.calls.empty()&&r.d.phase()==Phase::Idle);}
-    std::puts("boss traps: the arena loaded ahead, the fight at the place, released in order on the stage's end, the job's end, a refusal and another world; nothing in a load nor before the world after a Game Over settled; the old world's fight never ended");
+    std::puts("boss traps: the arena loaded ahead, the fight at the place, released in order on the stage's end, the job's end, a refusal and another world; nothing in a load nor before the world after a Game Over settled; a titan's fight ended in its own Game Over before the load, never once a load began; the old world's fight never ended");
     return 0;
 }

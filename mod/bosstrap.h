@@ -24,6 +24,14 @@
 // Game Over menu and the load after it the game's flags may say neither (live: a step ran in that gap). A job that ended
 // because the boss won (`Want::lost`: the Game Over flag, the porter dead) may be seen before the Game Over itself: from
 // then on the world is going (as a load), and nothing runs until another world settled.
+//
+// One exception, a titan's fight in the Game Over (live ate2, game_offsets.md "A titan must leave before its world is
+// torn down"): left to the load after the Game Over, the titan entity is removed after its child entities (Amelie,
+// Higgs, the tar ball) and its MsgPrepareForRemoval (0x2a51d90) reads the removed child (access violation at 0x235e9ae).
+// So once the driver's look has shown the Game Over (`Look::gameOver`) while the fight's world still stands (no load
+// flag, the same porter entity and catcher manager since the boss won), End runs for the titan fight the driver made,
+// again every DyingEndEveryMs while refused, never once a load began or the porter or manager changed. The rest
+// (DropFar, DropKept, Unload) waits for the world after it as before. A whale's fight is left to the load (live alw2).
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -40,15 +48,17 @@ const char* stepName(Step);
 enum class Result : uint8_t { Ok, Waiting, Refused };
 enum class Phase : uint8_t { Idle, Loading, Ready, Fighting, Releasing };
 const char* phaseName(Phase);
-constexpr uint64_t PollEveryMs=1000,LoadMs=90000,SpawnEveryMs=2000,SpawnMs=20000,ReleaseEveryMs=1000,ReleaseEveryMaxMs=30000,AgainMs=30000,SettleMs=5000;
+constexpr uint64_t PollEveryMs=1000,LoadMs=90000,SpawnEveryMs=2000,SpawnMs=20000,ReleaseEveryMs=1000,ReleaseEveryMaxMs=30000,AgainMs=30000,SettleMs=5000,DyingEndEveryMs=250;
 // What the job wants now. serial: which fight (each trap that fires is a new, higher one; 0 for a preload). A serial's
 // fight is asked once: never again after it ran, was refused or was lost in a load. lost: the job ended this tick while
 // the world is going (the boss won: the Game Over flag, the porter dead, a load), whether or not the Look says so yet.
 struct Want { bool on=false,fight=false;Boss boss=Boss::Titan;Vec3 at{};uint32_t serial=0;bool lost=false; };
 // The world as read this tick: loaded (no load, no Game Over), the porter in it (no cutscene or event: the settle after
-// a load counts only then), the porter entity and the catcher manager.
-struct Look { bool loaded=false,inWorld=true;uint64_t porter=0,manager=0; };
-struct News { enum class Kind : uint8_t { Loaded, LoadRefused, Fighting, SpawnRefused, WorldChanged, Released } kind;uint32_t serial=0;std::string why; };
+// a load counts only then), the porter entity and the catcher manager; gameOver: the Game Over shows (its flag or its
+// menu); loading: a load runs, or the flags are unread (the world may be going away).
+struct Look { bool loaded=false,inWorld=true;uint64_t porter=0,manager=0;bool gameOver=false,loading=false; };
+// EndedBeforeLoad: a titan's fight ended in its own world after the boss won, before the load (see above).
+struct News { enum class Kind : uint8_t { Loaded, LoadRefused, Fighting, SpawnRefused, WorldChanged, Released, EndedBeforeLoad } kind;uint32_t serial=0;std::string why; };
 class Driver {
 public:
     // The one step to run now (None: nothing this tick). Call done() with its result before the next call.
@@ -67,6 +77,9 @@ private:
     void say(News::Kind k,uint32_t serial,const std::string& why){if(news_.size()<32)news_.push_back({k,serial,why});}
     Phase phase_=Phase::Idle;Boss boss_=Boss::Titan;Step pending_=Step::None,releasing_=Step::None;
     bool mine_=false,between_=false;uint64_t porter_=0,manager_=0,calmAt_=0;
+    // Between the boss's win and the world after it: standing_ while the fight's world still stands (no load seen, the
+    // same porter and manager), overSeen_ once the Game Over showed then; dying_: the End asked now is that one.
+    bool standing_=false,overSeen_=false,dying_=false,endedDying_=false;uint64_t dyingAt_=0;
     uint64_t loadAt_=0,pollAt_=0,spawnFirst_=0,spawnAt_=0,releaseAt_=0,releaseEvery_=ReleaseEveryMs,againAt_=0;
     uint32_t fightSerial_=0,spawnSerial_=0,spent_=0;Vec3 at_{};std::string why_;std::vector<News> news_;
     uint64_t loads_=0,spawns_=0,releases_=0,worlds_=0;
@@ -75,10 +88,11 @@ private:
 class Sandbox {
 public:
     bool loadable=true;unsigned pollsToLoad=2;bool spawnable=true;
-    bool loaded=true,inWorld=true;uint64_t porter=1,manager=1;   // the world (Look)
+    bool loaded=true,inWorld=true;uint64_t porter=1,manager=1;   // the world (Look); loaded false: a load runs
+    bool over=false;                                         // the Game Over shows (the world still stands)
     bool fight=false;float life=100;uint32_t id=0;           // the boss's fight in this world
     bool late=false;                                         // the fake world: this look lags the job's (a Game Over not seen yet)
-    Look look() const {return {loaded,inWorld,porter,manager};}
+    Look look() const {return {loaded&&!over,inWorld,porter,manager,over&&loaded,!loaded};}
     Result run(Step,const Vec3& at,Boss,std::string& why);
     void worldChange(){++porter;++manager;fight=false;id=0;fightWorld_=0;listed=false;}   // a load: the fight's actor was the old world's
     // State, as the game would hold it.

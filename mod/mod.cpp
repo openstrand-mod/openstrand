@@ -758,18 +758,22 @@ struct Runtime final:ds::Transport {
         if(!w.on&&!driver.active())continue;
         bt::Look look;
 #ifdef MOD_FAKE_NETWORK
-        look=fakeArenas[i].look();if(!fakeArenas[i].late&&fakeJobFlagsKnown&&(fakeJobFlags&mod::jobs::FlagGameOver))look.loaded=false;
+        look=fakeArenas[i].look();if(!fakeArenas[i].late&&fakeJobFlagsKnown&&(fakeJobFlags&mod::jobs::FlagGameOver)){look.loaded=false;look.gameOver=!look.loading;}
 #else
         if(!sampler)return;
         {const auto l=spawnLook();look.loaded=l.loaded;look.inWorld=l.inWorld;look.porter=l.porter;look.manager=l.manager;
          // The Game Over's other signs: its menu open, Annihilation, PlayerDied (ui.h names) count as no world as well.
          const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
-         if(u.pageId==1||(u.flagsKnown&&(u.flags&(mod::ui::bit(17)|mod::ui::bit(31+12)))))look.loaded=false;}
+         if(u.pageId==1||(u.flagsKnown&&(u.flags&(mod::ui::bit(17)|mod::ui::bit(31+12)))))look.loaded=false;
+         // For a titan's fight ended before the load (bosstrap.h): the Game Over shows, and whether a load runs (or the
+         // flags are unread: then the world may be going away and nothing is ended in it).
+         look.gameOver=u.pageId==1||(u.flagsKnown&&(u.flags&mod::ui::bit(13)));
+         look.loading=!cache.available||!u.flagsKnown||(u.flags&mod::ui::LoadingMask)!=0;}
 #endif
         // Another world: a keyed fight's id was the old world's (Made::world forgot it); its territory is still dropped.
         const auto step=driver.next(w,look,now);
         auto tell=[&]{for(auto& n:driver.take()){   // the news before the step's line: "another world" precedes its release
-            static const char* const kinds[]={"loaded","load refused","fighting","fight refused","another world","released"};
+            static const char* const kinds[]={"loaded","load refused","fighting","fight refused","another world","released","ended before the load"};
             note(("ARENATRAP "+std::string(kinds[size_t(n.kind)])+" ("+bt::name(driver.boss())+(n.serial?", fight "+std::to_string(n.serial):std::string())+")"+(n.why.empty()?"":": "+n.why)+"\n").c_str());
             if(!n.serial&&wanted.fight)n.serial=wanted.serial;   // a load refused for a fight wanted: that fight's news
             if(arenaNews.size()<32)arenaNews.push_back(n);}};
