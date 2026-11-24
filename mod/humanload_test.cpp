@@ -190,6 +190,9 @@ void checks(){
     // pool N: written before the unit is made, read back, written back at the unload.
     {Fake f;CHECK(f.ask(3));f.arrive();f.poll();CHECK(f.get<uint32_t>(R+ResourcePool)==3&&f.get<uint32_t>(R+ResourceEntities)==3&&f.get<uint32_t>(U+sp::UnitPool)==3);
      f.bodyIn();CHECK(f.poll()==Progress::Complete);CHECK(f.giveBack());CHECK(f.get<uint32_t>(R+ResourcePool)==1&&f.get<uint32_t>(R+ResourceEntities)==1);}
+    // A pool the file has at N or more already (128 in the WW2 and Vietnam files, live nk1): kept, nothing written.
+    {Fake f;f.put<uint32_t>(R+ResourcePool,128);CHECK(f.ask(8));f.arrive();f.poll();CHECK(f.state.listed&&f.get<uint32_t>(R+ResourcePool)==128&&f.said("128 (enough)")&&f.get<uint32_t>(U+sp::UnitPool)==128);
+     f.bodyIn();CHECK(f.poll()==Progress::Complete&&f.giveBack()&&f.get<uint32_t>(R+ResourcePool)==128);}
     {Fake f;f.pokeWorks=false;CHECK(f.ask(3));f.arrive();CHECK(f.poll()==Progress::Refused&&!f.state.listed&&f.order().find('L')==std::string::npos);}
     // Refusals before any write.
     {Fake f;f.ask();f.calls.clear();CHECK(!f.ask()&&f.calls.empty());}                                          // once
@@ -265,7 +268,7 @@ void checks(){
     CHECK(kindNamed("plane")==Kind::Plane&&std::string(name(Kind::Plane))=="tank"&&kindNamed("launcher_vn")==Kind::LauncherVN&&knownFiles(Kind::LauncherWW2).size()==1);
     // Scenes' objects files (live sc1) come after the area file: their locator templates are what the kind places.
     CHECK(knownFiles(Kind::LauncherB).size()==3&&knownFiles(Kind::LauncherB)[1].location.find("scn_00320_launcher_acting_00_objects")!=std::string::npos&&knownFiles(Kind::LauncherB)[1].uuid[0]==0xfa);
-    CHECK(knownFiles(Kind::TankWW2).size()==2&&knownFiles(Kind::TankWW2)[1].uuid[0]==0x6f&&knownFiles(Kind::PlaneVN).size()==3&&knownFiles(Kind::PlaneWW1).size()==4&&knownFiles(Kind::GunVN).size()==1);
+    CHECK(knownFiles(Kind::TankWW2).size()==3&&knownFiles(Kind::TankWW2)[1].uuid[0]==0x6f&&knownFiles(Kind::PlaneVN).size()==3&&knownFiles(Kind::PlaneWW1).size()==4&&knownFiles(Kind::GunVN).size()==1);
     // Two launcher units in the file (live sk6): each kind takes its own by UUID; without one the choice is refused.
     for(Kind k:{Kind::Launcher,Kind::LauncherB}){Fake f(Kind::Launcher);f.object(R2,0x3f10000,0x16);f.put<uint64_t>(R2+sp::BodyStream,BH);f.put<uint32_t>(R2+ResourcePool,2);
      const Uuid a{{0x16,0x51,0x00,0xa4,0xdc,0x53,0x46,0x90,0xb0,0x49,0xdb,0x8d,0xb8,0x60,0x7e,0xd4}},b{{0x85,0xea,0xe7,0xa1,0x2f,0xf0,0x47,0x5e,0xa5,0xc7,0xbb,0x98,0x70,0x79,0x01,0x77}};
@@ -297,6 +300,12 @@ void checks(){
      auto s=f.sampler();CHECK(!load(s,Kind::GunRubber,0,{},f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;})&&f.said("no gun_rubber unit is in the world"));}
     {Fake f(Kind::Gun);f.api().units.list(R);f.text(GTXT,"ds/entities/weapons/demens_fixed_gun_game_actor");f.bodyIn();   // gun_ww1 is not a resident demens gun
      auto s=f.sampler();load(s,Kind::Gun,0,{},f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;});CHECK(!f.said("loaded already")&&!f.state.resident);}
+    // gun_ww2 / gun_vn (no body of their own): the resident Demens gun neither blocks nor stands in (live nk1); a gun of no
+    // other kind's body does block.
+    {Fake f(Kind::Gun);f.api().units.list(R);f.text(GTXT,"ds/entities/weapons/demens_fixed_gun_game_actor");f.bodyIn();
+     auto s=f.sampler();CHECK(load(s,Kind::GunWW2,0,f.files(),f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;})&&!f.said("loaded already")&&!f.state.resident);}
+    {Fake f(Kind::Gun);f.api().units.list(R);f.text(GTXT,"ds/entities/weapons/ww2_fixed_gun_game_actor");f.bodyIn();
+     auto s=f.sampler();CHECK(!load(s,Kind::GunVN,0,f.files(),f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;})&&f.said("loaded already"));}
     // The kinds table: WW2 and Vietnam from the live census, warriors_afg from the WW2 file, the friendly MULEs area02's.
     {CHECK(kinds().size()==Kinds&&kindNamed("soldier_vn")==Kind::SoldierVN&&family(Kind::CliffWW2)==Family::Cliff&&!knownFiles(Kind::SoldierWW2).empty());
      CHECK(knownFiles(Kind::SoldierAFG)[0].location==knownFiles(Kind::SoldierWW2)[0].location&&knownFiles(Kind::SoldierVN)[0].uuid[0]==0x1d&&knownFiles(Kind::MuleFriendly)[0].uuid[0]==0xf6);

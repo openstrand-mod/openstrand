@@ -12214,6 +12214,16 @@ chosen by name: `launcher_b` the WW1 launcher acting and barrage scenes, `plane_
 None ran live yet: a kind whose scenes hold no locator of its class is refused at `humanloaded`, which prints the scene
 list again; `launcher_ww2` stays refused (which unit, and which scene).
 
+Live (nk1): `plane_ww1` made two and released them. `launcher_b`, `plane_ww2` and `plane_vn` found their locators but
+were refused at the pool: their unit resources read 128 at `R+0x20`, above the mod's bound for pool N. A pool the file
+already has at N or more is now kept as it is (raised only when smaller; refused only when unreadable, 0, or 0x2000 or
+more). `launcher_vn`: the Vietnam files hold two launcher units, `85eae7a1…` (WW1's second, which comes along) and
+`5e8601a8…`, now chosen by UUID. `gun_ww2` / `gun_vn`: the open world's resident gun unit was taken for theirs ("loaded
+already"); a gun kind with no body of its own now takes only guns whose body is not another kind's (Demens, rubber,
+WW1). `tank_ww2`: `scn_00500_tank_setting_objects` holds no airplane locator; the tank wall scene is streamed too, and
+when no locator of the class is found `humanloaded` logs each scene file's objects by class, the read that names the
+class the WW2 tank uses.
+
 ### Two shell launcher units in the WW1 area file (live sk6, 2026-11-24)
 
 `humanloaded launcher` found two shell launcher unit resources in the WW1 area file: `165100a4…` (the unit the replay's
