@@ -13032,6 +13032,15 @@ has run in a game.
   of the finding); the gazer code (`0x2990000..0x29b0000`) reads the player object (`0x283ec70`) at 22 sites. No
   call that makes a gazer find the porter is known. `handswatch` now also logs the nearest live gazer's first 0x200
   bytes on change, so a run where the porter walks into the gazers shows which of its fields detection moves.
+- Live hw3 (2026-11-25, the porter walking 8 s legs through the gazers, godmode off): during the second leg `H+0x140`
+  became the weak link to a crowd object (its class's vtable at `+0x0` the one the request's object has, `0x3d04160`;
+  the entity `0x20` before it) while `+0x158` stayed 0; the manager's `+0x18..+0x2c` (three doubles) then followed the
+  porter, `+0x0` counted 1, 2 and `+0x4` a float 30, 60 (a stage and its time?), `+0x8` / `+0xc` a direction; the porter
+  was caught (`caught=1`), then got loose and `+0x140` went back to 0. So the game's chain attaches a crowd it makes
+  itself; our request keeps one at `+0x158` and never attaches it. `handsAt` now attaches what it asked for at `+0x140`
+  (the engine's weak link: unlink `0x191c810`, store, link `0x191c790`, both pinned) and detaches it before the
+  give-back; the registry's `hands` (an ambush: the rain, four gazers, then that crowd) stays refused until a live run
+  shows hands (`spawn hands ... force` for the probe).
   `*(image+0x7becbc0)` is the catcher jellyfish manager.
 - **BT units** in `M = *(image+0x7bbb8c0)`: gazer unit vtable `0x3da58a8`, jellyfish unit `0x3da81d8` (both also read
   live by `unitcensus`, 2026-11-24: gazer pool 256 with `R+0x24` 15, jellyfish pool 400). A gazer actor's live life
