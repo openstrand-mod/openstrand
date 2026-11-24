@@ -265,8 +265,9 @@ void checks(){
      f.put<uint64_t>(LOCT,B+JunkVt);f.put<int32_t>(COLL+al::CollectionCount,6);f.put<uint64_t>(OA+40,SC);f.kind=Kind::LauncherB;auto s=f.sampler();
      CHECK(load(s,Kind::LauncherB,0,f.files(),f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;}));f.arrive();
      CHECK(f.poll()==Progress::Refused&&f.said("objects file: \"levels/worlds/test/human_weapons\" 77")&&f.said("1 scene(s) among the files' objects"));}
-    CHECK(kindNamed("plane")==Kind::Plane&&std::string(name(Kind::Plane))=="tank"&&kindNamed("launcher_vn")==Kind::LauncherVN&&knownFiles(Kind::LauncherWW2).size()==1);
+    CHECK(kindNamed("plane")==Kind::Plane&&std::string(name(Kind::Plane))=="tank"&&kindNamed("launcher_vn")==Kind::LauncherVN&&knownFiles(Kind::PlaneWW2).size()==2);
     // Scenes' objects files (live sc1) come after the area file: their locator templates are what the kind places.
+    CHECK(knownFiles(Kind::LauncherWW2).size()==3&&knownFiles(Kind::LauncherWW2)[2].uuid[0]==0x6d);
     CHECK(knownFiles(Kind::LauncherB).size()==3&&knownFiles(Kind::LauncherB)[1].location.find("scn_00320_launcher_acting_00_objects")!=std::string::npos&&knownFiles(Kind::LauncherB)[1].uuid[0]==0xfa);
     CHECK(knownFiles(Kind::PlaneVN).size()==3&&knownFiles(Kind::PlaneWW1).size()==4);
     // Two launcher units in the file (live sk6): each kind takes its own by UUID; without one the choice is refused.
@@ -353,6 +354,17 @@ void checks(){
      const auto before=f.mem;Command c;c.verb=Verb::Scene;c.kind=Kind::Higgs;auto s=f.sampler();f.rows.clear();
      scene(s,c,true,{},[&](const std::string& r){f.rows+=r;});
      CHECK(f.mem==before&&f.said("humanload candidate levels/worlds/test/human_resource 61000000000000000000000000000000")&&f.said("objects referencing")&&f.said("weapon parameter 0x3c"));}
+    // humanscene ... weapons: an object no collection holds, reached through an array of an entry's object (Higgs's
+    // weapon parameters, live cen2: held by no loaded collection or scene).
+    {auto c=parse("humanscene higgs weapons run","run");CHECK(c&&c->deep&&c->kind==Kind::Higgs);CHECK(!parse("humanscene higgs deep run","run"));}
+    {Fake f;const uint64_t E3=X+0xd200,P1=X+0xd500,P2=X+0xd600,T=X+0xd700,ARR=X+0xd400;
+     f.put<uint64_t>(SMO+al::StreamMap,X+0xd000);f.put<uint32_t>(SMO+al::StreamMapSize,1);f.zero(X+0xd000,al::BucketSize);f.put<uint32_t>(X+0xd000,5);
+     f.put<int32_t>(X+0xd000+al::BucketCount,2);f.put<uint64_t>(X+0xd000+al::BucketEntries,X+0xd100);f.put<uint64_t>(X+0xd100,SE);f.put<uint64_t>(X+0xd108,E3);
+     f.zero(E3,0x40);f.put<uint64_t>(E3,X+0xd280);f.text(X+0xd280,"ds/entities/npc/higgs/higgs_game_actor");f.put<uint64_t>(E3+al::EntryObject,P1);
+     for(uint64_t o:{P1,P2,T})f.object(o,JunkVt,0x61);f.zero(P1+0x10,0xf0);f.zero(P2+0x10,0xf0);f.zero(ARR,8);
+     f.put<uint64_t>(P1+0x20,1|(uint64_t(1)<<32));f.put<uint64_t>(P1+0x28,ARR);f.put<uint64_t>(ARR,P2);f.put<uint64_t>(P2+0x30,T);
+     const auto before=f.mem;Command c;c.verb=Verb::Scene;c.address=T;c.deep=true;auto s=f.sampler();f.rows.clear();scene(s,c,true,{},[&](const std::string& r){f.rows+=r;});
+     CHECK(f.mem==before&&f.said("reached from entry \"ds/entities/npc/higgs/higgs_game_actor\"")&&f.said("at depth 2"));}
 }
 }
 int main(){checks();if(failures)return 1;std::puts("humanload tests passed");}
