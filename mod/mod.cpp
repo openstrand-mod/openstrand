@@ -883,8 +883,22 @@ struct Runtime final:ds::Transport {
     // The boss API (bossapi.h): titans, whales, octopuses and quads placed at will. Its Director is stepped on the game thread (tickBosses);
     // its executor is the lab lines' own functions, so every check of theirs applies.
     mod::bossapi::Director bosses;uint32_t bossPoolAsk=0;
-    struct GhostWatch {uint64_t record=0;bool active=false,lastRead=false;unsigned lines=0;mod::spawnreg::ByteWatch recordBytes,territoryBytes;};
-    std::map<uint32_t,GhostWatch> ghostWatch;uint64_t ghostWatchAt=0;static constexpr unsigned GhostWatchLines=60;
+    // The ghost's end (live hg8/hd3: its record went within 0.5 s of its entity appearing): every frame from the entity's
+    // first sight for 2 s, and 1 s after the record goes, what changed in the record, the manager, the catcher component
+    // and the ghost unit's actor, then the end path those traces point to (bossapi.h GhostTrace). By key, with the
+    // fight's id, so a trace outlives its boss's release.
+    std::map<uint32_t,std::pair<uint32_t,mod::bossapi::GhostTrace>> ghostTraces;
+#ifndef MOD_FAKE_NETWORK
+    void tickGhostTraces(uint64_t now){
+        if(!sampler)return;namespace ba=mod::bossapi;
+        for(const auto& [key,b]:bosses.bosses()){
+            if(b.kind!=ba::Kind::Ghost)continue;
+            auto it=spawnMade.fights.find(key);if(it==spawnMade.fights.end())continue;
+            const uint32_t id=it->second.fight.id&mod::spawners::NoActor;
+            auto t=ghostTraces.find(key);
+            if(t==ghostTraces.end()||(t->second.second.done()&&t->second.first!=id))ghostTraces[key]={id,ba::GhostTrace{}};}   // a new fight under the key: traced again
+        for(auto& [key,t]:ghostTraces)if(!t.second.done())for(const auto& row:t.second.step(ba::readGhostFrame(*sampler,t.first),now))note(row.c_str());}
+#endif
     bool ghostArena=false;   // the ghost's source: the octopus arena loaded for it by the Director (given back with it)
     bool ghostCopyKept(){for(const auto& k:farState.kept)if(k.copy&&mod::spawners::intact(*sampler,sampler->base,k).empty())return true;return false;}
     bool ghostSourceKept(){for(const auto& k:farState.kept)if(!k.copy&&(k.type==0||k.type==1)&&mod::spawners::intact(*sampler,sampler->base,k).empty())return true;return false;}
@@ -905,6 +919,7 @@ struct Runtime final:ds::Transport {
 #ifdef MOD_FAKE_NETWORK
         (void)now;
 #else
+        tickGhostTraces(now);
         if(!sampler||!bosses.busy())return;
         namespace ba=mod::bossapi;namespace sp=mod::spawners;namespace al=mod::arenaload;using R=ba::Result;
         const auto l=spawnLook();ba::Look look{l.loaded&&l.inWorld,l.porter,l.manager};
@@ -974,23 +989,6 @@ struct Runtime final:ds::Transport {
         x.whaleFix=[this,record](uint32_t key)->std::string{const auto f=record(key);if(!f||!f->entity)return "no entity";
             return ba::whaleFix(*sampler,f->entity,mod::multiboss::parameterOf(*sampler,f->territory),[](uint64_t at,uint64_t value){*reinterpret_cast<uint64_t*>(at)=value;});};
         try{bosses.step(look,x,now);}catch(const std::exception& e){note((std::string("BOSSAPI step unavailable: ")+e.what()+"\n").c_str());}
-        // The ghost's evidence (live hg6/hg7: its fight ended within 30 s with no reason): its fight record (0x110 bytes)
-        // and its territory copy (0x200 bytes) read twice a second, what changed logged, the record once more after it
-        // ended; at most GhostWatchLines lines each.
-        if(now>=ghostWatchAt){ghostWatchAt=now+500;
-            for(const auto& [key,b]:bosses.bosses()){
-                if(b.kind!=ba::Kind::Ghost)continue;
-                auto& w=ghostWatch[key];if(w.lines>=GhostWatchLines)continue;
-                if(const auto f=record(key)){w.record=f->record;w.active=true;}
-                else if(w.active){w.active=false;w.lastRead=true;}
-                else if(!w.lastRead)continue;
-                auto watchBytes=[&](mod::spawnreg::ByteWatch& bw,uint64_t at,size_t n,const char* what){
-                    if(!at)return;std::vector<uint8_t> bytes(n);if(!sampler->read(at,bytes.data(),n))return;
-                    const auto d=bw.step(bytes);if(d.empty())return;++w.lines;
-                    note(("BOSSAPI ghost "+std::string(what)+" "+std::to_string(key)+(w.active?"":" (its fight ended)")+": "+d+"\n").c_str());};
-                watchBytes(w.recordBytes,w.record,0x110,"fight record");
-                for(const auto& k:farState.kept)if(k.copy)watchBytes(w.territoryBytes,k.territory,mod::spawners::CopyBytes,"territory");
-                if(!w.active)w.lastRead=false;}}
 #endif
     }
     // ---- The spawn registry (spawnreg.h): one front door for every boss and enemy ------------------------------------

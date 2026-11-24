@@ -1,5 +1,6 @@
 #include "bossapi.h"
 #include "spawners.h"
+#include "multiboss.h"
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
@@ -233,5 +234,86 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
     }catch(const std::exception&){return std::nullopt;}
     if(!finite(p.at))return std::nullopt;
     return c;
+}
+namespace {
+template<class T> bool rdv(const discovery::Sampler& s,uint64_t at,T& v){return at&&s.read(at,&v,sizeof v);}
+std::string hexs(uint64_t v){std::ostringstream o;o<<"0x"<<std::hex<<v;return o.str();}
+}
+GhostFrame readGhostFrame(const discovery::Sampler& s,uint32_t id){
+    namespace mb=multiboss;GhostFrame f;uint64_t C=0,array=0;
+    if(!rdv(s,s.base+mb::CatcherSlot,C)||!C)return f;
+    rdv(s,C+mb::Records,f.records);rdv(s,C+mb::Running,f.running);rdv(s,C+ManagerFlag,f.managerFlag);
+    if(f.records>0&&f.records<=int32_t(mb::MaxRecords)&&rdv(s,C+mb::RecordArray,array)&&array)
+        for(int32_t i=0;i<f.records;++i){const uint64_t r=array+uint64_t(i)*mb::RecordSize;uint32_t rid=0;
+            if(!rdv(s,r+mb::RecordId,rid)||(rid&mb::NoActor)!=(id&mb::NoActor))continue;
+            uint64_t weak=0;f.record=true;rdv(s,r+mb::RecordEntity,weak);f.entity=weak?weak-0x20:0;rdv(s,r+mb::RecordTerritory,f.territory);
+            rdv(s,r+mb::RecordEnded,f.ended);rdv(s,r+mb::RecordSlot,f.slot);rdv(s,r+mb::RecordPercent,f.percent);
+            if(f.territory)rdv(s,f.territory+TerritoryScene,f.scene);
+            break;}
+    if(f.entity){int32_t n=0;uint64_t comps=0;
+        if(rdv(s,f.entity+mb::EntityComponents,n)&&n>0&&n<=int32_t(mb::MaxComponents)&&rdv(s,f.entity+mb::EntityComponentArray,comps)&&comps)
+            for(int32_t i=0;i<n;++i){uint64_t c=0,vt=0,owner=0;
+                if(!rdv(s,comps+8*uint64_t(i),c)||!rdv(s,c,vt)||vt!=s.base+ComponentBase||!rdv(s,c+mb::ComponentEntity,owner)||owner!=f.entity)continue;
+                f.component=true;rdv(s,c+ComponentFight,f.componentFight);rdv(s,c+ComponentId,f.componentId);rdv(s,c+ComponentTimerDone,f.timerDone);
+                rdv(s,c+ComponentEndSent,f.endSent);rdv(s,c+ComponentTimer,f.timer);break;}}
+    // The ghost unit (the one catcher unit whose resource's type byte is 4): its first actor and that actor's entity slot.
+    uint64_t M=0,units=0;int32_t un=0;
+    if(rdv(s,s.base+mb::ActorSlot,M)&&M&&rdv(s,M+mb::Units,un)&&un>0&&un<=int32_t(mb::MaxUnits)&&rdv(s,M+mb::UnitArray,units)&&units)
+        for(int32_t i=0;i<un;++i){uint64_t u=0,vt=0,R=0,actors=0;uint8_t type=0xff;
+            if(!rdv(s,units+8*uint64_t(i),u)||!rdv(s,u,vt)||vt!=s.base+mb::CatcherUnitClass||!rdv(s,u+mb::UnitResource,R)||!rdv(s,R+mb::ResourceType,type)||type!=mb::Ghost)continue;
+            if(rdv(s,u+mb::UnitActors,actors)&&actors&&rdv(s,actors,f.actor)&&f.actor){rdv(s,f.actor+mb::ActorLive,f.actorLive);rdv(s,f.actor+ActorFlags,f.actorFlags);}
+            int32_t slots=0;uint64_t sa=0;uint8_t st=0;
+            if(rdv(s,u+mb::UnitSlots,slots)&&slots>0&&rdv(s,u+mb::UnitSlotArray,sa)&&sa&&rdv(s,sa+mb::SlotState,st))f.slotState=st;
+            break;}
+    return f;
+}
+std::vector<std::string> GhostTrace::step(const GhostFrame& f,uint64_t now){
+    std::vector<std::string> out;
+    if(done_)return out;
+    auto say=[&](const std::string& t){if(lines_<MaxLines){++lines_;out.push_back("GHOSTTRACE "+t+"\n");}};
+    if(!armed_){
+        if(!f.record||!f.entity)return out;
+        armed_=true;start_=now;last_=f;
+        std::ostringstream o;o<<"entity "<<hexs(f.entity)<<" appeared: record ended "<<int(f.ended)<<", territory "<<hexs(f.territory)<<" (scene record "<<hexs(f.scene)
+            <<"), records "<<f.records<<", component "<<(f.component?"found":"not found")<<" (+0x50 "<<hexs(f.componentFight)<<", +0x58 "<<hexs(f.componentId)
+            <<", +0x265 "<<int(f.timerDone)<<", +0x274 "<<int(f.endSent)<<", +0x290 "<<f.timer<<"), actor "<<hexs(f.actor)<<" live "<<int(f.actorLive)
+            <<" flags "<<hexs(f.actorFlags)<<", slot state "<<f.slotState<<", C+0x2cc "<<int(f.managerFlag);
+        say(o.str());return out;}
+    ++frames_;
+    const uint64_t ms=now-start_;std::ostringstream o;bool any=false;
+    auto diff=[&](const char* what,auto a,auto b){if(a==b)return;o<<(any?", ":"")<<what<<" "<<a<<" -> "<<b;any=true;};
+    auto diffh=[&](const char* what,uint64_t a,uint64_t b){if(a==b)return;o<<(any?", ":"")<<what<<" "<<hexs(a)<<" -> "<<hexs(b);any=true;};
+    diff("record",last_.record,f.record);diffh("entity",last_.entity,f.entity);diff("ended",int(last_.ended),int(f.ended));diffh("territory",last_.territory,f.territory);
+    diffh("scene record",last_.scene,f.scene);diff("records",last_.records,f.records);diff("C+0xa0",last_.running,f.running);diff("C+0x2cc",int(last_.managerFlag),int(f.managerFlag));
+    diff("component",last_.component,f.component);diffh("+0x50",last_.componentFight,f.componentFight);diffh("+0x58",last_.componentId,f.componentId);
+    diff("+0x265",int(last_.timerDone),int(f.timerDone));diff("+0x274",int(last_.endSent),int(f.endSent));
+    diff("actor live",int(last_.actorLive),int(f.actorLive));diffh("actor flags",last_.actorFlags,f.actorFlags);diff("slot state",last_.slotState,f.slotState);
+    if(f.timer<last_.timer-0.25f||f.timer>last_.timer)diff("+0x290",last_.timer,f.timer);
+    // What each end path leaves (read before the record goes, or with it).
+    if(f.ended)sawEnded_=true;
+    if(f.component&&f.endSent)endSent_=true;
+    if(f.component&&f.timerDone)timerDone_=true;
+    if(f.managerFlag&&!last_.managerFlag)managerFlag_=true;
+    if(last_.component&&last_.componentId&&(!f.component||!f.componentId)&&f.record&&!f.ended)entityFirst_=true;   // the entity's exit, the record still running
+    if(last_.componentId&&f.component&&!f.componentId)idZeroed_=true;
+    if(last_.actorLive&&!f.actorLive)actorDead_=true;
+    if(last_.slotState>=2&&(f.slotState==5||f.slotState==0))slotBack_=true;
+    if(any&&f.timer!=last_.timer)o<<" (+0x290 "<<f.timer<<")";
+    if(any){std::ostringstream h;h<<"frame "<<frames_<<" +"<<ms<<" ms: "<<o.str();say(h.str());}
+    if(!f.record&&!gone_){gone_=true;goneAt_=now;std::ostringstream g;g<<"record gone at +"<<ms<<" ms (frame "<<frames_<<", records "<<f.records<<")";say(g.str());}
+    last_=f;
+    if((gone_&&now-goneAt_>=AfterMs)||(!gone_&&ms>=WindowMs)){done_=true;say(gone_?"verdict: "+verdict():"the record still runs after "+std::to_string(WindowMs)+" ms: trace ended");}
+    return out;
+}
+std::string GhostTrace::verdict() const {
+#ifndef MUTANT_BOSSAPI_TRACE_VERDICT
+    if(endSent_&&timerDone_)return "the catcher component's update ended it: its timer +0x290 ran out (0x2a56d30 at 0x2a57de0; +0x265, C+0x2cc"+std::string(managerFlag_?" seen":"")+" and +0x274 set)";
+#endif
+    if(endSent_)return "a catcher component message ended it (+0x274 set): 0x2a287e0 (message 0x4c61410) or 0x2a2c860 (message 0x4c60f70, 0x503b6505)";
+    if(entityFirst_||idZeroed_)return std::string("the entity went first: the component's exit (0x2a51370, message 0x4b032a0) ended the record")
+        +(slotBack_?"; the unit gave the actor's entity slot back (0x2a85f30, state 5)":"")+(actorDead_?"; the actor was released":"");
+    if(actorDead_)return "the actor went: its vt[+0xb0] (0x2a27e80, its unit destroyed) or vt[+0xc8] (0x29ff390) ended the record, the component untouched";
+    if(sawEnded_)return "+0xf0 set with no component trace: the actor's vt[+0xb0] (0x2a27e80) or vt[+0xc8] (0x29ff390)";
+    return "the record went between two frames with no trace read (no +0xf0, +0x274, +0x58 or actor change seen)";
 }
 }

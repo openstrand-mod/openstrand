@@ -1020,8 +1020,8 @@ test: arenaplan-test
 
 # Titans and whales at will (bossapi.h): the Director against a fake executor, the whale controller fix on fake memory.
 BOSSAPI_SRC = bossapi_test.cpp bossapi.cpp spawners.cpp multiboss.cpp discovery.cpp ../core/core.cpp
-BOSSAPI_MUTANTS = BOSSAPI_ENDED_KEPT BOSSAPI_RELEASE_FOREVER BOSSAPI_GAME_OVER BOSSAPI_WHALE_HOLD BOSSAPI_CATCHER_PATH BOSSAPI_GHOST_ONE BOSSAPI_LIMIT BOSSAPI_STALE BOSSAPI_RELOAD_BUSY BOSSAPI_WHALE_ORDER BOSSAPI_WORLD BOSSAPI_CONTROLLER_ONE BOSSAPI_PENDING BOSSAPI_FIX_CLASS
-build/bossapi-test: $(BOSSAPI_SRC) bossapi.h spawners.h discovery.h | build
+BOSSAPI_MUTANTS = BOSSAPI_TRACE_VERDICT BOSSAPI_ENDED_KEPT BOSSAPI_RELEASE_FOREVER BOSSAPI_GAME_OVER BOSSAPI_WHALE_HOLD BOSSAPI_CATCHER_PATH BOSSAPI_GHOST_ONE BOSSAPI_LIMIT BOSSAPI_STALE BOSSAPI_RELOAD_BUSY BOSSAPI_WHALE_ORDER BOSSAPI_WORLD BOSSAPI_CONTROLLER_ONE BOSSAPI_PENDING BOSSAPI_FIX_CLASS
+build/bossapi-test: $(BOSSAPI_SRC) bossapi.h spawners.h multiboss.h discovery.h | build
 	$(CXX) $(FLAGS) $(BOSSAPI_SRC) -o $@
 bossapi-test: build/bossapi-test
 	./build/bossapi-test

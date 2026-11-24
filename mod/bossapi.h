@@ -112,4 +112,37 @@ std::string whaleFix(const discovery::Sampler&,uint64_t entity,uint64_t ownParam
 enum class Verb:uint8_t {Place,Release,Census};
 struct Command {Verb verb=Verb::Census;Placement placement;std::optional<uint32_t> key;bool all=false;};
 std::optional<Command> parse(const std::string&,const std::string& stamp);
+
+// ---- The ghost's end, frame by frame (game_offsets.md "What ends a ghost fight") ----
+// Live hg8/hd3: the ghost's fight record went within 0.5 s of its entity appearing, nothing seen changing before. A
+// record goes only in the manager update (0x2a724b2: its +0xf0 set, then swapped out); +0xf0 is set by 0x2a6ad30(C, id)
+// from seven places, each leaving its own trace:
+//   - DSCatcherBaseComponent (vtable 0x3daf340) message handlers set its +0x274 after the call: MsgEntityUpdate
+//     0x2a56d30 when its timer +0x290 runs out (sets +0x265 and C+0x2cc first; at 0x2a57c3f it also calls 0x2a003d0),
+//     message 0x4c61410 (0x2a287e0) and message 0x4c60f70 with 0x503b6505 (0x2a2c860), each only while +0x50 is set;
+//   - its entity-exit handler (message 0x4b032a0, 0x2a51370) zeroes its +0x58 (the actor id) after the call;
+//   - the catcher actor's vt[+0xb0] (0x2a27e80, called for each actor when its unit is destroyed, 0x22f7610) and
+//     vt[+0xc8] (0x29ff390): the component untouched.
+// GhostFrame is one frame's read (read only); GhostTrace logs what changed each frame from the entity's first sight
+// for WindowMs, and once the record is gone for AfterMs, then a verdict naming the path those traces point to.
+struct GhostFrame {
+    bool record=false;uint64_t entity=0,territory=0,scene=0;uint8_t ended=0;int32_t slot=-1;float percent=0;
+    int32_t records=0;uint32_t running=0;uint8_t managerFlag=0;            // C+0x88, C+0xa0, C+0x2cc
+    bool component=false;uint64_t componentFight=0;uint32_t componentId=0;uint8_t timerDone=0,endSent=0;float timer=0;   // +0x50 +0x58 +0x265 +0x274 +0x290
+    uint64_t actor=0;uint8_t actorLive=0;uint64_t actorFlags=0;int32_t slotState=-1;   // the ghost unit's actor: +0x20, +0xe0; its entity slot +0x30
+};
+constexpr uint64_t ComponentBase=0x3daf340,ComponentFight=0x50,ComponentId=0x58,ComponentTimerDone=0x265,ComponentEndSent=0x274,ComponentTimer=0x290,
+    ManagerFlag=0x2cc,TerritoryScene=0x1e0,ActorFlags=0xe0;
+GhostFrame readGhostFrame(const discovery::Sampler&,uint32_t id);
+class GhostTrace {
+public:
+    static constexpr uint64_t WindowMs=2000,AfterMs=1000;static constexpr unsigned MaxLines=300;
+    std::vector<std::string> step(const GhostFrame&,uint64_t now);   // lines to log (empty: nothing changed or not armed)
+    bool done() const {return done_;}
+    std::string verdict() const;
+private:
+    bool armed_=false,gone_=false,done_=false,sawEnded_=false,idZeroed_=false,endSent_=false,timerDone_=false,managerFlag_=false,
+        entityFirst_=false,actorDead_=false,slotBack_=false;
+    uint64_t start_=0,goneAt_=0;unsigned frames_=0,lines_=0;GhostFrame last_{};
+};
 }
