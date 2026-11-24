@@ -116,6 +116,15 @@ int main(){
     {Mem m;auto s=m.sampler();m.put(Mem::E+leave::EntityFlags,uint64_t(1));CHECK(titanEntity(s,Mem::E).refused.find("not in the world")!=std::string::npos);}
     {Mem m;auto s=m.sampler();m.put(Mem::C+leave::ComponentEntity,uint64_t(0x888));CHECK(titanEntity(s,Mem::E).refused.find("no titan component")!=std::string::npos);
      CHECK(!titanEntity(s,0).refused.empty());}
+    // The removal's pins as the live image has them (tgo2: the world's own class, vtable image+0x3d5d140, whose vt[+0x20]
+    // is image+0x3587110; the base class's 0x237ae10 was expected and the removal never ran).
+    {const uint64_t B=0x7ff751b70000,W=0x7e300000000;
+     CHECK(removalPins(B,leave::RemoveEntityBytes,W,B+0x3d5d140,B+0x3587110).empty());
+     CHECK(removalPins(B,leave::RemoveEntityBytes,W,B+0x3d07ec8,B+0x237ae10).find("vtable is image+0x3d07ec8, expected image+0x3d5d140")!=std::string::npos);
+     CHECK(removalPins(B,leave::RemoveEntityBytes,W,B+0x3d5d140,B+0x237ae10).find("vt[+0x20] is image+0x237ae10, expected image+0x3587110")!=std::string::npos);
+     auto hooked=leave::RemoveEntityBytes;hooked[0]=0xe9;
+     CHECK(removalPins(B,hooked,W,B+0x3d5d140,B+0x3587110).find("reads e98bd1")!=std::string::npos);
+     CHECK(!removalPins(B,leave::RemoveEntityBytes,0,0,0).empty());}
     // Which titan entity an end or a drop takes out: that record's, a titan's, not one an active record of another fight
     // names (an old record's entity may be another titan's by now).
     {std::vector<SeenRecord> r{{0xe001,3,false,0x500},{0xe002,3,true,0x600},{0xe003,2,true,0x700},{0xe004,3,true,0x500}};

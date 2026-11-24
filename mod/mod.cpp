@@ -802,11 +802,11 @@ struct Runtime final:ds::Transport {
         const auto t=bt::titanEntity(*sampler,entity);
         if(t.gone){note(("SPAWN titan entity "+bt::hexText(entity)+" is out of the world already\n").c_str());return;}
         if(!t.refused.empty()){note(("SPAWN titan entity "+bt::hexText(entity)+" left in the world: "+t.refused+"\n").c_str());return;}
-        static const uint8_t pin[16]={0x48,0x8b,0xd1,0x45,0x33,0xc9,0x48,0x8b,0x0d,0x73,0x95,0x86,0x05,0x45,0x33,0xc0};
-        uint8_t got[16]{};uint64_t world=0,vtable=0,remove=0;const uint64_t B=sampler->base;
-        const bool pinned=sampler->read(B+lv::RemoveEntity,got,16)&&std::memcmp(got,pin,16)==0&&sampler->read(B+lv::WorldSlot,&world,8)&&world
-            &&sampler->read(world,&vtable,8)&&vtable&&sampler->read(vtable+lv::WorldRemove,&remove,8)&&remove==B+lv::WorldRemoveImpl;
-        if(!pinned){note(("SPAWN titan entity "+bt::hexText(entity)+" left in the world: the entity removal 0x235b8f0 or the world's vt[+0x20] differs from the pinned image\n").c_str());return;}
+        std::array<uint8_t,16> got{};uint64_t world=0,vtable=0,remove=0;const uint64_t B=sampler->base;
+        sampler->read(B+lv::RemoveEntity,got.data(),16);sampler->read(B+lv::WorldSlot,&world,8);
+        if(world&&sampler->read(world,&vtable,8)&&vtable)sampler->read(vtable+lv::WorldRemove,&remove,8);
+        if(const auto no=bt::removalPins(B,got,world,vtable,remove);!no.empty()){
+            note(("SPAWN titan entity "+bt::hexText(entity)+" left in the world: "+no+"\n").c_str());return;}
         reinterpret_cast<void(*)(uint64_t)>(B+lv::RemoveEntity)(entity);
         note(("SPAWN titan entity "+bt::hexText(entity)+" (component "+bt::hexText(t.component)+", children "+bt::hexText(t.children[0])+" "+bt::hexText(t.children[1])+" "+bt::hexText(t.children[2])
               +") taken out of the world: "+bt::leftWorld(*sampler,t)+"\n").c_str());}
