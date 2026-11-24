@@ -137,6 +137,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "fights.h"
 #include "storyboss.h"
 #include "bossstate.h"
+#include "godmode.h"
 #include "arenaload.h"
 #include "bosstrap.h"
 #include "multiboss.h"
@@ -6759,6 +6760,40 @@ struct Runtime final:ds::Transport {
             sampleBossState(mod::nowMs(),gameContext);note(("BOSSSTATE "+bossStateJson+"\n").c_str());
         }catch(const std::exception& e){note((std::string("BOSSSTATE unavailable: ")+e.what()+"\n").c_str());}
     }
+    // `godmode on|off|state` (lab) and config lab_godmode (godmode.h): the porter kept alive for lab showcases with the
+    // game's own no-damage flags and god mode, held every game-thread tick; off at a world change.
+    mod::godmode::Holder godmode;std::optional<mod::godmode::Api> godApi;bool godTried=false,godAutoSet=false;
+    std::string godmodeJson="null";uint64_t godJsonAt=0;
+    bool godReady(){
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+        if(!godTried){godTried=true;
+            try{godApi=mod::godmode::nativeApi(*sampler);}
+            catch(const std::exception& e){note((std::string("GODMODE unavailable: ")+e.what()+"\n").c_str());}}
+#endif
+        return godApi.has_value();
+    }
+    mod::godmode::Gate godGate(bool gameContext){
+        mod::godmode::Gate g;g.lab=config.puppetProbe&&!cargoCommand.empty();g.thread=gameContext;
+        auto u=mod::ui::read(*sampler,sampler->base,cache.available);
+        g.loaded=cache.available&&!cache.gated&&u.flagsKnown&&!(u.flags&(mod::ui::LoadingMask|mod::ui::bit(13)));return g;
+    }
+    void runGodmode(mod::godmode::Verb v,bool gameContext){
+        if(!sampler)return;
+        using V=mod::godmode::Verb;
+        if(v==V::State){note(("GODMODE "+godmode.state(*sampler)+"\n").c_str());return;}
+        if(v==V::Off){godmode.automatic(false);
+            note(("GODMODE off: "+(godApi?godmode.off(*sampler,*godApi,"command"):std::string("already off"))+"\n").c_str());return;}
+        if(!godReady()){note("GODMODE refused: unavailable (the pinned code differs, or not the game)\n");return;}
+        const auto why=godmode.on(*sampler,anchorNow().entity,godGate(gameContext),*godApi);
+        note((why.empty()?"GODMODE on: "+godmode.state(*sampler)+"\n":"GODMODE refused: "+why+"\n").c_str());
+    }
+    void tickGodmode(uint64_t now,bool gameContext){
+        if(!sampler||!config.puppetProbe||!gameContext)return;
+        if(config.labGodmode&&!godAutoSet){godAutoSet=true;godmode.automatic(true);}
+        if((godmode.isOn()||godmode.automaticOn())&&godReady())
+            godmode.tick(*sampler,anchorNow().entity,godGate(gameContext),*godApi,[this](const std::string& t){note((t+"\n").c_str());});
+        if(godTried&&now>=godJsonAt){godJsonAt=now+500;godmodeJson=godmode.json(*sampler);}
+    }
     // Lab (`bosslife 1`): read-only, every 2 s while a boss replay runs: the porter's destructibility (entity+0xc0: the
     // floats +0x5c, +0x68 (damage, as Entity_ExportedSetHealth 0x2361d10 -> 0x23ec3f0 writes it), +0x6c, and the
     // resource's +0x24 (full life)), the catchers' lives, and the actor manager's units (their vtables and actor counts)
@@ -8435,7 +8470,7 @@ struct Runtime final:ds::Transport {
 #ifndef MOD_FAKE_NETWORK
                 tickLabTitans(now);
 #endif
-                tickRoomExit(now);tickBossState(now,gameContext);}
+                tickRoomExit(now);tickBossState(now,gameContext);tickGodmode(now,gameContext);}
             stage="cargo command";stages.enter("cargo command",mod::nowUs());
 #ifdef MOD_FAKE_NETWORK
             // The fake world has no cargo calls, so nothing there takes puppet.cargo. It takes the one line whose effect is
@@ -8490,6 +8525,7 @@ struct Runtime final:ds::Transport {
                 if(auto c=mod::arenaload::parse(text,mod::runStamp()))runArenaLoad(*c,gameContext);
                 if(auto r=mod::multiboss::parse(text,mod::runStamp()))runMultiboss(*r,gameContext);
                 if(auto c=mod::bossstate::parse(text,mod::runStamp()))runBossState(*c,gameContext);
+                if(auto v=mod::godmode::parse(text,mod::runStamp()))runGodmode(*v,gameContext);
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"bosslife")){bossLifeSurvey=*v!=0;note(bossLifeSurvey?"BOSSLIFE survey on\n":"BOSSLIFE survey off\n");}
                 if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"storybosshit");v&&*v>100&&*v<=200){
                     // "storybosshit 100+N": takes N percent off the story boss as group_bosses reads it (the titan, Higgs with
@@ -9650,6 +9686,7 @@ unsigned mod_status(char* out,unsigned cap) {
          <<",\"together\":"<<(r.routeRun&&r.routeRun->together()?"true":"false")<<",\"held\":"<<(r.routeRun&&r.routeRun->held()?"true":"false")
          <<",\"together_from\":\""<<Runtime::routeJson(r.routeTogetherFrom)<<"\"}";
         o<<",\"bossstate_sample_ms\":"<<r.bossStateSampled<<",\"bossstate\":"<<r.bossStateJson;
+        o<<",\"godmode\":"<<r.godmodeJson;
         o<<",\"job\":"<<(r.jobGlue?r.jobGlue->statusJson():std::string("{\"on\":false,\"state\":\"off\"}"));
         {const size_t shown=r.arenaTraps[0].active()||!r.arenaTraps[1].active()?0:1;   // the active driver (the titan's first)
          o<<",\"arena_trap\":"<<r.arenaTraps[shown].statusJson()<<",\"arena_traps\":["<<r.arenaTraps[0].statusJson()<<","<<r.arenaTraps[1].statusJson()<<"]";

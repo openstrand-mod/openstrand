@@ -44,6 +44,7 @@ feature's design document.
 | `self_tick` | bool | false | The mod ticks itself, off the game thread (read-only pose reading) | [doc](features/presence.md#pose-exchange) |
 | `game_thread` | bool | false | The mod's work runs on the game thread | [doc](features/presence.md#game-thread-dispatch-and-the-one-shot-actor-probe) |
 | `puppet_probe` | bool | false | Allows the game calls that make and move bodies and the other in-game writes | [doc](features/presence.md#game-thread-dispatch-and-the-one-shot-actor-probe) |
+| `lab_godmode` | bool | false | Lab only: the porter kept alive (`godmode on`) in every settled world, for showcase screenshots | [doc](debug-menu.md#porter-invulnerability-godmode) |
 | `virtual_pad` | bool | false | Scripted input for test runs | [doc](../contributing/testing.md#live-test-commands-per-process-stamp-guarded) |
 | `auto_continue` | bool | false | From the title screen, continues the last save with no menu input | [doc](../contributing/testing.md#live-test-commands-per-process-stamp-guarded) |
 | `impairment` | bool | false | A 15..65 ms presence delivery delay, for runs that stand in for an internet link | [doc](#the-config-file) |
@@ -296,6 +297,7 @@ Values and combinations:
 - `server_info requires the game provider and game_thread`
 - `partner_shout_voice must be 0..15`
 - `partner_scan must be off, notice or pulse`
+- `lab_godmode requires puppet_probe (lab only)`
 - `partner_marker requires puppet_probe`
 - `partner_vehicle requires puppet_probe`
 - `partner_likes requires puppet_probe`

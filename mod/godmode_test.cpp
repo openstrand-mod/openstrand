@@ -1,0 +1,159 @@
+// Game-free tests of the lab invulnerability (godmode.h) in fake memory laid out as build 13300582's porter: the entity,
+// its parameter and life components, the engine's god-mode object, the BT drag chain and the pinned code.
+#include "godmode.h"
+#include "rescue.h"
+#include <cstring>
+#include <iostream>
+#include <map>
+#include <stdexcept>
+#include <vector>
+using namespace mod::godmode;
+#define CHECK(x) do{if(!(x))throw std::runtime_error(std::string(#x)+" line "+std::to_string(__LINE__));}while(0)
+struct World {
+    static constexpr uint64_t B=0x140000000,E=0x200000,Params=0x300000,Life=0x310000,G=0x320000;
+    static constexpr uint64_t C=0x330000,P=0x340000,T=0x350000,E2=0x360000,Params2=0x370000,Life2=0x380000;
+    std::map<uint64_t,unsigned char> bytes;std::function<void(uint64_t)> hook;
+    unsigned bloodCalls=0,bloodAtZero=0;
+    template<class T> void put(uint64_t at,T v){auto p=reinterpret_cast<const unsigned char*>(&v);for(size_t i=0;i<sizeof v;++i)bytes[at+i]=p[i];}
+    template<class T> T get(uint64_t at){T v{};read(at,&v,sizeof v);return v;}
+    void zero(uint64_t at,size_t n){for(size_t i=0;i<n;++i)bytes[at+i]=0;}
+    bool read(uint64_t at,void* p,size_t n){if(hook)hook(at);for(size_t i=0;i<n;++i){auto b=bytes.find(at+i);if(b==bytes.end())return false;static_cast<unsigned char*>(p)[i]=b->second;}return true;}
+    mod::discovery::Sampler sampler(){return {[this](uint64_t a,void* p,size_t n){return read(a,p,n);},B};}
+    void porter(uint64_t e,uint64_t params,uint64_t life){
+        zero(e,0x5500);put(e,B+PorterVtable);put(e+PorterParams,params);put(e+PorterLife,life);
+        zero(params,0x1200);put(params,B+ParamsVtable);put(params+ComponentOwner,e);put(params+0x1144,100.f);put(params+0x1160,100.f);
+        zero(life,0x100);put(life,B+LifeVtable);put(life+ComponentOwner,e);put(life+LifeParams,params);put(life+BloodValue,900.f);put(life+BloodMax,1000.f);
+    }
+    World(){
+        porter(E,Params,Life);porter(E2,Params2,Life2);
+        put(B+GodSlot,G);zero(G,0x40);
+        // the BT drag chain (rescue.h): E -> C -> P -> T, back links; the drag idle until a test starts it
+        put(E+0x5460,C);zero(C,0x54a8);put(C,B+mod::rescue::ControllerVtable);put(C+0x54a0,P);
+        zero(P,0x8a8);put(P,B+mod::rescue::StateVtable);put(P+0x30,E);put(P+0x418,C);put(P+0x8a0,T);
+        zero(T,0x400);put(T,B+mod::rescue::PullVtable);put(T+0x28,C);put(T+0x30,E);put(T+0x38,Params);put(T+0x130,B+mod::rescue::DragRoutine);
+        put(T+0x108,uint8_t(4));put(T+0x10a,uint8_t(4));put(T+0x140,uint8_t(3));put(T+0x2c8,1.f);
+        const std::pair<uint64_t,std::vector<unsigned char>> code[]={
+            {0x27400f0,{0x40,0x53,0x48,0x83,0xec,0x30,0x48,0x8b,0x81,0x98,0x00,0x00,0x00,0x48,0x8b,0xd9,0x8b,0x88,0xc8,0x05,
+                        0x00,0x00,0x0f,0xba,0xe1,0x19,0x72,0x0c,0xf7,0x80,0xcc,0x05,0x00,0x00,0x00,0x00,0x00,0x08,0x74,0x08,
+                        0xc5,0xf2,0x5f,0x0d,0x74,0x7e,0x44,0x01,0x0f,0xba,0xe1,0x17}},
+            {0x271c20c,{0xf7,0x80,0xc8,0x05,0x00,0x00,0x00,0x00,0x00,0x01}},
+            {0x27ed4f0,{0x48,0x8b,0x41,0x50,0x48,0x8b,0x88,0x28,0x04,0x00,0x00,0x48,0x85,0xc9,0x74,0x20}},
+            {0x27ed519,{0x41,0x21,0x80,0xb0,0x05,0x00,0x00}},
+            {0x34f6efe,{0x48,0x8b,0x05,0x4b,0xfb,0x6e,0x04,0x83,0x78,0x24,0x01}}};
+        for(auto& c:code)for(size_t i=0;i<c.second.size();++i)put(B+c.first+i,c.second[i]);
+    }
+    void drag(){put(T+8,uint8_t(1));put(T+0x3c8,0.f);}
+    uint32_t flags(uint64_t params=Params){return get<uint32_t>(params+FlagWord);}
+    int32_t godValue(){return get<int32_t>(G+GodField);}
+    Api api(){Api a;
+        a.word=[this](uint64_t at,uint32_t v){put(at,v);return true;};
+        a.setGod=[this](uint64_t at,int32_t v){put(at,v);return true;};
+        a.blood=[this](uint64_t life,float v){++bloodCalls;if(!(get<float>(life+BloodValue)>0))++bloodAtZero;put(life+BloodValue,v);return true;};
+        a.release=[this](uint64_t e){auto s=sampler();return release(s,e,[this](uint64_t at,float v){put(at,v);return true;});};
+        return a;}
+};
+Gate open(){return {true,true,true};}
+void commands(){
+    CHECK(parse("godmode on stamp","stamp")==Verb::On&&parse("godmode off stamp\n","stamp")==Verb::Off);
+    CHECK(parse("godmode stamp","stamp")==Verb::State&&parse("godmode state stamp","stamp")==Verb::State);
+    CHECK(!parse("godmode on old","stamp")&&!parse("godmode on stamp","")&&!parse("godmode on","stamp"));
+    for(auto t:{"godmode yes stamp","godmode on off stamp","bossstate stamp","godmodes on stamp","stamp"})CHECK(!parse(t,"stamp"));
+    CHECK(refusal(open()).empty());
+    Gate g=open();g.lab=false;CHECK(!refusal(g).empty());
+    g=open();g.thread=false;CHECK(!refusal(g).empty());
+    g=open();g.loaded=false;CHECK(!refusal(g).empty());
+}
+void reading(){
+    {World w;auto s=w.sampler();CHECK(pins(s));auto p=porter(s,World::E);
+     CHECK(p&&p->params==World::Params&&p->life==World::Life&&p->flags==0&&p->blood==900.f&&p->full==1000.f);
+     auto g=god(s);CHECK(g&&g->at==World::G+GodField&&g->value==0);}
+    {World w;w.put(World::B+0x271c20c+9,uint8_t(2));auto s=w.sampler();CHECK(!pins(s));}             // another build
+    {World w;w.put(World::E,World::B+0x3d7de48);auto s=w.sampler();CHECK(!porter(s,World::E));}      // the resident double, not the porter
+    {World w;w.put(World::Params,World::B+0x3d81a88);auto s=w.sampler();CHECK(!porter(s,World::E));} // the inventory component
+    {World w;w.put(World::Params+ComponentOwner,World::E2);auto s=w.sampler();CHECK(!porter(s,World::E));}
+    {World w;w.put(World::Life+LifeParams,World::Params2);auto s=w.sampler();CHECK(!porter(s,World::E));}  // the setter's route differs
+    {World w;w.put(World::Life+BloodValue,1200.f);auto s=w.sampler();CHECK(!porter(s,World::E));}
+    {World w;w.put(World::G+GodField,int32_t(-1));auto s=w.sampler();CHECK(!god(s));}
+    {World w;w.put(World::B+GodSlot,uint64_t(0));auto s=w.sampler();CHECK(!god(s));}
+}
+void onOff(){
+    {World w;auto s=w.sampler();Holder h;auto a=w.api();
+     Gate g=open();g.lab=false;CHECK(!h.on(s,World::E,g,a).empty()&&w.flags()==0&&!h.isOn());
+     g=open();g.thread=false;CHECK(!h.on(s,World::E,g,a).empty()&&w.flags()==0);
+     g=open();g.loaded=false;CHECK(!h.on(s,World::E,g,a).empty()&&w.flags()==0);
+     CHECK(h.on(s,World::E,open(),a).empty()&&h.isOn());
+     CHECK(w.flags()==Held&&w.godValue()==GodOn&&h.godWrites==1);
+     CHECK(h.state(s).rfind("on: flags 0x3800000",0)==0);
+     CHECK(!h.on(s,World::E,open(),a).empty());   // already on
+     h.off(s,a,"command");CHECK(!h.isOn()&&w.flags()==0&&w.godValue()==GodOff&&h.lastOff=="command");}
+    {World w;w.put(World::B+0x27ed519,uint8_t(0x40));auto s=w.sampler();Holder h;auto a=w.api();   // a pin differs: nothing written
+     CHECK(!h.on(s,World::E,open(),a).empty()&&w.flags()==0&&w.godValue()==GodOff);}
+    {World w;w.put(World::E,uint64_t(0));auto s=w.sampler();Holder h;auto a=w.api();
+     CHECK(!h.on(s,World::E,open(),a).empty()&&w.flags()==0);}
+    // Bits the game had before (here NEVER_DEAD and an unrelated bit) stay at off; a god mode above On is left alone.
+    {World w;w.put(World::Params+FlagWord,uint32_t(NeverDead|0x10));w.put(World::G+GodField,GodInvulnerable);
+     auto s=w.sampler();Holder h;auto a=w.api();
+     CHECK(h.on(s,World::E,open(),a).empty()&&w.flags()==(Held|0x10)&&w.godValue()==GodInvulnerable&&h.godWrites==0);
+     h.off(s,a,"command");CHECK(w.flags()==(NeverDead|0x10)&&w.godValue()==GodInvulnerable);}
+    // A god value out of the enum is neither read nor raised.
+    {World w;w.put(World::G+GodField,int32_t(-1));auto s=w.sampler();Holder h;auto a=w.api();
+     CHECK(h.on(s,World::E,open(),a).empty()&&w.godValue()==-1&&h.godWrites==0);}
+}
+void holding(){
+    World w;auto s=w.sampler();Holder h;auto a=w.api();std::vector<std::string> logged;
+    auto log=[&](const std::string& t){logged.push_back(t);};
+    w.put(World::Life+BloodValue,1000.f);CHECK(h.on(s,World::E,open(),a).empty());
+    // The game clears NO_DAMAGE and NO_DAMAGE_HIT in some states: set again on the next tick.
+    w.put(World::Params+FlagWord,uint32_t(NeverDead|0x40));h.tick(s,World::E,open(),a,log);
+    CHECK(w.flags()==(Held|0x40)&&h.reasserts==1);
+    // Something (here a test write) puts the god mode back to Off: raised again.
+    w.put(World::G+GodField,GodOff);h.tick(s,World::E,open(),a,log);CHECK(w.godValue()==GodOn);
+    // Backup refill: below the maximum, set to it with the game's setter; never at 0 (a death the flags did not stop).
+    w.put(World::Life+BloodValue,400.f);h.tick(s,World::E,open(),a,log);
+    CHECK(w.get<float>(World::Life+BloodValue)==1000.f&&h.refills==1);
+    w.put(World::Life+BloodValue,0.f);const unsigned calls=w.bloodCalls;h.tick(s,World::E,open(),a,log);h.tick(s,World::E,open(),a,log);
+    CHECK(w.bloodCalls==calls&&w.bloodAtZero==0&&h.deaths==1&&w.get<float>(World::Life+BloodValue)==0.f);
+    w.put(World::Life+BloodValue,1000.f);
+    // A BT drag in its phase 3: progress set to the release threshold, once; the game does the rest.
+    w.drag();h.tick(s,World::E,open(),a,log);
+    CHECK(w.get<float>(World::T+0x3c8)==100.f&&h.releases==1);
+    h.tick(s,World::E,open(),a,log);CHECK(h.releases==1);   // at the threshold: nothing more
+    CHECK(h.json(s).find("\"on\":true")!=std::string::npos&&h.json(s).find("\"releases\":1")!=std::string::npos);
+}
+void release_(){
+    {World w;auto s=w.sampler();bool wrote=false;
+     CHECK(!release(s,World::E,[&](uint64_t,float){wrote=true;return true;})&&!wrote);}   // no drag
+    {World w;w.drag();w.put(World::T+0x140,uint8_t(4));auto s=w.sampler();bool wrote=false;   // another phase
+     CHECK(!release(s,World::E,[&](uint64_t,float){wrote=true;return true;})&&!wrote);}
+    // The progress changes between the two reads: nothing written.
+    {World w;w.drag();unsigned n=0;w.hook=[&](uint64_t at){if(at==World::T+0x3c8&&++n==2)w.put(World::T+0x3c8,5.f);};
+     auto s=w.sampler();CHECK(!release(s,World::E,[&](uint64_t at,float v){w.put(at,v);return true;}));
+     w.hook=nullptr;CHECK(w.get<float>(World::T+0x3c8)==5.f);}
+}
+void world(){
+    // Off at a world change: another porter, a load, or his parameter component replaced; the old memory is not written.
+    for(int k=0;k<3;++k){World w;auto s=w.sampler();Holder h;auto a=w.api();std::vector<std::string> logged;
+        auto log=[&](const std::string& t){logged.push_back(t);};
+        CHECK(h.on(s,World::E,open(),a).empty());w.put(World::Params+FlagWord,uint32_t(0));
+        Gate g=open();uint64_t e=World::E;
+        if(k==0)e=World::E2;else if(k==1)g.loaded=false;else w.put(World::E+PorterParams,World::Params2);
+        if(k==2){w.put(World::Params2+ComponentOwner,World::E);w.put(World::Life+LifeParams,World::Params2);}
+        h.tick(s,e,g,a,log);
+        CHECK(!h.isOn()&&h.lastOff=="world changed"&&w.godValue()==GodOff);
+        CHECK(w.flags()==0&&w.flags(World::Params2)==0);
+        h.tick(s,e,open(),a,log);CHECK(!h.isOn());}   // without the config key it stays off
+    // With the config key: on in the first settled world, off at the load, on again in the next settled world.
+    {World w;auto s=w.sampler();Holder h;auto a=w.api();std::vector<std::string> logged;
+     auto log=[&](const std::string& t){logged.push_back(t);};h.automatic(true);
+     Gate loading=open();loading.loaded=false;
+     h.tick(s,World::E,loading,a,log);h.tick(s,World::E,loading,a,log);CHECK(!h.isOn()&&logged.size()==1);   // one line per reason
+     h.tick(s,World::E,open(),a,log);CHECK(h.isOn()&&w.flags()==Held);
+     h.tick(s,World::E,loading,a,log);CHECK(!h.isOn());
+     h.tick(s,World::E2,open(),a,log);CHECK(h.isOn()&&w.flags(World::Params2)==Held);
+     h.automatic(false);h.off(s,a,"command");h.tick(s,World::E2,open(),a,log);CHECK(!h.isOn()&&w.flags(World::Params2)==0);}
+}
+int main(){
+    try{commands();reading();onOff();holding();release_();world();}
+    catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<"\n";return 1;}
+    std::cout<<"godmode tests passed\n";return 0;
+}

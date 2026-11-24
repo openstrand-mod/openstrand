@@ -111,6 +111,7 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
     - [Catcher fights anywhere](#catcher-fights-anywhere-spawn-points-keeping-a-territory-listing-it-again-static-2026-11-23-unverified-live)
   - [A catcher fight left running when its area unloads](#a-catcher-fight-left-running-when-its-area-unloads)
   - [Assisting the BT struggle](#assisting-the-bt-struggle)
+  - [Porter invulnerability for the lab (godmode)](#porter-invulnerability-for-the-lab-godmode)
 - Orders, saves, story and weather
   - [Orders: the mission system](#orders-the-mission-system)
   - [Save sections: the game's own serialization over a memory buffer](#save-sections-the-games-own-serialization-over-a-memory-buffer)
@@ -11874,3 +11875,84 @@ at X,Y,Z D m from its point, move helper H path P (its own)`; `bossstate` adds `
 `path_nodes` under `ai.titan_controller` beside each actor's `position`. The live check: ten held titans 15-20 m apart,
 each titan's position sampled for 30 s stays within 15 m (horizontal) of its own point, and every hold line says
 `linked yes` and `(its own)`.
+
+## Porter invulnerability for the lab (godmode)
+
+**Evidence:** Static, 2026-11-24 (read-only disassembly of the pinned executable; nothing called, no live run).
+Fake-memory tests only (`godmode_test.cpp`). The mod's use is `mod/godmode.h`; the command is in
+[debug-menu.md](../docs/reference/debug-menu.md#porter-invulnerability-godmode).
+
+How the game decides whether the porter loses blood or dies, and the switches it has for it. RVAs from `0x140000000`.
+
+**Established - the porter's components.** `E+0x54c0` is the `DSPlayerParamComponent` (type `0x4bc89d0`, size
+`0x83b0`, vtable `0x3d7cb10`), `E+0x54e0` the `DSPlayerLifeComponent` (type `0x4bc8b50`, size `0x3d0`, vtable
+`0x3d7cbb0`): the porter's init looks each up with `FindComponentByType` (`0x22b2a60`) at `0x271fbf6..0x271fc64`. A
+component's owner is at `+0x48` (`EntityComponent_ExportedRemove`, `0x23618c0`). The life component holds blood at
+`+0xc0` of `+0xc4` (constructor `0x26f4a90`; "Blood, stamina and battery: the real values").
+
+**Established - the action-state flags.** The reflected enum `EDSPlayerActionStateExported` (values `0x3d8fd70`, 265
+names, enum record `0x4bd7150`) names bit indices into a bitset at `Params+0x5b0`. The game's helpers set and clear
+one bit through a player state's owner: `0x27e3820` (set) and `0x27ed4f0` (clear) take `*(*(state+0x50)+0x428)`, the
+parameter component (`P+0x428 = *(E+0x54c0)` was read live, "Assisting the BT struggle"), and write
+`[Params + 4*(i>>5) + 0x5b0]`. The ones that matter here:
+
+| Name | Index | Word, bit | Read by |
+|---|---:|---|---|
+| `NO_DAMAGE` | `0xd7` | `Params+0x5c8`, 23 | Blood setter `0x27400f0` (`0x2740120`): a value below the current blood is not written. The second gauge setter `0x273f680` (`0x273f69f`) the same. |
+| `NO_DAMAGE_HIT` | `0xd8` | `Params+0x5c8`, 24 | The porter's damage routine `0x271c150` (`0x271c20c`): jumps past the whole hit (add-blood `0x27023c0`, hit reactions) to its end `0x271c853`. Also `0x28d4297` skips a sub-state 5 request after a height check. |
+| `NEVER_DEAD` | `0xd9` | `Params+0x5c8`, 25 | Blood setter (`0x2740106`): the value is raised to at least 1.0 (`0x3b87f94`) before it is written. |
+| `NO_DAMAGE_ONCE`, `NO_DAMAGE_HIT_ONCE`, `NEVER_DEAD_ONCE` | `0xf9`..`0xfb` | `Params+0x5cc`, 25..27 | The same sites; inside the `VOLATILE_START`..`VOLATILE_END` range (`0xf3`..`0x105`), so per frame. |
+
+The blood setter reads the flags through `*(S+0x98)` (`0x27400f6`), S the life component; the damage routine through
+`*(rdi+0x98)` (`0x271c1ec`), and the parameter component's `MsgDamage` handler `0x271bc60` (its message table
+`0x4bc8c10`, referenced from the type at `0x4bc8a48`) calls it with `*(Params+0x2e0)`. **Inferred:** `*(S+0x98)` is the
+parameter component; the mod requires it to equal `*(E+0x54c0)` before it writes. **Established - the game clears
+some of them:** `0x2855818` clears `NO_DAMAGE`, `0x285c47c` and `0x28e2b28` clear `NO_DAMAGE_HIT`, `0x285cbd7` and
+`0x28fe9e5` set `NO_DAMAGE_HIT` (state code). No constant-index clear of `NEVER_DEAD` was found; data-driven state lists
+(`0x28c32cf` stores `0xd6`/`0xd9`/`0xd7` into one) may still change them. So a holder sets the bits again whenever they
+are missing.
+
+**Established - the game's debug god mode.** A settings object at `*(image+0x7be6a50)` has script methods (table
+`0x4f10b58..`): `SaveConfig`, `IsSPAllUnlocked`, `SetMPAllUnlocked`, `SetNoInactivityCheck`, `SetGodMode` (`0x38282b0`:
+clamps to 0..2 and stores `+0x24`), `GetGodMode` (`0x38282f0`), `EnableInfiniteAmmo`, ... The enum `EGodMode` (`0x3f5abb0`)
+is Off 0, On 1, Invulnerable 2. `ControlledEntity` (vtable `0x3ee9140`) slot `+0x70` is `0x34f6f20`: true when the
+entity's controlling player (virtual `+0xd0`) is local (`+0x78` set, `+0x79` clear) and god mode is 2, else the base
+`0x2350c60` (destructibility `E+0xc0` present: its byte `+0x58`, which `Entity_ExportedSetInvulnerable` writes through
+`0x23ecfd0`; absent: **true**). `0x34f6ee0` (god mode at least 1 for that local player) is called by the humanoid
+lethal-damage handler `0x373d270` (`MsgLethalDamageApplied` in the humanoid table `0x4ec1830`): with god mode or
+invulnerability and no forcing damage flag (`+0x18 & 6`) it only sets the message's byte `+0xc0` (inferred: its
+`DeathAborted` member) and returns; also by `0x36d3c43`, `0x35373a4`
+and `0x360c4c2`. `DSPlayerEntity` (vtable `0x3d7d0d8`) overrides `+0x70` with `0x3738260` (a check on `E+0x5d0`, then
+`0x34f6f20`). `ControlledEntity_ExportedIsGodMode` is `0x34fd640`. `0x262a6d5` copies "god mode at least 1" into bit 2
+of a player record's `+0x138` (packed like network player data; its use is **unknown**). The DS player's own damage
+path (`0x271bc00` -> `0x271c150`) does not read god mode: for blood the flags above are what count. Who sets god mode
+in a retail game is **unknown** (the script table is the only writer found).
+
+**Established - deaths the switches do not reach.**
+
+- A catcher's catch: `0x2a2cb91..0x2a2ccf6` (catcher base, on its animation text event `0x1f3aa0f8`) sets the
+  annihilation point in the catcher manager (`*(image+0x7bee060)+0x2d0`) and requests game state bit 17 (`0x20000`, the
+  annihilation candidate) through `0x2dce3d0`, with no check of the porter's flags, god mode or blood. The live titan
+  catch (the porter's height rose to about 187, then Game Over) and the whale's tar (Game Over with Annihilation after
+  about 46 s) are presumed to be this sequence; which porter state they hold him in is **unknown**.
+- The BT drag (player state slot 16, sub-state 4; "Assisting the BT struggle") ends at the catcher unless it is let go.
+  The game lets go when the drag's progress `T+0x3c8` reaches `Params+0x1144`; at the drag path's end it adds
+  `Params+0x1160 * T+0x2c8`, 100 of 100 in the live probe of 2026-11-22. The mod writes the threshold in internal phase 3
+  (the same guard as `group_pull_free`), and the game's own exit cleans up. Whether a titan's grab or the whale's tar
+  passes through this sub-state is **unknown**.
+- Blood reaching zero posts game state bit 42 (`0x27401ef`); the death state (`0x28fd5a2`) posts the same. The death
+  states' own zeroing goes through the setter too (`0x28d43ce`..`0x28d46d2`, `0x28fd717`), so `NEVER_DEAD` floors it at
+  1; a death state entered by another route (a script's `DSPlayerSystem_sExportedSetDeath`) is not stopped.
+
+**What `godmode on` writes (In development, not yet run live).** The three bits `Params+0x5c8 |= 0x3800000` every tick
+they are missing; god mode `*(image+0x7be6a50)+0x24` raised from 0 to 1 (On; 2 is not used, since it changes
+`IsInvulnerable` for every caller, AI included); blood set to its maximum with the setter when lower and above zero;
+a drag let go at its threshold. Pinned before any write: the setter's first 52 bytes, the `NO_DAMAGE_HIT` test at
+`0x271c20c`, the flag helper `0x27ed4f0` and its `+0x5b0` store at `0x27ed519`, and the god-mode compare at `0x34f6efe`.
+At off: only the bits it added are cleared, and god mode is put back when it is still 1. At a world change nothing of
+the old porter is written.
+
+**Live check to run:** `godmode on`, then let a lab titan reach the porter and a whale attack and flood the area.
+Expect `godmode.flags` 58720256 (`0x3800000`) and `godmode.blood` equal to `full` in the status JSON throughout, rising
+`reasserts` when the game clears a flag, and no Game Over from blood. A Game Over with Annihilation from a titan grab
+or the tar would confirm the uncovered catcher path above; `releases` counts BT drags let go.
