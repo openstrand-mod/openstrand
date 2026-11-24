@@ -27,7 +27,7 @@ at once. A kind refused in this build carries its reason; a job may name it and 
 | `gazer` | BT (`btareas.h`) | resident (pool 256) | roam | Ready; not run live |
 | `jellyfish` | BT | resident (pool 400) | roam | Ready; not run live |
 | `btarea` | BT | resident; the game's rain at the point, spread is its radius (10..500 m), count gazers in it | roam | Ready; not run live |
-| `hands` | BT (`btareas.h` `handsAt`) | the game's own hunter crowd request (`0x29b8b50`) at the point, one crowd | roam | Ready; not run live |
+| `hands` | BT (`btareas.h` `handsAt`) | the game's rain at the point (spread: its radius), then the game's own hunter crowd request (`0x29b8b50`) inside it, one crowd | roam | Ready; not run live (asked in clear weather it did not show) |
 | `mule`, `demens` | MULE (`muleat.h`) | streamed on demand | roam | Ready; not run live |
 | `mule_friendly` | mule | muleat clones area02's own friendly MULE unit while the porter is in that region | roam | Ready; not run live |
 | `soldier` | human (`humanload.h`) | WW1 area file streamed on demand | roam | Ready; live 2026-11-24 (humanload, warriorat) |

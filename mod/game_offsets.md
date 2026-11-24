@@ -12920,7 +12920,12 @@ has run in a game.
   place at `+0x58` copied to `+0x128`, the porter's to `+0x140`) asks with radius 45 unless a titan's fight runs.
   `0x29b99c0(H)` gives the crowd back (the reference at `+0x158` released, message `0x7b6ce2af`); `0x29b9660` (the crowd
   entity's removal) clears the weak reference `H+0x140` when it names that entity. The registry's `hands` (btareas.h
-  `handsAt`, `handsRelease`) asks for one crowd at the point and gives it back. Not run live.
+  `handsAt`, `handsRelease`) asks for one crowd at the point and gives it back.
+- Live hd2 (2026-11-25): asked in clear weather at the porter, the request kept a crowd at `+0x158` but `+0x140` stayed
+  0 and nothing showed (no rain, no tar). The queued task `0x29b7460` sends the object at `+0x158` a message (through
+  `0x235c990`) with a ground transform facing the porter (`0x283ec70`); what makes the crowd show and sets `+0x140` is
+  not read. The registry's `hands` now brings the game's rain over the point first (the `btarea` route, radius 60 at
+  least, no gazers) and asks for the crowd inside it; both are given back together. Not run live.
   `*(image+0x7becbc0)` is the catcher jellyfish manager.
 - **BT units** in `M = *(image+0x7bbb8c0)`: gazer unit vtable `0x3da58a8`, jellyfish unit `0x3da81d8` (both also read
   live by `unitcensus`, 2026-11-24: gazer pool 256 with `R+0x24` 15, jellyfish pool 400). A gazer actor's live life
