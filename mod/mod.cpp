@@ -141,6 +141,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "godmode.h"
 #include "muleat.h"
 #include "weaponslots.h"
+#include "mulepool.h"
 #include "btareas.h"
 #include "arenakinds.h"
 #include "arenaload.h"
@@ -8127,6 +8128,11 @@ struct Runtime final:ds::Transport {
             // An unavailable pose (main menu, loading) is NORMAL: presence stays gated until a pose is available.
             openPresenceLog(path);
             sampler=openSampler();stages.sampler=sampler.get();
+            // The MULE manager's actor pool (mulepool.h): written now or never, before the game builds the manager.
+            {const unsigned want=config.muleActorPool?config.muleActorPool:(config.puppetProbe||config.strandbox)?512u:256u;uint32_t wrote=256;
+             const auto why=mod::mulepool::install(*sampler,want,wrote);
+             note(why.empty()?("MULEPOOL actor pool "+std::to_string(wrote)+(wrote!=256?" (patched at start-up; the game's registry bounds it to "+std::to_string(mod::mulepool::Max)+")":" (the game's)")+"\n").c_str()
+                             :("MULEPOOL actor pool left at 256: "+why+"\n").c_str());}
             vehicleCommand=path.parent_path()/"puppet.vehicle";storyFolder=path.parent_path();storyCommand=path.parent_path()/"puppet.story";
             vehicleMonitor=std::make_unique<mod::vehicle::Monitor>(*sampler);
             environmentCommand=path.parent_path()/"puppet.environment";

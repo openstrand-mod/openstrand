@@ -45,6 +45,7 @@ feature's design document.
 | `game_thread` | bool | false | The mod's work runs on the game thread | [doc](features/presence.md#game-thread-dispatch-and-the-one-shot-actor-probe) |
 | `puppet_probe` | bool | false | Allows the game calls that make and move bodies and the other in-game writes | [doc](features/presence.md#game-thread-dispatch-and-the-one-shot-actor-probe) |
 | `lab_godmode` | bool | false | Lab only: the porter kept alive (`godmode on`) in every settled world, for showcase screenshots | [doc](debug-menu.md#porter-invulnerability-godmode) |
+| `mule_actor_pool` | integer | 0 | The MULE manager's actor pool, set at start-up (each MULE, Demens and soldier takes one entry): 0 is 512 with `puppet_probe` or the Strandbox, else the game's 256; at most 494, what the game's object registry holds (256..8192 accepted, clamped) | [doc](../../mod/game_offsets.md#the-mule-managers-actor-pool-crash-ov3) |
 | `virtual_pad` | bool | false | Scripted input for test runs | [doc](../contributing/testing.md#live-test-commands-per-process-stamp-guarded) |
 | `auto_continue` | bool | false | From the title screen, continues the last save with no menu input | [doc](../contributing/testing.md#live-test-commands-per-process-stamp-guarded) |
 | `impairment` | bool | false | A 15..65 ms presence delivery delay, for runs that stand in for an internet link | [doc](#the-config-file) |

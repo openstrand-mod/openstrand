@@ -12934,6 +12934,20 @@ patch stays off until a live read of `A+0x5dc0` (now printed by `spawned` and `m
 3000") shows the headroom. If N is well under 3000, `mule_actor_pool` can patch both immediates (and the 160 is not
 needed) to 256 + (3000 - N - margin).
 
+**The registry itself (read 2026-11-25).** `*(image+0x7bfd940)` is made at `0x2e0d0f3` (`0x1a0d9d0(0x64b0)`, zeroed,
+constructor `0x2f1e7d0`), in the same game init `0x2e0d090` that makes the MULE manager (`0x2e0d935`); 22 pools add
+to it (`A[count++]`, about 60 sites read or add `A+0x5dc0`, none checks a bound; `0x2f3d9d2` walks to the count).
+The 3000 pointers are inline from `A+0` and the registry's own fields follow at `A+0x5dc0..0x64b0` at fixed offsets,
+so the array cannot grow without moving every one of those fields: **3000 is a real limit**. Live (hw2,
+2026-11-25): 2698 used at open ground and at a MULE camp, the 256 included.
+
+**`mule_actor_pool` (mulepool.h, fake tests only).** At the mod's start (the proxy calls `mod_init` at the renderer's
+first shader call), with `puppet_probe` or the Strandbox (or the key), both `mov edx,0x100` (`0x2aedc9e`, `0x2afc9c6`)
+become the wanted size, clamped to 256 + (3000 - 2698 - 64) = **494**, only when both read exactly as pinned and both
+`*(image+0x7bf09d8)` and `*(image+0x7bfd940)` are still null (the game has not built them yet). Otherwise nothing is
+written and `MULEPOOL actor pool left at 256: ...` says why. **Not confirmed live:** that the mod starts before
+`0x2e0d090` runs (the null check decides it each start). The pacing reads the pool's real size.
+
 What the mod does: muleat refuses a request (before streaming and again before the first insertion) when the 256's
 free entries less 8 for the camps do not hold its count; the registry's soldiers wait for room the same way.
 `spawned` and `mulecensus` print the pool's free entries.
