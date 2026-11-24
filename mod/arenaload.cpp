@@ -9,6 +9,20 @@ std::string hex(uint64_t v){std::ostringstream o;o<<"0x"<<std::hex<<v;return o.s
 std::string text(const Uuid& u){return arenaplan::hexUuid(u);}
 std::string num(double v){std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<v;return o.str();}
 const char* name(Boss b){return b==Boss::Titan?"titan":"whale";}
+const arenakinds::KindInfo& kindInfo(const Api& api,Kind k){
+    if(api.lookupKind)if(const auto* p=api.lookupKind(k))return *p;
+    return arenakinds::info(k);
+}
+std::optional<Kind> commandKind(const Command& c){
+    if(c.kind)return c.kind;
+    if(c.boss)return arenakinds::ofBoss(*c.boss);
+    return std::nullopt;
+}
+Storage storageOf(const Api& api,const arenakinds::KindInfo& info){
+    if(api.storageFor)return api.storageFor(info.kind);
+    if(info.planBoss&&api.storage)return api.storage(*info.planBoss);
+    return {};
+}
 Uuid uuid(const char* digits){Uuid u{};for(size_t i=0;i<16;++i)u[i]=uint8_t(std::stoul(std::string(digits+2*i,2),nullptr,16));return u;}
 bool zero(const Uuid& u){return std::all_of(u.begin(),u.end(),[](uint8_t b){return b==0;});}
 struct Pin {uint64_t rva;std::array<uint8_t,16> bytes;};
@@ -257,14 +271,14 @@ uint64_t streamManager(const discovery::Sampler& s,std::string& why){
 }
 // The engine's entry the mod linked still names the arena's Location and UUID. A load that dropped it (or gave its memory
 // to something else) leaves the mod's handle pointing at another object: nothing may be asked of it then.
-bool entryNames(const discovery::Sampler& s,uint64_t entry,Boss boss){
+bool entryNames(const discovery::Sampler& s,uint64_t entry,const arenakinds::KindInfo& info){
     uint64_t location=0;Uuid target{};
 #ifdef MUTANT_ARENALOAD_ENTRYGONE
     return true;
 #endif
-    return entry&&rd(s,entry,location)&&rd(s,entry+EntryUuid,target)&&target==objectsUuid(boss)&&cstr(s,location)==objectsLocation(boss);
+    return entry&&rd(s,entry,location)&&rd(s,entry+EntryUuid,target)&&target==info.objectsUuid&&cstr(s,location)==info.objectsLocation;
 }
-bool streamApi(const Api& a){return a.storage&&a.link&&a.request&&a.unlink&&a.place&&a.poke&&a.list&&a.unlist;}
+bool streamApi(const Api& a){return (a.storage||a.storageFor)&&a.link&&a.request&&a.unlink&&a.place&&a.poke&&a.list&&a.unlist;}
 // The mod's reference as it reads now.
 struct Mine {bool readable=false;uint64_t handle=0,entry=0,word=0,object=0;uint8_t flags=0;Uuid target{};};
 Mine mine(const discovery::Sampler& s,uint64_t ref){
@@ -333,12 +347,13 @@ void holders(const discovery::Sampler& s,std::ostream& out,const std::string& he
     out<<head<<"streaming map: "<<size<<" buckets, "<<entries<<" entries, "<<collections<<" loaded collections read, "<<found<<" holder(s) found\n";
 }
 }
-const char* objectsLocation(Boss b){return b==Boss::Titan?"levels/worlds/_l400_area04/leveldata/gl_ld/gl_ld_mission/00610/enemy/scenes/scn_00610_titan_resource"
-                                                         :"levels/worlds/_l100_area01/leveldata/gl_ld/gl_ld_mission/00640/enemy/scenes/scn_00640_bt_catcher_objects";}
-Uuid objectsUuid(Boss b){return uuid(b==Boss::Titan?"7d6fe06cd3b14947a8323d3cd9601fd5":"6569475c572d451f8d696a35d4f178b3");}
-Uuid sceneUuid(Boss b){return uuid(b==Boss::Titan?"417f324c37f141738f46ec77921743d7":"20c856a9f6eb4f9686f2030869ef3a28");}
-Uuid territoryUuid(Boss b){return uuid(b==Boss::Titan?"25077d01fc7d3cc5a0e6b02e0e77d380":"7506205c5d4933c09ab82d917f223e75");}
-uint8_t catcherType(Boss b){return b==Boss::Titan?3:2;}
+const char* objectsLocation(Boss b){return arenakinds::info(arenakinds::ofBoss(b)).objectsLocation;}
+Uuid objectsUuid(Boss b){return arenakinds::info(arenakinds::ofBoss(b)).objectsUuid;}
+Uuid sceneUuid(Boss b){return arenakinds::info(arenakinds::ofBoss(b)).sceneUuid;}
+Uuid territoryUuid(Boss b){return arenakinds::info(arenakinds::ofBoss(b)).territoryUuid;}
+uint8_t catcherType(Boss b){return arenakinds::info(arenakinds::ofBoss(b)).catcherType;}
+uint8_t catcherType(Kind k){return arenakinds::info(k).catcherType;}
+const char* kindName(Kind k){return arenakinds::info(k).name;}
 std::optional<Command> parse(const std::string& line,const std::string& stamp){
     std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
     if(w.size()<2)return std::nullopt;
@@ -348,33 +363,42 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
     (void)stamp;
 #endif
     w.pop_back();Command c;
-    auto boss=[](const std::string& t)->std::optional<Boss>{if(t=="titan")return Boss::Titan;if(t=="whale")return Boss::Whale;return std::nullopt;};
+    auto bindKind=[&](const std::string& t)->bool{
+        const auto k=arenakinds::findByName(t);if(!k)return false;
+        const auto& info=arenakinds::info(*k);c.kind=*k;c.boss=info.planBoss;c.uuid=info.sceneUuid;return true;};
     if((w[0]=="arenaloaded"||w[0]=="arenaunload")&&w.size()<=2){
         c.verb=w[0]=="arenaloaded"?Verb::Loaded:Verb::Unload;
-        if(w.size()==2){c.boss=boss(w[1]);if(!c.boss)return std::nullopt;}
+        if(w.size()==2&&!bindKind(w[1]))return std::nullopt;
         return c;}
     if(w[0]=="arenascene"&&w.size()==2){
-        c.verb=Verb::Scene;c.boss=boss(w[1]);
-        if(c.boss){c.uuid=sceneUuid(*c.boss);return c;}
+        c.verb=Verb::Scene;
+        if(bindKind(w[1]))return c;
         if(w[1].size()!=32||w[1].find_first_not_of("0123456789abcdef")!=std::string::npos)return std::nullopt;
         c.uuid=uuid(w[1].c_str());if(zero(c.uuid))return std::nullopt;
         return c;}
     if(w[0]=="arenaload"&&w.size()>=2&&w.size()<=5){
         if((w.size()==4&&w[2]=="template")||(w.size()==5&&!(w[2]=="template"&&w[3]=="pool")))return std::nullopt;
-        c.verb=Verb::Load;c.boss=boss(w[1]);if(!c.boss)return std::nullopt;
-        if(w.size()==3&&w[2]=="template"){c.templateRoute=true;c.uuid=sceneUuid(*c.boss);return c;}
+        c.verb=Verb::Load;if(!bindKind(w[1]))return std::nullopt;
+        if(w.size()==3&&w[2]=="template"){c.templateRoute=true;return c;}
         if(w.size()==5&&w[2]=="template"&&w[3]=="pool"){
             if(w[4].empty()||w[4].size()>2||w[4].find_first_not_of("0123456789")!=std::string::npos)return std::nullopt;
             const uint32_t n=uint32_t(std::stoul(w[4]));if(n<1||n>PoolCeiling)return std::nullopt;
-            c.templateRoute=true;c.pool=n;c.uuid=sceneUuid(*c.boss);return c;}
+            c.templateRoute=true;c.pool=n;return c;}
         if(w.size()>=3){if(w[2]!="scene")return std::nullopt;c.sceneRoute=true;}
         if(w.size()==4){if(w[3]!="0"&&w[3]!="1"&&w[3]!="2")return std::nullopt;c.mode=uint32_t(w[3][0]-'0');}
-        c.uuid=sceneUuid(*c.boss);return c;}
+        return c;}
     return std::nullopt;
 }
 bool scene(const discovery::Sampler& s,const Command& c,const Gate& g,const Api& api,const State& state,const Log& log){
-    const std::string head=std::string("ARENASCENE ")+(c.boss?name(*c.boss):text(c.uuid).c_str())+": ";
+    const auto ck=commandKind(c);
+    const std::string head=std::string("ARENASCENE ")+(ck?kindName(*ck):text(c.uuid).c_str())+": ";
     if(auto why=gateWhy(g);!why.empty()){log(head+"refused: "+why+"\n");return false;}
+    if(ck&&!c.boss&&zero(c.uuid)){
+        const auto& info=kindInfo(api,*ck);
+        log(head+"kind "+info.name+" (type "+std::to_string(info.catcherType)+"): "+
+            (info.locationKnown?std::string("Location \"")+info.objectsLocation+"\" UUID "+text(info.objectsUuid)+" (no single replay scene UUID recorded)"
+                               :arenakinds::refusal(info))+"\n");
+        return true;}
     Tree t;std::string why;
     if(!tree(s,t,why)){log(head+"refused: "+why+"\n");return false;}
     std::ostringstream out;uint16_t here=0xffff;const bool areaKnown=area(s,here);
@@ -454,7 +478,7 @@ static bool loadScene(const discovery::Sampler& s,const Command& c,const Gate& g
 #endif
     std::ostringstream out;
     out<<head<<"scene to load "<<line(L)<<"\n";
-    State next;next.active=true;next.boss=boss;next.large=L.at;next.largeUuid=L.original;next.freeMission=d->freeMission;
+    State next;next.active=true;next.boss=boss;next.kind=arenakinds::ofBoss(boss);next.large=L.at;next.largeUuid=L.original;next.freeMission=d->freeMission;
     if(d->useFact){
         next.resourceUuid=d->plan->resourceKey;next.factSet=true;
         api.activate(d->plan->resourceKey,true,d->freeMission);
@@ -526,10 +550,12 @@ static bool unloadScene(const discovery::Sampler& s,const Gate& g,const Api& api
     state=State{};log(out.str());return true;
 }
 // ---- By Location: the mod's own streaming reference ----
-static bool loadStream(const discovery::Sampler& s,Boss boss,bool templated,uint32_t pool,const Gate& g,const Api& api,State& state,const Log& log){
-    const std::string head=std::string("ARENALOAD ")+name(boss)+": ";
+static bool loadStream(const discovery::Sampler& s,Kind kind,bool templated,uint32_t pool,const Gate& g,const Api& api,State& state,const Log& log){
+    const auto& info=kindInfo(api,kind);
+    const std::string head=std::string("ARENALOAD ")+info.name+": ";
     auto refuse=[&](const std::string& why){log(head+"refused: "+why+"; nothing written\n");return false;};
     if(auto why=gateWhy(g);!why.empty())return refuse(why);
+    if(auto no=arenakinds::refusal(info);!no.empty())return refuse(no);
 #ifndef MUTANT_ARENALOAD_POOL_LIMIT
     if(pool>std::min(g.poolLimit,PoolCeiling))return refuse("pool "+std::to_string(pool)+" is above "+std::to_string(std::min(g.poolLimit,PoolCeiling))
                                                         +" (the lab's keyed-fight limit raises it: multiboss cap N)");
@@ -541,36 +567,38 @@ static bool loadStream(const discovery::Sampler& s,Boss boss,bool templated,uint
     if(!M)return refuse(why);
     Tree t;if(!tree(s,t,why))return refuse(why);
 #ifndef MUTANT_ARENALOAD_REGISTERED
-    if(!find(s,t,sceneUuid(boss)).empty())return refuse(std::string("this world registers the arena's scene: its own load is `arenaload ")+name(boss)+" scene`");
+    if(!zero(info.sceneUuid)&&!find(s,t,info.sceneUuid).empty())return refuse(std::string("this world registers the arena's scene: its own load is `arenaload ")+info.name+" scene`");
 #endif
     uint64_t C=0;
     if(!rd(s,s.base+CatcherSlot,C)||!C)return refuse("no catcher manager (not in the world)");
 #ifndef MUTANT_ARENALOAD_STREAMLISTED
-    if(territory(s,territoryUuid(boss)).listed)return refuse("the arena's territory is already listed here: catcherkeep takes it as it is");
+    if(!zero(info.territoryUuid)&&territory(s,info.territoryUuid).listed)return refuse("the arena's territory is already listed here: catcherkeep takes it as it is");
 #endif
     if(!streamApi(api))return refuse("no streaming adapter");
-    const Storage st=api.storage(boss);const Mine m=mine(s,st.ref);uint64_t words=0;uint8_t active=1;
-    if(!st.ref||!st.location||!st.record||!m.readable||!rd(s,st.location,words)||cstr(s,words)!=objectsLocation(boss)||!rd(s,st.record+SceneActive,active)||active)
+    const Storage st=storageOf(api,info);const Mine m=mine(s,st.ref);uint64_t words=0;uint8_t active=1;
+    if(!st.ref||!st.location||!st.record||!m.readable||!rd(s,st.location,words)||cstr(s,words)!=info.objectsLocation||!rd(s,st.record+SceneActive,active)||active)
         return refuse("the mod's reference, Location or scene record is not prepared");
 #ifndef MUTANT_ARENALOAD_CLEAN
     if(m.entry||m.flags)return refuse("the mod's reference is linked already (entry "+hex(m.entry)+", flags "+hex(m.flags)+"): arenaunload first");
 #endif
-    api.link(st.ref,st.location,objectsUuid(boss));
+    api.link(st.ref,st.location,info.objectsUuid);
     const Mine linked=mine(s,st.ref);
 #ifndef MUTANT_ARENALOAD_LINKED
-    if(!linked.readable||!linked.entry||linked.target!=objectsUuid(boss)||(linked.word&0xfffffffffffffull)!=M){
+    if(!linked.readable||!linked.entry||linked.target!=info.objectsUuid||(linked.word&0xfffffffffffffull)!=M){
         if(linked.readable&&linked.entry)api.unlink(st.ref);
         log(head+"refused: the link did not give an entry for the Location and UUID (entry "+hex(linked.entry)+"); unlinked again, nothing requested\n");return false;}
 #endif
     api.request(st.ref,StreamLevel);
-    State next;next.active=true;next.stream=true;next.boss=boss;next.manager=M;next.ref=st.ref;next.entry=linked.entry;next.record=st.record;next.templated=templated;next.pool=pool;
+    State next;next.active=true;next.stream=true;next.kind=kind;if(info.planBoss)next.boss=*info.planBoss;
+    next.manager=M;next.ref=st.ref;next.entry=linked.entry;next.record=st.record;next.templated=templated;next.pool=pool;
     state=next;
-    log(head+"linked the mod's reference to Location \""+objectsLocation(boss)+"\" UUID "+text(objectsUuid(boss))+" (0x1de3f30): "+describe(s,link(s,st.ref))+"\n"+
+    log(head+"linked the mod's reference to Location \""+info.objectsLocation+"\" UUID "+text(info.objectsUuid)+" (0x1de3f30): "+describe(s,link(s,st.ref))+"\n"+
         head+"requested it (0x1ddf0f0, level "+std::to_string(StreamLevel)+"); the game streams it. Poll arenaloaded; arenaunload gives it back\n");
     return true;
 }
 static Progress loadedStream(const discovery::Sampler& s,const Gate&,const Api& api,State& state,const Log& log){
-    const Boss boss=state.boss;const std::string head=std::string("ARENALOAD ")+name(boss)+": ";
+    const auto& info=kindInfo(api,state.kind);
+    const std::string head=std::string("ARENALOAD ")+info.name+": ";
     auto refuse=[&](const std::string& why){log(head+"arenaloaded refused: "+why+"\n");return Progress::Refused;};
     auto wait=[&](const std::string& why){log(head+"waiting: "+why+"\n");return Progress::Waiting;};
     std::string why;const uint64_t M=streamManager(s,why);const Mine m=mine(s,state.ref);
@@ -579,7 +607,7 @@ static Progress loadedStream(const discovery::Sampler& s,const Gate&,const Api& 
     if(M!=state.manager||!m.readable||m.entry!=state.entry||(m.word&0xfffffffffffffull)!=M)
         return refuse("the streaming manager or the mod's link changed since arenaload: arenaunload clears the receipt and calls nothing");
 #endif
-    if(!entryNames(s,state.entry,boss))return refuse("the streaming entry "+hex(state.entry)+" no longer names the arena's Location and UUID (a load dropped it?): arenaunload clears the receipt and calls nothing");
+    if(!entryNames(s,state.entry,info))return refuse("the streaming entry "+hex(state.entry)+" no longer names the arena's Location and UUID (a load dropped it?): arenaunload clears the receipt and calls nothing");
     if(!(m.flags&0x80)||!m.object)return wait("the collection is streaming (reference flags "+hex(m.flags)+", no object yet)");
     uint64_t vt=0;std::vector<uint64_t> all;
 #ifndef MUTANT_ARENALOAD_COLLECTION
@@ -588,20 +616,20 @@ static Progress loadedStream(const discovery::Sampler& s,const Gate&,const Api& 
     (void)vt;
 #endif
     if(!objects(s,m.object,all))return refuse("the collection's object list is unreadable");
-    uint64_t T=0;Uuid key=territoryUuid(boss);
-    for(uint64_t o:all){Uuid u{};if(o&&rd(s,o+8,u)&&u==key){T=o;break;}}
+    uint64_t T=0;Uuid key=info.territoryUuid;
+    if(!zero(key))for(uint64_t o:all){Uuid u{};if(o&&rd(s,o+8,u)&&u==key){T=o;break;}}
     if(!T){
         // No instance in a file: its territory objects are templates (the class the catcher manager lists).
         std::vector<size_t> templates;std::ostringstream found;
-        for(size_t i=0;i<all.size();++i){uint64_t c=0;
-            if(!all[i]||!rd(s,all[i],c)||c!=s.base+TerritoryClass)continue;
+        for(size_t i=0;i<all.size();++i){
+            if(!all[i]||!arenakinds::isTerritory(s,all[i]))continue;
             Uuid u{};uint64_t resource=0;std::array<double,3> at{};rd(s,all[i]+8,u);rd(s,all[i]+TerritoryResource,resource);rd(s,all[i]+TerritoryCentre,at);
             templates.push_back(i);found<<" index "<<i<<" "<<hex(all[i])<<" UUID "<<text(u)<<" unit resource "<<hex(resource)<<" at "<<num(at[0])<<" "<<num(at[1])<<" "<<num(at[2])<<";";}
         std::ostringstream classes;size_t shown=0;
         for(uint64_t o:all){uint64_t c=0;if(shown++<48&&o&&rd(s,o,c))classes<<" "<<hex(c-s.base);}
 #ifndef MUTANT_ARENALOAD_TEMPLATE
         if(!state.templated)return refuse("the collection "+hex(m.object)+" ("+std::to_string(all.size())+" objects) holds no object with the territory UUID "+text(key)+
-            " (a scene's instance); DSCatcherTerritoryLocator templates:"+(templates.empty()?" none;":found.str())+" classes:"+classes.str()+"; `arenaload "+name(boss)+
+            " (a scene's instance); DSCatcherTerritoryLocator templates:"+(templates.empty()?" none;":found.str())+" classes:"+classes.str()+"; `arenaload "+info.name+
             " template` takes a single template; arenaunload gives the request back");
 #endif
 #ifndef MUTANT_ARENALOAD_TEMPLATEONE
@@ -627,7 +655,7 @@ static Progress loadedStream(const discovery::Sampler& s,const Gate&,const Api& 
             // it once, at 0x22f713a). Only for this file's resource, of the boss's type, while no unit names it.
             uint32_t before=0,after=0;uint8_t type=0xff;std::string busy;
             if(!rd(s,R+ResourcePool,before)||!rd(s,R+ResourceType,type))return refuse("the unit resource "+hex(R)+"'s pool (R+0x20) or type is unreadable; nothing written");
-            if(type!=catcherType(boss))return refuse("the unit resource "+hex(R)+" is of catcher type "+std::to_string(type)+", not the "+name(boss)+"'s; nothing written");
+            if(type!=info.catcherType)return refuse("the unit resource "+hex(R)+" is of catcher type "+std::to_string(type)+", not the "+info.name+"'s; nothing written");
             if(before<1||before>PoolCeiling)return refuse("the unit resource's pool reads "+std::to_string(before)+" (1.."+std::to_string(PoolCeiling)+" expected); nothing written");
 #ifndef MUTANT_ARENALOAD_POOL_UNIT
             if(!unitless(s,R,busy))return refuse(busy+": its pool was read when it was made; nothing written");
@@ -680,7 +708,8 @@ static Progress loadedStream(const discovery::Sampler& s,const Gate&,const Api& 
     return Progress::Complete;
 }
 static bool unloadStream(const discovery::Sampler& s,const Gate& g,const Api& api,State& state,const Log& log){
-    const Boss boss=state.boss;const std::string head=std::string("ARENALOAD ")+name(boss)+": ";
+    const auto& info=kindInfo(api,state.kind);
+    const std::string head=std::string("ARENALOAD ")+info.name+": ";
     auto refuse=[&](const std::string& why){log(head+"arenaunload refused: "+why+"; nothing written\n");return false;};
 #ifndef MUTANT_ARENALOAD_STREAMBUSY
     if(g.farFight)return refuse("a far fight borrows a territory: catcherat_end and catcherfar_drop first");
@@ -699,7 +728,7 @@ static bool unloadStream(const discovery::Sampler& s,const Gate& g,const Api& ap
         log(head+"the streaming manager or the mod's link changed since arenaload (manager "+hex(now)+", entry "+hex(m.entry)+"): receipt cleared, nothing called\n");
         state=State{};return true;}
 #endif
-    if(!entryNames(s,state.entry,boss)){
+    if(!entryNames(s,state.entry,info)){
         log(head+"the streaming entry "+hex(state.entry)+" no longer names the arena's Location and UUID (a load dropped it?): receipt cleared, nothing called; "
             "the mod's handle stays as it is, so a new arenaload is refused until the game restarts\n");
         state=State{};return true;}
@@ -743,17 +772,21 @@ static bool unloadStream(const discovery::Sampler& s,const Gate& g,const Api& ap
     state=State{};log(out.str());return true;
 }
 bool load(const discovery::Sampler& s,const Command& c,const Gate& g,const Api& api,State& state,const Log& log){
-    if(c.verb!=Verb::Load||!c.boss)return false;
-    return c.sceneRoute?loadScene(s,c,g,api,state,log):loadStream(s,*c.boss,c.templateRoute,c.pool,g,api,state,log);
+    const auto kind=commandKind(c);
+    if(c.verb!=Verb::Load||!kind)return false;
+    if(c.sceneRoute){
+        if(!c.boss){log(std::string("ARENALOAD ")+kindName(*kind)+": refused: the scene route is only for mission-plan bosses (titan, whale); use `arenaload "+kindName(*kind)+" template`; nothing written\n");return false;}
+        return loadScene(s,c,g,api,state,log);}
+    return loadStream(s,*kind,c.templateRoute,c.pool,g,api,state,log);
 }
 Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& state,const Log& log){
     if(!state.active||!state.stream)return loadedScene(s,g,state,log);
-    if(auto why=gateWhy(g);!why.empty()){log(std::string("ARENALOAD ")+name(state.boss)+": arenaloaded refused: "+why+"\n");return Progress::Refused;}
+    if(auto why=gateWhy(g);!why.empty()){log(std::string("ARENALOAD ")+kindName(state.kind)+": arenaloaded refused: "+why+"\n");return Progress::Refused;}
     return loadedStream(s,g,api,state,log);
 }
 bool unload(const discovery::Sampler& s,const Gate& g,const Api& api,State& state,const Log& log){
     if(!state.active||!state.stream)return unloadScene(s,g,api,state,log);
-    if(auto why=gateWhy(g);!why.empty()){log(std::string("ARENALOAD ")+name(state.boss)+": arenaunload refused: "+why+"; nothing written\n");return false;}
+    if(auto why=gateWhy(g);!why.empty()){log(std::string("ARENALOAD ")+kindName(state.kind)+": arenaunload refused: "+why+"; nothing written\n");return false;}
     return unloadStream(s,g,api,state,log);
 }
 Api native(uint64_t base){
@@ -768,17 +801,22 @@ Api native(uint64_t base){
     // text: reference count, cached hash 0xffffffff = not computed, length; a count the engine's releases never bring
     // to its last one) with its {String, hash} pair, and a zeroed scene record.
     struct Slot {uint64_t handlePointer;uint64_t handle[2];struct {const char* text;uint32_t hash,pad;} location;
-        struct {uint32_t count,hash,length,capacity;char text[168];} string;alignas(16) uint8_t record[RecordSize];bool ready;};
-    static Slot slots[2];
-    api.storage=[](Boss b){
-        Slot& x=slots[b==Boss::Titan?0:1];
+        struct {uint32_t count,hash,length,capacity;char text[256];} string;alignas(16) uint8_t record[RecordSize];bool ready;};
+    static Slot slots[size_t(Kind::Count)];
+    auto slotFor=[](Kind k)->Storage{
+        const auto& info=arenakinds::info(k);
+        if(!arenakinds::refusal(info).empty())return {};
+        Slot& x=slots[size_t(k)];
         if(!x.ready){
-            const std::string path=objectsLocation(b);
+            const std::string path=info.objectsLocation;
+            if(path.size()>=sizeof x.string.text)return {};
             x.string.count=0x10000000;x.string.hash=0xffffffff;x.string.length=uint32_t(path.size());x.string.capacity=uint32_t(sizeof x.string.text);
             std::copy(path.begin(),path.end(),x.string.text);x.string.text[path.size()]=0;
             x.location.text=x.string.text;x.location.hash=0xffffffff;x.location.pad=0;
             x.handle[0]=x.handle[1]=0;x.handlePointer=reinterpret_cast<uint64_t>(&x.handle[0]);x.ready=true;}
         return Storage{reinterpret_cast<uint64_t>(&x.handlePointer),reinterpret_cast<uint64_t>(&x.location),reinterpret_cast<uint64_t>(&x.record[0])};};
+    api.storageFor=slotFor;
+    api.storage=[slotFor](Boss b){return slotFor(arenakinds::ofBoss(b));};
     auto manager=[base]{return *reinterpret_cast<uint64_t*>(base+StreamSlot);};
     api.link=[base,manager](uint64_t ref,uint64_t location,const Uuid& target){
         alignas(16) uint8_t key[16];std::copy(target.begin(),target.end(),key);

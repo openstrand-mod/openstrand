@@ -52,11 +52,13 @@
 //                                         the record nulled, the request released (vt[+0x38], level 0), the reference
 //                                         unlinked (vt[+0x20]). Scene route: the forced state to NoForcedState, the fact
 //                                         to false. Nothing is written before every check passed, in every command.
+#include "arenakinds.h"
 #include "arenaplan.h"
 #include <optional>
 #include <string>
 #include <vector>
 namespace mod::arenaload {
+using arenakinds::Kind;
 using arenaplan::Boss;
 using arenaplan::Uuid;
 using Log=std::function<void(const std::string&)>;
@@ -94,13 +96,13 @@ constexpr uint64_t AreaSlot=0x7ae90e8,AreaId=0x48,AreaValid=0xa8;
 // mission scene activation exports (arenaplan.h).
 constexpr uint64_t ForceFn=0x241dec0,Reevaluate=0x241c790,ActivateLarge=0x33c7010,ActivateFree=0x33c6e50;
 enum class Verb:uint8_t {Scene,Load,Loaded,Unload};
-struct Command {Verb verb=Verb::Scene;std::optional<Boss> boss;Uuid uuid{};uint32_t mode=0;bool sceneRoute=false,templateRoute=false;uint32_t pool=0;};
+struct Command {Verb verb=Verb::Scene;std::optional<Boss> boss;std::optional<Kind> kind;Uuid uuid{};uint32_t mode=0;bool sceneRoute=false,templateRoute=false;uint32_t pool=0;};
 constexpr uint32_t MaxPool=8,PoolCeiling=16;  // arenaload ... pool N: up to Gate::poolLimit (MaxPool unless raised), never above PoolCeiling
 constexpr uint64_t ResourcePool=0x20,ResourceEntities=0x24,ResourceType=0x58,ActorManagerSlot=0x7bbb8c0,Units=0x440,UnitArray=0x448,UnitPool=0x40,UnitResource=0x80,
     UnitEntitySlots=0x250;   // the catcher unit's entity slots (count; array +0x258, 0x38 each), sized from R+0x24 at its init
 std::optional<Command> parse(const std::string&,const std::string& stamp);
 // The known objects of each arena (live, 2026-11-23): the Scene a kept territory names (T+0x1e0) and the territory.
-Uuid sceneUuid(Boss);Uuid territoryUuid(Boss);uint8_t catcherType(Boss);
+Uuid sceneUuid(Boss);Uuid territoryUuid(Boss);uint8_t catcherType(Boss);uint8_t catcherType(Kind);const char* kindName(Kind);
 // The arena scene's object collection as its replay links it (live, 2026-11-24): the streaming key of each arena.
 const char* objectsLocation(Boss);Uuid objectsUuid(Boss);
 // farFight: catcherfar borrows a territory. kept: catcherkeep holds references on the territory arenaload listed.
@@ -116,6 +118,8 @@ struct Api {
     std::function<void(uint64_t scene,uint8_t state)> force;       // 0x241dec0
     std::function<void(const Uuid& resource,bool enable,bool freeMission)> activate;   // 0x33c7010 / 0x33c6e50(.., 0)
     std::function<Storage(Boss)> storage;                           // prepared once per boss, never reset while linked
+    std::function<Storage(Kind)> storageFor;                        // generalized per-kind storage (falls back to storage(Boss))
+    std::function<const arenakinds::KindInfo*(Kind)> lookupKind;    // optional kinds-table override (defaults to arenakinds::info)
     std::function<void(uint64_t ref,uint64_t location,const Uuid& target)> link;   // SM vt[+0x10]
     std::function<void(uint64_t ref,uint8_t level)> request;        // SM vt[+0x38]
     std::function<void(uint64_t ref)> unlink;                       // SM vt[+0x20]
@@ -126,7 +130,7 @@ struct Api {
 };
 // What arenaload set, for arenaloaded and arenaunload. `large` is the game's object, not held: every use finds it
 // again in the manager's list at the same address with the same OriginalUUID first.
-struct State {bool active=false,forced=false,factSet=false,freeMission=false,held=false;Boss boss=Boss::Titan;
+struct State {bool active=false,forced=false,factSet=false,freeMission=false,held=false;Boss boss=Boss::Titan;Kind kind=Kind::Titan;
     uint64_t large=0;Uuid largeUuid{},resourceUuid{};
     // By Location: the mod's reference and what arenaloaded set up from the loaded collection.
     bool stream=false,listed=false,recordSet=false,templated=false;uint64_t manager=0,ref=0,entry=0,record=0,territory=0;
