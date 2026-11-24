@@ -72,6 +72,8 @@ void registry(){
      for(int i=0;i<4;++i){CHECK(t.place("gazer",64));}
      CHECK(!t.place("gazer",1));
      CHECK(!t.place("titan",0)&&!t.place("titan",sk::CountMax+1)&&t.g.calls.empty());}
+    // MULEs: more than one group of 40 (live ov2: the second was refused by a ceiling of 64; muleat makes a pool per group).
+    {Run t;CHECK(t.place("mule",40)&&t.place("mule",40)&&t.place("demens",40)&&t.place("demens",40));}
     {Run t;std::string why;Placement p;p.kind="btarea";p.spread=5;CHECK(!t.r.place(p,why)&&why.find("radius")!=std::string::npos);p.spread=60;CHECK(t.r.place(p,why));}
     // A refused load refuses the kind's queued groups; a place that waits is asked again, then refused after PlaceMs.
     {Run t;t.g.loadRefuses=true;auto k=t.place("mule",4);t.steps(80);CHECK(t.state(k)==State::Refused&&t.g.count("place mule 4")==0);}
