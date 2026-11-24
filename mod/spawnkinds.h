@@ -61,7 +61,8 @@ inline const Kind* table(size_t& n){
         {"gun_ww1",Family::Human,Loader::Stream,64,Roam,6,false,"","","WW1 fixed guns (the WW1 area file)"},
         {"gun_demens",Family::Human,Loader::Resident,48,Roam,6,false,"","","the Demens' fixed guns (the open world's own unit, pool 48)"},
         {"gun_rubber",Family::Human,Loader::Resident,48,Roam,6,false,"","","rubber-bullet fixed guns (the open world's own unit, pool 48)"},
-        {"launcher",Family::Human,Loader::Stream,64,Roam,6,false,"","","WW1 shell launchers"},
+        {"launcher",Family::Human,Loader::Stream,64,Roam,6,false,"","","WW1 shell launchers (the unit the battle runs)"},
+        {"launcher_b",Family::Human,Loader::Stream,64,Roam,6,false,"","","WW1 shell launchers (the area file's second launcher unit)"},
         {"plane",Family::Human,Loader::Stream,64,Roam,6,false,"","","WW1 airplanes"},
     };
     n=sizeof k/sizeof k[0];return k;

@@ -12152,6 +12152,12 @@ Binary, for several Higgs: his unit's update (`vt[+0x90]` `0x2ff01a0`) realizes 
 (`unit+0x48[0]`, `0x2ff01e1..0x2ff022f`) before the generic LOD mover (`0x22f9300`); whether a second actor of a pool of
 N gets a body from the mover alone is not established (the watch shows LOD and body per Higgs).
 
+### Two shell launcher units in the WW1 area file (live sk6, 2026-11-24)
+
+`humanloaded launcher` found two shell launcher unit resources in the WW1 area file: `165100a4…` (the unit the replay's
+battle runs: 16 live actors in replay 36) and `85eae7a1…` (no live actor there). Kinds: `launcher` takes the first,
+`launcher_b` the second (`KindInfo::resource`, by OriginalUUID); both share the unit class, so one is loaded at a time.
+
 ### Airplanes: the locator is required, and where it lives is to be read (2026-11-24)
 
 Live (sk5): `humanloaded plane` refused: the WW1 area file holds no `DSAirplaneGameActorLocator`, and the live census
