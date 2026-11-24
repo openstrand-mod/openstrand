@@ -42,7 +42,11 @@ std::vector<uint32_t> Director::place(const Placement& p,std::string& why){
     if(p.kind==Kind::Whale&&p.behaviour==Behaviour::Hold){why="a whale cannot hold";return keys;}   // the old refusal: the hold tests must fail
 #endif
 #ifndef MUTANT_BOSSAPI_CATCHER_PATH
-    if((p.kind==Kind::Octopus||p.kind==Kind::Quad||p.kind==Kind::Ghost)&&p.behaviour!=Behaviour::Roam){why=std::string("hold and toward are the titan path's: ")+name(p.kind)+" fights roam in their territory";return keys;}
+    // The octopus and the quad hold through the mover clamp (moverclamp.h); toward is the titan path's; the ghost roams.
+    if(((p.kind==Kind::Octopus||p.kind==Kind::Quad)&&p.behaviour==Behaviour::Toward)||(p.kind==Kind::Ghost&&p.behaviour!=Behaviour::Roam)){why=std::string("toward is the titan path's: ")+name(p.kind)+" fights roam in their territory (or hold)";return keys;}
+#ifdef MUTANT_BOSSAPI_CATCHER_HOLD
+    if((p.kind==Kind::Octopus||p.kind==Kind::Quad)&&p.behaviour==Behaviour::Hold){why="hold refused";return keys;}
+#endif
 #endif
 #ifndef MUTANT_BOSSAPI_GHOST_ONE
     if(p.kind==Kind::Ghost&&alive(Kind::Ghost)+queued(Kind::Ghost)+p.count>1){why="one ghost at a time: its unit is the area file's own, with a pool of 1";return keys;}
@@ -170,7 +174,7 @@ void Director::step(const Look& look,const Exec& x,uint64_t now){
             else if(now-b.since>SpawnMs){b.fixed=true;b.why="controller: "+r;x.log("BOSSAPI "+hex(key)+" whale controller NOT checked: "+r+"\n");}}
         // A held whale: its own OverridePosition at its point, armed once its controller was checked and re-armed when the
         // game clears it (MsgSetGameActorId does), at most every RetryMs.
-        if(b.state==State::Fighting&&b.fixed&&b.kind==Kind::Whale&&b.behaviour==Behaviour::Hold&&x.anchor&&now>=b.anchorAt){
+        if(b.state==State::Fighting&&b.fixed&&(b.kind==Kind::Whale||b.kind==Kind::Octopus||b.kind==Kind::Quad)&&b.behaviour==Behaviour::Hold&&x.anchor&&now>=b.anchorAt){
             const int on=x.anchored?x.anchored(key):-1;
 #ifndef MUTANT_BOSSAPI_ANCHOR_REARM
             if(on!=1)

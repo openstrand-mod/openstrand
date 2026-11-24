@@ -39,8 +39,8 @@ inline const Kind* table(size_t& n){
     static const Kind k[]={
         {"titan",Family::Boss,Loader::Stream,64,AnyBehaviour,30,true,"","2026-11-24: 6 titans holding","a titan (its arena's objects streamed where the porter is)"},
         {"whale",Family::Boss,Loader::Stream,64,AnyBehaviour,80,true,"","2026-11-24: 3 whales","a whale (hold: anchored at its point by its own OverridePosition, not run live yet)"},
-        {"octopus",Family::Boss,Loader::Stream,64,Roam,40,true,"","","an octopus catcher (its arena file read live; roams its territory, radius 260 m)"},
-        {"quad",Family::Boss,Loader::Stream,64,Roam,20,true,"","","a quad catcher (its arena file read live; roams its territory, radius 140 m)"},
+        {"octopus",Family::Boss,Loader::Stream,64,Roam|Hold,40,true,"","","an octopus catcher (its arena file read live; roams its territory, radius 260 m)"},
+        {"quad",Family::Boss,Loader::Stream,64,Roam|Hold,20,true,"","","a quad catcher (its arena file read live; roams its territory, radius 140 m)"},
         {"ghost",Family::Boss,Loader::Resident,1,Roam,20,true,"",
             "2026-11-25: gt4 (godmode off): the grab, lifted, released, cleared",
             "a ghost catcher: its encounter is the grab; it ends (cleared) once the porter is free; with godmode on the grab ends at once"},

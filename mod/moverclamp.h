@@ -1,0 +1,39 @@
+#pragma once
+// Held catchers that walk (octopus, quad): their body kept within a radius of their point by a clamp in the locomotion
+// mover's commit (game_offsets.md, "Octopus and quad held at a point"). Build 13300582. In development, 2026-11-25:
+// fake tests only.
+//
+// The whale's OverridePosition is the whale's own (only DSCatcherWhaleComponent's MsgDsNotify compares 0x7e130a54), and
+// the quad's MsgPostSkinnedModelUpdate (0x2a4d230) hands no position to a mover; the octopus body component has none.
+// What moves an entity that has a LocomotionMover (type 0x4b18d40) is the mover's own MsgPostSkinnedModelUpdate
+// 0x23b5660: it takes the animation's displacement (or a requested position), and commits the new position to its owner
+// entity under the entity's lock (r14 = *(mover+0x48), 0x23b5b66) at 0x23b5bfe (`vmovups [r14+0xc8],xmm6`: x, y; z from
+// xmm7 at 0x23b5c07). install() turns those nine bytes into `call` the padding at 0x23b0102 (`mov r11, thunk; jmp r11`)
+// and four nops; the thunk saves the volatile registers, moves x, y back onto the circle of `radius` round the point for
+// an entity in the held table, and does the original store. Every other entity is untouched. An entity without a
+// LocomotionMover is not held (hasMover()).
+#include "discovery.h"
+#include <array>
+#include <cstdint>
+#include <string>
+#include <vector>
+namespace mod::moverclamp {
+constexpr uint64_t Site=0x23b5bfe,Pad=0x23b0102,MoverType=0x4b18d40,OwnerLoad=0x23b5b66;
+constexpr std::array<uint8_t,9> SiteBytes{{0xc4,0xc1,0x78,0x11,0xb6,0xc8,0x00,0x00,0x00}};
+constexpr uint32_t MaxHeld=64;
+constexpr double DefaultRadius=20;
+bool hold(uint64_t entity,double x,double y,double radius);   // false: the table is full
+void release(uint64_t entity);
+void releaseAll();
+size_t held();
+bool holding(uint64_t entity);
+bool clamp(uint64_t entity,double* xy);                        // true when it moved x, y
+// The entity has a component of LocomotionMover's class (or a derived one, by the type-id range).
+bool hasMover(const discovery::Sampler&,uint64_t entity);
+std::string verify(const discovery::Sampler&);
+std::vector<uint8_t> thunk(uint64_t clampFn);
+void install(discovery::Sampler&);
+void uninstall();
+bool installed();
+uint64_t clamped();
+}

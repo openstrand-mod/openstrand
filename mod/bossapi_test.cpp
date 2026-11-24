@@ -150,8 +150,14 @@ void checks(){
     CHECK(parse("bossrelease all run","run")->all&&*parse("bossrelease 0xf00003 run","run")->key==0xf00003&&parse("bosses run","run")->verb==Verb::Census);
     for(auto t:{"bossplace titan 0 1 2 3 run","bossplace titan 65 1 2 3 run","bossplace dragon 1 1 2 3 run","bossplace titan 1 1 2 run","bossplace titan 1 1 2 x run",
                 "bossplace titan 1 1 2 3 sideways run","bossplace titan 1 1 2 3 spread run","bossplace titan 1 nan 2 3 run","bossplace titan 1 1 2 3","bossrelease 12 run","bosses 1 run"})CHECK(!parse(t,"run"));
-    // The octopus and the quad: their own arena loads (pool by kind), roaming only (hold and toward are the titan path's).
-    {Run r;CHECK(r.place(Kind::Octopus,1,Behaviour::Hold).empty()&&r.place(Kind::Quad,1,Behaviour::Toward).empty());
+    // The octopus and the quad hold through the mover clamp: anchored once fighting with an entity, cleared at release;
+    // toward stays the titan path's.
+    {Run r;auto o=r.place(Kind::Octopus,1,Behaviour::Hold);auto q=r.place(Kind::Quad,1,Behaviour::Hold);CHECK(o.size()==1&&q.size()==1&&r.place(Kind::Quad,1,Behaviour::Toward).empty());
+     r.steps(150);CHECK(r.g.count("spawn octopus roam")==0&&r.g.count("spawn octopus hold")==1&&r.g.count("spawn quad hold")==1);
+     r.g.entities.insert(o[0]);r.g.entities.insert(q[0]);r.steps(5);CHECK(r.g.count("anchor on")==2&&r.d.bosses().at(o[0]).anchored&&r.d.bosses().at(q[0]).anchored);
+     CHECK(r.d.releaseAll()==2);r.steps(20);CHECK(r.g.count("anchor off")==2&&r.in(State::Gone)==2);}
+    // Their own arena loads (pool by kind), roaming.
+    {Run r;
      auto o=r.place(Kind::Octopus,2);auto q=r.place(Kind::Quad,3);CHECK(o.size()==2&&q.size()==3);r.steps(120);
      CHECK(r.g.count("load octopus 2")==1&&r.g.count("load quad 3")==1&&r.g.count("spawn octopus roam")==2&&r.g.count("spawn quad roam")==3);
      CHECK(r.d.releaseAll()==5);r.steps(40);CHECK(r.g.count("unload octopus")==1&&r.g.count("unload quad")==1&&r.in(State::Gone)==5);}

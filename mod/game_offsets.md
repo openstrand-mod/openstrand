@@ -12683,6 +12683,28 @@ inside the 80 m is still reached and caught. The held table is filled when the o
 or when no held whale is left. **Not established:** whether the attack moves the whale through this mover call at all
 (a direct writer above would bypass it); the live probe tells.
 
+### Octopus and quad held at a point (the mover clamp)
+
+**Evidence:** read in the pinned executable on 2026-11-25; fake tests for `moverclamp` and the Director. Not run in a
+game. Live sc2 (2026-11-25): a roaming octopus and quad went straight to the porter and stayed on him.
+
+- The whale's route does not apply: `0x7e130a54` (OverridePosition) is compared only in the whale's handler
+  (`0x2a33c75`). `DSCatcherQuadComponent` (descriptor `0x4c01a80`, message table `0x4c01d80`) has its own
+  `MsgPostSkinnedModelUpdate` (`0x2a91f90` -> `0x2a4d230`), which hands no position to a mover;
+  `DSCatcherOctpusBodyComponent` (`0x4c01590`, table `0x4c017d0`) has none (`0x1a59860`, the empty handler).
+- What moves an entity with a `LocomotionMover` (type `0x4b18d40`) is the mover's own `MsgPostSkinnedModelUpdate`
+  `0x23b5660`: the owner entity `r14 = *(mover+0x48)` (`0x23b5b66`), the new position committed under the entity's lock
+  at `0x23b5bfe` (`vmovups [r14+0xc8],xmm6`, x and y; z at `0x23b5c07`), only when it changed.
+- `moverclamp::install` turns those nine bytes into a call through padding at `0x23b0102` to a thunk that saves the
+  volatile registers, puts x and y back on a circle of 20 m round the point for an entity in the held table, and makes
+  the original store; every other entity is untouched. The bytes at the site, the padding and the owner load are
+  checked first; the shutdown restores them.
+- A held octopus or quad is spawned roaming (hold is the titan's path); once its fight has an entity the Director holds
+  it, if the entity has a component of `LocomotionMover`'s class (or a derived one, by the type-id range): otherwise
+  "not verified: ... no LocomotionMover" and nothing is held. Whether these catchers move through that mover is data
+  (their entity resources), not code: the check decides it per entity. A porter inside the 20 m is still reached.
+  **Not established:** other writers of a catcher's position (a teleport at the attack's start); the live probe tells.
+
 ## MULEs and Demens without a camp
 
 **Evidence:** Static, read-only inspection on 2026-11-24 of the pinned executable identified in this record's
