@@ -92,6 +92,22 @@ std::vector<uint64_t> referenced(const discovery::Sampler& s,const std::vector<u
         for(size_t i=1;i<q.size();++i)if(q[i]&&!(q[i]&7)&&!seen.count(q[i])&&type(s,q[i])){seen.insert(q[i]);out.push_back(q[i]);}}
     return out;
 }
+// Whether a resource's body is one a kind is chosen by (then it is not the WW1 soldiers', whatever its MuleType).
+bool bodyNamed(const discovery::Sampler& s,uint64_t resource){
+    const std::string l=bodyLocation(s,resource);
+    for(const auto& i:kinds())if(*i.body){const std::string want=std::string("/")+i.body;
+        if(l.size()>=want.size()&&l.compare(l.size()-want.size(),want.size(),want)==0)return true;}
+    return false;
+}
+// A MULE-class resource of a kind chosen by body (KindInfo::body): its body data's Location ends with "/" + body.
+bool bodyIs(const discovery::Sampler& s,uint64_t resource,const char* body){
+    const std::string l=bodyLocation(s,resource),want=std::string("/")+body;
+#ifndef MUTANT_HUMANLOAD_BODY
+    return l.size()>=want.size()&&l.compare(l.size()-want.size(),want.size(),want)==0;
+#else
+    (void)l;return true;   // the mutant: any MULE unit of the file
+#endif
+}
 bool isUnitOf(Kind k,const sp::Unit& u,const discovery::Sampler& s){
     switch(family(k)){
     case Family::Higgs:return u.vtable==sp::HiggsUnitVtable;
@@ -100,7 +116,8 @@ bool isUnitOf(Kind k,const sp::Unit& u,const discovery::Sampler& s){
     case Family::Launcher:return u.vtable==LauncherUnitVtable;
     case Family::Plane:return u.vtable==PlaneUnitVtable;
     case Family::Soldier:break;}
-    return u.vtable==sp::MuleUnitVtable&&get<uint8_t>(s,u.resource+MuleTypeOffset,0xff)==4;
+    if(*info(k).body)return u.vtable==sp::MuleUnitVtable&&type(s,u.resource)==sp::MuleResourceType&&bodyIs(s,u.resource,info(k).body);
+    return u.vtable==sp::MuleUnitVtable&&get<uint8_t>(s,u.resource+MuleTypeOffset,0xff)==4&&!bodyNamed(s,u.resource);
 }
 bool isResourceOf(Kind k,const discovery::Sampler& s,uint64_t o){
     switch(family(k)){
@@ -110,6 +127,7 @@ bool isResourceOf(Kind k,const discovery::Sampler& s,uint64_t o){
     case Family::Launcher:return type(s,o)==LauncherResourceType;
     case Family::Plane:return type(s,o)==PlaneResourceType;
     case Family::Soldier:break;}
+    if(*info(k).body)return type(s,o)==sp::MuleResourceType&&bodyIs(s,o,info(k).body);
     return type(s,o)==sp::MuleResourceType&&get<uint8_t>(s,o+MuleTypeOffset,0xff)==4;
 }
 std::vector<uint8_t> weaponIds(const discovery::Sampler& s,Kind k,uint64_t config){
@@ -127,7 +145,9 @@ const std::vector<KindInfo>& kinds(){
     // The WW2 and Vietnam worlds: their folder names are the executable's (strings 0x3ea6ef0, 0x3ea6f00 beside _l500_warrior01);
     // a live census (2026-11-24) confirmed the area files' Locations; their ObjectUUIDs are not read yet (replays 37 / 38).
     static const char* ww2="levels/worlds/_l510_warrior02/leveldata/area";static const char* vn="levels/worlds/_l520_warrior03/leveldata/area";
-    static const char* guess="the Location confirmed by a live census (2026-11-24); ObjectUUID unknown (unitcensus in the replay)";
+    static const char* ww2id="3d78fd07d1e04e71a0d76d4fc3c00c9c";static const char* vnid="1d03be01da5e43d4b5891be422cd5bb1";
+    static const char* area02="levels/worlds/_l200_area02/leveldata/area";static const char* area02id="f60f408a480e41f68b7a3746dd51f946";
+    static const char* census="live census 2026-11-24 (every loaded streaming entry and its units): the area file and the units it holds, by body Location";
     static const std::vector<KindInfo> table{
         {Kind::Higgs,Family::Higgs,"higgs","ds/mission/main_sub_mission/mission_scenes/mission_scenes_00615/scenes/scn_00615_script","a0e854bc282142e8836735c4bd5a0d86",
             "34 (packed 290, mission 20615)","","live read 2026-11-24 (humanscene, replay 34): his unit resource is the mission scene's copy of this file's template"},
@@ -136,10 +156,14 @@ const std::vector<KindInfo>& kinds(){
         {Kind::Gun,Family::Gun,"gun",ww1,ww1id,"36 (packed 292, mission 25320)","",ww1src},
         {Kind::Launcher,Family::Launcher,"launcher",ww1,ww1id,"36 (packed 292, mission 25320)","",ww1src},
         {Kind::Plane,Family::Plane,"plane",ww1,ww1id,"36 (packed 292, mission 25320)","",ww1src},
-        {Kind::SoldierWW2,Family::Soldier,"soldier_ww2",ww2,"","37 (packed 293)","",guess},
-        {Kind::CliffWW2,Family::Cliff,"cliff_ww2",ww2,"","37 (packed 293)","",guess},
-        {Kind::SoldierVN,Family::Soldier,"soldier_vn",vn,"","38 (packed 294)","",guess},
-        {Kind::CliffVN,Family::Cliff,"cliff_vn",vn,"","38 (packed 294)","",guess}};
+        {Kind::SoldierWW2,Family::Soldier,"soldier_ww2",ww2,ww2id,"37 (packed 293)","",census,"warriors_ww2_game_actor"},
+        {Kind::CliffWW2,Family::Cliff,"cliff_ww2",ww2,ww2id,"37 (packed 293)","",census},
+        {Kind::SoldierVN,Family::Soldier,"soldier_vn",vn,vnid,"38 (packed 294)","",census,"warriors_vw_game_actor"},
+        {Kind::CliffVN,Family::Cliff,"cliff_vn",vn,vnid,"38 (packed 294)","",census},
+        // The warriors_afg unit is in the WW2 and the Vietnam area files (pool 8 each): the WW2 one is streamed.
+        {Kind::SoldierAFG,Family::Soldier,"soldier_afg",ww2,ww2id,"37 (packed 293)","",census,"warriors_afg_game_actor"},
+        // The friendly MULEs (pool 48) are in area02's own area file: resident while the porter is in that region.
+        {Kind::MuleFriendly,Family::Soldier,"mule_friendly",area02,area02id,"none (the open world, area02)","",census,"friendly_mule_game_actor",true}};
     return table;
 }
 const KindInfo& info(Kind k){for(const auto& i:kinds())if(i.kind==k)return i;return kinds().front();}
@@ -156,6 +180,11 @@ std::string unknownWhy(Kind k){
     if(!knownFiles(k).empty())return {};
     return std::string("the ")+i.name+" file's ObjectUUID is not known yet ("+i.source+"; likely \""+i.location+"\"): run `unitcensus` inside replay "+i.replay
         +" and fix its line in humanload.cpp kinds(), or give it here: humanload "+i.name+" LOCATION UUID32";
+}
+std::string bodyLocation(const discovery::Sampler& s,uint64_t resource){
+    const Ref r=reference(s,resource+sp::BodyStream);uint64_t text=0;
+    if(!r.readable||!r.entry||!rd(s,r.entry,text)||!text)return {};
+    return al::cString(s,text);
 }
 Uuid soldierResourceUuid(){return uuidOf("2cacc35587dc4fc88cf4ea74912a639d");}
 std::optional<uint32_t> higgsStamina(const discovery::Sampler& s,std::string& why){
@@ -235,6 +264,21 @@ bool load(const discovery::Sampler& s,Kind kind,uint32_t pool,const std::vector<
     if(!M)return refuse(why);
     uint64_t actors=0;
     if(!rd(s,s.base+sp::ActorManagerSlot,actors)||!actors)return refuse("no actor manager (not in a world)");
+    // An open-world kind's unit in the world already (its region's area file is resident): taken as it is.
+    if(info(kind).openWorld){
+        std::vector<sp::Unit> mine;for(const auto& u:sp::readUnits(s,s.base))if(isUnitOf(kind,u,s))mine.push_back(u);
+#ifndef MUTANT_HUMANLOAD_RESIDENT
+        if(mine.size()>1)return refuse(std::to_string(mine.size())+" "+name(kind)+" units in the world: which one is ambiguous");
+#endif
+        if(!mine.empty()){const auto& u=mine[0];
+            if(sp::bodyStream(s,u.resource)!=2)return refuse("its unit "+hex(u.address)+" is in the world, its body data not loaded yet: try again");
+            State next;next.active=true;next.resident=true;next.complete=true;next.kind=kind;next.manager=M;next.actors=actors;next.resource=u.resource;
+            next.resourceVtable=rva(s,u.resource);rd(s,u.resource+sp::ResourceUuid,next.uuid);
+            if(family(kind)==Family::Soldier){next.config=get<uint64_t>(s,u.resource+sp::MuleConfig);if(!next.config||!type(s,next.config))return refuse("the resident unit's config (+0x60) is null or not a reflected object");}
+            state=next;
+            log(head+"resident: unit "+hex(u.address)+" (resource "+hex(u.resource)+", pool "+std::to_string(u.pool)+", MuleType "+std::to_string(get<uint8_t>(s,u.resource+MuleTypeOffset,0xff))
+                +", body \""+bodyLocation(s,u.resource)+"\") is in the world: taken as it is, nothing streamed"+(pool?" (pool "+std::to_string(pool)+" not written)":std::string())+"\n");
+            return true;}}
 #ifndef MUTANT_HUMANLOAD_UNIT
     // Never a second unit of the kind: the request's lookup (0x22fac00) matches by UUID, and a replay's unit or one
     // warriorrestore / higgsrestore made would be ambiguous with it.
@@ -266,7 +310,7 @@ bool load(const discovery::Sampler& s,Kind kind,uint32_t pool,const std::vector<
 }
 namespace {
 // The kind's unit resource among the files' objects and what they reference, the soldiers' known UUID first.
-struct Found {uint64_t resource=0,config=0,locator=0;std::vector<uint64_t> objects;std::string why;};
+struct Found {uint64_t resource=0,config=0,locator=0;std::vector<uint64_t> objects;std::string why,chose;};
 Found search(const discovery::Sampler& s,Kind kind,const State& state){
     Found f;
     for(const auto& x:state.slots){const Ref r=reference(s,x.ref);for(uint64_t o:contents(s,r.object))f.objects.push_back(o);}
@@ -277,7 +321,18 @@ Found search(const discovery::Sampler& s,Kind kind,const State& state){
         const Uuid want=uuidOf(info(kind).resource);
         std::vector<uint64_t> known;for(uint64_t r:resources){Uuid u{};if(rd(s,r+sp::ResourceUuid,u)&&u==want)known.push_back(r);}
         if(known.size()==1)resources=known;}
-    std::string list;for(uint64_t r:resources){Uuid u{};rd(s,r+sp::ResourceUuid,u);list+=" "+hex(r)+" UUID "+text(u);}
+    // Several MULE units with the kind's body (the WW2 and Vietnam files hold warriors_ww2 / warriors_vw with pools 8 and
+    // 128): MuleType 4 (the battle soldiers', as WW1's) first, then the smallest pool (WW1's battle unit has 8); every
+    // candidate is logged with its MuleType and pool, so a live run shows the choice.
+    std::string list;for(uint64_t r:resources){Uuid u{};rd(s,r+sp::ResourceUuid,u);list+=" "+hex(r)+" UUID "+text(u)+" MuleType "+std::to_string(get<uint8_t>(s,r+MuleTypeOffset,0xff))+" pool "+std::to_string(get<uint32_t>(s,r+ResourcePool,0));}
+    if(resources.size()>1&&*info(kind).body){
+#ifndef MUTANT_HUMANLOAD_BODY_CHOICE
+        std::vector<uint64_t> four;for(uint64_t r:resources)if(get<uint8_t>(s,r+MuleTypeOffset,0xff)==4)four.push_back(r);
+        if(!four.empty())resources=four;
+        std::stable_sort(resources.begin(),resources.end(),[&](uint64_t a,uint64_t b){return get<uint32_t>(s,a+ResourcePool,0)<get<uint32_t>(s,b+ResourcePool,0);});
+        f.chose="chose "+hex(resources[0])+" among"+list;resources.resize(1);
+#endif
+    }
 #ifndef MUTANT_HUMANLOAD_UNIQUE
     if(resources.size()!=1){f.why=std::to_string(resources.size())+" "+name(kind)+" unit resources among the files' "+std::to_string(f.objects.size())+" objects and their references"+(list.empty()?std::string():":"+list);return f;}
 #else
@@ -338,7 +393,7 @@ std::string unregister(const discovery::Sampler& s,const Api& api,State& state){
 }
 }
 bool world(const discovery::Sampler& s,State& state){
-    if(!state.active||!state.listed||state.stale)return false;
+    if(!state.active||!(state.listed||state.resident)||state.stale)return false;
     uint64_t now=0;rd(s,s.base+sp::ActorManagerSlot,now);
 #ifndef MUTANT_HUMANLOAD_WORLD
     if(now==state.actors)return false;
@@ -365,11 +420,16 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
             return refuse("the reference of \""+x.file.location+"\" no longer names its entry (a load dropped it?): humanunload clears the receipt");}
 #endif
     const Kind kind=state.kind;
+    if(state.resident){   // the world's own unit: still there, or refused
+        bool there=false;for(const auto& u:sp::readUnits(s,s.base))there=there||u.resource==state.resource;
+        if(!there)return refuse("the resident unit is gone from the world (another region?): humanunload clears the receipt");
+        return Progress::Complete;}
     if(!state.listed){
         std::string waiting;
         for(const auto& x:state.slots){const Ref r=reference(s,x.ref);if(!loadedRef(r))waiting+=" \""+x.file.location+"\" (flags "+hex(r.flags)+")";}
         if(!waiting.empty())return wait("streaming:"+waiting);
         Found f=search(s,kind,state);
+        if(!f.chose.empty())log(head+"several units with the body \""+info(kind).body+"\": "+f.chose+"\n");
         if(!f.resource||!f.why.empty())return refuse("the files are loaded but "+(f.why.empty()?std::string("no unit resource was found"):f.why)+"; humanunload gives them back");
         const uint64_t R=f.resource;
 #ifndef MUTANT_HUMANLOAD_UNIT
@@ -473,6 +533,8 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
     const int body=sp::bodyStream(s,state.resource);
     if(body!=2)return wait(std::string("the unit's body data is ")+(body?"linked, not loaded":"not linked")+": "+al::referenceText(s,state.resource+sp::BodyStream));
     state.complete=true;
+    if(family(kind)==Family::Soldier)log(head+"unit resource "+hex(state.resource)+": MuleType "+std::to_string(get<uint8_t>(s,state.resource+MuleTypeOffset,0xff))
+        +", body \""+bodyLocation(s,state.resource)+"\"\n");
     log(head+"loaded: unit resource "+hex(state.resource)+", config "+hex(state.config)+", body data "+hex(sp::bodyData(s,state.resource))+", "+std::to_string(state.weapons.size())
         +" parameter(s) registered here; "+(family(state.kind)==Family::Higgs?std::string("higgsat X Y Z [phase] makes one Higgs per free actor"):family(state.kind)==Family::Cliff?std::string("cliffat X Y Z makes one Cliff per free actor")
             :family(state.kind)==Family::Soldier?std::string("warriorat N X Y Z makes soldiers"):std::string("humanat ")+name(state.kind)+" N X Y Z [yaw] makes them")+"\n");

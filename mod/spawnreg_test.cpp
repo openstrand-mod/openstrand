@@ -47,8 +47,8 @@ void table(){
         // The human family: a humanload kind whose file is unknown is refused here too.
         if(k.family==Family::Human)if(auto h=mod::humanload::kindNamed(k.name))if(!mod::humanload::unknownWhy(*h).empty())CHECK(*k.refused);}
     for(const auto& h:mod::humanload::kinds())CHECK(sk::find(h.name)!=nullptr);   // every humanload kind is a registry kind
-    for(auto n:{"titan","whale","octopus","quad","gazer","jellyfish","btarea","mule","demens","soldier","higgs","gun","launcher","plane"})CHECK(status(n).empty());
-    for(auto n:{"ghost","hands","mule_friendly","soldier_ww2","soldier_vn","soldier_afg","cliff","cliff_ww2","cliff_vn"})CHECK(!status(n).empty());
+    for(auto n:{"titan","whale","octopus","quad","gazer","jellyfish","btarea","mule","demens","soldier","soldier_ww2","soldier_vn","soldier_afg","mule_friendly","higgs","gun","launcher","plane"})CHECK(status(n).empty());
+    for(auto n:{"ghost","hands","cliff","cliff_ww2","cliff_vn"})CHECK(!status(n).empty());
     CHECK(status("dragon").find("no such kind")==0);
 }
 void registry(){
@@ -62,7 +62,7 @@ void registry(){
      CHECK(t.g.count("unload soldier")==1&&t.g.count("load soldier 3")==1&&t.state(b)==State::Alive);
      t.r.releaseAll();t.steps(40);CHECK(t.g.count("unload soldier")==2&&!t.r.busy());}
     // A refused kind, a behaviour the kind does not take, a count over the kind's ceiling: refused at once, nothing asked.
-    {Run t;CHECK(!t.place("ghost",1)&&!t.place("soldier_ww2",1)&&!t.place("hands",1));
+    {Run t;CHECK(!t.place("ghost",1)&&!t.place("cliff_vn",1)&&!t.place("hands",1));
      CHECK(!t.place("whale",1,Behaviour::Hold)&&!t.place("octopus",1,Behaviour::Toward)&&t.place("titan",1,Behaviour::Toward));
      for(int i=0;i<4;++i){CHECK(t.place("gazer",64));}
      CHECK(!t.place("gazer",1));

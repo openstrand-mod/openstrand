@@ -1,5 +1,5 @@
 #pragma once
-// Higgs and Cliff's WW1 soldiers where the player is, without a replay, pinned build 13300582 (UNVERIFIED live).
+// Higgs, Cliff's WW1, WW2 and Vietnam soldiers (and the warriors_afg and friendly MULE units) where the player is, without a replay, pinned build 13300582 (UNVERIFIED live).
 // See game_offsets.md, "Human bosses streamed by Location (humanload)". The titan's and whale's counterpart is arenaload.h.
 //
 // The API below is what the Strandbox and the jobs call; it has no lab gate. The lab commands (puppet.cargo, mod.cpp)
@@ -47,13 +47,19 @@ using arenaplan::Uuid;
 using Log=std::function<void(const std::string&)>;
 // What a load is for: the kind names the file(s) (kinds() below, one line each); the family names the unit class and
 // the spawner (Higgs: higgsat; Soldier: warriorat, MuleType 4; Cliff: cliffat; Gun, Launcher, Plane: humanat).
-enum class Kind:uint8_t {Higgs,Soldier,Cliff,Gun,Launcher,Plane,SoldierWW2,CliffWW2,SoldierVN,CliffVN};
-constexpr size_t Kinds=10;
+enum class Kind:uint8_t {Higgs,Soldier,Cliff,Gun,Launcher,Plane,SoldierWW2,CliffWW2,SoldierVN,CliffVN,SoldierAFG,MuleFriendly};
+constexpr size_t Kinds=12;
 enum class Family:uint8_t {Higgs,Soldier,Cliff,Gun,Launcher,Plane};
 // One line per kind: its lab name, family, the Location and ObjectUUID of its file ("" when not read yet), the replay
 // that has it, the resource UUID to prefer when the file holds several of the family ("" none), and why the file is
 // what it is. Fixing a Location or UUID after a census is one line here.
-struct KindInfo {Kind kind;Family family;const char* name;const char* location;const char* uuid;const char* replay;const char* resource;const char* source;};
+// body: for a MULE-class unit (the soldier family), the name its body data's Location ends with
+// (ds/entities/npc/mule/NAME): the unit is chosen by it, not by MuleType, when the file holds several MULE units (the
+// WW2 and Vietnam area files: warriors_ww2 / warriors_vw and warriors_afg; area02: friendly_mule, mule, demens); its
+// MuleType is read and logged once loaded. "" (WW1): MuleType 4. openWorld: the file is an open-world area file, so the
+// unit may be resident already: humanload then takes that unit as it is (no stream, no pool written; resident below).
+struct KindInfo {Kind kind;Family family;const char* name;const char* location;const char* uuid;const char* replay;const char* resource;const char* source;
+    const char* body="";bool openWorld=false;};
 const std::vector<KindInfo>& kinds();
 const KindInfo& info(Kind);
 Family family(Kind);
@@ -112,7 +118,8 @@ struct State {bool active=false,listed=false,complete=false,stale=false;Kind kin
     uint64_t resource=0,resourceVtable=0,config=0;Uuid uuid{};   // resource: the unit resource; config: Higgs's DSHiggsConfig / the soldier's DSMuleConfig
     std::vector<uint64_t> weapons;uint64_t weaponSystem=0;   // the parameters registered here
     std::vector<Poked> poked;
-    std::vector<uint64_t> standIns;};   // stand-in weapon parameters made here (also in weapons: unregistered by humanunload)
+    std::vector<uint64_t> standIns;   // stand-in weapon parameters made here (also in weapons: unregistered by humanunload)
+    bool resident=false;};             // an open-world kind's unit found in the world: nothing streamed, listed or written here
 // Stand-in weapon parameters (live 2026-11-24: Higgs's 0x3c and 0x4e are in no file the open world loads with his
 // scene file). When an id of Higgs's or Cliff's weapon component has no parameter in the table nor in the files, a copy
 // of a complete world parameter (the first of TemplateWeapons the table holds complete) is made in mod memory under that
@@ -122,7 +129,11 @@ struct State {bool active=false,listed=false,complete=false,stale=false;Kind kin
 constexpr uint8_t TemplateWeapons[]={0x3b,0x4f,0x3f};
 constexpr size_t WeaponParameterSize=0x178;constexpr uint32_t StandInReferences=0x100000;
 enum class Progress:uint8_t {Refused,Waiting,Complete};
+// load: for an openWorld kind whose unit is in the world already (exactly one unit of the kind, its body data loaded),
+// that unit is taken as resident: complete at once, its pool as it is; humanunload forgets it without a write.
 bool load(const discovery::Sampler&,Kind,uint32_t pool,const std::vector<File>&,const Gate&,const Api&,State&,const Log&);
+// The Location of a unit resource's body data (R+0x38's entry), "" when none or unreadable.
+std::string bodyLocation(const discovery::Sampler&,uint64_t resource);
 Progress loaded(const discovery::Sampler&,const Gate&,const Api&,State&,const Log&);
 bool unload(const discovery::Sampler&,const Gate&,const Api&,State&,const Log&);
 // A world change (another actor manager): the unit is the old world's, nothing of it is written; humanunload gives the

@@ -216,7 +216,7 @@ against the same bounds as the menu's. Each kind has a **tier** the server's pol
 | `catcher` | bring a catcher to the porter (only inside a BT territory; refused elsewhere and logged) | `puppet.cargo catcher 0` | boss | 1 (writes the save: a cleared sphere or a crater; opt-in tier) |
 | `alarm` | the calm MULE camps are alarmed | `puppet.cargo mule …` | enemies | 1 |
 | `mules_to` | the MULEs near go to a place | `mulegoto`/`mulegoal` | enemies | 1 |
-| `spawn` | `count` (1..64) of any [spawn registry](spawn-registry.md) kind (`kind`: titan, whale, octopus, quad, gazer, jellyfish, btarea, mule, demens, soldier, higgs, gun, launcher, plane, and the refused ones) at a place, with `behaviour` and `spread`; format 2 | `puppet.cargo spawn KIND N X Y Z BEHAVIOUR spread S tag K`, cleanup `despawn tag K` | boss for a boss kind, else enemies | 2 (format 2) |
+| `spawn` | `count` (1..64) of any [spawn registry](spawn-registry.md) kind (`kind`: titan, whale, octopus, quad, gazer, jellyfish, btarea, mule, demens, mule_friendly, soldier, soldier_ww2, soldier_vn, soldier_afg, higgs, gun, launcher, plane, and the refused ones) at a place, with `behaviour` and `spread`; format 2 | `puppet.cargo spawn KIND N X Y Z BEHAVIOUR spread S tag K`, cleanup `despawn tag K` | boss for a boss kind, else enemies | 2 (format 2) |
 | `spawn_mules`, `bt_area`, `spawn_boss`, `spawn_vehicle` | reserved names, refused (`spawn` above replaces them) | | enemies / boss | 2 |
 | `weather`, `time` | weather kinds, the time of day | `environment` setter, when it exists | weather | 2 |
 | `succeed`, `fail` | ends the run (with a reason) | none | message | 1 |
