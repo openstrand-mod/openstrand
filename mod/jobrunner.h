@@ -8,6 +8,7 @@
 #include "jobs.h"
 #include "../core/broadcast.h"
 #include <deque>
+#include <array>
 #include <map>
 #include <memory>
 #include <optional>
@@ -121,6 +122,10 @@ public:
     size_t trapsOpen() const {return traps_.size();}
     // Titan and whale traps (bosstrap.h): what the arena driver is to do now, and what it did with a fight this job
     // wanted: running, or not (refused, or lost in a load): then the trap's message, and the run goes on.
+    // One want per boss (index 0 titan, 1 whale: one arena driver each): a titan trap's and a whale trap's fights may
+    // run at once (jobs::MaxArenaTraps); one more of a boss whose fight runs is refused. The preload (nothing fired yet)
+    // is the nearest arena trap ahead, for a boss with no fight wanted. arenaWant: the first of them (a fight first).
+    std::array<ArenaWant,2> arenaWants(const jobs::Point& here,double preloadMetres);
     ArenaWant arenaWant(const jobs::Point& here,double preloadMetres);
     void arenaFight(uint32_t serial,bool running,const std::string& why);
     // A story job's standard order: its native id while the run needs reading it (0 none), and what mod.cpp read.
@@ -168,7 +173,7 @@ private:
     void cleanup(const Trap&,const std::string& what);
     unsigned remoteStage() const;
     std::vector<Trap> traps_;std::deque<std::pair<std::string,Trap>> spawns_;   // traps posted and not cleaned up; spawner lines awaiting their result
-    std::optional<ArenaWant> arenaFight_;uint32_t arenaSerial_=0,arenaRan_=0;std::string preloading_;bool arenaOk_=false;   // the titan or whale trap's fight wanted; the boss preloaded; may one run here
+    std::map<uint32_t,ArenaWant> arenaFights_;uint32_t arenaSerial_=0;std::set<uint32_t> arenaRan_;std::string preloading_;bool arenaOk_=false;   // the titan or whale trap's fight wanted; the boss preloaded; may one run here
     void queue(SignalOut s){if(out_.size()<SendQueueMax)out_.push_back(s);else ++dropped_;}
     void say(const std::string& line,bool warning=false){lines_.push_back(line);log_.push_back(std::string("JOB ")+(warning?"warning: ":"")+line+"\n");}
     uint64_t self_=0,serial_=0;uint32_t trapKey_=0;std::unique_ptr<jobs::Runner> runner_;uint32_t digest32_=0;std::string digestHex_;

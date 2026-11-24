@@ -49,6 +49,6 @@ public:
     // A job's tier against the server's: "" when it may run here.
     static std::string allowed(const jobs::Job&,const Facts&);
 private:
-    std::map<jobs::ActionKind,uint64_t> last_;std::set<unsigned> arenas_;
+    std::map<jobs::ActionKind,uint64_t> last_;std::map<std::string,uint64_t> lastArena_;std::set<unsigned> arenas_;
 };
 }

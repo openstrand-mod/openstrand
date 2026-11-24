@@ -96,6 +96,11 @@ constexpr unsigned MuleTrapMax=8;constexpr uint64_t TrapFightMs=30000;   // a tr
 // and is beaten when its life reads at most ArenaBeatenPercent (bossstate.h, the trap's own actor) while it fights or as
 // its fight ends: a titan or whale whose fight ends with more life left it, and is not beaten.
 constexpr uint64_t ArenaTrapFightMs=120000;constexpr float ArenaBeatenPercent=0.5f;
+// Several titan and whale traps may run at once (research/multiple-bosses.md: the job default is two fights), each
+// watched and beaten by its own fight (Sample::arenas, by the trap's trigger); a catcher trap is watched alone.
+constexpr size_t MaxArenaTraps=2;
+// An arena trap's key in Sample::arenas: its trigger and boss (one trigger may name a titan and a whale).
+inline unsigned arenaKey(unsigned trigger,const std::string& boss){return trigger*2+(boss=="whale"?1u:0u);}
 struct Trigger { std::string id;When when;Who who=Who::First;bool once=true;unsigned every=0;std::vector<Action> actions; };
 struct Content { std::string catalogue,entry; };   // a story job's entry in the story catalogue
 struct HostileRules { bool shove=true,battery=false; };   // explicit pvp rules always keep friendly fire off
@@ -214,6 +219,10 @@ struct Sample {
     bool story=false;                                    // replay only: the track says the story entry's end was reached here
     std::optional<bool> fight;                           // a catcher fight runs (spawners.h readFight); nullopt: not read
     std::optional<float> bossLife;                       // an arena trap's boss: its life in percent (bossstate.h); nullopt: not read
+    // Several arena traps: each one's own fight and life by arenaKey (the trap's own fight id); a trap without an
+    // entry reads `fight` and `bossLife` (one trap, as before).
+    struct ArenaSeen { std::optional<bool> fight;std::optional<float> life; };
+    std::map<unsigned,ArenaSeen> arenas;
 };
 // What one call asks of the caller: lines to tell, actions to run (the glue maps them through jobaction.h), events to
 // send to the convoy, the run's end.
@@ -237,15 +246,16 @@ public:
     void remote(const TeamEvent&,Out&);                 // a convoy member's event (co-op merges it, race only shows it)
     void abandon(const std::string& why,Out&);
     void arenaRefused(unsigned trigger,Out&);           // the glue could not post the arena's first line: go on running
-    void trapRefused(unsigned trigger,const std::string& why,Out&);   // a boss trap's catcher did not come: the run goes on
+    void trapRefused(unsigned trigger,const std::string& why,Out&,const std::string& boss="");   // a boss trap's catcher did not come (boss: which arena trap of the trigger): the run goes on
     // A story job's start and end, from the glue: the start refused (the run fails with why), an order under way, its end.
     void storyRefused(const std::string& why,Out&);
     void storyStarted(Out&);
     void storyEnd(bool done,const std::string& why,Out&);
     bool storyDone() const {return storyDone_;}
     const std::optional<StoryEntry>& story() const {return story_;}
-    bool trapWatched() const {return trap_.on;}         // a boss trap's fight is awaited or runs (read the fight)
-    bool trapArena() const {return trap_.on&&trap_.arena;}   // ... and it is an arena trap's (read the boss's life too)
+    bool trapWatched() const {return !watched_.empty();}   // a boss trap's fight is awaited or runs (read the fight)
+    bool trapArena() const {for(auto& t:watched_)if(t.arena)return true;return false;}   // ... an arena trap's (read the boss's life too)
+    std::vector<unsigned> arenaTraps() const {std::vector<unsigned> v;for(auto& t:watched_)if(t.arena)v.push_back(arenaKey(t.trigger,t.boss));return v;}   // their keys
     void quiet(bool q){quiet_=q;}                       // the server's replay: no away lines
     void trustUnseen(bool t){trust_=t;}                 // the server's replay: objectives a track cannot show are done
     // State.
@@ -307,7 +317,8 @@ private:
     std::set<unsigned> trapAreas_;                      // areas whose in and out the convoy is told (all triggers, hold)
     std::vector<Breach> breaches_;std::vector<TrackPoint> track_;Arena arena_;uint64_t awayTold_=0;
     std::optional<Vitals> lastVitals_;
-    struct Trap { bool on=false,fighting=false,arena=false;unsigned trigger=0;uint64_t askedAt=0;std::optional<float> life;std::string boss; };Trap trap_;
+    struct Trap { bool on=false,fighting=false,arena=false;unsigned trigger=0;uint64_t askedAt=0;std::optional<float> life;std::string boss; };std::vector<Trap> watched_;
+    std::set<unsigned> unbeaten_;   // triggers with an arena trap that ended not beaten: its defeat is not done by a sibling
     std::optional<StoryEntry> story_;bool storyDone_=false;void storyStart(const Sample&,Out&);
 };
 
