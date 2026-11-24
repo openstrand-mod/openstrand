@@ -11266,9 +11266,9 @@ changes a fact, creates a stream, adds a reference or registers objects. F7's Bo
 
 Engineering reference for contributors: how the engine streams a `Scene`, what a mission's scene activation does, and
 the lab commands `arenascene`, `arenaload`, `arenaloaded` and `arenaunload` (`mod/arenaload.*`, `puppet.cargo`).
-**In development, 2026-11-24.** Read in the pinned executable (RVAs of build 13300582) and tested on fake memory;
-nothing here ran in a game. Whether a boss arena's scene is part of the open world's scene tree is **unknown** and is
-the first thing the live sequence below decides.
+**In development, 2026-11-24.** Read in the pinned executable (RVAs of build 13300582) and tested on fake memory.
+Live so far: the read-only `arenascene` in the open world and inside both replays; no load command has run in a
+game.
 
 ### Established from the pinned executable
 
@@ -11349,81 +11349,195 @@ queue game-flow requests (`0x3411590` / `0x3411580` with hashes `0x15ae641c` and
 the fade. The arena's load therefore comes from the mission's own graph (data): a scene activation, a forced state,
 an area change, or several.
 
+**The streaming manager's calls** (`SM = *(image+0x7ae90e0)`, vtable `0x3c1dec8`). A streaming reference is a
+pointer to a 16-byte handle the reference's owner allocates: `h+0` the entry, `h+8` the manager in the low 52 bits
+and a flags byte above.
+
+- `vt[+0x10]` `0x1de3f30(SM, ref, location, uuid)`: `location` is `{String, u32 hash}` (hash `0xffffffff`: computed
+  from the text with `0x190fe10` and stored back). It finds the Location in the map at `SM+0xa0` (`0x1de0440`: hash,
+  length, then text) or adds it, finds the entry with that UUID in the Location's list or allocates one (0x30 bytes:
+  `+0x0` the String, `+0x8` its hash, `+0x10` the UUID, `+0x20` the object, `+0x28` links, `+0x2c` loads), copies the
+  String into a new entry (`0x190adf0`: one more reference on the caller's text), counts the link and writes the
+  entry and the manager into the handle. Nothing is loaded.
+- An engine String is a pointer to its text; 0x10 before it: a reference count (`lock xadd`; the release frees when
+  the low 31 bits were 1), a cached hash (`0xffffffff`: not computed, `0x190d040`), the length. The shared empty
+  String (header `image+0x4562ca0`) is never counted.
+- `vt[+0x38]` `0x1ddf0f0(SM, ref, level)` returns for a reference without a link; level 0 goes to the release
+  `0x1de6240` (only when the flags byte is set: one load less, the object released at the last), any other level to
+  the request `0x1ddf180`, which does nothing while `SM+0x99` (shutting down) is set, and for an object that is
+  already there only writes the flags byte: the negated level (level 7: `0xf9`, level 8: `0xf8`). `0x1dde990` gives
+  the object (`entry+0x20`) only while bit 7 of the flags byte is set.
+- A scene's own request is exactly this: `0x2412880` calls `vt[+0x38](&scene+0x158, level)` when the reference has a
+  link (`0x1de1350`) and no object yet (`0x1de12e0`), with no listener.
+- `vt[+0x20]` `0x1de6930(SM, ref)` unlinks: clears the handle's entry and, at the entry's last link, takes it out of
+  the map, releases its object and its String and frees it.
+
+**An ObjectCollection** (vtable `0x3ba7b40`) lists its objects at `+0x38` count / `+0x40` array.
+
+**A scene instantiates its objects file; it does not use the file's objects.** Once the reference at `+0x158` has its
+object, the load step `0x24130d0` queues a job (`+0x331` 1) that runs `0x2413250(scene)`:
+
+- `0x1e06ba0(scene, I, begin, end, 0, &scene+0x338, 0)` over the file collection's objects, `I = 0x2411380(scene)`
+  (the scene's `vt[+0xa0]`: the object whose UUID, at `+0x8`, is the base of the new UUIDs; for a scene that is no
+  prefab instance, the scene). For each object that `I`'s virtual `+0xc8` does not exclude by UUID: a nested collection is walked
+  the same way; any other object is created again from its type (`0x19f4830`) and copied (`0x19f1840`), gets the
+  UUID `0x1919d60(I+0x8, original UUID)` (a name-based UUID: version 3), and, when it is a world node (type
+  `0x4a81ce0`), the scene as its parent (its virtual `+0x90`); the pair {copy, original} is appended to
+  `scene+0x338`.
+- A new `ObjectCollection` is made at `scene+0x348`, filled by `0x1a44b30(scene, &scene+0x338, collection)` (the
+  prefab overrides of `scene+0x70` are applied there) and `0x2412e60`, which instantiates nested prefab instances
+  (`0x1a437c0`) and sends each the scene. `+0x331` becomes 2.
+- At activation `0x241a040` swaps that collection's lists into the scene's own collection (`scene+0x80`), hands it to
+  the loaded-objects dispatcher (`0x1ddab10(*(image+0x7ae90f0), collection, scene+0xc8, 0)`: a queued "objects
+  loaded" for every manager, the catcher manager's `0x2a1cc50` among them) and sends the scene to the objects.
+
+So `scene+0x80` holds copies in the file's order, each with a UUID derived from the scene's; the file's objects stay
+templates. Every step is a member of the scene (its parent node, its UUID, its overrides, its pair list): there is no
+free-standing instantiate over a collection. Child scenes are made the same way from `ScenePrefabInstance` objects
+of the collection (`0x2412bb6` registers each with the manager); none is made from a Location.
+
+**The territory's scene record.** Its writer is the territory's handler of that message, `0x2a1d640(T, message)`:
+`T+0x1e0 = *(message+0x10)` (the scene), then `0x240fcd0(scene, T+0x1e8)` (the active nav area, by UUID). Its readers
+in the catcher code (`0x29f0000..0x2ad0000`) are two: the pick `0x29fb820`, which only tests it for null, and
+`0x2a1cb10(C, fight id, message)`, which hands a fight's message to `0x2415bf0(scene, ..)`; that returns at once
+unless the scene's activation state (`+0x2e8`) is 1. So a record with `+0x2e8` 0 is never used as a scene by the
+catcher code: a zeroed mod-owned record, like a held scene after its unload (`+0x2e8` 3), is safe there.
+
+### Read live (2026-11-24, `arenascene`)
+
+| | Open world | Titan replay | Whale replay |
+|---|---|---|---|
+| Current area | 200 | 1400 | 1100 |
+| Scenes registered / top-level | 2930 / 1003 | 313 / 33 | 877 / 306 |
+| Arena scene registered | no (both) | once, `Normal`, top-level, radius 280 | once, `Normal`, top-level, radius 300 |
+| Mission's large scene registered | no (both) | once, `MissionScene`; not an ancestor of the arena's | the same |
+| Mission resource's area | 1400 (20610), 100 (25640) | | |
+
+The replays run in worlds of their own (their global scenes have other UUIDs than the open world's), so neither
+`SetForcedActivation` nor the mission's activation fact can load an arena from the open world: there is no scene to
+ask. The streaming keys read inside the replays:
+
+| | Location | UUID |
+|---|---|---|
+| Titan arena objects (`scene+0x158`) | `levels/worlds/_l400_area04/leveldata/gl_ld/gl_ld_mission/00610/enemy/scenes/scn_00610_titan_resource` | `7d6fe06cd3b14947a8323d3cd9601fd5` |
+| Titan arena graph (`+0x160`) | `levels/worlds/_l400_area04/leveldata/gl_ld/gl_ld_mission/00610/enemy/enemy_script` | `2e717022d7a54b858724094ce9e9cd48` |
+| Titan body data (`R+0x38`) | `ds/entities/npc/catchers/pe_ctt_titan` | `18cd7617…` |
+| Whale arena objects | `levels/worlds/_l100_area01/leveldata/gl_ld/gl_ld_mission/00640/enemy/scenes/scn_00640_bt_catcher_objects` | `6569475c572d451f8d696a35d4f178b3` |
+| Whale arena graph | `…/00640/enemy/scenes/scn_00640_bt_catcher_script` | `66c6f2ed…` |
+| Whale body data | `ds/entities/npc/catchers/pe_ctw_whale` | `505f5b51…` |
+
+In both replays the territory's scene record is the arena's scene and the territory is object 25 (titan) / 47
+(whale) of the scene's own collection (`+0x80`); its unit resource is in none of the scene's collections. The
+titan's scene has two prefab child scenes (a cutscene's objects and a wall's, each with an objects file of its
+own), the whale's none; the whale's scene has a non-streaming collection (`+0x140`: objects that come with the
+scene's own file).
+
+**The by-Location request in the open world (area 200):** the link and the request were accepted, the titan's file
+loaded (33 objects) and `arenaunload` released and unlinked it without a fault. Its objects by class: 7
+`PhysicsCollisionInstance`, 1 `CollisionTrigger`, 2 `DSRuledNameCollisionTrigger`, 15 `DSLocator`, 1
+`DSCatcherTerritoryLocator` (vtable `0x3daf128`, object 25: the index of the territory in the replay's instance
+collection), 6 `DSTacticalPointGroup`, 1 `DSCatcherTitanPath`. None carries the territory UUID a replay shows
+(`25077d01…`, a version-3 UUID): that one is the scene's copy.
+
 ### Inferred, each for a live read
 
-- The arena's `Scene` (UUIDs `417f324c37f141738f46ec77921743d7` titan, `20c856a9f6eb4f9686f2030869ef3a28` whale, at
-  `+0x8` and `+0x98`; territories `25077d01fc7d3cc5a0e6b02e0e77d380` and `7506205c5d4933c09ab82d917f223e75`) is, or
-  hangs under, a large scene that the open world's tree registers. The earlier read that found no mission scene UUID
-  on it did not follow its parents (`+0x1e0`).
-- That large scene is mission 20610's / 25640's own (`arenaplan`), so its activation fact is what the replay sets.
-- The replay changes the area (the titan and the whale are story fights of Area04). If the arena's scene is
-  registered only in another area's tree, nothing in this section loads it from here: the load is then a streaming
-  request by Location and UUID (the links `arenascene` prints in the replay) plus what the scene's activation does
-  with the objects, which is not built.
-- A large scene activated far from the player loads its objects at its authored place in the current map. What of
-  the current map it overlaps there, and what its graph program starts by itself (`AutoStart`), is unknown.
+- The file's own `DSCatcherTerritoryLocator` is a complete territory: the copy is made from it field by field, so it
+  names the same unit resource (`+0x70`) and parameter. What the copy has and the template lacks: the derived UUID,
+  the scene as parent node, whatever the scene's message set (`T+0x1e0`, the nav area) and a world transform composed
+  with the scene's. `arenascene` inside a replay prints the qwords in which the two differ.
+- The catcher manager lists a template as it lists a copy (`0x2a1cc50` takes any `DSCatcherTerritoryLocator` with a
+  resource), and a fight runs on it once `catcherfar` has moved it.
+- The arena's `Scene` object comes with a file of its area; `arenascene` inside a replay searches the streaming
+  manager's loaded collections for the scene and the unit resource and prints the Location and UUID of each file.
+  With the scene's own file streamed and handed to the loaded-objects dispatcher, the scene would register in the
+  current tree and `arenaload .. scene` (the forced state) would let the engine instantiate, list and record by
+  itself. Not built: the scene's file is not known yet.
 
 ### Commands
 
 `arenascene titan|whale|UUID32 STAMP` reads and writes nothing: the manager (state, counts, each global scene), every
-registered scene carrying the UUID as `OriginalUUID` or own UUID with each ancestor (all fields above, and for its
-objects, graph and override graph references the handle, entry, flags byte, loaded object, link count, Location
-string and target UUID), the mission's resource, area, large scene and facts (the `arenaplan` reads), whether that
-large scene is registered and is the arena's scene or an ancestor, the catcher territory and its body link, and what
-`arenaload` would do or why it would refuse.
+registered scene carrying the UUID with each ancestor and each child (all fields above; for objects, graph and
+override graph references the handle, entry, flags byte, loaded object, link count, Location and target UUID), the
+mission's resource, area, large scene and facts, the catcher territory and its body link. For each such scene: every
+object (index, class, UUID, address) of its instance collection, of its objects file and of its non-streaming
+collection; which of them lists the territory and its unit resource; the qwords of the first 0x200 bytes in which
+the territory differs from the file's object at its index; and the loaded collections of the streaming manager
+(the map at `SM+0xa0`) that list the scene or the unit resource, with Location and UUID. Also the mod's own
+reference and file when `arenaload` made one, and what `arenaload .. scene` would do.
 
-`arenaload titan|whale [MODE] STAMP` asks for the scene to load: the arena scene's highest ancestor below a global
-scene (the scene itself when it has none). Checked before anything is written: lab, game thread, no load or Game
-Over; no earlier `arenaload` outstanding; the manager's state is not 3; exactly one registered scene carries the
-arena's UUID; every scene on the way up is a `Scene`; a global ancestor is one of the manager's top-level scenes;
-the scene to load and the arena's are unloaded (`+0x220` 0, `+0x2e8` 3); the parent updates its children; the forced
-state is 0; no `ForceUnloadFact` on the way reads set, except the mission's own unloading fact on the scene to load
-when the fact is used (the export clears it); the territory is not listed yet; the prologues of every function to be
-called; then the scene's fields once more. MODE 0 (default) sets the mission's activation fact when the mission's
-large scene is the scene to load (`ActivateMissionLargeScene`, or `ActivateFreeMissionScene` without the
-other-area flag for a free mission, refused beforehand when the areas differ), then `SetForcedActivation(scene, 1)`;
-it refuses when the scene's streaming condition reads false and no such fact is known. MODE 1 sets the fact only,
-MODE 2 the forced state only.
+`arenaload titan|whale STAMP` (by Location). Checked before anything is written: lab, game thread, no load or Game
+Over; no earlier `arenaload` outstanding; the streaming manager is the pinned class with its three slots, the five
+prologues match and it is not shutting down; this world does not register the arena's scene; a catcher manager
+exists and does not list the territory; the mod's handle is clean, its Location reads the arena's and its record's
+`+0x2e8` is 0. Then `vt[+0x10]` links the mod's handle to the arena's Location and UUID; the entry is read back (its
+UUID, the manager in the handle) and unlinked again when it is not that; then `vt[+0x38]` with level 8, the level the
+arena's own scene used. The mod's storage is static: the handle, the Location as an engine String with a reference
+count the engine's releases never exhaust, and a zeroed 0x400-byte record.
 
-`arenaloaded STAMP` reads the progress: the scene's states, the arena's scene, the territory's listing, scene record,
-unit resource and body-data link, and names what is missing. When all are present the mod asks `catcherkeep` of the
-boss's type and `arenakeep 1` once (their own checks and lines apply), so `arenarestore` and `catcherfar` work as
-after a replay.
+`arenaload titan|whale template STAMP` makes the same request and lets `arenaloaded` take the file's own territory
+object.
 
-`arenaunload STAMP` gives back what `arenaload` set and nothing else: `SetForcedActivation(scene, 0)` when the scene is
-still registered at the same address and still reads 1, the export with 0 when the fact was set. Refused while a far
-fight borrows a territory. The game's update then unloads the scene (the forced state gone, the condition false) and
-its removed-objects handlers unlist the territory, as at a replay's end; the keeps hold what they held.
+`arenaloaded STAMP`, by Location: waits while the reference has no object. Refuses when the manager or the link
+changed, when the object is not an `ObjectCollection`, when the territory names no unit resource, and when the
+world lists another territory with that UUID. The territory is the object with the UUID a replay shows; a file has
+none, and then the `DSCatcherTerritoryLocator` objects of the file are logged (index, UUID, unit resource, place)
+and the command refuses, unless `template` was asked and the file holds exactly one: that object is taken, under
+its own UUID. Otherwise, once: the mod's record gets the territory's centre and radius and is set at `T+0x1e0`
+when that is null, and the territory is listed the game's way (`0x2a1cc50` on a collection holding it: the catcher
+unit is made and asks for the body data). When the body data is loaded it reports complete and the mod asks
+`catcherkeep` of the boss's type once. `catcherfar X Y Z T` then finds a kept, listed territory with a scene record,
+a loaded body and the parameter resource the file itself names. No `arenakeep` and no `arenarestore`: the mod's
+request keeps the file's objects, so nothing was unloaded and nothing needs restoring.
 
-Pinned prologues: `0x241dec0` `48 85 c9 74 0b 88 91 30 03 00 00 e9 c0 e8 ff ff`, `0x241c790` `48 89 5c 24 10 48 89 74
-24 18 57 48 83 ec 50 48`, `0x33c7010` `40 53 57 41 56 48 83 ec 40 48 8b 05 10 a0 b9 01`, `0x33c6e50` `48 89 5c 24 18 55
-56 57 48 83 ec 50 48 8b 05 cd`.
+`arenaunload STAMP`, by Location: refused while a far fight borrows a territory or `catcherkeep` still holds this
+one (`catcherfar_drop 1` first). A changed manager or link clears the receipt and calls nothing. Otherwise: the
+territory unlisted when this world still lists it (`0x2a270c0`, which takes its unit away), `T+0x1e0` nulled when it
+still reads the mod's record, `vt[+0x38]` with level 0, `vt[+0x20]`.
+
+`arenaload titan|whale scene [MODE] STAMP` is the route for a world that registers the arena's scene unloaded
+(none seen): it asks for the arena scene's highest ancestor below a global scene (the scene itself when it has
+none), after checking that exactly one registered scene carries the UUID, every scene on the way up is a `Scene`,
+the scenes are unloaded, the parent updates its children, the forced state is 0, no `ForceUnloadFact` on the way
+reads set (except the mission's own unloading fact when the fact is used), the territory is not listed and the
+prologues match. MODE 0 sets the mission's activation fact when the mission's large scene is the scene to load, then
+`SetForcedActivation(scene, 1)`; 1 the fact only; 2 the forced state only. Its `arenaloaded` is read only and asks
+`catcherkeep` and `arenakeep 1`; its `arenaunload` sets the forced state back to 0 when it still reads 1 and the
+fact to false when it was set.
+
+Pinned prologues: `0x1de3f30` `48 89 5c 24 20 55 56 57 41 54 41 55 41 56 41 57`, `0x1ddf0f0` `48 8b 02 4c 8b 08 4d 85
+c9 74 20 49 83 79 10 00`, `0x1ddf180` `40 55 56 57 41 56 48 83 ec 58 48 8b 05 9f 1e 18`, `0x1de6240` `40 56 41 54 48 81
+ec 88 00 00 00 80 b9 99 00 00`, `0x1de6930` `40 56 57 48 83 ec 28 80 b9 99 00 00 00 00 48 8b`; scene route: `0x241dec0`
+`48 85 c9 74 0b 88 91 30 03 00 00 e9 c0 e8 ff ff`, `0x241c790` `48 89 5c 24 10 48 89 74 24 18 57 48 83 ec 50 48`,
+`0x33c7010` `40 53 57 41 56 48 83 ec 40 48 8b 05 10 a0 b9 01`, `0x33c6e50` `48 89 5c 24 18 55 56 57 48 83 ec 50 48 8b 05
+cd`.
 
 ### Live sequence to run
 
-1. Open world, settled, Area02 save: `arenaplan titan`, `arenascene titan`, then the same for `whale`. Deciding
-   lines: `ARENASCENE titan: N registered scene(s) with UUID 417f...`. N = 1 with `chain[..]` lines: the arena is in
-   this tree; note `stream`, `active`, `forced`, `condition .. result`, `radius`, the `mission scene` line and `it is
-   (NOT) the arena's scene or one of its ancestors`. N = 0: go to step 4 first.
-2. N = 1: `arenaload titan`. Expect `ARENALOAD titan: scene to load ..`, `asked ActivateMissionLargeScene ..` (when
-   the mission's scene), `asked Scene.SetForcedActivation .. forced state reads 1`. Then `arenaloaded` every few
-   seconds: `waiting: ..` names the piece; `loaded: scene, territory ..` is followed by `ARENALOAD holds: asking
-   catcherkeep 3 and arenakeep 1` and their `SPAWN` lines. Watch for a cutscene, a HUD change or a moved porter: the
-   scene's graph may start by itself.
-3. `arenaunload`, `catcherkept` until the territory is unlisted and intact, then the known route: `arenarestore`,
-   `catcherfar X Y Z 3`, the fight, `catcherat_end 107`, `catcherfar_drop 0`, `arenadrop`, `catcherfar_drop 1`.
-4. In the private room before a replay, and inside the titan's and the whale's replay: `arenascene titan` (`whale`).
-   Inside the replay the `chain[..]` lines give the arena's ancestors with their UUIDs and types, the `objects:` lines
-   the Location and UUID of each streamed collection, the first line the current area. Chain and area answer whether
-   the replay's tree is the open world's; the Locations are the keys of a streaming request if it is not.
+1. Inside the titan replay and the whale replay, before any keep: `arenascene titan` (`whale`). Lines that decide
+   the next step: `instance ..` and `file ..` (the copies beside the templates, index by index); `territory instance
+   .. against the file's object N .., differing qwords of 0x200:` with `instance/template +0x.. a/b` rows (what a
+   template lacks); `the arena's scene .. is object N of collection .. Location ".." UUID ..` and `the unit resource
+   .. Location ..` (the files to stream for a real scene); `streaming map: ..`.
+2. Open world, settled: `arenaload titan template`, then `arenaloaded` every few seconds. Expect `taking the file's
+   own territory object (a template ..): index 25 .. UUID .. unit resource 0x.. at ..`, `collection .. loaded with
+   33 objects; territory .. radius .., unit resource .., scene record 0x0`, `scene record (T+0x1e0) set to the mod's
+   record`, `listed the game's way (0x2a1cc50): listed 1`, `waiting: the unit resource's body data is not loaded
+   yet`, then `loaded: ..` and `ARENALOAD holds: asking catcherkeep 3` with the keep's `SPAWN` lines. A unit resource
+   of `0x0` in the first line means the template names none here: `arenaunload`.
+3. `catcherkept`, `catcherfar X Y Z 3` on open ground, the fight, `catcherat_end 107`, `catcherfar_drop 0`,
+   `catcherfar_drop 1`, `arenaunload`.
+4. The same with `whale` (type 2).
 
 ### Crash risks
 
-`SetForcedActivation` and the exports are the game's own script calls, made here outside a script: the mod calls
-them on the game thread between updates, as its other natives. A scene activated far from the player puts its
-collision, navigation and effects at its authored place in the current map. Its graph program may start a mission
-sequence. The activation fact lives in a persistent context: a save made between `arenaload` and `arenaunload`
-carries it. The scene is the game's object, not held: `arenaloaded` and `arenaunload` find it again in the manager's
-list before every use, and a scene that went with its world is never written. The keeps carry their own recorded
-risks (the parameter resource of a boss actor that never existed in this load is not held: `catcherfar`'s checks
-decide).
+The streaming calls ran live in the open world without a fault (link, request, release, unlink). A template
+territory was never a scene's object: no parent node, a place relative to its scene until `catcherfar` moves it, and
+whatever else the differing qwords show; the game may read a field only a copy has. A file of another area may pull in
+objects that expect their area. Listing the territory makes a catcher unit whose data the file's other objects
+reference; objects that only a scene's activation registers stay unregistered. The record at `T+0x1e0` is not a
+scene: safe for the two readers in the catcher code, unknown for a reader elsewhere that was not found. Until
+`arenaunload` the territory and its unit are the open world's as far as the catcher manager knows; a save load in
+between leaves the request in place and the listing gone (`arenaloaded` says so; `arenaunload` gives the request
+back). `catcherfar`'s own checks (parameter resource, body data, free actor) still decide the fight. The scene route
+carries the risks of a scene activated far from the player: its objects at their authored place, its graph program
+starting by itself, and an activation fact that a save made in between carries.

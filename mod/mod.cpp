@@ -423,24 +423,31 @@ struct Runtime final:ds::Transport {
 #endif
     }
     // retryUntil: a cleanup line tried again (0: from the command path).
-    // arenascene / arenaload / arenaloaded / arenaunload (arenaload.h). A load that reads complete asks the two keeps once:
-    // catcherkeep of the boss's type (the nearest listed territory: the arena's) and arenakeep 1, as after a replay.
+    // arenascene / arenaload / arenaloaded / arenaunload (arenaload.h). A load that reads complete asks the keeps once:
+    // catcherkeep of the boss's type (the nearest listed territory: the arena's), and for the scene route arenakeep 1 as
+    // after a replay. By Location the mod's own streaming request keeps the arena's objects, so catcherkeep is all
+    // catcherfar needs; arenaunload waits for catcherfar_drop 1.
     void runArenaLoad(const mod::arenaload::Command& c,bool gameContext){
         namespace al=mod::arenaload;
         const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
-        const al::Gate g{config.puppetProbe&&!cargoCommand.empty(),gameContext,
+        al::Gate g{config.puppetProbe&&!cargoCommand.empty(),gameContext,
             cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13))),farState.borrowed.active};
+        g.kept=[this](uint64_t territory){for(const auto& k:farState.kept)if(k.territory==territory)return true;return false;};
         const auto log=[this](const std::string& row){note(row.c_str());};
-        const al::Api api=al::native(sampler->base);
+        al::Api api=al::native(sampler->base);
+        if(c.verb!=al::Verb::Scene&&g.lab&&g.thread){
+            // The listing is the spawners' (their prologue checks throw): without it the by-Location route refuses.
+            try{const auto listing=mod::spawners::nativeFar(*sampler);api.list=listing.list;api.unlist=listing.unlist;}
+            catch(const std::exception& e){note((std::string("ARENALOAD listing adapter unavailable: ")+e.what()+"\n").c_str());}}
         if(c.verb==al::Verb::Scene)al::scene(*sampler,c,g,api,arenaLoadState,log);
         else if(c.verb==al::Verb::Load)al::load(*sampler,c,g,api,arenaLoadState,log);
         else if(c.verb==al::Verb::Unload)al::unload(*sampler,g,api,arenaLoadState,log);
-        else if(al::loaded(*sampler,g,arenaLoadState,log)==al::Progress::Complete&&!arenaLoadState.held){
-            arenaLoadState.held=true;
+        else if(al::loaded(*sampler,g,api,arenaLoadState,log)==al::Progress::Complete&&!arenaLoadState.held){
+            arenaLoadState.held=true;const bool stream=arenaLoadState.stream;
             mod::spawners::Command keep;keep.verb=mod::spawners::Verb::CatcherKeep;keep.type=al::catcherType(arenaLoadState.boss);
             mod::spawners::Command hold;hold.verb=mod::spawners::Verb::ArenaKeep;hold.mode=1;
-            note(("ARENALOAD holds: asking catcherkeep "+std::to_string(keep.type)+" and arenakeep 1 (their SPAWN lines follow; catcherkept reads the result)\n").c_str());
-            runSpawner(keep,anchorNow(),gameContext);runSpawner(hold,anchorNow(),gameContext);}
+            note(("ARENALOAD holds: asking catcherkeep "+std::to_string(keep.type)+(stream?"":" and arenakeep 1")+" (the SPAWN lines follow; catcherkept reads the result)\n").c_str());
+            runSpawner(keep,anchorNow(),gameContext);if(!stream)runSpawner(hold,anchorNow(),gameContext);}
     }
     void runSpawner(const mod::spawners::Command& c,const mod::puppet::Anchor& anchor,bool gameContext,uint64_t retryUntil=0){
         auto log=[this](const std::string& row){note(row.c_str());};
