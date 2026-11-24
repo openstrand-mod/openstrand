@@ -1025,11 +1025,15 @@ struct Runtime final:ds::Transport {
             uint64_t best=0;double bestD=1e30;
             for(const auto& u:sp::readUnits(*sampler,sampler->base)){if(u.vtable!=bt::GazerUnitVtable)continue;uint64_t actors=0;
                 if(!sampler->read(u.address+sp::UnitActors,&actors,8)||!actors)continue;
-                for(uint32_t i=0;i<u.pool&&i<512;++i){uint64_t a=0;uint8_t liveByte=0;double at[3]{};
+                for(uint32_t i=0;i<u.pool&&i<512;++i){uint64_t a=0;uint8_t liveByte=0;double at[3]{};uint32_t state=0;
                     if(!sampler->read(actors+8*uint64_t(i),&a,8)||!a||!sampler->read(a+sp::ActorLive,&liveByte,1)||!liveByte||!sampler->read(a+sp::ActorPosition,at,24))continue;
-                    const double d=std::hypot(at[0]-px,at[1]-py);if(d<bestD){bestD=d;best=a;}}}
+                    sampler->read(a+0x24,&state,4);
+                    // A hunting gazer (live hw3: the one that found the porter had state +0x24 = 2) first, then the nearest.
+                    const double d=std::hypot(at[0]-px,at[1]-py)-(state==2?100000.0:0.0);if(d<bestD){bestD=d;best=a;}}}
+            if(bestD<0)bestD+=100000.0;
             if(best!=handsWatchGazer){handsWatchGazer=best;handsWatchGazerBytes.reset();
-                if(best)line("nearest gazer "+mod::bosstrap::hexText(best)+" at "+std::to_string(int(bestD))+" m");}
+                uint32_t state=0;if(best)sampler->read(best+0x24,&state,4);
+                if(best)line(std::string(state==2?"hunting":"nearest")+" gazer "+mod::bosstrap::hexText(best)+" at "+std::to_string(int(bestD))+" m (state "+std::to_string(state)+")");}
             if(best){std::vector<uint8_t> b(0x200);if(sampler->read(best,b.data(),b.size())){const auto d=handsWatchGazerBytes.step(b,32);
                 if(!d.empty())line("gazer "+mod::bosstrap::hexText(best)+" ("+std::to_string(int(bestD))+" m): "+d);}}}
         if(handsWatchLog>=HandsWatchMax)note("HANDSWATCH: 400 lines logged; handswatch on starts again\n");
