@@ -27,7 +27,7 @@ at once. A kind refused in this build carries its reason; a job may name it and 
 | `gazer` | BT (`btareas.h`) | resident (pool 256) | roam | Ready; not run live |
 | `jellyfish` | BT | resident (pool 400) | roam | Ready; not run live |
 | `btarea` | BT | resident; the game's rain at the point, spread is its radius (10..500 m), count gazers in it | roam | Ready; not run live |
-| `hands` | BT | | roam | Refused: no call known that makes a hunter crowd at a point; whether a `btarea` with gazers brings the game's own hunters is a live question |
+| `hands` | BT (`btareas.h` `handsAt`) | the game's own hunter crowd request (`0x29b8b50`) at the point, one crowd | roam | Ready; not run live |
 | `mule`, `demens` | MULE (`muleat.h`) | streamed on demand | roam | Ready; not run live |
 | `mule_friendly` | mule | muleat clones area02's own friendly MULE unit while the porter is in that region | roam | Ready; not run live |
 | `soldier` | human (`humanload.h`) | WW1 area file streamed on demand | roam | Ready; live 2026-11-24 (humanload, warriorat) |
@@ -37,8 +37,7 @@ at once. A kind refused in this build carries its reason; a job may name it and 
 | `cliff` | human | the WW1 area file streamed on demand (pool N), his locator from it, `cliffat` per point | roam | Ready; live 2026-11-24 (humanload cliff, cliffat) |
 | `cliff_ww2`, `cliff_vn` | human | the WW2 / Vietnam area file, the same route; refused at the load, logged, when no locator of his is in it | roam | Ready; not run live |
 | `gun_ww1`, `launcher`, `tank` | human | WW1 area file streamed on demand, with the launcher's and the tank's scene objects files (a gun gets a locator of its own) | roam | Ready; live 2026-11-24 |
-| `launcher_b`, `plane_ww1`, `plane_ww2`, `plane_vn`, `launcher_vn` | human | their area files with the scenes' objects files whose locators they place (chosen by name from the area files' scene lists) | roam | Ready; live 2026-11-25 |
-| `launcher_ww2` | human | the WW2 area file holds three launcher units and lists no launcher scene | roam | Refused |
+| `launcher_b`, `plane_ww1`, `plane_ww2`, `plane_vn`, `launcher_vn`, `launcher_ww2` | human | their area files with the scenes' objects files whose locators they place (chosen by name from the area files' scene lists) | roam | Ready; live 2026-11-25 (launcher_ww2 not yet) |
 | `gun_demens`, `gun_rubber` | human | the open world's own fixed gun units, taken as they are | roam | Ready; not run live |
 
 A streamed kind is loaded with room to grow: twice what is wanted, at least 8, at most its ceiling (`poolFor`), so a

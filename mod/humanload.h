@@ -4,7 +4,8 @@
 //
 // The API below is what the Strandbox and the jobs call; it has no lab gate. The lab commands (puppet.cargo, mod.cpp)
 // are a thin wrapper that adds the lab gate (puppet_probe):
-//   humanscene higgs|soldier|0xADDR STAMP   read only, inside a replay (or anywhere): for each object a keep would hold
+//   humanscene KIND|0xADDR [weapons] STAMP  (weapons: the deep walk below for the objects no collection holds)
+//                                           read only, inside a replay (or anywhere): for each object a keep would hold
 //                                           (the unit resource, its config, unit config, low-LOD data, body data and
 //                                           entity resource, the weapon parameters of the unit's weapon ids and their
 //                                           entity resources, the actors' locators and configs) or for the one object
@@ -69,7 +70,7 @@ Family family(Kind);
 std::optional<Kind> kindNamed(const std::string&);
 const char* name(Kind);
 constexpr size_t MaxFiles=6,MaxLocation=200;
-constexpr uint32_t MaxNesting=8,MaxObjects=200000;   // a file's nested collections walked, and the most objects taken from them
+constexpr uint32_t MaxNesting=8,MaxObjects=200000,DeepLevels=8,DeepObjects=300000,DeepArray=1024;   // a file's nested collections walked, and the most objects taken from them
 constexpr uint32_t PoolCeiling=64;     // the mod's bound on pool N: ids are (kind << 13) | (first + slot), below 0x2000 per class
 constexpr uint8_t StreamLevel=8;
 struct File {std::string location;Uuid uuid{};};
@@ -83,7 +84,7 @@ Uuid soldierResourceUuid();
 std::string unknownWhy(Kind);
 enum class Verb:uint8_t {Scene,Load,Loaded,Unload,CliffAt,CliffRelease,At,Release};
 enum class Shell:uint8_t {Any,Mortar,Gas};   // humanat launcher ... mortar|gas: the locator whose ShellResource (+0xb0) is that shell
-struct Command {Verb verb=Verb::Loaded;std::optional<Kind> kind;uint64_t address=0;uint32_t pool=0;std::vector<File> files;spawners::Vec3 at{};uint32_t count=1;float yaw=0;Shell shell=Shell::Any;};
+struct Command {Verb verb=Verb::Loaded;std::optional<Kind> kind;uint64_t address=0;uint32_t pool=0;std::vector<File> files;spawners::Vec3 at{};uint32_t count=1;float yaw=0;Shell shell=Shell::Any;bool deep=false;};
 std::optional<Command> parse(const std::string&,const std::string& stamp);
 
 // ---- Reads and classes (build 13300582) ----

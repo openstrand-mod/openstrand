@@ -830,7 +830,11 @@ struct Runtime final:ds::Transport {
             else if(c.verb==V::ArenaKeep){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::arenaKeep(*sampler,sampler->base,c,farState,farApi,log);}
             else if(c.verb==V::ArenaDrop){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::arenaDrop(*sampler,sampler->base,farState,farApi,log);}
             else if(c.verb==V::CatcherKeep){auto farApi=mod::spawners::nativeFar(*sampler);mod::spawners::catcherKeep(*sampler,sampler->base,c,porter,farState,farApi,log);}
-            else if(c.verb==V::GhostKeep){auto farApi=mod::spawners::nativeFar(*sampler);if(!mod::spawners::ghostKeep(*sampler,sampler->base,farState,farApi,log))spawnRefused("ghostkeep refused (the mod log says why)");}
+            else if(c.verb==V::GhostKeep){
+                // The ghost's fight crashed live on an emitter sampling an empty path (sk3): the guard first.
+                if(auto no=mod::spawners::installEmptyPathGuard(*sampler);!no.empty()){log("SPAWN ghostkeep refused: the emitter path guard: "+no+"\n");spawnRefused("ghostkeep refused: "+no);}
+                else{log("SPAWN emitter path guard in place (0x32d51a3)\n");auto farApi=mod::spawners::nativeFar(*sampler);
+                    if(!mod::spawners::ghostKeep(*sampler,sampler->base,farState,farApi,log))spawnRefused("ghostkeep refused (the mod log says why)");}}
             else if(c.verb==V::CatcherFar){
                 auto api=mod::spawners::nativeCatcher(*sampler);auto farApi=mod::spawners::nativeFar(*sampler);farApi.porter=porter;
                 auto r=mod::spawners::catcherFar(*sampler,sampler->base,c,api,farApi,farState,log);
@@ -1120,6 +1124,10 @@ struct Runtime final:ds::Transport {
             namespace bt=mod::btareas;sr::Backend b;
             b.place=[this,log](const sr::Group& g,std::vector<uint64_t>& m,std::string& why){
                 auto gate=btAreasGate(true);gate.lab=false;gate.job=true;
+                if(g.p.kind=="hands"){   // the game's own hunter crowd at the point (btareas.h handsAt): one crowd
+                    try{if(!bt::handsAt(*sampler,g.p.at,gate,bt::nativeHands(*sampler),log)){why="refused (the mod log says why)";return R::Refused;}}
+                    catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
+                    m.push_back(bt::huntersHeld(*sampler));return R::Ok;}
                 auto& h=spawnBts[g.key];const uint64_t now=mod::nowMs(),porter=anchorNow().entity;
                 if(g.p.kind=="btarea"){
                     if(!h.place(*sampler,porter,now,g.p.at,float(g.p.spread),g.p.count,gate,btAreasAdapter(),log)){why="btarea refused (the mod log says why)";spawnBts.erase(g.key);return R::Refused;}
@@ -1129,9 +1137,17 @@ struct Runtime final:ds::Transport {
                 for(const auto& o:h.owned())m.push_back(o.id);
                 if(m.empty()){why="none made (the mod log says why)";spawnBts.erase(g.key);}
                 return R::Ok;};
-            b.alive=[this](const sr::Group& g){auto it=spawnBts.find(g.key);if(it==spawnBts.end())return uint32_t(0);
+            b.alive=[this](const sr::Group& g){
+                if(g.p.kind=="hands")return uint32_t(!g.members.empty()&&bt::huntersHeld(*sampler)==g.members[0]?1:0);
+                auto it=spawnBts.find(g.key);if(it==spawnBts.end())return uint32_t(0);
                 return uint32_t(it->second.owned().size())+(it->second.areaActive()?1u:0u);};
             b.release=[this,log](const sr::Group& g,std::string& why){
+                if(g.p.kind=="hands"){
+                    auto gate=btAreasGate(true);gate.lab=false;gate.job=true;
+                    if(g.members.empty()||bt::huntersHeld(*sampler)!=g.members[0])return R::Ok;   // the game's crowd by now, or none
+                    try{if(!bt::handsRelease(*sampler,gate,bt::nativeHands(*sampler),log)){why="the crowd stays (the mod log says why)";return R::Refused;}}
+                    catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
+                    return R::Ok;}
                 auto it=spawnBts.find(g.key);if(it==spawnBts.end())return R::Ok;
                 auto gate=btAreasGate(true);gate.lab=false;gate.job=true;const uint64_t now=mod::nowMs(),porter=anchorNow().entity;
                 if(!it->second.releaseAll(*sampler,porter,now,gate,btAreasAdapter(),log)||!it->second.drop(*sampler,porter,now,gate,btAreasAdapter(),log)){why="the BTs stay (the mod log says why)";return R::Refused;}
