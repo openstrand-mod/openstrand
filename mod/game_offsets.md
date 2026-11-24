@@ -12533,36 +12533,27 @@ first fight's).
   in 60 s in a live run. No route object of its own exists (unlike the titan's path), and moving the point only turns
   the bearing: the target is always 200 m from the porter.
 
-### A whale held at its point (binary, 2026-11-25; fake tests only)
+### A whale held at its point: refused (binary and live, 2026-11-25)
 
-- The computation (`0x2a67fe8..0x2a68104`): `call 0x283ec70` (the player object; no argument), then only
-  `[rax+0x270]`, `[rax+0x278]`, `[rax+0x280]` read from its result (`rax` is overwritten by the next call), with `rbx`
-  the `DSCatcherWhaleComponent` (`[rbx+0x50..+0x60]` its point Q); the direction from that place P to Q is turned into
-  an angle (`0x1946b20`, sine and cosine `0x3b24fbd` / `0x3b24fdb`), scaled by `0x3db2a00` (200) and added to P;
-  `0x25d6a10` / `0x25d02d0` set the fact. So `wait_position = P + 200 * unit(Q - P)` on the ground plane, at P's height.
-- `bossplace whale ... hold` (and the registry's whale hold): the 5 bytes at `0x2a67fe8` (`e8` to `0x283ec70`, checked
-  with the next instruction) call a stub in the int3 padding at `0x2a681dc` (`mov rcx,rbx; mov rax,hook; jmp rax`); the
-  hook calls `0x283ec70` itself and, for a component the mod holds, returns an object of its own whose `+0x270` is
-  `A - 200 v` (v the unit horizontal vector from the anchor A to Q, `(1,0)` when they coincide), so the target is A.
-  Every other whale gets the real player object. The table is read on any thread (it may run on the job threads);
-  anchors leave it when the whale is released or gone, at a Game Over, a load or another world. The patch stays (with
-  nothing held it hands on the real object). Its attacks are its own: only its waiting place changes.
-- **Live wh1 (2026-11-25): not enough.** With the waiting place anchored, the three whales went 500 m north within
-  45 s and then to the porter. The waiting place is one of the whale's porter reads: its message table (`0x4c01020`)
-  names `MsgEntityInit 0x2a40ee0`, `MsgEntityUpdate 0x2a619f0`, `MsgPostMoverUpdate 0x2a4cd10`, `MsgUpdateAIFact
-  0x2a67e20`, `MsgDsAiAction 0x2a2c5b0`, `MsgDsNotify 0x2a31050` among others, and the catcher code (`0x29f0000..
-  0x2b00000`) calls the player getter `0x283ec70` at 112 sites, among them `MsgPostMoverUpdate` itself and, under
-  `MsgDsAiAction`, `0x2a68310` (`0x2a6838a`) and `0x2a6ec70` (`0x2a6ec99`). Anchoring each is not done.
-- **The leash** (bossapi.h `leash`): a held whale more than 120 m (on the ground) from its anchor is put back at it,
-  at the anchor's height, its rotation kept, with the engine's entity placement `0x2361c00(entity, transform, false)`
-  (the entity tree and its physics bodies follow: `MsgEntityTeleported`), at most every 2 s, never while the porter is
-  caught. Its place is `entity+0xc8` (three doubles), its rotation `entity+0xe0` (nine floats).
-- **Live wh2 (2026-11-25):** with the porter 300 m north of the anchors the leash put a whale back (at its own height
-  then, 78 m above the ground: now the anchor's), and then no whale actor was left: a catcher's fight ends when the
-  porter leaves its territory. So a hold means waiting at the anchors while the porter is inside the arena's
-  territory. The ended fights were never released, so their keyed territory stayed borrowed and the arena was never
-  given back; the Director now releases a fight the game ended (its territory dropped), and a release that never
-  succeeds ends after 60 s.
+- The waiting place (`0x2a67fe8..0x2a68104`): `call 0x283ec70` (the player object), then only `[rax+0x270..+0x280]`
+  read, with `rbx` the `DSCatcherWhaleComponent` (`[rbx+0x50..+0x60]` its point Q): `wait_position = P + 200 *
+  unit(Q - P)` on the ground plane (an angle by `0x1946b20`, sine and cosine `0x3b24fbd` / `0x3b24fdb`, the 200 of
+  `0x3db2a00`), set through `0x25d6a10` / `0x25d02d0`.
+- Live wh1: handing that computation a porter of the mod's own (a stub in the padding at `0x2a681dc`) so the place was
+  the anchor did not keep the whales: within 45 s they went 500 m away and then to the porter. The waiting place is one
+  of many porter reads: the component's message table (`0x4c01020`) names `MsgEntityInit 0x2a40ee0`, `MsgEntityUpdate
+  0x2a619f0`, `MsgPostMoverUpdate 0x2a4cd10`, `MsgUpdateAIFact 0x2a67e20`, `MsgDsAiAction 0x2a2c5b0`, `MsgDsNotify
+  0x2a31050`; the catcher code (`0x29f0000..0x2b00000`) calls the player getter at 112 sites, among them
+  `MsgPostMoverUpdate` itself and, under `MsgDsAiAction`, `0x2a68310` (`0x2a6838a`) and `0x2a6ec70` (`0x2a6ec99`).
+- Live wh2 / wh3: putting a wandering whale back at its anchor with the engine's entity placement `0x2361c00` every
+  2 s did not move it (its mover keeps its own transform); the three whales still closed on the porter. A catcher's
+  fight also ends when the porter leaves its territory.
+- So `bossplace whale ... hold` (and the registry's, Strandbox's whale hold) is refused: the whale always closes on
+  the porter, the game's placement does not hold it, and anchoring it needs its porter-position reads. The patch, the
+  hook and the put-back were removed.
+- Kept from this work: a fight the game ends (the porter left its territory, the boss beaten) is still released by
+  the Director, so its keyed territory is dropped and the arena given back (live wh2 found it borrowed forever), and a
+  release that never succeeds ends after 60 s.
 
 ### A whale in a Game Over (binary)
 
