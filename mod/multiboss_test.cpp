@@ -180,7 +180,11 @@ int main(){
             w.zero(E,0x100);w.put(E+EntityComponents,int32_t(2));w.put(E+EntityComponentArray,L);w.put(L,AI);w.put(L+8,K);
             w.zero(K,0xdc0);w.put(K,World::B+TitanComponentClass);w.put(K+ComponentEntity,E);w.put(K+TitanParameterSlot,Prm);
             w.zero(Prm,0x50);w.put(Prm+StartMoveDistance,20.f);w.put(Prm+EndMoveDistance,8.f);
-            w.zero(AI,0x60);w.put(AI,World::B+AIIndividualClass);w.put(AI+ComponentEntity,E);w.put(AI+IndividualHost,Host);
+            // The AI component is of a class derived from AIIndividualComponent (live: not vtable 0x3dc9c10): found by the
+            // game's type-id range (type id 0x120, range 3; this one's id 0x122), the ids sorted beside the components.
+            w.zero(AI,0x60);w.put(AI,World::B+0x3d5d140);w.put(AI+ComponentEntity,E);w.put(AI+IndividualHost,Host);
+            const uint64_t Ids=0x9a8000;w.put(World::B+AIIndividualType+TypeId,uint16_t(0x120));w.put(World::B+AIIndividualType+TypeRange,uint16_t(3));
+            w.put(E+EntityComponentIdCount,int32_t(2));w.put(E+EntityComponentIds,Ids);w.put(Ids,uint16_t(0x122));w.put(Ids+2,uint16_t(0x300));
             w.zero(Host+HostAgent,8);w.put(Host+HostAgent,Agent);w.zero(Agent,0x30);w.put(Agent,World::B+AgentClass);w.put(Agent+AgentHelpers,int32_t(2));w.put(Agent+AgentHelperArray,HA);
             w.put(HA,uint64_t(0x9f0000));w.zero(0x9f0000,0xb0);w.put(uint64_t(0x9f0000),World::B+0x3db1d00);   // another kind of helper
             w.put(HA+8,H);w.zero(H,0xb0);w.put(H,World::B+MoveHelperClass);w.put(H+HelperEntity,E);
@@ -199,6 +203,9 @@ int main(){
             c=read(s);CHECK(c.titans[0].helperPath==Own&&c.titans[0].own&&c.titans[0].helperPlaces.size()==9);
             t=text(c);CHECK(t.find("path 0xa00000 (its own, 9 nodes)")!=std::string::npos&&t.find("stays (that point is within 15")!=std::string::npos);
             w.put(H+HelperPath,uint64_t(0));CHECK(text(read(s)).find("its move helper names no path")!=std::string::npos);
+            w.put(Ids,uint16_t(0x124));t=text(read(s));   // an id outside the range: no AI component; the line lists the components
+            CHECK(t.find("no AIIndividualComponent (type 0x4e096b0 or derived): no component of type id 288 (+3); components image+0x3d5d140#292 image+0x3dae7a0#768")!=std::string::npos);
+            w.put(Ids,uint16_t(0x122));
             w.put(H+HelperPath,Own+TitanPathWeak);w.put(H+HelperEntity,uint64_t(0x123));   // another entity's helper
             c=read(s);t=text(c);CHECK(!c.titans[0].helper&&t.find("move helper not found (no titan move helper")!=std::string::npos&&t.find("walks")!=std::string::npos);
         }

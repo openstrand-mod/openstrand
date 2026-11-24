@@ -11731,9 +11731,15 @@ Established in the executable:
   only one).
 
 So `path=hold` (lab line `catcherfar X Y Z 3 S K path=hold`): the global titan path is not moved (as `keep`); once the
-fight's record has an entity and its move helper is found (the `AIIndividualComponent` with that entity, the agent
+fight's record has an entity and its move helper is found (the entity's `AIIndividualComponent` or derived, the agent
 of vtable `0x3dc37f8`, the one helper of vtable `0x3db1c50` whose `+0x8` is the entity), the mod points the helper's
-reference at a route of its own, the same way the init does (unlink, store, link). The routes (16) are memory the mod
+reference at a route of its own, the same way the init does (unlink, store, link). The AI component is found as
+`0x34f0040` finds it, through the game's lookup by type `0x22b2a60` on `entity+0x90`: the entity's component type
+ids (u16, sorted) at `entity+0xa8` (count `entity+0xa0`), the components at `entity+0x98` in the same order, the first
+id `i` with `(u16)(i - id) <= range`, where `id` and `range` are the type object's u16 `+0x0` and `+0x2`
+(`0x4e096b0`; `0xffff` in the file, given at start-up), so a derived class matches. Live (showcase, first run): the
+titan's AI component is not vtable `0x3dc9c10` (the first version matched only that one and found nothing); the
+`not found` line now lists the entity's component vtables with their type ids. The routes (16) are memory the mod
 allocates once and never frees, outside the DLL's image, so a titan torn down later, or after a lab reload of the
 DLL, unlinks itself from memory that is still mapped. A route: count 9, a node array, each node's place on a ring of 2 m around the fight's point at
 the titan's height (the last node is the first again); the route has no class word. It is laid only while its list
