@@ -90,15 +90,20 @@ private:
     uint64_t loads_=0,spawns_=0,releases_=0,worlds_=0;
 };
 // ---- A titan's entity out of the world (game_offsets.md, "A titan must leave before its world is torn down") ----
-// Build 13300582. The world *(image+0x7bc4e70) removes an entity through its vt[+0x20] (0x237ae10, reached by
-// 0x235b8f0(entity)): only while bit 29 of entity+0x88 (in the world) is set, which it clears (bit 30 set); then at once
+// Build 13300582. The world *(image+0x7bc4e70) is of the class with vtable 0x3d5d140 (live: the load's teardown calls
+// its vt[+0x10], 0x357ef30, at 0x2627199; tgo2: the base class's vtable 0x3d07ec8 was expected and the check refused).
+// It removes an entity through its vt[+0x20], 0x3587110 (reached by 0x235b8f0(entity)): its own list kept for some
+// entity kinds (+0x438), then the base removal 0x237ae10: only while bit 29 of entity+0x88 (in the world) is set, which it clears (bit 30 set); then at once
 // (0x237b390) or, during the world's own update, queued for its next pass. 0x237b390 sends MsgPrepareForRemoval: the
 // titan's handler (0x2a51d90) detaches and removes its children, the entities the weak references at component +0xd60
 // (Amelie), +0xd78 (Higgs) and +0xd90 (the tar ball) point at (+0x20 of each; each child's parent at +0x70), with no
 // null check. DSCatcherTitanComponent: vtable 0x3dae7a0 among the entity's components (+0x90 count, +0x98 array),
 // component+0x48 the entity.
 namespace leave {
-constexpr uint64_t WorldSlot=0x7bc4e70,WorldRemove=0x20,WorldRemoveImpl=0x237ae10,RemoveEntity=0x235b8f0;
+constexpr uint64_t WorldSlot=0x7bc4e70,WorldClass=0x3d5d140,WorldRemove=0x20,WorldRemoveImpl=0x3587110,BaseRemove=0x237ae10,RemoveEntity=0x235b8f0;
+// 0x235b8f0: mov rdx,rcx; xor r9d,r9d; mov rcx,[rip+0x5869573] (the world slot; a RIP-relative displacement, the same
+// at any image base); xor r8d,r8d; then jmp [rax+0x20].
+constexpr std::array<uint8_t,16> RemoveEntityBytes{{0x48,0x8b,0xd1,0x45,0x33,0xc9,0x48,0x8b,0x0d,0x73,0x95,0x86,0x05,0x45,0x33,0xc0}};
 constexpr uint64_t EntityFlags=0x88,EntityParent=0x70,EntityComponents=0x90,EntityComponentArray=0x98,ComponentEntity=0x48,
     WeakTarget=0x20,TitanComponentClass=0x3dae7a0;
 constexpr uint64_t InWorld=1ull<<29,Leaving=1ull<<30,Removed=1ull<<31;
@@ -114,6 +119,9 @@ TitanEntity titanEntity(const discovery::Sampler&,uint64_t entity);
 // the world, for the world's next pass), or "still in the world".
 std::string leftWorld(const discovery::Sampler&,const TitanEntity&);
 std::string hexText(uint64_t);
+// The removal's pins, as read at the call (base: the image base; vtable: *(world); slot: vtable[+0x20]): empty when they
+// are the pinned build's, otherwise what differs, with the value read and the one expected.
+std::string removalPins(uint64_t base,const std::array<uint8_t,16>& bytes,uint64_t world,uint64_t vtable,uint64_t slot);
 // A catcher fight record as read (multiboss census): which titan entity an end or a drop of fight `id` takes out after
 // it. 0 unless that record is a titan's with an entity and no other active record names the same entity (an old
 // record's entity may be another fight's by now).

@@ -11719,8 +11719,12 @@ there. Its readers (`0x2aabc90`, `0x2aacb70`, `0x2aab2b0`, `0x2aabf20`, `0x2aac5
 `+0x78` and each node's place `+0x20..+0x30`: nothing derived from the places is cached, so the mod's rewritten nodes
 (`path=move`, `path=toward`) are consistent with what the game reads.
 
-- The world's entity removal is its `vt[+0x20]`, `0x237ae10(world, entity, flags, mode)` (reached by
-  `0x235b8f0(entity)`, which loads the world from `*(image+0x7bc4e70)`): it does nothing unless bit 29 of
+- The world `*(image+0x7bc4e70)` is of the class with vtable `0x3d5d140`: the crash's teardown calls its `vt[+0x10]`
+  at `0x2627199` and lands in `0x357ef30` (frame `0x357ef42`), that vtable's `+0x10`; the base class's vtable
+  `0x3d07ec8` (`+0x10` `0x23730a0`, `+0x20` `0x237ae10`) is not the object's (live tgo2: a check expecting it refused).
+  Its `vt[+0x20]`, `0x3587110` (reached by `0x235b8f0(entity)`, which loads the world from `*(image+0x7bc4e70)`),
+  returns unless bit 29 of `entity+0x88` is set, keeps a list of its own for some entity kinds (`world+0x438`), then
+  calls the base removal `0x237ae10(world, entity, flags, mode)`, which does nothing unless bit 29 of
   `entity+0x88` (in the world) is set, clears it and sets bit 30, then removes the entity at once (`0x237b390`) unless
   the world is in its own update (`world+0x131`, `+0x132`, `+0x3f4`, `+0x3f5`) or the mode is 1, when it appends it to
   the pending list. A second removal of the same entity is therefore a no-op.
@@ -11738,7 +11742,8 @@ world still stands (no load flag, the same porter entity and catcher manager sin
 began (`bosstrap.h`), and after every release of a titan fight it takes the titan's entity (the fight record's) out of
 the world with `0x235b8f0`: only while the entity is in the world, has one titan component naming it, and all three
 children are there, attached to it and in the world (one missing is the crash itself: nothing is called), with the
-function's bytes and the world's `vt[+0x20]` checked against the pinned image; the read-back (bit 31: removed, its
+function's 16 bytes, the world's vtable (`image+0x3d5d140`) and its `vt[+0x20]` (`image+0x3587110`) checked (a
+refusal prints the values read and expected); the read-back (bit 31: removed, its
 `MsgPrepareForRemoval` ran; the children's references cleared) is logged. The territory, path and arena are given back
 in the world after it as before, each object checked again (the path only while the slot still names that
 `DSCatcherTitanPath`, with the same node pointers, each node where the mod put it). The lab lines get the same: every
