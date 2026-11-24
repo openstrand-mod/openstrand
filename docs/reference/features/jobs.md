@@ -910,6 +910,7 @@ porter stands):
 | `boss KIND WHEN WHICH S [AT]` | a boss trap: KIND 0 catcher (any), 1 octopus, 2 quad, 3 whale, 4 titan; 5..6 Higgs, Cliff are refused "needs the open-world spawner" |
 | `mule COUNT WHEN WHICH S [AT]` | a MULE trap of 1..8 |
 | `spawn KIND COUNT BEHAVIOUR SPREAD WHEN WHICH S [AT]` | a spawn trap ([spawn registry](spawn-registry.md)): KIND the registry's index (`spawnkinds.h` order), COUNT 1..64, BEHAVIOUR 0 hold, 1 roam, 2 toward, SPREAD 0 the kind's own; a refused kind is refused with its reason; the draft becomes format 2 |
+| (every place "here") | the porter's place in the presence axes, his height as y (posted as the game's z); refused while his height is still changing (a fall: `HeightWatch`, more than 1.5 m within 1.5 s), so no trap or checkpoint keeps a height he only passed through |
 | `message WHEN WHICH S TEXT`, `rain SECONDS WHEN WHICH S` | a message (`where: team`), timefall |
 | `trigdel N` | trigger N (0 the last) |
 | `rule ROW ON VALUE PENALTY` | ROW 0 no_vehicles, 1 time_limit (VALUE s), 2 min_cases (VALUE), 3 no_death, 4 no_down, 5 no_caught, 6 no_fast_travel; ON 0 off, 1 warn, 2 fail, 3 penalty |
