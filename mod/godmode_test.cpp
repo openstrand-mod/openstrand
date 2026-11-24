@@ -11,9 +11,9 @@ using namespace mod::godmode;
 #define CHECK(x) do{if(!(x))throw std::runtime_error(std::string(#x)+" line "+std::to_string(__LINE__));}while(0)
 struct World {
     static constexpr uint64_t B=0x140000000,E=0x200000,Params=0x300000,Life=0x310000,G=0x320000;
-    static constexpr uint64_t C=0x330000,P=0x340000,T=0x350000,E2=0x360000,Params2=0x370000,Life2=0x380000,Ctx=0x390000;
+    static constexpr uint64_t C=0x330000,P=0x340000,T=0x350000,E2=0x360000,Params2=0x370000,Life2=0x380000,Ctx=0x390000,GS=0x3a0000,CM=0x3b0000;
     std::map<uint64_t,unsigned char> bytes;std::function<void(uint64_t)> hook;
-    unsigned bloodCalls=0,bloodAtZero=0;
+    unsigned bloodCalls=0,bloodAtZero=0,eatWrites=0;
     template<class T> void put(uint64_t at,T v){auto p=reinterpret_cast<const unsigned char*>(&v);for(size_t i=0;i<sizeof v;++i)bytes[at+i]=p[i];}
     template<class T> T get(uint64_t at){T v{};read(at,&v,sizeof v);return v;}
     void zero(uint64_t at,size_t n){for(size_t i=0;i<n;++i)bytes[at+i]=0;}
@@ -44,9 +44,14 @@ struct World {
             {0x26eb6aa,{0x48,0x8b,0x87,0x70,0x53,0x00,0x00,0x48,0x85,0xc0,0x74,0x1c,0x48,0x8b,0x88,0x80,0x00,0x00,0x00,0x48,0x85,0xc9,0x74,0x10}},
             {0x27a6320,{0x48,0x8b,0x81,0xd8,0x00,0x00,0x00,0x48,0x05,0xa0,0x04,0x00,0x00,0xc3}},
             {0x28c6795,{0x44,0x8b,0x48,0x0c,0x41,0x81,0xf9,0xff,0xff,0x1f,0x00}},
+            {0x2a2cb91,{0x80,0xb9,0x62,0x02,0x00,0x00,0x00}},
             {0x34f6efe,{0x48,0x8b,0x05,0x4b,0xfb,0x6e,0x04,0x83,0x78,0x24,0x01}}};
         for(auto& c:code)for(size_t i=0;i<c.second.size();++i)put(B+c.first+i,c.second[i]);
+        for(unsigned i=0;i<6;++i){put(B+EatBranch+i,EatOriginal[i]);}
+        put(B+EatBranch+6,uint16_t(0xcccc));
+        put(B+GameStateSlot,GS);zero(GS,0x20);put(B+CatcherManagerSlot,CM);zero(CM,0x300);
     }
+    Branch branch(){auto s=sampler();return eatBranch(s);}
     void drag(){put(T+8,uint8_t(1));put(T+0x3c8,0.f);}
     void caughtBy(uint32_t handle){put(T+8,uint8_t(1));put(Ctx+ContextOffset+ContextHandle,handle);}
     uint32_t flags(uint64_t params=Params){return get<uint32_t>(params+FlagWord);}
@@ -56,6 +61,7 @@ struct World {
         a.setGod=[this](uint64_t at,int32_t v){put(at,v);return true;};
         a.blood=[this](uint64_t life,float v){++bloodCalls;if(!(get<float>(life+BloodValue)>0))++bloodAtZero;put(life+BloodValue,v);return true;};
         a.release=[this](uint64_t e){auto s=sampler();return release(s,e,[this](uint64_t at,float v){put(at,v);return true;});};
+        a.eat=[this](uint64_t at,const unsigned char* b){++eatWrites;for(unsigned i=0;i<6;++i)put(at+i,b[i]);return true;};
         a.letGo=[this](uint64_t e){auto s=sampler();return letGo(s,e,[this](uint64_t at,uint8_t v){put(at,v);return true;});};
         return a;}
 };
@@ -160,22 +166,46 @@ void catches(){
      h.tick(s,World::E,open(),a,nullptr);CHECK(h.letGos==1);
      CHECK(h.json(s).find("\"catches_ended\":1")!=std::string::npos);}
 }
+void eat(){
+    // On: the eat branch made unconditional; off: put back. Only the exact original bytes are replaced.
+    {World w;auto s=w.sampler();Holder h;auto a=w.api();w.put(World::Life+BloodValue,1000.f);
+     CHECK(w.branch()==Branch::Original&&h.on(s,World::E,open(),a).empty()&&w.branch()==Branch::Patched&&h.eatPatches==1);
+     CHECK(w.get<uint16_t>(World::B+EatBranch+6)==0xcccc);   // the two bytes after it untouched
+     for(unsigned i=0;i<6;++i)w.put(World::B+EatBranch+i,EatOriginal[i]);   // someone put it back: patched again
+     h.tick(s,World::E,open(),a,nullptr);CHECK(w.branch()==Branch::Patched&&h.eatPatches==2);
+     h.off(s,a,"command");CHECK(w.branch()==Branch::Original);}
+    {World w;w.put(World::B+EatBranch+2,uint8_t(0x99));auto s=w.sampler();Holder h;auto a=w.api();
+     CHECK(h.on(s,World::E,open(),a).empty()&&w.eatWrites==0&&w.branch()==Branch::Other);
+     h.tick(s,World::E,open(),a,nullptr);CHECK(w.eatWrites==0);}
+    // An Annihilation screen (not settled, not a load), an unreadable porter for a moment: still on, still patched.
+    {World w;auto s=w.sampler();Holder h;auto a=w.api();w.put(World::Life+BloodValue,1000.f);std::vector<std::string> logged;
+     auto log=[&](const std::string& t){logged.push_back(t);};
+     CHECK(h.on(s,World::E,open(),a).empty());
+     Gate ann=open();ann.loaded=false;w.put(World::GS+8,uint64_t(AnnihilationBit));w.put(World::CM+0x2c0,uint32_t(0x3a83126f));
+     h.tick(s,World::E,ann,a,log);h.tick(s,0,ann,a,log);h.tick(s,World::E,ann,a,log);
+     CHECK(h.isOn()&&w.branch()==Branch::Patched&&h.annihilations==1);
+     CHECK(logged.size()==1&&logged[0].find("eat branch patched")!=std::string::npos&&logged[0].find("eat path wrote")!=std::string::npos);
+     w.put(World::GS+8,uint64_t(0));h.tick(s,World::E,open(),a,log);w.put(World::GS+0x10,uint64_t(AnnihilationBit|GameOverBit));
+     h.tick(s,World::E,ann,a,log);CHECK(h.annihilations==2&&logged.back().find("Game Over yes")!=std::string::npos);
+     Gate load=ann;load.loading=true;h.tick(s,World::E,load,a,log);
+     CHECK(!h.isOn()&&h.lastOff=="world changed (load)"&&w.branch()==Branch::Original);}
+}
 void world(){
     // Off at a world change: another porter, a load, or his parameter component replaced; the old memory is not written.
     for(int k=0;k<3;++k){World w;auto s=w.sampler();Holder h;auto a=w.api();std::vector<std::string> logged;
         auto log=[&](const std::string& t){logged.push_back(t);};
         CHECK(h.on(s,World::E,open(),a).empty());w.put(World::Params+FlagWord,uint32_t(0));
         Gate g=open();uint64_t e=World::E;
-        if(k==0)e=World::E2;else if(k==1)g.loaded=false;else w.put(World::E+PorterParams,World::Params2);
+        if(k==0)e=World::E2;else if(k==1){g.loaded=false;g.loading=true;}else w.put(World::E+PorterParams,World::Params2);
         if(k==2){w.put(World::Params2+ComponentOwner,World::E);w.put(World::Life+LifeParams,World::Params2);}
         h.tick(s,e,g,a,log);
-        CHECK(!h.isOn()&&h.lastOff=="world changed"&&w.godValue()==GodOff);
+        CHECK(!h.isOn()&&h.lastOff.rfind("world changed",0)==0&&w.godValue()==GodOff&&w.branch()==Branch::Original);
         CHECK(w.flags()==0&&w.flags(World::Params2)==0);
         h.tick(s,e,open(),a,log);CHECK(!h.isOn());}   // without the config key it stays off
     // With the config key: on in the first settled world, off at the load, on again in the next settled world.
     {World w;auto s=w.sampler();Holder h;auto a=w.api();std::vector<std::string> logged;
      auto log=[&](const std::string& t){logged.push_back(t);};h.automatic(true);
-     Gate loading=open();loading.loaded=false;
+     Gate loading=open();loading.loaded=false;loading.loading=true;
      h.tick(s,World::E,loading,a,log);h.tick(s,World::E,loading,a,log);CHECK(!h.isOn()&&logged.size()==1);   // one line per reason
      h.tick(s,World::E,open(),a,log);CHECK(h.isOn()&&w.flags()==Held);
      h.tick(s,World::E,loading,a,log);CHECK(!h.isOn());
@@ -183,7 +213,7 @@ void world(){
      h.automatic(false);h.off(s,a,"command");h.tick(s,World::E2,open(),a,log);CHECK(!h.isOn()&&w.flags(World::Params2)==0);}
 }
 int main(){
-    try{commands();reading();onOff();holding();release_();catches();world();}
+    try{commands();reading();onOff();holding();release_();catches();eat();world();}
     catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<"\n";return 1;}
     std::cout<<"godmode tests passed\n";return 0;
 }

@@ -7219,7 +7219,9 @@ struct Runtime final:ds::Transport {
     mod::godmode::Gate godGate(bool gameContext){
         mod::godmode::Gate g;g.lab=config.puppetProbe&&!cargoCommand.empty();g.thread=gameContext;
         auto u=mod::ui::read(*sampler,sampler->base,cache.available);
-        g.loaded=cache.available&&!cache.gated&&u.flagsKnown&&!(u.flags&(mod::ui::LoadingMask|mod::ui::bit(13)));return g;
+        g.loaded=cache.available&&!cache.gated&&u.flagsKnown&&!(u.flags&(mod::ui::LoadingMask|mod::ui::bit(13)));
+        g.loading=u.flagsKnown&&(u.flags&mod::ui::LoadingMask);   // a load; an Annihilation or Game Over screen is not one
+        return g;
     }
     void runGodmode(mod::godmode::Verb v,bool gameContext){
         if(!sampler)return;
@@ -7235,7 +7237,7 @@ struct Runtime final:ds::Transport {
         if(!sampler||!config.puppetProbe||!gameContext)return;
         if(config.labGodmode&&!godAutoSet){godAutoSet=true;godmode.automatic(true);}
         if((godmode.isOn()||godmode.automaticOn())&&godReady())
-            godmode.tick(*sampler,anchorNow().entity,godGate(gameContext),*godApi,[this](const std::string& t){note((t+"\n").c_str());});
+            godmode.tick(*sampler,cache.available?anchorNow().entity:0,godGate(gameContext),*godApi,[this](const std::string& t){note((t+"\n").c_str());});
         if(godTried&&now>=godJsonAt){godJsonAt=now+500;godmodeJson=godmode.json(*sampler);}
     }
     // Ordinary BTs in the open world (btareas.h, lab commands in puppet.cargo).
