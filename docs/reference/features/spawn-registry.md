@@ -29,13 +29,14 @@ at once. A kind refused in this build carries its reason; a job may name it and 
 | `btarea` | BT | resident; the game's rain at the point, spread is its radius (10..500 m), count gazers in it | roam | Ready; not run live |
 | `hands` | BT | | roam | Refused: no call known that makes a hunter crowd at a point |
 | `mule`, `demens` | MULE (`muleat.h`) | streamed on demand | roam | Ready; not run live |
-| `mule_friendly` | human | area02's own area file: its unit taken as it is when resident, else streamed | roam | Ready; not run live |
+| `mule_friendly` | mule | muleat clones area02's own friendly MULE unit while the porter is in that region | roam | Ready; not run live |
 | `soldier` | human (`humanload.h`) | WW1 area file streamed on demand | roam | Ready; live 2026-11-24 (humanload, warriorat) |
 | `soldier_ww2`, `soldier_vn` | human | the WW2 / Vietnam area file streamed on demand, the unit chosen by its body (`warriors_ww2`, `warriors_vw`) | roam | Ready; not run live |
 | `soldier_afg` | human | the WW2 area file streamed on demand, the `warriors_afg` unit | roam | Ready; not run live |
 | `higgs` | human | his scene file streamed on demand | roam | Ready; not run live through the registry |
 | `cliff`, `cliff_ww2`, `cliff_vn` | human | | roam | Refused: his locator file not found |
-| `gun`, `launcher`, `plane` | human | WW1 area file streamed on demand | roam | Ready; not run live |
+| `gun_ww1`, `launcher`, `plane` | human | WW1 area file streamed on demand (a gun gets a locator of its own) | roam | Ready; not run live |
+| `gun_demens`, `gun_rubber` | human | the open world's own fixed gun units, taken as they are | roam | Ready; not run live |
 
 A streamed kind is loaded with room to grow: twice what is wanted, at least 8, at most its ceiling (`poolFor`), so a
 second group fits beside the first without giving the load back; one too large waits until none of the kind is alive.

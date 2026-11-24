@@ -18,7 +18,7 @@ constexpr uint64_t SMO=X+0x1000,REF=X+0x2000,HANDLE=X+0x2100,LOC=X+0x2200,LTXT=X
     M=X+0xe000,UA=X+0x3100,U=X+0x3200,ACT=X+0x3400,A0=X+0x3800,A1=X+0x3c00,
     COLL=X+0x4000,OA=X+0x4100,LOCT=X+0x4400,R=X+0x4800,CFG=X+0x4c00,BH=X+0x5000,BE=X+0x5100,BODY=X+0x5200,R2=X+0x5400,JUNK=X+0x5800,
     WS=X+0x6000,WTab=X+0x7000,WNone=X+0x9000,WRifle=X+0x9400,WKnife=X+0x9800,WMag=X+0x9c00,WProj=X+0xa000,WAtk=X+0xa400,WBytes=X+0xa800,
-    PP=X+0xb000,PT=X+0xb400,SCFG=X+0xc000,SIDS=X+0xc400,CCFG=X+0xc800,NEST1=X+0xd000,NEST2=X+0xd400;
+    PP=X+0xb000,PT=X+0xb400,SCFG=X+0xc000,SIDS=X+0xc400,CCFG=X+0xc800,NEST1=X+0xd000,NEST2=X+0xd400,GTXT=X+0xd800,GL=X+0x11000;
 constexpr uint64_t CLocVt=0x3e2a4b8,CResVt=0x3e2a888,CCfgVt=0x3e2a280,LocatorVt=0x3e2a350,HResVt=0x3e2b9d8,HCfgVt=sp::HiggsConfigVtable,MResVt=0x3db4f58,MCfgVt=0x3db5000,ParamVt=0x3f00200,MagVt=0x3f00300,ProjVt=0x3f00400,AtkVt=0x3f00500,JunkVt=0x3f00600;
 const char* Path="levels/worlds/test/human_resource";const char* Path2="levels/worlds/test/human_weapons";
 struct Fake {
@@ -76,6 +76,7 @@ struct Fake {
             put<uint8_t>(R+MuleTypeOffset,4);put<uint64_t>(R+sp::MuleConfig,SCFG);put<int32_t>(R+sp::ResourceReinforceMax,8);
             object(SCFG,MCfgVt,0x14);put<int32_t>(SCFG+sp::ConfigWeaponIds,1);put<uint64_t>(SCFG+sp::ConfigWeaponIds+8,SIDS);put<uint8_t>(SIDS,0x40);}
         zero(BH,16);put<uint64_t>(BH,BE);zero(BE,0x30);put<uint64_t>(BE+0x10,7);
+        if(k==Kind::Gun){text(GTXT,"ds/entities/weapons/ww1_machinegun_game_actor");put<uint64_t>(BE,GTXT);}
         put<uint64_t>(LOCT+0x60,R);if(!cliff)put<uint64_t>(LOCT+HiggsLocatorConfig,higgs?CFG:0);
         object(CFG,HCfgVt,0x15);put<float>(CFG+0x40,6000);put<float>(CFG+0x44,7000);put<float>(CFG+0x48,8000);
         // The weapon system: the world's table has id 0, the magazine 5 and the attack 0x77; the file brings the rest.
@@ -121,7 +122,12 @@ struct Fake {
         return a;}
     bool releaseWorks=true,badLocator=false,placeSticks=true,badId=false;CliffState cliffs;ActorState actors;
     ActorApi actorApi(){ActorApi a;auto c=cliffApi();a.find=c.find;a.release=c.release;a.insert=c.insert;
-        a.poke=[this](uint64_t at,const void* from,size_t n){calls.push_back("P");if(placeSticks)write(at,from,n);};return a;}
+        a.poke=[this](uint64_t at,const void* from,size_t n){calls.push_back("P");if(placeSticks)write(at,from,n);};
+        a.gunLocator=[this](uint64_t resource,const sp::Vec3& at,float)->uint64_t{calls.push_back("G");const uint64_t p=GL+0x200*uint64_t(gunLocators++);
+            object(p,0x3f10100,0x30);put<uint8_t>(p+15,uint8_t(gunLocators));if(!badGunLocator)write(p+sp::LocatorOriginal,&mem[p+8],0),put<uint8_t>(p+sp::LocatorOriginal,0x30),put<uint8_t>(p+sp::LocatorOriginal+7,uint8_t(gunLocators));
+            put<uint64_t>(p+GunLocatorUnit,resource);write(p+sp::LocatorPlace,at.data(),24);return p;};
+        a.destroyLocator=[this](uint64_t){calls.push_back("D");++destroyed;};return a;}
+    size_t gunLocators=0,destroyed=0;bool badGunLocator=false;
     uint32_t at(uint32_t n){auto s=sampler();return actorsAt(s,state,n,{50,60,70},90,actors,actorApi(),[this](const std::string& r){rows+=r;});}
     bool cliffAt(){auto s=sampler();return mod::humanload::cliffAt(s,state,{1,2,3},cliffs,cliffApi(),[this](const std::string& r){rows+=r;});}
     Gate gate(){Gate g;g.thread=true;g.loaded=true;g.busy=[this](Kind){return busy;};return g;}
@@ -221,19 +227,33 @@ void checks(){
     {Fake f(Kind::Cliff);f.ask();f.arrive();f.bodyIn();f.poll();CHECK(f.cliffAt());CHECK(f.cliffs.world(0x10,M,true));CHECK(f.cliffs.world(0x10,M,true)==false);
      f.put<uint8_t>(A0+sp::ActorLive,0);CHECK(f.cliffAt()&&f.cliffs.world(0x11,M,true)&&f.cliffs.owned.empty());}
     {Fake f(Kind::Cliff);f.put<uint64_t>(LOCT,B+JunkVt);f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&f.said("DSCliffGameActorLocator"));}
-    // WW1 fixed guns, launchers, airplanes: the file's locator of the class, each actor inserted then put at the point.
-    {Fake f(Kind::Gun);CHECK(f.ask());f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete&&f.state.locator==LOCT);
+    // WW1 fixed guns: each actor with a locator of its own (made, the unit resource at +0xb8, its actor bookkeeping set),
+    // inserted and put at the point; released with its locator's bookkeeping cleared and the locator given back.
+    {Fake f(Kind::Gun);CHECK(f.ask());f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete);
      CHECK(f.at(3)==2&&f.actors.owned.size()==2&&f.said("fully occupied")&&f.get<double>(A0+ActorPlace)==56&&f.get<double>(A1+ActorPlace+16)==70);
-     CHECK(f.get<uint64_t>(A0+ActorLocator)==LOCT);
-     CHECK(!f.giveBack());auto s=f.sampler();f.calls.clear();CHECK(actorsRelease(s,std::nullopt,f.actors,f.actorApi(),[](const std::string&){})&&f.order()=="RR"&&f.actors.owned.empty());CHECK(f.giveBack());}
+     CHECK(f.get<uint64_t>(A0+ActorLocator)==GL&&f.get<uint32_t>(GL+sp::LocatorActorId)==f.get<uint32_t>(A0+8)&&f.get<uint8_t>(GL+sp::LocatorLive)==1&&f.destroyed==0);
+     CHECK(!f.giveBack());auto s=f.sampler();f.calls.clear();CHECK(actorsRelease(s,std::nullopt,f.actors,f.actorApi(),[](const std::string&){})&&f.actors.owned.empty()&&f.destroyed==2);
+     CHECK(f.get<uint8_t>(GL+sp::LocatorLive)==0);CHECK(f.giveBack());}
+    {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();f.badGunLocator=true;f.calls.clear();CHECK(!f.at(1)&&f.order()=="GD"&&f.actors.owned.empty());}   // OriginalUUID not its own
     {Fake f(Kind::Launcher);f.put<uint64_t>(LOCT,B+JunkVt);f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&f.said("no launcher locator"));}
-    {Fake f(Kind::Plane);f.put<uint64_t>(LOCT,B+JunkVt);f.ask();f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete&&!f.state.locator&&f.at(1)==1);}   // an airplane without a locator
-    {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();f.put<uint64_t>(LOCT+GunLocatorUnit,0);f.calls.clear();CHECK(!f.at(1)&&f.calls.empty());}   // the locator changed
+    {Fake f(Kind::Plane);f.put<uint64_t>(LOCT,B+JunkVt);f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&f.said("EntityResource"));}   // an airplane needs its locator
+    // Shell launchers and airplanes have no body data of their own (the empty entry): complete without one.
+    {Fake f(Kind::Plane);f.ask();f.arrive();CHECK(f.poll()==Progress::Complete&&f.state.locator==LOCT&&f.at(1)==1&&f.get<uint64_t>(A0+ActorLocator)==LOCT);}
+    {Fake f(Kind::Plane);f.put<uint64_t>(BE,LTXT);f.ask();f.arrive();CHECK(f.poll()==Progress::Waiting);}   // a body Location named: waited for
+    {Fake f(Kind::Plane);f.ask();f.arrive();f.poll();f.put<uint64_t>(LOCT,B+JunkVt);f.calls.clear();CHECK(!f.at(1)&&f.calls.empty()&&f.said("not one of its class"));}   // the file's locator changed
     {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();f.badLocator=true;f.placeSticks=false;CHECK(!f.at(1)&&f.actors.owned.empty()&&f.said("released"));}   // the place did not read back
-    {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();f.badId=true;CHECK(!f.at(1)&&f.actors.owned.empty()&&f.said("released at once")&&f.order().find('P')==std::string::npos);}   // another id
+    {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();f.badId=true;CHECK(!f.at(1)&&f.actors.owned.empty()&&f.said("released at once"));}   // another id
     {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();CHECK(f.at(1)==1);f.put<uint32_t>(A0+8,0x99);f.calls.clear();auto s=f.sampler();
      actorsRelease(s,Kind::Gun,f.actors,f.actorApi(),[](const std::string&){});CHECK(f.order().empty()&&f.actors.owned.empty());}
     {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();CHECK(f.at(1)==1);CHECK(f.actors.world(0x10,M,true)&&f.actors.owned.empty());}
+    // The open world's own guns: a resident unit told apart by its body Location, taken as it is (nothing streamed).
+    {Fake f(Kind::Gun);f.api().units.list(R);f.text(GTXT,"ds/entities/weapons/demens_fixed_gun_game_actor");f.bodyIn();f.calls.clear();
+     auto s=f.sampler();CHECK(load(s,Kind::GunDemens,0,{},f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;}));
+     CHECK(f.state.resident&&f.state.complete&&f.calls.empty()&&f.said("taken as it is"));f.state.kind=Kind::GunDemens;CHECK(f.at(1)==1);}
+    {Fake f(Kind::Gun);f.api().units.list(R);f.text(GTXT,"ds/entities/weapons/demens_fixed_gun_game_actor");f.bodyIn();
+     auto s=f.sampler();CHECK(!load(s,Kind::GunRubber,0,{},f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;})&&f.said("no gun_rubber unit is in the world"));}
+    {Fake f(Kind::Gun);f.api().units.list(R);f.text(GTXT,"ds/entities/weapons/demens_fixed_gun_game_actor");f.bodyIn();   // gun_ww1 is not a resident demens gun
+     auto s=f.sampler();load(s,Kind::Gun,0,{},f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;});CHECK(!f.said("loaded already")&&!f.state.resident);}
     // The kinds table: WW2 and Vietnam from the live census, warriors_afg from the WW2 file, the friendly MULEs area02's.
     {CHECK(kinds().size()==Kinds&&kindNamed("soldier_vn")==Kind::SoldierVN&&family(Kind::CliffWW2)==Family::Cliff&&!knownFiles(Kind::SoldierWW2).empty());
      CHECK(knownFiles(Kind::SoldierAFG)[0].location==knownFiles(Kind::SoldierWW2)[0].location&&knownFiles(Kind::SoldierVN)[0].uuid[0]==0x1d&&knownFiles(Kind::MuleFriendly)[0].uuid[0]==0xf6);

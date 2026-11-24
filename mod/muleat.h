@@ -11,7 +11,7 @@ namespace mod::muleat {
 using Uuid=std::array<uint8_t,16>;
 using Vec3=std::array<double,3>;
 using Log=std::function<void(const std::string&)>;
-enum class Kind {Mule,Demens};
+enum class Kind {Mule,Demens,Friendly};
 enum class Verb {At,Census,Release,Drop};
 struct Request {Kind kind=Kind::Mule;uint32_t count=1;Vec3 at{};int weapon=-1;};
 struct Command {Verb verb=Verb::Census;Request request;};
@@ -41,7 +41,7 @@ struct Owned {uint32_t id=0;uint64_t actor=0,locator=0;Uuid locatorKey{};};
 struct Batch {Request request;uint64_t resource=0,unit=0;Uuid uuid{};bool listed=false;std::vector<Owned> actors;};
 // A caller owns one State per job/editor group; release/drop affect only that State.
 // At a load, actor ledgers are forgotten before any later operation. Held references are retained for a verified drop.
-struct State {uint64_t porter=0,manager=0;std::array<Stream,2> streams{};std::vector<Batch> batches;
+struct State {uint64_t porter=0,manager=0;std::array<Stream,3> streams{};std::vector<Batch> batches;
     std::vector<Batch> retired;bool pending=false;Request wanted;uint32_t completed=0;std::string failure;};
 // Typed API: spawn accepts requests asynchronously (tick finishes a stream); no lab gate.
 bool spawn(const discovery::Sampler&,const Request&,const Gate&,const Api&,State&,const Log&);

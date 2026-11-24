@@ -1018,7 +1018,7 @@ struct Runtime final:ds::Transport {
                 try{if(!muleAtApi)muleAtApi=ma::native(*sampler);}catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
                 auto it=spawnMules.find(g.key);
                 if(it==spawnMules.end()){
-                    ma::Request r;r.kind=g.p.kind=="demens"?ma::Kind::Demens:ma::Kind::Mule;r.count=g.p.count;r.at=g.p.at;
+                    ma::Request r;r.kind=g.p.kind=="demens"?ma::Kind::Demens:g.p.kind=="mule_friendly"?ma::Kind::Friendly:ma::Kind::Mule;r.count=g.p.count;r.at=g.p.at;
                     auto& st=spawnMules[g.key];
                     if(!ma::spawn(*sampler,r,gate,*muleAtApi,st,log)){why=st.failure.empty()?"refused (the mod log says why)":st.failure;spawnMules.erase(g.key);return R::Refused;}
                     why="streaming";return R::Waiting;}
