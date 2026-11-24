@@ -142,7 +142,9 @@ Each trap and trigger fires once, for the first runner who sets it off. Choose w
   area, MULEs, Demens, friendly MULEs, Cliff's WW1, WW2 and Vietnam soldiers, Cliff himself, Higgs, WW1 guns, shell launchers and
   airplanes. Choose the kind, how many
   (1 to 64), what they do (hold, roam or toward you; not every kind takes every one) and how far apart (0: the kind's
-  own spacing; for a BT area its radius). Kinds the mod cannot place yet are listed with "not available" and why. A
+  own spacing; for a BT area its radius). Hands must be placed inside a BT area: the game's own hands come once one of
+  the area's gazers is hunting (it brings the nearest to the point, waiting up to a minute for one), and outside a BT
+  area they are refused. Kinds the mod cannot place yet are listed with "not available" and why. A
   job with a spawn trap is saved in job format 2. In development (2026-11-24): not yet tried in the game.
 
 **Triggers** (page Triggers):

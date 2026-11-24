@@ -380,7 +380,20 @@ void testHuntNear(){
     auto poke=[&](uint64_t at,const void* p,size_t n){w.putBytes(at,p,n);};auto s=w.sampler();
     CHECK(huntNear(s,{100,0,6},g,poke,[&](const std::string& r){logged+=r;}));
     CHECK(w.get<Vec3>(G2+ActorPos)==(Vec3{102,0,6})&&w.get<Vec3>(G2+GazerPlaceCopy)==(Vec3{102,0,6})&&w.get<Vec3>(G2+GazerPlaceCopy2)==(Vec3{102,0,6})&&w.get<Vec3>(G1+ActorPos)==(Vec3{110,0,5}));
-    w.put<uint32_t>(G2+GazerState,0);s=w.sampler();CHECK(!huntNear(s,{100,0,6},g,poke,[&](const std::string& r){logged+=r;})&&logged.find("no live gazer in its hunting state")!=std::string::npos);
+    // The registered area holding a point (hands need one).
+    {const uint64_t G=0x32000000ULL,AA=G+0x1000,A=G+0x2000;w.put<uint64_t>(B+GazerManagerSlot,G);w.zero(G,0x400);
+     w.put<int32_t>(G+GazerAreas,1);w.put<uint64_t>(G+GazerAreaArray,AA);w.put<uint64_t>(AA,A);w.zero(A,0x300);
+     w.put<Vec3>(A+AreaPosition,Vec3{668,252,160});w.put<float>(A+AreaRadius,80.f);s=w.sampler();
+     CHECK(registeredAreaAt(s,{680,252,175})==A&&!registeredAreaAt(s,{900,252,175}));
+     // Hands on demand: inside an area the hunting gazer comes to 2 m of the point; outside one, refused; none hunting, wait.
+     const uint64_t A2=G+0x2400;w.put<int32_t>(G+GazerAreas,2);w.put<uint64_t>(AA+8,A2);w.zero(A2,0x300);
+     w.put<Vec3>(A2+AreaPosition,Vec3{100,0,0});w.put<float>(A2+AreaRadius,80.f);s=w.sampler();
+     auto r=handsByHunter(s,{120,0,6},g,poke,nullptr);
+     CHECK(r.call==HandsCall::Moved&&r.actor==G2&&w.get<Vec3>(G2+ActorPos)==(Vec3{122,0,6})&&handsGoing(w.sampler(),G2));
+     r=handsByHunter(w.sampler(),{300,0,6},g,poke,nullptr);CHECK(r.call==HandsCall::NoArea&&r.why==HandsNoArea&&w.get<Vec3>(G2+ActorPos)==(Vec3{122,0,6}));
+     w.put<uint32_t>(G2+GazerState,0);s=w.sampler();
+     r=handsByHunter(s,{120,0,6},g,poke,nullptr);CHECK(r.call==HandsCall::NoHunter&&r.why==HandsNoHunter&&!handsGoing(s,G2));}
+    CHECK(!huntNear(s,{100,0,6},g,poke,[&](const std::string& r){logged+=r;})&&logged.find("no live gazer in its hunting state")!=std::string::npos);
 }
 int main(){
     testHuntNear();

@@ -1021,7 +1021,7 @@ struct Runtime final:ds::Transport {
     // lab's gate); a job's spawn trap posts the same line with its key (jobaction.h) and `despawn tag K` at its end. Each
     // family's backend is the spawners' own guarded code: bossapi's Director (titan, whale, octopus, quad), humanload's
     // loads with warriorat / higgsat / humanat, muleat (one State per group), btareas (one Holder per group).
-    mod::spawnreg::Registry spawnReg;bool spawnRegReady=false;static constexpr uint32_t HandsGazers=4;
+    mod::spawnreg::Registry spawnReg;bool spawnRegReady=false;
     // `handswatch on|off` (lab): the game's own hands sequence, whatever the mod spawned (tickHandsWatch).
     bool handsWatchOn=false;unsigned handsWatchLog=0;uint64_t handsWatchNext=0;std::string handsWatchState;
     mod::spawnreg::ByteWatch handsWatchH,handsWatchCrowd,handsWatchGazerBytes;uint64_t handsWatchGazer=0;static constexpr unsigned HandsWatchMax=400;
@@ -1215,16 +1215,14 @@ struct Runtime final:ds::Transport {
             b.place=[this,log](const sr::Group& g,std::vector<uint64_t>& m,std::string& why){
                 auto gate=btAreasGate(true);gate.lab=false;gate.job=true;
                 if(g.p.kind=="hands"){
-                    // The game's own hunter crowd (btareas.h handsAt), inside the game's rain at the point (live hd2: asked in
-                    // clear weather the crowd was made and never came): the BT area's rain first (its Holder, released with it).
-                    auto& h=spawnBts[g.key];const uint64_t now=mod::nowMs(),porter=anchorNow().entity;
-                    // A hands ambush: the rain and four gazers on a ring in it (live hw3: the game's hands came once gazers found
-                    // the porter walking among them), then the crowd asked and attached (btareas.h handsAt).
-                    if(!h.areaActive()&&!h.place(*sampler,porter,now,g.p.at,float(std::max(g.p.spread,60.0)),HandsGazers,gate,btAreasAdapter(),log)){
-                        why="the rain at the point was refused (the mod log says why)";spawnBts.erase(g.key);return R::Refused;}
-                    try{if(!bt::handsAt(*sampler,g.p.at,gate,bt::nativeHands(*sampler),log)){why="refused (the mod log says why)";return R::Refused;}}
-                    catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
-                    m.push_back(bt::huntersHeld(*sampler));return R::Ok;}
+                    // Hands on demand (live hn1): inside a registered BT area the nearest gazer already hunting is brought to
+                    // 2 m of the point and the game's own chain sends its hands (btareas.h handsByHunter). None hunting yet:
+                    // Waiting (asked again until PlaceMs, then refused with that reason); outside an area: refused.
+                    const auto r=bt::handsByHunter(*sampler,g.p.at,gate,[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);},log);
+                    why=r.why;
+                    if(r.call==bt::HandsCall::NoHunter)return R::Waiting;
+                    if(r.call!=bt::HandsCall::Moved)return R::Refused;
+                    m.push_back(r.actor);return R::Ok;}
                 auto& h=spawnBts[g.key];const uint64_t now=mod::nowMs(),porter=anchorNow().entity;
                 if(g.p.kind=="btarea"){
                     if(!h.place(*sampler,porter,now,g.p.at,float(g.p.spread),g.p.count,gate,btAreasAdapter(),log)){why="btarea refused (the mod log says why)";spawnBts.erase(g.key);return R::Refused;}
@@ -1235,19 +1233,11 @@ struct Runtime final:ds::Transport {
                 if(m.empty()){why="none made (the mod log says why)";spawnBts.erase(g.key);}
                 return R::Ok;};
             b.alive=[this](const sr::Group& g){
-                if(g.p.kind=="hands")return uint32_t(!g.members.empty()&&bt::huntersHeld(*sampler)==g.members[0]?1:0);
+                if(g.p.kind=="hands")return uint32_t(!g.members.empty()&&bt::handsGoing(*sampler,g.members[0])?1:0);
                 auto it=spawnBts.find(g.key);if(it==spawnBts.end())return uint32_t(0);
                 return uint32_t(it->second.owned().size())+(it->second.areaActive()?1u:0u);};
             b.release=[this,log](const sr::Group& g,std::string& why){
-                if(g.p.kind=="hands"){
-                    auto gate=btAreasGate(true);gate.lab=false;gate.job=true;
-                    if(!g.members.empty()&&bt::huntersHeld(*sampler)==g.members[0]){   // ours still (not the game's by now)
-                        try{if(!bt::handsRelease(*sampler,gate,bt::nativeHands(*sampler),log)){why="the crowd stays (the mod log says why)";return R::Refused;}}
-                        catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}}
-                    auto it=spawnBts.find(g.key);if(it==spawnBts.end())return R::Ok;   // then the rain
-                    const uint64_t now=mod::nowMs(),porter=anchorNow().entity;
-                    if(!it->second.releaseAll(*sampler,porter,now,gate,btAreasAdapter(),log)||!it->second.drop(*sampler,porter,now,gate,btAreasAdapter(),log)){why="the rain stays (the mod log says why)";return R::Refused;}
-                    spawnBts.erase(it);return R::Ok;}
+                if(g.p.kind=="hands")return R::Ok;   // the game's own gazer and crowd: nothing of ours to take back
                 auto it=spawnBts.find(g.key);if(it==spawnBts.end())return R::Ok;
                 auto gate=btAreasGate(true);gate.lab=false;gate.job=true;const uint64_t now=mod::nowMs(),porter=anchorNow().entity;
                 if(!it->second.releaseAll(*sampler,porter,now,gate,btAreasAdapter(),log)||!it->second.drop(*sampler,porter,now,gate,btAreasAdapter(),log)){why="the BTs stay (the mod log says why)";return R::Refused;}

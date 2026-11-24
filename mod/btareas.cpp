@@ -891,4 +891,35 @@ bool huntNear(const discovery::Sampler& s,const Vec3& porter,const Gate& g,const
     if(log)log("HUNTNEAR hunting gazer "+hex(h->actor)+" moved from "+std::to_string(int(h->distance))+" m to 2 m from the porter\n");
     return true;
 }
+uint64_t registeredAreaAt(const discovery::Sampler& s,const Vec3& at){
+    uint64_t G=0,array=0;int32_t n=0;
+    if(!rd(s,s.base+GazerManagerSlot,G)||!G||!rd(s,G+GazerAreas,n)||n<=0||n>4096||!rd(s,G+GazerAreaArray,array)||!array)return 0;
+    for(int32_t i=0;i<n;++i){uint64_t a=0;Vec3 c{};float r=0;
+        if(!rd(s,array+8*uint64_t(i),a)||!a||!rd(s,a+AreaPosition,c)||!rd(s,a+AreaRadius,r)||!(r>0))continue;
+#ifndef MUTANT_BTAREA_HANDS_AREA
+        if(std::hypot(c[0]-at[0],c[1]-at[1])<=double(r))return a;
+#else
+        return a;
+#endif
+    }
+    return 0;
+}
+HandsResult handsByHunter(const discovery::Sampler& s,const Vec3& at,const Gate& g,const std::function<void(uint64_t,const void*,size_t)>& poke,const Log& log){
+    HandsResult r;
+    if(auto no=refusal(g,Verb::At);!no.empty()){r.why=no;return r;}
+    for(double v:at)if(!std::isfinite(v)){r.why="the point is not finite";return r;}
+    if(!poke){r.why="no adapter";return r;}
+    if(!registeredAreaAt(s,at)){r.call=HandsCall::NoArea;r.why=HandsNoArea;return r;}
+    const auto h=nearestHunter(s,at);
+    if(!h){r.call=HandsCall::NoHunter;r.why=HandsNoHunter;return r;}
+    const Vec3 to{at[0]+HuntGap,at[1],at[2]};
+    for(uint64_t off:{ActorPos,GazerPlaceCopy,GazerPlaceCopy2})poke(h->actor+off,to.data(),24);
+    if(log)log("HANDS hunting gazer "+hex(h->actor)+" moved from "+std::to_string(int(h->distance))+" m to 2 m from the point\n");
+    r.call=HandsCall::Moved;r.actor=h->actor;return r;
+}
+bool handsGoing(const discovery::Sampler& s,uint64_t actor){
+    if(huntersAttached(s))return true;
+    uint8_t live=0;uint32_t state=0;
+    return actor&&rd(s,actor+ActorLive,live)&&live&&rd(s,actor+GazerState,state)&&state==GazerHunting;
+}
 }
