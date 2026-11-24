@@ -203,7 +203,27 @@ void checks(){
     {Fake f;f.ask();f.calls.clear();CHECK(!f.ask()&&f.calls.empty());}                                          // once
     {Fake f;auto g=f.gate();g.thread=false;auto s=f.sampler();CHECK(!load(s,Kind::Higgs,0,f.files(),g,f.api(),f.state,[](const std::string&){})&&f.calls.empty());}
     {Fake f;f.busy="a keep of the replay's";CHECK(!f.ask()&&f.calls.empty());}
-    {Fake f;f.api().units.list(R);f.calls.clear();CHECK(!f.ask()&&f.calls.empty()&&f.said("loaded already"));}   // a unit of the kind exists
+    // A unit of this resource exists: refused once the resource is found, nothing listed.
+    {Fake f;f.api().units.list(R);f.calls.clear();CHECK(f.ask());f.arrive();CHECK(f.poll()==Progress::Refused&&f.said("loaded already")&&f.order().find('L')==std::string::npos);}
+    // A unit of another object with the resource's UUID (a replay's, a restore's): refused, even when shares says yes.
+    {Fake f;f.object(R2,HResVt,0x16);f.put<uint8_t>(R2+sp::ResourceUuid,0x42);f.api().units.list(R2);f.calls.clear();CHECK(f.ask());f.arrive();
+     auto s=f.sampler();auto g=f.gate();g.shares=[](uint64_t){return true;};
+     CHECK(loaded(s,g,f.api(),f.state,[&](const std::string& r){f.rows+=r;})==Progress::Refused&&f.said("loaded already")&&!f.state.shared);}
+    // Another load of the mod's listed this very resource (the WW1 tank's and plane_ww1's airplane unit): shared, nothing
+    // listed, written or registered here, and never taken away here.
+    {Fake f;f.api().units.list(R);f.calls.clear();CHECK(f.ask());f.arrive();f.bodyIn();
+     auto s=f.sampler();auto g=f.gate();g.shares=[](uint64_t r){return r==R;};
+     CHECK(loaded(s,g,f.api(),f.state,[&](const std::string& r){f.rows+=r;})==Progress::Complete&&f.state.shared&&f.state.resource==R&&f.said("shared"));
+     CHECK(f.order().find_first_of("LwG")==std::string::npos);
+     CHECK(f.giveBack()&&f.order().find('U')==std::string::npos&&f.get<int32_t>(M+sp::Units)==1);}
+    // Several loads at once: who may share, who holds an owner's unit, and the owned actors of one unit resource only.
+    {std::array<State,Kinds> l{};auto& tank=l[size_t(Kind::Plane)];tank.active=tank.listed=true;tank.kind=Kind::Plane;tank.resource=R;
+     CHECK(sharable(l,Kind::PlaneWW1,R)&&!sharable(l,Kind::Plane,R)&&!sharable(l,Kind::PlaneWW1,R2)&&!sharable(l,Kind::PlaneWW1,0));
+     CHECK(sharedBy(l,Kind::Plane).empty());
+     auto& p=l[size_t(Kind::PlaneWW1)];p.active=p.listed=p.shared=true;p.kind=Kind::PlaneWW1;p.resource=R;
+     CHECK(sharedBy(l,Kind::Plane).find("plane_ww1")==0&&sharedBy(l,Kind::PlaneWW1).empty()&&!sharable(l,Kind::PlaneWW2,R2));
+     std::vector<sp::WarriorOwned> owned(2);owned[0].resource=R;owned[1].resource=R2;auto of=[](const sp::WarriorOwned& o){return o.resource;};
+     CHECK(ownedOn(owned,R,of)==1&&ownedOn(owned,0,of)==0);}
     {Fake f;f.linkWrong=true;CHECK(!f.ask()&&f.order()=="slu"&&!f.state.active);}                               // a link to another entry: undone
     {Fake f;f.put<uint8_t>(B+al::StreamLinkFn,0xcc);CHECK(!f.ask()&&f.calls.empty());}                         // a prologue differs
     // After the request: a changed entry, a changed manager word, two resources, a failed listing, a world change.

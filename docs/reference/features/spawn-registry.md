@@ -43,7 +43,9 @@ at once. A kind refused in this build carries its reason; a job may name it and 
 A streamed kind is loaded with room to grow: twice what is wanted, at least 8, at most its ceiling (`poolFor`), so a
 second group fits beside the first without giving the load back; one too large waits until none of the kind is alive.
 Releasing a group releases its own actor ids only (`releaseOnly`: the spawner's owned list narrowed to the group for the
-release call).
+release call). Human kinds load side by side: every soldier era, Higgs, each Cliff, the guns, launchers and planes each
+have their own unit; a unit two kinds name (the WW1 tank and `plane_ww1`) is shared, its pool set by the first load
+(`humanload.h`, game_offsets.md "Several units at once").
 
 Limits are the game's own: one placement asks for at most 8192 (`CountMax`, the id range of one unit class:
 `humanload::PoolCeiling` and `MaxAt`, warriorat's `MaxWarriors`), and a kind's ceiling alive at once is its pool's

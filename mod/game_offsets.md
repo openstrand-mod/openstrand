@@ -12060,6 +12060,19 @@ replay, the way [Arena scenes](#arena-scenes-the-scene-tree-and-loading-one-wher
 the whale's arena file. **In development, 2026-11-24.** Static (build 13300582) and fake memory only; nothing here has
 run in a game. The files that hold each unit are **not known yet**: they need one live read per replay (below).
 
+**Several units at once (2026-11-25, after live sc2).** sc2 refused `soldier_ww2`, `soldier_vn` and `soldier_afg` while
+WW1 soldiers were owned (one gate for every soldier unit), and `plane_ww1` / `plane_ww2` beside the tank (a check by unit
+class: the tank is the WW1 area file's airplane-class unit). The engine's own rule is one unit per unit resource: the
+listing `0x22facd0` makes no second unit of a resource, and the request's lookup `0x22fac00` finds a unit by its
+resource's UUID. One class has many units in the game's own files (two launcher units in the WW1 area file, three in
+WW2's), so nothing is refused by class now: humanloaded refuses a unit of the same resource, or of another object with
+its UUID (a replay's or a restore's), unless another load of the mod's listed that very resource. Then the unit is shared
+(the WW1 tank and `plane_ww1`, one airplane unit): the pool is the one that load gave it, nothing is listed, written or
+registered by the sharer, and only the owner takes the unit away, refused while a sharer's load is held. A kind is held
+(humanunload refused, `busy`) only by the owned actors of its own unit resource, so each era's soldiers, each Cliff,
+Higgs and the machines load, spawn and release on their own. The class's id range (`0x22facd0` makes no unit whose ids
+would pass 0x2000, all units of a class sharing it) still bounds the pools of one class together. Not run live.
+
 **The area files from a live census (2026-11-24, every loaded streaming entry with its units):**
 
 | Area file (Location) | ObjectUUID | Units it holds (body Location under `ds/entities/npc/`, pool) |

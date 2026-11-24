@@ -333,11 +333,8 @@ bool load(const discovery::Sampler& s,Kind kind,uint32_t pool,const std::vector<
             return true;}
         // Not in this world: only a kind with a file of its own is streamed.
         if(files.empty())return refuse(std::string("no ")+name(kind)+" unit is in the world here ("+info(kind).source+")");}
-#ifndef MUTANT_HUMANLOAD_UNIT
-    // Never a second unit of the kind: the request's lookup (0x22fac00) matches by UUID, and a replay's unit or one
-    // warriorrestore / higgsrestore made would be ambiguous with it.
-    for(const auto& u:sp::readUnits(s,s.base))if(isUnitOf(kind,u,s))return refuse("a "+std::string(name(kind))+" unit "+hex(u.address)+" (resource "+hex(u.resource)+") is loaded already");
-#endif
+    // A unit of the kind's own resource is checked at humanloaded, once the resource is found (several units of one
+    // class are the game's own: see sharable).
     if(!api.storage||!api.link||!api.request||!api.unlink)return refuse("no streaming adapter");
     std::vector<Slot> slots;
     auto undo=[&]{for(auto& x:slots)api.unlink(x.ref);};
@@ -526,9 +523,27 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
                     log(head+"  object "+std::to_string(k)+" "+hex(objs[k])+" class "+hex(rva(s,objs[k]))+" UUID "+text(get<Uuid>(s,objs[k]+8))+" references objects of"+(t.empty()?std::string(" no other loaded file"):t)+"\n");}}}
         if(!f.resource||!f.why.empty())return refuse("the files are loaded but "+(f.why.empty()?std::string("no unit resource was found"):f.why)+"; humanunload gives them back");
         const uint64_t R=f.resource;
-#ifndef MUTANT_HUMANLOAD_UNIT
-        for(const auto& u:sp::readUnits(s,s.base))if(u.resource==R||isUnitOf(kind,u,s))return refuse("a "+std::string(name(kind))+" unit "+hex(u.address)+" is loaded already");
+        // One unit per unit resource (0x22facd0 / 0x22fac00 by UUID): refused, unless another load of the mod's listed this
+        // very resource: then its unit is shared (no pool written, nothing registered or listed here).
+        {Uuid ru{};rd(s,R+sp::ResourceUuid,ru);
+         for(const auto& u:sp::readUnits(s,s.base)){
+            Uuid uu{};const bool same=u.resource==R||(rd(s,u.resource+sp::ResourceUuid,uu)&&uu==ru);
+#ifdef MUTANT_HUMANLOAD_UNIT
+            (void)same;continue;
 #endif
+            if(!same)continue;
+#ifndef MUTANT_HUMANLOAD_SHARE_ANY
+            if(u.resource==R&&g.shares&&g.shares(R))
+#else
+            if(g.shares)
+#endif
+            {   uint64_t actors=0;rd(s,s.base+sp::ActorManagerSlot,actors);
+                state.listed=true;state.shared=true;state.actors=actors;state.resource=R;state.config=f.config;state.locator=f.locator;state.locators=f.locators;
+                state.resourceVtable=rva(s,R);state.uuid=ru;
+                log(head+"unit "+hex(u.address)+" of resource "+hex(R)+" is another load's of the mod: shared (its pool "+std::to_string(u.pool)+" as that load made it; taken away only by that load)\n");
+                break;}
+            return refuse("a unit "+hex(u.address)+" of this resource (or of its UUID "+text(ru)+") is loaded already");}}
+        if(!state.shared){
         if(!api.units.list||!api.poke32)return refuse("no listing adapter");
         std::ostringstream out;Uuid u{};rd(s,R+sp::ResourceUuid,u);
         {std::map<uint64_t,size_t> classes;for(uint64_t o:f.objects)++classes[rva(s,o)];
@@ -643,7 +658,7 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
 #endif
         state.listed=true;state.actors=actors;state.resource=R;state.config=f.config;state.locator=f.locator;state.locators=f.locators;state.resourceVtable=rva(s,R);rd(s,R+sp::ResourceUuid,state.uuid);
         out<<head<<"unit "<<hex(made?made->address:0)<<" made (0x22facd0): pool "<<(made?made->pool:0)<<", first id "<<(made?made->first:0)<<"\n";
-        log(out.str());}
+        log(out.str());}}
     const int body=sp::bodyStream(s,state.resource);
     // A shell launcher's and an airplane's unit resource has no body data of its own (live sk2: R+0x38 names the
     // shared empty entry, Location "", UUID 0): the airplane's entity is its locator's EntityResource (+0xb0).
@@ -661,6 +676,19 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
             :family(state.kind)==Family::Soldier?std::string("warriorat N X Y Z makes soldiers"):std::string("humanat ")+name(state.kind)+" N X Y Z [yaw] makes them")+"\n");
     return Progress::Complete;
 }
+bool sharable(const std::array<State,Kinds>& loads,Kind asking,uint64_t resource){
+    if(!resource)return false;
+    for(const auto& l:loads)if(l.active&&l.kind!=asking&&l.listed&&!l.stale&&!l.shared&&!l.resident&&l.resource==resource)return true;
+    return false;
+}
+std::string sharedBy(const std::array<State,Kinds>& loads,Kind owner){
+    const auto& o=loads[size_t(owner)];
+    if(!o.active||!o.resource||o.shared)return {};
+#ifndef MUTANT_HUMANLOAD_SHARED_GONE
+    for(const auto& l:loads)if(l.active&&l.kind!=owner&&l.shared&&l.resource==o.resource)return std::string(name(l.kind))+"'s load shares its unit: humanunload "+name(l.kind)+" first";
+#endif
+    return {};
+}
 bool unload(const discovery::Sampler& s,const Gate& g,const Api& api,State& state,const Log& log){
     const std::string head=std::string("HUMANLOAD ")+(state.active?name(state.kind):"none")+": ";
     auto refuse=[&](const std::string& why){log(head+"humanunload refused: "+why+"; nothing written\n");return false;};
@@ -675,7 +703,8 @@ bool unload(const discovery::Sampler& s,const Gate& g,const Api& api,State& stat
     world(s,state);
     std::ostringstream out;
     // The unit: only this world's, only when no actor of it lives (an actor without its unit would read freed data).
-    if(state.listed&&!state.stale){
+    if(state.shared)out<<head<<"the unit was shared with another load: left to it\n";
+    else if(state.listed&&!state.stale){
         const sp::Unit* unit=nullptr;const auto units=sp::readUnits(s,s.base);for(const auto& u:units)if(u.resource==state.resource)unit=&u;
 #ifndef MUTANT_HUMANLOAD_LIVE
         if(unit&&unit->live)return refuse(std::to_string(unit->live)+" live actor(s) of the unit: release them first (higgsrelease / warriorrelease)");
