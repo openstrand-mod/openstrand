@@ -113,7 +113,6 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
   - [Assisting the BT struggle](#assisting-the-bt-struggle)
   - [Porter invulnerability for the lab (godmode)](#porter-invulnerability-for-the-lab-godmode)
   - [Unit census](#unit-census)
-
   - [Human bosses streamed by Location (humanload)](#human-bosses-streamed-by-location-humanload)
 - Orders, saves, story and weather
   - [Orders: the mission system](#orders-the-mission-system)
