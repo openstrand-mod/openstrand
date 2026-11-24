@@ -8,6 +8,7 @@ from it on 2026-11-23 without changing the moved text, except that internal run 
 - [Commands and timings of the first static pass](#commands-and-timings-of-the-first-static-pass)
 - [Sections with live evidence](#sections-with-live-evidence)
 - [Boss and room research](#boss-and-room-research)
+- [MULE and Demens resource residency](#mule-and-demens-resource-residency)
 
 ## Commands and timings of the first static pass
 
@@ -131,3 +132,15 @@ See [Warriors in the open world](../../mod/game_offsets.md#warriors-in-the-open-
 - Higgs and Cliff outside their replays have not been verified live. The soldier work above does not establish
   Cliff himself outside a replay.
 - The titan's fight functionality and the soldier spawn after open-world restore remain unknown.
+
+
+## MULE and Demens resource residency
+
+**2026-11-24, live (supplied read-only census), one copy.** A supplied process census covers three ordinary-world
+positions: open ground, a MULE camp and a BT area. All three snapshots contain ordinary MULE pools of 32 and 64,
+a Demens pool of 90 and a Friendly pool of 48; their entity limits are 4, 16, 24 and 8 respectively. The two
+ordinary MULE pools have loaded body data from `ds/entities/npc/mule/mule_game_actor`; Demens body data is loaded
+from `ds/entities/npc/mule/demens_game_actor`. Unit and body UUIDs match the static file keys in
+[MULEs and Demens without a camp](../../mod/game_offsets.md#mules-and-demens-without-a-camp). These observations
+establish residency in that world state, not successful direct spawning or camp-free AI. The direct spawner has
+only game-free checks: its fake passes and all 14 protection mutants fail. No new spawner command was run live.

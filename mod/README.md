@@ -24,9 +24,11 @@ tools. For contributors. The repository contains no game files. What the mod doe
 | `online.*`, `strand_notices.*`, `offer_strand.*`, `own_strand.*`, `serverworld.*`, `lostcargo.*` | The game's sign-in to the players' own server and what is built on it |
 | `commands.*`, `reload.h`, `fast_timers.h` | Per-process test commands, the test-only hot reload, the test timers |
 | `jobs.*`, `storyjobs.inc`, `jobaction.*`, `jobrunner.*`, `jobclient.*`, `jobboard.*`, `jobeditor.*` | Jobs: the format and runner (shared with the server), the story catalogue, actions and their gates, the glue, the server client, the job board page, Strandbox |
+| `muleat.*` | Direct MULE and Demens resource streaming, private pools and owned locators (`muleat`, `mulecensus`, release/drop); typed API for jobs |
 | `spawners.*`, `bossstate.*` | Open-world spawners: catcher fights at a point or anywhere, MULE reinforcements, replay-independent boss diagnostics (lab commands and job traps) |
 | `godmode.*` | Lab invulnerability for showcase screenshots: the game's own no-damage flags and god mode held on the porter, catches ended (`godmode on/off`, `lab_godmode`) |
-| `arenaplan.*`, `arenaload.*`, `bosstrap.*` | A boss arena loaded where the player is (lab commands), and the driver that runs a job's titan or whale trap through it |
+| `btareas.*` | Ordinary BTs in the open world: inventory (`btinv`), rain over a point that wakes a BT area (`btarea`, `btarea_drop`), single gazers and jellyfish (`btat`, `btrelease`); typed API (`btareas::Holder`) for jobs and the Strandbox |
+| `arenaplan.*`, `arenaload.*`, `arenakinds.*`, `bosstrap.*` | A boss arena loaded where the player is (lab commands), the catcher kinds it knows (titan and whale loadable; octopus, quad and ghost refused until their arena files are known; read-only `catcherloc`), and the driver that runs a job's titan or whale trap through it |
 | `identity.h`, `build_id.py` | The source identity (generated: run `python3 mod/build_id.py --write` after deliberate source changes) |
 | `mod_probe.cpp`, `partner*.cpp`, `swarm.cpp` | The standalone probe and the stand-in programs `coop-partner` and `coop-swarm` |
 | `*_test.cpp`, `unit.cpp`, `test_*.py`, `mutants.py`, `build_fight_fakes.py` | Game-free tests and their mutants |
