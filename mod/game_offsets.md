@@ -12644,6 +12644,34 @@ the load is given back. Then `bossplace whale 3 X Y Z`, `bosses`: the whales ask
 `whale controller: ok` (or `fixed`), all three alive 60 s; `bossrelease all`. Then one whale and let it kill the porter:
 the Game Over and the load must not fault.
 
+### A whale held at a point (OverridePosition)
+
+**Evidence:** read in the pinned executable on 2026-11-25, checking [the whale-hold research](../research/whale-hold.md);
+fake tests for `bossapi::whaleAnchor` and the Director. Not run in a game.
+
+Checked in ds.exe (each as the research states):
+
+- `DSCatcherWhaleComponent` (descriptor `0x4c00de0`): message table entry `0x4c010e0` pairs `MsgDsNotify` (type
+  `0x4c60f70`) with `0x2a92480` -> `0x2a31050`, which reads the hash at `message+0x10` (`0x2a31094`).
+- `0x2a33c75`: hash `0x7e130a54`. With byte `message+0x18` set, `0x1a750a0(W+0xa0, *(message+0x20))` copies 0x3c bytes
+  (three doubles, nine floats), `W+0x158 = 1`, and the Z is raised to at least `*(*(image+0x7bf9a30)+0x6aa0)`
+  (`0x2a33ca5..0x2a33cce`); with it clear, `W+0x158 = 0` (`0x2a33cdb`). Then `message+0x8 = 1` (`0x2a33ff0`).
+- `0x2a50f10` (`MsgPostSkinnedModelUpdate`): with the override set it takes the saved position `W+0xa0..+0xb7` with
+  the entity's own basis `E+0xe0` (so the override's basis is not used) and calls `0x22dff80(E, &transform)`
+  (`0x2a51049..0x2a510d0`) before the animation's step goes to the mover.
+- `0x2a54761` (`MsgSetGameActorId`) clears `W+0x158`.
+- `MsgDsNotify`'s vtable `0x3d603f0` starts with `0x264f560`, which returns `0x4c60f70`; `0x235c990(E, message, 0)`
+  delivers a message to an entity's components.
+
+What the mod does (`bossapi.h`, Behaviour hold for whales): a held whale roams its route like any whale; once its fight
+has an entity and its controller was checked, the Director sends `OverridePosition` with the point as position (the
+whale's own basis, its Z raised by the game if below that height), checks the message was taken and `W+0x158` and
+`W+0xa0` read back, sends it again whenever `W+0x158` reads 0 (at most once a second), and clears it before the
+release. A world change forgets it without a call. The handler's bytes, the sender's prologue and the message vtable
+are checked before each send. **Not established:** how far the animation's own step carries the body from the point
+each update (the research's fallback is a clamp at `0x2a512bf`), and whether the whale's attacks reach the porter from
+there.
+
 ## MULEs and Demens without a camp
 
 **Evidence:** Static, read-only inspection on 2026-11-24 of the pinned executable identified in this record's

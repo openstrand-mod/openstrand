@@ -959,7 +959,8 @@ struct Runtime final:ds::Transport {
         x.spawn=[this](uint32_t key,ba::Kind k,const ba::Vec3& at,ba::Behaviour b,std::string& why){
             // The ghost's territory has no scene record: catcherfar's stand-in (S 1) is set there for its fight.
             sp::Command c;c.verb=sp::Verb::CatcherFar;c.at=at;c.hasAt=true;c.type=ba::catcherType(k);c.mode=k==ba::Kind::Ghost?1:0;c.keyed=true;c.trap=key;c.fights=uint8_t(mod::multiboss::MaxFights);
-            c.path=b==ba::Behaviour::Hold?sp::PathMode::Hold:b==ba::Behaviour::Toward?sp::PathMode::Toward:sp::PathMode::Move;
+            // A held whale roams its route like any whale; its own OverridePosition holds it (x.anchor below).
+            c.path=b==ba::Behaviour::Hold&&k!=ba::Kind::Whale?sp::PathMode::Hold:b==ba::Behaviour::Toward?sp::PathMode::Toward:sp::PathMode::Move;
             if(runSpawner(c,anchorNow(),true,0,false))return R::Ok;why=spawnWhy;return R::Refused;};
         x.entity=[record](uint32_t key)->uint64_t{const auto f=record(key);return f?f->entity:0;};
         x.fighting=[record](uint32_t key){return record(key).has_value();};
@@ -974,6 +975,17 @@ struct Runtime final:ds::Transport {
             return R::Ok;};
         x.whaleFix=[this,record](uint32_t key)->std::string{const auto f=record(key);if(!f||!f->entity)return "no entity";
             return ba::whaleFix(*sampler,f->entity,mod::multiboss::parameterOf(*sampler,f->territory),[](uint64_t at,uint64_t value){*reinterpret_cast<uint64_t*>(at)=value;});};
+        // A held whale: the game's own MsgDsNotify OverridePosition sent to its entity on the game thread (bossapi.h).
+        x.anchor=[this,record](uint32_t key,const ba::Vec3& at,bool on,std::string& why)->R{const auto f=record(key);if(!f||!f->entity){why="no entity";return R::Refused;}
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+            const uint64_t B=sampler->base;
+            why=ba::whaleAnchor(*sampler,f->entity,at,on,[B](uint64_t e,ba::NotifyMessage* m){reinterpret_cast<void(*)(uint64_t,ba::NotifyMessage*,int)>(B+ba::SendNotify)(e,m,0);});
+            return why.empty()?R::Ok:R::Refused;
+#else
+            (void)at;(void)on;why="needs the game";return R::Refused;
+#endif
+        };
+        x.anchored=[this,record](uint32_t key){const auto f=record(key);return f&&f->entity?ba::whaleAnchored(*sampler,f->entity):-1;};
         try{bosses.step(look,x,now);}catch(const std::exception& e){note((std::string("BOSSAPI step unavailable: ")+e.what()+"\n").c_str());}
         // The ghost's evidence (live hg6/hg7: its fight ended within 30 s with no reason): its fight record (0x110 bytes)
         // and its territory copy (0x200 bytes) read twice a second, what changed logged, the record once more after it
