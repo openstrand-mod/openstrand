@@ -78,7 +78,11 @@ int main(){try{
     {Fake f;f.put(Fake::R+0x58,uint32_t(1));f.put(Fake::R+8,Uuid{{0x42}});const uint64_t u=f.alloc();f.object(u,0x4c0d9b0,true);f.put(u+sp::UnitResource,Fake::R);f.put(u+sp::UnitPool,uint32_t(0));f.us.push_back(u);f.list();
      f.req.kind=Kind::Friendly;f.req.count=2;f.complete();CHECK(f.opens==0&&f.inserts==2&&f.state.failure.empty());
      f.req.count=1;f.complete();CHECK(f.inserts==3&&f.state.failure.empty());   // the first clone (MuleType 1, an "openstra" UUID as the native clone's) must not make it ambiguous
-     CHECK(f.release()&&f.drop());}
+     CHECK(f.release()&&f.drop());
+     // live sk5: the drop keeps friendly pools listed (a game object still points at their actors); a world change forgets them.
+     CHECK(f.state.parked.size()==2&&f.unlists==0&&f.us.size()==3&&f.logged.find("kept listed")!=std::string::npos);
+     CHECK(f.logged.find("friendly_mule_game_actor")!=std::string::npos&&f.logged.find("queued friendly count 2 Location ds/entities/npc/mule/demens")==std::string::npos);
+     f.g.loaded=false;f.tick();CHECK(f.state.parked.empty()&&f.unlists==0);}
     {Fake f;f.req.kind=Kind::Friendly;CHECK(f.spawn());f.tick();CHECK(f.state.failure.find("no friendly MULE unit")!=std::string::npos&&!f.opens);}   // not in this region
     {Fake f;f.g.lab=false;auto s=f.sampler();Command c;c.verb=Verb::At;c.request=f.req;command(s,c,f.g,f.api(),f.state,f.log());CHECK(!f.opens);CHECK(f.spawn());} // typed API has no lab gate
     for(int i=0;i<3;++i){Fake f;if(i==0)f.g.thread=false;if(i==1)f.g.loaded=false;if(i==2)f.g.play=false;CHECK(!f.spawn()&&!f.opens);}
