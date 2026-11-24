@@ -342,7 +342,7 @@ the private room. Every step is logged with `SPAWN`. Treat each as an experiment
 | `roomexit [X Y Z]`, `roomexit_state` | Lab: leaves the private room by the game's exit event and puts the porter at the point (or the room's facility); reads the room/field state | none (lab files) |
 | `catcherkeep [T]` | Keeps the nearest loaded territory of type T and its catcher unit alive | none (lab files) |
 | `catcherkept` | Reads the kept territories (read only) | none |
-| `catcherfar X Y Z [T [S]] [path=keep\|move\|toward]` | A catcher fight anywhere with a kept territory ([details](#catcherfar)) | none |
+| `catcherfar X Y Z [T [S]] [path=keep\|move\|toward\|hold]` | A catcher fight anywhere with a kept territory ([details](#catcherfar)) | none |
 | `catcherfar_drop 0/1` | After the fight: the borrowed territory put back and unlisted | none |
 | `catcherkeep_near` | For the jobs runner: keeps the nearest loaded octopus or quad territory | none |
 | `arenakeep [1]`, `arenadrop`, `arenarestore` | Lab: references on a kept territory's arena; the arena listed again | none |
@@ -423,9 +423,13 @@ go](../../mod/game_offsets.md#how-a-titan-picks-where-to-go-2026-11-24-static)):
 with the territory, `keep` leaves them where the game has them, `toward` lays them on a straight line from 30 m behind
 the point through the porter's place at the command to at least 60 m past him (the job driver's choice). The titan walks
 along the path towards the porter's nearest path point and does not set off while that point is within 15 m of it,
-so with `move` a porter standing east or west of the point is never approached. `multiboss` prints each titan's
-controller (the place it follows, its flags, the start and end move distances) and what it would do with the path now;
-`bossstate` has the same fields under `ai.titan_controller`.
+so with `move` a porter standing east or west of the point is never approached. `hold` leaves the titan path where it
+is and gives this fight's titan a path of its own, a ring of 2 m around its point, as soon as its entity exists (see
+[Each titan's own path](../../mod/game_offsets.md#each-titans-own-path-pathhold-2026-11-24-static)): several titans
+made with `hold` at their own points each stay by their point instead of walking the one titan path together.
+`multiboss` prints each titan's controller (the place it follows, its flags, the start and end move distances, its
+move helper and the path it names) and what it would do with that path now, and for each `hold` fight its route and
+the titan's distance from its point; `bossstate` has the same fields under `ai.titan_controller`.
 `catcherfar_drop`, after the fight (`catcherat_end 1` or `101`, then no active record; refused while one runs), puts
 the borrowed territory back at its own centre and, when `catcherfar` listed it and the catcher manager still lists it,
 unlists it the game's way (which takes its catcher unit away too); 1 also gives the kept references back, and is

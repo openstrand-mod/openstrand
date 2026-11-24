@@ -73,9 +73,28 @@ constexpr uint64_t TitanComponentClass=0x3dae7a0,EntityComponents=0x90,EntityCom
     StartMoveDistance=0x40,EndMoveDistance=0x44,NoMovePumpTarLevel=0x48;
 constexpr uint32_t TitanNoMove=1u<<3,MaxComponents=512,MaxVariable=4096;
 constexpr double TitanNearPath=15,TitanSteerAhead=30;   // 225 at 0x3d84d20 (squared); 30 at 0x3b88e88 (0x2aac560)
-// A titan fight's controller now: what it follows, its flags and distances (known: the component was found once).
+// The titan's move helper (game_offsets.md, "Each titan's own path: path=hold"): DSCatcherTitanComponent's MsgEntityInit
+// (0x2a3be60) makes it (0xb0 bytes, vtable 0x3db1c50) and appends it to the entity's AI agent: the AIIndividualComponent
+// (vtable 0x3dc9c10, made by its type's factory 0x34c5880) on the entity holds at +0x50 an object whose +0x3c50 is the
+// agent (0x30 bytes, vtable 0x3dc37f8, made by 0x2e616a0), its helpers +0x18 (count) / +0x20 (array). The helper: +0x8
+// the entity (the move action reads its place +0xc8 and rotation +0xe0), +0x80 its own weak reference to a titan path
+// (target = path+0x90; copied from the global slot by its init 0x2a0e010; the move action's start 0x2a47850 and update
+// 0x2a4ad40 read only this one), +0x98 the place it follows (component+0xe0, set by the notify 0x3dee0fdc).
+constexpr uint64_t AIIndividualClass=0x3dc9c10,IndividualHost=0x50,HostAgent=0x3c50,AgentClass=0x3dc37f8,AgentHelpers=0x18,AgentHelperArray=0x20,
+    MoveHelperClass=0x3db1c50,HelperEntity=0x8,HelperPath=0x80,HelperFollows=0x98;
+constexpr uint32_t MaxHelpers=64;
+// The entity's titan move helper and the route its path reference names (path 0: none); helper 0 with why when none
+// or more than one is found.
+struct MoveHelper { uint64_t helper=0,path=0; std::string why; };
+MoveHelper moveHelper(const discovery::Sampler&,uint64_t entity);
+// A route's node places as the path readers take them (count +0x70, array +0x78, each node's place +0x20), no class
+// check (a mod-owned path has none); empty when unreadable.
+std::vector<Place> routePlaces(const discovery::Sampler&,uint64_t path);
+// A titan fight's controller now: what it follows, its flags and distances (known: the component was found once), and
+// its move helper with the path that helper names (own: not the global slot's path; ownPlaces its nodes).
 struct TitanMind { uint64_t entity=0,component=0,parameter=0; bool known=false; Place place{},target{}; float distance=0; uint32_t flags=0;
-    std::optional<float> startMove,endMove; std::optional<bool> moving; };
+    std::optional<float> startMove,endMove; std::optional<bool> moving;
+    uint64_t helper=0,helperPath=0; bool own=false; std::vector<Place> helperPlaces; std::string helperWhy; };
 TitanMind titanMind(const discovery::Sampler&,uint64_t entity);
 // The path as the move action reads it: a place's nearest point (t: segment index + fraction, as 0x2aabc90), and the point
 // up to `metres` along the path from t `from` towards t `to` (0x2aab2b0).
@@ -83,7 +102,8 @@ struct OnPath { double t=0; Place at{}; };
 OnPath nearest(const std::vector<Place>& path,const Place&);
 Place along(const std::vector<Place>& path,double from,double to,double metres);
 // One line on what that controller would do with this path: "walks to X (the porter's nearest path point P, D m from
-// it)" or why it stays.
+// it)" or why it stays. With its move helper found, the path that helper names is the one taken (the move action reads
+// no other); without it, the global titan path.
 std::string titanVerdict(const TitanMind&,const TitanPath&);
 struct Census {
     bool known=false;                 // the manager and every record were readable
