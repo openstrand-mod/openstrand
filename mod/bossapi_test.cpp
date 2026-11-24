@@ -12,7 +12,7 @@ int failures=0;
 // The game as the Director sees it through the executor.
 struct Game {
     std::array<uint32_t,Kinds> pool{};std::array<bool,Kinds> loading{},ready{};std::set<uint32_t> fights,entities;std::map<uint32_t,Kind> kinds;
-    std::vector<std::string> calls;std::string logged;bool spawnRefuses=false,loadRefuses=false,endRefuses=false;std::map<uint32_t,std::string> fixes;std::map<uint32_t,Vec3> held;
+    std::vector<std::string> calls;std::string logged;bool spawnRefuses=false,loadRefuses=false,endRefuses=false;std::map<uint32_t,std::string> fixes;std::map<uint32_t,Vec3> held,places;
     Exec exec(){Exec x;
         x.load=[this](Kind k,uint32_t n,std::string& why){calls.push_back(std::string("load ")+name(k)+" "+std::to_string(n));if(loadRefuses){why="no";return Result::Refused;}
             pool[size_t(k)]=n;loading[size_t(k)]=true;return Result::Ok;};
@@ -30,6 +30,8 @@ struct Game {
         x.whaleFix=[this](uint32_t key){calls.push_back("fix");auto it=fixes.find(key);return it==fixes.end()?std::string("fixed"):it->second;};
         x.whaleHold=[this](uint32_t key,const Vec3& at){calls.push_back("hold");held[key]=at;return std::string("held");};
         x.whaleUnhold=[this](uint32_t key){calls.push_back("unhold");held.erase(key);};
+        x.whalePlace=[this](uint32_t key)->std::optional<Vec3>{auto it=places.find(key);if(it==places.end())return std::nullopt;return it->second;};
+        x.whaleMove=[this](uint32_t key,const Vec3& to){calls.push_back("move");places[key]=to;return true;};
         x.log=[this](const std::string& r){logged+=r;};
         return x;}
     size_t count(const std::string& c)const{size_t n=0;for(const auto& x:calls)if(x==c)++n;return n;}
@@ -81,7 +83,16 @@ void checks(){
      CHECK(r.g.count("hold")==2&&r.g.held.size()==2&&r.g.held.count(w[0])&&r.d.bosses().at(w[0]).held);
      std::string why;r.d.release(w[0],why);r.steps(3);CHECK(r.g.count("unhold")==1&&!r.g.held.count(w[0])&&r.g.held.count(w[1]));
      r.look.loaded=false;r.look.gameOver=true;r.steps(1);CHECK(r.g.held.empty()&&r.g.count("unhold")==2);}
-    {Run r;auto w=r.place(Kind::Whale,1,Behaviour::Roam);r.steps(80);r.g.entities.insert(w[0]);r.steps(10);CHECK(r.g.count("hold")==0);}   // roaming: never held
+    {Run r;auto w=r.place(Kind::Whale,1,Behaviour::Roam);r.steps(80);r.g.entities.insert(w[0]);r.steps(10);CHECK(r.g.count("hold")==0);
+     r.g.places[w[0]]={5000,5000,0};r.steps(50);CHECK(r.g.count("move")==0);}   // roaming: never held, never put back
+    // The leash: a held whale that wandered (live wh1: 500 m north, then to the porter) is put back at its anchor,
+    // keeping its height; never while a catch runs or the porter is near it; not more than once every 3 s.
+    {Run r;auto w=r.place(Kind::Whale,1,Behaviour::Hold);r.steps(80);r.g.entities.insert(w[0]);r.steps(20);CHECK(r.d.bosses().at(w[0]).held);
+     const Vec3 a=r.d.bosses().at(w[0]).at;r.g.places[w[0]]={a[0]+30,a[1],a[2]+5};r.steps(40);CHECK(r.g.count("move")==0);   // within the leash
+     r.g.places[w[0]]={a[0],a[1]+500,a[2]+7};r.look.caught=true;r.steps(40);CHECK(r.g.count("move")==0);   // a catch runs
+     r.look.caught=false;r.look.porterAt=Vec3{a[0]+10,a[1]+520,a[2]};r.steps(40);CHECK(r.g.count("move")==0);   // the porter is beside it
+     r.look.porterAt=Vec3{a[0]-900,a[1],a[2]};r.steps(1);CHECK(r.g.count("move")==1&&r.g.places[w[0]]==(Vec3{a[0],a[1],a[2]+7}));
+     r.g.places[w[0]]={a[0],a[1]+500,a[2]};r.steps(5);CHECK(r.g.count("move")==1);r.steps(40);CHECK(r.g.count("move")==2);}
     // The anchor: the game's computation (porter + 200 m toward the whale's point) given the mod's porter ends at it.
     for(auto [q,a]:{std::pair<Vec3,Vec3>{{100,50,7},{-300,20,40}},{{5,5,5},{5,5,9}},{{-1e4,3e3,0},{2,-8,150}}}){
         const Vec3 t=waitPosition(heldPorter(q,a),q);CHECK(std::abs(t[0]-a[0])<1e-6&&std::abs(t[1]-a[1])<1e-6&&t[2]==a[2]);}

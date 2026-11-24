@@ -64,17 +64,20 @@ struct Exec {
     std::function<std::string(uint32_t key)> whaleFix;                     // the controller check and fix: a log line
     std::function<std::string(uint32_t key,const Vec3& anchor)> whaleHold; // a held whale's anchor set (holdTable): "held", else why
     std::function<void(uint32_t key)> whaleUnhold;                         // ... and taken out (it is gone, released, or the world went)
+    std::function<std::optional<Vec3>(uint32_t key)> whalePlace;           // a held whale's entity place (entity +0xc8), when read
+    std::function<bool(uint32_t key,const Vec3& to)> whaleMove;            // ... put at a place (the engine's entity placement 0x2361c00)
     std::function<void(const std::string&)> log;
 };
 // The world as seen this tick: loaded (no load, no Game Over), porter entity, catcher manager.
 // gameOver / loading: a Game Over (or Annihilation) shows, or a load runs: every boss is forgotten at once (as another
 // world), the loads given back once the next world settled; bosses placed meanwhile wait for it. A titan's fight in a
 // Game Over is ended before the load by the lab titans' watch (bosstrap.h GameOverWatch), not here.
-struct Look {bool loaded=false;uint64_t porter=0,manager=0;bool gameOver=false,loading=false;};
+// porterAt: the porter's place (game axes), when read; caught: the porter is held by a catcher or BTs (a whale's catch).
+struct Look {bool loaded=false;uint64_t porter=0,manager=0;bool gameOver=false,loading=false;std::optional<Vec3> porterAt;bool caught=false;};
 enum class State:uint8_t {Queued,Spawning,Fighting,Releasing,Gone,Refused};
 const char* name(State);
 struct Boss {uint32_t key=0;Kind kind=Kind::Titan;Behaviour behaviour=Behaviour::Roam;Vec3 at{};State state=State::Queued;
-    std::string why;uint64_t since=0,entity=0;bool fixed=false,held=false;};
+    std::string why;uint64_t since=0,entity=0,pulled=0;bool fixed=false,held=false;uint32_t pulls=0;};
 struct Placement {Kind kind=Kind::Titan;Vec3 at{};Behaviour behaviour=Behaviour::Roam;uint32_t count=1;double spread=-1;};   // spread < 0: the kind's default
 // The points of a group: the point itself for one, else a ring of `spread` metres around it.
 std::vector<Vec3> points(const Placement&);
@@ -126,6 +129,12 @@ constexpr uint64_t WhalePoint=0x50,PorterPlace=0x270,FakePorterBytes=0x290;const
 constexpr std::array<uint8_t,10> WhaleTargetBytes{{0xe8,0x83,0x6c,0xdd,0xff,0xc5,0xfb,0x10,0x43,0x60}};
 constexpr size_t WhaleStubBytes=15,MaxHeld=64;
 Vec3 heldPorter(const Vec3& whalePoint,const Vec3& anchor);
+// The leash (live wh1: the anchored waiting place alone did not keep them: their other states follow the porter): a held
+// whale farther than LeashMetres (on the ground) from its anchor is put back at it, keeping its height, at most every
+// LeashEveryMs; never while the porter is caught (a catch runs) or within LeashSpareMetres of the whale (it may attack
+// near its anchor). nullopt: leave it.
+constexpr double LeashMetres=120,LeashSpareMetres=80;constexpr uint64_t LeashEveryMs=3000;
+std::optional<Vec3> leash(const Vec3& whale,const Vec3& anchor,const std::optional<Vec3>& porter,bool caught);
 Vec3 waitPosition(const Vec3& porter,const Vec3& whalePoint);   // the game's computation (for the tests)
 // The held whales, read by the hook on any thread (lock-free: an anchor is set before its component is published).
 class HoldTable {

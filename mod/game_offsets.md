@@ -12547,6 +12547,16 @@ first fight's).
   Every other whale gets the real player object. The table is read on any thread (it may run on the job threads);
   anchors leave it when the whale is released or gone, at a Game Over, a load or another world. The patch stays (with
   nothing held it hands on the real object). Its attacks are its own: only its waiting place changes.
+- **Live wh1 (2026-11-25): not enough.** With the waiting place anchored, the three whales went 500 m north within
+  45 s and then to the porter. The waiting place is one of the whale's porter reads: its message table (`0x4c01020`)
+  names `MsgEntityInit 0x2a40ee0`, `MsgEntityUpdate 0x2a619f0`, `MsgPostMoverUpdate 0x2a4cd10`, `MsgUpdateAIFact
+  0x2a67e20`, `MsgDsAiAction 0x2a2c5b0`, `MsgDsNotify 0x2a31050` among others, and the catcher code (`0x29f0000..
+  0x2b00000`) calls the player getter `0x283ec70` at 112 sites, among them `MsgPostMoverUpdate` itself and, under
+  `MsgDsAiAction`, `0x2a68310` (`0x2a6838a`) and `0x2a6ec70` (`0x2a6ec99`). Anchoring each is not done.
+- **The leash** (bossapi.h `leash`): a held whale more than 120 m (on the ground) from its anchor is put back at it,
+  keeping its height and rotation, with the engine's entity placement `0x2361c00(entity, transform, false)` (the entity
+  tree and its physics bodies follow: `MsgEntityTeleported`), at most every 3 s, never while the porter is caught or
+  within 80 m of the whale. Its place is `entity+0xc8` (three doubles), its rotation `entity+0xe0` (nine floats).
 
 ### A whale in a Game Over (binary)
 
