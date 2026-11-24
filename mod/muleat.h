@@ -42,6 +42,12 @@ constexpr uint32_t ActorPoolReserve=8;
 struct PoolRoom {int64_t free=-1,count=0;};
 // The 256-entry pool (ActorPool) or the 160 (SmallPool): free entries and its size; free -1 when unreadable.
 PoolRoom poolRoom(const discovery::Sampler&,uint64_t pool=ActorPool);
+// The game's object registry *(image+0x7bfd940): an inline array of 3000 pointers (A+0 .. A+0x5dc0) that the pools of
+// fixed-size AI objects register their entries in at start-up (0x2f27650 for the 256: `A[count++] = entry`, no bound
+// check; ~22 such pools). Growing the 256 adds entries there, so its headroom is the bound of any such growth.
+constexpr uint64_t ObjectRegistrySlot=0x7bfd940,RegistryCount=0x5dc0;constexpr uint32_t RegistryCapacity=0x5dc0/8;
+struct RegistryRoom {int64_t used=-1;uint32_t capacity=RegistryCapacity;};
+RegistryRoom registryRoom(const discovery::Sampler&);
 // MULE-family actors that can still be made: the 256's free entries less ActorPoolReserve (the camps' own).
 int64_t actorsThatFit(const discovery::Sampler&);
 // Free slots now, or -1 when the system or the pinned allocator loop cannot be read.
