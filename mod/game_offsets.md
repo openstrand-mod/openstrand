@@ -12236,6 +12236,14 @@ every object of the scene files is logged with its class and the files of the ob
 placeholders place). `gun_vn` streams Vietnam's north, south, east, west and zone 2 gun scenes and, with no gun unit,
 logs their objects the same way; `gun_ww2` (no gun scene in WW2's list) is refused by the registry.
 
+Live (gt1): the fighter setting's 23 locators are all airplane locators, none naming a tank entity; Vietnam's gun scenes
+hold only `CollisionTrigger`, `PhysicsCollisionInstance`, `EntityPlaceHolder`, plain `DSLocator` and
+`DSRadioPlaySentenceGroupThroughPlayerResource` objects, nothing an actor is placed from. The replay censuses agree: 293
+(WW2) has no tank unit, 294 (Vietnam) no `DSFixedGunGameActorUnit`. `tank_ww2`, `gun_ww2` and `gun_vn` are removed from
+the kinds (and the entity filter and the body-less gun rule with them); each airplane locator's entity file is still
+logged, and a scene without a locator of the class still lists its objects. `launcher_ww2` stays refused: three launcher
+units in the WW2 area file and no launcher scene.
+
 ### Two shell launcher units in the WW1 area file (live sk6, 2026-11-24)
 
 `humanloaded launcher` found two shell launcher unit resources in the WW1 area file: `165100a4…` (the unit the replay's
