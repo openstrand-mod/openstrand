@@ -15,6 +15,12 @@ constexpr uint64_t Factory=0x19f4830,Insert=0x2dcff20;
 constexpr uint32_t IndexLimit=0x2000; // the actor id masks its pool index with 0x1fff
 void require(bool b,const std::string& why){if(!b)throw std::runtime_error(why);}
 template<class T>T read(const discovery::Sampler& s,uint64_t a){T v{};require(a&&s.readStrict(a,&v,sizeof v),"unreadable field");return v;}
+struct Round {bool active=false;int64_t free=-1,budget=0;} slotState;
+int64_t takeBudget(const discovery::Sampler& s,int64_t& freeOut){
+    if(slotState.active){freeOut=slotState.free;return slotState.budget;}
+    freeOut=freeWeaponSlots(s);return freeOut<0?0:std::max<int64_t>(0,(freeOut-int64_t(SlotReserve))/int64_t(SlotsPerBody));
+}
+void spend(int64_t n){if(slotState.active)slotState.budget-=n;}
 std::string hex(uint64_t n){std::ostringstream o;o<<"0x"<<std::hex<<n;return o.str();}
 const char* name(Kind k){return k==Kind::Mule?"mule":k==Kind::Demens?"demens":"friendly";}
 size_t index(Kind k){return k==Kind::Mule?0:k==Kind::Demens?1:2;}
@@ -293,6 +299,28 @@ const std::vector<Pin>& pins(){static const std::vector<Pin> p={
     {arenaload::StreamRequestFn,{0x40,0x55,0x56,0x57,0x41,0x56,0x48,0x83,0xec,0x58,0x48,0x8b,0x05,0x9f,0x1e,0x18}},
     {arenaload::StreamReleaseFn,{0x40,0x56,0x41,0x54,0x48,0x81,0xec,0x88,0x00,0x00,0x00,0x80,0xb9,0x99,0x00,0x00}},
     {arenaload::StreamUnlinkFn,{0x40,0x56,0x57,0x48,0x83,0xec,0x28,0x80,0xb9,0x99,0x00,0x00,0x00,0x00,0x48,0x8b}}};return p;}
+void slotRound(const discovery::Sampler& s){slotState.active=true;slotState.free=freeWeaponSlots(s);
+    slotState.budget=slotState.free<0?0:std::max<int64_t>(0,(slotState.free-int64_t(SlotReserve))/int64_t(SlotsPerBody));}
+void slotRoundEnd(){slotState=Round{};}
+uint32_t bodiesThatFit(const discovery::Sampler& s){int64_t free=0;const auto b=takeBudget(s,free);return uint32_t(std::max<int64_t>(0,b));}
+uint32_t paceUnit(const discovery::Sampler& s,uint64_t resource,const std::vector<uint64_t>& actors,
+                  const std::function<void(uint64_t,const void*,size_t)>& poke,uint32_t lastCap,bool& heldFlag,const Log& log){
+    int64_t free=0;const int64_t budget=takeBudget(s,free);
+    uint32_t bodies=0,live=0;
+    for(const auto a:actors){if(read<uint8_t>(s,a+sp::ActorLive)){++live;if(read<uint8_t>(s,a+sp::ActorLod)==2)++bodies;}}
+#ifndef MUTANT_MULEAT_SLOTS
+    const uint32_t more=uint32_t(std::min<int64_t>({int64_t(BodyStep),budget,int64_t(live>bodies?live-bodies:0)}));
+#else
+    (void)budget;const uint32_t more=live>bodies?live-bodies:0;
+#endif
+    spend(more);const uint32_t cap=bodies+more;
+    const bool held=more==0&&live>bodies;
+    if(held&&!heldFlag)log("MULEAT bodies held: weapon slots "+(free<0?std::string("unreadable"):std::to_string(free)+" free of 288")+
+        " (2 per MULE body, "+std::to_string(SlotReserve)+" kept for the game); "+std::to_string(bodies)+" of "+std::to_string(live)+" have bodies\n");
+    heldFlag=held;
+    if(cap!=lastCap){poke(resource+0x24,&cap,4);require(read<uint32_t>(s,resource+0x24)==cap,"R+0x24 did not read back");}
+    return cap;
+}
 int64_t freeWeaponSlots(const discovery::Sampler& s){
     std::array<uint8_t,32> code{};uint64_t system=0;
     if(!s.readStrict(s.base+SlotAllocator+0x28,code.data(),code.size())||code!=SlotScan)return -1;
@@ -334,24 +362,8 @@ bool spawn(const discovery::Sampler& s,const Request& r,const Gate& g,const Api&
 // Bodies allowed per private pool (its R+0x24, which the MULE unit reads at every realization through 0x22f78f0):
 // those with a body now plus at most BodyStep more per call, while the weapon slot pool keeps SlotReserve free.
 void throttle(const discovery::Sampler& s,const Api& api,State& state,const Log& log){
-    if(state.batches.empty())return;
-    const int64_t free=freeWeaponSlots(s);
-    int64_t budget=free<0?0:std::max<int64_t>(0,(free-int64_t(SlotReserve))/int64_t(SlotsPerBody));
-    for(auto& b:state.batches){
-        uint32_t bodies=0,live=0;
-        for(const auto& o:b.actors){if(read<uint8_t>(s,o.actor+sp::ActorLive)){++live;if(read<uint8_t>(s,o.actor+sp::ActorLod)==2)++bodies;}}
-#ifndef MUTANT_MULEAT_SLOTS
-        const uint32_t more=uint32_t(std::min<int64_t>({int64_t(BodyStep),budget,int64_t(live>bodies?live-bodies:0)}));
-#else
-        const uint32_t more=live>bodies?live-bodies:0;
-#endif
-        budget-=more;const uint32_t cap=bodies+more;
-        const bool held=more==0&&live>bodies;
-        if(held&&!b.held)log("MULEAT bodies held: weapon slots "+(free<0?std::string("unreadable"):std::to_string(free)+" free of 288")+
-                " (2 per MULE body, "+std::to_string(SlotReserve)+" kept for the game); "+std::to_string(bodies)+" of "+std::to_string(live)+" have bodies\n");
-        b.held=held;
-        if(cap!=b.cap){api.poke(b.resource+0x24,&cap,4);require(read<uint32_t>(s,b.resource+0x24)==cap,"R+0x24 did not read back");b.cap=cap;}
-    }
+    for(auto& b:state.batches){std::vector<uint64_t> actors;for(const auto& o:b.actors)actors.push_back(o.actor);
+        b.cap=paceUnit(s,b.resource,actors,api.poke,b.cap,b.held,log);}
 }
 void tick(const discovery::Sampler& s,const Gate& g,const Api& api,State& state,const Log& log){
     world(state,g,log);if(!g.play||!g.loaded||!g.thread)return;
