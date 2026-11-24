@@ -29,17 +29,20 @@ at once. A kind refused in this build carries its reason; a job may name it and 
 | `btarea` | BT | resident; the game's rain at the point, spread is its radius (10..500 m), count gazers in it | roam | Ready; not run live |
 | `hands` | BT | | roam | Refused: no hunter crowd spawn call known |
 | `mule`, `demens` | MULE (`muleat.h`) | streamed on demand | roam | Ready; not run live |
-| `mule_friendly` | MULE | | roam | Refused: file, ObjectUUID and MuleType unknown |
+| `mule_friendly` | human | area02's own area file: its unit taken as it is when resident, else streamed | roam | Ready; not run live |
 | `soldier` | human (`humanload.h`) | WW1 area file streamed on demand | roam | Ready; live 2026-11-24 (humanload, warriorat) |
-| `soldier_ww2`, `soldier_vn` | human | | roam | Refused: the area file's ObjectUUID unknown |
-| `soldier_afg` | human | | roam | Refused: the warriors_afg resource unknown |
+| `soldier_ww2`, `soldier_vn` | human | the WW2 / Vietnam area file streamed on demand, the unit chosen by its body (`warriors_ww2`, `warriors_vw`) | roam | Ready; not run live |
+| `soldier_afg` | human | the WW2 area file streamed on demand, the `warriors_afg` unit | roam | Ready; not run live |
 | `higgs` | human | his scene file streamed on demand | roam | Ready; not run live through the registry |
 | `cliff`, `cliff_ww2`, `cliff_vn` | human | | roam | Refused: his locator file not found |
 | `gun`, `launcher`, `plane` | human | WW1 area file streamed on demand | roam | Ready; not run live |
 
 Limits are the spawners' own: one placement asks for at most 64 (`CountMax`: the keyed far fights of
 `multiboss::MaxFights`, `humanload::PoolCeiling`, `humanload::MaxAt`), and a kind's ceiling alive at once is its pool's
-(gazers 256, jellyfish 400, friendly MULEs 48, the WW1 boss fights 64). Pools grow on demand. `spawnreg_test` checks that
+(gazers 256, jellyfish 400, friendly MULEs 48, the WW1 boss fights 64). Units of the MULE class in the WW2, Vietnam
+and area02 files are chosen by the Location of their body data, not by MuleType (MuleType 4 first, then the smallest
+pool, when several share a body); the MuleType is logged once the unit is loaded. A kind whose file is an open-world
+area file (`mule_friendly`) takes the unit already in the world when there is exactly one, with nothing streamed. Pools grow on demand. `spawnreg_test` checks that
 a boss kind is ready exactly when its `arenakinds.cpp` row has a verified file, and that a human kind whose
 `humanload.cpp` file is unknown is refused.
 

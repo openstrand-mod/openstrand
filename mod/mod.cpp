@@ -985,7 +985,14 @@ struct Runtime final:ds::Transport {
                 const auto k=hl::kindNamed(g.p.kind);if(!k){why="not a humanload kind";return R::Refused;}
                 const auto f=hl::family(*k);
                 if(f==hl::Family::Soldier){const auto before=idsOf(warriorMade.owned);
+                    // warriorat makes the kept unit's soldiers: this kind's load is handed to it for the call (WW1, WW2,
+                    // Vietnam, warriors_afg and friendly MULEs are separate units), and what was kept before is put back.
+                    auto kept=warriorMade.kept;
+                    if(!(kept&&kept->streamed&&kept->resource==humanLoads[humanIndex(*k)].resource)){
+                        if(kept&&!kept->streamed){why="a warriorkeep is held (warriordrop first)";return R::Refused;}
+                        auto mine=hl::adoptWarrior(*sampler,humanLoads[humanIndex(*k)],why);if(!mine)return R::Refused;warriorMade.kept=std::move(*mine);}
                     sp::Command c;c.verb=sp::Verb::WarriorAt;c.count=g.p.count;c.hasAt=true;c.at=g.p.at;c.weapon=-1;runSpawner(c,anchorNow(),true,0,false);
+                    warriorMade.kept=kept;
                     m=newIds(warriorMade.owned,before);}
                 else if(f==hl::Family::Higgs){const auto before=idsOf(higgsMade.owned);
                     for(const auto& at:sr::points(g.p.at,g.p.count,g.p.spread)){sp::Command c;c.verb=sp::Verb::HiggsAt;c.hasAt=true;c.at=at;c.mode=0;runSpawner(c,anchorNow(),true,0,false);}
