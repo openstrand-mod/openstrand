@@ -117,6 +117,7 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
   - [Human bosses streamed by Location (humanload)](#human-bosses-streamed-by-location-humanload)
   - [Titans and whales at will (bossapi)](#titans-and-whales-at-will-bossapi)
   - [Ordinary BTs in the open world](#ordinary-bts-in-the-open-world)
+  - [Catcher kinds for the arena load (arenakinds)](#catcher-kinds-for-the-arena-load-arenakinds)
 - Orders, saves, story and weather
   - [Orders: the mission system](#orders-the-mission-system)
   - [Save sections: the game's own serialization over a memory buffer](#save-sections-the-games-own-serialization-over-a-memory-buffer)
@@ -12317,7 +12318,8 @@ The unit insertion virtual `+0x28` is `0x2dcff20`: find a free actor, mark it li
 0x70-byte setup matches the reinforcement request's allocation at `0x2b2e22b..0x2b2e321`: position `+0x8`,
 rotation `+0x20`, locator `+0x48`, config `+0x58`, variation `+0x60`, lifetime float `+0x68`. Direct insertion
 avoids the reinforcement request's loaded-patrol-path UUID lookup and its create-at-node-0 step. It creates no
-reinforcement ID/lifetime arrays, camp map or route map entries.
+reinforcement ID/lifetime arrays, camp map or route map entries. The setup's `+0x0` holds a hash the game makes with `0x190d040`; muleat
+writes a distinct value per actor there instead (**inferred** harmless: what reads it is not established).
 
 ### Locator, AI and equipment
 
@@ -12392,41 +12394,100 @@ No successful in-game spawn, AI or teardown claim follows from the game-free fak
 
 ## Ordinary BTs in the open world
 
-**Evidence:** Existing build 13300582 record (static + live reads from "BTs: the gazer and catcher managers", "BTs: what destroys a gazer", "Weather replication follow-up", "Arena scenes", and "Higgs lab creation") plus game-free fake-memory tests (`mod/btareas.*`, **In development**, 2026-11-24). No direct read of `ds.exe` beyond the existing record and no live game run took place in this pass; every unverified contract is explicitly marked **unknown** and gated.
+**Evidence:** The managers, area and actor layouts and the rain influence come from the record (the sections named
+below, static with live reads). On 2026-11-24 the pinned executable was read for the insertion and setup entries
+listed under "Read in ds.exe". Game-free fake-memory tests for `mod/btareas.*` (**In development**). No btareas command
+has run in a game.
 
-### Established from the pinned record
+### From the record
 
-- **Gazer manager** `G = *(image+0x7bebec0)`: live gazer actor ids `+0x78` (i32 count) / `+0x80` (array), sampled position `+0x118` (3 doubles), timefall flag `+0x238` (byte; on below `-0.5`, off above `-0.3`), registered BT areas `+0x320` (count) / `+0x328` (pointers), active BT areas `+0x330` / `+0x338` (rebuilt every frame).
-- **Registered BT area object `A`**: position `+0x20` (3 doubles), UUID `+0x98` (16 bytes), radius `+0x22c` (float), nearby/loaded byte `+0x29b`. Note that `+0x20`, `+0x98`, `+0x22c`, `+0x298..+0x29a` align with `Scene` (`0x3d161d0`, reflected type descriptor `0x4b297f0`, `ActivationRadius` `+0x22c`, `OriginalUUID` `+0x98`, `ObjectCollection` streaming ref `+0x158`); `btinv` checks `A` against `0x4b297f0` by the engine's `[typeId, typeId + typeRange]` descriptor range so derived `Scene` subclasses match without assuming one vtable.
-- **Hunter ("hands") and catcher jellyfish managers**: `H = *(image+0x7becbd0)` (`+0x140` non-zero while a hunter crowd is up); `J = *(image+0x7becbc0)`.
-- **BT actor units** in `M = *(image+0x7bbb8c0)` (`M+0x440` count / `M+0x448` array): gazer unit vtable `0x3da58a8`, catcher jellyfish unit vtable `0x3da81d8`. Common unit layout: `+0x30` first index, `+0x40` pool size (`R+0x20` `MaxInstanceCount`), `+0x48` actor array, `+0x80` unit resource `R` (`R+0x24` `MaxEntityCount`, `R+0x38` body `StreamingRef`, `R+0x40` `OriginalUUID`). Gazer actor: `+0x8` id, `+0x18` locator (`+0x8` UUID), `+0x20` live byte, `+0x24` LOD (`2` = entity), `+0x28` world transform, `+0x68` weak entity, `+0x180` live life, `+0x1a8` detection byte, `+0x1b4` live flags (bit 0 entity, bit 3 dead, bit 9 active, bit 20 dynamic/short-lived).
-- **Timed non-saved rain influence** (`W = *(image+0x7bf83b8)`): `0x2e14f60(W, pos[4], radius, lifetime, owner, detach)` (rain, target `-1.0`, type 2) and `0x2e14fa0` (clear, target `+1.0`, type 0), both 32-byte pinned. Passing a non-null mod `owner` key keeps the influence out of saves and lets `btarea_drop` expire only the mod's own record (`lifetime = 0.05f`) without clearing the game's rain. Live: wetting a registered BT area flips `G+0x238` to 1, puts the area into `G+0x330/+0x338`, and activates/realizes its gazers; inside a catcher cleared sphere (`C+0xa8/+0xb0`), the weather map reads clear and rain wakes no BTs.
-- **Actor insertion, lookup and release (16-byte pinned)**: generic pool insertion `0x2dcff20(unit, setup, &outId)`, native id lookup `0x22fa980(M, id)` (always checked against the exact unit pool; ids encode actor kind, not array index), and native release `0x22fbd10(M, &id)`.
-- **Encounter flow to a catcher**: when a gazer catches the porter (drag state slot 16 sub-state 4, `T+0x140` internal phase), the gazer's catch `0x29b1cd0` calls `0x29fafb0(C, pos, type=8, entity=0, source=0)` after checking `0x2a15050` ("any fight active"). That request still requires a listed `DSCatcherTerritoryLocator` whose sphere contains the porter (`catcherkeep` + `catcherfar` supply one away from authored BT areas).
+- **Gazer manager** `G = *(image+0x7bebec0)` ([BTs: the gazer and catcher managers](#bts-the-gazer-and-catcher-managers)):
+  live gazer ids `+0x78` (count) / `+0x80`, sampled position `+0x118`, timefall byte `+0x238` (on below -0.5, off above
+  -0.3), registered BT areas `+0x320` / `+0x328`, active ones `+0x330` / `+0x338` (rebuilt every frame).
+- **A registered BT area**: position `+0x20` (3 doubles), radius `+0x22c` (float), byte `+0x29b` (1 for the area the
+  porter was in), UUID `+0x98`. These offsets coincide with `Scene` (descriptor `0x4b297f0`: `ActivationRadius`
+  `+0x22c`, `OriginalUUID` `+0x98`, objects file `+0x158`); that the areas are scenes is **inferred**. `btinv` tests each
+  area against `Scene` by the type-id range and reads `+0x158` only for one that passes. `SceneResource` (vtable
+  `0x3d15558`) is another class and does not count as a scene.
+- **Hunter manager** `*(image+0x7becbd0)`, **inferred** by its use: `+0x140` non-zero while a hunter crowd is up.
+  `*(image+0x7becbc0)` is the catcher jellyfish manager.
+- **BT units** in `M = *(image+0x7bbb8c0)`: gazer unit vtable `0x3da58a8`, jellyfish unit `0x3da81d8` (both also read
+  live by `unitcensus`, 2026-11-24: gazer pool 256 with `R+0x24` 15, jellyfish pool 400). A gazer actor's live life
+  is `+0x180`, flags `+0x1b4` (bit 3 dead, bit 20 a gazer made for the moment), detection byte `+0x1a8`
+  ([BTs: what destroys a gazer](#bts-what-destroys-a-gazer-and-the-catcher-command)).
+- **Rain** ([Shared rain](#shared-rain)): `0x2e14f60(W, double* position, radius, lifetime, owner, false)` with a
+  non-null owner is not saved, and the same owner updates its own record. Live 2026-11-12: rain over the registered
+  area at 668,252 set `G+0x238` to 1, put the area in the active list and gave ten gazers an entity. Inside a catcher
+  cleared sphere (`C+0xa8`) the weather map reads clear, so rain there brings no BTs.
 
-### Unknowns awaiting binary inspection of `ds.exe` and live `btinv`
+### Read in ds.exe (2026-11-24)
 
-- **BT area registration on `G` (`0x7bebec0`)**: `G`'s loaded-objects/removed-objects handler RVAs and prologues (analogous to catcher manager `0x2a1cc50`/`0x2a270c0`), `G`'s per-frame active-area rebuild function, and whether relocating an inactive registered area `A`'s `+0x20`/`+0x22c` activates BTs at a new point or conflicts with `SceneManagerGame`'s spatial box.
-- **Gazer and jellyfish unit creation**: whether `DSGazerGameActorUnit::vt[+0x28]` and `DSCatcherJellyfishGameActorUnit::vt[+0x28]` equal `0x2dcff20`, the actor kind returned by `vt[+0x38]`, whether `actor->vt[+0xb8]` accepts a null locator (`setup+0x48 == 0`) or faults unconditionally like Cliff's `0x2fc10f0`, and the exact streaming `Location` and `ObjectUUID` of their unit resources (which `btinv`'s streaming-map holder scan reads live).
-- **Hunter ("hands") crowd spawn**: `H = *(image+0x7becbd0)` layout, spawn/dismiss function RVAs and prologues.
-- **BB / Odradek BT-area detection**: whether Odradek activation reads `G+0x238`, `G+0x330/+0x338` active areas, or `DSWeatherSystem` (`S+0x5b4 == RainnyBt`).
+- Both units' insertion `vt[+0x28]` is the generic pool insertion `0x2dcff20`: the first free actor of the pool is made
+  live, its `vt[+0xb8]` gets the setup, and the id is returned.
+- Gazer setup `vt[+0xb8]` (actor vtable `0x3da5768`) is `0x2994b40`. It tests the locator for null at `0x2994b8b`: with
+  none it takes the registered BT area (`G+0x320`) whose radius holds the setup's point, nearest first, else none. With
+  no area and no config in the setup, the actor takes `R+0x60` as its config and sets flag bit 20 (`0x2994de5`), the
+  gazer of the moment, whose rain influence the setup places itself (`0x2994eda`). The other locator uses test for null
+  (`0x2994e60`, `0x29a2104`, `0x2994f54`). The game's own gazer locator builds a `0x70`-byte setup (`0x2994280`): name
+  hash `+0x0`, position `+0x8`, rotation `+0x20`, locator `+0x48`, config `+0x58`, `+0x60`, `+0x68` (0 by default).
+- Jellyfish setup `vt[+0xb8]` (actor vtable `0x3da79c0`) is `0x29aad00`; it tests the setup's locator at `0x29aad27`.
+- `0x22f78f0(unit)` returns `*(unit+0x80)+0x24` (MaxEntityCount); the gazer unit calls it at each realization
+  (`0x2997a99`, `0x2997c7a`), so a raised `R+0x24` takes effect at once.
 
-### Lab commands (`mod/btareas.*`, `puppet.cargo`)
+Not established: whether a gazer without a locator moves, sees and catches like an authored one (the setup handles the
+null; the update was not read); how the gazer manager registers a new BT area (no handler known); what moving a
+registered area's `+0x20` / `+0x22c` does (it is a scene the scene manager also places); any hunter crowd spawn call;
+whether Odradek reads `G+0x238`, the active areas or the weather system.
 
-Every command requires `puppet_probe`, the game thread and a settled loaded world (and `inWorld`, `!inEvent`, `!riding` for non-cleanup writes). All owned actor ids and active `btarea` state are forgotten automatically on any world change without writing to old objects or releasing old ids.
+### Commands and API (`mod/btareas.*`)
 
-| Command | Behavior | Safety gate |
+The lab commands need `puppet_probe`; the typed API (`Holder::place`, `spawn`, `releaseAll`, `drop`, `tick`) takes a
+`Gate` with `job` set instead, for Strandbox and job callers. Both need the game thread and a settled world, and the
+commands that make something also need the world (no event, no vehicle). A world change forgets the area, every owned
+id and the `R+0x24` raise without writing or releasing anything.
+
+| Command | Behaviour | Refused when |
 |---|---|---|
-| `btinv` | Read-only inventory of `G`, `H`, `J`, `C`, `W`, `M` BT units (`vt[+0x28]`, `vt[+0x38]`, `actor->vt[+0xb8]`), registered/active BT areas, and `SM+0xa0` Location holders | Read only |
-| `btarea X Y Z RADIUS [density] [move] [force]` | Places timed non-saved rain (`0x2e14f60`, renewed every 15 s); inside a registered BT area activates it unmodified; outside, `move` opts into relocating the nearest inactive registered area's `+0x20/+0x22c` with readback verification; `density` (0..16) spawns gazers on a ring inside `RADIUS` via `btat` | Refused inside a cleared sphere, while another `btarea` is active, on pin mismatch, or on `move` when no inactive area exists |
-| `btarea_state` | Read-only summary of active `btarea`, owned actors, `G+0x238` and active areas | Read only |
-| `btarea_drop` | Releases actors created by `btarea`, restores any moved area after re-verifying `G`, membership, vtable, UUID and written values, and expires mod rain (`0.05 s`) | Cleanup gate; never overwrites foreign changes |
-| `btat gazer\|jellyfish\|hands X Y Z [force]` | Single BT at `(X, Y, Z)` via pinned `0x2dcff20`, verified against exact unit pool via `0x22fa980` | `hands` always refused; `gazer`/`jellyfish` refused without `force` (logging `vt[+0x28]` and `actor->vt[+0xb8]`), or without loaded body stream / free slot / `vt[+0x28] == 0x2dcff20` |
-| `btrelease` | Releases all actors in the `btareas` owned ledger via pinned `0x22fbd10` and verifies `0x22fa980 == 0` and `actor+0x20 == 0` | Cleanup gate; retains ownership if release is unverified |
+| `btinv` | Read only: `G`, `H`, `J`, `C`, `W`, the BT units (`vt[+0x28]`, `vt[+0x38]`, a free actor's `vt[+0xb8]`), registered and active areas, streaming-map holders | never (read only) |
+| `btarea X Y Z RADIUS [N]` | Rain keyed by this Holder at the point, renewed every 15 s; inside a registered area that area activates; `N` gazers on a ring inside the radius as `btat gazer` | inside a cleared sphere, this Holder already has an area, a pin differs, `move` given (not verified) |
+| `btarea_state` | Read only: this Holder's area and actors, `G+0x238`, active areas | never |
+| `btarea_drop` | Releases the actors btarea made and expires this Holder's rain (lifetime 0.05 s) | an actor did not release (area kept) |
+| `btat gazer\|jellyfish\|hands X Y Z` | One BT with no locator through `0x2dcff20`, checked against the exact pool with `0x22fa980`; a gazer raises `R+0x24` by one | no free slot, body stream not loaded, `vt[+0x28]` or the free actor's setup not the ones read above, `hands` (not verified) |
+| `btrelease` | Releases every owned actor with `0x22fbd10`, checks lookup 0 and live byte 0, puts `R+0x24` back after the last gazer (only while it reads what was written) | a release not confirmed (ownership kept) |
 
-### Live probe sequence to run
+There is no count limit beyond the unit pools (gazer 256, jellyfish 400 in the census).
 
-1. In a disposable copy on the Episode 3 save at the authored BT area `(668, 252, 175)`: run `btinv`. Record `G`'s vtable/type, area `A`'s vtable/type and `sceneDerived`/`objects` Location, gazer unit `vt[+0x28]` (confirm `0x2dcff20`), `freeSetup` (`actor->vt[+0xb8]` RVA), and `BTINV holder:` lines giving the gazer unit resource's `Location` and `ObjectUUID`.
-2. In the same BT area (dry weather): run `btarea 668 252 175 180`, wait 10 s, run `btarea_state` and `btinv`. Expect `G+0x238=1`, area listed `active=yes`, realized gazers `> 0`, Odradek/BB active. Run `btarea_drop`, wait 5 s, confirm `G+0x238=0` and rain expired.
-3. Disassemble `G`'s vtable handlers, `actor->vt[+0xb8]` (from step 1), and `H = *(image+0x7becbd0)` in `ds.exe` before passing `force` or `move` on open ground.
-4. On dry open ground away from BT areas: test `btarea X Y Z 150 move`, poll `btarea_state` / `btinv` (check whether `G+0x238` and active area activate without SceneManager fault), then `btarea_drop` (confirm restored coordinates). Once `actor->vt[+0xb8]` is confirmed null-locator safe in `ds.exe`, test `btat gazer X Y Z force` followed by `btrelease` (confirm `released and verified`).
+### Live probe sequence
+
+1. At the BT area by 668,252 (Episode 3 save, dry weather): `btinv`. Expect `vt[+0x28]=0x2dcff20` for both units,
+   `freeSetup=0x2994b40` (gazer) and `0x29aad00` (jellyfish), the area at 668,252 with `sceneDerived` and a holder line.
+2. Same place: `btarea 668 252 175 180`, wait 10 s, `btarea_state`. Expect `G+0x238=1`, the area active, gazers realized.
+   `btarea_drop`, wait 60 s: `G+0x238` back to 0.
+3. Open ground away from every BT area: `btat gazer X Y Z` next to the porter, then `btinv`: the owned gazer live, LOD 2,
+   flags with bit 20, `R+0x24` 16. Watch whether it moves and reacts. `btrelease`: lookup 0, `R+0x24` 15 again.
+4. `btat jellyfish X Y Z` and `btrelease` the same way.
+
+
+## Catcher kinds for the arena load (arenakinds)
+
+**Evidence:** `EDSCatcherType` read from the pinned executable (0 `Octpus`, 1 `Quad`, 2 `Whale`, 3 `Titan`, 4 `Ghost`;
+[A story BT boss on demand](#a-story-bt-boss-on-demand)); the titan's and the whale's arena files live
+(`arenascene` in replays 289 and 291, 2026-11-24); the quad and ghost body Locations from the live `unitcensus`
+(2026-11-24). Game-free tests for `mod/arenakinds.*` (**In development**).
+
+`arenaload KIND template [pool N]`, `arenaloaded KIND`, `arenaunload KIND` and `arenascene KIND` take any kind of the
+table; each kind has its own load state. Titan and whale load as before. Octopus, quad and ghost are refused before
+anything is written ("not verified: the arena file ... is not known"): an arena file's streaming Location and
+ObjectCollection UUID are game data, not in `ds.exe`. The live census gives what is known of them: a quad territory at
+717.3,252.4,155.7 (radius 230) with a unit of pool 4 and body `ds/entities/npc/catchers/pe_ctq_quad` at the BT area by
+668,252; a ghost catcher unit of pool 1 with body `ds/entities/npc/catchers/catcher_ghost` at all three places, with no
+type-4 territory listed. The arena load's territory test takes `DSCatcherTerritoryLocator` (descriptor `0x4c003d0`) by
+the type-id range; no class of the pinned executable derives from it, so it matches the same objects as the exact
+vtable `0x3daf128` did.
+
+`catcherloc [KIND|TYPE|kinds]` is read only: each listed territory with its unit resource, body stream and scene
+(`T+0x1e0`, the scene's objects file `+0x158`), the catcher units, and the streaming-map collections that hold any of
+them. Live probe: at the BT area by 668,252, `catcherloc quad`; the territory's scene line gives the arena file's
+Location and UUID for the quad row of `arenakinds.cpp` (then `arenaload quad template` can be tried). Octopus: the same
+inside Boss Battle replay 287.
+

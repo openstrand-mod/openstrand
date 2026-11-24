@@ -9,11 +9,14 @@
 //   `arenaunload [KIND]` and `arenascene KIND`.
 //   - titan (3) and whale (2): streaming Location and ObjectCollection UUID verified live
 //     (2026-11-24, arenascene inside replays 289 and 291).
-//   - octopus (0), quad (1), ghost (4): `EDSCatcherType` values and replay codes (287 octopus,
-//     288 quad) are known from the pinned build and prior live runs, while their Decima streaming
-//     Locations and ObjectCollection UUIDs live in game data rather than `ds.exe`. Until filled
-//     from a live `catcherloc` read, `arenaload` refuses them before any write and names the
-//     replay / BT area to probe.
+//   - octopus (0), quad (1), ghost (4): the `EDSCatcherType` values are read from the pinned build,
+//     the replay codes (287 octopus, 288 quad) from live runs, the quad and ghost body Locations from
+//     the live unitcensus (2026-11-24). Their arena files' streaming Locations and ObjectCollection
+//     UUIDs are game data, not in `ds.exe`, and are not known yet: `arenaload` refuses these kinds
+//     before any write ("not verified: ..."), naming where to run `catcherloc`.
+//
+// C++ API (Strandbox, jobs): info(kind) and refusal(info) say whether a kind can be loaded; the load itself is
+// arenaload's (Command.kind, template route); bossapi drives titans and whales.
 //
 // puppet.cargo (lab only, stamp-guarded, read only):
 //   catcherloc STAMP             inspect every loaded catcher territory, catcher unit, scene
@@ -40,7 +43,7 @@ using Log = std::function<void(const std::string&)>;
 
 enum class Kind : uint8_t { Titan = 0, Whale = 1, Octopus = 2, Quad = 3, Ghost = 4, Count = 5 };
 
-// Verified build 13300582 RVAs and member offsets (from game_offsets.md / arenaload.h / spawners.h / multiboss.h).
+// Build 13300582 RVAs and member offsets, the same as arenaload.h / spawners.h / multiboss.h use (game_offsets.md).
 constexpr uint64_t CatcherSlot = 0x7bee060, TerritoryCount = 0x308, TerritoryArray = 0x310;
 constexpr uint64_t TerritoryUuid = 0x8, TerritoryCentre = 0x20, TerritoryResource = 0x70, TerritoryRadius = 0x80,
     TerritoryParam = 0x88, TerritoryScene = 0x1e0;

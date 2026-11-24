@@ -444,7 +444,7 @@ int main() {
         CHECK(refusal(info(Kind::Titan)).empty() && refusal(info(Kind::Whale)).empty());
         for (Kind k : {Kind::Octopus, Kind::Quad, Kind::Ghost}) {
             const std::string r = refusal(info(k));
-            CHECK(!r.empty() && r.find("catcherloc") != std::string::npos);
+            CHECK(!r.empty() && r.find("not verified: ") == 0 && r.find("catcherloc") != std::string::npos);
         }
 
         // 2. Generalized arenaload parse & refusal for unknown Locations (octopus/quad/ghost).
