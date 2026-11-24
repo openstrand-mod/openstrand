@@ -13041,6 +13041,16 @@ has run in a game.
   (the engine's weak link: unlink `0x191c810`, store, link `0x191c790`, both pinned) and detaches it before the
   give-back; the registry's `hands` (an ambush: the rain, four gazers, then that crowd) stays refused until a live run
   shows hands (`spawn hands ... force` for the probe).
+- hw3's gazer lines against the binary (2026-11-25): the gazer that found the porter was not one standing near him but
+  one that came to him: a gazer actor with state `+0x24` 2 (the stray and resting gazers read 0), references at
+  `+0x68`, `+0x70`, `+0x78` (null on the others) and a growing float at `+0xb4` (45 to 57), whose place (`+0x28..+0x38`,
+  copied at `+0xe8` and `+0x168`) closed from 13 m to 2 m in 6 s; at 2 m its flags `+0x1b4` went `0xa0251` to `0x92251`
+  and the same half-second the hunter manager attached a crowd (`+0x140`). The flags are recomputed each update by
+  `0x2995210` from that state (bit 0 when `+0x24` is 2), the life (`+0x180`), the catcher state (`0x2a15050`,
+  `0x2a15b40`) and `+0x3c8`; they are a result, not a cause. The gazer's state 2 and its references come from the BT
+  area's own hunting, which our gazers (made with no area: `StrayConfig`, `0x2994de5`) never enter: live hf1 attached
+  our crowd and nothing came. What sets state 2 is not read; `handswatch` now prefers a gazer in state 2 (`hunting gazer`)
+  to the nearest, so a run shows when one starts and what it holds.
   `*(image+0x7becbc0)` is the catcher jellyfish manager.
 - **BT units** in `M = *(image+0x7bbb8c0)`: gazer unit vtable `0x3da58a8`, jellyfish unit `0x3da81d8` (both also read
   live by `unitcensus`, 2026-11-24: gazer pool 256 with `R+0x24` 15, jellyfish pool 400). A gazer actor's live life
