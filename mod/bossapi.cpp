@@ -1,10 +1,6 @@
 #include "bossapi.h"
 #include "spawners.h"
 #include <algorithm>
-#include <cstring>
-#ifdef _WIN32
-#include <windows.h>
-#endif
 #include <cmath>
 #include <iomanip>
 #include <sstream>
@@ -40,6 +36,9 @@ std::vector<uint32_t> Director::place(const Placement& p,std::string& why){
     std::vector<uint32_t> keys;
     if(p.count<1||p.count>MaxBosses){why="count 1.."+std::to_string(MaxBosses);return keys;}
     if(!finite(p.at)||!(p.spread<0||(std::isfinite(p.spread)&&p.spread<=1000))){why="the point or the spread is not a finite place";return keys;}
+#ifndef MUTANT_BOSSAPI_WHALE_HOLD
+    if(p.kind==Kind::Whale&&p.behaviour==Behaviour::Hold){why="a whale cannot hold: it always closes on the porter; the game's placement does not hold it (live wh3); anchoring needs its 112 porter-position reads";return keys;}
+#endif
 #ifndef MUTANT_BOSSAPI_CATCHER_PATH
     if((p.kind==Kind::Octopus||p.kind==Kind::Quad||p.kind==Kind::Ghost)&&p.behaviour!=Behaviour::Roam){why=std::string("hold and toward are the titan path's: ")+name(p.kind)+" fights roam in their territory";return keys;}
 #endif
@@ -115,15 +114,10 @@ bool Director::stepKind(Kind k,const Exec& x,uint64_t now){
         return true;}
     return false;
 }
-void Director::unholdGone(const Exec& x){
-    for(auto& [key,b]:bosses_)if(b.held&&(b.state==State::Gone||b.state==State::Refused||b.state==State::Releasing)){
-        b.held=false;if(x.whaleUnhold)x.whaleUnhold(key);}
-}
 void Director::step(const Look& look,const Exec& x,uint64_t now){
-    unholdGone(x);
     if(look.gameOver||look.loading){
 #ifndef MUTANT_BOSSAPI_GAME_OVER
-        if(!between_){forget(look.gameOver?"world changed (a Game Over)":"world changed (a load)");unholdGone(x);x.log("BOSSAPI the world is going: every boss forgotten, the loads given back once the next world settled\n");}
+        if(!between_){forget(look.gameOver?"world changed (a Game Over)":"world changed (a load)");x.log("BOSSAPI the world is going: every boss forgotten, the loads given back once the next world settled\n");}
         between_=true;seen_=false;
 #endif
         settled_=0;return;}
@@ -131,7 +125,7 @@ void Director::step(const Look& look,const Exec& x,uint64_t now){
     between_=false;
     if(seen_&&(look.porter!=porter_||look.manager!=manager_)){
 #ifndef MUTANT_BOSSAPI_WORLD
-        forget("another world (a load, a Game Over): its fight ids name other actors there");unholdGone(x);
+        forget("another world (a load, a Game Over): its fight ids name other actors there");
 #endif
         x.log("BOSSAPI another world: every boss forgotten, the loads given back once it settled\n");settled_=0;}
     porter_=look.porter;manager_=look.manager;seen_=true;
@@ -163,17 +157,6 @@ void Director::step(const Look& look,const Exec& x,uint64_t now){
         if(b.state==State::Spawning){
             if(const uint64_t e=x.entity(key)){b.entity=e;b.state=State::Fighting;x.log("BOSSAPI "+hex(key)+" "+name(b.kind)+" has its entity "+hex(e)+"\n");}
             else if(now-b.since>SpawnMs&&b.kind==Kind::Titan)b.state=State::Fighting;}   // a titan without an entity slot waits as an actor
-        if(b.state==State::Fighting&&b.fixed&&b.kind==Kind::Whale&&b.behaviour==Behaviour::Hold&&!b.held&&b.entity&&x.whaleHold){
-#ifndef MUTANT_BOSSAPI_WHALE_HOLD
-            const auto r=x.whaleHold(key,b.at);
-            if(r=="held"){b.held=true;x.log("BOSSAPI "+hex(key)+" whale held at "+where(b.at)+"\n");}
-            else if(now-b.since>SpawnMs){b.held=true;b.why="not held: "+r;x.log("BOSSAPI "+hex(key)+" whale NOT held: "+r+"\n");}
-#endif
-        }
-        if(b.state==State::Fighting&&b.held&&x.whalePlace&&x.whaleMove&&now>=b.pulled+LeashEveryMs){
-            if(const auto at=x.whalePlace(key))if(const auto to=leash(*at,b.at,look.porterAt,look.caught)){
-                b.pulled=now;
-                if(x.whaleMove(key,*to)){++b.pulls;x.log("BOSSAPI "+hex(key)+" whale "+std::to_string(int(std::hypot((*at)[0]-b.at[0],(*at)[1]-b.at[1])))+" m from its anchor: put back at "+where(*to)+"\n");}}}
         if(b.state==State::Fighting&&!b.fixed){
             if(b.kind!=Kind::Whale||!b.entity){b.fixed=b.kind!=Kind::Whale;continue;}
             const auto r=x.whaleFix(key);
@@ -192,95 +175,6 @@ std::string Director::census()const{
     return o.str();
 }
 
-Vec3 heldPorter(const Vec3& q,const Vec3& a){
-    double dx=q[0]-a[0],dy=q[1]-a[1];const double d=std::hypot(dx,dy);
-    if(!(d>1e-6)){dx=1;dy=0;}else{dx/=d;dy/=d;}
-#ifndef MUTANT_BOSSAPI_HOLD_SIDE
-    return {a[0]-WhaleReach*dx,a[1]-WhaleReach*dy,a[2]};
-#else
-    return {a[0]+WhaleReach*dx,a[1]+WhaleReach*dy,a[2]};
-#endif
-}
-std::optional<Vec3> leash(const Vec3& w,const Vec3& a,const std::optional<Vec3>& porter,bool caught){
-    (void)porter;
-#ifndef MUTANT_BOSSAPI_LEASH_CATCH
-    if(caught)return std::nullopt;
-#endif
-#ifndef MUTANT_BOSSAPI_LEASH
-    if(std::hypot(w[0]-a[0],w[1]-a[1])<=LeashMetres)return std::nullopt;
-#else
-    return std::nullopt;
-#endif
-#ifndef MUTANT_BOSSAPI_LEASH_HEIGHT
-    return a;
-#else
-    return Vec3{a[0],a[1],w[2]};
-#endif
-}
-Vec3 waitPosition(const Vec3& p,const Vec3& q){
-    double dx=q[0]-p[0],dy=q[1]-p[1];const double d=std::hypot(dx,dy);if(d>1e-9){dx/=d;dy/=d;}
-    return {p[0]+WhaleReach*dx,p[1]+WhaleReach*dy,p[2]};
-}
-bool HoldTable::hold(uint64_t c,const Vec3& a){
-    if(!c)return false;
-    for(auto& s:slots_)if(s.component.load(std::memory_order_acquire)==c){s.anchor[0]=a[0];s.anchor[1]=a[1];s.anchor[2]=a[2];return true;}
-    for(auto& s:slots_)if(!s.component.load(std::memory_order_acquire)){s.anchor[0]=a[0];s.anchor[1]=a[1];s.anchor[2]=a[2];
-        uint64_t none=0;if(s.component.compare_exchange_strong(none,c,std::memory_order_release))return true;}
-    return false;
-}
-void HoldTable::release(uint64_t c){for(auto& s:slots_){uint64_t mine=c;s.component.compare_exchange_strong(mine,0,std::memory_order_release);}}
-void HoldTable::clear(){for(auto& s:slots_)s.component.store(0,std::memory_order_release);}
-size_t HoldTable::size()const{size_t n=0;for(auto& s:slots_)n+=s.component.load(std::memory_order_acquire)!=0;return n;}
-uint64_t HoldTable::porterFor(uint64_t c,const Vec3& q){
-    if(!c)return 0;
-    for(auto& s:slots_)if(s.component.load(std::memory_order_acquire)==c){
-        const Vec3 p=heldPorter(q,{s.anchor[0],s.anchor[1],s.anchor[2]});
-        std::memcpy(reinterpret_cast<uint8_t*>(s.fake)+PorterPlace,p.data(),24);
-        return uint64_t(s.fake);}
-    return 0;
-}
-HoldTable& holdTable(){static HoldTable t;return t;}
-uint64_t whaleComponent(const discovery::Sampler& s,uint64_t entity,std::string& why){
-    int32_t n=0;uint64_t array=0,found=0;size_t count=0;
-    if(!rd(s,entity+0x90,n)||n<0||n>512||!rd(s,entity+0x98,array)||(n&&!array)){why="the whale entity's components are unreadable";return 0;}
-    for(int32_t i=0;i<n;++i){uint64_t c=0;if(!rd(s,array+8*uint64_t(i),c)||!c)continue;
-        if(spawners::reflectedType(s,s.base,c)!=WhaleComponentType)continue;
-        uint64_t back=0;if(!rd(s,c+0x48,back)||back!=entity)continue;
-        ++count;found=c;}
-    if(count!=1){why=std::to_string(count)+" DSCatcherWhaleComponent(s) on the whale entity";return 0;}
-    return found;
-}
-#ifdef _WIN32
-namespace {uint64_t gImage=0;}
-extern "C" uint64_t bossapiWhaleHook(uint64_t component){
-    const uint64_t real=reinterpret_cast<uint64_t(*)()>(gImage+PlayerGetter)();
-    if(!holdTable().size())return real;
-    Vec3 q{};std::memcpy(q.data(),reinterpret_cast<const void*>(component+WhalePoint),24);
-    const uint64_t fake=holdTable().porterFor(component,q);
-    return fake?fake:real;
-}
-std::string installWhaleHold(const discovery::Sampler& s){
-    static bool done=false;if(done)return {};
-    std::array<uint8_t,10> site{};std::array<uint8_t,WhaleStubBytes> pad{};
-    if(!s.read(s.base+WhaleTargetCall,site.data(),site.size())||site!=WhaleTargetBytes)return "the whale target call 0x2a67fe8 differs from the pinned image";
-    if(!s.read(s.base+WhaleHoldPad,pad.data(),pad.size()))return "the padding 0x2a681dc is unreadable";
-    for(auto b:pad)if(b!=0xcc)return "the padding 0x2a681dc is in use";
-    gImage=s.base;
-    // mov rcx,rbx; mov rax,imm64; jmp rax (the hook returns to the call site's return address)
-    uint8_t stub[WhaleStubBytes]={0x48,0x89,0xd9,0x48,0xb8,0,0,0,0,0,0,0,0,0xff,0xe0};
-    const uint64_t hook=uint64_t(&bossapiWhaleHook);std::memcpy(stub+5,&hook,8);
-    auto write=[](uint64_t at,const void* bytes,size_t n){DWORD old=0,ignored=0;
-        if(!VirtualProtect(reinterpret_cast<void*>(at),n,PAGE_EXECUTE_READWRITE,&old))return false;
-        if(n==4){uint32_t v=0;std::memcpy(&v,bytes,4);*reinterpret_cast<volatile uint32_t*>(at)=v;}else std::memcpy(reinterpret_cast<void*>(at),bytes,n);
-        VirtualProtect(reinterpret_cast<void*>(at),n,old,&ignored);FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(at),n);return true;};
-    if(!write(s.base+WhaleHoldPad,stub,sizeof stub))return "the padding cannot be written";
-    const int32_t to=int32_t(int64_t(WhaleHoldPad)-int64_t(WhaleTargetCall+5));
-    if(!write(s.base+WhaleTargetCall+1,&to,4))return "the call site cannot be written";
-    done=true;return {};
-}
-#else
-std::string installWhaleHold(const discovery::Sampler&){return "the whale hold needs the game (Windows)";}
-#endif
 WhaleController whaleController(const discovery::Sampler& s,uint64_t entity,uint64_t own){
     WhaleController w;w.own=own;int32_t n=0;uint64_t array=0;
     if(!rd(s,entity+0x90,n)||n<0||n>512||!rd(s,entity+0x98,array)||(n&&!array)){w.why="the whale entity's components are unreadable";return w;}

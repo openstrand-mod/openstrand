@@ -20,7 +20,7 @@ at once. A kind refused in this build carries its reason; a job may name it and 
 | Kind | Family (spawner) | Unit | Behaviours | Status |
 |---|---|---|---|---|
 | `titan` | boss (`bossapi.h`) | arena streamed on demand | hold, roam, toward | Ready; live 2026-11-24 |
-| `whale` | boss | arena streamed on demand | hold (while the porter is in the arena's territory it waits at its anchor: put back there when it wanders), roam, toward | Ready; live 2026-11-24 (hold: in development) |
+| `whale` | boss | arena streamed on demand | roam, toward (hold refused: it always closes on the porter) | Ready; live 2026-11-24 |
 | `octopus` | boss | arena streamed on demand (`scn_00130_bt107_boss_octopus_objects`) | roam | Ready; not run live |
 | `quad` | boss | arena streamed on demand (`scn_00430_bt213_boss_quad_objects`) | roam | Ready; not run live |
 | `ghost` | boss (`bossapi.h`, `ghostkeep`, lab only) | resident in the area files (pool 1); fought on a territory of the mod's copied from the octopus's | roam, one at a time | Refused: crashed live (a job thread sampled an empty curve about 30 s into its fight); the missing ghost data is not known |
