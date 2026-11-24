@@ -1020,7 +1020,7 @@ test: arenaplan-test
 
 # Titans and whales at will (bossapi.h): the Director against a fake executor, the whale controller fix on fake memory.
 BOSSAPI_SRC = bossapi_test.cpp bossapi.cpp spawners.cpp multiboss.cpp discovery.cpp ../core/core.cpp
-BOSSAPI_MUTANTS = BOSSAPI_WHALE_HOLD BOSSAPI_CATCHER_PATH BOSSAPI_GHOST_ONE BOSSAPI_LIMIT BOSSAPI_STALE BOSSAPI_RELOAD_BUSY BOSSAPI_WHALE_ORDER BOSSAPI_WORLD BOSSAPI_CONTROLLER_ONE BOSSAPI_PENDING BOSSAPI_FIX_CLASS
+BOSSAPI_MUTANTS = BOSSAPI_GAME_OVER BOSSAPI_WHALE_HOLD BOSSAPI_CATCHER_PATH BOSSAPI_GHOST_ONE BOSSAPI_LIMIT BOSSAPI_STALE BOSSAPI_RELOAD_BUSY BOSSAPI_WHALE_ORDER BOSSAPI_WORLD BOSSAPI_CONTROLLER_ONE BOSSAPI_PENDING BOSSAPI_FIX_CLASS
 build/bossapi-test: $(BOSSAPI_SRC) bossapi.h spawners.h discovery.h | build
 	$(CXX) $(FLAGS) $(BOSSAPI_SRC) -o $@
 bossapi-test: build/bossapi-test
@@ -1032,7 +1032,7 @@ test: bossapi-test
 # The spawn registry (spawnreg.h, spawnkinds.h): every boss and enemy placed at will through one front door, against
 # fake spawners; its kinds table against the spawners' own tables; one mutant per protection.
 SPAWNREG_SRC = spawnreg_test.cpp spawnreg.cpp bossapi.cpp humanload.cpp arenakinds.cpp arenaload.cpp arenaplan.cpp spawners.cpp multiboss.cpp discovery.cpp ../core/core.cpp
-SPAWNREG_MUTANTS = SPAWNREG_RELEASE_ALL SPAWNREG_POOL_EXACT SPAWNREG_REFUSED_RUNS SPAWNREG_BEHAVIOUR SPAWNREG_LIMIT SPAWNREG_STALE SPAWNREG_RELOAD_BUSY SPAWNREG_WORLD
+SPAWNREG_MUTANTS = SPAWNREG_GAME_OVER SPAWNREG_RELEASE_FOREVER SPAWNREG_RELEASE_ALL SPAWNREG_POOL_EXACT SPAWNREG_REFUSED_RUNS SPAWNREG_BEHAVIOUR SPAWNREG_LIMIT SPAWNREG_STALE SPAWNREG_RELOAD_BUSY SPAWNREG_WORLD
 build/spawnreg-test: $(SPAWNREG_SRC) spawnreg.h spawnkinds.h bossapi.h humanload.h arenakinds.h | build
 	$(CXX) $(FLAGS) $(SPAWNREG_SRC) -o $@
 spawnreg-test: build/spawnreg-test
