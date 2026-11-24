@@ -334,7 +334,7 @@ is unchanged. None of these changes unlock facts.
 Lab commands of `puppet.cargo` (`mod/spawners.h`; the offsets in `mod/game_offsets.md`, "Open-world spawners"). They
 run only with `puppet_probe` on the game thread, in the world, not in a game event and not riding a vehicle (`SPAWN
 refused: ...` otherwise); `missioncheck`, `catcherkept`, `arenadrop`, `arenarestore` and `catcherfar_drop` also run in
-the private room. Every step is logged with `SPAWN`. Treat each as an experiment in a disposable copy.
+the private room. The direct MULE commands below log `MULEAT` and `MULECENSUS`; the other commands log `SPAWN`. Treat each as an experiment in a disposable copy.
 
 | Command | What it does | Menu |
 |---|---|---|
@@ -353,6 +353,9 @@ the private room. Every step is logged with `SPAWN`. Treat each as an experiment
 | `scenefact M 0/1/2` | Reads or sets a mission scene resource's activation fact | none |
 | `missioncheck ID [F]` | The game's mission start check for ID, each condition apart (read only) | none |
 | `missionstart ID` | Starts a Boss Battle replay mission where the porter is | none |
+| `muleat KIND N X Y Z [weapon=0xNN]` (KIND: mule, demens) | Streams the unit and body directly, then creates a private pool at the point; no loaded camp or patrol path required. In development; [binary findings](../../mod/game_offsets.md#mules-and-demens-without-a-camp) | Command file only |
+| `mulecensus` | Prints loaded MULE-family pools, live counts, body streams and owned count (`MULECENSUS`) | Command file only |
+| `muleat_release` / `muleat_drop` | Release only this spawner's actors; then drop its empty pools and streams (`MULEAT`). Both require `puppet_probe` | Command file only |
 | `mulereinforce N [X Y Z]` | N (1..8) new MULEs from the game's reinforcement request | Enemies: N new MULEs; N new MULEs M m east of me |
 | `mulerelease 0/1 [K]` | Removes the MULEs made here (under trap key K; none: the menu's own) | Enemies: remove; let the game expire them |
 | `higgsinv`, `higgskept` | Read-only Higgs inventory and retained-state diagnostics | Enemies: log Higgs / retained references |
