@@ -64,11 +64,15 @@ struct Fake {
         zero(COLL,0x60);put(COLL,B+al::CollectionClass);put<int32_t>(COLL+al::CollectionCount,5);put<uint64_t>(COLL+al::CollectionArray,OA);
         for(auto [i,o]:{std::pair<int,uint64_t>{0,JUNK},{1,LOCT},{2,WRifle},{3,WKnife},{4,WProj}})put<uint64_t>(OA+8*uint64_t(i),o);
         object(JUNK,JunkVt,0x11);object(LOCT,LocatorVt,0x12);
-        const bool higgs=k==Kind::Higgs,cliff=k==Kind::Cliff;
+        const bool higgs=k==Kind::Higgs,cliff=k==Kind::Cliff,other=family(k)>=Family::Gun;
         type(CLocVt,CliffLocatorType);type(CResVt,sp::CliffResourceType);type(CCfgVt,CliffConfigType);
-        object(R,higgs?HResVt:cliff?CResVt:MResVt,0x13);put<uint8_t>(R+sp::ResourceUuid,0x42);put<uint32_t>(R+ResourcePool,higgs?1:8);put<uint32_t>(R+ResourceEntities,1);put<uint64_t>(R+sp::BodyStream,BH);
+        const uint64_t ORes=0x3f10000,OLoc=0x3f10100;
+        if(other){type(ORes,family(k)==Family::Gun?GunResourceType:family(k)==Family::Launcher?LauncherResourceType:PlaneResourceType);
+            type(OLoc,family(k)==Family::Gun?GunLocatorType:family(k)==Family::Launcher?LauncherLocatorType:PlaneLocatorType);}
+        object(R,higgs?HResVt:cliff?CResVt:other?ORes:MResVt,0x13);put<uint8_t>(R+sp::ResourceUuid,0x42);put<uint32_t>(R+ResourcePool,higgs?1:8);put<uint32_t>(R+ResourceEntities,1);put<uint64_t>(R+sp::BodyStream,BH);
         if(cliff){object(CCFG,CCfgVt,0x17);put<uint64_t>(LOCT,B+CLocVt);put<uint64_t>(LOCT+CliffLocatorConfig,CCFG);put<uint32_t>(R+ResourcePool,1);}
-        if(!higgs&&!cliff){std::array<uint8_t,16> u{};for(int i=0;i<16;++i)u[size_t(i)]=soldierResourceUuid()[size_t(i)];write(R+sp::ResourceUuid,u.data(),16);
+        if(other){put<uint64_t>(LOCT,B+OLoc);put<uint64_t>(LOCT+GunLocatorUnit,R);put<uint32_t>(R+ResourcePool,2);}
+        if(!higgs&&!cliff&&!other){std::array<uint8_t,16> u{};for(int i=0;i<16;++i)u[size_t(i)]=soldierResourceUuid()[size_t(i)];write(R+sp::ResourceUuid,u.data(),16);
             put<uint8_t>(R+MuleTypeOffset,4);put<uint64_t>(R+sp::MuleConfig,SCFG);put<int32_t>(R+sp::ResourceReinforceMax,8);
             object(SCFG,MCfgVt,0x14);put<int32_t>(SCFG+sp::ConfigWeaponIds,1);put<uint64_t>(SCFG+sp::ConfigWeaponIds+8,SIDS);put<uint8_t>(SIDS,0x40);}
         zero(BH,16);put<uint64_t>(BH,BE);zero(BE,0x30);put<uint64_t>(BE+0x10,7);
@@ -92,8 +96,10 @@ struct Fake {
         a.unlink=[this](uint64_t ref){calls.push_back("u");put<uint64_t>(ref==REF2?HANDLE2:HANDLE,0);};
         a.poke32=[this](uint64_t at,uint32_t v){calls.push_back("w");if(pokeWorks)put<uint32_t>(at,v);};
         a.units.list=[this](uint64_t r){calls.push_back("L");CHECK(r==R);if(!listWorks)return;
-            zero(U,0x300);put<uint64_t>(U,B+(kind==Kind::Higgs?sp::HiggsUnitVtable:kind==Kind::Cliff?sp::CliffUnitVtable:sp::MuleUnitVtable));
-            for(uint32_t i=0;i<2;++i){const uint64_t a=i?A1:A0;put<uint64_t>(a,B+CliffActorVtable);put<uint32_t>(a+8,(23u<<13)|(7+i));put<uint64_t>(a+sp::ActorUnit,U);}put<uint64_t>(U+sp::UnitResource,R);put<uint32_t>(U+sp::UnitFirst,7);
+            const Family f=family(kind);
+            zero(U,0x300);put<uint64_t>(U,B+(f==Family::Higgs?sp::HiggsUnitVtable:f==Family::Cliff?sp::CliffUnitVtable:f==Family::Gun?GunUnitVtable:f==Family::Launcher?LauncherUnitVtable:f==Family::Plane?PlaneUnitVtable:sp::MuleUnitVtable));
+            for(uint32_t i=0;i<2;++i){const uint64_t a=i?A1:A0;put<uint64_t>(a,B+(f==Family::Gun?GunActorVtable:f==Family::Launcher?LauncherActorVtable:f==Family::Plane?PlaneActorVtable:CliffActorVtable));
+                put<uint32_t>(a+8,(23u<<13)|(7+i));put<uint64_t>(a+sp::ActorUnit,U);}put<uint64_t>(U+sp::UnitResource,R);put<uint32_t>(U+sp::UnitFirst,7);
             put<uint32_t>(U+sp::UnitPool,get<uint32_t>(R+ResourcePool));put<uint64_t>(U+sp::UnitActors,ACT);put<uint64_t>(ACT,A0);put<uint64_t>(ACT+8,A1);
             put<int32_t>(M+sp::Units,1);put<uint64_t>(UA,U);};
         a.units.unlist=[this](uint64_t r){calls.push_back("U");CHECK(r==R);put<int32_t>(M+sp::Units,0);};
@@ -108,10 +114,13 @@ struct Fake {
         a.release=[this](uint32_t id){calls.push_back("R");if(!releaseWorks)return false;for(uint64_t x:{A0,A1})if(get<uint32_t>(x+8)==id)put<uint8_t>(x+sp::ActorLive,0);return true;};
         a.insert=[this](uint64_t unit,const sp::Vec3&,uint64_t locator,uint32_t& id){calls.push_back("I");CHECK(unit==U);
             for(uint32_t i=0;i<get<uint32_t>(U+sp::UnitPool)&&i<2;++i){const uint64_t x=i?A1:A0;if(get<uint8_t>(x+sp::ActorLive))continue;
-                put<uint8_t>(x+sp::ActorLive,1);put<uint64_t>(x+ActorLocator,badLocator?0:locator);id=get<uint32_t>(x+8);return true;}
+                put<uint8_t>(x+sp::ActorLive,1);put<uint64_t>(x+ActorLocator,badLocator?0:locator);id=get<uint32_t>(x+8)+(badId?1:0);return true;}
             return false;};
         return a;}
-    bool releaseWorks=true,badLocator=false;CliffState cliffs;
+    bool releaseWorks=true,badLocator=false,placeSticks=true,badId=false;CliffState cliffs;ActorState actors;
+    ActorApi actorApi(){ActorApi a;auto c=cliffApi();a.find=c.find;a.release=c.release;a.insert=c.insert;
+        a.poke=[this](uint64_t at,const void* from,size_t n){calls.push_back("P");if(placeSticks)write(at,from,n);};return a;}
+    uint32_t at(uint32_t n){auto s=sampler();return actorsAt(s,state,n,{50,60,70},90,actors,actorApi(),[this](const std::string& r){rows+=r;});}
     bool cliffAt(){auto s=sampler();return mod::humanload::cliffAt(s,state,{1,2,3},cliffs,cliffApi(),[this](const std::string& r){rows+=r;});}
     Gate gate(){Gate g;g.thread=true;g.loaded=true;g.busy=[this](Kind){return busy;};return g;}
     std::string busy;
@@ -199,6 +208,26 @@ void checks(){
     {Fake f(Kind::Cliff);f.ask();f.arrive();f.bodyIn();f.poll();CHECK(f.cliffAt());CHECK(f.cliffs.world(0x10,M,true));CHECK(f.cliffs.world(0x10,M,true)==false);
      f.put<uint8_t>(A0+sp::ActorLive,0);CHECK(f.cliffAt()&&f.cliffs.world(0x11,M,true)&&f.cliffs.owned.empty());}
     {Fake f(Kind::Cliff);f.put<uint64_t>(LOCT,B+JunkVt);f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&f.said("DSCliffGameActorLocator"));}
+    // WW1 fixed guns, launchers, airplanes: the file's locator of the class, each actor inserted then put at the point.
+    {Fake f(Kind::Gun);CHECK(f.ask());f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete&&f.state.locator==LOCT);
+     CHECK(f.at(3)==2&&f.actors.owned.size()==2&&f.said("fully occupied")&&f.get<double>(A0+ActorPlace)==56&&f.get<double>(A1+ActorPlace+16)==70);
+     CHECK(f.get<uint64_t>(A0+ActorLocator)==LOCT);
+     CHECK(!f.giveBack());auto s=f.sampler();f.calls.clear();CHECK(actorsRelease(s,std::nullopt,f.actors,f.actorApi(),[](const std::string&){})&&f.order()=="RR"&&f.actors.owned.empty());CHECK(f.giveBack());}
+    {Fake f(Kind::Launcher);f.put<uint64_t>(LOCT,B+JunkVt);f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&f.said("no launcher locator"));}
+    {Fake f(Kind::Plane);f.put<uint64_t>(LOCT,B+JunkVt);f.ask();f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete&&!f.state.locator&&f.at(1)==1);}   // an airplane without a locator
+    {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();f.put<uint64_t>(LOCT+GunLocatorUnit,0);f.calls.clear();CHECK(!f.at(1)&&f.calls.empty());}   // the locator changed
+    {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();f.badLocator=true;f.placeSticks=false;CHECK(!f.at(1)&&f.actors.owned.empty()&&f.said("released"));}   // the place did not read back
+    {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();f.badId=true;CHECK(!f.at(1)&&f.actors.owned.empty()&&f.said("released at once")&&f.order().find('P')==std::string::npos);}   // another id
+    {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();CHECK(f.at(1)==1);f.put<uint32_t>(A0+8,0x99);f.calls.clear();auto s=f.sampler();
+     actorsRelease(s,Kind::Gun,f.actors,f.actorApi(),[](const std::string&){});CHECK(f.order().empty()&&f.actors.owned.empty());}
+    {Fake f(Kind::Gun);f.ask();f.arrive();f.bodyIn();f.poll();CHECK(f.at(1)==1);CHECK(f.actors.world(0x10,M,true)&&f.actors.owned.empty());}
+    // The kinds table: WW2 and Vietnam named, their file's UUID not known yet: refused with the census to run.
+    {CHECK(kinds().size()==Kinds&&kindNamed("soldier_vn")==Kind::SoldierVN&&family(Kind::CliffWW2)==Family::Cliff&&knownFiles(Kind::SoldierWW2).empty());
+     CHECK(unknownWhy(Kind::CliffVN).find("_l520_warrior03")!=std::string::npos&&unknownWhy(Kind::Gun).empty());
+     Fake f(Kind::SoldierWW2);auto s=f.sampler();CHECK(!load(s,Kind::SoldierWW2,0,{},f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;})&&f.calls.empty()&&f.said("unitcensus"));
+     CHECK(parse("humanload cliff_ww2 levels/worlds/_l510_warrior02/leveldata/area 0102030405060708090a0b0c0d0e0f10 run","run")->kind==Kind::CliffWW2);
+     auto c=parse("humanat launcher 12 1 2 3 45 run","run");CHECK(c&&c->verb==Verb::At&&c->count==12&&c->yaw==45&&c->kind==Kind::Launcher);
+     CHECK(!parse("humanat soldier 1 1 2 3 run","run")&&!parse("humanat gun 0 1 2 3 run","run")&&!parse("humanat gun 65 1 2 3 run","run")&&parse("humanrelease run","run")&&parse("humanrelease plane run","run"));}
     // A unit resource two nested collections down (a level's area file): found.
     {Fake f(Kind::Soldier);f.put<uint64_t>(LOCT+0x60,0);f.put<int32_t>(COLL+al::CollectionCount,6);f.put<uint64_t>(OA+40,NEST1);
      for(uint64_t n:{NEST1,NEST2}){f.zero(n,0x80);f.put(n,B+al::CollectionClass);f.put<int32_t>(n+al::CollectionCount,1);f.put<uint64_t>(n+al::CollectionArray,n+0x60);}

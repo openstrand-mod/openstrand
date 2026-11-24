@@ -12036,6 +12036,33 @@ does not resolve, then inserts and verifies the id, lookup, live byte and locato
 the WW1 map's coordinates (his update may teleport him there, `0x2fefa72`); his camp search and summons; weapon ids
 inferred as `0x4c`/`0x5b` (CliffRifle, CliffHandGun: his component's own list was not read).
 
+### WW1 fixed guns, shell launchers and airplanes (`humanat`; binary, fake tests only)
+
+| | Fixed gun | Shell launcher | Airplane |
+|---|---|---|---|
+| Unit vtable / `vt[+0x28]` | `0x3ea61b0` / `0x2dcff20` | `0x3e03420` / `0x2dcff20` | `0x3e086e0` / `0x2dcff20` |
+| Unit resource type | `0x4da8f70` | `0x4c727f0` | `0x4c763b0` |
+| Actor vtable / initializer `vt[+0xb8]` | `0x3ea6058` / `0x32b5e10` | `0x3e032e0` / `0x2713fc0` (jumps to the common `0x2dc9210`) | `0x3e036f0` / `0x2713fc0` |
+| Locator type (members) | `0x4da9030` (`FixedGunGameActorUnit` `+0xb8`, variant unit `+0xc0`, facts `+0xc8`/`+0xd0`) | `0x4c728b0` (`ShellResource` `+0xb0`, arc height, intervals, shells per volley, spawn radius, gravity `+0xb8..+0xcc`) | `0x4c72c00` (`EntityResource` `+0xb0`, `Enable` `+0xb8`, particle times `+0xbc..+0xc4`) |
+| Reads the locator untested | yes: the initializer takes the locator's transform (`locator+0x20` through `vt[+0x10]` `0x22f8aa0`) and, through its `vt[+0x108]`, the unit's body data | yes: the update `0x2dfec00` reads `actor+0x18`'s `+0xc0` | no: `0x2dfeab0` tests it (other readers not read) |
+
+All three insert through the generic `0x2dcff20` (the first pool actor whose live byte is 0). `humanat KIND N X Y Z [yaw]`
+inserts N actors with a locator of the class from the loaded file (a gun's naming its unit resource; an airplane's
+when there is one), then writes the place and rotation the actor's transform setter `0x22f8aa0` writes (`actor+0x28`
+three doubles, `+0x40` nine floats), read back, so a gun stands at the point instead of its locator's authored place;
+`humanrelease [KIND]` releases each actor made here whose id still names it (`0x22fbd10`). Not read: their weapons and
+targets, what a shell launcher fires at, whether the locator's facts (`ActivationFact`) keep a gun inactive.
+
+### Cliff's other wars (`soldier_ww2`, `cliff_ww2`, `soldier_vn`, `cliff_vn`)
+
+The executable names the three warrior worlds side by side (`0x3ea6ee0..0x3ea6f00`): `_l500_warrior01`, `_l510_warrior02`,
+`_l520_warrior03` (`EDSArea` Warrior01..03 = 500, 510, 520). By analogy with WW1 their units are in
+`levels/worlds/_l510_warrior02/leveldata/area` and `levels/worlds/_l520_warrior03/leveldata/area` (inferred); the files'
+ObjectUUIDs are not known, so these kinds refuse with the census to run (`unitcensus` inside replays 37 and 38) until
+their line in `humanload.cpp` `kinds()` is filled (one line each), or until the Location and UUID are given on the
+`humanload` line. Their soldiers are taken as MuleType 4 like WW1's (inferred: `DSWarriorComponentResource` has
+`WarriorType` 0 WW1, 1 WW2, 2 VW, 3 AFG on the body, not on the unit); tanks or planes there were not looked for.
+
 ### Several Higgs at once (binary)
 
 - The shared initial phase byte `image+0x7bff310` has one writer, the script export `0x2ff1620`, and one reader, the actor
