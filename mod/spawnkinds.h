@@ -63,8 +63,12 @@ inline const Kind* table(size_t& n){
         {"gun_demens",Family::Human,Loader::Resident,48,Roam,6,false,"","","the Demens' fixed guns (the open world's own unit, pool 48)"},
         {"gun_rubber",Family::Human,Loader::Resident,48,Roam,6,false,"","","rubber-bullet fixed guns (the open world's own unit, pool 48)"},
         {"launcher",Family::Human,Loader::Stream,64,Roam,6,false,"","","WW1 shell launchers (the unit the battle runs)"},
-        {"launcher_b",Family::Human,Loader::Stream,64,Roam,6,false,"","","WW1 shell launchers (the area file's second launcher unit)"},
-        {"plane",Family::Human,Loader::Stream,64,Roam,6,false,"","","the WW1 tank (the airplane actor class of the tank acting scene)"},
+        {"launcher_b",Family::Human,Loader::Stream,64,Roam,6,false,"not verified: its scene objects file is not read (humanload launcher_b lists the WW1 area file's scenes)","","WW1 shell launchers (the area file's second launcher unit)"},
+        {"tank",Family::Human,Loader::Stream,64,Roam,6,false,"","","the WW1 tank (the airplane actor class of the tank acting scene)"},
+        {"plane_ww2",Family::Human,Loader::Stream,64,Roam,6,false,"not verified: the WW2 airplanes' scene objects file is not read (humanload plane_ww2 lists the area file's scenes)","","WW2 airplanes"},
+        {"plane_vn",Family::Human,Loader::Stream,64,Roam,6,false,"not verified: the Vietnam airplanes' scene objects file is not read (humanload plane_vn lists the area file's scenes)","","Vietnam airplanes"},
+        {"launcher_ww2",Family::Human,Loader::Stream,64,Roam,6,false,"not verified: the WW2 launchers' scene objects file is not read (humanload launcher_ww2 lists the area file's scenes)","","WW2 shell launchers"},
+        {"launcher_vn",Family::Human,Loader::Stream,64,Roam,6,false,"not verified: the Vietnam launchers' scene objects file is not read (humanload launcher_vn lists the area file's scenes)","","Vietnam shell launchers"},
     };
     n=sizeof k/sizeof k[0];return k;
 }
