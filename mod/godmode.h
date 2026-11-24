@@ -1,0 +1,88 @@
+#pragma once
+// Lab invulnerability for the porter: `godmode on|off|state STAMP` in puppet.cargo, or config `lab_godmode` (lab only,
+// needs puppet_probe). For screenshots in a lab showcase without dying. game_offsets.md, "Porter invulnerability for
+// the lab (godmode)", has the evidence for every address below (build 13300582).
+//
+// What it holds, on the game thread, every tick while on, in the world it was switched on in:
+//   1. the game's own per-porter action-state flags NO_DAMAGE, NO_DAMAGE_HIT and NEVER_DEAD (EDSPlayerActionState-
+//      Exported 0xd7, 0xd8, 0xd9): bits 23, 24 and 25 of the word at Params+0x5c8, Params = *(E+0x54c0), the porter's
+//      DSPlayerParamComponent (the bitset starts at Params+0x5b0). The blood setter skips any lowering under NO_DAMAGE and
+//      floors blood at 1 under NEVER_DEAD; the damage handler skips a whole MsgDamage (blood loss and hit reaction) under
+//      NO_DAMAGE_HIT. Some player states clear NO_DAMAGE and NO_DAMAGE_HIT, so the bits are set again whenever missing.
+//   2. the game's debug god mode, EGodMode On (1) at *(image+0x7be6a50)+0x24, which the engine's IsGodMode reads for the
+//      local player's entity (humanoid lethal-damage handlers skip the death). Its value before is put back at off.
+//   3. backup: blood below its maximum (and above zero) set to the maximum with the game's setter.
+//   4. a BT drag (slot 16 sub-state 4, internal phase 3; rescue.h "Assisting the BT struggle"): the drag's progress set
+//      to its release threshold, the value the game itself adds when the drag path ends; the game releases and cleans up.
+// Not covered: a catcher's own catch sequence (it asks the annihilation state itself, with no porter check), scripted
+// deaths and voidouts. Off at any world change (another porter entity or parameter component, or a load); with the
+// config key it is switched on again in each settled world.
+#include "discovery.h"
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <string>
+namespace mod::godmode {
+constexpr uint64_t PorterVtable=0x3d7d0d8,ParamsVtable=0x3d7cb10,LifeVtable=0x3d7cbb0;
+constexpr uint64_t PorterParams=0x54c0,PorterLife=0x54e0,ComponentOwner=0x48,LifeParams=0x98;
+constexpr uint64_t FlagWord=0x5c8,BloodValue=0xc0,BloodMax=0xc4;
+constexpr uint32_t NoDamage=1u<<23,NoDamageHit=1u<<24,NeverDead=1u<<25,Held=NoDamage|NoDamageHit|NeverDead;
+constexpr uint64_t GodSlot=0x7be6a50,GodField=0x24;
+constexpr int32_t GodOff=0,GodOn=1,GodInvulnerable=2;
+constexpr float GaugeCeiling=1e6f;
+
+enum class Verb { On,Off,State };
+std::optional<Verb> parse(const std::string& line,const std::string& stamp);   // "godmode on|off|state STAMP"
+struct Gate { bool lab=false,thread=false,loaded=false; };
+std::string refusal(const Gate&);   // "" when allowed
+
+// The pinned code this relies on: the blood setter, the damage handler's NO_DAMAGE_HIT test, the flag helper's
+// bitset and the engine's god-mode compare. False when any differs (nothing is written then).
+bool pins(const discovery::Sampler&);
+
+// The porter's parts, each by its vtable and owner; the life component's own route to the parameters (the setter's
+// *(S+0x98)) must be the parameter component. Nothing when any link differs.
+struct Porter { uint64_t entity=0,params=0,life=0;uint32_t flags=0;float blood=0,full=0; };
+std::optional<Porter> porter(const discovery::Sampler&,uint64_t entity);
+// The god-mode field's address and value (0..2), or nothing.
+struct God { uint64_t at=0;int32_t value=0; };
+std::optional<God> god(const discovery::Sampler&);
+
+// A BT drag let go: rescue::struggle (the whole chain by vtables and back links, sub-state 4, internal phase 3) read
+// twice and the same, then the drag's progress float set to its release threshold. False when there is no such drag,
+// the progress is already there, or anything changed between the reads.
+using FloatWrite=std::function<bool(uint64_t at,float value)>;
+bool release(const discovery::Sampler&,uint64_t entity,const FloatWrite&);
+
+// The game's side (godmode.cpp nativeApi on Windows; fakes in the tests). Each returns whether it wrote.
+struct Api {
+    std::function<bool(uint64_t at,uint32_t value)> word;    // the flag word
+    std::function<bool(uint64_t at,int32_t value)> setGod;   // the god-mode field
+    std::function<bool(uint64_t life,float value)> blood;    // the game's blood setter (mode 0)
+    std::function<bool(uint64_t entity)> release;            // a BT drag let go at its threshold (false: none)
+};
+
+class Holder {
+public:
+    using Log=std::function<void(const std::string&)>;
+    // `godmode on`: refused (the reason) or on; the bits and god value found are remembered for off.
+    std::string on(const discovery::Sampler&,uint64_t entity,const Gate&,const Api&);
+    std::string off(const discovery::Sampler&,const Api&,const std::string& why);
+    std::string state(const discovery::Sampler&) const;
+    // Every game-thread tick. `loaded`: a settled world. Switches off at a world change; with `automatic` (the config
+    // key, until `godmode off`) switches on again in the next settled world.
+    void tick(const discovery::Sampler&,uint64_t entity,const Gate&,const Api&,const Log&);
+    void automatic(bool v){auto_=v;}
+    bool automaticOn() const {return auto_;}
+    bool isOn() const {return on_;}
+    std::string json(const discovery::Sampler&) const;
+    unsigned reasserts=0,refills=0,releases=0,godWrites=0,deaths=0;
+    std::string lastOff;
+private:
+    bool on_=false,auto_=false,dead_=false;uint64_t entity_=0,params_=0;uint32_t had_=0;
+    std::optional<int32_t> godBefore_;std::string autoWhy_;
+};
+#ifdef _WIN32
+Api nativeApi(discovery::Sampler&);   // throws when the pinned code differs
+#endif
+}

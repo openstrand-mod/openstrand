@@ -113,6 +113,8 @@ int main() {
     assert(refused(withKeys(good,"\"carry_visual\":true")));                                // needs the game provider
     // Partner presence from the start: off by default; peer/own need puppet_probe and an explicit role.
     auto probe=withKeys(threaded,"\"puppet_probe\":true,\"required\":true");
+    assert(!mod::parseConfig(probe).labGodmode&&mod::parseConfig(withKeys(probe,"\"lab_godmode\":true")).labGodmode);   // lab only
+    assert(refused(withKeys(threaded,"\"lab_godmode\":true"))&&refused(withKeys(probe,"\"lab_godmode\":1")));
     assert(mod::parseConfig(probe).partner=="off");
     assert(mod::parseConfig(withKeys(probe,"\"partner\":\"own\"")).partner=="own");
     assert(mod::parseConfig(withKeys(probe,"\"partner\":\"peer\"")).partner=="peer");

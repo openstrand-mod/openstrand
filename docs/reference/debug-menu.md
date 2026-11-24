@@ -112,7 +112,8 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
     `missioncheck ID [F]`, `missionstart ID`, `catcherkeep_near`, `arenakeep`, `arenadrop`, `arenarestore`,
     `roomexit [X Y Z]`, `roomexit_state`, `roomload N`, `humaninv`, `warriorat N X Y Z [0xRESOURCE]`,
     `warriorrelease`, `warriorbody`, `warriorkeep [0xRESOURCE]`, `warriorkept`, `warriorrestore`, `warriordrop`,
-    `higgsinv`, `higgskeep`, `higgskept`, `higgsrestore`, `higgsat X Y Z [phase]`, `higgsrelease`, `higgsdrop`
+    `higgsinv`, `higgskeep`, `higgskept`, `higgsrestore`, `higgsat X Y Z [phase]`, `higgsrelease`, `higgsdrop`;
+    `godmode on/off/state` ([below](#porter-invulnerability-godmode))
   - In menu: Cargo, Vehicles, Enemies, Bosses, Structures, World, Diagnostics; excludes `give`, `delete`, `part`,
     `storybosshit`, `stream`, `gear`, `cartdel`, `loadsave`, `loadmake`, `tocart`, `perfshadow`, `perfminlod`,
     `perfpbd`, `voidout 1000+N` (research or two-step tests).
@@ -478,6 +479,28 @@ The job runner's actions ([jobs.md](features/jobs.md#in-the-mod)) route to these
 a boss trap anywhere through a territory kept beforehand, `catcherfar X Y Z T`, cleanup `catcherat_end 101` and, once
 the fight is over, `catcherfar_drop` (`spawners::CatcherKeep`, `CatcherFar`, `CatcherFarDrop`). Higgs and Cliff have no
 open-world spawner.
+
+### Porter invulnerability (godmode)
+
+**In development — 2026-11-24** (game-free tests only; no live run yet). A lab command of `puppet.cargo`
+(`mod/godmode.h`; the evidence in `mod/game_offsets.md`, "Porter invulnerability for the lab (godmode)"), for showcase
+screenshots among lab bosses without dying. Refused without `puppet_probe` and command files, off the game thread or
+outside a settled world (`GODMODE refused: ...`). Not in the menu.
+
+| Command | What it does |
+|---|---|
+| `godmode on` | Sets the game's own per-porter flags NO_DAMAGE, NO_DAMAGE_HIT and NEVER_DEAD and the game's debug god mode (On); holds them every game tick |
+| `godmode off` | Clears the flags it added and puts the god mode back; also stops `lab_godmode` for the run |
+| `godmode` or `godmode state` | Logs the state: flags held, blood, god mode, how often the game cleared a flag, refills, drag releases |
+
+While on, blood below its maximum is set back to it (backup), and a BT drag in its struggle phase is let go at its
+release threshold (the game's own exit). It switches off at any world change (load, another porter); the config key
+`lab_godmode` switches it on in every settled world instead. The status JSON carries `godmode` (`on`, `flags`, `blood`,
+`full`, `god`, `reasserts`, `refills`, `releases`, `deaths`, `last_off`).
+
+Covered by the game's own switches (static evidence, not yet seen live): blood loss and hit reactions from any damage
+message (gunfire, explosions, BT and boss hits, Higgs), falls, blood reaching zero. Not covered: a catcher's own catch sequence (a titan's grab, a whale's tar, being eaten:
+the catcher asks the annihilation itself, with no check on the porter), scripted deaths and voidouts.
 
 ## Not yet implemented
 
