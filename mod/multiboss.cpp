@@ -1,0 +1,100 @@
+#include "multiboss.h"
+#include <algorithm>
+#include <sstream>
+namespace mod::multiboss {
+namespace {
+template<class T> std::optional<T> value(const discovery::Sampler& s,uint64_t at){T v{};if(!at||!s.read(at,&v,sizeof v))return std::nullopt;return v;}
+uint64_t pointer(const discovery::Sampler& s,uint64_t at){return value<uint64_t>(s,at).value_or(0);}
+std::string hex(uint64_t v){std::ostringstream o;o<<"0x"<<std::hex<<v;return o.str();}
+// P(T): the territory's override parameter, else its unit resource's (the request's rule, 0x2a01d4e).
+uint64_t parameterOf(const discovery::Sampler& s,uint64_t territory){
+    if(!territory)return 0;
+#ifdef MUTANT_MULTIBOSS_PARAMETER
+    return pointer(s,territory+TerritoryParameter);
+#else
+    if(uint64_t p=pointer(s,territory+TerritoryParameter))return p;
+    const uint64_t r=pointer(s,territory+TerritoryResource);return r?pointer(s,r+ResourceParameter):0;
+#endif
+}
+}
+const char* typeName(unsigned t){static const char* n[]={"octopus","quad","whale","titan","ghost"};return t<5?n[t]:t==AnyType?"any":"unknown";}
+size_t Census::active() const {return size_t(std::count_if(fights.begin(),fights.end(),[](const Fight& f){return f.active;}));}
+Census read(const discovery::Sampler& s){
+    Census c;c.manager=pointer(s,s.base+CatcherSlot);if(!c.manager)return c;
+    const auto n=value<int32_t>(s,c.manager+Records);const uint64_t array=pointer(s,c.manager+RecordArray);
+    const auto started=value<uint32_t>(s,c.manager+Started),newest=value<uint32_t>(s,c.manager+Newest),running=value<uint32_t>(s,c.manager+Running);
+    const auto first=value<uint64_t>(s,c.manager+FirstParameter);const auto free=value<int32_t>(s,c.manager+FreeSlots),listed=value<int32_t>(s,c.manager+Territories);
+    if(!n||*n<0||uint32_t(*n)>MaxRecords||(*n&&!array)||!started||!newest||!running||!first||!free||!listed)return c;
+    c.started=*started;c.newest=*newest&NoActor;c.running=*running;c.firstParameter=*first;c.freeSlots=uint32_t(std::max(0,*free));
+    c.territories=uint32_t(std::max(0,*listed));
+    for(int32_t i=0;i<*n;++i){
+        const uint64_t at=array+RecordSize*uint64_t(i);Fight f;f.record=at;
+        const auto weak=value<uint64_t>(s,at+RecordEntity);const auto id=value<uint32_t>(s,at+RecordId);const auto type=value<uint8_t>(s,at+RecordType);
+        const auto ended=value<uint8_t>(s,at+RecordEnded);const auto territory=value<uint64_t>(s,at+RecordTerritory);const auto slot=value<int32_t>(s,at+RecordSlot);
+        if(!weak||!id||!type||!ended||!territory||!slot)return c;
+        f.entity=*weak>=0x20?*weak-0x20:0;f.id=*id&NoActor;f.type=*type;f.territory=*territory;f.slot=*slot;f.percent=value<float>(s,at+RecordPercent);
+        f.active=*ended==0;f.parameter=parameterOf(s,f.territory);c.fights.push_back(f);
+    }
+    for(size_t i=0;i<c.fights.size();++i)if(c.fights[i].active&&c.firstParameter&&c.fights[i].parameter==c.firstParameter){c.firstOwner=int32_t(i);break;}
+    const uint64_t M=pointer(s,s.base+ActorSlot);const auto units=M?value<int32_t>(s,M+Units):std::nullopt;const uint64_t ua=M?pointer(s,M+UnitArray):0;
+    if(!units||*units<0||uint32_t(*units)>MaxUnits||(*units&&!ua))return c;
+    for(int32_t i=0;i<*units;++i){
+        const uint64_t u=pointer(s,ua+8*uint64_t(i));if(!u||pointer(s,u)!=s.base+CatcherUnitClass)continue;
+        Unit x;x.unit=u;x.resource=pointer(s,u+UnitResource);const auto pool=value<uint32_t>(s,u+UnitPool);const uint64_t actors=pointer(s,u+UnitActors);
+        if(!x.resource||!pool||*pool>MaxPool||(*pool&&!actors))return c;
+        x.pool=*pool;x.type=value<uint8_t>(s,x.resource+ResourceType).value_or(255);x.resourcePool=value<uint32_t>(s,x.resource+ResourcePool).value_or(0);
+        for(uint32_t k=0;k<x.pool;++k){const uint64_t a=pointer(s,actors+8*uint64_t(k));if(a&&value<uint8_t>(s,a+ActorLive).value_or(0))++x.live;}
+        c.units.push_back(x);
+    }
+    c.known=true;return c;
+}
+std::string refusal(const Census& c,const Ask& ask,const std::vector<uint64_t>& held,size_t limit){
+    if(!c.known)return "the catcher manager or its records are not readable";
+    const size_t active=c.active();
+#ifndef MUTANT_MULTIBOSS_LIMIT
+    if(active>=std::min<size_t>(limit,EffectSlots))return std::to_string(active)+" fights active: the limit is "+std::to_string(std::min<size_t>(limit,EffectSlots));
+#endif
+#ifndef MUTANT_MULTIBOSS_ENDED
+    // An ended record is removed by the manager's next update (it releases the actor first): wait for it, so ids and
+    // the effect slot are the game's again before the next request.
+    for(auto& f:c.fights)if(!f.active)return "fight "+hex(f.id)+" has ended and is not removed yet";
+#endif
+#ifndef MUTANT_MULTIBOSS_FIRST
+    // C+0xc0 stays the first fight's parameter until every fight is gone; the rubble update reads it (0x2ac8439).
+    if(active&&c.firstParameter){
+        if(c.firstOwner<0)return "C+0xc0 names no active fight's parameter (its fight ended, the parameter may be gone)";
+        const uint64_t t=c.fights[size_t(c.firstOwner)].territory;
+        if(std::find(held.begin(),held.end(),t)==held.end())return "the first fight's territory "+hex(t)+" is not held by the mod";
+    }
+#endif
+#ifndef MUTANT_MULTIBOSS_WHALE
+    // 0x2a07b10 gives a new whale the parameter of the LAST active record: a whale may only be the newest fight.
+    for(auto& f:c.fights)if(f.active&&f.type==Whale&&!f.entity)return "whale fight "+hex(f.id)+" has no entity yet: its controller has not taken its parameter";
+#endif
+    if(ask.type!=AnyType){
+        const Unit* u=nullptr;
+        for(auto& x:c.units)if(x.type==ask.type){u=&x;break;}
+#ifndef MUTANT_MULTIBOSS_POOL
+        if(!u)return std::string("no catcher unit of type ")+typeName(ask.type)+" is loaded";
+        if(u->live>=u->pool)return std::string("the ")+typeName(ask.type)+" unit has no free actor (pool "+std::to_string(u->pool)+")";
+#endif
+    }
+    return {};
+}
+std::string text(const Census& c){
+    std::ostringstream o;
+    if(!c.manager)return "MULTIBOSS no catcher manager\n";
+    o<<"MULTIBOSS manager "<<hex(c.manager)<<(c.known?"":" (incomplete read)")<<" records "<<c.fights.size()<<" active "<<c.active()
+     <<" running "<<c.running<<" started "<<c.started<<" newest "<<hex(c.newest)<<" C+0xc0 "<<hex(c.firstParameter)
+     <<" owner "<<(c.firstOwner<0?std::string("none"):"#"+std::to_string(c.firstOwner))<<" free effect slots "<<c.freeSlots
+     <<" territories "<<c.territories<<"\n";
+    for(size_t i=0;i<c.fights.size();++i){auto& f=c.fights[i];
+        o<<"MULTIBOSS fight #"<<i<<" id "<<hex(f.id)<<" "<<typeName(f.type)<<(f.active?" active":" ended")<<" entity "<<hex(f.entity)
+         <<" territory "<<hex(f.territory)<<" parameter "<<hex(f.parameter)<<" slot "<<f.slot;
+        if(f.percent)o<<" life "<<*f.percent;
+        o<<"\n";}
+    for(auto& u:c.units)o<<"MULTIBOSS unit "<<hex(u.unit)<<" "<<typeName(u.type)<<" resource "<<hex(u.resource)<<" pool "<<u.pool
+        <<" (R+0x20 "<<u.resourcePool<<") live "<<u.live<<"\n";
+    return o.str();
+}
+}
