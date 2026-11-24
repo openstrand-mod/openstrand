@@ -12274,6 +12274,18 @@ whole level's area file like WW1's: data in memory, nothing instantiated; its si
 object count). `KindInfo::resource` may name several UUIDs, the first the files hold taken: `launcher_ww2` prefers
 `85eae7a1…`, then `ee4d2c83…`, and streams only the area file (its own locator templates).
 
+### Pools up to the class's id range (2026-11-25)
+
+The mod's own bounds (pool N 64, 64 actors a line, warriorat's 64 owned, Higgs's pool 64) are lifted to the game's:
+ids are `(kind << 13) | (first + slot)` and the listing `0x22facd0` makes a unit only when `first + MaxInstanceCount`
+stays at or below `0x2000`, `first` being the highest `first + pool` of the class's units (every MULE-class unit, the
+open world's MULEs and Demens included, shares the soldiers' range). `humanloaded` reads that end before writing the
+pool and refuses, naming how many fit, when `max(R+0x20, N)` would pass it. A unit too small while its kind is alive
+cannot be grown in place (the pool is read once when the unit is made) nor doubled: the listing skips a resource some
+unit already names by address, and a copy of the resource would be a second unit with the same UUID, which the
+request lookup `0x22fac00` matches ambiguously. So the registry's rule stands: the load is given back and made again
+with the larger pool once none of the kind is alive.
+
 ### Two shell launcher units in the WW1 area file (live sk6, 2026-11-24)
 
 `humanloaded launcher` found two shell launcher unit resources in the WW1 area file: `165100a4…` (the unit the replay's
