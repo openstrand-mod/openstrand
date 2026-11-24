@@ -301,6 +301,53 @@ int main(){
         CHECK(set.made(6)==2);set.remove(6,world+0x100000);CHECK(w.removes==removes+1&&set.made(6)==0);   // another world's: forgotten
         auto left=set.made();set.clear();CHECK(w.removes==removes+1+left&&set.size()==0&&set.made()==0);
     }
+    // A weapon (lab, others_weapon): a set naming WeaponHash and an ordinal gets one of this porter's weapon entities
+    // (DSWeaponEntity children, shown or not; the ordinal modulo how many), hung at the configured helper or where his
+    // own hangs; nothing without a helper configured; a real porter's set never names one.
+    {
+        Porter a;uint64_t rifle=a.m.entity(WeaponVtable,false);a.m.helper(rifle,HelperMoverVtable,"HLP_WeaponBack");
+        uint64_t pistol=a.m.entity(WeaponVtable,true);a.m.helper(pistol,HelperMoverVtable,"HLP_Holster_R");
+        a.m.children(a.porter,{a.armour,a.cuff,a.backpack,a.odradek,a.bare,a.hiddenPack,a.armour2,rifle,pistol});
+        auto n=snapshot(a.m.sampler,a.porter);
+        CHECK(weapons(n,Image)==2&&weapons(nodes,Image)==0);
+        CHECK(plan(n,Image)==plan(nodes,Image)&&worn(n,Image)==worn(nodes,Image));   // never this porter's own gear or set
+        CHECK(WeaponHash==helperHash(WeaponTag));
+        const WornSet armed{{helperHash("HLP_Backpack"),0},{WeaponHash,3}};
+        CHECK(planFor(n,Image,armed).size()==1);                                     // off: the weapon is ignored
+        auto hand=planFor(n,Image,armed,"HLP_R_Hand");
+        CHECK(hand.size()==2&&hand[0].source==a.backpack&&hand[1].source==pistol&&hand[1].helper=="HLP_R_Hand"&&hand[1].parent==-1);
+        auto holster=planFor(n,Image,{{WeaponHash,0}},WeaponHolster);
+        CHECK(holster.size()==1&&holster[0].source==rifle&&holster[0].helper=="HLP_WeaponBack");
+        CHECK(planFor(n,Image,{{WeaponHash,0},{WeaponHash,1}},"HLP_R_Hand").size()==1);   // one weapon a body
+        CHECK(planFor(nodes,Image,armed,"HLP_R_Hand").size()==1);                    // an unarmed porter: the gear only
+        CHECK(describe(armed,n).find("@weapon#3")!=std::string::npos);
+        WornReceiver rx;std::optional<WornSet> got;for(auto& e:encode(armed,9))if(auto r=rx.feed(e))got=r;
+        CHECK(got&&*got==armed);
+        // On a body (Mirrors): made after the backpack, at the hand; the player gone: both copies removed; a new world:
+        // forgotten, never touched, and made again on the new body; the helper changed: only the weapon's copy replaced.
+        World w;std::map<uint64_t,Site> sites;lines.clear();uint64_t world=a.porter;
+        Mirrors set(w.api(),[&](uint64_t b)->std::optional<Site>{auto it=sites.find(b);if(it==sites.end())return std::nullopt;return it->second;},
+                    [&]{return snapshot(a.m.sampler,a.porter);},Image,[](const std::string& x){lines.push_back(x);});
+        set.weaponAt("HLP_R_Hand");
+        const uint64_t body=0x63000000;sites[body]={true,{}};std::vector<Wearer> one{{5,body,armed,false}};
+        const unsigned settle=Mirror::CheckEvery*(Mirror::StableChecks-1)+1;
+        auto run=[&](unsigned k){for(unsigned i=0;i<k;++i)set.tick(world,one);};
+        run(settle+3);
+        CHECK(w.live()==2&&set.made(5)==2&&w.parentOf("HLP_R_Hand")==body&&w.byHelper("HLP_R_Hand")->resource==(pistol^0x5000000000ULL));
+        set.weaponAt(WeaponHolster);run(Mirror::CheckEvery*(Mirror::StableChecks+2));
+        CHECK(w.live()==2&&w.removes==1&&!w.byHelper("HLP_R_Hand")&&w.parentOf("HLP_Holster_R")==body&&w.byHelper("HLP_Backpack"));
+        auto removes=w.removes;one.clear();run(1);
+        CHECK(w.removes==removes+2&&w.live()==0&&set.size()==0);
+        one={{5,body,armed,false}};run(settle+3);CHECK(w.live()==2);
+        removes=w.removes;world+=0x100000;one[0].body=body+0x1000;sites[one[0].body]={true,{}};run(settle+3);
+        CHECK(w.removes==removes&&set.made(5)==2&&w.parentOf("HLP_Holster_R",one[0].body)==one[0].body);
+        // An unarmed porter: said once, the gear still made.
+        Porter u;World wu;lines.clear();Mirrors bare(wu.api(),[&](uint64_t b)->std::optional<Site>{auto it=sites.find(b);if(it==sites.end())return std::nullopt;return it->second;},
+                    [&]{return snapshot(u.m.sampler,u.porter);},Image,[](const std::string& x){lines.push_back(x);});
+        bare.weaponAt("HLP_R_Hand");for(unsigned i=0;i<settle+40;++i)bare.tick(u.porter,{{5,body,armed,false}});
+        unsigned said=0;for(auto& l:lines)said+=l.find("has none to copy")!=std::string::npos;
+        CHECK(wu.live()==1&&said==1);
+    }
     if(failures)return 1;
     std::puts("gear tests passed");
     return 0;

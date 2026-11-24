@@ -414,7 +414,7 @@ void carrying(){
      for(auto& x:c)if(x.key==14){CHECK(x.items.size()==3&&x.placed&&x.placed->size()==3&&x.items[1].id==901&&x.items[1].variant&&(*x.placed)[2].position[2]==2.3);}
                    else CHECK(!x.placed&&x.items.size()==2&&x.items[0].id==500+x.key);}
     // Many players near: never more than MaxCarriers.
-    {std::vector<std::pair<uint64_t,double>> many;for(uint64_t k=1;k<=20;++k)many.push_back({k,double(k)});Nearest fresh;
+    {std::vector<std::pair<uint64_t,double>> many;for(uint64_t k=1;k<=MaxCarriers+12;++k)many.push_back({k,double(k)});Nearest fresh;
      auto chosen=fresh.choose(many,MaxCarriers);size_t count=0;for(bool x:chosen)count+=x;CHECK(count==MaxCarriers&&chosen[0]&&!chosen[MaxCarriers]);}
 }
 // A peer that speaks the plain core (as the lower id it is the pair's host): what others never carry is refused or dropped.

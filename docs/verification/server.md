@@ -80,7 +80,7 @@ each with its own UDP socket and the mod's wire identity, to load a relay or sur
 coop-swarm --relay 127.0.0.1:8090 --count 20 --centre X Y Z --radius 15 [--mode pairs|broadcast] [--key TEXT]
            [--session N] [--speed 1.6] [--area N] [--first-id 1001] [--only ID] [--role auto|host|client]
            [--seconds N] [--stop FILE] [--require-connected] [--replay FILE [--with-animation]]
-           [--names] [--signals] [--pings]
+           [--names] [--signals] [--pings] [--gear [--weapon] [--cases N|MIN-MAX|varied [--case-items ID,...]]]
 ```
 
 - `--centre` uses core axes (metres: `x`, `y` up, `z`). `--session` defaults to `1` (pairs only; lower ID is host
@@ -96,6 +96,10 @@ coop-swarm --relay 127.0.0.1:8090 --count 20 --centre X Y Z --radius 15 [--mode 
   the first stand-in through down (6 s), caught (6 s) and calling (1.5 s) over 30 s with 80 % blood and 50 % stamina;
   `--pings` sends a ping every 2 s (`SWARM signal ...`, summary `SWARM signals sent=N got=N`); received bug marks print
   `SWARM mark id=... from=... name="..." mark=...`.
+- Dressed (broadcast): `--gear` posts a gear set (backpack, the cuff on some), `--weapon` adds a weapon for a lab game
+  with `others_weapon`, `--cases` posts 1..12 cases on the back (`varied`: 2..5; items from `--case-items`, default
+  the small resins crate and the plain case), all chosen from the id; one `SWARM dressed ...` line per stand-in
+  ([Dressed stand-ins](../reference/features/others.md#dressed-stand-ins-lab)).
 
 ## Performance and scale measurements
 

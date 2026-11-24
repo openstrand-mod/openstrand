@@ -8,6 +8,7 @@
 //   coop-swarm --relay HOST:PORT --count K --centre X Y Z --radius R [--mode pairs|broadcast]
 //              [--key TEXT] [--session N] [--speed M/S] [--area N] [--first-id N] [--only ID] [--role auto|host|client]
 //              [--seconds N] [--stop FILE] [--require-connected] [--replay FILE [--with-animation]] [--names]
+//              [--gear [--weapon] [--cases N|MIN-MAX|varied [--case-items ID,...]]]
 //
 //   --mode     how the players talk through the relay: pairs (core sessions, the relay passing each pair's datagrams;
 //              the default) or broadcast (one client each, the server copying every update to everybody near; mod
@@ -40,6 +41,16 @@
 //   --pings    broadcast: every stand-in pings where it stands every 2 s (the mod's group_pings), and every ping or like
 //              the server passes on gives a line at once: SWARM signal id=ID from=ID name="NAME" kind=ping|like (a linked
 //              server's player's: world/README.md, "Pings and likes across a link"); a last line SWARM signals sent=N got=N
+//   --gear     broadcast: every stand-in posts a gear set as a porter's game does (standin.h): the backpack, the wrist cuff on
+//              about half; a game with others_gear copies those of its own porter's pieces onto the stand-in's body
+//   --weapon   with --gear: the set also names a weapon (gear.h WeaponHash, an ordinal from the id); a lab game with
+//              others_weapon hangs a copy of one of its porter's weapons on the body (in the hand, or where his hangs)
+//   --cases N | MIN-MAX | varied   with --gear: every stand-in posts what it carries on its back, N cases, or MIN..MAX
+//              (at most 12), or varied (2..5), the count and each case chosen from the id; a game with others_carry
+//              draws them on the copy of the backpack, for the nearest others_carry stand-ins
+//   --case-items ID,...  the item ids the cases are chosen from (default 0x0782598d,0: the small resins crate and the
+//              plain medium case a game draws for an id it does not know)
+//              One SWARM dressed line per stand-in says what it posted.
 //   --with-animation     with --replay: also sends the animation samples recorded in FILE (mod lab option
 //              record_animation) at their moment of the recording, to every connected session, the controls only (as
 //              the mod sends other players). Without it the stand-ins send presence only and a game shows them gliding.
@@ -56,6 +67,7 @@
 #include "partner.h"
 #include "crowd.h"
 #include "groupsignals.h"
+#include "standin.h"
 #include "identity.h"
 #include "../core/relay.h"
 #include <chrono>
@@ -117,6 +129,7 @@ size_t frameSources(const uint8_t* d,size_t n,Player& p){
 int main(int argc,char** argv){
     std::string relayText,key,stopFile,replayFile,role="auto",mode="pairs";bool withAnimation=false,haveSession=false,names=false,signals=false,pings=false;unsigned count=0;std::array<double,3> centre{};bool haveCentre=false,requireConnected=false;
     double radius=-1,speed=Walk,seconds=3600;uint64_t session=1,firstId=1001,only=0;uint32_t area=0;
+    bool gear=false,weapon=false;std::string casesText,itemsText;unsigned casesLeast=0,casesMost=0;std::vector<uint32_t> caseItems{mod::standin::Resins,mod::standin::PlainCase};
     for(int i=1;i<argc;++i){
         std::string a=argv[i];auto next=[&]{if(i+1>=argc)usage(("missing value after "+a).c_str());return std::string(argv[++i]);};
         try{
@@ -128,6 +141,7 @@ int main(int argc,char** argv){
             else if(a=="--first-id")firstId=std::stoull(next());else if(a=="--only")only=std::stoull(next());
             else if(a=="--role")role=next();else if(a=="--seconds")seconds=std::stod(next());else if(a=="--stop")stopFile=next();
             else if(a=="--require-connected")requireConnected=true;
+            else if(a=="--gear")gear=true;else if(a=="--weapon")weapon=true;else if(a=="--cases")casesText=next();else if(a=="--case-items")itemsText=next();
             else if(a=="--replay")replayFile=next();else if(a=="--with-animation")withAnimation=true;else if(a=="--names")names=true;else if(a=="--signals")signals=true;else if(a=="--pings")pings=true;
             else usage(("unknown option "+a).c_str());
         }catch(const std::exception&){usage(("not a number after "+a).c_str());}
@@ -151,6 +165,26 @@ int main(int argc,char** argv){
     if(signals&&!broadcast)usage("--signals is for --mode broadcast");
     if(pings&&!broadcast)usage("--pings is for --mode broadcast");
     if(broadcast&&(only||role!="auto"||haveSession))usage("--session, --only and --role are for --mode pairs (broadcast has no sessions)");
+    if((gear||weapon||!casesText.empty()||!itemsText.empty())&&!broadcast)usage("--gear, --weapon, --cases and --case-items are for --mode broadcast");
+    if((weapon||!casesText.empty())&&!gear)usage("--weapon and --cases need --gear (the weapon is a gear piece; the cases hang on the backpack)");
+    if(!itemsText.empty()&&casesText.empty())usage("--case-items needs --cases");
+    if(!casesText.empty()){
+        // N, MIN-MAX or varied; at most 12 (the stack a game draws).
+        auto dash=casesText.find('-');
+        try{
+            if(casesText=="varied"){casesLeast=mod::standin::VariedLeast;casesMost=mod::standin::VariedMost;}
+            else if(dash==std::string::npos){size_t used=0;casesLeast=casesMost=unsigned(std::stoul(casesText,&used));if(used!=casesText.size())throw std::invalid_argument("");}
+            else{size_t a=0,b=0;casesLeast=unsigned(std::stoul(casesText.substr(0,dash),&a));casesMost=unsigned(std::stoul(casesText.substr(dash+1),&b));
+                 if(a!=dash||b!=casesText.size()-dash-1)throw std::invalid_argument("");}
+        }catch(const std::exception&){usage("--cases is N, MIN-MAX or varied");}
+        if(casesMost<1||casesLeast>casesMost||casesMost>12)usage("--cases: 1..12 cases");
+    }
+    if(!itemsText.empty()){
+        caseItems.clear();std::stringstream list(itemsText);std::string one;
+        while(std::getline(list,one,',')){try{size_t used=0;auto v=std::stoull(one,&used,0);if(used!=one.size()||v>0xffffffffull)throw std::invalid_argument("");caseItems.push_back(uint32_t(v));}
+            catch(const std::exception&){usage("--case-items is a list of item ids (decimal or 0x hex), separated by commas");}}
+        if(caseItems.empty()||caseItems.size()>16)usage("--case-items: 1..16 item ids");
+    }
     if(!ds::relay::positionValid({centre[0]+radius,centre[1],centre[2]+radius})||!ds::relay::positionValid({centre[0]-radius,centre[1],centre[2]-radius}))usage("the circle leaves the map (100 km)");
     std::optional<Replay> replay;std::vector<std::pair<double,ds::Animation>> recorded;
     if(!replayFile.empty()){
@@ -184,6 +218,16 @@ int main(int argc,char** argv){
             std::copy(mod::WireBuild.begin(),mod::WireBuild.end(),c.build.begin());   // the server puts only the same build near
             p->client=std::make_unique<ds::broadcast::Client>(c,out);
             p->client->setState(ds::broadcast::StateKind::Name,mod::crowd::pack(mod::nametag::encode(c.nickname)));   // the name, as the mod posts it
+            // Dressed (standin.h): the gear set and what is carried, each one complete sender output as a game posts it.
+            if(gear){
+                auto worn=mod::standin::wears(p->id,weapon);auto blob=mod::crowd::pack(mod::gear::encode(worn,1));
+                if(blob.empty()||!p->client->setState(ds::broadcast::StateKind::Gear,blob))usage("a gear set does not fit the wire");
+                size_t cases=0;
+                if(casesMost){auto carried=mod::standin::carries(p->id,casesLeast,casesMost,caseItems);cases=carried.size();
+                    auto b=mod::crowd::pack(mod::carry::encode(carried,1));
+                    if(b.empty()||!p->client->setState(ds::broadcast::StateKind::Carry,b))usage("a carry summary does not fit the wire");}
+                std::printf("SWARM dressed id=%llu pieces=%zu weapon=%d cases=%zu\n",(unsigned long long)p->id,worn.size()-(weapon?1:0),weapon?1:0,cases);
+            }
         }else{
             ds::relay::ClientConfig c;c.id=p->id;c.token=key;c.nickname="Sam "+std::to_string(p->id);
             p->relay=std::make_unique<ds::relay::Client>(c,out);

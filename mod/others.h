@@ -143,9 +143,10 @@ std::vector<gear::Wearer> wearers(const std::vector<Shown>&,const class Bodies&)
 // bodies go. So the game is asked to remove a body's attached copies one tick before the body itself, never after.
 std::vector<uint64_t> undress(const std::vector<Shown>&,const std::vector<uint64_t>& dressed,Plan&);
 // Whose carried cases are drawn (cargo_stack.h, Stacks). A full backpack is up to 24 meshes, so only the nearest few
-// players get theirs: CarriersAtOnce by default, at most MaxCarriers. A player who has them keeps them until another is
+// players get theirs: CarriersAtOnce by default, at most MaxCarriers (config others_carry: 8 in a release build, every
+// player in the lab, for a crowd of stand-ins with a few cases each). A player who has them keeps them until another is
 // KeepMetres nearer (nametag.h), so two at about the same distance do not swap every tick.
-constexpr size_t CarriersAtOnce=4,MaxCarriers=8;
+constexpr size_t CarriersAtOnce=4,MaxCarriers=MaxOthers;
 class Nearest {
 public:
     // Which of these (key, distance) are among the `limit` nearest, a holder counted KeepMetres nearer; remembers them.

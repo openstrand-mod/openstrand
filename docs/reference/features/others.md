@@ -124,7 +124,7 @@ Configuration: `others_gear`, `others_carry` (on in the launcher's group play).
 
 `"others_gear": true` (requires `others` and the game provider; default false) copies onto every other player's body
 the gear that player wears, as the partner's gear is copied onto the partner's body (`partner_gear`, below).
-`"others_carry": N` (0..8, default 0; requires `others_gear`, since the cases hang on the copy of the backpack) also
+`"others_carry": N` (0..8, 0..32 outside release builds, default 0; requires `others_gear`, since the cases hang on the copy of the backpack) also
 draws the carried cases of the N nearest other players, as `carry_visual` draws the partner's.
 
 - **What travels.** Each pair's own presence-core session carries the same reliable events the partner path uses: type
@@ -160,6 +160,30 @@ draws the carried cases of the N nearest other players, as `carry_visual` draws 
 Log lines: `GEAR player <id> ...`, `STACK player <id> ...`, `OTHERS player <id> shows N pieces of gear` / `carries N
 entries`, and `GEAR N events of this porter's ... -> other players`. `mod_status` has `"gear_shown"` (`pieces`, `by`
 key, `sets` taken) and `"cases_shown"` (`cases`, `by` key, `sets` taken, `dropped_events`).
+
+### Dressed stand-ins (lab)
+
+**In development, 2026-11-24.**
+
+`coop-swarm --mode broadcast --gear [--weapon] [--cases N|MIN-MAX|varied] [--case-items ID,...]` makes its stand-ins
+post what a porter's game posts (`mod/standin.h`, each choice from the player's id, the same every run): a gear set
+with the backpack and, on about half, the wrist cuff; with `--cases` a carry summary of that many cases on the back
+(`varied`: 2..5), each the small resins crate or an id no item has (drawn as the plain medium case); one `SWARM
+dressed id=... pieces=... weapon=... cases=...` line per stand-in. A game with `others_gear` copies its own porter's
+matching pieces onto each stand-in's body, and with `others_carry` N draws the cases of the N nearest (up to 32
+outside release builds, so a crowd of stand-ins all carry something; each case is one mesh, at most 2 made a tick).
+
+#### A weapon in a stand-in's hand (lab)
+
+With `--weapon` the set also names a weapon (`@weapon` and an ordinal). A lab game with `others_weapon` (refused in a
+release build) hangs a copy of one of its own porter's weapon entities (the ordinal modulo how many he has; none: a
+`GEAR a player shows a weapon, and this porter has none to copy it from` line) on the body: `hand` at `HLP_R_Hand`,
+`holster` where the porter's own weapon hangs, or any helper `HLP_...`. The lab command `weapon hand|holster|HLP_...
+<stamp>` in `puppet.gear` moves it while the game runs (only the weapon's copy is replaced). The copy is one of the
+body's gear copies: hidden with the body, removed one tick before the body, forgotten at a new world. Research and
+open questions: [game_offsets.md, "A weapon on another player's body"](../../../mod/game_offsets.md#a-weapon-on-another-players-body).
+Not for real players yet: a copied weapon entity belongs to no weapon slot, and whether that is safe is unknown
+until a live run without fault records.
 
 A live run with several real players at once must look at:
 

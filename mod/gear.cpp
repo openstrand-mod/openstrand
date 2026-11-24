@@ -136,7 +136,22 @@ WornSet worn(const std::vector<Node>& nodes,uint64_t image){
     for(auto& p:plan(nodes,image))for(size_t i=0;i<nodes.size();++i)if(nodes[i].entity==p.source){out.push_back({helperHash(p.helper),ordinalOf(nodes,i)});break;}
     return out;
 }
-std::vector<Piece> planFor(const std::vector<Node>& nodes,uint64_t image,const WornSet& set){
+namespace {
+// The porter's weapon entities: his direct children of DSWeaponEntity's class, shown or hidden, in list order.
+std::vector<size_t> weaponNodes(const std::vector<Node>& nodes,uint64_t image){
+    std::vector<size_t> out;
+    for(size_t i=0;i<nodes.size();++i){
+#ifndef MUTANT_GEAR_WEAPON_KIND
+        bool weapon=nodes[i].vtable==image+WeaponVtable;
+#else
+        bool weapon=true;
+#endif
+        if(weapon&&nodes[i].parent<0)out.push_back(i);}
+    return out;
+}
+}
+size_t weapons(const std::vector<Node>& nodes,uint64_t image){return weaponNodes(nodes,image).size();}
+std::vector<Piece> planFor(const std::vector<Node>& nodes,uint64_t image,const WornSet& set,const std::string& weaponAt){
     std::vector<Piece> out;
     for(size_t i=0;i<nodes.size()&&out.size()<MaxPieces;++i){
         auto& n=nodes[i];if(!copyable(n,image))continue;
@@ -147,11 +162,26 @@ std::vector<Piece> planFor(const std::vector<Node>& nodes,uint64_t image,const W
 #endif
         if(std::find(set.begin(),set.end(),id)!=set.end())out.push_back({n.entity,-1,n.helper});
     }
+    // A weapon (after the gear, so the backpack is made first): the chosen one of this porter's weapon entities, hung
+    // at the configured helper, or where his own hangs. Off (no helper configured): ignored.
+#ifndef MUTANT_GEAR_WEAPON_OFF
+    if(weaponAt.empty())return out;
+#endif
+    auto armed=weaponNodes(nodes,image);
+    for(auto& w:set){
+        if(w.helper!=WeaponHash||armed.empty()||out.size()>=MaxPieces)continue;
+        auto& n=nodes[armed[w.ordinal%armed.size()]];
+        std::string at=weaponAt==WeaponHolster||weaponAt.empty()?n.helper:weaponAt;
+        // His own helper is taken only from the plain helper mover the weapon system sets (0x2911300).
+        if(weaponAt==WeaponHolster&&n.moverVtable!=image+HelperMoverVtable)at.clear();
+        if(!at.empty())out.push_back({n.entity,-1,at});
+        break;   // one weapon a body
+    }
     return out;
 }
 std::string describe(const WornSet& set,const std::vector<Node>& nodes){
     std::string o=std::to_string(set.size())+(set.size()==1?" piece":" pieces");
-    for(auto& w:set){std::string name="?";for(auto& n:nodes)if(n.parent<0&&helperHash(n.helper)==w.helper){name=n.helper;break;}
+    for(auto& w:set){std::string name=w.helper==WeaponHash?WeaponTag:"?";for(auto& n:nodes)if(n.parent<0&&helperHash(n.helper)==w.helper){name=n.helper;break;}
         o+=(&w==&set.front()?" (":",")+name+"#"+std::to_string(w.ordinal);}
     if(!set.empty())o+=")";
     return o;
@@ -337,7 +367,11 @@ void Mirrors::tick(uint64_t world,const std::vector<Wearer>& wearers){
             fresh=true;
 #endif
             if(fresh||!haveShared_||tick_-sharedAt_>=ReadEvery){shared_=nodes_?nodes_():std::vector<Node>{};sharedAt_=tick_;haveShared_=true;++reads_;}
-            if(w.worn)return planFor(shared_,image_,*w.worn);
+            if(w.worn){
+                // A set that asks for a weapon this porter cannot lend: said once (a live run must know why none shows).
+                if(!weaponAt_.empty()&&!unarmedNoted_&&std::any_of(w.worn->begin(),w.worn->end(),[](const Worn& x){return x.helper==WeaponHash;})&&!weapons(shared_,image_)){
+                    unarmedNoted_=true;if(log_)log_("GEAR a player shows a weapon, and this porter has none to copy it from\n");}
+                return planFor(shared_,image_,*w.worn,weaponAt_);}
 #ifndef MUTANT_GEAR_SET_LOCAL
             if(!w.local)return std::vector<Piece>{};
 #endif
