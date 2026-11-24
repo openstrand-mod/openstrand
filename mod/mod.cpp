@@ -4344,8 +4344,10 @@ struct Runtime final:ds::Transport {
     // token. mod_status has `strandbox`.
     std::unique_ptr<mod::jobeditor::Editor> editor;bool editorDry=false,editorUp=false,editorKeysTaken=false;uint64_t editorDryEnd=0,editorGoAt=0;
     mod::jobrunner::Caption editorCaption;mod::marker::KeyEdge editorEdge;mod::chat::Keyboard editorKeys;uint16_t editorPad=0;std::string clipboardText;
+    mod::jobeditor::HeightWatch editorHeight;bool editorSettled=false;   // the porter's height, every tick (the tick's clock): a place "here" only once it holds still
     mod::jobeditor::Here editorHere() const {
-        mod::jobeditor::Here h;h.known=cache.available&&!cache.gated;h.at={cache.local.position[0],cache.local.position[1],cache.local.position[2]};return h;}   // presence axes
+        mod::jobeditor::Here h;h.known=cache.available&&!cache.gated;h.at={cache.local.position[0],cache.local.position[1],cache.local.position[2]};   // presence axes
+        h.settled=editorSettled;return h;}
     void strandboxStart(){
 #ifndef MOD_MUTANT_STRANDBOX_UNGATED
         if(!config.strandbox||!jobGlue)return;
@@ -4469,6 +4471,8 @@ struct Runtime final:ds::Transport {
         return true;}
     void strandboxKey(mod::jobeditor::Key k,uint64_t now){if(editor&&editor->shown())editor->key(k,editorHere(),now);}
     void tickStrandbox(uint64_t now){
+        if(cache.available&&!cache.gated)editorHeight.feed({cache.local.position[0],cache.local.position[1],cache.local.position[2]},now);
+        editorSettled=editorHeight.settled(now);
         if(!editor)return;
         const auto here=editorHere();
         // Its own key (F6 by default): shown <-> hidden, or the last draft (a new one when there is none). It needs no
