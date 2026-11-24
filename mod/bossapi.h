@@ -1,0 +1,103 @@
+#pragma once
+// Titans and whales placed at will, any number, for the Strandbox, the jobs and the lab (game_offsets.md "Titans and
+// whales at will (bossapi)"). Build 13300582. In development, 2026-11-24: fake tests only.
+//
+// The Director below is the API: place(kind, point, behaviour, count, spread) queues bosses and returns their keys at
+// once; step() (called on the game thread, once per tick) does the work through an Exec the caller provides (mod.cpp:
+// the arena load, the keyed far fights, their ends and drops, the give-back), one step at a time:
+//   - the arena's objects are streamed on demand (arenaload KIND template pool N) with N = every boss of the kind that
+//     is alive or queued; a pool too small is raised by giving the load back and loading again once no boss of the kind
+//     is alive (the unit's pool is read once when the unit is made, and the game makes no second unit of one resource:
+//     research/multiple-bosses.md "Second unit of one resource");
+//   - each boss is a keyed far fight (catcherfar X Y Z T 0 K path=..., K = KeyBase + n); titans: hold -> path=hold (a
+//     small route of its own at its point), toward -> path=toward, roam -> path=move;
+//   - whales one at a time: the next whale is asked only once the last one's fight has an entity (its controller takes
+//     the newest active fight's parameter when it is set up: 0x2a07b10 at 0x2a9e8c1), then the whale's controller is
+//     checked and, when it names another fight's parameter, set to its own (whaleFix);
+//   - release(key): the fight ended by its id (catcherat_end 107 ID: the actor released, a titan's entity taken out of
+//     the world) and its territory given back (catcherfar_drop 0 K); when no boss of a kind is left, the kept data is
+//     given back and the arena load too;
+//   - a world change (another porter entity or catcher manager: a load, a Game Over) forgets every boss (their ids name
+//     other actors there) and gives the loads back once the world is settled again.
+// All bosses of one kind share the arena's one territory: the first fight moves it to its point and the others must lie
+// within its radius of that point (spawners.h, the research's rule 7). A whale cannot hold (place() refuses it): its
+// AI follows the porter at 200 m (game_offsets.md "Where a whale goes").
+//
+// Lab: `bossplace titan|whale N X Y Z [hold|roam|toward] [spread M] STAMP`, `bossrelease KEY|all STAMP`, `bosses STAMP`.
+#include "discovery.h"
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+namespace mod::bossapi {
+using Vec3=std::array<double,3>;
+enum class Kind:uint8_t {Titan,Whale};
+enum class Behaviour:uint8_t {Hold,Roam,Toward};
+const char* name(Kind);const char* name(Behaviour);
+uint8_t catcherType(Kind);   // 3 titan, 2 whale
+constexpr uint32_t KeyBase=0xf00000,MaxBosses=64;   // keys of the far fights (below the job driver's 0xfffff0); MaxBosses = multiboss::MaxFights
+constexpr double TitanSpread=30,WhaleSpread=80;     // default ring radius of a group (m)
+constexpr uint64_t LoadMs=90000,SpawnMs=30000,RetryMs=1000,SettleMs=5000;
+enum class Result:uint8_t {Ok,Waiting,Refused};
+// What the caller does for the Director (mod.cpp: the lab lines' functions, with their own checks).
+struct Exec {
+    std::function<Result(Kind,uint32_t pool,std::string& why)> load;      // arenaload KIND template pool N
+    std::function<Result(Kind,std::string& why)> loaded;                   // arenaloaded KIND, then the territory kept
+    std::function<Result(Kind,std::string& why)> unload;                   // the kept data given back, then arenaunload KIND
+    std::function<Result(uint32_t key,Kind,const Vec3&,Behaviour,std::string& why)> spawn;   // keyed catcherfar
+    std::function<uint64_t(uint32_t key)> entity;                          // the fight's entity (0: none yet, or no fight)
+    std::function<bool(uint32_t key)> fighting;                            // the keyed fight is still active
+    std::function<Result(uint32_t key,std::string& why)> end;              // catcherat_end 107 ID, then catcherfar_drop 0 K
+    std::function<std::string(uint32_t key)> whaleFix;                     // the controller check and fix: a log line
+    std::function<void(const std::string&)> log;
+};
+// The world as seen this tick: loaded (no load, no Game Over), porter entity, catcher manager.
+struct Look {bool loaded=false;uint64_t porter=0,manager=0;};
+enum class State:uint8_t {Queued,Spawning,Fighting,Releasing,Gone,Refused};
+const char* name(State);
+struct Boss {uint32_t key=0;Kind kind=Kind::Titan;Behaviour behaviour=Behaviour::Roam;Vec3 at{};State state=State::Queued;
+    std::string why;uint64_t since=0,entity=0;bool fixed=false;};
+struct Placement {Kind kind=Kind::Titan;Vec3 at{};Behaviour behaviour=Behaviour::Roam;uint32_t count=1;double spread=-1;};   // spread < 0: the kind's default
+// The points of a group: the point itself for one, else a ring of `spread` metres around it.
+std::vector<Vec3> points(const Placement&);
+class Director {
+public:
+    // The keys of the queued bosses; empty with why when refused (nothing queued).
+    std::vector<uint32_t> place(const Placement&,std::string& why);
+    bool release(uint32_t key,std::string& why);   // queued: dropped at once; alive: ended at the next steps
+    size_t releaseAll();
+    void step(const Look&,const Exec&,uint64_t now);
+    const std::map<uint32_t,Boss>& bosses()const{return bosses_;}
+    std::string census()const;          // one line per boss and per kind's load
+    uint32_t pool(Kind k)const{return loads_[size_t(k)].pool;}
+    bool loaded(Kind k)const{return loads_[size_t(k)].state==Load::Ready;}
+    size_t alive(Kind)const;            // Spawning, Fighting or Releasing
+    size_t queued(Kind)const;
+    bool busy()const;                   // a boss not gone or refused, or a load not given back
+private:
+    struct Load {enum S:uint8_t {None,Loading,Ready,Unloading} state=None;uint32_t pool=0;uint64_t since=0,retry=0;bool stale=false;};
+    std::map<uint32_t,Boss> bosses_;std::array<Load,2> loads_{};uint32_t next_=0;uint64_t porter_=0,manager_=0,settled_=0;bool seen_=false;
+    void forget(const std::string& why);
+    bool stepKind(Kind,const Exec&,uint64_t now);   // true when it ran a step (one per tick)
+};
+
+// ---- Several whales: the controller's parameter (game_offsets.md "Several whales") ----
+// DSStrandObjectControllerComponent (type 0x4c0bc40) on the whale's entity: its setup 0x2a9e750 runs at the first
+// MsgEntityUpdate while byte +0x69 is set (0x2ac68af..0x2ac68db, cleared after) and stores the newest active fight's
+// parameter (0x2a07b10) at +0xd8, a plain pointer (no reference). The fix: once +0x69 is 0, a +0xd8 that names another
+// catcher parameter is set to the whale's own fight's parameter P(T), read back.
+constexpr uint64_t ControllerType=0x4c0bc40,ControllerPending=0x69,ControllerParameter=0xd8;
+struct WhaleController {uint64_t component=0,parameter=0,own=0;bool pending=false;std::string why;};
+// Read only: the controller of the whale entity and the parameter it names; own = the parameter of the fight's territory.
+WhaleController whaleController(const discovery::Sampler&,uint64_t entity,uint64_t ownParameter);
+// The check and the write (poke: an 8-byte write): "ok", "fixed", or why nothing was written.
+std::string whaleFix(const discovery::Sampler&,uint64_t entity,uint64_t ownParameter,const std::function<void(uint64_t at,uint64_t value)>& poke);
+
+// ---- The lab lines ----
+enum class Verb:uint8_t {Place,Release,Census};
+struct Command {Verb verb=Verb::Census;Placement placement;std::optional<uint32_t> key;bool all=false;};
+std::optional<Command> parse(const std::string&,const std::string& stamp);
+}

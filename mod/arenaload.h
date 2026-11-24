@@ -95,7 +95,7 @@ constexpr uint64_t AreaSlot=0x7ae90e8,AreaId=0x48,AreaValid=0xa8;
 constexpr uint64_t ForceFn=0x241dec0,Reevaluate=0x241c790,ActivateLarge=0x33c7010,ActivateFree=0x33c6e50;
 enum class Verb:uint8_t {Scene,Load,Loaded,Unload};
 struct Command {Verb verb=Verb::Scene;std::optional<Boss> boss;Uuid uuid{};uint32_t mode=0;bool sceneRoute=false,templateRoute=false;uint32_t pool=0;};
-constexpr uint32_t MaxPool=8,PoolCeiling=16;  // arenaload ... pool N: up to Gate::poolLimit (MaxPool unless raised), never above PoolCeiling
+constexpr uint32_t MaxPool=8,PoolCeiling=64;  // arenaload ... pool N: up to Gate::poolLimit (MaxPool unless raised), never above PoolCeiling
 constexpr uint64_t ResourcePool=0x20,ResourceEntities=0x24,ResourceType=0x58,ActorManagerSlot=0x7bbb8c0,Units=0x440,UnitArray=0x448,UnitPool=0x40,UnitResource=0x80,
     UnitEntitySlots=0x250;   // the catcher unit's entity slots (count; array +0x258, 0x38 each), sized from R+0x24 at its init
 std::optional<Command> parse(const std::string&,const std::string& stamp);

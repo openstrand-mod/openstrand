@@ -141,6 +141,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "godmode.h"
 #include "arenaload.h"
 #include "humanload.h"
+#include "bossapi.h"
 #include "bosstrap.h"
 #include "multiboss.h"
 #include "arenaplan.h"
@@ -555,7 +556,7 @@ struct Runtime final:ds::Transport {
         al::Gate g{config.puppetProbe&&!cargoCommand.empty(),gameContext,
             cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13))),borrowing};
         g.kept=[this](uint64_t territory){for(const auto& k:farState.kept)if(k.territory==territory)return true;return false;};
-        g.poolLimit=std::max(al::MaxPool,fightCap.value);   // pool N up to the lab's keyed-fight limit (multiboss cap)
+        g.poolLimit=std::max({al::MaxPool,fightCap.value,bossPoolAsk});   // pool N up to the lab's keyed-fight limit (multiboss cap) or the boss API's ask
         // The research's rule 3: C+0xc0 names the first fight's parameter until every record is gone.
         g.first=[this](uint64_t territory){return mod::multiboss::firstData(mod::multiboss::read(*sampler),mod::multiboss::parameterOf(*sampler,territory));};
         const auto log=[this,last](const std::string& row){note(row.c_str());if(last){auto r=row;while(!r.empty()&&r.back()=='\n')r.pop_back();const auto nl=r.rfind('\n');*last=nl==std::string::npos?r:r.substr(nl+1);}};
@@ -778,6 +779,70 @@ struct Runtime final:ds::Transport {
 #ifdef MOD_FAKE_NETWORK
     std::array<mod::bosstrap::Sandbox,2> fakeArenas;   // the fake world's arenas, far fights and world (mod_test_arena_trap)
 #endif
+    // The boss API (bossapi.h): titans and whales placed at will. Its Director is stepped on the game thread (tickBosses);
+    // its executor is the lab lines' own functions, so every check of theirs applies.
+    mod::bossapi::Director bosses;uint32_t bossPoolAsk=0;
+    void runBossLine(const mod::bossapi::Command& c){
+        namespace ba=mod::bossapi;
+        if(!(config.puppetProbe&&!cargoCommand.empty())){note("BOSSAPI refused: needs puppet_probe (the lab's command files)\n");return;}
+        std::string why;
+        if(c.verb==ba::Verb::Census){note(bosses.census().c_str());return;}
+        if(c.verb==ba::Verb::Release){
+            if(c.all){note(("BOSSAPI "+std::to_string(bosses.releaseAll())+" boss(es) to release\n").c_str());return;}
+            note(bosses.release(*c.key,why)?"BOSSAPI release asked\n":("BOSSAPI release refused: "+why+"\n").c_str());return;}
+        const auto keys=bosses.place(c.placement,why);
+        if(keys.empty()){note(("BOSSAPI bossplace refused: "+why+"\n").c_str());return;}
+        std::ostringstream o;o<<"BOSSAPI queued "<<keys.size()<<" "<<ba::name(c.placement.kind)<<"(s), "<<ba::name(c.placement.behaviour)<<", keys";
+        for(auto k:keys)o<<" 0x"<<std::hex<<k<<std::dec;
+        o<<"; `bosses` reads their progress, `bossrelease KEY|all` gives them back\n";note(o.str().c_str());}
+    void tickBosses(uint64_t now){
+#ifdef MOD_FAKE_NETWORK
+        (void)now;
+#else
+        if(!sampler||!bosses.busy())return;
+        namespace ba=mod::bossapi;namespace sp=mod::spawners;namespace al=mod::arenaload;using R=ba::Result;
+        const auto l=spawnLook();ba::Look look{l.loaded&&l.inWorld,l.porter,l.manager};
+        auto log=[this](const std::string& row){note(row.c_str());};
+        auto idOf=[this](uint32_t key){auto it=spawnMade.fights.find(key);return it==spawnMade.fights.end()?sp::NoActor:it->second.fight.id&sp::NoActor;};
+        auto record=[this,idOf](uint32_t key)->std::optional<mod::multiboss::Fight>{const uint32_t id=idOf(key);if(id==sp::NoActor)return std::nullopt;
+            for(const auto& f:mod::multiboss::read(*sampler).fights)if(f.active&&f.id==id)return f;
+            return std::nullopt;};
+        auto boss=[](ba::Kind k){return k==ba::Kind::Titan?al::Boss::Titan:al::Boss::Whale;};
+        ba::Exec x;x.log=log;
+        x.load=[this,boss](ba::Kind k,uint32_t pool,std::string& why){al::Command c;c.verb=al::Verb::Load;c.boss=boss(k);c.templateRoute=true;c.uuid=al::sceneUuid(c.boss.value());
+            c.pool=pool>1?pool:0;bossPoolAsk=pool;const auto p=runArenaLoad(c,true,&why);bossPoolAsk=0;return p==al::Progress::Complete?R::Ok:R::Refused;};
+        x.loaded=[this,boss](ba::Kind k,std::string& why){al::Command c;c.verb=al::Verb::Loaded;c.boss=boss(k);const auto p=runArenaLoad(c,true,&why);
+            if(p==al::Progress::Refused)return R::Refused;if(p==al::Progress::Waiting)return R::Waiting;
+            const uint8_t type=ba::catcherType(k);if(arenaKept(type))return R::Ok;
+            sp::Command keep;keep.verb=sp::Verb::CatcherKeep;keep.type=type;runSpawner(keep,anchorNow(),true,0,false);
+            if(arenaKept(type))return R::Ok;why="the arena's territory is not kept yet";return R::Waiting;};
+        x.unload=[this,boss](ba::Kind k,std::string& why){
+            sp::Gate g;g.puppetProbe=config.puppetProbe&&!cargoCommand.empty();g.gameThread=true;g.inWorld=true;g.loaded=cache.available&&!cache.gated;
+            if(auto no=sp::gate(g);!no.empty()){why=no;return R::Refused;}
+            auto farApi=sp::nativeFar(*sampler);size_t held=0;sp::giveBack(*sampler,sampler->base,farState,farApi,ba::catcherType(k),[this](const std::string& row){note(row.c_str());},&held);
+            if(held){why=std::to_string(held)+" kept territory(ies) stay held";return R::Refused;}
+            if(!arenaLoads[arenaIndex(boss(k))].active)return R::Ok;
+            al::Command c;c.verb=al::Verb::Unload;c.boss=boss(k);return runArenaLoad(c,true,&why)==al::Progress::Complete?R::Ok:R::Refused;};
+        x.spawn=[this](uint32_t key,ba::Kind k,const ba::Vec3& at,ba::Behaviour b,std::string& why){
+            sp::Command c;c.verb=sp::Verb::CatcherFar;c.at=at;c.hasAt=true;c.type=ba::catcherType(k);c.mode=0;c.keyed=true;c.trap=key;c.fights=uint8_t(mod::multiboss::MaxFights);
+            c.path=b==ba::Behaviour::Hold?sp::PathMode::Hold:b==ba::Behaviour::Toward?sp::PathMode::Toward:sp::PathMode::Move;
+            if(runSpawner(c,anchorNow(),true,0,false))return R::Ok;why=spawnWhy;return R::Refused;};
+        x.entity=[record](uint32_t key)->uint64_t{const auto f=record(key);return f?f->entity:0;};
+        x.fighting=[record](uint32_t key){return record(key).has_value();};
+        x.end=[this,idOf](uint32_t key,std::string& why){
+            const uint32_t id=idOf(key);bool running=false;
+            if(id!=sp::NoActor)for(uint32_t r:sp::readFight(*sampler,sampler->base).ids)running=running||(r&sp::NoActor)==id;
+            if(running){sp::Command c;c.verb=sp::Verb::CatcherAtEnd;c.mode=sp::NoSphere+sp::EndRelease;c.id=id;
+                if(!runSpawner(c,anchorNow(),true,0,false)){why=spawnWhy;return R::Refused;}}
+            else if(id!=sp::NoActor)spawnMade.forget(id);
+            if(farState.keyed.count(key)){sp::Command d;d.verb=sp::Verb::CatcherFarDrop;d.mode=0;d.keyed=true;d.trap=key;
+                if(!runSpawner(d,anchorNow(),true,0,false)){why=spawnWhy;return R::Refused;}}
+            return R::Ok;};
+        x.whaleFix=[this,record](uint32_t key)->std::string{const auto f=record(key);if(!f||!f->entity)return "no entity";
+            return ba::whaleFix(*sampler,f->entity,mod::multiboss::parameterOf(*sampler,f->territory),[](uint64_t at,uint64_t value){*reinterpret_cast<uint64_t*>(at)=value;});};
+        try{bosses.step(look,x,now);}catch(const std::exception& e){note((std::string("BOSSAPI step unavailable: ")+e.what()+"\n").c_str());}
+#endif
+    }
     bool arenaKept(uint8_t type){
         for(const auto& k:farState.kept)if(k.type==int(type)&&mod::spawners::intact(*sampler,sampler->base,k).empty())return true;
         return false;}
@@ -8525,7 +8590,7 @@ struct Runtime final:ds::Transport {
             if(gameContext)tickNotices(now);
             stage="help";stages.enter("help",mod::nowUs());
             if(gameContext)tickHelp(now);
-            if(gameContext){tickSpawners(now);tickArenaTrap(now);
+            if(gameContext){tickSpawners(now);tickArenaTrap(now);tickBosses(now);
 #ifndef MOD_FAKE_NETWORK
                 tickLabTitans(now);
 #endif
@@ -8583,6 +8648,7 @@ struct Runtime final:ds::Transport {
                         [this](const std::string& row){note(row.c_str());});}
                 if(auto c=mod::arenaload::parse(text,mod::runStamp()))runArenaLoad(*c,gameContext);
                 if(auto c=mod::humanload::parse(text,mod::runStamp()))runHumanLoad(*c,gameContext);
+                if(auto c=mod::bossapi::parse(text,mod::runStamp()))runBossLine(*c);
                 if(auto r=mod::multiboss::parse(text,mod::runStamp()))runMultiboss(*r,gameContext);
                 if(auto c=mod::bossstate::parse(text,mod::runStamp()))runBossState(*c,gameContext);
                 if(auto c=mod::unitcensus::parse(text,mod::runStamp()))runUnitCensus(*c,gameContext);

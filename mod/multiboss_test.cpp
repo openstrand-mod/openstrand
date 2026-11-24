@@ -91,7 +91,13 @@ int main(){
             CHECK(refusal(read(s),{Titan,t},{t},10).find("limit is 10")!=std::string::npos);
             for(uint32_t i=10;i<16;++i){CHECK(refusal(read(s),{Titan,t},{t},99).empty());w.fight(t,Titan);w.liveActor(t,i);w.slotInUse(t,i);}
             auto c=read(s);CHECK(c.known&&c.active()==16&&c.fights[15].slot==-1);
-            CHECK(refusal(c,{Titan,t},{t},99).find("limit is 16")!=std::string::npos);
+            CHECK(refusal(c,{Titan,t},{t},16).find("limit is 16")!=std::string::npos);
+            CHECK(!refusal(c,{Titan,t},{t},99).empty());   // above the asked limit: the pool of 16 has no free actor
+        }
+        {   // The mod's bound: 64 fights of one unit (arenaload ... pool 64); a limit asked above it is clamped to it.
+            World w;const uint64_t t=w.territory(Titan,64);auto s=w.sampler();
+            for(uint32_t i=0;i<64;++i){w.fight(t,Titan);w.liveActor(t,i);w.slotInUse(t,i);}
+            auto c=read(s);CHECK(c.known&&c.active()==64);CHECK(refusal(c,{Titan,t},{t},99).find("limit is 64")!=std::string::npos);
         }
         {   // multiboss cap: the lab gate, 1..MaxFights, back to 4 with `multiboss cap` and at a world change.
             auto r=parse("multiboss cap 10 run42","run42");CHECK(r&&r->cap&&r->value&&*r->value==10);
@@ -101,7 +107,7 @@ int main(){
                   &&!parse("multiboss cap 1 2 run42","run42"));
             Cap cap;CHECK(cap.value==EffectSlots);
             CHECK(cap.ask(*parse("multiboss cap 10 run42","run42"),false).find("refused")!=std::string::npos&&cap.value==4);
-            CHECK(cap.ask({true,17},true).find("refused: 1..16")!=std::string::npos&&cap.value==4);
+            CHECK(cap.ask({true,MaxFights+1},true).find("refused: 1.."+std::to_string(MaxFights))!=std::string::npos&&cap.value==4);
             CHECK(cap.ask({true,0},true).find("refused")!=std::string::npos&&cap.value==4);
             CHECK(cap.ask({true,10},true).find("no effect slot")!=std::string::npos&&cap.value==10);
             CHECK(cap.ask({},false).find("limit 10")!=std::string::npos&&cap.value==10);
