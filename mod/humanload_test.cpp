@@ -158,6 +158,7 @@ void checks(){
     // No file given: the kind's known files (the live read), each asked for its own Location.
     for(Kind k:{Kind::Higgs,Kind::Soldier,Kind::Cliff}){Fake f(k);auto s=f.sampler();CHECK(!knownFiles(k).empty());
      CHECK(!load(s,k,0,{},f.gate(),f.api(),f.state,[&](const std::string& r){f.rows+=r;}));CHECK(f.asked.size()==1&&f.asked[0]==knownFiles(k)[0].location&&f.said("not prepared"));}
+    CHECK(knownFiles(Kind::Cliff).size()==2&&knownFiles(Kind::Cliff)[1].location=="ds/entities/weapons/cliff_rifle");
     CHECK(knownFiles(Kind::Soldier)[0].location=="levels/worlds/_l500_warrior01/leveldata/area"&&knownFiles(Kind::Higgs)[0].uuid[0]==0xa0);
     // Higgs: link, request, the file arrives, its weapons registered, the unit made, the body loads; adopted for higgsat; given back.
     {Fake f;CHECK(f.ask());CHECK(f.order()=="slr"&&f.state.active);
@@ -227,6 +228,13 @@ void checks(){
     {Fake f(Kind::Cliff);f.ask();f.arrive();f.bodyIn();f.poll();CHECK(f.cliffAt());CHECK(f.cliffs.world(0x10,M,true));CHECK(f.cliffs.world(0x10,M,true)==false);
      f.put<uint8_t>(A0+sp::ActorLive,0);CHECK(f.cliffAt()&&f.cliffs.world(0x11,M,true)&&f.cliffs.owned.empty());}
     {Fake f(Kind::Cliff);f.put<uint64_t>(LOCT,B+JunkVt);f.ask();f.arrive();CHECK(f.poll()==Progress::Refused&&f.said("DSCliffGameActorLocator"));}
+    // Live cl1: his locator five collections down in the WW1 area file; with a second one beside it, the named UUID wins.
+    {Fake f(Kind::Cliff);const uint64_t C0=X+0x12000,L2=X+0x13000;
+     for(int i=0;i<5;++i){const uint64_t c=C0+0x200*uint64_t(i);f.zero(c,0x80);f.put(c,B+al::CollectionClass);f.put<int32_t>(c+al::CollectionCount,1);f.put<uint64_t>(c+al::CollectionArray,c+0x60);
+         f.put<uint64_t>(c+0x60,i<4?c+0x200:L2);}
+     f.object(L2,CLocVt,0x6b);const Uuid named{{0x6b,0x16,0x62,0x84,0x4e,0xd1,0x4d,0x72,0x8e,0x8f,0x7a,0x13,0x11,0xc8,0x40,0xe7}};f.write(L2+8,named.data(),16);f.put<uint64_t>(L2+CliffLocatorConfig,CCFG);
+     f.put<int32_t>(COLL+al::CollectionCount,6);f.put<uint64_t>(OA+40,C0);
+     CHECK(f.ask());f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete&&f.state.locator==L2&&f.state.config==CCFG);}
     // WW1 fixed guns: each actor with a locator of its own (made, the unit resource at +0xb8, its actor bookkeeping set),
     // inserted and put at the point; released with its locator's bookkeeping cleared and the locator given back.
     {Fake f(Kind::Gun);CHECK(f.ask());f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete);
