@@ -134,7 +134,26 @@ int main() {
      assert(!mod::parseConfig(o).othersGear&&mod::parseConfig(o).othersCarry==0);
      auto g=mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_carry\":4"));assert(g.othersGear&&g.othersCarry==4);
      assert(mod::parseConfig(withKeys(o,"\"others_gear\":true")).othersCarry==0&&mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_carry\":8")).othersCarry==8);
-     assert(refused(withKeys(o,"\"others_gear\":true,\"others_carry\":9")));assert(refused(withKeys(o,"\"others_carry\":4")));
+#ifdef COOP_RELEASE
+     assert(refused(withKeys(o,"\"others_gear\":true,\"others_carry\":9")));
+#else
+     assert(mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_carry\":32")).othersCarry==32);   // a lab crowd of stand-ins
+#endif
+     assert(refused(withKeys(o,"\"others_gear\":true,\"others_carry\":33")));assert(refused(withKeys(o,"\"others_carry\":4")));
+     // A weapon on other players' bodies: lab only, with others_gear; "hand" is HLP_R_Hand, "holster", or a helper name.
+     assert(mod::parseConfig(withKeys(o,"\"others_gear\":true")).othersWeapon.empty());
+     assert(refused(withKeys(o,"\"others_weapon\":\"hand\"")));                          // no others_gear
+     assert(refused(withKeys(o,"\"others_gear\":true,\"others_weapon\":\"HLP_\"")));
+     assert(refused(withKeys(o,"\"others_gear\":true,\"others_weapon\":\"R_Hand\"")));
+     assert(refused(withKeys(o,"\"others_gear\":true,\"others_weapon\":true")));
+     assert(mod::parseConfig(withKeys(o,"\"others_weapon\":\"\"")).othersWeapon.empty());
+#ifdef COOP_RELEASE
+     assert(refused(withKeys(o,"\"others_gear\":true,\"others_weapon\":\"hand\"")));
+#else
+     assert(mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_weapon\":\"hand\"")).othersWeapon=="HLP_R_Hand");
+     assert(mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_weapon\":\"holster\"")).othersWeapon=="holster");
+     assert(mod::parseConfig(withKeys(o,"\"others_gear\":true,\"others_weapon\":\"HLP_Weapon\"")).othersWeapon=="HLP_Weapon");
+#endif
      assert(refused(withKeys(o,"\"others_gear\":true,\"others_carry\":true")));assert(refused(withKeys(o,"\"others_gear\":1")));
      assert(refused(withKeys(porter,"\"others_gear\":true")));                            // no other players
      assert(mod::parseConfig(withKeys(o,"\"others_gear\":false,\"others_carry\":0")).othersCarry==0);

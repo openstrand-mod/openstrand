@@ -5,7 +5,8 @@
 #include <cstdint>
 namespace mod {
 constexpr unsigned OthersMax=32;   // others.h MaxOthers
-constexpr unsigned OthersCarryMax=8;   // others.h MaxCarriers
+constexpr unsigned OthersCarryMax=8;       // others_carry in a release build
+constexpr unsigned OthersCarryLabMax=32;   // others_carry elsewhere (others.h MaxCarriers): a crowd of stand-ins in the lab
 constexpr unsigned BodyMetresMax=10000;   // bodylod.h MetresMax
 // Test mode for alpha testers (testmode.h, README "Test mode"): the config's one nested object,
 // "test_mode":{"materials":85,"stamina":true,"blood":true,"battery":true}. Absent: off. Present (even {}): on, every
@@ -57,6 +58,10 @@ struct Config {
     // What other players are shown with besides body, pose and name (others.h). Shown only: nothing of the world.
     bool othersGear=false;     // the gear each other player wears, copied onto that player's body (gear.h, Mirrors); not run live
     unsigned othersCarry=0;    // with others_gear: the carried cases of the nearest N other players (cargo_stack.h, Stacks); 0: off; not run live
+    // Lab only (refused in a release build), with others_gear: where a weapon a player's set names hangs on that
+    // player's body (gear.h, planFor): "" off, a helper name (HLP_...), or "holster" (where this porter's own hangs).
+    // Config "hand" is HLP_R_Hand. Only coop-swarm's stand-ins send one; a copied weapon entity has no weapon slot.
+    std::string othersWeapon;
     bool partnerVehicle=false; // the partner's vehicle drawn under him while he rides (ride.h)
     bool partnerTag=false;     // the partner's name (their nickname) over the partner body (nametag.h)
     bool helpPage=false;       // hold F1: the co-op keys on the game's common telop (help.h)

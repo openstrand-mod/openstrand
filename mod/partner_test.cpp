@@ -1,4 +1,6 @@
 #include "partner.h"
+#include "standin.h"
+#include <set>
 #include "identity.h"
 #include <algorithm>
 #include <cstdio>
@@ -119,6 +121,24 @@ int main(){
         auto walkingYaw=s.yaw;s=w.step(0,.1);CHECK(s.yaw==walkingYaw&&s.velocity[0]==0&&std::fabs(w.walked()-1.6)<1e-9);   // stops: keeps facing
         s=w.step(5.8,1);CHECK((s.flags&ds::Sprint)&&std::fabs(w.walked()-7.4)<1e-9);
         CircleWalker still({1,2,3},0,1);s=still.step(3,1);CHECK(s.position==std::array<double,3>({1,2,3})&&still.walked()==0&&s.velocity[0]==0);
+    }
+    {   // coop-swarm's dressed stand-ins (standin.h): the same for the same id; 2..5 cases each, not all alike; the backpack
+        // always (the cases hang on its copy), a weapon only when asked for; the helper names hashed as gear.h does.
+        auto fnv=[](const char* t){uint32_t h=2166136261u;for(;*t;++t){h^=uint8_t(*t);h*=16777619u;}return h;};
+        CHECK(mod::gear::fnv("HLP_Backpack")==fnv("HLP_Backpack")&&mod::gear::WeaponHash==fnv("@weapon"));
+        std::set<size_t> counts;std::set<uint8_t> weapons;size_t cuffs=0;
+        const std::vector<uint32_t> items{mod::standin::Resins,mod::standin::PlainCase};
+        for(uint64_t id=1001;id<1030;++id){
+            auto c=mod::standin::carries(id,mod::standin::VariedLeast,mod::standin::VariedMost,items);
+            CHECK(c==mod::standin::carries(id,2,5,items)&&c.size()>=2&&c.size()<=5);counts.insert(c.size());
+            for(auto& e:c)CHECK(e.slot==1&&e.count==1&&(e.hash==mod::standin::Resins||e.hash==mod::standin::PlainCase));
+            auto g=mod::standin::wears(id,true),bare=mod::standin::wears(id,false);
+            CHECK(g==mod::standin::wears(id,true)&&!g.empty()&&g[0].helper==fnv("HLP_Backpack")&&g.back().helper==mod::gear::WeaponHash&&g.size()==bare.size()+1);
+            for(auto& w:bare)CHECK(w.helper!=mod::gear::WeaponHash);
+            weapons.insert(g.back().ordinal);cuffs+=bare.size()==2;
+        }
+        CHECK(counts.size()>=3&&weapons.size()>=4&&cuffs>3&&cuffs<26);
+        CHECK(mod::standin::carries(7,3,3,items).size()==3&&mod::standin::carries(7,20,30,items).size()==12&&mod::standin::carries(7,1,2,{}).empty());
     }
     if(!failures)std::puts("partner follow and replay checks passed");
     return failures?1:0;

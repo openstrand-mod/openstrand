@@ -217,7 +217,7 @@ test: board-test build/fake-board-base.so footpaths-test route-test environment-
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_OTHERS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-others && if ./build/unit-config-others >/dev/null 2>&1; then echo SURVIVED CONFIG_OTHERS; exit 1; else echo KILLED MUTANT_CONFIG_OTHERS; fi
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_RELAY_ADDRESS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-relay-address && if ./build/unit-config-relay-address >/dev/null 2>&1; then echo SURVIVED CONFIG_RELAY_ADDRESS; exit 1; else echo KILLED MUTANT_CONFIG_RELAY_ADDRESS; fi
 	@$(CXX) $(FLAGS) -DMUTANT_CONFIG_RELAY_NEEDS unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-config-relay-needs && if ./build/unit-config-relay-needs >/dev/null 2>&1; then echo SURVIVED CONFIG_RELAY_NEEDS; exit 1; else echo KILLED MUTANT_CONFIG_RELAY_NEEDS; fi
-	python3 -B mutants.py --sources "unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-unit- CONFIG_OTHERS_DEATH_POSE CONFIG_QUICK_CHAT CONFIG_GROUP_BOARD CONFIG_GROUP_CARRY CONFIG_PLAYER_COLOURS CONFIG_GROUP_VOIDOUTS CONFIG_TRAVEL CONFIG_SPECTATE CONFIG_GROUP_REPLAYS CONFIG_GROUP CONFIG_SERVER_ANY CONFIG_OTHERS_SHOW CONFIG_RELAY_MODE CONFIG_SHOW_OTHERS CONFIG_STRAND CONFIG_FIGHTS CONFIG_FIGHT_HANDOFF CONFIG_GROUP_BOSSES CONFIG_GROUP_BOSS_REPLAYS CONFIG_RECEIVED CONFIG_OFFER CONFIG_ROUTE CONFIG_TEST_KEYS CONFIG_TEST_DEFAULTS CONFIG_TEST_NEEDS CONFIG_GROUP_CARGO CONFIG_OTHERS_VEHICLES CONFIG_RIDER_POSE CONFIG_VEHICLE_PUSH CONFIG_OTHERS_CARTS CONFIG_GROUP_ENEMIES CONFIG_GROUP_ENEMY_POSITIONS CONFIG_GROUP_ROADS CONFIG_GROUP_PINGS CONFIG_GESTURES CONFIG_GROUP_ZIPLINES CONFIG_PLAYER_STATS CONFIG_BUILD_SOCIAL CONFIG_GROUP_MARKERS CONFIG_GROUP_FOOTPATHS CONFIG_GROUP_SIGNALS CONFIG_GROUP_HANDOVER CONFIG_LOST_CARGO CONFIG_GROUP_MATERIALS CONFIG_GROUP_WEAR CONFIG_GROUP_ORDERS CONFIG_SIGNS CONFIG_GROUP_RESCUE CONFIG_GROUP_PULL_FREE CONFIG_HANDOVER_KEY_SHARED CONFIG_ROUTE_TOGETHER CONFIG_GROUP_LOAD CONFIG_GROUP_SCAN CONFIG_PARKED_VEHICLES CONFIG_GROUP_TOGETHER CONFIG_GROUP_ROSTER CONFIG_FAST_TIMERS CONFIG_JOBS_DEFAULT_ON CONFIG_STRANDBOX_DEFAULT_ON CONFIG_STRANDBOX_KEY_DEFAULT CONFIG_HOSTILE_DEFAULT_ON && echo KILLED MUTANT_CONFIG_GROUP_ZIPLINES the config mutants
+	python3 -B mutants.py --sources "unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-unit- CONFIG_OTHERS_DEATH_POSE CONFIG_QUICK_CHAT CONFIG_GROUP_BOARD CONFIG_GROUP_CARRY CONFIG_PLAYER_COLOURS CONFIG_GROUP_VOIDOUTS CONFIG_TRAVEL CONFIG_SPECTATE CONFIG_GROUP_REPLAYS CONFIG_GROUP CONFIG_SERVER_ANY CONFIG_OTHERS_SHOW CONFIG_OTHERS_WEAPON CONFIG_RELAY_MODE CONFIG_SHOW_OTHERS CONFIG_STRAND CONFIG_FIGHTS CONFIG_FIGHT_HANDOFF CONFIG_GROUP_BOSSES CONFIG_GROUP_BOSS_REPLAYS CONFIG_RECEIVED CONFIG_OFFER CONFIG_ROUTE CONFIG_TEST_KEYS CONFIG_TEST_DEFAULTS CONFIG_TEST_NEEDS CONFIG_GROUP_CARGO CONFIG_OTHERS_VEHICLES CONFIG_RIDER_POSE CONFIG_VEHICLE_PUSH CONFIG_OTHERS_CARTS CONFIG_GROUP_ENEMIES CONFIG_GROUP_ENEMY_POSITIONS CONFIG_GROUP_ROADS CONFIG_GROUP_PINGS CONFIG_GESTURES CONFIG_GROUP_ZIPLINES CONFIG_PLAYER_STATS CONFIG_BUILD_SOCIAL CONFIG_GROUP_MARKERS CONFIG_GROUP_FOOTPATHS CONFIG_GROUP_SIGNALS CONFIG_GROUP_HANDOVER CONFIG_LOST_CARGO CONFIG_GROUP_MATERIALS CONFIG_GROUP_WEAR CONFIG_GROUP_ORDERS CONFIG_SIGNS CONFIG_GROUP_RESCUE CONFIG_GROUP_PULL_FREE CONFIG_HANDOVER_KEY_SHARED CONFIG_ROUTE_TOGETHER CONFIG_GROUP_LOAD CONFIG_GROUP_SCAN CONFIG_PARKED_VEHICLES CONFIG_GROUP_TOGETHER CONFIG_GROUP_ROSTER CONFIG_FAST_TIMERS CONFIG_JOBS_DEFAULT_ON CONFIG_STRANDBOX_DEFAULT_ON CONFIG_STRANDBOX_KEY_DEFAULT CONFIG_HOSTILE_DEFAULT_ON && echo KILLED MUTANT_CONFIG_GROUP_ZIPLINES the config mutants
 	python3 -B test_probe.py
 	python3 -B test_diag.py
 	python3 -B -m unittest -q test_game_thread_api test_probe_puppet test_actor_resources test_actor_reader_windows
@@ -586,20 +586,21 @@ build/body-test: body_test.cpp body.cpp body.h discovery.cpp | build
 	$(CXX) $(FLAGS) body_test.cpp body.cpp discovery.cpp -o $@
 build/auto-continue-test: auto_continue_test.cpp auto_continue.h | build
 	$(CXX) $(FLAGS) auto_continue_test.cpp -o $@
-build/partner-test: partner_test.cpp partner_logic.cpp partner.h identity.h ../core/core.h ../core/core.cpp | build
+build/partner-test: partner_test.cpp partner_logic.cpp partner.h standin.h identity.h ../core/core.h ../core/core.cpp | build
 	$(CXX) $(FLAGS) partner_test.cpp partner_logic.cpp ../core/core.cpp -o $@
 build/coop-partner: environment.cpp environment.h partner.cpp partner_logic.cpp partner.h identity.h structures.cpp structures.h carry_visual.cpp carry_visual.h signals.cpp signals.h discovery.cpp ../core/core.cpp ../core/core.h | build
 	$(CXX) $(FLAGS) partner.cpp partner_logic.cpp environment.cpp structures.cpp carry_visual.cpp signals.cpp discovery.cpp ../core/core.cpp -o $@
 build/coop-partner.exe: environment.cpp environment.h partner.cpp partner_logic.cpp partner.h identity.h structures.cpp structures.h carry_visual.cpp carry_visual.h signals.cpp signals.h discovery.cpp ../core/core.cpp ../core/core.h | build
 	$(MINGW) $(WINFLAGS) partner.cpp partner_logic.cpp environment.cpp structures.cpp carry_visual.cpp signals.cpp discovery.cpp ../core/core.cpp -o $@ -lws2_32 -lbcrypt
 # coop-swarm: many stand-in players for one relay (swarm.cpp; docs/reference/server-api.md, "Pairs mode").
-# Broadcast mode (--mode broadcast): the broadcast client, and the name posted as the mod posts it (crowd.h, nametag.cpp).
-SWARM_SRC = swarm.cpp partner_logic.cpp nametag.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp
-SWARM = $(SWARM_SRC) partner.h identity.h crowd.h nametag.h groupsignals.h signals.h notice.h ../core/core.h ../core/relay.h ../core/broadcast.h ../core/broadcast_client.h
+# Broadcast mode (--mode broadcast): the broadcast client, and the name posted as the mod posts it (crowd.h, nametag.cpp);
+# with --gear / --weapon / --cases also a gear set and a carry summary (standin.h; gear.cpp and carry_visual.cpp encode).
+SWARM_SRC = swarm.cpp partner_logic.cpp nametag.cpp gear.cpp puppet.cpp pose.cpp carry_visual.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp
+SWARM = $(SWARM_SRC) partner.h standin.h gear.h puppet.h carry_visual.h identity.h crowd.h nametag.h groupsignals.h signals.h notice.h ../core/core.h ../core/relay.h ../core/broadcast.h ../core/broadcast_client.h
 build/coop-swarm: $(SWARM) | build
 	$(CXX) $(FLAGS) $(SWARM_SRC) -o $@
 build/coop-swarm.exe: $(SWARM) | build
-	$(MINGW) $(WINFLAGS) $(SWARM_SRC) -o $@ -lws2_32 -lbcrypt
+	$(MINGW) $(WINFLAGS) $(SWARM_SRC) -o $@ -lws2_32 -lbcrypt -lwinmm
 build/orderload-test: orderload_test.cpp orderload.cpp orderload.h cargo.cpp cargo.h discovery.cpp | build
 	$(CXX) $(FLAGS) orderload_test.cpp orderload.cpp cargo.cpp discovery.cpp -o $@
 build/story-test: story_test.cpp story.cpp story.h ../launcher/saves.cpp ../launcher/saves.h ../launcher/saves_vectors.h discovery.cpp ../core/core.cpp ../core/core.h | build
@@ -866,6 +867,7 @@ fast-timers-test: build/fast-timers-test
 	./build/fast-timers-test
 	$(CXX) $(FLAGS) -DCOOP_RELEASE $(FAST_TIMERS_SRC) -o build/fast-timers-release-test && ./build/fast-timers-release-test
 	$(CXX) $(FLAGS) -DCOOP_RELEASE unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-release && ./build/unit-release
+	@$(CXX) $(FLAGS) -DCOOP_RELEASE -DMUTANT_CONFIG_WEAPON_RELEASE unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o build/unit-release-weapon && if ./build/unit-release-weapon >/dev/null 2>&1; then echo SURVIVED CONFIG_WEAPON_RELEASE; exit 1; else echo KILLED MUTANT_CONFIG_WEAPON_RELEASE; fi
 	python3 -B mutants.py --sources "$(FAST_TIMERS_SRC)" --prefix build/mutant-fast-timers- FAST_TIMERS_DEFAULT_ON && echo KILLED 1 mod fast-timers mutant
 test: fast-timers-test
 .PHONY: fast-timers-test
