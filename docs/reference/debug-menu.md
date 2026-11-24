@@ -500,7 +500,9 @@ UNITCENSUS unit #I ADDR class NAME family FAMILY vtable VT type id ID first F po
     [mule: reinforcements made (+0x250) N reinforced live N camps N] [catcher: entity slots (+0x250) N territories N]
     | resource ADDR CLASS uuid ORIGINALUUID object OBJECTUUID R+0x20 P R+0x24 E default D
     [mule: R+0x78 M muletype T NAME config A unit config A low-LOD A variation A] [catcher: catcher type T NAME parameter A]
-    | body loaded|linked|no link|unreadable ["LOCATION" uuid U data A] | file "LOCATION" uuid U (object I of collection A)|none found|not searched
+    | body loaded|linked|no link|unreadable ["LOCATION" uuid U data A]
+    | file "LOCATION" uuid U (object I of scene S uuid U, collection A)|(template: object I of collection A has its UUID)
+      |(object I of collection A)|none found|not searched
 UNITCENSUS truncated: N more unit(s) matched; lines=N or a filter
 UNITCENSUS fight #I id ID type T NAME active|ended entity A territory A effect slot S life P%
 UNITCENSUS territory #I ADDR uuid U type T NAME centre X,Y,Z radius R resource A scene record A | file ...
@@ -508,11 +510,13 @@ UNITCENSUS ghost catcher unit: unit A pool P live L realized R R+0x24 E resource
 UNITCENSUS jellyfish unit: ... | absent
 UNITCENSUS managers: catcher A records N active N running R first parameter A cleared spheres N territories N; gazer A
     timefall B BT areas N active N; mule A camps N reinforcements N; hunter A crowd N; jellyfish manager A
-UNITCENSUS summary: units N matched N shown N live actors N realized N fights N territories N; streaming map B buckets
-    E entries C collections O objects H holder(s) [TRUNCATED]
+UNITCENSUS summary: units N matched N shown N live actors N realized N fights N territories N; scenes N, streaming map
+    B buckets E entries, C collections O objects searched, H holder(s) [TRUNCATED]; took T ms
 ```
 
-(One line each; wrapped here.) The family is the unit's class or the family base it derives from by the game's type-id
+(One line each; wrapped here.) The file is searched three ways, in order: the registered scenes' instance and
+non-streaming collections (the Location is the scene's own objects file), the loaded file collections by address, and
+by UUID (a file object whose UUID is the live resource's OriginalUUID: its template). The family is the unit's class or the family base it derives from by the game's type-id
 range (catcher, jellyfish, gazer, mule, mulecamp, higgs, cliff, amelie, airplane, fixedgun, shelllauncher, deliverybot,
 deliverypoint, baggage, cart, truck, motorbike, speedcar, player; `unknown` otherwise).
 
