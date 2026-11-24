@@ -22,7 +22,7 @@
 //     fight in a Game Over is ended before the load by the lab titans' watch (bosstrap.h GameOverWatch: bossapi's fights
 //     are spawner lines' keyed fights).
 //
-// Lab (puppet.cargo, stamped): `spawn KIND N X Y Z [hold|roam|toward] [spread M] [yaw DEG] [tag K] STAMP`,
+// Lab (puppet.cargo, stamped): `spawn KIND N X Y Z [hold|roam|toward] [spread M] [yaw DEG] [tag K] [force] STAMP`,
 // `spawned STAMP`, `despawn KEY|all STAMP`, `despawn tag K STAMP` (a job trap's groups: jobaction.h).
 #include "spawnkinds.h"
 #include <algorithm>
@@ -42,7 +42,8 @@ enum class Result:uint8_t {Ok,Waiting,Refused};
 enum class State:uint8_t {Queued,Placing,Alive,Releasing,Gone,Refused};
 const char* name(State);
 struct Placement {std::string kind;Vec3 at{};uint32_t count=1;double spread=-1;Behaviour behaviour=Behaviour::Roam;float yaw=0;
-    std::string owner="lab";};   // spread < 0: the kind's default; owner: "lab", "tag:K" (a job trap), "editor"
+    std::string owner="lab";   // spread < 0: the kind's default; owner: "lab", "tag:K" (a job trap), "editor"
+    bool force=false;};        // lab only (`spawn ... force`, owner "lab"): a kind refused in this build is placed anyway, for probes
 struct Group {uint32_t key=0;Placement p;State state=State::Queued;std::string why;std::vector<uint64_t> members;uint32_t alive=0;uint64_t since=0,retry=0,releasing=0;};
 // One family's spawner, as the caller provides it.
 struct Backend {
@@ -128,6 +129,8 @@ private:
     std::vector<uint8_t> last_;bool seen_=false;
 };
 // ---- The lab lines ----
+// `handswatch on|off STAMP`: the hunter manager and the gazer manager logged while on (mod.cpp), whatever spawned.
+std::optional<bool> parseHandsWatch(const std::string&,const std::string& stamp);
 enum class Verb:uint8_t {Spawn,Census,Despawn};
 struct Command {Verb verb=Verb::Census;Placement placement;std::optional<uint32_t> key,tag;bool all=false;};
 std::optional<Command> parse(const std::string&,const std::string& stamp);
