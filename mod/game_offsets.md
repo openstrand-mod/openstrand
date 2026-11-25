@@ -13144,6 +13144,14 @@ them alive. Mixing catcher types was not the cause: each type has its own arena 
 for at least 8 (PoolHeadroom, arenaload's MaxPool; the ghost 1), and the registry counts only a boss whose fight has its
 entity as alive, the queued ones as coming.
 
+**Higgs fell through the world (live sc4, sh1, 2026-11-25).** At 1146,323 (z 151.1) and 1135,324 (z 150) Higgs fell
+at once (sc4: to z -4149, then a crash); at 1134,301 (z 149.8 and 150) he stood for 45 min (sc3) and 30 s (ch4) with the
+same fights and scenefog. Soldiers placed at 1142,335,154 and a quad at 1170,337,155 show the ground rising there: the
+two points were below the terrain. Soldiers survive such a point because the MULE actor's own teleport (0x2ad20a0) puts
+the position on the navigation mesh; higgsat inserts Higgs at the exact point and lays his battle ring (actor+0x130 and
++0x140, the points he teleports to in his fight, 12 m around) at its height. He is now placed and his ring laid 4 m
+above the point (spawners.h HiggsLift), so he lands on the terrain. Neither the tar arena nor scenefog was the cause.
+
 **A fight's own weather (read in ds.exe, 2026-11-25).** DSCatcherBaseComponent's MsgEntityUpdate (`0x2a56d30`) renews a
 rain influence each update at `0x2a57202..0x2a57235`: `0x2e14f60(W, component+0x1b8, P+0x20 + 1.0f, lifetime, the
 entity, false)` with P = component+0x60, unless the component's `+0x269`, `+0x265` or `+0x274` is set, its life is gone,
