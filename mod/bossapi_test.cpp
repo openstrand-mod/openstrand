@@ -164,6 +164,9 @@ void checks(){
     {Mem m;m.put<uint64_t>(Mem::C+ControllerParameter,Mem::PQ);CHECK(m.fix(Mem::PO).find("left alone")!=std::string::npos&&m.get<uint64_t>(Mem::C+ControllerParameter)==Mem::PQ);}
     {Mem m;m.put<uint64_t>(Mem::X,Mem::B+0x3e00000);m.put<uint64_t>(Mem::X+0x48,Mem::E);CHECK(m.fix(Mem::PO).find("2 DSStrandObject")!=std::string::npos&&m.get<uint64_t>(Mem::C+ControllerParameter)==Mem::PT);}
     // The lab lines.
+    {auto c=parse("bossplace whale 1 1 2 3 hold 6 run","run");CHECK(c&&c->placement.behaviour==Behaviour::Hold&&c->placement.radius==6);
+     auto d=parse("bossplace quad 1 1 2 3 hold radius 15 run","run");CHECK(d&&d->placement.radius==15);CHECK(!parse("bossplace quad 1 1 2 3 hold 0 run","run"));
+     Run r;Placement p;p.kind=Kind::Whale;p.behaviour=Behaviour::Hold;std::string why;CHECK(r.d.place(p,why).size()==1&&r.d.bosses().begin()->second.radius==HoldRadius);}
     {auto c=parse("bossplace titan 10 1 2 3 hold spread 25 run","run");CHECK(c&&c->verb==Verb::Place&&c->placement.count==10&&c->placement.behaviour==Behaviour::Hold&&c->placement.spread==25&&c->placement.at[2]==3);}
     {auto c=parse("bossplace whale 2 -5.5 6 7 run","run");CHECK(c&&c->placement.kind==Kind::Whale&&c->placement.behaviour==Behaviour::Roam&&c->placement.spread<0);}
     CHECK(parse("bossrelease all run","run")->all&&*parse("bossrelease 0xf00003 run","run")->key==0xf00003&&parse("bosses run","run")->verb==Verb::Census);

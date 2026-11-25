@@ -12718,6 +12718,19 @@ game. Live sc2 (2026-11-25): a roaming octopus and quad went straight to the por
   entity at its point once through `0x22dff80` (its own basis kept, read back). The quad: its writer is still not found
   (neither clamp site moved it: the hold line prints the clamp's count); next is a lab read of its position each frame
   against the clamp's count, then its components' own position writes.
+- Live sc3 (2026-11-25), QUADTRACE: in 10 s the held quad moved 29 times (0.5 to 2.9 m a tick, toward the porter), the
+  clamps counted none, and at every move the catcher actor's place `actor+0x28` equalled the entity's: the actor drives
+  the body. The octopus stood beside the porter again after "placed at its point" (the entity was placed, the actor
+  was not, and the body follows the actor). The game actors' transform setter `0x22f8aa0(actor, &transform)` (a
+  virtual of many actor classes, vtables `0x3cfb9d0`, `0x3d5f608`, `0x3d7c1e0`, `0x3da5778`, `0x3da79d0` and more) copies
+  the place to `+0x28` and the basis to `+0x40`; its first twelve bytes now jump to the mod's copy of it (the 0x32 bytes
+  checked first), which clamps the place for a held actor. The hold puts both the entity and the fight's catcher actor
+  (the catcher unit of its type whose actor has the fight's id) at the point and holds both. The Higgs pins check the setter's
+  first sixteen bytes; they accept the detour's form (`mov rax, imm64; jmp rax` and the original last four).
+- The held radius is now per boss: 10 m by default for every held kind (the whale's 80 m let it sit by the porter in
+  sc3), `hold R` or `radius M` on the `bossplace` line.
+- The quad's fight in sc3 ended about 30 s after the porter was moved (`RIDE goto`); whether the game ended it for the
+  porter leaving its territory is not established from the log (no end reason is logged).
 
 ## MULEs and Demens without a camp
 

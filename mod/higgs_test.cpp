@@ -148,6 +148,9 @@ void checks(){
         for(const auto& p:slots)f.put<uint64_t>(B+p.first,B+p.second);
         auto sampler=f.sampler();CHECK(higgsPins(sampler,B));
         for(const auto& p:pins){f.put<uint8_t>(B+p.rva,0xcc);CHECK(!higgsPins(sampler,B));f.write(B+p.rva,p.bytes.data(),16);}
+        {const uint8_t jmp[12]={0x48,0xb8,1,2,3,4,5,6,7,8,0xff,0xe0};f.write(B+0x22f8aa0,jmp,12);CHECK(higgsPins(sampler,B));   // the catcher hold's detour
+         f.put<uint8_t>(B+0x22f8aa0+12,0xcc);CHECK(!higgsPins(sampler,B));for(const auto& p:pins)if(p.rva==0x22f8aa0)f.write(B+p.rva,p.bytes.data(),16);
+         f.write(B+0x2fc58e0,jmp,12);CHECK(!higgsPins(sampler,B));for(const auto& p:pins)if(p.rva==0x2fc58e0)f.write(B+p.rva,p.bytes.data(),16);CHECK(higgsPins(sampler,B));}
         for(const auto& p:slots){f.put<uint64_t>(B+p.first,0);CHECK(!higgsPins(sampler,B));f.put<uint64_t>(B+p.first,B+p.second);}
     }
 
