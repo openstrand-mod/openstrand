@@ -13116,7 +13116,21 @@ has run in a game.
   effect slot) was gone at the next read, under 0.5 s after the ghost's entity appeared, with no change seen in
   between; nothing in the copy changed either. Whatever removes it acts at once on a type-4 fight away from a catch;
   the ghost stays refused.
-- **What ends a ghost fight (read in ds.exe, 2026-11-25).** A record goes only in the manager update (`0x2a72350`, at
+- **Live sc3 (2026-11-25): three titans, one in the world.** Placed one group at a time beside a whale, an octopus and a
+quad, the first titan's arena was loaded with a pool of 1; the next two stayed queued while it lived (the Director gives
+a load back for a larger pool only once none of its kind is alive: a unit reads its pool once), and the registry counted
+them alive. Mixing catcher types was not the cause: each type has its own arena load. Now an arena is loaded with a pool
+for at least 8 (PoolHeadroom, arenaload's MaxPool; the ghost 1), and the registry counts only a boss whose fight has its
+entity as alive, the queued ones as coming.
+
+**A fight's own weather (read in ds.exe, 2026-11-25).** DSCatcherBaseComponent's MsgEntityUpdate (`0x2a56d30`) renews a
+rain influence each update at `0x2a57202..0x2a57235`: `0x2e14f60(W, component+0x1b8, P+0x20 + 1.0f, lifetime, the
+entity, false)` with P = component+0x60, unless the component's `+0x269`, `+0x265` or `+0x274` is set, its life is gone,
+or P+0xb7 (IsDisableWeatherControl) is set. `scenefog off` sets P+0xb7 on the placed fights' parameters (bossapi.h
+SceneFog); whether the fight's dark fog (the DS weather selector's BT state, `S+0x278`) clears with the rain is not read.
+Not run live.
+
+**What ends a ghost fight (read in ds.exe, 2026-11-25).** A record goes only in the manager update (`0x2a72350`, at
   `0x2a724b2..0x2a7268b`: a record whose `+0xf0` is set has its actor released, its effect slot returned, and is swapped
   out); `0x2a77850`, called just before, only refreshes each record's weak entity. Record `+0xf0` is set by
   `0x2a6ad30(C, id)` (find by `+0x20`, set `+0xf0` 1) and by `0x2a003d0`; `0x2a6ad30` has seven callers:

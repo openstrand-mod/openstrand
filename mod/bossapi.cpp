@@ -60,6 +60,17 @@ std::vector<uint32_t> Director::place(const Placement& p,std::string& why){
         Boss b;b.key=key;b.kind=p.kind;b.behaviour=p.behaviour;b.at=at;b.state=State::Queued;bosses_[key]=b;keys.push_back(key);}
     return keys;
 }
+bool Director::present(uint32_t key)const{
+    auto it=bosses_.find(key);
+#ifndef MUTANT_BOSSAPI_QUEUED_ALIVE
+    return it!=bosses_.end()&&it->second.state==State::Fighting;
+#else
+    return it!=bosses_.end()&&it->second.state!=State::Gone&&it->second.state!=State::Refused;
+#endif
+}
+bool Director::coming(uint32_t key)const{
+    auto it=bosses_.find(key);return it!=bosses_.end()&&(it->second.state==State::Queued||it->second.state==State::Spawning);
+}
 bool Director::release(uint32_t key,std::string& why){
     auto it=bosses_.find(key);
     if(it==bosses_.end()){why="no boss with key "+hex(key);return false;}
@@ -89,10 +100,15 @@ bool Director::stepKind(Kind k,const Exec& x,uint64_t now){
     if(!wanted){if(L.state==Load::Ready||L.state==Load::Loading)return unload();return false;}
     if(L.state==Load::None){
         if(!waiting)return false;
-        const auto r=x.load(k,uint32_t(wanted),why);
+#ifndef MUTANT_BOSSAPI_POOL_EXACT
+        const uint32_t pool=k==Kind::Ghost?uint32_t(wanted):std::max<uint32_t>(uint32_t(wanted),PoolHeadroom);
+#else
+        const uint32_t pool=uint32_t(wanted);
+#endif
+        const auto r=x.load(k,pool,why);
         if(r==Result::Refused){refuseQueued("the arena load was refused: "+why);return true;}
-        L.state=Load::Loading;L.pool=uint32_t(wanted);L.since=now;
-        x.log(std::string("BOSSAPI ")+name(k)+": arena load asked with a pool of "+std::to_string(wanted)+"\n");return true;}
+        L.state=Load::Loading;L.pool=pool;L.since=now;
+        x.log(std::string("BOSSAPI ")+name(k)+": arena load asked with a pool of "+std::to_string(pool)+" ("+std::to_string(wanted)+" wanted)\n");return true;}
     if(L.state==Load::Loading){
         const auto r=x.loaded(k,why);
         if(r==Result::Ok){L.state=Load::Ready;x.log(std::string("BOSSAPI ")+name(k)+": arena loaded, pool "+std::to_string(L.pool)+"\n");return true;}
@@ -478,5 +494,28 @@ size_t removeSpheresAt(const discovery::Sampler& s,const std::vector<Vec3>& cent
     for(size_t i=0;i<keep.size();++i)poke(data+16*i,keep[i].data(),16);
     const int32_t k=int32_t(keep.size());poke(C+sp::ClearedCount,&k,4);
     return now.size()-keep.size();
+}
+std::vector<std::string> SceneFog::step(const std::vector<uint64_t>& params,const std::function<bool(uint64_t,uint8_t&)>& read,const std::function<void(uint64_t,uint8_t)>& write){
+    std::vector<std::string> out;
+    // Put back what no placed fight uses now (or everything when on again): only a byte that still reads 1.
+    for(auto it=set_.begin();it!=set_.end();){
+        const bool used=off_&&std::find(params.begin(),params.end(),*it)!=params.end();
+#ifdef MUTANT_BOSSAPI_FOG_KEEP
+        ++it;continue;
+#endif
+        if(used){++it;continue;}
+        uint8_t v=0;
+        if(read(*it+ParameterNoWeather,v)&&v==1){write(*it+ParameterNoWeather,0);out.push_back("BOSSAPI scenefog: parameter "+hex(*it)+" has its own weather again (+0xb7 0)\n");}
+        it=set_.erase(it);}
+    if(!off_)return out;
+    for(uint64_t p:params){
+        if(!p||std::find(set_.begin(),set_.end(),p)!=set_.end())continue;
+        uint8_t v=0xff;if(!read(p+ParameterNoWeather,v))continue;
+#ifndef MUTANT_BOSSAPI_FOG_ANY
+        if(v!=0)continue;   // set already (the game's own choice): left alone, never put back by us
+#endif
+        write(p+ParameterNoWeather,1);uint8_t back=0;
+        if(read(p+ParameterNoWeather,back)&&back==1){set_.push_back(p);out.push_back("BOSSAPI scenefog: parameter "+hex(p)+" weather control off (+0xb7 1, read back): its fights renew no rain\n");}}
+    return out;
 }
 }

@@ -101,18 +101,23 @@ void quadChecks(){
     auto end=t.step(f,1000+QuadTrace::WindowMs);CHECK(t.done()&&end.size()==1&&end[0].find("outside both clamp sites")!=std::string::npos&&end[0].find("actor's transform")!=std::string::npos&&end[0].find("+0x18 (2)")!=std::string::npos);
 }
 void checks(){
-    // Three titans that hold: one load with a pool of three, then one spawn per tick, each fighting once it has an entity.
-    {Run r;auto keys=r.place(Kind::Titan,3,Behaviour::Hold);CHECK(keys.size()==3&&keys[0]==KeyBase);
-     r.steps(80);CHECK(r.g.count("load titan 3")==1&&r.g.count("spawn titan hold")==3&&r.in(State::Spawning)==3);
+    // Three titans that hold: one load with room to grow (PoolHeadroom), then one spawn per tick, each fighting once it
+    // has an entity: present only then (coming before).
+    {Run r;auto keys=r.place(Kind::Titan,3,Behaviour::Hold);CHECK(keys.size()==3&&keys[0]==KeyBase);CHECK(!r.d.present(keys[0])&&r.d.coming(keys[0]));
+     r.steps(80);CHECK(!r.d.present(keys[0])&&r.d.coming(keys[0]));CHECK(r.g.count("load titan 8")==1&&r.g.count("spawn titan hold")==3&&r.in(State::Spawning)==3);
      for(auto k:keys)r.g.entities.insert(k);
-     r.steps(2);CHECK(r.in(State::Fighting)==3);
+     r.steps(2);CHECK(r.in(State::Fighting)==3&&r.d.present(keys[0])&&!r.d.coming(keys[0]));
      // Released: ended by id, then the load given back once none is left.
      CHECK(r.d.releaseAll()==3);r.steps(10);CHECK(r.g.count("end")==3&&r.in(State::Gone)==3&&r.g.count("unload titan")==1&&!r.d.loaded(Kind::Titan));}
-    // A larger group while bosses of the kind live: no reload while one is alive; then the pool is raised by a reload.
+    // Titans placed one at a time (live sc3): they join the first one's load, no reload.
+    {Run r;auto a=r.place(Kind::Titan,1);r.steps(80);r.g.entities.insert(a[0]);r.steps(2);
+     auto b=r.place(Kind::Titan,1);auto c=r.place(Kind::Titan,1);r.steps(40);
+     CHECK(r.g.count("load titan 8")==1&&r.g.count("unload titan")==0&&r.g.count("spawn titan roam")==3&&r.in(State::Queued)==0);}
+    // More than the pool while bosses of the kind live: no reload while one is alive; then the pool is raised by a reload.
     {Run r;auto first=r.place(Kind::Titan,2);r.steps(80);for(auto k:first)r.g.entities.insert(k);r.steps(2);
-     r.place(Kind::Titan,3);r.steps(40);CHECK(r.g.count("unload titan")==0&&r.in(State::Queued)==3);   // 5 wanted, pool 2, two alive
-     std::string why;for(auto k:first)r.d.release(k,why);r.steps(80);
-     CHECK(r.g.count("unload titan")==1&&r.g.count("load titan 3")==1&&r.in(State::Spawning)==3);}
+     r.place(Kind::Titan,9);r.steps(40);CHECK(r.g.count("unload titan")==0&&r.in(State::Queued)==9);   // 11 wanted, pool 8, two alive
+     std::string why;for(auto k:first)r.d.release(k,why);r.steps(120);
+     CHECK(r.g.count("unload titan")==1&&r.g.count("load titan 9")==1&&r.in(State::Spawning)==9);}
     // Whales one at a time: the second is asked only after the first has its entity and its controller was checked.
     {Run r;auto keys=r.place(Kind::Whale,2);r.steps(80);CHECK(r.g.count("spawn whale roam")==1&&r.in(State::Queued)==1);
      r.g.entities.insert(keys[0]);r.steps(3);CHECK(r.g.count("fix")==1&&r.g.count("spawn whale roam")==2);
@@ -147,7 +152,7 @@ void checks(){
     {Run r;r.place(Kind::Titan,2);r.steps(80);CHECK(r.in(State::Spawning)==2);r.look.manager=M+0x100;r.steps(3);
      CHECK(r.in(State::Gone)==2&&r.g.count("end")==0);r.steps(80);CHECK(r.g.count("unload titan")==1);}
     {Run r;r.place(Kind::Titan,2);r.steps(80);r.look.manager=M+0x100;r.g.fights.clear();r.steps(1);r.place(Kind::Titan,1);r.steps(120);   // a boss asked in the new world: the old load first
-     size_t unload=r.g.calls.size(),load=0;for(size_t i=0;i<r.g.calls.size();++i){if(r.g.calls[i]=="unload titan"&&unload==r.g.calls.size())unload=i;if(r.g.calls[i]=="load titan 1")load=i;}
+     size_t unload=r.g.calls.size(),load=0;for(size_t i=0;i<r.g.calls.size();++i){if(r.g.calls[i]=="unload titan"&&unload==r.g.calls.size())unload=i;if(r.g.calls[i]=="load titan 8")load=i;}
      CHECK(unload<r.g.calls.size()&&load>unload&&r.in(State::Spawning)==1);}
     {Run r;r.place(Kind::Titan,1);r.look.loaded=false;r.steps(80);CHECK(r.g.calls.empty());}   // nothing while the world is not loaded
     // A Game Over with the world standing (live gm1): the whale releasing is forgotten at once, no end in the dying
@@ -157,7 +162,7 @@ void checks(){
      CHECK(r.in(State::Gone)==1&&r.d.bosses().at(w[0]).why.find("Game Over")!=std::string::npos);
      const size_t ends=r.g.count("end");auto t=r.place(Kind::Titan,2);r.steps(50);CHECK(r.in(State::Queued)==2&&r.g.count("end")==ends);
      r.look.gameOver=false;r.look.loaded=true;r.g.endRefuses=false;r.g.fights.clear();r.steps(150);
-     CHECK(r.g.count("unload whale")==1&&r.g.count("load titan 2")==1&&r.in(State::Spawning)==2);}
+     CHECK(r.g.count("unload whale")==1&&r.g.count("load titan 8")==1&&r.in(State::Spawning)==2);}
     // The whale controller: set to the fight's own parameter only when its setup ran and +0xd8 names a parameter of its class.
     {Mem m;CHECK(m.fix(Mem::PO)=="fixed"&&m.get<uint64_t>(Mem::C+ControllerParameter)==Mem::PO);CHECK(m.fix(Mem::PO)=="ok");}
     {Mem m;m.put<uint8_t>(Mem::C+ControllerPending,1);CHECK(m.fix(Mem::PO).find("setup")!=std::string::npos&&m.get<uint64_t>(Mem::C+ControllerParameter)==Mem::PT);}
@@ -178,7 +183,7 @@ void checks(){
     // Their own arena loads (pool by kind), roaming.
     {Run r;
      auto o=r.place(Kind::Octopus,2);auto q=r.place(Kind::Quad,3);CHECK(o.size()==2&&q.size()==3);r.steps(120);
-     CHECK(r.g.count("load octopus 2")==1&&r.g.count("load quad 3")==1&&r.g.count("spawn octopus roam")==2&&r.g.count("spawn quad roam")==3);
+     CHECK(r.g.count("load octopus 8")==1&&r.g.count("load quad 8")==1&&r.g.count("spawn octopus roam")==2&&r.g.count("spawn quad roam")==3);
      CHECK(r.d.releaseAll()==5);r.steps(40);CHECK(r.g.count("unload octopus")==1&&r.g.count("unload quad")==1&&r.in(State::Gone)==5);}
     {auto c=parse("bossplace octopus 2 1 2 3 spread 50 run","run");CHECK(c&&c->placement.kind==Kind::Octopus&&c->placement.count==2&&c->placement.spread==50);
      CHECK(kindNamed("quad")==Kind::Quad&&catcherType(Kind::Octopus)==0&&catcherType(Kind::Quad)==1&&kindNamed("ghost")==Kind::Ghost&&catcherType(Kind::Ghost)==4);}
@@ -231,4 +236,16 @@ void spheres(){
     PlacedSpheres p;p.mark({700,252,160},1000);p.mark({700.4,252,160},2000);CHECK(p.centres(2000).size()==1);
     CHECK(p.centres(2000+SphereKeepMs).size()==1&&p.centres(2001+SphereKeepMs).empty());
 }
-int main(){checks();quadChecks();anchorChecks();ghostTrace();spheres();if(failures)return 1;std::puts("boss API tests passed");}
+// scenefog off: a placed fight's parameter that reads 0 set to 1; one the game set already left alone; put back once no
+// placed fight uses it, and at scenefog on.
+void sceneFog(){
+    std::map<uint64_t,uint8_t> m{{0x1000+ParameterNoWeather,0},{0x2000+ParameterNoWeather,1},{0x3000+ParameterNoWeather,0}};
+    auto read=[&](uint64_t at,uint8_t& v){auto it=m.find(at);if(it==m.end())return false;v=it->second;return true;};
+    auto write=[&](uint64_t at,uint8_t v){m[at]=v;};
+    SceneFog f;CHECK(f.step({0x1000},read,write).empty()&&m[0x1000+ParameterNoWeather]==0);   // on: nothing
+    f.want(true);auto l=f.step({0x1000,0x2000,0x3000},read,write);
+    CHECK(l.size()==2&&m[0x1000+ParameterNoWeather]==1&&m[0x3000+ParameterNoWeather]==1&&f.set().size()==2);
+    l=f.step({0x1000,0x2000},read,write);CHECK(l.size()==1&&m[0x3000+ParameterNoWeather]==0&&m[0x2000+ParameterNoWeather]==1);   // 0x3000's fight ended
+    f.want(false);f.step({0x1000,0x2000},read,write);CHECK(m[0x1000+ParameterNoWeather]==0&&m[0x2000+ParameterNoWeather]==1&&f.set().empty());
+}
+int main(){checks();quadChecks();anchorChecks();ghostTrace();spheres();sceneFog();if(failures)return 1;std::puts("boss API tests passed");}
