@@ -37,6 +37,9 @@ namespace mod::spawnreg {
 using Vec3=std::array<double,3>;   // the game's axes: x, y on the ground, z up (metres)
 using spawnkinds::Behaviour;using spawnkinds::Family;
 constexpr uint64_t PlaceMs=60000,LoadMs=90000,RetryMs=1000,SettleMs=5000,ReleaseMs=60000;
+// Speed: a load is polled every PollMs; a kind's load is kept LingerMs after its last group went (the next group of the
+// kind is placed at once); `spawnpreload` keeps a kind's load wanted for PreloadMs.
+constexpr uint64_t PollMs=250,LingerMs=120000,PreloadMs=600000;
 constexpr uint32_t TagMax=0xffffff;
 enum class Result:uint8_t {Ok,Waiting,Refused};
 enum class State:uint8_t {Queued,Placing,Alive,Releasing,Gone,Refused};
@@ -44,7 +47,8 @@ const char* name(State);
 struct Placement {std::string kind;Vec3 at{};uint32_t count=1;double spread=-1;Behaviour behaviour=Behaviour::Roam;float yaw=0;
     std::string owner="lab";   // spread < 0: the kind's default; owner: "lab", "tag:K" (a job trap), "editor"
     bool force=false;};        // lab only (`spawn ... force`, owner "lab"): a kind refused in this build is placed anyway, for probes
-struct Group {uint32_t key=0;Placement p;State state=State::Queued;std::string why;std::vector<uint64_t> members;uint32_t alive=0,coming=0;uint64_t since=0,retry=0,releasing=0;};
+struct Group {uint32_t key=0;Placement p;State state=State::Queued;std::string why;std::vector<uint64_t> members;uint32_t alive=0,coming=0;uint64_t since=0,retry=0,releasing=0;
+    uint64_t asked=0;bool told=false;};   // asked: the first step that saw it (its 'ready in N ms'), told: said
 // One family's spawner, as the caller provides it.
 struct Backend {
     bool pooled=false;   // the registry streams the kind with a pool (load / loaded / unload); false: it is resident or the spawner loads itself
@@ -81,12 +85,17 @@ public:
     // Free weapon slots of the game's 288 (muleat.h: every armed body takes some); -1 unreadable. Set by the caller.
     std::function<int64_t()> slots;
     std::function<std::string()> slotsText;   // the whole line instead (weaponslots.h text: the 288 and the overflow)
-    bool busy()const;            // a group not gone or refused, or a load not given back
+    bool busy()const;            // a group not gone or refused, or a load not given back (a lingering one is not busy)
+    // Loads a pooled kind ahead of its groups (`spawnpreload`), kept for PreloadMs; false when the kind is not pooled here.
+    bool preload(const std::string& kind,uint64_t now);
+    uint64_t lingerMs=LingerMs;  // how long an idle load is kept (tests set 0)
+    std::function<void(const std::string&)> note;   // timing lines ("ready in N ms"), when set
     uint32_t wanted(const std::string& kind)const;   // alive or queued of the kind (members asked)
     uint32_t pool(const std::string& kind)const{auto it=loads_.find(kind);return it==loads_.end()?0:it->second.pool;}
     bool loaded(const std::string& kind)const{auto it=loads_.find(kind);return it!=loads_.end()&&it->second.state==Load::Ready;}
 private:
-    struct Load {enum S:uint8_t {None,Loading,Ready} state=None;uint32_t pool=0;uint64_t since=0,retry=0;bool stale=false;};
+    struct Load {enum S:uint8_t {None,Loading,Ready} state=None;uint32_t pool=0;uint64_t since=0,retry=0,idle=0;bool stale=false;};
+    std::map<std::string,uint64_t> preloads_;   // kind -> until
     std::array<Backend,4> backends_;std::map<uint32_t,Group> groups_;std::map<std::string,Load> loads_;uint32_t next_=1;
     uint64_t porter_=0,manager_=0,settled_=0;bool seen_=false,between_=false;
     void forget(const std::string& why);
@@ -144,8 +153,20 @@ private:
 std::optional<bool> parseHandsWatch(const std::string&,const std::string& stamp);
 // `huntnear STAMP` (lab): the nearest gazer already hunting brought 2 m from the porter (btareas.h huntNear).
 bool parseHuntNear(const std::string&,const std::string& stamp);
+// ---- Hold for walking kinds (soldiers of every era, MULEs, Demens) ----
+// warriorat hands soldiers the nearest loaded patrol path (live sc4: its first node 1276,110, far from the point) and
+// MULEs keep their own AI: they walk off and onto the porter. A group placed with `hold` keeps each member near its home:
+// member i of n on a ring of LeashRingM around the group's point (the point for one); a member farther than LeashM from
+// its home (on the ground plane) is moved back with the MULE actor's own teleport (it puts the place on the navigation
+// mesh). Members whose place is unknown are left alone. The moves, in order.
+constexpr double LeashM=6,LeashRingM=3;constexpr uint64_t LeashEveryMs=500;
+struct LeashMove {size_t index=0;Vec3 to{};};
+Vec3 leashHome(const Vec3& point,size_t index,size_t count);
+std::vector<LeashMove> leash(const Vec3& point,const std::vector<std::optional<Vec3>>& at);
 // `scenefog off|on STAMP`: true for off (the placed fights' own weather kept off), false for on; nullopt: not this line.
 std::optional<bool> parseSceneFog(const std::string&,const std::string& stamp);
+// `spawnpreload KIND[,KIND...] STAMP`: the kinds whose files are loaded ahead of their groups (unknown names kept: the caller says why).
+std::optional<std::vector<std::string>> parsePreload(const std::string&,const std::string& stamp);
 enum class Verb:uint8_t {Spawn,Census,Despawn};
 struct Command {Verb verb=Verb::Census;Placement placement;std::optional<uint32_t> key,tag;bool all=false;};
 std::optional<Command> parse(const std::string&,const std::string& stamp);

@@ -33,6 +33,7 @@ size_t Director::queued(Kind k)const{return size_t(std::count_if(bosses_.begin()
 bool Director::busy()const{
     for(const auto& [k,b]:bosses_)if(b.state!=State::Gone&&b.state!=State::Refused)return true;
     for(const auto& l:loads_)if(l.state!=Load::None)return true;
+    for(auto t:preUntil_)if(t)return true;
     return false;
 }
 std::vector<uint32_t> Director::place(const Placement& p,std::string& why){
@@ -89,6 +90,7 @@ size_t Director::releaseAll(){size_t n=0;std::string why;for(auto& [k,b]:bosses_
 void Director::forget(const std::string& why){
     for(auto& [k,b]:bosses_)if(b.state!=State::Gone&&b.state!=State::Refused){b.state=b.state==State::Queued?State::Refused:State::Gone;b.why=why;}
     for(auto& l:loads_)if(l.state!=Load::None)l.stale=true;
+    preUntil_.fill(0);
 }
 bool Director::stepKind(Kind k,const Exec& x,uint64_t now){
     auto& L=loads_[size_t(k)];std::string why;
@@ -102,13 +104,22 @@ bool Director::stepKind(Kind k,const Exec& x,uint64_t now){
 #ifndef MUTANT_BOSSAPI_STALE
     if(L.stale)return unload();   // the old world's: given back before anything else of the kind
 #endif
-    if(!wanted){if(L.state==Load::Ready||L.state==Load::Loading)return unload();return false;}
+    if(preUntil_[size_t(k)]&&now>=preUntil_[size_t(k)])preUntil_[size_t(k)]=0;
+    const bool preloaded=preUntil_[size_t(k)]!=0;
+    if(!wanted&&!preloaded){
+        if(L.state!=Load::Ready&&L.state!=Load::Loading)return false;
+        if(!L.idle)L.idle=now;
+#ifndef MUTANT_BOSSAPI_NO_LINGER
+        if(L.state==Load::Ready&&now-L.idle<lingerMs)return false;   // kept a while: the next boss of the kind at once
+#endif
+        return unload();}
+    L.idle=0;
     if(L.state==Load::None){
-        if(!waiting)return false;
+        if(!waiting&&!preloaded)return false;
 #ifndef MUTANT_BOSSAPI_POOL_EXACT
-        const uint32_t pool=k==Kind::Ghost?uint32_t(wanted):std::max<uint32_t>(uint32_t(wanted),PoolHeadroom);
+        const uint32_t pool=k==Kind::Ghost?uint32_t(std::max<size_t>(wanted,1)):std::max<uint32_t>(uint32_t(wanted),PoolHeadroom);
 #else
-        const uint32_t pool=uint32_t(wanted);
+        const uint32_t pool=uint32_t(std::max<size_t>(wanted,1));
 #endif
         const auto r=x.load(k,pool,why);
         if(r==Result::Refused){refuseQueued("the arena load was refused: "+why);return true;}
@@ -118,7 +129,7 @@ bool Director::stepKind(Kind k,const Exec& x,uint64_t now){
         const auto r=x.loaded(k,why);
         if(r==Result::Ok){L.state=Load::Ready;x.log(std::string("BOSSAPI ")+name(k)+": arena loaded, pool "+std::to_string(L.pool)+"\n");return true;}
         if(r==Result::Refused||now-L.since>LoadMs){refuseQueued("the arena did not load: "+why);L.stale=true;return true;}
-        L.retry=now+RetryMs;return true;}
+        L.retry=now+PollMs;return true;}
     if(L.state!=Load::Ready||!waiting)return false;
     // A pool too small: the unit is made once from R+0x20, and one resource never gets a second unit.
     if(wanted>L.pool){
