@@ -13,18 +13,70 @@ ifeq ($(COOP_RELEASE),1)
 FLAGS += -DCOOP_RELEASE
 endif
 WINFLAGS = $(FLAGS) -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
-SRC = writewatch.cpp trapsteer.cpp groundz.cpp moverclamp.cpp whaleclamp.cpp mulepool.cpp weaponslots.cpp spawnreg.cpp btareas.cpp muleat.cpp bossapi.cpp unitcensus.cpp godmode.cpp multiboss.cpp bosstrap.cpp humanload.cpp arenakinds.cpp arenaload.cpp arenaplan.cpp bossstate.cpp roomexit.cpp vehiclebody.cpp death_pose.cpp photo_mode.cpp groupmules.cpp quickchat.cpp colours.cpp carryplayer.cpp board.cpp roster.cpp together.cpp parked.cpp groupscan.cpp zipline_levels.cpp ziplines.cpp groupvoidouts.cpp travel.cpp spectate.cpp structure_social.cpp groupmarkers.cpp groupfootpaths.cpp groupsignals.cpp handover.cpp vehicleload.cpp lostcargo.cpp groupsupply.cpp groupwear.cpp groupsigns.cpp rescue.cpp bodylod.cpp groupreplay.cpp replayhooks.cpp grouporders.cpp grouppings.cpp roadshare.cpp groupevents.cpp othervehicles.cpp groupcargo.cpp livebuild.cpp serverworld.cpp mapicons.cpp hudmarkers.cpp reptrace.cpp repguard.cpp groupweather.cpp route.cpp jobs.cpp hostile.cpp jobaction.cpp jobrunner.cpp jobclient.cpp jobboard.cpp jobeditor.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c testmode.cpp offer_strand.cpp received.cpp own_strand.cpp strand_notices.cpp others.cpp crowd.cpp fights.cpp storyboss.cpp ../core/broadcast_client.cpp mule_goal.cpp spawners.cpp enemy_poses.cpp rewards.cpp signals.cpp ui.cpp orderload.cpp carts.cpp wheels.cpp controls.cpp voidout.cpp passenger.cpp carry_place.cpp roads.cpp bts.cpp enemies.cpp orders.cpp story.cpp ../launcher/saves.cpp vitals.cpp online.cpp notice.cpp help.cpp dialog.cpp debugmenu.cpp commands.cpp serverinfo.cpp playerstats.cpp chat.cpp nametag.cpp likes.cpp cargo_stack.cpp weather.cpp ride.cpp environment.cpp join.cpp game_thread.cpp puppet.cpp double.cpp body.cpp gear.cpp outfit.cpp pad.cpp cargo.cpp carry_visual.cpp marker.cpp structures.cpp vehicle.cpp discovery.cpp mod.cpp config.cpp providers.cpp pose.cpp ../core/core.cpp freebuild.cpp gestures.cpp multitarget.cpp mstate.cpp
-HEADERS = writewatch.h trapsteer.h moverclamp.h whaleclamp.h mulepool.h weaponslots.h spawnreg.h spawnkinds.h trapopts.h assets.h btareas.h muleat.h bossapi.h unitcensus.h godmode.h multiboss.h bosstrap.h humanload.h arenakinds.h arenaload.h arenaplan.h bossstate.h roomexit.h vehiclebody.h reload.h fast_timers.h death_pose.h photo_mode.h groupmules.h quickchat.h colours.h ../world/colours.h carryplayer.h board.h ../world/board.h roster.h together.h parked.h groupscan.h zipline_levels.h ziplines_fixture.h ziplines.h groupvoidouts.h ../world/voidouts.h travel.h spectate.h structure_social.h livebuild.h groupmarkers.h groupfootpaths.h groupsignals.h handover.h vehicleload.h lostcargo.h groupsupply.h groupwear.h groupsigns.h rescue.h bodylod.h groupreplay.h replayhooks.h groupevents.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h jobs.h storyjobs.inc hostile.h jobaction.h jobrunner.h jobclient.h jobboard.h jobeditor.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h storyboss.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h spawners.h enemy_poses.h rewards.h signals.h ui.h orderload.h carts.h wheels.h controls.h link.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h commands.h serverinfo.h playerstats.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h outfit.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h identity.h ../core/core.h ../core/build_id.h freebuild.h gestures.h multitarget.h mstate.h mstate_glue.inc
+SRC = hotload.cpp hotload_host.cpp trapsteer.cpp groundz.cpp moverclamp.cpp whaleclamp.cpp mulepool.cpp weaponslots.cpp spawnreg.cpp btareas.cpp muleat.cpp bossapi.cpp unitcensus.cpp godmode.cpp multiboss.cpp bosstrap.cpp humanload.cpp arenakinds.cpp arenaload.cpp arenaplan.cpp bossstate.cpp roomexit.cpp vehiclebody.cpp death_pose.cpp photo_mode.cpp groupmules.cpp quickchat.cpp colours.cpp carryplayer.cpp board.cpp roster.cpp together.cpp parked.cpp groupscan.cpp zipline_levels.cpp ziplines.cpp groupvoidouts.cpp travel.cpp spectate.cpp structure_social.cpp groupmarkers.cpp groupfootpaths.cpp groupsignals.cpp handover.cpp vehicleload.cpp lostcargo.cpp groupsupply.cpp groupwear.cpp groupsigns.cpp rescue.cpp bodylod.cpp groupreplay.cpp replayhooks.cpp grouporders.cpp grouppings.cpp roadshare.cpp groupevents.cpp othervehicles.cpp groupcargo.cpp livebuild.cpp serverworld.cpp mapicons.cpp hudmarkers.cpp reptrace.cpp repguard.cpp groupweather.cpp route.cpp jobs.cpp hostile.cpp jobaction.cpp jobrunner.cpp jobclient.cpp jobboard.cpp jobeditor.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c testmode.cpp offer_strand.cpp received.cpp own_strand.cpp strand_notices.cpp others.cpp crowd.cpp fights.cpp storyboss.cpp ../core/broadcast_client.cpp mule_goal.cpp spawners.cpp enemy_poses.cpp rewards.cpp signals.cpp ui.cpp orderload.cpp carts.cpp wheels.cpp controls.cpp voidout.cpp passenger.cpp carry_place.cpp roads.cpp bts.cpp enemies.cpp orders.cpp story.cpp ../launcher/saves.cpp vitals.cpp online.cpp notice.cpp help.cpp dialog.cpp debugmenu.cpp commands.cpp serverinfo.cpp playerstats.cpp chat.cpp nametag.cpp likes.cpp cargo_stack.cpp weather.cpp ride.cpp environment.cpp join.cpp game_thread.cpp puppet.cpp double.cpp body.cpp gear.cpp outfit.cpp pad.cpp cargo.cpp carry_visual.cpp marker.cpp structures.cpp vehicle.cpp discovery.cpp mod.cpp config.cpp providers.cpp pose.cpp ../core/core.cpp freebuild.cpp gestures.cpp multitarget.cpp writewatch.cpp mstate.cpp
+HEADERS = hotload.h hotload_host.h hotload_name.h modfeat_abi.h trapsteer.h moverclamp.h whaleclamp.h mulepool.h weaponslots.h spawnreg.h spawnkinds.h trapopts.h assets.h btareas.h muleat.h bossapi.h unitcensus.h godmode.h multiboss.h bosstrap.h humanload.h arenakinds.h arenaload.h arenaplan.h bossstate.h roomexit.h vehiclebody.h reload.h fast_timers.h death_pose.h photo_mode.h groupmules.h quickchat.h colours.h ../world/colours.h carryplayer.h board.h ../world/board.h roster.h together.h parked.h groupscan.h zipline_levels.h ziplines_fixture.h ziplines.h groupvoidouts.h ../world/voidouts.h travel.h spectate.h structure_social.h livebuild.h groupmarkers.h groupfootpaths.h groupsignals.h handover.h vehicleload.h lostcargo.h groupsupply.h groupwear.h groupsigns.h rescue.h bodylod.h groupreplay.h replayhooks.h groupevents.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h jobs.h storyjobs.inc hostile.h jobaction.h jobrunner.h jobclient.h jobboard.h jobeditor.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h storyboss.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h spawners.h enemy_poses.h rewards.h signals.h ui.h orderload.h carts.h wheels.h controls.h link.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h commands.h serverinfo.h playerstats.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h outfit.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h identity.h ../core/core.h ../core/build_id.h freebuild.h gestures.h multitarget.h writewatch.h mstate.h mstate_glue.inc
 build:
 	mkdir -p $@
 identity:
 	python3 -B generate_discovery_signatures.py
 	python3 build_id.py
 	python3 ../core/build_id.py
-all: identity build/puppet-test.exe build/mod.dll build/mod_probe.exe build/mod-no-build.dll build/mod-no-interpolation.dll build/coop-partner.exe build/coop-swarm.exe
+all: identity build/puppet-test.exe build/mod.dll build/modfeat.dll build/mod_probe.exe build/mod-no-build.dll build/mod-no-interpolation.dll build/coop-partner.exe build/coop-swarm.exe
 # MOD_VERSION_RES: the release's VERSIONINFO resource object (tools/release.sh), empty otherwise.
 build/mod.dll: $(SRC) $(HEADERS) | build
 	$(MINGW) $(WINFLAGS) -shared $(SRC) $(MOD_VERSION_RES) -o $@ -lws2_32 -lbcrypt -lwinmm
+# The reloadable feature module (modfeat.cpp; docs/design/hot-reload.md): lab only, never in the release archive
+# (tools/release.sh packs mod.dll by name). MODFEAT_BUILD=TEXT names the build in its `FEAT ... build TEXT` lines.
+MODFEAT_FLAGS = -std=c++17 -O2 -Wall -Wextra -Wpedantic -fvisibility=hidden
+MODFEAT_WINFLAGS = $(MODFEAT_FLAGS) -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
+build/modfeat.dll: modfeat.cpp modfeat_abi.h | build
+	$(MINGW) $(MODFEAT_WINFLAGS) $(if $(MODFEAT_BUILD),'-DMODFEAT_BUILD="$(MODFEAT_BUILD)"') -shared $< -o $@
+# Game-free tests: the resident core (hotload_test.cpp, its mutants), then the host loading, reloading and unloading
+# test builds of the module for real (hotload_host_test.cpp): with dlopen here, and as Windows DLLs through
+# LoadLibrary/FreeLibrary when this runs in WSL with Windows interop (skipped elsewhere).
+HOTLOAD_SRC = hotload_test.cpp hotload.cpp
+HOTLOAD_HOST_SRC = hotload_host_test.cpp hotload_host.cpp hotload.cpp
+HOTLOAD_MUTANTS = HOTLOAD_NAME_ANY HOTLOAD_OVERLAP HOTLOAD_EXPECT_IGNORED HOTLOAD_RESTORE_BLIND HOTLOAD_NO_RESTORE HOTLOAD_NO_REFSCAN HOTLOAD_SCHEMA_ANY HOTLOAD_DETACH_SKIPPED HOTLOAD_UNLOAD_UNVERIFIED HOTLOAD_REENTRANT HOTLOAD_STAGE_AFTER_DETACH
+MODFEAT_SO = $(CXX) $(MODFEAT_FLAGS) -fPIC -fno-gnu-unique -shared -DMODFEAT_TEST
+MODFEAT_TEST_DLL = $(MINGW) $(MODFEAT_WINFLAGS) -shared -DMODFEAT_TEST
+build/hotload-test: $(HOTLOAD_SRC) hotload.h hotload_name.h | build
+	$(CXX) $(FLAGS) $(HOTLOAD_SRC) -o $@
+build/modfeat-test-a.so: modfeat.cpp modfeat_abi.h | build
+	$(MODFEAT_SO) '-DMODFEAT_BUILD="A"' $< -o $@
+build/modfeat-test-b.so: modfeat.cpp modfeat_abi.h | build
+	$(MODFEAT_SO) '-DMODFEAT_BUILD="B"' $< -o $@
+build/modfeat-test-badabi.so: modfeat.cpp modfeat_abi.h | build
+	$(MODFEAT_SO) -DMODFEAT_TEST_BAD_ABI $< -o $@
+build/modfeat-test-noattach.so: modfeat.cpp modfeat_abi.h | build
+	$(MODFEAT_SO) -DMODFEAT_TEST_NOATTACH $< -o $@
+build/modfeat-test-a.dll: modfeat.cpp modfeat_abi.h | build
+	$(MODFEAT_TEST_DLL) '-DMODFEAT_BUILD="A"' $< -o $@
+build/modfeat-test-b.dll: modfeat.cpp modfeat_abi.h | build
+	$(MODFEAT_TEST_DLL) '-DMODFEAT_BUILD="B"' $< -o $@
+build/modfeat-test-badabi.dll: modfeat.cpp modfeat_abi.h | build
+	$(MODFEAT_TEST_DLL) -DMODFEAT_TEST_BAD_ABI $< -o $@
+build/modfeat-test-noattach.dll: modfeat.cpp modfeat_abi.h | build
+	$(MODFEAT_TEST_DLL) -DMODFEAT_TEST_NOATTACH $< -o $@
+build/hotload-host-test: $(HOTLOAD_HOST_SRC) hotload.h hotload_host.h hotload_name.h modfeat_abi.h | build
+	$(CXX) $(FLAGS) $(HOTLOAD_HOST_SRC) -o $@ -ldl
+build/hotload-host-test.exe: $(HOTLOAD_HOST_SRC) hotload.h hotload_host.h hotload_name.h modfeat_abi.h | build
+	$(MINGW) $(WINFLAGS) $(HOTLOAD_HOST_SRC) -o $@
+HOTLOAD_SO = build/modfeat-test-a.so build/modfeat-test-b.so build/modfeat-test-badabi.so build/modfeat-test-noattach.so
+HOTLOAD_DLL = build/modfeat-test-a.dll build/modfeat-test-b.dll build/modfeat-test-badabi.dll build/modfeat-test-noattach.dll
+.PHONY: hotload-test hotload-windows-test
+hotload-test: build/hotload-test build/hotload-host-test $(HOTLOAD_SO) build/modfeat.dll
+	./build/hotload-test
+	python3 -B mutants.py --sources "$(HOTLOAD_SRC)" --prefix build/mutant-hotload- $(HOTLOAD_MUTANTS) && echo KILLED $(words $(HOTLOAD_MUTANTS)) hotload mutants
+	./build/hotload-host-test build/hotload-host build .so > build/hotload-host.log || { tail -20 build/hotload-host.log; exit 1; }
+	tail -1 build/hotload-host.log
+	python3 -B mutants.py --sources "$(HOTLOAD_HOST_SRC)" --args "build/hotload-host-mutant build .so" --prefix build/mutant-hotload-host- HOTLOAD_KEEP_STAGED && echo KILLED MUTANT_HOTLOAD_KEEP_STAGED
+	$(MAKE) hotload-windows-test
+hotload-windows-test: build/hotload-host-test.exe $(HOTLOAD_DLL)
+	@if [ -x /mnt/c/Windows/System32/cmd.exe ]; then \
+	  ./build/hotload-host-test.exe "$$(wslpath -w "$(CURDIR)/build/hotload-host-win")" "$$(wslpath -w "$(CURDIR)/build")" .dll > build/hotload-host-win.log 2>&1 || { tail -20 build/hotload-host-win.log; exit 1; }; \
+	  echo "windows: $$(tail -1 build/hotload-host-win.log)"; \
+	else echo "SKIP hotload windows host test: no Windows interop"; fi
+test: hotload-test
 # Test-only reload artifacts never enter all or the release archive.
 build/mod-hot-reload.dll: $(SRC) $(HEADERS) reload.h | build
 	$(MINGW) $(WINFLAGS) -DCOOP_TEST_HOT_RELOAD -shared $(SRC) -o $@ -lws2_32 -lbcrypt -lwinmm
