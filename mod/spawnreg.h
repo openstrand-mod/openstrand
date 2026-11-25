@@ -175,6 +175,8 @@ std::vector<Vec3> onGround(std::vector<Vec3> points,const GroundFn&);
 std::vector<LeashMove> leash(const Vec3& point,const std::vector<std::optional<Vec3>>& at);
 // `scenefog off|on STAMP`: true for off (the placed fights' own weather kept off), false for on; nullopt: not this line.
 std::optional<bool> parseSceneFog(const std::string&,const std::string& stamp);
+// `spawnmode on|off STAMP`: the spawn mode held on (true) or let go (false) by the lab, as the Strandbox opening does.
+std::optional<bool> parseSpawnMode(const std::string&,const std::string& stamp);
 // `spawnpreload KIND[,KIND...] STAMP`: the kinds whose files are loaded ahead of their groups (unknown names kept: the caller says why).
 std::optional<std::vector<std::string>> parsePreload(const std::string&,const std::string& stamp);
 enum class Verb:uint8_t {Spawn,Census,Despawn};
