@@ -915,6 +915,13 @@ struct Runtime final:ds::Transport {
     struct OptState {uint64_t entity=0,param=0,since=0,next=0,checkAt=0;float scale=0;bool applied=false,asleep=false,woken=false,checked=false;mod::bossapi::Vec3 at{};};
     std::map<uint32_t,OptState> optStates;
     uint8_t* paramPool=nullptr;size_t paramUsed=0;static constexpr size_t ParamSlots=128;   // private parameters: mod memory, never freed
+    static uint8_t* newParamPool(size_t n){   // committed read-write mod memory (the game reads it through the component)
+#ifdef _WIN32
+        return static_cast<uint8_t*>(VirtualAlloc(nullptr,n,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE));
+#else
+        return static_cast<uint8_t*>(std::calloc(1,n));
+#endif
+    }
     // A held boss's territory: its fight ends when the porter leaves it (live sc5, sc6: the quad's 140 m ended at 173 m;
     // the titans' 400 m never did). Its radius T+0x80 raised to bossapi::HeldTerritoryM for held fights, the original
     // written back when the kind's arena is given back (territory -> original radius).
@@ -961,7 +968,7 @@ struct Runtime final:ds::Transport {
                     const uint64_t c=ba::componentOf(*sampler,b.entity,ba::BaseComponentType,why);uint64_t P=0,actor=0;
                     if(c&&sampler->readStrict(c+ba::CompParam,&P,8)&&P&&sampler->readStrict(c+ba::CompActor,&actor,8)){
                         const size_t size=ba::paramSize(*sampler,P,why);
-                        if(size&&(paramPool||(paramPool=static_cast<uint8_t*>(VirtualAlloc(nullptr,ParamSlots*ba::ParamMax,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE))))&&paramUsed<ParamSlots){
+                        if(size&&(paramPool||(paramPool=newParamPool(ParamSlots*ba::ParamMax)))&&paramUsed<ParamSlots){
                             std::vector<uint8_t> bytes(size);
                             if(sampler->readStrict(P,bytes.data(),size)){
                                 const auto what=ba::privateParam(bytes,b.opts,held?ba::HeldTerritoryM:0);
