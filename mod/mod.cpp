@@ -1431,7 +1431,7 @@ struct Runtime final:ds::Transport {
     // The spawn mode (the Strandbox open, or a job under way; config spawn_preload): every spawnable kind's files loaded at
     // its start with their pools sized up front (spawn_pool, spawn_boss_pool) and held until it ends; then, or at a world
     // change, every idle load is given back at once. The process memory before and after is logged.
-    bool spawnModeOn=false,spawnModeTold=false;uint64_t spawnModeAt=0,spawnModePorter=0;double spawnModeMb=0;std::vector<std::string> spawnModeKinds;
+    bool spawnModeOn=false,spawnModeTold=false,spawnModeLab=false;uint64_t spawnModeAt=0,spawnModePorter=0;double spawnModeMb=0;std::vector<std::string> spawnModeKinds;
     static double processMb(){
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
         PROCESS_MEMORY_COUNTERS_EX m{};if(K32GetProcessMemoryInfo(GetCurrentProcess(),reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&m),sizeof m))return double(m.PrivateUsage)/1048576.0;
@@ -1443,7 +1443,11 @@ struct Runtime final:ds::Transport {
         if(jobGlue)if(const auto* r=jobGlue->runner())job=r->state()==mod::jobs::State::Running||r->state()==mod::jobs::State::Suspended||r->state()==mod::jobs::State::Held||r->state()==mod::jobs::State::Ready;
         const auto l=spawnLook();const auto going=worldGoing();
         const bool world=l.loaded&&!going.first&&!going.second&&l.porter;
-        const bool want=config.spawnPreload&&config.puppetProbe&&!cargoCommand.empty()&&((config.strandbox&&editor)||job)&&world&&(!spawnModeOn||l.porter==spawnModePorter);
+        // The Strandbox counts while it is shown or a draft is open (its key, F6 by default, is a keyboard key read with
+        // the mod's key reader: it needs config strandbox, and a pad script's controller input does not press it), and
+        // `spawnmode on` holds the mode without it (the lab's and the tests').
+        const bool open=editor&&(editor->shown()||editor->active());
+        const bool want=(config.spawnPreload||spawnModeLab)&&config.puppetProbe&&!cargoCommand.empty()&&(open||job||spawnModeLab)&&world&&(!spawnModeOn||l.porter==spawnModePorter);
         if(want&&!spawnModeOn){
             spawnRegSetup();spawnModeOn=true;spawnModeTold=false;spawnModeAt=now;spawnModePorter=l.porter;spawnModeMb=processMb();spawnModeKinds.clear();
             spawnReg.holdPool=config.spawnPool;bosses.poolHeadroom=config.spawnBossPool;bossPoolAsk=std::max(bossPoolAsk,config.spawnBossPool);
@@ -1451,7 +1455,7 @@ struct Runtime final:ds::Transport {
             for(size_t i=0;i<all;++i){const auto* k=mod::spawnkinds::at(i);if(!k||!mod::spawnkinds::ready(*k))continue;
                 if(const auto b=mod::bossapi::kindNamed(k->name)){if(*b==mod::bossapi::Kind::Ghost)continue;bosses.hold(*b);spawnModeKinds.push_back(k->name);++n;}
                 else if(spawnReg.hold(k->name)){spawnModeKinds.push_back(k->name);++n;}}
-            std::ostringstream o;o<<std::fixed<<std::setprecision(0)<<"SPAWNMODE on ("<<(job?"a job":"the Strandbox")<<"): "<<n<<" kinds' files loading, pools "<<config.spawnPool<<" (humans) and "
+            std::ostringstream o;o<<std::fixed<<std::setprecision(0)<<"SPAWNMODE on ("<<(spawnModeLab?"spawnmode on":job?"a job":"the Strandbox")<<"): "<<n<<" kinds' files loading, pools "<<config.spawnPool<<" (humans) and "
                 <<config.spawnBossPool<<" (catchers); MULEs, Demens and BTs are resident or stream with their group; memory "<<spawnModeMb<<" MB\n";note(o.str().c_str());}
         else if(!want&&spawnModeOn){
             spawnReg.releaseHolds();bosses.releaseHolds();spawnModeOn=false;
@@ -9383,7 +9387,14 @@ struct Runtime final:ds::Transport {
                 if(auto c=mod::humanload::parse(text,mod::runStamp()))runHumanLoad(*c,gameContext);
                 if(auto c=mod::bossapi::parse(text,mod::runStamp()))runBossLine(*c);
                 if(auto c=mod::spawnreg::parse(text,mod::runStamp()))runSpawnLine(*c);
-                if(const auto points=mod::groundz::parse(text,mod::runStamp())){
+                if(const auto mode=mod::spawnreg::parseSpawnMode(text,mod::runStamp())){
+                    if(!(config.puppetProbe&&!cargoCommand.empty()))note("SPAWNMODE refused: needs puppet_probe (the lab's command files)\n");
+                    else{spawnModeLab=*mode;note(*mode?"SPAWNMODE asked on: every kind's files load now (as the Strandbox opening does)\n":"SPAWNMODE asked off\n");
+#ifndef MOD_FAKE_NETWORK
+                        if(sampler&&gameContext)tickSpawnMode(mod::nowMs());
+#endif
+                    }}
+                else if(const auto points=mod::groundz::parse(text,mod::runStamp())){
                     if(!(config.puppetProbe&&!cargoCommand.empty()))note("GROUNDZ refused: needs puppet_probe (the lab's command files)\n");
                     else if(!gameContext)note("GROUNDZ refused: not on the game thread\n");
                     else for(const auto& q:*points){const auto g=groundUnder(q[0],q[1],std::isnan(q[2])?std::nullopt:std::optional<double>(q[2]));
@@ -9992,7 +10003,8 @@ struct Runtime final:ds::Transport {
                     }
                     note((o.str()+"\n").c_str());
                 }
-                else if(!id||!anchor.entity||!anchor.pose.available)note("CARGO refused command\n");
+                else if(!id){}   // not a cargo line: another handler's (spawn, scenefog...), which answers itself (live sm1: "CARGO refused command" after each)
+                else if(!anchor.entity||!anchor.pose.available)note("CARGO refused command: the porter is not readable now\n");
                 else {
                     // Two metres behind the porter (the side he just came from is free), half a metre up, upright.
                     auto t=mod::puppet::transform(anchor.pose);double fx=t.rotation[3],fy=t.rotation[4],l=std::hypot(fx,fy);

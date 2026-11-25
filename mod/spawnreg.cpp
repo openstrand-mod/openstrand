@@ -319,6 +319,11 @@ std::optional<std::vector<std::string>> parsePreload(const std::string& line,con
     if(kinds.empty())return std::nullopt;
     return kinds;
 }
+std::optional<bool> parseSpawnMode(const std::string& line,const std::string& stamp){
+    std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
+    if(w.size()!=3||stamp.empty()||w[0]!="spawnmode"||w[2]!=stamp||(w[1]!="on"&&w[1]!="off"))return std::nullopt;
+    return w[1]=="on";
+}
 std::optional<bool> parseSceneFog(const std::string& line,const std::string& stamp){
     std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
     if(w.size()!=3||stamp.empty()||w[0]!="scenefog"||w[2]!=stamp||(w[1]!="off"&&w[1]!="on"))return std::nullopt;
