@@ -135,6 +135,11 @@ std::string anchorPins(const discovery::Sampler&);
 // the point as position), sends it, and checks it was taken (+0x8) and that W+0x158 reads `on` (and W+0xa0's x, y the
 // point's). "" when done, else why.
 std::string whaleAnchor(const discovery::Sampler&,uint64_t entity,const Vec3& at,bool on,const std::function<void(uint64_t,NotifyMessage*)>& send);
+// A held octopus or quad is placed at its point once when it is held (live ch2: the octopus sat where its fight put it,
+// 20 m from the porter, and never moved again, so no clamp ever saw a write): the engine's entity transform setter
+// 0x22dff80(E, &transform) with the entity's own basis and the point as position. "" when done, else why.
+constexpr uint64_t SetTransform=0x22dff80;
+std::string placeAt(const discovery::Sampler&,uint64_t entity,const Vec3& at,const std::function<void(uint64_t,const Transform*)>& set);
 int whaleAnchored(const discovery::Sampler&,uint64_t entity);
 
 // ---- The lab lines ----

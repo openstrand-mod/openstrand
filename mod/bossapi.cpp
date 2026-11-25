@@ -147,7 +147,7 @@ void Director::step(const Look& look,const Exec& x,uint64_t now){
 #endif
         std::string why;
 #ifndef MUTANT_BOSSAPI_ANCHOR_RELEASE
-        if(b.anchored&&!b.ended&&x.anchor){std::string w;if(x.anchor(key,b.at,false,w)==Result::Ok)x.log("BOSSAPI "+hex(key)+" whale hold cleared\n");b.anchored=false;}
+        if(b.anchored&&!b.ended&&x.anchor){std::string w;if(x.anchor(key,b.at,false,w)==Result::Ok)x.log("BOSSAPI "+hex(key)+" "+name(b.kind)+" hold cleared\n");b.anchored=false;}
 #endif
         const auto r=x.end(key,why);
         if(r==Result::Ok){b.state=State::Gone;b.why=b.ended?"its fight ended (its territory dropped)":"released";x.log("BOSSAPI "+hex(key)+" "+b.why+"\n");}
@@ -276,6 +276,18 @@ std::string whaleAnchor(const discovery::Sampler& s,uint64_t entity,const Vec3& 
     uint8_t flag=2;if(!rd(s,w+WhaleOverrideOn,flag)||flag!=(on?1:0))return "W+0x158 reads "+std::to_string(flag)+" after the message";
     if(on){double xy[2]{};if(!s.readStrict(w+WhaleOverride,xy,16)||std::fabs(xy[0]-at[0])>0.01||std::fabs(xy[1]-at[1])>0.01)return "W+0xa0 does not read the point back";}
 #endif
+    return {};
+}
+std::string placeAt(const discovery::Sampler& s,uint64_t entity,const Vec3& at,const std::function<void(uint64_t,const Transform*)>& set){
+#ifndef MUTANT_BOSSAPI_PLACE_PIN
+    static const uint8_t head[]={0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x99,0x88,0x02,0x00,0x00};
+    uint8_t got[sizeof head]{};if(!s.readStrict(s.base+SetTransform,got,sizeof got)||std::memcmp(got,head,sizeof got))return "the entity transform setter 0x22dff80 differs from build 13300582";
+#endif
+    for(double v:at)if(!std::isfinite(v)||std::fabs(v)>100000)return "the point is out of range";
+    Transform t{};if(!s.readStrict(entity+EntityPosition,t.position,24)||!s.readStrict(entity+EntityBasis,t.basis,36))return "the entity's transform is unreadable";
+    for(size_t i=0;i<3;++i)t.position[i]=at[i];
+    set(entity,&t);
+    double back[2]{};if(!s.readStrict(entity+EntityPosition,back,16)||std::fabs(back[0]-at[0])>0.01||std::fabs(back[1]-at[1])>0.01)return "the entity does not read the point back";
     return {};
 }
 std::optional<Command> parse(const std::string& line,const std::string& stamp){

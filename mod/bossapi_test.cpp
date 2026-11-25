@@ -79,6 +79,14 @@ void anchorChecks(){
     CHECK(seen.vtable==Mem::B+NotifyVtable&&seen.hash==OverridePosition&&seen.payload==1&&seenPos[0]==500&&seenPos[1]==600&&seenPos[2]==40&&seenBasis0==1.f&&whaleAnchored(s,Mem::E)==1);
     CHECK(whaleAnchor(s,Mem::E,{500,600,40},false,send).empty()&&seen.payload==0&&seen.transform==0&&whaleAnchored(s,Mem::E)==0);
     take=false;CHECK(whaleAnchor(s,Mem::E,{1,2,3},true,send).find("did not take")!=std::string::npos);take=true;
+    // placeAt: the setter's prologue checked, the entity's own basis kept, the point as position, read back.
+    {const uint8_t head[]={0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x99,0x88,0x02,0x00,0x00};
+     for(size_t i=0;i<sizeof head;++i)m.m[Mem::B+SetTransform+i]=head[i];
+     float basis0=0;auto set=[&](uint64_t e,const Transform* tr){for(int i=0;i<3;++i)m.put<double>(e+EntityPosition+8*uint64_t(i),tr->position[i]);basis0=tr->basis[0];};
+     CHECK(placeAt(s,Mem::E,{1211,315,149},set).empty()&&m.get<double>(Mem::E+EntityPosition)==1211&&basis0==1.f);
+     CHECK(placeAt(s,Mem::E,{1211,315,149},[](uint64_t,const Transform*){}).empty());   // already there: reads back
+     CHECK(placeAt(s,Mem::E,{900,315,149},[](uint64_t,const Transform*){}).find("read the point back")!=std::string::npos);
+     m.m[Mem::B+SetTransform+2]=0;CHECK(placeAt(s,Mem::E,{1,2,3},set).find("differs")!=std::string::npos);}
     m.m[Mem::B+OverrideHandler+3]=0x14;CHECK(whaleAnchor(s,Mem::E,{1,2,3},true,send).find("differs")!=std::string::npos);m.m[Mem::B+OverrideHandler+3]=0x13;
     m.object(W,0x3e00100);m.put<uint64_t>(W+0x48,Mem::E);CHECK(whaleAnchor(s,Mem::E,{1,2,3},true,send).find("DSCatcherWhaleComponent")!=std::string::npos);
 }

@@ -1024,6 +1024,10 @@ struct Runtime final:ds::Transport {
                 if(!mod::moverclamp::installed()){try{mod::moverclamp::install(*sampler);note("MOVERCLAMP held catchers kept within 20 m of their points (the mover's commit and the entity transform setter)\n");}
                     catch(const std::exception& e){why=std::string("the mover clamp is not installed: ")+e.what();return R::Refused;}}
                 if(!mod::moverclamp::hold(f->entity,at[0],at[1],mod::moverclamp::DefaultRadius)){why="the held table is full";return R::Refused;}
+                // Placed at the point once: the fight put it near the porter (live ch2), and an octopus does not walk.
+                const uint64_t B=sampler->base;
+                const auto placed=ba::placeAt(*sampler,f->entity,at,[B](uint64_t e,const ba::Transform* t){reinterpret_cast<void(*)(uint64_t,const ba::Transform*)>(B+ba::SetTransform)(e,t);});
+                note(("BOSSAPI "+std::string(ba::name(it->second.kind))+(placed.empty()?" placed at its point":" not placed: "+placed)+"; the clamp has moved "+std::to_string(mod::moverclamp::clamped())+" position(s) so far\n").c_str());
                 return R::Ok;}}
             const uint64_t B=sampler->base;
             why=ba::whaleAnchor(*sampler,f->entity,at,on,[B](uint64_t e,ba::NotifyMessage* m){reinterpret_cast<void(*)(uint64_t,ba::NotifyMessage*,int)>(B+ba::SendNotify)(e,m,0);});
