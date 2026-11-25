@@ -57,6 +57,11 @@ std::vector<uint32_t> Director::place(const Placement& p,std::string& why){
     if(p.route.size()==1||p.route.size()>MaxRouteNodes){why="a route has 2 to "+std::to_string(MaxRouteNodes)+" points";return keys;}
     for(const auto& r:p.route)if(!finite(r)){why="a route point is not a finite place";return keys;}
     if(p.follow&&!p.route.empty()){why="a route or follow, not both";return keys;}
+#ifndef MUTANT_BOSSOPT_KINDS
+    if((p.opts.dive>=0||p.opts.fly>=0)&&p.kind!=Kind::Whale){why="dive and fly are the whale's";return keys;}
+    if(p.opts.encounter&&p.kind==Kind::Titan){why="the titan has no catcher parameter of its own to carry an encounter radius";return keys;}
+#endif
+    if(p.opts.life<10||p.opts.life>1000){why="life 10..1000 %";return keys;}
 #ifndef MUTANT_BOSSAPI_GHOST_ONE
     if(p.kind==Kind::Ghost&&alive(Kind::Ghost)+queued(Kind::Ghost)+p.count>1){why="one ghost at a time: its unit is the area file's own, with a pool of 1";return keys;}
 #endif
@@ -66,7 +71,7 @@ std::vector<uint32_t> Director::place(const Placement& p,std::string& why){
 #endif
     for(const auto& at:points(p)){
         const uint32_t key=KeyBase+(next_++%0xfff0);
-        Boss b;b.key=key;b.kind=p.kind;b.behaviour=p.behaviour;b.at=at;b.state=State::Queued;b.radius=p.radius>0?p.radius:HoldRadius;b.route=p.route;b.follow=p.follow;bosses_[key]=b;keys.push_back(key);}
+        Boss b;b.key=key;b.kind=p.kind;b.behaviour=p.behaviour;b.at=at;b.state=State::Queued;b.radius=p.radius>0?p.radius:HoldRadius;b.route=p.route;b.follow=p.follow;b.routeMode=p.routeMode;b.opts=p.opts;bosses_[key]=b;keys.push_back(key);}
     return keys;
 }
 bool Director::present(uint32_t key)const{
@@ -254,6 +259,48 @@ std::vector<Vec3> titanRoute(const std::vector<Vec3>& pts,bool loop){
 #endif
     return r;
 }
+uint64_t componentOf(const discovery::Sampler& s,uint64_t entity,uint64_t type,std::string& why){
+    int32_t n=0;uint64_t array=0;
+    if(!rd(s,entity+0x90,n)||n<0||n>512||!rd(s,entity+0x98,array)||(n&&!array)){why="the entity's components are unreadable";return 0;}
+    uint64_t found=0;size_t count=0;
+    for(int32_t i=0;i<n;++i){uint64_t c=0;if(!rd(s,array+8*uint64_t(i),c)||!c)continue;
+        if(spawners::reflectedType(s,s.base,c)!=type)continue;
+        uint64_t back=0;if(!rd(s,c+0x48,back)||back!=entity)continue;++count;found=c;}
+    if(count!=1){why=std::to_string(count)+" component(s) of type "+hex(type)+" on the entity";return 0;}
+    return found;
+}
+size_t paramSize(const discovery::Sampler& s,uint64_t P,std::string& why){
+    const uint64_t r=spawners::reflectedType(s,s.base,P);if(!r){why="the parameter's type is unreadable";return 0;}
+    const uint64_t d=s.base+r;bool is=r==ParamType;
+#ifndef MUTANT_BOSSOPT_TYPE
+    if(!is){uint16_t nb=0;uint64_t bases=0;
+        if(rd(s,d+6,nb)&&nb<=8&&rd(s,d+0x60,bases)&&bases)for(uint16_t i=0;i<nb&&!is;++i){uint64_t b=0;if(rd(s,bases+0x10*uint64_t(i),b))is=b==s.base+ParamType;}}
+#else
+    is=true;
+#endif
+    if(!is){why="the parameter "+hex(P)+" is not a DSCatcherParameterBaseResource";return 0;}
+    uint32_t size=0;if(!rd(s,d+0x14,size)||size<0xc0||size>ParamMax){why="the parameter's size "+std::to_string(size)+" is out of range";return 0;}
+    return size;
+}
+std::string privateParam(std::vector<uint8_t>& b,const TrapOptions& o,double atLeast){
+    if(b.size()<0xc0)return "too small";
+    auto f=[&](uint64_t at){float v;std::memcpy(&v,b.data()+at,4);return v;};auto put=[&](uint64_t at,float v){std::memcpy(b.data()+at,&v,4);};
+    std::ostringstream w;w.setf(std::ios::fixed);w.precision(0);
+    if(o.life!=100){const float a=f(ParamMaxLife);
+#ifndef MUTANT_BOSSOPT_LIFE
+        put(ParamMaxLife,a*float(o.life)/100.f);
+#endif
+        w<<"life "<<o.life<<" %: MaxLife "<<a<<" -> "<<f(ParamMaxLife)<<"; ";}
+    const float active=f(ParamActive);float want=o.encounter>0?float(o.encounter):active;
+    if(atLeast>0&&want<atLeast)want=float(atLeast);
+    if(want!=active){put(ParamActive,want);if(f(ParamMinSpawn)>want)put(ParamMinSpawn,want);w<<"abandon distance (ActiveAreaDistance) "<<active<<" -> "<<want<<" m; ";}
+    if(o.weather>=0){b[ParamWeatherOff]=uint8_t(o.weather);w<<"weather "<<(o.weather?"off":"on")<<"; ";}
+#ifndef MUTANT_BOSSOPT_EVENT_RAIN
+    b[ParamSpawnAtEvent]=0;
+#endif
+    std::string r=w.str();return r.empty()?"as the kind's":r.substr(0,r.size()-2);
+}
+float titanScale(float scale,int life){return life>0?scale*100.f/float(life):scale;}
 bool clampHeld(Kind k){
 #ifndef MUTANT_BOSSAPI_GHOST_HOLD
     return k==Kind::Octopus||k==Kind::Quad||k==Kind::Ghost;

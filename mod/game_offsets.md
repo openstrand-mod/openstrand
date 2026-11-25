@@ -12823,6 +12823,36 @@ game. Live sc2 (2026-11-25): a roaming octopus and quad went straight to the por
   route of up to 40 points (a job's `paths` entry through `move.mode=route`, `move.route`), and path=follow, a line of 9
   nodes from the titan to the porter laid again every 2 s. The move action walks the route towards the porter's
   nearest point on it (the readers use only the node list and each node's place). The route blocks are now 4 KiB.
+- Live pr3: a titan given the whole drawn loop as its path went to the loop's edge nearest the porter (1201,290 with
+  the porter west of the loop) and stood there: it had arrived where the move action leads. path=route now patrols:
+  the titan's path is the 2 m hold ring around one route point at a time, the nearest first; within 20 m of it the
+  ring moves to the next point (loop wraps, pingpong turns, once stops at the last), each move logged ("heading for
+  point N").
+
+### Trap options on a boss fight: life, abandon distance, weather, calm, whale (2026-11-25, static + fake)
+
+From [the boss options research](../research/boss-options-research.md), checked here against the build's bytes
+(`0x2a52eac`, `0x2a68e56`, `0x2a57206`, `0x2a576c5`, `0x2a5fa0c`, `0x2be3279`; the base component's vtable `0x3daf340`
+names `0x4c00720`, the titan damage component's `0x3dac080` names `0x4c03350`; `DSCatcherParameterBaseResource` is
+0xc0 bytes; the whale notify hashes are in the image; `MsgSleepAIIndividual`'s vtable is `0x3d05e00`):
+
+- The quad's fight end: besides the territory, each `DSCatcherBaseComponent` gives its fight up with the porter farther
+  than its parameter's `ActiveAreaDistance` (`P+0x20`) from its centre (`0x2a576c5`). A held octopus, quad, whale or
+  ghost now gets a private copy of its parameter (the fight's own, its reflected size, mod memory never freed) with
+  that distance at least 400 m, put where the game reads it (`comp+0x60`, `comp+0x488`, `actor+0xf0`: plain pointers,
+  no reference counts, `0x2a52eac`, `0x2a6dc1a`).
+- The same copy carries a trap's `life` (`MaxLife` `P+0x60` scaled; hits divide by it, `0x2a68e56`), `tar.encounter`
+  (`P+0x20`, `P+0x24` no larger) and `weather` (`P+0xb7`), and clears the manager's event rain (`P+0xbb`). A titan's
+  `life` scales its damage component's `+0x8e0` once its actor bound (1/LifeScale written there by `0x2a305cd`).
+- `aware=calm`: `MsgSleepAIIndividual` with 1 sent to the boss's entity 2 s after its fight has an entity, 0 once its
+  life bar drops below 100 or the porter comes within `move.engage`.
+- A whale's `kind.dive=false` sends `EnableAutoSinking` 0 and `SetRising` 1, `kind.fly=false` `SetFlyMode` 0, every
+  second.
+- Each fight with options logs `BOSSOPT ... 10 s on:` once: how far it moved, its height, whether its parameter is still
+  the mod's copy and its life bar, whether a calm boss is still asleep, a whale's dive and fly flags. Those settle the
+  research's live unknowns (a calm boss surfaced and idle, the game replacing the parameter, a whale kept up). Not
+  built: `tar.annihilation` (`T+0x84` is shared by every boss of the kind), whale path-mask and attack choices
+  (code hooks on `0x2a0cee0`/`0x2a0cab0`), Higgs's `life`.
 - The held radius is now per boss: 10 m by default for every held kind (the whale's 80 m let it sit by the porter in
   sc3), `hold R` or `radius M` on the `bossplace` line.
 - The quad's fight in sc3 ended about 30 s after the porter was moved (`RIDE goto`); whether the game ended it for the

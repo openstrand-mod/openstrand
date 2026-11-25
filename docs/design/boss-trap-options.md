@@ -213,22 +213,22 @@ the mod keeps (`bossapi.h`, `catcherfar`); every boss of one kind shares that te
 | `toward` | titan | Now: `path=toward` lays its route through the porter's place at the call | T1; S |
 | | whale | Now in effect: its AI keeps 200 m from the porter and closes on him | W1 |
 | | octopus, quad, ghost | Missing: refused (`toward is the titan path's`) | XL |
-| `route` | titan | In development: `move.mode=route` with `move.route`: the drawn route (up to 40 points) as its own path in place of the ring; it walks it towards the porter's nearest point and stops by him | T2; live check |
+| `route` | titan | In development: `move.mode=route` with `move.route`: its drawn route (up to 40 points) patrolled point by point (its own path a ring at the next point; live pr3: the whole route as its path left it at the edge nearest the porter) | T2; live check |
 | | whale | Missing: its move and attack paths are AI facts (`whale_move_path`, `whale_attack_path`, W3) | XL |
 | | octopus, quad, ghost | Missing: no path in their AI | XL |
 | `follow` | titan | In development: `move.mode=follow`: its own path a line from it to the porter, laid again every 2 s | T2; live check |
 | `engage` R | titan | Missing: `DefaultStartMoveDistance` / `DefaultEndMoveDistance` (`DSCatcherTitanParameter` `+0x40`/`+0x44`, T1) through a private copy of the parameter per trap | L |
 | | others | Missing: `ActiveAreaDistance` `P+0x20`, `MimimumSpawnDistance` `P+0x24` (C5) | L |
-| `target none`, `aware calm` | all | Missing: the AI tasks `wait`, `appear_wait`, `cutscene_wait` exist as data; no writable state found (W3); the titan's `disturbed_ai` fact reads the Cutscene game-state bit (T1) | XL |
+| `target none`, `aware calm` | all | `aware=calm` in development: `MsgSleepAIIndividual` to its entity, woken by a hit or the porter within `move.engage`; `target none` missing | live check: surfaced and idle while asleep |
 
 ### Difficulty and world
 
 | Option | Values (default) | Status | Backing, difficulty |
 |---|---|---|---|
-| `life` | 10..1000 % of the kind's full life (100) | Partly: life is writable and honoured (C1, C6; `bosshit N` takes N points off; never zero) | Full life per trap: a private parameter copy with its difficulty entries' `LifeScale` (`P+0x38..+0x58`, `+0x20`) set as the keyed territory's `OverraideParameterResource` `T+0x88` (C5); M |
+| `life` | 10..1000 % of the kind's full life (100) | In development: a private parameter per fight (`MaxLife`) for the octopus, quad, whale and ghost; the titan's damage scale (`+0x8e0`) | Full life per trap: a private parameter copy with its difficulty entries' `LifeScale` (`P+0x38..+0x58`, `+0x20`) set as the keyed territory's `OverraideParameterResource` `T+0x88` (C5); M |
 | `damage` | % of the kind's damage to the porter (100) | Missing: the difficulty level (`0x2e1ef10`, 0..4) picks the difficulty entry for all fights; fields beyond `LifeScale` not read | L |
 | `mercy` | `off` (off), `on`: a catch never kills | Missing: godmode holds the porter's NO_DAMAGE, NEVER_DEAD flags (P1); scoped to a trap's life it makes a catch survivable (with godmode a ghost's grab ends at once) | M |
-| `tar` | encounter radius, annihilation radius (the territory's) | Missing: `T+0x80`, `T+0x84` of the kept territory (B2, C4); shared by every boss of the kind; a fight ends when the porter leaves its territory | M |
+| `tar` | encounter radius, annihilation radius (the territory's) | `tar.encounter` in development: the private parameter's `ActiveAreaDistance` (the catcher's abandon distance; the shared fight polygon and tar shader stay the first fight's); `tar.annihilation` missing (`T+0x84` is shared by the kind) | M |
 | `weather` | `on` (on), `off` | Partly: `scenefog off\|on` (lab, global) sets `IsDisableWeatherControl` (`P+0xb7`) on the placed fights' parameters; per trap needs the parameter copy above | S after `life` |
 | `tar_type`, boss mode | the fight's tar kind | Missing: `TarType` `P+0x90`, `IsBossMode` `P+0xb5`; the first fight's parameter rules every fight of the run (`C+0xc0`, R1) | L |
 | Count | 1..64 alive | Partly: 64 keyed fights (`multiboss::MaxFights`, a mod bound); the binary has no count limit; fights past the fourth get no effect slot (C7) | Raise the bound: S; effect slots: L |
@@ -241,7 +241,7 @@ the mod keeps (`bossapi.h`, `catcherfar`); every boss of one kind shares that te
 | `phase` | titan | Missing: phase flags `S+0x134` (C6), `PhaseParameters` | XL |
 | `rooted` | titan | Missing: the titan stops walking while the tar is at or above `NoMovePumpTarLevel` (`+0x48`, T1) | Parameter copy; L |
 | `grab` | titan | Missing: its catch is the game's; its child entities (`AmelieResource`, `HiggsResource`, `TarBallResource`) come with its init (T3) | XL |
-| `dive`, `fly` | whale | Missing: the `Dive` action option (`0x6914bba9`, `W+0x154`) and `SetFlyMode` notify (`0x4838d007`, `W+0x157`) (W3) | XL |
+| `dive`, `fly` | whale | `false` in development: `EnableAutoSinking` 0 and `SetRising` 1, `SetFlyMode` 0, sent every second; path-mask and attack choice (`0x2a0cee0`, `0x2a0cab0`) missing | live check |
 | `attacks` | whale | Missing: tidal wave, tar beam, smoke missiles, tar bombs (its child resources and attack tasks, W3) | XL |
 | `count` | whale | Now: several whales, asked one at a time, each controller checked (`whaleFix`) | S |
 | `reinforce` | quad | Missing: a running fight asks extra catchers of its own type (`0x2a287e0`, C2) | L |
