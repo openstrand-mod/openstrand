@@ -176,6 +176,7 @@ void lines(){
      CHECK(far.size()==2&&far[0].index==1&&far[1].index==3&&std::abs(std::hypot(far[0].to[0]-100,far[0].to[1]-200)-LeashRingM)<1e-9&&far[0].to[2]==30);
      CHECK(leash(p,{Vec3{110,200,30}}).size()==1&&leash(p,{Vec3{104,200,30}}).empty()&&leashHome(p,0,1)==p);}
     {auto k=parsePreload("spawnpreload titan,soldier_ww2,titan run","run");CHECK(k&&k->size()==2&&(*k)[1]=="soldier_ww2"&&!parsePreload("spawnpreload run","run")&&!parsePreload("spawnpreload , run","run"));}
+    CHECK(parseSpawnMode("spawnmode on run","run")==true&&parseSpawnMode("spawnmode off run","run")==false&&!parseSpawnMode("spawnmode maybe run","run")&&!parseSpawnMode("spawnmode on","run"));
     CHECK(parseSceneFog("scenefog off run","run")==true&&parseSceneFog("scenefog on run","run")==false&&!parseSceneFog("scenefog dim run","run")&&!parseSceneFog("scenefog off","run"));
     CHECK(parseHuntNear("huntnear run","run")&&!parseHuntNear("huntnear 1 run","run")&&!parseHuntNear("huntnear","run"));
     CHECK(parseHandsWatch("handswatch on run","run")==true&&parseHandsWatch("handswatch off run","run")==false&&!parseHandsWatch("handswatch maybe run","run")&&!parseHandsWatch("handswatch on","run"));
