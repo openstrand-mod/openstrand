@@ -98,16 +98,37 @@ uint32_t Registry::place(const Placement& in,std::string& why){
     // The trap's options (trapopts.h): one of another kind is refused, and so is one whose effect is not built, by name.
     if(auto w=trapopts::check(in.options,in.kind,in.behaviour);!w.empty()){why=w;return 0;}
     if(auto w=trapopts::unbuilt(in.options,in.kind,in.behaviour);!w.empty()){why=w;return 0;}
-#ifndef MUTANT_SPAWNREG_ROUTE_POINTS
-    if((in.options.get("move.mode")=="route")!=!in.route.empty()){why=in.route.empty()?"move.mode=route: the route's points did not come (its path is missing)":"route points without move.mode=route";return 0;}
+#ifndef MUTANT_SPAWNREG_ROUTE_EMPTY
+    if(in.options.get("move.mode")=="route"&&in.route.size()<1){why="move.route "+in.options.get("move.route")+" came without its points (a job posts them as route.points)";return 0;}
 #endif
 #ifndef MUTANT_SPAWNREG_LIMIT
     if(wanted(in.kind)+in.count>k->limit){why=std::to_string(wanted(in.kind))+" "+in.kind+" alive or queued: at most "+std::to_string(k->limit)+" at once (the spawner's ceiling)";return 0;}
 #endif
-    uint32_t key=next_++;if(!next_)next_=1;
-    while(groups_.count(key)){key=next_++;if(!next_)next_=1;}
-    Group g;g.key=key;g.p=p;groups_[key]=g;
-    return key;
+    // Waves (wave.count, wave.every): the group again every so many seconds, each its own group under the same owner;
+    // respawn (respawn.times, respawn.seconds): each group placed again so long after it is beaten.
+    const uint32_t waves=uint32_t(std::max(1,in.options.number("wave.count",1)));
+#ifndef MUTANT_SPAWNREG_LIMIT
+    if(waves>1&&wanted(in.kind)+in.count*waves>k->limit){why=std::to_string(waves)+" waves of "+std::to_string(in.count)+" "+in.kind+": at most "+std::to_string(k->limit)+" at once (the spawner's ceiling)";return 0;}
+#endif
+    const uint64_t every=uint64_t(in.options.number("wave.every",30))*1000;
+    const uint32_t respawns=in.options.has("respawn.times")||in.options.has("respawn.seconds")?uint32_t(in.options.number("respawn.times",1)):0;
+    uint32_t first=0;
+    for(uint32_t w=0;w<waves;++w){
+        uint32_t key=next_++;if(!next_)next_=1;
+        while(groups_.count(key)){key=next_++;if(!next_)next_=1;}
+        Group g;g.key=key;g.p=p;g.offset=w*every;g.respawns=respawns;groups_[key]=g;
+        if(!first)first=key;}
+    return first;
+}
+Registry::TrapState Registry::trapState(const std::string& owner)const{
+    TrapState t;
+    for(const auto& [key,g]:groups_){if(g.p.owner!=owner)continue;++t.groups;
+#ifndef MUTANT_SPAWNREG_CLEARED_RELEASED
+        if(live(g.state))++t.pending;else if(g.state==State::Gone&&g.beaten)++t.beaten;else ++t.other;}
+#else
+        if(live(g.state))++t.pending;else ++t.beaten;}   // the mutant: a trap given back counts as cleared
+#endif
+    return t;
 }
 bool Registry::release(uint32_t key,std::string& why){
     auto it=groups_.find(key);
@@ -179,6 +200,9 @@ bool Registry::stepKind(const std::string& kind,const Backend& b,uint64_t now){
     }
     for(auto& [key,g]:groups_){
         if(g.p.kind!=kind||(g.state!=State::Queued&&g.state!=State::Placing))continue;
+#ifndef MUTANT_SPAWNREG_WAVES_AT_ONCE
+        if(g.notBefore&&now<g.notBefore)continue;   // a wave or a respawn whose time has not come
+#endif
         if(now<g.retry)return false;
         if(g.state==State::Queued){g.state=State::Placing;g.since=now;}
         std::vector<uint64_t> members;const auto r=b.place(g,members,why);
@@ -218,6 +242,7 @@ void Registry::step(const Look& look,uint64_t now){
     porter_=look.porter;manager_=look.manager;seen_=true;
     if(!settled_)settled_=now;
     if(now-settled_<SettleMs)return;
+    for(auto& [key,g]:groups_)if(g.offset&&!g.notBefore)g.notBefore=now+g.offset;   // a wave's time, from the first tick that saw it
     // Releases first: every group asked to go, in this tick (despawn is instant), then what became of the groups, then
     // one load or place step.
     bool released=false;
@@ -229,7 +254,7 @@ void Registry::step(const Look& look,uint64_t now){
 #endif
         const auto* k=spawnkinds::find(g.p.kind);const Backend& b=backends_[size_t(k->family)];
         std::string why;const auto r=b.release?b.release(g,why):Result::Ok;
-        if(r==Result::Ok){g.state=State::Gone;g.why="released";g.alive=0;
+        if(r==Result::Ok){g.state=State::Gone;g.why=g.expired?g.why+", released":"released";g.alive=0;
             if(note)note("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+" despawned in "+std::to_string(now-g.releasing)+" ms\n");}
         else{g.retry=now+PollMs;g.why="release waits: "+why;}
         released=true;
@@ -238,10 +263,20 @@ void Registry::step(const Look& look,uint64_t now){
 #endif
     }
     if(released)return;
+    std::vector<Group> again;   // respawns, added after the loop
     for(auto& [key,g]:groups_){
         if(g.state!=State::Alive)continue;
         const auto* k=spawnkinds::find(g.p.kind);const Backend& b=backends_[size_t(k->family)];
         if(!b.alive)continue;
+        // Its lifetime (until.seconds from its first member in the world; until.far: the porter farther than R from its
+        // point): given back like a despawn, never counted as beaten.
+        {const int life=g.p.options.number("until.seconds",0),far=g.p.options.number("until.far",0);std::string over;
+#ifndef MUTANT_SPAWNREG_LIFETIME_IGNORED
+         if(life>0&&g.born&&now-g.born>=uint64_t(life)*1000)over="its lifetime ("+std::to_string(life)+" s) is over";
+         else if(far>0&&look.porterKnown&&std::hypot(look.porterAt[0]-g.p.at[0],look.porterAt[1]-g.p.at[1])>far)over="the porter is farther than "+std::to_string(far)+" m";
+#endif
+         if(!over.empty()){g.state=State::Releasing;g.expired=true;g.why=over;g.retry=0;g.releasing=0;
+            if(note)note("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": "+over+", given back\n");continue;}}
         const uint32_t before=g.alive+g.coming;
 #ifndef MUTANT_SPAWNREG_REFUSED_GONE
         // Every member refused after its place (a boss's arena load refused): the group is refused with why, not "gone".
@@ -250,14 +285,25 @@ void Registry::step(const Look& look,uint64_t now){
         g.alive=std::min<uint32_t>(b.alive(g),uint32_t(g.members.size()));
         g.coming=b.coming?std::min<uint32_t>(b.coming(g),uint32_t(g.members.size())-g.alive):0;
 #ifndef MUTANT_SPAWNREG_COMING_GONE
-        if(!g.alive&&!g.coming){g.state=State::Gone;g.why="all gone (beaten, or their fight ended)";}
+        if(!g.alive&&!g.coming){g.state=State::Gone;g.why="all gone (beaten, or their fight ended)";g.beaten=true;}
 #else
-        if(!g.alive){g.state=State::Gone;g.why="all gone (beaten, or their fight ended)";}
+        if(!g.alive){g.state=State::Gone;g.why="all gone (beaten, or their fight ended)";g.beaten=true;}
 #endif
+        if(g.state==State::Gone&&g.beaten&&g.respawns){   // placed again respawn.seconds after it was beaten
+            Group r;r.p=g.p;r.respawns=g.respawns-1;
+#ifndef MUTANT_SPAWNREG_RESPAWN_NOW
+            r.notBefore=now+uint64_t(g.p.options.number("respawn.seconds",10))*1000;
+#endif
+            again.push_back(r);g.respawns=0;}
+        if(g.alive&&!g.born)g.born=now;
         else if(g.alive+g.coming<before)g.why=std::to_string(before-g.alive-g.coming)+" of them gone (beaten, or their fight ended)";}
-    // Timing: from the first step that saw a group to its first member in the world (or its refusal).
+    for(auto& r:again){uint32_t key=next_++;if(!next_)next_=1;while(groups_.count(key)){key=next_++;if(!next_)next_=1;}
+        r.key=key;groups_[key]=r;
+        if(note)note("SPAWNREG group "+std::to_string(key)+" "+r.p.kind+": a respawn, placed in "+std::to_string((r.notBefore>now?r.notBefore-now:0)/1000)+" s ("+std::to_string(r.respawns)+" more after it)\n");}
+    // Timing: from the first step that saw a group (a wave or respawn: from its time) to its first member in the world.
     for(auto& [key,g]:groups_){
-        if(!g.asked)g.asked=now;
+        if(!g.asked&&!(g.notBefore&&now<g.notBefore))g.asked=now;
+        if(!g.asked)continue;
         if(g.told||!note)continue;
         if(g.state==State::Alive&&g.alive){g.told=true;note("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+" ready in "+std::to_string(now-g.asked)+" ms ("+std::to_string(g.alive)+" in the world)\n");}
         else if(g.state==State::Refused){g.told=true;note("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+" refused after "+std::to_string(now-g.asked)+" ms\n");}}
@@ -294,6 +340,42 @@ bool parseHuntNear(const std::string& line,const std::string& stamp){
     std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
     return w.size()==2&&!stamp.empty()&&w[0]=="huntnear"&&w[1]==stamp;
 }
+std::optional<RouteMode> routeModeNamed(const std::string& t){
+    if(t=="loop")return RouteMode::Loop;if(t=="pingpong")return RouteMode::PingPong;if(t=="once")return RouteMode::Once;return std::nullopt;}
+std::optional<Vec3> Patrol::target(const Vec3& at){
+    if(nodes.empty())return std::nullopt;
+    if(next>=nodes.size())next=nodes.size()-1;
+    for(size_t guard=0;guard<nodes.size()*2;++guard){
+        const Vec3& n=nodes[next];
+#ifndef MUTANT_SPAWNREG_PATROL_STUCK
+        if(std::hypot(n[0]-at[0],n[1]-at[1])>ArriveM)break;
+#else
+        break;
+#endif
+        if(nodes.size()==1)break;
+        if(mode==RouteMode::Loop)next=(next+1)%nodes.size();
+        else if(mode==RouteMode::Once){if(next+1<nodes.size())++next;else break;}
+        else{if((dir>0&&next+1>=nodes.size())||(dir<0&&next==0))dir=-dir;next=size_t(int64_t(next)+dir);}
+        break;}
+    return nodes[next];
+}
+Patrol holdLoop(const Vec3& home,double radius){
+    Patrol p;p.mode=RouteMode::Loop;
+    for(size_t i=0;i<HoldNodes;++i){const double a=6.283185307179586*double(i)/double(HoldNodes);p.nodes.push_back({home[0]+radius*std::cos(a),home[1]+radius*std::sin(a),home[2]});}
+    return p;
+}
+Patrol routePatrol(const std::vector<Vec3>& route,RouteMode mode,size_t member,size_t count){
+    Patrol p;p.mode=mode;p.nodes=route;
+    if(route.size()>=2&&count>1){   // each member a little apart, across the first leg
+        const double dx=route[1][0]-route[0][0],dy=route[1][1]-route[0][1],l=std::hypot(dx,dy);
+        if(l>0){const double off=RouteGapM*(double(member)-double(count-1)/2);
+            for(auto& n:p.nodes){n[0]+=-dy/l*off;n[1]+=dx/l*off;}}}
+    return p;
+}
+Vec3 followTarget(const Vec3& porter,size_t member,size_t count){
+    const double a=6.283185307179586*double(member)/double(std::max<size_t>(count,1));
+    return {porter[0]+FollowRingM*std::cos(a),porter[1]+FollowRingM*std::sin(a),porter[2]};
+}
 std::vector<Vec3> onGround(std::vector<Vec3> points,const GroundFn& ground){
     if(!ground)return points;
     for(auto& p:points){
@@ -328,6 +410,11 @@ std::optional<std::vector<std::string>> parsePreload(const std::string& line,con
     while(std::getline(list,k,','))if(!k.empty()&&std::find(kinds.begin(),kinds.end(),k)==kinds.end())kinds.push_back(k);
     if(kinds.empty())return std::nullopt;
     return kinds;
+}
+std::optional<bool> parseSpawnMode(const std::string& line,const std::string& stamp){
+    std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
+    if(w.size()!=3||stamp.empty()||w[0]!="spawnmode"||w[2]!=stamp||(w[1]!="on"&&w[1]!="off"))return std::nullopt;
+    return w[1]=="on";
 }
 std::optional<bool> parseSceneFog(const std::string& line,const std::string& stamp){
     std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
@@ -364,7 +451,13 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
         else if(w[i]=="yaw"&&i+1<w.size()){auto v=real(w[++i]);if(!v||std::fabs(*v)>360)return std::nullopt;p.yaw=float(*v);}
         else if(w[i]=="tag"&&i+1<w.size()){auto t=whole(w[++i],1,TagMax);if(!t)return std::nullopt;c.tag=*t;p.owner=ownerOfTag(*t);}
         else if(w[i]=="force")p.force=true;
-        else if(w[i].rfind("route=",0)==0){auto r=trapopts::routeWord(w[i]);if(!r)return std::nullopt;p.route=*r;}
+        else if(w[i].rfind("route.mode=",0)==0){if(!routeModeNamed(w[i].substr(11)))return std::nullopt;p.routeMode=w[i].substr(11);}
+        else if(w[i].rfind("route.points=",0)==0){   // X,Y,Z/X,Y,Z...: the drawn route of move.route, game axes
+            std::stringstream pts(w[i].substr(13));std::string one;p.route.clear();
+            while(std::getline(pts,one,'/')){std::stringstream xyz(one);std::string v;Vec3 q{};int k=0;
+                while(std::getline(xyz,v,',')){if(k>2)return std::nullopt;auto d=real(v);if(!d)return std::nullopt;q[size_t(k++)]=*d;}
+                if(k!=3)return std::nullopt;p.route.push_back(q);if(p.route.size()>MaxRoutePoints)return std::nullopt;}
+            if(p.route.empty())return std::nullopt;}
         else{bool option=false;   // a trap option, name=value (trapopts.h); yaw=D is the facing as well
             if(!trapopts::word(p.options,w[i],option).empty()||!option)return std::nullopt;
             if(w[i].rfind("yaw=",0)==0)p.yaw=float(p.options.number("yaw",0));}}

@@ -52,8 +52,14 @@ struct Placement {std::string kind;Vec3 at{};uint32_t count=1;double spread=-1;B
     bool force=false;          // lab only (`spawn ... force`, owner "lab"): a kind refused in this build is placed anyway, for probes
     bool zGiven=true;          // false: `spawn KIND N X Y` without Z (the caller snaps the point to the ground under it; at[2] 0 until then)
     trapopts::Options options;     // the trap's options (`name=value` words); place() refuses one not built (trapopts::unbuilt)
-    std::vector<trapopts::RoutePoint> route;};   // move.mode=route: the drawn route's points (a `route=` word, trapopts::routeWord)
+    // move.route's points (the job's drawn path, posted with the spawn as `route.points=X,Y,Z/X,Y,Z...` in the game's
+    // axes, `route.mode=loop|pingpong|once`): the walking kinds' patrol.
+    std::vector<Vec3> route;std::string routeMode="loop";};
+// Lifetime, respawn and waves (trapopts.h until.*, respawn.*, wave.*): born, the first tick a member was in the world;
+// notBefore, a wave's or a respawn's time (offset: a wave's delay from the first tick that saw it); beaten, all its
+// members gone by themselves (not released, not expired); expired, given back by its lifetime; respawns, still to come.
 struct Group {uint32_t key=0;Placement p;State state=State::Queued;std::string why;std::vector<uint64_t> members;uint32_t alive=0,coming=0;uint64_t since=0,retry=0,releasing=0;
+    uint64_t born=0,notBefore=0,offset=0;uint32_t respawns=0;bool beaten=false,expired=false;
     uint64_t asked=0;bool told=false;};   // asked: the first step that saw it (its 'ready in N ms'), told: said
 // One family's spawner, as the caller provides it.
 struct Backend {
@@ -71,7 +77,8 @@ struct Backend {
 // Annihilation shows (the world may still stand); loading: a load runs. Either forgets every group at once (their
 // handles are the dying world's) and the loads are given back once the next world settled; groups placed meanwhile
 // wait for it.
-struct Look {bool loaded=false;uint64_t porter=0,manager=0;bool gameOver=false,loading=false;};
+// porterKnown/porterAt: this game's porter (until.far: a group is given back once he is farther than R from its point).
+struct Look {bool loaded=false;uint64_t porter=0,manager=0;bool gameOver=false,loading=false;bool porterKnown=false;Vec3 porterAt{};};
 // The points of a group: the point itself for one, else a ring of `spread` metres around it (bossapi.h points).
 std::vector<Vec3> points(const Vec3& at,uint32_t count,double spread);
 // "" when the kind exists and runs in this build, else why not (unknown, or its refusal).
@@ -88,6 +95,10 @@ public:
     void step(const Look&,uint64_t now);
     const std::map<uint32_t,Group>& groups()const{return groups_;}
     std::vector<uint32_t> keysOf(const std::string& owner)const;
+    // A trap's groups (one owner, "tag:K"): cleared once every group of it, its waves and respawns included, is gone by
+    // being beaten (none released, expired, refused or still to come). The jobs' `cleared` trigger and `defeat`.
+    struct TrapState {size_t groups=0,pending=0,beaten=0,other=0;bool cleared()const{return groups&&!pending&&!other&&beaten==groups;}};
+    TrapState trapState(const std::string& owner)const;
     std::string census()const;   // one line per kind loaded and per group, then the weapon slots when `slots` is set
     // Free weapon slots of the game's 288 (muleat.h: every armed body takes some); -1 unreadable. Set by the caller.
     std::function<int64_t()> slots;
@@ -173,6 +184,26 @@ bool parseHuntNear(const std::string&,const std::string& stamp);
 // its home (on the ground plane) is moved back with the MULE actor's own teleport (it puts the place on the navigation
 // mesh). Members whose place is unknown are left alone. The moves, in order.
 constexpr double LeashM=6,LeashRingM=3;constexpr uint64_t LeashEveryMs=500;
+// ---- Patrols for walking kinds (soldiers, MULEs, Demens): the game's own forced destination (mule_goal.h) ----
+// A member walks its patrol: the next node is its forced destination, taken by its walk as the game's
+// `!ds_force_destination` (live 2026-11-15: a walking MULE took one within a tick); once within ArriveM the node after
+// it (loop: back to the first; pingpong: back along; once: it stays at the last). hold R: a loop of HoldNodes nodes on a
+// ring of R (LeashRingM by default) around the member's home; route: the drawn route, each member a little apart
+// (RouteGapM along its first leg's normal); follow: the porter's place, each member on a ring of FollowRingM around
+// him. A member farther than FarM from its target and not walking (a wait step takes no destination) is teleported
+// there (the old leash, kept only for that).
+constexpr size_t MaxRoutePoints=512;
+constexpr double ArriveM=2.0,RouteGapM=2.0,FollowRingM=4.0,FarM=25.0;constexpr size_t HoldNodes=4;constexpr uint64_t SteerEveryMs=250;
+enum class RouteMode:uint8_t {Loop,PingPong,Once};
+std::optional<RouteMode> routeModeNamed(const std::string&);
+struct Patrol {
+    std::vector<Vec3> nodes;RouteMode mode=RouteMode::Loop;size_t next=0;int dir=1;
+    // The node to walk to from `at` (advances past the ones reached); nullopt with no nodes.
+    std::optional<Vec3> target(const Vec3& at);
+};
+Patrol holdLoop(const Vec3& home,double radius);
+Patrol routePatrol(const std::vector<Vec3>& route,RouteMode,size_t member,size_t count);
+Vec3 followTarget(const Vec3& porter,size_t member,size_t count);
 struct LeashMove {size_t index=0;Vec3 to{};};
 Vec3 leashHome(const Vec3& point,size_t index,size_t count);
 // Each point on the ground under it (groundz.h; the hint: its own height); a point with no hit keeps its height.
@@ -182,6 +213,8 @@ std::vector<Vec3> onGround(std::vector<Vec3> points,const GroundFn&);
 std::vector<LeashMove> leash(const Vec3& point,const std::vector<std::optional<Vec3>>& at,double radius=0);
 // `scenefog off|on STAMP`: true for off (the placed fights' own weather kept off), false for on; nullopt: not this line.
 std::optional<bool> parseSceneFog(const std::string&,const std::string& stamp);
+// `spawnmode on|off STAMP`: the spawn mode held on (true) or let go (false) by the lab, as the Strandbox opening does.
+std::optional<bool> parseSpawnMode(const std::string&,const std::string& stamp);
 // `spawnpreload KIND[,KIND...] STAMP`: the kinds whose files are loaded ahead of their groups (unknown names kept: the caller says why).
 std::optional<std::vector<std::string>> parsePreload(const std::string&,const std::string& stamp);
 enum class Verb:uint8_t {Spawn,Census,Despawn};

@@ -281,7 +281,7 @@ struct Command {
     uint8_t fights=4;              // keyed requests: the most fights active with this one (multiboss::EffectSlots; lab lines multiboss cap; jobs 2)
     int weapon=-1;                 // warriorat / warriorkeep weapon=0xNN: a weapon id for every slot of a new warrior's list
     PathMode path=PathMode::Move;  // catcherfar path=keep|move|toward|hold|route|follow: what a titan's fight does with the titan path
-    std::vector<Vec3> route;       // path=route: the drawn route's points (2..RouteNodesMax; the boss API's, or route=X,Y,Z;... on the lab line)
+    std::vector<Vec3> route;       // path=route: the drawn route's points (2..RouteNodesMax; the boss API's titanRoute, or path=route:X,Y,Z/X,Y,Z... on the lab line)
 };
 constexpr uint32_t MaxTrapKey=0xffffff;
 // The cleanup lines of a trap (catcherat_end, mulerelease): they run whenever the porter is in a loaded world, also while

@@ -92,6 +92,9 @@ double heldTerritory(double radius);
 // octopus, the quad and the ghost. The whale holds by its OverridePosition and its mover clamp (whaleclamp.h) as well.
 bool clampHeld(Kind);
 constexpr size_t MaxRouteNodes=40;   // a titan's drawn route (spawners.h RouteNodesMax)
+// A drawn route (the registry's route.points, any length) as a titan's own path: at most MaxRouteNodes points kept
+// evenly (the first and the last always), a loop closed by its first point again (route.mode loop).
+std::vector<Vec3> titanRoute(const std::vector<Vec3>& points,bool loop);
 // A held boss's body more than `radius` from its point: where to put it back (on the circle, its own height); none
 // when it is within. Live sc5: the quad's actor stayed on the 10 m circle while its body walked 29 m away.
 std::optional<Vec3> putBack(const Vec3& at,const Vec3& body,double radius);

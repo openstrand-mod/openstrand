@@ -896,7 +896,7 @@ int main(){
         CHECK(cmd("catcherfar 1 2 3 3").path==PathMode::Move&&cmd("catcherfar 1 2 3 3 path=toward").path==PathMode::Toward);
         c=cmd("catcherfar path=keep 1 2 3 3 2 7");CHECK(c.path==PathMode::Keep&&c.keyed&&c.trap==7&&c.mode==2&&c.at[2]==3);
         CHECK(cmd("catcherfar 1 2 3 path=move").path==PathMode::Move&&std::string(pathName(PathMode::Toward))=="toward"&&JobPath==PathMode::Toward);
-        CHECK(cmd("catcherfar 1 2 149 3 0 4 path=follow").path==PathMode::Follow&&cmd("catcherfar 1 2 149 3 0 4 path=route:1,2,3;4,5,6").route.size()==2);
+        CHECK(cmd("catcherfar 1 2 149 3 0 4 path=follow").path==PathMode::Follow&&cmd("catcherfar 1 2 149 3 0 4 path=route:1,2,3/4,5,6").route.size()==2);
         CHECK(cmd("catcherfar 1 2 149 3 0 4 path=hold").path==PathMode::Hold&&cmd("catcherfar 1 2 149 3 0 4 path=hold").trap==4&&std::string(pathName(PathMode::Hold))=="hold");
         for(const char* bad:{"catcherfar 1 2 3 3 path=up","catcherfar 1 2 3 3 path=keep path=move","catcherfar 1 2 3 3 path=","catcherfar 1 2 path=keep"})
             CHECK(!parse(std::string(bad)+" "+Stamp,Stamp));

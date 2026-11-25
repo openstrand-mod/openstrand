@@ -137,6 +137,7 @@ Each trap and trigger fires once, for the first runner who sets it off. Choose w
 | After seconds | Seconds from the start |
 | Porter down | None |
 | Caught by BTs | None |
+| Trap cleared | The trigger's number of a spawn trap (0: the last spawn trap): every group of it beaten, its waves and respawns too |
 
 **Traps** (page Traps), placed where your porter stands or at a chosen checkpoint:
 
@@ -150,11 +151,16 @@ Each trap and trigger fires once, for the first runner who sets it off. Choose w
   the area's gazers is hunting (it brings the nearest to the point, waiting up to a minute for one), and outside a BT
   area they are refused. Kinds the mod cannot place yet are listed with "not available" and why. A
   job with a spawn trap is saved in job format 2. In development (2026-11-24): not yet tried in the game.
+- **Finish needs trap N beaten:** the job finishes only once trigger N's trap is beaten (a spawn trap: every group of
+  it, waves and respawns included). Choosing it again takes it back.
 - **Spawn option of trigger N:** sets one option of a spawn trap (0: the last spawn trap): the option (its name and
   what it does are shown) and its value (-1: back to its default). Options that work in this build: the hold radius
   (`move.radius`) for octopuses, quads, whales, MULEs, Demens and soldiers placed with hold; `ground` keep (the place's
   height, no snapping to the ground) for BTs and Cliff; `weather` off (the fight's own rain and fog) for catcher bosses;
-  `yaw` (facing) for guns, launchers, tanks and planes. Every other option is saved with the job and Strandbox says
+  `yaw` (facing) for guns, launchers, tanks and planes; for every kind its lifetime (`until.seconds`, `until.far`: gone
+  that long after it appears, or once you are that far away; `until.after` run: kept to the run's end), `respawn.times`
+  and `respawn.seconds` (back so long after it is beaten) and `wave.count` and `wave.every` (the trap again every so many
+  seconds). Every other option is saved with the job and Strandbox says
   "not built yet": such a trap is refused when it fires, with that reason. A job with options is saved in job format 3.
   In development (2026-11-25).
 

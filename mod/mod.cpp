@@ -1248,7 +1248,8 @@ struct Runtime final:ds::Transport {
                 const auto k=ba::kindNamed(g.p.kind);if(!k){why="not a boss API kind";return R::Refused;}
                 ba::Placement p;p.kind=*k;p.at=g.p.at;p.count=g.p.count;p.spread=g.p.spread;
                 if(const int r=g.p.options.number("move.radius",0);r>0)p.radius=r;   // a trap's hold radius (the clamps')
-                for(const auto& q:g.p.route)p.route.push_back({q[0],q[1],q[2]});      // move.mode=route: the drawn route (a titan's own path)
+                {std::vector<ba::Vec3> pts;for(const auto& q:g.p.route)pts.push_back({q[0],q[1],q[2]});   // move.mode=route: the drawn route (a titan's own path)
+                 if(!pts.empty())p.route=ba::titanRoute(pts,g.p.routeMode=="loop");}
                 p.follow=g.p.options.get("move.mode")=="follow";
                 p.behaviour=g.p.behaviour==sr::Behaviour::Hold?ba::Behaviour::Hold:g.p.behaviour==sr::Behaviour::Toward?ba::Behaviour::Toward:ba::Behaviour::Roam;
                 for(auto key:bosses.place(p,why))m.push_back(key);
@@ -1459,35 +1460,68 @@ struct Runtime final:ds::Transport {
             try{p.first=mod::muleat::paceUnit(*sampler,load.resource,actors,muleAtApi->poke,p.first,p.second,log);}
             catch(const std::exception& e){log(std::string("SPAWNREG soldier pacing: ")+e.what()+"\n");}}
     }
-    // Hold for walking kinds (spawnreg.h leash): soldiers and MULE groups placed with `hold` are moved back near their
-    // point with the MULE actor's own teleport when they walk off, at most every LeashEveryMs.
-    uint64_t leashAt=0;std::function<bool(uint64_t,const mod::enemyposes::Place&)> leashTeleport;bool leashTried=false;std::map<uint32_t,unsigned> leashMoves;
+    // The walking kinds' movement and awareness (spawnreg.h patrols; mule_goal.h): soldiers, MULEs and Demens on hold walk
+    // a small loop round their home, on move.mode=route the drawn route, on follow after the porter, each step the
+    // game's own forced destination; one that does not walk and is FarM off is teleported there. aware=alert: each member
+    // is alerted for the porter once; aware=calm: its AI put to sleep, woken when the porter comes inside move.engage.
+    struct Walker {uint64_t actor=0;mod::spawnreg::Patrol patrol;bool aware=false,asleep=false;};
+    std::map<uint32_t,std::vector<Walker>> walkers;uint64_t leashAt=0;
+    std::function<bool(uint64_t,const mod::enemyposes::Place&)> leashTeleport;std::optional<mod::mulegoal::AwareApi> awareApi;bool leashTried=false;
+    std::map<uint32_t,unsigned> leashMoves;
 #ifndef MOD_FAKE_NETWORK
     void leashGroups(uint64_t now){
-        namespace sr=mod::spawnreg;namespace sp=mod::spawners;
-        if(!sampler||now<leashAt)return;leashAt=now+sr::LeashEveryMs;
-        if(!leashTried){leashTried=true;try{leashTeleport=mod::enemyposes::nativeTeleport(*sampler);}catch(const std::exception& e){note((std::string("SPAWNREG hold unavailable: ")+e.what()+"\n").c_str());}}
-        if(!leashTeleport)return;
+        namespace sr=mod::spawnreg;namespace sp=mod::spawners;namespace mg=mod::mulegoal;
+        if(!sampler||now<leashAt)return;leashAt=now+sr::SteerEveryMs;
+        if(!leashTried){leashTried=true;
+            try{leashTeleport=mod::enemyposes::nativeTeleport(*sampler);}catch(const std::exception& e){note((std::string("SPAWNREG walking kinds: no teleport: ")+e.what()+"\n").c_str());}
+            try{awareApi=mg::nativeAware(*sampler);}catch(const std::exception& e){note((std::string("SPAWNREG walking kinds: no AI calls: ")+e.what()+"\n").c_str());}}
+        const auto anchor=anchorNow();if(!anchor.entity||!anchor.pose.available)return;
+        const auto porterAt=mod::puppet::transform(anchor.pose).position;const mg::Vec3 porter{porterAt[0],porterAt[1],porterAt[2]};
+        const auto writable=mg::nativeWritable();const auto poke=mg::nativePoke();
+        for(auto it=walkers.begin();it!=walkers.end();){auto g=spawnReg.groups().find(it->first);
+            if(g==spawnReg.groups().end()||g->second.state!=sr::State::Alive)it=walkers.erase(it);else ++it;}
         for(const auto& [key,g]:spawnReg.groups()){
-            if(g.state!=sr::State::Alive||g.p.behaviour!=sr::Behaviour::Hold)continue;
-            const auto* k=mod::spawnkinds::find(g.p.kind);if(!k)continue;
+            if(g.state!=sr::State::Alive)continue;
+            const auto* k=mod::spawnkinds::find(g.p.kind);if(!k||!mod::trapopts::listed(mod::trapopts::Walking,g.p.kind))continue;
+            const std::string mode=g.p.options.get("move.mode"),aware=g.p.options.get("aware");
+            const bool hold=g.p.behaviour==sr::Behaviour::Hold,route=mode=="route",follow=mode=="follow";
+            if(!hold&&!route&&!follow&&aware=="normal")continue;
             std::vector<uint64_t> actors;
-            if(k->family==sr::Family::Mule){auto it=spawnMules.find(key);if(it!=spawnMules.end())for(const auto& b:it->second.batches)for(const auto& o:b.actors)actors.push_back(o.actor);}
-            else if(k->family==sr::Family::Human&&g.p.kind.rfind("soldier",0)==0){
-                for(auto id:g.members)for(const auto& o:warriorMade.owned)if(o.id==id)actors.push_back(o.actor);}
-            else continue;
-            std::vector<std::optional<sr::Vec3>> at;
-            for(uint64_t a:actors){sr::Vec3 p{};uint8_t live=0;
-                if(a&&sampler->read(a+sp::ActorLive,&live,1)&&live&&sampler->read(a+sp::ActorPosition,p.data(),24)&&std::isfinite(p[0])&&std::isfinite(p[1]))at.push_back(p);else at.push_back(std::nullopt);}
-            for(const auto& m:sr::leash(g.p.at,at,g.p.options.number("move.radius",0))){mod::enemyposes::Place p;p.position=m.to;p.rotation={1,0,0,0,1,0,0,0,1};
-                if(leashTeleport(actors[m.index],p)&&++leashMoves[key]%20==1)
-                    note(("SPAWNREG hold: group "+std::to_string(key)+" "+g.p.kind+": a member walked off, moved back near its point ("+std::to_string(leashMoves[key])+" move(s) so far)\n").c_str());}}
+            if(k->family==sr::Family::Mule){auto m=spawnMules.find(key);if(m!=spawnMules.end())for(const auto& b:m->second.batches)for(const auto& o:b.actors)actors.push_back(o.actor);}
+            else for(auto id:g.members)for(const auto& o:warriorMade.owned)if(o.id==id)actors.push_back(o.actor);
+            auto& ws=walkers[key];ws.resize(actors.size());
+            const double radius=g.p.options.number("move.radius",int(sr::LeashRingM)),engage=g.p.options.number("move.engage",0);
+            const auto routeMode=sr::routeModeNamed(g.p.routeMode).value_or(sr::RouteMode::Loop);
+            for(size_t i=0;i<actors.size();++i){
+                auto& w=ws[i];const uint64_t a=actors[i];sr::Vec3 at{};uint8_t live=0;
+                if(!a||!sampler->read(a+sp::ActorLive,&live,1)||!live||!sampler->read(a+sp::ActorPosition,at.data(),24)||!std::isfinite(at[0]))continue;
+                if(w.actor!=a){w=Walker{};w.actor=a;
+                    if(route)w.patrol=sr::routePatrol(g.p.route,routeMode,i,actors.size());
+                    else if(hold)w.patrol=sr::holdLoop(sr::leashHome(g.p.at,i,actors.size()),radius);}
+                const auto chain=mg::read(*sampler,sampler->base,a);
+                // Awareness, once per member (the chain's component and AI the classes read).
+                if(!w.aware&&awareApi&&chain.agree()&&chain.component&&*chain.component){w.aware=true;
+                    if(aware=="alert"){awareApi->alert(*chain.component,anchor.entity);}
+                    else if(aware=="calm"){awareApi->sleep(*chain.ai);w.asleep=true;}}
+                if(w.asleep){
+                    if(engage>0&&std::hypot(at[0]-porter[0],at[1]-porter[1])<=engage&&awareApi&&chain.agree()){awareApi->wake(*chain.ai);w.asleep=false;
+                        note(("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": a calm member woke (the porter inside "+std::to_string(int(engage))+" m)\n").c_str());}
+                    else continue;}
+                if(engage>0&&(hold||route)&&std::hypot(at[0]-porter[0],at[1]-porter[1])<=engage)continue;   // engaged: its own AI
+                std::optional<sr::Vec3> target;
+                if(follow)target=sr::followTarget(porter,i,actors.size());else if(hold||route)target=w.patrol.target(at);
+                if(!target)continue;
+                const auto why=mg::steer(*sampler,sampler->base,chain,at,porter,*target,true,writable,poke);
+                if(!why.empty()&&why!=mg::Pending&&leashTeleport&&std::hypot(at[0]-(*target)[0],at[1]-(*target)[1])>sr::FarM){
+                    mod::enemyposes::Place p;p.position=*target;p.rotation={1,0,0,0,1,0,0,0,1};
+                    if(leashTeleport(a,p)&&++leashMoves[key]%20==1)
+                        note(("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": a member far off its "+(follow?"porter":route?"route":"hold loop")+" and not walking ("+why+"): put there ("+std::to_string(leashMoves[key])+" so far)\n").c_str());}}}
     }
 #endif
     // The spawn mode (the Strandbox open, or a job under way; config spawn_preload): every spawnable kind's files loaded at
     // its start with their pools sized up front (spawn_pool, spawn_boss_pool) and held until it ends; then, or at a world
     // change, every idle load is given back at once. The process memory before and after is logged.
-    bool spawnModeOn=false,spawnModeTold=false;uint64_t spawnModeAt=0,spawnModePorter=0;double spawnModeMb=0;std::vector<std::string> spawnModeKinds;
+    bool spawnModeOn=false,spawnModeTold=false,spawnModeLab=false;uint64_t spawnModeAt=0,spawnModePorter=0;double spawnModeMb=0;std::vector<std::string> spawnModeKinds;
     static double processMb(){
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
         PROCESS_MEMORY_COUNTERS_EX m{};if(K32GetProcessMemoryInfo(GetCurrentProcess(),reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&m),sizeof m))return double(m.PrivateUsage)/1048576.0;
@@ -1499,7 +1533,11 @@ struct Runtime final:ds::Transport {
         if(jobGlue)if(const auto* r=jobGlue->runner())job=r->state()==mod::jobs::State::Running||r->state()==mod::jobs::State::Suspended||r->state()==mod::jobs::State::Held||r->state()==mod::jobs::State::Ready;
         const auto l=spawnLook();const auto going=worldGoing();
         const bool world=l.loaded&&!going.first&&!going.second&&l.porter;
-        const bool want=config.spawnPreload&&config.puppetProbe&&!cargoCommand.empty()&&((config.strandbox&&editor)||job)&&world&&(!spawnModeOn||l.porter==spawnModePorter);
+        // The Strandbox counts while it is shown or a draft is open (its key, F6 by default, is a keyboard key read with
+        // the mod's key reader: it needs config strandbox, and a pad script's controller input does not press it), and
+        // `spawnmode on` holds the mode without it (the lab's and the tests').
+        const bool open=editor&&(editor->shown()||editor->active());
+        const bool want=(config.spawnPreload||spawnModeLab)&&config.puppetProbe&&!cargoCommand.empty()&&(open||job||spawnModeLab)&&world&&(!spawnModeOn||l.porter==spawnModePorter);
         if(want&&!spawnModeOn){
             spawnRegSetup();spawnModeOn=true;spawnModeTold=false;spawnModeAt=now;spawnModePorter=l.porter;spawnModeMb=processMb();spawnModeKinds.clear();
             spawnReg.holdPool=config.spawnPool;bosses.poolHeadroom=config.spawnBossPool;bossPoolAsk=std::max(bossPoolAsk,config.spawnBossPool);
@@ -1507,7 +1545,7 @@ struct Runtime final:ds::Transport {
             for(size_t i=0;i<all;++i){const auto* k=mod::spawnkinds::at(i);if(!k||!mod::spawnkinds::ready(*k))continue;
                 if(const auto b=mod::bossapi::kindNamed(k->name)){if(*b==mod::bossapi::Kind::Ghost)continue;bosses.hold(*b);spawnModeKinds.push_back(k->name);++n;}
                 else if(spawnReg.hold(k->name)){spawnModeKinds.push_back(k->name);++n;}}
-            std::ostringstream o;o<<std::fixed<<std::setprecision(0)<<"SPAWNMODE on ("<<(job?"a job":"the Strandbox")<<"): "<<n<<" kinds' files loading, pools "<<config.spawnPool<<" (humans) and "
+            std::ostringstream o;o<<std::fixed<<std::setprecision(0)<<"SPAWNMODE on ("<<(spawnModeLab?"spawnmode on":job?"a job":"the Strandbox")<<"): "<<n<<" kinds' files loading, pools "<<config.spawnPool<<" (humans) and "
                 <<config.spawnBossPool<<" (catchers); MULEs, Demens and BTs are resident or stream with their group; memory "<<spawnModeMb<<" MB\n";note(o.str().c_str());}
         else if(!want&&spawnModeOn){
             spawnReg.releaseHolds();bosses.releaseHolds();spawnModeOn=false;
@@ -1531,6 +1569,7 @@ struct Runtime final:ds::Transport {
         const auto l=spawnLook();look.loaded=l.loaded&&l.inWorld;look.porter=l.porter;
         {const auto going=worldGoing();look.gameOver=going.first;look.loading=going.second;}
         sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&look.manager,8);
+        {const auto anchor=anchorNow();if(anchor.pose.available){look.porterKnown=true;look.porterAt=mod::puppet::transform(anchor.pose).position;}}   // until.far
         auto log=[this](const std::string& row){note(row.c_str());};
         // One weapon slot round for every paced pool this tick: the registry's MULE groups and its soldiers.
         if(spawnReg.busy()||!spawnMules.empty())ensureWeaponSlots();
@@ -4690,6 +4729,10 @@ struct Runtime final:ds::Transport {
                 g.orderSeen(o,now);}}
         // A titan or whale trap's own fight (bosstrap.h): its record active and the boss's life (bossstate.h), by the
         // fight's actor id, twice a second; nothing of it while the driver has made no fight in this world.
+        // Spawn traps (format 3): each trigger's groups in the registry, by its trap's tag; cleared once all are beaten.
+        {std::map<unsigned,bool> all;
+         for(const auto& [t,key]:g.spawnTraps()){const bool c=spawnReg.trapState(mod::spawnreg::ownerOfTag(key)).cleared();auto it=all.find(t);all[t]=(it==all.end()?true:it->second)&&c;}
+         for(const auto& [t,c]:all)s.spawns[t].cleared=c;}
         // Each driver's fight by its own id (several traps at once: Sample::arenas by the trap's trigger and boss).
         if(g.runner()&&g.runner()->trapArena()){
 #ifdef MOD_FAKE_NETWORK
@@ -9439,7 +9482,14 @@ struct Runtime final:ds::Transport {
                 if(auto c=mod::humanload::parse(text,mod::runStamp()))runHumanLoad(*c,gameContext);
                 if(auto c=mod::bossapi::parse(text,mod::runStamp()))runBossLine(*c);
                 if(auto c=mod::spawnreg::parse(text,mod::runStamp()))runSpawnLine(*c);
-                if(const auto points=mod::groundz::parse(text,mod::runStamp())){
+                if(const auto mode=mod::spawnreg::parseSpawnMode(text,mod::runStamp())){
+                    if(!(config.puppetProbe&&!cargoCommand.empty()))note("SPAWNMODE refused: needs puppet_probe (the lab's command files)\n");
+                    else{spawnModeLab=*mode;note(*mode?"SPAWNMODE asked on: every kind's files load now (as the Strandbox opening does)\n":"SPAWNMODE asked off\n");
+#ifndef MOD_FAKE_NETWORK
+                        if(sampler&&gameContext)tickSpawnMode(mod::nowMs());
+#endif
+                    }}
+                else if(const auto points=mod::groundz::parse(text,mod::runStamp())){
                     if(!(config.puppetProbe&&!cargoCommand.empty()))note("GROUNDZ refused: needs puppet_probe (the lab's command files)\n");
                     else if(!gameContext)note("GROUNDZ refused: not on the game thread\n");
                     else for(const auto& q:*points){const auto g=groundUnder(q[0],q[1],std::isnan(q[2])?std::nullopt:std::optional<double>(q[2]));
@@ -10048,7 +10098,8 @@ struct Runtime final:ds::Transport {
                     }
                     note((o.str()+"\n").c_str());
                 }
-                else if(!id||!anchor.entity||!anchor.pose.available)note("CARGO refused command\n");
+                else if(!id){}   // not a cargo line: another handler's (spawn, scenefog...), which answers itself (live sm1: "CARGO refused command" after each)
+                else if(!anchor.entity||!anchor.pose.available)note("CARGO refused command: the porter is not readable now\n");
                 else {
                     // Two metres behind the porter (the side he just came from is free), half a metre up, upright.
                     auto t=mod::puppet::transform(anchor.pose);double fx=t.rotation[3],fy=t.rotation[4],l=std::hypot(fx,fy);

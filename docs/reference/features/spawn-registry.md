@@ -54,7 +54,7 @@ ground could not be read). Every member of a group is put on the ground under it
 each boss of a group, each MULE and Demens, each gun, launcher and plane, each Cliff and each BT body (soldiers are put
 on the navigation mesh by their own teleport).
 
-**The spawn mode.** While the Strandbox is open or a job is under way (config `spawn_preload`, on by default), every
+**The spawn mode.** While the Strandbox is open (shown, or a draft open), a job is under way or the lab's `spawnmode on` holds it (config `spawn_preload`, on by default), every
 spawnable kind's files are loaded at its start and held until it ends: the human kinds' units made with a pool of
 `spawn_pool` (32; at most each kind's limit), the catcher arenas with `spawn_boss_pool` (16; at most 64). The log says
 `SPAWNMODE on`, then `SPAWNMODE preloaded N of M kinds in T ms; memory A -> B MB`; at its end or a world change every
@@ -70,7 +70,16 @@ kept two minutes after its last group goes, so the next group of the kind is pla
 their own group or are resident). Each group logs `SPAWNREG group K KIND ready in N ms` (from the first tick that saw it
 to its first member in the world) or `refused after N ms`.
 
-**Hold for walking kinds.** Soldiers of every era, MULEs, Demens and friendly MULEs take `hold`: each member keeps a home
+**Walking kinds: movement and awareness (2026-11-25, not run live).** Soldiers of every era, MULEs, Demens and friendly
+MULEs walk by the game's own forced destination (`mule_goal.h`, the plan's `!ds_force_destination`): on `hold` a 4-node
+loop of `move.radius` (3 m) round each member's home; with `move.mode=route move.route=r1` the job's drawn route (posted
+with the spawn as `route.points=` and `route.mode=`; members 2 m apart, loop, pingpong or once); with `move.mode=follow`
+a 4 m ring round the porter. A member that does not walk and is 25 m off is teleported there. `aware=alert` alerts each
+member for the porter once (`AlertForEntity` with perfect threat info); `aware=calm` puts its AI to sleep, woken when the
+porter comes inside `move.engage` (never without it); a member on hold or route inside `move.engage` is left to its own
+AI. These replace the old teleport-back leash.
+
+**Hold for walking kinds (before 2026-11-25).** Soldiers of every era, MULEs, Demens and friendly MULEs take `hold`: each member keeps a home
 on a 3 m ring around the group's point and is moved back there with the MULE actor's own teleport (onto the navigation
 mesh) when it walks more than 6 m off, or the trap's `move.radius` (checked twice a second). A held octopus, quad or whale
 stays within 10 m of its point, or the trap's `move.radius` ([Trap options](#trap-options)); a titan holds on its own 2 m
@@ -141,6 +150,14 @@ of quad`), a hold radius without `hold`, and any option whose effect is not buil
 | `ground=keep` | gazer, jellyfish, BT area, Cliff | The given height kept: no ground cast for the point or its members (needs a height) |
 | `weather=off` | titan, whale, octopus, quad, ghost | The placed fights' own rain and fog kept off while the group lives (as `scenefog off`) |
 | `yaw` 0..359 | guns, launchers, tanks, planes | Their facing |
+| `until.seconds` 1..43200, `until.far` 10..5000 | any | Given back that long after its first member is in the world, or once this game's porter is farther than R m from its point (a release: never counted as beaten) |
+| `until.after` `run` | any | The job keeps the trap to the run's end, not only its stage's |
+| `respawn.times` 1..1000, `respawn.seconds` 1..3600 | any | Placed again so long after it is beaten (1 time, 10 s when only one is given), as a new group of the same trap |
+| `wave.count` 2..100, `wave.every` 1..3600 | any | The group again every so many seconds (30 when not given), each wave a group of the same trap |
+
+A trap's state (`Registry::trapState(owner)`): **cleared** once every group of it, its waves and respawns included, is
+gone by being beaten; a group given back (a despawn, its lifetime, a world change) or refused keeps it from clearing.
+The jobs read it for the `cleared` condition and a spawn trap's `defeat`.
 
 The defaults (`ground=snap`, `weather=on`, `target=porter`, `aware=normal`, `life=100`, ...) are today's behaviour.
 A placement names an asset (`assets.h`): bosses and enemies are its one family today. Each option names the family it

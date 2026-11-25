@@ -233,6 +233,19 @@ int main(){
      assert(!x.apply("pathdel 1",at(0,0)).ok);   // the spawn walks it
      assert(x.apply("spawnopt 0 move.route -",at(0,0)).ok&&!x.draft().triggers.back().actions[0].options.has("move.mode")&&x.apply("pathdel 1",at(0,0)).ok);
      assert(x.valid());
+     // Lifetime and respawn are built; a trap cleared sets off another trigger; the finish may need a trap beaten.
+     r=x.apply("spawnopt 0 until.seconds 60",at(0,0));assert(r.ok&&r.line.find("not built")==std::string::npos);
+     r=x.apply("spawnopt 0 respawn.times 3",at(0,0));assert(r.ok&&r.line.find("not built")==std::string::npos);
+     r=x.apply("message 6 0 60 Wave two",at(0,0));assert(r.ok&&r.line.find("trap cleared t1")!=std::string::npos);
+     assert(x.draft().triggers.back().when.kind==jobs::WhenKind::Cleared&&x.draft().triggers.back().when.ref=="t1");
+     assert(!x.apply("message 6 2 60 Again",at(0,0)).ok);   // trigger 2 is the message, no spawn
+     r=x.apply("defeat 1",at(0,0));assert(r.ok&&x.valid());
+     {bool d=false;for(auto& o:x.draft().stages[0].objectives)d|=o.kind==jobs::ObjectiveKind::Defeat&&o.trigger=="t1";assert(d);}
+     assert(x.apply("cp 10",at(150,0)).ok);   // the managed stage is rebuilt: the defeat stays
+     {bool d=false;for(auto& o:x.draft().stages[0].objectives)d|=o.kind==jobs::ObjectiveKind::Defeat;assert(d);}
+     {std::string why;auto j=jobs::parse(x.document(),&why);assert(j&&j->format==3&&x.document().find("{\"defeat\":\"t1\"}")!=std::string::npos&&x.document().find("{\"cleared\":\"t1\"}")!=std::string::npos);}
+     assert(x.apply("defeat 1",at(0,0)).ok);{bool d=false;for(auto& o:x.draft().stages[0].objectives)d|=o.kind==jobs::ObjectiveKind::Defeat;assert(!d);}
+     assert(!x.apply("defeat 2",at(0,0)).ok);
      // The kind's own ceiling.
      r=x.apply("spawn "+std::to_string(mod::spawnkinds::indexOf("ghost"))+" 2 1 0 3 0 60 0",at(0,0));assert(!r.ok&&r.line.find("1 to 1")!=std::string::npos);}
     std::puts("Strandbox: pages and pickers post the edit lines; edits keep a document the parser accepts or say why not; line, points, areas, traps, messages, rules, undo; the dry run finishes; the paste string has the same digest; unavailable bosses refused");

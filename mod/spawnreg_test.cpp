@@ -170,12 +170,24 @@ void lines(){
     {auto c=parse("spawn soldier 4 -5.5 6 7 yaw 90 tag 12 run","run");CHECK(c&&c->placement.yaw==90&&c->tag==12u&&c->placement.owner=="tag:12");}
     {auto c=parse("spawn ghost 1 0 0 0 run","run");CHECK(c&&c->placement.kind=="ghost"&&!c->placement.force);}   // a refused kind parses: place() says why
     {auto c=parse("spawn ghost 1 0 0 0 force run","run");CHECK(c&&c->placement.force);}
+    // Patrols: a hold loop around the home, a route walked node by node (loop, pingpong, once), a follow ring.
+    {auto h=holdLoop({10,20,5},4);CHECK(h.nodes.size()==HoldNodes&&std::abs(std::hypot(h.nodes[1][0]-10,h.nodes[1][1]-20)-4)<1e-9);
+     CHECK(*h.target({100,100,5})==h.nodes[0]&&*h.target(h.nodes[0])==h.nodes[1]&&*h.target(h.nodes[1])==h.nodes[2]);
+     Patrol r=routePatrol({{0,0,0},{10,0,0},{20,0,0}},RouteMode::PingPong,0,1);r.target({0,0,0});r.target({10,0,0});CHECK(r.next==2);r.target({20,0,0});CHECK(r.next==1);
+     Patrol o=routePatrol({{0,0,0},{10,0,0}},RouteMode::Once,0,1);o.target({0,0,0});o.target({10,0,0});CHECK(o.next==1&&*o.target({10,0,0})==(Vec3{10,0,0}));
+     Patrol a=routePatrol({{0,0,0},{10,0,0}},RouteMode::Loop,0,2),b=routePatrol({{0,0,0},{10,0,0}},RouteMode::Loop,1,2);CHECK(a.nodes[0][1]==-1&&b.nodes[0][1]==1);
+     const auto f=followTarget({50,60,7},1,4);CHECK(std::abs(f[0]-50)<1e-9&&std::abs(f[1]-64)<1e-9&&f[2]==7);
+     CHECK(!Patrol{}.target({0,0,0}));
+     auto c=parse("spawn soldier 3 1 2 3 move.mode=route move.route=r1 route.mode=pingpong route.points=1,2,3/4,5,6 run","run");
+     CHECK(c&&c->placement.route.size()==2&&c->placement.route[1][2]==6&&c->placement.routeMode=="pingpong");
+     CHECK(!parse("spawn soldier 3 1 2 3 route.points=1,2/4,5,6 run","run")&&!parse("spawn soldier 3 1 2 3 route.mode=zigzag run","run"));}
     {auto g=onGround({{0,0,5},{10,0,5},{20,0,5}},[](double x,double,double)->std::optional<double>{if(x>15)return std::nullopt;return 100+x;});
      CHECK(g[0][2]==100&&g[1][2]==110&&g[2][2]==5&&onGround({{1,2,3}},nullptr)[0][2]==3);}
     {const Vec3 p{100,200,30};const auto far=leash(p,{Vec3{101,200,30},Vec3{120,200,30},std::nullopt,Vec3{100,190,40}});
      CHECK(far.size()==2&&far[0].index==1&&far[1].index==3&&std::abs(std::hypot(far[0].to[0]-100,far[0].to[1]-200)-LeashRingM)<1e-9&&far[0].to[2]==30);
      CHECK(leash(p,{Vec3{110,200,30}}).size()==1&&leash(p,{Vec3{104,200,30}}).empty()&&leashHome(p,0,1)==p);}
     {auto k=parsePreload("spawnpreload titan,soldier_ww2,titan run","run");CHECK(k&&k->size()==2&&(*k)[1]=="soldier_ww2"&&!parsePreload("spawnpreload run","run")&&!parsePreload("spawnpreload , run","run"));}
+    CHECK(parseSpawnMode("spawnmode on run","run")==true&&parseSpawnMode("spawnmode off run","run")==false&&!parseSpawnMode("spawnmode maybe run","run")&&!parseSpawnMode("spawnmode on","run"));
     CHECK(parseSceneFog("scenefog off run","run")==true&&parseSceneFog("scenefog on run","run")==false&&!parseSceneFog("scenefog dim run","run")&&!parseSceneFog("scenefog off","run"));
     CHECK(parseHuntNear("huntnear run","run")&&!parseHuntNear("huntnear 1 run","run")&&!parseHuntNear("huntnear","run"));
     CHECK(parseHandsWatch("handswatch on run","run")==true&&parseHandsWatch("handswatch off run","run")==false&&!parseHandsWatch("handswatch maybe run","run")&&!parseHandsWatch("handswatch on","run"));
@@ -207,10 +219,42 @@ void options(){
      CHECK(place(t,"titan",Behaviour::Roam,"formation=line",why)==0&&why=="not built yet: formation=line");
      CHECK(place(t,"titan",Behaviour::Hold,"move.radius=25",why)==0&&why=="not built yet: move.radius=25 for titan");
      CHECK(place(t,"gazer",Behaviour::Roam,"weather=off",why)==0&&why=="not built yet: weather=off for gazer");
-     CHECK(place(t,"titan",Behaviour::Roam,"until.seconds=60",why)==0&&why.find("not built yet: until.seconds=60")==0);
+     CHECK(place(t,"titan",Behaviour::Roam,"until.seconds=60 respawn.times=2 wave.count=2",why)!=0);
+     CHECK(place(t,"titan",Behaviour::Roam,"life=150",why)==0&&why=="not built yet: life=150");
      CHECK(place(t,"quad",Behaviour::Roam,"kind.dive=true",why)==0&&why.find("not an option of quad")!=std::string::npos);
-     CHECK(place(t,"quad",Behaviour::Roam,"move.radius=25",why)==0&&why=="move.radius is for hold");}
+     CHECK(place(t,"quad",Behaviour::Roam,"move.radius=25",why)==0&&why=="move.radius is for hold");
+     // The walking kinds' awareness and movement: built; a route needs its points.
+     CHECK(place(t,"soldier",Behaviour::Roam,"aware=calm move.engage=30",why)!=0&&place(t,"mule",Behaviour::Roam,"aware=alert move.mode=follow",why)!=0);
+     CHECK(place(t,"soldier_ww2",Behaviour::Roam,"move.mode=route move.route=r1",why)==0&&why.find("came without its points")!=std::string::npos);
+     CHECK(place(t,"titan",Behaviour::Roam,"aware=calm",why)==0&&why.find("not built yet: aware=calm")==0);}
     {const Vec3 p{100,200,30};CHECK(leash(p,{Vec3{110,200,30}},20).empty()&&leash(p,{Vec3{125,200,30}},20).size()==1&&leash(p,{Vec3{110,200,30}},0).size()==1);}
+}
+// Lifetime (until.seconds from its first member in the world, until.far from the porter), respawn (respawn.times after
+// respawn.seconds once beaten), waves (wave.count every wave.every s) and a trap's state: cleared only once every group
+// of it, its waves and respawns included, is beaten; a lifetime's end or a release is never a clear.
+void lifetimes(){
+    auto put=[](Run& t,const std::string& opts,const std::string& owner,uint32_t n=2){
+        Placement p;p.kind="titan";p.count=n;p.at={100,200,30};p.owner=owner;std::string why;
+        size_t at=0;while(at<opts.size()){const size_t sp=opts.find(' ',at);bool was=false;mod::trapopts::word(p.options,opts.substr(at,sp==std::string::npos?std::string::npos:sp-at),was);if(sp==std::string::npos)break;at=sp+1;}
+        const uint32_t k=t.r.place(p,why);CHECK(k);return k;};
+    auto alive=[](Run& t,const std::string& owner){size_t n=0;for(auto& [k,g]:t.r.groups())n+=g.p.owner==owner&&g.state==State::Alive;return n;};
+    {Run t;const auto k=put(t,"until.seconds=2","tag:1");t.steps(60);CHECK(t.state(k)==State::Alive&&t.g.actors.size()==2);
+     t.steps(5);CHECK(t.state(k)==State::Alive);t.steps(25);CHECK(t.state(k)==State::Gone&&t.g.actors.empty()&&t.r.groups().at(k).expired);
+     CHECK(t.r.groups().at(k).why.find("lifetime")!=std::string::npos&&!t.r.trapState("tag:1").cleared());}
+    {Run t;t.look.porterKnown=true;t.look.porterAt={100,200,30};const auto k=put(t,"until.far=50","tag:2");t.steps(60);CHECK(t.state(k)==State::Alive);
+     t.look.porterAt={140,200,30};t.steps(3);CHECK(t.state(k)==State::Alive);
+     t.look.porterAt={160,200,30};t.steps(3);CHECK(t.state(k)==State::Gone&&t.g.actors.empty()&&!t.r.trapState("tag:2").cleared());}
+    {Run t;const auto k=put(t,"respawn.times=2 respawn.seconds=1","tag:3",1);t.steps(60);CHECK(t.state(k)==State::Alive);
+     t.g.actors.clear();t.steps(3);CHECK(t.state(k)==State::Gone&&t.r.groups().at(k).beaten&&alive(t,"tag:3")==0&&t.r.trapState("tag:3").pending==1);
+     t.steps(10);CHECK(alive(t,"tag:3")==1);
+     t.g.actors.clear();t.steps(15);CHECK(alive(t,"tag:3")==1&&t.r.groups().size()==3);
+     t.g.actors.clear();t.steps(15);CHECK(alive(t,"tag:3")==0&&t.r.groups().size()==3&&t.r.trapState("tag:3").cleared());}
+    {Run t;put(t,"wave.count=3 wave.every=2","tag:4",1);CHECK(t.r.groups().size()==3);t.steps(55);CHECK(alive(t,"tag:4")==1);
+     t.steps(20);CHECK(alive(t,"tag:4")==2);t.steps(20);CHECK(alive(t,"tag:4")==3);
+     t.g.actors.clear();t.steps(3);CHECK(t.r.trapState("tag:4").cleared()&&t.r.trapState("tag:4").groups==3);}
+    {Run t;put(t,"","tag:5");t.steps(60);CHECK(t.r.releaseOwner("tag:5")==1);t.steps(3);CHECK(!t.r.trapState("tag:5").cleared()&&t.r.trapState("tag:5").other==1);
+     put(t,"","tag:6");t.steps(3);t.g.actors.clear();t.steps(3);CHECK(t.r.trapState("tag:6").cleared());}
+    {Run t;std::string why;Placement p;p.kind="ghost";p.at={1,2,3};mod::trapopts::put(p.options,"wave.count","2");CHECK(!t.r.place(p,why)&&why.find("waves")!=std::string::npos);}
 }
 }
 // A boss refused after its place (its arena load refused, live bd1) makes its group Refused with why, never "gone" or stuck;
@@ -221,13 +265,12 @@ void refusedRoute(){
      r.r.backend(Family::Boss,b);const auto k=r.place("titan",1,Behaviour::Hold);r.steps(60);CHECK(r.state(k)==State::Alive);
      for(auto m:r.r.groups().at(k).members){refused.insert(m);r.g.actors.erase(m);}
      r.steps(2);CHECK(r.state(k)==State::Refused&&r.r.groups().at(k).why.find("arena load was refused")!=std::string::npos);}
-    {auto c=parse("spawn titan 1 100 200 30 roam move.mode=route move.route=r1 route=1,2,3;4,5,6;7,8,9 run","run");
+    {auto c=parse("spawn titan 1 100 200 30 roam move.mode=route move.route=r1 route.mode=once route.points=1,2,3/4,5,6/7,8,9 run","run");
      CHECK(c&&c->placement.route.size()==3&&c->placement.route[2][1]==8);
-     CHECK(!parse("spawn titan 1 100 200 30 roam route=1,2,3 run","run"));   // one point is no route
+     CHECK(c&&c->placement.routeMode=="once");CHECK(!parse("spawn titan 1 100 200 30 roam route.points=1,2 run","run"));   // a point is three numbers
      Run r;std::string why;Placement p;p.kind="titan";p.count=1;p.at={1,2,3};p.route={{1,2,3},{4,5,6}};
-     CHECK(!r.r.place(p,why)&&why.find("without move.mode=route")!=std::string::npos);
      p.route.clear();CHECK(mod::trapopts::put(p.options,"move.mode","route").empty()&&mod::trapopts::put(p.options,"move.route","r1").empty());
-     CHECK(!r.r.place(p,why)&&why.find("did not come")!=std::string::npos);
+     CHECK(!r.r.place(p,why)&&why.find("came without its points")!=std::string::npos);
      p.route={{1,2,3},{4,5,6}};CHECK(r.r.place(p,why));
      Placement q;q.kind="quad";q.count=1;q.at={1,2,3};q.behaviour=Behaviour::Hold;CHECK(mod::trapopts::put(q.options,"move.mode","follow").empty());CHECK(!r.r.place(q,why)&&why.find("not built yet: move.mode")!=std::string::npos);}
 }
@@ -235,4 +278,4 @@ int main(){
     {mod::spawnreg::Registry r;r.slots=[]{return int64_t(100);};CHECK(r.census().find("weapon slots 100 free of 288")!=std::string::npos);}
     {mod::spawnreg::Registry r;r.slots=[]{return int64_t(100);};r.slotsText=[]{return std::string("weapon slots 3 free of 288 + overflow 64 (61 in use, 61 handed out)");};
      CHECK(r.census().find("+ overflow 64")!=std::string::npos&&r.census().find("100 free")==std::string::npos);}
-table();registry();groups();watch();lines();options();refusedRoute();if(failures)return 1;std::puts("spawn registry tests passed");}
+table();registry();groups();watch();lines();options();lifetimes();refusedRoute();if(failures)return 1;std::puts("spawn registry tests passed");}
