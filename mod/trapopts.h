@@ -48,6 +48,7 @@ inline const Def* table(size_t& n){
         {"weather",Type::Enum,"on|off",0,0,"on","","off: a catcher fight's own rain and fog kept off","enemy"},
         {"tar.encounter",Type::Int,"",10,2000,nullptr,"","the fight's tar radius (m)","enemy"},
         {"tar.annihilation",Type::Int,"",10,2000,nullptr,"","the fight's annihilation radius (m)","enemy"},
+        {"tar.structures",Type::Enum,"sink|spare",0,0,"spare","titan,whale,octopus,quad,ghost","structures in the fight's tar: sink (the game's way) or spare (they stay up; tarstructs.h)","enemy"},
         {"weapon",Type::Int,"",1,255,nullptr,Walking,"the weapon id every member carries","enemy"},
         {"speed",Type::Int,"",25,400,"100",Walking,"walking speed (% of the kind's)","enemy"},
         {"steal",Type::Bool,"",0,0,"true","mule","cargo theft (false: they fight as Demens do, no theft)","enemy"},
@@ -173,6 +174,8 @@ inline std::string check(const Options& o,const std::string& kind,spawnkinds::Be
 //                through the fight's private parameter (whale, octopus, quad, ghost)
 //   life         the boss's life: its private parameter's MaxLife, the titan's damage scale (bossapi TrapOptions)
 //   tar.encounter  the catcher's abandon distance (its private parameter's ActiveAreaDistance)
+//   tar.structures  spare (the default): structures near the trap's point stay up in its tar (tarstructs.h, the
+//                structure tick's tar test answered 0 there); sink: the game's way (they sink, and rise when it ends)
 //   aware=calm, move.engage (bosses)  its AI asleep (MsgSleepAIIndividual) until hurt or the porter within engage
 //   kind.dive=false, kind.fly=false  the whale kept surfaced (EnableAutoSinking 0, SetRising 1) / out of flight (SetFlyMode 0)
 //   yaw          guns, launchers, tanks and planes (humanat's facing)
@@ -201,6 +204,7 @@ inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::
         else if(name=="ground")built=value=="keep"&&listed("gazer,jellyfish,btarea,cliff,cliff_ww2,cliff_vn",kind);
         else if(name=="weather")built=listed("titan,whale,octopus,quad,ghost",kind)&&(value=="off"||kind!="titan");   // on: a private parameter's
         else if(name=="tar.encounter")built=listed("whale,octopus,quad,ghost",kind);
+        else if(name=="tar.structures")built=listed("titan,whale,octopus,quad,ghost",kind);   // sink: the game's own; spare (the default): tarstructs.h's hook
         else if(((name=="aware"&&value=="calm")||name=="move.engage")&&listed("titan,whale,octopus,quad,ghost",kind))built=true;
         else if(name=="kind.dive"||name=="kind.fly")built=kind=="whale"&&value=="false";
         else if(name=="aware"||name=="move.mode"||name=="move.route"||name=="move.engage")built=listed(Walking,kind);   // the walking kinds' AI (spawnreg.h patrols, mod.cpp)
