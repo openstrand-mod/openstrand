@@ -118,6 +118,10 @@ TitanEntity titanEntity(const discovery::Sampler&,uint64_t entity);
 // What the read-back shows after the removal was asked: "removed" (bit 31: MsgPrepareForRemoval ran), "queued" (out of
 // the world, for the world's next pass), or "still in the world".
 std::string leftWorld(const discovery::Sampler&,const TitanEntity&);
+// Any other catcher's body (whale, octopus, quad, ghost) for an instant despawn after its actor's release: refused unless
+// it is in the world, not leaving and its components are readable, and refused for a titan (titanEntity's checks: its
+// children). Removing it removes the children still attached to it (0x237b390), as the game's own teardown does.
+TitanEntity bodyEntity(const discovery::Sampler&,uint64_t entity);
 std::string hexText(uint64_t);
 // The removal's pins, as read at the call (base: the image base; vtable: *(world); slot: vtable[+0x20]): empty when they
 // are the pinned build's, otherwise what differs, with the value read and the one expected.
