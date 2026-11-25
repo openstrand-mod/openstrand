@@ -65,7 +65,7 @@ int main(){
      auto m=parse("structstate 1145 295 120 mark S","S");CHECK(m&&m->mark);}
     // Tilt: the up row's angle from vertical.
     {Rotation up{1,0,0, 0,1,0, 0,0,1};CHECK(std::fabs(tilt(up))<1e-6);
-     const double a=30*M_PI/180;Rotation t30{1,0,0, 0,float(std::cos(a)),float(std::sin(a)), 0,float(-std::sin(a)),float(std::cos(a))};
+     const double a=30*3.14159265358979323846/180;Rotation t30{1,0,0, 0,float(std::cos(a)),float(std::sin(a)), 0,float(-std::sin(a)),float(std::cos(a))};
      CHECK(std::fabs(tilt(t30)-30)<0.01);
      Rotation flat{1,0,0, 0,0,1, 0,-1,0};CHECK(std::fabs(tilt(flat)-90)<0.01);
      Rotation zero{};CHECK(std::isnan(tilt(zero)));}
@@ -85,7 +85,7 @@ int main(){
      auto u=mod::mstate::parseLine(rowLine(unshown,a,marks),"STRUCTSTATE");std::map<std::string,std::string> uk;if(u)for(auto& [k,x]:*u)uk[k]=x;
      CHECK(uk["sink_m"]=="-"&&uk["in_tar"]=="-"&&uk["durability"]=="-");
      marks[ramp.id]=markOf(ramp);
-     Row sunk=ramp;sunk.shownAt=std::array<double,3>{1215,295,98.5};const double t=25*M_PI/180;
+     Row sunk=ramp;sunk.shownAt=std::array<double,3>{1215,295,98.5};const double t=25*3.14159265358979323846/180;
      sunk.shownRot=Rotation{1,0,0, 0,float(std::cos(t)),float(std::sin(t)), 0,float(-std::sin(t)),float(std::cos(t))};sunk.inTar=true;
      CHECK(changed(sunk,marks[ramp.id])&&!changed(ramp,marks[ramp.id]));
      Row nudged=ramp;nudged.shownAt=std::array<double,3>{1215.2,295,100};CHECK(!changed(nudged,marks[ramp.id]));
