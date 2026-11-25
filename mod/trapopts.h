@@ -159,7 +159,12 @@ inline std::string check(const Options& o,const std::string& kind,spawnkinds::Be
 //   move.mode    route (its points posted as route.points / route.mode, as for the walking kinds) and follow: the titan
 //                (its own path, spawners.h path=route|follow)
 //   ground=keep  the given height kept: the group's point, BTs and Cliff (their members' own ground cast left out)
-//   weather=off  a catcher fight's own rain and fog kept off while the group lives (bossapi SceneFog)
+//   weather=off  a catcher fight's own rain and fog kept off while the group lives (bossapi SceneFog); on/off per trap
+//                through the fight's private parameter (whale, octopus, quad, ghost)
+//   life         the boss's life: its private parameter's MaxLife, the titan's damage scale (bossapi TrapOptions)
+//   tar.encounter  the catcher's abandon distance (its private parameter's ActiveAreaDistance)
+//   aware=calm, move.engage (bosses)  its AI asleep (MsgSleepAIIndividual) until hurt or the porter within engage
+//   kind.dive=false, kind.fly=false  the whale kept surfaced (EnableAutoSinking 0, SetRising 1) / out of flight (SetFlyMode 0)
 //   yaw          guns, launchers, tanks and planes (humanat's facing)
 //   aware, move.mode (route, follow), move.route, move.engage: the walking kinds (soldiers, MULEs, Demens): their AI
 //                put to sleep (calm, woken inside engage) or alerted for the porter (alert), their walk given forced
@@ -176,7 +181,11 @@ inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::
         else if((name=="move.mode"||name=="move.route")&&kind=="titan")built=true;
 #endif
         else if(name=="ground")built=value=="keep"&&listed("gazer,jellyfish,btarea,cliff,cliff_ww2,cliff_vn",kind);
-        else if(name=="weather")built=value=="off"&&listed("titan,whale,octopus,quad,ghost",kind);
+        else if(name=="weather")built=listed("titan,whale,octopus,quad,ghost",kind)&&(value=="off"||kind!="titan");   // on: a private parameter's
+        else if(name=="life")built=listed("titan,whale,octopus,quad,ghost",kind);
+        else if(name=="tar.encounter")built=listed("whale,octopus,quad,ghost",kind);
+        else if(((name=="aware"&&value=="calm")||name=="move.engage")&&listed("titan,whale,octopus,quad,ghost",kind))built=true;
+        else if(name=="kind.dive"||name=="kind.fly")built=kind=="whale"&&value=="false";
         else if(name=="aware"||name=="move.mode"||name=="move.route"||name=="move.engage")built=listed(Walking,kind);   // the walking kinds' AI (spawnreg.h patrols, mod.cpp)
         else if(name.rfind("until.",0)==0||name.rfind("respawn.",0)==0||name.rfind("wave.",0)==0)built=true;
         else if(name=="yaw")built=listed("gun_ww1,gun_demens,gun_rubber,launcher,launcher_b,launcher_ww2,launcher_vn,tank,plane_ww1,plane_ww2,plane_vn",kind);

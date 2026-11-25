@@ -909,6 +909,10 @@ struct Runtime final:ds::Transport {
     std::map<uint32_t,mod::bossapi::QuadTrace> quadTraces;
     uint64_t putBacks=0,putBacksSaid=0,putBackLogAt=0;
     std::map<uint32_t,uint64_t> pendingDrops;uint64_t pendingDropsNext=0;
+    // A fight's trap options as applied (bossapi TrapOptions): its private parameter, the titan's scale, calm, whale.
+    struct OptState {uint64_t entity=0,param=0,since=0,next=0,checkAt=0;float scale=0;bool applied=false,asleep=false,woken=false,checked=false;mod::bossapi::Vec3 at{};};
+    std::map<uint32_t,OptState> optStates;
+    uint8_t* paramPool=nullptr;size_t paramUsed=0;static constexpr size_t ParamSlots=128;   // private parameters: mod memory, never freed
     // A held boss's territory: its fight ends when the porter leaves it (live sc5, sc6: the quad's 140 m ended at 173 m;
     // the titans' 400 m never did). Its radius T+0x80 raised to bossapi::HeldTerritoryM for held fights, the original
     // written back when the kind's arena is given back (territory -> original radius).
@@ -932,6 +936,76 @@ struct Runtime final:ds::Transport {
                 *reinterpret_cast<float*>(it->first+mod::arenaload::TerritoryRadius)=it->second.first;
 #endif
             it=keptRadius.erase(it);}}   // despawned bosses' territories still to drop (key -> since)
+#ifndef MOD_FAKE_NETWORK
+    // Each fight's trap options once it has its entity, then the calm boss's wake checks and the whale's notifies.
+    // Every unknown of research/boss-options-research.md gets one line here, 10 s after the option took.
+    void tickBossOptions(uint64_t now){
+        namespace ba=mod::bossapi;if(!sampler)return;const uint64_t B=sampler->base;
+        for(auto it=optStates.begin();it!=optStates.end();){const auto b=bosses.bosses().find(it->first);
+            if(b==bosses.bosses().end()||b->second.state==ba::State::Gone||b->second.state==ba::State::Refused)it=optStates.erase(it);else ++it;}
+        auto send=[B](uint64_t e,void* m){reinterpret_cast<void(*)(uint64_t,void*,int)>(B+ba::SendNotify)(e,m,0);};
+        auto say=[this](uint32_t key,const ba::Boss& b,const std::string& what){note(("BOSSOPT "+mod::bosstrap::hexText(key)+" "+ba::name(b.kind)+": "+what+"\n").c_str());};
+        for(const auto& [key,b]:bosses.bosses()){
+            if(b.state!=ba::State::Fighting||!b.entity)continue;
+            const bool held=b.behaviour==ba::Behaviour::Hold&&b.kind!=ba::Kind::Titan;
+            if(!b.opts.any()&&!held)continue;
+            auto& st=optStates[key];
+            if(st.entity!=b.entity){st=OptState{};st.entity=b.entity;st.since=now;}
+            if(now<st.next)continue;st.next=now+1000;
+            if(now-st.since<2000)continue;   // the fight's actor bound to its components first (MsgSetGameActorId)
+            mod::bossapi::Vec3 place{};sampler->readStrict(b.entity+ba::EntityPosition,place.data(),24);
+            if(!st.applied){st.applied=true;st.at=place;st.checkAt=now+10000;std::string why;
+                if(b.kind!=ba::Kind::Titan){   // the private parameter: life, abandon distance (held: the porter may go 400 m), weather
+                    const uint64_t c=ba::componentOf(*sampler,b.entity,ba::BaseComponentType,why);uint64_t P=0,actor=0;
+                    if(c&&sampler->readStrict(c+ba::CompParam,&P,8)&&P&&sampler->readStrict(c+ba::CompActor,&actor,8)){
+                        const size_t size=ba::paramSize(*sampler,P,why);
+                        if(size&&(paramPool||(paramPool=static_cast<uint8_t*>(VirtualAlloc(nullptr,ParamSlots*ba::ParamMax,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE))))&&paramUsed<ParamSlots){
+                            std::vector<uint8_t> bytes(size);
+                            if(sampler->readStrict(P,bytes.data(),size)){
+                                const auto what=ba::privateParam(bytes,b.opts,held?ba::HeldTerritoryM:0);
+                                uint8_t* mine=paramPool+ba::ParamMax*paramUsed++;std::memcpy(mine,bytes.data(),size);const uint64_t M=reinterpret_cast<uint64_t>(mine);
+                                *reinterpret_cast<uint64_t*>(c+ba::CompParam)=M;*reinterpret_cast<uint64_t*>(c+ba::CompParam2)=M;
+                                if(actor)*reinterpret_cast<uint64_t*>(actor+ba::ActorParam)=M;st.param=M;
+                                say(key,b,"its own parameter "+mod::bosstrap::hexText(M)+" (from "+mod::bosstrap::hexText(P)+"): "+what);}
+                            else say(key,b,"options NOT applied: its parameter is unreadable");}
+                        else say(key,b,"options NOT applied: "+(why.empty()?std::string("no room for another private parameter"):why));}
+                    else say(key,b,"options NOT applied: "+(why.empty()?std::string("its catcher component has no parameter or actor"):why));}
+                else if(b.opts.life!=100){   // the titan: its damage scale, after MsgSetGameActorId wrote 1/LifeScale
+                    const uint64_t c=ba::componentOf(*sampler,b.entity,ba::TitanDamageType,why);float s=0;
+                    if(c&&sampler->readStrict(c+ba::TitanScale,&s,4)&&std::isfinite(s)&&s>0){st.scale=ba::titanScale(s,b.opts.life);*reinterpret_cast<float*>(c+ba::TitanScale)=st.scale;
+                        say(key,b,"life "+std::to_string(b.opts.life)+" %: damage scale "+std::to_string(s)+" -> "+std::to_string(st.scale));}
+                    else say(key,b,"life NOT applied: "+(why.empty()?std::string("its damage scale is unreadable"):why));}
+                if(b.opts.calm){   // its AI asleep (MsgSleepAIIndividual) until hurt or the porter within engage
+                    ba::SleepMessage m;m.vtable=B+ba::SleepVtable;m.asleep=1;send(b.entity,&m);st.asleep=true;
+                    say(key,b,"calm: AI sleep sent"+(b.opts.engage?", woken by a hit or the porter within "+std::to_string(b.opts.engage)+" m":", woken by a hit"));}}
+            if(b.kind==ba::Kind::Titan&&st.scale>0){   // unknown: does the game write the scale again (a difficulty change)?
+                const uint64_t c=[&]{std::string w;return ba::componentOf(*sampler,b.entity,ba::TitanDamageType,w);}();float s=0;
+                if(c&&sampler->readStrict(c+ba::TitanScale,&s,4)&&s!=st.scale){say(key,b,"life: the game wrote the damage scale again ("+std::to_string(s)+"); applied again");
+                    st.scale=ba::titanScale(s,b.opts.life);*reinterpret_cast<float*>(c+ba::TitanScale)=st.scale;}}
+            if(st.asleep&&!st.woken){   // wake: hurt (the life bar below 100), or the porter within engage
+                bool hurt=false;std::string w;
+                if(b.kind!=ba::Kind::Titan){const uint64_t c=ba::componentOf(*sampler,b.entity,ba::BaseComponentType,w);float l=100;if(c&&sampler->readStrict(c+ba::CompLife,&l,4))hurt=l<100;}
+                const auto a=anchorNow();double away=1e9;if(a.entity&&a.pose.available)away=std::hypot(a.pose.position[0]-place[0],a.pose.position[1]-place[1]);
+                if(hurt||(b.opts.engage&&away<=b.opts.engage)){ba::SleepMessage m;m.vtable=B+ba::SleepVtable;m.asleep=0;send(b.entity,&m);st.woken=true;
+                    say(key,b,std::string("calm: woken (")+(hurt?"hurt":"the porter "+std::to_string(int(away))+" m away")+")");}}
+            if(b.kind==ba::Kind::Whale&&(b.opts.dive==0||b.opts.fly==0)){   // kept surfaced / out of flight, sent every second
+                ba::NotifyMessage m;m.vtable=B+ba::NotifyVtable;
+                if(b.opts.dive==0){m.hash=ba::EnableAutoSinking;m.payload=0;m.consumed=0;send(b.entity,&m);m.hash=ba::SetRising;m.payload=1;m.consumed=0;send(b.entity,&m);}
+                if(b.opts.fly==0){m.hash=ba::SetFlyMode;m.payload=0;m.consumed=0;send(b.entity,&m);}}
+            if(!st.checked&&now>=st.checkAt){st.checked=true;   // one line per unknown, 10 s after the options took
+                std::ostringstream o;o.setf(std::ios::fixed);o.precision(1);
+                o<<"10 s on: moved "<<std::hypot(place[0]-st.at[0],place[1]-st.at[1])<<" m, height "<<place[2];
+                if(st.param){std::string w;const uint64_t c=ba::componentOf(*sampler,b.entity,ba::BaseComponentType,w);uint64_t P=0;float l=-1;
+                    if(c){sampler->readStrict(c+ba::CompParam,&P,8);sampler->readStrict(c+ba::CompLife,&l,4);}
+                    o<<"; its parameter "<<(P==st.param?"still its own":"REPLACED by the game ("+mod::bosstrap::hexText(P)+")")<<", life bar "<<l;}
+                if(st.asleep)o<<"; calm: "<<(st.woken?"woken":"still asleep")<<" (did it stay surfaced and idle? the picture says)";
+                if(b.kind==ba::Kind::Whale&&(b.opts.dive==0||b.opts.fly==0)){std::string w;const uint64_t W=ba::whaleComponent(*sampler,b.entity,w);uint8_t dv=0,fl=0;
+                    if(W){sampler->readStrict(W+0x154,&dv,1);sampler->readStrict(W+0x157,&fl,1);}o<<"; whale dive flag (W+0x154) "<<int(dv)<<", fly mode (W+0x157) "<<int(fl);}
+                say(key,b,o.str());}}
+    }
+#else
+    void tickBossOptions(uint64_t){}
+#endif
     void tickPendingDrops(uint64_t now){
         if(pendingDrops.empty()||now<pendingDropsNext)return;pendingDropsNext=now+250;
         for(auto it=pendingDrops.begin();it!=pendingDrops.end();){
@@ -1147,6 +1221,7 @@ struct Runtime final:ds::Transport {
             if(it!=bosses.bosses().end()&&ba::clampHeld(it->second.kind))return mod::moverclamp::holding(f->entity)?1:0;
             return ba::whaleAnchored(*sampler,f->entity);};
         try{bosses.step(look,x,now);}catch(const std::exception& e){note((std::string("BOSSAPI step unavailable: ")+e.what()+"\n").c_str());}
+        tickBossOptions(now);
         // A held octopus or quad whose body is beyond its hold radius is put back on its circle (live sc5: the clamped actor
         // stayed on the 10 m circle while the quad's body walked 29 m; the body's own writer is not found).
         for(const auto& [key,b]:bosses.bosses()){
@@ -1252,6 +1327,11 @@ struct Runtime final:ds::Transport {
                  if(!pts.empty())p.route=ba::titanRoute(pts,g.p.routeMode=="loop");
                  p.routeMode=g.p.routeMode=="pingpong"?1:g.p.routeMode=="once"?2:0;}
                 p.follow=g.p.options.get("move.mode")=="follow";
+                {auto& o=p.opts;const auto& q=g.p.options;   // the trap's boss options (bossapi TrapOptions)
+                 o.life=q.number("life",100);o.encounter=q.number("tar.encounter",0);o.engage=q.number("move.engage",0);
+                 if(q.has("weather"))o.weather=q.get("weather")=="off"?1:0;
+                 o.calm=q.get("aware")=="calm";
+                 if(q.has("kind.dive"))o.dive=q.get("kind.dive")=="true"?1:0;if(q.has("kind.fly"))o.fly=q.get("kind.fly")=="true"?1:0;}
                 p.behaviour=g.p.behaviour==sr::Behaviour::Hold?ba::Behaviour::Hold:g.p.behaviour==sr::Behaviour::Toward?ba::Behaviour::Toward:ba::Behaviour::Roam;
                 for(auto key:bosses.place(p,why))m.push_back(key);
                 return m.empty()?R::Refused:R::Ok;};
