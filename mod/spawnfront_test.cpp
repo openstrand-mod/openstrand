@@ -134,12 +134,13 @@ void sameBehaviour(){
         CHECK(ea==eb);
         if(step==166){CHECK(ea=="the spawner's memory is unreadable");a.g.throwPlace=b.g.throwPlace=false;}
         same("step");
-        if(step%20==0)CHECK(a.r.census()==b.f.census());
+        if(step%20==0){CHECK(a.r.census()==b.f.census());CHECK(mod::trapwants::of(a.r.groups())==b.f.wants());}
         if(step%7==3){b.change(true);CHECK(b.f.lent());same("reload");}
         if(step==190){b.change(false);CHECK(!b.f.lent());same("unload");}   // featunload: the resident runs it
         if(step==195){b.change(true);CHECK(b.f.lent());}                    // and lends it again
         now+=100;}
     CHECK(b.reloads>30);
+    CHECK(mod::trapwants::of(a.r.groups())==b.f.wants());
     // The script reached what it is about (in both worlds alike, checked above).
     auto called=[&](const std::string& c){for(const auto& x:a.g.calls)if(x.rfind(c,0)==0)return true;return false;};
     auto noted=[&](const std::string& c){for(const auto& x:a.notes)if(x.find(c)!=std::string::npos)return true;return false;};
@@ -153,6 +154,17 @@ void sameBehaviour(){
         if(x&&y){wire::Out o1,o2;wire::put(o1,*x);wire::put(o2,*y);CHECK(o1.bytes()==o2.bytes());}}
     CHECK(b.front.size()<=b.reloads+2);   // no failure lines, one lend line at most per change
     for(const auto& l:b.front)CHECK(l.find("did not answer")==std::string::npos&&l.find("does not read")==std::string::npos);
+}
+// The boss options' policy: weather off while a group of it is not gone, mercy and quiet quads only for alive groups.
+void wants(){
+    std::map<uint32_t,Group> gs;
+    auto add=[&](uint32_t k,const std::string& kind,State st,std::vector<std::pair<std::string,std::string>> o){Group g;g.key=k;g.p=at(kind,1,o);g.state=st;gs[k]=g;};
+    add(1,"titan",State::Queued,{{"weather","off"}});add(2,"quad",State::Alive,{{"kind.reinforce","false"},{"mercy","true"}});
+    add(3,"quad",State::Placing,{{"kind.reinforce","false"},{"mercy","true"}});add(4,"whale",State::Gone,{{"weather","off"}});add(5,"titan",State::Alive,{});
+    auto w=mod::trapwants::of(gs);
+    CHECK(w.weatherOff);CHECK(w.mercy==std::vector<uint32_t>{2});CHECK(w.quiet==std::vector<uint32_t>{2});
+    gs.erase(1);CHECK(!mod::trapwants::of(gs).weatherOff);
+    mod::trapwants::Wants back;CHECK(mod::trapwants::decode(mod::trapwants::encode(w),back)&&back==w);
 }
 // Hand-over edges: a module that cannot read the state, no module after an unload, a module gone without parking.
 void edges(){
@@ -180,7 +192,7 @@ void edges(){
 }
 }
 int main(){
-    wireRoundTrip();sameBehaviour();edges();
+    wireRoundTrip();sameBehaviour();wants();edges();
     if(failures){std::fprintf(stderr,"spawnfront: %d failure(s)\n",failures);return 1;}
     std::puts("spawnfront: the wire form round-trips exactly; a registry lent to a module and reloaded 30+ times behaves step for step like the resident's own");
     return 0;

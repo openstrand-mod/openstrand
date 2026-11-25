@@ -17,6 +17,7 @@
 //   - serveSpawner (resident): the resident's side of the module's spawner calls: the local Registry's backends.
 #include "spawnreg.h"
 #include "spawnwire.h"
+#include "trapwants.h"
 #include <functional>
 #include <optional>
 #include <string>
@@ -43,6 +44,8 @@ public:
     void releaseHolds();
     void holdPool(uint32_t);
     std::string census();
+    // The boss options' policy (trapwants.h): the module's while it holds the registry.
+    mod::trapwants::Wants wants();
     // The lab's spawn line (spawnreg::parse): the module's parser while it holds the registry (its trap options).
     std::optional<sr::Command> parse(const std::string& line,const std::string& stamp);
     std::function<void(const std::string&)> note;   // "SPAWNREG the feature module ..." when a call to it fails

@@ -114,6 +114,13 @@ std::string Front::census(){
     if(!remote("spawnreg.census","",res,err))return "SPAWNREG "+err+"\n";
     wire::In i(res);return i.str();
 }
+mod::trapwants::Wants Front::wants(){
+    if(!lent_)return mod::trapwants::of(local_.groups());
+    std::string res,err;mod::trapwants::Wants w;
+    if(!remote("spawnreg.wants","",res,err))return mod::trapwants::of(local_.groups());   // the resident's own policy then
+    wire::In i(res);if(!mod::trapwants::decode(i.str(),w))return mod::trapwants::of(local_.groups());
+    return w;
+}
 std::optional<sr::Command> Front::parse(const std::string& line,const std::string& stamp){
     if(!lent_)return sr::parse(line,stamp);
     // Only the front door's own verbs go to the module (every puppet.cargo line passes here).
@@ -130,9 +137,10 @@ uint32_t spawnerHas(const sr::Registry& local,uint32_t family){
     if(family>uint32_t(sr::Family::Bt))return 0;
     const auto& b=local.backendOf(sr::Family(family));
     if(!b.place)return 0;
-    return MODFEAT_HAS_PLACE|(b.alive?MODFEAT_HAS_ALIVE:0u)|(b.coming?MODFEAT_HAS_COMING:0u)|(b.release?MODFEAT_HAS_RELEASE:0u)|
-        (b.refused?MODFEAT_HAS_REFUSED:0u)|(b.load?MODFEAT_HAS_LOAD:0u)|(b.loaded?MODFEAT_HAS_LOADED:0u)|(b.unload?MODFEAT_HAS_UNLOAD:0u)|
-        (b.pooled?MODFEAT_POOLED:0u);
+    auto bit=[](bool on,uint32_t v){return on?v:0u;};
+    return uint32_t(MODFEAT_HAS_PLACE)|bit(bool(b.alive),MODFEAT_HAS_ALIVE)|bit(bool(b.coming),MODFEAT_HAS_COMING)|bit(bool(b.release),MODFEAT_HAS_RELEASE)|
+        bit(bool(b.refused),MODFEAT_HAS_REFUSED)|bit(bool(b.load),MODFEAT_HAS_LOAD)|bit(bool(b.loaded),MODFEAT_HAS_LOADED)|bit(bool(b.unload),MODFEAT_HAS_UNLOAD)|
+        bit(b.pooled,MODFEAT_POOLED);
 }
 int serveSpawner(const sr::Registry& local,uint32_t family,uint32_t op,const std::string& in,std::string& out){
     out.clear();
@@ -203,6 +211,7 @@ int Held::serve(const std::string& service,const std::string& in,std::string& ou
         else if(s=="hold"){const auto kind=i.str(256);if(!i.done())return 0;res.u8(registry_.hold(kind));}
         else if(s=="releaseholds"){if(!i.done())return 0;registry_.releaseHolds();}
         else if(s=="holdpool"){const uint32_t n=i.u32();if(!i.done())return 0;registry_.holdPool=n;}
+        else if(s=="wants"){if(!i.done())return 0;changes=false;res.str(mod::trapwants::encode(mod::trapwants::of(registry_.groups())));}
         else if(s=="holds"){if(!i.done())return 0;changes=false;res.u8(1);}
         else if(s=="census"){if(!i.done())return 0;changes=false;res.str(registry_.census());}
         else if(s=="parse"){const auto line=i.str(1<<20),stamp=i.str(256);if(!i.done())return 0;changes=false;
