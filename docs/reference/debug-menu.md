@@ -11,6 +11,7 @@ The menu is off by default and is not intended for ordinary play.
 - [Debug actions (`puppet.debug`)](#debug-actions-puppetdebug)
 - [Vehicle body probe](#vehicle-body-probe)
 - [Open-world spawners](#open-world-spawners)
+- [Write watch (watch)](#write-watch-watch)
 - [Not yet implemented](#not-yet-implemented)
 
 ## Enabling and controls
@@ -588,6 +589,25 @@ same work through `btareas::Holder` without the lab switch.
 
 A world change (load, Game Over, another porter or manager) forgets the area, the owned ids and the `R+0x24` raise at
 once, without writing to old objects or releasing old ids in the new world.
+
+## Write watch (watch)
+
+**In development — 2026-11-25** (game-free tests only; no live run yet). Lab commands of `puppet.cargo`
+(`mod/writewatch.h`): which code writes, reads or runs at an address, through the CPU's four debug registers set on
+every thread of the game. Usage, output, risks and the first questions:
+[research/write-watch.md](../../research/write-watch.md). Refused without `puppet_probe` and command files, in a
+release build and off Windows (`WATCH refused: ...`). Not in the menu. Lines start with `WATCH`.
+
+| Command | What it does |
+|---|---|
+| `watch ADDR [STEPS] [LEN] [w\|rw\|x] [SECS] [HITS]` | Arms a free debug register (four at most) on the address: LEN 1, 2, 4 or 8 (default 4; `x` 1), `w` writes (default), `rw` reads or writes, `x` execution; cleared after SECS (default 30, at most 600) or HITS hits (default 5000), its table then printed |
+| `watch off [SLOT]` | Clears one watch or all; the last one cleared removes the handler once every thread is cleared |
+| `watch list` | Each slot (address, what it was asked as, hits, time left) and the threads armed, failed, foreign and armed since |
+| `watchreport [SLOT]` | The table: one line per distinct (RIP, caller) with its count, threads, value before and after, registers and six stack frames |
+
+ADDR: `0xADDRESS`, `image+0xRVA`, `porter`, `group G|last member M [actor|entity]`, `body N` (as `targetinfo`),
+`gazer N` / `hunter N` (the Nth nearest resting or hunting gazer actor), `hit S REG` (a register at slot S's first
+hit). STEPS: `+0xN`, `-0xN`, `*` (read the pointer there).
 
 ## Not yet implemented
 
