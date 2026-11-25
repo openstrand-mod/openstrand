@@ -28,7 +28,19 @@ jobs::Tier tierOf(const jobs::Action& a){
     if(a.kind==jobs::ActionKind::Spawn&&jobs::spawnBoss(a))return jobs::Tier::Boss;
 #endif
     return tierOf(a.kind);}
-std::optional<Line> line(const jobs::Action& a,unsigned step,uint32_t trap){
+std::string routeWord(const std::vector<jobs::Path>& paths,const std::string& id){
+    for(const auto& p:paths){
+        if(p.id!=id||p.decoded.size()<2)continue;
+        const size_t most=trapopts::RoutePointsMax-(p.mode==jobs::PathMode::Loop?1:0),n=std::min(p.decoded.size(),most);
+        std::vector<trapopts::RoutePoint> r;
+        for(size_t i=0;i<n;++i){const auto& q=p.decoded[n==p.decoded.size()?i:i*(p.decoded.size()-1)/(n-1)];r.push_back({q.x,q.z,q.y});}   // game x, y, z (y up in a job)
+#ifndef MUTANT_JOB_ROUTE_OPEN
+        if(p.mode==jobs::PathMode::Loop)r.push_back(r.front());
+#endif
+        return trapopts::routeText(r);}
+    return {};
+}
+std::optional<Line> line(const jobs::Action& a,unsigned step,uint32_t trap,const std::vector<jobs::Path>* paths){
     using K=jobs::ActionKind;
     switch(a.kind){
     case K::Rain:if(a.seconds<jobs::RainMin||a.seconds>jobs::RainMax)return std::nullopt;return Line{Cargo,"rain "+std::to_string(a.seconds)};
@@ -44,7 +56,8 @@ std::optional<Line> line(const jobs::Action& a,unsigned step,uint32_t trap){
     case K::Spawn:{const auto* k=spawnkinds::find(a.spawn);
         if(!k||!trap||a.count<1||a.count>spawnkinds::CountMax||a.spread>spawnkinds::SpreadMax||!spawnkinds::allows(*k,a.behaviour))return std::nullopt;
         return Line{Cargo,"spawn "+a.spawn+" "+std::to_string(a.count)+" "+gamePlace(a.at)+" "+spawnkinds::behaviourName(a.behaviour)+" spread "+std::to_string(a.spread)
-            +" tag "+std::to_string(trap&0xffffff)+trapopts::words(a.options)};}   // its options as key=value (the registry refuses one not built)
+            +" tag "+std::to_string(trap&0xffffff)+trapopts::words(a.options)
+            +(paths&&a.options.has("move.route")?" "+routeWord(*paths,a.options.get("move.route")):std::string())};}   // its options as key=value (the registry refuses one not built), a drawn route's points
     case K::MuleTrap:if(a.count<1||a.count>jobs::MuleTrapMax)return std::nullopt;
         return Line{Cargo,"mulereinforce "+std::to_string(a.count)+" "+gamePlace(a.at)+(trap?" "+std::to_string(trap&0xffffff):std::string())};
 #ifdef MUTANT_JOB_RAW_COMMAND

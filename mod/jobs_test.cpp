@@ -509,7 +509,14 @@ static void trapOptions(){
      CHECK(canonical(must(canonical(k)))==canonical(k)&&canonical(k).find("\"paths\":[]")!=std::string::npos);
      CHECK(mod::jobaction::line(a,0,9)&&mod::jobaction::line(a,0,9)->text=="spawn quad 2 1330 216 200 hold spread 20 tag 9 move.radius=25 weather=off until.seconds=600");}
     {Job k=must(optionsJob("{\"move\":{\"mode\":\"route\",\"route\":\"r1\"}}",path));
-     CHECK(k.paths.size()==1&&k.paths[0].mode==PathMode::Pingpong&&k.paths[0].decoded.size()==4&&canonical(must(canonical(k)))==canonical(k));}
+     CHECK(k.paths.size()==1&&k.paths[0].mode==PathMode::Pingpong&&k.paths[0].decoded.size()==4&&canonical(must(canonical(k)))==canonical(k));
+     // The spawn line carries the route's points (game x, y, z: a job's y is up); a loop is closed by its first point.
+     const Action& a=k.triggers[0].actions[0];const auto l=mod::jobaction::line(a,0,9,&k.paths);
+     CHECK(l&&l->text.find(" move.mode=route move.route=r1 route=")!=std::string::npos);
+     const auto r=mod::trapopts::routeWord(l->text.substr(l->text.find("route=",l->text.find("move.route=")+11)));
+     CHECK(r&&r->size()==4&&(*r)[0][0]==k.paths[0].decoded[0].x&&(*r)[0][1]==k.paths[0].decoded[0].z&&(*r)[0][2]==k.paths[0].decoded[0].y);
+     auto loop=k.paths;loop[0].mode=PathMode::Loop;const auto rl=mod::trapopts::routeWord(mod::jobaction::routeWord(loop,"r1"));CHECK(rl&&rl->size()==5&&rl->front()==rl->back());
+     CHECK(mod::jobaction::routeWord(k.paths,"r9").empty());}
     // Format 2 cannot carry them.
     CHECK(refusal(replaceOnce(optionsJob("{\"weather\":\"off\"}"),"\"format\":3","\"format\":2")).find("need format 3")!=std::string::npos);
     CHECK(refusal(replaceOnce(optionsJob("{}",path),"\"format\":3","\"format\":2")).find("paths need format 3")!=std::string::npos);

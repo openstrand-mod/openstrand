@@ -87,6 +87,11 @@ std::string verify(const discovery::Sampler& s){
     for(auto c:p)if(c!=0xcc)return "the padding 0x22d03bf is in use";
     static const uint8_t ent[3]={0x48,0x8b,0xf9};std::array<uint8_t,3> e{};   // mov rdi,rcx: the entity
     if(!s.readStrict(s.base+SetEntityLoad,e.data(),3)||std::memcmp(e.data(),ent,3))return "rdi is not the entity in the setter";
+    std::array<uint8_t,8> b3{};if(!s.readStrict(s.base+OwnerSite,b3.data(),8)||b3!=SetSiteBytes)return "the owner transform store 0x22e988f differs";
+    if(!s.readStrict(s.base+OwnerPad,p.data(),13))return "the padding 0x22e0c9b is unreadable";
+    for(auto c:p)if(c!=0xcc)return "the padding 0x22e0c9b is in use";
+    static const uint8_t own3[4]={0x48,0x8b,0x79,0x48};std::array<uint8_t,4> o3{};   // mov rdi,[rcx+0x48]: the owner entity
+    if(!s.readStrict(s.base+OwnerEntityLoad,o3.data(),4)||std::memcmp(o3.data(),own3,4))return "rdi is not the owner entity at 0x22e97fa";
     std::array<uint8_t,0x32> as{};if(!s.readStrict(s.base+ActorSet,as.data(),as.size())||as!=ActorSetBytes)return "the actor transform setter 0x22f8aa0 differs";
     uint64_t slot=0,setup=0;
     if(!rd(s,s.base+CatcherActorVtable+ActorSetSlot,slot)||slot!=s.base+ActorSet)return "the catcher actor class's setter slot is not 0x22f8aa0";
@@ -129,7 +134,7 @@ std::vector<uint8_t> setThunk(uint64_t fn){
 }
 #ifdef _WIN32
 namespace {
-std::atomic<bool> on{false};uint64_t base=0;uint8_t* code=nullptr;std::array<uint8_t,9> savedSite{};std::array<uint8_t,13> savedPad{};std::array<uint8_t,8> savedSet{};std::array<uint8_t,13> savedSetPad{};uint64_t savedSlot=0;
+std::atomic<bool> on{false};uint64_t base=0;uint8_t* code=nullptr;std::array<uint8_t,9> savedSite{};std::array<uint8_t,13> savedPad{};std::array<uint8_t,8> savedSet{};std::array<uint8_t,13> savedSetPad{};uint64_t savedSlot=0;std::array<uint8_t,8> savedOwner{};std::array<uint8_t,13> savedOwnerPad{};
 bool clampThunk(uint64_t e,double* p){return clamp(e,p);}
 void writeCode(uint64_t at,const void* bytes,size_t n){
     DWORD old=0,ignored=0;if(!VirtualProtect(reinterpret_cast<void*>(at),n,PAGE_EXECUTE_READWRITE,&old))throw std::runtime_error("code cannot be written");
@@ -153,12 +158,20 @@ void install(discovery::Sampler& s){
     writeCode(s.base+SetPad,pad2,13);
     uint8_t call2[8]={0xe8,0,0,0,0,0x90,0x90,0x90};const int32_t rel2=int32_t(int64_t(SetPad)-int64_t(SetSite+5));std::memcpy(call2+1,&rel2,4);
     writeCode(s.base+SetSite,call2,8);
+    // The component-owner setter's store: the setter's thunk again, 512 bytes in.
+    std::memcpy(code+512,t2.data(),t2.size());FlushInstructionCache(GetCurrentProcess(),code+512,t2.size());
+    std::memcpy(savedOwner.data(),reinterpret_cast<void*>(s.base+OwnerSite),8);std::memcpy(savedOwnerPad.data(),reinterpret_cast<void*>(s.base+OwnerPad),13);
+    {uint8_t pad3[13]={0x49,0xbb};const uint64_t to3=reinterpret_cast<uint64_t>(code+512);std::memcpy(pad3+2,&to3,8);pad3[10]=0x41;pad3[11]=0xff;pad3[12]=0xe3;
+     writeCode(s.base+OwnerPad,pad3,13);
+     uint8_t call3[8]={0xe8,0,0,0,0,0x90,0x90,0x90};const int32_t rel3=int32_t(int64_t(OwnerPad)-int64_t(OwnerSite+5));std::memcpy(call3+1,&rel3,4);
+     writeCode(s.base+OwnerSite,call3,8);}
     // The catcher actor class's setter slot (one aligned eight-byte store): no other class reaches setActor().
     savedSlot=*reinterpret_cast<const uint64_t*>(s.base+CatcherActorVtable+ActorSetSlot);
     const uint64_t fn=reinterpret_cast<uint64_t>(&setActor);writeCode(s.base+CatcherActorVtable+ActorSetSlot,&fn,8);on.store(true);
 }
 void uninstall(){if(!on.exchange(false))return;writeCode(base+Site,savedSite.data(),9);writeCode(base+Pad,savedPad.data(),13);
-    writeCode(base+SetSite,savedSet.data(),8);writeCode(base+SetPad,savedSetPad.data(),13);writeCode(base+CatcherActorVtable+ActorSetSlot,&savedSlot,8);releaseAll();}
+    writeCode(base+SetSite,savedSet.data(),8);writeCode(base+SetPad,savedSetPad.data(),13);writeCode(base+CatcherActorVtable+ActorSetSlot,&savedSlot,8);
+    writeCode(base+OwnerSite,savedOwner.data(),8);writeCode(base+OwnerPad,savedOwnerPad.data(),13);releaseAll();}
 bool installed(){return on.load();}
 #else
 void install(discovery::Sampler&){throw std::runtime_error("the mover clamp needs the game");}

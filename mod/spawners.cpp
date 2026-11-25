@@ -1,5 +1,6 @@
 #include "spawners.h"
 #include "multiboss.h"
+#include "trapopts.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -38,7 +39,7 @@ std::optional<double> number(const std::string& w){
     try{size_t used=0;double v=std::stod(w,&used);if(used!=w.size()||!std::isfinite(v)||std::fabs(v)>MaxCoordinate)return std::nullopt;return v;}catch(...){return std::nullopt;}
 }
 }
-const char* pathName(PathMode m){return m==PathMode::Keep?"keep":m==PathMode::Toward?"toward":m==PathMode::Hold?"hold":"move";}
+const char* pathName(PathMode m){return m==PathMode::Keep?"keep":m==PathMode::Toward?"toward":m==PathMode::Hold?"hold":m==PathMode::Route?"route":m==PathMode::Follow?"follow":"move";}
 const char* typeName(int type){
     switch(type){case 0:return "octopus";case 1:return "quad";case 2:return "whale";case 3:return "titan";case 4:return "ghost";case AnyType:return "any";default:return "unknown";}
 }
@@ -124,7 +125,10 @@ std::optional<Command> parse(const std::string& line,const std::string& stamp){
             const std::string m=w[i].substr(5);
 #ifndef MUTANT_SPAWNERS_PATH_WORD
             if(pathGiven)return std::nullopt;
-            if(m=="keep")c.path=PathMode::Keep;else if(m=="move")c.path=PathMode::Move;else if(m=="toward")c.path=PathMode::Toward;else if(m=="hold")c.path=PathMode::Hold;else return std::nullopt;
+            if(m=="keep")c.path=PathMode::Keep;else if(m=="move")c.path=PathMode::Move;else if(m=="toward")c.path=PathMode::Toward;else if(m=="hold")c.path=PathMode::Hold;
+            else if(m=="follow")c.path=PathMode::Follow;
+            else if(m.rfind("route:",0)==0){auto r=trapopts::routeWord("route="+m.substr(6));if(!r)return std::nullopt;c.path=PathMode::Route;for(auto& q:*r)c.route.push_back({q[0],q[1],q[2]});}
+            else return std::nullopt;
 #else
             c.path=m=="keep"?PathMode::Keep:m=="move"?PathMode::Move:m=="hold"?PathMode::Hold:PathMode::Toward;
 #endif
@@ -1106,7 +1110,7 @@ void movePath(const discovery::Sampler& s,uint64_t base,const Kept& k,const Vec3
     if(mode==PathMode::Keep)return no("path=keep (it stays where the game has it)");
 #endif
 #ifndef MUTANT_SPAWNERS_HOLD_GLOBAL
-    if(mode==PathMode::Hold)return no("path=hold (it stays where the game has it; the titan gets its own path at its point)");
+    if(mode==PathMode::Hold||mode==PathMode::Route||mode==PathMode::Follow)return no(std::string("path=")+pathName(mode)+" (it stays where the game has it; the titan gets its own path)");
 #endif
     if(pathTaken(st))return no("another far fight moved it already");
     const auto p=titanPathNow(s,base);
@@ -1193,6 +1197,17 @@ std::vector<std::pair<std::string,Far*>> farFights(FarState& st){
 }
 uint64_t holdRoute(const HoldApi& api,int block){return api.blocks+HoldBlockSize*uint64_t(block);}
 }
+std::vector<Vec3> followLine(const Vec3& from,const Vec3& to){
+    std::vector<Vec3> line;
+    for(uint32_t i=0;i<FollowNodes;++i){const double t=double(i)/double(FollowNodes-1);
+#ifndef MUTANT_SPAWNERS_FOLLOW_LINE
+        line.push_back({from[0]+(to[0]-from[0])*t,from[1]+(to[1]-from[1])*t,from[2]+(to[2]-from[2])*t});
+#else
+        line.push_back(from);
+#endif
+    }
+    return line;
+}
 std::vector<Vec3> holdRing(const Vec3& at,double z){
     std::vector<Vec3> ring;
     for(uint32_t i=0;i<HoldRingNodes;++i){const double a=6.283185307179586*double(i%(HoldRingNodes-1))/double(HoldRingNodes-1);
@@ -1244,13 +1259,22 @@ void holdStep(const discovery::Sampler& s,uint64_t base,FarState& state,const Ho
             const uint64_t R=holdRoute(api,h.block);
             std::vector<uint8_t> route(HoldBlockSize,0);
             auto put=[&](uint64_t at,const void* v,size_t n){std::memcpy(route.data()+at,v,n);};
-            const int32_t count=int32_t(HoldRingNodes);const uint64_t array=R+HoldArray;put(TitanPathNodes,&count,4);put(TitanPathNodeArray,&array,8);
-            const auto ring=holdRing(f.at,place[2]);
-            for(uint32_t i=0;i<HoldRingNodes;++i){const uint64_t node=R+HoldNodes+HoldNodeSize*i;put(HoldArray+8*i,&node,8);put(HoldNodes+HoldNodeSize*i+TitanNodePlace,ring[i].data(),24);}
-            api.poke(R,route.data(),route.size());h.z=place[2];h.laid=true;
-            log(head+"route "+std::to_string(h.block)+" at "+hex(R)+" laid: "+std::to_string(HoldRingNodes)+" nodes, a ring of "+std::to_string(int(HoldRing))+" m around "+text({f.at[0],f.at[1],place[2]})+"\n");}
+            // Its nodes: the drawn route (path=route), the line to the porter (path=follow), else the ring (path=hold).
+            Vec3 porterAt{};const bool porterKnown=s.read(porter+multiboss::EntityPlace,porterAt.data(),24);
+            const auto nodes=!h.route.empty()?h.route:h.follow?followLine(place,porterKnown?porterAt:place):holdRing(f.at,place[2]);
+            const uint32_t n=uint32_t(std::min<size_t>(nodes.size(),RouteNodesMax));
+            const int32_t count=int32_t(n);const uint64_t array=R+HoldArray;put(TitanPathNodes,&count,4);put(TitanPathNodeArray,&array,8);
+            for(uint32_t i=0;i<n;++i){const uint64_t node=R+HoldNodes+HoldNodeSize*i;put(HoldArray+8*i,&node,8);put(HoldNodes+HoldNodeSize*i+TitanNodePlace,nodes[i].data(),24);}
+            api.poke(R,route.data(),route.size());h.z=place[2];h.laid=true;h.nodes=n;h.relay=now+FollowEveryMs;
+            log(head+"route "+std::to_string(h.block)+" at "+hex(R)+" laid: "+std::to_string(n)+" nodes, "
+                +(!h.route.empty()?"the drawn route from "+text(nodes.front())+" to "+text(nodes[n-1]):h.follow?"a line from the titan to the porter":"a ring of "+std::to_string(int(HoldRing))+" m around "+text({f.at[0],f.at[1],place[2]}))+"\n");}
         const uint64_t R=holdRoute(api,h.block),target=R+TitanPathWeak;
-        if(std::fabs(place[2]-h.z)>HoldFollowZ){   // the ring at the titan's height: the leash stays a horizontal one
+        if(h.follow&&now>=h.relay){   // path=follow: the line laid again from the titan to the porter
+            h.relay=now+FollowEveryMs;Vec3 porterAt{};
+            if(s.read(porter+multiboss::EntityPlace,porterAt.data(),24)&&std::isfinite(porterAt[0])){
+                const auto line=followLine(place,porterAt);
+                for(uint32_t i=0;i<h.nodes&&i<line.size();++i)api.poke(R+HoldNodes+HoldNodeSize*i+TitanNodePlace,line[i].data(),24);}}
+        if(h.route.empty()&&!h.follow&&std::fabs(place[2]-h.z)>HoldFollowZ){   // the ring at the titan's height: the leash stays a horizontal one
             for(uint32_t i=0;i<HoldRingNodes;++i)api.poke(R+HoldNodes+HoldNodeSize*i+TitanNodePlace+16,&place[2],8);
             h.z=place[2];}
         if(helper.path==R){h.waiting.clear();continue;}
@@ -1491,10 +1515,13 @@ CatcherResult catcherFar(const discovery::Sampler& s,uint64_t base,const Command
     }
     api.mark(r.id&NoActor);
     f.active=true;f.id=r.id&NoActor;
-    if(c.path==PathMode::Hold&&k->type==3){
-        // path=hold: this fight's titan gets its own path at the point once its entity is made (holdStep), in this world only.
+    if((c.path==PathMode::Hold||c.path==PathMode::Route||c.path==PathMode::Follow)&&k->type==3){
+        // path=hold|route|follow: this fight's titan gets its own path once its entity is made (holdStep), in this world only.
         f.hold.on=true;f.hold.worlds=state.worlds;f.hold.manager=get<uint64_t>(s,base+CatcherManagerSlot);
-        log("SPAWN catcherfar: path=hold: titan "+hex(f.id)+" gets its own path, a ring of "+std::to_string(int(HoldRing))+" m around "+text(c.at)
+        if(c.path==PathMode::Route)f.hold.route=c.route;
+        f.hold.follow=c.path==PathMode::Follow;
+        log("SPAWN catcherfar: path="+std::string(pathName(c.path))+": titan "+hex(f.id)+" gets its own path, "
+            +(c.path==PathMode::Route?"the drawn route of "+std::to_string(c.route.size())+" points":c.path==PathMode::Follow?"a line to the porter laid again every "+std::to_string(FollowEveryMs/1000)+" s":"a ring of "+std::to_string(int(HoldRing))+" m around "+text(c.at))
             +", once its entity and move helper exist (holdStep)\n");}
     keep(f);
     std::ostringstream o;o<<"SPAWN far catcher fight started: actor id "<<hex(r.id&NoActor)<<", "<<fight.active<<" active record(s), the territory stays at the point until catcherfar_drop";

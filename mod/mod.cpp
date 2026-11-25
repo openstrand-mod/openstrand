@@ -908,7 +908,30 @@ struct Runtime final:ds::Transport {
     // A held quad's writer (bossapi.h QuadTrace): every tick for 10 s from its hold, each move over 0.5 m and what changed.
     std::map<uint32_t,mod::bossapi::QuadTrace> quadTraces;
     uint64_t putBacks=0,putBacksSaid=0,putBackLogAt=0;
-    std::map<uint32_t,uint64_t> pendingDrops;uint64_t pendingDropsNext=0;   // despawned bosses' territories still to drop (key -> since)
+    std::map<uint32_t,uint64_t> pendingDrops;uint64_t pendingDropsNext=0;
+    // A held boss's territory: its fight ends when the porter leaves it (live sc5, sc6: the quad's 140 m ended at 173 m;
+    // the titans' 400 m never did). Its radius T+0x80 raised to bossapi::HeldTerritoryM for held fights, the original
+    // written back when the kind's arena is given back (territory -> original radius).
+    std::map<uint64_t,std::pair<float,mod::bossapi::Kind>> keptRadius;
+    void keepTerritory(uint64_t T,mod::bossapi::Kind k){
+#ifndef MOD_FAKE_NETWORK
+        if(!T||!sampler||keptRadius.count(T))return;
+        float r=0;if(!sampler->readStrict(T+mod::arenaload::TerritoryRadius,&r,4)||!std::isfinite(r)||r<=0)return;
+        const float want=float(mod::bossapi::heldTerritory(r));if(want<=r)return;
+        keptRadius[T]={r,k};*reinterpret_cast<float*>(T+mod::arenaload::TerritoryRadius)=want;
+        note(("BOSSAPI "+std::string(mod::bossapi::name(k))+" territory radius "+std::to_string(int(r))+" -> "+std::to_string(int(want))+" m while held (its fight ends when the porter leaves it)\n").c_str());
+#else
+        (void)T;(void)k;
+#endif
+    }
+    void giveTerritories(mod::bossapi::Kind k){
+        for(auto it=keptRadius.begin();it!=keptRadius.end();){
+            if(it->second.second!=k){++it;continue;}
+#ifndef MOD_FAKE_NETWORK
+            float now=0;if(sampler&&sampler->readStrict(it->first+mod::arenaload::TerritoryRadius,&now,4)&&now==float(mod::bossapi::heldTerritory(it->second.first)))
+                *reinterpret_cast<float*>(it->first+mod::arenaload::TerritoryRadius)=it->second.first;
+#endif
+            it=keptRadius.erase(it);}}   // despawned bosses' territories still to drop (key -> since)
     void tickPendingDrops(uint64_t now){
         if(pendingDrops.empty()||now<pendingDropsNext)return;pendingDropsNext=now+250;
         for(auto it=pendingDrops.begin();it!=pendingDrops.end();){
@@ -1005,9 +1028,15 @@ struct Runtime final:ds::Transport {
             if(k==ba::Kind::Ghost){
                 if(pool>1){why="the ghost's unit is the area file's own, with a pool of 1";return R::Refused;}
                 if(ghostSourceKept()){ghostArena=false;return R::Ok;}   // an octopus or quad territory kept already: copied from it
-                if(arenaLoads[arenaIndex(arena(k))].active){why="the octopus arena is held by another load (the ghost copies its territory)";return R::Refused;}
-                al::Command c=command(k,al::Verb::Load);c.templateRoute=true;
-                if(runArenaLoad(c,true,&why)!=al::Progress::Complete)return R::Refused;ghostArena=true;return R::Ok;}
+                // The octopus's own load (or the lab's) of the same arena: shared, its territory copied once it is kept (live bd1).
+                if(arenaLoads[arenaIndex(arena(k))].active){ghostArena=false;return R::Ok;}
+                // The octopus arena with the octopus's own pool, so an octopus asked later shares this load (live bd1).
+                al::Command c=command(k,al::Verb::Load);c.templateRoute=true;c.pool=mod::bossapi::PoolHeadroom;bossPoolAsk=c.pool;
+                const auto p=runArenaLoad(c,true,&why);bossPoolAsk=0;
+                if(p!=al::Progress::Complete)return R::Refused;ghostArena=true;return R::Ok;}
+            // The octopus arena loaded for the ghost already (live bd1: the octopus waited behind it for ever): the octopus
+            // takes that load over (the ghost keeps its copy), so either order works.
+            if(k==ba::Kind::Octopus&&ghostArena&&arenaLoads[arenaIndex(arena(k))].active){ghostArena=false;note("BOSSAPI octopus: the arena the ghost loaded is shared\n");return R::Ok;}
             al::Command c=command(k,al::Verb::Load);c.templateRoute=true;
             c.pool=pool>1?pool:0;bossPoolAsk=pool;const auto p=runArenaLoad(c,true,&why);bossPoolAsk=0;return p==al::Progress::Complete?R::Ok:R::Refused;};
         x.loaded=[this,command](ba::Kind k,std::string& why){
@@ -1025,6 +1054,7 @@ struct Runtime final:ds::Transport {
             sp::Command keep;keep.verb=sp::Verb::CatcherKeep;keep.type=type;runSpawner(keep,anchorNow(),true,0,false);
             if(arenaKept(type))return R::Ok;why="the arena's territory is not kept yet";return R::Waiting;};
         x.unload=[this,arena,command](ba::Kind k,std::string& why){
+            giveTerritories(k);
             sp::Gate g;g.puppetProbe=config.puppetProbe&&!cargoCommand.empty();g.gameThread=true;g.inWorld=true;g.loaded=cache.available&&!cache.gated;
             if(auto no=sp::gate(g);!no.empty()){why=no;return R::Refused;}
             auto farApi=sp::nativeFar(*sampler);size_t held=0;sp::giveBack(*sampler,sampler->base,farState,farApi,ba::catcherType(k),[this](const std::string& row){note(row.c_str());},&held);
@@ -1043,6 +1073,10 @@ struct Runtime final:ds::Transport {
             {const auto g=groundUnder(at[0],at[1],at[2]);if(g.found)c.at[2]=g.z;}   // each boss of a group on the ground under its own point
             // A held whale roams its route like any whale; its own OverridePosition holds it (x.anchor below).
             c.path=b==ba::Behaviour::Hold&&k==ba::Kind::Titan?sp::PathMode::Hold:b==ba::Behaviour::Toward?sp::PathMode::Toward:sp::PathMode::Move;
+            // A titan's drawn route or following the porter: its own path (spawners.h path=route|follow).
+            if(const auto it=bosses.bosses().find(key);it!=bosses.bosses().end()&&k==ba::Kind::Titan){
+                if(it->second.follow)c.path=sp::PathMode::Follow;
+                else if(!it->second.route.empty()){c.path=sp::PathMode::Route;for(const auto& q:it->second.route)c.route.push_back({q[0],q[1],q[2]});}}
             if(runSpawner(c,anchorNow(),true,0,false))return R::Ok;why=spawnWhy;return R::Refused;};
         x.entity=[record](uint32_t key)->uint64_t{const auto f=record(key);return f?f->entity:0;};
         x.fighting=[record](uint32_t key){return record(key).has_value();};
@@ -1068,9 +1102,11 @@ struct Runtime final:ds::Transport {
         // A held whale: the game's own MsgDsNotify OverridePosition sent to its entity on the game thread (bossapi.h).
         x.anchor=[this,record](uint32_t key,const ba::Vec3& at,bool on,std::string& why)->R{const auto f=record(key);if(!f||!f->entity){why="no entity";return R::Refused;}
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
-            // The octopus and the quad: their locomotion mover's commit clamped to 20 m of the point (moverclamp.h).
+            // The octopus, the quad and the ghost: every writer of their body's and catcher actor's place clamped to their
+            // radius (moverclamp.h), put at the point once, put back each tick; their territory kept around the porter.
             {const auto it=bosses.bosses().find(key);
-             if(it!=bosses.bosses().end()&&(it->second.kind==ba::Kind::Octopus||it->second.kind==ba::Kind::Quad)){
+             if(on&&it!=bosses.bosses().end())keepTerritory(f->territory,it->second.kind);
+             if(it!=bosses.bosses().end()&&ba::clampHeld(it->second.kind)){
                 if(!on){mod::moverclamp::release(f->entity);if(const uint64_t a=ba::catcherActor(*sampler,f->id,ba::catcherType(it->second.kind)))mod::moverclamp::release(a);return R::Ok;}
                 if(!mod::moverclamp::installed()){try{mod::moverclamp::install(*sampler);note("MOVERCLAMP held catchers kept within their hold radius (10 m by default) of their points (the mover's commit, the entity transform setter, the catcher actor's setter)\n");}
                     catch(const std::exception& e){why=std::string("the mover clamp is not installed: ")+e.what();return R::Refused;}}
@@ -1092,10 +1128,15 @@ struct Runtime final:ds::Transport {
             why=ba::whaleAnchor(*sampler,f->entity,at,on,[B](uint64_t e,ba::NotifyMessage* m){reinterpret_cast<void(*)(uint64_t,ba::NotifyMessage*,int)>(B+ba::SendNotify)(e,m,0);});
             // The mover clamp (whaleclamp.h): the override alone did not hold a whale that attacks (live wh4).
             {std::string w;const uint64_t W=ba::whaleComponent(*sampler,f->entity,w);
-             if(W&&on&&why.empty()){if(!mod::whaleclamp::installed()){try{mod::whaleclamp::install(*sampler);note("WHALECLAMP held whales' mover positions kept within 80 m of their points\n");}
+             const auto bit=bosses.bosses().find(key);const double radius=bit!=bosses.bosses().end()?bit->second.radius:mod::whaleclamp::DefaultRadius;
+             if(W&&on&&why.empty()){if(!mod::whaleclamp::installed()){try{mod::whaleclamp::install(*sampler);note("WHALECLAMP held whales' mover positions kept within their hold radius of their points\n");}
                      catch(const std::exception& e){note((std::string("WHALECLAMP not installed: ")+e.what()+"\n").c_str());}}
-                 const auto bit=bosses.bosses().find(key);mod::whaleclamp::hold(W,at[0],at[1],at[2],bit!=bosses.bosses().end()?bit->second.radius:mod::whaleclamp::DefaultRadius);}
-             else if(W&&!on)mod::whaleclamp::release(W);}
+                 mod::whaleclamp::hold(W,at[0],at[1],at[2],radius);
+                 // Its entity's other writers as well (the entity setter, the mover's commit, the component-owner setter):
+                 // live sc6 saw held whales leave their points in their attack with the mover clamp alone.
+                 if(!mod::moverclamp::installed()){try{mod::moverclamp::install(*sampler);}catch(const std::exception& e){note((std::string("MOVERCLAMP not installed: ")+e.what()+"\n").c_str());}}
+                 if(mod::moverclamp::installed())mod::moverclamp::hold(f->entity,at[0],at[1],radius);}
+             else if(W&&!on){mod::whaleclamp::release(W);mod::moverclamp::release(f->entity);}}
             return why.empty()?R::Ok:R::Refused;
 #else
             (void)at;(void)on;why="needs the game";return R::Refused;
@@ -1103,13 +1144,13 @@ struct Runtime final:ds::Transport {
         };
         x.anchored=[this,record](uint32_t key){const auto f=record(key);if(!f||!f->entity)return -1;
             const auto it=bosses.bosses().find(key);
-            if(it!=bosses.bosses().end()&&(it->second.kind==ba::Kind::Octopus||it->second.kind==ba::Kind::Quad))return mod::moverclamp::holding(f->entity)?1:0;
+            if(it!=bosses.bosses().end()&&ba::clampHeld(it->second.kind))return mod::moverclamp::holding(f->entity)?1:0;
             return ba::whaleAnchored(*sampler,f->entity);};
         try{bosses.step(look,x,now);}catch(const std::exception& e){note((std::string("BOSSAPI step unavailable: ")+e.what()+"\n").c_str());}
         // A held octopus or quad whose body is beyond its hold radius is put back on its circle (live sc5: the clamped actor
         // stayed on the 10 m circle while the quad's body walked 29 m; the body's own writer is not found).
         for(const auto& [key,b]:bosses.bosses()){
-            if(b.state!=ba::State::Fighting||!b.anchored||!b.entity||(b.kind!=ba::Kind::Octopus&&b.kind!=ba::Kind::Quad))continue;
+            if(b.state!=ba::State::Fighting||!b.anchored||!b.entity||!ba::clampHeld(b.kind))continue;
             ba::Vec3 body{};if(!sampler->readStrict(b.entity+ba::EntityPosition,body.data(),24))continue;
             const auto to=ba::putBack(b.at,body,b.radius);if(!to)continue;
             const uint64_t B=sampler->base;
@@ -1207,6 +1248,8 @@ struct Runtime final:ds::Transport {
                 const auto k=ba::kindNamed(g.p.kind);if(!k){why="not a boss API kind";return R::Refused;}
                 ba::Placement p;p.kind=*k;p.at=g.p.at;p.count=g.p.count;p.spread=g.p.spread;
                 if(const int r=g.p.options.number("move.radius",0);r>0)p.radius=r;   // a trap's hold radius (the clamps')
+                for(const auto& q:g.p.route)p.route.push_back({q[0],q[1],q[2]});      // move.mode=route: the drawn route (a titan's own path)
+                p.follow=g.p.options.get("move.mode")=="follow";
                 p.behaviour=g.p.behaviour==sr::Behaviour::Hold?ba::Behaviour::Hold:g.p.behaviour==sr::Behaviour::Toward?ba::Behaviour::Toward:ba::Behaviour::Roam;
                 for(auto key:bosses.place(p,why))m.push_back(key);
                 return m.empty()?R::Refused:R::Ok;};
@@ -1215,6 +1258,7 @@ struct Runtime final:ds::Transport {
             b.alive=[this](const sr::Group& g){uint32_t n=0;for(auto key:g.members)n+=bosses.present(uint32_t(key));return n;};
             b.coming=[this](const sr::Group& g){uint32_t n=0;for(auto key:g.members)n+=bosses.coming(uint32_t(key));return n;};
             b.release=[this](const sr::Group& g,std::string&){std::string why;for(auto key:g.members)bosses.release(uint32_t(key),why);return R::Ok;};   // the Director ends them
+            b.refused=[this](const sr::Group& g){std::string w;for(auto key:g.members){const auto r=bosses.refusedWhy(uint32_t(key));if(r.empty())return std::string();w=r;}return w;};
             spawnReg.backend(sr::Family::Boss,b);}
         {   // Soldiers, Higgs, guns, launchers, planes: humanload's stream (pool N), then warriorat / higgsat / humanat.
             namespace hl=mod::humanload;namespace sp=mod::spawners;sr::Backend b;b.pooled=true;
