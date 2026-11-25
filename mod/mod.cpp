@@ -55,6 +55,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "enemy_poses.h"
 #include "groundz.h"
 #include "mule_goal.h"
+#include "multitarget.h"
 #include "orders.h"
 #include "orderload.h"
 #include "story.h"
@@ -1563,6 +1564,80 @@ struct Runtime final:ds::Transport {
                         note(("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": a member far off its "+(follow?"porter":route?"route":"hold loop")+" and not walking ("+why+"): put there ("+std::to_string(leashMoves[key])+" so far)\n").c_str());}}}
     }
 #endif
+    // Multi-Sam targeting, lab tooling (multitarget.h): `targetinfo [N]` reads the porter (body 0), the N nearest other-
+    // player bodies and the AI of the nearest walking groups; `aitarget GROUP BODY` (EXPERIMENTAL) alerts every member
+    // of registry group GROUP for body BODY of the last targetinfo, the minds logged again 1 s and 5 s after.
+    std::vector<mod::multitarget::Target> targetBodies;
+    struct AiTargetWatch {uint32_t group=0;size_t body=0;std::vector<uint64_t> members;uint64_t at1=0,at5=0;};std::optional<AiTargetWatch> aiTargetWatch;
+    std::vector<std::pair<std::string,uint64_t>> playerBodies(){
+        std::vector<std::pair<std::string,uint64_t>> out;
+        if(ownEntity)out.emplace_back("partner",ownEntity);
+        if(otherBodies)for(auto k:otherBodies->keys())if(auto e=otherBodies->entity(k)){std::ostringstream o;o<<"other "<<std::hex<<k;out.emplace_back(o.str(),e);}
+        if(crowdBodies)for(auto k:crowdBodies->keys())if(auto e=crowdBodies->entity(k))out.emplace_back("crowd "+std::to_string(k),e);
+        return out;}
+    std::vector<uint64_t> groupActors(uint32_t key,const mod::spawnreg::Group& g){
+        std::vector<uint64_t> actors;const auto* k=mod::spawnkinds::find(g.p.kind);if(!k)return actors;
+        if(k->family==mod::spawnreg::Family::Mule){auto m=spawnMules.find(key);if(m!=spawnMules.end())for(const auto& b:m->second.batches)for(const auto& o:b.actors)actors.push_back(o.actor);}
+        else for(auto id:g.members)for(const auto& o:warriorMade.owned)if(o.id==id)actors.push_back(o.actor);
+        return actors;}
+    void runTargetInfo(uint32_t n){
+        namespace mt=mod::multitarget;namespace sr=mod::spawnreg;
+        const auto anchor=anchorNow();
+        if(!sampler||!anchor.entity){note("TARGETINFO refused: no porter\n");return;}
+        mt::Vec3 porter{0,0,0};if(anchor.pose.available)porter={anchor.pose.position[0],anchor.pose.position[1],anchor.pose.position[2]};
+        auto dist=[&](const mt::Target& t){return t.position?std::hypot((*t.position)[0]-porter[0],(*t.position)[1]-porter[1],(*t.position)[2]-porter[2]):1e18;};
+        std::vector<mt::Target> others;for(const auto& [label,e]:playerBodies())others.push_back(mt::readTarget(*sampler,sampler->base,e,label));
+        std::stable_sort(others.begin(),others.end(),[&](const mt::Target& a,const mt::Target& b){return dist(a)<dist(b);});
+        if(others.size()>n)others.resize(n);
+        targetBodies.clear();targetBodies.push_back(mt::readTarget(*sampler,sampler->base,anchor.entity,"porter"));
+        for(auto& t:others)targetBodies.push_back(std::move(t));
+        note(("TARGETINFO "+std::to_string(targetBodies.size()-1)+" other-player bodies shown of "+std::to_string(playerBodies().size())+"\n").c_str());
+        for(size_t i=0;i<targetBodies.size();++i)note(("TARGETINFO body "+std::to_string(i)+mt::describe(targetBodies[i],sampler->base,porter)+"\n").c_str());
+        // The nearest live groups of walking kinds, by their first member.
+        struct Near {uint32_t key=0;std::string kind;double d=1e18;std::vector<uint64_t> actors;};std::vector<Near> groups;
+        for(const auto& [key,g]:spawnReg.groups()){
+            if(g.state!=sr::State::Alive||!mod::trapopts::listed(mod::trapopts::Walking,g.p.kind))continue;
+            Near e;e.key=key;e.kind=g.p.kind;e.actors=groupActors(key,g);
+            for(auto a:e.actors){mt::Vec3 at{};if(a&&sampler->read(a+mod::spawners::ActorPosition,at.data(),24)&&std::isfinite(at[0])){e.d=std::hypot(at[0]-porter[0],at[1]-porter[1],at[2]-porter[2]);break;}}
+            groups.push_back(e);}
+        std::sort(groups.begin(),groups.end(),[](const Near& a,const Near& b){return a.d<b.d;});
+        if(groups.empty())note("TARGETINFO no live group of a walking kind (spawn one: spawn mule 2 X Y, spawn soldier 2 X Y)\n");
+        for(size_t i=0;i<groups.size()&&i<mt::MaxGroups;++i){const auto& e=groups[i];
+            std::ostringstream o;o<<"TARGETINFO group "<<e.key<<" "<<e.kind<<" members "<<e.actors.size()<<" dist "<<e.d<<"\n";note(o.str().c_str());
+            for(size_t j=0;j<e.actors.size()&&j<mt::MaxMembers;++j){const uint64_t entity=mt::actorEntity(*sampler,e.actors[j]);
+                const auto m=mt::readMind(*sampler,sampler->base,entity);std::string h;
+                for(size_t b=0;b<targetBodies.size();++b)h+=" "+std::to_string(b)+":"+mt::hostile(m,targetBodies[b]);
+                note(("TARGETINFO group "+std::to_string(e.key)+" member "+std::to_string(j)+" actor "+mod::bosstrap::hexText(e.actors[j])+" hostile to bodies"+h+mt::describe(m,sampler->base,targetBodies)+"\n").c_str());}}
+    }
+    void runAiTarget(const mod::multitarget::Ask& ask,bool gameContext){
+        namespace mt=mod::multitarget;namespace sr=mod::spawnreg;
+        const mt::Gate gate{config.puppetProbe&&!cargoCommand.empty(),gameContext};
+        if(!sampler){note("AITARGET refused: no reader\n");return;}
+        if(ask.body>=targetBodies.size()){note(("AITARGET refused: no body "+std::to_string(ask.body)+" in the last targetinfo (run targetinfo first)\n").c_str());return;}
+        auto g=spawnReg.groups().find(ask.group);
+        if(g==spawnReg.groups().end()||g->second.state!=sr::State::Alive){note(("AITARGET refused: group "+std::to_string(ask.group)+" is not a live registry group\n").c_str());return;}
+        if(!awareApi&&!leashTried){leashTried=true;
+            try{leashTeleport=mod::enemyposes::nativeTeleport(*sampler);}catch(const std::exception& e){note((std::string("SPAWNREG walking kinds: no teleport: ")+e.what()+"\n").c_str());}
+            try{awareApi=mod::mulegoal::nativeAware(*sampler);}catch(const std::exception& e){note((std::string("SPAWNREG walking kinds: no AI calls: ")+e.what()+"\n").c_str());}}
+        // The body read again now; the current bodies are the porter and every other-player body.
+        const auto& was=targetBodies[ask.body];const auto body=mt::readTarget(*sampler,sampler->base,was.entity,was.label);
+        std::vector<uint64_t> current;if(const auto a=anchorNow();a.entity)current.push_back(a.entity);
+        for(const auto& [label,e]:playerBodies())current.push_back(e);
+        std::vector<mt::Mind> planned;std::vector<uint64_t> members;
+        for(auto a:groupActors(ask.group,g->second)){const uint64_t e=mt::actorEntity(*sampler,a);if(!e)continue;planned.push_back(mt::readMind(*sampler,sampler->base,e));members.push_back(e);}
+        note(("AITARGET EXPERIMENTAL group "+std::to_string(ask.group)+" "+g->second.p.kind+" ("+std::to_string(planned.size())+" members with a body) on body "+std::to_string(ask.body)+" "+body.label+" entity "+mod::bosstrap::hexText(body.entity)+"\n").c_str());
+        for(const auto& m:planned)note(("AITARGET before member"+mt::describe(m,sampler->base,targetBodies)+"\n").c_str());
+        mt::Alert alert;if(awareApi&&awareApi->alert)alert=awareApi->alert;
+        const auto o=mt::alertAll(*sampler,sampler->base,gate,planned,body,current,targetBodies,alert,[this](const std::string& row){note(row.c_str());});
+        note(("AITARGET done: "+std::to_string(o.called)+" called, "+std::to_string(o.refused)+" refused; the minds again in 1 s and 5 s\n").c_str());
+        if(o.called){AiTargetWatch w;w.group=ask.group;w.body=ask.body;w.members=members;w.at1=mod::nowMs()+1000;w.at5=mod::nowMs()+5000;aiTargetWatch=w;}
+    }
+    void tickAiTargetWatch(uint64_t now){
+        if(!aiTargetWatch||!sampler)return;auto& w=*aiTargetWatch;
+        const bool first=w.at1&&now>=w.at1,last=now>=w.at5;if(!first&&!last)return;
+        for(auto e:w.members)note(("AITARGET "+std::string(last?"5 s":"1 s")+" after, group "+std::to_string(w.group)+" body "+std::to_string(w.body)+" member"+mod::multitarget::describe(mod::multitarget::readMind(*sampler,sampler->base,e),sampler->base,targetBodies)+"\n").c_str());
+        if(last)aiTargetWatch.reset();else w.at1=0;
+    }
     // The spawn mode (the Strandbox open, or a job under way; config spawn_preload): every spawnable kind's files loaded at
     // its start with their pools sized up front (spawn_pool, spawn_boss_pool) and held until it ends; then, or at a world
     // change, every idle load is given back at once. The process memory before and after is logged.
@@ -9483,7 +9558,7 @@ struct Runtime final:ds::Transport {
 #ifndef MOD_FAKE_NETWORK
                 tickLabTitans(now);
 #endif
-                tickRoomExit(now);tickBossState(now,gameContext);tickGodmode(now,gameContext);tickMuleAt(now,gameContext);tickBtAreas(now,gameContext);}
+                tickAiTargetWatch(now);tickRoomExit(now);tickBossState(now,gameContext);tickGodmode(now,gameContext);tickMuleAt(now,gameContext);tickBtAreas(now,gameContext);}
             stage="cargo command";stages.enter("cargo command",mod::nowUs());
 #ifdef MOD_FAKE_NETWORK
             // The fake world has no cargo calls, so nothing there takes puppet.cargo. It takes the one line whose effect is
@@ -9540,6 +9615,9 @@ struct Runtime final:ds::Transport {
                 if(auto c=mod::humanload::parse(text,mod::runStamp()))runHumanLoad(*c,gameContext);
                 if(auto c=mod::bossapi::parse(text,mod::runStamp()))runBossLine(*c);
                 if(auto c=mod::spawnreg::parse(text,mod::runStamp()))runSpawnLine(*c);
+                if(auto n=mod::multitarget::parseInfo(text,mod::runStamp())){
+                    if(config.puppetProbe&&!cargoCommand.empty())runTargetInfo(*n);else note("TARGETINFO refused: needs puppet_probe (the lab's command files)\n");}
+                if(auto a=mod::multitarget::parseTarget(text,mod::runStamp()))runAiTarget(*a,gameContext);
                 if(auto t=mod::spawnreg::parseTrapLife(text,mod::runStamp())){if(config.puppetProbe&&!cargoCommand.empty())runTrapLife(*t);}
                 if(const auto mode=mod::spawnreg::parseSpawnMode(text,mod::runStamp())){
                     if(!(config.puppetProbe&&!cargoCommand.empty()))note("SPAWNMODE refused: needs puppet_probe (the lab's command files)\n");
