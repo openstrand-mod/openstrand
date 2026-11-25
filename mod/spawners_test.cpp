@@ -181,6 +181,7 @@ void typeObject(World& w,uint64_t object,uint64_t table,uint64_t type){
     uint8_t code[8]={0x48,0x8d,0x05,0,0,0,0,0xc3};const int32_t rel=int32_t(int64_t(Image+type)-int64_t(fn)-7);std::memcpy(code+3,&rel,4);w.write(fn,code,8);
 }
 struct WarriorWorld {
+    Vec3 nodeAtRequest{};
     World w;WarriorState state;int requests=0,moves=0,releases=0,lists=0,unlists=0,refReleases=0,promotes=0,links=0;bool badLookup=false,releaseFails=false,moveThrows=false,badSetup=false,listThrows=false,badWeapons=false;std::vector<std::string> order;
     // The config's weapon ids (config+0x20: count, data) as the setup reads them.
     void configIds(std::vector<uint8_t> ids){w.put<int32_t>(WC+ConfigWeaponIds,int32_t(ids.size()));w.put<int32_t>(WC+ConfigWeaponIds+4,16);w.put(WC+ConfigWeaponIds+8,WCIds);if(!ids.empty())w.write(WCIds,ids.data(),ids.size());}
@@ -240,6 +241,7 @@ struct WarriorWorld {
         a.paths=[this]{order.push_back("paths");return std::vector<uint64_t>{PathB};};
         a.findActor=[this](uint32_t id){order.push_back("lookup");if(badLookup)return uint64_t(0);for(uint32_t i=0;i<4;++i){const auto actor=WA+0x400*i;if(w.get<uint32_t>(actor+8)==id&&w.get<uint8_t>(actor+ActorLive))return actor;}return uint64_t(0);};
         a.reinforceSelected=[this](uint64_t path,uint32_t count,uint64_t resource){++requests;order.push_back("request");CHECK(path==PathB&&resource==WR);
+            nodeAtRequest=w.get<Vec3>(NodeB+NodePosition);
             std::vector<uint32_t> ids;for(uint32_t i=0;i<count&&i<4;++i){auto actor=WA+0x400*i;w.put<uint8_t>(actor+ActorLive,1);ids.push_back(w.get<uint32_t>(actor+8));
                 // What the MULE actor's setup leaves (0x2aae2d0).
                 w.put(actor+ActorUnit,WU);w.put(actor+ActorStream,WR+BodyStream);w.put(actor+ActorConfig,WC);w.put<uint64_t>(actor+ActorUnitConfig,badSetup?0:WUC);w.put(actor+ActorPending,WPending);
@@ -293,6 +295,9 @@ struct WarriorWorld {
     void spawn(Command c=cmd("warriorat 1 10 20 30")){auto s=w.sampler();warriorAt(s,Image,c,api(),state,log());}
 };
 void warriors(){
+    // Made at the point: the path's first node is at the point during the request, and as it was after it.
+    {WarriorWorld f;const Vec3 before=f.w.get<Vec3>(NodeB+NodePosition);f.spawn(cmd("warriorat 1 10 20 30"));
+     CHECK(f.requests==1&&f.nodeAtRequest==(Vec3{10,20,30})&&f.w.get<Vec3>(NodeB+NodePosition)==before);}
     // Two battle resources loaded (several soldier eras, live hm1): without an address warriorat takes the keep's (each
     // era's load is handed over as the keep for its call); with no keep it cannot choose and refuses.
     {auto second=[](WarriorWorld& f){const uint64_t WU2=Heap+0x2f000,WR2=Heap+0x2f800;
@@ -307,7 +312,7 @@ void warriors(){
     g.puppetProbe=false;CHECK(!gate(g,command).empty());g.puppetProbe=true;g.gameThread=false;CHECK(!gate(g,command).empty());g.gameThread=true;
     g.inEvent=true;g.riding=true;CHECK(!gate(g,command).empty());CHECK(gate(g,cmd("warriorrelease")).empty());CHECK(gate(g,cmd("humaninv")).empty());
     {WarriorWorld x;x.spawn();CHECK(x.requests==1&&x.moves==1&&x.state.owned.size()==1);
-        CHECK(x.order==std::vector<std::string>({"paths","request","lookup","move"}));auto s=x.w.sampler();
+        CHECK(x.order==std::vector<std::string>({"paths","poke","request","poke","lookup","move"})); auto s=x.w.sampler();   // node 0 at the point for the request, then back
         // Array index 2, kind 1: legacy actorOf cannot find the new actor. Inventory must use native lookup outside any replay.
         CHECK(!actorOf(s,Image,(1u<<13)|64));logged.clear();humanInventory(s,Image,x.api(),{},log());
         CHECK(logged.find("matchesPool yes")!=std::string::npos&&logged.find("MuleType 4")!=std::string::npos);
