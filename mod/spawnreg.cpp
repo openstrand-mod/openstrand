@@ -120,9 +120,22 @@ uint32_t Registry::place(const Placement& in,std::string& why){
         if(!first)first=key;}
     return first;
 }
+std::vector<uint64_t> Registry::bossMembers(const std::string& owner)const{
+    std::vector<uint64_t> v;
+    for(const auto& [key,g]:groups_){if(g.p.owner!=owner)continue;const auto* k=spawnkinds::find(g.p.kind);
+        if(k&&k->family==Family::Boss)for(auto m:g.members)v.push_back(m);}
+    return v;
+}
+std::optional<TrapLife> parseTrapLife(const std::string& line,const std::string& stamp){
+    std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
+    if(w.size()!=5||stamp.empty()||w[0]!="traplife"||w[4]!=stamp)return std::nullopt;
+    auto k=whole(w[1],1,TagMax),m=whole(w[2],0,7),p=whole(w[3],0,100);if(!k||!m||!p)return std::nullopt;
+    return TrapLife{*k,*m,*p};
+}
 Registry::TrapState Registry::trapState(const std::string& owner)const{
     TrapState t;
     for(const auto& [key,g]:groups_){if(g.p.owner!=owner)continue;++t.groups;
+        if(g.state==State::Gone&&g.expired)++t.expired;
 #ifndef MUTANT_SPAWNREG_CLEARED_RELEASED
         if(live(g.state))++t.pending;else if(g.state==State::Gone&&g.beaten)++t.beaten;else ++t.other;}
 #else

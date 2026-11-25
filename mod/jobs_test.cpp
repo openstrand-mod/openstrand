@@ -763,6 +763,59 @@ static void convoyTraps(){
     CHECK(count(pb,"catcherat_end 101",true)==1&&count(pb,"catcherat_end 101")==0&&count(pb,"mulerelease 0")==1&&b.trapsOpen()==0);
 }
 
+// Co-op traps (trapsync, format 3): two games in one convoy. games picks which games make a spawn trap (all: each its
+// own copy at the same place, bosses too; trigger; host: the convoy's starter; player: by name); a boss member's life
+// read in one game lowers the other's copy (TrapLife -> traplife K M P); beaten in one game counts as cleared once for
+// both and the other's copy is given back; given back by its lifetime in one game, the other's goes too; none of these
+// events is reported to the server.
+static void coopTraps(){
+    using namespace mod::jobaction;using mod::jobrunner::Glue;namespace bc=ds::broadcast;
+    auto job=[&](const std::string& opts){
+        std::string t=replaceOnce(replaceOnce(example(),"\"countdown\":false","\"countdown\":true"),"{\"message\":\"Something is coming.\"}",
+            "{\"spawn\":{\"kind\":\"titan\",\"count\":1,\"at\":[150,10,0],\"options\":"+opts+"}}");
+        return replaceOnce(t,"\"format\":1","\"format\":3");};
+    Facts f;f.limit=Tier::Boss;f.cargoCommands=true;f.inWorld=true;f.spawner=true;f.arenaBosses=true;
+    struct Two {Glue a{1},b{2};std::vector<std::string> pa,pb,la,lb;uint64_t ms=1000;};
+    auto run=[&](Two& w,const std::string& opts){
+        std::string why;w.a.selfName("Ann");w.b.selfName("Bob");CHECK(w.a.load(job(opts),"coop",f,&why)&&w.b.load(job(opts),"coop",f,&why));};
+    auto relay=[](Two& w,Glue& from,uint64_t id,Glue& to){
+        for(auto& x:from.signals()){
+            if(x.kind==bc::SignalKind::RaceStart){for(Glue* g:{&from,&to})g->signal({id,"",bc::SignalKind::RaceGo,x.serial,x.target},w.ms);}
+            else to.signal({id,"",x.kind,x.serial,x.target},w.ms);}
+        from.sent(from.signals().size());};
+    auto tick=[&](Two& w,double ax,double bx,const Sample::SpawnSeen* sa=nullptr,const Sample::SpawnSeen* sb=nullptr){
+        w.ms+=100;
+        auto sample=[&](double x,const Sample::SpawnSeen* t){Sample s;s.ms=w.ms;s.at={x,10,0};s.flagsKnown=true;s.vitals=Vitals::Ok;s.cases=3;if(t)s.spawns[0]=*t;return s;};
+        w.a.tick(sample(ax,sa),f,w.ms);w.b.tick(sample(bx,sb),f,w.ms);
+        for(auto& p:w.a.takePosts())w.pa.push_back(p.text);for(auto& p:w.b.takePosts())w.pb.push_back(p.text);
+        for(auto& l:w.a.takeLines())w.la.push_back(l);for(auto& l:w.b.takeLines())w.lb.push_back(l);
+        relay(w,w.a,1,w.b);relay(w,w.b,2,w.a);};
+    auto start=[&](Two& w){for(int i=0;i<30;++i)tick(w,0,0);CHECK(w.a.go(w.ms,true).empty());for(int i=0;i<60;++i)tick(w,0,0);
+        CHECK(w.a.runner()->state()==State::Running&&w.b.runner()->state()==State::Running&&w.a.host()==1&&w.b.host()==1);
+        for(double x=0;x<=140;x+=0.6)tick(w,x,0);for(int i=0;i<5;++i)tick(w,140,0);};
+    auto has=[](const std::vector<std::string>& v,const std::string& x){size_t n=0;for(auto& l:v)n+=l.find(x)!=std::string::npos;return n;};
+    auto key=[](const std::vector<std::string>& v){for(auto& l:v)if(l.rfind("spawn titan",0)==0)return l.substr(l.find(" tag ")+5,l.find(' ',l.find(" tag ")+5)-l.find(" tag ")-5);return std::string();};
+    {Two w;run(w,"{\"games\":\"all\"}");start(w);
+     CHECK(has(w.pa,"spawn titan 1 150 0 10")==1&&has(w.pb,"spawn titan 1 150 0 10")==1);   // a boss in both games, one place
+     const std::string kb=key(w.pb);CHECK(!kb.empty());
+     Sample::SpawnSeen life;life.lives={std::optional<float>(70.f)};
+     tick(w,140,0,&life,nullptr);tick(w,140,0);tick(w,140,0);
+     CHECK(has(w.pb,"traplife "+kb+" 0 70")==1);                                              // Ann's damage lowers Bob's titan
+     Sample::SpawnSeen beat;beat.cleared=true;
+     tick(w,140,0,&beat,nullptr);tick(w,140,0);tick(w,140,0);
+     CHECK(has(w.la,"Trap cleared.")==1&&has(w.lb,"Trap cleared (by the convoy).")==1&&has(w.pb,"despawn tag "+kb)==1);
+     tick(w,140,0,&beat,&beat);tick(w,140,0,&beat,&beat);CHECK(has(w.la,"Trap cleared")==1&&has(w.lb,"Trap cleared")==1);   // once
+     bool reported=false;for(auto& [e,at]:w.a.takeOwn())reported|=trapSync(e.kind);CHECK(!reported);}
+    {Two w;run(w,"{\"games\":\"all\"}");start(w);const std::string kb=key(w.pb);
+     Sample::SpawnSeen gone;gone.gone=true;tick(w,140,0,&gone,nullptr);tick(w,140,0);tick(w,140,0);
+     CHECK(has(w.pb,"despawn tag "+kb)==1&&has(w.lb,"Trap cleared")==0);}                    // given back in Ann's game: Bob's too
+    {Two w;run(w,"{\"games\":\"trigger\"}");start(w);CHECK(has(w.pa,"spawn titan")==1&&has(w.pb,"spawn titan")==0);}
+    {Two w;run(w,"{\"games\":\"host\"}");start(w);CHECK(has(w.pa,"spawn titan")==1&&has(w.pb,"spawn titan")==0);}
+    {Two w;run(w,"{\"games\":\"player\",\"player\":\"bob\"}");start(w);CHECK(has(w.pa,"spawn titan")==0&&has(w.pb,"spawn titan")==1);}
+    CHECK(refusal(job("{\"games\":\"player\"}")).find("go together")!=std::string::npos);
+    CHECK(trapLifeTrigger(trapLifeArg(63,7,100))==63&&trapLifeMember(trapLifeArg(63,7,100))==7&&trapLifePercent(trapLifeArg(5,2,42))==42);
+}
+
 // Titan and whale traps (jobrunner.h ArenaWant, bosstrap.h): no command line; the arena driver is asked for the arena
 // ahead of the trap (within the preload distance, with its slack) and for the fight from the trigger to its stage's end;
 // a fight the driver could not make is the trap's message and the run goes on; the job abandoned or unloaded wants
@@ -1136,7 +1189,7 @@ static void hostileMode(){
     CHECK(a.load(hostileJob(),"hostile",fa,&why));CHECK(json::parse(a.scoreJson()).get("hits_landed").integer()==0);
 }
 int main(){
-    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();spawnTraps();trapOptions();clearedTraps();convoyTraps();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();hostileMode();
+    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();spawnTraps();trapOptions();clearedTraps();coopTraps();convoyTraps();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();hostileMode();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
     std::puts("jobs tests passed");return 0;
 }

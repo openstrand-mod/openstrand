@@ -617,6 +617,33 @@ and trigger). `jobrunner.h` (`Glue::handle`) makes this game's part only when it
   members through the real `coop-world` with fights: the owner's fight joined by a visitor, each game's cleanup; mutant
   build `MOD_MUTANT_JOB_VISIT_UNGATED`).
 
+### Spawn traps in a convoy (trapsync)
+
+A `spawn` without the option `games` keeps the rule above: a non-boss kind is made again in each member's game within
+300 m, a boss only in the game of the member who set it off. With `games` (format 3, [trap options](spawn-registry.md#trap-options))
+the trap says which games make it (`Glue::makesHere`):
+
+| `games` | Made in |
+|---|---|
+| `all` | The game of who set it off and every member's game within `range` m (300 by default) of its place, bosses too: each game its own copy at the same place (the members' points are the same ring; each game puts them on its own ground) |
+| `trigger` | Only the game of who set it off |
+| `host` | Only the convoy's host: the member who started it together (RaceGo's sender; alone, this player) |
+| `player` | Only the game of the player named by `player` (his name, case ignored) |
+
+The copies stay one trap through three JobEvent kinds of the convoy's (`EventKind`; never reported to the server):
+
+- **TrapLife (12):** a boss member's life in the sender's game, sent when it fell by 1 % or more, at most once a second
+  per trap (arg: trigger 6 bits, member 3 bits, percent 7 bits: the first 8 boss members of a trap share their life).
+  Each other game lowers its copy of that member to it (`traplife K M P`: the registry's member M of trap K, through
+  `bossstate::hit` and the story bosses' writer: never raised, never to zero). One life for the convoy: the lowest.
+- **TrapCleared (13):** the trap beaten in the sender's game. The others take it as cleared (the `cleared` condition and
+  the trap's `defeat`: once for the convoy) and give their copies back.
+- **TrapGone (14):** every group of the trap given back in the sender's game by its lifetime (`until.seconds`,
+  `until.far`). The others give theirs back.
+
+A race keeps none of this: each runner's traps are his own. The same events serve a later structure or prop family:
+TrapCleared and TrapGone name a trap, not a kind; TrapLife is for assets with a life.
+
 ### Titan and whale traps
 
 A `boss_trap` with `boss` `titan` or `whale` runs the boss in the open world without a replay, the private room or a
@@ -781,7 +808,7 @@ length `(byte & 127) + 3` at a distance given by the next two bytes (LE, 1..6553
 (within `PingReachMetres` of the server's place); target (u64): bits 0..23 the convoy id (`Runner::teamId`: 24 bits of
 a mix of the starter's relay id and `digest32`, never 0; JobJoin may carry 0), bits 24..31 JobJoin's mode (1 coop, 2
 race, 3 hostile) / JobEvent's kind (1 started, 2 checkpoint, 3 stage done, 4 trigger, 5 delivered, 6 objective done, 7 breach,
-8 area in, 9 area out, 10 finished, 11 failed) / JobLeave's reason (1 abandoned, 2 failed out, 3 finished, 4 left),
+8 area in, 9 area out, 10 finished, 11 failed, 12 trap life, 13 trap cleared, 14 trap gone) / JobLeave's reason (1 abandoned, 2 failed out, 3 finished, 4 left),
 bits 32..47 the argument (JobJoin: the runner's state, `stateName` order), bits 48..63 JobEvent's sequence (from 1, per
 player and run; 0 for the others). The relay (`world/relay.cpp`, built here): JobJoin to the players near who are shown
 the sender. A JobJoin naming a convoy (at the countdown) makes its sender a member: of the group of a member near him,

@@ -187,9 +187,22 @@ std::optional<StoryEntry> storyOf(const Job&);         // a story job's entry (n
 Job storyJob(const StoryEntry&);
 
 // ---- A convoy's events (relay signals JobJoin 113, JobEvent 114, JobLeave 115: core/broadcast.h) ------------------
+// A convoy's spawn traps (format 3, trapsync): TrapLife a boss member's life in the sender's game (trapLifeArg), so every
+// game's copy is lowered to the lowest (one shared life); TrapCleared the trap beaten in the sender's game (cleared once
+// for the convoy: the others take it as cleared and give their copies back); TrapGone given back there (its lifetime, a
+// porter far away): the others give theirs back. Arg: the trigger's index (TrapLife: trapLifeArg). For the convoy only:
+// never reported to the server.
 enum class EventKind : uint8_t { Started=1, Checkpoint=2, StageDone=3, Trigger=4, Delivered=5, ObjectiveDone=6, Breach=7,
-                                 AreaIn=8, AreaOut=9, Finished=10, Failed=11 };
-constexpr uint8_t EventKindLast=11;
+                                 AreaIn=8, AreaOut=9, Finished=10, Failed=11, TrapLife=12, TrapCleared=13, TrapGone=14 };
+constexpr uint8_t EventKindLast=14;
+inline bool trapSync(EventKind k){return k==EventKind::TrapLife||k==EventKind::TrapCleared||k==EventKind::TrapGone;}
+// TrapLife: trigger 6 bits, member 3 bits (the first 8 boss members of a trap share their life), life 0..100 percent.
+constexpr unsigned TrapSharedMembers=8;
+inline uint16_t trapLifeArg(unsigned trigger,unsigned member,unsigned percent){return uint16_t((trigger&63)<<10|(member&7)<<7|(percent>100?100:percent));}
+inline unsigned trapLifeTrigger(uint16_t a){return a>>10;}
+inline unsigned trapLifeMember(uint16_t a){return (a>>7)&7;}
+inline unsigned trapLifePercent(uint16_t a){return a&127;}
+constexpr uint64_t TrapLifeEveryMs=1000;   // a trap's life sent at most once a second
 struct TeamEvent { uint64_t player=0;uint16_t seq=0;EventKind kind=EventKind::Started;uint16_t arg=0; };
 // Delivered: arg = stage << 10 | objective << 6 | cases; ObjectiveDone: stage << 4 | objective; Breach and Failed: the
 // restriction's index (Failed 0xffff: another reason); Trigger, Checkpoint, StageDone, AreaIn/Out: the index.
@@ -245,7 +258,9 @@ struct Sample {
     std::map<unsigned,ArenaSeen> arenas;
     // Spawn traps by trigger index: every group of the trigger's spawn actions beaten in this game (spawnreg TrapState;
     // never by a release or a lifetime's end). Read by the `cleared` trigger and a `defeat` of a spawn trap.
-    struct SpawnSeen { bool cleared=false; };
+    // lives: the trap's boss members' life in percent in this game, by member (nullopt: not read); gone: every group of it
+    // given back here by its lifetime (not beaten, not cleaned up by the job).
+    struct SpawnSeen { bool cleared=false,gone=false;std::vector<std::optional<float>> lives; };
     std::map<unsigned,SpawnSeen> spawns;
 };
 // What one call asks of the caller: lines to tell, actions to run (the glue maps them through jobaction.h), events to
@@ -256,7 +271,10 @@ struct Dispatch { unsigned trigger=0;Action action;bool remote=false;unsigned st
                                                                                           // stage: the stage running when it fired;
                                                                                           // story: the story entry's start (StoryTrigger)
 constexpr unsigned StoryTrigger=0xffff;                 // a story start's Dispatch::trigger (no trigger of the job)
-struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send; };
+// TrapSync: what this game does with a convoy trap's sync (trapsync events): lower boss member `member`'s life to
+// `percent` (member >= 0), or give the trap's copy back (despawn).
+struct TrapSync { unsigned trigger=0;int member=-1;float percent=100;bool despawn=false; };
+struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send;std::vector<TrapSync> traps; };
 struct Breach { unsigned restriction=0;uint64_t ms=0;std::string why; };
 struct TrackPoint { uint64_t ms=0;Point at;bool vehicle=false,suspended=false,story=false; };
 constexpr uint64_t TrackEveryMs=2000;constexpr size_t TrackPointsMax=1024;
@@ -343,6 +361,8 @@ private:
     std::optional<Vitals> lastVitals_;
     struct Trap { bool on=false,fighting=false,arena=false;unsigned trigger=0;uint64_t askedAt=0;std::optional<float> life;std::string boss; };std::vector<Trap> watched_;
     std::set<unsigned> unbeaten_;   // triggers with an arena trap that ended not beaten: its defeat is not done by a sibling
+    struct TrapSyncState { std::array<float,TrapSharedMembers> sent{};uint64_t at=0;bool cleared=false,gone=false; };
+    std::map<unsigned,TrapSyncState> trapSync_;   // a convoy's spawn traps by trigger: what this game sent (trapsync)
     std::optional<StoryEntry> story_;bool storyDone_=false;void storyStart(const Sample&,Out&);
 };
 

@@ -122,7 +122,7 @@ std::string Glue::go(uint64_t now,bool online){
     const auto& j=runner_->job();
     if(runner_->mode()==jobs::Mode::Coop&&here<j.teamMin)return "the convoy needs "+std::to_string(j.teamMin)+" at the start ("+std::to_string(here)+" here)";
     if(online){queue({bc::SignalKind::RaceStart,digest32_,0});askedAt_=now;say("Starting "+j.name+" together...");return {};}
-    runner_->hold(now+CountdownMs,jobs::Runner::teamId(self_,digest32_));countdown_.arm(now+CountdownMs,"You");
+    runner_->hold(now+CountdownMs,jobs::Runner::teamId(self_,digest32_));countdown_.arm(now+CountdownMs,"You");starter_=self_;
     log_.push_back("JOB countdown here (offline)\n");return {};
 }
 void Glue::signal(const SignalIn& n,uint64_t now){
@@ -133,7 +133,7 @@ void Glue::signal(const SignalIn& n,uint64_t now){
     case bc::SignalKind::RaceGo:{
         const std::string who=n.source==self_?std::string("You"):(n.name.empty()?"player "+std::to_string(n.source):n.name);
         if(countdown_.armed()||!runner_->hold(now+CountdownMs,jobs::Runner::teamId(n.source,digest32_))){log_.push_back("JOB start together from "+clean(who)+" ignored\n");return;}
-        countdown_.arm(now+CountdownMs,who);askedAt_=0;log_.push_back("JOB start together from "+clean(who)+": convoy "+std::to_string(runner_->team())+"\n");return;}
+        countdown_.arm(now+CountdownMs,who);askedAt_=0;starter_=n.source;log_.push_back("JOB start together from "+clean(who)+": convoy "+std::to_string(runner_->team())+"\n");return;}
     case bc::SignalKind::JobJoin:joiners_[n.source]=now;if(bc::jobTeam(n.target))joined_[n.source]=bc::jobTeam(n.target);return;
     case bc::SignalKind::JobEvent:case bc::SignalKind::JobLeave:{
         if(bc::jobTeam(n.target)!=runner_->team()||!runner_->team())return;
@@ -150,7 +150,12 @@ void Glue::signal(const SignalIn& n,uint64_t now){
 }
 void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs::Point& here){
     for(auto& n:o.notes)say(n.text,n.warning);
-    for(auto& e:o.send){++eventsOut_;mine(e);queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});if(own_.size()<4096)own_.push_back({e,runner_->elapsed()});}
+    for(auto& e:o.send){++eventsOut_;mine(e);queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});
+#ifndef MUTANT_JOB_TRAP_SYNC_REPORTED
+        if(jobs::trapSync(e.kind))continue;   // the convoy's only: never reported to the server
+#endif
+        if(own_.size()<4096)own_.push_back({e,runner_->elapsed()});}
+    for(auto& t:o.traps)trapSync(t);
     for(auto& d:o.actions){
         if(d.story){   // the story entry's start: its own lines and gates (jobaction.h storyLine)
             const auto& e=runner_->story();if(!e)continue;
@@ -161,7 +166,10 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
             continue;}
         if(d.action.kind==jobs::ActionKind::Marker){marks_.push_back({d.action.at,now+uint64_t(d.action.seconds)*1000,runner_->job().triggers[d.trigger].id});continue;}
         const std::string what=std::string(jobs::actionName(d.action.kind))+(d.remote?" (from the convoy)":"");
-        if(d.remote&&(d.action.kind==jobs::ActionKind::BossTrap||d.action.kind==jobs::ActionKind::MuleTrap||d.action.kind==jobs::ActionKind::Spawn)){
+        const bool chosen=d.action.kind==jobs::ActionKind::Spawn&&!d.action.options.get("games").empty();
+        if(chosen){   // the trap says which games make it (its games option)
+            std::string why;if(!makesHere(d,route::ground(here,d.action.at),why)){log_.push_back("JOB trap "+what+": not made here ("+why+")\n");continue;}}
+        else if(d.remote&&(d.action.kind==jobs::ActionKind::BossTrap||d.action.kind==jobs::ActionKind::MuleTrap||d.action.kind==jobs::ActionKind::Spawn)){
             // A convoy member's trap (ConvoyTrapMetres): this game's part of it, near the trap's place only.
             const double away=route::ground(here,d.action.at);char b[32];std::snprintf(b,sizeof b,"%.0f m",away);
 #ifndef MUTANT_JOB_TRAP_COPY_ANYWHERE
@@ -223,6 +231,33 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
 // The stage a convoy member's trap fired in: the convoy's, which this runner may not have taken yet (its stage moves on
 // the next sample; the member's StageDone came before the trigger).
 unsigned Glue::remoteStage() const {return std::max<unsigned>(runner_->stage(),unsigned(runner_->convoy().stagesDone()));}
+bool Glue::makesHere(const jobs::Dispatch& d,double away,std::string& why) const {
+    const std::string games=d.action.options.get("games");
+    if(games=="trigger"){if(d.remote){why="games trigger: the game of who set it off";return false;}return true;}
+    if(games=="host"){
+#ifndef MUTANT_JOB_GAMES_ANY
+        if(host()!=self_){why="games host: the convoy's host makes it";return false;}
+#endif
+        return true;}
+    if(games=="player"){const std::string name=d.action.options.get("player");
+        auto lower=[](std::string x){for(auto& c:x)c=char(std::tolower(static_cast<unsigned char>(c)));return x;};
+#ifndef MUTANT_JOB_GAMES_ANY
+        if(selfName_.empty()||lower(selfName_)!=lower(name)){why="games player: "+name+"'s game makes it";return false;}
+#endif
+        return true;}
+    if(games=="all"){   // every member near, bosses too: each game its own copy at the same place
+        const double range=double(d.action.options.number("range",300));
+        if(d.remote&&!(away<=range)){char b[64];std::snprintf(b,sizeof b,"%.0f m from its place, range %.0f m",away,range);why=b;return false;}
+        return true;}
+    why="games "+games+" is not built";return false;
+}
+void Glue::trapSync(const jobs::TrapSync& t){
+    for(auto it=traps_.begin();it!=traps_.end();){
+        if(it->kind!=jobs::ActionKind::Spawn||it->trigger!=t.trigger||!it->key){++it;continue;}
+        if(t.despawn){cleanup(*it," (the convoy's: beaten or given back in a member's game)");it=traps_.erase(it);continue;}
+        if(t.member>=0)post(jobaction::trapLife(it->key,unsigned(t.member),unsigned(t.percent)),"shared life of a spawn trap");
+        ++it;}
+}
 void Glue::post(const jobaction::Line& l,const std::string& what,bool visit){
     posts_.push_back({l.file,l.text,visit});
     posted_.push_back(l.file+" "+l.text);if(posted_.size()>PostsKept)posted_.erase(posted_.begin());

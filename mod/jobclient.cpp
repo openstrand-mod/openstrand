@@ -42,7 +42,7 @@ std::optional<Got> jobOf(const std::string& body,std::string* why){
 }
 bool serverId(const std::string& id){return id.size()==12&&id.find_first_not_of("0123456789abcdefghjkmnpqrstvwxyz")==std::string::npos;}
 const char* eventName(jobs::EventKind k){
-    static const char* const n[]={"","started","checkpoint","stage","trigger","delivered","objective","breach","area_in","area_out","finished","failed"};
+    static const char* const n[]={"","started","checkpoint","stage","trigger","delivered","objective","breach","area_in","area_out","finished","failed","trap_life","trap_cleared","trap_gone"};
     const unsigned i=unsigned(k);return i>=1&&i<=jobs::EventKindLast?n[i]:"";
 }
 std::optional<Verdict> verdictOf(int status,const std::string& body){

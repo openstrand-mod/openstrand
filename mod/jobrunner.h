@@ -105,6 +105,10 @@ private:
 class Glue {
 public:
     explicit Glue(uint64_t self):self_(self){}
+    // This player's name (a spawn trap's games=player names who makes it).
+    void selfName(const std::string& n){selfName_=n;}
+    // The convoy's host for games=host: who started it together (RaceGo's sender; alone: this player).
+    uint64_t host() const {return starter_?starter_:self_;}
     // A job from a paste string (DSJ1-), a route challenge (DSR1-) or a document; mode "coop", "race" or "" (the
     // job's first). false with `why`: unreadable, no such mode, or above what this server allows.
     bool load(const std::string& text,const std::string& mode,const jobaction::Facts&,std::string* why);
@@ -181,6 +185,11 @@ private:
     void queue(SignalOut s){if(out_.size()<SendQueueMax)out_.push_back(s);else ++dropped_;}
     void say(const std::string& line,bool warning=false){lines_.push_back(line);log_.push_back(std::string("JOB ")+(warning?"warning: ":"")+line+"\n");}
     uint64_t self_=0,serial_=0;uint32_t trapKey_=0;std::unique_ptr<jobs::Runner> runner_;uint32_t digest32_=0;std::string digestHex_;
+    std::string selfName_;uint64_t starter_=0;
+    // Which games make a spawn trap (its games option): "" today's rule (the trap's game; a convoy member's non-boss copy
+    // within ConvoyTrapMetres); false with why when this game makes none of it.
+    bool makesHere(const jobs::Dispatch&,double away,std::string& why) const;
+    void trapSync(const jobs::TrapSync&);   // a convoy trap's shared life or give-back here (trapsync)
     std::vector<Post> posts_;std::deque<SignalOut> out_;std::vector<std::string> lines_,log_,posted_,refused_;
     jobaction::Gate gate_;std::vector<Mark> marks_;std::map<uint64_t,uint64_t> joiners_;std::map<uint64_t,std::string> names_;
     std::map<uint64_t,uint32_t> joined_;   // the convoy each player's last JobJoin at the countdown named: only its members' events count

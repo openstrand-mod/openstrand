@@ -631,7 +631,7 @@ static void signalsTest(){
         g.kind=SignalKind::JobEvent;g.target=jobTarget(0x123456,4,7,9);{auto b=encodeSignal(g);Message m;CHECK(b[16]==114&&parseBuffer(b,m)==WireError::None&&jobTeam(m.signal.target)==0x123456&&jobField(m.signal.target)==4&&jobArg(m.signal.target)==7&&jobSeq(m.signal.target)==9);}
         g.kind=SignalKind::JobLeave;g.target=jobTarget(0x123456,1,0,0);{auto b=encodeSignal(g);Message m;CHECK(b[16]==115&&parseBuffer(b,m)==WireError::None);}
         for(auto bad:{std::pair<SignalKind,uint64_t>{SignalKind::JobJoin,jobTarget(0,0,0,0)},{SignalKind::JobJoin,jobTarget(0,JobModeLast+1,0,0)},{SignalKind::JobJoin,jobTarget(0,1,9,0)},{SignalKind::JobJoin,jobTarget(0,1,0,4)},
-                      {SignalKind::JobEvent,jobTarget(0,4,0,1)},{SignalKind::JobEvent,jobTarget(7,0,0,1)},{SignalKind::JobEvent,jobTarget(7,12,0,1)},{SignalKind::JobEvent,jobTarget(7,4,0,0)},
+                      {SignalKind::JobEvent,jobTarget(0,4,0,1)},{SignalKind::JobEvent,jobTarget(7,0,0,1)},{SignalKind::JobEvent,jobTarget(7,15,0,1)},{SignalKind::JobEvent,jobTarget(7,4,0,0)},
                       {SignalKind::JobLeave,jobTarget(0,1,0,0)},{SignalKind::JobLeave,jobTarget(7,5,0,0)},{SignalKind::JobLeave,jobTarget(7,1,0,3)}}){
             Signal k=g;k.kind=bad.first;k.target=bad.second;CHECK(throws([&]{encodeSignal(k);}));
             Signal ok=g;ok.kind=bad.first;ok.target=bad.first==SignalKind::JobJoin?jobTarget(0,1,0,0):bad.first==SignalKind::JobEvent?jobTarget(7,4,0,1):jobTarget(7,1,0,0);
