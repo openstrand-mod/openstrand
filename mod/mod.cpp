@@ -4,6 +4,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
+#include <psapi.h>
 #include <bcrypt.h>
 // Windows legacy memory-model macro conflicts with the player-nearness API.
 #undef near
@@ -1357,6 +1358,7 @@ struct Runtime final:ds::Transport {
             if(c.all)note(("SPAWNREG "+std::to_string(spawnReg.releaseAll())+" group(s) to release\n").c_str());
             else if(c.tag)note(("SPAWNREG "+std::to_string(spawnReg.releaseOwner(sr::ownerOfTag(*c.tag)))+" group(s) of tag "+std::to_string(*c.tag)+" to release\n").c_str());
             else note(spawnReg.release(*c.key,why)?"SPAWNREG release asked\n":("SPAWNREG release refused: "+why+"\n").c_str());
+            tickSpawnReg(mod::nowMs());   // released in this frame, not the next tick's
             return;}
         // The point on the ground under it (groundz.h): the given height is only the hint, kept when nothing was hit.
         sr::Placement p=c.placement;
@@ -1369,7 +1371,8 @@ struct Runtime final:ds::Transport {
         news("");
         if(p.kind=="hands"){handsManagerBytes.reset();handsCrowdBytes.reset();handsWatchLines=0;}   // a fresh watch for its evidence
         std::ostringstream o;o<<"SPAWNREG queued group "<<key<<": "<<p.count<<" "<<p.kind<<" ("<<mod::spawnkinds::behaviourName(p.behaviour)
-            <<", owner "<<p.owner<<"); `spawned` reads its progress, `despawn "<<key<<"` gives it back\n";note(o.str().c_str());}
+            <<", owner "<<p.owner<<"); `spawned` reads its progress, `despawn "<<key<<"` gives it back\n";note(o.str().c_str());
+        tickSpawnReg(mod::nowMs());}   // placed in this frame when its files are in
     // Soldiers (MULE-family bodies) made from a streamed humanload: their unit resource's R+0x24 paced like muleat's pools.
     std::map<uint64_t,std::pair<uint32_t,bool>> soldierPace;
     void paceSoldiers(const std::function<void(const std::string&)>& log){
@@ -1408,7 +1411,44 @@ struct Runtime final:ds::Transport {
                     note(("SPAWNREG hold: group "+std::to_string(key)+" "+g.p.kind+": a member walked off, moved back near its point ("+std::to_string(leashMoves[key])+" move(s) so far)\n").c_str());}}
     }
 #endif
+    // The spawn mode (the Strandbox open, or a job under way; config spawn_preload): every spawnable kind's files loaded at
+    // its start with their pools sized up front (spawn_pool, spawn_boss_pool) and held until it ends; then, or at a world
+    // change, every idle load is given back at once. The process memory before and after is logged.
+    bool spawnModeOn=false,spawnModeTold=false;uint64_t spawnModeAt=0,spawnModePorter=0;double spawnModeMb=0;std::vector<std::string> spawnModeKinds;
+    static double processMb(){
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+        PROCESS_MEMORY_COUNTERS_EX m{};if(K32GetProcessMemoryInfo(GetCurrentProcess(),reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&m),sizeof m))return double(m.PrivateUsage)/1048576.0;
+#endif
+        return 0;}
+#ifndef MOD_FAKE_NETWORK
+    void tickSpawnMode(uint64_t now){
+        bool job=false;
+        if(jobGlue)if(const auto* r=jobGlue->runner())job=r->state()==mod::jobs::State::Running||r->state()==mod::jobs::State::Suspended||r->state()==mod::jobs::State::Held||r->state()==mod::jobs::State::Ready;
+        const auto l=spawnLook();const auto going=worldGoing();
+        const bool world=l.loaded&&!going.first&&!going.second&&l.porter;
+        const bool want=config.spawnPreload&&config.puppetProbe&&!cargoCommand.empty()&&((config.strandbox&&editor)||job)&&world&&(!spawnModeOn||l.porter==spawnModePorter);
+        if(want&&!spawnModeOn){
+            spawnRegSetup();spawnModeOn=true;spawnModeTold=false;spawnModeAt=now;spawnModePorter=l.porter;spawnModeMb=processMb();spawnModeKinds.clear();
+            spawnReg.holdPool=config.spawnPool;bosses.poolHeadroom=config.spawnBossPool;bossPoolAsk=std::max(bossPoolAsk,config.spawnBossPool);
+            size_t n=0;const size_t all=mod::spawnkinds::count();
+            for(size_t i=0;i<all;++i){const auto* k=mod::spawnkinds::at(i);if(!k||!mod::spawnkinds::ready(*k))continue;
+                if(const auto b=mod::bossapi::kindNamed(k->name)){if(*b==mod::bossapi::Kind::Ghost)continue;bosses.hold(*b);spawnModeKinds.push_back(k->name);++n;}
+                else if(spawnReg.hold(k->name)){spawnModeKinds.push_back(k->name);++n;}}
+            std::ostringstream o;o<<std::fixed<<std::setprecision(0)<<"SPAWNMODE on ("<<(job?"a job":"the Strandbox")<<"): "<<n<<" kinds' files loading, pools "<<config.spawnPool<<" (humans) and "
+                <<config.spawnBossPool<<" (catchers); MULEs, Demens and BTs are resident or stream with their group; memory "<<spawnModeMb<<" MB\n";note(o.str().c_str());}
+        else if(!want&&spawnModeOn){
+            spawnReg.releaseHolds();bosses.releaseHolds();spawnModeOn=false;
+            std::ostringstream o;o<<std::fixed<<std::setprecision(0)<<"SPAWNMODE off"<<(world?"":" (a world change)")<<": every idle load given back now; memory "<<processMb()<<" MB\n";note(o.str().c_str());}
+        if(spawnModeOn&&!spawnModeTold){
+            size_t in=0;for(const auto& name:spawnModeKinds){if(const auto b=mod::bossapi::kindNamed(name))in+=bosses.loaded(*b);else in+=spawnReg.loaded(name);}
+            if(in==spawnModeKinds.size()||now-spawnModeAt>120000){spawnModeTold=true;const double mb=processMb();
+                std::ostringstream o;o<<std::fixed<<std::setprecision(0)<<"SPAWNMODE preloaded "<<in<<" of "<<spawnModeKinds.size()<<" kinds in "<<(now-spawnModeAt)<<" ms; memory "<<spawnModeMb<<" -> "<<mb<<" MB (+"<<(mb-spawnModeMb)<<")\n";note(o.str().c_str());}}
+    }
+#endif
     void tickSpawnReg(uint64_t now){
+#ifndef MOD_FAKE_NETWORK
+        if(sampler)tickSpawnMode(now);
+#endif
         if(!spawnRegReady)return;
         mod::spawnreg::Look look;
 #ifdef MOD_FAKE_NETWORK

@@ -63,6 +63,14 @@ bool Registry::busy()const{
     for(const auto& [kind,l]:loads_)if(!l.idle||l.stale||l.state!=Load::Ready)return true;   // a lingering load is not busy
     return false;
 }
+bool Registry::hold(const std::string& kind){
+    if(!preload(kind,0))return false;
+    preloads_[kind]=UINT64_MAX;dropIdle_=false;return true;
+}
+void Registry::releaseHolds(){
+    for(auto it=preloads_.begin();it!=preloads_.end();)it=it->second==UINT64_MAX?preloads_.erase(it):std::next(it);
+    dropIdle_=true;
+}
 bool Registry::preload(const std::string& kind,uint64_t now){
     const auto* k=spawnkinds::find(kind);
     if(!k||!backends_[size_t(k->family)].pooled||!spawnkinds::ready(*k))return false;
@@ -137,13 +145,17 @@ bool Registry::stepKind(const std::string& kind,const Backend& b,uint64_t now){
             // Kept a while (LingerMs): the next group of the kind is placed at once, without a new load.
             if(!L->idle)L->idle=now;
 #ifndef MUTANT_SPAWNREG_NO_LINGER
-            if(L->state==Load::Ready&&now-L->idle<lingerMs)return false;
+            if(L->state==Load::Ready&&now-L->idle<lingerMs&&!dropIdle_)return false;
 #endif
             return unload();}
         if(L)L->idle=0;
         if(!L){
             if(!waiting&&!preloaded)return false;
-            const auto* k=spawnkinds::find(kind);const uint32_t pool=poolFor(std::max<uint32_t>(want,1),k?k->limit:std::max<uint32_t>(want,1));
+            const auto* k=spawnkinds::find(kind);const uint32_t limit=k?k->limit:std::max<uint32_t>(want,1);
+            uint32_t pool=poolFor(std::max<uint32_t>(want,1),limit);
+#ifndef MUTANT_SPAWNREG_HOLD_POOL
+            if(preloaded&&holdPool)pool=std::max(pool,std::min(holdPool,limit));   // a spawn mode: the pool sized up front
+#endif
             const auto r=b.load(kind,pool,why);
             if(r==Result::Refused){refuseQueued("the "+kind+" unit was not loaded: "+why);return true;}
             Load l;l.state=Load::Loading;l.pool=pool;l.since=now;loads_[kind]=l;return true;}
@@ -200,7 +212,9 @@ void Registry::step(const Look& look,uint64_t now){
     porter_=look.porter;manager_=look.manager;seen_=true;
     if(!settled_)settled_=now;
     if(now-settled_<SettleMs)return;
-    // Releases first (one call a tick), then what became of the groups, then one load or place step.
+    // Releases first: every group asked to go, in this tick (despawn is instant), then what became of the groups, then
+    // one load or place step.
+    bool released=false;
     for(auto& [key,g]:groups_){
         if(g.state!=State::Releasing||now<g.retry)continue;
         if(!g.releasing)g.releasing=now;
@@ -209,9 +223,15 @@ void Registry::step(const Look& look,uint64_t now){
 #endif
         const auto* k=spawnkinds::find(g.p.kind);const Backend& b=backends_[size_t(k->family)];
         std::string why;const auto r=b.release?b.release(g,why):Result::Ok;
-        if(r==Result::Ok){g.state=State::Gone;g.why="released";g.alive=0;}
-        else{g.retry=now+RetryMs;g.why="release waits: "+why;}
-        return;}
+        if(r==Result::Ok){g.state=State::Gone;g.why="released";g.alive=0;
+            if(note)note("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+" despawned in "+std::to_string(now-g.releasing)+" ms\n");}
+        else{g.retry=now+PollMs;g.why="release waits: "+why;}
+        released=true;
+#ifdef MUTANT_SPAWNREG_RELEASE_ONE
+        return;
+#endif
+    }
+    if(released)return;
     for(auto& [key,g]:groups_){
         if(g.state!=State::Alive)continue;
         const auto* k=spawnkinds::find(g.p.kind);const Backend& b=backends_[size_t(k->family)];
@@ -241,7 +261,9 @@ void Registry::step(const Look& look,uint64_t now){
 std::string Registry::census()const{
     std::ostringstream o;
     for(const auto& [kind,l]:loads_){static const char* const s[]={"none","loading","ready"};
-        o<<"SPAWNREG "<<kind<<": load "<<s[l.state]<<(l.stale?" (the old world's)":"")<<" pool "<<l.pool<<", "<<wanted(kind)<<" wanted\n";}
+        uint32_t alive=0;for(const auto& [key,g]:groups_)if(g.p.kind==kind&&live(g.state))alive+=std::max<uint32_t>(g.alive+g.coming,g.state==State::Alive?0u:g.p.count);
+        o<<"SPAWNREG "<<kind<<": load "<<s[l.state]<<(l.stale?" (the old world's)":"")<<" pool "<<l.pool<<", "<<wanted(kind)<<" wanted, room "<<(l.pool>alive?l.pool-alive:0)
+         <<(preloads_.count(kind)&&preloads_.at(kind)==UINT64_MAX?" (held by the spawn mode)":"")<<"\n";}
     size_t shown=0;
     for(const auto& [key,g]:groups_){
         if(!live(g.state)&&++shown>32)continue;   // the 32 last ended groups at most

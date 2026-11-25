@@ -115,6 +115,8 @@ void checks(){
     {Run r;r.d.lingerMs=LingerMs;auto a=r.place(Kind::Titan,1);r.steps(80);r.g.entities.insert(a[0]);r.steps(2);std::string why;r.d.release(a[0],why);r.steps(80);
      CHECK(r.g.count("unload titan")==0&&r.d.busy());auto b=r.place(Kind::Titan,1);r.steps(5);CHECK(r.g.count("load titan 8")==1&&r.g.count("spawn titan roam")==2);
      r.d.release(b[0],why);r.steps(int(LingerMs/100)+40);CHECK(r.g.count("unload titan")==1);}
+    {Run r;r.d.lingerMs=LingerMs;r.d.poolHeadroom=24;r.d.hold(Kind::Quad);r.steps(80);CHECK(r.g.count("load quad 24")==1&&r.d.census().find("room 24")!=std::string::npos);
+     r.d.releaseHolds();r.steps(5);CHECK(r.g.count("unload quad")==1);}
     {Run r;r.d.preload(Kind::Octopus,r.now);CHECK(r.d.busy());r.steps(80);CHECK(r.g.count("load octopus 8")==1&&r.d.loaded(Kind::Octopus));
      auto o=r.place(Kind::Octopus,1);r.steps(5);CHECK(r.g.count("spawn octopus roam")==1&&r.g.count("load octopus 8")==1);}
     // Titans placed one at a time (live sc3): they join the first one's load, no reload.

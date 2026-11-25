@@ -103,6 +103,7 @@ struct Config {
     // mule_actor_pool: the MULE manager's actor pool (mulepool.h), set at start-up; 0: the default (512 with puppet_probe
     // or the Strandbox, else the game's 256); clamped to what the game's object registry holds (mulepool::Max).
     unsigned muleActorPool=0;
+    bool spawnPreload=true;unsigned spawnPool=32,spawnBossPool=16;   // spawn_preload, spawn_pool, spawn_boss_pool (config.cpp)
     std::string partnerScan="off"; // the partner's Odradek scan: "notice" (a line in the info log) or "pulse" (also the game's scanner pulse; unverified live)
     bool partnerVitals=false;  // blood, stamina, overloaded and off balance after the name on the partner's tag (signals.h)
     bool partnerLikes=false;   // L gives the partner a like; the partner's likes arrive as the game's likes (likes.h)

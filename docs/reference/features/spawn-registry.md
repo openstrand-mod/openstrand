@@ -52,6 +52,15 @@ ground projection does) and takes the highest surface at most 60 m above the giv
 and each point of his battle ring stand 0.5 m above the ground under them (4 m above the given height only when the
 ground could not be read).
 
+**The spawn mode.** While the Strandbox is open or a job is under way (config `spawn_preload`, on by default), every
+spawnable kind's files are loaded at its start and held until it ends: the human kinds' units made with a pool of
+`spawn_pool` (32; at most each kind's limit), the catcher arenas with `spawn_boss_pool` (16; at most 64). The log says
+`SPAWNMODE on`, then `SPAWNMODE preloaded N of M kinds in T ms; memory A -> B MB`; at its end or a world change every
+idle load is given back at once (`SPAWNMODE off`). MULEs, Demens and BTs are resident or stream with their group; the
+ghost is not held (its arena is the octopus's). `spawned` shows each loaded kind's room (its pool less what is out). A
+spawn line is placed in the frame it arrives when its files are in, and a despawn releases its groups in that frame
+(`SPAWNREG group K KIND despawned in N ms`).
+
 **Speed.** Every kind loads on its own (one load or placement call per game tick, the kinds side by side), a load is
 polled every 250 ms and a group is placed the tick its files are in. A kind's load (an arena, a humanload area file) is
 kept two minutes after its last group goes, so the next group of the kind is placed without a new load;

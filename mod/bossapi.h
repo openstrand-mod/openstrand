@@ -116,10 +116,15 @@ public:
     // Speed: an arena is kept lingerMs after its last boss (the next boss of the kind is asked at once); preload loads a
     // kind's arena ahead of its bosses (`spawnpreload`), kept for PreloadMs; loads are polled every PollMs.
     void preload(Kind k,uint64_t now){preUntil_[size_t(k)]=now+PreloadMs;}
+    // A spawn mode: every kind's arena held loaded (its pool poolHeadroom, sized up front) until releaseHolds, which
+    // also gives every idle arena back at once.
+    void hold(Kind k){preUntil_[size_t(k)]=UINT64_MAX;dropIdle_=false;}
+    void releaseHolds(){for(auto& t:preUntil_)if(t==UINT64_MAX)t=0;dropIdle_=true;}
+    uint32_t poolHeadroom=PoolHeadroom;   // the least pool an arena is loaded with (a config)
     uint64_t lingerMs=LingerMs;
 private:
     struct Load {enum S:uint8_t {None,Loading,Ready,Unloading} state=None;uint32_t pool=0;uint64_t since=0,retry=0,idle=0;bool stale=false;};
-    std::array<uint64_t,Kinds> preUntil_{};
+    std::array<uint64_t,Kinds> preUntil_{};bool dropIdle_=false;
     std::map<uint32_t,Boss> bosses_;std::array<Load,Kinds> loads_{};uint32_t next_=0;uint64_t porter_=0,manager_=0,settled_=0;bool seen_=false,between_=false;
     void forget(const std::string& why);
     bool stepKind(Kind,const Exec&,uint64_t now);   // true when it ran a step (one per tick)
