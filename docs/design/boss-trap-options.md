@@ -334,7 +334,8 @@ Built in this order; each step makes the steps after it usable in Strandbox and 
 2. **Instant spawn and despawn.** A job or an open draft preloads every trap kind within reach, pools sized from the
    job's counts; instant despawn for every family, bosses included (in development). M.
 3. **Lifetime, respawn and waves.** `until seconds|far`, `respawn`, the `cleared` trigger and `defeat` for spawn traps,
-   with "beaten" kept apart from "despawned". S to M.
+   with "beaten" kept apart from "despawned". S to M. In development (2026-11-25): `until.seconds`, `until.far`,
+   `until.after` run, `respawn.*`, `wave.count`/`wave.every`, the `cleared` condition and a spawn trap's `defeat`.
 4. **Co-op.** `games each|nearest|rival` for every kind (each game its own keyed boss fight), the same places in every
    game through the job-scoped key, then one shared boss life for open-world fights. M to L.
 5. **Hold that holds.** The whale in its attack, the quad's body writer, the octopus's actor, then the ghost; the hold
@@ -415,13 +416,15 @@ build that does not know an option refuses the document (an unknown key is refus
 | `target`, `aware`, `detect` | `porter`, `point`, `none`; `calm`, `normal`, `alert`; 25..400 % | `porter`, `normal`, 100 |
 | `life`, `damage`, `mercy`, `weather`, `tar` | 10..1000 %; 10..1000 %; bool; `on`/`off`; `{"encounter", "annihilation"}` m | 100, 100, false, `on`, the kind's |
 | `kind` | the kind's own options, keyed by the names in the sections above | none |
-| `until` | `{"after": stage\|run, "seconds": 0..43200, "far": 0..5000}` | `{"after": "stage"}` |
+| `until` | `{"after": stage\|run, "seconds": 1..43200, "far": 10..5000}` | `{"after": "stage"}` |
+| `wave` | `{"count": 2..100, "every": 1..3600}` | none (`every` 30) |
 | `respawn` | `{"seconds": 1..3600, "times": 1..1000}` | none |
 | `games`, `range` | `trigger`, `each`, `nearest`, `rival`; 10..5000 m | `trigger`, 300 |
 | `style`, `preload` | `instant`, `native`; `job`, `trigger`, `off` | the kind's, `job` |
 
 New trigger condition in format 3: `{"cleared": trigger id}` (every group of that trigger's spawn actions gone). The
-`defeat` objective may name a trigger with a spawn action, with `"count"` 1..the trap's count (all by default).
+`defeat` objective may name a trigger with a spawn action (every group of it beaten). As built, waves are timed
+(`wave.count`, `wave.every`); waves of different kinds are triggers chained by `cleared`.
 
 The lab line takes the same options as `key=value` after the existing words:
 `spawn KIND N X Y [Z] [hold|roam|toward] [spread M] [yaw D] [tag K] [move.radius=25] [life=150] [until.seconds=600] ...`

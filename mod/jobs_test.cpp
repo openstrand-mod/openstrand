@@ -539,6 +539,40 @@ static void trapOptions(){
      CHECK(mod::trapopts::check(f,"crate",mod::spawnkinds::Behaviour::Roam).empty());}
 }
 
+// Spawn traps cleared (format 3): the `cleared` condition names another trigger with a spawn; a `defeat` may name a spawn
+// trap; the runner takes a trap as cleared (its defeat done, `cleared` fired) once the sample reads its groups all beaten,
+// only for a trap this run set off; until.after=run keeps a trap past its stage to the run's end.
+static void clearedTraps(){
+    using namespace mod::jobaction;
+    const std::string t3=",{\"id\":\"t3\",\"when\":{\"cleared\":\"t1\"},\"do\":[{\"message\":\"Wave two\"}]}]";
+    auto three=[&](const std::string& spawn="{\"kind\":\"soldier\",\"count\":4,\"at\":[1330,200,216]}"){
+        return replaceOnce(replaceOnce(spawnJob(spawn),"\"format\":2","\"format\":3"),"{\"marker\":{\"at\":[300,10,0],\"seconds\":30}}]}]","{\"marker\":{\"at\":[300,10,0],\"seconds\":30}}]}"+t3);};
+    {Job k=must(three());CHECK(canonical(k).find("\"when\":{\"cleared\":\"t1\"}")!=std::string::npos&&canonical(must(canonical(k)))==canonical(k));}
+    CHECK(refusal(replaceOnce(three(),"\"format\":3","\"format\":2")).find("cleared needs format 3")!=std::string::npos);
+    CHECK(refusal(replaceOnce(three(),"{\"cleared\":\"t1\"}","{\"cleared\":\"t2\"}")).find("not a trigger with a spawn")!=std::string::npos);
+    CHECK(refusal(replaceOnce(three(),"{\"cleared\":\"t1\"}","{\"cleared\":\"t3\"}")).find("its own trigger")!=std::string::npos);
+    {const std::string d=replaceOnce(three(),"{\"follow\":true}","{\"defeat\":\"t1\"}");CHECK(refusal(d).empty());
+     CHECK(refusal(replaceOnce(replaceOnce(d,t3,"]"),"\"format\":3","\"format\":2")).find("defeat of a spawn trap needs format 3")!=std::string::npos);}
+    Facts f;f.limit=Tier::Boss;f.cargoCommands=true;f.inWorld=true;f.spawner=true;f.arenaBosses=true;
+    auto sample=[](uint64_t ms,double x,bool cleared){Sample s;s.ms=ms;s.at={x,10,0};s.flagsKnown=true;s.vitals=Vitals::Ok;s.cases=3;if(cleared)s.spawns[0].cleared=true;return s;};
+    auto has=[](const std::vector<std::string>& v,const std::string& x){for(auto& l:v)if(l.find(x)!=std::string::npos)return true;return false;};
+    {mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(three(),"race",f,&why));uint64_t ms=1000;std::vector<std::string> lines;
+     for(double x=0;x<=100;x+=0.6){g.tick(sample(ms+=100,x,true),f,ms);for(auto& l:g.takeLines())lines.push_back(l);}   // read cleared before it fired: nothing
+     CHECK(!has(lines,"Trap cleared")&&!has(lines,"Wave two"));
+     for(double x=100;x<=150;x+=0.6){g.tick(sample(ms+=100,x,false),f,ms);g.takePosts();for(auto& l:g.takeLines())lines.push_back(l);}
+     CHECK(g.spawnTraps().size()==1&&g.spawnTraps()[0].first==0&&!has(lines,"Wave two"));g.spawnResult("spawn","");
+     g.tick(sample(ms+=100,150,true),f,ms);for(auto& l:g.takeLines())lines.push_back(l);
+     g.tick(sample(ms+=100,150.6,true),f,ms);for(auto& l:g.takeLines())lines.push_back(l);
+     CHECK(has(lines,"Trap cleared")&&has(lines,"Wave two"));}
+    // until.after=run: the trap is kept past its stage.
+    for(const bool run:{false,true}){
+        mod::jobrunner::Glue g(1);std::string why;
+        const std::string spawn=std::string("{\"kind\":\"soldier\",\"count\":4,\"at\":[1330,200,216]")+(run?",\"options\":{\"until\":{\"after\":\"run\"}}":"")+"}";
+        CHECK(g.load(three(spawn),"race",f,&why));uint64_t ms=1000;
+        for(double x=0;x<=220;x+=0.6){g.tick(sample(ms+=100,x,false),f,ms);g.takePosts();}
+        CHECK(g.runner()->stage()==1&&g.trapsOpen()==(run?1u:0u));}
+}
+
 // The server's side (jobclient.h): its policy over the config; one run's reports (the start with the convoy id, events at
 // most 64 a call and one call a second, again after a 429, the result once with the track); the verdict; the worker.
 static void server(){
@@ -1096,7 +1130,7 @@ static void hostileMode(){
     CHECK(a.load(hostileJob(),"hostile",fa,&why));CHECK(json::parse(a.scoreJson()).get("hits_landed").integer()==0);
 }
 int main(){
-    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();spawnTraps();trapOptions();convoyTraps();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();hostileMode();
+    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();spawnTraps();trapOptions();clearedTraps();convoyTraps();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();hostileMode();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
     std::puts("jobs tests passed");return 0;
 }
