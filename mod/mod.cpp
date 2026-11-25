@@ -431,7 +431,7 @@ struct Runtime final:ds::Transport {
         mod::muleat::tick(*sampler,g,*muleAtApi,muleAtState,
             [this](const std::string& t){note(t.c_str());});}
     mod::spawners::WarriorState warriorMade;
-    mod::spawners::HiggsState higgsMade;uint64_t higgsWatchUntil=0,higgsWatchNext=0;   // higgswatch: the log of each owned Higgs
+    mod::spawners::HiggsState higgsMade;uint64_t higgsWatchUntil=0,higgsWatchNext=0,higgsFallNext=0;   // higgswatch: the log of each owned Higgs
     // humanload (humanload.h): Higgs (index 0) and the WW1 soldiers (1) streamed by Location, given back by humanunload. A
     // complete load is handed to higgsMade / warriorMade as a "streamed" keep, which higgsat / warriorat use.
     std::array<mod::humanload::State,mod::humanload::Kinds> humanLoads;mod::humanload::CliffState cliffMade;mod::humanload::ActorState actorMade;
@@ -557,6 +557,10 @@ struct Runtime final:ds::Transport {
         if(higgsWatchUntil&&now>=higgsWatchNext){
             note(mod::spawners::higgsWatch(*sampler,sampler->base,higgsMade).c_str());
             higgsWatchNext=now+10000;if(now>=higgsWatchUntil)higgsWatchUntil=0;}
+        // A Higgs falling through the world is released before the game unlinks his body (live sc4 crash, higgsFallGuard).
+        if(!higgsMade.owned.empty()&&now>=higgsFallNext){higgsFallNext=now+1000;
+            try{const auto api=mod::spawners::nativeHiggs(*sampler);if(const auto r=mod::spawners::higgsFallGuard(*sampler,sampler->base,higgsMade,api);!r.empty())note(r.c_str());}
+            catch(const std::exception& e){note(("SPAWN Higgs fall guard unavailable: "+std::string(e.what())+"\n").c_str());higgsFallNext=now+60000;}}
         if(!higgsMade.owned.empty()){
             const auto u=mod::ui::read(*sampler,sampler->base,cache.available);uint64_t manager=0;
             sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
@@ -1047,7 +1051,9 @@ struct Runtime final:ds::Transport {
                 const double radius=it->second.radius;
                 // Its catcher actor drives its body (live sc3, QUADTRACE: entity = actor+0x28 at every move): the actor is
                 // held as well (the actor setter's clamp) and both are put at the point once.
-                const uint64_t actor=ba::catcherActor(*sampler,f->id,ba::catcherType(it->second.kind));
+                // Held through the catcher actor class's setter slot only (live sc4): an actor of another class is not held.
+                uint64_t actor=ba::catcherActor(*sampler,f->id,ba::catcherType(it->second.kind));
+                if(actor&&!mod::moverclamp::catcherActor(*sampler,actor)){note(("BOSSAPI "+std::string(ba::name(it->second.kind))+" actor 0x"+[a=actor]{std::ostringstream h;h<<std::hex<<a;return h.str();}()+" is not of the catcher actor class: not held, not placed\n").c_str());actor=0;}
                 if(!mod::moverclamp::hold(f->entity,at[0],at[1],radius)||(actor&&!mod::moverclamp::hold(actor,at[0],at[1],radius))){why="the held table is full";return R::Refused;}
                 const uint64_t B=sampler->base;
                 const auto placed=ba::placeAt(*sampler,f->entity,at,[B](uint64_t e,const ba::Transform* t){reinterpret_cast<void(*)(uint64_t,const ba::Transform*)>(B+ba::SetTransform)(e,t);});

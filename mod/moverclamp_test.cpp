@@ -33,6 +33,7 @@ int main(){try{
     put(B+Site,SiteBytes.data(),9);uint8_t cc[13];std::memset(cc,0xcc,13);put(B+Pad,cc,13);const uint8_t own[4]={0x4c,0x8b,0x76,0x48};put(B+OwnerLoad,own,4);
     put(B+SetSite,SetSiteBytes.data(),8);put(B+SetPad,cc,13);const uint8_t ent[3]={0x48,0x8b,0xf9};put(B+SetEntityLoad,ent,3);
     put(B+ActorSet,ActorSetBytes.data(),ActorSetBytes.size());
+    put64(B+CatcherActorVtable+ActorSetSlot,B+ActorSet);put64(B+CatcherActorVtable+CatcherSetupSlot,B+CatcherActorSetup);
     CHECK(verify(s).empty());mem[B+Pad+4]=0;CHECK(verify(s).find("padding")!=std::string::npos);mem[B+Pad+4]=0xcc;
     mem[B+Site+5]=0xd0;CHECK(verify(s).find("commit")!=std::string::npos);mem[B+Site+5]=0xc8;
     mem[B+SetSite+3]=0x86;CHECK(verify(s).find("setter")!=std::string::npos);mem[B+SetSite+3]=0x87;
@@ -45,6 +46,19 @@ int main(){try{
     {auto t=setThunk(0x99);const uint8_t head[]={0x50,0x51,0x52,0x41,0x50,0x41,0x51,0x41,0x52,0x41,0x53,0x48,0x83,0xec,0x30,0xc5,0xf9,0x11,0x44,0x24,0x20,0x48,0x89,0xf9};
      CHECK(std::memcmp(t.data(),head,sizeof head)==0&&std::memcmp(t.data()+t.size()-9,SetSiteBytes.data(),8)==0&&t.back()==0xc3);}
     mem[B+ActorSet+7]=0x30;CHECK(verify(s).find("actor transform setter")!=std::string::npos);mem[B+ActorSet+7]=0x41;CHECK(verify(s).empty());
+    // The catcher actor class's slot: it must be the setter now, and the class must be the catcher actor's.
+    put64(B+CatcherActorVtable+ActorSetSlot,B+0x22f8ae0);CHECK(verify(s).find("setter slot")!=std::string::npos);put64(B+CatcherActorVtable+ActorSetSlot,B+ActorSet);
+    put64(B+CatcherActorVtable+CatcherSetupSlot,B+0x2fc2610);CHECK(verify(s).find("catcher actor class")!=std::string::npos);   // the Higgs actor's setup
+    put64(B+CatcherActorVtable+CatcherSetupSlot,B+CatcherActorSetup);CHECK(verify(s).empty());
+    // Only catcher actors are held (live sc4: a Higgs and soldiers share the setter): a Higgs-class actor is not one.
+    {const uint64_t Cat=0x21000000,Hig=0x21001000;put64(Cat,B+CatcherActorVtable);put64(Hig,B+0x3e2b738);
+     CHECK(catcherActor(s,Cat));CHECK(!catcherActor(s,Hig));CHECK(!catcherActor(s,0));}
+    // A non-catcher actor through setActor (were it ever to reach it) with a held point nearby: the same bytes as the game's copy.
+    {alignas(16) uint8_t other[0x80],ref[0x80];alignas(16) uint8_t src[0x40];for(int i=0;i<0x80;++i)other[i]=ref[i]=uint8_t(i*7);
+     double p[3]={1146,323,151};std::memcpy(src,p,24);for(int i=24;i<0x40;++i)src[i]=uint8_t(i);
+     alignas(16) uint8_t held[0x80]{};CHECK(hold(reinterpret_cast<uint64_t>(held),1176,336,DefaultRadius));
+     setActor(reinterpret_cast<uint64_t>(other),src);std::memcpy(ref+0x28,src,24);std::memcpy(ref+0x40,src+24,36);   // what 0x22f8aa0 writes
+     CHECK(std::memcmp(other,ref,0x80)==0);release(reinterpret_cast<uint64_t>(held));}
     // setActor: the place and the basis copied as the game's setter does; a held actor's place clamped (default 10 m).
     {alignas(16) uint8_t actor[0x80]{};alignas(16) uint8_t src[0x40]{};double p[3]={1145,295,149};std::memcpy(src,p,24);float b0=1.f;std::memcpy(src+24,&b0,4);
      const uint64_t A=reinterpret_cast<uint64_t>(actor);

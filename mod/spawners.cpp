@@ -3501,6 +3501,26 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
     }catch(const std::exception& e){log("SPAWN "+std::string(name)+" refused: "+e.what()+"\n");}
 }
 
+std::string higgsFallGuard(const discovery::Sampler& s,uint64_t b,HiggsState& state,const HiggsApi& api){
+    std::string out;
+    state.startZ.erase(std::remove_if(state.startZ.begin(),state.startZ.end(),[&](const auto& z){
+        return std::none_of(state.owned.begin(),state.owned.end(),[&](const WarriorOwned& o){return o.id==z.first;});}),state.startZ.end());
+    for(size_t i=state.owned.size();i-->0;){
+        const auto& o=state.owned[i];Vec3 at{};if(!s.read(o.actor+ActorPosition,at.data(),24)||!std::isfinite(at[2]))continue;
+        auto z=std::find_if(state.startZ.begin(),state.startZ.end(),[&](const auto& p){return p.first==o.id;});
+        if(z==state.startZ.end()){state.startZ.push_back({o.id,at[2]});continue;}
+#ifndef MUTANT_HIGGS_FALL
+        if(at[2]>=z->second-HiggsFallM)continue;
+#else
+        if(at[2]>=z->second-HiggsFallM*1000)continue;
+#endif
+        const double from=z->second;const uint32_t id=o.id;
+        try{higgsReleaseOne(s,b,o,api);state.owned.erase(state.owned.begin()+std::ptrdiff_t(i));
+            out+="SPAWN Higgs "+hex(id)+" fell through the world (z "+std::to_string(int(at[2]))+", first seen at "+std::to_string(int(from))+"): released before the game unlinks his body\n";}
+        catch(const std::exception& e){z->second=at[2];   // said again only after another HiggsFallM
+            out+="SPAWN Higgs "+hex(id)+" fell through the world (z "+std::to_string(int(at[2]))+") and was NOT released: "+e.what()+"\n";}}
+    return out;
+}
 std::string higgsWatch(const discovery::Sampler& s,uint64_t b,const HiggsState& state){
     std::string out;
     if(state.owned.empty())return "SPAWN higgswatch: no owned Higgs\n";
@@ -3742,12 +3762,7 @@ bool higgsPins(const discovery::Sampler& s,uint64_t b){
         {0x2b914b0,{{0x48,0x8b,0xc4,0x48,0x83,0xec,0x78,0x48,0x89,0x58,0xf8,0x41,0x8b,0xd8,0x48,0x89}}},
         {0x2afa9c0,{{0x48,0x8d,0x41,0x50,0xb9,0x4,0x0,0x0,0x0,0xf,0x1f,0x80,0x0,0x0,0x0,0x0}}},
     };
-    // 0x22f8aa0 may carry the catcher hold's detour (moverclamp: `mov rax, imm64; jmp rax` over its first twelve bytes,
-    // the same copy plus a clamp for held actors); the rest of the pin still has to match.
-    const auto detoured=[](const std::array<uint8_t,16>& g,const std::array<uint8_t,16>& want){
-        return g[0]==0x48&&g[1]==0xb8&&g[10]==0xff&&g[11]==0xe0&&std::equal(g.begin()+12,g.end(),want.begin()+12);};
-    for(const auto& p:pins){std::array<uint8_t,16> got{};if(!s.read(b+p.rva,got.data(),got.size()))return false;
-        if(got!=p.bytes&&!(p.rva==0x22f8aa0&&detoured(got,p.bytes)))return false;}
+    for(const auto& p:pins){std::array<uint8_t,16> got{};if(!s.read(b+p.rva,got.data(),got.size())||got!=p.bytes)return false;}
     for(auto slot:{std::pair<uint64_t,uint64_t>{HiggsUnitVtable+0x28,HiggsInsert},{HiggsUnitVtable+0x130,0x2dc9f40},
         {HiggsActorVtable+0xb8,HiggsInit},{HiggsActorVtable+0xb0,0x2fc90d0},{HiggsActorVtable+0xe0,0x2ff0010},{HiggsActorVtable+0x10,0x22f8aa0},
         {HiggsActorVtable+0x48,0x2fc58e0},{HiggsActorVtable+0x50,0x2fdd890},{HiggsUnitVtable+0x100,0x18e9b10},
