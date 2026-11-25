@@ -874,6 +874,7 @@ struct KeptHiggs { KeptWarrior refs;uint64_t config=0,locator=0;std::array<float
 // the count (game_offsets.md "Several Higgs at once").
 constexpr uint32_t MaxHiggsPool=8192;   // a unit's ids stay below 0x2000 per class
 struct HiggsState { std::optional<KeptHiggs> kept;std::vector<WarriorOwned> owned;uint64_t porter=0,manager=0;
+    std::vector<std::pair<uint32_t,double>> startZ;   // higgsFallGuard: each owned Higgs's height when first seen
     // References survive loads, actor identities do not. A listed receipt is checked against the current manager.
     bool world(uint64_t porter,uint64_t manager,bool loaded); };
 struct HiggsApi { WarriorApi resources;std::function<uint64_t(uint32_t)> find;
@@ -891,6 +892,13 @@ struct HiggsApi { WarriorApi resources;std::function<uint64_t(uint32_t)> find;
 constexpr uint64_t LocatorActorId=0x7c,LocatorLive=0x78,LocatorOriginal=0x88,LocatorPlace=0x20,HiggsLocatorConfigSlot=0xb0;
 // Read only: each owned Higgs now (lookup, live, LOD, body, life, phase, pending phase, place, its locator's bookkeeping).
 std::string higgsWatch(const discovery::Sampler&,uint64_t base,const HiggsState&);
+// Live sc4 (2026-11-25): a Higgs made at z 151 fell through the world (z -320, -1747, -4149 in 40 s); the game then
+// unlinked his body (its actor id +0x314 became 0x1fffff) while his actor's update (0x2ff0010) still sent it its place,
+// and a body component (0x2fd8990) read the null actor of that id: an access violation. An owned Higgs more than
+// HiggsFallM below where he was first seen is released (the game's own release, verified) while still live; the
+// returned text is the log ("" when nothing fell).
+constexpr double HiggsFallM=50;
+std::string higgsFallGuard(const discovery::Sampler&,uint64_t base,HiggsState&,const HiggsApi&);
 bool higgsCommand(Verb);
 std::string higgsGate(const HiggsContext&,Verb);
 void higgsInventory(const discovery::Sampler&,uint64_t,const MuleApi&,const MissionApi&,const Log&);

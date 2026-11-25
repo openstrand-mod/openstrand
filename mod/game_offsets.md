@@ -12740,10 +12740,18 @@ game. Live sc2 (2026-11-25): a roaming octopus and quad went straight to the por
   the body. The octopus stood beside the porter again after "placed at its point" (the entity was placed, the actor
   was not, and the body follows the actor). The game actors' transform setter `0x22f8aa0(actor, &transform)` (a
   virtual of many actor classes, vtables `0x3cfb9d0`, `0x3d5f608`, `0x3d7c1e0`, `0x3da5778`, `0x3da79d0` and more) copies
-  the place to `+0x28` and the basis to `+0x40`; its first twelve bytes now jump to the mod's copy of it (the 0x32 bytes
-  checked first), which clamps the place for a held actor. The hold puts both the entity and the fight's catcher actor
-  (the catcher unit of its type whose actor has the fight's id) at the point and holds both. The Higgs pins check the setter's
-  first sixteen bytes; they accept the detour's form (`mov rax, imm64; jmp rax` and the original last four).
+  the place to `+0x28` and the basis to `+0x40`. The hold puts both the entity and the fight's catcher actor (the
+  catcher unit of its type whose actor has the fight's id) at the point and holds both.
+- Live sc4 (2026-11-25) crashed (access violation reading `0x154` at `0x2fd8a6b`) after `spawn soldier 3`. The dump
+  names the mod's Higgs, not a soldier: frame 4 is his actor's update `0x2ff0010` sending his place to his body
+  (entity `vt[+0xc8]`), and a body component (`0x2fd8990`) looked up the body's actor id (`+0x314`) and read
+  `0x1fffff`, an unlinked body, so the lookup `0x22fa980` gave null. higgswatch had shown him falling from z 151 to
+  -4149 in 40 s; why he fell there (ch4 and sc3 kept a Higgs standing with the same holds) is not established. An
+  owned Higgs more than 50 m below where he was first seen is now released, verified, while he is still live
+  (`higgsFallGuard`, once a second). The setter detour was not on the stack, but it patched a function that
+  seventeen actor classes share (the Higgs's among them). It now changes only the catcher actor class's slot
+  (`0x3daf3e8 + 0x10`, the class whose `+0xb8` is the catcher actor setup `0x2a0db30`): every other class still
+  calls `0x22f8aa0`, whose bytes stay as built, and an actor not of that class is never held.
 - The held radius is now per boss: 10 m by default for every held kind (the whale's 80 m let it sit by the porter in
   sc3), `hold R` or `radius M` on the `bossplace` line.
 - The quad's fight in sc3 ended about 30 s after the porter was moved (`RIDE goto`); whether the game ended it for the
