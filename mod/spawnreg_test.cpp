@@ -170,6 +170,8 @@ void lines(){
     {auto c=parse("spawn soldier 4 -5.5 6 7 yaw 90 tag 12 run","run");CHECK(c&&c->placement.yaw==90&&c->tag==12u&&c->placement.owner=="tag:12");}
     {auto c=parse("spawn ghost 1 0 0 0 run","run");CHECK(c&&c->placement.kind=="ghost"&&!c->placement.force);}   // a refused kind parses: place() says why
     {auto c=parse("spawn ghost 1 0 0 0 force run","run");CHECK(c&&c->placement.force);}
+    {auto g=onGround({{0,0,5},{10,0,5},{20,0,5}},[](double x,double,double)->std::optional<double>{if(x>15)return std::nullopt;return 100+x;});
+     CHECK(g[0][2]==100&&g[1][2]==110&&g[2][2]==5&&onGround({{1,2,3}},nullptr)[0][2]==3);}
     {const Vec3 p{100,200,30};const auto far=leash(p,{Vec3{101,200,30},Vec3{120,200,30},std::nullopt,Vec3{100,190,40}});
      CHECK(far.size()==2&&far[0].index==1&&far[1].index==3&&std::abs(std::hypot(far[0].to[0]-100,far[0].to[1]-200)-LeashRingM)<1e-9&&far[0].to[2]==30);
      CHECK(leash(p,{Vec3{110,200,30}}).size()==1&&leash(p,{Vec3{104,200,30}}).empty()&&leashHome(p,0,1)==p);}

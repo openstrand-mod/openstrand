@@ -169,6 +169,9 @@ bool parseHuntNear(const std::string&,const std::string& stamp);
 constexpr double LeashM=6,LeashRingM=3;constexpr uint64_t LeashEveryMs=500;
 struct LeashMove {size_t index=0;Vec3 to{};};
 Vec3 leashHome(const Vec3& point,size_t index,size_t count);
+// Each point on the ground under it (groundz.h; the hint: its own height); a point with no hit keeps its height.
+using GroundFn=std::function<std::optional<double>(double x,double y,double hint)>;
+std::vector<Vec3> onGround(std::vector<Vec3> points,const GroundFn&);
 std::vector<LeashMove> leash(const Vec3& point,const std::vector<std::optional<Vec3>>& at);
 // `scenefog off|on STAMP`: true for off (the placed fights' own weather kept off), false for on; nullopt: not this line.
 std::optional<bool> parseSceneFog(const std::string&,const std::string& stamp);

@@ -917,6 +917,9 @@ uint32_t actorsAt(const discovery::Sampler& s,const State& state,uint32_t count,
         Owned o=p.slots[slot];
         sp::Vec3 place=at;
         if(count>1){const double a=6.283185307179586*double(n)/double(count);place[0]+=6*std::cos(a);place[1]+=6*std::sin(a);}
+#ifndef MUTANT_HUMANLOAD_ACTOR_GROUND
+        if(api.ground)if(const auto z=api.ground(place[0],place[1],at[2]))place[2]=*z;
+#endif
         uint64_t locator=chosen;
         if(f==Family::Gun){
             locator=api.gunLocator(state.resource,place,yaw);

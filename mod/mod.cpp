@@ -423,7 +423,7 @@ struct Runtime final:ds::Transport {
         const auto g=muleAtGate(gameContext);auto log=[this](const std::string& t){note(t.c_str());};
         if(!g.lab){log("MULEAT refused: lab command requires puppet_probe\n");return;}
         try{if(c.verb==mod::muleat::Verb::Census){mod::muleat::census(*sampler,muleAtState,log);return;}
-            if(!muleAtApi)muleAtApi=mod::muleat::native(*sampler);
+            if(!muleAtApi){muleAtApi=mod::muleat::native(*sampler);muleAtApi->ground=groundFn();}
             mod::muleat::command(*sampler,c,g,*muleAtApi,muleAtState,log);
         }catch(const std::exception& e){log(std::string("MULEAT unavailable: ")+e.what()+"\n");}}
     void tickMuleAt(uint64_t now,bool gameContext){
@@ -487,7 +487,7 @@ struct Runtime final:ds::Transport {
             try{uint64_t manager=0;sampler->read(sampler->base+mod::spawners::ActorManagerSlot,&manager,8);
                 const auto u=mod::ui::read(*sampler,sampler->base,cache.available);
                 if(actorMade.world(anchorNow().entity,manager,cache.available&&u.flagsKnown&&!((u.flags|u.next)&(mod::ui::LoadingMask|mod::ui::bit(13)))))note("HUMANLOAD humanat ownership forgotten: another world\n");
-                if(c.verb==hl::Verb::At){const auto api=hl::nativeActors(*sampler,hl::family(*c.kind));hl::actorsAt(*sampler,humanLoads[humanIndex(*c.kind)],c.count,c.at,c.yaw,actorMade,api,log,c.shell);}
+                if(c.verb==hl::Verb::At){auto api=hl::nativeActors(*sampler,hl::family(*c.kind));api.ground=groundFn();hl::actorsAt(*sampler,humanLoads[humanIndex(*c.kind)],c.count,c.at,c.yaw,actorMade,api,log,c.shell);}
                 else{bool all=true;for(auto f:{hl::Family::Gun,hl::Family::Launcher,hl::Family::Plane}){
                         std::optional<hl::Kind> k;for(const auto& i:hl::kinds())if(i.family==f&&(!c.kind||*c.kind==i.kind))k=i.kind;
                         if(!k||std::none_of(actorMade.owned.begin(),actorMade.owned.end(),[&](const hl::Owned& o){return hl::family(o.kind)==f;}))continue;
@@ -1028,6 +1028,7 @@ struct Runtime final:ds::Transport {
         x.spawn=[this](uint32_t key,ba::Kind k,const ba::Vec3& at,ba::Behaviour b,std::string& why){
             // The ghost's territory has no scene record: catcherfar's stand-in (S 1) is set there for its fight.
             sp::Command c;c.verb=sp::Verb::CatcherFar;c.at=at;c.hasAt=true;c.type=ba::catcherType(k);c.mode=k==ba::Kind::Ghost?1:0;c.keyed=true;c.trap=key;c.fights=uint8_t(mod::multiboss::MaxFights);
+            {const auto g=groundUnder(at[0],at[1],at[2]);if(g.found)c.at[2]=g.z;}   // each boss of a group on the ground under its own point
             // A held whale roams its route like any whale; its own OverridePosition holds it (x.anchor below).
             c.path=b==ba::Behaviour::Hold&&k==ba::Kind::Titan?sp::PathMode::Hold:b==ba::Behaviour::Toward?sp::PathMode::Toward:sp::PathMode::Move;
             if(runSpawner(c,anchorNow(),true,0,false))return R::Ok;why=spawnWhy;return R::Refused;};
@@ -1254,7 +1255,7 @@ struct Runtime final:ds::Transport {
                     const auto before=idsOf(cliffMade.owned);
                     try{const auto api=hl::nativeCliff(*sampler);uint64_t manager=0;sampler->read(sampler->base+sp::ActorManagerSlot,&manager,8);
                         cliffMade.world(anchorNow().entity,manager,true);
-                        for(const auto& at:sr::points(g.p.at,g.p.count,g.p.spread))hl::cliffAt(*sampler,load,at,cliffMade,api,[this](const std::string& row){note(row.c_str());});}
+                        for(const auto& at:sr::onGround(sr::points(g.p.at,g.p.count,g.p.spread),groundFn()))hl::cliffAt(*sampler,load,at,cliffMade,api,[this](const std::string& row){note(row.c_str());});}
                     catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
                     m=newIds(cliffMade.owned,before);}
                 if(m.empty())why="none made (the mod log says why)";
@@ -1283,7 +1284,7 @@ struct Runtime final:ds::Transport {
             namespace ma=mod::muleat;sr::Backend b;
             b.place=[this,log](const sr::Group& g,std::vector<uint64_t>& m,std::string& why){
                 auto gate=muleAtGate(true);gate.lab=false;
-                try{if(!muleAtApi)muleAtApi=ma::native(*sampler);}catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
+                try{if(!muleAtApi){muleAtApi=ma::native(*sampler);muleAtApi->ground=groundFn();}}catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
                 auto it=spawnMules.find(g.key);
                 if(it==spawnMules.end()){
                     ma::Request r;r.kind=g.p.kind=="demens"?ma::Kind::Demens:g.p.kind=="mule_friendly"?ma::Kind::Friendly:ma::Kind::Mule;r.count=g.p.count;r.at=g.p.at;
@@ -1321,7 +1322,7 @@ struct Runtime final:ds::Transport {
                     if(!h.place(*sampler,porter,now,g.p.at,float(g.p.spread),g.p.count,gate,btAreasAdapter(),log)){why="btarea refused (the mod log says why)";spawnBts.erase(g.key);return R::Refused;}
                     m.push_back(0);}   // the area itself
                 else{const auto kind=g.p.kind=="jellyfish"?bt::Kind::Jellyfish:bt::Kind::Gazer;
-                    for(const auto& at:sr::points(g.p.at,g.p.count,g.p.spread))h.spawn(*sampler,porter,now,kind,at,gate,btAreasAdapter(),log);}
+                    for(const auto& at:sr::onGround(sr::points(g.p.at,g.p.count,g.p.spread),groundFn()))h.spawn(*sampler,porter,now,kind,at,gate,btAreasAdapter(),log);}
                 for(const auto& o:h.owned())m.push_back(o.id);
                 if(m.empty()){why="none made (the mod log says why)";spawnBts.erase(g.key);}
                 return R::Ok;};
@@ -1377,7 +1378,7 @@ struct Runtime final:ds::Transport {
     std::map<uint64_t,std::pair<uint32_t,bool>> soldierPace;
     void paceSoldiers(const std::function<void(const std::string&)>& log){
         namespace hl=mod::humanload;
-        try{if(!muleAtApi)muleAtApi=mod::muleat::native(*sampler);}catch(const std::exception&){return;}
+        try{if(!muleAtApi){muleAtApi=mod::muleat::native(*sampler);muleAtApi->ground=groundFn();}}catch(const std::exception&){return;}
         for(const auto& load:humanLoads){
             if(!load.active||!load.complete||!load.resource||hl::family(load.kind)!=hl::Family::Soldier)continue;
             std::vector<uint64_t> actors;for(const auto& o:warriorMade.owned)if(o.resource==load.resource)actors.push_back(o.actor);

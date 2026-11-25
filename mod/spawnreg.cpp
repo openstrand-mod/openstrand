@@ -284,6 +284,17 @@ bool parseHuntNear(const std::string& line,const std::string& stamp){
     std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
     return w.size()==2&&!stamp.empty()&&w[0]=="huntnear"&&w[1]==stamp;
 }
+std::vector<Vec3> onGround(std::vector<Vec3> points,const GroundFn& ground){
+    if(!ground)return points;
+    for(auto& p:points){
+#ifndef MUTANT_SPAWNREG_GROUND_CENTRE
+        if(const auto z=ground(p[0],p[1],p[2]))p[2]=*z;
+#else
+        if(const auto z=ground(points[0][0],points[0][1],p[2]))p[2]=*z;
+#endif
+    }
+    return points;
+}
 Vec3 leashHome(const Vec3& point,size_t index,size_t count){
     if(count<2)return point;
     const double a=6.283185307179586*double(index)/double(count);

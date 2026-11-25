@@ -124,7 +124,8 @@ struct Fake {
             return false;};
         return a;}
     bool releaseWorks=true,badLocator=false,placeSticks=true,badId=false;CliffState cliffs;ActorState actors;
-    ActorApi actorApi(){ActorApi a;auto c=cliffApi();a.find=c.find;a.release=c.release;a.insert=c.insert;
+    std::function<std::optional<double>(double,double,double)> groundFn;
+    ActorApi actorApi(){ActorApi a;auto c=cliffApi();a.find=c.find;a.release=c.release;a.insert=c.insert;a.ground=groundFn;
         a.poke=[this](uint64_t at,const void* from,size_t n){calls.push_back("P");if(placeSticks)write(at,from,n);};
         a.gunLocator=[this](uint64_t resource,const sp::Vec3& at,float)->uint64_t{calls.push_back("G");const uint64_t p=GL+0x200*uint64_t(gunLocators++);
             object(p,0x3f10100,0x30);put<uint8_t>(p+15,uint8_t(gunLocators));if(!badGunLocator)write(p+sp::LocatorOriginal,&mem[p+8],0),put<uint8_t>(p+sp::LocatorOriginal,0x30),put<uint8_t>(p+sp::LocatorOriginal+7,uint8_t(gunLocators));
@@ -266,6 +267,9 @@ void checks(){
      f.object(L2,CLocVt,0x6b);const Uuid named{{0x6b,0x16,0x62,0x84,0x4e,0xd1,0x4d,0x72,0x8e,0x8f,0x7a,0x13,0x11,0xc8,0x40,0xe7}};f.write(L2+8,named.data(),16);f.put<uint64_t>(L2+CliffLocatorConfig,CCFG);
      f.put<int32_t>(COLL+al::CollectionCount,6);f.put<uint64_t>(OA+40,C0);
      CHECK(f.ask());f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete&&f.state.locator==L2&&f.state.config==CCFG);}
+    // Machines on the ground under each one's own point of the ring (a slope here), not the asked height.
+    {Fake f(Kind::Gun);f.groundFn=[](double x,double y,double){return std::optional<double>(10+x-y);};CHECK(f.ask());f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete);
+     CHECK(f.at(2)==2);for(uint64_t a:{A0,A1}){const double x=f.get<double>(a+ActorPlace),y=f.get<double>(a+ActorPlace+8),z=f.get<double>(a+ActorPlace+16);CHECK(std::abs(z-(10+x-y))<1e-9&&z!=70);}}
     // WW1 fixed guns: each actor with a locator of its own (made, the unit resource at +0xb8, its actor bookkeeping set),
     // inserted and put at the point; released with its locator's bookkeeping cleared and the locator given back.
     {Fake f(Kind::Gun);CHECK(f.ask());f.arrive();f.bodyIn();CHECK(f.poll()==Progress::Complete);
