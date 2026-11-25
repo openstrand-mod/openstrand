@@ -12709,6 +12709,15 @@ game. Live sc2 (2026-11-25): a roaming octopus and quad went straight to the por
   those eight bytes call through padding at `0x22d03bf` to a thunk that clamps `xmm0`'s x, y for a held entity. A porter
   inside the 20 m is still reached. **Not established:** that the octopus and the quad are placed through either site
   (a writer that stores `E+0xc8` directly would bypass both); the live probe tells.
+- Live ch2 (2026-11-25): both were held (the table armed), the octopus stayed where its fight had put it (1164,300, 49 m
+  from its point, the same in ch1), the quad still circled the porter. Where the octopus comes from: the fight request
+  `0x2a01b00` and the catcher actor's setup `0x2a0db30` (catcher actor `vt[+0xb8]`, `0x3daf4a0`; not the ghost) query the
+  catcher spawn points (`0x2a0dcd8`, key `0x2e8bd95a`) and take the nearest to the asked place; `catcherfar` swaps its
+  own one-point group in only around the territory check and the request, so a setup run outside that window takes the
+  world's nearest point. It does not walk afterwards, so no write reached the clamp. Now the hold also places the
+  entity at its point once through `0x22dff80` (its own basis kept, read back). The quad: its writer is still not found
+  (neither clamp site moved it: the hold line prints the clamp's count); next is a lab read of its position each frame
+  against the clamp's count, then its components' own position writes.
 
 ## MULEs and Demens without a camp
 
