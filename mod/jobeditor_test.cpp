@@ -195,6 +195,46 @@ int main(){
     assert(jobeditor::slug("  Mountain Express #2 ")=="mountain-express-2"&&jobeditor::slug("!!")=="job");
     // ---- Close: the draft stays for "open last" -----------------------------------------------------------------------
     assert(e.apply("close",at(0,0)).effect==jobeditor::Effect::Close&&!e.active()&&!e.apply("cp 10",at(0,0)).ok);
+    // ---- Trap options (format 3, trapopts.h) ---------------------------------------------------------------------------
+    // spawnopt sets one on a spawn trap (by name or by the picker's numbers), refuses one of another kind, says when one is
+    // not built yet; a patrol route recorded on the Line page, named by move.route; the draft moves to format 3 and the
+    // parser accepts it; a spawn's count stops at its kind's ceiling.
+    {posted.clear();jobeditor::Editor x([](const std::string& l){posted.push_back(l);return true;});
+     assert(x.apply("new",at(0,0),1).ok&&x.apply("cp 10",at(100,0)).ok);
+     const auto quad=std::to_string(mod::spawnkinds::indexOf("quad"));
+     assert(x.apply("spawn "+quad+" 2 0 0 3 0 60 0",at(10,4)).ok&&x.draft().format==2);
+     auto r=x.apply("spawnopt 0 move.radius 25",at(0,0));
+     assert(r.ok&&r.line.find("not built")==std::string::npos&&x.draft().format==3&&x.valid());
+     assert(x.draft().triggers.back().actions[0].options.get("move.radius")=="25");
+     r=x.apply("spawnopt 0 formation 1",at(0,0));assert(r.ok&&r.line.find("not built yet: formation=line")!=std::string::npos);
+     assert(x.apply("spawnopt 0 formation -1",at(0,0)).ok&&!x.draft().triggers.back().actions[0].options.has("formation"));
+     assert(!x.apply("spawnopt 0 kind.dive true",at(0,0)).ok&&!x.apply("spawnopt 0 colour red",at(0,0)).ok&&!x.apply("spawnopt 9 life 120",at(0,0)).ok);
+     // The picker row: trigger 0, the option by its index, the value.
+     while(x.level()>0)x.key(Key::Back,at(0,0),1);
+     while(x.page()!=jobeditor::Page::Traps)x.key(Key::Down,at(0,0),1);
+     x.key(Key::Enter,at(0,0),1);while(x.rows()[x.row()].verb!="spawnopt")x.key(Key::Down,at(0,0),1);
+     assert(x.rowLine(size_t(jobeditor::Page::Traps),x.row())=="edit spawnopt 0 0 -1");
+     x.key(Key::Enter,at(0,0),1);x.key(Key::Down,at(0,0),1);
+     for(size_t i=0;i<mod::trapopts::indexOf("weather");++i)x.key(Key::Right,at(0,0),1);
+     x.key(Key::Down,at(0,0),1);x.key(Key::Right,at(0,0),1);x.key(Key::Right,at(0,0),1);   // value 1: off
+     assert(x.rowLine(size_t(jobeditor::Page::Traps),x.row())=="edit spawnopt 0 "+std::to_string(mod::trapopts::indexOf("weather"))+" 1");
+     assert(x.body(at(0,0)).find("value: < 1 > off")!=std::string::npos&&x.body(at(0,0)).find("> weather: off:")!=std::string::npos);
+     x.key(Key::Enter,at(0,0),1);flush(x,at(0,0));assert(x.draft().triggers.back().actions[0].options.get("weather")=="off");
+     // A patrol route, recorded as the line is.
+     uint64_t ms=10000;assert(x.apply("rec path",at(0,0),ms).ok&&x.recording());
+     for(double px=0;px<=120;px+=5){ms+=1000;x.sample(at(px,0),ms);}
+     r=x.apply("rec stop",at(120,0),ms+1000);assert(r.ok&&x.draft().paths.size()==1&&x.draft().paths[0].id=="r1"&&!x.draft().line);
+     assert(x.apply("pathmode 1 2",at(0,0)).ok&&x.draft().paths[0].mode==jobs::PathMode::Once);
+     r=x.apply("spawnopt 0 move.route 1",at(0,0));assert(r.ok&&r.line.find("not built yet: move.mode=route")!=std::string::npos);
+     assert(!x.apply("spawnopt 0 move.mode route",at(0,0)).ok||x.draft().triggers.back().actions[0].options.get("move.route")=="r1");
+     {std::string why;auto j=jobs::parse(x.document(),&why);assert(j&&j->format==3&&j->paths.size()==1);
+      assert(x.document().find("\"move\":{\"radius\":25,\"mode\":\"route\"")==std::string::npos);   // table order: mode, radius, route
+      assert(x.document().find("\"move\":{\"mode\":\"route\",\"radius\":25,\"route\":\"r1\"}")!=std::string::npos);}
+     assert(!x.apply("pathdel 1",at(0,0)).ok);   // the spawn walks it
+     assert(x.apply("spawnopt 0 move.route -",at(0,0)).ok&&!x.draft().triggers.back().actions[0].options.has("move.mode")&&x.apply("pathdel 1",at(0,0)).ok);
+     assert(x.valid());
+     // The kind's own ceiling.
+     r=x.apply("spawn "+std::to_string(mod::spawnkinds::indexOf("ghost"))+" 2 1 0 3 0 60 0",at(0,0));assert(!r.ok&&r.line.find("1 to 1")!=std::string::npos);}
     std::puts("Strandbox: pages and pickers post the edit lines; edits keep a document the parser accepts or say why not; line, points, areas, traps, messages, rules, undo; the dry run finishes; the paste string has the same digest; unavailable bosses refused");
     return 0;
 }

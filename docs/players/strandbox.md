@@ -74,10 +74,10 @@ its places (start, finish, checkpoints, areas, traps; the nearest 16) are HUD ma
 | Page | Rows |
 |---|---|
 | Job | Name, description, modes, team size, new job here, open a saved draft, open a server job by id, open a `DSJ1-` string from the clipboard, make it my own copy (fork), undo, close |
-| Line | Start recording, stop recording, undo the last 50 m, clear the line, corridor width, must follow, grace, finish radius |
+| Line | Start recording, stop recording, undo the last 50 m, clear the line, corridor width, must follow, grace, finish radius, record a patrol route, a patrol route's mode, delete a patrol route |
 | Points | Set the start here, drop a checkpoint here, move checkpoint N here, earlier, later, delete |
 | Areas | Circle here, delete area N |
-| Traps | Boss trap here or at a checkpoint, MULE trap here or at a checkpoint, spawn here or at a checkpoint, delete trigger N |
+| Traps | Boss trap here or at a checkpoint, MULE trap here or at a checkpoint, spawn here or at a checkpoint, spawn option of trigger N, delete trigger N |
 | Triggers | Message, timefall (rain), delete trigger N |
 | Rules | One row per rule |
 | Dry run | Dry run, go to the start (test mode), stop the dry run |
@@ -97,6 +97,10 @@ its places (start, finish, checkpoints, areas, traps; the nearest 16) are HUD ma
    line.
 3. Walk, drive or ride the route.
 4. Press **K** again (or **Stop recording**).
+
+**Patrol routes:** **Record a patrol route** starts recording a route of its own (named `r1`, `r2`, ..., at most 16);
+**Stop recording** keeps it. Its mode is loop, pingpong or once. A spawn trap walks it with the option `move.route`
+(not built yet: saved with the job, refused when it fires). A route a spawn walks cannot be deleted.
 
 With a line, the job's start and finish are the line's first and last points; the start can be set elsewhere on the
 Points page. **Undo the last 50 m** cuts the end of the line; **Clear the line** removes it.
@@ -141,11 +145,18 @@ Each trap and trigger fires once, for the first runner who sets it off. Choose w
 - **Spawn:** any boss or enemy the mod can place: titans, whales, octopuses, quads, ghosts, gazers, catcher jellyfish, a BT
   area, MULEs, Demens, friendly MULEs, Cliff's WW1, WW2 and Vietnam soldiers, Cliff himself, Higgs, WW1 guns, shell launchers and
   airplanes. Choose the kind, how many
-  (1 to 64), what they do (hold, roam or toward you; not every kind takes every one; soldiers, MULEs, Demens and Higgs can hold their place) and how far apart (0: the kind's
+  (1 up to the kind's own limit: one ghost, one set of hands, 256 gazers, 8192 soldiers), what they do (hold, roam or toward you; not every kind takes every one; titans, whales, octopuses, quads, soldiers, MULEs, Demens and Higgs can hold their place) and how far apart (0: the kind's
   own spacing; for a BT area its radius). A ghost's encounter is its grab: it ends once you are free. Hands must be placed inside a BT area: the game's own hands come once one of
   the area's gazers is hunting (it brings the nearest to the point, waiting up to a minute for one), and outside a BT
   area they are refused. Kinds the mod cannot place yet are listed with "not available" and why. A
   job with a spawn trap is saved in job format 2. In development (2026-11-24): not yet tried in the game.
+- **Spawn option of trigger N:** sets one option of a spawn trap (0: the last spawn trap): the option (its name and
+  what it does are shown) and its value (-1: back to its default). Options that work in this build: the hold radius
+  (`move.radius`) for octopuses, quads, whales, MULEs, Demens and soldiers placed with hold; `ground` keep (the place's
+  height, no snapping to the ground) for BTs and Cliff; `weather` off (the fight's own rain and fog) for catcher bosses;
+  `yaw` (facing) for guns, launchers, tanks and planes. Every other option is saved with the job and Strandbox says
+  "not built yet": such a trap is refused when it fires, with that reason. A job with options is saved in job format 3.
+  In development (2026-11-25).
 
 **Triggers** (page Triggers):
 

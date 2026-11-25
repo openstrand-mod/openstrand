@@ -4,8 +4,8 @@ Design specification for the options of every boss and enemy that a Strandbox tr
 means, what the mod and the game already provide for it, what is missing, the order in which to build the rest, and how
 the options appear in Strandbox and in the job format. Engineering reference for contributors working on the
 [spawn registry](../reference/features/spawn-registry.md), [Strandbox](../players/strandbox.md) and the
-[job runner](../reference/features/jobs.md). Status: **Planned** (2026-11-25); this document builds nothing. The
-repository contains no game files.
+[job runner](../reference/features/jobs.md). Status: **Planned** (2026-11-25), apart from gap 1 (the option schema:
+**In development**, 2026-11-25, `mod/trapopts.h`). The repository contains no game files.
 
 - [Goal and rules](#goal-and-rules)
 - [Labels used here](#labels-used-here)
@@ -20,7 +20,8 @@ repository contains no game files.
 - [Gap list in build order](#gap-list-in-build-order)
 - [Strandbox menu](#strandbox-menu)
 - [Job format](#job-format)
-- [Documents that disagree with the code](#documents-that-disagree-with-the-code)
+- [Future: structures and props](#future-structures-and-props)
+- [Documents corrected](#documents-corrected)
 
 ## Goal and rules
 
@@ -328,7 +329,8 @@ Built in this order; each step makes the steps after it usable in Strandbox and 
 
 1. **The option schema, end to end.** `spawn.options` in the job format (below), the registry's `Placement` options,
    the lab line's `key=value` options, Strandbox's `spawnopt` line and pickers; the job format and Strandbox take the
-   registry's counts instead of 64. S to M.
+   registry's counts instead of 64. S to M. In development (2026-11-25): built game-free; the options with a backing
+   work (hold radius, ground keep, weather off, facing), every other one is stored and refused when it would spawn.
 2. **Instant spawn and despawn.** A job or an open draft preloads every trap kind within reach, pools sized from the
    job's counts; instant despawn for every family, bosses included (in development). M.
 3. **Lifetime, respawn and waves.** `until seconds|far`, `respawn`, the `cleared` trigger and `defeat` for spawn traps,
@@ -407,9 +409,9 @@ build that does not know an option refuses the document (an unknown key is refus
 | Key in `options` | Values | Default |
 |---|---|---|
 | `formation` | `ring`, `line`, `grid`, `scatter`, `points` (with `"points": [[x,y,z]...]`) | `ring` |
-| `yaw` | 0..359, or `porter` | `porter` |
+| `yaw` | 0..359 | none (the kind's own facing) |
 | `ground` | `snap`, `keep` | `snap` |
-| `move` | `{"mode": roam\|hold\|toward\|route\|follow, "radius", "route", "engage"}`; `behaviour` stays the base field, `move.mode` only adds `route` and `follow` | the `behaviour` |
+| `move` | `{"mode": route\|follow, "radius", "route", "engage"}`; `behaviour` stays the base field (hold, roam, toward), `move.mode` adds `route` and `follow` | the `behaviour` |
 | `target`, `aware`, `detect` | `porter`, `point`, `none`; `calm`, `normal`, `alert`; 25..400 % | `porter`, `normal`, 100 |
 | `life`, `damage`, `mercy`, `weather`, `tar` | 10..1000 %; 10..1000 %; bool; `on`/`off`; `{"encounter", "annihilation"}` m | 100, 100, false, `on`, the kind's |
 | `kind` | the kind's own options, keyed by the names in the sections above | none |
@@ -422,17 +424,31 @@ New trigger condition in format 3: `{"cleared": trigger id}` (every group of tha
 `defeat` objective may name a trigger with a spawn action, with `"count"` 1..the trap's count (all by default).
 
 The lab line takes the same options as `key=value` after the existing words:
-`spawn KIND N X Y [Z] [hold|roam|toward] [spread M] [yaw D] [tag K] [route=X,Y;X,Y...] [life=150] [until=600] ...`.
+`spawn KIND N X Y [Z] [hold|roam|toward] [spread M] [yaw D] [tag K] [move.radius=25] [life=150] [until.seconds=600] ...`
+(the option's full name, a group's member with its dot).
 The server reads format 3 with the same parser; its `job_actions` tiers are unchanged (a spawn is `boss` for a boss
 kind, else `enemies`), and `count` is checked against the registry's ceilings.
 
-## Documents that disagree with the code
+## Future: structures and props
 
-Found while writing this (2026-11-25), against `feat/gs-integrate12`:
+Strandbox will also place buildings and other game assets along a recorded job run. A placement is therefore generic:
+an **asset** (a spawn kind today; a structure or prop by its game resource later), a place and facing (on the ground
+unless `ground=keep`), options, and a lifetime and trigger. Bosses and enemies are one asset family among several. The
+extension points, built so that a new family is an addition, not a redesign:
 
-- [spawn-registry.md](../reference/features/spawn-registry.md) lists the whale's hold as refused and the octopus and
-  quad as roam only; `bossapi.cpp` takes hold for all three (OverridePosition, the mover clamps) and `spawnkinds.h`
-  gives the whale every behaviour.
-- [strandbox.md](../players/strandbox.md) and [jobs.md](../reference/features/jobs.md) give a spawn's count as 1..64 and
-  name the kinds `gun`, `launcher`, `plane`; the registry takes up to 8192 and names them `gun_ww1`, `launcher_b`,
-  `plane_ww2` and so on.
+| Where | Today | A structure or prop family adds |
+|---|---|---|
+| `mod/assets.h` | `Family::Enemy`: the spawn registry's kinds (`spawnkinds.h`) | Its family value and rows (name, what, ceiling, refusal) |
+| `mod/trapopts.h` | Each option names its family: `""` any asset (formation, facing, ground, lifetime, respawn, games, style, preload), `"enemy"` (movement, targeting, awareness, difficulty, kind options) | Options of its own family (variant, level, owner, ...); the shared ones apply unchanged |
+| `mod/spawnreg.h` | `Placement.kind` names the asset; one `Backend` per spawner family | A `Backend` for its spawner (the mod's structure placement), registered like the others |
+| Job format | The `spawn` action's `kind` is the asset's name; `options`, `paths` and triggers are shared | Its asset names; a new action name only if its document fields differ |
+| Strandbox | The Spawn rows' picker lists `assets::count()` / `assets::at()`; **Spawn option** lists the options the asset takes | Its rows appear in the same picker |
+
+Not built: any structure or prop family. Placing structures along a line also needs the line's points as placement
+anchors (every N m, at a checkpoint), which the `formation` and `paths` options can carry.
+
+## Documents corrected
+
+The disagreements found while writing this (2026-11-25) are corrected in the same change as gap 1: the whale, octopus
+and quad hold in [spawn-registry.md](../reference/features/spawn-registry.md), and a spawn's count (the kind's own
+ceiling) and the kind names in [strandbox.md](../players/strandbox.md) and [jobs.md](../reference/features/jobs.md).

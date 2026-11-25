@@ -20,9 +20,9 @@ at once. A kind refused in this build carries its reason; a job may name it and 
 | Kind | Family (spawner) | Unit | Behaviours | Status |
 |---|---|---|---|---|
 | `titan` | boss (`bossapi.h`) | arena streamed on demand | hold, roam, toward | Ready; live 2026-11-24 |
-| `whale` | boss | arena streamed on demand | roam, toward (hold refused: it always closes on the porter) | Ready; live 2026-11-24 |
-| `octopus` | boss | arena streamed on demand (`scn_00130_bt107_boss_octopus_objects`) | roam | Ready; not run live |
-| `quad` | boss | arena streamed on demand (`scn_00430_bt213_boss_quad_objects`) | roam | Ready; not run live |
+| `whale` | boss | arena streamed on demand | hold, roam, toward (hold: its own OverridePosition at the point and the whale mover clamp; in a live run held whales still left their points in their attack) | Ready; live 2026-11-24 |
+| `octopus` | boss | arena streamed on demand (`scn_00130_bt107_boss_octopus_objects`) | hold, roam (hold: placed at its point once, its entity and catcher actor clamped to the hold radius, put back when beyond it) | Ready; not run live |
+| `quad` | boss | arena streamed on demand (`scn_00430_bt213_boss_quad_objects`) | hold, roam (hold as the octopus; asked again 10 s after the game ends its fight with the porter away) | Ready; not run live |
 | `ghost` | boss (`bossapi.h`, `ghostkeep`, lab only) | resident in the area files (pool 1); fought on a territory of the mod's copied from the octopus's | roam, one at a time | Ready; live 2026-11-25 (gt4): its encounter is the grab (the porter grabbed, lifted, released); it ends (cleared) once the porter is free; with godmode on the grab ends at once |
 | `gazer` | BT (`btareas.h`) | resident (pool 256) | roam | Ready; not run live |
 | `jellyfish` | BT | resident (pool 400) | roam | Ready; not run live |
@@ -72,7 +72,9 @@ to its first member in the world) or `refused after N ms`.
 
 **Hold for walking kinds.** Soldiers of every era, MULEs, Demens and friendly MULEs take `hold`: each member keeps a home
 on a 3 m ring around the group's point and is moved back there with the MULE actor's own teleport (onto the navigation
-mesh) when it walks more than 6 m off (checked twice a second). Higgs on `hold` gets his battle ring (the points he
+mesh) when it walks more than 6 m off, or the trap's `move.radius` (checked twice a second). A held octopus, quad or whale
+stays within 10 m of its point, or the trap's `move.radius` ([Trap options](#trap-options)); a titan holds on its own 2 m
+route. Higgs on `hold` gets his battle ring (the points he
 teleports to) 4 m around the point instead of 12. Cliff roams only. They still see and fight the porter. Human kinds load side by side: every soldier era, Higgs, each Cliff, the guns, launchers and planes each
 have their own unit; a unit two kinds name (the WW1 tank and `plane_ww1`) is shared, its pool set by the first load
 (`humanload.h`, game_offsets.md "Several units at once").
@@ -116,7 +118,7 @@ thread (`tickSpawnReg`):
 
 | Line | Does |
 |---|---|
-| `spawn KIND N X Y Z [hold\|roam\|toward] [spread M] [yaw DEG] [tag K]` | Queues N of KIND at the point (the game's axes, z up); `tag K` makes the group a job trap's |
+| `spawn KIND N X Y Z [hold\|roam\|toward] [spread M] [yaw DEG] [tag K] [NAME=VALUE...]` | Queues N of KIND at the point (the game's axes, z up); `tag K` makes the group a job trap's; `NAME=VALUE` are [trap options](#trap-options) (a bad one fails the line) |
 | `spawned` | Each load and group: state, alive, place, owner; then the boss API's census |
 | `despawn KEY\|all` | Gives one group or every group back |
 | `despawn tag K` | Gives back every group of a job trap |
@@ -124,18 +126,41 @@ thread (`tickSpawnReg`):
 The older per-spawner lines (`bossplace`, `humanload`, `warriorat`, `muleat`, `btat`, ...) stay for the lab; the
 registry uses the same code underneath.
 
+## Trap options
+
+`trapopts.h` is the table of every option a spawn may carry beyond its kind, count, place, behaviour and spread
+(placement, movement, targeting, awareness, difficulty, kind options, lifetime, respawn, which games make it, spawn style).
+The job format (format 3 `options`), the lab line (`NAME=VALUE`), Strandbox (`spawnopt`) and `Registry::place` read the
+same table. Every option parses and is stored; `place()` refuses an option of another kind (`kind.dive is not an option
+of quad`), a hold radius without `hold`, and any option whose effect is not built for the kind, by name:
+`not built yet: NAME=VALUE` (for KIND). Built in this build:
+
+| Option | Kinds | Effect |
+|---|---|---|
+| `move.radius` 1..500 | octopus, quad, whale (`hold`); MULEs, Demens, friendly MULEs, soldiers (`hold`) | The hold radius: the bosses' clamps; the walking kinds' leash |
+| `ground=keep` | gazer, jellyfish, BT area, Cliff | The given height kept: no ground cast for the point or its members (needs a height) |
+| `weather=off` | titan, whale, octopus, quad, ghost | The placed fights' own rain and fog kept off while the group lives (as `scenefog off`) |
+| `yaw` 0..359 | guns, launchers, tanks, planes | Their facing |
+
+The defaults (`ground=snap`, `weather=on`, `target=porter`, `aware=normal`, `life=100`, ...) are today's behaviour.
+A placement names an asset (`assets.h`): bosses and enemies are its one family today. Each option names the family it
+belongs to: placement, lifetime, respawn, games, style and preload options take any asset; movement, targeting,
+awareness, difficulty and kind options only bosses and enemies, so structures and props can join as another family
+([design](../../design/boss-trap-options.md#future-structures-and-props)).
+
 ## Jobs and Strandbox
 
-The job action `spawn` (format 2, [jobs.md](jobs.md#interfaces-as-built)) is posted as
-`spawn KIND N X Y Z BEHAVIOUR spread S tag K`; its cleanup when the stage it fired in or the run ends (finished, failed,
+The job action `spawn` (formats 2 and 3, [jobs.md](jobs.md#interfaces-as-built)) is posted as
+`spawn KIND N X Y Z BEHAVIOUR spread S tag K` and its options as `NAME=VALUE`; its cleanup when the stage it fired in or the run ends (finished, failed,
 abandoned, unloaded) is `despawn tag K`. A boss kind is the `boss` tier and needs `job_arena_bosses`; the others are
 `enemies`. In a convoy a member's non-boss spawn is made in each game within 300 m of its place, cleaned up by each game
 with its own key; a boss spawned is the member's own fight only.
 
 Strandbox's Traps page has **Spawn here** and **Spawn at a checkpoint**: kind (the registry's list, a refused kind
-shown with "not available" and its reason), count 1..8192, behaviour, spread (0: the kind's own) and the trigger's
-condition. Adding one makes the draft format 2; documents without a spawn keep format 1, so their digest and older builds
-are unaffected.
+shown with "not available" and its reason), count 1 to the kind's ceiling (`spawnkinds.h` `limit`: one ghost, 256
+gazers, 8192 soldiers), behaviour, spread (0: the kind's own) and the trigger's condition; **Spawn option of trigger N**
+sets one option. Adding a spawn makes the draft format 2, an option or a patrol route format 3; documents without them
+keep their format, so their digest and older builds are unaffected.
 
 ## Tests
 

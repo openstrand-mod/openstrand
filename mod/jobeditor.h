@@ -14,6 +14,7 @@
 // they are (not managed): its places, triggers and rules can still be edited.
 //
 // Pure: no game, no files, no clock. Axes: the presence axes of route.h (x and z on the ground, y up, metres).
+#include "assets.h"
 #include "jobs.h"
 #include "route.h"
 #include <cstdint>
@@ -45,8 +46,8 @@ std::string bossUnavailable(unsigned);  // "" when a boss trap of this kind can 
 // The spawn kinds (the spawn registry's, spawnkinds.h, in its order): the Traps page's "Spawn" rows take any of them; a
 // kind refused in this build is listed greyed with its reason and its edit is refused. A spawn trap makes the draft
 // format 2 (jobs.h SpawnFormat).
-size_t spawnKinds();
-const char* spawnName(size_t);
+size_t spawnKinds();                    // the placeable assets (assets.h): the `spawn` line's KIND indexes them
+std::string spawnName(size_t);
 std::string spawnUnavailable(size_t);   // "" when it can run in this build, else why not
 // The rules the editor offers, in its rows' order (jobs.h Rule; corridor is the line's "must follow").
 constexpr unsigned RuleRows=7;
@@ -149,13 +150,14 @@ private:
     std::optional<size_t> nearestCheckpoint(const Here&) const;
     std::optional<size_t> nearestArea(const Here&) const;
     std::string stopRecording();
+    std::string optionValue(int64_t option,int64_t value) const;   // the spawnopt picker's value as text ("" unset)
     void setLine(const std::vector<jobs::Point>&);
     Result trigger(jobs::Trigger,const std::vector<std::string>& w,size_t at,const Here&);
     bool when(jobs::Trigger&,int64_t on,int64_t which,int64_t seconds,std::string& why) const;
     void buildRows();
     void post(size_t page,size_t row);
     std::function<bool(const std::string&)> post_;
-    jobs::Job draft_;bool active_=false,shown_=false,managed_=true,dry_=false,recording_=false;
+    jobs::Job draft_;bool active_=false,shown_=false,managed_=true,dry_=false,recording_=false,recordingPath_=false;   // recordingPath_: a patrol route, not the line
     std::vector<std::string> errors_;std::deque<jobs::Job> undo_;
     std::vector<jobs::Point> raw_;uint64_t rawAt_=0;unsigned finishRadius_=10;
     std::vector<std::vector<Row>> rows_;unsigned level_=0;size_t page_=0,row_=0,param_=0;std::string typed_;
