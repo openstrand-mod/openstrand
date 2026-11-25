@@ -3465,7 +3465,7 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
         if(api.ground)if(const auto z=api.ground(at[0],at[1],c.at[2])){at[2]=*z+GroundLift;grounded=true;}
         // Hold (path=hold, the registry's `hold`): his battle ring, the points he teleports to, kept close to the point.
 #ifndef MUTANT_HIGGS_HOLD_RING
-        const double ringM=c.path==PathMode::Hold?HiggsHoldRingM:HiggsRingM;
+        const double ringM=c.ring>0?double(c.ring):c.path==PathMode::Hold?HiggsHoldRingM:HiggsRingM;
 #else
         const double ringM=HiggsRingM;
 #endif
@@ -3533,7 +3533,12 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
             if(!o.locator){higgsSetSlot(s,rapi,o.actor+0x180,h.config);rapi.release(fallback);}
             else{const uint32_t id32=o.id;const uint8_t one=1;rapi.poke(o.locator+LocatorActorId,&id32,4);rapi.poke(o.locator+LocatorLive,&one,1);
                 higgsRequire(get<uint32_t>(s,o.locator+LocatorActorId)==o.id&&get<uint8_t>(s,o.locator+LocatorLive)==1,"locator actor bookkeeping did not read back");}
-            rapi.poke(o.actor+0x160,h.lives.data(),12);rapi.poke(o.actor+0x16c,&h.stamina,4);
+            // life (%): his three phase lives scaled; his life is his phase's (HTN reads life / max life, both per actor).
+            auto lives=h.lives;
+#ifndef MUTANT_HIGGS_LIFE_SCALE
+            if(c.life>0&&std::isfinite(c.life)&&c.life!=1)for(auto& l:lives)l*=c.life;
+#endif
+            rapi.poke(o.actor+0x160,lives.data(),12);rapi.poke(o.actor+0x16c,&h.stamina,4);
             // Real engine arrays: actor destructor/reinitialization owns their storage. Generate both arrays at the
             // caller's Z, replacing authored arena positions. No stack/vector address escapes this call.
             for(auto offset:{0x130u,0x140u}){
@@ -3553,9 +3558,9 @@ void higgsRun(const discovery::Sampler& s,uint64_t b,const Command& c,const Higg
                 if(old)api.free(old);}
             const uint8_t phase=uint8_t(c.mode),pending=3,zero=0;
             rapi.poke(o.actor+0x154,&phase,1);rapi.poke(o.actor+0x188,&pending,1);rapi.poke(o.actor+0x172,&zero,1);
-            rapi.poke(o.actor+0x158,&h.lives.at(c.mode),4);rapi.poke(o.actor+0x15c,&h.stamina,4);
+            rapi.poke(o.actor+0x158,&lives.at(c.mode),4);rapi.poke(o.actor+0x15c,&h.stamina,4);
             higgsRequire(get<uint64_t>(s,o.actor+0x180)==h.config&&get<uint8_t>(s,o.actor+0x154)==phase
-                &&get<float>(s,o.actor+0x158)==h.lives.at(c.mode),"config/phase/life write not verified");
+                &&get<float>(s,o.actor+0x158)==lives.at(c.mode),"config/phase/life write not verified");
             say("created id "+hex(o.id)+" actor "+hex(o.actor)+" phase "+std::to_string(phase)+" life "+field<float>(s,o.actor+0x158)+" ring 8 radius "+std::to_string(int(ringM))+" Z "+std::to_string(at[2])+(grounded?" (on the ground under the point, +"+std::to_string(GroundLift)+" m)":" (the point's "+std::to_string(c.at[2])+" lifted "+std::to_string(at[2]-c.at[2])+" m: no ground read)")+"; owned "+std::to_string(state.owned.size())+" of pool "+std::to_string(p.units.pool)+"; LOD/body/AI/damage unverified");
         }catch(...){
             if(!get<uint8_t>(s,o.actor+ActorLive)){higgsLocatorGone(s,b,o,api);forget();throw;}

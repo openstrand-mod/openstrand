@@ -354,6 +354,18 @@ bool parseHuntNear(const std::string& line,const std::string& stamp){
     std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
     return w.size()==2&&!stamp.empty()&&w[0]=="huntnear"&&w[1]==stamp;
 }
+std::array<uint8_t,UnitConfigSize> scaledUnitConfig(const std::array<uint8_t,UnitConfigSize>& original,float factor){
+    auto c=original;
+    for(uint64_t at:{ConfigMaxLife,ConfigMaxStamina,ConfigMaxSleepiness}){
+#ifdef MUTANT_SPAWNREG_LIFE_ONLY
+        if(at!=ConfigMaxLife)continue;
+#endif
+        float v=0;std::memcpy(&v,c.data()+at,4);if(std::isfinite(v)&&v>0)v*=factor;std::memcpy(c.data()+at,&v,4);}
+    return c;
+}
+std::array<float,GazerLives> scaledGazerLives(const std::array<float,GazerLives>& lives,float factor){
+    auto l=lives;for(auto& v:l)if(std::isfinite(v)&&v>0)v*=factor;return l;
+}
 std::optional<RouteMode> routeModeNamed(const std::string& t){
     if(t=="loop")return RouteMode::Loop;if(t=="pingpong")return RouteMode::PingPong;if(t=="once")return RouteMode::Once;return std::nullopt;}
 std::optional<Vec3> Patrol::target(const Vec3& at){

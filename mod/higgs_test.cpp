@@ -183,6 +183,11 @@ void checks(){
     {Test t;t.restored();t.ground=[](double x,double y,double){return std::optional<double>(100+0.1*x+0.2*y);};t.expectZ=100+1+4+GroundLift;t.run(Verb::HiggsAt);CHECK(t.inserts==1);
      auto data=t.f.get<uint64_t>(A+0x130+8);for(int i=0;i<8;++i){const double x=t.f.get<double>(data+24*i),y=t.f.get<double>(data+24*i+8),z=t.f.get<double>(data+24*i+16);
          CHECK(std::abs(z-(100+0.1*x+0.2*y+GroundLift))<1e-9);}}
+    // Trap options: his ring's radius and his lives scaled (life=150).
+    {Test t;t.restored();Command c;c.verb=Verb::HiggsAt;c.hasAt=true;c.at={10,20,30};c.ring=7;c.life=1.5f;c.mode=1;auto s=t.f.sampler();
+     higgsRun(s,B,c,t.context,t.state,t.api(),[&](const std::string& row){t.rows+=row;});CHECK(t.inserts==1);
+     auto data=t.f.get<uint64_t>(A+0x130+8);CHECK(std::abs(std::hypot(t.f.get<double>(data)-10,t.f.get<double>(data+8)-20)-7)<1e-8);
+     CHECK(t.f.get<float>(A+0x158)==2345*1.5f&&t.f.get<float>(A+0x160+4)==2345*1.5f);}
     // Hold: his battle ring 4 m around the point.
     {Test t;t.restored();Command c;c.verb=Verb::HiggsAt;c.hasAt=true;c.at={10,20,30};c.path=PathMode::Hold;auto s=t.f.sampler();
      higgsRun(s,B,c,t.context,t.state,t.api(),[&](const std::string& row){t.rows+=row;});CHECK(t.inserts==1);

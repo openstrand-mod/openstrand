@@ -85,6 +85,8 @@ int main(){try{
     // Each MULE on the ground under its own point (a slope here), not at the asked height.
     {Fake f;f.req.count=4;f.req.at={100,200,30};f.groundFn=[](double x,double y,double){return std::optional<double>(50+0.5*x-0.25*y);};f.complete();CHECK(f.inserts==4);
      for(const auto& o:f.state.batches[0].actors){const auto p=f.get<Vec3>(o.actor+0x28);CHECK(std::abs(p[2]-(50+0.5*p[0]-0.25*p[1]))<1e-9&&p[2]!=30);}}
+    // No cargo theft: the group's own resource takes MuleType 2; the stream's resource keeps its own.
+    {Fake f;f.req.steal=false;f.complete();CHECK(f.inserts==1&&f.get<uint32_t>(f.state.batches[0].resource+0x58)==2&&f.get<uint32_t>(Fake::R+0x58)==0);}
     {Fake f;f.req.kind=Kind::Demens;f.complete();CHECK(f.inserts==1&&f.opened==Kind::Demens);auto o=f.state.batches[0].actors[0];CHECK(f.get<uint32_t>(o.locator+0x7c)==o.id&&f.get<uint8_t>(o.locator+0x78)==1);}
     {Fake f;f.complete();f.req.count=3;f.complete();CHECK(f.inserts==4&&f.state.batches.size()==2);}
     // Friendly MULEs: no stream; cloned from the world's own MuleType 1 unit (not one of the mod's clones); dropped cleanly.
