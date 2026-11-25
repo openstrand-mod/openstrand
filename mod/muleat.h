@@ -78,6 +78,9 @@ struct Api {
     std::function<uint64_t(uint32_t)> find;
     std::function<bool(uint32_t)> release;
     std::function<void(uint64_t,const void*,size_t)> poke;
+    // The ground under a place (groundz.h; the hint: the height asked): each MULE is set on the ground under its own
+    // point of the ring; empty or no hit: the asked height.
+    std::function<std::optional<double>(double x,double y,double hint)> ground;
 };
 struct Stream {uint64_t ref=0,bodyRef=0;};
 struct Owned {uint32_t id=0;uint64_t actor=0,locator=0;Uuid locatorKey{};};

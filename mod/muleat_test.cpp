@@ -68,8 +68,9 @@ struct Fake {
                 auto id=get<uint32_t>(p+8);live[id]=p;if(throws)throw std::runtime_error("native threw after insertion");return id;}return sp::NoActor;};
         a.find=[this](uint32_t id){auto it=live.find(id);return it==live.end()?0:it->second;};
         a.release=[this](uint32_t id){++releases;if(noRelease)return true;auto it=live.find(id);if(it==live.end())return false;put(it->second+sp::ActorLive,uint8_t(0));live.erase(it);return true;};
-        a.destroy=[this](uint64_t){++destroys;};a.poke=[this](uint64_t p,const void* from,size_t n){write(p,from,n);};return a;
+        a.destroy=[this](uint64_t){++destroys;};a.poke=[this](uint64_t p,const void* from,size_t n){write(p,from,n);};a.ground=groundFn;return a;
     }
+    std::function<std::optional<double>(double,double,double)> groundFn;
     bool spawn(){auto s=sampler();return mod::muleat::spawn(s,req,g,api(),state,log());}
     void tick(){auto s=sampler();mod::muleat::tick(s,g,api(),state,log());}
     void complete(){CHECK(spawn());tick();tick();}
@@ -81,6 +82,9 @@ int main(){try{
     for(auto bad:{"muleat mule 0 1 2 3 s","muleat mule -1 1 2 3 s","muleat mule 8193 1 2 3 s","muleat mule 1 nan 2 3 s","muleat mule 1 1 2 3 weapon=256 s","muleat mule 1 1 2 3 old","muleat soldier 1 1 2 3 s"})CHECK(!parse(bad,"s"));
     {Fake f;f.req.count=17;f.complete();CHECK(f.state.completed==17&&f.state.failure.empty());CHECK(f.inserts==17&&f.state.batches.size()==1&&f.state.batches[0].actors.size()==17);CHECK(f.logged.find("no patrol/camp supplied")!=std::string::npos);
         auto s=f.sampler();census(s,f.state,f.log());CHECK(f.logged.find("owned 17")!=std::string::npos);CHECK(f.release()&&f.live.empty());CHECK(f.drop()&&f.us.empty());}
+    // Each MULE on the ground under its own point (a slope here), not at the asked height.
+    {Fake f;f.req.count=4;f.req.at={100,200,30};f.groundFn=[](double x,double y,double){return std::optional<double>(50+0.5*x-0.25*y);};f.complete();CHECK(f.inserts==4);
+     for(const auto& o:f.state.batches[0].actors){const auto p=f.get<Vec3>(o.actor+0x28);CHECK(std::abs(p[2]-(50+0.5*p[0]-0.25*p[1]))<1e-9&&p[2]!=30);}}
     {Fake f;f.req.kind=Kind::Demens;f.complete();CHECK(f.inserts==1&&f.opened==Kind::Demens);auto o=f.state.batches[0].actors[0];CHECK(f.get<uint32_t>(o.locator+0x7c)==o.id&&f.get<uint8_t>(o.locator+0x78)==1);}
     {Fake f;f.complete();f.req.count=3;f.complete();CHECK(f.inserts==4&&f.state.batches.size()==2);}
     // Friendly MULEs: no stream; cloned from the world's own MuleType 1 unit (not one of the mod's clones); dropped cleanly.

@@ -50,7 +50,9 @@ point before it is placed: `groundz.h` casts a vertical ray with the game's phys
 ground projection does) and takes the highest surface at most 60 m above the given height. The height may be left out
 (`spawn KIND N X Y ...`); a spawn with no height and nothing hit is refused, one with a height keeps it and says so. Higgs
 and each point of his battle ring stand 0.5 m above the ground under them (4 m above the given height only when the
-ground could not be read).
+ground could not be read). Every member of a group is put on the ground under its own point, not the centre's height:
+each boss of a group, each MULE and Demens, each gun, launcher and plane, each Cliff and each BT body (soldiers are put
+on the navigation mesh by their own teleport).
 
 **The spawn mode.** While the Strandbox is open or a job is under way (config `spawn_preload`, on by default), every
 spawnable kind's files are loaded at its start and held until it ends: the human kinds' units made with a pool of

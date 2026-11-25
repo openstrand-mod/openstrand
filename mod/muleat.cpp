@@ -258,6 +258,9 @@ void finish(const discovery::Sampler& s,const Gate& g,const Api& api,State& stat
         require(is(s,a,Actor)&&read<uint8_t>(s,a+sp::ActorLive)==0&&(read<uint32_t>(s,a+8)&sp::NoActor)==((1u<<13)|(first+i)),"new pool slot invalid");}
     for(uint32_t i=0;i<count;++i){
         Vec3 at=made.request.at;if(count>1){const double angle=6.283185307179586*i/count;const double radius=2.5*std::sqrt(double(count));at[0]+=radius*std::cos(angle);at[1]+=radius*std::sin(angle);}
+#ifndef MUTANT_MULEAT_GROUND
+        if(api.ground)if(const auto z=api.ground(at[0],at[1],made.request.at[2]))at[2]=*z;   // each on the ground under its own point
+#endif
         const auto locator=api.locator(at);require(locator!=0,"locator allocation failed");
         Owned o;o.locator=locator;o.locatorKey=read<Uuid>(s,locator+8);
         try{original(s,o);}catch(...){api.destroy(locator);throw;}

@@ -228,7 +228,8 @@ struct ActorApi {std::function<uint64_t(uint32_t)> find;std::function<bool(uint3
     std::function<bool(uint64_t unit,const spawners::Vec3&,uint64_t locator,uint32_t& id)> insert;
     std::function<void(uint64_t at,const void*,size_t)> poke;
     std::function<uint64_t(uint64_t resource,const spawners::Vec3&,float yaw)> gunLocator;   // 0: not made
-    std::function<void(uint64_t)> destroyLocator;};
+    std::function<void(uint64_t)> destroyLocator;
+    std::function<std::optional<double>(double x,double y,double hint)> ground;};   // each machine on the ground under its own point (groundz.h)
 // N actors of the loaded kind's unit around the point (a ring of 6 m), each checked and placed; the number made.
 // The shell resources the WW1 launcher locators name (live cl2): ds/entities/weapons/projectile_mortar_shell and
 // ds/entities/weapons/projectile_poison_gas_shell, by ObjectUUID.
