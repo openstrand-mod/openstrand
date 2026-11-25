@@ -1150,6 +1150,7 @@ struct Runtime final:ds::Transport {
     void spawnRegSetup(){
         if(spawnRegReady)return;
         spawnRegReady=true;namespace sr=mod::spawnreg;using R=sr::Result;
+        spawnReg.note=[this](const std::string& row){note(row.c_str());};
         spawnReg.slots=[this]()->int64_t{return sampler?mod::muleat::freeWeaponSlots(*sampler):-1;};
         spawnReg.slotsText=[this]()->std::string{if(!sampler)return "weapon slots unreadable";const auto room=mod::muleat::poolRoom(*sampler);
             return mod::weaponslots::text(mod::weaponslots::stats(*sampler))+"; MULE actor pool "+(room.free<0?std::string("unreadable"):std::to_string(room.free)+" free of "+std::to_string(room.count))+
@@ -1223,7 +1224,9 @@ struct Runtime final:ds::Transport {
                     warriorMade.kept=kept;
                     m=newIds(warriorMade.owned,before);}
                 else if(f==hl::Family::Higgs){const auto before=idsOf(higgsMade.owned);
-                    for(const auto& at:sr::points(g.p.at,g.p.count,g.p.spread)){sp::Command c;c.verb=sp::Verb::HiggsAt;c.hasAt=true;c.at=at;c.mode=0;runSpawner(c,anchorNow(),true,0,false);}
+                    for(const auto& at:sr::points(g.p.at,g.p.count,g.p.spread)){sp::Command c;c.verb=sp::Verb::HiggsAt;c.hasAt=true;c.at=at;c.mode=0;
+                        if(g.p.behaviour==sr::Behaviour::Hold)c.path=sp::PathMode::Hold;   // his battle ring close to the point
+                        runSpawner(c,anchorNow(),true,0,false);}
                     m=newIds(higgsMade.owned,before);}
                 else if(f>=hl::Family::Gun){const auto before=idsOf(actorMade.owned);
                     hl::Command c;c.verb=hl::Verb::At;c.kind=*k;c.count=g.p.count;c.at=g.p.at;c.yaw=g.p.yaw;runHumanLoad(c,true);
@@ -1351,6 +1354,31 @@ struct Runtime final:ds::Transport {
             try{p.first=mod::muleat::paceUnit(*sampler,load.resource,actors,muleAtApi->poke,p.first,p.second,log);}
             catch(const std::exception& e){log(std::string("SPAWNREG soldier pacing: ")+e.what()+"\n");}}
     }
+    // Hold for walking kinds (spawnreg.h leash): soldiers and MULE groups placed with `hold` are moved back near their
+    // point with the MULE actor's own teleport when they walk off, at most every LeashEveryMs.
+    uint64_t leashAt=0;std::function<bool(uint64_t,const mod::enemyposes::Place&)> leashTeleport;bool leashTried=false;std::map<uint32_t,unsigned> leashMoves;
+#ifndef MOD_FAKE_NETWORK
+    void leashGroups(uint64_t now){
+        namespace sr=mod::spawnreg;namespace sp=mod::spawners;
+        if(!sampler||now<leashAt)return;leashAt=now+sr::LeashEveryMs;
+        if(!leashTried){leashTried=true;try{leashTeleport=mod::enemyposes::nativeTeleport(*sampler);}catch(const std::exception& e){note((std::string("SPAWNREG hold unavailable: ")+e.what()+"\n").c_str());}}
+        if(!leashTeleport)return;
+        for(const auto& [key,g]:spawnReg.groups()){
+            if(g.state!=sr::State::Alive||g.p.behaviour!=sr::Behaviour::Hold)continue;
+            const auto* k=mod::spawnkinds::find(g.p.kind);if(!k)continue;
+            std::vector<uint64_t> actors;
+            if(k->family==sr::Family::Mule){auto it=spawnMules.find(key);if(it!=spawnMules.end())for(const auto& b:it->second.batches)for(const auto& o:b.actors)actors.push_back(o.actor);}
+            else if(k->family==sr::Family::Human&&g.p.kind.rfind("soldier",0)==0){
+                for(auto id:g.members)for(const auto& o:warriorMade.owned)if(o.id==id)actors.push_back(o.actor);}
+            else continue;
+            std::vector<std::optional<sr::Vec3>> at;
+            for(uint64_t a:actors){sr::Vec3 p{};uint8_t live=0;
+                if(a&&sampler->read(a+sp::ActorLive,&live,1)&&live&&sampler->read(a+sp::ActorPosition,p.data(),24)&&std::isfinite(p[0])&&std::isfinite(p[1]))at.push_back(p);else at.push_back(std::nullopt);}
+            for(const auto& m:sr::leash(g.p.at,at)){mod::enemyposes::Place p;p.position=m.to;p.rotation={1,0,0,0,1,0,0,0,1};
+                if(leashTeleport(actors[m.index],p)&&++leashMoves[key]%20==1)
+                    note(("SPAWNREG hold: group "+std::to_string(key)+" "+g.p.kind+": a member walked off, moved back near its point ("+std::to_string(leashMoves[key])+" move(s) so far)\n").c_str());}}
+    }
+#endif
     void tickSpawnReg(uint64_t now){
         if(!spawnRegReady)return;
         mod::spawnreg::Look look;
@@ -1387,6 +1415,7 @@ struct Runtime final:ds::Transport {
 #endif
         try{spawnReg.step(look,now);}catch(const std::exception& e){note((std::string("SPAWNREG step unavailable: ")+e.what()+"\n").c_str());}
 #ifndef MOD_FAKE_NETWORK
+        if(look.loaded&&!look.gameOver&&!look.loading)leashGroups(now);
         // The hands' evidence (live hd2/hg7: a crowd was kept at H+0x158 and never showed, H+0x140 stayed 0): while a hands
         // group lives, the hunter manager (0x200 bytes) and the object it keeps (0x200 bytes) read twice a second, what
         // changed logged, at most HandsWatchLines lines.
@@ -9252,7 +9281,14 @@ struct Runtime final:ds::Transport {
                 if(auto c=mod::humanload::parse(text,mod::runStamp()))runHumanLoad(*c,gameContext);
                 if(auto c=mod::bossapi::parse(text,mod::runStamp()))runBossLine(*c);
                 if(auto c=mod::spawnreg::parse(text,mod::runStamp()))runSpawnLine(*c);
-                if(const auto fog=mod::spawnreg::parseSceneFog(text,mod::runStamp())){
+                if(const auto kinds=mod::spawnreg::parsePreload(text,mod::runStamp())){
+                    if(!(config.puppetProbe&&!cargoCommand.empty()))note("SPAWNPRELOAD refused: needs puppet_probe (the lab's command files)\n");
+                    else{spawnRegSetup();const uint64_t t=mod::nowMs();
+                        for(const auto& kind:*kinds){
+                            if(const auto b=mod::bossapi::kindNamed(kind)){bosses.preload(*b,t);note(("SPAWNPRELOAD "+kind+": its arena loads now, kept "+std::to_string(mod::bossapi::PreloadMs/60000)+" min\n").c_str());}
+                            else if(spawnReg.preload(kind,t))note(("SPAWNPRELOAD "+kind+": its files load now, kept "+std::to_string(mod::spawnreg::PreloadMs/60000)+" min\n").c_str());
+                            else note(("SPAWNPRELOAD "+kind+": nothing to load ahead ("+(mod::spawnreg::status(kind).empty()?std::string("resident, or placed by its own stream"):mod::spawnreg::status(kind))+")\n").c_str());}}}
+                else if(const auto fog=mod::spawnreg::parseSceneFog(text,mod::runStamp())){
                     if(!(config.puppetProbe&&!cargoCommand.empty()))note("SCENEFOG refused: needs puppet_probe (the lab's command files)\n");
                     else{sceneFog.want(*fog);placedSpheresAt=0;
                         note(*fog?"SCENEFOG off: each placed fight's parameter gets IsDisableWeatherControl (+0xb7) while it fights: its own rain is not renewed\n"

@@ -60,7 +60,13 @@ uint32_t Registry::wanted(const std::string& kind)const{
 }
 bool Registry::busy()const{
     for(const auto& [key,g]:groups_)if(live(g.state))return true;
-    return !loads_.empty();
+    for(const auto& [kind,l]:loads_)if(!l.idle||l.stale||l.state!=Load::Ready)return true;   // a lingering load is not busy
+    return false;
+}
+bool Registry::preload(const std::string& kind,uint64_t now){
+    const auto* k=spawnkinds::find(kind);
+    if(!k||!backends_[size_t(k->family)].pooled||!spawnkinds::ready(*k))return false;
+    preloads_[kind]=now+PreloadMs;return true;
 }
 std::vector<uint32_t> Registry::keysOf(const std::string& owner)const{
     std::vector<uint32_t> v;for(const auto& [key,g]:groups_)if(g.p.owner==owner&&live(g.state))v.push_back(key);return v;}
@@ -107,6 +113,7 @@ size_t Registry::releaseAll(){size_t n=0;std::string why;for(auto& [key,g]:group
 void Registry::forget(const std::string& why){
     for(auto& [key,g]:groups_)if(live(g.state)){g.state=g.state==State::Queued?State::Refused:State::Gone;g.why=why;g.members.clear();g.alive=0;}
     for(auto& [kind,l]:loads_)l.stale=true;
+    preloads_.clear();
 }
 bool Registry::stepKind(const std::string& kind,const Backend& b,uint64_t now){
     std::string why;
@@ -124,10 +131,19 @@ bool Registry::stepKind(const std::string& kind,const Backend& b,uint64_t now){
 #ifndef MUTANT_SPAWNREG_STALE
         if(L&&L->stale)return unload();   // the old world's: given back before anything else of the kind
 #endif
-        if(!want){if(L)return unload();return false;}
+        const auto pre=preloads_.find(kind);const bool preloaded=pre!=preloads_.end()&&now<pre->second;
+        if(!want&&!preloaded){
+            if(!L)return false;
+            // Kept a while (LingerMs): the next group of the kind is placed at once, without a new load.
+            if(!L->idle)L->idle=now;
+#ifndef MUTANT_SPAWNREG_NO_LINGER
+            if(L->state==Load::Ready&&now-L->idle<lingerMs)return false;
+#endif
+            return unload();}
+        if(L)L->idle=0;
         if(!L){
-            if(!waiting)return false;
-            const auto* k=spawnkinds::find(kind);const uint32_t pool=poolFor(want,k?k->limit:want);
+            if(!waiting&&!preloaded)return false;
+            const auto* k=spawnkinds::find(kind);const uint32_t pool=poolFor(std::max<uint32_t>(want,1),k?k->limit:std::max<uint32_t>(want,1));
             const auto r=b.load(kind,pool,why);
             if(r==Result::Refused){refuseQueued("the "+kind+" unit was not loaded: "+why);return true;}
             Load l;l.state=Load::Loading;l.pool=pool;l.since=now;loads_[kind]=l;return true;}
@@ -135,7 +151,7 @@ bool Registry::stepKind(const std::string& kind,const Backend& b,uint64_t now){
             const auto r=b.loaded(kind,why);
             if(r==Result::Ok){L->state=Load::Ready;return true;}
             if(r==Result::Refused||now-L->since>LoadMs){refuseQueued("the "+kind+" unit did not load: "+why);L->stale=true;return true;}
-            L->retry=now+RetryMs;return true;}
+            L->retry=now+PollMs;return true;}
         if(!waiting)return false;
         if(want>L->pool){
 #ifndef MUTANT_SPAWNREG_RELOAD_BUSY
@@ -209,8 +225,15 @@ void Registry::step(const Look& look,uint64_t now){
         if(!g.alive){g.state=State::Gone;g.why="all gone (beaten, or their fight ended)";}
 #endif
         else if(g.alive+g.coming<before)g.why=std::to_string(before-g.alive-g.coming)+" of them gone (beaten, or their fight ended)";}
+    // Timing: from the first step that saw a group to its first member in the world (or its refusal).
+    for(auto& [key,g]:groups_){
+        if(!g.asked)g.asked=now;
+        if(g.told||!note)continue;
+        if(g.state==State::Alive&&g.alive){g.told=true;note("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+" ready in "+std::to_string(now-g.asked)+" ms ("+std::to_string(g.alive)+" in the world)\n");}
+        else if(g.state==State::Refused){g.told=true;note("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+" refused after "+std::to_string(now-g.asked)+" ms\n");}}
     std::vector<std::string> kinds;
     for(const auto& [key,g]:groups_)if(live(g.state)&&std::find(kinds.begin(),kinds.end(),g.p.kind)==kinds.end())kinds.push_back(g.p.kind);
+    for(const auto& [kind,until]:preloads_)if(now<until&&std::find(kinds.begin(),kinds.end(),kind)==kinds.end())kinds.push_back(kind);
     for(const auto& [kind,l]:loads_)if(std::find(kinds.begin(),kinds.end(),kind)==kinds.end())kinds.push_back(kind);
     for(const auto& kind:kinds){const auto* k=spawnkinds::find(kind);if(!k)continue;
         if(stepKind(kind,backends_[size_t(k->family)],now))return;}
@@ -238,6 +261,30 @@ std::optional<bool> parseHandsWatch(const std::string& line,const std::string& s
 bool parseHuntNear(const std::string& line,const std::string& stamp){
     std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
     return w.size()==2&&!stamp.empty()&&w[0]=="huntnear"&&w[1]==stamp;
+}
+Vec3 leashHome(const Vec3& point,size_t index,size_t count){
+    if(count<2)return point;
+    const double a=6.283185307179586*double(index)/double(count);
+    return {point[0]+LeashRingM*std::cos(a),point[1]+LeashRingM*std::sin(a),point[2]};
+}
+std::vector<LeashMove> leash(const Vec3& point,const std::vector<std::optional<Vec3>>& at){
+    std::vector<LeashMove> out;
+    for(size_t i=0;i<at.size();++i){
+        if(!at[i])continue;
+        const Vec3 home=leashHome(point,i,at.size());
+#ifndef MUTANT_SPAWNREG_LEASH_ANY
+        if(std::hypot((*at[i])[0]-home[0],(*at[i])[1]-home[1])<=LeashM)continue;
+#endif
+        out.push_back({i,home});}
+    return out;
+}
+std::optional<std::vector<std::string>> parsePreload(const std::string& line,const std::string& stamp){
+    std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);
+    if(w.size()!=3||stamp.empty()||w[0]!="spawnpreload"||w[2]!=stamp)return std::nullopt;
+    std::vector<std::string> kinds;std::string k;std::istringstream list(w[1]);
+    while(std::getline(list,k,','))if(!k.empty()&&std::find(kinds.begin(),kinds.end(),k)==kinds.end())kinds.push_back(k);
+    if(kinds.empty())return std::nullopt;
+    return kinds;
 }
 std::optional<bool> parseSceneFog(const std::string& line,const std::string& stamp){
     std::istringstream in(line);std::vector<std::string> w;for(std::string t;in>>t;)w.push_back(t);

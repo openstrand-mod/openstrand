@@ -141,7 +141,7 @@ Each trap and trigger fires once, for the first runner who sets it off. Choose w
 - **Spawn:** any boss or enemy the mod can place: titans, whales, octopuses, quads, ghosts, gazers, catcher jellyfish, a BT
   area, MULEs, Demens, friendly MULEs, Cliff's WW1, WW2 and Vietnam soldiers, Cliff himself, Higgs, WW1 guns, shell launchers and
   airplanes. Choose the kind, how many
-  (1 to 64), what they do (hold, roam or toward you; not every kind takes every one) and how far apart (0: the kind's
+  (1 to 64), what they do (hold, roam or toward you; not every kind takes every one; soldiers, MULEs, Demens and Higgs can hold their place) and how far apart (0: the kind's
   own spacing; for a BT area its radius). A ghost's encounter is its grab: it ends once you are free. Hands must be placed inside a BT area: the game's own hands come once one of
   the area's gazers is hunting (it brings the nearest to the point, waiting up to a minute for one), and outside a BT
   area they are refused. Kinds the mod cannot place yet are listed with "not available" and why. A
