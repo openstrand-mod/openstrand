@@ -78,7 +78,7 @@ bool Director::release(uint32_t key,std::string& why){
     if(it==bosses_.end()){why="no boss with key "+hex(key);return false;}
     auto& b=it->second;
     if(b.state==State::Queued){b.state=State::Gone;b.why="released before it was asked";return true;}
-    if(b.state==State::Spawning||b.state==State::Fighting){b.state=State::Releasing;b.since=0;b.releasing=0;return true;}
+    if(b.state==State::Spawning||b.state==State::Fighting){b.state=State::Releasing;b.since=0;b.releasing=0;b.asked=now_;return true;}
 #ifndef MUTANT_BOSSAPI_QUAD_DESPAWN
     if(b.state==State::Releasing){b.endedAway=false;return true;}   // a despawn: not asked again
 #else
@@ -153,6 +153,7 @@ bool Director::stepKind(Kind k,const Exec& x,uint64_t now){
     return false;
 }
 void Director::step(const Look& look,const Exec& x,uint64_t now){
+    now_=now;
     if(look.gameOver||look.loading){
 #ifndef MUTANT_BOSSAPI_GAME_OVER
         if(!between_){forget(look.gameOver?"world changed (a Game Over)":"world changed (a load)");x.log("BOSSAPI the world is going: every boss forgotten, the loads given back once the next world settled\n");}
@@ -186,9 +187,14 @@ void Director::step(const Look& look,const Exec& x,uint64_t now){
             const unsigned n=b.respawns+1;const Boss keep=b;b=Boss{};b.key=key;b.kind=keep.kind;b.behaviour=keep.behaviour;b.at=keep.at;b.radius=keep.radius;
             b.respawns=n;b.respawnAt=now+RespawnMs;b.state=State::Queued;b.why="asked again (its fight ended with the porter away)";
             x.log("BOSSAPI "+hex(key)+" "+name(b.kind)+": its fight ended with the porter away; asked again at "+where(b.at)+" in "+std::to_string(RespawnMs/1000)+" s (time "+std::to_string(n)+")\n");}
-        else if(r==Result::Ok){b.state=State::Gone;b.why=b.ended?"its fight ended (its territory dropped)":"released";x.log("BOSSAPI "+hex(key)+" "+b.why+"\n");}
+        else if(r==Result::Ok){b.state=State::Gone;b.why=b.ended?"its fight ended (its territory dropped)":"released";
+            x.log("BOSSAPI "+hex(key)+" "+name(b.kind)+" "+(b.ended?b.why:"despawned in "+std::to_string(now-(b.asked?b.asked:b.releasing))+" ms")+"\n");}
         else{b.since=now+RetryMs;b.why=why;x.log("BOSSAPI "+hex(key)+" release waits: "+why+"\n");}
+#ifndef MUTANT_BOSSAPI_ONE_RELEASE
+        continue;}   // every asked release in this step: a despawn is done within the frame (the territory's drop may follow)
+#else
         return;}
+#endif
     for(auto& [key,b]:bosses_){
         if(b.state!=State::Spawning&&b.state!=State::Fighting)continue;
         if(!x.fighting(key)){

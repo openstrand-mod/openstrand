@@ -176,6 +176,21 @@ TitanEntity titanEntity(const discovery::Sampler& s,uint64_t entity){
     }
     return t;
 }
+TitanEntity bodyEntity(const discovery::Sampler& s,uint64_t entity){
+    using namespace leave;TitanEntity t;t.entity=entity;
+    auto no=[&](const std::string& why){t.refused=why;return t;};
+    if(!entity)return no("no entity for the fight");
+    const auto flags=at<uint64_t>(s,entity+EntityFlags);
+    if(!flags)return no("the entity "+hex(entity)+" is unreadable");
+    if(!(*flags&InWorld)||(*flags&Leaving)){t.gone=true;return no("the entity "+hex(entity)+" is not in the world (flags "+hex(*flags)+")");}
+    const auto n=at<int32_t>(s,entity+EntityComponents);const auto list=at<uint64_t>(s,entity+EntityComponentArray);
+    if(!n||*n<=0||uint32_t(*n)>MaxComponents||!list||!*list)return no("the entity "+hex(entity)+"'s components are unreadable");
+#ifndef MUTANT_BOSSTRAP_BODY_TITAN
+    for(int32_t i=0;i<*n;++i){const auto c=at<uint64_t>(s,*list+8*uint64_t(i));
+        if(c&&*c&&at<uint64_t>(s,*c).value_or(0)==s.base+TitanComponentClass&&at<uint64_t>(s,*c+ComponentEntity).value_or(0)==entity)return no("the entity "+hex(entity)+" is a titan's (its children are checked first)");}
+#endif
+    return t;
+}
 std::string hexText(uint64_t v){return hex(v);}
 std::string removalPins(uint64_t base,const std::array<uint8_t,16>& bytes,uint64_t world,uint64_t vtable,uint64_t slot){
     using namespace leave;

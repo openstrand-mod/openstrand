@@ -110,6 +110,10 @@ int main(){
     {Mem m;auto s=m.sampler();const auto t=titanEntity(s,Mem::E);
      CHECK(t.refused.empty()&&t.component==Mem::C&&t.children[0]==m.child(0)&&t.children[2]==m.child(2));
      CHECK(leftWorld(s,t).rfind("STILL IN THE WORLD",0)==0);m.remove();CHECK(leftWorld(s,t)=="removed (its MsgPrepareForRemoval ran), 3 of 3 children's references cleared");}
+    // Another catcher's body (instant despawn): in the world with readable components, never a titan's.
+    {Mem m;auto s=m.sampler();CHECK(bodyEntity(s,Mem::E).refused.find("titan's")!=std::string::npos);
+     m.put(Mem::C,uint64_t(0x140000000+0x3d00000));const auto b=bodyEntity(s,Mem::E);CHECK(b.refused.empty()&&!b.gone&&b.entity==Mem::E);
+     m.put(Mem::E+leave::EntityFlags,uint64_t(leave::Leaving));CHECK(bodyEntity(s,Mem::E).gone);CHECK(!bodyEntity(s,0).refused.empty());}
     {Mem m;auto s=m.sampler();m.put(Mem::C+leave::Children[1],uint64_t(0));const auto t=titanEntity(s,Mem::E);CHECK(t.refused.find("Higgs is gone already")!=std::string::npos);}
     {Mem m;auto s=m.sampler();m.put(m.child(2)+leave::EntityParent,uint64_t(0));CHECK(titanEntity(s,Mem::E).refused.find("tar ball")!=std::string::npos);}
     {Mem m;auto s=m.sampler();m.put(Mem::E+leave::EntityFlags,uint64_t(leave::Leaving));CHECK(titanEntity(s,Mem::E).refused.find("not in the world")!=std::string::npos);}
