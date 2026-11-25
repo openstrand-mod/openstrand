@@ -154,6 +154,9 @@ void watch(){
 }
 void lines(){
     {auto c=parse("spawn titan 6 1 2 3 hold spread 25 run","run");CHECK(c&&c->verb==Verb::Spawn&&c->placement.kind=="titan"&&c->placement.count==6&&c->placement.behaviour==Behaviour::Hold&&c->placement.spread==25&&c->placement.at[2]==3&&c->placement.owner=="lab");}
+    // Z optional: the point snapped to the ground under it by the caller.
+    {auto c=parse("spawn soldier 4 -5.5 6 hold run","run");CHECK(c&&!c->placement.zGiven&&c->placement.at[0]==-5.5&&c->placement.behaviour==Behaviour::Hold);
+     c=parse("spawn soldier 4 -5.5 6 run","run");CHECK(c&&!c->placement.zGiven);c=parse("spawn soldier 4 -5.5 6 7 run","run");CHECK(c&&c->placement.zGiven&&c->placement.at[2]==7);}
     {auto c=parse("spawn soldier 4 -5.5 6 7 yaw 90 tag 12 run","run");CHECK(c&&c->placement.yaw==90&&c->tag==12u&&c->placement.owner=="tag:12");}
     {auto c=parse("spawn ghost 1 0 0 0 run","run");CHECK(c&&c->placement.kind=="ghost"&&!c->placement.force);}   // a refused kind parses: place() says why
     {auto c=parse("spawn ghost 1 0 0 0 force run","run");CHECK(c&&c->placement.force);}
@@ -168,7 +171,7 @@ void lines(){
     {Run t;sk::testRefusal()={"ghost","test: refused"};Placement p;p.kind="ghost";p.at={1,2,3};std::string why;CHECK(!t.r.place(p,why));p.force=true;CHECK(t.r.place(p,why));
      p.owner=ownerOfTag(3);CHECK(!t.r.place(p,why)&&why.find("refused")!=std::string::npos);sk::testRefusal()={};}
     CHECK(parse("spawned run","run")->verb==Verb::Census&&parse("despawn all run","run")->all&&*parse("despawn 17 run","run")->key==17&&*parse("despawn tag 9 run","run")->tag==9);
-    for(auto t:{"spawn titan 0 1 2 3 run","spawn titan 8193 1 2 3 run","spawn dragon 1 1 2 3 run","spawn titan 1 1 2 run","spawn titan 1 1 2 x run",
+    for(auto t:{"spawn titan 0 1 2 3 run","spawn titan 8193 1 2 3 run","spawn dragon 1 1 2 3 run","spawn titan 1 1 run","spawn titan 1 1 2 x run",
                 "spawn titan 1 1 2 3 sideways run","spawn titan 1 1 2 3 spread run","spawn titan 1 1 2 3 spread 900 run","spawn titan 1 nan 2 3 run",
                 "spawn titan 1 1 2 3","despawn 0 run","despawn tag 0 run","despawn x run","spawned 1 run","spawn titan 1 1 2 3 tag 99999999 run"})CHECK(!parse(t,"run"));
     {auto v=points({0,0,5},4,10);CHECK(v.size()==4&&std::abs(v[0][0]-10)<1e-9&&std::abs(v[1][1]-10)<1e-9&&v[2][2]==5);}

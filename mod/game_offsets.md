@@ -13156,6 +13156,17 @@ them alive. Mixing catcher types was not the cause: each type has its own arena 
 for at least 8 (PoolHeadroom, arenaload's MaxPool; the ghost 1), and the registry counts only a boss whose fight has its
 entity as alive, the queued ones as coming.
 
+**The ground under a point (read in ds.exe, 2026-11-25).** The MULE actor's teleport (`0x2ad20a0`) puts the place on
+the ground through its vt[+0x128] (`0x2dc75b0`): with the actor's filter bytes (`actor+0x240`) and collision layer (its
+vt[+0x130] `0x264ec60` returns 0x4f) it calls `0x2dd5400(&place, range 20 then 40, &filter, &out, layer)`. That first
+checks the box volumes of `*(image+0x7bbb8c0)+0x4e0` (`0x2f0d5a0`, `0x2f0cf10`), then casts a vertical ray with the
+physics query `0x1c20ce0(*(image+0x578c140), const double ray[6] {from x y z, to x y z}, hits[0x30], 0x30, Filter*,
+sorted 1)` (`0x2dd5ab5`), returning the number of hits. A hit is 0x40 bytes: `+0x00` the collidable (`0x2dd3dc0` gives
+its entity), `+0x08` its place (3 doubles). The Filter is 0x28 bytes: vtable `0x3ba8938` (destructor `0x1a47ea0` frees
+`+0x20` with `0x19d5870`), `+0x08` the layer, `+0x0c` 0xff, `+0x18` an array the query may fill. The projection keeps the
+hit nearest the asked height, skipping characters. `groundz.h` casts the same ray with layer 0x4f and takes the highest
+hit at most 60 m above the hint. Not run live.
+
 **Higgs fell through the world (live sc4, sh1, 2026-11-25).** At 1146,323 (z 151.1) and 1135,324 (z 150) Higgs fell
 at once (sc4: to z -4149, then a crash); at 1134,301 (z 149.8 and 150) he stood for 45 min (sc3) and 30 s (ch4) with the
 same fights and scenefog. Soldiers placed at 1142,335,154 and a quad at 1170,337,155 show the ground rising there: the

@@ -43,7 +43,7 @@ struct Test {
     void take(uint64_t off,uint64_t object){auto v=entries(off);v.erase(std::remove(v.begin(),v.end(),object),v.end());table(off,v);}
     void weaponsHandler(const std::vector<uint64_t>& objects,bool add){for(auto o:objects){const uint64_t off=f.get<uint64_t>(o)==B+0x3f00400?WeaponProjectileTable:WeaponTableCount;
         if(add){auto v=entries(off);v.push_back(o);table(off,v);}else take(off,o);}}
-    std::string rows;uint32_t id=(20u<<13)|7;
+    std::string rows;uint32_t id=(20u<<13)|7;double expectZ=30+HiggsLift;std::function<std::optional<double>(double,double,double)> ground;
     std::vector<uint64_t> pool(){std::vector<uint64_t> v;for(uint32_t i=0;i<f.get<uint32_t>(U+UnitPool);++i)v.push_back(f.get<uint64_t>(Actors+8*i));return v;}
     // A second actor in the pool: the unit humanload ... pool 2 makes.
     void two(){const uint64_t A2=M+0x40000;for(uint64_t i=0;i<0x3b0;++i)f.put<uint8_t>(A2+i,f.get<uint8_t>(A+i));
@@ -85,7 +85,7 @@ struct Test {
             const auto cfg=f.get<uint64_t>(x+0x180);if(cfg){auto n=f.get<uint32_t>(cfg+RefCount);CHECK(n>0);f.put<uint32_t>(cfg+RefCount,n-1);}
             f.put<uint64_t>(x+0x180,0);f.put<uint8_t>(x+ActorLive,0);f.put<uint64_t>(x+ActorBody,0);return true;};
         // The game's insertion: the first actor of the pool whose live byte is 0 (0x2dcff20).
-        a.insert=[this](uint64_t u,const Vec3& at,uint64_t locator,uint32_t& out){CHECK(u==U&&at[2]==30+HiggsLift);++inserts;if(insertDropsWeapon)take(WeaponTableCount,WKnife);
+        a.insert=[this](uint64_t u,const Vec3& at,uint64_t locator,uint32_t& out){CHECK(u==U&&at[2]==expectZ);++inserts;if(insertDropsWeapon)take(WeaponTableCount,WKnife);
             uint64_t x=0;for(auto y:pool())if(!x&&!f.get<uint8_t>(y+ActorLive))x=y;if(!x)return false;
             f.put<uint8_t>(x+ActorLive,1);f.put<uint64_t>(x+0x18,locator);
             if(locator){const uint64_t cfg=badSetup?0:f.get<uint64_t>(locator+HiggsLocatorConfigSlot);f.put<uint64_t>(x+0x180,cfg);if(cfg)f.put<uint32_t>(cfg+RefCount,f.get<uint32_t>(cfg+RefCount)+1);}
@@ -97,6 +97,7 @@ struct Test {
                 f.put<uint8_t>(p+8,0x77);if(!badOriginal)f.put<uint8_t>(p+LocatorOriginal,0x77);f.write(p+LocatorPlace,at.data(),24);
                 f.put<uint64_t>(p+HiggsLocatorConfigSlot,config);f.put<uint32_t>(config+RefCount,f.get<uint32_t>(config+RefCount)+1);madeLocator=p;return p;};
             a.destroyLocator=[this](uint64_t p){++destroyed;f.put<uint32_t>(p+RefCount,f.get<uint32_t>(p+RefCount)-1);};}
+        a.ground=ground;
         return a;}
     bool withLocator=false,badOriginal=false;uint64_t madeLocator=0;int destroyed=0;
     void run(Verb v,uint32_t phase=0){Command c;c.verb=v;c.hasAt=true;c.at={10,20,30};c.mode=phase;auto s=f.sampler();higgsRun(s,B,c,context,state,api(),[this](const std::string& row){rows+=row;});}
@@ -178,6 +179,10 @@ void checks(){
     {Test t;t.keep();t.unload();t.refWorks=false;t.run(Verb::HiggsRestore);CHECK(!t.lists);}
     {Test t;t.keep();t.unload();t.f.put<uint64_t>(R+BodyStream,0);t.run(Verb::HiggsRestore);CHECK(!t.lists);}
     {Test t;t.keep();t.unload();t.f.put<uint32_t>(M+mod::spawners::Units,1);t.f.put<uint64_t>(U+UnitResource,Dep);t.f.put<uint8_t>(Dep+ResourceUuid,0x42);t.run(Verb::HiggsRestore);CHECK(!t.lists);}
+    // The ground read: Higgs and each ring point GroundLift above the ground under it (a slope here), not lifted blind.
+    {Test t;t.restored();t.ground=[](double x,double y,double){return std::optional<double>(100+0.1*x+0.2*y);};t.expectZ=100+1+4+GroundLift;t.run(Verb::HiggsAt);CHECK(t.inserts==1);
+     auto data=t.f.get<uint64_t>(A+0x130+8);for(int i=0;i<8;++i){const double x=t.f.get<double>(data+24*i),y=t.f.get<double>(data+24*i+8),z=t.f.get<double>(data+24*i+16);
+         CHECK(std::abs(z-(100+0.1*x+0.2*y+GroundLift))<1e-9);}}
     // Hold: his battle ring 4 m around the point.
     {Test t;t.restored();Command c;c.verb=Verb::HiggsAt;c.hasAt=true;c.at={10,20,30};c.path=PathMode::Hold;auto s=t.f.sampler();
      higgsRun(s,B,c,t.context,t.state,t.api(),[&](const std::string& row){t.rows+=row;});CHECK(t.inserts==1);

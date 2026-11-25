@@ -52,6 +52,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "groupvoidouts.h"
 #include "enemies.h"
 #include "enemy_poses.h"
+#include "groundz.h"
 #include "mule_goal.h"
 #include "orders.h"
 #include "orderload.h"
@@ -741,6 +742,7 @@ struct Runtime final:ds::Transport {
                 higgsMade.world(anchor.entity,manager,g.loaded);
                 // Kept is read-only and remains available even if a native prologue is damaged.
                 auto api=c.verb==V::HiggsKept?mod::spawners::HiggsApi{}:mod::spawners::nativeHiggs(*sampler);
+                if(c.verb==V::HiggsAt)api.ground=groundFn();   // Higgs and his ring on the ground under each point
                 const size_t ownedBefore=higgsMade.owned.size();
                 mod::spawners::higgsRun(*sampler,sampler->base,c,h,higgsMade,api,log);
                 // A Higgs made: watched every 10 s for 60 s (whether the game keeps him; live sk1: gone within 45 s).
@@ -1335,6 +1337,15 @@ struct Runtime final:ds::Transport {
             spawnReg.backend(sr::Family::Bt,b);}
 #endif
     }
+    // The ground under a point (groundz.h), on the game thread: the physics query the MULE's ground projection makes.
+    mod::groundz::Cast groundCast;bool groundTried=false;
+    mod::groundz::Ground groundUnder(double x,double y,std::optional<double> hint){
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+        if(!groundTried&&sampler){groundTried=true;try{groundCast=mod::groundz::native(*sampler);}catch(const std::exception& e){note((std::string("GROUNDZ unavailable: ")+e.what()+"\n").c_str());}}
+#endif
+        return mod::groundz::groundAt(groundCast,x,y,hint);}
+    std::function<std::optional<double>(double,double,double)> groundFn(){
+        return [this](double x,double y,double hint)->std::optional<double>{const auto g=groundUnder(x,y,hint);if(g.found)return g.z;return std::nullopt;};}
     void runSpawnLine(const mod::spawnreg::Command& c){
         namespace sr=mod::spawnreg;
         auto news=[&](const std::string& refused){if(c.tag&&spawnNews.size()<16)spawnNews.push_back({"spawn",refused});};   // a job's spawn trap (tickJobs)
@@ -1347,12 +1358,18 @@ struct Runtime final:ds::Transport {
             else if(c.tag)note(("SPAWNREG "+std::to_string(spawnReg.releaseOwner(sr::ownerOfTag(*c.tag)))+" group(s) of tag "+std::to_string(*c.tag)+" to release\n").c_str());
             else note(spawnReg.release(*c.key,why)?"SPAWNREG release asked\n":("SPAWNREG release refused: "+why+"\n").c_str());
             return;}
-        std::string why;const uint32_t key=spawnReg.place(c.placement,why);
-        if(!key){note(("SPAWNREG spawn "+c.placement.kind+" refused: "+why+"\n").c_str());news(why);return;}
+        // The point on the ground under it (groundz.h): the given height is only the hint, kept when nothing was hit.
+        sr::Placement p=c.placement;
+        {const auto g=groundUnder(p.at[0],p.at[1],p.zGiven?std::optional<double>(p.at[2]):std::nullopt);
+         if(g.found){note(("SPAWNREG "+p.kind+" at "+std::to_string(p.at[0])+" "+std::to_string(p.at[1])+": ground "+std::to_string(g.z)+(p.zGiven?" (given "+std::to_string(p.at[2])+")":std::string())+", "+g.source+"\n").c_str());p.at[2]=g.z;}
+         else if(!p.zGiven){note(("SPAWNREG spawn "+p.kind+" refused: no height given and "+g.source+"\n").c_str());news("no ground under the point");return;}
+         else note(("SPAWNREG "+p.kind+" at "+std::to_string(p.at[0])+" "+std::to_string(p.at[1])+": the given height "+std::to_string(p.at[2])+" kept, "+g.source+"\n").c_str());}
+        std::string why;const uint32_t key=spawnReg.place(p,why);
+        if(!key){note(("SPAWNREG spawn "+p.kind+" refused: "+why+"\n").c_str());news(why);return;}
         news("");
-        if(c.placement.kind=="hands"){handsManagerBytes.reset();handsCrowdBytes.reset();handsWatchLines=0;}   // a fresh watch for its evidence
-        std::ostringstream o;o<<"SPAWNREG queued group "<<key<<": "<<c.placement.count<<" "<<c.placement.kind<<" ("<<mod::spawnkinds::behaviourName(c.placement.behaviour)
-            <<", owner "<<c.placement.owner<<"); `spawned` reads its progress, `despawn "<<key<<"` gives it back\n";note(o.str().c_str());}
+        if(p.kind=="hands"){handsManagerBytes.reset();handsCrowdBytes.reset();handsWatchLines=0;}   // a fresh watch for its evidence
+        std::ostringstream o;o<<"SPAWNREG queued group "<<key<<": "<<p.count<<" "<<p.kind<<" ("<<mod::spawnkinds::behaviourName(p.behaviour)
+            <<", owner "<<p.owner<<"); `spawned` reads its progress, `despawn "<<key<<"` gives it back\n";note(o.str().c_str());}
     // Soldiers (MULE-family bodies) made from a streamed humanload: their unit resource's R+0x24 paced like muleat's pools.
     std::map<uint64_t,std::pair<uint32_t,bool>> soldierPace;
     void paceSoldiers(const std::function<void(const std::string&)>& log){
@@ -9293,7 +9310,13 @@ struct Runtime final:ds::Transport {
                 if(auto c=mod::humanload::parse(text,mod::runStamp()))runHumanLoad(*c,gameContext);
                 if(auto c=mod::bossapi::parse(text,mod::runStamp()))runBossLine(*c);
                 if(auto c=mod::spawnreg::parse(text,mod::runStamp()))runSpawnLine(*c);
-                if(const auto kinds=mod::spawnreg::parsePreload(text,mod::runStamp())){
+                if(const auto points=mod::groundz::parse(text,mod::runStamp())){
+                    if(!(config.puppetProbe&&!cargoCommand.empty()))note("GROUNDZ refused: needs puppet_probe (the lab's command files)\n");
+                    else if(!gameContext)note("GROUNDZ refused: not on the game thread\n");
+                    else for(const auto& q:*points){const auto g=groundUnder(q[0],q[1],std::isnan(q[2])?std::nullopt:std::optional<double>(q[2]));
+                        std::ostringstream o;o<<std::fixed<<std::setprecision(2)<<"GROUNDZ "<<q[0]<<" "<<q[1]<<" ";
+                        if(g.found||!std::isnan(q[2]))o<<g.z;else o<<"none";o<<" "<<g.source<<"\n";note(o.str().c_str());}}
+                else if(const auto kinds=mod::spawnreg::parsePreload(text,mod::runStamp())){
                     if(!(config.puppetProbe&&!cargoCommand.empty()))note("SPAWNPRELOAD refused: needs puppet_probe (the lab's command files)\n");
                     else{spawnRegSetup();const uint64_t t=mod::nowMs();
                         for(const auto& kind:*kinds){
