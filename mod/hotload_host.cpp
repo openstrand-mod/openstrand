@@ -1,7 +1,9 @@
 // Feature-module hot reload, the resident host (hotload_host.h, docs/design/hot-reload.md).
 #include "hotload_host.h"
 #include "hotload_name.h"
+#include <algorithm>
 #include <chrono>
+#include <climits>
 #include <cstring>
 #include <sstream>
 #include <system_error>
@@ -143,6 +145,11 @@ Host::Host(Loader& l,Memory& m,Services s,fs::path folder,std::string stamp)
     api_.size=sizeof api_;api_.abi=MODFEAT_ABI;api_.ctx=this;api_.image_base=services_.imageBase;
     api_.log=&cLog;api_.post=&cPost;api_.read=&cRead;api_.write=&cWrite;api_.patch=&cPatch;api_.unpatch=&cUnpatch;
     api_.park=&cPark;api_.claim=&cClaim;api_.now_ms=&cNow;
+    api_.park_data=&cParkData;api_.claim_data=&cClaimData;
+    services_api_.size=sizeof services_api_;services_api_.version=MODFEAT_SERVICES_VERSION;
+    services_api_.world=&cWorld;services_api_.spawner_has=&cSpawnerHas;services_api_.spawner=&cSpawner;
+    services_api_.weapon_slots=&cWeaponSlots;services_api_.slots_text=&cSlotsText;
+    api_.services=&services_api_;
 }
 // Process lifetime: a loaded module stays (the game may be running its patched code); only an unused candidate goes.
 Host::~Host() {if(staged_)discard();}
@@ -152,15 +159,31 @@ bool Host::command(const std::string& verbArgs) {
     if(verb=="reload"){
         in>>arg;
         if(in>>extra){say("FEAT reload failed: refused: usage `reload [NAME]`");last_=Outcome::Refused;return true;}
-        reload(arg.empty()?DefaultSource:arg);return true;
+        const std::string source=arg.empty()?DefaultSource:arg;
+        change([this,&source]{reload(source);});return true;
     }
-    if(verb=="featunload"){unloadModule();return true;}
+    if(verb=="featunload"){change([this]{unloadModule();});return true;}
     if(verb=="featstatus"){say("FEAT status "+status());return true;}
     if(!loaded_||!current_.command||verb.empty())return false;
     int r=0;
     {Call c(machine_);r=current_.command(verbArgs.c_str());}
     if(r<0)say("FEAT "+current_.name+" failed: "+verbArgs);
     return r!=0;
+}
+// The resident's hooks around a change of module (they lend and take back; a hook that throws is the resident's failure,
+// logged, and the change still runs: the hand-over then simply holds nothing of it).
+void Host::change(const std::function<void()>& what) {
+    if(services_.beforeChange){try{services_.beforeChange();}catch(const std::exception& e){say(std::string("FEAT lend failed: ")+e.what());}}
+    what();
+    if(services_.afterChange){try{services_.afterChange();}catch(const std::exception& e){say(std::string("FEAT take-back failed: ")+e.what());}}
+}
+int Host::call(const std::string& service,const std::string& in,std::string& out) {
+    out.clear();
+    if(!loaded_||!current_.call||machine_.depth())return 0;
+    const void* o=nullptr;uint64_t n=0;int r=0;
+    {Call c(machine_);r=current_.call(service.c_str(),in.data(),in.size(),&o,&n);}
+    if(r!=0&&o&&n)out.assign(static_cast<const char*>(o),size_t(n));
+    return r<0?-1:r>0?1:0;
 }
 void Host::tick(uint64_t nowMs) {
     if(!loaded_||!current_.tick)return;
@@ -226,7 +249,8 @@ bool Host::stage(const std::string& source,std::string& why) {
     m.tick=reinterpret_cast<modfeat_tick_fn>(loader_.symbol(m.image,"modfeat_tick"));
     m.quiesce=reinterpret_cast<modfeat_quiesce_fn>(loader_.symbol(m.image,"modfeat_quiesce"));
     m.detach=reinterpret_cast<modfeat_detach_fn>(loader_.symbol(m.image,"modfeat_detach"));
-    if(!m.describe||!m.attach||!m.command||!m.tick||!m.quiesce||!m.detach)return fail(source+" lacks a modfeat_* export");
+    m.call=reinterpret_cast<modfeat_call_fn>(loader_.symbol(m.image,"modfeat_call"));
+    if(!m.describe||!m.attach||!m.command||!m.tick||!m.quiesce||!m.detach||!m.call)return fail(source+" lacks a modfeat_* export");
     const modfeat_info* info=nullptr;
     {Call c(machine_);info=m.describe();}
     if(!info||info->size!=sizeof(modfeat_info)||info->abi!=MODFEAT_ABI)
@@ -253,7 +277,7 @@ bool Host::detach() {
     parked_=handOver_.size()-before;
     if(r!=1)return false;
     // The module has let go: it is never called again, whatever follows.
-    current_.command=nullptr;current_.tick=nullptr;
+    current_.command=nullptr;current_.tick=nullptr;current_.call=nullptr;
     return true;
 }
 void Host::image(uint64_t& base,uint64_t& size) const {base=loaded_?current_.image.base:0;size=loaded_?current_.image.size:0;}
@@ -319,6 +343,51 @@ uint32_t Host::cClaim(void* c,const char* kind,uint32_t schema,void (*each)(void
     const auto got=h->handOver_.claim(kind,schema);
     for(const auto& e:got)each(user,e.key,e.words.data(),e.text.c_str());
     return uint32_t(got.size());
+}
+int Host::cParkData(void* c,const char* kind,uint32_t schema,uint64_t key,const void* data,uint64_t n) {
+    auto* h=static_cast<Host*>(c);
+    if(!kind||(n&&!data)||n>HandOver::MaxData)return 0;
+    Entry e;e.kind=kind;e.schema=schema;e.key=key;if(n)e.data.assign(static_cast<const char*>(data),size_t(n));
+    std::string why;
+    if(h->handOver_.park(e,why))return 1;
+    h->say("FEAT park refused: "+why);return 0;
+}
+uint32_t Host::cClaimData(void* c,const char* kind,uint32_t schema,void (*each)(void*,uint64_t,const void*,uint64_t),void* user) {
+    auto* h=static_cast<Host*>(c);
+    if(!kind||!each)return 0;
+    const auto got=h->handOver_.claim(kind,schema);
+    for(const auto& e:got)each(user,e.key,e.data.data(),e.data.size());
+    return uint32_t(got.size());
+}
+int Host::cWorld(void* c,modfeat_world* out) {
+    auto* h=static_cast<Host*>(c);
+    if(!out||out->size!=sizeof(modfeat_world)||!h->services_.world)return 0;
+    try{modfeat_world w{};w.size=sizeof w;if(!h->services_.world(w))return 0;*out=w;return 1;}catch(...){return 0;}
+}
+uint32_t Host::cSpawnerHas(void* c,uint32_t family) {
+    auto* h=static_cast<Host*>(c);
+    try{return h->services_.spawnerHas?h->services_.spawnerHas(family):0;}catch(...){return 0;}
+}
+int Host::cSpawner(void* c,uint32_t family,uint32_t op,const void* in,uint64_t n,const void** out,uint64_t* outN) {
+    auto* h=static_cast<Host*>(c);
+    if(!out||!outN||(n&&!in)||!h->services_.spawner)return 0;
+    int r=0;
+    try{r=h->services_.spawner(family,op,std::string(static_cast<const char*>(in),size_t(n)),h->reply_);}
+    catch(const std::exception& e){h->reply_=e.what();r=-1;}catch(...){h->reply_="unknown failure";r=-1;}
+    *out=h->reply_.data();*outN=h->reply_.size();
+    return r;
+}
+int64_t Host::cWeaponSlots(void* c) {
+    auto* h=static_cast<Host*>(c);
+    try{return h->services_.weaponSlots?h->services_.weaponSlots():-1;}catch(...){return -1;}
+}
+int32_t Host::cSlotsText(void* c,char* out,uint32_t cap) {
+    auto* h=static_cast<Host*>(c);
+    std::string t;
+    try{if(!h->services_.slotsText||!h->services_.slotsText(t))return -1;}catch(...){return -1;}
+    if(!out||!cap)return int32_t(std::min<size_t>(t.size(),INT32_MAX));
+    const size_t k=std::min<size_t>(t.size(),cap-1);std::memcpy(out,t.data(),k);out[k]=0;
+    return int32_t(k);
 }
 uint64_t Host::cNow(void* c) {
     auto* h=static_cast<Host*>(c);

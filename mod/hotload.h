@@ -53,20 +53,24 @@ public:
 private:
     std::vector<Patch> patches_;uint32_t next_=1;
 };
-// One parked object or timer. kind: 1..31 of [a-z0-9_]; text: at most 255 printable ASCII characters.
+// One parked object or timer. kind: 1..31 of [a-z0-9_]; text: at most 255 printable ASCII characters; data: bytes of
+// any value (ABI 2: a whole feature's state in its own wire form, e.g. the spawn registry), at most MaxData.
 struct Entry {
-    std::string kind;uint32_t schema=0;uint64_t key=0;std::array<uint64_t,4> words{};std::string text;
+    std::string kind;uint32_t schema=0;uint64_t key=0;std::array<uint64_t,4> words{};std::string text;std::string data;
 };
 class HandOver {
 public:
-    static constexpr size_t MaxEntries=1024,MaxKind=31,MaxText=255;
-    // false (why) for a bad kind or text, a second entry with the same kind and key, or a full table.
+    static constexpr size_t MaxEntries=1024,MaxKind=31,MaxText=255,MaxData=size_t(16)<<20,MaxTotal=size_t(64)<<20;
+    // false (why) for a bad kind or text, data above MaxData or the table's data above MaxTotal, a second entry with the
+    // same kind and key, or a full table.
     bool park(const Entry&,std::string& why);
     // Takes out and returns the entries of `kind` with exactly `schema`. Entries of another schema stay (a module that
     // changed what the words mean bumps its schema; the old entries are then left for a module that knows them).
     std::vector<Entry> claim(const std::string& kind,uint32_t schema);
     const std::vector<Entry>& left() const {return entries_;}
     size_t size() const {return entries_.size();}
+    size_t bytes() const;   // data held
+    bool has(const std::string& kind) const;
     void clear() {entries_.clear();}
 private:
     std::vector<Entry> entries_;

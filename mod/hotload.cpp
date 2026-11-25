@@ -91,10 +91,16 @@ bool textOk(const std::string& t) {
 bool HandOver::park(const Entry& e,std::string& why) {
     if(!kindOk(e.kind)){why="bad kind";return false;}
     if(!textOk(e.text)){why="bad text";return false;}
+#ifndef MUTANT_HOTLOAD_DATA_UNBOUNDED
+    if(e.data.size()>MaxData){why="data above "+std::to_string(MaxData)+" bytes";return false;}
+    if(bytes()+e.data.size()>MaxTotal){why="the hand-over's data would pass "+std::to_string(MaxTotal)+" bytes";return false;}
+#endif
     if(entries_.size()>=MaxEntries){why="hand-over table full";return false;}
     for(const auto& x:entries_)if(x.kind==e.kind&&x.key==e.key){why="already parked: "+e.kind+" "+std::to_string(e.key);return false;}
     entries_.push_back(e);return true;
 }
+size_t HandOver::bytes() const {size_t n=0;for(const auto& e:entries_)n+=e.data.size();return n;}
+bool HandOver::has(const std::string& kind) const {for(const auto& e:entries_)if(e.kind==kind)return true;return false;}
 std::vector<Entry> HandOver::claim(const std::string& kind,uint32_t schema) {
     std::vector<Entry> out,keep;
     for(auto& e:entries_){

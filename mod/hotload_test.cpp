@@ -123,6 +123,14 @@ static void handOver() {
     CHECK(h.claim("spawn",2).empty());
     for(uint64_t k=100;k<100+HandOver::MaxEntries;++k){Entry x;x.kind="t";x.key=k;h.park(x,why);}
     CHECK(h.size()==HandOver::MaxEntries);
+    // data (ABI 2): any bytes, kept exactly; bounded per entry and in all
+    HandOver d;Entry s;s.kind="spawnreg";s.schema=1;s.data=std::string("\0\x01\xff state",9);
+    CHECK(d.park(s,why));CHECK(d.has("spawnreg"));CHECK(d.bytes()==9);
+    auto back=d.claim("spawnreg",1);CHECK(back.size()==1&&back[0].data==s.data);CHECK(!d.has("spawnreg"));
+    Entry big=s;big.data.assign(HandOver::MaxData+1,'x');CHECK(!d.park(big,why));CHECK(d.size()==0);
+    big.data.assign(HandOver::MaxData,'x');
+    for(uint64_t k=0;k<HandOver::MaxTotal/HandOver::MaxData;++k){big.key=k;CHECK(d.park(big,why));}
+    big.key=99;big.data="y";CHECK(!d.park(big,why));CHECK(d.bytes()==HandOver::MaxTotal);
 }
 static void names() {
     const std::string stamp="1234-01dc5f0e1a2b3c4d";

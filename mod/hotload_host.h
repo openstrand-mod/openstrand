@@ -37,6 +37,16 @@ struct Services {
     std::function<bool(uint64_t,const void*,size_t)> write;   // may be empty: module writes refused
     std::function<uint64_t()> now;
     uint64_t imageBase=0;
+    // ABI 2: the typed services (modfeat_services). Each may be empty: the module's call then answers 0 (no world, no
+    // spawner). spawner: family, op, request bytes -> reply bytes; 1 answered, 0 refused, -1 failed (never throws).
+    std::function<bool(modfeat_world&)> world;
+    std::function<uint32_t(uint32_t family)> spawnerHas;
+    std::function<int(uint32_t family,uint32_t op,const std::string& in,std::string& out)> spawner;
+    std::function<int64_t()> weaponSlots;
+    std::function<bool(std::string&)> slotsText;   // false: the host has no such line
+    // Around every change of module (reload, featunload), on the game thread: before, the resident parks what it lends
+    // a module (the spawn registry); after, it takes back what no module claimed (spawnfront.h Front).
+    std::function<void()> beforeChange,afterChange;
 };
 // The line a puppet.cargo command carries without its stamp: "VERB ARGS" when the last word is `stamp`, else "".
 std::string unstamped(const std::string& line,const std::string& stamp);
@@ -54,6 +64,13 @@ public:
     Outcome last() const {return last_;}
     const PatchTable& patches() const {return patches_;}
     const HandOver& handOver() const {return handOver_;}
+    // The resident's own use of the hand-over (beforeChange/afterChange): what it lends the next module.
+    bool park(const Entry& e,std::string& why) {return handOver_.park(e,why);}
+    std::vector<Entry> claim(const std::string& kind,uint32_t schema) {return handOver_.claim(kind,schema);}
+    bool running() const {return loaded_;}
+    // A service of the loaded module (modfeat_call): 1 done, 0 no module or not its service, -1 failed. Not from inside a
+    // module call (0 then).
+    int call(const std::string& service,const std::string& in,std::string& out);
     std::string status() const;
     std::string moduleBuild() const {return build_;}
     std::string currentFile() const {return current_.image.path.filename().string();}
@@ -61,7 +78,7 @@ private:
     struct Module {
         Image image;
         modfeat_describe_fn describe=nullptr;modfeat_attach_fn attach=nullptr;modfeat_command_fn command=nullptr;
-        modfeat_tick_fn tick=nullptr;modfeat_quiesce_fn quiesce=nullptr;modfeat_detach_fn detach=nullptr;
+        modfeat_tick_fn tick=nullptr;modfeat_quiesce_fn quiesce=nullptr;modfeat_detach_fn detach=nullptr;modfeat_call_fn call=nullptr;
         std::string name,build;
     };
     // Backend
@@ -87,8 +104,17 @@ private:
     static int cPark(void*,const char*,uint32_t,uint64_t,const uint64_t*,const char*);
     static uint32_t cClaim(void*,const char*,uint32_t,void (*)(void*,uint64_t,const uint64_t*,const char*),void*);
     static uint64_t cNow(void*);
+    static int cParkData(void*,const char*,uint32_t,uint64_t,const void*,uint64_t);
+    static uint32_t cClaimData(void*,const char*,uint32_t,void (*)(void*,uint64_t,const void*,uint64_t),void*);
+    static int cWorld(void*,modfeat_world*);
+    static uint32_t cSpawnerHas(void*,uint32_t);
+    static int cSpawner(void*,uint32_t,uint32_t,const void*,uint64_t,const void**,uint64_t*);
+    static int64_t cWeaponSlots(void*);
+    static int32_t cSlotsText(void*,char*,uint32_t);
+    void change(const std::function<void()>& what);
     Loader& loader_;Memory& memory_;Services services_;std::filesystem::path folder_;std::string stamp_;
-    PatchTable patches_;HandOver handOver_;Machine machine_;modfeat_host api_{};
+    PatchTable patches_;HandOver handOver_;Machine machine_;modfeat_host api_{};modfeat_services services_api_{};
+    std::string reply_;   // the last spawner reply the module reads
     Module current_,candidate_;bool loaded_=false,staged_=false;
     uint64_t loads_=0;size_t parked_=0;Outcome last_=Outcome::Refused;std::string build_;
 };

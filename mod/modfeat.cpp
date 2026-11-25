@@ -8,9 +8,20 @@
 //   feat patch RVA EXPECT NEW        the bytes NEW (hex) at RVA through the resident's patch table, only where the game
 //                                    has EXPECT; put back by the resident when this module goes. feat unpatch ID
 // Timers survive a reload: they are parked with the resident (kind "timer", schema 1) and claimed by the next module.
+//
+// The spawn registry (spawnfront.h, docs/design/hot-reload.md step 5): while this module is loaded it holds the
+// registry the resident lends it (kind "spawnreg"): every place, release, step, preload and census of the resident's
+// spawn glue runs here, on the resident's spawners (modfeat_services spawner), and the trap options of a spawn line are
+// parsed here (spawnreg::parse, trapopts.h). Its state is parked again when this module goes; the groups and the actors
+// they own stay as they are.
+//
+// Read-only diagnostics (step 2) taken from the resident while a module is loaded:
+//   unitcensus [json] [noloc] [lines=N] [muletype=N] [catcher=N] [WORD]   (unitcensus.h, through host->read)
 // Rules for code here: modfeat_abi.h (no threads, no game callbacks except through host->patch, nothing parked that
 // points into this module).
 #include "modfeat_abi.h"
+#include "spawnfront.h"
+#include "unitcensus.h"
 #include <cstdio>
 #include <cstring>
 #include <exception>
@@ -30,6 +41,8 @@ struct Timer {uint64_t id=0,due=0,interval=0;uint64_t left=0;std::string command
 const modfeat_host* host=nullptr;
 std::vector<Timer> timers;
 uint64_t nextId=1;
+mod::spawnfront::Held held;   // the spawn registry, while the resident lends it
+std::string callReply;        // modfeat_call's answer, valid until the next call
 void say(const std::string& s){if(host)host->log(host->ctx,("FEAT "+s).c_str());}
 uint64_t now(){return host->now_ms(host->ctx);}
 bool hexBytes(const std::string& t,std::vector<uint8_t>& out){
@@ -53,8 +66,26 @@ int schedule(uint64_t secs,uint64_t count,const std::string& command){
     say("timer "+std::to_string(t.id)+" set: `"+command+"` x"+std::to_string(count)+" every "+std::to_string(secs)+" s");
     return 1;
 }
+// unitcensus (unitcensus.h) on the module's own reader of game memory: the same lines the resident's verb writes.
+int unitCensus(const std::string& line){
+    static const std::string stamp="0-0000000000000000";
+    const auto c=mod::unitcensus::parse(line+" "+stamp,stamp);
+    if(!c)return 0;
+    modfeat_world w{};w.size=sizeof w;
+    const bool known=host->services&&host->services->world&&host->services->world(host->ctx,&w)==1;
+    const mod::unitcensus::Gate g{known&&w.lab,known&&w.thread,known&&w.settled};
+    if(auto why=mod::unitcensus::refusal(g);!why.empty()){host->log(host->ctx,("UNITCENSUS refused: "+why+"\n").c_str());return 1;}
+    mod::discovery::Sampler sampler([](uint64_t a,void* o,size_t n){return host->read(host->ctx,a,o,n)==1;},host->image_base);
+    try{
+        const auto census=mod::unitcensus::read(sampler,c->locations);
+        if(c->json){host->log(host->ctx,mod::unitcensus::json(census,*c).c_str());return 1;}
+        for(const auto& l:mod::unitcensus::text(census,*c))host->log(host->ctx,l.c_str());
+    }catch(const std::exception& e){host->log(host->ctx,(std::string("UNITCENSUS failed: ")+e.what()+"\n").c_str());}
+    return 1;
+}
 int run(const std::string& line){
     std::istringstream in(line);std::string verb,sub;in>>verb;
+    if(verb=="unitcensus")return unitCensus(line);
     if(verb!="feat")return 0;
     in>>sub;
     if(sub=="ver"){
@@ -112,6 +143,31 @@ int run(const std::string& line){
     say("unknown: "+line);
     return -1;
 }
+// The registry the resident (or the module before this one) parked: taken with the resident's spawners. One that does
+// not read here (another schema is never claimed; a broken one) is parked again for the resident to take back.
+void takeRegistry(){
+    std::string state;bool got=false;
+    if(!host->claim_data)return;
+    std::pair<std::string*,bool*> into{&state,&got};
+    host->claim_data(host->ctx,mod::spawnreg::wire::Kind,mod::spawnreg::wire::Schema,[](void* u,uint64_t,const void* d,uint64_t n){
+        auto* p=static_cast<std::pair<std::string*,bool*>*>(u);p->first->assign(static_cast<const char*>(d),size_t(n));*p->second=true;},&into);
+    if(!got)return;
+    mod::spawnfront::Held::Host h;
+    const modfeat_services* sv=host->services;
+    if(sv&&sv->spawner_has)h.has=[sv](uint32_t f){return sv->spawner_has(host->ctx,f);};
+    if(sv&&sv->spawner)h.spawner=[sv](uint32_t f,uint32_t op,const std::string& in,std::string& out){
+        const void* o=nullptr;uint64_t n=0;const int r=sv->spawner(host->ctx,f,op,in.data(),in.size(),&o,&n);
+        out.assign(o?static_cast<const char*>(o):"",o?size_t(n):0);return r;};
+    if(sv&&sv->weapon_slots)h.weaponSlots=[sv]{return sv->weapon_slots(host->ctx);};
+    if(sv&&sv->slots_text)h.slotsText=[sv](std::string& t){
+        const int32_t n=sv->slots_text(host->ctx,nullptr,0);if(n<0)return false;
+        t.assign(size_t(n)+1,'\0');const int32_t k=sv->slots_text(host->ctx,&t[0],uint32_t(t.size()));t.resize(k>0?size_t(k):0);return true;};
+    h.note=[](const std::string& row){host->log(host->ctx,row.c_str());};
+    std::string why;
+    if(held.take(state,std::move(h),why))return;
+    say("the spawn registry's state did not read here ("+why+"): parked again for the resident");
+    host->park_data(host->ctx,mod::spawnreg::wire::Kind,mod::spawnreg::wire::Schema,0,state.data(),state.size());
+}
 void claimTimers(){
     host->claim(host->ctx,"state",StateSchema,[](void*,uint64_t,const uint64_t* w,const char*){if(w[0]>nextId)nextId=w[0];},nullptr);
     host->claim(host->ctx,"timer",TimerSchema,[](void*,uint64_t key,const uint64_t* w,const char* text){
@@ -135,12 +191,17 @@ MODFEAT_API int modfeat_attach(const modfeat_host* h) {
 #ifdef MODFEAT_TEST_NOATTACH   // hotload_host_test.cpp: a module that refuses to attach (and so holds nothing)
         return 0;
 #endif
-        host=h;timers.clear();nextId=1;
+        host=h;timers.clear();nextId=1;held.drop();
         claimTimers();
+        takeRegistry();
         say(std::string("labfeat attached: build ")+MODFEAT_BUILD+", generation "+std::to_string(h->generation)+", "+
-            std::to_string(timers.size())+" timer(s) taken over");
+            std::to_string(timers.size())+" timer(s) taken over"+
+            (held.holds()?", the spawn registry with "+std::to_string(held.registry().groups().size())+" group(s)":std::string()));
         return 1;
-    } catch(...) {host=nullptr;timers.clear();return 0;}
+    } catch(...) {
+        // Nothing may stay with a module that refuses: the registry goes back to the hand-over (the resident takes it).
+        if(held.holds()){const auto st=held.give();h->park_data(h->ctx,mod::spawnreg::wire::Kind,mod::spawnreg::wire::Schema,0,st.data(),st.size());held.drop();}
+        host=nullptr;timers.clear();return 0;}
 }
 MODFEAT_API int modfeat_command(const char* line) {
     try {return host&&line?run(line):0;} catch(...) {return -1;}
@@ -160,18 +221,35 @@ MODFEAT_API void modfeat_tick(uint64_t t) {
     } catch(...) {}
 }
 MODFEAT_API int modfeat_quiesce(void) {return 1;}   // nothing in flight between two calls
+MODFEAT_API int modfeat_call(const char* service, const void* in, uint64_t n, const void** out, uint64_t* out_n) {
+    try {
+        if(!host||!service||!out||!out_n||(n&&!in))return 0;
+        callReply.clear();
+        const int r=held.serve(service,std::string(static_cast<const char*>(in),size_t(n)),callReply);
+        *out=callReply.data();*out_n=callReply.size();
+        return r;
+    } catch(...) {return -1;}
+}
 MODFEAT_API int modfeat_detach(void) {
     try {
         if(!host)return 1;
+#ifndef MUTANT_MODFEAT_REGISTRY_NOT_PARKED
+        if(held.holds()){   // the registry first: a module that cannot park it keeps it and runs on
+            const auto st=held.give();
+            if(!host->park_data(host->ctx,mod::spawnreg::wire::Kind,mod::spawnreg::wire::Schema,0,st.data(),st.size())){
+                say("labfeat cannot detach: the hand-over refused the spawn registry");return 0;}}
+#endif
         const uint64_t s[4]={nextId,0,0,0};
         int ok=host->park(host->ctx,"state",StateSchema,0,s,"");
         for(const auto& t:timers){const uint64_t w[4]={t.due,t.interval,t.left,0};ok&=host->park(host->ctx,"timer",TimerSchema,t.id,w,t.command.c_str());}
         if(!ok){   // not all parked: take back what was, and run on (the resident keeps this module)
             auto drop=[](void*,uint64_t,const uint64_t*,const char*){};
             host->claim(host->ctx,"state",StateSchema,drop,nullptr);host->claim(host->ctx,"timer",TimerSchema,drop,nullptr);
+            if(held.holds())host->claim_data(host->ctx,mod::spawnreg::wire::Kind,mod::spawnreg::wire::Schema,[](void*,uint64_t,const void*,uint64_t){},nullptr);
             say("labfeat cannot detach: the hand-over refused a timer");return 0;}
-        say("labfeat detached: "+std::to_string(timers.size())+" timer(s) parked");
-        timers.clear();host=nullptr;
+        say("labfeat detached: "+std::to_string(timers.size())+" timer(s) parked"+
+            (held.holds()?", the spawn registry with "+std::to_string(held.registry().groups().size())+" group(s)":std::string()));
+        timers.clear();held.drop();host=nullptr;
         return 1;
     } catch(...) {return 0;}
 }
