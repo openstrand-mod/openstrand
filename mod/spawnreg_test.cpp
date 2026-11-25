@@ -235,6 +235,8 @@ void options(){
      CHECK(place(t,"higgs",Behaviour::Roam,"kind.ring=8 kind.phase=1 life=150",why)!=0);
      CHECK(place(t,"mule",Behaviour::Roam,"speed=150 life=50",why)!=0&&place(t,"gazer",Behaviour::Roam,"life=200",why)!=0);
      CHECK(place(t,"higgs",Behaviour::Roam,"speed=150",why)==0&&why.find("not an option of higgs")!=std::string::npos);
+     CHECK(place(t,"mule",Behaviour::Roam,"steal=false",why)!=0&&place(t,"quad",Behaviour::Roam,"kind.reinforce=false mercy=true",why)!=0&&place(t,"soldier",Behaviour::Roam,"target=none",why)!=0);
+     CHECK(place(t,"soldier",Behaviour::Roam,"target=point",why)==0&&why.find("not built yet: target=point")==0&&why.find("unknown")!=std::string::npos);
      CHECK(place(t,"titan",Behaviour::Roam,"life=150",why)==0&&why.find("not built yet: life=150")==0);
      t.steps(60);CHECK(t.r.census().find("move.engage=30 aware=calm")!=std::string::npos);}
     {const Vec3 p{100,200,30};CHECK(leash(p,{Vec3{110,200,30}},20).empty()&&leash(p,{Vec3{125,200,30}},20).size()==1&&leash(p,{Vec3{110,200,30}},0).size()==1);}
